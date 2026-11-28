@@ -1,16 +1,16 @@
 {
   "issue": 2612,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2612/tmp/pre-ready-2612.Mqap6W/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2612/tmp/pre-ready-2612.iCtpjg/plan.md",
   "plan_sha256": "b7bbe1494870f3f2f813b18ddfb09c98eef9c2dee2a1cf2bd9eaea3dced353b9",
-  "config_sha": "46d09c250cd0d1007b3ddaf2e3875e7c512120b1",
+  "config_sha": "31bc563e93c011139677f646b8fa1617081662fd",
   "provenance": {
-    "build": "1.0.cb48b91f2",
-    "commit": "cb48b91f212f3de92d8a6d8d894cc524ce4fe675",
+    "build": "1.0.89f8d434f",
+    "commit": "89f8d434f676398bf0e3b2aa5786955973fb64f1",
     "dirty": false
   },
-  "summary": "tmp/pre-ready-2612-summary.md",
-  "timestamp": "20261128-210508",
+  "summary": "docs/evidence/2612/summary.md",
+  "timestamp": "20261128-225555",
   "checks": [
     {
       "id": "P1",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
     },
     {
       "id": "P12",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (46d09c250cd0d1007b3ddaf2e3875e7c512120b1)"
+      "status": "WARN",
+      "detail": "tooling_commit mismatch: evidence=89f8d434f676398bf0e3b2aa5786955973fb64f1 config_sha=31bc563e93c011139677f646b8fa1617081662fd"
     },
     {
       "id": "P15",
@@ -69,8 +69,8 @@
     },
     {
       "id": "P6",
-      "status": "PASS",
-      "detail": "all changed files are declared in the Accepted Plan"
+      "status": "WARN",
+      "detail": "no changed files supplied or staged; scope check has nothing to verify"
     },
     {
       "id": "P7",
@@ -95,7 +95,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2612; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2612"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2612; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2612"
     },
     {
       "id": "P13",
