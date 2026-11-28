@@ -142,7 +142,7 @@
         "docs/evidence/2455/R10-gate.txt"
       ],
       "assert": "exit 0；grep FULL_SUITE_EXIT=0、PLAN_SOURCE=PASS",
-      "actual": "PASS：FULL_SUITE_CMD=go test ./handlers + ./services（host 锁内）FULL_SUITE_EXIT={FULL_SUITE_EXIT} FAIL_COUNT={FAIL_COUNT} PANIC_COUNT={PANIC_COUNT} GATE_RESULT=PASS P5=PASS（不被 N/A） GATE_PLAN_SHA_MATCH=1 PLAN_SOURCE=PASS；四源（Accepted Plan 评论 / plan.md / gate / evidence.json）一致",
+      "actual": "PASS：FULL_SUITE_CMD=cd backend && go test ./handlers -count=1 -timeout 30m && TUNELOOP_DB='tuneloop_services_2455_run' go test ./services -count=1 -timeout 15m FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 GATE_RESULT=PASS P5=PASS GATE_PLAN_SHA_MATCH=1 PLAN_SOURCE=PASS；四源（Accepted Plan 评论 / plan.md / gate / evidence.json）一致",
       "expected": "PASS",
       "negative": "P5=NA 或 sha 不一致 → FAIL",
       "negative_result": "读校验断言：P5 为 N/A（例如漏传 --full-gate-cmd，根目录无 go.mod/package.json）→ 该行 FAIL；plan.md 与最新 Accepted Plan 评论 sha 不一致 → GATE_PLAN_SHA_MATCH=0；gate 里出现新失败 → FULL_SUITE_EXIT≠0 / FAIL_COUNT>0 / PANIC_COUNT>0；`plan-source.sh --issue 2455` 非 0 → PLAN_SOURCE=FAIL。",
