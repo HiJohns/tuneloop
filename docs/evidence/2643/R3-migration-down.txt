@@ -1,0 +1,11 @@
+# build=1.0.245e4f517 # commit=245e4f51788510d951551a3e60036351b3d119d5 # dirty=false
+GENERATED_AT_HEAD=245e4f51788510d951551a3e60036351b3d119d5
+DRILL_ENV=host=127.0.0.1 port=15433 user=tuneloop_user db=tuneloop_test_template strict=1
+# down 回滚等价 + 二次 up（同一 scratch schema，up → down → up）
+DOWN_RESTORED=12
+DOWN_DEPRECATED_LEFT=0
+DOWN_BAK_ROWS=3
+REUP_OK=1
+=== RUN   TestTenantIDP4Batch1MigrationDown
+--- PASS: TestTenantIDP4Batch1MigrationDown (0.55s)
+R3_TEST_EXIT=0

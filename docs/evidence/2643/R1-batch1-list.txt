@@ -1,0 +1,20 @@
+# build=1.0.245e4f517 # commit=245e4f51788510d951551a3e60036351b3d119d5 # dirty=false
+GENERATED_AT_HEAD=245e4f51788510d951551a3e60036351b3d119d5
+# 批 1 清单三源一致：inventory §4（文档） / 2642 TSV（机械重算 class∈{backup,redundant,metadata} ∧ gate_refs==0） / 脚本 EXPECTED_BATCH1
+RECOMPUTED_TABLES=12
+INVENTORY_DOC_TABLES=12
+SCRIPT_EXPECTED_TABLES=12
+LIST_MATCH=1
+BATCH1_RENAME=9
+BATCH1_BACKUP=3
+BATCH1_CLASS_METADATA=4
+BATCH1_CLASS_REDUNDANT=5
+ANCHOR_MIXED=0
+FORBIDDEN_RAW_SQL_TABLES=0
+CLASS_OUT_OF_SCOPE=0
+ENV_OUT_OF_SCOPE=0
+BACKUP_CLASS_ENV_OK=3
+RENAME_PLUMBING_MISMATCH=0
+ZERO_UUID_DEFAULT=4
+BATCH1_TABLES_LIST=bak_2211_order_payment_records,bak_2211_points_transactions,bak_2211_users,brand_configs,instrument_photo_specs,inventory_transfers,maintenance_session_records,maintenance_sessions,maintenance_tickets,maintenance_workers,ownership_certificates,site_images
+R1_EXIT=0
