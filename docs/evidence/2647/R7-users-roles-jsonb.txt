@@ -1,28 +1,28 @@
-# build=1.0.b14b1d2 # commit=b14b1d2450be129b92ba8a5546d03e59e86e491f # dirty=false
-# tree=b14b1d2450be129b92ba8a5546d03e59e86e491f
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 at_ms=1795900592909 wait_ms=163
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 wait_ms=163
+# build=1.0.fe596ae # commit=fe596aed634c3a75d156840a28f5793dfca057c4 # dirty=false
+# tree=fe596aed634c3a75d156840a28f5793dfca057c4
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s117-p117-87c71e at_ms=1795902886548 wait_ms=477708
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s117-p117-87c71e wait_ms=477708
 [WARNING] No .env file found in common paths
-2026/11/28 21:16:37 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647 sslmode=disable
-2026/11/28 21:16:38 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647
-2026/11/28 21:16:38 [DB] Connected to database 'tuneloop_test_2647'
+2026/11/28 21:54:58 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2 sslmode=disable
+2026/11/28 21:55:00 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2
+2026/11/28 21:55:00 [DB] Connected to database 'tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2'
 === RUN   TestUserRolesMirrorJSONB_2647
-2026/11/28 21:16:38 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647 sslmode=disable
-2026/11/28 21:16:38 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647
-2026/11/28 21:16:38 [DB] Connected to database 'tuneloop_test_2647'
+2026/11/28 21:55:00 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2 sslmode=disable
+2026/11/28 21:55:00 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2
+2026/11/28 21:55:00 [DB] Connected to database 'tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2'
 
-2026/11/28 21:16:40 [32m/home/coder/worktrees/tuneloop/wt-2647/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[847.294ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/11/28 21:55:01 [32m/tmp/opencode/tuneloop/wt-2647/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[743.741ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
 
-2026/11/28 21:16:40 [31;1m/home/coder/worktrees/tuneloop/wt-2647/backend/handlers/user_roles_mirror_2647_test.go:79 [35;1mERROR: invalid input syntax for type json (SQLSTATE 22P02)
-[0m[33m[4.461ms] [34;1m[rows:0][0m UPDATE "users" SET "roles"=('site_member'),"updated_at"='2026-11-28 21:16:40.236' WHERE id = '409926d4-a4cd-42e6-ac7b-5b718a5176c3'
+2026/11/28 21:55:01 [31;1m/tmp/opencode/tuneloop/wt-2647/backend/handlers/user_roles_mirror_2647_test.go:79 [35;1mERROR: invalid input syntax for type json (SQLSTATE 22P02)
+[0m[33m[0.836ms] [34;1m[rows:0][0m UPDATE "users" SET "roles"=('site_member'),"updated_at"='2026-11-28 21:55:01.753' WHERE id = '4cefd204-ecea-44b2-8343-adbe74f1117c'
     user_roles_mirror_2647_test.go:93: JSONB_TYPE_IS_ARRAY=1
     user_roles_mirror_2647_test.go:94: JSONB_IS_NULL=0
     user_roles_mirror_2647_test.go:95: RAW_SLICE_WRITE_ERROR=1
---- PASS: TestUserRolesMirrorJSONB_2647 (1.49s)
+--- PASS: TestUserRolesMirrorJSONB_2647 (1.03s)
 PASS
-ok  	tuneloop-backend/handlers	2.777s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795900600557 hold_ms=7648
+ok  	tuneloop-backend/handlers	3.578s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795902901957 hold_ms=15409
 JSONB_TYPE_IS_ARRAY=1
 JSONB_IS_NULL=0
 RAW_SLICE_WRITE_ERROR=1

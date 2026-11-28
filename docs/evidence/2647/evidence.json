@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "issue": 2647,
-  "build": "1.0.b14b1d2",
-  "commit": "b14b1d2450be129b92ba8a5546d03e59e86e491f",
+  "build": "1.0.fe596ae",
+  "commit": "fe596aed634c3a75d156840a28f5793dfca057c4",
   "dirty": false,
   "plan_sha256": "267713d1a9883b365c3f16b06291fef81206bf496bb1aaf63f17d6f11ea387e6",
-  "environment": "worktree /home/coder/worktrees/tuneloop/wt-2647 (branch issue-2647); Postgres test DB via 127.0.0.1:25432 (per-node isolated DB clone, TUNELOOP_DB_SIMPLE_PROTOCOL=1); Go 1.27; fake IAM in-process; heavy lock via heavy-run.sh",
-  "tooling_commit": "46d09c250cd0d1007b3ddaf2e3875e7c512120b1",
+  "environment": "worktree /tmp/opencode/tuneloop/wt-2647 (branch issue-2647); Postgres 127.0.0.1:15433 (tuneloop_test_2647, TUNELOOP_DB_SIMPLE_PROTOCOL=1); Go 1.27; fake IAM in-process; heavy lock via heavy-run.sh",
+  "tooling_commit": "ba3b5c40a6cace9715999be1f9521fbac4ce2d9b",
   "rows": [
     {
       "id": "R2",
@@ -15,11 +15,11 @@
       "artifacts": [
         "docs/evidence/2647/R2-write-sites.txt"
       ],
-      "assert": "exit 0；grep WRITE_SITES_ENUM=8、WRITE_SITES_UNREGISTERED=0、WRITE_SITES_STALE=0、ROLE_SITES_ENUM=8、ROLE_SITES_UNREGISTERED=0、ROLE_SITES_STALE=0、ROLE_SITE_SAME_SOURCE=8、ROLE_ASSIGN_WITHOUT_MIRROR=0、DELTA_ONLY_EXEMPT=1、UNRESOLVED_DERIVED=0、R2_NEGATIVE_CONTROL_VAR=1、ALLOWLIST_ENTRIES=3、ALLOWLIST_UNLINKED=0",
-      "actual": "PASS：WRITE_SITES_ENUM=8 / UNREGISTERED=0 / STALE=0；ROLE_SITES_ENUM=8 / ROLE_SITES_UNREGISTERED=0 / ROLE_SITES_STALE=0；ROLE_SITE_SAME_SOURCE=8（8 个 role 写全部与 `<sym>.All` 同源配对）；ROLE_ASSIGN_WITHOUT_MIRROR=0；UNRESOLVED_DERIVED=0；DELTA_ONLY_EXEMPT=1（iam_proxy delta-only 守卫 + 同族 roles 写）；ALLOWLIST_ENTRIES=3 / ALLOWLIST_UNLINKED=0；WRITE_INLINE_LITERAL=0；R2_NEGATIVE_CONTROL_VAR=1（合成变量形态负例被判缺镜像）",
+      "assert": "exit 0；grep WRITE_SITES_ENUM=8、WRITE_SITES_UNREGISTERED=0、WRITE_SITES_STALE=0、ROLE_SITES_ENUM=8、ROLE_SITES_UNREGISTERED=0、ROLE_SITES_STALE=0、ROLE_SITE_SAME_SOURCE=8、ROLE_ASSIGN_WITHOUT_MIRROR=0、DELTA_ONLY_EXEMPT=1、DELTA_ONLY_REGISTERED=1、UNRESOLVED_DERIVED=0、ALLOWLIST_ENTRIES=3、ALLOWLIST_UNLINKED=0、INIT_IAM_ROLE_ENTRIES=11、INIT_IAM_ROLE_UNLINKED=0、LITERAL_ROLE_UNACCOUNTED=0、WRITE_INLINE_LITERAL=0、R2_NEGATIVE_CONTROL_VAR=1、R2_INJECT_injD/injI/injC/injH_EXIT=1",
+      "actual": "PASS：WRITE_SITES_ENUM=8 / WRITE_SITES_UNREGISTERED=0 / WRITE_SITES_STALE=0；ROLE_SITES_ENUM=8 / ROLE_SITES_UNREGISTERED=0 / ROLE_SITES_STALE=0；ROLE_SITE_SAME_SOURCE=8（8 个 role 写全部与 `<sym>.All` 同源配对）；ROLE_ASSIGN_WITHOUT_MIRROR=0（含 same_source=0）；DELTA_ONLY_EXEMPT=1 / DELTA_ONLY_REGISTERED=1（守卫行 `if len(existingUser.Roles) == 0 {`）；UNRESOLVED_DERIVED=0；ALLOWLIST_ENTRIES=3 / ALLOWLIST_UNLINKED=0；INIT_IAM_ROLE_ENTRIES=11 / INIT_IAM_ROLE_UNLINKED=0；LITERAL_ROLE_UNACCOUNTED=0（无静默桶）；WRITE_INLINE_LITERAL=0；R2_NEGATIVE_CONTROL_VAR=1；四形态注入自检 injD/injI/injC/injH 全部 exit 1",
       "expected": "PASS",
-      "negative": "追加第二处只写 role（expr=newRole）或新增内联 Updates(map[string]interface{}{\"role\": …}) → ROLE_SITES_ENUM=9 且 ROLE_ASSIGN_WITHOUT_MIRROR>0 → FAIL",
-      "negative_result": "追加第二处只写 role（expr=newRole）或新增内联 Updates(map…{\"role\": …}) → ROLE_SITES_UNREGISTERED>0 或 ROLE_ASSIGN_WITHOUT_MIRROR>0 → FAIL",
+      "negative": "追加第二处只写 role（expr=newRole）、单行复合字面量 `models.User{Role:/Roles: …}`、内联 `Updates(map[string]interface{}{\"role\": \"site_admin\"})`、或字面量 role 赋值 → ROLE_SITES_ENUM=9 / WRITE_SITES_ENUM=9 且 ROLE_ASSIGN_WITHOUT_MIRROR>0 → FAIL",
+      "negative_result": "injA ROLE_SITES_ENUM=9 ROLE_ASSIGN_WITHOUT_MIRROR=1；injD injI injC injH 均 exit 1（R2_INJECT_*_EXIT=1）",
       "pass": true
     },
     {
@@ -43,8 +43,8 @@
       "artifacts": [
         "docs/evidence/2647/R8-role-change-mirror.txt"
       ],
-      "assert": "exit 0；grep HTTP=200、MIRROR_PRIMARY=site_admin、MIRROR_COLUMN_CONTAINS_SITE_ADMIN=1、MIRROR_COLUMN_CONTAINS_SITE_MEMBER=1、IAM_ASSIGN_CALLS=1、ROLE_ASSIGN_WITHOUT_MIRROR=0、TOKEN_SOURCE=scan、TEST_EXIT=0",
-      "actual": "PASS：HTTP=200、MIRROR_PRIMARY=site_admin、MIRROR_COLUMN_CONTAINS_SITE_ADMIN=1、MIRROR_COLUMN_CONTAINS_SITE_MEMBER=1（IAM ADD-only 保留旧角色）、IAM_ASSIGN_CALLS=1；ROLE_ASSIGN_WITHOUT_MIRROR=0 由扫描计算（TOKEN_SOURCE=scan）；TEST_EXIT=0",
+      "assert": "exit 0；grep HTTP=200、MIRROR_PRIMARY=site_admin、MIRROR_COLUMN_CONTAINS_SITE_ADMIN=1、MIRROR_COLUMN_CONTAINS_SITE_MEMBER=1、IAM_ASSIGN_CALLS=1、ROLE_ASSIGN_WITHOUT_MIRROR=0、ROLE_SITE_SAME_SOURCE=8、TOKEN_SOURCE=scan、TEST_EXIT=0",
+      "actual": "PASS：HTTP=200、MIRROR_PRIMARY=site_admin、MIRROR_COLUMN_CONTAINS_SITE_ADMIN=1、MIRROR_COLUMN_CONTAINS_SITE_MEMBER=1（IAM ADD-only 保留旧角色）、IAM_ASSIGN_CALLS=1；ROLE_ASSIGN_WITHOUT_MIRROR=0 / ROLE_SITE_SAME_SOURCE=8 由与 R2 同一个 gate_run 扫描计算（TOKEN_SOURCE=scan，含 D9 同源）；TEST_EXIT=0",
       "expected": "PASS",
       "negative": "只写 role 不写 roles（MIRROR_COLUMN_CONTAINS_SITE_ADMIN=0）或 token 来自测试日志（TOKEN_SOURCE=test）→ FAIL",
       "negative_result": "只写 role 不写 roles（MIRROR_COLUMN_CONTAINS_SITE_ADMIN=0）或 token 来自测试日志（TOKEN_SOURCE=test）→ FAIL",
@@ -71,11 +71,11 @@
       "artifacts": [
         "docs/evidence/2647/R10-r2-redgreen.txt"
       ],
-      "assert": "exit 0；grep RED_ROLE_WITHOUT_MIRROR>0、GREEN_ROLE_WITHOUT_MIRROR=0、REDGREEN_OK=1",
-      "actual": "PASS：红样（删掉 UpdateUser 的镜像写）RED_ROLE_WITHOUT_MIRROR=1；绿样 GREEN_ROLE_WITHOUT_MIRROR=0；REDGREEN_OK=1",
+      "assert": "exit 0；grep RED_ROLE_WITHOUT_MIRROR>0、GREEN_ROLE_WITHOUT_MIRROR=0、RED_GATE_EXIT=1、GREEN_GATE_EXIT=0、REDGREEN_OK=1",
+      "actual": "PASS：红样（删掉 UpdateUser 的镜像写）RED_ROLE_WITHOUT_MIRROR=1、RED_GATE_EXIT=1；绿样 GREEN_ROLE_WITHOUT_MIRROR=0、GREEN_GATE_EXIT=0；REDGREEN_OK=1",
       "expected": "PASS",
-      "negative": "红样不红（RED_ROLE_WITHOUT_MIRROR=0）→ FAIL",
-      "negative_result": "红样不红（RED_ROLE_WITHOUT_MIRROR=0）→ FAIL",
+      "negative": "红样不红（RED_ROLE_WITHOUT_MIRROR=0 或 RED_GATE_EXIT=0）→ FAIL",
+      "negative_result": "红样不红（RED_ROLE_WITHOUT_MIRROR=0 或 RED_GATE_EXIT=0）→ FAIL",
       "pass": true
     },
     {
@@ -99,11 +99,11 @@
       "artifacts": [
         "docs/evidence/2647/R12-role-write-injection.txt"
       ],
-      "assert": "exit 0；grep R12_INJECT_EXIT=1、R12_CLEAN_EXIT=0、INJECTION_CLEANED=1",
-      "actual": "PASS：注入 `updates[\"role\"] = newRole`（同函数同 map、无新镜像写）→ R12_INJECT_EXIT=1；移除注入 → R12_CLEAN_EXIT=0；INJECTION_CLEANED=1",
+      "assert": "exit 0；grep R12_INJECT_EXIT=1、R12_INJECT_ASSERT（ROLE_SITES_ENUM=9 / ROLE_SITES_UNREGISTERED=1 / ROLE_ASSIGN_WITHOUT_MIRROR=1）、R12_CLEAN_EXIT=0、R12_CLEAN_ASSERT（ROLE_SITES_ENUM=8 / ROLE_ASSIGN_WITHOUT_MIRROR=0）、INJECTION_CLEANED=1",
+      "actual": "PASS：注入 `updates[\"role\"] = newRole`（同函数同 map、无新镜像写）→ R12_INJECT_EXIT=1；触发断言 ROLE_SITES_ENUM=9 ROLE_SITES_UNREGISTERED=1 ROLE_ASSIGN_WITHOUT_MIRROR=1；移除注入 → R12_CLEAN_EXIT=0 / ROLE_SITES_ENUM=8 ROLE_ASSIGN_WITHOUT_MIRROR=0；INJECTION_CLEANED=1",
       "expected": "PASS",
-      "negative": "注入后门禁仍 exit 0（R12_INJECT_EXIT=0）→ FAIL",
-      "negative_result": "注入后门禁仍 exit 0（R12_INJECT_EXIT=0）→ FAIL",
+      "negative": "注入后门禁仍 exit 0（R12_INJECT_EXIT=0）或触发断言不含 ROLE_SITES_ENUM=9 / ROLE_ASSIGN_WITHOUT_MIRROR=1 → FAIL",
+      "negative_result": "注入后门禁仍 exit 0（R12_INJECT_EXIT=0）或触发断言不含 ROLE_SITES_ENUM=9 / ROLE_ASSIGN_WITHOUT_MIRROR=1 → FAIL",
       "pass": true
     }
   ]

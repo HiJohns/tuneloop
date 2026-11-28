@@ -1,37 +1,38 @@
-# build=1.0.b14b1d2 # commit=b14b1d2450be129b92ba8a5546d03e59e86e491f # dirty=false
-# tree=b14b1d2450be129b92ba8a5546d03e59e86e491f
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 at_ms=1795900601414 wait_ms=581
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 wait_ms=581
+# build=1.0.fe596ae # commit=fe596aed634c3a75d156840a28f5793dfca057c4 # dirty=false
+# tree=fe596aed634c3a75d156840a28f5793dfca057c4
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s117-p117-87c71e at_ms=1795902902334 wait_ms=101
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s117-p117-87c71e wait_ms=101
 [WARNING] No .env file found in common paths
-2026/11/28 21:16:45 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647 sslmode=disable
-2026/11/28 21:16:46 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647
-2026/11/28 21:16:46 [DB] Connected to database 'tuneloop_test_2647'
+2026/11/28 21:55:09 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2 sslmode=disable
+2026/11/28 21:55:10 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2
+2026/11/28 21:55:10 [DB] Connected to database 'tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2'
 === RUN   TestUpdateUserRoleMirror_2647
-2026/11/28 21:16:46 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647 sslmode=disable
-2026/11/28 21:16:46 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647
-2026/11/28 21:16:46 [DB] Connected to database 'tuneloop_test_2647'
+2026/11/28 21:55:10 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2 sslmode=disable
+2026/11/28 21:55:10 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2
+2026/11/28 21:55:10 [DB] Connected to database 'tuneloop_test_node_opencode_s117_p117_87c71e_adb495a2'
 
-2026/11/28 21:16:48 [32m/home/coder/worktrees/tuneloop/wt-2647/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[838.458ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
-2026/11/28 21:16:48 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33397, clientID=test-ns, namespace=test-ns
-2026/11/28 21:16:48 [IAMClient] Updated user role with user token: user=8640d5bc-a0f3-40c4-87f9-8ec3eed60308 role=ADMIN org=33333333-3333-4333-8333-333333333333
-2026/11/28 21:16:48 [IAMClient] Obtained client credentials token, expires in 3600s
-2026/11/28 21:16:48 [IAMClient] Incremented perm_version
-2026/11/28 21:16:48 [IAMClient] Assigned role template site_admin to user 8640d5bc-a0f3-40c4-87f9-8ec3eed60308 (via user token)
+2026/11/28 21:55:11 [32m/tmp/opencode/tuneloop/wt-2647/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[593.778ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/11/28 21:55:11 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41473, clientID=test-ns, namespace=test-ns
+2026/11/28 21:55:11 [IAMClient] Updated user role with user token: user=fd282e14-ff48-4c0d-83ba-98d675b11179 role=ADMIN org=33333333-3333-4333-8333-333333333333
+2026/11/28 21:55:11 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/11/28 21:55:11 [IAMClient] Incremented perm_version
+2026/11/28 21:55:11 [IAMClient] Assigned role template site_admin to user fd282e14-ff48-4c0d-83ba-98d675b11179 (via user token)
     user_roles_mirror_2647_test.go:143: HTTP=200
     user_roles_mirror_2647_test.go:144: MIRROR_PRIMARY=site_admin
     user_roles_mirror_2647_test.go:145: MIRROR_COLUMN_CONTAINS_SITE_ADMIN=1
     user_roles_mirror_2647_test.go:146: MIRROR_COLUMN_CONTAINS_SITE_MEMBER=1
     user_roles_mirror_2647_test.go:147: IAM_ASSIGN_CALLS=1
---- PASS: TestUpdateUserRoleMirror_2647 (1.52s)
+--- PASS: TestUpdateUserRoleMirror_2647 (0.86s)
 PASS
-ok  	tuneloop-backend/handlers	2.647s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795900608575 hold_ms=7161
+ok  	tuneloop-backend/handlers	1.609s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795902911471 hold_ms=9137
 HTTP=200
 MIRROR_PRIMARY=site_admin
 MIRROR_COLUMN_CONTAINS_SITE_ADMIN=1
 MIRROR_COLUMN_CONTAINS_SITE_MEMBER=1
 IAM_ASSIGN_CALLS=1
 ROLE_ASSIGN_WITHOUT_MIRROR=0
+ROLE_SITE_SAME_SOURCE=8
 TOKEN_SOURCE=scan
 TEST_EXIT=0

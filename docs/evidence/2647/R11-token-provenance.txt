@@ -1,5 +1,5 @@
-# build=1.0.b14b1d2 # commit=b14b1d2450be129b92ba8a5546d03e59e86e491f # dirty=false
-# tree=b14b1d2450be129b92ba8a5546d03e59e86e491f
+# build=1.0.fe596ae # commit=fe596aed634c3a75d156840a28f5793dfca057c4 # dirty=false
+# tree=fe596aed634c3a75d156840a28f5793dfca057c4
 ## PROVENANCE（每行 = 一个写点的 token 来源）
 TOKEN path=backend/handlers/iam_callback.go line=300 form=map-assign expr=derived.All source=derived source_kind=DeriveRoles
 TOKEN path=backend/handlers/iam_proxy.go line=982 form=struct-literal expr=mirror.All source=mirror source_kind=DeriveRoles
