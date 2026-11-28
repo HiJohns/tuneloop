@@ -216,3 +216,31 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 **跨库红线（D7）**：C 的待办只做**本地**关闭（`staff_invites`→`rejected`、`confirmation_sessions`→`cancelled`）。IAM 侧 `user_task_queues` 属运维范畴，tuneloop 不得直连 IAM 库（见 `docs/ops/pending-user-orphan-cleanup.md` §5），需要清理由运维在 IAM 侧执行。
 
 **密码步骤（D4）**：合并成功后仅当 A 无登录凭据时提示「设置登录密码 + 确认密码」（复用 #2446 凭据表单）；A 已有密码则直接成功页——不得对已有密码账户重复弹窗。
+
+## IAM 孤儿查询端点（#2470 / beaconiam#502）
+
+- **问题**：`GET /api/v1/users?status=pending` 对非全局管理员**按活跃组织关系过滤**
+  （beaconiam `internal/handler/user_handler.go`：`VisibleOrgIDs > 0` 时
+  `id IN (SELECT user_id FROM user_org_relations WHERE org_id IN … AND is_active)`）。
+  创建流程本地事务回滚留下的孤儿**没有任何关系** → 永远不返回；实测 IAM 有 2 个 pending
+  而接口 `scanned=1`。
+- **上游修复（beaconiam#502）**：新增只读端点，命名空间内全量查询、不套用关系可见性过滤。
+
+| 项 | 契约 |
+|---|---|
+| 路径 | `GET /api/v1/users/orphans` |
+| Query | `min_age_minute`（创建时间早于该分钟数）、`page`、`page_size`（tuneloop 用 100，上限 100 页） |
+| 鉴权 | 用户 token（`Authorization`），命名空间管理员及以上 |
+| 响应 | `{ "users": [...], "total": n, "scanned_pending": n }`（`users` 与 tuneloop `services.User` 同构：`id`/`username`/`name`/`email`/`phone`/`status`/`org_id`/`created_at`） |
+| 语义 | `users` = 满足 `min_age_minute` 的**无活跃关系** pending 候选；`scanned_pending` = 命名空间内全量 pending 数（用于 `scanned` 展示，不得用 `users` 条数推断） |
+
+- **tuneloop 消费与回退（D2，先发 tuneloop 后发 IAM 也安全）**：
+  `services.IAMClient.ListOrphanCandidatesWithToken` 先调上述端点；遇到
+  **404 / 405**（旧 IAM 无该端点）或**响应缺 `users` 字段**（协议错误，区别于「合法空列表」）
+  时回退到既有 `GET /api/v1/users?status=pending`，置 `Unsupported=true`，
+  并 `log.Printf("[IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list")`。
+- **对外标记**：`GET /api/admin/iam-orphans` 响应 `fallback_unsupported`（bool）+
+  `endpoint`（`orphans|pending`）+ `scanned`（新端点取 `scanned_pending`，回退取可见 pending 条数）；
+  PC 面板据 `fallback_unsupported` 显示「当前 IAM 版本不支持全量孤儿扫描（仅显示可见 pending）」。
+- **部署顺序**：tuneloop 先发（带回退）→ beaconiam#502 后发；回退期面板显示能力提示，不静默。
+- 相关：#2369（孤儿面板来源）、#2382（预生产回执被本缺陷阻塞）、#2469（同面板空态/告警 UX）。
