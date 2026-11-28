@@ -1,0 +1,39 @@
+# build=1.0.061e06682 # commit=061e06682bb7644ca976f677ebe899c3f0eae2a9 # dirty=false
+=== go build ./... ===
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s84-p84-d92b62 at_ms=1795720876222 wait_ms=163806
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s84-p84-d92b62 wait_ms=163806
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795720898321 hold_ms=22099
+BUILD_EXIT=0
+=== go test (reject behavior) ===
+=== RUN   TestRejectConfirmationSession_2575
+=== RUN   TestRejectConfirmationSession_2575/waiting_stays_rejectable
+=== RUN   TestRejectConfirmationSession_2575/confirmed_is_not_rejectable
+=== RUN   TestRejectConfirmationSession_2575/expired_is_rejected_with_40002
+=== RUN   TestRejectConfirmationSession_2575/rejected_is_idempotent
+=== RUN   TestRejectConfirmationSession_2575/failed_is_not_rejectable
+=== RUN   TestRejectConfirmationSession_2575/wrong_token_is_404
+=== RUN   TestRejectConfirmationSession_2575/no_action_executed_for_guarded_sessions
+--- PASS: TestRejectConfirmationSession_2575 (0.09s)
+=== RUN   TestIAMCallbackReject_2575
+=== RUN   TestIAMCallbackReject_2575/confirmed_session_is_not_flipped
+=== RUN   TestIAMCallbackReject_2575/waiting_session_is_rejected
+=== RUN   TestIAMCallbackReject_2575/failed_session_is_not_rejectable
+--- PASS: TestIAMCallbackReject_2575 (0.03s)
+PASS
+ok  	tuneloop-backend/handlers	0.978s
+CASE_BAD_TOKEN=404
+CASE_CONFIRMED=40901
+CASE_CONFIRMED_STATUS=confirmed
+CASE_EXPIRED=40002
+CASE_EXPIRED_STATUS=waiting
+CASE_FAILED=40901
+CASE_REJECTED_IDEMPOTENT=1
+CASE_WAITING=20000
+CASE_WAITING_STATUS=rejected
+CB_CONFIRMED=already_confirmed
+CB_CONFIRMED_STATUS=confirmed
+CB_FAILED=not_rejectable
+CB_WAITING_STATUS=rejected
+NO_ACTION_EXECUTED=1
+TEST_EXIT=0
+R2_OK
