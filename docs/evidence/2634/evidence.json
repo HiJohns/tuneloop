@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
   "issue": 2634,
-  "build": "1.0.8d0226e24",
-  "commit": "8d0226e24de73970e79bc74061e67f38f4087344",
+  "build": "1.0.eb4585fd4",
+  "commit": "eb4585fd4e7a261347fea512119224f657b760ac",
   "dirty": false,
-  "plan_sha256": "c2d2433625d0daceab42cb84fb234b81bad6e0267bcde980cbc5444e1d6789b6",
+  "plan_sha256": "9939f90b96ca2e254ecbce640986d585ce4d2e68e67e088bb5b57123e792b875",
   "gate": {
-    "plan_sha256": "c2d2433625d0daceab42cb84fb234b81bad6e0267bcde980cbc5444e1d6789b6"
+    "plan_sha256": "9939f90b96ca2e254ecbce640986d585ce4d2e68e67e088bb5b57123e792b875"
   },
-  "tooling_commit": "c00d84454cc7589086f25ef3a871be1d00a12644",
-  "pre_ref": "4e368f692489a94336c081e5ccb11353dcb3a2a6",
+  "tooling_commit": "46d09c250cd0d1007b3ddaf2e3875e7c512120b1",
+  "pre_ref": "ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2634 (issue-2634, base origin/develop, node v22.22.3); frontend-pc static wiring assertions + node --test (pure resolver) + npm run build + eslint; real browser clicks/camera covered by [Ops-Followup of #2634]",
   "rows": [
     {
@@ -20,7 +20,7 @@
         "docs/evidence/2634/R1-prefix-defect.txt"
       ],
       "assert": "exit 0 且含 PRE_OPEN_SCANNER_CALLERS=0 PRE_SCAN_ENTRY_BUTTON=0 PRE_SCAN_INPUT_BOUND=0 PRE_QR_IMPORT_COMMENTED=1 PRE_QR_NEW_CALLS=1 PRE_MANUAL_HINT=0",
-      "actual": "PRE_OPEN_SCANNER_CALLERS=0、PRE_SCAN_ENTRY_BUTTON=0、PRE_SCAN_INPUT_BOUND=0、PRE_QR_IMPORT_COMMENTED=1、PRE_QR_NEW_CALLS=1、PRE_MANUAL_HINT=0（PRE_REF=4e368f692）",
+      "actual": "PRE_REF=ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5、PRE_PAGE_HEADER=frontend-pc/src/pages/WarehouseManagement.jsx、PRE_OPEN_SCANNER_CALLERS=0、PRE_SCAN_ENTRY_BUTTON=0、PRE_SCAN_INPUT_BOUND=0、PRE_QR_IMPORT_COMMENTED=1、PRE_QR_NEW_CALLS=1、PRE_MANUAL_HINT=0、EXIT=0",
       "expected": "PASS（6 项 token 全为期望值）",
       "negative": "修前快照已含入口/录入控件（PRE_REF 取错）→ FAIL",
       "negative_result": "修前快照实证：入口 0 调用（handleOpenScanner 仅定义）、无扫码按钮、无录入控件、QrScanner import 被注释但 `new QrScanner(` 仍存在（打开即 ReferenceError）、无手动提示。",
@@ -62,7 +62,7 @@
         "docs/evidence/2634/R4-build-lint.txt"
       ],
       "assert": "exit 0 且含 PC_BUILD=0 LINT_EXIT=0 BUNDLE_ENTRY=1 BUNDLE_QUERY=1 BUNDLE_HINT=1 BUILD_LINT_OK=1",
-      "actual": "PC_BUILD=0、LINT_EXIT=0（0 errors / 13 warnings，均为既有 no-use-before-define 类）、BUNDLE_ENTRY=1、BUNDLE_QUERY=1、BUNDLE_HINT=1、BUILD_LINT_OK=1",
+      "actual": "PC_BUILD=0、LINT_EXIT=0、BUNDLE_ENTRY=1、BUNDLE_QUERY=1、BUNDLE_HINT=1、BUILD_LINT_OK=1",
       "expected": "PASS（6 项 token 全为期望值）",
       "negative": "构建失败 / ESLint 非 0 / 产物缺入口文案 → FAIL",
       "negative_result": "构建失败或 eslint 非 0 → BUILD_LINT_OK=0；产物里找不到「扫码验收」/「查询并定位」/「暂不支持自动识别」→ 对应 BUNDLE_* token 变 0 → FAIL。",

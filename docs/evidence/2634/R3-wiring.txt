@@ -1,6 +1,6 @@
-# build=1.0.8d0226e24 # commit=8d0226e24de73970e79bc74061e67f38f4087344 # dirty=false
-# tree=8d0226e24de73970e79bc74061e67f38f4087344
-# pre_ref=4e368f692489a94336c081e5ccb11353dcb3a2a6
+# build=1.0.eb4585fd4 # commit=eb4585fd4e7a261347fea512119224f657b760ac # dirty=false
+# tree=e5d529ebce3f7b216537c0abb6dfd4b4449c367b
+# pre_ref=ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5
 PAGE=frontend-pc/src/pages/WarehouseManagement.jsx
 ENTRY_BUTTON=1
 OPEN_SCANNER_CALLERS=1

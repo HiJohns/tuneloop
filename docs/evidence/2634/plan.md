@@ -1,4 +1,9 @@
-## Accepted Plan — #2634 [Gap] PC 库管工作台「扫码验收」弹窗：补入口 + 可录入/可产出结果的控件（零新依赖，复用既有验收动作）
+## Accepted Plan — #2634 [Gap] PC 库管工作台「扫码验收」弹窗：补入口 + 可录入/可产出结果的控件（零新依赖，复用既有验收动作）｜Rev.2（R2/R3 token 逐字回填；#2609 为硬前置，不做常量兜底）
+> **Rev.2 说明（采纳 packet 的 plan_delta + Owner 2026-11-28「按 #2609 一致处理」）**：
+> ① R2 合同/矩阵/G0 的 token 集回填为 **11 项**（新增 `TOTAL_BEFORE_CAP=1`、`SCAN_RESOLVE_CASES=10`）；
+> ② R3 回填为 **18 项**（新增 `CAP_HINT=1`、`CAP_HINT_DEAD=0`、`ACTION_AWAIT_SUCCESS=1`、`SCAN_STATE_RESET=1`）；
+> ③ 变更点 4/5/6 按 packet 逐条落地：`resolveScanCandidates` 返回 `{kind,list,total}`（`total`=截断前命中数）、`total>5` 出 `Alert` 提示、三个动作 `await` 成功后才关窗、开/关都 `resetScanState()`；
+> ④ **#2609 为硬前置**（`userFacingErrorMessage` 唯一出口），**不**用本地常量兜底；`#2609` 未合入 `origin/develop` 时本单 HOLD。
 
 Tags: bug, code:frontend
 
@@ -76,8 +81,8 @@ Tags: bug, code:frontend
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据 |
 |---|---|---|---|---|---|---|
 | R1 缺陷实证（修前快照） | `frontend-pc/src/pages/WarehouseManagement.jsx` | `bash scripts/verify-2634.sh r1` | 修前 `PRE_REF` | PC（静态） | `PRE_OPEN_SCANNER_CALLERS=0`、`PRE_SCAN_ENTRY_BUTTON=0`、`PRE_SCAN_INPUT_BOUND=0`、`PRE_QR_IMPORT_COMMENTED=1`、`PRE_QR_NEW_CALLS=1`、`PRE_MANUAL_HINT=0` | R1 |
-| R2 纯函数匹配行为 | `frontend-pc/src/utils/scanResolve.js` | `bash scripts/verify-2634.sh r2` | `node --test`（无 DB/DOM） | PC（纯逻辑） | `SCAN_RESOLVE_CASES=9`、`EXACT_ORDER_NO=1`、`EXACT_SN=1`、`CASE_INSENSITIVE=1`、`FUZZY_FALLBACK=1`、`EMPTY_CODE_NONE=1`、`NO_MATCH_NONE=1`、`CANDIDATE_CAP_5=1`、`NULL_LIST_GUARD=1`、`EXIT=0` | R2 |
-| R3 弹窗接线（入口 + 录入 + 复用动作 + 相机降级 + 死码清零） | `frontend-pc/src/pages/WarehouseManagement.jsx` | `bash scripts/verify-2634.sh r3` | 修后工作树 | PC（静态） | `ENTRY_BUTTON=1`、`OPEN_SCANNER_CALLERS=1`、`SCAN_INPUT_BOUND=1`、`SCAN_SUBMIT=1`、`SCAN_API_KEYWORD=1`、`ACTION_REUSE_DELIVERY=1`、`ACTION_REUSE_INSPECT=1`、`CAMERA_GUARD=1`、`STREAM_CLEANUP=1`、`HELPER_USED=1`、`MANUAL_HINT=1`、`QR_DEAD_CALL=0`、`QR_IMPORT_COMMENTED=0`、`LEGACY_SCAN_STATE=0` | R3 |
+| R2 纯函数匹配行为 | `frontend-pc/src/utils/scanResolve.js` | `bash scripts/verify-2634.sh r2` | `node --test`（无 DB/DOM） | PC（纯逻辑） | `SCAN_RESOLVE_CASES=10`、`EXACT_ORDER_NO=1`、`EXACT_SN=1`、`CASE_INSENSITIVE=1`、`FUZZY_FALLBACK=1`、`EMPTY_CODE_NONE=1`、`NO_MATCH_NONE=1`、`CANDIDATE_CAP_5=1`、`TOTAL_BEFORE_CAP=1`、`NULL_LIST_GUARD=1`、`EXIT=0` | R2 |
+| R3 弹窗接线（入口 + 录入 + 复用动作 + 相机降级 + 死码清零） | `frontend-pc/src/pages/WarehouseManagement.jsx` | `bash scripts/verify-2634.sh r3` | 修后工作树 | PC（静态） | `ENTRY_BUTTON=1`、`OPEN_SCANNER_CALLERS=1`、`SCAN_INPUT_BOUND=1`、`SCAN_SUBMIT=1`、`SCAN_API_KEYWORD=1`、`ACTION_REUSE_DELIVERY=1`、`ACTION_REUSE_INSPECT=1`、`CAMERA_GUARD=1`、`STREAM_CLEANUP=1`、`HELPER_USED=1`、`MANUAL_HINT=1`、`QR_DEAD_CALL=0`、`QR_IMPORT_COMMENTED=0`、`LEGACY_SCAN_STATE=0`、`CAP_HINT=1`、`CAP_HINT_DEAD=0`、`ACTION_AWAIT_SUCCESS=1`、`SCAN_STATE_RESET=1` | R3 |
 | R4 构建 + ESLint + 产物入口探针 | `frontend-pc/src/pages/WarehouseManagement.jsx` | `bash scripts/verify-2634.sh r4` | 修后工作树（依赖已装） | PC 构建产物 | `PC_BUILD=0`、`LINT_EXIT=0`、`BUNDLE_ENTRY=1`、`BUNDLE_QUERY=1`、`BUNDLE_HINT=1`、`BUILD_LINT_OK=1` | R4 |
 
 ### G0 Golden Acceptance
@@ -85,8 +90,8 @@ Tags: bug, code:frontend
 | 行 | fixture | entry | artifact | assertions | negative |
 |---|---|---|---|---|---|
 | R1 | 修前 `PRE_REF`（最早 `fix(issue-2634)` 的父提交）的 `WarehouseManagement.jsx` | `bash scripts/verify-2634.sh r1` | `docs/evidence/2634/R1-prefix-defect.txt` | `PRE_OPEN_SCANNER_CALLERS=0`、`PRE_SCAN_ENTRY_BUTTON=0`、`PRE_SCAN_INPUT_BOUND=0`、`PRE_QR_IMPORT_COMMENTED=1`、`PRE_QR_NEW_CALLS=1`、`PRE_MANUAL_HINT=0` | 修前快照里已存在入口/录入控件（说明 `PRE_REF` 取错，基线不可信）→ FAIL |
-| R2 | 9 个固定 fixture 订单（含 `order_no` / `instrument_sn` / 大小写混合 / 空串 / 无匹配 / >5 条候选 / `null` 列表） | `bash scripts/verify-2634.sh r2` | `docs/evidence/2634/R2-resolve-unit.txt` | `SCAN_RESOLVE_CASES=9`、`EXACT_ORDER_NO=1`、`EXACT_SN=1`、`CASE_INSENSITIVE=1`、`FUZZY_FALLBACK=1`、`EMPTY_CODE_NONE=1`、`NO_MATCH_NONE=1`、`CANDIDATE_CAP_5=1`、`NULL_LIST_GUARD=1`、`EXIT=0` | 精确匹配退回模糊、SN 不可匹配、空串变成全量、候选超过 5 条、`null` 列表抛错 → 任一即 FAIL |
-| R3 | 修后工作树（`frontend-pc/src/pages/WarehouseManagement.jsx` + `frontend-pc/src/utils/scanResolve.js`） | `bash scripts/verify-2634.sh r3` | `docs/evidence/2634/R3-wiring.txt` | `ENTRY_BUTTON=1`、`OPEN_SCANNER_CALLERS=1`、`SCAN_INPUT_BOUND=1`、`SCAN_SUBMIT=1`、`SCAN_API_KEYWORD=1`、`ACTION_REUSE_DELIVERY=1`、`ACTION_REUSE_INSPECT=1`、`CAMERA_GUARD=1`、`STREAM_CLEANUP=1`、`HELPER_USED=1`、`MANUAL_HINT=1`、`QR_DEAD_CALL=0`、`QR_IMPORT_COMMENTED=0`、`LEGACY_SCAN_STATE=0` | 仍无入口（`OPEN_SCANNER_CALLERS=0`）、无录入控件、动作另写一套（不复用 handler）、相机失败阻断录入、`new QrScanner` 残留、`scannedData`/`scannerRef` 残留 → 任一即 FAIL |
+| R2 | 9 个固定 fixture 订单（含 `order_no` / `instrument_sn` / 大小写混合 / 空串 / 无匹配 / >5 条候选 / `null` 列表） | `bash scripts/verify-2634.sh r2` | `docs/evidence/2634/R2-resolve-unit.txt` | `SCAN_RESOLVE_CASES=10`、`EXACT_ORDER_NO=1`、`EXACT_SN=1`、`CASE_INSENSITIVE=1`、`FUZZY_FALLBACK=1`、`EMPTY_CODE_NONE=1`、`NO_MATCH_NONE=1`、`CANDIDATE_CAP_5=1`、`TOTAL_BEFORE_CAP=1`、`NULL_LIST_GUARD=1`、`EXIT=0` | 精确匹配退回模糊、SN 不可匹配、空串变成全量、候选超过 5 条、`total` 不反映截断前条数、`null` 列表抛错 → 任一即 FAIL |
+| R3 | 修后工作树（`frontend-pc/src/pages/WarehouseManagement.jsx` + `frontend-pc/src/utils/scanResolve.js`） | `bash scripts/verify-2634.sh r3` | `docs/evidence/2634/R3-wiring.txt` | `ENTRY_BUTTON=1`、`OPEN_SCANNER_CALLERS=1`、`SCAN_INPUT_BOUND=1`、`SCAN_SUBMIT=1`、`SCAN_API_KEYWORD=1`、`ACTION_REUSE_DELIVERY=1`、`ACTION_REUSE_INSPECT=1`、`CAMERA_GUARD=1`、`STREAM_CLEANUP=1`、`HELPER_USED=1`、`MANUAL_HINT=1`、`QR_DEAD_CALL=0`、`QR_IMPORT_COMMENTED=0`、`LEGACY_SCAN_STATE=0`、`CAP_HINT=1`、`CAP_HINT_DEAD=0`、`ACTION_AWAIT_SUCCESS=1`、`SCAN_STATE_RESET=1` | 仍无入口（`OPEN_SCANNER_CALLERS=0`）、无录入控件、动作另写一套（不复用 handler）、相机失败阻断录入、`new QrScanner` 残留、`scannedData`/`scannerRef` 残留 → 任一即 FAIL |
 | R4 | 修后工作树（`frontend-pc` 依赖已装） | `bash scripts/verify-2634.sh r4` | `docs/evidence/2634/R4-build-lint.txt` | `PC_BUILD=0`、`LINT_EXIT=0`、`BUNDLE_ENTRY=1`、`BUNDLE_QUERY=1`、`BUNDLE_HINT=1`、`BUILD_LINT_OK=1` | 构建失败、ESLint 非 0（`no-undef`/`no-unused-vars` 错误）、产物里找不到「扫码验收」/「查询并定位」/「暂不支持自动识别」→ 任一即 FAIL |
 
 ### Evidence Contract
@@ -94,8 +99,8 @@ Tags: bug, code:frontend
 | 行 ID | 命令 | 产物（仓库可见路径） | 断言（机器可判定） | 期望值 | 负例 | 责任人 |
 |---|---|---|---|---|---|---|
 | R1 | `bash scripts/verify-2634.sh r1 > docs/evidence/2634/R1-prefix-defect.txt` | `docs/evidence/2634/R1-prefix-defect.txt` | exit 0 且含 `PRE_OPEN_SCANNER_CALLERS=0` `PRE_SCAN_ENTRY_BUTTON=0` `PRE_SCAN_INPUT_BOUND=0` `PRE_QR_IMPORT_COMMENTED=1` `PRE_QR_NEW_CALLS=1` `PRE_MANUAL_HINT=0` | PASS（6 项 token 全为期望值） | 修前快照已含入口/录入控件（`PRE_REF` 取错）→ FAIL | dev |
-| R2 | `bash scripts/verify-2634.sh r2 > docs/evidence/2634/R2-resolve-unit.txt` | `docs/evidence/2634/R2-resolve-unit.txt` | exit 0 且含 `SCAN_RESOLVE_CASES=9` `EXACT_ORDER_NO=1` `EXACT_SN=1` `CASE_INSENSITIVE=1` `FUZZY_FALLBACK=1` `EMPTY_CODE_NONE=1` `NO_MATCH_NONE=1` `CANDIDATE_CAP_5=1` `NULL_LIST_GUARD=1` `EXIT=0` | PASS（10 项 token 全为期望值） | 精确退化模糊、SN 不可匹配、空串全量、候选 >5、`null` 抛错 → FAIL | dev |
-| R3 | `bash scripts/verify-2634.sh r3 > docs/evidence/2634/R3-wiring.txt` | `docs/evidence/2634/R3-wiring.txt` | exit 0 且含 `ENTRY_BUTTON=1` `OPEN_SCANNER_CALLERS=1` `SCAN_INPUT_BOUND=1` `SCAN_SUBMIT=1` `SCAN_API_KEYWORD=1` `ACTION_REUSE_DELIVERY=1` `ACTION_REUSE_INSPECT=1` `CAMERA_GUARD=1` `STREAM_CLEANUP=1` `HELPER_USED=1` `MANUAL_HINT=1` `QR_DEAD_CALL=0` `QR_IMPORT_COMMENTED=0` `LEGACY_SCAN_STATE=0` | PASS（14 项 token 全为期望值） | 无入口、无录入、动作不复用、相机失败阻断、死码残留 → FAIL | dev |
+| R2 | `bash scripts/verify-2634.sh r2 > docs/evidence/2634/R2-resolve-unit.txt` | `docs/evidence/2634/R2-resolve-unit.txt` | exit 0 且含 `SCAN_RESOLVE_CASES=10` `EXACT_ORDER_NO=1` `EXACT_SN=1` `CASE_INSENSITIVE=1` `FUZZY_FALLBACK=1` `EMPTY_CODE_NONE=1` `NO_MATCH_NONE=1` `CANDIDATE_CAP_5=1` `TOTAL_BEFORE_CAP=1` `NULL_LIST_GUARD=1` `EXIT=0` | PASS（11 项 token 全为期望值） | 精确退化模糊、SN 不可匹配、空串全量、候选 >5、`null` 抛错 → FAIL | dev |
+| R3 | `bash scripts/verify-2634.sh r3 > docs/evidence/2634/R3-wiring.txt` | `docs/evidence/2634/R3-wiring.txt` | exit 0 且含 `ENTRY_BUTTON=1` `OPEN_SCANNER_CALLERS=1` `SCAN_INPUT_BOUND=1` `SCAN_SUBMIT=1` `SCAN_API_KEYWORD=1` `ACTION_REUSE_DELIVERY=1` `ACTION_REUSE_INSPECT=1` `CAMERA_GUARD=1` `STREAM_CLEANUP=1` `HELPER_USED=1` `MANUAL_HINT=1` `QR_DEAD_CALL=0` `QR_IMPORT_COMMENTED=0` `LEGACY_SCAN_STATE=0` `CAP_HINT=1` `CAP_HINT_DEAD=0` `ACTION_AWAIT_SUCCESS=1` `SCAN_STATE_RESET=1` | PASS（18 项 token 全为期望值） | 无入口、无录入、动作不复用、相机失败阻断、死码残留 → FAIL | dev |
 | R4 | `bash scripts/verify-2634.sh r4 > docs/evidence/2634/R4-build-lint.txt` | `docs/evidence/2634/R4-build-lint.txt` | exit 0 且含 `PC_BUILD=0` `LINT_EXIT=0` `BUNDLE_ENTRY=1` `BUNDLE_QUERY=1` `BUNDLE_HINT=1` `BUILD_LINT_OK=1` | PASS（6 项 token 全为期望值） | 构建失败 / ESLint 非 0 / 产物缺入口文案 → FAIL | dev |
 
 ### Artifact Provenance
@@ -172,6 +177,8 @@ Tags: bug, code:frontend
 
 ### Dependencies
 
+- #2609
+
 - #2612
 
 ### Workload
@@ -196,4 +203,5 @@ Tags: bug, code:frontend
 | 10 | 未修边界（deferred） | 自动二维码识别（`qr-scanner`）、组件测试基建、ui.md 规格 → 另立；真实点击/相机 → `[Ops-Followup of #2634]` | Out of Scope |
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 
