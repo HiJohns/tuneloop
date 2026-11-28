@@ -92,28 +92,46 @@ var scopeLabels = map[Scope]map[string]string{
 //	*json.SyntaxError                           → 请求体格式不正确，请检查后重试
 //	anything else (io.EOF, unexpected EOF, nil) → 参数不合法，请检查后重试
 func Message(err error, scopes ...Scope) string {
+	return render(joinScope(scopes), "", err)
+}
+
+// MessageScoped renders a binding failure with endpoint-scoped field labels.
+//
+// Scoped labels only override fields whose JSON name carries a different
+// meaning in the given endpoint (#2608): `items` is 乐器列表 for
+// `inventory.BatchUpdateRent` but 权益项 for
+// `membership_benefits.UpdateLevelBenefits`. The global table stays the single
+// owner; a scope only supplies overrides. An unknown/empty scope falls back to
+// the global table, so `Message(err)` keeps the exact #2603 semantics.
+func MessageScoped(scope string, err error) string {
+	return render(ScopeDefault, scope, err)
+}
+
+// render is the single rendering path shared by Message / MessageScoped: one
+// error → one Chinese sentence, with the field 称呼 resolved by `label`.
+func render(scope Scope, endpoint string, err error) string {
 	if err == nil {
 		return FallbackMessage
 	}
-	scope := joinScope(scopes)
+	label := func(field string) string { return fieldLabel(scope, endpoint, field) }
 
 	var validationErrs validator.ValidationErrors
 	if errors.As(err, &validationErrs) && len(validationErrs) > 0 {
 		fe := validationErrs[0]
-		label := FieldLabel(fe.Field(), scope)
+		fieldLabel := label(fe.Field())
 		switch fe.Tag() {
 		case "required":
-			return messagePrefix + label + "不能为空"
+			return messagePrefix + fieldLabel + "不能为空"
 		case "email":
-			return messagePrefix + label + "格式不正确"
+			return messagePrefix + fieldLabel + "格式不正确"
 		case "uuid", "uuid4":
-			return messagePrefix + label + "不是合法的唯一标识"
+			return messagePrefix + fieldLabel + "不是合法的唯一标识"
 		case "numeric", "number", "gte", "lte", "gt", "lt", "min", "max":
-			return messagePrefix + label + "取值不合法"
+			return messagePrefix + fieldLabel + "取值不合法"
 		case "oneof":
-			return messagePrefix + label + "取值不在允许范围内"
+			return messagePrefix + fieldLabel + "取值不在允许范围内"
 		default:
-			return messagePrefix + label + "不合法"
+			return messagePrefix + fieldLabel + "不合法"
 		}
 	}
 
@@ -123,7 +141,7 @@ func Message(err error, scopes ...Scope) string {
 		if field == "" {
 			return FallbackMessage
 		}
-		return messagePrefix + FieldLabel(field, scope) + "类型不正确"
+		return messagePrefix + label(field) + "类型不正确"
 	}
 
 	var syntaxErr *json.SyntaxError
@@ -141,6 +159,19 @@ func Message(err error, scopes ...Scope) string {
 // back to the JSON snake_case name so that a freshly added field still reads as
 // an API name — never as a Go identifier such as `ManagerPhone`.
 func FieldLabel(field string, scopes ...Scope) string {
+	return fieldLabel(joinScope(scopes), "", field)
+}
+
+// FieldLabelScoped is FieldLabel with endpoint-scoped overrides applied first.
+// Scoped labels win only for fields listed in bindFieldLabelsScoped[scope];
+// everything else resolves through the global table (#2608 D6).
+func FieldLabelScoped(scope, field string) string {
+	return fieldLabel(ScopeDefault, scope, field)
+}
+
+// fieldLabel resolves one field name to its 称呼. Precedence:
+// endpoint override (#2608) → enum scope override (#2604/#2605) → global table.
+func fieldLabel(scope Scope, endpoint, field string) string {
 	field = strings.TrimSpace(field)
 	if field == "" {
 		return ""
@@ -151,18 +182,27 @@ func FieldLabel(field string, scopes ...Scope) string {
 	if base, ok := stripIndexSuffix(field); ok {
 		field = base
 	}
-	scope := joinScope(scopes)
-	if label, ok := scopeLabels[scope][field]; ok {
-		return label
+	resolve := func(key string) (string, bool) {
+		if endpoint != "" {
+			if scoped, ok := bindFieldLabelsScoped[endpoint]; ok {
+				if label, ok := scoped[key]; ok && label != "" {
+					return label, true
+				}
+			}
+		}
+		if label, ok := scopeLabels[scope][key]; ok {
+			return label, true
+		}
+		if label, ok := bindFieldLabels[key]; ok {
+			return label, true
+		}
+		return "", false
 	}
-	if label, ok := bindFieldLabels[field]; ok {
+	if label, ok := resolve(field); ok {
 		return label
 	}
 	snake := camelToSnake(field)
-	if label, ok := scopeLabels[scope][snake]; ok {
-		return label
-	}
-	if label, ok := bindFieldLabels[snake]; ok {
+	if label, ok := resolve(snake); ok {
 		return label
 	}
 	return snake
@@ -187,6 +227,16 @@ func stripIndexSuffix(field string) (string, bool) {
 		return field, false
 	}
 	return field[:open], true
+}
+
+// bindFieldLabelsScoped is the single owner of endpoint-scoped 称呼 overrides
+// (#2608 D6). A field lands here only when the same JSON name means different
+// things in different endpoints; the global table must never be bent to one
+// endpoint. Rule of Three: one real conflict, one scope.
+var bindFieldLabelsScoped = map[string]map[string]string{
+	"membership_benefits": {
+		"items": "权益项",
+	},
 }
 
 // bindFieldLabels is the single owner of field→称呼 mapping (#2603 D1/D3).
@@ -403,6 +453,36 @@ var bindFieldLabels = map[string]string{
 	"deposit_amount":   "押金金额",
 	"lease_id":         "租约",
 	"transaction_date": "交易日期",
+	// #2608 回填合并：绑定失败文案覆盖到的字段（本单 14 处站点）
+	"rent_discount":               "租金折扣",
+	"deposit_discount":            "押金折扣",
+	"shipping_discount":           "物流费折扣",
+	"max_amount":                  "最高优惠金额",
+	"valid_from":                  "生效时间",
+	"valid_to":                    "失效时间",
+	"policy_id":                   "折扣策略",
+	"max_uses":                    "最大使用次数",
+	"expires_at":                  "过期时间",
+	"level_id":                    "会员等级",
+	"pay_ratio":                   "乐币抵扣比例",
+	"referral_ratio":              "推荐奖励比例",
+	"referral_reg_points":         "推荐注册赠点",
+	"is_active":                   "启用状态",
+	"pay_ratio_max":               "最高抵扣比例",
+	"point_batch_validity_months": "乐币有效期月数",
+	"point_expiry_reminder_days":  "到期提醒提前天数",
+	"scope_id":                    "作用范围",
+	"max_pay_ratio":               "最高抵扣比例",
+	"valid_days":                  "有效天数",
+	"override_type":               "推广类型",
+	"content":                     "推广内容",
+	"min_amount":                  "最低消费金额",
+	"opt_in":                      "返点开关",
+	"emails":                      "收件邮箱",
+	"cooldown_minutes":            "冷却间隔",
+	"webhook_enabled":             "企业微信通知开关",
+	"webhook_url":                 "企业微信通知地址",
+	"url":                         "通知地址",
 }
 
 // camelToSnake converts a Go struct field name into its JSON snake_case name.
