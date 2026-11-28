@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # #2612 证据生成器 — PC 端 117 处 catch 直出 e.message 收敛到 userFacingErrorMessage。
 #
-# 用法：bash scripts/verify-2612.sh <r1..r6|gate>
+# 用法：bash scripts/verify-2612.sh <r1..r8|gate>
 #   r1  docs/evidence/2612/R1-triage-table.txt   判定表（tier/reachable/fallback 全覆盖）
 #   r2  docs/evidence/2612/R2-batch-b1b2.txt      B1+B2 批（52 行 / 10 文件）
 #   r3  docs/evidence/2612/R3-batch-b3b4.txt      B3+B4 批（65 行 / 27 文件）
@@ -16,9 +16,9 @@ set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|gate) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|gate) ;;
   *)
-    echo "usage: $0 <r1..r6|gate>" >&2
+    echo "usage: $0 <r1..r8|gate>" >&2
     exit 2
     ;;
 esac
@@ -149,9 +149,22 @@ case "$MODE" in
     CATCH_DIFF_FILES="$(comm -12 "$TMPD/diff.list" "$TMPD/catch.list" | wc -l | tr -d ' ')"
     STATE_DIFF_FILES="$(comm -12 "$TMPD/diff.list" "$TMPD/state.list" | wc -l | tr -d ' ')"
     STATE_ONLY_DIFF_FILES="$(comm -12 "$TMPD/diff.list" "$TMPD/state-only.list" | wc -l | tr -d ' ')"
-    GIT_DIFF_FILES="$(wc -l < "$TMPD/diff.list" | tr -d ' ')"
-    FILES_MATCH=0
-    [ -z "$(diff "$TMPD/diff.list" "$TMPD/union.list")" ] && FILES_MATCH=1
+    # Rev.6 D14：不再用「文件集合逐字相等」这种脆断言；改为
+    #   分族计数（CATCH/STATE/UNION）+ 额外文件（EXTRA）必须为 0 或全部在 allowlist 且带 Issue 号。
+    comm -13 "$TMPD/union.list" "$TMPD/diff.list" > "$TMPD/extra.list"
+    EXTRA_DIFF_FILES="$(wc -l < "$TMPD/extra.list" | tr -d ' ')"
+    ALLOWLIST="$REPO/scripts/verify-2612-allowlist.txt"
+    EXTRA_UNLINKED=0
+    if [ -s "$TMPD/extra.list" ] && [ -f "$ALLOWLIST" ]; then
+      while IFS= read -r xf; do
+        [ -n "$xf" ] || continue
+        grep -Fq -- "$xf#" "$ALLOWLIST" || EXTRA_UNLINKED=$((EXTRA_UNLINKED + 1))
+      done < "$TMPD/extra.list"
+    elif [ -s "$TMPD/extra.list" ]; then
+      EXTRA_UNLINKED="$(wc -l < "$TMPD/extra.list" | tr -d ' ')"
+    fi
+    EXTRA_LINKED=0
+    [ "$EXTRA_UNLINKED" = "0" ] && EXTRA_LINKED=1
     # #2609 三页必须未被本单触碰
     EXCL_PAGES="$SRC/pages/System/BannerManagePage.jsx $SRC/pages/System/MallImageManageCard.jsx $SRC/InstrumentStock.jsx"
     EXCL_UNTOUCHED=0
@@ -171,8 +184,9 @@ case "$MODE" in
       echo "CATCH_DIFF_FILES=$CATCH_DIFF_FILES"
       echo "STATE_DIFF_FILES=$STATE_DIFF_FILES"
       echo "STATE_ONLY_DIFF_FILES=$STATE_ONLY_DIFF_FILES"
-      echo "GIT_DIFF_FILES=$GIT_DIFF_FILES"
-      echo "FILES_MATCH_TABLE=$FILES_MATCH"
+      echo "EXTRA_DIFF_FILES=$EXTRA_DIFF_FILES"
+      echo "EXTRA_DIFF_UNLINKED=$EXTRA_UNLINKED"
+      echo "EXTRA_DIFF_ALLOWLIST_LINKED=$EXTRA_LINKED"
       echo "INSCOPE_EXCLUDE_2609=$EXCL_UNTOUCHED"
       echo "DIFF_FILES:"
       printf '%s\n' "$DIFF_FILES"
@@ -187,8 +201,8 @@ case "$MODE" in
     require_tokens "$LOG" 'RESIDUAL_PC_RAW=0' 'OUT_OF_SCOPE_SITES=0' \
       'INSCOPE_EXCLUDE_2609=3' 'CATCH_FILES=37' 'STATE_FILES=7' \
       'FAMILY_OVERLAP_FILES=5' 'UNION_FILES=39' 'CATCH_DIFF_FILES=37' \
-      'STATE_DIFF_FILES=7' 'STATE_ONLY_FILES=2' 'GIT_DIFF_FILES=39' \
-      'FILES_MATCH_TABLE=1' || RC=1
+      'STATE_DIFF_FILES=7' 'STATE_ONLY_FILES=2' 'EXTRA_DIFF_FILES=0' \
+      'EXTRA_DIFF_ALLOWLIST_LINKED=1' || RC=1
     ;;
 
   r5)
@@ -239,6 +253,51 @@ case "$MODE" in
       'CATCH_RAW=0' 'CATCH_GUARDED=125' || RC=1
     ;;
 
+  r7)
+    NAME="R7-tier-sum.txt"
+    TMPD="$REPO/tmp/verify-2612-r7"; mkdir -p "$TMPD"
+    TABLE_OUT="$(bash "$SCANNER" --table --base "$BASE_REF" 2>&1)"
+    { printf '%s\n%s\n%s\n' "$PROV" "$TREE_LINE" "$PRE_LINE"
+      echo "SCAN_CMD=bash $SCANNER --table --base $BASE_REF (tier 逐项求和)"
+      printf '%s\n' "$TABLE_OUT"
+    } > "$LOG" 2>&1
+    T1="$(printf '%s\n' "$TABLE_OUT" | sed -n 's/^TIER_T1_SUM=//p' | tail -1)"
+    T2="$(printf '%s\n' "$TABLE_OUT" | sed -n 's/^TIER_T2_SUM=//p' | tail -1)"
+    T3="$(printf '%s\n' "$TABLE_OUT" | sed -n 's/^TIER_T3_SUM=//p' | tail -1)"
+    T4="$(printf '%s\n' "$TABLE_OUT" | sed -n 's/^TIER_T4_SUM=//p' | tail -1)"
+    T5="$(printf '%s\n' "$TABLE_OUT" | sed -n 's/^TIER_T5_SUM=//p' | tail -1)"
+    T6="$(printf '%s\n' "$TABLE_OUT" | sed -n 's/^TIER_T6_SUM=//p' | tail -1)"
+    SUM="$(printf '%s\n' "$TABLE_OUT" | sed -n 's/^TIER_T1_T6_SUM=//p' | tail -1)"
+    { echo "TIER_SUM_REPORT=$(printf '%s+%s+%s+%s+%s+%s=%s' "$T1" "$T2" "$T3" "$T4" "$T5" "$T6" "$SUM")"
+      echo "TIER_SUM_ARITH_OK=$([ "$((T1+T2+T3+T4+T5+T6))" = "${SUM:-x}" ] && echo 1 || echo 0)"
+    } >> "$LOG"
+    require_tokens "$LOG" 'TIER_T1_SUM=46' 'TIER_T2_SUM=27' 'TIER_T3_SUM=40' \
+      'TIER_T4_SUM=1' 'TIER_T5_SUM=2' 'TIER_T6_SUM=1' 'TIER_T1_T6_SUM=117' \
+      'SUM_NOT_TOTAL=1' 'TIER_SUM_ARITH_OK=1' || RC=1
+    ;;
+
+  r8)
+    NAME="R8-fallback-regex.txt"
+    TMPD="$REPO/tmp/verify-2612-r8"; mkdir -p "$TMPD"
+    LITERAL_HITS="$(grep -cE "^[[:space:]]*'frontend-pc/src/.+:\\''" "$SCANNER" || true)"
+    [ -z "$LITERAL_HITS" ] && LITERAL_HITS=0
+    TABLE_OUT="$(bash "$SCANNER" --table --base "$BASE_REF" 2>&1)"
+    FB_ROWS="$(printf '%s\n' "$TABLE_OUT" | grep -cE '^ROW' || true)"
+    ASCII_LEAK="$(printf '%s\n' "$TABLE_OUT" | sed -n 's/^FALLBACK_ASCII_LEAK=//p' | tail -1)"
+    NOFB="$(printf '%s\n' "$TABLE_OUT" | sed -n 's/^NO_FALLBACK_ROWS=//p' | tail -1)"
+    REGEX_FLAG="$(sed -n 's/^FALLBACK_FIX_REGEX=//p' "$SCANNER" | head -1)"
+    { printf '%s\n%s\n%s\n' "$PROV" "$TREE_LINE" "$PRE_LINE"
+      echo "SCAN_CMD=bash $SCANNER --table --base $BASE_REF (fallback 正则匹配)"
+      echo "FALLBACK_FIX_LITERAL_PATHS=$LITERAL_HITS"
+      echo "FALLBACK_FIX_REGEX=${REGEX_FLAG:-0}"
+      echo "FALLBACK_ROWS=$FB_ROWS"
+      echo "FALLBACK_ASCII_LEAK=$ASCII_LEAK"
+      echo "NO_FALLBACK_ROWS=$NOFB"
+    } > "$LOG" 2>&1
+    require_tokens "$LOG" 'FALLBACK_FIX_LITERAL_PATHS=0' 'FALLBACK_FIX_REGEX=1' \
+      'FALLBACK_ASCII_LEAK=0' 'NO_FALLBACK_ROWS=0' || RC=1
+    ;;
+
   gate)
     NAME=""
     TMPD="$REPO/tmp/verify-2612-gate"; mkdir -p "$TMPD"
@@ -247,9 +306,20 @@ case "$MODE" in
     bash "$SCANNER" --state-table --base "$BASE_REF" | sed -n 's/^PRE_STATE_FILES_LIST=//p' | tr ' ' '\n' | sed '/^$/d' | sort -u > "$TMPD/state.list"
     cat "$TMPD/catch.list" "$TMPD/state.list" | sort -u > "$TMPD/union.list"
     UNION_FILES="$(wc -l < "$TMPD/union.list" | tr -d ' ')"
-    GIT_DIFF_FILES="$(wc -l < "$TMPD/diff.list" | tr -d ' ')"
-    FILES_MATCH=0
-    [ -z "$(diff "$TMPD/diff.list" "$TMPD/union.list")" ] && FILES_MATCH=1
+    comm -13 "$TMPD/union.list" "$TMPD/diff.list" > "$TMPD/extra.list"
+    EXTRA_DIFF_FILES="$(wc -l < "$TMPD/extra.list" | tr -d ' ')"
+    ALLOWLIST="$REPO/scripts/verify-2612-allowlist.txt"
+    EXTRA_UNLINKED=0
+    if [ -s "$TMPD/extra.list" ] && [ -f "$ALLOWLIST" ]; then
+      while IFS= read -r xf; do
+        [ -n "$xf" ] || continue
+        grep -Fq -- "$xf#" "$ALLOWLIST" || EXTRA_UNLINKED=$((EXTRA_UNLINKED + 1))
+      done < "$TMPD/extra.list"
+    elif [ -s "$TMPD/extra.list" ]; then
+      EXTRA_UNLINKED="$(wc -l < "$TMPD/extra.list" | tr -d ' ')"
+    fi
+    EXTRA_LINKED=0
+    [ "$EXTRA_UNLINKED" = "0" ] && EXTRA_LINKED=1
     { printf '%s\n%s\n%s\n' "$PROV" "$TREE_LINE" "$PRE_LINE"
       echo "GATE_MODE=directed (catch residual + state family + batch counts + union diff)"
       bash "$SCANNER" --table --base "$BASE_REF" 2>&1 | grep -E '^(PRE_|TIER_|UNCLASSIFIED_|FALLBACK_|NO_FALLBACK_)'
@@ -261,14 +331,18 @@ case "$MODE" in
       echo "B3_SITES=$(count_sites "$B3_FILES" "$BASE_REF")"
       echo "B4_SITES=$(count_sites "$B4_FILES" "$BASE_REF")"
       echo "UNION_FILES=$UNION_FILES"
-      echo "GIT_DIFF_FILES=$GIT_DIFF_FILES"
-      echo "FILES_MATCH_TABLE=$FILES_MATCH"
+      echo "EXTRA_DIFF_FILES=$EXTRA_DIFF_FILES"
+      echo "EXTRA_DIFF_ALLOWLIST_LINKED=$EXTRA_LINKED"
+      echo "TIER_T1_T6_SUM=$(bash "$SCANNER" --table --base "$BASE_REF" 2>/dev/null | sed -n 's/^TIER_T1_T6_SUM=//p' | tail -1)"
+      echo "SUM_NOT_TOTAL=$(bash "$SCANNER" --table --base "$BASE_REF" 2>/dev/null | sed -n 's/^SUM_NOT_TOTAL=//p' | tail -1)"
+      echo "FALLBACK_FIX_REGEX=$(sed -n 's/^FALLBACK_FIX_REGEX=//p' "$SCANNER" | head -1)"
     } > "$LOG" 2>&1
     require_tokens "$LOG" 'PRE_SITES=117' 'PRE_FILES=37' 'UNCLASSIFIED_ROWS=0' \
       'FALLBACK_ASCII_LEAK=0' 'NO_FALLBACK_ROWS=0' 'CATCH_RAW=0' \
       'CATCH_NETWORK_FALLBACK=1' 'B1_SITES=14' 'B2_SITES=38' 'B3_SITES=24' 'B4_SITES=41' \
       'PRE_STATE_SITES=7' 'RESIDUAL_STATE_MSG=0' 'STATE_GUARDED=7' \
-      'UNION_FILES=39' 'GIT_DIFF_FILES=39' 'FILES_MATCH_TABLE=1' || RC=1
+      'UNION_FILES=39' 'EXTRA_DIFF_FILES=0' 'EXTRA_DIFF_ALLOWLIST_LINKED=1' \
+      'TIER_T1_T6_SUM=117' 'SUM_NOT_TOTAL=1' 'FALLBACK_FIX_REGEX=1' || RC=1
     ;;
 esac
 

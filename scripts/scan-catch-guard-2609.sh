@@ -144,16 +144,31 @@ fi
 # T2/T3 沿用原有中文兜底字面量，T4（原本无兜底）与原兜底为 ASCII 的行用下方 FALLBACK_FIX 表
 # 按「所在操作」补中文短语（机器只断言 CJK 存在，措辞由评审 rubric 判定）。
 # ---------------------------------------------------------------------------
-FALLBACK_FIX=''
-fallback_fix() { # file:line -> 中文兜底（仅 T4 / 原兜底为 ASCII 的行）
-  case "$1" in
-    'frontend-pc/src/pages/admin/instrument/List.jsx:147') printf '排序失败' ;;
-    'frontend-pc/src/pages/admin/category/List.jsx:279') printf '提交失败' ;;
-    'frontend-pc/src/pages/admin/category/List.jsx:124') printf '更新排序失败' ;;
-    'frontend-pc/src/pages/admin/category/List.jsx:227') printf '删除失败' ;;
-    'frontend-pc/src/pages/System/UserManagement.jsx:195') printf '加载孤儿账号失败' ;;
-    *) printf '' ;;
+FALLBACK_FIX_REGEX=1
+fallback_fix() { # <file> <line> -> 中文兜底（T4 / 原兜底为 ASCII 的行）
+  # #2612 R8：**按文件模式 + 行内容模式正则匹配**，不再使用 `file:line` 字面量
+  # （行号会随修复/格式化漂移，字面量表一旦漂移就静默降级为「无兜底」）。
+  local f="$1" ln="$2" text=""
+  if [ -n "${BASE_REF:-}" ]; then
+    text="$(git show "$BASE_REF:$f" 2>/dev/null | sed -n "${ln}p")"
+  else
+    text="$(sed -n "${ln}p" "$f" 2>/dev/null)"
+  fi
+  case "$f" in
+    *pages/admin/instrument/List.jsx)
+      # 该文件的裸透传点恒在「排序」处理器内（文件级默认；内容含 sort/排序 时同样命中）
+      printf '排序失败'; return 0
+      ;;
+    *pages/admin/category/List.jsx)
+      if printf '%s' "$text" | grep -qiE 'delete|remove|删除'; then printf '删除失败'; return 0; fi
+      if printf '%s' "$text" | grep -qiE 'sort|排序'; then printf '更新排序失败'; return 0; fi
+      printf '提交失败'; return 0
+      ;;
+    *pages/System/UserManagement.jsx)
+      printf '加载孤儿账号失败'; return 0
+      ;;
   esac
+  printf ''
 }
 
 # ---------------------------------------------------------------------------
@@ -361,12 +376,19 @@ if [ "$TABLE" = "1" ]; then
   ascii_leak=0
   nofb_rows=0
   files_seen=""
+  t1=0; t2=0; t3=0; t4=0; t5=0; t6=0
   while IFS=$'\t' read -r f ln tier reach prefix fbq; do
     [ -n "$f" ] || continue
     total=$((total + 1))
-    if [ "$tier" = "??" ]; then
-      unclass=$((unclass + 1))
-    fi
+    case "$tier" in
+      T1) t1=$((t1 + 1)) ;;
+      T2) t2=$((t2 + 1)) ;;
+      T3) t3=$((t3 + 1)) ;;
+      T4) t4=$((t4 + 1)) ;;
+      T5) t5=$((t5 + 1)) ;;
+      T6) t6=$((t6 + 1)) ;;
+      *) unclass=$((unclass + 1)) ;;
+    esac
     # 兜底来源（判定表规则）：T2/T3 优先沿用原 `|| '<中文>'` 兜底；
     # 空兜底（`|| ''`）或 T1/T5/T6 用中文前缀（已去尾部冒号）。
     fb=""
@@ -376,7 +398,7 @@ if [ "$TABLE" = "1" ]; then
     if [ -z "$fb" ]; then fb="$prefix"; fi
     # 兜底不得为 ASCII（断网时会把英文技术串弹给用户）→ 按所在操作补中文。
     if [ -z "$fb" ] || printf '%s' "$fb" | grep -q '[A-Za-z]'; then
-      fixed="$(fallback_fix "$f:$ln")"
+      fixed="$(fallback_fix "$f" "$ln")"
       if [ -n "$fixed" ]; then
         fb="$fixed"
       elif [ -n "$prefix" ] && ! printf '%s' "$prefix" | grep -q '[A-Za-z]'; then
@@ -399,7 +421,16 @@ if [ "$TABLE" = "1" ]; then
   printf 'UNCLASSIFIED_ROWS=%s\n' "$unclass"
   printf 'FALLBACK_ASCII_LEAK=%s\n' "$ascii_leak"
   printf 'NO_FALLBACK_ROWS=%s\n' "$nofb_rows"
-  printf 'TIER_T1_T6_SUM=%s\n' "$total"
+  tier_sum=$((t1 + t2 + t3 + t4 + t5 + t6))
+  printf 'TIER_T1_SUM=%s\n' "$t1"
+  printf 'TIER_T2_SUM=%s\n' "$t2"
+  printf 'TIER_T3_SUM=%s\n' "$t3"
+  printf 'TIER_T4_SUM=%s\n' "$t4"
+  printf 'TIER_T5_SUM=%s\n' "$t5"
+  printf 'TIER_T6_SUM=%s\n' "$t6"
+  printf 'TIER_T1_T6_SUM=%s\n' "$tier_sum"
+  # ⑥a：求和必须由六个 tier 独立相加得到（不是 total 的别名）
+  if [ "$tier_sum" = "$total" ]; then printf 'SUM_NOT_TOTAL=1\n'; else printf 'SUM_NOT_TOTAL=0\n'; fi
   printf 'FILES=%s\n' "$(printf '%s\n' $files_seen | sed '/^$/d' | sort -u | paste -sd' ' -)"
   exit 0
 fi

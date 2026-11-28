@@ -1,0 +1,1 @@
+# #2612 Rev.6 D14 allowlist：新增同族文件时在此登记 <path>#<issue>（必须带 Issue 号）
