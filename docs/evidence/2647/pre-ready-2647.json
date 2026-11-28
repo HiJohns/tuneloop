@@ -1,16 +1,16 @@
 {
   "issue": 2647,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2647/tmp/pre-ready-2647.d7L4Av/plan.md",
-  "plan_sha256": "b5dea027434ca54b9756ae6091de1f37d2736d4e69f9099d0fe92881ed0e8be8",
-  "config_sha": "ed9e29efab5f56cb2a336c010a09e06933572da8",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2647/tmp/pre-ready-2647.hZdCUY/plan.md",
+  "plan_sha256": "267713d1a9883b365c3f16b06291fef81206bf496bb1aaf63f17d6f11ea387e6",
+  "config_sha": "46d09c250cd0d1007b3ddaf2e3875e7c512120b1",
   "provenance": {
-    "build": "1.0.10314c0",
-    "commit": "10314c0f58039710628983ae0e251709712969a2",
+    "build": "1.0.b14b1d2",
+    "commit": "b14b1d2450be129b92ba8a5546d03e59e86e491f",
     "dirty": false
   },
   "summary": "tmp/work-summary-2647.md",
-  "timestamp": "20261128-181611",
+  "timestamp": "20261128-211810",
   "checks": [
     {
       "id": "P1",
@@ -20,7 +20,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 6 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 7 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -35,17 +35,17 @@
     {
       "id": "P12",
       "status": "PASS",
-      "detail": "Evidence Contract complete: 6 row(s) match the plan and have durable artifacts"
+      "detail": "Evidence Contract complete: 7 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
       "status": "PASS",
-      "detail": "artifact provenance matches evidence (6 artifacts)"
+      "detail": "artifact provenance matches evidence (7 artifacts)"
     },
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (ed9e29efab5f56cb2a336c010a09e06933572da8)"
+      "detail": "tooling_commit matches the running scripts (46d09c250cd0d1007b3ddaf2e3875e7c512120b1)"
     },
     {
       "id": "P15",
@@ -95,7 +95,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2647; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2647"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2647; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2647"
     },
     {
       "id": "P13",
