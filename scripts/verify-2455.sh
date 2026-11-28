@@ -390,18 +390,20 @@ _row_r10_body() { # <artifact> <services-db>
   fail_count="$(grep -c -- '--- FAIL' "$log" || true)"
   panic_count="$(grep -ci 'panic:' "$log" || true)"
 
-  # 2) gate 报告：R10 读的是真实跑过的 gate（P5 不允许 N/A）。首次执行时本行产物尚不存在，
-  #    而 gate 的 P12 需要 evidence.json 中每行有记录 → 先落一版 interim（P12/P3 只校验存在性），
-  #    再由本函数用 --full-gate-cmd 真跑一次 gate 覆盖为最终结果（与 #2457 R15 同口径）。
+  # 2) gate 报告：R10 读的是真实跑过的 gate（P5 不允许 N/A）。gate 的 P12 需要 evidence.json
+  #    中每行有记录 → 先落一版 interim（P12/P3 只校验存在性），再由本函数用 --full-gate-cmd
+  #    真跑一次 gate 覆盖为最终结果（与 #2457 R15 同口径）。
+  #    P14 盲区修复（#2455）：gate 读取 artifact 首行 provenance 并与 evidence.json 的
+  #    build 比对。上一次 run 留下的 artifact 锚的是更早的 fix commit（如 1.0.704c59e），
+  #    而账本已是当前 fix commit → 仅当文件缺失才写 interim 会让 P14 在「本轮尚未写最终
+  #    产物之前」必然 mismatch。故这里**无条件**以本轮 prov 覆盖首行；最终结果在其后写入。
   #    gate 自身的产物（R10 artifact + 报告）都在 Accepted Plan 的 Files 里声明；它们由本次
   #    gate 写出，P5 的干净树检查必然把它们算作未提交改动 → 用 --allow-file 显式放行
   #    （不是接纳计划外文件）。
-  if [ ! -f "$artifact" ]; then
-    {
-      printf '%s\n' "$prov"
-      echo "GATE_RESULT=PENDING"
-    } > "$artifact"
-  fi
+  {
+    printf '%s\n' "$prov"
+    echo "GATE_RESULT=PENDING"
+  } > "$artifact"
   if [ -f "$summary" ] && [ -f "$changed" ]; then
     ( cd "$ROOT" && OPENCODE_WORKTREE_ROOT="${OPENCODE_WORKTREE_ROOT:-$HOME/worktrees}" \
         bash "$HOME/.config/opencode/scripts/pre-ready-check.sh" "$ISSUE" \
