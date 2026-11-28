@@ -1,73 +1,97 @@
 #!/usr/bin/env bash
 # tenant-id-refscan.sh — read-only, DB-free, deterministic tenant_id reference scanner
 #
-# Issue: #2642 (P4-S1). This tool produces the single decision input for the
-# P4 batch (`tenant_id` column/index removal): per-table reference counts, a
-# mechanically derived class bucket, and the environment each table lives in.
+# Issue: #2642 (P4-S1, plan Rev.5). This tool produces the single decision input
+# for the P4 batch (tenant_id column/index removal): per-table reference counts,
+# a mechanically derived class bucket, the environment each table lives in, and
+# whether the tenant column is still consumed by the automatic tenant scope.
 #
 # ---------------------------------------------------------------------------
 # Inputs (static repository files only; no DB, no network)
-#   docs/ops/tenant-id-p4-tables.txt   authoritative P2 snapshot list (52 rows)
-#   docs/ops/tenant-id-backfill-p2.md  cross-check: P2 §3 pre-snapshot tables
-#   backend/models/*.go                struct TenantID / OrgID / TableName()
-#   backend/database/migrations/*.up.sql  DDL: org_id, DEFAULT, indexes, CREATE TABLE
-#   backend/**/*.go                    literal references (sql_refs / field_refs)
-#   frontend-pc/src, frontend-mobile/src   tenant_id occurrences (global)
-#   docs/**                            docs mentioning a table + tenant_id
-#   tmp/refscan-fixture/**/*.go        red/green gate fixture (absent normally)
+#   docs/ops/tenant-id-p4-tables.txt       authoritative live universe (53 rows)
+#   docs/ops/tenant-id-backfill-p2.md      cross-check: P2 §3 pre-snapshot tables
+#   backend/models/*.go                    struct TenantID / OrgID / TableName()
+#   backend/database/migrations/*.up.sql   DDL: org_id, DEFAULT, indexes, CREATE TABLE
+#   backend/**/*.go                        literal references (identity/sql/field)
+#   frontend-pc/src, frontend-mobile/src   tenant_id occurrences (global token)
+#   docs/**                                docs mentioning a table + tenant_id
+#   tmp/refscan-fixture/**/*.go            red/green gate fixture (absent normally)
 #
 # ---------------------------------------------------------------------------
-# Counting rules (mechanical; table-name allowlists are forbidden)
+# Attribution rule (D2, plan Rev.5). A line carrying `tenant_id` / `TenantID`
+# is attributed to AT MOST ONE table, taking the first rule that matches:
 #
-#   sql_refs    non-test Go: a line containing `tenant_id` and, within a
-#               +/-3 line window, the quoted table name ("<table>").
-#               One increment per (tenant_id line, table) pair.
-#   field_refs  non-test Go: a line containing `TenantID` and, within a
-#               +/-5 line window, the model struct name of that table
-#               (covers X.TenantID / X{TenantID: / TenantID:).
-#   test_refs   *_test.go: sql_refs + field_refs under the same rules.
-#   frontend_refs  GLOBAL count of `tenant_id` in frontend-pc/src +
-#               frontend-mobile/src. Not attributed to a table; the value is
-#               repeated on every row and must not be summed.
-#   doc_refs    per table: number of docs/** files that mention the table and
-#               contain `tenant_id` (reference only, never a gate).
-#   plumbing_refs  GLOBAL, single token (never per table): tenant_id/TenantID
-#               mechanism references inside backend/database/db.go,
-#               backend/middleware/*.go and backend/models/*.go. These belong
-#               to the tenant plumbing layer, not to any single table
-#               (file-level attribution would credit every table with 50+
-#               refs; measured example: brand_configs = 0 table-level refs but
-#               51 file-level refs).
+#   1 quoted table name   the line, or its statement interval, contains "<table>"
+#                         (exact full name)
+#   2 Model / Table       the statement interval contains
+#                         Model(&models.X{}) / Model(models.X{}) / Table("<table>")
+#   3 inline literal      the line contains models.X{
+#   4 outer literal       the line sits inside the brace-matched nearest
+#                         models.X{ … } container (multi-line struct literals)
+#   5 receiver variable   the line uses &v / v. / v[ / Model(&v) and v is
+#                         declared or passed as models.X in the SAME function
+#                         scope. Tie-break: when a line has both `&v` (argument of
+#                         First/Find/Take/Scan/Model) and `v.Field`, `&v` wins and
+#                         `v.Field` never competes; among several `&v` the one
+#                         closest to the SQL string argument wins.
+#   6 unattributed        none of the above -> UNATTRIBUTED_LINES (diagnostic;
+#                         neighbouring lines are never used to guess)
 #
-# Classification (fixed four-bucket rule, no per-table overrides)
-#   backup            source=backup-only (table name ^bak_)
-#   redundant         has_org_id=yes (the table also carries org_id)
-#   metadata          has_org_id=no and sql_refs+field_refs == 0
-#   anchor-candidate  has_org_id=no and sql_refs+field_refs > 0
+# Statement interval (rules 1-2 only) is lexical continuation, never a fixed
+# window: expand upward while the previous line ends with `.` `,` `(` `&&` `||`
+# or an operator, and downward while the next line starts with `.`.
 #
-# Environment (three-environment divergence, prod lacks the 3 bak_ tables)
-#   pre             present in the P2 pre-snapshot list
-#   pre-only        P2 pre-only (^bak_); missing from prod
-#   post-snapshot   table created by an executable migration (*.up.sql) after
-#                   the P2 snapshot was taken
+# Fixed ±N windows are FORBIDDEN: measured counter-examples are
+# backend/handlers/system.go (`clients` missed by the old ±3 window) and
+# backend/handlers/orders_by_trade_no_2261_test.go (7 false `payment_sessions`
+# hits created by the old ±5 window).
+#
+# Channels
+#   identity_refs        non-test Go: attributed (line, table) pairs, tenant_id
+#                        and TenantID channels united; drives `class`
+#   test_identity_refs   *_test.go, same rule
+#   gate_refs            identity_refs + test_identity_refs; the ONLY input of
+#                        --require-zero (test fixtures break the build too)
+#   sql_refs / field_refs  same attribution split by channel — diagnostics only,
+#                        never a gate, never a class input
+#   plumbing_dep         auto-scope (model carries TenantID => addTenantScope
+#                        injects `tenant_id = ?`) / none (bak_* only)
+#   plumbing_refs        GLOBAL single token (db.go, middleware/*, models/*);
+#                        not attributed to any table
+#   excluded             backend/models/** (plumbing layer), and
+#                        tenant_id_deprecated in every channel (word boundary)
+#
+# Classification (fixed four buckets; backup first, the rest only look at
+# identity_refs)
+#   backup            source=backup-only
+#   redundant         has_org_id=yes
+#   metadata          has_org_id=no and identity_refs == 0
+#   anchor-candidate  has_org_id=no and identity_refs > 0
+#
+# Environment / dual accounting
+#   INV_SNAPSHOT        52  P2 pre-snapshot universe (pre + pre-only rows)
+#   INV_PRE_ONLY         3  bak_2211_* (absent from prod)
+#   POST_SNAPSHOT_TABLES 1  order_payment_allocations (#2360, after the snapshot)
+#   INV_LIVE            53  = INV_SNAPSHOT + POST_SNAPSHOT_TABLES - DROPPED_IN_SNAPSHOT
 #
 # ---------------------------------------------------------------------------
-# Known blind spots (registered in docs/ops/tenant-id-p4-inventory.md §6)
+# Known blind spots (registered in docs/ops/tenant-id-p4-inventory.md §8)
 #   dynamically built column names (fmt.Sprintf), reflection/LookUpField,
 #   JSON tags (json:"tenant_id"), DB-side objects (DEFAULT/trigger/view),
-#   other repositories. Final authority for column removal is the compiler
-#   (delete the field -> go build ./...) plus --assert-no-live-literal.
+#   other repositories, non-model tenant carriers (testutil.TestActor), and the
+#   implicit auto-scope consumer (backend/database/db.go:103/118).
 #
 # Modes
-#   --tsv (default)                 live rows + "# KEY=VALUE" token block
+#   --tsv (default)                 rows + "# KEY=VALUE" token block
 #   --json                          same content as JSON
-#   --table <T> --require-zero      exit 0 only when that table has zero
-#                                   sql_refs+field_refs; else exit 1 + hit lines
-#   --assert-no-live-literal        whole-repo `tenant_id` literal gate; the
-#                                   allowlist is tenant_id_deprecated,
+#   --explain <table> [--include-tests]
+#                                   per-hit detail: HIT|file:line|channel|table|text
+#   --table <T> --require-zero       exit 0 only when gate_refs == 0; else exit 1
+#                                   and print the hit lines
+#   --assert-no-live-literal        whole-repo `tenant_id` literal gate; allowlist
+#                                   is tenant_id_deprecated,
 #                                   backend/database/migrations/**, docs/** and
-#                                   this tool group. Prints LIVE_LITERAL_BASE;
-#                                   exit 1 while the baseline is non-zero.
+#                                   this tool group. Prints LIVE_LITERAL_BASE
 #   --check-doc <path>              inventory document coverage assertions
 #
 # Exit codes: 0 ok, 1 gate failed, 2 invalid/damaged input (never downgraded to
@@ -77,862 +101,963 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-TABLES_FILE="$ROOT/docs/ops/tenant-id-p4-tables.txt"
-P2_DOC="$ROOT/docs/ops/tenant-id-backfill-p2.md"
-MODELS_DIR="$ROOT/backend/models"
-MIGRATIONS_DIR="$ROOT/backend/database/migrations"
-FIXTURE_DIR="$ROOT/tmp/refscan-fixture"
-SELF_REL="scripts/tenant-id-refscan.sh"
-VERIFY_REL="scripts/verify-2642.sh"
-TESTS_REL="scripts/tests/test_tenant_id_refscan.sh"
-
-SNAPSHOT_EXPECTED=52
-
-die() { echo "ERROR:$*" >&2; exit 2; }
-usage() { sed -n '2,84p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
-
 MODE="tsv"
-TARGET_TABLE=""
-DOC_PATH=""
+TARGET=""
+DOC=""
+INCLUDE_TESTS=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --tsv) MODE="tsv"; shift ;;
     --json) MODE="json"; shift ;;
-    --table) [ $# -ge 2 ] || die "--table requires a value"; TARGET_TABLE="$2"; MODE="require-zero"; shift 2 ;;
-    --require-zero) MODE="require-zero"; shift ;;
+    --explain) [ $# -ge 2 ] || { echo "ERROR:--explain requires a table" >&2; exit 2; }
+               TARGET="$2"; MODE="explain"; shift 2 ;;
+    --include-tests) INCLUDE_TESTS=1; shift ;;
+    --table) [ $# -ge 2 ] || { echo "ERROR:--table requires a value" >&2; exit 2; }
+             TARGET="$2"; [ "$MODE" = "explain" ] || MODE="require-zero"; shift 2 ;;
+    --require-zero) [ "$MODE" = "explain" ] || MODE="require-zero"; shift ;;
     --assert-no-live-literal) MODE="live-literal"; shift ;;
-    --check-doc) [ $# -ge 2 ] || die "--check-doc requires a path"; DOC_PATH="$2"; MODE="check-doc"; shift 2 ;;
-    -h|--help) usage; exit 0 ;;
-    *) die "unknown argument: $1" ;;
+    --check-doc) [ $# -ge 2 ] || { echo "ERROR:--check-doc requires a path" >&2; exit 2; }
+                 DOC="$2"; MODE="check-doc"; shift 2 ;;
+    -h|--help) sed -n '2,88p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "ERROR:unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 
-[ -f "$TABLES_FILE" ] || die "table list not found: docs/ops/tenant-id-p4-tables.txt"
-[ -d "$MODELS_DIR" ] || die "models directory not found: backend/models"
-[ -d "$MIGRATIONS_DIR" ] || die "migrations directory not found: backend/database/migrations"
+exec python3 - "$ROOT" "$MODE" "$TARGET" "$DOC" "$INCLUDE_TESTS" <<'PYEOF'
+import glob
+import json
+import os
+import re
+import sys
 
-TMPWORK="$(mktemp -d "${TMPDIR:-/tmp}/refscan.XXXXXX")" || die "cannot create temp dir"
-cleanup() { rm -rf "$TMPWORK"; }
-trap cleanup EXIT
+ROOT, MODE, TARGET, DOC = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+INCLUDE_TESTS = sys.argv[5] == "1"
 
-# ---------------------------------------------------------------------------
-# 1. Authoritative table list (single source) + damage checks
-# ---------------------------------------------------------------------------
-awk -F'|' '
-  /^[[:space:]]*($|#)/ { next }
-  {
-    if (NF != 2) { printf("BADLINE:%d:%s\n", NR, $0); next }
-    t = $1; s = $2
-    gsub(/^[[:space:]]+|[[:space:]]+$/, "", t)
-    gsub(/^[[:space:]]+|[[:space:]]+$/, "", s)
-    if (t !~ /^[a-z0-9_]+$/) { printf("BADNAME:%d:%s\n", NR, t); next }
-    if (s != "model" && s != "backup-only") { printf("BADSOURCE:%d:%s\n", NR, s); next }
-    if (seen[t]++) { printf("DUP:%d:%s\n", NR, t); next }
-    printf("%s|%s\n", t, s)
-  }
-' "$TABLES_FILE" > "$TMPWORK/tables.raw"
+TABLES_REL = "docs/ops/tenant-id-p4-tables.txt"
+P2_REL = "docs/ops/tenant-id-backfill-p2.md"
+MODELS_REL = "backend/models"
+MIG_REL = "backend/database/migrations"
+FIXTURE_REL = "tmp/refscan-fixture"
+SELF_REL = "scripts/tenant-id-refscan.sh"
+VERIFY_REL = "scripts/verify-2642.sh"
+TESTS_REL = "scripts/tests/test_tenant_id_refscan.sh"
 
-if grep -qE '^(BADLINE|BADNAME|BADSOURCE|DUP):' "$TMPWORK/tables.raw"; then
-  die "damaged table list: $(grep -m3 -E '^(BADLINE|BADNAME|BADSOURCE|DUP):' "$TMPWORK/tables.raw" | tr '\n' ' ')"
-fi
+SNAPSHOT_EXPECTED = 52
+LIVE_EXPECTED = 53
+POST_SNAPSHOT_EXPECTED = 1
 
-grep -vE '^(BADLINE|BADNAME|BADSOURCE|DUP):' "$TMPWORK/tables.raw" \
-  | LC_ALL=C sort > "$TMPWORK/tables.txt"
+TENANT_LIT = re.compile(r'(?<![A-Za-z0-9_])tenant_id(?![A-Za-z0-9_])')
+TENANT_FIELD = re.compile(r'(?<![A-Za-z0-9_])TenantID(?![A-Za-z0-9_])')
 
-SNAPSHOT_COUNT="$(wc -l < "$TMPWORK/tables.txt" | tr -d ' ')"
-[ "$SNAPSHOT_COUNT" = "$SNAPSHOT_EXPECTED" ] \
-  || die "table list must contain $SNAPSHOT_EXPECTED rows (got $SNAPSHOT_COUNT)"
 
-bad_src="$(awk -F'|' '($1 ~ /^bak_/ && $2 != "backup-only") || ($1 !~ /^bak_/ && $2 != "model") { print $1 }' "$TMPWORK/tables.txt")"
-[ -z "$bad_src" ] || die "table list source mismatch (bak_* must be backup-only, others model): $bad_src"
+def die(msg):
+    sys.stderr.write("ERROR:%s\n" % msg)
+    sys.exit(2)
 
-cut -d'|' -f1 "$TMPWORK/tables.txt" > "$TMPWORK/tables.only"
 
-# ---------------------------------------------------------------------------
-# 2. P2 cross-check: docs/ops/tenant-id-backfill-p2.md §3 must list the same set
-# ---------------------------------------------------------------------------
-[ -f "$P2_DOC" ] || die "P2 report not found: docs/ops/tenant-id-backfill-p2.md"
-awk '
-  /^## 3\./ { insec = 1; next }
-  /^## 4\./ { insec = 0 }
-  insec && /^\|[[:space:]]*`[^`]+`/ {
-    line = $0
-    sub(/^\|[[:space:]]*`/, "", line)
-    sub(/`.*/, "", line)
-    print line
-  }
-' "$P2_DOC" | LC_ALL=C sort > "$TMPWORK/p2.txt"
+def rel(path):
+    return os.path.relpath(path, ROOT)
 
-P2_COUNT="$(wc -l < "$TMPWORK/p2.txt" | tr -d ' ')"
-[ "$P2_COUNT" = "$SNAPSHOT_EXPECTED" ] \
-  || die "P2 §3 table count mismatch: expected $SNAPSHOT_EXPECTED, got $P2_COUNT"
 
-if ! cmp -s "$TMPWORK/tables.only" "$TMPWORK/p2.txt"; then
-  die "table list != P2 §3 table set; diff: $(diff "$TMPWORK/tables.only" "$TMPWORK/p2.txt" | head -6 | tr '\n' ' ')"
-fi
+def read(path):
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return fh.read()
+
 
 # ---------------------------------------------------------------------------
-# 3. Models: structs with TenantID -> table name (TableName() or GORM plural)
+# 1. Authoritative table universe + damage checks
 # ---------------------------------------------------------------------------
-MODEL_FILES=()
-for f in "$MODELS_DIR"/*.go; do
-  [ -f "$f" ] || continue
-  case "$f" in *_test.go) continue ;; esac
-  MODEL_FILES+=("$f")
-done
-[ "${#MODEL_FILES[@]}" -gt 0 ] || die "no model files under backend/models"
+def load_tables():
+    path = os.path.join(ROOT, TABLES_REL)
+    if not os.path.isfile(path):
+        die("table list not found: " + TABLES_REL)
+    rows = []
+    seen = set()
+    bad = []
+    with open(path, encoding="utf-8") as fh:
+        for n, raw in enumerate(fh, 1):
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = [x.strip() for x in line.split("|")]
+            if len(parts) != 3:
+                bad.append("BADLINE:%d:%s" % (n, line))
+                continue
+            table, source, env = parts
+            if not re.fullmatch(r"[a-z0-9_]+", table):
+                bad.append("BADNAME:%d:%s" % (n, table))
+                continue
+            if source not in ("model", "backup-only"):
+                bad.append("BADSOURCE:%d:%s" % (n, source))
+                continue
+            if env not in ("pre", "pre-only", "post-snapshot"):
+                bad.append("BADENV:%d:%s" % (n, env))
+                continue
+            if table in seen:
+                bad.append("DUP:%d:%s" % (n, table))
+                continue
+            seen.add(table)
+            rows.append({"table": table, "source": source, "env": env})
+    if bad:
+        die("damaged table list: " + " ".join(bad[:3]))
 
-awk '
-  { sub(/\/\/.*$/, "") }
-  /^type[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]+struct[[:space:]]*\{/ {
-    name = $2
-    inb = 1
-    body = ""
-    next
-  }
-  inb && /^\}/ {
-    if (body ~ /(^|[^A-Za-z0-9_])TenantID([^A-Za-z0-9_]|$)/) {
-      printf("S|%s|%d\n", name, (body ~ /(^|[^A-Za-z0-9_])OrgID([^A-Za-z0-9_]|$)/) ? 1 : 0)
-    }
-    inb = 0
-    next
-  }
-  inb { body = body "\n" $0 }
-' "${MODEL_FILES[@]}" > "$TMPWORK/structs.txt"
+    for row in rows:
+        if row["table"].startswith("bak_"):
+            if row["source"] != "backup-only" or row["env"] != "pre-only":
+                die("backup table %s must be backup-only/pre-only" % row["table"])
+        elif row["source"] != "model":
+            die("non-backup table %s must have source=model" % row["table"])
 
-awk '
-  /^func[[:space:]]*\(/ && /\)[[:space:]]*TableName\(\)[[:space:]]*string/ {
-    line = $0
-    sub(/^func[[:space:]]*\([[:space:]]*\*?/, "", line)
-    sub(/\).*/, "", line)
-    gsub(/[[:space:]]/, "", line)
-    pending = line
-    next
-  }
-  pending != "" && /return[[:space:]]*"/ {
-    line = $0
-    sub(/.*return[[:space:]]*"/, "", line)
-    sub(/".*/, "", line)
-    printf("T|%s|%s\n", pending, line)
-    pending = ""
-  }
-' "${MODEL_FILES[@]}" > "$TMPWORK/tableover.txt"
+    snapshot = [r for r in rows if r["env"] in ("pre", "pre-only")]
+    post = [r for r in rows if r["env"] == "post-snapshot"]
+    if len(snapshot) != SNAPSHOT_EXPECTED:
+        die("snapshot rows must be %d (got %d)" % (SNAPSHOT_EXPECTED, len(snapshot)))
+    if len(post) != POST_SNAPSHOT_EXPECTED:
+        die("post-snapshot rows must be %d (got %d)" % (POST_SNAPSHOT_EXPECTED, len(post)))
+    if len(rows) != LIVE_EXPECTED:
+        die("live rows must be %d (got %d)" % (LIVE_EXPECTED, len(rows)))
+    return rows
 
-# Tables created by an *executable* migration. The runner consumes *.up.sql; a
-# DDL file without that suffix is never applied (measured case:
-# 20260404_add_labels_and_metadata.sql creates `labels`, yet
-# backend/database/db.go:730 records "ConfirmationSession, Label — no table
-# ever created").
-awk '
-  { sub(/--.*$/, "") }
-  /CREATE[[:space:]]+TABLE[[:space:]]+(IF[[:space:]]+NOT[[:space:]]+EXISTS[[:space:]]+)?/ {
-    s = $0
-    sub(/.*CREATE[[:space:]]+TABLE[[:space:]]+(IF[[:space:]]+NOT[[:space:]]+EXISTS[[:space:]]+)?/, "", s)
-    sub(/[[:space:]]*\(.*/, "", s)
-    gsub(/"/, "", s)
-    if (s ~ /^[a-z0-9_]+$/) print s
-  }
-' "$MIGRATIONS_DIR"/*.up.sql | LC_ALL=C sort -u > "$TMPWORK/mig.tables"
 
-# Table universe a model may resolve into: P2 snapshot + executable migrations.
-# Model -> table resolution does NOT re-implement GORM's inflector. Instead each
-# model offers its snake_case candidate set and exactly one candidate must exist
-# in the universe; zero candidates means "no table ever created", more than one
-# is ambiguous and refuses to run (exit 2). TableName() overrides are
-# authoritative and must exist in the universe.
-LC_ALL=C sort -u "$TMPWORK/tables.only" "$TMPWORK/mig.tables" > "$TMPWORK/universe.tables"
+def load_p2_tables():
+    path = os.path.join(ROOT, P2_REL)
+    if not os.path.isfile(path):
+        die("P2 report not found: " + P2_REL)
+    tables = []
+    insec = False
+    for line in read(path).split("\n"):
+        if line.startswith("## 3."):
+            insec = True
+            continue
+        if line.startswith("## 4."):
+            insec = False
+        if not insec:
+            continue
+        m = re.match(r"^\|\s*`([^`]+)`", line)
+        if m:
+            tables.append(m.group(1))
+    if not tables:
+        die("P2 §3 table set could not be parsed")
+    return tables
 
-awk -F'|' -v universe="$TMPWORK/universe.tables" '
-  function snake(s,   out, i, c, prev) {
+
+ROWS = load_tables()
+P2_TABLES = load_p2_tables()
+KNOWN_TABLES = {r["table"] for r in ROWS}
+SNAPSHOT_TABLES = {r["table"] for r in ROWS if r["env"] in ("pre", "pre-only")}
+
+if set(P2_TABLES) != SNAPSHOT_TABLES:
+    die("snapshot rows != P2 §3 table set; diff: %s"
+        % " ".join(sorted((set(P2_TABLES) ^ SNAPSHOT_TABLES))[:6]))
+
+# ---------------------------------------------------------------------------
+# 2. Models: structs with TenantID -> table (TableName() override or GORM naming)
+# ---------------------------------------------------------------------------
+def brace_body(src, open_idx):
+    depth = 0
+    i = open_idx
+    while i < len(src):
+        ch = src[i]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return src[open_idx:i + 1]
+        i += 1
+    return src[open_idx:]
+
+
+def parse_models():
+    structs = {}
+    overrides = {}
+    files = sorted(f for f in glob.glob(os.path.join(ROOT, MODELS_REL, "*.go"))
+                   if not f.endswith("_test.go"))
+    if not files:
+        die("no model files under " + MODELS_REL)
+    for path in files:
+        src = read(path)
+        for m in re.finditer(r"^type\s+(\w+)\s+struct\s*\{", src, re.M):
+            body = brace_body(src, m.end() - 1)
+            if not TENANT_FIELD.search(body):
+                continue
+            structs[m.group(1)] = {
+                "org": bool(re.search(r'(?<![A-Za-z0-9_])OrgID(?![A-Za-z0-9_])', body)),
+                "file": rel(path),
+            }
+        for m in re.finditer(
+                r"func\s*\(\s*(?:\w+\s+)?\*?(\w+)\s*\)\s*TableName\(\)\s*string\s*\{", src):
+            rest = src[m.end():m.end() + 400]
+            mm = re.search(r'"([^"]+)"', rest)
+            if mm:
+                overrides[m.group(1)] = mm.group(1)
+    return structs, overrides
+
+
+def snake(name):
     out = ""
     prev = ""
-    for (i = 1; i <= length(s); i++) {
-      c = substr(s, i, 1)
-      if (c ~ /[A-Z]/ && prev ~ /[a-z0-9]/) out = out "_"
-      out = out tolower(c)
-      prev = c
-    }
+    for ch in name:
+        if ch.isupper() and (prev.islower() or prev.isdigit()):
+            out += "_"
+        out += ch.lower()
+        prev = ch
     return out
-  }
-  function addcand(w,   c) {
-    ncand++
-    cand[ncand] = w
-    c = w
-    if (c ~ /[^aeiou]y$/) { cand[++ncand] = substr(c, 1, length(c) - 1) "ies" }
-    cand[++ncand] = c "s"
-    cand[++ncand] = c "es"
-  }
-  FNR == NR {
-    if ($1 == "T") over[$2] = $3
-    next
-  }
-  $1 == "S" {
-    m = $2; org = $3
-    if (m in over) {
-      if (!((over[m]) in known)) {
-        printf("BADOVERRIDE|%s|%s|%s\n", m, over[m], "not-created-by-executable-migration")
-        next
-      }
-      printf("OK|%s|%s|%s\n", over[m], m, org)
-      next
-    }
-    base = snake(m)
-    delete cand
-    ncand = 0
-    addcand(base)
-    delete hit
-    nhit = 0
-    for (i = 1; i <= ncand; i++) {
-      if ((cand[i]) in known && !((cand[i]) in hit)) { hit[cand[i]] = 1; nhit++; chosen = cand[i] }
-    }
-    if (nhit == 0) {
-      printf("OK|%s|%s|%s\n", "-", m, org)
-    } else if (nhit > 1) {
-      printf("AMBIGUOUS|%s|%s|%s\n", m, nhit, base)
-    } else {
-      printf("OK|%s|%s|%s\n", chosen, m, org)
-    }
-  }
-  BEGIN { while ((getline l < universe) > 0) known[l] = 1 }
-' "$TMPWORK/tableover.txt" "$TMPWORK/structs.txt" > "$TMPWORK/model-resolve.raw"
 
-if grep -qE '^(AMBIGUOUS|BADOVERRIDE)\|' "$TMPWORK/model-resolve.raw"; then
-  die "model->table resolution failed: $(grep -m3 -E '^(AMBIGUOUS|BADOVERRIDE)\|' "$TMPWORK/model-resolve.raw" | tr '\n' ' ')"
-fi
 
-awk -F'|' '$1 == "OK" { printf("%s|%s|%s\n", $2, $3, $4) }' "$TMPWORK/model-resolve.raw" \
-  | LC_ALL=C sort > "$TMPWORK/models.txt"
-
-MODEL_STRUCTS="$(wc -l < "$TMPWORK/models.txt" | tr -d ' ')"
-[ "$MODEL_STRUCTS" = "$SNAPSHOT_EXPECTED" ] \
-  || die "model structs with TenantID must be $SNAPSHOT_EXPECTED (got $MODEL_STRUCTS)"
-
-awk -F'|' '$1 != "-" { printf("%s|%s\n", $1, $2) }' "$TMPWORK/models.txt" > "$TMPWORK/table-model.txt"
-cut -d'|' -f1 "$TMPWORK/models.txt" | grep -v '^-$' | LC_ALL=C sort -u > "$TMPWORK/model.tables"
-
-: > "$TMPWORK/post.tables"
-: > "$TMPWORK/notable.tables"
-while IFS= read -r t; do
-  [ -n "$t" ] || continue
-  grep -Fxq "$t" "$TMPWORK/tables.only" && continue
-  printf '%s\n' "$t" >> "$TMPWORK/post.tables"
-done < "$TMPWORK/model.tables"
-
-# Models whose table was never created: reported explicitly, never silently
-awk -F'|' '$1 == "-" { printf("%s\n", $2) }' "$TMPWORK/models.txt" | LC_ALL=C sort > "$TMPWORK/notable.tables"
-
-MODEL_TABLE_ROWS="$(grep -c -Fxf "$TMPWORK/tables.only" "$TMPWORK/model.tables" || true)"
-MODEL_POST_SNAPSHOT="$(wc -l < "$TMPWORK/post.tables" | tr -d ' ')"
-MODEL_NO_TABLE="$(wc -l < "$TMPWORK/notable.tables" | tr -d ' ')"
-
-[ "$((MODEL_TABLE_ROWS + MODEL_POST_SNAPSHOT + MODEL_NO_TABLE))" = "$MODEL_STRUCTS" ] \
-  || die "model decomposition mismatch: $MODEL_TABLE_ROWS + $MODEL_POST_SNAPSHOT + $MODEL_NO_TABLE != $MODEL_STRUCTS"
-
-while IFS='|' read -r t s; do
-  [ "$s" = "model" ] || continue
-  grep -Fxq "$t" "$TMPWORK/model.tables" \
-    || die "table list row '$t' is marked source=model but no model struct resolves to it"
-done < "$TMPWORK/tables.txt"
-
-POST_SNAPSHOT_TABLES="$MODEL_POST_SNAPSHOT"
-DROPPED_IN_SNAPSHOT=0
-
-cp "$TMPWORK/tables.txt" "$TMPWORK/live.pairs"
-while IFS= read -r t; do
-  [ -n "$t" ] || continue
-  printf '%s|model\n' "$t" >> "$TMPWORK/live.pairs"
-done < "$TMPWORK/post.tables"
-LC_ALL=C sort -u "$TMPWORK/live.pairs" > "$TMPWORK/live.txt"
-INV_LIVE="$(wc -l < "$TMPWORK/live.txt" | tr -d ' ')"
-INV_PRE_ONLY="$(grep -c '|backup-only$' "$TMPWORK/live.txt" || true)"
-
-[ "$INV_LIVE" = "$((SNAPSHOT_EXPECTED + POST_SNAPSHOT_TABLES - DROPPED_IN_SNAPSHOT))" ] \
-  || die "INV_LIVE formula violated"
+STRUCTS, OVERRIDES = parse_models()
 
 # ---------------------------------------------------------------------------
-# 4. org_id / DEFAULT / index facts from executable migrations + gorm tags
+# 3. Migrations: created tables, org_id, tenant_id default, tenant indexes
 # ---------------------------------------------------------------------------
-awk '
-  function flush_create(   t, b) {
-    if (cbuf == "") return
-    t = ctable; b = cbuf
-    if (b ~ /(^|[(,\n])[[:space:]]*"?org_id"?[[:space:]]/) org[t] = 1
-    if (b ~ /"?tenant_id"?[^,)\n]*DEFAULT[[:space:]]+get_default_tenant/) def[t] = "get_default_tenant"
-    else if (b ~ /"?tenant_id"?[^,)\n]*DEFAULT[[:space:]]+\x2700000000-0000-0000-0000-000000000000\x27/) def[t] = "zero-uuid"
-    seen[t] = 1
-    cbuf = ""; ctable = ""
-  }
-  function flush_alter(   t, b) {
-    if (abuf == "") return
-    t = atable; b = abuf
-    if (b ~ /org_id"?[[:space:]]+(UUID|uuid)/) org[t] = 1
-    if (b ~ /tenant_id"?[[:space:]]+(SET[[:space:]]+)?DROP[[:space:]]+DEFAULT/) def[t] = "none"
-    else if (b ~ /tenant_id"?[^,;\n]*DEFAULT[[:space:]]+get_default_tenant/) def[t] = "get_default_tenant"
-    else if (b ~ /tenant_id"?[^,;\n]*DEFAULT[[:space:]]+\x2700000000-0000-0000-0000-000000000000\x27/) def[t] = "zero-uuid"
-    seen[t] = 1
-    abuf = ""; atable = ""
-  }
-  {
-    line = $0
-    sub(/--.*$/, "", line)
-    if (inctx) {
-      cbuf = cbuf "\n" line
-      if (line ~ /\)[[:space:]]*;/) { inctx = 0; flush_create() }
-      next
-    }
-    if (inalt) {
-      abuf = abuf "\n" line
-      if (line ~ /;[[:space:]]*$/) { inalt = 0; flush_alter() }
-      next
-    }
-    if (line ~ /CREATE[[:space:]]+TABLE[[:space:]]+/) {
-      s = line
-      sub(/.*CREATE[[:space:]]+TABLE[[:space:]]+(IF[[:space:]]+NOT[[:space:]]+EXISTS[[:space:]]+)?/, "", s)
-      sub(/[[:space:]]*\(.*/, "", s)
-      gsub(/"/, "", s)
-      if (s ~ /^[a-z0-9_]+$/) {
-        ctable = s; cbuf = ""; inctx = 1
-        if (line ~ /\)[[:space:]]*;/) { inctx = 0; flush_create() }
-      }
-      next
-    }
-    if (line ~ /ALTER[[:space:]]+TABLE[[:space:]]+/) {
-      s = line
-      sub(/.*ALTER[[:space:]]+TABLE[[:space:]]+(IF[[:space:]]+EXISTS[[:space:]]+)?(ONLY[[:space:]]+)?/, "", s)
-      sub(/[[:space:]].*/, "", s)
-      gsub(/"/, "", s)
-      if (s ~ /^[a-z0-9_]+$/) {
-        atable = s; abuf = ""; inalt = 1
-        if (line ~ /;[[:space:]]*$/) { inalt = 0; flush_alter() }
-      }
-      next
-    }
-  }
-  END {
-    if (inctx) flush_create()
-    if (inalt) flush_alter()
-    for (t in seen) printf("T|%s|%d|%s\n", t, (t in org) ? 1 : 0, (t in def) ? def[t] : "none")
-  }
-' "$MIGRATIONS_DIR"/*.up.sql | LC_ALL=C sort -u > "$TMPWORK/ddl.txt"
+def parse_migrations():
+    created, org, defaults, indexes = set(), set(), {}, set()
+    files = sorted(glob.glob(os.path.join(ROOT, MIG_REL, "*.up.sql")))
+    if not files:
+        die("no executable migrations under " + MIG_REL)
+    for path in files:
+        src = "\n".join(line.split("--")[0] for line in read(path).split("\n"))
+        for m in re.finditer(
+                r'CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z0-9_]+)"?\s*\((.*?)\)\s*;',
+                src, re.I | re.S):
+            table, body = m.group(1), m.group(2)
+            created.add(table)
+            if re.search(r'(?:^|[(,])\s*"?org_id"?\s+', body):
+                org.add(table)
+            dm = re.search(
+                r'"?tenant_id"?[^,)]*DEFAULT\s+(get_default_tenant\(\)|\'[0-9a-fA-F-]{36}\')',
+                body)
+            if dm:
+                defaults[table] = ("get_default_tenant"
+                                   if "get_default_tenant" in dm.group(1) else "zero-uuid")
+        for m in re.finditer(
+                r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?"?([a-z0-9_]+)"?([^;]*);',
+                src, re.I | re.S):
+            table, body = m.group(1), m.group(2)
+            if re.search(r'ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"?org_id"?\s+',
+                         body, re.I):
+                org.add(table)
+            if re.search(r'"?tenant_id"?\s+(?:SET\s+)?DROP\s+DEFAULT', body, re.I):
+                defaults[table] = "none"
+            else:
+                dm = re.search(
+                    r'"?tenant_id"?[^,;]*DEFAULT\s+(get_default_tenant\(\)|\'[0-9a-fA-F-]{36}\')',
+                    body, re.I)
+                if dm:
+                    defaults[table] = ("get_default_tenant"
+                                       if "get_default_tenant" in dm.group(1) else "zero-uuid")
+        for m in re.finditer(
+                r'CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?'
+                r'"?([a-z0-9_]+)"?\s+ON\s+"?([a-z0-9_]+)"?\s*\(([^)]*)\)', src, re.I):
+            if TENANT_LIT.search(m.group(3)):
+                indexes.add((m.group(2), m.group(1)))
+    return created, org, defaults, indexes
 
-awk '
-  { sub(/\/\/.*$/, "") }
-  /^type[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]+struct[[:space:]]*\{/ { m = $2; next }
-  /^\}/ { m = "" }
-  m != "" && /TenantID/ {
-    line = $0
-    while (match(line, /index:[A-Za-z0-9_,]+/)) {
-      tag = substr(line, RSTART + 6, RLENGTH - 6)
-      n = split(tag, arr, ",")
-      for (i = 1; i <= n; i++) if (arr[i] != "") printf("G|%s|%s\n", m, arr[i])
-      line = substr(line, RSTART + RLENGTH)
-    }
-  }
-' "${MODEL_FILES[@]}" > "$TMPWORK/gormindex.raw"
 
-: > "$TMPWORK/gorm.index"
-while IFS='|' read -r kind model idx; do
-  [ "$kind" = "G" ] || continue
-  tbl="$(awk -F'|' -v m="$model" '$2 == m { print $1; exit }' "$TMPWORK/models.txt")"
-  [ -n "$tbl" ] && printf '%s|%s\n' "$tbl" "$idx" >> "$TMPWORK/gorm.index"
-done < "$TMPWORK/gormindex.raw"
+CREATED_TABLES, MIG_ORG, MIG_DEFAULT, MIG_INDEX = parse_migrations()
 
-awk '
-  { sub(/--.*$/, "") }
-  /CREATE[[:space:]]+(UNIQUE[[:space:]]+)?INDEX/ {
-    line = $0
-    sub(/.*[[:space:]]ON[[:space:]]+/, "", line)
-    split(line, parts, "(")
-    tbl = parts[1]
-    gsub(/[[:space:]"]/, "", tbl)
-    if (tbl !~ /^[a-z0-9_]+$/) next
-    cols = parts[2]
-    sub(/\).*/, "", cols)
-    if (cols ~ /tenant_id/) {
-      nm = $0
-      sub(/.*[[:space:]]INDEX[[:space:]]+(IF[[:space:]]+NOT[[:space:]]+EXISTS[[:space:]]+)?/, "", nm)
-      sub(/[[:space:]]+ON.*/, "", nm)
-      gsub(/"/, "", nm)
-      if (nm ~ /^[a-z0-9_]+$/) printf("%s|%s\n", tbl, nm)
-    }
-  }
-' "$MIGRATIONS_DIR"/*.up.sql > "$TMPWORK/ddl.index"
+# GORM index tags on the TenantID field of a model struct.
+def gorm_tenant_indexes():
+    out = set()
+    files = sorted(f for f in glob.glob(os.path.join(ROOT, MODELS_REL, "*.go"))
+                   if not f.endswith("_test.go"))
+    for path in files:
+        src = read(path)
+        for m in re.finditer(r"^type\s+(\w+)\s+struct\s*\{", src, re.M):
+            model = m.group(1)
+            body = brace_body(src, m.end() - 1)
+            field = re.search(r"TenantID[^\n]*", body)
+            if not field:
+                continue
+            for tag in re.finditer(r"index:([A-Za-z0-9_,]+)", field.group(0)):
+                for name in tag.group(1).split(","):
+                    if name:
+                        out.add((model, name))
+    return out
 
-cat "$TMPWORK/gorm.index" "$TMPWORK/ddl.index" | LC_ALL=C sort -u > "$TMPWORK/index.all"
+
+GORM_INDEX = gorm_tenant_indexes()
 
 # ---------------------------------------------------------------------------
-# 5. Reference counting (sql_refs / field_refs / test_refs)
+# 4. Model -> table resolution (must be unambiguous, else exit 2)
 # ---------------------------------------------------------------------------
-: > "$TMPWORK/go.nontest"
-find "$ROOT/backend" -name '*.go' ! -name '*_test.go' -type f | LC_ALL=C sort >> "$TMPWORK/go.nontest"
-: > "$TMPWORK/go.test"
-find "$ROOT/backend" -name '*_test.go' -type f | LC_ALL=C sort >> "$TMPWORK/go.test"
-: > "$TMPWORK/go.fixture"
-if [ -d "$FIXTURE_DIR" ]; then
-  find "$FIXTURE_DIR" -name '*.go' -type f | LC_ALL=C sort >> "$TMPWORK/go.fixture"
-fi
+UNIVERSE = set(P2_TABLES) | CREATED_TABLES
+MODEL_TO_TABLE = {}
+NO_TABLE = []
+RESOLVE_BAD = []
 
-awk -F'|' '
-  FNR == NR { model[$1] = $2; next }
-  { printf("%s|%s\n", $1, ($1 in model) ? model[$1] : "") }
-' "$TMPWORK/table-model.txt" "$TMPWORK/live.txt" > "$TMPWORK/count.matrix"
+for model in sorted(STRUCTS):
+    if model in OVERRIDES:
+        table = OVERRIDES[model]
+        if table not in UNIVERSE:
+            RESOLVE_BAD.append("BADOVERRIDE|%s|%s" % (model, table))
+            continue
+        MODEL_TO_TABLE[model] = table
+        continue
+    base = snake(model)
+    cands = [base, base + "s", base + "es"]
+    if base.endswith("y") and not re.search(r"[aeiou]y$", base):
+        cands.append(base[:-1] + "ies")
+    hits = [c for c in dict.fromkeys(cands) if c in UNIVERSE]
+    if len(hits) == 1:
+        MODEL_TO_TABLE[model] = hits[0]
+    elif not hits:
+        NO_TABLE.append(model)
+    else:
+        RESOLVE_BAD.append("AMBIGUOUS|%s|%s" % (model, ",".join(hits)))
 
-count_refs() { # <files-list> <out> <emit-hits:0|1>
-  local list="$1" out="$2" emit="$3"
-  : > "$out"
-  [ -s "$list" ] || return 0
-  local -a files=()
-  while IFS= read -r f; do files+=("$f"); done < "$list"
-  awk -F'|' -v emit="$emit" '
-    FNR == NR {
-      t = $1; m = $2
-      known[t] = 1
-      if (m != "") model_table[m] = t
-      next
-    }
-    function quoted_tables(s,    rest, tok) {
-      delete QT
-      rest = s
-      while (match(rest, /"[^"]*"/)) {
-        tok = substr(rest, RSTART + 1, RLENGTH - 2)
-        if (tok in known) QT[tok] = 1
-        rest = substr(rest, RSTART + RLENGTH)
-      }
-    }
-    function models_on(s,    arr, n, i, a) {
-      delete MD
-      n = split(s, arr, /[^A-Za-z0-9_]+/)
-      for (i = 1; i <= n; i++) {
-        a = arr[i]
-        if (a in model_table) MD[model_table[a]] = 1
-      }
-    }
-    function flush(    i, j, t) {
-      for (i = 1; i <= n; i++) {
-        if (buf[i] ~ /tenant_id/) {
-          delete hit
-          for (j = i - 3; j <= i + 3; j++) {
-            if (j < 1 || j > n) continue
-            quoted_tables(buf[j])
-            for (t in QT) hit[t] = 1
-          }
-          for (t in hit) {
-            sql[t]++
-            if (emit) printf("%s:%d:sql_refs:%s:%s\n", lastfile, i, t, buf[i])
-          }
-        }
-        # A struct field declaration is model plumbing, not a usage.
-        if (buf[i] ~ /(^|[^A-Za-z0-9_])TenantID([^A-Za-z0-9_]|$)/ && buf[i] !~ /^[[:space:]]*TenantID[[:space:]]+[^:]/) {
-          delete hit
-          for (j = i - 5; j <= i + 5; j++) {
-            if (j < 1 || j > n) continue
-            models_on(buf[j])
-            for (t in MD) hit[t] = 1
-          }
-          for (t in hit) {
-            field[t]++
-            if (emit) printf("%s:%d:field_refs:%s:%s\n", lastfile, i, t, buf[i])
-          }
-        }
-      }
-      n = 0
-    }
-    FILENAME != lastfile {
-      if (lastfile != "") flush()
-      lastfile = FILENAME
-    }
-    { buf[++n] = $0 }
-    END {
-      flush()
-      for (t in known) printf("%s|%d|%d\n", t, sql[t] + 0, field[t] + 0)
-    }
-  ' "$TMPWORK/count.matrix" "${files[@]}" | LC_ALL=C sort > "$out"
-}
+if RESOLVE_BAD:
+    die("model->table resolution failed: " + " ".join(RESOLVE_BAD[:3]))
 
-count_refs "$TMPWORK/go.nontest" "$TMPWORK/count.nontest" 0
-if [ -s "$TMPWORK/go.fixture" ]; then
-  count_refs "$TMPWORK/go.fixture" "$TMPWORK/count.fixture" 0
-  awk -F'|' '
-    FNR == NR { s[$1] = $2; f[$1] = $3; next }
-    { s[$1] += $2; f[$1] += $3 }
-    END { for (t in s) printf("%s|%d|%d\n", t, s[t], f[t]) }
-  ' "$TMPWORK/count.nontest" "$TMPWORK/count.fixture" | LC_ALL=C sort > "$TMPWORK/count.nontest.merged"
-  mv "$TMPWORK/count.nontest.merged" "$TMPWORK/count.nontest"
-fi
-count_refs "$TMPWORK/go.test" "$TMPWORK/count.test" 0
+MODEL_STRUCTS = len(STRUCTS)
+MODEL_NO_TABLE = len(NO_TABLE)
+MODEL_TABLE_ROWS = sum(1 for t in MODEL_TO_TABLE.values() if t in SNAPSHOT_TABLES)
+MODEL_POST_SNAPSHOT = sum(1 for t in MODEL_TO_TABLE.values() if t not in SNAPSHOT_TABLES)
+POST_SNAPSHOT_TABLES = MODEL_POST_SNAPSHOT
+DROPPED_IN_SNAPSHOT = 0
+INV_LIVE = len(ROWS)
+INV_PRE_ONLY = sum(1 for r in ROWS if r["env"] == "pre-only")
+
+if MODEL_STRUCTS != SNAPSHOT_EXPECTED:
+    die("model structs with TenantID must be %d (got %d)" % (SNAPSHOT_EXPECTED, MODEL_STRUCTS))
+if MODEL_STRUCTS != MODEL_TABLE_ROWS + MODEL_NO_TABLE + MODEL_POST_SNAPSHOT:
+    die("model decomposition mismatch: %d + %d + %d != %d"
+        % (MODEL_TABLE_ROWS, MODEL_NO_TABLE, MODEL_POST_SNAPSHOT, MODEL_STRUCTS))
+
+TABLE_MAP_MISMATCH = 0
+for model, table in sorted(MODEL_TO_TABLE.items()):
+    if table not in KNOWN_TABLES:
+        TABLE_MAP_MISMATCH += 1
+    if table not in CREATED_TABLES:
+        TABLE_MAP_MISMATCH += 1
+for row in ROWS:
+    if row["source"] != "model":
+        continue
+    if row["table"] not in set(MODEL_TO_TABLE.values()):
+        die("table %s is source=model but no TenantID model resolves to it" % row["table"])
+if TABLE_MAP_MISMATCH:
+    die("TABLE_MAP_MISMATCH>0: model table name disagrees with migrations/CREATE TABLE")
+
+ORGID_MODEL_ROWS = sum(1 for m, t in MODEL_TO_TABLE.items()
+                       if STRUCTS[m]["org"] and t in SNAPSHOT_TABLES)
+
+# ---------------------------------------------------------------------------
+# 5. Attribution engine
+# ---------------------------------------------------------------------------
+CONT_END_CHARS = ".,(+*/=&|?:<>-"
+
+
+def ends_continuation(line):
+    s = line.rstrip()
+    if not s:
+        return False
+    if s.endswith("&&") or s.endswith("||"):
+        return True
+    return s[-1] in CONT_END_CHARS
+
+
+def statement_interval(lines, idx):
+    top = bot = idx
+    while top > 0 and ends_continuation(lines[top - 1]):
+        top -= 1
+    while bot < len(lines) - 1 and lines[bot + 1].lstrip().startswith("."):
+        bot += 1
+    return lines[top:bot + 1]
+
+
+def enclosing_literals(lines):
+    out = [None] * len(lines)
+    stack = []
+    for i, line in enumerate(lines):
+        model = None
+        for entry in reversed(stack):
+            if entry is not None:
+                model = entry
+                break
+        out[i] = model
+        j = 0
+        while j < len(line):
+            m = re.match(r"models\.(\w+)\s*\{", line[j:])
+            if m:
+                stack.append(m.group(1))
+                j += m.end()
+                continue
+            c = line[j]
+            if c == "{":
+                stack.append(None)
+            elif c == "}":
+                if stack:
+                    stack.pop()
+            j += 1
+    return out
+
+
+def function_scopes(lines):
+    scopes = []
+    i, n = 0, len(lines)
+    while i < n:
+        if not re.match(r"^func\b", lines[i]):
+            i += 1
+            continue
+        depth = 0
+        started = False
+        j = i
+        while j < n:
+            for ch in lines[j]:
+                if ch == "{":
+                    depth += 1
+                    started = True
+                elif ch == "}":
+                    depth -= 1
+            if started and depth <= 0:
+                break
+            j += 1
+        body = "\n".join(lines[i:j + 1])
+        scalars = {}
+        for m in re.finditer(r"(\w+)\s+\*?models\.(\w+)", "\n".join(lines[i:j + 1])):
+            scalars[m.group(1)] = m.group(2)
+        for m in re.finditer(r"var\s+(\w+)\s+\*?models\.(\w+)", body):
+            scalars[m.group(1)] = m.group(2)
+        for m in re.finditer(r"(\w+)\s*:=\s*&?models\.(\w+)\s*\{", body):
+            scalars[m.group(1)] = m.group(2)
+        scopes.append((i, j, scalars))
+        i = j + 1
+    return scopes
+
+
+def scope_vars(scopes, line_idx):
+    best = None
+    for start, end, scalars in scopes:
+        if start <= line_idx <= end:
+            if best is None or start >= best[0]:
+                best = (start, scalars)
+    return best[1] if best else {}
+
+
+def attribute(lines, idx, scopes, enclosure):
+    line = lines[idx]
+    interval = statement_interval(lines, idx)
+
+    # 1. quoted exact table name
+    for chunk in interval:
+        for m in re.finditer(r'"([A-Za-z0-9_]+)"', chunk):
+            if m.group(1) in KNOWN_TABLES:
+                return m.group(1), "order1"
+
+    # 2. Model(&models.X{}) / Model(models.X{}) / Table("<table>")
+    for chunk in interval:
+        m = re.search(r"Model\s*\(\s*&?\s*models\.(\w+)", chunk)
+        if m and m.group(1) in MODEL_TO_TABLE:
+            return MODEL_TO_TABLE[m.group(1)], "order2"
+        m = re.search(r"Table\s*\(\s*\"([A-Za-z0-9_]+)\"\s*\)", chunk)
+        if m and m.group(1) in KNOWN_TABLES:
+            return m.group(1), "order2"
+
+    # 3. inline struct literal
+    m = re.search(r"models\.(\w+)\s*\{", line)
+    if m and m.group(1) in MODEL_TO_TABLE:
+        return MODEL_TO_TABLE[m.group(1)], "order3"
+
+    # 4. enclosing (multi-line) struct literal
+    outer = enclosure[idx]
+    if outer and outer in MODEL_TO_TABLE:
+        return MODEL_TO_TABLE[outer], "order4"
+
+    # 5. receiver variable type inside the same function scope
+    scalars = scope_vars(scopes, idx)
+    if scalars:
+        amp = []
+        for m in re.finditer(r"\b(?:First|Find|Take|Scan|Model)\s*\(\s*&(\w+)", line):
+            if m.group(1) in scalars:
+                amp.append((m.start(), m.group(1)))
+        if amp:
+            sql_pos = line.find('"')
+            if sql_pos < 0:
+                sql_pos = 0
+            amp.sort(key=lambda c: (abs(c[0] - sql_pos), c[0]))
+            return MODEL_TO_TABLE.get(scalars[amp[0][1]]), "order5amp"
+        for m in re.finditer(r"\b(\w+)\s*[.\[]", line):
+            var = m.group(1)
+            if var in scalars:
+                return MODEL_TO_TABLE.get(scalars[var]), "order5field"
+
+    return None, None
+
+
+def go_files():
+    tests, norm = [], []
+    for path in sorted(glob.glob(os.path.join(ROOT, "backend", "**", "*.go"), recursive=True)):
+        if os.sep + "models" + os.sep in path:
+            continue
+        if path.endswith("_test.go"):
+            tests.append(path)
+        else:
+            norm.append(path)
+    fixture = []
+    if os.path.isdir(os.path.join(ROOT, FIXTURE_REL)):
+        fixture = sorted(glob.glob(os.path.join(ROOT, FIXTURE_REL, "**", "*.go"), recursive=True))
+    return norm, tests, fixture
+
+
+def scan(paths, hits, unattributed):
+    for path in paths:
+        text = read(path)
+        lines = text.split("\n")
+        scopes = function_scopes(lines)
+        enclosure = enclosing_literals(lines)
+        relpath = rel(path)
+        for idx, line in enumerate(lines):
+            lit = bool(TENANT_LIT.search(line))
+            fld = bool(TENANT_FIELD.search(line))
+            if not lit and not fld:
+                continue
+            table, rule = attribute(lines, idx, scopes, enclosure)
+            if not table:
+                unattributed[0] += 1
+                continue
+            channels = []
+            if lit:
+                channels.append("sql_refs")
+            if fld:
+                channels.append("field_refs")
+            for channel in channels:
+                hits.setdefault(table, []).append(
+                    {"file": relpath, "line": idx + 1, "channel": channel,
+                     "rule": rule, "text": line.strip()})
+
+
+NORM_FILES, TEST_FILES, FIXTURE_FILES = go_files()
+NON_TEST_HITS = {}
+TEST_HITS = {}
+UNATTRIBUTED = [0]
+scan(NORM_FILES + FIXTURE_FILES, NON_TEST_HITS, UNATTRIBUTED)
+scan(TEST_FILES, TEST_HITS, [0])
 
 # ---------------------------------------------------------------------------
 # 6. Global (non-attributed) counters
 # ---------------------------------------------------------------------------
-FRONTEND_REFS_GLOBAL=0
-for d in "$ROOT/frontend-pc/src" "$ROOT/frontend-mobile/src"; do
-  [ -d "$d" ] || continue
-  c="$(grep -rho 'tenant_id' "$d" 2>/dev/null | wc -l | tr -d ' ')"
-  FRONTEND_REFS_GLOBAL=$((FRONTEND_REFS_GLOBAL + c))
-done
+FRONTEND_REFS_GLOBAL = 0
+for sub in ("frontend-pc/src", "frontend-mobile/src"):
+    for path in sorted(glob.glob(os.path.join(ROOT, sub, "**", "*"), recursive=True)):
+        if not os.path.isfile(path) or os.path.getsize(path) > 4_000_000:
+            continue
+        try:
+            FRONTEND_REFS_GLOBAL += len(TENANT_LIT.findall(read(path)))
+        except OSError:
+            continue
 
-PLUMBING_REFS=0
-for p in "$ROOT/backend/database/db.go"; do
-  [ -f "$p" ] || continue
-  c="$(grep -o -E 'tenant_id|TenantID' "$p" | wc -l | tr -d ' ')"
-  PLUMBING_REFS=$((PLUMBING_REFS + c))
-done
-for d in "$ROOT/backend/middleware" "$ROOT/backend/models"; do
-  [ -d "$d" ] || continue
-  c="$(grep -rho -E 'tenant_id|TenantID' --include='*.go' "$d" 2>/dev/null | wc -l | tr -d ' ')"
-  PLUMBING_REFS=$((PLUMBING_REFS + c))
-done
+PLUMBING_REFS = 0
+plumbing_paths = [os.path.join(ROOT, "backend/database/db.go")]
+for sub in ("backend/middleware", "backend/models"):
+    plumbing_paths.extend(sorted(glob.glob(os.path.join(ROOT, sub, "**", "*.go"), recursive=True)))
+for path in plumbing_paths:
+    if not os.path.isfile(path):
+        continue
+    src = read(path)
+    PLUMBING_REFS += len(TENANT_LIT.findall(src)) + len(TENANT_FIELD.findall(src))
 
-( cd "$ROOT" && grep -rl 'tenant_id' docs --include='*.md' 2>/dev/null | LC_ALL=C sort ) > "$TMPWORK/doc.candidates" || true
-: > "$TMPWORK/doc.refs"
-# One pass over the candidate documents instead of 53 x N grep processes: a
-# document counts for a table when it mentions the table name.
-cut -d'|' -f1 "$TMPWORK/live.txt" | LC_ALL=C sort -u > "$TMPWORK/doc.tables"
-if [ -s "$TMPWORK/doc.candidates" ]; then
-  local_docs=()
-  while IFS= read -r f; do [ -n "$f" ] && local_docs+=("$ROOT/$f"); done < "$TMPWORK/doc.candidates"
-  if [ "${#local_docs[@]}" -gt 0 ]; then
-    awk '
-      FNR == NR { T[$1] = 1; next }
-      FILENAME != last {
-        if (last != "") for (t in seen) c[t]++
-        delete seen
-        last = FILENAME
-      }
-      { for (t in T) if (index($0, t)) seen[t] = 1 }
-      END {
-        for (t in seen) c[t]++
-        for (t in T) printf("%s|%d\n", t, c[t] + 0)
-      }
-    ' "$TMPWORK/doc.tables" "${local_docs[@]}" | LC_ALL=C sort > "$TMPWORK/doc.refs"
-  fi
-fi
-if [ ! -s "$TMPWORK/doc.refs" ]; then
-  awk '{ printf("%s|0\n", $1) }' "$TMPWORK/doc.tables" > "$TMPWORK/doc.refs"
-fi
+# per-table doc_refs: docs/** files mentioning the table AND tenant_id
+DOC_REFS = {t: 0 for t in KNOWN_TABLES}
+for path in sorted(glob.glob(os.path.join(ROOT, "docs", "**", "*.md"), recursive=True)):
+    if not os.path.isfile(path):
+        continue
+    src = read(path)
+    if not TENANT_LIT.search(src):
+        continue
+    for table in KNOWN_TABLES:
+        if table in src:
+            DOC_REFS[table] += 1
 
 # ---------------------------------------------------------------------------
 # 7. Rows
 # ---------------------------------------------------------------------------
-: > "$TMPWORK/rows.txt"
-while IFS='|' read -r t src; do
-  model="$(awk -F'|' -v t="$t" '$1 == t { print $2; exit }' "$TMPWORK/table-model.txt")"
-  [ -n "$model" ] || model="-"
+def table_facts(table):
+    model = next((m for m, t in sorted(MODEL_TO_TABLE.items()) if t == table), "-")
+    has_org = "no"
+    if model != "-" and STRUCTS[model]["org"]:
+        has_org = "yes"
+    if has_org == "no" and table in MIG_ORG:
+        has_org = "yes"
+    return model, has_org
 
-  case "$src" in
-    backup-only) env="pre-only" ;;
-    *) env="pre" ;;
-  esac
-  grep -Fxq "$t" "$TMPWORK/post.tables" && env="post-snapshot"
 
-  has_org="no"
-  if [ "$model" != "-" ]; then
-    o="$(awk -F'|' -v m="$model" -v t="$t" '$1 == t && $2 == m { print $3; exit }' "$TMPWORK/models.txt")"
-    [ "$o" = "1" ] && has_org="yes"
-  fi
-  if [ "$has_org" = "no" ]; then
-    ddl_org="$(awk -F'|' -v t="$t" '$1 == "T" && $2 == t { print $3; exit }' "$TMPWORK/ddl.txt")"
-    [ "$ddl_org" = "1" ] && has_org="yes"
-  fi
-  if [ "$src" = "backup-only" ] && [ "$has_org" = "no" ]; then
-    has_org="unknown"
-  fi
+def tenant_default(table, model):
+    if table in MIG_DEFAULT:
+        return MIG_DEFAULT[table]
+    return "none"
 
-  sql="$(awk -F'|' -v t="$t" '$1 == t { print $2; exit }' "$TMPWORK/count.nontest")"
-  fld="$(awk -F'|' -v t="$t" '$1 == t { print $3; exit }' "$TMPWORK/count.nontest")"
-  tst="$(awk -F'|' -v t="$t" '$1 == t { print $2 + $3; exit }' "$TMPWORK/count.test")"
-  sql="${sql:-0}"; fld="${fld:-0}"; tst="${tst:-0}"
 
-  doc="$(awk -F'|' -v t="$t" '$1 == t { print $2; exit }' "$TMPWORK/doc.refs")"
-  doc="${doc:-0}"
+def tenant_indexes(table, model):
+    names = set(n for (t, n) in MIG_INDEX if t == table)
+    if model != "-":
+        names |= {n for (m, n) in GORM_INDEX if m == model}
+    return ",".join(sorted(names)) if names else "-"
 
-  def="$(awk -F'|' -v t="$t" '$1 == "T" && $2 == t { print $4; exit }' "$TMPWORK/ddl.txt")"
-  def="${def:-none}"
 
-  idx="$(awk -F'|' -v t="$t" '$1 == t { print $2 }' "$TMPWORK/index.all" | LC_ALL=C sort -u | paste -sd, -)"
-  [ -n "$idx" ] || idx="-"
+OUT_ROWS = []
+for row in ROWS:
+    table = row["table"]
+    model, has_org = table_facts(table)
+    if row["source"] == "backup-only":
+        # No model struct exists for bak_* tables: org_id was never inspected.
+        has_org = "unknown"
+    non_test = NON_TEST_HITS.get(table, [])
+    test = TEST_HITS.get(table, [])
+    identity_lines = {(h["file"], h["line"]) for h in non_test}
+    test_identity_lines = {(h["file"], h["line"]) for h in test}
+    identity_refs = len(identity_lines)
+    test_identity_refs = len(test_identity_lines)
+    sql_refs = len({(h["file"], h["line"]) for h in non_test if h["channel"] == "sql_refs"})
+    field_refs = len({(h["file"], h["line"]) for h in non_test if h["channel"] == "field_refs"})
+    plumbing_dep = "auto-scope" if model != "-" else "none"
 
-  if [ "$src" = "backup-only" ]; then
-    cls="backup"
-  elif [ "$has_org" = "yes" ]; then
-    cls="redundant"
-  elif [ "$((sql + fld))" -eq 0 ]; then
-    cls="metadata"
-  else
-    cls="anchor-candidate"
-  fi
+    if row["source"] == "backup-only":
+        cls = "backup"
+    elif has_org == "yes":
+        cls = "redundant"
+    elif identity_refs == 0:
+        cls = "metadata"
+    else:
+        cls = "anchor-candidate"
 
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$t" "$src" "$model" "$has_org" "$sql" "$fld" "$tst" "$FRONTEND_REFS_GLOBAL" "$doc" "$def" "$idx" "$cls" "$env" \
-    >> "$TMPWORK/rows.txt"
-done < "$TMPWORK/live.txt"
+    OUT_ROWS.append({
+        "table": table,
+        "source": row["source"],
+        "model": model,
+        "has_org_id": has_org,
+        "identity_refs": identity_refs,
+        "gate_refs": identity_refs + test_identity_refs,
+        "test_identity_refs": test_identity_refs,
+        "sql_refs": sql_refs,
+        "field_refs": field_refs,
+        "plumbing_dep": plumbing_dep,
+        "frontend_refs": FRONTEND_REFS_GLOBAL,
+        "doc_refs": DOC_REFS.get(table, 0),
+        "db_default": tenant_default(table, model),
+        "index_names": tenant_indexes(table, model),
+        "class": cls,
+        "env": row["env"],
+    })
 
-CLASS_BACKUP="$(awk -F'\t' '$12 == "backup"' "$TMPWORK/rows.txt" | wc -l | tr -d ' ')"
-CLASS_REDUNDANT="$(awk -F'\t' '$12 == "redundant"' "$TMPWORK/rows.txt" | wc -l | tr -d ' ')"
-CLASS_METADATA="$(awk -F'\t' '$12 == "metadata"' "$TMPWORK/rows.txt" | wc -l | tr -d ' ')"
-CLASS_ANCHOR="$(awk -F'\t' '$12 == "anchor-candidate"' "$TMPWORK/rows.txt" | wc -l | tr -d ' ')"
-CLASS_SUM=$((CLASS_BACKUP + CLASS_REDUNDANT + CLASS_METADATA + CLASS_ANCHOR))
-[ "$CLASS_SUM" = "$INV_LIVE" ] || die "CLASS_SUM_CHECK mismatch: $CLASS_SUM != $INV_LIVE"
+CLASS_BACKUP = sum(1 for r in OUT_ROWS if r["class"] == "backup")
+CLASS_REDUNDANT = sum(1 for r in OUT_ROWS if r["class"] == "redundant")
+CLASS_METADATA = sum(1 for r in OUT_ROWS if r["class"] == "metadata")
+CLASS_ANCHOR = sum(1 for r in OUT_ROWS if r["class"] == "anchor-candidate")
+CLASS_SUM = CLASS_BACKUP + CLASS_REDUNDANT + CLASS_METADATA + CLASS_ANCHOR
+if CLASS_SUM != INV_LIVE:
+    die("CLASS_SUM_CHECK mismatch: %d != %d" % (CLASS_SUM, INV_LIVE))
+if INV_LIVE != SNAPSHOT_EXPECTED + POST_SNAPSHOT_TABLES - DROPPED_IN_SNAPSHOT:
+    die("INV_LIVE formula violated")
 
-SQL_REFS_TOTAL="$(awk -F'\t' '{ s += $5 } END { print s + 0 }' "$TMPWORK/rows.txt")"
-FIELD_REFS_TOTAL="$(awk -F'\t' '{ s += $6 } END { print s + 0 }' "$TMPWORK/rows.txt")"
+AUTOSCOPE_TABLES = sum(1 for r in OUT_ROWS if r["plumbing_dep"] == "auto-scope")
+AUTOSCOPE_ONLY_TABLES = sum(1 for r in OUT_ROWS
+                            if r["plumbing_dep"] == "auto-scope" and r["gate_refs"] == 0)
+
+TSV_COLUMNS = [
+    "table", "source", "model", "has_org_id", "identity_refs", "gate_refs",
+    "test_identity_refs", "sql_refs", "field_refs", "plumbing_dep",
+    "frontend_refs", "doc_refs", "db_default", "index_names", "class", "env",
+]
 
 # ---------------------------------------------------------------------------
 # 8. Whole-repo literal gate
 # ---------------------------------------------------------------------------
-live_literal_scan() {
-  local total=0
-  git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
-    || die "not a git repository: cannot enumerate tracked files"
+def live_literal_scan():
+    excludes = [
+        ":(exclude)backend/database/migrations/**",
+        ":(exclude)docs/**",
+        ":(exclude)" + SELF_REL,
+        ":(exclude)" + VERIFY_REL,
+        ":(exclude)" + TESTS_REL,
+    ]
 
-  : > "$TMPWORK/live.raw"
-  : > "$TMPWORK/live.dep"
-  : > "$TMPWORK/live.hits"
+    def grep(pattern):
+        import subprocess
+        cmd = ["git", "-C", ROOT, "grep", "-I", "-o", "--full-name", pattern, "--"] + excludes
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode not in (0, 1):
+            die("git grep failed: " + proc.stderr.strip())
+        counts = {}
+        for line in proc.stdout.split("\n"):
+            if not line:
+                continue
+            path = line.rsplit(":", 1)[0]
+            counts[path] = counts.get(path, 0) + 1
+        return counts
 
-  # Tracked files only; the allowlist is expressed as pathspec exclusions so the
-  # scan stays a single deterministic git operation instead of N process pairs.
-  local -a exclude=(
-    ':(exclude)backend/database/migrations/**'
-    ':(exclude)docs/**'
-    ":(exclude)$SELF_REL"
-    ":(exclude)$VERIFY_REL"
-    ":(exclude)$TESTS_REL"
-  )
-  git -C "$ROOT" grep -I -o --full-name 'tenant_id' -- . "${exclude[@]}" > "$TMPWORK/live.raw" 2>/dev/null || true
-  git -C "$ROOT" grep -I -o --full-name 'tenant_id_deprecated' -- . "${exclude[@]}" > "$TMPWORK/live.dep" 2>/dev/null || true
+    raw = grep("tenant_id")
+    deprecated = grep("tenant_id_deprecated")
+    hits = {}
+    for path, count in raw.items():
+        left = count - deprecated.get(path, 0)
+        if left > 0:
+            hits[path] = left
+    return hits
 
-  awk -F: '{ c[$1]++ } END { for (f in c) printf("%s|%d\n", f, c[f]) }' "$TMPWORK/live.raw" \
-    | LC_ALL=C sort > "$TMPWORK/live.raw.perFile"
-  awk -F: '{ c[$1]++ } END { for (f in c) printf("%s|%d\n", f, c[f]) }' "$TMPWORK/live.dep" \
-    | LC_ALL=C sort > "$TMPWORK/live.dep.perFile"
 
-  # `tenant_id_deprecated` embeds the literal once, so subtract per file. The
-  # raw file is read first: with a single (possibly empty) dep file the
-  # `FNR == NR` idiom would otherwise swallow every record.
-  awk -F'|' '
-    FNR == NR { raw[$1] = $2; next }
-    { dep[$1] = $2 }
-    END {
-      for (f in raw) {
-        n = raw[f] - (dep[f] + 0)
-        if (n > 0) printf("%s|%d\n", f, n)
-      }
-    }
-  ' "$TMPWORK/live.raw.perFile" "$TMPWORK/live.dep.perFile" | LC_ALL=C sort > "$TMPWORK/live.hits"
+def tokens():
+    return [
+        ("INV_SNAPSHOT", SNAPSHOT_EXPECTED),
+        ("INV_PRE_ONLY", INV_PRE_ONLY),
+        ("INV_LIVE", INV_LIVE),
+        ("POST_SNAPSHOT_TABLES", POST_SNAPSHOT_TABLES),
+        ("DROPPED_IN_SNAPSHOT", DROPPED_IN_SNAPSHOT),
+        ("MODEL_STRUCTS", MODEL_STRUCTS),
+        ("MODEL_TABLE_ROWS", MODEL_TABLE_ROWS),
+        ("MODEL_NO_TABLE", MODEL_NO_TABLE),
+        ("MODEL_POST_SNAPSHOT", MODEL_POST_SNAPSHOT),
+        ("ORGID_MODEL_ROWS", ORGID_MODEL_ROWS),
+        ("CLASS_BACKUP", CLASS_BACKUP),
+        ("CLASS_REDUNDANT", CLASS_REDUNDANT),
+        ("CLASS_METADATA", CLASS_METADATA),
+        ("CLASS_ANCHOR", CLASS_ANCHOR),
+        ("CLASS_SUM_CHECK", CLASS_SUM),
+        ("AUTOSCOPE_TABLES", AUTOSCOPE_TABLES),
+        ("AUTOSCOPE_ONLY_TABLES", AUTOSCOPE_ONLY_TABLES),
+        ("TABLE_MAP_MISMATCH", TABLE_MAP_MISMATCH),
+        ("PLUMBING_REFS", PLUMBING_REFS),
+        ("UNATTRIBUTED_LINES", UNATTRIBUTED[0]),
+        ("FRONTEND_REFS_GLOBAL", FRONTEND_REFS_GLOBAL),
+        ("LIVE_LITERAL_BASE", LIVE_LITERAL_BASE),
+    ]
 
-  total="$(awk -F'|' '{ s += $2 } END { print s + 0 }' "$TMPWORK/live.hits")"
-  printf '%s\n' "$total"
-}
 
-emit_tokens() {
-  cat <<EOF
-# INV_SNAPSHOT=$SNAPSHOT_EXPECTED
-# INV_PRE_ONLY=$INV_PRE_ONLY
-# INV_LIVE=$INV_LIVE
-# POST_SNAPSHOT_TABLES=$POST_SNAPSHOT_TABLES
-# DROPPED_IN_SNAPSHOT=$DROPPED_IN_SNAPSHOT
-# CLASS_BACKUP=$CLASS_BACKUP
-# CLASS_REDUNDANT=$CLASS_REDUNDANT
-# CLASS_METADATA=$CLASS_METADATA
-# CLASS_ANCHOR=$CLASS_ANCHOR
-# CLASS_SUM_CHECK=$CLASS_SUM
-# MODEL_STRUCTS=$MODEL_STRUCTS
-# MODEL_TABLE_ROWS=$MODEL_TABLE_ROWS
-# MODEL_NO_TABLE=$MODEL_NO_TABLE
-# MODEL_POST_SNAPSHOT=$MODEL_POST_SNAPSHOT
-# PLUMBING_REFS=$PLUMBING_REFS
-# FRONTEND_REFS_GLOBAL=$FRONTEND_REFS_GLOBAL
-# SQL_REFS_TOTAL=$SQL_REFS_TOTAL
-# FIELD_REFS_TOTAL=$FIELD_REFS_TOTAL
-# LIVE_LITERAL_BASE=$LIVE_LITERAL_BASE
-# DETERMINISTIC=1
-EOF
-}
+def print_hit(h):
+    print("HIT|%s:%d|%s|%s|%s|%s"
+          % (h["file"], h["line"], h["channel"], h["table_owner"], h["rule"], h["text"]))
+
+
+LIVE_LITERAL_BASE = 0
+if MODE in ("tsv", "json", "live-literal"):
+    LIVE_HITS = live_literal_scan()
+    LIVE_LITERAL_BASE = sum(LIVE_HITS.values())
 
 # ---------------------------------------------------------------------------
 # 9. Modes
 # ---------------------------------------------------------------------------
-case "$MODE" in
-  require-zero)
-    [ -n "$TARGET_TABLE" ] || die "--table <T> is required with --require-zero"
-    row="$(awk -F'\t' -v t="$TARGET_TABLE" '$1 == t' "$TMPWORK/rows.txt")"
-    [ -n "$row" ] || die "unknown table: $TARGET_TABLE (not in live universe)"
-    # Zero means zero everywhere: SQL literals + field accesses in non-test Go,
-    # the red/green fixture, and *_test.go (test fixtures break the build too).
-    read -r r_sql r_fld r_tst <<<"$(printf '%s' "$row" | awk -F'\t' '{ print $5, $6, $7 }')"
-    n=$((r_sql + r_fld + r_tst))
-    echo "REQUIRE_ZERO_TABLE=$TARGET_TABLE"
-    echo "REQUIRE_ZERO_SQL_REFS=$r_sql"
-    echo "REQUIRE_ZERO_FIELD_REFS=$r_fld"
-    echo "REQUIRE_ZERO_TEST_REFS=$r_tst"
-    echo "REQUIRE_ZERO_REFS=$n"
-    echo "REQUIRE_ZERO_EXIT=$([ "$n" -eq 0 ] && echo 0 || echo 1)"
-    if [ "$n" -eq 0 ]; then
-      exit 0
-    fi
-    count_refs "$TMPWORK/go.nontest" "$TMPWORK/hits.nontest" 1
-    : > "$TMPWORK/hits.all"
-    cat "$TMPWORK/hits.nontest" >> "$TMPWORK/hits.all"
-    if [ -s "$TMPWORK/go.fixture" ]; then
-      count_refs "$TMPWORK/go.fixture" "$TMPWORK/hits.fixture" 1
-      cat "$TMPWORK/hits.fixture" >> "$TMPWORK/hits.all"
-    fi
-    count_refs "$TMPWORK/go.test" "$TMPWORK/hits.test" 1
-    cat "$TMPWORK/hits.test" >> "$TMPWORK/hits.all"
-    grep -F ":$TARGET_TABLE:" "$TMPWORK/hits.all" 2>/dev/null | sed "s#^$ROOT/##" | LC_ALL=C sort | head -200
-    exit 1
-    ;;
+def hits_for(table, include_tests):
+    out = []
+    for h in NON_TEST_HITS.get(table, []):
+        item = dict(h)
+        item["table_owner"] = table
+        out.append(item)
+    if include_tests:
+        for h in TEST_HITS.get(table, []):
+            item = dict(h)
+            item["table_owner"] = table
+            out.append(item)
+    return sorted(out, key=lambda h: (h["file"], h["line"], h["channel"]))
 
-  live-literal)
-    LIVE_LITERAL_BASE="$(live_literal_scan)"
-    echo "LIVE_LITERAL_BASE=$LIVE_LITERAL_BASE"
-    echo "LIVE_LITERAL_ALLOWLIST=tenant_id_deprecated,backend/database/migrations/**,docs/**,$SELF_REL,$VERIFY_REL,$TESTS_REL"
-    echo "LIVE_LITERAL_FILES=$(wc -l < "$TMPWORK/live.hits" | tr -d ' ')"
-    LC_ALL=C sort -t'|' -k2 "$TMPWORK/live.hits" | awk -F'|' '{ printf("LIVE_LITERAL_FILE=%s|%s\n", $2, $1) }'
-    if [ "$LIVE_LITERAL_BASE" -gt 0 ]; then
-      echo "LIVE_LITERAL_EXIT=1"
-      exit 1
-    fi
-    echo "LIVE_LITERAL_EXIT=0"
-    exit 0
-    ;;
 
-  check-doc)
-    [ -n "$DOC_PATH" ] || die "--check-doc requires a path"
-    doc="$DOC_PATH"
-    case "$doc" in
-      /*) : ;;
-      *) doc="$ROOT/$doc" ;;
-    esac
-    [ -f "$doc" ] || die "document not found: $DOC_PATH"
+def require_zero(table):
+    row = next((r for r in OUT_ROWS if r["table"] == table), None)
+    if row is None:
+        die("unknown table: %s (not in live universe)" % table)
+    print("REQUIRE_ZERO_TABLE=" + table)
+    print("REQUIRE_ZERO_IDENTITY_REFS=%d" % row["identity_refs"])
+    print("REQUIRE_ZERO_TEST_IDENTITY_REFS=%d" % row["test_identity_refs"])
+    print("REQUIRE_ZERO_GATE_REFS=%d" % row["gate_refs"])
+    print("REQUIRE_ZERO_REFS=%d" % row["gate_refs"])
+    print("REQUIRE_ZERO_EXIT=%d" % (0 if row["gate_refs"] == 0 else 1))
+    if row["gate_refs"] == 0:
+        return 0
+    for hit in hits_for(table, True):
+        print_hit(hit)
+    return 1
 
-    awk '
-      function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
-      # Matrix = the contiguous table block whose header declares table/source/model.
-      !inmatrix && /^\|/ && /[|][[:space:]]*table[[:space:]]*\|/ && /[|][[:space:]]*source[[:space:]]*\|/ && /[|][[:space:]]*model[[:space:]]*\|/ {
-        inmatrix = 1
-        ncell = split($0, cells, "|")
-        for (i = 1; i <= ncell; i++) {
-          c = trim(cells[i])
-          if (c == "class") classcol = i
-        }
-        next
-      }
-      inmatrix && !/^\|/ { inmatrix = 0 }
-      inmatrix && /^\|/ {
-        line = $0
-        if (line ~ /^\|[-: ]+\|/) next          # separator row
-        ncell = split(line, cells, "|")
-        t = cells[2]
-        gsub(/[`[:space:]]/, "", t)
-        if (t !~ /^[a-z0-9_]+$/) next
-        rowcount++
-        if (classcol > 0) {
-          cv = trim(cells[classcol])
-          if (cv == "backup" || cv == "redundant" || cv == "metadata" || cv == "anchor-candidate") classok++
-          else badclass = badclass " " t
-        }
-      }
-      END {
-        printf("DOCTYPE_TABLES=%d\n", rowcount + 0)
-        printf("DOC_CLASS_CELLS=%d\n", classok + 0)
-        if (badclass != "") printf("DOC_BAD_CLASS=%s\n", badclass)
-      }
-    ' "$doc" > "$TMPWORK/doc.stats"
 
-    DOC_TABLES="$(sed -n 's/^DOCTYPE_TABLES=//p' "$TMPWORK/doc.stats")"
-    DOC_CLASS_CELLS="$(sed -n 's/^DOC_CLASS_CELLS=//p' "$TMPWORK/doc.stats")"
-    DOC_TABLES="${DOC_TABLES:-0}"
-    DOC_CLASS_CELLS="${DOC_CLASS_CELLS:-0}"
+def live_literal_mode():
+    print("LIVE_LITERAL_BASE=%d" % LIVE_LITERAL_BASE)
+    print("LIVE_LITERAL_ALLOWLIST=tenant_id_deprecated,backend/database/migrations/**,"
+          "docs/**,%s,%s,%s" % (SELF_REL, VERIFY_REL, TESTS_REL))
+    print("LIVE_LITERAL_FILES=%d" % len(LIVE_HITS))
+    for path in sorted(LIVE_HITS, key=lambda p: (-LIVE_HITS[p], p)):
+        print("LIVE_LITERAL_FILE=%d|%s" % (LIVE_HITS[path], path))
+    if LIVE_LITERAL_BASE > 0:
+        print("LIVE_LITERAL_EXIT=1")
+        return 1
+    print("LIVE_LITERAL_EXIT=0")
+    return 0
 
-    DOC_MISSING=0
-    missing=""
-    while IFS= read -r t; do
-      [ -n "$t" ] || continue
-      if ! grep -qE "^\|[[:space:]]*\`$t\`" "$doc"; then
-        DOC_MISSING=$((DOC_MISSING + 1))
-        missing="$missing $t"
-      fi
-    done < "$TMPWORK/tables.only"
-    while IFS= read -r t; do
-      [ -n "$t" ] || continue
-      if ! grep -qF "\`$t\`" "$doc"; then
-        DOC_MISSING=$((DOC_MISSING + 1))
-        missing="$missing $t"
-      fi
-    done < "$TMPWORK/post.tables"
 
-    DOC_LISTS=0
-    grep -q '可立即处置' "$doc" && DOC_LISTS=$((DOC_LISTS + 1))
-    grep -q '需语义裁定' "$doc" && DOC_LISTS=$((DOC_LISTS + 1))
+def doc_section(lines, number):
+    """Return the body lines of the `## <number>.` markdown section."""
+    start = None
+    out = []
+    for line in lines:
+        if start is None:
+            if re.match(r"^##\s+%s\." % re.escape(number), line):
+                start = True
+            continue
+        if re.match(r"^##\s+\d", line):
+            break
+        out.append(line)
+    return out
 
-    DOC_CLASS_COVERED=0
-    if [ "$DOC_TABLES" -gt 0 ] && [ "$DOC_CLASS_CELLS" -eq "$DOC_TABLES" ]; then
-      DOC_CLASS_COVERED=1
-    fi
 
-    DOC_DB_BACKLOG=0
-    if grep -q 'information_schema.columns' "$doc" && grep -q 'pg_indexes' "$doc" && grep -q 'pg_constraint' "$doc"; then
-      DOC_DB_BACKLOG=1
-    fi
+def matrix_rows(section_lines):
+    """(table, cells) for markdown table rows starting with a `table` cell."""
+    rows = []
+    for line in section_lines:
+        if not line.startswith("|"):
+            continue
+        if re.match(r"^\|[-: ]+\|", line):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        name = cells[0].replace("`", "").strip()
+        if name == "table":  # header row
+            continue
+        if re.fullmatch(r"[a-z0-9_]+", name):
+            rows.append((name, cells))
+    return rows
 
-    echo "DOC_TABLES=$DOC_TABLES"
-    echo "DOC_MISSING=$DOC_MISSING"
-    echo "DOC_LISTS=$DOC_LISTS"
-    echo "DOC_CLASS_COVERED=$DOC_CLASS_COVERED"
-    echo "DOC_DB_BACKLOG=$DOC_DB_BACKLOG"
-    [ -n "$missing" ] && echo "DOC_MISSING_TABLES=$missing"
 
-    if [ "$DOC_TABLES" -ne "$SNAPSHOT_EXPECTED" ] || [ "$DOC_MISSING" -ne 0 ] \
-       || [ "$DOC_LISTS" -ne 2 ] || [ "$DOC_CLASS_COVERED" -ne 1 ] || [ "$DOC_DB_BACKLOG" -ne 1 ]; then
-      exit 1
-    fi
-    exit 0
-    ;;
+def check_doc(path):
+    doc_path = path if os.path.isabs(path) else os.path.join(ROOT, path)
+    if not os.path.isfile(doc_path):
+        die("document not found: " + path)
+    lines = read(doc_path).split("\n")
 
-  json)
-    LIVE_LITERAL_BASE="$(live_literal_scan)"
-    printf '{\n'
-    printf '  "inventory": {\n'
-    printf '    "snapshot": %d,\n' "$SNAPSHOT_EXPECTED"
-    printf '    "pre_only": %d,\n' "$INV_PRE_ONLY"
-    printf '    "live": %d,\n' "$INV_LIVE"
-    printf '    "post_snapshot_tables": %d,\n' "$POST_SNAPSHOT_TABLES"
-    printf '    "dropped_in_snapshot": %d,\n' "$DROPPED_IN_SNAPSHOT"
-    printf '    "model_structs": %d,\n' "$MODEL_STRUCTS"
-    printf '    "model_table_rows": %d,\n' "$MODEL_TABLE_ROWS"
-    printf '    "model_no_table": %d,\n' "$MODEL_NO_TABLE"
-    printf '    "model_post_snapshot": %d,\n' "$MODEL_POST_SNAPSHOT"
-    printf '    "plumbing_refs": %d,\n' "$PLUMBING_REFS"
-    printf '    "frontend_refs_global": %d,\n' "$FRONTEND_REFS_GLOBAL"
-    printf '    "sql_refs_total": %d,\n' "$SQL_REFS_TOTAL"
-    printf '    "field_refs_total": %d,\n' "$FIELD_REFS_TOTAL"
-    printf '    "live_literal_base": %d,\n' "$LIVE_LITERAL_BASE"
-    printf '    "classes": {"backup": %d, "redundant": %d, "metadata": %d, "anchor-candidate": %d}\n' \
-      "$CLASS_BACKUP" "$CLASS_REDUNDANT" "$CLASS_METADATA" "$CLASS_ANCHOR"
-    printf '  },\n'
-    printf '  "tables": [\n'
-    awk -F'\t' '
-      BEGIN { first = 1 }
-      {
-        if (!first) printf(",\n")
-        first = 0
-        idx = $11; gsub(/"/, "", idx)
-        printf("    {\"table\":\"%s\",\"source\":\"%s\",\"model\":\"%s\",\"has_org_id\":\"%s\",\"sql_refs\":%s,\"field_refs\":%s,\"test_refs\":%s,\"frontend_refs\":%s,\"doc_refs\":%s,\"db_default\":\"%s\",\"index_names\":\"%s\",\"class\":\"%s\",\"env\":\"%s\"}", \
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, idx, $12, $13)
-      }
-      END { printf("\n") }
-    ' "$TMPWORK/rows.txt"
-    printf '  ]\n'
-    printf '}\n'
-    exit 0
-    ;;
+    sec2 = doc_section(lines, "2")
+    sec3 = doc_section(lines, "3")
+    sec4 = doc_section(lines, "4")
+    sec5 = doc_section(lines, "5")
+    sec8 = doc_section(lines, "8")
+    full = "\n".join(lines)
 
-  tsv|*)
-    LIVE_LITERAL_BASE="$(live_literal_scan)"
-    printf 'table\tsource\tmodel\thas_org_id\tsql_refs\tfield_refs\ttest_refs\tfrontend_refs\tdoc_refs\tdb_default\tindex_names\tclass\tenv\n'
-    cat "$TMPWORK/rows.txt"
-    emit_tokens
-    ;;
-esac
+    snap_rows = matrix_rows(sec2)
+    post_rows = matrix_rows(sec3)
+    DOC_TABLES = sum(1 for t, _ in snap_rows if t in SNAPSHOT_TABLES)
+    DOC_POST_SNAPSHOT = sum(1 for t, _ in post_rows if t not in SNAPSHOT_TABLES)
+    DOC_LIVE_TOTAL = DOC_TABLES + DOC_POST_SNAPSHOT
+
+    documented = {t for t, _ in snap_rows} | {t for t, _ in post_rows}
+    missing = sorted(t for t in KNOWN_TABLES if t not in documented)
+    DOC_MISSING = len(missing)
+
+    header = next((line for line in sec2 if line.startswith("|")), "")
+    cols = [c.strip().replace("`", "") for c in header.strip().strip("|").split("|")]
+    DOC_CLASS_COVERED = 0
+    DOC_PLUMBING_DEP_COVERED = 0
+    if "class" in cols and "plumbing_dep" in cols:
+        ci, pi = cols.index("class"), cols.index("plumbing_dep")
+        ok_class = ok_dep = 0
+        for _, cells in snap_rows:
+            if len(cells) > max(ci, pi):
+                if cells[ci] in ("backup", "redundant", "metadata", "anchor-candidate"):
+                    ok_class += 1
+                if cells[pi] in ("auto-scope", "none"):
+                    ok_dep += 1
+        DOC_CLASS_COVERED = 1 if snap_rows and ok_class == len(snap_rows) else 0
+        DOC_PLUMBING_DEP_COVERED = 1 if snap_rows and ok_dep == len(snap_rows) else 0
+
+    DOC_LISTS = sum(1 for marker in ("可立即处置", "需语义裁定") if marker in full)
+    DOC_DB_BACKLOG = 1 if ("information_schema.columns" in full
+                           and "pg_indexes" in full
+                           and "pg_constraint" in full) else 0
+    DOC_AUTOSCOPE_SECTION = 1 if re.search(r"^###\s*4\.1", full, re.M) else 0
+
+    sec4_tables = {t for t, _ in matrix_rows(sec4)}
+    raw_sql_tables = {"clients", "payment_sessions", "system_settings"}
+    DOC_ACTIONABLE_RAW_SQL_TABLES = len(sec4_tables & raw_sql_tables)
+
+    sec5_tables = {t for t, _ in matrix_rows(sec5)}
+    DOC_ANCHOR_RAW_SQL_TABLES = len(sec5_tables & raw_sql_tables)
+
+    DOC_BLINDSPOT_RAW_SQL = 1 if re.search(r'Where\("tenant_id', "\n".join(sec8)) else 0
+
+    print("DOC_TABLES=%d" % DOC_TABLES)
+    print("DOC_POST_SNAPSHOT=%d" % DOC_POST_SNAPSHOT)
+    print("DOC_LIVE_TOTAL=%d" % DOC_LIVE_TOTAL)
+    print("DOC_MISSING=%d" % DOC_MISSING)
+    print("DOC_LISTS=%d" % DOC_LISTS)
+    print("DOC_CLASS_COVERED=%d" % DOC_CLASS_COVERED)
+    print("DOC_DB_BACKLOG=%d" % DOC_DB_BACKLOG)
+    print("DOC_AUTOSCOPE_SECTION=%d" % DOC_AUTOSCOPE_SECTION)
+    print("DOC_PLUMBING_DEP_COVERED=%d" % DOC_PLUMBING_DEP_COVERED)
+    print("DOC_ACTIONABLE_RAW_SQL_TABLES=%d" % DOC_ACTIONABLE_RAW_SQL_TABLES)
+    print("DOC_ANCHOR_RAW_SQL_TABLES=%d" % DOC_ANCHOR_RAW_SQL_TABLES)
+    print("DOC_BLINDSPOT_RAW_SQL=%d" % DOC_BLINDSPOT_RAW_SQL)
+    if missing:
+        print("DOC_MISSING_TABLES=" + " ".join(missing))
+
+    ok = (DOC_TABLES == SNAPSHOT_EXPECTED
+          and DOC_POST_SNAPSHOT == POST_SNAPSHOT_TABLES
+          and DOC_LIVE_TOTAL == INV_LIVE
+          and DOC_MISSING == 0
+          and DOC_LISTS == 2
+          and DOC_CLASS_COVERED == 1
+          and DOC_DB_BACKLOG == 1
+          and DOC_AUTOSCOPE_SECTION == 1
+          and DOC_PLUMBING_DEP_COVERED == 1
+          and DOC_ACTIONABLE_RAW_SQL_TABLES == 0
+          and DOC_ANCHOR_RAW_SQL_TABLES == 3
+          and DOC_BLINDSPOT_RAW_SQL == 1)
+    return 0 if ok else 1
+
+
+def emit_tsv():
+    print("\t".join(TSV_COLUMNS))
+    for row in OUT_ROWS:
+        print("\t".join(str(row[col]) for col in TSV_COLUMNS))
+    for key, value in tokens():
+        print("# %s=%s" % (key, value))
+
+
+def emit_json():
+    payload = {
+        "inventory": {
+            "snapshot": SNAPSHOT_EXPECTED,
+            "pre_only": INV_PRE_ONLY,
+            "live": INV_LIVE,
+            "post_snapshot_tables": POST_SNAPSHOT_TABLES,
+            "dropped_in_snapshot": DROPPED_IN_SNAPSHOT,
+            "model_structs": MODEL_STRUCTS,
+            "model_table_rows": MODEL_TABLE_ROWS,
+            "model_no_table": MODEL_NO_TABLE,
+            "model_post_snapshot": MODEL_POST_SNAPSHOT,
+            "orgid_model_rows": ORGID_MODEL_ROWS,
+            "classes": {"backup": CLASS_BACKUP, "redundant": CLASS_REDUNDANT,
+                        "metadata": CLASS_METADATA, "anchor-candidate": CLASS_ANCHOR},
+            "autoscope_tables": AUTOSCOPE_TABLES,
+            "autoscope_only_tables": AUTOSCOPE_ONLY_TABLES,
+            "table_map_mismatch": TABLE_MAP_MISMATCH,
+            "plumbing_refs": PLUMBING_REFS,
+            "unattributed_lines": UNATTRIBUTED[0],
+            "frontend_refs_global": FRONTEND_REFS_GLOBAL,
+            "live_literal_base": LIVE_LITERAL_BASE,
+        },
+        "tables": OUT_ROWS,
+    }
+    print(json.dumps(payload, indent=2, sort_keys=True))
+
+
+if MODE == "require-zero":
+    if not TARGET:
+        die("--table <T> is required with --require-zero")
+    sys.exit(require_zero(TARGET))
+if MODE == "explain":
+    if not TARGET:
+        die("--explain requires a table")
+    if TARGET not in KNOWN_TABLES:
+        die("unknown table: " + TARGET)
+    hits = hits_for(TARGET, INCLUDE_TESTS)
+    print("EXPLAIN_TABLE=" + TARGET)
+    print("EXPLAIN_HITS=%d" % len(hits))
+    for hit in hits:
+        print_hit(hit)
+    sys.exit(0)
+if MODE == "live-literal":
+    sys.exit(live_literal_mode())
+if MODE == "check-doc":
+    if not DOC:
+        die("--check-doc requires a path")
+    sys.exit(check_doc(DOC))
+if MODE == "json":
+    emit_json()
+    sys.exit(0)
+
+emit_tsv()
+sys.exit(0)
+PYEOF
