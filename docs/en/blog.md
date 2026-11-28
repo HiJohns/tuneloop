@@ -467,3 +467,11 @@
 - 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2625
 - 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2631, #2624
 - 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2615
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2605, #2604, #2429
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2608（审计 PASS；fix/evidence 在 origin/issue-2608，代码待集成至 develop；同类残差另立 #2639、Ops Follow-up #2638）
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2639
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2489, #2486
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2626
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2621 (identity self-queries bypass tenant scope; staff order list scoped to current org + fail-closed)
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2612（PC 两族 124 处异常文案收口 userFacingErrorMessage；Ops Follow-up #2652）
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2647
