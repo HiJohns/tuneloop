@@ -1,55 +1,127 @@
 {
   "schema_version": 1,
   "issue": 2612,
-  "build": "1.0.f91f8608e",
-  "commit": "f91f8608efca0c98f73ac4e03961dd00b9274d1e",
+  "build": "1.0.25b5ccb1a",
+  "commit": "25b5ccb1a1cbc5fc5cc8b458b8d97f9e36dfad7d",
   "dirty": false,
   "plan_sha256": "b7bbe1494870f3f2f813b18ddfb09c98eef9c2dee2a1cf2bd9eaea3dced353b9",
   "gate": {
-    "plan_sha256": "322b589a86b68a4a5c39a00f6be6f34f37301c33def6b7cb63d6f20c719fef39"
+    "plan_sha256": "b7bbe1494870f3f2f813b18ddfb09c98eef9c2dee2a1cf2bd9eaea3dced353b9"
   },
-  "tooling_commit": "be61a790605b0b65759d0fd2be9b258bc6c41b49",
-  "pre_ref": "2aa3fb31783a2dead393354ad55b7d5747397ae5",
-  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2612 (issue-2612, base origin/develop); frontend-pc static branch/state scans + npm run build + eslint; no browser/real backend",
+  "tooling_commit": "25b5ccb1a1cbc5fc5cc8b458b8d97f9e36dfad7d",
+  "pre_ref": "fce5ce63afb51774dc1e56475c699bb1d7c1b392",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2612 (issue-2612); PC 静态扫描（catch 117 + state 7）+ npm run build + eslint；业务实现此前已落地，本轮为工具层 R7/R8 与计数口径",
   "rows": [
     {
       "id": "R1",
-      "artifact": "docs/evidence/2612/R1-triage-table.txt",
+      "command": "bash scripts/verify-2612.sh r1 > docs/evidence/2612/R1-triage-table.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R1-triage-table.txt"
+      ],
+      "assert": "exit 0 且含 PRE_SITES=117 PRE_FILES=37 TIER_ROWS=117 UNCLASSIFIED_ROWS=0 FALLBACK_ASCII_LEAK=0 NO_FALLBACK_ROWS=0 TIER_T1_T6_SUM=117",
+      "actual": "PRE_SITES=117、PRE_FILES=37、TIER_ROWS=117、UNCLASSIFIED_ROWS=0、FALLBACK_ASCII_LEAK=0、NO_FALLBACK_ROWS=0、TIER_T1_T6_SUM=117",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "判定表任一未分类/兜底含 ASCII/行数≠117 → FAIL",
+      "negative_result": "全部 token 命中且取值与期望一致",
       "pass": true
     },
     {
       "id": "R2",
-      "artifact": "docs/evidence/2612/R2-batch-b1b2.txt",
+      "command": "bash scripts/verify-2612.sh r2 > docs/evidence/2612/R2-batch-b1b2.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R2-batch-b1b2.txt"
+      ],
+      "assert": "exit 0 且含 B1_SITES=14 B2_SITES=38 B1B2_GUARDED=52 B1B2_RESIDUAL=0",
+      "actual": "B1_SITES=14、B2_SITES=38、B1B2_GUARDED=52、B1B2_RESIDUAL=0",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "该批残留裸 .message 或站点数被删减 → FAIL",
+      "negative_result": "全部 token 命中且取值与期望一致",
       "pass": true
     },
     {
       "id": "R3",
-      "artifact": "docs/evidence/2612/R3-batch-b3b4.txt",
+      "command": "bash scripts/verify-2612.sh r3 > docs/evidence/2612/R3-batch-b3b4.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R3-batch-b3b4.txt"
+      ],
+      "assert": "exit 0 且含 B3_SITES=24 B4_SITES=41 B3B4_GUARDED=65 B3B4_RESIDUAL=0",
+      "actual": "B3_SITES=24、B4_SITES=41、B3B4_GUARDED=65、B3B4_RESIDUAL=0",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "同上 → FAIL",
+      "negative_result": "全部 token 命中且取值与期望一致",
       "pass": true
     },
     {
       "id": "R4",
-      "artifact": "docs/evidence/2612/R4-residual-scan.txt",
+      "command": "bash scripts/verify-2612.sh r4 > docs/evidence/2612/R4-residual-scan.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R4-residual-scan.txt"
+      ],
+      "assert": "exit 0 且含 RESIDUAL_PC_RAW=0 OUT_OF_SCOPE_SITES=0 INSCOPE_EXCLUDE_2609=3 CATCH_FILES=37 STATE_FILES=7 FAMILY_OVERLAP_FILES=5 UNION_FILES=39 CATCH_DIFF_FILES=37 STATE_DIFF_FILES=7 STATE_ONLY_FILES=2 EXTRA_DIFF_FILES=0 EXTRA_DIFF_ALLOWLIST_LINKED=1",
+      "actual": "RESIDUAL_PC_RAW=0、OUT_OF_SCOPE_SITES=0、INSCOPE_EXCLUDE_2609=3、CATCH_FILES=37、STATE_FILES=7、FAMILY_OVERLAP_FILES=5、UNION_FILES=39、CATCH_DIFF_FILES=37、STATE_DIFF_FILES=7、STATE_ONLY_FILES=2、EXTRA_DIFF_FILES=0、EXTRA_DIFF_ALLOWLIST_LINKED=1",
+      "expected": "PASS（12 项 token 全为期望值）",
+      "negative": "越界改动/漏改同族文件/额外文件未登记 allowlist/改了 #2609 三页 → 任一即 FAIL",
+      "negative_result": "全部 token 命中且取值与期望一致",
       "pass": true
     },
     {
       "id": "R5",
-      "artifact": "docs/evidence/2612/R5-build-lint.txt",
+      "command": "bash scripts/verify-2612.sh r5 > docs/evidence/2612/R5-build-lint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R5-build-lint.txt"
+      ],
+      "assert": "exit 0 且含 PC_BUILD=0 LINT_EXIT=0 BUILD_LINT_OK=1",
+      "actual": "PC_BUILD=0、LINT_EXIT=0、BUILD_LINT_OK=1",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "构建失败 / ESLint 非 0 → FAIL",
+      "negative_result": "全部 token 命中且取值与期望一致",
       "pass": true
     },
     {
       "id": "R6",
-      "artifact": "docs/evidence/2612/R6-state-family.txt",
+      "command": "bash scripts/verify-2612.sh r6 > docs/evidence/2612/R6-state-family.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R6-state-family.txt"
+      ],
+      "assert": "exit 0 且含 PRE_STATE_SITES=7 PRE_STATE_FILES=7 PRE_STATE_TIER_S1=2 PRE_STATE_TIER_S2=4 PRE_STATE_TIER_S3=1 STATE_SITES=7 STATE_GUARDED=7 RESIDUAL_STATE_MSG=0 STATE_FALLBACK_ASCII_LEAK=0 STATE_FALLBACK_MISSING=0 CATCH_RAW=0 CATCH_GUARDED=125",
+      "actual": "PRE_STATE_SITES=7、PRE_STATE_FILES=7、PRE_STATE_TIER_S1=2、PRE_STATE_TIER_S2=4、PRE_STATE_TIER_S3=1、STATE_SITES=7、STATE_GUARDED=7、RESIDUAL_STATE_MSG=0、STATE_FALLBACK_ASCII_LEAK=0、STATE_FALLBACK_MISSING=0、CATCH_RAW=0、CATCH_GUARDED=125",
+      "expected": "PASS（12 项 token 全为期望值）",
+      "negative": "state 站残留裸 .message / 兜底非 CJK → FAIL",
+      "negative_result": "全部 token 命中且取值与期望一致",
       "pass": true
     },
     {
       "id": "R7",
-      "artifact": "docs/evidence/2612/R7-tier-sum.txt",
+      "command": "bash scripts/verify-2612.sh r7 > docs/evidence/2612/R7-tier-sum.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R7-tier-sum.txt"
+      ],
+      "assert": "exit 0 且含 TIER_T1_SUM=46 TIER_T2_SUM=27 TIER_T3_SUM=40 TIER_T4_SUM=1 TIER_T5_SUM=2 TIER_T6_SUM=1 TIER_T1_T6_SUM=117 SUM_NOT_TOTAL=1 TIER_SUM_ARITH_OK=1",
+      "actual": "TIER_T1_SUM=46、TIER_T2_SUM=27、TIER_T3_SUM=40、TIER_T4_SUM=1、TIER_T5_SUM=2、TIER_T6_SUM=1、TIER_T1_T6_SUM=117、SUM_NOT_TOTAL=1、TIER_SUM_ARITH_OK=1",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "用 total 冒充求和 / 六项之和不等于 TIER_T1_T6_SUM → FAIL",
+      "negative_result": "全部 token 命中且取值与期望一致",
       "pass": true
     },
     {
       "id": "R8",
-      "artifact": "docs/evidence/2612/R8-fallback-regex.txt",
+      "command": "bash scripts/verify-2612.sh r8 > docs/evidence/2612/R8-fallback-regex.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R8-fallback-regex.txt"
+      ],
+      "assert": "exit 0 且含 FALLBACK_FIX_LITERAL_PATHS=0 FALLBACK_FIX_REGEX=1 FALLBACK_ASCII_LEAK=0 NO_FALLBACK_ROWS=0",
+      "actual": "FALLBACK_FIX_LITERAL_PATHS=0、FALLBACK_FIX_REGEX=1、FALLBACK_ASCII_LEAK=0、NO_FALLBACK_ROWS=0",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "仍按 file:line 字面量匹配 / 出现 ASCII 兜底或空兜底 → FAIL",
+      "negative_result": "全部 token 命中且取值与期望一致",
       "pass": true
     }
   ]
