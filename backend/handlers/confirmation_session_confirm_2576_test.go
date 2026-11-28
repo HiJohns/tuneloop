@@ -432,10 +432,5 @@ func redirectParam2576(location, key string) string {
 	return rest
 }
 
-// boolToken 把布尔断言转成 0/1，便于证据脚本提取机器 token。
-func boolToken(ok bool) int {
-	if ok {
-		return 1
-	}
-	return 0
-}
+// boolToken 由 account_merge_2567_test.go 提供（同包唯一实现）；此处不再重复声明
+// （#2576 × #2567 回填合并时 boolToken redeclared，已去重）。
