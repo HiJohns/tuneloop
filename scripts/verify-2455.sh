@@ -367,14 +367,18 @@ _row_r10_body() { # <artifact> <services-db>
   local summary="$ROOT/tmp/work-summary-$ISSUE.md"
   local changed="$ROOT/tmp/changed-$ISSUE.txt"
   local full_cmd=""
-  full_cmd="cd backend && go test ./handlers -count=1 -timeout 20m && TUNELOOP_DB='$services_db' go test ./services -count=1 -timeout 15m"
+  # Rev.7 R10：handlers 全量套件在共享 Postgres 上会被并发节点的 TRUNCATE 拖慢（实测
+  # 单条 SQL 35s、TRUNCATE 合计 >700s），20m 预算在忙时会因 timeout 而非失败中断
+  # （2026-11-28 19:11 实测 1222s 超时、FAIL_COUNT=0）。按 AGENTS「子任务 gate
+  # -timeout ≥15m」放宽到 30m，只放宽时间不放过断言。
+  full_cmd="cd backend && go test ./handlers -count=1 -timeout 30m && TUNELOOP_DB='$services_db' go test ./services -count=1 -timeout 15m"
   local prov
   prov="$(provenance)"
   mkdir -p "$EDIR"
   : > "$log"
 
   # 1) 全量套件（与 gate P5 同口径）：跨 handlers + services。
-  ( cd backend && run_heavy go test ./handlers -count=1 -timeout 20m ) >> "$log" 2>&1
+  ( cd backend && run_heavy go test ./handlers -count=1 -timeout 30m ) >> "$log" 2>&1
   local suite_exit=$?
   echo "--- go test ./handlers exit=$suite_exit" >> "$log"
   # services 指向一次性克隆库（不碰现有 tuneloop 库；用例会 DROP 表）。
