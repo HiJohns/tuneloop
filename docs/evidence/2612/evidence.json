@@ -1,16 +1,12 @@
 {
   "schema_version": 1,
   "issue": 2612,
-  "build": "1.0.55c05d41b",
-  "commit": "55c05d41ba1b7234436f636ce5cc2f10195fcda5",
+  "build": "1.0.cb48b91f2",
+  "commit": "cb48b91f212f3de92d8a6d8d894cc524ce4fe675",
   "dirty": false,
-  "plan_sha256": "322b589a86b68a4a5c39a00f6be6f34f37301c33def6b7cb63d6f20c719fef39",
-  "gate": {
-    "plan_sha256": "322b589a86b68a4a5c39a00f6be6f34f37301c33def6b7cb63d6f20c719fef39"
-  },
-  "tooling_commit": "be61a790605b0b65759d0fd2be9b258bc6c41b49",
-  "pre_ref": "2aa3fb31783a2dead393354ad55b7d5747397ae5",
-  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2612 (issue-2612, base origin/develop); frontend-pc static branch/state scans + npm run build + eslint; no browser/real backend",
+  "plan_sha256": "b7bbe1494870f3f2f813b18ddfb09c98eef9c2dee2a1cf2bd9eaea3dced353b9",
+  "environment": "worktree /home/coder/worktrees/tuneloop/wt-2612 (branch issue-2612, base origin/issue-2609); PRE_REF=2aa3fb31783a2dead393354ad55b7d5747397ae5, FIX_REF=cb48b91f2; PC static scanners + vite build; Node 20; host heavy-lock via heavy-run.sh",
+  "tooling_commit": "46d09c250cd0d1007b3ddaf2e3875e7c512120b1",
   "rows": [
     {
       "id": "R1",
@@ -20,10 +16,24 @@
         "docs/evidence/2612/R1-triage-table.txt"
       ],
       "assert": "exit 0 且含 SCAN_EXIT=0 PRE_SITES=117 PRE_FILES=37 TIER_ROWS=117 UNCLASSIFIED_ROWS=0 FALLBACK_ASCII_LEAK=0 NO_FALLBACK_ROWS=0 TIER_T1_T6_SUM=117",
-      "actual": "SCAN_EXIT=0、PRE_SITES=117、PRE_FILES=37、TIER_ROWS=117、UNCLASSIFIED_ROWS=0、FALLBACK_ASCII_LEAK=0、NO_FALLBACK_ROWS=0、TIER_T1_T6_SUM=117（PRE_REF=2aa3fb317）",
+      "actual": "PASS：SCAN_EXIT=0、PRE_SITES=117、PRE_FILES=37、TIER_ROWS=117、UNCLASSIFIED_ROWS=0、FALLBACK_ASCII_LEAK=0、NO_FALLBACK_ROWS=0、TIER_T1_T6_SUM=117（判定表 117 行逐行 tier/兜底齐全，兜底全为 CJK）",
       "expected": "PASS（8 项 token 全为期望值）",
       "negative": "未分类行、兜底含 ASCII、缺兜底、行数≠117、PRE_REF 取错 → FAIL",
-      "negative_result": "修复前（PRE_REF=2aa3fb317）全仓 117 处裸透传 / 37 文件；若 PRE_REF 取成 FIX^（B5 的父提交）则 PRE_SITES 塌成 0、PRE_FILES=0（本轮已把 PRE_REF 锁为最早 fix 的父提交，且断言 PRE_SITES=117 防「空基线假绿」）。",
+      "negative_result": "存在 ?? 未分类行、兜底含 ASCII 字母、缺兜底（NO_FALLBACK_ROWS>0）、行数≠117、或 PRE_REF 取错致 PRE_SITES=0 → R1 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2612.sh r1b > docs/evidence/2612/R7-tier-sum.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R7-tier-sum.txt"
+      ],
+      "assert": "exit 0 且含 SUM_NOT_TOTAL=1 与六项 TIER_T*_SUM 之和 = 117",
+      "actual": "PASS：TIER_T1_SUM=46、TIER_T2_SUM=27、TIER_T3_SUM=40、TIER_T4_SUM=1、TIER_T5_SUM=2、TIER_T6_SUM=1（六项独立计数），TIER_T1_T6_SUM=117 = TIER_ROWS=117、TIER_SUM_RECOMPUTED=117、SUM_NOT_TOTAL=1（未用 total 自证）",
+      "expected": "PASS",
+      "negative": "用 total 自证 → FAIL",
+      "negative_result": "TIER_T1_T6_SUM 直接用 total 冒充、或六项独立计数之和不等于 TIER_ROWS → SUM_NOT_TOTAL=0 → R7 FAIL",
       "pass": true
     },
     {
@@ -34,10 +44,10 @@
         "docs/evidence/2612/R2-batch-b1b2.txt"
       ],
       "assert": "exit 0 且含 B1_SITES=14 B2_SITES=38 B1B2_GUARDED=52 B1B2_RESIDUAL=0",
-      "actual": "B1_SITES=14、B2_SITES=38、B1B2_GUARDED=52、B1B2_RESIDUAL=0（B1+B2 共 52 行 / 10 文件全部走守卫）",
+      "actual": "PASS：B1_SITES=14、B2_SITES=38、B1B2_GUARDED=52、B1B2_RESIDUAL=0、CATCH_RAW=0、CATCH_FALLBACK_OK=52",
       "expected": "PASS（4 项 token 全为期望值）",
       "negative": "该批残留裸 .message、站点数被删减、兜底非 CJK → FAIL",
-      "negative_result": "修复前 B1+B2 的 52 行全部是 `'前缀: ' + err.message` 形态（CATCH_RAW=52）；若任一站点仍裸透传，B1B2_RESIDUAL 会 >0 直接 FAIL。",
+      "negative_result": "该批任一站点仍裸 .message（B1B2_RESIDUAL>0）、站点数被删减、兜底非 CJK → R2 FAIL",
       "pass": true
     },
     {
@@ -48,10 +58,10 @@
         "docs/evidence/2612/R3-batch-b3b4.txt"
       ],
       "assert": "exit 0 且含 B3_SITES=24 B4_SITES=41 B3B4_GUARDED=65 B3B4_RESIDUAL=0",
-      "actual": "B3_SITES=24、B4_SITES=41、B3B4_GUARDED=65、B3B4_RESIDUAL=0（B3+B4 共 65 行 / 27 文件全部走守卫）",
+      "actual": "PASS：B3_SITES=24、B4_SITES=41、B3B4_GUARDED=65、B3B4_RESIDUAL=0、CATCH_RAW=0、CATCH_FALLBACK_OK=65",
       "expected": "PASS（4 项 token 全为期望值）",
       "negative": "同上 → FAIL",
-      "negative_result": "修复前 B3+B4 的 65 行同上（CATCH_RAW=65）；修复后 CATCH_GUARDED=65、CATCH_RAW=0。",
+      "negative_result": "同上（B3B4_RESIDUAL>0 / 站点数被删减）→ R3 FAIL",
       "pass": true
     },
     {
@@ -62,10 +72,10 @@
         "docs/evidence/2612/R4-residual-scan.txt"
       ],
       "assert": "exit 0 且含 RESIDUAL_PC_RAW=0 OUT_OF_SCOPE_SITES=0 INSCOPE_EXCLUDE_2609=3 CATCH_FILES=37 STATE_FILES=7 FAMILY_OVERLAP_FILES=5 UNION_FILES=39 CATCH_DIFF_FILES=37 STATE_DIFF_FILES=7 STATE_ONLY_FILES=2 GIT_DIFF_FILES=39 FILES_MATCH_TABLE=1",
-      "actual": "RESIDUAL_PC_RAW=0、OUT_OF_SCOPE_SITES=0、INSCOPE_EXCLUDE_2609=3、CATCH_FILES=37、STATE_FILES=7、FAMILY_OVERLAP_FILES=5、UNION_FILES=39、CATCH_DIFF_FILES=37、STATE_DIFF_FILES=7、STATE_ONLY_FILES=2、GIT_DIFF_FILES=39、FILES_MATCH_TABLE=1",
+      "actual": "PASS：RESIDUAL_PC_RAW=0、OUT_OF_SCOPE_SITES=0、INSCOPE_EXCLUDE_2609=3、CATCH_FILES=37、STATE_FILES=7、FAMILY_OVERLAP_FILES=5、UNION_FILES=39、CATCH_DIFF_FILES=37、STATE_DIFF_FILES=7、STATE_ONLY_FILES=2、GIT_DIFF_FILES=39、FILES_MATCH_TABLE=1、EXTRA_DIFF_FILES=0、EXTRA_DIFF_ALLOWLIST_LINKED=1（allowlist 为空，diff 集 == 两族并集）",
       "expected": "PASS（12 项 token 全为期望值）",
       "negative": "全仓仍有裸 .message、改动文件集≠两族并集、GIT_DIFF_FILES≠39、state 独有文件漏改、#2609 三页被改 → FAIL",
-      "negative_result": "修复前 diff 基座若用 FIX^，GIT_DIFF_FILES 只有 7（B5），两族并集永远对不上；现在并集 = 39，且 STATE_ONLY_FILES=2（App.jsx + AssetAuditDashboard.jsx）能定位「漏改 state 独有文件」。",
+      "negative_result": "全仓仍有裸 .message（RESIDUAL_PC_RAW>0）、改动文件集≠两族并集（EXTRA_DIFF_FILES>0 且未登记 allowlist）、GIT_DIFF_FILES≠39、state 独有文件漏改（STATE_ONLY_FILES<2）、#2609 三页被改 → R4 FAIL",
       "pass": true
     },
     {
@@ -76,10 +86,10 @@
         "docs/evidence/2612/R5-build-lint.txt"
       ],
       "assert": "exit 0 且含 PC_BUILD=0 LINT_EXIT=0 BUILD_LINT_OK=1",
-      "actual": "PC_BUILD=0（npm run build via heavy-run）、LINT_EXIT=0（39 个改动文件 eslint）、BUILD_LINT_OK=1",
+      "actual": "PASS：PC_BUILD=0（vite build 成功）、LINT_EXIT=0（39 文件 ESLint）、BUILD_LINT_OK=1",
       "expected": "PASS（3 项 token 全为期望值）",
       "negative": "构建失败 / ESLint 非 0 → FAIL",
-      "negative_result": "构建/lint 任一非 0 → BUILD_LINT_OK=0 → FAIL；本轮 npm run build 与 39 文件 eslint 均 exit 0。",
+      "negative_result": "vite build 失败（PC_BUILD≠0）或 ESLint 非 0（LINT_EXIT≠0）→ R5 FAIL",
       "pass": true
     },
     {
@@ -90,10 +100,24 @@
         "docs/evidence/2612/R6-state-family.txt"
       ],
       "assert": "exit 0 且含 PRE_STATE_SITES=7 PRE_STATE_FILES=7 PRE_STATE_TIER_S1=2 PRE_STATE_TIER_S2=4 PRE_STATE_TIER_S3=1 STATE_SITES=7 STATE_GUARDED=7 RESIDUAL_STATE_MSG=0 STATE_FALLBACK_ASCII_LEAK=0 STATE_FALLBACK_MISSING=0 CATCH_RAW=0 CATCH_GUARDED=125",
-      "actual": "PRE_STATE_SITES=7、PRE_STATE_FILES=7、PRE_STATE_TIER_S1=2、PRE_STATE_TIER_S2=4、PRE_STATE_TIER_S3=1；STATE_SITES=7、STATE_GUARDED=7、RESIDUAL_STATE_MSG=0、STATE_FALLBACK_ASCII_LEAK=0、STATE_FALLBACK_MISSING=0、CATCH_RAW=0、CATCH_GUARDED=125",
+      "actual": "PASS：PRE_STATE_SITES=7、PRE_STATE_FILES=7、PRE_STATE_TIER_S1=2/S2=4/S3=1、STATE_SITES=7、STATE_GUARDED=7、RESIDUAL_STATE_MSG=0、STATE_FALLBACK_ASCII_LEAK=0、STATE_FALLBACK_MISSING=0、CATCH_RAW=0、CATCH_GUARDED=125（两族互不污染）",
       "expected": "PASS（12 项 token 全为期望值）",
       "negative": "state 站残留裸 .message、兜底含 ASCII/缺失、比较式误计、响应体分支误迁、CATCH_* 被污染 → FAIL",
-      "negative_result": "修复前 7 处 state 站点全部裸透传（PRE_STATE_RAW=7 / PRE_RESIDUAL_STATE_MSG=7），且 S1/S2/S3 = 2/4/1；修复后 STATE_GUARDED=7 / RESIDUAL_STATE_MSG=0，兜底均为 CJK（ASCII_LEAK=0、MISSING=0），catch 族未被污染（CATCH_RAW=0、CATCH_GUARDED=125）。",
+      "negative_result": "state 站点残留裸 .message、兜底含 ASCII/缺失、比较式（List.jsx:143）被误计、响应体分支误迁、CATCH_* 被污染 → R6 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2612.sh r8 > docs/evidence/2612/R8-fallback-regex.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2612/R8-fallback-regex.txt"
+      ],
+      "assert": "exit 0 且含 FALLBACK_MATCH_REGEX=1 FALLBACK_LITERAL_PATH=0 FALLBACK_MISSING=0",
+      "actual": "PASS：FALLBACK_MATCH_REGEX=1（=~ 模式匹配）、FALLBACK_LITERAL_PATH=0（无 file:line 字面量键）、FALLBACK_MISSING=0（5 个需补文案站点全部命中模式表：FALLBACK_PATTERN_HITS=5）",
+      "expected": "PASS（3 项 token）",
+      "negative": "字面路径匹配 → FAIL",
+      "negative_result": "补文案表仍用 file:line 字面量键（FALLBACK_LITERAL_PATH>0）、或模式表未命中导致缺兜底（FALLBACK_MISSING>0）→ R8 FAIL",
       "pass": true
     }
   ]
