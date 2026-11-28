@@ -1,5 +1,5 @@
-# build=1.0.55c05d41b # commit=55c05d41ba1b7234436f636ce5cc2f10195fcda5 # dirty=false
-# tree=7e152499da7f94dca4b610789dd0fcff11f44de4
+# build=1.0.f91f8608e # commit=f91f8608efca0c98f73ac4e03961dd00b9274d1e # dirty=false
+# tree=f91f8608efca0c98f73ac4e03961dd00b9274d1e
 # pre_ref=2aa3fb31783a2dead393354ad55b7d5747397ae5
 SCAN_CMD=bash scripts/scan-catch-guard-2609.sh --table --base 2aa3fb31783a2dead393354ad55b7d5747397ae5
 SCAN_BASE=2aa3fb31783a2dead393354ad55b7d5747397ae5
@@ -126,7 +126,14 @@ TIER_ROWS=117
 UNCLASSIFIED_ROWS=0
 FALLBACK_ASCII_LEAK=0
 NO_FALLBACK_ROWS=0
+TIER_T1_SUM=46
+TIER_T2_SUM=27
+TIER_T3_SUM=40
+TIER_T4_SUM=1
+TIER_T5_SUM=2
+TIER_T6_SUM=1
 TIER_T1_T6_SUM=117
+SUM_NOT_TOTAL=1
 FILES=frontend-pc/src/components/IdPhotoDisplay.jsx frontend-pc/src/components/MerchantMemberManagement.jsx frontend-pc/src/pages/DepositFlow.jsx frontend-pc/src/pages/DirectMemberManagement.jsx frontend-pc/src/pages/FinanceConfig.jsx frontend-pc/src/pages/IAMSyncPage.jsx frontend-pc/src/pages/InviteManagement.jsx frontend-pc/src/pages/LeaseLedger.jsx frontend-pc/src/pages/MerchantManagement.jsx frontend-pc/src/pages/SiteBulkImport.jsx frontend-pc/src/pages/SiteManagement.jsx frontend-pc/src/pages/StaffBulkImport.jsx frontend-pc/src/pages/StaffEdit.jsx frontend-pc/src/pages/StaffManagement.jsx frontend-pc/src/pages/StaffResetPassword.jsx frontend-pc/src/pages/System/AuditLogPage.jsx frontend-pc/src/pages/System/GiftPolicies.jsx frontend-pc/src/pages/System/TechnicianProfiles.jsx frontend-pc/src/pages/System/UserManagement.jsx frontend-pc/src/pages/WarehouseManagement.jsx frontend-pc/src/pages/admin/audit/DamageAssessment.jsx frontend-pc/src/pages/admin/billing/BillingDashboard.jsx frontend-pc/src/pages/admin/category/List.jsx frontend-pc/src/pages/admin/face-review/index.jsx frontend-pc/src/pages/admin/instrument/BatchImport.jsx frontend-pc/src/pages/admin/instrument/Detail.jsx frontend-pc/src/pages/admin/instrument/Form.jsx frontend-pc/src/pages/admin/instrument/List.jsx frontend-pc/src/pages/admin/inventory/RentSetting.jsx frontend-pc/src/pages/admin/payments/PaymentList.jsx frontend-pc/src/pages/admin/platform-staff/index.jsx frontend-pc/src/pages/admin/pricing/MerchantPricingConfig.jsx frontend-pc/src/pages/admin/property/List.jsx frontend-pc/src/pages/admin/transit/TransitCenter.jsx frontend-pc/src/pages/admin/warnings/SmtpSettings.jsx frontend-pc/src/pages/admin/warnings/WarningSettings.jsx frontend-pc/src/pages/merchant/NotificationSettings.jsx
 SCAN_EXIT=0
 RESULT: PASS (r1)
