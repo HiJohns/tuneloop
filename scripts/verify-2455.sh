@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # verify-2455.sh — Evidence Contract 执行器（#2455）。
 #
-# 用法：bash scripts/verify-2455.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|all>
+# 用法：bash scripts/verify-2455.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11|all>
 #
 # 每行产出 docs/evidence/2455/<artifact>，首行为 provenance：
 #   # build=1.0.<short> # commit=<full> # dirty=false
@@ -273,6 +273,21 @@ row_r9() {
   return 0
 }
 
+row_r11() {
+  local artifact="$EDIR/R11-sync-tenant.txt" log="$ROOT/tmp/evidence-$ISSUE/r11.log"
+  header "$artifact"
+  ( cd backend && run_heavy go test ./handlers -run '^TestSyncOrganizations_SiteTenantID$' -count=1 -v ) > "$log" 2>&1
+  local rc=$?
+  cat "$log" >> "$artifact"
+  extract_tokens "$log" >> "$artifact"
+  [ "$rc" = "0" ] || return 1
+  # Rev.7：第二子用例必须用与第一子用例不同的名字（否则 tenant 纠正后撞唯一索引）。
+  grep -Fq 'CASES_FAIL=0' "$artifact" || return 1
+  grep -Fq 'CORRECTION_CASE_USES_DISTINCT_NAME=1' "$artifact" || return 1
+  grep -Fq 'INDEX_PRESENT_IN_TEST=1' "$artifact" || return 1
+  return 0
+}
+
 # dbprov — provision/drop a throwaway database (no psql client in this image).
 # services 测试走 database.LoadConfig()（TUNELOOP_DB，默认 "tuneloop"），而本机 tuneloop
 # 库不完整（18/99 表）且这些用例会 DROP 表。改为从测试模板克隆一次性库，跑完即删——
@@ -514,15 +529,16 @@ case "$ROW" in
   r8) row_r8 ;;
   r9) row_r9 ;;
   r10) row_r10 ;;
+  r11) row_r11 ;;
   all)
     FAIL=0
-    for r in r1 r2 r3 r4 r5 r6 r7 r8 r9; do
+    for r in r1 r2 r3 r4 r5 r6 r7 r8 r9 r11; do
       if "row_$r"; then echo "$r: PASS"; else echo "$r: FAIL"; FAIL=1; fi
     done
     exit "$FAIL"
     ;;
   *)
-    echo "usage: $0 <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|all>" >&2
+    echo "usage: $0 <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11|all>" >&2
     exit 2 ;;
 esac
 

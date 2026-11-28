@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -388,6 +389,35 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	testutil.SetDB(t, db)
 
+	// #2455 R11（Rev.7）：`uq_sites_tenant_name` 已进入测试模板库，生产 schema 下
+	// 「同 tenant 同名两条 site」不再可能。测试内显式执行 up 迁移（不依赖模板状态，
+	// 且 t.Cleanup 会删索引，避免污染同包其他用例），并断言索引确实在位。
+	applySiteNameIndex2455(t, db)
+	var indexPresent int
+	require.NoError(t, db.Raw(
+		"SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?",
+		siteNameIndex2455,
+	).Scan(&indexPresent).Error)
+	require.Equal(t, 1, indexPresent, "INDEX_PRESENT_IN_TEST：uq_sites_tenant_name 必须在测试库内建立")
+
+	const (
+		orgSiteName2455        = "test-site"
+		correctionSiteName2455 = "test-site-2"
+	)
+	// Rev.7 §②：本用例不再覆盖「跨 tenant 同名后纠正 tenant」——该场景在新索引下
+	// 必然冲突；第二子用例改用不同的名字（保留「纠正 tenant」的原意）。
+	correctionUsesDistinctName := 0
+	if correctionSiteName2455 != orgSiteName2455 {
+		correctionUsesDistinctName = 1
+	}
+
+	casesFail := 0
+	runCase := func(name string, fn func(t *testing.T)) {
+		if !t.Run(name, fn) {
+			casesFail++
+		}
+	}
+
 	merchantOrgID := uuid.New().String()
 	nsOrgID := uuid.New().String()
 	siteOrgID := uuid.New().String()
@@ -419,7 +449,7 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 	services.SetIAMInternalURLForTesting(mockIAM.URL)
 	t.Cleanup(func() { services.SetIAMInternalURLForTesting("") })
 
-	t.Run("create site with correct tenant_id", func(t *testing.T) {
+	runCase("create site with correct tenant_id", func(t *testing.T) {
 		handler := NewIAMProxyHandler()
 		router := gin.New()
 		router.Use(func(c *gin.Context) {
@@ -472,10 +502,19 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 		assert.Equal(t, merchantOrgID, site.TenantID, "site.tenant_id should equal merchant org")
 	})
 
-	t.Run("update existing site with wrong tenant_id", func(t *testing.T) {
+	runCase("update existing site with wrong tenant_id", func(t *testing.T) {
+		// Rev.7：目标名与第一子用例不同（test-site-2）。
+		// 同时必须清掉上一子用例留下的活跃行：两行共用同一 org_id，sync 的
+		// `First(org_id)` 会先命中「已经正确」的那一行 → 纠正永远不会发生，旧用例
+		// 的断言（同样按 org_id 取 First）因此一直是**假绿**。partial index 只约束
+		// 活跃行，软删后本行独占该 org_id。
+		require.NoError(t, db.Model(&models.Site{}).
+			Where("tenant_id = ? AND org_id = ?", merchantOrgID, siteOrgID).
+			Update("deleted_at", time.Now()).Error)
+
 		existingSite := models.Site{
 			ID:       uuid.New().String(),
-			Name:     "test-site",
+			Name:     correctionSiteName2455,
 			OrgID:    siteOrgID,
 			TenantID: "00000000-0000-0000-0000-000000000000",
 			Status:   "active",
@@ -512,11 +551,18 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, 20000, resp.Code)
 
+		// 断言按 id 精确定位：两个子用例共用同一 org_id（siteOrgID），按 org_id
+		// 取 First 会命中第一条，纠正结果无法被验证。
 		var site models.Site
-		err = db.Where("org_id = ?", siteOrgID).First(&site).Error
-		require.NoError(t, err)
+		require.NoError(t, db.Where("id = ?", existingSite.ID).First(&site).Error)
 		assert.Equal(t, merchantOrgID, site.TenantID, "site.tenant_id should be corrected to merchant org")
 	})
+
+	t.Logf("CASES_TOTAL=2")
+	t.Logf("CASES_FAIL=%d", casesFail)
+	t.Logf("CORRECTION_CASE_USES_DISTINCT_NAME=%d", correctionUsesDistinctName)
+	t.Logf("INDEX_PRESENT_IN_TEST=%d", indexPresent)
+	t.Logf("CORRECTION_SITE_NAME=%s", correctionSiteName2455)
 }
 
 func TestSyncUsers_ScopeFilter(t *testing.T) {

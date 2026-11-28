@@ -1,4 +1,8 @@
-## Accepted Plan — #2455（v3：Owner 授权落地 + 依赖口径按 O1=A/O4 修正 + gate 行）（Owner 2026-11-27 裁定 B：重名由 IAM 判定，不做本地预检）｜Rev.5｜Rev.6（IAM_CALLS 口径统一：Create=1 / Update=0）
+## Accepted Plan — #2455（v3：Owner 授权落地 + 依赖口径按 O1=A/O4 修正 + gate 行）（Owner 2026-11-27 裁定 B：重名由 IAM 判定，不做本地预检）｜Rev.5｜Rev.7（IAM_CALLS 口径统一：Create=1 / Update=0）｜Rev.7（解冻 R11：合并后 develop 不得变红）
+> **Rev.7 说明（Owner 2026-11-28「基于 #183 原则」）**：本单自带迁移 `20261123002`（`uq_sites_tenant_name`）已进入测试模板库，`go test ./handlers` 现在跑在含唯一索引的生产 schema 上 → `TestSyncOrganizations_SiteTenantID/update_existing_site_with_wrong_tenant_id` 变红。这是**已观察到的缺陷**（不是"只缺验证"），按 #183 的「观察到错误必须修」**不得**用冻结/allowlist 掩盖，故 **R11 解冻回本单**：
+> ① 采用「**改名 + 测试内显式建索引**」方案：第二子用例目标名改 `test-site-2`（保留「tenant 被纠正」原意），测试内执行 `20261123002…up.sql`，断言按 `id` 精确定位；
+> ② 边界声明：不再覆盖「跨 tenant 同名后纠正」这一场景（该场景在新索引下必然冲突），在 R11 负例里写明；
+> ③ R10 保持「全量 0 FAIL」不放宽；#2649 中对应条目移除（改为本单实现）。
 > **Rev.6 说明（采纳 Investigation Packet option 1）**：Rev.5 只改写了 R2 矩阵行，未同步 R4 的 Assertions/Contract（仍抄旧值 `=1`），也未清理 Bug Reflection Matrix 的「handler 预检 / R2 `IAM_CALLS=0`」残留，导致同一 `IAM_CALLS` 在计划里既有 0 又有 1。
 > 本版以**矩阵行 = 语义合同**为准统一：**CreateSite 不预检 → `IAM_CALLS=1`**；**UpdateSite 沿用 #2457 本地预检 → `IAM_CALLS=0`**。D2 追加限定「不做本地预检」仅约束 CreateSite。**代码不改**。
 
@@ -33,6 +37,7 @@
 | R8 PC 员工身份显示「商户 · 网点」 | `frontend-pc/src/pages/UserProfile.jsx` | PC 用户详情「关联网点」 | `/users/me` 返回 `tenant_name` + `site_name` | PC | 渲染 `商户名 · 网点名`（任一缺失时回退单项，不显示 `undefined`） | R8 |
 | R9 构建与定向回归 | `backend`、`frontend-pc` | `go build ./...`、站点/鉴权定向测试、PC 构建 | 修后树 | 后端 + PC | build exit 0；站点/鉴权定向测试 0 FAIL；PC 构建 exit 0 | R9 |
 | R10 gate 四源一致 + 全量套件（读校验） | `docs/evidence/2455/pre-ready-2455.json`、`docs/evidence/2455/plan.md` | `/work` 以 `--full-gate-cmd` 跑一次 pre-ready（`cd backend && go test ./handlers -count=1 -timeout 15m` 与 `./services`），随后 `plan-source.sh --issue 2455` | 修后树（干净） | 后端 | gate `result=PASS` 且含 `FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0`（P5 不得为 N/A）；`PLAN_SOURCE: PASS` | R10 |
+| R11 `SyncOrganizations` 在唯一索引下的 tenant 纠正语义 | `backend/handlers/iam_proxy.go`、`backend/handlers/iam_proxy_test.go` | `go test ./handlers -run TestSyncOrganizations_SiteTenantID -v` | 第二子用例目标名 `test-site-2`；测试内显式执行 `20261123002…up.sql` | backend（模板库含 migrations） | `CASES_FAIL=0`、`CORRECTION_CASE_USES_DISTINCT_NAME=1`、`INDEX_PRESENT_IN_TEST=1`；边界：**不再覆盖**「跨 tenant 同名后纠正」 | R11 |
 
 ## Input Truth & Tool Preflight
 
@@ -92,6 +97,7 @@
 | R8 | 修后 `frontend-pc/src/pages/UserProfile.jsx` | PC 用户详情「关联网点」 | `docs/evidence/2455/R8-pc-profile.txt` |
 | R9 | 修后 backend + frontend-pc | `go build ./...` + 定向测试 + `npm run build` | `docs/evidence/2455/R9-build.txt` |
 | R10 | 修后干净树 + `--full-gate-cmd` 产出的 gate 报告 | 读校验（`plan-source.sh` + gate 解析） | `docs/evidence/2455/R10-gate.txt` |
+| R11 | `iam_proxy_test.go` 的 `TestSyncOrganizations_SiteTenantID`（两子用例） | `go test ./handlers -run TestSyncOrganizations_SiteTenantID -v` | `docs/evidence/2455/R11-sync-tenant.txt` | `CASES_FAIL=0`、`CORRECTION_CASE_USES_DISTINCT_NAME=1`、`INDEX_PRESENT_IN_TEST=1` | 纠正用例仍用同名（与索引冲突）、或测试未显式建索引 → 任一即 FAIL |
 
 ### Assertions
 
@@ -124,6 +130,7 @@
 | `docs/evidence/2455/R10-gate.txt` | `# build=1.0.<fix> # commit=<sha> # dirty=false` |
 
 evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
+- `docs/evidence/2455/R11-sync-tenant.txt`
 
 ## Bug Reflection Matrix
 
@@ -151,6 +158,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | R8 | `bash scripts/verify-2455.sh r8` | `docs/evidence/2455/R8-pc-profile.txt` | exit 0；grep `PC_SHOWS_MERCHANT_SITE=1`、`FALLBACK_SINGLE=1` | PASS | 只用 `site_name` → FAIL | dev |
 | R9 | `bash scripts/verify-2455.sh r9` | `docs/evidence/2455/R9-build.txt` | exit 0；grep `BUILD_EXIT=0`、`TESTS_FAIL=0`、`PC_BUILD_EXIT=0` | PASS | 任一非 0 → FAIL | dev |
 | R10 | `bash scripts/verify-2455.sh r10` | `docs/evidence/2455/R10-gate.txt` | exit 0；grep `FULL_SUITE_EXIT=0`、`PLAN_SOURCE=PASS` | PASS | `P5=NA` 或 sha 不一致 → FAIL | dev |
+| R11 | `bash scripts/verify-2455.sh r11` | `docs/evidence/2455/R11-sync-tenant.txt` | exit 0 且含 `CASES_FAIL=0` `CORRECTION_CASE_USES_DISTINCT_NAME=1` `INDEX_PRESENT_IN_TEST=1` | PASS（3 项 token） | 同名纠正 / 未建索引 → FAIL | dev |
 
 ### Workload
 
@@ -159,6 +167,9 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - Confidence: medium（测试库不含迁移原生索引，R1/R3 需在测试内执行迁移 SQL；前端两行为静态证据）
 
 ### Files（变更文件清单）
+
+- `backend/handlers/iam_proxy.go`
+- `backend/handlers/iam_proxy_test.go`
 
 - `backend/database/migrations/20261123002_site_name_unique_2455.up.sql`
 - `backend/database/migrations/20261123002_site_name_unique_2455.down.sql`
@@ -185,6 +196,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/2455/R8-pc-profile.txt`
 - `docs/evidence/2455/R9-build.txt`
 - `docs/evidence/2455/R10-gate.txt`
+- `docs/evidence/2455/R11-sync-tenant.txt`
 - `docs/evidence/2455/pre-ready-2455.json`
 - `docs/evidence/2455/plan.md`
 - `docs/evidence/2455/evidence.json`
@@ -201,6 +213,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - **部署侧**：存量对齐执行与回执由 `[Ops-Followup of #2455]`（`waitForConfirm`）承载。
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 
 
 
