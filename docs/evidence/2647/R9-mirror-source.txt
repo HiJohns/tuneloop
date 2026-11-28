@@ -1,36 +1,32 @@
-# build=1.0.10314c0 # commit=10314c0f58039710628983ae0e251709712969a2 # dirty=false
-# tree=10314c0f58039710628983ae0e251709712969a2
-[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 at_ms=1795889543020 wait_ms=97
-[heavy-lock] acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 wait_ms=97
+# build=1.0.b14b1d2 # commit=b14b1d2450be129b92ba8a5546d03e59e86e491f # dirty=false
+# tree=b14b1d2450be129b92ba8a5546d03e59e86e491f
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 at_ms=1795900609374 wait_ms=535
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 wait_ms=535
 [WARNING] No .env file found in common paths
-2026/11/28 18:12:30 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s114_p114_60ffd6_76ee1e7f sslmode=disable
-2026/11/28 18:12:30 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s114_p114_60ffd6_76ee1e7f
-2026/11/28 18:12:30 [DB] Connected to database 'tuneloop_test_node_opencode_s114_p114_60ffd6_76ee1e7f'
+2026/11/28 21:16:53 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647 sslmode=disable
+2026/11/28 21:16:54 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647
+2026/11/28 21:16:54 [DB] Connected to database 'tuneloop_test_2647'
 === RUN   TestSyncUsersMirrorNonDegrade_2647
-2026/11/28 18:12:30 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s114_p114_60ffd6_76ee1e7f sslmode=disable
-2026/11/28 18:12:30 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_opencode_s114_p114_60ffd6_76ee1e7f
-2026/11/28 18:12:30 [DB] Connected to database 'tuneloop_test_node_opencode_s114_p114_60ffd6_76ee1e7f'
-2026/11/28 18:12:30 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39091, clientID=test-ns, namespace=test-ns
-2026/11/28 18:12:30 [IAMProxy] SyncUsers: tenantID=33333333-3333-4333-8333-333333333333
-2026/11/28 18:12:30 [IAMProxy] SyncUsers: got 1 users from IAM
-2026/11/28 18:12:30 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/11/28 21:16:54 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647 sslmode=disable
+2026/11/28 21:16:54 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2647
+2026/11/28 21:16:54 [DB] Connected to database 'tuneloop_test_2647'
+2026/11/28 21:16:54 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:44017, clientID=test-ns, namespace=test-ns
+2026/11/28 21:16:54 [IAMProxy] SyncUsers: tenantID=33333333-3333-4333-8333-333333333333
+2026/11/28 21:16:54 [IAMProxy] SyncUsers: got 1 users from IAM
+2026/11/28 21:16:54 [IAMClient] Obtained client credentials token, expires in 3600s
 
-2026/11/28 18:12:30 [31;1m/tmp/opencode/tuneloop/wt-2647/backend/handlers/iam_proxy.go:1101 [35;1mrecord not found
-[0m[33m[2.691ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = '33333333-3333-4333-8333-333333333333' AND status = 'active' ORDER BY "sites"."id" LIMIT 1
-    user_roles_mirror_2647_test.go:255: MIRROR_SOURCE_DERIVE_ONLY=1
-    user_roles_mirror_2647_test.go:256: WRITE_SIDE_SECOND_ASSIGNMENT=0
-    user_roles_mirror_2647_test.go:257: SYNC_SKIPS_NONEMPTY_MIRROR_OVERWRITE=1
-    user_roles_mirror_2647_test.go:258: SYNC_DEGRADES_NONEMPTY_MIRROR=0
-    user_roles_mirror_2647_test.go:259: SYNC_WRITES_SUCCEEDED=1
-    user_roles_mirror_2647_test.go:260: SYNC_CONFLICTS=0
-    user_roles_mirror_2647_test.go:261: MIRROR_BEFORE=["repair_technician", "site_member"]
-    user_roles_mirror_2647_test.go:262: MIRROR_AFTER=["repair_technician", "site_member"]
---- PASS: TestSyncUsersMirrorNonDegrade_2647 (0.03s)
+2026/11/28 21:16:54 [31;1m/home/coder/worktrees/tuneloop/wt-2647/backend/handlers/iam_proxy.go:1101 [35;1mrecord not found
+[0m[33m[4.377ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = '33333333-3333-4333-8333-333333333333' AND status = 'active' ORDER BY "sites"."id" LIMIT 1
+    user_roles_mirror_2647_test.go:252: SYNC_SKIPS_NONEMPTY_MIRROR_OVERWRITE=1
+    user_roles_mirror_2647_test.go:253: SYNC_DEGRADES_NONEMPTY_MIRROR=0
+    user_roles_mirror_2647_test.go:254: SYNC_WRITES_SUCCEEDED=1
+    user_roles_mirror_2647_test.go:255: SYNC_CONFLICTS=0
+    user_roles_mirror_2647_test.go:256: MIRROR_BEFORE=["repair_technician", "site_member"]
+    user_roles_mirror_2647_test.go:257: MIRROR_AFTER=["repair_technician", "site_member"]
+--- PASS: TestSyncUsersMirrorNonDegrade_2647 (0.06s)
 PASS
-ok  	tuneloop-backend/handlers	0.943s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795889551127 hold_ms=8107
-MIRROR_SOURCE_DERIVE_ONLY=1
-WRITE_SIDE_SECOND_ASSIGNMENT=0
+ok  	tuneloop-backend/handlers	1.238s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795900615645 hold_ms=6271
 SYNC_SKIPS_NONEMPTY_MIRROR_OVERWRITE=1
 SYNC_DEGRADES_NONEMPTY_MIRROR=0
 SYNC_WRITES_SUCCEEDED=1

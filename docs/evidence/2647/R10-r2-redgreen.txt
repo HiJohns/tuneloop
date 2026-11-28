@@ -1,13 +1,47 @@
-# build=1.0.10314c0 # commit=10314c0f58039710628983ae0e251709712969a2 # dirty=false
-# tree=10314c0f58039710628983ae0e251709712969a2
-RED_SITE backend/handlers/iam_callback.go:298 map=updates mirror=yes expr=derived.Primary
-RED_SITE backend/handlers/iam_proxy.go:1013 map=updates mirror=yes expr=mirror.Primary
-RED_SITE backend/handlers/merchant.go:470 map=adminUpdates mirror=yes expr=mirror.Primary
-RED_SITE backend/handlers/user_staff.go:1351 map=updates mirror=NO expr=newRole
-GREEN_SITE backend/handlers/iam_callback.go:298 map=updates mirror=yes expr=derived.Primary
-GREEN_SITE backend/handlers/iam_proxy.go:1013 map=updates mirror=yes expr=mirror.Primary
-GREEN_SITE backend/handlers/merchant.go:470 map=adminUpdates mirror=yes expr=mirror.Primary
-GREEN_SITE backend/handlers/user_staff.go:1353 map=updates mirror=yes expr=mirror.Primary
+# build=1.0.b14b1d2 # commit=b14b1d2450be129b92ba8a5546d03e59e86e491f # dirty=false
+# tree=b14b1d2450be129b92ba8a5546d03e59e86e491f
+RED_SITE backend/handlers/account_merge.go:86 form=struct-literal target=lit@76 mirror=NO expr="USER"
+RED_SITE backend/handlers/registration_helpers.go:124 form=struct-literal target=lit@114 mirror=NO expr="USER"
+RED_SITE backend/handlers/auth.go:205 form=struct-literal target=lit@199 mirror=NO expr="USER"
+RED_SITE backend/handlers/platform_staff.go:216 form=struct-literal target=lit@205 mirror=NO expr="STAFF"
+RED_SITE backend/handlers/platform_staff.go:225 form=inline-map-literal target=inline@223 mirror=NO expr="STAFF"
+RED_SITE backend/handlers/iam_callback.go:245 form=struct-literal target=lit@241 mirror=NO expr="USER"
+RED_SITE backend/handlers/site_member_common.go:245 form=struct-literal target=lit@236 mirror=NO expr="site_member"
+RED_SITE backend/handlers/registration_session.go:248 form=struct-literal target=lit@238 mirror=NO expr="USER"
+RED_SITE backend/handlers/merchant_member.go:257 form=struct-literal target=lit@248 mirror=yes expr=mirror.Primary
+RED_SITE backend/handlers/iam_callback.go:298 form=map-assign target=updates mirror=yes expr=derived.Primary
+RED_SITE backend/handlers/merchant_member.go:317 form=struct-literal target=lit@308 mirror=yes expr=mirror.Primary
+RED_SITE backend/handlers/user_staff.go:383 form=field-assign target=user mirror=yes expr=mirror.Primary
+RED_SITE backend/handlers/site.go:437 form=struct-literal target=lit@430 mirror=NO expr="site_admin"
+RED_SITE backend/handlers/site.go:456 form=struct-literal target=lit@447 mirror=NO expr="site_member"
+RED_SITE backend/handlers/merchant.go:470 form=map-literal-key target=adminUpdates mirror=yes expr=mirror.Primary
+RED_SITE backend/handlers/auth.go:524 form=struct-literal target=lit@515 mirror=NO expr="USER"
+RED_SITE backend/handlers/auth.go:670 form=struct-literal target=lit@666 mirror=NO expr="USER"
+RED_SITE backend/handlers/auth.go:774 form=struct-literal target=lit@768 mirror=NO expr="USER"
+RED_SITE backend/handlers/iam_proxy.go:981 form=struct-literal target=lit@972 mirror=yes expr=mirror.Primary
+RED_SITE backend/handlers/iam_proxy.go:1013 form=map-assign target=updates mirror=yes expr=mirror.Primary
+RED_SITE backend/handlers/user_staff.go:1351 form=map-assign target=updates mirror=NO expr=newRole
+GREEN_SITE backend/handlers/account_merge.go:86 form=struct-literal target=lit@76 mirror=NO expr="USER"
+GREEN_SITE backend/handlers/registration_helpers.go:124 form=struct-literal target=lit@114 mirror=NO expr="USER"
+GREEN_SITE backend/handlers/auth.go:205 form=struct-literal target=lit@199 mirror=NO expr="USER"
+GREEN_SITE backend/handlers/platform_staff.go:216 form=struct-literal target=lit@205 mirror=NO expr="STAFF"
+GREEN_SITE backend/handlers/platform_staff.go:225 form=inline-map-literal target=inline@223 mirror=NO expr="STAFF"
+GREEN_SITE backend/handlers/iam_callback.go:245 form=struct-literal target=lit@241 mirror=NO expr="USER"
+GREEN_SITE backend/handlers/site_member_common.go:245 form=struct-literal target=lit@236 mirror=NO expr="site_member"
+GREEN_SITE backend/handlers/registration_session.go:248 form=struct-literal target=lit@238 mirror=NO expr="USER"
+GREEN_SITE backend/handlers/merchant_member.go:257 form=struct-literal target=lit@248 mirror=yes expr=mirror.Primary
+GREEN_SITE backend/handlers/iam_callback.go:298 form=map-assign target=updates mirror=yes expr=derived.Primary
+GREEN_SITE backend/handlers/merchant_member.go:317 form=struct-literal target=lit@308 mirror=yes expr=mirror.Primary
+GREEN_SITE backend/handlers/user_staff.go:383 form=field-assign target=user mirror=yes expr=mirror.Primary
+GREEN_SITE backend/handlers/site.go:437 form=struct-literal target=lit@430 mirror=NO expr="site_admin"
+GREEN_SITE backend/handlers/site.go:456 form=struct-literal target=lit@447 mirror=NO expr="site_member"
+GREEN_SITE backend/handlers/merchant.go:470 form=map-literal-key target=adminUpdates mirror=yes expr=mirror.Primary
+GREEN_SITE backend/handlers/auth.go:524 form=struct-literal target=lit@515 mirror=NO expr="USER"
+GREEN_SITE backend/handlers/auth.go:670 form=struct-literal target=lit@666 mirror=NO expr="USER"
+GREEN_SITE backend/handlers/auth.go:774 form=struct-literal target=lit@768 mirror=NO expr="USER"
+GREEN_SITE backend/handlers/iam_proxy.go:981 form=struct-literal target=lit@972 mirror=yes expr=mirror.Primary
+GREEN_SITE backend/handlers/iam_proxy.go:1013 form=map-assign target=updates mirror=yes expr=mirror.Primary
+GREEN_SITE backend/handlers/user_staff.go:1353 form=map-assign target=updates mirror=yes expr=mirror.Primary
 RED_ROLE_WITHOUT_MIRROR=1
 GREEN_ROLE_WITHOUT_MIRROR=0
 REDGREEN_OK=1
