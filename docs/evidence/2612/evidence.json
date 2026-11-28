@@ -19,10 +19,10 @@
       "artifacts": [
         "docs/evidence/2612/R1-triage-table.txt"
       ],
-      "assert": "exit 0 且含 `SCAN_EXIT=0` `PRE_SITES=117` `PRE_FILES=37` `TIER_ROWS=117` `UNCLASSIFIED_ROWS=0` `FALLBACK_ASCII_LEAK=0` `NO_FALLBACK_ROWS=0` `TIER_T1_T6_SUM=117`",
+      "assert": "exit 0 且含 SCAN_EXIT=0 PRE_SITES=117 PRE_FILES=37 TIER_ROWS=117 UNCLASSIFIED_ROWS=0 FALLBACK_ASCII_LEAK=0 NO_FALLBACK_ROWS=0 TIER_T1_T6_SUM=117",
       "actual": "SCAN_EXIT=0、PRE_SITES=117、PRE_FILES=37、TIER_ROWS=117、UNCLASSIFIED_ROWS=0、FALLBACK_ASCII_LEAK=0、NO_FALLBACK_ROWS=0、TIER_T1_T6_SUM=117",
       "expected": "PASS（8 项 token 全为期望值）",
-      "negative": "未分类行、兜底含 ASCII、缺兜底、行数≠117、`PRE_REF` 取错 → FAIL",
+      "negative": "未分类行、兜底含 ASCII、缺兜底、行数≠117、PRE_REF 取错 → FAIL",
       "negative_result": "全部 token 命中且与期望一致",
       "pass": true
     },
@@ -33,10 +33,10 @@
       "artifacts": [
         "docs/evidence/2612/R2-batch-b1b2.txt"
       ],
-      "assert": "exit 0 且含 `B1_SITES=14` `B2_SITES=38` `B1B2_GUARDED=52` `B1B2_RESIDUAL=0`",
+      "assert": "exit 0 且含 B1_SITES=14 B2_SITES=38 B1B2_GUARDED=52 B1B2_RESIDUAL=0",
       "actual": "B1_SITES=14、B2_SITES=38、B1B2_GUARDED=52、B1B2_RESIDUAL=0",
       "expected": "PASS（4 项 token 全为期望值）",
-      "negative": "该批残留裸 `.message`、站点数被删减、兜底非 CJK → FAIL",
+      "negative": "该批残留裸 .message、站点数被删减、兜底非 CJK → FAIL",
       "negative_result": "全部 token 命中且与期望一致",
       "pass": true
     },
@@ -47,7 +47,7 @@
       "artifacts": [
         "docs/evidence/2612/R3-batch-b3b4.txt"
       ],
-      "assert": "exit 0 且含 `B3_SITES=24` `B4_SITES=41` `B3B4_GUARDED=65` `B3B4_RESIDUAL=0`",
+      "assert": "exit 0 且含 B3_SITES=24 B4_SITES=41 B3B4_GUARDED=65 B3B4_RESIDUAL=0",
       "actual": "B3_SITES=24、B4_SITES=41、B3B4_GUARDED=65、B3B4_RESIDUAL=0",
       "expected": "PASS（4 项 token 全为期望值）",
       "negative": "同上 → FAIL",
@@ -61,10 +61,10 @@
       "artifacts": [
         "docs/evidence/2612/R4-residual-scan.txt"
       ],
-      "assert": "exit 0 且含 `RESIDUAL_PC_RAW=0` `OUT_OF_SCOPE_SITES=0` `INSCOPE_EXCLUDE_2609=3` `CATCH_FILES=37` `STATE_FILES=7` `FAMILY_OVERLAP_FILES=5` `UNION_FILES=39` `CATCH_DIFF_FILES=37` `STATE_DIFF_FILES=7` `STATE_ONLY_FILES=2` `GIT_DIFF_FILES=39` `FILES_MATCH_TABLE=1`",
+      "assert": "exit 0 且含 RESIDUAL_PC_RAW=0 OUT_OF_SCOPE_SITES=0 INSCOPE_EXCLUDE_2609=3 CATCH_FILES=37 STATE_FILES=7 FAMILY_OVERLAP_FILES=5 UNION_FILES=39 CATCH_DIFF_FILES=37 STATE_DIFF_FILES=7 STATE_ONLY_FILES=2 GIT_DIFF_FILES=39 FILES_MATCH_TABLE=1",
       "actual": "RESIDUAL_PC_RAW=0、OUT_OF_SCOPE_SITES=0、INSCOPE_EXCLUDE_2609=3、CATCH_FILES=37、STATE_FILES=7、FAMILY_OVERLAP_FILES=5、UNION_FILES=39、CATCH_DIFF_FILES=37、STATE_DIFF_FILES=7、STATE_ONLY_FILES=2",
       "expected": "PASS（12 项 token 全为期望值）",
-      "negative": "全仓仍有裸 `.message`、改动文件集≠两族并集、`GIT_DIFF_FILES`≠39、state 独有文件漏改、#2609 三页被改 → FAIL",
+      "negative": "全仓仍有裸 .message、改动文件集≠两族并集、GIT_DIFF_FILES≠39、state 独有文件漏改、#2609 三页被改 → FAIL",
       "negative_result": "全部 token 命中且与期望一致",
       "pass": true
     },
@@ -75,7 +75,7 @@
       "artifacts": [
         "docs/evidence/2612/R5-build-lint.txt"
       ],
-      "assert": "exit 0 且含 `PC_BUILD=0` `LINT_EXIT=0` `BUILD_LINT_OK=1`",
+      "assert": "exit 0 且含 PC_BUILD=0 LINT_EXIT=0 BUILD_LINT_OK=1",
       "actual": "PC_BUILD=0、LINT_EXIT=0、BUILD_LINT_OK=1",
       "expected": "PASS（3 项 token 全为期望值）",
       "negative": "构建失败 / ESLint 非 0 → FAIL",
@@ -89,10 +89,10 @@
       "artifacts": [
         "docs/evidence/2612/R6-state-family.txt"
       ],
-      "assert": "exit 0 且含 `PRE_STATE_SITES=7` `PRE_STATE_FILES=7` `PRE_STATE_TIER_S1=2` `PRE_STATE_TIER_S2=4` `PRE_STATE_TIER_S3=1` `STATE_SITES=7` `STATE_GUARDED=7` `RESIDUAL_STATE_MSG=0` `STATE_FALLBACK_ASCII_LEAK=0` `STATE_FALLBACK_MISSING=0` `CATCH_RAW=0` `CATCH_GUARDED=125`",
+      "assert": "exit 0 且含 PRE_STATE_SITES=7 PRE_STATE_FILES=7 PRE_STATE_TIER_S1=2 PRE_STATE_TIER_S2=4 PRE_STATE_TIER_S3=1 STATE_SITES=7 STATE_GUARDED=7 RESIDUAL_STATE_MSG=0 STATE_FALLBACK_ASCII_LEAK=0 STATE_FALLBACK_MISSING=0 CATCH_RAW=0 CATCH_GUARDED=125",
       "actual": "PRE_STATE_SITES=7、PRE_STATE_FILES=7、PRE_STATE_TIER_S1=2、PRE_STATE_TIER_S2=4、PRE_STATE_TIER_S3=1、STATE_SITES=7、STATE_GUARDED=7、RESIDUAL_STATE_MSG=0、STATE_FALLBACK_ASCII_LEAK=0、STATE_FALLBACK_MISSING=0、CATCH_RAW=0、CATCH_GUARDED=125",
       "expected": "PASS（12 项 token 全为期望值）",
-      "negative": "state 站残留裸 `.message`、兜底含 ASCII/缺失、比较式误计、响应体分支误迁、`CATCH_*` 被污染 → FAIL",
+      "negative": "state 站残留裸 .message、兜底含 ASCII/缺失、比较式误计、响应体分支误迁、CATCH_* 被污染 → FAIL",
       "negative_result": "全部 token 命中且与期望一致",
       "pass": true
     },
@@ -103,7 +103,7 @@
       "artifacts": [
         "docs/evidence/2612/R7-tier-sum.txt"
       ],
-      "assert": "exit 0 且含 `SUM_NOT_TOTAL=1` 与六项 `TIER_T*_SUM` 之和 = 117",
+      "assert": "exit 0 且含 SUM_NOT_TOTAL=1 与六项 TIER_T*_SUM 之和 = 117",
       "actual": "SUM_NOT_TOTAL=1",
       "expected": "PASS",
       "negative": "用 total 自证 → FAIL",
@@ -117,11 +117,11 @@
       "artifacts": [
         "docs/evidence/2612/R8-fallback-regex.txt"
       ],
-      "assert": "exit 0 且含 `FALLBACK_MATCH_REGEX=1` `FALLBACK_LITERAL_PATH=0` `FALLBACK_MISSING=0`",
+      "assert": "exit 0 且含 FALLBACK_MATCH_REGEX=1 FALLBACK_LITERAL_PATH=0 FALLBACK_MISSING=0",
       "actual": "PASS",
       "expected": "PASS（3 项 token）",
       "negative": "字面路径匹配 → FAIL",
-      "negative_result": "见 artifact",
+      "negative_result": "见产物",
       "pass": true
     }
   ]
