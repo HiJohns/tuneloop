@@ -1,0 +1,60 @@
+# build=1.0.9e54a9079 # commit=9e54a9079bbdd4723e633e640b2b837626875833 # dirty=false
+GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833
+R6_LINE_BASE=9e54a9079bbdd4723e633e640b2b837626875833
+CLIENTS_IDENTITY_REFS=1
+CLIENTS_CLASS=anchor-candidate
+CLIENTS_ANCHOR=Model(&models.Client{})
+CLIENTS_ANCHOR_HIT=1
+HIT|backend/handlers/system.go:28|sql_refs|clients|order2|q := db.Model(&models.Client{}).Where("tenant_id = ?", tenantID)
+PAYMENT_SESSIONS_IDENTITY_REFS=1
+PAYMENT_SESSIONS_CLASS=anchor-candidate
+PAYMENT_SESSIONS_ANCHOR=First(&session)
+PAYMENT_SESSIONS_ANCHOR_HIT=1
+HIT|backend/handlers/order.go:1784|sql_refs|payment_sessions|order5amp|if err := db.Where("out_trade_no = ? AND tenant_id = ?", outTradeNo, tenantID).First(&session).Error; err != nil {
+SYSTEM_SETTINGS_IDENTITY_REFS=39
+SYSTEM_SETTINGS_CLASS=anchor-candidate
+SYSTEM_SETTINGS_ANCHOR=First(&s)
+SYSTEM_SETTINGS_ANCHOR_HIT=1
+HIT|backend/handlers/api.go:1134|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = 'upload_image_max_size'", tenantID).First(&s).Error; err == nil {
+HIT|backend/handlers/api.go:1137|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = 'upload_video_max_size'", tenantID).First(&s).Error; err == nil {
+HIT|backend/handlers/gift_policies.go:36|field_refs|system_settings|order4|TenantID:     globalTenantID,
+HIT|backend/handlers/public.go:747|sql_refs|system_settings|order5amp|db.Where("tenant_id = ? AND setting_key = ?", systemTenantID, "home_menu_config").First(&setting)
+HIT|backend/handlers/public.go:768|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", systemTenantID, key).First(&setting).Error; err == nil {
+HIT|backend/handlers/public.go:771|field_refs|system_settings|order3|db.Create(&models.SystemSetting{TenantID: systemTenantID, SettingKey: key, SettingValue: req.Config, UpdatedBy: userID})
+HIT|backend/handlers/repair_config.go:37|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", anchor, key).First(&setting).Error; err != nil {
+HIT|backend/handlers/repair_config.go:66|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", anchor, req.Key).First(&setting).Error; err == nil {
+HIT|backend/handlers/repair_config.go:70|field_refs|system_settings|order4|TenantID:     anchor,
+HIT|backend/handlers/repair_config.go:95|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", anchor, k).First(&s).Error; err == nil {
+HIT|backend/handlers/repair_config.go:122|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", anchor, key).First(&setting).Error; err != nil {
+HIT|backend/handlers/repair_config.go:157|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", anchor, key).First(&setting).Error; err == nil {
+HIT|backend/handlers/repair_config.go:160|field_refs|system_settings|order3|db.Create(&models.SystemSetting{TenantID: anchor, SettingKey: key, SettingValue: req.Value})
+HIT|backend/handlers/repair_config.go:172|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", systemTenantID, keyRepairCheckFee).First(&setting).Error; err != nil {
+HIT|backend/handlers/repair_config.go:193|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", systemTenantID, keyRepairCheckFee).First(&setting).Error; err == nil {
+HIT|backend/handlers/repair_config.go:196|field_refs|system_settings|order3|db.Create(&models.SystemSetting{TenantID: systemTenantID, SettingKey: keyRepairCheckFee, SettingValue: req.Value})
+HIT|backend/handlers/settings.go:32|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", anchor, key).First(&setting).Error; err != nil {
+HIT|backend/handlers/settings.go:59|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", nilUUID, key).First(&setting).Error; err != nil {
+HIT|backend/handlers/settings.go:100|field_refs|system_settings|order4|TenantID:     nilUUID,
+HIT|backend/handlers/settings.go:148|sql_refs|system_settings|order5amp|result := db.Where("tenant_id = ? AND setting_key = ?", anchor, key).First(&setting)
+HIT|backend/handlers/settings.go:151|field_refs|system_settings|order4|TenantID:     anchor,
+HIT|backend/handlers/smtp_config.go:32|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", services.WarningConfigTenantID, services.SMTPConfigKey).First(&s).Error; err == nil && strings.TrimSpace(s.SettingValue) != "" {
+HIT|backend/services/email.go:88|sql_refs|system_settings|order5amp|err := db.Where("tenant_id = ? AND setting_key = ?", WarningConfigTenantID, SMTPConfigKey).First(&s).Error
+HIT|backend/services/email.go:129|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", WarningConfigTenantID, SMTPConfigKey).First(&s).Error; err == nil {
+HIT|backend/services/email.go:147|sql_refs|system_settings|order5amp|err = db.Where("tenant_id = ? AND setting_key = ?", WarningConfigTenantID, SMTPConfigKey).First(&s).Error
+HIT|backend/services/email.go:153|field_refs|system_settings|order4|TenantID:     WarningConfigTenantID,
+HIT|backend/services/email.go:207|sql_refs|system_settings|order5amp|err := db.Where("tenant_id = ? AND setting_key = ?", WarningConfigTenantID, WarningConfigKey).First(&s).Error
+HIT|backend/services/email.go:267|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", WarningConfigTenantID, WarningConfigKey).First(&s).Error; err == nil {
+HIT|backend/services/email.go:280|sql_refs|system_settings|order5amp|err = db.Where("tenant_id = ? AND setting_key = ?", WarningConfigTenantID, WarningConfigKey).First(&s).Error
+HIT|backend/services/email.go:286|field_refs|system_settings|order4|TenantID:     WarningConfigTenantID,
+HIT|backend/services/iam_bootstrap.go:102|sql_refs|system_settings|order5amp|result := db.Where("tenant_id = ? AND setting_key = ?", nilUUID, pair[0]).First(&existing)
+HIT|backend/services/iam_bootstrap.go:105|field_refs|system_settings|order4|TenantID:     nilUUID,
+HIT|backend/services/iam_bootstrap.go:369|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = 'iam_client_id'", nilUUID).First(&setting).Error; err != nil {
+HIT|backend/services/iam_bootstrap.go:377|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = 'iam_client_secret'", nilUUID).First(&sec).Error; err != nil {
+HIT|backend/services/webhook.go:110|sql_refs|system_settings|order5amp|err := idb.Where("tenant_id = ? AND setting_key = ?", merchantOrgID, MerchantWebhookKey).First(&s).Error
+HIT|backend/services/webhook.go:115|field_refs|system_settings|order5amp|err = idb.Where("tenant_id = ? AND setting_key = ?", m.TenantID, MerchantWebhookKey).First(&s).Error
+HIT|backend/services/webhook.go:115|sql_refs|system_settings|order5amp|err = idb.Where("tenant_id = ? AND setting_key = ?", m.TenantID, MerchantWebhookKey).First(&s).Error
+HIT|backend/services/webhook.go:158|sql_refs|system_settings|order5amp|if err := db.Where("tenant_id = ? AND setting_key = ?", tenantID, MerchantWebhookKey).First(&s).Error; err == nil {
+HIT|backend/services/webhook.go:170|sql_refs|system_settings|order5amp|err = db.Where("tenant_id = ? AND setting_key = ?", tenantID, MerchantWebhookKey).First(&s).Error
+HIT|backend/services/webhook.go:176|field_refs|system_settings|order4|TenantID:     tenantID,
+HIT_ANCHORS_MATCHED=3
+REQUIRE_ZERO_CLIENTS_EXIT=1
+WINDOW_BLEED_LINES=0
