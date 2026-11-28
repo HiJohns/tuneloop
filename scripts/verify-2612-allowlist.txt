@@ -1,0 +1,1 @@
+# #2612 allowlist：新增同族文件时登记 <path>#<issue>
