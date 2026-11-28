@@ -1,9 +1,9 @@
-# build=1.0.d3a7cbed9 # commit=d3a7cbed9fddf131953b2f905352db770e8d6f10 # dirty=false
-# tree=d3a7cbed9fddf131953b2f905352db770e8d6f10
+# build=1.0.89f8d434f # commit=89f8d434f676398bf0e3b2aa5786955973fb64f1 # dirty=false
+# tree=89f8d434f676398bf0e3b2aa5786955973fb64f1
 # pre_ref=2aa3fb31783a2dead393354ad55b7d5747397ae5
 SCAN_CMD=bash scripts/scan-catch-guard-2609.sh --state-table [--base 2aa3fb31783a2dead393354ad55b7d5747397ae5]
 PRE_REF=2aa3fb31783a2dead393354ad55b7d5747397ae5
-FIX_REF=d3a7cbed9fddf131953b2f905352db770e8d6f10
+FIX_REF=89f8d434f676398bf0e3b2aa5786955973fb64f1
 --- pre (state family, --base 2aa3fb31783a2dead393354ad55b7d5747397ae5) ---
 STATE_ROW	frontend-pc/src/App.jsx	958	S3	guarded=0	fallback=认证失败	ascii=0	nofb=0
 STATE_ROW	frontend-pc/src/pages/AssetAuditDashboard.jsx	39	S2	guarded=0	fallback=-	ascii=0	nofb=1
