@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "issue": 2455,
-  "build": "1.0.704c59e",
-  "commit": "704c59e2da83920818b7be986521af168bdb3517",
+  "build": "1.0.f66d3be",
+  "commit": "f66d3beaf1856b885fc345b4aa5ff80b51187aa0",
   "dirty": false,
-  "plan_sha256": "9c1573553ff748eb8bf289cb6cd91d6e4f60f4166f0a51ef3f0ca8acf5567550",
-  "tooling_commit": "be61a790605b0b65759d0fd2be9b258bc6c41b49",
+  "plan_sha256": "329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e",
+  "tooling_commit": "ed9e29efab5f56cb2a336c010a09e06933572da8",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2455 (branch issue-2455, merged origin/develop eeb532971); Go 1.x + PostgreSQL test DB 127.0.0.1:15433 (tuneloop_test_local, migrations replayed into template); PC vite build; artifacts generated after fix commit with a clean tree",
   "rows": [
     {
@@ -147,9 +147,26 @@
       "negative": "P5=NA 或 sha 不一致 → FAIL",
       "negative_result": "读校验断言：P5 为 N/A（例如漏传 --full-gate-cmd，根目录无 go.mod/package.json）→ 该行 FAIL；plan.md 与最新 Accepted Plan 评论 sha 不一致 → GATE_PLAN_SHA_MATCH=0；gate 里出现新失败 → FULL_SUITE_EXIT≠0 / FAIL_COUNT>0 / PANIC_COUNT>0；`plan-source.sh --issue 2455` 非 0 → PLAN_SOURCE=FAIL。",
       "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "bash scripts/verify-2455.sh r11",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R11-sync-tenant.txt"
+      ],
+      "assert": "exit 0 且含 CASES_FAIL=0 CORRECTION_CASE_USES_DISTINCT_NAME=1 INDEX_PRESENT_IN_TEST=1",
+      "actual": "PASS：CASES_TOTAL=2 CASES_FAIL=0 CORRECTION_CASE_USES_DISTINCT_NAME=1 INDEX_PRESENT_IN_TEST=1",
+      "expected": "PASS（3 项 token）",
+      "negative": "同名纠正 / 未建索引 → FAIL",
+      "negative_result": "红样（tmp/evidence-2455/redbackend）：把第二子用例改回 Rev.7 之前的写法（与第一子用例同名 test-site、且不隔离上一子用例的活跃行，索引仍在测试内建立）重跑同一用例 → `ERROR: duplicate key value violates unique constraint \"uq_sites_tenant_name\" (SQLSTATE 23505)` 且 `--- FAIL: TestSyncOrganizations_SiteTenantID/update_existing_site_with_wrong_tenant_id ... Messages: site.tenant_id should be corrected to merchant org`；绿样（修后树）CASES_FAIL=0。此外若测试未显式建索引 → INDEX_PRESENT_IN_TEST=0 → 本行 FAIL。",
+      "pass": true
     }
   ],
   "gate": {
-    "plan_sha256": "9c1573553ff748eb8bf289cb6cd91d6e4f60f4166f0a51ef3f0ca8acf5567550"
+    "plan_sha256": "329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e",
+    "report": "docs/evidence/2455/pre-ready-2455.json",
+    "result": "PENDING",
+    "timestamp": "PENDING"
   }
 }

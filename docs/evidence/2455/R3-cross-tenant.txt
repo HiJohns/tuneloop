@@ -1,44 +1,44 @@
-# build=1.0.f0cbd1c # commit=f0cbd1ca8d27ba4d04352d85bd911a799f88a3ab # dirty=false
-[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 at_ms=1795885540817 wait_ms=73
-[heavy-lock] acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 wait_ms=73
+# build=1.0.f66d3be # commit=f66d3beaf1856b885fc345b4aa5ff80b51187aa0 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 at_ms=1795890340840 wait_ms=100
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 wait_ms=100
 [WARNING] No .env file found in common paths
-2026/11/28 17:05:47 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
-2026/11/28 17:05:47 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
-2026/11/28 17:05:47 [DB] Connected to database 'tuneloop_test_local'
+2026/11/28 18:25:46 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/28 18:25:46 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/28 18:25:46 [DB] Connected to database 'tuneloop_test_local'
 === RUN   TestCreateSite_CrossTenantSameNameAllowed_2455
-2026/11/28 17:05:47 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
-2026/11/28 17:05:47 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
-2026/11/28 17:05:47 [DB] Connected to database 'tuneloop_test_local'
+2026/11/28 18:25:46 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/28 18:25:46 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/28 18:25:46 [DB] Connected to database 'tuneloop_test_local'
 
-2026/11/28 17:05:48 [32m/tmp/opencode/tuneloop/wt-2455/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[658.906ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
-2026/11/28 17:05:48 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:45481, clientID=test-ns, namespace=test-ns
-2026/11/28 17:05:48 [IAMClient] Obtained client credentials token, expires in 3600s
-2026/11/28 17:05:48 [IAMClient] Created organization with user token: org_id=9b89f337-36c3-4410-b26e-7583784c0728, admin_id=
-2026/11/28 17:05:48 [CreateSite] skip role template assignment: no admin (site=卡丹萨乐器 org=9b89f337-36c3-4410-b26e-7583784c0728)
+2026/11/28 18:25:47 [32m/tmp/opencode/tuneloop/wt-2455/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[637.431ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/11/28 18:25:47 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43121, clientID=test-ns, namespace=test-ns
+2026/11/28 18:25:47 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/11/28 18:25:47 [IAMClient] Created organization with user token: org_id=fa79bebf-edae-4a57-845e-2115a42da407, admin_id=
+2026/11/28 18:25:47 [CreateSite] skip role template assignment: no admin (site=卡丹萨乐器 org=fa79bebf-edae-4a57-845e-2115a42da407)
 
-2026/11/28 17:05:48 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/site_name_unique_2455_test.go:395 [35;1mERROR: duplicate key value violates unique constraint "uq_sites_tenant_name" (SQLSTATE 23505)
-[0m[33m[1.341ms] [34;1m[rows:0][0m INSERT INTO "sites" ("tenant_id","org_id","organization_code","parent_id","manager_id","name","address","type","latitude","longitude","phone","contact_name","postal_code","business_hours","status","manager_pending","deleted_at","created_at","updated_at","id") VALUES ('03df82f5-beb6-4d9c-aefd-c84845592ac0','11eb4619-4566-4a7f-a215-8051903ce4b3','',NULL,NULL,'卡丹萨乐器','','',0,0,'','','','','active',false,NULL,'2026-11-28 17:05:48.568','2026-11-28 17:05:48.568','d86b8ec5-7512-429c-b574-c1427f593430') RETURNING "id"
-2026/11/28 17:05:48 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:45481, clientID=test-ns, namespace=test-ns
-2026/11/28 17:05:48 [IAMClient] Obtained client credentials token, expires in 3600s
-2026/11/28 17:05:48 [IAMClient] Created organization with user token: org_id=57870fea-6d45-45b2-9e8a-e46c0a952870, admin_id=
-2026/11/28 17:05:48 [CreateSite] skip role template assignment: no admin (site=竞态网点-d566946a org=57870fea-6d45-45b2-9e8a-e46c0a952870)
+2026/11/28 18:25:47 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/site_name_unique_2455_test.go:395 [35;1mERROR: duplicate key value violates unique constraint "uq_sites_tenant_name" (SQLSTATE 23505)
+[0m[33m[2.212ms] [34;1m[rows:0][0m INSERT INTO "sites" ("tenant_id","org_id","organization_code","parent_id","manager_id","name","address","type","latitude","longitude","phone","contact_name","postal_code","business_hours","status","manager_pending","deleted_at","created_at","updated_at","id") VALUES ('cec06b9d-6d0a-436d-9ba9-99e864662026','a6d81805-1d99-4e3e-94f7-73acac3da4c1','',NULL,NULL,'卡丹萨乐器','','',0,0,'','','','','active',false,NULL,'2026-11-28 18:25:47.698','2026-11-28 18:25:47.698','0d23ee49-1516-4b7c-a2a8-c57b0b1c84a9') RETURNING "id"
+2026/11/28 18:25:47 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43121, clientID=test-ns, namespace=test-ns
+2026/11/28 18:25:47 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/11/28 18:25:47 [IAMClient] Created organization with user token: org_id=76a7b4e4-d36c-427b-998f-eeee53183f26, admin_id=
+2026/11/28 18:25:47 [CreateSite] skip role template assignment: no admin (site=竞态网点-971b2f98 org=76a7b4e4-d36c-427b-998f-eeee53183f26)
 
-2026/11/28 17:05:48 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/site.go:516 [35;1mERROR: duplicate key value violates unique constraint "uq_sites_tenant_name" (SQLSTATE 23505)
-[0m[33m[1.319ms] [34;1m[rows:0][0m INSERT INTO "sites" ("tenant_id","org_id","organization_code","parent_id","manager_id","name","address","type","latitude","longitude","phone","contact_name","postal_code","business_hours","status","manager_pending","deleted_at","created_at","updated_at") VALUES ('03df82f5-beb6-4d9c-aefd-c84845592ac0','57870fea-6d45-45b2-9e8a-e46c0a952870','',NULL,NULL,'竞态网点-d566946a','','',0,0,'','','','','active',false,NULL,'2026-11-28 17:05:48.572','2026-11-28 17:05:48.572') RETURNING "id"
+2026/11/28 18:25:47 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/site.go:516 [35;1mERROR: duplicate key value violates unique constraint "uq_sites_tenant_name" (SQLSTATE 23505)
+[0m[33m[2.963ms] [34;1m[rows:0][0m INSERT INTO "sites" ("tenant_id","org_id","organization_code","parent_id","manager_id","name","address","type","latitude","longitude","phone","contact_name","postal_code","business_hours","status","manager_pending","deleted_at","created_at","updated_at") VALUES ('cec06b9d-6d0a-436d-9ba9-99e864662026','76a7b4e4-d36c-427b-998f-eeee53183f26','',NULL,NULL,'竞态网点-971b2f98','','',0,0,'','','','','active',false,NULL,'2026-11-28 18:25:47.704','2026-11-28 18:25:47.704') RETURNING "id"
     site_name_unique_2455_test.go:418: CROSS_TENANT_HTTP=200
     site_name_unique_2455_test.go:419: CROSS_TENANT_STATUS=201
     site_name_unique_2455_test.go:420: SAME_TENANT_DUP_REJECTED=1
     site_name_unique_2455_test.go:421: RACE_MAPPED=409
     site_name_unique_2455_test.go:422: RACE_CODE=40900
-    site_name_unique_2455_test.go:423: CROSS_TENANT_SITE=dec3140d-38f2-4270-bf52-9f28ace0a5e5
---- PASS: TestCreateSite_CrossTenantSameNameAllowed_2455 (0.94s)
+    site_name_unique_2455_test.go:423: CROSS_TENANT_SITE=c5965944-d80a-45e9-ad4a-3955bab4c31b
+--- PASS: TestCreateSite_CrossTenantSameNameAllowed_2455 (0.92s)
 PASS
-ok  	tuneloop-backend/handlers	1.700s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795885548778 hold_ms=7961
+ok  	tuneloop-backend/handlers	1.656s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795890347895 hold_ms=7055
 CROSS_TENANT_HTTP=200
 CROSS_TENANT_STATUS=201
 SAME_TENANT_DUP_REJECTED=1
 RACE_MAPPED=409
 RACE_CODE=40900
-CROSS_TENANT_SITE=dec3140d-38f2-4270-bf52-9f28ace0a5e5
+CROSS_TENANT_SITE=c5965944-d80a-45e9-ad4a-3955bab4c31b

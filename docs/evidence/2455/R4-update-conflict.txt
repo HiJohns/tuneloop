@@ -1,27 +1,27 @@
-# build=1.0.f0cbd1c # commit=f0cbd1ca8d27ba4d04352d85bd911a799f88a3ab # dirty=false
-[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 at_ms=1795885548922 wait_ms=71
-[heavy-lock] acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 wait_ms=71
+# build=1.0.f66d3be # commit=f66d3beaf1856b885fc345b4aa5ff80b51187aa0 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 at_ms=1795890348034 wait_ms=67
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 wait_ms=67
 [WARNING] No .env file found in common paths
-2026/11/28 17:05:56 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
-2026/11/28 17:05:56 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
-2026/11/28 17:05:56 [DB] Connected to database 'tuneloop_test_local'
+2026/11/28 18:25:52 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/28 18:25:52 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/28 18:25:52 [DB] Connected to database 'tuneloop_test_local'
 === RUN   TestUpdateSite_DuplicateNameRejectedBeforeIAM_2455
-2026/11/28 17:05:57 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
-2026/11/28 17:05:57 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
-2026/11/28 17:05:57 [DB] Connected to database 'tuneloop_test_local'
+2026/11/28 18:25:52 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/28 18:25:52 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/28 18:25:52 [DB] Connected to database 'tuneloop_test_local'
 
-2026/11/28 17:05:57 [32m/tmp/opencode/tuneloop/wt-2455/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[546.259ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
-2026/11/28 17:05:57 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/28 18:25:53 [32m/tmp/opencode/tuneloop/wt-2455/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[611.927ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/11/28 18:25:53 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
     site_name_unique_2455_test.go:453: HTTP=409
     site_name_unique_2455_test.go:454: CODE=40900
     site_name_unique_2455_test.go:455: MSG_ZH=1
     site_name_unique_2455_test.go:456: IAM_CALLS=0
     site_name_unique_2455_test.go:457: DB_NAME=北京中转站
---- PASS: TestUpdateSite_DuplicateNameRejectedBeforeIAM_2455 (0.80s)
+--- PASS: TestUpdateSite_DuplicateNameRejectedBeforeIAM_2455 (0.88s)
 PASS
-ok  	tuneloop-backend/handlers	1.408s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795885558015 hold_ms=9093
+ok  	tuneloop-backend/handlers	1.618s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795890353808 hold_ms=5774
 HTTP=409
 CODE=40900
 MSG_ZH=1
