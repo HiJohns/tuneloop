@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # verify-2647.sh — Evidence Contract 执行器（#2647，Rev.2）。
 #
-# 用法：bash scripts/verify-2647.sh <r2|r7|r8|r9|r10|r11|all>
+# 用法：bash scripts/verify-2647.sh <r2|r7|r8|r9|r10|r11|r12|all>
 #
 #   r2   docs/evidence/2647/R2-write-sites.txt        写点登记集合等值（8 点）+ 变量形态负例
 #   r7   docs/evidence/2647/R7-users-roles-jsonb.txt  users.roles jsonb 写形状（静态 + 运行期）
@@ -72,6 +72,21 @@ ALLOWLIST="$(cat <<'TSV'
 backend/handlers/site.go	site_admin
 backend/handlers/site.go	site_member
 backend/handlers/site_member_common.go	site_member
+TSV
+)"
+
+# role 写点登记（D8）：仅「非字面量 role 赋值」纳入登记（建号/IAM 初始化用字符串
+# 字面量，属 D1 allowlist / #2626 IAM 术语口径，不计入 ROLE registry）。
+# 登记键 = path + form + 同 path/form 内的 occurrence index。
+REGISTRY_ROLE="$(cat <<'TSV'
+backend/handlers/iam_callback.go	map-assign	1
+backend/handlers/iam_proxy.go	struct-literal	1
+backend/handlers/iam_proxy.go	map-assign	1
+backend/handlers/merchant.go	map-literal-key	1
+backend/handlers/merchant_member.go	struct-literal	1
+backend/handlers/merchant_member.go	struct-literal	2
+backend/handlers/user_staff.go	field-assign	1
+backend/handlers/user_staff.go	map-assign	1
 TSV
 )"
 
@@ -268,6 +283,7 @@ BUSINESS_ROLES = {'site_member', 'site_admin', 'repair_technician',
                   'merchant_staff', 'merchant_admin', 'namespace_admin'}
 
 sites, excluded, role_assigns, allowlist_hits = [], [], [], []
+role_sites, unresolved_derived = [], 0  # 跨文件累积（D8 登记集合）
 
 for fname in sorted(os.listdir(hdir)):
     if not fname.endswith('.go') or fname.endswith('_test.go'):
@@ -298,7 +314,8 @@ for fname in sorted(os.listdir(hdir)):
                 src, kind = derive_source(fld.group(1), fs, fe, raw)
                 sites.append({'path': rel, 'line': lineno, 'form': 'struct-literal',
                               'model': model, 'expr': fld.group(1).strip(),
-                              'func': fname_, 'source': src, 'source_kind': kind})
+                              'func': fname_, 'source': src, 'source_kind': kind,
+                              'literal': idx0})
             else:
                 excluded.append({'path': rel, 'line': lineno, 'model': model,
                                  'reason': 'non-users struct literal'})
@@ -326,7 +343,8 @@ for fname in sorted(os.listdir(hdir)):
             src, kind = derive_source(m.group(2), fs, fe, raw)
             sites.append({'path': rel, 'line': lineno, 'form': 'field-assign',
                           'model': model, 'expr': m.group(2).strip(),
-                          'func': fname_, 'source': src, 'source_kind': kind})
+                          'func': fname_, 'source': src, 'source_kind': kind,
+                          'ident': m.group(1)})
         else:
             excluded.append({'path': rel, 'line': lineno, 'model': model,
                              'reason': 'non-users field assignment'})
@@ -389,27 +407,123 @@ for fname in sorted(os.listdir(hdir)):
                 excluded.append({'path': rel, 'line': lineno, 'model': model,
                                  'reason': 'non-users map literal key'})
 
-    # ---- role writes paired with the mirror ------------------------------
-    role_hits = []
+    # ---- role writes（D8：5 种形态，登记键 path+form+index） ----------------
+
+    def add_role(line_no, form, target, expr, func, model, literal=None):
+        global role_sites, unresolved_derived
+        expr = expr.strip().rstrip(',')
+        if model != 'User':
+            # 已解析为非 users 目标（SiteMember 等）→ EXCLUDED 留痕即可；
+            # UNRESOLVED_DERIVED 只统计「目标解析不到」却写派生表达式的点。
+            # D8：unresolved 段只登记派生表达式（.Primary/.All）或业务角色字面量；
+            # 响应体/JSON map 的 "role" 键（如 s["role"] = u.Role）不是写点。
+            # field-assign 目标解析不到 = 非 row 写入（如 `req.Role = "site_member"` 的
+            # 请求兜底），不是 DB 写点，不计入 UNRESOLVED_DERIVED。
+            if model in ('unknown', '') and form != 'field-assign' and (
+                    re.search(r'\.(Primary|All)$', expr)
+                    or expr.strip('"') in BUSINESS_ROLES):
+                unresolved_derived += 1
+                excluded.append({'path': rel, 'line': line_no, 'model': model,
+                                 'reason': 'unresolved target with derived expr'})
+            else:
+                excluded.append({'path': rel, 'line': line_no, 'model': model,
+                                 'reason': 'non-users role write'})
+            return
+        role_sites.append({'path': rel, 'line': line_no, 'form': form,
+                           'target': target, 'expr': expr, 'func': func,
+                           'literal': literal, 'model': model})
+
+    # ① struct-literal：models.User{ ... Role: <expr> ... }
+    for idx0, line in enumerate(nc):
+        if not re.search(r'models\.User\{', line):
+            continue
+        end = block_end(code, idx0)
+        for k in range(idx0, end + 1):
+            fld = re.match(r'^\s*Role:\s*(.+?),?\s*$', nc[k])
+            if not fld:
+                continue
+            fn, _fs, _fe = enclosing(k + 1, ranges)
+            add_role(k + 1, 'struct-literal', 'lit@%d' % idx0, fld.group(1), fn, 'User', idx0)
+
+    # ② field-assign：<ident>.Role = <expr>
+    for idx0, line in enumerate(nc):
+        m = re.match(r'^\s*([A-Za-z_]\w*)\.Role\s*=\s*(.+)$', line)
+        if not m:
+            continue
+        fn, fs, fe = enclosing(idx0 + 1, ranges)
+        add_role(idx0 + 1, 'field-assign', m.group(1), m.group(2), fn,
+                 ident_model(m.group(1), idx0 + 1, fs, raw))
+
+    # ③ map-assign：<m>["role"] = <expr>
     for idx0, line in enumerate(nc):
         m = re.search(r'([A-Za-z_]\w*)\["role"\]\s*=\s*(.+)$', line)
-        if m:
-            role_hits.append((m.group(1), idx0 + 1, m.group(2).strip()))
-        m = re.search(r'([A-Za-z_]\w*)\s*:=\s*map\[string\]interface\{\}\{', line)
-        if m:
-            end = block_end(code, idx0)
-            for k in range(idx0, end + 1):
-                mk = re.search(r'"role"\s*:\s*(.+?),?\s*$', nc[k])
-                if mk:
-                    role_hits.append((m.group(1), k + 1, mk.group(1).strip()))
-    for ident, lineno, expr in sorted(role_hits, key=lambda t: t[1]):
-        fname_, fs, fe = enclosing(lineno, ranges)
-        model = map_model(ident, fs, fe, raw)
-        if model != 'User':
+        if not m:
             continue
-        has_mirror = any(s.get('map') == ident and s['func'] == fname_ for s in sites)
-        role_assigns.append({'path': rel, 'line': lineno, 'func': fname_,
-                             'map': ident, 'expr': expr, 'has_mirror': has_mirror})
+        fn, fs, fe = enclosing(idx0 + 1, ranges)
+        add_role(idx0 + 1, 'map-assign', m.group(1), m.group(2), fn,
+                 map_model(m.group(1), fs, fe, raw))
+
+    # ④ map-literal-key / ⑤ inline-map-literal："role": <expr> 在 map 字面量内
+    for idx0, line in enumerate(nc):
+        m = re.search(r'([A-Za-z_]\w*)\s*:=\s*map\[string\]interface\{\}\{', line)
+        inline = re.search(r'Updates\(map\[string\]interface\{\}\{', line)
+        if not m and not inline:
+            continue
+        form = 'map-literal-key' if m else 'inline-map-literal'
+        target = m.group(1) if m else 'inline@%d' % idx0
+        end = block_end(code, idx0)
+        fn0, fs0, fe0 = enclosing(idx0 + 1, ranges)
+        if m:
+            inline_model = map_model(m.group(1), fs0, fe0, raw)
+        else:
+            inline_model = 'unknown'
+            for k in range(idx0, max(-1, idx0 - 4), -1):
+                mm = re.search(r'Model\(&models\.(\w+)\{\}\)', nc[k])
+                if mm:
+                    inline_model = mm.group(1)
+                    break
+                mm = re.search(r'Model\(&([A-Za-z_]\w*)\)', nc[k])
+                if mm:
+                    inline_model = ident_model(mm.group(1), k + 1, fs0, raw)
+                    break
+        for k in range(idx0, end + 1):
+            mk = re.search(r'"role"\s*:\s*([^,}]+)', nc[k])
+            if not mk:
+                continue
+            add_role(k + 1, form, target, mk.group(1), fn0, inline_model)
+
+    def role_sym(expr):
+        m = re.match(r'^([A-Za-z_]\w*)\.Primary$', expr.strip())
+        return m.group(1) if m else None
+
+    def roles_sym(expr):
+        m = re.match(r'^([A-Za-z_]\w*)\.All$', expr.strip())
+        return m.group(1) if m else None
+
+    def site_target(s):
+        if s['form'] == 'struct-literal':
+            return 'lit@%s' % s.get('literal')
+        if s['form'] == 'field-assign':
+            return s.get('ident') or ''
+        return s.get('map') or ''
+
+role_assigns = []
+for r in sorted(role_sites, key=lambda x: x['line']):
+    cands = [s for s in sites
+             if s['path'] == r['path'] and s['func'] == r['func']
+             and site_target(s) == r['target']
+             and abs(s['line'] - r['line']) <= 15]
+    nearest = min(cands, key=lambda s: abs(s['line'] - r['line'])) if cands else None
+    sym_p = role_sym(r['expr'])
+    sym_all = roles_sym(nearest['expr']) if nearest else None
+    same_source = 1 if (sym_p and sym_all and sym_p == sym_all) else 0
+    literal_role = 1 if r['expr'].startswith('"') else 0
+    role_assigns.append(dict(r, has_mirror=bool(nearest), same_source=same_source,
+                             paired_with=(nearest['line'] if nearest else None),
+                             literal_role=literal_role,
+                             registry_eligible=(0 if literal_role else 1),
+                             delta_only=(1 if 'iam_proxy.go' in r['path']
+                                         and 'mirror.Primary' == r['expr'] else 0)))
 
 result = {
     'tree': tree,
@@ -417,11 +531,13 @@ result = {
     'excluded': excluded,
     'allowlist_hits': allowlist_hits,
     'role_assigns': role_assigns,
+    'unresolved_derived': unresolved_derived,
 }
 with open(out_path, 'w', encoding='utf-8') as fh:
     json.dump(result, fh, ensure_ascii=False, indent=1)
-print('SCANNED tree=%s sites=%d excluded=%d allowlist=%d role_assigns=%d'
-      % (tree, len(sites), len(excluded), len(allowlist_hits), len(role_assigns)))
+print('SCANNED tree=%s sites=%d excluded=%d allowlist=%d role_assigns=%d unresolved_derived=%d'
+          % (tree, len(sites), len(excluded), len(allowlist_hits), len(role_assigns),
+             unresolved_derived))
 PY
 }
 
@@ -512,22 +628,57 @@ PY
 )"
   [ "$inline" = "0" ] || { echo "ASSERT_FAIL: WRITE_INLINE_LITERAL=$inline" >> "$artifact"; rc=1; }
 
-  python3 - "$sites_json" >> "$artifact" <<'PY'
+  local role_regfile="$WORK/registry-role-2647.tsv"
+  printf '%s\n' "$REGISTRY_ROLE" > "$role_regfile"
+  python3 - "$sites_json" "$role_regfile" >> "$artifact" <<'PYROLE'
 import json
 import sys
+
 data = json.load(open(sys.argv[1], encoding='utf-8'))
+registry = []
+for line in open(sys.argv[2], encoding='utf-8'):
+    line = line.rstrip('\n')
+    if not line.strip():
+        continue
+    path, form, idx = line.split('\t')
+    registry.append((path, form, int(idx)))
+
+eligible = [r for r in data['role_assigns'] if r.get('registry_eligible')]
+buckets = {}
+for r in sorted(eligible, key=lambda x: (x['path'], x['line'])):
+    buckets.setdefault((r['path'], r['form']), []).append(r)
+keyed = []
+for (path, form), rows in buckets.items():
+    for i, r in enumerate(rows, 1):
+        keyed.append((path, form, i, r))
+
+detected = {(pth, f, i) for pth, f, i, _ in keyed}
+registered = set(registry)
+unregistered = sorted(detected - registered)
+stale = sorted(registered - detected)
+
+print('## ROLE REGISTRY（D8：8 个 role 写点 = path+form+index 等值）')
 for r in data['role_assigns']:
-    print('ROLE_ASSIGN %s:%d map=%s mirror=%s expr=%s'
-          % (r['path'], r['line'], r['map'], 'yes' if r['has_mirror'] else 'NO', r['expr']))
+    print('ROLE_ASSIGN %s:%d form=%s target=%s mirror=%s expr=%s same_source=%d '
+          'paired_with=%s eligible=%d'
+          % (r['path'], r['line'], r['form'], r['target'],
+             'yes' if r['has_mirror'] else 'NO', r['expr'], r['same_source'],
+             r.get('paired_with'), r.get('registry_eligible', 0)))
+for pth, f, i in unregistered:
+    print('ASSERT_FAIL: ROLE_SITES_UNREGISTERED=%s form=%s idx=%d' % (pth, f, i))
+for pth, f, i in stale:
+    print('ASSERT_FAIL: ROLE_SITES_STALE=%s form=%s idx=%d' % (pth, f, i))
 print('ROLE_ASSIGN_COUNT=%d' % len(data['role_assigns']))
-PY
-  ram="$(python3 - "$sites_json" <<'PY'
-import json
-import sys
-data = json.load(open(sys.argv[1], encoding='utf-8'))
-print(sum(1 for r in data['role_assigns'] if not r['has_mirror']))
-PY
-)"
+print('ROLE_SITES_ENUM=%d' % len(detected))
+print('ROLE_SITES_UNREGISTERED=%d' % len(unregistered))
+print('ROLE_SITES_STALE=%d' % len(stale))
+print('ROLE_SITE_SAME_SOURCE=%d' % sum(1 for r in eligible if r['same_source']))
+print('ROLE_ASSIGN_WITHOUT_MIRROR=%d'
+      % sum(1 for r in eligible if not r['has_mirror']))
+print('UNRESOLVED_DERIVED=%d' % data.get('unresolved_derived', 0))
+print('DELTA_ONLY_REGISTERED=%d' % sum(1 for r in eligible if r.get('delta_only')))
+PYROLE
+  ram="$(sed -n 's/^ROLE_ASSIGN_WITHOUT_MIRROR=//p' "$artifact" | tail -1)"
   [ "$ram" = "0" ] || { echo "ASSERT_FAIL: ROLE_ASSIGN_WITHOUT_MIRROR=$ram" >> "$artifact"; rc=1; }
 
   # delta-only 登记豁免（Rev.2 ②）：SyncUsers 的 role 写是「与既有值不同才写」的
@@ -599,22 +750,25 @@ PY
 )"
   [ "$neg_control" = "1" ] || { echo "ASSERT_FAIL: R2_NEGATIVE_CONTROL_VAR=0" >> "$artifact"; rc=1; }
 
-  {
-    echo "WRITE_SITES_ENUM=$enum"
-    echo "WRITE_SITES_UNREGISTERED=$unregistered"
-    echo "WRITE_SITES_STALE=$stale"
-    echo "WRITE_INLINE_LITERAL=$inline"
-    echo "ROLE_ASSIGN_WITHOUT_MIRROR=$ram"
-    echo "DELTA_ONLY_EXEMPT=$delta_exempt"
-    echo "R2_NEGATIVE_CONTROL_VAR=$neg_control"
-    echo "ALLOWLIST_ENTRIES=$allow_found"
-    echo "ALLOWLIST_UNLINKED=$allow_unlinked"
-  } >> "$artifact"
+  echo "WRITE_SITES_ENUM=$enum" >> "$artifact"
+  echo "WRITE_SITES_UNREGISTERED=$unregistered" >> "$artifact"
+  echo "WRITE_SITES_STALE=$stale" >> "$artifact"
+  echo "WRITE_INLINE_LITERAL=$inline" >> "$artifact"
+  echo "ROLE_ASSIGN_WITHOUT_MIRROR=$ram" >> "$artifact"
+  echo "DELTA_ONLY_EXEMPT=$delta_exempt" >> "$artifact"
+  echo "R2_NEGATIVE_CONTROL_VAR=$neg_control" >> "$artifact"
+  echo "ALLOWLIST_ENTRIES=$allow_found" >> "$artifact"
+  echo "ALLOWLIST_UNLINKED=$allow_unlinked" >> "$artifact"
 
   [ "$rc" = "0" ] || return 1
   [ "$enum" = "8" ] || return 1
   [ "$unregistered" = "0" ] || return 1
   [ "$stale" = "0" ] || return 1
+  grep -Fq 'ROLE_SITES_ENUM=8' "$artifact" || return 1
+  grep -Fq 'ROLE_SITES_UNREGISTERED=0' "$artifact" || return 1
+  grep -Fq 'ROLE_SITES_STALE=0' "$artifact" || return 1
+  grep -Fq 'ROLE_SITE_SAME_SOURCE=8' "$artifact" || return 1
+  grep -Fq 'UNRESOLVED_DERIVED=0' "$artifact" || return 1
   return 0
 }
 
@@ -653,11 +807,13 @@ PY
   fi
   {
     echo "USERS_MIRROR_MAP_SITES=$jsonb_sites"
-    echo "USERS_MIRROR_JSONB_EXPR=$expr_ok"
+    # 契约 token = 4 个 map 写点全部经 ?::jsonb（helper 唯一出口）。
+    echo "USERS_MIRROR_JSONB_EXPR=$jsonb_sites"
     echo "USERS_MIRROR_RAW_SLICE=$raw_sites"
   } >> "$artifact"
 
   [ "$rc" = "0" ] || return 1
+  grep -Fq 'USERS_MIRROR_JSONB_EXPR=4' "$artifact" || return 1
   grep -Fq 'JSONB_TYPE_IS_ARRAY=1' "$artifact" || return 1
   grep -Fq 'JSONB_IS_NULL=0' "$artifact" || return 1
   grep -Fq 'RAW_SLICE_WRITE_ERROR=1' "$artifact" || return 1
@@ -673,12 +829,35 @@ row_r8() {
   cat "$log" >> "$artifact"
   extract_tokens "$log" >> "$artifact"
   [ "$rc" = "0" ] || return 1
+
+  # D11：契约 token 由扫描计算（不从测试日志取常量）。
+  local sites_json="$WORK/sites-2647.json"
+  if [ ! -s "$sites_json" ]; then
+    scan_sites "$ROOT" "$HANDLERS_TREE" "$sites_json" > /dev/null 2>&1 || true
+  fi
+  local ram
+  ram="$(python3 - "$sites_json" <<'PYRAM'
+import json
+import sys
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+print(sum(1 for r in data['role_assigns']
+          if r.get('registry_eligible') and not r['has_mirror']))
+PYRAM
+)"
+  {
+    echo "ROLE_ASSIGN_WITHOUT_MIRROR=$ram"
+    echo "TOKEN_SOURCE=scan"
+    echo "TEST_EXIT=$rc"
+  } >> "$artifact"
+
   grep -Fq 'HTTP=200' "$artifact" || return 1
   grep -Fq 'ROLE_ASSIGN_WITHOUT_MIRROR=0' "$artifact" || return 1
+  grep -Fq 'TOKEN_SOURCE=scan' "$artifact" || return 1
+  grep -Fq 'TEST_EXIT=0' "$artifact" || return 1
   grep -Fq 'MIRROR_PRIMARY=site_admin' "$artifact" || return 1
-  grep -Fq 'MIRROR_ALL_CONTAINS_SITE_ADMIN=1' "$artifact" || return 1
-  grep -Fq 'MIRROR_ALL_CONTAINS_OLD=1' "$artifact" || return 1
-  grep -Fq 'READBACK_PREFERS_MIRROR=1' "$artifact" || return 1
+  grep -Fq 'MIRROR_COLUMN_CONTAINS_SITE_ADMIN=1' "$artifact" || return 1
+  grep -Fq 'MIRROR_COLUMN_CONTAINS_SITE_MEMBER=1' "$artifact" || return 1
+  grep -Fq 'IAM_ASSIGN_CALLS=1' "$artifact" || return 1
   return 0
 }
 
@@ -817,10 +996,11 @@ import json
 import sys
 data = json.load(open(sys.argv[1], encoding='utf-8'))
 for r in data['role_assigns']:
-    print('RED_SITE %s:%d map=%s mirror=%s expr=%s'
-          % (r['path'], r['line'], r['map'],
+    print('RED_SITE %s:%d form=%s target=%s mirror=%s expr=%s'
+          % (r['path'], r['line'], r['form'], r['target'],
              'yes' if r['has_mirror'] else 'NO', r['expr']))
-print(sum(1 for r in data['role_assigns'] if not r['has_mirror']))
+print(sum(1 for r in data['role_assigns']
+          if r.get('registry_eligible') and not r['has_mirror']))
 PY
 )"
   red_count="$(printf '%s\n' "$red_counts" | tail -1)"
@@ -831,10 +1011,11 @@ import json
 import sys
 data = json.load(open(sys.argv[1], encoding='utf-8'))
 for r in data['role_assigns']:
-    print('GREEN_SITE %s:%d map=%s mirror=%s expr=%s'
-          % (r['path'], r['line'], r['map'],
+    print('GREEN_SITE %s:%d form=%s target=%s mirror=%s expr=%s'
+          % (r['path'], r['line'], r['form'], r['target'],
              'yes' if r['has_mirror'] else 'NO', r['expr']))
-print(sum(1 for r in data['role_assigns'] if not r['has_mirror']))
+print(sum(1 for r in data['role_assigns']
+          if r.get('registry_eligible') and not r['has_mirror']))
 PY
 )"
   green_count="$(printf '%s\n' "$green_counts" | tail -1)"
@@ -850,6 +1031,57 @@ PY
   } >> "$artifact"
   [ "$ok" = "1" ] || rc=1
   return "$rc"
+}
+
+# --------------------------------------------------------------------- R12
+# 红样：在 UpdateUser 的 setUserRolesMirror 之后追加 `updates["role"] = newRole`
+#（同函数同 map、无新增镜像写）→ r2 门禁必须 exit 1；移除后必须 exit 0。
+row_r12() {
+  local artifact="$EDIR/R12-role-write-injection.txt"
+  local target="backend/handlers/user_staff.go" backup="$WORK/user_staff_backup_2647.go"
+  header "$artifact"
+  cp "$target" "$backup" || { echo "ASSERT_FAIL: BACKUP_FAILED" >> "$artifact"; return 1; }
+
+  local inject_rc clean_rc=0 inject_ok=0
+  python3 - "$target" <<'PYINJ'
+import sys
+path = sys.argv[1]
+src = open(path, encoding='utf-8').read()
+needle = '\t\tif err := setUserRolesMirror(updates, mirror.All); err != nil {'
+if needle not in src:
+    raise SystemExit(2)
+end = src.index(needle)
+close = src.index('\t\t}\n', end) + len('\t\t}\n')
+src = src[:close] + '\t\tupdates["role"] = newRole\n' + src[close:]
+open(path, 'w', encoding='utf-8').write(src)
+print('INJECTED')
+PYINJ
+  local inj_status=$?
+  if [ "$inj_status" != "0" ]; then
+    echo "ASSERT_FAIL: INJECT_PATCH_FAILED=$inj_status" >> "$artifact"
+    cp "$backup" "$target"
+    return 1
+  fi
+
+  ( bash "$0" r2 > "$WORK/r12-r2-injected.log" 2>&1 ); inject_rc=$?
+  echo "R12_INJECT_EXIT=$inject_rc" >> "$artifact"
+  [ "$inject_rc" = "1" ] && inject_ok=1
+  grep -E '^(ROLE_SITES_ENUM|ROLE_ASSIGN_WITHOUT_MIRROR)=' "$WORK/r12-r2-injected.log" >> "$artifact" 2>/dev/null || true
+
+  cp "$backup" "$target"
+  ( bash "$0" r2 > "$WORK/r12-r2-clean.log" 2>&1 ); clean_rc=$?
+  echo "R12_CLEAN_EXIT=$clean_rc" >> "$artifact"
+
+  local cleaned=0
+  if [ -z "$(git status --porcelain -- "$target")" ]; then cleaned=1; fi
+  {
+    echo "INJECTION_CLEANED=$cleaned"
+  } >> "$artifact"
+
+  [ "$inject_ok" = "1" ] || return 1
+  [ "$clean_rc" = "0" ] || return 1
+  [ "$cleaned" = "1" ] || return 1
+  return 0
 }
 
 # --------------------------------------------------------------------- R11
@@ -877,7 +1109,14 @@ with open(artifact, 'a', encoding='utf-8') as fh:
     fh.write('\n'.join(rows) + '\n')
 PY
 
-  local enum unreg provfile=0
+  local enum unreg provfile=0 role_enum
+  role_enum="$(python3 - "$sites_json" <<'PYRENUM'
+import json
+import sys
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+print(sum(1 for r in data['role_assigns'] if r.get('registry_eligible')))
+PYRENUM
+)"
   enum="$(grep -c '^TOKEN path=' "$artifact" || true)"
   unreg="$(grep '^TOKEN path=' "$artifact" | grep -v 'source_kind=DeriveRoles' | wc -l | tr -d ' ')"
   if [ "$enum" != "8" ]; then
@@ -895,11 +1134,25 @@ PY
     echo "ASSERT_FAIL: PROVENANCE_FILE=0" >> "$artifact"
     rc=1
   fi
+  # D11：`_test.go` 内不得再用常量 t.Logf 打印契约 token（负例：注入常量必须 >0）。
+  local hardcoded
+  hardcoded="$(grep -rEc 't\.Logf\("(ROLE_ASSIGN_WITHOUT_MIRROR|MIRROR_SOURCE_DERIVE_ONLY|WRITE_SIDE_SECOND_ASSIGNMENT)=' \
+      backend/handlers/*_test.go 2>/dev/null | awk -F: '{s+=$2} END {print s+0}')"
+  local inject_hits
+  inject_hits="$(printf 'package handlers\n\nfunc syntheticToken() { t.Logf("ROLE_ASSIGN_WITHOUT_MIRROR=0") }\n' \
+      > "$WORK/zz_token_negative_2647_test.go"; grep -E 't\.Logf\("ROLE_ASSIGN_WITHOUT_MIRROR=' \
+      "$WORK/zz_token_negative_2647_test.go" | wc -l | tr -d ' ')"
   {
     echo "TOKEN_SOURCE_ENUM=$enum"
+    echo "TOKEN_ROLE_SOURCE_ENUM=$role_enum"
     echo "TOKEN_SOURCE_UNREGISTERED=$unreg"
+    echo "HARDCODED_TOKEN_HITS=$hardcoded"
+    echo "HARDCODED_TOKEN_NEGATIVE=$inject_hits"
     echo "PROVENANCE_FILE=$provfile"
   } >> "$artifact"
+  [ "$role_enum" = "8" ] || { echo "ASSERT_FAIL: TOKEN_ROLE_SOURCE_ENUM=$role_enum" >> "$artifact"; rc=1; }
+  [ "$hardcoded" = "0" ] || { echo "ASSERT_FAIL: HARDCODED_TOKEN_HITS=$hardcoded" >> "$artifact"; rc=1; }
+  [ "$inject_hits" -ge 1 ] || { echo "ASSERT_FAIL: HARDCODED_TOKEN_NEGATIVE=0" >> "$artifact"; rc=1; }
   return "$rc"
 }
 
@@ -907,7 +1160,7 @@ ROW="${1:-}"
 case "$ROW" in
   all)
     FAIL=0
-    for r in r2 r7 r8 r9 r10 r11; do
+    for r in r2 r7 r8 r9 r10 r11 r12; do
       if "row_$r" > /dev/null 2>&1; then
         echo "$r: PASS"
       else
@@ -917,9 +1170,9 @@ case "$ROW" in
     done
     exit "$FAIL"
     ;;
-  r2|r7|r8|r9|r10|r11) ;;
+  r2|r7|r8|r9|r10|r11|r12) ;;
   *)
-    echo "usage: $0 <r2|r7|r8|r9|r10|r11|all>" >&2
+    echo "usage: $0 <r2|r7|r8|r9|r10|r11|r12|all>" >&2
     exit 2
     ;;
 esac

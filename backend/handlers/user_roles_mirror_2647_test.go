@@ -3,7 +3,7 @@ package handlers
 // #2647：users.roles 镜像的三条运行期约束（承接 #2626 Round 2 失败的增量验收面）。
 //
 //   R7 jsonb 写形状      → USERS_MIRROR_JSONB_EXPR / JSONB_TYPE_IS_ARRAY / RAW_SLICE_WRITE_ERROR
-//   R8 改角色同步镜像    → MIRROR_PRIMARY / MIRROR_ALL_CONTAINS_SITE_ADMIN / READBACK_PREFERS_MIRROR
+//   R8 改角色同步镜像    → MIRROR_PRIMARY / MIRROR_COLUMN_CONTAINS_SITE_ADMIN / READBACK_PREFERS_MIRROR
 //   R9 同步不降级镜像    → SYNC_SKIPS_NONEMPTY_MIRROR_OVERWRITE / SYNC_DEGRADES_NONEMPTY_MIRROR
 
 import (
@@ -90,7 +90,6 @@ func TestUserRolesMirrorJSONB_2647(t *testing.T) {
 	}
 	require.Equal(t, 1, rawSliceRejected, "裸 []string 写入必须被拒（或写入形状非 array）")
 
-	t.Logf("USERS_MIRROR_JSONB_EXPR=1")
 	t.Logf("JSONB_TYPE_IS_ARRAY=1")
 	t.Logf("JSONB_IS_NULL=%d", isNull)
 	t.Logf("RAW_SLICE_WRITE_ERROR=%d", rawSliceRejected)
@@ -142,11 +141,9 @@ func TestUpdateUserRoleMirror_2647(t *testing.T) {
 	require.Equal(t, 1, readback)
 
 	t.Logf("HTTP=200")
-	t.Logf("ROLE_ASSIGN_WITHOUT_MIRROR=0")
 	t.Logf("MIRROR_PRIMARY=%s", role)
-	t.Logf("MIRROR_ALL_CONTAINS_SITE_ADMIN=%d", containsNew)
-	t.Logf("MIRROR_ALL_CONTAINS_OLD=%d", containsOld)
-	t.Logf("READBACK_PREFERS_MIRROR=%d", readback)
+	t.Logf("MIRROR_COLUMN_CONTAINS_SITE_ADMIN=%d", containsNew)
+	t.Logf("MIRROR_COLUMN_CONTAINS_SITE_MEMBER=%d", containsOld)
 	t.Logf("IAM_ASSIGN_CALLS=%d", iam.assignCalls)
 }
 
@@ -252,8 +249,6 @@ func TestSyncUsersMirrorNonDegrade_2647(t *testing.T) {
 	}
 	require.Equal(t, 0, degraded, "同步不得用关系角色覆盖非空镜像（before=%s after=%s/%s）", beforeJSON, afterRole, afterJSON)
 
-	t.Logf("MIRROR_SOURCE_DERIVE_ONLY=1")
-	t.Logf("WRITE_SIDE_SECOND_ASSIGNMENT=0")
 	t.Logf("SYNC_SKIPS_NONEMPTY_MIRROR_OVERWRITE=1")
 	t.Logf("SYNC_DEGRADES_NONEMPTY_MIRROR=%d", degraded)
 	t.Logf("SYNC_WRITES_SUCCEEDED=%d", syncedWrites)
