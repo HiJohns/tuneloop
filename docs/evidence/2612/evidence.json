@@ -6,7 +6,7 @@
   "dirty": false,
   "plan_sha256": "b7bbe1494870f3f2f813b18ddfb09c98eef9c2dee2a1cf2bd9eaea3dced353b9",
   "environment": "worktree /home/coder/worktrees/tuneloop/wt-2612 (branch issue-2612, base origin/issue-2609); PRE_REF=2aa3fb31783a2dead393354ad55b7d5747397ae5, FIX_REF=cb48b91f2; PC static scanners + vite build; Node 20; host heavy-lock via heavy-run.sh",
-  "tooling_commit": "46d09c250cd0d1007b3ddaf2e3875e7c512120b1",
+  "tooling_commit": "96fae612c27a6b8a7160339a3c64c82c991123b9",
   "rows": [
     {
       "id": "R1",
@@ -120,5 +120,8 @@
       "negative_result": "补文案表仍用 file:line 字面量键（FALLBACK_LITERAL_PATH>0）、或模式表未命中导致缺兜底（FALLBACK_MISSING>0）→ R8 FAIL",
       "pass": true
     }
-  ]
+  ],
+  "gate": {
+    "plan_sha256": "b7bbe1494870f3f2f813b18ddfb09c98eef9c2dee2a1cf2bd9eaea3dced353b9"
+  }
 }

@@ -1,5 +1,5 @@
-# build=1.0.cb48b91f2 # commit=cb48b91f212f3de92d8a6d8d894cc524ce4fe675 # dirty=false
-# tree=cb48b91f212f3de92d8a6d8d894cc524ce4fe675
+# build=1.0.cb48b91f2 # commit=cb48b91f212f3de92d8a6d8d894cc524ce4fe675 # dirty=true
+# tree=96fae612c27a6b8a7160339a3c64c82c991123b9
 # pre_ref=2aa3fb31783a2dead393354ad55b7d5747397ae5
 BUILD_CMD=cd frontend-pc && npm run build (via heavy-run.sh)
 PC_BUILD=0
@@ -7,21 +7,21 @@ PC_BUILD=0
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 25.34s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795899753109 hold_ms=27182
+✓ built in 30.63s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795905440836 hold_ms=32779
 LINT_CMD=cd frontend-pc && npx eslint <changed files>
 LINT_EXIT=0
-  29:6   warning  React Hook useEffect has a missing dependency: 'loadConfig'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
-  41:11  warning  'applyConfig' was used before it was defined                                                                   no-use-before-define
-  43:11  warning  'applyConfig' was used before it was defined                                                                   no-use-before-define
 
-/home/coder/worktrees/tuneloop/wt-2612/frontend-pc/src/pages/admin/property/List.jsx
+/tmp/opencode/tuneloop/wt-2612/frontend-pc/src/pages/admin/property/List.jsx
   27:5  warning  'fetchProperties' was used before it was defined  no-use-before-define
 
-/home/coder/worktrees/tuneloop/wt-2612/frontend-pc/src/pages/admin/warnings/SmtpSettings.jsx
+/tmp/opencode/tuneloop/wt-2612/frontend-pc/src/pages/admin/warnings/SmtpSettings.jsx
   38:38  warning  React Hook useEffect has a missing dependency: 'fetchConfig'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
 
-✖ 101 problems (0 errors, 101 warnings)
+/tmp/opencode/tuneloop/wt-2612/frontend-pc/src/utils/staffForm.test.js
+  0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
+
+✖ 102 problems (0 errors, 102 warnings)
 
 BUILD_LINT_OK=1
 RESULT: PASS (r5)

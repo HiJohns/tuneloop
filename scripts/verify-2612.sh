@@ -137,7 +137,7 @@ case "$MODE" in
   r4)
     NAME="R4-residual-scan.txt"
     TMPD="$REPO/tmp/verify-2612-r4"; mkdir -p "$TMPD"
-    DIFF_FILES="$(git diff --name-only "$BASE_REF"..HEAD -- "$SRC" | sed '/^$/d' | sort -u)"
+    DIFF_FILES="$(git diff --name-only "$PRE_REF".."$FIX_SHA" -- "$SRC" | sed '/^$/d' | sort -u)"
     printf '%s\n' "$DIFF_FILES" > "$TMPD/diff.list"
     bash "$SCANNER" --table --base "$BASE_REF" | sed -n 's/^FILES=//p' | tr ' ' '\n' | sed '/^$/d' | sort -u > "$TMPD/catch.list"
     bash "$SCANNER" --state-table --base "$BASE_REF" | sed -n 's/^PRE_STATE_FILES_LIST=//p' | tr ' ' '\n' | sed '/^$/d' | sort -u > "$TMPD/state.list"
@@ -306,7 +306,7 @@ case "$MODE" in
   gate)
     NAME=""
     TMPD="$REPO/tmp/verify-2612-gate"; mkdir -p "$TMPD"
-    git diff --name-only "$BASE_REF"..HEAD -- "$SRC" | sed '/^$/d' | sort -u > "$TMPD/diff.list"
+    git diff --name-only "$PRE_REF".."$FIX_SHA" -- "$SRC" | sed '/^$/d' | sort -u > "$TMPD/diff.list"
     bash "$SCANNER" --table --base "$BASE_REF" | sed -n 's/^FILES=//p' | tr ' ' '\n' | sed '/^$/d' | sort -u > "$TMPD/catch.list"
     bash "$SCANNER" --state-table --base "$BASE_REF" | sed -n 's/^PRE_STATE_FILES_LIST=//p' | tr ' ' '\n' | sed '/^$/d' | sort -u > "$TMPD/state.list"
     cat "$TMPD/catch.list" "$TMPD/state.list" | sort -u > "$TMPD/union.list"
