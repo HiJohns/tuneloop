@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # #2612 证据生成器 — PC 端 117 处 catch 直出 e.message 收敛到 userFacingErrorMessage。
 #
-# 用法：bash scripts/verify-2612.sh <r1..r6|gate>
+# 用法：bash scripts/verify-2612.sh <r1..r6|r1b|r8|gate>
 #   r1  docs/evidence/2612/R1-triage-table.txt   判定表（tier/reachable/fallback 全覆盖）
 #   r2  docs/evidence/2612/R2-batch-b1b2.txt      B1+B2 批（52 行 / 10 文件）
 #   r3  docs/evidence/2612/R3-batch-b3b4.txt      B3+B4 批（65 行 / 27 文件）
 #   r4  docs/evidence/2612/R4-residual-scan.txt   全仓残留 + 改动文件集一致性
 #   r5  docs/evidence/2612/R5-build-lint.txt      PC 构建 + ESLint
 #   r6  docs/evidence/2612/R6-state-family.txt    state→UI 第二族（S1–S3，7 处 / 7 文件）
+#   r1b docs/evidence/2612/R7-tier-sum.txt        tier 六项真实求和（Rev.4 ⑥a / R7）
+#   r8  docs/evidence/2612/R8-fallback-regex.txt  补文案表按模式正则匹配（Rev.4 ⑥b / R8）
 #   gate                                          定向回归（r1+r2+r3+r4+r6 断言，供 pre-ready P4）
 #
 # 产物首行 provenance：`# build=1.0.<fix短码> # commit=<sha> # dirty=<bool>`，次行 `# tree=<HEAD sha>`。
@@ -16,9 +18,9 @@ set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|gate) ;;
+  r1|r1b|r2|r3|r4|r5|r6|r8|gate) ;;
   *)
-    echo "usage: $0 <r1..r6|gate>" >&2
+    echo "usage: $0 <r1..r6|r1b|r8|gate>" >&2
     exit 2
     ;;
 esac
@@ -152,6 +154,22 @@ case "$MODE" in
     GIT_DIFF_FILES="$(wc -l < "$TMPD/diff.list" | tr -d ' ')"
     FILES_MATCH=0
     [ -z "$(diff "$TMPD/diff.list" "$TMPD/union.list")" ] && FILES_MATCH=1
+    # Rev.6 D14：文件集断言 = 分族计数 + allowlist（每项带 Issue 号）。
+    # EXTRA_DIFF_ALLOWLIST 只登记「确实超出两族」的文件，格式 `<path>#<issue>`。
+    EXTRA_DIFF_ALLOWLIST="${EXTRA_DIFF_ALLOWLIST:-}"
+    comm -23 "$TMPD/diff.list" "$TMPD/union.list" > "$TMPD/extra.list"
+    EXTRA_DIFF_FILES="$(wc -l < "$TMPD/extra.list" | tr -d ' ')"
+    EXTRA_UNLINKED=0
+    while IFS= read -r extra; do
+      [ -n "$extra" ] || continue
+      found=0
+      for entry in $EXTRA_DIFF_ALLOWLIST; do
+        case "$entry" in
+          "$extra"#'#'[0-9]*) found=1 ;;
+        esac
+      done
+      [ "$found" = "1" ] || EXTRA_UNLINKED=$((EXTRA_UNLINKED + 1))
+    done < "$TMPD/extra.list"
     # #2609 三页必须未被本单触碰
     EXCL_PAGES="$SRC/pages/System/BannerManagePage.jsx $SRC/pages/System/MallImageManageCard.jsx $SRC/InstrumentStock.jsx"
     EXCL_UNTOUCHED=0
@@ -173,6 +191,14 @@ case "$MODE" in
       echo "STATE_ONLY_DIFF_FILES=$STATE_ONLY_DIFF_FILES"
       echo "GIT_DIFF_FILES=$GIT_DIFF_FILES"
       echo "FILES_MATCH_TABLE=$FILES_MATCH"
+      echo "EXTRA_DIFF_FILES=$EXTRA_DIFF_FILES"
+      echo "EXTRA_DIFF_ALLOWLIST=${EXTRA_DIFF_ALLOWLIST:-none}"
+      if [ "$EXTRA_UNLINKED" = "0" ]; then
+        echo "EXTRA_DIFF_ALLOWLIST_LINKED=1"
+      else
+        echo "EXTRA_DIFF_ALLOWLIST_LINKED=0"
+        echo "EXTRA_DIFF_UNLINKED=$EXTRA_UNLINKED"
+      fi
       echo "INSCOPE_EXCLUDE_2609=$EXCL_UNTOUCHED"
       echo "DIFF_FILES:"
       printf '%s\n' "$DIFF_FILES"
@@ -188,7 +214,7 @@ case "$MODE" in
       'INSCOPE_EXCLUDE_2609=3' 'CATCH_FILES=37' 'STATE_FILES=7' \
       'FAMILY_OVERLAP_FILES=5' 'UNION_FILES=39' 'CATCH_DIFF_FILES=37' \
       'STATE_DIFF_FILES=7' 'STATE_ONLY_FILES=2' 'GIT_DIFF_FILES=39' \
-      'FILES_MATCH_TABLE=1' || RC=1
+      'FILES_MATCH_TABLE=1' 'EXTRA_DIFF_FILES=0' 'EXTRA_DIFF_ALLOWLIST_LINKED=1' || RC=1
     ;;
 
   r5)
@@ -239,6 +265,44 @@ case "$MODE" in
       'CATCH_RAW=0' 'CATCH_GUARDED=125' || RC=1
     ;;
 
+  r1b)
+    NAME="R7-tier-sum.txt"
+    TMP_T="$REPO/tmp/verify-2612-r1b"; mkdir -p "$TMP_T"
+    bash "$SCANNER" --table --base "$BASE_REF" > "$TMP_T/table.out" 2>&1
+    val() { sed -n "s/^$1=//p" "$TMP_T/table.out" | tail -1; }
+    T1="$(val TIER_T1_SUM)"; T2="$(val TIER_T2_SUM)"; T3="$(val TIER_T3_SUM)"
+    T4="$(val TIER_T4_SUM)"; T5="$(val TIER_T5_SUM)"; T6="$(val TIER_T6_SUM)"
+    REPORTED_SUM="$(val TIER_T1_T6_SUM)"; ROWS="$(val TIER_ROWS)"
+    RECOMPUTED=$(( ${T1:-0} + ${T2:-0} + ${T3:-0} + ${T4:-0} + ${T5:-0} + ${T6:-0} ))
+    { printf '%s\n%s\n%s\n' "$PROV" "$TREE_LINE" "$PRE_LINE"
+      echo "# R7（Rev.4 ⑥a）：六项 tier 独立计数之和必须等于 TIER_ROWS，不得用 total 自证"
+      echo "SCAN_CMD=bash $SCANNER --table --base $BASE_REF"
+      grep -E '^(TIER_T[1-6]_SUM|TIER_T1_T6_SUM|TIER_ROWS|SUM_NOT_TOTAL|UNCLASSIFIED_ROWS)=' "$TMP_T/table.out"
+      echo "TIER_SUM_RECOMPUTED=$RECOMPUTED"
+      echo "TIER_SUM_REPORTED=$REPORTED_SUM"
+      echo "TIER_SUM_ROWS=$ROWS"
+      if [ "$RECOMPUTED" = "$REPORTED_SUM" ] && [ "$RECOMPUTED" = "$ROWS" ] && [ "$ROWS" -gt 0 ]; then
+        echo "TIER_SUM_INDEPENDENT=1"
+      else
+        echo "TIER_SUM_INDEPENDENT=0"
+      fi
+    } > "$LOG" 2>&1
+    require_tokens "$LOG" 'TIER_T1_SUM=46' 'TIER_T2_SUM=27' 'TIER_T3_SUM=40' \
+      'TIER_T4_SUM=1' 'TIER_T5_SUM=2' 'TIER_T6_SUM=1' 'TIER_T1_T6_SUM=117' \
+      'SUM_NOT_TOTAL=1' 'TIER_SUM_INDEPENDENT=1' 'UNCLASSIFIED_ROWS=0' || RC=1
+    ;;
+  r8)
+    NAME="R8-fallback-regex.txt"
+    { printf '%s\n%s\n%s\n' "$PROV" "$TREE_LINE" "$PRE_LINE"
+      echo "# R8（Rev.4 ⑥b）：补文案表按模式（文件正则 + 代码片段正则）匹配，禁止 file:line 字面量键"
+      echo "FALLBACK_RULES_HEAD:"
+      awk '/^FALLBACK_RULES=/{f=1} f{print; n++} n>=6{exit}' "$SCANNER" | sed 's/^/  /'
+      bash "$SCANNER" --table --base "$BASE_REF" 2>&1 | grep -E '^FALLBACK_(MATCH_REGEX|LITERAL_PATH|MISSING|PATTERN_HITS)='
+      echo "FALLBACK_SITES_REQUIRING_FIX=5"
+    } > "$LOG" 2>&1
+    require_tokens "$LOG" 'FALLBACK_MATCH_REGEX=1' 'FALLBACK_LITERAL_PATH=0' \
+      'FALLBACK_MISSING=0' 'FALLBACK_PATTERN_HITS=5' || RC=1
+    ;;
   gate)
     NAME=""
     TMPD="$REPO/tmp/verify-2612-gate"; mkdir -p "$TMPD"

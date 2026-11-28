@@ -141,19 +141,32 @@ fi
 # ---------------------------------------------------------------------------
 # --table（#2612 判定表）：每个「裸透传」站点一行，附 tier / reachable / 中文兜底。
 # 兜底来源遵循 #2612 计划「判定表规则」：T1/T5/T6 取中文前缀（去掉尾部冒号），
-# T2/T3 沿用原有中文兜底字面量，T4（原本无兜底）与原兜底为 ASCII 的行用下方 FALLBACK_FIX 表
+# T2/T3 沿用原有中文兜底字面量，T4（原本无兜底）与原兜底为 ASCII 的行用下方 FALLBACK_RULES 表
 # 按「所在操作」补中文短语（机器只断言 CJK 存在，措辞由评审 rubric 判定）。
+#
+# #2612 Rev.4 ⑥b / Rev.6 R8：补文案表必须按**模式**匹配（`文件正则|代码片段正则|中文兜底`），
+# 禁止再用 `file.jsx:行号` 字面量键——行号一漂就会静默降级为「缺兜底」。模式表命中失败时
+# 输出 FALLBACK_MISSING 计数（R8 断言必须为 0）。
 # ---------------------------------------------------------------------------
-FALLBACK_FIX=''
-fallback_fix() { # file:line -> 中文兜底（仅 T4 / 原兜底为 ASCII 的行）
-  case "$1" in
-    'frontend-pc/src/pages/admin/instrument/List.jsx:147') printf '排序失败' ;;
-    'frontend-pc/src/pages/admin/category/List.jsx:279') printf '提交失败' ;;
-    'frontend-pc/src/pages/admin/category/List.jsx:124') printf '更新排序失败' ;;
-    'frontend-pc/src/pages/admin/category/List.jsx:227') printf '删除失败' ;;
-    'frontend-pc/src/pages/System/UserManagement.jsx:195') printf '加载孤儿账号失败' ;;
-    *) printf '' ;;
-  esac
+FALLBACK_RULES='frontend-pc/src/pages/admin/instrument/List\.jsx|message\.warning\(error\.message\)|排序失败
+frontend-pc/src/pages/admin/category/List\.jsx|Failed to submit|提交失败
+frontend-pc/src/pages/admin/category/List\.jsx|Failed to update sort|更新排序失败
+frontend-pc/src/pages/admin/category/List\.jsx|Failed to delete|删除失败
+frontend-pc/src/pages/System/UserManagement\.jsx|IAM|加载孤儿账号失败'
+
+FALLBACK_HITS=0
+FALLBACK_MISSES=0
+
+fallback_fix() { # <file> <源代码行文本> -> 中文兜底（仅 T4 / 原兜底为 ASCII 的行）
+  local f="$1" line="$2" fpat lpat name
+  while IFS='|' read -r fpat lpat name; do
+    [ -n "$fpat" ] || continue
+    if [[ "$f" =~ $fpat ]] && [[ "$line" =~ $lpat ]]; then
+      printf '%s' "$name"
+      return 0
+    fi
+  done <<<"$FALLBACK_RULES"
+  return 1
 }
 
 # ---------------------------------------------------------------------------
@@ -352,7 +365,8 @@ if [ "$TABLE" = "1" ]; then
     sub(/[:：][[:space:]]*$/, "", prefix)
     prefix = trim(prefix)
     fbq = trim(fbq)
-    printf "%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, tier, reach, prefix, fbq
+    # 用 \037（unit separator，非 IFS 空白）分隔：空 prefix 不会被 bash 的 IFS 空白折叠吞掉。
+    printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\n", $1, $2, tier, reach, prefix, fbq, line
   }
   ' "$TMP_TABLE/sites.tsv" > "$TMP_TABLE/classified.tsv"
 
@@ -361,12 +375,23 @@ if [ "$TABLE" = "1" ]; then
   ascii_leak=0
   nofb_rows=0
   files_seen=""
-  while IFS=$'\t' read -r f ln tier reach prefix fbq; do
+  # #2612 Rev.4 ⑥a / Rev.6 R7：六项 tier **独立计数**，TIER_T1_T6_SUM 由六项相加得出，
+  # 不得用 total 自证（sum 与 TIER_ROWS 不等 → SUM_NOT_TOTAL=0）。
+  t1=0; t2=0; t3=0; t4=0; t5=0; t6=0
+  fb_hits=0
+  fb_misses=0
+  while IFS=$'\x1f' read -r f ln tier reach prefix fbq line_text; do
     [ -n "$f" ] || continue
     total=$((total + 1))
-    if [ "$tier" = "??" ]; then
-      unclass=$((unclass + 1))
-    fi
+    case "$tier" in
+      T1) t1=$((t1 + 1)) ;;
+      T2) t2=$((t2 + 1)) ;;
+      T3) t3=$((t3 + 1)) ;;
+      T4) t4=$((t4 + 1)) ;;
+      T5) t5=$((t5 + 1)) ;;
+      T6) t6=$((t6 + 1)) ;;
+      *) unclass=$((unclass + 1)) ;;
+    esac
     # 兜底来源（判定表规则）：T2/T3 优先沿用原 `|| '<中文>'` 兜底；
     # 空兜底（`|| ''`）或 T1/T5/T6 用中文前缀（已去尾部冒号）。
     fb=""
@@ -376,11 +401,13 @@ if [ "$TABLE" = "1" ]; then
     if [ -z "$fb" ]; then fb="$prefix"; fi
     # 兜底不得为 ASCII（断网时会把英文技术串弹给用户）→ 按所在操作补中文。
     if [ -z "$fb" ] || printf '%s' "$fb" | grep -q '[A-Za-z]'; then
-      fixed="$(fallback_fix "$f:$ln")"
-      if [ -n "$fixed" ]; then
+      if fixed="$(fallback_fix "$f" "$line_text")" && [ -n "$fixed" ]; then
         fb="$fixed"
+        fb_hits=$((fb_hits + 1))
       elif [ -n "$prefix" ] && ! printf '%s' "$prefix" | grep -q '[A-Za-z]'; then
         fb="$prefix"
+      else
+        fb_misses=$((fb_misses + 1))
       fi
     fi
     ascii=0
@@ -392,6 +419,16 @@ if [ "$TABLE" = "1" ]; then
     case " $files_seen " in *" $f "*) ;; *) files_seen="$files_seen $f" ;; esac
   done < "$TMP_TABLE/classified.tsv"
 
+  tier_sum=$((t1 + t2 + t3 + t4 + t5 + t6))
+  sum_not_total=0
+  [ "$tier_sum" -eq "$total" ] && [ "$total" -gt 0 ] && sum_not_total=1
+  # R8 静态自证：补文案表必须走模式正则（`=~`），不得再有 `file.jsx:行号` 字面量键。
+  fb_regex=0
+  grep -Fq '[[ "$line" =~' "$0" && fb_regex=1
+  # FALLBACK_LITERAL_PATH = 仍以 `file.jsx:行号` 字面量作键的条目数（必须为 0）。
+  fb_literal="$(grep -Ec "'[^']*\.(js|jsx):[0-9]+'" "$0" 2>/dev/null || true)"
+  [ -n "$fb_literal" ] || fb_literal=0
+
   nfiles=$(printf '%s\n' $files_seen | sed '/^$/d' | sort -u | wc -l | tr -d ' ')
   printf 'PRE_SITES=%s\n' "$total"
   printf 'PRE_FILES=%s\n' "$nfiles"
@@ -399,7 +436,18 @@ if [ "$TABLE" = "1" ]; then
   printf 'UNCLASSIFIED_ROWS=%s\n' "$unclass"
   printf 'FALLBACK_ASCII_LEAK=%s\n' "$ascii_leak"
   printf 'NO_FALLBACK_ROWS=%s\n' "$nofb_rows"
-  printf 'TIER_T1_T6_SUM=%s\n' "$total"
+  printf 'TIER_T1_SUM=%s\n' "$t1"
+  printf 'TIER_T2_SUM=%s\n' "$t2"
+  printf 'TIER_T3_SUM=%s\n' "$t3"
+  printf 'TIER_T4_SUM=%s\n' "$t4"
+  printf 'TIER_T5_SUM=%s\n' "$t5"
+  printf 'TIER_T6_SUM=%s\n' "$t6"
+  printf 'TIER_T1_T6_SUM=%s\n' "$tier_sum"
+  printf 'SUM_NOT_TOTAL=%s\n' "$sum_not_total"
+  printf 'FALLBACK_MATCH_REGEX=%s\n' "$fb_regex"
+  printf 'FALLBACK_LITERAL_PATH=%s\n' "$fb_literal"
+  printf 'FALLBACK_MISSING=%s\n' "$fb_misses"
+  printf 'FALLBACK_PATTERN_HITS=%s\n' "$fb_hits"
   printf 'FILES=%s\n' "$(printf '%s\n' $files_seen | sed '/^$/d' | sort -u | paste -sd' ' -)"
   exit 0
 fi
