@@ -137,7 +137,10 @@ case "$MODE" in
   r4)
     NAME="R4-residual-scan.txt"
     TMPD="$REPO/tmp/verify-2612-r4"; mkdir -p "$TMPD"
-    DIFF_FILES="$(git diff --name-only "$PRE_REF".."$FIX_SHA" -- "$SRC" | sed '/^$/d' | sort -u)"
+    # 本单自己的改动集 = 所有 fix(issue-2612) 提交（跳过 merge）触及的文件；
+# 不能用 PRE_REF..FIX_SHA 区间——区间里含合并 develop 的 merge commit，会把他人改动算进来。
+    FIX_COMMITS="$(git rev-list --no-merges --grep='^fix(issue-2612)' HEAD)"
+    DIFF_FILES="$(git show --name-only --format='' $FIX_COMMITS -- "$SRC" | sed '/^$/d' | sort -u)"
     printf '%s\n' "$DIFF_FILES" > "$TMPD/diff.list"
     bash "$SCANNER" --table --base "$BASE_REF" | sed -n 's/^FILES=//p' | tr ' ' '\n' | sed '/^$/d' | sort -u > "$TMPD/catch.list"
     bash "$SCANNER" --state-table --base "$BASE_REF" | sed -n 's/^PRE_STATE_FILES_LIST=//p' | tr ' ' '\n' | sed '/^$/d' | sort -u > "$TMPD/state.list"
@@ -306,7 +309,8 @@ case "$MODE" in
   gate)
     NAME=""
     TMPD="$REPO/tmp/verify-2612-gate"; mkdir -p "$TMPD"
-    git diff --name-only "$PRE_REF".."$FIX_SHA" -- "$SRC" | sed '/^$/d' | sort -u > "$TMPD/diff.list"
+    FIX_COMMITS="$(git rev-list --no-merges --grep='^fix(issue-2612)' HEAD)"
+    git show --name-only --format='' $FIX_COMMITS -- "$SRC" | sed '/^$/d' | sort -u > "$TMPD/diff.list"
     bash "$SCANNER" --table --base "$BASE_REF" | sed -n 's/^FILES=//p' | tr ' ' '\n' | sed '/^$/d' | sort -u > "$TMPD/catch.list"
     bash "$SCANNER" --state-table --base "$BASE_REF" | sed -n 's/^PRE_STATE_FILES_LIST=//p' | tr ' ' '\n' | sed '/^$/d' | sort -u > "$TMPD/state.list"
     cat "$TMPD/catch.list" "$TMPD/state.list" | sort -u > "$TMPD/union.list"

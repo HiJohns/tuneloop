@@ -1,5 +1,5 @@
-# build=1.0.cb48b91f2 # commit=cb48b91f212f3de92d8a6d8d894cc524ce4fe675 # dirty=true
-# tree=96fae612c27a6b8a7160339a3c64c82c991123b9
+# build=1.0.d3a7cbed9 # commit=d3a7cbed9fddf131953b2f905352db770e8d6f10 # dirty=true
+# tree=d3a7cbed9fddf131953b2f905352db770e8d6f10
 # pre_ref=2aa3fb31783a2dead393354ad55b7d5747397ae5
 SCAN_CMD=bash scripts/scan-catch-guard-2609.sh (full src) + --table/--state-table --base 2aa3fb31783a2dead393354ad55b7d5747397ae5
 CATCH_SITES=125
@@ -11,7 +11,7 @@ HELPER_GATE=1
 CATCH_MESSAGE=1
 CATCH_NETWORK_FALLBACK=1
 PRE_REF=2aa3fb31783a2dead393354ad55b7d5747397ae5
-FIX_REF=cb48b91f212f3de92d8a6d8d894cc524ce4fe675
+FIX_REF=d3a7cbed9fddf131953b2f905352db770e8d6f10
 CATCH_FILES=37
 STATE_FILES=7
 FAMILY_OVERLAP_FILES=5
