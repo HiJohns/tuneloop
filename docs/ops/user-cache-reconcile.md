@@ -175,6 +175,110 @@ bash scripts/tests/test_reconcile_user_cache_2623.sh r3   # 一次性 PG 15433 �
 - 不通过 IAM HTTP API 枚举关系（只做只读 SQL）；若某环境 SQL 不可达，另立 Issue。
 - 存量回填与 `tenant_id` 体系整体口径（#2255 P3）不在本工具范围。
 
+## 8. 例行任务与告警（#2625）
+
+判定与 token 契约的唯一 owner 仍是 #2623（本仓库工具）；本节只描述**调度 + 告警**。
+
+### 8.1 安装 / 卸载
+
+```bash
+# 预览（默认，不写任何文件）
+bash scripts/install-user-cache-reconcile-timer.sh
+
+# 安装（systemd user timer 优先，失败回退 cron；只安装调度，不执行写库动作）
+bash scripts/install-user-cache-reconcile-timer.sh --apply
+
+# 指定时间/后端
+bash scripts/install-user-cache-reconcile-timer.sh --apply --backend systemd --at 03:30
+
+# 卸载（精确移除 unit 与带 marker 的 cron 行）
+bash scripts/install-user-cache-reconcile-timer.sh --uninstall
+```
+
+- 默认 `03:30`（宿主本地时区；`OnCalendar=*-*-* 03:30:00` + `Persistent=true`）。
+  宿主为 UTC 时，请在 env 文件里显式声明 `TZ`（D10）。
+- unit 名称 `opencode-user-cache-reconcile.{service,timer}`，位于 `~/.config/systemd/user/`；
+  cron 兜底使用 marker `# opencode-user-cache-reconcile`（一行，幂等，不重复追加）。
+- `ExecStart` 指向 `scripts/reconcile-user-cache-cron.sh`，**不含** `--apply`（自动化只读）。
+- `--apply` 结束打印 `TIMER_ENABLED=<0|1>`：`systemctl --user enable --now` 失败时 `TIMER_ENABLED=0`，
+  `--backend systemd` 显式请求 → `RESULT: FAIL` + `exit 2`（unit 写盘 ≠ 定时生效）；
+  `--backend auto` → 删除未启用的 unit 并回退 cron（不保留两份调度）。
+
+### 8.2 env 文件字段（凭据不进 unit）
+
+`~/.config/tuneloop/reconcile.env`（由运维填写，权限建议 `600`）：
+
+| 字段 | 说明 |
+|---|---|
+| `BEACONIAM_DB_HOST` / `BEACONIAM_DB_PORT` / `BEACONIAM_DB_USER` / `BEACONIAM_DB_PASSWORD` / `BEACONIAM_DB_NAME` | IAM 权威库（只读连接） |
+| `TUNELOOP_DB_HOST` / `TUNELOOP_DB_PORT` / `TUNELOOP_DB_USER` / `TUNELOOP_DB_PASSWORD` / `TUNELOOP_DB_NAME` | 本地缓存库 |
+| `TZ` | 宿主时区非本地时显式声明 |
+
+unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得**出现
+`PASSWORD`/`SECRET`/`TOKEN` 字面量。
+
+### 8.3 运行器分支（`scripts/reconcile-user-cache-cron.sh`）
+
+| 分支 | 行为 |
+|---|---|
+| 无差异（6 类计数全 0） | 只归档，**不建 Issue、不通知**（`GH_CALLS=0`） |
+| 有差异 | 归档 + 建 `[Ops] 用户缓存对账差异 <date>`（标签**仅** `waitForConfirm`，正文含汇总 token + 前 20 条明细 + 人工处置指引）；同日期已存在则复用，不重复建单 |
+| 同日差异单已存在（本地 marker） | `${ARCHIVE_DIR}/.<date>.issue` 纯数字命中 → `ISSUE_SOURCE=local-marker`，**跳过** `gh issue list`（`GH_CALLS=0`）；marker 内容非纯数字视为不存在 |
+| 同日差异单已存在（搜索兜底） | marker 缺失 → `gh issue list --search` 命中（`ISSUE_SOURCE=search`），**命中即写** marker |
+| 同日差异单不存在 | `ISSUE_SOURCE=create` 建单；**仅建单成功才写** marker（失败不写 → 次日仍会告警） |
+| 同日失败单（对称加固） | 同上三条规则，marker 为 `${ARCHIVE_DIR}/.<date>.failure-issue`，token 为 `FAILURE_ISSUE_SOURCE` |
+| marker 写入失败 | 不致命（去重降级），但必须显式 `MARKER_WRITE_FAILED=<issue\|failure-issue\|escalated>`，禁止静默 |
+| 同类差异未降（基准 = 昨日） | 在既有差异单追加**恰好 1 条**升级评论，**不新建第二单**；措辞「连续 2 天未下降」（`ESCALATE_BASELINE_GAP=0`） |
+| 同类差异未降（基准非昨日） | 归档缺口（例行任务漏跑 / 归档不可用）→ 仍升级，但措辞「较上次归档未下降」（`ESCALATE_BASELINE_GAP=1`）并打印基准间隔，**绝不冒充**「连续 2 天」 |
+| 无任何更早的有效归档 | `ESCALATE_BASELINE=none` + `ESCALATE_BASELINE_GAP=1`，**不升级**（无基准不得声称「未下降」）；仍建差异单且 `exit 0` |
+| 失败 / 损坏归档 | 不作为比较基准（`failed:true` 或缺 `tokens` 对象 → 跳过，继续找更早的有效归档） |
+| 当日已升级过 | `${ARCHIVE_DIR}/.<date>.escalated` 命中 → 跳过评论：`ESCALATE_SKIPPED=already-escalated` + `ESCALATED=0` + `ESCALATE_COMMENTS=0` + `GH_CALLS=0` + `RESULT: PASS` + `exit 0` |
+| 对账失败（`exit != 0` / 输出非法 / 缺必需 token） | 建 `[Ops] 用户缓存对账失败 <date>`（`waitForConfirm`）并 `exit 2`；**禁止**静默或冒充「0 差异」 |
+| **告警送达失败**（`gh issue create` 失败） | `ISSUE=none` + `ISSUE_CREATE_FAILED=1` + `RESULT: FAIL` + `exit 2`（差异已归档，不会丢报告） |
+| **升级评论送达失败**（`gh issue comment` 失败） | `ESCALATE_FAILED=1`（**不**置 `ESCALATED=1`/`ESCALATE_COMMENTS=1`）+ `RESULT: FAIL` + `exit 2` |
+| **失败单自身建不成**（`gh issue create` 失败） | 仍 `exit 2`，额外 `FAILURE_ISSUE=none` + `FAILURE_ISSUE_CREATE_FAILED=1`，用于区分「已建失败单」与「告警也没送出」 |
+| **`gh issue list` 失败**（去重查询失败） | `GH_LIST_FAILED=1`，**继续建单**（宁可重复也不丢告警），退出码按建单结果；去重降级但告警不静默 |
+| 缺 `gh` / 缺 env / 归档目录不可写 | `exit 2` + 打印 `MISSING_ENV=<name>` |
+
+> **告警送达失败一律按失败处理**（`RESULT: FAIL` + `exit 2`）：systemd `oneshot` 会显示 failed，
+> 运维能从 unit 状态/日志发现「对账有差异但告警没送达」。`exit 0` 只代表**告警已送达或确认无需告警**。
+>
+> 告警阈值只含 6 类**差异**类别，`ORG_UNRESOLVED` / `IAM_MISSING` / `ROLE_UNVERIFIED` /
+> `CONTEXT_AMBIGUOUS` / `MEMBER_ONLY` 属 §3 定义的「只计数、不判差异」类别（判定口径 owner = #2623），
+> 它们仍写入归档与告警正文的汇总 token，但不单独触发建单；如需并入告警阈值，须先在 #2623 判定口径内裁定。
+
+归档位置：`${XDG_STATE_HOME:-$HOME/.local/state}/tuneloop/reconcile/<date>.json` 与 `.txt`
+（**不写仓库**，定时任务不产生 Git 变更）；`LAST_SUMMARY` token 指向当日 `.txt`。
+同一目录还存放当日去重 marker：`.<date>.issue`、`.<date>.failure-issue`、`.<date>.escalated`（见 §8.4）。
+
+`--dry-run` 只打印将执行的动作（`DRY_RUN=1`、`GH_CALLS=0`、`FILES_WRITTEN=0`）：
+
+- **所有分支一律零写入**，包括「对账失败」分支——不创建归档目录、不写、更不覆盖同日既有归档
+  （`FILES_WRITTEN=0` 必须与事实一致）；失败分支仍 `exit 2` 并打印 `DRY_RUN_ACTION=create-issue`。
+- 覆盖同日归档会抹掉次日「连续 2 天不降」的比较基准，使升级机制静默失效，因此该零写入约束是硬性的。
+
+### 8.4 标签与升级规则
+
+- 告警单**只有** `waitForConfirm`，**不带**任何 `status:*` → 永不被 `find_issue.sh` 认领（不进流水线）。
+- 升级 = 在既有差异单追加 1 条评论（含 `ESCALATE_REASON=<类>:<上次归档值>-><今日值>`），不新建 Issue。
+- **升级措辞与基准严格对应**（不得混用）：
+  - 基准日期 = **昨日** → 标题 `## 连续 2 天未下降（升级提醒）`（`ESCALATE_BASELINE_GAP=0`）；
+  - 基准日期 **非昨日**（归档缺口）→ 标题 `## 较上次归档未下降（升级提醒）`（`ESCALATE_BASELINE_GAP=1`），
+    并追加「基准间隔：`<n>` 天（`<base>` → `<today>`）；昨日归档缺失或不可用，请检查例行任务是否漏跑」；
+  - 无有效基准 → `ESCALATE_BASELINE=none` + `ESCALATE_BASELINE_GAP=1`，**不升级**（无基准不得声称「未下降」）。
+- 基准只取「最近一份更早的**有效**归档」：`failed:true` 归档与无法解析（缺 `tokens` 对象）的归档一律跳过
+  （把失败归档当基准会让升级机制永远静默失效）。
+- token：`ESCALATE_BASELINE=<basename|none>`、`ESCALATE_BASELINE_DAYS=<n|unknown>`、`ESCALATE_BASELINE_GAP=<0|1>`。
+  宿主 `date` 不支持 `-d` → `DAYS=unknown` 且 `GAP=1`（保守措辞，不影响告警送达）。
+- **当日 marker**（`${ARCHIVE_DIR}/.<date>.*`，不写仓库；`--dry-run` 一律零写入）：
+  - `.<date>.escalated`：当日升级评论已送达（内容含 `date`/`issue`/`baseline`/`gap`/`reason`/`ts`）；
+    命中即跳过评论并输出 `ESCALATE_SKIPPED=already-escalated`。**只在评论成功后写入**，
+    评论失败不写 → 下轮仍会重试（`ESCALATE_FAILED=1` 语义不变）。
+  - `.<date>.issue` / `.<date>.failure-issue`：当日已建单号（纯数字）；本地 marker 优先于 `gh issue list` 搜索。
+- marker 为准：如需同日重新升级，删除 `.<date>.escalated`；自动化不做补偿（避免重复打扰）。
+- `FILES_WRITTEN` 只计归档文件（`<date>.json` + `<date>.txt`）；当日 marker 单独断言，不计入该 token。
+- 人工处置（修复）走 #2624，需 Owner 授权；自动化永远只读，`--apply` 永不进入定时任务。
+
 ## 9. 可选修复通道 `--apply`（#2624）
 
 > **红线**：AI 不得对 dev / 预生产 / 生产库执行 `--apply`。真实修复必须由 **Owner 授权**
