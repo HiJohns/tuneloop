@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
@@ -343,7 +344,7 @@ func (h *AuthHandler) PostLogin(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "invalid request: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -402,7 +403,7 @@ func (h *AuthHandler) PostRegister(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "invalid request: " + err.Error(),
+			"message": bindmsg.Message(err, bindmsg.ScopePerson),
 		})
 		return
 	}
@@ -874,20 +875,19 @@ func (h *AuthHandler) WxAccounts(c *gin.Context) {
 			"org_id":      a.OrgID,
 			"tenant_id":   a.TenantID,
 			"is_customer": isCustomer,
-			"contexts":    a.Contexts,
+			"contexts":    enrichWxContexts2455(h.db, a),
 		}
 		if !isCustomer {
 			// Staff accounts: enrich with merchant/site display names so the
-			// account list can show 「商户名-网点名」 (docs/cases/account-select.md).
-			var merchantName, siteName string
-			if a.TenantID != "" {
-				h.db.Raw("SELECT name FROM merchants WHERE tenant_id = ? LIMIT 1", a.TenantID).Scan(&merchantName)
-			}
-			if a.OrgID != "" {
-				h.db.Raw("SELECT name FROM sites WHERE org_id = ? LIMIT 1", a.OrgID).Scan(&siteName)
-			}
+			// account list can show 「商户名 · 网点名」 (docs/cases/account-select.md).
+			// Legacy（无 contexts）分支：账号只有一个身份，account 级 tenant 就是它的
+			// tenant，作为 sites 行缺失时的兜底是安全的（多上下文分支必须传 ""，见 Bug 4）。
+			merchantName, siteName := merchantAndSiteName2455(h.db, a.OrgID, a.TenantID)
 			acc["merchant_name"] = merchantName
 			acc["site_name"] = siteName
+			// #2455 D4：legacy（无 contexts）分支同样只消费服务端 label，
+			// 避免前端各自拼装出「商户名-网点名」两套口径。
+			acc["label"] = wxIdentityLabel2455(merchantName, siteName, "")
 		}
 		accounts = append(accounts, acc)
 	}
@@ -900,6 +900,112 @@ func (h *AuthHandler) WxAccounts(c *gin.Context) {
 			"exchange_token": result.ExchangeToken,
 		},
 	})
+}
+
+// merchantAndSiteName2455 resolves the display names used to disambiguate a
+// staff identity: the merchant (tenant) name and the site name for one org.
+// sites.name mirrors the IAM organization name (#2457) and merchants.name mirrors
+// the merchant root organization name, so 「商户名 · 网点名」distinguishes two
+// same-named sites that belong to different merchants (#2455 D4).
+//
+// fallbackTenantID is only for the legacy single-context path, where the
+// account-level tenant really is that context's tenant. Multi-context callers
+// must pass "" so a missing sites row degrades to the IAM org name instead of
+// borrowing another context's merchant (#2455 Bug 4).
+func merchantAndSiteName2455(db *gorm.DB, orgID, fallbackTenantID string) (merchantName, siteName string) {
+	resolvedTenantID := fallbackTenantID
+	if orgID != "" {
+		var site struct {
+			Name     string
+			TenantID string
+		}
+		// sites.tenant_id is the authoritative merchant anchor (see CreateSite);
+		// prefer it over the caller-supplied tenant id when the row exists.
+		if err := db.Raw(
+			"SELECT name, tenant_id FROM sites WHERE org_id = ? AND deleted_at IS NULL LIMIT 1", orgID,
+		).Scan(&site).Error; err != nil {
+			// Never swallow: a failed lookup silently degrades labels.
+			log.Printf("[wxAuth] #2455 site lookup failed org_id=%s: %v", orgID, err)
+		} else {
+			siteName = site.Name
+			if site.TenantID != "" {
+				resolvedTenantID = site.TenantID
+			}
+		}
+	}
+	if resolvedTenantID != "" {
+		if err := db.Raw("SELECT name FROM merchants WHERE tenant_id = ? LIMIT 1", resolvedTenantID).
+			Scan(&merchantName).Error; err != nil {
+			log.Printf("[wxAuth] #2455 merchant lookup failed tenant_id=%s: %v", resolvedTenantID, err)
+		}
+	}
+	return merchantName, siteName
+}
+
+// wxIdentityLabel2455 is the single label contract for selectable identities:
+// 「商户名 · 网点名」, degrading to one of them, then to the IAM org name, then
+// to the raw org id — never an empty or duplicated string.
+func wxIdentityLabel2455(merchantName, siteName, orgName string) string {
+	switch {
+	case merchantName != "" && siteName != "":
+		return merchantName + " · " + siteName
+	case siteName != "":
+		return siteName
+	case merchantName != "" && orgName != "":
+		return merchantName + " · " + orgName
+	case orgName != "":
+		return orgName
+	case merchantName != "":
+		return merchantName
+	default:
+		return ""
+	}
+}
+
+// enrichWxContexts2455 attaches merchant/site display names and a composed
+// label to every login context (#2455 R6). IAM supplies org_id/org_name; the
+// local mirror supplies the site + merchant names. Customer contexts keep the
+// IAM label untouched.
+func enrichWxContexts2455(db *gorm.DB, a services.WxAccount) []map[string]interface{} {
+	if len(a.Contexts) == 0 {
+		return []map[string]interface{}{}
+	}
+	out := make([]map[string]interface{}, 0, len(a.Contexts))
+	for _, ct := range a.Contexts {
+		item := map[string]interface{}{
+			"type":             ct.Type,
+			"org_id":           ct.OrgID,
+			"org_name":         ct.OrgName,
+			"role":             ct.Role,
+			"functional_roles": ct.FunctionalRoles,
+			"label":            ct.Label,
+		}
+		if ct.Type == "customer" || ct.OrgID == "" {
+			if label, _ := item["label"].(string); label == "" {
+				item["label"] = "顾客"
+			}
+			out = append(out, item)
+			continue
+		}
+		// #2455 Bug 4 / D4：商户名只允许由**该 context 自身**（org → sites → tenant）解析。
+		// account 级 a.TenantID 只属于其中一个 context；用它兜底会把**别的商户**名拼进
+		// 本 context 的 label（甚至让两条 label 变成相同）。解析不到时保持空，
+		// 由 wxIdentityLabel2455 回退 ct.OrgName（D4 规定的顺序）。
+		merchantName, siteName := merchantAndSiteName2455(db, ct.OrgID, "")
+		label := wxIdentityLabel2455(merchantName, siteName, ct.OrgName)
+		if label == "" {
+			label = ct.OrgID
+		}
+		item["merchant_name"] = merchantName
+		item["site_name"] = siteName
+		if ct.OrgName == "" {
+			// Keep org_name populated for the UI even on older IAM builds.
+			item["org_name"] = siteName
+		}
+		item["label"] = label
+		out = append(out, item)
+	}
+	return out
 }
 
 // wxAuthErrorMessage maps an IAM wx-auth API error to a user-friendly message.

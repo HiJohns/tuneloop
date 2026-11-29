@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/verify-2459.sh — UpdateMerchant 改名 IAM 优先（#2459）证据生成器。
 #
-# 用法：bash scripts/verify-2459.sh <r1..r18>
+# 用法：bash scripts/verify-2459.sh <r1..r22>
 #
 # 每行把结果写入 docs/evidence/2459/R*-*.txt（首行为 provenance），
 # 并打印机器可判定的断言键值；任一行失败以非 0 退出。
@@ -18,7 +18,7 @@ PLAN_SOURCE="${OPENCODE_PLAN_SOURCE:-$HOME/.config/opencode/scripts/plan-source.
 cd "$REPO_ROOT" || exit 2
 
 usage() {
-    echo "usage: $0 <r1..r18>" >&2
+    echo "usage: $0 <r1..r22>" >&2
     exit 2
 }
 [ -n "$ROW" ] || usage
@@ -293,6 +293,32 @@ case "$ROW" in
     r18)
         row_services "R18-pagination.txt" '^TestListOrganizationsPagesUntilTotal_2459$' \
             "PAGES=2" "TOTAL_ORGS=1002"
+        ;;
+    r19)
+        row_handlers "R19-self-route.txt" '^TestUpdateSelfMerchant_Route_2459$' \
+            "STATUS=200" "IAM_CALLS=1" "ORDER=iam_before_local" "ROUTE_REGISTERED=1" "MW_EXECUTED=1"
+        ;;
+    r20)
+        row_handlers "R20-self-cross-tenant.txt" '^TestUpdateSelfMerchant_CrossTenant_2459$' \
+            "STATUS=403" "CODE=40301" "IAM_CALLS=0"
+        ;;
+    r21)
+        row_handlers "R21-half-state.txt" '^TestUpdateMerchant_HalfStateNameKept_2459$' \
+            "NAME_UPDATED=1" "IAM_NAME_MATCH=1"
+        ;;
+    r22)
+        APP="$REPO_ROOT/frontend-pc/src/App.jsx"
+        PAGE="$REPO_ROOT/frontend-pc/src/pages/merchant/MerchantProfile.jsx"
+        body="" rc=0
+        route_ok=0; menu_bit=0; api_call=0
+        grep -qF "/merchant/profile" "$APP" && route_ok=1
+        grep -qF "sysPermBits: [10]" "$APP" && menu_bit=1
+        if [ -f "$PAGE" ] && grep -qF "/merchant/self" "$PAGE"; then api_call=1; fi
+        body+="ROUTE_OK=$route_ok"$'\n'
+        body+="MENU_BIT=$menu_bit"$'\n'
+        body+="API_CALL=$api_call"$'\n'
+        [ "$route_ok" = "1" ] && [ "$menu_bit" = "1" ] && [ "$api_call" = "1" ] || rc=1
+        finish "R22-frontend-wiring.txt" "$rc" "$body"
         ;;
     *)
         usage

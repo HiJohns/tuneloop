@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"strings"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -68,10 +70,15 @@ func (h *MerchantHandler) ListMerchants(c *gin.Context) {
 		}
 	}
 	if len(adminUIDs) > 0 {
+		// #2546 D1b：读取侧归一化 —— admin_uid 历史行可能是 IAM 用户 id
+		// （users.iam_sub）；两种 ID 空间都要能解析到同一条 users 记录。
 		var adminUsers []models.User
-		database.GetDB().Where("id IN ? AND deleted_at IS NULL", adminUIDs).Find(&adminUsers)
+		database.GetDB().Where("(id IN ? OR iam_sub IN ?) AND deleted_at IS NULL", adminUIDs, adminUIDs).Find(&adminUsers)
 		for _, u := range adminUsers {
 			adminMap[u.ID] = u
+			if u.IAMSub != "" {
+				adminMap[u.IAMSub] = u
+			}
 		}
 	}
 
@@ -191,7 +198,7 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
-			"message": "Invalid input: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -452,14 +459,30 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 		}
 	}
 
-	// Update local user record with org_id, tenant_id and role
+	// Update local user record with org_id, tenant_id and role.
+	// #2626 D1/D2：users.role / users.roles 只是 IAM 的派生镜像 —— 新建商户的
+	// 管理员在 IAM 侧是「merchant 级组织的 OWNER + merchant_admin 功能角色」，
+	// 必须经 DeriveRoles 统一派生后同时写主角色与多值镜像，禁止在此内联赋值。
 	if adminIAMSub != "" && iamOrgID != "" {
-		db.Model(&models.User{}).Where("iam_sub = ?", adminIAMSub).Updates(map[string]interface{}{
+		mirror := services.DeriveRoles(services.OrgLevelMerchant, services.IAMRoleOwner, []string{services.RoleMerchantAdmin})
+		adminUpdates := map[string]interface{}{
 			"org_id":    iamOrgID,
 			"tenant_id": iamOrgID,
-			"role":      "merchant_admin",
+			"role":      mirror.Primary,
 			"status":    "active",
-		})
+		}
+		// #2647 R7：map Update 绕过 serializer → users.roles 必须显式 ?::jsonb；
+		// 并且不得静默吞错（Round 2 失败项 3）：编码或写入失败都要让调用方看到。
+		if err := setUserRolesMirror(adminUpdates, mirror.All); err != nil {
+			log.Printf("[CreateMerchant] encode admin roles failed iam_sub=%s: %v", adminIAMSub, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to encode merchant admin roles: " + err.Error()})
+			return
+		}
+		if err := db.Model(&models.User{}).Where("iam_sub = ?", adminIAMSub).Updates(adminUpdates).Error; err != nil {
+			log.Printf("[CreateMerchant] update merchant admin mirror failed iam_sub=%s: %v", adminIAMSub, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to persist merchant admin roles: " + err.Error()})
+			return
+		}
 	}
 
 	var directlyAdded []string
@@ -504,25 +527,218 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 	})
 }
 
+// findOrganizationNameConflict 在 IAM 同 namespace 的组织中查找与 newName 重名
+// （lower + trim 归一）的其它组织，返回其 org_id；无冲突返回空串。
+// #2459 D8：IAM 侧尚无 (namespace_id, lower(name)) 唯一索引，tuneloop 在改名前置预检；
+// 必须用**服务凭据**（namespace 级可见性）读取列表 —— 调用者令牌会被 IAM 可见性裁剪
+// （商户管理员只看到本商户子树），跨商户同名会被放行；SelfOnly 角色下用户令牌列表直接 403。
+func findOrganizationNameConflict(client *services.IAMClient, ownOrgID, newName string) (string, error) {
+	orgs, err := client.ListOrganizations()
+	if err != nil {
+		return "", err
+	}
+	target := strings.ToLower(strings.TrimSpace(newName))
+	ownOrgID = strings.TrimSpace(ownOrgID)
+	for _, org := range orgs {
+		if strings.TrimSpace(org.ID) == ownOrgID {
+			continue
+		}
+		if strings.ToLower(strings.TrimSpace(org.Name)) == target {
+			return org.ID, nil
+		}
+	}
+	return "", nil
+}
+
+// findLocalMerchantNameConflict 本地跨商户同名兜底（廉价、不依赖 IAM 可见性）。
+func findLocalMerchantNameConflict(ctx context.Context, excludeMerchantID, newName string) (string, error) {
+	target := strings.ToLower(strings.TrimSpace(newName))
+	excludeMerchantID = strings.TrimSpace(excludeMerchantID)
+	if target == "" || excludeMerchantID == "" {
+		return "", nil
+	}
+	var hit models.Merchant
+	err := database.GetDB().WithContext(database.ExplicitTenantScopeOnly(ctx)).
+		Model(&models.Merchant{}).
+		Select("id").
+		Where("id <> ?", excludeMerchantID).
+		Where("lower(btrim(name)) = ?", target).
+		Order("created_at ASC").
+		Limit(1).
+		Find(&hit).Error
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(hit.ID), nil
+}
+
+// renameMerchantOrgName 把商户改名收敛到一个出口（平台路由与 self 路由共用）：
+// 预检（本地 + IAM namespace）→ IAM 改名（用户令牌优先，403 时按 sys_perm 升级服务凭据）
+// → 错误映射。成功返回 nil，调用方负责写本地镜像（D1/D3/D14）。
+func renameMerchantOrgName(c *gin.Context, db *gorm.DB, merchant *models.Merchant, newName string) *gin.H {
+	if strings.TrimSpace(merchant.OrgID) == "" {
+		return &gin.H{"code": 40002, "message": "该商户未绑定 IAM 组织，无法改名（禁止本地单边改名）"}
+	}
+	if conflictID, err := findLocalMerchantNameConflict(c.Request.Context(), merchant.ID, newName); err != nil {
+		log.Printf("[MerchantRename] local conflict check failed merchant=%s: %v", merchant.ID, err)
+		return &gin.H{"code": 50000, "message": "无法校验商户名唯一性（本地），请稍后重试"}
+	} else if conflictID != "" {
+		log.Printf("[MerchantRename] local name conflict merchant=%s conflict=%s", merchant.ID, conflictID)
+		return &gin.H{"code": 40900, "message": "商户名已存在（同一租户内）"}
+	}
+
+	iamClient := services.NewIAMClient()
+	conflictOrgID, listErr := findOrganizationNameConflict(iamClient, merchant.OrgID, newName)
+	if listErr != nil {
+		log.Printf("[MerchantRename] IAM name uniqueness check failed org=%s: %v", merchant.OrgID, listErr)
+		return &gin.H{"code": 50000, "message": "无法校验商户名唯一性（IAM），请稍后重试"}
+	}
+	if conflictOrgID != "" {
+		log.Printf("[MerchantRename] IAM name conflict org=%s conflict_org=%s", merchant.OrgID, conflictOrgID)
+		return &gin.H{"code": 40900, "message": "商户名在命名空间内已存在"}
+	}
+
+	userToken := services.ExtractUserToken(c)
+	var iamErr error
+	if userToken == "" {
+		_, iamErr = iamClient.UpdateOrganizationName(merchant.OrgID, newName)
+	} else {
+		_, iamErr = iamClient.UpdateOrganizationNameWithToken(userToken, merchant.OrgID, newName)
+		if iamErr != nil && errors.Is(iamErr, services.ErrIAMForbidden) &&
+			middleware.GetSysPerm(c.Request.Context())&(1<<middleware.SysPermTenantUpdate) != 0 {
+			log.Printf("[MerchantRename] IAM rename escalated to service creds user=%s org=%s",
+				middleware.GetUserID(c.Request.Context()), merchant.OrgID)
+			_, iamErr = iamClient.UpdateOrganizationName(merchant.OrgID, newName)
+		}
+	}
+	if iamErr != nil {
+		log.Printf("[MerchantRename] IAM rename failed org=%s: %v", merchant.OrgID, iamErr)
+		switch {
+		case errors.Is(iamErr, services.ErrIAMForbidden):
+			return &gin.H{"code": 40301, "message": "IAM 拒绝修改商户组织名（权限不足）"}
+		case errors.Is(iamErr, services.ErrIAMOrgNotFound):
+			return &gin.H{"code": 40400, "message": "IAM 组织不存在（org_id 失效）"}
+		case errors.Is(iamErr, services.ErrIAMOrgNameConflict):
+			return &gin.H{"code": 40900, "message": "商户名在命名空间内已存在（IAM 组织名冲突）"}
+		default:
+			// D11：上游 IAM 故障属于 bad gateway 语义（与 #2457 站点改名同构）。
+			return &gin.H{"code": 50000, "message": "IAM 更新商户组织名失败"}
+		}
+	}
+	log.Printf("[MerchantRename] IAM organization renamed org=%s name=%q", merchant.OrgID, newName)
+	return nil
+}
+
+// GetSelfMerchant GET /api/merchant/self —— 商户管理员读取自己所属商户（#2459 R22 页面数据源）。
+func (h *MerchantHandler) GetSelfMerchant(c *gin.Context) {
+	ctx := c.Request.Context()
+	oid := strings.TrimSpace(middleware.GetOrgID(ctx))
+	if oid == "" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "当前账号未绑定商户组织"})
+		return
+	}
+	db := database.GetDB().WithContext(ctx)
+	var merchant models.Merchant
+	if err := db.Where("org_id = ?", oid).First(&merchant).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到当前账号所属商户"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": merchant})
+}
+
+// UpdateSelfMerchant PUT /api/merchant/self —— 商户管理员自助改名（#2459 D13/D16）。
+//
+// 只按 `jwt.oid` 定位商户（`merchants.org_id = oid`），因此结构上不可能改到别人的商户；
+// 若请求体显式指定 `org_id` 且与 `jwt.oid` 不一致，直接 403/40301（防"以为能指定"的越界用法）。
+// 名称变更仍走与平台通道同一个出口（renameMerchantOrgName）：先 IAM、后本地、失败不落库。
+func (h *MerchantHandler) UpdateSelfMerchant(c *gin.Context) {
+	var input struct {
+		Name  string `json:"name"`
+		OrgID string `json:"org_id"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		return
+	}
+
+	ctx := c.Request.Context()
+	if middleware.GetBusinessRole(ctx) != middleware.BusinessRoleMerchantAdmin {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "仅商户管理员可自助改名"})
+		return
+	}
+	oid := strings.TrimSpace(middleware.GetOrgID(ctx))
+	if oid == "" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "当前账号未绑定商户组织"})
+		return
+	}
+	newName := strings.TrimSpace(input.Name)
+	if strings.TrimSpace(input.OrgID) != "" && strings.TrimSpace(input.OrgID) != oid {
+		// 跨商户尝试：不查库、不调 IAM。
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "只能修改自己所属商户"})
+		return
+	}
+	if newName == "" {
+		// 空名/空白名：幂等无操作（R7 语义），不调 IAM、不改本地。
+		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"name": ""}})
+		return
+	}
+
+	db := database.GetDB().WithContext(ctx)
+	var merchant models.Merchant
+	if err := db.Where("org_id = ?", oid).First(&merchant).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到当前账号所属商户"})
+		return
+	}
+	if newName == merchant.Name {
+		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": merchant})
+		return
+	}
+	if failBody := renameMerchantOrgName(c, db, &merchant, newName); failBody != nil {
+		code, _ := (*failBody)["code"].(int)
+		status := http.StatusInternalServerError
+		switch code {
+		case 40900:
+			status = http.StatusConflict
+		case 40400:
+			status = http.StatusNotFound
+		case 40301:
+			status = http.StatusForbidden
+		case 40002:
+			status = http.StatusBadRequest
+		case 50000:
+			status = http.StatusBadGateway
+		}
+		c.JSON(status, *failBody)
+		return
+	}
+	if err := db.Model(&models.Merchant{}).Where("id = ?", merchant.ID).Update("name", newName).Error; err != nil {
+		log.Printf("[UpdateSelfMerchant] local mirror update failed merchant=%s: %v", merchant.ID, err)
+		c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "IAM 已改名，本地同步失败，请重试"})
+		return
+	}
+	merchant.Name = newName
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": merchant})
+}
+
 // UpdateMerchant PUT /api/merchants/:id - Update merchant
 func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 	id := c.Param("id")
 
 	var input struct {
-		Name               string `json:"name"`
-		Phone              string `json:"phone"`
-		Address            string `json:"address"`
-		MerchantType       string `json:"merchant_type"`
-		TransitAddress     string `json:"transit_address"`
-		TransitPhone       string `json:"transit_phone"`
-		TransitContactName string `json:"transit_contact_name"`
-		AdminUID           string `json:"admin_uid"`
+		Name               string          `json:"name"`
+		Phone              string          `json:"phone"`
+		Address            string          `json:"address"`
+		MerchantType       string          `json:"merchant_type"`
+		TransitAddress     string          `json:"transit_address"`
+		TransitPhone       string          `json:"transit_phone"`
+		TransitContactName string          `json:"transit_contact_name"`
+		AdminUID           json.RawMessage `json:"admin_uid"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
-			"message": "Invalid input: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -551,296 +767,139 @@ func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 		return
 	}
 
-	// #2459: IAM organizations.name 是商户名的权威源，merchants.name 只是本地镜像（D1）。
-	// 改名必须先写 IAM，成功后才写本地；任何 IAM 失败都不落库（含 admin_uid 变更，D3）。
+	// #2546 D15：普通字段更新与所有权转让分离且有序。
+	// 1) 先只写请求中出现的普通字段（map Updates，避免 Save 回写整行）。
+	updates := map[string]interface{}{}
+	// #2459（D1/D3/D7/D11）：IAM organizations.name 是权威源，merchants.name 只是镜像。
+	// 本路由（平台/系统管理员通道）改名 = 先写 IAM，成功后才写本地；IAM 失败一律不落库。
 	origName := merchant.Name
 	newName := strings.TrimSpace(input.Name)
 	nameChanged := newName != "" && newName != origName
-
 	if nameChanged {
-		// D7（Owner O3）：商户名只允许商户管理员（OWNER）修改；平台/系统管理员改名一律 403。
-		if middleware.GetBusinessRole(c.Request.Context()) != middleware.BusinessRoleMerchantAdmin {
-			c.JSON(http.StatusForbidden, gin.H{
-				"code":    40301,
-				"message": "仅商户管理员可修改商户名称",
-			})
+		role := middleware.GetBusinessRole(c.Request.Context())
+		if role != middleware.BusinessRoleSystemAdmin && role != middleware.BusinessRolePlatformStaff {
+			// D13/R12：商户管理员改自己的名字必须走自助通道 PUT /api/merchant/self。
+			c.JSON(http.StatusForbidden, gin.H{"code": 40303, "message": "商户管理员请使用商户资料页自助改名"})
 			return
 		}
-		// 未绑定 IAM 组织时只能单边改本地 → 必然漂移，直接拒绝。
-		if strings.TrimSpace(merchant.OrgID) == "" {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"code":    40002,
-				"message": "该商户未绑定 IAM 组织，无法改名（禁止本地单边改名）",
-			})
-			return
-		}
-
-		iamClient := services.NewIAMClient()
-		userToken := services.ExtractUserToken(c)
-
-		// D8（Owner O3）：namespace 内唯一预检（IAM 侧尚无唯一索引，见 tracking Issue）。
-		// 先做本地跨商户兜底（廉价、不依赖 IAM 可见性），再用服务凭据查 IAM 全 namespace。
-		localConflictID, localErr := findLocalMerchantNameConflict(c.Request.Context(), merchant.ID, newName)
-		if localErr != nil {
-			log.Printf("[UpdateMerchant] failed to verify merchant name uniqueness locally org_id=%s: %v", merchant.OrgID, localErr)
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"code":    50000,
-				"message": "无法校验商户名唯一性（本地）: " + localErr.Error(),
-			})
-			return
-		}
-		if localConflictID != "" {
-			log.Printf("[UpdateMerchant] merchant name conflict (local) org_id=%s conflict_merchant=%s name=%q",
-				merchant.OrgID, localConflictID, newName)
-			c.JSON(http.StatusConflict, gin.H{
-				"code":    40900,
-				"message": "商户名在命名空间内已存在",
-			})
-			return
-		}
-
-		conflictOrgID, listErr := findOrganizationNameConflict(iamClient, merchant.OrgID, newName)
-		if listErr != nil {
-			log.Printf("[UpdateMerchant] failed to verify merchant name uniqueness org_id=%s: %v", merchant.OrgID, listErr)
-			c.JSON(http.StatusBadGateway, gin.H{
-				"code":    50000,
-				"message": "无法校验商户名唯一性: " + listErr.Error(),
-			})
-			return
-		}
-		if conflictOrgID != "" {
-			log.Printf("[UpdateMerchant] merchant name conflict org_id=%s conflict_org=%s name=%q",
-				merchant.OrgID, conflictOrgID, newName)
-			c.JSON(http.StatusConflict, gin.H{
-				"code":    40900,
-				"message": "商户名在命名空间内已存在",
-			})
-			return
-		}
-
-		var iamErr error
-		if userToken == "" {
-			// 无调用者令牌（内部调用/测试）：直接使用服务凭据。
-			_, iamErr = iamClient.UpdateOrganizationName(merchant.OrgID, newName)
-		} else {
-			_, iamErr = iamClient.UpdateOrganizationNameWithToken(userToken, merchant.OrgID, newName)
-			if iamErr != nil && errors.Is(iamErr, services.ErrIAMForbidden) &&
-				middleware.GetSysPerm(c.Request.Context())&(1<<middleware.SysPermTenantUpdate) != 0 {
-				// D4：用户令牌被 IAM 拒绝但本地已通过 tenant_update →
-				// 用服务凭据重试一次（不静默只改本地），并留审计日志。
-				log.Printf("[UpdateMerchant] IAM rename escalated to service credentials user=%s org=%s",
-					middleware.GetUserID(c.Request.Context()), merchant.OrgID)
-				_, iamErr = iamClient.UpdateOrganizationName(merchant.OrgID, newName)
+		if failBody := renameMerchantOrgName(c, db, &merchant, newName); failBody != nil {
+			code, _ := (*failBody)["code"].(int)
+			status := http.StatusInternalServerError
+			switch code {
+			case 40900:
+				status = http.StatusConflict
+			case 40400:
+				status = http.StatusNotFound
+			case 40301:
+				status = http.StatusForbidden
+			case 40002:
+				status = http.StatusBadRequest
+			case 50000:
+				// IAM 上游故障（或本地校验失败）：与 #2457 同构取 502 语义
+				status = http.StatusBadGateway
 			}
-		}
-		if iamErr != nil {
-			log.Printf("[UpdateMerchant] IAM organization rename failed org_id=%s: %v", merchant.OrgID, iamErr)
-			switch {
-			case errors.Is(iamErr, services.ErrIAMForbidden):
-				c.JSON(http.StatusForbidden, gin.H{
-					"code":    40301,
-					"message": "IAM 拒绝修改商户组织名（权限不足）: " + iamErr.Error(),
-				})
-			case errors.Is(iamErr, services.ErrIAMOrgNotFound):
-				c.JSON(http.StatusNotFound, gin.H{
-					"code":    40400,
-					"message": "IAM 组织不存在（org_id 失效）: " + iamErr.Error(),
-				})
-			case errors.Is(iamErr, services.ErrIAMOrgNameConflict):
-				c.JSON(http.StatusConflict, gin.H{
-					"code":    40900,
-					"message": "商户名在命名空间内已存在（IAM 组织名冲突）: " + iamErr.Error(),
-				})
-			default:
-				// D11（#2459 v3）：默认失败分支与 #2457 站点改名同构 —— 网关级 502，
-				// 而不是 500（上游 IAM 故障属于 bad gateway 语义）。
-				c.JSON(http.StatusBadGateway, gin.H{
-					"code":    50000,
-					"message": "IAM 更新商户组织名失败: " + iamErr.Error(),
-				})
-			}
-			// IAM 失败 → 不落库（D3：admin_uid 变更一并放弃，避免半更新）。
+			c.JSON(status, *failBody)
 			return
 		}
-		log.Printf("[UpdateMerchant] IAM organization renamed org_id=%s name=%q", merchant.OrgID, newName)
-	}
-
-	// Update fields
-	if nameChanged {
-		merchant.Name = newName
+		updates["name"] = newName
 	}
 	if input.Phone != "" {
-		merchant.Phone = input.Phone
+		updates["phone"] = input.Phone
 	}
 	if input.Address != "" {
-		merchant.Address = input.Address
+		updates["address"] = input.Address
 	}
 	if input.MerchantType != "" {
-		merchant.MerchantType = input.MerchantType
+		updates["merchant_type"] = input.MerchantType
 	}
 	if input.TransitAddress != "" {
-		merchant.TransitAddress = input.TransitAddress
+		updates["transit_address"] = input.TransitAddress
 	}
 	if input.TransitPhone != "" {
-		merchant.TransitPhone = input.TransitPhone
+		updates["transit_phone"] = input.TransitPhone
 	}
 	if input.TransitContactName != "" {
-		merchant.TransitContactName = input.TransitContactName
+		updates["transit_contact_name"] = input.TransitContactName
 	}
-
-	// Handle admin_uid change
-	nilUUID := "00000000-0000-0000-0000-000000000000"
-	newAdmin := input.AdminUID
-	oldAdmin := merchant.AdminUID
-
-	if newAdmin == "" || newAdmin == nilUUID {
-		newAdmin = ""
-	}
-	if oldAdmin == "" || oldAdmin == nilUUID {
-		oldAdmin = ""
-	}
-
-	// #2461 D3：换管理员 = 补偿式全成败（bind 新 → demote 旧；demote 失败则解绑新并 502）。
-	adminWarning := ""
-	if newAdmin != oldAdmin {
-		iamClient := services.NewIAMClient()
-		operatorID := middleware.GetUserID(c.Request.Context())
-		userToken := services.ExtractUserToken(c)
-
-		newBound := false
-		var newUser models.User
-
-		// Bind new admin if provided (bind first per #618 best practice)
-		if input.AdminUID != "" && input.AdminUID != nilUUID && merchant.OrgID != "" {
-			if err := database.GetDB().Where("id = ?", input.AdminUID).First(&newUser).Error; err == nil && newUser.IAMSub != "" {
-				if bindErr := iamClient.BindUserToOrganizationWithToken(userToken, newUser.IAMSub, merchant.OrgID, "OWNER", operatorID); bindErr != nil {
-					// #2461：bind 失败不得只 log —— 通过 admin_pending + admin_sync_warning 显式可见。
-					log.Printf("[UpdateMerchant] Failed to bind new admin %s: %v", newUser.IAMSub, bindErr)
-					adminWarning = "新管理员绑定 IAM 失败：" + bindErr.Error()
-				} else {
-					newBound = true
-				}
-				merchant.AdminPending = true
-			} else {
-				merchant.AdminPending = true
-			}
-		}
-
-		// Demote old admin if there was one
-		if oldAdmin != "" && merchant.OrgID != "" {
-			var oldUser models.User
-			if err := database.GetDB().Where("id = ?", merchant.AdminUID).First(&oldUser).Error; err == nil && oldUser.IAMSub != "" {
-				if demoteErr := iamClient.UpdateUserRoleInOrgWithToken(userToken, merchant.OrgID, oldUser.IAMSub, "USER"); demoteErr != nil {
-					log.Printf("[UpdateMerchant] Failed to demote old admin %s: %v", oldUser.IAMSub, demoteErr)
-					// 补偿：解绑刚绑定的新管理员，保证「换管理员」全成败
-					if newBound {
-						if unbindErr := iamClient.UnbindUserFromOrganizationWithToken(userToken, newUser.IAMSub, merchant.OrgID, newUser.IAMSub); unbindErr != nil {
-							log.Printf("[UpdateMerchant] CRITICAL: compensation unbind failed new_admin=%s org=%s: %v", newUser.IAMSub, merchant.OrgID, unbindErr)
-							c.JSON(http.StatusInternalServerError, gin.H{
-								"code":    50000,
-								"message": "换管理员失败（旧管理员降级失败且新管理员解绑失败），请联系管理员人工核对 IAM 组织关系",
-							})
-							return
-						}
-					}
-					c.JSON(http.StatusBadGateway, gin.H{
-						"code":    50000,
-						"message": "换管理员失败（旧管理员降级失败），请重试",
-					})
-					return
-				}
-			}
-		}
-
-		// Update local record
-		if input.AdminUID == "" || input.AdminUID == nilUUID {
-			merchant.AdminUID = nilUUID
-			merchant.AdminPending = false
-		} else {
-			merchant.AdminUID = input.AdminUID
-		}
-	}
-
-	result = db.Save(&merchant)
-	if result.Error != nil {
-		if nameChanged {
-			// IAM 已改名、本地失败：显式告知可重试（重试走同名分支补本地，D3）。
+	if len(updates) > 0 {
+		upd := db.Model(&models.Merchant{}).
+			Where("id = ? AND tenant_id = ?", merchant.ID, merchant.TenantID).
+			Updates(updates)
+		if upd.Error != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"code":    50000,
-				"message": "IAM 已改名，本地同步失败，请重试: " + result.Error.Error(),
+				"message": "Failed to update merchant: " + upd.Error.Error(),
 			})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50000,
-			"message": "Failed to update merchant: " + result.Error.Error(),
-		})
-		return
+	}
+
+	// 2) 再转让所有权（唯一写入路径，见 transferMerchantOwnership）。
+	// RawMessage 区分「字段缺省（不动所有权）」「显式 null（拒绝）」「有值」：
+	// OWNER 不能删除也不能清空，只能转让（#2546 D4/Low-3，fail-fast 不静默）。
+	if input.AdminUID != nil {
+		if strings.TrimSpace(string(input.AdminUID)) == "null" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "所有人不能置空，只能转让所有权"})
+			return
+		}
+		var requestedOwner string
+		if err := json.Unmarshal(input.AdminUID, &requestedOwner); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "admin_uid 必须是字符串"})
+			return
+		}
+		requestedOwner = strings.TrimSpace(requestedOwner)
+		if requestedOwner == nilUUID2546 {
+			requestedOwner = ""
+		}
+		if requestedOwner == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "所有人不能清空，只能转让所有权"})
+			return
+		}
+		// #2546 D1b/D14：所有权比较统一在本地 users.id 空间。
+		oldOwner, _, ownerErr := merchantOwnerLocalUID(c.Request.Context(), db, merchant)
+		if ownerErr != nil {
+			// #2592：诊断只进日志，5xx 文案必须是固定字面量。
+			log.Printf("[UpdateMerchant] owner resolution failed merchant=%s: %v", merchant.ID, ownerErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "读取商户所有人信息失败，请稍后重试"})
+			return
+		}
+		if requestedOwner != oldOwner {
+			previousOwnerID, transferErr := transferMerchantOwnership(c, db, merchant, requestedOwner)
+			if transferErr != nil {
+				var typed *ownershipTransferError
+				if errors.As(transferErr, &typed) {
+					msg := typed.Message
+					if nameChanged {
+						// D14/R21：名称已按 IAM 权威写入（本地镜像已落），失败只影响管理员变更。
+						msg = "名称已更新，" + typed.Message
+					}
+					c.JSON(typed.Status, gin.H{"code": typed.Code, "message": msg})
+					return
+				}
+				// #2592：非类型化转让错误（防御分支）同样只回固定文案。
+				log.Printf("[UpdateMerchant] ownership transfer failed merchant=%s new_owner=%s: %v", merchant.ID, requestedOwner, transferErr)
+				msg := "转让所有权失败（IAM），请稍后重试"
+				if nameChanged {
+					// D14/R21：名称已按 IAM 权威写入，失败只影响管理员变更 → 不回滚名称。
+					msg = "名称已更新，管理员变更失败（IAM），请稍后重试"
+				}
+				c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": msg})
+				return
+			}
+			log.Printf("[UpdateMerchant] ownership transferred merchant=%s previous_owner=%s new_owner=%s", merchant.ID, previousOwnerID, requestedOwner)
+		}
+	}
+
+	// 3) 转让已写库，仅重新读取用于响应快照（不再 Save，避免覆盖内存字段）。
+	if err := db.Where("id = ?", merchant.ID).First(&merchant).Error; err != nil {
+		log.Printf("[UpdateMerchant] reload after update failed merchant=%s: %v", merchant.ID, err)
 	}
 
 	resp := gin.H{
 		"code": 20000,
 		"data": merchant,
 	}
-	// #2461：新管理员 bind 失败时除 admin_pending 外还要有显式告警字段（禁止只 log）。
-	if adminWarning != "" {
-		resp["admin_sync_warning"] = adminWarning
-	}
 	c.JSON(http.StatusOK, resp)
-}
-
-// findOrganizationNameConflict 在 IAM 同 namespace 的组织中查找与 newName 重名
-// （lower + trim 归一）的其它组织，返回其 org_id；无冲突返回空串。
-// #2459 D8（Owner O3）：IAM 侧尚无 (namespace_id, lower(name)) 唯一索引，
-// tuneloop 在改名前置预检覆盖常规路径；并发绕过由 beaconiam 跟踪 Issue 收敛。
-//
-// 必须用**服务凭据**（namespace 级可见性）读取列表：#2459 审计阻断项 A —— 调用者
-// 令牌会被 IAM ListOrgs 的 visibility scope 裁剪（商户管理员只看到本商户子树），
-// 跨商户同名会被放行；SelfOnly 角色下用户令牌列表直接 403，改名被误判为故障。
-// 权限判定仍由 IAM 在真正的改名 PUT 上完成（D7 不变）。
-func findOrganizationNameConflict(client *services.IAMClient, ownOrgID, newName string) (string, error) {
-	orgs, err := client.ListOrganizations()
-	if err != nil {
-		return "", err
-	}
-	target := strings.ToLower(strings.TrimSpace(newName))
-	ownOrgID = strings.TrimSpace(ownOrgID)
-	for _, org := range orgs {
-		if strings.TrimSpace(org.ID) == ownOrgID {
-			continue
-		}
-		if strings.ToLower(strings.TrimSpace(org.Name)) == target {
-			return org.ID, nil
-		}
-	}
-	return "", nil
-}
-
-// findLocalMerchantNameConflict 是 namespace 内唯一性的本地兜底预检：
-// IAM 列表受可见性/分页/故障影响可能漏掉对方组织，而同 namespace 的其它商户在本地
-// merchants 表里一定可见（#2459 审计建议 2，双保险）。
-//
-// 这里显式跳过自动 tenant 过滤（ExplicitTenantScopeOnly）：本次查询的目的正是跨
-// tenant 比较同 namespace 的商户名，且只回报「是否重名」，不返回其它字段。
-func findLocalMerchantNameConflict(ctx context.Context, excludeMerchantID, newName string) (string, error) {
-	target := strings.ToLower(strings.TrimSpace(newName))
-	excludeMerchantID = strings.TrimSpace(excludeMerchantID)
-	if target == "" || excludeMerchantID == "" {
-		return "", nil
-	}
-	var hit models.Merchant
-	err := database.GetDB().WithContext(database.ExplicitTenantScopeOnly(ctx)).
-		Model(&models.Merchant{}).
-		Select("id").
-		Where("id <> ?", excludeMerchantID).
-		Where("lower(btrim(name)) = ?", target).
-		Order("created_at ASC").
-		Limit(1).
-		Find(&hit).Error
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(hit.ID), nil
 }
 
 // DeleteMerchant DELETE /api/merchants/:id - Delete merchant
@@ -910,7 +969,8 @@ func (h *MerchantHandler) DeleteMerchant(c *gin.Context) {
 	db.Where("tenant_id = ?", tenantID).Find(&merchantMembers)
 	for _, m := range merchantMembers {
 		if err := unbind(m.UserID, merchant.OrgID); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "级联解除商户成员失败：" + err.Error()})
+			log.Printf("[MerchantDelete] cascade unbind merchant member failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "级联解除商户成员失败，请稍后再试"})
 			return
 		}
 	}
@@ -922,7 +982,8 @@ func (h *MerchantHandler) DeleteMerchant(c *gin.Context) {
 			continue
 		}
 		if err := unbind(m.UserID, site.OrgID); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "级联解除网点成员失败：" + err.Error()})
+			log.Printf("[MerchantDelete] cascade unbind site member failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "级联解除网点成员失败，请稍后再试"})
 			return
 		}
 	}

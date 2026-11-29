@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -27,6 +28,31 @@ func NewConfirmationSessionHandler() *ConfirmationSessionHandler {
 	return &ConfirmationSessionHandler{}
 }
 
+// confirmableStatuses 是「可被翻转为 confirmed」的唯一白名单（#2576 D1）：
+//   - waiting = 等待用户确认；
+//   - failed  = IAM 已确认但动作执行失败，允许重试。
+//
+// rejected（用户显式否决）与 expired（IAM 24h 超时）永不进入集合。
+var confirmableStatuses = map[string]bool{
+	"waiting": true,
+	"failed":  true,
+}
+
+// confirmableStatusOrder 固定白名单的 canonical 顺序（CAS 谓词取值顺序稳定）。
+var confirmableStatusOrder = []string{"waiting", "failed"}
+
+// ConfirmableStatuses 返回可确认状态切片（供条件更新谓词使用）。
+// 调用点禁止重复书写状态字面量——判定与写入必须共用本白名单（#2576 D1/D2）。
+func ConfirmableStatuses() []string {
+	out := make([]string, 0, len(confirmableStatusOrder))
+	for _, status := range confirmableStatusOrder {
+		if confirmableStatuses[status] {
+			out = append(out, status)
+		}
+	}
+	return out
+}
+
 // CreateConfirmationSession POST /api/confirmation-sessions
 func (h *ConfirmationSessionHandler) Create(c *gin.Context) {
 	var req struct {
@@ -41,7 +67,7 @@ func (h *ConfirmationSessionHandler) Create(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
-			"message": "invalid request: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -177,30 +203,56 @@ func (h *ConfirmationSessionHandler) Confirm(c *gin.Context) {
 		return
 	}
 
-	// Check if already expired
-	if time.Now().After(session.ExpiresAt) {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "confirmation link has expired"})
-		return
-	}
-
-	// Check if already confirmed
-	if session.Status == "confirmed" {
-		c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "already confirmed"})
-		return
-	}
-
-	// Update session status
+	// #2576 D2：状态转移判定压进写操作本身（条件更新 / CAS），禁止「读到什么就写什么」
+	// 的整行 Save。只有白名单（waiting/failed）且未过期的会话能被翻转为 confirmed；
+	// rejected / expired / 未知状态在 SQL 层就不可能命中，因此不会执行动作。
 	now := time.Now()
-	session.Status = "confirmed"
-	session.ConfirmedAt = &now
-
-	if err := db.Save(&session).Error; err != nil {
+	res := db.Model(&models.ConfirmationSession{}).
+		Where("id = ? AND tenant_id = ? AND token = ? AND status IN ? AND expires_at > ?",
+			id, tenantID, token, ConfirmableStatuses(), now).
+		Updates(map[string]any{
+			"status":       "confirmed",
+			"confirmed_at": now,
+			"updated_at":   now,
+		})
+	if res.Error != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to confirm session"})
 		return
 	}
 
-	// Execute the action
+	if res.RowsAffected == 0 {
+		// 未命中：只重读分类，不写状态、不执行动作（#2576 D3 判定顺序）。
+		var current models.ConfirmationSession
+		if err := db.Where("id = ? AND tenant_id = ? AND token = ?", id, tenantID, token).
+			First(&current).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "invalid session or token"})
+			} else {
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to verify session"})
+			}
+			return
+		}
+		switch {
+		case now.After(current.ExpiresAt):
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "confirmation link has expired"})
+		case current.Status == "confirmed":
+			c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "already confirmed"})
+		case current.Status == "rejected":
+			c.JSON(http.StatusConflict, gin.H{"code": 40901, "message": "session already rejected"})
+		default:
+			c.JSON(http.StatusConflict, gin.H{"code": 40901, "message": "session is not confirmable"})
+		}
+		return
+	}
+
+	// CAS 命中：状态已由 waiting/failed 转为 confirmed，执行一次动作。
+	session.Status = "confirmed"
+	session.ConfirmedAt = &now
+
 	if err := h.executeAction(&session); err != nil {
+		// #2542: the session was already persisted as "confirmed" above; a failed
+		// action must not leave that receipt behind.
+		failSession(db, &session, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to execute action: " + err.Error()})
 		return
 	}
@@ -229,7 +281,8 @@ func (h *ConfirmationSessionHandler) Reject(c *gin.Context) {
 
 	db := database.GetDB().WithContext(ctx)
 
-	// Verify session exists and matches token
+	// Verify session exists and matches token (404 only; the guard below decides
+	// whether the write is allowed).
 	var session models.ConfirmationSession
 	if err := db.Where("id = ? AND tenant_id = ? AND token = ?", id, tenantID, req.Token).First(&session).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
@@ -240,17 +293,55 @@ func (h *ConfirmationSessionHandler) Reject(c *gin.Context) {
 		return
 	}
 
-	// Update status to rejected
-	session.Status = "rejected"
-	if err := db.Save(&session).Error; err != nil {
+	// #2575 D8: the only write point is a conditional UPDATE. It is the guard and
+	// the write in one statement, so a concurrent Confirm cannot interleave with a
+	// read-decide-write window (the old code could flip a confirmed session back
+	// to rejected after the action had already run).
+	now := time.Now()
+	result := db.Model(&models.ConfirmationSession{}).
+		Where("id = ? AND tenant_id = ? AND token = ? AND status = ? AND expires_at > ?",
+			id, tenantID, req.Token, "waiting", now).
+		Updates(map[string]interface{}{"status": "rejected"})
+	if result.Error != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to reject session"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"code":    20000,
-		"message": "successfully rejected",
-	})
+	if result.RowsAffected == 1 {
+		c.JSON(http.StatusOK, gin.H{
+			"code":    20000,
+			"message": "successfully rejected",
+		})
+		return
+	}
+
+	// RowsAffected == 0 means the guard rejected the write. Never write here:
+	// re-read only to classify the response (expired → 40002, then status).
+	var current models.ConfirmationSession
+	if err := db.Where("id = ? AND tenant_id = ? AND token = ?", id, tenantID, req.Token).First(&current).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "invalid session or token"})
+		} else {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to verify session"})
+		}
+		return
+	}
+
+	// D2: expiry is checked first so the response matches Confirm's semantics.
+	if now.After(current.ExpiresAt) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "confirmation link has expired"})
+		return
+	}
+
+	switch current.Status {
+	case "rejected":
+		c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "already rejected"})
+	case "confirmed":
+		c.JSON(http.StatusConflict, gin.H{"code": 40901, "message": "session already confirmed"})
+	default:
+		// failed / expired / unknown / empty: never rewrite (D4).
+		c.JSON(http.StatusConflict, gin.H{"code": 40901, "message": "session is not rejectable"})
+	}
 }
 
 // generateSecureToken generates a cryptographically secure random token of specified length
@@ -288,22 +379,51 @@ func (h *ConfirmationSessionHandler) IAMConfirmationCallback(c *gin.Context) {
 
 	switch result {
 	case "accept":
-		session.Status = "confirmed"
-		session.ConfirmedAt = &now
-		session.Message = "Confirmed via IAM callback"
-
-		if err := db.Save(&session).Error; err != nil {
-			log.Printf("[IAMCallback] Failed to update session: %v", err)
+		// #2576 D5：与 Confirm 共用同一白名单，但**不校验** expires_at（IAM 是确认事实
+		// 权威）；同时保证「已 confirmed 的会话不重复执行动作」。
+		res := db.Model(&models.ConfirmationSession{}).
+			Where("id = ? AND status IN ?", session.ID, ConfirmableStatuses()).
+			Updates(map[string]any{
+				"status":       "confirmed",
+				"confirmed_at": now,
+				"message":      "Confirmed via IAM callback",
+				"updated_at":   now,
+			})
+		if res.Error != nil {
+			log.Printf("[IAMCallback] Failed to update session: %v", res.Error)
 			c.Redirect(http.StatusFound, "/confirmation-result?status=error&message=save_failed")
 			return
 		}
 
+		if res.RowsAffected == 0 {
+			// 未命中：只重读分类，绝不把 rejected/expired 翻回 confirmed，
+			// 也不对已 confirmed 的会话重复执行动作。
+			var current models.ConfirmationSession
+			if err := db.Where("id = ?", session.ID).First(&current).Error; err != nil {
+				log.Printf("[IAMCallback] Session re-read failed: %v", err)
+				c.Redirect(http.StatusFound, "/confirmation-result?status=error&message=session_not_found")
+				return
+			}
+			if current.Status == "confirmed" {
+				log.Printf("[IAMCallback] Session %s already confirmed; action not re-executed", sessionID)
+				c.Redirect(http.StatusFound, "/confirmation-result?status=error&message=already_confirmed")
+				return
+			}
+			log.Printf("[IAMCallback] Session %s not confirmable (status=%s)", sessionID, current.Status)
+			c.Redirect(http.StatusFound, "/confirmation-result?status=error&message=not_confirmable")
+			return
+		}
+
+		session.Status = "confirmed"
+		session.ConfirmedAt = &now
+		session.Message = "Confirmed via IAM callback"
+
 		if err := h.executeAction(&session); err != nil {
 			log.Printf("[IAMCallback] Failed to execute action: %v", err)
-			session.Status = "failed"
-			session.Message = fmt.Sprintf("Action execution failed: %v", err)
-			db.Save(&session)
-			c.Redirect(http.StatusFound, fmt.Sprintf("/confirmation-result?status=error&message=%s", err.Error()))
+			// #2542: receipt must say failed, not error-with-message — the
+			// /confirmation-result page renders the status=failed branch.
+			failSession(db, &session, err)
+			c.Redirect(http.StatusFound, "/confirmation-result?status=failed&action="+session.ActionType)
 			return
 		}
 
@@ -311,9 +431,42 @@ func (h *ConfirmationSessionHandler) IAMConfirmationCallback(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/confirmation-result?status=success&action="+session.ActionType)
 
 	case "reject":
-		session.Status = "rejected"
-		session.Message = "Rejected by user via IAM callback"
-		db.Save(&session)
+		// #2575 D5/D8: same conditional-update guard as Reject. `expires_at` is not
+		// checked here (IAM is the authority on the confirmation fact and reject
+		// executes no action), but a confirmed/failed session must never be flipped.
+		upd := db.Model(&models.ConfirmationSession{}).
+			Where("id = ? AND status = ?", session.ID, "waiting").
+			Updates(map[string]interface{}{
+				"status":  "rejected",
+				"message": "Rejected by user via IAM callback",
+			})
+		if upd.Error != nil {
+			log.Printf("[IAMCallback] Failed to reject session: %v", upd.Error)
+			c.Redirect(http.StatusFound, "/confirmation-result?status=error&message=save_failed")
+			return
+		}
+
+		if upd.RowsAffected == 0 {
+			// Classify without writing (D8); status may have moved in another path.
+			var current models.ConfirmationSession
+			if err := db.Where("id = ?", session.ID).First(&current).Error; err != nil {
+				log.Printf("[IAMCallback] Failed to reload session: %v", err)
+				c.Redirect(http.StatusFound, "/confirmation-result?status=error&message=session_not_found")
+				return
+			}
+			switch current.Status {
+			case "rejected":
+				log.Printf("[IAMCallback] Session %s already rejected (idempotent)", sessionID)
+				c.Redirect(http.StatusFound, "/confirmation-result?status=rejected&action="+current.ActionType)
+			case "confirmed":
+				log.Printf("[IAMCallback] Session %s already confirmed; reject ignored", sessionID)
+				c.Redirect(http.StatusFound, "/confirmation-result?status=error&message=already_confirmed")
+			default:
+				log.Printf("[IAMCallback] Session %s is not rejectable (status=%s)", sessionID, current.Status)
+				c.Redirect(http.StatusFound, "/confirmation-result?status=error&message=not_rejectable")
+			}
+			return
+		}
 
 		log.Printf("[IAMCallback] Session %s rejected", sessionID)
 		c.Redirect(http.StatusFound, "/confirmation-result?status=rejected&action="+session.ActionType)
@@ -329,6 +482,23 @@ func (h *ConfirmationSessionHandler) IAMConfirmationCallback(c *gin.Context) {
 	default:
 		log.Printf("[IAMCallback] Unknown result: %s", result)
 		c.Redirect(http.StatusFound, "/confirmation-result?status=error&message=unknown_result")
+	}
+}
+
+// failSession persists the terminal "failed" state after executeAction fails.
+//
+// #2542: Confirm / SMSCallback persist "confirmed" *before* running the action,
+// so a failed IAM write used to leave a success receipt behind. Every caller
+// keeps its own surface shape (JSON 500, redirect, SMS text) and only delegates
+// the persisted outcome here — one implementation, no per-caller copies.
+func failSession(db *gorm.DB, session *models.ConfirmationSession, actionErr error) {
+	session.Status = "failed"
+	session.Message = fmt.Sprintf("Action execution failed: %v", actionErr)
+	if err := db.Save(session).Error; err != nil {
+		// Compensation must not be silently swallowed: keep the original action
+		// error in the log so operators can reconcile the orphaned session.
+		log.Printf("[Confirm] CRITICAL: failed to persist failure state for session %s: %v (action error: %v)",
+			session.ID, err, actionErr)
 	}
 }
 
@@ -357,13 +527,27 @@ func (h *ConfirmationSessionHandler) executeAction(session *models.ConfirmationS
 			}
 			if merchant.OrgID != "" {
 				iamClient := services.NewIAMClient()
-				if err := iamClient.BindUserToOrganization(session.UserID, merchant.OrgID, "admin", ""); err != nil {
+				// #2540 D4（Owner 2026-11-26 裁定）：新建商户的管理员是商户的 OWNER。
+				// 旧写法字面量 "admin" 把创建者降为 ADMIN → 无法再用 POST /organizations
+				// 创建网点（beaconiam 该路由要求 PermissionOwner）。唯一权威映射 = toIAMRole。
+				if err := iamClient.BindUserToOrganization(session.UserID, merchant.OrgID, toIAMRole("merchant_admin"), ""); err != nil {
 					return fmt.Errorf("IAM bind failed: %w", err)
 				}
 				if t, ok := services.AllRoleTemplates["merchant_admin"]; ok && len(t.CusPermCodes) > 0 {
 					cusPerm, cusPermExt := services.ComputeCusPermBitmapExt(t.CusPermCodes, middleware.PermissionRegistry.GetCusPermBit)
 					if err := iamClient.SetUserCustomerPermissions(merchant.OrgID, session.UserID, cusPerm, cusPermExt); err != nil {
-						log.Printf("[Confirm] SetUserCustomerPermissions failed: %v", err)
+						// #2542: failing to write the customer-permission bitmap means the
+						// admin has no usable permissions, so treat it exactly like a bind
+						// failure — roll the binding back (no purge: this flow did not create
+						// the principal) and propagate the error. Logging and continuing
+						// would report success for a half-provisioned admin (AGENTS.md red
+						// line: no silent error swallowing in API call chains).
+						if unbindErr := iamClient.UnbindUserFromOrganization(session.UserID, merchant.OrgID, ""); unbindErr != nil {
+							log.Printf("[Confirm] CRITICAL: rollback unbind failed user=%s org=%s: %v (action error: %v)",
+								session.UserID, merchant.OrgID, unbindErr, err)
+							return fmt.Errorf("IAM set customer permissions failed: %w (rollback unbind also failed: %v)", err, unbindErr)
+						}
+						return fmt.Errorf("IAM set customer permissions failed: %w", err)
 					}
 				}
 			}
@@ -429,6 +613,7 @@ func (h *ConfirmationSessionHandler) SMSCallback(c *gin.Context) {
 
 		// Execute action
 		if err := h.executeAction(&session); err != nil {
+			failSession(db, &session, err)
 			c.String(http.StatusInternalServerError, "failed to execute action: "+err.Error())
 			return
 		}

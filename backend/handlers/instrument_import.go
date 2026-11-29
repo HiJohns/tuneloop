@@ -1,12 +1,14 @@
 package handlers
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"runtime"
 	"strings"
 	"time"
 	"tuneloop-backend/middleware"
+	"tuneloop-backend/models"
 	"tuneloop-backend/service"
 
 	"github.com/gin-gonic/gin"
@@ -19,6 +21,27 @@ func getMemoryUsage() uint64 {
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 	return m.Alloc / 1024 / 1024
+}
+
+// canSeeExportPriceFields 判断调用方是否可导出价格列（daily_rate / deposit / overdue_daily_fee）。
+//
+// #2579 D9：导出字段 ⊆ 列表可见字段。放行语义与 middleware.RequireCusPerm 保持一致（这是字段级裁剪，
+// 不是访问门）：系统级角色（系统管理员 / 平台员工）放行、注册表未登记该位（mock / 旧版本）放行、
+// cus_perm = 0（legacy JWT）放行；其余必须持有 instrument:delete 位。
+func canSeeExportPriceFields(ctx context.Context) bool {
+	switch middleware.GetBusinessRole(ctx) {
+	case middleware.BusinessRoleSystemAdmin, middleware.BusinessRolePlatformStaff:
+		return true
+	}
+	bit := middleware.PermissionRegistry.GetCusPermBit("instrument:delete")
+	if bit < 0 {
+		return true
+	}
+	cusPerm := middleware.GetCusPerm(ctx)
+	if cusPerm == 0 {
+		return true
+	}
+	return cusPerm&(1<<bit) != 0
 }
 
 // ImportInstruments handles Excel file upload and import with performance monitoring
@@ -135,8 +158,9 @@ func ImportInstruments(c *gin.Context) {
 
 // ExportInstruments handles instrument export to Excel
 func ExportInstruments(c *gin.Context) {
+	ctx := c.Request.Context()
 	// Get tenant ID from context
-	tenantID := middleware.GetTenantID(c.Request.Context())
+	tenantID := middleware.GetTenantID(ctx)
 	if tenantID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
@@ -145,11 +169,59 @@ func ExportInstruments(c *gin.Context) {
 		return
 	}
 
+	// Get database connection
+	db, exists := c.Get("db")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50001,
+			"message": "Database connection not available",
+		})
+		return
+	}
+	gormDB, ok := db.(*gorm.DB)
+	if !ok || gormDB == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50001,
+			"message": "Database connection not available",
+		})
+		return
+	}
+
+	// #2578 D6：`status` 与 `stock_status` 双读（库存监控写 stock_status，Dashboard 写 status）。
+	statusParam := c.Query("status")
+	if statusParam == "" {
+		statusParam = c.Query("stock_status")
+	}
+
 	// Parse query parameters
 	opts := service.ExportOptions{
 		Category:   c.Query("category"),
-		Status:     c.Query("status"),
+		Status:     statusParam,
 		SearchText: c.Query("search_text"),
+		SN:         c.Query("sn"),
+	}
+
+	// #2578 D1：分类筛选按后代展开（与 GET /api/instruments 同一实现），空则回落等值。
+	if categoryID := c.Query("category_id"); categoryID != "" {
+		if ids := getDescendantCategoryIDs(gormDB, categoryID); len(ids) > 0 {
+			opts.CategoryIDs = ids
+		} else {
+			opts.CategoryIDs = []string{categoryID}
+		}
+	}
+
+	// #2578：排除状态（csv，stock_status NOT IN）。
+	if excludeParam := c.Query("exclude_status"); excludeParam != "" {
+		for _, raw := range strings.Split(excludeParam, ",") {
+			if v := strings.TrimSpace(raw); v != "" {
+				opts.ExcludeStatus = append(opts.ExcludeStatus, v)
+			}
+		}
+	}
+
+	// #2578 D1：可见性与列表同一函数（禁止在 service 重写权限逻辑）。
+	opts.Scope = func(q *gorm.DB) *gorm.DB {
+		return applyInstrumentListScope(gormDB.WithContext(ctx), ctx, q)
 	}
 
 	// Parse fields parameter (comma-separated)
@@ -162,18 +234,57 @@ func ExportInstruments(c *gin.Context) {
 		}
 	}
 
-	// Get database connection
-	db, exists := c.Get("db")
-	if !exists {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50001,
-			"message": "Database connection not available",
-		})
-		return
+	// #2579 D10：未知字段必须显式拒绝（不得 200 + 空列）。白名单 = 有数据源字段（service.headerMap）。
+	if len(opts.Fields) > 0 {
+		kept := make([]string, 0, len(opts.Fields))
+		invalidFields := make([]string, 0)
+		for _, field := range opts.Fields {
+			if field == "" {
+				continue
+			}
+			if !service.IsExportField(field) {
+				invalidFields = append(invalidFields, field)
+				continue
+			}
+			kept = append(kept, field)
+		}
+		if len(invalidFields) > 0 {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"code":    40002,
+				"message": "invalid fields: " + strings.Join(invalidFields, ","),
+				"data":    gin.H{"invalid_fields": invalidFields},
+			})
+			return
+		}
+		opts.Fields = kept
+	}
+
+	// #2579 D9：导出字段 ⊆ 列表可见字段 —— 无 instrument:delete 时价格三列不得导出
+	//（前端选择器同样裁剪；后端二次裁剪，不依赖前端传入）。
+	if len(opts.Fields) > 0 && !canSeeExportPriceFields(ctx) {
+		opts.Fields = service.TrimPriceExportFields(opts.Fields)
+	}
+
+	// #2579 D1/D2：金额列走列表/定价同一条链（instrumentListPriceFields），
+	// 导出侧不解析 pricing / pricing_overrides JSONB；configCache 单次导出内复用。
+	pricingConfigCache := map[string]string{}
+	opts.MoneyFields = func(inst *models.Instrument) map[string]string {
+		priced := instrumentListPriceFields(ctx, inst, pricingConfigCache)
+		values := map[string]string{}
+		if priced.ResolvedDailyRate > 0 {
+			values["daily_rate"] = service.FormatCentsYuan(priced.ResolvedDailyRate)
+		}
+		if priced.Deposit != nil {
+			values["deposit"] = service.FormatCentsYuan(*priced.Deposit)
+		}
+		if priced.OverdueDailyFee != nil {
+			values["overdue_daily_fee"] = service.FormatCentsYuan(*priced.OverdueDailyFee)
+		}
+		return values
 	}
 
 	// Create service and export
-	instrumentService := service.NewInstrumentService(db.(*gorm.DB))
+	instrumentService := service.NewInstrumentService(gormDB)
 	excelFile, err := instrumentService.ExportInstruments(opts, tenantID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{

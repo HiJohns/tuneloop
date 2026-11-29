@@ -1,6 +1,14 @@
 // 后端错误消息统一解析器（#1675）
 // 后端 message 是机器可读稳定标识（英文），前端在此集中翻译为用户友好中文。
-// 三层回退：L1 message 精确匹配 → L2 code 家族映射 → L3 调用点 fallback。
+// #2480：后端也可能给出面向用户的中文文案（如「网点名称已存在」），此时必须原样透传，
+// 不能被 code 家族通用文案（40900「数据冲突，请刷新后重试」）遮蔽。
+// 解析顺序（唯一出口 resolveErrorMessage）：
+//   L1 ERROR_MESSAGE_MAP 精确英文键 → L2 可读中文 message 透传 → L3 code 家族兜底 →
+//   L4 raw_message（**已不可达**：含 CJK 的文案在 L2 已返回；层名保留仅为兼容历史
+//   断言/日志口径，不再有返回分支）→ L5 调用点 fallback。
+// #2504：ASCII 机器串（如后端硬编码 `access denied`）一律不外溢，落到 code 家族或 fallback。
+// #2560：5xx 的中文串不再「一律屏蔽」，改按**形态**判定——内部诊断形态（拼接 err.Error()）
+// 走 code_map/fallback，固定用户文案（可操作提示）原样透传；判定表见 isInternalDiagnosticMessage。
 
 // L2: code 家族 → 通用中文（兜底）
 export const ERROR_CODE_MAP = {
@@ -19,6 +27,7 @@ export const ERROR_CODE_MAP = {
   40104: '登录状态异常，请重新登录',
   40300: '暂无权限执行此操作',
   40301: '暂无权限执行此操作',
+  40303: '暂无权限访问该页面', // #2504：personnel/权限中间件「权限范围不匹配」
   40400: '未找到相关数据',
   40900: '数据冲突，请刷新后重试',
   40901: '数据冲突，请刷新后重试',
@@ -86,16 +95,90 @@ export const ERROR_MESSAGE_MAP = {
   'delete instrument failed': '删除乐器失败，请重试',
 }
 
+// #2480：判定后端 message 是否为「面向用户的可读文案」。
+// 口径：字符串且含 CJK 统一表意文字（含扩展 A）。ASCII 串视为机器码，仍走 L1/L3 映射，
+// 避免把后端英文技术串（如 `failed to load site: ...`）直接抛给用户。
+const CJK_RE = /[\u3400-\u4dbf\u4e00-\u9fff]/
+
+export function isHumanReadableMessage(message) {
+  return typeof message === 'string' && CJK_RE.test(message)
+}
+
+// #2560：内部诊断形态表（唯一 owner 见 Accepted Plan D2；PC 与 mobile 逐字一致）。
+// 小写化后 substring 匹配：后端把 err.Error() 拼进 5xx message 时几乎必然命中其一。
+export const INTERNAL_DIAGNOSTIC_MARKERS = [
+  'pq:',
+  'sqlstate',
+  'rpc error',
+  'grpc:',
+  'dial tcp',
+  'connection refused',
+  'connection reset',
+  'no such host',
+  'i/o timeout',
+  'context deadline exceeded',
+  'context canceled',
+  'unexpected eof',
+  'invalid memory address',
+  'nil pointer',
+  'panic:',
+  'runtime error',
+  'unsupported protocol scheme',
+  'x509:',
+  'cannot unmarshal',
+  'record not found',
+]
+
+// 「中文前缀 + 冒号 + ASCII 尾串」= 拼接诊断的特征形态（固定用户文案不会长这样）。
+// 方括号用 \u005B/\u005D 表示：字符类里的裸 [ ] 会被解析器当作类结束符（且 ESLint
+// no-useless-escape 不允许简单转义）。语义与原字符类逐一等价（已用样本比对）。
+const DIAGNOSTIC_TAIL_RE = /[：:]\s*[A-Za-z][A-Za-z0-9_.:@/'"()\u005B\u005D{}<>,;=+\-* ]{2,}$/
+
+// #2560：5xx message 是否为「内部诊断形态」（命中则必须屏蔽，未命中才可透传）。
+export function isInternalDiagnosticMessage(message) {
+  if (typeof message !== 'string' || message.trim() === '') return false
+  const lowered = message.toLowerCase()
+  if (INTERNAL_DIAGNOSTIC_MARKERS.some((marker) => lowered.includes(marker))) return true
+  return DIAGNOSTIC_TAIL_RE.test(message.trim())
+}
+
+function hasMessage(message) {
+  return typeof message === 'string' && message.trim() !== ''
+}
+
+// 解析核心（层序唯一 owner）；返回 { text, layer } 便于断言「哪一层胜出」。
+// layer ∈ message_map | human_message | code_map | raw_message（仅保留层名，不可达） | fallback
+export function resolveErrorCore(result, options = {}) {
+  const {
+    codeMap = ERROR_CODE_MAP,
+    messageMap = ERROR_MESSAGE_MAP,
+    fallback = '操作失败，请重试',
+  } = options
+  if (!result) return { text: fallback, layer: 'fallback' }
+  const { code, message } = result
+  if (hasMessage(message) && messageMap[message]) return { text: messageMap[message], layer: 'message_map' }
+  // #2497/#2560：5xx（code >= 50000）的中文串按**形态**判定——
+  // 内部诊断（拼接 err.Error()）必须走 code_map/fallback 屏蔽；固定用户文案（可操作提示）
+  // 原样透传，否则用户会失去处置指引（#2560 主诉）。
+  const numericCode = Number(code)
+  const isServerError = Number.isFinite(numericCode) && numericCode >= 50000
+  if (isServerError && hasMessage(message) && isHumanReadableMessage(message)) {
+    if (isInternalDiagnosticMessage(message)) {
+      const mapped = codeMap[code] || codeMap[numericCode]
+      return mapped ? { text: mapped, layer: 'code_map' } : { text: fallback, layer: 'fallback' }
+    }
+    return { text: message, layer: 'human_message' }
+  }
+  // #2480：可读中文文案优先于 code 家族通用文案（40900/40901 等）——
+  // #2290/#2104 曾把 4091x 排除出 map，本单把规则升级为「含 CJK 即优先透传」。
+  if (isHumanReadableMessage(message)) return { text: message, layer: 'human_message' }
+  if (code && codeMap[code]) return { text: codeMap[code], layer: 'code_map' }
+  // #2504 D8：L4 raw_message 返回分支已删除（不可达：含 CJK 的文案在 L2 已返回）。
+  // 未知 code + ASCII 机器串（如 `access denied`）一律走 fallback，不直出后端技术串。
+  return { text: fallback, layer: 'fallback' }
+}
+
 // 解析器（唯一出口）
 export function resolveErrorMessage(result, fallback = '操作失败，请重试') {
-  if (!result) return fallback
-  const { code, message } = result
-  if (message && ERROR_MESSAGE_MAP[message]) return ERROR_MESSAGE_MAP[message]
-  if (code && ERROR_CODE_MAP[code]) return ERROR_CODE_MAP[code]
-  // #2290：4091x（IAM 用户名/手机号/邮箱冲突）依赖后端中文 message 透传，
-  // 禁止加入 ERROR_CODE_MAP —— code 映射会遮蔽具体字段值。
-  // #2104：未知 code 且后端给出可执行 message（如 40912「学生证作为第二证件需介绍信…」）
-  // 直接透传——不再被通用 fallback 遮蔽为「数据冲突，请刷新后重试」（#2100 教训）
-  if (message) return message
-  return fallback
+  return resolveErrorCore(result, { fallback }).text
 }

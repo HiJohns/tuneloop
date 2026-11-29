@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -51,6 +52,8 @@ func (h *UserStaffHandler) ListStaff(c *gin.Context) {
 
 	// Build query
 	query := db.Where("tenant_id = ? AND deleted_at IS NULL", tenantID)
+	// #2567 D3：合并后废止（obsolete）的账户不得出现在成员列表。
+	query = query.Where("status IN ?", visibleUserStatuses)
 
 	if scopedDB, err := middleware.ApplyOrgScope(query, ctx); err == nil {
 		query = scopedDB
@@ -202,7 +205,7 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "invalid request body: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
 		return
 	}
 	// #2366 D3：username 为唯一必填登录标识；全空白视为缺失（前端已 trim，后端兜底）。
@@ -371,9 +374,18 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		return
 	}
 
-	// #2462 D1：users.role = 域角色（merchant_direct → merchant_staff 等），
-	// 与 merchant_members/site_members 保持一致；此前从不写入导致恒为空串。
-	user.Role = resolvedRole
+	// #2626 D2：users.role = 派生主角色、users.roles = 多值镜像（功能角色 ∪ 主角色）。
+	// 角色码本身仍是功能角色（site_admin / merchant_staff …），但写入必须先经
+	// DeriveRoles 统一派生，避免各处再各自拼装 role 词汇（#2626 三写侧口径问题）。
+	{
+		orgLevel := services.OrgLevelSite
+		if userType == "merchant_direct" {
+			orgLevel = services.OrgLevelMerchant
+		}
+		mirror := services.DeriveRoles(orgLevel, services.ToIAMRole(resolvedRole), []string{resolvedRole})
+		user.Role = mirror.Primary
+		user.Roles = mirror.All
+	}
 
 	if resolvedRole == "site_admin" {
 		callerRole := middleware.GetBusinessRole(c.Request.Context())
@@ -602,6 +614,31 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	})
 }
 
+// activationRoleTemplates 是激活路径允许采纳的**员工级**角色模板（#2540 D2 / Rev.3）。
+//
+// 员工激活产出的 IAM 关系角色只有 OWNER/ADMIN/STAFF/repair_technician 四种语义，
+// 因此模板必须同属员工层：平台级模板（`namespace_admin` / `sys_admin`）、商户级
+// （`merchant_admin`）与顾客（`customer`）不参与员工激活——把平台模板与员工关系
+// 角色混搭会让权限面与组织位置不一致。白名单是 `services.AllRoleTemplates` 的
+// 真子集，未知码同样落空。
+var activationRoleTemplates = map[string]struct{}{
+	"site_admin":        {},
+	"site_member":       {},
+	"merchant_staff":    {},
+	"repair_technician": {},
+}
+
+// resolveActivationRoleTemplate 返回激活时使用的业务角色模板码：
+// 仅采用**员工级**白名单内的模板；空/非法/平台级/商户级/客户 → "site_member"
+// （legacy 兜底）。纯函数，便于脱 DB 单测（#2540）。
+func resolveActivationRoleTemplate(userRole string) string {
+	role := strings.TrimSpace(userRole)
+	if _, ok := activationRoleTemplates[role]; ok {
+		return role
+	}
+	return "site_member"
+}
+
 // ActivateUser creates IAM user for an existing local user that has no iam_sub
 // POST /api/users/:id/activate
 func (h *UserStaffHandler) ActivateUser(c *gin.Context) {
@@ -615,19 +652,48 @@ func (h *UserStaffHandler) ActivateUser(c *gin.Context) {
 	}
 
 	db := database.GetDB().WithContext(ctx)
-	var user models.User
-	if err := db.Where("id = ? AND tenant_id = ? AND deleted_at IS NULL", userID, tenantID).First(&user).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
-		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query user: " + err.Error()})
-		}
+	// #2526：激活同样是 by-id 行操作，可见性判定与列表/详情同源。
+	user, lookup, lookupErr := loadVisibleStaffUser(db, ctx, userID)
+	if lookupErr != nil {
+		log.Printf("[ActivateUser] ERROR: %v", lookupErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query user: " + lookupErr.Error()})
+		return
+	}
+	switch lookup {
+	case staffUserMissing:
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+		return
+	case staffUserInvisible:
+		log.Printf("[ActivateUser] WARN: invisible staff user=%s actor=%s role=%s tid=%s oid=%s user_role=%s user_tid=%s",
+			userID, middleware.GetUserID(ctx), middleware.GetBusinessRole(ctx), tenantID,
+			middleware.GetOrgID(ctx), user.Role, user.TenantID)
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
 		return
 	}
 
 	if user.IAMSub != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "user already activated"})
 		return
+	}
+
+	// #2527 R10 / D7：激活同样要落在有效组织上。归属缺失（users.org_id 为 nil UUID）
+	// 的行不能把该值当组织发给 IAM；能由 membership 派生就用派生值，派生不出则
+	// 在创建 IAM 用户之前显式 40002 中止（否则会留下绑不上组织的孤儿账号）。
+	orgID, orgErr := effectiveOrgID(db, ctx, user)
+	if orgErr != nil {
+		log.Printf("[ActivateUser] ERROR: derive attribution org user=%s: %v", user.ID, orgErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve user attribution: " + orgErr.Error()})
+		return
+	}
+	if orgID == "" {
+		if strings.TrimSpace(user.OrgID) == nilUUIDLiteral {
+			log.Printf("[ActivateUser] WARN: activation blocked user=%s actor=%s: attribution missing (users.org_id is nil UUID, no active site membership)",
+				user.ID, middleware.GetUserID(ctx))
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "账号归属缺失，请先补全成员关系后再激活"})
+			return
+		}
+		// 历史行为：users.org_id 为空（从未回填）时回落租户 ID。
+		orgID = tenantID
 	}
 
 	iamClient := services.NewIAMClient()
@@ -661,15 +727,11 @@ func (h *UserStaffHandler) ActivateUser(c *gin.Context) {
 		return
 	}
 
-	orgID := user.OrgID
-	if orgID == "" {
-		orgID = tenantID
-	}
-
-	iamRole := services.GetBusinessRole("site_member")
-	if iamRole == "" {
-		iamRole = "staff"
-	}
+	// #2540：关系角色与客户权限模板必须同源取自 users.role。
+	// 旧写法固定 GetBusinessRole("site_member") → IAM 关系角色被写成业务码 "user"
+	// （beaconiam 不识别 → 权限 None），且权限模板硬编码 site_member，激活 site_admin 会实质降权。
+	roleTemplate := resolveActivationRoleTemplate(user.Role)
+	iamRole := services.NormalizeIAMRelationRole(toIAMRole(roleTemplate))
 	if err := iamClient.BindUserToOrganization(iamResp.UserID, orgID, iamRole, ""); err != nil {
 		if purgeErr := iamClient.PurgeUser(iamResp.UserID); purgeErr != nil {
 			log.Printf("[ActivateUser] rollback purge failed for %s: %v", iamResp.UserID, purgeErr)
@@ -678,7 +740,7 @@ func (h *UserStaffHandler) ActivateUser(c *gin.Context) {
 		return
 	}
 
-	template := services.AllRoleTemplates["site_member"]
+	template := services.AllRoleTemplates[roleTemplate]
 	if len(template.CusPermCodes) > 0 {
 		cusPerm, cusPermExt := services.ComputeCusPermBitmapExt(template.CusPermCodes, middleware.PermissionRegistry.GetCusPermBit)
 		if err := iamClient.SetUserCustomerPermissions(orgID, iamResp.UserID, cusPerm, cusPermExt); err != nil {
@@ -691,19 +753,69 @@ func (h *UserStaffHandler) ActivateUser(c *gin.Context) {
 		}
 	}
 
+	// #2540（审计 Bug 1 修复）：功能角色模板必须与客户权限位同源取自同一个 roleTemplate。
+	// 只写关系角色 + 客户权限位而不分配功能角色模板，IAM 侧 RoleTemplate.SysPermBits 不会落库，
+	// JWT fn_roles 为空 → 依赖职能角色的入口（维修师工作台、员工入口）出现缺口；
+	// CreateUser / MerchantAddMember 都会分配模板，激活路径必须与二者一致。
+	templateCode := ""
+	templates, listErr := iamClient.ListRoleTemplates(middleware.GetNamespaceID(ctx))
+	if listErr == nil {
+		for _, t := range templates {
+			if t.Code == roleTemplate {
+				templateCode = t.Code
+				break
+			}
+		}
+	}
+	var assignErr error
+	if listErr == nil && templateCode != "" {
+		assignErr = iamClient.AssignRoleTemplateToUserWithToken(
+			services.ExtractUserToken(c), iamResp.UserID, orgID, templateCode)
+	}
+	if listErr != nil || templateCode == "" || assignErr != nil {
+		reason := ""
+		switch {
+		case listErr != nil:
+			reason = "list role templates failed: " + listErr.Error()
+		case templateCode == "":
+			reason = "role template " + roleTemplate + " not found in namespace"
+		default:
+			reason = assignErr.Error()
+		}
+		log.Printf("[ActivateUser] assign role template %s failed for %s: %s", roleTemplate, iamResp.UserID, reason)
+		if unbindErr := iamClient.UnbindUserFromOrganization(iamResp.UserID, orgID, ""); unbindErr != nil {
+			log.Printf("[ActivateUser] rollback unbind failed for %s: %v", iamResp.UserID, unbindErr)
+		}
+		if purgeErr := iamClient.PurgeUser(iamResp.UserID); purgeErr != nil {
+			log.Printf("[ActivateUser] rollback purge failed for %s: %v", iamResp.UserID, purgeErr)
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "IAM assign role template failed: " + reason})
+		return
+	}
+
 	status := iamResp.Status
 	if status == "" {
 		status = "active"
 	}
-	if err := db.Model(&user).Updates(map[string]interface{}{
-		"iam_sub": iamResp.UserID,
-		"status":  status,
-	}).Error; err != nil {
+	// #2526（同根路径对称扫描）：本地回写与详情/保存同源——显式作用域 + RowsAffected 校验。
+	// 零租户存量行若仍按 users.tenant_id 过滤会静默 0 行（IAM 已创建、本地未回写 → 重复激活）。
+	act := db.WithContext(database.ExplicitTenantScopeOnly(ctx)).
+		Model(&models.User{}).
+		Where("id = ? AND deleted_at IS NULL", user.ID).
+		Updates(map[string]interface{}{
+			"iam_sub": iamResp.UserID,
+			"status":  status,
+		})
+	if act.Error != nil || act.RowsAffected == 0 {
+		reason := "no row updated"
+		if act.Error != nil {
+			reason = act.Error.Error()
+		}
 		iamClient.UnbindUserFromOrganization(iamResp.UserID, orgID, "")
 		if purgeErr := iamClient.PurgeUser(iamResp.UserID); purgeErr != nil {
 			log.Printf("[ActivateUser] rollback purge failed for %s: %v", iamResp.UserID, purgeErr)
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update user iam_sub: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update user iam_sub: " + reason})
 		return
 	}
 
@@ -800,6 +912,42 @@ func compensateSiteTransfer(iam *services.IAMClient, sub, oldOrg, newOrg, oldPri
 	return nil
 }
 
+// effectiveOrgID 返回 IAM 调用应使用的组织 ID（#2527 D3）。
+//
+// 归属权威是 membership（#2067/#2249），`users.org_id` 只是缓存：归属缺失的存量行
+// 该列为 nil UUID，直接当组织发给 IAM 会让调动/改角色必然失败。这里只做参数层派生，
+// **不回写** users.org_id/tenant_id（回填需 Owner 授权，见 #2527 T3 / D4）。
+//
+// 派生顺序：`site_members → sites.org_id`（#2508：sites.id ≠ sites.org_id），按
+// created_at 取最早一条有 org 的 membership；派不出来返回空串，由调用方显式拒绝。
+func effectiveOrgID(db *gorm.DB, ctx context.Context, user *models.User) (string, error) {
+	if user == nil {
+		return "", nil
+	}
+	if org := strings.TrimSpace(user.OrgID); !isNilAttribution(org) {
+		return org, nil
+	}
+	type orgRow struct {
+		OrgID string
+	}
+	var rows []orgRow
+	if err := db.WithContext(database.ExplicitTenantScopeOnly(ctx)).
+		Raw(`SELECT s.org_id AS org_id
+		     FROM site_members sm
+		     JOIN sites s ON s.id = sm.site_id
+		     WHERE sm.user_id = ?
+		       AND (sm.status = 'active' OR sm.status = '' OR sm.status IS NULL)
+		     ORDER BY sm.created_at ASC`, user.ID).Scan(&rows).Error; err != nil {
+		return "", fmt.Errorf("derive attribution org for user %s: %w", user.ID, err)
+	}
+	for _, row := range rows {
+		if org := strings.TrimSpace(row.OrgID); !isNilAttribution(org) {
+			return org, nil
+		}
+	}
+	return "", nil
+}
+
 // performSiteTransfer 执行 #2466 的网点迁移：IAM 先行（仅跨 org），本地单事务，
 // 失败按 D6 补偿并返回明确的 HTTP 状态（禁止半态）。
 func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, user *models.User, target models.Site) (int, gin.H) {
@@ -807,8 +955,17 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 	if targetOrg == "" {
 		targetOrg = tenantID
 	}
-	oldOrg := user.OrgID
+	// #2527 R6/R7：oldOrg 必须来自归属权威（membership 派生），不能再直接消费
+	// users.org_id —— 归属缺失行的该列是 nil UUID，发给 IAM unbind 必然失败。
+	oldOrg, orgErr := effectiveOrgID(db, c.Request.Context(), user)
+	if orgErr != nil {
+		return http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to derive current organization: " + orgErr.Error()}
+	}
 	if oldOrg == "" {
+		// 无归属且确实需要 IAM 调用 → 显式拒绝（禁止把 nil UUID 当组织发出去）。
+		if user.IAMSub != "" {
+			return http.StatusBadRequest, gin.H{"code": 40002, "message": "账号归属缺失，请先补全成员关系"}
+		}
 		oldOrg = tenantID
 	}
 	orgChanged := targetOrg != oldOrg
@@ -829,14 +986,16 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 
 	if orgChanged && sub != "" {
 		if err := iam.UnbindUserFromOrganization(sub, oldOrg, ""); err != nil {
-			return http.StatusBadGateway, gin.H{"code": 50000, "message": "切换网点失败：解绑旧组织失败：" + err.Error()}
+			log.Printf("[UserStaff] switch site: unbind old org failed: %v", err)
+			return http.StatusBadGateway, gin.H{"code": 50000, "message": "切换网点失败，请稍后再试"}
 		}
 		if err := iam.BindUserToOrganization(sub, targetOrg, toIAMRole(primaryRole), ""); err != nil {
 			if compErr := compensateSiteTransfer(iam, sub, oldOrg, targetOrg, primaryRole, roles, token); compErr != nil {
 				log.Printf("[CRITICAL] #2466 site transfer compensation failed user=%s old=%s new=%s: %v", userID, oldOrg, targetOrg, compErr)
 				return http.StatusInternalServerError, gin.H{"code": 50000, "message": "切换网点失败且 IAM 回滚失败，请联系管理员人工核对 IAM 组织关系"}
 			}
-			return http.StatusBadGateway, gin.H{"code": 50000, "message": "切换网点失败：绑定新组织失败：" + err.Error()}
+			log.Printf("[UserStaff] switch site: bind new org failed: %v", err)
+			return http.StatusBadGateway, gin.H{"code": 50000, "message": "切换网点失败，请稍后再试"}
 		}
 		iamDone = true
 		if tmpl, ok := services.AllRoleTemplates[primaryRole]; ok && len(tmpl.CusPermCodes) > 0 {
@@ -846,7 +1005,8 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 					log.Printf("[CRITICAL] #2466 permission rollback failed user=%s: %v", userID, compErr)
 					return http.StatusInternalServerError, gin.H{"code": 50000, "message": "切换网点失败且 IAM 回滚失败，请联系管理员人工核对 IAM 组织关系"}
 				}
-				return http.StatusBadGateway, gin.H{"code": 50000, "message": "切换网点失败：设置权限失败：" + err.Error()}
+				log.Printf("[UserStaff] switch site: set permissions failed: %v", err)
+				return http.StatusBadGateway, gin.H{"code": 50000, "message": "切换网点失败，请稍后再试"}
 			}
 		}
 		for _, r := range roles {
@@ -855,7 +1015,8 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 					log.Printf("[CRITICAL] #2466 template rollback failed user=%s: %v", userID, compErr)
 					return http.StatusInternalServerError, gin.H{"code": 50000, "message": "切换网点失败且 IAM 回滚失败，请联系管理员人工核对 IAM 组织关系"}
 				}
-				return http.StatusBadGateway, gin.H{"code": 50000, "message": "切换网点失败：同步角色模板失败：" + err.Error()}
+				log.Printf("[UserStaff] switch site: sync role template failed: %v", err)
+				return http.StatusBadGateway, gin.H{"code": 50000, "message": "切换网点失败，请稍后再试"}
 			}
 		}
 	}
@@ -952,22 +1113,28 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 // 同时返回归属网点（site_members 权威）与直属商户/维修师傅标识，供前端按类型渲染字段。
 func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 	ctx := c.Request.Context()
-	tenantID := middleware.GetTenantID(ctx)
 	userID := c.Param("id")
 
 	db := database.GetDB().WithContext(ctx)
 
-	var user models.User
-	q := db.Where("id = ? AND tenant_id = ? AND deleted_at IS NULL", userID, tenantID)
-	if scoped, err := middleware.ApplyOrgScope(q, ctx); err == nil {
-		q = scoped
+	// #2526：可见性交给人员列表同源判定（membership ∪ 员工角色旧口径）。
+	// 零租户存量行（users.tenant_id 为 nil UUID）此前按 tenant 过滤查不到 → 列表可见、
+	// 点开 404。不存在与不可见对外统一 404（不泄漏存在性），仅日志区分。
+	user, lookup, err := loadVisibleStaffUser(db, ctx, userID)
+	if err != nil {
+		log.Printf("[GetStaffUser] ERROR: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query user: " + err.Error()})
+		return
 	}
-	if err := q.First(&user).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
-		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query user: " + err.Error()})
-		}
+	switch lookup {
+	case staffUserMissing:
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+		return
+	case staffUserInvisible:
+		log.Printf("[GetStaffUser] WARN: invisible staff user=%s actor=%s role=%s tid=%s oid=%s user_role=%s user_tid=%s",
+			userID, middleware.GetUserID(ctx), middleware.GetBusinessRole(ctx),
+			middleware.GetTenantID(ctx), middleware.GetOrgID(ctx), user.Role, user.TenantID)
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
 		return
 	}
 
@@ -1021,6 +1188,9 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 	db.Model(&models.TechnicianProfile{}).Where("user_id = ?", user.ID).Count(&techCount)
 	isSiteStaff := len(memberships) > 0
 	isDirectStaff := mm.MerchantID != "" || !isSiteStaff
+	// #2626 D1（过渡兜底，只读侧）：镜像列尚未回填完时按
+	// `users.roles` → `users.role` → `site_role` → `merchant_role` 顺序回退，
+	// 保证编辑页角色初值不为空。该回退**只用于读**，写侧禁止据此回写。
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
 		"message": "success",
@@ -1033,6 +1203,7 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 			"email":            user.Email,
 			"position":         user.Position,
 			"role":             user.Role,
+			"roles":            mirrorRolesForRead(user.Roles, user.Role, primary.Role, mm.Role),
 			"status":           user.Status,
 			"tenant_id":        user.TenantID,
 			"org_id":           user.OrgID,
@@ -1049,6 +1220,36 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 	})
 }
 
+// mirrorRolesForRead 是 #2626 D1 的读侧回退链（只读，禁止据此回写）：
+// users.roles（IAM 派生的多值镜像）→ users.role（派生主角色）→ site_role → merchant_role。
+// 存量行 roles 仍是空数组时用它兜底，避免编辑页角色初值退化为空。
+func mirrorRolesForRead(roles []string, fallbacks ...string) []string {
+	cleaned := make([]string, 0, len(roles))
+	seen := make(map[string]struct{}, len(roles))
+	for _, raw := range roles {
+		code := strings.ToLower(strings.TrimSpace(raw))
+		if code == "" {
+			continue
+		}
+		if _, ok := seen[code]; ok {
+			continue
+		}
+		seen[code] = struct{}{}
+		cleaned = append(cleaned, code)
+	}
+	if len(cleaned) > 0 {
+		return cleaned
+	}
+	for _, raw := range fallbacks {
+		code := strings.ToLower(strings.TrimSpace(raw))
+		if code == "" {
+			continue
+		}
+		return []string{code}
+	}
+	return []string{}
+}
+
 func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	ctx := c.Request.Context()
 	tenantID := middleware.GetTenantID(ctx)
@@ -1061,14 +1262,22 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 
 	db := database.GetDB().WithContext(ctx)
 
-	// Check if user exists
-	var existingUser models.User
-	if err := db.Where("id = ? AND tenant_id = ? AND deleted_at IS NULL", userID, tenantID).First(&existingUser).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
-		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query user: " + err.Error()})
-		}
+	// #2526：存在性/可见性走人员列表同源判定（零租户存量行不再 404）。
+	existingUser, lookup, lookupErr := loadVisibleStaffUser(db, ctx, userID)
+	if lookupErr != nil {
+		log.Printf("[UpdateUser] ERROR: %v", lookupErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query user: " + lookupErr.Error()})
+		return
+	}
+	switch lookup {
+	case staffUserMissing:
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+		return
+	case staffUserInvisible:
+		log.Printf("[UpdateUser] WARN: invisible staff user=%s actor=%s role=%s tid=%s oid=%s user_role=%s user_tid=%s",
+			userID, middleware.GetUserID(ctx), middleware.GetBusinessRole(ctx), tenantID,
+			middleware.GetOrgID(ctx), existingUser.Role, existingUser.TenantID)
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
 		return
 	}
 
@@ -1082,7 +1291,7 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "invalid request body: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
 		return
 	}
 
@@ -1164,13 +1373,24 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 			updates["org_id"] = nil
 
 			if existingUser.IAMSub != "" {
-				oldOrgID := existingUser.OrgID
-				if oldOrgID != "" {
-					iamClient := services.NewIAMClient()
-					if err := iamClient.UnbindUserFromOrganization(existingUser.IAMSub, oldOrgID, ""); err != nil {
-						c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to unbind user from organization: " + err.Error()})
-						return
-					}
+				// #2527：解绑同样走归属派生，nil UUID 不得当组织发给 IAM。
+				oldOrgID, orgErr := effectiveOrgID(db, ctx, existingUser)
+				if orgErr != nil {
+					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to derive current organization: " + orgErr.Error()})
+					return
+				}
+				if oldOrgID == "" {
+					// #2527 R9 / D6：清空归属网点必然要解绑 IAM 组织；派生为空时
+					// 必须显式拒绝，禁止 200 静默跳过解绑（静默吞错是红线）。
+					log.Printf("[UpdateUser] WARN: clear site blocked user=%s actor=%s: attribution missing (no users.org_id, no active site membership)",
+						userID, middleware.GetUserID(ctx))
+					c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "账号归属缺失，请先补全成员关系后再清空归属网点"})
+					return
+				}
+				iamClient := services.NewIAMClient()
+				if err := iamClient.UnbindUserFromOrganization(existingUser.IAMSub, oldOrgID, ""); err != nil {
+					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to unbind user from organization: " + err.Error()})
+					return
 				}
 			}
 		} else {
@@ -1185,7 +1405,7 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 				c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "target site is not active"})
 				return
 			}
-			status, body := performSiteTransfer(c, db, tenantID, userID, &existingUser, newSite)
+			status, body := performSiteTransfer(c, db, tenantID, userID, existingUser, newSite)
 			if status != 0 {
 				c.JSON(status, body)
 				return
@@ -1198,42 +1418,95 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	roleChanged := newRole != "" && newRole != existingUser.Role
 
 	if roleChanged {
-		updates["role"] = newRole
+		// #2647 R8/D3：改角色必须同时刷新多值镜像。IAM 侧是 ADD-only 结果集
+		// （UpdateUserRoleInOrgWithToken + AssignRoleTemplateToUserWithToken(newRole)），
+		// 不会移除旧功能角色 → 镜像 = 既有镜像 ∪ 新角色；主角色按 D4 优先级派生，
+		// 避免 users.role 与 users.roles 分叉（Round 2 失败项 1）。
+		union := appendUniqueRoles(existingUser.Roles, newRole)
+		mirror := services.DeriveRoles("", services.ToIAMRole(newRole), union)
+		updates["role"] = mirror.Primary
+		// #2647 R7：map Update 绕过 serializer → users.roles 显式 ?::jsonb。
+		if err := setUserRolesMirror(updates, mirror.All); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to encode user roles: " + err.Error()})
+			return
+		}
 		// IAM 同步：失败进 role_errors（不阻断本地更新，D3/#2375）。
 		if existingUser.IAMSub != "" {
-			orgID := existingUser.OrgID
-			if orgID == "" {
-				orgID = tenantID
-			}
-			userToken := services.ExtractUserToken(c)
-			iamClient := services.NewIAMClient()
-			if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, existingUser.IAMSub, toIAMRole(newRole)); err != nil {
-				roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "update IAM role: " + err.Error()})
-			}
-			if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, existingUser.IAMSub, orgID, newRole); err != nil {
-				roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "assign role template: " + err.Error()})
+			// #2527 R5/R7：IAM org 由 membership 派生（users.org_id 缺失时为 nil UUID）。
+			orgID, orgErr := effectiveOrgID(db, ctx, existingUser)
+			if orgErr != nil {
+				roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "derive IAM org: " + orgErr.Error()})
+			} else if orgID == "" {
+				// 无归属：仍按 #2375 D3 非阻断，但必须可见，且不得把 nil UUID 发给 IAM。
+				roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "account attribution missing: IAM role not synced"})
+			} else {
+				userToken := services.ExtractUserToken(c)
+				iamClient := services.NewIAMClient()
+				if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, existingUser.IAMSub, toIAMRole(newRole)); err != nil {
+					roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "update IAM role: " + err.Error()})
+				}
+				if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, existingUser.IAMSub, orgID, newRole); err != nil {
+					roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "assign role template: " + err.Error()})
+				}
 			}
 		}
 	}
 
-	if err := db.Model(&models.User{}).Where("id = ? AND tenant_id = ?", userID, tenantID).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update user: " + err.Error()})
+	// #2526 D4：写库与读路径同源——显式作用域（不按 users.tenant_id 过滤，零租户行
+	// 否则会静默 0 行更新），并校验 RowsAffected：0 行必须 50000，禁止「保存成功但没写」。
+	upd := db.WithContext(database.ExplicitTenantScopeOnly(ctx)).
+		Model(&models.User{}).
+		Where("id = ? AND deleted_at IS NULL", userID).
+		Updates(updates)
+	if upd.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update user: " + upd.Error.Error()})
+		return
+	}
+	if upd.RowsAffected == 0 {
+		log.Printf("[UpdateUser] ERROR: no row updated user=%s actor=%s (rows_affected=0)", userID, middleware.GetUserID(ctx))
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update user: no row updated"})
 		return
 	}
 
-	// #2375：本地目标域同步（网点/商户直属），保持单一主角色（D4）。
+	// #2375：本地目标域同步（网点/商户直属）；#2482：改主角色 = 合并角色全集。
 	if roleChanged {
 		// #2475：roles 是 jsonb，map Update 不走 serializer，必须显式序列化；
-		// 序列化失败进 role_errors（可见、不静默），不阻断其它字段更新（D2）。
-		rolesExpr, rolesErr := siteMemberRolesExpr([]string{newRole})
-		if rolesErr != nil {
-			log.Printf("[UpdateUser] site_members roles encode failed user=%s: %v", userID, rolesErr)
-			roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "encode site_members roles: " + rolesErr.Error()})
-		} else if err := db.Model(&models.SiteMember{}).
-			Where("user_id = ? AND tenant_id = ?", userID, tenantID).
-			Updates(map[string]interface{}{"role": newRole, "roles": rolesExpr}).Error; err != nil {
-			log.Printf("[UpdateUser] site_members role sync failed user=%s: %v", userID, err)
-			roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "sync site_members: " + err.Error()})
+		// #2482：逐行合并（不同网点行可有不同 roles），保留其它身份，仅原位替换主角色。
+		type siteMemberRow struct {
+			ID        string
+			RolesJSON string
+		}
+		var rows []siteMemberRow
+		if err := db.Raw(
+			"SELECT id, roles::text AS roles_json FROM site_members WHERE user_id = ? AND tenant_id = ? ORDER BY site_id",
+			userID, tenantID,
+		).Scan(&rows).Error; err != nil {
+			log.Printf("[UpdateUser] site_members roles load failed user=%s: %v", userID, err)
+			roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "load site_members roles: " + err.Error()})
+			rows = nil
+		}
+		for _, row := range rows {
+			var existingRoles []string
+			if row.RolesJSON != "" {
+				if err := json.Unmarshal([]byte(row.RolesJSON), &existingRoles); err != nil {
+					log.Printf("[UpdateUser] site_members roles parse failed user=%s site_member=%s: %v", userID, row.ID, err)
+					roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "parse site_members roles: " + err.Error()})
+					continue
+				}
+			}
+			merged := mergeSiteMemberRoles(existingRoles, existingUser.Role, newRole)
+			rolesExpr, rolesErr := siteMemberRolesExpr(merged)
+			if rolesErr != nil {
+				log.Printf("[UpdateUser] site_members roles encode failed user=%s site_member=%s: %v", userID, row.ID, rolesErr)
+				roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "encode site_members roles: " + rolesErr.Error()})
+				continue
+			}
+			if err := db.Model(&models.SiteMember{}).
+				Where("id = ?", row.ID).
+				Updates(map[string]interface{}{"role": newRole, "roles": rolesExpr}).Error; err != nil {
+				log.Printf("[UpdateUser] site_members role sync failed user=%s site_member=%s: %v", userID, row.ID, err)
+				roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "sync site_members: " + err.Error()})
+			}
 		}
 		if err := db.Model(&models.MerchantMember{}).
 			Where("user_id = ? AND tenant_id = ?", userID, tenantID).
@@ -1508,7 +1781,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		IdCardNo         *string `json:"id_card_no"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "invalid request body: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -1839,6 +2112,9 @@ func (h *UserStaffHandler) BatchDeleteUsers(c *gin.Context) {
 	now := time.Now()
 	deleted := 0
 	iamClient := services.NewIAMClient()
+	// #2527 R10 / D7：归属缺失（nil UUID / 空）的行不得把该值当组织发给 IAM，
+	// 跳过解绑并显式分类，禁止静默（响应里必须能看到哪些行被跳过）。
+	skippedNoAttribution := make([]string, 0)
 
 	for _, user := range users {
 		if err := db.Model(&models.User{}).Where("id = ?", user.ID).Update("deleted_at", now).Error; err != nil {
@@ -1851,10 +2127,12 @@ func (h *UserStaffHandler) BatchDeleteUsers(c *gin.Context) {
 			if err := iamClient.DeleteUser(user.IAMSub); err != nil {
 				log.Printf("[BatchDeleteUsers] IAM DeleteUser failed for %s: %v", user.IAMSub, err)
 			}
-			if user.OrgID != "" {
-				if err := iamClient.UnbindUserFromOrganization(user.IAMSub, user.OrgID, ""); err != nil {
-					log.Printf("[BatchDeleteUsers] IAM UnbindUser failed for %s from org %s: %v", user.IAMSub, user.OrgID, err)
-				}
+			if isNilAttribution(user.OrgID) {
+				log.Printf("[BatchDeleteUsers] WARN: skip IAM unbind user=%s actor=%s: attribution missing (users.org_id=%q)",
+					user.ID, middleware.GetUserID(ctx), user.OrgID)
+				skippedNoAttribution = append(skippedNoAttribution, user.ID)
+			} else if err := iamClient.UnbindUserFromOrganization(user.IAMSub, user.OrgID, ""); err != nil {
+				log.Printf("[BatchDeleteUsers] IAM UnbindUser failed for %s from org %s: %v", user.IAMSub, user.OrgID, err)
 			}
 		}
 	}
@@ -1863,8 +2141,9 @@ func (h *UserStaffHandler) BatchDeleteUsers(c *gin.Context) {
 		"code":    20000,
 		"message": "success",
 		"data": gin.H{
-			"deleted": deleted,
-			"failed":  len(req.IDs) - deleted,
+			"deleted":                deleted,
+			"failed":                 len(req.IDs) - deleted,
+			"skipped_no_attribution": skippedNoAttribution,
 		},
 	})
 }
@@ -1882,18 +2161,54 @@ func (h *UserStaffHandler) ResetPassword(c *gin.Context) {
 		return
 	}
 
-	// Map local user IDs to IAM subs
-	db := database.GetDB().WithContext(c.Request.Context())
+	ctx := c.Request.Context()
+	db := database.GetDB().WithContext(ctx)
+
+	// #2527 R1/R2/R3：取行不再用 users.tenant_id 过滤（归属缺失行的 tenant_id 是
+	// nil UUID，会被静默丢弃），可见性交给 #2526 的唯一判定 personnelUserVisible，
+	// 并把每一行显式分类——空操作必须是可见的（禁止静默吞错）。
 	var users []models.User
-	if err := db.Where("id IN ? AND tenant_id = ? AND deleted_at IS NULL", req.UserIDs, middleware.GetTenantID(c.Request.Context())).Find(&users).Error; err != nil {
+	if err := db.WithContext(database.ExplicitTenantScopeOnly(ctx)).
+		Where("id IN ? AND deleted_at IS NULL", req.UserIDs).Find(&users).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query users: " + err.Error()})
 		return
 	}
 
-	// #2389：全部目标用户都没有邮箱 → 邮件重置必然“假成功”，显式 400（D2）。
-	if len(users) > 0 {
+	found := make(map[string]struct{}, len(users))
+	for _, user := range users {
+		found[user.ID] = struct{}{}
+	}
+
+	visibleUsers := make([]models.User, 0, len(users))
+	skippedInvisible := make([]string, 0)
+	skippedMissing := make([]string, 0)
+	for i := range users {
+		visible, err := personnelUserVisible(db, ctx, &users[i])
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to check user visibility: " + err.Error()})
+			return
+		}
+		if !visible {
+			skippedInvisible = append(skippedInvisible, users[i].ID)
+			continue
+		}
+		if strings.TrimSpace(users[i].IAMSub) == "" {
+			skippedMissing = append(skippedMissing, users[i].ID)
+			continue
+		}
+		visibleUsers = append(visibleUsers, users[i])
+	}
+	// 请求里不存在/已软删的 id 同样必须显式分类，不得静默丢弃。
+	for _, id := range req.UserIDs {
+		if _, ok := found[id]; !ok {
+			skippedMissing = append(skippedMissing, id)
+		}
+	}
+
+	// #2389：可见目标全部没有邮箱 → 邮件重置必然“假成功”，显式 400（D2）。
+	if len(visibleUsers) > 0 {
 		allWithoutEmail := true
-		for _, user := range users {
+		for _, user := range visibleUsers {
 			if strings.TrimSpace(user.Email) != "" {
 				allWithoutEmail = false
 				break
@@ -1903,6 +2218,10 @@ func (h *UserStaffHandler) ResetPassword(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"code":    40002,
 				"message": "该账号未配置邮箱，无法通过邮件重置，请使用管理员直设密码",
+				"data": gin.H{
+					"skipped_invisible": skippedInvisible,
+					"skipped_missing":   skippedMissing,
+				},
 			})
 			return
 		}
@@ -1911,20 +2230,24 @@ func (h *UserStaffHandler) ResetPassword(c *gin.Context) {
 	// #2389 Rev.3：混合批量只对有邮箱的用户发邮件；无邮箱的进入 skipped_no_email。
 	var iamSubs []string
 	skippedNoEmail := make([]string, 0)
-	for _, user := range users {
+	for _, user := range visibleUsers {
 		if strings.TrimSpace(user.Email) == "" {
 			skippedNoEmail = append(skippedNoEmail, user.ID)
 			continue
 		}
-		if user.IAMSub != "" {
-			iamSubs = append(iamSubs, user.IAMSub)
-		}
+		iamSubs = append(iamSubs, user.IAMSub)
 	}
 	if len(iamSubs) == 0 {
 		c.JSON(http.StatusOK, gin.H{
 			"code":    20000,
 			"message": "success",
-			"data":    gin.H{"sent": 0, "skipped": len(req.UserIDs), "skipped_no_email": skippedNoEmail},
+			"data": gin.H{
+				"sent":              0,
+				"skipped":           len(req.UserIDs),
+				"skipped_no_email":  skippedNoEmail,
+				"skipped_invisible": skippedInvisible,
+				"skipped_missing":   skippedMissing,
+			},
 		})
 		return
 	}
@@ -1951,8 +2274,11 @@ func (h *UserStaffHandler) ResetPassword(c *gin.Context) {
 		"code":    20000,
 		"message": "success",
 		"data": gin.H{
-			"sent":    result.Sent,
-			"skipped": result.Skipped,
+			"sent":              result.Sent,
+			"skipped":           result.Skipped,
+			"skipped_no_email":  skippedNoEmail,
+			"skipped_invisible": skippedInvisible,
+			"skipped_missing":   skippedMissing,
 		},
 	})
 }
@@ -2095,7 +2421,7 @@ func (h *UserStaffHandler) WxBindCurrentUser(c *gin.Context) {
 		Code string `json:"code" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "invalid request body: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopeWx)})
 		return
 	}
 
@@ -2128,7 +2454,7 @@ func (h *UserStaffHandler) WxBindCurrentUser(c *gin.Context) {
 		log.Printf("[WxBindCurrentUser] bind failed for user %s: %v", userID, err)
 		c.JSON(http.StatusConflict, gin.H{
 			"code":    40900,
-			"message": "微信绑定失败: " + err.Error(),
+			"message": "微信绑定失败，请稍后再试",
 		})
 		return
 	}
@@ -2151,7 +2477,7 @@ func (h *UserStaffHandler) WxMergeCurrentUser(c *gin.Context) {
 		OpenID   string `json:"openid" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "invalid request body: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
@@ -2170,8 +2496,9 @@ func (h *UserStaffHandler) WxMergeCurrentUser(c *gin.Context) {
 		return
 	}
 	if err := services.NewIAMService().WxMerge(userToken, userID, req.ToUserID, req.OpenID); err != nil {
+		// #2497：detail 只进日志（单一来源，避免同一次失败打两遍）。
 		log.Printf("[WxMergeCurrentUser] merge failed for user %s -> %s: %v", userID, req.ToUserID, err)
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "账户合并失败: " + err.Error()})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "账户合并失败，请稍后再试"})
 		return
 	}
 

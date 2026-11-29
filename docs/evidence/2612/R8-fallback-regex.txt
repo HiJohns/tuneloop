@@ -1,0 +1,17 @@
+# build=1.0.89f8d434f # commit=89f8d434f676398bf0e3b2aa5786955973fb64f1 # dirty=false
+# tree=89f8d434f676398bf0e3b2aa5786955973fb64f1
+# pre_ref=2aa3fb31783a2dead393354ad55b7d5747397ae5
+# R8（Rev.4 ⑥b）：补文案表按模式（文件正则 + 代码片段正则）匹配，禁止 file:line 字面量键
+FALLBACK_RULES_HEAD:
+  FALLBACK_RULES='frontend-pc/src/pages/admin/instrument/List\.jsx|message\.warning\(error\.message\)|排序失败
+  frontend-pc/src/pages/admin/category/List\.jsx|Failed to submit|提交失败
+  frontend-pc/src/pages/admin/category/List\.jsx|Failed to update sort|更新排序失败
+  frontend-pc/src/pages/admin/category/List\.jsx|Failed to delete|删除失败
+  frontend-pc/src/pages/System/UserManagement\.jsx|IAM|加载孤儿账号失败'
+  
+FALLBACK_MATCH_REGEX=1
+FALLBACK_LITERAL_PATH=0
+FALLBACK_MISSING=0
+FALLBACK_PATTERN_HITS=5
+FALLBACK_SITES_REQUIRING_FIX=5
+RESULT: PASS (r8)

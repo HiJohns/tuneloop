@@ -1,0 +1,13 @@
+# build=1.0.245e4f517 # commit=245e4f51788510d951551a3e60036351b3d119d5 # dirty=false
+GENERATED_AT_HEAD=605be05eefc58de628935af06c482de146289653
+DRILL_ENV=host=127.0.0.1 port=15433 user=tuneloop_user db=tuneloop_test_template strict=1
+# 改名列（brand_configs 副本 2 行 / 2 租户）：addTenantScope 注入 field.DBName；旧硬编码写法 42703 为红例
+SCOPE_HELPER_COLUMN=tenant_id_deprecated
+SCOPE_GREEN_ROWS=1
+SCOPE_FILTER_ROWS=1
+SCOPE_OLD_LITERAL_ERR=42703
+DB_GO_HARDCODED_COLUMN=0
+ZERO_CALL_HELPERS=0
+=== RUN   TestTenantIDP4Batch1TenantScope
+--- PASS: TestTenantIDP4Batch1TenantScope (0.97s)
+R5_TEST_EXIT=0

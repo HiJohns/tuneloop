@@ -1,0 +1,34 @@
+# build=1.0.6bfc3f059 # commit=6bfc3f0593c3f35c080ea3c2a34804a14c8e468e # dirty=false
+GENERATED_AT_HEAD=f775e525fc20d7b64e17b22dd961817f8121e617
+GO_BUILD_CMD=cd backend && go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-2338568 at_ms=1795934557280 wait_ms=115
+[heavy-lock] acquired scope=host slot=0 node=opencode-2338568 wait_ms=115
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795934571405 hold_ms=14125
+GO_BUILD_EXIT=0
+GO_TEST_2579_CMD=cd backend && go test ./handlers -run 'TestExportFieldValues2579|TestExportUnknownFields2579|TestExportRoleFields2579|TestExportInstruments' -count=1
+[heavy-lock] acquired scope=host slot=0 node=opencode-2338959 wait_ms=71
+ok  	tuneloop-backend/handlers	3.210s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795934582470 hold_ms=10943
+GO_TEST_2579_EXIT=0
+ESLINT_CMD=cd frontend-pc && npx eslint src/pages/admin/instrument/List.jsx src/pages/InstrumentStock.jsx
+   79:6   warning  React Hook useEffect has missing dependencies: 'fetchInstruments' and 'pagination.pageSize'. Either include them or remove the dependency array                      react-hooks/exhaustive-deps
+  291:32  warning  'deleteInstrument' was used before it was defined                                                                                                                    no-use-before-define
+
+✖ 10 problems (0 errors, 10 warnings)
+
+ESLINT_EXIT=0
+ESLINT_NOUNDEF=0
+PC_BUILD_CMD=cd frontend-pc && npm run build
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 18.42s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795934606450 hold_ms=19267
+PC_BUILD_EXIT=0
+GO_BUILD_OK=1
+GO_TEST_2579_OK=1
+GO_EXPORT_TEST_OK=1
+LEGACY_EXPORT_TEST_OK=1
+ESLINT_NOUNDEF=0
+ESLINT_OK=1
+PC_BUILD_OK=1
+R5_OK

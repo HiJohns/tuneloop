@@ -1,13 +1,24 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Table, Button, Input, Space, Tag, Image, message, Popconfirm, Select, Modal, Form, InputNumber, Checkbox } from 'antd'
+import { Table, Button, Input, Space, Tag, Image, message, Popconfirm, Select, Modal, Form, InputNumber, Checkbox, Alert } from 'antd'
 import { Row, Col } from 'antd'
-import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, EyeOutlined, ArrowUpOutlined, ArrowDownOutlined, DollarOutlined, ImportOutlined, ExportOutlined, CloseCircleFilled } from '@ant-design/icons'
-import { api, instrumentsApi, fetchBlob } from '../../../services/api'
+import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined, DollarOutlined, ImportOutlined, ExportOutlined, CloseCircleFilled } from '@ant-design/icons'
+import { api, instrumentsApi, fetchBlob, pricingApi } from '../../../services/api'
 import { formatBeijingDate } from '../../../utils/date'
 import { resolveErrorMessage } from '../../../services/errorMessages'
+import {
+  BATCH_PRICE_OPERATOR_OPTIONS,
+  BATCH_PRICE_TYPE_OPTIONS,
+  batchPricingFeedback,
+  buildBatchPricingPayload,
+} from '../../../utils/batchPricing'
 import InstrumentForm from './Form'
 import PermissionGate from '../../../components/PermissionGate'
+import {
+  INSTRUMENT_IMAGE_PLACEHOLDER,
+  instrumentImageSrc,
+} from '../../../utils/instrumentDisplay'
+import { userFacingErrorMessage } from '../../../services/apiError';
 
 const { Option } = Select
 
@@ -42,7 +53,7 @@ export default function InstrumentList() {
   
   // Import/Export state
   const [exportFieldModalVisible, setExportFieldModalVisible] = useState(false)
-  const [selectedExportFields, setSelectedExportFields] = useState([])
+  const [selectedExportFields, setSelectedExportFields] = useState(['sn', 'category_name', 'status']) // #2579 D6
 
   useEffect(() => {
     fetchCategories()
@@ -103,7 +114,7 @@ export default function InstrumentList() {
         total: response?.data?.total || list.length || 0
       })
     } catch (error) {
-      message.error('加载乐器失败: ' + error.message)
+      message.error(userFacingErrorMessage(error, '加载乐器失败'))
       setInstruments([])
     } finally {
       setLoading(false)
@@ -134,10 +145,10 @@ export default function InstrumentList() {
           ...prev,
           [record.id]: { ...(prev[record.id] || {}), [direction]: true }
         }))
-        message.warning(error.message)
+        message.warning(userFacingErrorMessage(error, '排序失败'))
         return
       }
-      message.error(error.message || '排序失败')
+      message.error(userFacingErrorMessage(error, '排序失败'))
     }
   }
 
@@ -156,10 +167,10 @@ export default function InstrumentList() {
   const baseColumns = [
     {
       title: '图片',
-      dataIndex: 'images',
-      key: 'images',
+      dataIndex: 'thumbnail',
+      key: 'thumbnail',
       width: 80,
-      render: (images, record) => (
+      render: (_, record) => (
         <a 
           onClick={(e) => {
             e.preventDefault()
@@ -168,11 +179,13 @@ export default function InstrumentList() {
           className="cursor-pointer inline-block"
         >
           <Image
-            src={record.thumbnail || (images && images.length > 0 ? images[0] : '/images/default-instrument.jpg')}
+            src={instrumentImageSrc(record)}
             alt="instrument"
             width={50}
             height={50}
             className="object-cover rounded"
+            fallback={INSTRUMENT_IMAGE_PLACEHOLDER}
+            onError={(e) => { e.currentTarget.src = INSTRUMENT_IMAGE_PLACEHOLDER }}
           />
         </a>
       )
@@ -182,7 +195,20 @@ export default function InstrumentList() {
       dataIndex: 'sn',
       key: 'sn',
       width: 140,
-      render: (text, record) => <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{(text || record.sn) || '-'}</span>
+      // #2537 D6: 识别码即详情入口（不再有独立「查看」按钮）。
+      render: (text, record) => (
+        <Button
+          type="link"
+          size="small"
+          style={{ padding: 0, fontFamily: 'monospace', fontSize: 12 }}
+          onClick={(e) => {
+            e.stopPropagation()
+            navigate(`/instruments/detail/${record.id}`)
+          }}
+        >
+          {(text || record.sn) || '-'}
+        </Button>
+      )
     },
     {
       title: '分类',
@@ -228,6 +254,7 @@ export default function InstrumentList() {
         return <Tag color={config.color}>{config.text}</Tag>
       }
     },
+    // #2537 D2: 乐器列表不再显示标准日租金 / 押金（列口径归库存监控页）。
     {
       title: '操作',
       key: 'action',
@@ -258,9 +285,6 @@ export default function InstrumentList() {
               }}
             />
           </PermissionGate>
-          <Button type="link" icon={<EyeOutlined />} onClick={() => navigate(`/instruments/detail/${record.id}`)}>
-            查看
-          </Button>
           <PermissionGate code="instrument:delete">
             <Popconfirm
               title="确定要删除这个乐器吗？"
@@ -300,7 +324,7 @@ export default function InstrumentList() {
         throw new Error(result.message || '删除失败')
       }
     } catch (error) {
-      message.error(error.message || '删除失败')
+      message.error(userFacingErrorMessage(error, '删除失败'))
     }
   }
 
@@ -341,7 +365,7 @@ export default function InstrumentList() {
         throw new Error(result.message || '批量操作失败')
       }
     } catch (error) {
-      message.error(error.message || '批量操作失败')
+      message.error(userFacingErrorMessage(error, '批量操作失败'))
     }
   }
 
@@ -381,7 +405,7 @@ export default function InstrumentList() {
             throw new Error(result.message || '批量删除失败')
           }
         } catch (error) {
-          message.error(error.message || '批量删除失败')
+          message.error(userFacingErrorMessage(error, '批量删除失败'))
         }
       }
     })
@@ -396,31 +420,35 @@ export default function InstrumentList() {
     setBatchPriceModalVisible(true)
   }
 
+  // #2514：批量设价走共享构建器 + 后端真实端点（PUT /instruments/batch-pricing）。
+  // 原实现自拼 {ids, price_type, amount, operator} 打 /instruments/batch/price → 恒 404。
   const handleBatchPriceSubmit = async () => {
     try {
       const values = await batchPriceForm.validateFields()
-      
-      const result = await api.put('/instruments/batch/price', {
-        ids: selectedRowKeys,
-        price_type: values.price_type,
-        amount: values.amount,
-        operator: values.operator
-      })
-      
-      if (result.code === 20000) {
-        message.success(`已成功修改 ${selectedRowKeys.length} 个乐器价格`)
-        setBatchPriceModalVisible(false)
-        setSelectedRowKeys([])
-        fetchInstruments(pagination.page, pagination.pageSize)
-      } else {
-        throw new Error(result.message || '批量价格修改失败')
+
+      const built = buildBatchPricingPayload(selectedRowKeys, values)
+      if (built.error) {
+        message.error(built.error)
+        return
       }
+
+      const result = await pricingApi.batchSetPricing(built.payload)
+      if (result.code !== 20000) {
+        message.error(result.message || '批量价格修改失败')
+        return
+      }
+
+      const feedback = batchPricingFeedback(result, selectedRowKeys.length)
+      message[feedback.level](feedback.text)
+      setBatchPriceModalVisible(false)
+      setSelectedRowKeys([])
+      fetchInstruments(pagination.page, pagination.pageSize)
     } catch (error) {
       if (error.errorFields) {
         // Form validation error
         console.error('Validation failed:', error)
       } else {
-        message.error(error.message || '批量价格修改失败')
+        message.error(userFacingErrorMessage(error, '批量价格修改失败'))
       }
     }
   }
@@ -435,7 +463,7 @@ export default function InstrumentList() {
       link.click()
       message.success('模板下载成功')
     } catch (error) {
-      message.error(error.message || '下载模板失败')
+      message.error(userFacingErrorMessage(error, '下载模板失败'))
     }
   }
 
@@ -464,15 +492,19 @@ export default function InstrumentList() {
       setExportFieldModalVisible(false)
       message.success('导出成功')
     } catch (error) {
-      message.error(error.message || '导出失败')
+      message.error(userFacingErrorMessage(error, '导出失败'))
     }
   }
 
+  // #2579 D3/D6：只暴露**有数据源**的导出字段（品牌/型号/库存/月租金已从后端 headerMap 移除），
+  // 默认选中识别码 + 分类 + 状态（原默认集全是死字段）。
   const fieldOptions = [
-    { label: '品牌', value: 'brand' },
-    { label: '型号', value: 'model' },
+    { label: '识别码', value: 'sn' },
     { label: '分类', value: 'category_name' },
-    { label: '库存', value: 'stock' },
+    { label: '级别', value: 'level' },
+    { label: '日租金', value: 'daily_rate' },
+    { label: '押金', value: 'deposit' },
+    { label: '逾期租金', value: 'overdue_daily_fee' },
     { label: '状态', value: 'status' },
     { label: '描述', value: 'description' }
   ]
@@ -591,12 +623,16 @@ export default function InstrumentList() {
         </Space>
         
         <Space>
-          <Button
-            icon={<ImportOutlined />}
-            onClick={() => navigate('/instruments/batch-import')}
-          >
-            导入
-          </Button>
+          {/* #2586：后端 POST /instruments/batch-import 需要 instrument:create；
+              入口按钮同口径门控，避免「按钮可见 → 点进去全 403」的死路（D6）。 */}
+          <PermissionGate code="instrument:create">
+            <Button
+              icon={<ImportOutlined />}
+              onClick={() => navigate('/instruments/batch-import')}
+            >
+              导入
+            </Button>
+          </PermissionGate>
           <PermissionGate code="instrument:create">
             <Button
               type="primary"
@@ -648,16 +684,21 @@ export default function InstrumentList() {
           form={batchPriceForm}
           layout="vertical"
         >
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="当前仅支持按日租金批量设置为固定金额"
+          />
           <Form.Item
             name="price_type"
             label="价格类型"
             rules={[{ required: true, message: '请选择价格类型' }]}
           >
             <Select placeholder="请选择价格类型">
-              <Option value="daily_rate">日租金</Option>
-              <Option value="weekly_rate">周租金</Option>
-              <Option value="monthly_rate">月租金</Option>
-              <Option value="deposit">押金</Option>
+              {BATCH_PRICE_TYPE_OPTIONS.map((option) => (
+                <Option key={option.value} value={option.value}>{option.label}</Option>
+              ))}
             </Select>
           </Form.Item>
           
@@ -667,19 +708,18 @@ export default function InstrumentList() {
             rules={[{ required: true, message: '请选择操作' }]}
           >
             <Select placeholder="请选择操作">
-              <Option value="set">设置为</Option>
-              <Option value="increase">增加</Option>
-              <Option value="decrease">减少</Option>
-              <Option value="multiply">乘以</Option>
+              {BATCH_PRICE_OPERATOR_OPTIONS.map((option) => (
+                <Option key={option.value} value={option.value}>{option.label}</Option>
+              ))}
             </Select>
           </Form.Item>
           
           <Form.Item
             name="amount"
-            label="金额/比例"
-            rules={[{ required: true, message: '请输入金额或比例' }]}
+            label="金额（元）"
+            rules={[{ required: true, message: '请输入金额' }]}
           >
-            <InputNumber min={0} style={{ width: '100%' }} placeholder="输入数值" />
+            <InputNumber min={0} style={{ width: '100%' }} placeholder="输入金额" />
           </Form.Item>
         </Form>
       </Modal>

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -70,7 +71,9 @@ func (h *WechatBindHandler) GenBindToken(c *gin.Context) {
 	userID := middleware.GetUserID(ctx)
 
 	// Lookup user
-	db := database.GetDB().WithContext(ctx)
+	// #2620：身份自查询——users.tenant_id 是 IAM 关系缓存，可能不等于 JWT tid；
+	// 查「我自己那行」不得套用自动租户 scope（#2078 同款口径）。
+	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
 	var user models.User
 	if err := db.Where("iam_sub = ?", userID).First(&user).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40004, "message": "user not found"})
@@ -185,7 +188,9 @@ func (h *WechatBindHandler) ConfirmBind(c *gin.Context) {
 
 	// Lookup user's iam_sub for IAM API call
 	ctx := c.Request.Context()
-	db := database.GetDB().WithContext(ctx)
+	// #2620：身份自查询——users.tenant_id 是 IAM 关系缓存，可能不等于 JWT tid；
+	// 查「我自己那行」不得套用自动租户 scope（#2078 同款口径）。
+	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
 	var user models.User
 	if err := db.Where("id = ?", userID).First(&user).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40004, "message": "user not found"})
@@ -205,6 +210,10 @@ func (h *WechatBindHandler) ConfirmBind(c *gin.Context) {
 		}
 		bindTokensMu.Unlock()
 
+		// #2567 变更点 4：确认页必须能让顾客看清「绑定到哪个组织 + 原来是哪位员工 +
+		// 原员工账户将被废止」。组织名/员工名从本地缓存解析，解析失败不影响合并能力。
+		orgName, staffName := describeMergeTarget(db, user.TenantID, user.OrgID, user.Name, mergeErr.TargetUserID)
+
 		c.JSON(http.StatusConflict, gin.H{
 			"code":    40900,
 			"message": "该微信已绑定其他账户，需要合并",
@@ -214,6 +223,9 @@ func (h *WechatBindHandler) ConfirmBind(c *gin.Context) {
 				"target_user_id":   mergeErr.TargetUserID,
 				"openid":           mergeErr.OpenID,
 				"merge_ticket":     mergeErr.MergeTicket,
+				"org_name":         orgName,
+				"staff_name":       staffName,
+				"retires_staff":    true,
 			},
 		})
 		return
@@ -231,6 +243,42 @@ func (h *WechatBindHandler) ConfirmBind(c *gin.Context) {
 	bindTokensMu.Unlock()
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "binding success"})
+}
+
+// describeMergeTarget resolves the human labels shown on the merge
+// confirmation screen (#2567): the organization the customer is joining and the
+// staff account that will be retired.
+//
+// The staff account is X — the admin-provisioned account the bind QR belongs to
+// (the token user), whose IAM sub is mergeErr.TargetUserID. Lookups are
+// best-effort: an unresolved label must never block the merge flow.
+func describeMergeTarget(db *gorm.DB, tenantID, orgID, tokenUserName, targetIAMSub string) (string, string) {
+	staffName := strings.TrimSpace(tokenUserName)
+
+	// Prefer the local row of the account being retired (X).
+	if sub := strings.TrimSpace(targetIAMSub); sub != "" {
+		var staff models.User
+		if err := db.Where("iam_sub = ?", sub).First(&staff).Error; err == nil {
+			if n := strings.TrimSpace(staff.Name); n != "" {
+				staffName = n
+			}
+			if staff.TenantID != "" {
+				tenantID = staff.TenantID
+			}
+			if staff.OrgID != "" {
+				orgID = staff.OrgID
+			}
+		}
+	}
+
+	orgName := ""
+	if tenantID != "" && tenantID != zeroUUID {
+		db.Raw("SELECT name FROM merchants WHERE tenant_id = ? LIMIT 1", tenantID).Scan(&orgName)
+	}
+	if strings.TrimSpace(orgName) == "" && orgID != "" && orgID != zeroUUID {
+		db.Raw("SELECT name FROM sites WHERE org_id = ? LIMIT 1", orgID).Scan(&orgName)
+	}
+	return strings.TrimSpace(orgName), staffName
 }
 
 // MergeBind completes a bind-QR needs_merge conflict (#2445).
@@ -283,7 +331,9 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 	bindTokensMu.Unlock()
 
 	ctx := c.Request.Context()
-	db := database.GetDB().WithContext(ctx)
+	// #2620：身份自查询——users.tenant_id 是 IAM 关系缓存，可能不等于 JWT tid；
+	// 查「我自己那行」不得套用自动租户 scope（#2078 同款口径）。
+	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
 	var user models.User
 	if err := db.Where("id = ?", userID).First(&user).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40004, "message": "user not found"})
@@ -293,7 +343,7 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 	result, mergeErr := services.NewIAMService().WxMergeByTicket(req.MergeTicket)
 	if mergeErr != nil {
 		log.Printf("[MergeBind] IAM wx-merge-confirm failed for token=%s: %v", req.Token, mergeErr)
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "账户合并失败: " + mergeErr.Error()})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "账户合并失败，请稍后重试"})
 		return
 	}
 	if result.FromUserID != user.IAMSub {
@@ -361,7 +411,9 @@ func (h *WechatBindHandler) Unbind(c *gin.Context) {
 	ctx := c.Request.Context()
 	userID := middleware.GetUserID(ctx)
 
-	db := database.GetDB().WithContext(ctx)
+	// #2620：身份自查询——users.tenant_id 是 IAM 关系缓存，可能不等于 JWT tid；
+	// 查「我自己那行」不得套用自动租户 scope（#2078 同款口径）。
+	db := database.GetDB().WithContext(database.IdentityCtx(ctx))
 	var user models.User
 	if err := db.Where("iam_sub = ?", userID).First(&user).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40004, "message": "user not found"})

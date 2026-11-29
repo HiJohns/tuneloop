@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -139,7 +140,7 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		IdPhotoBack       *string `json:"id_photo_back"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -158,7 +159,7 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 	// 「加赠乐币」批次入口承接（#1982）。
 	if req.Status != nil {
 		if *req.Status != "active" && *req.Status != "disabled" {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "status must be active or disabled"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "用户状态必须是启用或停用"})
 			return
 		}
 		updates["status"] = *req.Status
@@ -170,7 +171,7 @@ func (h *UserManagementHandler) Update(c *gin.Context) {
 		updates["id_photo_back"] = *req.IdPhotoBack
 	}
 	if len(updates) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "no editable fields provided"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "未提供可修改的内容"})
 		return
 	}
 
@@ -367,8 +368,9 @@ func (h *UserManagementHandler) MarkDeleted(c *gin.Context) {
 		return
 	}
 	if err := services.NewIAMClient().DeleteUser(user.IAMSub); err != nil {
+		// #2497：detail 只进日志（单一来源，避免同一次失败打两遍）。
 		log.Printf("[MarkDeleted] IAM deactivate failed user=%s: %v", user.ID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "标记删除失败：" + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "标记删除失败，请稍后再试"})
 		return
 	}
 	// 本地缓存同步（IAM 为权威）：标记 + 解除组织关联
@@ -384,17 +386,17 @@ func (h *UserManagementHandler) GrantPoints(c *gin.Context) {
 		Reason string  `json:"reason"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	req.Reason = strings.TrimSpace(req.Reason)
 	if req.Reason == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写赠送原因"})
 		return
 	}
 	amountCents := models.FromYuan(req.Amount)
 	if amountCents <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "amount must be positive"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "赠送金额必须大于 0"})
 		return
 	}
 

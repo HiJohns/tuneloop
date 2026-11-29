@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"tuneloop-backend/models"
@@ -19,21 +20,64 @@ func NewInstrumentService(db *gorm.DB) *InstrumentService {
 	return &InstrumentService{db: db}
 }
 
+// #2579：headerMap 只保留**有数据源**的字段（D3）。brand / model 的模型字段已删除，
+// monthly_rate 定价链不产出，stock 无库存概念 —— 导出它们只会得到空列/恒 0 列。
 var headerMap = map[string]string{
-	"brand":         "品牌",
-	"model":         "型号",
-	"category_name": "分类名称",
-	"level":         "级别",
-	"daily_rate":    "日租金",
-	"monthly_rate":  "月租金",
-	"deposit":       "押金",
-	"stock":         "库存数量",
-	"status":        "状态",
-	"description":   "描述",
-	"images":        "图片URL",
+	"sn":                "识别码",
+	"category_name":     "分类名称",
+	"level":             "级别",
+	"daily_rate":        "日租金",
+	"deposit":           "押金",
+	"overdue_daily_fee": "逾期租金",
+	"status":            "状态",
+	"description":       "描述",
+	"images":            "图片URL",
 }
 
 var requiredFields = []string{"category_name"}
+
+// #2579 D10：导出字段白名单 = headerMap 的键（**有数据源**的字段）。handler 用它在导出前拒绝未知字段，
+// 不得以 200 + 空列掩盖（如已移除的 brand/model/monthly_rate/stock）。
+func ExportFieldNames() []string {
+	names := make([]string, 0, len(headerMap))
+	for name := range headerMap {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// IsExportField 判断字段是否在导出白名单内（订单无关，纯字段契约）。
+func IsExportField(field string) bool {
+	_, ok := headerMap[field]
+	return ok
+}
+
+// priceExportFields 是需要 instrument:delete 才能导出的价格列（#2579 D9：导出字段 ⊆ 列表可见字段）。
+var priceExportFields = []string{"daily_rate", "deposit", "overdue_daily_fee"}
+
+// IsPriceExportField 判断字段是否为价格列。
+func IsPriceExportField(field string) bool {
+	for _, f := range priceExportFields {
+		if f == field {
+			return true
+		}
+	}
+	return false
+}
+
+// TrimPriceExportFields 返回去掉价格列后的字段列表（保持原顺序）；调用方据权限决定是否裁剪。
+func TrimPriceExportFields(fields []string) []string {
+	kept := make([]string, 0, len(fields))
+	for _, f := range fields {
+		if IsPriceExportField(f) {
+			continue
+		}
+		kept = append(kept, f)
+	}
+	return kept
+}
+
 
 var validLevels = map[string]bool{
 	"entry":  true,
@@ -64,6 +108,19 @@ type ExportOptions struct {
 	Category   string   `json:"category"`
 	Status     string   `json:"status"`
 	SearchText string   `json:"search_text"`
+
+	// #2578：导出与列表同一套过滤语义（D1：可见性由 handler 注入闭包，
+	// service 不复制权限逻辑）。
+	SN            string                  `json:"sn"`             // 识别码模糊匹配（与 GET /api/instruments?sn= 同口径）
+	CategoryIDs   []string                `json:"category_ids"`   // 已展开后代分类的 ID 集合（handler 用 getDescendantCategoryIDs）
+	ExcludeStatus []string                `json:"exclude_status"` // stock_status NOT IN（csv）
+	Scope         func(*gorm.DB) *gorm.DB `json:"-"`              // 可见性作用域闭包（applyInstrumentListScope）
+
+	// #2579：金额字段的唯一数据源由 handler 注入（instrumentListPriceFields 同链，
+	// D1：导出侧禁止自行解析 pricing / pricing_overrides JSONB）。
+	// 返回 map 的键为 daily_rate / deposit / overdue_daily_fee（已格式化为「元，2 位小数」）；
+	// 缺键表示无法解析 → 导出显示 `-`。nil 时所有金额列输出 `-`（不 panic）。
+	MoneyFields func(*models.Instrument) map[string]string `json:"-"`
 }
 
 func (s *InstrumentService) ImportInstruments(file *excelize.File, tenantID string) (*ImportResult, error) {
@@ -352,11 +409,24 @@ func (s *InstrumentService) ExportInstruments(opts ExportOptions, tenantID strin
 
 	query := s.db.Where("tenant_id = ?", tenantID)
 
-	if opts.Category != "" {
-		query = query.Where("category_name = ?", opts.Category)
+	// #2578：顺序固定 —— 租户 → 可见性 → sn → 后代分类 → 状态 → 排除状态 → 既有参数。
+	if opts.Scope != nil {
+		query = opts.Scope(query)
+	}
+	if opts.SN != "" {
+		query = query.Where("sn ILIKE ?", "%"+opts.SN+"%")
+	}
+	if len(opts.CategoryIDs) > 0 {
+		query = query.Where("category_id IN ?", opts.CategoryIDs)
 	}
 	if opts.Status != "" {
 		query = query.Where("stock_status = ?", opts.Status)
+	}
+	if len(opts.ExcludeStatus) > 0 {
+		query = query.Where("stock_status NOT IN ?", opts.ExcludeStatus)
+	}
+	if opts.Category != "" {
+		query = query.Where("category_name = ?", opts.Category)
 	}
 	if opts.SearchText != "" {
 		query = query.Where("name ILIKE ? OR brand ILIKE ?",
@@ -364,7 +434,8 @@ func (s *InstrumentService) ExportInstruments(opts ExportOptions, tenantID strin
 	}
 
 	var instruments []models.Instrument
-	if err := query.Find(&instruments).Error; err != nil {
+	// #2579 D4：level 取 InstrumentLevel.Caption，需要预加载关联。
+	if err := query.Preload("InstrumentLevel").Find(&instruments).Error; err != nil {
 		return nil, fmt.Errorf("failed to fetch instruments: %w", err)
 	}
 
@@ -373,7 +444,8 @@ func (s *InstrumentService) ExportInstruments(opts ExportOptions, tenantID strin
 	}
 
 	if len(opts.Fields) == 0 {
-		opts.Fields = []string{"brand", "level", "daily_rate", "monthly_rate", "deposit", "stock_status"}
+		// #2579 D6：默认字段集改为有数据源的识别码/分类/状态（原默认集全是死字段）。
+		opts.Fields = []string{"sn", "category_name", "status"}
 	}
 
 	headers := make([]string, len(opts.Fields))
@@ -390,7 +462,7 @@ func (s *InstrumentService) ExportInstruments(opts ExportOptions, tenantID strin
 		rowNum := rowIdx + 2
 		for colIdx, field := range opts.Fields {
 			cell, _ := excelize.CoordinatesToCellName(colIdx+1, rowNum)
-			value := s.getFieldValue(&instrument, field)
+			value := s.getFieldValue(&instrument, field, opts)
 			f.SetCellValue(sheetName, cell, value)
 		}
 	}
@@ -437,19 +509,43 @@ func (s *InstrumentService) resolveCategory(instrument *models.Instrument, tenan
 	return defaultCategory.ID, nil
 }
 
-func (s *InstrumentService) getFieldValue(instrument *models.Instrument, field string) string {
+// FormatCentsYuan 把「分」格式化为「元，2 位小数」（#2579 D2）。
+// 导出与测试共用同一格式化口径，避免导出侧各自实现。
+func FormatCentsYuan(cents int64) string {
+	return strconv.FormatFloat(float64(cents)/100, 'f', 2, 64)
+}
+
+func (s *InstrumentService) getFieldValue(instrument *models.Instrument, field string, opts ExportOptions) string {
 	switch field {
 	case "sn":
 		return s.sanitizeValue(instrument.SN)
 	case "level":
-		return s.sanitizeValue(instrument.Level)
-	case "stock":
-		return "0"
+		// D4：优先 InstrumentLevel.Caption（LevelID 关联），否则回落受弃用字符串，都没有则 `-`。
+		if instrument.InstrumentLevel != nil && strings.TrimSpace(instrument.InstrumentLevel.Caption) != "" {
+			return s.sanitizeValue(instrument.InstrumentLevel.Caption)
+		}
+		if v := strings.TrimSpace(instrument.Level); v != "" {
+			return s.sanitizeValue(v)
+		}
+		return "-"
 	case "status":
 		return s.sanitizeValue(instrument.StockStatus)
+	case "category_name":
+		return s.sanitizeValue(instrument.CategoryName)
 	case "description":
 		return s.sanitizeValue(instrument.Description)
-	// name, brand 字段已删除
+	case "images":
+		return s.sanitizeValue(instrument.Images)
+	case "daily_rate", "deposit", "overdue_daily_fee":
+		// D1/D2：金额只经注入的单一链取值；缺键/不可解析 → `-`（不得用 0 冒充缺失）。
+		if opts.MoneyFields == nil {
+			return "-"
+		}
+		values := opts.MoneyFields(instrument)
+		if v, ok := values[field]; ok && strings.TrimSpace(v) != "" {
+			return v
+		}
+		return "-"
 	default:
 		return ""
 	}

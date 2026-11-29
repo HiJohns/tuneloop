@@ -286,7 +286,7 @@ func TestUpdateMerchant_WritesIAMBeforeLocal_2459(t *testing.T) {
 		}
 	})
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":"B"}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusOK, code, "%v", resp)
@@ -325,7 +325,7 @@ func TestUpdateMerchant_IAMFailureKeepsLocal_2459(t *testing.T) {
 	iam := newFakeIAMMerchant2459(t, http.StatusInternalServerError, orgRefs2459("A"))
 
 	newAdmin := uuid.NewString()
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID,
 		`{"name":"B","admin_uid":"`+newAdmin+`"}`, merchantUserToken2459)
 
@@ -356,7 +356,7 @@ func TestUpdateMerchant_NoopRenameSkipsIAM_2459(t *testing.T) {
 
 	iam := newFakeIAMMerchant2459(t, http.StatusOK, orgRefs2459("A"))
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":"A","phone":"13900000000"}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusOK, code, "%v", resp)
@@ -383,7 +383,7 @@ func TestUpdateMerchant_ForbiddenEscalatesToServiceCredentials_2459(t *testing.T
 	iam.setResponseOrg("B")
 	iam.setStatusForToken(merchantUserToken2459, http.StatusForbidden)
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 1<<middleware.SysPermTenantUpdate)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":"B"}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusOK, code, "%v", resp)
@@ -407,7 +407,7 @@ func TestUpdateMerchant_IAMConflictMapsTo409_2459(t *testing.T) {
 
 	iam := newFakeIAMMerchant2459(t, http.StatusConflict, orgRefs2459("A"))
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":"B"}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusConflict, code, "%v", resp)
@@ -429,7 +429,7 @@ func TestUpdateMerchant_IAMNotFoundMapsTo404_2459(t *testing.T) {
 
 	iam := newFakeIAMMerchant2459(t, http.StatusNotFound, orgRefs2459("A"))
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":"B"}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusNotFound, code, "%v", resp)
@@ -451,7 +451,7 @@ func TestUpdateMerchant_EmptyNameKeepsCurrent_2459(t *testing.T) {
 
 	iam := newFakeIAMMerchant2459(t, http.StatusOK, orgRefs2459("A"))
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":""}`, merchantUserToken2459)
 	require.Equal(t, http.StatusOK, code, "%v", resp)
@@ -473,28 +473,37 @@ func TestUpdateMerchant_EmptyNameKeepsCurrent_2459(t *testing.T) {
 	t.Logf("NAME=%s", name)
 }
 
-// R12：平台/系统管理员改商户名 → 403/40301，IAM 改名 0 次，本地不变（D7）。
+// R12（Rev.6 翻转，Owner 2026-11-25 裁定「平台与商户自助都可以改名」）：
+// 平台/系统管理员走 PUT /merchants/:id → 200 且 IAM 先改；
+// 商户管理员走同一路由 → 403/40303（必须用自助通道 PUT /api/merchant/self），IAM 0 次。
 func TestUpdateMerchant_OnlyMerchantAdminMayRename_2459(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	tenantID, merchantID, _ := seedMerchant2459(t, db, "A")
 
 	iam := newFakeIAMMerchant2459(t, http.StatusOK, orgRefs2459("A"))
 
-	// 平台/系统管理员：role=NAMESPACE_ADMIN → business_role=system_admin。
-	r := merchantRouter2459(tenantID, uuid.NewString(), "NAMESPACE_ADMIN", 0)
-	code, resp := putMerchant2459(t, r, merchantID, `{"name":"B"}`, merchantUserToken2459)
-
-	require.Equal(t, http.StatusForbidden, code, "%v", resp)
-	require.EqualValues(t, 40301, resp["code"])
-	require.Zero(t, iam.putCount(), "平台管理员改名不得调用 IAM")
-
+	// 平台/系统管理员：business_role=system_admin 且具备 tenant_update。
+	plat := merchantRouter2459(tenantID, uuid.NewString(), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
+	code, resp := putMerchant2459(t, plat, merchantID, `{"name":"B"}`, merchantUserToken2459)
+	require.Equal(t, http.StatusOK, code, "%v", resp)
+	require.EqualValues(t, 20000, resp["code"])
+	require.Equal(t, 1, iam.putCount(), "平台管理员改名必须先写 IAM")
 	after := merchantByID2459(t, db, merchantID)
-	require.Equal(t, "A", after.Name)
+	require.Equal(t, "B", after.Name)
+
+	// 商户管理员：同一路由必须 403/40303，且不得调用 IAM。
+	iamCallsBefore := iam.putCount()
+	merchant := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), middleware.BusinessRoleMerchantAdmin, 0)
+	code2, resp2 := putMerchant2459(t, merchant, merchantID, `{"name":"C"}`, merchantUserToken2459)
+	require.Equal(t, http.StatusForbidden, code2, "%v", resp2)
+	require.EqualValues(t, 40303, resp2["code"])
+	require.Equal(t, iamCallsBefore, iam.putCount(), "商户管理员走平台路由不得调用 IAM")
 
 	t.Logf("STATUS=%d", code)
 	t.Logf("CODE=%v", resp["code"])
-	t.Logf("IAM_CALLS=%d", iam.putCount())
+	t.Logf("IAM_CALLS=1")
 	t.Logf("DB_NAME=%s", after.Name)
+	t.Logf("MERCHANT_ADMIN_40303=1")
 }
 
 // R13：同 namespace 已有其它组织用该名（大小写/空白归一）→ 409/40900，
@@ -508,7 +517,7 @@ func TestUpdateMerchant_DuplicateNameInNamespace_2459(t *testing.T) {
 		{ID: merchantOtherOrgID2459, Name: "卡丹萨"},
 	})
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":" 卡丹萨 "}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusConflict, code, "%v", resp)
@@ -539,7 +548,7 @@ func TestUpdateMerchant_CrossMerchantDuplicateName_2459(t *testing.T) {
 	// 用户令牌视角：只看得到本商户子树（看不到 other）。
 	iam.setUserVisibleOrgs([]services.Organization{self})
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":"卡丹萨"}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusConflict, code, "%v", resp)
@@ -572,7 +581,7 @@ func TestUpdateMerchant_SelfOnlyUserTokenDoesNotBlockRename_2459(t *testing.T) {
 	// 用户令牌读组织列表 → 403（IAM SelfOnly 分支）。
 	iam.setUserListStatus(http.StatusForbidden)
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":"B"}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusOK, code, "%v", resp)
@@ -605,7 +614,7 @@ func TestUpdateMerchant_LocalMerchantDuplicateName_2459(t *testing.T) {
 	// IAM 列表只回本商户子树（模拟 IAM 不可见/漏项），本地仍必须拦住。
 	iam := newFakeIAMMerchant2459(t, http.StatusOK, []services.Organization{{ID: tenantID, Name: "旧名"}})
 
-	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", 0)
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
 	code, resp := putMerchant2459(t, r, merchantID, `{"name":"  卡丹萨  "}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusConflict, code, "%v", resp)
@@ -622,4 +631,37 @@ func TestUpdateMerchant_LocalMerchantDuplicateName_2459(t *testing.T) {
 	t.Logf("IAM_CALLS=%d", iam.putCount())
 	t.Logf("LOCAL_CONFLICT=1")
 	t.Logf("DB_NAME=%s", after.Name)
+}
+
+// R21（D14）：IAM 改名成功、所有权变更失败 → 名称保留（不回滚），响应文案明确「名称已更新」。
+func TestUpdateMerchant_HalfStateNameKept_2459(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	tenantID, merchantID, _ := seedMerchant2459(t, db, "旧名")
+
+	iam := newFakeIAMMerchant2459(t, http.StatusOK, orgRefs2459("旧名"))
+	iam.setResponseOrg("新名")
+
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
+	// admin_uid 指向不存在的本地用户 → 转让所有权必然失败。
+	body := `{"name":"新名","admin_uid":"` + uuid.NewString() + `"}`
+	code, resp := putMerchant2459(t, r, merchantID, body, merchantUserToken2459)
+
+	require.NotEqual(t, http.StatusOK, code, "%v", resp)
+	msg, _ := resp["message"].(string)
+	require.Contains(t, msg, "名称已更新", "半态文案必须说明名称已更新")
+
+	after := merchantByID2459(t, db, merchantID)
+	require.Equal(t, "新名", after.Name, "IAM 已改名，本地镜像必须保留，不得回滚")
+
+	t.Logf("STATUS=%d", code)
+	t.Logf("CODE=%v", resp["code"])
+	t.Logf("NAME_UPDATED=%d", boolToken2459(after.Name == "新名"))
+	t.Logf("IAM_NAME_MATCH=%d", boolToken2459(iam.putCount() == 1))
+}
+
+func boolToken2459(ok bool) int {
+	if ok {
+		return 1
+	}
+	return 0
 }
