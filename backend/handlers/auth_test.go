@@ -1036,7 +1036,10 @@ func TestPostRegister_NicknameRequired(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Equal(t, 40002, resp.Code)
-	require.Contains(t, resp.Message, "Nickname")
+	// #2603/#2604 语义变更（回填合并后暴露）：绑定失败文案的唯一出口是 backend/bindmsg，
+	// 一律中文点名「哪一项不能为空」；旧断言期望 Go 字段名 "Nickname"（ASCII），已按新语义翻转。
+	require.Contains(t, resp.Message, "昵称")
+	require.NotContains(t, resp.Message, "Nickname")
 }
 
 // TestPostRegister_UsernameDerivedFromPhone verifies the #1638 data-integrity
