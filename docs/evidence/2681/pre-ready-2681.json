@@ -1,16 +1,16 @@
 {
   "issue": 2681,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-2681/tmp/pre-ready-2681.WxoAXC/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-2681/tmp/pre-ready-2681.jf5Fwj/plan.md",
   "plan_sha256": "8318262d1ed3d4e4bac36e281b6ba3e4d9d415d4f02a2ca2065ab8de2e2e6461",
   "config_sha": "2951bc30bdb127bf3cffa335f137a4edbe0787ca",
   "provenance": {
-    "build": "1.0.5c4dc47",
-    "commit": "5c4dc475ef57fa729c33c55f334bf391150788ba",
+    "build": "1.0.4f6093d",
+    "commit": "4f6093da1f7a608c47bc86b83f721927cd0e43ab",
     "dirty": false
   },
   "summary": "tmp/work-summary-2681.md",
-  "timestamp": "20261129-172817",
+  "timestamp": "20261129-173051",
   "checks": [
     {
       "id": "P1",
@@ -24,13 +24,13 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: App.jsx:264-274 backend/handlers/iam_proxy.go:711-714 backend/handlers/warehouse.go:90-91 docs/evidence/2681/pre-ready-2681.json frontend-pc/src/App.jsx:267 frontend-pc/src/App.jsx:686-691 frontend-pc/src/pages/SiteManagement.jsx:76 frontend-pc/src/pages/StaffManagement.jsx:72 iam.go iam.go:663-681 instrument_loss_2515_test.go merchants.org_id platform_staff_1795_test.go userInfo.businessRole users.org_id"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
-      "status": "N/A",
-      "detail": "--dry-run: skipped 1 affected command(s)"
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -39,8 +39,8 @@
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "invalid provenance header: docs/evidence/2681/R1-role-matrix.txt"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (6 artifacts)"
     },
     {
       "id": "P18",
@@ -74,8 +74,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run"
     },
     {
       "id": "P6",
