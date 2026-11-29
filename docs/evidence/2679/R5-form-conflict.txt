@@ -1,35 +1,12 @@
-# build=frontend-pc-vite5.4.21_go1.27.4_node24.13.0 # commit=5c472061e # dirty=false
-## R5 冲突文案为表单内持久提示（FormConflictAlert，非 3 秒 toast）
-component: frontend-pc/src/components/CreateTechnicianModal.jsx
-commit: 5c472061e
-
---- FormConflictAlert / conflict state ---
-3:import FormConflictAlert from './FormConflictAlert'
-10:import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
-17:// - 业务可纠正冲突（40900 等）走 `FormConflictAlert` 表单内**持久**提示；其余错误走
-28:  const [conflict, setConflict] = useState('')
-38:    setConflict('')
-52:      setConflict('') // #2480 D8：提交开始即清空陈旧冲突提示
-105:      } else if (isBusinessCorrectableConflict(resp)) {
-107:        setConflict(conflictText(resp, '创建维修师失败，请调整后重试'))
-139:        <FormConflictAlert text={conflict} testId={conflictTestId} />
-142:            <Input placeholder="姓名" onChange={() => { if (conflict) setConflict('') }} />
-145:            <Input placeholder="手机号" onChange={() => { if (conflict) setConflict('') }} />
-150:              onChange={() => { if (conflict) setConflict('') }}
-162:              onChange={() => { if (conflict) setConflict('') }}
-
---- non-conflict error path ---
-7:import { userFacingErrorMessage } from '../services/apiError'
-8:import { resolveErrorMessage } from '../services/errorMessages'
-18://   `userFacingErrorMessage` / `resolveErrorMessage` 的中文映射，禁止裸常量兜底（R5）。
-110:        message.error(resolveErrorMessage(resp, '创建维修师失败，请稍后重试'))
-114:      message.error(userFacingErrorMessage(err, '创建维修师失败'))
-
---- assertions ---
-PASS: FormConflictAlert rendered inside the modal
-PASS: 40900 keeps text in form state
-PASS: conflict cleared on submit start (no timer)
-PASS: no toast for business-correctable conflicts (absent)
-PASS: no raw-constant fallback for other errors (absent)
-PASS: catch path uses userFacingErrorMessage
-PASS: non-conflict code path uses resolveErrorMessage mapping
+# build=1.0.8d5efe3d7 # commit=8d5efe3d7f1c0f3eb3b00a16d3416843d1ede900 # dirty=false
+== R5 40900 表单内持久提示（FormConflictAlert），无 toast / 无裸常量兜底 ==
+R5_FORM_CONFLICT_ALERT=1
+R5_CONFLICT_IN_STATE=1
+R5_CLEAR_ON_INPUT=1
+R5_CLEAR_ON_SUBMIT=1
+R5_NO_CONFLICT_TOAST=1
+R5_USER_FACING_ERROR=1
+R5_RESOLVE_ERROR=1
+R5_NO_RAW_FALLBACK=1
+R5_NO_RAW_FALLBACK_ERR=1
+R5_OK

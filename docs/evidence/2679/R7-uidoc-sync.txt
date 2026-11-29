@@ -1,0 +1,12 @@
+# build=1.0.8d5efe3d7 # commit=8d5efe3d7f1c0f3eb3b00a16d3416843d1ede900 # dirty=false
+== R7 ui.md §3.10.2「人员管理·创建用户」口径同步 ==
+22 /tmp/opencode/tuneloop/wt-2679/tmp/verify-2679-r7-section.md
+R7_UIDOC_ENTRY=1
+R7_UIDOC_GATE=1
+R7_UIDOC_SINGLE_MODAL=1
+R7_UIDOC_SINGLE_ENDPOINT=1
+R7_UIDOC_CONFLICT_ALERT=1
+R7_UIDOC_40310_NOTE=1
+R7_UIDOC_NO_STALE_RADIO=1
+R7_UIDOC_NO_STALE_RADIO_HEAD=1
+R7_OK

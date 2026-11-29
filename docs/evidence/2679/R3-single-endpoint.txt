@@ -1,30 +1,8 @@
-# build=frontend-pc-vite5.4.21_go1.27.4_node24.13.0 # commit=5c472061e # dirty=false
-## R3 提交只调一个端点（不要求先建用户，也不要求再绑 technician_profiles.user_id）
-endpoint: POST /api/users via staffApi.createUser({ user_type: 'repair_technician' })
-commit: 5c472061e
-
---- staffApi.createUser call sites in the create flow ---
-frontend-pc/src/components/CreateTechnicianModal.jsx:15:// - 提交只走 `staffApi.createUser({ user_type: 'repair_technician' })`：服务端一次建用户 +
-frontend-pc/src/components/CreateTechnicianModal.jsx:65:      const resp = await staffApi.createUser(payload)
-frontend-pc/src/pages/StaffManagement.jsx:293:      const result = await staffApi.createUser(payload)
-
---- technicianApi.create( in the create flow (must be absent) ---
-(none)
-
---- api client wiring ---
-495:export const staffApi = {
-496-  // #2073: 管理员为目标用户上传头像（multipart；使用 request 传 FormData，勿用 api.post —— #1967 教训）
-497-  uploadUserAvatar: (id, formData) => request(`/admin/users/${id}/avatar`, { method: 'POST', body: formData }),
-498-  list: (params) => api.get('/staff', { params }),
-499-  // #2429: 编辑页按 id 加载（含归属网点/直属商户标识），不依赖前端 state
-500-  getUser: (id) => api.get(`/admin/staff/${id}`),
-501-  getMe: () => api.get('/users/me'),
-502-  createUser: (data) => api.post('/users', data),
-503-  updateUser: (id, data) => api.put(`/users/${id}`, data),
-504-  updateIAMUser: (id, data) => api.put(`/iam/users/${id}`, data),
-
---- assertions ---
-PASS: shared component calls staffApi.createUser exactly once (count=1)
-PASS: no technicianApi.create( in the technician create flow (absent)
-PASS: createUser posts to /users (single call, no profile binding step)
-PASS: create flow never asks the operator to bind a technician user_id (no technician API / no user_id field) (absent)
+# build=1.0.8d5efe3d7 # commit=8d5efe3d7f1c0f3eb3b00a16d3416843d1ede900 # dirty=false
+== R3 提交只调一个端点（POST /users），不要求先建用户再绑档案 ==
+R3_CREATE_USER_CALLS=1
+R3_CREATE_USER_POST_USERS=1
+R3_NO_TECHNICIAN_CREATE=1
+R3_NO_USER_ID_FIELD=1
+R3_NO_USER_ID_PAYLOAD=1
+R3_OK

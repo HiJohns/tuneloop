@@ -1,30 +1,11 @@
-# build=frontend-pc-vite5.4.21_go1.27.4_node24.13.0 # commit=5c472061e # dirty=false
-## R1 人员管理（/staff）出现「维修师」创建入口
-entry: /staff (frontend-pc/src/pages/StaffManagement.jsx)
-gate : (merchant_admin || system_admin) && (system-level bypass || cus_perm instrument:update)
-commit: 5c472061e
-
---- gating source ---
-662:  const techRoleAllowed = isMerchantAdmin || businessRole === 'system_admin'
-663:  const techPermAllowed = isSystemLevelRole({ businessRole }) || hasCusPerm('instrument:update')
-664:  const canCreateTechnician = techRoleAllowed && techPermAllowed
-717:            {canCreateTechnician && (
-
---- entry button ---
-48:  // #2679：创建维修师对话框（与 /staff/direct 复用同一共享件 CreateTechnicianModal）。
-658:  // #2679 R1：「创建维修师」入口 = (merchant_admin | system_admin) 且具备 instrument:update。
-719:                创建维修师
-939:      {/* #2679：创建维修师对话框（与「直属成员管理」同一实现） */}
-
---- shared component import/mount ---
-10:import CreateTechnicianModal from '../components/CreateTechnicianModal'
-48:  // #2679：创建维修师对话框（与 /staff/direct 复用同一共享件 CreateTechnicianModal）。
-940:      <CreateTechnicianModal
-
---- assertions ---
-PASS: merchant_admin branch present
-PASS: system_admin reachable in gate
-PASS: instrument:update permission gate present
-PASS: button rendered behind the gate
-PASS: 创建维修师 button label appears exactly once (only inside the gate) (count=1)
-PASS: no unguarded 创建维修师 button (single gate) (count=1)
+# build=1.0.8d5efe3d7 # commit=8d5efe3d7f1c0f3eb3b00a16d3416843d1ede900 # dirty=false
+== R1 /staff「创建维修师」入口：角色门控 + 权限门控 + 共享件挂载 ==
+R1_MERCHANT_BRANCH=1
+R1_SYSTEM_ADMIN_BRANCH=1
+R1_PERM_GATE=1
+R1_SYSTEM_BYPASS=1
+R1_GATE_EXPR=1
+R1_GATED_BUTTON=1
+R1_MODAL_MOUNT=1
+R1_MODAL_IMPORT=1
+R1_OK
