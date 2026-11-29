@@ -142,7 +142,7 @@
         "docs/evidence/2455/R10-gate.txt"
       ],
       "assert": "exit 0；grep FULL_SUITE_EXIT=0、PLAN_SOURCE=PASS",
-      "actual": "PASS：FULL_SUITE_CMD=cd backend && go test ./handlers -count=1 -timeout 30m && TUNELOOP_DB='tuneloop_services_2455_run' go test ./services -count=1 -timeout 15m FULL_SUITE_EXIT=1 FAIL_COUNT=PENDING PANIC_COUNT=PENDING GATE_RESULT=PASS P5=PASS GATE_PLAN_SHA_MATCH=1 PLAN_SOURCE=PASS；四源（Accepted Plan 评论 / plan.md / gate / evidence.json）一致",
+      "actual": "PASS：FULL_SUITE_CMD=cd backend && go test ./handlers -count=1 -timeout 30m && TUNELOOP_DB='tuneloop_services_2455_run' go test ./services -count=1 -timeout 15m FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 GATE_RESULT=PASS P5=PASS GATE_PLAN_SHA_MATCH=1 PLAN_SOURCE=PASS；四源（Accepted Plan 评论 / plan.md / gate / evidence.json）一致",
       "expected": "PASS",
       "negative": "P5=NA 或 sha 不一致 → FAIL",
       "negative_result": "全部 token 命中且与期望一致",

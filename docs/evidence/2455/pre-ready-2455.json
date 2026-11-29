@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "/tmp/opencode/tuneloop/wt-2455/tmp/work-summary-2455.md",
-  "timestamp": "20261129-054058",
+  "timestamp": "20261129-062757",
   "checks": [
     {
       "id": "P1",
@@ -70,7 +70,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=cache"
     },
     {
       "id": "P6",

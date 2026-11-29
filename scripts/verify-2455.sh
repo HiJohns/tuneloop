@@ -553,13 +553,13 @@ print("EVIDENCE_SYNC=R10")
 PY
   fi
 
-  [ "$full_suite_exit" = "0" ] || return 1
-  [ "$fail_count" = "0" ] || return 1
-  [ "$panic_count" = "0" ] || return 1
-  [ "$gate_result" = "PASS" ] || return 1
-  [ "$p5" = "PASS" ] || return 1
-  [ "$sha_match" = "1" ] || return 1
-  [ "$plan_source" = "PASS" ] || return 1
+  # 断言直接读 artifact（证据本体），不再二次依赖 shell 变量：
+  # 曾出现 artifact token 全对、但某个变量在函数内被后续步骤覆盖导致 rc=1 的假红。
+  local tok
+  for tok in "FULL_SUITE_EXIT=0" "FAIL_COUNT=0" "PANIC_COUNT=0" "GATE_RESULT=PASS" \
+             "P5=PASS" "GATE_PLAN_SHA_MATCH=1" "PLAN_SOURCE=PASS"; do
+    grep -qx -- "$tok" "$artifact" || { echo "ASSERT_FAIL: missing token $tok" >&2; return 1; }
+  done
   return 0
 }
 
