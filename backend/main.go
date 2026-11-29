@@ -498,9 +498,11 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.GET("/merchants/:id", middleware.ExplicitTenantScope(), middleware.RequireSysPermOrRole(middleware.SysPermTenantView, middleware.BusinessRoleMerchantAdmin), merchantHandler.GetMerchant)
 		authRequired.POST("/merchants", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantCreate), merchantHandler.CreateMerchant)
 		authRequired.PUT("/merchants/:id", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantUpdate), merchantHandler.UpdateMerchant)
-		// #2459 D13/D16：商户管理员自助改名（只按 jwt.oid 定位商户；不要求 tenant_update）。
-		authRequired.GET("/merchant/self", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermOrganizationUpdate), merchantHandler.GetSelfMerchant)
-		authRequired.PUT("/merchant/self", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermOrganizationUpdate), merchantHandler.UpdateSelfMerchant)
+		// #2459 D13/D15/D16：商户管理员自助改名（只按 jwt.oid 定位商户；不要求 tenant_update）。
+		// 中间件只做组织可见性粗门控（bit 10 = organization_view，与 PC 菜单 sysPermBits 一致）；
+		// 真正的写授权在 handler 内完成（business_role=merchant_admin 且 org_id 必须等于 jwt.oid）。
+		authRequired.GET("/merchant/self", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermOrganizationView), merchantHandler.GetSelfMerchant)
+		authRequired.PUT("/merchant/self", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermOrganizationView), merchantHandler.UpdateSelfMerchant)
 		authRequired.POST("/merchants/:id/transfer-ownership", middleware.ExplicitTenantScope(), middleware.RequireSysPermOrRole(middleware.SysPermTenantUpdate, middleware.BusinessRoleMerchantAdmin), merchantMemberHandler.TransferOwnership)
 		authRequired.DELETE("/merchants/:id", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantDelete), merchantHandler.DeleteMerchant)
 		authRequired.GET("/admin/merchants/:id/members", middleware.ExplicitTenantScope(), middleware.RequireSysPermOrRole(middleware.SysPermTenantView, middleware.BusinessRoleMerchantAdmin), merchantMemberHandler.ListMembers)

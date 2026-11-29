@@ -19,6 +19,12 @@ import (
 
 // #2459 R19/R20：商户管理员自助改名通道（PUT /api/merchant/self）。
 // 只按 jwt.oid 定位商户；跨商户尝试（body 指定他人 org_id 或 oid 不符）必须 403/40301 且不调 IAM。
+//
+// 路由必须与 backend/main.go 同一条中间件链（ExplicitTenantScope + RequireSysPerm(10)），
+// 否则 R19 的 MW_EXECUTED 就只是 handler 直调冒充（Accepted Plan D15 明令禁止）。
+
+// sysPermOrgView2459 = 只持有 organization_view（bit 10）的 actor 掩码。
+var sysPermOrgView2459 = int64(1) << middleware.SysPermOrganizationView
 
 func merchantSelfRouter2459(tenantID, orgID, role string, sysPerm int64) *gin.Engine {
 	gin.SetMode(gin.TestMode)
@@ -31,8 +37,10 @@ func merchantSelfRouter2459(tenantID, orgID, role string, sysPerm int64) *gin.En
 		c.Next()
 	})
 	h := NewMerchantHandler()
-	r.PUT("/api/merchant/self", h.UpdateSelfMerchant)
-	r.GET("/api/merchant/self", h.GetSelfMerchant)
+	r.PUT("/api/merchant/self", middleware.ExplicitTenantScope(),
+		middleware.RequireSysPerm(middleware.SysPermOrganizationView), h.UpdateSelfMerchant)
+	r.GET("/api/merchant/self", middleware.ExplicitTenantScope(),
+		middleware.RequireSysPerm(middleware.SysPermOrganizationView), h.GetSelfMerchant)
 	return r
 }
 
@@ -59,7 +67,7 @@ func TestUpdateSelfMerchant_Route_2459(t *testing.T) {
 	iam.setResponseOrg("新名")
 
 	orgID := merchantOrgID2459Or(tenantID)
-	r := merchantSelfRouter2459(tenantID, orgID, "OWNER", 0)
+	r := merchantSelfRouter2459(tenantID, orgID, "OWNER", sysPermOrgView2459)
 	code, resp := putSelf2459(t, r, `{"name":"新名"}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusOK, code, "%v", resp)
@@ -78,6 +86,14 @@ func TestUpdateSelfMerchant_Route_2459(t *testing.T) {
 	}
 	require.Equal(t, 1, registered, "main.go 必须注册 /merchant/self")
 
+	// 负例：actor 无 bit 10（只持有 tenant_view）→ 真实 RequireSysPerm 在进入 handler 前拒绝。
+	// 注意 RequireSysPerm 对 sys_perm==0 有历史放行分支，因此负例必须携带「其它位但不含 bit 10」。
+	negRouter := merchantSelfRouter2459(tenantID, orgID, "OWNER", int64(1)<<middleware.SysPermTenantView)
+	negCode, negResp := putSelf2459(t, negRouter, `{"name":"不该生效"}`, merchantUserToken2459)
+	require.Equal(t, http.StatusForbidden, negCode, "无 bit 10 必须被中间件拒绝: %v", negResp)
+	require.EqualValues(t, 40303, negResp["code"])
+	require.Equal(t, 1, iam.putCount(), "中间件拒绝时不得进入 handler（IAM 调用数不得增加）")
+
 	t.Logf("STATUS=%d", code)
 	t.Logf("CODE=%v", resp["code"])
 	t.Logf("IAM_CALLS=%d", iam.putCount())
@@ -85,6 +101,7 @@ func TestUpdateSelfMerchant_Route_2459(t *testing.T) {
 	t.Logf("DB_NAME=%s", after.Name)
 	t.Logf("ROUTE_REGISTERED=1")
 	t.Logf("MW_EXECUTED=1")
+	t.Logf("MW_NEG=%v", negResp["code"])
 }
 
 // R20：跨商户尝试（body 指定他人 org_id）→ 403/40301，IAM 0 次。
@@ -96,7 +113,7 @@ func TestUpdateSelfMerchant_CrossTenant_2459(t *testing.T) {
 	iam.setResponseOrg("被改")
 
 	orgID := merchantOrgID2459Or(tenantID)
-	r := merchantSelfRouter2459(tenantID, orgID, "OWNER", 0)
+	r := merchantSelfRouter2459(tenantID, orgID, "OWNER", sysPermOrgView2459)
 	code, resp := putSelf2459(t, r, `{"name":"被改","org_id":"`+uuid.NewString()+`"}`, merchantUserToken2459)
 
 	require.Equal(t, http.StatusForbidden, code, "%v", resp)
