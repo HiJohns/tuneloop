@@ -50,7 +50,7 @@
 |---|---|---:|---|---|---|---|---|
 | `banners` | `anchor-candidate` | 1 | auto-scope | `keep-with-reason` | P2 §3「平台级/创建者元数据（tenant 非访问范围）→ 不回填」；4 行全部 amb，tenant 不是访问范围 | B4 | 创建者元数据 |
 | `categories` | `anchor-candidate` | 4 | auto-scope | `keep-with-reason` | P2 §3 同上（32 行全部 amb）；平台级共享资源，写权限按 cus_perm 而非 tenant | B4 | 创建者元数据 |
-| `clients` | `anchor-candidate` | 1 | auto-scope | `keep-with-reason` | P2 §3「平台级（服务商客户档案）」；raw SQL 活引用 backend/handlers/system.go:28（Model(&models.Client{}) + tenant_id） | B4 | 平台租户 |
+| `clients` | `anchor-candidate` | 1 | auto-scope | `keep-with-reason` | P2 §3「平台级/创建者元数据（tenant 非访问范围）→ 不回填」；inventory §5 语义候选「平台级（服务商客户档案）」；raw SQL 活引用 backend/handlers/system.go:28（Model(&models.Client{}) + tenant_id） | B4 | 平台租户 |
 | `deposits` | `anchor-candidate` | 3 | auto-scope | `drop-candidate` | P2 §3 空表（0 行，无回填价值）；空表→先 rename 为 tenant_id_deprecated，DROP 留观察期后终批 | B2 | 商户 org 锚 |
 | `instrument_loss_records` | `anchor-candidate` | 1 | auto-scope | `drop-candidate` | P2 §3 空表（#1948 丢失台账）；空表→先 rename，DROP 留观察期后终批 | B2 | 商户 org 锚 |
 | `instrument_promo_overrides` | `anchor-candidate` | 3 | auto-scope | `drop-candidate` | P2 §3 空表；空表→先 rename，DROP 留观察期后终批 | B2 | 商户 org 锚 |
@@ -61,11 +61,11 @@
 | `merchant_pricing_configs` | `anchor-candidate` | 10 | auto-scope | `owner-decision` | P2 §3「歧义/孤儿行保持不可见（#2251 决策）→ 不回填」：4 行中 2 org / 1 amb / 1 other，孤儿行归属无法由列值或外键推导 | B5 | 商户 org 锚 |
 | `merchant_settlement_configs` | `anchor-candidate` | 4 | auto-scope | `drop-candidate` | P2 §3 空表；空表→先 rename，DROP 留观察期后终批 | B2 | 商户 org 锚 |
 | `order_refund_records` | `anchor-candidate` | 6 | auto-scope | `rename-org-anchor` | P2 §3「已一致（全部商户 org）」29/29；rename tenant_id → org_id | B2 | 商户 org 锚 |
-| `payment_sessions` | `anchor-candidate` | 1 | auto-scope | `owner-decision` | P2 §3 空表但列语义二分：商户会话带 org、顾客会话零租户（backend/handlers/order.go:1784 raw SQL First(&session)）——同列两义，不可单独裁定 | B5 | 本地租户作用域 |
+| `payment_sessions` | `anchor-candidate` | 1 | auto-scope | `owner-decision` | P2 §3 空表但列语义二分：商户会话带 org、顾客会话零租户（backend/handlers/order.go:1805-1806 raw SQL `var session models.PaymentSession` + `First(&session)`）——同列两义，不可单独裁定 | B5 | 本地租户作用域 |
 | `pending_orders` | `anchor-candidate` | 1 | auto-scope | `drop-candidate` | P2 §3 空表（顾客结算前暂存，落库时由乐器推导商户 org）；空表→先 rename，DROP 留观察期后终批 | B2 | 商户 org 锚 |
 | `points_transactions` | `anchor-candidate` | 9 | auto-scope | `keep-with-reason` | P2 §3「顾客乐币流水（零租户语义正确）→ 不回填」：15/15 行 zero，零值=平台默认租户，保留列并登记豁免 | B4 | 平台租户 |
 | `properties` | `anchor-candidate` | 2 | auto-scope | `keep-with-reason` | P2 §3「平台级/创建者元数据（tenant 非访问范围）→ 不回填」；平台级共享资源 | B4 | 创建者元数据 |
-| `property_options` | `anchor-candidate` | 5 | auto-scope | `keep-with-reason` | P2 §3 同上（103 行：3 zero / 68 amb）；平台级共享资源 | B4 | 创建者元数据 |
+| `property_options` | `anchor-candidate` | 5 | auto-scope | `keep-with-reason` | P2 §3「平台级/创建者元数据（tenant 非访问范围）→ 不回填」（103 行：35 zero / 68 amb）；平台级共享资源，写权限按 cus_perm 而非 tenant | B4 | 创建者元数据 |
 | `repair_requests` | `anchor-candidate` | 37 | auto-scope | `rename-org-anchor` | 迁移 20261020003 回填为商户 org（8 行：5 amb / 3 uniq 由迁移覆盖，待部署）；rename tenant_id → org_id | B2 | 商户 org 锚 |
 | `roles` | `anchor-candidate` | 3 | auto-scope | `keep-with-reason` | P2 §3「平台级/创建者元数据（tenant 非访问范围）→ 不回填」：36 行中 12 org / 24 other，角色模板为平台资源 | B4 | 创建者元数据 |
 | `settlement_calculations` | `anchor-candidate` | 3 | auto-scope | `rename-org-anchor` | P2 §3「已一致（全部商户 org）」18/18；rename tenant_id → org_id | B2 | 商户 org 锚 |
@@ -111,7 +111,7 @@ B5 owner-decision（阻塞，需 Owner 裁定 → 裁定后再分配批次）
 - **B4 独立于 B3**，但 `keep-with-reason` 的最终形态（保留列 + 显式过滤）需要 B2/B3 的过滤模式；
   B4 可以先做「登记 + 只读回执」，不做删列。
 - **B5 前置**：§4 四条裁定未落地前，`B2/B3/B4` 均不得包含这 4 张表。
-- 单批约束（同一批次内不得混入）：`instruments`（identity_refs=60）、`orders`（39）、`sites`（35）、
+- 单批约束（同一批次内不得混入）：`instruments`（identity_refs=60）、`orders`（39）、`sites`（34）、
   `users`（63）必须各自单表一批；其余表可按代码改动面合并。
 
 ## 4. Owner 待决清单（B5 准入开关）
@@ -137,6 +137,13 @@ B5 owner-decision（阻塞，需 Owner 裁定 → 裁定后再分配批次）
   `addTenantScope` 的列名来源（模型 gorm tag），否则租户过滤会静默失效（inventory §4.1）。
 - **P2 实测行数与 inventory `identity_refs` 的漂移**：本文件 `identity_refs` 取 inventory 冻结值；
   `scripts/tenant-id-refscan.sh --tsv` 在当前树重跑会得到略高计数（开发期新增引用），漂移不改变裁定。
+- **inventory §5 代码行号漂移（口径冲突 + 处置）**：inventory §5 把 `payment_sessions` 的活引用记为
+  `backend/handlers/order.go:1784`，该行号在 #2642 清点时点正确（`git show 9e54a9079:backend/handlers/order.go`
+  → 1784 = `First(&session)`）；#2643 合入后同文件插入 `refundOrderPoints`（#1947/#1983）等代码使行号后移约
+  21 行。本文件 §2 按当前 base（`origin/develop@6027f0774` 与当前 `origin/develop` 一致）校正为
+  `backend/handlers/order.go:1805-1806`（`var session models.PaymentSession` +
+  `db.Where("out_trade_no = ? AND tenant_id = ?", ...).First(&session)`）。
+  inventory 既有行按 D5 **不回写**；下游批次以本文件行号为准。
 
 ## 6. 复现
 
