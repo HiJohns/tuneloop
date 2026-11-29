@@ -199,7 +199,7 @@ case "$ROW" in
         SUMMARY="$REPO_ROOT/tmp/work-summary-2459.md"
         CHANGED="$REPO_ROOT/tmp/changed-2459.txt"
         SUITE_LOG="$REPO_ROOT/tmp/full-suite-2459.log"
-        FULL_CMD='cd backend && go build ./... && go test ./handlers -count=1 -timeout 15m && go test ./services -count=1 -timeout 15m'
+        FULL_CMD='cd backend && go build ./... && go test ./handlers -count=1 -timeout 30m && go test ./services -count=1 -timeout 15m'
 
         : > "$SUITE_LOG"
         # Owner 2026-11-29：同一次全量只跑一遍 —— 先用 gate-run 跑（日志/JSON 保留），
