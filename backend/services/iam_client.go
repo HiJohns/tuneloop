@@ -71,6 +71,42 @@ var ErrIAMOrgNotFound = errors.New("iam organization not found")
 // handlers 用 errors.Is 映射，禁止字符串匹配。
 var ErrOrganizationNameConflict = ErrIAMOrgNameConflict
 
+// IAMClientHTTPError（#2598）：IAMClient 非 2xx 响应的类型化出口。
+//
+// 动机：`CreateOrganization` 旧实现把 400/403/404 等**持久**失败与网络/5xx
+// **瞬时**失败都压成普通 error，调用方只能一律 502/50200 +「请稍后再试」，
+// 于是「必须改配置」被表达成「可以重试」（#2598 项 1）。
+// 带上 Status 后，services.ClassifyIAMFailure 可用 errors.As 分流，禁止字符串匹配。
+//
+// Error() 文本与改造前三串**逐字一致**，历史日志/断言口径不变：
+//   - Status == 403 → "permission denied: <body>"
+//   - 其余          → "<Op> returned status <n>: <body>"
+type IAMClientHTTPError struct {
+	Op     string
+	Status int
+	Body   string
+}
+
+func (e *IAMClientHTTPError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	if e.Status == http.StatusForbidden {
+		return "permission denied: " + e.Body
+	}
+	return fmt.Sprintf("%s returned status %d: %s", e.Op, e.Status, e.Body)
+}
+
+// Unwrap 让 401/403 同时可被既有哨兵判定命中（#2602 的 ErrIAMForbidden 口径），
+// 从而使 #2598 的 ClassifyIAMFailure（按上游状态分类为 config）与旧调用方的
+// `errors.Is(err, ErrIAMForbidden) → 403/40300` 两条路径同时成立。
+func (e *IAMClientHTTPError) Unwrap() error {
+	if e != nil && (e.Status == http.StatusForbidden || e.Status == http.StatusUnauthorized) {
+		return ErrIAMForbidden
+	}
+	return nil
+}
+
 // userAuthState (#1735): IAM-authoritative subject validity snapshot used by
 // the auth middleware (token_version + account status).
 type userAuthState struct {
@@ -322,14 +358,13 @@ func (c *IAMClient) CreateOrganization(req *CreateOrganizationRequest) (*CreateO
 		// #2552: 哨兵错误，调用方用 errors.Is 映射为 409/40900（禁止字符串匹配）。
 		return nil, fmt.Errorf("%w: %s", ErrOrganizationNameConflict, string(respBody))
 	}
-	if statusCode == http.StatusForbidden || statusCode == http.StatusUnauthorized {
-		// #2602：403/401 统一为可判别哨兵，调用方映射 403/40300 + 中文（禁止把 IAM 英文
-		// 原文塞进 5xx 响应体 —— 前端按 #2497 会降级成「服务器开小差了」，用户无法得知
-		// 是权限问题）。
-		return nil, fmt.Errorf("%w: %s", ErrIAMForbidden, string(respBody))
+	if statusCode == http.StatusForbidden {
+		// #2598：类型化错误（Error() 仍产出 "permission denied: <body>"）。
+		return nil, &IAMClientHTTPError{Op: "CreateOrganization", Status: statusCode, Body: string(respBody)}
 	}
 	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return nil, fmt.Errorf("CreateOrganization returned status %d: %s", statusCode, string(respBody))
+		// #2598：类型化错误（Error() 仍产出 "CreateOrganization returned status <n>: <body>"）。
+		return nil, &IAMClientHTTPError{Op: "CreateOrganization", Status: statusCode, Body: string(respBody)}
 	}
 
 	var parsed CreateOrganizationResponse
@@ -365,13 +400,13 @@ func (c *IAMClient) CreateOrganizationWithToken(token string, req *CreateOrganiz
 		// #2552: 哨兵错误，调用方用 errors.Is 映射为 409/40900（禁止字符串匹配）。
 		return nil, fmt.Errorf("%w: %s", ErrOrganizationNameConflict, string(respBody))
 	}
-	if statusCode == http.StatusForbidden || statusCode == http.StatusUnauthorized {
-		// #2602：403/401 统一为可判别哨兵（与 CreateOrganization 同口径），
-		// 调用方据此映射 403/40300 + 中文，绝不把 IAM 英文原文塞进 5xx。
-		return nil, fmt.Errorf("%w: %s", ErrIAMForbidden, string(respBody))
+	if statusCode == http.StatusForbidden {
+		// #2598：类型化错误（Error() 仍产出 "permission denied: <body>"）。
+		return nil, &IAMClientHTTPError{Op: "CreateOrganization", Status: statusCode, Body: string(respBody)}
 	}
 	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return nil, fmt.Errorf("CreateOrganization returned status %d: %s", statusCode, string(respBody))
+		// #2598：类型化错误（Error() 仍产出 "CreateOrganization returned status <n>: <body>"）。
+		return nil, &IAMClientHTTPError{Op: "CreateOrganization", Status: statusCode, Body: string(respBody)}
 	}
 
 	var parsed CreateOrganizationResponse
