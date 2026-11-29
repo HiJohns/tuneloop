@@ -491,3 +491,4 @@
 - 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2690
 - 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2687
 - 2026-11-29: Batch processing completed, including tasks: Resolved Issues: (none)｜REJECTED: #2679（创建成功后对话框不关闭、ui.md 两入口门控口述与实现不符）
+- 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2459
