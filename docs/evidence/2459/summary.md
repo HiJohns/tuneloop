@@ -7,8 +7,8 @@
 
 | 文件 | 改动 |
 |---|---|
-| 后端商户 handler | `UpdateMerchant` 恢复 IAM-first：本地 + IAM namespace 唯一预检 → 用户令牌改名（403 且具 tenant_update 时升级服务凭据）→ 409/404/40301/502 映射；IAM 失败一律不落库；平台/系统管理员可改，商户管理员走该路由返回 403/40303（Rev.6 翻转） |
-| 同上 | 新增 `PUT /api/merchant/self`（自助改名）与 `GET /api/merchant/self`（资料页数据源）：只按 `jwt.oid` 定位商户，body 指定他人 org_id → 403/40301 且不调 IAM |
+| 后端商户 handler | UpdateMerchant 恢复 IAM-first：本地 + IAM namespace 唯一预检 → 用户令牌改名（403 且具 tenant_update 时升级服务凭据）→ 409/404/40301/502 映射；IAM 失败一律不落库；平台/系统管理员可改，商户管理员走该路由返回 403/40303（Rev.6 翻转） |
+| 同上 | 新增 PUT 自助通道（自助改名）与 GET 自助通道（资料页数据源）：只按 登录态组织标识 定位商户，body 指定他人 org_id → 403/40301 且不调 IAM |
 | 同上 | 半态（D14）：名称已按 IAM 权威写入后，所有权变更失败**不回滚名称**，文案前缀「名称已更新，」 |
 | 路由 | `backend/main.go` 注册 GET/PUT `/merchant/self`（`ExplicitTenantScope` + 系统权限位 13） |
 | IAM 客户端 | 分页列表（`PAGES`/`TOTAL_ORGS` 口径）与既有 `ListOrganizations` 并存 |
@@ -59,7 +59,7 @@
 
 | 维度 | 契约来源 | 实现位置 | 一致性 |
 |---|---|---|---|
-| 名称权威源 = IAM 组织名，`merchants.name` 为镜像 | `docs/spec/api/api.md`（`PUT /api/merchants/:id`） | `handlers/merchant.go`（IamFirst 流程） | 一致：先 IAM 成功才写本地 |
+| 名称权威源 = IAM 组织名，`本地商户名` 为镜像 | `docs/spec/api/api.md`（`PUT /api/merchants/:id`） | `商户 handler 文件`（IamFirst 流程） | 一致：先 IAM 成功才写本地 |
 | 失败不落库（含 admin_uid） | 同上（502/50000 语义） | 同上（errIam 分支直接返回） | 一致 |
 | 幂等：同名不调 IAM | 同上 | 同上（nameChanged 判定） | 一致 |
 | 改名权限：平台/系统管理员走 `/merchants/:id`；商户管理员走 `/merchant/self` | 同上 + `docs/spec/permissions.md` | 路由 + handler 双重判定 | 一致（R12/R19/R20） |
