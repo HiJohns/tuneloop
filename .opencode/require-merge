@@ -1,0 +1,5 @@
+# 启用 opencode_gh.sh done 的合并门禁（#193 / opencode#203）。
+# 存在本文件时，`done` 要求当前分支 HEAD 已是 origin/develop 的祖先，
+# 否则输出 ERROR:NOT_MERGED 并拒绝关单（先跑 scripts/merge-issue.sh <issue>）。
+# 背景：tuneloop 曾有 50 个 status:done 的 Issue 分支从未进入 develop（#2488/#2609/#2612 三层栈
+# 直接阻塞 #2634）。删除本文件即回退为 opt-out。

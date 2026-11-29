@@ -495,3 +495,4 @@
 - 2026-11-28: 批量处理完成，包含任务: Resolved Issues: #2626
 - 2026-11-28: 批量处理完成，包含任务: Resolved Issues: #2621 (identity self-queries bypass tenant scope; staff order list scoped to current org + fail-closed)
 - 2026-11-28: 批量处理完成，包含任务: Resolved Issues: #2612（PC 两族 124 处异常文案收口 userFacingErrorMessage；Ops Follow-up #2652）
+- 2026-11-28: 批量处理完成，包含任务: Resolved Issues: #2647

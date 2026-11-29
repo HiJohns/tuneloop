@@ -14,6 +14,7 @@ package bindmsg
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -32,8 +33,52 @@ const (
 	FallbackMessage = "参数不合法，请检查后重试"
 )
 
+// Scope disambiguates JSON names whose user-facing wording differs by domain
+// (#2604 D4). The global table keeps a single owner; a scope only overrides the
+// few names that genuinely mean different things (`code` = 优惠码 in coupons but
+// 角色编码 in roles; `name` = 名称 / 姓名 / 角色名称).
+type Scope int
+
+const (
+	// ScopeDefault is the global wording (organization / content domain).
+	ScopeDefault Scope = iota
+	// ScopePerson covers person records: name→姓名, company→工作单位, title→职务.
+	ScopePerson
+	// ScopeRole covers role management: name→角色名称, code→角色编码.
+	ScopeRole
+	// ScopeWx covers WeChat login codes: code→微信授权码 (#2605 D4).
+	ScopeWx
+	// ScopeCategory covers category ordering payloads: items→分类列表 (#2605 D4).
+	ScopeCategory
+)
+
+// scopeLabels holds the scoped overrides (5 entries, #2604 D3/D4). It is checked
+// before the global table and never duplicates the global wording.
+var scopeLabels = map[Scope]map[string]string{
+	ScopePerson: {
+		"name":    "姓名",
+		"company": "工作单位",
+		"title":   "职务",
+	},
+	ScopeRole: {
+		"name": "角色名称",
+		"code": "角色编码",
+	},
+	// #2605: the wx.login `code` and the category ordering `items` must not read
+	// as 优惠码 / 乐器列表.
+	ScopeWx: {
+		"code": "微信授权码",
+	},
+	ScopeCategory: {
+		"items": "分类列表",
+	},
+}
+
 // Message translates a request-body binding error into a Chinese message that
 // names the offending field. It never returns the original error text.
+//
+// Optional scopes (added by #2604) select domain-specific wording; with no
+// scope the behaviour is byte-identical to #2603.
 //
 // Mapping (locked by #2603 Decision Lock D2):
 //
@@ -46,28 +91,47 @@ const (
 //	*json.UnmarshalTypeError                    → 参数不合法：<称呼>类型不正确
 //	*json.SyntaxError                           → 请求体格式不正确，请检查后重试
 //	anything else (io.EOF, unexpected EOF, nil) → 参数不合法，请检查后重试
-func Message(err error) string {
+func Message(err error, scopes ...Scope) string {
+	return render(joinScope(scopes), "", err)
+}
+
+// MessageScoped renders a binding failure with endpoint-scoped field labels.
+//
+// Scoped labels only override fields whose JSON name carries a different
+// meaning in the given endpoint (#2608): `items` is 乐器列表 for
+// `inventory.BatchUpdateRent` but 权益项 for
+// `membership_benefits.UpdateLevelBenefits`. The global table stays the single
+// owner; a scope only supplies overrides. An unknown/empty scope falls back to
+// the global table, so `Message(err)` keeps the exact #2603 semantics.
+func MessageScoped(scope string, err error) string {
+	return render(ScopeDefault, scope, err)
+}
+
+// render is the single rendering path shared by Message / MessageScoped: one
+// error → one Chinese sentence, with the field 称呼 resolved by `label`.
+func render(scope Scope, endpoint string, err error) string {
 	if err == nil {
 		return FallbackMessage
 	}
+	label := func(field string) string { return fieldLabel(scope, endpoint, field) }
 
 	var validationErrs validator.ValidationErrors
 	if errors.As(err, &validationErrs) && len(validationErrs) > 0 {
 		fe := validationErrs[0]
-		label := FieldLabel(fe.Field())
+		fieldLabel := label(fe.Field())
 		switch fe.Tag() {
 		case "required":
-			return messagePrefix + label + "不能为空"
+			return messagePrefix + fieldLabel + "不能为空"
 		case "email":
-			return messagePrefix + label + "格式不正确"
+			return messagePrefix + fieldLabel + "格式不正确"
 		case "uuid", "uuid4":
-			return messagePrefix + label + "不是合法的唯一标识"
+			return messagePrefix + fieldLabel + "不是合法的唯一标识"
 		case "numeric", "number", "gte", "lte", "gt", "lt", "min", "max":
-			return messagePrefix + label + "取值不合法"
+			return messagePrefix + fieldLabel + "取值不合法"
 		case "oneof":
-			return messagePrefix + label + "取值不在允许范围内"
+			return messagePrefix + fieldLabel + "取值不在允许范围内"
 		default:
-			return messagePrefix + label + "不合法"
+			return messagePrefix + fieldLabel + "不合法"
 		}
 	}
 
@@ -77,7 +141,7 @@ func Message(err error) string {
 		if field == "" {
 			return FallbackMessage
 		}
-		return messagePrefix + FieldLabel(field) + "类型不正确"
+		return messagePrefix + label(field) + "类型不正确"
 	}
 
 	var syntaxErr *json.SyntaxError
@@ -94,19 +158,85 @@ func Message(err error) string {
 // (`InstrumentSN`); both resolve to the same label. Unregistered fields fall
 // back to the JSON snake_case name so that a freshly added field still reads as
 // an API name — never as a Go identifier such as `ManagerPhone`.
-func FieldLabel(field string) string {
+func FieldLabel(field string, scopes ...Scope) string {
+	return fieldLabel(joinScope(scopes), "", field)
+}
+
+// FieldLabelScoped is FieldLabel with endpoint-scoped overrides applied first.
+// Scoped labels win only for fields listed in bindFieldLabelsScoped[scope];
+// everything else resolves through the global table (#2608 D6).
+func FieldLabelScoped(scope, field string) string {
+	return fieldLabel(ScopeDefault, scope, field)
+}
+
+// fieldLabel resolves one field name to its 称呼. Precedence:
+// endpoint override (#2608) → enum scope override (#2604/#2605) → global table.
+func fieldLabel(scope Scope, endpoint, field string) string {
 	field = strings.TrimSpace(field)
 	if field == "" {
 		return ""
 	}
-	if label, ok := bindFieldLabels[field]; ok {
+	// validator reports dive elements as `IDs[0]`; the label belongs to the
+	// slice itself (#2604 D9 — controlled exception to #2603 D4, reachable only
+	// because instrument.go binds `required,dive,required`).
+	if base, ok := stripIndexSuffix(field); ok {
+		field = base
+	}
+	resolve := func(key string) (string, bool) {
+		if endpoint != "" {
+			if scoped, ok := bindFieldLabelsScoped[endpoint]; ok {
+				if label, ok := scoped[key]; ok && label != "" {
+					return label, true
+				}
+			}
+		}
+		if label, ok := scopeLabels[scope][key]; ok {
+			return label, true
+		}
+		if label, ok := bindFieldLabels[key]; ok {
+			return label, true
+		}
+		return "", false
+	}
+	if label, ok := resolve(field); ok {
 		return label
 	}
 	snake := camelToSnake(field)
-	if label, ok := bindFieldLabels[snake]; ok {
+	if label, ok := resolve(snake); ok {
 		return label
 	}
 	return snake
+}
+
+// joinScope returns the last explicitly provided scope (callers pass at most
+// one). Unknown scopes fall back to the global wording.
+func joinScope(scopes []Scope) Scope {
+	if len(scopes) == 0 {
+		return ScopeDefault
+	}
+	return scopes[len(scopes)-1]
+}
+
+// stripIndexSuffix turns `IDs[0]` / `IDs[12]` into `IDs`.
+func stripIndexSuffix(field string) (string, bool) {
+	open := strings.IndexByte(field, '[')
+	if open <= 0 || !strings.HasSuffix(field, "]") {
+		return field, false
+	}
+	if _, err := strconv.Atoi(field[open+1 : len(field)-1]); err != nil {
+		return field, false
+	}
+	return field[:open], true
+}
+
+// bindFieldLabelsScoped is the single owner of endpoint-scoped 称呼 overrides
+// (#2608 D6). A field lands here only when the same JSON name means different
+// things in different endpoints; the global table must never be bent to one
+// endpoint. Rule of Three: one real conflict, one scope.
+var bindFieldLabelsScoped = map[string]map[string]string{
+	"membership_benefits": {
+		"items": "权益项",
+	},
 }
 
 // bindFieldLabels is the single owner of field→称呼 mapping (#2603 D1/D3).
@@ -215,16 +345,159 @@ var bindFieldLabels = map[string]string{
 	"additional_days": "续租天数",
 	"code":            "优惠码",
 	"amount_cents":    "金额",
+
+	// ---- #2604 扩面：账户 / 注册 ----
+	"identifier":     "登录账号",
+	"nickname":       "昵称",
+	"wx_code":        "微信授权码",
+	"exchange_token": "微信授权凭证",
+	"ref":            "推荐码",
+	"agreed_terms":   "协议同意",
+
+	// ---- #2604 扩面：权限 / 角色 ----
+	"cus_perm_codes":        "权限项列表",
+	"role_code":             "角色编码",
+	"auto_generate":         "自动生成密码",
+	"force_password_change": "强制修改密码",
+
+	// ---- #2604 扩面：身份 / 证件 ----
+	"biz_token":           "核身凭证",
+	"id_card_no":          "身份证号",
+	"id_card_expire":      "身份证有效期",
+	"id_card_authority":   "身份证签发机关",
+	"id_card_address":     "身份证地址",
+	"real_name":           "真实姓名",
+	"id_photo_front":      "证件正面照",
+	"id_photo_back":       "证件反面照",
+	"other_cert_photo":    "其它证件照",
+	"id_photos":           "证件照",
+	"id_photo_other_type": "其它证件类型",
+	"storage_key":         "文件标识",
+	"side":                "证件面",
+
+	// ---- #2604 扩面：确认 / 结算 ----
+	"confirm_type":       "确认方式",
+	"confirm_target":     "确认目标",
+	"action_type":        "操作类型",
+	"action_target_id":   "操作对象",
+	"receiver_type":      "收款方类型",
+	"receiver_account":   "收款方账号",
+	"profit_share_ratio": "分成比例",
+	"is_enabled":         "启用开关",
+
+	// ---- #2604 扩面：乐器 / 媒体 / 价格 ----
+	"ids":             "乐器列表",
+	"batch_type":      "批次类型",
+	"is_display":      "展示开关",
+	"object_type":     "对象类型",
+	"object_id":       "对象标识",
+	"files":           "文件列表",
+	"file_key":        "文件标识",
+	"file_type":       "文件类型",
+	"template_id":     "价格模板",
+	"config":          "配置项",
+	"base_daily_rate": "基础日租金",
+	"overrides":       "覆盖项",
+
+	// ---- #2604 扩面：用户 / 地址 ----
+	"membership_level_id": "会员等级",
+	"recipient_name":      "收件人",
+	"province":            "省份",
+	"city":                "城市",
+	"district":            "区县",
+	"detail":              "详细地址",
+	"is_default":          "默认地址",
+
+	// ---- #2604 扩面：邮件 ----
+	"host":    "邮件服务器",
+	"port":    "端口",
+	"from":    "发件邮箱",
+	"use_tls": "加密传输",
+	"enabled": "启用状态",
+
+	// ---- #2604 扩面：通用 ----
+	"user_id": "用户编号",
+
+	// ---- #2605 扩面：人员 / 微信 ----
+	"position":   "职位",
+	"site_id":    "网点",
+	"user_type":  "用户类型",
+	"bio":        "个人简介",
+	"new_users":  "新成员列表",
+	"roles":      "角色列表",
+	"user_ids":   "用户列表",
+	"openid":     "微信身份标识",
+	"to_user_id": "目标用户",
+
+	// ---- #2605 扩面：商户 ----
+	"merchant_type":        "商户类型",
+	"transit_address":      "中转地址",
+	"transit_phone":        "中转联系电话",
+	"transit_contact_name": "中转联系人",
+	"admin_uid":            "管理员标识",
+	"admin_name":           "管理员姓名",
+	"admin_username":       "管理员账号",
+	"admin_email":          "管理员邮箱",
+	"admin_phone":          "管理员手机号",
+
+	// ---- #2605 扩面：分类 ----
+	"icon":    "图标",
+	"visible": "是否可见",
+	"sort":    "排序值",
+
+	// ---- #2605 扩面：租约 / 押金 ----
+	"instrument_id":    "乐器",
+	"start_date":       "起租日期",
+	"end_date":         "到期日期",
+	"monthly_rent":     "月租金",
+	"deposit_amount":   "押金金额",
+	"lease_id":         "租约",
+	"transaction_date": "交易日期",
+	// #2608 回填合并：绑定失败文案覆盖到的字段（本单 14 处站点）
+	"rent_discount":               "租金折扣",
+	"deposit_discount":            "押金折扣",
+	"shipping_discount":           "物流费折扣",
+	"max_amount":                  "最高优惠金额",
+	"valid_from":                  "生效时间",
+	"valid_to":                    "失效时间",
+	"policy_id":                   "折扣策略",
+	"max_uses":                    "最大使用次数",
+	"expires_at":                  "过期时间",
+	"level_id":                    "会员等级",
+	"pay_ratio":                   "乐币抵扣比例",
+	"referral_ratio":              "推荐奖励比例",
+	"referral_reg_points":         "推荐注册赠点",
+	"is_active":                   "启用状态",
+	"pay_ratio_max":               "最高抵扣比例",
+	"point_batch_validity_months": "乐币有效期月数",
+	"point_expiry_reminder_days":  "到期提醒提前天数",
+	"scope_id":                    "作用范围",
+	"max_pay_ratio":               "最高抵扣比例",
+	"valid_days":                  "有效天数",
+	"override_type":               "推广类型",
+	"content":                     "推广内容",
+	"min_amount":                  "最低消费金额",
+	"opt_in":                      "返点开关",
+	"emails":                      "收件邮箱",
+	"cooldown_minutes":            "冷却间隔",
+	"webhook_enabled":             "企业微信通知开关",
+	"webhook_url":                 "企业微信通知地址",
+	"url":                         "通知地址",
 }
 
 // camelToSnake converts a Go struct field name into its JSON snake_case name.
 //
 // Run-scoped acronyms are kept as one token: `RelatedCategoryID` →
 // `related_category_id`, `InstrumentSN` → `instrument_sn`.
+//
+// Plural acronyms are normalised first (#2604): `IDs` → `ids`, `UserIDs` →
+// `user_ids` — without it the final acronym letter before the plural `s` opened
+// a new word (`i_ds`), which leaked ASCII into user-visible messages.
 func camelToSnake(s string) string {
 	if s == "" {
 		return ""
 	}
+	s = normalizePluralAcronym(s)
 	runes := []rune(s)
 	var b strings.Builder
 	b.Grow(len(s) + 4)
@@ -244,3 +517,30 @@ func camelToSnake(s string) string {
 	}
 	return b.String()
 }
+
+// normalizePluralAcronym rewrites a trailing plural acronym so that its last
+// uppercase letter does not start a new snake_case word:
+//
+//	IDs      → Ids      → ids
+//	UserIDs  → UserIds  → user_ids
+//	URLs     → urls     (all-uppercase words stay one token)
+//	TransitSiteID → unchanged (no plural `s`)
+func normalizePluralAcronym(s string) string {
+	n := len(s)
+	if n < 3 || s[n-1] != 's' || !isASCIIUpper(s[n-2]) || !isASCIIUpper(s[n-3]) {
+		return s
+	}
+	allUpper := true
+	for i := 0; i < n-1; i++ {
+		if !isASCIIUpper(s[i]) {
+			allUpper = false
+			break
+		}
+	}
+	if allUpper {
+		return strings.ToLower(s)
+	}
+	return s[:n-2] + strings.ToLower(s[n-2:])
+}
+
+func isASCIIUpper(b byte) bool { return b >= 'A' && b <= 'Z' }

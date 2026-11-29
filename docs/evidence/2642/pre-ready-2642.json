@@ -1,16 +1,16 @@
 {
   "issue": 2642,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2642/tmp/pre-ready-2642.m79l9y/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2642/tmp/pre-ready-2642.haZixv/plan.md",
   "plan_sha256": "c921d00d32aba3a2f4036465f295505d6631e623ede77c8b582d0b49cccd3d30",
-  "config_sha": "46d09c250cd0d1007b3ddaf2e3875e7c512120b1",
+  "config_sha": "5f5a60e0e1e33c46fbb75545d5e884f6f12b1c0e",
   "provenance": {
     "build": "1.0.9e54a9079",
     "commit": "9e54a9079bbdd4723e633e640b2b837626875833",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2642.md",
-  "timestamp": "20261128-214634",
+  "summary": "/tmp/opencode/2642-summary.md",
+  "timestamp": "20261129-005617",
   "checks": [
     {
       "id": "P1",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "PASS",
-      "detail": "all 3 affected command(s) passed"
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
     },
     {
       "id": "P12",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (46d09c250cd0d1007b3ddaf2e3875e7c512120b1)"
+      "detail": "tooling_commit matches the running scripts (5f5a60e0e1e33c46fbb75545d5e884f6f12b1c0e)"
     },
     {
       "id": "P15",
@@ -69,8 +69,8 @@
     },
     {
       "id": "P6",
-      "status": "PASS",
-      "detail": "all changed files are declared in the Accepted Plan"
+      "status": "WARN",
+      "detail": "no changed files supplied or staged; scope check has nothing to verify"
     },
     {
       "id": "P7",
@@ -95,7 +95,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2642; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2642"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2642; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2642"
     },
     {
       "id": "P13",

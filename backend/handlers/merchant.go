@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -197,7 +198,7 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
-			"message": "Invalid input: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -464,13 +465,24 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 	// 必须经 DeriveRoles 统一派生后同时写主角色与多值镜像，禁止在此内联赋值。
 	if adminIAMSub != "" && iamOrgID != "" {
 		mirror := services.DeriveRoles(services.OrgLevelMerchant, services.IAMRoleOwner, []string{services.RoleMerchantAdmin})
-		db.Model(&models.User{}).Where("iam_sub = ?", adminIAMSub).Updates(map[string]interface{}{
+		adminUpdates := map[string]interface{}{
 			"org_id":    iamOrgID,
 			"tenant_id": iamOrgID,
 			"role":      mirror.Primary,
-			"roles":     mirror.All,
 			"status":    "active",
-		})
+		}
+		// #2647 R7：map Update 绕过 serializer → users.roles 必须显式 ?::jsonb；
+		// 并且不得静默吞错（Round 2 失败项 3）：编码或写入失败都要让调用方看到。
+		if err := setUserRolesMirror(adminUpdates, mirror.All); err != nil {
+			log.Printf("[CreateMerchant] encode admin roles failed iam_sub=%s: %v", adminIAMSub, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to encode merchant admin roles: " + err.Error()})
+			return
+		}
+		if err := db.Model(&models.User{}).Where("iam_sub = ?", adminIAMSub).Updates(adminUpdates).Error; err != nil {
+			log.Printf("[CreateMerchant] update merchant admin mirror failed iam_sub=%s: %v", adminIAMSub, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to persist merchant admin roles: " + err.Error()})
+			return
+		}
 	}
 
 	var directlyAdded []string
@@ -533,7 +545,7 @@ func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
-			"message": "Invalid input: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -623,7 +635,9 @@ func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 		// #2546 D1b/D14：所有权比较统一在本地 users.id 空间。
 		oldOwner, _, ownerErr := merchantOwnerLocalUID(c.Request.Context(), db, merchant)
 		if ownerErr != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解析商户所有人失败：" + ownerErr.Error()})
+			// #2592：诊断只进日志，5xx 文案必须是固定字面量。
+			log.Printf("[UpdateMerchant] owner resolution failed merchant=%s: %v", merchant.ID, ownerErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "读取商户所有人信息失败，请稍后重试"})
 			return
 		}
 		if requestedOwner != oldOwner {
@@ -634,7 +648,9 @@ func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 					c.JSON(typed.Status, gin.H{"code": typed.Code, "message": typed.Message})
 					return
 				}
-				c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": "转让所有权失败（IAM）：" + transferErr.Error()})
+				// #2592：非类型化转让错误（防御分支）同样只回固定文案。
+				log.Printf("[UpdateMerchant] ownership transfer failed merchant=%s new_owner=%s: %v", merchant.ID, requestedOwner, transferErr)
+				c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": "转让所有权失败（IAM），请稍后重试"})
 				return
 			}
 			log.Printf("[UpdateMerchant] ownership transferred merchant=%s previous_owner=%s new_owner=%s", merchant.ID, previousOwnerID, requestedOwner)

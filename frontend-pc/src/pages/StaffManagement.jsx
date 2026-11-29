@@ -8,6 +8,7 @@ import { isBusinessCorrectableConflict } from '../utils/formConflict'
 import PasswordSettingFields from '../components/PasswordSettingFields'
 import InitialPasswordModal from '../components/InitialPasswordModal'
 import { resolveCreateFeedback } from '../utils/createFeedback'
+import { resetPasswordSummary } from '../utils/resetPasswordSummary'
 import { buildPersonnelQuery, attributionMissingBadge } from '../utils/personnelQuery'
 import { isCreateIntent } from '../utils/staffCreateIntent'
 import { checkPermission, isSystemLevelRole, SysPermBits } from '../config/menuPermissions'
@@ -15,6 +16,7 @@ import 'react-quill/dist/quill.snow.css'
 import { staffApi, sitesApi, personnelApi, invitesApi } from '../services/api'
 import { resolveErrorMessage } from '../services/errorMessages'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { userFacingErrorMessage } from '../services/apiError';
 
 const { Option } = Select
 
@@ -111,7 +113,7 @@ export default function StaffManagement() {
         })
       }
     } catch (error) {
-      message.error('加载人员列表失败: ' + error.message)
+      message.error(userFacingErrorMessage(error, '加载人员列表失败'))
     } finally {
       setLoading(false)
     }
@@ -362,7 +364,7 @@ export default function StaffManagement() {
         message.error(resolveErrorMessage(result, '创建员工失败，请稍后重试'))
       }
     } catch (error) {
-      message.error('创建员工失败: ' + error.message)
+      message.error(userFacingErrorMessage(error, '创建员工失败'))
     }
   }
 
@@ -377,7 +379,7 @@ export default function StaffManagement() {
         message.error(res.message || '删除失败')
       }
     } catch (err) {
-      message.error('删除失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '删除失败'))
     }
   }
 
@@ -391,7 +393,7 @@ export default function StaffManagement() {
         message.error(res.message || '激活失败')
       }
     } catch (err) {
-      message.error('激活失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '激活失败'))
     }
   }
 
@@ -418,14 +420,25 @@ export default function StaffManagement() {
     try {
       const res = await staffApi.resetPassword(withEmail)
       if (res.code === 20000) {
-        const skipped = res.data?.skipped_no_email?.length || noEmail.length
-        message.success(skipped > 0 ? `已发送 ${withEmail.length} 封；${skipped} 个账号因未配置邮箱未发送` : `已发送重设密码邮件（${withEmail.length} 个用户）`)
+        // #2527：响应新增 skipped_invisible / skipped_missing / skipped_no_email，
+        // 必须消费（否则归属缺失行被跳过后界面仍是「已发送」= 静默）。
+        const summary = resetPasswordSummary({
+          ...res.data,
+          skipped_no_email: (res.data?.skipped_no_email?.length
+            ? res.data.skipped_no_email
+            : noEmail.map(u => u.id)),
+        })
+        if (summary.level === 'success') {
+          message.success(summary.text)
+        } else {
+          message.warning(summary.text)
+        }
         setSelectedRowKeys([])
       } else {
         message.error(res.message || '重设密码失败')
       }
     } catch (err) {
-      message.error('重设密码失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '重设密码失败'))
     }
   }
 
@@ -452,7 +465,7 @@ export default function StaffManagement() {
             throw new Error(result.message || '批量删除失败')
           }
         } catch (error) {
-          message.error('批量删除失败: ' + error.message)
+          message.error(userFacingErrorMessage(error, '批量删除失败'))
         } finally {
           setBatchLoading(false)
         }
