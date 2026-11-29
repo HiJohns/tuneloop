@@ -147,7 +147,8 @@ export default function WarehouseManagement() {
         setScanCandidates([]);
         setScanTotal(0);
         setScanSelectedId('');
-        message.error(resp.message || '查询订单失败');
+        // 结果分支走同一 L1–L5 解析出口，不直接外溢后端机器码（api.md §1.3）。
+        message.error(resolveErrorMessage({ code: resp.code, message: resp.message }, '查询订单失败'));
         return;
       }
       const resolved = resolveScanCandidates(resp?.data?.list || [], code);
@@ -161,7 +162,7 @@ export default function WarehouseManagement() {
       setScanCandidates([]);
       setScanTotal(0);
       setScanSelectedId('');
-      message.error('查询订单失败');
+      message.error(userFacingErrorMessage(error, '查询订单失败'));
     } finally {
       setScanQuerying(false);
     }

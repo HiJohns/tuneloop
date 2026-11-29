@@ -5,6 +5,7 @@
 #   r1  docs/evidence/2634/R1-prefix-defect.txt   修前快照（PRE_REF = 最早 fix 的父提交）
 #   r2  docs/evidence/2634/R2-resolve-unit.txt    resolveScanCandidates 表驱动（10 fixture）
 #   r3  docs/evidence/2634/R3-wiring.txt          弹窗接线（入口/录入/动作复用/相机降级/死码清零）
+#                                                 + 失败文案出口（helper/resolver/常量/ASCII）+ 注入负例
 #   r4  docs/evidence/2634/R4-build-lint.txt      PC 构建 + ESLint + 产物文案探针
 #
 # 产物首行 provenance：`# build=1.0.<fix短码> # commit=<FIX_REF 40 位> # dirty=<bool>`，
@@ -183,6 +184,51 @@ case "$MODE" in
     grep -q 'const resetScanState = () => {' "$PAGE" \
       && [ "$(grep -c 'resetScanState();' "$PAGE")" -ge 2 ] \
       && STATE_RESET=1
+    # Round 2 审计 Bug 1/Bug 2（Rev.3 变更点 10）：查询失败两条分支都必须走唯一文案出口，
+    # 且「裸常量兜底」「后端机器码外溢」各由独立 token 钉住（api.md §1.3）。
+    ERROR_HELPER=0
+    grep -Fq "import { userFacingErrorMessage } from '../services/apiError'" "$PAGE" \
+      && grep -Fq "userFacingErrorMessage(error, '查询订单失败')" "$PAGE" \
+      && ERROR_HELPER=1
+    ERROR_RESOLVER=0
+    grep -Fq "import { resolveErrorMessage } from '../services/errorMessages'" "$PAGE" \
+      && grep -Fq "resolveErrorMessage({ code: resp.code, message: resp.message }, '查询订单失败')" "$PAGE" \
+      && ERROR_RESOLVER=1
+    ERROR_CONST="$(grep -cE "message\.error\('查询订单失败'\)" "$PAGE" || true)"
+    ERROR_ASCII="$(grep -cE "message\.error\(\s*resp\??\.message" "$PAGE" || true)"
+    # 注入负例固化（D13）：在 tmp/ 副本上分别改回「裸常量兜底」与「resp.message 外溢」，
+    # 重新计数必须 ≥1（门禁判红 = FAIL，证明 token 不是假绿）；工作树文件全程不动。
+    INJ_DIR="$REPO/tmp/verify-2634-inject"
+    rm -rf "$INJ_DIR"; mkdir -p "$INJ_DIR"
+    INJ_CONST_FILE="$INJ_DIR/inject-const-fallback.jsx"
+    INJ_ASCII_FILE="$INJ_DIR/inject-ascii-leak.jsx"
+    if python3 - "$PAGE" "$INJ_CONST_FILE" "$INJ_ASCII_FILE" <<'PY'
+import sys
+src, const_out, ascii_out = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(src, encoding='utf-8') as handle:
+    text = handle.read()
+const_anchor = "message.error(userFacingErrorMessage(error, '查询订单失败'));"
+ascii_anchor = "message.error(resolveErrorMessage({ code: resp.code, message: resp.message }, '\u67e5\u8be2\u8ba2\u5355\u5931\u8d25'));"
+if const_anchor not in text or ascii_anchor not in text:
+    raise SystemExit('inject anchors missing')
+with open(const_out, 'w', encoding='utf-8') as handle:
+    handle.write(text.replace(const_anchor, "message.error('\u67e5\u8be2\u8ba2\u5355\u5931\u8d25');", 1))
+with open(ascii_out, 'w', encoding='utf-8') as handle:
+    handle.write(text.replace(ascii_anchor, "message.error(resp.message || '\u67e5\u8be2\u8ba2\u5355\u5931\u8d25');", 1))
+PY
+    then
+      INJ_ANCHOR=1
+      INJ_CONST_CNT="$(grep -cE "message\.error\('查询订单失败'\)" "$INJ_CONST_FILE" || true)"
+      INJ_ASCII_CNT="$(grep -cE "message\.error\(\s*resp\??\.message" "$INJ_ASCII_FILE" || true)"
+      [ "$INJ_CONST_CNT" -ge 1 ] && INJ_CONST=FAIL || INJ_CONST=PASS
+      [ "$INJ_ASCII_CNT" -ge 1 ] && INJ_ASCII=FAIL || INJ_ASCII=PASS
+    else
+      INJ_ANCHOR=0
+      INJ_CONST_CNT=0
+      INJ_ASCII_CNT=0
+      INJ_CONST=PASS
+      INJ_ASCII=PASS
+    fi
     emit "PAGE=$PAGE"
     emit "ENTRY_BUTTON=$ENTRY"
     emit "OPEN_SCANNER_CALLERS=$OPEN_CALLERS"
@@ -202,13 +248,24 @@ case "$MODE" in
     emit "CAP_HINT_DEAD=$CAP_HINT_DEAD"
     emit "ACTION_AWAIT_SUCCESS=$ACTION_AWAIT"
     emit "SCAN_STATE_RESET=$STATE_RESET"
+    emit "ERROR_HELPER_USED=$ERROR_HELPER"
+    emit "ERROR_RESOLVER_USED=$ERROR_RESOLVER"
+    emit "ERROR_CONST_FALLBACK=$ERROR_CONST"
+    emit "ERROR_ASCII_LEAK=$ERROR_ASCII"
+    emit "R3_INJECT_ANCHOR=$INJ_ANCHOR"
+    emit "R3_INJECT_CONST_COUNT=$INJ_CONST_CNT"
+    emit "R3_INJECT_ASCII_COUNT=$INJ_ASCII_CNT"
+    emit "R3_INJECT_CONST_FALLBACK=$INJ_CONST"
+    emit "R3_INJECT_ASCII_LEAK=$INJ_ASCII"
     emit "--- wiring ---"
-    grep -nE '扫码验收|handleOpenScanner|scanCode|handleScanQuery|keyword: code|handleConfirmDelivery\(scanOrder|handleInspectReturn\(scanOrder|scanCameraError|streamRef|resolveScanCandidates\(|暂不支持自动识别' "$PAGE" | sed 's/^/WIRE /' >> "$LOG"
+    grep -nE '扫码验收|handleOpenScanner|scanCode|handleScanQuery|keyword: code|handleConfirmDelivery\(scanOrder|handleInspectReturn\(scanOrder|scanCameraError|streamRef|resolveScanCandidates\(|暂不支持自动识别|userFacingErrorMessage|resolveErrorMessage' "$PAGE" | sed 's/^/WIRE /' >> "$LOG"
     for token in 'ENTRY_BUTTON=1' 'OPEN_SCANNER_CALLERS=1' 'SCAN_INPUT_BOUND=1' 'SCAN_SUBMIT=1' \
                  'SCAN_API_KEYWORD=1' 'ACTION_REUSE_DELIVERY=1' 'ACTION_REUSE_INSPECT=1' 'CAMERA_GUARD=1' \
                  'STREAM_CLEANUP=1' 'HELPER_USED=1' 'MANUAL_HINT=1' 'QR_DEAD_CALL=0' \
                  'QR_IMPORT_COMMENTED=0' 'LEGACY_SCAN_STATE=0' 'CAP_HINT=1' 'CAP_HINT_DEAD=0' \
-                 'ACTION_AWAIT_SUCCESS=1' 'SCAN_STATE_RESET=1'; do
+                 'ACTION_AWAIT_SUCCESS=1' 'SCAN_STATE_RESET=1' 'ERROR_HELPER_USED=1' \
+                 'ERROR_RESOLVER_USED=1' 'ERROR_CONST_FALLBACK=0' 'ERROR_ASCII_LEAK=0' \
+                 'R3_INJECT_CONST_FALLBACK=FAIL' 'R3_INJECT_ASCII_LEAK=FAIL'; do
       require "$token"
     done
     ;;
