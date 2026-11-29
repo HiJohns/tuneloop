@@ -1,4 +1,5 @@
-## Accepted Plan — #2477 网点名称归一化（v3，按 Owner 裁 B 收缩：不预检、不加本地唯一索引）｜v3（Files 补 evidence.json；残余场景回链 beaconiam#517）
+## Accepted Plan — #2477 网点名称归一化（v4，元数据修订：Files 补 evidence.json / pre-ready-2477.json / summary.md；验收口径与 v3 逐字一致）
+> **v4 说明**：只修订 `### Files`（Architect 元数据补齐：P6 用「Verification Matrix 文件列 + ### Files」判定变更文件是否 ⊆ 计划）。追加 `docs/evidence/2477/evidence.json`、`docs/evidence/2477/pre-ready-2477.json`、`docs/evidence/2477/summary.md` 三行；Verification Matrix R1–R6、Evidence Contract、Decision Lock、Out of Scope、Artifact Provenance 与 v3 **逐字一致**，实现与 R1–R6 证据无需重做。
 > **v3 说明**：① `### Files` 补 `docs/evidence/2477/evidence.json`（P6 变更文件 ⊆ Files 的唯一阻塞项）；② 残余场景（`海淀 店` vs `海淀店` 仍可建视觉近似重名）按 option A **保持 v2 归一化口径**，另立 **beaconiam#517**（IAM 侧唯一性比较去全部空白，存储保留可读名），并在 D2 显式登记该边界不在本单消除。
 
 > **v2 说明**：v1 建立在本单早期「本地预检 + 本地唯一索引」的裁定上；Owner 2026-11-26 裁 **B**（重名唯一权威 = IAM `CreateOrganization`，本地不查缓存预检）后，R2 的 `IAM_CALLS=0`、R5 的 `findSiteBySimilarName` 预检、R7 的 `uq_sites_tenant_name` 迁移全部成为**越权实现**。v2 删除这三项，只保留「归一化」。
@@ -117,4 +118,8 @@
 - `docs/evidence/2477/R4-update.txt`
 - `docs/evidence/2477/R5-similar.txt`
 - `docs/evidence/2477/R6-build.txt`
+
+- `docs/evidence/2477/evidence.json`
+- `docs/evidence/2477/pre-ready-2477.json`
+- `docs/evidence/2477/summary.md`
 

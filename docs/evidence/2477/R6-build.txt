@@ -1,7 +1,7 @@
-# build=1.0.0e5f91452 # commit=0e5f91452a7a0d6d184be531af0faf0b89ebc430 # dirty=false
-[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1737111 at_ms=1795935621226 wait_ms=577407
-[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1737111 wait_ms=577407
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795935668510 hold_ms=47284
+# build=1.0.cd705d4b8 # commit=cd705d4b88df61bcc9547c69ae0a190889718d9f # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-3219835 at_ms=1795959253115 wait_ms=367
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3219835 wait_ms=367
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795959288800 hold_ms=35685
 GO_BUILD_OK=1
 GOFMT_FILES=0
 GOFMT_DIFF=0
