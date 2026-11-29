@@ -3,6 +3,10 @@
 #
 # 用法：bash scripts/verify-2647.sh <r2|r7|r8|r9|r10|r11|r12|all>
 #        bash scripts/verify-2647.sh _gate <root> <tree> [artifact]   # 内部：单树门禁
+#        bash scripts/verify-2647.sh _inject [artifact]              # 内部：七形态注入
+#
+# ISSUE_OVERRIDE：follow-up Issue（#2653）复用本脚本的扫描/判定时只改 provenance 的
+# ISSUE（→ EDIR / WORK / commit grep），扫描与判定逻辑仍是唯一来源（见 D7）。
 #
 #   r2   docs/evidence/2647/R2-write-sites.txt        写点双登记集合等值 + 同源配对 + 形态负例
 #   r7   docs/evidence/2647/R7-users-roles-jsonb.txt  users.roles jsonb 写形状（静态 + 运行期）
@@ -23,7 +27,10 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 
-ISSUE=2647
+# ISSUE_OVERRIDE 允许 follow-up Issue（#2653）复用同一份扫描/判定逻辑而不复制实现：
+# 只改 provenance 的 ISSUE（→ EDIR / WORK / commit grep），扫描与判定仍是唯一来源。
+# 未设置时行为与 #2647 完全一致（默认 2647，既有 artifact 不受影响）。
+ISSUE="${ISSUE_OVERRIDE:-2647}"
 EDIR="docs/evidence/$ISSUE"
 HANDLERS_TREE="backend/handlers"
 WORK="$ROOT/tmp/evidence-$ISSUE"
@@ -108,6 +115,19 @@ backend/handlers/merchant_member.go	struct-literal	1
 backend/handlers/merchant_member.go	struct-literal	2
 backend/handlers/user_staff.go	field-assign	1
 backend/handlers/user_staff.go	map-assign	1
+TSV
+)"
+
+# 非本地 map target 登记（#2653 D4 / 形态 F3）：path<TAB>func<TAB>ident<TAB>reason。
+# 口径 = users 目标 + `Updates(<ident>)` + **同函数内不可解析为本地 map 构造**。
+#   可解析（不登记、不计数）：`<ident> := map[string](interface{}|any){…}` 或
+#   `<ident> := make(map[string](interface{}|any))` —— 键集合仍在扫描面内，由形态
+#   ③/②（map-literal-key / map-assign）覆盖；
+#   不可解析（必须登记或判红）：helper 构造、类型化参数（如 `payload map[string]interface{}`）。
+# 未登记 → UNRESOLVED_TARGET>0 → 门禁红（fail-loud，禁止静默丢弃）。
+# 清洁树基线（#2653 实测）：19 个 users 目标 `Updates(<ident>)` 全部是同函数本地 map
+# 构造 → 本表为空；登记腐烂由 UNRESOLVED_REGISTRY_UNLINKED / _STALE 双向监督。
+REGISTRY_OPAQUE_MAPS="$(cat <<'TSV'
 TSV
 )"
 
@@ -308,6 +328,58 @@ def derive_source(expr, fs, fe, raw):
     return expr, 'unknown'
 
 
+def match_paren(text, open_pos):
+    """Offset of the `)` matching the `(` at open_pos (strings/backticks skipped)."""
+    depth, i, in_str = 0, open_pos, False
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_str:
+            if ch == '\\':
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '`':
+            j = text.find('`', i + 1)
+            i = n if j < 0 else j + 1
+            continue
+        if ch == '"':
+            in_str = True
+            i += 1
+            continue
+        if ch == '(':
+            depth += 1
+        elif ch == ')':
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return n - 1
+
+
+def local_map_kind(ident, fs, fe, nc):
+    """How <ident>'s map is built **inside the enclosing function**.
+
+    'literal' — `<ident> := map[string](interface{}|any){…}`（键在扫描面内，形态 ③ 覆盖）
+    'make'    — `<ident> := make(map[string](interface{}|any))`（键由形态 ② 逐条覆盖）
+    ''        — helper 构造 / 类型化参数 → 键集合在扫描面外（F3：登记或判红）
+    """
+    lit = re.compile(r'\b' + re.escape(ident)
+                     + r'\s*:?=\s*map\[string\](?:interface\{\}|any)\{')
+    mk = re.compile(r'\b' + re.escape(ident)
+                    + r'\s*:?=\s*make\(map\[string\](?:interface\{\}|any)')
+    kind = ''
+    for k in range(fs - 1, min(fe, len(nc))):
+        if lit.search(nc[k]):
+            kind = 'literal'
+        elif mk.search(nc[k]) and not kind:
+            kind = 'make'
+    return kind
+
+
 def match_brace(text, open_pos):
     """Offset of the `}` matching the `{` at open_pos (strings/backticks skipped)."""
     depth, i, in_str = 0, open_pos, False
@@ -435,6 +507,10 @@ BUSINESS_ROLES = {'site_member', 'site_admin', 'repair_technician',
 
 sites, excluded, role_sites = [], [], []
 unresolved_derived = 0
+# #2653 F1：Model(<非 users>)…Update("role"|"roles", …) 的留痕计数（清洁树 1 = SiteMember）
+column_update_excluded = 0
+# #2653 F3：users 目标的 Updates(<ident>) 站点（本地 map 构造 / 需登记 / UNRESOLVED 判定输入）
+opaque_updates = []
 
 for fname in sorted(os.listdir(hdir)):
     if not fname.endswith('.go') or fname.endswith('_test.go'):
@@ -546,12 +622,14 @@ for fname in sorted(os.listdir(hdir)):
             excluded.append({'path': rel, 'line': lineno, 'model': model,
                              'reason': 'non-users map assignment'})
 
-    # ---- <map> := map[string]interface{}{ ... "roles": <expr> ... } ------
+    # ---- <map> := map[string](interface{}|any){ ... "roles": <expr> ... } -
+    # #2653 F2：`any` 是 `interface{}` 的别名，两种拼写走同一条形态（D3）。
     for idx0, line in enumerate(nc):
-        m = re.search(r'([A-Za-z_]\w*)\s*:=\s*map\[string\]interface\{\}\{', line)
+        m = re.search(r'([A-Za-z_]\w*)\s*:=\s*map\[string\](interface\{\}|any)\{', line)
         if not m:
             continue
         ident = m.group(1)
+        spelling = 'any' if m.group(2) == 'any' else 'interface'
         end = block_end(code, idx0)
         for k in range(idx0, end + 1):
             if not re.search(r'"roles"\s*:', nc[k]):
@@ -565,14 +643,83 @@ for fname in sorted(os.listdir(hdir)):
                 sites.append({'path': rel, 'line': lineno, 'form': 'map-literal-key',
                               'model': model, 'expr': expr,
                               'func': fn, 'source': src, 'source_kind': kind,
-                              'map': ident})
+                              'map': ident, 'map_spelling': spelling})
             else:
                 excluded.append({'path': rel, 'line': lineno, 'model': model,
                                  'reason': 'non-users map literal key'})
 
+    # ---- column update（#2653 形态 ⑥，F1）-------------------------------
+    # 链式语句：`Model(<target>)` 之后沿 `.Name(...)` 继续（允许跨行），命中
+    # `.Update("role"|"roles", <expr>)` / `.UpdateColumn(...)` 即一个列级写点。
+    # 依据：transit_site_admin.go:393（SiteMember）、user_change_password.go:72（users 非 role 列）
+    # 证明单列 Update 是本仓既有惯用写法 —— 不解析实际模型就会误把 SiteMember 计入 users。
+    for cm in re.finditer(r'Model\(\s*&?([^()]+?)\s*\)', joined):
+        start = cm.start()
+        cm_line = line_of(start)
+        cm_fn, cm_fs, cm_fe = enclosing(cm_line, ranges)
+        cm_model = model_of_expr(cm.group(1), cm_line, cm_fs, raw)
+        j = cm.end()
+        while True:
+            while j < len(joined) and joined[j] in ' \t\r\n':
+                j += 1
+            if j >= len(joined) or joined[j] != '.':
+                break
+            call = re.match(r'\.\s*([A-Za-z_]\w*)\s*\(', joined[j:])
+            if not call:
+                break
+            open_paren = j + call.end() - 1
+            close_paren = match_paren(joined, open_paren)
+            if call.group(1) in ('Update', 'UpdateColumn'):
+                args = joined[open_paren + 1:close_paren]
+                keym = re.match(r'\s*"([^"]+)"\s*,\s*(.+)$', args, re.S)
+                call_line = line_of(j)
+                if keym and keym.group(1) in ('role', 'roles'):
+                    key, expr = keym.group(1), keym.group(2).strip().rstrip(',')
+                    if cm_model == 'User':
+                        if key == 'roles':
+                            src, kind = derive_source(expr, cm_fs, cm_fe, raw)
+                            sites.append({'path': rel, 'line': call_line,
+                                          'form': 'column-update', 'model': cm_model,
+                                          'expr': expr, 'func': cm_fn,
+                                          'source': src, 'source_kind': kind,
+                                          'target': 'users@%s' % cm_fn})
+                        else:
+                            role_sites.append({'path': rel, 'line': call_line,
+                                               'form': 'column-update',
+                                               'target': 'users@%s' % cm_fn,
+                                               'expr': expr, 'func': cm_fn,
+                                               'model': cm_model})
+                    elif cm_model == 'unknown':
+                        # 目标解析不到 → 不当作 DB 写点（可能是请求字段），留痕即可
+                        excluded.append({'path': rel, 'line': call_line,
+                                         'model': cm_model,
+                                         'reason': 'unresolved column update model'})
+                    else:
+                        column_update_excluded += 1
+                        excluded.append({'path': rel, 'line': call_line,
+                                         'model': cm_model,
+                                         'reason': 'non-users column update'})
+                break  # 一条链只取第一个列级 Update/UpdateColumn
+            j = close_paren + 1
+
+    # ---- Updates(<ident>) 目标分类（#2653 F3 / D4）------------------------
+    # 只记录 users 目标；本地 map 构造 → 可解析（键由 ③/② 形态覆盖）；
+    # 其余（helper 构造 / 类型化参数）由 gate_run 用 REGISTRY_OPAQUE_MAPS 判定。
+    for idx0, line in enumerate(nc):
+        for um in re.finditer(r'Updates\(\s*([A-Za-z_]\w*)\s*[,)]', line):
+            ident = um.group(1)
+            lineno = idx0 + 1
+            fn, fs, fe = enclosing(lineno, ranges)
+            model = map_model(ident, fs, fe, raw)
+            if model != 'User':
+                continue
+            opaque_updates.append({'path': rel, 'line': lineno, 'func': fn,
+                                   'ident': ident,
+                                   'local': local_map_kind(ident, fs, fe, nc)})
+
     # ---- role writes（D8 ①②③④⑤，登记键 path+form+index） --------------------
 
-    def add_role(line_no, form, target, expr, func, model):
+    def add_role(line_no, form, target, expr, func, model, spelling='interface'):
         global unresolved_derived
         expr = expr.strip().rstrip(',')
         if model != 'User':
@@ -592,7 +739,7 @@ for fname in sorted(os.listdir(hdir)):
             return
         role_sites.append({'path': rel, 'line': line_no, 'form': form,
                            'target': target, 'expr': expr, 'func': func,
-                           'model': model})
+                           'model': model, 'map_spelling': spelling})
 
     # ② field-assign：<ident>.Role = <expr>
     for idx0, line in enumerate(nc):
@@ -613,13 +760,20 @@ for fname in sorted(os.listdir(hdir)):
                  map_model(m.group(1), fs, fe, raw))
 
     # ③ map-literal-key / ④ inline-map-literal："role": <expr> 在 map 字面量内
+    # #2653 F2：`map[string]any{…}` 与 `map[string]interface{}{…}` 等价（D3）。
     for idx0, line in enumerate(nc):
-        m = re.search(r'([A-Za-z_]\w*)\s*:=\s*map\[string\]interface\{\}\{', line)
-        inline = re.search(r'Updates\(map\[string\]interface\{\}\{', line)
+        m = re.search(r'([A-Za-z_]\w*)\s*:=\s*map\[string\](interface\{\}|any)\{', line)
+        inline = re.search(r'Updates\(map\[string\](interface\{\}|any)\{', line)
         if not m and not inline:
             continue
         form = 'map-literal-key' if m else 'inline-map-literal'
         target = m.group(1) if m else 'inline@%d' % idx0
+        # 两个正则的分组不同：赋值形态 group2 = 拼写，内联形态 group1 = 拼写。
+        spelling = 'interface'
+        if m and m.group(2) == 'any':
+            spelling = 'any'
+        if inline and inline.group(1) == 'any':
+            spelling = 'any'
         end = block_end(code, idx0)
         fn0, fs0, fe0 = enclosing(idx0 + 1, ranges)
         if m:
@@ -639,7 +793,8 @@ for fname in sorted(os.listdir(hdir)):
             mk = re.search(r'"role"\s*:\s*([^,}]+)', nc[k])
             if not mk:
                 continue
-            add_role(k + 1, form, target, mk.group(1), fn0, inline_model)
+            add_role(k + 1, form, target, mk.group(1), fn0, inline_model,
+                     spelling)
 
 
 def role_sym(expr):
@@ -657,6 +812,10 @@ def site_target(s):
         return 'lit@%s' % s.get('literal')
     if s['form'] == 'field-assign':
         return s.get('ident') or ''
+    if s['form'] == 'column-update':
+        # #2653 F1 / D5：列级写点没有 map/ident 载体 —— 以 `users@<func>` 为配对键
+        # （同文件 + 同函数 + 同 target + ≤15 行，见 D9），避免与 ident/lit/inline 键冲突。
+        return s.get('target') or 'users@%s' % s.get('func')
     return s.get('map') or ''
 
 
@@ -685,11 +844,17 @@ result = {
     'excluded': excluded,
     'role_assigns': role_assigns,
     'unresolved_derived': unresolved_derived,
+    'column_update_excluded': column_update_excluded,
+    'map_any_literal': sum(1 for s in sites + role_sites
+                           if s.get('map_spelling') == 'any'),
+    'opaque_updates': opaque_updates,
 }
 with open(out_path, 'w', encoding='utf-8') as fh:
     json.dump(result, fh, ensure_ascii=False, indent=1)
-print('SCANNED tree=%s sites=%d excluded=%d role_assigns=%d unresolved_derived=%d'
-      % (tree, len(sites), len(excluded), len(role_assigns), unresolved_derived))
+print('SCANNED tree=%s sites=%d excluded=%d role_assigns=%d unresolved_derived=%d '
+      'column_update_excluded=%d opaque_updates=%d'
+      % (tree, len(sites), len(excluded), len(role_assigns), unresolved_derived,
+         column_update_excluded, len(opaque_updates)))
 PY
 }
 
@@ -715,16 +880,18 @@ gate_run() { # <root> <tree> [artifact]
   printf '%s\n' "$REGISTRY_ROLE" > "$WORK/registry-role-2647.tsv"
   printf '%s\n' "$ALLOWLIST" > "$WORK/allowlist-business-2647.tsv"
   printf '%s\n' "$REGISTRY_LITERAL_IAM" > "$WORK/allowlist-iam-2647.tsv"
+  printf '%s\n' "$REGISTRY_OPAQUE_MAPS" > "$WORK/registry-opaque-2653.tsv"
 
   python3 - "$sites_json" "$WORK/registry-2647.tsv" "$WORK/registry-role-2647.tsv" \
     "$WORK/allowlist-business-2647.tsv" "$WORK/allowlist-iam-2647.tsv" \
-    "$artifact" <<'PY'
+    "$artifact" "$WORK/registry-opaque-2653.tsv" <<'PY'
 import json
 import re
 import sys
 
 sites_json, reg_roles_path, reg_role_path = sys.argv[1], sys.argv[2], sys.argv[3]
 allow_biz_path, allow_iam_path, artifact = sys.argv[4], sys.argv[5], sys.argv[6]
+reg_opaque_path = sys.argv[7]
 
 data = json.load(open(sites_json, encoding='utf-8'))
 
@@ -807,6 +974,28 @@ iam_unlinked = len(iam_allow - iam_hit_keys)
 inline = sum(1 for s in data['sites']
              if re.match(r'^(?:\[\]string\{[\s\S]*\}|"[^"]*")$', s['expr'].strip()))
 unresolved = data.get('unresolved_derived', 0)
+column_update_excluded = data.get('column_update_excluded', 0)
+map_any_literal = data.get('map_any_literal', 0)
+
+# ---- #2653 F3：非本地 map target 分类（D4） --------------------------------
+# records = users 目标 `Updates(<ident>)` 站点；local 非空 = 同函数内本地 map 构造，
+# 键集合仍由形态 ③/② 覆盖，不进 UNRESOLVED。
+# registry = 显式登记的不可解析来源（helper 构造 / 类型化参数），必须逐条 reason。
+opaque_records = data.get('opaque_updates', [])
+opaque_registry = {}
+for r in rows(reg_opaque_path):
+    reason = r[3] if len(r) > 3 else ''
+    opaque_registry[(r[0], r[1], r[2])] = reason
+opaque_local = {}
+for u in opaque_records:
+    opaque_local.setdefault((u['path'], u['func'], u['ident']), u)
+opaque_cands = [u for u in opaque_records if not u.get('local')]
+opaque_cand_keys = {(u['path'], u['func'], u['ident']) for u in opaque_cands}
+unresolved_target = [u for u in opaque_cands
+                     if (u['path'], u['func'], u['ident']) not in opaque_registry]
+reg_unlinked = sorted(k for k in opaque_registry if k not in opaque_local)
+reg_stale = sorted(k for k in opaque_registry
+                   if k in opaque_local and opaque_local[k].get('local'))
 
 tokens = {
     'WRITE_SITES_ENUM': len(det_roles),
@@ -825,6 +1014,11 @@ tokens = {
     'INIT_IAM_ROLE_ENTRIES': iam_hits,
     'INIT_IAM_ROLE_UNLINKED': iam_unlinked,
     'LITERAL_ROLE_UNACCOUNTED': literal_unaccounted,
+    'COLUMN_UPDATE_EXCLUDED': column_update_excluded,
+    'MAP_ANY_LITERAL': map_any_literal,
+    'UNRESOLVED_TARGET': len(unresolved_target),
+    'UNRESOLVED_REGISTRY_UNLINKED': len(reg_unlinked),
+    'UNRESOLVED_REGISTRY_STALE': len(reg_stale),
 }
 
 expected = {
@@ -844,13 +1038,21 @@ expected = {
     'INIT_IAM_ROLE_ENTRIES': 11,
     'INIT_IAM_ROLE_UNLINKED': 0,
     'LITERAL_ROLE_UNACCOUNTED': 0,
+    # #2653：新增 3 形态的闭环 token（清洁树期望值见计划 R1 行）
+    'COLUMN_UPDATE_EXCLUDED': 1,
+    'MAP_ANY_LITERAL': 0,
+    'UNRESOLVED_TARGET': 0,
+    'UNRESOLVED_REGISTRY_UNLINKED': 0,
+    'UNRESOLVED_REGISTRY_STALE': 0,
 }
 order = ['WRITE_SITES_ENUM', 'WRITE_SITES_UNREGISTERED', 'WRITE_SITES_STALE',
          'WRITE_INLINE_LITERAL', 'ROLE_SITES_ENUM', 'ROLE_SITES_UNREGISTERED',
          'ROLE_SITES_STALE', 'ROLE_SITE_SAME_SOURCE', 'ROLE_ASSIGN_WITHOUT_MIRROR',
          'DELTA_ONLY_REGISTERED', 'UNRESOLVED_DERIVED', 'ALLOWLIST_ENTRIES',
          'ALLOWLIST_UNLINKED', 'INIT_IAM_ROLE_ENTRIES', 'INIT_IAM_ROLE_UNLINKED',
-         'LITERAL_ROLE_UNACCOUNTED']
+         'LITERAL_ROLE_UNACCOUNTED', 'COLUMN_UPDATE_EXCLUDED', 'MAP_ANY_LITERAL',
+         'UNRESOLVED_TARGET', 'UNRESOLVED_REGISTRY_UNLINKED',
+         'UNRESOLVED_REGISTRY_STALE']
 
 fails = ['ASSERT_FAIL: %s=%s' % (k, tokens[k])
          for k in order if tokens[k] != expected[k]]
@@ -900,6 +1102,28 @@ if artifact:
                             'yes' if r['has_mirror'] else 'NO', r['same_source']))
     lines.append('REGISTRY_CHECK ENUM=%d UNREGISTERED=%d STALE=%d'
                  % (len(det_roles), len(unreg_roles), len(stale_roles)))
+    lines.append('## UNRESOLVED_TARGET（#2653 D4：users 目标 Updates(<ident>)，'
+                 '同函数内非本地 map 构造且未登记 → 必须留痕并判红）')
+    lines.append('UNRESOLVED_TARGET_SITES=%d LOCAL=%d CANDIDATES=%d REGISTERED=%d'
+                 % (len(opaque_records),
+                    len([u for u in opaque_records if u.get('local')]),
+                    len(opaque_cands), len(opaque_registry)))
+    for u in sorted(unresolved_target, key=lambda x: (x['path'], x['line'])):
+        lines.append('UNRESOLVED %s:%d func=%s ident=%s reason=%s'
+                     % (u['path'], u['line'], u['func'], u['ident'],
+                        'non-local map target not registered'))
+        lines.append('ASSERT_FAIL: UNRESOLVED_TARGET %s:%d func=%s ident=%s'
+                     % (u['path'], u['line'], u['func'], u['ident']))
+    lines.append('## OPAQUE_MAP_REGISTRY（#2653 D4：不可解析来源逐条 reason）')
+    for (p, f, i), reason in sorted(opaque_registry.items()):
+        lines.append('OPAQUE_REGISTRY %s func=%s ident=%s reason=%s'
+                     % (p, f, i, reason))
+    for p, f, i in reg_unlinked:
+        lines.append('ASSERT_FAIL: UNRESOLVED_REGISTRY_UNLINKED %s func=%s ident=%s'
+                     % (p, f, i))
+    for p, f, i in reg_stale:
+        lines.append('ASSERT_FAIL: UNRESOLVED_REGISTRY_STALE %s func=%s ident=%s '
+                     '(now locally constructed)' % (p, f, i))
     lines.extend(fails)
 
 block = '\n'.join(lines + ['%s=%s' % (k, tokens[k]) for k in order])
@@ -909,6 +1133,91 @@ if artifact:
         fh.write(block + '\n')
 sys.exit(1 if fails else 0)
 PY
+}
+
+# run_form_injections <artifact>
+#
+# 形态负例的**唯一**执行体（#2653 变更点 6）：`row_r2` 与内部模式 `_inject` 共用，
+# 避免 7 形态在 R2 与 follow-up 之间出现两套判据。
+# 既有 4 形态（injC/injD/injH/injI，#2647 Round 3）+ 新增 3 形态（#2653 F1/F2/F3）。
+# 每形态在独立副本树注入 → 同一个 gate_run 必须 `EXIT=1`；新增 3 形态额外断言
+# `_ATTRIBUTION=<token>=1`（红因可核验，禁止「任意失败」冒充形态可见）。
+run_form_injections() { # <artifact>
+  local artifact="${1:-/dev/null}"
+  local rc=0 forms=0 red=0
+  local form inj_root inj_tokens inj_rc tok_val
+  for form in injD injI injC injH injF1 injF2 injF3; do
+    inj_root="$WORK/inj-$form"
+    rm -rf "$inj_root"
+    mkdir -p "$inj_root/$HANDLERS_TREE"
+    cp backend/handlers/*.go "$inj_root/$HANDLERS_TREE/"
+    python3 - "$inj_root/$HANDLERS_TREE/user_staff.go" "$form" <<'PYINJ'
+import sys
+
+path, form = sys.argv[1], sys.argv[2]
+src = open(path, encoding='utf-8').read()
+needle = '\t\tif err := setUserRolesMirror(updates, mirror.All); err != nil {'
+if needle not in src:
+    raise SystemExit(2)
+end = src.index(needle)
+close = src.index('\t\t}\n', end) + len('\t\t}\n')
+snippets = {
+    # 单行复合字面量（D8 ⑤ 形态，Round 3 Bug 1）
+    'injD': '\t\t_ = db.Model(&models.User{}).Where("id = ?", userID).Updates(&models.User{Role: newRole})\n',
+    'injI': '\t\t_ = db.Model(&models.User{}).Where("id = ?", userID).Updates(&models.User{Roles: mirror.All})\n',
+    # 内联 map 字面量 + 字面量 role 赋值（Round 3 Bug 2）
+    'injC': '\t\t_ = db.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{"role": "site_admin"})\n',
+    'injH': '\t\tupdates["role"] = "site_admin"\n',
+    # #2653 F1：单列更新（无镜像写）→ ROLE_ASSIGN_WITHOUT_MIRROR=1
+    'injF1': '\t\t_ = db.Model(&models.User{}).Where("id = ?", userID).Update("role", newRole)\n',
+    # #2653 F2：map[string]any 拼写（interface{} 的别名）→ ROLE_SITES_UNREGISTERED=1
+    'injF2': '\t\tupd2653 := map[string]any{"role": "site_admin"}\n'
+             '\t\t_ = db.Model(&models.User{}).Where("id = ?", userID).Updates(upd2653)\n',
+    # #2653 F3：目标 map 非本地构造（类型化参数）→ UNRESOLVED_TARGET=1
+    'injF3': '\nfunc zzUnresolved2653(db *gorm.DB, payload map[string]interface{}) {\n'
+             '\tdb.Model(&models.User{}).Where("id = ?", 1).Updates(payload)\n}\n',
+}
+if form not in snippets:
+    raise SystemExit(3)
+open(path, 'w', encoding='utf-8').write(src[:close] + snippets[form] + src[close:])
+print('INJECTED ' + form)
+PYINJ
+    if [ "$?" != "0" ]; then
+      echo "ASSERT_FAIL: R2_INJECT_${form}_PATCH=1" >> "$artifact"
+      rc=1
+      continue
+    fi
+    forms=$((forms + 1))
+    inj_tokens="$WORK/r2-$form-tokens.txt"
+    gate_run "$inj_root" "$HANDLERS_TREE" > "$inj_tokens" 2>&1
+    inj_rc=$?
+    {
+      echo "R2_INJECT_${form}_EXIT=$inj_rc"
+      echo "R2_INJECT_${form}_ASSERT=WRITE_SITES_ENUM=$(token_of "$inj_tokens" WRITE_SITES_ENUM) ROLE_SITES_ENUM=$(token_of "$inj_tokens" ROLE_SITES_ENUM) ROLE_SITES_UNREGISTERED=$(token_of "$inj_tokens" ROLE_SITES_UNREGISTERED) ROLE_ASSIGN_WITHOUT_MIRROR=$(token_of "$inj_tokens" ROLE_ASSIGN_WITHOUT_MIRROR)"
+    } >> "$artifact"
+    [ "$inj_rc" = "1" ] || rc=1
+    # #2653 新增形态：必须证明红来自预期机制（归因 token=1），而非任意断言失败。
+    case "$form" in
+      injF1) tok_val="$(token_of "$inj_tokens" ROLE_ASSIGN_WITHOUT_MIRROR)"
+             echo "R2_INJECT_${form}_ATTRIBUTION=ROLE_ASSIGN_WITHOUT_MIRROR=$tok_val" >> "$artifact" ;;
+      injF2) tok_val="$(token_of "$inj_tokens" ROLE_SITES_UNREGISTERED)"
+             echo "R2_INJECT_${form}_ATTRIBUTION=ROLE_SITES_UNREGISTERED=$tok_val" >> "$artifact" ;;
+      injF3) tok_val="$(token_of "$inj_tokens" UNRESOLVED_TARGET)"
+             echo "R2_INJECT_${form}_ATTRIBUTION=UNRESOLVED_TARGET=$tok_val" >> "$artifact" ;;
+      *) tok_val="1" ;;
+    esac
+    if [ "$inj_rc" = "1" ] && [ "$tok_val" = "1" ]; then
+      red=$((red + 1))
+    else
+      rc=1
+    fi
+  done
+  {
+    echo "R2_FORMS_COVERED=$forms"
+    echo "R2_INJECT_RED_ALL=$([ "$forms" -gt 0 ] && [ "$forms" = "$red" ] && echo 1 || echo 0)"
+  } >> "$artifact"
+  [ "$rc" = "0" ] || return 1
+  return 0
 }
 
 # ---------------------------------------------------------------------- R2
@@ -937,52 +1246,12 @@ row_r2() {
   } >> "$artifact"
   [ "$delta_exempt" = "1" ] || rc=1
 
-  # ---- 形态负例自检（Round 3 Bug 1/2）-------------------------------------
-  # 四种注入形态必须在同一条门禁上转红：单行复合字面量（role / roles）、
-  # 内联 map 字面量、字面量 map 赋值。每个自检在独立副本树上进行，不改工作树。
-  local form inj_root inj_tokens inj_rc
-  for form in injD injI injC injH; do
-    inj_root="$WORK/inj-$form"
-    rm -rf "$inj_root"
-    mkdir -p "$inj_root/$HANDLERS_TREE"
-    cp backend/handlers/*.go "$inj_root/$HANDLERS_TREE/"
-    python3 - "$inj_root/$HANDLERS_TREE/user_staff.go" "$form" <<'PYINJ'
-import sys
+  # ---- 形态负例自检（Round 3 Bug 1/2 + #2653 F1/F2/F3）-------------------
+  # 七种注入形态必须在同一条门禁上转红：单行复合字面量（role / roles）、
+  # 内联 map 字面量、字面量 map 赋值、单列 Update、map[string]any、非本地 map target。
+  # 每个自检在独立副本树上进行，不改工作树。
+  run_form_injections "$artifact" || rc=1
 
-path, form = sys.argv[1], sys.argv[2]
-src = open(path, encoding='utf-8').read()
-needle = '\t\tif err := setUserRolesMirror(updates, mirror.All); err != nil {'
-if needle not in src:
-    raise SystemExit(2)
-end = src.index(needle)
-close = src.index('\t\t}\n', end) + len('\t\t}\n')
-snippets = {
-    # 单行复合字面量（D8 ⑤ 形态，Round 3 Bug 1）
-    'injD': '\t\t_ = db.Model(&models.User{}).Where("id = ?", userID).Updates(&models.User{Role: newRole})\n',
-    'injI': '\t\t_ = db.Model(&models.User{}).Where("id = ?", userID).Updates(&models.User{Roles: mirror.All})\n',
-    # 内联 map 字面量 + 字面量 role 赋值（Round 3 Bug 2）
-    'injC': '\t\t_ = db.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{"role": "site_admin"})\n',
-    'injH': '\t\tupdates["role"] = "site_admin"\n',
-}
-if form not in snippets:
-    raise SystemExit(3)
-open(path, 'w', encoding='utf-8').write(src[:close] + snippets[form] + src[close:])
-print('INJECTED ' + form)
-PYINJ
-    if [ "$?" != "0" ]; then
-      echo "ASSERT_FAIL: R2_INJECT_${form}_PATCH=1" >> "$artifact"
-      rc=1
-      continue
-    fi
-    inj_tokens="$WORK/r2-$form-tokens.txt"
-    gate_run "$inj_root" "$HANDLERS_TREE" > "$inj_tokens" 2>&1
-    inj_rc=$?
-    {
-      echo "R2_INJECT_${form}_EXIT=$inj_rc"
-      echo "R2_INJECT_${form}_ASSERT=WRITE_SITES_ENUM=$(token_of "$inj_tokens" WRITE_SITES_ENUM) ROLE_SITES_ENUM=$(token_of "$inj_tokens" ROLE_SITES_ENUM) ROLE_SITES_UNREGISTERED=$(token_of "$inj_tokens" ROLE_SITES_UNREGISTERED) ROLE_ASSIGN_WITHOUT_MIRROR=$(token_of "$inj_tokens" ROLE_ASSIGN_WITHOUT_MIRROR)"
-    } >> "$artifact"
-    [ "$inj_rc" = "1" ] || rc=1
-  done
 
   # 负例自检（变量形态）：合成 `updates["role"] = roleVar` 无镜像 → 必须被判缺镜像
   local negtree="$WORK/negtree" neg_json="$WORK/sites-negative-2647.json" neg_control
@@ -1394,9 +1663,14 @@ case "$ROW" in
     gate_run "${2:?root}" "${3:-$HANDLERS_TREE}" "${4:-}"
     exit $?
     ;;
+  _inject)
+    # 内部：七形态注入自检（#2653）。artifact 由调用方给定时追加明细。
+    run_form_injections "${2:-}"
+    exit $?
+    ;;
   r2|r7|r8|r9|r10|r11|r12) ;;
   *)
-    echo "usage: $0 <r2|r7|r8|r9|r10|r11|r12|all|_gate <root> [tree] [artifact]>" >&2
+    echo "usage: $0 <r2|r7|r8|r9|r10|r11|r12|all|_gate <root> [tree] [artifact]|_inject [artifact]>" >&2
     exit 2
     ;;
 esac
