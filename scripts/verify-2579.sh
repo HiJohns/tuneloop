@@ -7,7 +7,7 @@
 #   null → `-`，显式 0 → `0.00`）；level = InstrumentLevel.Caption → 回落 → `-`；category_name 直取；
 #   已删除字段 brand / model / monthly_rate / stock 不再导出。
 #
-# 用法：bash scripts/verify-2579.sh <r1..r5> [--expect-red]
+# 用法：bash scripts/verify-2579.sh <r1..r9> [--expect-red]
 #   r1 docs/evidence/2579/R1-field-values.txt     逐单元格断言（A/B/C 三台乐器）
 #   r1 --expect-red docs/evidence/2579/R2-red.txt 修复前采集红证（断言失败 + 空白单元格计数）
 #   r2 docs/evidence/2579/R2-red-green.txt        红绿对照（引用红证 + 当前绿证）
@@ -25,10 +25,122 @@ EXPECT_RED=0
 case "${2:-}" in
   --expect-red) EXPECT_RED=1 ;;
   "") ;;
-  *) echo "usage: $0 <r1..r5> [--expect-red]" >&2; exit 2 ;;
+  *) echo "usage: $0 <r1..r9> [--expect-red]" >&2; exit 2 ;;
+  r6)
+    NAME="R6-unknown-fields.txt"
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      echo "# D10：未知 fields（brand 已移除）→ 400/40002 + invalid_fields，且不得返回 xlsx 文件体"
+      ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestExportUnknownFields2579' -count=1 -v -timeout 10m ) > "$WORK/r6.test.log" 2>&1
+      TEST_RC=$?
+      extract_tokens "$WORK/r6.test.log"
+      STATUS="$(grep -oE 'STATUS=[0-9]+' "$WORK/r6.test.log" | tail -1 | cut -d= -f2)"
+      CODE="$(grep -oE 'CODE=[0-9]+' "$WORK/r6.test.log" | tail -1 | cut -d= -f2)"
+      NOFILE="$(grep -oE 'NO_FILE_BODY=[0-9]+' "$WORK/r6.test.log" | tail -1 | cut -d= -f2)"
+      if [ "$STATUS" = "400" ] && [ "$CODE" = "40002" ] && [ "$NOFILE" = "1" ]; then
+        echo "FIELDS_UNKNOWN_HANDLED=1"
+      else
+        echo "FIELDS_UNKNOWN_HANDLED=0"
+      fi
+      printf 'R6_TEST_EXIT=%s\n' "$TEST_RC"
+      [ "$TEST_RC" = "0" ] && echo "R6_OK" || echo "R6_FAIL"
+    } > "$LOG" 2>&1
+    grep -q '^R6_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'STATUS=400' 'CODE=40002' 'INVALID_FIELDS=brand' 'NO_FILE_BODY=1' \
+      'FIELDS_UNKNOWN_HANDLED=1' 'R6_TEST_EXIT=0' || RC=1
+    ;;
+
+  r7)
+    NAME="R7-role-fields.txt"
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      echo "# D9：导出字段 ⊆ 列表可见字段——后端按 instrument:delete 裁剪，前端 buildStockExportParams 单点产出口径一致"
+      ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestExportRoleFields2579' -count=1 -v -timeout 10m ) > "$WORK/r7.test.log" 2>&1
+      TEST_RC=$?
+      extract_tokens "$WORK/r7.test.log"
+      printf 'R7_TEST_EXIT=%s\n' "$TEST_RC"
+      # 前端侧：常量 7 列 + 员工裁剪到 4 列（与后端 staff 表头数一致）
+      ( cd "$REPO/frontend-pc" && node --test tests/instrumentStockFilters.test.mjs ) > "$WORK/r7.node.log" 2>&1
+      FE_STAFF="$(grep -oE 'STAFF_FIELDS_COUNT=[0-9]+' "$WORK/r7.node.log" | tail -1 | cut -d= -f2)"
+      STAFF_HEADERS="$(grep -oE 'STAFF_HEADERS=[^ ]+' "$WORK/r7.test.log" | tail -1 | cut -d= -f2)"
+      STAFF_COLS="$(printf '%s' "$STAFF_HEADERS" | awk -F'|' '{print NF}')"
+      if [ -n "$FE_STAFF" ] && [ -n "$STAFF_COLS" ] && [ "$FE_STAFF" = "$STAFF_COLS" ]; then
+        echo "FRONTEND_TRIMS_SAME=1"
+      else
+        echo "FRONTEND_TRIMS_SAME=0"
+      fi
+      # fields 单点产出：页面不得覆盖，纯函数必须存在裁剪入口
+      PAGE_OVERRIDE="$(grep -c 'exportParams.fields' "$STOCK_JSX" || true)"
+      TRIM_EXPORT="$(grep -c 'export function trimFieldsForRole' frontend-pc/src/utils/instrumentStockFilters.js || true)"
+      if [ "$PAGE_OVERRIDE" = "0" ] && [ "$TRIM_EXPORT" = "1" ]; then
+        echo "FIELDS_SINGLE_SOURCE=1"
+      else
+        echo "FIELDS_SINGLE_SOURCE=0"
+      fi
+      [ "$TEST_RC" = "0" ] && echo "R7_OK" || echo "R7_FAIL"
+    } > "$LOG" 2>&1
+    grep -q '^R7_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'STAFF_FIELDS_EXCLUDE_PRICE=1' 'ADMIN_FIELDS_INCLUDE_PRICE=1' \
+      'FRONTEND_TRIMS_SAME=1' 'FIELDS_SINGLE_SOURCE=1' || RC=1
+    ;;
+
+  r8)
+    NAME="R8-docs-first.txt"
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      echo "# D11/D12：文档单一字段口径（api.md §5.8.2）+ 角色裁剪 + 未知字段 400，且文档提交早于代码提交"
+      FIELDSET='sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status'
+      DOCSET_COUNT="$(grep -c "fields=$FIELDSET" "$API_DOC" || true)"
+      STALE="$(grep -cE 'fields=(name|brand|model)(,|&|$)|fields=name,brand' "$API_DOC" || true)"
+      if [ "$DOCSET_COUNT" -ge 2 ] && [ "$STALE" = "0" ]; then
+        echo "DOC_SINGLE_FIELDSET=1"
+      else
+        echo "DOC_SINGLE_FIELDSET=0"
+      fi
+      grep -qE 'instrument:delete' "$API_DOC" && echo "DOC_ROLE_TRIM=1" || echo "DOC_ROLE_TRIM=0"
+      grep -qE '40002' "$API_DOC" && echo "DOC_UNKNOWN_400=1" || echo "DOC_UNKNOWN_400=0"
+      grep -qE '导出字段' docs/spec/permissions.md && echo "DOC_PERM_BOUNDARY=1" || echo "DOC_PERM_BOUNDARY=0"
+      # 提交顺序：文档先行（89140de06 早于 2c46b0944）；以 git 拓扑为准
+      DOC_COMMIT="$(git log --format=%ct --grep='docs(issue-2579)' --reverse | head -1)"
+      CODE_COMMIT="$(git log --format=%ct --grep='^fix(issue-2579)' --reverse | head -1)"
+      if [ -n "$DOC_COMMIT" ] && [ -n "$CODE_COMMIT" ] && [ "$DOC_COMMIT" -le "$CODE_COMMIT" ]; then
+        echo "DOC_BEFORE_CODE=1"
+      else
+        echo "DOC_BEFORE_CODE=0"
+      fi
+      echo "R8_OK"
+    } > "$LOG" 2>&1
+    require_tokens "$LOG" 'DOC_SINGLE_FIELDSET=1' 'DOC_ROLE_TRIM=1' 'DOC_UNKNOWN_400=1' \
+      'DOC_PERM_BOUNDARY=1' 'DOC_BEFORE_CODE=1' || RC=1
+    ;;
+
+  r9)
+    NAME="R9-frontend-unit.txt"
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      echo "# 前端纯函数单测：全集 7 列 / 员工裁剪 4 列 / 管理员 7 列 / 缺省=裁剪"
+      ( cd "$REPO/frontend-pc" && node --test tests/instrumentStockFilters.test.mjs ) > "$WORK/r9.node.log" 2>&1
+      TEST_RC=$?
+      grep -oE '(STOCK_EXPORT_FIELDS_COUNT|STAFF_FIELDS_COUNT|ADMIN_FIELDS_COUNT|PRICE_FIELDS)=[^ ]+' "$WORK/r9.node.log" | sort -u
+      PASSED="$(grep -oE '^ℹ pass [0-9]+' "$WORK/r9.node.log" | tail -1 | awk '{print $3}')"
+      FAILED="$(grep -oE '^ℹ fail [0-9]+' "$WORK/r9.node.log" | tail -1 | awk '{print $3}')"
+      printf 'TESTS_PASS=%s\n' "${PASSED:-0}"
+      printf 'TESTS_FAIL=%s\n' "${FAILED:-1}"
+      printf 'R9_TEST_EXIT=%s\n' "$TEST_RC"
+      [ "$TEST_RC" = "0" ] && echo "R9_OK" || echo "R9_FAIL"
+    } > "$LOG" 2>&1
+    grep -q '^R9_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'STOCK_EXPORT_FIELDS_COUNT=7' 'STAFF_FIELDS_COUNT=4' 'ADMIN_FIELDS_COUNT=7' || RC=1
+    PASSED="$(sed -n 's/^TESTS_PASS=//p' "$LOG" | tail -1)"
+    [ "${PASSED:-0}" -ge 6 ] || { echo "ASSERT_FAIL: TESTS_PASS<6" >&2; RC=1; }
+    ;;
 esac
 case "$MODE" in
-  r1|r2|r3|r4|r5) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|r9) ;;
   *)
     echo "usage: $0 <r1..r5> [--expect-red]" >&2
     exit 2
@@ -144,8 +256,9 @@ case "$MODE" in
       } > "$LOG" 2>&1
       grep -q '^R1_OK$' "$LOG" || RC=1
       require_tokens "$LOG" 'GO_TEST_EXIT=0' 'MONEY_DAILY_A=100.00' 'MONEY_DAILY_B=150.00' \
-        'MONEY_DEPOSIT_B=0.00' 'MONEY_DAILY_C=-' 'LEVEL_CAPTION_A=专业' 'CATEGORY_NAME_A=大提琴' \
-        'STATUS_A=available' || RC=1
+        'MONEY_DEPOSIT_B=0.00' 'MONEY_DAILY_C=-' 'MONEY_OVERDUE_A=20.00' 'MONEY_OVERDUE_C=-' \
+        'LEVEL_CAPTION_A=专业' 'CATEGORY_NAME_A=大提琴' 'STATUS_A=available' \
+        'HEADER_EMPTY_COUNT=0' || RC=1
       # 表头不得含死字段
       if grep -E '^HEADER_JOINED=' "$LOG" | grep -Eq '品牌|型号|月租金|库存数量'; then
         echo "ASSERT_FAIL: 表头仍含已删除字段" >&2
@@ -183,7 +296,20 @@ case "$MODE" in
         echo "R2_FAIL"
       fi
     } > "$LOG" 2>&1
+    # D16：红绿同名 token 一致性（overdue 列由本单引入，只在绿证；其余同名 token 必须都在两侧出现）
+    if [ -f "$RED_FILE" ] && [ -f "$OUT_DIR/R1-field-values.txt" ]; then
+      RED_TOKENS="$(grep -oE '^(MONEY_DAILY_A|MONEY_DAILY_B|MONEY_DEPOSIT_B|MONEY_DAILY_C|LEVEL_CAPTION_A|CATEGORY_NAME_A|STATUS_A)=' "$RED_FILE" | sort -u)"
+      GREEN_TOKENS="$(grep -oE '^(MONEY_DAILY_A|MONEY_DAILY_B|MONEY_DEPOSIT_B|MONEY_DAILY_C|LEVEL_CAPTION_A|CATEGORY_NAME_A|STATUS_A)=' "$OUT_DIR/R1-field-values.txt" | sort -u)"
+      if [ -n "$RED_TOKENS" ] && [ "$RED_TOKENS" = "$GREEN_TOKENS" ]; then
+        echo "RED_GREEN_VALUE_TOKENS_MATCH=1" >> "$LOG"
+      else
+        echo "RED_GREEN_VALUE_TOKENS_MATCH=0" >> "$LOG"
+      fi
+    else
+      echo "RED_GREEN_VALUE_TOKENS_MATCH=0" >> "$LOG"
+    fi
     grep -q '^R2_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'RED_GREEN_VALUE_TOKENS_MATCH=1' || RC=1
     require_tokens "$LOG" 'RED_CAPTURED=1' 'GREEN_OK=1' 'GREEN_TEST_EXIT=0' || RC=1
     ;;
   r3)

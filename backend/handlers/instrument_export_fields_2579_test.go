@@ -31,7 +31,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-const exportFields2580 = "sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status"
+const exportFields2579 = "sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status"
 
 // seedExportFields2579 构造 A/B/C 三台乐器：
 //
@@ -74,7 +74,7 @@ func seedExportFields2579(t *testing.T) (tenantID string) {
 	}
 
 	zeroDeposit := models.FromYuan(0)
-	mk("CVZ-A-2579", `{"daily_rent":100}`, "{}", nil, true)
+	mk("CVZ-A-2579", `{"daily_rent":100,"overdue_daily_fee":20}`, "{}", nil, true)
 	// B：基准价 200 + pricing_overrides.daily_rent=150（override 优先，与 pricing-v2 同链）。
 	mk("CVZ-B-2579", `{"daily_rent":200}`, `{"daily_rent":150}`, &zeroDeposit, false)
 	mk("CVZ-C-2579", "", "{}", nil, false)
@@ -96,7 +96,7 @@ func exportRows2579(t *testing.T, tenantID string) (headers []string, rows map[s
 	r.GET("/api/instruments/export", ExportInstruments)
 
 	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/instruments/export?fields="+exportFields2580, nil))
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/instruments/export?fields="+exportFields2579, nil))
 	require.Equal(t, http.StatusOK, w.Code, "导出必须 200; body=%s", w.Body.String())
 
 	f, err := excelize.OpenReader(bytes.NewReader(w.Body.Bytes()))
@@ -142,10 +142,20 @@ func TestExportFieldValues2579(t *testing.T) {
 	t.Logf("MONEY_DAILY_B=%s", b["daily_rate"])
 	t.Logf("MONEY_DEPOSIT_B=%s", b["deposit"])
 	t.Logf("MONEY_DAILY_C=%s", c["daily_rate"])
+	t.Logf("MONEY_OVERDUE_A=%s", a["overdue_daily_fee"])
+	t.Logf("MONEY_OVERDUE_C=%s", c["overdue_daily_fee"])
 	t.Logf("LEVEL_CAPTION_A=%s", a["level"])
 	t.Logf("CATEGORY_NAME_A=%s", a["category_name"])
 	t.Logf("STATUS_A=%s", a["status"])
 	t.Logf("HEADER_COUNT=%d", len(headers))
+	// Rev.5：表头不得出现空列名（空列会让用户看到无名列）
+	emptyHeaders := 0
+	for _, h := range headers {
+		if strings.TrimSpace(h) == "" {
+			emptyHeaders++
+		}
+	}
+	t.Logf("HEADER_EMPTY_COUNT=%d", emptyHeaders)
 	t.Logf("HEADER_JOINED=%s", strings.Join(headers, "|"))
 
 	// 表头：不得再出现已删除字段
@@ -162,6 +172,7 @@ func TestExportFieldValues2579(t *testing.T) {
 	require.Equal(t, "押金", headers[4])
 	require.Equal(t, "逾期租金", headers[5])
 	require.Equal(t, "状态", headers[6])
+	require.Equal(t, 0, emptyHeaders, "表头不得出现空列名")
 
 	// 金额：分 → 元 2 位；nil → `-`；显式 0 → `0.00`
 	require.Equal(t, "100.00", a["daily_rate"], "A.pricing.daily_rate=100 元")
@@ -172,6 +183,8 @@ func TestExportFieldValues2579(t *testing.T) {
 	require.Equal(t, "0.00", b["deposit"], "B.deposit=0 显式零必须显示 0.00")
 	require.Equal(t, "-", c["daily_rate"], "C 无定价必须显示 -")
 	require.Equal(t, "-", c["deposit"])
+	require.Equal(t, "20.00", a["overdue_daily_fee"], "A.pricing.overdue_daily_fee=20 元必须导出为 20.00")
+	require.Equal(t, "-", c["overdue_daily_fee"], "C 无定价 → 逾期租金必须为 -")
 
 	// 级别 / 分类 / 状态
 	require.Equal(t, "专业", a["level"], "有 LevelID 时必须取 InstrumentLevel.Caption，而不是受弃用字符串 pro")
@@ -276,7 +289,7 @@ func TestExportRoleFields2579(t *testing.T) {
 		CusPerm:  (1 << readBit) | (1 << deleteBit),
 	}
 
-	const allFields = "?fields=" + exportFields2580
+	const allFields = "?fields=" + exportFields2579
 	staffHeaders := exportHeaders2579(t, staff, allFields)
 	adminHeaders := exportHeaders2579(t, admin, allFields)
 
