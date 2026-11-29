@@ -57,6 +57,20 @@
 - [ ] 计划 / [ ] 输入 / [ ] 工具 / [x] 执行（同类路径只修一处：self 通道改了出口，平台通道仍是旧文案）
 - 计划/输入/工具根因 → 无（未回 Architect）。
 
+### 契约三向核对
+
+| 维度 | 契约来源 | 实现位置 | 一致性 |
+|---|---|---|---|
+| 名称权威源 = IAM 组织名，`merchants.name` 为镜像 | `docs/spec/api/api.md` 12.3.3 | `backend/handlers/merchant.go`（`renameMerchantOrgName` + IAM 改名先行） | 一致：IAM 成功才写本地 |
+| IAM 失败不落库（含 `admin_uid`） | `docs/spec/api/api.md` 12.3.3（502/50000 语义） | 同文件（`iamErr` 分支直接返回） | 一致 |
+| 幂等：同名不调 IAM | `docs/spec/api/api.md` 12.3.3 | 同文件（`nameChanged` 判定） | 一致 |
+| 改名权限双通道（平台 `bit 8` / 商户管理员 `bit 10` + `oid` 绑定） | `docs/spec/api/api.md` 12.3.3 + 12.3.3.1、`docs/spec/permissions.md` | `backend/main.go` 路由 + handler 判定 | 一致（R12/R19/R20） |
+| **IAM 成功、本地写失败 → `500/50000` + 固定文案**（两条通道同口径） | `docs/spec/api/api.md` 12.3.3 注记 + 12.3.3.1 表（本轮补登） | `backend/handlers/merchant.go`（`respondMerchantLocalWriteFailure`，平台/self 共用） | 一致（本轮阻断项修复 + 3 条定向用例） |
+| 半态：名称已改、所有权失败不回滚 | `docs/spec/api/api.md` 12.3.3（「名称已更新，」文案） | `UpdateMerchant` 转让失败分支 | 一致（R21） |
+| namespace 内唯一（预检 + IAM 409） | `docs/spec/api/api.md` 12.3.3（D8） | `findOrganizationNameConflict` + IAM 错误映射 | 一致（R13/R15/R17） |
+| 前端读写自助通道经 `merchantApi` helper | 计划变更点 7 | `frontend-pc/src/services/api.js` + `MerchantProfile.jsx` | 一致（R22 `API_CALL=1`） |
+
+
 ## Acceptance Gaps (split out)
 
 - none
