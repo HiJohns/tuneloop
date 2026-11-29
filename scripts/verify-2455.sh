@@ -377,18 +377,26 @@ _row_r10_body() { # <artifact> <services-db>
   mkdir -p "$EDIR"
   : > "$log"
 
-  # 1) 全量套件（与 gate P5 同口径）：跨 handlers + services。
-  ( cd backend && run_heavy go test ./handlers -count=1 -timeout 30m ) >> "$log" 2>&1
-  local suite_exit=$?
-  echo "--- go test ./handlers exit=$suite_exit" >> "$log"
-  # services 指向一次性克隆库（不碰现有 tuneloop 库；用例会 DROP 表）。
-  ( cd backend && export TUNELOOP_DB="$services_db" && run_heavy go test ./services -count=1 -timeout 15m ) >> "$log" 2>&1
-  local services_exit=$?
-  echo "--- go test ./services exit=$services_exit" >> "$log"
-
-  local fail_count panic_count
-  fail_count="$(grep -c -- '--- FAIL' "$log" || true)"
-  panic_count="$(grep -ci 'panic:' "$log" || true)"
+  # 1) 全量套件。
+  #    Owner 2026-11-29 裁定：同一次全量只跑一遍 —— gate 的 P5 已用 --full-gate-cmd 跑同一套
+  #    `go test ./handlers && go test ./services`，脚本再预跑一次纯属重复（每轮多 14 分钟，
+  #    且两次运行互相抢共享 Postgres 的 TRUNCATE）。默认 R10_REUSE_GATE_SUITE=1：
+  #    跳过本地预跑，gate 跑完后从它的同一份日志派生 token；置 0 可回退旧的"双跑"行为。
+  local suite_exit services_exit fail_count panic_count
+  if [ "${R10_REUSE_GATE_SUITE:-1}" = "1" ]; then
+    suite_exit=PENDING; services_exit=PENDING; fail_count=PENDING; panic_count=PENDING
+    echo "# 全量套件由 gate P5 执行一次（R10_REUSE_GATE_SUITE=1，避免重复执行）" >> "$log"
+  else
+    ( cd backend && run_heavy go test ./handlers -count=1 -timeout 30m ) >> "$log" 2>&1
+    suite_exit=$?
+    echo "--- go test ./handlers exit=$suite_exit" >> "$log"
+    # services 指向一次性克隆库（不碰现有 tuneloop 库；用例会 DROP 表）。
+    ( cd backend && export TUNELOOP_DB="$services_db" && run_heavy go test ./services -count=1 -timeout 15m ) >> "$log" 2>&1
+    services_exit=$?
+    echo "--- go test ./services exit=$services_exit" >> "$log"
+    fail_count="$(grep -c -- '--- FAIL' "$log" || true)"
+    panic_count="$(grep -ci 'panic:' "$log" || true)"
+  fi
 
   # 2) gate 报告：R10 读的是真实跑过的 gate（P5 不允许 N/A）。gate 的 P12 需要 evidence.json
   #    中每行有记录 → 先落一版 interim（P12/P3 只校验存在性），再由本函数用 --full-gate-cmd
@@ -422,6 +430,34 @@ _row_r10_body() { # <artifact> <services-db>
         --allow-file "$EDIR/pre-ready-$ISSUE.json" \
         --allow-file "$EDIR/evidence.json" \
         --report "$report" ) > "$log.gate" 2>&1 || true
+  fi
+
+  # 2.5) reuse 模式：从 gate 的同一份全量日志派生 suite token（不重复执行）。
+  if [ "${R10_REUSE_GATE_SUITE:-1}" = "1" ]; then
+    local gatedir glog
+    gatedir="$(ls -dt "$ROOT"/tmp/pre-ready-$ISSUE.* 2>/dev/null | head -1)"
+    glog="$gatedir/gate-head.log"
+    if [ -f "$glog" ]; then
+      { echo "--- gate P5 full-suite log (${gatedir##*/}) ---"; cat "$glog"; } >> "$log"
+      fail_count="$(grep -c -- '--- FAIL' "$glog" || true)"
+      panic_count="$(grep -ci 'panic:' "$glog" || true)"
+      if grep -qE '^ok[[:space:]]+tuneloop-backend/handlers' "$glog" && \
+         ! grep -qE '^FAIL[[:space:]]+tuneloop-backend/handlers' "$glog"; then
+        suite_exit=0
+      else
+        suite_exit=1
+      fi
+      if grep -qE '^ok[[:space:]]+tuneloop-backend/services' "$glog" && \
+         ! grep -qE '^FAIL[[:space:]]+tuneloop-backend/services' "$glog"; then
+        services_exit=0
+      else
+        services_exit=1
+      fi
+      echo "--- 派生（同一份日志）：handlers=$suite_exit services=$services_exit fail=$fail_count panic=$panic_count" >> "$log"
+    else
+      echo "FATAL: gate log not found: $glog" >&2
+      suite_exit=1; services_exit=1; fail_count=PENDING; panic_count=PENDING
+    fi
   fi
 
   # 3) plan-source 四源一致（Accepted Plan 评论 / plan.md / gate / evidence.json）。
