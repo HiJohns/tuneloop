@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "issue": 2649,
+  "build": "1.0.c8352c7",
+  "commit": "c8352c7c37b05e98222dd7b1c441e8ce053c0b1c",
+  "dirty": false,
+  "plan_sha256": "2927b55ae7bc3f8313e959f8165955c0b7e80cbc947922db1033bd4588ecb6d6",
+  "tooling_commit": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2649 (branch issue-2649, base origin/develop 62af39f81 incl. #2455); Go + PostgreSQL test DB 127.0.0.1:15433/tuneloop_test_local with the real 20261123002 up migration replayed inside the test; artifacts generated after the fix commit on a clean tree (go test -count=1)",
+  "gate": {
+    "plan_sha256": "2927b55ae7bc3f8313e959f8165955c0b7e80cbc947922db1033bd4588ecb6d6"
+  },
+  "rows": [
+    {
+      "id": "R12",
+      "command": "bash scripts/verify-2649.sh r12",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2649/R12-orphan-compensation.txt"
+      ],
+      "assert": "exit 0；grep HTTP=409、CODE=40900、IAM_CREATE_CALLS=1、ORG_DELETE_CALLS=1、ORG_COUNT_UNCHANGED=1、LOCAL_ROWS_ADDED=0、NEG_HTTP=409、NEG_COMP_ERR_LOGGED=1",
+      "actual": "PASS：HTTP=409、CODE=40900、IAM_CREATE_CALLS=1、ORG_DELETE_CALLS=1、ORG_COUNT_UNCHANGED=1、LOCAL_ROWS_ADDED=0、NEG_HTTP=409、NEG_COMP_ERR_LOGGED=1；负例 NEG_ORG_COUNT_UNCHANGED=0（补偿失败时孤儿保留，语义已记录）",
+      "expected": "PASS",
+      "negative": "ORG_COUNT_UNCHANGED=0（孤儿未补偿）或 ORG_DELETE_CALLS=0（未尝试补偿）或 NEG_HTTP=500 → FAIL",
+      "negative_result": "NEG_ORG_COUNT_UNCHANGED=0 / NEG_COMP_ERR_LOGGED=1 已复现：补偿失败时孤儿保留、对外仍 409",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2649.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2649/R2-org-count.txt"
+      ],
+      "assert": "exit 0；grep HTTP=409、CODE=40900、MSG_ZH=1、IAM_CALLS=1、LOCAL_ROWS_ADDED=0、TRIMMED_CASE_HTTP=409、ORG_COUNT_UNCHANGED=1",
+      "actual": "PASS：HTTP=409、CODE=40900、MSG_ZH=1、IAM_CALLS=1、LOCAL_ROWS_ADDED=0、TRIMMED_CASE_HTTP=409、ORG_COUNT_UNCHANGED=1；docs/evidence/2455/R2-create-conflict.txt 由本单 fix commit 同步重新生成",
+      "expected": "PASS",
+      "negative": "ORG_COUNT_UNCHANGED=0（IAM 冲突路径产生组织）或 MSG_ZH=0 → FAIL",
+      "negative_result": "未复现：ORG_COUNT_UNCHANGED=0 与 MSG_ZH=0 均未出现（artifact 内 token 全命中）",
+      "pass": true
+    }
+  ]
+}
