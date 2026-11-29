@@ -22,8 +22,17 @@ func NewAutoConfirmService() *AutoConfirmService {
 	}
 }
 
+// Start 启动每小时自动确认服务。
+//
+// #2683 D7/D8：连接不可用时用 GetDBOrNil() 短路（goroutine 内 panic 不被 Recovery 捕获，
+// 会直接终止进程）；未真正启动时 Stop() 必须立即返回，否则「连接缺失」场景会变成关机挂死。
 func (s *AutoConfirmService) Start() {
-	s.db = database.GetDB()
+	db := database.GetDBOrNil()
+	if db == nil {
+		log.Println("[AutoConfirm] database unavailable; service not started")
+		return
+	}
+	s.db = db
 	s.ticker = time.NewTicker(1 * time.Hour)
 	go func() {
 		s.process()
@@ -41,6 +50,9 @@ func (s *AutoConfirmService) Start() {
 }
 
 func (s *AutoConfirmService) Stop() {
+	if s.ticker == nil {
+		return
+	}
 	s.done <- true
 }
 

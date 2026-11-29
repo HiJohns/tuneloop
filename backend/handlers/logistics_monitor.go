@@ -7,10 +7,13 @@ import (
 	"tuneloop-backend/models"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type LogisticsMonitor struct {
-	done chan bool
+	done    chan bool
+	db      *gorm.DB
+	started bool
 }
 
 func NewLogisticsMonitor() *LogisticsMonitor {
@@ -19,7 +22,18 @@ func NewLogisticsMonitor() *LogisticsMonitor {
 	}
 }
 
+// Start 启动每小时检查一次的后台监控。
+//
+// #2683 D7/D8：连接不可用时用 GetDBOrNil() 短路（goroutine 内 panic 不被 Recovery 捕获，
+// 会直接终止进程）；未真正启动时 Stop() 必须立即返回，否则「连接缺失」场景会变成关机挂死。
 func (m *LogisticsMonitor) Start() {
+	db := database.GetDBOrNil()
+	if db == nil {
+		log.Println("[LogisticsMonitor] database unavailable; monitor not started")
+		return
+	}
+	m.db = db
+	m.started = true
 	go func() {
 		ticker := time.NewTicker(1 * time.Hour)
 		m.check()
@@ -37,11 +51,19 @@ func (m *LogisticsMonitor) Start() {
 }
 
 func (m *LogisticsMonitor) Stop() {
+	if !m.started {
+		return
+	}
+	m.started = false
 	m.done <- true
 }
 
 func (m *LogisticsMonitor) check() {
-	db := database.GetDB()
+	db := m.db
+	if db == nil {
+		log.Println("[LogisticsMonitor] database unavailable; skip check")
+		return
+	}
 	cutoff := time.Now().Add(-7 * 24 * time.Hour) // 7 days stale
 
 	var staleSessions []models.ForwardingSession
