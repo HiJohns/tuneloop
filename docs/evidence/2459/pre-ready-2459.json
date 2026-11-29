@@ -2,15 +2,15 @@
   "issue": 2459,
   "overall": "PASS",
   "plan": "/tmp/opencode/tuneloop/wt-2459/docs/evidence/2459/plan.md",
-  "plan_sha256": "de3f3c5a058e5bfc5f2a310797128b7293f7ea7b6f4c24cea6ed6203cfce7715",
-  "config_sha": "c7991f9d0d96b89d8454ae2f0f963b8135fcd85b",
+  "plan_sha256": "65e06e5bb68b48daca5ea86980da4e81bafd4d01db5cf0e71c594650aaf02353",
+  "config_sha": "51219b0e97060dbcd93bae13acbc3c5166ad89bb",
   "provenance": {
-    "build": "1.0.49bb1a57",
-    "commit": "49bb1a57eb76a02d3d8d6d094f651e63c5f1218f",
+    "build": "1.0.0705d2d7",
+    "commit": "0705d2d7ac33d0e40179dc1aa823c34545d47236",
     "dirty": false
   },
   "summary": "/tmp/opencode/tuneloop/wt-2459/tmp/work-summary-2459.md",
-  "timestamp": "20261129-203357",
+  "timestamp": "20261129-210255",
   "checks": [
     {
       "id": "P1",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "WARN",
-      "detail": "tooling_commit mismatch: evidence=7abe05f5b5aaed05f05df4017673cd91fe868714 config_sha=c7991f9d0d96b89d8454ae2f0f963b8135fcd85b"
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (51219b0e97060dbcd93bae13acbc3c5166ad89bb)"
     },
     {
       "id": "P15",
@@ -75,7 +75,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (ad87e207324bebe70029924efe623ea086cf118e); source head=cache baseline=cache"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (ad87e207324bebe70029924efe623ea086cf118e); source head=cache(reused:non-input) baseline=cache"
     },
     {
       "id": "P6",
