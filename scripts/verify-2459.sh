@@ -182,8 +182,11 @@ case "$ROW" in
         finish "R11-build.txt" "$rc" "$body"
         ;;
     r12)
+        # Rev.6 翻转（Owner 2026-11-25「平台与商户自助都可以改名」）：
+        # 平台管理员 200 + IAM 先改；商户管理员同路由 403/40303 且 IAM 0 次。
         row_handlers "R12-perm.txt" '^TestUpdateMerchant_OnlyMerchantAdminMayRename_2459$' \
-            "STATUS=403" "CODE=40301" "IAM_CALLS=0"
+            "STATUS=200" "CODE=20000" "IAM_CALLS=1" "ORDER=iam_before_local" \
+            "DB_NAME=B" "MERCHANT_ADMIN_40303=1"
         ;;
     r13)
         row_handlers "R13-unique.txt" '^TestUpdateMerchant_DuplicateNameInNamespace_2459$' \
