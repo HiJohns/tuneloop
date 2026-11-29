@@ -644,17 +644,24 @@ func GetBusinessRole(ctx context.Context) string {
 		return BusinessRolePlatformStaff
 	}
 
-	// Merchant admin: logged into the merchant root org
+	// #2681：按 IAM 关系角色先判定「员工」——商户直属成员（商户员工/维修师）
+	// 的 users.org_id 就是商户根组织（merchants.org_id），因此 tid == oid 对
+	// 他们恒成立。若把 tid == oid 当管理员兜底放在前面，直属员工会被升格为
+	// merchant_admin（界面徽标「管理员」+ 依赖 business_role 的入口/数据面越界）。
+	// 站点维度语义不变：tid != oid 的 STAFF/WORKER 原本也就是 site_member。
+	if role == "STAFF" || role == "WORKER" {
+		return BusinessRoleSiteMember
+	}
+
+	// Merchant admin: 商户根组织成员（OWNER/ADMIN 等），由 tid == oid 兜底判定。
+	// OWNER 是商户根组织的所有人（IAM 关系角色 OWNER → 商户管理员）；
+	// 该兜底必须在员工分支之后，否则会重新把直属员工升格为管理员（#2681）。
 	if tid == oid {
 		return BusinessRoleMerchantAdmin
 	}
 
 	if role == "ADMIN" {
 		return BusinessRoleSiteAdmin
-	}
-
-	if role == "STAFF" || role == "WORKER" {
-		return BusinessRoleSiteMember
 	}
 
 	return BusinessRoleSiteMember
