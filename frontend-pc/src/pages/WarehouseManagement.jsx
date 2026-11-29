@@ -79,6 +79,18 @@ export default function WarehouseManagement() {
   const [scanTotal, setScanTotal] = useState(0);
   const [scanSelectedId, setScanSelectedId] = useState('');
   const [scanQuerying, setScanQuerying] = useState(false);
+  // #2634（Round 3 审计 Bug 1/2）：`''` = 尚未查询或结果已作废；非空 = 已完成一次查询的录入值
+  // （trim 后）。它同时充当 `scanQueried` 标记与「结果是否还对应当前录入」的判定基准：
+  //   idle（未查询）        → ''  → 不断言「未找到」
+  //   queried-none（0 命中）→ 非空 + `scanKind==='none'` → 才允许「未找到匹配订单」
+  //   queried-hit（有命中） → 非空 + 候选/摘要/动作可见
+  // 录入内容一改（非同一 code），结果立即失效，动作按钮随之消失（不得对上一单执行验收）。
+  const [scanQueriedCode, setScanQueriedCode] = useState('');
+  // #2634（Round 3 审计 Bug 3）：扫码弹窗会话号。打开/关闭都会自增，使在途 `getUserMedia`
+  // 的 resolve 失效，避免把相机流挂到已经关闭（或已被新会话替换）的弹窗上。
+  const scanSessionRef = useRef(0);
+  // 结果只对产生它的那次查询的录入值有效（派生判定，无需在 onChange 里手动清场）。
+  const scanResultsCurrent = scanQueriedCode !== '' && scanQueriedCode === (scanCode || '').trim();
 
   const stopScanStream = () => {
     const stream = streamRef.current;
@@ -98,12 +110,17 @@ export default function WarehouseManagement() {
     setScanTotal(0);
     setScanSelectedId('');
     setScanQuerying(false);
+    // 结果基准一并清空 → 回到 idle，不再断言「未找到」（Round 3 Bug 1）。
+    setScanQueriedCode('');
   };
 
   const handleOpenScanner = async () => {
     resetScanState();
     setScanCameraError('');
     setScanModalVisible(true);
+    // Round 3 Bug 3：本次打开/关闭/重开各占一个会话号，只有最新会话可以接管相机流。
+    scanSessionRef.current += 1;
+    const session = scanSessionRef.current;
     if (!navigator.mediaDevices?.getUserMedia) {
       setScanCameraError('当前浏览器不支持相机预览，请手动输入');
       return;
@@ -112,12 +129,20 @@ export default function WarehouseManagement() {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' }
       });
+      // Round 3 Bug 3：await 期间弹窗可能已被关闭（或被重新打开）——此时必须立刻停轨，
+      // 既不得把流挂到已关闭的弹窗（相机指示灯常亮），也不得覆盖新会话的流（永久泄漏）。
+      if (scanSessionRef.current !== session) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         // #2634：只保留相机预览作为辅助；自动识别需另立评估（qr-scanner 依赖未引入）。
       }
     } catch (error) {
+      // 弹窗已关闭/已重开：丢弃这次失败，不改新会话的提示状态。
+      if (scanSessionRef.current !== session) return;
       // 相机失败不得阻断录入与验收（D6）；文案走唯一解析出口，不直出异常对象。
       setScanCameraError('相机不可用（无权限或被占用），请手动输入');
       message.error(userFacingErrorMessage(error, '相机访问失败'));
@@ -125,12 +150,17 @@ export default function WarehouseManagement() {
   };
 
   const handleCloseScan = () => {
+    // Round 3 Bug 3：先作废在途会话（含正在等待权限弹窗的 getUserMedia），再停轨关窗。
+    scanSessionRef.current += 1;
     stopScanStream();
     setScanModalVisible(false);
     resetScanState();
   };
 
-  useEffect(() => () => { stopScanStream(); }, []);
+  useEffect(() => () => {
+    scanSessionRef.current += 1;
+    stopScanStream();
+  }, []);
 
   const handleScanQuery = async () => {
     const code = (scanCode || '').trim();
@@ -147,6 +177,8 @@ export default function WarehouseManagement() {
         setScanCandidates([]);
         setScanTotal(0);
         setScanSelectedId('');
+        // 查询失败 ≠ 0 命中：结果基准保持空，不弹「未找到匹配订单」（Round 3 Bug 1）。
+        setScanQueriedCode('');
         // 结果分支走同一 L1–L5 解析出口，不直接外溢后端机器码（api.md §1.3）。
         message.error(resolveErrorMessage({ code: resp.code, message: resp.message }, '查询订单失败'));
         return;
@@ -156,12 +188,15 @@ export default function WarehouseManagement() {
       setScanCandidates(resolved.list);
       setScanTotal(resolved.total);
       setScanSelectedId(resolved.list.length === 1 ? String(resolved.list[0].id) : '');
+      // 查询完成 → 记录「结果对应的录入值」，后续录入一改即失效（Round 3 Bug 1/2）。
+      setScanQueriedCode(code);
     } catch (error) {
       // 查询失败只给中文可读文案：传输层 ApiError 透传中文化 message，ASCII 技术串回落兜底。
       setScanKind('none');
       setScanCandidates([]);
       setScanTotal(0);
       setScanSelectedId('');
+      setScanQueriedCode('');
       message.error(userFacingErrorMessage(error, '查询订单失败'));
     } finally {
       setScanQuerying(false);
@@ -556,13 +591,19 @@ export default function WarehouseManagement() {
               查询并定位
             </Button>
           </Space.Compact>
-          {scanKind === 'fuzzy' && (
+          {scanResultsCurrent && scanKind === 'fuzzy' && (
             <Alert type="warning" showIcon message="未精确匹配，以下为相近订单，请确认" />
           )}
-          {scanKind === 'none' && scanCandidates.length === 0 && (scanCode || '').trim() !== '' && !scanQuerying && (
+          {/* Round 3 审计 Bug 1：只有「一次查询返回 0 命中」才允许断言「未找到」；
+              尚未查询 / 正在输入（idle）时不得出现该断言。 */}
+          {scanResultsCurrent && scanKind === 'none' && scanCandidates.length === 0 && !scanQuerying && (
             <Alert type="error" showIcon message="未找到匹配订单，请确认订单号或乐器序列号" />
           )}
-          {scanCandidates.length > 1 && (
+          {/* Round 3 审计 Bug 2：查询后修改了录入内容 → 旧候选/摘要/动作作废，明确提示重新查询。 */}
+          {scanQueriedCode !== '' && !scanResultsCurrent && !scanQuerying && (
+            <Alert type="warning" showIcon message="录入内容已变更，请重新「查询并定位」后再验收" />
+          )}
+          {scanResultsCurrent && scanCandidates.length > 1 && (
             <Select
               style={{ width: '100%' }}
               placeholder="选择匹配到的订单"
@@ -574,7 +615,7 @@ export default function WarehouseManagement() {
               }))}
             />
           )}
-          {scanTotal > SCAN_CANDIDATE_LIMIT && (
+          {scanResultsCurrent && scanTotal > SCAN_CANDIDATE_LIMIT && (
             <Alert
               type="info"
               showIcon
@@ -582,6 +623,9 @@ export default function WarehouseManagement() {
             />
           )}
           {(() => {
+            // Round 3 审计 Bug 2：摘要与三个动作只对「当前录入对应的一次查询结果」生效，
+            // 录入变更后立即隐藏（防止对上一个订单执行收货/验收）。
+            if (!scanResultsCurrent) return null;
             const scanOrder = scanCandidates.find((o) => String(o.id) === String(scanSelectedId))
               || (scanCandidates.length === 1 ? scanCandidates[0] : null);
             if (!scanOrder) return null;
