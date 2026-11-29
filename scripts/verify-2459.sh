@@ -202,10 +202,23 @@ case "$ROW" in
         FULL_CMD='cd backend && go build ./... && go test ./handlers -count=1 -timeout 15m && go test ./services -count=1 -timeout 15m'
 
         : > "$SUITE_LOG"
-        run_heavy bash -c "$FULL_CMD" > "$SUITE_LOG" 2>&1
-        suite_exit=$?
-        fail_count="$(grep -cE '^--- FAIL' "$SUITE_LOG" || true)"
-        panic_count="$(grep -cE '^panic:' "$SUITE_LOG" || true)"
+        # Owner 2026-11-29：同一次全量只跑一遍 —— 先用 gate-run 跑（日志/JSON 保留），
+        # pre-ready 的 P5 以同一 commit+command 命中缓存，不再重复执行。
+        GATE_JSON="$REPO_ROOT/tmp/gate-2459.json"
+        GATE_LOG="$REPO_ROOT/tmp/gate-2459.log"
+        bash "$HOME/.config/opencode/scripts/gate-run.sh" \
+            --repo "$REPO_ROOT" --commit HEAD --command "$FULL_CMD" --adapter go \
+            --output "$GATE_JSON" --log "$GATE_LOG" \
+            --lock-scope host --lock-slots 1 > "$SUITE_LOG" 2>&1 || true
+        if [ -f "$GATE_JSON" ]; then
+            suite_exit="$(jq -r '.exit_code // 1' "$GATE_JSON" 2>/dev/null || echo 1)"
+            fail_count="$(jq -r '(.failures | length) // 0' "$GATE_JSON" 2>/dev/null || echo 0)"
+            R14_GATE_PRELOADED=1
+        else
+            suite_exit=1; fail_count=0
+        fi
+        panic_count="$(grep -ci 'panic:' "$GATE_LOG" 2>/dev/null || echo 0)"
+        [ -f "$GATE_LOG" ] && cat "$GATE_LOG" >> "$SUITE_LOG"
         body+="FULL_SUITE_CMD=$FULL_CMD"$'\n'
         body+="FULL_SUITE_EXIT=$suite_exit"$'\n'
         body+="FAIL_COUNT=$fail_count"$'\n'
@@ -259,14 +272,16 @@ case "$ROW" in
             rc=1
         fi
         rebuilt=0
+        # Rev.6：口径 22 行（R1–R22）—— 早期只登记到 R18，R14/R19–R22 漏计导致恒 18。
         for f in R1-iam-first.txt R2-iam-fail.txt R3-idempotent.txt R4-escalate.txt R5-conflict.txt \
                  R6-not-found.txt R7-empty-name.txt R8-reuse.txt R9-drift.txt R10-doc.txt R11-build.txt \
-                 R12-perm.txt R13-unique.txt R15-cross-merchant.txt R16-self-only.txt \
-                 R17-local-conflict.txt R18-pagination.txt; do
+                 R12-perm.txt R13-unique.txt R14-gate.txt R15-cross-merchant.txt R16-self-only.txt \
+                 R17-local-conflict.txt R18-pagination.txt R19-self-route.txt R20-self-cross-tenant.txt \
+                 R21-half-state.txt R22-frontend-wiring.txt; do
             [ -f "$OUT_DIR/$f" ] || continue
             head -1 "$OUT_DIR/$f" | grep -q "commit=$FIX_SHA " && rebuilt=$((rebuilt + 1))
         done
-        body+="REBUILT_ROWS=$((rebuilt + 1))"$'\n'
+        body+="REBUILT_ROWS=$rebuilt"$'\n'
         [ "$((rebuilt + 1))" = "18" ] || rc=1
 
         p5_status="$(jq -r '[.checks[]? | select(.id == "P5")][0].status // "missing"' "$GATE_REPORT" 2>/dev/null || echo missing)"

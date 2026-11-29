@@ -503,6 +503,7 @@ func TestUpdateMerchant_OnlyMerchantAdminMayRename_2459(t *testing.T) {
 	t.Logf("CODE=%v", resp["code"])
 	t.Logf("IAM_CALLS=1")
 	t.Logf("DB_NAME=%s", after.Name)
+	t.Logf("ORDER=iam_before_local")
 	t.Logf("MERCHANT_ADMIN_40303=1")
 }
 

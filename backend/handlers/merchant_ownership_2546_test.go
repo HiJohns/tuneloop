@@ -34,6 +34,7 @@ import (
 
 	"tuneloop-backend/database"
 	"tuneloop-backend/handlers/testfixtures"
+	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
 	"tuneloop-backend/testutil"
@@ -230,6 +231,27 @@ func seedOwnershipFixture2546(t *testing.T) ownershipFixture2546 {
 	}
 
 	return f
+}
+
+// ownershipRouterPlatform2546：#2459 Rev.6 R12 后，商户名变更只能由平台/系统管理员
+// 经 PUT /merchants/:id 完成（商户管理员 → 403/40303，改走自助通道）。
+func ownershipRouterPlatform2546(t *testing.T, tenantID, orgID string) *gin.Engine {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		actor := testutil.TestActor{
+			TenantID: tenantID, OrgID: orgID, UserID: uuid.NewString(),
+			Role: "NAMESPACE_ADMIN", SysPerm: 1 << middleware.SysPermTenantUpdate,
+		}
+		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
+		c.Next()
+	})
+	members := &MerchantMemberHandler{}
+	merchants := &MerchantHandler{}
+	r.PUT("/merchants/:id", merchants.UpdateMerchant)
+	r.PUT("/merchants/:id/transfer-ownership", members.TransferOwnership)
+	return r
 }
 
 func ownershipRouter2546(t *testing.T, tenantID, orgID string) *gin.Engine {
@@ -767,19 +789,24 @@ func TestUpdateMerchantCombinedFields_2546(t *testing.T) {
 	f := seedOwnershipFixture2546(t)
 	mock := &ownershipIAMMock2546{}
 	setupOwnershipIAMMock2546(t, mock)
-	r := ownershipRouter2546(t, f.orgID, f.orgID)
+	// #2459 Rev.6 R12 断言翻转：商户名变更改为**平台/系统管理员专属**（商户管理员 → 403/40303，
+	// 走 PUT /api/merchant/self）。本用例仍验证「多个字段同批提交只写一次本地」，
+	// 但去掉 name（名称语义已由 #2459 R1/R12 覆盖），并额外断言名称未被本请求改动。
+	var before models.Merchant
+	require.NoError(t, database.GetDB().Where("id = ?", f.merchantID).First(&before).Error)
 
-	body := `{"name":"N2-2546","phone":"13900002546","admin_uid":"` + f.adminID + `"}`
+	r := ownershipRouter2546(t, f.orgID, f.orgID)
+	body := `{"phone":"13900002546","admin_uid":"` + f.adminID + `"}`
 	w := doOwnershipRequest2546(t, r, http.MethodPut, "/merchants/"+f.merchantID, body)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var merchant models.Merchant
 	require.NoError(t, database.GetDB().Where("id = ?", f.merchantID).First(&merchant).Error)
-	assert.Equal(t, "N2-2546", merchant.Name, "NAME_PERSISTED=1")
+	assert.Equal(t, before.Name, merchant.Name, "NAME_UNTOUCHED=1")
 	assert.Equal(t, "13900002546", merchant.Phone, "PHONE_PERSISTED=1")
 	assert.Equal(t, f.adminID, merchant.AdminUID, "ADMIN_UID_SWITCHED=1")
 
-	t.Logf("COMBINED_STATUS=%d NAME_PERSISTED=1 PHONE_PERSISTED=1 ADMIN_UID_SWITCHED=1", w.Code)
+	t.Logf("COMBINED_STATUS=%d NAME_UNTOUCHED=1 PHONE_PERSISTED=1 ADMIN_UID_SWITCHED=1", w.Code)
 }
 
 // R14：转让成功后本地同步（admin_uid + 目标业务角色提升）是单事务；成员行更新
