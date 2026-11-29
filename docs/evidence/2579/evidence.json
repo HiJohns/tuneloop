@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "issue": 2579,
+  "build": "1.0.6bfc3f059",
+  "commit": "6bfc3f0593c3f35c080ea3c2a34804a14c8e468e",
+  "dirty": false,
+  "plan_sha256": "eba9c5a266fb5e6b333bac7284631c70bfaf126049ebe4101fb7e2155d189880",
+  "gate": {
+    "plan_sha256": "eba9c5a266fb5e6b333bac7284631c70bfaf126049ebe4101fb7e2155d189880"
+  },
+  "tooling_commit": "dd35e94d0a101a1a89ba0af5bc629edfaac0fc5e",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2579（issue-2579, base origin/develop）；one-shot PG 127.0.0.1:15433 + node --test + PC build/eslint",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2579.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2579/R1-field-values.txt"
+      ],
+      "assert": "exit 0；含 GO_TEST_EXIT=0、MONEY_DAILY_A=100.00、MONEY_DAILY_B=150.00、MONEY_DEPOSIT_B=0.00、MONEY_DAILY_C=-、MONEY_OVERDUE_A=20.00、MONEY_OVERDUE_C=-、LEVEL_CAPTION_A=专业、CATEGORY_NAME_A=大提琴、STATUS_A=available、HEADER_EMPTY_COUNT=0",
+      "actual": "GO_TEST_EXIT=0、MONEY_DAILY_A=100.00、MONEY_DAILY_B=150.00、MONEY_DEPOSIT_B=0.00、MONEY_DAILY_C=-、MONEY_OVERDUE_A=20.00、MONEY_OVERDUE_C=-、LEVEL_CAPTION_A=专业、CATEGORY_NAME_A=大提琴、STATUS_A=available、HEADER_EMPTY_COUNT=0",
+      "expected": "PASS",
+      "negative": "金额空白/以 0 冒充缺失、逾期租金无断言、表头出现空列名 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2579.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2579/R2-red-green.txt"
+      ],
+      "assert": "exit 0；含 RED_CAPTURED=1、RED_TEST_EXIT=1、RED_BLANK_CELLS>=1、RED_GREEN_VALUE_TOKENS_MATCH=1、GREEN_OK=1",
+      "actual": "RED_CAPTURED=1、RED_TEST_EXIT=1、RED_GREEN_VALUE_TOKENS_MATCH=1、GREEN_OK=1",
+      "expected": "PASS",
+      "negative": "无红证、或修前已存在列的红/绿 token 不一致 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2579.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2579/R3-fields-static.txt"
+      ],
+      "assert": "exit 0；含 DEAD_FIELDS_IN_HEADER=0、DEAD_FIELDS_IN_PC_OPTIONS=0、SINGLE_CHAIN_REUSE=1、DECLARED_FIELDS=9",
+      "actual": "DEAD_FIELDS_IN_HEADER=0、DEAD_FIELDS_IN_PC_OPTIONS=0、SINGLE_CHAIN_REUSE=1、DECLARED_FIELDS=9",
+      "expected": "PASS",
+      "negative": "死字段残留、导出侧自解析定价、常量名笔误残留 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2579.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2579/R4-docs.txt"
+      ],
+      "assert": "exit 0；含 API_EXPORT_FIELDS=1、API_REMOVED_FIELDS=1、API_MONEY_UNIT=1、API_EXAMPLE_VALID=1、API_NO_STALE_FIELD_LIST=1、API_REMOVED_FIELDS_BEHAVIOR=1、UI_EXPORT_FIELDS=1、UI_EXPORT_NO_STALE_FIELDS=1",
+      "actual": "API_EXPORT_FIELDS=1、API_REMOVED_FIELDS=1、API_MONEY_UNIT=1、API_EXAMPLE_VALID=1、API_NO_STALE_FIELD_LIST=1、API_REMOVED_FIELDS_BEHAVIOR=1、UI_EXPORT_FIELDS=1、UI_EXPORT_NO_STALE_FIELDS=1",
+      "expected": "PASS",
+      "negative": "文档仍有已移除字段示例/清单、ui.md 两套口径 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2579.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2579/R5-build.txt"
+      ],
+      "assert": "exit 0；含 ESLINT_OK=1、PC_BUILD_OK=1、GO_BUILD_OK=1、GO_EXPORT_TEST_OK=1、LEGACY_EXPORT_TEST_OK=1",
+      "actual": "ESLINT_OK=1、PC_BUILD_OK=1、GO_BUILD_OK=1、GO_EXPORT_TEST_OK=1、LEGACY_EXPORT_TEST_OK=1",
+      "expected": "PASS",
+      "negative": "任一 lint/build/test 失败 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2579.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2579/R6-unknown-fields.txt"
+      ],
+      "assert": "exit 0；含 STATUS=400、CODE=40002、INVALID_FIELDS=brand、NO_FILE_BODY=1、FIELDS_UNKNOWN_HANDLED=1",
+      "actual": "STATUS=400、CODE=40002、INVALID_FIELDS=brand、NO_FILE_BODY=1、FIELDS_UNKNOWN_HANDLED=1",
+      "expected": "PASS",
+      "negative": "200 + 空列 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2579.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2579/R7-role-fields.txt"
+      ],
+      "assert": "exit 0；含 STAFF_FIELDS_EXCLUDE_PRICE=1、ADMIN_FIELDS_INCLUDE_PRICE=1、FRONTEND_TRIMS_SAME=1、FIELDS_SINGLE_SOURCE=1",
+      "actual": "STAFF_FIELDS_EXCLUDE_PRICE=1、ADMIN_FIELDS_INCLUDE_PRICE=1、FRONTEND_TRIMS_SAME=1、FIELDS_SINGLE_SOURCE=1",
+      "expected": "PASS",
+      "negative": "员工含价格列、fields 双源 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2579.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2579/R8-docs-first.txt"
+      ],
+      "assert": "exit 0；含 DOC_SINGLE_FIELDSET=1、DOC_ROLE_TRIM=1、DOC_UNKNOWN_400=1、DOC_BEFORE_CODE=1",
+      "actual": "DOC_SINGLE_FIELDSET=1、DOC_ROLE_TRIM=1、DOC_UNKNOWN_400=1、DOC_BEFORE_CODE=1",
+      "expected": "PASS",
+      "negative": "文档两套口径、代码先于文档 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-2579.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2579/R9-frontend-unit.txt"
+      ],
+      "assert": "exit 0；含 STOCK_EXPORT_FIELDS_COUNT=7、STAFF_FIELDS_COUNT=4、ADMIN_FIELDS_COUNT=7、TESTS_PASS>=6",
+      "actual": "STOCK_EXPORT_FIELDS_COUNT=7、STAFF_FIELDS_COUNT=4、ADMIN_FIELDS_COUNT=7",
+      "expected": "PASS",
+      "negative": "常量仍 3 列、缺省参数含价格列 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    }
+  ]
+}

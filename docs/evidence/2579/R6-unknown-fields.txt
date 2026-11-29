@@ -1,0 +1,10 @@
+# build=1.0.6bfc3f059 # commit=6bfc3f0593c3f35c080ea3c2a34804a14c8e468e # dirty=false
+GENERATED_AT_HEAD=438bee6bd5db601e0d7fbb4e56a7974738e3d20e
+# D10：未知 fields（brand 已移除）→ 400/40002 + invalid_fields，且不得返回 xlsx 文件体
+CODE=40002
+INVALID_FIELDS=brand
+NO_FILE_BODY=1
+STATUS=400
+FIELDS_UNKNOWN_HANDLED=1
+R6_TEST_EXIT=0
+R6_OK

@@ -113,9 +113,24 @@ export function stockStatusOptions({ statuses, isManagerLike, current } = {}) {
 }
 
 // #2578：导出参数与列表同口径（识别码 / 后代分类 / 状态 / 非管理级排除）。
-// D3：字段固定 `sn,category_name,status`（价格类字段归 #2579）；D5′：显式状态优先，
-// 与 buildStockListParams 复用同一 HIDDEN_STOCK_STATUSES 判定，禁止第二套规则。
-export const STOCK_EXPORT_FIELDS = 'sn,category_name,status'
+// #2579 D18：字段为**全集 7 列** `sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status`；
+// 价格三列按角色裁剪（D9，`trimFieldsForRole`），fields 由本函数**单点产出**，页面不得覆盖。
+// D5′：显式状态优先，与 buildStockListParams 复用同一 HIDDEN_STOCK_STATUSES 判定，禁止第二套规则。
+export const STOCK_EXPORT_FIELDS = 'sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status'
+
+// 价格列（D9）：无 `instrument:delete` 的账号（员工）导出时必须剔除，后端 `TrimPriceExportFields`
+// 二次裁剪同口径——前端裁剪只是界面一致性，权限判定不能只靠前端。
+export const PRICE_EXPORT_FIELDS = ['daily_rate', 'deposit', 'overdue_daily_fee']
+
+// trimFieldsForRole 按可见性裁剪字段清单；`canSeePrice` 缺省/未传 = 无权限（裁剪）。
+export function trimFieldsForRole(fields, canSeePrice) {
+  const list = String(fields == null ? '' : fields)
+    .split(',')
+    .map((f) => f.trim())
+    .filter(Boolean)
+  if (canSeePrice) return list.join(',')
+  return list.filter((f) => !PRICE_EXPORT_FIELDS.includes(f)).join(',')
+}
 
 export function buildStockExportParams(options) {
   const { filters, isManagerLike } = options || {}
@@ -128,6 +143,7 @@ export function buildStockExportParams(options) {
   if (!isManagerLike && !explicitHidden) {
     params.exclude_status = HIDDEN_STOCK_STATUSES.join(',')
   }
-  params.fields = STOCK_EXPORT_FIELDS
+  // D9：`isManagerLike` 即价格可见性信号；缺省（未传）= 无权限 → 裁剪三列。
+  params.fields = trimFieldsForRole(STOCK_EXPORT_FIELDS, Boolean(isManagerLike))
   return params
 }

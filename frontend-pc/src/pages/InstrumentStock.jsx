@@ -283,9 +283,10 @@ export default function InstrumentStock() {
   // D4：统一走 fetchBlob（带 Bearer + 空参剔除），产物为 xlsx，命名与乐器列表一致。
   const handleExport = async () => {
     try {
-      const blob = await fetchBlob('/instruments/export', {
-        params: buildStockExportParams({ filters, isManagerLike }),
-      })
+      // #2579 D9/D18：fields 由 buildStockExportParams **单点产出**（全集 7 列 + 按角色裁剪价格列），
+      // 页面不得覆盖——否则员工可导出价格列，前后端裁剪口径必然分叉。
+      const exportParams = buildStockExportParams({ filters, isManagerLike })
+      const blob = await fetchBlob('/instruments/export', { params: exportParams })
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
