@@ -15,11 +15,11 @@
       "artifacts": [
         "docs/evidence/2657/R1-clean-gate.txt"
       ],
-      "assert": "exit 0 且含 EXIT=0 WRITE_SITES_ENUM=8 WRITE_SITES_UNREGISTERED=0 WRITE_SITES_STALE=0 WRITE_INLINE_LITERAL=0 ROLE_SITES_ENUM=9 ROLE_SITES_UNREGISTERED=0 ROLE_SITES_STALE=0 ROLE_SITE_SAME_SOURCE=8 ROLE_ASSIGN_WITHOUT_MIRROR=0 DELTA_ONLY_REGISTERED=1 UNRESOLVED_DERIVED=0 ALLOWLIST_ENTRIES=3 ALLOWLIST_UNLINKED=0 INIT_IAM_ROLE_ENTRIES=11 INIT_IAM_ROLE_UNLINKED=0 LITERAL_ROLE_UNACCOUNTED=0 COLUMN_UPDATE_EXCLUDED=4 MAP_ANY_LITERAL=0 UNRESOLVED_TARGET=0 UNRESOLVED_REGISTRY_UNLINKED=0 UNRESOLVED_REGISTRY_STALE=0 NO_MIRROR_REGISTRY_EXEMPT=1 NO_MIRROR_REGISTRY_UNLINKED=0 NO_MIRROR_REGISTRY_STALE=0 NO_MIRROR_REGISTRY_NO_REASON=0 NO_MIRROR_REGISTRY_CONFLICT=0",
-      "actual": "PASS（26 项 token 全为期望值）：EXIT=0 / ROLE_SITES_ENUM=9 / ROLE_SITES_UNREGISTERED=0 / ROLE_SITES_STALE=0 / ROLE_SITE_SAME_SOURCE=8 / ROLE_ASSIGN_WITHOUT_MIRROR=0 / NO_MIRROR_REGISTRY_EXEMPT=1 / _UNLINKED=0 / _STALE=0 / _NO_REASON=0 / _CONFLICT=0；其余 16 项（WRITE_SITES_ENUM=8、ALLOWLIST_ENTRIES=3、INIT_IAM_ROLE_ENTRIES=11、COLUMN_UPDATE_EXCLUDED=4 等）与 #2653 合同逐字一致；无 ASSERT_FAIL 行；artifact 首行 provenance build=1.0.675470c commit=675470c1947ee8ecde0c7000592e40a3123e4349 dirty=false",
-      "expected": "PASS（26 项 token 全为期望值，EXIT=0）",
-      "negative": "从 REGISTRY_ROLE_NO_MIRROR 删掉 user_cache.go 行 → ROLE_SITES_UNREGISTERED=1 且 ROLE_ASSIGN_WITHOUT_MIRROR=1，grep 断言失配 → FAIL",
-      "negative_result": "红（修前实测，develop@6027f077 清洁树）：ROLE_SITES_ENUM=9 / ROLE_SITES_UNREGISTERED=1 / ROLE_ASSIGN_WITHOUT_MIRROR=1，ASSERT_FAIL: ROLE_SITES_UNREGISTERED=backend/handlers/user_cache.go form=inline-map-literal idx=1 与 ASSERT_FAIL: ROLE_ASSIGN_WITHOUT_MIRROR backend/handlers/user_cache.go:110 … mirror=NO，r1 EXIT=1。绿（修后）：同一执行器 r1 EXIT=0、26 项 token 全绿。另：R3 的未登记注入负例（同形态、未登记）仍 exit 1（INJ_UNREGISTERED_RAM=1），证明豁免不是全局静音",
+      "assert": "grep EXIT=0、ROLE_SITES_ENUM=9、ROLE_SITES_UNREGISTERED=0、ROLE_SITES_STALE=0、ROLE_SITE_SAME_SOURCE=8、ROLE_ASSIGN_WITHOUT_MIRROR=0、NO_MIRROR_REGISTRY_EXEMPT=1、NO_MIRROR_REGISTRY_UNLINKED=0、NO_MIRROR_REGISTRY_NO_REASON=0",
+      "actual": "PASS：verify-2653.sh r1（ISSUE_OVERRIDE=2657）EXIT=0，26 项 token 全为期望值——ROLE_SITES_ENUM=9 / ROLE_SITES_UNREGISTERED=0 / ROLE_SITES_STALE=0 / ROLE_SITE_SAME_SOURCE=8 / ROLE_ASSIGN_WITHOUT_MIRROR=0 / NO_MIRROR_REGISTRY_EXEMPT=1 / _UNLINKED=0 / _STALE=0 / _NO_REASON=0 / _CONFLICT=0；其余 16 项（WRITE_SITES_ENUM=8、ALLOWLIST_ENTRIES=3、INIT_IAM_ROLE_ENTRIES=11、COLUMN_UPDATE_EXCLUDED=4 等）与 #2653 合同逐字一致；artifact 无 ASSERT_FAIL 行；provenance build=1.0.675470c commit=675470c1947ee8ecde0c7000592e40a3123e4349 dirty=false",
+      "expected": "PASS",
+      "negative": "从 REGISTRY_ROLE 删掉 user_cache.go 行 → ROLE_SITES_UNREGISTERED=1，grep 断言失配 → FAIL",
+      "negative_result": "红（修前实测，origin/develop 6027f077 清洁树）：ROLE_SITES_ENUM=9 / ROLE_SITES_UNREGISTERED=1 / ROLE_ASSIGN_WITHOUT_MIRROR=1，ASSERT_FAIL: ROLE_SITES_UNREGISTERED=backend/handlers/user_cache.go form=inline-map-literal idx=1 与 ASSERT_FAIL: ROLE_ASSIGN_WITHOUT_MIRROR backend/handlers/user_cache.go:110 form=inline-map-literal expr=state.Role mirror=NO same_source=0，r1 EXIT=1。绿（675470c19）：同一执行器 EXIT=0、26 项 token 全绿。删掉 no-mirror 登记行 → UNREGISTERED=1 且 RAM=1 → 再次红（R3 负例 A 为等价实测）",
       "pass": true
     },
     {
@@ -29,11 +29,11 @@
       "artifacts": [
         "docs/evidence/2657/R2-write-sites.txt"
       ],
-      "assert": "exit 0 且含 ROLE_SITES_ENUM=9 ROLE_ASSIGN_WITHOUT_MIRROR=0 ROLE_SITES_UNREGISTERED=0 ROLE_SITES_STALE=0 ROLE_SITE_SAME_SOURCE=8 DELTA_ONLY_EXEMPT=1 R2_NEGATIVE_CONTROL_VAR=1 R2_FORMS_COVERED=7 R2_INJECT_RED_ALL=1；7 个 R2_INJECT_*_EXIT=1",
-      "actual": "PASS：gate_run exit 0；ROLE_SITES_ENUM=9 / ROLE_ASSIGN_WITHOUT_MIRROR=0 / ROLE_SITES_UNREGISTERED=0 / ROLE_SITES_STALE=0 / ROLE_SITE_SAME_SOURCE=8 / DELTA_ONLY_EXEMPT=1 / R2_NEGATIVE_CONTROL_VAR=1 / R2_FORMS_COVERED=7 / R2_INJECT_RED_ALL=1；七形态（injC/injD/injH/injI/injF1/injF2/injF3）在独立副本树全部 EXIT=1，新增三形态归因 ROLE_ASSIGN_WITHOUT_MIRROR=1 / ROLE_SITES_UNREGISTERED=1 / UNRESOLVED_TARGET=1；无 ASSERT_FAIL",
-      "expected": "PASS（gate exit 0 + 七形态全红归因正确）",
-      "negative": "删掉 REGISTRY_ROLE_NO_MIRROR 登记行 → ROLE_ASSIGN_WITHOUT_MIRROR=1 且 exit 1 → FAIL；任一形态注入后仍 exit 0 → FAIL",
-      "negative_result": "红：修前清洁树跑同一函数得到 ROLE_ASSIGN_WITHOUT_MIRROR=1 / ROLE_SITES_UNREGISTERED=1（r2 合同行失配，EXIT=1）。绿：登记后 r2 EXIT=0 且七形态仍全部 EXIT=1。R3 另证删登记行等价物（未登记注入）转红",
+      "assert": "exit 0；grep ROLE_SITES_ENUM=9、ROLE_ASSIGN_WITHOUT_MIRROR=0、ROLE_SITES_UNREGISTERED=0、DELTA_ONLY_EXEMPT=1、R2_NEGATIVE_CONTROL_VAR=1、R2_FORMS_COVERED=7、R2_INJECT_RED_ALL=1",
+      "actual": "PASS：gate_run exit 0；ROLE_SITES_ENUM=9 / ROLE_ASSIGN_WITHOUT_MIRROR=0 / ROLE_SITES_UNREGISTERED=0 / ROLE_SITE_SAME_SOURCE=8 / DELTA_ONLY_EXEMPT=1 / R2_NEGATIVE_CONTROL_VAR=1 / R2_FORMS_COVERED=7 / R2_INJECT_RED_ALL=1；七形态（injC/injD/injH/injI/injF1/injF2/injF3）在独立副本树全部 EXIT=1，新增三形态归因 ROLE_ASSIGN_WITHOUT_MIRROR=1 / ROLE_SITES_UNREGISTERED=1 / UNRESOLVED_TARGET=1；无 ASSERT_FAIL",
+      "expected": "PASS",
+      "negative": "删掉 REGISTRY_ROLE_NO_MIRROR 行 → ROLE_ASSIGN_WITHOUT_MIRROR=1 且 exit 1 → FAIL",
+      "negative_result": "红：修前同一 gate_run 得到 ROLE_ASSIGN_WITHOUT_MIRROR=1 / ROLE_SITES_UNREGISTERED=1（r2 合同行失配，EXIT=1）。绿：登记后 r2 EXIT=0 且七形态仍全部 EXIT=1（R2_INJECT_RED_ALL=1）；R3 负例 A 证明删登记行等价物转红",
       "pass": true
     },
     {
@@ -43,11 +43,11 @@
       "artifacts": [
         "docs/evidence/2657/R3-no-mirror-registry.txt"
       ],
-      "assert": "exit 0 且含 EXIT=0 NOMIRROR_BASELINE_EXIT=0 NOMIRROR_REGISTRY_SITES=1 NO_MIRROR_REGISTRY_EXEMPT=1 NO_MIRROR_REGISTRY_UNLINKED=0 NO_MIRROR_REGISTRY_STALE=0 NO_MIRROR_REGISTRY_NO_REASON=0 NO_MIRROR_REGISTRY_CONFLICT=0 INJ_UNREGISTERED_EXIT=1 INJ_UNREGISTERED_RAM=1 INJ_UNREGISTERED_EXEMPT=1 INJ_UNREGISTERED_UNREG=1 DRIFT_UNLINKED_EXIT=1 DRIFT_UNLINKED=1 DRIFT_NO_REASON_EXIT=1 DRIFT_NO_REASON=1 NOMIRROR_CASES_PASS=3",
-      "actual": "PASS：清洁树 NOMIRROR_BASELINE_EXIT=0 且 EXEMPT=1、其余闭环 token 全 0（NO_MIRROR 段列 1 个生效站点）；负例 A 未登记同形态写点 → INJ_UNREGISTERED_EXIT=1 / INJ_UNREGISTERED_RAM=1 / INJ_UNREGISTERED_UNREG=1，同时 INJ_UNREGISTERED_EXEMPT=1（已登记站点仍豁免 → 逐站点生效）；负例 B 登记漂移 → DRIFT_UNLINKED_EXIT=1 / DRIFT_UNLINKED=1；负例 C 空 reason → DRIFT_NO_REASON_EXIT=1 / DRIFT_NO_REASON=1；NOMIRROR_CASES_PASS=3",
-      "expected": "PASS（基线 1 站点生效 + 3 组负例各自按预期机制转红）",
-      "negative": "把豁免实现成「without_mirror 恒为 0」→ INJ_UNREGISTERED_RAM=0（应 1）→ FAIL；空 reason 被放行 → DRIFT_NO_REASON=0 → FAIL；登记漂移被忽略 → DRIFT_UNLINKED=0 → FAIL",
-      "negative_result": "本行即负例执行体，三组负例全部按预期机制转红（RAM=1 / UNLINKED=1 / NO_REASON=1）；若豁免退化为全局静音则 INJ_UNREGISTERED_RAM 会变 0、本行断言失配 → FAIL",
+      "assert": "exit 0；grep NOMIRROR_BASELINE_EXIT=0、NO_MIRROR_REGISTRY_EXEMPT=1、NO_MIRROR_REGISTRY_UNLINKED=0、NO_MIRROR_REGISTRY_STALE=0、NO_MIRROR_REGISTRY_NO_REASON=0、INJ_UNREGISTERED_EXIT=1、INJ_UNREGISTERED_RAM=1、INJ_UNREGISTERED_EXEMPT=1、DRIFT_UNLINKED_EXIT=1、DRIFT_UNLINKED=1、DRIFT_NO_REASON_EXIT=1、DRIFT_NO_REASON=1、NOMIRROR_CASES_PASS=3",
+      "actual": "PASS：清洁树 NOMIRROR_BASELINE_EXIT=0（EXEMPT=1，其余闭环 token 全 0，NO_MIRROR 段 1 个生效站点）；负例 A 未登记同形态写点 → INJ_UNREGISTERED_EXIT=1 / INJ_UNREGISTERED_RAM=1 / INJ_UNREGISTERED_UNREG=1，同时 INJ_UNREGISTERED_EXEMPT=1（已登记站点仍豁免，逐站点生效）；负例 B 登记漂移 → DRIFT_UNLINKED_EXIT=1 / DRIFT_UNLINKED=1；负例 C 空 reason → DRIFT_NO_REASON_EXIT=1 / DRIFT_NO_REASON=1；NOMIRROR_CASES_PASS=3",
+      "expected": "PASS",
+      "negative": "豁免改成全局静音（INJ_UNREGISTERED_RAM=0）或空 reason 放行（DRIFT_NO_REASON=0）→ FAIL",
+      "negative_result": "本行即负例执行体：三组负例全部按预期机制转红（INJ_UNREGISTERED_RAM=1 / DRIFT_UNLINKED=1 / DRIFT_NO_REASON=1）；若豁免退化为全局静音则 INJ_UNREGISTERED_RAM=0、本行断言失配 → FAIL",
       "pass": true
     },
     {
@@ -57,11 +57,11 @@
       "artifacts": [
         "docs/evidence/2657/R11-token-provenance.txt"
       ],
-      "assert": "exit 0 且含 TOKEN_SOURCE_ENUM=8 TOKEN_ROLE_SOURCE_ENUM=9 TOKEN_SOURCE_CACHE_REGISTERED=1 TOKEN_SOURCE_UNREGISTERED=0 PROVENANCE_FILE=1 HARDCODED_TOKEN_HITS=0 HARDCODED_TOKEN_NEGATIVE=1",
-      "actual": "PASS：TOKEN_SOURCE_ENUM=8（8 个镜像写点全部 source_kind=DeriveRoles）/ TOKEN_ROLE_SOURCE_ENUM=9（=登记集合 8+1，派生）/ TOKEN_SOURCE_CACHE_REGISTERED=1（role 写点 − 镜像写点差额 = 登记的 no-mirror 缓存重算点）/ TOKEN_SOURCE_UNREGISTERED=0 / PROVENANCE_FILE=1 / HARDCODED_TOKEN_HITS=0 / HARDCODED_TOKEN_NEGATIVE=1；PROVENANCE 段逐点打印 path/line/form/expr/source",
-      "expected": "PASS（来源可追溯，差额来源可解释）",
-      "negative": "no-mirror 站被算作镜像来源 → TOKEN_SOURCE_ENUM=9 或 TOKEN_SOURCE_UNREGISTERED>0 → FAIL；_test.go 用常量 t.Logf 打印契约 token → HARDCODED_TOKEN_HITS>0 → FAIL",
-      "negative_result": "红：把 no-mirror 站错标为 DeriveRoles 来源时 TOKEN_SOURCE_ENUM 会从 8 变 9（断言失配）。绿：本行实测 TOKEN_SOURCE_ENUM=8、ROLE_SOURCE=9、CACHE_REGISTERED=1；HARDCODED_TOKEN_NEGATIVE=1 证明常量注入检测面非空",
+      "assert": "exit 0；grep TOKEN_SOURCE_ENUM=8、TOKEN_ROLE_SOURCE_ENUM=9、TOKEN_SOURCE_CACHE_REGISTERED=1、TOKEN_SOURCE_UNREGISTERED=0、PROVENANCE_FILE=1、HARDCODED_TOKEN_HITS=0",
+      "actual": "PASS：TOKEN_SOURCE_ENUM=8（8 个镜像写点 source_kind=DeriveRoles）/ TOKEN_ROLE_SOURCE_ENUM=9（登记集合 8+1，派生）/ TOKEN_SOURCE_CACHE_REGISTERED=1（role 写点 − 镜像写点 = 登记的 no-mirror 缓存重算点）/ TOKEN_SOURCE_UNREGISTERED=0 / PROVENANCE_FILE=1 / HARDCODED_TOKEN_HITS=0 / HARDCODED_TOKEN_NEGATIVE=1；PROVENANCE 段逐点打印 path/line/form/expr/source",
+      "expected": "PASS",
+      "negative": "no-mirror 站被算作镜像来源（TOKEN_SOURCE_ENUM=9）或出现 t.Logf 常量 token（HARDCODED_TOKEN_HITS>0）→ FAIL",
+      "negative_result": "红：把 no-mirror 站错标为 DeriveRoles 来源时 TOKEN_SOURCE_ENUM 会从 8 变 9（断言失配）；_test.go 常量 token 注入（HARDCODED_TOKEN_NEGATIVE=1）证明该检测面非空。绿：本行 SOURCE=8 / ROLE_SOURCE=9 / CACHE_REGISTERED=1",
       "pass": true
     },
     {
@@ -71,11 +71,11 @@
       "artifacts": [
         "docs/evidence/2657/R12-role-write-injection.txt"
       ],
-      "assert": "exit 0 且含 R12_INJECT_EXIT=1 R12_INJECT_ASSERT=ROLE_SITES_ENUM=10 ROLE_SITES_UNREGISTERED=1 ROLE_ASSIGN_WITHOUT_MIRROR=1 R12_CLEAN_EXIT=0 R12_CLEAN_ASSERT=ROLE_SITES_ENUM=9 ROLE_ASSIGN_WITHOUT_MIRROR=0 R12_EXPECTED_INJECT_ENUM=10 INJECTION_CLEANED=1",
-      "actual": "PASS：红样（在 setUserRolesMirror 之后追加 updates[\"role\"] = newRole）R12_INJECT_EXIT=1 且 ROLE_SITES_ENUM=10 / UNREGISTERED=1 / WITHOUT_MIRROR=1；恢复后 R12_CLEAN_EXIT=0 且 ROLE_SITES_ENUM=9 / WITHOUT_MIRROR=0；期望值由清洁树实测 +1 派生（R12_EXPECTED_INJECT_ENUM=10），非硬编码；INJECTION_CLEANED=1（工作树已恢复）",
-      "expected": "PASS（同函数第二处只写 role → 转红；恢复后回绿）",
+      "assert": "exit 0；grep R12_INJECT_EXIT=1、R12_INJECT_ASSERT=ROLE_SITES_ENUM=10 ROLE_SITES_UNREGISTERED=1 ROLE_ASSIGN_WITHOUT_MIRROR=1、R12_CLEAN_EXIT=0、R12_CLEAN_ASSERT=ROLE_SITES_ENUM=9 ROLE_ASSIGN_WITHOUT_MIRROR=0、INJECTION_CLEANED=1",
+      "actual": "PASS：红样（setUserRolesMirror 之后追加 updates[\"role\"] = newRole）R12_INJECT_EXIT=1 且 ROLE_SITES_ENUM=10 / ROLE_SITES_UNREGISTERED=1 / ROLE_ASSIGN_WITHOUT_MIRROR=1；恢复后 R12_CLEAN_EXIT=0 且 ROLE_SITES_ENUM=9 / ROLE_ASSIGN_WITHOUT_MIRROR=0；期望值由清洁树实测 +1 派生（R12_EXPECTED_INJECT_ENUM=10）；INJECTION_CLEANED=1（git status -- backend/ 为空）",
+      "expected": "PASS",
       "negative": "注入后门禁仍 exit 0（R12_INJECT_EXIT=0）或工作树未恢复（INJECTION_CLEANED=0）→ FAIL",
-      "negative_result": "红样由本行实测：注入后 HTTP 等价的 gate_run EXIT=1 且三项断言同时命中（ENUM=10 / UNREGISTERED=1 / WITHOUT_MIRROR=1）；绿样为恢复后的同一棵树 EXIT=0",
+      "negative_result": "红样由本行实测：注入后 gate_run EXIT=1 且三项断言同时命中（ENUM=10 / UNREGISTERED=1 / RAM=1）；绿样为恢复后的同一棵树 EXIT=0 / ENUM=9 / RAM=0",
       "pass": true
     },
     {
@@ -85,11 +85,11 @@
       "artifacts": [
         "docs/evidence/2657/R6-go-build.txt"
       ],
-      "assert": "exit 0 且含 GO_BUILD_EXIT=0 GOFMT_DIFF=0 GO_PARSE_NEGATIVE=1",
-      "actual": "PASS：cd backend && go build ./... → GO_BUILD_EXIT=0（经 host 重命令锁 wrapper，wait_ms=183 / hold_ms≈171s）；gofmt -l backend/handlers/user_cache.go → GOFMT_DIFF=0；解析负例（删右花括号的同文件副本）gofmt -e 报错 → GO_PARSE_NEGATIVE=1，证明编译/格式面不是恒绿",
-      "expected": "PASS（注释改动不影响编译与格式）",
-      "negative": "user_cache.go 注释破坏语法 → GO_BUILD_EXIT=1 → FAIL；格式不合 → GOFMT_DIFF>0 → FAIL",
-      "negative_result": "红：GO_PARSE_NEGATIVE=1 来自真实坏语法副本（删最后一个闭括号）被 gofmt -e 拒绝；若检测面失效该 token 会为 0 并让本行 FAIL。绿：正确注释版本 GO_BUILD_EXIT=0 / GOFMT_DIFF=0",
+      "assert": "exit 0；grep GO_BUILD_EXIT=0、GOFMT_DIFF=0",
+      "actual": "PASS：cd backend && go build ./... → GO_BUILD_EXIT=0（经 host 重命令锁 wrapper，wait_ms=183 / hold_ms≈171s）；gofmt -l backend/handlers/user_cache.go → GOFMT_DIFF=0；解析负例（删最后一个闭括号的同文件副本）被 gofmt -e 拒绝 → GO_PARSE_NEGATIVE=1，证明编译/格式面不是恒绿",
+      "expected": "PASS",
+      "negative": "user_cache.go 注释破坏编译（GO_BUILD_EXIT=1）或格式不合（GOFMT_DIFF>0）→ FAIL",
+      "negative_result": "红：GO_PARSE_NEGATIVE=1 来自真实坏语法副本（删最后一个闭括号）被 gofmt -e 拒绝——检测面非空；绿：正确注释版本 GO_BUILD_EXIT=0 / GOFMT_DIFF=0",
       "pass": true
     }
   ]
