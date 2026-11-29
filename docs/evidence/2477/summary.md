@@ -97,8 +97,6 @@ P5   PASS   full gate clean worktree; HEAD failures are a subset of baseline (or
 P6   PASS   all changed files are declared in the Accepted Plan
 P7   PASS   contract three-way section present
 P8   N/A    no panel/clarify files changed
-P9   N/A    no session/build_version/aiaudit/.rpt/.dat evidence referenced
-P10  N/A    no aiaudit reference
 P11  PASS   fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2477; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2477
 P13  PASS   fix commit and evidence artifacts are on origin/issue-2477
 REPORT: docs/evidence/2477/pre-ready-2477.json
