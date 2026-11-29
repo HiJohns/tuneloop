@@ -1,0 +1,50 @@
+# build=1.0.4078e0c3a # commit=4078e0c3a00e73e1e0e8ec1db8c2d45caa74aa9f # dirty=false
+# tree=4078e0c3a00e73e1e0e8ec1db8c2d45caa74aa9f
+# pre_ref=ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5
+PRE_REF=ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5
+PRE_PAGE_HEADER=frontend-pc/src/pages/WarehouseManagement.jsx
+PRE_OPEN_SCANNER_CALLERS=0
+PRE_SCAN_ENTRY_BUTTON=0
+PRE_SCAN_INPUT_BOUND=0
+PRE_QR_IMPORT_COMMENTED=1
+PRE_QR_NEW_CALLS=1
+PRE_MANUAL_HINT=0
+--- pre-fix scanner block ---
+PRE   const [photoModalVisible, setPhotoModalVisible] = useState(false);
+PRE   const [scannedData, setScannedData] = useState("");
+PRE   const handleOpenScanner = async () => {
+PRE     setScanModalVisible(true);
+PRE     try {
+PRE       const stream = await navigator.mediaDevices.getUserMedia({ 
+PRE         video: { facingMode: "environment" } 
+PRE       });
+PRE       if (videoRef.current) {
+PRE         videoRef.current.srcObject = stream;
+PRE         scannerRef.current = new QrScanner(
+PRE           videoRef.current,
+PRE           result => {
+PRE             setScannedData(result.data);
+PRE             handleScanResult(result.data);
+PRE           },
+PRE           { highlightScanRegion: true }
+PRE         );
+PRE         scannerRef.current.start();
+PRE       }
+PRE     } catch (error) {
+PRE       message.error("相机访问失败: " + error.message);
+PRE     }
+PRE   };
+PRE 
+PRE   const handleScanResult = (data) => {
+PRE     message.success("扫描成功: " + data);
+PRE     scannerRef.current?.stop();
+PRE     setScanModalVisible(false);
+PRE   };
+PRE 
+PRE   const handleTakePhoto = async () => {
+PRE     try {
+PRE       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+PRE       const track = stream.getVideoTracks()[0];
+PRE       const imageCapture = new ImageCapture(track);
+EXIT=0
+RESULT: PASS (r1)
