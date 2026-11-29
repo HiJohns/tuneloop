@@ -1,7 +1,7 @@
 {
   "issue": 2477,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2477/tmp/pre-ready-2477.jtIZr8/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2477/tmp/pre-ready-2477.a4nlCt/plan.md",
   "plan_sha256": "45d8b443f5f7b1f14d9a768ef9455834cd2d8cbcbc241019c485ca63a86717c9",
   "config_sha": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "tmp/work-summary-2477.md",
-  "timestamp": "20261129-143543",
+  "timestamp": "20261129-145216",
   "checks": [
     {
       "id": "P1",
@@ -70,7 +70,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=run"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache(reused:non-input) baseline=cache"
     },
     {
       "id": "P6",
