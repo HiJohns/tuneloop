@@ -30,7 +30,7 @@
         "docs/evidence/2455/R2-create-conflict.txt"
       ],
       "assert": "exit 0；grep CODE=40900、MSG_ZH=1、IAM_CALLS=1、LOCAL_ROWS_ADDED=0、TRIMMED_CASE_HTTP=409",
-      "actual": "CODE=40900、MSG_ZH=1、IAM_CALLS=1、LOCAL_ROWS_ADDED=0、TRIMMED_CASE_HTTP=409",
+      "actual": "PASS：HTTP=409、CODE=40900、MSG_ZH=1、IAM_CALLS=1、LOCAL_ROWS_ADDED=0、TRIMMED_CASE_HTTP=409、ORG_COUNT_UNCHANGED=1（由 #2649 fix commit 重新生成）",
       "expected": "PASS",
       "negative": "HTTP=500 / 英文 message / 本地半态残留 → FAIL",
       "negative_result": "全部 token 命中且与期望一致",

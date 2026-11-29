@@ -105,6 +105,8 @@ row_r2() {
   grep -Fq 'IAM_CALLS=1' "$artifact" || return 1
   grep -Fq 'LOCAL_ROWS_ADDED=0' "$artifact" || return 1
   grep -Fq 'TRIMMED_CASE_HTTP=409' "$artifact" || return 1
+  # #2649 R2：拒绝路径不得产生 IAM 组织（期望 token ⊆ artifact，杜绝「计划有、产物无」）。
+  grep -Fq 'ORG_COUNT_UNCHANGED=1' "$artifact" || return 1
   return 0
 }
 
