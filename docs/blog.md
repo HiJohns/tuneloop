@@ -499,3 +499,4 @@
 - 2026-11-29: 批量处理完成，包含任务: Resolved Issues: (none)｜#2256 父任务验收 0/5 出口条件达成（#2643 仍 ready+needs-owner）→ strict holdon（deps #2642,#2643，restore: todo，#204 修复后不再空转）；无 todo/needMore/analysis 队列任务
 - 2026-11-29: 批量处理完成，包含任务: Resolved Issues: #2653
 - 2026-11-29: 批量处理完成，包含任务: Resolved Issues: #2657
+- 2026-11-29: 批量处理完成，包含任务: Resolved Issues: #2660 (P4 剩余 41 表逐表语义裁定矩阵), #2256 (parent auto-closed); rejected with findings: #2661, #2634
