@@ -20,6 +20,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 const transitSiteType = "transit"
@@ -81,6 +82,17 @@ func CreateAdminTransitSite(c *gin.Context) {
 		return
 	}
 
+	// #2674（D5）：名称归一化唯一入口 = NormalizeSiteName（#2477 D1，本单只调用）。
+	// 归一化后为空 → 400/40002，且在**租户校验与任何 IAM 调用之前**返回：纯空白名
+	// 若先建组织再落库，会留下一个名字为空白变体的孤儿组织。
+	// 旧实现的「空则回落『中转网点』」兜底已删除——它把空白变体静默改写成同一个名字，
+	// 但 IAM 判定重名用的是请求串，兜底反而掩盖了「空白变体」输入。
+	siteName := NormalizeSiteName(req.Name)
+	if siteName == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "中转网点名称不能为空"})
+		return
+	}
+
 	db := database.GetDB()
 	ctx := c.Request.Context()
 	tenantID := middleware.GetTenantID(ctx)
@@ -96,10 +108,10 @@ func CreateAdminTransitSite(c *gin.Context) {
 	// #2552 B3/B5：中转网点是平台直属直营分支，必须有自己的一级组织——
 	// 在命名空间主组织（`is_primary=true`，恰好 1 个）下建 `type=branch` 子组织（无 OWNER）。
 	// 父组织不可解析 / 建组织失败 → 整站创建失败，禁止留下「无 IAM 组织」的站点。
-	orgName := req.Name
-	if orgName == "" {
-		orgName = "中转网点"
-	}
+	//
+	// #2674（D3）：IAM 组织名与本地 `sites.name` 必须写同一个归一化串（siteName），
+	// 否则两侧真值分裂 → 视觉重名。
+	orgName := siteName
 	iamClient := services.NewIAMClient()
 	parentOrgID, err := services.ResolveNamespacePrimaryOrg(iamClient)
 	if err != nil {
@@ -134,7 +146,7 @@ func CreateAdminTransitSite(c *gin.Context) {
 		ID:          uuid.New().String(),
 		TenantID:    tenantID,
 		OrgID:       createdOrg.OrgID,
-		Name:        req.Name,
+		Name:        siteName,
 		Address:     req.Address,
 		Phone:       req.Phone,
 		ContactName: req.ContactName,
@@ -159,6 +171,16 @@ func CreateAdminTransitSite(c *gin.Context) {
 }
 
 // UpdateAdminTransitSite edits a transit site (name/address/phone/contact).
+//
+// #2674：改名走「IAM-first」口径（与 #2457 的 UpdateSite 同构）——IAM
+// `organizations.name` 是名称权威源，本地 `sites.name` 只是镜像：
+//   - 归一化唯一入口 = NormalizeSiteName（#2477 D1，本单只调用不复制）；
+//   - 归一化后为空 / 未绑 IAM 组织 / 平台锚点组织 → 400·40002，全部在 IAM 调用之前拒绝（D4/D5）；
+//   - 归一化后与现值相同（仅空白变体）→ 视为未改名，不调 IAM 也不写 name 列（幂等）；
+//   - 真正改名 → 先写 IAM，失败按哨兵映射 403/404/409/502 并**不写本地**（D7）；
+//     本地写失败且 IAM 已改名 → 500/50000「IAM 已改名，本地同步失败，请重试」。
+//
+// 站点不存在 → 404/40400（旧实现 `Updates` 未检查 RowsAffected，静默返回 200）。
 func UpdateAdminTransitSite(c *gin.Context) {
 	id := c.Param("id")
 	var req struct {
@@ -177,9 +199,81 @@ func UpdateAdminTransitSite(c *gin.Context) {
 	}
 
 	db := database.GetDB()
+
+	// #2674：rawChanged/nameChanged 都以现值为基准判定，因此必须先载入当前行。
+	var site models.Site
+	if err := db.Where("id = ? AND type = ?", id, transitSiteType).First(&site).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "transit site not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to load transit site"})
+		return
+	}
+
 	updates := map[string]interface{}{"updated_at": time.Now()}
 	if req.Name != nil {
-		updates["name"] = *req.Name
+		newName := NormalizeSiteName(*req.Name)
+		rawChanged := *req.Name != site.Name
+		nameChanged := newName != site.Name
+		if rawChanged {
+			// 改名守卫（D4/D5）：全部在 IAM 调用之前，防止「加空格/全角空白绕过守卫」。
+			if newName == "" {
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "中转网点名称不能为空"})
+				return
+			}
+			if strings.TrimSpace(site.OrgID) == "" {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"code":    40002,
+					"message": "该中转网点未绑定 IAM 组织，无法改名（禁止本地单边改名）",
+				})
+				return
+			}
+			if strings.TrimSpace(site.OrgID) == strings.TrimSpace(site.TenantID) {
+				c.JSON(http.StatusBadRequest, gin.H{
+					"code":    40002,
+					"message": "该中转网点是平台锚点组织，禁止改名",
+				})
+				return
+			}
+		}
+		if nameChanged {
+			iamClient := services.NewIAMClient()
+			userToken := services.ExtractUserToken(c)
+			var iamErr error
+			if userToken == "" {
+				// 无调用者令牌（内部调用/测试）：直接使用服务凭据。
+				_, iamErr = iamClient.UpdateOrganizationName(site.OrgID, newName)
+			} else {
+				_, iamErr = iamClient.UpdateOrganizationNameWithToken(userToken, site.OrgID, newName)
+				if iamErr != nil && errors.Is(iamErr, services.ErrIAMForbidden) &&
+					middleware.GetSysPerm(c.Request.Context())&(1<<middleware.SysPermOrganizationUpdate) != 0 {
+					// 与 #2457 D3 同口径：用户令牌被 IAM 拒绝但本地已通过 organization_update 位图
+					// → 用服务凭据重试一次（不静默只改本地），并留审计日志。
+					log.Printf("[UpdateAdminTransitSite] IAM rename escalated to service credentials user=%s org=%s",
+						middleware.GetUserID(c.Request.Context()), site.OrgID)
+					_, iamErr = iamClient.UpdateOrganizationName(site.OrgID, newName)
+				}
+			}
+			if iamErr != nil {
+				log.Printf("[UpdateAdminTransitSite] IAM organization rename failed org_id=%s: %v", site.OrgID, iamErr)
+				switch {
+				case errors.Is(iamErr, services.ErrIAMForbidden):
+					c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "IAM 拒绝修改组织名（权限不足）"})
+				case errors.Is(iamErr, services.ErrIAMOrgNotFound):
+					c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "IAM 组织不存在（org_id 失效）"})
+				case errors.Is(iamErr, services.ErrIAMOrgNameConflict):
+					c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "中转网点名已存在（IAM 组织名冲突）"})
+				default:
+					c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "IAM 更新组织名失败，请稍后重试"})
+				}
+				// IAM 失败 → 不写本地（D7），避免制造 sites.name ≠ organizations.name 漂移。
+				return
+			}
+			log.Printf("[UpdateAdminTransitSite] IAM organization renamed org_id=%s name=%q", site.OrgID, newName)
+			// 本地写入值恒为归一化名（与 IAM body 同一真值，D3）。
+			updates["name"] = newName
+		}
 	}
 	if req.Address != nil {
 		updates["address"] = *req.Address
@@ -190,7 +284,14 @@ func UpdateAdminTransitSite(c *gin.Context) {
 	if req.ContactName != nil {
 		updates["contact_name"] = *req.ContactName
 	}
-	if err := db.Model(&models.Site{}).Where("id = ? AND type = ?", id, transitSiteType).Updates(updates).Error; err != nil {
+	result := db.Model(&models.Site{}).Where("id = ? AND type = ?", id, transitSiteType).Updates(updates)
+	if result.Error != nil {
+		if _, renamed := updates["name"]; renamed {
+			// IAM 已改名、本地失败：显式告知可重试（重试走同名分支补本地）。
+			log.Printf("[UpdateAdminTransitSite] local sync after IAM rename failed site=%s: %v", id, result.Error)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "IAM 已改名，本地同步失败，请重试"})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update transit site"})
 		return
 	}

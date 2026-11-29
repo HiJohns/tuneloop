@@ -66,16 +66,25 @@ export default function TransitCenter() {
 
   const handleSiteSubmit = async () => {
     const values = await siteForm.validateFields()
-    if (editingSite) {
-      await api.put(`/admin/transit-sites/${editingSite.id}`, values)
-      message.success('已更新')
-    } else {
-      const r = await api.post('/admin/transit-sites', values)
-      if (r.code !== 20000) { message.error(r.message || '创建失败'); return }
-      message.success('中转网点已创建')
+    const isEdit = Boolean(editingSite)
+    try {
+      // #2674 D8：创建/编辑共用一条「先判响应码、再决定成功」的路径。
+      // 编辑分支此前不看响应码（`await api.put(...)` 后无条件 success）→ 409/40002
+      // 这类可纠正冲突会被显示成「已更新」，用户以为改名成功（名称真值已分裂）。
+      const r = isEdit
+        ? await api.put(`/admin/transit-sites/${editingSite.id}`, values)
+        : await api.post('/admin/transit-sites', values)
+      if (r.code !== 20000) {
+        message.error(r.message || (isEdit ? '更新失败' : '创建失败'))
+        return
+      }
+      message.success(isEdit ? '已更新' : '中转网点已创建')
+      setSiteModalOpen(false)
+      fetchAll()
+    } catch (e) {
+      // 400/403/5xx 由传输层抛出（#2563 契约），异常文案唯一出口 = userFacingErrorMessage。
+      message.error(userFacingErrorMessage(e, isEdit ? '更新失败' : '创建失败'))
     }
-    setSiteModalOpen(false)
-    fetchAll()
   }
 
   const handleDeactivate = async (site) => {
