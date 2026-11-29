@@ -1,15 +1,21 @@
-# build=1.0.80b7529 # commit=80b752932d925fd7488402fd0340cd6654bae88a # dirty=false
-# tree=80b752932d925fd7488402fd0340cd6654bae88a
+# build=1.0.b6ea6f6 # commit=b6ea6f6210a472e3f419fc586011a987ffdc9404 # dirty=false
+# tree=b6ea6f6210a472e3f419fc586011a987ffdc9404
 ## r4 detail
 BASE_REF=origin/develop
-CHANGED_FILES=3
+CHANGED_FILES=9
 CHANGED_FILES_ALLOWED=1
 CODE_DIFF_LINES=0
 DDL_HITS=0
 MIGRATION_FILES=0
-DDL_SCAN_UNIVERSE=3
+DDL_SCAN_UNIVERSE=9
 ## CHANGED
+CHANGED docs/evidence/2660/R1-matrix-reconcile.txt
+CHANGED docs/evidence/2660/R2-decision-values.txt
+CHANGED docs/evidence/2660/R3-owner-pending.txt
+CHANGED docs/evidence/2660/R4-readonly.txt
+CHANGED docs/evidence/2660/evidence.json
 CHANGED docs/evidence/2660/plan.md
+CHANGED docs/evidence/2660/pre-ready-2660.json
 CHANGED docs/ops/tenant-id-p4-adjudication.md
 CHANGED scripts/verify-2660.sh
 EXIT=0

@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "issue": 2660,
-  "build": "1.0.80b7529",
-  "commit": "80b752932d925fd7488402fd0340cd6654bae88a",
+  "build": "1.0.b6ea6f6",
+  "commit": "b6ea6f6210a472e3f419fc586011a987ffdc9404",
   "dirty": false,
   "plan_sha256": "185f5f8f0378745c34a17209844fe47fa833ce223e106d9f9bf011424f81cd9f",
-  "environment": "worktree /home/coder/worktrees/tuneloop/wt-2660 (branch issue-2660, base origin/develop 6027f0774); read-only static analysis (bash + python3, no DB, no network); zero DDL, zero code change",
+  "environment": "worktree /home/coder/worktrees/tuneloop/wt-2660 (branch issue-2660, base origin/develop 6027f0774, rework after round-1 audit REJECT); read-only static analysis (bash + python3, no DB, no network); zero DDL, zero business-code change",
   "tooling_commit": "d926ce02e66642a1f9d268a771bbc809a9de6533",
   "rows": [
     {
@@ -58,7 +58,7 @@
         "docs/evidence/2660/R4-readonly.txt"
       ],
       "assert": "exit 0；grep CHANGED_FILES_ALLOWED=1、DDL_HITS=0、CODE_DIFF_LINES=0",
-      "actual": "PASS：CHANGED_FILES=3（判定文档 + 校验脚本 + plan 快照，全部在允许清单内）→ CHANGED_FILES_ALLOWED=1；CODE_DIFF_LINES=0（backend/ 与 database/ 零改动）；MIGRATION_FILES=0；DDL_HITS=0；DDL_SCAN_UNIVERSE=3（扫描面非空，非恒绿）",
+      "actual": "PASS：CHANGED_FILES=9（判定文档 + 校验脚本 + plan 快照 + R1..R4 产物 + evidence.json + pre-ready 报告，全部在允许清单内）→ CHANGED_FILES_ALLOWED=1；CODE_DIFF_LINES=0（backend/ 与 database/ 零改动）；MIGRATION_FILES=0；DDL_HITS=0；DDL_SCAN_UNIVERSE=9（扫描面非空，非恒绿）",
       "expected": "PASS",
       "negative": "新增迁移文件（DDL_HITS>0）或改动 backend/**（CODE_DIFF_LINES>0）→ FAIL",
       "negative_result": "红：新增 database/migrations/*.sql → MIGRATION_FILES>0 且 DDL_HITS>0；改动 backend/** → CODE_DIFF_LINES>0；新增清单外文件 → CHANGED_FILES_ALLOWED=0",
