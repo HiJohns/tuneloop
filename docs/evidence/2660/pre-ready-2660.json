@@ -5,12 +5,12 @@
   "plan_sha256": "185f5f8f0378745c34a17209844fe47fa833ce223e106d9f9bf011424f81cd9f",
   "config_sha": "d926ce02e66642a1f9d268a771bbc809a9de6533",
   "provenance": {
-    "build": "1.0.80b7529",
-    "commit": "80b752932d925fd7488402fd0340cd6654bae88a",
+    "build": "1.0.07ef7c0",
+    "commit": "07ef7c0ba8f3ac06f9982e1b92e1c3a7be030fe7",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2660.md",
-  "timestamp": "20261129-015318",
+  "summary": "tmp/fix-summary-2660.md",
+  "timestamp": "20261129-020714",
   "checks": [
     {
       "id": "P1",
