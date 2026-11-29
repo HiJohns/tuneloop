@@ -1,16 +1,16 @@
 {
   "issue": 2634,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2634/tmp/pre-ready-2634.ki6cA3/plan.md",
-  "plan_sha256": "9939f90b96ca2e254ecbce640986d585ce4d2e68e67e088bb5b57123e792b875",
-  "config_sha": "46d09c250cd0d1007b3ddaf2e3875e7c512120b1",
+  "plan": "/tmp/opencode/tuneloop/wt-2634/tmp/pre-ready-2634.R1Akce/plan.md",
+  "plan_sha256": "a3a580ed6d9326686b8ba3db941913e7957b4203da84cd142349c85b06022e4a",
+  "config_sha": "526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa",
   "provenance": {
-    "build": "1.0.eb4585fd4",
-    "commit": "eb4585fd4e7a261347fea512119224f657b760ac",
+    "build": "1.0.58b7827f0",
+    "commit": "58b7827f010c35cd26bd7adbf20f22322cc5d228",
     "dirty": false
   },
-  "summary": "tmp/pre-ready-2634-summary.md",
-  "timestamp": "20261128-215524",
+  "summary": "tmp/work-summary-2634.md",
+  "timestamp": "20261129-022101",
   "checks": [
     {
       "id": "P1",
@@ -20,7 +20,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 4 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 5 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (46d09c250cd0d1007b3ddaf2e3875e7c512120b1)"
+      "status": "WARN",
+      "detail": "tooling_commit mismatch: evidence=0a7019e022a97caa36c9a5ddadcf98443feb63e3 config_sha=526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa"
     },
     {
       "id": "P15",
@@ -61,6 +61,11 @@
       "id": "P17",
       "status": "PASS",
       "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
     },
     {
       "id": "P5",
@@ -95,7 +100,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2634; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2634"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2634; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2634"
     },
     {
       "id": "P13",
