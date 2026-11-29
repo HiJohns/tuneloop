@@ -303,6 +303,12 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 - `openid` 始终返回真实 openid（`accounts=[]` 时也可用于首次绑定）；`exchange_token` 为单次使用，供 `wx-login-select` / `wx-bind` 消费
 - 0 账户 → 前端进入注册；1 账户 → 可直接登录；≥2 → 进入 `/account-select`
 - **顾客上下文派生（B1）**：非组织上下文——当用户持有 `customer` 职能角色（附着于其根组织 `member` 关系）时输出 `{type:"customer", label:"顾客"}`；签发时 tid 保持空
+- **身份上下文可辨识（#2455）**：tuneloop 在透传 IAM 的 `contexts[]` 基础上补齐展示字段（IAM 只给 `org_id`/`org_name`）
+  - `merchant_name`：该网点所属商户名（`merchants.name`，按 `sites.tenant_id` 解析）
+  - `site_name`：该网点本地名（`sites.name`，仍是 IAM 组织名的镜像，#2457）
+  - `org_name`：IAM 组织名（原样保留）
+  - `label`：**唯一展示口径** = `商户名 · 网点名`（商户名缺失用 `org_name`，两者都缺失回退 `org_id`）——跨商户同名网点据此区分
+  - 无 `contexts` 的 legacy 账户同样返回 account 级 `merchant_name`/`site_name`/`label`，前端不得自行拼接 `sites.name`
 - **PC 扫码绑定（#2409/#2410）**：Bind 页从本接口读取 `openid` 与 `exchange_token`；`POST /api/wechat-bind/confirm` 以 `exchange_token` 为**唯一绑定权威**（`wx_openid` 仅兼容展示，不转发给 IAM）。
 - **扫码冲突合并（#2445）**：`needs_merge` 时 IAM 同时返回一次性 `merge_ticket`；Bind 页可凭该 ticket 直接完成 X（管理员预建账户）→ Y（微信已绑个人账户）合并，无需 X 的用户名/密码。
 
@@ -1258,6 +1264,13 @@ POST /api/confirmation-sessions/:id/reject
 > - 商户管理员：可省略 `merchant_id`，服务端按操作者解析本商户；若传入他人商户 → **403**。
 > - 平台管理员代建：**必须**传 `merchant_id`（可用 `GET /api/merchants` 列表），否则 **40301**；`merchant_id` 无效/商户 `org_id` 为空 → **40002**。
 >
+> **注（#2455）—— 同商户网点名唯一**：同一 `tenant_id`（= 商户 org）下网点名不可重复（`lower(name)` 归一，排除软删除；DB 唯一部分索引 `uq_sites_tenant_name`）。
+> - 重名判定**唯一权威 = IAM `CreateOrganization`**（组织名唯一性）。**创建入口（`POST /api/merchant/sites`）不做本地预检**：请求先发 IAM，IAM 拒绝 → `409/40900`（`同商户已存在同名网点`，中文），**不创建本地半态行**（无 IAM 放行则本地不写）。**编辑改名入口（`PUT /api/merchant/sites/:id`）仍沿用「本地预检 + IAM」双保险**（`D2` 只豁免创建入口，不得读成整体网点重名口径）。
+> - `name` 按 `TrimSpace` 归一后再作为 IAM body 与本地写入的单一真值（`" 卡丹萨乐器 "` 与 `卡丹萨乐器` 视为同名，不能靠加空格绕过 IAM 侧组织名唯一性）；空白名 → `400/40002`。
+> - 存储层兜底：**IAM 判重名通过之后**仍可能并发插入同名（或导入脚本绕行），由 `uq_sites_tenant_name` 拒绝，数据库 `23505` 映射为 `409/40900`（不返回 500）。
+> - **不同商户允许同名**（`tenant_id` 不同）；UI 靠「商户名 · 网点名」区分（见 wx-accounts `contexts[].label`）。
+> - 存量同商户重名：迁移 `20261123002` fail-fast 并列出 tenant/name/ids；只读清单 `bash scripts/site-name-duplicates.sh --report`（无写路径，改名由 Owner 授权后交运维执行）。
+>
 > **注**: `transit_site_id` 为受控商户（`merchant_type=controlled`）创建网点时的必填项。可选的中转网点通过 `GET /api/public/sites?type=transit` 获取（返回含 `address`）。
 
 > **注（2026-11-26 组织模型）**：`type` 取值收敛为 `direct`（直营店，默认）与 `franchise`（加盟店）；`partner`（合作店）**暂不支持**，传值 → `40002`。
@@ -2014,7 +2027,28 @@ curl -X POST http://localhost:5554/api/instruments/import \  -H "Authorization: 
 - `category_id`: 分类筛选，**服务端展开后代分类**（#2578，与 `GET /api/instruments?category_id=` 同一实现 `getDescendantCategoryIDs`）
 - `exclude_status`: 排除状态，逗号分隔，服务端按 `stock_status NOT IN (...)` 过滤（#2578，非管理级默认排除 `lost,archived,sold`）
 - `search_text`: 搜索文本，匹配name或brand (可选)
-- `fields`: 导出字段，逗号分隔 (可选，默认全部；有效值含 `sn`→「识别码」、`category_name`→「分类名称」)
+- `fields`: 导出字段，逗号分隔 (可选；默认 `sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status` = 全集 7 列，价格列按角色裁剪)。**有效值**（#2579）：
+  `sn`→「识别码」、`category_name`→「分类名称」、`level`→「级别」、`daily_rate`→「日租金」、
+  `deposit`→「押金」、`overdue_daily_fee`→「逾期租金」、`status`→「状态」（原始码）、
+  `description`→「描述」、`images`→「图片URL」
+
+> **注（#2579 字段取值口径）**：金额三列（`daily_rate` / `deposit` / `overdue_daily_fee`）取自
+> **分** → 展示为**元、2 位小数**（如 `100.00`）；无法解析（无定价、缺配置）→ `-`；
+> 显式 `0` → `0.00`。`level` 取 `instrument_levels.caption`（`level_id` 关联），未设置时回落受弃用
+> 字符串、仍为空则 `-`。金额口径与列表/详情/定价 v2 同为 `instrumentListPriceFields` 单一链，
+> 导出侧不得自行解析 `pricing` / `pricing_overrides`。
+>
+> **已移除字段（#2579）**：`brand`（品牌）、`model`（型号）、`monthly_rate`（月租金）、`stock`（库存数量）——
+> 模型字段已删除或定价链不产出，导出只会得到空列/恒 0 列，故不再接收。
+>
+> **未知 `fields` 值 → `400 / 40002`（#2579 D10）**：白名单 = 上述 9 个有数据源字段；出现任何未登记字段
+> （如已移除的 `brand`）时直接拒绝 —— `message` 形如 `invalid fields: brand`，并返回
+> `data.invalid_fields`（数组），**不会**返回 200 + 空列文件。
+>
+> **按角色裁剪（#2579 D9）**：导出字段 ⊆ 列表可见字段。无 `instrument:delete` 的账号（网点员工等）
+> 请求价格列（`daily_rate` / `deposit` / `overdue_daily_fee`）时，后端自动剔除这三列（不报错、不降级为 500）；
+> PC 字段选择器同样按该权限裁剪，避免「勾了却没有列」。`cus_perm = 0`（legacy JWT）与系统级角色沿用既有
+> `RequireCusPerm` 放行语义，不做收紧。
 
 > **注（#2578 可见性与过滤口径）**：导出与列表 `GET /api/instruments` 使用**同一套**过滤与可见性语义——
 > 可见性由 `applyInstrumentListScope` 注入（网点员工/维修师傅只看所属网点，其余按 `ApplyOrgScope`），
@@ -2023,7 +2057,11 @@ curl -X POST http://localhost:5554/api/instruments/import \  -H "Authorization: 
 
 **请求示例**:
 ```bash
-curl -X GET "http://localhost:5554/api/instruments/export?category=钢琴&status=available&fields=name,brand,price" \  -H "Authorization: Bearer <JWT_TOKEN>" \  --output instruments.xlsx
+curl -X GET "http://localhost:5554/api/instruments/export?category=钢琴&status=available&fields=sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status" \  -H "Authorization: Bearer <JWT_TOKEN>" \  --output instruments.xlsx
+```bash
+# 无 instrument:delete 的账号（网点员工）：请求 7 列，后端按 D9 剔除三个价格列，实际导出 4 列
+curl -X GET "http://localhost:5554/api/instruments/export?fields=sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status" \
+  -H "Authorization: Bearer <STAFF_JWT>" --output instruments.xlsx   # 实际列 = sn,category_name,level,status
 ```
 
 **成功响应**:
@@ -2049,19 +2087,7 @@ Content-Disposition: attachment; filename="instruments_1234567890.xlsx"
 }
 ```
 
-**可用导出字段**:
-- `name` - 乐器名称
-- `brand` - 品牌
-- `model` - 型号
-- `category_name` - 分类名称
-- `level` - 级别
-- `daily_rate` - 日租金
-- `monthly_rate` - 月租金
-- `deposit` - 押金
-- `stock` - 库存
-- `status` - 状态
-- `description` - 描述
-- `images` - 图片URL
+**可用导出字段（有效值 9 个）**：`sn`（识别码）、`category_name`（分类名称）、`level`（级别）、`daily_rate`（日租金）、`deposit`（押金）、`overdue_daily_fee`（逾期租金）、`status`（状态）、`description`（描述）、`images`（图片URL）。出现任何未登记字段（含已移除的 `brand`/`model`/`monthly_rate`/`stock`）→ `400 / 40002` + `data.invalid_fields`，不返回空列文件。
 
 ---
 

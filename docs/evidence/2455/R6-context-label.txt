@@ -1,0 +1,53 @@
+# build=1.0.f66d3be # commit=f66d3beaf1856b885fc345b4aa5ff80b51187aa0 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-576348 at_ms=1795914546094 wait_ms=87
+[heavy-lock] acquired scope=host slot=0 node=opencode-576348 wait_ms=87
+[WARNING] No .env file found in common paths
+2026/11/29 01:09:10 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 01:09:11 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 01:09:11 [DB] Connected to database 'tuneloop_test_local'
+=== RUN   TestWxAccounts_ContextLabelDisambiguatesSameNamedSites_2455
+2026/11/29 01:09:11 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 01:09:11 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 01:09:11 [DB] Connected to database 'tuneloop_test_local'
+
+2026/11/29 01:09:12 [32m/tmp/opencode/tuneloop/wt-2455/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[622.325ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /api/auth/wx-accounts     --> tuneloop-backend/handlers.(*AuthHandler).WxAccounts-fm (1 handlers)
+2026/11/29 01:09:12 [WxAccounts] openid=openid-accounts-001 accounts=3
+    wx_accounts_context_label_2455_test.go:135: LABEL_A=cadenza · 卡丹萨乐器
+    wx_accounts_context_label_2455_test.go:136: LABEL_B=卡丹萨 · 卡丹萨乐器
+    wx_accounts_context_label_2455_test.go:137: ORG_NAME_B=卡丹萨西铁营
+    wx_accounts_context_label_2455_test.go:138: DISTINCT=1
+    wx_accounts_context_label_2455_test.go:139: LEGACY_LABEL=卡丹萨 · 卡丹萨乐器
+    wx_accounts_context_label_2455_test.go:140: CUSTOMER_LABEL=顾客
+--- PASS: TestWxAccounts_ContextLabelDisambiguatesSameNamedSites_2455 (0.89s)
+=== RUN   TestWxAccounts_ContextLabelNoCrossMerchantBorrow_2455
+
+2026/11/29 01:09:12 [32m/tmp/opencode/tuneloop/wt-2455/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[513.995ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "sites" RESTART IDENTITY CASCADE[0m
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /api/auth/wx-accounts     --> tuneloop-backend/handlers.(*AuthHandler).WxAccounts-fm (1 handlers)
+2026/11/29 01:09:13 [WxAccounts] openid=openid-accounts-001 accounts=1
+    wx_accounts_context_label_2455_test.go:218: MERCHANT_BORROWED=0
+    wx_accounts_context_label_2455_test.go:219: FALLBACK_LABEL_OK=1
+    wx_accounts_context_label_2455_test.go:220: SYNCED_LABEL=cadenza · 卡丹萨乐器
+--- PASS: TestWxAccounts_ContextLabelNoCrossMerchantBorrow_2455 (0.70s)
+PASS
+ok  	tuneloop-backend/handlers	2.348s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795914553202 hold_ms=7108
+LABEL_A=cadenza · 卡丹萨乐器
+LABEL_B=卡丹萨 · 卡丹萨乐器
+ORG_NAME_B=卡丹萨西铁营
+DISTINCT=1
+LEGACY_LABEL=卡丹萨 · 卡丹萨乐器
+CUSTOMER_LABEL=顾客
+MERCHANT_BORROWED=0
+FALLBACK_LABEL_OK=1
+SYNCED_LABEL=cadenza · 卡丹萨乐器

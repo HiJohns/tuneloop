@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "issue": 2671,
+  "build": "1.0.b32233a",
+  "commit": "b32233ad33f9054e03ebe3e7a19ed32f60e0715f",
+  "dirty": false,
+  "plan_sha256": "6ee78e209ebafbdcabd697dbc58136fae2bc15f3924081fc19fd4b52b383caea",
+  "tooling_commit": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2671 (branch issue-2671, base origin/develop 8e55c07 incl. #2455/#2649); Go + PostgreSQL test DB 127.0.0.1:15433/tuneloop_test_local with the real 20261123002 up migration replayed inside the test; artifact generated after the fix commit on a clean tree (go test -count=1)",
+  "gate": {
+    "plan_sha256": "6ee78e209ebafbdcabd697dbc58136fae2bc15f3924081fc19fd4b52b383caea"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2671.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2671/R1-name-conflict.txt"
+      ],
+      "assert": "exit 0；grep INDEX_APPLIED=1、HTTP=200、CODE=20000、DUP_DETAIL_CONFLICTS=1、DUP_CORRECTION_TENANT_UNCHANGED=1、NAME_STABLE=1、ASSERT_BY_ID=1、ROWS_WITH_ID=1、CONTROL_INDEX_ABSENT=1、CONTROL_TENANT_CORRECTED=1",
+      "actual": "PASS：INDEX_APPLIED=1、HTTP=200、CODE=20000、DUP_DETAIL_CONFLICTS=1、DUP_CORRECTION_TENANT_UNCHANGED=1、NAME_STABLE=1、ASSERT_BY_ID=1、ROWS_WITH_ID=1、CONTROL_INDEX_ABSENT=1、CONTROL_TENANT_CORRECTED=1（控制组证明负例非恒真）",
+      "expected": "PASS",
+      "negative": "DUP_CORRECTION_TENANT_UNCHANGED=0 或 DUP_DETAIL_CONFLICTS=0 或 CONTROL_TENANT_CORRECTED=0 → FAIL",
+      "negative_result": "未触发：同名纠正被 uq_sites_tenant_name 拒绝时 conflicts=1 且该行 tenant_id/name 均不变；删索引后同一 fixture 的 tenant 被纠正（CONTROL_TENANT_CORRECTED=1），故负例不是恒真断言",
+      "pass": true
+    }
+  ]
+}

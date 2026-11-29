@@ -1,0 +1,50 @@
+# build=1.0.f66d3be # commit=f66d3beaf1856b885fc345b4aa5ff80b51187aa0 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-583390 at_ms=1795914624570 wait_ms=96
+[heavy-lock] acquired scope=host slot=0 node=opencode-583390 wait_ms=96
+[WARNING] No .env file found in common paths
+2026/11/29 01:10:37 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 01:10:39 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 01:10:39 [DB] Connected to database 'tuneloop_test_local'
+=== RUN   TestSyncOrganizations_SiteTenantID
+2026/11/29 01:10:39 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 01:10:39 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 01:10:39 [DB] Connected to database 'tuneloop_test_local'
+
+2026/11/29 01:10:40 [32m/tmp/opencode/tuneloop/wt-2455/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[629.389ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestSyncOrganizations_SiteTenantID/create_site_with_correct_tenant_id
+2026/11/29 01:10:40 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:36377, clientID=test-ns, namespace=test-ns
+2026/11/29 01:10:40 [IAMProxy] SyncOrganizations triggered by operator: a12f0e2f-22e4-4479-ba55-b1a987388276, tenant: f23d9c6a-12e1-48fe-863c-f9c2b17ae424
+2026/11/29 01:10:40 [IAMClient] Obtained client credentials token, expires in 3600s
+
+2026/11/29 01:10:40 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/iam_proxy.go:760 [35;1mrecord not found
+[0m[33m[0.709ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = 'e590ff09-e55d-49c1-a014-3ce7cd48633e' ORDER BY "sites"."id" LIMIT 1
+
+2026/11/29 01:10:40 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/iam_proxy.go:825 [35;1mrecord not found
+[0m[33m[0.567ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = 'f23d9c6a-12e1-48fe-863c-f9c2b17ae424' ORDER BY "sites"."id" LIMIT 1
+2026/11/29 01:10:40 [IAMProxy] SyncOrganizations: parent org f23d9c6a-12e1-48fe-863c-f9c2b17ae424 not found for site test-site
+=== RUN   TestSyncOrganizations_SiteTenantID/update_existing_site_with_wrong_tenant_id
+2026/11/29 01:10:40 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:36377, clientID=test-ns, namespace=test-ns
+2026/11/29 01:10:40 [IAMProxy] SyncOrganizations triggered by operator: 441d3ba3-9129-40e0-84af-2e4894f94ff8, tenant: f23d9c6a-12e1-48fe-863c-f9c2b17ae424
+2026/11/29 01:10:40 [IAMClient] Obtained client credentials token, expires in 3600s
+
+2026/11/29 01:10:40 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/iam_proxy.go:825 [35;1mrecord not found
+[0m[33m[0.505ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = 'f23d9c6a-12e1-48fe-863c-f9c2b17ae424' ORDER BY "sites"."id" LIMIT 1
+2026/11/29 01:10:40 [IAMProxy] SyncOrganizations: parent org f23d9c6a-12e1-48fe-863c-f9c2b17ae424 not found for site test-site
+=== NAME  TestSyncOrganizations_SiteTenantID
+    iam_proxy_test.go:558: CASES_TOTAL=2
+    iam_proxy_test.go:559: CASES_FAIL=0
+    iam_proxy_test.go:560: CORRECTION_CASE_USES_DISTINCT_NAME=1
+    iam_proxy_test.go:561: INDEX_PRESENT_IN_TEST=1
+    iam_proxy_test.go:562: CORRECTION_SITE_NAME=test-site-2
+--- PASS: TestSyncOrganizations_SiteTenantID (0.95s)
+    --- PASS: TestSyncOrganizations_SiteTenantID/create_site_with_correct_tenant_id (0.01s)
+    --- PASS: TestSyncOrganizations_SiteTenantID/update_existing_site_with_wrong_tenant_id (0.01s)
+PASS
+ok  	tuneloop-backend/handlers	2.651s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795914640732 hold_ms=16162
+CASES_TOTAL=2
+CASES_FAIL=0
+CORRECTION_CASE_USES_DISTINCT_NAME=1
+INDEX_PRESENT_IN_TEST=1
+CORRECTION_SITE_NAME=test-site-2

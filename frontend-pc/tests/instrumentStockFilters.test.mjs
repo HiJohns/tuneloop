@@ -11,6 +11,8 @@ import assert from 'node:assert/strict'
 import {
   HIDDEN_STOCK_STATUSES,
   STOCK_EXPORT_FIELDS,
+  PRICE_EXPORT_FIELDS,
+  trimFieldsForRole,
   applyFilterPatch,
   buildStockExportParams,
   buildStockFilterQuery,
@@ -217,8 +219,9 @@ test('buildStockExportParams 空筛选：仅字段清单 + 非管理级排除', 
   assert.equal(exported.category_id, undefined)
   assert.equal(exported.status, undefined)
   assert.equal(exported.exclude_status, 'lost,archived,sold')
-  assert.equal(exported.fields, 'sn,category_name,status')
-  assert.equal(STOCK_EXPORT_FIELDS, 'sn,category_name,status')
+  // #2579 Rev.5 D9/D18：常量 = 全集 7 列；员工（无 instrument:delete）裁剪掉三个价格列
+  assert.equal(exported.fields, 'sn,category_name,level,status')
+  assert.equal(STOCK_EXPORT_FIELDS, 'sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status')
 })
 
 test('buildStockExportParams 透传 sn / category_id / status（与列表同参数名）', () => {
@@ -253,8 +256,28 @@ test('buildStockExportParams 管理级不追加排除（visible 集与列表一�
   assert.equal(exported.sn, 'X')
 })
 
-test('buildStockExportParams 空输入不抛错', () => {
-  assert.equal(buildStockExportParams().fields, 'sn,category_name,status')
-  assert.equal(buildStockExportParams({}).fields, 'sn,category_name,status')
-  assert.equal(buildStockExportParams(null).fields, 'sn,category_name,status')
+test('buildStockExportParams 空输入不抛错（缺省 = 无价格权限 → 裁剪）', () => {
+  // D9：canSeePrice 缺省/未传 = 无权限；isManagerLike 缺省亦然。
+  assert.equal(buildStockExportParams().fields, 'sn,category_name,level,status')
+  assert.equal(buildStockExportParams({}).fields, 'sn,category_name,level,status')
+  assert.equal(buildStockExportParams(null).fields, 'sn,category_name,level,status')
+})
+
+test('trimFieldsForRole 按价格可见性裁剪（#2579 D9）', () => {
+  const staff = trimFieldsForRole(STOCK_EXPORT_FIELDS, false)
+  const admin = trimFieldsForRole(STOCK_EXPORT_FIELDS, true)
+  const dflt = trimFieldsForRole(STOCK_EXPORT_FIELDS)
+  const stockCount = STOCK_EXPORT_FIELDS.split(',').length
+  const staffCount = staff.split(',').length
+  const adminCount = admin.split(',').length
+  console.log(`STOCK_EXPORT_FIELDS_COUNT=${stockCount}`)
+  console.log(`STAFF_FIELDS_COUNT=${staffCount}`)
+  console.log(`ADMIN_FIELDS_COUNT=${adminCount}`)
+  console.log(`PRICE_FIELDS=${PRICE_EXPORT_FIELDS.join(',')}`)
+  assert.equal(stockCount, 7)
+  assert.equal(staffCount, 4)
+  assert.equal(adminCount, 7)
+  assert.equal(staff, 'sn,category_name,level,status')
+  assert.equal(dflt, staff, 'canSeePrice 缺省必须等同无权限')
+  PRICE_EXPORT_FIELDS.forEach((f) => assert.equal(staff.includes(f), false, `${f} 不得出现在员工导出列`))
 })

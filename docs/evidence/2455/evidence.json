@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "issue": 2455,
+  "build": "1.0.f66d3be",
+  "commit": "f66d3beaf1856b885fc345b4aa5ff80b51187aa0",
+  "dirty": false,
+  "plan_sha256": "329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e",
+  "tooling_commit": "2d5b10e3893ea1e3b0ddf59687d5e63edae63a9d",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2455 (branch issue-2455, merged origin/develop eeb532971); Go 1.x + PostgreSQL test DB 127.0.0.1:15433 (tuneloop_test_local, migrations replayed into template); PC vite build; artifacts generated after fix commit with a clean tree",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2455.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R1-index.txt"
+      ],
+      "assert": "exit 0；grep INDEX_FOUND=1、UP_IDEMPOTENT=1、DOWN_DROPS=1",
+      "actual": "INDEX_FOUND=1、UP_IDEMPOTENT=1、DOWN_DROPS=1",
+      "expected": "PASS",
+      "negative": "索引定义缺 deleted_at IS NULL → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2455.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R2-create-conflict.txt"
+      ],
+      "assert": "exit 0；grep CODE=40900、MSG_ZH=1、IAM_CALLS=1、LOCAL_ROWS_ADDED=0、TRIMMED_CASE_HTTP=409",
+      "actual": "PASS：HTTP=409、CODE=40900、MSG_ZH=1、IAM_CALLS=1、LOCAL_ROWS_ADDED=0、TRIMMED_CASE_HTTP=409、ORG_COUNT_UNCHANGED=1（由 #2649 fix commit 重新生成）",
+      "expected": "PASS",
+      "negative": "HTTP=500 / 英文 message / 本地半态残留 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2455.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R3-cross-tenant.txt"
+      ],
+      "assert": "exit 0；grep CROSS_TENANT_HTTP=200、SAME_TENANT_DUP_REJECTED=1、RACE_MAPPED=409",
+      "actual": "CROSS_TENANT_HTTP=200、SAME_TENANT_DUP_REJECTED=1、RACE_MAPPED=409",
+      "expected": "PASS",
+      "negative": "SAME_TENANT_DUP_REJECTED=0 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2455.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R4-update-conflict.txt"
+      ],
+      "assert": "exit 0；grep CODE=40900、MSG_ZH=1、IAM_CALLS=0、DB_NAME=北京中转站",
+      "actual": "CODE=40900、MSG_ZH=1、IAM_CALLS=0、DB_NAME=北京中转站",
+      "expected": "PASS",
+      "negative": "DB_NAME=卡丹萨乐器 或 IAM_CALLS=1（预检被绕过）→ FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2455.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R5-duplicates.txt"
+      ],
+      "assert": "exit 0；grep DUP_GROUPS=0、FIXTURE_DUP_GROUPS=1、READONLY=1",
+      "actual": "DUP_GROUPS=0、FIXTURE_DUP_GROUPS=1、READONLY=1",
+      "expected": "PASS",
+      "negative": "READONLY=0 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2455.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R6-context-label.txt"
+      ],
+      "assert": "exit 0；grep DISTINCT=1、LABEL_B=卡丹萨 · 卡丹萨乐器、ORG_NAME_B=卡丹萨西铁营",
+      "actual": "DISTINCT=1、LABEL_B=卡丹萨 · 卡丹萨乐器、ORG_NAME_B=卡丹萨西铁营",
+      "expected": "PASS",
+      "negative": "DISTINCT=0 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2455.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R7-mobile-label.txt"
+      ],
+      "assert": "exit 0；grep MOBILE_USES_SERVER_LABEL=1、LEGACY_USES_SERVER_LABEL=1",
+      "actual": "MOBILE_USES_SERVER_LABEL=1、LEGACY_USES_SERVER_LABEL=1",
+      "expected": "PASS",
+      "negative": "任一 =0 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2455.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R8-pc-profile.txt"
+      ],
+      "assert": "exit 0；grep PC_SHOWS_MERCHANT_SITE=1、FALLBACK_SINGLE=1",
+      "actual": "PC_SHOWS_MERCHANT_SITE=1、FALLBACK_SINGLE=1",
+      "expected": "PASS",
+      "negative": "只用 site_name → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-2455.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R9-build.txt"
+      ],
+      "assert": "exit 0；grep BUILD_EXIT=0、TESTS_FAIL=0、PC_BUILD_EXIT=0",
+      "actual": "BUILD_EXIT=0、TESTS_FAIL=0、PC_BUILD_EXIT=0",
+      "expected": "PASS",
+      "negative": "任一非 0 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "bash scripts/verify-2455.sh r10",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R10-gate.txt"
+      ],
+      "assert": "exit 0；grep FULL_SUITE_EXIT=0、PLAN_SOURCE=PASS",
+      "actual": "PASS：FULL_SUITE_CMD=cd backend && go test ./handlers -count=1 -timeout 30m && TUNELOOP_DB='tuneloop_services_2455_run' go test ./services -count=1 -timeout 15m FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 GATE_RESULT=PASS P5=PASS GATE_PLAN_SHA_MATCH=1 PLAN_SOURCE=PASS；四源（Accepted Plan 评论 / plan.md / gate / evidence.json）一致",
+      "expected": "PASS",
+      "negative": "P5=NA 或 sha 不一致 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "bash scripts/verify-2455.sh r11",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2455/R11-sync-tenant.txt"
+      ],
+      "assert": "exit 0 且含 CASES_FAIL=0 CORRECTION_CASE_USES_DISTINCT_NAME=1 INDEX_PRESENT_IN_TEST=1",
+      "actual": "CASES_FAIL=0、CORRECTION_CASE_USES_DISTINCT_NAME=1、INDEX_PRESENT_IN_TEST=1",
+      "expected": "PASS（3 项 token）",
+      "negative": "同名纠正 / 未建索引 → FAIL",
+      "negative_result": "全部 token 命中且与期望一致",
+      "pass": true
+    }
+  ],
+  "gate": {
+    "plan_sha256": "329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e"
+  }
+}

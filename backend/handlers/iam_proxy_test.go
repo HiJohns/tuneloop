@@ -388,6 +388,35 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	testutil.SetDB(t, db)
 
+	// #2455 R11（Rev.7）：`uq_sites_tenant_name` 已进入测试模板库，生产 schema 下
+	// 「同 tenant 同名两条 site」不再可能。测试内显式执行 up 迁移（不依赖模板状态，
+	// 且 t.Cleanup 会删索引，避免污染同包其他用例），并断言索引确实在位。
+	applySiteNameIndex2455(t, db)
+	var indexPresent int
+	require.NoError(t, db.Raw(
+		"SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?",
+		siteNameIndex2455,
+	).Scan(&indexPresent).Error)
+	require.Equal(t, 1, indexPresent, "INDEX_PRESENT_IN_TEST：uq_sites_tenant_name 必须在测试库内建立")
+
+	const (
+		orgSiteName2455        = "test-site"
+		correctionSiteName2455 = "test-site-2"
+	)
+	// Rev.7 §②：本用例不再覆盖「跨 tenant 同名后纠正 tenant」——该场景在新索引下
+	// 必然冲突；第二子用例改用不同的名字（保留「纠正 tenant」的原意）。
+	correctionUsesDistinctName := 0
+	if correctionSiteName2455 != orgSiteName2455 {
+		correctionUsesDistinctName = 1
+	}
+
+	casesFail := 0
+	runCase := func(name string, fn func(t *testing.T)) {
+		if !t.Run(name, fn) {
+			casesFail++
+		}
+	}
+
 	merchantOrgID := uuid.New().String()
 	nsOrgID := uuid.New().String()
 	siteOrgID := uuid.New().String()
@@ -419,7 +448,7 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 	services.SetIAMInternalURLForTesting(mockIAM.URL)
 	t.Cleanup(func() { services.SetIAMInternalURLForTesting("") })
 
-	t.Run("create site with correct tenant_id", func(t *testing.T) {
+	runCase("create site with correct tenant_id", func(t *testing.T) {
 		handler := NewIAMProxyHandler()
 		router := gin.New()
 		router.Use(func(c *gin.Context) {
@@ -472,15 +501,23 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 		assert.Equal(t, merchantOrgID, site.TenantID, "site.tenant_id should equal merchant org")
 	})
 
-	t.Run("update existing site with wrong tenant_id", func(t *testing.T) {
-		existingSite := models.Site{
-			ID:       uuid.New().String(),
-			Name:     "test-site",
-			OrgID:    siteOrgID,
-			TenantID: "00000000-0000-0000-0000-000000000000",
-			Status:   "active",
-		}
-		require.NoError(t, db.Create(&existingSite).Error)
+	runCase("update existing site with wrong tenant_id", func(t *testing.T) {
+		// Rev.7：目标名与第一子用例不同（test-site-2），并把 tenant 改成错误值。
+		//
+		// Rev.7 修正（第二轮全量套件实测变红，单跑却绿）：不要再造「同 org_id 的第二行」。
+		// `models.Site.DeletedAt` 是普通 `*time.Time`，不是 `gorm.DeletedAt`，GORM 默认作用域
+		// **不会**过滤它；于是 sync 的 `First(org_id)` 会按 id 顺序随机命中上一子用例残留的
+		// 「已经正确」的行 → 纠正不落到断言行上，用例随 UUID 顺序时红时绿。
+		// 改为复用第一子用例刚建好的那一行（同一 org_id 只有一行）：First 必定命中，
+		// 「纠正 tenant」的原意不变，也不会产生同商户同名的唯一索引冲突。
+		var existingSite models.Site
+		require.NoError(t, db.Where("org_id = ?", siteOrgID).First(&existingSite).Error,
+			"first sub-case must have created the site row")
+		require.NoError(t, db.Model(&models.Site{}).Where("id = ?", existingSite.ID).
+			Updates(map[string]interface{}{
+				"tenant_id": "00000000-0000-0000-0000-000000000000",
+				"name":      correctionSiteName2455,
+			}).Error)
 
 		handler := NewIAMProxyHandler()
 		router := gin.New()
@@ -512,11 +549,17 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, 20000, resp.Code)
 
+		// 断言按 id 精确定位（不是按 org_id 取 First）：确保检查的是「被纠正的那一行」本身。
 		var site models.Site
-		err = db.Where("org_id = ?", siteOrgID).First(&site).Error
-		require.NoError(t, err)
+		require.NoError(t, db.Where("id = ?", existingSite.ID).First(&site).Error)
 		assert.Equal(t, merchantOrgID, site.TenantID, "site.tenant_id should be corrected to merchant org")
 	})
+
+	t.Logf("CASES_TOTAL=2")
+	t.Logf("CASES_FAIL=%d", casesFail)
+	t.Logf("CORRECTION_CASE_USES_DISTINCT_NAME=%d", correctionUsesDistinctName)
+	t.Logf("INDEX_PRESENT_IN_TEST=%d", indexPresent)
+	t.Logf("CORRECTION_SITE_NAME=%s", correctionSiteName2455)
 }
 
 func TestSyncUsers_ScopeFilter(t *testing.T) {
@@ -725,4 +768,159 @@ func TestSyncUsers_SiteMember(t *testing.T) {
 	db.Exec("DELETE FROM site_members WHERE user_id = ?", localUser.ID)
 	db.Exec("DELETE FROM users WHERE email = 'siteuser@test.com'")
 	db.Exec("DELETE FROM sites WHERE id = ?", site.ID)
+}
+
+// TestSyncOrganizations_SiteNameConflict_2671 covers the negative case left open by
+// #2455/#2649: when the target tenant already owns a site with the same name, the
+// tenant correction must be rejected by uq_sites_tenant_name instead of silently
+// rewriting the conflicting row. A control group (same fixture, index dropped) proves
+// the negative case is not vacuously true.
+func TestSyncOrganizations_SiteNameConflict_2671(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := testfixtures.SetupTestDB(t)
+	testutil.SetDB(t, db)
+
+	// Real migration: the GORM test schema has no unique index, so a negative case that
+	// never creates it would be vacuously green (#2455 Bug 1).
+	applySiteNameIndex2455(t, db)
+	var indexPresent int
+	require.NoError(t, db.Raw(
+		"SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?",
+		siteNameIndex2455,
+	).Scan(&indexPresent).Error)
+	require.Equal(t, 1, indexPresent, "uq_sites_tenant_name must exist before the negative case runs")
+	t.Logf("INDEX_APPLIED=1")
+
+	const conflictSiteName = "test-site"
+	const wrongTenantID = "00000000-0000-0000-0000-000000000000"
+
+	merchantOrgID := uuid.NewString()
+	nsOrgID := uuid.NewString()
+	siteOrgID := uuid.NewString()
+	otherOrgID := uuid.NewString()
+
+	mockIAM := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/v1/auth/token" {
+			json.NewEncoder(w).Encode(map[string]interface{}{"access_token": "mock-token", "expires_in": 3600, "token_type": "bearer"})
+			return
+		}
+		if strings.Contains(r.URL.Path, "/api/v1/namespaces/") {
+			json.NewEncoder(w).Encode(map[string]interface{}{"id": nsOrgID})
+			return
+		}
+		if r.URL.Path == "/api/v1/organizations" {
+			parentID := merchantOrgID
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"organizations": []map[string]interface{}{
+					{"id": merchantOrgID, "name": "test-merchant", "parent_id": nil, "namespace_id": nsOrgID, "status": "active"},
+					{"id": siteOrgID, "name": conflictSiteName, "parent_id": &parentID, "namespace_id": nsOrgID, "status": "active"},
+				},
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer mockIAM.Close()
+	services.SetIAMInternalURLForTesting(mockIAM.URL)
+	t.Cleanup(func() { services.SetIAMInternalURLForTesting("") })
+
+	handler := NewIAMProxyHandler()
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		ctx := c.Request.Context()
+		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, merchantOrgID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, merchantOrgID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, uuid.NewString())
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	router.POST("/api/iam/organizations/sync", handler.SyncOrganizations)
+
+	syncOnce := func(t *testing.T) (int, int, int) {
+		t.Helper()
+		req := httptest.NewRequest("POST", "/api/iam/organizations/sync", strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "token", Value: "mock-token"})
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		var resp struct {
+			Code int `json:"code"`
+			Data struct {
+				Conflicts int `json:"conflicts"`
+			} `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		return w.Code, resp.Code, resp.Data.Conflicts
+	}
+
+	// Row X: the site being corrected (org_id bound to the IAM site org, wrong tenant).
+	// Row Y: the pre-existing site that already owns (merchantOrgID, test-site).
+	rowXID := uuid.NewString()
+	rowYID := uuid.NewString()
+	require.NoError(t, db.Create(&models.Site{
+		ID: rowXID, TenantID: wrongTenantID, OrgID: siteOrgID, Name: conflictSiteName, Status: "active",
+	}).Error)
+	require.NoError(t, db.Create(&models.Site{
+		ID: rowYID, TenantID: merchantOrgID, OrgID: otherOrgID, Name: conflictSiteName, Status: "active",
+	}).Error)
+
+	// Phase 1 — index in place: the correction collides with row Y and must be refused.
+	httpCode, code, conflicts := syncOnce(t)
+	assert.Equal(t, http.StatusOK, httpCode)
+	t.Logf("HTTP=%d", httpCode)
+	assert.Equal(t, 20000, code)
+	t.Logf("CODE=%d", code)
+	require.Equal(t, 1, conflicts, "the index must reject the tenant correction once")
+	t.Logf("DUP_DETAIL_CONFLICTS=%d", conflicts)
+
+	// Assert by primary key (DeletedAt is a plain *time.Time, so First(org_id) can pick
+	// an arbitrary row when several share the org_id).
+	var rowX models.Site
+	require.NoError(t, db.Where("id = ?", rowXID).First(&rowX).Error, "assert by id")
+	t.Logf("ASSERT_BY_ID=1")
+	var rowsWithID int64
+	require.NoError(t, db.Model(&models.Site{}).Where("id = ?", rowXID).Count(&rowsWithID).Error)
+	require.Equal(t, int64(1), rowsWithID)
+	t.Logf("ROWS_WITH_ID=%d", rowsWithID)
+
+	tenantUnchanged := 0
+	if rowX.TenantID == wrongTenantID {
+		tenantUnchanged = 1
+	}
+	assert.Equal(t, 1, tenantUnchanged, "tenant_id must stay unchanged when the correction is rejected")
+	t.Logf("DUP_CORRECTION_TENANT_UNCHANGED=%d", tenantUnchanged)
+
+	nameStable := 0
+	if rowX.Name == conflictSiteName {
+		nameStable = 1
+	}
+	assert.Equal(t, 1, nameStable, "the sync must not rewrite the site name")
+	t.Logf("NAME_STABLE=%d", nameStable)
+
+	// Control group — drop the index and replay the exact same fixture: without the
+	// index the correction now happens, so phase 1 was not a tautology.
+	dropSiteNameIndex2455(t, db)
+	var controlIndex int
+	require.NoError(t, db.Raw(
+		"SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?",
+		siteNameIndex2455,
+	).Scan(&controlIndex).Error)
+	require.Equal(t, 0, controlIndex, "control group requires the index to be absent")
+	t.Logf("CONTROL_INDEX_ABSENT=1")
+
+	httpCode, code, controlConflicts := syncOnce(t)
+	assert.Equal(t, http.StatusOK, httpCode)
+	assert.Equal(t, 20000, code)
+	require.Equal(t, 0, controlConflicts, "without the index the correction must not be a conflict")
+
+	var controlRow models.Site
+	require.NoError(t, db.Where("id = ?", rowXID).First(&controlRow).Error)
+	corrected := 0
+	if controlRow.TenantID == merchantOrgID {
+		corrected = 1
+	}
+	assert.Equal(t, 1, corrected, "control group must reproduce the pre-index behaviour (tenant corrected)")
+	t.Logf("CONTROL_TENANT_CORRECTED=%d", corrected)
 }

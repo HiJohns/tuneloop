@@ -1,0 +1,54 @@
+# build=1.0.c8352c7 # commit=c8352c7c37b05e98222dd7b1c441e8ce053c0b1c # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s137-p137-810b5f at_ms=1795935205394 wait_ms=70
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s137-p137-810b5f wait_ms=70
+[WARNING] No .env file found in common paths
+2026/11/29 06:53:58 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 06:53:59 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 06:53:59 [DB] Connected to database 'tuneloop_test_local'
+=== RUN   TestCreateSite_OrphanOrgCompensation_2649
+2026/11/29 06:53:59 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 06:53:59 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 06:53:59 [DB] Connected to database 'tuneloop_test_local'
+
+2026/11/29 06:54:00 [32m/tmp/opencode/tuneloop/wt-2649/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[626.548ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "gift_policies", "instrument_levels", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestCreateSite_OrphanOrgCompensation_2649/local_insert_conflict_compensates_the_created_IAM_org
+2026/11/29 06:54:00 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:40057, clientID=test-ns, namespace=test-ns
+2026/11/29 06:54:00 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/11/29 06:54:00 [IAMClient] Created organization with user token: org_id=7e207005-8670-4c8d-9912-9012d12e1929, admin_id=
+2026/11/29 06:54:00 [CreateSite] skip role template assignment: no admin (site=竞态补偿-18f50882 org=7e207005-8670-4c8d-9912-9012d12e1929)
+
+2026/11/29 06:54:00 [31;1m/tmp/opencode/tuneloop/wt-2649/backend/handlers/site.go:539 [35;1mERROR: duplicate key value violates unique constraint "uq_sites_tenant_name" (SQLSTATE 23505)
+[0m[33m[5.718ms] [34;1m[rows:0][0m INSERT INTO "sites" ("tenant_id","org_id","organization_code","parent_id","manager_id","name","address","type","latitude","longitude","phone","contact_name","postal_code","business_hours","status","manager_pending","deleted_at","created_at","updated_at") VALUES ('80ad937d-da0c-4507-a03d-d3589e7b961b','7e207005-8670-4c8d-9912-9012d12e1929','',NULL,NULL,'竞态补偿-18f50882','','',0,0,'','','','','active',false,NULL,'2026-11-29 06:54:00.297','2026-11-29 06:54:00.297') RETURNING "id"
+2026/11/29 06:54:00 [IAMClient] Deleted organization with user token: org_id=7e207005-8670-4c8d-9912-9012d12e1929
+2026/11/29 06:54:00 [CreateSite] compensated orphan org=7e207005-8670-4c8d-9912-9012d12e1929 after local create failure
+    site_org_compensation_2649_test.go:77: HTTP=409
+    site_org_compensation_2649_test.go:78: CODE=40900
+    site_org_compensation_2649_test.go:79: IAM_CREATE_CALLS=1
+    site_org_compensation_2649_test.go:80: ORG_DELETE_CALLS=1
+    site_org_compensation_2649_test.go:81: ORG_COUNT_UNCHANGED=1
+    site_org_compensation_2649_test.go:82: LOCAL_ROWS_ADDED=0
+=== RUN   TestCreateSite_OrphanOrgCompensation_2649/compensation_failure_is_logged_but_never_changes_the_response
+
+2026/11/29 06:54:00 [31;1m/tmp/opencode/tuneloop/wt-2649/backend/handlers/site.go:539 [35;1mERROR: duplicate key value violates unique constraint "uq_sites_tenant_name" (SQLSTATE 23505)
+[0m[33m[1.009ms] [34;1m[rows:0][0m INSERT INTO "sites" ("tenant_id","org_id","organization_code","parent_id","manager_id","name","address","type","latitude","longitude","phone","contact_name","postal_code","business_hours","status","manager_pending","deleted_at","created_at","updated_at") VALUES ('e3b2e154-d831-4933-9121-b81394697f90','f0502c70-4346-4b41-8740-10e26bec786a','',NULL,NULL,'竞态补偿负例-d411de39','','',0,0,'','','','','active',false,NULL,'2026-11-29 06:54:00.309','2026-11-29 06:54:00.309') RETURNING "id"
+    site_org_compensation_2649_test.go:128: NEG_HTTP=409
+    site_org_compensation_2649_test.go:129: NEG_CODE=40900
+    site_org_compensation_2649_test.go:130: NEG_COMP_ERR_LOGGED=1
+    site_org_compensation_2649_test.go:131: NEG_ORG_COUNT_UNCHANGED=0
+--- PASS: TestCreateSite_OrphanOrgCompensation_2649 (0.93s)
+    --- PASS: TestCreateSite_OrphanOrgCompensation_2649/local_insert_conflict_compensates_the_created_IAM_org (0.01s)
+    --- PASS: TestCreateSite_OrphanOrgCompensation_2649/compensation_failure_is_logged_but_never_changes_the_response (0.01s)
+PASS
+ok  	tuneloop-backend/handlers	1.864s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795935240540 hold_ms=35146
+HTTP=409
+CODE=40900
+IAM_CREATE_CALLS=1
+ORG_DELETE_CALLS=1
+ORG_COUNT_UNCHANGED=1
+LOCAL_ROWS_ADDED=0
+NEG_HTTP=409
+NEG_CODE=40900
+NEG_COMP_ERR_LOGGED=1
+NEG_ORG_COUNT_UNCHANGED=0
