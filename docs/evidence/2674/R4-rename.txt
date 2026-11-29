@@ -1,0 +1,9 @@
+# build=1.0.16e982ec7 # commit=16e982ec744a70a0dfabfcd5eba1ba04f2e18d24 # dirty=false
+== R4 改名：IAM 先写、本地后写、两处同串 ==
+HTTP=200
+IAM_PUT_CALLS=1
+RENAME_IAM_NAME=新 站
+RENAME_LOCAL_NAME=新 站
+NAMES_EQUAL=1
+TOKENS_OK=5
+R4_OK
