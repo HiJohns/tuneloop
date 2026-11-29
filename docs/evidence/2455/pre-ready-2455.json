@@ -1,16 +1,16 @@
 {
   "issue": 2455,
-  "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2455/tmp/pre-ready-2455.nceaxS/plan.md",
+  "overall": "FAIL",
+  "plan": "docs/evidence/2455/plan.md",
   "plan_sha256": "329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e",
-  "config_sha": "5f5a60e0e1e33c46fbb75545d5e884f6f12b1c0e",
+  "config_sha": "526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa",
   "provenance": {
     "build": "1.0.f66d3be",
     "commit": "f66d3beaf1856b885fc345b4aa5ff80b51187aa0",
     "dirty": false
   },
-  "summary": "/tmp/opencode/2455-summary.md",
-  "timestamp": "20261129-012613",
+  "summary": "/tmp/opencode/tuneloop/wt-2455/tmp/work-summary-2455.md",
+  "timestamp": "20261129-022102",
   "checks": [
     {
       "id": "P1",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "WARN",
-      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit mismatch: evidence=886b9ff6334e454baf9cabf1344dce83f9d1ec90 config_sha=5f5a60e0e1e33c46fbb75545d5e884f6f12b1c0e"
+      "detail": "tooling_commit mismatch: evidence=886b9ff6334e454baf9cabf1344dce83f9d1ec90 config_sha=526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa"
     },
     {
       "id": "P15",
@@ -63,19 +63,24 @@
       "detail": "plan snapshot and Accepted Plan comment match the gated plan"
     },
     {
+      "id": "P19",
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
+    },
+    {
       "id": "P5",
-      "status": "N/A",
-      "detail": "no go.mod/package.json and no --full-gate-cmd: full gate not applicable"
+      "status": "FAIL",
+      "detail": "working tree is dirty or has untracked files (only tmp/ and --allow-file are allowed):  docs/evidence/2455/evidence.json"
     },
     {
       "id": "P6",
-      "status": "WARN",
-      "detail": "no changed files supplied or staged; scope check has nothing to verify"
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
     },
     {
       "id": "P7",
-      "status": "N/A",
-      "detail": "no contract-affecting files changed"
+      "status": "PASS",
+      "detail": "contract three-way section present"
     },
     {
       "id": "P8",
@@ -95,7 +100,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2455; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2455"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2455; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2455"
     },
     {
       "id": "P13",

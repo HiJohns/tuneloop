@@ -420,6 +420,7 @@ _row_r10_body() { # <artifact> <services-db>
         --gate-lock-scope host \
         --allow-file "$EDIR/R10-gate.txt" \
         --allow-file "$EDIR/pre-ready-$ISSUE.json" \
+        --allow-file "$EDIR/evidence.json" \
         --report "$report" ) > "$log.gate" 2>&1 || true
   fi
 
