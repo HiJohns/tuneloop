@@ -58,3 +58,24 @@ goroutine 内取连接改为 nil-safe（panic 不被 Recovery 捕获 → 进程�
 - D13：证据脚本不跑 `go test ./...`。
 
 *Model: DeepSeek V4.1 Flash 1017*
+
+## 7. Pre-ready gate
+
+RESULT: PASS（pre-ready-check.sh exit 0，报告 docs/evidence/2683/pre-ready-2683.json）
+
+| 检查 | 结果 |
+|---|---|
+| P1 plan 四段 | PASS |
+| P2 矩阵 6/6 | PASS |
+| P3 证据路径持久化 | PASS |
+| P4 affected-cmd（定向 + middleware 套件） | PASS |
+| P6 变更文件均在计划内 | PASS |
+| P11 fix commit 祖先 + 隔离 worktree | PASS |
+| P12 Evidence Contract 6 行匹配 | PASS |
+| P13 fix + 证据已在 origin/issue-2683 | PASS |
+| P14 6 个 artifact provenance | PASS |
+| P17 计划快照与评论一致 | PASS |
+| P18 tooling_commit 一致 | PASS |
+| P19 claim-base 祖先 | PASS |
+| P5 | N/A（go.mod 在 backend/，仓库根无 go.mod；原因见 §3） |
+| P15/P16 | N/A（无 Batch Gate Reference / 无 UI 行） |
