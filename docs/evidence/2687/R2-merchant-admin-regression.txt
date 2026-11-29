@@ -1,0 +1,55 @@
+# build=1.0.7f447cbc8 # commit=7f447cbc831d0b467701650deb831793ad8881cb # dirty=false
+# plan_sha256=575d2cd2ba95656b3a5882a650e066a439eec23320e69ee28eb2f9ff78109baf
+BR_CASE=R1_STAFF_MERCHANT_ROOT got=site_member want=site_member ok=1
+BR_CASE=R1_WORKER_MERCHANT_ROOT got=site_member want=site_member ok=1
+BR_CASE=R2_OWNER_MERCHANT_ROOT got=merchant_admin want=merchant_admin ok=1
+BR_CASE=R2_ADMIN_MERCHANT_ROOT got=merchant_admin want=merchant_admin ok=1
+BR_CASE=R3_ADMIN_SITE got=site_admin want=site_admin ok=1
+BR_CASE=R4_STAFF_SITE got=site_member want=site_member ok=1
+BR_CASE=R4_WORKER_SITE got=site_member want=site_member ok=1
+BR_CASE=R5_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1
+BR_CASE=R5_FN_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1
+BR_CASE=R5_EMPTY_TENANT got=system_admin want=system_admin ok=1
+BR_CASE=R5_PLATFORM_STAFF got=platform_staff want=platform_staff ok=1
+BR_CASE=R5_USER got=customer want=customer ok=1
+BR_CASE=R5_EMPTY_ROLE got=customer want=customer ok=1
+--- PASS: TestGetBusinessRole_RoleMatrix_2681 (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R1_STAFF_MERCHANT_ROOT (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R1_WORKER_MERCHANT_ROOT (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R2_OWNER_MERCHANT_ROOT (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R2_ADMIN_MERCHANT_ROOT (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R3_ADMIN_SITE (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R4_STAFF_SITE (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R4_WORKER_SITE (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R5_NAMESPACE_ADMIN (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R5_FN_NAMESPACE_ADMIN (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R5_EMPTY_TENANT (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R5_PLATFORM_STAFF (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R5_USER (0.00s)
+    --- PASS: TestGetBusinessRole_RoleMatrix_2681/R5_EMPTY_ROLE (0.00s)
+BR2687_CASE=P_OWNER_ROOT got=merchant_admin want=merchant_admin ok=1
+BR2687_CASE=P_ADMIN_ROOT got=merchant_admin want=merchant_admin ok=1
+BR2687_CASE=REG_STAFF_ROOT got=site_member want=site_member ok=1
+BR2687_CASE=REG_WORKER_ROOT got=site_member want=site_member ok=1
+BR2687_CASE=REG_ADMIN_SITE got=site_admin want=site_admin ok=1
+BR2687_CASE=REG_STAFF_SITE got=site_member want=site_member ok=1
+BR2687_CASE=REG_OWNER_SITE got=site_member want=site_member ok=1
+BR2687_CASE=SYS_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1
+BR2687_CASE=SYS_FN_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1
+BR2687_CASE=SYS_EMPTY_TENANT got=system_admin want=system_admin ok=1
+BR2687_CASE=SYS_PLATFORM_STAFF got=platform_staff want=platform_staff ok=1
+BR2687_CASE=SYS_USER got=customer want=customer ok=1
+BR2687_CASE=SYS_EMPTY_ROLE got=customer want=customer ok=1
+MIDDLEWARE_TEST_EXIT=0
+P_OWNER_ROOT=merchant_admin
+P_ADMIN_ROOT=merchant_admin
+REG_STAFF_ROOT=site_member
+REG_WORKER_ROOT=site_member
+REG_ADMIN_SITE=site_admin
+REG_STAFF_SITE=site_member
+REG_OWNER_SITE=site_member
+MATRIX_FAIL=0
+MATRIX_EXIT=0
+LEGACY_2681_FAIL=0
+LEGACY_2681_CASES=13
+RESULT: PASS

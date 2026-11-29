@@ -1,0 +1,36 @@
+# build=1.0.7f447cbc8 # commit=7f447cbc831d0b467701650deb831793ad8881cb # dirty=false
+# plan_sha256=575d2cd2ba95656b3a5882a650e066a439eec23320e69ee28eb2f9ff78109baf
+# tmpdir=/home/coder/.cache/tuneloop-build-2687 gocache=/home/coder/.cache/go-build
+--- go build ./... ---
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1466577 at_ms=1795984958911 wait_ms=16170
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1466577 wait_ms=16170
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795985002820 hold_ms=43909
+BUILD_EXIT=0
+--- go vet ./middleware ---
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1468968 at_ms=1795985010611 wait_ms=6096
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1468968 wait_ms=6096
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795985013430 hold_ms=2819
+VET_EXIT=0
+--- go test ./... -run '^$'（全包编译冒烟）---
+ok  	tuneloop-backend/services	0.045s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.013s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.033s [no tests to run]
+?   	tuneloop-backend/testutil	[no test files]
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795985116551 hold_ms=102300
+COMPILE_SMOKE_EXIT=0
+--- go test ./middleware（全包）---
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1475015 at_ms=1795985203147 wait_ms=85001
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1475015 wait_ms=85001
+ok  	tuneloop-backend/middleware	0.160s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795985210333 hold_ms=7186
+MIDDLEWARE_TEST_EXIT=0
+--- go test ./handlers（邀请/绑定定向回归）---
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1481243 at_ms=1795985305725 wait_ms=93891
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1481243 wait_ms=93891
+ok  	tuneloop-backend/handlers	22.918s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795985338596 hold_ms=32871
+HANDLERS_TARGETED_EXIT=0
+RESULT: PASS

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 2687,
+  "build": "1.0.7f447cbc8",
+  "commit": "7f447cbc831d0b467701650deb831793ad8881cb",
+  "dirty": false,
+  "plan_sha256": "575d2cd2ba95656b3a5882a650e066a439eec23320e69ee28eb2f9ff78109baf",
+  "fix_commits": [
+    "7f447cbc831d0b467701650deb831793ad8881cb"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2687.sh r1",
+      "artifacts": [
+        "docs/evidence/2687/R1-merchant-root-negative.txt"
+      ],
+      "assert": "exit 0；grep N_MEMBER_ROOT=site_member、N_REPAIR_TECH_ROOT=site_member、N_MERCHANT_ADMIN_CODE_ROOT=site_member、N_TENANT_ADMIN_CODE_ROOT=site_member、N_UNKNOWN_ROOT=site_member、NON_ADMIN_ROLE_HITS=0",
+      "expected": "PASS",
+      "actual": "BR2687_CASE=N_MEMBER_ROOT got=merchant_admin want=site_member ok=0 BR2687_CASE=N_REPAIR_TECH_ROOT got=merchant_admin want=site_member ok=0 BR2687_CASE=N_MERCHANT_ADMIN_CODE_ROOT got=merchant_admin want=site_member ok=0 BR2687_CASE=N_TENANT_ADMIN_CODE_ROOT got=merchant_admin want=site_member ok=0 BR2687_CASE=N_UNKNOWN_ROOT got=merchant_admin want=site_member ok=0 NON_ADMIN_ROLE_HITS=5 NON_ADMIN_ROLE_CASES=5 RED_GO_TEST_EXIT=1 TREE_CLEAN_AFTER_RED=1 BR2687_CASE=N_MEMBER_ROOT got=site_member want=site_member ok=1 BR2687_CASE=N_REPAIR_TECH_ROOT got=site_member want=site_member ok=1 BR2687_CASE=N_MERCHANT_ADMIN_CODE_ROOT got=site_member want=site_member ok=1 BR2687_CASE=N_TENANT_ADMIN_CODE_ROOT got=site_member want=site_member ok=1 BR2687_CASE=N_UNKNOWN_ROOT got=site_member want=site_member ok=1 NON_ADMIN_ROLE_HITS=0 MIDDLEWARE_TEST_EXIT=0 N_MEMBER_ROOT=site_member N_REPAIR_TECH_ROOT=site_member N_MERCHANT_ADMIN_CODE_ROOT=site_member N_TENANT_ADMIN_CODE_ROOT=site_member N_UNKNOWN_ROOT=site_member RED_HITS_GT_0=1 RED_MEMBER_ADMIN=1 RED_PREFIX_ARTIFACT=1 (RESULT: PASS)",
+      "negative": "任一 N_*≠site_member 或 NON_ADMIN_ROLE_HITS>0 → FAIL",
+      "negative_result": "修前红样本（docs/evidence/2687/R1-red-prefix.txt，base 0c25836fc 的 iam.go）：5 个非管理员角色在商户根组织下全部 got=merchant_admin（NON_ADMIN_ROLE_HITS=5、RED_GO_TEST_EXIT=1），证明负例矩阵在修复前确实命中，断言非恒真；修复后同一矩阵 NON_ADMIN_ROLE_HITS=0。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "unit"
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2687.sh r2",
+      "artifacts": [
+        "docs/evidence/2687/R2-merchant-admin-regression.txt"
+      ],
+      "assert": "exit 0；grep P_OWNER_ROOT=merchant_admin、P_ADMIN_ROOT=merchant_admin、REG_STAFF_ROOT=site_member、REG_WORKER_ROOT=site_member、REG_ADMIN_SITE=site_admin、REG_STAFF_SITE=site_member、REG_OWNER_SITE=site_member、MATRIX_FAIL=0、LEGACY_2681_FAIL=0",
+      "expected": "PASS",
+      "actual": "BR_CASE=R1_STAFF_MERCHANT_ROOT got=site_member want=site_member ok=1 BR_CASE=R1_WORKER_MERCHANT_ROOT got=site_member want=site_member ok=1 BR_CASE=R2_OWNER_MERCHANT_ROOT got=merchant_admin want=merchant_admin ok=1 BR_CASE=R2_ADMIN_MERCHANT_ROOT got=merchant_admin want=merchant_admin ok=1 BR_CASE=R3_ADMIN_SITE got=site_admin want=site_admin ok=1 BR_CASE=R4_STAFF_SITE got=site_member want=site_member ok=1 BR_CASE=R4_WORKER_SITE got=site_member want=site_member ok=1 BR_CASE=R5_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1 BR_CASE=R5_FN_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1 BR_CASE=R5_EMPTY_TENANT got=system_admin want=system_admin ok=1 BR_CASE=R5_PLATFORM_STAFF got=platform_staff want=platform_staff ok=1 BR_CASE=R5_USER got=customer want=customer ok=1 BR_CASE=R5_EMPTY_ROLE got=customer want=customer ok=1 BR2687_CASE=P_OWNER_ROOT got=merchant_admin want=merchant_admin ok=1 BR2687_CASE=P_ADMIN_ROOT got=merchant_admin want=merchant_admin ok=1 BR2687_CASE=REG_STAFF_ROOT got=site_member want=site_member ok=1 BR2687_CASE=REG_WORKER_ROOT got=site_member want=site_member ok=1 BR2687_CASE=REG_ADMIN_SITE got=site_admin want=site_admin ok=1 BR2687_CASE=REG_STAFF_SITE got=site_member want=site_member ok=1 BR2687_CASE=REG_OWNER_SITE got=site_member want=site_member ok=1 BR2687_CASE=SYS_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1 BR2687_CASE=SYS_FN_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1 BR2687_CASE=SYS_EMPTY_TENANT got=system_admin want=system_admin ok=1 BR2687_CASE=SYS_PLATFORM_STAFF got=platform_staff want=platform_staff ok=1 BR2687_CASE=SYS_USER got=customer want=customer ok=1 BR2687_CASE=SYS_EMPTY_ROLE got=customer want=customer ok=1 MIDDLEWARE_TEST_EXIT=0 P_OWNER_ROOT=merchant_admin P_ADMIN_ROOT=merchant_admin REG_STAFF_ROOT=site_member REG_WORKER_ROOT=site_member REG_ADMIN_SITE=site_admin REG_STAFF_SITE=site_member REG_OWNER_SITE=site_member MATRIX_FAIL=0 MATRIX_EXIT=0 LEGACY_2681_FAIL=0 LEGACY_2681_CASES=13 (RESULT: PASS)",
+      "negative": "任一 token 与期望不符，或 #2681 矩阵出现 ok=0 → FAIL",
+      "negative_result": "矩阵无 FAIL 行（MATRIX_FAIL=0），#2681 既有 13 例矩阵 LEGACY_2681_FAIL=0；OWNER/ADMIN 白名单与 site 维度语义均未改变。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "regression"
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2687.sh r3",
+      "artifacts": [
+        "docs/evidence/2687/R3-bind-role-normalization.txt"
+      ],
+      "assert": "exit 0；grep BIND_member=STAFF、BIND_merchant_member=STAFF、BIND_merchant_staff=STAFF、BIND_repair_technician=repair_technician、BIND_merchant_admin=OWNER、BIND_site_admin=ADMIN、BIND_user=STAFF、BIND_NON_WHITELIST=0",
+      "expected": "PASS",
+      "actual": "BIND_CASE=member bind=STAFF in_whitelist=1 want=STAFF ok=1 BIND_CASE=merchant_member bind=STAFF in_whitelist=1 want=STAFF ok=1 BIND_CASE=merchant_staff bind=STAFF in_whitelist=1 want=STAFF ok=1 BIND_CASE=repair_technician bind=repair_technician in_whitelist=1 want=repair_technician ok=1 BIND_CASE=merchant_admin bind=OWNER in_whitelist=1 want=OWNER ok=1 BIND_CASE=site_admin bind=ADMIN in_whitelist=1 want=ADMIN ok=1 BIND_CASE=user bind=STAFF in_whitelist=1 want=STAFF ok=1 BIND_TOTAL=7 BIND_NON_WHITELIST=0 HANDLERS_TEST_EXIT=0 BIND_member=STAFF BIND_merchant_member=STAFF BIND_merchant_staff=STAFF BIND_repair_technician=repair_technician BIND_merchant_admin=OWNER BIND_site_admin=ADMIN BIND_user=STAFF (RESULT: PASS)",
+      "negative": "任一 bind role 不属 {OWNER, ADMIN, STAFF, repair_technician}（含 member/user/merchant_admin）→ FAIL",
+      "negative_result": "fake IAM 捕获的 7 次 bind payload 全部落在白名单，BIND_NON_WHITELIST=0；任一 bind 出现 member/user/merchant_admin 即 FAIL（未出现）。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "integration"
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2687.sh r4",
+      "artifacts": [
+        "docs/evidence/2687/R4-build-test.txt"
+      ],
+      "assert": "exit 0；grep BUILD_EXIT=0、VET_EXIT=0、COMPILE_SMOKE_EXIT=0、MIDDLEWARE_TEST_EXIT=0、HANDLERS_TARGETED_EXIT=0",
+      "expected": "PASS",
+      "actual": "BUILD_EXIT=0 VET_EXIT=0 COMPILE_SMOKE_EXIT=0 MIDDLEWARE_TEST_EXIT=0 HANDLERS_TARGETED_EXIT=0 (RESULT: PASS)",
+      "negative": "任一 ≠0 → FAIL",
+      "negative_result": "BUILD_EXIT/VET_EXIT/COMPILE_SMOKE_EXIT/MIDDLEWARE_TEST_EXIT/HANDLERS_TARGETED_EXIT 全为 0；邀请/绑定 22 个既有用例无回归。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "build"
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2687.sh r5",
+      "artifacts": [
+        "docs/evidence/2687/R5-relation-role-inventory.txt"
+      ],
+      "assert": "exit 0；grep PROVENANCE_OK=1、QUERY_PRESENT=1、ADMIN_ROLES=OWNER,ADMIN、ADMIN_RELATIONS_CONSISTENT=1、NO_ADMIN_IN_AFFECTED=1、AFFECTED_RELATIONS_GT_0=1、MATRIX_CONSISTENT=1",
+      "expected": "PASS",
+      "actual": "DECLARED_ADMIN_ROLES=OWNER,ADMIN PROVENANCE_OK=1 QUERY_PRESENT=1 ADMIN_ROLES=OWNER,ADMIN ADMIN_RELATIONS_CONSISTENT=1 NO_ADMIN_IN_AFFECTED=1 AFFECTED_RELATIONS_GT_0=1 MATRIX_CONSISTENT=1 ALREADY_MEMBER_ROLES=STAFF,WORKER AFFECTED_RELATIONS=67 AFFECTED_ROLES=member,repair_technician (RESULT: PASS)",
+      "negative": "fixture 缺 provenance/SQL、merchant_root_relations>relations、NO_ADMIN_IN_AFFECTED 非 1（即受影响集合混入 OWNER/ADMIN）→ FAIL",
+      "negative_result": "受影响集合与管理员白名单互斥（NO_ADMIN_IN_AFFECTED=1），merchant_root 行数 80 ≤ 全库 91，派生 admin_relations=6 与 fixture 声明一致。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "data"
+    }
+  ]
+}
