@@ -30,6 +30,10 @@ import (
 	"tuneloop-backend/testutil"
 )
 
+// transitNameUserToken2674 是请求侧注入的调用者令牌，fake 可据此只对该令牌返回
+// 指定状态码（#2677 R10：用户令牌 403 → 服务凭据 200 的降级分支）。
+const transitNameUserToken2674 = "test-user-token"
+
 // renameCall2674 记录一次 IAM 组织改名（`PUT /api/v1/organizations/{id}`）。
 type renameCall2674 struct {
 	Org  string
@@ -49,6 +53,10 @@ type transitNameIAM2674 struct {
 	primaryID string
 	// renameMode: "ok" | "conflict" | "forbidden"
 	renameMode string
+	// userTokenStatus: 非 0 时，仅对调用者令牌（Authorization 含 transitNameUserToken2674）
+	// 返回该状态码；服务凭据（`/api/v1/auth/token` 换来的 token）仍走 renameMode。
+	// 0 = 不区分令牌（既有 R1–R6 行为不变）。
+	userTokenStatus int
 }
 
 func (f *transitNameIAM2674) handler() http.Handler {
@@ -84,7 +92,14 @@ func (f *transitNameIAM2674) handler() http.Handler {
 				Org: parts[0], Name: name, User: r.Header.Get("Authorization"),
 			})
 			mode := f.renameMode
+			userStatus := f.userTokenStatus
 			f.mu.Unlock()
+			// #2677：只对调用者令牌注入失败，服务凭据继续成功（降级重试分支）。
+			if userStatus != 0 && strings.Contains(r.Header.Get("Authorization"), transitNameUserToken2674) {
+				w.WriteHeader(userStatus)
+				_, _ = w.Write([]byte(`{"code":40300,"message":"permission denied"}`))
+				return
+			}
 			switch mode {
 			case "conflict":
 				w.WriteHeader(http.StatusConflict)
@@ -159,12 +174,19 @@ func installTransitNameIAM2674(t *testing.T, rec *transitNameIAM2674) *httptest.
 }
 
 // transitNameRouter2674 用请求头注入 actor（tenant 可空），并挂上本单两个入口。
-func transitNameRouter2674() *gin.Engine {
+// 既有 4 处调用点签名/行为不变（等价委托 sysperm=0，#2677 D7 零翻转）。
+func transitNameRouter2674() *gin.Engine { return transitNameRouterPerm2674(0) }
+
+// transitNameRouterPerm2674 是 router 的唯一实现：sysPerm 注入 actor 的系统权限位图，
+// 用于「用户令牌 403 但持 organization_update 位 → 服务凭据重试」分支（#2677 R10）。
+func transitNameRouterPerm2674(sysPerm int64) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		tid := c.GetHeader("X-Test-Tenant")
-		actor := testutil.TestActor{TenantID: tid, OrgID: tid, UserID: uuid.New().String(), Role: "admin"}
+		actor := testutil.TestActor{
+			TenantID: tid, OrgID: tid, UserID: uuid.New().String(), Role: "admin", SysPerm: sysPerm,
+		}
 		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
 		c.Next()
 	})
@@ -183,7 +205,7 @@ func doTransitNameJSON2674(t *testing.T, r *gin.Engine, method, path, tenantID s
 	}
 	req := httptest.NewRequest(method, path, bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer test-user-token")
+	req.Header.Set("Authorization", "Bearer "+transitNameUserToken2674)
 	if tenantID != "" {
 		req.Header.Set("X-Test-Tenant", tenantID)
 	}
