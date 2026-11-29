@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "issue": 2690,
+  "build": "1.0.ca2832a3c",
+  "commit": "ca2832a3cd25357cd509f0976b40a1ab9c185fde",
+  "dirty": false,
+  "plan_sha256": "ad8cf9f66a3458c948c4fcfb490fbc8adaf06230e66cbe80b357005f0a86d2d3",
+  "tooling_commit": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2690 (branch issue-2690, base origin/develop 04281d3ee); services 测试用 fake IAM（httptest，无外部依赖）；handlers 测试走一次性 PostgreSQL 127.0.0.1:15433（POSTGRES_USER=tuneloop_user，TMPDIR 指向 home 侧缓存目录以避开 /tmp tmpfs 容量）；重命令经 scripts/heavy-run.sh 取 host 锁",
+  "gate": {
+    "plan_sha256": "ad8cf9f66a3458c948c4fcfb490fbc8adaf06230e66cbe80b357005f0a86d2d3"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2690.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2690/R1-normalize-table.txt"
+      ],
+      "assert": "exit 0；grep NORMALIZE_FAIL=0、NORMALIZE_OWNER=OWNER、NORMALIZE_lower_owner=OWNER、NORMALIZE_ADMIN=ADMIN、NORMALIZE_STAFF_TRIMMED=STAFF、NORMALIZE_REPAIR_UPPER=repair_technician、NORMALIZE_MERCHANT_ADMIN_CODE=STAFF、NORMALIZE_EMPTY=STAFF",
+      "actual": "PASS：15 个字面量逐行 NORMALIZE_CASE=… ok=1，NORMALIZE_FAIL=0；命名 token 全部命中（OWNER→OWNER、owner→OWNER、ADMIN→ADMIN、\"  STAFF  \"→STAFF、REPAIR_TECHNICIAN→repair_technician、merchant_admin→STAFF、\"\"→STAFF）",
+      "expected": "PASS",
+      "negative": "任一 NORMALIZE_* 与期望不符（尤其 NORMALIZE_MERCHANT_ADMIN_CODE=OWNER 或 NORMALIZE_lower_owner=STAFF）→ FAIL",
+      "negative_result": "未触发：业务码 merchant_admin 回落 STAFF（不升权），小写 owner 规范化为 OWNER；若归一函数按原值严格匹配（修复前），owner→STAFF 与 REPAIR_TECHNICIAN→STAFF 会让 ok=0、NORMALIZE_FAIL>0，r1 非 0 退出",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2690.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2690/R2-iam-entrypoints.txt"
+      ],
+      "assert": "exit 0；grep ENTRYPOINTS=4、PAYLOAD_ROWS=32、BIND_NON_WHITELIST=0、RAW_UNKNOWN_PAYLOAD=0",
+      "actual": "PASS：4 个写入口 × 8 输入 = 32 行 payload 全部 in_whitelist=1（member/user/site_member/merchant_admin/空值 → STAFF，owner→OWNER，ADMIN→ADMIN，repair_technician 保持）；ENTRYPOINTS=4、PAYLOAD_ROWS=32、BIND_NON_WHITELIST=0、RAW_UNKNOWN_PAYLOAD=0",
+      "expected": "PASS",
+      "negative": "任一 payload 不属 {OWNER, ADMIN, STAFF, repair_technician} → FAIL",
+      "negative_result": "未触发：0 行非白名单、0 行原样下发未知码。修复前同一 fixture 下 4 个入口会把 member/user/site_member/merchant_admin 原样写入 payload（BIND_NON_WHITELIST=20、RAW_UNKNOWN_PAYLOAD=20），r2 非 0 退出",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2690.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2690/R3-handler-reachability.txt"
+      ],
+      "assert": "exit 0；grep UPDATE_ROLE_HTTP=200、IAM_ROLE_PATH_HIT=1、IAM_ROLE_PAYLOAD=STAFF、LOCAL_SITE_MEMBER_ROLE=member",
+      "actual": "PASS：生产入口 PUT /api/sites/:id/members/:uid（body role=member，一次性 PG + fake IAM）返回 UPDATE_ROLE_HTTP=200，恰好一次 IAM PUT …/role（IAM_ROLE_PATH_HIT=1）且 payload role=STAFF，本地 site_members.role 仍为业务码 member（LOCAL_SITE_MEMBER_ROLE=member）",
+      "expected": "PASS",
+      "negative": "IAM payload 为 member（未归一）或本地角色被改写为 STAFF → FAIL",
+      "negative_result": "未触发：IAM payload 为 STAFF 且本地仍为 member。修复前 UpdateUserRoleInOrgWithToken 原样下发 toIAMRole(\"member\")=\"member\"，IAM_ROLE_PAYLOAD=member 会使 r3 非 0 退出；若归一时误把本地角色也改写，LOCAL_SITE_MEMBER_ROLE=STAFF 同样失败",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2690.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2690/R4-build-test.txt"
+      ],
+      "assert": "exit 0；grep BUILD_EXIT=0、VET_EXIT=0、SERVICES_TEST_EXIT=0、COMPILE_SMOKE_EXIT=0、HANDLERS_TARGETED_EXIT=0",
+      "actual": "PASS：在 fix commit 的干净树上（dirty=false）go build ./... =0、go vet ./services =0、go test ./services -run 2690 =0、go vet ./...（全包含测试文件类型检查）=0、go test ./handlers -run 2690 =0",
+      "expected": "PASS",
+      "negative": "任一 ≠0 → FAIL",
+      "negative_result": "未触发：五个退出码均为 0，且逐步记录（STEP_*_RC），任一步失败不会被前一步掩盖；首次尝试曾因 /tmp tmpfs 容量触发 linker EDQUOT，已把 TMPDIR/GOTMPDIR 指向 home 侧缓存目录后重跑",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2690.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2690/R5-write-path-invariant.txt"
+      ],
+      "assert": "exit 0；grep CLIENT_ROLE_WRITE_PATHS=4、HANDLER_RAW_ROLE_WRITE_PATHS=0、NORMALIZE_AT_ENTRYPOINTS=4",
+      "actual": "PASS：4 个「调用方给角色」写入口（BindUserToOrganization / BindUserToOrganizationWithToken / UpdateUserRoleInOrg / UpdateUserRoleInOrgWithToken）全部 normalize=1，handler 层裸写路径 = 0（CheckMembership/BindUserToOrg 用字面量 OWNER，Unbind* 不带 role，故不计入分母）",
+      "expected": "PASS",
+      "negative": "任一入口缺 NormalizeIAMRelationRole，或 handler 出现裸写路径 → FAIL",
+      "negative_result": "未触发：NORMALIZE_AT_ENTRYPOINTS=4（修复前=0）、HANDLER_RAW_ROLE_WRITE_PATHS=0；若新增 handler 自建 users/%s/role 写路径，该计数 >0 而 r5 非 0 退出",
+      "pass": true
+    }
+  ]
+}
