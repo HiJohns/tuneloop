@@ -221,9 +221,10 @@ type Notification struct {
 }
 
 // InstrumentPhotoSpec 乐器拍照要求规范表
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type InstrumentPhotoSpec struct {
 	ID                string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID          string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID          string    `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	CategoryID        string    `gorm:"type:uuid;index;not null" json:"category_id"`
 	PhotoRequirements string    `gorm:"type:jsonb;default:'[]'" json:"photo_requirements"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -498,9 +499,10 @@ const (
 	TicketStatusCompleted  = "COMPLETED"
 )
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type MaintenanceTicket struct {
 	ID                 string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID           string     `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID           string     `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID              string     `gorm:"type:uuid;index" json:"org_id"`
 	OrderID            string     `gorm:"type:uuid;not null" json:"order_id"`
 	InstrumentID       string     `gorm:"type:uuid;not null" json:"instrument_id"`
@@ -523,9 +525,10 @@ type MaintenanceTicket struct {
 	CompletedAt        *time.Time `gorm:"index" json:"completed_at,omitempty"`
 }
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type BrandConfig struct {
 	ID           uint      `gorm:"primaryKey" json:"id"`
-	TenantID     string    `gorm:"type:uuid;index" json:"tenant_id"`
+	TenantID     string    `gorm:"type:uuid;index;column:tenant_id_deprecated" json:"tenant_id"`
 	ClientID     string    `gorm:"type:varchar(100)uniqueIndexnot null" json:"client_id"`
 	PrimaryColor string    `gorm:"type:varchar(20);default:'#6366F1'" json:"primary_color"`
 	LogoURL      string    `gorm:"type:varchar(500)" json:"logo_url"`
@@ -535,9 +538,10 @@ type BrandConfig struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type OwnershipCertificate struct {
 	ID             string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID       string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID       string    `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID          string    `gorm:"type:uuid;index" json:"org_id"`
 	OrderID        string    `gorm:"type:uuiduniqueIndexnot null" json:"order_id"`
 	UserID         string    `gorm:"type:uuid;index" json:"user_id"`
@@ -556,18 +560,20 @@ type Technician struct {
 	Phone    string `gorm:"type:varchar(50)" json:"phone"`
 }
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type SiteImage struct {
 	ID        string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID  string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID  string    `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	SiteID    string    `gorm:"type:uuid;not null" json:"site_id"`
 	URL       string    `gorm:"type:varchar(500);not null" json:"url"`
 	SortOrder int       `gorm:"default:0" json:"sort_order"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type InventoryTransfer struct {
 	ID          string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID    string     `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID    string     `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID       string     `gorm:"type:uuid;index" json:"org_id"`
 	AssetID     string     `gorm:"type:uuid;index;not null" json:"asset_id"`
 	FromSiteID  string     `gorm:"type:uuid;not null" json:"from_site_id"`
@@ -851,9 +857,10 @@ type InstrumentProperty struct {
 }
 
 // MaintenanceWorker 维修师傅表
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type MaintenanceWorker struct {
 	ID        string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID  string     `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID  string     `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID     string     `gorm:"type:uuid;index" json:"org_id"`
 	SiteID    *string    `gorm:"type:uuid;index" json:"site_id"`
 	Name      string     `gorm:"type:varchar(100);not null" json:"name"`
@@ -866,9 +873,10 @@ type MaintenanceWorker struct {
 }
 
 // MaintenanceSession 维修会话表
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type MaintenanceSession struct {
 	ID                  string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID            string     `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID            string     `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID               string     `gorm:"type:uuid;index" json:"org_id"`
 	MaintenanceTicketID string     `gorm:"type:uuid;not null" json:"maintenance_ticket_id"`
 	WorkerID            *string    `gorm:"type:uuid;index" json:"worker_id"`
@@ -884,9 +892,10 @@ type MaintenanceSession struct {
 }
 
 // MaintenanceSessionRecord 维修记录表
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type MaintenanceSessionRecord struct {
 	ID         string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID   string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID   string    `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	SessionID  string    `gorm:"type:uuid;index;not null" json:"session_id"`
 	RecordType string    `gorm:"type:varchar(20)" json:"record_type"`
 	Content    string    `gorm:"type:text" json:"content"`
