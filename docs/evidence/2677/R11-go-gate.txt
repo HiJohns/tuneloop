@@ -1,0 +1,13 @@
+# build=1.0.6594e932b # commit=6594e932bedc552f0470affc5ca3245c3a08d100 # dirty=false
+== R11 构建 + gofmt + handlers 定向回归 ==
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s228-p228-f243c0 at_ms=1795969199427 wait_ms=924
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s228-p228-f243c0 wait_ms=924
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795969247262 hold_ms=47835
+GO_BUILD_OK=1
+GOFMT_DIFF=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s228-p228-f243c0 at_ms=1795969248418 wait_ms=684
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s228-p228-f243c0 wait_ms=684
+ok  	tuneloop-backend/handlers	30.807s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795969294665 hold_ms=46247
+GO_TEST_REGRESSION_OK=1
+R11_OK
