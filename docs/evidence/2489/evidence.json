@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "issue": 2489,
+  "build": "1.0.d7626281c",
+  "commit": "d7626281cf9022b55fe2b7a731aa96a1cd1d18f6",
+  "dirty": false,
+  "plan_sha256": "c9efd0970fa7b80cbc7d67aae34256a7b43e7fae3c00e18a015cfff7bc05e65d",
+  "gate": {
+    "plan_sha256": "c9efd0970fa7b80cbc7d67aae34256a7b43e7fae3c00e18a015cfff7bc05e65d"
+  },
+  "tooling_commit": "be61a790605b0b65759d0fd2be9b258bc6c41b49",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2489 (issue-2489, base origin/develop incl. #2480/#2563); frontend-pc static branch scan + page-level success invariant + npm run build + eslint + node transport assertions; no browser/real backend",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2489.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R1-inventory.txt"
+      ],
+      "assert": "exit 0；grep UNCLASSIFIED=0、READONLY=1",
+      "actual": "SCAN_ROWS=32、UNCLASSIFIED=0、KEEP_ROWS=6、BUSINESS_FALLBACK_ROWS=7、RESIDUAL_ROWS=0；READONLY=1、DB_WRITES=0、WINDOW_HEURISTIC=0（按 if/else/catch 分支块归类，无固定行窗口）；PAGE_KEEP_ROWS: PermissionManage=3 / MerchantPricingConfig=1 / TransitCenter=0 / MembershipLevelsPage=2 / MerchantManagement=0；MerchantManagement.jsx:115 与 :129 的 reason 现按真实契约写 delete conflict: 40400 not found / 40002 active sites or unfinished orders → list toast 30s (Rev.9 D9 exception)",
+      "expected": "PASS",
+      "negative": "未分类 → FAIL",
+      "negative_result": "修复前该两条 delete 分支被归为 keep:instant / catch-all（network / unknown / permission），未反映 40400/40002 真实契约；本轮改为 delete 专属 reason，并把「列表视图 30 秒 toast」写成例外决策（R6 用 LIST_TOAST_SECONDS=30 反向锁死）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2489.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R2-perm.txt"
+      ],
+      "assert": "exit 0；grep KEEP_ROWS=3、FALSE_CONVERT=0、PERSIST_ALERT_UNUSED=1",
+      "actual": "KEEP_ROWS=3、SHARED_USES=0（FALSE_CONVERT=0、PERSIST_ALERT_UNUSED=1）、LOCAL_ALERT_DUP=0、LOCAL_CODE_LIST=0；该页 8 个 message.error 行全部 tier=keep:instant（NON_KEEP_ROWS=0）",
+      "expected": "PASS",
+      "negative": "误把 keep 类转成常驻提示 → FAIL",
+      "negative_result": "修复前该页 40000/40300/50000 一律 message.error 且多数不读 code，无法区分可纠正冲突；若按旧计划误接 FormConflictAlert 则 FALSE_CONVERT=1（本轮 R2 断言直接 FAIL），故裁定 keep。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2489.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R3-pricing.txt"
+      ],
+      "assert": "exit 0；grep KEEP_ROWS=1、FALSE_CONVERT=0",
+      "actual": "KEEP_ROWS=1、SHARED_USES=0（FALSE_CONVERT=0、PERSIST_ALERT_UNUSED=1）、LOCAL_ALERT_DUP=0、LOCAL_CODE_LIST=0；KEEP_TIER_ROWS=7（7 个 toast 行全为 keep:instant）",
+      "expected": "PASS",
+      "negative": "误转常驻提示 → FAIL",
+      "negative_result": "修复前 40002（pricing template not found）走 3 秒 toast；若误转常驻提示，R3 的 FALSE_CONVERT=0 / PERSIST_ALERT_UNUSED=1 断言 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2489.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R4-transit.txt"
+      ],
+      "assert": "exit 0；grep PERSIST_ALERT=1、CODE_FIRST=1",
+      "actual": "PERSIST_ALERT=1、CODE_FIRST=1（UNGUARDED_SITES=0）、CLEAR_ON_EDIT=1（CLEAR_ON_EDIT_FORMS=2：中转网点 + 中转路由表单 onValuesChange 清空）、ERR_RESPONSE_USES=0",
+      "expected": "PASS",
+      "negative": "仍 toast → FAIL",
+      "negative_result": "修复前两个冲突表单都没有 onValuesChange → CLEAR_ON_EDIT=0（改完输入仍显示旧冲突）；现在字段编辑即清空。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2489.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R5-membership.txt"
+      ],
+      "assert": "exit 0；grep KEEP_ROWS=2、FRONTEND_ONLY_RULE=1",
+      "actual": "KEEP_ROWS=2、FRONTEND_ONLY_RULE=1（前端 Form rules/金额字段 6 处，backend membership_level.go 的 rubric 码 0 处）、FALSE_CONVERT=0 / PERSIST_ALERT_UNUSED=1",
+      "expected": "PASS",
+      "negative": "误转常驻提示 → FAIL",
+      "negative_result": "修复前会员等级保存/权益保存均 message.error(res.message)；门槛规则在前端校验、后端无 rubric 码，误转常驻提示会让 R5 的 FALSE_CONVERT=0 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2489.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R6-merchant.txt"
+      ],
+      "assert": "exit 0 且含 UNGUARDED_SUCCESS_PATHS=0 DELETE_NO_FALSE_SUCCESS=1 PERSIST_ALERT=1 LIST_TOAST_SECONDS=30",
+      "actual": "PERSIST_ALERT=1、CODE_FIRST=1（UNGUARDED_SITES=0）、THEME_2459=1（LOCAL_CODE_WHITELIST=0）、NO_FALSE_SUCCESS=1（handleSubmit guard=189 < success=198，1 个成功出口）、SETTLEMENT_NO_FALSE_SUCCESS=1（guard=157 < success=166）、SETTLEMENT_ERR_DIRECT=1、ERR_RESPONSE_USES=0、CLEAR_ON_EDIT=1；Rev.9 页面级不变量：SUCCESS_PATHS=15、UNGUARDED_SUCCESS_PATHS=0（5 文件全部 await api.* → message.success 路径均有 code 守卫，逐路径 PATH 行见 artifact）；DELETE_GUARD_LINE=114 < DELETE_SUCCESS_LINE=121、DELETE_SUCCESS_COUNT=1、DELETE_NO_FALSE_SUCCESS=1、DELETE_ERR_SITES=2 / DELETE_TOAST_SITES=2、LIST_TOAST_SECONDS=30",
+      "expected": "PASS（4 项 token）",
+      "negative": "无 guard 的 success 路径 / 列表删除误用常驻 → FAIL",
+      "negative_result": "红绿实证（Rev.9 R6 页面级不变量，同一 HANDLE_DELETE 路径）：红 = 修复前（HEAD 版 handleDelete 丢弃 api.delete 返回值）UNGUARDED_SUCCESS_PATHS=1、PATH pages/MerchantManagement.jsx:handleDelete guard_line=0 success_line=108、DELETE_NO_FALSE_SUCCESS=0、LIST_TOAST_SECONDS=0；绿 = 修复后（fix d7626281c）UNGUARDED_SUCCESS_PATHS=0、guard_line=114 < success_line=121、DELETE_NO_FALSE_SUCCESS=1、LIST_TOAST_SECONDS=30。既有负例（Round 9）：旧 saveSettlement guard=0 / err.response 计数 3 / onValuesChange 0 → 三项翻转。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2489.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R8-residual.txt"
+      ],
+      "assert": "exit 0；grep SHARED_REUSE=2、KEEP_PAGES_NO_ALERT=3、BUSINESS_TOAST_RESIDUAL=0",
+      "actual": "SHARED_REUSE=2（TransitCenter 16 处、MerchantManagement 14 处）、KEEP_PAGES_NO_ALERT=3、LOCAL_ALERT_DUP=0、LOCAL_CODE_LIST=0、BUSINESS_TOAST_RESIDUAL=0、UNCLASSIFIED=0",
+      "expected": "PASS",
+      "negative": "残留 ≥1 → FAIL",
+      "negative_result": "修复前 5 页各自 message.error、无共享件（SHARED_REUSE=0）；现在只有真实可纠正的 2 页消费共享件，3 个 keep 页不 import（避免死导入与误转）。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-2489.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R9-build-lint.txt"
+      ],
+      "assert": "exit 0；grep PC_BUILD=0、LINT_EXIT=0",
+      "actual": "PC_BUILD=0（cd frontend-pc && npm run build 成功）、LINT_EXIT=0（2 个改动文件 0 error / 2 warning）",
+      "expected": "PASS",
+      "negative": "任一非 0 → FAIL",
+      "negative_result": "构建/lint 任一非 0 时该行 FAIL；本轮 npm run build 与 eslint 均 exit 0。",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "bash scripts/verify-2489.sh r10",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R10-gate.txt"
+      ],
+      "assert": "exit 0；grep GATE_RESULT=PASS、PLAN_SOURCE=PASS、FULL_GATE_DIRECT_EXIT=0",
+      "actual": "GATE_RESULT=PASS、PLAN_SOURCE=PASS（四源 plan_sha256 一致）、FULL_GATE_DIRECT_EXIT=0（本单直跑全量 PC 构建）；GATE_P5=N/A 由 D6 承接（子任务全量归父批次 #2486）",
+      "expected": "PASS",
+      "negative": "FULL_GATE_DIRECT_EXIT!=0 → FAIL",
+      "negative_result": "修复前 R10 依赖 P5=PASS，而子任务 harness 恒判 P5=N/A（计划/harness 冲突）；现改为本单直跑全量构建并记录退出码，FULL_GATE_DIRECT_EXIT!=0 直接 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "bash scripts/verify-2489.sh r11",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2489/R11-transport.txt"
+      ],
+      "assert": "exit 0；含 API_ERROR_CODE=1、NO_SUCCESS_ON_409=1、TOAST_ON_500=1",
+      "actual": "API_ERROR_CODE=1（400+{code:40002} → ApiError.code=40002）、NO_SUCCESS_ON_409=1（409 返回对象 code=40900≠20000，不再假成功）、NO_SUCCESS_ON_404=1（404 返回对象 code=40400≠20000 → 分账 404 不再落到成功提示）、TOAST_ON_500=1（500 抛错且无 code → 页面 toast）、BROKEN_PAYLOAD_SAFE=1",
+      "expected": "PASS",
+      "negative": "400 无 code 或 409 进成功分支 → FAIL",
+      "negative_result": "修复前 api.js 对 HTTP 400 抛无 code 的普通 Error（#2563 之前），40002 分支不可达；现在 apiError.js 抛 ApiError 带 code，node 断言 400/409/500 三态通过。",
+      "pass": true
+    }
+  ]
+}

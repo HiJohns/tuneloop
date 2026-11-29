@@ -6,6 +6,12 @@ import api from '../services/api';
 import { formatBeijingDate } from '../utils/date';
 import MerchantMemberManagement from '../components/MerchantMemberManagement';
 import { userFacingErrorMessage } from '../services/apiError';
+import FormConflictAlert from '../components/FormConflictAlert';
+import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
+
+// #2489 Rev.9 D9：列表视图（删除这类无输入可改的动作）不做常驻提示，
+// 用停留 30 秒的 toast 呈现；表单/弹窗仍用 FormConflictAlert 常驻。
+const LIST_TOAST_SECONDS = 30;
 
 const MerchantManagement = () => {
   const navigate = useNavigate();
@@ -30,6 +36,10 @@ const MerchantManagement = () => {
   const [formMode, setFormMode] = useState('create'); // 'create' | 'edit'
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
+  // #2489（沿用 #2480 D8）：业务可纠正冲突用表单内持久提示，不用 3 秒 toast。
+  // 409 语义由后端（#2459 IAM 优先 + namespace 唯一）决定，本页只消费共享判定，不自写 code 白名单。
+  const [formConflict, setFormConflict] = useState('');
+  const [settlementConflict, setSettlementConflict] = useState('');
 
   useEffect(() => {
     fetchMerchants();
@@ -99,7 +109,16 @@ const MerchantManagement = () => {
 
   const handleDelete = async (merchantId) => {
     try {
-      await api.delete(`/merchants/${merchantId}`);
+      const resp = await api.delete(`/merchants/${merchantId}`);
+      // #2489 Rev.9：DELETE 的真实契约是 40400（商户不存在）/ 40002（还有网点或未完成订单）。
+      // 传输层（#2563）对 404/409 返回对象而不抛错 —— 不判 code 就会「假成功」。
+      if (resp && resp.code !== 20000) {
+        message.error(
+          isBusinessCorrectableConflict(resp) ? conflictText(resp, '删除商户失败') : (resp.message || '删除商户失败'),
+          LIST_TOAST_SECONDS,
+        );
+        return;
+      }
       message.success('商户删除成功');
       fetchMerchants();
       if (selectedMerchant?.id === merchantId) {
@@ -107,7 +126,11 @@ const MerchantManagement = () => {
         navigate('/merchants');
       }
     } catch (error) {
-      message.error(error.response?.data?.message || '删除商户失败');
+      // 400 族由传输层抛 ApiError（code/message 挂在 error 上，无 response 属性）。
+      message.error(
+        isBusinessCorrectableConflict(error) ? conflictText(error, '删除商户失败') : (error?.message || '删除商户失败'),
+        LIST_TOAST_SECONDS,
+      );
     }
   };
 
@@ -127,30 +150,65 @@ const MerchantManagement = () => {
 
   const saveSettlement = async () => {
     try {
+      setSettlementConflict('') // #2489 D8：提交开始即清空
       const values = await settlementForm.validateFields()
-      await api.put(`/admin/merchant/${settlementMerchant.id}/settlement`, values)
+      const resp = await api.put(`/admin/merchant/${settlementMerchant.id}/settlement`, values)
+      // #2489 Round 9：传输层（#2563）对 404/409 **返回对象**（不抛错），不判 code 会
+      // 直接落到下方 message.success —— 即「假成功」（404 merchant not found 可达）。
+      if (resp && resp.code !== 20000) {
+        if (isBusinessCorrectableConflict(resp)) {
+          setSettlementConflict(conflictText(resp, '保存失败，请调整后重试'))
+        } else {
+          message.error(resp.message || '保存失败')
+        }
+        return
+      }
+      setSettlementConflict('')
       message.success('分账配置保存成功')
     } catch (err) {
       if (err.errorFields) return // validation error
+      // #2489 Round 9：400/403/5xx 由传输层抛 ApiError，code/message/data 直接挂在
+      // 错误对象上（**不带** response 属性）；取 response.data 会让本分支恒为死代码。
+      if (isBusinessCorrectableConflict(err)) {
+        // #2489：分账比例/账号等业务冲突改为表单内持久提示。
+        setSettlementConflict(conflictText(err, '保存失败，请调整后重试'))
+        return
+      }
       message.error(userFacingErrorMessage(err, '保存失败'))
     }
   };
 
   const handleSubmit = async (values) => {
     setSaving(true);
+    setFormConflict(''); // #2489 D8：提交开始即清空陈旧冲突提示
     try {
-      if (formMode === 'edit' && editingMerchant) {
-        await api.put(`/merchants/${editingMerchant.id}`, values);
-        message.success('商户更新成功');
-      } else {
-        await api.post('/merchants', values);
-        message.success('商户创建成功');
+      // #2489 R6 CODE_FIRST：传输层（#2563 services/apiError.js）对 409 返回对象，
+      // 不判 code 会直接落到下方 message.success —— 即「假成功」。
+      const resp = formMode === 'edit' && editingMerchant
+        ? await api.put(`/merchants/${editingMerchant.id}`, values)
+        : await api.post('/merchants', values);
+      if (resp && resp.code !== 20000) {
+        if (isBusinessCorrectableConflict(resp)) {
+          // #2489：商户重名等 409 业务冲突改为表单内持久提示（语义以 #2459 为准）。
+          setFormConflict(conflictText(resp, '操作失败，请调整后重试'))
+        } else {
+          message.error(resp.message || '操作失败')
+        }
+        return;
       }
+      message.success(formMode === 'edit' && editingMerchant ? '商户更新成功' : '商户创建成功');
+      setFormConflict('');
       setViewMode('detail');
       fetchMerchants();
       navigate('/merchants');
     } catch (error) {
-      message.error(error.response?.data?.message || '操作失败');
+      // #2489 Round 9：400/403/5xx 为抛出的 ApiError（code/message/data 挂在 error 上，无 response）。
+      if (isBusinessCorrectableConflict(error)) {
+        // #2489：商户重名等 409 业务冲突改为表单内持久提示（语义以 #2459 为准）。
+        setFormConflict(conflictText(error, '操作失败，请调整后重试'))
+      } else {
+        message.error(error?.message || '操作失败')
+      }
     } finally {
       setSaving(false);
     }
@@ -266,7 +324,10 @@ const MerchantManagement = () => {
                 form={settlementForm}
                 layout="vertical"
                 onFinish={saveSettlement}
+                // #2489 D8（Round 9）：字段编辑即清空陈旧冲突提示（与提交开始/取消/成功共四处）。
+                onValuesChange={() => { if (settlementConflict) setSettlementConflict(''); }}
               >
+                <FormConflictAlert text={settlementConflict} testId="merchant-settlement-conflict" />
                 <Form.Item name="receiver_type" label="接收方类型" rules={[{ required: true, message: '请选择类型' }]}>
                   <Select>
                     <Select.Option value="merchant">商户号</Select.Option>
@@ -315,13 +376,21 @@ const MerchantManagement = () => {
         </Space>
       }
     >
-      <Form form={form} onFinish={handleSubmit} layout="vertical" style={{ maxWidth: 600 }}>
+      <Form
+        form={form}
+        onFinish={handleSubmit}
+        layout="vertical"
+        style={{ maxWidth: 600 }}
+        // #2489 D8（Round 9）：任一字段编辑即清空陈旧冲突提示（不再只靠 name 的 onChange）。
+        onValuesChange={() => { if (formConflict) setFormConflict(''); }}
+      >
+        <FormConflictAlert text={formConflict} testId="merchant-form-conflict" />
         <Form.Item
           name="name"
           label="商户名"
           rules={[{ required: true, message: '请输入商户名' }]}
         >
-          <Input placeholder="输入商户名称" />
+          <Input placeholder="输入商户名称" onChange={() => { if (formConflict) setFormConflict(''); }} />
         </Form.Item>
 
         <Form.Item name="phone" label="联系电话">
@@ -378,7 +447,7 @@ const MerchantManagement = () => {
           <Button type="primary" htmlType="submit" loading={saving}>
             {formMode === 'create' ? '创建商户' : '保存修改'}
           </Button>
-          <Button onClick={() => { setViewMode('detail'); if (editingMerchant) navigate('/merchants/' + editingMerchant.id); else navigate('/merchants'); }}>取消</Button>
+          <Button onClick={() => { setFormConflict(''); setViewMode('detail'); if (editingMerchant) navigate('/merchants/' + editingMerchant.id); else navigate('/merchants'); }}>取消</Button>
         </Space>
       </Form>
     </Card>

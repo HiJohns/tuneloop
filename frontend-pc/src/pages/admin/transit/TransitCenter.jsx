@@ -5,6 +5,8 @@ import { PlusOutlined } from '@ant-design/icons'
 import { api } from '../../../services/api'
 import SiteMemberManagement from '../../../components/SiteMemberManagement'
 import { userFacingErrorMessage } from '../../../services/apiError';
+import FormConflictAlert from '../../../components/FormConflictAlert'
+import { conflictText, isBusinessCorrectableConflict } from '../../../utils/formConflict'
 
 const { Text } = Typography
 
@@ -30,6 +32,10 @@ export default function TransitCenter() {
   const [routeModalOpen, setRouteModalOpen] = useState(false)
   const [routeForm] = Form.useForm()
 
+  // #2489（沿用 #2480 D8）：业务可纠正冲突用表单内持久提示，不用 3 秒 toast。
+  const [siteConflict, setSiteConflict] = useState('')
+  const [routeConflict, setRouteConflict] = useState('')
+
   const fetchAll = useCallback(async () => {
     setLoading(true)
     try {
@@ -54,18 +60,21 @@ export default function TransitCenter() {
 
   const openCreate = () => {
     setEditingSite(null)
+    setSiteConflict('') // #2489 D8：打开表单即清空陈旧冲突提示
     siteForm.resetFields()
     setSiteModalOpen(true)
   }
 
   const openEdit = (site) => {
     setEditingSite(site)
+    setSiteConflict('')
     siteForm.setFieldsValue(site)
     setSiteModalOpen(true)
   }
 
   const handleSiteSubmit = async () => {
     const values = await siteForm.validateFields()
+    setSiteConflict('') // #2489 D8：提交开始即清空陈旧冲突提示
     const isEdit = Boolean(editingSite)
     try {
       // #2674 D8：创建/编辑共用一条「先判响应码、再决定成功」的路径。
@@ -75,14 +84,24 @@ export default function TransitCenter() {
         ? await api.put(`/admin/transit-sites/${editingSite.id}`, values)
         : await api.post('/admin/transit-sites', values)
       if (r.code !== 20000) {
+        // #2489：业务可纠正冲突（409 / 40002）落表单内常驻提示，不用瞬时 toast。
+        if (isBusinessCorrectableConflict(r)) {
+          setSiteConflict(conflictText(r, isEdit ? '更新失败，请调整后重试' : '创建失败，请调整后重试'))
+          return
+        }
         message.error(r.message || (isEdit ? '更新失败' : '创建失败'))
         return
       }
       message.success(isEdit ? '已更新' : '中转网点已创建')
+      setSiteConflict('')
       setSiteModalOpen(false)
       fetchAll()
     } catch (e) {
       // 400/403/5xx 由传输层抛出（#2563 契约），异常文案唯一出口 = userFacingErrorMessage。
+      if (isBusinessCorrectableConflict(e)) {
+        setSiteConflict(conflictText(e, isEdit ? '更新失败，请调整后重试' : '创建失败，请调整后重试'))
+        return
+      }
       message.error(userFacingErrorMessage(e, isEdit ? '更新失败' : '创建失败'))
     }
   }
@@ -100,12 +119,16 @@ export default function TransitCenter() {
 
   const handleRouteCreate = async () => {
     const values = await routeForm.validateFields()
+    setRouteConflict('') // #2489 D8：提交开始即清空
     const r = await api.post('/transit-routes', values)
     if (r.code === 20000) {
       message.success('路由已创建')
+      setRouteConflict('')
       setRouteModalOpen(false)
       routeForm.resetFields()
       fetchAll()
+    } else if (isBusinessCorrectableConflict(r)) {
+      setRouteConflict(conflictText(r, '创建失败，请调整后重试'))
     } else {
       message.error(r.message || '创建失败')
     }
@@ -172,10 +195,12 @@ export default function TransitCenter() {
         title={editingSite ? '编辑中转网点' : '创建中转网点'}
         open={siteModalOpen}
         onOk={handleSiteSubmit}
-        onCancel={() => setSiteModalOpen(false)}
+        onCancel={() => { setSiteConflict(''); setSiteModalOpen(false) }}
         destroyOnClose
       >
-        <Form form={siteForm} layout="vertical">
+        <FormConflictAlert text={siteConflict} testId="transit-site-conflict" />
+        {/* #2489 D8（Round 9）：字段编辑即清空陈旧冲突提示。 */}
+        <Form form={siteForm} layout="vertical" onValuesChange={() => { if (siteConflict) setSiteConflict('') }}>
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>
             <Input placeholder="如 北京中转站" />
           </Form.Item>
@@ -215,10 +240,12 @@ export default function TransitCenter() {
         title="新增中转路由（受控网点 → 中转网点）"
         open={routeModalOpen}
         onOk={handleRouteCreate}
-        onCancel={() => setRouteModalOpen(false)}
+        onCancel={() => { setRouteConflict(''); setRouteModalOpen(false) }}
         destroyOnClose
       >
-        <Form form={routeForm} layout="vertical">
+        <FormConflictAlert text={routeConflict} testId="transit-route-conflict" />
+        {/* #2489 D8（Round 9）：字段编辑即清空陈旧冲突提示。 */}
+        <Form form={routeForm} layout="vertical" onValuesChange={() => { if (routeConflict) setRouteConflict('') }}>
           <Form.Item name="controlled_site_id" label="受控网点" rules={[{ required: true, message: '请选择受控网点' }]}>
             <Select placeholder="选择受控网点" options={controlledSites.map(s => ({ value: s.id, label: s.name }))} />
           </Form.Item>
