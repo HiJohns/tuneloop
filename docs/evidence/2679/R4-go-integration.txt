@@ -4,7 +4,7 @@ entry: POST /api/staff/users -> handlers.UserStaffHandler.CreateUser (backend/ha
 test : backend/handlers/create_technician_2679_test.go (one-off PG: testfixtures.SetupTestDB)
 commit: 5c472061e
 
---- go test (one-off postgres) ---
+--- handler package targeted test (one-off postgres) ---
 [DEBUG] Loaded .env from: ../.env
 2026/11/29 17:47:45 [DB] Configuration loaded: host=localhost port=5432 user=tuneloop_user dbname=tuneloop_test sslmode=disable
 [test-template] migrations replayed: files=411 up=223 statements=1800 create_table=14 create_index=0 index_guard=283 dml_guard=54 alter_table=1015 add_column=6 version=20261128002
