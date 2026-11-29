@@ -1,0 +1,134 @@
+# build=1.0.675470c # commit=675470c1947ee8ecde0c7000592e40a3123e4349 # dirty=false
+# tree=675470c1947ee8ecde0c7000592e40a3123e4349
+## REGISTRY（D8：8 个语句级 roles 写点，等值断言）
+SITE backend/handlers/iam_callback.go:300 form=map-assign idx=1 expr=derived.All source=derived(DeriveRoles) func=handleUserOrgBound registered=yes
+SITE backend/handlers/iam_proxy.go:1021 form=map-assign idx=1 expr=mirror.All source=mirror(DeriveRoles) func=SyncUsers registered=yes
+SITE backend/handlers/iam_proxy.go:982 form=struct-literal idx=1 expr=mirror.All source=mirror(DeriveRoles) func=SyncUsers registered=yes
+SITE backend/handlers/merchant.go:476 form=map-assign idx=1 expr=mirror.All source=mirror(DeriveRoles) func=CreateMerchant registered=yes
+SITE backend/handlers/merchant_member.go:262 form=struct-literal idx=1 expr=mirror.All source=mirror(DeriveRoles) func=AddMember registered=yes
+SITE backend/handlers/merchant_member.go:322 form=struct-literal idx=2 expr=mirror.All source=mirror(DeriveRoles) func=AddMember registered=yes
+SITE backend/handlers/user_staff.go:387 form=field-assign idx=1 expr=mirror.All source=mirror(DeriveRoles) func=CreateUser registered=yes
+SITE backend/handlers/user_staff.go:1429 form=map-assign idx=1 expr=mirror.All source=mirror(DeriveRoles) func=UpdateUser registered=yes
+## EXCLUDED（非 users.roles 写点，穷举留痕）
+EXCLUDED backend/handlers/account_merge.go:303 model=SiteMember reason=non-users field assignment
+EXCLUDED backend/handlers/account_merge.go:305 model=SiteMember reason=non-users role write
+EXCLUDED backend/handlers/account_merge.go:342 model=MerchantMember reason=non-users role write
+EXCLUDED backend/handlers/auth.go:874 model=unknown reason=non-users role write
+EXCLUDED backend/handlers/confirmation_session.go:567 model=SiteMember reason=non-users struct literal
+EXCLUDED backend/handlers/iam_proxy.go:399 model=unknown reason=non-users role write
+EXCLUDED backend/handlers/iam_proxy.go:1111 model=SiteMember reason=non-users role write
+EXCLUDED backend/handlers/iam_proxy.go:1115 model=SiteMember reason=non-users map assignment
+EXCLUDED backend/handlers/iam_proxy.go:1133 model=SiteMember reason=non-users struct literal
+EXCLUDED backend/handlers/merchant_member.go:569 model=MerchantMember reason=non-users column update
+EXCLUDED backend/handlers/merchant_member.go:922 model=MerchantMember reason=non-users column update
+EXCLUDED backend/handlers/personnel.go:370 model=unknown reason=non-users role write
+EXCLUDED backend/handlers/site.go:516 model=SiteMember reason=non-users struct literal
+EXCLUDED backend/handlers/site_member.go:269 model=SiteMember reason=non-users role write
+EXCLUDED backend/handlers/site_member_common.go:366 model=SiteMember reason=non-users struct literal
+EXCLUDED backend/handlers/staff_invite.go:358 model=SiteMember reason=non-users struct literal
+EXCLUDED backend/handlers/staff_invite.go:465 model=unknown reason=non-users role write
+EXCLUDED backend/handlers/transit_site_admin.go:394 model=SiteMember reason=non-users column update
+EXCLUDED backend/handlers/transit_site_admin.go:398 model=SiteMember reason=non-users role write
+EXCLUDED backend/handlers/user_management.go:302 model=unknown reason=non-users role write
+EXCLUDED backend/handlers/user_roles_jsonb.go:49 model=unknown reason=non-users map assignment
+EXCLUDED backend/handlers/user_staff.go:163 model=unknown reason=non-users role write
+EXCLUDED backend/handlers/user_staff.go:166 model=unknown reason=non-users role write
+EXCLUDED backend/handlers/user_staff.go:530 model=SiteMember reason=non-users struct literal
+EXCLUDED backend/handlers/user_staff.go:1057 model=SiteMember reason=non-users struct literal
+EXCLUDED backend/handlers/user_staff.go:1506 model=SiteMember reason=non-users role write
+EXCLUDED backend/handlers/user_staff.go:1512 model=MerchantMember reason=non-users column update
+EXCLUDED backend/handlers/user_staff.go:1525 model=unknown reason=non-users role write
+## ALLOWLIST（D1：建号初始化业务角色写点，reason=建号初始化 ref=#2626 D1/D7）
+ALLOWLIST backend/handlers/site_member_common.go:245 form=struct-literal role=site_member
+ALLOWLIST backend/handlers/site.go:437 form=struct-literal role=site_admin
+ALLOWLIST backend/handlers/site.go:456 form=struct-literal role=site_member
+## INIT_IAM_ROLE（IAM 级 role 原文初始化，D1 不计；#2626 术语口径）
+INIT_IAM_ROLE backend/handlers/account_merge.go:87 form=struct-literal role=USER
+INIT_IAM_ROLE backend/handlers/registration_helpers.go:124 form=struct-literal role=USER
+INIT_IAM_ROLE backend/handlers/iam_callback.go:142 form=struct-literal role=USER
+INIT_IAM_ROLE backend/handlers/auth.go:206 form=struct-literal role=USER
+INIT_IAM_ROLE backend/handlers/platform_staff.go:217 form=struct-literal role=STAFF
+INIT_IAM_ROLE backend/handlers/platform_staff.go:226 form=inline-map-literal role=STAFF
+INIT_IAM_ROLE backend/handlers/iam_callback.go:245 form=struct-literal role=USER
+INIT_IAM_ROLE backend/handlers/registration_session.go:249 form=struct-literal role=USER
+INIT_IAM_ROLE backend/handlers/auth.go:525 form=struct-literal role=USER
+INIT_IAM_ROLE backend/handlers/auth.go:671 form=struct-literal role=USER
+INIT_IAM_ROLE backend/handlers/auth.go:775 form=struct-literal role=USER
+## ROLE REGISTRY（D8：8 个 role 写点 = path+form+index 等值）
+ROLE_ASSIGN backend/handlers/account_merge.go:87 form=struct-literal target=lit@78 mirror=NO expr="USER" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/user_cache.go:117 form=inline-map-literal target=inline@115 mirror=NO expr=state.Role same_source=0 paired_with=None eligible=1 allow=-
+ROLE_ASSIGN backend/handlers/registration_helpers.go:124 form=struct-literal target=lit@115 mirror=NO expr="USER" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/iam_callback.go:142 form=struct-literal target=lit@141 mirror=NO expr="USER" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/auth.go:206 form=struct-literal target=lit@201 mirror=NO expr="USER" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/platform_staff.go:217 form=struct-literal target=lit@207 mirror=NO expr="STAFF" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/platform_staff.go:226 form=inline-map-literal target=inline@224 mirror=NO expr="STAFF" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/iam_callback.go:245 form=struct-literal target=lit@242 mirror=NO expr="USER" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/site_member_common.go:245 form=struct-literal target=lit@237 mirror=NO expr="site_member" same_source=0 paired_with=None eligible=0 allow=business
+ROLE_ASSIGN backend/handlers/registration_session.go:249 form=struct-literal target=lit@240 mirror=NO expr="USER" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/merchant_member.go:261 form=struct-literal target=lit@253 mirror=yes expr=mirror.Primary same_source=1 paired_with=262 eligible=1 allow=-
+ROLE_ASSIGN backend/handlers/iam_callback.go:298 form=map-assign target=updates mirror=yes expr=derived.Primary same_source=1 paired_with=300 eligible=1 allow=-
+ROLE_ASSIGN backend/handlers/merchant_member.go:321 form=struct-literal target=lit@313 mirror=yes expr=mirror.Primary same_source=1 paired_with=322 eligible=1 allow=-
+ROLE_ASSIGN backend/handlers/user_staff.go:386 form=field-assign target=user mirror=yes expr=mirror.Primary same_source=1 paired_with=387 eligible=1 allow=-
+ROLE_ASSIGN backend/handlers/site.go:437 form=struct-literal target=lit@431 mirror=NO expr="site_admin" same_source=0 paired_with=None eligible=0 allow=business
+ROLE_ASSIGN backend/handlers/site.go:456 form=struct-literal target=lit@448 mirror=NO expr="site_member" same_source=0 paired_with=None eligible=0 allow=business
+ROLE_ASSIGN backend/handlers/merchant.go:471 form=map-literal-key target=adminUpdates mirror=yes expr=mirror.Primary same_source=1 paired_with=476 eligible=1 allow=-
+ROLE_ASSIGN backend/handlers/auth.go:525 form=struct-literal target=lit@517 mirror=NO expr="USER" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/auth.go:671 form=struct-literal target=lit@668 mirror=NO expr="USER" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/auth.go:775 form=struct-literal target=lit@770 mirror=NO expr="USER" same_source=0 paired_with=None eligible=0 allow=iam
+ROLE_ASSIGN backend/handlers/iam_proxy.go:981 form=struct-literal target=lit@973 mirror=yes expr=mirror.Primary same_source=1 paired_with=982 eligible=1 allow=-
+ROLE_ASSIGN backend/handlers/iam_proxy.go:1013 form=map-assign target=updates mirror=yes expr=mirror.Primary same_source=1 paired_with=1021 eligible=1 allow=-
+ROLE_ASSIGN backend/handlers/user_staff.go:1427 form=map-assign target=updates mirror=yes expr=mirror.Primary same_source=1 paired_with=1429 eligible=1 allow=-
+## NO_MIRROR_REGISTRY（#2657 D3：登记集合 = REGISTRY_ROLE ∪ NO_MIRROR，no-mirror 逐条 reason）
+NO_MIRROR backend/handlers/user_cache.go form=inline-map-literal idx=1 applied=yes
+REGISTRY_CHECK ENUM=8 UNREGISTERED=0 STALE=0
+## UNRESOLVED_TARGET（#2653 D4：users 目标 Updates(<ident>)，同函数内非本地 map 构造且未登记 → 必须留痕并判红）
+UNRESOLVED_TARGET_SITES=19 LOCAL=19 CANDIDATES=0 REGISTERED=0
+## OPAQUE_MAP_REGISTRY（#2653 D4：不可解析来源逐条 reason）
+WRITE_SITES_ENUM=8
+WRITE_SITES_UNREGISTERED=0
+WRITE_SITES_STALE=0
+WRITE_INLINE_LITERAL=0
+ROLE_SITES_ENUM=9
+ROLE_SITES_UNREGISTERED=0
+ROLE_SITES_STALE=0
+ROLE_SITE_SAME_SOURCE=8
+ROLE_ASSIGN_WITHOUT_MIRROR=0
+DELTA_ONLY_REGISTERED=1
+UNRESOLVED_DERIVED=0
+ALLOWLIST_ENTRIES=3
+ALLOWLIST_UNLINKED=0
+INIT_IAM_ROLE_ENTRIES=11
+INIT_IAM_ROLE_UNLINKED=0
+LITERAL_ROLE_UNACCOUNTED=0
+COLUMN_UPDATE_EXCLUDED=4
+MAP_ANY_LITERAL=0
+UNRESOLVED_TARGET=0
+UNRESOLVED_REGISTRY_UNLINKED=0
+UNRESOLVED_REGISTRY_STALE=0
+NO_MIRROR_REGISTRY_EXEMPT=1
+NO_MIRROR_REGISTRY_UNLINKED=0
+NO_MIRROR_REGISTRY_STALE=0
+NO_MIRROR_REGISTRY_NO_REASON=0
+NO_MIRROR_REGISTRY_CONFLICT=0
+DELTA_ONLY_SITE=backend/handlers/iam_proxy.go delta_guard=1 registered=1
+DELTA_ONLY_EXEMPT=1
+R2_INJECT_injD_EXIT=1
+R2_INJECT_injD_ASSERT=WRITE_SITES_ENUM=8 ROLE_SITES_ENUM=10 ROLE_SITES_UNREGISTERED=1 ROLE_ASSIGN_WITHOUT_MIRROR=1
+R2_INJECT_injI_EXIT=1
+R2_INJECT_injI_ASSERT=WRITE_SITES_ENUM=9 ROLE_SITES_ENUM=9 ROLE_SITES_UNREGISTERED=0 ROLE_ASSIGN_WITHOUT_MIRROR=0
+R2_INJECT_injC_EXIT=1
+R2_INJECT_injC_ASSERT=WRITE_SITES_ENUM=8 ROLE_SITES_ENUM=10 ROLE_SITES_UNREGISTERED=1 ROLE_ASSIGN_WITHOUT_MIRROR=1
+R2_INJECT_injH_EXIT=1
+R2_INJECT_injH_ASSERT=WRITE_SITES_ENUM=8 ROLE_SITES_ENUM=10 ROLE_SITES_UNREGISTERED=1 ROLE_ASSIGN_WITHOUT_MIRROR=1
+R2_INJECT_injF1_EXIT=1
+R2_INJECT_injF1_ASSERT=WRITE_SITES_ENUM=8 ROLE_SITES_ENUM=10 ROLE_SITES_UNREGISTERED=1 ROLE_ASSIGN_WITHOUT_MIRROR=1
+R2_INJECT_injF1_ATTRIBUTION=ROLE_ASSIGN_WITHOUT_MIRROR=1
+R2_INJECT_injF2_EXIT=1
+R2_INJECT_injF2_ASSERT=WRITE_SITES_ENUM=8 ROLE_SITES_ENUM=10 ROLE_SITES_UNREGISTERED=1 ROLE_ASSIGN_WITHOUT_MIRROR=1
+R2_INJECT_injF2_ATTRIBUTION=ROLE_SITES_UNREGISTERED=1
+R2_INJECT_injF3_EXIT=1
+R2_INJECT_injF3_ASSERT=WRITE_SITES_ENUM=8 ROLE_SITES_ENUM=9 ROLE_SITES_UNREGISTERED=0 ROLE_ASSIGN_WITHOUT_MIRROR=0
+R2_INJECT_injF3_ATTRIBUTION=UNRESOLVED_TARGET=1
+R2_FORMS_COVERED=7
+R2_INJECT_RED_ALL=1
+R2_NEGATIVE_CONTROL_VAR=1
