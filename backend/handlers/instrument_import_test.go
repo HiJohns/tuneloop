@@ -147,17 +147,14 @@ func TestExportInstruments(t *testing.T) {
 		expectError bool
 	}{
 		{
-			name: "successful export with filters",
+			// #2579 D10：`name`/`brand`/`price` 已移除（不在白名单）→ 400 40002，且不得落任何行/文件
+			name: "export with removed fields is rejected",
 			setupDBMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{
-					"id", "tenant_id", "name", "brand", "level", "pricing", "stock_status",
-				}).AddRow("inst-1", "tenant-1", "Piano", "Yamaha", "entry", `{"daily_rate": 50}`, "available")
-				mock.ExpectQuery(`SELECT \* FROM "instruments"`).
-					WillReturnRows(rows)
+				// 未知字段在查库之前就被拒绝，故不设查询期望
 			},
 			queryParams: "?category=钢琴&status=available&fields=name,brand,price",
-			expectData:  true,
-			expectError: false,
+			expectData:  false,
+			expectError: true,
 		},
 		{
 			name: "export with no results",
@@ -173,17 +170,13 @@ func TestExportInstruments(t *testing.T) {
 			expectError: true,
 		},
 		{
-			name: "export with custom fields",
+			// #2579 D10：同上，`name`/`brand` 已移除 → 400 40002
+			name: "export with removed custom fields is rejected",
 			setupDBMock: func(mock sqlmock.Sqlmock) {
-				rows := sqlmock.NewRows([]string{
-					"id", "tenant_id", "name", "brand", "level", "pricing", "stock_status",
-				}).AddRow("inst-1", "tenant-1", "Piano", "Yamaha", "entry", `{"daily_rate": 50}`, "available")
-				mock.ExpectQuery(`SELECT \* FROM "instruments"`).
-					WillReturnRows(rows)
 			},
 			queryParams: "?fields=name,brand",
-			expectData:  true,
-			expectError: false,
+			expectData:  false,
+			expectError: true,
 		},
 	}
 

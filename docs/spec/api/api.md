@@ -2027,7 +2027,28 @@ curl -X POST http://localhost:5554/api/instruments/import \  -H "Authorization: 
 - `category_id`: 分类筛选，**服务端展开后代分类**（#2578，与 `GET /api/instruments?category_id=` 同一实现 `getDescendantCategoryIDs`）
 - `exclude_status`: 排除状态，逗号分隔，服务端按 `stock_status NOT IN (...)` 过滤（#2578，非管理级默认排除 `lost,archived,sold`）
 - `search_text`: 搜索文本，匹配name或brand (可选)
-- `fields`: 导出字段，逗号分隔 (可选，默认全部；有效值含 `sn`→「识别码」、`category_name`→「分类名称」)
+- `fields`: 导出字段，逗号分隔 (可选；默认 `sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status` = 全集 7 列，价格列按角色裁剪)。**有效值**（#2579）：
+  `sn`→「识别码」、`category_name`→「分类名称」、`level`→「级别」、`daily_rate`→「日租金」、
+  `deposit`→「押金」、`overdue_daily_fee`→「逾期租金」、`status`→「状态」（原始码）、
+  `description`→「描述」、`images`→「图片URL」
+
+> **注（#2579 字段取值口径）**：金额三列（`daily_rate` / `deposit` / `overdue_daily_fee`）取自
+> **分** → 展示为**元、2 位小数**（如 `100.00`）；无法解析（无定价、缺配置）→ `-`；
+> 显式 `0` → `0.00`。`level` 取 `instrument_levels.caption`（`level_id` 关联），未设置时回落受弃用
+> 字符串、仍为空则 `-`。金额口径与列表/详情/定价 v2 同为 `instrumentListPriceFields` 单一链，
+> 导出侧不得自行解析 `pricing` / `pricing_overrides`。
+>
+> **已移除字段（#2579）**：`brand`（品牌）、`model`（型号）、`monthly_rate`（月租金）、`stock`（库存数量）——
+> 模型字段已删除或定价链不产出，导出只会得到空列/恒 0 列，故不再接收。
+>
+> **未知 `fields` 值 → `400 / 40002`（#2579 D10）**：白名单 = 上述 9 个有数据源字段；出现任何未登记字段
+> （如已移除的 `brand`）时直接拒绝 —— `message` 形如 `invalid fields: brand`，并返回
+> `data.invalid_fields`（数组），**不会**返回 200 + 空列文件。
+>
+> **按角色裁剪（#2579 D9）**：导出字段 ⊆ 列表可见字段。无 `instrument:delete` 的账号（网点员工等）
+> 请求价格列（`daily_rate` / `deposit` / `overdue_daily_fee`）时，后端自动剔除这三列（不报错、不降级为 500）；
+> PC 字段选择器同样按该权限裁剪，避免「勾了却没有列」。`cus_perm = 0`（legacy JWT）与系统级角色沿用既有
+> `RequireCusPerm` 放行语义，不做收紧。
 
 > **注（#2578 可见性与过滤口径）**：导出与列表 `GET /api/instruments` 使用**同一套**过滤与可见性语义——
 > 可见性由 `applyInstrumentListScope` 注入（网点员工/维修师傅只看所属网点，其余按 `ApplyOrgScope`），
@@ -2036,7 +2057,11 @@ curl -X POST http://localhost:5554/api/instruments/import \  -H "Authorization: 
 
 **请求示例**:
 ```bash
-curl -X GET "http://localhost:5554/api/instruments/export?category=钢琴&status=available&fields=name,brand,price" \  -H "Authorization: Bearer <JWT_TOKEN>" \  --output instruments.xlsx
+curl -X GET "http://localhost:5554/api/instruments/export?category=钢琴&status=available&fields=sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status" \  -H "Authorization: Bearer <JWT_TOKEN>" \  --output instruments.xlsx
+```bash
+# 无 instrument:delete 的账号（网点员工）：请求 7 列，后端按 D9 剔除三个价格列，实际导出 4 列
+curl -X GET "http://localhost:5554/api/instruments/export?fields=sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status" \
+  -H "Authorization: Bearer <STAFF_JWT>" --output instruments.xlsx   # 实际列 = sn,category_name,level,status
 ```
 
 **成功响应**:
@@ -2062,19 +2087,7 @@ Content-Disposition: attachment; filename="instruments_1234567890.xlsx"
 }
 ```
 
-**可用导出字段**:
-- `name` - 乐器名称
-- `brand` - 品牌
-- `model` - 型号
-- `category_name` - 分类名称
-- `level` - 级别
-- `daily_rate` - 日租金
-- `monthly_rate` - 月租金
-- `deposit` - 押金
-- `stock` - 库存
-- `status` - 状态
-- `description` - 描述
-- `images` - 图片URL
+**可用导出字段（有效值 9 个）**：`sn`（识别码）、`category_name`（分类名称）、`level`（级别）、`daily_rate`（日租金）、`deposit`（押金）、`overdue_daily_fee`（逾期租金）、`status`（状态）、`description`（描述）、`images`（图片URL）。出现任何未登记字段（含已移除的 `brand`/`model`/`monthly_rate`/`stock`）→ `400 / 40002` + `data.invalid_fields`，不返回空列文件。
 
 ---
 

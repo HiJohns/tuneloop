@@ -1,0 +1,11 @@
+# build=1.0.6bfc3f059 # commit=6bfc3f0593c3f35c080ea3c2a34804a14c8e468e # dirty=false
+GENERATED_AT_HEAD=438bee6bd5db601e0d7fbb4e56a7974738e3d20e
+# 前端纯函数单测：全集 7 列 / 员工裁剪 4 列 / 管理员 7 列 / 缺省=裁剪
+ADMIN_FIELDS_COUNT=7
+PRICE_FIELDS=daily_rate,deposit,overdue_daily_fee
+STAFF_FIELDS_COUNT=4
+STOCK_EXPORT_FIELDS_COUNT=7
+TESTS_PASS=25
+TESTS_FAIL=0
+R9_TEST_EXIT=0
+R9_OK
