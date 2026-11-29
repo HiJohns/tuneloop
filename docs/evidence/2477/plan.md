@@ -1,4 +1,5 @@
-## Accepted Plan — #2477 网点名称归一化（v2，按 Owner 裁 B 收缩：不预检、不加本地唯一索引）
+## Accepted Plan — #2477 网点名称归一化（v3，按 Owner 裁 B 收缩：不预检、不加本地唯一索引）｜v3（Files 补 evidence.json；残余场景回链 beaconiam#517）
+> **v3 说明**：① `### Files` 补 `docs/evidence/2477/evidence.json`（P6 变更文件 ⊆ Files 的唯一阻塞项）；② 残余场景（`海淀 店` vs `海淀店` 仍可建视觉近似重名）按 option A **保持 v2 归一化口径**，另立 **beaconiam#517**（IAM 侧唯一性比较去全部空白，存储保留可读名），并在 D2 显式登记该边界不在本单消除。
 
 > **v2 说明**：v1 建立在本单早期「本地预检 + 本地唯一索引」的裁定上；Owner 2026-11-26 裁 **B**（重名唯一权威 = IAM `CreateOrganization`，本地不查缓存预检）后，R2 的 `IAM_CALLS=0`、R5 的 `findSiteBySimilarName` 预检、R7 的 `uq_sites_tenant_name` 迁移全部成为**越权实现**。v2 删除这三项，只保留「归一化」。
 
@@ -35,7 +36,7 @@
 | ID | 项 | 裁定 |
 |---|---|---|
 | D1 | 判重权威 | **IAM**（裁 B）；本地**不预检**、**不加**唯一索引 |
-| D2 | 归一化范围 | trim + 空白折叠（含全角空白/制表/换行）；**不做**大小写与全量 NFC |
+| D2 | 归一化范围 | trim + 空白折叠（含全角空白/制表/换行）；**不做**大小写与全量 NFC。**边界**：「有空格 vs 无空格」归一化后仍不同（`海淀 店` ≠ `海淀店`），该视觉近似场景由 **beaconiam#517** 在 IAM 唯一性比较侧消除，不在本单 |
 | D3 | 写库一致性 | 归一化后**同一字符串**写 IAM 与本地 `sites.name` |
 | D4 | 空名 | 归一化后为空 → `400/40002`，且**不调用 IAM** |
 | D5 | 存量 | 只读清单，不自动改存量名 |
@@ -88,6 +89,7 @@
   - `docs/evidence/2477/R4-update.txt`
   - `docs/evidence/2477/R5-similar.txt`
   - `docs/evidence/2477/R6-build.txt`
+- `docs/evidence/2477/evidence.json`
 
 ### Dependencies
 
