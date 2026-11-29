@@ -708,10 +708,12 @@ func (h *IAMProxyHandler) SyncOrganizations(c *gin.Context) {
 	operatorID := middleware.GetUserID(ctx)
 	userToken := services.ExtractUserToken(c)
 
-	// Check permissions: merchant admin (tid == oid) can sync
-	tid := middleware.GetTenantID(ctx)
-	oid := middleware.GetOrgID(ctx)
-	if tid != oid || tid == "" {
+	// #2686 D3：管理员凭据由权威业务角色判定（middleware.GetBusinessRole），
+	// 不得再用「租户 == 组织」的结构特征推断管理员——商户直属员工（IAM 关系
+	// 角色 STAFF/WORKER）的 users.org_id 就是商户根组织，该特征对他们恒成立，
+	// 于是本 handler 成了直属员工可触发的越权面（写 sites）。
+	// 路由层 RequireSysPerm(organization:create) 保持不变（权限位 + 业务角色双门控）。
+	if middleware.GetBusinessRole(ctx) != middleware.BusinessRoleMerchantAdmin {
 		c.JSON(http.StatusForbidden, gin.H{
 			"code":    40300,
 			"message": "insufficient permissions",

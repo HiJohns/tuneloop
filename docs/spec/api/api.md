@@ -685,7 +685,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **说明**: 手动触发从 IAM 同步组织列表到本地 sites 表
 
-**权限**: ADMIN, OWNER
+**权限**: `business_role = merchant_admin`（后端 `middleware.GetBusinessRole` 判定，经 `GET /api/users/me` 的 `business_role` 暴露）且持有 `sys_perm organization:create`；商户直属员工（IAM 关系角色 STAFF/WORKER）即使是商户根组织成员也会被拒绝（403/40300，#2686）。
 
 **请求 Body**: 无
 

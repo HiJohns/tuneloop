@@ -3876,7 +3876,9 @@ components/
 - 卡片右上新增两个入口（`isMerchantAdmin || businessRole === 'system_admin'` 时显示）：
   - **邀请管理**：带**待审批徽标**（`GET /api/admin/invites/pending-count`），点击进入 `/staff/invites`
   - **直属成员管理**：点击进入 `/staff/direct`
-- 入口的显示判断复用 `StaffManagement.jsx` 的 `isMerchantAdmin`（`user_info.tid === oid`）与 `user_business_role`。
+- 入口的显示判断：`isMerchantAdmin = (user_business_role === 'merchant_admin')`。其值来自
+  `GET /api/users/me` 的 `business_role`（后端 `middleware.GetBusinessRole` 权威判定，PC 端登录/刷新后写入
+  `localStorage.user_business_role`）；前端**不得**用租户/组织结构特征或 JWT 功能角色本地推导业务角色（#2686）。
 
 #### 3.28.2 邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）

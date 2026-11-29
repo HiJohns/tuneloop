@@ -16,6 +16,7 @@ import { ProtectedRoute, AuthGuard, getToken, storeToken } from './components/Pr
 import { api, initPermissionMapping, reportPCActivity } from './services/api'
 import { userFacingErrorMessage } from './services/apiError'
 import { startActivityTracking } from './utils/pcSession'
+import { businessRoleLabel, readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
 import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
@@ -261,16 +262,12 @@ function MainLayout() {
         const isOwner = !!(payload.is_owner || payload.isOwner)
         // beaconiam 功能角色 claim 名为 fn_roles（roles 为历史兼容）
         const roles = Array.isArray(payload.fn_roles) ? payload.fn_roles : (Array.isArray(payload.roles) ? payload.roles : [])
-        let businessRole = 'site_member'
-        if (!tid || !oid || roles.includes('namespace_admin')) {
-          businessRole = 'system_admin'
-        } else if (tid === oid) {
-          businessRole = 'merchant_admin'
-        } else if (role === 'admin' || role === 'owner' || role === 'manager') {
-          businessRole = 'site_admin'
-        } else {
-          businessRole = 'site_member'
-        }
+        // #2686 D1/D2：业务角色**不在前端推导**——「租户等于组织」这一结构特征
+        // 对商户直属员工同样成立，`namespace_admin` 功能角色也不等于商户管理员，
+        // 两者都是已废弃的本地镜像。
+        // 初始值只读缓存（缺省 site_member 最小权限），随后由 GET /users/me 的
+        // 权威 business_role 覆盖（见本 effect 末尾无条件拉取）。
+        const businessRole = readCachedBusinessRole()
         
         const { role: _payloadRole, roles: _payloadRoles, ...payloadWithoutRole } = payload
         setUserInfo({
@@ -291,15 +288,33 @@ function MainLayout() {
         localStorage.setItem('user_sys_perm', sysPerm.toString())
         localStorage.setItem('user_cus_perm', cusPerm.toString())
         localStorage.setItem('user_cus_perm_ext', cusPermExt || '')
-        localStorage.setItem('user_business_role', businessRole)
+        localStorage.setItem('user_business_role', writeCachedBusinessRole(businessRole))
         const permVersion = payload.perm_version || payload.permVersion || 0
         localStorage.setItem('perm_version', String(permVersion))
 
-        // If user name is missing, fetch from API
-        if (!name && !email && userId) {
+        // #2686 D2：无条件拉取权威业务角色（JWT 无 business_role claim）。以
+        // `GET /users/me` 的 data.business_role 覆盖 state 与缓存；请求失败或后端
+        // 未返回该字段时**保留缓存值**，绝不回退为本地 tid/oid 推断。
+        if (userId) {
           api.get('/users/me').then(resp => {
-            if (resp.code === 20000 && resp.data?.name) {
-              setUserInfo(prev => ({ ...prev, name: resp.data.name }))
+            if (resp.code !== 20000) return
+            const data = resp.data || {}
+            const rawRole = typeof data.business_role === 'string' ? data.business_role.trim() : ''
+            if (!rawRole) return
+            const authoritative = writeCachedBusinessRole(rawRole)
+            setUserInfo(prev => {
+              if (!prev) return prev
+              const next = { ...prev, businessRole: authoritative }
+              // 兼容既有行为：JWT 缺姓名/邮箱时用 /users/me 回填展示名。
+              if ((!prev.name || !prev.email) && data.name) next.name = data.name
+              return next
+            })
+            // 同步 user_info 缓存（部分页面只在初始化时读 user_info）。
+            try {
+              const cachedUserInfo = JSON.parse(localStorage.getItem('user_info') || '{}')
+              localStorage.setItem('user_info', JSON.stringify({ ...cachedUserInfo, businessRole: authoritative }))
+            } catch (e) {
+              // 缓存损坏不阻断 bootstrap
             }
           }).catch(() => {})
         }
@@ -684,10 +699,7 @@ function onMenuClick(e) {
                     {userInfo.name || userInfo.email}
                   </span>
                   <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-medium">
-                    {userInfo.businessRole === 'system_admin' ? '命名空间管理员' :
-                     userInfo.businessRole === 'merchant_admin' ? '管理员' :
-                     userInfo.businessRole === 'site_admin' ? '管理员' :
-                     userInfo.businessRole === 'repair_technician' ? '维修师傅' : '员工'}
+                    {businessRoleLabel(userInfo.businessRole)}
                   </span>
                 </div>
               ) : (

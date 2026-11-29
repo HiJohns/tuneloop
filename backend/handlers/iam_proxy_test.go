@@ -455,6 +455,10 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 			ctx := c.Request.Context()
 			ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, merchantOrgID)
 			ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, merchantOrgID)
+			// #2686 D5：补 IAM 关系角色前置（fixture，不是断言翻转）——
+			// 该用例验证的是同步行为；管理员门控现由 GetBusinessRole 判定，
+			// 缺 role 会退化为 customer 并被 403 拒掉。
+			ctx = context.WithValue(ctx, middleware.ContextKeyRole, "OWNER")
 			ctx = context.WithValue(ctx, middleware.ContextKeyUserID, uuid.New().String())
 			c.Request = c.Request.WithContext(ctx)
 			c.Next()
@@ -525,6 +529,8 @@ func TestSyncOrganizations_SiteTenantID(t *testing.T) {
 			ctx := c.Request.Context()
 			ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, merchantOrgID)
 			ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, merchantOrgID)
+			// #2686 D5：fixture 补 IAM 关系角色（验证的是 tenant 纠正行为，不是门控）。
+			ctx = context.WithValue(ctx, middleware.ContextKeyRole, "OWNER")
 			ctx = context.WithValue(ctx, middleware.ContextKeyUserID, uuid.New().String())
 			c.Request = c.Request.WithContext(ctx)
 			c.Next()
@@ -831,6 +837,8 @@ func TestSyncOrganizations_SiteNameConflict_2671(t *testing.T) {
 		ctx := c.Request.Context()
 		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, merchantOrgID)
 		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, merchantOrgID)
+		// #2686 D5：fixture 补 IAM 关系角色（验证的是唯一索引冲突行为，不是门控）。
+		ctx = context.WithValue(ctx, middleware.ContextKeyRole, "OWNER")
 		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, uuid.NewString())
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()

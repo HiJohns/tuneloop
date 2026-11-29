@@ -87,8 +87,8 @@ func (h *WarehouseHandler) ListOrders(c *gin.Context) {
 	if tenantID != "" {
 		query = query.Where("tenant_id = ?", tenantID)
 	}
-	// merchant_admin（tid == oid）不追加 org 过滤，看到所有网点订单
-	// site_admin/site_member（tid != oid）需要 org_id 隔离
+	// #2686 D4：措辞按权威业务角色（business_role）口径，判定行为不变
+	// （merchant_admin 不追加 org 过滤；site_admin/site_member 按 org_id 隔离）。
 	orgID := middleware.GetOrgID(ctx)
 	if orgID != "" && orgID != tenantID {
 		query = query.Where("org_id = ?", orgID)
