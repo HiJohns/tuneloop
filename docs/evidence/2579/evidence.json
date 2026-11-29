@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "issue": 2579,
-  "build": "1.0.6bfc3f0",
+  "build": "1.0.6bfc3f059",
   "commit": "6bfc3f0593c3f35c080ea3c2a34804a14c8e468e",
   "dirty": false,
   "plan_sha256": "eba9c5a266fb5e6b333bac7284631c70bfaf126049ebe4101fb7e2155d189880",
