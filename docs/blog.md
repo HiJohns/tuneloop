@@ -495,3 +495,7 @@
 - 2026-11-28: 批量处理完成，包含任务: Resolved Issues: #2626
 - 2026-11-28: 批量处理完成，包含任务: Resolved Issues: #2621 (identity self-queries bypass tenant scope; staff order list scoped to current org + fail-closed)
 - 2026-11-28: 批量处理完成，包含任务: Resolved Issues: #2612（PC 两族 124 处异常文案收口 userFacingErrorMessage；Ops Follow-up #2652）
+- 2026-11-28: 批量处理完成，包含任务: Resolved Issues: #2647
+- 2026-11-29: 批量处理完成，包含任务: Resolved Issues: (none)｜#2256 父任务验收 0/5 出口条件达成（#2643 仍 ready+needs-owner）→ strict holdon（deps #2642,#2643，restore: todo，#204 修复后不再空转）；无 todo/needMore/analysis 队列任务
+- 2026-11-29: 批量处理完成，包含任务: Resolved Issues: #2653
+- 2026-11-29: 批量处理完成，包含任务: Resolved Issues: #2657

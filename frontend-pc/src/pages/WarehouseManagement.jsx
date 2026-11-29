@@ -3,6 +3,8 @@ import { Table, Tag, Button, Card, Typography, Space, Modal, Descriptions, Steps
 import { TruckOutlined, CheckCircleOutlined, EyeOutlined, CameraOutlined, QrcodeOutlined, DownloadOutlined } from '@ant-design/icons';
 import { api, fetchBlob } from '../services/api';
 import { formatBeijingDateTimeShort } from '../utils/date';
+import { userFacingErrorMessage } from '../services/apiError';
+import { resolveErrorMessage } from '../services/errorMessages';
 import { resolveScanCandidates, SCAN_CANDIDATE_LIMIT } from '../utils/scanResolve';
 
 const { Title } = Typography;
@@ -38,7 +40,7 @@ export default function WarehouseManagement() {
       window.URL.revokeObjectURL(url);
       message.success('导出成功');
     } catch (error) {
-      message.error(error.message || '导出失败');
+      message.error(userFacingErrorMessage(error, '导出失败'));
     }
   };
 
@@ -111,10 +113,14 @@ export default function WarehouseManagement() {
         video: { facingMode: 'environment' }
       });
       streamRef.current = stream;
-      if (videoRef.current) videoRef.current.srcObject = stream;
-    } catch {
-      // 相机失败不得阻断录入与验收（D6）。
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        // #2634：只保留相机预览作为辅助；自动识别需另立评估（qr-scanner 依赖未引入）。
+      }
+    } catch (error) {
+      // 相机失败不得阻断录入与验收（D6）；文案走唯一解析出口，不直出异常对象。
       setScanCameraError('相机不可用（无权限或被占用），请手动输入');
+      message.error(userFacingErrorMessage(error, '相机访问失败'));
     }
   };
 
@@ -150,7 +156,7 @@ export default function WarehouseManagement() {
       setScanTotal(resolved.total);
       setScanSelectedId(resolved.list.length === 1 ? String(resolved.list[0].id) : '');
     } catch (error) {
-      // #2634：查询失败只给中文兜底——不把异常对象/ASCII 技术串弹给用户（api.md §1.3）。
+      // 查询失败只给中文可读文案：传输层 ApiError 透传中文化 message，ASCII 技术串回落兜底。
       setScanKind('none');
       setScanCandidates([]);
       setScanTotal(0);
@@ -177,7 +183,7 @@ export default function WarehouseManagement() {
       message.success("照片已上传");
       stream.getTracks().forEach(t => t.stop());
     } catch (error) {
-      message.error("拍照失败: " + error.message);
+      message.error(userFacingErrorMessage(error, '拍照失败'));
     }
   };
 
@@ -206,7 +212,7 @@ export default function WarehouseManagement() {
     } catch (error) {
       // #1793 T5: 非静默——展示后端错误（40002 核身拒绝 → resolveErrorMessage
       // 已翻译为「用户未完成实名核身…」）
-      message.error(error.message || '更新失败');
+      message.error(userFacingErrorMessage(error, '更新失败'));
     }
   };
 

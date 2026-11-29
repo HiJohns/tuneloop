@@ -1,0 +1,11 @@
+# build=1.0.12f7e2009 # commit=12f7e2009ba71485d96ab07cb03f86299661b116 # dirty=false
+# R6 go build ./... + List 同类扫描
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s44-p44-bd1999 at_ms=1795691733098 wait_ms=77
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s44-p44-bd1999 wait_ms=77
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795691743845 hold_ms=10747
+BUILD_RC=0
+LIST_TENANT_ONLY=0
+LIST_USES_SHARED_SCOPE=1
+ROLE_GATE_PARITY=1
+CURRENT_SITE_ID_IN_LIST=0
+R6_OK

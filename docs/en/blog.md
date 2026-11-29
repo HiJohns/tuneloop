@@ -474,3 +474,7 @@
 - 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2626
 - 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2621 (identity self-queries bypass tenant scope; staff order list scoped to current org + fail-closed)
 - 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2612（PC 两族 124 处异常文案收口 userFacingErrorMessage；Ops Follow-up #2652）
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2647
+- 2026-11-29: Batch processing completed, including tasks: Resolved Issues: (none)｜#2256 parent acceptance 0/5 exit criteria met (#2643 still ready+needs-owner) -> strict holdon (deps #2642,#2643, restore: todo; stable now that #204 is fixed); no todo/needMore/analysis work in queue
+- 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2653
+- 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2657

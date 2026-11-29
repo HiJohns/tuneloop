@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "issue": 2643,
+  "build": "1.0.245e4f517",
+  "commit": "245e4f51788510d951551a3e60036351b3d119d5",
+  "dirty": false,
+  "plan_sha256": "8863e4d145ff1d3f1d70c242e782c4e65e9bed2616b275346ac988a19471068e",
+  "environment": "repo-static + one-shot-postgres(127.0.0.1:15433, db=tuneloop_test_template, scratch schema dropped on exit)",
+  "tooling_commit": "ba3b5c40a6cace9715999be1f9521fbac4ce2d9b",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2643.sh r1 > docs/evidence/2643/R1-batch1-list.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2643/R1-batch1-list.txt"
+      ],
+      "assert": "exit 0 且含 RECOMPUTED_TABLES=12、INVENTORY_DOC_TABLES=12、SCRIPT_EXPECTED_TABLES=12、LIST_MATCH=1、BATCH1_RENAME=9、BATCH1_BACKUP=3、BATCH1_CLASS_METADATA=4、BATCH1_CLASS_REDUNDANT=5、ANCHOR_MIXED=0",
+      "actual": "三源集合逐表相等（12/12），class 3/4/5，§5 anchor 零混入 | RECOMPUTED_TABLES=12;INVENTORY_DOC_TABLES=12;SCRIPT_EXPECTED_TABLES=12;LIST_MATCH=1;BATCH1_RENAME=9;BATCH1_BACKUP=3;BATCH1_CLASS_METADATA=4;BATCH1_CLASS_REDUNDANT=5;ANCHOR_MIXED=0;FORBIDDEN_RAW_SQL_TABLES=0;ZERO_UUID_DEFAULT=4;R1_EXIT=0",
+      "expected": "九项 token 全为期望值",
+      "negative": "表数≠12；三源集合不一致；class 越界；§5 表混入 → FAIL",
+      "negative_result": "负例路径均由脚本断言（表数/三源/§5 混入/class/env/plumbing/DEFAULT 计数任一不符 → R1_EXIT=1，脚本 exit 1 且不写 PASS 证据）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2643.sh r2 > docs/evidence/2643/R2-migration-up.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2643/R2-migration-up.txt"
+      ],
+      "assert": "exit 0 且含 UP_RENAMED_TABLES=12、UP_DEPRECATED_COLUMNS=12、UP_OLD_COLUMNS=0、UP_IDEMPOTENT=1、UP_BAK_ROWS_PRESERVED=3、UP_DEFAULT_PRESERVED=4",
+      "actual": "12 表改名、旧列 0、幂等、3 张 bak_* 行数保留、4 张 zero-uuid DEFAULT 保留、12 表索引保留 | UP_RENAMED_TABLES=12;UP_DEPRECATED_COLUMNS=12;UP_OLD_COLUMNS=0;UP_IDEMPOTENT=1;UP_BAK_ROWS_PRESERVED=3;UP_DEFAULT_PRESERVED=4;UP_INDEX_PRESERVED_TABLES=12;R2_TEST_EXIT=0",
+      "expected": "六项全为期望值",
+      "negative": "残留旧列；幂等失败；DEFAULT 丢失；bak_* 行数变化 → FAIL",
+      "negative_result": "两列并存 → 迁移 RAISE EXCEPTION SCHEMA_DRIFT（TestTenantIDP4Batch1DriftFailsFast PASS）；残留旧列/DEFAULT 丢失/行数变化/二次 up 报错 → 断言失败",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2643.sh r3 > docs/evidence/2643/R3-migration-down.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2643/R3-migration-down.txt"
+      ],
+      "assert": "exit 0 且含 DOWN_RESTORED=12、DOWN_DEPRECATED_LEFT=0、DOWN_BAK_ROWS=3、REUP_OK=1",
+      "actual": "down 还原 12 列、改名列归零、bak_* 行数保留、再 up 成功 | DOWN_RESTORED=12;DOWN_DEPRECATED_LEFT=0;DOWN_BAK_ROWS=3;REUP_OK=1;R3_TEST_EXIT=0",
+      "expected": "四项全为期望值",
+      "negative": "down 不可逆；残留 deprecated 列；二次 up 失败 → FAIL",
+      "negative_result": "down 不可逆/残留改名列/行数变化/二次 up 失败 → 断言失败",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2643.sh r4 > docs/evidence/2643/R4-startup-validation.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2643/R4-startup-validation.txt"
+      ],
+      "assert": "exit 0 且含 MODEL_TAG_DEPRECATED=9、MODEL_TAG_OLD=0、EFFECTIVE_COLUMN_DEPRECATED=9、VALIDATE_MODELS_OK=9、ARTIFACT_ROWS=9、ARTIFACT_BAK_ROWS=0、VERIFY_ARTIFACTS_NEG=1",
+      "actual": "9 模型 tag/有效列一致、validateModelColumns 9/9、工件 9 行且 bak_* 0 行、负例报错 | MODEL_TAG_DEPRECATED=9;MODEL_TAG_OLD=0;EFFECTIVE_COLUMN_DEPRECATED=9;VALIDATE_MODELS_OK=9;ARTIFACT_ROWS=9;ARTIFACT_BAK_ROWS=0;VERIFY_ARTIFACTS_NEG=1;R4_TEST_EXIT=0",
+      "expected": "七项全为期望值",
+      "negative": "tag 仍旧；effective 列不匹配；工件缺行；登记 bak_*；负例未报错 → FAIL",
+      "negative_result": "把工件列名改成不存在的列 → verifyArtifacts 报错（VERIFY_ARTIFACTS_NEG=1）；tag/effective 列不符、工件缺行、登记 bak_* → 断言失败",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2643.sh r5 > docs/evidence/2643/R5-tenant-scope.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2643/R5-tenant-scope.txt"
+      ],
+      "assert": "exit 0 且含 SCOPE_HELPER_COLUMN=tenant_id_deprecated、SCOPE_GREEN_ROWS=1、SCOPE_FILTER_ROWS=1、SCOPE_OLD_LITERAL_ERR=42703、DB_GO_HARDCODED_COLUMN=0、ZERO_CALL_HELPERS=0",
+      "actual": "helper 列名 = tenant_id_deprecated、两租户各 1 行、旧字面量 42703、db.go 无硬编码、helper 0 调用 | SCOPE_HELPER_COLUMN=tenant_id_deprecated;SCOPE_GREEN_ROWS=1;SCOPE_FILTER_ROWS=1;SCOPE_OLD_LITERAL_ERR=42703;DB_GO_HARDCODED_COLUMN=0;ZERO_CALL_HELPERS=0;R5_TEST_EXIT=0",
+      "expected": "六项全为期望值",
+      "negative": "helper 返回旧列名；作用域失效；旧写法不报错；辅助函数残留 → FAIL",
+      "negative_result": "同一连接上硬编码旧列名 → SQLSTATE 42703（SCOPE_OLD_LITERAL_ERR=42703）；注入旧列名/作用域恒空或恒全/辅助函数残留 → 断言失败",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2643.sh r6 > docs/evidence/2643/R6-refscan-gate.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2643/R6-refscan-gate.txt"
+      ],
+      "assert": "exit 0 且含 TSV_GATE_REFS_ZERO=12、REQUIRE_ZERO_TABLES_OK=12、REQUIRE_ZERO_GATE_REFS=0、MIGRATION_TABLES=12、ADDED_QUOTED_TENANT_LITERAL=0",
+      "actual": "12 行基线零引用、逐表 --require-zero 12/12、迁移覆盖 12 表、新增活字面量 0 | TSV_GATE_REFS_ZERO=12;REQUIRE_ZERO_TABLES_OK=12;REQUIRE_ZERO_GATE_REFS=0;MIGRATION_TABLES=12;MIGRATION_TABLE_MATCH=1;ADDED_QUOTED_TENANT_LITERAL=0",
+      "expected": "五项全为期望值",
+      "negative": "引用非零；逐表门禁非 0；迁移漏表；新增活字面量 → FAIL",
+      "negative_result": "任一行 gate_refs≠0、某表 --require-zero 非 0、迁移漏表、新增活字面量 → 脚本 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2643.sh r7 > docs/evidence/2643/R7-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2643/R7-build.txt"
+      ],
+      "assert": "exit 0 且含 GO_BUILD_EXIT=0、TARGETED_TEST_EXIT=0、COMPILE_SWEEP_EXIT=0、DIFF_FILES_OUTSIDE_SCOPE=0",
+      "actual": "build/targeted/sweep 全 0，改动零越界 | GO_BUILD_EXIT=0;TARGETED_TEST_EXIT=0;COMPILE_SWEEP_EXIT=0;DIFF_FILES_OUTSIDE_SCOPE=0",
+      "expected": "四项全为期望值",
+      "negative": "构建/测试失败；改动越界 → FAIL",
+      "negative_result": "构建/定向测试/编译冒烟非 0、diff 越界 → token 非期望值，脚本 exit 1",
+      "pass": true
+    }
+  ]
+}

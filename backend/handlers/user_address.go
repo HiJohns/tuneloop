@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -29,8 +30,9 @@ func resolveAddressUserID(c *gin.Context, db *gorm.DB) (string, int, string) {
 	if iamSub == "" {
 		return "", http.StatusUnauthorized, "login required"
 	}
+	// #2621 身份查询：预检同样用身份句柄（域查询仍走 db）。
 	var localUser models.User
-	if err := db.Where("iam_sub = ?", iamSub).First(&localUser).Error; err == nil {
+	if err := db.WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", iamSub).First(&localUser).Error; err == nil {
 		return localUser.ID, 0, ""
 	}
 	localID, err := middleware.EnsureLocalUser(ctx, db)
@@ -105,7 +107,7 @@ func (h *UserAddressHandler) CreateAddress(c *gin.Context) {
 		IsDefault     bool   `json:"is_default"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -183,7 +185,7 @@ func (h *UserAddressHandler) UpdateAddress(c *gin.Context) {
 		IsDefault     bool   `json:"is_default"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
