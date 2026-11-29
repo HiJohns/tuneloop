@@ -7264,12 +7264,41 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 > **注（#2459）**: **IAM `organizations.name` 是商户名的权威源**，`merchants.name` 只是它的**本地镜像**（不是独立别名）。
 > - 名称变更**先更新 IAM**（`PUT /api/v1/organizations/{org_id}`，body 只含 trim 后的 `name`），成功后才写本地；顺序不可颠倒。
-> - 权限：**仅商户管理员（OWNER）** 可修改商户名；平台/系统管理员提交 `name` → `403/40301`（其它字段更新不受影响）。
+> - 权限（Rev.6 / #2459 R12 翻转）：**平台/系统管理员（`tenant_update` = bit 8）**可经本接口改名；**商户管理员提交 `name` → `403/40303`**，必须走自助通道 `PUT /api/merchant/self`（12.3.3.1）。
 > - 前置校验（全部在 IAM 调用之前）：空白 name → **不改名、返回 200**（部分更新兼容）；`org_id` 为空 → `400/40002`；
 >   namespace 内已存在同名组织（`lower(trim(name))` 比较、排除自身）→ `409/40900`。
 > - IAM 调用：先用**调用者令牌**；IAM 返回 403 且操作者本地已通过 `tenant_update`（bit 8）→ 用服务凭据重试一次并记日志。
 > - IAM 失败映射：403 → `403/40301`；404 → `404/40400`；409（组织重名）→ `409/40900`；其它 → `502/50000`。**任何 IAM 失败都不落库**（含同请求的 `admin_uid` 变更）。
 > - IAM 成功、本地写失败 → `500/50000` + 「IAM 已改名，本地同步失败，请重试」（重试走同名分支补本地，幂等）。
+
+#### 12.3.3.1 商户管理员自助改名（#2459 D13/D15/D16）
+
+**接口**: `PUT /api/merchant/self`（读取商户资料：`GET /api/merchant/self`）
+
+**权限**: sys_perm bit 10（`organization:view`，`ExplicitTenantScope` + `RequireSysPerm(10)`）作为组织可见性**粗门控**；真正的写授权在 handler 内判定——`businessRole=merchant_admin`（`jwt.tid == jwt.oid`）且 `merchants.org_id == jwt.oid`。
+商户管理员不经本接口的 `tenant_update`（bit 8）门槛，也不能改他人商户。
+
+**请求 Body**:
+
+```json
+{ "name": "新商户名", "org_id": "可选；若提供必须等于 jwt.oid" }
+```
+
+**语义与错误码**:
+
+| 场景 | HTTP / code | 说明 |
+|---|---|---|
+| 正常改名 | `200` / `20000` | **先更新 IAM**（`PUT /api/v1/organizations/{org_id}`，body 只含 trim 后 `name`），成功后才写本地 `merchants.name`（镜像）；顺序不可颠倒 |
+| 名称未变化 / 空白 name | `200` / `20000` | 幂等，不调 IAM、不改本地（与 12.3.3 一致） |
+| 非商户管理员（无 bit 10） | `403` / `40303` | 中间件拒绝，**不进入 handler**、IAM 0 次 |
+| 非商户管理员（有 bit 10 但 `businessRole` 非 `merchant_admin`） | `403` / `40301` | handler 拒绝，IAM 0 次 |
+| `org_id` 指向他人商户 | `403` / `40301` | 不查库、不调 IAM |
+| namespace 内已有同名组织 / 本地同名商户 | `409` / `40900` | 预检或 IAM 409 透传；本地不变 |
+| IAM 组织不存在 | `404` / `40400` | 本地不变 |
+| IAM 不可达 / 5xx | `502` / `50000` | **不落库**（名称与所有权字段均不变） |
+
+> **半态（D14）**：名称已按 IAM 权威写入后，若所有权补偿分支失败，**不回滚名称**；响应文案以「名称已更新，」开头提示可重试。
+> **PC 端**：`/merchant/profile`（菜单权限 `sysPermBits: [10]`）读写均走 `/api/merchant/self`。
 
 #### 12.3.4 删除商户
 
