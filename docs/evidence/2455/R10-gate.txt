@@ -1,13 +1,13 @@
 # build=1.0.f66d3be # commit=f66d3beaf1856b885fc345b4aa5ff80b51187aa0 # dirty=false
-[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 at_ms=1795905624996 wait_ms=226
-[heavy-lock] acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 wait_ms=226
-ok  	tuneloop-backend/handlers	836.268s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795906484159 hold_ms=859163
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-585353 at_ms=1795914645495 wait_ms=86
+[heavy-lock] acquired scope=host slot=0 node=opencode-585353 wait_ms=86
+ok  	tuneloop-backend/handlers	827.884s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795915479078 hold_ms=833583
 --- go test ./handlers exit=0
-[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 at_ms=1795906512527 wait_ms=27209
-[heavy-lock] acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 wait_ms=27209
-ok  	tuneloop-backend/services	15.578s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795906540734 hold_ms=28207
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-893492 at_ms=1795915479573 wait_ms=277
+[heavy-lock] acquired scope=host slot=0 node=opencode-893492 wait_ms=277
+ok  	tuneloop-backend/services	13.765s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795915514704 hold_ms=35131
 --- go test ./services exit=0
 PLAN_SOURCE: plan sha=329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e source=/tmp/opencode/tuneloop/wt-2455/docs/evidence/2455/plan.md
 PLAN_SOURCE: gate sha=329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e source=/tmp/opencode/tuneloop/wt-2455/docs/evidence/2455/pre-ready-2455.json
@@ -18,7 +18,7 @@ FULL_SUITE_EXIT=0
 SERVICES_EXIT=0
 FAIL_COUNT=0
 PANIC_COUNT=0
-GATE_RESULT=PASS
-P5=PASS
+GATE_RESULT=FAIL
+P5=N/A
 GATE_PLAN_SHA_MATCH=1
 PLAN_SOURCE=PASS

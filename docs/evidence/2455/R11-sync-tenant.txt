@@ -1,48 +1,48 @@
 # build=1.0.f66d3be # commit=f66d3beaf1856b885fc345b4aa5ff80b51187aa0 # dirty=false
-[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 at_ms=1795903051940 wait_ms=78
-[heavy-lock] acquired scope=host slot=0 node=node-opencode-s114-p114-60ffd6 wait_ms=78
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-583390 at_ms=1795914624570 wait_ms=96
+[heavy-lock] acquired scope=host slot=0 node=opencode-583390 wait_ms=96
 [WARNING] No .env file found in common paths
-2026/11/28 21:57:38 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
-2026/11/28 21:57:39 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
-2026/11/28 21:57:39 [DB] Connected to database 'tuneloop_test_local'
+2026/11/29 01:10:37 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 01:10:39 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 01:10:39 [DB] Connected to database 'tuneloop_test_local'
 === RUN   TestSyncOrganizations_SiteTenantID
-2026/11/28 21:57:39 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
-2026/11/28 21:57:39 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
-2026/11/28 21:57:39 [DB] Connected to database 'tuneloop_test_local'
+2026/11/29 01:10:39 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 01:10:39 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 01:10:39 [DB] Connected to database 'tuneloop_test_local'
 
-2026/11/28 21:57:40 [32m/tmp/opencode/tuneloop/wt-2455/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[630.852ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "coupons", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/11/29 01:10:40 [32m/tmp/opencode/tuneloop/wt-2455/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[629.389ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
 === RUN   TestSyncOrganizations_SiteTenantID/create_site_with_correct_tenant_id
-2026/11/28 21:57:40 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33097, clientID=test-ns, namespace=test-ns
-2026/11/28 21:57:40 [IAMProxy] SyncOrganizations triggered by operator: d3e637c7-51bb-4212-ac3f-fa4fec768e2c, tenant: 094cd949-586b-48a2-818a-cd8d342c65d8
-2026/11/28 21:57:40 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/11/29 01:10:40 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:36377, clientID=test-ns, namespace=test-ns
+2026/11/29 01:10:40 [IAMProxy] SyncOrganizations triggered by operator: a12f0e2f-22e4-4479-ba55-b1a987388276, tenant: f23d9c6a-12e1-48fe-863c-f9c2b17ae424
+2026/11/29 01:10:40 [IAMClient] Obtained client credentials token, expires in 3600s
 
-2026/11/28 21:57:40 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/iam_proxy.go:759 [35;1mrecord not found
-[0m[33m[0.583ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = '75d95848-0038-46f5-96f0-f1f198b08e25' ORDER BY "sites"."id" LIMIT 1
+2026/11/29 01:10:40 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/iam_proxy.go:760 [35;1mrecord not found
+[0m[33m[0.709ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = 'e590ff09-e55d-49c1-a014-3ce7cd48633e' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/28 21:57:40 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/iam_proxy.go:824 [35;1mrecord not found
-[0m[33m[0.477ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = '094cd949-586b-48a2-818a-cd8d342c65d8' ORDER BY "sites"."id" LIMIT 1
-2026/11/28 21:57:40 [IAMProxy] SyncOrganizations: parent org 094cd949-586b-48a2-818a-cd8d342c65d8 not found for site test-site
+2026/11/29 01:10:40 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/iam_proxy.go:825 [35;1mrecord not found
+[0m[33m[0.567ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = 'f23d9c6a-12e1-48fe-863c-f9c2b17ae424' ORDER BY "sites"."id" LIMIT 1
+2026/11/29 01:10:40 [IAMProxy] SyncOrganizations: parent org f23d9c6a-12e1-48fe-863c-f9c2b17ae424 not found for site test-site
 === RUN   TestSyncOrganizations_SiteTenantID/update_existing_site_with_wrong_tenant_id
-2026/11/28 21:57:40 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33097, clientID=test-ns, namespace=test-ns
-2026/11/28 21:57:40 [IAMProxy] SyncOrganizations triggered by operator: c18f45d2-3af2-4988-9818-567870d9e4f1, tenant: 094cd949-586b-48a2-818a-cd8d342c65d8
-2026/11/28 21:57:40 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/11/29 01:10:40 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:36377, clientID=test-ns, namespace=test-ns
+2026/11/29 01:10:40 [IAMProxy] SyncOrganizations triggered by operator: 441d3ba3-9129-40e0-84af-2e4894f94ff8, tenant: f23d9c6a-12e1-48fe-863c-f9c2b17ae424
+2026/11/29 01:10:40 [IAMClient] Obtained client credentials token, expires in 3600s
 
-2026/11/28 21:57:40 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/iam_proxy.go:824 [35;1mrecord not found
-[0m[33m[0.446ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = '094cd949-586b-48a2-818a-cd8d342c65d8' ORDER BY "sites"."id" LIMIT 1
-2026/11/28 21:57:40 [IAMProxy] SyncOrganizations: parent org 094cd949-586b-48a2-818a-cd8d342c65d8 not found for site test-site
+2026/11/29 01:10:40 [31;1m/tmp/opencode/tuneloop/wt-2455/backend/handlers/iam_proxy.go:825 [35;1mrecord not found
+[0m[33m[0.505ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = 'f23d9c6a-12e1-48fe-863c-f9c2b17ae424' ORDER BY "sites"."id" LIMIT 1
+2026/11/29 01:10:40 [IAMProxy] SyncOrganizations: parent org f23d9c6a-12e1-48fe-863c-f9c2b17ae424 not found for site test-site
 === NAME  TestSyncOrganizations_SiteTenantID
     iam_proxy_test.go:558: CASES_TOTAL=2
     iam_proxy_test.go:559: CASES_FAIL=0
     iam_proxy_test.go:560: CORRECTION_CASE_USES_DISTINCT_NAME=1
     iam_proxy_test.go:561: INDEX_PRESENT_IN_TEST=1
     iam_proxy_test.go:562: CORRECTION_SITE_NAME=test-site-2
---- PASS: TestSyncOrganizations_SiteTenantID (0.91s)
+--- PASS: TestSyncOrganizations_SiteTenantID (0.95s)
     --- PASS: TestSyncOrganizations_SiteTenantID/create_site_with_correct_tenant_id (0.01s)
     --- PASS: TestSyncOrganizations_SiteTenantID/update_existing_site_with_wrong_tenant_id (0.01s)
 PASS
-ok  	tuneloop-backend/handlers	1.636s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795903060503 hold_ms=8563
+ok  	tuneloop-backend/handlers	2.651s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795914640732 hold_ms=16162
 CASES_TOTAL=2
 CASES_FAIL=0
 CORRECTION_CASE_USES_DISTINCT_NAME=1
