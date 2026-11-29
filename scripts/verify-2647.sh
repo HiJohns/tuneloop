@@ -5,8 +5,13 @@
 #        bash scripts/verify-2647.sh _gate <root> <tree> [artifact]   # 内部：单树门禁
 #        bash scripts/verify-2647.sh _inject [artifact]              # 内部：七形态注入
 #
-# ISSUE_OVERRIDE：follow-up Issue（#2653）复用本脚本的扫描/判定时只改 provenance 的
+# ISSUE_OVERRIDE：follow-up Issue（#2653 / #2657）复用本脚本的扫描/判定时只改 provenance 的
 # ISSUE（→ EDIR / WORK / commit grep），扫描与判定逻辑仍是唯一来源（见 D7）。
+#
+# #2657（A 口径）：role 写点登记集合 = REGISTRY_ROLE ∪ REGISTRY_ROLE_NO_MIRROR。
+# no-mirror 站点必须逐条带 reason 登记，豁免逐站点生效；ROLE_SITES_ENUM /
+# ROLE_SITE_SAME_SOURCE 由登记集合派生（不再硬编码）。闭环 token 见
+# NO_MIRROR_REGISTRY_{EXEMPT,UNLINKED,STALE,NO_REASON,CONFLICT}。
 #
 #   r2   docs/evidence/2647/R2-write-sites.txt        写点双登记集合等值 + 同源配对 + 形态负例
 #   r7   docs/evidence/2647/R7-users-roles-jsonb.txt  users.roles jsonb 写形状（静态 + 运行期）
@@ -118,6 +123,17 @@ backend/handlers/user_staff.go	map-assign	1
 TSV
 )"
 
+# no-mirror 登记（#2657 D3 / A 口径）：path<TAB>form<TAB>index<TAB>reason。
+# 口径：该 role 写点**按设计不写 roles 镜像**（缓存三元组重算点），必须逐条给出
+# 可审计的 reason；空 reason / 登记腐烂 / 与镜像写冲突一律判红（fail-loud）。
+# 登记集合 = REGISTRY_ROLE ∪ REGISTRY_ROLE_NO_MIRROR（两表互斥，同键双侧登记 =
+# NO_MIRROR_REGISTRY_CONFLICT=1）；因此 ROLE_SITES_ENUM 与 ROLE_SITE_SAME_SOURCE
+# 由登记集合派生，下一次新增写点只需登记一次（D2）。
+REGISTRY_ROLE_NO_MIRROR="$(cat <<'TSV'
+backend/handlers/user_cache.go	inline-map-literal	1	cache-triple-recompute: role 由 resolveUserCache 的成员关系权威（merchant_members/site_members）推导；roles 是 IAM user_org_relations 的镜像，唯一来源 services.DeriveRoles（#2626 D1/D2）。在缓存重算点补写 roles 会成为第二来源并可能把 IAM 功能角色降级为单值（#2647 R9），故只写三元组（#2567 D2）
+TSV
+)"
+
 # 非本地 map target 登记（#2653 D4 / 形态 F3）：path<TAB>func<TAB>ident<TAB>reason。
 # 口径 = users 目标 + `Updates(<ident>)` + **同函数内不可解析为本地 map 构造**。
 #   可解析（不登记、不计数）：`<ident> := map[string](interface{}|any){…}` 或
@@ -130,6 +146,14 @@ TSV
 REGISTRY_OPAQUE_MAPS="$(cat <<'TSV'
 TSV
 )"
+
+# 登记集合计数（#2657 D2）：ROLE 侧期望值的唯一派生源，禁止再写魔法数字。
+# 登记集合 = REGISTRY_ROLE ∪ REGISTRY_ROLE_NO_MIRROR（两表互斥，见 CONFLICT token）。
+count_rows() { printf '%s\n' "$1" | grep -c '[^[:space:]]' || true; }
+registry_role_enum() {
+  printf '%s\n' "$(( $(count_rows "$REGISTRY_ROLE") + $(count_rows "$REGISTRY_ROLE_NO_MIRROR") ))"
+}
+registry_role_no_mirror_enum() { count_rows "$REGISTRY_ROLE_NO_MIRROR"; }
 
 dirty_flag() {
   local d
@@ -878,13 +902,15 @@ gate_run() { # <root> <tree> [artifact]
 
   printf '%s\n' "$REGISTRY" > "$WORK/registry-2647.tsv"
   printf '%s\n' "$REGISTRY_ROLE" > "$WORK/registry-role-2647.tsv"
+  printf '%s\n' "$REGISTRY_ROLE_NO_MIRROR" > "$WORK/registry-role-no-mirror-2657.tsv"
   printf '%s\n' "$ALLOWLIST" > "$WORK/allowlist-business-2647.tsv"
   printf '%s\n' "$REGISTRY_LITERAL_IAM" > "$WORK/allowlist-iam-2647.tsv"
   printf '%s\n' "$REGISTRY_OPAQUE_MAPS" > "$WORK/registry-opaque-2653.tsv"
 
   python3 - "$sites_json" "$WORK/registry-2647.tsv" "$WORK/registry-role-2647.tsv" \
     "$WORK/allowlist-business-2647.tsv" "$WORK/allowlist-iam-2647.tsv" \
-    "$artifact" "$WORK/registry-opaque-2653.tsv" <<'PY'
+    "$artifact" "$WORK/registry-opaque-2653.tsv" \
+    "$WORK/registry-role-no-mirror-2657.tsv" <<'PY'
 import json
 import re
 import sys
@@ -892,6 +918,7 @@ import sys
 sites_json, reg_roles_path, reg_role_path = sys.argv[1], sys.argv[2], sys.argv[3]
 allow_biz_path, allow_iam_path, artifact = sys.argv[4], sys.argv[5], sys.argv[6]
 reg_opaque_path = sys.argv[7]
+reg_nomirror_path = sys.argv[8]
 
 data = json.load(open(sites_json, encoding='utf-8'))
 
@@ -962,12 +989,42 @@ stale_roles = sorted(reg_roles - det_roles)
 keyed_role = index_by_form(eligible)
 det_role = {(p, f, i) for p, f, i, _ in keyed_role}
 reg_role = reg_keys(reg_role_path)
-unreg_role = sorted(det_role - reg_role)
-stale_role = sorted(reg_role - det_role)
+
+# ---- #2657：no-mirror 登记（登记集合 = REGISTRY_ROLE ∪ REGISTRY_ROLE_NO_MIRROR）--
+# 无效登记（字段数 ≠ 4 / reason 全空白 / index 非数字）不参与登记集合，只计数判红：
+# 空 reason 的豁免等于静音，必须 fail-loud（plan D3）。
+no_mirror_keys, no_mirror_no_reason = set(), 0
+for r in rows(reg_nomirror_path):
+    if len(r) != 4 or not r[3].strip():
+        no_mirror_no_reason += 1
+        continue
+    try:
+        no_mirror_keys.add((r[0], r[1], int(r[2])))
+    except ValueError:
+        no_mirror_no_reason += 1
+
+reg_role_all = reg_role | no_mirror_keys
+unreg_role = sorted(det_role - reg_role_all)
+stale_role = sorted(reg_role_all - det_role)
+
+site_by_key = {(p, f, i): s for p, f, i, s in keyed_role}
+# 登记腐烂：登记键在扫描面上消失（改名/删除）→ _UNLINKED；登记为 no-mirror 但
+# 站点实际已有镜像 → _STALE；同一键同时进两张登记表（口径互斥）→ _CONFLICT。
+no_mirror_unlinked = sorted(k for k in no_mirror_keys if k not in site_by_key)
+no_mirror_stale = sorted(k for k in no_mirror_keys
+                         if k in site_by_key and site_by_key[k]['has_mirror'])
+no_mirror_conflict = sorted(k for k in no_mirror_keys if k in reg_role)
+applied_no_mirror = sorted(k for k in no_mirror_keys
+                           if k in site_by_key and not site_by_key[k]['has_mirror'])
+applied_keys = set(applied_no_mirror)
+applied_line_keys = {(site_by_key[k]['path'], site_by_key[k]['line']) for k in applied_keys}
 
 same_source = sum(1 for r in eligible if r['same_source'])
 # Round 3 Bug 3：缺镜像 **或** 有镜像但不同源（D9）都算「写 role 不写镜像」。
-without_mirror = sum(1 for r in eligible if (not r['has_mirror']) or (not r['same_source']))
+# #2657：只有**逐站点**登记且确无镜像的 no-mirror 站点被豁免；未登记站点仍然计数。
+without_mirror = sum(1 for p, f, i, r in keyed_role
+                     if ((not r['has_mirror']) or (not r['same_source']))
+                     and (p, f, i) not in applied_keys)
 delta_only = sum(1 for r in eligible if r.get('delta_only'))
 biz_unlinked = len(biz_allow - biz_hit_keys)
 iam_unlinked = len(iam_allow - iam_hit_keys)
@@ -1019,6 +1076,12 @@ tokens = {
     'UNRESOLVED_TARGET': len(unresolved_target),
     'UNRESOLVED_REGISTRY_UNLINKED': len(reg_unlinked),
     'UNRESOLVED_REGISTRY_STALE': len(reg_stale),
+    # #2657：no-mirror 登记闭环（逐站点豁免 + 登记腐烂判红）
+    'NO_MIRROR_REGISTRY_EXEMPT': len(applied_no_mirror),
+    'NO_MIRROR_REGISTRY_UNLINKED': len(no_mirror_unlinked),
+    'NO_MIRROR_REGISTRY_STALE': len(no_mirror_stale),
+    'NO_MIRROR_REGISTRY_NO_REASON': no_mirror_no_reason,
+    'NO_MIRROR_REGISTRY_CONFLICT': len(no_mirror_conflict),
 }
 
 expected = {
@@ -1026,10 +1089,13 @@ expected = {
     'WRITE_SITES_UNREGISTERED': 0,
     'WRITE_SITES_STALE': 0,
     'WRITE_INLINE_LITERAL': 0,
-    'ROLE_SITES_ENUM': 8,
+    # #2657 D2：期望值由登记集合派生（REGISTRY_ROLE ∪ REGISTRY_ROLE_NO_MIRROR），
+    # 不再是魔法数字。强度由 UNREGISTERED=0（检测 ⊆ 登记）+ STALE=0（登记 ⊆ 检测）
+    # 双向闭合承担，二者不得删除（删掉后派生值退化为自证）。
+    'ROLE_SITES_ENUM': len(reg_role_all),
     'ROLE_SITES_UNREGISTERED': 0,
     'ROLE_SITES_STALE': 0,
-    'ROLE_SITE_SAME_SOURCE': 8,
+    'ROLE_SITE_SAME_SOURCE': len(reg_role_all) - len(applied_no_mirror),
     'ROLE_ASSIGN_WITHOUT_MIRROR': 0,
     'DELTA_ONLY_REGISTERED': 1,
     'UNRESOLVED_DERIVED': 0,
@@ -1047,6 +1113,12 @@ expected = {
     'UNRESOLVED_TARGET': 0,
     'UNRESOLVED_REGISTRY_UNLINKED': 0,
     'UNRESOLVED_REGISTRY_STALE': 0,
+    # #2657：豁免数 = 实际生效的 no-mirror 登记数；其余闭环 token 必须为 0
+    'NO_MIRROR_REGISTRY_EXEMPT': len(applied_no_mirror),
+    'NO_MIRROR_REGISTRY_UNLINKED': 0,
+    'NO_MIRROR_REGISTRY_STALE': 0,
+    'NO_MIRROR_REGISTRY_NO_REASON': 0,
+    'NO_MIRROR_REGISTRY_CONFLICT': 0,
 }
 order = ['WRITE_SITES_ENUM', 'WRITE_SITES_UNREGISTERED', 'WRITE_SITES_STALE',
          'WRITE_INLINE_LITERAL', 'ROLE_SITES_ENUM', 'ROLE_SITES_UNREGISTERED',
@@ -1055,7 +1127,10 @@ order = ['WRITE_SITES_ENUM', 'WRITE_SITES_UNREGISTERED', 'WRITE_SITES_STALE',
          'ALLOWLIST_UNLINKED', 'INIT_IAM_ROLE_ENTRIES', 'INIT_IAM_ROLE_UNLINKED',
          'LITERAL_ROLE_UNACCOUNTED', 'COLUMN_UPDATE_EXCLUDED', 'MAP_ANY_LITERAL',
          'UNRESOLVED_TARGET', 'UNRESOLVED_REGISTRY_UNLINKED',
-         'UNRESOLVED_REGISTRY_STALE']
+         'UNRESOLVED_REGISTRY_STALE',
+         'NO_MIRROR_REGISTRY_EXEMPT', 'NO_MIRROR_REGISTRY_UNLINKED',
+         'NO_MIRROR_REGISTRY_STALE', 'NO_MIRROR_REGISTRY_NO_REASON',
+         'NO_MIRROR_REGISTRY_CONFLICT']
 
 fails = ['ASSERT_FAIL: %s=%s' % (k, tokens[k])
          for k in order if tokens[k] != expected[k]]
@@ -1099,10 +1174,27 @@ if artifact:
         lines.append('ASSERT_FAIL: ROLE_SITES_STALE=%s form=%s idx=%d' % (p, f, i))
     for r in eligible:
         if (not r['has_mirror']) or (not r['same_source']):
+            if (r['path'], r['line']) in applied_line_keys:
+                continue
             lines.append('ASSERT_FAIL: ROLE_ASSIGN_WITHOUT_MIRROR %s:%d form=%s expr=%s '
                          'mirror=%s same_source=%d'
                          % (r['path'], r['line'], r['form'], r['expr'],
                             'yes' if r['has_mirror'] else 'NO', r['same_source']))
+    lines.append('## NO_MIRROR_REGISTRY（#2657 D3：登记集合 = REGISTRY_ROLE ∪ NO_MIRROR，'
+                 'no-mirror 逐条 reason）')
+    for (p, f, i) in sorted(no_mirror_keys):
+        lines.append('NO_MIRROR %s form=%s idx=%d applied=%s'
+                     % (p, f, i, 'yes' if (p, f, i) in applied_keys else 'NO'))
+    for p, f, i in no_mirror_unlinked:
+        lines.append('ASSERT_FAIL: NO_MIRROR_REGISTRY_UNLINKED %s form=%s idx=%d' % (p, f, i))
+    for p, f, i in no_mirror_stale:
+        lines.append('ASSERT_FAIL: NO_MIRROR_REGISTRY_STALE %s form=%s idx=%d '
+                     '(site now writes a mirror)' % (p, f, i))
+    for p, f, i in no_mirror_conflict:
+        lines.append('ASSERT_FAIL: NO_MIRROR_REGISTRY_CONFLICT %s form=%s idx=%d '
+                     '(registered in both registries)' % (p, f, i))
+    if no_mirror_no_reason:
+        lines.append('ASSERT_FAIL: NO_MIRROR_REGISTRY_NO_REASON=%d' % no_mirror_no_reason)
     lines.append('REGISTRY_CHECK ENUM=%d UNREGISTERED=%d STALE=%d'
                  % (len(det_roles), len(unreg_roles), len(stale_roles)))
     lines.append('## UNRESOLVED_TARGET（#2653 D4：users 目标 Updates(<ident>)，'
@@ -1284,10 +1376,15 @@ PY
   echo "R2_NEGATIVE_CONTROL_VAR=$neg_control" >> "$artifact"
 
   [ "$rc" = "0" ] || return 1
-  grep -Fq 'ROLE_SITES_ENUM=8' "$artifact" || return 1
+  # #2657 D2：ROLE 侧期望由登记集合派生（base registry ∪ no-mirror registry），
+  # 不再硬编码 8；其余 token 仍是事实等值断言。
+  local role_enum same_source_enum
+  role_enum="$(registry_role_enum)"
+  same_source_enum="$(( role_enum - $(registry_role_no_mirror_enum) ))"
+  grep -Fq "ROLE_SITES_ENUM=$role_enum" "$artifact" || return 1
   grep -Fq 'ROLE_SITES_UNREGISTERED=0' "$artifact" || return 1
   grep -Fq 'ROLE_SITES_STALE=0' "$artifact" || return 1
-  grep -Fq 'ROLE_SITE_SAME_SOURCE=8' "$artifact" || return 1
+  grep -Fq "ROLE_SITE_SAME_SOURCE=$same_source_enum" "$artifact" || return 1
   grep -Fq 'UNRESOLVED_DERIVED=0' "$artifact" || return 1
   grep -Fq 'LITERAL_ROLE_UNACCOUNTED=0' "$artifact" || return 1
   return 0
@@ -1560,14 +1657,23 @@ PYINJ
   inj_enum="$(token_of "$inj_tokens" ROLE_SITES_ENUM)"
   inj_unreg="$(token_of "$inj_tokens" ROLE_SITES_UNREGISTERED)"
   inj_ram="$(token_of "$inj_tokens" ROLE_ASSIGN_WITHOUT_MIRROR)"
-  echo "R12_INJECT_EXIT=$inject_rc" >> "$artifact"
-  echo "R12_INJECT_ASSERT=ROLE_SITES_ENUM=$inj_enum ROLE_SITES_UNREGISTERED=$inj_unreg ROLE_ASSIGN_WITHOUT_MIRROR=$inj_ram" >> "$artifact"
-  [ "$inject_rc" = "1" ] && [ "$inj_enum" = "9" ] && [ "$inj_unreg" = "1" ] && inject_ok=1
 
   cp "$backup" "$target"
   gate_run "$ROOT" "$HANDLERS_TREE" > "$clean_tokens" 2>&1; clean_rc=$?
+  local clean_enum clean_ram expected_inj_enum
+  clean_enum="$(token_of "$clean_tokens" ROLE_SITES_ENUM)"
+  clean_ram="$(token_of "$clean_tokens" ROLE_ASSIGN_WITHOUT_MIRROR)"
+  # #2657 D2：注入 = 在清洁树上追加第 N+1 个写点，期望值由清洁树实测 +1 派生，
+  # 不再硬编码 9（与登记集合解耦，避免又一次常量漂移）。
+  expected_inj_enum="$(( ${clean_enum:-0} + 1 ))"
+
+  echo "R12_INJECT_EXIT=$inject_rc" >> "$artifact"
+  echo "R12_INJECT_ASSERT=ROLE_SITES_ENUM=$inj_enum ROLE_SITES_UNREGISTERED=$inj_unreg ROLE_ASSIGN_WITHOUT_MIRROR=$inj_ram" >> "$artifact"
   echo "R12_CLEAN_EXIT=$clean_rc" >> "$artifact"
-  echo "R12_CLEAN_ASSERT=ROLE_SITES_ENUM=$(token_of "$clean_tokens" ROLE_SITES_ENUM) ROLE_ASSIGN_WITHOUT_MIRROR=$(token_of "$clean_tokens" ROLE_ASSIGN_WITHOUT_MIRROR)" >> "$artifact"
+  echo "R12_CLEAN_ASSERT=ROLE_SITES_ENUM=$clean_enum ROLE_ASSIGN_WITHOUT_MIRROR=$clean_ram" >> "$artifact"
+  echo "R12_EXPECTED_INJECT_ENUM=$expected_inj_enum" >> "$artifact"
+  [ "$inject_rc" = "1" ] && [ "$inj_enum" = "$expected_inj_enum" ] \
+    && [ "$inj_unreg" = "1" ] && [ "$inj_ram" = "1" ] && inject_ok=1
 
   local cleaned=0
   if [ -z "$(git status --porcelain -- "$target")" ]; then cleaned=1; fi
@@ -1636,12 +1742,20 @@ PY
   {
     echo "TOKEN_SOURCE_ENUM=$enum"
     echo "TOKEN_ROLE_SOURCE_ENUM=$role_enum"
+    # #2657 D6：role 写点与镜像写点的差额 = 登记为 no-mirror 的缓存重算点数量。
+    echo "TOKEN_SOURCE_CACHE_REGISTERED=$(( ${role_enum:-0} - ${enum:-0} ))"
     echo "TOKEN_SOURCE_UNREGISTERED=$unreg"
     echo "HARDCODED_TOKEN_HITS=$hardcoded"
     echo "HARDCODED_TOKEN_NEGATIVE=$inject_hits"
     echo "PROVENANCE_FILE=$provfile"
   } >> "$artifact"
-  [ "$role_enum" = "8" ] || { echo "ASSERT_FAIL: TOKEN_ROLE_SOURCE_ENUM=$role_enum" >> "$artifact"; rc=1; }
+  # #2657 D2/D6：role 侧期望由登记集合派生；镜像侧（TOKEN_SOURCE_ENUM）仍是 8 个
+  # 逐点派生自 DeriveRoles 的镜像写点，不随 no-mirror 登记变化。
+  local role_expected cache_expected
+  role_expected="$(registry_role_enum)"
+  cache_expected="$(registry_role_no_mirror_enum)"
+  [ "$role_enum" = "$role_expected" ] || { echo "ASSERT_FAIL: TOKEN_ROLE_SOURCE_ENUM=$role_enum expected=$role_expected" >> "$artifact"; rc=1; }
+  [ "$(( ${role_enum:-0} - ${enum:-0} ))" = "$cache_expected" ] || { echo "ASSERT_FAIL: TOKEN_SOURCE_CACHE_REGISTERED=$(( ${role_enum:-0} - ${enum:-0} )) expected=$cache_expected" >> "$artifact"; rc=1; }
   [ "$hardcoded" = "0" ] || { echo "ASSERT_FAIL: HARDCODED_TOKEN_HITS=$hardcoded" >> "$artifact"; rc=1; }
   [ "$inject_hits" -ge 1 ] || { echo "ASSERT_FAIL: HARDCODED_TOKEN_NEGATIVE=0" >> "$artifact"; rc=1; }
   return "$rc"

@@ -106,6 +106,13 @@ func reconcileUserCache(tx *gorm.DB, userID string) error {
 	if err != nil {
 		return err
 	}
+	// Cache triple only: role / tenant_id / org_id are derived from the
+	// membership tables (merchant_members, site_members). users.roles is the
+	// mirror of IAM user_org_relations whose single source is
+	// services.DeriveRoles, so this site intentionally writes no roles mirror
+	// (registering a membership-derived value here would add a second source
+	// and could downgrade the IAM role set). Registered as no-mirror in
+	// scripts/verify-2647.sh (REGISTRY_ROLE_NO_MIRROR) — see #2657 / #2647 R9.
 	if err := tx.Model(&models.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
 		"role":       state.Role,
 		"tenant_id":  state.TenantID,

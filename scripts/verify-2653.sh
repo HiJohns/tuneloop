@@ -3,8 +3,12 @@
 #
 # 用法：bash scripts/verify-2653.sh <r1|r2>
 #
-#   r1  docs/evidence/2653/R1-clean-gate.txt   清洁树门禁等值（既有 16 项 + 新增 5 项）
+#   r1  docs/evidence/2653/R1-clean-gate.txt   清洁树门禁等值（既有 21 项 + #2657 新增 5 项）
 #   r2  docs/evidence/2653/R2-inject-forms.txt 七形态注入负例（既有 4 + 新增 3）+ 归因
+#
+# ISSUE_OVERRIDE（#2657 D5）：follow-up Issue 复用同一执行器时只改 provenance/产物目录，
+# 判定逻辑与断言仍是这里唯一一份；未设置时行为与 #2653 完全一致（默认 2653）。
+#   ISSUE_OVERRIDE=2657 bash scripts/verify-2653.sh r1   → docs/evidence/2657/R1-clean-gate.txt
 #
 # 设计约束（计划 D7）：扫描/判定逻辑的唯一来源是 scripts/verify-2647.sh 的
 # scan_sites / gate_run / run_form_injections。本脚本只做三件事：
@@ -21,7 +25,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 
-ISSUE=2653
+ISSUE="${ISSUE_OVERRIDE:-2653}"
 EDIR="docs/evidence/$ISSUE"
 WORK="$ROOT/tmp/evidence-$ISSUE"
 BASE="$ROOT/scripts/verify-2647.sh"
@@ -88,7 +92,7 @@ if [ "$ROW" = "r1" ]; then
     WRITE_SITES_UNREGISTERED=0 \
     WRITE_SITES_STALE=0 \
     WRITE_INLINE_LITERAL=0 \
-    ROLE_SITES_ENUM=8 \
+    ROLE_SITES_ENUM=9 \
     ROLE_SITES_UNREGISTERED=0 \
     ROLE_SITES_STALE=0 \
     ROLE_SITE_SAME_SOURCE=8 \
@@ -104,7 +108,12 @@ if [ "$ROW" = "r1" ]; then
     MAP_ANY_LITERAL=0 \
     UNRESOLVED_TARGET=0 \
     UNRESOLVED_REGISTRY_UNLINKED=0 \
-    UNRESOLVED_REGISTRY_STALE=0 || rc=1
+    UNRESOLVED_REGISTRY_STALE=0 \
+    NO_MIRROR_REGISTRY_EXEMPT=1 \
+    NO_MIRROR_REGISTRY_UNLINKED=0 \
+    NO_MIRROR_REGISTRY_STALE=0 \
+    NO_MIRROR_REGISTRY_NO_REASON=0 \
+    NO_MIRROR_REGISTRY_CONFLICT=0 || rc=1
 else
   artifact="$EDIR/R2-inject-forms.txt"
   header "$artifact"
