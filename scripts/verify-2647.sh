@@ -1039,7 +1039,10 @@ expected = {
     'INIT_IAM_ROLE_UNLINKED': 0,
     'LITERAL_ROLE_UNACCOUNTED': 0,
     # #2653：新增 3 形态的闭环 token（清洁树期望值见计划 R1 行）
-    'COLUMN_UPDATE_EXCLUDED': 1,
+    # D9（Rev.3）：期望值只来自实测事实。4 = 清洁树中被正确排除的非 users 列级
+    # role/roles 写点（SiteMember / MerchantMember，含 3 处跨行链式）；单行 grep 的
+    # 1 是假象，不能作为期望值（详见 Accepted Plan Rev.3「被翻转的既有断言」）。
+    'COLUMN_UPDATE_EXCLUDED': 4,
     'MAP_ANY_LITERAL': 0,
     'UNRESOLVED_TARGET': 0,
     'UNRESOLVED_REGISTRY_UNLINKED': 0,
