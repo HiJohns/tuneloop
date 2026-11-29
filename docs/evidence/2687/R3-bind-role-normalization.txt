@@ -1,0 +1,32 @@
+# build=1.0.7f447cbc8 # commit=7f447cbc831d0b467701650deb831793ad8881cb # dirty=false
+# plan_sha256=575d2cd2ba95656b3a5882a650e066a439eec23320e69ee28eb2f9ff78109baf
+# test_db=tuneloop_test_2687 pg=127.0.0.1:15433
+BIND_CASE=member bind=STAFF in_whitelist=1 want=STAFF ok=1
+BIND_CASE=merchant_member bind=STAFF in_whitelist=1 want=STAFF ok=1
+BIND_CASE=merchant_staff bind=STAFF in_whitelist=1 want=STAFF ok=1
+BIND_CASE=repair_technician bind=repair_technician in_whitelist=1 want=repair_technician ok=1
+BIND_CASE=merchant_admin bind=OWNER in_whitelist=1 want=OWNER ok=1
+BIND_CASE=site_admin bind=ADMIN in_whitelist=1 want=ADMIN ok=1
+BIND_CASE=user bind=STAFF in_whitelist=1 want=STAFF ok=1
+BIND_TOTAL=7
+BIND_NON_WHITELIST=0
+--- PASS: TestBindInvitee_NormalizesIAMRelationRole_2687 (1.51s)
+    --- PASS: TestBindInvitee_NormalizesIAMRelationRole_2687/member (0.02s)
+    --- PASS: TestBindInvitee_NormalizesIAMRelationRole_2687/merchant_member (0.01s)
+    --- PASS: TestBindInvitee_NormalizesIAMRelationRole_2687/merchant_staff (0.02s)
+    --- PASS: TestBindInvitee_NormalizesIAMRelationRole_2687/repair_technician (0.02s)
+    --- PASS: TestBindInvitee_NormalizesIAMRelationRole_2687/merchant_admin (0.01s)
+    --- PASS: TestBindInvitee_NormalizesIAMRelationRole_2687/site_admin (0.01s)
+    --- PASS: TestBindInvitee_NormalizesIAMRelationRole_2687/user (0.01s)
+ok  	tuneloop-backend/handlers	3.079s
+HANDLERS_TEST_EXIT=0
+BIND_member=STAFF
+BIND_merchant_member=STAFF
+BIND_merchant_staff=STAFF
+BIND_repair_technician=repair_technician
+BIND_merchant_admin=OWNER
+BIND_site_admin=ADMIN
+BIND_user=STAFF
+BIND_TOTAL=7
+BIND_NON_WHITELIST=0
+RESULT: PASS

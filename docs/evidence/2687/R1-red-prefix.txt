@@ -1,0 +1,20 @@
+# build=1.0.0c25836fc # commit=0c25836fc9c89f2e89cea257dc4a2562e5fc548b # dirty=false
+# 修前复现（R1-red-prefix）：pre-fix iam.go 下同一负例矩阵的实际判定
+BR2687_CASE=N_MEMBER_ROOT got=merchant_admin want=site_member ok=0
+BR2687_CASE=N_REPAIR_TECH_ROOT got=merchant_admin want=site_member ok=0
+BR2687_CASE=N_MERCHANT_ADMIN_CODE_ROOT got=merchant_admin want=site_member ok=0
+BR2687_CASE=N_TENANT_ADMIN_CODE_ROOT got=merchant_admin want=site_member ok=0
+BR2687_CASE=N_UNKNOWN_ROOT got=merchant_admin want=site_member ok=0
+--- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687 (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_MEMBER_ROOT (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_REPAIR_TECH_ROOT (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_MERCHANT_ADMIN_CODE_ROOT (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_TENANT_ADMIN_CODE_ROOT (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_UNKNOWN_ROOT (0.00s)
+NON_ADMIN_ROLE_HITS=5
+NON_ADMIN_ROLE_CASES=5
+--- FAIL: TestGetBusinessRole_NonAdminNotMerchantAdmin_2687 (0.00s)
+FAIL
+FAIL	tuneloop-backend/middleware	0.027s
+FAIL
+RED_GO_TEST_EXIT=1

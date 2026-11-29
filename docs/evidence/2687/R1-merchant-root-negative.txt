@@ -1,0 +1,53 @@
+# build=1.0.7f447cbc8 # commit=7f447cbc831d0b467701650deb831793ad8881cb # dirty=false
+# plan_sha256=575d2cd2ba95656b3a5882a650e066a439eec23320e69ee28eb2f9ff78109baf
+# test_db=tuneloop_test_2687 pg=127.0.0.1:15433
+# tmpdir=/home/coder/.cache/tuneloop-build-2687
+--- RED（修前 iam.go 0c25836fc：同一用例必须失败，证明断言非恒真）---
+# build=1.0.0c25836fc # commit=0c25836fc9c89f2e89cea257dc4a2562e5fc548b # dirty=false
+# 修前复现（R1-red-prefix）：pre-fix iam.go 下同一负例矩阵的实际判定
+BR2687_CASE=N_MEMBER_ROOT got=merchant_admin want=site_member ok=0
+BR2687_CASE=N_REPAIR_TECH_ROOT got=merchant_admin want=site_member ok=0
+BR2687_CASE=N_MERCHANT_ADMIN_CODE_ROOT got=merchant_admin want=site_member ok=0
+BR2687_CASE=N_TENANT_ADMIN_CODE_ROOT got=merchant_admin want=site_member ok=0
+BR2687_CASE=N_UNKNOWN_ROOT got=merchant_admin want=site_member ok=0
+--- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687 (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_MEMBER_ROOT (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_REPAIR_TECH_ROOT (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_MERCHANT_ADMIN_CODE_ROOT (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_TENANT_ADMIN_CODE_ROOT (0.00s)
+    --- FAIL: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_UNKNOWN_ROOT (0.00s)
+NON_ADMIN_ROLE_HITS=5
+NON_ADMIN_ROLE_CASES=5
+--- FAIL: TestGetBusinessRole_NonAdminNotMerchantAdmin_2687 (0.00s)
+FAIL
+FAIL	tuneloop-backend/middleware	0.027s
+FAIL
+RED_GO_TEST_EXIT=1
+TREE_CLEAN_AFTER_RED=1
+--- GREEN（修后 iam.go 7f447cbc8）---
+BR2687_CASE=N_MEMBER_ROOT got=site_member want=site_member ok=1
+BR2687_CASE=N_REPAIR_TECH_ROOT got=site_member want=site_member ok=1
+BR2687_CASE=N_MERCHANT_ADMIN_CODE_ROOT got=site_member want=site_member ok=1
+BR2687_CASE=N_TENANT_ADMIN_CODE_ROOT got=site_member want=site_member ok=1
+BR2687_CASE=N_UNKNOWN_ROOT got=site_member want=site_member ok=1
+--- PASS: TestGetBusinessRole_MerchantRootNonAdmin_2687 (0.00s)
+    --- PASS: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_MEMBER_ROOT (0.00s)
+    --- PASS: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_REPAIR_TECH_ROOT (0.00s)
+    --- PASS: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_MERCHANT_ADMIN_CODE_ROOT (0.00s)
+    --- PASS: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_TENANT_ADMIN_CODE_ROOT (0.00s)
+    --- PASS: TestGetBusinessRole_MerchantRootNonAdmin_2687/N_UNKNOWN_ROOT (0.00s)
+NON_ADMIN_ROLE_HITS=0
+NON_ADMIN_ROLE_CASES=5
+--- PASS: TestGetBusinessRole_NonAdminNotMerchantAdmin_2687 (0.00s)
+ok  	tuneloop-backend/middleware	0.070s
+MIDDLEWARE_TEST_EXIT=0
+N_MEMBER_ROOT=site_member
+N_REPAIR_TECH_ROOT=site_member
+N_MERCHANT_ADMIN_CODE_ROOT=site_member
+N_TENANT_ADMIN_CODE_ROOT=site_member
+N_UNKNOWN_ROOT=site_member
+NON_ADMIN_ROLE_HITS=0
+RED_HITS_GT_0=1
+RED_MEMBER_ADMIN=1
+RED_PREFIX_ARTIFACT=1
+RESULT: PASS

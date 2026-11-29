@@ -653,10 +653,13 @@ func GetBusinessRole(ctx context.Context) string {
 		return BusinessRoleSiteMember
 	}
 
-	// Merchant admin: 商户根组织成员（OWNER/ADMIN 等），由 tid == oid 兜底判定。
-	// OWNER 是商户根组织的所有人（IAM 关系角色 OWNER → 商户管理员）；
-	// 该兜底必须在员工分支之后，否则会重新把直属员工升格为管理员（#2681）。
-	if tid == oid {
+	// #2687：merchant_admin 是**白名单**，只认 IAM 关系角色 OWNER / ADMIN。
+	// `tid == oid` 只是「本组织即租户根组织（商户根组织）」的结构特征，不是
+	// 管理员凭据：商户直属成员的 org_id 就是商户根组织，其关系角色可能是
+	// `repair_technician`（商户级邀请的维修师）或 `member`/未知码（默认邀请），
+	// 若把结构特征当兜底，这些行会被升格为 merchant_admin（越权面）。
+	// STAFF/WORKER 已由上面的员工分支接管；其余非白名单角色落到最终 site_member。
+	if tid == oid && (role == "OWNER" || role == "ADMIN") {
 		return BusinessRoleMerchantAdmin
 	}
 
