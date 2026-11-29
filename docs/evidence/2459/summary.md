@@ -1,7 +1,7 @@
 # Work Summary — #2459 商户改名先写 IAM + 商户自助通道（Rev.6 闭环）
 
 **Plan**: Rev.6，plan_sha256=de3f3c5a058e5bfc…（与 Accepted Plan 评论逐字一致）
-**Fix commit**: 1ee0976fe｜**基线**: 集成分支（behind=0，合并 develop 789 提交）
+**Fix commit**: 见 Issue 评论（最新 `fix(issue-2459)` 提交，证据首行 `# commit=` 同步）｜**基线**: 集成分支（behind=0，合并 develop 789 提交）
 
 ## 修改内容
 
@@ -10,10 +10,11 @@
 | 后端商户 handler | UpdateMerchant 恢复 IAM-first：本地 + IAM namespace 唯一预检 → 用户令牌改名（403 且具 tenant_update 时升级服务凭据）→ 409/404/40301/502 映射；IAM 失败一律不落库；平台/系统管理员可改，商户管理员走该路由返回 403/40303（Rev.6 翻转） |
 | 同上 | 新增 PUT 自助通道（自助改名）与 GET 自助通道（资料页数据源）：只按 登录态组织标识 定位商户，body 指定他人 org_id → 403/40301 且不调 IAM |
 | 同上 | 半态（D14）：名称已按 IAM 权威写入后，所有权变更失败**不回滚名称**，文案前缀「名称已更新，」 |
-| 路由 | `backend/main.go` 注册 GET/PUT `/merchant/self`（`ExplicitTenantScope` + 系统权限位 13） |
+| 路由 | `backend/main.go` 注册 GET/PUT `/merchant/self`（`ExplicitTenantScope` + `RequireSysPerm(10)` = organization_view 粗门控；写授权在 handler：`business_role=merchant_admin` 且商户组织标识必须等于登录态组织标识（JWT oid 声明）） |
 | IAM 客户端 | 分页列表（`PAGES`/`TOTAL_ORGS` 口径）与既有 `ListOrganizations` 并存 |
 | 前端 | 新增 `MerchantProfile` 页面（读/改商户名）+ 路由 `/merchant/profile` + 菜单项（`sysPermBits: [10]`） |
-| 测试 | R12 断言翻转、平台通道 actor 改 `NAMESPACE_ADMIN`、新增 R19/R20/R21 用例 |
+| 测试 | R12 断言翻转、平台通道 actor 改 `NAMESPACE_ADMIN`、新增 R19/R20/R21 用例；R19/R20 挂**真实中间件链**（`ExplicitTenantScope` + `RequireSysPerm(10)`），负例（持其它权限位但无 bit 10）→ `403/40303` 且不进 handler |
+| 既有用例翻转 | `backend/handlers/merchant_ownership_2546_test.go` 的 `TestUpdateMerchantCombinedFields_2546`：去掉 `name` 字段（名称语义由 R1/R12 覆盖），改为断言名称未被本请求改动；该文件同步补登进 Plan `### Files`（Rev.6.1） |
 | 证据脚本 | `scripts/verify-2459.sh` 新增 `r19`–`r22`；R14 口径 22 行 |
 
 ## 验证层级

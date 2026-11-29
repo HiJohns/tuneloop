@@ -4,6 +4,9 @@
 > `backend/handlers/merchant_ownership_2546_test.go`（`TestUpdateMerchantCombinedFields_2546` 的 name 断言翻转），
 > 本轮补登该文件并在「语义变更：被翻转的既有断言」表补一行；矩阵 / G0 / Evidence Contract 行与 22 行口径**完全不变**。
 >
+> **Rev.6.2（2026-11-29，实施期补登，不改任何验收口径）**：`### Files` 补登 `docs/evidence/2459/summary.md`
+> （Work Summary 的持久化副本，与 Issue 评论同源；此前未登记导致 `--changed-files` 可绕开 P6），并同步刷新其内容到 Rev.6.1 口径。
+>
 > **Rev.6 说明（修 #2459 v5 plan_gap 5 项 + 结构锚点漂移）**：
 > ① **Gap 1（阻塞）G0 R20 整行替换**为「self 通道跨商户拒绝」（`R20-self-cross-tenant.txt`、`STATUS=403`/`CODE=40301`/`IAM_CALLS=0`）；删除旧稿「IAM 全 namespace 分页 / `R20-iam-pagination.txt` / `PAGINATION_USED` / `FETCHED_ALL`」——分页语义已由 **R18** 覆盖。
 > ② **Gap 2（阻塞）G0 R21 整行替换**为「半态一致性（admin 失败不回滚名称）」（`R21-half-state.txt`、`NAME_UPDATED=1`/`IAM_NAME_MATCH=1`）；删除旧稿「同名冲突 / `R21-conflict.txt` / `CONFLICT=409`」——冲突语义已由 **R13/R17** 覆盖。
@@ -305,6 +308,7 @@
 - `docs/evidence/2459/R21-half-state.txt`
 - `docs/evidence/2459/R22-frontend-wiring.txt`
 - `docs/evidence/2459/pre-ready-2459.json`
+- `docs/evidence/2459/summary.md`
 - `docs/evidence/2459/plan.md`
 - `docs/evidence/2459/evidence.json`
 
