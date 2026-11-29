@@ -1,0 +1,19 @@
+# build=1.0.f0c3574dd # commit=f0c3574ddd577f3001aeed60d3f09afbc414d6c8 # dirty=false
+# plan_sha256=4e7ac98c7e133f05e160675e0fba807dbea56174dcd7ed149c8763570612103f
+--- comment block (orders list scope) ---
+	query := db.Model(&models.Order{})
+
+	tenantID := middleware.GetTenantID(ctx)
+	if tenantID != "" {
+		query = query.Where("tenant_id = ?", tenantID)
+	}
+	// #2686 D4：措辞按权威业务角色（business_role）口径，判定行为不变
+	// （merchant_admin 不追加 org 过滤；site_admin/site_member 按 org_id 隔离）。
+	orgID := middleware.GetOrgID(ctx)
+	if orgID != "" && orgID != tenantID {
+		query = query.Where("org_id = ?", orgID)
+	}
+	if siteID != "" {
+WAREHOUSE_COMMENT_NO_TID_OID=1
+WAREHOUSE_COMMENT_BUSINESS_ROLE=1
+RESULT: PASS

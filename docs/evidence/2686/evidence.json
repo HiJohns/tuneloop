@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "issue": 2686,
+  "build": "1.0.f0c3574dd",
+  "commit": "f0c3574ddd577f3001aeed60d3f09afbc414d6c8",
+  "dirty": false,
+  "plan_sha256": "4e7ac98c7e133f05e160675e0fba807dbea56174dcd7ed149c8763570612103f",
+  "fix_commits": [
+    "f0c3574ddd577f3001aeed60d3f09afbc414d6c8"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2686.sh r1 > docs/evidence/2686/R1-sync-gate.txt",
+      "artifacts": [
+        "docs/evidence/2686/R1-sync-gate.txt"
+      ],
+      "assert": "exit 0 且含 DEP_2681_ANCESTOR=1 SYNC_STAFF_403=1 SYNC_OWNER_200=1 SYNC_ROOT_ADMIN_200=1 SYNC_SITE_ADMIN_403=1 SYNC_NO_ROLE_403=1 NO_TID_OID_GATE=1 GO_TEST_EXIT=0",
+      "expected": "PASS",
+      "actual": "DEP_2681_ANCESTOR=1 NO_TID_OID_GATE=1 BUSINESS_ROLE_GATE=1 RED_GO_TEST_EXIT=1 RED_STAFF_200=1 RED_TEST_FAILED=1 TREE_CLEAN_AFTER_RED=1 GO_TEST_EXIT=0 SYNC_STAFF_403=1 SYNC_STAFF_NO_SITE_WRITE=1 SYNC_OWNER_200=1 SYNC_OWNER_WROTE_SITE=1 SYNC_OWNER_SITE_TENANT=1 SYNC_ROOT_ADMIN_200=1 SYNC_SITE_ADMIN_403=1 SYNC_NO_ROLE_403=1 (RESULT: PASS)",
+      "negative": "STAFF 返回 200（越权）、OWNER 被误拒、或源码仍含 tid != oid 门控 → FAIL",
+      "negative_result": "红样本实测（pre-fix handler 04281d3ee）：STAFF_HTTP=200 STAFF_CODE=20000 STAFF_SITES=1（RED_STAFF_200=1、RED_TEST_FAILED=1），即修复前直属员工越权路径确实存在且被本断言捕获；修复后同一用例 STAFF_HTTP=403 才通过，源码已无 tid != oid 门控（NO_TID_OID_GATE=1）。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "integration"
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2686.sh r2 > docs/evidence/2686/R2-sync-regression.txt",
+      "artifacts": [
+        "docs/evidence/2686/R2-sync-regression.txt"
+      ],
+      "assert": "exit 0 且含 EXISTING_SYNC_CASES=3 EXISTING_SYNC_FAIL=0 EXISTING_SYNC_OK=1",
+      "expected": "PASS",
+      "actual": "EXISTING_SYNC_CASES=3 EXISTING_SYNC_FAIL=0 GO_TEST_EXIT=0 EXISTING_SYNC_OK=1 (RESULT: PASS)",
+      "negative": "任一既有 sync 用例 FAIL 或 SKIP → FAIL",
+      "negative_result": "EXISTING_SYNC_FAIL=0、EXISTING_SYNC_CASES=3（两个 tenant 子用例 + SiteNameConflict_2671 全 PASS、0 SKIP），既有断言期望值未被改写。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "regression"
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2686.sh r3 > docs/evidence/2686/R3-warehouse-comment.txt",
+      "artifacts": [
+        "docs/evidence/2686/R3-warehouse-comment.txt"
+      ],
+      "assert": "exit 0 且含 WAREHOUSE_COMMENT_NO_TID_OID=1",
+      "expected": "PASS",
+      "actual": "WAREHOUSE_COMMENT_NO_TID_OID=1 WAREHOUSE_COMMENT_BUSINESS_ROLE=1 (RESULT: PASS)",
+      "negative": "注释仍以 tid == oid 判定 merchant_admin → FAIL",
+      "negative_result": "grep -nE 'tid [!=]= oid' backend/handlers/warehouse.go 无命中（保留原查询分支，行为冻结）。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "static"
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2686.sh r4 > docs/evidence/2686/R4-docs-sync.txt",
+      "artifacts": [
+        "docs/evidence/2686/R4-docs-sync.txt"
+      ],
+      "assert": "exit 0 且含 DOCS_NO_TID_OID=1 APIDOC_MERCHANT_ADMIN_GATE=1 UIDOC_SINGLE_TRUTH=1",
+      "expected": "PASS",
+      "actual": "DOCS_NO_TID_OID=1 APIDOC_MERCHANT_ADMIN_GATE=1 UIDOC_SINGLE_TRUTH=1 (RESULT: PASS)",
+      "negative": "文档仍写 tid == oid 判据，或 api.md 未记录 business_role 门控 → FAIL",
+      "negative_result": "两份文档的目标小节（api.md §2.6.3、ui.md §3.28.1）grep 'tid == oid' / 'tid===oid' 均无命中；api.md 未记录 business_role 门控即 FAIL 已由 APIDOC_MERCHANT_ADMIN_GATE 覆盖。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "static"
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2686.sh r5 > docs/evidence/2686/R5-business-role-util.txt",
+      "artifacts": [
+        "docs/evidence/2686/R5-business-role-util.txt"
+      ],
+      "assert": "exit 0 且含 NODE_TEST_EXIT=0 UTIL_CASES=6 UTIL_FAIL=0",
+      "expected": "PASS",
+      "actual": "NODE_TEST_EXIT=0 UTIL_CASES=6 UTIL_FAIL=0 UTIL_OK=1 (RESULT: PASS)",
+      "negative": "未知角色被升格为 merchant_admin 或任一用例失败 → FAIL",
+      "negative_result": "未知/脏值（admin、owner、manager、namespace_admin、merchant-admin、空串）归一化后均为 site_member，未被升格为 merchant_admin；用例 6/6 PASS、fail=0。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "unit"
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2686.sh r6 > docs/evidence/2686/R6-frontend-single-truth.txt",
+      "artifacts": [
+        "docs/evidence/2686/R6-frontend-single-truth.txt"
+      ],
+      "assert": "exit 0 且含 FRONTEND_NO_TID_OID=1 APP_READS_API_ROLE=1 STAFF_USES_CACHED_ROLE=1 SITE_USES_CACHED_ROLE=1 BADGE_USES_UTIL=1",
+      "expected": "PASS",
+      "actual": "FRONTEND_NO_TID_OID=1 APP_READS_API_ROLE=1 STAFF_USES_CACHED_ROLE=1 SITE_USES_CACHED_ROLE=1 BADGE_USES_UTIL=1 APP_INIT_FROM_CACHE=1 (RESULT: PASS)",
+      "negative": "三文件仍含 tid === oid 推断、App.jsx 未读 business_role、或两页未走缓存读 → FAIL",
+      "negative_result": "三文件 grep 'tid === oid' / 'info.tid === info.oid' 无命中；App.jsx 无本地 businessRole 推导链，两页 isMerchantAdmin 均来自 readCachedBusinessRole()。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "static"
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2686.sh r7 > docs/evidence/2686/R7-build-lint.txt",
+      "artifacts": [
+        "docs/evidence/2686/R7-build-lint.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0 ESLINT_EXIT=0 ESLINT_ERRORS=0 NO_UNDEF=0",
+      "expected": "PASS",
+      "actual": "BUILD_EXIT=0 ESLINT_EXIT=0 ESLINT_ERRORS=0 NO_UNDEF=0 (RESULT: PASS)",
+      "negative": "build 失败、eslint error、或 no-undef → FAIL",
+      "negative_result": "build exit 0（✓ built）、eslint 0 error、no-undef 0（27 条为既有 warning：no-use-before-define / react-hooks/exhaustive-deps）。",
+      "exit": 0,
+      "pass": true,
+      "evidence_type": "build"
+    }
+  ]
+}
