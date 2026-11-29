@@ -1,16 +1,16 @@
 {
   "issue": 2634,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2634/tmp/pre-ready-2634.Y153ZG/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2634/tmp/pre-ready-2634.WzI5oC/plan.md",
   "plan_sha256": "a3a580ed6d9326686b8ba3db941913e7957b4203da84cd142349c85b06022e4a",
-  "config_sha": "526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa",
+  "config_sha": "d926ce02e66642a1f9d268a771bbc809a9de6533",
   "provenance": {
-    "build": "1.0.58b7827f0",
-    "commit": "58b7827f010c35cd26bd7adbf20f22322cc5d228",
+    "build": "1.0.4078e0c3a",
+    "commit": "4078e0c3a00e73e1e0e8ec1db8c2d45caa74aa9f",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2634.md",
-  "timestamp": "20261129-022119",
+  "summary": "tmp/fix-summary-2634.md",
+  "timestamp": "20261129-030103",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa)"
+      "detail": "tooling_commit matches the running scripts (d926ce02e66642a1f9d268a771bbc809a9de6533)"
     },
     {
       "id": "P15",
@@ -61,11 +61,6 @@
       "id": "P17",
       "status": "PASS",
       "detail": "plan snapshot and Accepted Plan comment match the gated plan"
-    },
-    {
-      "id": "P19",
-      "status": "WARN",
-      "detail": "claim-base marker missing (legacy); base alignment unverified"
     },
     {
       "id": "P5",
@@ -100,7 +95,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2634; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2634"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2634; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2634"
     },
     {
       "id": "P13",
