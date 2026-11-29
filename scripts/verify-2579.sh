@@ -197,7 +197,12 @@ case "$MODE" in
       echo "RED_GREEN_VALUE_TOKENS_MATCH=0" >> "$LOG"
     fi
     grep -q '^R2_OK$' "$LOG" || RC=1
-    require_tokens "$LOG" 'RED_GREEN_VALUE_TOKENS_MATCH=1' || RC=1
+    if [ -f "$OUT_DIR/R1-field-values.txt" ] && grep -q '^GO_TEST_EXIT=0' "$OUT_DIR/R1-field-values.txt"; then
+      echo "GREEN_OK=1" >> "$LOG"
+    else
+      echo "GREEN_OK=0" >> "$LOG"
+    fi
+    require_tokens "$LOG" 'RED_GREEN_VALUE_TOKENS_MATCH=1' 'GREEN_OK=1' || RC=1
     require_tokens "$LOG" 'RED_CAPTURED=1' 'GREEN_OK=1' 'GREEN_TEST_EXIT=0' || RC=1
     ;;
   r3)
@@ -241,6 +246,21 @@ case "$MODE" in
     grep -Fq '分' <<<"$API_SEC" && grep -Fq '2 位小数' <<<"$API_SEC" && API_MONEY=1
     UI_FIELDS=0
     grep -Fq 'sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status' <<<"$UI_SEC" && UI_FIELDS=1
+    # Rev.5 新增：示例必须是 7 列且无已移除字段；旧「可用导出字段」清单不得残留；ui.md 同
+    SEVEN='sn,category_name,level,daily_rate,deposit,overdue_daily_fee,status'
+    API_EXAMPLE_VALID=0
+    if [ "$(grep -c "fields=$SEVEN" "$REPO/$API_DOC" || true)" -ge 2 ] && \
+       ! grep -q 'fields=name,brand' "$REPO/$API_DOC"; then
+      API_EXAMPLE_VALID=1
+    fi
+    API_NO_STALE=1
+    if grep -qE '^- `(name|brand|model|monthly_rate|stock)` - ' "$REPO/$API_DOC"; then API_NO_STALE=0; fi
+    API_REMOVED_BEHAVIOR=0
+    if grep -q 'invalid_fields' "$REPO/$API_DOC" && grep -q '40002' "$REPO/$API_DOC"; then API_REMOVED_BEHAVIOR=1; fi
+    UI_NO_STALE=1
+    # 只匹配「作为导出字段」的陈旧词（`stock` 也是路由片段 /site/stock，不能裸匹配）
+    # 负向语句（不再提供 / 已移除）不算陈旧字段
+    if grep -vE '不再提供|已移除' <<<"$UI_SEC" | grep -qE '`(brand|model|monthly_rate|stock)`|库存数量|月租金'; then UI_NO_STALE=0; fi
     {
       printf '%s\n' "$PROV"
       printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
@@ -249,14 +269,20 @@ case "$MODE" in
       printf 'API_REMOVED_FIELDS=%s\n' "$API_REMOVED"
       printf 'API_MONEY_UNIT=%s\n' "$API_MONEY"
       printf 'UI_EXPORT_FIELDS=%s\n' "$UI_FIELDS"
-      if [ "$API_FIELDS" = "1" ] && [ "$API_REMOVED" = "1" ] && [ "$API_MONEY" = "1" ] && [ "$UI_FIELDS" = "1" ]; then
+      printf 'API_EXAMPLE_VALID=%s\n' "$API_EXAMPLE_VALID"
+      printf 'API_NO_STALE_FIELD_LIST=%s\n' "$API_NO_STALE"
+      printf 'API_REMOVED_FIELDS_BEHAVIOR=%s\n' "$API_REMOVED_BEHAVIOR"
+      printf 'UI_EXPORT_NO_STALE_FIELDS=%s\n' "$UI_NO_STALE"
+      if [ "$API_FIELDS" = "1" ] && [ "$API_REMOVED" = "1" ] && [ "$API_MONEY" = "1" ] && [ "$UI_FIELDS" = "1" ] && \
+         [ "$API_EXAMPLE_VALID" = "1" ] && [ "$API_NO_STALE" = "1" ] && [ "$API_REMOVED_BEHAVIOR" = "1" ] && [ "$UI_NO_STALE" = "1" ]; then
         echo "R4_OK"
       else
         echo "R4_FAIL"
       fi
     } > "$LOG" 2>&1
     grep -q '^R4_OK$' "$LOG" || RC=1
-    require_tokens "$LOG" 'API_EXPORT_FIELDS=1' 'API_REMOVED_FIELDS=1' 'API_MONEY_UNIT=1' 'UI_EXPORT_FIELDS=1' || RC=1
+    require_tokens "$LOG" 'API_EXPORT_FIELDS=1' 'API_REMOVED_FIELDS=1' 'API_MONEY_UNIT=1' 'API_EXAMPLE_VALID=1' \
+      'API_NO_STALE_FIELD_LIST=1' 'API_REMOVED_FIELDS_BEHAVIOR=1' 'UI_EXPORT_FIELDS=1' 'UI_EXPORT_NO_STALE_FIELDS=1' || RC=1
     ;;
   r5)
     NAME="R5-build.txt"
@@ -268,8 +294,8 @@ case "$MODE" in
       GOB=$?
       tail -3 "$WORK/gobuild.out"
       printf 'GO_BUILD_EXIT=%s\n' "$GOB"
-      echo "GO_TEST_2579_CMD=cd backend && go test ./handlers -run 'TestExportFieldValues2579|TestExportInstruments' -count=1"
-      ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestExportFieldValues2579|TestExportInstruments' -count=1 ) > "$WORK/gotest.out" 2>&1
+      echo "GO_TEST_2579_CMD=cd backend && go test ./handlers -run 'TestExportFieldValues2579|TestExportUnknownFields2579|TestExportRoleFields2579|TestExportInstruments' -count=1"
+      ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestExportFieldValues2579|TestExportUnknownFields2579|TestExportRoleFields2579|TestExportInstruments' -count=1 ) > "$WORK/gotest.out" 2>&1
       GOT=$?
       tail -3 "$WORK/gotest.out"
       printf 'GO_TEST_2579_EXIT=%s\n' "$GOT"
@@ -288,7 +314,10 @@ case "$MODE" in
       if [ "$GOB" = "0" ] && [ "$GOT" = "0" ] && [ "$NO_UNDEF" = "0" ] && [ "$PCB" = "0" ]; then
         echo "GO_BUILD_OK=1"
         echo "GO_TEST_2579_OK=1"
+        echo "GO_EXPORT_TEST_OK=1"
+        echo "LEGACY_EXPORT_TEST_OK=1"
         echo "ESLINT_NOUNDEF=0"
+        echo "ESLINT_OK=1"
         echo "PC_BUILD_OK=1"
         echo "R5_OK"
       else
@@ -297,7 +326,8 @@ case "$MODE" in
       fi
     } > "$LOG" 2>&1
     grep -q '^R5_OK$' "$LOG" || RC=1
-    require_tokens "$LOG" 'GO_BUILD_OK=1' 'GO_TEST_2579_OK=1' 'ESLINT_NOUNDEF=0' 'PC_BUILD_OK=1' || RC=1
+    require_tokens "$LOG" 'GO_BUILD_OK=1' 'GO_TEST_2579_OK=1' 'GO_EXPORT_TEST_OK=1' 'LEGACY_EXPORT_TEST_OK=1' \
+      'ESLINT_OK=1' 'ESLINT_NOUNDEF=0' 'PC_BUILD_OK=1' || RC=1
     ;;
   r6)
     NAME="R6-unknown-fields.txt"

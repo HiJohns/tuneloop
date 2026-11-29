@@ -1,5 +1,5 @@
-# build=1.0.34aba1b37 # commit=34aba1b3721d27421851c637b0aeebcc6d5b16ad # dirty=false
-GENERATED_AT_HEAD=34aba1b3721d27421851c637b0aeebcc6d5b16ad
+# build=1.0.6bfc3f059 # commit=6bfc3f0593c3f35c080ea3c2a34804a14c8e468e # dirty=true
+GENERATED_AT_HEAD=5025186ddb951aa046a0dcb708aa0695134a29a6
 # 死字段移除（headerMap / List 字段选择器）+ 金额单一链复用（handler 注入 MoneyFields）
 DEAD_FIELDS_IN_HEADER=0
 DECLARED_FIELDS=9

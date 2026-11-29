@@ -1809,19 +1809,7 @@ Content-Disposition: attachment; filename="instruments_1234567890.xlsx"
 }
 ```
 
-**可用导出字段**:
-- `name` - 乐器名称
-- `brand` - 品牌
-- `model` - 型号
-- `category_name` - 分类名称
-- `level` - 级别
-- `daily_rate` - 日租金
-- `monthly_rate` - 月租金
-- `deposit` - 押金
-- `stock` - 库存
-- `status` - 状态
-- `description` - 描述
-- `images` - 图片URL
+**可用导出字段**：以 **§5.8.2** 为唯一口径（有效值 9 字段；未知字段 → `400/40002`，`data.invalid_fields` 列出）。旧清单里的 `name` / `brand` / `model` / `monthly_rate` / `stock` 已随 #2579 移除，不再接受。
 
 ---
 
