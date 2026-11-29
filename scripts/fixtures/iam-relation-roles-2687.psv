@@ -1,0 +1,48 @@
+# fixture: iam-relation-roles-2687 — 商户根组织 / 全库 IAM 关系角色只读盘点（#2687 R5）
+# captured_at: 2026-11-29T18:28:20Z
+# source=preprod-snapshot
+# tuneloop_db=tuneloop_pre_snapshot
+# iam_db=beaconiam_pre_snapshot
+#
+# --- SQL（只读，无写操作）------------------------------------------------
+# tuneloop_pre_snapshot:
+#   SELECT org_id FROM merchants WHERE parent_id IS NULL;
+#   -- 4 行：bfce6c6d…, bd6bfa4b…, 3cfa99da…, 04bfefad…（均为租户根组织 → tid == oid）
+#
+# beaconiam_pre_snapshot:
+#   SELECT role, count(*), count(DISTINCT user_id)
+#     FROM user_org_relations
+#    WHERE is_active AND org_id IN (<merchants.org_id>)
+#    GROUP BY role;
+#   -- 商户根组织：member 64/53, STAFF 7/7, ADMIN 3/3, OWNER 3/3, repair_technician 3/3
+#
+#   SELECT role, count(*), count(DISTINCT user_id)
+#     FROM user_org_relations
+#    WHERE is_active
+#    GROUP BY role;
+#   -- 全库：member 64/53, STAFF 13/13, ADMIN 7/7, OWNER 3/3, repair_technician 3/3, staff 1/1
+#
+# --- 判定口径（#2687 D1）--------------------------------------------------
+# merchant_admin 白名单 = IAM 关系角色 OWNER / ADMIN。
+# 商户根组织下其余角色（member / repair_technician / 任意未知码）为「受影响集合」，
+# 修复前它们全部被判 merchant_admin。
+#
+# declared: admin_roles=OWNER,ADMIN
+# declared: already_member_roles=STAFF,WORKER
+#   （#2681 已把这些角色在商户根组织判为 site_member，故不属于本单「受影响集合」；
+#    受影响集合 = 商户根组织下既非 admin_roles 又非 already_member_roles 的角色行）
+# declared: affected_roles=member,repair_technician
+# derived:  admin_relations=6 affected_relations=67 affected_users=56 merchant_root_relations=80
+#
+# --- 数据（scope<TAB>role<TAB>relations<TAB>users）------------------------
+merchant_root	OWNER	3	3
+merchant_root	ADMIN	3	3
+merchant_root	STAFF	7	7
+merchant_root	repair_technician	3	3
+merchant_root	member	64	53
+all	OWNER	3	3
+all	ADMIN	7	7
+all	STAFF	13	13
+all	repair_technician	3	3
+all	member	64	53
+all	staff	1	1

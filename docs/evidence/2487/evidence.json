@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "issue": "2487",
+  "build": "1.0.3b8bdf18e",
+  "commit": "3b8bdf18e8955cd9dc57f4da53bc0a4eb8598a94",
+  "dirty": false,
+  "plan_sha256": "a4c585e8fbf7f168538392ff53dd7255407162d3e601b5863d34d83fea8d2bde",
+  "tooling_commit": "acab7d27d28832d1ad366dd4c944ffb3e2ff9ca8",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2487.sh r1",
+      "artifacts": [
+        "docs/evidence/2487/R1-classify.txt"
+      ],
+      "assert": "exit 0；含 UNCLASSIFIED=0",
+      "actual": "exit=0；UNCLASSIFIED_ROWS=0；SCAN_ROWS=26；CONVERTED_ROWS=4；FILES_SCANNED=3；REASON_GENERIC_PHRASE=0；RESULT=PASS",
+      "expected": "PASS",
+      "negative": "出现无结论行 → FAIL",
+      "negative_result": "RED 实证 1（无结论行）：删除 classify_table 中任一行 → UNCLASSIFIED_ROWS>0 → RESULT: FAIL。RED 实证 2（Round 2 Bug 2 判定失真）：把 handleGrant 理由还原为泛称「前端 Form required + InputNumber min 已拦（不可达）」→ REASON_GENERIC_PHRASE=1、RESULT: FAIL；改为具体机制（rubric 分支先拦 + 40002 真实可达）后 REASON_GENERIC_PHRASE=0、RESULT: PASS",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2487.sh r2",
+      "artifacts": [
+        "docs/evidence/2487/R2-converted.txt"
+      ],
+      "assert": "exit 0；含 CONVERTED_ROWS>=1 与 CODE_FIRST=1",
+      "actual": "exit=0；CONVERTED_ROWS=4；CODE_FIRST=1；PERSIST_ALERT=1；CONVERT_FAILURES=0；RESULT=PASS（含 handleGrant 40002 → user-points-conflict）",
+      "expected": "PASS",
+      "negative": "缺 code 判定 → FAIL",
+      "negative_result": "RED 实证（Round 2 Bug 2）：移除 handleGrant 的 rubric 分支后 rubric_checks=0、CODE_FIRST=0、CONVERT_FAILURES=1 → FAIL；恢复后 CODE_FIRST=1、CONVERT_FAILURES=0 → PASS",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2487.sh r3",
+      "artifacts": [
+        "docs/evidence/2487/R3-shared.txt"
+      ],
+      "assert": "exit 0；含 SHARED_REUSE>=1 与 LOCAL_ALERT_DUP=0",
+      "actual": "exit=0；SHARED_REUSE=3；LOCAL_ALERT_DUP=0；RESULT=PASS",
+      "expected": "PASS",
+      "negative": "自建 Alert → FAIL",
+      "negative_result": "全量扫描 frontend-pc/src 的 .jsx：除 components/FormConflictAlert.jsx 外无其他 *ConflictAlert 定义（LOCAL_ALERT_DUP=0）",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2487.sh r4",
+      "artifacts": [
+        "docs/evidence/2487/R4-residual.txt"
+      ],
+      "assert": "exit 0；含 BUSINESS_TOAST_RESIDUAL=0",
+      "actual": "exit=0；PERSISTED_FUNCTIONS=4；BUSINESS_TOAST_RESIDUAL=0；KEEP_WITH_REASON=26/26；CLASSIFY_KEYS_MATCHED=26/26；CLEAR_ON_OPEN=1；CLEAR_ON_CANCEL=1；CLEAR_ON_EDIT=1；CLEAR_ON_SUCCESS=1；RESULT=PASS",
+      "expected": "PASS",
+      "negative": "残留 >0 → FAIL",
+      "negative_result": "RED 实证（Round 2 Bug 1，D8 清空）：删掉 openDetail 的 setIdCardConflict 清空与详情 Modal onCancel 的清空 → CLEAR|surface=idcard|open=0|cancel=0、CLEAR_ON_OPEN=0、CLEAR_ALL=0 → RESULT: FAIL；恢复后 8/8 清空点=1 → PASS。RED 实证（Round 2 Bug 2，残留）：移除 handleGrant 的 rubric 分支 → RESIDUAL|fn=handleGrant|business_toast_after_rubric=1、BUSINESS_TOAST_RESIDUAL=1 → RESULT: FAIL；恢复后 BUSINESS_TOAST_RESIDUAL=0 → PASS",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2487.sh r5",
+      "artifacts": [
+        "docs/evidence/2487/R5-build.txt"
+      ],
+      "assert": "exit 0；含 BUILD_OK 与 ESLINT_OK",
+      "actual": "exit=0；BUILD_OK=1；ESLINT_OK=1；LINT_ERRORS=0；PC_BUILD=1；RESULT=PASS",
+      "expected": "PASS",
+      "negative": "构建失败 → FAIL",
+      "negative_result": "npm run build 或 eslint 非 0 时脚本写出 BUILD_OK=0 / ESLINT_OK=0 并 RESULT: FAIL（本次 0 error / 2 个既有 react-hooks warning）",
+      "pass": true,
+      "exit": 0
+    }
+  ]
+}

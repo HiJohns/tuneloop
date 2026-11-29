@@ -1,0 +1,64 @@
+# build=1.0.7f447cbc8 # commit=7f447cbc831d0b467701650deb831793ad8881cb # dirty=false
+# plan_sha256=575d2cd2ba95656b3a5882a650e066a439eec23320e69ee28eb2f9ff78109baf
+# source=preprod-snapshot fixture=scripts/fixtures/iam-relation-roles-2687.psv
+--- fixture 头部（capture / SQL / 判定口径）---
+# fixture: iam-relation-roles-2687 — 商户根组织 / 全库 IAM 关系角色只读盘点（#2687 R5）
+# captured_at: 2026-11-29T18:28:20Z
+# source=preprod-snapshot
+# tuneloop_db=tuneloop_pre_snapshot
+# iam_db=beaconiam_pre_snapshot
+#
+# --- SQL（只读，无写操作）------------------------------------------------
+# tuneloop_pre_snapshot:
+#   SELECT org_id FROM merchants WHERE parent_id IS NULL;
+#   -- 4 行：bfce6c6d…, bd6bfa4b…, 3cfa99da…, 04bfefad…（均为租户根组织 → tid == oid）
+#
+# beaconiam_pre_snapshot:
+#   SELECT role, count(*), count(DISTINCT user_id)
+#     FROM user_org_relations
+#    WHERE is_active AND org_id IN (<merchants.org_id>)
+#    GROUP BY role;
+#   -- 商户根组织：member 64/53, STAFF 7/7, ADMIN 3/3, OWNER 3/3, repair_technician 3/3
+#
+#   SELECT role, count(*), count(DISTINCT user_id)
+#     FROM user_org_relations
+#    WHERE is_active
+#    GROUP BY role;
+#   -- 全库：member 64/53, STAFF 13/13, ADMIN 7/7, OWNER 3/3, repair_technician 3/3, staff 1/1
+#
+# --- 判定口径（#2687 D1）--------------------------------------------------
+# merchant_admin 白名单 = IAM 关系角色 OWNER / ADMIN。
+# 商户根组织下其余角色（member / repair_technician / 任意未知码）为「受影响集合」，
+# 修复前它们全部被判 merchant_admin。
+#
+# declared: admin_roles=OWNER,ADMIN
+# declared: already_member_roles=STAFF,WORKER
+#   （#2681 已把这些角色在商户根组织判为 site_member，故不属于本单「受影响集合」；
+#    受影响集合 = 商户根组织下既非 admin_roles 又非 already_member_roles 的角色行）
+# declared: affected_roles=member,repair_technician
+# derived:  admin_relations=6 affected_relations=67 affected_users=56 merchant_root_relations=80
+#
+# --- 数据（scope<TAB>role<TAB>relations<TAB>users）------------------------
+merchant_root	OWNER	3	3
+merchant_root	ADMIN	3	3
+merchant_root	STAFF	7	7
+merchant_root_relations=80
+all_relations=91
+admin_relations=6
+affected_relations=67
+affected_users=56
+affected_roles=member,repair_technician
+already_member_relations=7
+all_admin_relations=10
+DECLARED_ADMIN_ROLES=OWNER,ADMIN
+PROVENANCE_OK=1
+QUERY_PRESENT=1
+ADMIN_ROLES=OWNER,ADMIN
+ADMIN_RELATIONS_CONSISTENT=1
+NO_ADMIN_IN_AFFECTED=1
+AFFECTED_RELATIONS_GT_0=1
+MATRIX_CONSISTENT=1
+ALREADY_MEMBER_ROLES=STAFF,WORKER
+AFFECTED_RELATIONS=67
+AFFECTED_ROLES=member,repair_technician
+RESULT: PASS

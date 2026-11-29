@@ -1,0 +1,125 @@
+batch:
+  id: 2026-11-21-tuneloop
+  groups:
+    A:
+      head: 2449
+      wip_limit: 1
+    B:
+      head: 2436
+      wip_limit: 1
+  tasks:
+  - issue: 2449
+    group: A
+    order: 1
+    size: S
+    depends_on: []
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2443
+    group: A
+    order: 2
+    size: M
+    depends_on: []
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2423
+    group: A
+    order: 3
+    size: M
+    depends_on:
+    - 2443
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2339
+    group: A
+    order: 4
+    size: M
+    depends_on:
+    - 2443
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2334
+    group: A
+    order: 5
+    size: M
+    depends_on:
+    - 2339
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2424
+    group: A
+    order: 6
+    size: M
+    depends_on:
+    - 2423
+    - 2334
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2444
+    group: A
+    order: 7
+    size: M
+    depends_on:
+    - 2443
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2436
+    group: B
+    order: 1
+    size: S
+    depends_on: []
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2372
+    group: B
+    order: 2
+    size: M
+    depends_on: []
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2447
+    group: B
+    order: 3
+    size: M
+    depends_on: []
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2448
+    group: B
+    order: 4
+    size: M
+    depends_on:
+    - 2449
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2435
+    group: B
+    order: 5
+    size: M
+    depends_on:
+    - 2443
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2445
+    group: B
+    order: 6
+    size: M
+    depends_on:
+    - 2443
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2446
+    group: B
+    order: 7
+    size: M
+    depends_on:
+    - 2445
+    hotspots: []
+    cross_group_wait: false
+  - issue: 2434
+    group: B
+    order: 8
+    size: M
+    depends_on: []
+    hotspots: []
+    cross_group_wait: false
