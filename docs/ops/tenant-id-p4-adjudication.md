@@ -70,7 +70,7 @@
 | `roles` | `anchor-candidate` | 3 | auto-scope | `keep-with-reason` | P2 §3「平台级/创建者元数据（tenant 非访问范围）→ 不回填」：36 行中 12 org / 24 other，角色模板为平台资源 | B4 | 创建者元数据 |
 | `settlement_calculations` | `anchor-candidate` | 3 | auto-scope | `rename-org-anchor` | P2 §3「已一致（全部商户 org）」18/18；rename tenant_id → org_id | B2 | 商户 org 锚 |
 | `site_members` | `anchor-candidate` | 26 | auto-scope | `owner-decision` | D2 硬约束：普通网点 tenant_id=商户 org，但中转网点必须=平台租户（#2552/#2554、AGENTS.md 隔离规则 8）；同一列两种语义，禁止判 drop | B5 | 本地租户作用域 |
-| `system_settings` | `anchor-candidate` | 39 | auto-scope | `keep-with-reason` | P2 §3「平台级（含商户 webhook 覆盖行）→ 不回填」：21 行中 12 zero / 2 org / 1 amb / 6 other；raw SQL backend/services/webhook.go:110 | B4 | 平台租户 |
+| `system_settings` | `anchor-candidate` | 39 | auto-scope | `keep-with-reason` | P2 §3「平台级/创建者元数据（tenant 非访问范围）→ 不回填」（含商户 webhook 覆盖行）：21 行中 12 zero / 2 org / 1 amb / 6 other；raw SQL backend/services/webhook.go:110 | B4 | 平台租户 |
 | `technician_profiles` | `anchor-candidate` | 15 | auto-scope | `rename-org-anchor` | 迁移 20261020001 回填为商户 org（4 行：1 org / 3 amb 由迁移覆盖，待部署）；rename tenant_id → org_id | B2 | 商户 org 锚 |
 | `appeals` | `redundant` | 7 | auto-scope | `drop-candidate` | P2 §3 空表；class=redundant 已含 org_id → tenant_id 为冗余列，rename 后留观察期再 DROP | B3 | 商户 org 锚 |
 | `audit_logs` | `redundant` | 6 | auto-scope | `keep-with-reason` | P2 §3「审计历史记录（操作者当时的 tenant 事实）→ 不回填（回填会篡改审计事实）」：1529 行，列本身是审计事实，删列即篡改历史 | B4 | 创建者元数据 |
@@ -84,7 +84,7 @@
 | `order_payment_records` | `redundant` | 10 | auto-scope | `drop-candidate` | P2 §3「零租户=顾客预支付流水（order_id 全 NULL）→ 不回填；org 行已一致」：176 行中 32 zero / 144 org；已含 org_id，零租户行无锚无需补偿 | B3 | 商户 org 锚 |
 | `order_status_history` | `redundant` | 14 | auto-scope | `drop-candidate` | P2 §3「已一致（全部商户 org）」162/162 且已含 org_id → tenant_id 冗余 | B3 | 商户 org 锚 |
 | `orders` | `redundant` | 39 | auto-scope | `drop-candidate` | P2 §3「已一致（全部商户 org）」83/83 且已含 org_id；identity_refs=39 / gate_refs=288 → 必须单批（高引用表） | B3 | 商户 org 锚 |
-| `sites` | `redundant` | 34 | auto-scope | `drop-candidate` | P2 §3「已一致（预生产 1 行北京中转站 tenant=org=3cfa99da，值碰撞非偏差）」且已含 org_id；网点仍是本地作用域载体（应用 org_id/site_id 过滤） | B3 | 商户 org 锚 |
+| `sites` | `redundant` | 34 | auto-scope | `drop-candidate` | P2 §3 已一致（预生产 1 行「北京中转站」tenant=org=3cfa99da，值碰撞非偏差）且已含 org_id；网点仍是本地作用域载体（应用 org_id/site_id 过滤） | B3 | 商户 org 锚 |
 | `staff_invites` | `redundant` | 11 | auto-scope | `drop-candidate` | P2 §3 空表且已含 org_id → tenant_id 冗余（唯一约束 uniq_staff_invites_pending_2114 含 tenant_id，删列前须先重建约束） | B3 | 商户 org 锚 |
 | `technicians` | `redundant` | 1 | auto-scope | `drop-candidate` | P2 §3 空表且已含 org_id → tenant_id 冗余 | B3 | 商户 org 锚 |
 | `users` | `redundant` | 63 | auto-scope | `keep-with-reason` | P2 §3「本地缓存（S1 不可靠）；membership 为权威 → 不回填（P3 停止依赖）」；#2567 起 users.{role,tenant_id,org_id} 为成员关系缓存三元组，保留列、退出租户过滤另批 | B4 | 本地租户作用域 |
