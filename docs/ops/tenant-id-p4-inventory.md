@@ -186,6 +186,30 @@ raw SQL 活引用表，**不得**出现在本清单，已全部移入 §5。每�
 | `ownership_certificates` | redundant | pre | 0 | 0 | auto-scope |
 | `site_images` | metadata | pre | 0 | 0 | auto-scope |
 
+### 4.0 批 1 处置进度（#2643，迁移 `20261128002`）
+
+本节 12 行由 #2643（P4-S2 批 1）执行 **rename**：`tenant_id → tenant_id_deprecated`。
+证据：`docs/evidence/2643/`（R1 清单 / R2 up / R3 down / R4 启动校验 / R5 作用域 / R6 门禁 / R7 构建）。
+
+| table | 实际处置 | 迁移 | 证据 |
+|---|---|---|---|
+| `bak_2211_order_payment_records` | renamed → `tenant_id_deprecated`（表 drop 延后到终批，D2） | 20261128002 | `docs/evidence/2643/R2-migration-up.txt` |
+| `bak_2211_points_transactions` | renamed → `tenant_id_deprecated`（表 drop 延后到终批，D2） | 20261128002 | `docs/evidence/2643/R2-migration-up.txt` |
+| `bak_2211_users` | renamed → `tenant_id_deprecated`（表 drop 延后到终批，D2） | 20261128002 | `docs/evidence/2643/R2-migration-up.txt` |
+| `brand_configs` | renamed + model tag + 工件登记 | 20261128002 | `docs/evidence/2643/R4-startup-validation.txt` |
+| `instrument_photo_specs` | renamed + model tag + 工件登记 | 20261128002 | `docs/evidence/2643/R4-startup-validation.txt` |
+| `inventory_transfers` | renamed + model tag + 工件登记（DEFAULT 保留） | 20261128002 | `docs/evidence/2643/R2-migration-up.txt` |
+| `maintenance_session_records` | renamed + model tag + 工件登记 | 20261128002 | `docs/evidence/2643/R4-startup-validation.txt` |
+| `maintenance_sessions` | renamed + model tag + 工件登记 | 20261128002 | `docs/evidence/2643/R4-startup-validation.txt` |
+| `maintenance_tickets` | renamed + model tag + 工件登记（DEFAULT 保留） | 20261128002 | `docs/evidence/2643/R2-migration-up.txt` |
+| `maintenance_workers` | renamed + model tag + 工件登记 | 20261128002 | `docs/evidence/2643/R4-startup-validation.txt` |
+| `ownership_certificates` | renamed + model tag + 工件登记（DEFAULT 保留） | 20261128002 | `docs/evidence/2643/R2-migration-up.txt` |
+| `site_images` | renamed + model tag + 工件登记（DEFAULT 保留） | 20261128002 | `docs/evidence/2643/R2-migration-up.txt` |
+
+注：`bak_2211_*` 不登记工件断言——它们只存在于预生产，登记会让 dev/prod 在
+`schema_migrations ≥ 20261128002` 后因表缺失启动 FATAL（#2643 Decision Lock D4）。
+
+
 ### 4.1 auto-scope-only 清单（删列前必须给替代过滤方案）
 
 `gate_refs == 0 ∧ plumbing_dep == auto-scope` 的表共 **9** 张：这些表在 Go 侧没有任何显式
@@ -194,6 +218,14 @@ raw SQL 活引用表，**不得**出现在本清单，已全部移入 §5。每�
 因此「零字面量」**不等于**「可以安全删列」——删字段能编译、删列后启动列校验也通过，代价是
 **自动租户作用域静默失效**。处置这些表前必须先落地替代过滤（显式 `org_id`/`site_id` 条件或显式
 `tenant_id` 谓词）。
+
+**rename 期（#2643 起）的过渡方案**：批 1 的 9 张表已改名 `tenant_id → tenant_id_deprecated`，
+自动作用域不再硬编码列名——`addTenantScope` 注入 `clause.Column{Name: field.DBName}`，
+`DBName` 由模型 gorm tag 的 `column:tenant_id_deprecated` 决定（单一列名来源，渲染期已实测
+`SCOPE_HELPER_COLUMN=tenant_id_deprecated`，旧硬编码写法报 42703；见
+`docs/evidence/2643/R5-tenant-scope.txt`）。因此 rename 期租户过滤**不会**静默失效。
+真正的「删列前替代过滤方案」（显式 `org_id`/`site_id` 谓词）仍是 **DROP 批次**的义务
+（#2643 Decision Lock D10），本批不删列、不删字段，故不承担该义务。
 
 | table | class | env | identity_refs | gate_refs | test_identity_refs |
 |---|---|---|---:|---:|---:|
@@ -301,6 +333,8 @@ ORDER BY 1, 2;
 | JSON tag（`json:"tenant_id"`） | 契约外溢面（前端/文档） | `frontend_refs` 全局计数 + `--assert-no-live-literal` |
 | DB 侧 DEFAULT / 触发器 / 视图 | 列级语义 | §6 ops 只读模板（本单不连库） |
 | 其他仓库（beaconiam 等） | 跨仓引用 | 不扫描；跨仓依赖按 `external:` 依赖登记 |
+| **被跟踪的历史垃圾文件** `backend/models/models.go.orig`（含旧 `tenant_id` tag，未参与编译） | 静态 tag 断言若扫全目录会把旧 tag 计入 | tag/字段断言一律限定 `backend/models/*.go`（编译单元），不得把 `.orig` 计入 `MODEL_TAG_OLD`；文件清理另立 Issue（#2643 Out of Scope） |
+| **`information_schema` 是跨 schema 全局视图** | 同库其它 schema 的同名表会污染「列存在/列缺失/默认值」断言 | drill 断言一律带 `table_schema = <scratch>`；`validateModelColumns`/`verifyArtifacts` 本身无 schema 过滤，故以 schema 限定的 `EFFECTIVE_COLUMN_DEPRECATED`/`ARTIFACT_*` 为主证据（#2360 先例 + #2643 R2/R4 实测） |
 
 **行号不作断言**（D14）：本文件与证据里的 `file:line` 以行号基座 `origin/develop@ad6e1a507` 为准，
 只供人工核对；rebase 后行号漂移只更新记录，不得据此判 FAIL。R6 的判定用内容锚点

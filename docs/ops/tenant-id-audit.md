@@ -45,11 +45,11 @@
 |---|:---:|---:|---|
 | `appeals` | 是 | -1 | ☐ |
 | `audit_logs` | 是 | 1349 | ☐ |
-| `bak_2211_order_payment_records` | 是 | -1 | ☐ |
-| `bak_2211_points_transactions` | 否 | -1 | ☐ |
-| `bak_2211_users` | 是 | -1 | ☐ |
+| `bak_2211_order_payment_records` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002)；表 DROP 移至父任务 #2256 终批（#2643 D2） |
+| `bak_2211_points_transactions` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002)；表 DROP 移至父任务 #2256 终批（#2643 D2） |
+| `bak_2211_users` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002)；表 DROP 移至父任务 #2256 终批（#2643 D2） |
 | `banners` | 否 | 4 | ☐ |
-| `brand_configs` | 否 | -1 | ☐ |
+| `brand_configs` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `categories` | 否 | 32 | ☐ |
 | `clients` | 否 | -1 | ☐ |
 | `damage_reports` | 是 | 5 | ☐ |
@@ -58,17 +58,17 @@
 | `forwarding_sessions` | 是 | -1 | ☐ |
 | `instrument_loss_records` | 否 | -1 | ☐ |
 | `instrument_media` | 是 | 2312 | ☐ |
-| `instrument_photo_specs` | 否 | -1 | ☐ |
+| `instrument_photo_specs` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `instrument_promo_overrides` | 否 | -1 | ☐ |
 | `instrument_properties` | 否 | 242 | ☐ |
 | `instruments` | 是 | 218 | ☐ |
-| `inventory_transfers` | 是 | -1 | ☐ |
+| `inventory_transfers` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `invoice_applications` | 否 | -1 | ☐ |
 | `leases` | 否 | -1 | ☐ |
-| `maintenance_session_records` | 否 | -1 | ☐ |
-| `maintenance_sessions` | 是 | -1 | ☐ |
-| `maintenance_tickets` | 是 | -1 | ☐ |
-| `maintenance_workers` | 是 | -1 | ☐ |
+| `maintenance_session_records` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
+| `maintenance_sessions` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
+| `maintenance_tickets` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
+| `maintenance_workers` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `merchant_members` | 否 | 8 | ☐ |
 | `merchant_pricing_configs` | 否 | 4 | ☐ |
 | `merchant_settlement_configs` | 否 | -1 | ☐ |
@@ -78,7 +78,7 @@
 | `order_refund_records` | 否 | 26 | ☐ |
 | `order_status_history` | 是 | 129 | ☐ |
 | `orders` | 是 | 82 | ☐ |
-| `ownership_certificates` | 是 | -1 | ☐ |
+| `ownership_certificates` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `payment_sessions` | 否 | -1 | ☐ |
 | `pending_orders` | 否 | -1 | ☐ |
 | `points_transactions` | 否 | 3 | ☐ |
@@ -87,7 +87,7 @@
 | `repair_requests` | 否 | -1 | ☐ |
 | `roles` | 否 | 32 | ☐ |
 | `settlement_calculations` | 否 | -1 | ☐ |
-| `site_images` | 否 | -1 | ☐ |
+| `site_images` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `site_members` | 否 | 7 | ☐ |
 | `sites` | 是 | 2 | ☐ |
 | `staff_invites` | 是 | -1 | ☐ |
