@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2660,
-  "build": "1.0.b6ea6f6",
-  "commit": "b6ea6f6210a472e3f419fc586011a987ffdc9404",
+  "build": "1.0.07ef7c0",
+  "commit": "07ef7c0ba8f3ac06f9982e1b92e1c3a7be030fe7",
   "dirty": false,
   "plan_sha256": "185f5f8f0378745c34a17209844fe47fa833ce223e106d9f9bf011424f81cd9f",
   "environment": "worktree /home/coder/worktrees/tuneloop/wt-2660 (branch issue-2660, base origin/develop 6027f0774, rework after round-1 audit REJECT); read-only static analysis (bash + python3, no DB, no network); zero DDL, zero business-code change",
