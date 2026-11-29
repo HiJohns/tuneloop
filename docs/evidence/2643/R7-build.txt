@@ -1,5 +1,5 @@
 # build=1.0.245e4f517 # commit=245e4f51788510d951551a3e60036351b3d119d5 # dirty=false
-GENERATED_AT_HEAD=245e4f51788510d951551a3e60036351b3d119d5
+GENERATED_AT_HEAD=605be05eefc58de628935af06c482de146289653
 # 子任务口径（#2651）：go build 全量 + 定向测试 + 编译冒烟；全量 go test 由批次/父任务 gate 承担
 GO_BUILD_EXIT=0
 TARGETED_TEST_EXIT=0
@@ -7,24 +7,24 @@ COMPILE_SWEEP_EXIT=0
 DIFF_FILES_OUTSIDE_SCOPE=0
 BASE_REF=origin/issue-2642
 --- build (tail) ---
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 at_ms=1795905846601 wait_ms=169
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 wait_ms=169
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795905942215 hold_ms=95614
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-546822 at_ms=1795914078631 wait_ms=94
+[heavy-lock] acquired scope=host slot=0 node=opencode-546822 wait_ms=94
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795914194711 hold_ms=116080
 --- targeted test (tail) ---
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 at_ms=1795905942533 wait_ms=187
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s206-p206-976cd1 wait_ms=187
-ok  	tuneloop-backend/database	2.636s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795905946692 hold_ms=4159
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-556187 at_ms=1795914195380 wait_ms=360
+[heavy-lock] acquired scope=host slot=0 node=opencode-556187 wait_ms=360
+ok  	tuneloop-backend/database	4.522s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795914209354 hold_ms=13974
 --- compile sweep (tail) ---
-sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
-sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
-123133 |   zTail = strrchr(zName, '_');
-       |         ^
-ok  	tuneloop-backend/services	0.024s [no tests to run]
-ok  	tuneloop-backend/services/tencentcloud	0.006s [no tests to run]
-ok  	tuneloop-backend/services/wechatpay	0.010s [no tests to run]
+?   	tuneloop-backend/internal/tasks	[no test files]
+ok  	tuneloop-backend/middleware	0.113s [no tests to run]
+ok  	tuneloop-backend/models	0.065s [no tests to run]
+ok  	tuneloop-backend/service	0.120s [no tests to run]
+ok  	tuneloop-backend/services	0.013s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.004s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.009s [no tests to run]
 ?   	tuneloop-backend/testutil	[no test files]
 ?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
 ?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
 ?   	tuneloop-backend/tools/oss_smoke	[no test files]
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795906064234 hold_ms=117266
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795914402387 hold_ms=192911

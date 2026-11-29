@@ -1,5 +1,5 @@
 # build=1.0.245e4f517 # commit=245e4f51788510d951551a3e60036351b3d119d5 # dirty=false
-GENERATED_AT_HEAD=245e4f51788510d951551a3e60036351b3d119d5
+GENERATED_AT_HEAD=605be05eefc58de628935af06c482de146289653
 DRILL_ENV=host=127.0.0.1 port=15433 user=tuneloop_user db=tuneloop_test_template strict=1
 # up 迁移（12 表改名）：fixture = 9 张 LIKE public.<t> INCLUDING ALL + 3 张 bak_* 合成（各 1 行）
 # 断言 all schema-scoped（information_schema 跨 schema，必须带 table_schema）
@@ -11,7 +11,7 @@ UP_BAK_ROWS_PRESERVED=3
 UP_DEFAULT_PRESERVED=4
 UP_INDEX_PRESERVED_TABLES=12
 === RUN   TestTenantIDP4Batch1MigrationUp
---- PASS: TestTenantIDP4Batch1MigrationUp (0.54s)
+--- PASS: TestTenantIDP4Batch1MigrationUp (1.64s)
 === RUN   TestTenantIDP4Batch1DriftFailsFast
---- PASS: TestTenantIDP4Batch1DriftFailsFast (0.38s)
+--- PASS: TestTenantIDP4Batch1DriftFailsFast (0.59s)
 R2_TEST_EXIT=0

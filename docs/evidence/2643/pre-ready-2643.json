@@ -1,16 +1,16 @@
 {
   "issue": 2643,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2643/tmp/pre-ready-2643.MGtA2o/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2643/tmp/pre-ready-2643.CIoaTf/plan.md",
   "plan_sha256": "8863e4d145ff1d3f1d70c242e782c4e65e9bed2616b275346ac988a19471068e",
-  "config_sha": "ba3b5c40a6cace9715999be1f9521fbac4ce2d9b",
+  "config_sha": "5f5a60e0e1e33c46fbb75545d5e884f6f12b1c0e",
   "provenance": {
     "build": "1.0.245e4f517",
     "commit": "245e4f51788510d951551a3e60036351b3d119d5",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2643.md",
-  "timestamp": "20261128-225040",
+  "summary": "/tmp/opencode/2643-summary.md",
+  "timestamp": "20261129-010646",
   "checks": [
     {
       "id": "P1",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
     },
     {
       "id": "P12",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (ba3b5c40a6cace9715999be1f9521fbac4ce2d9b)"
+      "status": "WARN",
+      "detail": "tooling_commit mismatch: evidence=ba3b5c40a6cace9715999be1f9521fbac4ce2d9b config_sha=5f5a60e0e1e33c46fbb75545d5e884f6f12b1c0e"
     },
     {
       "id": "P15",
@@ -69,8 +69,8 @@
     },
     {
       "id": "P6",
-      "status": "PASS",
-      "detail": "all changed files are declared in the Accepted Plan"
+      "status": "WARN",
+      "detail": "no changed files supplied or staged; scope check has nothing to verify"
     },
     {
       "id": "P7",
@@ -95,7 +95,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2643; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2643"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2643; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2643"
     },
     {
       "id": "P13",
