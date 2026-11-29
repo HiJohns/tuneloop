@@ -89,7 +89,10 @@ go_test_2579() { # out
 
 # 从 go test -v 输出中抽取 token（行前缀为 `file.go:NNN:`，不能锚定行首）。
 extract_tokens() { # log
-  grep -oE '(MONEY_[A-Z_]+|LEVEL_CAPTION_A|CATEGORY_NAME_A|STATUS_A|HEADER_COUNT|HEADER_JOINED)=.*' "$1" | sort -u
+  # Rev.5：证据行新增了大量 token（未知字段 STATUS/CODE/INVALID_FIELDS/NO_FILE_BODY、
+  # 角色裁剪 STAFF_*/ADMIN_*、空表头 HEADER_EMPTY_COUNT），提取器必须同步，否则
+  # artifact 里"测试断言通过但 token 缺席"→ 行判 FAIL（本轮实测踩到）。
+  grep -oE '(MONEY_[A-Z_]+|LEVEL_CAPTION_A|CATEGORY_NAME_A|STATUS_A|STATUS|CODE|INVALID_FIELDS|NO_FILE_BODY|HEADER_COUNT|HEADER_JOINED|HEADER_EMPTY_COUNT|STAFF_[A-Z_]+|ADMIN_[A-Z_]+)=.*' "$1" | sort -u
 }
 
 # 红证计数：金额/级别 token 为空（旧实现 getFieldValue 返回空串），即「空白列」。

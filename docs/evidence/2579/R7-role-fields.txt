@@ -1,0 +1,11 @@
+# build=1.0.6bfc3f059 # commit=6bfc3f0593c3f35c080ea3c2a34804a14c8e468e # dirty=true
+GENERATED_AT_HEAD=dd35e94d0a101a1a89ba0af5bc629edfaac0fc5e
+# D9：导出字段 ⊆ 列表可见字段——后端按 instrument:delete 裁剪，前端 buildStockExportParams 单点产出口径一致
+ADMIN_FIELDS_INCLUDE_PRICE=1
+ADMIN_HEADERS=识别码|分类名称|级别|日租金|押金|逾期租金|状态
+STAFF_FIELDS_EXCLUDE_PRICE=1
+STAFF_HEADERS=识别码|分类名称|级别|状态
+R7_TEST_EXIT=0
+FRONTEND_TRIMS_SAME=1
+FIELDS_SINGLE_SOURCE=1
+R7_OK
