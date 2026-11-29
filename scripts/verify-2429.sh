@@ -16,6 +16,13 @@ esac
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"; cd "$REPO_ROOT"
 export PATH="/usr/local/go/bin:${PATH}"
+# node 不在默认 PATH（nvm 安装）时补 v22 LTS 目录；R6 的 node --test 需要它。
+if ! command -v node >/dev/null 2>&1; then
+  for _node_bin in "$HOME"/.nvm/versions/node/v22*/bin; do
+    [ -d "$_node_bin" ] && PATH="$_node_bin:${PATH}" && break
+  done
+  export PATH
+fi
 if [ -f "$REPO_ROOT/backend/.env" ]; then
   set -a; . "$REPO_ROOT/backend/.env"; set +a
 fi
@@ -33,7 +40,7 @@ DIRTY=false
 if [ -n "$(git status --porcelain --untracked-files=no | grep -v 'docs/evidence/2429/' || true)" ]; then
   DIRTY=true
 fi
-PROVENANCE="# build=$BUILD commit=$COMMIT dirty=$DIRTY"
+PROVENANCE="# build=$BUILD # commit=$COMMIT # dirty=$DIRTY"
 
 case "$MODE" in
   r1-go)
@@ -71,7 +78,7 @@ case "$MODE" in
       chk() { if eval "$1"; then echo "OK: $2"; else echo "MISSING: $2"; fail=1; fi; }
       chk "! grep -q 'siteIDChanged' backend/handlers/user_staff.go" "siteIDChanged removed"
       chk "! grep -q 'currentSiteID' backend/handlers/user_staff.go" "single-site Scan removed"
-      chk "grep -q 'newOrgID != oldOrgID' backend/handlers/user_staff.go" "org-level compare"
+      chk "grep -q 'orgChanged := targetOrg != oldOrg' backend/handlers/user_staff.go" "org-level compare (performSiteTransfer, #2466)"
       chk "grep -q 'site_memberships' backend/handlers/user_staff.go" "memberships returned"
       chk "grep -q 'func (h \\*UserStaffHandler) GetStaffUser' backend/handlers/user_staff.go" "GetStaffUser present"
       chk "grep -q '/admin/staff/:id' backend/main.go" "route registered"
@@ -85,11 +92,23 @@ case "$MODE" in
     exit "${PIPESTATUS[0]}"
     ;;
   r4-manual)
-    if tail -5 docs/evidence/2429/R4-manual.md | grep -q '^RESULT: PASS'; then
-      echo "MANUAL_OK: docs/evidence/2429/R4-manual.md"
+    # 人工回执不是命令产出，但 P14（evidence-artifacts.sh）要求每个 artifact 首行为
+    # `# build=… # commit=… # dirty=…`。此处由脚本幂等维护首行 provenance，
+    # Owner 的核对内容与 RESULT 行保持原样、不被改写。
+    {
+      existing="$(cat "$ART" 2>/dev/null || true)"
+      printf '%s\n' "$PROVENANCE"
+      if printf '%s\n' "$existing" | head -n 1 | grep -Eq '^# build=[^ ]+ # commit=[0-9a-f]{7,40} # dirty=(true|false)$'; then
+        printf '%s\n' "$existing" | tail -n +2
+      else
+        printf '%s\n' "$existing"
+      fi
+    } > "$ART.tmp" && mv "$ART.tmp" "$ART"
+    if tail -5 "$ART" | grep -q '^RESULT: PASS'; then
+      echo "MANUAL_OK: $ART"
       exit 0
     fi
-    echo "MANUAL_PENDING: docs/evidence/2429/R4-manual.md（Owner 未签）"
+    echo "MANUAL_PENDING: $ART（Owner 未签）"
     exit 1
     ;;
 esac

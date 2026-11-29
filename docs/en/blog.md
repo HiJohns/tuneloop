@@ -474,3 +474,4 @@
 - 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2626
 - 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2621 (identity self-queries bypass tenant scope; staff order list scoped to current org + fail-closed)
 - 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2612（PC 两族 124 处异常文案收口 userFacingErrorMessage；Ops Follow-up #2652）
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2647

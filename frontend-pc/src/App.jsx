@@ -14,6 +14,7 @@ import {
 
 import { ProtectedRoute, AuthGuard, getToken, storeToken } from './components/ProtectedRoute'
 import { api, initPermissionMapping, reportPCActivity } from './services/api'
+import { userFacingErrorMessage } from './services/apiError'
 import { startActivityTracking } from './utils/pcSession'
 import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
@@ -771,7 +772,7 @@ function onMenuClick(e) {
              <Route path="/instruments/list/add" element={<ProtectedRoute><InstrumentForm /></ProtectedRoute>} />
              <Route path="/instruments/list/edit/:id" element={<ProtectedRoute><InstrumentForm /></ProtectedRoute>} />
               <Route path="/instruments/detail/:id" element={<ProtectedRoute><InstrumentDetail /></ProtectedRoute>} />
-               <Route path="/instruments/batch-import" element={<ProtectedRoute><BatchImport /></ProtectedRoute>} />
+               <Route path="/instruments/batch-import" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['instrument:create'] }}><BatchImport /></ProtectedRoute>} />
                 <Route path="/instruments/:id/edit" element={<ProtectedRoute><InstrumentForm /></ProtectedRoute>} />
                 <Route path="/instruments/properties" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['attribute:manage'] }}><PropertyList /></ProtectedRoute>} />
                 <Route path="/organization/sites/bulk-import" element={<ProtectedRoute requiredPermission={{ sysPermBits: [12] }}><SiteBulkImport /></ProtectedRoute>} />
@@ -955,7 +956,7 @@ function OAuthCallback() {
       } catch (error) {
         console.error('%c[CALLBACK DEBUG] exchange FAILED', 'color: red;', { message: error.message, stack: error.stack })
         setLoading(false)
-        setErrorMsg(error.message || '认证失败')
+        setErrorMsg(userFacingErrorMessage(error, '认证失败'))
         localStorage.removeItem('token')
         localStorage.removeItem('token_expiry')
         // Don't auto-redirect — let user see the error and manually retry

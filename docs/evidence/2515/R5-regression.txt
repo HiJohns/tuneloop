@@ -1,0 +1,24 @@
+# build=1.0.12f7e2009 # commit=12f7e2009ba71485d96ab07cb03f86299661b116 # dirty=false
+# R5 既有 TestInstrumentLoss_* 套件回归
+--- PASS: TestInstrumentLoss2515_SiteScope (1.25s)
+--- PASS: TestInstrumentLoss2515_SiteAdminScope (1.15s)
+--- PASS: TestInstrumentLoss2515_MerchantAndPlatform (1.51s)
+--- PASS: TestInstrumentLoss2515_MultiSiteStaff (1.35s)
+--- PASS: TestInstrumentLoss2515_NegativeCrossSiteInstrument (1.25s)
+--- PASS: TestInstrumentLoss_InLease_Settlement (0.97s)
+--- PASS: TestInstrumentLoss_PreLease_FullRefund (0.96s)
+--- PASS: TestInstrumentLoss_Returning_Rent (1.11s)
+--- PASS: TestInstrumentLoss_Restore_Reversal (0.90s)
+--- PASS: TestInstrumentLoss_Restore_Damaged_Hold (1.05s)
+--- PASS: TestInstrumentLoss_NoLease_RecordsOnly (1.07s)
+--- PASS: TestInstrumentLoss_ShortfallPayCallback (0.91s)
+--- PASS: TestInstrumentLoss2510_IDDomainRootCause (0.88s)
+--- PASS: TestInstrumentLoss2510_RegisterBySiteOrg (0.82s)
+--- PASS: TestInstrumentLoss2510_RestoreBySiteOrg (0.81s)
+--- PASS: TestInstrumentLoss2510_CrossOrgDenied (0.82s)
+--- PASS: TestInstrumentLoss2510_OldOidConventionDenied (0.84s)
+ok  	tuneloop-backend/handlers	20.080s
+REGRESSION_RC=0
+FAIL_COUNT=0
+REGRESSION_PASS=1
+R5_OK

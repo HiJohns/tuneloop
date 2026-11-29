@@ -1,0 +1,9 @@
+# build=1.0.395635d10 # commit=395635d101edabb3be226afbed2dcc9a25c51453 # dirty=false
+GENERATED_AT_HEAD=395635d101edabb3be226afbed2dcc9a25c51453
+BATCH=drift-backfill-1128
+COMMAND=cd backend && go build ./... && go test ./... -count=1 -timeout 20m -p 2
+FULL_SUITE_EXIT=0
+FAIL_COUNT=0
+PANIC_COUNT=0
+DURATION_SEC=808
+TIMEOUT=25m

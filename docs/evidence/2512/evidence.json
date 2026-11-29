@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "issue": 2512,
+  "build": "1.0.670597f7",
+  "commit": "670597f731453d620bba57034eef33d38bdc368e",
+  "dirty": false,
+  "plan_sha256": "52d374460ff1856132bb595ea246b4aa4d27f88d725e03ec53c14eb32b9aec06",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2512 (branch issue-2512, merged origin/develop 76a938bd0); Postgres test DB 127.0.0.1:15433/tuneloop_test_2512_r* (per-row isolated DB); fake none (real DB fixtures); HEAD=670597f731453d620bba57034eef33d38bdc368e",
+  "tooling_commit": "a017a25d46fec75ebb30fd9e19eb220c51fb166a",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2512.sh r1 > docs/evidence/2512/R1-guest-org-from-site.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2512/R1-guest-org-from-site.txt"
+      ],
+      "assert": "exit 0；grep -q '^R1_OK$' 且 grep -q 'ORDER_ORG_MATCHES_SITE_ORG=1'",
+      "actual": "PASS：R1_OK；ORDER_ORG=SITE_ORG（aOrg）且 ORDER_ORG != aID；OLD_FALLBACK_IS_SITE_ID=1、RED_CONFIRMED=1；产物含 --- pre-fix code --- 段，PRE_FIX_SITE_ID_AS_ORG_LINES=4（origin/develop 旧实现 4 行）",
+      "expected": "OLD_FALLBACK_IS_SITE_ID=1、RED_CONFIRMED=1、PRE_FIX_SITE_ID_AS_ORG_LINES>=1",
+      "negative": "落库为 aID（ORDER_ORG_MATCHES_SITE_ORG=0），或缺 --- pre-fix code --- 段 → R1_FAIL 且非 0 退出",
+      "negative_result": "负例方向：若落库为 aID（ORDER_ORG_MATCHES_SITE_ORG=0）或产物缺 --- pre-fix code --- 段 / PRE_FIX_SITE_ID_AS_ORG_LINES<1 → R1_FAIL 且非 0 退出。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2512.sh r2 > docs/evidence/2512/R2-current-site.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2512/R2-current-site.txt"
+      ],
+      "assert": "exit 0；grep -q '^R2_OK$' 且 grep -q 'ORDER_ORG_MATCHES_CURRENT_SITE_ORG=1'",
+      "actual": "PASS：R2_OK；RESOLVED_FROM_CURRENT_SITE=1、ORDER_ORG_MATCHES_CURRENT_SITE_ORG=1（current_site_id 回退同样落到 sites.org_id，非 sites.id）",
+      "expected": "RESOLVED_FROM_CURRENT_SITE=1",
+      "negative": "落库为 bID（ORDER_ORG_MATCHES_CURRENT_SITE_ORG=0）→ R2_FAIL 且非 0 退出",
+      "negative_result": "若 current_site_id 回退仍写 bID，ORDER_ORG_MATCHES_CURRENT_SITE_ORG=0 → R2_FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2512.sh r3 > docs/evidence/2512/R3-reject.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2512/R3-reject.txt"
+      ],
+      "assert": "exit 0；grep -q '^R3_OK$' 且 grep -q 'CODE=40002'",
+      "actual": "PASS：R3_OK；STATUS=400、CODE=40002、ORDERS_AFTER=0（org/site 全空时拒绝且不落库）",
+      "expected": "STATUS=400、ORDERS_AFTER=0",
+      "negative": "成功下单或落库 → R3_FAIL 且非 0 退出",
+      "negative_result": "若成功下单或写入任何 orders 行（ORDERS_AFTER>0）→ R3_FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2512.sh r4 > docs/evidence/2512/R4-batch.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2512/R4-batch.txt"
+      ],
+      "assert": "exit 0；grep -q '^R4_OK$' 且 grep -q 'BATCH_ORG_MATCHES_SITE_ORG=1'",
+      "actual": "PASS：R4_OK；BATCH_ORGS_UNIQUE=1、BATCH_ORG_MATCHES_SITE_ORG=1、BATCH_SITE_ID_AS_ORG=0（Rev.3 谓词拆分）、REJECT_STATUS=400、BATCH_ORDERS_AFTER=0（任一条不可解析 → 整批拒绝零落库）",
+      "expected": "BATCH_ORGS_UNIQUE=1、BATCH_SITE_ID_AS_ORG=0、REJECT_STATUS=400、BATCH_ORDERS_AFTER=0",
+      "negative": "BATCH_SITE_ID_AS_ORG=1 或部分落库 → R4_FAIL 且非 0 退出",
+      "negative_result": "若 BATCH_SITE_ID_AS_ORG=1（站点 ID 域）、或任一批次部分落库（BATCH_ORDERS_AFTER>0）→ R4_FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2512.sh r5 > docs/evidence/2512/R5-scan-sql.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2512/R5-scan-sql.txt"
+      ],
+      "assert": "exit 0；grep -q '^R5_OK$' 且 grep -q 'SITE_ID_AS_ORG=0'",
+      "actual": "PASS：R5_OK；SITE_ID_AS_ORG=0、CURRENT_SITE_AS_ORG=0、RESOLVER_CALLS=2、SQL_PRESENT=1、SQL_SET_SEMANTICS=1（只读 SQL 含 orders.org_id::text NOT IN (sites.org_id ∪ merchants.org_id) 集合语义）",
+      "expected": "CURRENT_SITE_AS_ORG=0、RESOLVER_CALLS=2、SQL_PRESENT=1、SQL_SET_SEMANTICS=1",
+      "negative": "残留站点 ID 兜底，或缺集合语义查询（SQL_SET_SEMANTICS=0） → R5_FAIL 且非 0 退出",
+      "negative_result": "若 user_rental.go 残留 effectiveOrgID = .*SiteID.String() 兜底，或只读 SQL 缺少 NOT IN 集合语义（SQL_SET_SEMANTICS=0）→ R5_FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2512.sh r6 > docs/evidence/2512/R6-build-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2512/R6-build-regression.txt"
+      ],
+      "assert": "exit 0；grep -q '^R6_OK$' 且 grep -q 'BUILD_RC=0'",
+      "actual": "PASS：R6_OK；BUILD_RC=0、REG_RC=0、NESTED_LOCK_REFS=0（go build ./... + CreateOrder|BatchCreateOrder 定向回归；脚本内无锁调用）",
+      "expected": "REG_RC=0",
+      "negative": "构建或定向回归失败 → R6_FAIL 且非 0 退出",
+      "negative_result": "构建或定向回归失败、或脚本内出现锁调用（NESTED_LOCK_REFS>0，会与外层自死锁）→ R6_FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "~/.config/opencode/scripts/pre-ready-check.sh 2512 --summary-file docs/evidence/2512/summary.md --changed-files docs/evidence/2512/changed-files.txt --evidence-file docs/evidence/2512/evidence.json --affected-cmd \"bash scripts/verify-2512.sh r6\" --full-gate-cmd \"bash scripts/verify-2512.sh gate\" --report docs/evidence/2512/pre-ready-2512.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2512/pre-ready-2512.json"
+      ],
+      "assert": "exit 0；GATE_RESULT=PASS，jq -e '.overall == \"PASS\"'，evidence 每行 pass=true",
+      "actual": "PASS：pre-ready gate RESULT: PASS（P1/P2/P3/P4/P6/P7/P11/P12/P13/P14/P17/P18 全 PASS；P5 见报告 detail；P15/P16/P8/P9/P10 为 N/A），evidence 七行 pass=true、dirty=false、fix 与证据均在 origin/issue-2512；jq -e '.overall == \"PASS\"' → true",
+      "expected": "dirty=false、P13 提交在 origin/issue-2512",
+      "negative": "任一 P 项失败 / evidence 缺行 / dirty=true → gate 非 0，禁止 ready",
+      "negative_result": "任一 P 项失败 / evidence 缺行 / dirty=true → gate 非 0；P13 未推送则判 fix 与产物不在 origin/issue-2512。",
+      "pass": true
+    }
+  ]
+}
