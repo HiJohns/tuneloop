@@ -1,16 +1,16 @@
 {
   "issue": 2459,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2459/docs/evidence/2459/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2459/docs/evidence/2459/plan.md",
   "plan_sha256": "65e06e5bb68b48daca5ea86980da4e81bafd4d01db5cf0e71c594650aaf02353",
-  "config_sha": "51219b0e97060dbcd93bae13acbc3c5166ad89bb",
+  "config_sha": "925b96171a477f97b182cd2a59743c89f09e782f",
   "provenance": {
-    "build": "1.0.0705d2d7",
-    "commit": "0705d2d7ac33d0e40179dc1aa823c34545d47236",
+    "build": "1.0.d59c220a",
+    "commit": "d59c220ad4a0f356aa0e7f5eda1e156c193c710a",
     "dirty": false
   },
-  "summary": "/tmp/opencode/tuneloop/wt-2459/tmp/work-summary-2459.md",
-  "timestamp": "20261129-210255",
+  "summary": "/home/coder/worktrees/tuneloop/wt-2459/tmp/work-summary-2459.md",
+  "timestamp": "20261129-233257",
   "checks": [
     {
       "id": "P1",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (51219b0e97060dbcd93bae13acbc3c5166ad89bb)"
+      "status": "WARN",
+      "detail": "tooling_commit mismatch: evidence=1e36c84694ebc1cde44b21618c8a25b8f618899c config_sha=925b96171a477f97b182cd2a59743c89f09e782f"
     },
     {
       "id": "P15",
@@ -75,7 +75,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (ad87e207324bebe70029924efe623ea086cf118e); source head=cache(reused:non-input) baseline=cache"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (fe85b04b4ef4faa13ab9c67c4014a54307bb2c6b); source head=cache(reused:non-input) baseline=cache"
     },
     {
       "id": "P6",
@@ -105,7 +105,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2459; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2459"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2459; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2459"
     },
     {
       "id": "P13",

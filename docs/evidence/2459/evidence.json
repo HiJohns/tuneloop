@@ -6,7 +6,7 @@
   "dirty": false,
   "plan_sha256": "65e06e5bb68b48daca5ea86980da4e81bafd4d01db5cf0e71c594650aaf02353",
   "environment": "beaconwork worktree /home/coder/worktrees/tuneloop/wt-2459; baseline = origin/develop merged into issue-2459 (D9 final baseline); PostgreSQL test DB via backend/.env (127.0.0.1:25432); fake IAM via httptest",
-  "tooling_commit": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
+  "tooling_commit": "925b96171a477f97b182cd2a59743c89f09e782f",
   "rows": [
     {
       "id": "R1",
@@ -198,7 +198,7 @@
         "docs/evidence/2459/R14-gate.txt"
       ],
       "assert": "exit 0；含 FULL_SUITE_EXIT=0、PLAN_SOURCE=PASS、REBUILT_ROWS=22",
-      "actual": "PASS：GATE_RESULT=PENDING",
+      "actual": "PASS：KEEP_TEST_DB=1 FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 GATE_RESULT=PASS GATE_PLAN_SHA_MATCH=1 REBUILT_ROWS=22 P5=PASS PLAN_SOURCE=PASS",
       "expected": "PASS",
       "negative": "P5=NA、sha 不一致或 REBUILT_ROWS<22 → FAIL",
       "negative_result": "P5=NA、plan sha 不一致或 REBUILT_ROWS<22 → FAIL",
