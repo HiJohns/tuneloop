@@ -1,5 +1,5 @@
-# build=1.0.eb4585fd4 # commit=eb4585fd4e7a261347fea512119224f657b760ac # dirty=false
-# tree=9fbf5010391c61d2b0e27907205b95a139149a76
+# build=1.0.58b7827f0 # commit=58b7827f010c35cd26bd7adbf20f22322cc5d228 # dirty=false
+# tree=58b7827f010c35cd26bd7adbf20f22322cc5d228
 # pre_ref=ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5
 PAGE=frontend-pc/src/pages/WarehouseManagement.jsx
 ENTRY_BUTTON=1
@@ -20,31 +20,49 @@ CAP_HINT=1
 CAP_HINT_DEAD=0
 ACTION_AWAIT_SUCCESS=1
 SCAN_STATE_RESET=1
+ERROR_HELPER_USED=1
+ERROR_RESOLVER_USED=1
+ERROR_CONST_FALLBACK=0
+ERROR_ASCII_LEAK=0
+R3_INJECT_ANCHOR=1
+R3_INJECT_CONST_COUNT=1
+R3_INJECT_ASCII_COUNT=1
+R3_INJECT_CONST_FALLBACK=FAIL
+R3_INJECT_ASCII_LEAK=FAIL
 --- wiring ---
-WIRE 71:  // #2634：扫码验收 = 手动录入 + 相机辅助（零新依赖；自动识别另立评估）。
-WIRE 72:  const [scanCode, setScanCode] = useState('');
-WIRE 73:  const [scanCameraError, setScanCameraError] = useState('');
-WIRE 82:    const stream = streamRef.current;
-WIRE 86:      streamRef.current = null;
-WIRE 101:  const handleOpenScanner = async () => {
-WIRE 113:      streamRef.current = stream;
-WIRE 129:  const handleScanQuery = async () => {
-WIRE 130:    const code = (scanCode || '').trim();
-WIRE 137:      const resp = await api.get('/warehouse/orders', { params: { keyword: code, page: 1, pageSize: 20 } });
-WIRE 147:      const resolved = resolveScanCandidates(resp?.data?.list || [], code);
-WIRE 199:  const streamRef = useRef(null);
-WIRE 230:    // #2634：扫码验收弹窗已定位 SN 时直接传入，不再二次 prompt（列表行调用点不传第三参）。
-WIRE 431:            <Button icon={<QrcodeOutlined />} onClick={handleOpenScanner}>扫码验收</Button>
-WIRE 508:      {/* 扫码验收 Modal（#2634：手动录入定位 + 复用列表验收动作；相机仅作辅助） */}
-WIRE 510:        title="扫码验收"
-WIRE 524:            message="暂不支持自动识别，请手动输入订单号或乐器序列号"
-WIRE 526:          {scanCameraError && <Alert type="warning" showIcon message={scanCameraError} />}
-WIRE 534:              display: scanCameraError ? 'none' : 'block',
-WIRE 543:              value={scanCode}
-WIRE 545:              onPressEnter={handleScanQuery}
-WIRE 548:            <Button type="primary" loading={scanQuerying} onClick={handleScanQuery}>
-WIRE 555:          {scanKind === 'none' && scanCandidates.length === 0 && (scanCode || '').trim() !== '' && !scanQuerying && (
-WIRE 603:                          const ok = await handleConfirmDelivery(scanOrder.id, scanSn);
-WIRE 619:                            const ok = await handleInspectReturn(scanOrder.id, true, scanSn);
-WIRE 631:                            const ok = await handleInspectReturn(scanOrder.id, false, scanSn);
+WIRE 6:import { userFacingErrorMessage } from '../services/apiError';
+WIRE 7:import { resolveErrorMessage } from '../services/errorMessages';
+WIRE 43:      message.error(userFacingErrorMessage(error, '导出失败'));
+WIRE 73:  // #2634：扫码验收 = 手动录入 + 相机辅助（零新依赖；自动识别另立评估）。
+WIRE 74:  const [scanCode, setScanCode] = useState('');
+WIRE 75:  const [scanCameraError, setScanCameraError] = useState('');
+WIRE 84:    const stream = streamRef.current;
+WIRE 88:      streamRef.current = null;
+WIRE 103:  const handleOpenScanner = async () => {
+WIRE 115:      streamRef.current = stream;
+WIRE 123:      message.error(userFacingErrorMessage(error, '相机访问失败'));
+WIRE 135:  const handleScanQuery = async () => {
+WIRE 136:    const code = (scanCode || '').trim();
+WIRE 143:      const resp = await api.get('/warehouse/orders', { params: { keyword: code, page: 1, pageSize: 20 } });
+WIRE 151:        message.error(resolveErrorMessage({ code: resp.code, message: resp.message }, '查询订单失败'));
+WIRE 154:      const resolved = resolveScanCandidates(resp?.data?.list || [], code);
+WIRE 165:      message.error(userFacingErrorMessage(error, '查询订单失败'));
+WIRE 187:      message.error(userFacingErrorMessage(error, '拍照失败'));
+WIRE 206:  const streamRef = useRef(null);
+WIRE 214:      // #1793 T5: 非静默——展示后端错误（40002 核身拒绝 → resolveErrorMessage
+WIRE 216:      message.error(userFacingErrorMessage(error, '更新失败'));
+WIRE 237:    // #2634：扫码验收弹窗已定位 SN 时直接传入，不再二次 prompt（列表行调用点不传第三参）。
+WIRE 438:            <Button icon={<QrcodeOutlined />} onClick={handleOpenScanner}>扫码验收</Button>
+WIRE 515:      {/* 扫码验收 Modal（#2634：手动录入定位 + 复用列表验收动作；相机仅作辅助） */}
+WIRE 517:        title="扫码验收"
+WIRE 531:            message="暂不支持自动识别，请手动输入订单号或乐器序列号"
+WIRE 533:          {scanCameraError && <Alert type="warning" showIcon message={scanCameraError} />}
+WIRE 541:              display: scanCameraError ? 'none' : 'block',
+WIRE 550:              value={scanCode}
+WIRE 552:              onPressEnter={handleScanQuery}
+WIRE 555:            <Button type="primary" loading={scanQuerying} onClick={handleScanQuery}>
+WIRE 562:          {scanKind === 'none' && scanCandidates.length === 0 && (scanCode || '').trim() !== '' && !scanQuerying && (
+WIRE 610:                          const ok = await handleConfirmDelivery(scanOrder.id, scanSn);
+WIRE 626:                            const ok = await handleInspectReturn(scanOrder.id, true, scanSn);
+WIRE 638:                            const ok = await handleInspectReturn(scanOrder.id, false, scanSn);
 RESULT: PASS (r3)

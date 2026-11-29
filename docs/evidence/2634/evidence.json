@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "issue": 2634,
-  "build": "1.0.eb4585fd4",
-  "commit": "eb4585fd4e7a261347fea512119224f657b760ac",
+  "build": "1.0.58b7827f0",
+  "commit": "58b7827f010c35cd26bd7adbf20f22322cc5d228",
   "dirty": false,
-  "plan_sha256": "9939f90b96ca2e254ecbce640986d585ce4d2e68e67e088bb5b57123e792b875",
+  "plan_sha256": "a3a580ed6d9326686b8ba3db941913e7957b4203da84cd142349c85b06022e4a",
   "gate": {
-    "plan_sha256": "9939f90b96ca2e254ecbce640986d585ce4d2e68e67e088bb5b57123e792b875"
+    "plan_sha256": "a3a580ed6d9326686b8ba3db941913e7957b4203da84cd142349c85b06022e4a"
   },
-  "tooling_commit": "46d09c250cd0d1007b3ddaf2e3875e7c512120b1",
+  "tooling_commit": "0a7019e022a97caa36c9a5ddadcf98443feb63e3",
   "pre_ref": "ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2634 (issue-2634, base origin/develop, node v22.22.3); frontend-pc static wiring assertions + node --test (pure resolver) + npm run build + eslint; real browser clicks/camera covered by [Ops-Followup of #2634]",
   "rows": [
@@ -36,7 +36,7 @@
       "assert": "exit 0 且含 SCAN_RESOLVE_CASES=10 EXACT_ORDER_NO=1 EXACT_SN=1 CASE_INSENSITIVE=1 FUZZY_FALLBACK=1 EMPTY_CODE_NONE=1 NO_MATCH_NONE=1 CANDIDATE_CAP_5=1 TOTAL_BEFORE_CAP=1 NULL_LIST_GUARD=1 EXIT=0",
       "actual": "SCAN_RESOLVE_CASES=10、EXACT_ORDER_NO=1、EXACT_SN=1、CASE_INSENSITIVE=1、FUZZY_FALLBACK=1、EMPTY_CODE_NONE=1、NO_MATCH_NONE=1、CANDIDATE_CAP_5=1、TOTAL_BEFORE_CAP=1、NULL_LIST_GUARD=1、EXIT=0",
       "expected": "PASS（11 项 token 全为期望值）",
-      "negative": "精确退化模糊、SN 不可匹配、空串全量、候选 >5、null 抛错 → FAIL",
+      "negative": "精确退化模糊、SN 不可匹配、空串全量、候选 >5、total 不反映截断前条数、null 抛错 → FAIL",
       "negative_result": "10 个用例在修复版全绿：精确（订单号/SN）优先于模糊、空串返回 none、无匹配返回 none、候选上限 5 且 total 保留截断前条数、null 列表不抛错；旧实现无 total（CAP_HINT 不可达）与缺字段保护。",
       "pass": true
     },
@@ -47,11 +47,11 @@
       "artifacts": [
         "docs/evidence/2634/R3-wiring.txt"
       ],
-      "assert": "exit 0 且含 ENTRY_BUTTON=1 OPEN_SCANNER_CALLERS=1 SCAN_INPUT_BOUND=1 SCAN_SUBMIT=1 SCAN_API_KEYWORD=1 ACTION_REUSE_DELIVERY=1 ACTION_REUSE_INSPECT=1 CAMERA_GUARD=1 STREAM_CLEANUP=1 HELPER_USED=1 MANUAL_HINT=1 QR_DEAD_CALL=0 QR_IMPORT_COMMENTED=0 LEGACY_SCAN_STATE=0 CAP_HINT=1 CAP_HINT_DEAD=0 ACTION_AWAIT_SUCCESS=1 SCAN_STATE_RESET=1",
-      "actual": "ENTRY_BUTTON=1、OPEN_SCANNER_CALLERS=1、SCAN_INPUT_BOUND=1、SCAN_SUBMIT=1、SCAN_API_KEYWORD=1、ACTION_REUSE_DELIVERY=1、ACTION_REUSE_INSPECT=1、CAMERA_GUARD=1、STREAM_CLEANUP=1、HELPER_USED=1、MANUAL_HINT=1、QR_DEAD_CALL=0、QR_IMPORT_COMMENTED=0、LEGACY_SCAN_STATE=0、CAP_HINT=1、CAP_HINT_DEAD=0、ACTION_AWAIT_SUCCESS=1、SCAN_STATE_RESET=1",
-      "expected": "PASS（18 项 token 全为期望值）",
-      "negative": "无入口、无录入、动作不复用、相机失败阻断、死码残留 → FAIL",
-      "negative_result": "修复前四项为 0/1（CAP_HINT=0、CAP_HINT_DEAD=1、ACTION_AWAIT_SUCCESS=0、SCAN_STATE_RESET=0）；修复后翻转为 1/0/1/1，另 QR_DEAD_CALL / QR_IMPORT_COMMENTED / LEGACY_SCAN_STATE 全部为 0。",
+      "assert": "exit 0 且含 ENTRY_BUTTON=1 OPEN_SCANNER_CALLERS=1 SCAN_INPUT_BOUND=1 SCAN_SUBMIT=1 SCAN_API_KEYWORD=1 ACTION_REUSE_DELIVERY=1 ACTION_REUSE_INSPECT=1 CAMERA_GUARD=1 STREAM_CLEANUP=1 HELPER_USED=1 MANUAL_HINT=1 QR_DEAD_CALL=0 QR_IMPORT_COMMENTED=0 LEGACY_SCAN_STATE=0 CAP_HINT=1 CAP_HINT_DEAD=0 ACTION_AWAIT_SUCCESS=1 SCAN_STATE_RESET=1 ERROR_HELPER_USED=1 ERROR_RESOLVER_USED=1 ERROR_CONST_FALLBACK=0 ERROR_ASCII_LEAK=0 R3_INJECT_CONST_FALLBACK=FAIL R3_INJECT_ASCII_LEAK=FAIL",
+      "actual": "ENTRY_BUTTON=1、OPEN_SCANNER_CALLERS=1、SCAN_INPUT_BOUND=1、SCAN_SUBMIT=1、SCAN_API_KEYWORD=1、ACTION_REUSE_DELIVERY=1、ACTION_REUSE_INSPECT=1、CAMERA_GUARD=1、STREAM_CLEANUP=1、HELPER_USED=1、MANUAL_HINT=1、QR_DEAD_CALL=0、QR_IMPORT_COMMENTED=0、LEGACY_SCAN_STATE=0、CAP_HINT=1、CAP_HINT_DEAD=0、ACTION_AWAIT_SUCCESS=1、SCAN_STATE_RESET=1、ERROR_HELPER_USED=1、ERROR_RESOLVER_USED=1、ERROR_CONST_FALLBACK=0、ERROR_ASCII_LEAK=0、R3_INJECT_CONST_FALLBACK=FAIL（注入后计数=1）、R3_INJECT_ASCII_LEAK=FAIL（注入后计数=1）",
+      "expected": "PASS（24 项 token 全为期望值）",
+      "negative": "无入口、无录入、动作不复用、相机失败阻断、死码残留、CAP_HINT_DEAD 残留、未 await、状态未重置、裸常量兜底、resp.message 外溢、注入负例未被判红 → FAIL",
+      "negative_result": "红绿实证（Rev.3 两条新 token）：在 tmp/ 副本上分别把 catch 分支改回裸常量 `message.error('查询订单失败')`、把结果分支改回 `message.error(resp.message || '查询订单失败')` → R3_INJECT_CONST_COUNT=1 / R3_INJECT_ASCII_COUNT=1，门禁记 R3_INJECT_CONST_FALLBACK=FAIL / R3_INJECT_ASCII_LEAK=FAIL（缺陷输入下正确判红）。Round 2 交付态实测 ERROR_CONST_FALLBACK=1、ERROR_ASCII_LEAK=1、ERROR_HELPER_USED=0；修复后 0/0/1/1 全绿。Round 1 红绿：CAP_HINT=0、CAP_HINT_DEAD=1、ACTION_AWAIT_SUCCESS=0、SCAN_STATE_RESET=0 → 修复后 1/0/1/1。",
       "pass": true
     },
     {
@@ -62,7 +62,7 @@
         "docs/evidence/2634/R4-build-lint.txt"
       ],
       "assert": "exit 0 且含 PC_BUILD=0 LINT_EXIT=0 BUNDLE_ENTRY=1 BUNDLE_QUERY=1 BUNDLE_HINT=1 BUILD_LINT_OK=1",
-      "actual": "PC_BUILD=0、LINT_EXIT=0、BUNDLE_ENTRY=1、BUNDLE_QUERY=1、BUNDLE_HINT=1、BUILD_LINT_OK=1",
+      "actual": "PC_BUILD=0、LINT_EXIT=0（0 errors / 13 warnings，均为既有 no-use-before-define 类）、BUNDLE_ENTRY=1、BUNDLE_QUERY=1、BUNDLE_HINT=1、BUILD_LINT_OK=1",
       "expected": "PASS（6 项 token 全为期望值）",
       "negative": "构建失败 / ESLint 非 0 / 产物缺入口文案 → FAIL",
       "negative_result": "修复后 PC_BUILD=0、LINT_EXIT=0（仅 warning）、BUNDLE_ENTRY/QUERY/HINT=1；修复前因入口/录入缺失，产物探针找不到「扫码验收」「查询并定位」「暂不支持自动识别」。",

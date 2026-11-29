@@ -1,56 +1,66 @@
-# build=1.0.eb4585fd4 # commit=eb4585fd4e7a261347fea512119224f657b760ac # dirty=false
-# tree=e5d529ebce3f7b216537c0abb6dfd4b4449c367b
+# build=1.0.58b7827f0 # commit=58b7827f010c35cd26bd7adbf20f22322cc5d228 # dirty=false
+# tree=58b7827f010c35cd26bd7adbf20f22322cc5d228
 # pre_ref=ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5
 TEST TAP version 13
 TEST # Subtest: EXACT_ORDER_NO: 订单号精确命中（单条）
 TEST ok 1 - EXACT_ORDER_NO: 订单号精确命中（单条）
 TEST   ---
-TEST   duration_ms: 2.650813
+TEST   duration_ms: 2.857415
+TEST   type: 'test'
 TEST   ...
 TEST # Subtest: EXACT_SN: 乐器序列号精确命中
 TEST ok 2 - EXACT_SN: 乐器序列号精确命中
 TEST   ---
-TEST   duration_ms: 1.101974
+TEST   duration_ms: 2.760674
+TEST   type: 'test'
 TEST   ...
 TEST # Subtest: CASE_INSENSITIVE: 大小写不敏感
 TEST ok 3 - CASE_INSENSITIVE: 大小写不敏感
 TEST   ---
-TEST   duration_ms: 0.269419
+TEST   duration_ms: 0.220914
+TEST   type: 'test'
 TEST   ...
 TEST # Subtest: FUZZY_FALLBACK: 无精确命中时按包含匹配
 TEST ok 4 - FUZZY_FALLBACK: 无精确命中时按包含匹配
 TEST   ---
-TEST   duration_ms: 1.662232
+TEST   duration_ms: 1.626876
+TEST   type: 'test'
 TEST   ...
 TEST # Subtest: EMPTY_CODE_NONE: 空串 / 纯空白不查
 TEST ok 5 - EMPTY_CODE_NONE: 空串 / 纯空白不查
 TEST   ---
-TEST   duration_ms: 0.31836
+TEST   duration_ms: 0.258564
+TEST   type: 'test'
 TEST   ...
 TEST # Subtest: NO_MATCH_NONE: 无匹配返回 none
 TEST ok 6 - NO_MATCH_NONE: 无匹配返回 none
 TEST   ---
-TEST   duration_ms: 0.31612
+TEST   duration_ms: 0.162363
+TEST   type: 'test'
 TEST   ...
 TEST # Subtest: CANDIDATE_CAP_5: 候选上限 5 条
 TEST ok 7 - CANDIDATE_CAP_5: 候选上限 5 条
 TEST   ---
-TEST   duration_ms: 0.388692
+TEST   duration_ms: 0.408067
+TEST   type: 'test'
 TEST   ...
 TEST # Subtest: TOTAL_BEFORE_CAP: total = 截断前命中数（页面据此提示「仅列出前 5 条」，list 不可用）
 TEST ok 8 - TOTAL_BEFORE_CAP: total = 截断前命中数（页面据此提示「仅列出前 5 条」，list 不可用）
 TEST   ---
-TEST   duration_ms: 0.454944
+TEST   duration_ms: 1.037806
+TEST   type: 'test'
 TEST   ...
 TEST # Subtest: NULL_LIST_GUARD: orders 为 null / 非数组视为空列表
 TEST ok 9 - NULL_LIST_GUARD: orders 为 null / 非数组视为空列表
 TEST   ---
-TEST   duration_ms: 0.467334
+TEST   duration_ms: 0.788163
+TEST   type: 'test'
 TEST   ...
 TEST # Subtest: MISSING_FIELDS_SAFE: 缺 order_no/instrument_sn 的行不误命中
 TEST ok 10 - MISSING_FIELDS_SAFE: 缺 order_no/instrument_sn 的行不误命中
 TEST   ---
-TEST   duration_ms: 0.418274
+TEST   duration_ms: 0.525128
+TEST   type: 'test'
 TEST   ...
 TEST 1..10
 TEST # tests 10
@@ -60,7 +70,7 @@ TEST # fail 0
 TEST # cancelled 0
 TEST # skipped 0
 TEST # todo 0
-TEST # duration_ms 132.372783
+TEST # duration_ms 298.014418
 TEST_CMD=node --test frontend-pc/tests/scanResolve.test.mjs
 SCAN_RESOLVE_CASES=10
 EXACT_ORDER_NO=1
