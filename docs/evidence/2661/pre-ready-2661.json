@@ -1,16 +1,16 @@
 {
   "issue": 2661,
   "overall": "PASS",
-  "plan": "docs/evidence/2661/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2661/tmp/pre-ready-2661.PYgS4C/plan.md",
   "plan_sha256": "c24e5707aad1674089666c2f9887db282e5f9d1ecc8b83f01060874f621d9cb6",
-  "config_sha": "d926ce02e66642a1f9d268a771bbc809a9de6533",
+  "config_sha": "526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa",
   "provenance": {
     "build": "1.0.1bad4c3",
     "commit": "1bad4c3db5c13c463132d4d03654b229518c44e2",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2661.md",
-  "timestamp": "20261129-021304",
+  "summary": "tmp/fix-summary-2661-r2.md",
+  "timestamp": "20261129-025025",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (d926ce02e66642a1f9d268a771bbc809a9de6533)"
+      "detail": "tooling_commit matches the running scripts (526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa)"
     },
     {
       "id": "P15",
@@ -61,6 +61,11 @@
       "id": "P17",
       "status": "PASS",
       "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
     },
     {
       "id": "P5",
@@ -95,7 +100,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2661; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2661"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2661; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2661"
     },
     {
       "id": "P13",

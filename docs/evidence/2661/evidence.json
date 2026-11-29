@@ -5,8 +5,8 @@
   "commit": "1bad4c3db5c13c463132d4d03654b229518c44e2",
   "dirty": false,
   "plan_sha256": "c24e5707aad1674089666c2f9887db282e5f9d1ecc8b83f01060874f621d9cb6",
-  "environment": "worktree /home/coder/worktrees/tuneloop/wt-2661 (branch issue-2661, base origin/develop ddd19ab9e); bash executor + python3 static scan; zero Go change, zero DB, zero network, zero frontend",
-  "tooling_commit": "d926ce02e66642a1f9d268a771bbc809a9de6533",
+  "environment": "worktree /tmp/opencode/tuneloop/wt-2661 (branch issue-2661, base origin/develop ddd19ab9e); bash executor + python3 static scan; zero Go change, zero DB, zero network, zero frontend",
+  "tooling_commit": "526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa",
   "rows": [
     {
       "id": "R1",
@@ -16,7 +16,7 @@
         "docs/evidence/2661/R1-nomirror-removal-negative.txt"
       ],
       "assert": "exit 0；grep R7_REMOVED_ROWS=1、R7_GREEN_EXIT=0、R7_GREEN_EXEMPT=1、R7_RED_EXIT=1、R7_RED_ROLE_SITES_ENUM=9、R7_RED_UNREGISTERED=1、R7_RED_RAM=1、R7_RED_EXEMPT=0、R7_RED_ASSERT_UNREGISTERED=1、R7_RED_ASSERT_RAM=1、R7_DEFAULT_ISSUE_2657=1、EXIT=0",
-      "actual": "PASS：ISSUE_OVERRIDE=2661 bash scripts/verify-2657.sh r7 → r7: PASS，EXIT=0，artifact 全部 token 为期望值——绿样（未改动登记表，同一棵树同一份门禁）R7_GREEN_EXIT=0 / R7_GREEN_EXEMPT=1；删除动作真实发生 R7_REMOVED_ROWS=1（副本 scripts/verify-2647.sh 的 REGISTRY_ROLE_NO_MIRROR 中 backend/handlers/user_cache.go 行 1 → 0）；红样 R7_RED_EXIT=1 / R7_RED_UNREGISTERED=1 / R7_RED_RAM=1 / R7_RED_EXEMPT=0；检测集合未漂移 R7_RED_ROLE_SITES_ENUM=9；归因行命中 R7_RED_ASSERT_UNREGISTERED=1（ASSERT_FAIL: ROLE_SITES_UNREGISTERED=backend/handlers/user_cache.go form=inline-map-literal idx=1）与 R7_RED_ASSERT_RAM=1（ASSERT_FAIL: ROLE_ASSIGN_WITHOUT_MIRROR backend/handlers/user_cache.go:117 … mirror=NO same_source=0）；默认口径守卫 R7_DEFAULT_ISSUE_2657=1。provenance 首行 build=1.0.1bad4c3 # commit=1bad4c3db5c13c463132d4d03654b229518c44e2 # dirty=false，次行 tree=1bad4c3db5c13c463132d4d03654b229518c44e2。判定逻辑零复制：绿样/红样两次都经 scripts/verify-2647.sh 的 gate_run。",
+      "actual": "PASS：ISSUE_OVERRIDE=2661 bash scripts/verify-2657.sh r7 → r7: PASS，EXIT=0，artifact 全部 token 为期望值——绿样（未改动登记表，同一棵树同一份门禁）R7_GREEN_EXIT=0 / R7_GREEN_EXEMPT=1；删除动作真实发生 R7_REMOVED_ROWS=1（副本 scripts/verify-2647.sh 的 REGISTRY_ROLE_NO_MIRROR 中 backend/handlers/user_cache.go 行 1 → 0）；红样 R7_RED_EXIT=1 / R7_RED_UNREGISTERED=1 / R7_RED_RAM=1 / R7_RED_EXEMPT=0；检测集合未漂移 R7_RED_ROLE_SITES_ENUM=9；归因行命中 R7_RED_ASSERT_UNREGISTERED=1（ASSERT_FAIL: ROLE_SITES_UNREGISTERED=backend/handlers/user_cache.go form=inline-map-literal idx=1）与 R7_RED_ASSERT_RAM=1（ASSERT_FAIL: ROLE_ASSIGN_WITHOUT_MIRROR backend/handlers/user_cache.go:117 … mirror=NO same_source=0）；默认口径守卫 R7_DEFAULT_ISSUE_2657=1。provenance 首行 build=1.0.1bad4c3 # commit=1bad4c3db5c13c463132d4d03654b229518c44e2 # dirty=false，次行 tree=c9913c365aaee8ea3c93ca2fad8f69324800a45d（该字段 = artifact 生成时 HEAD，即本单证据生成时的分支头部；代码身份以首行 commit 字段为准，#2661 Round 2 按审计 Bug 1 校正）。判定逻辑零复制：绿样/红样两次都经 scripts/verify-2647.sh 的 gate_run。",
       "expected": "PASS",
       "negative": "删除登记行变成 no-op（R7_REMOVED_ROWS=0）或删行后门禁仍绿（R7_RED_EXIT=0）或未登记站点被静默放行（R7_RED_RAM=0）→ 断言失配 → FAIL",
       "negative_result": "红（三种退化各自实测 FAIL，判据在本行执行体内）：① 删除目标改成不存在的路径 → R7_REMOVED_ROWS=0、R7_RED_EXIT=0、R7_RED_EXEMPT=1、EXIT=1；② 红样误用未改动的 BASE 脚本 → R7_RED_EXIT=0、R7_RED_EXEMPT=1、EXIT=1；③ 豁免被改成全局静音（R7_RED_EXEMPT 取绿样值）→ R7_RED_EXEMPT=1、EXIT=1。绿（fix commit 1bad4c3db 清洁树）：R7_REMOVED_ROWS=1 / R7_RED_EXIT=1 / R7_RED_RAM=1 / R7_RED_EXEMPT=0 / EXIT=0。本行同时接管 #2657 R1 不可执行的旧措辞（删 REGISTRY_ROLE 行 = no-op，user_cache.go 从未进入该表）——可执行负例 = 删 REGISTRY_ROLE_NO_MIRROR 行。",
