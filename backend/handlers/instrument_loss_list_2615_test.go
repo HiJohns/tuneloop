@@ -42,6 +42,13 @@ func setupLossList2615Fixture(t *testing.T) lossList2615Fixture {
 	})
 	r.GET("/instrument-loss", h.List)
 	r.GET("/instrument-loss/:id", h.Get)
+	// #2515 合并后 List 的可见性 = 乐器可见性：网点级账号按 site_members 解析归属网点。
+	// 本夹具只种 User（无成员关系）会让 siteIDs 为空 → 落到 ApplyOrgScope（org 域 ≠ site 域）
+	// → 台账恒 0 条。补一条本网点成员关系，使夹具与真实网点员工一致。
+	require.NoError(t, base.db.Create(&models.SiteMember{
+		ID: uuid.NewString(), TenantID: base.tenantID, SiteID: base.siteID,
+		UserID: base.staffSub, Role: "Staff", Roles: []string{"Staff"}, Status: "active",
+	}).Error)
 	return lossList2615Fixture{lossFixture: base, router: r}
 }
 
@@ -59,7 +66,7 @@ func seedLoss2615Record(
 	}
 	require.NoError(t, f.db.Create(&models.Instrument{
 		ID: instrumentID, TenantID: tenantID, OrgID: &tenantID,
-		CurrentSiteID: &siteUUID, SN: sn, CategoryName: "吉他", LevelName: "专业",
+		SiteID: &siteUUID, CurrentSiteID: &siteUUID, SN: sn, CategoryName: "吉他", LevelName: "专业",
 		CoverImage: "cover-" + sn + ".jpg", StockStatus: stockStatus,
 		CreatedAt: createdAt, UpdatedAt: createdAt,
 	}).Error)
@@ -274,7 +281,7 @@ func TestInstrumentLoss2615_LegacyNoParams(t *testing.T) {
 	tenantID := f.tenantID
 	require.NoError(t, f.db.Create(&models.Instrument{
 		ID: instrumentID, TenantID: tenantID, OrgID: &tenantID,
-		CurrentSiteID: &siteUUID, SN: "SN-2615-LEGACY", CategoryName: "吉他", LevelName: "专业",
+		SiteID: &siteUUID, CurrentSiteID: &siteUUID, SN: "SN-2615-LEGACY", CategoryName: "吉他", LevelName: "专业",
 		CoverImage: "cover-legacy.jpg", StockStatus: models.StockStatusLost,
 		CreatedAt: now, UpdatedAt: now,
 	}).Error)
