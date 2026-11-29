@@ -19,6 +19,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +27,7 @@ import (
 	"sync"
 	"testing"
 
+	"tuneloop-backend/database"
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -665,4 +667,109 @@ func boolToken2459(ok bool) int {
 		return 1
 	}
 	return 0
+}
+
+// failMerchantUpdate2459 注入一次确定性的 merchants 表 UPDATE 失败（与 #2592 同款 gorm 回调），
+// 用于验证「IAM 已改名 → 本地镜像写失败」出口的固定文案与不泄漏诊断。
+func failMerchantUpdate2459(t *testing.T, message string) {
+	t.Helper()
+	db := database.GetDB()
+	cbName := "test:inject_merchants_update_failure_2459_" + uuid.NewString()[:8]
+	require.NoError(t, db.Callback().Update().Before("gorm:update").Register(cbName, func(tx *gorm.DB) {
+		if tx.Statement != nil && tx.Statement.Table == "merchants" {
+			_ = tx.AddError(errors.New(message))
+		}
+	}))
+	t.Cleanup(func() { _ = db.Callback().Update().Remove(cbName) })
+}
+
+// R2b（Round 2 审计阻断项）：平台通道「IAM 已改名 → 本地镜像写失败」必须与 self 通道同口径，
+// 即计划/`docs/spec/api/api.md` 的 500/50000 + 固定中文文案，DB 原始错误只进日志（#2592）。
+// 负例：仍返回 502、或文案里带 DB 错误串 → FAIL。
+func TestUpdateMerchant_LocalSyncFailureAfterIAMRename_2459(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	tenantID, merchantID, _ := seedMerchant2459(t, db, "A")
+
+	iam := newFakeIAMMerchant2459(t, http.StatusOK, orgRefs2459("A"))
+	iam.setResponseOrg("B")
+	const sentinel = "sentinel2459: injected merchants update failure"
+	failMerchantUpdate2459(t, sentinel)
+	logBuf := captureLog2592(t)
+
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
+	code, resp := putMerchant2459(t, r, merchantID, `{"name":"B"}`, merchantUserToken2459)
+
+	// 统一口径：500/50000（不是 self 通道此前的 502），文案固定。
+	require.Equal(t, http.StatusInternalServerError, code, "IAM 已改名 + 本地写失败 → 500（与 self 通道同口径）: %v", resp)
+	require.EqualValues(t, 50000, resp["code"])
+	require.Equal(t, "IAM 已改名，本地同步失败，请重试", resp["message"])
+	require.NotContains(t, resp["message"], sentinel, "响应不得透传 DB 原始错误")
+	require.Contains(t, logBuf.String(), sentinel, "诊断必须保留在日志")
+	require.Equal(t, 1, iam.putCount(), "IAM 改名必须恰好一次")
+
+	t.Logf("STATUS=%d", code)
+	t.Logf("CODE=%v", resp["code"])
+	t.Logf("FIXED_MESSAGE=IAM 已改名，本地同步失败，请重试")
+	t.Logf("DB_ERROR_LEAK=%d", boolToken2459(!strings.Contains(resp["message"].(string), sentinel)))
+	t.Logf("LOG_DETAIL=%d", boolToken2459(strings.Contains(logBuf.String(), sentinel)))
+	t.Logf("IAM_CALLS=%d", iam.putCount())
+}
+
+// R2c（同类路径对称）：未改名的普通字段写失败同样不得透传 DB 原始错误；
+// 文案不能误报「IAM 已改名」（本次未改名，IAM 0 次调用）。
+func TestUpdateMerchant_LocalUpdateFailureWithoutRename_2459(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	tenantID, merchantID, _ := seedMerchant2459(t, db, "A")
+
+	iam := newFakeIAMMerchant2459(t, http.StatusOK, orgRefs2459("A"))
+	const sentinel = "sentinel2459: injected merchants update failure"
+	failMerchantUpdate2459(t, sentinel)
+	logBuf := captureLog2592(t)
+
+	r := merchantRouter2459(tenantID, merchantOrgID2459Or(tenantID), "NAMESPACE_ADMIN", 1<<middleware.SysPermTenantUpdate)
+	code, resp := putMerchant2459(t, r, merchantID, `{"phone":"13800000000"}`, merchantUserToken2459)
+
+	require.Equal(t, http.StatusInternalServerError, code, "%v", resp)
+	require.EqualValues(t, 50000, resp["code"])
+	require.Equal(t, "更新商户信息失败，请稍后重试", resp["message"])
+	require.NotContains(t, resp["message"], sentinel, "响应不得透传 DB 原始错误")
+	require.NotContains(t, resp["message"], "IAM 已改名", "未改名时不得误报 IAM 已改名")
+	require.Contains(t, logBuf.String(), sentinel, "诊断必须保留在日志")
+	require.Zero(t, iam.putCount(), "未改名不得调用 IAM")
+
+	t.Logf("STATUS=%d", code)
+	t.Logf("CODE=%v", resp["code"])
+	t.Logf("FIXED_MESSAGE=更新商户信息失败，请稍后重试")
+	t.Logf("IAM_RENAME_CLAIM=%d", boolToken2459(strings.Contains(resp["message"].(string), "IAM 已改名")))
+	t.Logf("IAM_CALLS=%d", iam.putCount())
+}
+
+// R2d（两通道同口径）：self 通道的本地镜像写失败也必须是 500/50000 + 同一固定文案。
+func TestUpdateSelfMerchant_LocalSyncFailureAfterIAMRename_2459(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	tenantID, merchantID, _ := seedMerchant2459(t, db, "旧名")
+
+	iam := newFakeIAMMerchant2459(t, http.StatusOK, orgRefs2459("旧名"))
+	iam.setResponseOrg("新名")
+	const sentinel = "sentinel2459: injected merchants update failure"
+	failMerchantUpdate2459(t, sentinel)
+	logBuf := captureLog2592(t)
+
+	r := merchantSelfRouter2459(tenantID, merchantOrgID2459Or(tenantID), "OWNER", sysPermOrgView2459)
+	code, resp := putSelf2459(t, r, `{"name":"新名"}`, merchantUserToken2459)
+
+	require.Equal(t, http.StatusInternalServerError, code, "self 通道必须与平台通道同口径（500 而非 502）: %v", resp)
+	require.EqualValues(t, 50000, resp["code"])
+	require.Equal(t, "IAM 已改名，本地同步失败，请重试", resp["message"])
+	require.NotContains(t, resp["message"], sentinel, "响应不得透传 DB 原始错误")
+	require.Contains(t, logBuf.String(), sentinel, "诊断必须保留在日志")
+	require.Equal(t, 1, iam.putCount())
+
+	after := merchantByID2459(t, db, merchantID)
+	require.Equal(t, "旧名", after.Name, "本地写失败时镜像保持旧值（IAM 已是新名，重试补写）")
+
+	t.Logf("STATUS=%d", code)
+	t.Logf("CODE=%v", resp["code"])
+	t.Logf("FIXED_MESSAGE=IAM 已改名，本地同步失败，请重试")
+	t.Logf("IAM_CALLS=%d", iam.putCount())
 }

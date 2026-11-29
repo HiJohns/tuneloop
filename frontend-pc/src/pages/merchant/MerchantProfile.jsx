@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Card, Form, Input, Button, message, Skeleton } from 'antd'
-import api from '../../services/api'
+import { merchantApi } from '../../services/api'
 
 // #2459：商户资料页（商户管理员自助改名）。
 // 名称的权威源是 IAM 组织名，merchants.name 只是镜像 —— 保存失败时页面必须展示后端原因，
@@ -15,7 +15,7 @@ export default function MerchantProfile() {
     let alive = true
     const load = async () => {
       try {
-        const res = await api.get('/merchant/self')
+        const res = await merchantApi.getSelf()
         if (!alive) return
         if (res.code === 20000 && res.data) {
           setMerchant(res.data)
@@ -45,7 +45,7 @@ export default function MerchantProfile() {
     }
     setSaving(true)
     try {
-      const res = await api.put('/merchant/self', { name })
+      const res = await merchantApi.updateSelf({ name })
       if (res.code === 20000) {
         message.success('商户名称已更新')
         setMerchant(res.data)
