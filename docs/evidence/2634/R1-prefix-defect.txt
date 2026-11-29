@@ -1,5 +1,5 @@
-# build=1.0.58b7827f0 # commit=58b7827f010c35cd26bd7adbf20f22322cc5d228 # dirty=false
-# tree=58b7827f010c35cd26bd7adbf20f22322cc5d228
+# build=1.0.4078e0c3a # commit=4078e0c3a00e73e1e0e8ec1db8c2d45caa74aa9f # dirty=false
+# tree=4078e0c3a00e73e1e0e8ec1db8c2d45caa74aa9f
 # pre_ref=ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5
 PRE_REF=ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5
 PRE_PAGE_HEADER=frontend-pc/src/pages/WarehouseManagement.jsx

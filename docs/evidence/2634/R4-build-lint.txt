@@ -1,19 +1,19 @@
-# build=1.0.58b7827f0 # commit=58b7827f010c35cd26bd7adbf20f22322cc5d228 # dirty=false
-# tree=58b7827f010c35cd26bd7adbf20f22322cc5d228
+# build=1.0.4078e0c3a # commit=4078e0c3a00e73e1e0e8ec1db8c2d45caa74aa9f # dirty=false
+# tree=4078e0c3a00e73e1e0e8ec1db8c2d45caa74aa9f
 # pre_ref=ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5
 BUILD_CMD=cd frontend-pc && npm run build (heavy-run.sh)
 PC_BUILD=0
 BUILD_TAIL: - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 BUILD_TAIL: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-BUILD_TAIL: ✓ built in 59.62s
-BUILD_TAIL: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1795918045283 hold_ms=64022
+BUILD_TAIL: ✓ built in 28.71s
+BUILD_TAIL: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1795920772318 hold_ms=30026
 LINT_CMD=cd frontend-pc && npx eslint src/pages/WarehouseManagement.jsx src/utils/scanResolve.js
 LINT_EXIT=0
-LINT_TAIL:   117:9   warning  'videoRef' was used before it was defined                                                                       no-use-before-define
-LINT_TAIL:   183:7   warning  'setPhotos' was used before it was defined                                                                      no-use-before-define
-LINT_TAIL:   183:21  warning  'photos' was used before it was defined                                                                         no-use-before-define
-LINT_TAIL:   193:60  warning  'damageAssessment' was used before it was defined                                                               no-use-before-define
-LINT_TAIL:   195:7   warning  'setDamageModalVisible' was used before it was defined                                                          no-use-before-define
+LINT_TAIL:   140:9   warning  'videoRef' was used before it was defined                                                                       no-use-before-define
+LINT_TAIL:   218:7   warning  'setPhotos' was used before it was defined                                                                      no-use-before-define
+LINT_TAIL:   218:21  warning  'photos' was used before it was defined                                                                         no-use-before-define
+LINT_TAIL:   228:60  warning  'damageAssessment' was used before it was defined                                                               no-use-before-define
+LINT_TAIL:   230:7   warning  'setDamageModalVisible' was used before it was defined                                                          no-use-before-define
 LINT_TAIL: 
 LINT_TAIL: ✖ 13 problems (0 errors, 13 warnings)
 LINT_TAIL: 
