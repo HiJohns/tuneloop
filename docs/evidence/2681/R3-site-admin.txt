@@ -1,0 +1,22 @@
+# build=1.0.4f6093d # commit=4f6093da1f7a608c47bc86b83f721927cd0e43ab # dirty=false
+# issue=2681 row=r3
+# row=r3 # entry=middleware.GetBusinessRole (JWT claims: role/tid/oid/fn_roles)
+BR_CASE=R1_STAFF_MERCHANT_ROOT got=site_member want=site_member ok=1
+BR_CASE=R1_WORKER_MERCHANT_ROOT got=site_member want=site_member ok=1
+BR_CASE=R2_OWNER_MERCHANT_ROOT got=merchant_admin want=merchant_admin ok=1
+BR_CASE=R2_ADMIN_MERCHANT_ROOT got=merchant_admin want=merchant_admin ok=1
+BR_CASE=R3_ADMIN_SITE got=site_admin want=site_admin ok=1
+BR_CASE=R4_STAFF_SITE got=site_member want=site_member ok=1
+BR_CASE=R4_WORKER_SITE got=site_member want=site_member ok=1
+BR_CASE=R5_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1
+BR_CASE=R5_FN_NAMESPACE_ADMIN got=system_admin want=system_admin ok=1
+BR_CASE=R5_EMPTY_TENANT got=system_admin want=system_admin ok=1
+BR_CASE=R5_PLATFORM_STAFF got=platform_staff want=platform_staff ok=1
+BR_CASE=R5_USER got=customer want=customer ok=1
+BR_CASE=R5_EMPTY_ROLE got=customer want=customer ok=1
+--- PASS: TestGetBusinessRole_RoleMatrix_2681 (0.00s)
+ok  	tuneloop-backend/middleware	0.014s
+R3_ADMIN_SITE=site_admin
+MATRIX_CASES=1
+MATRIX_FAIL=0
+# RESULT=PASS
