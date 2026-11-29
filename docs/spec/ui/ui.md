@@ -2642,11 +2642,7 @@ const handleSyncUsersFromIAM = async () => {
 
 **位置**: 人员管理页 →「创建用户」（原 Modal 内「搜索用户/创建用户」双 Tab 已移除——搜索 Tab 为死 Tab，state 从未写入）
 
-- **表单首项 = 用户类型**（Radio）：网点员工 / 维修师傅 / 商户直属员工
-- 条件字段：
-  - 网点员工：归属网点（必填）+ 角色
-  - 维修师傅：职位 + **简介（react-quill 富文本）** + **个人照片**（创建成功后经 `POST /technician-profiles/:id/photo` 媒体管线上传；失败提示可在「维修师档案」页补传）
-  - 商户直属员工：职位
+- **表单范围（#2390 起）**：人员管理页的「创建员工」表单只创建**商户直属员工**（条件字段 = 职位）；网点员工改由「网点管理 → 成员」邀请/添加，维修师改由下方独立的「创建维修师」入口创建——表单首项**不再**是「用户类型」Radio
 - **唯一性冲突**：提交前 `GET /users/check`；命中既有账户 → **自动发送「加入邀请通知」（#2052）**并由被邀请人自助接受/拒绝（不硬报冲突、不代挂）
 - **用户名语义（#2290）**：用户名 = 登录账号（可选，平台内唯一；留空自动使用邮箱）。姓名可重名，不参与唯一性；表单「用户名」不得用于填姓名
 - **IAM 冲突提示（#2290）**：创建时若 IAM 返回字段冲突，提示必须指明具体字段与值，并给可操作建议（更换用户名 / 留空用邮箱 / 更换手机号或邮箱 / 让本人登录后自助加入）；不得只显示「服务器开小差」或三字段合一文案
@@ -2655,6 +2651,14 @@ const handleSyncUsersFromIAM = async () => {
   - 照片统一用**共享控件 `components/PhotoUploader.jsx`**（抽自「维修师档案」页）：**选择即预览**（本地 objectURL）、**编辑场景回显现有图**；禁止再用裸 `input[type=file]`（「维修师档案」页亦已改用该组件）
   - **维修师傅类型无「职位」字段**（师傅职位即「维修师傅」；后端 `assemblePersonnel` 在 position 为空时自动回退）
   - 富文本简介高度：全局 CSS `.ql-editor { min-height: 140px }`（创建师徒表单与「维修师档案」页同根修复）
+
+**创建维修师（#2679）**
+
+- **入口**: 人员管理页（`/staff`）卡片操作区新增「创建维修师」按钮；`/staff/direct`（直属成员管理）保留同一入口。门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update)`——`system_admin` 走平台级旁路（与 `ProtectedRoute` 同口径），其余角色必须真的持有 `instrument:update` 权限位
+- **控件**: 共享对话框 `frontend-pc/src/components/CreateTechnicianModal.jsx` 是**唯一实现**，`/staff` 与 `/staff/direct` 均 import 并挂载同一组件（禁止第二套创建逻辑）
+- **端点**: 提交只调 `staffApi.createUser` → `POST /users`（`user_type=repair_technician`）；服务端在同一次调用内创建 `users` + `technician_profiles` 各一行并返回 `technician_profile_id`，管理员**不需要**再去「技师档案」页绑定 `user_id`
+- **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code 40900，如用户名、手机号或邮箱重复）在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
+- **已知限制（#2247）**: 平台管理员（`system_admin`）可见该入口，但服务端归属规则返回 `40310`「平台管理员仅可创建商户管理员」，前端原样透出该错误（不静默、不伪造成功）；若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
 
 #### 账户管理（#2064）
 
