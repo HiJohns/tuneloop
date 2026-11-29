@@ -1,0 +1,41 @@
+# build=1.0.f0c3574dd # commit=f0c3574ddd577f3001aeed60d3f09afbc414d6c8 # dirty=false
+# plan_sha256=4e7ac98c7e133f05e160675e0fba807dbea56174dcd7ed149c8763570612103f
+--- npm run build (frontend-pc) ---
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-D_PgPwYX.css     38.19 kB │ gzip:   7.11 kB
+dist/assets/index-DMfRIxws.js   2,635.85 kB │ gzip: 812.78 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1m 2s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795980632775 hold_ms=64448
+BUILD_EXIT=0
+--- npx eslint (changed files) ---
+   34:7   warning  'setFormMode' was used before it was defined                                                                                  no-use-before-define
+   35:17  warning  'selectedSite' was used before it was defined                                                                                 no-use-before-define
+   36:9   warning  'setEditingSite' was used before it was defined                                                                               no-use-before-define
+   39:7   warning  'setViewMode' was used before it was defined                                                                                  no-use-before-define
+   41:7   warning  'setViewMode' was used before it was defined                                                                                  no-use-before-define
+   43:6   warning  React Hook useEffect has missing dependencies: 'form' and 'selectedSite'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+   90:5   warning  'fetchSiteTree' was used before it was defined                                                                                no-use-before-define
+   91:5   warning  'loadTransitSites' was used before it was defined                                                                             no-use-before-define
+   92:6   warning  React Hook useEffect has a missing dependency: 'fetchSiteTree'. Either include it or remove the dependency array              react-hooks/exhaustive-deps
+  113:39  warning  'convertToTreeNode' was used before it was defined                                                                            no-use-before-define
+
+/tmp/opencode/tuneloop/wt-2686/frontend-pc/src/pages/StaffManagement.jsx
+   84:5  warning  'fetchStaffList' was used before it was defined                                                                                                                                                                                              no-use-before-define
+   85:5  warning  'fetchSiteTree' was used before it was defined                                                                                                                                                                                               no-use-before-define
+   90:6  warning  React Hook useEffect has a missing dependency: 'fetchStaffList'. Either include it or remove the dependency array                                                                                                                            react-hooks/exhaustive-deps
+   93:5  warning  'fetchStaffList' was used before it was defined                                                                                                                                                                                              no-use-before-define
+   94:6  warning  React Hook useEffect has a missing dependency: 'fetchStaffList'. Either include it or remove the dependency array. Mutable values like 'pagination.current' aren't valid dependencies because mutating them doesn't re-render the component  react-hooks/exhaustive-deps
+  206:6  warning  React Hook useEffect has missing dependencies: 'location.pathname', 'navigate', and 'resetCreateState'. Either include them or remove the dependency array                                                                                   react-hooks/exhaustive-deps
+
+✖ 27 problems (0 errors, 27 warnings)
+ESLINT_EXIT=0
+ESLINT_ERRORS=0
+NO_UNDEF=0
+RESULT: PASS

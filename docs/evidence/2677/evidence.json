@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "issue": 2677,
+  "build": "1.0.6594e932b",
+  "commit": "6594e932bedc552f0470affc5ca3245c3a08d100",
+  "dirty": false,
+  "plan_sha256": "74aca627e62071126ea2d16c135b8d426933ec5e1e228b854e9f70aeba759433",
+  "tooling_commit": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2677 (branch issue-2677, base origin/develop 51685837a incl. #2674); Go toolchain + PostgreSQL test DB 127.0.0.1:15433/tuneloop_test_2677; artifacts generated after the fix commit 6594e932b on a clean tree (git status --untracked-files=no excluding docs/evidence + tmp = empty)",
+  "gate": {
+    "plan_sha256": "74aca627e62071126ea2d16c135b8d426933ec5e1e228b854e9f70aeba759433"
+  },
+  "rows": [
+    {
+      "id": "R10",
+      "command": "bash scripts/verify-2677.sh r10 > docs/evidence/2677/R10-rename-branches.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2677/R10-rename-branches.txt"
+      ],
+      "assert": "exit 0 且含 ANCHOR_HTTP=400 ANCHOR_CODE=40002 ANCHOR_IAM_PUT_CALLS=0 ANCHOR_LOCAL_UNCHANGED=1 ANCHOR_BYPASS_HTTP=400 ANCHOR_BYPASS_IAM_PUT_CALLS=0 ESCALATED_HTTP=200 ESCALATED_IAM_PUT_CALLS=2 ESCALATED_SERVICE_CREDENTIAL=1 ESCALATED_NAMES_EQUAL=1 LOCALFAIL_HTTP=500 LOCALFAIL_CODE=50000 LOCALFAIL_MSG_RETRY=1 LOCALFAIL_IAM_RENAMED=1 LOCALFAIL_LOCAL_UNCHANGED=1",
+      "actual": "PASS：三组定向用例全中，TOKENS_OK=15（脚本按三组断言条数累加 6+4+5，非手写常量），R10_OK。(a) 锚点站点 org_id == tenant_id：直接改名 400/40002 且 IAM PUT 0 次、本地名保持「平台锚点中转站」；空白绕过变体「平台锚点中转站 + 尾空格」同样 400/40002 且 IAM PUT 0 次。(b) fake IAM 仅对用户令牌回 403：IAM PUT 恰好 2 次、首次 Authorization 含 test-user-token、第二次为服务凭据 mock-client-token、本地名与两次 IAM body 同为「降级后 站名」。(c) sites 表 UPDATE 注入失败：500/50000、message 含「请重试」、IAM 侧已记录新名「本地失败后站名」、本地仍为「本地失败前站名」。",
+      "expected": "PASS（15 token）",
+      "negative": "锚点守卫被空白变体绕过、403 未降级为服务凭据（计数 1）、或本地写失败被吞成 200 → FAIL",
+      "negative_result": "未触发：三组负例均被断言覆盖——IAM PUT 计数精确等于 0（锚点/空白绕过）、精确等于 2（降级）、错误码精确 50000 且 message 含「请重试」（本地失败）；本地失败时本地名断言仍为旧值，避免「改一半」通过。",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "bash scripts/verify-2677.sh r11 > docs/evidence/2677/R11-go-gate.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2677/R11-go-gate.txt"
+      ],
+      "assert": "exit 0 且含 GO_BUILD_OK=1 GOFMT_DIFF=0 GO_TEST_REGRESSION_OK=1",
+      "actual": "PASS：GO_BUILD_OK=1（backend go build ./...）、GOFMT_DIFF=0（transit_site_admin.go + 两个测试文件）、GO_TEST_REGRESSION_OK=1（handlers 定向回归 ok 30.807s，含 #2674 R1–R6 原断言与 #2477/#2552 既有用例），R11_OK。",
+      "expected": "PASS（3 token）",
+      "negative": "编译失败 / gofmt 差异 / 定向回归失败（含 R1–R6 断言漂移）→ FAIL",
+      "negative_result": "未触发：三项均为 1/0/1；D7 零翻转——transit_site_name_2674_test.go 仅新增 userTokenStatus 字段与 transitNameRouterPerm2674 变体（原 transitNameRouter2674 等价委托 sysperm=0），R1–R6 断言未改一行。",
+      "pass": true
+    }
+  ]
+}

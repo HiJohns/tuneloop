@@ -1,0 +1,16 @@
+# build=1.0.f0c3574dd # commit=f0c3574ddd577f3001aeed60d3f09afbc414d6c8 # dirty=false
+# plan_sha256=4e7ac98c7e133f05e160675e0fba807dbea56174dcd7ed149c8763570612103f
+# test_db=tuneloop_test_2686 pg=127.0.0.1:15433
+--- PASS: TestSyncOrganizations_SiteTenantID (1.28s)
+    --- PASS: TestSyncOrganizations_SiteTenantID/create_site_with_correct_tenant_id (0.01s)
+    --- PASS: TestSyncOrganizations_SiteTenantID/update_existing_site_with_wrong_tenant_id (0.01s)
+    iam_proxy_test.go:880: HTTP=200
+    iam_proxy_test.go:882: CODE=20000
+    iam_proxy_test.go:884: DUP_DETAIL_CONFLICTS=1
+--- PASS: TestSyncOrganizations_SiteNameConflict_2671 (0.88s)
+ok  	tuneloop-backend/handlers	3.077s
+EXISTING_SYNC_CASES=3
+EXISTING_SYNC_FAIL=0
+GO_TEST_EXIT=0
+EXISTING_SYNC_OK=1
+RESULT: PASS

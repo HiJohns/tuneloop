@@ -11,6 +11,7 @@ import CreateTechnicianModal from '../components/CreateTechnicianModal'
 import { resolveCreateFeedback } from '../utils/createFeedback'
 import { resetPasswordSummary } from '../utils/resetPasswordSummary'
 import { buildPersonnelQuery, attributionMissingBadge } from '../utils/personnelQuery'
+import { isMerchantAdminRole, readCachedBusinessRole } from '../utils/businessRole'
 import { isCreateIntent } from '../utils/staffCreateIntent'
 import { checkPermission, isSystemLevelRole, SysPermBits } from '../config/menuPermissions'
 import { usePermission } from '../hooks/usePermission'
@@ -68,12 +69,15 @@ export default function StaffManagement() {
   }, [createUserForm])
 
   useEffect(() => {
+    // #2686 D1：商户管理员判定读权威缓存（`GET /users/me` 的 business_role 落
+    // localStorage），不再用 user_info 的「租户等于组织」结构特征推断——商户直属
+    // 员工同样满足该特征（#2681 已把后端判定改为员工优先）。
+    setIsMerchantAdmin(isMerchantAdminRole(readCachedBusinessRole()))
     const userInfo = localStorage.getItem('user_info')
     if (userInfo) {
       try {
         const info = JSON.parse(userInfo)
         setUserRole(info.role || '')
-        setIsMerchantAdmin(info.tid && info.tid === info.oid)
       } catch (e) {
         setUserRole('')
       }

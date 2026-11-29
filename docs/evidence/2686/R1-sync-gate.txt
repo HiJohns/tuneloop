@@ -1,0 +1,51 @@
+# build=1.0.f0c3574dd # commit=f0c3574ddd577f3001aeed60d3f09afbc414d6c8 # dirty=false
+# plan_sha256=4e7ac98c7e133f05e160675e0fba807dbea56174dcd7ed149c8763570612103f
+# red_ref=04281d3eefe11db28c96c9810f7988a46fdcabe0 (pre-fix) commit=f0c3574ddd577f3001aeed60d3f09afbc414d6c8 (post-fix)
+# test_db=tuneloop_test_2686 pg=127.0.0.1:15433
+# tmpdir=/home/coder/.cache/tuneloop-build-2686 gocache=/home/coder/.cache/go-build
+DEP_2681_ANCESTOR=1
+NO_TID_OID_GATE=1
+BUSINESS_ROLE_GATE=1
+--- RED (pre-fix handler 04281d3ee): STAFF+tid==oid must be allowed (defect) ---
+    iam_proxy_sync_role_2686_test.go:120: STAFF_HTTP=200 STAFF_CODE=20000 STAFF_SITES=1
+    iam_proxy_sync_role_2686_test.go:137: OWNER_HTTP=200 OWNER_CODE=20000 OWNER_SYNCED=1
+    iam_proxy_sync_role_2686_test.go:159: ROOT_ADMIN_HTTP=200 ROOT_ADMIN_CODE=20000
+    iam_proxy_sync_role_2686_test.go:175: SITE_ADMIN_HTTP=403 SITE_ADMIN_CODE=40300
+    iam_proxy_sync_role_2686_test.go:191: NO_ROLE_HTTP=200 NO_ROLE_CODE=20000
+--- FAIL: TestSyncOrganizations_BusinessRoleGate_2686 (1.27s)
+    --- FAIL: TestSyncOrganizations_BusinessRoleGate_2686/staff_with_tenant_equal_org_is_forbidden (0.02s)
+    --- PASS: TestSyncOrganizations_BusinessRoleGate_2686/owner_with_tenant_equal_org_syncs (0.02s)
+    --- PASS: TestSyncOrganizations_BusinessRoleGate_2686/root_admin_with_tenant_equal_org_syncs (0.01s)
+    --- PASS: TestSyncOrganizations_BusinessRoleGate_2686/site_admin_is_forbidden (0.00s)
+    --- FAIL: TestSyncOrganizations_BusinessRoleGate_2686/no_role_is_forbidden (0.01s)
+FAIL
+FAIL	tuneloop-backend/handlers	2.544s
+FAIL
+RED_GO_TEST_EXIT=1
+RED_STAFF_200=1
+RED_TEST_FAILED=1
+TREE_CLEAN_AFTER_RED=1
+--- GREEN (post-fix handler f0c3574dd) ---
+    iam_proxy_sync_role_2686_test.go:120: STAFF_HTTP=403 STAFF_CODE=40300 STAFF_SITES=0
+    iam_proxy_sync_role_2686_test.go:137: OWNER_HTTP=200 OWNER_CODE=20000 OWNER_SYNCED=1
+    iam_proxy_sync_role_2686_test.go:144: OWNER_SITE_ROW=1 OWNER_SITE_TENANT_MATCH=1
+    iam_proxy_sync_role_2686_test.go:159: ROOT_ADMIN_HTTP=200 ROOT_ADMIN_CODE=20000
+    iam_proxy_sync_role_2686_test.go:175: SITE_ADMIN_HTTP=403 SITE_ADMIN_CODE=40300
+    iam_proxy_sync_role_2686_test.go:191: NO_ROLE_HTTP=403 NO_ROLE_CODE=40300
+--- PASS: TestSyncOrganizations_BusinessRoleGate_2686 (1.30s)
+    --- PASS: TestSyncOrganizations_BusinessRoleGate_2686/staff_with_tenant_equal_org_is_forbidden (0.01s)
+    --- PASS: TestSyncOrganizations_BusinessRoleGate_2686/owner_with_tenant_equal_org_syncs (0.02s)
+    --- PASS: TestSyncOrganizations_BusinessRoleGate_2686/root_admin_with_tenant_equal_org_syncs (0.01s)
+    --- PASS: TestSyncOrganizations_BusinessRoleGate_2686/site_admin_is_forbidden (0.00s)
+    --- PASS: TestSyncOrganizations_BusinessRoleGate_2686/no_role_is_forbidden (0.00s)
+ok  	tuneloop-backend/handlers	2.420s
+GO_TEST_EXIT=0
+SYNC_STAFF_403=1
+SYNC_STAFF_NO_SITE_WRITE=1
+SYNC_OWNER_200=1
+SYNC_OWNER_WROTE_SITE=1
+SYNC_OWNER_SITE_TENANT=1
+SYNC_ROOT_ADMIN_200=1
+SYNC_SITE_ADMIN_403=1
+SYNC_NO_ROLE_403=1
+RESULT: PASS

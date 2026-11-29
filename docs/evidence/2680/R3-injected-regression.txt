@@ -1,0 +1,20 @@
+# build=1.0.9c07e72e3 # commit=9c07e72e39f26fe896926b944cd2994f45bd1b38 # dirty=false
+== R3 既有「注入 db」用例不回归（0 处断言翻转） ==
+--- PASS: TestExecuteBatchImport_PricingDailyRent (0.05s)
+--- PASS: TestExecuteBatchImport_OrgFromSite (0.04s)
+--- PASS: TestExportFieldValues2579 (1.09s)
+--- PASS: TestExportUnknownFields2579 (0.97s)
+--- PASS: TestExportRoleFields2579 (0.95s)
+--- PASS: TestExportScope2578 (1.01s)
+--- PASS: TestExportInstrumentsWithoutDBInjection2680 (0.01s)
+--- PASS: TestImportInstrumentsWithoutDBInjection2680 (0.02s)
+--- PASS: TestImportInstruments (0.01s)
+--- PASS: TestExportInstruments (0.00s)
+--- PASS: TestDownloadImportTemplate (0.01s)
+--- PASS: TestExportPerm2586 (0.88s)
+--- PASS: TestImportFamilyPerm2586 (0.94s)
+EXISTING_PASS=13
+EXISTING_FAIL=0
+EXISTING_SKIP=0
+EXISTING_INJECTED_OK=1
+R3_OK

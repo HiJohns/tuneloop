@@ -1,0 +1,17 @@
+# build=1.0.4f6093d # commit=4f6093da1f7a608c47bc86b83f721927cd0e43ab # dirty=false
+# issue=2681 row=r6
+# row=r6 # entry=middleware.GetBusinessRole (JWT claims: role/tid/oid/fn_roles)
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-121676 at_ms=1795973393389 wait_ms=69
+[heavy-lock] acquired scope=host slot=0 node=opencode-121676 wait_ms=69
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795973408812 hold_ms=15423
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-123564 at_ms=1795973409093 wait_ms=173
+[heavy-lock] acquired scope=host slot=0 node=opencode-123564 wait_ms=173
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795973410783 hold_ms=1690
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-123797 at_ms=1795973410967 wait_ms=111
+[heavy-lock] acquired scope=host slot=0 node=opencode-123797 wait_ms=111
+ok  	tuneloop-backend/middleware	0.020s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795973412959 hold_ms=1992
+BUILD_EXIT=0
+VET_EXIT=0
+TARGETED_TEST_EXIT=0
+# RESULT=PASS

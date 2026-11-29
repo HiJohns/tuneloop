@@ -1,0 +1,19 @@
+# build=1.0.f0c3574dd # commit=f0c3574ddd577f3001aeed60d3f09afbc414d6c8 # dirty=false
+# plan_sha256=4e7ac98c7e133f05e160675e0fba807dbea56174dcd7ed149c8763570612103f
+# files: frontend-pc/src/App.jsx | frontend-pc/src/pages/StaffManagement.jsx | frontend-pc/src/pages/SiteManagement.jsx
+--- residual local inference (must be empty) ---
+(none)
+FRONTEND_NO_TID_OID=1
+--- authoritative bootstrap wiring ---
+299:          api.get('/users/me').then(resp => {
+361:    api.get('/users/me').then(resp => {
+296:        // `GET /users/me` 的 data.business_role 覆盖 state 与缓存；请求失败或后端
+302:            const rawRole = typeof data.business_role === 'string' ? data.business_role.trim() : ''
+304:            const authoritative = writeCachedBusinessRole(rawRole)
+APP_READS_API_ROLE=1
+STAFF_USES_CACHED_ROLE=1
+SITE_USES_CACHED_ROLE=1
+702:                    {businessRoleLabel(userInfo.businessRole)}
+BADGE_USES_UTIL=1
+APP_INIT_FROM_CACHE=1
+RESULT: PASS

@@ -1,0 +1,9 @@
+# build=1.0.ca2832a3c # commit=ca2832a3cd25357cd509f0976b40a1ab9c185fde # dirty=false
+# issue=2690
+# 生产入口：PUT /api/sites/:id/members/:uid body={role:member} → IAM /role payload=STAFF，本地 site_members.role=member
+GO_TEST_EXIT=0
+UPDATE_ROLE_HTTP=200
+IAM_ROLE_PATH_HIT=1
+IAM_ROLE_PAYLOAD=STAFF
+LOCAL_SITE_MEMBER_ROLE=member
+R3_OK

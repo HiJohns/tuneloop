@@ -1,0 +1,28 @@
+# build=1.0.ca2832a3c # commit=ca2832a3cd25357cd509f0976b40a1ab9c185fde # dirty=false
+# issue=2690
+# services.NormalizeIAMRelationRole 表驱动（15 字面量；业务码/未知码/空值 → STAFF）
+GO_TEST_EXIT=0
+NORMALIZE_CASE="OWNER" got=OWNER ok=1
+NORMALIZE_CASE="owner" got=OWNER ok=1
+NORMALIZE_CASE="Owner" got=OWNER ok=1
+NORMALIZE_CASE="ADMIN" got=ADMIN ok=1
+NORMALIZE_CASE="admin" got=ADMIN ok=1
+NORMALIZE_CASE="STAFF" got=STAFF ok=1
+NORMALIZE_CASE="staff" got=STAFF ok=1
+NORMALIZE_CASE="repair_technician" got=repair_technician ok=1
+NORMALIZE_CASE="REPAIR_TECHNICIAN" got=repair_technician ok=1
+NORMALIZE_CASE="merchant_admin" got=STAFF ok=1
+NORMALIZE_CASE="tenant_admin" got=STAFF ok=1
+NORMALIZE_CASE="site_admin" got=STAFF ok=1
+NORMALIZE_CASE="user" got=STAFF ok=1
+NORMALIZE_CASE="" got=STAFF ok=1
+NORMALIZE_CASE="  STAFF  " got=STAFF ok=1
+NORMALIZE_OWNER=OWNER
+NORMALIZE_lower_owner=OWNER
+NORMALIZE_ADMIN=ADMIN
+NORMALIZE_STAFF_TRIMMED=STAFF
+NORMALIZE_REPAIR_UPPER=repair_technician
+NORMALIZE_MERCHANT_ADMIN_CODE=STAFF
+NORMALIZE_EMPTY=STAFF
+NORMALIZE_FAIL=0
+R1_OK

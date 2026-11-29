@@ -13,9 +13,16 @@ import (
 )
 
 // StartReservedOrderScheduler starts a goroutine that cancels reserved orders past their payment deadline.
+//
+// #2683 D7：连接不可用时**不得**在 goroutine 内取连接（panic 不被 Recovery 捕获 → 进程退出）。
+// 因此在起 goroutine 之前用 GetDBOrNil() 判定，nil 直接短路并记日志。
 func StartReservedOrderScheduler() {
+	db := database.GetDBOrNil()
+	if db == nil {
+		log.Println("[ReservedOrderScheduler] database unavailable; scheduler not started")
+		return
+	}
 	go func() {
-		db := database.GetDB()
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
 		cancelOverdueReservedOrders(db)

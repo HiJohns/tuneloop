@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "issue": 2680,
+  "build": "1.0.9c07e72e3",
+  "commit": "9c07e72e39f26fe896926b944cd2994f45bd1b38",
+  "dirty": false,
+  "plan_sha256": "be46afcdb282f88ca3b50a777ccc065763e696c7b9b478b8f843ac0628197b7b",
+  "tooling_commit": "6ed60689c7e88017d1cf8dce5f5e2a234073dd85",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2680 (branch issue-2680, base origin/develop 51685837a); 一次性 PostgreSQL 127.0.0.1:15433 (TUNELOOP_TEST_DB=tuneloop_test_2680, #2341 口径，非 jobmaster-postgres)；artifacts 在 fix commit 之后、tracked 树干净（git status --untracked-files=no = 空）时生成",
+  "gate": {
+    "plan_sha256": "be46afcdb282f88ca3b50a777ccc065763e696c7b9b478b8f843ac0628197b7b"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2680.sh r1 > docs/evidence/2680/R1-export-no-inject.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2680/R1-export-no-inject.txt"
+      ],
+      "assert": "exit 0 且含 EXPORT_HTTP=200 HEADER_COLS=7 ROWS_GE_1=1 BODY_BYTES_GT_0=1 NO_50001=1 RED_LEGACY_GATE_500=1",
+      "actual": "PASS：TOKENS_OK=6 + R1_OK；未注入 c.Set(\"db\") 的 router 下 EXPORT_HTTP=200，表头 7 列（识别码|分类名称|级别|日租金|押金|逾期租金|状态），ROWS_GE_1=1，ROW_SN=EXP-2680-A，ROW_DAILY_RATE=100.00，NO_50001=1；红线样本 RED_LEGACY_GATE_500=1（同一 fixture 下旧门仅 c.Get(\"db\") 必不命中，即修复前返回 500）",
+      "expected": "PASS（6 token）",
+      "negative": "未注入 db 仍 500/50001 → FAIL",
+      "negative_result": "未触发：修复后该路径 200 且导出 7 列；修复前同一 fixture（tests 无 c.Set(\"db\")）走 `db, exists := c.Get(\"db\")` → !exists → 500/50001，由 RED_LEGACY_GATE_500=1 钉死反例前提",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2680.sh r2 > docs/evidence/2680/R2-import-no-inject.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2680/R2-import-no-inject.txt"
+      ],
+      "assert": "exit 0 且含 IMPORT_HTTP=200 IMPORT_CODE=20000 IMPORT_SUCCESS=1 IMPORT_FAILED=0 DB_ROW_SN=1 NO_50001=1",
+      "actual": "PASS：TOKENS_OK=6 + R2_OK；未注入 db 时 multipart 导入 1 行 → IMPORT_HTTP=200、IMPORT_CODE=20000、IMPORT_SUCCESS=1、IMPORT_FAILED=0、NO_50001=1；并对测试库按 tenant_id+sn（IMP-2680-A）计数得 DB_ROW_SN=1，证明用的是全局连接而非空连接",
+      "expected": "PASS（6 token）",
+      "negative": "500/50001 或未落库 → FAIL",
+      "negative_result": "未触发：响应 20000 且 success=1、failed=0、库内恰好 1 行；若仍走旧门则 !exists → 500/50001（NO_50001=0）且不会落库（DB_ROW_SN=0）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2680.sh r3 > docs/evidence/2680/R3-injected-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2680/R3-injected-regression.txt"
+      ],
+      "assert": "exit 0 且含 EXISTING_INJECTED_OK=1",
+      "actual": "PASS：既有「注入 c.Set(\"db\")」用例 13 个全部 PASS、0 FAIL、0 SKIP（EXISTING_PASS=13 / EXISTING_FAIL=0 / EXISTING_SKIP=0）→ EXISTING_INJECTED_OK=1；本单 0 处既有断言翻转",
+      "expected": "PASS（1 token）",
+      "negative": "既有注入用例回归 → FAIL",
+      "negative_result": "未触发：注入路径（handlerDB 第一条分支）行为与修复前完全一致，#2578/#2579/#2586 合同断言未改；脚本同时拒绝 SKIP（EXISTING_SKIP=0）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2680.sh r4 > docs/evidence/2680/R4-db-unavailable.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2680/R4-db-unavailable.txt"
+      ],
+      "assert": "exit 0 且含 EXPORT_500=1 EXPORT_CODE_50001=1 IMPORT_500=1 IMPORT_CODE_50001=1 LOG_HIT=1 LOG_LINES_GE_2=1",
+      "actual": "PASS：TOKENS_OK=6 + R4_OK；database.SetDB(nil) 且不注入 db 时两个 handler 均 EXPORT_500=1/IMPORT_500=1 + code 50001，标准库 log 捕获到 2 行 `database connection unavailable`（LOG_HIT=1、LOG_LINES_GE_2=1）",
+      "expected": "PASS（6 token）",
+      "negative": "无日志 500 / 200 / panic → FAIL",
+      "negative_result": "未触发：失败分支不是静默 500 —— 两 handler 各留 1 行 `[ERROR] database connection unavailable: …`；且未退化为 200 或 panic（GetDBOrNil 为 nil-safe，未用会 panic 的 GetDB）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2680.sh r5 > docs/evidence/2680/R5-go-gate.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2680/R5-go-gate.txt"
+      ],
+      "assert": "exit 0 且含 GO_BUILD_OK=1 GOFMT_DIFF=0 GO_VET_OK=1 GO_TEST_COMPILE_OK=1",
+      "actual": "PASS：GO_BUILD_OK=1（go build ./...）、GOFMT_DIFF=0（4 个改动 Go 文件）、GO_VET_OK=1（go vet ./handlers ./database）、GO_TEST_COMPILE_OK=1（go test ./... -run '^$' 全包编译冒烟）",
+      "expected": "PASS（4 token）",
+      "negative": "构建/格式化/vet/编译冒烟失败 → FAIL",
+      "negative_result": "未触发：经 scripts/heavy-run.sh host 锁执行，四项均为 0/无差异；任一非零即 fail 退出 1（不会输出 R5_OK）",
+      "pass": true
+    }
+  ]
+}

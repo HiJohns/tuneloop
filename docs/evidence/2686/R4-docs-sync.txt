@@ -1,0 +1,15 @@
+# build=1.0.f0c3574dd # commit=f0c3574ddd577f3001aeed60d3f09afbc414d6c8 # dirty=false
+# plan_sha256=4e7ac98c7e133f05e160675e0fba807dbea56174dcd7ed149c8763570612103f
+--- api.md §2.6.3 permission line ---
+**权限**: `business_role = merchant_admin`（后端 `middleware.GetBusinessRole` 判定，经 `GET /api/users/me` 的 `business_role` 暴露）且持有 `sys_perm organization:create`；商户直属员工（IAM 关系角色 STAFF/WORKER）即使是商户根组织成员也会被拒绝（403/40300，#2686）。
+--- ui.md §3.28.1 entry rule ---
+#### 3.28.1 人员管理入口（`/staff`）
+- 卡片右上新增两个入口（`isMerchantAdmin || businessRole === 'system_admin'` 时显示）：
+  - **邀请管理**：带**待审批徽标**（`GET /api/admin/invites/pending-count`），点击进入 `/staff/invites`
+  - **直属成员管理**：点击进入 `/staff/direct`
+- 入口的显示判断：`isMerchantAdmin = (user_business_role === 'merchant_admin')`。其值来自
+  `GET /api/users/me` 的 `business_role`（后端 `middleware.GetBusinessRole` 权威判定，PC 端登录/刷新后写入
+DOCS_NO_TID_OID=1
+APIDOC_MERCHANT_ADMIN_GATE=1
+UIDOC_SINGLE_TRUTH=1
+RESULT: PASS

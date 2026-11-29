@@ -105,18 +105,15 @@ func ImportInstruments(c *gin.Context) {
 	fmt.Printf("[PERF] Parse completed: file=%s, duration=%.3fs, memory=%dMB, records=%d\n",
 		header.Filename, parseDuration.Seconds(), parseMemory, totalRows)
 
-	// Get database connection
-	db, exists := c.Get("db")
-	if !exists {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50001,
-			"message": "Database connection not available",
-		})
+	// Get database connection（#2680：c.Get("db") 优先，生产无注入时走全局连接）
+	db, err := handlerDB(c)
+	if err != nil {
+		respondDBUnavailable(c, err)
 		return
 	}
 
 	// Create service and import
-	instrumentService := service.NewInstrumentService(db.(*gorm.DB))
+	instrumentService := service.NewInstrumentService(db)
 
 	// Note: Service needs to be modified to accept batch callbacks for monitoring
 	// For now, we measure the total import duration
@@ -169,21 +166,10 @@ func ExportInstruments(c *gin.Context) {
 		return
 	}
 
-	// Get database connection
-	db, exists := c.Get("db")
-	if !exists {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50001,
-			"message": "Database connection not available",
-		})
-		return
-	}
-	gormDB, ok := db.(*gorm.DB)
-	if !ok || gormDB == nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50001,
-			"message": "Database connection not available",
-		})
+	// Get database connection（#2680：c.Get("db") 优先，生产无注入时走全局连接）
+	gormDB, err := handlerDB(c)
+	if err != nil {
+		respondDBUnavailable(c, err)
 		return
 	}
 

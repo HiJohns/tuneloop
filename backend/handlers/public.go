@@ -36,7 +36,12 @@ func resolveTenantName(db *gorm.DB, tenantID string) string {
 	}
 	// Async sync to local DB for future requests
 	go func() {
-		syncDB := database.GetDB()
+		// #2683 D7：goroutine 内不得取 panic 连接（Recovery 捕获不到 → 进程退出）。
+		syncDB := database.GetDBOrNil()
+		if syncDB == nil {
+			log.Printf("[resolveTenantName] database unavailable; skip tenant sync (tenant=%s)", tenantID)
+			return
+		}
 		if err := syncDB.Clauses(clause.OnConflict{DoNothing: true}).
 			Create(&models.Tenant{ID: tenantID, Name: org.Name}).Error; err != nil {
 			log.Printf("[resolveTenantName] Failed to sync tenant %s: %v", tenantID, err)

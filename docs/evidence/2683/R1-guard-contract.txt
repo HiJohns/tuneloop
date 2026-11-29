@@ -1,0 +1,13 @@
+# build=1.0.da2b62677 # commit=da2b6267721cafc5b3781a9bdb4f664c02009101 # dirty=false
+GENERATED_AT_HEAD=da2b6267721cafc5b3781a9bdb4f664c02009101
+# 生产接线 newAPIGroup + RequireDatabase（database.SetDB(nil)）
+GO_TEST_EXIT=0
+GUARD_HTTP=500
+GUARD_CODE=50001
+GUARD_MESSAGE_OK=1
+GUARD_LOG_HIT=1
+HANDLER_NOT_CALLED=1
+CONTRACT_MATCH=1
+R1_OK
+
+RESULT=R1 PASS artifact=R1-guard-contract.txt

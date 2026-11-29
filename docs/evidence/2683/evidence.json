@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "issue": 2683,
+  "build": "1.0.da2b62677",
+  "commit": "da2b6267721cafc5b3781a9bdb4f664c02009101",
+  "dirty": false,
+  "plan_sha256": "ec74ad005154c0b215a48e999045463d68c42c2d0bbbe5b1ec06a888fa323fb7",
+  "tooling_commit": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2683 (branch issue-2683, base origin/develop b4cb6fec2); 无数据库依赖（全部断言在 database.SetDB(nil) 下用 go test 单元完成，不需要 PostgreSQL）；重命令经 scripts/heavy-run.sh 取 host 锁；artifacts 在 fix commit da2b626 之后、tracked 树干净（git status --untracked-files=no 为空）时生成",
+  "gate": {
+    "plan_sha256": "ec74ad005154c0b215a48e999045463d68c42c2d0bbbe5b1ec06a888fa323fb7"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2683.sh r1 > docs/evidence/2683/R1-guard-contract.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2683/R1-guard-contract.txt"
+      ],
+      "assert": "exit 0 且含 GUARD_HTTP=500 GUARD_CODE=50001 GUARD_MESSAGE_OK=1 GUARD_LOG_HIT=1 HANDLER_NOT_CALLED=1 CONTRACT_MATCH=1",
+      "actual": "PASS：生产接线函数 newAPIGroup 构造的 /api 组在 database.SetDB(nil) 下返回 GUARD_HTTP=500、GUARD_CODE=50001、GUARD_MESSAGE_OK=1、GUARD_LOG_HIT=1（日志含 database connection unavailable + stage=api-middleware）、HANDLER_NOT_CALLED=1（probe handler 计数保持 0）、CONTRACT_MATCH=1（与 #2680 handlerDB 路径的 ExportInstruments 响应体逐字一致）",
+      "expected": "PASS（6 token）",
+      "negative": "handler 被执行或码非 50001 或日志缺失 → FAIL",
+      "negative_result": "未触发：probe handler 计数为 0（守卫 Abort 于 handler 之前），码为 50001 且日志命中；若把中间件从 newAPIGroup 摘掉，同一个 /api/probe/guard 会执行 handler 返回 200，HANDLER_NOT_CALLED=0 且 GUARD_HTTP=200，r1 非 0 退出",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2683.sh r2 > docs/evidence/2683/R2-static-passthrough.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2683/R2-static-passthrough.txt"
+      ],
+      "assert": "exit 0 且含 NONAPI_HTTP=200 NONAPI_BODY=ok GUARD_SCOPE_API_ONLY=1",
+      "actual": "PASS：database.SetDB(nil) 下引擎级 /uploads/probe.txt 返回 NONAPI_HTTP=200 NONAPI_BODY=ok，NoRoute（SPA fallback）同样 200，而同一引擎的 /api/probe/guard 返回 500 → GUARD_SCOPE_API_ONLY=1（守卫只作用于 /api 组）",
+      "expected": "PASS（3 token）",
+      "negative": "非 API 路径被 500 拦截 → FAIL",
+      "negative_result": "未触发：非 /api 路由 200 且 body=ok；若把 RequireDatabase 装到 engine 级（r.Use），/uploads/probe.txt 与 SPA fallback 会变成 500，NONAPI_HTTP≠200、NONAPI_BODY≠ok，r2 非 0 退出",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2683.sh r3 > docs/evidence/2683/R3-domain-sweep.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2683/R3-domain-sweep.txt"
+      ],
+      "assert": "exit 0 且含 DOMAINS_TOTAL=12 DOMAINS_OK=12 GUARDED_PANIC=0 UNGUARDED_PANIC=12 DOMAIN_HTTP_500=12 DOMAIN_CODE_50001=12 DOMAIN_LOG_HITS_GE_12=1",
+      "actual": "PASS：12 域代表 handler（D01 UserRentalHandler.ListContracts … D12 ListTransitOrders）挂在 newAPIGroup 上全部返回 DOMAIN_HTTP_500=12 / DOMAIN_CODE_50001=12 且 GUARDED_PANIC=0、DOMAIN_LOG_HITS_GE_12=1；同一批 handler 去掉守卫（engine.Group(\"/api\") 无 RequireDatabase）实测 UNGUARDED_PANIC=12",
+      "expected": "PASS（7 token）",
+      "negative": "任域缺 500/50001、守卫组出现 panic、红样本 panic 数 ≠ 12 → FAIL",
+      "negative_result": "未触发：红样本 panic 计数恰为 12（证明这 12 个 handler 在无保护时必然 panic，而非被 Recovery 兜底成普通 500）；若任一 handler 不再 panic（例如改了取连接方式），脚本按 D9 要求 FAIL 而不会放宽为 11",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2683.sh r4 > docs/evidence/2683/R4-background-nilsafe.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2683/R4-background-nilsafe.txt"
+      ],
+      "assert": "exit 0 且含 AUTOCONFIRM_SKIP=1 AUTOCONFIRM_STOP_OK=1 LOGISTICS_SKIP=1 LOGISTICS_STOP_OK=1 RESERVED_SKIP=1 START_PANIC=0 BACKGROUND_GETDB=0 BACKGROUND_GETDBOR_NIL=4",
+      "actual": "PASS：database.SetDB(nil) 下 AutoConfirmService.Start / LogisticsMonitor.Start / StartReservedOrderScheduler 均不 panic（START_PANIC=0）并命中各自跳过日志（*_SKIP=1），两个 Stop() 均在 2s 护栏内返回（*_STOP_OK=1）；静态扫描 3 个后台文件 + public.go:resolveTenantName 异步分支 → BACKGROUND_GETDB=0、BACKGROUND_GETDBOR_NIL=4",
+      "expected": "PASS（8 token）",
+      "negative": "启动 panic 或 Stop() 挂死或 4 文件仍含 database.GetDB() → FAIL",
+      "negative_result": "未触发：修复前 AutoConfirmService.Stop() 在未启动时阻塞在 s.done <- true（无接收方）→ 关机挂死；Start() 内的 database.GetDB() 在 nil 下 panic 且 goroutine 内不被 Recovery 捕获 → START_PANIC>0；两者都会让 r4 非 0 退出",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/inventory-2683.sh > docs/evidence/2683/R5-inventory.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2683/R5-inventory.txt"
+      ],
+      "assert": "exit 0 且含 FINAL_SITES=444 FINAL_FILES=96 MIGRATED=4 UNCLASSIFIED=0 DOMAIN_COUNT=12 GUARD_WIRED=1 API_ROUTES_OUTSIDE_API=0 TEST_FIXTURE_EXCLUDED=1",
+      "actual": "PASS：修后生产口径 FINAL_SITES=444 / FINAL_FILES=96（含 testfixtures/db.go 的全量为 445 / 97，TEST_FIXTURE_EXCLUDED=1），MIGRATED=4（3 个后台文件整文件 + resolveTenantName 分支），UNCLASSIFIED=0、DOMAIN_COUNT=12，GUARD_WIRED=1（newAPIGroup + RequireDatabase 接线），API_ROUTES_OUTSIDE_API=0（setupAPIRoutes 内无 r.GET 等直挂）",
+      "expected": "PASS（8 token）",
+      "negative": "未归类文件 / 计数漂移 / 接线缺失 → FAIL",
+      "negative_result": "未触发：444 = 448（生产请求期）− 4（迁移），96 = 99 − 3（整文件迁移）；若某文件的取连接被意外改写、新文件未登记域、或 newAPIGroup 未接线，则对应 token 偏离（UNCLASSIFIED>0 / FINAL_SITES≠444 / GUARD_WIRED=0）→ 脚本 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2683.sh r6 > docs/evidence/2683/R6-go-gate.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2683/R6-go-gate.txt"
+      ],
+      "assert": "exit 0 且含 GO_BUILD_OK=1 GOFMT_DIFF=0 GO_VET_OK=1 GO_COMPILE_SMOKE_OK=1 TARGETED_TESTS_OK=1 MIDDLEWARE_SUITE_OK=1",
+      "actual": "PASS：GO_BUILD_OK=1、GOFMT_DIFF=0（7 个改动 Go 文件 gofmt 无差异）、GO_VET_OK=1、GO_COMPILE_SMOKE_OK=1（go build + go vet 覆盖全包含测试文件类型检查）、TARGETED_TESTS_OK=1（go test . -run 2683）、MIDDLEWARE_SUITE_OK=1（go test ./middleware -run Test，既有断言 0 处翻转）；STEP_RCS build=0 vet=0 targeted=0 middleware=0",
+      "expected": "PASS（6 token）",
+      "negative": "编译/格式/vet/冒烟/定向/套件任一失败 → FAIL",
+      "negative_result": "未触发：四步退出码均 0（STEP_RCS 逐步骤记录，任一步失败不会被前一步的 0 掩盖）；D13 明确不在证据脚本内跑 go test ./...，全量回归由 pre-ready P5 baseline 差分承担（SKIP_FULL_TEST_SUITE=1 已标注）",
+      "pass": true
+    }
+  ]
+}
