@@ -1,0 +1,13 @@
+# build=1.0.ca2832a3c # commit=ca2832a3cd25357cd509f0976b40a1ab9c185fde # dirty=false
+# issue=2690
+# 角色写 HTTP 路径只允许出现在 backend/services/iam_client.go（handler 禁止自建写路径）
+CLIENT_ROLE_WRITE_PATHS=4
+HANDLER_RAW_ROLE_WRITE_PATHS=0
+NORMALIZE_AT_ENTRYPOINTS=4
+--- entrypoints ---
+ENTRYPOINT BindUserToOrganization normalize=1
+ENTRYPOINT BindUserToOrganizationWithToken normalize=1
+ENTRYPOINT UpdateUserRoleInOrg normalize=1
+ENTRYPOINT UpdateUserRoleInOrgWithToken normalize=1
+--- handler role-write path scan (must be empty) ---
+R5_OK
