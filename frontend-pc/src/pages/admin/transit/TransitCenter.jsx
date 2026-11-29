@@ -3,12 +3,22 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, Card, Form, Input, Modal, Select, Space, Table, Tag, message, Typography } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { api } from '../../../services/api'
+import { resolveErrorMessage } from '../../../services/errorMessages'
 import SiteMemberManagement from '../../../components/SiteMemberManagement'
-import { userFacingErrorMessage } from '../../../services/apiError';
 import FormConflictAlert from '../../../components/FormConflictAlert'
 import { conflictText, isBusinessCorrectableConflict } from '../../../utils/formConflict'
 
 const { Text } = Typography
+
+// #2597：本页所有失败提示走唯一出口（#2497/#2489 口径）——5xx 中文内部诊断不透传，
+// 业务码走 code_map、可读中文透传；ASCII 机器串不外溢。
+// 页面禁止直出 r.message / e.message（后端技术串会原样到达用户）。
+const showError = (err, fallback) => {
+  const isObject = err && typeof err === 'object'
+  const code = isObject ? err.code : undefined
+  const msg = isObject ? err.message : String(err || '')
+  message.error(resolveErrorMessage({ code, message: msg }, fallback))
+}
 
 // #1938: 中转成员角色仅两类，静态注入（不复用 /admin/roles——其权限门与中转中心不同）
 const TRANSIT_ROLES = [
@@ -50,7 +60,7 @@ export default function TransitCenter() {
       // 后端已按 controlled 商户 + 非中转类型过滤，前端无需再筛
       if (cs.code === 20000) setControlledSites(cs.data?.list || [])
     } catch (e) {
-      message.error(userFacingErrorMessage(e, '加载失败'))
+      showError(e, '加载失败，请重试')
     } finally {
       setLoading(false)
     }
@@ -102,14 +112,23 @@ export default function TransitCenter() {
         setSiteConflict(conflictText(e, isEdit ? '更新失败，请调整后重试' : '创建失败，请调整后重试'))
         return
       }
-      message.error(userFacingErrorMessage(e, isEdit ? '更新失败' : '创建失败'))
+      // #2597：命名空间主组织配置异常（50014）属持久配置问题，重试无用 → 常驻提示条而非瞬时 toast。
+      if (Number(e?.code) === 50014) {
+        setSiteConflict(e.message || '命名空间主组织配置异常（应为 1 个），请联系平台管理员处理')
+        return
+      }
+      showError(e, isEdit ? '更新失败，请重试' : '创建失败，请重试')
     }
   }
 
   const handleDeactivate = async (site) => {
-    const r = await api.delete(`/admin/transit-sites/${site.id}`)
-    if (r.code === 20000) { message.success('已停用'); fetchAll() }
-    else message.error(r.message || '停用失败（需先解除路由引用）')
+    try {
+      const r = await api.delete(`/admin/transit-sites/${site.id}`)
+      if (r.code === 20000) { message.success('已停用'); fetchAll() }
+      else showError(r, '停用失败，请先解除路由引用')
+    } catch (e) {
+      showError(e, '停用失败，请先解除路由引用')
+    }
   }
 
   const openMembers = (site) => {
@@ -120,24 +139,43 @@ export default function TransitCenter() {
   const handleRouteCreate = async () => {
     const values = await routeForm.validateFields()
     setRouteConflict('') // #2489 D8：提交开始即清空
-    const r = await api.post('/transit-routes', values)
-    if (r.code === 20000) {
-      message.success('路由已创建')
-      setRouteConflict('')
-      setRouteModalOpen(false)
-      routeForm.resetFields()
-      fetchAll()
-    } else if (isBusinessCorrectableConflict(r)) {
-      setRouteConflict(conflictText(r, '创建失败，请调整后重试'))
-    } else {
-      message.error(r.message || '创建失败')
+    try {
+      const r = await api.post('/transit-routes', values)
+      if (r.code === 20000) {
+        message.success('路由已创建')
+        setRouteConflict('')
+        setRouteModalOpen(false)
+        routeForm.resetFields()
+        fetchAll()
+        return
+      }
+      if (isBusinessCorrectableConflict(r)) {
+        setRouteConflict(conflictText(r, '创建失败，请调整后重试'))
+        return
+      }
+      message.error(r.message || '创建路由失败，请重试')
+    } catch (e) {
+      // #2597：5xx/4xx 由 apiError 抛 ApiError（含 code），必须接住，否则用户看不到提示。
+      if (isBusinessCorrectableConflict(e)) {
+        setRouteConflict(conflictText(e, '创建失败，请调整后重试'))
+        return
+      }
+      if (Number(e?.code) === 50014) {
+        setRouteConflict(e.message || '命名空间主组织配置异常（应为 1 个），请联系平台管理员处理')
+        return
+      }
+      showError(e, '创建路由失败，请重试')
     }
   }
 
   const handleRouteDelete = async (routeId) => {
-    const r = await api.delete(`/transit-routes/${routeId}`)
-    if (r.code === 20000) { message.success('路由已删除'); fetchAll() }
-    else message.error(r.message || '删除失败')
+    try {
+      const r = await api.delete(`/transit-routes/${routeId}`)
+      if (r.code === 20000) { message.success('路由已删除'); fetchAll() }
+      else showError(r, '删除路由失败，请重试')
+    } catch (e) {
+      showError(e, '删除路由失败，请重试')
+    }
   }
 
   return (
