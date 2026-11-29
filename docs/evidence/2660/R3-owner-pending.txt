@@ -1,0 +1,9 @@
+# build=1.0.80b7529 # commit=80b752932d925fd7488402fd0340cd6654bae88a # dirty=false
+# tree=80b752932d925fd7488402fd0340cd6654bae88a
+## r3 detail
+OWNER_ROWS=4
+OWNER_PENDING_ENTRIES=4
+OWNER_SET_MATCH=1
+OWNER_FIELDS_OK=1
+OWNER_TABLES=merchant_pricing_configs,payment_sessions,site_members,merchants
+EXIT=0

@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2660,
+  "build": "1.0.80b7529",
+  "commit": "80b752932d925fd7488402fd0340cd6654bae88a",
+  "dirty": false,
+  "plan_sha256": "185f5f8f0378745c34a17209844fe47fa833ce223e106d9f9bf011424f81cd9f",
+  "environment": "worktree /home/coder/worktrees/tuneloop/wt-2660 (branch issue-2660, base origin/develop 6027f0774); read-only static analysis (bash + python3, no DB, no network); zero DDL, zero code change",
+  "tooling_commit": "d926ce02e66642a1f9d268a771bbc809a9de6533",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2660.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2660/R1-matrix-reconcile.txt"
+      ],
+      "assert": "exit 0；grep MATRIX_ROWS=41、TABLE_SET_MATCH=1、GROUP_ANCHOR=24、GROUP_REDUNDANT=16、GROUP_METADATA=1、CLASS_SUM_OK=1",
+      "actual": "PASS：MATRIX_ROWS=41 / EXPECTED_ROWS=41 / TABLE_SET_MATCH=1 / DUPLICATE_TABLES=0 / GROUP_ANCHOR=24 / GROUP_REDUNDANT=16 / GROUP_METADATA=1 / CLASS_MISMATCH=0 / BATCH1_REINTRODUCED=0 / CLASS_SUM_OK=1（INV_LIVE=53、BATCH1_COUNT=12）；表集合由 docs/ops/tenant-id-p4-tables.txt 的 53 行减去 inventory §4.0 的批 1 已处置 12 行机械派生",
+      "expected": "PASS",
+      "negative": "漏写一张 anchor 表（MATRIX_ROWS=40）或写入批 1 已处置表（TABLE_SET_MATCH=0）→ FAIL",
+      "negative_result": "红：漏写一张 anchor 表（如 site_members）→ MATRIX_ROWS=40 且 TABLE_SET_MATCH=0；把批 1 已处置表（如 brand_configs）写进矩阵 → BATCH1_REINTRODUCED>0 → r1 FAIL。另 CLASS_MISMATCH>0 会在 class 列手写偏离 inventory 时直接判红",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2660.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2660/R2-decision-values.txt"
+      ],
+      "assert": "exit 0；grep DECISION_VALUES_OK=1、EMPTY_CELLS=0、ANCHOR_COVERED=24、SEMANTIC_KINDS=4",
+      "actual": "PASS：DECISION_VALUES_OK=1 / EMPTY_CELLS=0 / BAD_SEMANTIC=0 / SEMANTIC_KINDS=4（平台租户 / 商户 org 锚 / 本地租户作用域 / 创建者元数据）/ ANCHOR_INVENTORY=24 / ANCHOR_COVERED=24 / BASIS_TOO_SHORT=0；分布 rename-org-anchor=7、keep-with-reason=11、drop-candidate=19、owner-decision=4",
+      "expected": "PASS",
+      "negative": "裁定出现 TBD/空（DECISION_VALUES_OK=0）或语义只覆盖 3 类（SEMANTIC_KINDS=3）→ FAIL",
+      "negative_result": "红：裁定写成 todo/TBD/空 → DECISION_VALUES_OK=0 且 EMPTY_CELLS>0；语义只覆盖 3 类 → SEMANTIC_KINDS=3 → r2 FAIL；依据列少于 10 字符 → BASIS_TOO_SHORT>0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2660.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2660/R3-owner-pending.txt"
+      ],
+      "assert": "exit 0；grep OWNER_ROWS=OWNER_PENDING_ENTRIES 对应的具体数值、OWNER_FIELDS_OK=1",
+      "actual": "PASS：OWNER_ROWS=4 与 OWNER_PENDING_ENTRIES=4 相等（merchant_pricing_configs / payment_sessions / site_members / merchants），OWNER_SET_MATCH=1，OWNER_FIELDS_OK=1（每条含责任人 / 锁定条件 / 阻塞批次=B5 / 冲突点，均非空）",
+      "expected": "PASS",
+      "negative": "§2 有 owner-decision 行但 §4 缺条目（计数不等）或条目缺锁定条件（OWNER_FIELDS_OK=0）→ FAIL",
+      "negative_result": "红：§2 有 owner-decision 行但 §4 缺条目 → OWNER_SET_MATCH=0 且计数不等；条目缺锁定条件或阻塞批次不是 B5 → OWNER_FIELDS_OK=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2660.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2660/R4-readonly.txt"
+      ],
+      "assert": "exit 0；grep CHANGED_FILES_ALLOWED=1、DDL_HITS=0、CODE_DIFF_LINES=0",
+      "actual": "PASS：CHANGED_FILES=3（判定文档 + 校验脚本 + plan 快照，全部在允许清单内）→ CHANGED_FILES_ALLOWED=1；CODE_DIFF_LINES=0（backend/ 与 database/ 零改动）；MIGRATION_FILES=0；DDL_HITS=0；DDL_SCAN_UNIVERSE=3（扫描面非空，非恒绿）",
+      "expected": "PASS",
+      "negative": "新增迁移文件（DDL_HITS>0）或改动 backend/**（CODE_DIFF_LINES>0）→ FAIL",
+      "negative_result": "红：新增 database/migrations/*.sql → MIGRATION_FILES>0 且 DDL_HITS>0；改动 backend/** → CODE_DIFF_LINES>0；新增清单外文件 → CHANGED_FILES_ALLOWED=0",
+      "pass": true
+    }
+  ]
+}
