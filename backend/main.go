@@ -71,6 +71,16 @@ func extractPort(urlStr string) string {
 	}
 }
 
+// newAPIGroup 构造生产 `/api` 路由组（#2683）。
+//
+// 唯一挂载点 + 唯一数据库前置守卫：pc / mobile 两套 router 都经 setupAPIRoutes
+// 调用本函数，因此「组上有守卫」= 全部 handler 路由受保护；Static / NoRoute /
+// SPA fallback 不在组内，连接不可用时仍可加载页面（#2683 D2）。
+// 生产接线即被测函数（main_2683_test.go 不另建测试链）。
+func newAPIGroup(r *gin.Engine) *gin.RouterGroup {
+	return r.Group("/api", middleware.RequireDatabase())
+}
+
 func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry *services.PermissionRegistry) {
 	auditWriter := services.NewAuditWriter()
 	siteHandler := handlers.NewSiteHandler()
@@ -143,7 +153,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 	// Bulk import handler (Issue #423)
 	bulkImportHandler := handlers.NewBulkImportHandler(iamClient, permRegistry)
 
-	api := r.Group("/api")
+	api := newAPIGroup(r)
 	api.Use(middleware.CultureMiddleware())
 
 	api.GET("/health", func(c *gin.Context) {
