@@ -8,7 +8,7 @@
   "gate": {
     "plan_sha256": "a3a580ed6d9326686b8ba3db941913e7957b4203da84cd142349c85b06022e4a"
   },
-  "tooling_commit": "0a7019e022a97caa36c9a5ddadcf98443feb63e3",
+  "tooling_commit": "526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa",
   "pre_ref": "ad6e1a507be50744b79e7a1b37fd8dca35f9b3c5",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2634 (issue-2634, base origin/develop, node v22.22.3); frontend-pc static wiring assertions + node --test (pure resolver) + npm run build + eslint; real browser clicks/camera covered by [Ops-Followup of #2634]",
   "rows": [
