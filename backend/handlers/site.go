@@ -295,18 +295,10 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 
 	// #2455 / D2+D7（Owner 2026-11-27 裁定 B）：重名判定权威 = IAM，**不做本地预检**。
 	// 创建请求始终先发 IAM CreateOrganization（#2457 顺序）；IAM 判重名 → 409/40900 中文
-	// （#2581 已实现，本单只回归）。名称统一按 trim 后的值作为 IAM body 与本地
-	// sites.name 的单一真值，避免「加空格」绕过 IAM 侧的组织名唯一性。
-	newName := strings.TrimSpace(req.Name)
-	if newName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40002,
-			"message": "网点名不能为空",
-		})
-		return
-	}
-	req.Name = newName
-
+	// （#2581 已实现，本单只回归）。
+	// #2477：名称归一化只有一个入口（本函数开头的 siteName = NormalizeSiteName）——
+	// 这里不再二次 trim，否则 req.Name 会退回「仅去首尾空白」的旧口径，后续任何新增
+	// 读取 req.Name 的代码都会绕过本单的空白折叠，重新造出「视觉重名」。
 	var parentUUID *uuid.UUID
 	if req.ParentID != nil && *req.ParentID != "" {
 		uuidVal, err := uuid.Parse(*req.ParentID)
@@ -686,7 +678,7 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 		}
 	}
 
-	// 仅当 trim 后的名称真正变化时才写 IAM（空格补丁视为未改名，D1/R5 幂等）。
+	// 仅当归一化后的名称真正变化时才写 IAM（空格补丁视为未改名，#2457 D1 幂等）。
 	if nameChanged {
 		iamClient := services.NewIAMClient()
 		userToken := bearerTokenOf(c)
@@ -745,7 +737,7 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 		"business_hours": req.BusinessHours,
 		"updated_at":     gorm.Expr("NOW()"),
 	}
-	// 名称列只在「trim 后真正改名」时写入，且写入值恒为 newName（与 IAM body 同一真值）。
+	// 名称列只在「归一化后真正改名」时写入，且写入值恒为 newName（与 IAM body 同一真值）。
 	if nameChanged {
 		updates["name"] = newName
 	}
