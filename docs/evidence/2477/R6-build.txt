@@ -1,7 +1,7 @@
-# build=1.0.cd705d4b8 # commit=cd705d4b88df61bcc9547c69ae0a190889718d9f # dirty=false
-[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-3219835 at_ms=1795959253115 wait_ms=367
-[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3219835 wait_ms=367
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795959288800 hold_ms=35685
+# build=1.0.1f1513e50 # commit=1f1513e5073bc59360f1fddc181efa8290fc97e0 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-beaconwork at_ms=1795960907898 wait_ms=14060
+[heavy-lock] acquired scope=host slot=0 node=node-beaconwork wait_ms=14060
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795960937751 hold_ms=29853
 GO_BUILD_OK=1
 GOFMT_FILES=0
 GOFMT_DIFF=0

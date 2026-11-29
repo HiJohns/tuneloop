@@ -1,4 +1,4 @@
-# build=1.0.cd705d4b8 # commit=cd705d4b88df61bcc9547c69ae0a190889718d9f # dirty=false
+# build=1.0.1f1513e50 # commit=1f1513e5073bc59360f1fddc181efa8290fc97e0 # dirty=false
 === RUN   TestCreateSiteNormalizedName2477
     site_name_2477_test.go:196: IAM_NAME=海淀 店
     site_name_2477_test.go:197: LOCAL_NAME=海淀 店
@@ -6,6 +6,6 @@
     site_name_2477_test.go:199: LOCAL_NAME_TRIMMED=1
     site_name_2477_test.go:200: NAMES_EQUAL=1
     site_name_2477_test.go:201: IAM_CALLS=1
---- PASS: TestCreateSiteNormalizedName2477 (1.09s)
+--- PASS: TestCreateSiteNormalizedName2477 (0.89s)
 PASS
-ok  	tuneloop-backend/handlers	2.474s
+ok  	tuneloop-backend/handlers	1.644s

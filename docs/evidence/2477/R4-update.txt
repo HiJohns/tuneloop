@@ -1,13 +1,13 @@
-# build=1.0.cd705d4b8 # commit=cd705d4b88df61bcc9547c69ae0a190889718d9f # dirty=false
+# build=1.0.1f1513e50 # commit=1f1513e5073bc59360f1fddc181efa8290fc97e0 # dirty=false
 === RUN   TestUpdateSiteNormalizedNoop2477
     site_name_2477_test.go:264: LOCAL_NAME=海淀 店
     site_name_2477_test.go:265: NAMES_EQUAL=1
     site_name_2477_test.go:266: IAM_CALLS=0
---- PASS: TestUpdateSiteNormalizedNoop2477 (0.98s)
+--- PASS: TestUpdateSiteNormalizedNoop2477 (0.79s)
 === RUN   TestUpdateSiteNormalizedRename2477
     site_name_2477_test.go:292: RENAME_IAM_NAME=新 店
     site_name_2477_test.go:293: RENAME_LOCAL_NAME=新 店
     site_name_2477_test.go:294: RENAME_IAM_CALLS=1
---- PASS: TestUpdateSiteNormalizedRename2477 (0.72s)
+--- PASS: TestUpdateSiteNormalizedRename2477 (0.78s)
 PASS
-ok  	tuneloop-backend/handlers	2.793s
+ok  	tuneloop-backend/handlers	2.195s
