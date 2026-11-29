@@ -217,7 +217,10 @@ case "$ROW" in
         else
             suite_exit=1; fail_count=0
         fi
-        panic_count="$(grep -ci 'panic:' "$GATE_LOG" 2>/dev/null || echo 0)"
+        # grep -c 无匹配时输出 0 且退出 1，`|| echo 0` 会追加第二行 → "0\n0" 恒不等于 "0"，
+        # 导致本行在套件全绿时仍判 FAIL。先兜住退出码，再补默认值。
+        panic_count="$(grep -ci 'panic:' "$GATE_LOG" 2>/dev/null || true)"
+        panic_count="${panic_count:-0}"
         [ -f "$GATE_LOG" ] && cat "$GATE_LOG" >> "$SUITE_LOG"
         body+="FULL_SUITE_CMD=$FULL_CMD"$'\n'
         body+="FULL_SUITE_EXIT=$suite_exit"$'\n'
