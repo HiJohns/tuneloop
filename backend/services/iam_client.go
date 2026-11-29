@@ -1408,8 +1408,9 @@ type BindUserRequest struct {
 func (c *IAMClient) BindUserToOrganization(userID, orgID, role, operatorID string) error {
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
-		Action:     "bind",
-		Role:       role,
+		Action: "bind",
+		// #2690 D1：写入口唯一收口——调用方传什么码都必须在白名单内，未知码回落 STAFF。
+		Role:       NormalizeIAMRelationRole(role),
 		OperatorID: operatorID,
 	}
 	respBody, statusCode, err := c.doRequest("PUT", path, req)
@@ -1468,8 +1469,9 @@ func (c *IAMClient) CheckMembership(userID, orgID string) (bool, error) {
 func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, operatorID string) error {
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
-		Action:     "bind",
-		Role:       role,
+		Action: "bind",
+		// #2690 D1：同 BindUserToOrganization，写入口唯一收口。
+		Role:       NormalizeIAMRelationRole(role),
 		OperatorID: operatorID,
 	}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
@@ -1537,7 +1539,7 @@ type UpdateUserRoleRequest struct {
 
 func (c *IAMClient) UpdateUserRoleInOrg(orgID, userID, role string) error {
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/role", orgID, userID)
-	req := &UpdateUserRoleRequest{Role: role}
+	req := &UpdateUserRoleRequest{Role: NormalizeIAMRelationRole(role)}
 	respBody, statusCode, err := c.doRequest("PUT", path, req)
 	if err != nil {
 		return fmt.Errorf("UpdateUserRole request failed: %w", err)
@@ -1703,7 +1705,7 @@ func (c *IAMClient) UnbindUserFromOrganizationWithToken(token, userID, orgID, op
 
 func (c *IAMClient) UpdateUserRoleInOrgWithToken(token, orgID, userID, role string) error {
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/role", orgID, userID)
-	req := &UpdateUserRoleRequest{Role: role}
+	req := &UpdateUserRoleRequest{Role: NormalizeIAMRelationRole(role)}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
 	if err != nil {
 		return fmt.Errorf("UpdateUserRoleWithToken request failed: %w", err)
