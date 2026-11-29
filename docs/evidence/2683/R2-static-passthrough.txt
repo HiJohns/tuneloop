@@ -1,0 +1,10 @@
+# build=1.0.da2b62677 # commit=da2b6267721cafc5b3781a9bdb4f664c02009101 # dirty=false
+GENERATED_AT_HEAD=da2b6267721cafc5b3781a9bdb4f664c02009101
+# 引擎级 /uploads 静态路由 + NoRoute（SPA fallback）不经 /api 组
+GO_TEST_EXIT=0
+NONAPI_HTTP=200
+NONAPI_BODY=ok
+GUARD_SCOPE_API_ONLY=1
+R2_OK
+
+RESULT=R2 PASS artifact=R2-static-passthrough.txt
