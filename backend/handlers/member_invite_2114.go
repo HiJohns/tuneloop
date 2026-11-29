@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"fmt"
+	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -372,8 +374,22 @@ func InviteToMerchant(c *gin.Context) {
 	}
 
 	// 商户组织（target org）：merchants.org_id
+	// #2403：merchants.tenant_id 是命名空间 org，而 JWT tid 是商户 org —— 用 tenant 过滤恒不匹配；
+	// 改为按 id 查（merchantConfigDB 跳过自动 tenant scope），再用操作者**可见组织**授权，
+	// 不可见一律 404（不泄露商户存在性）。invite 表相关查询仍走原 db scope。
 	var merchant models.Merchant
-	if err := db.Where("id = ? AND tenant_id = ?", merchantID, tenantID).First(&merchant).Error; err != nil {
+	if err := merchantConfigDB(ctx).Where("id = ?", merchantID).First(&merchant).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "商户不存在"})
+		return
+	}
+	visibleOrgs, visErr := middleware.GetVisibleOrgIDs(ctx)
+	if visErr != nil {
+		// #2497：内部诊断只进日志，用户只看固定文案（不得透传 err 细节）。
+		log.Printf("[MerchantInvite] resolve visible orgs failed merchant=%s: %v", merchantID, visErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "获取可见组织失败，请稍后重试"})
+		return
+	}
+	if len(visibleOrgs) > 0 && !slices.Contains(visibleOrgs, merchant.OrgID) {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "商户不存在"})
 		return
 	}
@@ -387,6 +403,8 @@ func InviteToMerchant(c *gin.Context) {
 	switch kind {
 	case "merchant_staff":
 		role = "merchant_staff" // #2129：直属员工专用角色（含 repair:read）
+	case "repair_technician": // #2405：维修师邀请
+		role = "repair_technician"
 	default:
 		kind = "merchant_member"
 	}

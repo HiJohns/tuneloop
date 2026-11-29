@@ -1,0 +1,106 @@
+{
+  "issue": 2642,
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-2642/tmp/pre-ready-2642.haZixv/plan.md",
+  "plan_sha256": "c921d00d32aba3a2f4036465f295505d6631e623ede77c8b582d0b49cccd3d30",
+  "config_sha": "5f5a60e0e1e33c46fbb75545d5e884f6f12b1c0e",
+  "provenance": {
+    "build": "1.0.9e54a9079",
+    "commit": "9e54a9079bbdd4723e633e640b2b837626875833",
+    "dirty": false
+  },
+  "summary": "/tmp/opencode/2642-summary.md",
+  "timestamp": "20261129-005617",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "Work Summary covers all 8 matrix rows with PASS/N/A"
+    },
+    {
+      "id": "P3",
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
+    },
+    {
+      "id": "P4",
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+    },
+    {
+      "id": "P12",
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 8 row(s) match the plan and have durable artifacts"
+    },
+    {
+      "id": "P14",
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (8 artifacts)"
+    },
+    {
+      "id": "P18",
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (5f5a60e0e1e33c46fbb75545d5e884f6f12b1c0e)"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "sub-task: full gate belongs to the parent/batch gate"
+    },
+    {
+      "id": "P6",
+      "status": "WARN",
+      "detail": "no changed files supplied or staged; scope check has nothing to verify"
+    },
+    {
+      "id": "P7",
+      "status": "N/A",
+      "detail": "no contract-affecting files changed"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2642; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2642"
+    },
+    {
+      "id": "P13",
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2642"
+    }
+  ]
+}

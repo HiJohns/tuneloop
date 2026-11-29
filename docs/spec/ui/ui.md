@@ -673,6 +673,15 @@ setInterval(() => {
 **路由**: `/profile`
 **组件**: `frontend-mobile/src/pages/Profile.jsx`
 
+#### 头部身份徽标（#2502）
+
+- **员工上下文**：姓名下一行显示 `{商户名} · {网点名} · {职位}`（分隔符固定为 ` · `）。
+- **数据源**：`GET /users/me` 的 `tenant_name`（JWT `tid` → `merchants.name`，#2117）与 `site_name`（JWT `oid` → `sites.name`，#2449）；前端不得自拼组织查询。
+- **回退**：缺任一组织段 → 只显示另一项；两者都缺 → 只显示职位；**禁止**渲染 `undefined`/`null`，也禁止出现前导/尾随 ` · `。
+- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；无匹配角色 → 员工；非员工 → 顾客。
+- **双端一致**：H5（`pages/Profile.jsx`）与 weapp（`pages-weapp/Profile.jsx`）同文案、同顺序，统一由 `frontend-mobile/src/utils/identity.js` 的 `identityBadgeText()` 产出（禁止页面各自拼口径）。weapp 多身份顾客的「顾客」徽标 H5 无（H5 无 `login_contexts`），登记为 `docs/cases/h5-weapp-differences.md` A23。
+- **可见性（#2502 D6）**：徽标仅在员工上下文显示——JWT `role` 非空且非 `USER`/`GUEST`（与 weapp `isStaff`、后端 `GetBusinessRole` 同口径，`isStaffBadgeVisible()`）。遗留 token 即使 `oid`/`tid` 非空但 `role=USER`，两端都不得显示商户/网点名。
+
 #### 顾客视图
 
 当 `businessRole` 不是 `site_admin` 或 `site_member` 时显示：
@@ -790,6 +799,15 @@ API 来源：
 | 反面 | `back` | `id_photo_back` | 一行（~48%） | 同上 |
 | 其他证件 | `other` | `id_photo_other` | 单独一行（下方） | 即时上传/替换/删除 |
 | 证件类型 | `id_photo_other_type` | `GET /users/me → id_photo_other_type` | 第三证件上方 | Picker 选择：学生证/教职工证/工作证/其他（用户自报，审核端可修正） |
+
+**证件类型四态（#2435）**：
+
+| 状态 | 条件 | 展示/行为 |
+|---|---|---|
+| 有类型 | 有照片且类型非空 | 只读显示中文类型；已认证后不可改 |
+| 空类型 | 有照片且类型为空 | 显示「请选择第二证件类型」+ 保存时随 `PUT /users/me` 提交 `id_photo_other_type` |
+| 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口 |
+| 已认证 | `id_photo_other_verified=true` | 显示「已认证」+ 中文类型；用户不可覆盖（409），审核员可修正 |
 | 介绍信 | `intro_letter_url` | `GET /users/me → intro_letter_url` | 类型=学生证时显示（第三证件上方） | `IntroLetterUploader`（`POST /upload` content_image）；**学生证必传**，未传时阻止第二证件上传（提示「学生证作为第二证件需先上传介绍信」） |
 
 **实名认证区块**（#1787/#1807：实名信息由员工审核填写）:
@@ -806,6 +824,14 @@ API 来源：
 **绑定微信与账户合并（#2228 P3）**：`绑定微信账户` 按钮（`POST /users/me/wx-bind`）。若该微信**已绑定其他账户** → 弹窗「发现您已使用此微信号注册有账户，将合并：当前账户的组织关系与密码将迁移至该微信账户，当前账户作废并需重新登录」：
 - **拒绝** → 放弃绑定（当前账户不变）；
 - **同意** → `POST /users/me/wx-merge`（本人令牌）→ 成功 toast「账户已合并，请重新登录」+ **自动登出**（清会话回首页）；重登（微信）后可见「切换身份」（多上下文时）。
+
+**PC 扫码绑定（#2410 / #2445）**：PC 生成小程序码 → 手机 Bind 页 `POST /api/wechat-bind/confirm`（`token` + `exchange_token`）。
+- 成功 → Bind 页「绑定成功」，PC 轮询到 `bound` 后关闭弹窗；
+- 该微信已绑定其他存活账户 → IAM 返回 `needs_merge` + `merge_ticket`，Bind 页显示「该微信已绑定个人账户」+ 说明（合并后员工账户作废、网点身份转入个人账户）+ 主按钮「合并到我的个人账户」/次按钮「取消」，**不得**显示「绑定成功」；无 `merge_ticket`（旧服务端）时提示让管理员重新生成二维码；
+- 确认合并 → `POST /api/wechat-bind/merge` → 成功页「合并成功」+「请重新登录并在个人中心切换身份」+「去登录」（清会话后拉起微信登录，多上下文进入身份选择页）；
+- 合并失败/凭证过期 → 显示「合并失败，请让管理员重新生成绑定二维码」，不显示成功；
+- PC 轮询：`needs_merge` → 提示「请在小程序端确认合并」并停止轮询；`merged` → 提示「该微信已合并到员工个人账户，请员工重新登录并切换身份」。
+- 本地同步失败时接口返回 `warning`，UI 仍展示合并成功但提示联系管理员（回调自动重试）。
 
 #### 2.6.2a 实名核身自拍采集（#1787，编辑资料页内）
 
@@ -952,6 +978,7 @@ API 来源：
 | 📄 平台规则 | `!isGuest` / 全员 | `/pages-weapp/setting/index` / `/setting` |
 | 👑 会员中心 | `!isStaff && !isGuest` / 顾客 | `/pages-weapp/membership/index` / `/membership` |
 | ✏️ 个人资料 | `!isGuest` / 全员 | `/pages-weapp/profile/edit/index` / `/profile/edit` |
+| 🔐 设置登录账号 | `!isGuest && user.needs_credentials` / 无（weapp-only） | `/pages-weapp/credentials/index` / —（H5 不适用，见 `h5-weapp-differences.md` A22） |
 | 🪪 证件照管理 | `!isGuest` / 全员 | `/pages-weapp/profile/edit/index?section=id-photo` / `/profile/edit?section=id-photo`（定位到证件照区块） |
 | ✉️ 系统通知 | `!isGuest` / 全员 | `/pages-weapp/messages/index` / `/messages` |
 | 🧾 申请发票 | `!isStaff && !isGuest` / 顾客 | `/pages-weapp/invoice/index` / `/content?key=invoice` |
@@ -965,6 +992,8 @@ API 来源：
 > **证件照上传直达（#2239）**：人脸识别页「去上传身份证」不再仅回退，而是跳转「编辑资料 → 证件照」区块（`?section=id-photo` 自动滚动定位）；个人中心新增「🪪 证件照管理」入口，解决现有用户无独立上传入口的问题。
 >
 > **「加入商户」文案与条目展示（#2222）**：受邀人收到的是**商户**的邀请（注明网点）——入口/弹窗标题为「加入商户」；**网点级受邀条目**展示「商户名（网点名）· 角色」（`merchant_name` 由 `GET /user/invitations/pending` 下发；缺失时回退网点名）。显隐门控、🤝 图标、一键接受机制不变（#2216）。
+
+> **设置登录账号（#2446）**：weapp-only 页面 `pages-weapp/credentials/index`，仅当 `/users/me` 返回 `needs_credentials=true` 时在个人中心显示；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。
 
 #### 2.6.4a 个人中心「切换身份」按钮（weapp，头部，与「退出登录」并列）
 
@@ -1033,6 +1062,18 @@ API 来源：
   - 已登录：key `cart_{user_id}`
   - 不同账户购物车互不影响
 - **结算登录保护**：点击「去结算」若未登录 → 保存 `post_auth_redirect=/checkout` → 跳转登录页
+- **勾选框视觉规范**（#2616，用户可见契约；两端同源生效）：
+  - 未选中：`2px` 边框 `#71717A`（对白底 ≈4.8:1，满足非文本控件 3:1）+ `#FFFFFF` 填充（与页面 `#FDFBF7` / 卡片白底拉开层次）
+  - 选中：`#B98E5F` 填充 + 白色 `✓`
+  - 已租出（`stock_status !== 'available'`，禁用）：`#E4E4E7` 边框 + `#F4F4F5` 填充 + `opacity 0.6`，且点击不得改变选择（#1659 语义）
+  - 可点热区 **≥32×32**（视觉框仍 20×20，热区内居中，视觉框顶边保持原 24px）
+- **自定义导航头胶囊约束**（#2616，#1510 方法论的落地口径）：
+  - `navigationStyle: 'custom'` 的页面（weapp `pages-weapp/cart`、`pages-weapp/home`）头部必须为原生胶囊预留右上角空间：
+    右内边距 = `windowWidth - menu.left + 8`（`menu.left` 是胶囊**左边缘绝对 X 坐标**；`Home` 的 `windowWidth - menu.right + 8` 只适用于居中的窄元素，右对齐动作必须用左边缘）
+  - 头部上内边距 = `statusBarHeight + 8`；H5 无胶囊 → 右/上内边距保持 `16` / `12`
+  - 胶囊 API 不可用或抛错 → 保守兜底 `96px`，**不得**退化为 `0`（退化为 0 即重叠缺陷形态）
+  - 右上角动作文案单行（`whiteSpace: nowrap`）且不得被压缩（`flexShrink: 0`）；空间不足时**标题先截断**（标题 `flex: 1 1 0%` + `minWidth: 0`）
+- **批量删除「删除所选(N)」**（#2042，既有行为）：有选择时显示于头部右侧，点击走批量删除确认；无选择时不显示该入口
 
 ### 2.8 乐器详情页加入购物车
 
@@ -1522,6 +1563,7 @@ API 来源：
 > - 第二证件类型由用户选择：学生证 / 教职工证 / 工作证 / 其他（`id_photo_other_type`）。
 > - 选择学生证时必须先上传介绍信（`IntroLetterUploader`，会话级 `side=intro`）；未上传时阻止第二证件上传。
 > - 类型/介绍信随注册 session form_data 落地，审核端可修正。
+> - **#2435**：注册会话必须**持久化**用户自报的类型到 `users.id_photo_other_type`；#1924/#2311 的「注册阶段忽略类型」例外废止。已认证后用户不可覆盖类型（`PUT /users/me` 返回 409），审核员仍可修正。
 
 ### 2.21.2 PC 审核页：注册核身与第二证件复审分离（#2313）
 
@@ -1546,15 +1588,50 @@ API 来源：
 
 ### 2.20.1 PC 乐器管理（乐器列表 + 库存监控，两独立页）
 
-> **#2212 撤销 #2043/#2101 的错误菜单合并**，恢复两个独立页：「**乐器列表**」`/instruments/list`（渲染 `List.jsx`，乐器档案新增/编辑/导入/导出/设价/排序）与「**库存监控**」`/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**，Dashboard 链接不得破坏；工具栏含 导出/批量导入/批量设价/批量删除，按 cusPerm 门控）。
+> **#2212 撤销 #2043/#2101 的错误菜单合并**，恢复两个独立页：「**乐器列表**」`/instruments/list`（渲染 `List.jsx`，乐器档案新增/编辑/导入/导出/设价/排序）与「**库存监控**」`/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**，Dashboard 链接不得破坏；工具栏含 导出/批量导入/批量设价/批量删除 + **筛选（识别码/分类/状态/清空筛选，#2577）**，按 cusPerm 门控）。
 
-- **列表列**：图片 / 识别码 / 分类 / 分级 / 网点 / 状态 / 估值（按权限显示）/ 加入时间 / 操作
+- **列表列（#2537 两页列口径区分）**：
+  - **乐器列表** `/instruments/list`（`List.jsx`）：图片 / 识别码 / 分类 / 乐器分级 / 加入时间 / 网点 / 状态 / 操作（**无**标准日租金、**无**押金列；价格口径归库存监控页）
+  - **库存监控** `/site/stock`（`InstrumentStock.jsx`）：图片 / 识别码 / 分类 / 所属网点 / 标准日租金 / **逾期租金** / **全额押金** / **差额押金** / 操作（**无**级别、**无**状态列）
+  - **识别码即详情入口**（D6）：两页「识别码」为可点击链接（乐器列表 → `/instruments/detail/:id`，库存监控 → `/site/stock/:id`），不再提供独立的「查看」/「详情」按钮
+- **价格列（#2528，2026-11-26 起按 #2537 拆分）**：
+  - 「标准日租金」= API `resolved_daily_rate`（pricing-v2 生效值，**分**）> 0 优先，回落 `base_daily_rate`；两者皆无/≤0 显示 `-`。展示必须经 `formatCents`（分→元），**禁止**裸 `toLocaleString()`（旧实现「估值」把分当元 → 放大 100 倍）
+  - 「逾期租金」= API `overdue_daily_fee`（**分**，与 pricing-v2 同链）；`null`/≤0 → `-`
+  - 「全额押金」= API `deposit`（分）：`null` → `-`（不伪造 0），显式 `0` → `¥0.00`
+  - 「差额押金」= API `deposit_reduced`（分）：`null` → `未配置`，显式 `0` → `¥0.00`（与详情页同文案）
+  - 旧列名「估值」与合并式「押金（差额 ¥X）」均已废弃
+  - 取源/换算/兜底统一走 `frontend-pc/src/utils/instrumentDisplay.js`（`instrumentImageSrc` / `formatDailyRate` / `formatOverdueDailyFee` / `formatDepositFull` / `formatDepositReduced`）
+- **图片列取源（#2528）**：`thumbnail` → `poster` → `images[0]`（兼容 JSON 字符串）→ **内置 data-URI 占位**；`onError` 回落同一占位。禁止引用未入库静态资源（旧 `/images/default-instrument.jpg` 即为 404 → 二次空图），也禁止新增二进制占位文件
 - **操作门控**：按 cusPerm **不渲染**无权限按钮
   - `update`：编辑 / 丢失 / 恢复；`delete`：删除 / 批量删除；`RequireRole`：批量设价
 - **状态范围按角色（服务端）**：员工默认 可用/在租/维护；管理员增量 下架/已出售/丢失——实现为服务端 `exclude_status=lost,archived,sold`（非管理员），客户端不再过滤
+- **筛选（#2577）**：工具栏（仅「库存」视图渲染，权限门控与既有按钮一致）新增 **识别码搜索 / 分类筛选 / 状态筛选 / 清空筛选**
+  - **URL 即筛选唯一来源**：读取 `?status=`（兼容读 `?stock_status=`）→ 状态；`?sn=` → 识别码；`?category_id=` → 分类；写回**只用 `status`**（`stock_status` 仅为兼容读别名）。Dashboard 深链 `?status=rented` / `?status=available` 仍生效，控件回显
+  - **识别码**：`Input.Search`（回车 / 点搜索 / 清空触发），不做输入即搜
+  - **分类**：选项取 `GET /instruments/filter-options` 的 `categories`（与乐器列表同源），服务端按后代分类展开
+  - **状态词表**：`available=待租`、`rented=在租`、`maintenance=维修中`、`reserved=已预订`、`shipping=配送中`、`lost=已丢失`、`archived=已下架`、`sold=已售出`；未知值原样展示
+  - **非管理级状态选项**剔除 丢失/已下架/已售出；若 URL 显式带入这些状态（管理级深链），下拉保留该值、请求叠加 `stock_status` 并**不**追加 `exclude_status`（否则恒为 0 行）
+  - **筛选变化**（搜索/分类/状态/清空）→ 回第 1 页 + 清空行选择（批量设价/删除只作用当前可见选中行）
+  - **首屏 loading** 走 `Table loading`（不整页 `Spin`），筛选时不卸载工具栏（输入框不失焦）
+
+- **导出（#2578）**：工具栏「导出 Excel」**跟随当前筛选**（识别码 / 分类（含后代）/ 状态 / 可见性范围），
+  请求 `GET /api/instruments/export`（参数 `sn` / `category_id` / `status` / `exclude_status` / `fields=sn,category_name,status`），
+  统一走 `fetchBlob`（带 Bearer、空参剔除）；产物为 `.xlsx`，文件名 `instruments_export_<date>.xlsx`（与乐器列表一致）。
+  非管理级仍按服务端 `exclude_status=lost,archived,sold` 排除隐藏状态；显式选择这些状态时不叠加排除。
+
 - **服务端分页（#2140）**：Table 改服务端 `page`/`pageSize`，`total` 取后端 `data.total`；状态筛选服务端化（`?status=` → 查询 `stock_status`）；移除 `pageSize:200` 硬编码与客户端 `filteredAssets` 过滤
-- **字段可见性**：估值 → 管理员/商户管理员可见，员工隐藏
+- **字段可见性**：标准日租金 / 押金 → 管理员/商户管理员可见（代理 `hasCusPerm('instrument:delete')`），员工隐藏
 - **详情/编辑**：统一「资产卡片」组件（两旧详情路径收敛，兼容重定向）
+- **乐器详情页（唯一）：`/instruments/detail/:id`（`frontend-pc/src/pages/admin/instrument/Detail.jsx`，#2538）**：
+  - **入口统一**：`/site/stock/:id` 为**兼容重定向**（`App.jsx` 的 `LegacyStockDetailRedirect` → `<Navigate replace>` 到 `/instruments/detail/:id`）；旧存根 `AssetDetail.jsx` / `utils/assetDetail.js` 已删除（#2529 的临时实现被本页取代）。库存监控与乐器列表的「识别码」即详情入口（见上「识别码即详情入口」）
+  - **页头摘要（一屏可见，不必切 tab）**：160×160 主图 + 摘要网格 2×3 —— **标准日租金 / 逾期租金 / 全额押金 / 差额押金 / 估值 / 加入日期**
+    - 口径：标准日租金 = pricing-v2 `base_daily_rate`（分）→ `¥X.XX/天`；逾期租金 = `overdue_daily_fee`（分）→ `¥X.XX/天`；全额押金 = `deposit`（分，显式 0 有效）→ `¥X.XX`；差额押金 = `deposit_reduced`（分，空 → `未配置`）；估值 = `instruments.total_price`（分）→ `¥X.XX`；加入日期 = `created_at`（`formatBeijingDateTimeShort`）
+    - 摘要口径抽成纯函数 `frontend-pc/src/utils/assetSummary.js` 的 `buildAssetSummary(instrument, pricingV2)`（返回 6 项 `{key,label,value}`），页面只渲染；缺失一律 `-`（差额押金 `未配置`）
+    - 主图取源与列表同源（`instrumentImageSrc`：`media.display[0].url` → `poster` → `images[0]` → 内置 data-URI 占位），`onError` 回落同一占位
+  - **页头以下为 tab**：基本信息 / 价格策略（标签：标准日租金、全额押金、差额押金、押金模式、逾期租金，含阶梯折扣）/ 多媒体 / 动态属性 / 当前租赁 / 日志 / 促销覆盖。**基本信息不再重复「创建时间」**（值即页头「加入日期」；「更新时间」保留）
+  - **日志 = 唯一事件视图**：`ActivityLogTab`（`GET /instruments/:id/activity-log` 订单会话事件 + `/admin/audit-logs` 操作记录）；**不再有「流转轨迹」**，**不再有「关联单据」**占位（该功能未实现，整体移除）
+  - **取数**：`GET /api/instruments/:id` 单条（`GetInstrumentByID`）；**禁止**拉列表首页再内存查找
+  - **其它 PC 占位图**：`InstrumentListUser.jsx`、`IdPhotoDisplay.jsx` 的 `fallback` 统一为 `IMAGE_PLACEHOLDER`（`frontend-pc/src/utils/instrumentDisplay.js` 导出的同一 data-URI 常量），不得引用 `/placeholder-instrument.png` / `/placeholder.png`（均未入库 → 404）
 - **排序语义（#2241 方案 A）**：分类内排序——默认列表按分类分组、组内按 `sort_order`；行内上移/下移在组内换位并重排序号（不再出现记录被甩到列表尾部/跨页）。组内首/末：后端返回 `already first` / `already last`，前端以 **warning** 提示「已在最前 / 已在最后」并禁用该方向按钮；移动成功后自动回到默认组内视图（避免表头 created_at 排序下“看起来没反应”）。
 
 ### 2.24.1 成员角色多选（#2035）
@@ -2493,6 +2570,17 @@ const handleSyncUsersFromIAM = async () => {
 - 字段仅用于**平台代建**；商户管理员传入他人商户会被后端 **403** 拒绝。
 - 后端以该商户 `org_id` 作为 `sites.tenant_id` 与 IAM 新组织父级（锚模型见 #2266 / #2245）。
 
+**网点类型（2026-11-26 组织模型）**：
+
+| 类型 | 表单表现 | IAM 组织 |
+|---|---|---|
+| 直营店（默认） | 管理员**可选**（允许零成员） | `parent_id = 商户 org_id`（branch，无 OWNER） |
+| 加盟店 | **所有人（OWNER）必填** + 管理员可选 | 命名空间下独立组织（franchise，有 OWNER）+ `org_link` 关联当前商户 |
+| 合作店 | **不提供**（暂不做） | — |
+
+- 角色模板定义权归**组织 OWNER**（直营店 = 商户 OWNER；加盟店 = 自身 OWNER），网点管理员只能分配。
+- 中转网点（平台直属直营）在系统管理端创建，`parent_id = 命名空间组织`，无 OWNER（见 `docs/cases/transit.md`）。
+
 ---
 
 ### 3.10.3 权限管理页面设计（#660）
@@ -2579,6 +2667,12 @@ const handleSyncUsersFromIAM = async () => {
 | system_admin | 平台员工 + 中转网点成员 | 同商户管理员；平台员工显示「平台」、中转网点成员显示网点名 |
 
 职位列取 `position`（缺失时回退 role 映射；师傅显示「维修师傅」）。
+
+**#2526 归属缺失标记**：`attribution_missing=true` 的行（本地 `users.tenant_id`/`org_id` 为空或 nil UUID 的存量数据）在「所属网点」列网点名后追加 `归属缺失`（`Tag color="gold"`，`title` 说明为本地归属缺失、数据按成员关系展示、不影响编辑）。判定抽为纯函数 `frontend-pc/src/utils/personnelQuery.js` 的 `attributionMissingBadge(record)`（接受 `true` 与字符串 `'true'`），三视图一致；商户/网点/系统行均由后端同一来源填充。
+
+**#2462 角色列与编辑页预填口径**：
+- 角色列对直属员工（无 `site_members` 行 / 无 `site_name`）显示 `商户直属员工`（`merchant_staff`），不再显示「成员」；
+- 员工编辑页（`StaffEdit.jsx`）角色初值做域判定：该用户**无网点归属**（无 `site_id`）且历史 `role` 为网点角色（`site_member`/`site_admin`）时回填 `商户直属员工`；正常网点员工保持原值。该修正只影响表单初始值，不回写后端、不改列表返回。
 
 #### 网点管理员角色分配
 
@@ -3073,8 +3167,25 @@ const handleSyncUsersFromIAM = async () => {
 
 ### 3.26 乐器丢失与恢复入口（员工 weapp + PC 后台）（instrument-loss.md）
 
-> **丢失**：乐器管理 → 乐器行「丢失」→ Modal：描述* + 责任方（单选：用户/物流公司/平台/网点）+ **用户责任比例**（0-100%，按责任方给默认，可改）+ 赔偿金额 + （系统展示计算出的 用户承担金额/应付/退款 预览）→ 提交后乐器 `stock_status='lost'`、有租约则租约中止并结算
-> **恢复**：乐器管理 → `lost` 筛选 → 「恢复」→ Modal：是否有损坏（是/否）+ 描述 + 照片 → 分支 A（结算前）取消结算恢复 / 分支 B（结算后）恢复+损坏走定损
+> **形态（#2615 收敛）：丢失记录列表 + 单一登记入口 + 详情页恢复**——不再在「在管乐器」每一行放红色「丢失登记」按钮（1000 台 = 1000 个红按钮），也不再在列表里展开恢复表单。
+>
+> **① 丢失记录列表**（`/instrument-loss-manage`，员工 weapp + H5）
+> - 数据源 `GET /api/instrument-loss?page&pageSize=20&status=all`（分页 20/页，触底加载；`useDidShow` 回到本页即刷新第 1 页）
+> - 每行：封面缩略图 + `SN` + 类别/级别 + **丢失时间** + 状态徽标（`丢失中` 红 `#DC2626` / `已恢复` 绿 `#16A34A`）+ 责任方·比例 + 赔偿/承担金额
+> - **整行点击 → 详情页**（`/instrument-loss-detail?id=<record.id>`）；**行内没有任何危险按钮**（危险色只允许出现在「提交丢失登记」「确认恢复」两个确认按钮上）
+> - 页首**唯一登记入口**「＋ 登记丢失」→ 登记页；空态同样只给这一个入口
+>
+> **② 登记页**（`/instrument-loss-register`）
+> - 乐器选择 = **SN 文本检索**（300ms 防抖，`GET /instruments?sn=&exclude_status=lost,archived,sold&page=1&pageSize=20`）→ 点选一个乐器
+> - 表单：责任方（用户/物流公司/平台/网点，默认用户）+ 用户责任比例（0-100，用户=100%、其他=0%，可改）+ 赔偿金额（元）+ 用户承担金额（元，留空=按比例）+ 丢失描述（必填）+ 现场照片（≤6，相机/相册）
+> - 就地校验：未选乐器「请选择丢失的乐器」/ 描述空「请填写丢失描述」/ 比例越界「责任比例须为 0-100」
+> - 提交 `POST /instruments/:id/lost` → 「丢失登记完成」→ 返回列表（列表自动刷新）
+>
+> **③ 详情页**（`/instrument-loss-detail?id=<record.id>`）
+> - 展示：乐器摘要（SN/类别/封面）+ 丢失时间 + 责任方·比例 + 赔偿/承担 + 丢失描述 + 现场照片（点图多图预览）
+> - `丢失中`：底部「恢复上架」→ 展开恢复表单（是否有损坏 是/否 + 找回说明 + 照片 ≤6）→ `POST /instruments/:id/restore` → 「已恢复上架（有/无损坏）」→ 返回列表
+> - `已恢复`：展示恢复留痕（恢复时间 / 是否有损坏 / 找回说明 / 恢复照片），**不渲染恢复按钮**
+> - 无 settled 分支：恢复仅「上架 + 留痕」，不做结算重算/冲正（LS-05/05a）
 
 
 ---
@@ -3114,16 +3225,22 @@ const handleSyncUsersFromIAM = async () => {
 - **路由**: 一级菜单
 - **权限**: 商户管理员（含 sys_perm bit 26 可看权限管理）
 - **子菜单**:
-  - 商户管理 (`/merchants`) — sys_perm bit 5
+  - 商户管理 (`/merchants`) — sys_perm bit 5 **或** `businessRole=merchant_admin`（本商户，见下「商户管理员视角」）
     - 创建/编辑表单新增**商户类型**下拉选择（全权商户/受控商户）
     - 选择"受控商户"时条件显示中转地址、中转电话、中转联系人字段
     - 创建表单新增**跳过邮箱验证** Checkbox，勾选后管理员直接激活无需确认邮件
     - 勾选"跳过邮箱验证"且创建成功时，弹窗显示管理员初始密码
+    - **商户详情 →「所有人」Tab（#2546）**：
+      - 顶部「所有人（唯一）」卡片：姓名/邮箱/加入时间 + `OWNER` 标签，**不可移除**；卡片以**归一化后的 `owner_uid`** 为准（不按成员行存在性判定），`owner_uid` 为空时区分两类空态并禁用转让：
+        - `admin_uid` 无值（`owner_anchor_present=false`）→「未锚定所有人（请联系平台核对）」
+        - `admin_uid` 有值但两种 ID 空间都不命中（`owner_anchor_present=true`）→「成员记录缺失，请联系平台」
+      - 「转让所有权」按钮：仅后端 `viewer_is_owner === true`（归一化 `merchants.admin_uid` = 当前登录账号的本地 `users.id`）且 `owner_uid` 已锚定、存在候选成员时显示——**禁止**用平台级 `user_info.isOwner`（= `users.is_owner` 遗留标记，与组织 OWNER 无关）；候选按 `include=all&page_size=100` 分页补拉到 `total`；弹窗内选择候选（本商户 active 成员，排除当前所有人）+ 固定文案「转让后你将成为管理员」+ 二次确认（不可撤销）
+      - 管理员列表：「添加管理员」只创建 **ADMIN**（不再有「设为负责人」选项）；管理员可移除（最后 1 名管理员禁用移除，后端 `40009` 兜底）；所有人行不显示「移除」；**商户管理员视角下「添加管理员」按钮与行内「移除」整体隐藏**（成员增删仍是平台专属写路由，`40303`）
+    - **商户管理员视角（#2546 D13）**：菜单「商户管理」对其可见，列表/详情数据面收窄到**本商户**；隐藏「创建商户」「删除」「编辑基本信息」「分账配置」与列表编辑入口（平台专属写操作对商户管理员仍 `40303`）；详情默认落在「所有人」Tab（只读信息 + 转让）
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
-  - 客户端管理 (`/system/clients`) — sys_perm bit 0
-  - 租户管理 (`/system/tenants`) — sys_perm bit 6
   - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）
+- **租户即商户（#2518）**：本项目不存在独立的「租户管理」页面，租户 ≡ 商户，统一由「商户管理」(`/merchants`) 承载列表与新建；「客户端管理」不承载（OAuth client 属 IAM 概念，平台端无此实体）。
 
 
 #### 权限控制汇总 (v2.2 — 10 cus_perm + sys_perm 25-26)
@@ -3134,7 +3251,7 @@ const handleSyncUsersFromIAM = async () => {
 **菜单可见性 = sys_perm + cus_perm + businessRole 组合判断**：
 - 组合菜单（网点管理/人员管理/角色配置）：需 sys_perm 授权 **且** cus_perm 含有任一业务权限
 - 纯业务菜单（乐器/库存/维修/财务）：仅需对应 cus_perm 代码
-- 纯管理菜单（商户/客户端）：仅需对应 sys_perm 位码
+- 纯管理菜单（商户/权限/操作日志）：仅需对应 sys_perm 位码
 
 角色可见菜单详见 [`docs/spec/permissions.md` §四](../permissions.md#四角色-权限分配矩阵)，各菜单项所需权限详见 [`docs/spec/permissions.md` §五](../permissions.md#五菜单-权限映射)。
 
@@ -3758,7 +3875,7 @@ components/
 
 #### 3.28.3 直属成员管理子页（`/staff/direct`，组件 `DirectMemberManagement.jsx`）
 - **路由**：`/staff/direct`；**权限**：`member:invite` 或 `user_view`（系统级角色放行）
-- **商户管理员**：顶部展示本人所属商户（`GET /api/admin/my-merchant`）；列表为「只看直属员工」（`GET /api/admin/personnel?direct=true`）；「邀请直属员工」→ `POST /api/admin/merchants/:id/invites {identifier, kind:'merchant_staff'}`；「创建员工」跳 `/staff`
+- **商户管理员**：顶部展示本人所属商户（`GET /api/admin/my-merchant`）；列表为「只看直属员工」（`GET /api/admin/personnel?direct=true`）；「邀请直属员工」→ `POST /api/admin/merchants/:id/invites {identifier, kind:'merchant_staff'}`；「创建员工」**单击直达** `/staff` 创建表单（`location.state` 一次性意图，落地页消费后 `replace` 清空——刷新/后退不重复打开，#2478）
 - **平台管理员**：展示「邀请平台员工」→ `POST /api/admin/platform-staff/invites {identifier}`
 - 邀请均需对方已注册（手机号/邮箱）；待对方在移动端「我的 → 系统消息」接受后生效。
 
@@ -3779,3 +3896,42 @@ components/
 - **路由**：`/repair/requests` → Tab「服务单」（仅 cus_perm `repair:read` 者可见；**网点员工隐藏**）
 - **数据源**：`GET /api/admin/repair-services`（**授权范围=商户组织**，网点账号后端返回空）
 - **交互**：状态筛选 + 起止时间（默认近 30 天，前端控制）+ 分页；列：编码/状态/顾客(脱敏)/维修师/报价合计/已付/待补缴/创建时间/更新时间/详情
+
+## 八、微信支付分与三档押金 UI（#2327 S3/S4）
+
+### 8.1 结算页三档
+
+- 乐器全额押金 > 0 时展示全额押金；配置了差额档时展示「差额押金」拉杆（默认关），展开后可勾选已保存担保人（>=2）并支持本页新增。
+- 全额押金 = 0 时不展示档位选择，押金显示 ¥0。
+- 档位结果随下单提交：`deposit_tier` + `guarantor_ids` + `deposit_credit_path=payscore`。
+
+### 8.2 支付页「微信信用评测」入口
+
+- `reduced` / `zero` 订单在 `credit_state != approved` 时，支付页展示「微信信用评测」入口并禁用支付按钮。
+- 入口跳转信用评测页；评测通过后回到支付页，金额与所选档位一致。
+
+### 8.3 信用评测页契约
+
+- 页面只接收 `order_id`（由后端返回 `risk_amount_cents` / `tier`）；不再接收前端传入的 `tier`/风险金额。
+- 唯一微信交接点：小程序 `wx.openBusinessView`；H5 暂未启用（见 §8.4）。
+- `return_path`：评测完成后返回的站内路径（默认支付页），仅允许站内相对路径。
+- 评测标的金额 = 乐器原价（`risk_amount_cents`），不得显示「—」。
+
+### 8.4 H5 / weapp 差异
+
+- weapp：小程序内通过 `wx.openBusinessView` 拉起支付分服务单。
+- H5：`jweixin` + 微信 JSAPI 的支付分拉起**待 v2（D6）**，当前 H5 不展示支付分入口；微信外浏览器不支持时降级为普通支付并提示。
+- 两端差异登记见 `docs/cases/h5-weapp-differences.md`。
+
+### 3.30 人员创建/邀请与重置入口（#2448）
+
+| 角色 | `/staff` 可见入口 |
+|---|---|
+| 商户管理员 | 创建员工、批量导入、邀请、直属成员管理 |
+| 网点管理员 | **仅**「网点成员管理」「申请加入」；不显示创建/批量导入/邀请/直属 |
+| 网点成员 | 无管理入口 |
+
+- 网点管理员提交申请弹窗：姓名/手机号或邮箱/角色/网点/备注 → `pending_approval`；提示「已提交申请，等待商户管理员审批」。
+- 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
+- 无邮箱重置：行内与批量使用同一弹窗——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；不得出现「去补充邮箱」或假成功。
+- 403 文案：「仅商户管理员可创建/邀请，请提交申请」。

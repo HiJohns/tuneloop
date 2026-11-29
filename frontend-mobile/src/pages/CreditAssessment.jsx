@@ -4,7 +4,7 @@ import Taro from '@tarojs/taro'
 import { useNavigate } from 'react-router-dom'
 
 import { apiFetch, resolveErrorMessage } from '../services/api'
-import { env, dialog, toWeappRoute, openCreditAssessment } from '../platform'
+import { env, dialog, toWeappRoute, openCreditAssessment, useDidShow } from '../platform'
 import { t } from '../i18n'
 import { pendingOrderHint } from '../utils/pendingOrder.mjs'
 import {
@@ -12,12 +12,13 @@ import {
   creditGate,
   resolveCreditLaunch,
   pollDelay,
+  decodeReturnPath,
 } from '../utils/creditFlow'
 
 // #2327 S4 / D8 / #2352 / #2333: 通用微信支付分信用评测页（H5 + weapp 共用）。
 // 入参（一律 query）：仅 order_id（可选 return_path）。
-// #2333 R8: 评测标的金额 = 乐器原价，由后端 /credit-{status,assessment} 返回 risk_amount_cents，
-// 页面不再接收 tier / risk_amount_cents 参数，也不承载任何业务规则（规则在 services/creditFlow.mjs）。
+// #2333 R8: 评估金额由后端 /credit-{status,assessment} 返回 risk_amount_cents，
+// 页面只展示、不自算；不再接收 tier / risk_amount_cents 参数，也不承载业务规则（规则在 services/creditFlow.mjs）。
 
 const STATE_TEXT = {
   [CREDIT_STATE.NONE]: '尚未评测',
@@ -34,10 +35,13 @@ export default function CreditAssessment() {
     : Object.fromEntries(new URLSearchParams(typeof window !== 'undefined' ? window.location.search : ''))
 
   const orderId = params.order_id || ''
-  const returnPath = params.return_path || (orderId ? `/payment?type=rent&id=${orderId}` : '')
+  // #2411：weapp 侧 return_path 常是 URL-encoded 的 H5 路径（支付页 encodeURIComponent 传入），
+  // 不解码会导致 toWeappRoute 匹配失败 → 误报「该功能请在微信小程序中完成」。
+  const decodedReturnPath = decodeReturnPath(params.return_path || '')
+  const returnPath = decodedReturnPath || (orderId ? `/payment?type=rent&id=${orderId}` : '')
 
   const [credit, setCredit] = useState(null)
-  // 评测标的金额（乐器原价）由后端返回；页面只展示，不自算（#2333 R8）。
+  // 评估金额由后端返回；页面只展示，不自算（#2333 R8）。
   const riskAmountCents = Number(credit?.risk_amount_cents || 0)
   // #2352 F1: 订单支付截止倒计时（30s 刷新，纯文本，不影响布局高度）。
   const [nowTick, setNowTick] = useState(() => Date.now())
@@ -60,12 +64,25 @@ export default function CreditAssessment() {
       return navigate(-1)
     }
     if (!env.isMiniProgram) return navigate(to)
-    const route = toWeappRoute(to)
+
+    // #2411：weapp 的目标可能是 H5 路径（需映射）或已是原生 /pages-weapp/... 路径。
+    const target = decodeReturnPath(to)
+    const route = (typeof target === 'string' && target.startsWith('/pages'))
+      ? { type: 'navigateTo', url: target }
+      : toWeappRoute(target)
     if (!route) {
-      dialog.alert(t('该功能请在微信小程序中完成'))
+      dialog.alert(t('暂时无法返回，请从首页重新进入'))
       return
     }
-    return Taro.navigateTo({ url: route.url })
+    // 目标就是上一个页面（如从支付页进来）→ 直接返回，让其 onShow 重新拉取最新档位。
+    try {
+      const pages = Taro.getCurrentPages()
+      const prev = pages[pages.length - 2]
+      const targetPath = route.url.split('?')[0].replace(/^\//, '')
+      if (prev && prev.route === targetPath) return Taro.navigateBack()
+    } catch { /* getCurrentPages 不可用时走下面兜底 */ }
+    if (route.type === 'switchTab') return Taro.switchTab({ url: route.url })
+    return Taro.redirectTo({ url: route.url })
   }
 
   const fetchStatus = async () => {
@@ -84,6 +101,14 @@ export default function CreditAssessment() {
     }
     return null
   }
+
+  // #2407：weapp 定时器在后台会被挂起，返回前台/从其他页面回来时补一次状态刷新，
+  // 否则页面可能长时间停在旧状态（首帧由下面的初始化 effect 负责，这里跳过第一次）。
+  const didShowRef = useRef(false)
+  useDidShow(() => {
+    if (!didShowRef.current) { didShowRef.current = true; return }
+    if (orderId) fetchStatus()
+  })
 
   const startAssessment = async () => {
     try {
@@ -113,7 +138,7 @@ export default function CreditAssessment() {
       const current = await fetchStatus()
       if (cancelled) return
       // #2352 F3: credit_state=pending 但服务单未创建（下单即落 pending）时也必须补建，
-      // 否则页面停在「评测进行中」、评测标的金额恒为 0（显示 —）。
+      // 否则页面停在「评测进行中」、评估金额恒为 0（显示 —）。
       const notStarted = !current || !current.service_order_no
       if (notStarted || current.credit_state === CREDIT_STATE.NONE || current.credit_state === CREDIT_STATE.EXPIRED) {
         await startAssessment()
@@ -125,22 +150,40 @@ export default function CreditAssessment() {
   }, [orderId])
 
   // pending 时轮询（退避 1.5s → 8s），终态停止。
+  //
+  // #2407：原实现用 `setCredit({...next})` 触发本 effect 重跑，但依赖是
+  // credit_state/service_order_no —— 值没变时 effect 不会重新执行，于是只轮询
+  // 1 次就停住（mock provider 默认 30s 才通过 → 页面永远停在「评测进行中」）。
+  // 改为自递归 setTimeout 循环：cancelled 标志负责卸载/终态后停止。
   useEffect(() => {
-    if (!credit || credit.credit_state !== CREDIT_STATE.PENDING) {
+    if (!orderId || !credit || credit.credit_state !== CREDIT_STATE.PENDING) {
       if (timerRef.current) clearTimeout(timerRef.current)
       return
     }
-    timerRef.current = setTimeout(async () => {
-      pollRef.current += 1
+    let cancelled = false
+    let failures = 0
+    const tick = async () => {
       const next = await fetchStatus()
+      if (cancelled) return
       if (next && next.credit_state === CREDIT_STATE.PENDING) {
-        // 触发下一次 effect（state 未变时手动续排）。
-        timerRef.current = setTimeout(() => setCredit({ ...next }), pollDelay(pollRef.current))
+        failures = 0
+        pollRef.current += 1
+        timerRef.current = setTimeout(tick, pollDelay(pollRef.current))
+        return
       }
-    }, pollDelay(pollRef.current))
-    return () => { if (timerRef.current) clearTimeout(timerRef.current) }
+      // 请求失败（next=null）时不要永久停摆：网络抖动/后台恢复都可能失败一次。
+      if (!next && failures < 4) {
+        failures += 1
+        timerRef.current = setTimeout(tick, pollDelay(pollRef.current + failures))
+      }
+    }
+    timerRef.current = setTimeout(tick, pollDelay(pollRef.current))
+    return () => {
+      cancelled = true
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [credit?.credit_state, credit?.service_order_no])
+  }, [orderId, credit?.credit_state])
 
   const gate = creditGate(credit)
   const launch = resolveCreditLaunch({
@@ -241,21 +284,21 @@ export default function CreditAssessment() {
       <View className="fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-100 p-4">
         {state === CREDIT_STATE.APPROVED ? (
           <Button
-            style={{ width: '100%', margin: 0, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}
+            style={{ width: '100%', margin: 0, padding: 0, height: 48, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}
             onClick={() => nav(returnPath || -1)}
           >
             <Text style={{ color: '#fff', fontWeight: 700 }}>{t('返回继续支付')}</Text>
           </Button>
         ) : gate.action === 'blocked' ? (
           <Button
-            style={{ width: '100%', margin: 0, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#B98E5F', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}
+            style={{ width: '100%', margin: 0, padding: 0, height: 48, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#B98E5F', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}
             onClick={() => nav(-1)}
           >
             <Text style={{ color: '#fff', fontWeight: 700 }}>{t('返回订单')}</Text>
           </Button>
         ) : (
           <Button
-            style={{ width: '100%', margin: 0, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: launch.canLaunch ? '#B98E5F' : '#d4d4d8', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}
+            style={{ width: '100%', margin: 0, padding: 0, height: 48, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: launch.canLaunch ? '#B98E5F' : '#d4d4d8', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}
             disabled={!launch.canLaunch || launching}
             onClick={handleLaunch}
           >

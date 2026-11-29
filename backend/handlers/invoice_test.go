@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"testing"
+	"tuneloop-backend/handlers/testfixtures"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -51,6 +52,7 @@ func setupInvoiceTestData(t *testing.T, tenantID, iamSub, localID, orgID string)
 		Status:       models.OrderStatusCompleted,
 		OrderNo:      "INVTEST-" + uuid.New().String()[:8], // #1965 uniqueIndex：直插需显式唯一
 	}
+	testfixtures.SeedOrderParents(t, db, &order1) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order1).Error)
 
 	settlement := models.Settlement{
@@ -71,6 +73,7 @@ func setupInvoiceTestData(t *testing.T, tenantID, iamSub, localID, orgID string)
 		Status:       models.OrderStatusInLease,
 		OrderNo:      "INVTEST-" + uuid.New().String()[:8], // #1965 uniqueIndex：直插需显式唯一
 	}
+	testfixtures.SeedOrderParents(t, db, &order2) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order2).Error)
 
 	return order1.ID, order2.ID
@@ -493,6 +496,8 @@ func TestInvoice_Eligible_MerchantNameFallback(t *testing.T) {
 	tenantB, orgB := uuid.New().String(), uuid.New().String()
 	localB, iamB := uuid.New().String(), uuid.New().String()
 	setupInvoiceTestData(t, tenantB, iamB, localB, orgB)
+	// #2443: 严格 schema 下 orders 必须有 tenant 行；用空名称模拟“tenant 缺失”的回退目标。
+	require.NoError(t, database.GetDB().Model(&models.Tenant{}).Where("id = ?", tenantB).Update("name", "").Error)
 
 	wB := httptest.NewRecorder()
 	invoiceRouter(tenantB, iamB, orgB).ServeHTTP(wB, httptest.NewRequest("GET", "/api/user/invoices/eligible", nil))

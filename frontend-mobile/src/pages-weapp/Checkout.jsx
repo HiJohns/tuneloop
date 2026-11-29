@@ -767,10 +767,11 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
             {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
           </Text>
         </View>
+        {/* #2406：主 CTA 固定 48px 高（业界惯例 44~48），不再用上下 padding 撑高 */}
         <Button
           onClick={handleSubmit}
           disabled={submitting}
-          style={{ width: '100%', paddingTop: 12, paddingBottom: 12, backgroundColor: submitting ? 'rgba(145,95,56,0.5)' : '#915F38', color: '#fff', borderRadius: 12, fontWeight: '900', textAlign: 'center' }}
+          style={{ width: '100%', height: 48, margin: 0, padding: 0, backgroundColor: submitting ? 'rgba(145,95,56,0.5)' : '#915F38', color: '#fff', borderRadius: 12, fontSize: 16, fontWeight: '600', lineHeight: '48px', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         >
           {submitting ? '处理中...' : '提交订单'}
         </Button>
@@ -1076,7 +1077,7 @@ function BatchCheckout({ nav }) {
       <ScrollView style={{ width: '100%', flex: '1 1 0%', paddingBottom: 144 }} scrollY showScrollbar={false}>
         <View style={{ padding: 16, margin: 16, backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', border: '1px solid #f4f4f5', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <View style={{ textAlign: 'center' }}>
-            <Text style={{ fontSize: 12, color: '#a1a1aa', fontWeight: '700', letterSpacing: '0.1em' }}>TOTAL PAYABLE</Text>
+            <Text style={{ fontSize: 12, color: '#a1a1aa', fontWeight: '700' }}>{t('应付合计')}</Text>
             <Text style={{ color: '#C21838', fontSize: 36, fontWeight: '900', letterSpacing: '-0.025em' }}>
               ¥{formatCents(grandTotal)}
             </Text>

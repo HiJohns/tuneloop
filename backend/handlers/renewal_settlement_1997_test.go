@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tuneloop-backend/database"
+	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
 )
 
@@ -66,7 +67,7 @@ func TestRenewal1997_Settlement_ChargesConsumedRenewalDays(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OrderPaymentRecord{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OrderPaymentRecord{}}))
 
 	tenantID := "00000000-0000-4000-8000-0000000197b1"
 	userID := "00000000-0000-4000-8000-0000000197b2"
@@ -103,6 +104,7 @@ func TestRenewal1997_Settlement_ChargesConsumedRenewalDays(t *testing.T) {
 		CashPaid:         models.FromYuan(100), // 合同 10 天 × ¥10
 		PricingBreakdown: &pricingBreakdown,
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 	// #2282 P4a：初始版本（合同 10 天 / ¥100），续租追加 v2。
 	require.NoError(t, db.Create(&models.OrderTermVersion{
@@ -167,7 +169,7 @@ func TestRenewal1997_Fallback_StaleTierSegmentsChargesRenewal(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OrderPaymentRecord{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OrderPaymentRecord{}}))
 
 	tenantID := "00000000-0000-4000-8000-0000000197c1"
 	userID := "00000000-0000-4000-8000-0000000197c2"
@@ -193,6 +195,7 @@ func TestRenewal1997_Fallback_StaleTierSegmentsChargesRenewal(t *testing.T) {
 		Status: models.OrderStatusInLease, DeliveredAt: &delivered,
 		CashPaid: models.FromYuan(140), PricingBreakdown: &stalePB,
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
 	days := 4

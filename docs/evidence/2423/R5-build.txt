@@ -1,0 +1,4 @@
+# build=1.0.236bcc86c commit=236bcc86cd0b64aec33370db6d7ac29f6e8f02c4 dirty=false
+BUILD_CMD=go build ./...
+BUILD_EXIT=0
+BUILD_OK

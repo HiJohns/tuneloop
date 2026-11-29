@@ -13,57 +13,44 @@ func ResolveCreditRiskAmount(tier string, fullDeposit, reducedDeposit, instrumen
 	return wechatpay.ComputeRiskAmount(tier, fullDeposit, reducedDeposit, instrumentPrice)
 }
 
-// RequiresCreditAssessment 判断该档位是否需要微信信用评估。
-func RequiresCreditAssessment(tier string) bool {
-	return tier == models.DepositTierReduced || tier == models.DepositTierZero
+// RequiresCreditApprovalForOrder 是「订单级」的信用要求判定（#2327 D4/D13 / #2418）。
+//
+// Owner 2026-11-15「三档一致：未 approved 一律不可支付」：
+//   - full 档在 enforce 语义下同样要求 approved（#2418 F1，不再按路径豁免）；
+//   - reduced 档必须 approved；
+//   - zero 档仅当「订单押金为 0」（乐器本身零押金，D3）与信用无关；
+//     信用免押（订单押金 > 0）必须 approved。
+//
+// #2418 F2：零押金判据是**订单押金金额**（depositCents），不是 `deposit_credit_path` 是否为空——
+// 新单一律 `path=payscore`，路径判据会把「乐器本身零押金」误判为需要评测。
+// creditPath 保留参数用于语义追溯，不参与判定。
+func RequiresCreditApprovalForOrder(tier, creditPath string, depositCents int64) bool {
+	switch tier {
+	case models.DepositTierFull:
+		return true
+	case models.DepositTierZero:
+		return depositCents > 0
+	case models.DepositTierReduced:
+		return true
+	default:
+		return false
+	}
 }
 
-// RequiresCreditApprovalForOrder 是「订单级」的信用要求判定（#2327 D4/D13）。
-//
-// zero 档存在两种来源，必须区分：
-//   - 乐器本身零押金（full<=0）：与信用无关，不得因 enforce 而阻断支付；
-//   - payscore 免押金路径（deposit_credit_path=payscore）：押金由支付分担保，
-//     必须 approved。
-//
-// reduced 档恒需信用（差额押金靠支付分补足）；full 档无需评估。
-func RequiresCreditApprovalForOrder(tier, creditPath string) bool {
-	// #2352 Rev.2 D1: 所有 payscore 新单（含全额档）都必须先完成信用评测；
-	// internal 路径仅历史订单/旧客户端兼容，不新增。
-	return creditPath == models.DepositCreditPathPayscore
-}
-
-// AssertOrderPayable 订单级支付闸门：按档位 + 下单时的信用路径判定。
-func AssertOrderPayable(tier, creditPath, creditState string) error {
-	if !RequiresCreditApprovalForOrder(tier, creditPath) {
+// AssertOrderPayable 订单级支付闸门：按档位 + 下单时的信用路径 + 订单押金判定。
+func AssertOrderPayable(tier, creditPath, creditState string, depositCents int64) error {
+	if !RequiresCreditApprovalForOrder(tier, creditPath, depositCents) {
 		return nil
 	}
 	return assertApproved(creditState)
-}
-
-// AssertTierPayable 支付闸门：reduced/zero 必须信用状态 approved，full 无需评估。
-//
-// 返回 nil 表示允许支付；否则返回可直接透传给前端的错误（含原因码）。
-func AssertTierPayable(tier, creditState string) error {
-	if !RequiresCreditAssessment(tier) {
-		return nil
-	}
-	return assertApproved(creditState)
-}
-
-// AssertTierPayableIfEnforced 在 PAYSCORE_ENFORCE=false 时保持现有行为（不拦截）。
-func AssertTierPayableIfEnforced(tier, creditState string, enforce bool) error {
-	if !enforce {
-		return nil
-	}
-	return AssertTierPayable(tier, creditState)
 }
 
 // AssertOrderPayableIfEnforced 是支付路径唯一使用的闸门组合（enforce + 订单级判定）。
-func AssertOrderPayableIfEnforced(tier, creditPath, creditState string, enforce bool) error {
+func AssertOrderPayableIfEnforced(tier, creditPath, creditState string, depositCents int64, enforce bool) error {
 	if !enforce {
 		return nil
 	}
-	return AssertOrderPayable(tier, creditPath, creditState)
+	return AssertOrderPayable(tier, creditPath, creditState, depositCents)
 }
 
 func assertApproved(creditState string) error {

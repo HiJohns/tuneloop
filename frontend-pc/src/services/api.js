@@ -1,5 +1,6 @@
 import Logger from '../utils/logger'
-import { resolveErrorMessage } from './errorMessages'
+import { isIdleTimeoutPayload } from '../utils/pcSession'
+import { resolveHttpFailure } from './apiError'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -118,6 +119,12 @@ function isTokenExpiringSoon(token) {
   }
 }
 
+// #2456: idle 过期已置位 logout_reason='idle_timeout'，后续通用认证失败分支
+// 不得覆盖该提示（否则用户看到的是「身份验证失败」而不是「登录已超时」）。
+function isIdleLogoutPending() {
+  return localStorage.getItem('logout_reason') === 'idle_timeout'
+}
+
 async function handleAuthError(token, retryCount, endpoint, options) {
   console.log('%c[AUTH DEBUG] handleAuthError called', 'color: orange;', {
     endpoint, retryCount, hasToken: !!token,
@@ -132,6 +139,8 @@ async function handleAuthError(token, retryCount, endpoint, options) {
     } catch (e) {
       console.error('%c[AUTH DEBUG] refreshAccessToken FAILED:', 'color: red;', e.message)
       Logger.warn('AUTH', 'Token refresh failed in handleAuthError:', e.message)
+      // #2456: idle 过期已经跳转并写明原因，这里不得再覆盖 logout_reason。
+      if (isIdleLogoutPending()) return
     }
   }
 
@@ -157,6 +166,17 @@ async function refreshAccessToken() {
   })
   
   if (!response.ok) {
+    // #2456: PC 后台静置超时 —— 后端拒绝续期时返回 code 40110
+    // （message：登录已超时，请重新登录）。必须清空本地会话并回登录页，
+    // 不能落到通用 'Token refresh failed'（否则用户停在半登录态）。
+    const payload = await response.json().catch(() => null)
+    if (isIdleTimeoutPayload(payload)) {
+      Logger.warn('AUTH', 'PC session idle timeout, re-login required')
+      clearTokens()
+      localStorage.setItem('logout_reason', 'idle_timeout')
+      window.location.href = '/logout'
+      throw new Error('Session idle timeout (40110)')
+    }
     throw new Error('Token refresh failed')
   }
   
@@ -167,6 +187,24 @@ async function refreshAccessToken() {
   }
   
   throw new Error('Invalid refresh response')
+}
+
+// #2456: PC 后台活动上报 —— 仅由显式用户交互触发（utils/pcSession.startActivityTracking
+// 已按 60s 节流）；后台轮询不调用本函数，否则 idle 永远不会触发（Accepted Plan D3）。
+export async function reportPCActivity() {
+  const token = getToken()
+  if (!token) return null
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/pc-activity`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!response.ok) return null
+    return await response.json()
+  } catch (e) {
+    Logger.warn('AUTH', 'PC activity report failed:', e.message)
+    return null
+  }
 }
 
 // #2181: 供非 request() 通道（如带进度的 XHR 上传）获取"新鲜" token——
@@ -219,6 +257,8 @@ async function request(endpoint, options = {}, retryCount = 0) {
       token = getToken()
     } catch (e) {
       Logger.warn('AUTH', 'Token refresh failed:', e.message)
+      // #2456: idle 过期已清 token 并跳转，终止本次请求，避免用旧 token 再打一轮。
+      if (isIdleLogoutPending()) return []
     }
 }
   
@@ -259,6 +299,16 @@ async function request(endpoint, options = {}, retryCount = 0) {
     // deactivated (40106) / token revoked by credential change (40107).
     // Skip refresh: a revoked session must not mint new tokens.
     const body = await response.clone().json().catch(() => null)
+    // #2454 R6: 40104 = 组织上下文缺失（PC 拿着空组织 token 调受保护接口）。
+    // 刷新救不回来（refresh 会回到同一空上下文），直接清 token 并以专属原因登出。
+    if (body && body.code === 40104) {
+      console.warn('[AUTH] Organization context missing (40104) → clearing tokens → org_context_missing')
+      Logger.warn('AUTH', 'Org context missing (40104), clearing session')
+      clearTokens()
+      localStorage.setItem('logout_reason', 'org_context_missing')
+      window.location.href = '/logout'
+      return []
+    }
     if (body && [40105, 40106, 40107].includes(body.code)) {
       console.warn('[AUTH] Session invalid (code ' + body.code + ') → clearing tokens → re-login required')
       Logger.warn('AUTH', 'Auth invalid code ' + body.code + ', clearing session')
@@ -279,27 +329,12 @@ async function request(endpoint, options = {}, retryCount = 0) {
   }
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ message: 'Request failed' }))
-    
-    if (response.status === 404) {
-      return {
-        code: 40400,
-        message: resolveErrorMessage({ code: 40400, message: error.message }, '未找到相关数据'),
-        data: null,
-        status: 404
-      }
-    }
-
-    if (response.status === 409) {
-      return {
-        code: error.code || 40900,
-        message: resolveErrorMessage({ code: error.code || 40900, message: error.message }, '数据冲突，请刷新后重试'),
-        data: error.data,
-        status: 409
-      }
-    }
-    
-    throw new Error(resolveErrorMessage({ code: error.code, message: error.message }, '请求失败，请重试'))
+    // #2563：非 2xx 映射的唯一 owner 是 services/apiError.js（404/409 返回对象，其余抛 Error
+    // 并带 code/status/data）；本处只做适配，不再内联 status→形态的分支。
+    const payload = await response.json().catch(() => ({ message: 'Request failed' }))
+    const failure = resolveHttpFailure(response.status, payload)
+    if (failure.kind === 'result') return failure.value
+    throw failure.value
   }
 
   const data = await response.json()
@@ -461,6 +496,8 @@ export const staffApi = {
   // #2073: 管理员为目标用户上传头像（multipart；使用 request 传 FormData，勿用 api.post —— #1967 教训）
   uploadUserAvatar: (id, formData) => request(`/admin/users/${id}/avatar`, { method: 'POST', body: formData }),
   list: (params) => api.get('/staff', { params }),
+  // #2429: 编辑页按 id 加载（含归属网点/直属商户标识），不依赖前端 state
+  getUser: (id) => api.get(`/admin/staff/${id}`),
   getMe: () => api.get('/users/me'),
   createUser: (data) => api.post('/users', data),
   updateUser: (id, data) => api.put(`/users/${id}`, data),
@@ -594,21 +631,6 @@ export const bulkImportApi = {
       headers: {}
     })
   },
-}
-
-export const iamAdminApi = {
-  // Client Management
-  getClients: () => api.get('/system/clients'),
-  createClient: (data) => api.post('/system/clients', data),
-  updateClient: (id, data) => api.put(`/system/clients/${id}`, data),
-  deleteClient: (id) => api.delete(`/system/clients/${id}`),
-  
-  // Tenant Management
-  getTenants: () => api.get('/system/tenants'),
-  createTenant: (data) => api.post('/system/tenants', data),
-  getTenant: (id) => api.get(`/system/tenants/${id}`),
-  updateTenant: (id, data) => api.put(`/system/tenants/${id}`, data),
-  deleteTenant: (id) => api.delete(`/system/tenants/${id}`),
 }
 
 export const categoriesApi = {

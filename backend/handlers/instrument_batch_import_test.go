@@ -28,6 +28,7 @@ func setupPropertyResolutionTest(t *testing.T) (*gorm.DB, string) {
 	db.Exec("DELETE FROM categories")
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	now := time.Now()
 
 	db.Exec("INSERT INTO properties (id, name, tenant_id, property_type, caption, scope_type, status, created_at, updated_at) VALUES (?, ?, ?, 'text', ?, ?, 'active', ?, ?)",
@@ -266,8 +267,11 @@ func TestExecuteBatchImport_PricingDailyRent(t *testing.T) {
 	}
 	defer delete(importSessions, sessionID)
 
+	tplID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
+	testfixtures.SeedPricingTemplateFK(t, db, tplID)
 	require.NoError(t, db.Exec(`INSERT INTO merchant_pricing_configs (id, tenant_id, template_id, config)
-		VALUES (?, ?, ?, '{}')`, uuid.New().String(), tenantID, uuid.New().String()).Error)
+		VALUES (?, ?, ?, '{}')`, uuid.New().String(), tenantID, tplID).Error)
 
 	req := httptest.NewRequest("POST", "/instruments/batch-import", nil)
 	req.Header.Set("Content-Type", "application/json")
@@ -339,8 +343,11 @@ func TestExecuteBatchImport_OrgFromSite(t *testing.T) {
 	}
 	defer delete(importSessions, sessionID)
 
+	tplID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
+	testfixtures.SeedPricingTemplateFK(t, db, tplID)
 	require.NoError(t, db.Exec(`INSERT INTO merchant_pricing_configs (id, tenant_id, template_id, config)
-		VALUES (?, ?, ?, '{}')`, uuid.New().String(), tenantID, uuid.New().String()).Error)
+		VALUES (?, ?, ?, '{}')`, uuid.New().String(), tenantID, tplID).Error)
 
 	req := httptest.NewRequest("POST", "/instruments/batch-import", nil)
 	req.Header.Set("Content-Type", "application/json")

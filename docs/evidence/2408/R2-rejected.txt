@@ -1,0 +1,7 @@
+# build=1.0.9c6dcd855 commit=9c6dcd855b8683aa1547fe3bd537ac4c8a1f130b dirty=false
+=== RUN   TestMockPayscoreResult_2408
+=== RUN   TestMockPayscoreResult_2408/rejected
+--- PASS: TestMockPayscoreResult_2408 (0.00s)
+    --- PASS: TestMockPayscoreResult_2408/rejected (0.00s)
+PASS
+ok  	tuneloop-backend/services/wechatpay	0.022s

@@ -14,6 +14,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 	"tuneloop-backend/database"
+	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
@@ -275,7 +276,7 @@ func TestPostRegister_RefConsumption(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Referral{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Referral{}}))
 	db.Exec("DELETE FROM referrals")
 
 	t.Setenv("IAM_SECRET", testIAMSecret)
@@ -380,7 +381,7 @@ func TestPostRegister_NoPassword_WxBind_FullFlow(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}}))
 	db.Exec("DELETE FROM referrals")
 	db.Exec("DELETE FROM points_transactions")
 	db.Exec("DELETE FROM system_settings")
@@ -786,7 +787,7 @@ func TestPostRegister_PhoneExists_409(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}}))
 	db.Exec("DELETE FROM referrals")
 	db.Exec("DELETE FROM points_transactions")
 
@@ -851,7 +852,7 @@ func TestPostRegister_WxBindFailure_Aborts(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}}))
 	db.Exec("DELETE FROM referrals")
 	db.Exec("DELETE FROM points_transactions")
 
@@ -939,7 +940,7 @@ func TestPostRegister_ExchangeToken_Flow(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}}))
 	db.Exec("DELETE FROM referrals")
 	db.Exec("DELETE FROM points_transactions")
 
@@ -1035,7 +1036,10 @@ func TestPostRegister_NicknameRequired(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Equal(t, 40002, resp.Code)
-	require.Contains(t, resp.Message, "Nickname")
+	// #2603/#2604 语义变更（回填合并后暴露）：绑定失败文案的唯一出口是 backend/bindmsg，
+	// 一律中文点名「哪一项不能为空」；旧断言期望 Go 字段名 "Nickname"（ASCII），已按新语义翻转。
+	require.Contains(t, resp.Message, "昵称")
+	require.NotContains(t, resp.Message, "Nickname")
 }
 
 // TestPostRegister_UsernameDerivedFromPhone verifies the #1638 data-integrity
@@ -1046,7 +1050,7 @@ func TestPostRegister_UsernameDerivedFromPhone(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Referral{}, &models.PointsTransaction{}, &models.SystemSetting{}}))
 	db.Exec("DELETE FROM referrals")
 	db.Exec("DELETE FROM points_transactions")
 

@@ -1,12 +1,16 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Table, Input, Button, Space, Modal, Form, InputNumber, Switch, message, Tag, Typography, Collapse, Image, Divider, Alert, Radio } from 'antd'
-import { DownloadOutlined, IdcardOutlined, ScanOutlined, CheckCircleOutlined, WarningOutlined } from '@ant-design/icons'
+import { Table, Input, Button, Space, Modal, Form, InputNumber, Select, Switch, message, Tag, Typography, Collapse, Image, Divider, Alert, Radio, Empty, Spin, Tooltip } from 'antd'
+import { DownloadOutlined, IdcardOutlined, ScanOutlined, CheckCircleOutlined, WarningOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 import { api, faceReviewApi, fetchBlob } from '../../services/api'
 import IdPhotoDisplay from '../../components/IdPhotoDisplay'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../../utils/date'
+import { shouldShowWarning, orphanTitle, orphanEmptyText, isEmptyState } from '../../utils/orphanPanel'
+import { userFacingErrorMessage } from '../../services/apiError';
 
 const { Text } = Typography
+
+const SECOND_DOC_LABELS = { student: '学生证', teacher: '教职工证', work: '工作证', other: '其他' }
 
 const VERIFY_STATUS = {
   none: { label: '未上传证件照', color: 'default' },
@@ -33,6 +37,7 @@ export default function UserManagement() {
   const [search, setSearch] = useState('')
   // #2064: 账户管理筛选（all/customer/staff）
   const [personnelType, setPersonnelType] = useState('all')
+  const [secondDocType, setSecondDocType] = useState('all')
   const [loading, setLoading] = useState(false)
   const [detailVisible, setDetailVisible] = useState(false)
   const [current, setCurrent] = useState(null)
@@ -50,21 +55,28 @@ export default function UserManagement() {
   const [orphanLoading, setOrphanLoading] = useState(false)
   const [orphanSelected, setOrphanSelected] = useState([])
   const [orphanPurging, setOrphanPurging] = useState(false)
+  // #2469: 接住后端扫描统计 + 失败态（供空态文案与错误占位使用）。
+  const [orphanScanned, setOrphanScanned] = useState(null)
+  const [orphanMinAge, setOrphanMinAge] = useState(null)
+  // #2470：旧 IAM 无孤儿端点时后端回退到「可见 pending」，必须中性告知，不能假装全量。
+  const [orphanFallback, setOrphanFallback] = useState(false)
+  const [orphanError, setOrphanError] = useState('')
   // Module 2: face batches (read-only, review via face-review queue #1813)
   const [batches, setBatches] = useState([])
 
-  const fetchList = async (p = page, ps = pageSize, s = search, pt = personnelType) => {
+  const fetchList = async (p = page, ps = pageSize, s = search, pt = personnelType, sdt = secondDocType) => {
     setLoading(true)
     try {
       const params = { page: p, pageSize: ps, search: s }
       if (pt && pt !== 'all') params.personnel_type = pt
+      if (sdt === 'unset') params.second_doc_type = 'unset'
       const resp = await api.get('/admin/user-management', { params })
       if (resp?.code === 20000) {
         setList(resp.data.list || [])
         setTotal(resp.data.total || 0)
       }
     } catch (err) {
-      message.error('加载失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '加载失败'))
     }
     setLoading(false)
   }
@@ -82,7 +94,7 @@ export default function UserManagement() {
       window.URL.revokeObjectURL(url)
       message.success('导出成功')
     } catch (error) {
-      message.error(error.message || '导出失败')
+      message.error(userFacingErrorMessage(error, '导出失败'))
     }
   }
 
@@ -139,7 +151,7 @@ export default function UserManagement() {
         message.error(resp?.message || '保存失败')
       }
     } catch (err) {
-      message.error('保存失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '保存失败'))
     }
   }
 
@@ -161,7 +173,7 @@ export default function UserManagement() {
         message.error(resp?.message || '加赠失败')
       }
     } catch (err) {
-      message.error('加赠失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '加赠失败'))
     }
     setGranting(false)
   }
@@ -169,15 +181,23 @@ export default function UserManagement() {
   // ---- #2369: IAM orphan accounts ----
   const fetchOrphans = async () => {
     setOrphanLoading(true)
+    setOrphanError('')
     try {
       const resp = await api.get('/admin/iam-orphans')
       if (resp?.code === 20000) {
         setOrphans(resp.data?.list || [])
+        // #2469: 后端已返回扫描统计，展示层不再丢弃。
+        setOrphanScanned(resp.data?.scanned)
+        setOrphanMinAge(resp.data?.min_age_minute)
+        // #2470：endpoint=pending 表示旧 IAM 回退，面板需显式标注能力缺失。
+        setOrphanFallback(resp.data?.fallback_unsupported === true)
       } else {
+        setOrphanError(resp?.message || '加载 IAM 孤儿账号失败')
         message.error(resp?.message || '加载 IAM 孤儿账号失败')
       }
     } catch (err) {
-      message.error('加载 IAM 孤儿账号失败: ' + (err.message || ''))
+      setOrphanError(userFacingErrorMessage(err, '网络异常'))
+      message.error(userFacingErrorMessage(err, '加载孤儿账号失败'))
     }
     setOrphanLoading(false)
   }
@@ -212,7 +232,7 @@ export default function UserManagement() {
         message.error(resp?.message || '清理失败')
       }
     } catch (err) {
-      message.error('清理失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '清理失败'))
     }
     setOrphanPurging(false)
   }
@@ -242,6 +262,11 @@ export default function UserManagement() {
       onOk: () => purgeOrphans(orphanSelected),
     })
   }
+
+  // #2469: 空态互斥与判定条件（四条条件收进 Tooltip，不再以红条正文呈现）
+  const orphanEmpty = isEmptyState({ loading: orphanLoading, error: orphanError, list: orphans })
+  const orphanMinAgeLabel = Number.isFinite(orphanMinAge) ? orphanMinAge : 60
+  const orphanConditions = `孤儿判定（四条全部满足）：① 本地 users 表无本地记录；② IAM 侧无活跃组织关系；③ 账号状态为 pending；④ 已挂起 ≥ ${orphanMinAgeLabel} 分钟`
 
   const orphanColumns = [
     { title: '登录名', dataIndex: 'username', key: 'username', render: v => v || '-' },
@@ -296,7 +321,7 @@ export default function UserManagement() {
         message.error(resp?.message || '保存失败')
       }
     } catch (err) {
-      message.error('保存失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '保存失败'))
     }
   }
 
@@ -317,7 +342,7 @@ export default function UserManagement() {
             message.error(resp?.message || '操作失败')
           }
         } catch (err) {
-          message.error('操作失败: ' + (err.message || ''))
+          message.error(userFacingErrorMessage(err, '操作失败'))
         }
       },
     })
@@ -371,6 +396,15 @@ export default function UserManagement() {
           optionType="button"
           buttonStyle="solid"
           options={[ { label: '全部', value: 'all' }, { label: '顾客', value: 'customer' }, { label: '员工+管理员', value: 'staff' } ]}
+        />
+        <Select
+          value={secondDocType}
+          style={{ width: 210 }}
+          onChange={(v) => { setSecondDocType(v); setPage(1); fetchList(1, pageSize, search, personnelType, v) }}
+          options={[
+            { label: '第二证件：全部', value: 'all' },
+            { label: '有照片·类型未定', value: 'unset' },
+          ]}
         />
         <Input.Search
           placeholder="搜索 昵称/电话/微信号"
@@ -443,8 +477,8 @@ export default function UserManagement() {
               </div>
             </Form.Item>
           )}
-          {detail && current && !isStaffUser && (
-            <Form.Item label={`其他证件照片${idPhotos.otherType ? `（${idPhotos.otherType}）` : '（类型未定：由审核员在实名审核时指定）'}`}>
+          {detail && current && !isStaffUser && idPhotos.other && (
+            <Form.Item label={`其他证件照片${idPhotos.otherType ? `（${SECOND_DOC_LABELS[idPhotos.otherType] || idPhotos.otherType}）` : '（类型未定：待审核，用户可自报，审核员可修正）'}`}>
               <div style={{ display: 'flex', gap: 24 }}>
                 <IdPhotoDisplay
                   side="other"
@@ -594,7 +628,7 @@ export default function UserManagement() {
 
       {/* #2369: IAM 孤儿账号（pending + org_id 空 + 本地无 iam_sub + ≥60 分钟） */}
       <Modal
-        title="IAM 孤儿账号"
+        title={orphanTitle(orphans, orphanScanned)}
         open={orphanOpen}
         onCancel={() => setOrphanOpen(false)}
         footer={[
@@ -607,26 +641,83 @@ export default function UserManagement() {
         width={900}
         destroyOnClose
       >
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message="这些账号只存在于 IAM（创建时本地事务已回滚，本地无任何记录），同邮箱/用户名重试会一直冲突。"
-          description="清理会物理删除 IAM 账号，不可撤销。IAM 侧的 user_task_queues 遗留任务需按运维 SOP 另行核对。"
-        />
-        <Table
-          rowKey="id"
-          size="small"
-          loading={orphanLoading}
-          dataSource={orphans}
-          columns={orphanColumns}
-          rowSelection={{
-            selectedRowKeys: orphanSelected,
-            onChange: (keys) => setOrphanSelected(keys),
-          }}
-          pagination={false}
-          locale={{ emptyText: '当前没有孤儿账号' }}
-        />
+        {/* #2469 R5 加载中：只显示扫描中，不渲染表格/空态（避免先闪「未发现」） */}
+        {orphanLoading && (
+          <div style={{ padding: '48px 0', textAlign: 'center' }}>
+            <Spin tip="正在扫描 IAM 账号…">
+              <div style={{ height: 32 }} />
+            </Spin>
+          </div>
+        )}
+
+        {/* #2470：旧 IAM 回退（endpoint=pending）时中性提示能力缺失，不静默 */}
+        {!orphanLoading && orphanFallback && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message="当前 IAM 版本不支持全量孤儿扫描（仅显示可见 pending）"
+          />
+        )}
+
+        {/* #2469 R5 失败态：不得显示「未发现孤儿账号」 */}
+        {!orphanLoading && orphanError && orphans.length === 0 && (
+          <Alert
+            type="error"
+            showIcon
+            message="加载失败，请点击刷新重试"
+            description={orphanError}
+          />
+        )}
+
+        {/* #2469 R2 空态：不渲染表头/全选，改为中性 Empty + 扫描说明 */}
+        {orphanEmpty && (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            style={{ padding: '32px 0' }}
+            description={(
+              <div>
+                <div style={{ fontSize: 15, color: 'rgba(0, 0, 0, 0.85)', marginBottom: 6 }}>未发现孤儿账号</div>
+                <div style={{ fontSize: 12, color: 'rgba(0, 0, 0, 0.45)' }}>
+                  {orphanEmptyText(orphanScanned, orphanMinAge)}
+                </div>
+              </div>
+            )}
+          >
+            <Button onClick={fetchOrphans} loading={orphanLoading}>刷新</Button>
+          </Empty>
+        )}
+
+        {/* #2469 R3 有数据：一行不可撤销提示（判定条件收进 Tooltip）+ 正常表格 */}
+        {shouldShowWarning(orphans) && (
+          <>
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message={(
+                <Space size={4}>
+                  <span>清理会物理删除 IAM 账号，不可撤销。</span>
+                  <Tooltip title={orphanConditions}>
+                    <QuestionCircleOutlined style={{ cursor: 'help' }} />
+                  </Tooltip>
+                </Space>
+              )}
+            />
+            <Table
+              rowKey="id"
+              size="small"
+              loading={orphanLoading}
+              dataSource={orphans}
+              columns={orphanColumns}
+              rowSelection={{
+                selectedRowKeys: orphanSelected,
+                onChange: (keys) => setOrphanSelected(keys),
+              }}
+              pagination={false}
+            />
+          </>
+        )}
       </Modal>
     </div>
   )

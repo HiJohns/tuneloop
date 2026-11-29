@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"tuneloop-backend/database"
+	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 
@@ -28,11 +29,13 @@ func setupUpdateMemberRoleTest(t *testing.T) (tenantID string, siteID string, us
 
 	db := database.GetDB()
 	tenantID = uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	// OrgID 用合法 UUID（UUID 列不可写空串）；user.IAMSub 留空 → 跳过 IAM 分支，隔离本地逻辑
 	site := models.Site{ID: uuid.New().String(), Name: "Role Site", TenantID: tenantID, OrgID: uuid.New().String(), Status: "active"}
 	require.NoError(t, db.Create(&site).Error)
 	user := models.User{ID: uuid.New().String(), TenantID: tenantID, OrgID: site.OrgID, Name: "U", Status: "active"}
 	require.NoError(t, db.Create(&user).Error)
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: site_members tenant FK
 	require.NoError(t, db.Create(&models.SiteMember{
 		ID: uuid.New().String(), TenantID: tenantID, SiteID: site.ID, UserID: user.ID, Role: "site_member",
 	}).Error)

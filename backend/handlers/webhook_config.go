@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/services"
@@ -63,7 +65,7 @@ func UpdateMerchantWebhook(c *gin.Context) {
 		URL     string `json:"url"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
@@ -106,7 +108,8 @@ func TestMerchantWebhook(c *gin.Context) {
 		return
 	}
 	if err := services.SendTestWebhook(cfg.URL); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "测试发送失败: " + err.Error()})
+		log.Printf("[WebhookConfig] send test webhook failed: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "测试发送失败，请检查 Webhook 配置"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "测试消息已发送"})
@@ -131,7 +134,8 @@ func TestPlatformWebhook(c *gin.Context) {
 		return
 	}
 	if err := services.SendTestWebhook(cfg.WebhookURL); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "测试发送失败: " + err.Error()})
+		log.Printf("[WebhookConfig] send test webhook failed: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "测试发送失败，请检查 Webhook 配置"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "测试消息已发送"})

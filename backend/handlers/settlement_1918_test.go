@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tuneloop-backend/database"
+	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
 )
 
@@ -21,7 +22,7 @@ func seed1918Order(t *testing.T, status string, deliveredAt, returnedAt *time.Ti
 	cleanup := setupMockIAMAndDB(t)
 	t.Cleanup(cleanup)
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OverdueCharge{}, &models.Settlement{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OverdueCharge{}, &models.Settlement{}}))
 
 	tenantID := "00000000-0000-0000-0000-000000001918"
 	orgID := "00000000-0000-0000-0000-000000001919"
@@ -56,6 +57,7 @@ func seed1918Order(t *testing.T, status string, deliveredAt, returnedAt *time.Ti
 		CashPaid:         models.FromYuan(3500),
 		PricingBreakdown: &pricingBreakdown,
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 	return order
 }

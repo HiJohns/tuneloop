@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -228,9 +230,10 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
+		// #2603：绑定错误翻中文（点名字段），不得回传 Go/JSON 内部措辞
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "invalid parameters: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -338,16 +341,30 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	orgResp, err := iamClient.CreateOrganizationWithToken(userToken, iamReq)
 	if err != nil {
 		log.Printf("[CreateSite] IAM CreateOrganization failed: %v", err)
-		if strings.Contains(err.Error(), "name conflict") || strings.Contains(err.Error(), "already exists") {
+		// #2581：重名判定以哨兵 errors.Is(err, ErrOrganizationNameConflict) 为准（#2552 口径），
+		// 保留字符串匹配兜底以兼容历史 IAM message；message 必须是含 CJK 的具体原因，
+		// 否则前端「CJK 优先透传」口径会把 40900 降级成通用「数据冲突，请刷新后重试」。
+		if errors.Is(err, services.ErrOrganizationNameConflict) ||
+			strings.Contains(err.Error(), "name conflict") || strings.Contains(err.Error(), "already exists") {
 			c.JSON(http.StatusConflict, gin.H{
 				"code":    40900,
-				"message": "organization name already exists: " + err.Error(),
+				"message": fmt.Sprintf("该商户下已存在同名网点「%s」，请换一个名称", strings.TrimSpace(req.Name)),
+			})
+			return
+		}
+		// #2602：IAM 权限不足（403/401）→ 403/40300 + 中文可行动提示。
+		// 严禁把 IAM 英文原文塞进 5xx：前端按 #2497 会把 5xx 的英文降级成
+		// 「服务器开小差了」，用户无法得知这是权限问题。
+		if errors.Is(err, services.ErrIAMForbidden) {
+			c.JSON(http.StatusForbidden, gin.H{
+				"code":    40300,
+				"message": "权限不足：当前账号无权在该商户下创建网点",
 			})
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "Failed to create sub-organization in IAM: " + err.Error(),
+			"message": "创建网点组织失败，请稍后再试",
 		})
 		return
 	}
@@ -358,9 +375,20 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	}
 
 	// Admin ID from IAM cascading bind response
-	adminID := orgResp.AdminID
+	adminID := strings.TrimSpace(orgResp.AdminID)
+	// #2479：未指定负责人时 IAM 返回 nil UUID（非空串，旧守卫只判空串），
+	// 空白/非法值同样不得作为 AssignRoleTemplate 的目标（不把非法值传给 IAM）。
+	// 判空口径与 merchant.go 的 nil UUID 判定保持一致。
+	hasAdmin := adminID != "" && adminID != uuid.Nil.String()
+	if hasAdmin {
+		if _, parseErr := uuid.Parse(adminID); parseErr != nil {
+			hasAdmin = false
+		}
+	}
 
-	if adminID != "" {
+	if !hasAdmin {
+		log.Printf("[CreateSite] skip role template assignment: no admin (site=%s org=%s)", req.Name, siteOrgID)
+	} else {
 		nsID := middleware.GetNamespaceID(c.Request.Context())
 		if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
 			for _, t := range templates {
@@ -394,9 +422,15 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	if managerUUID != nil {
 		var mgrUser models.User
 		if err := db.Where("id = ?", managerUUID.String()).First(&mgrUser).Error; err != nil {
+			// #2479：manager_id 由调用方给出、但 IAM 未返回有效负责人（nil UUID /
+			// 空白 / 非法值）时，users.iam_sub 不得落 nil UUID（D5 同一判定）。
+			iamSub := ""
+			if hasAdmin {
+				iamSub = adminID
+			}
 			localUser := models.User{
 				ID:       managerUUID.String(),
-				IAMSub:   adminID,
+				IAMSub:   iamSub,
 				TenantID: anchorOrgID,
 				OrgID:    siteOrgID,
 				Name:     req.ManagerName,
@@ -407,7 +441,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 				log.Printf("[CreateSite] Failed to create local user record for manager %s: %v", managerUUID.String(), err)
 			}
 		}
-	} else if adminID != "" && req.ManagerName != "" {
+	} else if hasAdmin && req.ManagerName != "" {
 		uuidVal, parseErr := uuid.Parse(adminID)
 		if parseErr == nil {
 			managerUUID = &uuidVal
@@ -533,9 +567,10 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
+		// #2603：绑定错误翻中文（点名字段），不得回传 Go/JSON 内部措辞
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "invalid parameters: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -544,8 +579,124 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 	// #2261 B3-C：显式租户过滤（关闭自动范围后仍不可跨租户更新）
 	tenantID := middleware.GetTenantID(c.Request.Context())
 
-	result := db.Model(&models.Site{}).Where("id = ? AND tenant_id = ?", siteID, tenantID).Updates(map[string]interface{}{
-		"name":           req.Name,
+	// #2457: IAM organizations.name 是组织名权威源，sites.name 只是本地镜像。
+	// 改名必须先写 IAM，成功后才写本地缓存；IAM 失败不得落本地（否则二次漂移）。
+	var site models.Site
+	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{
+				"code":    40400,
+				"message": "site not found",
+			})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50000,
+			"message": "failed to load site: " + err.Error(),
+		})
+		return
+	}
+
+	// #2457 v4（Findings A）：名称规范化单一真值。
+	// 请求值与当前值有差异（含仅前后空格）→ 先过全部守卫（防止「加空格绕过锚点/绑定/重名」）；
+	// 再以 trim 后的 newName 作为 IAM body 与本地写库的唯一值；trim 后与现值相同则
+	// 视为未改名（不写 name 列、不调 IAM），避免制造 sites.name ≠ organizations.name 漂移。
+	newName := strings.TrimSpace(req.Name)
+	rawChanged := req.Name != site.Name
+	nameChanged := newName != site.Name
+	if rawChanged {
+		// 名称变更前置校验（全部在 IAM 调用之前，Decision Lock D2/D5）。
+		if newName == "" {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"code":    40002,
+				"message": "site name must not be empty",
+			})
+			return
+		}
+		if strings.TrimSpace(site.OrgID) == "" {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"code":    40002,
+				"message": "该网点未绑定 IAM 组织，无法改名（禁止本地单边改名）",
+			})
+			return
+		}
+		if strings.TrimSpace(site.OrgID) == strings.TrimSpace(site.TenantID) {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"code":    40002,
+				"message": "该网点是商户/命名空间锚点网点，禁止改名",
+			})
+			return
+		}
+
+		var duplicate int64
+		if countErr := db.Model(&models.Site{}).
+			Where("tenant_id = ? AND id <> ? AND deleted_at IS NULL AND lower(name) = lower(?)", tenantID, siteID, newName).
+			Count(&duplicate).Error; countErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    50000,
+				"message": "failed to check duplicate site name: " + countErr.Error(),
+			})
+			return
+		}
+		if duplicate > 0 {
+			c.JSON(http.StatusConflict, gin.H{
+				"code":    40900,
+				"message": "网点名已存在",
+			})
+			return
+		}
+	}
+
+	// 仅当 trim 后的名称真正变化时才写 IAM（空格补丁视为未改名，D1/R5 幂等）。
+	if nameChanged {
+		iamClient := services.NewIAMClient()
+		userToken := bearerTokenOf(c)
+		var iamErr error
+		if userToken == "" {
+			// 无调用者令牌（内部调用/测试）：直接使用服务凭据。
+			_, iamErr = iamClient.UpdateOrganizationName(site.OrgID, newName)
+		} else {
+			_, iamErr = iamClient.UpdateOrganizationNameWithToken(userToken, site.OrgID, newName)
+			if iamErr != nil && errors.Is(iamErr, services.ErrIAMForbidden) &&
+				middleware.GetSysPerm(c.Request.Context())&(1<<middleware.SysPermOrganizationUpdate) != 0 {
+				// D3: 用户令牌被 IAM 拒绝但本地已通过 organization_update 位图 →
+				// 用服务凭据重试一次（不静默只改本地），并留审计日志。
+				log.Printf("[UpdateSite] IAM rename escalated to service credentials user=%s org=%s",
+					middleware.GetUserID(c.Request.Context()), site.OrgID)
+				_, iamErr = iamClient.UpdateOrganizationName(site.OrgID, newName)
+			}
+		}
+		if iamErr != nil {
+			log.Printf("[UpdateSite] IAM organization rename failed org_id=%s: %v", site.OrgID, iamErr)
+			switch {
+			case errors.Is(iamErr, services.ErrIAMForbidden):
+				c.JSON(http.StatusForbidden, gin.H{
+					"code":    40301,
+					"message": "IAM 拒绝修改组织名（权限不足）",
+				})
+			case errors.Is(iamErr, services.ErrIAMOrgNotFound):
+				c.JSON(http.StatusNotFound, gin.H{
+					"code":    40400,
+					"message": "IAM 组织不存在（org_id 失效）",
+				})
+			case errors.Is(iamErr, services.ErrIAMOrgNameConflict):
+				c.JSON(http.StatusConflict, gin.H{
+					"code":    40900,
+					"message": "网点名已存在（IAM 组织名冲突）",
+				})
+			default:
+				c.JSON(http.StatusBadGateway, gin.H{
+					"code":    50000,
+					"message": "IAM 更新组织名失败，请稍后重试",
+				})
+			}
+			// IAM 失败 → 不写本地（D3）。
+			return
+		}
+		log.Printf("[UpdateSite] IAM organization renamed org_id=%s name=%q", site.OrgID, newName)
+	}
+
+	updates := map[string]interface{}{
 		"address":        req.Address,
 		"type":           req.Type,
 		"latitude":       req.Latitude,
@@ -554,9 +705,24 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 		"postal_code":    req.PostalCode,
 		"business_hours": req.BusinessHours,
 		"updated_at":     gorm.Expr("NOW()"),
-	})
+	}
+	// 名称列只在「trim 后真正改名」时写入，且写入值恒为 newName（与 IAM body 同一真值）。
+	if nameChanged {
+		updates["name"] = newName
+	}
+	result := db.Model(&models.Site{}).Where("id = ? AND tenant_id = ?", siteID, tenantID).Updates(updates)
 
 	if result.Error != nil {
+		if nameChanged {
+			// IAM 已改名、本地失败：显式告知可重试（重试走同名分支补本地，D4）。
+			// #2497：改名已生效但本地写入失败，detail 只进日志。
+			log.Printf("[UpdateSite] local sync after IAM rename failed site=%s: %v", siteID, result.Error)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    50000,
+				"message": "IAM 已改名，本地同步失败，请重试",
+			})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
 			"message": "failed to update site: " + result.Error.Error(),

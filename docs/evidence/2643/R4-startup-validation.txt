@@ -1,0 +1,14 @@
+# build=1.0.245e4f517 # commit=245e4f51788510d951551a3e60036351b3d119d5 # dirty=false
+GENERATED_AT_HEAD=605be05eefc58de628935af06c482de146289653
+DRILL_ENV=host=127.0.0.1 port=15433 user=tuneloop_user db=tuneloop_test_template strict=1
+# 模型 gorm tag（column:tenant_id_deprecated）↔ scratch 实际列；工件登记 9 行（bak_* 不登记）；工件断言负例
+MODEL_TAG_DEPRECATED=9
+MODEL_TAG_OLD=0
+EFFECTIVE_COLUMN_DEPRECATED=9
+VALIDATE_MODELS_OK=9
+ARTIFACT_ROWS=9
+ARTIFACT_BAK_ROWS=0
+VERIFY_ARTIFACTS_NEG=1
+=== RUN   TestTenantIDP4Batch1StartupValidation
+--- PASS: TestTenantIDP4Batch1StartupValidation (1.37s)
+R4_TEST_EXIT=0

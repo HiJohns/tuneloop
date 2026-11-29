@@ -1,0 +1,3 @@
+PROVENANCE build=bind-openid-2409-d57d246 commit=d57d24666bd85e10162ab7087f605ec1a695f9ae dirty=false
+docs/cases/cases.md: wx-accounts=ok openid=ok
+docs/spec/api/api.md: wx-accounts=ok openid=ok

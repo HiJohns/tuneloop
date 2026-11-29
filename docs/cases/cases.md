@@ -189,9 +189,9 @@
 - `bind`: 完成用户与组织绑定
 
 **本地确认会话（状态跟踪）**:
-- Tuneloop 本地 `confirmation_sessions` 表仅用于状态跟踪
-- 新增 `iam_session_id` 字段关联 IAM 会话
-- 新增 `callback_url` 字段记录回调地址
+- Tuneloop 本地 `confirmation_sessions` 表仅用于状态跟踪（**2026-11-26 起该表通过迁移正式创建**，此前从未建表、特性不可用；见 #2543）
+- 列：`tenant_id/org_id/user_id/confirm_type/confirm_target/merchant_id/action_type/action_target_id/iam_session_id/callback_url/status/message/token(唯一)/expires_at/confirmed_at/created_at/updated_at`
+- **IAM 主体必须以 `users.iam_sub` 为准**：确认执行（如 `merchant_admin` 绑定组织）使用 `iam_sub`，`iam_sub` 为空时确认失败、**不得**发 IAM 请求（更不得发送本地 `users.id`）
 - 回调时同步更新本地会话状态
 
 **失败处理**:
@@ -287,6 +287,7 @@
 
 **数据模型**:
 - `sites.org_id` 语义变更：网点自身的 IAM 组织 ID（非商户的组织 ID）
+- **ID 域（#2511）**：`sites.id` 是站点主键、`sites.org_id` 是组织 ID，两者不可互换。`instruments.current_site_id` 只能由「操作者 `site_members.site_id`」或「`order.OrgID` → `sites.id` 反查（`resolveSiteIDByOrg`：单站点直取；多站点优先锚点 `sites.org_id == sites.tenant_id`，否则 `created_at` 最早；0 个不写入 + WARN）」得到，**任何路径不得直接写入组织 ID**（写入即触发 `instruments_current_site_id_fkey` 23503 / 验收门查不到站点）
 - `confirmation_sessions` 新增 `iam_session_id`、`callback_url` 字段
 
 ### 通用 IAM 绑定三步骤
@@ -1119,32 +1120,48 @@ due = 340 + 75 + 100 = 515；应退原价 = 340 − 515 = −175 → 补缴 ¥17
 可点击展开查看子网点
 右上角有『创建顶级网点』按钮
 
-### 4.1.2 新建网点
+### 4.1.2 新建网点（2026-11-26 组织模型）
 
 点击『创建顶级网点』
 URL切换到/sites/new
 右侧显示新建网点表单
-填写网点名称、类型（加盟/直营/合作店）、地址、联系电话
-**指定网点管理员**: 表单内嵌用户搜索框 + 「创建新用户」虚线按钮（见 §0.2），单选模式
-- 选中后显示管理员姓名和邮箱，可点击「更换」重新选择
-- 初始角色默认为 `site_admin`
+填写网点名称、**类型（直营店 / 加盟店）**、地址、联系电话
+
+> **类型语义**：合作店暂不提供（无选项、无入口）。存量网点全部按**直营店**处理。
+
+**直营店**（默认）
+- IAM 建 `parent_id = 所属商户 org_id` 的**分支组织**（`kind=branch`），**没有 OWNER**
+- 管理员**可选**：可零成员建店；指定时内嵌用户搜索（§0.2）+「创建新用户」，初始角色 `site_admin`
+- 角色模板由商户 **OWNER** 定义，直营店管理员只能分配、不能定义
+
+**加盟店**
+- 法律上独立：在**命名空间下建独立组织**（`kind=franchise`），**必须同步指定所有人（OWNER）**——不允许无 owner 建店
+- 建店后由商户代建 `org_link(kind=franchise)` 关联当前商户（默认继承角色模板）
+- 所有人选择器：本商户/命名空间内 active 用户，单选，必填
+
 提交前检查网点名是否重复
-**后端动作**:
-1. 调用 IAM `POST /api/v1/namespaces/:id/organizations` 创建下级组织（parent_id = 所属商户的 org_id）
+**后端动作（直营店）**:
+1. 调用 IAM `POST /api/v1/organizations` 创建子组织（`parent_id = 所属商户 org_id`，`kind=branch`；ADMIN 即可创建子组织）
 2. 存储返回的 org_id 到 site 记录（网点自身的 IAM 组织 ID）
-3. 执行 IAM 三步绑定（管理员角色 = site_admin）：
-   a. PUT /organizations/:oid/users/:uid/bind (action=bind, role=ADMIN)
-   b. PUT /organizations/:oid/users/:uid/customer-permissions (raw_bits=true, cus_perm=site_admin 模板值)
-   c. POST /users/:uid/roles (role_ids=[site_admin_template_id]) — 分配角色模板
-4. 本地 `site_members` 表同步创建成员记录
+3. 若指定了管理员：IAM `bind`（role=ADMIN）+ `customer-permissions`（按 site_admin 模板）+ `PUT /organizations/:oid/users/:uid/functional-roles`（集合语义，body `{"roles":["site_admin"]}`）
+4. 本地 `site_members` 表同步创建成员记录（零成员时不写）
+
+**后端动作（加盟店）**:
+1. IAM 建**独立组织**（`parent_id = null`，`kind=franchise`，namespace = 当前命名空间）→ 需 OWNER/命名空间管理员权限
+2. 绑定所选所有人：IAM `bind`（role=OWNER，首次绑定允许）+ `merchant`/`franchise` 模板
+3. 建 `org_link(kind=franchise, from=新建组织, to=当前商户)`（由 beaconiam#509 提供）
+4. 本地 `sites` + `site_members` 同步
+
 提交成功后左侧网点树自动更新并选中新建网点
 
 ### 4.1.3 查看网点详情
 
 点击网点树节点
 URL切换到/sites/:id
-右侧显示网点详情（名称、类型、地址、电话、负责人）
-负责人作为链接可点击跳转至/staff/:id
+右侧显示网点详情（名称、类型、地址、电话、管理员列表）
+- **直营店**：显示「管理员（可多个）」，不显示所有人
+- **加盟店**：显示「所有人（唯一，OWNER）」+ 管理员列表；所有人可链接跳转 `/staff/:id`
+- 网点没有 OWNER 时不得显示「负责人」字样（避免与 OWNER 混淆）
 
 ### 4.1.4 编辑网点
 
@@ -1169,17 +1186,18 @@ URL切换到/sites/:id/edit
 - **规则保护**: 若该用户是当前网点**最后一名管理员**，禁止将其切换为成员或删除
 - IAM 侧同步（升级/降级均需）：
   a. PUT /organizations/:oid/users/:uid/role — 更新 org role（ADMIN↔STAFF）
-  b. POST /users/:uid/roles — 重新分配角色模板（site_admin↔site_member）
+  b. PUT /organizations/:oid/users/:uid/functional-roles — **集合覆盖**（body `{"roles":[...]}`），不是 ADD；非受管码（customer/namespace_admin/自定义）必须保留（#2506）
+- 角色模板定义权：由**该组织 OWNER**（直营店 = 所属商户 OWNER；加盟店 = 自身 OWNER）定义，网点管理员只能分配
 - 本地 `site_members` 表同步更新角色字段
 
 #### 4.1.5.3 增加成员
 
 - 成员列表上方内嵌用户搜索框 + 「创建新用户」虚线按钮（见 §0.2），多选模式
 - 选中用户后显示在已选列表中，可继续搜索添加
-- 点击「确认添加」后，执行 IAM 三步绑定：
+- 点击「确认添加」后，执行 IAM 同步：
   1. PUT /organizations/:oid/users/:uid/bind — 绑定用户到网点，设置 org role（ADMIN|STAFF|WORKER）
-  2. PUT /organizations/:oid/users/:uid/customer-permissions (raw_bits=true) — 按角色模板写个人 cus_perm 位图
-  3. POST /users/:uid/roles — 分配功能角色模板（决定 JWT roles / sys_perm / cus_perm）
+  2. PUT /organizations/:oid/users/:uid/customer-permissions (raw_bits=true) — 按角色模板写个人 cus_perm 位图（直授权限）
+  3. PUT /organizations/:oid/users/:uid/functional-roles — **集合覆盖**写入功能角色集合（替代旧的 ADD 式 `POST /users/:uid/roles`，见 #2506）
 - 角色名映射规则：site_admin→ADMIN, site_member→STAFF, worker→WORKER（兼容旧格式 Manager/Staff）
 - 下级组织绑定仅需邮件通知，**无需用户确认**，即时生效
 - 本地 `site_members` 表同步创建记录
@@ -1214,7 +1232,9 @@ URL切换到/sites/:id/edit
 
 中转网点是受控商户与顾客之间的物流和信息隔离层。受控商户的货物通过中转网点转发，双方信息相互不可见。
 
-**创建**：中转网点由系统管理员在顶层组织下创建，复用标准网点管理界面。在网点表单中选择类型为"中转网点"。
+**创建**：中转网点由系统管理员创建，是**平台直属直营分支**——IAM `parent_id = 命名空间组织`（`kind=branch`，**没有 OWNER**），复用标准网点管理界面。在网点表单中选择类型为"中转网点"。
+
+> ⚠️ 2026-11-26 模型：中转网点**必须有自己的一级组织**（见 #2547）。现状实现只写本地 `sites` 行、成员直绑平台租户组织，属于待修复偏差；成员应绑定到 `sites.org_id` 指向的中转网点组织，角色模板继承命名空间级（系统管理员定义）。
 
 **路由配置**：系统管理员在路由配置界面（PC端）为每个受控商户网点指定对应的中转网点。一个受控网点只能对应一个中转网点，一个中转网点可服务多个受控网点。
 
@@ -1268,26 +1288,45 @@ sequenceDiagram
         Note over Staff, API: 小程序内绑定 (获取真实 openid)
         WX-->>Staff: 打开小程序 Bind 页<br/>scene=bind_xxx
         Staff->>Staff: wx.login() 获取 code
-        Staff->>API: POST /auth/wx-login {code}
+        Staff->>API: GET /auth/wx-accounts?code=...
         API->>WX: jscode2session
         WX-->>API: {openid (真实)}
-        API-->>Staff: {wx_openid: 真实openid}
-        Staff->>API: POST /api/wechat-bind/confirm<br/>{token, wx_openid}
+        API-->>Staff: {openid, accounts, exchange_token}
+        Staff->>API: POST /api/wechat-bind/confirm<br/>{token, exchange_token}<br/>(wx_openid 兼容字段，忽略)
     end
 
     rect rgb(255, 248, 240)
-        Note over API, IAM: 绑定落库（#2016：绑定表为唯一权威源）
-        API->>API: token status → bound
-        API->>IAM: PATCH /api/v1/users/{user_id}<br/>{wx_openid}
-        IAM->>IAM: upsert wx_user_bindings (openid, user_id)
+        Note over API, IAM: 绑定走 auth/wx-bind（#2410 D1；禁止 UpdateUser 直写 wx_openid）
+        API->>IAM: POST /api/v1/auth/wx-bind<br/>{client_id, user_id: iam_sub, exchange_token, code: ""}
+        alt openid 未被其他存活账户占用
+            IAM->>IAM: upsert wx_user_bindings (openid, user_id)
+            API->>API: token status → bound
+            API-->>Staff: 绑定成功
+        else openid 已绑定其他存活账户（needs_merge）
+            IAM-->>API: {needs_merge:true, existing_user_id, target_user_id, openid, merge_ticket}
+            API->>API: token status → needs_merge（不落 bound）
+            API-->>Staff: 409 / 40900 + merge_ticket（不显示绑定成功）
+            Note over Staff,API: Bind 页展示「合并到我的个人账户」确认（#2445）
+            Staff->>API: POST /api/wechat-bind/merge<br/>{token, merge_ticket}
+            API->>IAM: POST /api/v1/auth/wx-merge-confirm<br/>{merge_ticket}
+            IAM->>IAM: X（管理员预建）→ obsolete；组织关系/职能角色 → Y；不迁移 X 密码
+            IAM-->>API: {merged:true, from_user_id, to_user_id, openid}
+            API->>API: 本地 site_members/merchant_members/technician_profiles X→Y<br/>token status → merged
+            API-->>Staff: 合并成功；清理会话并引导重新登录
+        end
     end
 
-    API-->>Staff: 绑定成功
-
-    PC->>API: 轮询到 status=bound
-    API-->>PC: {status: "bound"}
-    PC->>PC: 关闭二维码弹窗<br/>显示「已绑定」
-    PC-->>Admin: 绑定完成
+    PC->>API: 轮询到 status=bound / needs_merge / merged
+    alt status=bound
+        PC->>PC: 关闭二维码弹窗<br/>显示「已绑定」
+        PC-->>Admin: 绑定完成
+    else status=needs_merge
+        PC->>PC: 提示「该微信已绑定其他账户，请在小程序端确认合并」
+        PC-->>Admin: 等待员工确认
+    else status=merged
+        PC->>PC: 提示「该微信已合并到员工个人账户，请员工重新登录并切换身份」
+        PC-->>Admin: 合并完成
+    end
 ```
 
 #### 接口清单
@@ -1297,14 +1336,17 @@ sequenceDiagram
 | `POST` | `/api/users/me/wechat-bind` | PC | 生成绑定 token + 小程序码（需登录态） |
 | `GET` | `/api/users/me/wechat-bind/:token` | PC | PC 轮询绑定状态 |
 | `GET` | `/api/wechat-bind/confirm-page` | 微信 | 旧二维码引导页（已降级：绑定须在小程序完成，不再提供 OAuth 网页确认） |
-| `POST` | `/api/wechat-bind/confirm` | 小程序 | 确认绑定（提交 token + wx_openid，openid 须为 wx.login 换取的实时 openid） |
+| `POST` | `/api/wechat-bind/confirm` | 小程序 | 确认绑定（token + exchange_token；wx_openid 仅兼容字段、忽略）。走 IAM `/api/v1/auth/wx-bind`；`needs_merge` → 409/40900 + `merge_ticket`，不落绑定 |
+| `POST` | `/api/wechat-bind/merge` | 小程序 | **#2445** 扫码冲突合并（token + merge_ticket）：X→obsolete、关系迁移到 Y、本地员工表同步、token → `merged` |
 | `POST` | `/api/users/me/wechat-unbind` | PC | 解绑微信 |
 
 #### token 生命周期
 
 ```
 生成 (POST /users/me/wechat-bind) → pending
-    ├── 扫码确认 (POST /wechat-bind/confirm) → bound → 删除
+    ├── 扫码确认 (POST /wechat-bind/confirm) 成功 → bound → 删除
+    ├── 扫码确认返回 needs_merge → needs_merge（不落绑定；等员工在 Bind 页确认）
+    │      └── 合并成功 (POST /wechat-bind/merge) → merged（PC 轮询提示；再次调用幂等）
     └── 超时 5 分钟 → expired → 定时清理删除
 ```
 
@@ -1314,8 +1356,10 @@ sequenceDiagram
 2. **OAuth 授权**：确认页首次访问无 `code` 参数时，302 重定向到 `https://open.weixin.qq.com/connect/oauth2/authorize`，scope 为 `snsapi_base`（静默授权，无需用户确认即可获取 openid）
 3. **token 一次性**：确认后立即标记 bound 并清除，不可重放
 4. **轮询频率**：PC 端每 2 秒轮询一次，5 分钟超时自动关闭弹窗
-5. **绑定语义（#2016/#2025 一人一记录）**：绑定关系唯一权威源 = `wx_user_bindings`（openid ↔ user_id）；`users.wx_openid`（旧缓存列）已废弃。同一微信号在兼容期内可存在多条历史绑定（存量多户），新流程按一人一记录收敛（不再为同一人新建第二户）
+5. **绑定语义（#2016/#2025 一人一记录）**：绑定关系唯一权威源 = `wx_user_bindings`（openid ↔ user_id）；`users.wx_openid`（旧缓存列）已废弃。同一微信号在兼容期内可存在多条历史绑定（存量多户），新流程按一人一记录收敛（不再为同一人新建第二户）。PC 扫码确认（#2410）只走 IAM `/api/v1/auth/wx-bind`，`exchange_token` 为唯一权威；`IAMClient.UpdateUser` / `UpdateUserWithToken` 对非空 `wx_openid` 在发请求前直接拒绝，空值解绑仍走 IAM 删除绑定行，禁止绕过 `needs_merge`
 6. **解绑（#2020，D4 衔接）**：`POST /api/users/me/wechat-unbind` 必须**删除该用户对应的 `wx_user_bindings` 行**（beaconiam `UpdateUser` 空 `wx_openid` 分支由 no-op 改为 DELETE）；解绑后 `wx-accounts` 不再返回该账户
+7. **扫码冲突合并（#2445）**：`needs_merge` 时 IAM 的 `merge_ticket` 是唯一授权（一次性、5 分钟）。合并方向固定为 **X（绑定二维码目标/管理员预建）→ obsolete，Y（openid 已绑定的员工个人账户）保留**。**不迁移 X 的密码**（防止管理员初始密码静默覆盖员工个人密码）；组织关系/职能角色由 IAM 迁移，本地 `site_members` / `merchant_members` / `technician_profiles` 由 tuneloop 同步（`user.account_merged` 回调兜底）；合并后小程序清理会话，重新登录即可在个人中心看到「切换身份」。
+8. **合并后设置登录凭据（#2446）**：P1 合并响应返回 `needs_credentials` / `suggested_username`。若为 true，Bind 成功页显示「设置登录账号」；员工个人中心在 `/users/me.needs_credentials=true` 时显示同一入口。表单用户名 4–32 位字母/数字/下划线、**不得等于手机号**（否则 `needs_credentials` 仍为 true）；密码 ≥8 位且含大小写/数字。`PUT /users/me` 成功返回 `relogin=true`，清会话重新登录；之后用新用户名/密码登录 PC 后台。
 
 ## 4.2 人员管理
 
@@ -1800,3 +1844,12 @@ checkRule() - 权限位过滤
 - 防循环：若按 R1（含乐币面值），「用乐币→累计消费→升级→返更多乐币」形成复利放大
 
 ---
+
+### 场景：网点管理员申请人员加入（#2448）
+
+1. 网点管理员打开 `/staff`：只见「网点成员管理」「申请加入」，无「创建员工/批量导入/邀请」。
+2. 填写姓名、手机号或邮箱、角色、网点、备注 → `POST /api/sites/:id/members/apply` → `pending_approval`。
+3. 商户管理员收到通知，审批通过 → `pending`（邀请已发）；拒绝 → `rejected`。
+4. 被邀请人接受邀请 → `accepted`，方创建/绑定 IAM 账号；审批前无 IAM 用户、无孤儿。
+5. 网点流转默认 `transfer`；商户管理员可选 `multi_site` 保留原网点；多网点切换后 `/users/me.site_id` 跟随 JWT `oid`（#2449）。
+6. 无邮箱账号重置：行内/批量统一弹框提示由商户管理员处理，不发重置请求；有邮箱仍走邮件重置。

@@ -1,0 +1,4 @@
+# build=1.0.21e7ffae9 commit=21e7ffae9d618679a07c479217273bf7808f0c6c dirty=false
+count=1
+frontend-mobile/src/platform/index.weapp.js:131:    Taro.showModal({
+PROBE PASS: only platform fallback remains

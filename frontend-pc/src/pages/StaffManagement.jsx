@@ -3,13 +3,20 @@ import { Card, Table, Button, Modal, Form, Input, Select, message, Spin, Space, 
 import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, UploadOutlined, SendOutlined, MailOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons'
 import ReactQuill from 'react-quill'
 import PhotoUploader from '../components/PhotoUploader'
+import FormConflictAlert from '../components/FormConflictAlert'
+import { isBusinessCorrectableConflict } from '../utils/formConflict'
 import PasswordSettingFields from '../components/PasswordSettingFields'
 import InitialPasswordModal from '../components/InitialPasswordModal'
 import { resolveCreateFeedback } from '../utils/createFeedback'
+import { resetPasswordSummary } from '../utils/resetPasswordSummary'
+import { buildPersonnelQuery, attributionMissingBadge } from '../utils/personnelQuery'
+import { isCreateIntent } from '../utils/staffCreateIntent'
+import { checkPermission, isSystemLevelRole, SysPermBits } from '../config/menuPermissions'
 import 'react-quill/dist/quill.snow.css'
 import { staffApi, sitesApi, personnelApi, invitesApi } from '../services/api'
 import { resolveErrorMessage } from '../services/errorMessages'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { userFacingErrorMessage } from '../services/apiError';
 
 const { Option } = Select
 
@@ -18,14 +25,18 @@ export default function StaffManagement() {
   const [staffList, setStaffList] = useState([])
   const [loading, setLoading] = useState(false)
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 })
-  const [searchParams, setSearchParams] = useState({ name: '', siteId: null })
+  const [searchParams, setSearchParams] = useState({}) // #2427: 只存规范化后的查询参数（空值已被省略）
   const [siteTree, setSiteTree] = useState([])
   const [viewMode, setViewMode] = useState('list') // 'list' | 'create'
   const [userType, setUserType] = useState('merchant_direct') // #2390: 仅保留商户直属员工
   const [createPhotoFile, setCreatePhotoFile] = useState(null) // #2073: 创建照片文件（头像，创建后上传）
   const [createPhotoUrl, setCreatePhotoUrl] = useState('') // #2073: 本地预览 URL（选择即预览）
   const [createFormKey, setCreateFormKey] = useState(0) // #2074: 创建表单重挂载 key（清空 ReactQuill 等非受控残留）
+  // #2480 v2（D5/D8）：业务可纠正冲突（40900 等）在创建表单内持久提示，不用 3 秒 toast。
+  const [formConflict, setFormConflict] = useState('')
   const [createUserForm] = Form.useForm()
+  // #2427：搜索表单实例——「只看直属员工」开关需要读取当前表单值后即时重查。
+  const [searchForm] = Form.useForm()
   // #2372：密码模式（默认自动生成 + 强制改密，D1）；邀请模式仅「有邮箱且未设密码」时由后端走邮件。
   const [createAutoGenerate, setCreateAutoGenerate] = useState(true)
   const [createForcePasswordChange, setCreateForcePasswordChange] = useState(true)
@@ -34,9 +45,6 @@ export default function StaffManagement() {
   const [lockedSiteId, setLockedSiteId] = useState(null)
 
   const [userRole, setUserRole] = useState('')
-  const [editModalVisible, setEditModalVisible] = useState(false)
-  const [editingUser, setEditingUser] = useState(null)
-  const [editForm] = Form.useForm()
   const [isMerchantAdmin, setIsMerchantAdmin] = useState(false)
   const [invitePending, setInvitePending] = useState(0) // #2114 待审批徽标
   const [selectedRowKeys, setSelectedRowKeys] = useState([])
@@ -86,11 +94,15 @@ export default function StaffManagement() {
   const fetchStaffList = async () => {
     setLoading(true)
     try {
-      const params = {
+      // #2427：查询参数统一经 buildPersonnelQuery 构造——空 siteId/空 name 不入参，
+      // 避免 `site_id=null` 这类非法值进入后端（D2）。
+      const params = buildPersonnelQuery({
+        name: searchParams.name,
+        siteId: searchParams.site_id,
+        direct: searchParams.direct === 'true',
         page: pagination.current,
-        page_size: pagination.pageSize,
-        ...searchParams
-      }
+        pageSize: pagination.pageSize,
+      })
       const result = await personnelApi.list(params)
       if (result.code === 20000) {
         const list = result.data?.list || []
@@ -101,7 +113,7 @@ export default function StaffManagement() {
         })
       }
     } catch (error) {
-      message.error('加载人员列表失败: ' + error.message)
+      message.error(userFacingErrorMessage(error, '加载人员列表失败'))
     } finally {
       setLoading(false)
     }
@@ -134,13 +146,20 @@ export default function StaffManagement() {
     return options
   }
 
-  const handleSearch = (values) => {
-    setSearchParams({
-      name: values.name || '',
-      site_id: values.siteId || null,
-      ...(values.direct ? { direct: 'true' } : {}) // #2067: 只看直属员工
-    })
-    setPagination({ ...pagination, current: 1 })
+  // #2427 D1：直属开关即时生效——onChange 用当前表单值重查并回到第 1 页；
+  // 「搜索」按钮保留（兼容既有操作习惯）。
+  const handleSearch = (values = {}) => {
+    setSearchParams(buildPersonnelQuery({
+      name: values.name,
+      siteId: values.siteId,
+      direct: values.direct === true || values.direct === 'true',
+    }))
+    setPagination(prev => ({ ...prev, current: 1 }))
+  }
+
+  // #2427 D1：Checkbox 变更即提交查询（不依赖用户再点「搜索」）。
+  const handleDirectToggle = (checked) => {
+    handleSearch({ ...searchForm.getFieldsValue(), direct: checked })
   }
 
   const handleTableChange = (newPagination) => {
@@ -169,9 +188,21 @@ export default function StaffManagement() {
     resetCreateForm()
     setInitialPasswords([])
     setPasswordModalOpen(false)
+    setFormConflict('') // #2480 D8：入口/取消/成功后清空冲突提示
   }
 
+  // #2478：消费跨页「创建员工」一次性意图（直属成员管理单击即进创建表单）。
+  // 命中后立即 replace 清掉 state，刷新/前进后退不会重复打开表单；
+  // 返回列表后再从直属成员管理点击会带上新的 state，仍然生效。
+  useEffect(() => {
+    if (!isCreateIntent(location.state)) return
+    resetCreateState()
+    setViewMode('create')
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.state])
+
   const handleCreateUser = async (values) => {
+    setFormConflict('') // #2480 D8：提交开始即清空陈旧冲突提示
     try {
       // #2372：无邮箱时必须给出登录名（后端 #2376 以 username 为唯一必填登录标识）。
       if (!values.username?.trim()) {
@@ -237,10 +268,17 @@ export default function StaffManagement() {
             }
           },
           onCancel: () => {
-            // 修改信息：清空冲突字段并聚焦，不发任何请求。
-            if (values.phone && existing.phone === values.phone) createUserForm.setFieldsValue({ phone: '' })
-            else if (values.email && existing.email === values.email) createUserForm.setFieldsValue({ email: '' })
-            else if (values.username && existing.username === values.username) createUserForm.setFieldsValue({ username: '' })
+            // #2428 G2：按 matched_fields 精确清空；无匹配则清空全部标识字段。
+            const fields = existing.matched_fields || []
+            if (fields.length === 0) {
+              createUserForm.setFieldsValue({ phone: '', email: '', username: '' })
+            } else {
+              const next = {}
+              if (fields.includes('phone')) next.phone = ''
+              if (fields.includes('email')) next.email = ''
+              if (fields.includes('username')) next.username = ''
+              createUserForm.setFieldsValue(next)
+            }
             createUserForm.scrollToField('phone')
             setTimeout(() => document.getElementById('staff-create_phone')?.focus(), 0)
           },
@@ -312,45 +350,21 @@ export default function StaffManagement() {
         }
         setViewMode('list')
         fetchStaffList()
-      } else if (result.code === 40900) {
-        const users = result.data || []
+      } else if (isBusinessCorrectableConflict(result)) {
+        // #2480 v2：业务冲突改为表单内持久提示（D7 共享件），不再用 3 秒 toast。
+        const users = Array.isArray(result.data) ? result.data : []
         const names = users.map(u => `${u.name}(${u.phone})`).join(', ')
-        message.error(`创建员工失败：姓名、手机号或邮箱与以下员工冲突: ${names}`)
+        setFormConflict(
+          names
+            ? `创建员工失败：姓名、手机号或邮箱与以下员工冲突: ${names}`
+            : (result.message || '创建员工失败：该员工信息与已有员工冲突，请修改后重试'),
+        )
       } else {
         // #2290：4091x（IAM 字段冲突）等未显式处理的 code 不得静默
         message.error(resolveErrorMessage(result, '创建员工失败，请稍后重试'))
       }
     } catch (error) {
-      message.error('创建员工失败: ' + error.message)
-    }
-  }
-
-  const handleEditUser = (record) => {
-    setEditingUser(record)
-    editForm.setFieldsValue({
-      name: record.name,
-      phone: record.phone,
-      email: record.email,
-      position: record.position,
-      site_id: record.site_id,
-    })
-    setEditModalVisible(true)
-  }
-
-  const handleSubmitEdit = async () => {
-    try {
-      const values = await editForm.validateFields()
-      const res = await staffApi.updateUser(editingUser.id, values)
-      if (res.code === 20000) {
-        message.success('编辑成功')
-        setEditModalVisible(false)
-        fetchStaffList()
-      } else {
-        message.error(res.message || '编辑失败')
-      }
-    } catch (err) {
-      if (err.errorFields) return
-      message.error('编辑失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(error, '创建员工失败'))
     }
   }
 
@@ -365,7 +379,7 @@ export default function StaffManagement() {
         message.error(res.message || '删除失败')
       }
     } catch (err) {
-      message.error('删除失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '删除失败'))
     }
   }
 
@@ -379,7 +393,7 @@ export default function StaffManagement() {
         message.error(res.message || '激活失败')
       }
     } catch (err) {
-      message.error('激活失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '激活失败'))
     }
   }
 
@@ -392,24 +406,39 @@ export default function StaffManagement() {
     const noEmail = staffList.filter(u => userIds.includes(u.id) && !(u.email || '').trim())
     const withEmail = userIds.filter(id => !noEmail.some(u => u.id === id))
     if (withEmail.length === 0) {
-      Modal.warning({
+      // #2389 Rev.4：无邮箱时引导先补邮箱（跳转编辑页）；不发起 reset-password 请求。
+      const target = noEmail[0]?.id
+      Modal.confirm({
         title: '该账号未配置邮箱',
-        content: '无法通过邮件重置密码。请使用「直接设置密码」功能（对接中）；在此之前可由管理员在成员详情中重置。',
-        okText: '知道了',
+        content: '无法通过邮件重置密码。可先为其补充邮箱后再重置；管理员直接设置密码功能正在对接中。',
+        okText: '去补充邮箱',
+        cancelText: '知道了',
+        onOk: () => { if (target) navigate(`/staff/${target}/edit`) },
       })
       return
     }
     try {
       const res = await staffApi.resetPassword(withEmail)
       if (res.code === 20000) {
-        const skipped = res.data?.skipped_no_email?.length || noEmail.length
-        message.success(skipped > 0 ? `已发送 ${withEmail.length} 封；${skipped} 个账号因未配置邮箱未发送` : `已发送重设密码邮件（${withEmail.length} 个用户）`)
+        // #2527：响应新增 skipped_invisible / skipped_missing / skipped_no_email，
+        // 必须消费（否则归属缺失行被跳过后界面仍是「已发送」= 静默）。
+        const summary = resetPasswordSummary({
+          ...res.data,
+          skipped_no_email: (res.data?.skipped_no_email?.length
+            ? res.data.skipped_no_email
+            : noEmail.map(u => u.id)),
+        })
+        if (summary.level === 'success') {
+          message.success(summary.text)
+        } else {
+          message.warning(summary.text)
+        }
         setSelectedRowKeys([])
       } else {
         message.error(res.message || '重设密码失败')
       }
     } catch (err) {
-      message.error('重设密码失败: ' + (err.message || ''))
+      message.error(userFacingErrorMessage(err, '重设密码失败'))
     }
   }
 
@@ -436,7 +465,7 @@ export default function StaffManagement() {
             throw new Error(result.message || '批量删除失败')
           }
         } catch (error) {
-          message.error('批量删除失败: ' + error.message)
+          message.error(userFacingErrorMessage(error, '批量删除失败'))
         } finally {
           setBatchLoading(false)
         }
@@ -488,7 +517,18 @@ export default function StaffManagement() {
       dataIndex: 'site_name',
       key: 'site_name',
       width: 150,
-      render: (siteName) => siteName || '-'
+      // #2526：归属缺失（users.tenant_id/org_id 为 nil UUID）的存量行在网点名后加标记，
+      // 避免用户点进编辑才发现归属异常。
+      render: (siteName, record) => {
+        const badge = attributionMissingBadge(record)
+        if (!badge) return siteName || '-'
+        return (
+          <span>
+            {siteName || '-'}
+            <Tag color={badge.color} title={badge.title} style={{ marginLeft: 6 }}>{badge.label}</Tag>
+          </span>
+        )
+      }
     },
     {
       title: '角色',
@@ -533,7 +573,7 @@ export default function StaffManagement() {
             type="link" 
             size="small" 
             icon={<EditOutlined />}
-            onClick={() => handleEditUser(record)}
+            onClick={() => navigate(`/staff/${record.id}/edit`, { state: { user: record } })}
           >
             编辑
           </Button>
@@ -590,6 +630,27 @@ export default function StaffManagement() {
   // Hide site column for site-level roles (they only see their own site)
   const businessRole = localStorage.getItem('user_business_role') || ''
   const isSiteLevel = businessRole === 'site_admin' || businessRole === 'site_member'
+
+  // #2447：「前往网点管理」入口仅对可访问 /organization/sites 的角色显示（与路由同一判定）；
+  // 网点管理员只有 user_view(bit15)，点进去会被 ProtectedRoute 拦截 → 不渲染提示与入口。
+  const canManageSites = (() => {
+    try {
+      const userInfo = JSON.parse(localStorage.getItem('user_info') || '{}')
+      if (isSystemLevelRole(userInfo)) return true
+      const sysPerm = parseInt(localStorage.getItem('user_sys_perm') || '0')
+      const cusPerm = parseInt(localStorage.getItem('user_cus_perm') || '0')
+      const mapping = JSON.parse(localStorage.getItem('permission_mapping') || '{}')
+      return checkPermission(
+        { sysPermBits: [SysPermBits.organization_view], cusPermCodes: ['instrument:create', 'instrument:read'], requireAll: true },
+        sysPerm,
+        cusPerm,
+        mapping
+      )
+    } catch {
+      return false
+    }
+  })()
+
   const columns = isSiteLevel
     ? allColumns.filter(col => col.key !== 'site_name')
     : allColumns
@@ -644,6 +705,7 @@ export default function StaffManagement() {
         }
       >
         <Form
+          form={searchForm} /* #2427: 供直属开关 onChange 读取当前筛选值 */
           name="staff-search" /* #2072: 命名空间化字段 id，避免与创建表单同名 id 致浏览器自动填充 */
           layout="inline"
           className="mb-4"
@@ -668,7 +730,10 @@ export default function StaffManagement() {
           {/* #2067: 只看直属员工（商户直属+维修师傅）；仅商户管理员可见 */}
           {isMerchantAdmin && (
             <Form.Item name="direct" valuePropName="checked">
-              <Checkbox>只看直属员工（含维修师傅）</Checkbox>
+              {/* #2427: 勾选/取消立即生效（onChange → handleSearch → 回第 1 页） */}
+              <Checkbox onChange={e => handleDirectToggle(e.target.checked)}>
+                只看直属员工（含维修师傅）
+              </Checkbox>
             </Form.Item>
           )}
           <Form.Item>
@@ -739,13 +804,16 @@ export default function StaffManagement() {
         size="small"
       >
         {/* #2390：网点员工创建统一走「网点管理 → 成员」；本页仅创建商户直属员工 */}
-        <Alert
-          type="info"
-          showIcon
-          className="mb-3"
-          message="网点员工请在「网点管理 → 成员」中创建"
-          action={<Button size="small" type="link" onClick={() => navigate('/organization/sites')}>前往网点管理</Button>}
-        />
+        {/* #2447：网点管理员无网点管理权限，不显示该提示与死链 */}
+        {canManageSites && (
+          <Alert
+            type="info"
+            showIcon
+            className="mb-3"
+            message="网点员工请在「网点管理 → 成员」中创建"
+            action={<Button size="small" type="link" onClick={() => navigate('/organization/sites')}>前往网点管理</Button>}
+          />
+        )}
         <Form
           key={createFormKey}
           name="staff-create" /* #2072: 命名空间化字段 id */
@@ -753,9 +821,15 @@ export default function StaffManagement() {
           layout="vertical"
           onFinish={handleCreateUser}
         >
+          {/* #2480 v2：业务冲突持久提示（D7 共享件；40900 不再走 toast） */}
+          <FormConflictAlert text={formConflict} testId="staff-form-conflict" />
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
-              <Input placeholder="姓名" />
+              <Input
+                placeholder="姓名"
+                onChange={() => { if (formConflict) setFormConflict('') }} // #2480 D8：改输入即清空
+              />
             </Form.Item>
             <Form.Item
               name="username"
@@ -766,10 +840,16 @@ export default function StaffManagement() {
               <Input placeholder="登录名" autoComplete="off" />
             </Form.Item>
             <Form.Item name="email" label="邮箱（选填）">
-              <Input placeholder="留空则用下方密码模式直接创建" />
+              <Input
+                placeholder="留空则用下方密码模式直接创建"
+                onChange={() => { if (formConflict) setFormConflict('') }} // #2480 D8：改输入即清空
+              />
             </Form.Item>
             <Form.Item name="phone" label="手机号" rules={[{ required: true, message: '请输入手机号' }]}>
-              <Input placeholder="手机号" />
+              <Input
+                placeholder="手机号"
+                onChange={() => { if (formConflict) setFormConflict('') }} // #2480 D8：改输入即清空
+              />
             </Form.Item>
           </div>
 
@@ -840,35 +920,6 @@ export default function StaffManagement() {
 
       {/* #2052：原「员工已存在」冲突选择对话框已移除 —— 改为发送邀请通知 */}
 
-      <Modal
-        title="编辑员工"
-        open={editModalVisible}
-        onCancel={() => setEditModalVisible(false)}
-        onOk={handleSubmitEdit}
-        destroyOnClose
-      >
-        <Form form={editForm} layout="vertical">
-          <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
-            <Input placeholder="请输入姓名" />
-          </Form.Item>
-          <Form.Item name="phone" label="手机" rules={[{ required: true, message: '请输入手机号' }]}>
-            <Input placeholder="请输入手机号" />
-          </Form.Item>
-          <Form.Item name="email" label="邮箱">
-            <Input placeholder="请输入邮箱" />
-          </Form.Item>
-          <Form.Item name="position" label="职位">
-            <Input placeholder="请输入职位" />
-          </Form.Item>
-          <Form.Item name="site_id" label="归属网点" rules={[{ required: true, message: '请选择网点' }]}>
-            <Select placeholder="选择网点">
-              {siteOptions.map(o => (
-                <Option key={o.key} value={o.value}>{o.label}</Option>
-              ))}
-            </Select>
-          </Form.Item>
-        </Form>
-      </Modal>
     </div>
   )
 }

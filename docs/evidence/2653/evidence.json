@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "issue": 2653,
+  "build": "1.0.a7f8e84",
+  "commit": "a7f8e84ad5561217c77ae14a4a65772d7deac525",
+  "dirty": false,
+  "plan_sha256": "f1043d31edcfcc8ef011f745fa1cb46cb7b88427fec512f9e28022f133f23252",
+  "environment": "worktree /home/coder/worktrees/tuneloop/wt-2653 (branch issue-2653, base f5ed6300b); Python 3 扫描器 + bash 门禁；零 Go 改动、零 DB、零外部依赖",
+  "tooling_commit": "d926ce02e66642a1f9d268a771bbc809a9de6533",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2653.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2653/R1-clean-gate.txt"
+      ],
+      "assert": "exit 0 且含 WRITE_SITES_ENUM=8 WRITE_SITES_UNREGISTERED=0 WRITE_SITES_STALE=0 WRITE_INLINE_LITERAL=0 ROLE_SITES_ENUM=8 ROLE_SITES_UNREGISTERED=0 ROLE_SITES_STALE=0 ROLE_SITE_SAME_SOURCE=8 ROLE_ASSIGN_WITHOUT_MIRROR=0 DELTA_ONLY_REGISTERED=1 UNRESOLVED_DERIVED=0 ALLOWLIST_ENTRIES=3 ALLOWLIST_UNLINKED=0 INIT_IAM_ROLE_ENTRIES=11 INIT_IAM_ROLE_UNLINKED=0 LITERAL_ROLE_UNACCOUNTED=0 COLUMN_UPDATE_EXCLUDED=4 MAP_ANY_LITERAL=0 UNRESOLVED_TARGET=0 UNRESOLVED_REGISTRY_UNLINKED=0 UNRESOLVED_REGISTRY_STALE=0",
+      "actual": "PASS（21 项 token 全为期望值）：WRITE_SITES_ENUM=8 / WRITE_SITES_UNREGISTERED=0 / WRITE_SITES_STALE=0 / WRITE_INLINE_LITERAL=0 / ROLE_SITES_ENUM=8 / ROLE_SITES_UNREGISTERED=0 / ROLE_SITES_STALE=0 / ROLE_SITE_SAME_SOURCE=8 / ROLE_ASSIGN_WITHOUT_MIRROR=0 / DELTA_ONLY_REGISTERED=1 / UNRESOLVED_DERIVED=0 / ALLOWLIST_ENTRIES=3 / ALLOWLIST_UNLINKED=0 / INIT_IAM_ROLE_ENTRIES=11 / INIT_IAM_ROLE_UNLINKED=0 / LITERAL_ROLE_UNACCOUNTED=0 / COLUMN_UPDATE_EXCLUDED=4 / MAP_ANY_LITERAL=0 / UNRESOLVED_TARGET=0 / UNRESOLVED_REGISTRY_UNLINKED=0 / UNRESOLVED_REGISTRY_STALE=0；EXCLUDED 段含 4 条 reason=non-users column update（merchant_member.go:563, merchant_member.go:911, transit_site_admin.go:393, user_staff.go:1433），模型集合 {SiteMember, MerchantMember}，无 models.User 目标；artifact 首行 provenance dirty=false、commit=a7f8e84ad5561217c77ae14a4a65772d7deac525",
+      "expected": "PASS（21 项 token 全为期望值）",
+      "negative": "既有 token 漂移（ROLE_SITES_ENUM=12 等）、COLUMN_UPDATE_EXCLUDED 为 1 或漂移、清洁树出现 UNRESOLVED_TARGET 大于 0、登记表腐烂（UNLINKED 大于 0）→ FAIL",
+      "negative_result": "红：把期望值退回单行扫描口径 COLUMN_UPDATE_EXCLUDED=1 时，本单实测 r1 FAIL——`ASSERT_FAIL: COLUMN_UPDATE_EXCLUDED=4 expected=1`（EXIT=1）；绿：Rev.3 订正为 4 后 r1 PASS（EXIT=0）。另：ROLE_SITES_ENUM=12（非 users 写点被误计入）→ FAIL；UNRESOLVED_REGISTRY_UNLINKED>0 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2653.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2653/R2-inject-forms.txt"
+      ],
+      "assert": "exit 0 且含 R2_INJECT_injC_EXIT=1 R2_INJECT_injD_EXIT=1 R2_INJECT_injH_EXIT=1 R2_INJECT_injI_EXIT=1 R2_INJECT_injF1_EXIT=1 R2_INJECT_injF2_EXIT=1 R2_INJECT_injF3_EXIT=1 R2_INJECT_injF1_ATTRIBUTION=ROLE_ASSIGN_WITHOUT_MIRROR=1 R2_INJECT_injF2_ATTRIBUTION=ROLE_SITES_UNREGISTERED=1 R2_INJECT_injF3_ATTRIBUTION=UNRESOLVED_TARGET=1 R2_FORMS_COVERED=7 R2_INJECT_RED_ALL=1 EXIT=0",
+      "actual": "PASS（13 项 token 全为期望值）：R2_INJECT_injC_EXIT=1 / R2_INJECT_injD_EXIT=1 / R2_INJECT_injH_EXIT=1 / R2_INJECT_injI_EXIT=1 / R2_INJECT_injF1_EXIT=1 / R2_INJECT_injF2_EXIT=1 / R2_INJECT_injF3_EXIT=1 / R2_INJECT_injF1_ATTRIBUTION=ROLE_ASSIGN_WITHOUT_MIRROR=1 / R2_INJECT_injF2_ATTRIBUTION=ROLE_SITES_UNREGISTERED=1 / R2_INJECT_injF3_ATTRIBUTION=UNRESOLVED_TARGET=1 / R2_FORMS_COVERED=7 / R2_INJECT_RED_ALL=1；七形态（既有 injC/injD/injH/injI + 新增 injF1/injF2/injF3）在副本树注入后 _gate 全部 EXIT=1，且新增三例归因分别为 ROLE_ASSIGN_WITHOUT_MIRROR=1 / ROLE_SITES_UNREGISTERED=1 / UNRESOLVED_TARGET=1；注入未污染工作树（git status --porcelain -- backend/ 为空）",
+      "expected": "PASS（13 项 token 全为期望值）",
+      "negative": "任一注入 EXIT 非 1（形态不可见）、归因 token 不符、R2_FORMS_COVERED 少于 7 → FAIL",
+      "negative_result": "红：任一形态注入后 _gate EXIT=0（形态不可见）即 FAIL；归因 token 与预期不符（如 injF1 靠 WRITE_SITES_UNREGISTERED 而非 ROLE_ASSIGN_WITHOUT_MIRROR）→ FAIL。本单实测绿：7 形态全部 EXIT=1 且归因与计划一致",
+      "pass": true
+    }
+  ]
+}

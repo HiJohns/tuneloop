@@ -12,11 +12,15 @@
 
 Tuneloop 的 `IAMClaims` 结构体中同时有 `Oid` 和 `Gid`。`Gid` 在 IAM JWT 中不存在，应废弃。
 
-### UpdateUserRoleInOrg 参数格式
+### UpdateUserRoleInOrg 参数格式（2026-11-24 已切换为 JSON body，#2461）
 
-- beaconiam #313 计划将端点改为接受 JSON body `{"role": "ADMIN"}`
-- 当前 tuneloop 发送 query param `?role=ADMIN` 作为过渡
-- 等 beaconiam 部署 JSON body 支持后，tuneloop 需切回 JSON body
+- beaconiam `a7e2845` 起，`PUT /api/v1/organizations/{org}/users/{user}/role` 只从 **JSON body** `{"role":"STAFF"}` 绑定角色（Echo `DefaultBinder` 对 PUT **不解析 query**）。
+- tuneloop 客户端已对齐：`UpdateUserRoleInOrg` / `UpdateUserRoleInOrgWithToken` 只发 JSON body，**不再携带 `?role=`**；继续用 query 会稳定收到 400 `role is required`（表现为「本地改了、IAM 没改」的权限漂移）。
+- 失败语义分级（#2461 D2）：
+  - **主角色同步失败 = fail-fast**：`PUT /sites/:id/members/:uid` 返回 502/50000 且**不写本地**；
+  - **模板/附加权限失败 = 可见**：HTTP 200 + 响应 `data.role_errors` 非空（沿用 #2375 契约），本地主角色照常更新；
+  - 换商户管理员 = 补偿式全成败：bind 新 → demote 旧；demote 失败则解绑新管理员并 502；补偿也失败 → 500 + `CRITICAL` 日志（禁止静默）。
+- **部署顺序**：beaconiam 必须先包含 `a7e2845`，再发布 tuneloop；否则角色同步仍会 400。预生产实测（日志出现 `Updated user role with user token` 且 IAM `user_org_relations.role` 变化）由部署侧回执承担。
 
 ## 身份模型：一人一记录 + 顾客角色 + 组织上下文（#2025 / #2026 / #2027 B1）
 
@@ -178,3 +182,65 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 - **前端提示**：`wx-accounts`/多户选择返回 `reactivatable: true`，可用于「重新激活」提示。
 - **tuneloop 本地缓存**：`users` 以 `iam_sub` 关联，恢复登录后自然续用；JWT 由恢复后的 relation 重新签发（授权走 JWT claims，不依赖本地缓存）。
 - 迁移版本：beaconiam `20260924_mark_deleted_reactivation`。
+
+## 授权码组织上下文与 PC 空上下文拒绝（#2454 / beaconiam#500）
+
+- **授权码携带组织上下文**：`authorization_codes.org_id`（beaconiam 迁移 `20261123_authorization_code_org`）。
+  - 单组织登录（或 namespace 过滤后只剩一个组织）签发 code 时直接绑定该组织；
+  - 多组织登录签发的 code `org_id IS NULL`，用户在 IAM 组织选择页选定后由 `POST /api/v1/auth/select-org`（body `{org_id, code}`）把组织写回该 code，并在响应中回传同一 `code`；
+  - 授权端必须用 **select-org 返回的 code** 交换 token（用登录时的旧 code 会换回未绑定上下文的 token）。
+- **legacy code 显式失败**：多组织账号的未绑定组织 code 交换返回 `400 org_not_selected`，不再静默签发空组织（`oid/tid` 为空、`fn_roles` 为空、零权限）USER token；已使用的 code 不得被 select-org 复用（`400 authorization code already used`）。
+- **tuneloop PC 回调拒绝**（Decision Lock D3）：PC 分支（`client_type` 缺失）遇到空上下文 claims → `502` + `50202` + 「登录上下文缺失（未选择组织），请重新登录」，不写 cookie/localStorage；H5/小程序分支（`client_type ∈ {wx,wechat,mobile}`）不受影响（D4）。
+- **PC 前端**：`/callback` 失败分支不落任何 token 并展示后端 message（2s 后重新发起 OAuth，可重选组织）；`40104` → `clearTokens()` + `logout_reason=org_context_missing` → 登出页提示「登录上下文缺失，请重新登录并选择组织」。
+- **部署顺序**（Ops Follow-up）：beaconiam 先发布（授权码绑定组织），tuneloop 后发布；否则 PC 会稳定收到可诊断的 `50202`（不可登录但不再静默弹回）。
+- 相关：#2457（组织名权威源）、#2455（同商户网点名唯一 + 组织名/网点名可辨识）、#2456（PC idle）。
+
+## 账户生命周期：绑定 → 废止 → 顾客回退（#2567）
+
+> Owner + Ken 2026-11-26 裁定。权威口径：`docs/cases/account-select.md`「扫码绑定的合并语义」。
+
+**三态流转（合并场景，C = 被吸收的员工账户 / A = 保留的顾客账户）**：
+
+| 阶段 | C（被吸收） | A（保留） |
+|---|---|---|
+| 合并前 | IAM `active` + 组织 relation（org/职能角色）；本地 `users.status=active`、三宿字段=组织身份 | IAM `active`，仅 `customer` 用途；本地 `users.role=USER`、`tenant_id`/`org_id`=nil UUID |
+| 合并后（IAM 权威） | `status=obsolete`；组织 relation 停用（**不删除** IAM 用户） | 承接 C 的组织 relation（角色沿用 C 的关系角色） |
+| 合并后（本地缓存） | `users.status=obsolete`；`role=USER`、三宿字段=nil UUID；不进成员列表/人员管理 | 承接 `merchant_members`/`site_members`/`technician_profiles`；三宿字段镜像为组织身份 |
+
+**本地缓存收口（D2）**：`users.role` / `tenant_id` / `org_id` 是成员关系的**缓存**，任何改变成员的路径（合并、解绑、移除成员）都调用 `backend/handlers/user_cache.go` 的 `reconcileUserCache(tx, userID)` 重算，禁止各处手写这三列。合并路径已接入（本单）；解绑/移除成员由 #2568 接入。
+
+**可见性（D3）**：成员列表（`GET /api/staff`）与人员管理三视图（`GET /api/admin/personnel`）一律只列 `status IN ('active','pending')`。`obsolete`/`disabled`/`deleted` 不出现；`pending` 保留（PC 列表渲染「待确认」、激活流程依赖）。
+
+**可追溯（D5）**：`audit_logs` 的 `ACCOUNT_MERGE` 行记录 `from_local/from_iam_sub/to_local/to_iam_sub/org_id/source:"qr_bind"`，与本地 `obsolete` 行共同构成「A 吸收了哪个员工账号」的反查链。
+
+**跨库红线（D7）**：C 的待办只做**本地**关闭（`staff_invites`→`rejected`、`confirmation_sessions`→`cancelled`）。IAM 侧 `user_task_queues` 属运维范畴，tuneloop 不得直连 IAM 库（见 `docs/ops/pending-user-orphan-cleanup.md` §5），需要清理由运维在 IAM 侧执行。
+
+**密码步骤（D4）**：合并成功后仅当 A 无登录凭据时提示「设置登录密码 + 确认密码」（复用 #2446 凭据表单）；A 已有密码则直接成功页——不得对已有密码账户重复弹窗。
+
+## IAM 孤儿查询端点（#2470 / beaconiam#502）
+
+- **问题**：`GET /api/v1/users?status=pending` 对非全局管理员**按活跃组织关系过滤**
+  （beaconiam `internal/handler/user_handler.go`：`VisibleOrgIDs > 0` 时
+  `id IN (SELECT user_id FROM user_org_relations WHERE org_id IN … AND is_active)`）。
+  创建流程本地事务回滚留下的孤儿**没有任何关系** → 永远不返回；实测 IAM 有 2 个 pending
+  而接口 `scanned=1`。
+- **上游修复（beaconiam#502）**：新增只读端点，命名空间内全量查询、不套用关系可见性过滤。
+
+| 项 | 契约 |
+|---|---|
+| 路径 | `GET /api/v1/users/orphans` |
+| Query | `min_age_minute`（创建时间早于该分钟数）、`page`、`page_size`（tuneloop 用 100，上限 100 页） |
+| 鉴权 | 用户 token（`Authorization`），命名空间管理员及以上 |
+| 响应 | `{ "users": [...], "total": n, "scanned_pending": n }`（`users` 与 tuneloop `services.User` 同构：`id`/`username`/`name`/`email`/`phone`/`status`/`org_id`/`created_at`） |
+| 语义 | `users` = 满足 `min_age_minute` 的**无活跃关系** pending 候选；`scanned_pending` = 命名空间内全量 pending 数（用于 `scanned` 展示，不得用 `users` 条数推断） |
+
+- **tuneloop 消费与回退（D2，先发 tuneloop 后发 IAM 也安全）**：
+  `services.IAMClient.ListOrphanCandidatesWithToken` 先调上述端点；遇到
+  **404 / 405**（旧 IAM 无该端点）或**响应缺 `users` 字段**（协议错误，区别于「合法空列表」）
+  时回退到既有 `GET /api/v1/users?status=pending`，置 `Unsupported=true`，
+  并 `log.Printf("[IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list")`。
+- **对外标记**：`GET /api/admin/iam-orphans` 响应 `fallback_unsupported`（bool）+
+  `endpoint`（`orphans|pending`）+ `scanned`（新端点取 `scanned_pending`，回退取可见 pending 条数）；
+  PC 面板据 `fallback_unsupported` 显示「当前 IAM 版本不支持全量孤儿扫描（仅显示可见 pending）」。
+- **部署顺序**：tuneloop 先发（带回退）→ beaconiam#502 后发；回退期面板显示能力提示，不静默。
+- 相关：#2369（孤儿面板来源）、#2382（预生产回执被本缺陷阻塞）、#2469（同面板空态/告警 UX）。

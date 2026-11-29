@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "issue": 2423,
+  "build": "1.0.236bcc86c",
+  "commit": "236bcc86cd0b64aec33370db6d7ac29f6e8f02c4",
+  "dirty": false,
+  "environment": "isolated worktree @ 236bcc86c; evidence generated with OUT_DIR outside the repo; Go services tests on backend/.env test DB",
+  "rows": [
+    {
+      "id": "R0",
+      "command": "bash scripts/verify-2423.sh r0-spec",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2423/R0-spec.txt"
+      ],
+      "assert": "exit 0；含 SPEC_OK",
+      "actual": "PASS：spec v2.3 §3、accounting-rules 押金账户与实现三处公式一致（deposit_held − min(held, undisputed)）；两文档均无 collected−held 退款式",
+      "expected": "PASS",
+      "negative": "公式不一致 → exit 1",
+      "negative_result": "任一文档缺公式或仍写 collected−held 即 SPEC_FAIL 并 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2423.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2423/R1-t23.txt"
+      ],
+      "assert": "exit 0；含 PASS",
+      "actual": "PASS：T23 cap=750、p_refund=150、押金退 50000、net cash 35000、守恒 50000/50000",
+      "expected": "PASS",
+      "negative": "数值不符 → exit 1",
+      "negative_result": "任一数值与 spec T23 不符即测试失败",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2423.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2423/R2-fixture2339.txt"
+      ],
+      "assert": "exit 0；含 PASS",
+      "actual": "PASS：#2339 fixture cap=840、p_refund=160、net_cash 4000（旧段模型 666.67/506.67 不采用）",
+      "expected": "PASS",
+      "negative": "旧口径值 → exit 1",
+      "negative_result": "断言段模型旧值即测试失败",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2423.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2423/R3-conservation.txt"
+      ],
+      "assert": "exit 0；含 PASS",
+      "actual": "PASS：固定种子随机组合下全式 net_cash + PointsToCash(p_refund) = cash_paid + PointsToCash(p_used) − R_after_coupon − deductions_total 恒成立",
+      "expected": "PASS",
+      "negative": "守恒违例 → exit 1",
+      "negative_result": "任一组合违例即测试失败",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2423.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2423/R4-bounds.txt"
+      ],
+      "assert": "exit 0；含 PASS",
+      "actual": "PASS：11 个边界/非法输入子例全通过（无押金、押金扣用、券后 0、p_used>cap、负值、非法比例、溢出、守恒不一致）",
+      "expected": "PASS",
+      "negative": "子例失败 → exit 1",
+      "negative_result": "任一子例失败即测试失败",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2423.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2423/R5-build.txt"
+      ],
+      "assert": "exit 0；含 BUILD_OK",
+      "actual": "PASS：BUILD_CMD=go build ./...；BUILD_EXIT=0；BUILD_OK",
+      "expected": "PASS",
+      "negative": "编译失败 → exit 1",
+      "negative_result": "BUILD_EXIT 非 0 时输出 BUILD_FAIL 并 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2423.sh r6-gate",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2423/R6-full-gate.txt"
+      ],
+      "actual": "PASS：BUILD_OK；handlers 全量 `ok tuneloop-backend/handlers 799.223s`、0 FAIL、无 panic（HANDLERS_OK）；refund spec 全 PASS（REFUND_SPEC_OK）；FULL_GATE_OK",
+      "negative_result": "构建失败、handlers 出现 FAIL/panic、refund spec FAIL 或日志截断 → FULL_GATE_FAIL + exit 1",
+      "pass": true,
+      "assert": "exit 0；build/handlers/refund 均 PASS；无 panic",
+      "expected": "PASS",
+      "negative": "截断或 FAIL → FAIL"
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2423.sh r7-body",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2423/R7-body.txt"
+      ],
+      "actual": "PASS：FORMULA_LINES=1 FULL=1 OLD=0；body 含 `− R_after_coupon − deductions_total` 全式，无旧简化式残留（BODY_FULL_FORMULA_OK）",
+      "negative_result": "body 缺全式或残留旧简化式 → BODY_FAIL + exit 1",
+      "pass": true,
+      "assert": "exit 0；body 含全式且无旧式",
+      "expected": "PASS",
+      "negative": "旧式残留 → FAIL"
+    }
+  ]
+}

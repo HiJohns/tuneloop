@@ -1,6 +1,12 @@
 import Taro from '@tarojs/taro'
 // #2214: 集中拦截——dialog 文案统一经 t()（覆盖全部 dialog.* 调用点）
 import { t } from '../i18n'
+import { showDialog as appShowDialog, isDialogHostMounted } from '../components/AppDialog'
+// #2431: 小程序 App 实例没有视图层 → App 层 DialogHost 虽「挂载」但不可见，
+// showDialog 的 Promise 永不 resolve。默认降级原生（含自定义按钮文案）。
+import { shouldUseAppDialog, toNativeModalOptions, fromNativeModalResult } from '../utils/dialogFallback'
+// #2434: 扫码直达页无页面栈 → navigateBack 静默失败，统一走 safeBack 兜底。
+import { decideBackAction } from '../utils/backNav.mjs'
 
 // #2267: weapp 复用原生页面显示钩子
 export const useDidShow = Taro.useDidShow
@@ -119,21 +125,81 @@ export const uploadFile = (url, filePath, options = {}) => {
 
 export const previewImage = (args) => Taro.previewImage(args)
 
+// 未挂载时的唯一原生回退入口（#2415 D2：全仓仅此 1 处 showModal）。
+function showNativeModal(opts) {
+  return new Promise((resolve) => {
+    Taro.showModal({
+      ...opts,
+      success: (res) => resolve(res || {}),
+      fail: () => resolve({}),
+    })
+  })
+}
+
+// #2431：weapp 是否允许走自绘 AppDialog（默认 false → 一律原生）。
+function preferAppDialog() {
+  return shouldUseAppDialog({ isMiniProgram: true, hostMounted: isDialogHostMounted() })
+}
+
+// #2431：showDialog 语义 → 原生 Taro.showModal / showToast（保留自定义按钮文案）。
+function nativeShowDialog(options = {}) {
+  const params = toNativeModalOptions(options)
+  if (!params) {
+    Taro.showToast({
+      title: options.message || '',
+      icon: options.icon || 'none',
+      duration: options.duration || 2000,
+    })
+    return Promise.resolve(undefined)
+  }
+  return showNativeModal(params).then((res) => fromNativeModalResult(res, options))
+}
+
 export const dialog = {
+  // #2415 自绘 / #2431 小程序默认原生：宿主不可见时绝不入队等待。
   alert: (msg, opts = {}) => {
-    Taro.showModal({ title: t(opts.title || '提示'), content: t(msg), showCancel: false })
+    const title = t(opts.title || '提示')
+    const content = t(msg)
+    if (preferAppDialog()) {
+      return appShowDialog({ type: 'alert', title, message: content, onTimeout: () => nativeShowDialog({ type: 'alert', title, message: content }) })
+    }
+    return nativeShowDialog({ type: 'alert', title, message: content })
   },
   confirm: (msg, opts = {}) => {
-    return new Promise((resolve) => {
-      Taro.showModal({
-        title: t(opts.title || '提示'),
-        content: t(msg),
-        success: (res) => resolve(res.confirm),
+    const title = t(opts.title || '提示')
+    const content = t(msg)
+    if (preferAppDialog()) {
+      return appShowDialog({
+        type: 'confirm', title, message: content,
+        onTimeout: () => nativeShowDialog({ type: 'confirm', title, message: content }),
       })
+    }
+    return nativeShowDialog({
+      type: 'confirm',
+      title,
+      message: content,
+      confirmText: opts.confirmText ? t(opts.confirmText) : undefined,
+      cancelText: opts.cancelText ? t(opts.cancelText) : undefined,
     })
   },
   toast: (msg, opts = {}) => {
-    Taro.showToast({ title: t(msg), icon: opts.icon || 'none', duration: opts.duration || 2000 })
+    const title = t(msg)
+    const duration = opts.duration || 2000
+    if (preferAppDialog()) {
+      return appShowDialog({ type: 'toast', message: title, duration, onTimeout: () => nativeShowDialog({ type: 'toast', message: title, duration }) })
+    }
+    Taro.showToast({ title, icon: opts.icon || 'none', duration })
+  },
+  // 供 S2 迁移 editable 场景使用：#2415 D4 / #2431 原生降级
+  showDialog: (options = {}) => {
+    if (preferAppDialog()) return appShowDialog({ ...options, onTimeout: () => nativeShowDialog(options) })
+    return nativeShowDialog({
+      ...options,
+      title: options.title ? t(options.title) : options.title,
+      message: options.message ? t(options.message) : options.message,
+      confirmText: options.confirmText ? t(options.confirmText) : undefined,
+      cancelText: options.cancelText ? t(options.cancelText) : undefined,
+    })
   },
 }
 
@@ -150,6 +216,18 @@ export const navigation = {
   },
   switchTab: (url) => {
     Taro.switchTab({ url })
+  },
+  // #2434：返回兜底——扫码/分享直达页无页面栈时回首页，避免 navigateBack 静默失败。
+  safeBack: (fallbackRoute) => {
+    const pages = Taro.getCurrentPages() || []
+    const currentRoute = pages.length > 0 ? (pages[pages.length - 1].route || '') : ''
+    const previousRoute = pages.length > 1 ? (pages[pages.length - 2].route || '') : ''
+    const action = decideBackAction({ stackDepth: pages.length, previousRoute, currentRoute, fallbackRoute })
+    if (action.type === 'navigateBack') {
+      Taro.navigateBack()
+      return
+    }
+    Taro.switchTab({ url: action.url })
   },
   getCurrentPath: () => {
     const pages = Taro.getCurrentPages()

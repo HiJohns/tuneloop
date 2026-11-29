@@ -1,0 +1,18 @@
+# build=1.0.980ec7a34 commit=980ec7a34eb99e930f5d7f38852c1b322eb1a151 dirty=false
+## 裸英文扫描
+SCAN_OK: 无 TOTAL PAYABLE
+## t() 调用
+1084:            <Text className="text-xs text-zinc-400 font-bold block">{t('应付合计')}</Text>
+1080:            <Text style={{ fontSize: 12, color: '#a1a1aa', fontWeight: '700' }}>{t('应付合计')}</Text>
+## 静态用例（R1+R2 两例）
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/tuneloop-wt/2436-r4/frontend-mobile
+
+ ✓ scripts/page-smoke/no-uppercase-label-2436.test.jsx (2 tests) 157ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  05:07:04
+   Duration  4.58s (transform 228ms, setup 224ms, collect 63ms, tests 157ms, environment 2.29s, prepare 749ms)
+

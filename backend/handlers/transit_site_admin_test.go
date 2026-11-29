@@ -71,6 +71,15 @@ func newTransitMockIAM(t *testing.T, failTemplates bool) *httptest.Server {
 			"token_type":   "Bearer",
 		})
 	})
+	mux.HandleFunc("/api/v1/organizations", func(w http.ResponseWriter, r *http.Request) {
+		// #2552: 建站需解析命名空间主组织（ListOrganizations 的 is_primary 恰好 1 个）。
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"organizations": []map[string]interface{}{
+				{"id": uuid.New().String(), "name": "平台根组织", "is_primary": true},
+			},
+		})
+	})
 	mux.HandleFunc("/api/v1/organizations/", func(w http.ResponseWriter, r *http.Request) {
 		// bind/unbind/role-update all return 200
 		w.Header().Set("Content-Type", "application/json")
@@ -86,6 +95,15 @@ func newTransitMockIAM(t *testing.T, failTemplates bool) *httptest.Server {
 			json.NewEncoder(w).Encode([]map[string]interface{}{
 				{"id": uuid.New().String(), "code": "site_member"},
 				{"id": uuid.New().String(), "code": "site_admin"},
+			})
+			return
+		}
+		// #2547: 创建中转网点会先建一个 IAM 子组织（POST .../organizations），需返回 org_id；
+		// 其它 namespaces 路径（namespace 解析）保持原响应。
+		if strings.HasSuffix(r.URL.Path, "/organizations") {
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"org_id":   uuid.New().String(),
+				"admin_id": uuid.New().String(),
 			})
 			return
 		}
@@ -198,6 +216,10 @@ func TestCreateAdminTransitSiteValidation(t *testing.T) {
 	data := resp["data"].(map[string]interface{})
 	assert.Equal(t, "transit", data["type"])
 	assert.Equal(t, "张三", data["contact_name"], "contact_name 必须持久化（audit Bug4）")
+	// #2547: 中转网点必须有自己的一级组织，不能复用平台租户组织。
+	orgID, _ := data["org_id"].(string)
+	assert.NotEmpty(t, orgID, "transit site must carry its own IAM org id")
+	assert.NotEqual(t, data["tenant_id"], data["org_id"], "org_id must not fall back to the platform tenant")
 }
 
 func TestDeleteTransitSiteRejectsWhenReferenced(t *testing.T) {
@@ -234,6 +256,7 @@ func TestTransitSiteMemberRoleRestriction(t *testing.T) {
 
 	// 合法角色 → 200（#1938：data.directly_added 数组）
 	userID := uuid.New().String()
+	testfixtures.SeedUserFK(t, database.GetDB(), userID, tenantID, site.OrgID) // #2443: site_members.user_id FK
 	code, resp = post1935JSON(t, router, "/api/admin/transit-sites/"+site.ID+"/members", map[string]interface{}{
 		"user_id": userID, "role": "site_member",
 	})
@@ -261,6 +284,7 @@ func TestTransitSiteMemberIAMSync(t *testing.T) {
 
 	// 合法角色 → 200（IAM mock bind 200 后才写本地）
 	userID := uuid.New().String()
+	testfixtures.SeedUserFK(t, db, userID, tenantID, site.OrgID) // #2443: site_members.user_id FK
 	code, resp := post1935JSON(t, router, "/api/admin/transit-sites/"+site.ID+"/members", map[string]interface{}{
 		"user_id": userID, "role": "site_member",
 	})
@@ -292,6 +316,7 @@ func TestTransitSiteMemberIAMSync(t *testing.T) {
 	otherSite := models.Site{ID: uuid.New().String(), TenantID: tenantID, OrgID: tenantID, Name: "普通网点", Type: "store", Status: "active", CreatedAt: time.Now(), UpdatedAt: time.Now()}
 	require.NoError(t, db.Create(&otherSite).Error)
 	otherUser := uuid.New().String()
+	testfixtures.SeedUserFK(t, db, otherUser, tenantID, otherSite.OrgID) // #2443: site_members.user_id FK
 	otherMember := models.SiteMember{ID: uuid.New().String(), SiteID: otherSite.ID, UserID: otherUser, TenantID: tenantID, Role: "site_member"}
 	require.NoError(t, db.Create(&otherMember).Error)
 	code, _ = del1935(t, router, "/api/admin/transit-sites/"+site.ID+"/members/"+otherUser)
@@ -337,8 +362,10 @@ func TestTransitSiteMemberRoleTemplateErrorReported(t *testing.T) {
 		failIAM.Close()
 	})
 
+	userID := uuid.New().String()
+	testfixtures.SeedUserFK(t, database.GetDB(), userID, tenantID, site.OrgID) // #2443: site_members.user_id FK
 	code, resp := post1935JSON(t, router, "/api/admin/transit-sites/"+site.ID+"/members", map[string]interface{}{
-		"user_id": uuid.New().String(), "role": "site_member",
+		"user_id": userID, "role": "site_member",
 	})
 	require.Equal(t, 200, code, "bind 成功时成员仍应创建: %v", resp)
 	// #1938：role_errors 位于 data 内（与网点 AddMember 契约一致）

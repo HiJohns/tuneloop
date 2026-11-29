@@ -1,0 +1,109 @@
+{
+ "schema_version": 1,
+ "issue": 2361,
+ "build": "1.0.543ee08a5",
+ "commit": "543ee08a58a2fc8c06b91d0852344291c89890ed",
+ "dirty": false,
+ "environment": "backend services/database tests on isolated PG (TUNELOOP_TEST_DB=tuneloop_test_verify2361); fix commit 543ee08a5; R7 go test ./... -p 1",
+ "plan_sha256": "e90c47fd1df582735ec0827b874a4d0ac447bed179d4df7b9b3bb25299f09e67",
+ "rows": [
+  {
+   "id": "R1",
+   "command": "bash scripts/verify-2361.sh r1-concurrency",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/2361/R1-concurrency.txt"
+   ],
+   "assert": "exit 0；含 --- PASS",
+   "expected": "PASS",
+   "negative": "双结算 → FAIL",
+   "negative_result": "出现 2 条最终结算或双倍退款 → FAIL",
+   "actual": "PASS：真实 PG 10 并发同订单，仅 1 个 succeeded；其余幂等返回；无重复退款/退点",
+   "pass": true
+  },
+  {
+   "id": "R2",
+   "command": "bash scripts/verify-2361.sh r2-idempotency",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/2361/R2-idempotency.txt"
+   ],
+   "assert": "exit 0；含 --- PASS",
+   "expected": "PASS",
+   "negative": "重复退款 → FAIL",
+   "negative_result": "重复退款 → FAIL",
+   "actual": "PASS：退款成功后中断重试，幂等键命中，仍 1 次退款",
+   "pass": true
+  },
+  {
+   "id": "R3",
+   "command": "bash scripts/verify-2361.sh r3-partial",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/2361/R3-partial.txt"
+   ],
+   "assert": "exit 0；含 --- PASS",
+   "expected": "PASS",
+   "negative": "整单重放 → FAIL",
+   "negative_result": "整单重放 → FAIL",
+   "actual": "PASS：退点渠道失败 → partially_succeeded；现金动作不重放",
+   "pass": true
+  },
+  {
+   "id": "R4",
+   "command": "bash scripts/verify-2361.sh r4-reversal",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/2361/R4-reversal.txt"
+   ],
+   "assert": "exit 0；含 --- PASS",
+   "expected": "PASS",
+   "negative": "覆盖旧版本 → FAIL",
+   "negative_result": "覆盖旧版本 / 旧行仍 succeeded → FAIL",
+   "actual": "PASS：旧行 superseded（金额不变）；新行 calculated + supersedes；唯一约束不冲突",
+   "pass": true
+  },
+  {
+   "id": "R5",
+   "command": "bash scripts/verify-2361.sh r5-netting",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/2361/R5-netting.txt"
+   ],
+   "assert": "exit 0；含 --- PASS",
+   "expected": "PASS",
+   "negative": "合计不等 → FAIL",
+   "negative_result": "净额化后合计不等 → FAIL",
+   "actual": "PASS：渠道不支持净额 → 分笔动作；账务合计 = net_cash",
+   "pass": true
+  },
+  {
+   "id": "R6",
+   "command": "bash scripts/verify-2361.sh r6-schema",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/2361/R6-schema.txt"
+   ],
+   "assert": "exit 0；三处断言齐全",
+   "expected": "PASS",
+   "negative": "缺任一 → FAIL",
+   "negative_result": "迁移/模型/db.go 任一缺失 → FAIL",
+   "actual": "PASS：up/down 可执行且幂等；supersedes 列 + idx_settlement_supersedes；模型字段；db.go 工件；active 索引不含 superseded",
+   "pass": true
+  },
+  {
+   "id": "R7",
+   "command": "bash scripts/verify-2361.sh r7-full-gate",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/2361/R7-full-gate.txt"
+   ],
+   "assert": "exit 0；BUILD_OK + FULL_SUITE_EXIT=0/FAIL_COUNT=0，9/9 包 ok",
+   "expected": "PASS",
+   "negative": "任一 FAIL → FAIL",
+   "negative_result": "任一包 FAIL 或 database 未绿 → FAIL",
+   "actual": "PASS：BUILD_OK；FULL_SUITE_EXIT=0 / FAIL_COUNT=0 / PANIC_COUNT=0；8/8 测试包 ok（17 包 0 FAIL，含 database）",
+   "pass": true
+  }
+ ]
+}

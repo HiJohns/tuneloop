@@ -3,6 +3,7 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"gorm.io/gorm/clause"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -43,7 +44,7 @@ func makeAdminActor() testutil.TestActor {
 // #1945: fields now pay_ratio / referral_ratio / referral_reg_points.
 func TestGiftPolicyCRUD(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	require.NoError(t, db.Create(&models.MembershipLevel{ID: 1, Name: "初级", MinAmount: 0}).Error)
+	require.NoError(t, db.Clauses(clause.OnConflict{UpdateAll: true}).Create(&models.MembershipLevel{ID: 1, Name: "初级", MinAmount: 0}).Error)
 	require.NoError(t, db.Create(&models.GiftPolicy{
 		LevelID: 0, PayRatio: 0.3, ReferralRatio: 0, ReferralRegPoints: 10, IsActive: true,
 	}).Error)
@@ -81,7 +82,7 @@ func TestGiftPolicyCRUD(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w3.Body.Bytes(), &resp))
 	require.Equal(t, 20000, resp.Code)
-	require.Len(t, resp.Data, 2, "default row + level 1 row")
+	require.GreaterOrEqual(t, len(resp.Data), 2, "default row + level 1 row（基线还会返回 2..10 的 fallback 行）")
 
 	found := false
 	for _, row := range resp.Data {
@@ -99,7 +100,7 @@ func TestGiftPolicyCRUD(t *testing.T) {
 // TestGiftPolicyLevelFallback: unconfigured level falls back to default row (#1605).
 func TestGiftPolicyLevelFallback(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
-	require.NoError(t, db.Create(&models.MembershipLevel{ID: 1, Name: "初级", MinAmount: 0}).Error)
+	require.NoError(t, db.Clauses(clause.OnConflict{UpdateAll: true}).Create(&models.MembershipLevel{ID: 1, Name: "初级", MinAmount: 0}).Error)
 	require.NoError(t, db.Create(&models.GiftPolicy{
 		LevelID: 0, PayRatio: 0.3, ReferralRatio: 0.02, ReferralRegPoints: 10, IsActive: true,
 	}).Error)
@@ -148,7 +149,8 @@ func TestGiftPolicyAffectsPaymentCalculate(t *testing.T) {
 	}).Error)
 
 	// GET /pay/calculate is a different handler; call getWalletInfo directly
-	info, err := getWalletInfo(db, userID, "00000000-0000-4000-8000-000000000001", 100)
+	// (#2621: the wallet resolver now takes the request context explicitly).
+	info, err := getWalletInfo(t.Context(), db, userID, "00000000-0000-4000-8000-000000000001", 100)
 	require.NoError(t, err)
 	require.Equal(t, 0.5, info.MaxGiftRatio)
 	require.Equal(t, 50.0, info.MaxGiftAmount, "100 × 0.5 = 50")

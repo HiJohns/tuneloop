@@ -6,6 +6,8 @@ import { formatBeijingDate } from '../utils/date';
 import { adminApi, invitesApi } from '../services/api';
 import PasswordSettingFields from './PasswordSettingFields';
 import InitialPasswordModal from './InitialPasswordModal';
+import FormConflictAlert from './FormConflictAlert';
+import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
 
 const ROLE_NAMES = {
   admin: '网点管理员',
@@ -33,6 +35,8 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
   const [modalVisible, setModalVisible] = useState(false);
+  // #2485（沿用 #2480 D8）：业务可纠正冲突用表单内持久提示，不用 3 秒 toast。
+  const [formConflict, setFormConflict] = useState('');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [adding, setAdding] = useState(false);
   const [availableRoles, setAvailableRoles] = useState([]);
@@ -101,6 +105,10 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
         message.success('角色已更新');
         fetchMembers();
         onRefresh && onRefresh();
+      } else {
+        // #2485 D1：UpdateMemberRole 只导出 40001/40400/50000/20000，
+        // 业务可纠正持久提示分支不可达 → 保持瞬时 toast。
+        message.error(resp.message || '更新角色失败');
       }
     } catch { message.error('更新角色失败') }
   };
@@ -183,6 +191,9 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
             message.success('申请已提交，等待商户管理员审批');
             setModalVisible(false);
             resetForm();
+          } else if (isBusinessCorrectableConflict(resp)) {
+            // #2485：已有待处理申请等冲突改为持久提示。
+            setFormConflict(conflictText(resp, '提交申请失败，请调整后重试'));
           } else {
             message.error(resp.message || '提交申请失败');
           }
@@ -194,9 +205,16 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
   };
 
   const handleSubmit = async () => {
+    setFormConflict(''); // #2485 D8：提交开始即清空
     setAdding(true);
     try {
       if (formMode === 'existing') {
+        // #2428 D3：跨租户账号禁止 direct bind，改为提交加入申请。
+        if (existingUser.same_tenant === false) {
+          promptApply({ identifier: phone.trim() || email.trim() || username.trim(), role: selectedRole });
+          setAdding(false);
+          return;
+        }
         const response = await api.post(`${membersBase}/${siteId}/members`, {
           user_ids: [{ user_id: existingUser.id, role: selectedRole }],
         });
@@ -209,9 +227,11 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
           if (response.data?.role_errors?.length > 0) {
             message.warning('绑定成功，但部分角色权限分配失败。');
           }
-        } else if (response.code === 40311) {
-          promptApply({ identifier: existingUser.phone || existingUser.email, role: selectedRole });
+        } else if (response.code === 40311 || response.code === 40911) {
+          promptApply({ identifier: phone.trim() || email.trim() || username.trim(), role: selectedRole });
         } else {
+          // #2485 D1：POST /sites/:id/members（AddMember）只导出 40001/40911/40400/20000/20100，
+          // 不含 40002/40004/40005/40900 —— 业务可纠正持久提示在此分支不可达，保持 toast。
           message.error(response.message || '绑定失败');
         }
       } else {
@@ -271,7 +291,7 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
           if (data.role_errors?.length > 0) {
             message.warning('用户创建成功，但部分角色权限分配失败。');
           }
-        } else if (response.code === 40311) {
+        } else if (response.code === 40311 || response.code === 40911) {
           // #2114 P2/P3：无权限直接添加非本商户成员 → 提交加入申请
           promptApply({ identifier: phone.trim() || email.trim(), role: selectedRole });
         } else if (response.code === 40902) {
@@ -281,6 +301,7 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
             content: response.message || '该手机号/邮箱已在本平台注册，请让本人登录后自助加入（作为员工加入 / 注册为顾客）。',
           });
         } else {
+          // #2485 D1：AddMember 不导出 40002/40004/40005/40900，持久提示分支不可达。
           message.error(response.message || '添加成员失败');
         }
       }
@@ -367,6 +388,7 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
           onChange={(e) => setSearchKeyword(e.target.value)}
         />
         <Button type="primary" icon={<PlusOutlined />} onClick={() => {
+          setFormConflict('');
           resetForm();
           setModalVisible(true);
         }}>
@@ -377,10 +399,11 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
       <Modal
         title="添加成员"
         open={modalVisible}
-        onCancel={() => { setModalVisible(false); resetForm(); }}
+        onCancel={() => { setFormConflict(''); setModalVisible(false); resetForm(); }}
         footer={null}
         width={520}
       >
+        <FormConflictAlert text={formConflict} testId="site-member-form-conflict" />
         {formMode === 'existing' && existingUser ? (
           <>
             <Alert
@@ -393,7 +416,7 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
               <p><strong>用户名：</strong>{existingUser.username || '-'}</p>
               <p><strong>姓名：</strong>{existingUser.name || '-'}</p>
               <p><strong>邮箱：</strong>{existingUser.email || '-'}</p>
-              <p><strong>手机：</strong>{existingUser.phone || '-'}</p>
+              <p><strong>手机：</strong>{existingUser.phone_masked || '-'}</p>
             </div>
             <Button type="link" onClick={switchToNew} style={{ padding: 0, marginBottom: 16 }}>
               改为新建用户
@@ -484,7 +507,7 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
         open={passwordModalOpen}
         passwords={initialPasswords}
         onClose={() => { setPasswordModalOpen(false); setInitialPasswords([]); }}
-        title="成员初始密码（仅展示一次）"
+        title="已创建 · 初始密码仅显示一次"
       />
 
       <Table

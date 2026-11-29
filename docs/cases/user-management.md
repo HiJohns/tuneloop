@@ -32,7 +32,7 @@ steps:
           - {type: api, method: GET, path: /admin/user-management/:id}
           - {type: api, method: PUT, path: /admin/user-management/:id}
     api: {method: PUT, path: /admin/user-management/:id, params: [membership_level_id, promo_points, status]}
-    rule: "积分编辑按点（保存时 ×100 转分）；证件照 URL 防双前缀（历史数据存完整 URL /uploads/media/... 直接返回）；其他证件 id_photo_other + 类型 id_photo_other_type（readOnly 展示；**缺省时明示「类型未定：由审核员在实名审核时指定」**）；**#2108**：`personnel_type=staff` 时隐藏顾客专属区块（身份证照片/其他证件照片/介绍信/实名核身）；介绍信 `intro_letter_url` 有值时以图片预览展示（学生作为第二证件需上传）"
+    rule: "积分编辑按点（保存时 ×100 转分）；证件照 URL 防双前缀（历史数据存完整 URL /uploads/media/... 直接返回）；其他证件 id_photo_other + 类型 id_photo_other_type（readOnly 展示；**缺省时明示「类型未定：待审核（用户可自报，审核员可修正）」**）；**#2108**：`personnel_type=staff` 时隐藏顾客专属区块（身份证照片/其他证件照片/介绍信/实名核身）；介绍信 `intro_letter_url` 有值时以图片预览展示（学生作为第二证件需上传）"
   - seq: 3
     action: 导出用户 CSV
     frontend:
@@ -153,3 +153,69 @@ steps:
 - 平台管理员创建维修师 → 403/40310；商户管理员创建 → 档案 tenant = 商户 org
 - 非本商户 / 非 active 用户关联维修师 → 400
 - 商户管理员列表可见本商户档案；其他商户不可见（含共享 tenant 场景）
+
+## 人员创建/邀请与重置权限（#2448）
+
+### 角色矩阵
+
+| 角色 | 创建账号 | 邀请未绑定用户 | 加入已有商户成员到网点 | 重置密码 |
+|---|---|---|---|---|
+| 平台管理员 | 平台 staff | 平台级 | — | 平台级 |
+| 商户管理员 | 商户直属/维修师 | 允许（`/staff`） | 任意网点 | 有邮箱邮件重置；无邮箱直设归 #2374 |
+| 网点管理员 | **禁止**（UI 隐藏 + API 403） | **禁止**；只能提交申请 | 本网点（已有商户成员） | 禁止直设；无邮箱提示由商户管理员处理 |
+| 网点成员 | 禁止 | 禁止 | 禁止 | 禁止 |
+
+### 两种流程（只有两种）
+
+- **A. 网点管理员申请 → 商户管理员审批**：网点管理员选择姓名/手机号或邮箱/角色/网点/备注，提交后状态为 `pending_approval`；商户管理员审批后进入 `pending`（已发邀请），被邀请人接受后 `accepted`。
+- **B. 商户管理员直接执行**：商户管理员在 `/staff` 或 `/staff/direct` 创建/邀请，成功后按 #2388 的通道分支反馈。
+
+网点管理员页面只保留「网点成员管理」与「申请加入」，**不得显示「创建员工」「批量导入」「邀请」**；后端 `POST /api/users` 对网点管理员返回 **403**，文案：「仅商户管理员可创建/邀请，请提交申请」。
+
+### 申请状态机与约束
+
+```
+pending_approval → pending（已发邀请） → accepted
+        ├→ rejected
+        ├→ cancelled
+        └→ expired（72h）
+```
+
+- **审批前不得创建 IAM 用户**；外部人员在被批准并接受邀请后才创建账号。
+- 同 `(tenant, site, identifier)` 在 `pending_approval|pending` 只允许一条；禁止自批；跨租户冲突 `40911`。
+- 失败必须显式：不得静默成功，不得留下不可见 IAM 孤儿（复用 #2369 面板与回滚）。
+
+### 转移语义
+
+- **默认 `transfer`**：加入新网点时移出原网点，避免重复占用。
+- 商户管理员可选择 **`multi_site`** 保留原网点；多网点当前站点由 `/users/me.site_id` 按 JWT `oid` 解析（#2449）。
+
+### 移除成员（离职）与删除账号（Owner 2026-11-26 裁定）
+
+| 动作 | 语义 | 谁能做 | 结果 |
+|---|---|---|---|
+| **移除成员（离职）** | IAM `unbind` + 删除本地成员行（`merchant_members`/`site_members`/`technician_profiles`）+ `reconcileUserCache` + 审计 | **商户管理员**（本商户范围内） | `users` 记录保留、`status=active`；账号可继续以**顾客**身份登录与下单；可重新加入 |
+| **删除账号** | IAM 全局 `status=deleted`（账号消失） | **仅命名空间管理员（系统管理员）** | 全局不可登录；商户侧入口已移除（`merchant_admin` 模板移除 `sys_perm` bit19） |
+
+- 事实来源：用户/组织/权限/角色一律以 **IAM** 为准，本地表只是缓存。
+- **在办资产**：离职时其在办维修单（`inspecting/quoted/repairing/return_pending`）`worker_id` **挂空** + 记录原因（`record_type=worker_unassigned`），调度列表显示「待接手」；完整转派手续见 #2568 设计稿。
+- 直属员工/维修师同样必须有「移除成员（离职）」入口（此前只有「前往人员管理」，导致运营只能点「删除员工」→ 误删账号）。
+- 审计：`OFFBOARD_MEMBER`（单）/`OFFBOARD_MEMBERS`（批），含 `org_id`、移除行数、挂空工单数、操作者。
+
+### 无邮箱密码重置
+
+- 有邮箱：行内与批量均发送邮件重置。
+- 无邮箱（#2374 完成前）：行内/批量统一弹框——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；**不得发 reset-password 请求**，不得提示已发送。
+- 批量混合：有邮箱的正常发送；无邮箱列入 `skipped_no_email` 并明示。
+
+### 编辑员工切换归属网点（#2466）
+
+- 「归属网点」以 `site_members` 主行为事实源（`sites.created_at ASC, site_members.created_at ASC` 首行）。
+- 保存 `PUT /users/:id` 且 `site_id` 与主网点不同时：
+  - 用户已隶属目标网点 → 删除旧主行（主网点切换，不产生唯一键冲突）；
+  - 否则迁移旧主行 `site_id` 到目标网点（保留 role/roles）；
+  - 无 `site_members` 行 → 按 `users.role`（缺省 `site_member`）插入目标网点行。
+- 仅在组织（org）变化时重绑 IAM：`unbind(旧 org)` → `bind(新 org, toIAMRole(主行角色))`（`site_admin→ADMIN`、`site_member/merchant_staff→STAFF`）→ 按角色模板设置客户权限 → 按主行 `roles` 集合重建 `functional_roles`。
+- 失败语义（禁止半态）：任一 IAM 步骤失败 → HTTP 502 +「切换网点失败：…」，本地 `users.org_id` 与 `site_members` 均不变；已完成的 IAM 步骤尽力补偿，补偿失败 → HTTP 500 +「请联系管理员人工核对 IAM 组织关系」+ CRITICAL 日志。
+- 审计日志：`user.site_transfer`（`from_site`/`to_site`/`from_org`/`to_org`/`iam_role`）。
+- 目标网点不存在/跨租户/非 active → `400/40001`。

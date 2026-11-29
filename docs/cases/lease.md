@@ -331,6 +331,10 @@ steps:
 
 ## 关键规则
 - 物流费：发货时员工填写（#1541），下单时不显示（#1570）
+- **押金口径（2026-11-20 紧急修订，覆盖 #2406 的「0=未配置」）**：
+  - `instruments.deposit` **非空即权威**，`0` 为**显式零押金**（可创建/编辑为 0）；仅 `NULL` 或历史未配置形态（`deposit=0` 且 `pricing.deposit>0`/缺失）才回落到定价结果；
+  - `instruments.deposit_reduced` 非空即已配置，`0` 为**显式零差额档**（仍需 #1867 资格 + 2 位担保人 + 推荐信）；`NULL` 才是未配置；
+  - 零押金档仍仅由「全额押金=0」触发，不得凭信用免掉全额押金；确认页（pricing-v2）与下单校验（`resolveDepositTier`）必须同源。
 - 结算：**分账户**（租金 / 押金 / 额外费用）分别核算，执行层按净额一次收付 —— 公式见 **L-06 v2**
 - **乐币抵扣（初次付款+续费通用）**：`A0 ≤ floor(券后实际租金 × ratio_num / (100 × ratio_den))`（**券在前、不含押金**；比例取**下单快照** `points_policy_snapshot` 的整数比 `ratio_num/ratio_den`，不溯既往；`pay_ratio` 仅作兼容/展示）；现金 `C0 = 券后租金 − A0`，押金 `De` 单列
 - **退款差额**：按实际标价租金 `R1` 重算 `cap1 = floor(R1 × ratio_snapshot)`；`p_refund = max(0, A0 − cap1)`（超额才退，少用不折现、不补发）；租金现金差额与押金退款分账户核算（详见 **L-06 v2**）
@@ -884,6 +888,8 @@ steps:
 - **乐币比例取下单快照**（`points_policy_snapshot`），政策变更不溯既往；缺快照老单 fallback 最新并标 `legacy_policy`
 - **新单必须足额收款**：`cash_paid = 合同标价租金 − p_used + deposit`；历史少收单标 `legacy_underpaid`，不追溯
 - **净额结清的三条硬约束**：协议授权（押金可扣项须在《租用服务协议》明示）/ 争议不抵扣（申诉挂起）/ 账本分账户（净额只作用于现金动作）
+- **对外毛额 / 执行净额（#2424）**：API `cash_refundable` / `payable_shortfall` 为**毛额**；`net_cash` 为**执行口径**（>0 退款、<0 补缴、=0 直接 completed）；`settlements.cash_refundable` 存**实际退款净额**；`TotalRefund` = 乐币面值 + 现金毛额
+- **优惠券权威（#2424 Rev.6）**：逐笔 `order_payment_records.coupon_discount` 为权威（`orders.coupon_discount` 仅 legacy 按段原价占比兜底）；`R_after_coupon = rentPayable − usedCoupon`，`usedCoupon = Σ Usage[i]/Days[i] × segmentCoupon[i]`，乐币只走 `p_used`
 - **累计花销口径 = 实付现金租金（`rent_cash_due`，不含押金、不含乐币面值）**：防止乐币循环放大（行业惯例：按实付现金计）
 - **不再发放退款返点**（#1945 取消"退款返点给自己"，`refund_ratio`/`refund_rebate` 已移除）
 - 支付快照必须存 `pay_ratio`（修复：PointsPolicySnapshot 此前仅存 scope_type/scope_id，cap_rate 恒为 0）
@@ -1041,7 +1047,7 @@ steps:
    - ~~确认页只展示全额、档位在支付页选~~（#2352 Rev.2 原方案，**#2357 已改判**：支付页选择位于页面最底部，决定过于重要不宜隐藏）。
 2. 点「提交订单」→ **建单**（携带所选档位与担保人，`deposit_credit_path=payscore`）→ 跳转**独立信用评测页**
    （H5：`/credit-assessment?order_id=…`；weapp：`pages-weapp/credit-assessment/index?order_id=…`）。
-   - **所有订单必经**评测：包括选择全额押金的顾客与全额押金为 0 的乐器。
+   - **所有订单进入评测页**（产品流程，含全额押金顾客与全额押金为 0 的乐器）；支付闸门对「乐器本身零押金」（`orders.deposit = 0`）不强制 `approved`（见「评测状态与支付闸门」）。
    - **评测标的金额 = 乐器原价**（固定值，不随押金档位/差额变化）。
    - 该评测页 URL 作为**微信支付分申请提交的页面地址**（S0 #2328 使用）。
 3. 评测完成后进入**支付页**：按订单已定档位直接展示应付金额（**不再二次选择档位**，避免与已提交的担保人/档位不一致）。
@@ -1063,7 +1069,7 @@ steps:
 | **零押金** | **乐器全额押金 = 0**（不提供全额/差额选项） | 0 | **无**（小票不出现押金项） | 0 |
 | **差额支付** | 乐器全额押金 > 0，用户选差额**且已提供 ≥2 位担保人** | `deposit_reduced`（第二档） | **有**（金额=实付差额） | **≥2** |
 
-- 乐器未配置 `deposit_reduced`（或差额 ≥ 全额）→ 不提供差额选项（仅全额/零押金）。
+- 乐器未配置 `deposit_reduced`（或差额 ≥ 全额）→ 不提供差额选项（仅全额/零押金）；`deposit_reduced=0` 属于**已配置的零差额档**，仍要求资格/担保人/推荐信。
 - 下单接口对档位的校验（#2357）：`full` 恒可；`reduced` 必须已配置第二档且 `< 全额`；`zero` **仅当乐器全额押金 = 0**（`40002` 拒绝）。
 - `orders.deposit_tier` ∈ `full` / `reduced` / `zero`；`orders.deposit` = 实付押金（零押金场景为 0，小票据此抑制押金项）。
 - **历史**：旧 `deposit_waived=true` 订单不追溯；旧请求字段仅兼容映射为 reduced（仅旧客户端/历史单，新 UI 不再产生 internal 路径订单）。
@@ -1073,6 +1079,8 @@ steps:
 
 - 评测状态落库 `credit_state` ∈ `pending` / `approved` / `rejected` / `expired`（随订单记录）。
 - `PAYSCORE_ENFORCE=true` 时：**所有 payscore 新单**（含全额档）未 `approved` → 支付被拦截（403 / 业务码 40320）。
+- **三档一致（#2418）**：`full` / `reduced` / `zero` 在 `PAYSCORE_ENFORCE=true` 下**均**要求 `approved`（internal 路径不豁免）。
+  **唯一例外**是「乐器本身零押金」——判据为**订单押金为 0（`orders.deposit = 0`）**，**不是** `deposit_credit_path` 为空（新单一律 `path=payscore`，空路径仅存在于历史单）。
   - **Owner 裁定（2026-11-15）**：全额档**同样**要求评测通过——不存在「改用全额押金即可绕过」的出口；
     被微信判 `rejected` 的用户本单无法支付，需联系客服（`credit_rejected` 文案不得再引导改用全额）。
   - 相应前端：评测页被拒文案、支付页闸门提示均按此口径；`creditFlow.creditGate(rejected).action = 'blocked'`。

@@ -31,6 +31,18 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 - 商户管理员可访问，含「成员权限」和「角色管理」两个 Tab
 - 网点管理员无此权限，通过人员管理页面（`/staff`）分配角色
 
+**角色术语（#2626，唯一口径）**：
+
+| 概念 | 定义 | 存哪 |
+|------|------|------|
+| **组织角色** | `OWNER` / `ADMIN` / `STAFF` / `WORKER` / `member`，决定管理权层级 | IAM `user_org_relations.role` |
+| **功能角色** | `merchant_admin` / `site_admin` / `merchant_staff` / `site_member` / `repair_technician` / `namespace_admin`，决定业务能力（模板码，**可多个**） | IAM `user_org_relations.functional_roles[]`；本地镜像 `users.roles jsonb` |
+| **组织级别** | `namespace` / `merchant`(tenant) / `franchise` / `branch`(site) —— **是组织的属性，不是角色的属性** | IAM `organizations.type` / 派生 |
+
+> **权威来源（#2626 D1/D2）**：IAM `user_org_relations`（`role` + `functional_roles[]`）是唯一权威；本地 `users.role` / `users.roles` 只是**派生镜像**，禁止独立赋值。一人可多角色：`users.roles` 存多值集合，`users.role` 存派生主角色（派生优先级 `merchant_admin > site_admin > repair_technician > merchant_staff > site_member`；`namespace_admin` / `sys_admin` 直接保留）。派生唯一实现 = `backend/services/role_derive.go::DeriveRoles`；`users.role` 仅用于兼容旧读路径（三步走：镜像多值 → 前端改读 → 删列）。
+>
+> 术语说明：「`site_admin`」的准确读法是「**级别 = site 的组织上的 ADMIN 组织角色**」，它是派生标签而非独立词汇；沟通中继续使用这些模板码，但**写库与判据只用**「组织角色 / 功能角色 / 组织级别」三词，禁止新增 `*_admin` / `*_staff` 形态的存储列。
+
 **角色层级结构**（IAM 定义）：
 
 | 角色 | 功能角色代码 | 角色说明 |
@@ -60,7 +72,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 6 | tenant:list | GET /api/merchants |
 | 7 | tenant:create | POST /api/merchants（创建商户） |
 | 10 | organization:view | 网点管理菜单/路由 |
-| 12 | organization:create | 网点批量导入 |
+| 12 | organization:create | 新建网点 / 网点批量导入（商户 OWNER 与 ADMIN 均可；ADMIN 限本商户组织子树，见 §5.4） |
 | 15 | user:view | 人员管理菜单/路由 |
 | 17 | user:create | 人员批量导入 |
 | 27 | permission:create | 权限管理菜单/路由及全部 API |
@@ -137,6 +149,23 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 导出 / 批量导入 | `instrument:read` / `instrument:create` | |
 | 字段「估值」可见 | 管理员 / 商户管理员 | 员工隐藏 |
 | 状态范围可见增量（下架/已出售/丢失） | 管理员 | 员工默认 可用/在租/维护 |
+
+**乐器数据进/出 端点-权限对照（#2586，权威口径：一行一端点）**
+
+| 端点 | 方法 | 所需 cus_perm |
+|------|------|---------------|
+| `/api/instruments`（列表） | GET | `instrument:read` |
+| `/api/instruments/export` | GET | `instrument:read` |
+| `/api/instruments/import` | POST | `instrument:create` |
+| `/api/instruments/import/template` | GET | `instrument:create` |
+| `/api/instruments/batch-import` | POST | `instrument:create` |
+| `/api/instruments/batch-import/template` | GET | `instrument:create` |
+| `/api/instruments/batch-import/preview` | POST | `instrument:create` |
+| `/api/instruments/batch-import/media` | POST | `instrument:create` |
+
+> 守卫统一挂在路由层（`backend/main.go`），handler 内不复制判定（单一 owner）。`cus_perm = 0`（legacy JWT）
+> 沿用既有 pass-through；`system_admin` / `platform_staff` 由 #1964 放行。乐器**只读子端点**
+> （`filter-options` / `check` / `:id/photos/latest` / `:id/media` / `:id/activity-log` / `:id/pricing` 等）的守卫另立 #2587。
 
 ### 3.3 权限域分组
 
@@ -219,6 +248,14 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 > **#2129 角色模板新增**：`merchant_staff`（**商户直属员工**，不挂靠网点）——cus_perm = 网点员工集合 **+ `repair:read`**；用于区分商户直属与网点员工（前端据此对 `site_staff` 隐藏维修服务入口）。
 > **授权范围原则**：维修服务单**关联商户组织**——可见性由组织范围决定（网点员工 oid=网点组织，天然不可见）；`repair:read` 仅作操作谓词。
 
+> **#2462 / #2626 `users.role` 与 `users.roles` 的写入语义（强制）**：两列都是 IAM 的派生镜像（`DeriveRoles` 产出），创建时按用户类型写入并与域表保持一致——
+> - `merchant_direct`（商户直属员工）→ 功能角色 `merchant_staff`（`users.roles` 含该码，`users.role` 为其派生主角色），且 `merchant_members.role = merchant_staff`；
+> - `site_staff`（网点员工）→ 功能角色 `site_member|site_admin`（`users.roles` 含该码），且 `site_members.role` 与之一致；
+> - `repair_technician`（维修师傅）→ 功能角色 `repair_technician`（建 `technician_profiles`，不写 `merchant_members`）。
+>
+> 编辑时角色**未变化**（`role` 提交值等于现值）视为未变更：不写 `users.role` / `users.roles`、不写域表、不触发 IAM 角色同步。
+> 存量脏数据（`merchant_members.role='site_member'` 且无 `site_members` 行）只出**只读清单**（`scripts/report-merchant-direct-role-drift-2462.sh`），回填需 Owner 显式授权（`OWNER_APPROVED_MERCHANT_DIRECT_ROLE=1`），禁止静默改名。
+
 ### 4.3 系统级角色对 cus_perm 门控路由的放行（#1964）
 
 > `RequireCusPerm` / `RequireAnyCusPerm`（`backend/middleware/permissions.go`）在检查
@@ -264,7 +301,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 组织管理 | 人员管理 | /staff | sysPerm: [15] AND cusPerm: [instrument:create, instrument:read] |
 | 组织管理 | 申诉处理 | /appeals | cusPerm: appeal:read |
 | 组织管理 | 与 IAM 同步 | /organization/iam-sync | sysPerm: [10] AND cusPerm: [instrument:create, instrument:read] |
-| 系统管理 | 商户管理 | /merchants | sysPerm: [5] |
+| 系统管理 | 商户管理 | /merchants | sysPerm: [5] **OR** businessRole: merchant_admin（本商户，只读且列表收窄；创建/删除/编辑仍仅平台管理员） |
 | 系统管理 | 操作日志 | /system/audit-logs | sysPerm: [5] |
 | 系统管理 | 权限管理 | /system/permissions | sysPerm: [27] |
 | 系统管理 | 警告管理 | /system/warnings | sysPerm: [5] |
@@ -288,7 +325,48 @@ function getNamespaceAdminMenuKeys() {
 
 > 注：白名单是安全网（补偿 `cus_perm=0` 时的菜单不可见问题），主源仍是 IAM 角色模板 `cus_perm`。
 
+### 5.3 商户管理员的路由级放行（#2546 D13）
+
+商户管理员模板 `sys_perm = 1073740800`（bit 10-29）**不含** tenant bit 5/6/8，因此不能靠 `sys_perm` 进入商户管理。放开方式 = 路由级 `RequireSysPermOrRole(bit, businessRole...)`，**恰好 4 条**：
+
+| 路由 | 中间件 | 数据面 |
+|------|--------|--------|
+| `GET /api/merchants` | `RequireSysPermOrRole(SysPermTenantList, merchant_admin)` | 按 JWT `oid` 收窄到本商户 |
+| `GET /api/merchants/:id` | `RequireSysPermOrRole(SysPermTenantView, merchant_admin)` | 按 `org_id` 收窄 |
+| `GET /api/admin/merchants/:id/members` | `RequireSysPermOrRole(SysPermTenantView, merchant_admin)` | `loadMerchantForAccess` |
+| `POST /api/merchants/:id/transfer-ownership` | `RequireSysPermOrRole(SysPermTenantUpdate, merchant_admin)` | `loadMerchantForAccess` + IAM 转让 |
+
+仍受 `sys_perm` 门控（商户管理员 `40303`，不得放行）：`POST/PUT/DELETE /api/merchants`、`POST/PUT/DELETE /api/admin/merchants/:id/members`、邀请类端点、前端 `/merchants/new`。
+
+> 不把 bit 5/6 授给商户管理员模板：会连带放开 `/system/user-management`、`/platform-staff`、`/system/warnings` 等平台页。
+
 ---
+
+### 5.4 网点创建授权口径（#2602 / beaconiam#515）
+
+> 来源：2026-11-27 预生产实测 —— 商户 ADMIN 建网点被 IAM `403 insufficient permissions` 拒绝，
+> tuneloop 又把该 403 压成 `50000` + 英文原文，前端按 #2497 规则降级成「服务器开小差了」。
+> Owner 裁定：**商户管理员应能建网点**。
+
+**两层门禁必须同时满足**（缺一即 403）：
+
+| 层 | 判据 | 代码 |
+|---|---|---|
+| tuneloop 路由 | `sys_perm` bit **12**（organization:create） | `backend/main.go:533` `RequireSysPerm(SysPermOrganizationCreate)` |
+| IAM 路由 | 角色级 `PermissionAdmin` 及以上 | beaconiam `cmd/api/main.go` `POST /organizations` |
+| IAM handler 范围 | 子组织：`parent` 必须在调用者可见范围（`GetVisibilityScope`）；顶层组织：仅 OWNER 级 | beaconiam `internal/handler/org_handler.go` `authorizeOrgCreate` |
+
+**角色矩阵**：
+
+| 角色 | sys bit 12 | 可建网点的范围 | 顶层组织（新增商户） |
+|---|:---:|---|:---:|
+| 商户 OWNER | ✅（`tenant_admin` 模板位 10–29） | 本商户 org 及其子树 | ✅ |
+| 商户 ADMIN | ✅（同一 `merchant_admin` 模板） | **仅本商户 org 子树**；跨商户/跨命名空间 → 403 | ❌ |
+| 网点管理员 / 网点员工 | ❌ | — | ❌ |
+| 命名空间管理员 | ❌（位 {5,6,7,8,9,15–19}） | 走平台代建（`merchant_id`）流程，不走本接口 | ✅（IAM 侧） |
+
+**错误码**：`40900` 重名（中文含网点名）/ `40300` 权限不足（中文）/ `40301` 商户归属越权 / `40002` 参数 / `5xx` 中文兜底。详表见 `docs/spec/api/api.md` §4.5.1。
+
 
 ## 六、代码位置索引
 

@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "issue": 2386,
-  "build": "staff-members-2386 72b3657",
-  "commit": "72b365780",
+  "build": "1.0.f807e028d",
+  "commit": "f807e028dbea511da4159adda1f008597fd4201f",
   "dirty": false,
-  "environment": "backend handlers tests on PG 127.0.0.1:15433 (strict schema)",
+  "environment": "backend handlers tests on PG 127.0.0.1:15433; fix commit 5929b0912 (Rev.2)",
   "rows": [
     {
       "id": "R1",
-      "command": "bash scripts/verify-2386.sh r1-aggregate > docs/evidence/2386/R1-aggregate.txt 2>&1",
+      "command": "bash scripts/verify-2386.sh r1-aggregate",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2386/R1-aggregate.txt"
@@ -22,7 +22,7 @@
     },
     {
       "id": "R2",
-      "command": "bash scripts/verify-2386.sh r2-scope > docs/evidence/2386/R2-scope.txt 2>&1",
+      "command": "bash scripts/verify-2386.sh r2-scope",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2386/R2-scope.txt"
@@ -36,7 +36,7 @@
     },
     {
       "id": "R3",
-      "command": "bash scripts/verify-2386.sh r3-platform > docs/evidence/2386/R3-platform.txt 2>&1",
+      "command": "bash scripts/verify-2386.sh r3-platform",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2386/R3-platform.txt"
@@ -44,22 +44,78 @@
       "assert": "exit 0；含 --- PASS",
       "actual": "PASS：namespace admin 200 可读；测试路由仅 GET，POST 404/405（无写入口）",
       "expected": "PASS",
-      "negative": "出现写路径 → FAIL",
+      "negative": "写路由 → FAIL",
       "negative_result": "断言失败即 exit 1",
       "pass": true
     },
     {
       "id": "R4",
-      "command": "bash scripts/verify-2386.sh build > docs/evidence/2386/R4-build.txt 2>&1",
+      "command": "bash scripts/verify-2386.sh build",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2386/R4-build.txt"
       ],
       "assert": "exit 0",
-      "actual": "PASS：go build ./... exit 0（输出为空）",
+      "actual": "PASS：cd backend && go build ./... exit 0（产物首行 provenance）",
       "expected": "PASS",
-      "negative": "编译失败 → exit 1",
-      "negative_result": "断言失败即 exit 1",
+      "negative": "失败 → FAIL",
+      "negative_result": "构建失败即 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2386.sh r5-default-scope",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2386/R5-default-scope.txt"
+      ],
+      "assert": "exit 0；含 --- PASS: TestStaffMembersDefaultScope_2386",
+      "actual": "PASS：不传 scope → 仅直属 1 行（默认 direct）",
+      "expected": "PASS",
+      "negative": "返回 2 行 → FAIL",
+      "negative_result": "旧实现实测 FAIL：should have 1 item(s), but has 2",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2386.sh r6-identity-roles",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2386/R6-identity-roles.txt"
+      ],
+      "assert": "exit 0；含 --- PASS: TestStaffMembersIdentityRoles_2386",
+      "actual": "PASS：sm.role=site_member + roles=[site_member,site_admin] 时 identity=admin 与 staff 均命中（jsonb_exists_any）",
+      "expected": "PASS",
+      "negative": "0 行 → FAIL",
+      "negative_result": "旧实现实测 FAIL：identity=admin must match roles[] jsonb",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2386.sh r7-merchant-role",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2386/R7-merchant-role.txt"
+      ],
+      "assert": "exit 0；含 --- PASS: TestStaffMembersMerchantRole_2386",
+      "actual": "PASS：直属用户 merchant_role=site_admin；纯网点用户 merchant_role=null（D2）",
+      "expected": "PASS",
+      "negative": "字段缺失 → FAIL",
+      "negative_result": "缺失或非 null/错值即 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2386.sh r8-direct-isolation",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2386/R8-direct-isolation.txt"
+      ],
+      "assert": "exit 0；含 --- PASS: TestStaffMembersDirectIsolation_2386",
+      "actual": "PASS：A 网点成员 + B 直属 → A direct 0 行；A all 含该用户且 is_direct=false、merchant_role=null",
+      "expected": "PASS",
+      "negative": "误纳 → FAIL",
+      "negative_result": "旧实现实测 FAIL：B-direct user must not appear in A direct",
       "pass": true
     }
   ]

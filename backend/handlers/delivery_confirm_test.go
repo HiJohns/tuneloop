@@ -36,6 +36,7 @@ func setupDeliveryOrder(t *testing.T, pb *string, startDate, endDate *string) (s
 	db := database.GetDB()
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	orgID := uuid.New().String()
 	userID := uuid.New().String()
 
@@ -47,6 +48,7 @@ func setupDeliveryOrder(t *testing.T, pb *string, startDate, endDate *string) (s
 		StockStatus:   "shipped",
 	}
 	require.NoError(t, db.Create(&instrument).Error)
+	testfixtures.SeedUserFK(t, db, userID, tenantID, orgID) // #2443: orders.user_id FK
 
 	order := models.Order{
 		ID:               uuid.New().String(),
@@ -59,6 +61,7 @@ func setupDeliveryOrder(t *testing.T, pb *string, startDate, endDate *string) (s
 		EndDate:          endDate,
 		PricingBreakdown: pb,
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
 	return tenantID, orgID, userID, order.ID
@@ -182,6 +185,7 @@ func TestConfirmDelivery_ThenRenewal_ChainsCorrectly(t *testing.T) {
 	testfixtures.SetupWechatPayMock(t)
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, database.GetDB(), tenantID) // #2443: strict schema tenant FK
 	orgID := uuid.New().String()
 	userID := uuid.New().String()
 
@@ -215,6 +219,7 @@ func TestConfirmDelivery_ThenRenewal_ChainsCorrectly(t *testing.T) {
 		EndDate:          &start,
 		PricingBreakdown: &pb,
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
 	actor := testutil.MakeCustomer(tenantID, userID)

@@ -24,6 +24,7 @@ class App extends Component {
   }
 
   render() {
+    // #2437：App 层无视图层，DialogHost 下沉到 PageShell；App 只返回 children。
     return this.props.children
   }
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
 
@@ -130,13 +131,17 @@ func (h *RegistrationSessionHandler) CreateRegistrationSession(c *gin.Context) {
 		AgreedTerms      bool                   `json:"agreed_terms"`        // #1923: 协议同意（必填）
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
 		return
 	}
 
 	// #1923/#2285: 注册/支付保费前必须勾选相关协议。
 	if !req.AgreedTerms {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请先阅读并同意相关协议"})
+		return
+	}
+	if req.IdPhotoOtherType != "" && !validSecondDocType(req.IdPhotoOtherType) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "id_photo_other_type 需为 student/teacher/work/other"})
 		return
 	}
 	log.Printf("[Consent] registration session: terms agreed (related_agreements)")
@@ -384,7 +389,7 @@ func (h *RegistrationSessionHandler) RebindRegistrationSession(c *gin.Context) {
 		WxCode string `json:"wx_code"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	if req.WxCode == "" {
@@ -446,7 +451,8 @@ func (h *RegistrationSessionHandler) RebindRegistrationSession(c *gin.Context) {
 		return
 	}
 	if err := applySideEffectsAndRecord(db, &record, now); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "重新授权后仍未完成: " + err.Error()})
+		log.Printf("[RegistrationSession] re-apply side effects failed: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "重新授权后仍未完成，请稍后再试"})
 		return
 	}
 

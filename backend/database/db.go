@@ -116,8 +116,11 @@ func addTenantScope(db *gorm.DB) {
 
 	if db.Statement.Schema != nil {
 		if field := db.Statement.Schema.LookUpField("TenantID"); field != nil {
+			// #2643（P4 批 1）：列名以 gorm tag 为唯一来源（field.DBName），
+			// 不再硬编码列名——改名列（tenant_id → tenant_id_deprecated）
+			// 后自动作用域必须继续命中新列，否则过滤静默失效（R5 红例）。
 			db.Statement.AddClause(clause.Where{Exprs: []clause.Expression{
-				clause.Eq{Column: clause.Column{Table: db.Statement.Table, Name: "tenant_id"}, Value: tenantID},
+				clause.Eq{Column: clause.Column{Table: db.Statement.Table, Name: field.DBName}, Value: tenantID},
 			}})
 			observeAutoTenantScope(db.Statement.Table)
 		}
@@ -484,6 +487,48 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261116001, "settlement_calculations", "legacy_marker", "历史数据标记列（#2360）"},
 	{20261116001, "order_payment_allocations", "", "支付分配账本表（#2360）"},
 	{20261116001, "settlement_action_ledger", "", "结算子动作账本表（#2360）"},
+	// #2361（#2268）：冲正/差额版本化，旧行 superseded、新行 supersedes 指向旧行。
+	{20261117001, "settlement_calculations", "supersedes", "结算冲正来源列（#2361）"},
+	// #2456：PC 后台 idle timeout 会话表（仅 PC 入口写入）。
+	{20261123001, "pc_sessions", "", "PC 会话 idle 超时表（#2456）"},
+	// #2626：users.roles = 派生自 IAM 的功能角色多值镜像（users.role 为派生主角色）。
+	{20261128001, "users", "roles", "用户功能角色镜像列（#2626，派生自 IAM）"},
+}
+
+// p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
+// 20261128002 的 ARRAY 逐表一致（来源：docs/ops/tenant-id-p4-inventory.md §4）。
+//
+// bak_2211_* 不在此列：它们只存在于预生产，登记工件会让 dev/prod 在
+// schema_migrations 版本 ≥ 20261128002 后因「表缺失」启动 FATAL（Decision Lock D4）。
+var p4Batch1RenameTables = []string{
+	"brand_configs",
+	"instrument_photo_specs",
+	"inventory_transfers",
+	"maintenance_session_records",
+	"maintenance_sessions",
+	"maintenance_tickets",
+	"maintenance_workers",
+	"ownership_certificates",
+	"site_images",
+}
+
+// p4Batch1Artifacts 由单一表名清单生成 9 条列断言（避免 9 份近似字面量各自漂移）：
+// 表存在但 tenant_id_deprecated 缺失 = 快照/重放漂移 → 启动 FATAL（#1986 教训）。
+func p4Batch1Artifacts() []migrationArtifact {
+	arts := make([]migrationArtifact, 0, len(p4Batch1RenameTables))
+	for _, table := range p4Batch1RenameTables {
+		arts = append(arts, migrationArtifact{
+			Version: 20261128002,
+			Table:   table,
+			Column:  "tenant_id_deprecated",
+			Desc:    "tenant_id P4 批 1 改名（#2643）",
+		})
+	}
+	return arts
+}
+
+func init() {
+	defaultMigrationArtifacts = append(defaultMigrationArtifacts, p4Batch1Artifacts()...)
 }
 
 // verifyArtifacts 纯逻辑（便于单测）：对 version ≥ a.Version 的工件断言存在。
@@ -709,6 +754,8 @@ var modelsToValidate = []interface{}{
 
 	&models.OrderPaymentAllocation{}, // #2360: 支付分配账本
 	&models.SettlementActionLedger{}, // #2360: 结算子动作账本
+
+	&models.PCSession{}, // #2456: PC 后台 idle timeout 会话（20261123001 migration）
 }
 
 // ModelsToValidateForTest 暴露启动校验清单（测试用，#2360 R4）。
@@ -861,19 +908,4 @@ func GetDB() *gorm.DB {
 		panic("database not initialized, call InitDB first")
 	}
 	return dbInstance
-}
-
-func WithTenantScope(db *gorm.DB, tenantID string) *gorm.DB {
-	if tenantID == "" {
-		return db
-	}
-	return db.Where("tenant_id = ?", tenantID)
-}
-
-func WithTenantContext(db *gorm.DB, ctx context.Context) *gorm.DB {
-	tenantID := GetTenantIDFromContext(ctx)
-	if tenantID == "" {
-		return db
-	}
-	return db.Where("tenant_id = ?", tenantID)
 }

@@ -43,6 +43,7 @@ func refundFlowRouter(actor testutil.TestActor) *gin.Engine {
 // refundFlowSeed creates a returning order + user + instrument for L-04 tests.
 func refundFlowSeed(t *testing.T, tenantID, orgID, userID string) (string, string) {
 	db := testfixtures.SetupTestDB(t)
+	testfixtures.SeedSiteFK(t, db, orgID, tenantID) // #2443: instruments.current_site_id FK
 	require.NoError(t, db.Create(&models.User{
 		ID: userID, IAMSub: userID, TenantID: tenantID, OrgID: orgID,
 		Username: "refunduser", Status: "active",
@@ -61,6 +62,7 @@ func refundFlowSeed(t *testing.T, tenantID, orgID, userID string) (string, strin
 		Deposit: models.FromYuan(500), CashPaid: models.FromYuan(3000), // #1806: #1726 迁移时 3000 误写成 30（丢两位）
 		PricingBreakdown: strPtr(`{"base_daily_rent":10000,"rent_days":30,"tiers":[{"days_max":30,"discount_percent":0,"daily_rate":10000}],"tier_segments":[{"tier":1,"days":30,"rate":10000,"discount":1,"subtotal":300000}],"total_amount":300000}`),
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 	// #1806: #1724 computeDamageRefund 改从 paid payment records 读 paidTotal；
 	// seed 需配套创建 rent paid record，否则 paidTotal=0 → refund<damage → 走补缴分支。

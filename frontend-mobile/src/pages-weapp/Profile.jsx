@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Image, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, getToken, notificationApi, resolveLogin , resolveErrorMessage } from '../services/api'
+import { identityBadgeText, roleBadgeTextFromRoles, isStaffBadgeVisible } from '../utils/identity'
 import { env, storage, session, eventBus, wxLogin, dialog } from '../platform'
 import { parseJWT } from '../platform/init'
 import BottomNav from '../components-weapp/BottomNav'
@@ -215,12 +216,9 @@ export default function Profile() {
   // isStaff 统一判定（#1639 / #1700）：对齐后端 GetBusinessRole——role == 'USER'
   // （含 oid/tid 非空的顾客）→ 顾客；仅非 USER 角色才视为员工
   const isStaff = !!claims.role && claims.role !== 'USER'
-  // #2117: 头部身份徽标角色标签——显示**全部**适用标签（与账户选择页口径一致：员工 · 维修师傅）
-  const roleBadges = isStaff
-    ? [['site_admin', '管理员'], ['site_member', '员工'], ['repair_technician', '维修师傅']]
-        .filter(([code]) => myRoles.includes(code)).map(([, label]) => label)
-    : ['顾客']
-  const roleBadgeText = roleBadges.length > 0 ? roleBadges.join(' · ') : '员工'
+  // #2117/#2502: 头部身份徽标角色标签——显示**全部**适用标签（与账户选择页口径一致：员工 · 维修师傅）。
+  // 统一由 utils/identity.js 收口，页面不再自拼口径。
+  const roleBadgeText = roleBadgeTextFromRoles(myRoles, isStaff)
   // #2089：金刚区角色判定（纯维修师 / 员工兼师傅）
   const isTech = myRoles.includes('repair_technician')
   const hasSiteRole = myRoles.some(r => ['site_admin', 'site_member'].includes(r))
@@ -293,18 +291,21 @@ export default function Profile() {
     return () => { cancelled = true }
   }, [isGuest, baseUrl])
 
+  // #2412：金刚区角标必须随订单状态变化刷新。tab 页 switchTab 回来不会重新 mount，
+  // 旧实现只在 mount 拉一次 counts → 订单被取消后角标仍显示 1，点进去列表却是空的。
+  const fetchOrderCounts = useCallback(async () => {
+    try {
+      const resp = await apiFetch(`${baseUrl}/user/orders/counts`)
+      const result = await resp.json()
+      if (result.code === 20000) {
+        setOrderCounts(result.data || {})
+      }
+    } catch {}
+  }, [baseUrl])
+
   useEffect(() => {
-    const fetchCounts = async () => {
-      try {
-        const resp = await apiFetch(`${baseUrl}/user/orders/counts`)
-        const result = await resp.json()
-        if (result.code === 20000) {
-          setOrderCounts(result.data || {})
-        }
-      } catch {}
-    }
-    if (!isStaff) fetchCounts()
-  }, [baseUrl, isStaff])
+    if (!isStaff) fetchOrderCounts()
+  }, [fetchOrderCounts, isStaff])
 
   // #1937: 中转网点成员 → 个人中心展示「中转工作台」入口（/site-members/me 返回 site_type）
   // #2095: tab 页 switchTab 回前台不重新 mount → useDidShow 重取（roles/待报价角标同步）
@@ -334,6 +335,7 @@ export default function Profile() {
   }, [baseUrl, isStaff])
   useDidShow(() => {
     if (isStaff) refreshStaffData()
+    else fetchOrderCounts() // #2412：回前台/切回 tab 时刷新金刚区角标
     fetchPendingInvites()
   })
 
@@ -418,8 +420,8 @@ export default function Profile() {
                     color: isStaff ? '#1e3a8a' : '#71717a',
                     backgroundColor: isStaff ? '#e0e7ff' : '#f4f4f5',
                   }}>
-                    {isStaff
-                      ? [[user?.site_name || user?.tenant_name], roleBadgeText].flat().filter(Boolean).join(' · ')
+                    {isStaffBadgeVisible(claims.role)
+                      ? identityBadgeText({ tenantName: user?.tenant_name, siteName: user?.site_name, roles: myRoles, isStaff })
                       : roleBadgeText}
                   </Text>
                 )}
@@ -609,6 +611,16 @@ export default function Profile() {
               <View style={{ display: 'flex', alignItems: 'center' }}>
                 <Text style={{ fontSize: 18, marginRight: 8 }}>✏️</Text>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: '#27272a' }}>个人资料</Text>
+              </View>
+              <Text style={{ fontSize: 14, color: '#d4d4d8' }}>❯</Text>
+            </View>
+          )}
+          {/* 3.1 设置登录账号（#2446：合并后需 PC 登录的员工） */}
+          {!isGuest && user?.needs_credentials && (
+            <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 14, paddingBottom: 14, borderBottom: '1px solid #f4f4f5' }} onClick={() => nav('/pages-weapp/credentials/index')}>
+              <View style={{ display: 'flex', alignItems: 'center' }}>
+                <Text style={{ fontSize: 18, marginRight: 8 }}>🔐</Text>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: '#27272a' }}>设置登录账号</Text>
               </View>
               <Text style={{ fontSize: 14, color: '#d4d4d8' }}>❯</Text>
             </View>

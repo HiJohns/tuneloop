@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
@@ -116,7 +117,7 @@ func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 
 	var req setUserPermReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": "invalid request: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -165,7 +166,7 @@ func (h *PermissionManageHandler) SetUserRole(c *gin.Context) {
 
 	var req setUserRoleReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": "invalid request: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": bindmsg.Message(err)})
 		return
 	}
 	log.Printf("[SetUserRole] request body: role_code=%s", req.RoleCode)
@@ -237,19 +238,10 @@ func parsePQArray(s string) []string {
 	return parts
 }
 
+// toIAMRole maps a tuneloop role/role-template code to the IAM organization
+// relation role. Thin wrapper over services.ToIAMRole so the mapping lives in one
+// place (#2540 D1). Callers writing to IAM must normalize the result (see
+// services.NormalizeIAMRelationRole); this function returns unknown codes as-is.
 func toIAMRole(tuneloopCode string) string {
-	switch tuneloopCode {
-	case "merchant_admin":
-		return "OWNER"
-	case "site_admin":
-		return "ADMIN"
-	case "site_member":
-		return "STAFF"
-	case "repair_technician":
-		return "repair_technician"
-	case "merchant_staff":
-		return "STAFF" // #2129：商户直属员工 → 商户组织 STAFF 关系
-	default:
-		return tuneloopCode
-	}
+	return services.ToIAMRole(tuneloopCode)
 }

@@ -1,4 +1,4 @@
-PROVENANCE build=s4-credit-assessment 6332b83 commit=6332b83315512f88f7e806e91c37d447e5f68e4f dirty=false
+PROVENANCE build=s4-credit-assessment e51875517 commit=e51875517a6eb24b8b3ef1ab5021c26123830599 dirty=false
 
 > frontend-mobile@1.0.0 build:weapp
 > taro build --type weapp
@@ -18,8 +18,8 @@ Tips:
  run
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ setup (8%) compilation 
- JsonpChunkLoadingPlugin
+● Webpack █████████████████████████ setup (9%) compilation 
+ mini-css-extract-plugin
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[G
 ● Webpack █████████████████████████ building (10%) 0/116 entries 100/116 depen
@@ -32,207 +32,224 @@ dencies 0/100 modules 1 active
  babel-loader › src/app.config.ts
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (10%) 0/116 entries 110/117 depen
-dencies 1/110 modules 83 active 
+● Webpack █████████████████████████ building (10%) 0/116 entries 100/116 depen
+dencies 0/100 modules 32 active 
+ babel-loader › src/pages-weapp/payment/index.config.ts
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (10%) 0/116 entries 100/116 depen
+dencies 0/100 modules 60 active 
+ babel-loader › src/pages-weapp/staff-orders/index.config.ts
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (10%) 0/116 entries 106/117 depen
+dencies 1/106 modules 83 active 
  babel-loader › src/pages-weapp/payment-complete/index.config.ts
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (27%) 37/116 entries 116/132 depe
-ndencies 37/116 modules 79 active 
+● Webpack █████████████████████████ building (28%) 40/116 entries 116/119 depe
+ndencies 40/116 modules 76 active 
  babel-loader › src/pages-weapp/about/index.tsx
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (30%) 43/116 entries 145/204 depe
-ndencies 43/145 modules 73 active 
+● Webpack █████████████████████████ building (30%) 43/116 entries 116/204 depe
+ndencies 43/116 modules 73 active 
  babel-loader › src/pages-weapp/about/index.tsx
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 219/305 depe
-ndencies 56/187 modules 82 active 
- taro-loader › src/pages-weapp/return-settlement/index.tsx
+● Webpack █████████████████████████ building (36%) 56/116 entries 246/315 depe
+ndencies 56/180 modules 86 active 
+ taro-loader › src/pages-weapp/staff-receive-confirm/index.tsx
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (36%) 56/116 entries 354/405 depe
+ndencies 56/201 modules 117 active 
+ taro-loader › src/pages-weapp/about/index.tsx
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
 ● Webpack █████████████████████████ building (36%)  
- ...s
+ import loader ./node_modules/postcss-loader/dist/cjs.js
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 297/345 depe
-ndencies 56/204 modules 115 active 
- ...neloop/frontend-mobile/node_modules/@babel/runtime/helpers/esm/objectSprea
-d2.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 366/409 depe
-ndencies 56/206 modules 150 active 
- ...ome/coder/tuneloop/frontend-mobile/node_modules/@tarojs/react/dist/react.e
-sm.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 492/656 depe
-ndencies 59/252 modules 148 active 
- ...ome/coder/tuneloop/frontend-mobile/node_modules/@tarojs/react/dist/react.e
-sm.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 613/703 depe
-ndencies 60/271 modules 148 active 
- babel-loader › src/pages-weapp/order-detail/OrderDetail.jsx
+● Webpack █████████████████████████ building (36%) 56/116 entries 354/406 depe
+ndencies 56/201 modules 138 active 
+ babel-loader › src/platform/polyfill.js
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 678/703 depe
-ndencies 60/319 modules 194 active 
- ...end-mobile/node_modules/@babel/runtime/helpers/esm/createForOfIteratorHelp
-er.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 680/703 depe
-ndencies 60/321 modules 223 active 
- ...../home/coder/tuneloop/frontend-mobile/node_modules/@tarojs/runtime/dist/e
-nv.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 700/735 depe
-ndencies 60/326 modules 224 active 
- ...ome/coder/tuneloop/frontend-mobile/node_modules/@tarojs/runtime/dist/curre
-nt.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 709/800 depe
-ndencies 60/329 modules 224 active 
- ...ome/coder/tuneloop/frontend-mobile/node_modules/@tarojs/runtime/dist/curre
-nt.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (36%) 56/116 entries 787/1100 dep
-endencies 68/331 modules 216 active 
- ...ome/coder/tuneloop/frontend-mobile/node_modules/@tarojs/runtime/dist/curre
-nt.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1059/1355 de
-pendencies 81/332 modules 203 active 
- ...../home/coder/tuneloop/frontend-mobile/node_modules/@tarojs/runtime/dist/e
-nv.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1259/1355 de
-pendencies 83/345 modules 202 active 
- ...ome/coder/tuneloop/frontend-mobile/node_modules/@tarojs/runtime/dist/hydra
-te.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1350/1355 de
-pendencies 96/357 modules 256 active 
- ..../home/coder/tuneloop/frontend-mobile/node_modules/@tarojs/shared/dist/ind
-ex.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1351/1400 de
-pendencies 98/358 modules 259 active 
- json|/tmp/fix-2333/frontend-mobile/src/i18n/locales/zh-CN.json
+● Webpack █████████████████████████ building (36%) 56/116 entries 363/409 depe
+ndencies 56/203 modules 147 active 
+ babel-loader › src/pages-weapp/login/Login.jsx
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1400/1540 de
-pendencies 113/358 modules 244 active 
- json|/tmp/fix-2333/frontend-mobile/src/i18n/locales/zh-CN.json
+● Webpack █████████████████████████ building (36%) 56/116 entries 377/409 depe
+ndencies 56/217 modules 148 active 
+ babel-loader › src/pages/ContentPage.jsx
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1508/1600 de
-pendencies 118/368 modules 239 active 
- json|/tmp/fix-2333/frontend-mobile/src/i18n/locales/zh-CN.json
+● Webpack █████████████████████████ building (36%) 56/116 entries 377/600 depe
+ndencies 57/217 modules 160 active 
+ babel-loader › src/pages-weapp/profile/edit/EditProfile.jsx
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1637/1700 de
-pendencies 181/378 modules 197 active 
- ...end-mobile/node_modules/react-reconciler/cjs/react-reconciler.production.m
-in.js
+● Webpack █████████████████████████ building (36%) 56/116 entries 744/842 depe
+ndencies 59/285 modules 159 active 
+ css-loader › postcss-loader › src/app.css
 
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1695/1733 de
-pendencies 215/380 modules 164 active 
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (36%) 56/116 entries 785/842 depe
+ndencies 60/291 modules 193 active 
+ babel-loader › src/utils/money.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (36%) 56/116 entries 792/842 depe
+ndencies 60/298 modules 201 active 
+ babel-loader › src/components/AgreementCheckbox.jsx
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (36%) 56/116 entries 811/842 depe
+ndencies 60/317 modules 208 active 
+ babel-loader › src/platform/navigation.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (36%) 56/116 entries 820/842 depe
+ndencies 60/326 modules 227 active 
+ babel-loader › src/components/StaffIdPhotoViewer.jsx
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (36%) 56/116 entries 823/842 depe
+ndencies 61/329 modules 235 active 
+ babel-loader › node_modules/@tarojs/runtime/dist/perf.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (36%) 56/116 entries 886/1200 dep
+endencies 67/332 modules 232 active 
+ babel-loader › node_modules/@tarojs/runtime/dist/dom-external/index.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1157/1418 de
+pendencies 86/335 modules 213 active 
+ babel-loader › node_modules/@tarojs/runtime/dist/dom-external/index.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1357/1418 de
+pendencies 110/350 modules 190 active 
+ babel-loader › node_modules/@tarojs/runtime/dist/bom/document.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1408/1447 de
+pendencies 126/360 modules 233 active 
+ babel-loader › src/components/OrderTimeline.jsx
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1434/1500 de
+pendencies 128/362 modules 232 active 
+ babel-loader › node_modules/@tarojs/api/dist/index.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1548/1600 de
+pendencies 144/369 modules 216 active 
+ babel-loader › node_modules/@tarojs/api/dist/index.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1591/1615 de
+pendencies 161/373 modules 209 active 
+ babel-loader › node_modules/@tarojs/runtime/dist/dom/event-target.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1647/1688 de
+pendencies 181/383 modules 199 active 
+ ...s
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1665/1692 de
+pendencies 183/384 modules 201 active 
+ node_modules/qrcode/lib/core/qrcode.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1680/1750 de
+pendencies 226/395 modules 159 active 
+ babel-loader › node_modules/@tarojs/shared/dist/components.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1739/1752 de
+pendencies 245/398 modules 151 active 
  ...uneloop/frontend-mobile/node_modules/@babel/runtime/helpers/esm/superPropG
 et.js
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1723/1736 de
-pendencies 220/389 modules 161 active 
- ..../../home/coder/tuneloop/frontend-mobile/node_modules/qrcode/lib/can-promi
-se.js
+● Webpack █████████████████████████ building (37%) 57/116 entries 1749/1759 de
+pendencies 247/406 modules 152 active 
+ ...der/tuneloop/frontend-mobile/node_modules/@babel/runtime/helpers/esm/toArr
+ay.js
 
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1764/1783 de
-pendencies 224/408 modules 180 active 
- ...cript/esm|/home/coder/tuneloop/frontend-mobile/node_modules/tslib/tslib.es
-6.mjs
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1785/1824 de
-pendencies 231/414 modules 183 active 
- ...-mobile/node_modules/@babel/runtime/helpers/esm/objectWithoutPropertiesLoo
-se.js
-
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1823/1828 de
-pendencies 260/428 modules 155 active 
- ..../home/coder/tuneloop/frontend-mobile/node_modules/qrcode/lib/renderer/uti
+● Webpack █████████████████████████ building (37%) 57/116 entries 1754/1800 de
+pendencies 250/409 modules 156 active 
+ ...bel-loader › node_modules/@tarojs/runtime/dist/dom-external/inner-html/uti
 ls.js
 
-Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
-  npx update-browserslist-db@latest
-  Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1834/1836 de
-pendencies 300/429 modules 129 active 
- ...neloop/frontend-mobile/node_modules/@babel/runtime/helpers/esm/superPropBa
-se.js
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1806/1829 de
+pendencies 258/424 modules 154 active 
+ node_modules/qrcode/lib/core/utils.js
+
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1841/1854 de
+pendencies 294/430 modules 136 active 
+ babel-loader › node_modules/@tarojs/api/dist/interceptor/chain.js
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 57/116 entries 1845/1866 de
-pendencies 316/430 modules 114 active 
- ...der/tuneloop/frontend-mobile/node_modules/@tarojs/api/dist/interceptor/cha
-in.js
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1867/1872 de
+pendencies 320/438 modules 114 active 
+ node_modules/qrcode/lib/core/numeric-data.js
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (37%) 58/116 entries 1856/1867 de
-pendencies 376/430 modules 54 active 
- ...der/tuneloop/frontend-mobile/node_modules/@tarojs/api/dist/interceptor/cha
-in.js
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (37%) 57/116 entries 1875/1880 de
+pendencies 328/439 modules 111 active 
+ node_modules/scheduler/index.js
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (64%) 114/116 entries 1879/1882 d
-ependencies 422/438 modules 16 active 
- .../home/coder/tuneloop/frontend-mobile/node_modules/qrcode/lib/core/polynomi
-al.js
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (64%) 114/116 entries 1883/1885 d
+ependencies 424/440 modules 16 active 
+ node_modules/scheduler/index.js
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ building (64%) 115/116 entries 1887/1887 d
-ependencies 437/443 modules 5 active 
- ...r/tuneloop/frontend-mobile/node_modules/css-loader/dist/runtime/noSourceMa
-ps.js
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (64%) 114/116 entries 1887/1887 d
+ependencies 431/442 modules 11 active 
+ node_modules/dijkstrajs/dijkstra.js
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
-● Webpack █████████████████████████ sealing (70%) finish module graph 
- InnerGraphPlugin
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (64%) 115/116 entries 1892/1892 d
+ependencies 440/444 modules 4 active 
+ css-loader › postcss-loader › src/app.css
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ building (64%) 115/116 entries 1893/1893 d
+ependencies 441/445 modules 4 active 
+ css-loader › postcss-loader › src/app.css|0|||}}
+
+Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
 ● Webpack █████████████████████████ sealing (70%)  
  plugins
 
@@ -290,6 +307,13 @@ Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
 ● Webpack █████████████████████████ sealing (92%) asset processing 
+ TaroMiniPlugin
+
+Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ sealing (92%) asset processing 
  CssMinimizerPlugin
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
@@ -309,6 +333,16 @@ Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+● Webpack █████████████████████████ sealing (93%)  
+ recording
+
+Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
 ● Webpack █████████████████████████ emitting (98%)  
  after emit
 
@@ -320,7 +354,7 @@ Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
 [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
 ✔ Webpack
-  Compiled successfully in 47.23s
+  Compiled successfully in 2.46m
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
@@ -328,4 +362,3 @@ Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-PROBE_RESULT: native-html-tags=0

@@ -3,8 +3,9 @@ import Taro from '@tarojs/taro'
 import { useNavigate } from 'react-router-dom'
 import { View, Text, Image, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, getToken, notificationApi , resolveErrorMessage } from '../services/api'
-import { env, storage, session, toWeappRoute, getInputValue, eventBus } from '../platform'
-import { getAppConfig } from '../platform/init'
+import { identityBadgeText, isStaffBadgeVisible } from '../utils/identity'
+import { env, storage, session, toWeappRoute, getInputValue, eventBus, useDidShow } from '../platform'
+import { getAppConfig, parseJWT } from '../platform/init'
 import { isStaffRole } from '../utils/role'
 import BottomNav from '../components/BottomNav'
 import JoinSiteModal from '../components/JoinSiteModal'
@@ -238,23 +239,32 @@ export default function Profile() {
   const displayName = user?.nickname || user?.name || user?.username || '路人'
   const token = getToken()
   const isStaff = isStaffRole(token)
+  // #2502 D6：头部徽标可见性单独判定（`role` 非空且非 USER/GUEST）；
+  // 遗留「USER + oid/tid」token 下 `isStaffRole` 为真，但徽标不得展示组织名（R13）。
+  const showStaffBadge = isStaffBadgeVisible((parseJWT(token) || {}).role)
   // #2089：金刚区角色判定（纯维修师 / 员工兼师傅）
   const isTech = myRoles.includes('repair_technician')
   const hasSiteRole = myRoles.some(r => ['site_admin', 'site_member'].includes(r))
   const isPureTech = isTech && !hasSiteRole
 
+  // #2412：金刚区角标必须随订单状态变化刷新（H5 走 platform.useDidShow：挂载 + 可见性变化）。
+  const fetchOrderCounts = useCallback(async () => {
+    try {
+      const resp = await apiFetch(`${baseUrl}/user/orders/counts`)
+      const result = await resp.json()
+      if (result.code === 20000) {
+        setOrderCounts(result.data || {})
+      }
+    } catch {}
+  }, [baseUrl])
+
   useEffect(() => {
-    const fetchCounts = async () => {
-      try {
-        const resp = await apiFetch(`${baseUrl}/user/orders/counts`)
-        const result = await resp.json()
-        if (result.code === 20000) {
-          setOrderCounts(result.data || {})
-        }
-      } catch {}
-    }
-    if (!isStaff) fetchCounts()
-  }, [baseUrl, isStaff])
+    if (!isStaff) fetchOrderCounts()
+  }, [fetchOrderCounts, isStaff])
+
+  useDidShow(() => {
+    if (!isStaff) fetchOrderCounts()
+  })
 
   // #1937: 中转网点成员 → 个人中心展示「中转工作台」入口（/site-members/me 返回 site_type）
   useEffect(() => {
@@ -323,6 +333,11 @@ export default function Profile() {
                   <Text className="text-sm text-zinc-500">{user?.phone || '未绑定手机'}</Text>
                 )}
               </View>
+              {showStaffBadge && (
+                <Text className="text-xs text-zinc-400 mt-1">
+                  {identityBadgeText({ tenantName: user?.tenant_name, siteName: user?.site_name, roles: myRoles, isStaff: showStaffBadge })}
+                </Text>
+              )}
               {user?.membership_level_id && (
                 <Text className="text-xs text-amber-700 mt-0.5">
                   {user.membership_level_name || `Level ${user.membership_level_id}`}

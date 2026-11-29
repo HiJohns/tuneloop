@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "issue": 2436,
+  "build": "1.0.980ec7a34",
+  "commit": "980ec7a34eb99e930f5d7f38852c1b322eb1a151",
+  "dirty": false,
+  "environment": "isolated worktree /home/coder/tuneloop-wt/2436-r4 @ 980ec7a34; evidence generated with OUT_DIR outside the repo; H5 vite build + Taro weapp build on Node 22",
+  "rows": [
+    {
+      "id": "R0",
+      "command": "bash scripts/verify-2436.sh r0-red",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2436/R0-red.txt"
+      ],
+      "assert": "exit 0；INNER_EXIT=1；RED_CONFIRMED",
+      "actual": "PASS：pre-fix 2eed6f8a9^ 两页命中 TOTAL PAYABLE、无 t('应付合计')；内层 vitest INNER_EXIT=1，外层 RED_CONFIRMED 后 exit 0",
+      "expected": "PASS",
+      "negative": "红例未复现 → FAIL",
+      "negative_result": "任一失败/缺失即 exit 1（见脚本分支）",
+      "pass": true
+    },
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2436.sh r1-scan",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2436/R1-scan.txt"
+      ],
+      "assert": "exit 0；SCAN_OK；2/2 PASS",
+      "actual": "PASS：TOTAL PAYABLE 0 命中；两页 t('应付合计')；静态用例 2/2 PASS",
+      "expected": "PASS",
+      "negative": "残留 → FAIL",
+      "negative_result": "任一失败/缺失即 exit 1（见脚本分支）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2436.sh r1b-scan",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2436/R2-dynamic-scan.txt"
+      ],
+      "assert": "exit 0；DYNAMIC_SCAN_OK",
+      "actual": "PASS：frontend-mobile/src 无 uppercase、无未登记用户文案大写",
+      "expected": "PASS",
+      "negative": "命中 → FAIL",
+      "negative_result": "任一失败/缺失即 exit 1（见脚本分支）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2436.sh r2-smoke",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2436/R3-smoke.txt"
+      ],
+      "assert": "exit 0；4 路由 + Batch 3/3",
+      "actual": "PASS：Batch 用例 3/3；page-smoke 20 files / 101 tests；MARKERS_OK 覆盖 4 条 checkout 路由（应付总额）",
+      "expected": "PASS",
+      "negative": "断言缺失 → FAIL",
+      "negative_result": "任一失败/缺失即 exit 1（见脚本分支）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2436.sh r3-typography",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2436/R4-typography.md"
+      ],
+      "assert": "exit 0；TYPOGRAPHY_OK",
+      "actual": "PASS：H5 无 uppercase/tracking-widest；weapp 无 letterSpacing；无 TOTAL PAYABLE",
+      "expected": "PASS",
+      "negative": "残留 → FAIL",
+      "negative_result": "任一失败/缺失即 exit 1（见脚本分支）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2436.sh r4-provenance",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2436/R5-provenance.txt"
+      ],
+      "assert": "exit 0；PROVENANCE_OK",
+      "actual": "PASS：隔离树 git status --porcelain -uall 为空；HEAD=980ec7a34；evidence.json 与全部产物首行一致",
+      "expected": "PASS",
+      "negative": "dirty → FAIL",
+      "negative_result": "任一失败/缺失即 exit 1（见脚本分支）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2436.sh r5-build",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2436/R6-build.txt"
+      ],
+      "assert": "exit 0；H5/weapp BUILD_OK",
+      "actual": "PASS：H5_BUILD_EXIT=0；WEAPP_BUILD_EXIT=0（Taro webpack Compiled successfully 1.32m）；BUILD_OK/WEAPP_BUILD_OK",
+      "expected": "PASS",
+      "negative": "任一端失败 → FAIL",
+      "negative_result": "任一失败/缺失即 exit 1（见脚本分支）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2436.sh r6-clean",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2436/R7-clean.txt"
+      ],
+      "assert": "exit 0；旧文件不在索引",
+      "actual": "PASS：R2-smoke.txt / R3-typography.md 均 REMOVED_OK（不在 git 索引）；当前证据集 8 项齐全，CLEAN_OK",
+      "expected": "PASS",
+      "negative": "仍存在 → FAIL",
+      "negative_result": "任一失败/缺失即 exit 1（见脚本分支）",
+      "pass": true
+    }
+  ]
+}

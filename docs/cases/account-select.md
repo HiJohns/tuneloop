@@ -303,7 +303,29 @@ steps:
 - 用户名/密码登录后绑定微信时，若该微信**已绑定另一账户 Y**：
   - **拒绝** → 放弃绑定（当前账户不变）
   - **同意** → 合并：当前账户 X 的**组织绑定改挂到 Y** + X 标记 **`obsolete`** + **密码随迁** + **自动登出**；重新登录后可见「**切换身份**」（＝现有身份切换，`login_contexts`）
+- **扫码绑定二维码（#2445 / #2567，Bind 页）**：管理员预建账户 C 的绑定二维码发给顾客 A 扫描 → BIND 页提示「将绑定到 {组织}（原员工 {C}），原员工账户将**废止**」→ A 确认后：
+  - **C 置 `obsolete`（废止）**：保留可追溯、不可登录、不再出现在成员列表；
+  - **A 绑定到组织**，成员列表显示 **A**；`users.role/tenant_id/org_id` 经 `reconcileUserCache` 镜像；
+  - **密码**：A 尚无密码 → 合并确认后提示「设置登录密码 + 确认密码」；A 已有密码 → 跳过（**不迁移 C 的密码**）；
+  - 本地 `staff_invites(pending)`→`rejected(reason=account_merged)`、`confirmation_sessions(waiting)`→`cancelled`；IAM 队列归运维侧；
+  - 写审计 `ACCOUNT_MERGE`（from/to `iam_sub`、组织、来源 `qr_bind`）。
 - 与本文档既有「一微信多账户**分流/切换**」的关系：**新模型收敛为「一微信一账户」**，冲突走**合并**而非并存；存量"一 openid 多账户"需迁移/清理（生产当前为 0）
+
+### 扫码绑定的合并语义（#2567，Owner + Ken 2026-11-26 裁定）
+
+> 措辞统一为「**废止**」——不出现「删除员工账号」；X 的 `users` 行保留可追溯。
+
+| 环节 | 语义 |
+|---|---|
+| 触发 | 顾客账户 A（个人微信/手机注册）扫码拿到组织 B 的员工账户 C 的绑定二维码 |
+| 确认页 | 展示「将绑定到 **{组织名}**（原员工：**{C 姓名}**），原员工账户将被**废止**」→ **二次确认**（`dialog.confirm`）后才执行合并 |
+| C（被吸收方） | `status=obsolete`；不再出现在成员列表/人员管理；本地待办关闭（`staff_invites`→`rejected(account_merged)`、`confirmation_sessions`→`cancelled`）；IAM 用户保留，仅组织关系停用 |
+| A（保留方） | 继承 `merchant_members` / `site_members` / `technician_profiles`；`users.role/tenant_id/org_id` 经 `reconcileUserCache` 镜像为组织身份（→ 人员管理可见） |
+| 密码步骤 | 合并成功后，**A 无登录密码** → 进入「设置登录密码 + 确认密码」（`/pages-weapp/credentials`，复用 #2446 表单）；**A 已有密码** → 直接成功页 |
+| 审计 | `audit_logs` 写 `ACCOUNT_MERGE`（from/to `iam_sub`、组织、来源 `qr_bind`），事务内写入失败即回滚 |
+
+- 合并完成后重新登录 → 身份选择页 → 个人中心「切换身份」进入员工身份。
+
 
 ---
 

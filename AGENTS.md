@@ -42,9 +42,10 @@ This file contains instructions and guidelines for AI coding agents working in t
 ```
 develop（开发累积，随时可部署 dev 验证）
   → 发布时：git checkout main && git merge develop（push）
+  → bump VERSION（1.0.x）+ commit + push
   → make release（预生产部署）→ 预生产验证
   → ssh cadenza release.sh 提升生产
-  → 版本号 bump（1.0.x）+ git tag v1.0.x（可选）
+  → git tag v1.0.x（可选）
   → 小程序发布版：make weapp-build-prod + weapp-upload-prod APP_VERSION=1.0.x（见 docs/topics/wechat/weapp.md 发布清单）
 ```
 
@@ -649,8 +650,8 @@ curl -s http://localhost:5561/api/v1/auth/public-key.pem | sha256sum
 # 解码 token 查看签发方
 echo "TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | jq '.iss'
 
-# 确认后端配置
-grep "BEACONIAM_INTERNAL_URL" /home/coder/tuneloop/.env
+# 确认后端配置（在仓库根目录执行，路径随机器不同）
+grep "BEACONIAM_INTERNAL_URL" .env
 ```
 
 ---
@@ -1988,6 +1989,24 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 
 ---
 
+## 🧪 语义变更：必须翻转旧断言（强制）
+
+> 来源：#2418 / #2334 审计教训——「测试全绿」但断言写的是**旧语义**，缺陷藏在绿灯里：
+> - #2418：`full` 档未评测仍放行，而既有测试 `payscore_gate_test.go:54` 断言「full 档始终放行」，与 Owner「三档一致」裁定相反；
+> - #2334：合同断言写 `smoke 16/16`，产物实际 `63/63`（断言过期，产物才对）。
+
+**规则**：
+
+1. **计划必须列出「被翻转的既有断言」**：文件:行、旧期望 → 新期望、理由（引用 Issue/裁定/文档）。缺此清单 → 计划不完整，不得 accept。
+2. **Evidence Contract 必须新增负例行**：至少一条断言「旧行为**已不再发生**」（如 `full + payscore + 未评测 → 拒绝`、`smoke 计数 = 63`），不能只堆正向用例。
+3. **禁止保留与需求相反的测试**：任何与新语义冲突的既有断言必须同批修改；确需保留兼容语义（历史/旧客户端），必须显式标注 scope，并在计划 Decision Lock 中写明，不得静默通过。
+4. **审计判定**：diff 中每个与新语义相关但未修改的断言 → 必须能在计划中找到对应行说「保持」，否则 **REJECT**（根因：验收未覆盖 / 旧断言固化）。
+5. **断言与产物冲突以产物为准**：plan/`evidence.json` 的 assert 与 artifact 实际输出不一致（如 16/16 vs 63/63）→ 先修订计划再重生成证据，禁止用「gate 通过」掩盖。
+
+**同类扫描**：改一个档位/分支的判定后，必须 `grep` 同函数/同语义的所有既有断言（`grep -rn "expected rejection\|始终放行\|16/16"`），逐条核对是否需要翻转。
+
+---
+
 ## ✅ 强制验证清单 (Mandatory Verification)
 
 每次修改完成后，必须执行对应的验证步骤：
@@ -1996,7 +2015,15 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 |---------|---------|------|
 | JS/JSX (前端) | ESLint `no-undef` 零错误（`no-use-before-define` 为 warning，仅观察不阻塞） | `npx eslint "src/**/*.{js,jsx}"` |
 | 移动端页面 (frontend-mobile/src) | 页面渲染冒烟：构建通过 ≠ 页面可打开 | `cd frontend-mobile && npm run smoke` |
-| Go (后端) | 编译通过 | `go build .` |
+| Go (后端) | 编译通过 | `go build ./...` |
+| Go 单 Issue 验收 | **定向测试**（受影响包/符号）+ 编译冒烟；**不再逐 Issue 跑全量** | `go test ./<pkg> -run '<affected>' -count=1` + `go test ./... -run '^$' -count=1`（≈2–3 分钟） |
+| 批次验收（每个批次一次） | **全量** `go build ./... && go test ./...`，产物供各 Issue 计划引用 | `bash scripts/batch-gate.sh --batch <id>` |
+
+> **#2651 吞吐规则（Owner 2026-11-26）**：逐 Issue 跑全量（且 `pre-ready` P5 还要跑 baseline 第二遍）实测 10–30 分钟/单，是吞吐瓶颈。改为：
+> 1. 单 Issue gate 只跑 `go build ./...` + 定向测试 + 编译冒烟（`-run '^$'`，全包编译 ≈148s）；
+> 2. 一批合并到集成分支后跑一次 `bash scripts/batch-gate.sh`，产出 `docs/evidence/batch/<id>/full-gate.txt`；
+> 3. 计划里用 `### Batch Gate Reference`（`source/source_tree/result/timeout/marker: BATCH_GATE_REF_OK`）引用它，`pre-ready` 的 P15 校验该引用、**P5 直接采信不再重跑**；
+> 4. 批次 gate 失败 → 该批次所有 Issue 暂停 ready/合并，失败修复后重跑。
 
 ### 验证原则
 

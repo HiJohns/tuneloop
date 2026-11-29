@@ -275,13 +275,21 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 	}
 	bindHandler := handlers.NewWechatBindHandler()
 	api.POST("/wechat-bind/confirm", bindHandler.ConfirmBind)
+	api.POST("/wechat-bind/merge", bindHandler.MergeBind)
 	api.GET("/wechat-bind/confirm-page", bindHandler.ConfirmBindPage)
+	// #2445: public status polling — the PC session that generated the QR may
+	// belong to X, whose token is revoked when the merge completes. The token
+	// itself is unguessable and the response only exposes a status string.
+	api.GET("/wechat-bind/status/:token", bindHandler.PollBindToken)
 	authRequired := api.Group("")
 	authRequired.Use(middleware.IAMInterceptor(iamService, iamClient))
 	authRequired.Use(middleware.NoCache())
 	authRequired.Use(middleware.AuditLogger(auditWriter))
 	authRequired.Use(middleware.RequirePasswordNotForceChange())
 	{
+		// #2456: PC 后台静置活动上报（仅显式用户交互；60s 服务端节流）
+		authRequired.POST("/auth/pc-activity", authHandler.PCActivity)
+
 		// IAM Proxy routes
 		iamProxyHandler := handlers.NewIAMProxyHandler()
 		// #2386: 全体成员聚合视图（只读；权限在 handler 内按业务角色降级/隔离）
@@ -394,8 +402,8 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 
 		authRequired.GET("/instruments", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetInstruments)
 		authRequired.GET("/instruments/levels", handlers.GetInstrumentLevels)
-		authRequired.GET("/instruments/filter-options", handlers.GetInstrumentFilterOptions)
-		authRequired.GET("/instruments/check", handlers.CheckInstrumentSN)
+		authRequired.GET("/instruments/filter-options", middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentFilterOptions)
+		authRequired.GET("/instruments/check", middleware.RequireCusPerm("instrument:read"), handlers.CheckInstrumentSN)
 		authRequired.GET("/instruments/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentByID)
 		authRequired.PUT("/instruments/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), handlers.UpdateInstrument)
 		// #1797: 子分类内排序（行内上移/下移）
@@ -432,6 +440,8 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.POST("/instruments/:id/lost", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), lossHandler.Register)
 		authRequired.POST("/instruments/:id/restore", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), lossHandler.Restore)
 		authRequired.GET("/instrument-loss", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), lossHandler.List)
+		// #2615 记录详情（列表行点进来；越权/不存在统一 404/40400）
+		authRequired.GET("/instrument-loss/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), lossHandler.Get)
 		// #1974 T1 师傅档案维护（PC 管理端）
 		authRequired.GET("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), technicianProfileHandler.List)
 		authRequired.POST("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), technicianProfileHandler.Create)
@@ -444,24 +454,24 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.DELETE("/instruments/batch", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:delete"), handlers.BatchDeleteInstruments)
 		authRequired.PUT("/instruments/:id/status", middleware.ExplicitTenantScope(), middleware.RequireDebugMode(), middleware.RequireCusPerm("instrument:update"), handlers.UpdateInstrumentStatus)
 		authRequired.PUT("/orders/:id/admin-update", middleware.ExplicitTenantScope(), middleware.RequireDebugMode(), handlers.AdminUpdateOrder)
-		authRequired.POST("/instruments/:id/photos/upload", middleware.ExplicitTenantScope(), handlers.UploadInstrumentPhotos)
-		authRequired.GET("/instruments/:id/photos/latest", middleware.ExplicitTenantScope(), handlers.GetLatestInstrumentPhotos)
+		authRequired.POST("/instruments/:id/photos/upload", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.UploadInstrumentPhotos)
+		authRequired.GET("/instruments/:id/photos/latest", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetLatestInstrumentPhotos)
 		authRequired.POST("/instruments/:id/media", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.CreateInstrumentMedia)
 		authRequired.PUT("/instruments/:id/media/display", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_display"), handlers.SetMediaDisplay)
 		authRequired.DELETE("/instruments/:id/media/:batch_id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_delete"), handlers.DeleteMediaBatch)
 		authRequired.DELETE("/instruments/:id/media/key/*storage_key", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_delete"), handlers.DeleteSingleMedia)
-		authRequired.GET("/instruments/:id/media", middleware.ExplicitTenantScope(), handlers.GetInstrumentMedia)
+		authRequired.GET("/instruments/:id/media", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentMedia)
 		authRequired.POST("/instruments/:id/display-image", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.UploadDisplayImage)
 		authRequired.POST("/instruments/:id/cover-image", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:media_upload"), handlers.UploadCoverImage)
-		authRequired.GET("/instruments/:id/activity-log", middleware.ExplicitTenantScope(), handlers.GetInstrumentActivityLog)
-		authRequired.GET("/instruments/:id/pricing", middleware.ExplicitTenantScope(), handlers.GetInstrumentPricing)
-		authRequired.POST("/instruments/import", middleware.ExplicitTenantScope(), handlers.ImportInstruments)
-		authRequired.GET("/instruments/export", middleware.ExplicitTenantScope(), handlers.ExportInstruments)
-		authRequired.GET("/instruments/import/template", handlers.DownloadCSVTemplate)
-		authRequired.GET("/instruments/batch-import/template", middleware.ExplicitTenantScope(), handlers.DownloadCSVTemplate)
-		authRequired.POST("/instruments/batch-import", middleware.ExplicitTenantScope(), handlers.ExecuteBatchImport)
-		authRequired.POST("/instruments/batch-import/preview", middleware.ExplicitTenantScope(), handlers.PreviewBatchImport)
-		authRequired.POST("/instruments/batch-import/media", middleware.ExplicitTenantScope(), handlers.UploadBatchMedia)
+		authRequired.GET("/instruments/:id/activity-log", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentActivityLog)
+		authRequired.GET("/instruments/:id/pricing", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentPricing)
+		authRequired.POST("/instruments/import", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.ImportInstruments)
+		authRequired.GET("/instruments/export", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.ExportInstruments)
+		authRequired.GET("/instruments/import/template", middleware.RequireCusPerm("instrument:create"), handlers.DownloadCSVTemplate)
+		authRequired.GET("/instruments/batch-import/template", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.DownloadCSVTemplate)
+		authRequired.POST("/instruments/batch-import", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.ExecuteBatchImport)
+		authRequired.POST("/instruments/batch-import/preview", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.PreviewBatchImport)
+		authRequired.POST("/instruments/batch-import/media", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:create"), handlers.UploadBatchMedia)
 		authRequired.GET("/overdue-leases", handlers.GetOverdueLeases)
 		authRequired.GET("/orders/by-trade-no/:out_trade_no", middleware.ExplicitTenantScope(), handlers.GetOrdersByOutTradeNo)
 		authRequired.POST("/orders/:id/pickup", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:update"), handlers.PickupOrder)
@@ -482,12 +492,15 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.POST("/instruments/:id/scrap", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), handlers.ScrapInstrument)
 
 		// Merchant management routes (require tenant sys_perm + project_admin role)
-		authRequired.GET("/merchants", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantList), merchantHandler.ListMerchants)
-		authRequired.GET("/merchants/:id", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantView), merchantHandler.GetMerchant)
+		// #2546 D13：本商户 merchant_admin 可读（数据面仍按 org 收窄），其余写路由
+		// 保持 RequireSysPerm（平台专属）。
+		authRequired.GET("/merchants", middleware.ExplicitTenantScope(), middleware.RequireSysPermOrRole(middleware.SysPermTenantList, middleware.BusinessRoleMerchantAdmin), merchantHandler.ListMerchants)
+		authRequired.GET("/merchants/:id", middleware.ExplicitTenantScope(), middleware.RequireSysPermOrRole(middleware.SysPermTenantView, middleware.BusinessRoleMerchantAdmin), merchantHandler.GetMerchant)
 		authRequired.POST("/merchants", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantCreate), merchantHandler.CreateMerchant)
 		authRequired.PUT("/merchants/:id", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantUpdate), merchantHandler.UpdateMerchant)
+		authRequired.POST("/merchants/:id/transfer-ownership", middleware.ExplicitTenantScope(), middleware.RequireSysPermOrRole(middleware.SysPermTenantUpdate, middleware.BusinessRoleMerchantAdmin), merchantMemberHandler.TransferOwnership)
 		authRequired.DELETE("/merchants/:id", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantDelete), merchantHandler.DeleteMerchant)
-		authRequired.GET("/admin/merchants/:id/members", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantView), merchantMemberHandler.ListMembers)
+		authRequired.GET("/admin/merchants/:id/members", middleware.ExplicitTenantScope(), middleware.RequireSysPermOrRole(middleware.SysPermTenantView, middleware.BusinessRoleMerchantAdmin), merchantMemberHandler.ListMembers)
 		authRequired.POST("/admin/merchants/:id/members", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantUpdate), merchantMemberHandler.AddMember)
 		authRequired.PUT("/admin/merchants/:id/members/:uid", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantUpdate), merchantMemberHandler.UpdateMemberRole)
 		authRequired.DELETE("/admin/merchants/:id/members/:uid", middleware.ExplicitTenantScope(), middleware.RequireSysPerm(middleware.SysPermTenantUpdate), merchantMemberHandler.RemoveMember)
@@ -539,6 +552,8 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 			authRequired.POST("/user/reset-password", handlers.ResetPasswordSelf)
 			authRequired.POST("/user/change-password", handlers.ChangePasswordSelf)
 			authRequired.POST("/users", middleware.RequireSysPerm(middleware.SysPermUserCreate), staffHandler.CreateUser)
+			// #2429：编辑页按 id 加载（不依赖前端 state；返回归属网点/直属商户标识）
+			authRequired.GET("/admin/staff/:id", middleware.RequireSysPerm(middleware.SysPermUserList), staffHandler.GetStaffUser)
 			authRequired.PUT("/users/:id", middleware.RequireSysPerm(middleware.SysPermUserUpdate), staffHandler.UpdateUser)
 			authRequired.DELETE("/users/batch", middleware.RequireSysPerm(middleware.SysPermUserDelete), staffHandler.BatchDeleteUsers)
 			authRequired.POST("/users/reset-password", middleware.RequireSysPerm(middleware.SysPermUserUpdate), staffHandler.ResetPassword)
@@ -575,7 +590,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.GET("/pricing/templates", handlers.ListPricingTemplates)
 		authRequired.GET("/pricing/merchant-config", handlers.GetMerchantPricingConfig)
 		authRequired.PUT("/pricing/merchant-config", middleware.RequireRole("OWNER"), middleware.RequireCusPerm("instrument:price_config"), handlers.UpdateMerchantPricingConfig)
-		authRequired.GET("/instruments/:id/pricing-v2", middleware.ExplicitTenantScope(), handlers.GetInstrumentPricingV2)
+		authRequired.GET("/instruments/:id/pricing-v2", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), handlers.GetInstrumentPricingV2)
 		authRequired.PUT("/instruments/batch-pricing", middleware.ExplicitTenantScope(), middleware.RequireRole("ADMIN", "OWNER", "site_admin"), handlers.BatchSetInstrumentPricing)
 
 		userRequired := authRequired.Group("")
@@ -974,6 +989,7 @@ func main() {
 	dryRunFlag := flag.Bool("dry-run", false, "Dry-run mode")
 	downloadPlatformCert := flag.Bool("download-platform-cert", false, "Download WeChat platform certificate and exit")
 	setOrderDetailPath := flag.String("set-order-detail-path", "", "Set WeChat mini program order detail path (e.g. 'pages-weapp/order-detail/index?out_trade_no=${商品订单号}')")
+	siteNameDrift := flag.Bool("site-name-drift", false, "Report sites.name vs IAM organization name drift (read-only dry-run), then exit")
 	flag.Parse()
 
 	// Load environment file if specified
@@ -1001,6 +1017,16 @@ func main() {
 		fmt.Printf("FATAL: Database bootstrap failed: %v\n", err)
 		fmt.Println("Please check your database connection and migration files.")
 		os.Exit(1)
+	}
+
+	// #2457: 只读漂移报告（sites.name vs IAM organizations.name）。
+	// 没有任何写路径：存量 3 条对齐由 Owner 裁定后交 ops 执行（Decision Lock D6）。
+	if *siteNameDrift {
+		if err := services.RunSiteNameDriftReport(db); err != nil {
+			fmt.Printf("FATAL: site name drift report failed: %v\n", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	// Initialize WeChat Pay client

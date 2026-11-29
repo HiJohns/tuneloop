@@ -28,11 +28,11 @@ func TestTechnicianProfilesDomain_ExplicitScopeIsolation_2261(t *testing.T) {
 
 	shared := uuid.NewString()
 	orgA, orgB := uuid.NewString(), uuid.NewString()
-	require.NoError(t, db.Create(&models.Merchant{
+	require.NoError(t, db.Create(&models.Merchant{Code: testfixtures.UniqueCode("m2468"),
 		ID: uuid.NewString(), TenantID: shared, OrgID: orgA, Name: "M-A",
 		Address: "x", ContactName: "c", ContactPhone: "1", Status: "active", AdminUID: uuid.NewString(),
 	}).Error)
-	require.NoError(t, db.Create(&models.Merchant{
+	require.NoError(t, db.Create(&models.Merchant{Code: testfixtures.UniqueCode("m2468"),
 		ID: uuid.NewString(), TenantID: shared, OrgID: orgB, Name: "M-B",
 		Address: "x", ContactName: "c", ContactPhone: "1", Status: "active", AdminUID: uuid.NewString(),
 	}).Error)
@@ -79,17 +79,22 @@ func TestMembershipDomain_SitesExplicitScope_2261(t *testing.T) {
 
 	orgA, orgB := uuid.NewString(), uuid.NewString()
 	siteA, siteB := uuid.NewString(), uuid.NewString()
-	require.NoError(t, db.Create(&models.Merchant{
+	require.NoError(t, db.Create(&models.Merchant{Code: testfixtures.UniqueCode("m2468"),
 		ID: uuid.NewString(), TenantID: orgA, OrgID: orgA, Name: "M-A",
 		Address: "x", ContactName: "c", ContactPhone: "1", Status: "active", AdminUID: uuid.NewString(),
 	}).Error)
-	require.NoError(t, db.Create(&models.Merchant{
+	require.NoError(t, db.Create(&models.Merchant{Code: testfixtures.UniqueCode("m2468"),
 		ID: uuid.NewString(), TenantID: orgB, OrgID: orgB, Name: "M-B",
 		Address: "x", ContactName: "c", ContactPhone: "1", Status: "active", AdminUID: uuid.NewString(),
 	}).Error)
 	// 真实归属：sites.tenant_id = 商户 org；sites.org_id = 站点 IAM org
 	require.NoError(t, db.Create(&models.Site{ID: siteA, TenantID: orgA, OrgID: uuid.NewString(), Name: "site-A", Status: "active"}).Error)
 	require.NoError(t, db.Create(&models.Site{ID: siteB, TenantID: orgB, OrgID: uuid.NewString(), Name: "site-B", Status: "active"}).Error)
+
+	// #2457 R14（被翻转的既有断言）：UpdateSite 改为 IAM-first 后，本用例的改名
+	// 请求会外呼 IAM。注入 fake IAM（200）保持「自有 200 / 跨商户 404 / on-off 等价」
+	// 四项断言原样成立；不 skip、不放宽 404（AGENTS.md §语义变更）。
+	newFakeIAMSite2457(t, http.StatusOK, "renamed-A")
 
 	actor := testutil.TestActor{TenantID: orgA, OrgID: orgA, UserID: uuid.NewString(), Role: "OWNER"}
 	newRouter := func(explicit bool) *gin.Engine {

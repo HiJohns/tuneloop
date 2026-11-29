@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,6 +23,10 @@ import (
 // #1948 乐器丢失与找回（docs/cases/instrument-loss.md LS-01~LS-06）。
 // 员工裁量制：责任方/比例/赔偿额由员工填写；结算/冲正口径见 LS-03/03a/03b/05a。
 
+// legacyLossPageSize 历史无参调用方的页大小（旧实现 `Limit(200)` 无分页）。
+// 允许超过 maxPageSize：仅用于「page 与 pageSize 均未显式传」的兼容路径（#2615 D8）。
+const legacyLossPageSize = 200
+
 var lossActiveOrderStatuses = []string{
 	models.OrderStatusReserved, models.OrderStatusPaid, models.OrderStatusPendingShipment,
 	models.OrderStatusShipped, models.OrderStatusInLease, models.OrderStatusReturning,
@@ -33,19 +38,35 @@ type InstrumentLossHandler struct{}
 func NewInstrumentLossHandler() *InstrumentLossHandler { return &InstrumentLossHandler{} }
 
 // loadLossInstrument 加载乐器并校验操作者归属：JWT tid 必须匹配乐器租户；
-// 有 oid（网点级）时要求乐器当前网点一致。
+// 有 oid（网点级）时要求乐器**当前物理位置**的站点属于该 oid 组织（#2510）。
+//
+// ID 域（权威：docs/cases/cases.md:289）：JWT oid = sites.org_id；instruments.current_site_id = sites.id。
+// 两者是不同主键域，绝不能字符串比较（旧实现即因此把网点账号全部拒掉）。
 func loadLossInstrument(c *gin.Context, db *gorm.DB, id string) (*models.Instrument, bool) {
 	ctx := c.Request.Context()
 	var inst models.Instrument
 	if err := db.Where("id = ?", id).First(&inst).Error; err != nil {
+		log.Printf("[InstrumentLoss] WARN: instrument %s not found: %v", id, err)
 		return nil, false
 	}
 	tid := middleware.GetTenantID(ctx)
 	if tid == "" || inst.TenantID != tid {
+		log.Printf("[InstrumentLoss] WARN: tenant mismatch instrument=%s (tenant=%s, operator=%s)", inst.ID, inst.TenantID, tid)
 		return nil, false
 	}
-	if oid := middleware.GetOrgID(ctx); oid != "" && inst.CurrentSiteID != nil && inst.CurrentSiteID.String() != oid {
-		return nil, false
+	if oid := middleware.GetOrgID(ctx); oid != "" && inst.CurrentSiteID != nil {
+		// 网点判定 = 「current_site_id 是 oid 组织下的站点之一」（集合成员，非字符串相等）。
+		var n int64
+		if err := db.Model(&models.Site{}).
+			Where("id = ? AND org_id = ?", *inst.CurrentSiteID, oid).
+			Count(&n).Error; err != nil {
+			log.Printf("[InstrumentLoss] ERROR: resolve site org failed (site=%s, org=%s): %v", *inst.CurrentSiteID, oid, err)
+			return nil, false // fail-closed
+		}
+		if n == 0 {
+			log.Printf("[InstrumentLoss] WARN: access denied — instrument %s at site %s is not in operator org %s", inst.ID, *inst.CurrentSiteID, oid)
+			return nil, false
+		}
 	}
 	return &inst, true
 }
@@ -384,7 +405,8 @@ func (h *InstrumentLossHandler) Restore(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": result})
 }
 
-// List GET /api/instrument-loss?instrument_id=&status=（员工/管理员台账）
+// List GET /api/instrument-loss?page=&pageSize=&status=open|restored|all&instrument_id=
+// （员工/管理员台账，#2615：分页 + 状态过滤 + 乐器摘要 + photos 数组归一化）
 func (h *InstrumentLossHandler) List(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
@@ -393,17 +415,180 @@ func (h *InstrumentLossHandler) List(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
 		return
 	}
-	query := db.Where("tenant_id = ?", tid)
+	// #2615 D8 legacy 兼容：`page` 与 `pageSize` **均未显式传**时按历史口径
+	// page=1&pageSize=200（旧实现是 Limit(200) 无分页）。PC 台账
+	// `frontend-pc/src/pages/InstrumentStock.jsx` 仍是无参 `lossApi.list()`，
+	// 若默认收到 20 会静默少显示最多 180 条。只缺其一仍走新默认（page=1 / pageSize=20）。
+	_, hasPage := c.GetQuery("page")
+	_, hasPageSize := c.GetQuery("pageSize")
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if page < 1 {
+		page = 1
+	}
+	pageSize := legacyLossPageSize
+	if hasPage || hasPageSize {
+		rawSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "20"))
+		pageSize = clampPageSize(rawSize, 20, maxPageSize)
+	}
+
+	// status 默认 all；旧参数 open=true 等价 status=open（兼容既有调用方）。
+	status := c.DefaultQuery("status", "all")
+	if c.Query("open") == "true" {
+		status = "open"
+	}
+	query := db.Model(&models.InstrumentLossRecord{}).
+		Where("instrument_loss_records.tenant_id = ?", tid)
+	// #2515：台账可见性 = 乐器可见性（#1911 applyInstrumentListScope 口径）。
+	// 网点级账号按 instruments.site_id（归属站点）过滤；商户/平台保持全商户可见。
+	// 绝不使用 current_site_id（调拨会改写 → 历史凭证随乐器搬家）。
+	if role := middleware.GetBusinessRole(ctx); role == middleware.BusinessRoleSiteAdmin ||
+		role == middleware.BusinessRoleSiteMember {
+		visible := db.Model(&models.Instrument{}).
+			Select("id").
+			Where("instruments.tenant_id = ?", tid)
+		visible = applyInstrumentListScope(db, ctx, visible)
+		query = query.Where("instrument_id IN (?)", visible)
+	}
 	if iid := c.Query("instrument_id"); iid != "" {
 		query = query.Where("instrument_id = ?", iid)
 	}
-	if open := c.Query("open"); open == "true" {
+	switch status {
+	case "open":
 		query = query.Where("restored_at IS NULL")
+	case "restored":
+		query = query.Where("restored_at IS NOT NULL")
+	case "all":
+		// no status filter
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "status must be open/restored/all"})
+		return
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		log.Printf("[InstrumentLoss.List] count failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to count loss records"})
+		return
 	}
 	var list []models.InstrumentLossRecord
-	if err := query.Order("created_at DESC").Limit(200).Find(&list).Error; err != nil {
+	if err := query.Order("created_at DESC").
+		Offset((page - 1) * pageSize).Limit(pageSize).Find(&list).Error; err != nil {
+		log.Printf("[InstrumentLoss.List] query failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list loss records"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": list, "total": len(list)}})
+
+	briefs := lossInstrumentBriefs(db, tid, list)
+	out := make([]gin.H, 0, len(list))
+	for _, r := range list {
+		out = append(out, lossRecordJSON(r, briefs[r.InstrumentID]))
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
+		"list": out, "total": total, "page": page, "page_size": pageSize,
+	}})
+}
+
+// Get GET /api/instrument-loss/:id（#2615：记录详情页的深链入口）
+// 不存在 / 他人租户 / 非法 id 一律 404/40400（不区分，避免探测存在性）。
+func (h *InstrumentLossHandler) Get(c *gin.Context) {
+	ctx := c.Request.Context()
+	db := database.GetDB().WithContext(ctx)
+	tid := middleware.GetTenantID(ctx)
+	if tid == "" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		return
+	}
+	var rec models.InstrumentLossRecord
+	if err := db.Where("id = ? AND tenant_id = ?", c.Param("id"), tid).First(&rec).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "loss record not found"})
+		return
+	}
+	briefs := lossInstrumentBriefs(db, tid, []models.InstrumentLossRecord{rec})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": lossRecordJSON(rec, briefs[rec.InstrumentID])})
+}
+
+// lossPhotosArray 把 jsonb 列的原始字符串归一化为字符串数组：
+// 空值 / null / 非法 JSON → []（前端无需区分 null 与空数组）。
+func lossPhotosArray(raw string) []string {
+	out := []string{}
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "null" {
+		return out
+	}
+	var arr []string
+	if err := json.Unmarshal([]byte(raw), &arr); err != nil {
+		return out
+	}
+	return append(out, arr...)
+}
+
+// lossInstrumentBriefs 批量取乐器摘要（一次 IN 查询，禁 N+1）。
+// 未命中（乐器被删/跨租户）→ 不放入 map，调用方输出 instrument_brief=null。
+func lossInstrumentBriefs(db *gorm.DB, tenantID string, recs []models.InstrumentLossRecord) map[string]gin.H {
+	briefs := map[string]gin.H{}
+	ids := make([]string, 0, len(recs))
+	seen := make(map[string]struct{}, len(recs))
+	for _, r := range recs {
+		if r.InstrumentID == "" {
+			continue
+		}
+		if _, ok := seen[r.InstrumentID]; ok {
+			continue
+		}
+		seen[r.InstrumentID] = struct{}{}
+		ids = append(ids, r.InstrumentID)
+	}
+	if len(ids) == 0 {
+		return briefs
+	}
+	var insts []models.Instrument
+	if err := db.Where("tenant_id = ? AND id IN ?", tenantID, ids).Find(&insts).Error; err != nil {
+		log.Printf("[InstrumentLoss] WARN: load instrument briefs failed: %v", err)
+		return briefs
+	}
+	for _, inst := range insts {
+		briefs[inst.ID] = gin.H{
+			"id":            inst.ID,
+			"sn":            inst.SN,
+			"category_name": inst.CategoryName,
+			"level_name":    inst.LevelName,
+			"cover_image":   inst.CoverImage,
+			"stock_status":  inst.StockStatus,
+		}
+	}
+	return briefs
+}
+
+// lossRecordJSON 记录行 → API 形态：原始字段全保留，photos/restore_photos 数组化，
+// 并挂 instrument_brief（未命中为 null）。
+func lossRecordJSON(r models.InstrumentLossRecord, brief gin.H) gin.H {
+	return gin.H{
+		"id":                  r.ID,
+		"tenant_id":           r.TenantID,
+		"instrument_id":       r.InstrumentID,
+		"order_id":            r.OrderID,
+		"responsible_party":   r.ResponsibleParty,
+		"user_ratio":          r.UserRatio,
+		"compensation_cents":  r.CompensationCents,
+		"user_burden_cents":   r.UserBurdenCents,
+		"description":         r.Description,
+		"photos":              lossPhotosArray(r.Photos),
+		"settled_at":          r.SettledAt,
+		"settle_breakdown":    r.SettleBreakdown,
+		"created_by":          r.CreatedBy,
+		"restored_at":         r.RestoredAt,
+		"restored_damaged":    r.RestoredDamaged,
+		"restore_description": r.RestoreDescription,
+		"restore_photos":      lossPhotosArray(r.RestorePhotos),
+		// ⛔ 冲正列已作废（LS-05a，2026-09-18）但**列保留以兼容历史行**：响应必须原样输出，
+		// 否则旧 `GET /instrument-loss` 的字段会静默消失（#2615 计划「原始字段全保留」）。
+		"reversed_at":           r.ReversedAt,
+		"reversed_amount_cents": r.ReversedAmountCents,
+		"deducted_damage_cents": r.DeductedDamageCents,
+		"deducted_idle_cents":   r.DeductedIdleCents,
+		"reverse_note":          r.ReverseNote,
+		"created_at":            r.CreatedAt,
+		"updated_at":            r.UpdatedAt,
+		"instrument_brief":      brief,
+	}
 }

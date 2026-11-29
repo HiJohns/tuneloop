@@ -8,28 +8,31 @@ import (
 )
 
 type User struct {
-	ID                  string `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	IAMSub              string `gorm:"type:varchar(255);not null;-:migration" json:"iam_sub"`
-	TenantID            string `gorm:"type:uuid;index;not null" json:"tenant_id"`
-	OrgID               string `gorm:"type:uuid;index;not null" json:"org_id"`
-	Username            string `gorm:"type:varchar(255)" json:"username"`
-	Nickname            string `gorm:"type:varchar(64)" json:"nickname"`
-	Name                string `gorm:"type:varchar(255)" json:"name"`
-	Phone               string `gorm:"type:varchar(50)" json:"phone"`
-	Email               string `gorm:"type:varchar(255)" json:"email"`
-	CreditScore         int    `gorm:"default:600" json:"credit_score"`
-	DepositMode         string `gorm:"type:varchar(20);default:'standard'" json:"deposit_mode"` // 已弃用，仅用于兼容旧数据，勿写入新值
-	IsShadow            bool   `gorm:"default:true" json:"is_shadow"`
-	IsSystemAdmin       bool   `gorm:"default:false" json:"is_system_admin"`
-	Status              string `gorm:"type:varchar(20);default:'pending'" json:"status"`
-	Position            string `gorm:"type:varchar(100)" json:"position"`
-	Role                string `gorm:"type:varchar(50)" json:"role"`
-	ForcePasswordChange bool   `gorm:"default:false" json:"force_password_change"`
-	AvatarURL           string `gorm:"type:varchar(500)" json:"avatar"`
-	IsProfileCompleted  bool   `gorm:"default:false" json:"is_profile_completed"`
-	MembershipLevelID   *int   `gorm:"type:int" json:"membership_level_id"`
-	TotalSpending       Cents  `gorm:"type:bigint;default:0" json:"total_spending"`
-	PrepaidPoints       Cents  `gorm:"type:bigint;default:0" json:"-"` // deprecated (#1531)
+	ID            string `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	IAMSub        string `gorm:"type:varchar(255);not null;-:migration" json:"iam_sub"`
+	TenantID      string `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	OrgID         string `gorm:"type:uuid;index;not null" json:"org_id"`
+	Username      string `gorm:"type:varchar(255)" json:"username"`
+	Nickname      string `gorm:"type:varchar(64)" json:"nickname"`
+	Name          string `gorm:"type:varchar(255)" json:"name"`
+	Phone         string `gorm:"type:varchar(50)" json:"phone"`
+	Email         string `gorm:"type:varchar(255)" json:"email"`
+	CreditScore   int    `gorm:"default:600" json:"credit_score"`
+	DepositMode   string `gorm:"type:varchar(20);default:'standard'" json:"deposit_mode"` // 已弃用，仅用于兼容旧数据，勿写入新值
+	IsShadow      bool   `gorm:"default:true" json:"is_shadow"`
+	IsSystemAdmin bool   `gorm:"default:false" json:"is_system_admin"`
+	Status        string `gorm:"type:varchar(20);default:'pending'" json:"status"`
+	Position      string `gorm:"type:varchar(100)" json:"position"`
+	// #2626: Role 是派生主角色（兼容旧读路径，禁止独立赋值）；Roles 是 IAM
+	// functional_roles ∪ 派生主角色的多值镜像 —— 派生自 IAM，禁止独立写。
+	Role                string   `gorm:"type:varchar(50)" json:"role"`
+	Roles               []string `gorm:"type:jsonb;serializer:json;not null;default:'[]'" json:"roles"`
+	ForcePasswordChange bool     `gorm:"default:false" json:"force_password_change"`
+	AvatarURL           string   `gorm:"type:varchar(500)" json:"avatar"`
+	IsProfileCompleted  bool     `gorm:"default:false" json:"is_profile_completed"`
+	MembershipLevelID   *int     `gorm:"type:int" json:"membership_level_id"`
+	TotalSpending       Cents    `gorm:"type:bigint;default:0" json:"total_spending"`
+	PrepaidPoints       Cents    `gorm:"type:bigint;default:0" json:"-"` // deprecated (#1531)
 	// PromoPoints removed in #1983 (stage 2): points balance = SUM(point_batches.remaining_cents).
 	OnboardingCompleted  bool       `gorm:"default:false" json:"onboarding_completed"`
 	IdPhotoFront         *string    `gorm:"type:varchar(500)" json:"id_photo_front"`
@@ -218,9 +221,10 @@ type Notification struct {
 }
 
 // InstrumentPhotoSpec 乐器拍照要求规范表
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type InstrumentPhotoSpec struct {
 	ID                string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID          string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID          string    `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	CategoryID        string    `gorm:"type:uuid;index;not null" json:"category_id"`
 	PhotoRequirements string    `gorm:"type:jsonb;default:'[]'" json:"photo_requirements"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -362,6 +366,10 @@ type SettlementCalculation struct {
 	// legacy_underpaid | ''（不重算，只标记）。
 	LegacyMarker string `gorm:"type:varchar(40);not null;default:''" json:"legacy_marker"`
 
+	// Supersedes 指向被本行冲正的旧结算行（#2361）：旧行 status→superseded、
+	// 金额不变；新行 calculated + supersedes=旧 id，active 唯一索引不冲突。
+	Supersedes *string `gorm:"type:uuid" json:"supersedes,omitempty"`
+
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -491,9 +499,10 @@ const (
 	TicketStatusCompleted  = "COMPLETED"
 )
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type MaintenanceTicket struct {
 	ID                 string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID           string     `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID           string     `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID              string     `gorm:"type:uuid;index" json:"org_id"`
 	OrderID            string     `gorm:"type:uuid;not null" json:"order_id"`
 	InstrumentID       string     `gorm:"type:uuid;not null" json:"instrument_id"`
@@ -516,9 +525,10 @@ type MaintenanceTicket struct {
 	CompletedAt        *time.Time `gorm:"index" json:"completed_at,omitempty"`
 }
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type BrandConfig struct {
 	ID           uint      `gorm:"primaryKey" json:"id"`
-	TenantID     string    `gorm:"type:uuid;index" json:"tenant_id"`
+	TenantID     string    `gorm:"type:uuid;index;column:tenant_id_deprecated" json:"tenant_id"`
 	ClientID     string    `gorm:"type:varchar(100)uniqueIndexnot null" json:"client_id"`
 	PrimaryColor string    `gorm:"type:varchar(20);default:'#6366F1'" json:"primary_color"`
 	LogoURL      string    `gorm:"type:varchar(500)" json:"logo_url"`
@@ -528,9 +538,10 @@ type BrandConfig struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type OwnershipCertificate struct {
 	ID             string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID       string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID       string    `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID          string    `gorm:"type:uuid;index" json:"org_id"`
 	OrderID        string    `gorm:"type:uuiduniqueIndexnot null" json:"order_id"`
 	UserID         string    `gorm:"type:uuid;index" json:"user_id"`
@@ -549,18 +560,20 @@ type Technician struct {
 	Phone    string `gorm:"type:varchar(50)" json:"phone"`
 }
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type SiteImage struct {
 	ID        string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID  string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID  string    `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	SiteID    string    `gorm:"type:uuid;not null" json:"site_id"`
 	URL       string    `gorm:"type:varchar(500);not null" json:"url"`
 	SortOrder int       `gorm:"default:0" json:"sort_order"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type InventoryTransfer struct {
 	ID          string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID    string     `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID    string     `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID       string     `gorm:"type:uuid;index" json:"org_id"`
 	AssetID     string     `gorm:"type:uuid;index;not null" json:"asset_id"`
 	FromSiteID  string     `gorm:"type:uuid;not null" json:"from_site_id"`
@@ -844,9 +857,10 @@ type InstrumentProperty struct {
 }
 
 // MaintenanceWorker 维修师傅表
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type MaintenanceWorker struct {
 	ID        string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID  string     `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID  string     `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID     string     `gorm:"type:uuid;index" json:"org_id"`
 	SiteID    *string    `gorm:"type:uuid;index" json:"site_id"`
 	Name      string     `gorm:"type:varchar(100);not null" json:"name"`
@@ -859,9 +873,10 @@ type MaintenanceWorker struct {
 }
 
 // MaintenanceSession 维修会话表
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type MaintenanceSession struct {
 	ID                  string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID            string     `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID            string     `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	OrgID               string     `gorm:"type:uuid;index" json:"org_id"`
 	MaintenanceTicketID string     `gorm:"type:uuid;not null" json:"maintenance_ticket_id"`
 	WorkerID            *string    `gorm:"type:uuid;index" json:"worker_id"`
@@ -877,9 +892,10 @@ type MaintenanceSession struct {
 }
 
 // MaintenanceSessionRecord 维修记录表
+// #2643: TenantID 列已改名 tenant_id_deprecated（P4 批 1，迁移 20261128002）；Go 字段名与 JSON 契约不变。
 type MaintenanceSessionRecord struct {
 	ID         string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	TenantID   string    `gorm:"type:uuid;index;not null" json:"tenant_id"`
+	TenantID   string    `gorm:"type:uuid;index;not null;column:tenant_id_deprecated" json:"tenant_id"`
 	SessionID  string    `gorm:"type:uuid;index;not null" json:"session_id"`
 	RecordType string    `gorm:"type:varchar(20)" json:"record_type"`
 	Content    string    `gorm:"type:text" json:"content"`
@@ -1513,4 +1529,17 @@ type ReferralCommission struct {
 	LevelID     *int      `gorm:"type:int" json:"level_id,omitempty"`
 	BasisCents  Cents     `gorm:"type:bigint;not null;default:0" json:"basis_cents"`
 	CreatedAt   time.Time `json:"created_at"`
+}
+
+// PCSession (#2456): PC 管理后台 idle timeout 的会话锚点。
+// 仅 PC 入口（OAuth 回调 / 账密登录）写入；H5 与小程序不写本表，因此
+// /auth/refresh 仅在 refresh_hash 命中本行时才执行静置超时判定（D5）。
+type PCSession struct {
+	ID             string     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	IAMSub         string     `gorm:"type:varchar(255);not null;index:idx_pc_sessions_iam_sub" json:"iam_sub"`
+	RefreshHash    string     `gorm:"type:varchar(64);not null;uniqueIndex:idx_pc_sessions_refresh_hash" json:"refresh_hash"`
+	LastActivityAt time.Time  `gorm:"type:timestamptz;not null;default:now()" json:"last_activity_at"`
+	RevokedAt      *time.Time `json:"revoked_at,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 }

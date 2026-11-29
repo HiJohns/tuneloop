@@ -26,6 +26,8 @@ func TestAgreeDamage_StockGuard_WithRepairPending(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	tenantID, orgID, userID := testfixtures.NewTenantIDs("a1b2c3d4e5f6")
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
+	testfixtures.SeedMembershipLevelFK(t, db, 1)
 	require.NoError(t, db.Create(&models.User{
 		ID: userID, IAMSub: userID, TenantID: tenantID, OrgID: orgID,
 		Username: "t1user", Status: "active", MembershipLevelID: intPtr(1),
@@ -53,6 +55,7 @@ func TestAgreeDamage_StockGuard_WithRepairPending(t *testing.T) {
 		ShippingFee:      0,
 		PricingBreakdown: strPtr(`{"base_daily_rent":10000,"rent_days":30,"total_amount":300000}`),
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 	outTradeNo := "t1-pay-001"
 	require.NoError(t, db.Create(&models.OrderPaymentRecord{
@@ -138,6 +141,7 @@ func TestAgreeDamage_StockGuard_NoRepairStatus(t *testing.T) {
 		ShippingFee:      0,
 		PricingBreakdown: strPtr(`{"base_daily_rent":10000,"rent_days":30,"total_amount":300000}`),
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 	outTradeNo := "t2-pay-001"
 	require.NoError(t, db.Create(&models.OrderPaymentRecord{
@@ -269,6 +273,7 @@ func TestListPendingRepairs_TenantFilter(t *testing.T) {
 
 	tenantA, orgA, _ := testfixtures.NewTenantIDs("d4e5f6a1b2c3")
 	tenantB, orgB, _ := testfixtures.NewTenantIDs("e5f6a1b2c3d4")
+	testfixtures.SeedTenantFK(t, db, tenantA, tenantB) // #2443: site_members tenant FK
 
 	// #2264：站点+成员自包含（不再依赖前序用例残留）
 	siteA := uuid.New().String()

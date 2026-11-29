@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"tuneloop-backend/database"
+	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
 )
 
@@ -17,7 +18,7 @@ func TestSettlement_EarlyReturnRebate(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OverdueCharge{}, &models.Settlement{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OverdueCharge{}, &models.Settlement{}}))
 
 	tenantID := "00000000-0000-0000-0000-0000000000e1"
 	orgID := "00000000-0000-0000-0000-0000000000e2"
@@ -52,6 +53,7 @@ func TestSettlement_EarlyReturnRebate(t *testing.T) {
 		CashPaid:         models.FromYuan(3500), // rent 3000 + deposit 500 (production contract: CashPaid includes deposit)
 		PricingBreakdown: &pricingBreakdown,
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
 	result := computeSettlement(order, db)
@@ -72,7 +74,7 @@ func TestSettlement_OverdueFeeDeducted(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OverdueCharge{}, &models.Settlement{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OverdueCharge{}, &models.Settlement{}}))
 
 	tenantID := "00000000-0000-0000-0000-0000000000f1"
 	orgID := "00000000-0000-0000-0000-0000000000f2"
@@ -106,6 +108,7 @@ func TestSettlement_OverdueFeeDeducted(t *testing.T) {
 		CashPaid:         models.FromYuan(1500), // rent 1000 + deposit 500 (production contract: CashPaid includes deposit)
 		PricingBreakdown: &pricingBreakdown,
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
 	// Overdue fee computed at return inspection (5 days × 15 = 75), persisted
@@ -138,7 +141,7 @@ func TestSettlement_DamagePlusOverdue(t *testing.T) {
 	cleanup := setupMockIAMAndDB(t)
 	defer cleanup()
 	db := database.GetDB()
-	require.NoError(t, db.AutoMigrate(&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OverdueCharge{}, &models.Settlement{}))
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.Order{}, &models.Instrument{}, &models.DamageReport{}, &models.OverdueCharge{}, &models.Settlement{}}))
 
 	tenantID := "00000000-0000-0000-0000-0000000000a1"
 	orgID := "00000000-0000-0000-0000-0000000000a2"
@@ -172,6 +175,7 @@ func TestSettlement_DamagePlusOverdue(t *testing.T) {
 		CashPaid:         models.FromYuan(1500), // rent 1000 + deposit 500 (production contract: CashPaid includes deposit)
 		PricingBreakdown: &pricingBreakdown,
 	}
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
 	// Report: overdue 2 days × 15 = 30 + damage 100 deducted from deposit (#1708 merge)

@@ -29,6 +29,7 @@ func TestExecuteRefund_ShortfallCreatesPaymentRecord(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	orgID := tenantID
 	userID := uuid.New().String()
 	require.NoError(t, db.Create(&models.User{
@@ -50,11 +51,10 @@ func TestExecuteRefund_ShortfallCreatesPaymentRecord(t *testing.T) {
 		CashPaid:         models.FromYuan(200),
 		PricingBreakdown: strPtr(`{"base_daily_rent":1000,"rent_days":35,"tiers":[{"days_max":30,"discount_percent":0,"daily_rate":1000},{"days_max":35,"discount_percent":20,"daily_rate":1000}],"tier_segments":[{"tier":1,"days":30,"rate":1000,"discount":1,"subtotal":30000},{"tier":2,"days":5,"rate":1000,"discount":0.8,"subtotal":4000}],"total_amount":34000}`),
 	}
+	testfixtures.SeedUserFK(t, db, order.UserID, order.TenantID, order.OrgID)
+	testfixtures.SeedInstrumentFK(t, db, order.InstrumentID, order.TenantID, order.OrgID)
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
-	require.NoError(t, db.Create(&models.Instrument{
-		ID: order.InstrumentID, TenantID: tenantID, OrgID: &orgID,
-		SN: "SN-SHORTFALL-1", StockStatus: "rented",
-	}).Error)
 
 	result, err := executeRefund(db, order)
 	require.NoError(t, err)
@@ -83,6 +83,7 @@ func TestExecuteRefund_ShortfallIdempotent(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	orgID := tenantID
 	userID := uuid.New().String()
 	require.NoError(t, db.Create(&models.User{
@@ -102,11 +103,10 @@ func TestExecuteRefund_ShortfallIdempotent(t *testing.T) {
 		CashPaid:         models.FromYuan(200),
 		PricingBreakdown: strPtr(`{"base_daily_rent":1000,"rent_days":35,"tiers":[{"days_max":30,"discount_percent":0,"daily_rate":1000},{"days_max":35,"discount_percent":20,"daily_rate":1000}],"tier_segments":[{"tier":1,"days":30,"rate":1000,"discount":1,"subtotal":30000},{"tier":2,"days":5,"rate":1000,"discount":0.8,"subtotal":4000}],"total_amount":34000}`),
 	}
+	testfixtures.SeedUserFK(t, db, order.UserID, order.TenantID, order.OrgID)
+	testfixtures.SeedInstrumentFK(t, db, order.InstrumentID, order.TenantID, order.OrgID)
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
-	require.NoError(t, db.Create(&models.Instrument{
-		ID: order.InstrumentID, TenantID: tenantID, OrgID: &orgID,
-		SN: "SN-SHORTFALL-IDEM", StockStatus: "rented",
-	}).Error)
 
 	// 第一次：生成记录 + 回退
 	_, err := executeRefund(db, order)
@@ -131,6 +131,7 @@ func TestApplySideEffects_ShortfallClosesLoop(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	orgID := tenantID
 	userID := uuid.New().String()
 	require.NoError(t, db.Create(&models.User{
@@ -139,7 +140,7 @@ func TestApplySideEffects_ShortfallClosesLoop(t *testing.T) {
 	}).Error)
 
 	orderID := uuid.New().String()
-	require.NoError(t, db.Create(&models.Order{
+	ord2443_0 := models.Order{
 		ID: orderID, TenantID: tenantID, OrgID: orgID, UserID: userID,
 		InstrumentID:     uuid.New().String(),
 		StartDate:        strPtr("2026-08-01"),
@@ -149,7 +150,9 @@ func TestApplySideEffects_ShortfallClosesLoop(t *testing.T) {
 		Deposit:          0,
 		CashPaid:         models.FromYuan(200),
 		PricingBreakdown: strPtr(`{"base_daily_rent":1000,"rent_days":35,"tiers":[{"days_max":30,"discount_percent":0,"daily_rate":1000},{"days_max":35,"discount_percent":20,"daily_rate":1000}],"tier_segments":[{"tier":1,"days":30,"rate":1000,"discount":1,"subtotal":30000},{"tier":2,"days":5,"rate":1000,"discount":0.8,"subtotal":4000}],"total_amount":34000}`),
-	}).Error)
+	}
+	testfixtures.SeedOrderParents(t, db, &ord2443_0)
+	require.NoError(t, db.Create(&ord2443_0).Error)
 	require.NoError(t, db.Create(&models.Instrument{
 		ID: uuid.New().String(), TenantID: tenantID, OrgID: &orgID,
 		SN: "SN-SHORTFALL-LOOP", StockStatus: "available",
@@ -188,6 +191,7 @@ func TestPrepayShortfall_OrderTypeAccepted(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	userID := uuid.New().String()
 	order := models.Order{
 		ID:           uuid.New().String(),
@@ -197,6 +201,9 @@ func TestPrepayShortfall_OrderTypeAccepted(t *testing.T) {
 		InstrumentID: uuid.New().String(),
 		Status:       models.OrderStatusReturning,
 	}
+	testfixtures.SeedUserFK(t, db, order.UserID, order.TenantID, order.OrgID)
+	testfixtures.SeedInstrumentFK(t, db, order.InstrumentID, order.TenantID, order.OrgID)
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 
 	router := gin.New()
@@ -232,6 +239,7 @@ func TestShortfallNotification_Structured(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	orgID := tenantID
 	userID := uuid.New().String()
 	require.NoError(t, db.Create(&models.User{
@@ -252,11 +260,10 @@ func TestShortfallNotification_Structured(t *testing.T) {
 		ShippingFee:      models.FromYuan(10),
 		PricingBreakdown: strPtr(`{"base_daily_rent":1000,"rent_days":35,"tiers":[{"days_max":30,"discount_percent":0,"daily_rate":1000},{"days_max":35,"discount_percent":20,"daily_rate":1000}],"tier_segments":[{"tier":1,"days":30,"rate":1000,"discount":1,"subtotal":30000},{"tier":2,"days":5,"rate":1000,"discount":0.8,"subtotal":4000}],"total_amount":34000}`),
 	}
+	testfixtures.SeedUserFK(t, db, order.UserID, order.TenantID, order.OrgID)
+	testfixtures.SeedInstrumentFK(t, db, order.InstrumentID, order.TenantID, order.OrgID)
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
-	require.NoError(t, db.Create(&models.Instrument{
-		ID: order.InstrumentID, TenantID: tenantID, OrgID: &orgID,
-		SN: "SN-SHORTFALL-NOTIF", StockStatus: "rented",
-	}).Error)
 
 	_, err := executeRefund(db, order)
 	require.NoError(t, err)
@@ -293,6 +300,7 @@ func TestRefundReceipt_ThankYouAndPayments(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	orgID := tenantID
 	userID := uuid.New().String()
 
@@ -307,6 +315,9 @@ func TestRefundReceipt_ThankYouAndPayments(t *testing.T) {
 		PrepaidPointsUsed: 0,
 		ShippingFee:       0,
 	}
+	testfixtures.SeedUserFK(t, db, order.UserID, order.TenantID, order.OrgID)
+	testfixtures.SeedInstrumentFK(t, db, order.InstrumentID, order.TenantID, order.OrgID)
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
 	require.NoError(t, db.Create(&models.OrderPaymentRecord{
 		ID: uuid.New().String(), TenantID: tenantID, OrgID: &orgID, UserID: userID,
@@ -344,6 +355,7 @@ func TestCalculatePayment_Shortfall(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID) // #2443: strict schema tenant FK
 	orgID := tenantID
 	userID := uuid.New().String()
 	require.NoError(t, db.Create(&models.User{
@@ -364,11 +376,10 @@ func TestCalculatePayment_Shortfall(t *testing.T) {
 		ShippingFee:      models.FromYuan(10),
 		PricingBreakdown: strPtr(`{"base_daily_rent":1000,"rent_days":35,"tiers":[{"days_max":30,"discount_percent":0,"daily_rate":1000},{"days_max":35,"discount_percent":20,"daily_rate":1000}],"tier_segments":[{"tier":1,"days":30,"rate":1000,"discount":1,"subtotal":30000},{"tier":2,"days":5,"rate":1000,"discount":0.8,"subtotal":4000}],"total_amount":34000}`),
 	}
+	testfixtures.SeedUserFK(t, db, order.UserID, order.TenantID, order.OrgID)
+	testfixtures.SeedInstrumentFK(t, db, order.InstrumentID, order.TenantID, order.OrgID)
+	testfixtures.SeedOrderParents(t, db, &order) // #2443: strict schema order FKs
 	require.NoError(t, db.Create(&order).Error)
-	require.NoError(t, db.Create(&models.Instrument{
-		ID: order.InstrumentID, TenantID: tenantID, OrgID: &orgID,
-		SN: "SN-SHORTFALL-CALC", StockStatus: "rented",
-	}).Error)
 
 	// 生成补缴记录（结算触发）
 	_, err := executeRefund(db, order)

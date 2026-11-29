@@ -1,0 +1,13 @@
+# build=1.0.7cd1c190f commit=7cd1c190fffc13ee9f37988841acb00ac5a7aabb dirty=false tree=7d464a7a5
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-2434/frontend-mobile
+
+ ✓ scripts/page-smoke/back-nav-2434.test.jsx (11 tests | 7 skipped) 22ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed | 7 skipped (11)
+   Start at  15:35:59
+   Duration  1.92s (transform 147ms, setup 69ms, collect 328ms, tests 22ms, environment 753ms, prepare 335ms)
+
+MODE_EXIT=0
