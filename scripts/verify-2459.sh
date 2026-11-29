@@ -335,13 +335,22 @@ case "$ROW" in
     r22)
         APP="$REPO_ROOT/frontend-pc/src/App.jsx"
         PAGE="$REPO_ROOT/frontend-pc/src/pages/merchant/MerchantProfile.jsx"
+        API="$REPO_ROOT/frontend-pc/src/services/api.js"
         body="" rc=0
         route_ok=0; menu_bit=0; api_call=0
         grep -qF "/merchant/profile" "$APP" && route_ok=1
-        # MENU_BIT 记录实际权限位值（SysPermOrganizationUpdate=10），不是布尔 1/0，
+        # MENU_BIT 记录实际权限位值（SysPermOrganizationView=10），不是布尔 1/0，
         # 以便与计划/G0/合同中的 `MENU_BIT=10` 断言逐字一致。
         grep -qF "sysPermBits: [10]" "$APP" && menu_bit=10
-        if [ -f "$PAGE" ] && grep -qF "/merchant/self" "$PAGE"; then api_call=1; fi
+        # Plan 变更点 7：前端必须经 `services/api.js` 的 merchantApi helper 访问自助通道
+        # （Round 2 审计低风险项 2：此前页面直连 api.get/api.put，api.js 条目悬空）。
+        if [ -f "$API" ] && [ -f "$PAGE" ] \
+            && grep -qF "export const merchantApi" "$API" \
+            && grep -qF "'/merchant/self'" "$API" \
+            && grep -qF "merchantApi.getSelf(" "$PAGE" \
+            && grep -qF "merchantApi.updateSelf(" "$PAGE"; then
+            api_call=1
+        fi
         body+="ROUTE_OK=$route_ok"$'\n'
         body+="MENU_BIT=$menu_bit"$'\n'
         body+="API_CALL=$api_call"$'\n'
