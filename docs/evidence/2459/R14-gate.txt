@@ -1,2 +1,11 @@
 # build=1.0.49bb1a57 # commit=49bb1a57eb76a02d3d8d6d094f651e63c5f1218f # dirty=false
-GATE_RESULT=PENDING
+FULL_SUITE_CMD=cd backend && go build ./... && KEEP_TEST_DB=1 go test ./handlers -count=1 -timeout 30m && go test ./services -count=1 -timeout 15m
+FULL_SUITE_EXIT=0
+FAIL_COUNT=0
+PANIC_COUNT=0
+GATE_RESULT=PASS
+GATE_PLAN_SHA_MATCH=1
+REBUILT_ROWS=22
+P5=PASS
+PLAN_SOURCE=PASS
+

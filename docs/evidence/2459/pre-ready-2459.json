@@ -1,16 +1,16 @@
 {
   "issue": 2459,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2459/docs/evidence/2459/plan.md",
-  "plan_sha256": "c945a649bec94a7a07217c77441496bfe3c2481ef6c2f8b81dbcb52e0c237cd1",
-  "config_sha": "db40145bac55c26278f9da24652d1a7bad2ebaca",
+  "plan": "/tmp/opencode/tuneloop/wt-2459/docs/evidence/2459/plan.md",
+  "plan_sha256": "de3f3c5a058e5bfc5f2a310797128b7293f7ea7b6f4c24cea6ed6203cfce7715",
+  "config_sha": "c7991f9d0d96b89d8454ae2f0f963b8135fcd85b",
   "provenance": {
-    "build": "1.0.9e331203",
-    "commit": "9e3312033c7864795a129e46cdf9590db17db0b7",
+    "build": "1.0.49bb1a57",
+    "commit": "49bb1a57eb76a02d3d8d6d094f651e63c5f1218f",
     "dirty": false
   },
-  "summary": "/home/coder/worktrees/tuneloop/wt-2459/tmp/work-summary-2459.md",
-  "timestamp": "20261125-081208",
+  "summary": "/tmp/opencode/tuneloop/wt-2459/tmp/work-summary-2459.md",
+  "timestamp": "20261129-203357",
   "checks": [
     {
       "id": "P1",
@@ -20,7 +20,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 18 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 22 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -35,17 +35,17 @@
     {
       "id": "P12",
       "status": "PASS",
-      "detail": "Evidence Contract complete: 18 row(s) match the plan and have durable artifacts"
+      "detail": "Evidence Contract complete: 22 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
       "status": "PASS",
-      "detail": "artifact provenance matches evidence (18 artifacts)"
+      "detail": "artifact provenance matches evidence (22 artifacts)"
     },
     {
       "id": "P18",
-      "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (db40145bac55c26278f9da24652d1a7bad2ebaca)"
+      "status": "WARN",
+      "detail": "tooling_commit mismatch: evidence=7abe05f5b5aaed05f05df4017673cd91fe868714 config_sha=c7991f9d0d96b89d8454ae2f0f963b8135fcd85b"
     },
     {
       "id": "P15",
@@ -63,9 +63,19 @@
       "detail": "plan snapshot and Accepted Plan comment match the gated plan"
     },
     {
+      "id": "P19",
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
+    },
+    {
+      "id": "P20",
+      "status": "N/A",
+      "detail": "independent issue: P5 owns the full gate"
+    },
+    {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (eb6579802e7f1083586a6428fef344c4c6c110bc); source head=cache(reused:non-input) baseline=cache"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (ad87e207324bebe70029924efe623ea086cf118e); source head=cache baseline=cache"
     },
     {
       "id": "P6",
@@ -95,7 +105,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2459; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2459"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2459; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2459"
     },
     {
       "id": "P13",
