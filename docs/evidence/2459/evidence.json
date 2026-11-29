@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "issue": 2459,
-  "build": "1.0.49bb1a57",
-  "commit": "49bb1a57eb76a02d3d8d6d094f651e63c5f1218f",
+  "build": "1.0.0705d2d7",
+  "commit": "0705d2d7ac33d0e40179dc1aa823c34545d47236",
   "dirty": false,
-  "plan_sha256": "de3f3c5a058e5bfc5f2a310797128b7293f7ea7b6f4c24cea6ed6203cfce7715",
+  "plan_sha256": "f8c543d53078b0ab784254a3d97fcfc46536ba59c10224bdb6761e183dc27f45",
   "gate": {
-    "plan_sha256": "de3f3c5a058e5bfc5f2a310797128b7293f7ea7b6f4c24cea6ed6203cfce7715"
+    "plan_sha256": "f8c543d53078b0ab784254a3d97fcfc46536ba59c10224bdb6761e183dc27f45"
   },
-  "tooling_commit": "7abe05f5b5aaed05f05df4017673cd91fe868714",
+  "tooling_commit": "c7991f9d0d96b89d8454ae2f0f963b8135fcd85b",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2459（issue-2459, base origin/develop）；fake IAM + 一次性 PG + go build/vet",
   "rows": [
     {
