@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # verify-2657.sh — Evidence Contract 执行器（#2657，A 口径：no-mirror 登记）。
 #
-# 用法：bash scripts/verify-2657.sh <r3|r6>
+# 用法：bash scripts/verify-2657.sh <r3|r6|r7>
 #
 #   r3  docs/evidence/2657/R3-no-mirror-registry.txt  登记闭环（清洁树）+ 三组负例
 #   r6  docs/evidence/2657/R6-go-build.txt            注释改动不破坏编译与格式
+#   r7  docs/evidence/<ISSUE>/R1-nomirror-removal-negative.txt
+#       删除既有 no-mirror 登记行 → 门禁 fail-loud（绿样 + 红样成对）。
+#       **#2661 校正**：#2657 R1 的旧负例措辞「从 REGISTRY_ROLE 删掉 user_cache.go
+#       行」不可执行——user_cache.go 从未进入 REGISTRY_ROLE（这正是 develop 变红
+#       的原因），删不存在的行是 no-op。可执行负例 = 删 REGISTRY_ROLE_NO_MIRROR 行。
+#       依赖提示：r7 用 python3 定位 `REGISTRY_ROLE_NO_MIRROR="$(cat <<'TSV'` 与
+#       结束锚点 `TSV`；若 verify-2647.sh 改用 `read -r -d ''` 等写法，r7 必须同步。
 #
 # 设计约束（与 #2653 D7 同口径）：扫描/门禁判定的唯一来源是
 # scripts/verify-2647.sh 的 scan_sites / gate_run。本脚本只做三件事：
@@ -21,7 +28,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 
-ISSUE=2657
+ISSUE="${ISSUE_OVERRIDE:-2657}"
 EDIR="docs/evidence/$ISSUE"
 WORK="$ROOT/tmp/evidence-$ISSUE"
 BASE="$ROOT/scripts/verify-2647.sh"
@@ -83,11 +90,36 @@ open(path, 'w', encoding='utf-8').write(src[:idx] + row + '\n' + src[idx:])
 PY
 }
 
+# remove_nomirror_row <script> <path>：删除 no-mirror 登记表中 path 命中的行，打印删除行数。
+# 锚点缺失（here-doc 结构被改写）→ python3 抛异常 → 非 0 退出；调用方必须判红，
+# 禁止「删 0 行仍报 PASS」。
+remove_nomirror_row() {
+  python3 - "$1" "$2" <<'PY'
+import sys
+
+path, target = sys.argv[1], sys.argv[2]
+src = open(path, encoding='utf-8').read()
+marker = "REGISTRY_ROLE_NO_MIRROR=\"$(cat <<'TSV'\n"
+end_marker = "\nTSV\n)\""
+start = src.index(marker) + len(marker)
+end = src.index(end_marker, start)
+body = src[start:end + 1]
+lines = body.split('\n')
+if lines and lines[-1] == '':
+    lines = lines[:-1]
+kept = [line for line in lines if line.split('\t')[0] != target]
+removed = len(lines) - len(kept)
+out = src[:start] + '\n'.join(kept) + ('\n' if kept else '') + src[end + 1:]
+open(path, 'w', encoding='utf-8').write(out)
+print(removed)
+PY
+}
+
 ROW="${1:-}"
 case "$ROW" in
-  r3|r6) ;;
+  r3|r6|r7) ;;
   *)
-    echo "usage: $0 <r3|r6>" >&2
+    echo "usage: $0 <r3|r6|r7>" >&2
     exit 2
     ;;
 esac
@@ -96,6 +128,7 @@ rc=0
 case "$ROW" in
   r3) ARTIFACT="$EDIR/R3-no-mirror-registry.txt" ;;
   r6) ARTIFACT="$EDIR/R6-go-build.txt" ;;
+  r7) ARTIFACT="$EDIR/R1-nomirror-removal-negative.txt" ;;
 esac
 
 # ---------------------------------------------------------------------- R3
@@ -245,6 +278,87 @@ PY
   if ! gofmt -e "$broken" > /dev/null 2>&1; then parse_neg=1; fi
   echo "GO_PARSE_NEGATIVE=$parse_neg" >> "$artifact"
   [ "$parse_neg" = "1" ] || local_rc=1
+
+  return "$local_rc"
+}
+
+# ---------------------------------------------------------------------- R7
+# #2661：「删除既有 no-mirror 登记行 → 门禁 fail-loud」的可执行负例。
+# 绿样与红样跑**同一份门禁、同一棵树**，唯一差异是副本脚本里
+# `backend/handlers/user_cache.go` 的 no-mirror 登记行被删掉（1 → 0）。
+# 判定逻辑零复制：两次都经 verify-2647.sh 的 gate_run。
+row_r7() {
+  local artifact="$ARTIFACT" local_rc=0
+
+  # --- 1) 绿样：未改动的登记表 -----------------------------------------
+  local green_tokens="$WORK/r7-green-tokens.txt"
+  gate "$ROOT" "$green_tokens"
+  local green_rc=$?
+  local green_exempt
+  green_exempt="$(token_of "$green_tokens" NO_MIRROR_REGISTRY_EXEMPT)"
+
+  # --- 2) 红样：副本删除 user_cache.go 的 no-mirror 登记行 --------------
+  local red_script="$WORK/r7-nomirror-removal/scripts/verify-2647.sh"
+  rm -rf "$WORK/r7-nomirror-removal"
+  mkdir -p "$(dirname "$red_script")"
+  cp "$BASE" "$red_script"
+  local removed
+  removed="$(remove_nomirror_row "$red_script" 'backend/handlers/user_cache.go')"
+  local rm_rc=$?
+  if [ "$rm_rc" != "0" ]; then
+    echo "R7_REMOVED_ROWS=ANCHOR_MISSING"
+    echo "R7_REMOVED_ROWS=ANCHOR_MISSING" >> "$artifact"
+    return 2
+  fi
+
+  local red_tokens="$WORK/r7-red-tokens.txt"
+  gate "$ROOT" "$red_tokens" "$red_script"
+  local red_rc=$?
+  local red_enum red_unreg red_ram red_exempt
+  red_enum="$(token_of "$red_tokens" ROLE_SITES_ENUM)"
+  red_unreg="$(token_of "$red_tokens" ROLE_SITES_UNREGISTERED)"
+  red_ram="$(token_of "$red_tokens" ROLE_ASSIGN_WITHOUT_MIRROR)"
+  red_exempt="$(token_of "$red_tokens" NO_MIRROR_REGISTRY_EXEMPT)"
+
+  # 归因：转红必须来自被删登记的站点，而不是无关 token。
+  local red_detail="$red_tokens.detail" assert_unreg=0 assert_ram=0
+  if grep -q '^ASSERT_FAIL: ROLE_SITES_UNREGISTERED=backend/handlers/user_cache.go ' "$red_detail" 2>/dev/null; then
+    assert_unreg=1
+  fi
+  if grep -q '^ASSERT_FAIL: ROLE_ASSIGN_WITHOUT_MIRROR backend/handlers/user_cache.go:' "$red_detail" 2>/dev/null; then
+    assert_ram=1
+  fi
+
+  # --- 3) 默认口径守卫：ISSUE 默认值仍为 2657 --------------------------
+  local default_issue
+  default_issue="$(grep -c '^ISSUE="${ISSUE_OVERRIDE:-2657}"$' "$ROOT/scripts/verify-2657.sh" 2>/dev/null || true)"
+  default_issue="${default_issue:-0}"
+
+  {
+    echo "R7_GREEN_EXIT=$green_rc"
+    echo "R7_GREEN_EXEMPT=$green_exempt"
+    echo "R7_REMOVED_ROWS=$removed"
+    echo "R7_RED_EXIT=$red_rc"
+    echo "R7_RED_ROLE_SITES_ENUM=$red_enum"
+    echo "R7_RED_UNREGISTERED=$red_unreg"
+    echo "R7_RED_RAM=$red_ram"
+    echo "R7_RED_EXEMPT=$red_exempt"
+    echo "R7_RED_ASSERT_UNREGISTERED=$assert_unreg"
+    echo "R7_RED_ASSERT_RAM=$assert_ram"
+    echo "R7_DEFAULT_ISSUE_2657=$default_issue"
+  } >> "$artifact"
+
+  [ "$green_rc" = "0" ] || local_rc=1
+  [ "$green_exempt" = "1" ] || local_rc=1
+  [ "$removed" = "1" ] || local_rc=1
+  [ "$red_rc" = "1" ] || local_rc=1
+  [ "$red_enum" = "9" ] || local_rc=1
+  [ "$red_unreg" = "1" ] || local_rc=1
+  [ "$red_ram" = "1" ] || local_rc=1
+  [ "$red_exempt" = "0" ] || local_rc=1
+  [ "$assert_unreg" = "1" ] || local_rc=1
+  [ "$assert_ram" = "1" ] || local_rc=1
+  [ "$default_issue" = "1" ] || local_rc=1
 
   return "$local_rc"
 }
