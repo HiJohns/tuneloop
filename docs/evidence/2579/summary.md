@@ -44,3 +44,7 @@
 | 导出字段 ⊆ 列表可见（裁决 1；金额列仅管理级，后端 + 前端同口径） | PASS |
 | 文档先行统一（裁决 3） | PASS |
 | 前端字段常量与角色裁剪单测（裁决 1） | PASS |
+
+## 全量 gate 说明
+
+本单为独立 Issue，**全量 gate N/A**（不逐单重复执行）：已由批次 gate `docs/evidence/batch/drift-backfill-1128/full-gate.txt` 覆盖（`source_tree=395635d10`，`FULL_SUITE_EXIT=0`、`FAIL_COUNT=0`、`PANIC_COUNT=0`，该树为 HEAD 的祖先）。本单增量由定向测试（导出取值/未知字段/角色裁剪）+ 编译冒烟 + 前端构建与单测承担。
