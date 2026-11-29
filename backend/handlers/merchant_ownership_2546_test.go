@@ -34,7 +34,6 @@ import (
 
 	"tuneloop-backend/database"
 	"tuneloop-backend/handlers/testfixtures"
-	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
 	"tuneloop-backend/testutil"
@@ -231,27 +230,6 @@ func seedOwnershipFixture2546(t *testing.T) ownershipFixture2546 {
 	}
 
 	return f
-}
-
-// ownershipRouterPlatform2546：#2459 Rev.6 R12 后，商户名变更只能由平台/系统管理员
-// 经 PUT /merchants/:id 完成（商户管理员 → 403/40303，改走自助通道）。
-func ownershipRouterPlatform2546(t *testing.T, tenantID, orgID string) *gin.Engine {
-	t.Helper()
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.Use(func(c *gin.Context) {
-		actor := testutil.TestActor{
-			TenantID: tenantID, OrgID: orgID, UserID: uuid.NewString(),
-			Role: "NAMESPACE_ADMIN", SysPerm: 1 << middleware.SysPermTenantUpdate,
-		}
-		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
-		c.Next()
-	})
-	members := &MerchantMemberHandler{}
-	merchants := &MerchantHandler{}
-	r.PUT("/merchants/:id", merchants.UpdateMerchant)
-	r.PUT("/merchants/:id/transfer-ownership", members.TransferOwnership)
-	return r
 }
 
 func ownershipRouter2546(t *testing.T, tenantID, orgID string) *gin.Engine {

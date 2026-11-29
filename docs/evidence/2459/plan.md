@@ -1,5 +1,9 @@
 ## Accepted Plan — #2459 v6（商户改名先写 IAM + 平台与商户自助**双通道** + namespace 内唯一 + 半态一致性）｜Rev.6（G0 R19–R21 与矩阵/合同同义 + R14 22 行 + 结构锚点对齐 #2546）
 
+> **Rev.6.1（2026-11-29，实施期补登，不改任何验收口径）**：Rev.6 的 `### Files` 漏登了 R12 断言翻转的承载文件
+> `backend/handlers/merchant_ownership_2546_test.go`（`TestUpdateMerchantCombinedFields_2546` 的 name 断言翻转），
+> 本轮补登该文件并在「语义变更：被翻转的既有断言」表补一行；矩阵 / G0 / Evidence Contract 行与 22 行口径**完全不变**。
+>
 > **Rev.6 说明（修 #2459 v5 plan_gap 5 项 + 结构锚点漂移）**：
 > ① **Gap 1（阻塞）G0 R20 整行替换**为「self 通道跨商户拒绝」（`R20-self-cross-tenant.txt`、`STATUS=403`/`CODE=40301`/`IAM_CALLS=0`）；删除旧稿「IAM 全 namespace 分页 / `R20-iam-pagination.txt` / `PAGINATION_USED` / `FETCHED_ALL`」——分页语义已由 **R18** 覆盖。
 > ② **Gap 2（阻塞）G0 R21 整行替换**为「半态一致性（admin 失败不回滚名称）」（`R21-half-state.txt`、`NAME_UPDATED=1`/`IAM_NAME_MATCH=1`）；删除旧稿「同名冲突 / `R21-conflict.txt` / `CONFLICT=409`」——冲突语义已由 **R13/R17** 覆盖。
@@ -132,6 +136,7 @@
 |---|---|---|---|
 | 矩阵 R12 | 平台/系统管理员改名 → `403/40301`（仅商户管理员可改） | `200` + IAM 先改 | Owner 2026-11-25 裁定「平台与商户自助都可以改名」 |
 | `backend/handlers/merchant_update_iam_first_2459_test.go`（R12 用例） | 断言平台管理员 403 | 断言平台管理员 200；商户管理员 `PUT /merchants/:id` → `403/40303`（真实 `RequireSysPerm(8)` 拦截，`IAM_CALLS=0`） | 同上；同时覆盖「商户管理员必须走 self 路由」 |
+| `backend/handlers/merchant_ownership_2546_test.go`（`TestUpdateMerchantCombinedFields_2546`） | 同批提交 `{"name":"N2-2546","phone":…,"admin_uid":…}` 且断言 `NAME_PERSISTED=1` | 去掉 `name`（名称语义由 R1/R12 覆盖），改为断言「名称未被本请求改动 + 普通字段只写一次本地」 | R12 翻转后商户管理员不得经 `/merchants/:id` 改名，旧断言与新语义相反 |
 | `docs/spec/api/api.md` 权限表述 | 仅商户管理员可改 | 平台管理员（`tenant_update`）+ 商户管理员（self，`organization_view`） | 同上 |
 | 矩阵 R2 / G0 R2 / 合同 R2 | 断言 `STATUS=500` | 断言 `STATUS=502` 且 `CODE=50000` | 与 #2457 默认分支逐字同构（D11） |
 | `scripts/verify-2459.sh r14` | `REBUILT_ROWS` 期望 18 | 期望 **22**（`R1–R22`） | Rev.6 起证据行为 22 条 |
@@ -270,6 +275,7 @@
 - `backend/main.go`
 - `backend/handlers/merchant_update_iam_first_2459_test.go`
 - `backend/handlers/merchant_self_route_2459_test.go`
+- `backend/handlers/merchant_ownership_2546_test.go`
 - `frontend-pc/src/pages/merchant/MerchantProfile.jsx`
 - `frontend-pc/src/App.jsx`
 - `frontend-pc/src/services/api.js`
