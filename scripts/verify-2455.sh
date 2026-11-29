@@ -412,6 +412,32 @@ _row_r10_body() { # <artifact> <services-db>
     printf '%s\n' "$prov"
     echo "GATE_RESULT=PENDING"
   } > "$artifact"
+  # 1.5) reuse 模式：先用 gate-run.sh 跑**一次**全量（日志/JSON 落盘保留），
+  #      pre-ready 的 P5 随后以同一 commit+command 命中 gate 缓存，不会再执行第二次。
+  local preloaded_json="$ROOT/tmp/gate-head-$ISSUE.json" preloaded_log="$ROOT/tmp/gate-head-$ISSUE.log"
+  if [ "${R10_REUSE_GATE_SUITE:-1}" = "1" ]; then
+    ( cd "$ROOT" && bash "$HOME/.config/opencode/scripts/gate-run.sh" \
+        --repo "$ROOT" --commit HEAD --command "$full_cmd" --adapter go \
+        --output "$preloaded_json" --log "$preloaded_log" \
+        --lock-scope host --lock-slots 1 ) > "$ROOT/tmp/gate-preload-$ISSUE.out" 2>&1 || true
+    echo "# 全量执行：gate-run.sh（单次；pre-ready 的 P5 复用该结果）" >> "$log"
+    [ -f "$preloaded_log" ] && { echo "--- gate-run full-suite log ---"; cat "$preloaded_log"; } >> "$log"
+    if [ -f "$preloaded_json" ]; then
+      local gexit
+      gexit="$(jq -r '.exit_code // 1' "$preloaded_json" 2>/dev/null || echo 1)"
+      fail_count="$(jq -r '(.failures | length) // 0' "$preloaded_json" 2>/dev/null || echo 0)"
+      panic_count="$(grep -ci 'panic:' "$preloaded_log" 2>/dev/null || echo 0)"
+      R10_GATE_PRELOADED=1
+      echo "GATE_PRELOAD_EXIT=$gexit" >> "$log"
+      echo "GATE_PRELOAD_FAILURES=$fail_count" >> "$log"
+      echo "GATE_PRELOAD_PANICS=$panic_count" >> "$log"
+      if [ "$gexit" = "0" ]; then suite_exit=0; services_exit=0; else suite_exit=1; services_exit=1; fi
+    else
+      echo "FATAL: gate-run produced no json" >&2
+      suite_exit=1; services_exit=1; fail_count=PENDING; panic_count=PENDING
+    fi
+  fi
+
   if [ -f "$summary" ] && [ -f "$changed" ]; then
     ( cd "$ROOT" && OPENCODE_WORKTREE_ROOT="${OPENCODE_WORKTREE_ROOT:-$HOME/worktrees}" \
         bash "$HOME/.config/opencode/scripts/pre-ready-check.sh" "$ISSUE" \
@@ -432,32 +458,9 @@ _row_r10_body() { # <artifact> <services-db>
         --report "$report" ) > "$log.gate" 2>&1 || true
   fi
 
-  # 2.5) reuse 模式：从 gate 的同一份全量日志派生 suite token（不重复执行）。
-  if [ "${R10_REUSE_GATE_SUITE:-1}" = "1" ]; then
-    local gatedir glog
-    gatedir="$(ls -dt "$ROOT"/tmp/pre-ready-$ISSUE.* 2>/dev/null | head -1)"
-    glog="$gatedir/gate-head.log"
-    if [ -f "$glog" ]; then
-      { echo "--- gate P5 full-suite log (${gatedir##*/}) ---"; cat "$glog"; } >> "$log"
-      fail_count="$(grep -c -- '--- FAIL' "$glog" || true)"
-      panic_count="$(grep -ci 'panic:' "$glog" || true)"
-      if grep -qE '^ok[[:space:]]+tuneloop-backend/handlers' "$glog" && \
-         ! grep -qE '^FAIL[[:space:]]+tuneloop-backend/handlers' "$glog"; then
-        suite_exit=0
-      else
-        suite_exit=1
-      fi
-      if grep -qE '^ok[[:space:]]+tuneloop-backend/services' "$glog" && \
-         ! grep -qE '^FAIL[[:space:]]+tuneloop-backend/services' "$glog"; then
-        services_exit=0
-      else
-        services_exit=1
-      fi
-      echo "--- 派生（同一份日志）：handlers=$suite_exit services=$services_exit fail=$fail_count panic=$panic_count" >> "$log"
-    else
-      echo "FATAL: gate log not found: $glog" >&2
-      suite_exit=1; services_exit=1; fail_count=PENDING; panic_count=PENDING
-    fi
+  # 2.5) reuse 模式：token 已在 1.5) 由 gate-run 的 JSON + 日志派生，此处无需再派生。
+  if [ "${R10_REUSE_GATE_SUITE:-1}" = "1" ] && [ "${R10_GATE_PRELOADED:-0}" != "1" ]; then
+    echo "WARN: reuse 模式未有 gate-run 结果，token 可能为 PENDING" >&2
   fi
 
   # 3) plan-source 四源一致（Accepted Plan 评论 / plan.md / gate / evidence.json）。

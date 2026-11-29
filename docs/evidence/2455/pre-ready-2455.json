@@ -1,16 +1,16 @@
 {
   "issue": 2455,
-  "overall": "FAIL",
+  "overall": "PASS",
   "plan": "docs/evidence/2455/plan.md",
   "plan_sha256": "329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e",
-  "config_sha": "526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa",
+  "config_sha": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
   "provenance": {
     "build": "1.0.f66d3be",
     "commit": "f66d3beaf1856b885fc345b4aa5ff80b51187aa0",
     "dirty": false
   },
   "summary": "/tmp/opencode/tuneloop/wt-2455/tmp/work-summary-2455.md",
-  "timestamp": "20261129-022102",
+  "timestamp": "20261129-054058",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit mismatch: evidence=886b9ff6334e454baf9cabf1344dce83f9d1ec90 config_sha=526c4cf261d0afbdfefe3a60268d1c53cbb8b7aa"
+      "detail": "tooling_commit mismatch: evidence=2d5b10e3893ea1e3b0ddf59687d5e63edae63a9d config_sha=1e36c84694ebc1cde44b21618c8a25b8f618899c"
     },
     {
       "id": "P15",
@@ -69,8 +69,8 @@
     },
     {
       "id": "P5",
-      "status": "FAIL",
-      "detail": "working tree is dirty or has untracked files (only tmp/ and --allow-file are allowed):  docs/evidence/2455/evidence.json"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run"
     },
     {
       "id": "P6",
