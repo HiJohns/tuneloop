@@ -1,5 +1,5 @@
-# build=1.0.6bfc3f059 # commit=6bfc3f0593c3f35c080ea3c2a34804a14c8e468e # dirty=true
-GENERATED_AT_HEAD=dd35e94d0a101a1a89ba0af5bc629edfaac0fc5e
+# build=1.0.6bfc3f059 # commit=6bfc3f0593c3f35c080ea3c2a34804a14c8e468e # dirty=false
+GENERATED_AT_HEAD=438bee6bd5db601e0d7fbb4e56a7974738e3d20e
 # D11/D12：文档单一字段口径（api.md §5.8.2）+ 角色裁剪 + 未知字段 400，且文档提交早于代码提交
 DOC_SINGLE_FIELDSET=1
 DOC_ROLE_TRIM=1
