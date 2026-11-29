@@ -2,7 +2,7 @@
 GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833
 table	source	model	has_org_id	identity_refs	gate_refs	test_identity_refs	sql_refs	field_refs	plumbing_dep	frontend_refs	doc_refs	db_default	index_names	class	env
 appeals	model	Appeal	yes	7	14	7	5	2	auto-scope	34	11	none	idx_appeals_tenant	redundant	pre
-audit_logs	model	AuditLog	yes	6	9	3	0	6	auto-scope	34	9	none	idx_audit_logs_tenant_id	redundant	pre
+audit_logs	model	AuditLog	yes	7	10	3	0	7	auto-scope	34	14	none	idx_audit_logs_tenant_id	redundant	pre
 bak_2211_order_payment_records	backup-only	-	unknown	0	0	0	0	0	none	34	4	none	-	backup	pre-only
 bak_2211_points_transactions	backup-only	-	unknown	0	0	0	0	0	none	34	4	none	-	backup	pre-only
 bak_2211_users	backup-only	-	unknown	0	0	0	0	0	none	34	4	none	-	backup	pre-only
@@ -11,49 +11,49 @@ brand_configs	model	BrandConfig	no	0	0	0	0	0	auto-scope	34	5	none	idx_brand_conf
 categories	model	Category	no	4	11	7	2	2	auto-scope	34	11	zero-uuid	idx_categories_tenant	anchor-candidate	pre
 clients	model	Client	no	1	1	0	1	0	auto-scope	34	9	zero-uuid	idx_clients_tenant	anchor-candidate	pre
 damage_reports	model	DamageReport	yes	4	25	21	1	4	auto-scope	34	8	none	idx_damage_reports_tenant	redundant	pre
-deposits	model	Deposit	no	3	3	0	2	1	auto-scope	34	5	none	idx_deposits_tenant	anchor-candidate	pre
+deposits	model	Deposit	no	3	4	1	2	1	auto-scope	34	5	none	idx_deposits_tenant	anchor-candidate	pre
 electronic_contracts	model	ElectronicContract	yes	2	3	1	0	2	auto-scope	34	4	none	idx_electronic_contracts_tenant_id	redundant	pre
 forwarding_sessions	model	ForwardingSession	yes	7	9	2	7	0	auto-scope	34	4	none	idx_fs_tenant	redundant	pre
-instrument_loss_records	model	InstrumentLossRecord	no	1	1	0	0	1	auto-scope	34	3	none	idx_instrument_loss_tenant	anchor-candidate	pre
-instrument_media	model	InstrumentMedia	yes	16	19	3	4	12	auto-scope	34	11	none	idx_media_tenant	redundant	pre
+instrument_loss_records	model	InstrumentLossRecord	no	4	9	5	3	2	auto-scope	34	5	none	idx_instrument_loss_tenant	anchor-candidate	pre
+instrument_media	model	InstrumentMedia	yes	16	19	3	4	12	auto-scope	34	13	none	idx_media_tenant	redundant	pre
 instrument_photo_specs	model	InstrumentPhotoSpec	no	0	0	0	0	0	auto-scope	34	3	none	idx_instrument_photo_specs_tenant_id	metadata	pre
 instrument_promo_overrides	model	InstrumentPromoOverride	no	3	7	4	1	2	auto-scope	34	4	none	-	anchor-candidate	pre
 instrument_properties	model	InstrumentProperty	no	3	4	1	2	1	auto-scope	34	6	none	idx_instrument_properties_property_name	anchor-candidate	pre
-instruments	model	Instrument	yes	60	234	174	30	34	auto-scope	34	23	none	idx_instruments_tenant	redundant	pre
+instruments	model	Instrument	yes	60	241	181	31	33	auto-scope	34	27	none	idx_instruments_tenant	redundant	pre
 inventory_transfers	model	InventoryTransfer	yes	0	0	0	0	0	auto-scope	34	5	zero-uuid	idx_inventory_transfers_tenant	redundant	pre
 invoice_applications	model	InvoiceApplication	no	7	11	4	6	4	auto-scope	34	5	none	idx_invoice_app_tenant	anchor-candidate	pre
-leases	model	Lease	no	5	5	0	4	1	auto-scope	34	7	none	idx_leases_tenant	anchor-candidate	pre
+leases	model	Lease	no	5	6	1	4	1	auto-scope	34	7	none	idx_leases_tenant	anchor-candidate	pre
 maintenance_session_records	model	MaintenanceSessionRecord	no	0	0	0	0	0	auto-scope	34	4	none	idx_maintenance_session_records_tenant_id	metadata	pre
 maintenance_sessions	model	MaintenanceSession	yes	0	0	0	0	0	auto-scope	34	4	none	idx_maintenance_sessions_tenant_id	redundant	pre
 maintenance_tickets	model	MaintenanceTicket	yes	0	0	0	0	0	auto-scope	34	8	zero-uuid	idx_maintenance_tenant	redundant	pre
 maintenance_workers	model	MaintenanceWorker	yes	0	0	0	0	0	auto-scope	34	4	none	idx_maintenance_workers_tenant_id	redundant	pre
-merchant_members	model	MerchantMember	no	14	38	24	11	3	auto-scope	34	17	none	idx_mm_tenant	anchor-candidate	pre
+merchant_members	model	MerchantMember	no	15	41	26	11	4	auto-scope	34	21	none	idx_mm_tenant	anchor-candidate	pre
 merchant_pricing_configs	model	MerchantPricingConfig	no	10	13	3	9	5	auto-scope	34	7	none	-	anchor-candidate	pre
 merchant_settlement_configs	model	MerchantSettlementConfig	no	4	8	4	3	1	auto-scope	34	4	none	idx_settlement_configs_tenant	anchor-candidate	pre
-merchants	model	Merchant	yes	29	126	97	20	18	auto-scope	34	24	none	idx_merchants_tenant	redundant	pre
+merchants	model	Merchant	yes	29	133	104	20	18	auto-scope	34	26	none	idx_merchants_tenant	redundant	pre
 notifications	model	Notification	yes	20	27	7	0	20	auto-scope	34	7	none	idx_notifications_tenant	redundant	pre
 order_payment_allocations	model	OrderPaymentAllocation	no	0	1	1	0	0	auto-scope	34	2	none	-	metadata	post-snapshot
 order_payment_records	model	OrderPaymentRecord	yes	10	115	105	2	8	auto-scope	34	9	none	idx_payment_records_tenant,idx_payment_tenant	redundant	pre
 order_refund_records	model	OrderRefundRecord	no	6	21	15	0	6	auto-scope	34	7	none	-	anchor-candidate	pre
 order_status_history	model	OrderStatusHistory	yes	14	16	2	0	14	auto-scope	34	6	none	idx_order_status_history_tenant_id	redundant	pre
-orders	model	Order	yes	39	287	248	23	21	auto-scope	34	21	zero-uuid	idx_orders_tenant	redundant	pre
+orders	model	Order	yes	39	288	249	23	21	auto-scope	34	24	zero-uuid	idx_orders_tenant	redundant	pre
 ownership_certificates	model	OwnershipCertificate	yes	0	0	0	0	0	auto-scope	34	6	zero-uuid	idx_certificates_tenant	redundant	pre
 payment_sessions	model	PaymentSession	no	1	3	2	1	0	auto-scope	34	4	none	idx_payment_sessions_tenant	anchor-candidate	pre
-pending_orders	model	PendingOrder	no	1	5	4	0	1	auto-scope	34	5	none	-	anchor-candidate	pre
-points_transactions	model	PointsTransaction	no	9	10	1	0	9	auto-scope	34	8	none	idx_points_transactions_tenant_id	anchor-candidate	pre
+pending_orders	model	PendingOrder	no	1	6	5	0	1	auto-scope	34	6	none	-	anchor-candidate	pre
+points_transactions	model	PointsTransaction	no	9	10	1	0	9	auto-scope	34	9	none	idx_points_transactions_tenant_id	anchor-candidate	pre
 properties	model	Property	no	2	3	1	0	2	auto-scope	34	8	none	idx_properties_tenant	anchor-candidate	pre
 property_options	model	PropertyOption	no	5	5	0	0	5	auto-scope	34	4	none	idx_property_options_property_name	anchor-candidate	pre
 repair_requests	model	RepairRequest	no	37	67	30	18	21	auto-scope	34	11	none	idx_repair_requests_tenant	anchor-candidate	pre
-roles	model	Role	no	3	3	0	2	2	auto-scope	34	19	none	-	anchor-candidate	pre
+roles	model	Role	no	3	3	0	2	2	auto-scope	34	25	none	-	anchor-candidate	pre
 settlement_calculations	model	SettlementCalculation	no	3	3	0	0	3	auto-scope	34	5	none	idx_sc_tenant_id	anchor-candidate	pre
 site_images	model	SiteImage	no	0	0	0	0	0	auto-scope	34	5	zero-uuid	idx_site_images_tenant	metadata	pre
-site_members	model	SiteMember	no	26	89	63	15	12	auto-scope	34	31	none	idx_site_members_tenant	anchor-candidate	pre
-sites	model	Site	yes	34	153	119	18	16	auto-scope	34	33	zero-uuid	idx_sites_tenant,idx_sites_tenant_id	redundant	pre
-staff_invites	model	StaffInvite	yes	11	29	18	6	5	auto-scope	34	6	none	idx_staff_invites_tenant,idx_staff_invites_tenant_status,uniq_staff_invites_pending_2114	redundant	pre
+site_members	model	SiteMember	no	27	102	75	15	13	auto-scope	34	40	none	idx_site_members_tenant	anchor-candidate	pre
+sites	model	Site	yes	35	169	134	18	17	auto-scope	34	42	zero-uuid	idx_sites_tenant,idx_sites_tenant_id	redundant	pre
+staff_invites	model	StaffInvite	yes	11	30	19	6	5	auto-scope	34	8	none	idx_staff_invites_tenant,idx_staff_invites_tenant_status,uniq_staff_invites_pending_2114	redundant	pre
 system_settings	model	SystemSetting	no	39	51	12	28	12	auto-scope	34	9	none	idx_settings_tenant	anchor-candidate	pre
-technician_profiles	model	TechnicianProfile	no	15	34	19	10	7	auto-scope	34	14	none	idx_technician_profiles_tenant,idx_technician_profiles_user_tenant	anchor-candidate	pre
+technician_profiles	model	TechnicianProfile	no	15	34	19	10	7	auto-scope	34	16	none	idx_technician_profiles_tenant,idx_technician_profiles_user_tenant	anchor-candidate	pre
 technicians	model	Technician	yes	1	1	0	0	1	auto-scope	34	8	zero-uuid	idx_technicians_tenant	redundant	pre
-users	model	User	yes	63	388	325	17	47	auto-scope	34	36	none	idx_users_tenant,idx_users_wx_unionid_tenant_unique	redundant	pre
+users	model	User	yes	67	431	364	17	51	auto-scope	34	47	none	idx_users_tenant,idx_users_wx_unionid_tenant_unique	redundant	pre
 # INV_SNAPSHOT=52
 # INV_PRE_ONLY=3
 # INV_LIVE=53
@@ -72,7 +72,7 @@ users	model	User	yes	63	388	325	17	47	auto-scope	34	36	none	idx_users_tenant,idx
 # AUTOSCOPE_TABLES=50
 # AUTOSCOPE_ONLY_TABLES=9
 # TABLE_MAP_MISMATCH=0
-# PLUMBING_REFS=130
-# UNATTRIBUTED_LINES=348
+# PLUMBING_REFS=131
+# UNATTRIBUTED_LINES=381
 # FRONTEND_REFS_GLOBAL=34
-# LIVE_LITERAL_BASE=1031
+# LIVE_LITERAL_BASE=1126
