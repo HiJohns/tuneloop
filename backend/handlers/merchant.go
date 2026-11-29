@@ -527,6 +527,199 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 	})
 }
 
+// findOrganizationNameConflict 在 IAM 同 namespace 的组织中查找与 newName 重名
+// （lower + trim 归一）的其它组织，返回其 org_id；无冲突返回空串。
+// #2459 D8：IAM 侧尚无 (namespace_id, lower(name)) 唯一索引，tuneloop 在改名前置预检；
+// 必须用**服务凭据**（namespace 级可见性）读取列表 —— 调用者令牌会被 IAM 可见性裁剪
+// （商户管理员只看到本商户子树），跨商户同名会被放行；SelfOnly 角色下用户令牌列表直接 403。
+func findOrganizationNameConflict(client *services.IAMClient, ownOrgID, newName string) (string, error) {
+	orgs, err := client.ListOrganizations()
+	if err != nil {
+		return "", err
+	}
+	target := strings.ToLower(strings.TrimSpace(newName))
+	ownOrgID = strings.TrimSpace(ownOrgID)
+	for _, org := range orgs {
+		if strings.TrimSpace(org.ID) == ownOrgID {
+			continue
+		}
+		if strings.ToLower(strings.TrimSpace(org.Name)) == target {
+			return org.ID, nil
+		}
+	}
+	return "", nil
+}
+
+// findLocalMerchantNameConflict 本地跨商户同名兜底（廉价、不依赖 IAM 可见性）。
+func findLocalMerchantNameConflict(ctx context.Context, excludeMerchantID, newName string) (string, error) {
+	target := strings.ToLower(strings.TrimSpace(newName))
+	excludeMerchantID = strings.TrimSpace(excludeMerchantID)
+	if target == "" || excludeMerchantID == "" {
+		return "", nil
+	}
+	var hit models.Merchant
+	err := database.GetDB().WithContext(database.ExplicitTenantScopeOnly(ctx)).
+		Model(&models.Merchant{}).
+		Select("id").
+		Where("id <> ?", excludeMerchantID).
+		Where("lower(btrim(name)) = ?", target).
+		Order("created_at ASC").
+		Limit(1).
+		Find(&hit).Error
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(hit.ID), nil
+}
+
+// renameMerchantOrgName 把商户改名收敛到一个出口（平台路由与 self 路由共用）：
+// 预检（本地 + IAM namespace）→ IAM 改名（用户令牌优先，403 时按 sys_perm 升级服务凭据）
+// → 错误映射。成功返回 nil，调用方负责写本地镜像（D1/D3/D14）。
+func renameMerchantOrgName(c *gin.Context, db *gorm.DB, merchant *models.Merchant, newName string) *gin.H {
+	if strings.TrimSpace(merchant.OrgID) == "" {
+		return &gin.H{"code": 40002, "message": "该商户未绑定 IAM 组织，无法改名（禁止本地单边改名）"}
+	}
+	if conflictID, err := findLocalMerchantNameConflict(c.Request.Context(), merchant.ID, newName); err != nil {
+		log.Printf("[MerchantRename] local conflict check failed merchant=%s: %v", merchant.ID, err)
+		return &gin.H{"code": 50000, "message": "无法校验商户名唯一性（本地），请稍后重试"}
+	} else if conflictID != "" {
+		log.Printf("[MerchantRename] local name conflict merchant=%s conflict=%s", merchant.ID, conflictID)
+		return &gin.H{"code": 40900, "message": "商户名已存在（同一租户内）"}
+	}
+
+	iamClient := services.NewIAMClient()
+	conflictOrgID, listErr := findOrganizationNameConflict(iamClient, merchant.OrgID, newName)
+	if listErr != nil {
+		log.Printf("[MerchantRename] IAM name uniqueness check failed org=%s: %v", merchant.OrgID, listErr)
+		return &gin.H{"code": 50000, "message": "无法校验商户名唯一性（IAM），请稍后重试"}
+	}
+	if conflictOrgID != "" {
+		log.Printf("[MerchantRename] IAM name conflict org=%s conflict_org=%s", merchant.OrgID, conflictOrgID)
+		return &gin.H{"code": 40900, "message": "商户名在命名空间内已存在"}
+	}
+
+	userToken := services.ExtractUserToken(c)
+	var iamErr error
+	if userToken == "" {
+		_, iamErr = iamClient.UpdateOrganizationName(merchant.OrgID, newName)
+	} else {
+		_, iamErr = iamClient.UpdateOrganizationNameWithToken(userToken, merchant.OrgID, newName)
+		if iamErr != nil && errors.Is(iamErr, services.ErrIAMForbidden) &&
+			middleware.GetSysPerm(c.Request.Context())&(1<<middleware.SysPermTenantUpdate) != 0 {
+			log.Printf("[MerchantRename] IAM rename escalated to service creds user=%s org=%s",
+				middleware.GetUserID(c.Request.Context()), merchant.OrgID)
+			_, iamErr = iamClient.UpdateOrganizationName(merchant.OrgID, newName)
+		}
+	}
+	if iamErr != nil {
+		log.Printf("[MerchantRename] IAM rename failed org=%s: %v", merchant.OrgID, iamErr)
+		switch {
+		case errors.Is(iamErr, services.ErrIAMForbidden):
+			return &gin.H{"code": 40301, "message": "IAM 拒绝修改商户组织名（权限不足）"}
+		case errors.Is(iamErr, services.ErrIAMOrgNotFound):
+			return &gin.H{"code": 40400, "message": "IAM 组织不存在（org_id 失效）"}
+		case errors.Is(iamErr, services.ErrIAMOrgNameConflict):
+			return &gin.H{"code": 40900, "message": "商户名在命名空间内已存在（IAM 组织名冲突）"}
+		default:
+			// D11：上游 IAM 故障属于 bad gateway 语义（与 #2457 站点改名同构）。
+			return &gin.H{"code": 50000, "message": "IAM 更新商户组织名失败"}
+		}
+	}
+	log.Printf("[MerchantRename] IAM organization renamed org=%s name=%q", merchant.OrgID, newName)
+	return nil
+}
+
+// GetSelfMerchant GET /api/merchant/self —— 商户管理员读取自己所属商户（#2459 R22 页面数据源）。
+func (h *MerchantHandler) GetSelfMerchant(c *gin.Context) {
+	ctx := c.Request.Context()
+	oid := strings.TrimSpace(middleware.GetOrgID(ctx))
+	if oid == "" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "当前账号未绑定商户组织"})
+		return
+	}
+	db := database.GetDB().WithContext(ctx)
+	var merchant models.Merchant
+	if err := db.Where("org_id = ?", oid).First(&merchant).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到当前账号所属商户"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": merchant})
+}
+
+// UpdateSelfMerchant PUT /api/merchant/self —— 商户管理员自助改名（#2459 D13/D16）。
+//
+// 只按 `jwt.oid` 定位商户（`merchants.org_id = oid`），因此结构上不可能改到别人的商户；
+// 若请求体显式指定 `org_id` 且与 `jwt.oid` 不一致，直接 403/40301（防"以为能指定"的越界用法）。
+// 名称变更仍走与平台通道同一个出口（renameMerchantOrgName）：先 IAM、后本地、失败不落库。
+func (h *MerchantHandler) UpdateSelfMerchant(c *gin.Context) {
+	var input struct {
+		Name  string `json:"name"`
+		OrgID string `json:"org_id"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		return
+	}
+
+	ctx := c.Request.Context()
+	if middleware.GetBusinessRole(ctx) != middleware.BusinessRoleMerchantAdmin {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "仅商户管理员可自助改名"})
+		return
+	}
+	oid := strings.TrimSpace(middleware.GetOrgID(ctx))
+	if oid == "" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "当前账号未绑定商户组织"})
+		return
+	}
+	newName := strings.TrimSpace(input.Name)
+	if strings.TrimSpace(input.OrgID) != "" && strings.TrimSpace(input.OrgID) != oid {
+		// 跨商户尝试：不查库、不调 IAM。
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "只能修改自己所属商户"})
+		return
+	}
+	if newName == "" {
+		// 空名/空白名：幂等无操作（R7 语义），不调 IAM、不改本地。
+		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"name": ""}})
+		return
+	}
+
+	db := database.GetDB().WithContext(ctx)
+	var merchant models.Merchant
+	if err := db.Where("org_id = ?", oid).First(&merchant).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到当前账号所属商户"})
+		return
+	}
+	if newName == merchant.Name {
+		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": merchant})
+		return
+	}
+	if failBody := renameMerchantOrgName(c, db, &merchant, newName); failBody != nil {
+		code, _ := (*failBody)["code"].(int)
+		status := http.StatusInternalServerError
+		switch code {
+		case 40900:
+			status = http.StatusConflict
+		case 40400:
+			status = http.StatusNotFound
+		case 40301:
+			status = http.StatusForbidden
+		case 40002:
+			status = http.StatusBadRequest
+		case 50000:
+			status = http.StatusBadGateway
+		}
+		c.JSON(status, *failBody)
+		return
+	}
+	if err := db.Model(&models.Merchant{}).Where("id = ?", merchant.ID).Update("name", newName).Error; err != nil {
+		log.Printf("[UpdateSelfMerchant] local mirror update failed merchant=%s: %v", merchant.ID, err)
+		c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "IAM 已改名，本地同步失败，请重试"})
+		return
+	}
+	merchant.Name = newName
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": merchant})
+}
+
 // UpdateMerchant PUT /api/merchants/:id - Update merchant
 func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 	id := c.Param("id")
@@ -577,8 +770,38 @@ func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 	// #2546 D15：普通字段更新与所有权转让分离且有序。
 	// 1) 先只写请求中出现的普通字段（map Updates，避免 Save 回写整行）。
 	updates := map[string]interface{}{}
-	if input.Name != "" {
-		updates["name"] = input.Name
+	// #2459（D1/D3/D7/D11）：IAM organizations.name 是权威源，merchants.name 只是镜像。
+	// 本路由（平台/系统管理员通道）改名 = 先写 IAM，成功后才写本地；IAM 失败一律不落库。
+	origName := merchant.Name
+	newName := strings.TrimSpace(input.Name)
+	nameChanged := newName != "" && newName != origName
+	if nameChanged {
+		role := middleware.GetBusinessRole(c.Request.Context())
+		if role != middleware.BusinessRoleSystemAdmin && role != middleware.BusinessRolePlatformStaff {
+			// D13/R12：商户管理员改自己的名字必须走自助通道 PUT /api/merchant/self。
+			c.JSON(http.StatusForbidden, gin.H{"code": 40303, "message": "商户管理员请使用商户资料页自助改名"})
+			return
+		}
+		if failBody := renameMerchantOrgName(c, db, &merchant, newName); failBody != nil {
+			code, _ := (*failBody)["code"].(int)
+			status := http.StatusInternalServerError
+			switch code {
+			case 40900:
+				status = http.StatusConflict
+			case 40400:
+				status = http.StatusNotFound
+			case 40301:
+				status = http.StatusForbidden
+			case 40002:
+				status = http.StatusBadRequest
+			case 50000:
+				// IAM 上游故障（或本地校验失败）：与 #2457 同构取 502 语义
+				status = http.StatusBadGateway
+			}
+			c.JSON(status, *failBody)
+			return
+		}
+		updates["name"] = newName
 	}
 	if input.Phone != "" {
 		updates["phone"] = input.Phone
@@ -645,12 +868,22 @@ func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 			if transferErr != nil {
 				var typed *ownershipTransferError
 				if errors.As(transferErr, &typed) {
-					c.JSON(typed.Status, gin.H{"code": typed.Code, "message": typed.Message})
+					msg := typed.Message
+					if nameChanged {
+						// D14/R21：名称已按 IAM 权威写入（本地镜像已落），失败只影响管理员变更。
+						msg = "名称已更新，" + typed.Message
+					}
+					c.JSON(typed.Status, gin.H{"code": typed.Code, "message": msg})
 					return
 				}
 				// #2592：非类型化转让错误（防御分支）同样只回固定文案。
 				log.Printf("[UpdateMerchant] ownership transfer failed merchant=%s new_owner=%s: %v", merchant.ID, requestedOwner, transferErr)
-				c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": "转让所有权失败（IAM），请稍后重试"})
+				msg := "转让所有权失败（IAM），请稍后重试"
+				if nameChanged {
+					// D14/R21：名称已按 IAM 权威写入，失败只影响管理员变更 → 不回滚名称。
+					msg = "名称已更新，管理员变更失败（IAM），请稍后重试"
+				}
+				c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": msg})
 				return
 			}
 			log.Printf("[UpdateMerchant] ownership transferred merchant=%s previous_owner=%s new_owner=%s", merchant.ID, previousOwnerID, requestedOwner)
