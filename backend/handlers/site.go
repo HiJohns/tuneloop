@@ -208,6 +208,29 @@ func (h *SiteHandler) GetSiteDetail(c *gin.Context) {
 	})
 }
 
+// compensateSiteOrg2649 removes the IAM organization that CreateSite created when the
+// local site insert fails, so an aborted create cannot leave an orphan organization
+// behind (#2649 R12; same contract as #2552 D5 — best-effort, no retry).
+//
+// The compensation never touches pre-existing organizations: when IAM omits org_id the
+// handler falls back to the merchant anchor org, which this request did not create.
+// A failed compensation is logged at CRITICAL and must not change the HTTP response.
+func compensateSiteOrg2649(iamClient *services.IAMClient, userToken, createdOrgID, anchorOrgID string) {
+	orgID := strings.TrimSpace(createdOrgID)
+	if orgID == "" || orgID == anchorOrgID {
+		return
+	}
+	if userToken == "" {
+		log.Printf("[CreateSite] CRITICAL: orphan org compensation skipped (no user token) org=%s", orgID)
+		return
+	}
+	if err := iamClient.DeleteOrganizationWithToken(userToken, orgID); err != nil {
+		log.Printf("[CreateSite] CRITICAL: orphan org compensation failed org=%s: %v", orgID, err)
+		return
+	}
+	log.Printf("[CreateSite] compensated orphan org=%s after local create failure", orgID)
+}
+
 // POST /api/merchant/sites - Create site
 func (h *SiteHandler) CreateSite(c *gin.Context) {
 	var req struct {
@@ -514,6 +537,9 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	}
 
 	if err := db.Create(&site).Error; err != nil {
+		// #2649 R12：本地落库失败时 IAM 组织已成孤儿，必须 best-effort 补偿删除
+		// （口径同 #2552 D5）。补偿失败只记 CRITICAL，不改变对外语义。
+		compensateSiteOrg2649(iamClient, userToken, orgResp.OrgID, anchorOrgID)
 		// #2455：IAM 判重名与本地写入之间仍可能被并发插入同名（两个请求几乎同时通过
 		// IAM 组织名唯一性检查，或导入脚本绕行），由 uq_sites_tenant_name 兜底；
 		// 唯一冲突必须映射为 409/40900（可读业务冲突），不得冒 500。

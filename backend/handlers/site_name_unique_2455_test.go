@@ -55,13 +55,16 @@ type fakeIAMSite2455 struct {
 	mu          sync.Mutex
 	createCalls int
 	renameCalls int
+	deleteCalls int
+	deleteFails bool
 	orgNames    map[string]map[string]bool // parent org id -> lower(name) set
+	orgIDs      map[string]string          // live org id -> parent org id
 	onCreate    func()
 }
 
 func newFakeIAMSite2455(t *testing.T) *fakeIAMSite2455 {
 	t.Helper()
-	f := &fakeIAMSite2455{orgNames: map[string]map[string]bool{}}
+	f := &fakeIAMSite2455{orgNames: map[string]map[string]bool{}, orgIDs: map[string]string{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
@@ -69,6 +72,33 @@ func newFakeIAMSite2455(t *testing.T) *fakeIAMSite2455 {
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"access_token": "svc-token-2455", "expires_in": 3600, "token_type": "Bearer",
 			})
+		case r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/organizations/"):
+			// #2649 R12：补偿删除。fake 维护存活组织集合，令「补偿后组织数不变」可断言；
+			// deleteFails 用于负例（补偿失败只能记 CRITICAL，不得改变对外 409）。
+			orgID := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+			f.mu.Lock()
+			f.deleteCalls++
+			fail := f.deleteFails
+			_, existed := f.orgIDs[orgID]
+			if !fail && existed {
+				delete(f.orgIDs, orgID)
+			}
+			f.mu.Unlock()
+			if fail {
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"code": 50000, "message": "internal error",
+				})
+				return
+			}
+			if !existed {
+				w.WriteHeader(http.StatusNotFound)
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"code": 40400, "message": "organization not found",
+				})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 20000})
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/organizations"):
 			var body struct {
 				Name     string `json:"name"`
@@ -99,7 +129,11 @@ func newFakeIAMSite2455(t *testing.T) *fakeIAMSite2455 {
 			if hook != nil {
 				hook()
 			}
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{"org_id": uuid.NewString()})
+			newOrgID := uuid.NewString()
+			f.mu.Lock()
+			f.orgIDs[newOrgID] = body.ParentID
+			f.mu.Unlock()
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"org_id": newOrgID})
 		case r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/organizations/"):
 			f.mu.Lock()
 			f.renameCalls++
@@ -124,6 +158,30 @@ func (f *fakeIAMSite2455) counts() (create, rename int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.createCalls, f.renameCalls
+}
+
+// orgCount returns the number of organizations the fake IAM currently holds
+// (created ones minus compensated/deleted ones). #2649 uses it to prove that a
+// failed local insert does not leave an orphan organization behind.
+func (f *fakeIAMSite2455) orgCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.orgIDs)
+}
+
+// deleteStats returns the number of DELETE /organizations calls the fake saw.
+func (f *fakeIAMSite2455) deleteStats() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.deleteCalls
+}
+
+// setDeleteFails makes every subsequent DELETE /organizations answer 500 so the
+// best-effort compensation failure path can be asserted (#2649 R12 negative).
+func (f *fakeIAMSite2455) setDeleteFails(fail bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deleteFails = fail
 }
 
 // addOrgName pre-registers an existing organization name under `parent` so the
@@ -218,6 +276,9 @@ func postSite2455(t *testing.T, r *gin.Engine, tenant, org, body string) (int, m
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Tenant", tenant)
 	req.Header.Set("X-Org", org)
+	// #2649 R12：真实链路一定携带用户 token（ExtractUserToken 读 cookie/Authorization）；
+	// IAM 组织的孤儿补偿用 DeleteOrganizationWithToken，必须走用户身份语义。
+	req.Header.Set("Authorization", "Bearer test-user-token-2455")
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	var resp map[string]interface{}
@@ -230,6 +291,7 @@ func putSite2455(t *testing.T, r *gin.Engine, tenant, siteID, body string) (int,
 	req := httptest.NewRequest(http.MethodPut, "/api/merchant/sites/"+siteID, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Tenant", tenant)
+	req.Header.Set("Authorization", "Bearer test-user-token-2455")
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	var resp map[string]interface{}
@@ -318,6 +380,10 @@ func TestCreateSite_DuplicateNameRejectedByIAM_2455(t *testing.T) {
 	iam.addOrgName(merchant.OrgID, siteNameDupFixture2455)
 	r := siteNameRouter2455()
 
+	// #2649 R2：IAM 侧组织数不得因「被拒的重名创建」而变化（判定权威在 IAM，
+	// 拒绝路径不得留下半建组织）。负例：ORG_COUNT_UNCHANGED=0 → FAIL。
+	orgCountBefore := iam.orgCount()
+
 	code, resp := postSite2455(t, r, merchant.TenantID, merchant.OrgID,
 		`{"name":"`+siteNameDupFixture2455+`"}`)
 	require.Equal(t, http.StatusConflict, code, "%v", resp)
@@ -340,6 +406,11 @@ func TestCreateSite_DuplicateNameRejectedByIAM_2455(t *testing.T) {
 	require.Equal(t, http.StatusConflict, codeTrim, "%v", respTrim)
 	require.EqualValues(t, 40900, respTrim["code"])
 
+	orgCountUnchanged := boolToInt2455(iam.orgCount() == orgCountBefore)
+	require.Equal(t, 1, orgCountUnchanged,
+		"ORG_COUNT_UNCHANGED：被拒的重名创建不得产生 IAM 组织（before=%d after=%d）",
+		orgCountBefore, iam.orgCount())
+
 	// 正向对照：不同名仍可创建（IAM 只拒绝重名）。
 	codeOK, respOK := postSite2455(t, r, merchant.TenantID, merchant.OrgID, `{"name":"北京中转站"}`)
 	require.Equal(t, http.StatusCreated, codeOK, "%v", respOK)
@@ -350,6 +421,7 @@ func TestCreateSite_DuplicateNameRejectedByIAM_2455(t *testing.T) {
 	t.Logf("IAM_CALLS=%d", createCalls)
 	t.Logf("LOCAL_ROWS_ADDED=%d", localRowsAdded)
 	t.Logf("TRIMMED_CASE_HTTP=%d", codeTrim)
+	t.Logf("ORG_COUNT_UNCHANGED=%d", orgCountUnchanged)
 	t.Logf("DISTINCT_NAME_HTTP=%d", codeOK)
 }
 
