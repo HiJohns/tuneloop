@@ -446,3 +446,37 @@
 - 2026-11-26: Batch processing completed, including tasks: Resolved Issues: #2581
 - 2026-11-26: Batch processing completed, including tasks: Resolved Issues: #2578
 - 2026-11-26: Batch processing completed, including tasks: Resolved Issues: (none)｜REJECT: #2564（计划层：R2 红样锚点仍用 git log -1 口径与期望值自相矛盾、G0 夹具锚点指向不存在的上层分类选择器、Evidence Contract 漏登 4 个新判定键、R4 命令未登记 --affected-cmd → status:analysis 待 Architect Rev.3；产品代码已确认正确）
+- 2026-11-26: Batch processing completed, including tasks: Resolved Issues: #2587, #2576｜REJECT: #2586（文档层：permissions.md §3.2.1 表被新子表切断 + 端点-权限对照缺 batch-import/media，R6 计数断言漏抓，退回 fixreview）、#2579（导出价格列越过「价格字段员工隐藏」口径 + ui.md 新旧口径自相矛盾 + api.md「已移除字段不再接收」与实现（200 + 无名空列）不符）
+- 2026-11-26: Batch processing completed, including tasks: Resolved Issues: #2546
+- 2026-11-26: Batch processing completed, including tasks: Resolved Issues: #2591
+- 2026-11-26: Batch processing completed, including tasks: Resolved Issues: #2487
+- 2026-11-26: Batch processing completed, including tasks: Resolved Issues: #2592
+- 2026-11-26: Batch processing completed, including tasks: Resolved Issues: #2590（审计 PASS；fix/evidence 在 origin/issue-2590，代码待集成至 develop）
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2586
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2567 (ready for audit; fix/evidence on origin/issue-2567, not yet integrated into develop); #2568/#2564/#2455 -> analysis (plan gaps: dependency integration / contradictory acceptance text); #2459/#2429 -> holdon (dependencies not ready)
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2567
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2564
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2597
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2598
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2603
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2601（审计 PASS；fix/evidence 在 origin/issue-2601，代码待集成至 develop；Ops Follow-up #2613，Out-of-Scope 同类遗留 #2614）
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2470, #2609 (audit PASS; fix/evidence live on origin/issue-2470 and origin/issue-2609, code pending integration into develop; #2609 is stacked on origin/issue-2488, merge order 2488 -> develop -> 2609; Ops follow-ups #2617 / #2618 / #2619); #2542 audit REJECTED (api.md §2.8.2 documented the SMS callback with the IAM callback path + R6 probe is existence-only)
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2616, #2614, #2542（Round 2 复审）, #2623（审计 PASS；fix/evidence 分别在 origin/issue-2616 / issue-2614 / issue-2542 / issue-2623，代码待集成至 develop；合并顺序 2598→2601→2614、2542→2543、2623 优先（L1 foundation）；Ops Follow-up #2627 / #2628）
+- 2026-11-27: Batch processing completed, including tasks: 同批追加记录：Resolved Issues #2616 / #2614 / #2542（Round 2 复审）/ #2623 已 PASS 并关闭（fix/evidence 分别在 origin/issue-2616 / issue-2614 / issue-2542 / issue-2623，待集成 develop）；#2625 审计 REJECTED（告警运行器在 gh 建单/评论失败时仍 RESULT: PASS + exit 0，已退回 fixreview）；Ops Follow-up #2627（#2616 真机复验）/ #2628（#2623 预生产只读跑）
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2620
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2625
+- 2026-11-27: Batch processing completed, including tasks: Resolved Issues: #2631, #2624
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2615
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2605, #2604, #2429
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2608（审计 PASS；fix/evidence 在 origin/issue-2608，代码待集成至 develop；同类残差另立 #2639、Ops Follow-up #2638）
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2639
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2489, #2486
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2626
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2621 (identity self-queries bypass tenant scope; staff order list scoped to current org + fail-closed)
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2612（PC 两族 124 处异常文案收口 userFacingErrorMessage；Ops Follow-up #2652）
+- 2026-11-28: Batch processing completed, including tasks: Resolved Issues: #2647
+- 2026-11-29: Batch processing completed, including tasks: Resolved Issues: (none)｜#2256 parent acceptance 0/5 exit criteria met (#2643 still ready+needs-owner) -> strict holdon (deps #2642,#2643, restore: todo; stable now that #204 is fixed); no todo/needMore/analysis work in queue
+- 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2653
+- 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2657
+- 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2660 (P4 剩余 41 表逐表语义裁定矩阵), #2256 (parent auto-closed); rejected with findings: #2661, #2634
+- 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2661, #2634

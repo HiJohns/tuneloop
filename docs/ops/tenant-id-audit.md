@@ -45,11 +45,11 @@
 |---|:---:|---:|---|
 | `appeals` | 是 | -1 | ☐ |
 | `audit_logs` | 是 | 1349 | ☐ |
-| `bak_2211_order_payment_records` | 是 | -1 | ☐ |
-| `bak_2211_points_transactions` | 否 | -1 | ☐ |
-| `bak_2211_users` | 是 | -1 | ☐ |
+| `bak_2211_order_payment_records` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002)；表 DROP 移至父任务 #2256 终批（#2643 D2） |
+| `bak_2211_points_transactions` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002)；表 DROP 移至父任务 #2256 终批（#2643 D2） |
+| `bak_2211_users` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002)；表 DROP 移至父任务 #2256 终批（#2643 D2） |
 | `banners` | 否 | 4 | ☐ |
-| `brand_configs` | 否 | -1 | ☐ |
+| `brand_configs` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `categories` | 否 | 32 | ☐ |
 | `clients` | 否 | -1 | ☐ |
 | `damage_reports` | 是 | 5 | ☐ |
@@ -58,17 +58,17 @@
 | `forwarding_sessions` | 是 | -1 | ☐ |
 | `instrument_loss_records` | 否 | -1 | ☐ |
 | `instrument_media` | 是 | 2312 | ☐ |
-| `instrument_photo_specs` | 否 | -1 | ☐ |
+| `instrument_photo_specs` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `instrument_promo_overrides` | 否 | -1 | ☐ |
 | `instrument_properties` | 否 | 242 | ☐ |
 | `instruments` | 是 | 218 | ☐ |
-| `inventory_transfers` | 是 | -1 | ☐ |
+| `inventory_transfers` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `invoice_applications` | 否 | -1 | ☐ |
 | `leases` | 否 | -1 | ☐ |
-| `maintenance_session_records` | 否 | -1 | ☐ |
-| `maintenance_sessions` | 是 | -1 | ☐ |
-| `maintenance_tickets` | 是 | -1 | ☐ |
-| `maintenance_workers` | 是 | -1 | ☐ |
+| `maintenance_session_records` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
+| `maintenance_sessions` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
+| `maintenance_tickets` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
+| `maintenance_workers` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `merchant_members` | 否 | 8 | ☐ |
 | `merchant_pricing_configs` | 否 | 4 | ☐ |
 | `merchant_settlement_configs` | 否 | -1 | ☐ |
@@ -78,7 +78,7 @@
 | `order_refund_records` | 否 | 26 | ☐ |
 | `order_status_history` | 是 | 129 | ☐ |
 | `orders` | 是 | 82 | ☐ |
-| `ownership_certificates` | 是 | -1 | ☐ |
+| `ownership_certificates` | 是 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `payment_sessions` | 否 | -1 | ☐ |
 | `pending_orders` | 否 | -1 | ☐ |
 | `points_transactions` | 否 | 3 | ☐ |
@@ -87,7 +87,7 @@
 | `repair_requests` | 否 | -1 | ☐ |
 | `roles` | 否 | 32 | ☐ |
 | `settlement_calculations` | 否 | -1 | ☐ |
-| `site_images` | 否 | -1 | ☐ |
+| `site_images` | 否 | -1 | `renamed → tenant_id_deprecated` (20261128002) + model tag + 工件登记（#2643） |
 | `site_members` | 否 | 7 | ☐ |
 | `sites` | 是 | 2 | ☐ |
 | `staff_invites` | 是 | -1 | ☐ |
@@ -139,6 +139,16 @@
 | `user_management.go` / `settings.go` / `gift_policies.go` / `role.go` / `face_review.go` | 显式清空 tenant 以查全量 | **S5/S6** | 平台级功能被迫绕开自动范围（注释自述“否则查询永假/被过滤”） |
 
 **A1 结论**：自动租户范围只能作为**粗筛**，不能承担商户隔离；归属必须由商户 org / membership 显式表达。`IdentityCtx` 的 23 处绕行是 P3 重构优先清单。
+
+### A1.1 身份自查询例外（#2620）
+
+| 项 | 内容 |
+|---|---|
+| 谓词 | 查询「我自己那行」（`users.iam_sub = JWT sub`，或由该行主键 / 我自己的 `referrals` 行定位到的 `users` 行）**不适用**自动租户 scope，必须用 `database.IdentityCtx` |
+| 依据 | `users.tenant_id` 是 IAM 关系的**本地缓存**，可与 JWT `tid` 不一致（平台级商户 / 多组织用户）；套用 `addTenantScope` 会把「查自己」变成 `WHERE tenant_id = tid` → 恒 404（#2078 / #2620） |
+| 已覆盖 | `/users/me`（#2078）、`/users/me/wechat-bind`、`/users/me/wechat-unbind`、`/users/me/promo-qrcode`、`/users/me/referrals`（含 referee 行查询，`referrals` 表无 `TenantID`） |
+| 未覆盖（→ #2621） | `/user/*` 家庭直连自查询（积分 / 地址 / 人脸 / 支付计算 / 押金减免 / 待处理订单 / customer_role）与共享解析器 `middleware.EnsureLocalUser` / `middleware.LocalUserID` |
+| 不适用 | 查询**他人数据**（列表、按 tenant/org 过滤）仍必须套用自动 scope；`POST /api/users/me/avatar` 只有 UPDATE（回调链不含 query 回调），不在此列 |
 
 ## A2 模型层分类（51 个含 TenantID 的模型）
 分类：**P**=平台级共享（tenant 仅创建者元数据，S6）；**M**=商户级（应锚商户 org）；**N**=命名空间/审计级。

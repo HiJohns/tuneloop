@@ -1,0 +1,68 @@
+# tenant_id P4 authoritative table universe (single source) — #2642 / P4-S1
+#
+# Format: <table>|<source>|<env>
+#   source=model       : table resolves from a backend/models struct declaring
+#                        TenantID (GORM default naming or TableName() override)
+#   source=backup-only : S8 backup table (^bak_) with no model struct
+#   env=pre            : inside the P2 pre-snapshot universe (52 tables)
+#   env=pre-only       : inside the P2 snapshot but absent from prod (3 bak_*)
+#   env=post-snapshot  : created by an executable migration after the P2
+#                        snapshot was taken (order_payment_allocations, #2360)
+#
+# Scope: live universe = 53 rows (52 snapshot + 1 post-snapshot). The scanner
+# cross-checks the 52 pre/pre-only rows byte-for-byte against
+# docs/ops/tenant-id-backfill-p2.md §3 and refuses to run (exit 2) on any drift.
+# Rows are sorted with LC_ALL=C so the file is byte-stable.
+appeals|model|pre
+audit_logs|model|pre
+bak_2211_order_payment_records|backup-only|pre-only
+bak_2211_points_transactions|backup-only|pre-only
+bak_2211_users|backup-only|pre-only
+banners|model|pre
+brand_configs|model|pre
+categories|model|pre
+clients|model|pre
+damage_reports|model|pre
+deposits|model|pre
+electronic_contracts|model|pre
+forwarding_sessions|model|pre
+instrument_loss_records|model|pre
+instrument_media|model|pre
+instrument_photo_specs|model|pre
+instrument_promo_overrides|model|pre
+instrument_properties|model|pre
+instruments|model|pre
+inventory_transfers|model|pre
+invoice_applications|model|pre
+leases|model|pre
+maintenance_session_records|model|pre
+maintenance_sessions|model|pre
+maintenance_tickets|model|pre
+maintenance_workers|model|pre
+merchant_members|model|pre
+merchant_pricing_configs|model|pre
+merchant_settlement_configs|model|pre
+merchants|model|pre
+notifications|model|pre
+order_payment_allocations|model|post-snapshot
+order_payment_records|model|pre
+order_refund_records|model|pre
+order_status_history|model|pre
+orders|model|pre
+ownership_certificates|model|pre
+payment_sessions|model|pre
+pending_orders|model|pre
+points_transactions|model|pre
+properties|model|pre
+property_options|model|pre
+repair_requests|model|pre
+roles|model|pre
+settlement_calculations|model|pre
+site_images|model|pre
+site_members|model|pre
+sites|model|pre
+staff_invites|model|pre
+system_settings|model|pre
+technician_profiles|model|pre
+technicians|model|pre
+users|model|pre

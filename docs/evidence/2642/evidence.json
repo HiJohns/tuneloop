@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "issue": 2642,
+  "build": "1.0.9e54a9079",
+  "commit": "9e54a9079bbdd4723e633e640b2b837626875833",
+  "dirty": false,
+  "plan_sha256": "c921d00d32aba3a2f4036465f295505d6631e623ede77c8b582d0b49cccd3d30",
+  "environment": "repo-static(read-only),no-db",
+  "tooling_commit": "5f5a60e0e1e33c46fbb75545d5e884f6f12b1c0e",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2642.sh r1 > docs/evidence/2642/R1-inventory.tsv",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2642/R1-inventory.tsv"
+      ],
+      "assert": "exit 0；数据行 53；含 INV_SNAPSHOT=52、INV_PRE_ONLY=3、INV_LIVE=53、POST_SNAPSHOT_TABLES=1、DROPPED_IN_SNAPSHOT=0、MODEL_STRUCTS=52、MODEL_TABLE_ROWS=49、MODEL_NO_TABLE=2、MODEL_POST_SNAPSHOT=1、ORGID_MODEL_ROWS=21、CLASS_BACKUP=3、CLASS_REDUNDANT=21、CLASS_SUM_CHECK=53、CLASS_METADATA+CLASS_ANCHOR=29、AUTOSCOPE_TABLES=50、AUTOSCOPE_ONLY_TABLES>=1、TABLE_MAP_MISMATCH=0；PLUMBING_REFS、UNATTRIBUTED_LINES、CLASS_METADATA、CLASS_ANCHOR 与 LIVE_LITERAL_BASE 五个 token 存在（CLASS_METADATA/CLASS_ANCHOR 只记录不判等，见 D15）",
+      "actual": "AUTOSCOPE_ONLY_TABLES=9;AUTOSCOPE_TABLES=50;CLASS_ANCHOR=24;CLASS_BACKUP=3;CLASS_METADATA=5;CLASS_REDUNDANT=21;CLASS_SUM_CHECK=53;DROPPED_IN_SNAPSHOT=0;FRONTEND_REFS_GLOBAL=34;GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833;INV_LIVE=53;INV_PRE_ONLY=3;INV_SNAPSHOT=52;LIVE_LITERAL_BASE=1126;MODEL_NO_TABLE=2;MODEL_POST_SNAPSHOT=1;MODEL_STRUCTS=52;MODEL_TABLE_ROWS=49;ORGID_MODEL_ROWS=21;PLUMBING_REFS=131;POST_SNAPSHOT_TABLES=1;TABLE_MAP_MISMATCH=0;UNATTRIBUTED_LINES=381",
+      "expected": "数据行 53；快照 52；四桶和 = 53；映射零冲突",
+      "negative": "行数≠53；INV_LIVE≠INV_SNAPSHOT+POST_SNAPSHOT_TABLES；映射冲突；分类空值；脚本连库",
+      "negative_result": "snap=1 preonly=1 live=1 post=1 dropped=1 models=1 mrows=1 notable=1 mpost=1 orgid=1 cbackup=1 cred=1 csum=1 autoscope=1 mapmis=1 asonly=1 plumbing=1 literal=1 meta_anchor_sum=1 data_rows_ok=1 enums_ok=1 scanner_no_db=1 rejects:",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2642.sh r2 > docs/evidence/2642/R2-doc-coverage.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2642/R2-doc-coverage.txt"
+      ],
+      "assert": "exit 0；含 DOC_TABLES=52、DOC_POST_SNAPSHOT=1、DOC_LIVE_TOTAL=53、DOC_MISSING=0、DOC_LISTS=2、DOC_CLASS_COVERED=1、DOC_DB_BACKLOG=1、DOC_AUTOSCOPE_SECTION=1、DOC_PLUMBING_DEP_COVERED=1、DOC_ACTIONABLE_RAW_SQL_TABLES=0、DOC_ANCHOR_RAW_SQL_TABLES=3、DOC_BLINDSPOT_RAW_SQL=1",
+      "actual": "DOC_ACTIONABLE_RAW_SQL_TABLES=0;DOC_ANCHOR_RAW_SQL_TABLES=3;DOC_AUTOSCOPE_SECTION=1;DOC_BLINDSPOT_RAW_SQL=1;DOC_CLASS_COVERED=1;DOC_DB_BACKLOG=1;DOC_LISTS=2;DOC_LIVE_TOTAL=53;DOC_MISSING=0;DOC_PLUMBING_DEP_COVERED=1;DOC_POST_SNAPSHOT=1;DOC_TABLES=52;GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833",
+      "expected": "全部为期望值",
+      "negative": "文档缺表/缺段；三表仍在 §4；§5 缺三者；缺 §4.1 或 ops 模板",
+      "negative_result": "tables=1 post=1 total=1 missing=1 lists=1 class=1 backlog=1 autoscope=1 plumbing=1 no_raw_sql=1 anchor_raw_sql=1 blindspot=1 doc_coverage_ok=1 rejects:",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2642.sh r3 > docs/evidence/2642/R3-determinism.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2642/R3-determinism.txt"
+      ],
+      "assert": "exit 0；含 DETERMINISTIC=1、DIFF_LINES=0、OUTPUT_HAS_TIMESTAMP=0、OUTPUT_HAS_ABS_PATH=0",
+      "actual": "DETERMINISTIC=1;DIFF_LINES=0;GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833;OUTPUT_HAS_ABS_PATH=0;OUTPUT_HAS_TIMESTAMP=0;RESULT=PASS;RUNS=2;SCANNER_EXIT=0",
+      "expected": "四项为期望值",
+      "negative": "输出抖动/含时间戳或绝对路径",
+      "negative_result": "deterministic=1 diff=0 ts=0 abs=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2642.sh r4 > docs/evidence/2642/R4-gate-redgreen.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2642/R4-gate-redgreen.txt"
+      ],
+      "assert": "exit 0；含 GATE_RED_EXIT=1、DEPRECATED_EXIT=0、GATE_GREEN_EXIT=0、LIVE_LITERAL_RED_EXIT=1、FIXTURE_CLEANED=1；LIVE_LITERAL_BASE 与 R1 同值",
+      "actual": "DEPRECATED_EXIT=0;FIXTURE_CLEANED=1;FIXTURE_DEPRECATED_REFS=0;FIXTURE_GREEN_REFS=0;FIXTURE_RED_REFS=1;FIXTURE_TABLE=brand_configs;GATE_GREEN_EXIT=0;GATE_RED_EXIT=1;GATE_RESULT=PASS;GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833;LIVE_LITERAL_BASE=1126;LIVE_LITERAL_BASE_MATCH_R1=1;LIVE_LITERAL_RED_EXIT=1;RESULT=PASS",
+      "expected": "五项 + 基线一致",
+      "negative": "红绿颠倒；deprecated 触发红；夹具残留；基线漂移",
+      "negative_result": "red=1 deprecated=1 green=1 literal=1 cleaned=1 redgreen_ok=1 baseline_stable=1 rejects:",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2642.sh r5 > docs/evidence/2642/R5-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2642/R5-build.txt"
+      ],
+      "assert": "exit 0；含 GO_BUILD_EXIT=0、BACKEND_DIFF_FILES=0、FRONTEND_DIFF_FILES=0、TABLES_FILE_LINES=53",
+      "actual": "BACKEND_DIFF_FILES=0;BASE_REF=origin/develop;FRONTEND_DIFF_FILES=0;GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833;GO_BUILD_EXIT=0;TABLES_FILE_LINES=53",
+      "expected": "四项为期望值",
+      "negative": "构建失败；改动 backend/frontend；清单行数≠53",
+      "negative_result": "build=1 backend=1 frontend=1 tables=1 build_ok=1 read_only_ok=1 rejects:",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2642.sh r6 > docs/evidence/2642/R6-rawsql-attribution.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2642/R6-rawsql-attribution.txt"
+      ],
+      "assert": "exit 0；含 HIT_ANCHORS_MATCHED=3、REQUIRE_ZERO_CLIENTS_EXIT=1、WINDOW_BLEED_LINES=0、R6_LINE_BASE=；三表 class=anchor-candidate；CLIENTS_IDENTITY_REFS 与 PAYMENT_SESSIONS_IDENTITY_REFS 与 SYSTEM_SETTINGS_IDENTITY_REFS 三者均 ≥ 1；三表命中行内容分别含 Model(&models.Client{}) 与 First(&session) 与 First(&s)",
+      "actual": "CLIENTS_ANCHOR=Model(&models.Client{});CLIENTS_ANCHOR_HIT=1;CLIENTS_CLASS=anchor-candidate;CLIENTS_IDENTITY_REFS=1;GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833;HIT_ANCHORS_MATCHED=3;PAYMENT_SESSIONS_ANCHOR=First(&session);PAYMENT_SESSIONS_ANCHOR_HIT=1;PAYMENT_SESSIONS_CLASS=anchor-candidate;PAYMENT_SESSIONS_IDENTITY_REFS=1;R6_LINE_BASE=062db610c8e70add59cbfaf77ce0d4306fc49494;REQUIRE_ZERO_CLIENTS_EXIT=1;SYSTEM_SETTINGS_ANCHOR=First(&s);SYSTEM_SETTINGS_ANCHOR_HIT=1;SYSTEM_SETTINGS_CLASS=anchor-candidate;SYSTEM_SETTINGS_IDENTITY_REFS=39;WINDOW_BLEED_LINES=0",
+      "expected": "三表均 ≥1、锚点 3/3、门禁 exit 1、bleed 为 0、三表 anchor",
+      "negative": "任一表为 0/仍 metadata；命中行不含锚点；webhook.go:114 被计为 system_settings；测试文件 User/Instrument/TestActor 行被计入",
+      "negative_result": "clients=1 sessions=1 settings=1 anchors=1 gate=1 bleed=1 anchors_ok=1 no_bleed=1 rejects:",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2642.sh r7 > docs/evidence/2642/R7-deprecated-not-counted.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2642/R7-deprecated-not-counted.txt"
+      ],
+      "assert": "exit 0；含 DEPRECATED_EXCLUDED=1、DEPRECATED_IN_IDENTITY=0、DEPRECATED_REQUIRE_ZERO_EXIT=0",
+      "actual": "DEPRECATED_EXCLUDED=1;DEPRECATED_HITS=0;DEPRECATED_IN_IDENTITY=0;DEPRECATED_REFS=0;DEPRECATED_REQUIRE_ZERO_EXIT=0;FIXTURE_TABLE=brand_configs;GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833;RESULT=PASS",
+      "expected": "三项为期望值",
+      "negative": "deprecated 计入任一通道；门禁 exit 1",
+      "negative_result": "excluded=1 inidentity=1 gate=1 deprecated_excluded=1 rejects:",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2642.sh r8 > docs/evidence/2642/R8-negative-samples.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2642/R8-negative-samples.txt"
+      ],
+      "assert": "exit 0；含 RAW_SQL_SAMPLES=3、RAW_SQL_ALL_EXIT1=1、SAMPLE_MISS=0",
+      "actual": "GENERATED_AT_HEAD=9e54a9079bbdd4723e633e640b2b837626875833;RAW_SQL_ALL_EXIT1=1;RAW_SQL_SAMPLES=3;SAMPLE_MISS=0;SAMPLE_REQUIRE_ZERO_EXIT=1;SAMPLE_TABLE=clients;SAMPLE_TABLE=payment_sessions;SAMPLE_TABLE=system_settings",
+      "expected": "三项为期望值",
+      "negative": "抽样未触发 exit 1；样本表缺失",
+      "negative_result": "samples=1 exit1=1 miss=1 samples_ok=1 rejects:",
+      "pass": true
+    }
+  ]
+}

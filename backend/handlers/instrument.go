@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 	"log"
 	"net/http"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/internal/service"
 	"tuneloop-backend/middleware"
@@ -867,7 +868,7 @@ func UpdateInstrumentStatus(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
-			"message": "invalid parameters: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -1100,7 +1101,7 @@ func BatchDeleteInstruments(c *gin.Context) {
 		IDs []string `json:"ids" binding:"required,dive,required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	if len(req.IDs) == 0 {

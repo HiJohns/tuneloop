@@ -322,8 +322,11 @@ func (c *IAMClient) CreateOrganization(req *CreateOrganizationRequest) (*CreateO
 		// #2552: 哨兵错误，调用方用 errors.Is 映射为 409/40900（禁止字符串匹配）。
 		return nil, fmt.Errorf("%w: %s", ErrOrganizationNameConflict, string(respBody))
 	}
-	if statusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("permission denied: %s", string(respBody))
+	if statusCode == http.StatusForbidden || statusCode == http.StatusUnauthorized {
+		// #2602：403/401 统一为可判别哨兵，调用方映射 403/40300 + 中文（禁止把 IAM 英文
+		// 原文塞进 5xx 响应体 —— 前端按 #2497 会降级成「服务器开小差了」，用户无法得知
+		// 是权限问题）。
+		return nil, fmt.Errorf("%w: %s", ErrIAMForbidden, string(respBody))
 	}
 	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
 		return nil, fmt.Errorf("CreateOrganization returned status %d: %s", statusCode, string(respBody))
@@ -362,8 +365,10 @@ func (c *IAMClient) CreateOrganizationWithToken(token string, req *CreateOrganiz
 		// #2552: 哨兵错误，调用方用 errors.Is 映射为 409/40900（禁止字符串匹配）。
 		return nil, fmt.Errorf("%w: %s", ErrOrganizationNameConflict, string(respBody))
 	}
-	if statusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("permission denied: %s", string(respBody))
+	if statusCode == http.StatusForbidden || statusCode == http.StatusUnauthorized {
+		// #2602：403/401 统一为可判别哨兵（与 CreateOrganization 同口径），
+		// 调用方据此映射 403/40300 + 中文，绝不把 IAM 英文原文塞进 5xx。
+		return nil, fmt.Errorf("%w: %s", ErrIAMForbidden, string(respBody))
 	}
 	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
 		return nil, fmt.Errorf("CreateOrganization returned status %d: %s", statusCode, string(respBody))
@@ -962,6 +967,108 @@ func (c *IAMClient) ListPendingUsersWithToken(token string) ([]User, error) {
 		}
 	}
 	return all, nil
+}
+
+// OrphanCandidateResult is the normalised payload of the dedicated IAM orphan
+// endpoint (#2470 / beaconiam#502).
+//
+// Unsupported is true when the running IAM build has no orphan endpoint (404/405)
+// or violates the response contract; the scoped pending list is then used and the
+// panel must label itself as "capability unavailable" instead of silently
+// pretending the scan was exhaustive (D2/D3).
+type OrphanCandidateResult struct {
+	Users          []User
+	Total          int
+	ScannedPending int
+	Unsupported    bool
+}
+
+// ListOrphanCandidatesWithToken lists pending IAM users WITHOUT the active
+// organisation-relation filter applied by GET /users?status=pending.
+//
+// The IAM side filters non-global admins by active org relations
+// (beaconiam internal/handler/user_handler.go:128-134), so "bind failed" orphans
+// (no relation at all) are invisible to the scoped endpoint. The dedicated
+// endpoint returns them; older IAM builds fall back to the scoped list (#2470 D2).
+func (c *IAMClient) ListOrphanCandidatesWithToken(token string, minAgeMinute int) (*OrphanCandidateResult, error) {
+	if token == "" {
+		return nil, fmt.Errorf("ListOrphanCandidatesWithToken: empty user token")
+	}
+	const pageSize = 100
+	const maxPages = 100 // hard cap: 10k candidates, prevents unbounded loops
+
+	var all []User
+	total := 0
+	scanned := 0
+	for page := 1; page <= maxPages; page++ {
+		path := fmt.Sprintf("/api/v1/users/orphans?min_age_minute=%d&page_size=%d&page=%d", minAgeMinute, pageSize, page)
+		respBody, statusCode, err := c.doRequestWithToken("GET", path, token, nil)
+		if err != nil {
+			return nil, fmt.Errorf("ListOrphanCandidatesWithToken request failed (page %d): %w", page, err)
+		}
+		if statusCode == http.StatusNotFound || statusCode == http.StatusMethodNotAllowed {
+			return c.fallbackOrphanCandidatesWithToken(token)
+		}
+		if statusCode != http.StatusOK {
+			return nil, fmt.Errorf("ListOrphanCandidatesWithToken returned status %d (page %d): %s", statusCode, page, string(respBody))
+		}
+
+		// Users is a pointer so a missing "users" field (protocol error) can be
+		// distinguished from a legitimately empty list (#2470 Input Truth).
+		var result struct {
+			Users          *[]User `json:"users"`
+			Data           *[]User `json:"data"`
+			Total          int     `json:"total"`
+			ScannedPending int     `json:"scanned_pending"`
+			PageSize       int     `json:"page_size"`
+		}
+		if err := json.Unmarshal(respBody, &result); err != nil {
+			return nil, fmt.Errorf("failed to parse ListOrphanCandidatesWithToken response (page %d): %w", page, err)
+		}
+		pageUsers := result.Users
+		if pageUsers == nil {
+			pageUsers = result.Data
+		}
+		if pageUsers == nil {
+			log.Printf("[IAMOrphan] orphan endpoint returned no users field (page %d), fallback to scoped pending list", page)
+			return c.fallbackOrphanCandidatesWithToken(token)
+		}
+		all = append(all, *pageUsers...)
+		total = result.Total
+		scanned = result.ScannedPending
+
+		effectivePageSize := pageSize
+		if result.PageSize > 0 && result.PageSize < pageSize {
+			effectivePageSize = result.PageSize
+		}
+		if len(*pageUsers) < effectivePageSize {
+			break
+		}
+	}
+	if total <= 0 {
+		total = len(all)
+	}
+	if scanned <= 0 {
+		// Older IAM builds may omit scanned_pending; never under-report the scan.
+		scanned = len(all)
+	}
+	return &OrphanCandidateResult{Users: all, Total: total, ScannedPending: scanned}, nil
+}
+
+// fallbackOrphanCandidatesWithToken degrades to the relation-filtered pending
+// list so a tuneloop-first / IAM-later rollout keeps working (#2470 D2).
+func (c *IAMClient) fallbackOrphanCandidatesWithToken(token string) (*OrphanCandidateResult, error) {
+	log.Printf("[IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list")
+	pending, err := c.ListPendingUsersWithToken(token)
+	if err != nil {
+		return nil, fmt.Errorf("fallback to scoped pending list failed: %w", err)
+	}
+	return &OrphanCandidateResult{
+		Users:          pending,
+		Total:          len(pending),
+		ScannedPending: len(pending),
+		Unsupported:    true,
+	}, nil
 }
 
 // GetUser retrieves a single user from IAM by ID using service auth
@@ -1613,6 +1720,63 @@ func (c *IAMClient) UpdateUserRoleInOrgWithToken(token, orgID, userID, role stri
 	log.Printf("[IAMClient] Updated user role with user token: user=%s role=%s org=%s", userID, role, orgID)
 	c.IncrementPermVersion()
 	return nil
+}
+
+// IAMTransferOwnershipError carries a non-2xx transfer-ownership response so
+// callers can map IAM status codes precisely (403/404/409/400/5xx) instead of
+// swallowing the failure (#2546 D5).
+type IAMTransferOwnershipError struct {
+	StatusCode int
+	Message    string
+}
+
+func (e *IAMTransferOwnershipError) Error() string {
+	if e.Message != "" {
+		return fmt.Sprintf("transfer ownership failed (status %d): %s", e.StatusCode, e.Message)
+	}
+	return fmt.Sprintf("transfer ownership failed (status %d)", e.StatusCode)
+}
+
+// TransferOwnershipWithToken moves the single OWNER relation of an IAM
+// organization to targetUserID (beaconiam#508: POST
+// /api/v1/organizations/:id/transfer-ownership).
+//
+// IAM performs the transfer in one transaction (previous OWNER -> ADMIN, target
+// -> OWNER, audit log) and bumps perm_version itself, so the caller must not call
+// IncrementPermVersion() again (#2546 D6).
+func (c *IAMClient) TransferOwnershipWithToken(token, orgID, targetUserID string) error {
+	path := fmt.Sprintf("/api/v1/organizations/%s/transfer-ownership", orgID)
+	respBody, statusCode, err := c.doRequestWithToken("POST", path, token, map[string]string{"user_id": targetUserID})
+	if err != nil {
+		return fmt.Errorf("TransferOwnership request failed: %w", err)
+	}
+	if statusCode == http.StatusOK {
+		log.Printf("[IAMClient] Transferred org %s ownership to user %s (user token)", orgID, targetUserID)
+		return nil
+	}
+	return &IAMTransferOwnershipError{StatusCode: statusCode, Message: iamErrorMessage(respBody)}
+}
+
+// iamErrorMessage extracts beaconiam's `{"error": "..."}` (or `message`) payload
+// so handlers can surface the upstream reason verbatim.
+func iamErrorMessage(body []byte) string {
+	var payload struct {
+		Error   string `json:"error"`
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(body, &payload); err == nil {
+		if payload.Error != "" {
+			return payload.Error
+		}
+		if payload.Message != "" {
+			return payload.Message
+		}
+	}
+	text := strings.TrimSpace(string(body))
+	if len(text) > 300 {
+		text = text[:300]
+	}
+	return text
 }
 
 func (c *IAMClient) DeleteUserWithToken(token, iamUserID string) error {

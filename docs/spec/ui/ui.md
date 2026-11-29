@@ -673,6 +673,15 @@ setInterval(() => {
 **路由**: `/profile`
 **组件**: `frontend-mobile/src/pages/Profile.jsx`
 
+#### 头部身份徽标（#2502）
+
+- **员工上下文**：姓名下一行显示 `{商户名} · {网点名} · {职位}`（分隔符固定为 ` · `）。
+- **数据源**：`GET /users/me` 的 `tenant_name`（JWT `tid` → `merchants.name`，#2117）与 `site_name`（JWT `oid` → `sites.name`，#2449）；前端不得自拼组织查询。
+- **回退**：缺任一组织段 → 只显示另一项；两者都缺 → 只显示职位；**禁止**渲染 `undefined`/`null`，也禁止出现前导/尾随 ` · `。
+- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；无匹配角色 → 员工；非员工 → 顾客。
+- **双端一致**：H5（`pages/Profile.jsx`）与 weapp（`pages-weapp/Profile.jsx`）同文案、同顺序，统一由 `frontend-mobile/src/utils/identity.js` 的 `identityBadgeText()` 产出（禁止页面各自拼口径）。weapp 多身份顾客的「顾客」徽标 H5 无（H5 无 `login_contexts`），登记为 `docs/cases/h5-weapp-differences.md` A23。
+- **可见性（#2502 D6）**：徽标仅在员工上下文显示——JWT `role` 非空且非 `USER`/`GUEST`（与 weapp `isStaff`、后端 `GetBusinessRole` 同口径，`isStaffBadgeVisible()`）。遗留 token 即使 `oid`/`tid` 非空但 `role=USER`，两端都不得显示商户/网点名。
+
 #### 顾客视图
 
 当 `businessRole` 不是 `site_admin` 或 `site_member` 时显示：
@@ -1053,6 +1062,18 @@ API 来源：
   - 已登录：key `cart_{user_id}`
   - 不同账户购物车互不影响
 - **结算登录保护**：点击「去结算」若未登录 → 保存 `post_auth_redirect=/checkout` → 跳转登录页
+- **勾选框视觉规范**（#2616，用户可见契约；两端同源生效）：
+  - 未选中：`2px` 边框 `#71717A`（对白底 ≈4.8:1，满足非文本控件 3:1）+ `#FFFFFF` 填充（与页面 `#FDFBF7` / 卡片白底拉开层次）
+  - 选中：`#B98E5F` 填充 + 白色 `✓`
+  - 已租出（`stock_status !== 'available'`，禁用）：`#E4E4E7` 边框 + `#F4F4F5` 填充 + `opacity 0.6`，且点击不得改变选择（#1659 语义）
+  - 可点热区 **≥32×32**（视觉框仍 20×20，热区内居中，视觉框顶边保持原 24px）
+- **自定义导航头胶囊约束**（#2616，#1510 方法论的落地口径）：
+  - `navigationStyle: 'custom'` 的页面（weapp `pages-weapp/cart`、`pages-weapp/home`）头部必须为原生胶囊预留右上角空间：
+    右内边距 = `windowWidth - menu.left + 8`（`menu.left` 是胶囊**左边缘绝对 X 坐标**；`Home` 的 `windowWidth - menu.right + 8` 只适用于居中的窄元素，右对齐动作必须用左边缘）
+  - 头部上内边距 = `statusBarHeight + 8`；H5 无胶囊 → 右/上内边距保持 `16` / `12`
+  - 胶囊 API 不可用或抛错 → 保守兜底 `96px`，**不得**退化为 `0`（退化为 0 即重叠缺陷形态）
+  - 右上角动作文案单行（`whiteSpace: nowrap`）且不得被压缩（`flexShrink: 0`）；空间不足时**标题先截断**（标题 `flex: 1 1 0%` + `minWidth: 0`）
+- **批量删除「删除所选(N)」**（#2042，既有行为）：有选择时显示于头部右侧，点击走批量删除确认；无选择时不显示该入口
 
 ### 2.8 乐器详情页加入购物车
 
@@ -3153,8 +3174,25 @@ const handleSyncUsersFromIAM = async () => {
 
 ### 3.26 乐器丢失与恢复入口（员工 weapp + PC 后台）（instrument-loss.md）
 
-> **丢失**：乐器管理 → 乐器行「丢失」→ Modal：描述* + 责任方（单选：用户/物流公司/平台/网点）+ **用户责任比例**（0-100%，按责任方给默认，可改）+ 赔偿金额 + （系统展示计算出的 用户承担金额/应付/退款 预览）→ 提交后乐器 `stock_status='lost'`、有租约则租约中止并结算
-> **恢复**：乐器管理 → `lost` 筛选 → 「恢复」→ Modal：是否有损坏（是/否）+ 描述 + 照片 → 分支 A（结算前）取消结算恢复 / 分支 B（结算后）恢复+损坏走定损
+> **形态（#2615 收敛）：丢失记录列表 + 单一登记入口 + 详情页恢复**——不再在「在管乐器」每一行放红色「丢失登记」按钮（1000 台 = 1000 个红按钮），也不再在列表里展开恢复表单。
+>
+> **① 丢失记录列表**（`/instrument-loss-manage`，员工 weapp + H5）
+> - 数据源 `GET /api/instrument-loss?page&pageSize=20&status=all`（分页 20/页，触底加载；`useDidShow` 回到本页即刷新第 1 页）
+> - 每行：封面缩略图 + `SN` + 类别/级别 + **丢失时间** + 状态徽标（`丢失中` 红 `#DC2626` / `已恢复` 绿 `#16A34A`）+ 责任方·比例 + 赔偿/承担金额
+> - **整行点击 → 详情页**（`/instrument-loss-detail?id=<record.id>`）；**行内没有任何危险按钮**（危险色只允许出现在「提交丢失登记」「确认恢复」两个确认按钮上）
+> - 页首**唯一登记入口**「＋ 登记丢失」→ 登记页；空态同样只给这一个入口
+>
+> **② 登记页**（`/instrument-loss-register`）
+> - 乐器选择 = **SN 文本检索**（300ms 防抖，`GET /instruments?sn=&exclude_status=lost,archived,sold&page=1&pageSize=20`）→ 点选一个乐器
+> - 表单：责任方（用户/物流公司/平台/网点，默认用户）+ 用户责任比例（0-100，用户=100%、其他=0%，可改）+ 赔偿金额（元）+ 用户承担金额（元，留空=按比例）+ 丢失描述（必填）+ 现场照片（≤6，相机/相册）
+> - 就地校验：未选乐器「请选择丢失的乐器」/ 描述空「请填写丢失描述」/ 比例越界「责任比例须为 0-100」
+> - 提交 `POST /instruments/:id/lost` → 「丢失登记完成」→ 返回列表（列表自动刷新）
+>
+> **③ 详情页**（`/instrument-loss-detail?id=<record.id>`）
+> - 展示：乐器摘要（SN/类别/封面）+ 丢失时间 + 责任方·比例 + 赔偿/承担 + 丢失描述 + 现场照片（点图多图预览）
+> - `丢失中`：底部「恢复上架」→ 展开恢复表单（是否有损坏 是/否 + 找回说明 + 照片 ≤6）→ `POST /instruments/:id/restore` → 「已恢复上架（有/无损坏）」→ 返回列表
+> - `已恢复`：展示恢复留痕（恢复时间 / 是否有损坏 / 找回说明 / 恢复照片），**不渲染恢复按钮**
+> - 无 settled 分支：恢复仅「上架 + 留痕」，不做结算重算/冲正（LS-05/05a）
 
 
 ---
@@ -3194,11 +3232,18 @@ const handleSyncUsersFromIAM = async () => {
 - **路由**: 一级菜单
 - **权限**: 商户管理员（含 sys_perm bit 26 可看权限管理）
 - **子菜单**:
-  - 商户管理 (`/merchants`) — sys_perm bit 5
+  - 商户管理 (`/merchants`) — sys_perm bit 5 **或** `businessRole=merchant_admin`（本商户，见下「商户管理员视角」）
     - 创建/编辑表单新增**商户类型**下拉选择（全权商户/受控商户）
     - 选择"受控商户"时条件显示中转地址、中转电话、中转联系人字段
     - 创建表单新增**跳过邮箱验证** Checkbox，勾选后管理员直接激活无需确认邮件
     - 勾选"跳过邮箱验证"且创建成功时，弹窗显示管理员初始密码
+    - **商户详情 →「所有人」Tab（#2546）**：
+      - 顶部「所有人（唯一）」卡片：姓名/邮箱/加入时间 + `OWNER` 标签，**不可移除**；卡片以**归一化后的 `owner_uid`** 为准（不按成员行存在性判定），`owner_uid` 为空时区分两类空态并禁用转让：
+        - `admin_uid` 无值（`owner_anchor_present=false`）→「未锚定所有人（请联系平台核对）」
+        - `admin_uid` 有值但两种 ID 空间都不命中（`owner_anchor_present=true`）→「成员记录缺失，请联系平台」
+      - 「转让所有权」按钮：仅后端 `viewer_is_owner === true`（归一化 `merchants.admin_uid` = 当前登录账号的本地 `users.id`）且 `owner_uid` 已锚定、存在候选成员时显示——**禁止**用平台级 `user_info.isOwner`（= `users.is_owner` 遗留标记，与组织 OWNER 无关）；候选按 `include=all&page_size=100` 分页补拉到 `total`；弹窗内选择候选（本商户 active 成员，排除当前所有人）+ 固定文案「转让后你将成为管理员」+ 二次确认（不可撤销）
+      - 管理员列表：「添加管理员」只创建 **ADMIN**（不再有「设为负责人」选项）；管理员可移除（最后 1 名管理员禁用移除，后端 `40009` 兜底）；所有人行不显示「移除」；**商户管理员视角下「添加管理员」按钮与行内「移除」整体隐藏**（成员增删仍是平台专属写路由，`40303`）
+    - **商户管理员视角（#2546 D13）**：菜单「商户管理」对其可见，列表/详情数据面收窄到**本商户**；隐藏「创建商户」「删除」「编辑基本信息」「分账配置」与列表编辑入口（平台专属写操作对商户管理员仍 `40303`）；详情默认落在「所有人」Tab（只读信息 + 转让）
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
   - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）

@@ -12,6 +12,7 @@ package handlers
 // audit; only the staff identity moves to Y.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -105,6 +106,11 @@ func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string) error {
 			return nil
 		}
 
+		// #2567 Rev.3（Round 1 Audit Bug 1）：X 的 iam_sub 必须按**合并前**的本地值留痕。
+		// Legacy 行的 iam_sub 为空，下面对它的回填只是为了让后续反查可用；审计若读回填后的
+		// 值就丢失了「这是一条 legacy 行」这一事实（反查仍靠 from_local）。
+		legacyFromIAMSub := fromUser.IAMSub
+
 		// Ensure both rows carry their IAM sub for future reverse lookups.
 		if fromUser.IAMSub == "" {
 			if err := tx.Model(&models.User{}).Where("id = ?", fromUser.ID).Update("iam_sub", fromIAMSub).Error; err != nil {
@@ -136,10 +142,141 @@ func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string) error {
 			Updates(map[string]interface{}{"status": "active", "updated_at": time.Now()}).Error; err != nil {
 			return err
 		}
-		log.Printf("[AccountMerge] local staff data migrated: %s (%s) -> %s (%s)",
-			fromUser.ID, fromIAMSub, toUser.ID, toIAMSub)
+
+		// #2567 D2: the three cache columns are recomputed from the membership
+		// rows we just moved — never written inline. Y inherits the org identity
+		// (visible in 人员管理), X falls back to the customer state.
+		if err := reconcileUserCache(tx, toUser.ID); err != nil {
+			return err
+		}
+		if err := reconcileUserCache(tx, fromUser.ID); err != nil {
+			return err
+		}
+
+		// #2567 D7（Rev.2）：X is obsolete, so its *local* pending work must be
+		// closed instead of being re-homed or left dangling. IAM's
+		// user_task_queues is ops-side (tuneloop must not touch the IAM DB).
+		invites, sessions, err := closeMergedAccountLocalTodo(tx, fromUser.ID)
+		if err != nil {
+			return err
+		}
+
+		// #2567 Rev.3（Round 1 Audit Bug 1）：审计归属必须取**合并后已落库**的行。
+		// reconcileUserCache 只用 SQL 写回，内存里的 fromUser/toUser 仍是合并前的值
+		// （A 为纯顾客 → nil/nil/USER），直接拿它们写审计会把 org_id 写成 nil UUID、
+		// to_iam_sub 写成空串，org 维度反查就断了。因此在这里重新读回两行。
+		var fromAfter, toAfter models.User
+		if err := tx.Where("id = ?", fromUser.ID).First(&fromAfter).Error; err != nil {
+			return fmt.Errorf("reload merged-away user %s: %w", fromUser.ID, err)
+		}
+		if err := tx.Where("id = ?", toUser.ID).First(&toAfter).Error; err != nil {
+			return fmt.Errorf("reload surviving user %s: %w", toUser.ID, err)
+		}
+
+		if err := writeAccountMergeAudit(tx, &fromAfter, &toAfter, legacyFromIAMSub, invites, sessions); err != nil {
+			return err
+		}
+
+		log.Printf("[AccountMerge] local staff data migrated: %s (%s) -> %s (%s); closed invites=%d confirm_sessions=%d",
+			fromUser.ID, fromIAMSub, toUser.ID, toIAMSub, invites, sessions)
 		return nil
 	})
+}
+
+// closeMergedAccountLocalTodo closes X's *local* pending work when X becomes
+// obsolete (#2567 D7 / Rev.2). Semantic is "close", not "re-home": the source
+// account is retired, so its pending invites/confirmations must not continue
+// under the surviving identity.
+//
+// Only local tables are touched — IAM's user_task_queues is ops-side and
+// tuneloop is forbidden to connect to the IAM database.
+func closeMergedAccountLocalTodo(tx *gorm.DB, fromLocalID string) (int64, int64, error) {
+	var invites, sessions int64
+	res := tx.Model(&models.StaffInvite{}).
+		Where("invitee_user_id = ? AND status = ?", fromLocalID, "pending").
+		Updates(map[string]interface{}{
+			"status":        "rejected",
+			"reject_reason": "account_merged",
+			"updated_at":    time.Now(),
+		})
+	if res.Error != nil {
+		return 0, 0, fmt.Errorf("close staff_invites for %s: %w", fromLocalID, res.Error)
+	}
+	invites = res.RowsAffected
+
+	if !tx.Migrator().HasTable(&models.ConfirmationSession{}) {
+		// #2543 created this table; older databases may not have it yet.
+		log.Printf("[AccountMerge] confirmation_sessions table missing; skip local todo close for %s", fromLocalID)
+		return invites, 0, nil
+	}
+	res = tx.Model(&models.ConfirmationSession{}).
+		Where("user_id = ? AND status = ?", fromLocalID, "waiting").
+		Updates(map[string]interface{}{"status": "cancelled", "updated_at": time.Now()})
+	if res.Error != nil {
+		return invites, 0, fmt.Errorf("close confirmation_sessions for %s: %w", fromLocalID, res.Error)
+	}
+	sessions = res.RowsAffected
+	return invites, sessions, nil
+}
+
+// writeAccountMergeAudit records ACCOUNT_MERGE inside the merge transaction.
+//
+// Unlike the fire-and-forget writeAuditLog helper, a failure here fails the
+// merge: "who absorbed which staff account" must never be lost (#2567 D5).
+//
+// fromUser/toUser must be the **post-merge persisted** rows: the cache triple is
+// written by reconcileUserCache via SQL, so callers reload before calling
+// (Rev.3 / Round 1 Audit Bug 1). legacyFromIAMSub keeps X's pre-merge local
+// iam_sub (empty for legacy rows) so the audit records history instead of the
+// backfilled value.
+func writeAccountMergeAudit(tx *gorm.DB, fromUser, toUser *models.User, legacyFromIAMSub string, invites, sessions int64) error {
+	// X's iam_sub as it was before the merge backfill: empty for legacy rows is
+	// the historical truth and must not be replaced by the backfilled value
+	// (traceability is preserved through from_local, which is always recorded).
+	fromSub := legacyFromIAMSub
+	details := map[string]interface{}{
+		"from_local":   fromUser.ID,
+		"from_iam_sub": fromSub,
+		"to_local":     toUser.ID,
+		"to_iam_sub":   toUser.IAMSub,
+		"org_id":       toUser.OrgID,
+		"source":       "qr_bind",
+		// 组织归属来自成员关系重算（reconcileUserCache），不是合并前的缓存列。
+		"reconcile_source":        "membership",
+		"invites_closed":          invites,
+		"confirm_sessions_closed": sessions,
+	}
+	b, err := json.Marshal(details)
+	if err != nil {
+		return fmt.Errorf("account merge audit details: %w", err)
+	}
+	d := string(b)
+	tenant := toUser.TenantID
+	if tenant == "" || tenant == zeroUUID {
+		tenant = fromUser.TenantID
+	}
+	if tenant == "" {
+		tenant = zeroUUID
+	}
+	row := models.AuditLog{
+		ID:           uuid.NewString(),
+		TenantID:     tenant,
+		UserID:       toUser.ID,
+		ActorName:    toUser.Name,
+		Action:       "ACCOUNT_MERGE",
+		ResourceType: "user",
+		ResourceID:   fromUser.ID,
+		Details:      &d,
+		CreatedAt:    time.Now(),
+	}
+	if toUser.OrgID != "" && toUser.OrgID != zeroUUID {
+		org := toUser.OrgID
+		row.OrgID = &org
+	}
+	if err := tx.Create(&row).Error; err != nil {
+		return fmt.Errorf("account merge audit write: %w", err)
+	}
+	return nil
 }
 
 func migrateSiteMembers(tx *gorm.DB, fromLocalID, toLocalID string) error {

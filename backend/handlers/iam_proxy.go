@@ -8,8 +8,10 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"reflect"
 	"strconv"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -279,7 +281,7 @@ func (h *IAMProxyHandler) CreateUser(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "invalid parameters: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -575,7 +577,7 @@ func (h *IAMProxyHandler) UpdateIAMUser(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "invalid parameters: " + err.Error(),
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -905,8 +907,12 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 	// Filters out users that don't belong to this merchant's hierarchy
 	userOrgID := middleware.GetOrgID(ctx)
 	validOrgIDs := map[string]bool{userOrgID: true}
+	// #2626 D1/D4：派生需要组织级别，而 user_org_relations 只带关系角色 —— 组织类型
+	// 从组织列表取（同一批次已拉取，无额外请求）。
+	orgLevels := map[string]string{}
 	if orgs, err := client.ListOrganizationsWithToken(userToken); err == nil {
 		for _, org := range orgs {
+			orgLevels[org.ID] = services.NormalizeOrgLevel(org.Type)
 			if org.ParentID != nil && *org.ParentID == userOrgID {
 				validOrgIDs[org.ID] = true
 			}
@@ -950,6 +956,18 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 		var existingUser models.User
 		err := db.Where("iam_sub = ?", user.ID).Or("email = ?", user.Email).First(&existingUser).Error
 
+		// #2626 D1/D2：本地 role/roles 是 IAM 的派生镜像 —— 由关系角色 + 组织级别
+		// 经 DeriveRoles 统一派生。此前这里直接写 matchedRole（IAM 组织角色
+		// ADMIN/STAFF），会把派生主角色覆写成 IAM 词汇，正是本单要消除的三套口径。
+		mirror := services.DeriveRoles(orgLevels[matchedOrgID], matchedRole, nil)
+		// #2647 R9/D4：IAM 用户列表接口当前**不返回** functional_roles（跨仓补齐另立），
+		// 因此这里的 mirror.All 只由关系角色派生。用它覆盖已有多值镜像会把
+		// repair_technician / 多角色身份降级成单一 site_member —— 所以「未知不改」：
+		// 既有镜像非空时保留，并由它派生主角色；只有镜像为空才按关系角色回填。
+		if err == nil && len(existingUser.Roles) > 0 {
+			mirror = services.DeriveRoles(orgLevels[matchedOrgID], matchedRole, existingUser.Roles)
+		}
+
 		if err == gorm.ErrRecordNotFound {
 			// Create new shadow user
 			newUser := models.User{
@@ -960,7 +978,8 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 				Phone:    user.Phone,
 				TenantID: tenantID,
 				OrgID:    matchedOrgID,
-				Role:     matchedRole,
+				Role:     mirror.Primary,
+				Roles:    mirror.All,
 				IsShadow: true,
 				Status:   user.Status,
 			}
@@ -990,9 +1009,23 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 				updates["phone"] = user.Phone
 				needsUpdate = true
 			}
-			if existingUser.Role != matchedRole {
-				updates["role"] = matchedRole
+			if existingUser.Role != mirror.Primary {
+				updates["role"] = mirror.Primary
 				needsUpdate = true
+			}
+			if !reflect.DeepEqual(existingUser.Roles, mirror.All) {
+				// #2647 R9：取不到 functional_roles 时不得用关系角色覆盖非空镜像。
+				// 既有镜像为空 → 按关系角色回填（首次同步）；非空 → 保持（未知不改）。
+				if len(existingUser.Roles) == 0 {
+					// #2647 R7：map Update 绕过 serializer → users.roles 显式 ?::jsonb。
+					if err := setUserRolesMirror(updates, mirror.All); err != nil {
+						log.Printf("[IAMProxy] SyncUsers: failed to encode roles for user %s: %v", user.Name, err)
+						conflicts++
+						details = append(details, gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "org_id": matchedOrgID, "result": "error"})
+						continue
+					}
+					needsUpdate = true
+				}
 			}
 			if existingUser.Status != user.Status {
 				updates["status"] = user.Status
