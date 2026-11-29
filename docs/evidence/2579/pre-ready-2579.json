@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "tmp/work-summary-2579.md",
-  "timestamp": "20261129-063653",
+  "timestamp": "20261129-063952",
   "checks": [
     {
       "id": "P1",
@@ -40,7 +40,7 @@
     {
       "id": "P14",
       "status": "FAIL",
-      "detail": "provenance mismatch dirty: artifact=true evidence=false (docs/evidence/2579/R1-field-values.txt)"
+      "detail": "provenance mismatch build: artifact=1.0.34aba1b37 evidence=1.0.6bfc3f059 (docs/evidence/2579/R5-build.txt)"
     },
     {
       "id": "P18",

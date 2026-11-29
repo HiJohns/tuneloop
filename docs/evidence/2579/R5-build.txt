@@ -1,14 +1,14 @@
-# build=1.0.34aba1b37 # commit=34aba1b3721d27421851c637b0aeebcc6d5b16ad # dirty=false
-GENERATED_AT_HEAD=438bee6bd5db601e0d7fbb4e56a7974738e3d20e
+# build=1.0.6bfc3f059 # commit=6bfc3f0593c3f35c080ea3c2a34804a14c8e468e # dirty=false
+GENERATED_AT_HEAD=f775e525fc20d7b64e17b22dd961817f8121e617
 GO_BUILD_CMD=cd backend && go build ./...
-[heavy-lock] lock_acquired scope=host slot=0 node=opencode-2315319 at_ms=1795934266572 wait_ms=75
-[heavy-lock] acquired scope=host slot=0 node=opencode-2315319 wait_ms=75
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795934294938 hold_ms=28366
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-2338568 at_ms=1795934557280 wait_ms=115
+[heavy-lock] acquired scope=host slot=0 node=opencode-2338568 wait_ms=115
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795934571405 hold_ms=14125
 GO_BUILD_EXIT=0
 GO_TEST_2579_CMD=cd backend && go test ./handlers -run 'TestExportFieldValues2579|TestExportUnknownFields2579|TestExportRoleFields2579|TestExportInstruments' -count=1
-[heavy-lock] acquired scope=host slot=0 node=opencode-2317164 wait_ms=232
-ok  	tuneloop-backend/handlers	6.209s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795934318911 hold_ms=23585
+[heavy-lock] acquired scope=host slot=0 node=opencode-2338959 wait_ms=71
+ok  	tuneloop-backend/handlers	3.210s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795934582470 hold_ms=10943
 GO_TEST_2579_EXIT=0
 ESLINT_CMD=cd frontend-pc && npx eslint src/pages/admin/instrument/List.jsx src/pages/InstrumentStock.jsx
    79:6   warning  React Hook useEffect has missing dependencies: 'fetchInstruments' and 'pagination.pageSize'. Either include them or remove the dependency array                      react-hooks/exhaustive-deps
@@ -21,8 +21,8 @@ ESLINT_NOUNDEF=0
 PC_BUILD_CMD=cd frontend-pc && npm run build
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 55.32s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795934385398 hold_ms=58150
+✓ built in 18.42s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795934606450 hold_ms=19267
 PC_BUILD_EXIT=0
 GO_BUILD_OK=1
 GO_TEST_2579_OK=1
