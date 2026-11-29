@@ -909,3 +909,12 @@ func GetDB() *gorm.DB {
 	}
 	return dbInstance
 }
+
+// GetDBOrNil 返回启动时安装的全局连接；未初始化时返回 nil（**不 panic**，#2680）。
+//
+// 供「必须把连接不可用转成可判定错误」的调用点使用（如请求期 handler 的取连接入口
+// handlerDB）：这些位置若直接调 GetDB()，未初始化会变成 panic，无法返回 500 + 日志。
+// 常规路径仍使用 GetDB()，本函数不改变其语义。
+func GetDBOrNil() *gorm.DB {
+	return dbInstance
+}
