@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "issue": 2679,
+  "title": "人员管理页内联创建维修师（共享 CreateTechnicianModal，最小切口）",
+  "build": "frontend-pc-vite5.4.21_go1.27.4_node24.13.0",
+  "commit": "5c472061e2c3777f87223ce4b109636cfbb95a96",
+  "dirty": false,
+  "tooling_commit": "2951bc30bdb127bf3cffa335f137a4edbe0787ca",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "grep -n 'techRoleAllowed|techPermAllowed|canCreateTechnician|hasCusPerm(\\'instrument:update\\')' frontend-pc/src/pages/StaffManagement.jsx",
+      "artifacts": ["docs/evidence/2679/R1-staff-entry.txt"],
+      "assert": "StaffManagement.jsx 的入口门控 = (merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update)，按钮标签 创建维修师 唯一且渲染在 {canCreateTechnician && ( 之内",
+      "actual": "PASS: merchant_admin branch present; system_admin reachable in gate; instrument:update permission gate present; button rendered behind the gate; 创建维修师 button label appears exactly once",
+      "expected": "PASS",
+      "negative": "若入口无角色门控或无 instrument:update 门控（旧实现仅 merchant_admin 且只在 /staff/direct），断言 check 失败；若出现未门控的 创建维修师 按钮，count_is 期望 1 会失败",
+      "negative_result": "PASS (negative guards in place: single gate, single label)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "grep -rn \"user_type: 'repair_technician'\" frontend-pc/src; grep -n CreateTechnicianModal frontend-pc/src/pages/StaffManagement.jsx frontend-pc/src/pages/DirectMemberManagement.jsx",
+      "artifacts": ["docs/evidence/2679/R2-single-implementation.txt"],
+      "assert": "两页均 import + mount 同一共享组件；frontend-pc/src 中 user_type=repair_technician 创建载荷只出现在 CreateTechnicianModal.jsx（1 个文件）；/staff/direct 的 handleCreateTech 已删除；/staff 无内联维修师提交",
+      "actual": "PASS: 4 import/mount checks; payload file count=1; handleCreateTech absent; /staff inline payload absent",
+      "expected": "PASS",
+      "negative": "/staff/direct keeps no second create handler (handleCreateTech) 与 /staff has no inline technician submit 两条 check_fail 均在命中时判 FAIL（第二套实现回流即失败）",
+      "negative_result": "PASS (both patterns absent)",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "grep -n 'staffApi.createUser|technicianApi.create(' frontend-pc/src/components/CreateTechnicianModal.jsx",
+      "artifacts": ["docs/evidence/2679/R3-single-endpoint.txt"],
+      "assert": "共享组件只有 1 处 await staffApi.createUser(...)；创建流程无 technicianApi.create(；无 technicianApi 引用、无 user_id 表单字段（不要求先建用户再绑档案）；api.js 的 createUser 仍是 api.post('/users')",
+      "actual": "PASS: exactly 1 staffApi.createUser call; technicianApi.create( absent; createUser: (data) => api.post('/users', data); no user_id field",
+      "expected": "PASS",
+      "negative": "check_fail 覆盖 technicianApi.create( 与 technicianApi/user_id 字段：若创建流程退化为『先建用户 → 再 technicianApi.create({user_id})』则判 FAIL",
+      "negative_result": "PASS (no technician API / no user_id field in the create flow)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "cd backend && go test ./handlers/ -run 'TestCreateTechnician2679' -count=1 -v",
+      "artifacts": ["docs/evidence/2679/R4-go-integration.txt"],
+      "assert": "POST /users（user_type=repair_technician）一次提交建立 users + technician_profiles 各 1 行并返回 technician_profile_id；重复用户名 → HTTP 409 + code 40900；冲突后用户数/档案数不变（无半态），同名用户名仅 1 行",
+      "actual": "--- PASS: TestCreateTechnician2679_UserAndProfileThenUsernameConflictNoHalfState (1.99s); ok tuneloop-backend/handlers 40.759s; GO_TEST_EXIT=0",
+      "expected": "PASS",
+      "negative": "冲突用例断言 40900 且 usersAfter==usersBefore、profilesAfter==profilesBefore、同名 count==1 —— 若冲突路径先写用户/档案（半态）或返回非 40900，测试 FAIL",
+      "negative_result": "PASS (half-state and code assertions executed and green)",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "grep -n 'FormConflictAlert|setConflict|isBusinessCorrectableConflict|userFacingErrorMessage|resolveErrorMessage' frontend-pc/src/components/CreateTechnicianModal.jsx",
+      "artifacts": ["docs/evidence/2679/R5-form-conflict.txt"],
+      "assert": "冲突走 <FormConflictAlert text={conflict} 表单内持久渲染（40900 写入 state，提交开始清空），非定时 toast；其余错误走 userFacingErrorMessage / resolveErrorMessage 映射，无 message.error(resp.message || 裸常量)",
+      "actual": "PASS: FormConflictAlert rendered; setConflict(conflictText(resp...)); setConflict('') on submit; no toast for conflicts; no raw-constant fallback; catch uses userFacingErrorMessage; else-branch uses resolveErrorMessage",
+      "expected": "PASS",
+      "negative": "check_fail 两条：message.error(conflictText → 冲突退化为 toast 则 FAIL；message.error(resp.message || '创建维修师失败') 裸常量兜底出现则 FAIL",
+      "negative_result": "PASS (both anti-patterns absent)",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "cd frontend-pc && npm run build; npx eslint src/components/CreateTechnicianModal.jsx src/pages/StaffManagement.jsx src/pages/DirectMemberManagement.jsx",
+      "artifacts": ["docs/evidence/2679/R6-build-lint.txt"],
+      "assert": "vite build 成功（✓ built in 6m 24s，BUILD_EXIT=0，无 rollup/Could not resolve 错误）；ESLint 0 error（6 条 warning 为 StaffManagement.jsx 既有 no-use-before-define/exhaustive-deps），无 no-undef",
+      "actual": "PASS: BUILD_EXIT=0; built in 6m 24s; eslint 0 errors (6 warnings, exit 0); no no-undef",
+      "expected": "PASS",
+      "negative": "check_fail 覆盖 'error during build|Could not resolve|Rollup failed' 与 'no-undef'：任一出现即 FAIL",
+      "negative_result": "PASS (no build error trace, no no-undef)",
+      "pass": true
+    }
+  ]
+}

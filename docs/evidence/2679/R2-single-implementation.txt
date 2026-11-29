@@ -1,0 +1,27 @@
+# build=frontend-pc-vite5.4.21_go1.27.4_node24.13.0 # commit=5c472061e # dirty=false
+## R2 两处复用同一组件（无第二套实现）
+component: frontend-pc/src/components/CreateTechnicianModal.jsx
+consumers: /staff (frontend-pc/src/pages/StaffManagement.jsx) + /staff/direct (frontend-pc/src/pages/DirectMemberManagement.jsx)
+commit: 5c472061e
+
+--- imports/mounts ---
+frontend-pc/src/pages/StaffManagement.jsx:10:import CreateTechnicianModal from '../components/CreateTechnicianModal'
+frontend-pc/src/pages/StaffManagement.jsx:48:  // #2679：创建维修师对话框（与 /staff/direct 复用同一共享件 CreateTechnicianModal）。
+frontend-pc/src/pages/StaffManagement.jsx:940:      <CreateTechnicianModal
+frontend-pc/src/pages/DirectMemberManagement.jsx:9:import CreateTechnicianModal from '../components/CreateTechnicianModal'
+frontend-pc/src/pages/DirectMemberManagement.jsx:41:  // CreateTechnicianModal 持有（与 /staff 同一实现，禁止第二套）。
+frontend-pc/src/pages/DirectMemberManagement.jsx:225:      <CreateTechnicianModal
+
+--- repo-wide repair_technician create payload ---
+frontend-pc/src/components/CreateTechnicianModal.jsx:15:// - 提交只走 `staffApi.createUser({ user_type: 'repair_technician' })`：服务端一次建用户 +
+frontend-pc/src/components/CreateTechnicianModal.jsx:55:        user_type: 'repair_technician',
+
+--- assertions ---
+PASS: /staff imports shared component
+PASS: /staff/direct imports shared component
+PASS: /staff mounts shared component
+PASS: /staff/direct mounts shared component
+PASS: frontend-pc has exactly one file with the repair_technician create payload (count=1)
+PASS: the single payload lives in the shared component
+PASS: /staff/direct keeps no second create handler (handleCreateTech removed) (absent)
+PASS: /staff has no inline technician submit (absent)

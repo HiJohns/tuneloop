@@ -1,0 +1,65 @@
+# build=frontend-pc-vite5.4.21_go1.27.4_node24.13.0 # commit=5c472061e # dirty=false
+## R4 后端一次创建用户 + 档案（POST /users，user_type=repair_technician）
+entry: POST /api/staff/users -> handlers.UserStaffHandler.CreateUser (backend/handlers/user_staff.go)
+test : backend/handlers/create_technician_2679_test.go (one-off PG: testfixtures.SetupTestDB)
+commit: 5c472061e
+
+--- go test (one-off postgres) ---
+[DEBUG] Loaded .env from: ../.env
+2026/11/29 17:47:45 [DB] Configuration loaded: host=localhost port=5432 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+[test-template] migrations replayed: files=411 up=223 statements=1800 create_table=14 create_index=0 index_guard=283 dml_guard=54 alter_table=1015 add_column=6 version=20261128002
+Built test template tuneloop_test_template
+2026/11/29 17:48:21 [DB] Connecting: host=localhost port=5432 user=tuneloop_user dbname=tuneloop_test
+2026/11/29 17:48:21 [DB] Connected to database 'tuneloop_test'
+=== RUN   TestCreateTechnician2679_UserAndProfileThenUsernameConflictNoHalfState
+2026/11/29 17:48:21 [DB] Configuration loaded: host=localhost port=5432 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/11/29 17:48:21 [DB] Connecting: host=localhost port=5432 user=tuneloop_user dbname=tuneloop_test
+2026/11/29 17:48:21 [DB] Connected to database 'tuneloop_test'
+
+2026/11/29 17:48:23 [32m/tmp/opencode/tuneloop/wt-2679/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[1078.555ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/11/29 17:48:23 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:46599, clientID=test-ns, namespace=test-ns
+2026/11/29 17:48:23 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/11/29 17:48:23 [#2247] GetOrganization(c662dc4f-9734-4a14-831e-c3634ebe1191) failed: GetOrganization: IAM response missing org id
+
+2026/11/29 17:48:23 [31;1m/tmp/opencode/tuneloop/wt-2679/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[9.938ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = 'c662dc4f-9734-4a14-831e-c3634ebe1191' ORDER BY "merchants"."id" LIMIT 1
+2026/11/29 17:48:23 [CreateUser] #2247: cannot resolve merchant for org=c662dc4f-9734-4a14-831e-c3634ebe1191 tenant=c662dc4f-9734-4a14-831e-c3634ebe1191 (fallback to tenant)
+2026/11/29 17:48:23 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/11/29 17:48:23 [31;1m/tmp/opencode/tuneloop/wt-2679/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[1.583ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'c662dc4f-9734-4a14-831e-c3634ebe1191' AND username = 'tech267939f3da' AND deleted_at IS NULL) AND "users"."tenant_id" = 'c662dc4f-9734-4a14-831e-c3634ebe1191' ORDER BY "users"."id" LIMIT 1
+
+2026/11/29 17:48:23 [31;1m/tmp/opencode/tuneloop/wt-2679/backend/handlers/user_staff.go:273 [35;1mrecord not found
+[0m[33m[3.760ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'c662dc4f-9734-4a14-831e-c3634ebe1191' AND phone = '13900002679' AND deleted_at IS NULL) AND "users"."tenant_id" = 'c662dc4f-9734-4a14-831e-c3634ebe1191' ORDER BY "users"."id" LIMIT 1
+
+2026/11/29 17:48:23 [31;1m/tmp/opencode/tuneloop/wt-2679/backend/handlers/user_staff.go:286 [35;1mrecord not found
+[0m[33m[4.611ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'c662dc4f-9734-4a14-831e-c3634ebe1191' AND email = 'tech2679a@example.com' AND deleted_at IS NULL) AND "users"."tenant_id" = 'c662dc4f-9734-4a14-831e-c3634ebe1191' ORDER BY "users"."id" LIMIT 1
+2026/11/29 17:48:23 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:46599, clientID=test-ns, namespace=test-ns
+2026/11/29 17:48:23 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/11/29 17:48:23 [IAMClient] Created user: user_id=d9a9288d-e270-4590-8cae-056ddf123825, status=active
+2026/11/29 17:48:23 [IAMClient] Bound user d9a9288d-e270-4590-8cae-056ddf123825 to org c662dc4f-9734-4a14-831e-c3634ebe1191 with role repair_technician (user token)
+2026/11/29 17:48:23 [CreateUser] ListRoleTemplates failed: failed to parse ListRoleTemplates response: json: cannot unmarshal object into Go value of type []struct { ID string "json:\"id\""; Code string "json:\"code\"" }
+2026/11/29 17:48:23 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:46599, clientID=test-ns, namespace=test-ns
+2026/11/29 17:48:23 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/11/29 17:48:23 [#2247] GetOrganization(c662dc4f-9734-4a14-831e-c3634ebe1191) failed: GetOrganization: IAM response missing org id
+
+2026/11/29 17:48:23 [31;1m/tmp/opencode/tuneloop/wt-2679/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[3.138ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = 'c662dc4f-9734-4a14-831e-c3634ebe1191' ORDER BY "merchants"."id" LIMIT 1
+2026/11/29 17:48:23 [CreateUser] #2247: cannot resolve merchant for org=c662dc4f-9734-4a14-831e-c3634ebe1191 tenant=c662dc4f-9734-4a14-831e-c3634ebe1191 (fallback to tenant)
+
+2026/11/29 17:48:23 [31;1m/tmp/opencode/tuneloop/wt-2679/backend/handlers/user_staff.go:273 [35;1mrecord not found
+[0m[33m[3.345ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'c662dc4f-9734-4a14-831e-c3634ebe1191' AND phone = '13900002680' AND deleted_at IS NULL) AND "users"."tenant_id" = 'c662dc4f-9734-4a14-831e-c3634ebe1191' ORDER BY "users"."id" LIMIT 1
+
+2026/11/29 17:48:23 [31;1m/tmp/opencode/tuneloop/wt-2679/backend/handlers/user_staff.go:286 [35;1mrecord not found
+[0m[33m[4.627ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'c662dc4f-9734-4a14-831e-c3634ebe1191' AND email = 'tech2679b@example.com' AND deleted_at IS NULL) AND "users"."tenant_id" = 'c662dc4f-9734-4a14-831e-c3634ebe1191' ORDER BY "users"."id" LIMIT 1
+--- PASS: TestCreateTechnician2679_UserAndProfileThenUsernameConflictNoHalfState (1.99s)
+PASS
+ok  	tuneloop-backend/handlers	40.759s
+GO_TEST_EXIT=0
+
+--- assertions ---
+PASS: go integration test PASS
+PASS: users + technician_profiles each 1 row asserted
+PASS: duplicate username -> 40900 asserted
+PASS: no half state asserted

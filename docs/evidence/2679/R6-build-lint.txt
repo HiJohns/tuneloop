@@ -1,0 +1,48 @@
+# build=frontend-pc-vite5.4.21_go1.27.4_node24.13.0 # commit=5c472061e # dirty=false
+## R6 构建 / lint（frontend-pc）
+commit: 5c472061e
+
+--- npm run build (vite) ---
+
+> frontend-pc@1.0.0 build
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 4103 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-D_PgPwYX.css     38.19 kB │ gzip:   7.11 kB
+dist/assets/index-DV6JbHul.js   2,635.76 kB │ gzip: 812.65 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 6m 24s
+BUILD_EXIT=0
+
+--- eslint (changed files) ---
+
+/tmp/opencode/tuneloop/wt-2679/frontend-pc/src/pages/StaffManagement.jsx
+   84:5  warning  'fetchStaffList' was used before it was defined                                                                                                                                                                                              no-use-before-define
+   85:5  warning  'fetchSiteTree' was used before it was defined                                                                                                                                                                                               no-use-before-define
+   90:6  warning  React Hook useEffect has a missing dependency: 'fetchStaffList'. Either include it or remove the dependency array                                                                                                                            react-hooks/exhaustive-deps
+   93:5  warning  'fetchStaffList' was used before it was defined                                                                                                                                                                                              no-use-before-define
+   94:6  warning  React Hook useEffect has a missing dependency: 'fetchStaffList'. Either include it or remove the dependency array. Mutable values like 'pagination.current' aren't valid dependencies because mutating them doesn't re-render the component  react-hooks/exhaustive-deps
+  206:6  warning  React Hook useEffect has missing dependencies: 'location.pathname', 'navigate', and 'resetCreateState'. Either include them or remove the dependency array                                                                                   react-hooks/exhaustive-deps
+
+✖ 6 problems (0 errors, 6 warnings)
+
+ESLINT_EXIT=0
+
+--- assertions ---
+PASS: vite build exit 0
+PASS: vite build finished
+PASS: build log has no build error (absent)
+PASS: eslint exit 0 with 0 errors
+PASS: eslint has no no-undef error (absent)
