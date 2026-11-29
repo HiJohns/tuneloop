@@ -1,0 +1,10 @@
+# build=1.0.16e982ec7 # commit=16e982ec744a70a0dfabfcd5eba1ba04f2e18d24 # dirty=false
+== R7 构建 + gofmt + handlers 定向回归 ==
+GO_BUILD_OK=1
+GOFMT_DIFF=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s228-p228-f243c0 at_ms=1795966193972 wait_ms=26586
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s228-p228-f243c0 wait_ms=26586
+ok  	tuneloop-backend/handlers	27.976s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795966238317 hold_ms=44345
+GO_TEST_HANDLERS_OK=1
+R7_OK

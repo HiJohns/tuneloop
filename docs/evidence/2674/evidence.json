@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "issue": 2674,
+  "build": "1.0.16e982ec7",
+  "commit": "16e982ec744a70a0dfabfcd5eba1ba04f2e18d24",
+  "dirty": false,
+  "plan_sha256": "bc0fd81de0cc7f1d3d41041be7c1f148142c46580f6be87b8214c8a5b6d3ad70",
+  "tooling_commit": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2674 (branch issue-2674, base origin/develop fbebac39 incl. #2477/#2457/#2552); Go 1.25 toolchain + PostgreSQL test DB 127.0.0.1:15433/tuneloop_test_2674; artifacts generated after the fix commit 16e982ec7 on a clean tree (git status --untracked-files=no excluding docs/evidence + tmp = empty)",
+  "gate": {
+    "plan_sha256": "bc0fd81de0cc7f1d3d41041be7c1f148142c46580f6be87b8214c8a5b6d3ad70"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2674.sh r1 > docs/evidence/2674/R1-normalize.txt",
+      "exit": 0,
+      "artifacts": ["docs/evidence/2674/R1-normalize.txt"],
+      "assert": "exit 0 且含 NORM_TRANSIT_TRIM=1 NORM_TRANSIT_FULLWIDTH=1 NORM_TRANSIT_TAB=1 NORM_EMPTY=1 SPACE_SIGNIFICANT=1 RED_OLD_TRIMSPACE_DISTINCT=1 GREEN_NORMALIZED_SAME=1",
+      "actual": "PASS：7 个断言 token 全中（TOKENS_OK=7，R1_OK）；另含 NORM_TRANSIT_NEWLINE=1（换行变体同串）",
+      "expected": "PASS（7 token）",
+      "negative": "归一化过宽（SPACE_SIGNIFICANT=0，把「中转网点」与「中转 网点」判同）或过窄（NORM_TRANSIT_FULLWIDTH=0）→ FAIL",
+      "negative_result": "未触发：SPACE_SIGNIFICANT=1（内部单空格仍语义分隔）；RED_OLD_TRIMSPACE_DISTINCT=1 证明旧 strings.TrimSpace 口径对「中转\\u3000\\u3000网点」给出不同串（负例非恒真），GREEN_NORMALIZED_SAME=1 证明新口径把该变体与「 中转\\t网点 」归一为同一串",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2674.sh r2 > docs/evidence/2674/R2-create.txt",
+      "exit": 0,
+      "artifacts": ["docs/evidence/2674/R2-create.txt"],
+      "assert": "exit 0 且含 HTTP=200 IAM_CREATE_CALLS=1 IAM_NAME=中转 网点 LOCAL_NAME=中转 网点 NAMES_EQUAL=1",
+      "actual": "PASS：HTTP=200、IAM_CREATE_CALLS=1、IAM_NAME=中转 网点、LOCAL_NAME=中转 网点、NAMES_EQUAL=1（TOKENS_OK=5，R2_OK）",
+      "expected": "PASS（5 token）",
+      "negative": "IAM 名或本地名仍含 U+3000/首尾空格（NAMES_EQUAL=0）、或本地/IAM 各写一份不同串 → FAIL",
+      "negative_result": "未触发：请求名 \" 中转\\u3000\\u3000网点 \" 落库与 IAM body 均为「中转 网点」，两侧同串",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2674.sh r3 > docs/evidence/2674/R3-create-empty.txt",
+      "exit": 0,
+      "artifacts": ["docs/evidence/2674/R3-create-empty.txt"],
+      "assert": "exit 0 且含 HTTP=400 CODE=40002 MSG_ZH=1 IAM_CREATE_CALLS=0 SITES=0",
+      "actual": "PASS：HTTP=400、CODE=40002、MSG_ZH=1（「中转网点名称不能为空」）、IAM_CREATE_CALLS=0、SITES=0（TOKENS_OK=5，R3_OK）",
+      "expected": "PASS（5 token）",
+      "negative": "调了 IAM（计数 >0）、或返回 500、或落了空名站点 → FAIL",
+      "negative_result": "未触发：纯空白名 \"\\u3000  \" 在租户校验与 IAM 之前被拒（0 次建组织、0 行 sites）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2674.sh r4 > docs/evidence/2674/R4-rename.txt",
+      "exit": 0,
+      "artifacts": ["docs/evidence/2674/R4-rename.txt"],
+      "assert": "exit 0 且含 HTTP=200 IAM_PUT_CALLS=1 RENAME_IAM_NAME=新 站 RENAME_LOCAL_NAME=新 站 NAMES_EQUAL=1",
+      "actual": "PASS：HTTP=200、IAM_PUT_CALLS=1（目标 org = site.OrgID）、RENAME_IAM_NAME=新 站、RENAME_LOCAL_NAME=新 站、NAMES_EQUAL=1（TOKENS_OK=5，R4_OK）",
+      "expected": "PASS（5 token）",
+      "negative": "只写本地（IAM_PUT_CALLS=0）、IAM 带未归一化名、或两处不同串 → FAIL",
+      "negative_result": "未触发：改名请求 \" 新\\u3000站 \" 先写 IAM（body.name=新 站），本地随后写入同一串",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2674.sh r5 > docs/evidence/2674/R5-guards.txt",
+      "exit": 0,
+      "artifacts": ["docs/evidence/2674/R5-guards.txt"],
+      "assert": "exit 0 且含 EMPTY_HTTP=400 EMPTY_CODE=40002 VARIANT_IAM_PUT_CALLS=0 VARIANT_LOCAL_UNCHANGED=1 NOORG_HTTP=400 NOORG_CODE=40002 NOORG_IAM_PUT_CALLS=0",
+      "actual": "PASS：7 个断言 token 全中（TOKENS_OK=7，R5_OK）：空名 400/40002、空白变体 0 次 IAM 且本地仍为「新 站」、org_id 为空 400/40002 且 0 次 IAM",
+      "expected": "PASS（7 token）",
+      "negative": "空白变体被当成改名（IAM_PUT_CALLS=1 并用全角变体覆盖本地）、或未绑组织仍本地改名 → FAIL",
+      "negative_result": "未触发：变体请求「新\\u3000站」归一化后等于现值「新 站」→ 不调 IAM、不写 name 列；org_id 为 NULL 的站点被守卫拒绝",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2674.sh r6 > docs/evidence/2674/R6-iam-failure.txt",
+      "exit": 0,
+      "artifacts": ["docs/evidence/2674/R6-iam-failure.txt"],
+      "assert": "exit 0 且含 CONFLICT_HTTP=409 CONFLICT_CODE=40900 CONFLICT_LOCAL_UNCHANGED=1 FORBIDDEN_HTTP=403 FORBIDDEN_CODE=40301 FORBIDDEN_LOCAL_UNCHANGED=1",
+      "actual": "PASS：6 个断言 token 全中（TOKENS_OK=6，R6_OK）：IAM 409 → 409/40900 且本地名不变；IAM 403（调用者无 organization_update 位）→ 403/40301 且本地名不变",
+      "expected": "PASS（6 token）",
+      "negative": "IAM 失败仍写本地（*_LOCAL_UNCHANGED=0）、或错误码退化成 500 → FAIL",
+      "negative_result": "未触发：两条失败分支都在写本地之前 return，sites.name 保持原值",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2674.sh r7 > docs/evidence/2674/R7-go-gate.txt",
+      "exit": 0,
+      "artifacts": ["docs/evidence/2674/R7-go-gate.txt"],
+      "assert": "exit 0 且含 GO_BUILD_OK=1 GOFMT_DIFF=0 GO_TEST_HANDLERS_OK=1",
+      "actual": "PASS：GO_BUILD_OK=1（backend go build ./...）、GOFMT_DIFF=0、GO_TEST_HANDLERS_OK=1（handlers 27.976s，含 #2477/#2552 既有回归 TestTransit*/TestNormalizeSiteName2477/TestCreateAdminTransitSiteValidation/TestUpdateAdminTransitSiteContactName）",
+      "expected": "PASS（3 token）",
+      "negative": "编译失败、gofmt 有差异、或 handlers 定向用例失败（含 #2477/#2552 回归）→ FAIL",
+      "negative_result": "未触发：三项均为 1/0/1",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2674.sh r8 > docs/evidence/2674/R8-pc-wiring.txt",
+      "exit": 0,
+      "artifacts": ["docs/evidence/2674/R8-pc-wiring.txt"],
+      "assert": "exit 0 且含 EDIT_CHECKS_CODE=1 CREATE_CHECKS_CODE=1 CATCH_USES_USER_FACING=1 SUCCESS_ONLY_ON_20000=1",
+      "actual": "PASS：node --test 4/4 通过（TOKENS_OK=4，R8_OK）；编辑/创建两路径共用 r.code !== 20000，失败先 return 且不关弹窗，catch 走 userFacingErrorMessage",
+      "expected": "PASS（4 token）",
+      "negative": "编辑分支不判 r.code（409 显示「已更新」）、或 catch 直出 e.message → FAIL",
+      "negative_result": "未触发：接线守卫按 handleSiteSubmit 函数体切片断言（不整文件 grep），并额外断言失败分支不含 setSiteModalOpen(false)",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-2674.sh r9 > docs/evidence/2674/R9-pc-build.txt",
+      "exit": 0,
+      "artifacts": ["docs/evidence/2674/R9-pc-build.txt"],
+      "assert": "exit 0 且含 PC_LINT_OK=1 PC_BUILD_OK=1",
+      "actual": "PASS：PC_LINT_OK=1（eslint TransitCenter.jsx）、PC_BUILD_OK=1（vite build ✓ built in 1m 2s）",
+      "expected": "PASS（2 token）",
+      "negative": "eslint 报 no-undef/no-unused-vars 或 vite build 失败 → FAIL",
+      "negative_result": "未触发：lint 与 build 均 exit 0",
+      "pass": true
+    }
+  ]
+}
