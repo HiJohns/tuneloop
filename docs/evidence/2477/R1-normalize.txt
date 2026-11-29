@@ -1,4 +1,4 @@
-# build=1.0.a4007fd72 # commit=a4007fd727c5649e89003d2ac3209eb36efe22ed # dirty=false
+# build=1.0.0e5f91452 # commit=0e5f91452a7a0d6d184be531af0faf0b89ebc430 # dirty=false
 === RUN   TestNormalizeSiteName2477
     site_name_2477_test.go:140: NORM_TRIM=1
     site_name_2477_test.go:141: NORM_FULLWIDTH=1
@@ -11,4 +11,4 @@
     site_name_2477_test.go:160: GREEN_NORMALIZED_SAME=1
 --- PASS: TestTrimSpaceMissesWhitespaceVariants2477 (0.00s)
 PASS
-ok  	tuneloop-backend/handlers	1.321s
+ok  	tuneloop-backend/handlers	26.435s

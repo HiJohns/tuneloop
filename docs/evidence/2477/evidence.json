@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "issue": 2477,
-  "build": "1.0.a4007fd72",
-  "commit": "a4007fd727c5649e89003d2ac3209eb36efe22ed",
+  "build": "1.0.0e5f9145",
+  "commit": "0e5f91452a7a0d6d184be531af0faf0b89ebc430",
   "dirty": false,
-  "plan_sha256": "4a5536cae8cd8f0944bc7bc260036e017c9b14ab4915b3ba63a619b5451a85fa",
-  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2477 (branch issue-2477, base origin/develop af7eacdc4); Postgres test cluster on port 15433 with db tuneloop_test_local (#2341 template + clone); fake IAM via httptest; go1.25.0; heavy-run host lock for go build / go test",
-  "tooling_commit": "be61a790605b0b65759d0fd2be9b258bc6c41b49",
+  "plan_sha256": "a33c7777484ab7d46dbbc40bdcf42194c63846a9cb03b69c15072003ba6c0420",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2477 (branch issue-2477, base origin/develop 62af39f81); Postgres test cluster on port 15433 with db tuneloop_test_local (#2341 template + clone); fake IAM via httptest; go1.25.0; heavy-run host lock for go build / go test",
+  "tooling_commit": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
   "rows": [
     {
       "id": "R1",
