@@ -1,0 +1,12 @@
+# build=1.0.9c07e72e3 # commit=9c07e72e39f26fe896926b944cd2994f45bd1b38 # dirty=false
+== R5 构建 + gofmt + vet + 全包编译冒烟 ==
+GO_BUILD_OK=1
+GOFMT_DIFF=0
+GO_VET_OK=1
+?   	tuneloop-backend/testutil	[no test files]
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795972153652 hold_ms=8164
+GO_TEST_COMPILE_OK=1
+R5_OK
