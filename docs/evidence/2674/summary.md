@@ -120,6 +120,8 @@ docs/evidence/2674/evidence.json：9 行全部 pass=true、exit=0、dirty=false�
 
 ### Pre-ready Gate
 
-（本轮 gate 输出另行追加，见文末）
+- 命令：bash ~/.config/opencode/scripts/pre-ready-check.sh 2674 --summary-file docs/evidence/2674/summary.md --changed-files tmp/changed-2674.txt --affected-cmd "cd backend && go build ./..." --affected-cmd "cd backend && go test ./handlers -run ^(TestNormalizeTransitName2674|TestCreateTransitName2674_.*|TestUpdateTransitName2674_.*)$ -count=1" --fix-commit 16e982ec744a70a0dfabfcd5eba1ba04f2e18d24 --evidence-file docs/evidence/2674/evidence.json --gate-adapter go --gate-lock-scope host --allow-file docs/evidence/2674/claim-base.json --plan-hash bc0fd81de0cc7f1d3d41041be7c1f148142c46580f6be87b8214c8a5b6d3ad70 --report docs/evidence/2674/pre-ready-2674.json
+- RESULT: PASS —— P1/P2/P3/P4/P6/P7/P9/P11/P12/P13/P14/P17/P18/P19 全部 PASS；P5 N/A（仓库根无 go.mod / package.json，后端全包构建由 P4 的 go build ./... 覆盖）；P8/P10/P15/P16 N/A（无 panel/clarify、无 aiaudit、计划无 Batch Gate Reference、无 UI render 行）。
+- 报告：docs/evidence/2674/pre-ready-2674.json（overall=PASS，plan_sha256=bc0fd81d…，config_sha=1e36c846…，provenance commit=16e982ec7…，dirty=false）。
 
 *Model: DeepSeek V4.1 Flash 1017*
