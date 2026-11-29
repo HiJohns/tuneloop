@@ -85,6 +85,14 @@ remote: origin/issue-2677@2b6938a72（fix `6594e932b` 与证据均已 push；P13
 
 ## Pre-ready Gate
 
-见 `docs/evidence/2677/pre-ready-2677.json` 与下方 gate 结论。
+RESULT: PASS（报告：`docs/evidence/2677/pre-ready-2677.json`）
+
+- P1 PASS（计划四段齐备）/ P2 PASS（2 行矩阵全覆盖）/ P3 PASS（引用证据路径均存在且持久）/ P4 PASS（受影响包定向用例）
+- P12 PASS（Evidence Contract 2 行与计划逐字一致，产物齐全）/ P14 PASS（产物 provenance 与 evidence 一致）/ P17 PASS（plan 快照与最新 Accepted Plan 评论一致）/ P19 PASS（claim-time base 是 HEAD 祖先）
+- P5 N/A（no-full-gate：全量 gate 跳过，理由已登记在「验证层级」）/ P15 N/A（计划无批次 gate 引用）/ P16 N/A（无 UI 渲染行）/ P6 PASS（改动文件均在计划 Files 内）
+- P13 PASS（fix commit 与证据产物已在 origin/issue-2677）
+- P11 PASS（fix commit 是 HEAD 祖先；隔离 worktree）
+
+受影响命令（定向）：在 backend 下以隔离测试库 tuneloop_test_2677（127.0.0.1:15433）运行 handlers 的 2674/2677 四组用例。
 
 *Model: DeepSeek V4.1 Flash 1017*
