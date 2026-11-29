@@ -281,8 +281,13 @@ case "$ROW" in
             [ -f "$OUT_DIR/$f" ] || continue
             head -1 "$OUT_DIR/$f" | grep -q "commit=$FIX_SHA " && rebuilt=$((rebuilt + 1))
         done
+        # Rev.6 口径：全量 22 行（R1–R22）。R14 自身在本次运行末尾才落盘，
+        # 若它尚未锚定 FIX_SHA 则计入本行（已锚定则已在上面被统计，不重复加）。
+        if ! head -1 "$OUT_DIR/R14-gate.txt" 2>/dev/null | grep -q "commit=$FIX_SHA "; then
+            rebuilt=$((rebuilt + 1))
+        fi
         body+="REBUILT_ROWS=$rebuilt"$'\n'
-        [ "$((rebuilt + 1))" = "18" ] || rc=1
+        [ "$rebuilt" = "22" ] || rc=1
 
         p5_status="$(jq -r '[.checks[]? | select(.id == "P5")][0].status // "missing"' "$GATE_REPORT" 2>/dev/null || echo missing)"
         body+="P5=${p5_status:-missing}"$'\n'
@@ -330,12 +335,14 @@ case "$ROW" in
         body="" rc=0
         route_ok=0; menu_bit=0; api_call=0
         grep -qF "/merchant/profile" "$APP" && route_ok=1
-        grep -qF "sysPermBits: [10]" "$APP" && menu_bit=1
+        # MENU_BIT 记录实际权限位值（SysPermOrganizationUpdate=10），不是布尔 1/0，
+        # 以便与计划/G0/合同中的 `MENU_BIT=10` 断言逐字一致。
+        grep -qF "sysPermBits: [10]" "$APP" && menu_bit=10
         if [ -f "$PAGE" ] && grep -qF "/merchant/self" "$PAGE"; then api_call=1; fi
         body+="ROUTE_OK=$route_ok"$'\n'
         body+="MENU_BIT=$menu_bit"$'\n'
         body+="API_CALL=$api_call"$'\n'
-        [ "$route_ok" = "1" ] && [ "$menu_bit" = "1" ] && [ "$api_call" = "1" ] || rc=1
+        [ "$route_ok" = "1" ] && [ "$menu_bit" = "10" ] && [ "$api_call" = "1" ] || rc=1
         finish "R22-frontend-wiring.txt" "$rc" "$body"
         ;;
     *)
