@@ -1,0 +1,57 @@
+# build=1.0.b32233a # commit=b32233ad33f9054e03ebe3e7a19ed32f60e0715f # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s137-p137-810b5f at_ms=1795936146145 wait_ms=70
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s137-p137-810b5f wait_ms=70
+[WARNING] No .env file found in common paths
+2026/11/29 07:09:11 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 07:09:12 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 07:09:12 [DB] Connected to database 'tuneloop_test_local'
+=== RUN   TestSyncOrganizations_SiteNameConflict_2671
+2026/11/29 07:09:12 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/29 07:09:12 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/29 07:09:12 [DB] Connected to database 'tuneloop_test_local'
+
+2026/11/29 07:09:13 [32m/tmp/opencode/tuneloop/wt-2671/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[640.833ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "gift_policies", "instrument_levels", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+    iam_proxy_test.go:792: INDEX_APPLIED=1
+2026/11/29 07:09:13 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41681, clientID=test-ns, namespace=test-ns
+2026/11/29 07:09:13 [IAMProxy] SyncOrganizations triggered by operator: ea71d579-3d77-4b26-ba9d-4ae462f58fb3, tenant: 2e78d3d2-489a-4446-923c-5a45862fb54e
+2026/11/29 07:09:13 [IAMClient] Obtained client credentials token, expires in 3600s
+
+2026/11/29 07:09:13 [31;1m/tmp/opencode/tuneloop/wt-2671/backend/handlers/iam_proxy.go:796 [35;1mERROR: duplicate key value violates unique constraint "uq_sites_tenant_name" (SQLSTATE 23505)
+[0m[33m[1.041ms] [34;1m[rows:0][0m UPDATE "sites" SET "tenant_id"='2e78d3d2-489a-4446-923c-5a45862fb54e',"updated_at"='2026-11-29 07:09:13.314' WHERE "id" = '4064e726-9948-4af8-819b-09266d15b1e7'
+2026/11/29 07:09:13 [IAMProxy] SyncOrganizations: failed to update site test-site: ERROR: duplicate key value violates unique constraint "uq_sites_tenant_name" (SQLSTATE 23505)
+
+2026/11/29 07:09:13 [31;1m/tmp/opencode/tuneloop/wt-2671/backend/handlers/iam_proxy.go:825 [35;1mrecord not found
+[0m[33m[0.494ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = '2e78d3d2-489a-4446-923c-5a45862fb54e' ORDER BY "sites"."id" LIMIT 1
+2026/11/29 07:09:13 [IAMProxy] SyncOrganizations: parent org 2e78d3d2-489a-4446-923c-5a45862fb54e not found for site test-site
+2026/11/29 07:09:13 [IAMProxy] SyncOrganizations: marked 1 stale sites as inactive
+    iam_proxy_test.go:872: HTTP=200
+    iam_proxy_test.go:874: CODE=20000
+    iam_proxy_test.go:876: DUP_DETAIL_CONFLICTS=1
+    iam_proxy_test.go:882: ASSERT_BY_ID=1
+    iam_proxy_test.go:886: ROWS_WITH_ID=1
+    iam_proxy_test.go:893: DUP_CORRECTION_TENANT_UNCHANGED=1
+    iam_proxy_test.go:900: NAME_STABLE=1
+    iam_proxy_test.go:911: CONTROL_INDEX_ABSENT=1
+2026/11/29 07:09:13 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41681, clientID=test-ns, namespace=test-ns
+2026/11/29 07:09:13 [IAMProxy] SyncOrganizations triggered by operator: 124aa828-61c8-4404-a8c9-cc84d3762af9, tenant: 2e78d3d2-489a-4446-923c-5a45862fb54e
+2026/11/29 07:09:13 [IAMClient] Obtained client credentials token, expires in 3600s
+
+2026/11/29 07:09:13 [31;1m/tmp/opencode/tuneloop/wt-2671/backend/handlers/iam_proxy.go:825 [35;1mrecord not found
+[0m[33m[0.518ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE org_id = '2e78d3d2-489a-4446-923c-5a45862fb54e' ORDER BY "sites"."id" LIMIT 1
+2026/11/29 07:09:13 [IAMProxy] SyncOrganizations: parent org 2e78d3d2-489a-4446-923c-5a45862fb54e not found for site test-site
+    iam_proxy_test.go:925: CONTROL_TENANT_CORRECTED=1
+--- PASS: TestSyncOrganizations_SiteNameConflict_2671 (0.96s)
+PASS
+ok  	tuneloop-backend/handlers	1.748s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795936153529 hold_ms=7384
+INDEX_APPLIED=1
+HTTP=200
+CODE=20000
+DUP_DETAIL_CONFLICTS=1
+ASSERT_BY_ID=1
+ROWS_WITH_ID=1
+DUP_CORRECTION_TENANT_UNCHANGED=1
+NAME_STABLE=1
+CONTROL_INDEX_ABSENT=1
+CONTROL_TENANT_CORRECTED=1
