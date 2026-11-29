@@ -1,0 +1,5 @@
+# build=1.0.0705d2d7 # commit=0705d2d7ac33d0e40179dc1aa823c34545d47236 # dirty=false
+ROUTE_OK=1
+MENU_BIT=10
+API_CALL=1
+

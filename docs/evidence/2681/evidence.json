@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "issue": 2681,
+  "build": "1.0.4f6093d",
+  "commit": "4f6093da1f7a608c47bc86b83f721927cd0e43ab",
+  "dirty": false,
+  "plan_sha256": "8318262d1ed3d4e4bac36e281b6ba3e4d9d415d4f02a2ca2065ab8de2e2e6461",
+  "tooling_commit": "2951bc30bdb127bf3cffa335f137a4edbe0787ca",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2681 (branch issue-2681, base origin/develop 5168583); Go 1.2x; pure context-level unit tests on middleware.GetBusinessRole (no DB/HTTP); artifacts regenerated after the fix commit on a clean tree",
+  "gate": {
+    "plan_sha256": "8318262d1ed3d4e4bac36e281b6ba3e4d9d415d4f02a2ca2065ab8de2e2e6461"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2681.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2681/R1-role-matrix.txt"
+      ],
+      "assert": "exit 0；grep MATRIX_CASES=2、MATRIX_FAIL=0、R1_STAFF_MERCHANT_ROOT=site_member、R1_WORKER_MERCHANT_ROOT=site_member、R1_NOT_MERCHANT_ADMIN=1",
+      "actual": "PASS：MATRIX_CASES=2、MATRIX_FAIL=0、R1_STAFF_MERCHANT_ROOT=site_member、R1_WORKER_MERCHANT_ROOT=site_member、R1_NOT_MERCHANT_ADMIN=1（exit 0）",
+      "expected": "PASS",
+      "negative": "R1_STAFF_MERCHANT_ROOT=merchant_admin 或 R1_NOT_MERCHANT_ADMIN=0 → FAIL",
+      "negative_result": "未触发：负例 STAFF/WORKER + tid==oid 均为 site_member、MERCHANT_ADMIN 命中 0 次；同一用例在修前代码（base 5168583，见 docs/evidence/2681/R1-red-prefix.txt）为 got=merchant_admin / R1_NOT_MERCHANT_ADMIN=0，故断言非恒真",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2681.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2681/R2-merchant-admin.txt"
+      ],
+      "assert": "exit 0；grep R2_OWNER_MERCHANT_ROOT=merchant_admin、R2_ADMIN_MERCHANT_ROOT=merchant_admin",
+      "actual": "PASS：R2_OWNER_MERCHANT_ROOT=merchant_admin、R2_ADMIN_MERCHANT_ROOT=merchant_admin（exit 0）",
+      "expected": "PASS",
+      "negative": "任一 ≠merchant_admin → FAIL",
+      "negative_result": "未触发：OWNER/ADMIN + tid==oid 仍未被降级（既有商户管理员语义不回归）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2681.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2681/R3-site-admin.txt"
+      ],
+      "assert": "exit 0；grep R3_ADMIN_SITE=site_admin",
+      "actual": "PASS：R3_ADMIN_SITE=site_admin（exit 0）",
+      "expected": "PASS",
+      "negative": "R3_ADMIN_SITE≠site_admin → FAIL",
+      "negative_result": "未触发：ADMIN + tid!=oid 未被误判为 merchant_admin/site_member",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2681.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2681/R4-site-member.txt"
+      ],
+      "assert": "exit 0；grep R4_STAFF_SITE=site_member、R4_WORKER_SITE=site_member",
+      "actual": "PASS：R4_STAFF_SITE=site_member、R4_WORKER_SITE=site_member（exit 0）",
+      "expected": "PASS",
+      "negative": "任一 ≠site_member → FAIL",
+      "negative_result": "未触发：STAFF/WORKER + tid!=oid 站点维度语义未改变",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2681.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2681/R5-existing-semantics.txt"
+      ],
+      "assert": "exit 0；grep R5_NAMESPACE_ADMIN=system_admin、R5_FN_NAMESPACE_ADMIN=system_admin、R5_EMPTY_TENANT=system_admin、R5_PLATFORM_STAFF=platform_staff、R5_USER=customer、R5_EMPTY_ROLE=customer",
+      "actual": "PASS：R5_NAMESPACE_ADMIN=system_admin、R5_FN_NAMESPACE_ADMIN=system_admin、R5_EMPTY_TENANT=system_admin、R5_PLATFORM_STAFF=platform_staff、R5_USER=customer、R5_EMPTY_ROLE=customer（exit 0）",
+      "expected": "PASS",
+      "negative": "任一 token 与期望不符 → FAIL",
+      "negative_result": "未触发：系统管理员/平台员工/顾客分支与前置于员工分支的顺序均未回归",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2681.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2681/R6-build-test.txt"
+      ],
+      "assert": "exit 0；grep BUILD_EXIT=0、VET_EXIT=0、TARGETED_TEST_EXIT=0",
+      "actual": "PASS：BUILD_EXIT=0、VET_EXIT=0、TARGETED_TEST_EXIT=0（exit 0）",
+      "expected": "PASS",
+      "negative": "任一 ≠0 → FAIL",
+      "negative_result": "未触发：全包构建冒烟与定向测试均通过，无编译/断言失败",
+      "pass": true
+    }
+  ]
+}

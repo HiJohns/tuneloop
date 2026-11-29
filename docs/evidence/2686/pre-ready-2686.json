@@ -1,0 +1,111 @@
+{
+  "issue": 2686,
+  "overall": "PASS",
+  "plan": "tmp/plan-2686.md",
+  "plan_sha256": "4e7ac98c7e133f05e160675e0fba807dbea56174dcd7ed149c8763570612103f",
+  "config_sha": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
+  "provenance": {
+    "build": "1.0.f0c3574dd",
+    "commit": "f0c3574ddd577f3001aeed60d3f09afbc414d6c8",
+    "dirty": false
+  },
+  "summary": "tmp/work-summary-2686.md",
+  "timestamp": "20261129-200135",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "Work Summary covers all 7 matrix rows with PASS/N/A"
+    },
+    {
+      "id": "P3",
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "all 3 affected command(s) passed"
+    },
+    {
+      "id": "P12",
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 7 row(s) match the plan and have durable artifacts"
+    },
+    {
+      "id": "P14",
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (7 artifacts)"
+    },
+    {
+      "id": "P18",
+      "status": "WARN",
+      "detail": "tooling_commit missing (legacy bundle); config_sha=1e36c84694ebc1cde44b21618c8a25b8f618899c"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "PASS",
+      "detail": "UI rows use render evidence or a recorded static exemption"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base 04281d3 is an ancestor of HEAD"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "no go.mod/package.json and no --full-gate-cmd: full gate not applicable"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "PASS",
+      "detail": "contract three-way section present"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "PASS",
+      "detail": "build provenance verified for 2 version(s)"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2686; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2686"
+    },
+    {
+      "id": "P13",
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2686"
+    }
+  ]
+}

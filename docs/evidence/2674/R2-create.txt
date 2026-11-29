@@ -1,0 +1,9 @@
+# build=1.0.16e982ec7 # commit=16e982ec744a70a0dfabfcd5eba1ba04f2e18d24 # dirty=false
+== R2 创建：归一化名同时写 IAM 组织名与本地 sites.name ==
+HTTP=200
+IAM_CREATE_CALLS=1
+IAM_NAME=中转 网点
+LOCAL_NAME=中转 网点
+NAMES_EQUAL=1
+TOKENS_OK=5
+R2_OK

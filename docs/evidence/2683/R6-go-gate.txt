@@ -1,0 +1,56 @@
+# build=1.0.da2b62677 # commit=da2b6267721cafc5b3781a9bdb4f664c02009101 # dirty=false
+GENERATED_AT_HEAD=da2b6267721cafc5b3781a9bdb4f664c02009101
+# go build ./... + gofmt + go vet ./... + 定向测试 + middleware 包级既有套件
+GO_BUILD_OK=1
+GOFMT_DIFF=0
+GO_VET_OK=1
+GO_COMPILE_SMOKE_OK=1
+TARGETED_TESTS_OK=1
+MIDDLEWARE_SUITE_OK=1
+SKIP_FULL_TEST_SUITE=1 # D13：全量回归归 pre-ready P5 baseline 差分
+STEP_RCS build=0 vet=0 targeted=0 middleware=0
+--- gofmt -l ---
+--- targeted tests ---
+GUARD_HTTP=500
+GUARD_CODE=50001
+GUARD_MESSAGE_OK=1
+GUARD_LOG_HIT=1
+--- PASS: TestGuardContract2683 (0.00s)
+GUARD_SCOPE_API_ONLY=1
+--- PASS: TestNonAPIPassthrough2683 (0.00s)
+DOMAINS_TOTAL=12
+DOMAINS_OK=12
+--- PASS: TestDomainSweep2683 (0.00s)
+AUTOCONFIRM_SKIP=1
+AUTOCONFIRM_STOP_OK=1
+LOGISTICS_SKIP=1
+LOGISTICS_STOP_OK=1
+RESERVED_SKIP=1
+--- PASS: TestBackgroundServices2683 (0.00s)
+PASS
+ok  	tuneloop-backend	0.070s
+ok  	tuneloop-backend/middleware	0.082s
+--- build/vet/middleware diagnostics (non-empty lines only) ---
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[WARNING] No .env file found in common paths
+=== RUN   TestGuardContract2683
+HANDLER_NOT_CALLED=1
+CONTRACT_MATCH=1
+=== RUN   TestNonAPIPassthrough2683
+2026/11/29 18:32:45 [ERROR] database connection unavailable: stage=api-middleware handler=/api/probe/guard path=/api/probe/guard method=GET
+NONAPI_HTTP=200
+NONAPI_BODY=ok
+=== RUN   TestDomainSweep2683
+GUARDED_PANIC=0
+UNGUARDED_PANIC=12
+DOMAIN_HTTP_500=12
+DOMAIN_CODE_50001=12
+DOMAIN_LOG_HITS_GE_12=1
+=== RUN   TestBackgroundServices2683
+START_PANIC=0
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795977172407 hold_ms=60014
+R6_OK
+
+RESULT=R6 PASS artifact=R6-go-gate.txt

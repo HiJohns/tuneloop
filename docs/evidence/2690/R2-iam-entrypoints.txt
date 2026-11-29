@@ -1,0 +1,41 @@
+# build=1.0.ca2832a3c # commit=ca2832a3cd25357cd509f0976b40a1ab9c185fde # dirty=false
+# issue=2690
+# IAMClient 4 个角色写入口 × 8 输入 → fake IAM 捕获 PUT …/bind | PUT …/role 的 payload.role
+GO_TEST_EXIT=0
+ENTRYPOINT_CASE=BindUserToOrganization input="member" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganization input="user" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganization input="site_member" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganization input="merchant_admin" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganization input="owner" payload=OWNER in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganization input="ADMIN" payload=ADMIN in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganization input="repair_technician" payload=repair_technician in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganization input="" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganizationWithToken input="member" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganizationWithToken input="user" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganizationWithToken input="site_member" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganizationWithToken input="merchant_admin" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganizationWithToken input="owner" payload=OWNER in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganizationWithToken input="ADMIN" payload=ADMIN in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganizationWithToken input="repair_technician" payload=repair_technician in_whitelist=1
+ENTRYPOINT_CASE=BindUserToOrganizationWithToken input="" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrg input="member" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrg input="user" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrg input="site_member" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrg input="merchant_admin" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrg input="owner" payload=OWNER in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrg input="ADMIN" payload=ADMIN in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrg input="repair_technician" payload=repair_technician in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrg input="" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrgWithToken input="member" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrgWithToken input="user" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrgWithToken input="site_member" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrgWithToken input="merchant_admin" payload=STAFF in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrgWithToken input="owner" payload=OWNER in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrgWithToken input="ADMIN" payload=ADMIN in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrgWithToken input="repair_technician" payload=repair_technician in_whitelist=1
+ENTRYPOINT_CASE=UpdateUserRoleInOrgWithToken input="" payload=STAFF in_whitelist=1
+ENTRYPOINTS=4
+PAYLOAD_ROWS=32
+BIND_NON_WHITELIST=0
+RAW_UNKNOWN_PAYLOAD=0
+R2_OK

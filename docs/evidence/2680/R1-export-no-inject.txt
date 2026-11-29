@@ -1,0 +1,13 @@
+# build=1.0.9c07e72e3 # commit=9c07e72e39f26fe896926b944cd2994f45bd1b38 # dirty=false
+== R1 未注入 db 时导出 7 列（生产同形 router，无 c.Set("db")） ==
+EXPORT_HTTP=200
+BODY_BYTES_GT_0=1
+NO_50001=1
+HEADER_COLS=7
+HEADER_JOINED=识别码|分类名称|级别|日租金|押金|逾期租金|状态
+ROWS_GE_1=1
+ROW_SN=EXP-2680-A
+ROW_DAILY_RATE=100.00
+RED_LEGACY_GATE_500=1
+TOKENS_OK=6
+R1_OK

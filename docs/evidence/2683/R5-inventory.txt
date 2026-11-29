@@ -1,0 +1,575 @@
+# build=1.0.da2b62677 # commit=da2b6267721cafc5b3781a9bdb4f664c02009101 # dirty=false
+GENERATED_AT_HEAD=da2b6267721cafc5b3781a9bdb4f664c02009101
+SCAN_git_grep=handlers/*.go(exclude *_test.go)
+TOTAL_SITES=445
+TOTAL_FILES=97
+FINAL_SITES=444
+FINAL_FILES=96
+TEST_FIXTURE_EXCLUDED=1
+MIGRATED=4
+UNCLASSIFIED=0
+DOMAIN_COUNT=12
+GUARD_WIRED=1
+API_ROUTES_OUTSIDE_API=0
+
+--- domain retention ---
+DOMAIN=D01 name="订单与租赁" files=9 sites=48 reason=guarded-api-group rep="(&handlers.UserRentalHandler{}).ListContracts"
+DOMAIN=D02 name="乐器与媒体" files=12 sites=61 reason=guarded-api-group rep="handlers.GetInstrumentLevels"
+DOMAIN=D03 name="维修" files=6 sites=66 reason=guarded-api-group rep="handlers.ListMerchantRepairServices"
+DOMAIN=D04 name="人员与员工" files=8 sites=37 reason=guarded-api-group rep="(&handlers.UserStaffHandler{}).ListStaff"
+DOMAIN=D05 name="角色与身份" files=12 sites=28 reason=guarded-api-group rep="handlers.GetMyRoles"
+DOMAIN=D06 name="商户与网点" files=7 sites=34 reason=guarded-api-group rep="(&handlers.MerchantHandler{}).ListMerchants"
+DOMAIN=D07 name="内容与系统" files=10 sites=32 reason=guarded-api-group rep="(&handlers.BannerHandler{}).ListBanners"
+DOMAIN=D08 name="预警与定损" files=6 sites=24 reason=guarded-api-group rep="handlers.ListWarnings"
+DOMAIN=D09 name="会员与积分" files=9 sites=27 reason=guarded-api-group rep="handlers.ListMembershipLevels"
+DOMAIN=D10 name="支付与结算" files=8 sites=22 reason=guarded-api-group rep="handlers.ListPayments"
+DOMAIN=D11 name="仓储与物流" files=3 sites=20 reason=guarded-api-group rep="(&handlers.WarehouseHandler{}).ListOrders"
+DOMAIN=D12 name="中转与公共端" files=6 sites=45 reason=guarded-api-group rep="handlers.ListTransitOrders"
+
+--- file → domain ---
+FILE activity_log.go D07
+FILE api.go D12
+FILE appeal.go D08
+FILE audit_log.go D07
+FILE banner.go D07
+FILE billing.go D10
+FILE cents_jsonb_migrate.go D09
+FILE client_error.go D07
+FILE confirmation_session.go D08
+FILE coupon_pricing.go D09
+FILE cover_migration.go D02
+FILE customer_role.go D04
+FILE deposit_waiver.go D08
+FILE discount.go D09
+FILE face_capture.go D05
+FILE face_review.go D05
+FILE face_verify.go D05
+FILE financial_ledger_admin.go D10
+FILE forwarding_session.go D11
+FILE gift_policies.go D09
+FILE guarantor.go D10
+FILE iam_callback.go D05
+FILE iam_orphan.go D05
+FILE iam_proxy.go D05
+FILE instrument.go D02
+FILE instrument_batch_import.go D02
+FILE instrument_loss.go D08
+FILE instrument_media.go D02
+FILE instrument_photo.go D02
+FILE instrument_promo_override.go D02
+FILE instrument_scrap.go D02
+FILE inventory.go D11
+FILE invoice.go D10
+FILE mall_image.go D07
+FILE media_oss_backfill.go D02
+FILE member_invite_2114.go D04
+FILE membership_benefits.go D09
+FILE membership_level.go D09
+FILE merchant.go D06
+FILE merchant_config_anchor_2251.go D06
+FILE merchant_invoice.go D06
+FILE merchant_member.go D06
+FILE merchant_order.go D01
+FILE migrate_banner_webp.go D02
+FILE migrate_display_webp.go D02
+FILE notification.go D07
+FILE order.go D01
+FILE order_terminate.go D01
+FILE ownership.go D05
+FILE payment_calculate.go D01
+FILE pending_order.go D01
+FILE personnel.go D04
+FILE platform_staff.go D04
+FILE points_policy.go D09
+FILE pricing.go D01
+FILE property.go D02
+FILE public.go D02
+FILE quote.go D01
+FILE referral.go D09
+FILE renewal.go D01
+FILE repair.go D03
+FILE repair_admin.go D03
+FILE repair_config.go D03
+FILE repair_request.go D03
+FILE repair_service.go D03
+FILE repair_service_admin_2129.go D03
+FILE role.go D05
+FILE second_doc_requeue_1921.go D08
+FILE settings.go D07
+FILE setup.go D06
+FILE site.go D06
+FILE site_member.go D06
+FILE smtp_config.go D07
+FILE staff_invite.go D04
+FILE staff_members.go D04
+FILE system.go D07
+FILE technician_profile.go D04
+FILE testfixtures/db.go TEST_FIXTURE
+FILE transit_order.go D12
+FILE transit_route.go D12
+FILE transit_site_admin.go D12
+FILE user_address.go D12
+FILE user_change_password.go D05
+FILE user_management.go D05
+FILE user_onboarding.go D12
+FILE user_points.go D09
+FILE user_rental.go D01
+FILE user_reset_password.go D05
+FILE user_settlement.go D10
+FILE user_staff.go D04
+FILE warehouse.go D11
+FILE warning.go D08
+FILE webhook_config.go D07
+FILE wechat_bind.go D05
+FILE wechatpay_admin.go D10
+FILE wechatpay_callback.go D10
+FILE wechatpay_prepay.go D10
+
+--- call sites (file:line) ---
+SITE backend/handlers/activity_log.go:59
+SITE backend/handlers/api.go:37
+SITE backend/handlers/api.go:375
+SITE backend/handlers/api.go:516
+SITE backend/handlers/api.go:644
+SITE backend/handlers/api.go:656
+SITE backend/handlers/api.go:698
+SITE backend/handlers/api.go:756
+SITE backend/handlers/api.go:806
+SITE backend/handlers/api.go:850
+SITE backend/handlers/api.go:851
+SITE backend/handlers/api.go:917
+SITE backend/handlers/api.go:1009
+SITE backend/handlers/api.go:1051
+SITE backend/handlers/api.go:1127
+SITE backend/handlers/api.go:1297
+SITE backend/handlers/appeal.go:34
+SITE backend/handlers/appeal.go:155
+SITE backend/handlers/appeal.go:226
+SITE backend/handlers/appeal.go:469
+SITE backend/handlers/appeal.go:609
+SITE backend/handlers/audit_log.go:75
+SITE backend/handlers/banner.go:36
+SITE backend/handlers/banner.go:55
+SITE backend/handlers/banner.go:113
+SITE backend/handlers/banner.go:187
+SITE backend/handlers/banner.go:272
+SITE backend/handlers/billing.go:23
+SITE backend/handlers/billing.go:268
+SITE backend/handlers/billing.go:310
+SITE backend/handlers/cents_jsonb_migrate.go:205
+SITE backend/handlers/client_error.go:132
+SITE backend/handlers/confirmation_session.go:85
+SITE backend/handlers/confirmation_session.go:150
+SITE backend/handlers/confirmation_session.go:193
+SITE backend/handlers/confirmation_session.go:282
+SITE backend/handlers/confirmation_session.go:369
+SITE backend/handlers/confirmation_session.go:507
+SITE backend/handlers/confirmation_session.go:595
+SITE backend/handlers/coupon_pricing.go:74
+SITE backend/handlers/cover_migration.go:20
+SITE backend/handlers/cover_migration.go:94
+SITE backend/handlers/customer_role.go:31
+SITE backend/handlers/deposit_waiver.go:123
+SITE backend/handlers/discount.go:30
+SITE backend/handlers/discount.go:55
+SITE backend/handlers/discount.go:77
+SITE backend/handlers/discount.go:99
+SITE backend/handlers/discount.go:116
+SITE backend/handlers/discount.go:147
+SITE backend/handlers/face_capture.go:80
+SITE backend/handlers/face_capture.go:85
+SITE backend/handlers/face_capture.go:205
+SITE backend/handlers/face_capture.go:209
+SITE backend/handlers/face_review.go:31
+SITE backend/handlers/face_verify.go:67
+SITE backend/handlers/face_verify.go:122
+SITE backend/handlers/financial_ledger_admin.go:18
+SITE backend/handlers/forwarding_session.go:128
+SITE backend/handlers/forwarding_session.go:158
+SITE backend/handlers/forwarding_session.go:201
+SITE backend/handlers/forwarding_session.go:238
+SITE backend/handlers/forwarding_session.go:260
+SITE backend/handlers/forwarding_session.go:312
+SITE backend/handlers/forwarding_session.go:337
+SITE backend/handlers/forwarding_session.go:365
+SITE backend/handlers/gift_policies.go:26
+SITE backend/handlers/gift_policies.go:55
+SITE backend/handlers/gift_policies.go:145
+SITE backend/handlers/guarantor.go:32
+SITE backend/handlers/guarantor.go:58
+SITE backend/handlers/guarantor.go:118
+SITE backend/handlers/iam_callback.go:136
+SITE backend/handlers/iam_callback.go:218
+SITE backend/handlers/iam_callback.go:235
+SITE backend/handlers/iam_callback.go:276
+SITE backend/handlers/iam_orphan.go:160
+SITE backend/handlers/iam_orphan.go:244
+SITE backend/handlers/iam_proxy.go:158
+SITE backend/handlers/iam_proxy.go:310
+SITE backend/handlers/iam_proxy.go:538
+SITE backend/handlers/iam_proxy.go:611
+SITE backend/handlers/iam_proxy.go:736
+SITE backend/handlers/iam_proxy.go:902
+SITE backend/handlers/instrument.go:112
+SITE backend/handlers/instrument.go:124
+SITE backend/handlers/instrument.go:141
+SITE backend/handlers/instrument.go:161
+SITE backend/handlers/instrument.go:203
+SITE backend/handlers/instrument.go:265
+SITE backend/handlers/instrument.go:525
+SITE backend/handlers/instrument.go:900
+SITE backend/handlers/instrument.go:945
+SITE backend/handlers/instrument.go:1000
+SITE backend/handlers/instrument.go:1071
+SITE backend/handlers/instrument.go:1097
+SITE backend/handlers/instrument.go:1144
+SITE backend/handlers/instrument_batch_import.go:79
+SITE backend/handlers/instrument_batch_import.go:157
+SITE backend/handlers/instrument_batch_import.go:463
+SITE backend/handlers/instrument_batch_import.go:745
+SITE backend/handlers/instrument_batch_import.go:955
+SITE backend/handlers/instrument_batch_import.go:1190
+SITE backend/handlers/instrument_loss.go:179
+SITE backend/handlers/instrument_loss.go:360
+SITE backend/handlers/instrument_loss.go:412
+SITE backend/handlers/instrument_loss.go:495
+SITE backend/handlers/instrument_media.go:92
+SITE backend/handlers/instrument_media.go:290
+SITE backend/handlers/instrument_media.go:325
+SITE backend/handlers/instrument_media.go:375
+SITE backend/handlers/instrument_media.go:410
+SITE backend/handlers/instrument_media.go:539
+SITE backend/handlers/instrument_media.go:709
+SITE backend/handlers/instrument_media.go:788
+SITE backend/handlers/instrument_media.go:836
+SITE backend/handlers/instrument_photo.go:72
+SITE backend/handlers/instrument_photo.go:370
+SITE backend/handlers/instrument_promo_override.go:38
+SITE backend/handlers/instrument_promo_override.go:71
+SITE backend/handlers/instrument_scrap.go:21
+SITE backend/handlers/inventory.go:48
+SITE backend/handlers/inventory.go:80
+SITE backend/handlers/inventory.go:96
+SITE backend/handlers/inventory.go:140
+SITE backend/handlers/inventory.go:224
+SITE backend/handlers/inventory.go:259
+SITE backend/handlers/inventory.go:420
+SITE backend/handlers/invoice.go:30
+SITE backend/handlers/invoice.go:187
+SITE backend/handlers/invoice.go:344
+SITE backend/handlers/invoice.go:418
+SITE backend/handlers/mall_image.go:28
+SITE backend/handlers/mall_image.go:47
+SITE backend/handlers/mall_image.go:90
+SITE backend/handlers/mall_image.go:149
+SITE backend/handlers/mall_image.go:186
+SITE backend/handlers/media_oss_backfill.go:253
+SITE backend/handlers/member_invite_2114.go:119
+SITE backend/handlers/member_invite_2114.go:211
+SITE backend/handlers/member_invite_2114.go:267
+SITE backend/handlers/member_invite_2114.go:283
+SITE backend/handlers/member_invite_2114.go:322
+SITE backend/handlers/member_invite_2114.go:364
+SITE backend/handlers/member_invite_2114.go:460
+SITE backend/handlers/membership_benefits.go:28
+SITE backend/handlers/membership_benefits.go:52
+SITE backend/handlers/membership_benefits.go:98
+SITE backend/handlers/membership_level.go:15
+SITE backend/handlers/membership_level.go:35
+SITE backend/handlers/membership_level.go:60
+SITE backend/handlers/membership_level.go:84
+SITE backend/handlers/merchant.go:33
+SITE backend/handlers/merchant.go:76
+SITE backend/handlers/merchant.go:96
+SITE backend/handlers/merchant.go:144
+SITE backend/handlers/merchant.go:215
+SITE backend/handlers/merchant.go:299
+SITE backend/handlers/merchant.go:553
+SITE backend/handlers/merchant.go:675
+SITE backend/handlers/merchant.go:841
+SITE backend/handlers/merchant.go:863
+SITE backend/handlers/merchant_config_anchor_2251.go:44
+SITE backend/handlers/merchant_invoice.go:26
+SITE backend/handlers/merchant_invoice.go:105
+SITE backend/handlers/merchant_invoice.go:219
+SITE backend/handlers/merchant_member.go:32
+SITE backend/handlers/merchant_member.go:129
+SITE backend/handlers/merchant_member.go:475
+SITE backend/handlers/merchant_member.go:602
+SITE backend/handlers/merchant_member.go:949
+SITE backend/handlers/merchant_order.go:19
+SITE backend/handlers/migrate_banner_webp.go:24
+SITE backend/handlers/migrate_display_webp.go:18
+SITE backend/handlers/migrate_display_webp.go:75
+SITE backend/handlers/notification.go:17
+SITE backend/handlers/notification.go:53
+SITE backend/handlers/notification.go:87
+SITE backend/handlers/notification.go:120
+SITE backend/handlers/notification.go:202
+SITE backend/handlers/notification.go:234
+SITE backend/handlers/order.go:56
+SITE backend/handlers/order.go:72
+SITE backend/handlers/order.go:92
+SITE backend/handlers/order.go:389
+SITE backend/handlers/order.go:408
+SITE backend/handlers/order.go:761
+SITE backend/handlers/order.go:782
+SITE backend/handlers/order.go:880
+SITE backend/handlers/order.go:893
+SITE backend/handlers/order.go:955
+SITE backend/handlers/order.go:979
+SITE backend/handlers/order.go:1098
+SITE backend/handlers/order.go:1157
+SITE backend/handlers/order.go:1172
+SITE backend/handlers/order.go:1311
+SITE backend/handlers/order.go:1435
+SITE backend/handlers/order.go:1488
+SITE backend/handlers/order.go:1513
+SITE backend/handlers/order.go:1733
+SITE backend/handlers/order.go:1801
+SITE backend/handlers/order_terminate.go:21
+SITE backend/handlers/ownership.go:50
+SITE backend/handlers/payment_calculate.go:50
+SITE backend/handlers/pending_order.go:20
+SITE backend/handlers/pending_order.go:37
+SITE backend/handlers/pending_order.go:95
+SITE backend/handlers/pending_order.go:120
+SITE backend/handlers/personnel.go:55
+SITE backend/handlers/platform_staff.go:50
+SITE backend/handlers/platform_staff.go:124
+SITE backend/handlers/platform_staff.go:249
+SITE backend/handlers/points_policy.go:35
+SITE backend/handlers/points_policy.go:95
+SITE backend/handlers/points_policy.go:119
+SITE backend/handlers/pricing.go:25
+SITE backend/handlers/pricing.go:215
+SITE backend/handlers/pricing.go:414
+SITE backend/handlers/property.go:25
+SITE backend/handlers/property.go:136
+SITE backend/handlers/property.go:137
+SITE backend/handlers/property.go:225
+SITE backend/handlers/property.go:314
+SITE backend/handlers/property.go:330
+SITE backend/handlers/property.go:362
+SITE backend/handlers/property.go:486
+SITE backend/handlers/property.go:576
+SITE backend/handlers/property.go:647
+SITE backend/handlers/public.go:54
+SITE backend/handlers/public.go:271
+SITE backend/handlers/public.go:414
+SITE backend/handlers/public.go:452
+SITE backend/handlers/public.go:477
+SITE backend/handlers/public.go:528
+SITE backend/handlers/public.go:590
+SITE backend/handlers/public.go:675
+SITE backend/handlers/public.go:716
+SITE backend/handlers/public.go:749
+SITE backend/handlers/public.go:768
+SITE backend/handlers/public.go:791
+SITE backend/handlers/quote.go:46
+SITE backend/handlers/quote.go:93
+SITE backend/handlers/quote.go:113
+SITE backend/handlers/quote.go:251
+SITE backend/handlers/referral.go:26
+SITE backend/handlers/referral.go:85
+SITE backend/handlers/renewal.go:138
+SITE backend/handlers/renewal.go:233
+SITE backend/handlers/repair.go:34
+SITE backend/handlers/repair.go:74
+SITE backend/handlers/repair.go:127
+SITE backend/handlers/repair.go:188
+SITE backend/handlers/repair.go:254
+SITE backend/handlers/repair.go:309
+SITE backend/handlers/repair.go:365
+SITE backend/handlers/repair.go:422
+SITE backend/handlers/repair.go:472
+SITE backend/handlers/repair.go:489
+SITE backend/handlers/repair.go:517
+SITE backend/handlers/repair_admin.go:19
+SITE backend/handlers/repair_admin.go:84
+SITE backend/handlers/repair_admin.go:130
+SITE backend/handlers/repair_admin.go:136
+SITE backend/handlers/repair_admin.go:142
+SITE backend/handlers/repair_admin.go:162
+SITE backend/handlers/repair_admin.go:192
+SITE backend/handlers/repair_admin.go:220
+SITE backend/handlers/repair_admin.go:256
+SITE backend/handlers/repair_config.go:169
+SITE backend/handlers/repair_config.go:190
+SITE backend/handlers/repair_request.go:30
+SITE backend/handlers/repair_request.go:125
+SITE backend/handlers/repair_request.go:244
+SITE backend/handlers/repair_request.go:280
+SITE backend/handlers/repair_request.go:283
+SITE backend/handlers/repair_request.go:358
+SITE backend/handlers/repair_request.go:392
+SITE backend/handlers/repair_request.go:430
+SITE backend/handlers/repair_request.go:543
+SITE backend/handlers/repair_request.go:566
+SITE backend/handlers/repair_request.go:641
+SITE backend/handlers/repair_request.go:693
+SITE backend/handlers/repair_request.go:759
+SITE backend/handlers/repair_request.go:796
+SITE backend/handlers/repair_request.go:840
+SITE backend/handlers/repair_request.go:886
+SITE backend/handlers/repair_request.go:906
+SITE backend/handlers/repair_request.go:1014
+SITE backend/handlers/repair_request.go:1120
+SITE backend/handlers/repair_request.go:1151
+SITE backend/handlers/repair_request.go:1247
+SITE backend/handlers/repair_service.go:193
+SITE backend/handlers/repair_service.go:217
+SITE backend/handlers/repair_service.go:455
+SITE backend/handlers/repair_service.go:555
+SITE backend/handlers/repair_service.go:631
+SITE backend/handlers/repair_service.go:812
+SITE backend/handlers/repair_service.go:905
+SITE backend/handlers/repair_service.go:1029
+SITE backend/handlers/repair_service.go:1090
+SITE backend/handlers/repair_service.go:1148
+SITE backend/handlers/repair_service.go:1207
+SITE backend/handlers/repair_service.go:1265
+SITE backend/handlers/repair_service.go:1317
+SITE backend/handlers/repair_service.go:1356
+SITE backend/handlers/repair_service.go:1410
+SITE backend/handlers/repair_service.go:1473
+SITE backend/handlers/repair_service.go:1505
+SITE backend/handlers/repair_service.go:1539
+SITE backend/handlers/repair_service.go:1586
+SITE backend/handlers/repair_service.go:1793
+SITE backend/handlers/repair_service.go:1843
+SITE backend/handlers/repair_service.go:1877
+SITE backend/handlers/repair_service_admin_2129.go:24
+SITE backend/handlers/role.go:18
+SITE backend/handlers/second_doc_requeue_1921.go:19
+SITE backend/handlers/settings.go:24
+SITE backend/handlers/settings.go:56
+SITE backend/handlers/settings.go:95
+SITE backend/handlers/settings.go:140
+SITE backend/handlers/setup.go:20
+SITE backend/handlers/setup.go:44
+SITE backend/handlers/site.go:35
+SITE backend/handlers/site.go:94
+SITE backend/handlers/site.go:142
+SITE backend/handlers/site.go:278
+SITE backend/handlers/site.go:633
+SITE backend/handlers/site.go:815
+SITE backend/handlers/site.go:907
+SITE backend/handlers/site.go:1007
+SITE backend/handlers/site_member.go:28
+SITE backend/handlers/site_member.go:79
+SITE backend/handlers/site_member.go:165
+SITE backend/handlers/site_member.go:215
+SITE backend/handlers/site_member.go:307
+SITE backend/handlers/smtp_config.go:28
+SITE backend/handlers/smtp_config.go:82
+SITE backend/handlers/smtp_config.go:124
+SITE backend/handlers/staff_invite.go:36
+SITE backend/handlers/staff_invite.go:173
+SITE backend/handlers/staff_invite.go:448
+SITE backend/handlers/staff_invite.go:533
+SITE backend/handlers/staff_invite.go:593
+SITE backend/handlers/staff_members.go:94
+SITE backend/handlers/system.go:21
+SITE backend/handlers/system.go:47
+SITE backend/handlers/technician_profile.go:86
+SITE backend/handlers/technician_profile.go:141
+SITE backend/handlers/technician_profile.go:200
+SITE backend/handlers/technician_profile.go:249
+SITE backend/handlers/technician_profile.go:277
+SITE backend/handlers/technician_profile.go:349
+SITE backend/handlers/technician_profile.go:400
+SITE backend/handlers/technician_profile.go:432
+SITE backend/handlers/testfixtures/db.go:205
+SITE backend/handlers/transit_order.go:28
+SITE backend/handlers/transit_order.go:77
+SITE backend/handlers/transit_order.go:118
+SITE backend/handlers/transit_order.go:130
+SITE backend/handlers/transit_route.go:15
+SITE backend/handlers/transit_route.go:43
+SITE backend/handlers/transit_route.go:65
+SITE backend/handlers/transit_site_admin.go:31
+SITE backend/handlers/transit_site_admin.go:59
+SITE backend/handlers/transit_site_admin.go:96
+SITE backend/handlers/transit_site_admin.go:201
+SITE backend/handlers/transit_site_admin.go:304
+SITE backend/handlers/transit_site_admin.go:327
+SITE backend/handlers/transit_site_admin.go:397
+SITE backend/handlers/transit_site_admin.go:471
+SITE backend/handlers/transit_site_admin.go:514
+SITE backend/handlers/user_address.go:69
+SITE backend/handlers/user_address.go:92
+SITE backend/handlers/user_address.go:114
+SITE backend/handlers/user_address.go:171
+SITE backend/handlers/user_address.go:238
+SITE backend/handlers/user_address.go:276
+SITE backend/handlers/user_change_password.go:71
+SITE backend/handlers/user_management.go:37
+SITE backend/handlers/user_onboarding.go:29
+SITE backend/handlers/user_onboarding.go:59
+SITE backend/handlers/user_onboarding.go:96
+SITE backend/handlers/user_onboarding.go:287
+SITE backend/handlers/user_onboarding.go:328
+SITE backend/handlers/user_onboarding.go:408
+SITE backend/handlers/user_onboarding.go:451
+SITE backend/handlers/user_onboarding.go:555
+SITE backend/handlers/user_points.go:24
+SITE backend/handlers/user_points.go:29
+SITE backend/handlers/user_points.go:65
+SITE backend/handlers/user_points.go:70
+SITE backend/handlers/user_rental.go:161
+SITE backend/handlers/user_rental.go:238
+SITE backend/handlers/user_rental.go:430
+SITE backend/handlers/user_rental.go:441
+SITE backend/handlers/user_rental.go:986
+SITE backend/handlers/user_rental.go:1038
+SITE backend/handlers/user_rental.go:1049
+SITE backend/handlers/user_rental.go:1306
+SITE backend/handlers/user_rental.go:1426
+SITE backend/handlers/user_rental.go:1449
+SITE backend/handlers/user_rental.go:1509
+SITE backend/handlers/user_rental.go:1577
+SITE backend/handlers/user_reset_password.go:74
+SITE backend/handlers/user_settlement.go:58
+SITE backend/handlers/user_settlement.go:140
+SITE backend/handlers/user_settlement.go:627
+SITE backend/handlers/user_settlement.go:1799
+SITE backend/handlers/user_staff.go:39
+SITE backend/handlers/user_staff.go:233
+SITE backend/handlers/user_staff.go:654
+SITE backend/handlers/user_staff.go:1118
+SITE backend/handlers/user_staff.go:1263
+SITE backend/handlers/user_staff.go:1558
+SITE backend/handlers/user_staff.go:1829
+SITE backend/handlers/user_staff.go:2013
+SITE backend/handlers/user_staff.go:2104
+SITE backend/handlers/user_staff.go:2165
+SITE backend/handlers/user_staff.go:2508
+SITE backend/handlers/warehouse.go:82
+SITE backend/handlers/warehouse.go:185
+SITE backend/handlers/warehouse.go:339
+SITE backend/handlers/warehouse.go:553
+SITE backend/handlers/warehouse.go:885
+SITE backend/handlers/warning.go:19
+SITE backend/handlers/warning.go:47
+SITE backend/handlers/warning.go:75
+SITE backend/handlers/warning.go:113
+SITE backend/handlers/warning.go:140
+SITE backend/handlers/warning.go:166
+SITE backend/handlers/webhook_config.go:36
+SITE backend/handlers/webhook_config.go:72
+SITE backend/handlers/webhook_config.go:93
+SITE backend/handlers/webhook_config.go:125
+SITE backend/handlers/wechat_bind.go:76
+SITE backend/handlers/wechat_bind.go:193
+SITE backend/handlers/wechat_bind.go:336
+SITE backend/handlers/wechat_bind.go:416
+SITE backend/handlers/wechatpay_admin.go:22
+SITE backend/handlers/wechatpay_admin.go:94
+SITE backend/handlers/wechatpay_admin.go:140
+SITE backend/handlers/wechatpay_callback.go:73
+SITE backend/handlers/wechatpay_callback.go:194
+SITE backend/handlers/wechatpay_prepay.go:79
+SITE backend/handlers/wechatpay_prepay.go:684
+
+INVENTORY_OK

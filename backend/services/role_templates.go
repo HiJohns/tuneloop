@@ -156,11 +156,27 @@ func ToIAMRole(tuneloopCode string) string {
 }
 
 // NormalizeIAMRelationRole 把任意角色码收敛到 IAM 关系角色白名单，无法识别时回落 STAFF。
-// 空值/业务角色（`user`/`tenant_admin`/`organization_admin`）一律视为不可识别。
+//
+// #2690 加固：
+//   - IAM 关系角色**大小写不敏感**（beaconiam `roleToPermission` 用 strings.ToUpper 判定），
+//     规范码统一为大写 OWNER/ADMIN/STAFF；`repair_technician` 为小写规范形式；
+//   - 空值、业务码（`user`/`merchant_admin`/`tenant_admin`/`site_admin`/`member`）与其它
+//     未知码一律回落 `STAFF`（最小权限）。**不做**业务码 → 管理员映射：那是 `ToIAMRole`
+//     在调用点的职责，避免在兜底处意外升权（#2690 D2）。
 func NormalizeIAMRelationRole(role string) string {
 	code := strings.TrimSpace(role)
 	if _, ok := IAMRelationRoles[code]; ok {
 		return code
+	}
+	switch {
+	case strings.EqualFold(code, IAMRoleOwner):
+		return IAMRoleOwner
+	case strings.EqualFold(code, IAMRoleAdmin):
+		return IAMRoleAdmin
+	case strings.EqualFold(code, IAMRoleStaff):
+		return IAMRoleStaff
+	case strings.EqualFold(code, IAMRoleRepairTechnician):
+		return IAMRoleRepairTechnician
 	}
 	return IAMRoleStaff
 }

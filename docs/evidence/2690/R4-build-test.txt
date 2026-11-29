@@ -1,0 +1,29 @@
+# build=1.0.ca2832a3c # commit=ca2832a3cd25357cd509f0976b40a1ab9c185fde # dirty=false
+# issue=2690
+# go build ./... + go vet ./services + go test ./services -run 2690 + go vet ./... + go test ./handlers -run 2690
+BUILD_EXIT=0
+VET_EXIT=0
+SERVICES_TEST_EXIT=0
+COMPILE_SMOKE_EXIT=0
+HANDLERS_TARGETED_EXIT=0
+--- test tokens ---
+--- diagnostics (non-token lines) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1353642 at_ms=1795983797757 wait_ms=319
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1353642 wait_ms=319
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795983840817 hold_ms=43060
+R4_OK

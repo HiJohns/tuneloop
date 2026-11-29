@@ -1,0 +1,9 @@
+# build=1.0.1f1513e50 # commit=1f1513e5073bc59360f1fddc181efa8290fc97e0 # dirty=false
+=== RUN   TestCreateSiteEmptyName2477
+    site_name_2477_test.go:235: HTTP=400
+    site_name_2477_test.go:236: CODE=40002
+    site_name_2477_test.go:237: MSG_ZH=1
+    site_name_2477_test.go:238: IAM_CALLS=0
+--- PASS: TestCreateSiteEmptyName2477 (0.83s)
+PASS
+ok  	tuneloop-backend/handlers	1.575s

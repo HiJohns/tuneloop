@@ -261,6 +261,19 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		return
 	}
 
+	// #2477：网点名归一化（trim + 连续空白折叠，含 U+3000 全角空白/制表/换行）。
+	// 重名判定权威 = IAM（Owner 2026-11-26 裁 B）：本处不做本地预检，只保证
+	// IAM 组织名与本地 sites.name 写入的是同一个归一化串（D3）。
+	// 归一化后为空 → 400/40002，且在调用 IAM 之前返回（D4）。
+	siteName := NormalizeSiteName(req.Name)
+	if siteName == "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40002,
+			"message": "网点名称不能为空",
+		})
+		return
+	}
+
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 	tenantID := middleware.GetTenantID(ctx)
@@ -305,18 +318,10 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 
 	// #2455 / D2+D7（Owner 2026-11-27 裁定 B）：重名判定权威 = IAM，**不做本地预检**。
 	// 创建请求始终先发 IAM CreateOrganization（#2457 顺序）；IAM 判重名 → 409/40900 中文
-	// （#2581 已实现，本单只回归）。名称统一按 trim 后的值作为 IAM body 与本地
-	// sites.name 的单一真值，避免「加空格」绕过 IAM 侧的组织名唯一性。
-	newName := strings.TrimSpace(req.Name)
-	if newName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40002,
-			"message": "网点名不能为空",
-		})
-		return
-	}
-	req.Name = newName
-
+	// （#2581 已实现，本单只回归）。
+	// #2477：名称归一化只有一个入口（本函数开头的 siteName = NormalizeSiteName）——
+	// 这里不再二次 trim，否则 req.Name 会退回「仅去首尾空白」的旧口径，后续任何新增
+	// 读取 req.Name 的代码都会绕过本单的空白折叠，重新造出「视觉重名」。
 	var parentUUID *uuid.UUID
 	if req.ParentID != nil && *req.ParentID != "" {
 		uuidVal, err := uuid.Parse(*req.ParentID)
@@ -365,7 +370,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	}
 
 	iamReq := &services.CreateOrganizationRequest{
-		Name:             req.Name,
+		Name:             siteName,
 		ParentID:         anchorOrgID,
 		NamespaceID:      middleware.GetNamespaceID(c.Request.Context()),
 		Address:          req.Address,
@@ -385,7 +390,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 			strings.Contains(err.Error(), "name conflict") || strings.Contains(err.Error(), "already exists") {
 			c.JSON(http.StatusConflict, gin.H{
 				"code":    40900,
-				"message": fmt.Sprintf("该商户下已存在同名网点「%s」，请换一个名称", strings.TrimSpace(req.Name)),
+				"message": fmt.Sprintf("该商户下已存在同名网点「%s」，请换一个名称", siteName),
 			})
 			return
 		}
@@ -424,7 +429,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	}
 
 	if !hasAdmin {
-		log.Printf("[CreateSite] skip role template assignment: no admin (site=%s org=%s)", req.Name, siteOrgID)
+		log.Printf("[CreateSite] skip role template assignment: no admin (site=%s org=%s)", siteName, siteOrgID)
 	} else {
 		nsID := middleware.GetNamespaceID(c.Request.Context())
 		if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
@@ -521,7 +526,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	}
 
 	site := models.Site{
-		Name:          req.Name,
+		Name:          siteName,
 		TenantID:      anchorOrgID,
 		OrgID:         siteOrgID,
 		Address:       req.Address,
@@ -649,9 +654,11 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 
 	// #2457 v4（Findings A）：名称规范化单一真值。
 	// 请求值与当前值有差异（含仅前后空格）→ 先过全部守卫（防止「加空格绕过锚点/绑定/重名」）；
-	// 再以 trim 后的 newName 作为 IAM body 与本地写库的唯一值；trim 后与现值相同则
+	// 再以归一化后的 newName 作为 IAM body 与本地写库的唯一值；归一化后与现值相同则
 	// 视为未改名（不写 name 列、不调 IAM），避免制造 sites.name ≠ organizations.name 漂移。
-	newName := strings.TrimSpace(req.Name)
+	// #2477：归一化逻辑收敛到 NormalizeSiteName（把 #2457 的 TrimSpace 升级为
+	// trim + 连续空白折叠），rawChanged/nameChanged 的判定语义不翻转（D6）。
+	newName := NormalizeSiteName(req.Name)
 	rawChanged := req.Name != site.Name
 	nameChanged := newName != site.Name
 	if rawChanged {
@@ -697,7 +704,7 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 		}
 	}
 
-	// 仅当 trim 后的名称真正变化时才写 IAM（空格补丁视为未改名，D1/R5 幂等）。
+	// 仅当归一化后的名称真正变化时才写 IAM（空格补丁视为未改名，#2457 D1 幂等）。
 	if nameChanged {
 		iamClient := services.NewIAMClient()
 		userToken := bearerTokenOf(c)
@@ -756,7 +763,7 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 		"business_hours": req.BusinessHours,
 		"updated_at":     gorm.Expr("NOW()"),
 	}
-	// 名称列只在「trim 后真正改名」时写入，且写入值恒为 newName（与 IAM body 同一真值）。
+	// 名称列只在「归一化后真正改名」时写入，且写入值恒为 newName（与 IAM body 同一真值）。
 	if nameChanged {
 		updates["name"] = newName
 	}

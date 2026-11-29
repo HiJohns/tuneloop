@@ -7,6 +7,7 @@ import Logger from '../utils/logger'
 import SiteMemberManagement from '../components/SiteMemberManagement'
 import FormConflictAlert from '../components/FormConflictAlert'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
+import { isMerchantAdminRole, readCachedBusinessRole } from '../utils/businessRole'
 import { userFacingErrorMessage } from '../services/apiError';
  
 const { Option } = Select
@@ -72,7 +73,9 @@ export default function SiteManagement() {
       try {
         const info = JSON.parse(userInfo)
         setUserRole(info.role || '')
-        const merchantAdmin = Boolean(info.tid && info.tid === info.oid)
+        // #2686 D1：商户管理员判定取权威业务角色（来源 GET /users/me 的
+        // business_role），不再用 user_info 的「租户等于组织」结构特征推断。
+        const merchantAdmin = isMerchantAdminRole(readCachedBusinessRole())
         setIsMerchantAdmin(merchantAdmin)
         if (!merchantAdmin) {
           // #2266：平台代建需选择目标商户（后端仍做越权校验）
