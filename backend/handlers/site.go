@@ -280,6 +280,20 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		return
 	}
 
+	// #2455 / D2+D7（Owner 2026-11-27 裁定 B）：重名判定权威 = IAM，**不做本地预检**。
+	// 创建请求始终先发 IAM CreateOrganization（#2457 顺序）；IAM 判重名 → 409/40900 中文
+	// （#2581 已实现，本单只回归）。名称统一按 trim 后的值作为 IAM body 与本地
+	// sites.name 的单一真值，避免「加空格」绕过 IAM 侧的组织名唯一性。
+	newName := strings.TrimSpace(req.Name)
+	if newName == "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40002,
+			"message": "网点名不能为空",
+		})
+		return
+	}
+	req.Name = newName
+
 	var parentUUID *uuid.UUID
 	if req.ParentID != nil && *req.ParentID != "" {
 		uuidVal, err := uuid.Parse(*req.ParentID)
@@ -500,6 +514,16 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	}
 
 	if err := db.Create(&site).Error; err != nil {
+		// #2455：IAM 判重名与本地写入之间仍可能被并发插入同名（两个请求几乎同时通过
+		// IAM 组织名唯一性检查，或导入脚本绕行），由 uq_sites_tenant_name 兜底；
+		// 唯一冲突必须映射为 409/40900（可读业务冲突），不得冒 500。
+		if isUniqueViolation(err) {
+			c.JSON(http.StatusConflict, gin.H{
+				"code":    40900,
+				"message": "同商户已存在同名网点",
+			})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
 			"message": "failed to create site: " + err.Error(),

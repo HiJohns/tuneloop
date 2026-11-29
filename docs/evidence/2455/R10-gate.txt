@@ -1,0 +1,27 @@
+# build=1.0.f66d3be # commit=f66d3beaf1856b885fc345b4aa5ff80b51187aa0 # dirty=false
+# 全量套件由 gate P5 执行一次（R10_REUSE_GATE_SUITE=1，避免重复执行）
+# 全量执行：gate-run.sh（单次；pre-ready 的 P5 复用该结果）
+--- gate-run full-suite log ---
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-2220764 at_ms=1795932945331 wait_ms=78
+[heavy-lock] acquired scope=host slot=0 node=opencode-2220764 wait_ms=78
+ok  	tuneloop-backend/handlers	704.430s
+ok  	tuneloop-backend/services	8.743s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1795933677396 hold_ms=732065
+GATE_PRELOAD_EXIT=0
+GATE_PRELOAD_FAILURES=0
+GATE_PRELOAD_PANICS=0
+0
+PLAN_SOURCE: plan sha=329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e source=/tmp/opencode/tuneloop/wt-2455/docs/evidence/2455/plan.md
+PLAN_SOURCE: gate sha=329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e source=/tmp/opencode/tuneloop/wt-2455/docs/evidence/2455/pre-ready-2455.json
+PLAN_SOURCE: evidence sha=329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e source=/tmp/opencode/tuneloop/wt-2455/docs/evidence/2455/evidence.json
+PLAN_SOURCE: PASS sha=329fc526b46172e50f211ad47c9c0f6237a7cac04d1ab0aa5fa1806a7d55801e
+FULL_SUITE_CMD=cd backend && go test ./handlers -count=1 -timeout 30m && TUNELOOP_DB='tuneloop_services_2455_run' go test ./services -count=1 -timeout 15m
+FULL_SUITE_EXIT=0
+SERVICES_EXIT=0
+FAIL_COUNT=0
+PANIC_COUNT=0
+0
+GATE_RESULT=PASS
+P5=PASS
+GATE_PLAN_SHA_MATCH=1
+PLAN_SOURCE=PASS
