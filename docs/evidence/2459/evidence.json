@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "issue": 2459,
-  "build": "1.0.1ee0976f",
-  "commit": "1ee0976feb6b2ae0893220084000d4580be8d128",
+  "build": "1.0.867ff7f8",
+  "commit": "867ff7f806e2217513563700bd5658e4ec866a25",
   "dirty": false,
   "plan_sha256": "de3f3c5a058e5bfc5f2a310797128b7293f7ea7b6f4c24cea6ed6203cfce7715",
   "gate": {
     "plan_sha256": "de3f3c5a058e5bfc5f2a310797128b7293f7ea7b6f4c24cea6ed6203cfce7715"
   },
-  "tooling_commit": "1ee0976feb6b2ae0893220084000d4580be8d128",
+  "tooling_commit": "a57993c53a8e885fa4df50c1b071501d13537a56",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2459（issue-2459, base origin/develop）；fake IAM + 一次性 PG + go build/vet",
   "rows": [
     {
@@ -201,7 +201,7 @@
         "docs/evidence/2459/R14-gate.txt"
       ],
       "assert": "exit 0；含 FULL_SUITE_EXIT=0、PLAN_SOURCE=PASS、REBUILT_ROWS=22",
-      "actual": "FULL_SUITE_EXIT=0、PLAN_SOURCE=PASS、REBUILT_ROWS=18",
+      "actual": "FULL_SUITE_EXIT=0、PLAN_SOURCE=PASS、REBUILT_ROWS=22",
       "expected": "PASS",
       "negative": "P5=NA、sha 不一致或 REBUILT_ROWS<22 → FAIL",
       "negative_result": "全部 token 命中且与期望一致",
@@ -313,7 +313,7 @@
         "docs/evidence/2459/R22-frontend-wiring.txt"
       ],
       "assert": "exit 0；含 ROUTE_OK=1、MENU_BIT=10、API_CALL=1",
-      "actual": "ROUTE_OK=1、MENU_BIT=1、API_CALL=1",
+      "actual": "ROUTE_OK=1、MENU_BIT=10、API_CALL=1",
       "expected": "PASS",
       "negative": "缺接线 → FAIL",
       "negative_result": "全部 token 命中且与期望一致",
