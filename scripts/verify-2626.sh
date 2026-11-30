@@ -224,7 +224,10 @@ $(printf '%s\n' "$hits" | sed "s|^|DIR_LITERAL: $f:|")"
     DERIVER_OK=0
     grep -q 'func DeriveRoles(' backend/services/role_derive.go && DERIVER_OK=1
     READ_PATH_OK=0
-    grep -q 'mirrorRolesForRead' backend/handlers/user_staff.go && READ_PATH_OK=1
+    # #2703：读侧兜底函数由 `mirrorRolesForRead` 更名为 `resolveStaffRoleSet`
+    # （镜像非空优先；空镜像回退 site_members.roles → users.role → site_role → merchant_role）。
+    # 检查强度不变：仍要求「GetStaffUser 的读侧角色集合解析函数」存在，不是无条件通过。
+    grep -qE 'mirrorRolesForRead|resolveStaffRoleSet' backend/handlers/user_staff.go && READ_PATH_OK=1
     MIG_SOURCE_OK=0
     grep -qi 'IAM' "$MIG_UP" && grep -qi 'functional_roles' "$MIG_UP" && MIG_SOURCE_OK=1
     if [ "${PAGE_WRITES_ROLES:-0}" = "0" ] && [ "$DERIVER_OK" = "1" ] && [ "$READ_PATH_OK" = "1" ] && [ "$MIG_SOURCE_OK" = "1" ]; then

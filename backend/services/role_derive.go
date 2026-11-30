@@ -53,6 +53,54 @@ var businessRolePriority = []string{
 	RoleSiteMember,
 }
 
+// knownRoleCodes 是 `users.roles` 镜像允许出现的规范码全集（#2703）。
+//
+// 与 businessRolePriority 的区别：规范集合还包含两个平台角色；它只描述
+// 「哪些码是可信的功能角色码」，不参与优先级排序。
+var knownRoleCodes = map[string]struct{}{
+	RoleMerchantAdmin:    {},
+	RoleSiteAdmin:        {},
+	RoleRepairTechnician: {},
+	RoleMerchantStaff:    {},
+	RoleSiteMember:       {},
+	RoleNamespaceAdmin:   {},
+	RoleSysAdmin:         {},
+}
+
+// KnownRoleCode 判断 code 是否为规范功能角色码（#2703 R1）。
+//
+// 输入先 trim + 小写；顾客哨兵（`USER`/`customer`）与历史域角色
+// （`STAFF`/`MANAGER`/`WORKER`）都不是规范码 —— 它们不得进入 `users.roles` 镜像。
+func KnownRoleCode(code string) bool {
+	_, ok := knownRoleCodes[normalizeRole(code)]
+	return ok
+}
+
+// FilterKnownRoleCodes 返回只含规范码的保序去重集合（#2703）。
+//
+// 语义：trim + 小写 + 去重保序 + 丢弃未知码；nil/空输入返回空切片（非 nil）。
+// 该函数只收敛**镜像**输入；DeriveRoles 本身保持原语义（仍保留全部输入码），
+// 以免翻转 #2626 的表驱动断言。
+func FilterKnownRoleCodes(roles []string) []string {
+	filtered := make([]string, 0, len(roles))
+	seen := make(map[string]struct{}, len(roles))
+	for _, raw := range roles {
+		code := normalizeRole(raw)
+		if code == "" {
+			continue
+		}
+		if !KnownRoleCode(code) {
+			continue
+		}
+		if _, ok := seen[code]; ok {
+			continue
+		}
+		seen[code] = struct{}{}
+		filtered = append(filtered, code)
+	}
+	return filtered
+}
+
 // platformRoles 是平台角色（不参与业务优先级，出现即作为主角色保留）。
 var platformRoles = []string{
 	RoleNamespaceAdmin,

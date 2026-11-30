@@ -6,9 +6,9 @@
 // 不再以 users.role 单值作为判据来源（单值字段装不下多角色）。
 //
 // 存量行的 `roles` 仍是空数组时，回退链在**后端读路径**完成
-// （`GetStaffUser` 的 mirrorRolesForRead：users.roles → users.role → site_role →
-// merchant_role，只读、禁止据此回写）。前端只消费 `roles[]`，不再自行回退单值 ——
-// 否则「判据读单值」会以兜底名义回流（R6 单值判据残留扫描）。
+// （`GetStaffUser` 的 resolveStaffRoleSet：#2703 起为 users.roles → site_members.roles →
+// users.role → site_role → merchant_role，只读、禁止据此回写）。前端只消费 `roles[]`，
+// 不再自行回退单值 —— 否则「判据读单值」会以兜底名义回流（R6 单值判据残留扫描）。
 const ROLE_PRIORITY = ['merchant_admin', 'site_admin', 'repair_technician', 'merchant_staff', 'site_member']
 const PLATFORM_ROLES = ['namespace_admin', 'sys_admin']
 
@@ -53,8 +53,9 @@ export function isDualIdentity(user = {}) {
 
 // #2462 D6 + #2483：编辑页角色初值的域判定与回退链。
 // - #2626 D1：集合优先（`roles[]` 的派生主角色）；存量 `roles=[]` 的兜底已上移到
-//   后端读路径 `GetStaffUser.mirrorRolesForRead`（users.roles → users.role →
-//   site_role → merchant_role），前端不再读单值，避免单值判据回流；
+//   后端读路径 `GetStaffUser.resolveStaffRoleSet`（#2703：users.roles →
+//   site_members.roles → users.role → site_role → merchant_role），
+//   前端不再读单值，避免单值判据回流；
 // - 直属员工（无网点归属）的历史值可能被写成网点角色（存量脏数据），
 //   直接预填会让「保存」把它再次持久化成网点角色 → 仅修正显示/初始值：
 //   无 site_id 且 role ∈ {site_member, site_admin} → merchant_staff；
@@ -67,4 +68,32 @@ export function resolveInitialRole(user = {}) {
   const hasSite = Boolean(user?.site_id)
   if (!hasSite && SITE_DOMAIN_ROLES.includes(role)) return 'merchant_staff'
   return role
+}
+
+// #2703：角色标签唯一 owner（LabelPolicy D7）。历史 per-page `roleMap`
+// （StaffManagement / DirectMemberManagement / InviteManagement）是既有 pin，
+// 迁移随 #2580，本单不静默清理；新代码必须消费本表的 ROLE_LABELS/describeRoleSet。
+export const ROLE_LABELS = {
+  merchant_admin: '商户管理员',
+  site_admin: '管理员',
+  repair_technician: '维修师傅',
+  merchant_staff: '商户直属员工',
+  site_member: '成员',
+  namespace_admin: '平台管理员',
+  sys_admin: '系统管理员',
+  // 历史域角色（存量数据里仍可能出现，展示层兼容）
+  staff: '成员',
+  admin: '管理员',
+  worker: '员工',
+}
+
+// describeRoleSet 把用户的多值角色集合渲染成用户可见中文名（` · ` 连接，ui.md 约定）。
+// 空集合 → `—`；未知码原样保留（不隐藏数据），去重保序。
+export function describeRoleSet(user = {}) {
+  const labels = []
+  roleSet(user).forEach((code) => {
+    const label = ROLE_LABELS[code] || code
+    if (!labels.includes(label)) labels.push(label)
+  })
+  return labels.length > 0 ? labels.join(' · ') : '—'
 }

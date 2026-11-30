@@ -7058,9 +7058,11 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 **保存（PUT）**: 读路径与写路径同源——写库为显式作用域（`id + deleted_at IS NULL`，不按 `users.tenant_id` 过滤）并校验 `RowsAffected`；`0` 行 → `50000`（禁止「保存成功但没写」）。
 
+**改主角色（#2703）**: 镜像基线 = 既有 `users.roles` ∪ `users.role` ∪ 各 membership 行的 `site_members.roles` ∪ 新角色，经 `services.FilterKnownRoleCodes`（仅 7 个规范码）+ `services.DeriveRoles`（唯一派生点）得 `role`（主角色）+ `roles`（集合）；不得因「存量镜像为空」只写新角色而丢掉既有功能角色。`site_members` 逐行**原位替换该行主角色**（`oldPrimary` 取该行 `role`，不是全局 `users.role`），该行其余角色保留（#2482 合并语义不变）。
+
 **激活（POST）**: 可见性同源；`iam_sub` 已存在仍返回 `40001 user already activated`。
 
-**`roles[]`（#2626，员工详情响应）**: `GET /api/admin/staff/:id` 返回 `roles[]` = 功能角色多值集合，来源是**后端派生镜像**（`users.roles` = IAM `user_org_relations.role` + `functional_roles[]` 经 `backend/services/role_derive.go::DeriveRoles` 派生），页面不得自造、不得回落单值。存量 `roles` 为空数组时读侧按 `users.roles → users.role → site_role → merchant_role` 回退（`GetStaffUser.mirrorRolesForRead`，**只读**，写侧禁止据此回写）；`role`（单值）仅是派生主角色，供旧读路径兼容。
+**`roles[]`（#2626 / #2703，员工详情响应）**: `GET /api/admin/staff/:id` 返回 `roles[]` = 功能角色多值集合，来源是**后端派生镜像**（`users.roles` = IAM `user_org_relations.role` + `functional_roles[]` 经 `backend/services/role_derive.go::DeriveRoles` 派生），页面不得自造、不得回落单值。存量 `roles` 为空数组时读侧按 `users.roles`（非空，权威）→ `site_members.roles`（active membership 并集，仅规范码）→ `users.role` → 主 membership `site_role` → `merchant_members.role` 顺序回退（`GetStaffUser.resolveStaffRoleSet`，**只读**，写侧禁止据此回写；顾客哨兵 `USER`/`customer` 不入集合）；`role`（单值）仅是派生主角色，供旧读路径兼容。
 
 **`attribution_missing`（§10.18.0 响应行字段）**: `users.tenant_id` 或 `users.org_id` 为空/nil UUID 时为 `true`（三视图同源）。该标记仅表示本地归属未回填，不影响可见性与编辑；存量回填需 Owner 授权（#2527）。
 

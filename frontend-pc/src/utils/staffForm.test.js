@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveStaffFormMode, staffFormRules, isDualIdentity, resolveInitialRole } from './staffForm.js'
+import { resolveStaffFormMode, staffFormRules, isDualIdentity, resolveInitialRole, describeRoleSet } from './staffForm.js'
 
 // #2626 翻转（Round 1 audit 失败项 2）：本文件原以**单值 `role`** 作判据输入。
 // 语义变更后判据只读多值集合 `roles[]`（镜像 IAM functional_roles[]），
@@ -51,7 +51,7 @@ test('isDualIdentity detects both domains only', () => {
 
 // #2626 翻转（Round 1 audit 失败项 2）：原断言为「roles 为空时前端回退
 // role/site_role/merchant_role」。该兜底已上移到后端读路径
-// （`GetStaffUser.mirrorRolesForRead`），前端只消费 `roles[]`；
+// （`GetStaffUser.resolveStaffRoleSet`，见 #2703），前端只消费 `roles[]`；
 // 因此断言改为「后端把兜底值填进 roles[] 后，初值正确」，并保留
 // 「无网点 + 网点角色 → merchant_staff」的既有语义（#2462 D6）。
 // 旧期望：resolveInitialRole({ role: '', site_role: 'site_member' }) === 'site_member'
@@ -64,4 +64,31 @@ test('resolveInitialRole derives from roles[] set, no single-value fallback (#26
   // 负例：单值 role 不再驱动初值（回退在后端，不在前端）
   assert.equal(resolveInitialRole({ role: 'site_member' }), '')
   assert.equal(resolveInitialRole({}), '')
+})
+
+// #2703：编辑页角色项展示「全部角色集合」（只读文本），主角色仍由单值 Select 编辑。
+// 标签唯一 owner = ROLE_LABELS；分隔符逐字为 ` · `（docs/spec/ui/ui.md 既有约定）。
+test('describeRoleSet renders all roles with the ui.md separator (#2703)', () => {
+  const multi = describeRoleSet({ roles: ['site_member', 'repair_technician'] })
+  assert.equal(multi, '成员 · 维修师傅')
+  console.log(`DESCRIBE_ROLE_MULTI=${multi}`)
+})
+
+test('describeRoleSet renders an em dash for an empty set (#2703)', () => {
+  const empty = describeRoleSet({ roles: [] })
+  assert.equal(empty, '—')
+  console.log(`DESCRIBE_ROLE_EMPTY=${empty}`)
+})
+
+test('describeRoleSet maps legacy domain roles (#2703)', () => {
+  const legacy = describeRoleSet({ roles: ['STAFF'] })
+  assert.equal(legacy, '成员')
+  console.log(`DESCRIBE_ROLE_LEGACY=${legacy}`)
+})
+
+test('describeRoleSet does not print raw codes for known roles (#2703)', () => {
+  const text = describeRoleSet({ roles: ['merchant_staff', 'site_admin'] })
+  assert.equal(text, '商户直属员工 · 管理员')
+  assert.ok(!text.includes('merchant_staff') && !text.includes('site_admin'))
+  console.log(`DESCRIBE_ROLE_MIXED=${text}`)
 })
