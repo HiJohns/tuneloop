@@ -22,9 +22,9 @@
 |---|---|---|---|---|---|---:|---:|
 | `appeals` | `redundant` | `drop-candidate` | `B3` | #2717 | `tenant_id` | 7 | 11 |
 | `audit_logs` | `redundant` | `keep-with-reason` | `B4` | #2717 | `tenant_id` | 6 | 9 |
-| `bak_2211_order_payment_records` | `backup` | `batch1-renamed` | `done` | #2643 | `tenant_id_deprecated` | 0 | 4 |
-| `bak_2211_points_transactions` | `backup` | `batch1-renamed` | `done` | #2643 | `tenant_id_deprecated` | 0 | 4 |
-| `bak_2211_users` | `backup` | `batch1-renamed` | `done` | #2643 | `tenant_id_deprecated` | 0 | 4 |
+| `bak_2211_order_payment_records` | `backup` | `batch1-renamed` | `done` | #2643 / #2718 | `tenant_id_deprecated` | 0 | 4 |
+| `bak_2211_points_transactions` | `backup` | `batch1-renamed` | `done` | #2643 / #2718 | `tenant_id_deprecated` | 0 | 4 |
+| `bak_2211_users` | `backup` | `batch1-renamed` | `done` | #2643 / #2718 | `tenant_id_deprecated` | 0 | 4 |
 | `banners` | `anchor-candidate` | `keep-with-reason` | `B4` | #2717 | `tenant_id` | 1 | 5 |
 | `brand_configs` | `metadata` | `batch1-renamed` | `done` | #2643 | `tenant_id_deprecated` | 0 | 5 |
 | `categories` | `anchor-candidate` | `keep-with-reason` | `B4` | #2717 | `tenant_id` | 4 | 11 |
@@ -75,6 +75,8 @@
 | `users` | `redundant` | `keep-with-reason` | `B4` | #2717 | `tenant_id` | 63 | 36 |
 
 > 闭合：`12 done + 41 pending = 53`；`done` 的 12 表来自迁移 `20261128002` 的 `batch1 text[]`（其中 3 张 `bak_2211_*` 为 `class=backup` 的预生产备份表，同样已 rename）。
+>
+> **`backup-only`（Decision Lock D3）**：`bak_2211_users` / `bak_2211_points_transactions` / `bak_2211_order_payment_records` 三行为 `backup-only` —— 列已 rename 为 `tenant_id_deprecated`，但**不可逆 DROP 未获授权、未执行**（需 Owner 书面授权后在预生产执行，承接 `#2718`）；`tenant_id_deprecated` 观察期结束且获授权前不得 DROP。行级 `当前列状态` 仍记为物理列状态 `tenant_id_deprecated`（`r1` 的 `RETIRED_STATE_MATCH=12` 依赖该列取值），DROP 状态只由本注脚与 §6 登记，不写入该列。
 
 ## 2. A5 隔离矩阵复核
 
@@ -83,7 +85,7 @@
 | ISO-01 | 商户 A 管理员 | 维修服务单列表（共享 tenant） | `TestListMerchantRepairServices_SharedTenantNoLeak_2248` | PASS |
 | ISO-02 | 商户 A 管理员 | 新建维修服务单 → 列表 → 员工可操作 | `TestCreateRepairService_WriteAnchoredToMerchantOrg_2248` | PASS |
 | ISO-03 | 商户 B 管理员 | 删除 A 的直属成员 | `TestRemoveMember_SharedTenant_OrgAnchorAndIAMUnbind_2250` | PASS |
-| ISO-04 | 商户 A 管理员 | 删除本商户成员（共享 tenant） | （由 #1911/#2116 覆盖） | PASS |
+| ISO-04 | 商户 A 管理员 | 删除本商户成员（共享 tenant） | `TestRemoveMember_SharedTenant_OrgAnchorAndIAMUnbind_2250`（同上，同 ISO-03） | PASS |
 | ISO-05 | 商户 A/B 管理员 | 定价配置读取/写入（共享 tenant） | `TestMerchantPricingConfig_SharedTenantIsolation_2251` | PASS |
 | ISO-06 | 商户 A/B 管理员 | 维修设置（检查费/运费/赠点开关） | `TestRepairSettings_SharedTenantIsolation_2251` | PASS |
 | ISO-07 | 商户 A/B 管理员 | 乐币策略列表/创建/跨商户更新 | `TestPointsPolicies_SharedTenantIsolation_2251` | PASS |
@@ -138,7 +140,7 @@
 | G2 | 新建/写入使用数据归属，不使用创建者 JWT tid | `partial` | P2 已回填/核对 52 表（#2254）；代码侧 tenant 过滤退出与读写改写随 B2–B5 分批 | #2717 |
 | G3 | 逐步停用并最终删除 tenant_id 列与索引（分表迁移，先 rename deprecated) | `pending` | 12/53 表已 rename 为 tenant_id_deprecated；41 表待 B2–B5；3 张 bak_2211_* 的 DROP 需 Owner 授权 | #2717（B2–B5）/#2718（bak_* DROP） |
 | G4 | 全程保持隔离正确性（跨商户 / 跨网点 / 顾客） | `met` | §2 A5 矩阵 18 条 / 38 个具名测试本次实跑全绿（R5） | — |
-| G5 | 约束：每阶段可独立回滚；删列前保留 tenant_id_deprecated | `met` | 批 1 迁移 up → down → up 幂等回放通过（R6）；观察期策略写入本报告 §1 | — |
+| G5 | 约束：每阶段可独立回滚；删列前保留 tenant_id_deprecated | `met` | 批 1 迁移 up → down → up 幂等回放通过（R6）；回退路径 = 迁移 `20261128002_tenant_id_p4_batch1.down.sql`（`tenant_id_deprecated` → `tenant_id`），观察期与 `bak_2211_*` DROP 策略见 §1 注脚与 §6 登记（DROP 需 Owner 授权，承接 `#2718`） | #2718（bak_* DROP） |
 
 > 反掩盖：backend 残留 > 0 时「删列」目标不得标 `met`（§5 G3 = `pending`）。
 
@@ -148,3 +150,4 @@
 - 无表名 raw SQL / 反射字段 / 动态列名不在 refscan 覆盖面（`#2642` inventory §8 已登记）；
 - `frontend_refs` 在 refscan 中是**全局 token 计数**而非逐表归属，§1 不得把它当逐表依据；
 - pre / prod 的实际列状态以 ops 回执（`#2664`）为准，本报告 §4 只登记 pending。
+- **`bak_2211_*` 3 张预生产备份表（`bak_2211_users` / `bak_2211_points_transactions` / `bak_2211_order_payment_records`）= `backup-only`**：列已 rename 为 `tenant_id_deprecated`，**DROP 未授权、未执行**（不可逆 DDL，需 Owner 书面授权后在预生产执行，承接 `#2718`）；观察期结束且获授权前不得 DROP。§1 的行级 `当前列状态` 记录物理列状态，DROP 维度只在本条与 §1 注脚登记，禁止用 rename 完成冒充清理完成。
