@@ -1,0 +1,42 @@
+# build=1.0.5103df7 # commit=5103df773cbc76962dcce639a2831778894b605f # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-184585 at_ms=1796018541755 wait_ms=696959
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-184585 wait_ms=696959
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[WARNING] No .env file found in common paths
+=== RUN   TestUpdateOrgEndpointMissing_2707
+=== RUN   TestUpdateOrgEndpointMissing_2707/transport_echo_json
+2026/11/30 06:02:29 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_client_update_org_2707_test.go:90: UPD404_CASE=transport_echo_json typed=1 endpoint_missing=1 org_not_found=0
+=== RUN   TestUpdateOrgEndpointMissing_2707/business_error
+2026/11/30 06:02:29 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_client_update_org_2707_test.go:90: UPD404_CASE=business_error typed=0 endpoint_missing=0 org_not_found=1
+=== NAME  TestUpdateOrgEndpointMissing_2707
+    iam_client_update_org_2707_test.go:110: UPD404_TYPED=1
+    iam_client_update_org_2707_test.go:111: UPD404_ENDPOINT_MISSING=1
+    iam_client_update_org_2707_test.go:112: UPD404_ORG_NOT_FOUND=0
+    iam_client_update_org_2707_test.go:113: BIZ404_ORG_NOT_FOUND=1
+    iam_client_update_org_2707_test.go:114: BIZ404_TYPED=0
+    iam_client_update_org_2707_test.go:115: UPD404_CASES=2
+    iam_client_update_org_2707_test.go:116: UPD404_FAIL=0
+    iam_client_update_org_2707_test.go:121: R1_OK=1
+--- PASS: TestUpdateOrgEndpointMissing_2707 (0.00s)
+    --- PASS: TestUpdateOrgEndpointMissing_2707/transport_echo_json (0.00s)
+    --- PASS: TestUpdateOrgEndpointMissing_2707/business_error (0.00s)
+PASS
+ok  	tuneloop-backend/services	0.028s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796018549759 hold_ms=8004
+UPD404_CASE=transport_echo_json typed=1 endpoint_missing=1 org_not_found=0
+UPD404_CASE=business_error typed=0 endpoint_missing=0 org_not_found=1
+UPD404_TYPED=1
+UPD404_ENDPOINT_MISSING=1
+UPD404_ORG_NOT_FOUND=0
+BIZ404_ORG_NOT_FOUND=1
+BIZ404_TYPED=0
+UPD404_CASES=2
+UPD404_FAIL=0
+R1_OK=1
+GO_TEST_EXIT=0

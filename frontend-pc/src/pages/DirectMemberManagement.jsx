@@ -2,13 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Card, Table, Button, Space, message, Modal, Input, Form, Alert, Typography } from 'antd'
 import { PlusOutlined, UserAddOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
-import { invitesApi, personnelApi, staffApi } from '../services/api'
+import { invitesApi, personnelApi } from '../services/api'
 import { formatBeijingDate } from '../utils/date'
-import PasswordSettingFields from '../components/PasswordSettingFields'
-import InitialPasswordModal from '../components/InitialPasswordModal'
-import { resolveCreateFeedback } from '../utils/createFeedback'
 import { createIntentState } from '../utils/staffCreateIntent'
 import FormConflictAlert from '../components/FormConflictAlert'
+import CreateTechnicianModal from '../components/CreateTechnicianModal'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
 import { userFacingErrorMessage } from '../services/apiError';
 
@@ -38,17 +36,10 @@ export default function DirectMemberManagement() {
   const [inviteForm] = Form.useForm()
   // #2485（沿用 #2480 D8）：业务可纠正冲突用表单内持久提示，不用 3 秒 toast。
   const [inviteConflict, setInviteConflict] = useState('')
-  const [techConflict, setTechConflict] = useState('')
   const [inviting, setInviting] = useState(false)
-  // #2122：创建维修师（user_type=repair_technician → 直属商户，建师傅档案）
+  // #2679：创建维修师对话框状态；表单/冲突/一次性密码全部由共享件
+  // CreateTechnicianModal 持有（与 /staff 同一实现，禁止第二套）。
   const [techOpen, setTechOpen] = useState(false)
-  const [techForm] = Form.useForm()
-  const [creating, setCreating] = useState(false)
-  // #2372：密码模式（默认自动生成 + 强制改密，D1）。
-  const [techAutoGenerate, setTechAutoGenerate] = useState(true)
-  const [techForcePasswordChange, setTechForcePasswordChange] = useState(true)
-  const [initialPasswords, setInitialPasswords] = useState([])
-  const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   // #2153：服务端分页
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
@@ -122,83 +113,6 @@ export default function DirectMemberManagement() {
     }
   }
 
-  const handleCreateTech = async () => {
-    try {
-      const values = await techForm.validateFields()
-      setCreating(true)
-      setTechConflict('') // #2485 D8：提交开始即清空
-      // #2372：username 为唯一必填登录标识（#2376）；email 选填。
-      const payload = {
-        user_type: 'repair_technician',
-        name: values.name,
-        username: (values.username || '').trim(),
-        phone: values.phone,
-        position: values.position,
-        auto_generate: techAutoGenerate,
-        force_password_change: techForcePasswordChange,
-      }
-      if (values.email?.trim()) payload.email = values.email.trim()
-      if (!techAutoGenerate) payload.password = values.password
-      const resp = await staffApi.createUser(payload)
-      if (resp.code === 20000) {
-        // #2372：密码模式 → 一次性展示；否则保留邀请文案（有邮箱走 IAM 邮件）。
-        const feedback = resolveCreateFeedback({
-          autoGenerate: techAutoGenerate,
-          password: values.password,
-          email: values.email,
-          username: values.username,
-        })
-        if (feedback.kind === 'password_auto') {
-          const plain = resp.data?.initial_password
-          const list = (resp.data?.initial_passwords || []).map(p => ({
-            identifier: p.identifier || p.email || p.username || '',
-            password: p.password,
-          }))
-          if (plain) list.push({ identifier: payload.username || payload.email || '', password: plain })
-          setInitialPasswords(list)
-          setPasswordModalOpen(true)
-          message.success('已创建，初始密码仅显示一次')
-          message.info('请提醒该维修师登录后到「个人中心」绑定微信')
-        } else if (feedback.kind === 'password_manual') {
-          message.success('已创建，账号可用用户名 + 你设置的密码登录')
-          message.info('请提醒该维修师登录后到「个人中心」绑定微信')
-        } else if (feedback.kind === 'invite') {
-          // #2228 P2：邀请制——不再下发初始密码；激活前顾客侧不可见（Q7）
-          Modal.info({
-            title: '已创建并发送邀请',
-            width: 480,
-            content: (
-              <div>
-                <p><b>邀请邮件</b>已发送至 {values.email}。</p>
-                <p>请其查收 → 点击链接完成激活并设置密码；亦可从系统消息查看；激活前不可登录。</p>
-              </div>
-            ),
-          })
-        } else {
-          Modal.error({ title: '无法创建', content: '请填写邮箱（走邀请）或设置密码（自动生成/手动设置）' })
-        }
-        setTechOpen(false)
-        techForm.resetFields()
-        setTechAutoGenerate(true)
-        setTechForcePasswordChange(true)
-        fetchList()
-      } else {
-        // #2485：手机号/邮箱/用户名冲突（CreateUser 40900，HTTP 409）→ 表单内持久提示。
-        // 同一 handler 的 40002（邀请模式需邮箱）走 HTTP 400，客户端会 throw 丢码（见 #2563）。
-        if (isBusinessCorrectableConflict(resp)) {
-          setTechConflict(conflictText(resp, '创建失败，请调整后重试'))
-        } else {
-          message.error(resp.message || '创建失败')
-        }
-      }
-    } catch (err) {
-      if (err?.errorFields) return
-      message.error(userFacingErrorMessage(err, '创建失败'))
-    } finally {
-      setCreating(false)
-    }
-  }
-
   const columns = [
     { title: '姓名', dataIndex: 'name', key: 'name', width: 140 },
     { title: '邮箱', dataIndex: 'email', key: 'email', ellipsis: true },
@@ -241,7 +155,7 @@ export default function DirectMemberManagement() {
               </Button>
             )}
             {isMerchantAdmin && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => { setTechConflict(''); techForm.resetFields(); setTechOpen(true) }}>
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => setTechOpen(true)}>
                 创建维修师
               </Button>
             )}
@@ -307,60 +221,11 @@ export default function DirectMemberManagement() {
         </Form>
       </Modal>
 
-      {/* #2122：创建维修师（直属商户，建师傅档案） */}
-      <Modal
-        title="创建维修师（直属商户）"
+      {/* #2679：创建维修师对话框（/staff 与本页复用同一共享件） */}
+      <CreateTechnicianModal
         open={techOpen}
-        onCancel={() => { setTechConflict(''); setTechOpen(false); }}
-        onOk={handleCreateTech}
-        okText="创建"
-        okButtonProps={{ loading: creating }}
-        cancelText="取消"
-        destroyOnClose
-      >
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="维修师直属商户（不挂靠网点）"
-          description="创建后即成为本商户直属维修师；网点人员管理不再创建维修师。"
-        />
-        <FormConflictAlert text={techConflict} testId="direct-tech-conflict" />
-        <Form form={techForm} layout="vertical">
-          <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
-            <Input placeholder="姓名" />
-          </Form.Item>
-          <Form.Item name="phone" label="手机号" rules={[{ required: true, message: '请输入手机号' }]}>
-            <Input placeholder="手机号" />
-          </Form.Item>
-          <Form.Item name="email" label="邮箱（选填）">
-            <Input placeholder="留空则用下方密码模式直接创建" />
-          </Form.Item>
-          <Form.Item
-            name="username"
-            label="登录用户名"
-            rules={[{ required: true, message: '请填写用户名' }]}
-            extra="仅用于登录，平台内唯一。员工姓名请填「姓名」。"
-          >
-            <Input placeholder="登录用户名" autoComplete="off" />
-          </Form.Item>
-          <Form.Item name="position" label="职位/专长">
-            <Input placeholder="如 钢琴维修" />
-          </Form.Item>
-          <PasswordSettingFields
-            autoGenerate={techAutoGenerate}
-            forcePasswordChange={techForcePasswordChange}
-            onAutoGenerateChange={setTechAutoGenerate}
-            onForcePasswordChangeChange={setTechForcePasswordChange}
-          />
-        </Form>
-      </Modal>
-
-      <InitialPasswordModal
-        open={passwordModalOpen}
-        title="已创建 · 初始密码仅显示一次"
-        passwords={initialPasswords}
-        onClose={() => { setPasswordModalOpen(false); setInitialPasswords([]) }}
+        onCancel={() => setTechOpen(false)}
+        onCreated={fetchList}
       />
     </div>
   )

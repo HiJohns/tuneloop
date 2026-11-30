@@ -1,16 +1,17 @@
 import { useState, useEffect } from 'react'
 import { formatCents, yuanToCents } from '../utils/money'
-import { Table, Tag, Button, Space, Spin, Modal, Form, Input, InputNumber, Select, Radio, Upload, Descriptions, Image, message, Popconfirm, Alert, Switch } from 'antd'
+import { Table, Tag, Button, Space, Spin, Modal, Form, Input, InputNumber, Select, Radio, Upload, Descriptions, Image, message, Popconfirm } from 'antd'
 import { EditOutlined, WarningOutlined, RollbackOutlined, FileTextOutlined, DeleteOutlined } from '@ant-design/icons'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { inventoryApi, lossApi, api, pricingApi, instrumentsApi, fetchBlob } from '../services/api'
 import { userFacingErrorMessage } from '../services/apiError'
 import FormConflictAlert from '../components/FormConflictAlert'
+import BatchPricingFields from '../components/BatchPricingFields'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
 import PermissionGate from '../components/PermissionGate'
 import { usePermission } from '../hooks/usePermission'
+import { canBatchPriceRole, readCachedBusinessRole } from '../utils/businessRole'
 import {
-  BATCH_PRICE_FIELDS,
   batchPricingFeedback,
   buildBatchPricingPayload,
   emptyBatchPricingValues,
@@ -59,6 +60,10 @@ export default function InstrumentStock() {
   // #2043: 管理员级可见性代理（删除权限=管理级）
   const { hasCusPerm } = usePermission()
   const isManagerLike = hasCusPerm('instrument:delete')
+  // #2710：批量设价是「业务角色」能力（后端 `RequireRole("ADMIN","OWNER","site_admin")`），
+  // 与 cusPerm（`instrument:update`）不是同一维度——员工通常持有 update 权限，
+  // 用 cusPerm 门控会让按钮可见却必然 403。判据统一走 utils/businessRole。
+  const businessRole = readCachedBusinessRole()
 
   const loadData = async () => {
     setLoading(true)
@@ -239,7 +244,9 @@ export default function InstrumentStock() {
     }
   }
 
-  // #2043/#2514/#2519: 批量设价（服务端 RequireRole(ADMIN/OWNER/site_admin) 兜底）
+  // #2043/#2514/#2519/#2710: 批量设价——入口已按业务角色门控（merchant_admin /
+  // site_admin 可见，见 canBatchPriceRole），服务端 RequireRole(ADMIN/OWNER/site_admin)
+  // 为第二层兜底（不做「只靠前端」，也不放宽服务端）。
   // 路径与 payload 统一由 utils/batchPricing 生成，避免再次打到不存在的
   // /instruments/batch/price，或发送后端不认识的旧选择器 payload。
   const handleBatchPrice = async () => {
@@ -460,32 +467,8 @@ export default function InstrumentStock() {
       >
         <FormConflictAlert text={priceConflict} testId="stock-price-conflict" />
         <Form form={priceForm} layout="vertical" initialValues={emptyBatchPricingValues()} onValuesChange={() => { if (priceConflict) setPriceConflict('') }}>
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            message="勾选要修改的项并填写金额；未勾选的项不会被改动。日租金/逾期日租金须大于 0，押金可为 0（显式零押金）。"
-          />
-          {BATCH_PRICE_FIELDS.map((field) => (
-            <div key={field.key} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-              <Form.Item name={[field.key, 'enabled']} valuePropName="checked" noStyle>
-                <Switch checkedChildren="改" unCheckedChildren="不改" />
-              </Form.Item>
-              <span style={{ width: 88 }}>{field.label}</span>
-              <Form.Item noStyle shouldUpdate>
-                {({ getFieldValue }) => (
-                  <Form.Item name={[field.key, 'value']} noStyle>
-                    <InputNumber
-                      style={{ flex: 1 }}
-                      min={0}
-                      placeholder={field.unit}
-                      disabled={!getFieldValue([field.key, 'enabled'])}
-                    />
-                  </Form.Item>
-                )}
-              </Form.Item>
-            </div>
-          ))}
+          {/* #2711：依赖态/缩进/提示文案的唯一 owner（两页共用，禁止各自再写一份） */}
+          <BatchPricingFields form={priceForm} />
         </Form>
       </Modal>
       <Space style={{ marginBottom: 8 }}>
@@ -505,12 +488,10 @@ export default function InstrumentStock() {
             <Button onClick={() => navigate('/instruments/batch-import')}>批量导入</Button>
           )}
         </PermissionGate>
-        {/* #2043: 批量设价（仅选中后出现；服务端 RequireRole 兜底） */}
-        <PermissionGate code="instrument:update">
-          {view === 'stock' && selectedRowKeys.length > 0 && (
-            <Button onClick={() => { setPriceConflict(''); priceForm.resetFields(); setPriceModalVisible(true) }}>批量设价（{selectedRowKeys.length}）</Button>
-          )}
-        </PermissionGate>
+        {/* #2710: 批量设价（仅选中后出现）；按业务角色隐藏，服务端 RequireRole 双层兜底 */}
+        {canBatchPriceRole(businessRole) && view === 'stock' && selectedRowKeys.length > 0 && (
+          <Button onClick={() => { setPriceConflict(''); priceForm.resetFields(); setPriceModalVisible(true) }}>批量设价（{selectedRowKeys.length}）</Button>
+        )}
         {/* #2043: 批量删除（仅选中后出现；需 instrument:delete） */}
         <PermissionGate code="instrument:delete">
           {view === 'stock' && selectedRowKeys.length > 0 && (

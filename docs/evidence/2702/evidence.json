@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2702,
+  "build": "1.0.19f95a772",
+  "commit": "19f95a7723736f734313981e6fd9608d50765907",
+  "dirty": false,
+  "plan_sha256": "ece421b8a5f68a02c6e73cb80c8982314f82eb263faa99d069b1f73f893ddc00",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2702 (branch issue-2702, base origin/develop 08d8ea773); Postgres test DB 127.0.0.1:15433 (tuneloop_test); gin in-process routes for export (GET /api/instruments/export) and direct handler call for DownloadImportTemplate; excelize v2.10.1 GetSheetList/GetActiveSheetIndex; Go 1.22.5; host heavy-lock via heavy-run.sh",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2702.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2702/R1-red.txt"
+      ],
+      "assert": "exit 0；grep RED_NEWFILE_NEWSHEET_SITES=2、RED_SET_SHEETNAME_SITES=0、NEG_OLD_PATTERN_SHEETS=2、# RESULT=PASS",
+      "actual": "PASS：BASE_REF=08d8ea7730c7cf0979a588197ed0aeba2148f2f4（fix 提交的父提交）静态计数 RED_NEWFILE_SITES=2、RED_NEWSHEET_SITES=2、RED_NEWFILE_NEWSHEET_SITES=2、RED_SET_SHEETNAME_SITES=0；旧写法运行期探针 TestOldPatternDoubleSheet2702 得 NEG_OLD_PATTERN_SHEETS=2（NEG_OLD_PATTERN_SHEET_NAMES=Sheet1,Instruments）",
+      "expected": "PASS",
+      "negative": "红样站点数 < 2（基线取错/已含修复）或 旧写法探针得到 1 张表（断言器不敏感）→ FAIL",
+      "negative_result": "若 BASE_REF 误取修复后提交，两处生产建表文件已改为 SetSheetName → RED_NEWFILE_NEWSHEET_SITES=0 且 RED_SET_SHEETNAME_SITES=2，断言失败；若「表数=1」断言器无法区分新旧写法（旧写法也返回 1 张表），NEG_OLD_PATTERN_SHEETS≠2 → R1_FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2702.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2702/R2-export-sheets.txt"
+      ],
+      "assert": "exit 0；grep EXPORT_HTTP=200、EXPORT_SHEET_COUNT=1、EXPORT_SHEET_NAME=Instruments、EXPORT_ACTIVE_SHEET_INDEX=0、EXPORT_HEADER=识别码,分类名称,状态、EXPORT_DATA_ROWS=2、EXPORT_SNS=CVZ-104,CVZ-105、# RESULT=PASS",
+      "actual": "PASS：GO_TEST_EXIT=0；GET /api/instruments/export?fields=sn,category_name,status（site_admin，fixture siteA A+B）→ EXPORT_HTTP=200、EXPORT_SHEET_COUNT=1、EXPORT_SHEET_NAME=Instruments、EXPORT_ACTIVE_SHEET_INDEX=0、EXPORT_HEADER=识别码,分类名称,状态、EXPORT_DATA_ROWS=2、EXPORT_SNS=CVZ-104,CVZ-105",
+      "expected": "PASS",
+      "negative": "EXPORT_SHEET_COUNT>1（空 Sheet1 残留）或表名为 Sheet1 或数据行 ≠ 2 → FAIL",
+      "negative_result": "修复前（NewFile+NewSheet）工作表为 [Sheet1 Instruments]，EXPORT_SHEET_COUNT=2 且活动表索引指向第二张 → 断言失败；若仅改 SetActiveSheet 不改名，EXPORT_SHEET_NAME=Sheet1 → 断言失败；若靠少写行凑单表，EXPORT_DATA_ROWS=0/1 或 EXPORT_SNS 不含 CVZ-104,CVZ-105 → 断言失败",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2702.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2702/R3-template-sheets.txt"
+      ],
+      "assert": "exit 0；grep TEMPLATE_HTTP=200、TEMPLATE_SHEET_COUNT=1、TEMPLATE_SHEET_NAME=Template、TEMPLATE_HEADER_FIRST=乐器名称、TEMPLATE_CONTENT_TYPE=application/octet-stream、# RESULT=PASS",
+      "actual": "PASS：GO_TEST_EXIT=0；handlers.DownloadImportTemplate（当前未挂路由，按函数入口验证）→ TEMPLATE_HTTP=200、TEMPLATE_SHEET_COUNT=1、TEMPLATE_SHEET_NAME=Template、TEMPLATE_HEADER_FIRST=乐器名称、TEMPLATE_CONTENT_TYPE=application/octet-stream",
+      "expected": "PASS",
+      "negative": "模板表数为 2 或表名仍为 Sheet1 → FAIL",
+      "negative_result": "修复前模板工作表为 [Sheet1 Template] → TEMPLATE_SHEET_COUNT=2；若 SetSheetName 未生效则 TEMPLATE_SHEET_NAME=Sheet1 → 任一即 R3_FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2702.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2702/R4-build.txt"
+      ],
+      "assert": "exit 0；grep BUILD_EXIT=0、VET_EXIT=0、COMPILE_SMOKE_EXIT=0、EXPORT_2578_EXIT=0、IMPORT_EXIT=0、# RESULT=PASS",
+      "actual": "PASS：BUILD_EXIT=0（go build ./...）、VET_EXIT=0（go vet ./service ./handlers）、COMPILE_SMOKE_EXIT=0（go test ./... -run '^$'）、EXPORT_2578_EXIT=0（TestExportScope2578|TestExportInstruments）、IMPORT_EXIT=0（TestImportInstruments|TestDownloadImportTemplate|TestImportInstrumentsWithoutDBInjection2680）",
+      "expected": "PASS",
+      "negative": "任一 ≠0 → FAIL",
+      "negative_result": "旧写法遗留错误吞掉（如 SetSheetName 失败仅日志继续）会让 TestExportSingleSheet2702/R2 变红；导入回归在改名后若仍引用 Sheet1，TestImportInstruments/TestDownloadImportTemplate 失败 → IMPORT_EXIT≠0",
+      "pass": true
+    }
+  ]
+}

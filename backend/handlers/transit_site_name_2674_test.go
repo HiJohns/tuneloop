@@ -57,6 +57,11 @@ type transitNameIAM2674 struct {
 	// 返回该状态码；服务凭据（`/api/v1/auth/token` 换来的 token）仍走 renameMode。
 	// 0 = 不区分令牌（既有 R1–R6 行为不变）。
 	userTokenStatus int
+	// #2720：组织改名回 404 时的响应体旋钮（零值 = 既有 renameMode 三态行为不变）。
+	// 端点缺失形状（404 且无 `{\"error\":…}` 信封）与业务 404 无法用 renameMode 表达，
+	// 故加此开关；rename404Text=true 时按 text/plain 返回空/纯文本体。
+	rename404Body string
+	rename404Text bool
 }
 
 func (f *transitNameIAM2674) handler() http.Handler {
@@ -93,7 +98,18 @@ func (f *transitNameIAM2674) handler() http.Handler {
 			})
 			mode := f.renameMode
 			userStatus := f.userTokenStatus
+			notFoundBody := f.rename404Body
+			notFoundText := f.rename404Text
 			f.mu.Unlock()
+			// #2720：404 旋钮优先于 renameMode/userTokenStatus 判定（端点缺失 vs 业务 404）。
+			if notFoundBody != "" {
+				if notFoundText {
+					w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+				}
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(notFoundBody))
+				return
+			}
 			// #2677：只对调用者令牌注入失败，服务凭据继续成功（降级重试分支）。
 			if userStatus != 0 && strings.Contains(r.Header.Get("Authorization"), transitNameUserToken2674) {
 				w.WriteHeader(userStatus)
@@ -154,6 +170,15 @@ func (f *transitNameIAM2674) createdNames() []string {
 		}
 	}
 	return out
+}
+
+// setRename404 让组织改名固定回 404 + 指定 body（#2720）。
+// 零值（body=""）时回落到既有 renameMode / userTokenStatus 行为，字节不变。
+func (f *transitNameIAM2674) setRename404(body string, asText bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rename404Body = body
+	f.rename404Text = asText
 }
 
 func (f *transitNameIAM2674) renameCalls() []renameCall2674 {

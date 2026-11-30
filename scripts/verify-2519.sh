@@ -253,14 +253,23 @@ r10)
   done
   BATCH_STATUS_CALL="$(grep -h -c "/instruments/batch/status" "$STOCK" "$LIST" | paste -sd+ - | bc)"
   FIELDS_CONST="$(sed -n '/export const BATCH_PRICE_FIELDS/,/^]/p' "$REPO/frontend-pc/src/utils/batchPricing.js" | grep -c "key: '" || true)"
+  # #2711（D10）：字段集是 #2519 三项的**超集**（新增 deposit_reduced）。原 `=3` 是历史
+  # 时刻快照，改为「≥3 且三支旧键全部仍在」——比原断言更强，不是放宽。
+  LEGACY_FIELDS_PRESENT=0
+  FIELDS_BLOCK="$(sed -n '/export const BATCH_PRICE_FIELDS/,/^]/p' "$REPO/frontend-pc/src/utils/batchPricing.js")"
+  for key in base_daily_rate overdue_daily_fee deposit; do
+    printf '%s' "$FIELDS_BLOCK" | grep -q "key: '$key'" && LEGACY_FIELDS_PRESENT=$((LEGACY_FIELDS_PRESENT + 1))
+  done
   echo "LEGACY_SELECTORS=$LEGACY_SELECTORS" >> "$LOG"
   echo "BATCH_STATUS_CALL=$BATCH_STATUS_CALL" >> "$LOG"
   echo "FIELDS_CONST=$FIELDS_CONST" >> "$LOG"
+  echo "LEGACY_FIELDS_PRESENT=$LEGACY_FIELDS_PRESENT" >> "$LOG"
   echo "BATCH_PRICE_FIELDS_USES=$(grep -h -c 'BATCH_PRICE_FIELDS' "$STOCK" "$LIST" | paste -sd+ - | bc)" >> "$LOG"
   [ "$LEGACY_SELECTORS" = "0" ] || RC=1
   [ "${BATCH_STATUS_CALL:-0}" -ge 1 ] || RC=1
-  [ "${FIELDS_CONST:-0}" = "3" ] || RC=1
-  require_tokens "$LOG" 'LEGACY_SELECTORS=0' 'FIELDS_CONST=3'
+  [ "${FIELDS_CONST:-0}" -ge 3 ] || RC=1
+  [ "${LEGACY_FIELDS_PRESENT:-0}" = "3" ] || RC=1
+  require_tokens "$LOG" 'LEGACY_SELECTORS=0' 'LEGACY_FIELDS_PRESENT=3'
   ;;
 r11)
   NAME="R11-docs.txt"

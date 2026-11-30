@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "issue": 2710,
+  "build": "1.0.455d20b3b",
+  "commit": "455d20b3b528fa5f7f3924255ee3731c51f76ea1",
+  "dirty": false,
+  "plan_sha256": "cecab7da0b9a628ebf7fe7ad4cad2d57c94a38ab4e4fbf51a4207922a9a53cf6",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2710 (branch issue-2710, base origin/develop cab87860e); frontend-pc 纯函数 node --test（node v20.20.2）+ npm run build / npx eslint（经 scripts/heavy-run.sh 取 host 锁）；worktree 的 frontend-pc/node_modules 为主工作树软链（package.json/package-lock.json 与基线无差异，不入库）；后端零改动（静态门控行比对 + merge-base 零 diff）",
+  "gate": {
+    "plan_sha256": "cecab7da0b9a628ebf7fe7ad4cad2d57c94a38ab4e4fbf51a4207922a9a53cf6"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2710.sh r1 > docs/evidence/2710/R1-role-gate.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2710/R1-role-gate.txt"
+      ],
+      "assert": "exit 0 且含 NODE_TEST_EXIT=0 OK_SITE_MEMBER_HIDDEN=1 OK_SITE_ADMIN_VISIBLE=1 OK_MERCHANT_ADMIN_VISIBLE=1 OK_SYSTEM_ADMIN_HIDDEN=1 OK_REPAIR_TECH_HIDDEN=1 OK_CUSTOMER_HIDDEN=1 OK_PLATFORM_STAFF_HIDDEN=1 OK_UNKNOWN_HIDDEN=1 OK_CASE_INSENSITIVE=1 NAIVE_LEAK=1",
+      "actual": "PASS：node --test tests/batchPricingEntryGate.test.mjs → 6 tests / pass 6 / fail 0；探针输出 ROLE_WHITELIST=merchant_admin,site_admin，merchant_admin/site_admin 可见（=1），site_member/system_admin/repair_technician/customer/platform_staff 与空值/未知名/非字符串全部不可见（=1），大小写与空白归一化生效（OK_CASE_INSENSITIVE=1），朴素实现（() => true，即修复前全员可见）与真实实现可区分（NAIVE_LEAK=1）",
+      "expected": "PASS（11 项 token 全为期望值）",
+      "negative": "任一非白名单角色为 true、空值/未知名放行、朴素实现不可区分 → FAIL",
+      "negative_result": "未触发；负例已在红绿实证中证明可判定：修复前 businessRole.js 无该导出，同一测试文件直接 SyntaxError: does not provide an export named 'BATCH_PRICING_ROLES'（RED_NODE_TEST_EXIT=1）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2710.sh r2 > docs/evidence/2710/R2-frontend-wiring.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2710/R2-frontend-wiring.txt"
+      ],
+      "assert": "exit 0 且含 LIST_BATCH_PRICE_UI=0 LIST_PRICE_IMPORT=0 LIST_TOOLBAR_UPDATE_GATE=1 LIST_TOOLBAR_DELETE_GATE=1 STOCK_USES_ROLE_PREDICATE=1 STOCK_PRICE_BLOCK_UNGUARDED_BY_PERM=1 PC_BUILD_EXIT=0 LINT_EXIT=0 LINT_NO_UNDEF=0",
+      "actual": "PASS：List.jsx 批量改价 UI 计数 0、定价相关 import（pricingApi/BatchPricingFields/buildBatchPricingPayload/emptyBatchPricingValues/BATCH_PRICE_FIELDS/batchPricingFeedback）计数 0；工具条内 PermissionGate instrument:update=1（同时覆盖批量上架/下架，LIST_TOOLBAR_UP=1、DOWN=1）、instrument:delete=1（批量删除 LIST_TOOLBAR_DEL=1）；InstrumentStock.jsx canBatchPriceRole( 出现 2 次（import + 判据），守卫生效：STOCK_GUARD_LINE=492 < STOCK_BUTTON_LINE=493 且区间内 PermissionGate 计数 0；npm run build exit 0；eslint exit 0、no-undef 0（10 条既有 warning 如 no-use-before-define / exhaustive-deps，非本单引入）",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "残留批量改价 UI/import、工具条按钮无门控、库存页仍用 cusPerm 门控批量设价、构建或 ESLint 非 0、no-undef 非 0 → FAIL",
+      "negative_result": "未触发；负例已在红绿实证中证明同一断言集可判红：修复前 List.jsx RED_LIST_BATCH_PRICE_UI=1、RED_LIST_PRICE_IMPORT=10，InstrumentStock.jsx RED_STOCK_USES_ROLE_PREDICATE=0 且 RED_STOCK_PRICE_GATE_PERM=1（批量设价仍被 PermissionGate instrument:update 包裹）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2710.sh r3 > docs/evidence/2710/R3-backend-gate.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2710/R3-backend-gate.txt"
+      ],
+      "assert": "exit 0 且含 BACKEND_ROUTE_PRESENT=1 BACKEND_GATE_UNCHANGED=1 BACKEND_STATUS_GATE_UNCHANGED=1 BACKEND_DELETE_GATE_UNCHANGED=1 BACKEND_DIFF_EMPTY=1",
+      "actual": "PASS：backend/main.go:611 PUT /instruments/batch-pricing 仍为 ExplicitTenantScope() + RequireRole(\"ADMIN\", \"OWNER\", \"site_admin\")；:467 PUT /instruments/batch/status 仍为 RequireCusPerm(\"instrument:update\")；:464 DELETE /instruments/batch 仍为 RequireCusPerm(\"instrument:delete\")；相对 merge-base（cab87860e）与 fix commit 自身的 backend 路径 diff 计数均为 0",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "门控被放宽/替换、出现后端 diff → FAIL",
+      "negative_result": "未触发：三条路由行逐字未变，backend diff（merge-base 与 fix commit 两个口径）均为 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2710.sh r4 > docs/evidence/2710/R4-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2710/R4-docs.txt"
+      ],
+      "assert": "exit 0 且含 UI_LIST_TOOLBAR_NO_PRICE=1 UI_STOCK_PRICE_GATE_ROLE=1 UI_NAMESPACE_ADMIN_NOTE=1 CASES_LIST_TOOLBAR_NO_PRICE=1 CASES_PRICE_ROW_UPDATED=1 STALE_SERVER_ONLY_NOTE=0",
+      "actual": "PASS：ui.md §2.20.1 乐器列表入口不再含价格操作（旧措辞「导出/设价」计数 0，显式写「不含任何价格操作」）；库存监控写「批量设价：业务角色 merchant_admin / site_admin 可见」；补 system_admin 不参与租户内定价（D3）；cases/instrument.md 工具栏行改「无批量设价/批量改价」，操作表改为「批量设价（仅库存监控 /site/stock）」+ 新增批量上架/下架行；ui.md 与 InstrumentStock.jsx 中「服务端 RequireRole 兜底」旧口径计数 0",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "文档仍写「乐器列表含设价」或「仅服务端兜底」、cases 未同步、残留旧口径 → FAIL",
+      "negative_result": "未触发；负例在红绿实证中可判定：修复前 docs RED_UI_LIST_TOOLBAR_HAS_PRICE=1、RED_UI_STOCK_ROLE_GATE=0、RED_UI_NAMESPACE_NOTE=0、RED_CASES_LIST_TOOLBAR_NO_PRICE=0、RED_CASES_PRICE_ROW_UPDATED=0",
+      "pass": true
+    }
+  ]
+}

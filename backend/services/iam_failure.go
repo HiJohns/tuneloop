@@ -1,6 +1,7 @@
 package services
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 )
@@ -75,6 +76,35 @@ func ClassifyIAMFailure(err error) (IAMFailureKind, int) {
 		return classifyIAMUpstreamStatus(httpErr.Status), httpErr.Status
 	}
 	return IAMFailureTransient, 0
+}
+
+// IAMEndpointMissing reports whether an upstream IAM response means "this route
+// is not deployed on the upstream build" rather than "the addressed object does
+// not exist" (#2706).
+//
+// Only the response *envelope* is inspected — never the message text:
+//   - a status other than 404 is outside this predicate (405/other contract
+//     mismatches are out of scope);
+//   - a JSON body carrying a non-empty `error` field is a business error
+//     (beaconiam answers every business 404 with `{"error":"<reason>"}`);
+//   - everything else (empty body, plain-text `404 page not found`, HTML,
+//     `null`, `{"message":"Not Found"}`, `{"error":""}`) is the transport-level
+//     shape produced by a missing route.
+//
+// The predicate deliberately errs towards "endpoint missing" for unparsable
+// bodies: failing as a persistent configuration problem is safe (not retryable,
+// operator action), while pretending "the object does not exist" is misleading.
+func IAMEndpointMissing(status int, body []byte) bool {
+	if status != http.StatusNotFound {
+		return false
+	}
+	var payload struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(body, &payload); err == nil && payload.Error != "" {
+		return false
+	}
+	return true
 }
 
 // classifyIAMUpstreamStatus is the single status→kind predicate.

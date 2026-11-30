@@ -613,6 +613,10 @@ func renameMerchantOrgName(c *gin.Context, db *gorm.DB, merchant *models.Merchan
 	}
 	if iamErr != nil {
 		log.Printf("[MerchantRename] IAM rename failed org=%s: %v", merchant.OrgID, iamErr)
+		// #2707：端点缺失（上游未部署该路由）→ 500/50015（调用方按 code 映射 HTTP 状态）。
+		if _, code, message, ok := iamEndpointMissingFailure(iamErr); ok {
+			return &gin.H{"code": code, "message": message}
+		}
 		switch {
 		case errors.Is(iamErr, services.ErrIAMForbidden):
 			return &gin.H{"code": 40301, "message": "IAM 拒绝修改商户组织名（权限不足）"}

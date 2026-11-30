@@ -1,0 +1,12 @@
+# build=1.0.455d20b3b # commit=455d20b3b528fa5f7f3924255ee3731c51f76ea1 # dirty=false
+# generated_at=2026-11-30T08:06:25Z HEAD=441a469b8a42dd40d0144f90b62fbdbf8ef03469
+UI_LIST_TOOLBAR_NO_PRICE=1
+UI_STOCK_PRICE_GATE_ROLE=1
+UI_NAMESPACE_ADMIN_NOTE=1
+CASES_LIST_TOOLBAR_NO_PRICE=1
+CASES_PRICE_ROW_UPDATED=1
+STALE_SERVER_ONLY_NOTE=0
+--- ui list toolbar line ---
+> **#2212 撤销 #2043/#2101 的错误菜单合并**，恢复两个独立页：「**乐器列表**」`/instruments/list`（渲染 `List.jsx`，乐器档案新增/编辑/导入/导出/排序；**不含任何价格操作**，批量定价只在库存监控，见 #2710 D1）与「**库存监控**」`/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**，Dashboard 链接不得破坏；工具栏含 导出/批量导入/批量设价/批量删除 + **筛选（识别码/分类/状态/清空筛选，#2577）**，除批量设价按业务角色外均按 cusPerm 门控）。
+--- cases list toolbar line ---
+- 「乐器列表」工具栏：新增乐器（instrument:create → `/instruments/list/add`）/ 编辑 / 删除 / 导入 / 导出 / 排序（**无批量设价/批量改价**——价格操作只在库存监控，见 #2710）

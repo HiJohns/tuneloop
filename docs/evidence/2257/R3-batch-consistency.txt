@@ -1,0 +1,8 @@
+# build=1.0.76c7d1a # commit=76c7d1a81acaf535130f27c02b71dee49caeee96 # dirty=false
+# tree=76c7d1a81acaf535130f27c02b71dee49caeee96
+ADJ_ROWS=41
+BATCH_MATCH=41
+BATCH_MISMATCH=0
+OWNER_DECISION_ROWS=4
+R3_OK=1
+EXIT=0

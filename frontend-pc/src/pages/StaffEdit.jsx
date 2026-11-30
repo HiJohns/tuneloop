@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { Card, Button, Form, Input, Select, AutoComplete, Alert, Space, message } from 'antd'
 import { staffApi, sitesApi } from '../services/api'
-import { resolveStaffFormMode, staffFormRules, isDualIdentity, resolveInitialRole } from '../utils/staffForm'
+import { resolveStaffFormMode, staffFormRules, isDualIdentity, resolveInitialRole, describeRoleSet } from '../utils/staffForm'
 import { userFacingErrorMessage } from '../services/apiError';
 
 function convertSitesToOptions(sites, parentPath = '') {
@@ -198,7 +198,11 @@ export default function StaffEdit() {
             </Form.Item>
           )}
 
-          <Form.Item name="role" label="角色" extra="仅支持：管理员 / 成员 / 商户直属员工 / 维修师傅">
+          <Form.Item
+            name="role"
+            label="角色"
+            extra={`当前角色集合：${describeRoleSet(editingUser || {})}（仅支持：管理员 / 成员 / 商户直属员工 / 维修师傅）`}
+          >
             <Select allowClear>
               <Select.Option value="site_admin">管理员</Select.Option>
               <Select.Option value="site_member">成员</Select.Option>

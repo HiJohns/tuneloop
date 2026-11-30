@@ -7,12 +7,14 @@ import FormConflictAlert from '../components/FormConflictAlert'
 import { isBusinessCorrectableConflict } from '../utils/formConflict'
 import PasswordSettingFields from '../components/PasswordSettingFields'
 import InitialPasswordModal from '../components/InitialPasswordModal'
+import CreateTechnicianModal from '../components/CreateTechnicianModal'
 import { resolveCreateFeedback } from '../utils/createFeedback'
 import { resetPasswordSummary } from '../utils/resetPasswordSummary'
 import { buildPersonnelQuery, attributionMissingBadge } from '../utils/personnelQuery'
 import { isMerchantAdminRole, readCachedBusinessRole } from '../utils/businessRole'
 import { isCreateIntent } from '../utils/staffCreateIntent'
 import { checkPermission, isSystemLevelRole, SysPermBits } from '../config/menuPermissions'
+import { usePermission } from '../hooks/usePermission'
 import 'react-quill/dist/quill.snow.css'
 import { staffApi, sitesApi, personnelApi, invitesApi } from '../services/api'
 import { resolveErrorMessage } from '../services/errorMessages'
@@ -44,6 +46,8 @@ export default function StaffManagement() {
   const [initialPasswords, setInitialPasswords] = useState([])
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const [lockedSiteId, setLockedSiteId] = useState(null)
+  // #2679：创建维修师对话框（与 /staff/direct 复用同一共享件 CreateTechnicianModal）。
+  const [techOpen, setTechOpen] = useState(false)
 
   const [userRole, setUserRole] = useState('')
   const [isMerchantAdmin, setIsMerchantAdmin] = useState(false)
@@ -655,6 +659,14 @@ export default function StaffManagement() {
     }
   })()
 
+  // #2679 R1：「创建维修师」入口 = (merchant_admin | system_admin) 且具备 instrument:update。
+  // 与 /staff 路由的权限口径对齐：system_admin 走平台级旁路（isSystemLevelRole，
+  // 同 ProtectedRoute），其余角色必须真的持有 instrument:update 权限位。
+  const { hasCusPerm } = usePermission()
+  const techRoleAllowed = isMerchantAdmin || businessRole === 'system_admin'
+  const techPermAllowed = isSystemLevelRole({ businessRole }) || hasCusPerm('instrument:update')
+  const canCreateTechnician = techRoleAllowed && techPermAllowed
+
   const columns = isSiteLevel
     ? allColumns.filter(col => col.key !== 'site_name')
     : allColumns
@@ -705,6 +717,12 @@ export default function StaffManagement() {
             >
               创建员工
             </Button>
+            {/* #2679：维修师创建入口（内联对话框；不再需要先跳「直属成员管理」） */}
+            {canCreateTechnician && (
+              <Button icon={<PlusOutlined />} onClick={() => setTechOpen(true)}>
+                创建维修师
+              </Button>
+            )}
           </Space>
         }
       >
@@ -920,6 +938,13 @@ export default function StaffManagement() {
         title="已创建 · 初始密码仅显示一次"
         passwords={initialPasswords}
         onClose={() => { setPasswordModalOpen(false); setInitialPasswords([]) }}
+      />
+
+      {/* #2679：创建维修师对话框（与「直属成员管理」同一实现） */}
+      <CreateTechnicianModal
+        open={techOpen}
+        onCancel={() => setTechOpen(false)}
+        onCreated={fetchStaffList}
       />
 
       {/* #2052：原「员工已存在」冲突选择对话框已移除 —— 改为发送邀请通知 */}

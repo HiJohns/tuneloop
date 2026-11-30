@@ -1,0 +1,217 @@
+package services_test
+
+// #2703 R2：`users.roles` 回填计划 + 生成 SQL 的幂等/可回滚语义。
+//
+// 4 个 seed（与 Accepted Plan 的 G0 fixture 逐条对应）：
+//
+//	U1 网点多角色（空镜像）      → needs update，desired = site_member,repair_technician
+//	U2 直属员工 + 维修师傅（空镜像）→ needs update，desired = merchant_staff,repair_technician
+//	U3 纯顾客（role=USER，无身份）→ skip_no_staff，保持 []
+//	U4 已一致（roles/role 与期望相同）→ noop，不重写
+//
+// 断言：apply 首次 2 行、二次 0 行（幂等）；down 首次 2 行、二次 0 行（可回滚且幂等）；
+// 纯顾客从未被写入；U4 未被触碰。
+//
+// Token lines 用 fmt.Printf 输出，供 scripts/verify-2703.sh grep（不依赖 -v 缩进）。
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"tuneloop-backend/handlers/testfixtures"
+	"tuneloop-backend/models"
+	"tuneloop-backend/services"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+)
+
+// flag2703Ext 把布尔转成 0/1 token 值（外部测试包本地 helper）。
+func flag2703Ext(cond bool) int {
+	if cond {
+		return 1
+	}
+	return 0
+}
+
+func TestUserRolesBackfill2703(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+
+	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
+	siteID := uuid.New().String()
+	require.NoError(t, db.Create(&models.Site{
+		ID: siteID, TenantID: tenantID, OrgID: uuid.New().String(), Name: "回填网点-2703", Type: "normal",
+	}).Error)
+
+	mkUser := func(role string, roles []string) string {
+		id := uuid.New().String()
+		require.NoError(t, db.Create(&models.User{
+			ID: id, IAMSub: "", TenantID: tenantID, OrgID: tenantID,
+			Username: "u-" + id[:8], Name: "回填样本-" + id[:8], Role: role, Roles: roles, Status: "active",
+		}).Error)
+		return id
+	}
+
+	// U1：网点多角色，镜像为空（生产主诉形态）。
+	u1 := mkUser("repair_technician", nil)
+	require.NoError(t, db.Create(&models.SiteMember{
+		ID: uuid.New().String(), TenantID: tenantID, SiteID: siteID, UserID: u1,
+		Role: "site_member", Roles: []string{"site_member", "repair_technician"}, Status: "active",
+	}).Error)
+
+	// U2：商户直属员工 + 维修师傅 profile，镜像为空。
+	u2 := mkUser("merchant_staff", nil)
+	require.NoError(t, db.Create(&models.MerchantMember{
+		ID: uuid.New().String(), TenantID: tenantID, MerchantID: tenantID, UserID: u2,
+		Role: "merchant_staff", Status: "active",
+	}).Error)
+	require.NoError(t, db.Create(&models.TechnicianProfile{
+		ID: uuid.New().String(), UserID: u2, TenantID: tenantID, Status: "active",
+	}).Error)
+
+	// U3：纯顾客（无 membership / 无 profile / role=USER）。
+	u3 := mkUser("USER", nil)
+
+	// U4：已一致（集合与主角色都已是期望值）→ 不得重写。
+	u4 := mkUser("site_member", []string{"site_member"})
+	require.NoError(t, db.Create(&models.SiteMember{
+		ID: uuid.New().String(), TenantID: tenantID, SiteID: siteID, UserID: u4,
+		Role: "site_member", Roles: []string{"site_member"}, Status: "active",
+	}).Error)
+
+	plan, err := services.PlanUserRolesBackfill(db)
+	require.NoError(t, err)
+
+	byID := make(map[string]services.BackfillPlanRow, len(plan.Rows))
+	for _, row := range plan.Rows {
+		byID[row.UserID] = row
+	}
+	require.Contains(t, byID, u1)
+	require.Contains(t, byID, u2)
+	require.Contains(t, byID, u3)
+	require.Contains(t, byID, u4)
+
+	u1Row := byID[u1]
+	u2Row := byID[u2]
+	u3Row := byID[u3]
+	u4Row := byID[u4]
+
+	require.Equal(t, []string{"site_member", "repair_technician"}, u1Row.Desired)
+	require.Equal(t, "repair_technician", u1Row.DesiredPrimary)
+	require.True(t, u1Row.NeedsUpdate)
+	require.False(t, u1Row.SkipNoStaff)
+
+	require.Equal(t, []string{"merchant_staff", "repair_technician"}, u2Row.Desired)
+	require.Equal(t, "repair_technician", u2Row.DesiredPrimary)
+	require.True(t, u2Row.NeedsUpdate)
+
+	require.True(t, u3Row.SkipNoStaff, "纯顾客不得进入回填范围")
+	require.False(t, u3Row.NeedsUpdate)
+	require.Empty(t, u3Row.Desired)
+
+	require.False(t, u4Row.NeedsUpdate, "已一致行不得被重写")
+	require.False(t, u4Row.SkipNoStaff)
+
+	// 计数守恒：needs + noop + skip == 总行数。
+	require.Equal(t, len(plan.Rows), plan.CountNeedsUpdate()+plan.CountNoop()+plan.CountSkipNoStaff())
+
+	sql, err := services.RenderUserRolesBackfillSQL(plan)
+	require.NoError(t, err)
+
+	hasDistinct := strings.Contains(sql.Up, "IS DISTINCT FROM")
+	// 排序断言：SQL 中出现的 id **按其出现位置**构成的序列必须等于其排序序列。
+	type posID struct {
+		pos int
+		id  string
+	}
+	var present []posID
+	for _, id := range []string{u1, u2, u3, u4} {
+		if pos := strings.Index(sql.Up, id); pos >= 0 {
+			present = append(present, posID{pos: pos, id: id})
+		}
+	}
+	// 按出现位置排序，得到 SQL 里的实际顺序。
+	for i := 1; i < len(present); i++ {
+		for j := i; j > 0 && present[j].pos < present[j-1].pos; j-- {
+			present[j], present[j-1] = present[j-1], present[j]
+		}
+	}
+	actualOrder := make([]string, 0, len(present))
+	for _, p := range present {
+		actualOrder = append(actualOrder, p.id)
+	}
+	sortedCopy := append([]string{}, actualOrder...)
+	for i := 1; i < len(sortedCopy); i++ {
+		for j := i; j > 0 && sortedCopy[j] < sortedCopy[j-1]; j-- {
+			sortedCopy[j], sortedCopy[j-1] = sortedCopy[j-1], sortedCopy[j]
+		}
+	}
+	upSorted := strings.Join(actualOrder, ",") == strings.Join(sortedCopy, ",")
+
+	// 纯顾客绝不出现在写语句里。
+	emptyDesiredWritten := 0
+	if strings.Contains(sql.Up, u3) || strings.Contains(sql.Down, u3) {
+		emptyDesiredWritten = 1
+	}
+
+	// apply：首次 2 行，二次 0 行（幂等）。
+	first := db.Exec(sql.Up)
+	require.NoError(t, first.Error)
+	second := db.Exec(sql.Up)
+	require.NoError(t, second.Error)
+
+	// 回滚：首次 2 行，二次 0 行。
+	rollback := db.Exec(sql.Down)
+	require.NoError(t, rollback.Error)
+	rollbackAgain := db.Exec(sql.Down)
+	require.NoError(t, rollbackAgain.Error)
+
+	// 回滚后 U1 恢复空镜像、主角色恢复旧值（before-image 正确）。
+	var u1After struct {
+		Role  string
+		Roles string
+	}
+	require.NoError(t, db.Raw("SELECT role, roles::text AS roles FROM users WHERE id = ?", u1).Scan(&u1After).Error)
+	require.Equal(t, "repair_technician", u1After.Role)
+	require.JSONEq(t, "[]", u1After.Roles)
+
+	// U4 全程未被触碰（noop 行不进 SQL）。
+	u4Untouched := 0
+	if !strings.Contains(sql.Up, u4) && !strings.Contains(sql.Down, u4) {
+		u4Untouched = 1
+	}
+
+	idempotent := 0
+	if second.RowsAffected == 0 && rollbackAgain.RowsAffected == 0 && first.RowsAffected == rollback.RowsAffected {
+		idempotent = 1
+	}
+
+	fmt.Printf("PLAN_ROWS=%d\n", len(plan.Rows))
+	fmt.Printf("PLAN_NEEDS_UPDATE=%d\n", plan.CountNeedsUpdate())
+	fmt.Printf("PLAN_SKIP_NO_STAFF=%d\n", plan.CountSkipNoStaff())
+	fmt.Printf("PLAN_NOOP=%d\n", plan.CountNoop())
+	fmt.Printf("U1_DESIRED=%s\n", strings.Join(u1Row.Desired, ","))
+	fmt.Printf("U2_DESIRED=%s\n", strings.Join(u2Row.Desired, ","))
+	fmt.Printf("U1_PRIMARY=%s\n", u1Row.DesiredPrimary)
+	fmt.Printf("U2_PRIMARY=%s\n", u2Row.DesiredPrimary)
+	fmt.Printf("SQL_HAS_DISTINCT_WHERE=%d\n", flag2703Ext(hasDistinct))
+	fmt.Printf("SQL_UP_SORTED=%d\n", flag2703Ext(upSorted))
+	fmt.Printf("APPLY_FIRST_ROWS=%d\n", first.RowsAffected)
+	fmt.Printf("APPLY_SECOND_ROWS=%d\n", second.RowsAffected)
+	fmt.Printf("IDEMPOTENT=%d\n", idempotent)
+	fmt.Printf("ROLLBACK_ROWS=%d\n", rollback.RowsAffected)
+	fmt.Printf("ROLLBACK_IDEMPOTENT=%d\n", flag2703Ext(rollbackAgain.RowsAffected == 0))
+	fmt.Printf("U4_UNTOUCHED=%d\n", u4Untouched)
+	fmt.Printf("NEG_EMPTY_DESIRED_WRITTEN=%d\n", emptyDesiredWritten)
+
+	require.Equal(t, int64(2), first.RowsAffected)
+	require.Equal(t, int64(0), second.RowsAffected)
+	require.Equal(t, int64(2), rollback.RowsAffected)
+	require.Equal(t, int64(0), rollbackAgain.RowsAffected)
+	require.True(t, hasDistinct, "SQL 必须带 IS DISTINCT FROM 才能幂等")
+	require.True(t, upSorted, "SQL 必须按 user_id 排序（渲染确定性）")
+	require.Equal(t, 1, u4Untouched, "已一致行不得进入 SQL")
+	require.Equal(t, 0, emptyDesiredWritten, "纯顾客（desired 为空）绝不能被写入")
+}

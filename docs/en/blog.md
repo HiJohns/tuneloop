@@ -493,3 +493,14 @@
 - 2026-11-29: Batch processing completed, including tasks: Resolved Issues: (none)｜REJECTED: #2679（创建成功后对话框不关闭、ui.md 两入口门控口述与实现不符）
 - 2026-11-29: Batch processing completed, including tasks: Resolved Issues: #2459
 - 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2700 (3 bare catch passthroughs routed through userFacingErrorMessage; awaiting audit; fix/evidence on origin/issue-2700, not yet integrated into develop)
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2702
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2708
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2706
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2679
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2707
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2711
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2720
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2703
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2710
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2257 (P5 Epic acceptance report + residual registry + deterministic gate). Parent #2245 auto-closed.
+- 2026-11-30: Batch processing completed, including tasks: Resolved Issues: #2729

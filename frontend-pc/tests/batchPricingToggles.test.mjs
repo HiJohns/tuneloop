@@ -14,10 +14,10 @@ import {
   emptyBatchPricingValues,
 } from '../src/utils/batchPricing.js'
 
-test('field list is exactly the three backend fields', () => {
+test('field list is exactly the four backend fields', () => {
   assert.deepEqual(
     BATCH_PRICE_FIELDS.map((field) => field.key),
-    ['base_daily_rate', 'overdue_daily_fee', 'deposit'],
+    ['base_daily_rate', 'overdue_daily_fee', 'deposit', 'deposit_reduced'],
   )
 })
 

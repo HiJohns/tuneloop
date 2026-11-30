@@ -514,3 +514,14 @@
 - 2026-11-29: 批量处理完成，包含任务: Resolved Issues: (none)｜REJECTED: #2679（创建成功后对话框不关闭、ui.md 两入口门控口述与实现不符）
 - 2026-11-29: 批量处理完成，包含任务: Resolved Issues: #2459
 - 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2700（3 处 catch 裸透传收口 userFacingErrorMessage；审计待办；fix/evidence 在 origin/issue-2700，代码待集成至 develop）
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2702
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2708
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2706
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2679
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2707
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2711
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2720
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2703
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2710
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2257 (P5 Epic acceptance report + residual registry + deterministic gate). Parent #2245 auto-closed.
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2729

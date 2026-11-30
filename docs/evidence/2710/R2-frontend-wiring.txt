@@ -1,0 +1,78 @@
+# build=1.0.455d20b3b # commit=455d20b3b528fa5f7f3924255ee3731c51f76ea1 # dirty=false
+# generated_at=2026-11-30T08:06:24Z HEAD=441a469b8a42dd40d0144f90b62fbdbf8ef03469
+LIST_BATCH_PRICE_UI=0
+LIST_PRICE_IMPORT=0
+LIST_TOOLBAR_UPDATE_GATE=1
+LIST_TOOLBAR_DELETE_GATE=1
+LIST_TOOLBAR_UP=1
+LIST_TOOLBAR_DOWN=1
+LIST_TOOLBAR_DEL=1
+STOCK_USES_ROLE_PREDICATE=1
+STOCK_GUARD_LINE=492
+STOCK_BUTTON_LINE=493
+STOCK_PERM_GATES_BETWEEN=0
+STOCK_PRICE_BLOCK_UNGUARDED_BY_PERM=1
+UTIL_HAS_PREDICATE=1
+PC_BUILD_EXIT=0
+LINT_EXIT=0
+LINT_NO_UNDEF=0
+--- toolbar block ---
+      {/* Batch Operations Toolbar
+          #2710：价格不在本页操作（批量定价只在「库存监控」/site/stock，D1）；
+          上下架与后端 `RequireCusPerm("instrument:update")` 对齐，删除对齐
+          `RequireCusPerm("instrument:delete")`——不再出现「可见但必 403」的按钮。 */}
+      {selectedRowKeys.length > 0 && (
+        <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded flex justify-between items-center">
+          <div className="flex items-center">
+            <span className="mr-4">已选择 <span className="font-bold">{selectedRowKeys.length}</span> 项</span>
+            <Space>
+              <PermissionGate code="instrument:update">
+                <Space>
+                  <Button
+                    size="small"
+                    icon={<ArrowUpOutlined />}
+                    onClick={() => batchChangeStatus('available')}
+                  >
+                    批量上架
+                  </Button>
+                  <Button
+                    size="small"
+                    icon={<ArrowDownOutlined />}
+                    onClick={() => batchChangeStatus('archived')}
+                  >
+                    批量下架
+                  </Button>
+                </Space>
+              </PermissionGate>
+              <PermissionGate code="instrument:delete">
+                <Button
+                  size="small"
+                  danger
+                  onClick={batchDelete}
+                >
+                  批量删除
+                </Button>
+              </PermissionGate>
+            </Space>
+          </div>
+          <Button size="small" onClick={() => setSelectedRowKeys([])}>取消选择</Button>
+--- stock price gate ---
+        {canBatchPriceRole(businessRole) && view === 'stock' && selectedRowKeys.length > 0 && (
+          <Button onClick={() => { setPriceConflict(''); priceForm.resetFields(); setPriceModalVisible(true) }}>批量设价（{selectedRowKeys.length}）</Button>
+--- build tail ---
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1m 7s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796025886222 hold_ms=69932
+--- eslint tail ---
+   52:5   warning  'fetchCategories' was used before it was defined                                                                                                                     no-use-before-define
+   61:5   warning  'fetchInstruments' was used before it was defined                                                                                                                    no-use-before-define
+   62:6   warning  React Hook useEffect has missing dependencies: 'fetchInstruments', 'pagination.page', and 'pagination.pageSize'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+   71:5   warning  'fetchInstruments' was used before it was defined                                                                                                                    no-use-before-define
+   72:6   warning  React Hook useEffect has missing dependencies: 'fetchInstruments' and 'pagination.pageSize'. Either include them or remove the dependency array                      react-hooks/exhaustive-deps
+  284:32  warning  'deleteInstrument' was used before it was defined                                                                                                                    no-use-before-define
+
+✖ 10 problems (0 errors, 10 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796025982870 hold_ms=7994

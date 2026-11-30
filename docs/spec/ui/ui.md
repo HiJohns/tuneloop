@@ -1607,7 +1607,9 @@ API 来源：
 
 ### 2.20.1 PC 乐器管理（乐器列表 + 库存监控，两独立页）
 
-> **#2212 撤销 #2043/#2101 的错误菜单合并**，恢复两个独立页：「**乐器列表**」`/instruments/list`（渲染 `List.jsx`，乐器档案新增/编辑/导入/导出/设价/排序）与「**库存监控**」`/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**，Dashboard 链接不得破坏；工具栏含 导出/批量导入/批量设价/批量删除 + **筛选（识别码/分类/状态/清空筛选，#2577）**，按 cusPerm 门控）。
+> **#2212 撤销 #2043/#2101 的错误菜单合并**，恢复两个独立页：「**乐器列表**」`/instruments/list`（渲染 `List.jsx`，乐器档案新增/编辑/导入/导出/排序；**不含任何价格操作**，批量定价只在库存监控，见 #2710 D1）与「**库存监控**」`/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**，Dashboard 链接不得破坏；工具栏含 导出/批量导入/批量设价/批量删除 + **筛选（识别码/分类/状态/清空筛选，#2577）**，除批量设价按业务角色外均按 cusPerm 门控）。
+
+> **#2710 批量定价入口收敛与角色门控**：① 同一能力不设两个入口——`/instruments/list` **不出现**批量改价（按钮/弹窗/`pricingApi` 一并移除），批量定价只在 `/site/stock`；② 库存监控「批量设价」由 cusPerm（`instrument:update`）改为**业务角色白名单**：`merchant_admin` / `site_admin` 可见，其余（员工 `site_member`、维修师傅、顾客、平台员工、`system_admin`）**隐藏**——与后端 `RequireRole("ADMIN","OWNER","site_admin")` 对偶，前端判据唯一出口 `canBatchPriceRole()`（`frontend-pc/src/utils/businessRole.js`），页面禁止自写角色比较。③ `namespace_admin`（`system_admin`）**不参与**租户内定价：该角色不在后端 `RequireRole` 名单内（必 403），且其 JWT 无租户作用域（`table.tenant_id` 过滤命中 0 条），放行按钮只会制造死路，故一并隐藏；如需平台代操作须另立 Issue 设计语义。④ 乐器列表工具条剩余的批量上架/下架对齐 `instrument:update`、批量删除对齐 `instrument:delete`（与后端 cusPerm 逐条同源），不再渲染「可见但必 403」的按钮。
 
 - **列表列（#2537 两页列口径区分）**：
   - **乐器列表** `/instruments/list`（`List.jsx`）：图片 / 识别码 / 分类 / 乐器分级 / 加入时间 / 网点 / 状态 / 操作（**无**标准日租金、**无**押金列；价格口径归库存监控页）
@@ -1622,7 +1624,14 @@ API 来源：
   - 取源/换算/兜底统一走 `frontend-pc/src/utils/instrumentDisplay.js`（`instrumentImageSrc` / `formatDailyRate` / `formatOverdueDailyFee` / `formatDepositFull` / `formatDepositReduced`）
 - **图片列取源（#2528）**：`thumbnail` → `poster` → `images[0]`（兼容 JSON 字符串）→ **内置 data-URI 占位**；`onError` 回落同一占位。禁止引用未入库静态资源（旧 `/images/default-instrument.jpg` 即为 404 → 二次空图），也禁止新增二进制占位文件
 - **操作门控**：按 cusPerm **不渲染**无权限按钮
-  - `update`：编辑 / 丢失 / 恢复；`delete`：删除 / 批量删除；`RequireRole`：批量设价
+  - `update`：编辑 / 丢失 / 恢复 / 批量上架 / 批量下架；`delete`：删除 / 批量删除；**批量设价：业务角色 `merchant_admin` / `site_admin` 可见，其余隐藏（后端 `RequireRole` 兜底，#2710）**
+- **批量设价弹窗（#2711：四项 + 依赖态）**：
+  - 字段顺序固定：日租金 / 逾期日租金 / 押金（全额）/ **差额押金**；每项一个「改 / 不改」开关 + 金额输入
+  - **缩进从属**：差额押金行缩进一级（`paddingLeft: 24px`；值来自 `BATCH_PRICE_FIELDS[].indent`，其余三项为 0，不重排既有三行）
+  - **前置依赖**：必须先把「押金（全额）」开关置为「改」，差额押金行才可编辑；未开时该行 **disabled**；关闭全额押金开关时自动把差额押金复位为「不改」（避免「子项已勾选但开关已禁用」的死态）
+  - **可留空**：全额押金已开而差额押金开关保持「不改」= 不设差额档（请求体不带 `deposit_reduced*`，库内旧值不变）
+  - **校验文案**（与后端 `400 / 40002` 前缀逐字一致）：`差额押金需先开启押金（全额）` / `差额押金不能为负数` / `差额押金不能大于全额押金`；金额 `0` 合法（显式零差额）
+  - **单一渲染 owner**：`frontend-pc/src/components/BatchPricingFields.jsx`（仅库存监控「批量设价」使用；#2710 D1 已移除乐器列表的批量改价入口，禁止在乐器列表重新引入价格操作，也不要各页复制渲染或自维护字段列表）
 - **状态范围按角色（服务端）**：员工默认 可用/在租/维护；管理员增量 下架/已出售/丢失——实现为服务端 `exclude_status=lost,archived,sold`（非管理员），客户端不再过滤
 - **筛选（#2577）**：工具栏（仅「库存」视图渲染，权限门控与既有按钮一致）新增 **识别码搜索 / 分类筛选 / 状态筛选 / 清空筛选**
   - **URL 即筛选唯一来源**：读取 `?status=`（兼容读 `?stock_status=`）→ 状态；`?sn=` → 识别码；`?category_id=` → 分类；写回**只用 `status`**（`stock_status` 仅为兼容读别名）。Dashboard 深链 `?status=rented` / `?status=available` 仍生效，控件回显
@@ -2660,19 +2669,26 @@ const handleSyncUsersFromIAM = async () => {
 
 **位置**: 人员管理页 →「创建用户」（原 Modal 内「搜索用户/创建用户」双 Tab 已移除——搜索 Tab 为死 Tab，state 从未写入）
 
-- **表单首项 = 用户类型**（Radio）：网点员工 / 维修师傅 / 商户直属员工
-- 条件字段：
-  - 网点员工：归属网点（必填）+ 角色
-  - 维修师傅：职位 + **简介（react-quill 富文本）** + **个人照片**（创建成功后经 `POST /technician-profiles/:id/photo` 媒体管线上传；失败提示可在「维修师档案」页补传）
-  - 商户直属员工：职位
+- **表单范围（#2390 起）**：人员管理页的「创建员工」表单只创建**商户直属员工**（条件字段 = 职位）；网点员工改由「网点管理 → 成员」邀请/添加，维修师改由下方独立的「创建维修师」入口创建——表单首项**不再**是「用户类型」Radio
 - **唯一性冲突**：提交前 `GET /users/check`；命中既有账户 → **自动发送「加入邀请通知」（#2052）**并由被邀请人自助接受/拒绝（不硬报冲突、不代挂）
 - **用户名语义（#2290）**：用户名 = 登录账号（可选，平台内唯一；留空自动使用邮箱）。姓名可重名，不参与唯一性；表单「用户名」不得用于填姓名
 - **IAM 冲突提示（#2290）**：创建时若 IAM 返回字段冲突，提示必须指明具体字段与值，并给可操作建议（更换用户名 / 留空用邮箱 / 更换手机号或邮箱 / 让本人登录后自助加入）；不得只显示「服务器开小差」或三字段合一文案
 - **#2073：照片 + 富文本简介对「所有类型」开放**（原先仅维修师傅）：照片=**头像**（创建后经 `POST /api/admin/users/:id/avatar` 上传，256²WebP）；简介富文本落 `users.bio`（师傅另双写 `technician_profiles.bio`）；`technician_profiles.photo`（师傅列表/档案展示）仍由「维修师档案」页管理
 - **#2070 细化**：
   - 照片统一用**共享控件 `components/PhotoUploader.jsx`**（抽自「维修师档案」页）：**选择即预览**（本地 objectURL）、**编辑场景回显现有图**；禁止再用裸 `input[type=file]`（「维修师档案」页亦已改用该组件）
-  - **维修师傅类型无「职位」字段**（师傅职位即「维修师傅」；后端 `assemblePersonnel` 在 position 为空时自动回退）
+  - **维修师不设「职位」枚举**：人员列表/档案中维修师统一显示「维修师傅」，后端 `assemblePersonnel` 在 position 为空时按角色回退（`backend/handlers/personnel.go`）；「创建维修师」对话框的「职位/专长」是自由文本专长说明（如「钢琴维修」），不是员工职位枚举
   - 富文本简介高度：全局 CSS `.ql-editor { min-height: 140px }`（创建师徒表单与「维修师档案」页同根修复）
+
+**创建维修师（#2679）**
+
+- **入口（两处，门控不同，以实现为准）**:
+  - 人员管理页（`/staff`）卡片操作区新增「创建维修师」按钮：门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update)`——`system_admin` 走平台级旁路（与 `ProtectedRoute` 同口径），其余角色必须真的持有 `instrument:update` 权限位
+  - 直属成员管理页（`/staff/direct`）保留原「创建维修师」入口：门控仍为仅 `merchant_admin`（判定 `business_role === 'merchant_admin'`），该页**不校验** `instrument:update`，`system_admin` 在此页不显示该按钮；原内联实现 `handleCreateTech` 已删除，按钮改挂同一共享对话框，行为不变
+- **成功后关闭**: 提交成功后创建对话框自动关闭并刷新列表（保留 `/staff/direct` 基线成功即关闭的行为）；自动生成密码时随即弹出一次性「初始密码仅显示一次」（`InitialPasswordModal`），不会与创建表单两层 Modal 叠加
+- **控件**: 共享对话框 `frontend-pc/src/components/CreateTechnicianModal.jsx` 是**唯一实现**，`/staff` 与 `/staff/direct` 均 import 并挂载同一组件（禁止第二套创建逻辑）
+- **端点**: 提交只调 `staffApi.createUser` → `POST /users`（`user_type=repair_technician`）；服务端在同一次调用内创建 `users` + `technician_profiles` 各一行并返回 `technician_profile_id`，管理员**不需要**再去「技师档案」页绑定 `user_id`
+- **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」），**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
+- **已知限制（#2247）**: 平台管理员（`system_admin`）可见该入口，但服务端归属规则返回 `40310`「平台管理员仅可创建商户管理员」，前端原样透出该错误（不静默、不伪造成功）；若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
 
 #### 账户管理（#2064）
 
@@ -2699,6 +2715,7 @@ const handleSyncUsersFromIAM = async () => {
 **#2462 角色列与编辑页预填口径**：
 - 角色列对直属员工（无 `site_members` 行 / 无 `site_name`）显示 `商户直属员工`（`merchant_staff`），不再显示「成员」；
 - 员工编辑页（`StaffEdit.jsx`）角色初值做域判定：该用户**无网点归属**（无 `site_id`）且历史 `role` 为网点角色（`site_member`/`site_admin`）时回填 `商户直属员工`；正常网点员工保持原值。该修正只影响表单初始值，不回写后端、不改列表返回。
+- 编辑页角色项同时展示**全部角色集合**（`describeRoleSet`，来源后端 `roles[]` 多值集合，中文名以 ` · ` 连接、空集合显示 `—`；主角色仍由单值 `Select` 编辑，多选编辑归 `#2580`）。
 
 #### 网点管理员角色分配
 

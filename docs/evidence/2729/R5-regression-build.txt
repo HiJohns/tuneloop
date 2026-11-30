@@ -1,0 +1,34 @@
+# build=1.0.a7b71331f # commit=a7b71331fcf0786947c433118f3d9034cec40d28 # dirty=false
+# generated_at=2026-11-30T19:53:04Z HEAD=a7b71331fcf0786947c433118f3d9034cec40d28
+CHAIN_2581_EXIT=0
+TECH_2247_EXIT=0
+CREATE_2679_EXIT=0
+IAM_CONFLICT_2290_EXIT=0
+BUILD_EXIT=0
+ESLINT_EXIT=0
+ESLINT_ERRORS=0
+GO_BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+GOFMT_DIFF=0
+# skipped 0
+# todo 0
+# duration_ms 147.575075
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3148987 wait_ms=32079
+ok  	tuneloop-backend/handlers	4.886s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796067215233 hold_ms=17975
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3154013 wait_ms=44721
+ok  	tuneloop-backend/handlers	1.200s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796067268529 hold_ms=5983
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3159782 wait_ms=318653
+ok  	tuneloop-backend/handlers	2.799s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796067596986 hold_ms=8576
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 37.99s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796068232172 hold_ms=39525
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-3239662 at_ms=1796068307216 wait_ms=67981
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3239662 wait_ms=67981
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796068327120 hold_ms=19904
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3246955 wait_ms=48882
+ok  	tuneloop-backend/handlers	0.445s [no tests to run]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796068383313 hold_ms=5980
+R5_OK=1

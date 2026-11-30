@@ -1,0 +1,16 @@
+# build=1.0.5103df7 # commit=5103df773cbc76962dcce639a2831778894b605f # dirty=false
+SCANNED_FILES=140
+CALL_SITES:
+backend/handlers/merchant.go
+backend/handlers/site.go
+backend/handlers/transit_site_admin.go
+HELPER_USES:
+backend/handlers/iam_failure.go:58:func iamEndpointMissingFailure(err error) (status, code int, message string, ok bool) {
+backend/handlers/merchant.go:617:		if _, code, message, ok := iamEndpointMissingFailure(iamErr); ok {
+backend/handlers/site.go:730:			if status, code, message, ok := iamEndpointMissingFailure(iamErr); ok {
+backend/handlers/transit_site_admin.go:280:				if status, code, message, ok := iamEndpointMissingFailure(iamErr); ok {
+RENAME_CALL_SITES=3
+HELPER_DEFINITIONS=1
+HELPER_USES=3
+RAW_ENDPOINT_CHECK=0
+R3_OK=1

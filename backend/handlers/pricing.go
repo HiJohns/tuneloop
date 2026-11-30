@@ -214,11 +214,25 @@ func mergePricingFields(raw string, fields map[string]interface{}) string {
 // maxBatchPricingItems bounds one batch-pricing request (#2519).
 const maxBatchPricingItems = 500
 
+// batchPricingReducedMessages2711 为差额押金的请求级 400 文案（#2711 D5）。
+//
+// 前端 `frontend-pc/src/utils/batchPricing.js` 的三条提示必须与本组文案的**中文前缀
+// 逐字一致**（`scripts/verify-2711.sh r2` 的 MSG_ALIGNED 断言），避免前后端口径分裂。
+const (
+	batchPricingMsgReducedRequiresAmount = "差额押金必须填写金额（deposit_reduced）"
+	batchPricingMsgReducedNegative       = "差额押金不能为负数（deposit_reduced）"
+	batchPricingMsgReducedExceedsDeposit = "差额押金不能大于全额押金（deposit_reduced > deposit）"
+)
+
 // PUT /api/instruments/batch-pricing - Batch set instrument pricing fields
 //
 // #2519 Rev.5：入参为「三个显式字段 + 逐项开关」——base_daily_rate / overdue_daily_fee /
 // deposit，单位元；每项至少一个字段，否则该条进 failed[]（reason=no_fields）。旧的
 // `overrides` 入参已废弃（D11）：不再消费，只传 overrides 的条目即 no_fields。
+//
+// #2711：新增 deposit_reduced_enabled / deposit_reduced（元）。语义与单条 PUT 刻意不同
+// （D2）：显式 `false` 是「不改」（单条是「清空」）；缺省同样不改。上界基准解析顺序见
+// D3（请求内 deposit → 库内 instruments.deposit → 库内 NULL 判 deposit_not_configured）。
 //
 // 显式设置优先（D8）：写入权威位置（base_daily_rate / deposit 列 + pricing JSONB 元值）
 // 的同时删除 pricing_overrides 的同名键，避免遗留 override 屏蔽设置值。单条失败必须
@@ -229,10 +243,12 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 
 	var req struct {
 		Items []struct {
-			ID              string   `json:"id" binding:"required"`
-			BaseDailyRate   *float64 `json:"base_daily_rate"`
-			OverdueDailyFee *float64 `json:"overdue_daily_fee"`
-			Deposit         *float64 `json:"deposit"`
+			ID                    string   `json:"id" binding:"required"`
+			BaseDailyRate         *float64 `json:"base_daily_rate"`
+			OverdueDailyFee       *float64 `json:"overdue_daily_fee"`
+			Deposit               *float64 `json:"deposit"`
+			DepositReducedEnabled *bool    `json:"deposit_reduced_enabled"`
+			DepositReduced        *float64 `json:"deposit_reduced"`
 		} `json:"items" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -248,6 +264,42 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 			"message": fmt.Sprintf("items must contain 1-%d entries", maxBatchPricingItems),
 		})
 		return
+	}
+
+	// 请求级校验（#2711 D11）：全部在写入循环之前完成并以 return 结束，因此越界请求
+	// 对整批零副作用。顺序固定：`true` 缺金额 → 负值 → 越过请求内 `deposit`。
+	rejectBatch := func(message string) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": message})
+	}
+	for _, item := range req.Items {
+		if item.DepositReducedEnabled == nil || !*item.DepositReducedEnabled {
+			continue
+		}
+		if item.DepositReduced == nil {
+			rejectBatch(batchPricingMsgReducedRequiresAmount)
+			return
+		}
+	}
+	for _, item := range req.Items {
+		if item.DepositReducedEnabled != nil && !*item.DepositReducedEnabled {
+			continue // 显式 `false` 短路：不校验、不写入（D11）
+		}
+		if item.DepositReduced != nil && *item.DepositReduced < 0 {
+			rejectBatch(batchPricingMsgReducedNegative)
+			return
+		}
+	}
+	for _, item := range req.Items {
+		if item.DepositReducedEnabled != nil && !*item.DepositReducedEnabled {
+			continue
+		}
+		if item.DepositReduced == nil || item.Deposit == nil {
+			continue
+		}
+		if models.FromYuan(*item.DepositReduced) > models.FromYuan(*item.Deposit) {
+			rejectBatch(batchPricingMsgReducedExceedsDeposit)
+			return
+		}
 	}
 
 	db := database.GetDB().WithContext(ctx)
@@ -298,7 +350,27 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 				overrideKeys = append(overrideKeys, "deposit")
 			}
 		}
-		if reason == "" && len(pricingFields) == 0 {
+		// #2711：差额押金。显式 `false` 短路为「不改」（D2/D11），且不参与任何校验。
+		if reason == "" && item.DepositReducedEnabled != nil && !*item.DepositReducedEnabled {
+			// no-op：批量语义下 `false` 不写 nil（与单条 PUT 的 false=清空刻意不同）。
+		} else if reason == "" && item.DepositReduced != nil {
+			// D3 上界基准：请求内 deposit（已在请求级校验）→ 库内 instruments.deposit → NULL。
+			base := instrument.Deposit
+			if item.Deposit != nil {
+				base = models.ToCentsPtr(item.Deposit)
+			}
+			switch {
+			case base == nil:
+				// 无法证明上界：禁止把 NULL 当 0（0 会把任何正差额判成越界）。
+				reason = "deposit_not_configured"
+			case models.FromYuan(*item.DepositReduced) > *base:
+				reason = "invalid_deposit_reduced"
+			default:
+				updates["deposit_reduced"] = models.ToCentsPtr(item.DepositReduced)
+			}
+		}
+		// 差额押金只有列字段（无 JSONB 镜像、无 override），故守卫必须同时看两个集合（#2711 B1）。
+		if reason == "" && len(updates) == 0 && len(pricingFields) == 0 {
 			reason = "no_fields"
 		}
 		if reason != "" {
@@ -306,13 +378,18 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 			continue
 		}
 
-		updates["pricing"] = mergePricingFields(instrument.Pricing, pricingFields)
-		// 键名来自本函数的常量集合，不含调用方输入 → 直接内联为 text[] 字面量。
-		quoted := make([]string, 0, len(overrideKeys))
-		for _, key := range overrideKeys {
-			quoted = append(quoted, "'"+key+"'")
+		// #2711 B3：reduced-only 的条目不再产生空 pricing 重写与 `- ARRAY[]::text[]`。
+		if len(pricingFields) > 0 {
+			updates["pricing"] = mergePricingFields(instrument.Pricing, pricingFields)
 		}
-		updates["pricing_overrides"] = gorm.Expr("COALESCE(pricing_overrides, '{}'::jsonb) - ARRAY[" + strings.Join(quoted, ",") + "]::text[]")
+		if len(overrideKeys) > 0 {
+			// 键名来自本函数的常量集合，不含调用方输入 → 直接内联为 text[] 字面量。
+			quoted := make([]string, 0, len(overrideKeys))
+			for _, key := range overrideKeys {
+				quoted = append(quoted, "'"+key+"'")
+			}
+			updates["pricing_overrides"] = gorm.Expr("COALESCE(pricing_overrides, '{}'::jsonb) - ARRAY[" + strings.Join(quoted, ",") + "]::text[]")
+		}
 
 		result := db.Model(&models.Instrument{}).
 			Where("id = ? AND tenant_id = ?", item.ID, tenantID).

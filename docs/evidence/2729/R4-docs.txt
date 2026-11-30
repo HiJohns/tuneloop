@@ -1,0 +1,9 @@
+# build=1.0.a7b71331f # commit=a7b71331fcf0786947c433118f3d9034cec40d28 # dirty=false
+# generated_at=2026-11-30T19:44:05Z HEAD=a7b71331fcf0786947c433118f3d9034cec40d28
+API_WHITELIST_LINE=52:由此，业务可纠正冲突（`40002` / `40004` / `40005` / `40900` / `40911` / `40913` / `40914`，白名单唯一 owner 为 `frontend-pc/src/utils/formConflict.js`）无论由 `409` 还是 `400` 送达，调用方都能在 **`catch`** 分支用 `isBusinessCorrectableConflict(err)` 判定并落到表单内持久提示（`FormConflictAlert`）。`40910`（未细分 IAM 冲突）/ `40901` / `40902` **不**在名单内：它们需要「本人登录自助加入 / 既有账户选择」而非改一个输入即可重试，各有独立的 Modal/引导分支。**禁止**把某个 4xx 私自改成「返回对象」形态绕过本契约——会让没有 `else` 分支的调用点变成静默成功。
+UI_CONFLICT_LINE=2690:- **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」），**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
+API_DOC_WHITELIST_2729=1
+API_DOC_40911_DUAL=1
+API_DOC_ASCII_POLICY=1
+UI_DOC_CODES_2729=1
+R4_OK=1

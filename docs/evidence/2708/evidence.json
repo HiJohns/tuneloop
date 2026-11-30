@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2708,
+  "build": "1.0.db4e4ec97",
+  "commit": "db4e4ec976cb52d2c66b05ae9445314cef50ac68",
+  "dirty": false,
+  "plan_sha256": "c09888559e9c0e447b7ce8a3418612097cfc91bf0e9b7097eb2f4ce841d960fc",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2708 (branch issue-2708, base origin/develop 97150c5); beaconiam merge in independent worktree /home/coder/tmp/beaconiam-2708 (base origin/main 5395903, merged origin/fix/2708-local-main-514-516 8ca2c0b, PR #519 → f45888d); A1 executed on canonical host opencode (branch main, divergence 7 5, 5 local SHAs present); Postgres test DB 127.0.0.1:15433 for tuneloop; beaconiam Go 1.22.5 toolchain + ui node 22 tsc; frontend-pc node --test/eslint/vite build; host heavy-lock via heavy-run.sh",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2708.sh r1 > docs/evidence/2708/R1-iam-main.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2708/R1-iam-main.txt"
+      ],
+      "assert": "exit 0 且含 IAM_DIR_OK=1 IAM_MAIN_HAS_514=1 IAM_MAIN_HAS_515=1 IAM_MAIN_HAS_516=1 IAM_MAIN_HAS_506=1 IAM_MAIN_HAS_508=1 IAM_MAIN_HAS_511=1 IAM_MAIN_HAS_SELECT_ORG_CODE=1 IAM_MAIN_DIVERGED=0 IAM_MIGRATIONS_BOTH=1 IAM_ROUTES_BOTH=1 IAM_UI_OAUTH_WIRING=1 IAM_REMOTE_TEMP_BRANCH=1 WORKTREE_DIRTY_UNTOUCHED=1 NEG_WRONG_DIR_EXIT=2 NEG_WRONG_DIR_NO_GAP_CLAIM=1",
+      "actual": "PASS：origin/main 同时含两侧能力：8 个已验收提交均为 origin/main 祖先；IAM_MAIN_DIVERGED=0；IAM_MAIN_HAS_SELECT_ORG_CODE=1（issueOrgBoundCode 3 处命中）；迁移三件套 + select-org/transfer-ownership 路由并存；SelectOrg.tsx/api.ts 仍回灌 original_code；远端临时分支 tip=8ca2c0b；canonical checkout 的 #493/#494 WIP 未被改动；错目录负例 exit 2 且无「Phase A 失效」结论",
+      "expected": "PASS（16 项 token 全为期望值）",
+      "negative": "任一提交不在 origin/main、分叉计数非 0、迁移/路由缺一、origin/main 缺 issueOrgBoundCode、UI 无 original_code、远端临时分支缺失、$HOME/beaconiam 未提交修改被改动 → FAIL；A0 读数不符的目录必须 exit 2 且不得输出「提交不存在/Phase A 失效」结论 → 否则 FAIL",
+      "negative_result": "见 artifact 内的负例 token 与注入复跑；角色码筛选口径：origin/main 已含两侧能力（合并 PR #519 → f45888d）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2708.sh r2 > docs/evidence/2708/R2-iam-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2708/R2-iam-build.txt"
+      ],
+      "assert": "exit 0 且含 IAM_BUILD=0 IAM_AUTH_TEST=0 IAM_HANDLER_TEST=0 IAM_UI_TSC=0 IAM_508_TEST_CASE=1 IAM_514_TEST_CASE=1",
+      "actual": "PASS：beaconiam 构建 0；internal/auth 与 internal/handler 单测均 0 FAIL；ui tsc -b 0；#508 与 #514 用例均保留（各 1）",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "任一构建/测试非 0、或两侧用例被删/被 skip → FAIL",
+      "negative_result": "见 artifact 内的负例 token 与注入复跑；合并后未丢功能：两侧用例都保留且全绿",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2708.sh r3 > docs/evidence/2708/R3-callback-runtime.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2708/R3-callback-runtime.txt"
+      ],
+      "assert": "exit 0 且含 CALLBACK_TEST_EXIT=0 CODE_50202_MESSAGE=1 CODE_50202_HINT=1 ORG_HINT=1 OTHER_5XX_PASSTHROUGH=1 DAMAGED_BODY_FALLBACK=1 NAIVE_LEAK=1 APP_USES_DESCRIBER=1 APP_PARSES_JSON_BODY=1 APP_RAW_TEXT_LEAK=0 NO_TOKEN_ON_FAILURE=1",
+      "actual": "PASS：9 例纯函数 fixture 全过；50202 → 后端 message + 「多个可登录组织」提示；其他 5xx 中文透传；4xx ASCII 落中文兜底；损坏体（HTML/数组/null）安全降级；朴素实现可区分；App.jsx 失败分支用 describeCallbackFailure + response.json()，无裸 throw 文本路径，且不写 token；改造前写法注入复跑三项反向（STATIC_INJECT_RED=1）",
+      "expected": "PASS（11 项 token 全为期望值）",
+      "negative": "50202 落「认证失败」/裸 JSON、失败分支写 token、损坏体抛异常、朴素对照不可区分 → FAIL",
+      "negative_result": "见 artifact 内的负例 token 与注入复跑；PC 回调失败可诊断且断言器可证伪",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2708.sh r4 > docs/evidence/2708/R4-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2708/R4-docs.txt"
+      ],
+      "assert": "exit 0 且含 API_SELECT_ORG_BODY=1 API_50202_HANDLING=1 API_IAM_BUILD_REQ=1 IAM_NOTES_BODY_FIX=1 IAM_NOTES_REGRESSION=1 RELEASE_CHECK_GUARD=1",
+      "actual": "PASS：api.md：select-org 5 字段 + 50202 前端处置 + IAM 构建来源要求；iam-notes.md：请求体校正 + 2026-11-30 回归留痕；release-checklist.md：发布前 origin/main 分叉校验 + 发布后 original_code 探针",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "任一文档口径缺失或仍为过时字段 → FAIL",
+      "negative_result": "见 artifact 内的负例 token 与注入复跑；文档口径与发布校验同步",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2708.sh r5 > docs/evidence/2708/R5-build-lint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2708/R5-build-lint.txt"
+      ],
+      "assert": "exit 0 且含 PC_BUILD=0 LINT_EXIT=0 GO_BUILD=0 CALLBACK_TEST_EXIT=0",
+      "actual": "PASS：PC 构建 0；改动文件 ESLint 0 error（仅 2 条既有 react-hooks warning）；后端 go build 0；回调单测 0",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "任一非 0 → FAIL",
+      "negative_result": "见 artifact 内的负例 token 与注入复跑；tuneloop 构建/静态门通过",
+      "pass": true
+    }
+  ]
+}
