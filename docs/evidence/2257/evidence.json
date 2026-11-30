@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "issue": 2257,
+  "build": "1.0.76c7d1a",
+  "commit": "76c7d1a81acaf535130f27c02b71dee49caeee96",
+  "dirty": false,
+  "plan_sha256": "f6084a9ea65cdf4454598fa36bf1897f9ff5b54ffa1205b0552531404a3f1c71",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2257 (branch issue-2257, base origin/develop 0374ef22d)；Go go version go1.22.5 linux/amd64；ephemeral PG 127.0.0.1:15433 / tuneloop_test_local（testfixtures + fake IAM httptest）；重命令经 scripts/heavy-run.sh（host 锁）",
+  "gate": {
+    "plan_sha256": "f6084a9ea65cdf4454598fa36bf1897f9ff5b54ffa1205b0552531404a3f1c71"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2257.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2257/R1-report-closure.txt"
+      ],
+      "assert": "exit 0；grep REPORT_ROWS=53、UNIVERSE_MATCH=1、DONE_BATCH1=12、PENDING_B2_B5=41、SUM_OK=1、RETIRED_STATE_MATCH=12、OWNERLESS=0",
+      "actual": "PASS：REPORT_ROWS=53、UNIVERSE_MATCH=1、DONE_BATCH1=12、PENDING_B2_B5=41、SUM_OK=1、RETIRED_STATE_MATCH=12、OWNERLESS=0、R1_OK=1、EXIT=0",
+      "expected": "PASS",
+      "negative": "漏写一行（REPORT_ROWS=52）或写入 universe 外表（UNIVERSE_MATCH=0）或批 1 表状态写错（RETIRED_STATE_MATCH<12）→ FAIL",
+      "negative_result": "未触发：报告 53 行与 universe 完全一致（UNIVERSE_MATCH=1），12 done + 41 pending 闭合，批 1 的 12 表状态均为 tenant_id_deprecated，且无无主行。漏写一行、写入 universe 外表或把批 1 状态写回 tenant_id 都会使该行 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2257.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2257/R2-residual-registry.txt"
+      ],
+      "assert": "exit 0；grep REGISTRY_MATCH=1、UNMAPPED_FILES=0、FALSE_MET=0、BACKEND_SNAKE_LINES>=1",
+      "actual": "PASS：REGISTRY_MATCH=1、REGISTRY_MISMATCH=0、UNMAPPED_FILES=0、FALSE_MET=0、BACKEND_SNAKE_LINES=602、R2_OK=1、EXIT=0",
+      "expected": "PASS",
+      "negative": "沿用旧基线 576（现场 602）→ REGISTRY_MATCH=0；残留大于 0 却把删列目标标 met → FALSE_MET=1 → FAIL",
+      "negative_result": "未触发：14 个 bucket 的计数与现场重算逐一相等（REGISTRY_MATCH=1、REGISTRY_MISMATCH=0），没有未映射文件（UNMAPPED_FILES=0），且在 backend 残留 >0 时删列目标仍为 pending（FALSE_MET=0）。沿用旧基线数或把删列目标写成 met 都会使该行 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2257.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2257/R3-batch-consistency.txt"
+      ],
+      "assert": "exit 0；grep ADJ_ROWS=41、BATCH_MATCH=41、BATCH_MISMATCH=0、OWNER_DECISION_ROWS=4",
+      "actual": "PASS：ADJ_ROWS=41、BATCH_MATCH=41、BATCH_MISMATCH=0、OWNER_DECISION_ROWS=4、R3_OK=1、EXIT=0",
+      "expected": "PASS",
+      "negative": "批次与 #2660 §2 不一致（BATCH_MISMATCH>0）或只抄 40 行（ADJ_ROWS=40）→ FAIL",
+      "negative_result": "未触发：41 行裁定/批次与 #2660 §2 逐表一致（BATCH_MATCH=41、BATCH_MISMATCH=0），owner-decision 恰 4 行。把 site_members 之类写成 B2、或只抄 40 行都会使该行 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2257.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2257/R4-iso-coverage.txt"
+      ],
+      "assert": "exit 0；grep ISO_ROWS=18、ISO_TESTS=38、ISO_TESTS_RESOLVED=38、ISO_REPORTED=18、ISO_MISSING=0",
+      "actual": "PASS：ISO_ROWS=18、ISO_TESTS=38、ISO_TESTS_RESOLVED=38、ISO_REPORTED=18、ISO_MISSING=0、R4_OK=1、EXIT=0",
+      "expected": "PASS",
+      "negative": "报告只登记 17 条（ISO_REPORTED=17）或测试名解析失败（ISO_TESTS_RESOLVED<38）→ FAIL",
+      "negative_result": "未触发：18 条 ISO / 38 个测试全部登记且都能在仓库解析到 func Test…（ISO_TESTS_RESOLVED=38、ISO_MISSING=0）。少登记一条 ISO 或测试名拼错都会使该行 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2257.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2257/R5-iso-tests.txt"
+      ],
+      "assert": "exit 0；grep ISO_TEST_RUN=38、ISO_TEST_PASS=38、ISO_TEST_FAIL=0，且含逐测试 --- PASS: Test 行",
+      "actual": "PASS：ISO_TEST_RUN=38、ISO_TEST_PASS=38、ISO_TEST_FAIL=0、GO_TEST_EXIT=0、R5_OK=1、EXIT=0",
+      "expected": "PASS",
+      "negative": "任一测试 FAIL/panic（ISO_TEST_FAIL>=1）或用 -run '^$' 冒烟冒充（ISO_TEST_RUN=0）→ FAIL",
+      "negative_result": "未触发：38 个具名测试本次实跑 38 PASS / 0 FAIL（非 -run '^$' 冒烟）。任一测试 FAIL/panic、或因测试库缺失导致 SKIP 都会使该行 FAIL（脚本会先确保测试库存在）。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2257.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2257/R6-migration-replay.txt"
+      ],
+      "assert": "exit 0；grep REPLAY_TABLES_RENAMED=12、REPLAY_UP_DOWN_UP_OK=1、REPLAY_CONTRADICTIONS=0",
+      "actual": "PASS：REPLAY_TABLES_RENAMED=12、REPLAY_DOWN_RESTORED=12、REPLAY_UP2_RENAMED=12、REPLAY_UP_DOWN_UP_OK=1、REPLAY_CONTRADICTIONS=0、R6_OK=1、EXIT=0",
+      "expected": "PASS",
+      "negative": "down 未改回列名（REPLAY_UP_DOWN_UP_OK=0）或报告声称状态与 replay 矛盾（REPLAY_CONTRADICTIONS>0）→ FAIL",
+      "negative_result": "未触发：一次性 PG scratch schema 上 up→down→up 三段均为 12 表（REPLAY_UP_DOWN_UP_OK=1），报告状态与 replay 无矛盾（REPLAY_CONTRADICTIONS=0）。down 未改回列名或报告声称已 rename 而 replay 仍是 tenant_id 都会使该行 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2257.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2257/R7-readonly-boundary.txt"
+      ],
+      "assert": "exit 0；grep CHANGED_FILES_ALLOWED=1、DDL_HITS=0、BACKEND_DIFF_LINES=0",
+      "actual": "PASS：CHANGED_FILES_ALLOWED=1、DDL_HITS=0、BACKEND_DIFF_LINES=0、R7_OK=1、EXIT=0",
+      "expected": "PASS",
+      "negative": "新增迁移文件（DDL_HITS>0）或改动 backend/**（BACKEND_DIFF_LINES>0）→ FAIL",
+      "negative_result": "未触发：本单改动全部在 Files 内（CHANGED_FILES_ALLOWED=1），零迁移文件（DDL_HITS=0），backend 零改动（BACKEND_DIFF_LINES=0）。新增迁移或改动 backend/** 都会使该行 FAIL。",
+      "pass": true
+    }
+  ]
+}
