@@ -10,6 +10,7 @@ import BatchPricingFields from '../components/BatchPricingFields'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
 import PermissionGate from '../components/PermissionGate'
 import { usePermission } from '../hooks/usePermission'
+import { canBatchPriceRole, readCachedBusinessRole } from '../utils/businessRole'
 import {
   batchPricingFeedback,
   buildBatchPricingPayload,
@@ -59,6 +60,10 @@ export default function InstrumentStock() {
   // #2043: 管理员级可见性代理（删除权限=管理级）
   const { hasCusPerm } = usePermission()
   const isManagerLike = hasCusPerm('instrument:delete')
+  // #2710：批量设价是「业务角色」能力（后端 `RequireRole("ADMIN","OWNER","site_admin")`），
+  // 与 cusPerm（`instrument:update`）不是同一维度——员工通常持有 update 权限，
+  // 用 cusPerm 门控会让按钮可见却必然 403。判据统一走 utils/businessRole。
+  const businessRole = readCachedBusinessRole()
 
   const loadData = async () => {
     setLoading(true)
@@ -239,7 +244,9 @@ export default function InstrumentStock() {
     }
   }
 
-  // #2043/#2514/#2519: 批量设价（服务端 RequireRole(ADMIN/OWNER/site_admin) 兜底）
+  // #2043/#2514/#2519/#2710: 批量设价——入口已按业务角色门控（merchant_admin /
+  // site_admin 可见，见 canBatchPriceRole），服务端 RequireRole(ADMIN/OWNER/site_admin)
+  // 为第二层兜底（不做「只靠前端」，也不放宽服务端）。
   // 路径与 payload 统一由 utils/batchPricing 生成，避免再次打到不存在的
   // /instruments/batch/price，或发送后端不认识的旧选择器 payload。
   const handleBatchPrice = async () => {
@@ -481,12 +488,10 @@ export default function InstrumentStock() {
             <Button onClick={() => navigate('/instruments/batch-import')}>批量导入</Button>
           )}
         </PermissionGate>
-        {/* #2043: 批量设价（仅选中后出现；服务端 RequireRole 兜底） */}
-        <PermissionGate code="instrument:update">
-          {view === 'stock' && selectedRowKeys.length > 0 && (
-            <Button onClick={() => { setPriceConflict(''); priceForm.resetFields(); setPriceModalVisible(true) }}>批量设价（{selectedRowKeys.length}）</Button>
-          )}
-        </PermissionGate>
+        {/* #2710: 批量设价（仅选中后出现）；按业务角色隐藏，服务端 RequireRole 双层兜底 */}
+        {canBatchPriceRole(businessRole) && view === 'stock' && selectedRowKeys.length > 0 && (
+          <Button onClick={() => { setPriceConflict(''); priceForm.resetFields(); setPriceModalVisible(true) }}>批量设价（{selectedRowKeys.length}）</Button>
+        )}
         {/* #2043: 批量删除（仅选中后出现；需 instrument:delete） */}
         <PermissionGate code="instrument:delete">
           {view === 'stock' && selectedRowKeys.length > 0 && (

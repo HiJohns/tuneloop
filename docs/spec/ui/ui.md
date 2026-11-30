@@ -1607,7 +1607,9 @@ API 来源：
 
 ### 2.20.1 PC 乐器管理（乐器列表 + 库存监控，两独立页）
 
-> **#2212 撤销 #2043/#2101 的错误菜单合并**，恢复两个独立页：「**乐器列表**」`/instruments/list`（渲染 `List.jsx`，乐器档案新增/编辑/导入/导出/设价/排序）与「**库存监控**」`/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**，Dashboard 链接不得破坏；工具栏含 导出/批量导入/批量设价/批量删除 + **筛选（识别码/分类/状态/清空筛选，#2577）**，按 cusPerm 门控）。
+> **#2212 撤销 #2043/#2101 的错误菜单合并**，恢复两个独立页：「**乐器列表**」`/instruments/list`（渲染 `List.jsx`，乐器档案新增/编辑/导入/导出/排序；**不含任何价格操作**，批量定价只在库存监控，见 #2710 D1）与「**库存监控**」`/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**，Dashboard 链接不得破坏；工具栏含 导出/批量导入/批量设价/批量删除 + **筛选（识别码/分类/状态/清空筛选，#2577）**，除批量设价按业务角色外均按 cusPerm 门控）。
+
+> **#2710 批量定价入口收敛与角色门控**：① 同一能力不设两个入口——`/instruments/list` **不出现**批量改价（按钮/弹窗/`pricingApi` 一并移除），批量定价只在 `/site/stock`；② 库存监控「批量设价」由 cusPerm（`instrument:update`）改为**业务角色白名单**：`merchant_admin` / `site_admin` 可见，其余（员工 `site_member`、维修师傅、顾客、平台员工、`system_admin`）**隐藏**——与后端 `RequireRole("ADMIN","OWNER","site_admin")` 对偶，前端判据唯一出口 `canBatchPriceRole()`（`frontend-pc/src/utils/businessRole.js`），页面禁止自写角色比较。③ `namespace_admin`（`system_admin`）**不参与**租户内定价：该角色不在后端 `RequireRole` 名单内（必 403），且其 JWT 无租户作用域（`table.tenant_id` 过滤命中 0 条），放行按钮只会制造死路，故一并隐藏；如需平台代操作须另立 Issue 设计语义。④ 乐器列表工具条剩余的批量上架/下架对齐 `instrument:update`、批量删除对齐 `instrument:delete`（与后端 cusPerm 逐条同源），不再渲染「可见但必 403」的按钮。
 
 - **列表列（#2537 两页列口径区分）**：
   - **乐器列表** `/instruments/list`（`List.jsx`）：图片 / 识别码 / 分类 / 乐器分级 / 加入时间 / 网点 / 状态 / 操作（**无**标准日租金、**无**押金列；价格口径归库存监控页）
@@ -1622,14 +1624,14 @@ API 来源：
   - 取源/换算/兜底统一走 `frontend-pc/src/utils/instrumentDisplay.js`（`instrumentImageSrc` / `formatDailyRate` / `formatOverdueDailyFee` / `formatDepositFull` / `formatDepositReduced`）
 - **图片列取源（#2528）**：`thumbnail` → `poster` → `images[0]`（兼容 JSON 字符串）→ **内置 data-URI 占位**；`onError` 回落同一占位。禁止引用未入库静态资源（旧 `/images/default-instrument.jpg` 即为 404 → 二次空图），也禁止新增二进制占位文件
 - **操作门控**：按 cusPerm **不渲染**无权限按钮
-  - `update`：编辑 / 丢失 / 恢复；`delete`：删除 / 批量删除；`RequireRole`：批量设价
+  - `update`：编辑 / 丢失 / 恢复 / 批量上架 / 批量下架；`delete`：删除 / 批量删除；**批量设价：业务角色 `merchant_admin` / `site_admin` 可见，其余隐藏（后端 `RequireRole` 兜底，#2710）**
 - **批量设价弹窗（#2711：四项 + 依赖态）**：
   - 字段顺序固定：日租金 / 逾期日租金 / 押金（全额）/ **差额押金**；每项一个「改 / 不改」开关 + 金额输入
   - **缩进从属**：差额押金行缩进一级（`paddingLeft: 24px`；值来自 `BATCH_PRICE_FIELDS[].indent`，其余三项为 0，不重排既有三行）
   - **前置依赖**：必须先把「押金（全额）」开关置为「改」，差额押金行才可编辑；未开时该行 **disabled**；关闭全额押金开关时自动把差额押金复位为「不改」（避免「子项已勾选但开关已禁用」的死态）
   - **可留空**：全额押金已开而差额押金开关保持「不改」= 不设差额档（请求体不带 `deposit_reduced*`，库内旧值不变）
   - **校验文案**（与后端 `400 / 40002` 前缀逐字一致）：`差额押金需先开启押金（全额）` / `差额押金不能为负数` / `差额押金不能大于全额押金`；金额 `0` 合法（显式零差额）
-  - **单一渲染 owner**：`frontend-pc/src/components/BatchPricingFields.jsx`（库存监控「批量设价」与乐器列表「批量改价」共用同一组件，禁止各页复制渲染或自维护字段列表）
+  - **单一渲染 owner**：`frontend-pc/src/components/BatchPricingFields.jsx`（仅库存监控「批量设价」使用；#2710 D1 已移除乐器列表的批量改价入口，禁止在乐器列表重新引入价格操作，也不要各页复制渲染或自维护字段列表）
 - **状态范围按角色（服务端）**：员工默认 可用/在租/维护；管理员增量 下架/已出售/丢失——实现为服务端 `exclude_status=lost,archived,sold`（非管理员），客户端不再过滤
 - **筛选（#2577）**：工具栏（仅「库存」视图渲染，权限门控与既有按钮一致）新增 **识别码搜索 / 分类筛选 / 状态筛选 / 清空筛选**
   - **URL 即筛选唯一来源**：读取 `?status=`（兼容读 `?stock_status=`）→ 状态；`?sn=` → 识别码；`?category_id=` → 分类；写回**只用 `status`**（`stock_status` 仅为兼容读别名）。Dashboard 深链 `?status=rented` / `?status=available` 仍生效，控件回显
