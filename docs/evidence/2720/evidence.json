@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "issue": 2720,
+  "build": "1.0.ab79c69c2",
+  "commit": "ab79c69c265ade22e82fd34e20148738678fd106",
+  "dirty": false,
+  "plan_sha256": "6042b1c147a082a3bb85871e796b4f5eafd691ea03d451153a5a3196cd35f072",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2720 (branch issue-2720, base origin/develop 0374ef22d); Go handlers 测试库 Postgres 127.0.0.1:15433/tuneloop_test_2720（testfixtures 模板库）; go1.25 toolchain；重命令经 host heavy-lock；HEAD=ab79c69c265ade22e82fd34e20148738678fd106",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2720.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2720/R1-merchant-rename-endpoint-missing.txt"
+      ],
+      "assert": "exit 0；grep GO_TEST_EXIT=0、ME_SELF_EM_HTTP=500、ME_SELF_EM_CODE=50015、ME_SELF_EM_MSG_CANONICAL=1、ME_SELF_EM_LOCAL_NAME_UNCHANGED=1、ME_SELF_BIZ_HTTP=404、ME_SELF_BIZ_CODE=40400、ME_PLAT_EM_HTTP=500、ME_PLAT_EM_CODE=50015、ME_PLAT_BIZ_HTTP=404、ME_PLAT_BIZ_CODE=40400、ME_EM_UPSTREAM_LEAK=0、ME_EM_IAM_CALLS=1、ME_EM_LOG_ENDPOINT_MISSING=1",
+      "actual": "PASS：go test ./handlers -run '^TestMerchantRenameEndpointMissing_2720$' 全绿。self 与平台两处入口在 fake IAM 回 404 {\"message\":\"Not Found\"}（无业务信封）时均 HTTP 500 + code 50015 + iamConfigErrorMessage，本地 merchants.name 保持 A，IAM 改名各 1 次，日志含 endpoint_missing=true；改回业务 404 {\"error\":\"organization not found\"} 时均 HTTP 404 + code 40400 + 中文「IAM 组织不存在」，本地名同样不变。",
+      "expected": "PASS",
+      "negative": "端点缺失回 404/40400、或响应含上游串/「组织不存在」、或 merchants.name 被写、或 IAM 改名次数不为 1、或业务 404 被改成 50015 → FAIL",
+      "negative_result": "负例方向：若 50015 未落 switch 的 default（或 helper 判据被绕过），端点缺失会回落 404/40400 → ME_*_EM_HTTP=404 FAIL；若响应透传上游串或「组织不存在」，ME_EM_UPSTREAM_LEAK>0 FAIL；若失败路径已写本地名，ME_*_EM_LOCAL_NAME_UNCHANGED=0 FAIL；若触发服务凭据升级重试，IAM_CALLS=2 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2720.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2720/R2-transit-rename-endpoint-missing.txt"
+      ],
+      "assert": "exit 0；grep GO_TEST_EXIT=0、TR_EM_HTTP=500、TR_EM_CODE=50015、TR_EM_MSG_CANONICAL=1、TR_EM_UPSTREAM_LEAK=0、TR_EM_LOCAL_NAME_UNCHANGED=1、TR_EM_IAM_CALLS=1、TR_EM_LOG_ENDPOINT_MISSING=1、TR_BIZ_HTTP=404、TR_BIZ_CODE=40400、TR_BIZ_MSG_ORG_NOT_FOUND=1",
+      "actual": "PASS：go test ./handlers -run '^TestTransitRenameEndpointMissing_2720$' 全绿。端点缺失 404 时 HTTP 500 + 50015 + iamConfigErrorMessage，sites.name 保持旧值，IAM 改名 1 次，日志含 endpoint_missing=true，响应不含上游串；业务 404 时 HTTP 404 + 40400 + 「IAM 组织不存在」，本地名不变。",
+      "expected": "PASS",
+      "negative": "端点缺失回 404/40400、或响应含 Not Found、或 sites.name 被写、或 IAM 改名次数不为 1、或业务 404 被改成 50015 → FAIL",
+      "negative_result": "负例方向：若 iamEndpointMissingFailure 分支被移除或顺序颠倒（落到 ErrIAMOrgNotFound），端点缺失会变 404/40400 → TR_EM_HTTP FAIL；若本地先写后调 IAM，失败会留下 sites.name ≠ organizations.name → TR_EM_LOCAL_NAME_UNCHANGED=0 FAIL；若上游串透出，TR_EM_UPSTREAM_LEAK>0 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2720.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2720/R3-regression-build.txt"
+      ],
+      "assert": "exit 0；grep MERCHANT_2459_EXIT=0、TRANSIT_2674_EXIT=0、SITE_2707_EXIT=0、BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：既有商户改名套件（TestUpdateMerchant_* / TestUpdateSelfMerchant_*）、中转套件（TestNormalizeTransitName2674 / TestCreateTransitName2674_* / TestUpdateTransitName2674_* / TestUpdateTransitName2677_*）与网点夹具 TestSiteRenameEndpointMissing_2707 全部 0 退出（夹具旋钮零值字节等价，零翻转）；go build ./... 、gofmt -l（四个改动文件）与全包编译冒烟（-run '^$'）均 0。",
+      "expected": "PASS",
+      "negative": "任一既有改名套件失败（旋钮零值不等价）、或 build/gofmt/编译冒烟任一 ≠0 → FAIL",
+      "negative_result": "负例方向：若旋钮零值改变了既有非 200 响应体，`#2459` 的 R5/R6（409/404 映射）会红；若 404 旋钮在 renameMode 之前无条件生效，`#2674/#2677` 的 conflict/forbidden/降级用例会红；任一 build/gofmt/编译冒烟非 0 → FAIL。",
+      "pass": true
+    }
+  ]
+}
