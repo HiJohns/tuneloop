@@ -1,16 +1,16 @@
 {
   "issue": 2679,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2679/tmp/pre-ready-2679.K734hm/plan.md",
+  "plan": "docs/evidence/2679/plan.md",
   "plan_sha256": "7a918d8728c95e45520f97b7f7a5187521b134082e4bde3c5f72283400834366",
-  "config_sha": "1e36c84694ebc1cde44b21618c8a25b8f618899c",
+  "config_sha": "bc0042300c2a130acb3350f6fe03d74734b82ca0",
   "provenance": {
-    "build": "1.0.8d5efe3d7",
-    "commit": "8d5efe3d7f1c0f3eb3b00a16d3416843d1ede900",
+    "build": "1.0.cb7fe7b15",
+    "commit": "cb7fe7b153904a7311f75c5a47927129cf64fcda",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2679.md",
-  "timestamp": "20261129-221618",
+  "summary": "tmp/work-summary-2679-r2.md",
+  "timestamp": "20261130-053827",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=1e36c84694ebc1cde44b21618c8a25b8f618899c"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=bc0042300c2a130acb3350f6fe03d74734b82ca0"
     },
     {
       "id": "P15",
@@ -66,6 +66,11 @@
       "id": "P19",
       "status": "PASS",
       "detail": "claim-time base ad34dfd is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "PASS",
+      "detail": "no local full-suite trace in the evidence artifacts"
     },
     {
       "id": "P5",
