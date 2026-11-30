@@ -1850,22 +1850,42 @@ POST /api/confirmation-sessions/:id/reject
 
 **权限**: `ADMIN` / `OWNER` / `site_admin`（服务端 `RequireRole(ADMIN, OWNER, site_admin)`；租户范围由 JWT 作用域限定）
 
-**请求 Body**（#2519 Rev.5：三个显式字段，金额单位**元**）:
+**请求 Body**（#2519 Rev.5 + #2711：四个显式字段，金额单位**元**）:
 ```json
 {
   "items": [
     { "id": "instr-001", "base_daily_rate": 100, "deposit": 800 },
-    { "id": "instr-002", "overdue_daily_fee": 120 }
+    { "id": "instr-002", "overdue_daily_fee": 120 },
+    { "id": "instr-003", "deposit_reduced_enabled": true, "deposit_reduced": 500 }
   ]
 }
 ```
 - `items`: **必填**（1–500 项），每项含 `id`（必填）与至少一个显式字段：
   - `base_daily_rate`（日租金，元，必须 > 0；写 `base_daily_rate` 列 + `pricing.daily_rent` 元值）
   - `overdue_daily_fee`（逾期日租金，元，必须 > 0；写 `pricing.overdue_daily_fee` 元值，无独立列）
-  - `deposit`（押金，元，允许 0 = 显式零押金；写 `deposit` 列 + `pricing.deposit` 元值）
+  - `deposit`（押金（全额），元，允许 0 = 显式零押金；写 `deposit` 列 + `pricing.deposit` 元值）
+  - `deposit_reduced_enabled` / `deposit_reduced`（差额押金，元，允许 0 = 显式零差额；**只写 `deposit_reduced` 列**，无 JSONB 镜像、无 override 键）
 - **显式设置优先**：写入权威位置的同时删除 `pricing_overrides` 中的同名键，避免历史 override 屏蔽新值。
 - 旧的 `overrides` 入参**已废弃**：不消费；只传 `overrides` 的条目按 `no_fields` 进 `failed[]`。
 - 详情页「价格设定 → 逾期日费」也走本端点（显式 `overdue_daily_fee`），不再使用 `overrides`（#2519 Rev.7）。
+
+**差额押金判定矩阵（#2711）**:
+
+| `deposit_reduced_enabled` | `deposit_reduced` | 行为 |
+|---|---|---|
+| `false` | 任意（含负数/越界） | **不改**，也不校验（短路优先于一切 `deposit_reduced` 校验；与单条 `PUT /api/instruments/:id` 的 `false`=清空**刻意不同**） |
+| 缺省 | 缺省 | **不改**（该条若无其它字段 → `failed[]{reason:"no_fields"}`） |
+| `true` | 缺省 | **请求级** `400 / 40002`：`差额押金必须填写金额（deposit_reduced）`，整批零写入 |
+| 缺省 | 有值 | 写入（沿用单条 PUT 的「隐式启用」语义） |
+| `true` | 有值 | 写入 |
+| 非 `false` | `< 0` | **请求级** `400 / 40002`：`差额押金不能为负数（deposit_reduced）`，整批零写入 |
+
+**上界比较基准解析顺序（差额押金 ≤ 全额押金）**:
+1. 本项请求携带 `deposit` → 与该值比较；越界 → **请求级** `400 / 40002`：`差额押金不能大于全额押金（deposit_reduced > deposit）`，整批零写入；
+2. 否则取该乐器库内 `instruments.deposit` → 逐项比较；越界 → 该条进 `failed[]{reason:"invalid_deposit_reduced"}`，同批其它条仍生效；
+3. 库内 `instruments.deposit` 为 `null` → 无法证明上界 → 该条进 `failed[]{reason:"deposit_not_configured"}`，**不得按 0 处理**（0 会把任何正差额判成越界）。
+
+「请求级 400」全部在写入循环之前完成并直接返回，因此对整批**零副作用**；「逐项 `failed[]`」沿用 #2519 D3 的部分失败语义。
 
 **响应**:
 ```json
@@ -1881,14 +1901,16 @@ POST /api/confirmation-sessions/:id/reject
 - `updated`: 实际更新条数。
 - `failed[]`: 逐条失败原因（机器可读），**禁止静默跳过**。取值：
   `not_found_or_forbidden` / `invalid_base_daily_rate` / `invalid_overdue_daily_fee` /
-  `invalid_deposit` / `no_fields` / `query_failed` / `update_failed`。
+  `invalid_deposit` / `invalid_deposit_reduced` / `deposit_not_configured` / `no_fields` /
+  `query_failed` / `update_failed`。
 
 **已知边界**:
 - 周租 / 月租与 `increase` / `decrease` / `multiply` 运算仍未实现（模型无字段，另立设计）。
 - 逾期费 `0` 目前无法表达「免收」（`CalculatePricing` 把 0 当未配置）。
 - 前端唯一实现为 `frontend-pc/src/utils/batchPricing.js`（`BATCH_PRICE_FIELDS` / `emptyBatchPricingValues` /
-  `buildBatchPricingPayload` / `batchPricingFeedback`），库存监控页与乐器列表页共用，禁止各页自拼 payload。
-- 历史缺陷（#2514）：旧前端调用 `PUT /api/instruments/batch/price`（不存在）并发送 `{ids, price_type, amount, operator}` → 恒 404；#2519 起 UI 改为「三项并列 + 逐项开关」。
+  `buildBatchPricingPayload` / `batchPricingFeedback`），库存监控页与乐器列表页共用，禁止各页自拼 payload；
+  渲染（依赖态/缩进/提示文案）唯一 owner 为 `frontend-pc/src/components/BatchPricingFields.jsx`（#2711）。
+- 历史缺陷（#2514）：旧前端调用 `PUT /api/instruments/batch/price`（不存在）并发送 `{ids, price_type, amount, operator}` → 恒 404；#2519 起 UI 改为「三项并列 + 逐项开关」（#2711 起为四项，差额押金视觉缩进从属于押金（全额））。
 
 ### 5.6.3 批量修改库存状态
 

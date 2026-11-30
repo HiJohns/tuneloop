@@ -1,19 +1,19 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Table, Button, Input, Space, Tag, Image, message, Popconfirm, Select, Modal, Form, InputNumber, Checkbox, Alert, Switch } from 'antd'
+import { Table, Button, Input, Space, Tag, Image, message, Popconfirm, Select, Modal, Form, Checkbox } from 'antd'
 import { Row, Col } from 'antd'
 import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined, DollarOutlined, ImportOutlined, ExportOutlined, CloseCircleFilled } from '@ant-design/icons'
 import { api, instrumentsApi, fetchBlob, pricingApi } from '../../../services/api'
 import { formatBeijingDate } from '../../../utils/date'
 import { resolveErrorMessage } from '../../../services/errorMessages'
 import {
-  BATCH_PRICE_FIELDS,
   batchPricingFeedback,
   batchStatusFeedback,
   buildBatchPricingPayload,
   emptyBatchPricingValues,
 } from '../../../utils/batchPricing'
 import InstrumentForm from './Form'
+import BatchPricingFields from '../../../components/BatchPricingFields'
 import PermissionGate from '../../../components/PermissionGate'
 import {
   INSTRUMENT_IMAGE_PLACEHOLDER,
@@ -686,32 +686,8 @@ export default function InstrumentList() {
           layout="vertical"
           initialValues={emptyBatchPricingValues()}
         >
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            message="勾选要修改的项并填写金额；未勾选的项不会被改动。日租金/逾期日租金须大于 0，押金可为 0（显式零押金）。"
-          />
-          {BATCH_PRICE_FIELDS.map((field) => (
-            <div key={field.key} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-              <Form.Item name={[field.key, 'enabled']} valuePropName="checked" noStyle>
-                <Switch checkedChildren="改" unCheckedChildren="不改" />
-              </Form.Item>
-              <span style={{ width: 88 }}>{field.label}</span>
-              <Form.Item noStyle shouldUpdate>
-                {({ getFieldValue }) => (
-                  <Form.Item name={[field.key, 'value']} noStyle>
-                    <InputNumber
-                      style={{ flex: 1 }}
-                      min={0}
-                      placeholder={field.unit}
-                      disabled={!getFieldValue([field.key, 'enabled'])}
-                    />
-                  </Form.Item>
-                )}
-              </Form.Item>
-            </div>
-          ))}
+          {/* #2711：依赖态/缩进/提示文案的唯一 owner（两页共用，禁止各自再写一份） */}
+          <BatchPricingFields form={batchPriceForm} />
         </Form>
       </Modal>
       

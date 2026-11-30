@@ -18,10 +18,10 @@ import {
   emptyBatchPricingValues,
 } from '../src/utils/batchPricing.js'
 
-test('字段清单与后端三项显式字段同源（不含周/月租、不含 overrides）', () => {
+test('字段清单与后端四项显式字段同源（不含周/月租、不含 overrides）', () => {
   assert.deepEqual(
     BATCH_PRICE_FIELDS.map((field) => field.key),
-    ['base_daily_rate', 'overdue_daily_fee', 'deposit'],
+    ['base_daily_rate', 'overdue_daily_fee', 'deposit', 'deposit_reduced'],
   )
 })
 
@@ -90,7 +90,7 @@ test('日租金/逾期日租金必须大于 0；押金可为 0、不可为负', 
 
   const negativeDeposit = emptyBatchPricingValues()
   negativeDeposit.deposit = { enabled: true, value: -1 }
-  assert.equal(buildBatchPricingPayload(['i1'], negativeDeposit).error, '押金不能为负数')
+  assert.equal(buildBatchPricingPayload(['i1'], negativeDeposit).error, '押金（全额）不能为负数')
 })
 
 test('设价反馈优先消费 failed[]，其余按 updated/请求数比对', () => {
