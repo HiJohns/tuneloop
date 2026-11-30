@@ -1,0 +1,86 @@
+# build=1.0.6a613a5 # commit=6a613a5ccc4e36d6379219c41f584669fb9f868a # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-4126328 at_ms=1796014479313 wait_ms=82420
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-4126328 wait_ms=82420
+[WARNING] No .env file found in common paths
+2026/11/30 04:54:50 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/11/30 04:54:51 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/11/30 04:54:51 [DB] Connected to database 'tuneloop_test'
+=== RUN   TestTransferOwnershipBusiness404Preserved_2706
+2026/11/30 04:54:51 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/11/30 04:54:51 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/11/30 04:54:51 [DB] Connected to database 'tuneloop_test'
+
+2026/11/30 04:54:52 [32m/tmp/opencode/tuneloop/wt-2706/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[766.523ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/11/30 04:54:52 [TenantScope][observe] auto-scope injected for table=merchant_members (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 04:54:52 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 04:54:52 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39221, clientID=test-ns, namespace=test-ns
+    merchant_endpoint_missing_2706_test.go:193: STRUCTURED_404_HTTP=404
+    merchant_endpoint_missing_2706_test.go:194: STRUCTURED_404_CODE=40400
+    merchant_endpoint_missing_2706_test.go:195: STRUCTURED_404_UPSTREAM_KEPT=1
+    merchant_endpoint_missing_2706_test.go:199: R3_OK=1
+--- PASS: TestTransferOwnershipBusiness404Preserved_2706 (1.03s)
+PASS
+ok  	tuneloop-backend/handlers	3.672s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796014494711 hold_ms=15398
+STRUCTURED_404_HTTP=404
+STRUCTURED_404_CODE=40400
+STRUCTURED_404_UPSTREAM_KEPT=1
+R3_OK=1
+GO_TEST_EXIT=0
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-4136197 at_ms=1796014575147 wait_ms=79025
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-4136197 wait_ms=79025
+[WARNING] No .env file found in common paths
+2026/11/30 04:56:20 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/11/30 04:56:20 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/11/30 04:56:20 [DB] Connected to database 'tuneloop_test'
+=== RUN   TestTransferOwnershipIAMErrorMapping_2546
+=== RUN   TestTransferOwnershipIAMErrorMapping_2546/Forbidden
+2026/11/30 04:56:21 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/11/30 04:56:21 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/11/30 04:56:21 [DB] Connected to database 'tuneloop_test'
+
+2026/11/30 04:56:21 [32m/tmp/opencode/tuneloop/wt-2706/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[627.996ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/11/30 04:56:21 [TenantScope][observe] auto-scope injected for table=merchant_members (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 04:56:21 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 04:56:21 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41821, clientID=test-ns, namespace=test-ns
+    merchant_ownership_2546_test.go:432: IAM403_STATUS=403 IAM403_CODE=40303
+=== RUN   TestTransferOwnershipIAMErrorMapping_2546/Not_Found
+
+2026/11/30 04:56:22 [32m/tmp/opencode/tuneloop/wt-2706/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[532.996ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_members", "merchants", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 04:56:22 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43301, clientID=test-ns, namespace=test-ns
+    merchant_ownership_2546_test.go:432: IAM404_STATUS=404 IAM404_CODE=40400
+=== RUN   TestTransferOwnershipIAMErrorMapping_2546/Conflict
+
+2026/11/30 04:56:23 [32m/tmp/opencode/tuneloop/wt-2706/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[526.770ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_members", "merchants", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 04:56:23 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:44393, clientID=test-ns, namespace=test-ns
+    merchant_ownership_2546_test.go:432: IAM409_STATUS=409 IAM409_CODE=40900
+=== RUN   TestTransferOwnershipIAMErrorMapping_2546/Bad_Request
+
+2026/11/30 04:56:23 [32m/tmp/opencode/tuneloop/wt-2706/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[526.949ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_members", "merchants", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 04:56:23 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:34713, clientID=test-ns, namespace=test-ns
+    merchant_ownership_2546_test.go:432: IAM400_STATUS=400 IAM400_CODE=40002
+=== RUN   TestTransferOwnershipIAMErrorMapping_2546/Internal_Server_Error
+
+2026/11/30 04:56:24 [32m/tmp/opencode/tuneloop/wt-2706/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[527.204ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_members", "merchants", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 04:56:24 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:45125, clientID=test-ns, namespace=test-ns
+    merchant_ownership_2546_test.go:432: IAM500_STATUS=502 IAM500_CODE=50200
+=== NAME  TestTransferOwnershipIAMErrorMapping_2546
+    merchant_ownership_2546_test.go:437: IAM403_STATUS=403 IAM403_CODE=40303 IAM404_STATUS=404 IAM404_CODE=40400 IAM409_STATUS=409 IAM409_CODE=40900 IAM400_CODE=40002 IAM500_STATUS=502 IAM500_CODE=50200 LOCAL_OWNER_UNCHANGED=1
+--- PASS: TestTransferOwnershipIAMErrorMapping_2546 (3.51s)
+    --- PASS: TestTransferOwnershipIAMErrorMapping_2546/Forbidden (0.82s)
+    --- PASS: TestTransferOwnershipIAMErrorMapping_2546/Not_Found (0.67s)
+    --- PASS: TestTransferOwnershipIAMErrorMapping_2546/Conflict (0.68s)
+    --- PASS: TestTransferOwnershipIAMErrorMapping_2546/Bad_Request (0.67s)
+    --- PASS: TestTransferOwnershipIAMErrorMapping_2546/Internal_Server_Error (0.67s)
+PASS
+ok  	tuneloop-backend/handlers	4.073s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796014584857 hold_ms=9710
+LEGACY_2546_CASES=5
+LEGACY_2546_FAILS=0
+LEGACY_2546_EXIT=0

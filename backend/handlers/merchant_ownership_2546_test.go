@@ -51,6 +51,13 @@ type ownershipIAMMock2546 struct {
 	bindStatus     int
 	roleStatus     int
 
+	// #2706: when transferErrorRaw is non-empty (or transferErrorAsText is set)
+	// the transfer endpoint answers with these exact bytes instead of the default
+	// `{"error":"<reason>"}` envelope. Zero values keep the #2546 behaviour byte
+	// for byte (no existing assertion changes).
+	transferErrorRaw    string
+	transferErrorAsText bool
+
 	lastMethod       string
 	lastTransferPath string
 	lastTransferBody string
@@ -98,8 +105,22 @@ func setupOwnershipIAMMock2546(t *testing.T, m *ownershipIAMMock2546) {
 			m.lastTransferPath = r.URL.Path
 			m.lastTransferBody = string(raw)
 			status := statusOf(m.transferStatus)
+			raw := m.transferErrorRaw
+			asText := m.transferErrorAsText
 			m.mu.Unlock()
 			if status != http.StatusOK {
+				if raw != "" || asText {
+					if asText {
+						w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+					} else {
+						w.Header().Set("Content-Type", "application/json")
+					}
+					w.WriteHeader(status)
+					if raw != "" {
+						_, _ = w.Write([]byte(raw))
+					}
+					return
+				}
 				w.WriteHeader(status)
 				writeJSON(w, map[string]string{"error": transferMessage2546(status)})
 				return
