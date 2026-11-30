@@ -1818,10 +1818,12 @@ func (c *IAMClient) UpdateUserRoleInOrgWithToken(token, orgID, userID, role stri
 
 // IAMTransferOwnershipError carries a non-2xx transfer-ownership response so
 // callers can map IAM status codes precisely (403/404/409/400/5xx) instead of
-// swallowing the failure (#2546 D5).
+// swallowing the failure (#2546 D5). Body keeps the raw upstream bytes so the
+// endpoint-missing predicate can inspect the response envelope (#2706).
 type IAMTransferOwnershipError struct {
 	StatusCode int
 	Message    string
+	Body       []byte
 }
 
 func (e *IAMTransferOwnershipError) Error() string {
@@ -1829,6 +1831,16 @@ func (e *IAMTransferOwnershipError) Error() string {
 		return fmt.Sprintf("transfer ownership failed (status %d): %s", e.StatusCode, e.Message)
 	}
 	return fmt.Sprintf("transfer ownership failed (status %d)", e.StatusCode)
+}
+
+// IsEndpointMissing reports whether the upstream IAM build does not expose the
+// transfer-ownership route at all (#2706). Delegates to the single envelope
+// predicate in iam_failure.go so the criterion is not duplicated.
+func (e *IAMTransferOwnershipError) IsEndpointMissing() bool {
+	if e == nil {
+		return false
+	}
+	return IAMEndpointMissing(e.StatusCode, e.Body)
 }
 
 // TransferOwnershipWithToken moves the single OWNER relation of an IAM
@@ -1848,7 +1860,7 @@ func (c *IAMClient) TransferOwnershipWithToken(token, orgID, targetUserID string
 		log.Printf("[IAMClient] Transferred org %s ownership to user %s (user token)", orgID, targetUserID)
 		return nil
 	}
-	return &IAMTransferOwnershipError{StatusCode: statusCode, Message: iamErrorMessage(respBody)}
+	return &IAMTransferOwnershipError{StatusCode: statusCode, Message: iamErrorMessage(respBody), Body: respBody}
 }
 
 // iamErrorMessage extracts beaconiam's `{"error": "..."}` (or `message`) payload
