@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react'
 import { formatCents, yuanToCents } from '../utils/money'
-import { Table, Tag, Button, Space, Spin, Modal, Form, Input, InputNumber, Select, Radio, Upload, Descriptions, Image, message, Popconfirm, Alert, Switch } from 'antd'
+import { Table, Tag, Button, Space, Spin, Modal, Form, Input, InputNumber, Select, Radio, Upload, Descriptions, Image, message, Popconfirm } from 'antd'
 import { EditOutlined, WarningOutlined, RollbackOutlined, FileTextOutlined, DeleteOutlined } from '@ant-design/icons'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { inventoryApi, lossApi, api, pricingApi, instrumentsApi, fetchBlob } from '../services/api'
 import { userFacingErrorMessage } from '../services/apiError'
 import FormConflictAlert from '../components/FormConflictAlert'
+import BatchPricingFields from '../components/BatchPricingFields'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
 import PermissionGate from '../components/PermissionGate'
 import { usePermission } from '../hooks/usePermission'
 import {
-  BATCH_PRICE_FIELDS,
   batchPricingFeedback,
   buildBatchPricingPayload,
   emptyBatchPricingValues,
@@ -460,32 +460,8 @@ export default function InstrumentStock() {
       >
         <FormConflictAlert text={priceConflict} testId="stock-price-conflict" />
         <Form form={priceForm} layout="vertical" initialValues={emptyBatchPricingValues()} onValuesChange={() => { if (priceConflict) setPriceConflict('') }}>
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            message="勾选要修改的项并填写金额；未勾选的项不会被改动。日租金/逾期日租金须大于 0，押金可为 0（显式零押金）。"
-          />
-          {BATCH_PRICE_FIELDS.map((field) => (
-            <div key={field.key} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-              <Form.Item name={[field.key, 'enabled']} valuePropName="checked" noStyle>
-                <Switch checkedChildren="改" unCheckedChildren="不改" />
-              </Form.Item>
-              <span style={{ width: 88 }}>{field.label}</span>
-              <Form.Item noStyle shouldUpdate>
-                {({ getFieldValue }) => (
-                  <Form.Item name={[field.key, 'value']} noStyle>
-                    <InputNumber
-                      style={{ flex: 1 }}
-                      min={0}
-                      placeholder={field.unit}
-                      disabled={!getFieldValue([field.key, 'enabled'])}
-                    />
-                  </Form.Item>
-                )}
-              </Form.Item>
-            </div>
-          ))}
+          {/* #2711：依赖态/缩进/提示文案的唯一 owner（两页共用，禁止各自再写一份） */}
+          <BatchPricingFields form={priceForm} />
         </Form>
       </Modal>
       <Space style={{ marginBottom: 8 }}>
