@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "issue": 2729,
+  "base_ref": "origin/develop",
+  "base_sha": "ee36c746b0b414895e91172cc1fc3435de785819",
+  "head_sha": "a7b71331fcf0786947c433118f3d9034cec40d28",
+  "claimed_at": "2026-11-30T19:43:49Z",
+  "node": "node-tuneloop-work-dd207429"
+}

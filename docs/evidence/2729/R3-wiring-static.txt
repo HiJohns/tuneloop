@@ -1,0 +1,20 @@
+# build=1.0.a7b71331f # commit=a7b71331fcf0786947c433118f3d9034cec40d28 # dirty=false
+# generated_at=2026-11-30T19:44:04Z HEAD=a7b71331fcf0786947c433118f3d9034cec40d28
+STAFF_RUBRIC_PERSIST_RAW=1 STAFF_RUBRIC_TOAST_RAW=0
+PLATFORM_RUBRIC_PERSIST_RAW=2 PLATFORM_RUBRIC_TOAST_RAW=0
+TECH_RUBRIC_PERSIST_RAW=2 TECH_RUBRIC_TOAST_RAW=0
+STAFF_RUBRIC_BEFORE_TOAST=1
+PLATFORM_STAFF_PERSIST=1
+TECH_PERSIST_RUBRIC=1
+SHARED_ALERT_REUSE=3
+PAGE_LOCAL_CODE_LIST=0
+CONFLICT_REFRESH_ADVICE=0
+7:import { isBusinessCorrectableConflict } from '../utils/formConflict'
+361:      } else if (isBusinessCorrectableConflict(result)) {
+10:import { conflictText, isBusinessCorrectableConflict } from '../../../utils/formConflict'
+75:      } else if (isBusinessCorrectableConflict(resp)) {
+83:      if (isBusinessCorrectableConflict(error)) {
+7:import { conflictText, isBusinessCorrectableConflict } from '../../utils/formConflict'
+118:      } else if (isBusinessCorrectableConflict(resp)) {
+127:      if (isBusinessCorrectableConflict(e)) {
+R3_OK=1
