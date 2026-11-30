@@ -92,7 +92,7 @@ app_probe() { # file -> prints three 0/1 tokens
   awk '/if \(!response\.ok\)/{inb=1} inb{print} inb && /^[[:space:]]*return$/{exit}' "$file" > "$WORK/app-block.jsx" 2>/dev/null
   local block="$WORK/app-block.jsx"
   local raw=0 describer=0 parses=0
-  grep -q "throw new Error('Token exchange failed" "$block" && raw=1
+  grep -q 'Token exchange failed' "$block" && raw=1
   grep -q 'describeCallbackFailure(' "$block" && describer=1
   grep -q 'response.json()' "$block" && parses=1
   printf '%s %s %s\n' "$raw" "$describer" "$parses"
@@ -133,10 +133,11 @@ case "$MODE" in
     MAIN_HAS_508=0; git -C "$BEACONIAM_DIR" merge-base --is-ancestor 4a0cb5c origin/main 2>/dev/null && MAIN_HAS_508=1
     MAIN_HAS_511=0; git -C "$BEACONIAM_DIR" merge-base --is-ancestor 8fa5eb9 origin/main 2>/dev/null && MAIN_HAS_511=1
     # 能力存在性（只看 origin/main 是否真有回灌实现，不看分叉计数）
-    SELORG_CODE="$(git -C "$BEACONIAM_DIR" grep -c issueOrgBoundCode origin/main -- '*.go' 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')"
+    SELORG_CODE="$(git -C "$BEACONIAM_DIR" grep -c issueOrgBoundCode origin/main -- '*.go' 2>/dev/null | awk -F: '{s+=$NF} END{print s+0}')"
     MAIN_HAS_SELECT_ORG_CODE=0; [ "${SELORG_CODE:-0}" -ge 1 ] && MAIN_HAS_SELECT_ORG_CODE=1
+    # token 语义 = 分叉计数本身（0 表示 main 上没有任何 origin/main 缺失的提交）
     DIVERGED="$(git -C "$BEACONIAM_DIR" rev-list --count origin/main..main 2>/dev/null || echo missing)"
-    IAM_MAIN_DIVERGED=0; [ "$DIVERGED" = "0" ] && IAM_MAIN_DIVERGED=1
+    IAM_MAIN_DIVERGED="${DIVERGED:-missing}"
 
     MIG=0
     for sym in runUniqueOwnerMigration runAuthorizationCodeOrgContextMigration runWxMergeTicketMigration; do
@@ -148,7 +149,8 @@ case "$MODE" in
     git -C "$BEACONIAM_DIR" grep -q 'transfer-ownership' origin/main -- 'cmd/api/main.go' 2>/dev/null && ROUTES=$((ROUTES + 1))
     IAM_ROUTES_BOTH=0; [ "$ROUTES" -ge 2 ] && IAM_ROUTES_BOTH=1
     IAM_UI_OAUTH_WIRING=0
-    git -C "$BEACONIAM_DIR" grep -q 'original_code' origin/main -- 'ui/src/pages/SelectOrg.tsx' 2>/dev/null && IAM_UI_OAUTH_WIRING=1
+    # UI 回灌：SelectOrg 传 originalCode（页面层）+ api.ts 映射为 original_code（请求层）
+    git -C "$BEACONIAM_DIR" grep -Eq 'original_code|originalCode' origin/main -- 'ui/src/pages/SelectOrg.tsx' 'ui/src/services/api.ts' 2>/dev/null && IAM_UI_OAUTH_WIRING=1
     REMOTE_TIP="$(git -C "$BEACONIAM_DIR" ls-remote --heads origin "$IAM_TEMP_BRANCH" 2>/dev/null | awk '{print $1}')"
     IAM_REMOTE_TEMP_BRANCH=0; [ "$REMOTE_TIP" = "$IAM_TEMP_TIP_EXPECTED" ] && IAM_REMOTE_TEMP_BRANCH=1
 
@@ -201,7 +203,7 @@ case "$MODE" in
       printf 'NEG_WRONG_DIR_NO_GAP_CLAIM=%s\n' "$([ "$NEG_GAP" = "0" ] && echo 1 || echo 0)"
       if [ "$IAM_DIR_OK" = "1" ] && [ "$MAIN_HAS_514" = "1" ] && [ "$MAIN_HAS_515" = "1" ] && \
          [ "$MAIN_HAS_516" = "1" ] && [ "$MAIN_HAS_506" = "1" ] && [ "$MAIN_HAS_508" = "1" ] && \
-         [ "$MAIN_HAS_511" = "1" ] && [ "$MAIN_HAS_SELECT_ORG_CODE" = "1" ] && [ "$IAM_MAIN_DIVERGED" = "1" ] && \
+         [ "$MAIN_HAS_511" = "1" ] && [ "$MAIN_HAS_SELECT_ORG_CODE" = "1" ] && [ "$IAM_MAIN_DIVERGED" = "0" ] && \
          [ "$IAM_MIGRATIONS_BOTH" = "1" ] && [ "$IAM_ROUTES_BOTH" = "1" ] && [ "$IAM_UI_OAUTH_WIRING" = "1" ] && \
          [ "$IAM_REMOTE_TEMP_BRANCH" = "1" ] && [ "$WORKTREE_DIRTY_UNTOUCHED" = "1" ] && \
          [ "$NEG_EXIT" = "2" ] && [ "$NEG_GAP" = "0" ]; then
