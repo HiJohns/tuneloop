@@ -1,0 +1,38 @@
+# build=1.0.5103df7 # commit=5103df773cbc76962dcce639a2831778894b605f # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-225983 at_ms=1796018626857 wait_ms=17186
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-225983 wait_ms=17186
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796018659101 hold_ms=32244
+GOFMT_OUTPUT:
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-229754 at_ms=1796018664554 wait_ms=3955
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-229754 wait_ms=3955
+ok  	tuneloop-backend	0.067s [no tests to run]
+ok  	tuneloop-backend/bindmsg	0.057s [no tests to run]
+?   	tuneloop-backend/cmd/migrate	[no test files]
+ok  	tuneloop-backend/database	0.062s [no tests to run]
+ok  	tuneloop-backend/handlers	3.070s [no tests to run]
+?   	tuneloop-backend/handlers/testfixtures	[no test files]
+?   	tuneloop-backend/internal/engine	[no test files]
+?   	tuneloop-backend/internal/service	[no test files]
+?   	tuneloop-backend/internal/tasks	[no test files]
+ok  	tuneloop-backend/middleware	0.026s [no tests to run]
+ok  	tuneloop-backend/models	0.018s [no tests to run]
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+ok  	tuneloop-backend/service	0.012s [no tests to run]
+ok  	tuneloop-backend/services	0.023s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.007s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.013s [no tests to run]
+?   	tuneloop-backend/testutil	[no test files]
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796018747960 hold_ms=83406
+BUILD_EXIT=0
+GOFMT_DIFF=0
+COMPILE_SMOKE_EXIT=0
+API_RENAME_404_SPLIT=3
+API_ENDPOINT_MISSING_RULE=1
+R4_OK=1

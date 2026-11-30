@@ -60,6 +60,11 @@ type fakeIAMSite2455 struct {
 	orgNames    map[string]map[string]bool // parent org id -> lower(name) set
 	orgIDs      map[string]string          // live org id -> parent org id
 	onCreate    func()
+	// #2707: when rename404Body is non-empty (or rename404Text is set) the rename
+	// endpoint answers 404 with those exact bytes instead of 200. Zero values keep
+	// the #2455 behaviour byte for byte (no existing assertion changes).
+	rename404Body string
+	rename404Text bool
 }
 
 func newFakeIAMSite2455(t *testing.T) *fakeIAMSite2455 {
@@ -137,7 +142,21 @@ func newFakeIAMSite2455(t *testing.T) *fakeIAMSite2455 {
 		case r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/organizations/"):
 			f.mu.Lock()
 			f.renameCalls++
+			rename404Body := f.rename404Body
+			rename404Text := f.rename404Text
 			f.mu.Unlock()
+			if rename404Body != "" || rename404Text {
+				if rename404Text {
+					w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+				} else {
+					w.Header().Set("Content-Type", "application/json")
+				}
+				w.WriteHeader(http.StatusNotFound)
+				if rename404Body != "" {
+					_, _ = w.Write([]byte(rename404Body))
+				}
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"id":   strings.TrimPrefix(r.URL.Path, "/api/v1/organizations/"),
 				"name": "renamed",
@@ -199,6 +218,16 @@ func (f *fakeIAMSite2455) setOnCreate(hook func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.onCreate = hook
+}
+
+// setRename404 makes the next PUT /organizations/:id answer 404 with the given
+// bytes (#2707). asText selects text/plain (net/http default 404 shape); an
+// empty body with asText=true models a stripped body.
+func (f *fakeIAMSite2455) setRename404(body string, asText bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rename404Body = body
+	f.rename404Text = asText
 }
 
 // applySiteNameIndex2455 executes the real up migration and guarantees the

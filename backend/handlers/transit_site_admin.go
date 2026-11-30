@@ -276,6 +276,11 @@ func UpdateAdminTransitSite(c *gin.Context) {
 			}
 			if iamErr != nil {
 				log.Printf("[UpdateAdminTransitSite] IAM organization rename failed org_id=%s: %v", site.OrgID, iamErr)
+				// #2707：端点缺失（上游未部署该路由）先于 ErrIAMOrgNotFound 分流。
+				if status, code, message, ok := iamEndpointMissingFailure(iamErr); ok {
+					c.JSON(status, gin.H{"code": code, "message": message})
+					return
+				}
 				switch {
 				case errors.Is(iamErr, services.ErrIAMForbidden):
 					c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "IAM 拒绝修改组织名（权限不足）"})
