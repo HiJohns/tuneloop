@@ -1,5 +1,5 @@
-# build=1.0.2dba20e1e # commit=2dba20e1ea7c8a54a66d6625927232619129ee9b # dirty=false
-GENERATED_AT_HEAD=6b71d0746334b1486505ab546aa3d4b5bf170a4c
+# build=1.0.6b71d0746 # commit=6b71d0746334b1486505ab546aa3d4b5bf170a4c # dirty=false
+GENERATED_AT_HEAD=8a13df874296100d54426dfbb444efd49978fb68
 # PUT /users/:id（users.roles=[] / users.role=repair_technician / 两个网点 membership / 请求 role=site_admin）
 GO_TEST_EXIT=0
 UPDATE_HTTP=200
@@ -9,6 +9,6 @@ USERS_MIRROR_COUNT=3
 SITE_A_ROLES=site_admin,repair_technician
 SITE_B_ROLES=site_admin
 OLD_SINGLE_MIRROR=0
---- PASS: TestStaffUpdateMirrorBaseline2703 (1.35s)
+--- PASS: TestStaffUpdateMirrorBaseline2703 (1.30s)
 R4_OK
 # RESULT=PASS

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2703,
-  "build": "1.0.2dba20e1e",
-  "commit": "2dba20e1ea7c8a54a66d6625927232619129ee9b",
+  "build": "1.0.6b71d0746",
+  "commit": "6b71d0746334b1486505ab546aa3d4b5bf170a4c",
   "dirty": false,
   "plan_sha256": "be0abb48dfc96db9d08c56a68fcba9054e90db3e2a246a87d1474c31eefb8358",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2703 (branch issue-2703, base origin/develop 97150c5); Postgres test DB 127.0.0.1:15433 (tuneloop_test); gin in-process routes for GET /admin/staff/:id and PUT /users/:id; services.PlanUserRolesBackfill/RenderUserRolesBackfillSQL executed against that DB; frontend-pc node --test (node 22) + eslint + npm run build; Go 1.22.5 toolchain; host heavy-lock via heavy-run.sh",

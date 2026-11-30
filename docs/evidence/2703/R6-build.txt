@@ -1,25 +1,25 @@
-# build=1.0.2dba20e1e # commit=2dba20e1ea7c8a54a66d6625927232619129ee9b # dirty=false
-GENERATED_AT_HEAD=d16a49385f67aa70f32804316413da4c0ab29775
+# build=1.0.6b71d0746 # commit=6b71d0746334b1486505ab546aa3d4b5bf170a4c # dirty=false
+GENERATED_AT_HEAD=8a13df874296100d54426dfbb444efd49978fb68
 BUILD_CMD=cd backend && go build ./...
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s245-p245-db6a29 at_ms=1796014175839 wait_ms=1726
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s245-p245-db6a29 wait_ms=1726
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796014218714 hold_ms=42875
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s245-p245-db6a29 at_ms=1796023940620 wait_ms=292
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s245-p245-db6a29 wait_ms=292
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796023989307 hold_ms=48687
 BUILD_EXIT=0
 VET_CMD=cd backend && go vet ./services ./handlers
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s245-p245-db6a29 wait_ms=511
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s245-p245-db6a29 wait_ms=295
 # github.com/mattn/go-sqlite3
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796014255254 hold_ms=35612
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796024003265 hold_ms=13417
 VET_EXIT=0
 COMPILE_SMOKE_CMD=cd backend && go test ./... -run '^$' -count=1
 ?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
 ?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
 ?   	tuneloop-backend/tools/oss_smoke	[no test files]
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796014422902 hold_ms=166300
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796024141170 hold_ms=137235
 COMPILE_SMOKE_EXIT=0
 REGRESSION_CMD=cd backend && go test ./handlers -run 'Role|Staff|Personnel' -count=1
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s245-p245-db6a29 wait_ms=332
-ok  	tuneloop-backend/handlers	122.299s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796014561756 hold_ms=138284
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s245-p245-db6a29 wait_ms=413
+ok  	tuneloop-backend/handlers	119.523s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796024275736 hold_ms=133855
 REGRESSION_EXIT=0
 R6_OK
 # RESULT=PASS

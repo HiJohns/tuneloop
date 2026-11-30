@@ -1,5 +1,5 @@
-# build=1.0.2dba20e1e # commit=2dba20e1ea7c8a54a66d6625927232619129ee9b # dirty=false
-GENERATED_AT_HEAD=495b9c10b3ef5c0dc08286410fac7e2098c1b5fa
+# build=1.0.6b71d0746 # commit=6b71d0746334b1486505ab546aa3d4b5bf170a4c # dirty=false
+GENERATED_AT_HEAD=8a13df874296100d54426dfbb444efd49978fb68
 # PlanUserRolesBackfill / RenderUserRolesBackfillSQL（4 seed：U1 网点多角色 / U2 直属+师傅 / U3 纯顾客 / U4 已一致）
 GO_TEST_EXIT=0
 PLAN_ROWS=4
@@ -19,6 +19,6 @@ ROLLBACK_ROWS=2
 ROLLBACK_IDEMPOTENT=1
 U4_UNTOUCHED=1
 NEG_EMPTY_DESIRED_WRITTEN=0
---- PASS: TestUserRolesBackfill2703 (0.55s)
+--- PASS: TestUserRolesBackfill2703 (1.66s)
 R2_OK
 # RESULT=PASS

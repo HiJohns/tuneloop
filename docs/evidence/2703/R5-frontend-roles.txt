@@ -1,5 +1,5 @@
-# build=1.0.2dba20e1e # commit=2dba20e1ea7c8a54a66d6625927232619129ee9b # dirty=false
-GENERATED_AT_HEAD=14b0afbae4939a03e157e2389367acc57b382dfc
+# build=1.0.6b71d0746 # commit=6b71d0746334b1486505ab546aa3d4b5bf170a4c # dirty=false
+GENERATED_AT_HEAD=8a13df874296100d54426dfbb444efd49978fb68
 # staffForm.describeRoleSet（纯函数）+ StaffEdit 接线 + ESLint + PC 生产构建 + ui.md 口径
 NODE_TEST_EXIT=0
 NODE_TEST_PASS=11
