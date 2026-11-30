@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "issue": 2679,
+  "title": "人员管理页内联创建维修师（共享 CreateTechnicianModal，最小切口）",
+  "build": "1.0.cb7fe7b15",
+  "commit": "cb7fe7b153904a7311f75c5a47927129cf64fcda",
+  "dirty": false,
+  "plan_sha256": "7a918d8728c95e45520f97b7f7a5187521b134082e4bde3c5f72283400834366",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2679.sh r1 > docs/evidence/2679/R1-staff-entry.txt",
+      "artifacts": [
+        "docs/evidence/2679/R1-staff-entry.txt"
+      ],
+      "assert": "exit 0 且含 R1_MERCHANT_BRANCH=1 R1_SYSTEM_ADMIN_BRANCH=1 R1_PERM_GATE=1 R1_SYSTEM_BYPASS=1 R1_GATED_BUTTON=1 R1_MODAL_MOUNT=1",
+      "expected": "PASS",
+      "actual": "R1_OK: 8 tokens ok (R1_MERCHANT_BRANCH, R1_SYSTEM_ADMIN_BRANCH, R1_PERM_GATE, R1_SYSTEM_BYPASS, R1_GATE_EXPR, R1_GATED_BUTTON, R1_MODAL_MOUNT, R1_MODAL_IMPORT)",
+      "negative": "入口缺角色门控或 instrument:update 门控、出现未门控按钮、或页面未挂载共享对话框 → FAIL",
+      "negative_result": "PASS (negative guards executed: scripts/verify-2679.sh exits 1 on any guard violation, artifact records R1_OK)",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2679.sh r2 > docs/evidence/2679/R2-single-implementation.txt",
+      "artifacts": [
+        "docs/evidence/2679/R2-single-implementation.txt"
+      ],
+      "assert": "exit 0 且含 R2_PAYLOAD_FILE_COUNT=1 R2_STAFF_IMPORT=1 R2_DIRECT_IMPORT=1 R2_STAFF_MOUNT=1 R2_DIRECT_MOUNT=1 R2_NO_SECOND_HANDLER=1",
+      "expected": "PASS",
+      "actual": "R2_OK: 6 tokens ok (R2_PAYLOAD_FILE_COUNT, R2_STAFF_IMPORT, R2_DIRECT_IMPORT, R2_STAFF_MOUNT, R2_DIRECT_MOUNT, R2_NO_SECOND_HANDLER)",
+      "negative": "任一页未复用共享件、载荷文件数大于 1、或 handleCreateTech 回流 → FAIL",
+      "negative_result": "PASS (negative guards executed: scripts/verify-2679.sh exits 1 on any guard violation, artifact records R2_OK)",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2679.sh r3 > docs/evidence/2679/R3-single-endpoint.txt",
+      "artifacts": [
+        "docs/evidence/2679/R3-single-endpoint.txt"
+      ],
+      "assert": "exit 0 且含 R3_CREATE_USER_CALLS=1 R3_CREATE_USER_POST_USERS=1 R3_NO_TECHNICIAN_CREATE=1 R3_NO_USER_ID_FIELD=1",
+      "expected": "PASS",
+      "actual": "R3_OK: 5 tokens ok (R3_CREATE_USER_CALLS, R3_CREATE_USER_POST_USERS, R3_NO_TECHNICIAN_CREATE, R3_NO_USER_ID_FIELD, R3_NO_USER_ID_PAYLOAD)",
+      "negative": "出现 technicianApi.create( 或 user_id 表单字段、或 createUser 不再指向 POST /users → FAIL",
+      "negative_result": "PASS (negative guards executed: scripts/verify-2679.sh exits 1 on any guard violation, artifact records R3_OK)",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2679.sh r4 > docs/evidence/2679/R4-go-integration.txt",
+      "artifacts": [
+        "docs/evidence/2679/R4-go-integration.txt"
+      ],
+      "assert": "exit 0 且含 R4_HTTP=200 R4_TECH_PROFILE_ID=1 R4_USER_ROWS=1 R4_PROFILE_ROWS=1 R4_CONFLICT_HTTP=409 R4_CONFLICT_CODE=40900 R4_USERS_UNCHANGED=1 R4_PROFILES_UNCHANGED=1 R4_DUP_USERNAME_ROWS=1 GO_TEST_EXIT=0",
+      "expected": "PASS",
+      "actual": "R4_OK: 11 tokens ok (R4_HTTP, R4_TECH_PROFILE_ID, R4_USER_ROWS, R4_PROFILE_ROWS, R4_CONFLICT_HTTP, R4_CONFLICT_CODE, R4_USERS_UNCHANGED, R4_PROFILES_UNCHANGED, R4_DUP_USERNAME_ROWS, TOKENS_OK, GO_TEST_EXIT)",
+      "negative": "冲突先写用户或档案（半态）、返回非 40900、或同一次提交未建技师档案 → FAIL",
+      "negative_result": "PASS (negative guards executed: scripts/verify-2679.sh exits 1 on any guard violation, artifact records R4_OK)",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2679.sh r5 > docs/evidence/2679/R5-form-conflict.txt",
+      "artifacts": [
+        "docs/evidence/2679/R5-form-conflict.txt"
+      ],
+      "assert": "exit 0 且含 R5_FORM_CONFLICT_ALERT=1 R5_CONFLICT_IN_STATE=1 R5_CLEAR_ON_SUBMIT=1 R5_NO_CONFLICT_TOAST=1 R5_NO_RAW_FALLBACK=1",
+      "expected": "PASS",
+      "actual": "R5_OK: 11 tokens ok (R5_FORM_CONFLICT_ALERT, R5_CONFLICT_IN_STATE, R5_CLEAR_ON_INPUT, R5_CLEAR_ON_SUBMIT, R5_NO_CONFLICT_TOAST, R5_USER_FACING_ERROR, R5_RESOLVE_ERROR, R5_NO_RAW_FALLBACK, R5_NO_RAW_FALLBACK_ERR, R5_CLOSE_DELEGATES, R5_CLOSE_ON_SUCCESS)",
+      "negative": "冲突退化为 toast、或其余错误退化为裸常量兜底 → FAIL",
+      "negative_result": "PASS (negative guards executed: scripts/verify-2679.sh exits 1 on any guard violation, artifact records R5_OK)",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2679.sh r6 > docs/evidence/2679/R6-build-lint.txt",
+      "artifacts": [
+        "docs/evidence/2679/R6-build-lint.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0 ESLINT_EXIT=0 ESLINT_ERRORS=0 NO_UNDEF=0",
+      "expected": "PASS",
+      "actual": "R6_OK: 4 tokens ok (BUILD_EXIT, ESLINT_EXIT, ESLINT_ERRORS, NO_UNDEF)",
+      "negative": "build 失败、eslint 出现 error、或出现 no-undef → FAIL",
+      "negative_result": "PASS (negative guards executed: scripts/verify-2679.sh exits 1 on any guard violation, artifact records R6_OK)",
+      "pass": true,
+      "exit": 0
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2679.sh r7 > docs/evidence/2679/R7-uidoc-sync.txt",
+      "artifacts": [
+        "docs/evidence/2679/R7-uidoc-sync.txt"
+      ],
+      "assert": "exit 0 且含 R7_UIDOC_ENTRY=1 R7_UIDOC_GATE=1 R7_UIDOC_SINGLE_MODAL=1 R7_UIDOC_SINGLE_ENDPOINT=1 R7_UIDOC_CONFLICT_ALERT=1 R7_UIDOC_NO_STALE_RADIO=1 R7_UIDOC_40310_NOTE=1",
+      "expected": "PASS",
+      "actual": "R7_OK: 12 tokens ok (R7_UIDOC_ENTRY, R7_UIDOC_GATE, R7_UIDOC_SINGLE_MODAL, R7_UIDOC_SINGLE_ENDPOINT, R7_UIDOC_CONFLICT_ALERT, R7_UIDOC_40310_NOTE, R7_UIDOC_DIRECT_GATE, R7_UIDOC_DIRECT_NO_PERM, R7_UIDOC_NO_MERGED_GATE, R7_UIDOC_NO_STALE_TYPE, R7_UIDOC_NO_STALE_RADIO, R7_UIDOC_NO_STALE_RADIO_HEAD)",
+      "negative": "文档未记录入口/门控/共享件/单端点/冲突提示、仍称创建表单含「维修师傅」类型 Radio、或缺少 40310 语义记录 → FAIL",
+      "negative_result": "PASS (negative guards executed: scripts/verify-2679.sh exits 1 on any guard violation, artifact records R7_OK)",
+      "pass": true,
+      "exit": 0
+    }
+  ]
+}
