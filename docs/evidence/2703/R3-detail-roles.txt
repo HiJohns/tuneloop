@@ -1,0 +1,17 @@
+# build=1.0.2dba20e1e # commit=2dba20e1ea7c8a54a66d6625927232619129ee9b # dirty=false
+GENERATED_AT_HEAD=495b9c10b3ef5c0dc08286410fac7e2098c1b5fa
+# GET /admin/staff/:id（users.roles=[] + site_members.roles=[site_member,repair_technician]）
+GO_TEST_EXIT=0
+DETAIL_HTTP=200
+DETAIL_ROLES_COUNT=2
+DETAIL_HAS_SITE_MEMBER=1
+DETAIL_HAS_REPAIR=1
+DETAIL_PRIMARY=repair_technician
+MIRROR_WINS_COUNT=1
+MIRROR_WINS_VALUE=site_admin
+READ_NO_WRITEBACK=1
+NEG_CUSTOMER_HTTP=404
+NEG_CUSTOMER_ROLES_COUNT=0
+--- PASS: TestStaffDetailRoles2703 (1.17s)
+R3_OK
+# RESULT=PASS

@@ -1,0 +1,14 @@
+# build=1.0.2dba20e1e # commit=2dba20e1ea7c8a54a66d6625927232619129ee9b # dirty=false
+GENERATED_AT_HEAD=495b9c10b3ef5c0dc08286410fac7e2098c1b5fa
+# services.FilterKnownRoleCodes / KnownRoleCode（6 组输入）
+GO_TEST_EXIT=0
+CASE1_LEN=2
+CASE2_LEN=1
+CASE3_LEN=0
+CASE4_LEN=0
+CASE5_ORDER=1
+CASE6_LEN=0
+FILTER_FAIL=0
+--- PASS: TestRoleCodeFilter2703 (0.00s)
+R1_OK
+# RESULT=PASS

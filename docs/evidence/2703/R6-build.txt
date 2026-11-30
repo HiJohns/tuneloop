@@ -1,0 +1,25 @@
+# build=1.0.2dba20e1e # commit=2dba20e1ea7c8a54a66d6625927232619129ee9b # dirty=false
+GENERATED_AT_HEAD=495b9c10b3ef5c0dc08286410fac7e2098c1b5fa
+BUILD_CMD=cd backend && go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-3662185 at_ms=1796010432794 wait_ms=683
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3662185 wait_ms=683
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796010479474 hold_ms=46680
+BUILD_EXIT=0
+VET_CMD=cd backend && go vet ./services ./handlers
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3666422 wait_ms=1425
+# github.com/mattn/go-sqlite3
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796010501316 hold_ms=19782
+VET_EXIT=0
+COMPILE_SMOKE_CMD=cd backend && go test ./... -run '^$' -count=1
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796010683402 hold_ms=180940
+COMPILE_SMOKE_EXIT=0
+REGRESSION_CMD=cd backend && go test ./handlers -run 'Role|Staff|Personnel' -count=1
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3690311 wait_ms=222
+ok  	tuneloop-backend/handlers	135.740s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796010832666 hold_ms=148865
+REGRESSION_EXIT=0
+R6_OK
+# RESULT=PASS

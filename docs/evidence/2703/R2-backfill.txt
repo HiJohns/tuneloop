@@ -1,0 +1,24 @@
+# build=1.0.2dba20e1e # commit=2dba20e1ea7c8a54a66d6625927232619129ee9b # dirty=false
+GENERATED_AT_HEAD=495b9c10b3ef5c0dc08286410fac7e2098c1b5fa
+# PlanUserRolesBackfill / RenderUserRolesBackfillSQL（4 seed：U1 网点多角色 / U2 直属+师傅 / U3 纯顾客 / U4 已一致）
+GO_TEST_EXIT=0
+PLAN_ROWS=4
+PLAN_NEEDS_UPDATE=2
+PLAN_SKIP_NO_STAFF=1
+PLAN_NOOP=1
+U1_DESIRED=site_member,repair_technician
+U2_DESIRED=merchant_staff,repair_technician
+U1_PRIMARY=repair_technician
+U2_PRIMARY=repair_technician
+SQL_HAS_DISTINCT_WHERE=1
+SQL_UP_SORTED=1
+APPLY_FIRST_ROWS=2
+APPLY_SECOND_ROWS=0
+IDEMPOTENT=1
+ROLLBACK_ROWS=2
+ROLLBACK_IDEMPOTENT=1
+U4_UNTOUCHED=1
+NEG_EMPTY_DESIRED_WRITTEN=0
+--- PASS: TestUserRolesBackfill2703 (0.55s)
+R2_OK
+# RESULT=PASS
