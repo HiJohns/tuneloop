@@ -1,0 +1,22 @@
+# build=1.0.edbd126 # commit=edbd126d621dd2f4c4b0477010545070343689dd # dirty=false
+# tree=edbd126d621dd2f4c4b0477010545070343689dd
+BASE_REF=0374ef22dd96a81620034cfdb482c6d26a104f7e
+CHANGED_FILES=12
+docs/evidence/2257/R1-report-closure.txt
+docs/evidence/2257/R2-residual-registry.txt
+docs/evidence/2257/R3-batch-consistency.txt
+docs/evidence/2257/R4-iso-coverage.txt
+docs/evidence/2257/R5-iso-tests.txt
+docs/evidence/2257/R6-migration-replay.txt
+docs/evidence/2257/R7-readonly-boundary.txt
+docs/evidence/2257/claim-base.json
+docs/evidence/2257/plan.md
+docs/evidence/2257/pre-ready-2257.json
+docs/ops/tenant-id-migration-report.md
+scripts/verify-2257.sh
+CHANGED_FILES_ALLOWED=1
+OUT_OF_SCOPE=none
+DDL_HITS=0
+BACKEND_DIFF_LINES=0
+R7_OK=1
+EXIT=0

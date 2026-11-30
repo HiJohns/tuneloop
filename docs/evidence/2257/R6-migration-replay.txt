@@ -1,0 +1,83 @@
+# build=1.0.edbd126 # commit=edbd126d621dd2f4c4b0477010545070343689dd # dirty=false
+# tree=edbd126d621dd2f4c4b0477010545070343689dd
+PSQL_FOUND=1
+REPLAY_DB=tuneloop_test_local
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: bak_2211_order_payment_records
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: bak_2211_points_transactions
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: bak_2211_users
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: brand_configs
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: instrument_photo_specs
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: inventory_transfers
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: maintenance_session_records
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: maintenance_sessions
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: maintenance_tickets
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: maintenance_workers
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: ownership_certificates
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: site_images
+bak_2211_order_payment_records|tenant_id_deprecated|1
+bak_2211_points_transactions|tenant_id_deprecated|1
+bak_2211_users|tenant_id_deprecated|1
+brand_configs|tenant_id_deprecated|1
+instrument_photo_specs|tenant_id_deprecated|1
+inventory_transfers|tenant_id_deprecated|1
+maintenance_session_records|tenant_id_deprecated|1
+maintenance_sessions|tenant_id_deprecated|1
+maintenance_tickets|tenant_id_deprecated|1
+maintenance_workers|tenant_id_deprecated|1
+ownership_certificates|tenant_id_deprecated|1
+site_images|tenant_id_deprecated|1
+REPLAY_TABLES_RENAMED=12
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: bak_2211_order_payment_records
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: bak_2211_points_transactions
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: bak_2211_users
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: brand_configs
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: instrument_photo_specs
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: inventory_transfers
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: maintenance_session_records
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: maintenance_sessions
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: maintenance_tickets
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: maintenance_workers
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: ownership_certificates
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.down.sql:64: NOTICE:  RESTORED: site_images
+bak_2211_order_payment_records|tenant_id|1
+bak_2211_points_transactions|tenant_id|1
+bak_2211_users|tenant_id|1
+brand_configs|tenant_id|1
+instrument_photo_specs|tenant_id|1
+inventory_transfers|tenant_id|1
+maintenance_session_records|tenant_id|1
+maintenance_sessions|tenant_id|1
+maintenance_tickets|tenant_id|1
+maintenance_workers|tenant_id|1
+ownership_certificates|tenant_id|1
+site_images|tenant_id|1
+REPLAY_DOWN_RESTORED=12
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: bak_2211_order_payment_records
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: bak_2211_points_transactions
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: bak_2211_users
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: brand_configs
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: instrument_photo_specs
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: inventory_transfers
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: maintenance_session_records
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: maintenance_sessions
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: maintenance_tickets
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: maintenance_workers
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: ownership_certificates
+psql:/home/coder/worktrees/tuneloop/wt-2257/backend/database/migrations/20261128002_tenant_id_p4_batch1.up.sql:73: NOTICE:  RENAMED: site_images
+bak_2211_order_payment_records|tenant_id_deprecated|1
+bak_2211_points_transactions|tenant_id_deprecated|1
+bak_2211_users|tenant_id_deprecated|1
+brand_configs|tenant_id_deprecated|1
+instrument_photo_specs|tenant_id_deprecated|1
+inventory_transfers|tenant_id_deprecated|1
+maintenance_session_records|tenant_id_deprecated|1
+maintenance_sessions|tenant_id_deprecated|1
+maintenance_tickets|tenant_id_deprecated|1
+maintenance_workers|tenant_id_deprecated|1
+ownership_certificates|tenant_id_deprecated|1
+site_images|tenant_id_deprecated|1
+REPLAY_UP2_RENAMED=12
+REPLAY_UP_DOWN_UP_OK=1
+REPLAY_CONTRADICTIONS=0
+R6_OK=1
+EXIT=0
