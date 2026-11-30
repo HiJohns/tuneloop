@@ -1,4 +1,4 @@
-# build=1.0.8d5efe3d7 # commit=8d5efe3d7f1c0f3eb3b00a16d3416843d1ede900 # dirty=false
+# build=1.0.cb7fe7b15 # commit=cb7fe7b153904a7311f75c5a47927129cf64fcda # dirty=false
 == R2 两页复用同一共享件（无第二套实现） ==
 R2_PAYLOAD_FILE_COUNT=1
 R2_STAFF_IMPORT=1

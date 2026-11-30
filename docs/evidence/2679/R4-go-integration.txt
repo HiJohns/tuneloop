@@ -1,4 +1,4 @@
-# build=1.0.8d5efe3d7 # commit=8d5efe3d7f1c0f3eb3b00a16d3416843d1ede900 # dirty=false
+# build=1.0.cb7fe7b15 # commit=cb7fe7b153904a7311f75c5a47927129cf64fcda # dirty=false
 == R4 Go 集成：一次建 users + technician_profiles；用户名冲突 409/40900 无半态 ==
 R4_HTTP=200
 R4_TECH_PROFILE_ID=1

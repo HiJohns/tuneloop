@@ -1,4 +1,4 @@
-# build=1.0.8d5efe3d7 # commit=8d5efe3d7f1c0f3eb3b00a16d3416843d1ede900 # dirty=false
+# build=1.0.cb7fe7b15 # commit=cb7fe7b153904a7311f75c5a47927129cf64fcda # dirty=false
 == R3 提交只调一个端点（POST /users），不要求先建用户再绑档案 ==
 R3_CREATE_USER_CALLS=1
 R3_CREATE_USER_POST_USERS=1
