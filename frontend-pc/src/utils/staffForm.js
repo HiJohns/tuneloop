@@ -6,9 +6,9 @@
 // 不再以 users.role 单值作为判据来源（单值字段装不下多角色）。
 //
 // 存量行的 `roles` 仍是空数组时，回退链在**后端读路径**完成
-// （`GetStaffUser` 的 mirrorRolesForRead：users.roles → users.role → site_role →
-// merchant_role，只读、禁止据此回写）。前端只消费 `roles[]`，不再自行回退单值 ——
-// 否则「判据读单值」会以兜底名义回流（R6 单值判据残留扫描）。
+// （`GetStaffUser` 的 resolveStaffRoleSet：#2703 起为 users.roles → site_members.roles →
+// users.role → site_role → merchant_role，只读、禁止据此回写）。前端只消费 `roles[]`，
+// 不再自行回退单值 —— 否则「判据读单值」会以兜底名义回流（R6 单值判据残留扫描）。
 const ROLE_PRIORITY = ['merchant_admin', 'site_admin', 'repair_technician', 'merchant_staff', 'site_member']
 const PLATFORM_ROLES = ['namespace_admin', 'sys_admin']
 
@@ -53,8 +53,9 @@ export function isDualIdentity(user = {}) {
 
 // #2462 D6 + #2483：编辑页角色初值的域判定与回退链。
 // - #2626 D1：集合优先（`roles[]` 的派生主角色）；存量 `roles=[]` 的兜底已上移到
-//   后端读路径 `GetStaffUser.mirrorRolesForRead`（users.roles → users.role →
-//   site_role → merchant_role），前端不再读单值，避免单值判据回流；
+//   后端读路径 `GetStaffUser.resolveStaffRoleSet`（#2703：users.roles →
+//   site_members.roles → users.role → site_role → merchant_role），
+//   前端不再读单值，避免单值判据回流；
 // - 直属员工（无网点归属）的历史值可能被写成网点角色（存量脏数据），
 //   直接预填会让「保存」把它再次持久化成网点角色 → 仅修正显示/初始值：
 //   无 site_id 且 role ∈ {site_member, site_admin} → merchant_staff；

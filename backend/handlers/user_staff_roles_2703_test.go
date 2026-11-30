@@ -13,7 +13,6 @@ package handlers
 import (
 	"fmt"
 	"net/http"
-	"sort"
 	"strings"
 	"testing"
 
@@ -160,7 +159,6 @@ func TestStaffUpdateMirrorBaseline2703(t *testing.T) {
 	require.NoError(t, db.Raw("SELECT role, roles::text AS roles FROM users WHERE id = ?", targetID).Scan(&mirror).Error)
 
 	mirrorRoles := parseRolesList(mirror.Roles)
-	sort.SliceStable(mirrorRoles, func(i, j int) bool { return false }) // 保留写入顺序
 
 	var siteRows []struct {
 		SiteID    string

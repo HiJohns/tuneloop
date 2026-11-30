@@ -51,7 +51,7 @@ test('isDualIdentity detects both domains only', () => {
 
 // #2626 翻转（Round 1 audit 失败项 2）：原断言为「roles 为空时前端回退
 // role/site_role/merchant_role」。该兜底已上移到后端读路径
-// （`GetStaffUser.mirrorRolesForRead`），前端只消费 `roles[]`；
+// （`GetStaffUser.resolveStaffRoleSet`，见 #2703），前端只消费 `roles[]`；
 // 因此断言改为「后端把兜底值填进 roles[] 后，初值正确」，并保留
 // 「无网点 + 网点角色 → merchant_staff」的既有语义（#2462 D6）。
 // 旧期望：resolveInitialRole({ role: '', site_role: 'site_member' }) === 'site_member'

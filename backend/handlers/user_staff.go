@@ -1196,9 +1196,11 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 	db.Model(&models.TechnicianProfile{}).Where("user_id = ?", user.ID).Count(&techCount)
 	isSiteStaff := len(memberships) > 0
 	isDirectStaff := mm.MerchantID != "" || !isSiteStaff
-	// #2626 D1（过渡兜底，只读侧）：镜像列尚未回填完时按
-	// `users.roles` → `users.role` → `site_role` → `merchant_role` 顺序回退，
-	// 保证编辑页角色初值不为空。该回退**只用于读**，写侧禁止据此回写。
+	// #2626 D1 / #2703 D1（过渡兜底，只读侧）：`roles[]` 由 resolveStaffRoleSet 解析——
+	// 镜像 `users.roles` 非空即权威；镜像为空时按 active membership 的
+	// `site_members.roles`（多值，仅规范码）→ `users.role` → 主 membership `site_role`
+	// → `merchant_members.role` 回退，保证编辑页角色初值不为空。
+	// 该回退**只用于读**，写侧禁止据此回写。
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
 		"message": "success",
