@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "issue": 2700,
+  "build": "1.0.f5d0098ae",
+  "commit": "f5d0098ae0c2d9207c33048f2ab2e20fa3c2d0c4",
+  "dirty": false,
+  "plan_sha256": "f00772aad804b868d8a320c4308011b7aab81e1a7b0aa37d531aab325ae53f10",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2700 (branch issue-2700, base origin/develop 643b40f50); frontend-pc 静态扫描 + node --test（node v22.23.5，nvm v22 路径）+ npm run build（经 scripts/heavy-run.sh 取 host 锁）；worktree 的 frontend-pc/node_modules 为主工作树软链（package.json/package-lock.json 与 origin/develop 无差异，不入库）",
+  "gate": {
+    "plan_sha256": "f00772aad804b868d8a320c4308011b7aab81e1a7b0aa37d531aab325ae53f10"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2700.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2700/R1-red.txt"
+      ],
+      "assert": "exit 0；首行含 # build=1.0.、# commit=、# dirty=false；grep RED_SITES=3、RED_FILES=2、RED_T3=3、FALLBACK_ASCII_LEAK=0、NO_FALLBACK_ROWS=0，且三条 ROW 的 fallback 分别为 操作失败、读取商户资料失败、保存失败；末行 # RESULT=PASS",
+      "actual": "PASS：以首个 fix(issue-2700) 的父提交（643b40f50）为 BASE_REF 运行唯一扫描器，RED_SITES=3、RED_FILES=2、RED_T3=3、RED_ROWS=3；三条 ROW 依次为 MerchantManagement.jsx:210 fallback=操作失败、MerchantProfile.jsx:27 fallback=读取商户资料失败、MerchantProfile.jsx:57 fallback=保存失败，均 reachable=yes ascii=0 nofb=0",
+      "expected": "PASS",
+      "negative": "基线 PRE_SITES=0（基线取错或已含修复）或出现第 4 条 ROW → 该行 FAIL",
+      "negative_result": "未触发：基线恰为 Issue 表格中的 3 处站点（RED_ROWS=3），FALLBACK_ASCII_LEAK=0、NO_FALLBACK_ROWS=0；若修复前基线被误取到修复后提交，PRE_SITES=0 会使 RED_SITES=3 断言失败",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2700.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2700/R2-green.txt"
+      ],
+      "assert": "exit 0；首行 provenance；grep GREEN_SITES=0、CATCH_SITES=128、CATCH_RAW=0、CATCH_GUARDED=128、CATCH_NETWORK_FALLBACK=1、GATE_2612=PASS、WIRING_PASS=1、WIRING_RAW=0；末行 # RESULT=PASS",
+      "actual": "PASS：修后 --table 判定表 PRE_SITES=0/PRE_FILES=0（3 处裸透传清零）；全站汇总 CATCH_SITES=128=CATCH_RAW 0+CATCH_GUARDED 128（站点总数守恒，未靠站点消失假绿）、CATCH_FALLBACK_OK=128、CATCH_NETWORK_FALLBACK=1；#2612 全局护栏 RESULT: PASS (gate)；接线守卫 node --test 3 tests / pass 3 / fail 0 且输出 WIRING_SITES=3、WIRING_RAW=0",
+      "expected": "PASS",
+      "negative": "CATCH_SITES <128（靠站点消失假绿）、CATCH_RAW ≠0、或 GATE_2612=FAIL → 该行 FAIL",
+      "negative_result": "未触发：CATCH_SITES 修前修后恒为 128（128=0+128），verify-2612.sh gate 由 RED（CATCH_RAW=3、CATCH_NETWORK_FALLBACK=0）转 PASS；若把 3 处 catch 整段删除以「消灭站点」，CATCH_SITES 会 <128 而断言失败；若漏接线，WIRING_RAW>0 且 WIRING_PASS=0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2700.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2700/R3-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；grep LINT_EXIT=0、LINT_ERRORS=0；末行 # RESULT=PASS",
+      "actual": "PASS：node v22.23.5 下 npx eslint src/pages/merchant/MerchantProfile.jsx src/pages/MerchantManagement.jsx tests/catchGuardWiring-2700.test.mjs → LINT_EXIT=0、LINT_ERRORS=0（仅 MerchantManagement.jsx 的两条既有 warning：no-use-before-define / react-hooks/exhaustive-deps，非本单引入）",
+      "expected": "PASS",
+      "negative": "任一 eslint error（尤其 no-undef: userFacingErrorMessage）→ 该行 FAIL",
+      "negative_result": "未触发：0 error；若 MerchantProfile.jsx 漏加 userFacingErrorMessage import，no-undef 会让 LINT_EXIT≠0 且 LINT_ERRORS>0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2700.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2700/R4-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；grep PC_BUILD=0、BUILD_DONE=1；末行 # RESULT=PASS",
+      "actual": "PASS：cd frontend-pc && npm run build 经 scripts/heavy-run.sh（host 锁，hold_ms≈31.6s）执行，PC_BUILD=0、BUILD_DONE=1（匹配 vite 的 '✓ built in'），provenance dirty=false（构建基于 fix commit f5d0098ae 的干净树）",
+      "expected": "PASS",
+      "negative": "PC_BUILD ≠0 或产物含 unresolved import → 该行 FAIL",
+      "negative_result": "未触发：构建 exit 0 且输出 '✓ built in'；若 userFacingErrorMessage 的导入路径写错（如 '../../services/apiError.js' 拼错），vite 会 unresolved import 并以非 0 退出",
+      "pass": true
+    }
+  ]
+}
