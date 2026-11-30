@@ -1,0 +1,15 @@
+# build=1.0.db4e4ec97 # commit=db4e4ec976cb52d2c66b05ae9445314cef50ac68 # dirty=false
+GENERATED_AT_HEAD=c96250969b45c041780f521c9f3ec0e30b96d691
+BEACONIAM_WT=/home/coder/tmp/beaconiam-2708
+BEACONIAM_HEAD=33a15ca9ed0e5324543669e00579722ad09bd64b
+# 归一后不丢功能：构建 + 两侧定向单测 + UI 类型检查
+IAM_BUILD=0
+IAM_AUTH_TEST=0
+IAM_HANDLER_TEST=0
+IAM_UI_TSC=0
+IAM_508_TEST_CASE=1
+IAM_514_TEST_CASE=1
+ok  	beaconiam/internal/auth	16.055s
+ok  	beaconiam/internal/handler	10.793s
+R2_OK
+# RESULT=PASS

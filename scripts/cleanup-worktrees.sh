@@ -1,0 +1,1 @@
+/home/coder/.config/opencode/scripts/cleanup-worktrees.sh

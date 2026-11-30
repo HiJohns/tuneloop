@@ -2018,6 +2018,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 | Go (后端) | 编译通过 | `go build ./...` |
 | Go 单 Issue 验收 | **定向测试**（受影响包/符号）+ 编译冒烟；**不再逐 Issue 跑全量** | `go test ./<pkg> -run '<affected>' -count=1` + `go test ./... -run '^$' -count=1`（≈2–3 分钟） |
 | 批次验收（每个批次一次） | **全量** `go build ./... && go test ./...`，产物供各 Issue 计划引用 | `bash scripts/batch-gate.sh --batch <id>` |
+| **预生产发布后（每次 `make release` / 部署）** | 发布冒烟：版本/路由/鉴权/页面渲染 | `ssh cadenza "bash -s" < scripts/prerelease-smoke/api-smoke.sh`；`node scripts/prerelease-smoke/smoke.mjs`（详规见 `scripts/prerelease-smoke/README.md`） |
 
 > **#2651 吞吐规则（Owner 2026-11-26）**：逐 Issue 跑全量（且 `pre-ready` P5 还要跑 baseline 第二遍）实测 10–30 分钟/单，是吞吐瓶颈。改为：
 > 1. 单 Issue gate 只跑 `go build ./...` + 定向测试 + 编译冒烟（`-run '^$'`，全包编译 ≈148s）；
@@ -2030,6 +2031,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 - **JS 修改**：必须针对**修改涉及的文件**执行 ESLint，确认无 `no-undef` 错误。不要求无 warning（如 `no-unused-vars`），但必须 0 `no-undef`。
 - **移动端页面修改**：除 ESLint 外必须运行 `cd frontend-mobile && npm run smoke`，捕获渲染期 `TypeError`/`ReferenceError`（规则见 `docs/ops/page-smoke.md`）。
 - **Go 修改**：必须执行 `go build .` 确认编译通过。
+- **预生产发布后**：必跑 `scripts/prerelease-smoke/`（API + 页面渲染）。判定只看 `RESULT: PASS` 与 `PASS=n FAIL=0`；`SKIP:playwright-missing` / `SKIP:chromium-missing`（exit 78）**不得**当作 PASS 或 FAIL。该冒烟 API 全 stub / 无账号，**不覆盖业务正确性**（下单金额、支付回调、库存扣减、weapp 真机仍需人工）。
 - **Both**：同时涉及前后端的修改，两组验证都要做。
 - 验证结果必须写入 Work Summary Comment。
 

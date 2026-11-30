@@ -3,10 +3,22 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, Card, Form, Input, Modal, Select, Space, Table, Tag, message, Typography } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { api } from '../../../services/api'
+import { resolveErrorMessage } from '../../../services/errorMessages'
 import SiteMemberManagement from '../../../components/SiteMemberManagement'
-import { userFacingErrorMessage } from '../../../services/apiError';
+import FormConflictAlert from '../../../components/FormConflictAlert'
+import { conflictText, isBusinessCorrectableConflict } from '../../../utils/formConflict'
 
 const { Text } = Typography
+
+// #2597：本页所有失败提示走唯一出口（#2497/#2489 口径）——5xx 中文内部诊断不透传，
+// 业务码走 code_map、可读中文透传；ASCII 机器串不外溢。
+// 页面禁止直出 r.message / e.message（后端技术串会原样到达用户）。
+const showError = (err, fallback) => {
+  const isObject = err && typeof err === 'object'
+  const code = isObject ? err.code : undefined
+  const msg = isObject ? err.message : String(err || '')
+  message.error(resolveErrorMessage({ code, message: msg }, fallback))
+}
 
 // #1938: 中转成员角色仅两类，静态注入（不复用 /admin/roles——其权限门与中转中心不同）
 const TRANSIT_ROLES = [
@@ -30,6 +42,10 @@ export default function TransitCenter() {
   const [routeModalOpen, setRouteModalOpen] = useState(false)
   const [routeForm] = Form.useForm()
 
+  // #2489（沿用 #2480 D8）：业务可纠正冲突用表单内持久提示，不用 3 秒 toast。
+  const [siteConflict, setSiteConflict] = useState('')
+  const [routeConflict, setRouteConflict] = useState('')
+
   const fetchAll = useCallback(async () => {
     setLoading(true)
     try {
@@ -44,7 +60,7 @@ export default function TransitCenter() {
       // 后端已按 controlled 商户 + 非中转类型过滤，前端无需再筛
       if (cs.code === 20000) setControlledSites(cs.data?.list || [])
     } catch (e) {
-      message.error(userFacingErrorMessage(e, '加载失败'))
+      showError(e, '加载失败，请重试')
     } finally {
       setLoading(false)
     }
@@ -54,18 +70,21 @@ export default function TransitCenter() {
 
   const openCreate = () => {
     setEditingSite(null)
+    setSiteConflict('') // #2489 D8：打开表单即清空陈旧冲突提示
     siteForm.resetFields()
     setSiteModalOpen(true)
   }
 
   const openEdit = (site) => {
     setEditingSite(site)
+    setSiteConflict('')
     siteForm.setFieldsValue(site)
     setSiteModalOpen(true)
   }
 
   const handleSiteSubmit = async () => {
     const values = await siteForm.validateFields()
+    setSiteConflict('') // #2489 D8：提交开始即清空陈旧冲突提示
     const isEdit = Boolean(editingSite)
     try {
       // #2674 D8：创建/编辑共用一条「先判响应码、再决定成功」的路径。
@@ -75,22 +94,41 @@ export default function TransitCenter() {
         ? await api.put(`/admin/transit-sites/${editingSite.id}`, values)
         : await api.post('/admin/transit-sites', values)
       if (r.code !== 20000) {
+        // #2489：业务可纠正冲突（409 / 40002）落表单内常驻提示，不用瞬时 toast。
+        if (isBusinessCorrectableConflict(r)) {
+          setSiteConflict(conflictText(r, isEdit ? '更新失败，请调整后重试' : '创建失败，请调整后重试'))
+          return
+        }
         message.error(r.message || (isEdit ? '更新失败' : '创建失败'))
         return
       }
       message.success(isEdit ? '已更新' : '中转网点已创建')
+      setSiteConflict('')
       setSiteModalOpen(false)
       fetchAll()
     } catch (e) {
       // 400/403/5xx 由传输层抛出（#2563 契约），异常文案唯一出口 = userFacingErrorMessage。
-      message.error(userFacingErrorMessage(e, isEdit ? '更新失败' : '创建失败'))
+      if (isBusinessCorrectableConflict(e)) {
+        setSiteConflict(conflictText(e, isEdit ? '更新失败，请调整后重试' : '创建失败，请调整后重试'))
+        return
+      }
+      // #2597：命名空间主组织配置异常（50014）属持久配置问题，重试无用 → 常驻提示条而非瞬时 toast。
+      if (Number(e?.code) === 50014) {
+        setSiteConflict(e.message || '命名空间主组织配置异常（应为 1 个），请联系平台管理员处理')
+        return
+      }
+      showError(e, isEdit ? '更新失败，请重试' : '创建失败，请重试')
     }
   }
 
   const handleDeactivate = async (site) => {
-    const r = await api.delete(`/admin/transit-sites/${site.id}`)
-    if (r.code === 20000) { message.success('已停用'); fetchAll() }
-    else message.error(r.message || '停用失败（需先解除路由引用）')
+    try {
+      const r = await api.delete(`/admin/transit-sites/${site.id}`)
+      if (r.code === 20000) { message.success('已停用'); fetchAll() }
+      else showError(r, '停用失败，请先解除路由引用')
+    } catch (e) {
+      showError(e, '停用失败，请先解除路由引用')
+    }
   }
 
   const openMembers = (site) => {
@@ -100,21 +138,44 @@ export default function TransitCenter() {
 
   const handleRouteCreate = async () => {
     const values = await routeForm.validateFields()
-    const r = await api.post('/transit-routes', values)
-    if (r.code === 20000) {
-      message.success('路由已创建')
-      setRouteModalOpen(false)
-      routeForm.resetFields()
-      fetchAll()
-    } else {
-      message.error(r.message || '创建失败')
+    setRouteConflict('') // #2489 D8：提交开始即清空
+    try {
+      const r = await api.post('/transit-routes', values)
+      if (r.code === 20000) {
+        message.success('路由已创建')
+        setRouteConflict('')
+        setRouteModalOpen(false)
+        routeForm.resetFields()
+        fetchAll()
+        return
+      }
+      if (isBusinessCorrectableConflict(r)) {
+        setRouteConflict(conflictText(r, '创建失败，请调整后重试'))
+        return
+      }
+      message.error(r.message || '创建路由失败，请重试')
+    } catch (e) {
+      // #2597：5xx/4xx 由 apiError 抛 ApiError（含 code），必须接住，否则用户看不到提示。
+      if (isBusinessCorrectableConflict(e)) {
+        setRouteConflict(conflictText(e, '创建失败，请调整后重试'))
+        return
+      }
+      if (Number(e?.code) === 50014) {
+        setRouteConflict(e.message || '命名空间主组织配置异常（应为 1 个），请联系平台管理员处理')
+        return
+      }
+      showError(e, '创建路由失败，请重试')
     }
   }
 
   const handleRouteDelete = async (routeId) => {
-    const r = await api.delete(`/transit-routes/${routeId}`)
-    if (r.code === 20000) { message.success('路由已删除'); fetchAll() }
-    else message.error(r.message || '删除失败')
+    try {
+      const r = await api.delete(`/transit-routes/${routeId}`)
+      if (r.code === 20000) { message.success('路由已删除'); fetchAll() }
+      else showError(r, '删除路由失败，请重试')
+    } catch (e) {
+      showError(e, '删除路由失败，请重试')
+    }
   }
 
   return (
@@ -172,10 +233,12 @@ export default function TransitCenter() {
         title={editingSite ? '编辑中转网点' : '创建中转网点'}
         open={siteModalOpen}
         onOk={handleSiteSubmit}
-        onCancel={() => setSiteModalOpen(false)}
+        onCancel={() => { setSiteConflict(''); setSiteModalOpen(false) }}
         destroyOnClose
       >
-        <Form form={siteForm} layout="vertical">
+        <FormConflictAlert text={siteConflict} testId="transit-site-conflict" />
+        {/* #2489 D8（Round 9）：字段编辑即清空陈旧冲突提示。 */}
+        <Form form={siteForm} layout="vertical" onValuesChange={() => { if (siteConflict) setSiteConflict('') }}>
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>
             <Input placeholder="如 北京中转站" />
           </Form.Item>
@@ -215,10 +278,12 @@ export default function TransitCenter() {
         title="新增中转路由（受控网点 → 中转网点）"
         open={routeModalOpen}
         onOk={handleRouteCreate}
-        onCancel={() => setRouteModalOpen(false)}
+        onCancel={() => { setRouteConflict(''); setRouteModalOpen(false) }}
         destroyOnClose
       >
-        <Form form={routeForm} layout="vertical">
+        <FormConflictAlert text={routeConflict} testId="transit-route-conflict" />
+        {/* #2489 D8（Round 9）：字段编辑即清空陈旧冲突提示。 */}
+        <Form form={routeForm} layout="vertical" onValuesChange={() => { if (routeConflict) setRouteConflict('') }}>
           <Form.Item name="controlled_site_id" label="受控网点" rules={[{ required: true, message: '请选择受控网点' }]}>
             <Select placeholder="选择受控网点" options={controlledSites.map(s => ({ value: s.id, label: s.name }))} />
           </Form.Item>

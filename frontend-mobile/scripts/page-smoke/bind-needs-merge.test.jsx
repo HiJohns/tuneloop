@@ -7,6 +7,7 @@ const platform = vi.hoisted(() => ({
   storage: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() },
   session: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() },
   navigation: { safeBack: vi.fn(), navigateTo: vi.fn(), redirect: vi.fn(), getOrigin: vi.fn() },
+  dialog: { confirm: vi.fn() },
 }))
 
 vi.mock('../../src/platform', () => ({
@@ -15,6 +16,7 @@ vi.mock('../../src/platform', () => ({
   storage: platform.storage,
   session: platform.session,
   navigation: platform.navigation,
+  dialog: platform.dialog,
   env: { apiBaseUrl: '/api' },
 }))
 
@@ -25,6 +27,7 @@ let Bind
 beforeEach(async () => {
   vi.clearAllMocks()
   platform.wxLogin.mockResolvedValue('code-1')
+  platform.dialog.confirm.mockResolvedValue(true)
   const mod = await import('../../src/pages-weapp/bind/Bind')
   Bind = mod.default
 })
@@ -64,8 +67,8 @@ describe('Bind page needs_merge (#2445)', () => {
 
     render(<Bind />)
 
-    await waitFor(() => expect(document.body.textContent).toContain('合并到我的个人账户'))
-    expect(document.body.textContent).toContain('员工账户作废')
+    await waitFor(() => expect(document.body.textContent).toContain('确认合并'))
+    expect(document.body.textContent).toContain('原员工账户将被废止')
     expect(document.body.textContent).not.toContain('绑定成功')
 
     const confirmCall = platform.request.mock.calls.find(([url]) =>
@@ -99,8 +102,11 @@ describe('Bind page needs_merge (#2445)', () => {
     })
 
     render(<Bind />)
-    await waitFor(() => expect(document.body.textContent).toContain('合并到我的个人账户'))
-    fireEvent.click(document.body.querySelector('button') || document.body)
+    await waitFor(() => expect(document.body.textContent).toContain('确认合并'))
+    const mergeBtn = Array.from(document.querySelectorAll('button, [role="button"]'))
+      .find((node) => node.textContent.includes('确认合并'))
+    expect(mergeBtn).toBeTruthy()
+    fireEvent.click(mergeBtn)
 
     await waitFor(() => expect(document.body.textContent).toContain('合并成功'))
     expect(document.body.textContent).toContain('切换身份')

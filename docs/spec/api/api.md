@@ -225,6 +225,18 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 > `HTTP 502` + `code=50202` + message `登录上下文缺失（未选择组织），请重新登录`，**不写** auth cookie / 不落 token。
 > 该形状来自「多组织账号未选择组织」的旧 IAM 授权码；H5/小程序分支（`client_type ∈ {wx,wechat,mobile}`）不受影响。
 > 配套：IAM 侧授权码已绑定组织（beaconiam#500），`POST /api/v1/auth/select-org` 携带并返回该 code；legacy 多组织 code 交换返回 `400 org_not_selected`（不再静默签发空上下文 token）。
+> **select-org 请求体（#2708 校正）**：`POST /api/v1/auth/select-org` 接收
+> `{org_id, client_id, redirect_uri, state, original_code}`；`original_code` 是登录阶段拿到的 code。
+> 响应返回**新的 `code`**（已绑定组织上下文），授权方必须用它换 token —— 用登录时的旧 code 换回的仍是未绑定上下文的 token。
+>
+> **IAM 构建来源要求（#2708）**：预生产/生产的 IAM 必须由 beaconiam `origin/main` 构建，且该 `origin/main`
+> 必须包含「授权码组织绑定」能力（产物探针：bundle 内 `original_code` 出现次数 ≥ 1）。主线分叉时由 `origin/main`
+> 重建会静默丢能力，表现即本节的 50202。
+>
+> **50202 的 PC 处置（#2708）**：回调失败分支必须解析 JSON 失败体并**先于任何 token 写入**展示后端 `message` +
+> 可执行提示（`当前账号有多个可登录组织，需在身份中心选择组织后重新登录`）；损坏体（HTML/数组/null）降级为中文兜底，
+> 不得抛二次异常，也不得退化成通用「认证失败」。
+>
 > PC 前端收到 `50202` 时展示后端 message 并重新发起 OAuth；受保护接口返回 `40104` 时清 token 并以
 > `logout_reason=org_context_missing` 登出，登出页文案「登录上下文缺失，请重新登录并选择组织」。
 
@@ -327,8 +339,19 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 |---|---:|---:|---|---|
 | 首次绑定成功 | 200 | 20000 | — | `bound` |
 | 该微信已绑定其他存活账户 | 409 | 40900 | `{needs_merge:true, existing_user_id, target_user_id, openid, merge_ticket, org_name, staff_name, retires_staff}` | `needs_merge` |
+| 上游 `400`/`422`（exchange_token 失效，用户可重做） | 400 | 40002 | — | 不变 |
+| 上游 `409`（绑定关系冲突） | 409 | 40900 | — | 不变 |
+| 上游 `401`/`403`/`404`（持久配置/权限/数据问题） | 500 | 50015 | — | 不变 |
+| 传输层失败 / 上游 `429`/`5xx`（瞬时） | 502 | 50200 | — | 不变 |
 
 > **#2567 确认页摘要字段**：`needs_merge` 分支额外返回 `org_name`（将被绑定的组织名）、`staff_name`（原员工账户姓名）、`retires_staff:true`（原员工账户将**废止**）。三者由 tuneloop 本地缓存尽力解析（`describeMergeTarget`），解析失败返回空串/`false`，**不得**阻断合并凭证签发。
+
+**失败三元组（#2601）**：以上失败行与 `GET /api/auth/wx-accounts` 成功后的 `needs_merge` 分支**互斥**——`needs_merge` 是成功分支（`409/40900` + `data.needs_merge=true`），其余 `409` 是失败；口径见 §14.4「错误三元组一致性（#2598）」。文案不得拼接上游原始错误串（细节只进日志）。
+
+- `400 / 40002` → 「微信授权已失效，请重新进入页面重试」
+- `409 / 40900` → 「该微信已绑定其他账户，请让管理员重新生成绑定二维码」
+- `500 / 50015` → 「身份服务配置异常，请联系平台管理员处理」（与 PC/mobile `ERROR_CODE_MAP[50015]` 逐字一致）
+- `502 / 50200` → 「绑定失败，请稍后再试」
 
 #### `POST /api/wechat-bind/merge`（扫码冲突合并，#2445）
 
@@ -351,7 +374,14 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 
 **IAM 内部端点**：`POST /api/v1/auth/wx-bind` 的 `needs_merge` 响应新增 `merge_ticket`；`POST /api/v1/auth/wx-merge-confirm` 凭 ticket 执行合并（单次消费）。
 | token 无效/已用/过期 | 400 | 40004 | — | — |
+| token 状态非 `needs_merge`（#2601） | 400 | 40002 | — | 不变 |
+| 上游 `400`/`422`（合并凭证失效） | 400 | 40002 | — | 不变 |
+| 上游 `409`（合并关系冲突） | 409 | 40900 | — | 不变 |
+| 上游 `401`/`403`/`404`（持久配置/权限） | 500 | 50015 | — | 不变 |
+| 传输层失败 / 上游 `429`/`5xx`（瞬时） | 502 | 50200 | — | 不变 |
 
+- **状态前置（#2601）**：token 状态非 `needs_merge` → `400 / 40002` +「绑定二维码已失效，请让管理员重新生成二维码后重试」（与相邻「invalid or expired merge ticket」同族；`409xx` 冲突码不得配 `400`）；内部状态串（`status=…`）只进日志，不得出现在 `message`。
+- 失败分类沿用 §14.4 三元组口径（`errors.As` 取上游状态，禁止字符串匹配）。
 - `needs_merge` 时**不得**创建第二绑定、不得把 token 置为 `bound`；Bind 页显示合并引导（见 `ui.md`），PC 轮询读到 `needs_merge` 后提示到手机端完成合并。
 
 #### `POST /api/auth/wx-login-select`（按上下文签发）
@@ -378,6 +408,17 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 
 - 删除该用户对应的 `wx_user_bindings` 行（beaconiam `UpdateUser` 空 `wx_openid` 分支由 no-op 改为 DELETE）
 - 解绑后 `wx-accounts` 不再返回该上下文
+
+**失败三元组（#2601）**：解绑失败按上游状态类分流（口径见 §14.4），响应 `message` 不得拼接上游原始错误串：
+
+| 场景 | HTTP | code | 用户可见文案 |
+|---|---:|---:|---|
+| 上游 `400`/`422`（请求已失效） | 400 | 40002 | 「解绑请求已失效，请刷新页面后重试」 |
+| 上游 `409` | 409 | 40900 | 「解绑请求与当前数据状态冲突，请刷新页面后重试」 |
+| 上游 `401`/`403`/`404`（持久配置/权限/数据） | 500 | 50015 | 「身份服务配置异常，请联系平台管理员处理」（不可重试） |
+| 传输层失败 / 上游 `429`/`5xx`（瞬时） | 502 | 50200 | 「解绑失败，请稍后再试」 |
+
+> 实现前提：`IAMClient.UpdateUser` 的非 2xx 分支以 `*services.IAMClientHTTPError`（携带 `Status`）上抛，否则分类器拿不到上游状态、持久失败会退化成瞬时类。
 
 #### 添加成员复用（D2）
 
@@ -1819,37 +1860,74 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `PUT /api/instruments/batch-pricing`
 
-**权限**: `ADMIN` / `OWNER` / `site_admin`（服务端 `RequireRole(ADMIN, OWNER, site_admin)`；租户范围由 JWT 作用域限定，跨租户 id 会被跳过）
+**权限**: `ADMIN` / `OWNER` / `site_admin`（服务端 `RequireRole(ADMIN, OWNER, site_admin)`；租户范围由 JWT 作用域限定）
 
-**请求 Body**:
+**请求 Body**（#2519 Rev.5：三个显式字段，金额单位**元**）:
 ```json
 {
   "items": [
-    { "id": "instr-001", "base_daily_rate": 100 },
-    { "id": "instr-002", "base_daily_rate": 120, "overrides": { "deposit": 800 } }
+    { "id": "instr-001", "base_daily_rate": 100, "deposit": 800 },
+    { "id": "instr-002", "overdue_daily_fee": 120 }
   ]
 }
 ```
-- `items`: **必填**（非空数组），每项含 `id`（必填）、`base_daily_rate`（可选）、`overrides`（可选）。
-- `base_daily_rate` 单位为**元**（服务端 `models.ToCentsPtr` ×100 后存「分」）。
-- `overrides` 当前仅 `daily_rent` / `deposit` 两个键被消费（见 `backend/services/pricing.go`）。
+- `items`: **必填**（1–500 项），每项含 `id`（必填）与至少一个显式字段：
+  - `base_daily_rate`（日租金，元，必须 > 0；写 `base_daily_rate` 列 + `pricing.daily_rent` 元值）
+  - `overdue_daily_fee`（逾期日租金，元，必须 > 0；写 `pricing.overdue_daily_fee` 元值，无独立列）
+  - `deposit`（押金，元，允许 0 = 显式零押金；写 `deposit` 列 + `pricing.deposit` 元值）
+- **显式设置优先**：写入权威位置的同时删除 `pricing_overrides` 中的同名键，避免历史 override 屏蔽新值。
+- 旧的 `overrides` 入参**已废弃**：不消费；只传 `overrides` 的条目按 `no_fields` 进 `failed[]`。
+- 详情页「价格设定 → 逾期日费」也走本端点（显式 `overdue_daily_fee`），不再使用 `overrides`（#2519 Rev.7）。
 
 **响应**:
 ```json
 {
   "code": 20000,
   "message": "success",
-  "data": { "updated": 2 }
+  "data": {
+    "updated": 1,
+    "failed": [{ "id": "instr-002", "reason": "not_found_or_forbidden" }]
+  }
 }
 ```
+- `updated`: 实际更新条数。
+- `failed[]`: 逐条失败原因（机器可读），**禁止静默跳过**。取值：
+  `not_found_or_forbidden` / `invalid_base_daily_rate` / `invalid_overdue_daily_fee` /
+  `invalid_deposit` / `no_fields` / `query_failed` / `update_failed`。
 
-> `data.updated` 为**实际更新条数**，可能小于请求条数。
+**已知边界**:
+- 周租 / 月租与 `increase` / `decrease` / `multiply` 运算仍未实现（模型无字段，另立设计）。
+- 逾期费 `0` 目前无法表达「免收」（`CalculatePricing` 把 0 当未配置）。
+- 前端唯一实现为 `frontend-pc/src/utils/batchPricing.js`（`BATCH_PRICE_FIELDS` / `emptyBatchPricingValues` /
+  `buildBatchPricingPayload` / `batchPricingFeedback`），库存监控页与乐器列表页共用，禁止各页自拼 payload。
+- 历史缺陷（#2514）：旧前端调用 `PUT /api/instruments/batch/price`（不存在）并发送 `{ids, price_type, amount, operator}` → 恒 404；#2519 起 UI 改为「三项并列 + 逐项开关」。
 
-**已知边界（归 #2519）**:
-- 逐条失败（DB 错误 / 乐器不属于当前租户 / `base_daily_rate <= 0`）当前**只记服务端日志并跳过**，接口仍返回 20000；前端只能比对 `data.updated` 与请求条数，给出「部分更新」提示，无法得知失败原因。
-- 周租 / 月租 / 押金档位，以及 `increase` / `decrease` / `multiply` 运算**未实现**（后端无对应字段与读改写能力）；前端 UI 只暴露「日租金 + 设置为」。
-- 前端唯一实现为 `frontend-pc/src/utils/batchPricing.js`（`buildBatchPricingPayload` / `batchPricingFeedback`），库存监控页与乐器列表页共用，禁止各页自拼 payload。
-- 历史缺陷（#2514）：旧前端调用 `PUT /api/instruments/batch/price`（不存在）并发送 `{ids, price_type, amount, operator}` → 恒 404 且 payload 与后端的 `items` + 元 契约不同。本接口是唯一批量设价端点。
+### 5.6.3 批量修改库存状态
+
+**接口**: `PUT /api/instruments/batch/status`
+
+**权限**: `instrument:update`（cus_perm，租户作用域由 JWT 限定）。单条 `PUT /api/instruments/:id/status` 自 #2519 起不再要求 DebugMode。
+
+**请求 Body**:
+```json
+{ "ids": ["instr-001", "instr-002"], "status": "maintenance" }
+```
+- `ids`: 1–500 个乐器 ID。
+- `status`: 合法值 `available` / `rented` / `maintenance` / `archived` / `lost`。
+
+**响应**:
+```json
+{
+  "code": 20000,
+  "message": "success",
+  "data": { "updated": 2, "failed": [] }
+}
+```
+- 单条不存在或跨租户 → `failed[]` 的 `reason=not_found_or_forbidden`（不泄漏其它租户的存在性）。
+- 非法 `status` **不整体报错**：HTTP 200 / `code=20000`，逐项进 `failed[]{ "reason": "invalid_status" }`（#2519 Rev.7 D13，与实现一致）。
+- `failed[]` reason 全集（5 个，机器可读）：`invalid_status` / `not_found_or_forbidden` / `invalid_id` / `duplicate_id` / `update_failed`。
+  - `invalid_id`：id 为空串；`duplicate_id`：同一请求内重复 id（只处理首次，其余显式上报）。
+- `ids` 为空或超过 500 → `400 40002`。
 
 ---
 
@@ -7286,6 +7364,45 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 **响应**: 常规成功响应 `{ code: 20000, data: { ... } }`
 
+> **注（#2459）**: **IAM `organizations.name` 是商户名的权威源**，`merchants.name` 只是它的**本地镜像**（不是独立别名）。
+> - 名称变更**先更新 IAM**（`PUT /api/v1/organizations/{org_id}`，body 只含 trim 后的 `name`），成功后才写本地；顺序不可颠倒。
+> - 权限（Rev.6 / #2459 R12 翻转）：**平台/系统管理员（`tenant_update` = bit 8）**可经本接口改名；**商户管理员提交 `name` → `403/40303`**，必须走自助通道 `PUT /api/merchant/self`（12.3.3.1）。
+> - 前置校验（全部在 IAM 调用之前）：空白 name → **不改名、返回 200**（部分更新兼容）；`org_id` 为空 → `400/40002`；
+>   namespace 内已存在同名组织（`lower(trim(name))` 比较、排除自身）→ `409/40900`。
+> - IAM 调用：先用**调用者令牌**；IAM 返回 403 且操作者本地已通过 `tenant_update`（bit 8）→ 用服务凭据重试一次并记日志。
+> - IAM 失败映射：403 → `403/40301`；404 → `404/40400`；409（组织重名）→ `409/40900`；其它 → `502/50000`。**任何 IAM 失败都不落库**（含同请求的 `admin_uid` 变更）。
+> - IAM 成功、本地写失败 → `500/50000` + 「IAM 已改名，本地同步失败，请重试」（重试走同名分支补本地，幂等）。
+
+#### 12.3.3.1 商户管理员自助改名（#2459 D13/D15/D16）
+
+**接口**: `PUT /api/merchant/self`（读取商户资料：`GET /api/merchant/self`）
+
+**权限**: sys_perm bit 10（`organization:view`，`ExplicitTenantScope` + `RequireSysPerm(10)`）作为组织可见性**粗门控**；真正的写授权在 handler 内判定——`businessRole=merchant_admin`（`jwt.tid == jwt.oid`）且 `merchants.org_id == jwt.oid`。
+商户管理员不经本接口的 `tenant_update`（bit 8）门槛，也不能改他人商户。
+
+**请求 Body**:
+
+```json
+{ "name": "新商户名", "org_id": "可选；若提供必须等于 jwt.oid" }
+```
+
+**语义与错误码**:
+
+| 场景 | HTTP / code | 说明 |
+|---|---|---|
+| 正常改名 | `200` / `20000` | **先更新 IAM**（`PUT /api/v1/organizations/{org_id}`，body 只含 trim 后 `name`），成功后才写本地 `merchants.name`（镜像）；顺序不可颠倒 |
+| 名称未变化 / 空白 name | `200` / `20000` | 幂等，不调 IAM、不改本地（与 12.3.3 一致） |
+| 非商户管理员（无 bit 10） | `403` / `40303` | 中间件拒绝，**不进入 handler**、IAM 0 次 |
+| 非商户管理员（有 bit 10 但 `businessRole` 非 `merchant_admin`） | `403` / `40301` | handler 拒绝，IAM 0 次 |
+| `org_id` 指向他人商户 | `403` / `40301` | 不查库、不调 IAM |
+| namespace 内已有同名组织 / 本地同名商户 | `409` / `40900` | 预检或 IAM 409 透传；本地不变 |
+| IAM 组织不存在 | `404` / `40400` | 本地不变 |
+| IAM 不可达 / 5xx | `502` / `50000` | **不落库**（名称与所有权字段均不变） |
+| IAM 成功、本地写失败 | `500` / `50000` | 固定文案「IAM 已改名，本地同步失败，请重试」；DB 细节只进日志（与 12.3.3 同口径）；重试走同名分支补本地，幂等 |
+
+> **半态（D14）**：名称已按 IAM 权威写入后，若所有权补偿分支失败，**不回滚名称**；响应文案以「名称已更新，」开头提示可重试。
+> **PC 端**：`/merchant/profile`（菜单权限 `sysPermBits: [10]`）读写均走 `/api/merchant/self`。
+
 #### 12.3.4 删除商户
 
 **接口**: `DELETE /api/merchants/:id`
@@ -7413,7 +7530,8 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 400 | 40001 | `user_id` 缺失或非 UUID |
 | 400 | 40002 | 目标已是当前所有人 / 目标缺少 IAM 账号 / IAM 400（如 `user is already the owner`，文案透传） |
 | 403 | 40303 | IAM 403「仅当前所有人可转让所有权」 |
-| 404 | 40400 | 目标不是本商户成员 / IAM 404 |
+| 404 | 40400 | 本地未命中：目标不是本商户成员；或 **IAM 结构化业务 404**（`{"error":…}` 信封，如 `target user is not an active member of this organization`，上游原因透传） |
+| 500 | 50015 | **IAM 端点缺失**（上游版本未部署该路由：404 且响应无 `{"error":…}` 信封，判据 `services.IAMEndpointMissing`）；文案固定「身份服务配置异常，请联系平台管理员处理」，**不可重试**、响应不含上游串；处理方式为升级 IAM（#2706） |
 | 409 | 40900 | IAM 409「该商户当前没有所有人，请走修复流程」 |
 | 502 | 50200 | IAM 5xx / 网络失败（**不得**降级为 200） |
 
@@ -7946,8 +8064,32 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 40914 | IAM 邮箱冲突 |
 | 42200 | 业务逻辑错误 |
 | 50000 | 服务器错误 |
+| 50014 | 命名空间主组织配置异常（命名空间主组织数 ≠ 1，持久配置不变量违反；`POST /api/admin/transit-sites` 返回，需平台管理员修数据，**不可重试**） |
+| 50015 | 身份服务配置/权限异常（上游 IAM 401/403/404 或服务端代发请求被上游拒绝；需平台管理员修数据/权限，**不可重试**） |
 
 > **错误码占用说明**：`40912` 已被 #2057（学生证作为第二证件需介绍信）占用，IAM 创建冲突不得复用。
+
+> **#2597 失败分类口径**：配置类失败（持久不变量违反，如命名空间主组织数 ≠ 1）用专用码 + 可行动文案（「…请联系平台管理员处理」），即**配置类失败用专用码 + 可行动文案，禁止写成「请稍后再试」**；瞬时故障（IAM 不可达/超时等）保持 `50000` + 「稍后再试」。计数、组织 id 等内部细节只进服务端日志，不进响应体；前端 `ERROR_CODE_MAP` 必须为专用码登记与后端 `message` **逐字一致**的文案（PC + mobile 两端同串）。
+
+> **错误三元组一致性（#2598）**：`status` ≡ `code` 家族 ≡ `message` 可行动性，禁止把持久失败表达成可重试、或把瞬时故障表达成数据冲突。
+>
+> | 失败类别 | 判据（只用 `errors.As` 取上游状态，禁止字符串匹配） | HTTP / code | 文案要求 |
+> |---|---|---|---|
+> | 瞬时 | 传输层错误（无上游状态）/ 上游 `429`、`5xx` | `502 / 50200` | 含「请稍后再试」 |
+> | 冲突 | 上游 `409` | `409 / 40900` | 指明冲突对象 + 可纠正动作 |
+> | 用户可重做 | 上游 `400` / `422` | `400 / 40002` | 指明用户动作（重新扫码/重新发起），**不含**「稍后再试」 |
+> | 持久配置/权限 | 上游 `401` / `403` / `404` / 其余 4xx | `500 / 50015` | 「身份服务配置异常，请联系平台管理员处理」（与 PC/mobile `ERROR_CODE_MAP[50015]` 逐字一致），**不含**「稍后再试」 |
+>
+> 适用端点：`POST /api/admin/transit-sites`（上游建组织失败）、`POST /api/users/me/wx-bind`、`POST /api/users/me/wx-merge`、`POST /api/wechat-bind/confirm`（#2601）、`POST /api/wechat-bind/merge`、`POST /api/users/me/wechat-unbind`（#2601）。
+> 特例：服务端**代发起**的上游请求（如中转建组织）其上游 `400/422` 只能是本服务请求/配置缺陷 → 归「持久配置」（`500/50015`），不提示用户重做动作。
+> 瞬时类不新增 `50200` 到前端码表（全站影响另议）→ 前端落调用点 fallback，仍不含误导性「数据冲突」。
+
+> **上游端点缺失（#2706）**：IAM 返回 `404` 但响应体**不是**业务信封时，说明上游版本未部署该路由（跨仓发布顺序问题，见 #2559），不得按「资源/用户不存在」透出。
+>
+> - **判据**（唯一实现 `services.IAMEndpointMissing(status int, body []byte) bool`）：`status == 404` **且** 响应体不满足「可解析为 JSON 且 `error` 字段非空」→ 端点缺失；业务 404（beaconiam 一律 `{"error":"<reason>"}`）仍按业务处理。判据只读**信封结构**，**禁止**匹配 `Not Found` / `page not found` 等文案（形状多样且会吞掉真实业务原因）。
+> - **三元组**：`500 / 50015` + 「身份服务配置异常，请联系平台管理员处理」，**禁止**映射为 `404 / 40400`；上游串与版本信息只进服务端日志（含 `endpoint missing`），不进响应体。
+> - **适用端点**：`POST /api/merchants/:id/transfer-ownership`（#2706）；其余同类 IAM 404 调用点由 #2707 收口。
+> - `405 Method Not Allowed` 以及其它非 `404` 的端点/契约不匹配**不在**本判据内。
 
 > **#1735 会话失效语义**：收到 `40105`/`40106`/`40107` 时前端**不得尝试静默续期**（refresh），必须清除本地凭证并引导重新登录；网络/临时错误保持登录态可重试。
 

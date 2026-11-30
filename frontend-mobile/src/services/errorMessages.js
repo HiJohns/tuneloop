@@ -36,6 +36,13 @@ export const ERROR_CODE_MAP = {
   50002: '数据保存失败，请稍后再试',
   50003: '文件上传失败，请重试',
   50004: '数据保存失败，请稍后再试',
+  // #2597：命名空间主组织配置异常（持久配置不变量违反，不可重试）——
+  // 文案与 PC `ERROR_CODE_MAP[50014]` / 后端 message 逐字一致。
+  50014: '命名空间主组织配置异常（应为 1 个），请联系平台管理员处理',
+
+  // #2598：上游 IAM 401/403/404（配置/权限/数据不一致）——持久失败，不可重试。
+  // 文案必须与后端 `backend/handlers/iam_failure.go` 的 iamConfigErrorMessage 逐字一致。
+  50015: '身份服务配置异常，请联系平台管理员处理',
 }
 
 // L1: 高频后端 message → 具体中文
@@ -93,6 +100,12 @@ export const ERROR_MESSAGE_MAP = {
   'order does not belong to your site': '订单不属于您所在的网点',
   'no permission to refund orders': '无退款权限',
   'order is not in refunding status': '订单当前状态不允许退款',
+  // #2601 Rev.2 D6b：扫码绑定/合并的「过期/失效」分支仍是机器串（后端保留 ASCII，
+  // 文案 owner 在前端码表）。不登记会落到 ERROR_CODE_MAP 的 40004/40002 通用语义
+  // （「数据已存在」「信息不完整」），把「二维码过期」误陈述成别的失败。
+  'invalid or expired token': '绑定二维码已失效，请让管理员重新生成二维码后重试',
+  'invalid or expired merge ticket': '绑定二维码已失效，请让管理员重新生成二维码后重试',
+  'merge ticket does not match binding token': '绑定二维码已失效，请让管理员重新生成二维码后重试',
 }
 
 // 解析器（唯一出口）

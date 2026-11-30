@@ -15,6 +15,7 @@ import {
 import { ProtectedRoute, AuthGuard, getToken, storeToken } from './components/ProtectedRoute'
 import { api, initPermissionMapping, reportPCActivity } from './services/api'
 import { userFacingErrorMessage } from './services/apiError'
+import { describeCallbackFailure } from './services/authCallbackFailure'
 import { startActivityTracking } from './utils/pcSession'
 import { businessRoleLabel, readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
 import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys } from './config/menuPermissions'
@@ -44,6 +45,7 @@ import WarningManagement from './pages/admin/warnings/WarningManagement'
 import WarningSettings from './pages/admin/warnings/WarningSettings'
 import SmtpSettings from './pages/admin/warnings/SmtpSettings'
 import NotificationSettings from './pages/merchant/NotificationSettings'
+import MerchantProfile from './pages/merchant/MerchantProfile'
 import TransitCenter from './pages/admin/transit/TransitCenter'
 import PaymentList from './pages/admin/payments/PaymentList'
 import BillingDashboard from './pages/admin/billing/BillingDashboard'
@@ -387,6 +389,7 @@ function MainLayout() {
       { key: '/system/warning-settings', label: '警告配置', permission: { sysPermBits: [5] } },
       { key: '/system/smtp-settings', label: '邮件服务配置', permission: { sysPermBits: [5] } },
       { key: '/merchant/notification-settings', label: '通知设置', permission: { sysPermBits: [10] } },
+      { key: '/merchant/profile', label: '商户资料', permission: { sysPermBits: [10] } },
     ]
   },
   {
@@ -487,7 +490,7 @@ function onMenuClick(e) {
   if (['/instruments/categories', '/instruments/properties', '/instruments/list', '/site/stock'].includes(location.pathname) || location.pathname.startsWith('/instruments/')) openKeys = ['product']
   else if (['/inventory/rent-setting', '/pricing/config', '/repair/settings', '/system/gift-policies', '/system/membership-levels', '/system/membership-handbook', '/system/banners'].includes(location.pathname)) openKeys = ['strategy']
   else if (['/orders', '/warehouse', '/transit-center', '/overdue-alerts', '/merchant/invoices'].includes(location.pathname)) openKeys = ['transaction']
-  else if (location.pathname.startsWith('/merchants') || ['/system/user-management', '/organization/sites', '/staff', '/technician-profiles', '/appeals', '/organization/iam-sync', '/system/permissions', '/system/warnings', '/system/warning-settings', '/system/smtp-settings', '/merchant/notification-settings'].includes(location.pathname)) openKeys = ['platform']
+  else if (location.pathname.startsWith('/merchants') || ['/system/user-management', '/organization/sites', '/staff', '/technician-profiles', '/appeals', '/organization/iam-sync', '/system/permissions', '/system/warnings', '/system/warning-settings', '/system/smtp-settings', '/merchant/notification-settings', '/merchant/profile'].includes(location.pathname)) openKeys = ['platform']
   else if (['/', '/system/content-edit', '/system/audit-logs'].includes(location.pathname)) openKeys = ['system']
   else if (location.pathname.startsWith('/user/')) openKeys = []
 
@@ -543,6 +546,7 @@ function onMenuClick(e) {
     '/system/warning-settings': { title: '警告配置', parent: '平台管理' },
     '/system/smtp-settings': { title: '邮件服务配置', parent: '平台管理' },
     '/merchant/notification-settings': { title: '通知设置', parent: '平台管理' },
+    '/merchant/profile': { title: '商户资料', parent: '平台管理' },
   }
 
 
@@ -760,6 +764,7 @@ function onMenuClick(e) {
             <Route path="/system/warning-settings" element={<ProtectedRoute requiredPermission={{ sysPermBits: [5] }}><WarningSettings /></ProtectedRoute>} />
             <Route path="/system/smtp-settings" element={<ProtectedRoute requiredPermission={{ sysPermBits: [5] }}><SmtpSettings /></ProtectedRoute>} />
             <Route path="/merchant/notification-settings" element={<ProtectedRoute requiredPermission={{ sysPermBits: [10] }}><NotificationSettings /></ProtectedRoute>} />
+            <Route path="/merchant/profile" element={<ProtectedRoute requiredPermission={{ sysPermBits: [10] }}><MerchantProfile /></ProtectedRoute>} />
             <Route path="/transit-center" element={<ProtectedRoute requiredPermission={{ sysPermBits: [5] }}><TransitCenter /></ProtectedRoute>} />
             <Route path="/inventory/rent-setting" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['instrument:price'] }}><RentSetting /></ProtectedRoute>} />
             <Route path="/pricing/config" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['instrument:price_config'] }}><MerchantPricingConfig /></ProtectedRoute>} />
@@ -846,6 +851,7 @@ function onMenuClick(e) {
 function OAuthCallback() {
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState(null)
+  const [errorHint, setErrorHint] = useState('') // #2708：50202 的可执行提示
   const navigate = useNavigate()
   const exchangedRef = useRef(false)
   
@@ -917,8 +923,15 @@ function OAuthCallback() {
         }
 
         if (!response.ok) {
-          const errorText = await response.text()
-          throw new Error(`Token exchange failed: ${response.status} - ${errorText}`)
+          // #2708：解析 JSON 失败体（50202 的 message/hint 必须到达用户眼前），
+          // 先于任何 storeToken/localStorage 写入；损坏体降级为中文兜底。
+          const payload = await response.json().catch(() => null)
+          const failure = describeCallbackFailure(response.status, payload)
+          console.error('%c[CALLBACK DEBUG] exchange rejected', 'color: red;', { status: response.status, code: failure.code })
+          setLoading(false)
+          setErrorMsg(failure.message)
+          setErrorHint(failure.hint)
+          return
         }
 
         const responseData = await response.json()
@@ -991,6 +1004,9 @@ function OAuthCallback() {
       }}>
         <h2 style={{ color: 'red' }}>Authentication Error</h2>
         <p style={{ maxWidth: '600px', wordBreak: 'break-all', textAlign: 'center' }}>{errorMsg}</p>
+        {errorHint ? (
+          <p style={{ color: '#333', maxWidth: '600px', textAlign: 'center' }}>{errorHint}</p>
+        ) : null}
         <p style={{ color: '#666' }}>Check browser console (F12) for debug details</p>
         <button onClick={() => window.location.href = getOAuthUrl()} style={{ padding: '10px 24px', cursor: 'pointer' }}>
           Retry Login

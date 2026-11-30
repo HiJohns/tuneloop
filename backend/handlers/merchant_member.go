@@ -793,11 +793,20 @@ func (e *ownershipTransferError) Error() string { return e.Message }
 
 // mapTransferOwnershipIAMError maps beaconiam's transfer-ownership status codes
 // to tuneloop's contract (#2546 D5). IAM failures are never downgraded to 200.
+//
+// A 404 is split by response envelope (#2706): a *business* 404 (beaconiam
+// answers `{"error":"<reason>"}`) stays 404/40400 so "target is not a member"
+// keeps its actionable meaning, while a *transport-level* 404 (the upstream build
+// does not deploy the route) is a persistent configuration problem →
+// 500/50015 with the canonical message, never "the user does not exist".
 func mapTransferOwnershipIAMError(iamErr *services.IAMTransferOwnershipError) (int, int, string) {
 	switch iamErr.StatusCode {
 	case http.StatusForbidden:
 		return http.StatusForbidden, 40303, "仅当前所有人可转让所有权：" + iamErr.Message
 	case http.StatusNotFound:
+		if iamErr.IsEndpointMissing() {
+			return http.StatusInternalServerError, 50015, iamConfigErrorMessage
+		}
 		return http.StatusNotFound, 40400, "转让所有权失败（IAM）：" + iamErr.Message
 	case http.StatusConflict:
 		return http.StatusConflict, 40900, "该商户当前没有所有人，请走修复流程：" + iamErr.Message
@@ -891,6 +900,12 @@ func transferMerchantOwnership(c *gin.Context, db *gorm.DB, merchant models.Merc
 	if err := iamClient.TransferOwnershipWithToken(userToken, merchant.OrgID, targetUser.IAMSub); err != nil {
 		var iamErr *services.IAMTransferOwnershipError
 		if errors.As(err, &iamErr) {
+			// #2706 D5: a missing upstream route is diagnosed in the log only; the
+			// response keeps the canonical persistent-config triple below.
+			if iamErr.IsEndpointMissing() {
+				log.Printf("[MerchantTransferOwnership] upstream IAM endpoint missing merchant=%s org=%s status=%d message=%s",
+					merchant.ID, merchant.OrgID, iamErr.StatusCode, iamErr.Message)
+			}
 			status, code, message := mapTransferOwnershipIAMError(iamErr)
 			return previousOwnerID, &ownershipTransferError{Status: status, Code: code, Message: message}
 		}

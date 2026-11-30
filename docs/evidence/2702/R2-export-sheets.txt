@@ -1,0 +1,14 @@
+# build=1.0.19f95a772 # commit=19f95a7723736f734313981e6fd9608d50765907 # dirty=false
+GENERATED_AT_HEAD=19f95a7723736f734313981e6fd9608d50765907
+# GET /api/instruments/export?fields=sn,category_name,status（site_admin, fixture siteA A+B）
+GO_TEST_EXIT=0
+instrument_sheets_2702_test.go:97: EXPORT_HTTP=200
+instrument_sheets_2702_test.go:98: EXPORT_SHEET_COUNT=1
+instrument_sheets_2702_test.go:99: EXPORT_SHEET_NAME=Instruments
+instrument_sheets_2702_test.go:100: EXPORT_ACTIVE_SHEET_INDEX=0
+instrument_sheets_2702_test.go:101: EXPORT_HEADER=识别码,分类名称,状态
+instrument_sheets_2702_test.go:102: EXPORT_DATA_ROWS=2
+instrument_sheets_2702_test.go:103: EXPORT_SNS=CVZ-104,CVZ-105
+--- PASS: TestExportSingleSheet2702 (1.27s)
+R2_OK
+# RESULT=PASS

@@ -1,0 +1,31 @@
+# build=1.0.19f95a772 # commit=19f95a7723736f734313981e6fd9608d50765907 # dirty=false
+GENERATED_AT_HEAD=19f95a7723736f734313981e6fd9608d50765907
+BUILD_CMD=cd backend && go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-3381009 at_ms=1796007690755 wait_ms=345
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3381009 wait_ms=345
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796007754746 hold_ms=63991
+BUILD_EXIT=0
+VET_CMD=cd backend && go vet ./service ./handlers
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-3382777 at_ms=1796007754523 wait_ms=259
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3382777 wait_ms=259
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796007768794 hold_ms=14271
+VET_EXIT=0
+COMPILE_SMOKE_CMD=cd backend && go test ./... -run '^$' -count=1
+?   	tuneloop-backend/testutil	[no test files]
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796007890416 hold_ms=120313
+COMPILE_SMOKE_EXIT=0
+EXPORT_2578_CMD=cd backend && go test ./handlers -run 'TestExportScope2578|TestExportInstruments' -count=1
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3388615 wait_ms=773
+ok  	tuneloop-backend/handlers	3.844s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796007918446 hold_ms=26715
+EXPORT_2578_EXIT=0
+IMPORT_CMD=cd backend && go test ./handlers -run 'TestImportInstruments|TestDownloadImportTemplate|TestImportInstrumentsWithoutDBInjection2680' -count=1
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-3391943 wait_ms=1415
+ok  	tuneloop-backend/handlers	1.971s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796007946652 hold_ms=26018
+IMPORT_EXIT=0
+R4_OK
+# RESULT=PASS

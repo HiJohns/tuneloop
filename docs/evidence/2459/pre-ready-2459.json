@@ -1,0 +1,116 @@
+{
+  "issue": 2459,
+  "overall": "PASS",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2459/docs/evidence/2459/plan.md",
+  "plan_sha256": "65e06e5bb68b48daca5ea86980da4e81bafd4d01db5cf0e71c594650aaf02353",
+  "config_sha": "925b96171a477f97b182cd2a59743c89f09e782f",
+  "provenance": {
+    "build": "1.0.d59c220a",
+    "commit": "d59c220ad4a0f356aa0e7f5eda1e156c193c710a",
+    "dirty": false
+  },
+  "summary": "/home/coder/worktrees/tuneloop/wt-2459/tmp/work-summary-2459.md",
+  "timestamp": "20261129-233257",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "Work Summary covers all 22 matrix rows with PASS/N/A"
+    },
+    {
+      "id": "P3",
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "all 2 affected command(s) passed"
+    },
+    {
+      "id": "P12",
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 22 row(s) match the plan and have durable artifacts"
+    },
+    {
+      "id": "P14",
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (22 artifacts)"
+    },
+    {
+      "id": "P18",
+      "status": "WARN",
+      "detail": "tooling_commit mismatch: evidence=1e36c84694ebc1cde44b21618c8a25b8f618899c config_sha=925b96171a477f97b182cd2a59743c89f09e782f"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
+    },
+    {
+      "id": "P20",
+      "status": "N/A",
+      "detail": "independent issue: P5 owns the full gate"
+    },
+    {
+      "id": "P5",
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (fe85b04b4ef4faa13ab9c67c4014a54307bb2c6b); source head=cache(reused:non-input) baseline=cache"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "PASS",
+      "detail": "contract three-way section present"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2459; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2459"
+    },
+    {
+      "id": "P13",
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2459"
+    }
+  ]
+}

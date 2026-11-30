@@ -51,6 +51,13 @@ type ownershipIAMMock2546 struct {
 	bindStatus     int
 	roleStatus     int
 
+	// #2706: when transferErrorRaw is non-empty (or transferErrorAsText is set)
+	// the transfer endpoint answers with these exact bytes instead of the default
+	// `{"error":"<reason>"}` envelope. Zero values keep the #2546 behaviour byte
+	// for byte (no existing assertion changes).
+	transferErrorRaw    string
+	transferErrorAsText bool
+
 	lastMethod       string
 	lastTransferPath string
 	lastTransferBody string
@@ -98,8 +105,22 @@ func setupOwnershipIAMMock2546(t *testing.T, m *ownershipIAMMock2546) {
 			m.lastTransferPath = r.URL.Path
 			m.lastTransferBody = string(raw)
 			status := statusOf(m.transferStatus)
+			raw := m.transferErrorRaw
+			asText := m.transferErrorAsText
 			m.mu.Unlock()
 			if status != http.StatusOK {
+				if raw != "" || asText {
+					if asText {
+						w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+					} else {
+						w.Header().Set("Content-Type", "application/json")
+					}
+					w.WriteHeader(status)
+					if raw != "" {
+						_, _ = w.Write([]byte(raw))
+					}
+					return
+				}
 				w.WriteHeader(status)
 				writeJSON(w, map[string]string{"error": transferMessage2546(status)})
 				return
@@ -767,19 +788,24 @@ func TestUpdateMerchantCombinedFields_2546(t *testing.T) {
 	f := seedOwnershipFixture2546(t)
 	mock := &ownershipIAMMock2546{}
 	setupOwnershipIAMMock2546(t, mock)
-	r := ownershipRouter2546(t, f.orgID, f.orgID)
+	// #2459 Rev.6 R12 断言翻转：商户名变更改为**平台/系统管理员专属**（商户管理员 → 403/40303，
+	// 走 PUT /api/merchant/self）。本用例仍验证「多个字段同批提交只写一次本地」，
+	// 但去掉 name（名称语义已由 #2459 R1/R12 覆盖），并额外断言名称未被本请求改动。
+	var before models.Merchant
+	require.NoError(t, database.GetDB().Where("id = ?", f.merchantID).First(&before).Error)
 
-	body := `{"name":"N2-2546","phone":"13900002546","admin_uid":"` + f.adminID + `"}`
+	r := ownershipRouter2546(t, f.orgID, f.orgID)
+	body := `{"phone":"13900002546","admin_uid":"` + f.adminID + `"}`
 	w := doOwnershipRequest2546(t, r, http.MethodPut, "/merchants/"+f.merchantID, body)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var merchant models.Merchant
 	require.NoError(t, database.GetDB().Where("id = ?", f.merchantID).First(&merchant).Error)
-	assert.Equal(t, "N2-2546", merchant.Name, "NAME_PERSISTED=1")
+	assert.Equal(t, before.Name, merchant.Name, "NAME_UNTOUCHED=1")
 	assert.Equal(t, "13900002546", merchant.Phone, "PHONE_PERSISTED=1")
 	assert.Equal(t, f.adminID, merchant.AdminUID, "ADMIN_UID_SWITCHED=1")
 
-	t.Logf("COMBINED_STATUS=%d NAME_PERSISTED=1 PHONE_PERSISTED=1 ADMIN_UID_SWITCHED=1", w.Code)
+	t.Logf("COMBINED_STATUS=%d NAME_UNTOUCHED=1 PHONE_PERSISTED=1 ADMIN_UID_SWITCHED=1", w.Code)
 }
 
 // R14：转让成功后本地同步（admin_uid + 目标业务角色提升）是单事务；成员行更新

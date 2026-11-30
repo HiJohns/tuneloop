@@ -1,0 +1,12 @@
+# build=1.0.19f95a772 # commit=19f95a7723736f734313981e6fd9608d50765907 # dirty=false
+GENERATED_AT_HEAD=19f95a7723736f734313981e6fd9608d50765907
+# handlers.DownloadImportTemplate（当前未挂路由，按函数入口验证）
+GO_TEST_EXIT=0
+instrument_sheets_2702_test.go:134: TEMPLATE_HTTP=200
+instrument_sheets_2702_test.go:135: TEMPLATE_SHEET_COUNT=1
+instrument_sheets_2702_test.go:136: TEMPLATE_SHEET_NAME=Template
+instrument_sheets_2702_test.go:137: TEMPLATE_HEADER_FIRST=乐器名称
+instrument_sheets_2702_test.go:138: TEMPLATE_CONTENT_TYPE=application/octet-stream
+--- PASS: TestImportTemplateSingleSheet2702 (0.01s)
+R3_OK
+# RESULT=PASS

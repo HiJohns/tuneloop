@@ -487,6 +487,13 @@ export const iamApi = {
   syncUsers: () => api.post('/iam/users/sync'),
 }
 
+// #2459 商户资料（商户管理员自助改名）：名称的权威源是 IAM 组织名，
+// merchants.name 只是镜像 —— 保存失败时后端返回固定中文原因，前端不得本地先改名。
+export const merchantApi = {
+  getSelf: () => api.get('/merchant/self'),
+  updateSelf: (data) => api.put('/merchant/self', data),
+}
+
 // #2065 人员管理三视图（角色感知：merchant/site/system）
 export const personnelApi = {
   list: (params) => api.get('/admin/personnel', { params }),

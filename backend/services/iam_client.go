@@ -71,6 +71,42 @@ var ErrIAMOrgNotFound = errors.New("iam organization not found")
 // handlers 用 errors.Is 映射，禁止字符串匹配。
 var ErrOrganizationNameConflict = ErrIAMOrgNameConflict
 
+// IAMClientHTTPError（#2598）：IAMClient 非 2xx 响应的类型化出口。
+//
+// 动机：`CreateOrganization` 旧实现把 400/403/404 等**持久**失败与网络/5xx
+// **瞬时**失败都压成普通 error，调用方只能一律 502/50200 +「请稍后再试」，
+// 于是「必须改配置」被表达成「可以重试」（#2598 项 1）。
+// 带上 Status 后，services.ClassifyIAMFailure 可用 errors.As 分流，禁止字符串匹配。
+//
+// Error() 文本与改造前三串**逐字一致**，历史日志/断言口径不变：
+//   - Status == 403 → "permission denied: <body>"
+//   - 其余          → "<Op> returned status <n>: <body>"
+type IAMClientHTTPError struct {
+	Op     string
+	Status int
+	Body   string
+}
+
+func (e *IAMClientHTTPError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	if e.Status == http.StatusForbidden {
+		return "permission denied: " + e.Body
+	}
+	return fmt.Sprintf("%s returned status %d: %s", e.Op, e.Status, e.Body)
+}
+
+// Unwrap 让 401/403 同时可被既有哨兵判定命中（#2602 的 ErrIAMForbidden 口径），
+// 从而使 #2598 的 ClassifyIAMFailure（按上游状态分类为 config）与旧调用方的
+// `errors.Is(err, ErrIAMForbidden) → 403/40300` 两条路径同时成立。
+func (e *IAMClientHTTPError) Unwrap() error {
+	if e != nil && (e.Status == http.StatusForbidden || e.Status == http.StatusUnauthorized) {
+		return ErrIAMForbidden
+	}
+	return nil
+}
+
 // userAuthState (#1735): IAM-authoritative subject validity snapshot used by
 // the auth middleware (token_version + account status).
 type userAuthState struct {
@@ -322,14 +358,13 @@ func (c *IAMClient) CreateOrganization(req *CreateOrganizationRequest) (*CreateO
 		// #2552: 哨兵错误，调用方用 errors.Is 映射为 409/40900（禁止字符串匹配）。
 		return nil, fmt.Errorf("%w: %s", ErrOrganizationNameConflict, string(respBody))
 	}
-	if statusCode == http.StatusForbidden || statusCode == http.StatusUnauthorized {
-		// #2602：403/401 统一为可判别哨兵，调用方映射 403/40300 + 中文（禁止把 IAM 英文
-		// 原文塞进 5xx 响应体 —— 前端按 #2497 会降级成「服务器开小差了」，用户无法得知
-		// 是权限问题）。
-		return nil, fmt.Errorf("%w: %s", ErrIAMForbidden, string(respBody))
+	if statusCode == http.StatusForbidden {
+		// #2598：类型化错误（Error() 仍产出 "permission denied: <body>"）。
+		return nil, &IAMClientHTTPError{Op: "CreateOrganization", Status: statusCode, Body: string(respBody)}
 	}
 	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return nil, fmt.Errorf("CreateOrganization returned status %d: %s", statusCode, string(respBody))
+		// #2598：类型化错误（Error() 仍产出 "CreateOrganization returned status <n>: <body>"）。
+		return nil, &IAMClientHTTPError{Op: "CreateOrganization", Status: statusCode, Body: string(respBody)}
 	}
 
 	var parsed CreateOrganizationResponse
@@ -365,13 +400,13 @@ func (c *IAMClient) CreateOrganizationWithToken(token string, req *CreateOrganiz
 		// #2552: 哨兵错误，调用方用 errors.Is 映射为 409/40900（禁止字符串匹配）。
 		return nil, fmt.Errorf("%w: %s", ErrOrganizationNameConflict, string(respBody))
 	}
-	if statusCode == http.StatusForbidden || statusCode == http.StatusUnauthorized {
-		// #2602：403/401 统一为可判别哨兵（与 CreateOrganization 同口径），
-		// 调用方据此映射 403/40300 + 中文，绝不把 IAM 英文原文塞进 5xx。
-		return nil, fmt.Errorf("%w: %s", ErrIAMForbidden, string(respBody))
+	if statusCode == http.StatusForbidden {
+		// #2598：类型化错误（Error() 仍产出 "permission denied: <body>"）。
+		return nil, &IAMClientHTTPError{Op: "CreateOrganization", Status: statusCode, Body: string(respBody)}
 	}
 	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return nil, fmt.Errorf("CreateOrganization returned status %d: %s", statusCode, string(respBody))
+		// #2598：类型化错误（Error() 仍产出 "CreateOrganization returned status <n>: <body>"）。
+		return nil, &IAMClientHTTPError{Op: "CreateOrganization", Status: statusCode, Body: string(respBody)}
 	}
 
 	var parsed CreateOrganizationResponse
@@ -473,39 +508,109 @@ func (c *IAMClient) getNamespaceID() (string, error) {
 	return ns.ID, nil
 }
 
-// ListOrganizations gets all organizations under the configured namespace
-func (c *IAMClient) ListOrganizations() ([]Organization, error) {
+// iamOrgListPageSize 是 /api/v1/organizations 的单页大小；分页上限防止 IAM
+// 忽略 page 参数时无限循环（100 页 = 10 万组织，远超单 namespace 规模）。
+const (
+	iamOrgListPageSize = 1000
+	iamOrgListMaxPages = 100
+)
+
+// listOrganizations 分页读取同 namespace 的组织列表（#2459 审计：单页 page_size=1000
+// 且不翻页会在组织数 >1000 时漏组织，使唯一性预检不完整）。
+// token 为空 → 服务凭据（namespace 级可见性）；非空 → 调用者令牌（受 IAM
+// visibility scope 裁剪，只用于本就需要按调用者视角展示的场景）。
+func (c *IAMClient) listOrganizations(token string) ([]Organization, error) {
 	nsID, err := c.getNamespaceID()
 	if err != nil {
-		return nil, fmt.Errorf("ListOrganizations: failed to resolve namespace: %w", err)
+		return nil, fmt.Errorf("listOrganizations: failed to resolve namespace: %w", err)
 	}
 
-	path := fmt.Sprintf("/api/v1/organizations?namespace_id=%s&page_size=1000", nsID)
-	respBody, statusCode, err := c.doRequest("GET", path, nil)
-	if err != nil {
-		return nil, fmt.Errorf("ListOrganizations request failed: %w", err)
-	}
+	all := make([]Organization, 0, iamOrgListPageSize)
+	for page := 1; page <= iamOrgListMaxPages; page++ {
+		path := fmt.Sprintf("/api/v1/organizations?namespace_id=%s&page=%d&page_size=%d",
+			nsID, page, iamOrgListPageSize)
 
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("ListOrganizations returned status %d: %s", statusCode, string(respBody))
-	}
+		var (
+			respBody   []byte
+			statusCode int
+			reqErr     error
+		)
+		if token == "" {
+			respBody, statusCode, reqErr = c.doRequest("GET", path, nil)
+		} else {
+			respBody, statusCode, reqErr = c.doRequestWithToken("GET", path, token, nil)
+		}
+		if reqErr != nil {
+			return nil, fmt.Errorf("listOrganizations request failed: %w", reqErr)
+		}
+		if statusCode != http.StatusOK {
+			return nil, fmt.Errorf("listOrganizations returned status %d: %s", statusCode, string(respBody))
+		}
 
-	var result struct {
-		Organizations []Organization `json:"organizations"`
-	}
-	if err := json.Unmarshal(respBody, &result); err != nil {
-		return nil, fmt.Errorf("failed to parse ListOrganizations response: %w", err)
-	}
+		var result struct {
+			Organizations []Organization `json:"organizations"`
+			Total         int64          `json:"total"`
+			Page          int            `json:"page"`
+			PageSize      int            `json:"page_size"`
+		}
+		if err := json.Unmarshal(respBody, &result); err != nil {
+			return nil, fmt.Errorf("failed to parse listOrganizations response: %w", err)
+		}
 
-	return result.Organizations, nil
+		all = append(all, result.Organizations...)
+		// 短页或已达 total → 结束；否则继续翻页。
+		if len(result.Organizations) < iamOrgListPageSize || int64(len(all)) >= result.Total {
+			return all, nil
+		}
+	}
+	return all, nil
+}
+
+// ListOrganizations gets all organizations under the configured namespace
+// using service credentials (namespace-wide visibility).
+func (c *IAMClient) ListOrganizations() ([]Organization, error) {
+	return c.listOrganizations("")
+}
+
+// ListOrganizationsWithToken lists organizations as seen by the end-user token
+// (IAM visibility scope applies). Use it only where the caller's own view is
+// required; namespace-wide checks must use ListOrganizations.
+
+// PrimaryOrgConfigError 表示命名空间主组织不满足「恰好 1 个」的**持久配置不变量**
+// 违反（#2597）。它与传输层错误（`list organizations: %w`）互斥：配置类重试永不
+// 成功，调用方必须用 `errors.As` 分流到「需平台管理员修数据」的专用错误码，而不是
+// 压平成「请稍后再试」。
+//
+// 判定只用 `errors.As`，禁止字符串匹配；`Error()` 文本与 #2552 三串逐字一致
+// （零语义漂移，历史日志/断言口径不变）。
+type PrimaryOrgConfigError struct {
+	Detail string   // none | multiple | empty_id
+	Count  int      // 命中的 is_primary 组织数（0 / >1 / 1 但 id 为空）
+	OrgIDs []string // 命中的组织 id，仅用于服务端日志
+}
+
+// Error 保持 #2552 三串原文（调用方不得依赖文本分流，只用于日志可读性）。
+func (e *PrimaryOrgConfigError) Error() string {
+	if e == nil {
+		return "ResolveNamespacePrimaryOrg: primary organization config error"
+	}
+	switch e.Detail {
+	case "none":
+		return "ResolveNamespacePrimaryOrg: namespace has no primary organization"
+	case "multiple":
+		return fmt.Sprintf("ResolveNamespacePrimaryOrg: namespace has %d primary organizations (expected exactly 1)", e.Count)
+	default:
+		return "ResolveNamespacePrimaryOrg: primary organization has empty id"
+	}
 }
 
 // ResolveNamespacePrimaryOrg 解析命名空间的「主组织」（`is_primary=true`），
 // 用作中转网点 branch 子组织的父组织（#2552 / beaconiam#509）。
 //
 // 判定：`ListOrganizations()` 中 `IsPrimary` **恰好 1 个** 才算成功；
-// 0 个或多个 → 显式错误。不猜、不回落租户（回落会把父组织指到错误层级，
-// 且失败原因被掩盖）。
+// 0 个或多个 → `*PrimaryOrgConfigError`（持久配置类，#2597）。
+// 不猜、不回落租户（回落会把父组织指到错误层级，且失败原因被掩盖）。
+// 列表不可用/解析失败 → 普通 error（瞬时类，调用方可提示「稍后再试」）。
 func ResolveNamespacePrimaryOrg(client *IAMClient) (string, error) {
 	if client == nil {
 		return "", fmt.Errorf("ResolveNamespacePrimaryOrg: nil IAM client")
@@ -524,40 +629,21 @@ func ResolveNamespacePrimaryOrg(client *IAMClient) (string, error) {
 	case 1:
 		id := strings.TrimSpace(primaries[0].ID)
 		if id == "" {
-			return "", fmt.Errorf("ResolveNamespacePrimaryOrg: primary organization has empty id")
+			return "", &PrimaryOrgConfigError{Detail: "empty_id", Count: 1, OrgIDs: []string{primaries[0].ID}}
 		}
 		return id, nil
 	case 0:
-		return "", fmt.Errorf("ResolveNamespacePrimaryOrg: namespace has no primary organization")
+		return "", &PrimaryOrgConfigError{Detail: "none", Count: 0, OrgIDs: []string{}}
 	default:
-		return "", fmt.Errorf("ResolveNamespacePrimaryOrg: namespace has %d primary organizations (expected exactly 1)", len(primaries))
+		ids := make([]string, 0, len(primaries))
+		for _, org := range primaries {
+			ids = append(ids, org.ID)
+		}
+		return "", &PrimaryOrgConfigError{Detail: "multiple", Count: len(primaries), OrgIDs: ids}
 	}
 }
-
 func (c *IAMClient) ListOrganizationsWithToken(token string) ([]Organization, error) {
-	nsID, err := c.getNamespaceID()
-	if err != nil {
-		return nil, fmt.Errorf("ListOrganizationsWithToken: failed to resolve namespace: %w", err)
-	}
-
-	path := fmt.Sprintf("/api/v1/organizations?namespace_id=%s&page_size=1000", nsID)
-	respBody, statusCode, err := c.doRequestWithToken("GET", path, token, nil)
-	if err != nil {
-		return nil, fmt.Errorf("ListOrganizationsWithToken request failed: %w", err)
-	}
-
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("ListOrganizationsWithToken returned status %d: %s", statusCode, string(respBody))
-	}
-
-	var result struct {
-		Organizations []Organization `json:"organizations"`
-	}
-	if err := json.Unmarshal(respBody, &result); err != nil {
-		return nil, fmt.Errorf("failed to parse ListOrganizationsWithToken response: %w", err)
-	}
-
-	return result.Organizations, nil
+	return c.listOrganizations(token)
 }
 
 // GetOrganization fetches a single organization by ID from IAM.
@@ -1380,13 +1466,19 @@ func (c *IAMClient) UpdateUser(userID string, req *UpdateUserRequest) error {
 	}
 
 	if statusCode == http.StatusForbidden {
-		return fmt.Errorf("permission denied: %s", string(respBody))
+		// #2601：类型化（Status 供 services.ClassifyIAMFailure 用），Error() 文本
+		// 与改造前逐字一致（"permission denied: <body>"）。
+		return &IAMClientHTTPError{Op: "UpdateUser", Status: statusCode, Body: string(respBody)}
 	}
 	if statusCode == http.StatusNotFound {
-		return fmt.Errorf("user not found: %s", userID)
+		// #2601：旧文本 "user not found: <id>" 无法被 errors.As 取状态（Unbind 会退化
+		// 成瞬时类）。改为类型化；Error() 形如 "UpdateUser returned status 404: <body>"，
+		// 仅影响日志与 ASCII message（前端走码表），无测试/文档依赖旧串。
+		return &IAMClientHTTPError{Op: "UpdateUser", Status: statusCode, Body: string(respBody)}
 	}
 	if statusCode != http.StatusOK {
-		return fmt.Errorf("UpdateUser returned status %d: %s", statusCode, string(respBody))
+		// #2601：类型化；Error() 与旧串 "UpdateUser returned status <n>: <body>" 逐字一致。
+		return &IAMClientHTTPError{Op: "UpdateUser", Status: statusCode, Body: string(respBody)}
 	}
 
 	log.Printf("[IAMClient] Updated user: user_id=%s", userID)
@@ -1726,10 +1818,12 @@ func (c *IAMClient) UpdateUserRoleInOrgWithToken(token, orgID, userID, role stri
 
 // IAMTransferOwnershipError carries a non-2xx transfer-ownership response so
 // callers can map IAM status codes precisely (403/404/409/400/5xx) instead of
-// swallowing the failure (#2546 D5).
+// swallowing the failure (#2546 D5). Body keeps the raw upstream bytes so the
+// endpoint-missing predicate can inspect the response envelope (#2706).
 type IAMTransferOwnershipError struct {
 	StatusCode int
 	Message    string
+	Body       []byte
 }
 
 func (e *IAMTransferOwnershipError) Error() string {
@@ -1737,6 +1831,16 @@ func (e *IAMTransferOwnershipError) Error() string {
 		return fmt.Sprintf("transfer ownership failed (status %d): %s", e.StatusCode, e.Message)
 	}
 	return fmt.Sprintf("transfer ownership failed (status %d)", e.StatusCode)
+}
+
+// IsEndpointMissing reports whether the upstream IAM build does not expose the
+// transfer-ownership route at all (#2706). Delegates to the single envelope
+// predicate in iam_failure.go so the criterion is not duplicated.
+func (e *IAMTransferOwnershipError) IsEndpointMissing() bool {
+	if e == nil {
+		return false
+	}
+	return IAMEndpointMissing(e.StatusCode, e.Body)
 }
 
 // TransferOwnershipWithToken moves the single OWNER relation of an IAM
@@ -1756,7 +1860,7 @@ func (c *IAMClient) TransferOwnershipWithToken(token, orgID, targetUserID string
 		log.Printf("[IAMClient] Transferred org %s ownership to user %s (user token)", orgID, targetUserID)
 		return nil
 	}
-	return &IAMTransferOwnershipError{StatusCode: statusCode, Message: iamErrorMessage(respBody)}
+	return &IAMTransferOwnershipError{StatusCode: statusCode, Message: iamErrorMessage(respBody), Body: respBody}
 }
 
 // iamErrorMessage extracts beaconiam's `{"error": "..."}` (or `message`) payload
