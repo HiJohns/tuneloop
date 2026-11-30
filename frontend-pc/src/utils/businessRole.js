@@ -51,6 +51,28 @@ export function isMerchantAdminRole(role) {
 }
 
 /**
+ * 批量定价入口可见的业务角色白名单。
+ *
+ * 与后端 `PUT /api/instruments/batch-pricing` 的
+ * `RequireRole("ADMIN", "OWNER", "site_admin")` 对偶（#2710 D2/D4）：
+ * - `merchant_admin`（OWNER/ADMIN @ 商户根）与 `site_admin`（ADMIN @ 网点）可批量定价；
+ * - `system_admin`（NAMESPACE_ADMIN）不在后端白名单内，且其 JWT 无租户作用域，
+ *   放行按钮只会得到必 403 / 必 0 条更新的死路 → 一并隐藏（#2710 D3）。
+ */
+export const BATCH_PRICING_ROLES = Object.freeze(['merchant_admin', 'site_admin'])
+
+/**
+ * businessRole 是否可进入批量定价（前端展示面唯一判据）。
+ *
+ * 未知/空值一律回落 `site_member` → `false`（fail-closed，不得默认可见）。
+ * @param {unknown} role
+ * @returns {boolean}
+ */
+export function canBatchPriceRole(role) {
+  return BATCH_PRICING_ROLES.includes(normalizeBusinessRole(role))
+}
+
+/**
  * 顶栏徽标文案（保持既有用户可见文案，不随本单改变）。
  * @param {unknown} role
  * @returns {string}

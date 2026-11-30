@@ -71,7 +71,8 @@ steps:
 
 ## 入口与链接保全
 - 主入口：`/instruments/list`（渲染 `List.jsx`，乐器档案管理）与 `/site/stock`（渲染 `InstrumentStock.jsx`，**透传 `?status=`**）
-- 「乐器列表」工具栏：新增乐器（instrument:create → `/instruments/list/add`）/ 编辑 / 删除 / 导入 / 导出 / 批量设价 / 排序
+- 「乐器列表」工具栏：新增乐器（instrument:create → `/instruments/list/add`）/ 编辑 / 删除 / 导入 / 导出 / 排序（**无批量设价/批量改价**——价格操作只在库存监控，见 #2710）
+- 「乐器列表」选中行工具条：批量上架 / 批量下架（`instrument:update`）/ 批量删除（`instrument:delete`）
 - Dashboard 关联（不得破坏）：`/site/stock?status=rented` / `?status=available` / `?status=<raw>`
 - 详情：`/site/stock/:id` 与 `/instruments/detail/:id` 收敛为**统一详情页**（旧路径重定向兼容）
 
@@ -84,7 +85,8 @@ steps:
 | 详情 / 编辑 | `instrument:read` / `instrument:update` |
 | 丢失 / 恢复 | `instrument:update` |
 | 删除 / 批量删除 | `instrument:delete` |
-| 批量设价 | `RequireRole(ADMIN/OWNER/site_admin)` |
+| 批量设价（仅库存监控 `/site/stock`） | `RequireRole(ADMIN/OWNER/site_admin)`；前端按业务角色 `merchant_admin` / `site_admin` 显示，`namespace_admin`（`system_admin`）及员工隐藏（#2710） |
+| 批量上架 / 批量下架（仅乐器列表） | `instrument:update` |
 | 导出 / 批量导入 | `instrument:read` / `instrument:create` |
 
 ## 状态范围按角色

@@ -1,19 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Table, Button, Input, Space, Tag, Image, message, Popconfirm, Select, Modal, Form, Checkbox } from 'antd'
+import { Table, Button, Input, Space, Tag, Image, message, Popconfirm, Select, Modal, Checkbox } from 'antd'
 import { Row, Col } from 'antd'
-import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined, DollarOutlined, ImportOutlined, ExportOutlined, CloseCircleFilled } from '@ant-design/icons'
-import { api, instrumentsApi, fetchBlob, pricingApi } from '../../../services/api'
+import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined, ImportOutlined, ExportOutlined, CloseCircleFilled } from '@ant-design/icons'
+import { api, instrumentsApi, fetchBlob } from '../../../services/api'
 import { formatBeijingDate } from '../../../utils/date'
 import { resolveErrorMessage } from '../../../services/errorMessages'
-import {
-  batchPricingFeedback,
-  batchStatusFeedback,
-  buildBatchPricingPayload,
-  emptyBatchPricingValues,
-} from '../../../utils/batchPricing'
+import { batchStatusFeedback } from '../../../utils/batchPricing'
 import InstrumentForm from './Form'
-import BatchPricingFields from '../../../components/BatchPricingFields'
 import PermissionGate from '../../../components/PermissionGate'
 import {
   INSTRUMENT_IMAGE_PLACEHOLDER,
@@ -42,8 +36,6 @@ export default function InstrumentList() {
   // #2241：组内首/末边界（后端告知后禁用对应方向按钮，避免重复无效点击）
   const [sortBoundary, setSortBoundary] = useState({})
   const [selectedRowKeys, setSelectedRowKeys] = useState([])
-  const [batchPriceModalVisible, setBatchPriceModalVisible] = useState(false)
-  const [batchPriceForm] = Form.useForm()
   const [expandedRowKeys, setExpandedRowKeys] = useState([])
 
   const [pagination, setPagination] = useState({
@@ -414,48 +406,6 @@ export default function InstrumentList() {
     })
   }
 
-  const showBatchPriceModal = () => {
-    if (selectedRowKeys.length === 0) {
-      message.warning('请先选择要修改价格的乐器')
-      return
-    }
-    batchPriceForm.resetFields()
-    setBatchPriceModalVisible(true)
-  }
-
-  // #2514：批量设价走共享构建器 + 后端真实端点（PUT /instruments/batch-pricing）。
-  // 原实现自拼 {ids, price_type, amount, operator} 打 /instruments/batch/price → 恒 404。
-  const handleBatchPriceSubmit = async () => {
-    try {
-      const values = await batchPriceForm.validateFields()
-
-      const built = buildBatchPricingPayload(selectedRowKeys, values)
-      if (built.error) {
-        message.error(built.error)
-        return
-      }
-
-      const result = await pricingApi.batchSetPricing(built.payload)
-      if (result.code !== 20000) {
-        message.error(result.message || '批量价格修改失败')
-        return
-      }
-
-      const feedback = batchPricingFeedback(result, selectedRowKeys.length)
-      message[feedback.level](feedback.text)
-      setBatchPriceModalVisible(false)
-      setSelectedRowKeys([])
-      fetchInstruments(pagination.page, pagination.pageSize)
-    } catch (error) {
-      if (error.errorFields) {
-        // Form validation error
-        console.error('Validation failed:', error)
-      } else {
-        message.error(userFacingErrorMessage(error, '批量价格修改失败'))
-      }
-    }
-  }
-
   // Import/Export handlers
   const downloadTemplate = async () => {
     try {
@@ -537,40 +487,42 @@ export default function InstrumentList() {
         <p className="text-gray-600 mt-1">管理可租赁的乐器信息、价格和库存</p>
       </div>
 
-      {/* Batch Operations Toolbar */}
+      {/* Batch Operations Toolbar
+          #2710：价格不在本页操作（批量定价只在「库存监控」/site/stock，D1）；
+          上下架与后端 `RequireCusPerm("instrument:update")` 对齐，删除对齐
+          `RequireCusPerm("instrument:delete")`——不再出现「可见但必 403」的按钮。 */}
       {selectedRowKeys.length > 0 && (
         <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded flex justify-between items-center">
           <div className="flex items-center">
             <span className="mr-4">已选择 <span className="font-bold">{selectedRowKeys.length}</span> 项</span>
             <Space>
-              <Button
-                size="small"
-                icon={<ArrowUpOutlined />}
-                onClick={() => batchChangeStatus('available')}
-              >
-                批量上架
-              </Button>
-              <Button
-                size="small"
-                icon={<ArrowDownOutlined />}
-                onClick={() => batchChangeStatus('archived')}
-              >
-                批量下架
-              </Button>
-              <Button
-                size="small"
-                icon={<DollarOutlined />}
-                onClick={showBatchPriceModal}
-              >
-                批量改价
-              </Button>
-              <Button
-                size="small"
-                danger
-                onClick={batchDelete}
-              >
-                批量删除
-              </Button>
+              <PermissionGate code="instrument:update">
+                <Space>
+                  <Button
+                    size="small"
+                    icon={<ArrowUpOutlined />}
+                    onClick={() => batchChangeStatus('available')}
+                  >
+                    批量上架
+                  </Button>
+                  <Button
+                    size="small"
+                    icon={<ArrowDownOutlined />}
+                    onClick={() => batchChangeStatus('archived')}
+                  >
+                    批量下架
+                  </Button>
+                </Space>
+              </PermissionGate>
+              <PermissionGate code="instrument:delete">
+                <Button
+                  size="small"
+                  danger
+                  onClick={batchDelete}
+                >
+                  批量删除
+                </Button>
+              </PermissionGate>
             </Space>
           </div>
           <Button size="small" onClick={() => setSelectedRowKeys([])}>取消选择</Button>
@@ -672,24 +624,6 @@ export default function InstrumentList() {
           onChange: (page, pageSize) => fetchInstruments(page, pageSize),
         }}
       />
-      
-      {/* Batch Price Modal */}
-      <Modal
-        title="批量修改价格"
-        open={batchPriceModalVisible}
-        onOk={handleBatchPriceSubmit}
-        onCancel={() => setBatchPriceModalVisible(false)}
-        width={500}
-      >
-        <Form
-          form={batchPriceForm}
-          layout="vertical"
-          initialValues={emptyBatchPricingValues()}
-        >
-          {/* #2711：依赖态/缩进/提示文案的唯一 owner（两页共用，禁止各自再写一份） */}
-          <BatchPricingFields form={batchPriceForm} />
-        </Form>
-      </Modal>
       
       {/* Export Field Selection Modal */}
       <Modal
