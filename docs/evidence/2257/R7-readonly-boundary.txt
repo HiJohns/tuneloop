@@ -1,7 +1,7 @@
-# build=1.0.edbd126 # commit=edbd126d621dd2f4c4b0477010545070343689dd # dirty=false
-# tree=edbd126d621dd2f4c4b0477010545070343689dd
+# build=1.0.76c7d1a # commit=76c7d1a81acaf535130f27c02b71dee49caeee96 # dirty=false
+# tree=76c7d1a81acaf535130f27c02b71dee49caeee96
 BASE_REF=0374ef22dd96a81620034cfdb482c6d26a104f7e
-CHANGED_FILES=12
+CHANGED_FILES=13
 docs/evidence/2257/R1-report-closure.txt
 docs/evidence/2257/R2-residual-registry.txt
 docs/evidence/2257/R3-batch-consistency.txt
@@ -10,6 +10,7 @@ docs/evidence/2257/R5-iso-tests.txt
 docs/evidence/2257/R6-migration-replay.txt
 docs/evidence/2257/R7-readonly-boundary.txt
 docs/evidence/2257/claim-base.json
+docs/evidence/2257/evidence.json
 docs/evidence/2257/plan.md
 docs/evidence/2257/pre-ready-2257.json
 docs/ops/tenant-id-migration-report.md
