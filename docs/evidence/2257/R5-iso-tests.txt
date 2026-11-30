@@ -1,709 +1,706 @@
 # build=1.0.edbd126 # commit=edbd126d621dd2f4c4b0477010545070343689dd # dirty=false
-# tree=edbd126d621dd2f4c4b0477010545070343689dd
+# tree=1a2d50ef75e66f6048a06b2fae61674dfe883672
 REGEX_TESTS=38
 ISO_DB_CREATED=0
-[heavy-lock] yield scope=host seq=5415 head=5411 node=ip-172-31-5-179-586566 wait_ms=54071
-[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-586566 at_ms=1796023012191 wait_ms=111076
-[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-586566 wait_ms=111076
+[heavy-lock] reentrant scope=host holder_pid=598439 depth=0 node=node-beaconwork-w2706
 [WARNING] No .env file found in common paths
-2026/11/30 07:16:59 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
-2026/11/30 07:17:00 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
-2026/11/30 07:17:00 [DB] Connected to database 'tuneloop_test'
+2026/11/30 07:19:13 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_beaconwork_w2706_80c6d2f6 sslmode=disable
+2026/11/30 07:19:13 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_beaconwork_w2706_80c6d2f6
+2026/11/30 07:19:13 [DB] Connected to database 'tuneloop_test_node_beaconwork_w2706_80c6d2f6'
 === RUN   TestRepairAppeal_ExplicitScope_2276
-2026/11/30 07:17:01 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
-2026/11/30 07:17:01 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
-2026/11/30 07:17:01 [DB] Connected to database 'tuneloop_test'
+2026/11/30 07:19:14 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_beaconwork_w2706_80c6d2f6 sslmode=disable
+2026/11/30 07:19:14 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_beaconwork_w2706_80c6d2f6
+2026/11/30 07:19:14 [DB] Connected to database 'tuneloop_test_node_beaconwork_w2706_80c6d2f6'
 
-2026/11/30 07:17:02 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[880.376ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:14 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[671.921ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[1.201ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '5e3f1bc8-a77a-4931-91f9-09b09051bfb4' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.935ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c4508a4f-fae0-42c5-b132-816f12329b5d' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.511ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '5e3f1bc8-a77a-4931-91f9-09b09051bfb4' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.317ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c4508a4f-fae0-42c5-b132-816f12329b5d' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[1.483ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '5e3f1bc8-a77a-4931-91f9-09b09051bfb4' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.299ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c4508a4f-fae0-42c5-b132-816f12329b5d' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.483ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '5e3f1bc8-a77a-4931-91f9-09b09051bfb4' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.317ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c4508a4f-fae0-42c5-b132-816f12329b5d' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_admin.go:196 [35;1mrecord not found
-[0m[33m[0.530ms] [34;1m[rows:0][0m SELECT * FROM "appeals" WHERE id = '7696bc4d-d21d-44b1-978e-f792084be1ae' AND tenant_id IN ('5e3f1bc8-a77a-4931-91f9-09b09051bfb4') ORDER BY "appeals"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_admin.go:196 [35;1mrecord not found
+[0m[33m[0.390ms] [34;1m[rows:0][0m SELECT * FROM "appeals" WHERE id = '0690c303-ed27-4982-af2c-524c7fa35785' AND tenant_id IN ('c4508a4f-fae0-42c5-b132-816f12329b5d') ORDER BY "appeals"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.423ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '5e3f1bc8-a77a-4931-91f9-09b09051bfb4' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.299ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c4508a4f-fae0-42c5-b132-816f12329b5d' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.397ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '5e3f1bc8-a77a-4931-91f9-09b09051bfb4' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.304ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c4508a4f-fae0-42c5-b132-816f12329b5d' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.361ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '5e3f1bc8-a77a-4931-91f9-09b09051bfb4' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.297ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c4508a4f-fae0-42c5-b132-816f12329b5d' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.408ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '5e3f1bc8-a77a-4931-91f9-09b09051bfb4' ORDER BY "merchants"."id" LIMIT 1
-2026/11/30 07:17:02 [TenantScope][observe] auto-scope injected for table=appeals (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.307ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c4508a4f-fae0-42c5-b132-816f12329b5d' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:14 [TenantScope][observe] auto-scope injected for table=appeals (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_admin.go:196 [35;1mrecord not found
-[0m[33m[1.526ms] [34;1m[rows:0][0m SELECT * FROM "appeals" WHERE (id = '7696bc4d-d21d-44b1-978e-f792084be1ae' AND tenant_id IN ('5e3f1bc8-a77a-4931-91f9-09b09051bfb4')) AND "appeals"."tenant_id" = '5e3f1bc8-a77a-4931-91f9-09b09051bfb4' ORDER BY "appeals"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_admin.go:196 [35;1mrecord not found
+[0m[33m[0.359ms] [34;1m[rows:0][0m SELECT * FROM "appeals" WHERE (id = '0690c303-ed27-4982-af2c-524c7fa35785' AND tenant_id IN ('c4508a4f-fae0-42c5-b132-816f12329b5d')) AND "appeals"."tenant_id" = 'c4508a4f-fae0-42c5-b132-816f12329b5d' ORDER BY "appeals"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.385ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'e9de4efe-026a-4733-a7e3-4f42c20b69a9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.295ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '6f270378-ca94-4962-abea-85eb4fb488a6' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.400ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'e9de4efe-026a-4733-a7e3-4f42c20b69a9' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.262ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '6f270378-ca94-4962-abea-85eb4fb488a6' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.449ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'e9de4efe-026a-4733-a7e3-4f42c20b69a9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.319ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '6f270378-ca94-4962-abea-85eb4fb488a6' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:02 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[1.567ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'e9de4efe-026a-4733-a7e3-4f42c20b69a9' ORDER BY "merchants"."id" LIMIT 1
---- PASS: TestRepairAppeal_ExplicitScope_2276 (1.17s)
+2026/11/30 07:19:14 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.273ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '6f270378-ca94-4962-abea-85eb4fb488a6' ORDER BY "merchants"."id" LIMIT 1
+--- PASS: TestRepairAppeal_ExplicitScope_2276 (0.91s)
 === RUN   TestMerchantList_PlatformAdmin_2276
 
-2026/11/30 07:17:03 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[724.816ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "appeals", "pricing_templates" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:03 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
---- PASS: TestMerchantList_PlatformAdmin_2276 (0.94s)
+2026/11/30 07:19:15 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[513.791ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "appeals", "pricing_templates" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:15 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+--- PASS: TestMerchantList_PlatformAdmin_2276 (0.64s)
 === RUN   TestSiteInvite_ExplicitScope_2276
 
-2026/11/30 07:17:03 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[767.611ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:04 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
---- PASS: TestSiteInvite_ExplicitScope_2276 (0.97s)
+2026/11/30 07:19:16 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[518.129ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:16 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+--- PASS: TestSiteInvite_ExplicitScope_2276 (0.66s)
 === RUN   TestInstrumentsLeftovers_ExplicitScope_2276
 
-2026/11/30 07:17:04 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[558.961ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "sites" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:16 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[505.826ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "sites" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:04 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/pricing.go:259 [35;1mrecord not found
-[0m[33m[0.710ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '082362e3-0d5b-4c3c-a3ef-10c5e3b1d0a4' AND tenant_id = '12adef0e-7bf2-4075-a51c-b53e1ba2ec4a' ORDER BY "instruments"."id" LIMIT 1
---- PASS: TestInstrumentsLeftovers_ExplicitScope_2276 (0.80s)
+2026/11/30 07:19:16 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/pricing.go:259 [35;1mrecord not found
+[0m[33m[0.417ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = 'aa9debdb-67b4-4570-b71a-5237b876fffb' AND tenant_id = 'abcedded-6076-4529-b083-205aa2ff697d' ORDER BY "instruments"."id" LIMIT 1
+--- PASS: TestInstrumentsLeftovers_ExplicitScope_2276 (0.65s)
 === RUN   TestInstrumentsLeftovers_MoreRoutes_2276
 
-2026/11/30 07:17:05 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[497.033ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:17 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[474.788ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:05 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/pricing.go:506 [35;1mrecord not found
-[0m[33m[0.396ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = 'b7fbdcf9-6c1a-4730-9bc0-6fea545709e9' AND tenant_id = 'cd0aeec8-1827-4fd3-a8ca-52246b0c4c6f' ORDER BY "instruments"."id" LIMIT 1
+2026/11/30 07:19:17 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/pricing.go:506 [35;1mrecord not found
+[0m[33m[0.451ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '1e47ec74-e101-4ac4-9f45-eba5e3515010' AND tenant_id = '53fba838-3005-49d1-a0eb-02598271a28a' ORDER BY "instruments"."id" LIMIT 1
 
-2026/11/30 07:17:05 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument_photo.go:375 [35;1mrecord not found
-[0m[33m[0.441ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = 'b7fbdcf9-6c1a-4730-9bc0-6fea545709e9' AND tenant_id = 'cd0aeec8-1827-4fd3-a8ca-52246b0c4c6f' ORDER BY "instruments"."id" LIMIT 1
+2026/11/30 07:19:17 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument_photo.go:375 [35;1mrecord not found
+[0m[33m[0.397ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '1e47ec74-e101-4ac4-9f45-eba5e3515010' AND tenant_id = '53fba838-3005-49d1-a0eb-02598271a28a' ORDER BY "instruments"."id" LIMIT 1
 
-2026/11/30 07:17:05 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:1240 [35;1mrecord not found
-[0m[33m[0.410ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = 'b7fbdcf9-6c1a-4730-9bc0-6fea545709e9' AND tenant_id = 'cd0aeec8-1827-4fd3-a8ca-52246b0c4c6f' AND org_id IN ('cd0aeec8-1827-4fd3-a8ca-52246b0c4c6f') ORDER BY "instruments"."id" LIMIT 1
---- PASS: TestInstrumentsLeftovers_MoreRoutes_2276 (0.64s)
+2026/11/30 07:19:17 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:1240 [35;1mrecord not found
+[0m[33m[0.479ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '1e47ec74-e101-4ac4-9f45-eba5e3515010' AND tenant_id = '53fba838-3005-49d1-a0eb-02598271a28a' AND org_id IN ('53fba838-3005-49d1-a0eb-02598271a28a') ORDER BY "instruments"."id" LIMIT 1
+--- PASS: TestInstrumentsLeftovers_MoreRoutes_2276 (0.61s)
 === RUN   TestInstrumentDetail_ExplicitScope_2276
 
-2026/11/30 07:17:06 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[500.470ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:06 [TenantScope][observe] auto-scope injected for table=instruments (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:18 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[470.013ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:18 [TenantScope][observe] auto-scope injected for table=instruments (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:06 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
-[0m[33m[0.371ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '83bda995-0e22-4dfd-ab1a-2c38c878354a' ORDER BY "merchants"."id" LIMIT 1
-2026/11/30 07:17:06 [TenantScope][observe] auto-scope injected for table=merchant_pricing_configs (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
+[0m[33m[0.378ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = 'b8379d83-1703-49f1-a5aa-7490dbdb4a19' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:18 [TenantScope][observe] auto-scope injected for table=merchant_pricing_configs (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:06 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:99 [35;1mrecord not found
-[0m[33m[0.502ms] [34;1m[rows:0][0m SELECT * FROM "merchant_pricing_configs" WHERE tenant_id = '83bda995-0e22-4dfd-ab1a-2c38c878354a' AND "merchant_pricing_configs"."tenant_id" = '83bda995-0e22-4dfd-ab1a-2c38c878354a' ORDER BY "merchant_pricing_configs"."id" LIMIT 1
-2026/11/30 07:17:06 [TenantScope][observe] auto-scope injected for table=instrument_media (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:99 [35;1mrecord not found
+[0m[33m[0.497ms] [34;1m[rows:0][0m SELECT * FROM "merchant_pricing_configs" WHERE tenant_id = 'b8379d83-1703-49f1-a5aa-7490dbdb4a19' AND "merchant_pricing_configs"."tenant_id" = 'b8379d83-1703-49f1-a5aa-7490dbdb4a19' ORDER BY "merchant_pricing_configs"."id" LIMIT 1
+2026/11/30 07:19:18 [TenantScope][observe] auto-scope injected for table=instrument_media (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:06 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:136 [35;1mrecord not found
-[0m[33m[0.504ms] [34;1m[rows:0][0m SELECT * FROM "instrument_media" WHERE (instrument_id = '6d7c37ce-8b10-4ec0-ac28-274f47588f8e' AND file_type = 'video') AND "instrument_media"."tenant_id" = '83bda995-0e22-4dfd-ab1a-2c38c878354a' ORDER BY created_at desc,"instrument_media"."id" LIMIT 1
-2026/11/30 07:17:06 [TenantScope][observe] auto-scope injected for table=instrument_properties (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/11/30 07:17:06 [TenantScope][observe] auto-scope injected for table=properties (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:136 [35;1mrecord not found
+[0m[33m[3.270ms] [34;1m[rows:0][0m SELECT * FROM "instrument_media" WHERE (instrument_id = 'e86878ca-c969-4344-8081-4377cb7f5f80' AND file_type = 'video') AND "instrument_media"."tenant_id" = 'b8379d83-1703-49f1-a5aa-7490dbdb4a19' ORDER BY created_at desc,"instrument_media"."id" LIMIT 1
+2026/11/30 07:19:18 [TenantScope][observe] auto-scope injected for table=instrument_properties (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:18 [TenantScope][observe] auto-scope injected for table=properties (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:06 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:52 [35;1mrecord not found
-[0m[33m[0.398ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = '2603eb15-e91f-43ed-b036-edba2394b5f2' AND tenant_id = '83bda995-0e22-4dfd-ab1a-2c38c878354a') AND "instruments"."tenant_id" = '83bda995-0e22-4dfd-ab1a-2c38c878354a' ORDER BY "instruments"."id" LIMIT 1
+2026/11/30 07:19:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:52 [35;1mrecord not found
+[0m[33m[0.873ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = '4647499b-44f2-4726-8ee4-9cb333f0880a' AND tenant_id = 'b8379d83-1703-49f1-a5aa-7490dbdb4a19') AND "instruments"."tenant_id" = 'b8379d83-1703-49f1-a5aa-7490dbdb4a19' ORDER BY "instruments"."id" LIMIT 1
 
-2026/11/30 07:17:06 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
-[0m[33m[0.330ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '83bda995-0e22-4dfd-ab1a-2c38c878354a' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
+[0m[33m[0.381ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = 'b8379d83-1703-49f1-a5aa-7490dbdb4a19' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:06 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:99 [35;1mrecord not found
-[0m[33m[0.280ms] [34;1m[rows:0][0m SELECT * FROM "merchant_pricing_configs" WHERE tenant_id = '83bda995-0e22-4dfd-ab1a-2c38c878354a' ORDER BY "merchant_pricing_configs"."id" LIMIT 1
+2026/11/30 07:19:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:99 [35;1mrecord not found
+[0m[33m[0.605ms] [34;1m[rows:0][0m SELECT * FROM "merchant_pricing_configs" WHERE tenant_id = 'b8379d83-1703-49f1-a5aa-7490dbdb4a19' ORDER BY "merchant_pricing_configs"."id" LIMIT 1
 
-2026/11/30 07:17:06 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:136 [35;1mrecord not found
-[0m[33m[0.343ms] [34;1m[rows:0][0m SELECT * FROM "instrument_media" WHERE instrument_id = '6d7c37ce-8b10-4ec0-ac28-274f47588f8e' AND file_type = 'video' ORDER BY created_at desc,"instrument_media"."id" LIMIT 1
+2026/11/30 07:19:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:136 [35;1mrecord not found
+[0m[33m[0.348ms] [34;1m[rows:0][0m SELECT * FROM "instrument_media" WHERE instrument_id = 'e86878ca-c969-4344-8081-4377cb7f5f80' AND file_type = 'video' ORDER BY created_at desc,"instrument_media"."id" LIMIT 1
 
-2026/11/30 07:17:06 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:52 [35;1mrecord not found
-[0m[33m[0.410ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '2603eb15-e91f-43ed-b036-edba2394b5f2' AND tenant_id = '83bda995-0e22-4dfd-ab1a-2c38c878354a' ORDER BY "instruments"."id" LIMIT 1
---- PASS: TestInstrumentDetail_ExplicitScope_2276 (0.63s)
+2026/11/30 07:19:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/api.go:52 [35;1mrecord not found
+[0m[33m[0.432ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '4647499b-44f2-4726-8ee4-9cb333f0880a' AND tenant_id = 'b8379d83-1703-49f1-a5aa-7490dbdb4a19' ORDER BY "instruments"."id" LIMIT 1
+--- PASS: TestInstrumentDetail_ExplicitScope_2276 (0.61s)
 === RUN   TestInstrumentMedia_ExplicitScope_2276
 
-2026/11/30 07:17:06 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[525.267ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
---- PASS: TestInstrumentMedia_ExplicitScope_2276 (0.70s)
+2026/11/30 07:19:18 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[490.962ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
+--- PASS: TestInstrumentMedia_ExplicitScope_2276 (0.64s)
 === RUN   TestInstrumentMisc_ExplicitScope_2276
 
-2026/11/30 07:17:07 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[549.962ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instrument_media", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:07 [TenantScope][observe] auto-scope injected for table=orders (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/11/30 07:17:07 [TenantScope][observe] auto-scope injected for table=order_status_history (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:19 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[532.702ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instrument_media", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:19 [TenantScope][observe] auto-scope injected for table=orders (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:19 [TenantScope][observe] auto-scope injected for table=order_status_history (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:07 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument_scrap.go:24 [35;1mrecord not found
-[0m[33m[0.431ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = '625e91ba-8b42-4c03-84fb-827e3a667ab7' AND tenant_id = 'aee4b5c0-9641-4347-9f12-c6e250b5f7d4') AND "instruments"."tenant_id" = 'aee4b5c0-9641-4347-9f12-c6e250b5f7d4' ORDER BY "instruments"."id" LIMIT 1
+2026/11/30 07:19:19 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument_scrap.go:24 [35;1mrecord not found
+[0m[33m[0.383ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = '69b88960-6600-4429-a537-3f99d1e87b1d' AND tenant_id = 'bed319d1-5da5-4430-a592-3a2b733a7c58') AND "instruments"."tenant_id" = 'bed319d1-5da5-4430-a592-3a2b733a7c58' ORDER BY "instruments"."id" LIMIT 1
 
-2026/11/30 07:17:07 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument_scrap.go:24 [35;1mrecord not found
-[0m[33m[0.401ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '625e91ba-8b42-4c03-84fb-827e3a667ab7' AND tenant_id = 'aee4b5c0-9641-4347-9f12-c6e250b5f7d4' ORDER BY "instruments"."id" LIMIT 1
---- PASS: TestInstrumentMisc_ExplicitScope_2276 (0.71s)
+2026/11/30 07:19:19 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument_scrap.go:24 [35;1mrecord not found
+[0m[33m[0.372ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '69b88960-6600-4429-a537-3f99d1e87b1d' AND tenant_id = 'bed319d1-5da5-4430-a592-3a2b733a7c58' ORDER BY "instruments"."id" LIMIT 1
+--- PASS: TestInstrumentMisc_ExplicitScope_2276 (0.73s)
 === RUN   TestInstrumentsWrite_ExplicitScope_2276
 
-2026/11/30 07:17:08 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[564.625ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "order_status_history", "orders", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:08 [DEBUG] req.CategoryID = '<nil>', req.Level = '<nil>'
+2026/11/30 07:19:20 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[509.171ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "order_status_history", "orders", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:20 [DEBUG] req.CategoryID = '<nil>', req.Level = '<nil>'
 
-2026/11/30 07:17:08 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:535 [35;1mrecord not found
-[0m[33m[0.513ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = '4539bb07-0569-4d86-a18b-92da2eab92cd' AND tenant_id = '202b8b37-1c64-48b4-b36b-24eb5debd72e') AND "instruments"."tenant_id" = '202b8b37-1c64-48b4-b36b-24eb5debd72e' ORDER BY "instruments"."id" LIMIT 1
-2026/11/30 07:17:08 [DEBUG] req.CategoryID = '<nil>', req.Level = '<nil>'
+2026/11/30 07:19:20 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:535 [35;1mrecord not found
+[0m[33m[0.443ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = '63b3bc65-67aa-40cb-b5d7-96b95eea6982' AND tenant_id = '85ada9ad-6c4e-4dfd-b351-609ce62c7741') AND "instruments"."tenant_id" = '85ada9ad-6c4e-4dfd-b351-609ce62c7741' ORDER BY "instruments"."id" LIMIT 1
+2026/11/30 07:19:20 [DEBUG] req.CategoryID = '<nil>', req.Level = '<nil>'
 
-2026/11/30 07:17:08 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:535 [35;1mrecord not found
-[0m[33m[0.607ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '55e41f34-78ae-4cf4-990e-40a398bc5fb4' AND tenant_id = '202b8b37-1c64-48b4-b36b-24eb5debd72e' ORDER BY "instruments"."id" LIMIT 1
+2026/11/30 07:19:20 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:535 [35;1mrecord not found
+[0m[33m[0.344ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = 'f81635a1-cf84-4fe7-86d9-c023e14837ec' AND tenant_id = '85ada9ad-6c4e-4dfd-b351-609ce62c7741' ORDER BY "instruments"."id" LIMIT 1
 
-2026/11/30 07:17:08 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:1122 [35;1mrecord not found
-[0m[33m[0.529ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '26eb1fe4-5cc2-4243-89df-c71d68b86906' AND tenant_id = '202b8b37-1c64-48b4-b36b-24eb5debd72e' ORDER BY "instruments"."id" LIMIT 1
---- PASS: TestInstrumentsWrite_ExplicitScope_2276 (0.72s)
+2026/11/30 07:19:20 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:1122 [35;1mrecord not found
+[0m[33m[0.415ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '2fec442a-168e-4ec7-a4b4-7d7939ea6328' AND tenant_id = '85ada9ad-6c4e-4dfd-b351-609ce62c7741' ORDER BY "instruments"."id" LIMIT 1
+--- PASS: TestInstrumentsWrite_ExplicitScope_2276 (0.65s)
 === RUN   TestInvoiceSubmit_TenantDerivedFromOrders_2262
 === RUN   TestInvoiceSubmit_TenantDerivedFromOrders_2262/client_tenant_mismatch_rejected
 
-2026/11/30 07:17:08 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[531.644ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:20 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[465.590ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
 === RUN   TestInvoiceSubmit_TenantDerivedFromOrders_2262/tenant_derived_from_orders
 
-2026/11/30 07:17:09 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[586.688ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "orders", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:21 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[509.872ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "orders", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:09 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/invoice.go:252 [35;1mrecord not found
-[0m[33m[0.626ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = '98556b6b-9f49-4a7e-8fbe-58db2a8d0523' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
+2026/11/30 07:19:21 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/invoice.go:252 [35;1mrecord not found
+[0m[33m[0.532ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = '851f67e4-26f6-40c5-8c1a-d7d33024cfb2' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
 
-2026/11/30 07:17:09 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/invoice.go:252 [35;1mrecord not found
-[0m[33m[0.417ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = 'ef8c0bcd-fa12-4b43-99c9-51cee049c5e2' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
+2026/11/30 07:19:21 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/invoice.go:252 [35;1mrecord not found
+[0m[33m[0.324ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = '68aab051-8a7d-4aad-9203-54b7519b3663' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
 
-2026/11/30 07:17:09 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/invoice.go:302 [35;1mrecord not found
-[0m[33m[1.166ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = 'd9335b76-1005-4a4f-a173-7f111f8e1388' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:21 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/invoice.go:302 [35;1mrecord not found
+[0m[33m[0.375ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = '07ac6419-407d-4cd7-b77e-4c2535994d8d' ORDER BY "merchants"."id" LIMIT 1
 === RUN   TestInvoiceSubmit_TenantDerivedFromOrders_2262/cross_merchant_merge_rejected
 
-2026/11/30 07:17:10 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[570.194ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "orders", "pricing_templates", "tenants", "users", "invoice_application_orders", "invoice_applications" RESTART IDENTITY CASCADE[0m
---- PASS: TestInvoiceSubmit_TenantDerivedFromOrders_2262 (2.35s)
-    --- PASS: TestInvoiceSubmit_TenantDerivedFromOrders_2262/client_tenant_mismatch_rejected (0.72s)
-    --- PASS: TestInvoiceSubmit_TenantDerivedFromOrders_2262/tenant_derived_from_orders (0.82s)
-    --- PASS: TestInvoiceSubmit_TenantDerivedFromOrders_2262/cross_merchant_merge_rejected (0.81s)
+2026/11/30 07:19:22 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[516.780ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "orders", "pricing_templates", "tenants", "users", "invoice_application_orders", "invoice_applications" RESTART IDENTITY CASCADE[0m
+--- PASS: TestInvoiceSubmit_TenantDerivedFromOrders_2262 (1.97s)
+    --- PASS: TestInvoiceSubmit_TenantDerivedFromOrders_2262/client_tenant_mismatch_rejected (0.62s)
+    --- PASS: TestInvoiceSubmit_TenantDerivedFromOrders_2262/tenant_derived_from_orders (0.68s)
+    --- PASS: TestInvoiceSubmit_TenantDerivedFromOrders_2262/cross_merchant_merge_rejected (0.68s)
 === RUN   TestIsolationMatrix_OrderDetail_CrossMerchant_ISO14
 
-2026/11/30 07:17:11 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[549.948ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "orders", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:22 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[500.470ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "orders", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:553 [35;1mrecord not found
-[0m[33m[12.159ms] [34;1m[rows:0][0m SELECT * FROM "merchant_pricing_configs" WHERE tenant_id = '09627a18-8470-4943-8fbc-e4eff431bd1a' ORDER BY "merchant_pricing_configs"."id" LIMIT 1
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:553 [35;1mrecord not found
+[0m[33m[5.401ms] [34;1m[rows:0][0m SELECT * FROM "merchant_pricing_configs" WHERE tenant_id = '01a21f8b-290c-4071-ba03-b5eab26f6cb6' ORDER BY "merchant_pricing_configs"."id" LIMIT 1
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:143 [35;1mrecord not found
-[0m[33m[0.627ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:143 [35;1mrecord not found
+[0m[33m[0.528ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:1741 [35;1mrecord not found
-[0m[33m[0.541ms] [34;1m[rows:0][0m SELECT "payment_timeout" FROM "merchant_settlement_configs" WHERE tenant_id = '09627a18-8470-4943-8fbc-e4eff431bd1a' AND is_enabled = true ORDER BY "merchant_settlement_configs"."payment_timeout" LIMIT 1
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:1741 [35;1mrecord not found
+[0m[33m[0.542ms] [34;1m[rows:0][0m SELECT "payment_timeout" FROM "merchant_settlement_configs" WHERE tenant_id = '01a21f8b-290c-4071-ba03-b5eab26f6cb6' AND is_enabled = true ORDER BY "merchant_settlement_configs"."payment_timeout" LIMIT 1
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:1749 [35;1mrecord not found
-[0m[33m[0.577ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE setting_key = 'payment_timeout_minutes' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:1749 [35;1mrecord not found
+[0m[33m[0.555ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE setting_key = 'payment_timeout_minutes' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:157 [35;1mrecord not found
-[0m[33m[0.565ms] [34;1m[rows:0][0m SELECT * FROM "referrals" WHERE referee_id = '6bc00a9b-4ab9-4ef3-ab3e-3ebe78baeb68' ORDER BY "referrals"."id" LIMIT 1
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:157 [35;1mrecord not found
+[0m[33m[0.562ms] [34;1m[rows:0][0m SELECT * FROM "referrals" WHERE referee_id = 'dd285622-75c3-41ff-b78d-fb2a7b023668' ORDER BY "referrals"."id" LIMIT 1
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
-[0m[33m[0.447ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '09627a18-8470-4943-8fbc-e4eff431bd1a' ORDER BY "merchants"."id" LIMIT 1
-2026/11/30 07:17:11 [GetOrder] orderID=3e0715cc-e8b7-434c-93fb-1c18586ab1b6 tenantID="ea910922-9774-40b4-b974-87bb8e4d7754" userID="438258c0-d47d-4b39-8480-309a42055101" role="ADMIN"
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
+[0m[33m[0.442ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '01a21f8b-290c-4071-ba03-b5eab26f6cb6' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:22 [GetOrder] orderID=038804c9-7d58-4277-becf-7321b67de815 tenantID="e292a67b-1971-43fc-a779-fb12fc2b6f06" userID="5ed1682b-e748-4a77-9ce9-312dbdab25dc" role="ADMIN"
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:415 [35;1mrecord not found
-[0m[33m[0.457ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '3e0715cc-e8b7-434c-93fb-1c18586ab1b6' AND tenant_id = 'ea910922-9774-40b4-b974-87bb8e4d7754' AND "orders"."tenant_id" = 'ea910922-9774-40b4-b974-87bb8e4d7754' ORDER BY "orders"."id" LIMIT 1
-2026/11/30 07:17:11 [GetOrder] orderID=3e0715cc-e8b7-434c-93fb-1c18586ab1b6 tenantID="09627a18-8470-4943-8fbc-e4eff431bd1a" userID="20e58455-539e-4792-887b-3307d50aefb1" role="ADMIN"
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:415 [35;1mrecord not found
+[0m[33m[0.457ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '038804c9-7d58-4277-becf-7321b67de815' AND tenant_id = 'e292a67b-1971-43fc-a779-fb12fc2b6f06' AND "orders"."tenant_id" = 'e292a67b-1971-43fc-a779-fb12fc2b6f06' ORDER BY "orders"."id" LIMIT 1
+2026/11/30 07:19:22 [GetOrder] orderID=038804c9-7d58-4277-becf-7321b67de815 tenantID="01a21f8b-290c-4071-ba03-b5eab26f6cb6" userID="ce9af563-b6cc-43da-a1c6-343f0e143e09" role="ADMIN"
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:235 [35;1mrecord not found
-[0m[33m[0.638ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = '3e0715cc-e8b7-434c-93fb-1c18586ab1b6' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
-2026/11/30 07:17:11 [TenantScope][observe] auto-scope injected for table=order_payment_records (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:235 [35;1mrecord not found
+[0m[33m[0.547ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = '038804c9-7d58-4277-becf-7321b67de815' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
+2026/11/30 07:19:22 [TenantScope][observe] auto-scope injected for table=order_payment_records (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:544 [35;1mrecord not found
-[0m[33m[0.515ms] [34;1m[rows:0][0m SELECT * FROM "order_payment_records" WHERE (order_id = '3e0715cc-e8b7-434c-93fb-1c18586ab1b6' AND status = 'paid' AND type = 'payment') AND "order_payment_records"."tenant_id" = '09627a18-8470-4943-8fbc-e4eff431bd1a' ORDER BY "order_payment_records"."id" LIMIT 1
-2026/11/30 07:17:11 [TenantScope][observe] auto-scope injected for table=damage_reports (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:544 [35;1mrecord not found
+[0m[33m[0.467ms] [34;1m[rows:0][0m SELECT * FROM "order_payment_records" WHERE (order_id = '038804c9-7d58-4277-becf-7321b67de815' AND status = 'paid' AND type = 'payment') AND "order_payment_records"."tenant_id" = '01a21f8b-290c-4071-ba03-b5eab26f6cb6' ORDER BY "order_payment_records"."id" LIMIT 1
+2026/11/30 07:19:22 [TenantScope][observe] auto-scope injected for table=damage_reports (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:864 [35;1mrecord not found
-[0m[33m[0.410ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = '3e0715cc-e8b7-434c-93fb-1c18586ab1b6' AND "damage_reports"."tenant_id" = '09627a18-8470-4943-8fbc-e4eff431bd1a' ORDER BY created_at desc,"damage_reports"."id" LIMIT 1
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:864 [35;1mrecord not found
+[0m[33m[0.533ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = '038804c9-7d58-4277-becf-7321b67de815' AND "damage_reports"."tenant_id" = '01a21f8b-290c-4071-ba03-b5eab26f6cb6' ORDER BY created_at desc,"damage_reports"."id" LIMIT 1
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:984 [35;1mrecord not found
-[0m[33m[0.360ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = '3e0715cc-e8b7-434c-93fb-1c18586ab1b6' AND "damage_reports"."tenant_id" = '09627a18-8470-4943-8fbc-e4eff431bd1a' ORDER BY "damage_reports"."id" LIMIT 1
-2026/11/30 07:17:11 [computeSettlement] segment model rejected order 3e0715cc-e8b7-434c-93fb-1c18586ab1b6: segment original daily must be positive — falling back to #1743
-2026/11/30 07:17:11 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:984 [35;1mrecord not found
+[0m[33m[0.329ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = '038804c9-7d58-4277-becf-7321b67de815' AND "damage_reports"."tenant_id" = '01a21f8b-290c-4071-ba03-b5eab26f6cb6' ORDER BY "damage_reports"."id" LIMIT 1
+2026/11/30 07:19:22 [computeSettlement] segment model rejected order 038804c9-7d58-4277-becf-7321b67de815: segment original daily must be positive — falling back to #1743
+2026/11/30 07:19:22 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:1204 [35;1mrecord not found
-[0m[33m[0.362ms] [34;1m[rows:0][0m SELECT "membership_level_id" FROM "users" WHERE id = '6bc00a9b-4ab9-4ef3-ab3e-3ebe78baeb68' AND "users"."tenant_id" = '09627a18-8470-4943-8fbc-e4eff431bd1a' ORDER BY "users"."id" LIMIT 1
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:1204 [35;1mrecord not found
+[0m[33m[0.310ms] [34;1m[rows:0][0m SELECT "membership_level_id" FROM "users" WHERE id = 'dd285622-75c3-41ff-b78d-fb2a7b023668' AND "users"."tenant_id" = '01a21f8b-290c-4071-ba03-b5eab26f6cb6' ORDER BY "users"."id" LIMIT 1
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:143 [35;1mrecord not found
-[0m[33m[0.358ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:143 [35;1mrecord not found
+[0m[33m[0.341ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
 
-2026/11/30 07:17:11 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
-[0m[33m[0.362ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '09627a18-8470-4943-8fbc-e4eff431bd1a' ORDER BY "merchants"."id" LIMIT 1
---- PASS: TestIsolationMatrix_OrderDetail_CrossMerchant_ISO14 (0.78s)
+2026/11/30 07:19:22 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
+[0m[33m[0.322ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '01a21f8b-290c-4071-ba03-b5eab26f6cb6' ORDER BY "merchants"."id" LIMIT 1
+--- PASS: TestIsolationMatrix_OrderDetail_CrossMerchant_ISO14 (0.68s)
 === RUN   TestIsolationMatrix_CustomerZeroTenant_Chain_ISO15
 
-2026/11/30 07:17:12 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[717.493ms] [33m[rows:0][35m TRUNCATE TABLE "order_term_versions", "membership_levels", "electronic_contracts", "instruments", "merchants", "orders", "pricing_templates", "sites", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:23 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[514.822ms] [33m[rows:0][35m TRUNCATE TABLE "order_term_versions", "membership_levels", "electronic_contracts", "instruments", "merchants", "orders", "pricing_templates", "sites", "users" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:553 [35;1mrecord not found
-[0m[33m[0.668ms] [34;1m[rows:0][0m SELECT * FROM "merchant_pricing_configs" WHERE tenant_id = '19b21ed6-0a78-4590-a235-c309e5704013' ORDER BY "merchant_pricing_configs"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:553 [35;1mrecord not found
+[0m[33m[1.528ms] [34;1m[rows:0][0m SELECT * FROM "merchant_pricing_configs" WHERE tenant_id = '396e676d-a5fa-44f5-bb73-58cdd6cc74bd' ORDER BY "merchant_pricing_configs"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:143 [35;1mrecord not found
-[0m[33m[0.306ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:143 [35;1mrecord not found
+[0m[33m[0.312ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:1741 [35;1mrecord not found
-[0m[33m[0.272ms] [34;1m[rows:0][0m SELECT "payment_timeout" FROM "merchant_settlement_configs" WHERE tenant_id = '19b21ed6-0a78-4590-a235-c309e5704013' AND is_enabled = true ORDER BY "merchant_settlement_configs"."payment_timeout" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:1741 [35;1mrecord not found
+[0m[33m[0.346ms] [34;1m[rows:0][0m SELECT "payment_timeout" FROM "merchant_settlement_configs" WHERE tenant_id = '396e676d-a5fa-44f5-bb73-58cdd6cc74bd' AND is_enabled = true ORDER BY "merchant_settlement_configs"."payment_timeout" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:1749 [35;1mrecord not found
-[0m[33m[0.390ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE setting_key = 'payment_timeout_minutes' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_rental.go:1749 [35;1mrecord not found
+[0m[33m[0.319ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE setting_key = 'payment_timeout_minutes' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:157 [35;1mrecord not found
-[0m[33m[0.445ms] [34;1m[rows:0][0m SELECT * FROM "referrals" WHERE referee_id = '57dd94cd-6999-43f1-8fbd-c702d0eabd51' ORDER BY "referrals"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:157 [35;1mrecord not found
+[0m[33m[0.494ms] [34;1m[rows:0][0m SELECT * FROM "referrals" WHERE referee_id = 'ecc23e14-04aa-49c4-80aa-af89ba83d154' ORDER BY "referrals"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
-[0m[33m[0.373ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '19b21ed6-0a78-4590-a235-c309e5704013' ORDER BY "merchants"."id" LIMIT 1
-2026/11/30 07:17:12 [GetOrder] orderID=cfb975c5-446b-46b0-b3c9-57504d1a3727 tenantID="" userID="42c4db49-3a03-41b7-8ca0-2bb14984495a" role="USER"
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
+[0m[33m[0.390ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '396e676d-a5fa-44f5-bb73-58cdd6cc74bd' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:23 [GetOrder] orderID=23057a4f-51ec-4762-bc08-660fe56cd48b tenantID="" userID="fbe1468d-71a5-44a6-a2a1-735e027014a2" role="USER"
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:235 [35;1mrecord not found
-[0m[33m[0.507ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = 'cfb975c5-446b-46b0-b3c9-57504d1a3727' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:235 [35;1mrecord not found
+[0m[33m[0.551ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = '23057a4f-51ec-4762-bc08-660fe56cd48b' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:544 [35;1mrecord not found
-[0m[33m[0.357ms] [34;1m[rows:0][0m SELECT * FROM "order_payment_records" WHERE order_id = 'cfb975c5-446b-46b0-b3c9-57504d1a3727' AND status = 'paid' AND type = 'payment' ORDER BY "order_payment_records"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:544 [35;1mrecord not found
+[0m[33m[0.468ms] [34;1m[rows:0][0m SELECT * FROM "order_payment_records" WHERE order_id = '23057a4f-51ec-4762-bc08-660fe56cd48b' AND status = 'paid' AND type = 'payment' ORDER BY "order_payment_records"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:864 [35;1mrecord not found
-[0m[33m[0.355ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = 'cfb975c5-446b-46b0-b3c9-57504d1a3727' ORDER BY created_at desc,"damage_reports"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:864 [35;1mrecord not found
+[0m[33m[0.331ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = '23057a4f-51ec-4762-bc08-660fe56cd48b' ORDER BY created_at desc,"damage_reports"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:984 [35;1mrecord not found
-[0m[33m[0.342ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = 'cfb975c5-446b-46b0-b3c9-57504d1a3727' ORDER BY "damage_reports"."id" LIMIT 1
-2026/11/30 07:17:12 [computeSettlement] segment model rejected order cfb975c5-446b-46b0-b3c9-57504d1a3727: segment original daily must be positive — falling back to #1743
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_settlement.go:984 [35;1mrecord not found
+[0m[33m[0.310ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = '23057a4f-51ec-4762-bc08-660fe56cd48b' ORDER BY "damage_reports"."id" LIMIT 1
+2026/11/30 07:19:23 [computeSettlement] segment model rejected order 23057a4f-51ec-4762-bc08-660fe56cd48b: segment original daily must be positive — falling back to #1743
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:143 [35;1mrecord not found
-[0m[33m[0.308ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/membership_engine.go:143 [35;1mrecord not found
+[0m[33m[0.322ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
-[0m[33m[0.354ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '19b21ed6-0a78-4590-a235-c309e5704013' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:1099 [35;1mrecord not found
+[0m[33m[0.345ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '396e676d-a5fa-44f5-bb73-58cdd6cc74bd' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:140 [35;1mrecord not found
-[0m[33m[0.326ms] [34;1m[rows:0][0m SELECT * FROM "instrument_media" WHERE instrument_id = '6d961d17-59f2-400b-a3ab-580480b2492a' AND is_display = true ORDER BY sort_order ASC,"instrument_media"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:140 [35;1mrecord not found
+[0m[33m[0.411ms] [34;1m[rows:0][0m SELECT * FROM "instrument_media" WHERE instrument_id = 'ad1db5e5-bf7f-446e-8c9f-d65607ee0e8b' AND is_display = true ORDER BY sort_order ASC,"instrument_media"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:154 [35;1mrecord not found
-[0m[33m[0.336ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = 'cfb975c5-446b-46b0-b3c9-57504d1a3727' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
-2026/11/30 07:17:12 [GetOrder] orderID=cfb975c5-446b-46b0-b3c9-57504d1a3727 tenantID="" userID="cccd7519-2fcd-4346-968b-ebf166c6f610" role="USER"
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:154 [35;1mrecord not found
+[0m[33m[0.325ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = '23057a4f-51ec-4762-bc08-660fe56cd48b' ORDER BY created_at DESC,"settlements"."id" LIMIT 1
+2026/11/30 07:19:23 [GetOrder] orderID=23057a4f-51ec-4762-bc08-660fe56cd48b tenantID="" userID="90307a44-32f0-465d-a2cf-ce4790de6453" role="USER"
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:408 [35;1mrecord not found
-[0m[33m[0.399ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE iam_sub = 'cccd7519-2fcd-4346-968b-ebf166c6f610' ORDER BY "users"."id" LIMIT 1
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:408 [35;1mrecord not found
+[0m[33m[0.368ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE iam_sub = '90307a44-32f0-465d-a2cf-ce4790de6453' ORDER BY "users"."id" LIMIT 1
 
-2026/11/30 07:17:12 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:415 [35;1mrecord not found
-[0m[33m[0.410ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = 'cfb975c5-446b-46b0-b3c9-57504d1a3727' AND user_id = 'cccd7519-2fcd-4346-968b-ebf166c6f610' ORDER BY "orders"."id" LIMIT 1
---- PASS: TestIsolationMatrix_CustomerZeroTenant_Chain_ISO15 (0.95s)
+2026/11/30 07:19:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:415 [35;1mrecord not found
+[0m[33m[0.438ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '23057a4f-51ec-4762-bc08-660fe56cd48b' AND user_id = '90307a44-32f0-465d-a2cf-ce4790de6453' ORDER BY "orders"."id" LIMIT 1
+--- PASS: TestIsolationMatrix_CustomerZeroTenant_Chain_ISO15 (0.68s)
 === RUN   TestMembershipWrite_ExplicitScope_2276
 
-2026/11/30 07:17:13 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[540.130ms] [33m[rows:0][35m TRUNCATE TABLE "order_term_versions", "membership_levels", "electronic_contracts", "instruments", "merchants", "orders", "pricing_templates", "sites", "users" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:13 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
-2026/11/30 07:17:13 [TenantScope][observe] auto-scope injected for table=merchants (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/11/30 07:17:13 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:24 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[514.920ms] [33m[rows:0][35m TRUNCATE TABLE "order_term_versions", "membership_levels", "electronic_contracts", "instruments", "merchants", "orders", "pricing_templates", "sites", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:24 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:24 [TenantScope][observe] auto-scope injected for table=merchants (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:24 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
 
-2026/11/30 07:17:13 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant_member.go:1043 [35;1mrecord not found
-[0m[33m[0.416ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE id = 'bf8db779-c53a-4c68-966b-61a6b5038f12' AND (tenant_id = 'fd2b8ab9-edbc-4fb8-9635-2e26965e930d' OR org_id = 'fd2b8ab9-edbc-4fb8-9635-2e26965e930d') ORDER BY "merchants"."id" LIMIT 1
-2026/11/30 07:17:13 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
-2026/11/30 07:17:13 [#2247] GetOrganization(fd2b8ab9-edbc-4fb8-9635-2e26965e930d) failed: GetOrganization request failed: failed to get client token: failed to request client token: Post "/api/v1/auth/token": unsupported protocol scheme ""
-2026/11/30 07:17:13 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
-2026/11/30 07:17:13 [#2247] GetOrganization(fd2b8ab9-edbc-4fb8-9635-2e26965e930d) failed: GetOrganization request failed: failed to get client token: failed to request client token: Post "/api/v1/auth/token": unsupported protocol scheme ""
+2026/11/30 07:19:24 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant_member.go:1043 [35;1mrecord not found
+[0m[33m[0.309ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE id = 'c6dba6c0-00b8-4001-8c0e-2c4c9c4e4dab' AND (tenant_id = 'eeac07de-0217-4cf0-912f-165bf8a41d6a' OR org_id = 'eeac07de-0217-4cf0-912f-165bf8a41d6a') ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:24 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:24 [#2247] GetOrganization(eeac07de-0217-4cf0-912f-165bf8a41d6a) failed: GetOrganization request failed: failed to get client token: failed to request client token: Post "/api/v1/auth/token": unsupported protocol scheme ""
+2026/11/30 07:19:24 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:24 [#2247] GetOrganization(eeac07de-0217-4cf0-912f-165bf8a41d6a) failed: GetOrganization request failed: failed to get client token: failed to request client token: Post "/api/v1/auth/token": unsupported protocol scheme ""
 
-2026/11/30 07:17:13 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:157 [35;1mrecord not found
-[0m[33m[0.390ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE id = 'bf8db779-c53a-4c68-966b-61a6b5038f12' AND org_id = 'fd2b8ab9-edbc-4fb8-9635-2e26965e930d' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:24 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:157 [35;1mrecord not found
+[0m[33m[0.368ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE id = 'c6dba6c0-00b8-4001-8c0e-2c4c9c4e4dab' AND org_id = 'eeac07de-0217-4cf0-912f-165bf8a41d6a' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:13 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/technician_profile.go:207 [35;1mrecord not found
-[0m[33m[0.358ms] [34;1m[rows:0][0m SELECT * FROM "technician_profiles" WHERE id = '526d46ee-3a15-4b68-bc73-366b3507323f' AND tenant_id IN ('fd2b8ab9-edbc-4fb8-9635-2e26965e930d') ORDER BY "technician_profiles"."id" LIMIT 1
---- PASS: TestMembershipWrite_ExplicitScope_2276 (0.69s)
+2026/11/30 07:19:24 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/technician_profile.go:207 [35;1mrecord not found
+[0m[33m[0.358ms] [34;1m[rows:0][0m SELECT * FROM "technician_profiles" WHERE id = 'e7f9a7b2-05ad-47f3-9756-722547fcc9df' AND tenant_id IN ('eeac07de-0217-4cf0-912f-165bf8a41d6a') ORDER BY "technician_profiles"."id" LIMIT 1
+--- PASS: TestMembershipWrite_ExplicitScope_2276 (0.66s)
 === RUN   TestMerchantAdmin_SharedTenantOrgScope_2276
 
-2026/11/30 07:17:13 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[527.399ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "sites", "technician_profiles" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:13 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:24 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[527.287ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "sites", "technician_profiles" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:24 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
 
-2026/11/30 07:17:13 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:157 [35;1mrecord not found
-[0m[33m[0.369ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE id = 'a97a15fc-63ab-4f93-bd8c-492f610c1403' AND org_id = '91e978dc-bcea-44da-98f1-9c7090496dbf' ORDER BY "merchants"."id" LIMIT 1
---- PASS: TestMerchantAdmin_SharedTenantOrgScope_2276 (0.69s)
+2026/11/30 07:19:24 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant.go:157 [35;1mrecord not found
+[0m[33m[0.373ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE id = '8392dc9c-d58b-4be6-af5f-d5cc31e1d248' AND org_id = 'a33f76da-f84a-4b75-b111-91173b2afbf0' ORDER BY "merchants"."id" LIMIT 1
+--- PASS: TestMerchantAdmin_SharedTenantOrgScope_2276 (0.66s)
 === RUN   TestCreateSite_ExplicitScope_2276
 
-2026/11/30 07:17:14 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[488.531ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:14 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:34911, clientID=test-ns, namespace=test-ns
-2026/11/30 07:17:14 [IAMClient] Obtained client credentials token, expires in 3600s
-2026/11/30 07:17:14 [IAMClient] Created organization with user token: org_id=f182d3d2-5d14-4cfb-b84f-73925c4dc52e, admin_id=c1ffd283-8739-43bd-9c9b-340624d6d2a9
-2026/11/30 07:17:14 [CreateSite] ListRoleTemplates failed: failed to parse ListRoleTemplates response: json: cannot unmarshal object into Go value of type []struct { ID string "json:\"id\""; Code string "json:\"code\"" }
-2026/11/30 07:17:14 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:34911, clientID=test-ns, namespace=test-ns
---- PASS: TestCreateSite_ExplicitScope_2276 (0.63s)
+2026/11/30 07:19:25 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[496.875ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:25 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:35951, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:25 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/11/30 07:19:25 [IAMClient] Created organization with user token: org_id=ad7091ef-cb96-4ae0-9be7-2f431b179d71, admin_id=55a4595c-e3c6-4a7b-b4d6-f45e989b448f
+2026/11/30 07:19:25 [CreateSite] ListRoleTemplates failed: failed to parse ListRoleTemplates response: json: cannot unmarshal object into Go value of type []struct { ID string "json:\"id\""; Code string "json:\"code\"" }
+2026/11/30 07:19:25 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:35951, clientID=test-ns, namespace=test-ns
+--- PASS: TestCreateSite_ExplicitScope_2276 (0.64s)
 === RUN   TestMerchantPricingConfig_SharedTenantIsolation_2251
 
-2026/11/30 07:17:14 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[498.403ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "sites" RESTART IDENTITY CASCADE[0m
---- PASS: TestMerchantPricingConfig_SharedTenantIsolation_2251 (0.66s)
+2026/11/30 07:19:26 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[500.211ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "sites" RESTART IDENTITY CASCADE[0m
+--- PASS: TestMerchantPricingConfig_SharedTenantIsolation_2251 (0.64s)
 === RUN   TestRepairSettings_SharedTenantIsolation_2251
 
-2026/11/30 07:17:15 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[500.306ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_pricing_configs", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:26 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[496.954ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_pricing_configs", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:15 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:66 [35;1mrecord not found
-[0m[33m[0.341ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'c215678b-bb29-4655-afcc-3fd19c398e33' AND setting_key = 'repair_inspection_fee' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:26 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:66 [35;1mrecord not found
+[0m[33m[0.386ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'f8795b6e-d13d-4415-a88a-729ec90193cc' AND setting_key = 'repair_inspection_fee' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:15 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
-[0m[33m[0.302ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'c215678b-bb29-4655-afcc-3fd19c398e33' AND setting_key = 'repair_shipping_fee' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:26 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
+[0m[33m[0.328ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'f8795b6e-d13d-4415-a88a-729ec90193cc' AND setting_key = 'repair_shipping_fee' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:15 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
-[0m[33m[0.293ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'c215678b-bb29-4655-afcc-3fd19c398e33' AND setting_key = 'repair_gift_points_enabled' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:26 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
+[0m[33m[0.313ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'f8795b6e-d13d-4415-a88a-729ec90193cc' AND setting_key = 'repair_gift_points_enabled' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:15 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
-[0m[33m[0.297ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '794ea791-45d0-4557-847a-80fd52de5e74' AND setting_key = 'repair_inspection_fee' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:26 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
+[0m[33m[0.294ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '5255a432-2ac1-412f-89ea-044816caadf8' AND setting_key = 'repair_inspection_fee' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:15 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
-[0m[33m[0.280ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '794ea791-45d0-4557-847a-80fd52de5e74' AND setting_key = 'repair_shipping_fee' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:26 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
+[0m[33m[0.310ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '5255a432-2ac1-412f-89ea-044816caadf8' AND setting_key = 'repair_shipping_fee' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:15 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
-[0m[33m[0.321ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '794ea791-45d0-4557-847a-80fd52de5e74' AND setting_key = 'repair_gift_points_enabled' ORDER BY "system_settings"."id" LIMIT 1
---- PASS: TestRepairSettings_SharedTenantIsolation_2251 (0.68s)
+2026/11/30 07:19:26 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_config.go:95 [35;1mrecord not found
+[0m[33m[1.135ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '5255a432-2ac1-412f-89ea-044816caadf8' AND setting_key = 'repair_gift_points_enabled' ORDER BY "system_settings"."id" LIMIT 1
+--- PASS: TestRepairSettings_SharedTenantIsolation_2251 (0.64s)
 === RUN   TestHomeMenuConfig_PlatformLevel_2251
 
-2026/11/30 07:17:16 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[503.322ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "system_settings" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:27 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[507.432ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "system_settings" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:16 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/public.go:773 [35;1mrecord not found
-[0m[33m[0.924ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND setting_key = 'home_menu_config' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:27 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/public.go:773 [35;1mrecord not found
+[0m[33m[0.661ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND setting_key = 'home_menu_config' ORDER BY "system_settings"."id" LIMIT 1
 --- PASS: TestHomeMenuConfig_PlatformLevel_2251 (0.64s)
 === RUN   TestPointsPolicies_SharedTenantIsolation_2251
 
-2026/11/30 07:17:16 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[505.847ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "system_settings" RESTART IDENTITY CASCADE[0m
---- PASS: TestPointsPolicies_SharedTenantIsolation_2251 (0.63s)
+2026/11/30 07:19:27 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[512.345ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "system_settings" RESTART IDENTITY CASCADE[0m
+--- PASS: TestPointsPolicies_SharedTenantIsolation_2251 (0.66s)
 === RUN   TestMerchantRebate_SharedTenantIsolation_2251
 
-2026/11/30 07:17:17 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[494.739ms] [33m[rows:0][35m TRUNCATE TABLE "points_policies", "membership_levels", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
---- PASS: TestMerchantRebate_SharedTenantIsolation_2251 (0.63s)
+2026/11/30 07:19:28 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[501.442ms] [33m[rows:0][35m TRUNCATE TABLE "points_policies", "membership_levels", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
+--- PASS: TestMerchantRebate_SharedTenantIsolation_2251 (0.64s)
 === RUN   TestRemoveMember_SharedTenant_OrgAnchorAndIAMUnbind_2250
 
-2026/11/30 07:17:18 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[502.611ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:29 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[493.390ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant_member.go:1043 [35;1mrecord not found
-[0m[33m[0.477ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE id = '815fc863-1f0b-4f43-8af1-685052e82475' AND (tenant_id = '9e94b6c3-8004-4a86-9f1b-690b054d090c' OR org_id = '9e94b6c3-8004-4a86-9f1b-690b054d090c') ORDER BY "merchants"."id" LIMIT 1
-2026/11/30 07:17:18 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:35333, clientID=test-ns, namespace=test-ns
-2026/11/30 07:17:18 [#2247] GetOrganization(9e94b6c3-8004-4a86-9f1b-690b054d090c) failed: GetOrganization request failed: failed to get client token: GetClientToken: IAM response missing access_token
-2026/11/30 07:17:18 [TenantScope][observe] auto-scope injected for table=merchant_members (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/11/30 07:17:18 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:35333, clientID=test-ns, namespace=test-ns
-2026/11/30 07:17:18 [IAMClient] Unbound user with user token: user=2fe4b2dd-2f6a-4c92-93d8-c1aee9ade6db org=8b6c32ba-15d8-432e-a092-dfb8f197c7e2
-2026/11/30 07:17:18 [TenantScope][observe] auto-scope injected for table=site_members (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/11/30 07:17:18 [TenantScope][observe] auto-scope injected for table=technician_profiles (add explicit scope, then set ExplicitTenantScopeOnly)
---- PASS: TestRemoveMember_SharedTenant_OrgAnchorAndIAMUnbind_2250 (0.65s)
+2026/11/30 07:19:29 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/merchant_member.go:1043 [35;1mrecord not found
+[0m[33m[0.489ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE id = 'a90c2b7f-7cdd-4da1-91af-6e2fac86099c' AND (tenant_id = 'b36ff347-7acf-4068-84aa-8aa79a98627a' OR org_id = 'b36ff347-7acf-4068-84aa-8aa79a98627a') ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:29 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39327, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:29 [#2247] GetOrganization(b36ff347-7acf-4068-84aa-8aa79a98627a) failed: GetOrganization request failed: failed to get client token: GetClientToken: IAM response missing access_token
+2026/11/30 07:19:29 [TenantScope][observe] auto-scope injected for table=merchant_members (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:29 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39327, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:29 [IAMClient] Unbound user with user token: user=3c35b888-ac41-4dc1-baa5-fbb8efe96229 org=50c01d42-ebca-45ef-b4fd-9ab88da57454
+2026/11/30 07:19:29 [TenantScope][observe] auto-scope injected for table=site_members (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:29 [TenantScope][observe] auto-scope injected for table=technician_profiles (add explicit scope, then set ExplicitTenantScopeOnly)
+--- PASS: TestRemoveMember_SharedTenant_OrgAnchorAndIAMUnbind_2250 (0.64s)
 === RUN   TestOrdersByTradeNo_ExplicitScopeIsolation_2261
 
-2026/11/30 07:17:18 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[495.491ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "merchants", "users" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:18 [TenantScope][observe] auto-scope injected for table=payment_sessions (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:29 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[491.658ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:29 [TenantScope][observe] auto-scope injected for table=payment_sessions (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:1806 [35;1mrecord not found
-[0m[33m[0.349ms] [34;1m[rows:0][0m SELECT * FROM "payment_sessions" WHERE (out_trade_no = 'tradeB2261' AND tenant_id = 'aa13b1ab-07a8-4f19-bce8-e4c49464f135') AND "payment_sessions"."tenant_id" = 'aa13b1ab-07a8-4f19-bce8-e4c49464f135' ORDER BY "payment_sessions"."id" LIMIT 1
+2026/11/30 07:19:29 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:1806 [35;1mrecord not found
+[0m[33m[0.564ms] [34;1m[rows:0][0m SELECT * FROM "payment_sessions" WHERE (out_trade_no = 'tradeB2261' AND tenant_id = 'bba3024e-39a9-438c-a760-1150767f0822') AND "payment_sessions"."tenant_id" = 'bba3024e-39a9-438c-a760-1150767f0822' ORDER BY "payment_sessions"."id" LIMIT 1
 
-2026/11/30 07:17:18 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:1806 [35;1mrecord not found
-[0m[33m[0.341ms] [34;1m[rows:0][0m SELECT * FROM "payment_sessions" WHERE out_trade_no = 'tradeB2261' AND tenant_id = 'aa13b1ab-07a8-4f19-bce8-e4c49464f135' ORDER BY "payment_sessions"."id" LIMIT 1
---- PASS: TestOrdersByTradeNo_ExplicitScopeIsolation_2261 (0.64s)
+2026/11/30 07:19:29 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:1806 [35;1mrecord not found
+[0m[33m[0.329ms] [34;1m[rows:0][0m SELECT * FROM "payment_sessions" WHERE out_trade_no = 'tradeB2261' AND tenant_id = 'bba3024e-39a9-438c-a760-1150767f0822' ORDER BY "payment_sessions"."id" LIMIT 1
+--- PASS: TestOrdersByTradeNo_ExplicitScopeIsolation_2261 (0.63s)
 === RUN   TestOrdersInstrumentsDelete_ExplicitScope_2261
 
-2026/11/30 07:17:19 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[501.027ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "instruments", "payment_sessions", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:30 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[554.197ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "payment_sessions", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:19 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:1104 [35;1mrecord not found
-[0m[33m[0.432ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE (id = '75cc53aa-b5db-48b4-b59d-273622027c64' AND tenant_id = '699f7e29-98e3-4834-ace0-29bcdcd54887') AND "orders"."tenant_id" = '699f7e29-98e3-4834-ace0-29bcdcd54887' ORDER BY "orders"."id" LIMIT 1
+2026/11/30 07:19:30 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:1104 [35;1mrecord not found
+[0m[33m[0.425ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE (id = 'ec15c200-c1ec-4249-b5a6-485a2100313f' AND tenant_id = 'ee58ff77-b442-4826-9d5d-5eac656bee1e') AND "orders"."tenant_id" = 'ee58ff77-b442-4826-9d5d-5eac656bee1e' ORDER BY "orders"."id" LIMIT 1
 
-2026/11/30 07:17:19 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:1104 [35;1mrecord not found
-[0m[33m[0.387ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '75cc53aa-b5db-48b4-b59d-273622027c64' AND tenant_id = '699f7e29-98e3-4834-ace0-29bcdcd54887' ORDER BY "orders"."id" LIMIT 1
+2026/11/30 07:19:30 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:1104 [35;1mrecord not found
+[0m[33m[0.423ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = 'ec15c200-c1ec-4249-b5a6-485a2100313f' AND tenant_id = 'ee58ff77-b442-4826-9d5d-5eac656bee1e' ORDER BY "orders"."id" LIMIT 1
 
-2026/11/30 07:17:19 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:1122 [35;1mrecord not found
-[0m[33m[0.478ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = '818d553f-a900-4377-9eb9-10931e9dc3f3' AND tenant_id = '699f7e29-98e3-4834-ace0-29bcdcd54887') AND "instruments"."tenant_id" = '699f7e29-98e3-4834-ace0-29bcdcd54887' ORDER BY "instruments"."id" LIMIT 1
+2026/11/30 07:19:30 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:1122 [35;1mrecord not found
+[0m[33m[0.425ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = 'c94c7e5c-5974-4fc9-91d0-6d3132030bd7' AND tenant_id = 'ee58ff77-b442-4826-9d5d-5eac656bee1e') AND "instruments"."tenant_id" = 'ee58ff77-b442-4826-9d5d-5eac656bee1e' ORDER BY "instruments"."id" LIMIT 1
 
-2026/11/30 07:17:19 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:1122 [35;1mrecord not found
-[0m[33m[0.392ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '7557adba-76fb-4ffc-9fad-0b06eb331ece' AND tenant_id = '699f7e29-98e3-4834-ace0-29bcdcd54887' ORDER BY "instruments"."id" LIMIT 1
---- PASS: TestOrdersInstrumentsDelete_ExplicitScope_2261 (0.66s)
+2026/11/30 07:19:30 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/instrument.go:1122 [35;1mrecord not found
+[0m[33m[0.593ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '1b3215fd-fa84-4767-8bdb-afd9c2ee396f' AND tenant_id = 'ee58ff77-b442-4826-9d5d-5eac656bee1e' ORDER BY "instruments"."id" LIMIT 1
+--- PASS: TestOrdersInstrumentsDelete_ExplicitScope_2261 (0.71s)
 === RUN   TestOutboundAssessment_ExplicitScope_2276
 
-2026/11/30 07:17:20 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[469.927ms] [33m[rows:0][35m TRUNCATE TABLE "orders", "pricing_templates", "membership_levels", "instruments", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:31 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[471.397ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "orders", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:20 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/outbound.go:32 [35;1mrecord not found
-[0m[33m[0.447ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '07760c24-9bb2-4496-86f0-5f8f49819f40' AND tenant_id = '55a550a6-31fa-491a-95a4-eb65006b13ef' ORDER BY "orders"."id" LIMIT 1
+2026/11/30 07:19:31 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/outbound.go:32 [35;1mrecord not found
+[0m[33m[0.414ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '3fe8367d-5c23-4608-b5ac-49a4306aea14' AND tenant_id = '634f9d91-714d-4c22-b000-6040b1e10821' ORDER BY "orders"."id" LIMIT 1
 
-2026/11/30 07:17:20 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/outbound.go:32 [35;1mrecord not found
-[0m[33m[0.444ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = 'ce91f632-9268-4bd7-add2-f336fb183935' AND tenant_id = '55a550a6-31fa-491a-95a4-eb65006b13ef' ORDER BY "orders"."id" LIMIT 1
+2026/11/30 07:19:31 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/outbound.go:32 [35;1mrecord not found
+[0m[33m[0.522ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '666d1ab9-8d77-43a2-bc62-66ca1ba160bd' AND tenant_id = '634f9d91-714d-4c22-b000-6040b1e10821' ORDER BY "orders"."id" LIMIT 1
 
-2026/11/30 07:17:20 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/assessment.go:39 [35;1mrecord not found
-[0m[33m[0.438ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '07760c24-9bb2-4496-86f0-5f8f49819f40' AND tenant_id = '55a550a6-31fa-491a-95a4-eb65006b13ef' ORDER BY "orders"."id" LIMIT 1
+2026/11/30 07:19:31 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/assessment.go:39 [35;1mrecord not found
+[0m[33m[0.584ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '3fe8367d-5c23-4608-b5ac-49a4306aea14' AND tenant_id = '634f9d91-714d-4c22-b000-6040b1e10821' ORDER BY "orders"."id" LIMIT 1
 
-2026/11/30 07:17:20 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/assessment.go:39 [35;1mrecord not found
-[0m[33m[0.471ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '096a8204-9cd2-4e74-81bb-e016c0bf5682' AND tenant_id = '55a550a6-31fa-491a-95a4-eb65006b13ef' ORDER BY "orders"."id" LIMIT 1
---- PASS: TestOutboundAssessment_ExplicitScope_2276 (0.68s)
+2026/11/30 07:19:31 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/assessment.go:39 [35;1mrecord not found
+[0m[33m[0.538ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = 'dd4226c2-ce3e-4174-9440-df5be6ef84a0' AND tenant_id = '634f9d91-714d-4c22-b000-6040b1e10821' ORDER BY "orders"."id" LIMIT 1
+--- PASS: TestOutboundAssessment_ExplicitScope_2276 (0.70s)
 === RUN   TestOrdersPickupAdmin_ExplicitScope_2276
 
-2026/11/30 07:17:20 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[503.777ms] [33m[rows:0][35m TRUNCATE TABLE "orders", "pricing_templates", "membership_levels", "instruments", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:31 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[505.264ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "orders", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:20 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:899 [35;1mrecord not found
-[0m[33m[0.584ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = 'f8b2b6da-baae-4030-957e-a48c736c8aad' AND tenant_id = 'e0117bd5-11cb-4434-acef-41317e9204ae' AND "orders"."tenant_id" = 'e0117bd5-11cb-4434-acef-41317e9204ae' ORDER BY "orders"."id" LIMIT 1
+2026/11/30 07:19:31 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:899 [35;1mrecord not found
+[0m[33m[0.451ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = 'ef64d08b-da27-4eb2-9164-94509319b168' AND tenant_id = '51c5f770-9cbb-4d57-a60b-08c994080e90' AND "orders"."tenant_id" = '51c5f770-9cbb-4d57-a60b-08c994080e90' ORDER BY "orders"."id" LIMIT 1
 
-2026/11/30 07:17:20 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:899 [35;1mrecord not found
-[0m[33m[0.543ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '0f8b12e8-00f0-49b0-a783-7872a34c01dd' AND tenant_id = 'e0117bd5-11cb-4434-acef-41317e9204ae' ORDER BY "orders"."id" LIMIT 1
---- PASS: TestOrdersPickupAdmin_ExplicitScope_2276 (0.72s)
+2026/11/30 07:19:31 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/order.go:899 [35;1mrecord not found
+[0m[33m[0.443ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '42c2722e-adb2-4b4e-8641-1cb02cf92e14' AND tenant_id = '51c5f770-9cbb-4d57-a60b-08c994080e90' ORDER BY "orders"."id" LIMIT 1
+--- PASS: TestOrdersPickupAdmin_ExplicitScope_2276 (0.71s)
 === RUN   TestAcceptRepair_OtherSite_Forbidden
 
-2026/11/30 07:17:21 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[519.517ms] [33m[rows:0][35m TRUNCATE TABLE "orders", "pricing_templates", "membership_levels", "instruments", "tenants", "users" RESTART IDENTITY CASCADE[0m
---- PASS: TestAcceptRepair_OtherSite_Forbidden (0.71s)
+2026/11/30 07:19:32 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[500.418ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "orders", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+--- PASS: TestAcceptRepair_OtherSite_Forbidden (0.66s)
 === RUN   TestListMerchantRepairServices_SharedTenantNoLeak_2248
 
-2026/11/30 07:17:22 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[495.264ms] [33m[rows:0][35m TRUNCATE TABLE "sites", "pricing_templates", "membership_levels", "site_members", "instruments", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:33 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[495.771ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates", "site_members", "sites", "tenants", "users" RESTART IDENTITY CASCADE[0m
 --- PASS: TestListMerchantRepairServices_SharedTenantNoLeak_2248 (0.63s)
 === RUN   TestCreateRepairService_WriteAnchoredToMerchantOrg_2248
 
-2026/11/30 07:17:22 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[556.755ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "merchants", "repair_requests" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:23 [Notify] WeChat stub: would send template message to user acda3439-2ca4-46df-8216-f32d9c2b3617 (type=repair, ref=7f60f39e-b8f8-46b4-8c43-0c7d627cd8c6)
+2026/11/30 07:19:33 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[547.331ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "repair_requests" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:33 [Notify] WeChat stub: would send template message to user d44ecabb-edc6-4c60-83c0-b48f3216db5d (type=repair, ref=d117f7ab-feff-4622-9f8b-d3e38b5e23e0)
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.712ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'd86d35d7-3bf5-4a05-b620-4e879dd4e304' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:33 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.682ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '83882f07-86b5-4b6d-a74e-d4a9f579781c' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.306ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'd86d35d7-3bf5-4a05-b620-4e879dd4e304' ORDER BY "sites"."id" LIMIT 1
---- PASS: TestCreateRepairService_WriteAnchoredToMerchantOrg_2248 (0.70s)
+2026/11/30 07:19:33 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.289ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '83882f07-86b5-4b6d-a74e-d4a9f579781c' ORDER BY "sites"."id" LIMIT 1
+--- PASS: TestCreateRepairService_WriteAnchoredToMerchantOrg_2248 (0.69s)
 === RUN   TestReassignRepairService_2229_Validation
 
-2026/11/30 07:17:23 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[615.629ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "merchants", "notifications", "repair_request_records", "repair_requests", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:34 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[622.688ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "notifications", "pricing_templates", "repair_request_records", "repair_requests", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
-[0m[33m[0.320ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
+[0m[33m[0.362ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
-[0m[33m[0.291ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
+[0m[33m[0.315ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
-[0m[33m[0.412ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
+[0m[33m[0.307ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:142 [35;1mrecord not found
-[0m[33m[0.486ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (id = 'b94e57cc-0b6f-427f-b9ad-1874270a4295' OR iam_sub = 'b94e57cc-0b6f-427f-b9ad-1874270a4295') AND "users"."tenant_id" = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "users"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:142 [35;1mrecord not found
+[0m[33m[0.460ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (id = 'b613bd10-60ac-4a75-97c8-22e6fce94241' OR iam_sub = 'b613bd10-60ac-4a75-97c8-22e6fce94241') AND "users"."tenant_id" = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "users"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:146 [35;1mrecord not found
-[0m[33m[0.345ms] [34;1m[rows:0][0m SELECT * FROM "technician_profiles" WHERE user_id = 'b94e57cc-0b6f-427f-b9ad-1874270a4295' AND "technician_profiles"."tenant_id" = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "technician_profiles"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:146 [35;1mrecord not found
+[0m[33m[0.323ms] [34;1m[rows:0][0m SELECT * FROM "technician_profiles" WHERE user_id = 'b613bd10-60ac-4a75-97c8-22e6fce94241' AND "technician_profiles"."tenant_id" = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "technician_profiles"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:150 [35;1mrecord not found
-[0m[33m[0.415ms] [34;1m[rows:0][0m SELECT * FROM "site_members" WHERE (user_id = 'b94e57cc-0b6f-427f-b9ad-1874270a4295' AND status = 'active') AND "site_members"."tenant_id" = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "site_members"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:150 [35;1mrecord not found
+[0m[33m[0.361ms] [34;1m[rows:0][0m SELECT * FROM "site_members" WHERE (user_id = 'b613bd10-60ac-4a75-97c8-22e6fce94241' AND status = 'active') AND "site_members"."tenant_id" = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "site_members"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
-[0m[33m[0.319ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
+[0m[33m[0.307ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
-[0m[33m[0.301ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
+[0m[33m[0.303ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
-[0m[33m[0.292ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
+[0m[33m[0.318ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
-[0m[33m[0.319ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
+[0m[33m[0.469ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
-[0m[33m[0.302ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
+[0m[33m[0.310ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:23 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
-[0m[33m[0.332ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
---- PASS: TestReassignRepairService_2229_Validation (0.81s)
+2026/11/30 07:19:34 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:277 [35;1mrecord not found
+[0m[33m[0.636ms] [34;1m[rows:0][0m SELECT "org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+--- PASS: TestReassignRepairService_2229_Validation (0.82s)
 === RUN   TestRepairService_LeafOrgScope_Isolation_2134
 
-2026/11/30 07:17:24 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[630.435ms] [33m[rows:0][35m TRUNCATE TABLE "sites", "pricing_templates", "membership_levels", "site_members", "merchants", "repair_requests", "tenants", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:35 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[608.129ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "repair_requests", "site_members", "sites", "tenants", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:24 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.327ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:35 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.347ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:24 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.292ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:35 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.281ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '00000000-0000-4000-8000-1950a1b2c3d1' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:24 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.301ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '00000000-0000-4000-8000-1950a1b2c3d2' ORDER BY "sites"."id" LIMIT 1
-2026/11/30 07:17:24 [RepairService.ListTasks][diag] scope=mine role="repair_technician" tid="00000000-0000-4000-8000-1950a1b2c3d1" oid="00000000-0000-4000-8000-1950a1b2c3d2" me="8776370d-f2c7-48e4-9330-c63264fe6160" scopes=[00000000-0000-4000-8000-1950a1b2c3d1 00000000-0000-4000-8000-1950a1b2c3d2] rows=0
---- PASS: TestRepairService_LeafOrgScope_Isolation_2134 (0.79s)
+2026/11/30 07:19:35 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.314ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '00000000-0000-4000-8000-1950a1b2c3d2' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:35 [RepairService.ListTasks][diag] scope=mine role="repair_technician" tid="00000000-0000-4000-8000-1950a1b2c3d1" oid="00000000-0000-4000-8000-1950a1b2c3d2" me="c3976150-f6b1-4a96-98b2-672e73f38de8" scopes=[00000000-0000-4000-8000-1950a1b2c3d1 00000000-0000-4000-8000-1950a1b2c3d2] rows=0
+--- PASS: TestRepairService_LeafOrgScope_Isolation_2134 (0.76s)
 === RUN   TestRepairWrite_ExplicitScope_2276
 
-2026/11/30 07:17:25 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[602.066ms] [33m[rows:0][35m TRUNCATE TABLE "sites", "pricing_templates", "membership_levels", "site_members", "merchants", "repair_requests", "tenants", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:36 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[606.547ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "repair_requests", "site_members", "sites", "tenants", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair.go:38 [35;1mrecord not found
-[0m[33m[0.474ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '859e51c9-5382-42cc-9a4e-42a9d44cea8d' AND tenant_id = '2787976c-b9c1-4a54-8eab-b6026e057ae5' ORDER BY "instruments"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair.go:38 [35;1mrecord not found
+[0m[33m[0.477ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE id = '46e83e50-57b9-4fed-a952-7c3666230b17' AND tenant_id = 'a2a0ab8e-672c-413a-9ca7-b322f6b4c670' ORDER BY "instruments"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair.go:38 [35;1mrecord not found
-[0m[33m[0.386ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = '859e51c9-5382-42cc-9a4e-42a9d44cea8d' AND tenant_id = '2787976c-b9c1-4a54-8eab-b6026e057ae5') AND "instruments"."tenant_id" = '2787976c-b9c1-4a54-8eab-b6026e057ae5' ORDER BY "instruments"."id" LIMIT 1
---- PASS: TestRepairWrite_ExplicitScope_2276 (0.73s)
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair.go:38 [35;1mrecord not found
+[0m[33m[0.385ms] [34;1m[rows:0][0m SELECT * FROM "instruments" WHERE (id = '46e83e50-57b9-4fed-a952-7c3666230b17' AND tenant_id = 'a2a0ab8e-672c-413a-9ca7-b322f6b4c670') AND "instruments"."tenant_id" = 'a2a0ab8e-672c-413a-9ca7-b322f6b4c670' ORDER BY "instruments"."id" LIMIT 1
+--- PASS: TestRepairWrite_ExplicitScope_2276 (0.74s)
 === RUN   TestRepairMoreWrites_ExplicitScope_2276
 
-2026/11/30 07:17:25 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[474.294ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "instruments" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:36 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[487.675ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "instruments", "pricing_templates" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.328ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.316ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.298ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.329ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.289ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.295ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.300ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.309ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:123 [35;1mrecord not found
-[0m[33m[0.446ms] [34;1m[rows:0][0m SELECT * FROM "repair_requests" WHERE tenant_id IN ('4d4b1e8e-c66b-4af8-ab74-1eb1751528d9') AND (id = '7a39cc43-810f-499d-88c7-56e521f755dd' AND type = 'service') ORDER BY "repair_requests"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:123 [35;1mrecord not found
+[0m[33m[0.425ms] [34;1m[rows:0][0m SELECT * FROM "repair_requests" WHERE tenant_id IN ('c6ff565b-04d8-4c2d-ba84-c2efacc6501a') AND (id = '579ac65f-24bf-4bf6-97c8-ed67659fe60a' AND type = 'service') ORDER BY "repair_requests"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.295ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.299ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.279ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.369ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.307ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.302ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.358ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.279ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:123 [35;1mrecord not found
-[0m[33m[0.410ms] [34;1m[rows:0][0m SELECT * FROM "repair_requests" WHERE tenant_id IN ('4d4b1e8e-c66b-4af8-ab74-1eb1751528d9') AND (id = '7a39cc43-810f-499d-88c7-56e521f755dd' AND type = 'service') ORDER BY "repair_requests"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:123 [35;1mrecord not found
+[0m[33m[0.504ms] [34;1m[rows:0][0m SELECT * FROM "repair_requests" WHERE tenant_id IN ('c6ff565b-04d8-4c2d-ba84-c2efacc6501a') AND (id = '579ac65f-24bf-4bf6-97c8-ed67659fe60a' AND type = 'service') ORDER BY "repair_requests"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.297ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '68f28829-154a-4d8e-97d9-400f4acbde4f' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.310ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '0aca93f8-f0e1-4fa8-bc85-453b11f8ef18' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.269ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '68f28829-154a-4d8e-97d9-400f4acbde4f' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.385ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '0aca93f8-f0e1-4fa8-bc85-453b11f8ef18' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.299ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '68f28829-154a-4d8e-97d9-400f4acbde4f' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.277ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '0aca93f8-f0e1-4fa8-bc85-453b11f8ef18' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.264ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '68f28829-154a-4d8e-97d9-400f4acbde4f' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.348ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '0aca93f8-f0e1-4fa8-bc85-453b11f8ef18' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.311ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '68f28829-154a-4d8e-97d9-400f4acbde4f' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.645ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '0aca93f8-f0e1-4fa8-bc85-453b11f8ef18' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.310ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '68f28829-154a-4d8e-97d9-400f4acbde4f' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.296ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '0aca93f8-f0e1-4fa8-bc85-453b11f8ef18' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.268ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '68f28829-154a-4d8e-97d9-400f4acbde4f' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.308ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '0aca93f8-f0e1-4fa8-bc85-453b11f8ef18' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.267ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '68f28829-154a-4d8e-97d9-400f4acbde4f' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.278ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '0aca93f8-f0e1-4fa8-bc85-453b11f8ef18' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.317ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.332ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.264ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.282ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.316ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.333ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.313ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.268ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_request.go:799 [35;1mrecord not found
-[0m[33m[0.399ms] [34;1m[rows:0][0m SELECT * FROM "repair_requests" WHERE id = '7a39cc43-810f-499d-88c7-56e521f755dd' AND tenant_id IN ('4d4b1e8e-c66b-4af8-ab74-1eb1751528d9') ORDER BY "repair_requests"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_request.go:799 [35;1mrecord not found
+[0m[33m[0.404ms] [34;1m[rows:0][0m SELECT * FROM "repair_requests" WHERE id = '579ac65f-24bf-4bf6-97c8-ed67659fe60a' AND tenant_id IN ('c6ff565b-04d8-4c2d-ba84-c2efacc6501a') ORDER BY "repair_requests"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.297ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.329ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.320ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.275ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "merchants"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
-[0m[33m[0.288ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "sites"."id" LIMIT 1
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:237 [35;1mrecord not found
+[0m[33m[0.324ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "sites" WHERE id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "sites"."id" LIMIT 1
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
-[0m[33m[0.261ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "merchants"."id" LIMIT 1
-2026/11/30 07:17:25 [TenantScope][observe] auto-scope injected for table=repair_requests (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_service.go:242 [35;1mrecord not found
+[0m[33m[0.269ms] [34;1m[rows:0][0m SELECT "tenant_id","org_id" FROM "merchants" WHERE org_id = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "merchants"."id" LIMIT 1
+2026/11/30 07:19:36 [TenantScope][observe] auto-scope injected for table=repair_requests (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/11/30 07:17:25 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_request.go:799 [35;1mrecord not found
-[0m[33m[0.619ms] [34;1m[rows:0][0m SELECT * FROM "repair_requests" WHERE (id = '7a39cc43-810f-499d-88c7-56e521f755dd' AND tenant_id IN ('4d4b1e8e-c66b-4af8-ab74-1eb1751528d9')) AND "repair_requests"."tenant_id" = '4d4b1e8e-c66b-4af8-ab74-1eb1751528d9' ORDER BY "repair_requests"."id" LIMIT 1
---- PASS: TestRepairMoreWrites_ExplicitScope_2276 (0.64s)
+2026/11/30 07:19:36 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/repair_request.go:799 [35;1mrecord not found
+[0m[33m[0.438ms] [34;1m[rows:0][0m SELECT * FROM "repair_requests" WHERE (id = '579ac65f-24bf-4bf6-97c8-ed67659fe60a' AND tenant_id IN ('c6ff565b-04d8-4c2d-ba84-c2efacc6501a')) AND "repair_requests"."tenant_id" = 'c6ff565b-04d8-4c2d-ba84-c2efacc6501a' ORDER BY "repair_requests"."id" LIMIT 1
+--- PASS: TestRepairMoreWrites_ExplicitScope_2276 (0.66s)
 === RUN   TestCreateUser_PlatformAdminRejected_2247
 
-2026/11/30 07:17:26 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[583.353ms] [33m[rows:0][35m TRUNCATE TABLE "sites", "pricing_templates", "membership_levels", "site_members", "instruments", "repair_request_records", "repair_records", "repair_requests", "tenants", "users" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:26 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43045, clientID=test-ns, namespace=test-ns
-2026/11/30 07:17:26 [IAMClient] Obtained client credentials token, expires in 7200s
---- PASS: TestCreateUser_PlatformAdminRejected_2247 (0.71s)
+2026/11/30 07:19:37 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[602.277ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "sites", "site_members", "membership_levels", "instruments", "repair_request_records", "repair_records", "repair_requests", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:37 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33731, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:37 [IAMClient] Obtained client credentials token, expires in 7200s
+--- PASS: TestCreateUser_PlatformAdminRejected_2247 (0.73s)
 === RUN   TestCreateUser_MerchantAdminProfileAnchored_2247
 
-2026/11/30 07:17:27 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[474.846ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels" RESTART IDENTITY CASCADE[0m
-2026/11/30 07:17:27 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:35375, clientID=test-ns, namespace=test-ns
-2026/11/30 07:17:27 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/11/30 07:19:38 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[473.015ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:38 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:36207, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:38 [IAMClient] Obtained client credentials token, expires in 7200s
 
-2026/11/30 07:17:27 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_staff.go:259 [35;1mrecord not found
-[0m[33m[0.916ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '0af63782-b694-4acf-abf1-740cc9c07368' AND username = 'merchant-tech-2247' AND deleted_at IS NULL) AND "users"."tenant_id" = '0af63782-b694-4acf-abf1-740cc9c07368' ORDER BY "users"."id" LIMIT 1
+2026/11/30 07:19:38 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[0.865ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '27f24980-7734-4ec8-926e-486db4bad01b' AND username = 'merchant-tech-2247' AND deleted_at IS NULL) AND "users"."tenant_id" = '27f24980-7734-4ec8-926e-486db4bad01b' ORDER BY "users"."id" LIMIT 1
 
-2026/11/30 07:17:27 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_staff.go:273 [35;1mrecord not found
-[0m[33m[0.937ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '0af63782-b694-4acf-abf1-740cc9c07368' AND phone = '13900009942' AND deleted_at IS NULL) AND "users"."tenant_id" = '0af63782-b694-4acf-abf1-740cc9c07368' ORDER BY "users"."id" LIMIT 1
+2026/11/30 07:19:38 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_staff.go:273 [35;1mrecord not found
+[0m[33m[0.417ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '27f24980-7734-4ec8-926e-486db4bad01b' AND phone = '13900009942' AND deleted_at IS NULL) AND "users"."tenant_id" = '27f24980-7734-4ec8-926e-486db4bad01b' ORDER BY "users"."id" LIMIT 1
 
-2026/11/30 07:17:27 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_staff.go:286 [35;1mrecord not found
-[0m[33m[0.419ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '0af63782-b694-4acf-abf1-740cc9c07368' AND email = 'merchant2247@example.com' AND deleted_at IS NULL) AND "users"."tenant_id" = '0af63782-b694-4acf-abf1-740cc9c07368' ORDER BY "users"."id" LIMIT 1
-2026/11/30 07:17:27 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:35375, clientID=test-ns, namespace=test-ns
-2026/11/30 07:17:27 [IAMClient] Obtained client credentials token, expires in 7200s
-2026/11/30 07:17:27 [IAMClient] Created user: user_id=06e6b5c3-4f0a-44fe-b709-9843eaaa80d0, status=pending
-2026/11/30 07:17:27 [IAMClient] Bound user 06e6b5c3-4f0a-44fe-b709-9843eaaa80d0 to org 0af63782-b694-4acf-abf1-740cc9c07368 with role repair_technician (user token)
-2026/11/30 07:17:27 [CreateUser] ListRoleTemplates failed: failed to parse ListRoleTemplates response: json: cannot unmarshal object into Go value of type []struct { ID string "json:\"id\""; Code string "json:\"code\"" }
+2026/11/30 07:19:38 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/user_staff.go:286 [35;1mrecord not found
+[0m[33m[0.441ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '27f24980-7734-4ec8-926e-486db4bad01b' AND email = 'merchant2247@example.com' AND deleted_at IS NULL) AND "users"."tenant_id" = '27f24980-7734-4ec8-926e-486db4bad01b' ORDER BY "users"."id" LIMIT 1
+2026/11/30 07:19:38 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:36207, clientID=test-ns, namespace=test-ns
+2026/11/30 07:19:38 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/11/30 07:19:38 [IAMClient] Created user: user_id=4ddf1def-0ee3-4f57-b3a5-f2a699074edc, status=pending
+2026/11/30 07:19:38 [IAMClient] Bound user 4ddf1def-0ee3-4f57-b3a5-f2a699074edc to org 27f24980-7734-4ec8-926e-486db4bad01b with role repair_technician (user token)
+2026/11/30 07:19:38 [CreateUser] ListRoleTemplates failed: failed to parse ListRoleTemplates response: json: cannot unmarshal object into Go value of type []struct { ID string "json:\"id\""; Code string "json:\"code\"" }
 --- PASS: TestCreateUser_MerchantAdminProfileAnchored_2247 (0.61s)
 === RUN   TestTechnicianProfileCreate_InactiveUserRejected_2247
 
-2026/11/30 07:17:27 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[516.881ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "merchants", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:38 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[515.155ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "merchants", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
 --- PASS: TestTechnicianProfileCreate_InactiveUserRejected_2247 (0.65s)
 === RUN   TestMerchantWebhook_SharedTenantIsolation_2262
 
-2026/11/30 07:17:28 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[489.911ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "merchants", "users" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:39 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[550.060ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "merchants", "users" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:28 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:170 [35;1mrecord not found
-[0m[33m[0.440ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '6d025043-b7cd-447a-a3dd-cc2b531ba1e5' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:39 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:170 [35;1mrecord not found
+[0m[33m[0.429ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'd33aa395-cf33-45df-b075-01c431e36b4d' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:28 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:170 [35;1mrecord not found
-[0m[33m[0.350ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '1fb90965-4daa-4cd9-8433-2778d3987f70' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:39 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:170 [35;1mrecord not found
+[0m[33m[0.350ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '2db71e76-f1f5-4db8-8c3d-d7afc3e6e304' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:28 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:110 [35;1mrecord not found
-[0m[33m[0.336ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'bb309090-15d3-425a-b047-9640dde52425' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
---- PASS: TestMerchantWebhook_SharedTenantIsolation_2262 (0.63s)
+2026/11/30 07:19:39 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:110 [35;1mrecord not found
+[0m[33m[0.368ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '0da8c009-f121-4823-bf9e-1bc10d36d0f9' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
+--- PASS: TestMerchantWebhook_SharedTenantIsolation_2262 (0.69s)
 === RUN   TestMerchantWebhook_LegacyKeyFallbackUnderScopedCtx_2262
 
-2026/11/30 07:17:29 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[523.684ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "merchants", "system_settings" RESTART IDENTITY CASCADE[0m
+2026/11/30 07:19:40 [32m/home/coder/worktrees/tuneloop/wt-2257/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[502.403ms] [33m[rows:0][35m TRUNCATE TABLE "pricing_templates", "membership_levels", "merchants", "system_settings" RESTART IDENTITY CASCADE[0m
 
-2026/11/30 07:17:29 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:110 [35;1mrecord not found
-[0m[33m[0.326ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'fd67fa6c-90e6-40d7-a0ca-7de5643fa2ca' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
+2026/11/30 07:19:40 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:110 [35;1mrecord not found
+[0m[33m[0.386ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '1e5a8b15-c993-4166-943c-6201f42dd2d3' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
 
-2026/11/30 07:17:29 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:170 [35;1mrecord not found
-[0m[33m[0.268ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = 'fd67fa6c-90e6-40d7-a0ca-7de5643fa2ca' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
---- PASS: TestMerchantWebhook_LegacyKeyFallbackUnderScopedCtx_2262 (0.66s)
+2026/11/30 07:19:40 [31;1m/home/coder/worktrees/tuneloop/wt-2257/backend/services/webhook.go:170 [35;1mrecord not found
+[0m[33m[0.306ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '1e5a8b15-c993-4166-943c-6201f42dd2d3' AND setting_key = 'notification_webhook' ORDER BY "system_settings"."id" LIMIT 1
+--- PASS: TestMerchantWebhook_LegacyKeyFallbackUnderScopedCtx_2262 (0.64s)
 PASS
-ok  	tuneloop-backend/handlers	29.754s
+ok  	tuneloop-backend/handlers	27.364s
 [WARNING] No .env file found in common paths
 === RUN   TestExplicitTenantScopeOnly_2261
-2026/11/30 07:17:01 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
-2026/11/30 07:17:01 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
-2026/11/30 07:17:01 [DB] Connected to database 'tuneloop_test_local'
-2026/11/30 07:17:01 [TenantScope][observe] auto-scope injected for table=ts2261_items (add explicit scope, then set ExplicitTenantScopeOnly)
---- PASS: TestExplicitTenantScopeOnly_2261 (0.06s)
+2026/11/30 07:19:14 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/11/30 07:19:14 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/11/30 07:19:14 [DB] Connected to database 'tuneloop_test_local'
+2026/11/30 07:19:14 [TenantScope][observe] auto-scope injected for table=ts2261_items (add explicit scope, then set ExplicitTenantScopeOnly)
+--- PASS: TestExplicitTenantScopeOnly_2261 (0.04s)
 PASS
-ok  	tuneloop-backend/database	0.104s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796023049687 hold_ms=37496
+ok  	tuneloop-backend/database	0.057s
 GO_TEST_EXIT=0
 ISO_TEST_RUN=38
 ISO_TEST_PASS=38
