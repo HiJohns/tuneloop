@@ -1,16 +1,16 @@
 {
   "issue": 2257,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2257/tmp/pre-ready-2257.C0KXfy/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2257/tmp/pre-ready-2257.ajRW2G/plan.md",
   "plan_sha256": "f6084a9ea65cdf4454598fa36bf1897f9ff5b54ffa1205b0552531404a3f1c71",
   "config_sha": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
   "provenance": {
-    "build": "1.0.edbd126",
-    "commit": "edbd126d621dd2f4c4b0477010545070343689dd",
+    "build": "1.0.76c7d1a",
+    "commit": "76c7d1a81acaf535130f27c02b71dee49caeee96",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2257.md",
-  "timestamp": "20261130-071747",
+  "summary": "tmp/fix-summary-2257.md",
+  "timestamp": "20261130-082424",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -94,8 +94,8 @@
     },
     {
       "id": "P9",
-      "status": "PASS",
-      "detail": "build provenance verified for 1 version(s)"
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
     },
     {
       "id": "P10",
@@ -105,7 +105,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/worktrees/tuneloop/wt-2257; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2257"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2257; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2257"
     },
     {
       "id": "P13",
