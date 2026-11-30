@@ -32,7 +32,7 @@
       "assert": "exit 0；grep PLAN_ROWS=4、PLAN_NEEDS_UPDATE=2、PLAN_SKIP_NO_STAFF=1、PLAN_NOOP=1、U1_DESIRED=site_member,repair_technician、U2_DESIRED=merchant_staff,repair_technician、U1_PRIMARY=repair_technician、U2_PRIMARY=repair_technician、SQL_HAS_DISTINCT_WHERE=1、SQL_UP_SORTED=1、APPLY_FIRST_ROWS=2、APPLY_SECOND_ROWS=0、IDEMPOTENT=1、ROLLBACK_ROWS=2、ROLLBACK_IDEMPOTENT=1、U4_UNTOUCHED=1、NEG_EMPTY_DESIRED_WRITTEN=0、# RESULT=PASS",
       "actual": "PASS：GO_TEST_EXIT=0；4 个 seed 聚合 → PLAN_ROWS=4、NEEDS_UPDATE=2（U1/U2）、SKIP_NO_STAFF=1（U3 纯顾客）、NOOP=1（U4 已一致）；U1_DESIRED=site_member,repair_technician / U1_PRIMARY=repair_technician；U2_DESIRED=merchant_staff,repair_technician / U2_PRIMARY=repair_technician；SQL 带 IS DISTINCT FROM 且按 user_id 排序；apply 首跑 2 行、二跑 0 行；down 首跑 2 行、二跑 0 行（before-image 恢复 users.roles=[] / users.role=repair_technician）；U4 未进 SQL；纯顾客从未被写入",
       "expected": "PASS",
-      "negative": "APPLY_SECOND_ROWS>0（不幂等）或 ROLLBACK_ROWS=0（无回滚）或 U4_UNTOUCHED=0（已一致行被重写）→ FAIL",
+      "negative": "APPLY_SECOND_ROWS>0（不幂等）或 ROLLBACK_ROWS 为 0（无回滚）或 U4_UNTOUCHED 为 0（已一致行被重写）→ FAIL",
       "negative_result": "去掉 IS DISTINCT FROM 条件 → 第二次仍更新 2 行（APPLY_SECOND_ROWS=2、IDEMPOTENT=0）；down 用 after-image 而非 before-image → 回滚 0 行；把无员工身份行也纳入计划 → U3 被写（NEG_EMPTY_DESIRED_WRITTEN=1、PLAN_SKIP_NO_STAFF=0）",
       "pass": true
     },
@@ -46,7 +46,7 @@
       "assert": "exit 0；grep DETAIL_HTTP=200、DETAIL_ROLES_COUNT=2、DETAIL_HAS_SITE_MEMBER=1、DETAIL_HAS_REPAIR=1、DETAIL_PRIMARY=repair_technician、MIRROR_WINS_COUNT=1、MIRROR_WINS_VALUE=site_admin、READ_NO_WRITEBACK=1、NEG_CUSTOMER_ROLES_COUNT=0、# RESULT=PASS",
       "actual": "PASS：GO_TEST_EXIT=0；GET /admin/staff/:id（users.roles=[] + site_members.roles=[site_member,repair_technician]）→ DETAIL_ROLES_COUNT=2、DETAIL_HAS_SITE_MEMBER=1、DETAIL_HAS_REPAIR=1、DETAIL_PRIMARY=repair_technician；镜像对照组（users.roles=[site_admin]）→ MIRROR_WINS_COUNT=1、MIRROR_WINS_VALUE=site_admin；GET 后 users.roles 仍为 []（READ_NO_WRITEBACK=1）；纯顾客（role=USER 无 membership）负例 → NEG_CUSTOMER_ROLES_COUNT=0（不可见时 404，仍不返回角色）",
       "expected": "PASS",
-      "negative": "角色计数为 1（仍只返回单角色）或 MIRROR_WINS_COUNT=2（镜像优先级被本地集合覆盖）或 READ_NO_WRITEBACK=0（读路径回写）→ FAIL",
+      "negative": "角色计数为 1（仍单角色）或 MIRROR_WINS_COUNT 为 2（镜像优先级被本地集合覆盖）或 READ_NO_WRITEBACK 为 0（读路径回写）→ FAIL",
       "negative_result": "修复前 mirrorRolesForRead 在镜像为空时只回退单值 → DETAIL_ROLES_COUNT=1、DETAIL_HAS_REPAIR=0；若让本地集合优先于镜像 → MIRROR_WINS_COUNT=2 且 MIRROR_WINS_VALUE=site_member,repair_technician；若读路径顺手回写镜像 → 二次查询 users.roles 非空",
       "pass": true
     },
@@ -60,7 +60,7 @@
       "assert": "exit 0；grep UPDATE_HTTP=200、USERS_MIRROR_ROLES=repair_technician,site_member,site_admin、USERS_MIRROR_PRIMARY=site_admin、USERS_MIRROR_COUNT=3、SITE_A_ROLES=site_admin,repair_technician、SITE_B_ROLES=site_admin、OLD_SINGLE_MIRROR=0、# RESULT=PASS",
       "actual": "PASS：GO_TEST_EXIT=0；PUT /users/:id {role=site_admin}（users.roles=[] / users.role=repair_technician / 两个网点 membership）→ USERS_MIRROR_ROLES=repair_technician,site_member,site_admin、USERS_MIRROR_PRIMARY=site_admin、USERS_MIRROR_COUNT=3、OLD_SINGLE_MIRROR=0；逐行合并 SITE_A_ROLES=site_admin,repair_technician、SITE_B_ROLES=site_admin",
       "expected": "PASS",
-      "negative": "镜像计数为 1 或 OLD_SINGLE_MIRROR=1（基线只读空镜像 → 丢既有功能角色）→ FAIL",
+      "negative": "镜像计数为 1 或 OLD_SINGLE_MIRROR 为 1（基线只读空镜像 → 丢既有功能角色）→ FAIL",
       "negative_result": "修复前 union=appendUniqueRoles(空镜像, newRole) → USERS_MIRROR_ROLES=site_admin、COUNT=1、OLD_SINGLE_MIRROR=1，既有 repair_technician 丢失；若逐行合并用全局 users.role 作为 oldPrimary，则 SITE_A_ROLES=site_member,site_admin（错行替换）",
       "pass": true
     },
@@ -74,7 +74,7 @@
       "assert": "exit 0；grep NODE_TEST_EXIT=0、NODE_TEST_FAIL=0、DESCRIBE_ROLE_MULTI=成员 · 维修师傅、DESCRIBE_ROLE_EMPTY=—、DESCRIBE_ROLE_LEGACY=成员、EDIT_USES_DESCRIBE=1、EDIT_INLINE_ROLEMAP=0、LINT_EXIT=0、LINT_ERRORS=0、PC_BUILD=0、UI_DOC_LINE=1、# RESULT=PASS",
       "actual": "PASS：staffForm.test.js 11 例全过（NODE_TEST_PASS=11）；DESCRIBE_ROLE_MULTI=成员 · 维修师傅、DESCRIBE_ROLE_EMPTY=—、DESCRIBE_ROLE_LEGACY=成员、DESCRIBE_ROLE_MIXED=商户直属员工 · 管理员；StaffEdit 消费 describeRoleSet（EDIT_USES_DESCRIBE=1）且无内联 roleMap（EDIT_INLINE_ROLEMAP=0）；eslint 0 error；npm run build exit 0；ui.md 含「全部角色集合」约定行（UI_DOC_LINE=1）",
       "expected": "PASS",
-      "negative": "EDIT_INLINE_ROLEMAP>0（页面自写标签映射，第二 owner）或 DESCRIBE_ROLE_MULTI 少角色/分隔符非 ` · ` 或 PC_BUILD≠0 或 UI_DOC_LINE=0 → FAIL",
+      "negative": "EDIT_INLINE_ROLEMAP>0（页面自写标签映射，第二 owner）或 PC_BUILD≠0 或 UI_DOC_LINE 为 0 → FAIL",
       "negative_result": "若在 StaffEdit 内联第二份标签表 → EDIT_INLINE_ROLEMAP>0；若用 `,` 连接 → DESCRIBE_ROLE_MULTI=成员,维修师傅 断言失败；若标签表缺 site_member → 返回裸码 site_member（用户面语义失败）",
       "pass": true
     },
