@@ -1,0 +1,37 @@
+# build=1.0.f5d0098ae # commit=f5d0098ae0c2d9207c33048f2ab2e20fa3c2d0c4 # dirty=false
+# tree=f5d0098ae0c2d9207c33048f2ab2e20fa3c2d0c4
+SCAN_CMD=bash scripts/scan-catch-guard-2609.sh --table --base 643b40f5090d97d7805e701a72b8d9961f3f9765
+BASE_REF=643b40f5090d97d7805e701a72b8d9961f3f9765
+--- scanner table (pre-fix snapshot) ---
+ROW	frontend-pc/src/pages/MerchantManagement.jsx	210	T3	reachable=yes	fallback=操作失败	ascii=0	nofb=0
+ROW	frontend-pc/src/pages/merchant/MerchantProfile.jsx	27	T3	reachable=yes	fallback=读取商户资料失败	ascii=0	nofb=0
+ROW	frontend-pc/src/pages/merchant/MerchantProfile.jsx	57	T3	reachable=yes	fallback=保存失败	ascii=0	nofb=0
+PRE_SITES=3
+PRE_FILES=2
+TIER_ROWS=3
+UNCLASSIFIED_ROWS=0
+FALLBACK_ASCII_LEAK=0
+NO_FALLBACK_ROWS=0
+TIER_T1_SUM=0
+TIER_T2_SUM=0
+TIER_T3_SUM=3
+TIER_T4_SUM=0
+TIER_T5_SUM=0
+TIER_T6_SUM=0
+TIER_T1_T6_SUM=3
+SUM_NOT_TOTAL=1
+FALLBACK_MATCH_REGEX=1
+FALLBACK_LITERAL_PATH=0
+FALLBACK_MISSING=0
+FALLBACK_PATTERN_HITS=0
+FILES=frontend-pc/src/pages/MerchantManagement.jsx frontend-pc/src/pages/merchant/MerchantProfile.jsx
+--- derived ---
+SCAN_EXIT=0
+RED_SITES=3
+RED_FILES=2
+RED_T3=3
+RED_ROWS=3
+RED_ROW_FALLBACK_MANAGEMENT=操作失败
+RED_ROW_FALLBACK_PROFILE_LOAD=读取商户资料失败
+RED_ROW_FALLBACK_PROFILE_SAVE=保存失败
+# RESULT=PASS

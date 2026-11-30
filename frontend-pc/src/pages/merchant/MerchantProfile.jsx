@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Card, Form, Input, Button, message, Skeleton } from 'antd'
 import { merchantApi } from '../../services/api'
+import { userFacingErrorMessage } from '../../services/apiError'
 
 // #2459：商户资料页（商户管理员自助改名）。
 // 名称的权威源是 IAM 组织名，merchants.name 只是镜像 —— 保存失败时页面必须展示后端原因，
@@ -24,7 +25,7 @@ export default function MerchantProfile() {
           message.error(res.message || '读取商户资料失败')
         }
       } catch (e) {
-        if (alive) message.error(e?.message || '读取商户资料失败')
+        if (alive) message.error(userFacingErrorMessage(e, '读取商户资料失败'))
       } finally {
         if (alive) setLoading(false)
       }
@@ -54,7 +55,7 @@ export default function MerchantProfile() {
         message.error(res.message || '保存失败')
       }
     } catch (e) {
-      message.error(e?.message || '保存失败')
+      message.error(userFacingErrorMessage(e, '保存失败'))
     } finally {
       setSaving(false)
     }
