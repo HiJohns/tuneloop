@@ -1,5 +1,5 @@
 # build=1.0.2dba20e1e # commit=2dba20e1ea7c8a54a66d6625927232619129ee9b # dirty=false
-GENERATED_AT_HEAD=495b9c10b3ef5c0dc08286410fac7e2098c1b5fa
+GENERATED_AT_HEAD=6b71d0746334b1486505ab546aa3d4b5bf170a4c
 # GET /admin/staff/:id（users.roles=[] + site_members.roles=[site_member,repair_technician]）
 GO_TEST_EXIT=0
 DETAIL_HTTP=200
@@ -12,6 +12,6 @@ MIRROR_WINS_VALUE=site_admin
 READ_NO_WRITEBACK=1
 NEG_CUSTOMER_HTTP=404
 NEG_CUSTOMER_ROLES_COUNT=0
---- PASS: TestStaffDetailRoles2703 (1.17s)
+--- PASS: TestStaffDetailRoles2703 (1.31s)
 R3_OK
 # RESULT=PASS
