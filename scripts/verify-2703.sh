@@ -79,15 +79,15 @@ case "$MODE" in
   r1)
     NAME="R1-role-codes.txt"
     ( cd "$REPO/backend" && heavy go test ./services -run 'TestRoleCodeFilter2703' -count=1 -v -timeout 5m ) \
-      > "$WORK/r1.log" 2>&1
+      > "$WORK/r1.gotest.log" 2>&1
     TEST_RC=$?
     {
       printf '%s\n' "$PROV"
       printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
       echo "# services.FilterKnownRoleCodes / KnownRoleCode（6 组输入）"
       printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
-      grep -E '^CASE[0-9]_(LEN|ORDER)=|^FILTER_FAIL=' "$WORK/r1.log"
-      grep -E '^--- (PASS|FAIL): Test' "$WORK/r1.log"
+      grep -E '^CASE[0-9]_(LEN|ORDER)=|^FILTER_FAIL=' "$WORK/r1.gotest.log"
+      grep -E '^--- (PASS|FAIL): Test' "$WORK/r1.gotest.log"
       if [ "$TEST_RC" = "0" ]; then echo "R1_OK"; else echo "R1_FAIL"; fi
     } > "$LOG" 2>&1
     grep -q '^R1_OK$' "$LOG" || RC=1
@@ -97,15 +97,15 @@ case "$MODE" in
   r2)
     NAME="R2-backfill.txt"
     ( cd "$REPO/backend" && heavy go test ./services -run 'TestUserRolesBackfill2703' -count=1 -v -timeout 10m ) \
-      > "$WORK/r2.log" 2>&1
+      > "$WORK/r2.gotest.log" 2>&1
     TEST_RC=$?
     {
       printf '%s\n' "$PROV"
       printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
       echo "# PlanUserRolesBackfill / RenderUserRolesBackfillSQL（4 seed：U1 网点多角色 / U2 直属+师傅 / U3 纯顾客 / U4 已一致）"
       printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
-      grep -E '^(PLAN_|U1_|U2_|SQL_|APPLY_|IDEMPOTENT=|ROLLBACK_|U4_|NEG_)' "$WORK/r2.log"
-      grep -E '^--- (PASS|FAIL): Test' "$WORK/r2.log"
+      grep -E '^(PLAN_|U1_|U2_|SQL_|APPLY_|IDEMPOTENT=|ROLLBACK_|U4_|NEG_)' "$WORK/r2.gotest.log"
+      grep -E '^--- (PASS|FAIL): Test' "$WORK/r2.gotest.log"
       if [ "$TEST_RC" = "0" ]; then echo "R2_OK"; else echo "R2_FAIL"; fi
     } > "$LOG" 2>&1
     grep -q '^R2_OK$' "$LOG" || RC=1
@@ -118,15 +118,15 @@ case "$MODE" in
   r3)
     NAME="R3-detail-roles.txt"
     ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestStaffDetailRoles2703' -count=1 -v -timeout 10m ) \
-      > "$WORK/r3.log" 2>&1
+      > "$WORK/r3.gotest.log" 2>&1
     TEST_RC=$?
     {
       printf '%s\n' "$PROV"
       printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
       echo "# GET /admin/staff/:id（users.roles=[] + site_members.roles=[site_member,repair_technician]）"
       printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
-      grep -E '^(DETAIL_|MIRROR_WINS_|READ_NO_WRITEBACK=|NEG_CUSTOMER_)' "$WORK/r3.log"
-      grep -E '^--- (PASS|FAIL): Test' "$WORK/r3.log"
+      grep -E '^(DETAIL_|MIRROR_WINS_|READ_NO_WRITEBACK=|NEG_CUSTOMER_)' "$WORK/r3.gotest.log"
+      grep -E '^--- (PASS|FAIL): Test' "$WORK/r3.gotest.log"
       if [ "$TEST_RC" = "0" ]; then echo "R3_OK"; else echo "R3_FAIL"; fi
     } > "$LOG" 2>&1
     grep -q '^R3_OK$' "$LOG" || RC=1
@@ -137,15 +137,15 @@ case "$MODE" in
   r4)
     NAME="R4-mirror-baseline.txt"
     ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestStaffUpdateMirrorBaseline2703' -count=1 -v -timeout 10m ) \
-      > "$WORK/r4.log" 2>&1
+      > "$WORK/r4.gotest.log" 2>&1
     TEST_RC=$?
     {
       printf '%s\n' "$PROV"
       printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
       echo "# PUT /users/:id（users.roles=[] / users.role=repair_technician / 两个网点 membership / 请求 role=site_admin）"
       printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
-      grep -E '^(UPDATE_HTTP=|USERS_MIRROR_|SITE_A_ROLES=|SITE_B_ROLES=|OLD_SINGLE_MIRROR=)' "$WORK/r4.log"
-      grep -E '^--- (PASS|FAIL): Test' "$WORK/r4.log"
+      grep -E '^(UPDATE_HTTP=|USERS_MIRROR_|SITE_A_ROLES=|SITE_B_ROLES=|OLD_SINGLE_MIRROR=)' "$WORK/r4.gotest.log"
+      grep -E '^--- (PASS|FAIL): Test' "$WORK/r4.gotest.log"
       if [ "$TEST_RC" = "0" ]; then echo "R4_OK"; else echo "R4_FAIL"; fi
     } > "$LOG" 2>&1
     grep -q '^R4_OK$' "$LOG" || RC=1
