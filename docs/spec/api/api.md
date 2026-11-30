@@ -225,6 +225,18 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 > `HTTP 502` + `code=50202` + message `登录上下文缺失（未选择组织），请重新登录`，**不写** auth cookie / 不落 token。
 > 该形状来自「多组织账号未选择组织」的旧 IAM 授权码；H5/小程序分支（`client_type ∈ {wx,wechat,mobile}`）不受影响。
 > 配套：IAM 侧授权码已绑定组织（beaconiam#500），`POST /api/v1/auth/select-org` 携带并返回该 code；legacy 多组织 code 交换返回 `400 org_not_selected`（不再静默签发空上下文 token）。
+> **select-org 请求体（#2708 校正）**：`POST /api/v1/auth/select-org` 接收
+> `{org_id, client_id, redirect_uri, state, original_code}`；`original_code` 是登录阶段拿到的 code。
+> 响应返回**新的 `code`**（已绑定组织上下文），授权方必须用它换 token —— 用登录时的旧 code 换回的仍是未绑定上下文的 token。
+>
+> **IAM 构建来源要求（#2708）**：预生产/生产的 IAM 必须由 beaconiam `origin/main` 构建，且该 `origin/main`
+> 必须包含「授权码组织绑定」能力（产物探针：bundle 内 `original_code` 出现次数 ≥ 1）。主线分叉时由 `origin/main`
+> 重建会静默丢能力，表现即本节的 50202。
+>
+> **50202 的 PC 处置（#2708）**：回调失败分支必须解析 JSON 失败体并**先于任何 token 写入**展示后端 `message` +
+> 可执行提示（`当前账号有多个可登录组织，需在身份中心选择组织后重新登录`）；损坏体（HTML/数组/null）降级为中文兜底，
+> 不得抛二次异常，也不得退化成通用「认证失败」。
+>
 > PC 前端收到 `50202` 时展示后端 message 并重新发起 OAuth；受保护接口返回 `40104` 时清 token 并以
 > `logout_reason=org_context_missing` 登出，登出页文案「登录上下文缺失，请重新登录并选择组织」。
 
