@@ -2649,12 +2649,15 @@ const handleSyncUsersFromIAM = async () => {
 - **#2073：照片 + 富文本简介对「所有类型」开放**（原先仅维修师傅）：照片=**头像**（创建后经 `POST /api/admin/users/:id/avatar` 上传，256²WebP）；简介富文本落 `users.bio`（师傅另双写 `technician_profiles.bio`）；`technician_profiles.photo`（师傅列表/档案展示）仍由「维修师档案」页管理
 - **#2070 细化**：
   - 照片统一用**共享控件 `components/PhotoUploader.jsx`**（抽自「维修师档案」页）：**选择即预览**（本地 objectURL）、**编辑场景回显现有图**；禁止再用裸 `input[type=file]`（「维修师档案」页亦已改用该组件）
-  - **维修师傅类型无「职位」字段**（师傅职位即「维修师傅」；后端 `assemblePersonnel` 在 position 为空时自动回退）
+  - **维修师不设「职位」枚举**：人员列表/档案中维修师统一显示「维修师傅」，后端 `assemblePersonnel` 在 position 为空时按角色回退（`backend/handlers/personnel.go`）；「创建维修师」对话框的「职位/专长」是自由文本专长说明（如「钢琴维修」），不是员工职位枚举
   - 富文本简介高度：全局 CSS `.ql-editor { min-height: 140px }`（创建师徒表单与「维修师档案」页同根修复）
 
 **创建维修师（#2679）**
 
-- **入口**: 人员管理页（`/staff`）卡片操作区新增「创建维修师」按钮；`/staff/direct`（直属成员管理）保留同一入口。门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update)`——`system_admin` 走平台级旁路（与 `ProtectedRoute` 同口径），其余角色必须真的持有 `instrument:update` 权限位
+- **入口（两处，门控不同，以实现为准）**:
+  - 人员管理页（`/staff`）卡片操作区新增「创建维修师」按钮：门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update)`——`system_admin` 走平台级旁路（与 `ProtectedRoute` 同口径），其余角色必须真的持有 `instrument:update` 权限位
+  - 直属成员管理页（`/staff/direct`）保留原「创建维修师」入口：门控仍为仅 `merchant_admin`（判定 `business_role === 'merchant_admin'`），该页**不校验** `instrument:update`，`system_admin` 在此页不显示该按钮；原内联实现 `handleCreateTech` 已删除，按钮改挂同一共享对话框，行为不变
+- **成功后关闭**: 提交成功后创建对话框自动关闭并刷新列表（保留 `/staff/direct` 基线成功即关闭的行为）；自动生成密码时随即弹出一次性「初始密码仅显示一次」（`InitialPasswordModal`），不会与创建表单两层 Modal 叠加
 - **控件**: 共享对话框 `frontend-pc/src/components/CreateTechnicianModal.jsx` 是**唯一实现**，`/staff` 与 `/staff/direct` 均 import 并挂载同一组件（禁止第二套创建逻辑）
 - **端点**: 提交只调 `staffApi.createUser` → `POST /users`（`user_type=repair_technician`）；服务端在同一次调用内创建 `users` + `technician_profiles` 各一行并返回 `technician_profile_id`，管理员**不需要**再去「技师档案」页绑定 `user_id`
 - **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code 40900，如用户名、手机号或邮箱重复）在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底

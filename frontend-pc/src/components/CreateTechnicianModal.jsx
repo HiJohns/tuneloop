@@ -40,10 +40,16 @@ export default function CreateTechnicianModal({
     setForcePasswordChange(true)
   }
 
-  const handleCancel = () => {
+  // 关闭对话框（取消 / 创建成功共用）：先清空表单，再通知调用方关闭。
+  // #2679（Round 2）：成功后必须关闭——`/staff/direct` 抽取前内联实现在成功分支即
+  // `setTechOpen(false)`，抽取共享件不得静默改变该行为（否则自动密码模式下创建框与
+  // 一次性「初始密码」框两层 Modal 叠加）。
+  const closeDialog = () => {
     resetForm()
     if (onCancel) onCancel()
   }
+
+  const handleCancel = () => closeDialog()
 
   const handleSubmit = async () => {
     try {
@@ -100,8 +106,8 @@ export default function CreateTechnicianModal({
         } else {
           Modal.error({ title: '无法创建', content: '请填写邮箱（走邀请）或设置密码（自动生成/手动设置）' })
         }
-        resetForm()
         if (onCreated) onCreated(resp.data)
+        closeDialog()
       } else if (isBusinessCorrectableConflict(resp)) {
         // #2485 D7/D8：手机号/邮箱/用户名冲突（CreateUser 40900，HTTP 409）→ 表单内持久提示。
         setConflict(conflictText(resp, '创建维修师失败，请调整后重试'))

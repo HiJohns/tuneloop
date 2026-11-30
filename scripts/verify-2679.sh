@@ -219,6 +219,16 @@ case "$ROW" in
     need R5_RESOLVE_ERROR "resolveErrorMessage(resp," "$MODAL"
     forbid R5_NO_RAW_FALLBACK "message.error(resp.message ||" "$MODAL"
     forbid R5_NO_RAW_FALLBACK_ERR "message.error(err" "$MODAL"
+
+    # #2679（Round 2）：创建成功后必须关闭创建对话框（`/staff/direct` 抽取前内联实现成功后即
+    # `setTechOpen(false)`；抽取共享件不得静默改变该行为）。负例：成功分支只剩 resetForm() + 无关闭。
+    SUCCESS_LINE="$(grep -nF 'if (onCreated) onCreated(resp.data)' "$MODAL" | head -1 | cut -d: -f1)"
+    CLOSE_CALL_LINE="$(grep -nE '^[[:space:]]+closeDialog\(\)$' "$MODAL" | head -1 | cut -d: -f1)"
+    [ -n "$SUCCESS_LINE" ] && [ -n "$CLOSE_CALL_LINE" ] || fail "成功分支缺少 onCreated 或 closeDialog() 调用（成功后不关闭对话框）"
+    [ "$CLOSE_CALL_LINE" -gt "$SUCCESS_LINE" ] || fail "closeDialog() 必须在成功分支的 onCreated 之后调用"
+    [ "$CLOSE_CALL_LINE" -le "$((SUCCESS_LINE + 3))" ] || fail "closeDialog() 不在成功分支内（成功路径未关闭对话框）"
+    need R5_CLOSE_DELEGATES "if (onCancel) onCancel()" "$MODAL"
+    echo "R5_CLOSE_ON_SUCCESS=1"
     echo "R5_OK"
     ;;
 
@@ -264,6 +274,13 @@ case "$ROW" in
     need R7_UIDOC_SINGLE_ENDPOINT "POST /users" "$SECTION"
     need R7_UIDOC_CONFLICT_ALERT "FormConflictAlert" "$SECTION"
     need R7_UIDOC_40310_NOTE "40310" "$SECTION"
+    # #2679（Round 2）：两处入口门控不同，文档必须分条写清（/staff 表达式 vs /staff/direct 仅 merchant_admin），
+    # 不得再把两处写成一个合并表达式（旧写法已从文档删除，出现即 FAIL）。
+    need R7_UIDOC_DIRECT_GATE '门控仍为仅 `merchant_admin`' "$SECTION"
+    need R7_UIDOC_DIRECT_NO_PERM '该页**不校验** `instrument:update`' "$SECTION"
+    forbid R7_UIDOC_NO_MERGED_GATE '保留同一入口。门控' "$SECTION"
+    # #2679（Round 2）：#2070 遗留的「维修师傅类型」措辞与「表单首项不再是用户类型 Radio」矛盾，已改写
+    forbid R7_UIDOC_NO_STALE_TYPE '维修师傅类型' "$SECTION"
     forbid R7_UIDOC_NO_STALE_RADIO "网点员工 / 维修师傅 / 商户直属员工" "$SECTION"
     forbid R7_UIDOC_NO_STALE_RADIO_HEAD "表单首项 = 用户类型" "$SECTION"
     echo "R7_OK"
