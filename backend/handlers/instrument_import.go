@@ -299,8 +299,23 @@ func ExportInstruments(c *gin.Context) {
 func DownloadImportTemplate(c *gin.Context) {
 	f := excelize.NewFile()
 	sheetName := "Template"
-	index, _ := f.NewSheet(sheetName)
-	f.SetActiveSheet(index)
+	// #2702：复用并改名默认工作表，避免生成「空 Sheet1 + Template」两个表。
+	sheets := f.GetSheetList()
+	if len(sheets) != 1 {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50002,
+			"message": fmt.Sprintf("Failed to generate template: expected 1 default sheet, got %d", len(sheets)),
+		})
+		return
+	}
+	if err := f.SetSheetName(sheets[0], sheetName); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50002,
+			"message": "Failed to generate template: " + err.Error(),
+		})
+		return
+	}
+	f.SetActiveSheet(0)
 
 	// Set sample data headers
 	headers := []string{

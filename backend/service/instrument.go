@@ -78,7 +78,6 @@ func TrimPriceExportFields(fields []string) []string {
 	return kept
 }
 
-
 var validLevels = map[string]bool{
 	"entry":  true,
 	"pro":    true,
@@ -404,8 +403,16 @@ func (s *InstrumentService) sanitizeValue(value string) string {
 func (s *InstrumentService) ExportInstruments(opts ExportOptions, tenantID string) (*excelize.File, error) {
 	f := excelize.NewFile()
 	sheetName := "Instruments"
-	index, _ := f.NewSheet(sheetName)
-	f.SetActiveSheet(index)
+	// #2702：excelize.NewFile() 自带默认工作表，必须改名复用而不是 NewSheet 新加一张，
+	// 否则工作簿会同时含空默认表与数据表（用户打开落在空表，看起来像导出没数据）。
+	sheets := f.GetSheetList()
+	if len(sheets) != 1 {
+		return nil, fmt.Errorf("expected 1 default sheet, got %d", len(sheets))
+	}
+	if err := f.SetSheetName(sheets[0], sheetName); err != nil {
+		return nil, fmt.Errorf("rename default sheet to %s: %w", sheetName, err)
+	}
+	f.SetActiveSheet(0)
 
 	query := s.db.Where("tenant_id = ?", tenantID)
 
