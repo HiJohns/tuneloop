@@ -524,3 +524,4 @@
 - 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2703
 - 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2710
 - 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2257 (P5 Epic acceptance report + residual registry + deterministic gate). Parent #2245 auto-closed.
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2729
