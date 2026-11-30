@@ -1,0 +1,24 @@
+# build=1.0.ab79c69c2 # commit=ab79c69c265ade22e82fd34e20148738678fd106 # dirty=false
+# generated_at=2026-11-30T07:33:20Z HEAD=ab79c69c265ade22e82fd34e20148738678fd106
+MERCHANT_2459_EXIT=0
+TRANSIT_2674_EXIT=0
+SITE_2707_EXIT=0
+BUILD_EXIT=0
+GOFMT_DIFF=0
+COMPILE_SMOKE_EXIT=0
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-648393 wait_ms=21006
+ok  	tuneloop-backend/handlers	12.595s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796023537218 hold_ms=20866
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-652572 wait_ms=152022
+ok  	tuneloop-backend/handlers	8.074s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796023708750 hold_ms=19130
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-671471 wait_ms=89097
+ok  	tuneloop-backend/handlers	4.906s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796023825799 hold_ms=27473
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-684782 at_ms=1796023890361 wait_ms=63465
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-684782 wait_ms=63465
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796023913966 hold_ms=23605
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-697039 wait_ms=72012
+ok  	tuneloop-backend/handlers	1.046s [no tests to run]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796024000322 hold_ms=13623
+R3_OK=1

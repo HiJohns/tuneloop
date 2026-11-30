@@ -72,6 +72,11 @@ type fakeIAMMerchant2459 struct {
 	userListStatus int
 	onPut          func()
 	responseOrg    string
+	// #2720：非 200 PUT 的响应体旋钮（零值 = 既有 `{"error":"iam rejected"}` 字节不变）。
+	// 端点缺失形状（404 + 无 `{\"error\":…}` 信封，如 `{"message":"Not Found"}`）无法用
+	// 既有固定 body 表达，故加此开关；putErrorAsText=true 时按 text/plain 返回空/纯文本体。
+	putErrorRaw    string
+	putErrorAsText bool
 }
 
 func newFakeIAMMerchant2459(t *testing.T, putStatus int, orgs []services.Organization) *fakeIAMMerchant2459 {
@@ -130,11 +135,22 @@ func newFakeIAMMerchant2459(t *testing.T, putStatus int, orgs []services.Organiz
 			if name == "" {
 				name = f.orgs[0].Name
 			}
+			errRaw := f.putErrorRaw
+			errAsText := f.putErrorAsText
 			f.mu.Unlock()
 			if hook != nil {
 				hook()
 			}
 			if status != http.StatusOK && status != 0 {
+				// #2720：旋钮命中时按调用方指定的信封形状返回（端点缺失 / 业务 404 二分）。
+				if errRaw != "" {
+					if errAsText {
+						w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+					}
+					w.WriteHeader(status)
+					_, _ = w.Write([]byte(errRaw))
+					return
+				}
 				w.WriteHeader(status)
 				_, _ = w.Write([]byte(`{"error":"iam rejected"}`))
 				return
@@ -184,6 +200,15 @@ func (f *fakeIAMMerchant2459) setOnPut(hook func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.onPut = hook
+}
+
+// setPutError 覆盖 PUT organizations/:id 非 200 时的响应体（#2720）。
+// 零值（body=""）保持 #2459 的既有字节输出 `{"error":"iam rejected"}`。
+func (f *fakeIAMMerchant2459) setPutError(body string, asText bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.putErrorRaw = body
+	f.putErrorAsText = asText
 }
 
 func (f *fakeIAMMerchant2459) setResponseOrg(name string) {
