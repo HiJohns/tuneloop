@@ -1,7 +1,7 @@
 {
   "issue": 2703,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2703/tmp/pre-ready-2703.6oAdBN/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2703/tmp/pre-ready-2703.N11cn5/plan.md",
   "plan_sha256": "be0abb48dfc96db9d08c56a68fcba9054e90db3e2a246a87d1474c31eefb8358",
   "config_sha": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "tmp/fix-summary-2703.md",
-  "timestamp": "20261130-074121",
+  "timestamp": "20261130-075452",
   "checks": [
     {
       "id": "P1",
