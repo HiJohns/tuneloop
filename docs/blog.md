@@ -515,3 +515,4 @@
 - 2026-11-29: 批量处理完成，包含任务: Resolved Issues: #2459
 - 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2700（3 处 catch 裸透传收口 userFacingErrorMessage；审计待办；fix/evidence 在 origin/issue-2700，代码待集成至 develop）
 - 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2702
+- 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2708
