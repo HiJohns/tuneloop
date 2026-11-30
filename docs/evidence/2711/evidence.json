@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2711,
+  "build": "1.0.a8d68cfdf",
+  "commit": "a8d68cfdfc099e9c67c6a15aa9fe59a6a46463a8",
+  "dirty": false,
+  "plan_sha256": "d5a1aea7dd326c1bb4f429a3d05611784352801347c62bcb95f8bdaa9631fa4c",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2711 (branch issue-2711, base origin/develop 97150c510); Go handlers 测试库 Postgres 127.0.0.1:15433/tuneloop_test_2711（testfixtures 模板库）；PC 构建/ESLint 经 host heavy-lock；node v20.20.2（frontend-pc 仅需 node --test / vite build）；HEAD=a8d68cfdfc099e9c67c6a15aa9fe59a6a46463a8",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2711.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2711/R1-backend.txt"
+      ],
+      "assert": "exit 0；20 项 token 全为期望值：REDUCED_COL=100000 FULL_COL=200000 ZERO_COL=0 ABSENT_UNCHANGED=30000 DISABLED_UNCHANGED=30000 EXCEED_STATUS=400 EXCEED_CODE=40002 EXCEED_MSG_PREFIX=1 EXCEED_MSG_FIELD=1 EXCEED_DB_UNCHANGED=1 NEGATIVE_STATUS=400 NEGATIVE_MSG_PREFIX=1 TRUE_WITHOUT_VALUE_STATUS=400 TRUE_WITHOUT_VALUE_MSG_PREFIX=1 PER_ITEM_EXCEED_REASON=invalid_deposit_reduced PER_ITEM_EXCEED_DB_UNCHANGED=1 PER_ITEM_OTHER_UPDATED=1 DEPOSIT_NOT_CONFIGURED_REASON=deposit_not_configured REDUCED_ONLY_UPDATED=1 GO_TEST_EXIT=0",
+      "actual": "PASS：go test ./handlers -run '^TestBatchPricingReduced2711' 10 例全绿。写入 reduced=1000 元 → 列 100000 分、全额 200000 分；reduced=0 → 0；缺省 → 旧值 30000 不变；enabled=false+9999 → 30000 不变且 200（短路优先于越界校验）；true 缺金额/负值/越过请求 deposit 均 400+40002 且整批零写入（含同批第二条）；库内 deposit=1000 而 reduced=1500 → invalid_deposit_reduced 且其它条生效；库内 deposit=NULL → deposit_not_configured；reduced-only → updated=1 且 pricing/pricing_overrides 未被重写。",
+      "expected": "PASS",
+      "negative": "越界/负值放行或写入、缺省或 false 被清空、reduced-only 判 no_fields、库内 NULL 仍写入 → FAIL",
+      "negative_result": "负例方向：修前 backend/handlers/pricing.go 的 item 只接受三个字段（grep -c deposit_reduced = 0），差额押金被 gin 忽略 → REDUCED_COL 缺失；若把 false 映射为 nil 清空，DISABLED_UNCHANGED 会变成 null 而不是 30000；若 no_fields 守卫仍只看 pricingFields，reduced-only 会返回 failed[] 而不是 updated=1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2711.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2711/R2-frontend-logic.txt"
+      ],
+      "assert": "exit 0；15 项 token 全为期望值：NODE_TEST_EXIT=0 TESTS_PASS_MIN=20 OK_DEP_STATE=1 OK_DEP_ON_EDITABLE=1 OK_INDENT=1 OK_DEP_OFF_RESET=1 OK_EXCEED=1 OK_NEGATIVE=1 OK_REQUIRES_DEPOSIT=1 OK_ABSENT=1 OK_ZERO=1 OK_FIELD_LIST=4 OK_DEPOSIT_LABEL=1 MSG_ALIGNED=3 NAIVE_LEAK=1",
+      "actual": "PASS：三份 test 一次 node --test 共 30 pass / 0 fail。探针：父项未开时子项不可编辑、开启后可编辑、indent=24/dependsOn='deposit'、父关闭可复位子项、越界/负值/依赖未开/空金额四条中文提示与后端前缀逐字一致（MSG_ALIGNED=3）、未启用不带 deposit_reduced*、零值带 deposit_reduced_enabled=true、字段清单=4、朴素实现（无依赖/无上界）与真实实现可区分（NAIVE_LEAK=1）。",
+      "expected": "PASS",
+      "negative": "依赖态可绕过、越界/负值通过、未启用却提交、字段清单仍三项、『押金』精确串未翻转、朴素实现不可区分 → FAIL",
+      "negative_result": "负例方向：修前 BATCH_PRICE_FIELDS 只有三项（字段清单断言红）、无 dependsOn/indent（OK_INDENT=0）、buildBatchPricingPayload 无依赖与上界校验（OK_EXCEED/OK_REQUIRES_DEPOSIT=0，NAIVE_LEAK=0）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2711.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2711/R3-wiring-build.txt"
+      ],
+      "assert": "exit 0；10 项 token 全为期望值：STOCK_USES_COMPONENT=1 LIST_USES_COMPONENT=1 COMPONENT_IMPORTS=2 DUPLICATE_FIELD_LOOP=0 DUPLICATE_INFO_ALERT=0 FIELD_SPEC_DEPENDS_ON=1 FIELD_SPEC_INDENT=1 PC_BUILD_EXIT=0 LINT_EXIT=0 LINT_NO_UNDEF=0",
+      "actual": "PASS：两页各恰好 1 处 <BatchPricingFields>、共 2 处 import；两页均无内联 BATCH_PRICE_FIELDS.map、无重复 info Alert；规格含 dependsOn/indent；npm run build 退出 0（built in 1m39s）；ESLint 退出 0 且 no-undef=0（10 条既有 warning，0 error）。",
+      "expected": "PASS",
+      "negative": "任一页仍内联渲染循环或重复 Alert、规格缺依赖或缩进、构建或 ESLint 非 0/出现 no-undef → FAIL",
+      "negative_result": "负例方向：修前两页各有一份 BATCH_PRICE_FIELDS.map + 同一段 info Alert（DUPLICATE_FIELD_LOOP=2、DUPLICATE_INFO_ALERT=2），且不存在 BatchPricingFields 组件（STOCK/LIST_USES_COMPONENT=0）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2711.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2711/R4-docs.txt"
+      ],
+      "assert": "exit 0；8 项 token 全为期望值：API_HAS_REDUCED_FIELDS=1 API_HAS_REDUCED_NOOP=1 API_HAS_REDUCED_BOUNDS=1 API_HAS_PER_ITEM_REASONS=1 API_HAS_2711_HISTORY=1 UI_HAS_DEPENDENCY=1 UI_HAS_INDENT=1 STALE_THREE_FIELDS=0",
+      "actual": "PASS：api.md §5.6.2 含两字段、false=不改（刻意不同）、上界解析顺序 + deposit_not_configured、请求级 vs 逐项分工 + invalid_deposit_reduced、历史句追加「#2711 起为四项」；ui.md §2.20.1 含前置依赖（disabled）与 paddingLeft: 24px；「三个显式字段」出现次数 0。",
+      "expected": "PASS",
+      "negative": "仍写「三个显式字段」、缺 false=不改/上界顺序/新 reason、历史句未追加、ui.md 缺依赖或缩进 → FAIL",
+      "negative_result": "负例方向：修前 api.md 写「三个显式字段」（STALE_THREE_FIELDS=1）、无 deposit_reduced/invalid_deposit_reduced/deposit_not_configured；ui.md §2.20.1 无批量设价弹窗层级描述（UI_HAS_DEPENDENCY/UI_HAS_INDENT=0）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2711.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2711/R5-legacy-harness.txt"
+      ],
+      "assert": "exit 0；4 项 token 全为期望值：HARNESS_R10_EXIT=0 HARNESS_R10_LEGACY_SELECTORS=0 HARNESS_R10_LEGACY_FIELDS=3 HARNESS_2519_ARTIFACT_UNTOUCHED=1",
+      "actual": "PASS：以 OUT_DIR=<repo>/tmp/harness-2519 复跑 scripts/verify-2519.sh r10 → exit 0，LEGACY_SELECTORS=0、LEGACY_FIELDS_PRESENT=3（三支旧键仍在）、FIELDS_CONST=4（≥3 通过）；git status -- docs/evidence/2519/ 为空（#2519 冻结产物未被改写）。",
+      "expected": "PASS",
+      "negative": "r10 仍要求 FIELDS_CONST=3、旧键丢失、docs/evidence/2519/ 被改写 → FAIL",
+      "negative_result": "负例方向：未翻转时 `[ \"$FIELDS_CONST\" = \"3\" ]` 对 4 项必然失败（原断言是历史时刻快照）；若把 #2519 产物重写到 docs/evidence/2519/ 则 HARNESS_2519_ARTIFACT_UNTOUCHED=0。",
+      "pass": true
+    }
+  ]
+}
