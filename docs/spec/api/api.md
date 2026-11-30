@@ -241,6 +241,15 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 >
 > PC 前端收到 `50202` 时展示后端 message 并重新发起 OAuth；受保护接口返回 `40104` 时清 token 并以
 > `logout_reason=org_context_missing` 登出，登出页文案「登录上下文缺失，请重新登录并选择组织」。
+>
+> **登录失败页文案口径（#2732）**：回调失败页（`/callback`）的用户可见文案由
+> `frontend-pc/src/services/authCallbackFailure.js` 的 `CALLBACK_FAILURE_COPY`（`title` / `retryLabel` /
+> `guidance` / `fallbackMessage`）**单一提供**——标题「登录失败」、按钮「重新登录」、常驻说明
+> 「请稍后重试；若仍失败，请联系平台管理员」，页面不得内联任何标题/按钮/说明文案。
+> 失败页**禁止**出现英文 chrome（英文标题、英文按钮）与「查看控制台」式开发者提示：技术细节只走
+> `console`（`[CALLBACK DEBUG]`），不得展示给终端用户。
+> `?error=<code>` 回跳必须经 `describeOAuthErrorParam` 映射为固定中文说明，ASCII 错误码不得出现在页面上，
+> 未知码统一落 `OAUTH_ERROR_FALLBACK`；缺少 `code` 时展示 `MISSING_CODE_MESSAGE`。
 
 ---
 

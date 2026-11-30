@@ -15,7 +15,7 @@ import {
 import { ProtectedRoute, AuthGuard, getToken, storeToken } from './components/ProtectedRoute'
 import { api, initPermissionMapping, reportPCActivity } from './services/api'
 import { userFacingErrorMessage } from './services/apiError'
-import { describeCallbackFailure } from './services/authCallbackFailure'
+import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, describeOAuthErrorParam } from './services/authCallbackFailure'
 import { startActivityTracking } from './utils/pcSession'
 import { businessRoleLabel, readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
 import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys } from './config/menuPermissions'
@@ -874,7 +874,11 @@ function OAuthCallback() {
     const error = params.get('error')
 
     if (error) {
-      setErrorMsg(`OAuth 错误: ${error}`)
+      // #2732：ASCII 错误码只进 console，页面展示固定中文说明（文案 owner = authCallbackFailure.js）。
+      const oauthError = describeOAuthErrorParam(error)
+      console.debug('%c[CALLBACK DEBUG] oauth error param', 'color: red;', { error })
+      setErrorMsg(oauthError.message)
+      setErrorHint(oauthError.hint)
       setLoading(false)
       setTimeout(() => {
         const url = buildIAMLoginURL()
@@ -884,7 +888,7 @@ function OAuthCallback() {
     }
 
     if (!code) {
-      setErrorMsg('缺少授权码')
+      setErrorMsg(MISSING_CODE_MESSAGE)
       setLoading(false)
       setTimeout(() => {
         const url = buildIAMLoginURL()
@@ -981,7 +985,7 @@ function OAuthCallback() {
       } catch (error) {
         console.error('%c[CALLBACK DEBUG] exchange FAILED', 'color: red;', { message: error.message, stack: error.stack })
         setLoading(false)
-        setErrorMsg(userFacingErrorMessage(error, '认证失败'))
+        setErrorMsg(userFacingErrorMessage(error, CALLBACK_FAILURE_COPY.fallbackMessage))
         localStorage.removeItem('token')
         localStorage.removeItem('token_expiry')
         // Don't auto-redirect — let user see the error and manually retry
@@ -1002,14 +1006,14 @@ function OAuthCallback() {
         flexDirection: 'column',
         gap: '16px'
       }}>
-        <h2 style={{ color: 'red' }}>Authentication Error</h2>
+        <h2 style={{ color: 'red' }}>{CALLBACK_FAILURE_COPY.title}</h2>
         <p style={{ maxWidth: '600px', wordBreak: 'break-all', textAlign: 'center' }}>{errorMsg}</p>
         {errorHint ? (
           <p style={{ color: '#333', maxWidth: '600px', textAlign: 'center' }}>{errorHint}</p>
         ) : null}
-        <p style={{ color: '#666' }}>Check browser console (F12) for debug details</p>
+        <p style={{ color: '#666', maxWidth: '600px', textAlign: 'center' }}>{CALLBACK_FAILURE_COPY.guidance}</p>
         <button onClick={() => window.location.href = getOAuthUrl()} style={{ padding: '10px 24px', cursor: 'pointer' }}>
-          Retry Login
+          {CALLBACK_FAILURE_COPY.retryLabel}
         </button>
       </div>
     )
