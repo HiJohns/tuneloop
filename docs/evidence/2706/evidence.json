@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "issue": 2706,
+  "build": "1.0.6a613a5",
+  "commit": "6a613a5ccc4e36d6379219c41f584669fb9f868a",
+  "dirty": false,
+  "plan_sha256": "b2e72512a83035aaf05181b4356a0c5693c812f1a1cf488fba842fef45e46119",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2706 (branch issue-2706, base origin/develop 08d8ea773)；Go go version go1.22.5 linux/amd64；ephemeral PG 127.0.0.1:15433 / tuneloop_test_local（testfixtures + fake IAM httptest）；重命令经 scripts/heavy-run.sh（host 锁）",
+  "gate": {
+    "plan_sha256": "b2e72512a83035aaf05181b4356a0c5693c812f1a1cf488fba842fef45e46119"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2706.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2706/R1-endpoint-missing-table.txt"
+      ],
+      "assert": "exit 0；grep `GO_TEST_EXIT=0`、`MISSING_CASES=10`、`MISSING_FAIL=0`、`MISSING_echo_json=1`、`MISSING_mux_text=1`、`MISSING_business_error=0`、`MISSING_status_400=0",
+      "actual": "PASS：GO_TEST_EXIT=0、MISSING_CASES=10、MISSING_FAIL=0、MISSING_echo_json=1、MISSING_mux_text=1、MISSING_business_error=0、MISSING_status_400=0、R1_OK=1",
+      "expected": "PASS",
+      "negative": "任一 `MISSING_<case>` 与期望不符（尤其 `MISSING_business_error=1` 或 `MISSING_echo_json=0`）→ FAIL",
+      "negative_result": "未触发：10 组全部 want==got（MISSING_FAIL=0）。若把 `{\"message\":\"Not Found\"}` 判成业务错误（MISSING_echo_json=0）或把业务 `{\"error\":…}` 判成端点缺失（MISSING_business_error=1），该行即 FAIL；用例同时覆盖非 404（MISSING_status_400=0）避免判据扩大。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2706.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2706/R2-handler-endpoint-missing.txt"
+      ],
+      "assert": "exit 0；grep `EM_JSON_HTTP=500`、`EM_JSON_CODE=50015`、`EM_TEXT_HTTP=500`、`EM_TEXT_CODE=50015`、`EM_EMPTY_HTTP=500`、`EM_EMPTY_CODE=50015`、`EM_MSG_CANONICAL=3`、`EM_UPSTREAM_LEAK=0`、`EM_RETRY_HINT=0`、`EM_LOCAL_UNCHANGED=1`、`EM_IAM_TRANSFER_CALLS=1`、`EM_LOG_ENDPOINT_MISSING=1",
+      "actual": "PASS：GO_TEST_EXIT=0、EM_JSON_HTTP=500 EM_JSON_CODE=50015、EM_JSON_CODE=50015、EM_TEXT_HTTP=500 EM_TEXT_CODE=50015、EM_TEXT_CODE=50015、EM_EMPTY_HTTP=500 EM_EMPTY_CODE=50015、EM_EMPTY_CODE=50015、EM_MSG_CANONICAL=3、EM_UPSTREAM_LEAK=0、EM_RETRY_HINT=0、EM_LOCAL_UNCHANGED=1、EM_IAM_TRANSFER_CALLS=1、EM_LOG_ENDPOINT_MISSING=1、R2_OK=1",
+      "expected": "PASS",
+      "negative": "任一形状回 `404/40400`，或响应含上游串/「请稍后再试」，或本地指针被改 → FAIL",
+      "negative_result": "未触发：三种形状均回 500/50015 固定文案（EM_MSG_CANONICAL=3、EM_UPSTREAM_LEAK=0、EM_RETRY_HINT=0），本地指针与目标角色未变（EM_LOCAL_UNCHANGED=1）。若任一形状回 404/40400，或响应透传 `Not Found`/`page not found`、含「请稍后再试」，或本地 admin_uid/角色被改，该行即 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2706.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2706/R3-business-404-preserved.txt"
+      ],
+      "assert": "exit 0；grep `STRUCTURED_404_HTTP=404`、`STRUCTURED_404_CODE=40400`、`STRUCTURED_404_UPSTREAM_KEPT=1`、`LEGACY_2546_CASES=5`、`LEGACY_2546_FAILS=0",
+      "actual": "PASS：GO_TEST_EXIT=0、STRUCTURED_404_HTTP=404、STRUCTURED_404_CODE=40400、STRUCTURED_404_UPSTREAM_KEPT=1、R3_OK=1、LEGACY_2546_CASES=5、LEGACY_2546_FAILS=0、LEGACY_2546_EXIT=0",
+      "expected": "PASS",
+      "negative": "业务 404 被判成端点缺失（`500/50015`），或 `#2546` 映射表出现失败 → FAIL",
+      "negative_result": "未触发：结构化业务 404 仍为 404/40400 且上游原因保留（STRUCTURED_404_UPSTREAM_KEPT=1），#2546 五状态映射表 5/5 通过、0 失败。若业务 404 被一刀切改判 500/50015（STRUCTURED_404_CODE=50015）或上游原因丢失（UPSTREAM_KEPT=0），该行即 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2706.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2706/R4-build-docs.txt"
+      ],
+      "assert": "exit 0；grep `BUILD_EXIT=0`、`GOFMT_DIFF=0`、`COMPILE_SMOKE_EXIT=0`、`API_50015_IN_TABLE=1`、`API_ENDPOINT_MISSING_RULE=1`、`API_TRANSFER_404_SPLIT=1",
+      "actual": "PASS：BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0、API_50015_IN_TABLE=1、API_ENDPOINT_MISSING_RULE=1、API_TRANSFER_404_SPLIT=1、R4_OK=1",
+      "expected": "PASS",
+      "negative": "任一 `≠0`，或 api.md 缺端点缺失口径 / 转让表未拆分 404 → FAIL",
+      "negative_result": "未触发：build / gofmt / 编译冒烟均为 0，api.md 三处口径断言均为 1。若任一 ≠0，或 api.md 缺「上游端点缺失（#2706）」段落、50015 未并入错误码表、转让错误码表未拆出 500/50015，该行即 FAIL。",
+      "pass": true
+    }
+  ]
+}

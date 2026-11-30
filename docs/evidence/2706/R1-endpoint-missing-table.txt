@@ -1,0 +1,61 @@
+# build=1.0.6a613a5 # commit=6a613a5ccc4e36d6379219c41f584669fb9f868a # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-4013784 at_ms=1796013934604 wait_ms=889688
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-4013784 wait_ms=889688
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[WARNING] No .env file found in common paths
+=== RUN   TestIAMEndpointMissing_2706
+    iam_failure_2706_test.go:59: MISSING_CASE=echo_json want=1 got=1
+    iam_failure_2706_test.go:60: MISSING_echo_json=1
+    iam_failure_2706_test.go:59: MISSING_CASE=mux_text want=1 got=1
+    iam_failure_2706_test.go:60: MISSING_mux_text=1
+    iam_failure_2706_test.go:59: MISSING_CASE=empty want=1 got=1
+    iam_failure_2706_test.go:60: MISSING_empty=1
+    iam_failure_2706_test.go:59: MISSING_CASE=html want=1 got=1
+    iam_failure_2706_test.go:60: MISSING_html=1
+    iam_failure_2706_test.go:59: MISSING_CASE=null want=1 got=1
+    iam_failure_2706_test.go:60: MISSING_null=1
+    iam_failure_2706_test.go:59: MISSING_CASE=empty_error want=1 got=1
+    iam_failure_2706_test.go:60: MISSING_empty_error=1
+    iam_failure_2706_test.go:59: MISSING_CASE=business_error want=0 got=0
+    iam_failure_2706_test.go:60: MISSING_business_error=0
+    iam_failure_2706_test.go:59: MISSING_CASE=mixed_error_message want=0 got=0
+    iam_failure_2706_test.go:60: MISSING_mixed_error_message=0
+    iam_failure_2706_test.go:59: MISSING_CASE=status_400 want=0 got=0
+    iam_failure_2706_test.go:60: MISSING_status_400=0
+    iam_failure_2706_test.go:59: MISSING_CASE=status_200 want=0 got=0
+    iam_failure_2706_test.go:60: MISSING_status_200=0
+    iam_failure_2706_test.go:67: MISSING_CASES=10
+    iam_failure_2706_test.go:68: MISSING_FAIL=0
+    iam_failure_2706_test.go:84: R1_OK=1
+--- PASS: TestIAMEndpointMissing_2706 (0.00s)
+PASS
+ok  	tuneloop-backend/services	0.101s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796013949937 hold_ms=15333
+MISSING_CASE=echo_json want=1 got=1
+MISSING_echo_json=1
+MISSING_CASE=mux_text want=1 got=1
+MISSING_mux_text=1
+MISSING_CASE=empty want=1 got=1
+MISSING_empty=1
+MISSING_CASE=html want=1 got=1
+MISSING_html=1
+MISSING_CASE=null want=1 got=1
+MISSING_null=1
+MISSING_CASE=empty_error want=1 got=1
+MISSING_empty_error=1
+MISSING_CASE=business_error want=0 got=0
+MISSING_business_error=0
+MISSING_CASE=mixed_error_message want=0 got=0
+MISSING_mixed_error_message=0
+MISSING_CASE=status_400 want=0 got=0
+MISSING_status_400=0
+MISSING_CASE=status_200 want=0 got=0
+MISSING_status_200=0
+MISSING_CASES=10
+MISSING_FAIL=0
+R1_OK=1
+GO_TEST_EXIT=0

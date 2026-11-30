@@ -1,0 +1,64 @@
+# build=1.0.6a613a5 # commit=6a613a5ccc4e36d6379219c41f584669fb9f868a # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-4089400 at_ms=1796014365143 wait_ms=411775
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-4089400 wait_ms=411775
+[WARNING] No .env file found in common paths
+2026/11/30 04:53:09 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/11/30 04:53:09 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/11/30 04:53:10 [DB] Connected to database 'tuneloop_test'
+=== RUN   TestTransferOwnershipEndpointMissing_2706
+=== RUN   TestTransferOwnershipEndpointMissing_2706/json
+2026/11/30 04:53:10 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/11/30 04:53:10 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/11/30 04:53:10 [DB] Connected to database 'tuneloop_test'
+
+2026/11/30 04:53:12 [32m/tmp/opencode/tuneloop/wt-2706/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[851.645ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+    merchant_endpoint_missing_2706_test.go:115: EM_JSON_HTTP=500 EM_JSON_CODE=50015
+=== RUN   TestTransferOwnershipEndpointMissing_2706/text
+
+2026/11/30 04:53:13 [32m/tmp/opencode/tuneloop/wt-2706/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[742.820ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_members", "merchants", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+    merchant_endpoint_missing_2706_test.go:115: EM_TEXT_HTTP=500 EM_TEXT_CODE=50015
+=== RUN   TestTransferOwnershipEndpointMissing_2706/empty
+
+2026/11/30 04:53:14 [32m/tmp/opencode/tuneloop/wt-2706/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[671.083ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_members", "merchants", "pricing_templates", "tenants", "users" RESTART IDENTITY CASCADE[0m
+    merchant_endpoint_missing_2706_test.go:115: EM_EMPTY_HTTP=500 EM_EMPTY_CODE=50015
+=== NAME  TestTransferOwnershipEndpointMissing_2706
+    merchant_endpoint_missing_2706_test.go:124: EM_JSON_HTTP=500
+    merchant_endpoint_missing_2706_test.go:125: EM_JSON_CODE=50015
+    merchant_endpoint_missing_2706_test.go:124: EM_TEXT_HTTP=500
+    merchant_endpoint_missing_2706_test.go:125: EM_TEXT_CODE=50015
+    merchant_endpoint_missing_2706_test.go:124: EM_EMPTY_HTTP=500
+    merchant_endpoint_missing_2706_test.go:125: EM_EMPTY_CODE=50015
+    merchant_endpoint_missing_2706_test.go:127: EM_MSG_CANONICAL=3
+    merchant_endpoint_missing_2706_test.go:128: EM_UPSTREAM_LEAK=0
+    merchant_endpoint_missing_2706_test.go:129: EM_RETRY_HINT=0
+    merchant_endpoint_missing_2706_test.go:143: EM_LOCAL_UNCHANGED=1
+    merchant_endpoint_missing_2706_test.go:144: EM_IAM_TRANSFER_CALLS=1
+    merchant_endpoint_missing_2706_test.go:145: EM_LOG_ENDPOINT_MISSING=1
+    merchant_endpoint_missing_2706_test.go:157: R2_OK=1
+--- PASS: TestTransferOwnershipEndpointMissing_2706 (3.35s)
+    --- PASS: TestTransferOwnershipEndpointMissing_2706/json (1.32s)
+    --- PASS: TestTransferOwnershipEndpointMissing_2706/text (1.05s)
+    --- PASS: TestTransferOwnershipEndpointMissing_2706/empty (0.98s)
+PASS
+ok  	tuneloop-backend/handlers	5.516s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796014395122 hold_ms=29979
+EM_JSON_HTTP=500 EM_JSON_CODE=50015
+EM_TEXT_HTTP=500 EM_TEXT_CODE=50015
+EM_EMPTY_HTTP=500 EM_EMPTY_CODE=50015
+EM_JSON_HTTP=500
+EM_JSON_CODE=50015
+EM_TEXT_HTTP=500
+EM_TEXT_CODE=50015
+EM_EMPTY_HTTP=500
+EM_EMPTY_CODE=50015
+EM_MSG_CANONICAL=3
+EM_UPSTREAM_LEAK=0
+EM_RETRY_HINT=0
+EM_LOCAL_UNCHANGED=1
+EM_IAM_TRANSFER_CALLS=1
+EM_LOG_ENDPOINT_MISSING=1
+R2_OK=1
+GO_TEST_EXIT=0
