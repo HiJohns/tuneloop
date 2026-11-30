@@ -68,3 +68,31 @@ export function resolveInitialRole(user = {}) {
   if (!hasSite && SITE_DOMAIN_ROLES.includes(role)) return 'merchant_staff'
   return role
 }
+
+// #2703：角色标签唯一 owner（LabelPolicy D7）。历史 per-page `roleMap`
+// （StaffManagement / DirectMemberManagement / InviteManagement）是既有 pin，
+// 迁移随 #2580，本单不静默清理；新代码必须消费本表的 ROLE_LABELS/describeRoleSet。
+export const ROLE_LABELS = {
+  merchant_admin: '商户管理员',
+  site_admin: '管理员',
+  repair_technician: '维修师傅',
+  merchant_staff: '商户直属员工',
+  site_member: '成员',
+  namespace_admin: '平台管理员',
+  sys_admin: '系统管理员',
+  // 历史域角色（存量数据里仍可能出现，展示层兼容）
+  staff: '成员',
+  admin: '管理员',
+  worker: '员工',
+}
+
+// describeRoleSet 把用户的多值角色集合渲染成用户可见中文名（` · ` 连接，ui.md 约定）。
+// 空集合 → `—`；未知码原样保留（不隐藏数据），去重保序。
+export function describeRoleSet(user = {}) {
+  const labels = []
+  roleSet(user).forEach((code) => {
+    const label = ROLE_LABELS[code] || code
+    if (!labels.includes(label)) labels.push(label)
+  })
+  return labels.length > 0 ? labels.join(' · ') : '—'
+}

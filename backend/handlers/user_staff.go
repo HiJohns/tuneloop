@@ -1146,10 +1146,12 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 		SiteName string `json:"site_name"`
 		Role     string `json:"role"`
 		OrgID    string `json:"org_id"`
+		// #2703：本地多角色事实在 site_members.roles（#2034/#2482 集合语义）。
+		RolesJSON string `json:"-"`
 	}
 	var memberships []siteMembership
 	if err := db.Table("site_members AS sm").
-		Select("sm.site_id, s.name AS site_name, sm.role, s.org_id").
+		Select("sm.site_id, s.name AS site_name, sm.role, s.org_id, sm.roles::text AS roles_json").
 		Joins("JOIN sites s ON s.id = sm.site_id").
 		Where("sm.user_id = ? AND sm.status = 'active'", user.ID).
 		Order("s.created_at ASC, sm.site_id ASC").
@@ -1172,6 +1174,12 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 		membershipList = append(membershipList, gin.H{
 			"site_id": m.SiteID, "site_name": m.SiteName, "role": m.Role, "org_id": m.OrgID,
 		})
+	}
+
+	// #2703：该用户所有 active membership 的 site_members.roles 并集（读侧兜底来源）。
+	siteRolesAll := make([]string, 0, len(memberships))
+	for _, m := range memberships {
+		siteRolesAll = append(siteRolesAll, parseRolesList(m.RolesJSON)...)
 	}
 
 	// 直属商户（merchant_members）
@@ -1203,7 +1211,7 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 			"email":            user.Email,
 			"position":         user.Position,
 			"role":             user.Role,
-			"roles":            mirrorRolesForRead(user.Roles, user.Role, primary.Role, mm.Role),
+			"roles":            resolveStaffRoleSet(user.Roles, siteRolesAll, user.Role, primary.Role, mm.Role),
 			"status":           user.Status,
 			"tenant_id":        user.TenantID,
 			"org_id":           user.OrgID,
@@ -1220,10 +1228,64 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 	})
 }
 
-// mirrorRolesForRead 是 #2626 D1 的读侧回退链（只读，禁止据此回写）：
-// users.roles（IAM 派生的多值镜像）→ users.role（派生主角色）→ site_role → merchant_role。
-// 存量行 roles 仍是空数组时用它兜底，避免编辑页角色初值退化为空。
-func mirrorRolesForRead(roles []string, fallbacks ...string) []string {
+// parseRolesList 解析 `roles::text` 形态的 jsonb 数组；空/`null`/损坏一律当空集合。
+func parseRolesList(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "null" || raw == "[]" {
+		return nil
+	}
+	trimmed := strings.TrimPrefix(strings.TrimSuffix(raw, "]"), "[")
+	if strings.TrimSpace(trimmed) == "" {
+		return nil
+	}
+	roles := make([]string, 0, 4)
+	for _, part := range strings.Split(trimmed, ",") {
+		code := strings.Trim(strings.TrimSpace(part), `"`)
+		if code == "" {
+			continue
+		}
+		roles = append(roles, code)
+	}
+	return roles
+}
+
+// isCustomerSentinelRole 判断是否为顾客哨兵角色（`USER`/`customer`）——
+// 它们只是「无员工身份」的标记，绝不能进入角色集合（#2703 R3 负例）。
+func isCustomerSentinelRole(code string) bool {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "user", "customer":
+		return true
+	default:
+		return false
+	}
+}
+
+// resolveStaffRoleSet 是 #2703 的读侧角色集合解析（唯一出口）：
+//
+//	users.roles（镜像，非空即权威 #2626 D1）
+//	  → 主 membership 的 site_members.roles（多值，仅保留规范码）
+//	  → 单值回退链（users.role → sm.role → merchant_members.role，顾客哨兵剔除）
+//
+// 只读：禁止据此回写镜像（写侧基线见 UpdateUser 的 FilterKnownRoleCodes 基线）。
+func resolveStaffRoleSet(mirror []string, siteRoles []string, fallbacks ...string) []string {
+	if cleaned := normalizeRoleList(mirror); len(cleaned) > 0 {
+		return cleaned
+	}
+	if cleaned := services.FilterKnownRoleCodes(siteRoles); len(cleaned) > 0 {
+		return cleaned
+	}
+	for _, raw := range fallbacks {
+		code := strings.ToLower(strings.TrimSpace(raw))
+		if code == "" || isCustomerSentinelRole(code) {
+			continue
+		}
+		return []string{code}
+	}
+	return []string{}
+}
+
+// normalizeRoleList 去空白 + 小写 + 去重保序（镜像原样保留，含历史码）。
+func normalizeRoleList(roles []string) []string {
 	cleaned := make([]string, 0, len(roles))
 	seen := make(map[string]struct{}, len(roles))
 	for _, raw := range roles {
@@ -1237,17 +1299,7 @@ func mirrorRolesForRead(roles []string, fallbacks ...string) []string {
 		seen[code] = struct{}{}
 		cleaned = append(cleaned, code)
 	}
-	if len(cleaned) > 0 {
-		return cleaned
-	}
-	for _, raw := range fallbacks {
-		code := strings.ToLower(strings.TrimSpace(raw))
-		if code == "" {
-			continue
-		}
-		return []string{code}
-	}
-	return []string{}
+	return cleaned
 }
 
 func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
@@ -1413,6 +1465,23 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 		}
 	}
 
+	// #2703：先把 site_members 行（id + roles 集合）读出来 —— 改角色基线必须包含
+	// 既有本地集合，否则存量行（users.roles=[]）的镜像基线为空，会丢掉既有功能角色。
+	type siteMemberRow struct {
+		ID        string
+		Role      string
+		RolesJSON string
+	}
+	var siteMemberRows []siteMemberRow
+	if err := db.Raw(
+		"SELECT id, role, roles::text AS roles_json FROM site_members WHERE user_id = ? AND tenant_id = ? ORDER BY site_id",
+		userID, tenantID,
+	).Scan(&siteMemberRows).Error; err != nil {
+		log.Printf("[UpdateUser] site_members roles load failed user=%s: %v", userID, err)
+		roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "load site_members roles: " + err.Error()})
+		siteMemberRows = nil
+	}
+
 	// #2462 D3：角色未变化时一律视为未变更 —— 不写 users.role、不写域记录、
 	// 不触发 IAM 角色同步（此前「只改职位」也会同步并失败）。
 	roleChanged := newRole != "" && newRole != existingUser.Role
@@ -1422,7 +1491,21 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 		// （UpdateUserRoleInOrgWithToken + AssignRoleTemplateToUserWithToken(newRole)），
 		// 不会移除旧功能角色 → 镜像 = 既有镜像 ∪ 新角色；主角色按 D4 优先级派生，
 		// 避免 users.role 与 users.roles 分叉（Round 2 失败项 1）。
-		union := appendUniqueRoles(existingUser.Roles, newRole)
+		baseline := appendUniqueRoles(existingUser.Roles, existingUser.Role)
+		for _, row := range siteMemberRows {
+			if strings.TrimSpace(row.RolesJSON) == "" {
+				continue
+			}
+			var siteRoles []string
+			if err := json.Unmarshal([]byte(row.RolesJSON), &siteRoles); err != nil {
+				log.Printf("[UpdateUser] site_members roles parse for baseline failed user=%s site_member=%s: %v", userID, row.ID, err)
+				continue
+			}
+			baseline = appendUniqueRoles(baseline, siteRoles...)
+		}
+		baseline = appendUniqueRoles(baseline, newRole)
+		// #2703：只用规范码入镜像（顾客哨兵 USER / 历史码 STAFF 等不得进集合）。
+		union := services.FilterKnownRoleCodes(baseline)
 		mirror := services.DeriveRoles("", services.ToIAMRole(newRole), union)
 		updates["role"] = mirror.Primary
 		// #2647 R7：map Update 绕过 serializer → users.roles 显式 ?::jsonb。
@@ -1472,20 +1555,7 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	if roleChanged {
 		// #2475：roles 是 jsonb，map Update 不走 serializer，必须显式序列化；
 		// #2482：逐行合并（不同网点行可有不同 roles），保留其它身份，仅原位替换主角色。
-		type siteMemberRow struct {
-			ID        string
-			RolesJSON string
-		}
-		var rows []siteMemberRow
-		if err := db.Raw(
-			"SELECT id, roles::text AS roles_json FROM site_members WHERE user_id = ? AND tenant_id = ? ORDER BY site_id",
-			userID, tenantID,
-		).Scan(&rows).Error; err != nil {
-			log.Printf("[UpdateUser] site_members roles load failed user=%s: %v", userID, err)
-			roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "load site_members roles: " + err.Error()})
-			rows = nil
-		}
-		for _, row := range rows {
+		for _, row := range siteMemberRows {
 			var existingRoles []string
 			if row.RolesJSON != "" {
 				if err := json.Unmarshal([]byte(row.RolesJSON), &existingRoles); err != nil {
@@ -1494,7 +1564,9 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 					continue
 				}
 			}
-			merged := mergeSiteMemberRoles(existingRoles, existingUser.Role, newRole)
+			// #2703 R4：逐行合并的 oldPrimary 取**该行**的 role —— 不同网点的本地主角色
+			// 可能不同（users.role 只是派生全局主角色），用全局值替换会改写错行。
+			merged := mergeSiteMemberRoles(existingRoles, row.Role, newRole)
 			rolesExpr, rolesErr := siteMemberRolesExpr(merged)
 			if rolesErr != nil {
 				log.Printf("[UpdateUser] site_members roles encode failed user=%s site_member=%s: %v", userID, row.ID, rolesErr)
