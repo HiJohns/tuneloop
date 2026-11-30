@@ -725,6 +725,12 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 		}
 		if iamErr != nil {
 			log.Printf("[UpdateSite] IAM organization rename failed org_id=%s: %v", site.OrgID, iamErr)
+			// #2707：端点缺失（上游未部署该路由）先于 ErrIAMOrgNotFound 分流，
+			// 避免把「IAM 版本旧」说成「组织不存在」。
+			if status, code, message, ok := iamEndpointMissingFailure(iamErr); ok {
+				c.JSON(status, gin.H{"code": code, "message": message})
+				return
+			}
 			switch {
 			case errors.Is(iamErr, services.ErrIAMForbidden):
 				c.JSON(http.StatusForbidden, gin.H{

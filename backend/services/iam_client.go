@@ -107,6 +107,17 @@ func (e *IAMClientHTTPError) Unwrap() error {
 	return nil
 }
 
+// IsEndpointMissing reports whether the upstream answered 404 because the route
+// is not deployed on that build (transport-level 404), as opposed to a business
+// 404 such as "organization not found" (#2707). It delegates to the single
+// envelope predicate so the criterion is never duplicated.
+func (e *IAMClientHTTPError) IsEndpointMissing() bool {
+	if e == nil {
+		return false
+	}
+	return IAMEndpointMissing(e.Status, []byte(e.Body))
+}
+
 // userAuthState (#1735): IAM-authoritative subject validity snapshot used by
 // the auth middleware (token_version + account status).
 type userAuthState struct {
@@ -720,6 +731,12 @@ func (c *IAMClient) updateOrganizationName(token, orgID, name string) (*Organiza
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return nil, fmt.Errorf("%w: %s", ErrIAMForbidden, string(respBody))
 	case http.StatusNotFound:
+		// #2707：传输层 404（上游版本未部署该路由）与业务 404（组织不存在）
+		// 必须可判别。端点缺失回带 body 的类型化错误（handler 分流为 500/50015），
+		// 业务 404 保持既有 ErrIAMOrgNotFound 哨兵（调用方 errors.Is 语义不变）。
+		if IAMEndpointMissing(statusCode, respBody) {
+			return nil, &IAMClientHTTPError{Op: "UpdateOrganizationName", Status: statusCode, Body: string(respBody)}
+		}
 		return nil, fmt.Errorf("%w: %s", ErrIAMOrgNotFound, string(respBody))
 	case http.StatusConflict:
 		return nil, fmt.Errorf("%w: %s", ErrIAMOrgNameConflict, string(respBody))

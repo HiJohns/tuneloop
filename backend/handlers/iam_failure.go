@@ -18,6 +18,7 @@ package handlers
 //	config     → 500 / 50015 → 「联系平台管理员」，不含「稍后再试」
 
 import (
+	"errors"
 	"log"
 	"net/http"
 
@@ -46,6 +47,21 @@ type iamFailureTexts struct {
 	// 请求/配置缺陷（父组织非法、参数契约不符），因此归持久配置（500/50015），
 	// 不得提示用户「重做动作」。
 	UserActionAsConfig bool
+}
+
+// iamEndpointMissingFailure 把「上游端点缺失」统一映射为持久配置类三元组（#2707）：
+// 上游版本未部署该路由时 IAM 回 404 且没有业务信封，若按「组织不存在」透出会把
+// 「版本旧」误导成「数据丢了」。命中时 ok=true；否则调用方继续走既有 switch。
+//
+// 唯一判据在 services.IAMEndpointMissing（只读信封、不匹配文案），本函数只做
+// 三元组映射——禁止在调用点复制判据。
+func iamEndpointMissingFailure(err error) (status, code int, message string, ok bool) {
+	var httpErr *services.IAMClientHTTPError
+	if errors.As(err, &httpErr) && httpErr.IsEndpointMissing() {
+		log.Printf("[IAMFailure] kind=config upstream_status=%d endpoint_missing=true", httpErr.Status)
+		return http.StatusInternalServerError, 50015, iamConfigErrorMessage, true
+	}
+	return 0, 0, "", false
 }
 
 // respondIAMFailure 按失败类别写响应，并额外记录 kind/upstream_status 便于线上
