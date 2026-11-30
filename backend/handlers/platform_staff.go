@@ -183,13 +183,15 @@ func (h *PlatformStaffHandler) Create(c *gin.Context) {
 	})
 	if err != nil {
 		log.Printf("[PlatformStaff] CreateOrGetUser failed for %s: %v", req.Username, err)
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": err.Error()})
+		// #2729：IAM 原始错误（英文机器串/上游诊断）不得成为用户面文案——它在 PC 侧
+		// 会被 L3 兜底成「数据冲突，请刷新后重试」，遮蔽真实原因。固定中文 + 诊断只进日志。
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该用户名、手机号或邮箱已被使用，请修改后重试"})
 		return
 	}
 	if result.Conflict {
 		c.JSON(http.StatusConflict, gin.H{
 			"code":    40900,
-			"message": "用户已存在（手机号/邮箱/用户名重复），请修改后重试",
+			"message": "该用户名、手机号或邮箱已被使用，请修改后重试",
 			"data":    gin.H{"existing_users": result.ExistingUsers},
 		})
 		return
@@ -198,7 +200,7 @@ func (h *PlatformStaffHandler) Create(c *gin.Context) {
 	// 2. IAM 绑定到根组织。
 	if err := iamClient.BindUserToOrganizationWithToken("", result.UserID, rootOrgID, "STAFF", operatorID); err != nil {
 		log.Printf("[PlatformStaff] BindUserToOrganization failed for %s: %v", result.UserID, err)
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": err.Error()})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该用户名、手机号或邮箱已被使用，请修改后重试"})
 		return
 	}
 
@@ -268,7 +270,8 @@ func (h *PlatformStaffHandler) Disable(c *gin.Context) {
 	// IAM 解绑（禁用优先，保留用户记录）。
 	if err := services.NewIAMClient().UnbindUserFromOrganizationWithToken("", user.IAMSub, rootOrgID, operatorID); err != nil {
 		log.Printf("[PlatformStaff] unbind failed for %s: %v", user.IAMSub, err)
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": err.Error()})
+		// #2729：固定中文可行动文案；原始 IAM 错误只进日志（避免 ASCII 外溢 → 通用「请刷新」）。
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "禁用平台员工失败：身份服务解绑未成功，请稍后重试"})
 		return
 	}
 	// 本地缓存标记禁用（users.org_id 为 uuid NOT NULL 不可置空；IAM 解绑

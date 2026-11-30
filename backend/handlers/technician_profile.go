@@ -168,7 +168,10 @@ func (h *TechnicianProfileHandler) Create(c *gin.Context) {
 	var cnt int64
 	db.Model(&models.TechnicianProfile{}).Where("user_id = ? AND tenant_id = ?", body.UserID, profileTenant).Count(&cnt)
 	if cnt > 0 {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "technician profile already exists"})
+		// #2729：重复关联是「改成其他人即可重试」的业务冲突，文案必须是**具体中文原因**。
+		// 旧实现回英文 `technician profile already exists` → 前端 L3 落通用
+		// 「数据冲突，请刷新后重试」（错误建议刷新，遮蔽真实原因）。HTTP/code 基线不变。
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该员工已是本商户的维修师，请选择其他人"})
 		return
 	}
 	p := models.TechnicianProfile{

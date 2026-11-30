@@ -49,7 +49,9 @@
 | `409` | 返回对象 `{ code: 后端 code \|\| 40900, data, status: 409 }` | `40900` 等业务可纠正冲突由此可达 |
 | 其余非 2xx（`400` / `403` / `429` / `5xx`） | **抛出 `Error`（`name=ApiError`），并在 Error 上携带 `error.code` / `error.status` / `error.data`** | 文案仍由 `resolveErrorMessage` 解析；`code` 仅在后端给出有限数字时写入 |
 
-由此，业务可纠正冲突（`40002` / `40004` / `40005` / `40900`，白名单唯一 owner 为 `frontend-pc/src/utils/formConflict.js`）无论由 `409` 还是 `400` 送达，调用方都能在 **`catch`** 分支用 `isBusinessCorrectableConflict(err)` 判定并落到表单内持久提示（`FormConflictAlert`）。**禁止**把某个 4xx 私自改成「返回对象」形态绕过本契约——会让没有 `else` 分支的调用点变成静默成功。
+由此，业务可纠正冲突（`40002` / `40004` / `40005` / `40900` / `40911` / `40913` / `40914`，白名单唯一 owner 为 `frontend-pc/src/utils/formConflict.js`）无论由 `409` 还是 `400` 送达，调用方都能在 **`catch`** 分支用 `isBusinessCorrectableConflict(err)` 判定并落到表单内持久提示（`FormConflictAlert`）。`40910`（未细分 IAM 冲突）/ `40901` / `40902` **不**在名单内：它们需要「本人登录自助加入 / 既有账户选择」而非改一个输入即可重试，各有独立的 Modal/引导分支。**禁止**把某个 4xx 私自改成「返回对象」形态绕过本契约——会让没有 `else` 分支的调用点变成静默成功。
+
+> **409 冲突文案禁令（#2729）**：409 响应体的 `message` 必须是**含 CJK 的具体原因**（如「该员工已是本商户的维修师，请选择其他人」），**禁止**回英文机器串或拼接上游 `err.Error()`。原因：PC 侧 `resolveErrorMessage` 把 ASCII 判为「无可读原因」，落 `ERROR_CODE_MAP[40900] = 数据冲突，请刷新后重试`——既遮蔽真实原因，又给出无效建议（刷新不能解决重名/重复关联）。共享 `conflictText` 同样带「必须含 CJK」守卫，ASCII-only message 一律回落调用点中文兜底（#2504 同口径）。
 
 > **传输层网络错误（#2609）**：`request()` 的 `await fetch(...)` 自身 reject（断网、DNS 失败、跨域、代理中断）产生的是**浏览器原生 `TypeError`**（`Failed to fetch` / `NetworkError when attempting to fetch resource.` / `Load failed`），它**不经** `resolveHttpFailure`、**没有** `code`、`name !== 'ApiError'`——即上面「非 2xx 契约」的兜底也覆盖不到它。因此 PC 端用户可见文案**必须**经唯一出口 `frontend-pc/src/services/apiError.js` 的 `userFacingErrorMessage(err, fallback)`：仅 `name === 'ApiError'` 时透传已中文化的 `message`，其余（浏览器 `TypeError`、普通 `Error`、非对象抛出值）一律回落调用点中文兜底。**禁止**页面内联 `err?.message || '中文'`——断网时它把这个英文技术串直接弹给用户，与本节「ASCII 机器串不外溢」相反（存量域外写法已登记 #2612，由该 Issue 收敛）。
 
@@ -8083,7 +8085,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 40400 | 资源不存在 |
 | 40900 | 资源冲突 |
 | 40910 | IAM 创建冲突（未细分字段，#2243/#2290） |
-| 40911 | IAM 用户名冲突（登录名 namespace 内唯一） |
+| 40911 | IAM 用户名冲突（登录名 namespace 内唯一；#2729 **双语义**：亦用于跨租户禁止 direct bind，响应 `data.need_invite`，消费页必须在共享 rubric（`isBusinessCorrectableConflict`）之前用专用分支拦截，不得当作「改输入即可重试」） |
 | 40913 | IAM 手机号冲突 |
 | 40914 | IAM 邮箱冲突 |
 | 42200 | 业务逻辑错误 |

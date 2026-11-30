@@ -2687,7 +2687,7 @@ const handleSyncUsersFromIAM = async () => {
 - **成功后关闭**: 提交成功后创建对话框自动关闭并刷新列表（保留 `/staff/direct` 基线成功即关闭的行为）；自动生成密码时随即弹出一次性「初始密码仅显示一次」（`InitialPasswordModal`），不会与创建表单两层 Modal 叠加
 - **控件**: 共享对话框 `frontend-pc/src/components/CreateTechnicianModal.jsx` 是**唯一实现**，`/staff` 与 `/staff/direct` 均 import 并挂载同一组件（禁止第二套创建逻辑）
 - **端点**: 提交只调 `staffApi.createUser` → `POST /users`（`user_type=repair_technician`）；服务端在同一次调用内创建 `users` + `technician_profiles` 各一行并返回 `technician_profile_id`，管理员**不需要**再去「技师档案」页绑定 `user_id`
-- **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code 40900，如用户名、手机号或邮箱重复）在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
+- **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」），**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
 - **已知限制（#2247）**: 平台管理员（`system_admin`）可见该入口，但服务端归属规则返回 `40310`「平台管理员仅可创建商户管理员」，前端原样透出该错误（不静默、不伪造成功）；若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
 
 #### 账户管理（#2064）

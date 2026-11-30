@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2729,
+  "build": "1.0.a7b71331f",
+  "commit": "a7b71331fcf0786947c433118f3d9034cec40d28",
+  "dirty": false,
+  "plan_sha256": "4978c11ec24fb0b835b3d571139492554abcaa636204bf469bfa7099cd7940e5",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2729 (branch issue-2729, base origin/develop ee36c746b); Go handlers 测试库 Postgres 127.0.0.1:15433/tuneloop_test_2729（testfixtures 模板库）；node v20.20.2 (node --test)；重命令经 host heavy-lock (scripts/heavy-run.sh)；HEAD=a7b71331fcf0786947c433118f3d9034cec40d28",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2729.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2729/R1-rubric-redgreen.txt"
+      ],
+      "assert": "exit 0；grep RED_40911_RUBRIC=0、RED_ASCII_LEAK=1、GREEN_40911_RUBRIC=1、GREEN_40913_RUBRIC=1、GREEN_40914_RUBRIC=1、GREEN_40910_EXCLUDED=1、GREEN_40901_EXCLUDED=1、GREEN_ASCII_GUARD=1、GREEN_CJK_KEPT=1、NODE_TEST_EXIT=0、R1_OK=1",
+      "actual": "PASS：红样取自修前实现（git show a7b71331f^:frontend-pc/src/utils/formConflict.js）——isBusinessCorrectableConflict({code:40911}) 判 false、conflictText 把 ASCII 'technician profile already exists' 原样外溢（RED_ASCII_LEAK=1）；修后 node --test tests/formConflict.test.mjs 9/9 通过，40911/40913/40914 判 true、40910/40901/40902 保持排除、ASCII message 回落调用点中文兜底、CJK 具体原因逐字保留，且 409 对象态经 resolveHttpFailure 后 conflictText 逐字命中「该员工已是本商户的维修师，请选择其他人」。",
+      "expected": "PASS",
+      "negative": "40910/40901/40902 被纳入白名单、ASCII message 外溢、红样缺失 → FAIL",
+      "negative_result": "负例方向：若白名单只加 40911 而不加 40913/40914，GREEN_40913/40914_RUBRIC=0 → FAIL（用户改手机号/邮箱仍落 toast）；若 conflictText 去掉 CJK 守卫，GREEN_ASCII_GUARD=0 → FAIL；若红样取不到（FIX_REF^ 无该文件），脚本写 RED_SAMPLE_MISSING=1 并 RC=1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2729.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2729/R2-go-conflict-copy.txt"
+      ],
+      "assert": "exit 0；grep TECH_DUP_HTTP=409、TECH_DUP_CODE=40900、TECH_DUP_MSG_MATCH=1、TECH_DUP_ASCII_LEAK=0、TECH_DUP_REFRESH_ADVICE=0、TECH_DUP_ROWS_AFTER=1、PLAT_DUP_HTTP=409、PLAT_DUP_CODE=40900、PLAT_DUP_MSG_MATCH=1、PLAT_DUP_ASCII_LEAK=0、PLAT_DUP_ROWS_AFTER=0、PLAT_DISABLE_HTTP=409、PLAT_DISABLE_MSG_CJK=1、PLAT_DISABLE_ASCII_LEAK=0、GO_TEST_EXIT=0、R2_OK=1",
+      "actual": "PASS：go test ./handlers -run '^TestConflictCopy2729_' 三条生产入口夹具全绿——(1) POST /technician-profiles 同用户二次创建 → 409/40900 + 「该员工已是本商户的维修师，请选择其他人」，无 ASCII、无「请刷新后重试」，technician_profiles 行数仍为 1；(2) POST /admin/platform-staff（actor NAMESPACE_ADMIN，fake IAM 对 POST /api/v1/users 回 409 {\"error\":\"username already exists\"}）→ 409/40900 + 「该用户名、手机号或邮箱已被使用，请修改后重试」，无 ASCII，users 行数不增；(3) DELETE /admin/platform-staff/:id（fake IAM 解绑回 409）→ 409/40900 + 「禁用平台员工失败：身份服务解绑未成功，请稍后重试」，本地 users.status 仍为 active。",
+      "expected": "PASS",
+      "negative": "响应含 already exists/ASCII 尾串/「请刷新后重试」、二次创建多插行、冲突建出 users 行、状态码被改 → FAIL",
+      "negative_result": "负例方向：保留旧英文 message 'technician profile already exists' → TECH_DUP_MSG_MATCH=0 且 TECH_DUP_ASCII_LEAK=1；platform_staff.go 保留 err.Error() → PLAT_DUP_MSG_MATCH=0 / PLAT_DUP_ASCII_LEAK=1；把 409 改成 500 或改 code（D3 禁止）→ *_HTTP/*_CODE 断言红；重复关联分支在计数前落库 → TECH_DUP_ROWS_AFTER=2。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2729.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2729/R3-wiring-static.txt"
+      ],
+      "assert": "exit 0；grep STAFF_RUBRIC_BEFORE_TOAST=1、PLATFORM_STAFF_PERSIST=1、TECH_PERSIST_RUBRIC=1、SHARED_ALERT_REUSE=3、PAGE_LOCAL_CODE_LIST=0、CONFLICT_REFRESH_ADVICE=0、R3_OK=1",
+      "actual": "PASS：三页（人员管理 /staff、平台员工管理、维修师档案）的每个 rubric 分支（`if (isBusinessCorrectableConflict(...))`）首个动作都是持久提示 setter（set*Conflict），无 message.error 退回 toast（STAFF/PLATFORM/TECH persist=1、toast=0）；<FormConflictAlert 复用 3 处；三页无页面自写冲突码数组（PAGE_LOCAL_CODE_LIST=0）；三页冲突文案不含「请刷新后重试」（CONFLICT_REFRESH_ADVICE=0）。",
+      "expected": "PASS",
+      "negative": "页面自写码数组、rubric 分支退回 toast、冲突文案含「请刷新后重试」 → FAIL",
+      "negative_result": "负例方向：若某页把 rubric 分支改回 message.error(...)（首动作是 toast），该页 persist/toast 计数翻转 → *_PERSIST=0；若某页复制一份 [40900, 40911] 数组，PAGE_LOCAL_CODE_LIST>0；若某页 fallback 写「数据冲突，请刷新后重试」，CONFLICT_REFRESH_ADVICE>0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2729.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2729/R4-docs.txt"
+      ],
+      "assert": "exit 0；grep API_DOC_WHITELIST_2729=1、API_DOC_40911_DUAL=1、API_DOC_ASCII_POLICY=1、UI_DOC_CODES_2729=1、R4_OK=1",
+      "actual": "PASS：api.md §1.3 白名单句已列 7 码（40002/40004/40005/40900/40911/40913/40914）并写明 40910/40901/40902 排除理由；码表 40911 行写明双语义（跨租户 direct bind + data.need_invite + 消费页须在 rubric 前拦截）；新增「409 冲突文案禁令」段（message 必须含 CJK、禁止英文机器串/err.Error()、禁止建议刷新）；ui.md 冲突提示行已含 40911/40913/40914 且明令禁「刷新后重试」。",
+      "expected": "PASS",
+      "negative": "白名单句缺新码、40911 双语义未写、ui.md 未同步 → FAIL",
+      "negative_result": "负例方向：回退 api.md 白名单句（少任一码）→ API_DOC_WHITELIST_2729=0；删掉 40911 行的 need_invite 说明 → API_DOC_40911_DUAL=0；删掉 ASCII 禁令段 → API_DOC_ASCII_POLICY=0；ui.md 冲突行未含三码或未写「刷新后重试」禁令 → UI_DOC_CODES_2729=0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2729.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2729/R5-regression-build.txt"
+      ],
+      "assert": "exit 0；grep ESLINT_ERRORS=0、BUILD_EXIT=0、GOFMT_DIFF=0、GO_BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、CHAIN_2581_EXIT=0、TECH_2247_EXIT=0、CREATE_2679_EXIT=0、IAM_CONFLICT_2290_EXIT=0、R5_OK=1",
+      "actual": "PASS：既有四套用例零翻转——siteConflict2581（传输层→rubric→文案三段链路）、technician_2247（档案归属/平台管理员拒绝/不可用账号）、create_technician_2679（一次提交建 users+profiles、用户名冲突无半态）、staff_create_iam_conflict_2243（IAM 409 → 40913/40900 中文原因）全部退出 0；frontend-pc `npm run build`、`npx eslint`（4 个改动源文件 errorCount=0）、backend `go build ./...`、gofmt（3 个 Go 文件）与全包编译冒烟（-run '^$'）均 0。翻转面与本单语义变更表一致（仅 formConflict.test.mjs 1 处 ASCII 断言 + 1 处 token 改名）。",
+      "expected": "PASS",
+      "negative": "任一既有套件失败、build/gofmt/编译冒烟非 0 → FAIL",
+      "negative_result": "负例方向：若 conflictText 的 CJK 守卫误伤 409+中文透传路径，siteConflict2581 会红（CHAIN_TEXT_MATCH）；若改码集合影响 2243 的 40913 断言，IAM_CONFLICT_2290_EXIT≠0；若 formConflict.js 引入未使用/未定义符号，ESLINT_ERRORS>0 或 BUILD_EXIT≠0。",
+      "pass": true
+    }
+  ]
+}
