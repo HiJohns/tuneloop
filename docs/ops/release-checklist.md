@@ -4,6 +4,18 @@
 
 ---
 
+## 0.0 IAM 产物能力探针（#2708，发布后立即执行）
+
+```bash
+# 预生产 IAM bundle 必须包含「授权码组织绑定」能力（select-org 回灌）
+bundle=$(curl -s https://preiam.cadenzayueqi.com/ | grep -oE 'assets/[^"]+\.js' | head -1)
+curl -s "https://preiam.cadenzayueqi.com/$bundle" | grep -c original_code   # 期望 >= 1；0 = 缺回灌能力
+journalctl -u beaconiam-pre --since "10 min ago" --no-pager | grep -c 'SELECT_ORG'   # 多组织登录后应 >= 1
+```
+
+`original_code` 计数为 0 说明部署的 IAM 缺授权码组织绑定（历史上由 `origin/main` 重建导致），
+多组织账号会在 PC 稳定收到 `50202`。处置：确认 `origin/main` 含该能力后重新构建部署。
+
 ## 0. 预生产就绪（发布前 ≤24h 内完成）
 
 - [ ] 预生产已部署最新代码（tuneloop-pre / beaconiam-pre / weapp 体验版）
@@ -30,6 +42,9 @@ make release
 # 注意：make release 不含 weapp（见上方单独构建/上传）；后端 VERSION 用 VERSION 文件，前端版本自动取 git 短码。
 
 # beaconiam（build + ui + 自动 scp 到 cadenza:/opt/flow）
+# #2708 前置校验：主线不得分叉（分叉时由 origin/main 构建会静默丢能力，如 select-org 回灌）
+git -C ../beaconiam fetch origin
+test -z "$(git -C ../beaconiam log --oneline origin/main..main)" || { echo "STOP: beaconiam 主线分叉，先归一再发布"; exit 1; }
 cd ../beaconiam && make release
 ```
 

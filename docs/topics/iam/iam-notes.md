@@ -187,13 +187,24 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 
 - **授权码携带组织上下文**：`authorization_codes.org_id`（beaconiam 迁移 `20261123_authorization_code_org`）。
   - 单组织登录（或 namespace 过滤后只剩一个组织）签发 code 时直接绑定该组织；
-  - 多组织登录签发的 code `org_id IS NULL`，用户在 IAM 组织选择页选定后由 `POST /api/v1/auth/select-org`（body `{org_id, code}`）把组织写回该 code，并在响应中回传同一 `code`；
+  - 多组织登录签发的 code `org_id IS NULL`，用户在 IAM 组织选择页选定后由 `POST /api/v1/auth/select-org`（body `{org_id, client_id, redirect_uri, state, original_code}`）把组织写回该 code，并在响应中**返回新的 `code`**（`original_code` 即登录时拿到的旧 code）；
   - 授权端必须用 **select-org 返回的 code** 交换 token（用登录时的旧 code 会换回未绑定上下文的 token）。
 - **legacy code 显式失败**：多组织账号的未绑定组织 code 交换返回 `400 org_not_selected`，不再静默签发空组织（`oid/tid` 为空、`fn_roles` 为空、零权限）USER token；已使用的 code 不得被 select-org 复用（`400 authorization code already used`）。
 - **tuneloop PC 回调拒绝**（Decision Lock D3）：PC 分支（`client_type` 缺失）遇到空上下文 claims → `502` + `50202` + 「登录上下文缺失（未选择组织），请重新登录」，不写 cookie/localStorage；H5/小程序分支（`client_type ∈ {wx,wechat,mobile}`）不受影响（D4）。
 - **PC 前端**：`/callback` 失败分支不落任何 token 并展示后端 message（2s 后重新发起 OAuth，可重选组织）；`40104` → `clearTokens()` + `logout_reason=org_context_missing` → 登出页提示「登录上下文缺失，请重新登录并选择组织」。
 - **部署顺序**（Ops Follow-up）：beaconiam 先发布（授权码绑定组织），tuneloop 后发布；否则 PC 会稳定收到可诊断的 `50202`（不可登录但不再静默弹回）。
 - 相关：#2457（组织名权威源）、#2455（同商户网点名唯一 + 组织名/网点名可辨识）、#2456（PC idle）。
+
+### 2026-11-30 多组织登录回归（beaconiam 主线分叉 → 预生产丢 select-org 回灌）
+
+- **现象**：预生产多组织账号（≥2 条可登录组织关系）在 PC **选完组织仍登不进**，页面只显示 `Authentication Error / 认证失败`；后端 `[Auth] PC callback rejected empty org context`。
+- **根因**：beaconiam 本地 `main` 与 `origin/main` **分叉**（`git -C ../beaconiam rev-list --left-right --count origin/main...main` = `7 5`）。#514（select-org 回灌组织绑定 code）只在本地 main；11-30 预生产 IAM 由 `origin/main` 重建 → 回灌能力消失 → 多组织 code 换出空上下文 → tuneloop 50202。反向也一样：11-27 验证过的旧包早于 #508 合入，回退会丢「转让所有权」。
+- **判定命令**（发布前后都可跑）：
+  - `git -C ../beaconiam merge-base --is-ancestor <sha> origin/main`（#514 `f5a6488`、诊断日志 `7bb6e31`、#515 `6bda540`、#516 `8ca2c0b`、#508 `4a0cb5c`、#511 `8fa5eb9`）；
+  - 产物探针：`curl -s https://<iam>/ | grep -oE 'assets/[^"]+\.js'` 取 bundle 后 `grep -c original_code`，**0 = 缺回灌能力**；
+  - 日志：`journalctl -u beaconiam --since "10 min ago" | grep -c 'SELECT_ORG'`。
+- **解除条件**：`origin/main` 同时含两侧能力（本单以 PR 合入 `fix/2708-reconcile-origin-main`），且预生产由该 `origin/main` 重新构建部署（Ops-Followup 回评 `original_code` ≥ 1）。
+- **防复发**：发布检查表新增「beaconiam 主线无分叉」前置校验与「产物含 `original_code`」探针（`docs/ops/release-checklist.md`）。
 
 ## 账户生命周期：绑定 → 废止 → 顾客回退（#2567）
 

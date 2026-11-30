@@ -1,0 +1,13 @@
+# build=1.0.db4e4ec97 # commit=db4e4ec976cb52d2c66b05ae9445314cef50ac68 # dirty=false
+GENERATED_AT_HEAD=c96250969b45c041780f521c9f3ec0e30b96d691
+# api.md：select-org 5 字段 / 50202 前端处置 / IAM 构建来源要求
+API_SELECT_ORG_BODY=1
+API_50202_HANDLING=1
+API_IAM_BUILD_REQ=1
+# iam-notes.md：请求体校正 + 2026-11-30 回归留痕
+IAM_NOTES_BODY_FIX=1
+IAM_NOTES_REGRESSION=1
+# release-checklist.md：发布前分叉校验 + 发布后 original_code 探针
+RELEASE_CHECK_GUARD=1
+R4_OK
+# RESULT=PASS

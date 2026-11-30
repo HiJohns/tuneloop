@@ -15,6 +15,7 @@ import {
 import { ProtectedRoute, AuthGuard, getToken, storeToken } from './components/ProtectedRoute'
 import { api, initPermissionMapping, reportPCActivity } from './services/api'
 import { userFacingErrorMessage } from './services/apiError'
+import { describeCallbackFailure } from './services/authCallbackFailure'
 import { startActivityTracking } from './utils/pcSession'
 import { businessRoleLabel, readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
 import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys } from './config/menuPermissions'
@@ -850,6 +851,7 @@ function onMenuClick(e) {
 function OAuthCallback() {
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState(null)
+  const [errorHint, setErrorHint] = useState('') // #2708：50202 的可执行提示
   const navigate = useNavigate()
   const exchangedRef = useRef(false)
   
@@ -921,8 +923,15 @@ function OAuthCallback() {
         }
 
         if (!response.ok) {
-          const errorText = await response.text()
-          throw new Error(`Token exchange failed: ${response.status} - ${errorText}`)
+          // #2708：解析 JSON 失败体（50202 的 message/hint 必须到达用户眼前），
+          // 先于任何 storeToken/localStorage 写入；损坏体降级为中文兜底。
+          const payload = await response.json().catch(() => null)
+          const failure = describeCallbackFailure(response.status, payload)
+          console.error('%c[CALLBACK DEBUG] exchange rejected', 'color: red;', { status: response.status, code: failure.code })
+          setLoading(false)
+          setErrorMsg(failure.message)
+          setErrorHint(failure.hint)
+          return
         }
 
         const responseData = await response.json()
@@ -995,6 +1004,9 @@ function OAuthCallback() {
       }}>
         <h2 style={{ color: 'red' }}>Authentication Error</h2>
         <p style={{ maxWidth: '600px', wordBreak: 'break-all', textAlign: 'center' }}>{errorMsg}</p>
+        {errorHint ? (
+          <p style={{ color: '#333', maxWidth: '600px', textAlign: 'center' }}>{errorHint}</p>
+        ) : null}
         <p style={{ color: '#666' }}>Check browser console (F12) for debug details</p>
         <button onClick={() => window.location.href = getOAuthUrl()} style={{ padding: '10px 24px', cursor: 'pointer' }}>
           Retry Login
