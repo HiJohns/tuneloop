@@ -1,0 +1,14 @@
+# build=1.0.f5d0098ae # commit=f5d0098ae0c2d9207c33048f2ab2e20fa3c2d0c4 # dirty=false
+# tree=f5d0098ae0c2d9207c33048f2ab2e20fa3c2d0c4
+NODE_VERSION=v22.23.5
+LINT_CMD=cd frontend-pc && npx eslint src/pages/merchant/MerchantProfile.jsx src/pages/MerchantManagement.jsx tests/catchGuardWiring-2700.test.mjs
+
+/tmp/opencode/tuneloop/wt-2700/frontend-pc/src/pages/MerchantManagement.jsx
+  45:5  warning  'fetchMerchants' was used before it was defined                                                                    no-use-before-define
+  46:6  warning  React Hook useEffect has a missing dependency: 'fetchMerchants'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 2 problems (0 errors, 2 warnings)
+
+LINT_EXIT=0
+LINT_ERRORS=0
+# RESULT=PASS

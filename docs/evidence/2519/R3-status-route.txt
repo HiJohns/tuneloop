@@ -1,0 +1,6 @@
+# build=1.0.bbcdcfb55 # commit=bbcdcfb55165aa5f2729dd312ffaea2d4d10b166 # dirty=false
+# generated_at=2026-11-27T18:51:07Z HEAD=bbcdcfb55165aa5f2729dd312ffaea2d4d10b166
+MIDDLEWARE_HAS_DEBUG=0
+R3 STATUS=20000 HTTP=200
+GO_TEST_EXIT=0
+ROUTE=454:		authRequired.PUT("/instruments/:id/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), handlers.UpdateInstrumentStatus)

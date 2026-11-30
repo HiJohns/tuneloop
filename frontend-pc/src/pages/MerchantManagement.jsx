@@ -207,7 +207,7 @@ const MerchantManagement = () => {
         // #2489：商户重名等 409 业务冲突改为表单内持久提示（语义以 #2459 为准）。
         setFormConflict(conflictText(error, '操作失败，请调整后重试'))
       } else {
-        message.error(error?.message || '操作失败')
+        message.error(userFacingErrorMessage(error, '操作失败'))
       }
     } finally {
       setSaving(false);

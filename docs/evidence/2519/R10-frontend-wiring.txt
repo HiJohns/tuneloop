@@ -1,0 +1,6 @@
+# build=1.0.bbcdcfb55 # commit=bbcdcfb55165aa5f2729dd312ffaea2d4d10b166 # dirty=false
+# generated_at=2026-11-27T18:50:31Z HEAD=bbcdcfb55165aa5f2729dd312ffaea2d4d10b166
+LEGACY_SELECTORS=0
+BATCH_STATUS_CALL=1
+FIELDS_CONST=3
+BATCH_PRICE_FIELDS_USES=4

@@ -629,6 +629,27 @@ func renameMerchantOrgName(c *gin.Context, db *gorm.DB, merchant *models.Merchan
 	return nil
 }
 
+// respondMerchantLocalWriteFailure 收敛商户本地写入失败的唯一出口
+// （#2459 R2 审计：平台通道与 self 通道必须同一状态码与固定文案；#2592：诊断只进日志）。
+//
+// nameRenamed=true 表示 IAM 组织名已按权威源改名成功、仅本地镜像未落库 ——
+// 必须显式告知可重试（同名重试走幂等分支补写本地，D14）。
+func respondMerchantLocalWriteFailure(c *gin.Context, merchantID string, nameRenamed bool, err error) {
+	if nameRenamed {
+		log.Printf("[MerchantRename] local mirror update failed merchant=%s after IAM rename: %v", merchantID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50000,
+			"message": "IAM 已改名，本地同步失败，请重试",
+		})
+		return
+	}
+	log.Printf("[MerchantRename] local merchant update failed merchant=%s: %v", merchantID, err)
+	c.JSON(http.StatusInternalServerError, gin.H{
+		"code":    50000,
+		"message": "更新商户信息失败，请稍后重试",
+	})
+}
+
 // GetSelfMerchant GET /api/merchant/self —— 商户管理员读取自己所属商户（#2459 R22 页面数据源）。
 func (h *MerchantHandler) GetSelfMerchant(c *gin.Context) {
 	ctx := c.Request.Context()
@@ -712,8 +733,7 @@ func (h *MerchantHandler) UpdateSelfMerchant(c *gin.Context) {
 		return
 	}
 	if err := db.Model(&models.Merchant{}).Where("id = ?", merchant.ID).Update("name", newName).Error; err != nil {
-		log.Printf("[UpdateSelfMerchant] local mirror update failed merchant=%s: %v", merchant.ID, err)
-		c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "IAM 已改名，本地同步失败，请重试"})
+		respondMerchantLocalWriteFailure(c, merchant.ID, true, err)
 		return
 	}
 	merchant.Name = newName
@@ -826,10 +846,9 @@ func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 			Where("id = ? AND tenant_id = ?", merchant.ID, merchant.TenantID).
 			Updates(updates)
 		if upd.Error != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"code":    50000,
-				"message": "Failed to update merchant: " + upd.Error.Error(),
-			})
+			// #2459 R2 审计：两条通道同一个本地写失败出口（500/50000 + 固定中文文案），
+			// DB 原始错误只进日志（#2592）。
+			respondMerchantLocalWriteFailure(c, merchant.ID, nameChanged, upd.Error)
 			return
 		}
 	}
