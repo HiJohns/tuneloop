@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # verify-2743.sh — Evidence Contract 执行器（#2743）。
 #
-# 用法：bash scripts/verify-2743.sh <r1|r2|r3|r4|r5|r6>
+# 用法：bash scripts/verify-2743.sh <r1|r2|r3|r4|r5|r6|r7>
 #
 #   r1 → docs/evidence/2743/R1-iam-delete-client.txt  （删除组织路径契约 + 可判别错误）
 #   r2 → docs/evidence/2743/R2-site-delete.txt        （删除网点生产入口：IAM 先行 / 失败显式化 / 锚点守卫）
@@ -9,6 +9,7 @@
 #   r4 → docs/evidence/2743/R4-orphan-report.txt      （只读孤儿组织清单纯函数 + CLI 接线）
 #   r5 → docs/evidence/2743/R5-build-docs.txt         （build / gofmt / 编译冒烟 / api.md 契约）
 #   r6 → docs/evidence/2743/R6-backfill-compensation.txt （#2552 回填补偿夹具随删除路径契约翻转）
+#   r7 → docs/evidence/2743/R7-create-orphan-compensation.txt （#2552 建站补偿夹具随删除路径契约翻转）
 #
 # 每份产物首行为 provenance：
 #   # build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=false
@@ -309,6 +310,36 @@ row_r6() {
   return 0
 }
 
+# R7（Rev 3）：#2552 建站补偿夹具随删除路径契约翻转。
+# 与 R6 同构：fake IAM 必须建模上游真实存在的 `DELETE /api/v1/organizations/{id}`
+# 并在该分支计数；补偿语义（建 1 删 1、对外 500、本地无残留）逐字不变。
+row_r7() {
+  local artifact="$EDIR/R7-create-orphan-compensation.txt"
+  local log="$ROOT/tmp/evidence-$ISSUE/r7.log"
+  header "$artifact"
+  ( cd backend && run_heavy go test ./handlers -run '^TestTransitSiteCreate2552_OrphanCompensated$' -count=1 -v ) > "$log" 2>&1
+  local rc=$?
+  cat "$log" >> "$artifact"
+  extract_tokens "$log" >> "$artifact"
+  printf 'GO_TEST_EXIT=%d\n' "$rc" >> "$artifact"
+
+  local fixture_gofmt
+  fixture_gofmt="$(gofmt -l backend/handlers/transit_site_admin_2552_test.go 2>&1 | sed '/^$/d' | wc -l)"
+  printf 'FIXTURE_GOFMT_OUTPUT:\n' >> "$artifact"
+  gofmt -l backend/handlers/transit_site_admin_2552_test.go >> "$artifact" 2>&1 || true
+  printf 'FIXTURE_GOFMT=%s\n' "${fixture_gofmt:-0}" >> "$artifact"
+
+  [ "$rc" = "0" ] || return 1
+  [ "${fixture_gofmt:-0}" = "0" ] || return 1
+  token_is "$artifact" GO_TEST_EXIT 0 || return 1
+  token_is "$artifact" ORPHAN_ORG_COMPENSATED 1 || return 1
+  token_is "$artifact" SITE_ROWS_ON_FAILURE 0 || return 1
+  token_is "$artifact" CREATE_STATUS 500 || return 1
+  token_is "$artifact" FIXTURE_GOFMT 0 || return 1
+  printf 'R7_OK=1\n' >> "$artifact"
+  return 0
+}
+
 ROW="${1:-}"
 case "$ROW" in
   r1) row_r1 ;;
@@ -317,8 +348,9 @@ case "$ROW" in
   r4) row_r4 ;;
   r5) row_r5 ;;
   r6) row_r6 ;;
+  r7) row_r7 ;;
   *)
-    echo "usage: $0 <r1|r2|r3|r4|r5|r6>" >&2
+    echo "usage: $0 <r1|r2|r3|r4|r5|r6|r7>" >&2
     exit 2 ;;
 esac
 
