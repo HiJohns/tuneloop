@@ -1,0 +1,21 @@
+# build=1.0.758edf0 # commit=758edf060cea7eadb0377733777a83bab2863c2a # dirty=false
+SCANNED_FILES=142
+# 口径：HELPER_DEFS = 定义行；HELPER_USES = 调用点（不含定义行）；
+#       ALLOWED_HELPER_CALLS = helper 自身唯一合法调用（ALLOWED_HELPER=1，不计分）；
+#       DIRECT_USER_TOKEN_DELETES = helper 之外的直接调用（计分，空时 (none)）。
+HELPER_DEFS (definition lines, expected 1):
+backend/handlers/iam_org_delete.go:39:func deleteIAMOrganization(c *gin.Context, iamClient *services.IAMClient, orgID string, allowServiceFallback bool) error {
+HELPER_USES (excludes definition line, expected 2):
+backend/handlers/site.go:226:	if err := deleteIAMOrganization(c, iamClient, orgID, true); err != nil {
+backend/handlers/site.go:922:		if iamErr := deleteIAMOrganization(c, iamClient, site.OrgID, allowServiceFallback); iamErr != nil {
+ALLOWED_HELPER_CALLS (ALLOWED_HELPER=1; not scored):
+backend/handlers/iam_org_delete.go:53:	err := iamClient.DeleteOrganizationWithToken(userToken, orgID)  [ALLOWED_HELPER=1]
+DIRECT_USER_TOKEN_DELETES (excludes backend/handlers/iam_org_delete.go):
+(none)
+NAMESPACED_DELETE_PATH=0
+ORG_DELETE_HELPER_DEFS=1
+SITE_DELETE_HELPER_USES=2
+HELPER_USES_INCLUDES_DEF=0
+ALLOWED_HELPER_DELETES=1
+USER_TOKEN_DIRECT_DELETES=0
+R3_OK=1

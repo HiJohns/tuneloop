@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "issue": 2749,
+  "build": "1.0.758edf0",
+  "commit": "758edf060cea7eadb0377733777a83bab2863c2a",
+  "dirty": false,
+  "plan_sha256": "636815c8981c0ec7b935d7c42cd2582d08935c7c67c0738d6a56b0949478d0d5",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2749 (branch issue-2749, base origin/develop 9b75acb77)；后端静态结构扫描 + `go test ./services`（fake IAM httptest + scratch PG schema，本地测试库 TUNELOOP_TEST_DB=tuneloop_test_local@127.0.0.1:15433）+ `go build ./...` + 编译冒烟 `go test ./... -run '^$'`；重命令均经 scripts/heavy-run.sh 取 host 锁；GOCACHE/TMPDIR 落在 $HOME/.cache/ocbuild-2749",
+  "gate": {
+    "plan_sha256": "636815c8981c0ec7b935d7c42cd2582d08935c7c67c0738d6a56b0949478d0d5"
+  },
+  "rows": [
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2743.sh --issue 2749 r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2749/R3-wiring.txt"
+      ],
+      "assert": "exit 0 且含 NAMESPACED_DELETE_PATH=0、ORG_DELETE_HELPER_DEFS=1、SITE_DELETE_HELPER_USES=2、HELPER_USES_INCLUDES_DEF=0、ALLOWED_HELPER_DELETES=1、USER_TOKEN_DIRECT_DELETES=0、R3_OK=1；段标签 HELPER_DEFS/HELPER_USES (excludes definition line)/ALLOWED_HELPER_CALLS/DIRECT_USER_TOKEN_DELETES (excludes backend/handlers/iam_org_delete.go) 齐全且计分段空时打印 (none)",
+      "actual": "PASS：产物 8 条 token 行（含 SCANNED_FILES=142）；HELPER_DEFS 恰 1 行（iam_org_delete.go:39）、HELPER_USES 恰 2 行（site.go:226 / :922，无 func 定义行）、ALLOWED_HELPER_CALLS 恰 1 行且带 [ALLOWED_HELPER=1]（iam_org_delete.go:53）、DIRECT_USER_TOKEN_DELETES 段打印 (none) 且计分 0",
+      "expected": "PASS（7 项 token 全为期望值 + 四段齐全）",
+      "negative": "helper 自身调用仍混在计分段（USER_TOKEN_DIRECT_DELETES 非 0）、缺 ALLOWED_HELPER_CALLS 段（ALLOWED_HELPER_DELETES 不成立）、HELPER_USES 段仍含定义行（HELPER_USES_INCLUDES_DEF 不成立）→ FAIL",
+      "negative_result": "已实证第一条负例：把 other_handlers 过滤去掉（helper 自身调用计入计分段）后重跑 → USER_TOKEN_DIRECT_DELETES=1、r3: FAIL；恢复后 → 0、PASS",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2743.sh --issue 2749 r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2749/R4-orphan-report.txt"
+      ],
+      "assert": "exit 0 且含 GO_TEST_EXIT=0、CLI_FLAG_WIRED=1、E2E_NORMAL_EXIT=0、E2E_NORMAL_ROWS=2、E2E_NORMAL_ORDER=1、E2E_NORMAL_EXCLUDED=1、E2E_PAGE_REQUESTS=2、E2E_PAGE_TOTAL=1001、E2E_PAGE_EXIT=0、E2E_EMPTY_EXIT=0、E2E_EMPTY_COUNT_LINES=1、E2E_ERR_EXIT=1、E2E_ERR_5XX_EXPLICIT=1、E2E_ERR_TRANSPORT_EXPLICIT=1、E2E_ERR_NO_SILENT_SUCCESS=1、E2E_CASES=5、E2E_FAIL=0、R4_OK=1",
+      "actual": "PASS：go test ./services -run \"^(TestComputeOrphanOrgs_2743|TestComputeOrphanOrgsEmpty_2743|TestOrphanOrgCLIFlagWired_2743|TestOrphanOrgCLI2749_.*)$\" 全绿；5 条 CLI 用例经生产入口 services.RunIAMOrphanOrgCLI 断言 stdout 逐字与退出码：正常 2 行按 (name,id) 升序 + ORPHAN_ORG: 2；分页请求页序列 [1,2]、末行 ORPHAN_ORG: 1001；空结果为单行 ORPHAN_ORG: 0；500 与传输中断均 exit 1 且无 ORPHAN_ORG 行",
+      "expected": "PASS（18 项 token 全为期望值）",
+      "negative": "上游 500 静默成功（E2E_ERR_EXIT 与 E2E_ERR_NO_SILENT_SUCCESS 不成立）、分页只取首页（E2E_PAGE_REQUESTS 非 2、E2E_PAGE_TOTAL 非 1001）、inactive/primary 被列入（E2E_NORMAL_ROWS 非 2）、CLI 未接线（CLI_FLAG_WIRED 不成立）→ FAIL",
+      "negative_result": "已实证第一条负例：把 RunIAMOrphanOrgCLI 的失败分支改为 return 0（静默成功）后重跑 → E2E_ERR_EXIT=0、E2E_ERR_5XX_EXPLICIT=0、TestOrphanOrgCLI2749_UpstreamFailure/TransportFailure FAIL；恢复后 → 两项均 1、PASS",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2743.sh --issue 2749 r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2749/R5-build-docs.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0、R5_OK=1",
+      "actual": "PASS：go build ./... 成功；10 个文件的 gofmt 清单无差异（GOFMT_OUTPUT 为空）；编译冒烟 go test ./... -run ^$ exit 0；r5 同时复跑的 #2743 api.md 三项 token 仍为 1（历史契约，非本单交付）",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "编译失败（BUILD_EXIT 非 0）、gofmt -l 非空（GOFMT_DIFF>0）、编译冒烟非 0 → FAIL",
+      "negative_result": "未触发：BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0；若新增测试文件未 gofmt 或 main.go 接线写错类型（int 与 error 混用），编译/冒烟会直接非 0",
+      "pass": true
+    }
+  ]
+}
