@@ -1042,7 +1042,10 @@ func (c *IAMClient) ListPendingUsersWithToken(token string) ([]User, error) {
 			return nil, fmt.Errorf("ListPendingUsersWithToken request failed (page %d): %w", page, err)
 		}
 		if statusCode != http.StatusOK {
-			return nil, fmt.Errorf("ListPendingUsersWithToken returned status %d (page %d): %s", statusCode, page, string(respBody))
+			// #2733：必须带类型上抛，否则 ClassifyIAMFailure 只能按 transient(0)
+			// 分类，上游 401/403/其它 4xx 会被宣传成「请稍后重试」。
+			return nil, fmt.Errorf("ListPendingUsersWithToken returned status %d (page %d): %w", statusCode, page,
+				&IAMClientHTTPError{Op: "ListPendingUsersWithToken", Status: statusCode, Body: string(respBody)})
 		}
 
 		var result struct {
@@ -1129,7 +1132,10 @@ func (c *IAMClient) ListOrphanCandidatesWithToken(token string, minAgeMinute int
 			return c.fallbackOrphanCandidatesWithToken(token)
 		}
 		if statusCode != http.StatusOK {
-			return nil, fmt.Errorf("ListOrphanCandidatesWithToken returned status %d (page %d): %s", statusCode, page, string(respBody))
+			// #2733：同上——非 200 必须带类型上抛（handler 的持久配置分支与
+			// 50015 出口依赖 errors.As 拿到 *IAMClientHTTPError）。
+			return nil, fmt.Errorf("ListOrphanCandidatesWithToken returned status %d (page %d): %w", statusCode, page,
+				&IAMClientHTTPError{Op: "ListOrphanCandidatesWithToken", Status: statusCode, Body: string(respBody)})
 		}
 
 		// Users is a pointer so a missing "users" field (protocol error) can be

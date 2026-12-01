@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"log"
 	"net/http"
+	"strings"
 	"testing"
 
 	"tuneloop-backend/handlers/testfixtures"
@@ -122,4 +123,87 @@ func TestIAMOrphan2733PurgeNoLeak(t *testing.T) {
 	assert.Contains(t, logBuf.String(), orphanLeakSentinel2733, "上游细节必须保留在日志里")
 
 	t.Logf("PURGE_NO_UPSTREAM_LEAK=1")
+}
+
+// TestIAMOrphan2733UserAction400Config：非抢占形态的上游 400（`invalid parameters`，
+// 服务端代发请求的契约缺陷）必须走持久配置三元组 500/50015，而不是 502/50200
+// 「请稍后重试」——面板每次重试都必然失败（D5 / #2598）。
+func TestIAMOrphan2733UserAction400Config(t *testing.T) {
+	router := newOrphanRouter2733(t)
+
+	var logBuf bytes.Buffer
+	oldWriter := log.Writer()
+	log.SetOutput(&logBuf)
+	t.Cleanup(func() { log.SetOutput(oldWriter) })
+
+	startOrphanMock2733(t, http.StatusBadRequest,
+		`{"error":"invalid parameters","detail":"`+orphanLeakSentinel2733+`"}`, nil)
+
+	code, resp := doList2470(t, router)
+	require.Equal(t, http.StatusInternalServerError, code, "400 契约不符是持久配置，不得宣传成可重试；resp=%v", resp)
+	assert.EqualValues(t, 50015, resp["code"])
+	msg, _ := resp["message"].(string)
+	assert.Equal(t, iamConfigErrorMessage, msg, "50015 必须使用统一固定中文")
+	assert.NotContains(t, msg, orphanLeakSentinel2733, "响应 message 不得回显上游 body")
+	assert.Contains(t, logBuf.String(), orphanLeakSentinel2733, "上游细节必须保留在日志里")
+
+	t.Logf("LIST_400_CONFIG_HTTP=500")
+	t.Logf("LIST_400_CONFIG_CODE=50015")
+}
+
+// TestIAMOrphan2733ForbiddenConfig：上游 403（命名空间/权限模板缺失）是持久配置失败，
+// 必须 500/50015；伪装成 502「请稍后重试」会让系统管理员无限重试。
+func TestIAMOrphan2733ForbiddenConfig(t *testing.T) {
+	router := newOrphanRouter2733(t)
+
+	var logBuf bytes.Buffer
+	oldWriter := log.Writer()
+	log.SetOutput(&logBuf)
+	t.Cleanup(func() { log.SetOutput(oldWriter) })
+
+	startOrphanMock2733(t, http.StatusForbidden,
+		`{"error":"permission denied","detail":"`+orphanLeakSentinel2733+`"}`, nil)
+
+	code, resp := doList2470(t, router)
+	require.Equal(t, http.StatusInternalServerError, code, "403 是持久配置失败；resp=%v", resp)
+	assert.EqualValues(t, 50015, resp["code"])
+	msg, _ := resp["message"].(string)
+	assert.Equal(t, iamConfigErrorMessage, msg)
+	assert.NotContains(t, msg, orphanLeakSentinel2733, "响应 message 不得回显上游 body")
+
+	t.Logf("LIST_403_CONFIG_HTTP=500")
+	t.Logf("LIST_403_CONFIG_CODE=50015")
+	t.Logf("LIST_403_CONFIG_LOGGED=%d", sentinelInLog(logBuf.String()))
+}
+
+// TestIAMOrphan2733PurgeForbiddenConfig：Purge 复核与 List 同病同修——上游 403 时
+// 也必须 500/50015 固定中文，不得回显上游原文。
+func TestIAMOrphan2733PurgeForbiddenConfig(t *testing.T) {
+	router := newOrphanRouter2733(t)
+
+	var logBuf bytes.Buffer
+	oldWriter := log.Writer()
+	log.SetOutput(&logBuf)
+	t.Cleanup(func() { log.SetOutput(oldWriter) })
+
+	startOrphanMock2733(t, http.StatusForbidden,
+		`{"error":"permission denied","detail":"`+orphanLeakSentinel2733+`"}`, nil)
+
+	code, resp := doPurge2470(t, router, []string{uuid.New().String()})
+	require.Equal(t, http.StatusInternalServerError, code, "Purge 复核的持久配置失败同样是 500；resp=%v", resp)
+	assert.EqualValues(t, 50015, resp["code"])
+	msg, _ := resp["message"].(string)
+	assert.Equal(t, iamConfigErrorMessage, msg)
+	assert.NotContains(t, msg, orphanLeakSentinel2733, "Purge 响应 message 不得回显上游 body")
+
+	t.Logf("PURGE_403_CONFIG_HTTP=500")
+	t.Logf("PURGE_403_CONFIG_CODE=50015")
+}
+
+// sentinelInLog 把「日志是否保留上游原文」折成机器可判定 token（0/1）。
+func sentinelInLog(logs string) int {
+	if strings.Contains(logs, orphanLeakSentinel2733) {
+		return 1
+	}
+	return 0
 }

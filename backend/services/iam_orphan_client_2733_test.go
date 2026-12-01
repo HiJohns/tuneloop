@@ -11,13 +11,18 @@ package services
 
 import (
 	"bytes"
+	"errors"
 	"log"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// orphanLeakSentinel2733Client 证明上游原文只进日志、不进用户可见文案。
+const orphanLeakSentinel2733Client = "UPSTREAM_SECRET_BODY"
 
 func TestListOrphanCandidatesShadowed_2733(t *testing.T) {
 	var logBuf bytes.Buffer
@@ -97,4 +102,72 @@ func TestListOrphanCandidatesShadowed_2733EndpointPredicate(t *testing.T) {
 		t.Fatalf("UNSUPPORTED_FAIL=%d", fails)
 	}
 	t.Logf("UNSUPPORTED_CASES=%d", len(cases))
+}
+
+// newOrphanTypedErrorMock2733 构造「孤儿端点按 orphanStatus 响应、旧 pending 列表按
+// pendingStatus 响应」的双状态 mock：用于证明两条非 200 出口都带类型上抛。
+func newOrphanTypedErrorMock2733(t *testing.T, orphanStatus int, orphanBody string, pendingStatus int, pendingBody string) {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/users/orphans", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(orphanStatus)
+		_, _ = w.Write([]byte(orphanBody))
+	})
+	mux.HandleFunc("/api/v1/users", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(pendingStatus)
+		_, _ = w.Write([]byte(pendingBody))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	SetIAMInternalURLForTesting(srv.URL)
+	t.Cleanup(func() { SetIAMInternalURLForTesting("") })
+}
+
+// TestListOrphanCandidatesShadowed_2733TypedUpstreamError：孤儿端点的非 200（非抢占形态）
+// 必须带 *IAMClientHTTPError 上抛，否则 ClassifyIAMFailure 只能按 transient(0) 分类，
+// 上游 403（权限/模板缺失）会被 handler 宣传成「请稍后重试」。
+func TestListOrphanCandidatesShadowed_2733TypedUpstreamError(t *testing.T) {
+	newOrphanTypedErrorMock2733(t, http.StatusForbidden,
+		`{"error":"permission denied","detail":"`+orphanLeakSentinel2733Client+`"}`,
+		http.StatusOK, `{"users":[],"page_size":100}`)
+
+	client := NewIAMClient()
+	result, err := client.ListOrphanCandidatesWithToken(orphanClientUserToken2470, 60)
+	require.Error(t, err, "403 不是抢占形态，必须继续报错（D3 fail-closed）")
+	require.Nil(t, result)
+
+	kind, upstream := ClassifyIAMFailure(err)
+	require.Equal(t, IAMFailureConfig, kind, "403 必须分类为持久配置（不是 transient）")
+	require.Equal(t, http.StatusForbidden, upstream, "上游状态必须可被 errors.As 取到")
+	var httpErr *IAMClientHTTPError
+	require.True(t, errors.As(err, &httpErr), "非 200 必须带类型上抛，否则分类器失效")
+	require.Equal(t, "ListOrphanCandidatesWithToken", httpErr.Op)
+	assert.Contains(t, err.Error(), orphanLeakSentinel2733Client, "上游原文必须保留在 error（仅用于日志）")
+
+	t.Logf("CLIENT_TYPED_UPSTREAM_STATUS=403")
+	t.Logf("CLIENT_TYPED_KIND=config")
+}
+
+// TestListOrphanCandidatesShadowed_2733FallbackTypedError：回退链上的
+// ListPendingUsersWithToken 同样必须带类型上抛——它才是用户在「旧 IAM」下真正看到的
+// 那条失败（`fallback to scoped pending list failed: %w` 必须透传类型）。
+func TestListOrphanCandidatesShadowed_2733FallbackTypedError(t *testing.T) {
+	newOrphanTypedErrorMock2733(t, http.StatusBadRequest, `{"error":"invalid user id"}`,
+		http.StatusForbidden, `{"error":"permission denied","detail":"`+orphanLeakSentinel2733Client+`"}`)
+
+	client := NewIAMClient()
+	result, err := client.ListOrphanCandidatesWithToken(orphanClientUserToken2470, 60)
+	require.Error(t, err, "回退目标失败时整体必须报错")
+	require.Nil(t, result)
+
+	kind, upstream := ClassifyIAMFailure(err)
+	require.Equal(t, IAMFailureConfig, kind, "回退失败的 403 也必须分类为持久配置（%w 包装必须透明）")
+	require.Equal(t, http.StatusForbidden, upstream)
+	var httpErr *IAMClientHTTPError
+	require.True(t, errors.As(err, &httpErr), "回退失败必须带类型上抛")
+	require.Equal(t, "ListPendingUsersWithToken", httpErr.Op)
+
+	t.Logf("CLIENT_FALLBACK_TYPED_UPSTREAM_STATUS=403")
 }
