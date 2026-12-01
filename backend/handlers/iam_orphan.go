@@ -149,8 +149,12 @@ func (h *IAMOrphanHandler) List(c *gin.Context) {
 	// #2470 D1/D2：走「不被活跃关系过滤」的孤儿端点；旧 IAM 自动回退并标记。
 	candidates, err := iamClient.ListOrphanCandidatesWithToken(token, int(orphanMinAge.Minutes()))
 	if err != nil {
+		// #2733 D4：上游原文只进日志；响应走 #2598 唯一出口（固定中文）。
 		log.Printf("[IAMOrphan] ListOrphanCandidatesWithToken failed: %v", err)
-		c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": "failed to list IAM orphan candidates: " + err.Error()})
+		respondIAMFailure(c, err, iamFailureTexts{
+			Transient:          "身份服务暂时不可用，请稍后重试",
+			UserActionAsConfig: true,
+		})
 		return
 	}
 	pending := candidates.Users
@@ -193,7 +197,8 @@ func (h *IAMOrphanHandler) List(c *gin.Context) {
 //
 // 请求：{"user_ids": ["...", "..."]}
 // 响应：{"code":20000,"data":{"purged":n,"failed":[{"user_id","error"}],"notes":["..."]}}
-//   notes 是字符串数组（旧注释误写为字符串，已在 #2470 Rev.4 更正为契约实际形态）。
+//
+//	notes 是字符串数组（旧注释误写为字符串，已在 #2470 Rev.4 更正为契约实际形态）。
 //
 // D5：任何在本地 users 中存在的 ID 一律拒绝（即使 IAM 侧仍为 pending）；
 // 非孤儿 ID 不进 purged，而是进 failed（逐条可见，不静默跳过）。
@@ -237,8 +242,12 @@ func (h *IAMOrphanHandler) Purge(c *gin.Context) {
 	// #2470 D5：Purge 复核必须与 List 同源（同一新方法 + 同一回退）。
 	candidates, err := iamClient.ListOrphanCandidatesWithToken(token, int(orphanMinAge.Minutes()))
 	if err != nil {
+		// #2733 D4：Purge 与 List 同病，必须同批走同一出口（上游原文只进日志）。
 		log.Printf("[IAMOrphan] purge pre-check list failed: %v", err)
-		c.JSON(http.StatusBadGateway, gin.H{"code": 50200, "message": "failed to verify IAM orphan candidates: " + err.Error()})
+		respondIAMFailure(c, err, iamFailureTexts{
+			Transient:          "身份服务暂时不可用，请稍后重试",
+			UserActionAsConfig: true,
+		})
 		return
 	}
 	db := database.GetDB().WithContext(database.IdentityCtx(c.Request.Context()))

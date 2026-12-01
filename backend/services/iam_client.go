@@ -1075,15 +1075,30 @@ func (c *IAMClient) ListPendingUsersWithToken(token string) ([]User, error) {
 // OrphanCandidateResult is the normalised payload of the dedicated IAM orphan
 // endpoint (#2470 / beaconiam#502).
 //
-// Unsupported is true when the running IAM build has no orphan endpoint (404/405)
-// or violates the response contract; the scoped pending list is then used and the
+// Unsupported is true when the running IAM build has no orphan endpoint
+// (404/405, or 400 `invalid user id` when `/users/:id` shadows the route) or
+// violates the response contract; the scoped pending list is then used and the
 // panel must label itself as "capability unavailable" instead of silently
-// pretending the scan was exhaustive (D2/D3).
+// pretending the scan was exhaustive (D2/D3, #2733).
 type OrphanCandidateResult struct {
 	Users          []User
 	Total          int
 	ScannedPending int
 	Unsupported    bool
+}
+
+// orphanEndpointUnsupported is the single "this IAM build does not expose
+// GET /api/v1/users/orphans" predicate (#2470 D2, #2733). Call sites must not
+// duplicate the condition:
+//   - 404 / 405 → the route is simply absent;
+//   - 400 + `{"error":"invalid user id"}` → the route is shadowed by
+//     GET /users/:id, i.e. `orphans` was parsed as a user id (see
+//     IAMEndpointShadowed).
+func orphanEndpointUnsupported(status int, body []byte) bool {
+	if status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
+		return true
+	}
+	return IAMEndpointShadowed(status, body)
 }
 
 // ListOrphanCandidatesWithToken lists pending IAM users WITHOUT the active
@@ -1109,7 +1124,8 @@ func (c *IAMClient) ListOrphanCandidatesWithToken(token string, minAgeMinute int
 		if err != nil {
 			return nil, fmt.Errorf("ListOrphanCandidatesWithToken request failed (page %d): %w", page, err)
 		}
-		if statusCode == http.StatusNotFound || statusCode == http.StatusMethodNotAllowed {
+		if orphanEndpointUnsupported(statusCode, respBody) {
+			log.Printf("[IAMOrphan] orphan endpoint unsupported (status=%d), fallback to scoped pending list", statusCode)
 			return c.fallbackOrphanCandidatesWithToken(token)
 		}
 		if statusCode != http.StatusOK {
