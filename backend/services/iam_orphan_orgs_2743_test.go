@@ -125,14 +125,15 @@ func TestOrphanOrgCLIFlagWired_2743(t *testing.T) {
 	src := string(body)
 
 	flagDefined := strings.Contains(src, `flag.Bool("iam-orphan-orgs"`)
-	reportCalled := strings.Contains(src, "RunIAMOrphanOrgReport(db)")
+	// #2749：退出码契约下沉到 services.RunIAMOrphanOrgCLI（main.go 只做 rc → os.Exit）。
+	reportCalled := strings.Contains(src, "services.RunIAMOrphanOrgCLI(db, os.Stdout)")
 
 	wired := 0
 	if flagDefined && reportCalled {
 		wired = 1
 	}
 	t.Logf("CLI_FLAG_WIRED=%d", wired)
-	require.Equal(t, 1, wired, "CLI_FLAG_WIRED：flag 必须定义并接线到 RunIAMOrphanOrgReport")
+	require.Equal(t, 1, wired, "CLI_FLAG_WIRED：flag 必须定义并接线到 RunIAMOrphanOrgCLI")
 
 	// 只读保证：报告实现不得出现任何写/删组织调用。
 	reportSrc, err := os.ReadFile("iam_orphan_orgs.go")
