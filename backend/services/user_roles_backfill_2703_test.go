@@ -215,3 +215,72 @@ func TestUserRolesBackfill2703(t *testing.T) {
 	require.Equal(t, 1, u4Untouched, "已一致行不得进入 SQL")
 	require.Equal(t, 0, emptyDesiredWritten, "纯顾客（desired 为空）绝不能被写入")
 }
+
+// TestUserRolesBackfill2747Shadow 覆盖 #2747 的回填侧口径：`merchant_members.role`
+// 上的影子码（member / site_member / site_admin）是统计归属，不是员工身份——
+// 不得并入 `users.roles` 镜像（否则 #2703 回填进去的影子码会把缺陷原样复活）；
+// 真正的直属角色（merchant_staff）仍须并入。
+//
+// 独立用例（不并入 TestUserRolesBackfill2703）：#2703 的 U1–U4 期望集合与
+// scripts/verify-2703.sh 的 PLAN_ROWS/PLAN_SKIP_NO_STAFF token 必须保持原值。
+func TestUserRolesBackfill2747Shadow(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+
+	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
+
+	mkUser := func(role string, roles []string) string {
+		id := uuid.New().String()
+		require.NoError(t, db.Create(&models.User{
+			ID: id, IAMSub: "", TenantID: tenantID, OrgID: tenantID,
+			Username: "u-" + id[:8], Name: "影子样本-" + id[:8], Role: role, Roles: roles, Status: "active",
+		}).Error)
+		return id
+	}
+
+	// W1：仅影子商户行（role=site_member，无网点/无技师档案、镜像为空）。
+	w1 := mkUser("USER", nil)
+	require.NoError(t, db.Create(&models.MerchantMember{
+		ID: uuid.New().String(), TenantID: tenantID, MerchantID: tenantID, UserID: w1,
+		Role: "site_member", Status: "active",
+	}).Error)
+
+	// W2：真正的直属 staff → 仍须并入镜像。
+	w2 := mkUser("USER", nil)
+	require.NoError(t, db.Create(&models.MerchantMember{
+		ID: uuid.New().String(), TenantID: tenantID, MerchantID: tenantID, UserID: w2,
+		Role: "merchant_staff", Status: "active",
+	}).Error)
+
+	plan, err := services.PlanUserRolesBackfill(db)
+	require.NoError(t, err)
+
+	byID := make(map[string]services.BackfillPlanRow, len(plan.Rows))
+	for _, row := range plan.Rows {
+		byID[row.UserID] = row
+	}
+	require.Contains(t, byID, w1)
+	require.Contains(t, byID, w2)
+
+	w1Row := byID[w1]
+	w2Row := byID[w2]
+
+	shadowSkipped := w1Row.SkipNoStaff && len(w1Row.Desired) == 0
+	require.True(t, shadowSkipped, "仅影子行必须 SkipNoStaff（影子码不得并入镜像）")
+	for _, code := range w1Row.Desired {
+		require.NotEqual(t, "site_member", code, "影子码绝不能进 users.roles")
+	}
+
+	directIncluded := false
+	for _, code := range w2Row.Desired {
+		if code == "merchant_staff" {
+			directIncluded = true
+		}
+	}
+	require.True(t, directIncluded, "直属 merchant_staff 仍须并入镜像")
+	require.False(t, w2Row.SkipNoStaff, "直属行不得被判无员工身份")
+
+	fmt.Printf("BACKFILL_SHADOW_SKIPPED=%d\n", flag2703Ext(shadowSkipped))
+	fmt.Printf("BACKFILL_DIRECT_INCLUDED=%d\n", flag2703Ext(directIncluded))
+	fmt.Printf("SHADOW_DESIRED_EMPTY=%d\n", flag2703Ext(len(w1Row.Desired) == 0))
+}

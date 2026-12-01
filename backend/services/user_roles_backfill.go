@@ -148,7 +148,11 @@ WHERE mm.status = 'active'
 		if role := siteRoleByUser[u.ID]; role != "" {
 			candidates = append(candidates, role)
 		}
-		if role := merchantRoleByUser[u.ID]; role != "" {
+		// #2747：只有真正的直属角色才并入镜像；影子码（member / site_member /
+		// site_admin）是统计归属，写进 users.roles 会把它们回流成主角色。
+		merchantDirectRole := ""
+		if role := merchantRoleByUser[u.ID]; IsDirectMerchantRole(role) {
+			merchantDirectRole = role
 			candidates = append(candidates, role)
 		}
 		if _, ok := techUsers[u.ID]; ok {
@@ -159,7 +163,7 @@ WHERE mm.status = 'active'
 		_, isTech := techUsers[u.ID]
 		hasStaffIdentity := len(siteRolesByUser[u.ID]) > 0 ||
 			siteRoleByUser[u.ID] != "" ||
-			merchantRoleByUser[u.ID] != "" ||
+			merchantDirectRole != "" ||
 			isTech
 		desired := FilterKnownRoleCodes(candidates)
 

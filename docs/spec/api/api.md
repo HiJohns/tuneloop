@@ -374,7 +374,7 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 1. tuneloop 调用 IAM `POST /api/v1/auth/wx-merge-confirm`（凭证即 ticket，无需 X 访问令牌）；
 2. IAM 将 X（管理员预建，`active|init|pending`）置 `obsolete`，组织关系（含职能角色）迁移到 Y（openid 已绑定的个人账户），**不迁移 X 的密码**；
 3. tuneloop 同步本地员工表（`site_members` / `merchant_members` / `technician_profiles`）从 X 本地用户到 Y 本地用户；冲突行去重并合并角色；
-4. **#2567 缓存镜像**：同一事务内调用 `reconcileUserCache` 重算双方 `users.role/tenant_id/org_id` —— Y 继承组织身份（`merchant_members` 优先，其次 `site_members`+`sites`），X 回落顾客态（`USER` + nil UUID）；
+4. **#2567 缓存镜像**：同一事务内调用 `reconcileUserCache` 重算双方 `users.role/tenant_id/org_id` —— Y 继承组织身份（**直属商户关系优先**：`merchant_members.role ∈ {merchant_admin, merchant_staff, repair_technician}`，其次 `site_members`+`sites`；`member`/`site_member`/`site_admin` 影子行**不参与主角色派生**、仅保留归属，#2747），X 回落顾客态（`USER` + nil UUID）；
 5. **#2567 本地待办关闭**：X 的 `staff_invites`（`status='pending'`）→ `rejected` + `reject_reason='account_merged'`；`confirmation_sessions`（`status='waiting'`）→ `cancelled`（表缺失时跳过并记日志）。**语义是「关闭」不是「转挂」**；IAM 侧 `user_task_queues` 属运维，tuneloop 不直连 IAM 库；
 6. **#2567 审计**：同一事务写 `audit_logs`（`action=ACCOUNT_MERGE`、`resource=user`、`resource_id`=X 本地 id、`details={from_local, from_iam_sub, to_local, to_iam_sub, org_id, source:"qr_bind", reconcile_source:"membership"}`）；写入失败**整笔回滚**（合并留痕不得丢失）。归属字段取**合并后已落库**的行（`reconcileUserCache` 只用 SQL 写回，内存结构体仍是合并前的空值 → 直接取会把 `org_id` 写成 nil UUID）；`from_iam_sub` 保留 X **合并前**的本地值（legacy 行为空，不拿回填值冒充历史）；
 7. token 状态置 `merged`，PC 轮询显示合并成功。
@@ -6843,7 +6843,7 @@ GET /api/admin/dashboard/near-transfers
 
 | businessRole | 可见范围 |
 |---|---|
-| merchant_admin | 本商户全员 = 各网点成员 ∪ **商户直属员工**（`merchant_members`）∪ **维修师傅**（`technician_profiles`）；直属/师傅行 site_name=「直属商户」、师傅 position=「维修师傅」。**归属锚定 membership**：由 `site_members→sites.tenant_id` / `merchant_members.tenant_id` / `technician_profiles.tenant_id` 决定，users 按 id 取回（**不按 `users.tenant_id` 过滤**——本地缓存该列不可靠） |
+| merchant_admin | 本商户全员 = 各网点成员 ∪ **商户直属员工**（`merchant_members.role ∈ {merchant_admin, merchant_staff, repair_technician}`）∪ **维修师傅**（`technician_profiles`）；直属/师傅行 site_name=「直属商户」、师傅 position=「维修师傅」。**#2747 直属白名单**：`merchant_members.role` 上的 `member` / `site_member` / `site_admin` 是「商户能统计本商户 + 下属网点全部人员」的**统计影子**，不代表权限、**不算员工**——既不进列表也**不进 `direct=true`**，by-id 同口径不可见（判定单点 `services.IsDirectMerchantRole`）。**归属锚定 membership**：由 `site_members→sites.tenant_id` / `merchant_members.tenant_id` / `technician_profiles.tenant_id` 决定，users 按 id 取回（**不按 `users.tenant_id` 过滤**——本地缓存该列不可靠） |
 | site_admin | **本网点（组织域）全部成员**：`JOIN sites s ON s.id = sm.site_id WHERE s.org_id = JWT oid`；不含维修师傅。JWT `oid` 是**网点自身的 IAM 组织 ID**（`sites.org_id`），与 `site_members.site_id`（`sites.id`）**不是同一域**（#2508）。一个组织下有多个站点时返回**该组织全部站点**成员，**不递归**子网点（`sites.parent_id`） |
 | system_admin | **平台员工**（根组织 users，role∈staff/namespace_admin/sys_admin）∪ **中转网点成员**（`site_members.site_id → sites`，且 `sites.type='transit'` **且** `sites.tenant_id = 平台租户`；平台租户=JWT `tid`，为空回落 `oid`）；平台员工无网点归属时 site_name=「平台」 |
 | 其他（customer 等） | `40303` |
@@ -6853,7 +6853,7 @@ GET /api/admin/dashboard/near-transfers
 - 成员行的本地租户列（`site_members.tenant_id` / 新建用户的 `users.tenant_id`）必须是**平台租户**（唯一键含 tenant，写成组织 ID 会让幂等判定失配 → 重复成员行）；
 - 中转成员判据用 `sites.tenant_id`（站点维度），**不用** `sites.org_id`（否则网点一旦有了子组织，既有成员会从系统视图/详情消失）。
 
-**Query**: `page`（默认 1）、`page_size`（默认 20，≤100）、`name`（姓名 ILIKE；页面搜索表单参数）、`site_id`（**merchant 视图**按网点过滤成员，师傅/直属员工不属网点故排除；**site_admin 视图亦生效**，语义为「与本组织求交」——跨组织站点 ID 得到空集，不报错、不泄漏）、`direct`（**merchant 视图**：`true`=只看直属员工（`merchant_members`）+ 维修师傅；与 `site_id` 同传时 **direct 优先**）、`search`（name/phone/email ILIKE，通用口径；name 优先）
+**Query**: `page`（默认 1）、`page_size`（默认 20，≤100）、`name`（姓名 ILIKE；页面搜索表单参数）、`site_id`（**merchant 视图**按网点过滤成员，师傅/直属员工不属网点故排除；**site_admin 视图亦生效**，语义为「与本组织求交」——跨组织站点 ID 得到空集，不报错、不泄漏）、`direct`（**merchant 视图**：`true`=只看**直属员工**（`merchant_members.role ∈ {merchant_admin, merchant_staff, repair_technician}`，影子角色 `member`/`site_member`/`site_admin` 不计入，见 #2747）+ 维修师傅；与 `site_id` 同传时 **direct 优先**）、`search`（name/phone/email ILIKE，通用口径；name 优先）
 
 **ID 域（#2508）**: `sites.org_id`（= JWT `oid`，组织 ID）与 `sites.id`（= `site_members.site_id`，本地主键）是两列不同域，生产上恒不相等。凡按组织隔离的查询必须 `JOIN sites` 用 `s.org_id`；把 `oid` 直接当 `site_id` 比较会恒返回 0 行且无报错（静默空列表）。
 

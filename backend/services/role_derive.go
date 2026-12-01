@@ -44,6 +44,45 @@ const (
 	RoleSysAdmin = "sys_admin"
 )
 
+// directMerchantRoles 是 `merchant_members.role` 上**真正的商户直属角色**（#2747）。
+//
+// 口径（Issue #2747 Owner 2026-12-01 四类成员表）：`users.role` 是派生主角色（功能角色），
+// 而 `member` / `site_member` / `site_admin` 出现在 `merchant_members.role` 上时只是
+// 「商户能统计本商户 + 下属网点全部人员」的**影子归属**：不代表权限，也不算员工。
+// 因此「直属」只有下面三种，其余一律按影子处理（fail-closed，不升权）。
+var directMerchantRoles = []string{
+	RoleMerchantAdmin,
+	RoleMerchantStaff,
+	RoleRepairTechnician,
+}
+
+// IsDirectMerchantRole 报告 `merchant_members.role` 是否为真正的商户直属角色（#2747）。
+//
+// 这是「直属 vs 影子」的唯一判定点：`resolveUserCache` / `personnel.go` /
+// `user_management.go` / `user_roles_backfill.go` 必须复用它，禁止各自内联白名单。
+// 空值/未知码一律返回 false（影子处理），调用方不得据此升权。
+func IsDirectMerchantRole(role string) bool {
+	code := normalizeRole(role)
+	if code == "" {
+		return false
+	}
+	for _, direct := range directMerchantRoles {
+		if code == direct {
+			return true
+		}
+	}
+	return false
+}
+
+// DirectMerchantRoles 返回直属商户角色码集合的**副本**（供 SQL `IN` 使用）。
+//
+// 返回副本而非内部切片，避免调用方就地修改污染唯一判定点。
+func DirectMerchantRoles() []string {
+	out := make([]string, len(directMerchantRoles))
+	copy(out, directMerchantRoles)
+	return out
+}
+
 // businessRolePriority 是业务功能角色的固定优先级（D4），primary 取第一个命中。
 var businessRolePriority = []string{
 	RoleMerchantAdmin,

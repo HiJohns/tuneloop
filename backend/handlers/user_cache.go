@@ -13,14 +13,15 @@ package handlers
 // writing the three columns by hand.
 
 import (
-	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 
 	"tuneloop-backend/models"
+	"tuneloop-backend/services"
 )
 
 // visibleUserStatuses is the allow-list used by every staff/personnel list
@@ -37,62 +38,143 @@ type userCacheState struct {
 	OrgID    string
 }
 
-// resolveUserCache derives the cache triple from membership authority:
+// resolveUserCache derives the cache triple from membership authority.
 //
-//  1. merchant_members active row → tenant_id/org_id = that row's tenant_id
-//     (a merchant org is its own tenant), role = that row's role;
-//  2. otherwise site_members active row → tenant_id/org_id from the joined
-//     sites row, role = site_members.roles[0] (fallback primary role, then
-//     "site_member");
-//  3. otherwise (pure customer) → USER / zero UUID / zero UUID.
+// #2747: `users.role` is the DERIVED PRIMARY FUNCTIONAL ROLE. `merchant_members.role`
+// values `member` / `site_member` / `site_admin` are statistics-only shadows (they let
+// a merchant count "this merchant + its sites"); they carry no permission and are not
+// staff, so they must never win over a functional role. Before this change the
+// merchant row was consulted first, which rewrote every site admin / site technician
+// back to `site_member` on the next membership change.
+//
+// Candidate roles (single derive point services.DeriveRoles):
+//  1. site_members (active, created_at ASC) → site-side functional roles; the first
+//     row anchors the site context (`sites.tenant_id` / `sites.org_id`);
+//  2. technician_profiles → repair_technician (merchant-direct technician);
+//  3. merchant_members (active) → ONLY direct roles (services.IsDirectMerchantRole);
+//     shadow rows contribute attribution only, never a primary role.
+//
+// Context priority (#2747 D2): direct merchant relation > site > merchant-direct
+// technician profile > shadow-only (keep the merchant attribution, do NOT zero it —
+// statistics/attribution depend on it) > no membership at all (USER + nil UUID).
+//
+// `users.roles` is deliberately NOT an input here: its single owner is
+// services.DeriveRoles, so reading the mirror back would let back-filled shadow
+// codes re-become the primary role (the defect would simply reappear).
 func resolveUserCache(tx *gorm.DB, userID string) (userCacheState, error) {
-	var mm models.MerchantMember
-	err := tx.Where("user_id = ? AND status = ?", userID, "active").
-		Order("created_at ASC").First(&mm).Error
-	switch {
-	case err == nil:
-		role := mm.Role
-		if role == "" {
-			role = "site_member"
-		}
-		return userCacheState{Role: role, TenantID: mm.TenantID, OrgID: mm.TenantID}, nil
-	case !errors.Is(err, gorm.ErrRecordNotFound):
-		return userCacheState{}, fmt.Errorf("merchant_members lookup for %s: %w", userID, err)
-	}
+	candidates := make([]string, 0, 4)
+	var directTenant, shadowTenant, techTenant, siteTenant, siteOrg string
 
-	var sm models.SiteMember
-	err = tx.Where("user_id = ? AND status = ?", userID, "active").
-		Order("created_at ASC").First(&sm).Error
-	switch {
-	case err == nil:
-		var site models.Site
-		if err := tx.Where("id = ?", sm.SiteID).First(&site).Error; err != nil {
-			return userCacheState{}, fmt.Errorf("site lookup %s for user %s: %w", sm.SiteID, userID, err)
-		}
-		role := sm.Role
-		if len(sm.Roles) > 0 && sm.Roles[0] != "" {
-			role = sm.Roles[0]
-		}
-		if role == "" {
-			role = "site_member"
-		}
-		tenant := site.TenantID
-		if tenant == "" {
-			tenant = sm.TenantID
-		}
-		org := site.OrgID
-		if org == "" {
-			org = zeroUUID
-		}
-		if tenant == "" {
-			tenant = zeroUUID
-		}
-		return userCacheState{Role: role, TenantID: tenant, OrgID: org}, nil
-	case !errors.Is(err, gorm.ErrRecordNotFound):
+	// 1) site_members: site-side functional roles + site context anchor.
+	var sms []models.SiteMember
+	if err := tx.Where("user_id = ? AND status = ?", userID, "active").
+		Order("created_at ASC").Find(&sms).Error; err != nil {
 		return userCacheState{}, fmt.Errorf("site_members lookup for %s: %w", userID, err)
 	}
+	if len(sms) > 0 {
+		anchor := sms[0]
+		var site models.Site
+		// 损坏输入拒绝规则：成员行指向不存在的网点 → 返回错误，不猜归属。
+		if err := tx.Where("id = ?", anchor.SiteID).First(&site).Error; err != nil {
+			return userCacheState{}, fmt.Errorf("site lookup %s for user %s: %w", anchor.SiteID, userID, err)
+		}
+		siteTenant = site.TenantID
+		if siteTenant == "" {
+			siteTenant = anchor.TenantID
+		}
+		siteOrg = site.OrgID
+		for _, sm := range sms {
+			candidates = append(candidates, siteMemberRoleCandidates(sm.Roles, sm.Role)...)
+		}
+	}
 
-	return userCacheState{Role: "USER", TenantID: zeroUUID, OrgID: zeroUUID}, nil
+	// 2) technician_profiles: merchant-direct technician identity.
+	var techs []models.TechnicianProfile
+	if err := tx.Where("user_id = ?", userID).Find(&techs).Error; err != nil {
+		return userCacheState{}, fmt.Errorf("technician_profiles lookup for %s: %w", userID, err)
+	}
+	if len(techs) > 0 {
+		candidates = append(candidates, services.RoleRepairTechnician)
+		techTenant = techs[0].TenantID
+	}
+
+	// 3) merchant_members: direct roles only; shadow rows keep attribution only.
+	var mms []models.MerchantMember
+	if err := tx.Where("user_id = ? AND status = ?", userID, "active").
+		Order("created_at ASC").Find(&mms).Error; err != nil {
+		return userCacheState{}, fmt.Errorf("merchant_members lookup for %s: %w", userID, err)
+	}
+	for _, mm := range mms {
+		if services.IsDirectMerchantRole(mm.Role) {
+			candidates = append(candidates, strings.ToLower(strings.TrimSpace(mm.Role)))
+			if directTenant == "" && mm.TenantID != "" {
+				directTenant = mm.TenantID
+			}
+			continue
+		}
+		if shadowTenant == "" && mm.TenantID != "" {
+			shadowTenant = mm.TenantID
+		}
+	}
+
+	role := services.DeriveRoles("", "", candidates).Primary
+	if role == "" {
+		role = "USER"
+	}
+
+	tenant, org := zeroUUID, zeroUUID
+	switch {
+	case directTenant != "":
+		// 直属商户关系：商户组织即其自身租户（与既有 merchant_members 语义一致）。
+		tenant, org = directTenant, directTenant
+	case siteTenant != "" || siteOrg != "":
+		if siteTenant != "" {
+			tenant = siteTenant
+		}
+		if siteOrg != "" {
+			org = siteOrg
+		}
+	case techTenant != "":
+		tenant, org = techTenant, techTenant
+	case shadowTenant != "":
+		// 仅影子：主角色回落 USER，但归属列保留（不零化，见 D2）。
+		tenant, org = shadowTenant, shadowTenant
+	}
+	return userCacheState{Role: role, TenantID: tenant, OrgID: org}, nil
+}
+
+// siteMemberRoleCandidates 把一行 `site_members` 的角色收敛为功能角色候选（#2747）。
+//
+// `roles[]` 优先（同一网点可兼多角色），为空时才回退单值 `role`。
+func siteMemberRoleCandidates(roles []string, primary string) []string {
+	codes := make([]string, 0, len(roles)+1)
+	for _, raw := range roles {
+		if code := normalizeToFunctionalRole(raw); code != "" {
+			codes = append(codes, code)
+		}
+	}
+	if len(codes) == 0 {
+		if code := normalizeToFunctionalRole(primary); code != "" {
+			codes = append(codes, code)
+		}
+	}
+	return codes
+}
+
+// normalizeToFunctionalRole 把成员行上的角色码收敛为规范功能角色码（#2747）。
+//
+// 规范码直接采用；历史行仍可能存域关系码（`STAFF`/`ADMIN`/`OWNER`），按网点级别
+// 经唯一派生点 services.DeriveRoles 映射（不在这里复制优先级表）。无法识别的返回空串，
+// 调用方丢弃该候选（fail-closed）。
+func normalizeToFunctionalRole(raw string) string {
+	code := strings.ToLower(strings.TrimSpace(raw))
+	if code == "" {
+		return ""
+	}
+	if services.KnownRoleCode(code) {
+		return code
+	}
+	return services.DeriveRoles(services.OrgLevelSite, code, nil).Primary
 }
 
 // reconcileUserCache recomputes and persists the cache triple for one user.
