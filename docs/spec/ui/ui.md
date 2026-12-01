@@ -1092,6 +1092,11 @@ API 来源：
   - 胶囊 API 不可用或抛错 → 保守兜底 `96px`，**不得**退化为 `0`（退化为 0 即重叠缺陷形态）
   - 右上角动作文案单行（`whiteSpace: nowrap`）且不得被压缩（`flexShrink: 0`）；空间不足时**标题先截断**（标题 `flex: 1 1 0%` + `minWidth: 0`）
 - **批量删除「删除所选(N)」**（#2042，既有行为）：有选择时显示于头部右侧，点击走批量删除确认；无选择时不显示该入口
+- **已租出覆盖标签**（#2735，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
+  - 文案「已被租出」，显示条件 `stock_status !== 'available'`（`isRentedOut(item)`，与勾选框禁用同源）；可租行不显示
+  - 位置：封面图容器内底部覆盖条（`position: absolute; left: 0; right: 0; bottom: 0`，半透明黑底）
+  - **居中口径**：`textAlign: 'center'` 必须写在**块级覆盖容器**上（`Text` 是内联元素，写在其上不生效）
+  - 字号 `9`、白色 `#fff`、`fontWeight: 'bold'` 保持现状；内边距/高度不在本条目调整范围
 
 ### 2.8 乐器详情页加入购物车
 

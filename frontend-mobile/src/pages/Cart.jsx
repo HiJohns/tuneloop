@@ -457,9 +457,11 @@ export default function Cart() {
                                   style={{
                                     position: 'absolute', left: 0, right: 0, bottom: 0,
                                     backgroundColor: 'rgba(0,0,0,0.55)', paddingVertical: 2,
+                                    // #2735：居中必须写在块级覆盖容器上（Text 是内联元素，text-align 对自身无效）。
+                                    textAlign: 'center',
                                   }}
                                 >
-                                  <Text style={{ color: '#fff', fontSize: 9, textAlign: 'center', fontWeight: 'bold' }}>已被租出</Text>
+                                  <Text style={{ color: '#fff', fontSize: 9, fontWeight: 'bold' }}>已被租出</Text>
                                 </View>
                               )}
                             </View>

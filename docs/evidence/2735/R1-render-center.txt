@@ -1,0 +1,46 @@
+# build=1.0.e04cdf0a6 # commit=e04cdf0a61737ca670c502c9d96fe5e76bb2c536 # dirty=false
+# tree=e04cdf0a61737ca670c502c9d96fe5e76bb2c536 generated_at=2026-12-01T01:55:57Z
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-612824 at_ms=1796090149429 wait_ms=353733
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-612824 wait_ms=353733
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-2735/frontend-mobile
+
+stdout | scripts/page-smoke/cart-rented-out-label-2735.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/cart-rented-out-label-2735.test.jsx > 购物车「已被租出」覆盖标签居中 (#2735 R1) > R1-1 覆盖容器为块级居中，文案仍在
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at Cart (/tmp/opencode/tuneloop/wt-2735/frontend-mobile/src/pages/Cart.jsx:84:42)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: React does not recognize the `showScrollbar` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `showscrollbar` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at Cart (/tmp/opencode/tuneloop/wt-2735/frontend-mobile/src/pages/Cart.jsx:84:42)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+LABEL_TEXT=已被租出
+OVERLAY_TEXT_ALIGN=center
+LABEL_FONT_SIZE=9
+LABEL_FONT_WEIGHT=bold
+LABEL_COLOR=none-white
+AVAILABLE_ROW_NO_LABEL=1
+NAIVE_INLINE_RED=1
+ ✓ scripts/page-smoke/cart-rented-out-label-2735.test.jsx > 购物车「已被租出」覆盖标签居中 (#2735 R1) > R1-1 覆盖容器为块级居中，文案仍在
+ ✓ scripts/page-smoke/cart-rented-out-label-2735.test.jsx > 购物车「已被租出」覆盖标签居中 (#2735 R1) > R1-2 字号/字重/颜色保持现状（9 / bold / 白）
+ ✓ scripts/page-smoke/cart-rented-out-label-2735.test.jsx > 购物车「已被租出」覆盖标签居中 (#2735 R1) > R1-3 可租行不出现「已被租出」标签
+ ✓ scripts/page-smoke/cart-rented-out-label-2735.test.jsx > 购物车「已被租出」覆盖标签居中 (#2735 R1) > R1-4 负例：旧形态（textAlign 只在内联 Text 上）不满足块级居中 → 守卫可证伪
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  01:55:51
+   Duration  3.82s (transform 580ms, setup 85ms, collect 1.22s, tests 328ms, environment 1.59s, prepare 225ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796090156474 hold_ms=7045
+VITEST_EXIT=0

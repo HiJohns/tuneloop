@@ -1,0 +1,49 @@
+# build=1.0.e04cdf0a6 # commit=e04cdf0a61737ca670c502c9d96fe5e76bb2c536 # dirty=false
+# tree=e04cdf0a61737ca670c502c9d96fe5e76bb2c536 generated_at=2026-12-01T02:07:49Z
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-633821 at_ms=1796090859512 wait_ms=701573
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-633821 wait_ms=701573
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-2735/frontend-mobile
+
+stdout | scripts/page-smoke/cart-checkbox-2616.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-1 选中态：填充主色 + 白色 ✓
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at Cart (/tmp/opencode/tuneloop/wt-2735/frontend-mobile/src/pages/Cart.jsx:84:42)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: React does not recognize the `showScrollbar` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `showscrollbar` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at Cart (/tmp/opencode/tuneloop/wt-2735/frontend-mobile/src/pages/Cart.jsx:84:42)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+CART_CHECKBOX_SELECTED_FILL=1
+CART_CHECKBOX_UNSELECTED_CONTRAST=1
+CART_CHECKBOX_UNSELECTED_WHITE_BG=1
+CART_CHECKBOX_TAP_SIZE=36
+CART_CHECKBOX_DISABLED_DISTINCT=1
+CART_CHECKBOX_DISABLED_NOT_SELECTABLE=1
+CART_CHECKBOX_RENDER_FAIL=0
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-1 选中态：填充主色 + 白色 ✓
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-2 未选中态：加深边框 + 白底填充，且 ✓ 消失
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-3 可点热区 ≥ 32px（实测 36，视觉框仍 20）
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-4 已租出项：灰阶禁用态与未选中态可区分，且点击不可选（#1659 不回退）
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-5 渲染无致命错误
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  02:07:42
+   Duration  5.47s (transform 706ms, setup 81ms, collect 1.31s, tests 483ms, environment 1.79s, prepare 956ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796090867781 hold_ms=8269
+VITEST_EXIT=0
+DISABLED_CLICK_NO_SELECT=1
+CHECKBOX_TEST_UNCHANGED=1
