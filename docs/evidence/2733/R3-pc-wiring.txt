@@ -1,0 +1,46 @@
+# build=1.0.f25e8f27a # commit=f25e8f27a576104f29da1eadbd22d97c94d922d1 # dirty=false
+# tree=f25e8f27a576104f29da1eadbd22d97c94d922d1
+# generated_at=2026-12-01T00:35:32Z HEAD=f25e8f27a576104f29da1eadbd22d97c94d922d1
+NODE_VERSION=v22.23.5
+TAP version 13
+# FLAG_MAPPING_STRICT=1
+# ALERT_GATE_PRESENT=1
+# ALERT_TEXT_CAPABILITY=1
+# NAIVE_INJECT_RED=1
+# Subtest: fallback_unsupported 严格映射为 true（不得用 truthy 宽松判断）
+ok 1 - fallback_unsupported 严格映射为 true（不得用 truthy 宽松判断）
+  ---
+  duration_ms: 7.858856
+  type: 'test'
+  ...
+# Subtest: Modal 内存在 orphanFallback 门控的 info Alert
+ok 2 - Modal 内存在 orphanFallback 门控的 info Alert
+  ---
+  duration_ms: 0.483675
+  type: 'test'
+  ...
+# Subtest: Alert 文案声明能力缺失（不支持全量孤儿扫描）
+ok 3 - Alert 文案声明能力缺失（不支持全量孤儿扫描）
+  ---
+  duration_ms: 0.456264
+  type: 'test'
+  ...
+# Subtest: 朴素劣化片段必须判红（守卫可证伪）
+ok 4 - 朴素劣化片段必须判红（守卫可证伪）
+  ---
+  duration_ms: 1.783996
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 198.77262
+PC_WIRING_TEST_EXIT=0
+NODE_VERSION=v22.23.5
+PC_WIRING_TEST_EXIT=0
+# RESULT=PASS
