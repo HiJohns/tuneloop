@@ -1,67 +1,67 @@
 # build=1.0.98b5370f1 # commit=98b5370f1b5dd55090599092c6c9a6758b028779 # dirty=false
-# tree=98b5370f1b5dd55090599092c6c9a6758b028779
-# generated_at=2026-12-01T02:29:32Z HEAD=98b5370f1b5dd55090599092c6c9a6758b028779
+# tree=a465951e49ab32beb395f68fbbd6c6b25ae36790
+# generated_at=2026-12-01T03:02:17Z HEAD=a465951e49ab32beb395f68fbbd6c6b25ae36790
 HANDLER_TEST_EXIT=0
 # ---- go test 原始输出 ----
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796092202710 wait_ms=30116
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=30116
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-985671 at_ms=1796094138803 wait_ms=571
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-985671 wait_ms=571
 [WARNING] No .env file found in common paths
-2026/12/01 02:30:21 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
-2026/12/01 02:30:25 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
-2026/12/01 02:30:25 [DB] Connected to database 'tuneloop_test_local'
+2026/12/01 03:02:36 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/12/01 03:02:37 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/12/01 03:02:37 [DB] Connected to database 'tuneloop_test_local'
 === RUN   TestIAMOrphan2733ShadowedFallback
-2026/12/01 02:30:25 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
-2026/12/01 02:30:25 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
-2026/12/01 02:30:25 [DB] Connected to database 'tuneloop_test_local'
+2026/12/01 03:02:37 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/12/01 03:02:37 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/12/01 03:02:37 [DB] Connected to database 'tuneloop_test_local'
 
-2026/12/01 02:30:26 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[759.303ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
-2026/12/01 02:30:26 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:34259, clientID=test-ns, namespace=test-ns
-2026/12/01 02:30:26 [IAMOrphan] orphan endpoint unsupported (status=400), fallback to scoped pending list
-2026/12/01 02:30:26 [IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list
+2026/12/01 03:02:38 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[769.661ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/01 03:02:38 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43605, clientID=test-ns, namespace=test-ns
+2026/12/01 03:02:38 [IAMOrphan] orphan endpoint unsupported (status=400), fallback to scoped pending list
+2026/12/01 03:02:38 [IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list
     iam_orphan_2733_test.go:75: SHADOW_FALLBACK_HTTP=200
     iam_orphan_2733_test.go:76: FALLBACK_FLAG=1
     iam_orphan_2733_test.go:77: ENDPOINT_PENDING=1
---- PASS: TestIAMOrphan2733ShadowedFallback (1.14s)
+--- PASS: TestIAMOrphan2733ShadowedFallback (1.22s)
 === RUN   TestIAMOrphan2733NoUpstreamLeak
 
-2026/12/01 02:30:27 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[677.794ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
+2026/12/01 03:02:39 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[607.585ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
     iam_orphan_2733_test.go:100: LIST_NO_UPSTREAM_LEAK=1
     iam_orphan_2733_test.go:101: LIST_MESSAGE_CHINESE=1
     iam_orphan_2733_test.go:102: LOG_HAS_UPSTREAM=1
---- PASS: TestIAMOrphan2733NoUpstreamLeak (1.15s)
+--- PASS: TestIAMOrphan2733NoUpstreamLeak (0.82s)
 === RUN   TestIAMOrphan2733PurgeNoLeak
 
-2026/12/01 02:30:28 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[704.919ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
+2026/12/01 03:02:40 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[597.052ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
     iam_orphan_2733_test.go:125: PURGE_NO_UPSTREAM_LEAK=1
 --- PASS: TestIAMOrphan2733PurgeNoLeak (0.91s)
 === RUN   TestIAMOrphan2733UserAction400Config
 
-2026/12/01 02:30:29 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[662.335ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
+2026/12/01 03:02:41 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[602.214ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
     iam_orphan_2733_test.go:150: LIST_400_CONFIG_HTTP=500
     iam_orphan_2733_test.go:151: LIST_400_CONFIG_CODE=50015
---- PASS: TestIAMOrphan2733UserAction400Config (0.88s)
+--- PASS: TestIAMOrphan2733UserAction400Config (0.84s)
 === RUN   TestIAMOrphan2733ForbiddenConfig
 
-2026/12/01 02:30:30 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[588.293ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
+2026/12/01 03:02:42 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[668.684ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
     iam_orphan_2733_test.go:174: LIST_403_CONFIG_HTTP=500
     iam_orphan_2733_test.go:175: LIST_403_CONFIG_CODE=50015
     iam_orphan_2733_test.go:176: LIST_403_CONFIG_LOGGED=1
---- PASS: TestIAMOrphan2733ForbiddenConfig (0.79s)
+--- PASS: TestIAMOrphan2733ForbiddenConfig (0.97s)
 === RUN   TestIAMOrphan2733PurgeForbiddenConfig
 
-2026/12/01 02:30:31 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[652.028ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
+2026/12/01 03:02:43 [32m/tmp/opencode/tuneloop/wt-2733/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[645.739ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "tenants" RESTART IDENTITY CASCADE[0m
     iam_orphan_2733_test.go:199: PURGE_403_CONFIG_HTTP=500
     iam_orphan_2733_test.go:200: PURGE_403_CONFIG_CODE=50015
---- PASS: TestIAMOrphan2733PurgeForbiddenConfig (0.93s)
+--- PASS: TestIAMOrphan2733PurgeForbiddenConfig (0.84s)
 PASS
-ok  	tuneloop-backend/handlers	9.800s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796092231651 hold_ms=28941
+ok  	tuneloop-backend/handlers	6.845s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796094163628 hold_ms=24825
 SHADOW_FALLBACK_HTTP=200
 FALLBACK_FLAG=1
 ENDPOINT_PENDING=1

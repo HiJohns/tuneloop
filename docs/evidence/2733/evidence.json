@@ -4,11 +4,11 @@
   "build": "1.0.98b5370f1",
   "commit": "98b5370f1b5dd55090599092c6c9a6758b028779",
   "dirty": false,
-  "plan_sha256": "f46ee435d697e1c9ac4867dc7f6b9564286b9bb3e549f8c94cabbf934a7a1a60",
+  "plan_sha256": "67e8a06548ef705bed52d0473d495aa60f496e6c6e767ddb6a1aba3f65de6cc6",
   "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2733 (branch issue-2733, base origin/develop a62bd307e); Go 1.25 toolchain (GOTOOLCHAIN auto) + go test ./services 与 ./handlers（PostgreSQL 127.0.0.1:15433 / tuneloop_test_local）+ node v22.23.5；go build/go test 经 scripts/heavy-run.sh 取 host 锁（scope=host）；证据在 round-2 fix commit 98b5370f1 之后生成，dirty=false",
   "gate": {
-    "plan_sha256": "f46ee435d697e1c9ac4867dc7f6b9564286b9bb3e549f8c94cabbf934a7a1a60"
+    "plan_sha256": "67e8a06548ef705bed52d0473d495aa60f496e6c6e767ddb6a1aba3f65de6cc6"
   },
   "rows": [
     {

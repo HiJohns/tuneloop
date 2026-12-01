@@ -143,6 +143,7 @@ B7. 新增 `scripts/verify-2733.sh`（`r1`–`r4`，沿用 `scripts/verify-2700.
   - `docs/evidence/2733/R2-handler-no-leak.txt`
   - `docs/evidence/2733/R3-pc-wiring.txt`
   - `docs/evidence/2733/R4-docs.txt`
+- 工作流生成标记：`docs/evidence/<N>/claim-base.json` 由 `scripts/claim-base.sh` 在 claim 时写入（P19 `E_BASE_BEHIND` 消费），不是实现产物；若随证据提交，必须在 `### Files` 声明。
 - 修前锚点：`BASE_REF`（默认 `origin/develop` 的 merge-base）用于 `git show <base>:backend/services/iam_client.go`，只作**红绿对照**（`BASE_LACKS_SHADOW=1`），不复制旧实现进证据。
 - PC 注入夹具：`tmp/verify-2733-inject/user-management-naive.jsx`（删掉 Alert 门控）仅用于证明守卫可证伪，**不作为证据**。
 - gate：`~/.config/opencode/scripts/pre-ready-check.sh 2733 --summary-file tmp/pre-ready-2733-summary.md --changed-files tmp/pre-ready-2733-changed.txt --evidence-file docs/evidence/2733/evidence.json --report docs/evidence/2733/pre-ready-2733.json`
@@ -249,7 +250,9 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/2733/R3-pc-wiring.txt`
 - `docs/evidence/2733/R4-docs.txt`
 - `docs/evidence/2733/evidence.json`
+- `docs/evidence/2733/claim-base.json`
 - `docs/evidence/2733/pre-ready-2733.json`
 
 Model: DeepSeek V4.1 Flash 1017
+
 
