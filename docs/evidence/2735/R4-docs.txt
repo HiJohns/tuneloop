@@ -1,0 +1,80 @@
+# build=1.0.e04cdf0a6 # commit=e04cdf0a61737ca670c502c9d96fe5e76bb2c536 # dirty=false
+# tree=e04cdf0a61737ca670c502c9d96fe5e76bb2c536 generated_at=2026-12-01T02:09:28Z
+### 2.7 购物车页 (`/cart`) 【新增】
+
+**布局结构**:
+```html
+<view class="cart-page">
+  <view class="cart-header">
+    <text>购物车</text>
+  </view>
+
+  <!-- 按租户分组 -->
+  <view class="cart-group" wx:for="{{groups}}">
+    <view class="group-header">租户: {{item.tenant_id}}</view>
+    <view class="cart-item" wx:for="{{item.items}}">
+      <image src="{{subItem.images[0]}}" class="item-image" />
+      <view class="item-info">
+        <text class="item-name">{{subItem.name}}</text>
+        <text class="item-brand">{{subItem.brand}} {{subItem.model}}</text>
+        <text class="item-price">¥{{subItem.pricing.monthly_rent}}/月起</text>
+      </view>
+      <button class="btn-delete" bindtap="removeItem" data-id="{{subItem.instrument_id}}">
+        🗑️
+      </button>
+    </view>
+  </view>
+
+  <!-- 空购物车 -->
+  <view wx:if="{{items.length === 0}}" class="cart-empty">
+    <text>购物车为空</text>
+    <button bindtap="goHome">去逛逛</button>
+  </view>
+
+  <!-- 底部下单栏 -->
+  <view class="bottom-bar" wx:if="{{items.length > 0}}">
+    <button class="btn-order" bindtap="handleOrder">
+      下单 ({{items.length}} 件)
+    </button>
+  </view>
+</view>
+```
+
+**交互**:
+- **分组显示**：按 `tenant_id` 将购物车中的乐器分组，每组显示租户标识
+- **单项删除**：每个乐器项右侧有删除按钮，点击从购物车移除
+- **阶梯计价**：购物车自动从 `pricing_v2.tiers` 读取阶梯配置，按租期天数分段计算租金；显示 `（阶梯计价）` 标签而非扁平 `¥N/天 × M天` 公式
+- **押金来源**：优先级 `pricing_v2.deposit` > `instrument.deposit` > 旧 `pricing.deposit`
+- **合并对话框**：登录后若游客购物车与用户购物车均非空 → 弹窗询问「是否将之前的 N 件乐器合并到当前购物车？」
+  - 确认 → 按 `instrument_id` 去重合并，清空游客购物车
+  - 取消 → 保持用户购物车，清空游客购物车
+- **下单校验**：
+  - 未登录 → 跳转登录页，登录后返回购物车
+  - 已登录 → 选中乐器进入结算页，调用批量下单 API
+- **数据持久化**：用户隔离存储：
+  - 游客：key `cart`
+  - 已登录：key `cart_{user_id}`
+  - 不同账户购物车互不影响
+- **结算登录保护**：点击「去结算」若未登录 → 保存 `post_auth_redirect=/checkout` → 跳转登录页
+- **勾选框视觉规范**（#2616，用户可见契约；两端同源生效）：
+  - 未选中：`2px` 边框 `#71717A`（对白底 ≈4.8:1，满足非文本控件 3:1）+ `#FFFFFF` 填充（与页面 `#FDFBF7` / 卡片白底拉开层次）
+  - 选中：`#B98E5F` 填充 + 白色 `✓`
+  - 已租出（`stock_status !== 'available'`，禁用）：`#E4E4E7` 边框 + `#F4F4F5` 填充 + `opacity 0.6`，且点击不得改变选择（#1659 语义）
+  - 可点热区 **≥32×32**（视觉框仍 20×20，热区内居中，视觉框顶边保持原 24px）
+- **自定义导航头胶囊约束**（#2616，#1510 方法论的落地口径）：
+  - `navigationStyle: 'custom'` 的页面（weapp `pages-weapp/cart`、`pages-weapp/home`）头部必须为原生胶囊预留右上角空间：
+    右内边距 = `windowWidth - menu.left + 8`（`menu.left` 是胶囊**左边缘绝对 X 坐标**；`Home` 的 `windowWidth - menu.right + 8` 只适用于居中的窄元素，右对齐动作必须用左边缘）
+  - 头部上内边距 = `statusBarHeight + 8`；H5 无胶囊 → 右/上内边距保持 `16` / `12`
+  - 胶囊 API 不可用或抛错 → 保守兜底 `96px`，**不得**退化为 `0`（退化为 0 即重叠缺陷形态）
+  - 右上角动作文案单行（`whiteSpace: nowrap`）且不得被压缩（`flexShrink: 0`）；空间不足时**标题先截断**（标题 `flex: 1 1 0%` + `minWidth: 0`）
+- **批量删除「删除所选(N)」**（#2042，既有行为）：有选择时显示于头部右侧，点击走批量删除确认；无选择时不显示该入口
+- **已租出覆盖标签**（#2735，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
+  - 文案「已被租出」，显示条件 `stock_status !== 'available'`（`isRentedOut(item)`，与勾选框禁用同源）；可租行不显示
+  - 位置：封面图容器内底部覆盖条（`position: absolute; left: 0; right: 0; bottom: 0`，半透明黑底）
+  - **居中口径**：`textAlign: 'center'` 必须写在**块级覆盖容器**上（`Text` 是内联元素，写在其上不生效）
+  - 字号 `9`、白色 `#fff`、`fontWeight: 'bold'` 保持现状；内边距/高度不在本条目调整范围
+
+UI_CART_RENTED_LABEL=1
+UI_LABEL_CENTER_SPEC=1
+UI_LABEL_STYLE_KEPT=1
+DOCS_EXIT=0

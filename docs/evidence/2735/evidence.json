@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2735,
+  "build": "1.0.e04cdf0a6",
+  "commit": "e04cdf0a61737ca670c502c9d96fe5e76bb2c536",
+  "dirty": false,
+  "plan_sha256": "aa3227a2fa572c7f319aa77e2f1ff16a6ae85fbb4565f730e2ef6c2745cbafa5",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2735 (branch issue-2735, base origin/develop 46770681f); node v22.23.5 for vitest 2.1.9 + Taro weapp build (frontend-mobile node_modules 复用主工作树符号链接); vitest/npm run build:weapp 经 host heavy-lock (heavy-run.sh); HEAD=e04cdf0a61737ca670c502c9d96fe5e76bb2c536",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2735.sh r1 > docs/evidence/2735/R1-render-center.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2735/R1-render-center.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 LABEL_TEXT=已被租出 OVERLAY_TEXT_ALIGN=center LABEL_FONT_SIZE=9 LABEL_FONT_WEIGHT=bold AVAILABLE_ROW_NO_LABEL=1 NAIVE_INLINE_RED=1",
+      "actual": "PASS：vitest + @testing-library 渲染共享 Cart.jsx 全绿（VITEST_EXIT=0）——已租出行 `已被租出` 叶子文案存在（LABEL_TEXT=已被租出），其父级覆盖容器 style.textAlign=center 且 position=absolute / left=0px / right=0px（OVERLAY_TEXT_ALIGN=center）；字号 9px、字重 bold、颜色白色保持（LABEL_FONT_SIZE=9 / LABEL_FONT_WEIGHT=bold / LABEL_COLOR=none-white）；可租行不出现该标签（AVAILABLE_ROW_NO_LABEL=1）；旧形态（textAlign 只在内联 Text 上）负例被同一断言判红（NAIVE_INLINE_RED=1）。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "旧形态（textAlign 在内联 Text）仍判绿、可租行出现标签、字号/字重漂移 → FAIL",
+      "negative_result": "负例方向：把 textAlign 移回 Text 且容器不写 → R1-1 的 overlay.style.textAlign 断言失败（NAIVE_INLINE_RED=0）；可租行也渲染标签 → AVAILABLE_ROW_NO_LABEL=0；改字号/字重 → LABEL_FONT_SIZE / LABEL_FONT_WEIGHT 偏离。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2735.sh r2 > docs/evidence/2735/R2-checkbox-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2735/R2-checkbox-regression.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 DISABLED_CLICK_NO_SELECT=1 CHECKBOX_TEST_UNCHANGED=1",
+      "actual": "PASS：既有 #2616 勾选框用例未改动且全绿（VITEST_EXIT=0 / CHECKBOX_TEST_UNCHANGED=1）——已租出行禁用态点击不改变选择（DISABLED_CLICK_NO_SELECT=1，token 由既有用例的 CART_CHECKBOX_DISABLED_NOT_SELECTABLE=1 映射），禁用色/opacity 断言与改动前一致。",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "禁用行可被选中、既有用例被改动以迁就实现 → FAIL",
+      "negative_result": "负例方向：改动 cart-checkbox-2616.test.jsx 迁就实现 → CHECKBOX_TEST_UNCHANGED=0；禁用行可被选中 → 既有用例 CART_CHECKBOX_DISABLED_NOT_SELECTABLE=0 → DISABLED_CLICK_NO_SELECT=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2735.sh r3 > docs/evidence/2735/R3-weapp-artifact.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2735/R3-weapp-artifact.txt"
+      ],
+      "assert": "exit 0 且含 WEAPP_BUILD_EXIT=0 PRODUCT_LABEL_PRESENT=1 PRODUCT_OVERLAY_CENTER=1 PRODUCT_INLINE_ALIGN_REMOVED=1 PROBE_SELFTEST_OLD_FORM=1 NATIVE_HTML_TAGS=0 FORBIDDEN_CLASS_ADDED=0",
+      "actual": "PASS：npm run build:weapp（node 22，先删 dist-weapp）exit 0（WEAPP_BUILD_EXIT=0）；页面编译产物 dist-weapp/pages-weapp/cart/index.js 内：标签字面量存在（PRODUCT_LABEL_PRESENT=1）；锚点 position:\"absolute\",left:0,right:0,bottom:0,backgroundColor:\"rgba(0,0,0,0.55)\" 之后到首个 } 的覆盖容器 style 片段含 textAlign:\"center\"（PRODUCT_OVERLAY_CENTER=1）；子 Text style 片段（style:{color:\"#fff\",fontSize:9 …}）内 textAlign 出现次数为 0（PRODUCT_INLINE_ALIGN_REMOVED=1）；把修前形态写入 tmp/verify-2735-inject/old-form.js 用同一探针判定得到 OVERLAY_CENTER=0 且 INLINE_ALIGN_PRESENT=1（PROBE_SELFTEST_OLD_FORM=1，探针可证伪）；wxml 原生 HTML 标签探针为空（NATIVE_HTML_TAGS=0）；fix commit 新增行无禁区类（FORBIDDEN_CLASS_ADDED=0）。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "构建失败、页面 JS 缺失、覆盖容器片段无居中、子样式仍含 textAlign、探针自证伪失败（旧形态被误判为绿）、出现原生 HTML 标签、新增禁区类 → FAIL",
+      "negative_result": "负例方向：不 rm dist-weapp 复用旧产物或构建失败 → WEAPP_BUILD_EXIT≠0 / CART_PAGE_JS_MISSING=1；容器用 flex 居中而缺 textAlign → PRODUCT_OVERLAY_CENTER=0；textAlign 留在子 Text → PRODUCT_INLINE_ALIGN_REMOVED=0；探针整文件 grep（会命中页头购物车标题）→ PROBE_SELFTEST_OLD_FORM=0；新增 text-[ / space-y 等禁区类 → FORBIDDEN_CLASS_ADDED>0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2735.sh r4 > docs/evidence/2735/R4-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2735/R4-docs.txt"
+      ],
+      "assert": "exit 0 且含 DOCS_EXIT=0 UI_CART_RENTED_LABEL=1 UI_LABEL_CENTER_SPEC=1 UI_LABEL_STYLE_KEPT=1",
+      "actual": "PASS：ui.md §2.7 新增「已租出覆盖标签」条目——含文案已被租出（UI_CART_RENTED_LABEL=1）、显示条件 stock_status !== available、位于封面底部、居中口径写在块级覆盖容器 textAlign（UI_LABEL_CENTER_SPEC=1）、字号 9/白色 #fff/bold 保持且内边距不在调整范围（UI_LABEL_STYLE_KEPT=1）、H5 与 weapp 同源。",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "§2.7 缺条目、未写居中/字号保持、写成 weapp 专属实现 → FAIL",
+      "negative_result": "负例方向：§2.7 未写居中口径 → UI_LABEL_CENTER_SPEC=0；删掉字号/颜色保持说明 → UI_LABEL_STYLE_KEPT=0；写成 weapp 专属实现 → 条目缺「H5 与 weapp 同源」表述（R4 断言失败）。",
+      "pass": true
+    }
+  ]
+}
