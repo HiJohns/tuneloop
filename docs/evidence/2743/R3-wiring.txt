@@ -1,4 +1,4 @@
-# build=1.0.f2ea831 # commit=f2ea83179a28cd905ca725fbe389c2036507109f # dirty=false
+# build=1.0.10d5bf5 # commit=10d5bf541e7c49af749a156798ed96946b3da8db # dirty=false
 SCANNED_FILES=142
 HELPER_DEFS:
 backend/handlers/iam_org_delete.go:39:func deleteIAMOrganization(c *gin.Context, iamClient *services.IAMClient, orgID string, allowServiceFallback bool) error {

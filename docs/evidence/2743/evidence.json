@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "issue": 2743,
-  "build": "1.0.f2ea831",
-  "commit": "f2ea83179a28cd905ca725fbe389c2036507109f",
+  "build": "1.0.10d5bf5",
+  "commit": "10d5bf541e7c49af749a156798ed96946b3da8db",
   "dirty": false,
-  "plan_sha256": "51db86847dc92eaa423265f36f73a57af98d19e68df92c053b50924fdaa5f41c",
+  "plan_sha256": "eed1f4f82a33dfcaf4f7c8471a102163e07ac72259741e453f135e7273a0a4b6",
   "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
-  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2743 (branch issue-2743, base origin/develop 810a2ff8b)；Go go1.22.5 linux/amd64；ephemeral PG 127.0.0.1:15433 / tuneloop_test_local（testfixtures + fake IAM httptest）；重命令经 scripts/heavy-run.sh（host 锁）",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2743 (branch issue-2743, merged origin/develop 09a84471a)；Go go1.22.5 linux/amd64；ephemeral PG 127.0.0.1:15433 / tuneloop_test_local（testfixtures + fake IAM httptest）；重命令经 scripts/heavy-run.sh（host 锁）",
   "gate": {
-    "plan_sha256": "51db86847dc92eaa423265f36f73a57af98d19e68df92c053b50924fdaa5f41c"
+    "plan_sha256": "eed1f4f82a33dfcaf4f7c8471a102163e07ac72259741e453f135e7273a0a4b6"
   },
   "rows": [
     {
@@ -89,15 +89,30 @@
         "docs/evidence/2743/R6-backfill-compensation.txt"
       ],
       "assert": "exit 0；grep GO_TEST_EXIT=0、UPDATE_FAILURE_COMPENSATED=1、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、DRYRUN_IAM_CREATES=0、FIXTURE_GOFMT=0、R6_OK=1",
-      "actual": "PASS：DRYRUN_IAM_CREATES=0、DRYRUN_WRITES=0、UPDATE_FAILURE_COMPENSATED=1、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、IAM_FAILURE_EXPLICIT=1、FIXTURE_GOFMT=0、R6_OK=1、GO_TEST_EXIT=0",
+      "actual": "PASS：DRYRUN_WRITES=0、DRYRUN_IAM_CREATES=0、UPDATE_FAILURE_COMPENSATED=1、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、IAM_FAILURE_EXPLICIT=1、FIXTURE_GOFMT=0、R6_OK=1、GO_TEST_EXIT=0",
       "expected": "PASS",
       "negative": "夹具仍按旧 namespaced 路径计数或补偿删除未发生（UPDATE_FAILURE_COMPENSATED=0）→ FAIL",
       "negative_result": "未触发：fake IAM 的 /api/v1/organizations/ handler 对 DELETE 计数并回 204（与 beaconiam 真实路由一致），补偿删除被正确观测（UPDATE_FAILURE_COMPENSATED=1），站点 org_id 未被改写（UPDATE_FAILURE_UNTOUCHED=1），本地写入失败显式返回（UPDATE_FAILURE_EXPLICIT=1），夹具 gofmt 干净（FIXTURE_GOFMT=0）。缺陷版实证（还原 60163d4af 的夹具形态后同一定向命令）：UPDATE_FAILURE_COMPENSATED=0、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、RED_RC=1、--- FAIL: TestTransitBackfill2552_UpdateFailureCompensated，即补偿真实发生却被误判未补偿。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2743.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2743/R7-create-orphan-compensation.txt"
+      ],
+      "assert": "exit 0；grep GO_TEST_EXIT=0、ORPHAN_ORG_COMPENSATED=1、SITE_ROWS_ON_FAILURE=0、CREATE_STATUS=500、FIXTURE_GOFMT=0、R7_OK=1",
+      "actual": "PASS：ORPHAN_ORG_COMPENSATED=1、SITE_ROWS_ON_FAILURE=0、CREATE_STATUS=500、FIXTURE_GOFMT=0、GO_TEST_EXIT=0、R7_OK=1",
+      "expected": "PASS",
+      "negative": "夹具仍按旧 namespaced 路径计数（ORPHAN_ORG_COMPENSATED=0）、失败后残留 sites 行、或对外状态码非 500 → FAIL",
+      "negative_result": "未触发：fake IAM 的 /api/v1/organizations/ handler 在 DELETE（len(parts)==1）分支记录 org id 并回 204（与 beaconiam 真实路由一致），建站补偿删除被正确观测（ORPHAN_ORG_COMPENSATED=1），本地落库失败未留 sites 行（SITE_ROWS_ON_FAILURE=0），对外仍 500（CREATE_STATUS=500），夹具 gofmt 干净（FIXTURE_GOFMT=0）。缺陷版实证（把夹具回退到 bd63c2052 形态后同一定向命令）：ORPHAN_ORG_COMPENSATED=0、SITE_ROWS_ON_FAILURE=0、CREATE_STATUS=500、--- FAIL: TestTransitSiteCreate2552_OrphanCompensated，即补偿真实发生却被误判未补偿。",
       "pass": true
     }
   ],
   "fix_commits": [
     "2bd150efa0672d49963913b398ff9f82ed479a4e",
-    "f2ea83179a28cd905ca725fbe389c2036507109f"
+    "f2ea83179a28cd905ca725fbe389c2036507109f",
+    "10d5bf541e7c49af749a156798ed96946b3da8db"
   ]
 }

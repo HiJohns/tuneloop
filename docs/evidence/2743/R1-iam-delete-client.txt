@@ -1,26 +1,21 @@
-# build=1.0.f2ea831 # commit=f2ea83179a28cd905ca725fbe389c2036507109f # dirty=false
-[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1857175 at_ms=1796103998775 wait_ms=475
-[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1857175 wait_ms=475
-# github.com/mattn/go-sqlite3
-sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
-sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
-123133 |   zTail = strrchr(zName, '_');
-       |         ^
+# build=1.0.10d5bf5 # commit=10d5bf541e7c49af749a156798ed96946b3da8db # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-1839492 at_ms=1796149755986 wait_ms=147
+[heavy-lock] acquired scope=host slot=0 node=opencode-1839492 wait_ms=147
 [WARNING] No .env file found in common paths
 === RUN   TestDeleteOrganizationContract_2743
 === RUN   TestDeleteOrganizationContract_2743/200_service_then_user_token_path
-2026/12/01 05:46:46 [IAMClient] Obtained client credentials token, expires in 3600s
-2026/12/01 05:46:46 [IAMClient] Deleted organization: org_id=0f6f0d0e-0000-4000-8000-000000002743
-2026/12/01 05:46:46 [IAMClient] Deleted organization with user token: org_id=0f6f0d0e-0000-4000-8000-000000002743
+2026/12/01 18:33:01 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/01 18:33:01 [IAMClient] Deleted organization: org_id=0f6f0d0e-0000-4000-8000-000000002743
+2026/12/01 18:33:01 [IAMClient] Deleted organization with user token: org_id=0f6f0d0e-0000-4000-8000-000000002743
 === RUN   TestDeleteOrganizationContract_2743/403_forbidden_sentinel
     iam_client_delete_org_2743_test.go:215: R1_CASE=403_forbidden_sentinel typed=0 endpoint_missing=0 forbidden=1 org_not_found=0
 === RUN   TestDeleteOrganizationContract_2743/404_business_org_not_found
     iam_client_delete_org_2743_test.go:215: R1_CASE=404_business_org_not_found typed=0 endpoint_missing=0 forbidden=0 org_not_found=1
 === RUN   TestDeleteOrganizationContract_2743/404_transport_endpoint_missing
-2026/12/01 05:46:46 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/01 18:33:01 [IAMClient] Obtained client credentials token, expires in 3600s
     iam_client_delete_org_2743_test.go:215: R1_CASE=404_transport_endpoint_missing typed=1 endpoint_missing=1 forbidden=0 org_not_found=0
 === RUN   TestDeleteOrganizationContract_2743/500_typed_transient
-2026/12/01 05:46:46 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/01 18:33:01 [IAMClient] Obtained client credentials token, expires in 3600s
     iam_client_delete_org_2743_test.go:215: R1_CASE=500_typed_transient typed=1 endpoint_missing=0 forbidden=0 org_not_found=0
 === NAME  TestDeleteOrganizationContract_2743
     iam_client_delete_org_2743_test.go:238: PATH_SERVICE_OK=1
@@ -33,15 +28,15 @@ sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier f
     iam_client_delete_org_2743_test.go:245: R1_CASES=5
     iam_client_delete_org_2743_test.go:246: R1_FAIL=0
     iam_client_delete_org_2743_test.go:256: R1_OK=1
---- PASS: TestDeleteOrganizationContract_2743 (0.01s)
-    --- PASS: TestDeleteOrganizationContract_2743/200_service_then_user_token_path (0.00s)
+--- PASS: TestDeleteOrganizationContract_2743 (0.02s)
+    --- PASS: TestDeleteOrganizationContract_2743/200_service_then_user_token_path (0.01s)
     --- PASS: TestDeleteOrganizationContract_2743/403_forbidden_sentinel (0.00s)
-    --- PASS: TestDeleteOrganizationContract_2743/404_business_org_not_found (0.00s)
+    --- PASS: TestDeleteOrganizationContract_2743/404_business_org_not_found (0.01s)
     --- PASS: TestDeleteOrganizationContract_2743/404_transport_endpoint_missing (0.00s)
     --- PASS: TestDeleteOrganizationContract_2743/500_typed_transient (0.00s)
 PASS
-ok  	tuneloop-backend/services	0.062s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796104006916 hold_ms=8141
+ok  	tuneloop-backend/services	0.377s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796149983107 hold_ms=227121
 R1_CASE=403_forbidden_sentinel typed=0 endpoint_missing=0 forbidden=1 org_not_found=0
 R1_CASE=404_business_org_not_found typed=0 endpoint_missing=0 forbidden=0 org_not_found=1
 R1_CASE=404_transport_endpoint_missing typed=1 endpoint_missing=1 forbidden=0 org_not_found=0

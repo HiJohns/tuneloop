@@ -1,11 +1,6 @@
-# build=1.0.f2ea831 # commit=f2ea83179a28cd905ca725fbe389c2036507109f # dirty=false
-[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1859078 at_ms=1796104029440 wait_ms=831
-[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1859078 wait_ms=831
-# github.com/mattn/go-sqlite3
-sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
-sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
-123133 |   zTail = strrchr(zName, '_');
-       |         ^
+# build=1.0.10d5bf5 # commit=10d5bf541e7c49af749a156798ed96946b3da8db # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-1849383 at_ms=1796149985068 wait_ms=578
+[heavy-lock] acquired scope=host slot=0 node=opencode-1849383 wait_ms=578
 [WARNING] No .env file found in common paths
 === RUN   TestComputeOrphanOrgs_2743
     iam_orphan_orgs_2743_test.go:103: ORPHAN_ACTIVE_LISTED=1
@@ -23,8 +18,8 @@ sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier f
     iam_orphan_orgs_2743_test.go:144: R4_OK=1
 --- PASS: TestOrphanOrgCLIFlagWired_2743 (0.00s)
 PASS
-ok  	tuneloop-backend/services	0.054s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796104036246 hold_ms=6806
+ok  	tuneloop-backend/services	0.082s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796150011886 hold_ms=26818
 ORPHAN_ACTIVE_LISTED=1
 ORPHAN_REFERENCED_EXCLUDED=1
 ORPHAN_INACTIVE_EXCLUDED=1
