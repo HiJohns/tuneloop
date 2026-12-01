@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "issue": 2747,
+  "build": "1.0.e8b93e05b",
+  "commit": "e8b93e05badfd7f09d725bb6ac3917a1d2b37400",
+  "dirty": false,
+  "plan_sha256": "6b05b8ffd359b18e3a5a595d23e5d0815187c926acd2fa9b96370f3b81a0c2ac",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2747 (branch issue-2747, base origin/develop 9b75acb77); PostgreSQL test DB 127.0.0.1:15433 (per-run clone, testfixtures.SetupTestDB); gin in-process routes for GET /admin/personnel and GET /admin/user-management(/:id); resolveUserCache / PlanUserRolesBackfill executed directly against that DB; offline fixture reconcile (no DB writes); Go toolchain from golang.org/toolchain@go1.25.0; host heavy-lock via heavy-run.sh; GOTMPDIR=$(pwd)/tmp/gotmp",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2747.sh r1 > docs/evidence/2747/R1-cache-class.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2747/R1-cache-class.txt"
+      ],
+      "assert": "exit 0 且含 GO_BUILD_EXIT=0、CACHE_CLASS_TEST_EXIT=0、CLASS_SITE_ADMIN=1、CLASS_SITE_TECH=1、CLASS_MERCHANT_STAFF=1、CLASS_MERCHANT_TECH=1、CLASS_SHADOW_ROLE=USER、BASE_LACKS_DIRECT_PREDICATE=1、HEAD_HAS_DIRECT_PREDICATE=1",
+      "actual": "PASS：GO_BUILD_EXIT=0；CACHE_CLASS_TEST_EXIT=0；CLASS_SITE_ADMIN=1（网点管理员在影子 merchant_members.role='site_member' 存在时仍得 site_admin）、CLASS_SITE_TECH=1（网点技师 roles=[site_member,repair_technician] → repair_technician）、CLASS_MERCHANT_STAFF=1（直属 merchant_staff）、CLASS_MERCHANT_TECH=1（technician_profiles）、CLASS_SHADOW_ROLE=USER（仅影子行 → 主角色 USER，逐字不等于 site_member）；BASE_LACKS_DIRECT_PREDICATE=1（claim base 9b75acb77 的 role_derive.go 无 IsDirectMerchantRole）、HEAD_HAS_DIRECT_PREDICATE=1",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "CLASS_SHADOW_ROLE 落到 site_member（影子进入主角色）、任一类映射错位、GO_BUILD_EXIT 非 0、HEAD_HAS_DIRECT_PREDICATE 未命中 → FAIL",
+      "negative_result": "修复前 resolveUserCache 以 merchant_members 优先：同样的夹具下 CLASS_SITE_ADMIN 得 site_member（CLASS_SITE_ADMIN=0、CLASS_SHADOW_ROLE=site_member），即缺陷原形；若把 users.roles 当派生输入（D4 反例），回填进去的 site_member 会再次回流为主角色",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2747.sh r2 > docs/evidence/2747/R2-cache-context.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2747/R2-cache-context.txt"
+      ],
+      "assert": "exit 0 且含 CACHE_CONTEXT_TEST_EXIT=0、CONTEXT_SITE_ORG_FROM_SITES=1、CONTEXT_SHADOW_DOES_NOT_OVERWRITE=1、CONTEXT_DIRECT_PRECEDES=1、CACHE_IDEMPOTENT=1、CACHE_WRITES_NO_ROLES_MIRROR=1",
+      "actual": "PASS：CACHE_CONTEXT_TEST_EXIT=0；网点成员 + 影子商户行 → tenant 取 sites.tenant_id、org 取 sites.org_id（CONTEXT_SITE_ORG_FROM_SITES=1），未被影子行覆盖为商户组织（CONTEXT_SHADOW_DOES_NOT_OVERWRITE=1）；直属 merchant_admin + 网点成员并存 → 上下文取直属商户（CONTEXT_DIRECT_PRECEDES=1）；同一用户连跑两次三列完全一致（CACHE_IDEMPOTENT=1）；预置 users.roles=[site_member] 后重算，镜像逐字未变（CACHE_WRITES_NO_ROLES_MIRROR=1）",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "影子行把 org_id 写回商户组织（CONTEXT_SHADOW_DOES_NOT_OVERWRITE 不成立）、二次调用角色漂移（CACHE_IDEMPOTENT 不成立）、users.roles 被写入（CACHE_WRITES_NO_ROLES_MIRROR 不成立）→ FAIL",
+      "negative_result": "修复前 merchant 分支先命中即 return：夹具（site.org_id ≠ 商户组织）下 CONTEXT_SITE_ORG_FROM_SITES=0、CONTEXT_SHADOW_DOES_NOT_OVERWRITE=0；若在 reconcileUserCache 里顺手写 roles 镜像，CACHE_WRITES_NO_ROLES_MIRROR=0 且会与 IAM 的 functional_roles 打架",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2747.sh r3 > docs/evidence/2747/R3-personnel-direct.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2747/R3-personnel-direct.txt"
+      ],
+      "assert": "exit 0 且含 PERSONNEL_TEST_EXIT=0、DIRECT_STAFF_LISTED=1、SHADOW_MEMBER_ABSENT=1、SHADOW_MEMBER_ABSENT_DIRECT=1、SITE_MEMBER_STILL_LISTED=1、BYID_SHADOW_HIDDEN=1",
+      "actual": "PASS：PERSONNEL_TEST_EXIT=0；GET /admin/personnel（merchant 视图含 direct=true）中直属 merchant_staff 仍在（DIRECT_STAFF_LISTED=1）、影子行两种入口均不出现（SHADOW_MEMBER_ABSENT=1、SHADOW_MEMBER_ABSENT_DIRECT=1）、网点成员未被误伤（SITE_MEMBER_STILL_LISTED=1）；by-id 可见性判定对影子行返回 staffUserInvisible（BYID_SHADOW_HIDDEN=1）",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "影子行出现在商户视图或 direct=true（SHADOW_MEMBER_ABSENT 不成立）、直属 staff 消失、by-id 仍可打开影子行（BYID_SHADOW_HIDDEN 不成立）→ FAIL",
+      "negative_result": "修复前 personnelMerchantView 收全部 active merchant_members 行：影子行以 site_name=「直属商户」出现在列表与 direct=true（SHADOW_MEMBER_ABSENT=0、SHADOW_MEMBER_ABSENT_DIRECT=0），hasMerchantMembership 亦对影子行返回 true（BYID_SHADOW_HIDDEN=0）；若把白名单写成「排除全部 merchant_members」，则 DIRECT_STAFF_LISTED=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2747.sh r4 > docs/evidence/2747/R4-usermgmt-type.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2747/R4-usermgmt-type.txt"
+      ],
+      "assert": "exit 0 且含 USERMGMT_TEST_EXIT=0、PERSONNEL_TYPE_SHADOW=customer、STAFF_FILTER_EXCLUDES_SHADOW=1、DETAIL_SHADOW_CUSTOMER=1、STAFF_FILTER_KEEPS_SITE_MEMBER=1",
+      "actual": "PASS：USERMGMT_TEST_EXIT=0；影子用户 personnel_type=customer 且不在 personnel_type=staff 结果内（PERSONNEL_TYPE_SHADOW=customer、STAFF_FILTER_EXCLUDES_SHADOW=1）；详情端点同口径（DETAIL_SHADOW_CUSTOMER=1）；网点成员/师傅/直属 staff 仍判 staff（STAFF_FILTER_KEEPS_SITE_MEMBER=1）",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "PERSONNEL_TYPE_SHADOW=staff、影子用户出现在 personnel_type=staff 结果、网点成员被误排除 → FAIL",
+      "negative_result": "修复前 staffExists 只判「存在任一 merchant_members 行」：影子用户 PERSONNEL_TYPE_SHADOW=staff、STAFF_FILTER_EXCLUDES_SHADOW=0、DETAIL_SHADOW_CUSTOMER=0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2747.sh r5 > docs/evidence/2747/R5-backfill-shadow.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2747/R5-backfill-shadow.txt"
+      ],
+      "assert": "exit 0 且含 BACKFILL_TEST_EXIT=0、BACKFILL_SHADOW_SKIPPED=1、BACKFILL_DIRECT_INCLUDED=1",
+      "actual": "PASS：BACKFILL_TEST_EXIT=0；仅影子行（merchant_members.role='site_member'、空镜像）→ SkipNoStaff 且期望集合为空（BACKFILL_SHADOW_SKIPPED=1，SHADOW_DESIRED_EMPTY=1）；直属 merchant_staff 仍并入期望集合（BACKFILL_DIRECT_INCLUDED=1）；既有 #2703 用例 token 未变（PLAN_ROWS=4、PLAN_SKIP_NO_STAFF=1）",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "影子行期望集合含 site_member（BACKFILL_SHADOW_SKIPPED 不成立）、直属 merchant_staff 被误跳过 → FAIL",
+      "negative_result": "修复前 PlanUserRolesBackfill 直接把 merchantRoleByUser 并入 candidates：影子行期望集合={site_member} 且 hasStaffIdentity=true（BACKFILL_SHADOW_SKIPPED=0、SHADOW_DESIRED_EMPTY=0），#2703 回填后影子码进入 users.roles，经镜像回流再次成为主角色",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2747.sh r6 > docs/evidence/2747/R6-reconcile-allow.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2747/R6-reconcile-allow.txt"
+      ],
+      "assert": "exit 0 且含 RECONCILE_TEST_EXIT=0、RECONCILE_FN_MULTI_NOT_FLAGGED=1、RECONCILE_FN_NEGATIVE_STILL_FLAGGED=1、ROLE_MISMATCH=3、DB_WRITES=0",
+      "actual": "PASS：RECONCILE_TEST_EXIT=0；u-fn-multi（IAM STAFF + fn[site_member,site_admin]，本地 site_admin）不再产生 DETAIL（RECONCILE_FN_MULTI_NOT_FLAGGED=1）；反例 u-fn-negative（IAM STAFF + fn[site_member]，本地 site_admin）仍报（RECONCILE_FN_NEGATIVE_STILL_FLAGGED=1）；ROLE_MISMATCH=3（原 2 + 反例 1）；只读闸门 DB_WRITES=0；其余类别计数不变（TENANT=2/ORG=2/NIL=1/MISSING_LOCAL=1/ORPHAN=1/UNVERIFIED=1/AMBIGUOUS=1/MEMBER_ONLY=1）",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "u-fn-multi 仍出现在 DETAIL（RECONCILE_FN_MULTI_NOT_FLAGGED 不成立）、u-fn-negative 消失、DB_WRITES 非 0 → FAIL",
+      "negative_result": "修复前 allowed_local_roles 要求 iam_role_of_template(code)==relation_role：u-fn-multi 的 fn site_admin 映射为 ADMIN ≠ STAFF 被丢弃 → 该用户被误报为 ROLE_MISMATCH（ROLE_MISMATCH=2 且 u-fn-multi 出现在 DETAIL）；若去掉反例，删掉 base 映射直接接受任意 fn 会让 u-fn-negative 也不报（RECONCILE_FN_NEGATIVE_STILL_FLAGGED=0）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2747.sh r7 > docs/evidence/2747/R7-compile-smoke.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2747/R7-compile-smoke.txt"
+      ],
+      "assert": "exit 0 且含 GO_BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、GOFMT_CLEAN=1",
+      "actual": "PASS：GO_BUILD_EXIT=0（cd backend && go build ./...）；COMPILE_SMOKE_EXIT=0（go test ./... -run '^$' 全包编译冒烟）；GOFMT_CLEAN=1（gofmt -l 对 5 个改动 Go 文件输出为空）",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "go build ./... 非 0、编译冒烟非 0、gofmt -l 输出非空 → FAIL",
+      "negative_result": "任一改动文件漏 import（如把 services 引入 handlers 时未更新 import 块）→ GO_BUILD_EXIT 非 0；格式漂移（tab/空格）→ GOFMT_CLEAN=0",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2747.sh r8 > docs/evidence/2747/R8-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2747/R8-docs.txt"
+      ],
+      "assert": "exit 0 且含 DOCS_EXIT=0、API_MERGE_PRIORITY_UPDATED=1、API_SHADOW_DIRECT_SEMANTICS=1、RECONCILE_DOC_FN_UNION=1、RECONCILE_DOC_SHADOW_TERM=1",
+      "actual": "PASS：DOCS_EXIT=0；api.md 扫码绑定第 4 条写明「直属商户关系优先 + 影子行不参与主角色派生」（API_MERGE_PRIORITY_UPDATED=1）；10.18.0 人员列表/direct 写明直属白名单与影子排除（API_SHADOW_DIRECT_SEMANTICS=1）；对账文档写明 allow 并集 fn（RECONCILE_DOC_FN_UNION=1）与影子术语/不入镜像（RECONCILE_DOC_SHADOW_TERM=1）；结构断言 #2567 段仍在 10.18.0 之前（见 artifact 的 section-order 注释行）",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "api.md 仍写「merchant_members 优先」、人员管理仍把 merchant_members 全量当直属、对账文档仍写「正向映射等于关系角色」才并入 → FAIL",
+      "negative_result": "只改代码不改文档 → API_MERGE_PRIORITY_UPDATED=0；沿用旧对账口径描述 → RECONCILE_DOC_FN_UNION=0；把「影子」写成「直属员工」→ RECONCILE_DOC_SHADOW_TERM=0",
+      "pass": true
+    }
+  ]
+}

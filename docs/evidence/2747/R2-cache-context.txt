@@ -1,0 +1,37 @@
+# build=1.0.e8b93e05b # commit=e8b93e05badfd7f09d725bb6ac3917a1d2b37400 # dirty=false
+# FIXTURE=R2-context-idempotency SEED=site.org_id != merchant org + shadow row; direct+site both; same user twice; roles mirror pre-seeded
+# tree=e8b93e05badfd7f09d725bb6ac3917a1d2b37400
+# entry: resolveUserCache / reconcileUserCache（生产入口：成员变更事务内重算）
+# hard constraint: sites.org_id != 商户组织（否则影子覆盖缺陷在测试里不可见）
+  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d237849 at_ms=1796168987575 wait_ms=400
+  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d237849 wait_ms=400
+  | [WARNING] No .env file found in common paths
+  | 2026/12/01 23:49:59 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49 sslmode=disable
+  | 2026/12/01 23:50:00 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49
+  | 2026/12/01 23:50:00 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49'
+  | === RUN   TestUserCache2747ContextAndIdempotency
+  | 2026/12/01 23:50:00 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49 sslmode=disable
+  | 2026/12/01 23:50:00 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49
+  | 2026/12/01 23:50:00 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49'
+  | 
+  | 2026/12/01 23:50:02 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+  | [0m[31;1m[936.330ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+  | CONTEXT_SITE_ORG_FROM_SITES=1
+  | CONTEXT_SHADOW_DOES_NOT_OVERWRITE=1
+  | CONTEXT_DIRECT_PRECEDES=1
+  | 2026/12/01 23:50:02 [UserCache] reconciled user=fa434512-9b11-4c45-9d53-578586e61633 role=repair_technician tenant=a94872c6-c526-41c3-825f-6ebe6d60bc8e org=a2e901ef-082a-4a3c-b246-7e746bd20ad0
+  | 2026/12/01 23:50:02 [UserCache] reconciled user=fa434512-9b11-4c45-9d53-578586e61633 role=repair_technician tenant=a94872c6-c526-41c3-825f-6ebe6d60bc8e org=a2e901ef-082a-4a3c-b246-7e746bd20ad0
+  | CACHE_IDEMPOTENT=1
+  | 2026/12/01 23:50:02 [UserCache] reconciled user=9f47b3bb-a70d-411e-843a-3b08bce05b39 role=site_admin tenant=a94872c6-c526-41c3-825f-6ebe6d60bc8e org=a2e901ef-082a-4a3c-b246-7e746bd20ad0
+  | CACHE_WRITES_NO_ROLES_MIRROR=1
+  | --- PASS: TestUserCache2747ContextAndIdempotency (1.47s)
+  | PASS
+  | ok  	tuneloop-backend/handlers	3.130s
+  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796169003601 hold_ms=16026
+CACHE_CONTEXT_TEST_EXIT=0
+CONTEXT_SITE_ORG_FROM_SITES=1
+CONTEXT_SHADOW_DOES_NOT_OVERWRITE=1
+CONTEXT_DIRECT_PRECEDES=1
+CACHE_IDEMPOTENT=1
+CACHE_WRITES_NO_ROLES_MIRROR=1
+# RESULT=PASS
