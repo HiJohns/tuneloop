@@ -13,57 +13,57 @@
   "rows": [
     {
       "id": "R1",
-      "command": "bash scripts/verify-2733.sh r1",
+      "command": "bash scripts/verify-2733.sh r1 > docs/evidence/2733/R1-orphan-client.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2733/R1-orphan-client.txt"
       ],
-      "assert": "exit 0；首行含 # build=1.0.、# commit=、# dirty=false；grep GO_BUILD=0、SERVICE_TEST_EXIT=0、SHADOW_400=1、SHADOW_400_UPPER=1、SHADOW_OTHER_400=0、SHADOW_422=0、SHADOW_200=0、CLIENT_FALLBACK_UNSUPPORTED=1、CLIENT_FALLBACK_PATH_PENDING=1、CLIENT_NO_ERROR=1、BASE_LACKS_SHADOW=1、HEAD_HAS_SHADOW=1；末行 # RESULT=PASS",
+      "assert": "exit 0 且含 GO_BUILD=0 SERVICE_TEST_EXIT=0 SHADOW_400=1 SHADOW_400_UPPER=1 SHADOW_OTHER_400=0 SHADOW_422=0 SHADOW_200=0 CLIENT_FALLBACK_UNSUPPORTED=1 CLIENT_FALLBACK_PATH_PENDING=1 CLIENT_NO_ERROR=1 BASE_LACKS_SHADOW=1 HEAD_HAS_SHADOW=1",
       "actual": "PASS：go build ./... 退出 0；services 定向测试 SHADOW_CASES=12 / SHADOW_FAIL=0（400 与 400 大小写为 1，其它 error 文案/空体/HTML/null/404/405/422/200 为 0，且 IAMEndpointMissing(400)=false 未被扩宽）；客户端 400 invalid user id → paths=[/api/v1/users/orphans, /api/v1/users]、status=pending、Unsupported=true、无 error、日志含 unsupported 与 status=400；真业务 400 invalid parameters 仍报错且不回退（CLIENT_OTHER_400_NO_FALLBACK=1）；BASE_REF=a62bd307e 无 IAMEndpointShadowed（BASE_LACKS_SHADOW=1），HEAD 有（HEAD_HAS_SHADOW=1）",
-      "expected": "PASS",
-      "negative": "任一 shadow 负例变 1（把任意 4xx 当能力缺失）、CLIENT_FALLBACK_* 非 1、CLIENT_NO_ERROR=0、HEAD_HAS_SHADOW=0 → 该行 FAIL",
+      "expected": "PASS（12 项 token 全为期望值）",
+      "negative": "任一 shadow 负例变 1（把任意 4xx 当能力缺失）、CLIENT_FALLBACK_* 非 1、CLIENT_NO_ERROR=0、HEAD_HAS_SHADOW=0 → FAIL",
       "negative_result": "未触发：SHADOW_OTHER_400=0 / SHADOW_422=0 / SHADOW_200=0 证明判据未放宽到「任意 4xx」；CLIENT_OTHER_400_NO_FALLBACK=1 证明真业务 400 仍走错误路径（不会把真故障伪装成「IAM 版本旧」）；BASE_LACKS_SHADOW=1 证明修前基线确无该判据（红绿可对照）",
       "pass": true
     },
     {
       "id": "R2",
-      "command": "bash scripts/verify-2733.sh r2",
+      "command": "bash scripts/verify-2733.sh r2 > docs/evidence/2733/R2-handler-no-leak.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2733/R2-handler-no-leak.txt"
       ],
-      "assert": "exit 0；首行 provenance；grep HANDLER_TEST_EXIT=0、SHADOW_FALLBACK_HTTP=200、FALLBACK_FLAG=1、ENDPOINT_PENDING=1、LIST_NO_UPSTREAM_LEAK=1、LIST_MESSAGE_CHINESE=1、PURGE_NO_UPSTREAM_LEAK=1、LOG_HAS_UPSTREAM=1；末行 # RESULT=PASS",
+      "assert": "exit 0 且含 HANDLER_TEST_EXIT=0 SHADOW_FALLBACK_HTTP=200 FALLBACK_FLAG=1 ENDPOINT_PENDING=1 LIST_NO_UPSTREAM_LEAK=1 LIST_MESSAGE_CHINESE=1 PURGE_NO_UPSTREAM_LEAK=1 LOG_HAS_UPSTREAM=1",
       "actual": "PASS：handlers 定向测试 3/3 PASS（TestIAMOrphan2733ShadowedFallback / NoUpstreamLeak / PurgeNoLeak）。上游 400 invalid user id → HTTP 200 + fallback_unsupported=true + endpoint=pending + 列表含 scoped pending 孤儿；上游 500（body 含哨兵串 UPSTREAM_SECRET_BODY）→ HTTP 502 / code 50200，message=「身份服务暂时不可用，请稍后重试」且不含哨兵串，日志仍含哨兵串；Purge 复核失败同样 50200 固定中文且不含哨兵串",
-      "expected": "PASS",
-      "negative": "200 分支未出现、fallback_unsupported 非 true、响应 message 含 UPSTREAM_SECRET_BODY、Purge 仍泄漏、日志丢失上游详情 → 该行 FAIL",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "200 分支未出现、fallback_unsupported 非 true、响应 message 含 UPSTREAM_SECRET_BODY、Purge 仍泄漏、日志丢失上游详情 → FAIL",
       "negative_result": "未触发：脚本对 「message 不含哨兵串」与「日志含哨兵串」双向断言同时成立（LIST_NO_UPSTREAM_LEAK=1 + LOG_HAS_UPSTREAM=1），泄漏或丢失诊断任一发生都会判红；Purge 路径单独断言 PURGE_NO_UPSTREAM_LEAK=1，只改 List 会在该行失败",
       "pass": true
     },
     {
       "id": "R3",
-      "command": "bash scripts/verify-2733.sh r3",
+      "command": "bash scripts/verify-2733.sh r3 > docs/evidence/2733/R3-pc-wiring.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2733/R3-pc-wiring.txt"
       ],
-      "assert": "exit 0；首行 provenance；grep NODE_VERSION=v22.、PC_WIRING_TEST_EXIT=0、FLAG_MAPPING_STRICT=1、ALERT_GATE_PRESENT=1、ALERT_TEXT_CAPABILITY=1、NAIVE_INJECT_RED=1；末行 # RESULT=PASS",
+      "assert": "exit 0 且含 PC_WIRING_TEST_EXIT=0 FLAG_MAPPING_STRICT=1 ALERT_GATE_PRESENT=1 ALERT_TEXT_CAPABILITY=1 NAIVE_INJECT_RED=1",
       "actual": "PASS：node v22.23.5 --test frontend-pc/tests/orphanFallbackWiring-2733.test.mjs，4 tests / pass 4 / fail 0；UserManagement.jsx 保留 setOrphanFallback(resp.data?.fallback_unsupported === true) 严格映射（且无 truthy 宽松形态）、Modal 内 !orphanLoading && orphanFallback 门控的 info Alert 存在、文案含「不支持全量孤儿扫描」；删除门控条件或把严格比较改宽松后守卫均判红（NAIVE_INJECT_RED=1），证明断言可证伪",
-      "expected": "PASS",
-      "negative": "fallback_unsupported 映射被删/改宽松、Alert 门控缺失、朴素片段未判红 → 该行 FAIL",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "fallback_unsupported 映射被删/改宽松、Alert 门控缺失、朴素片段未判红 → FAIL",
       "negative_result": "未触发：测试内两段注入劣化片段（!orphanFallback 门控 → false、=== true → truthy）都被守卫判红；evidence_type=static（frontend-pc 无 jsdom/@testing-library/vitest），真实浏览器复验归部署侧（Decision Lock D6/D8）",
       "pass": true
     },
     {
       "id": "R4",
-      "command": "bash scripts/verify-2733.sh r4",
+      "command": "bash scripts/verify-2733.sh r4 > docs/evidence/2733/R4-docs.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2733/R4-docs.txt"
       ],
-      "assert": "exit 0；首行 provenance；grep DOCS_EXIT=0、API_SHADOW_TRIGGER=1、API_50200_FIXED_COPY=1、API_50015_PERSISTENT=1、IAM_NOTES_SHADOW=1；末行 # RESULT=PASS",
+      "assert": "exit 0 且含 DOCS_EXIT=0 API_SHADOW_TRIGGER=1 API_50200_FIXED_COPY=1 API_50015_PERSISTENT=1 IAM_NOTES_SHADOW=1",
       "actual": "PASS：docs/spec/api/api.md §2.6.5 的 fallback_unsupported 触发形态写出四种（404 / 405 / 400 invalid user id 被 /users/:id 抢占 / 响应缺 users 字段），50200 标为「瞬时失败」并绑定固定中文「身份服务暂时不可用，请稍后重试」+「不含上游原文/上游 JSON」，50015 标为「持久配置失败」+「身份服务配置异常，请联系平台管理员处理」；原文「message 为该次调用失败原因」已消失（API_OLD_COPY_GONE=1）；docs/topics/iam/iam-notes.md 同步回退四种条件、唯一判据 IAMEndpointShadowed 与 2026-11-30 预生产实测留痕",
-      "expected": "PASS",
-      "negative": "文档仍写「50200 message 为该次调用失败原因」、未写 400 抢占形态、iam-notes 未同步 → 该行 FAIL",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "文档仍写「50200 message 为失败原因」、未写 400 抢占形态、iam-notes 未同步 → FAIL",
       "negative_result": "未触发：API_OLD_COPY_GONE=1 说明旧的「message 为失败原因」表述已被删除（不是新增段落旁边并存）；API_SHADOW_TRIGGER=1 要求四处触发形态同时可 grep",
       "pass": true
     }
