@@ -150,6 +150,16 @@ func (f *backfillIAMRecorder) newServer(t *testing.T) *httptest.Server {
 		trimmed := strings.TrimPrefix(r.URL.Path, "/api/v1/organizations/")
 		parts := strings.Split(trimmed, "/")
 		body := readBody(r)
+		// #2743：上游真实契约是 `DELETE /api/v1/organizations/{id}`（软停用）。
+		// 旧夹具只在 namespaced 路由计数删除，建模的是上游从未注册的路径，
+		// 会让「补偿删除真实发生」被误判成未补偿。
+		if r.Method == http.MethodDelete && len(parts) == 1 && parts[0] != "" {
+			f.mu.Lock()
+			f.deletes++
+			f.mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if strings.HasSuffix(r.URL.Path, "/bind") && len(parts) >= 4 {
 			f.mu.Lock()
 			f.bindUsers = append(f.bindUsers, parts[2]) // /{org}/users/{user}/bind
