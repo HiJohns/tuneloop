@@ -1,0 +1,37 @@
+# build=1.0.2bd150e # commit=2bd150efa0672d49963913b398ff9f82ed479a4e # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1496840 at_ms=1796099129216 wait_ms=97071
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1496840 wait_ms=97071
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[WARNING] No .env file found in common paths
+=== RUN   TestComputeOrphanOrgs_2743
+    iam_orphan_orgs_2743_test.go:103: ORPHAN_ACTIVE_LISTED=1
+    iam_orphan_orgs_2743_test.go:104: ORPHAN_REFERENCED_EXCLUDED=1
+    iam_orphan_orgs_2743_test.go:105: ORPHAN_INACTIVE_EXCLUDED=1
+    iam_orphan_orgs_2743_test.go:106: ORPHAN_PRIMARY_EXCLUDED=1
+    iam_orphan_orgs_2743_test.go:107: ORPHAN_ORDER_STABLE=1
+    iam_orphan_orgs_2743_test.go:108: ORPHAN_CASES=5
+    iam_orphan_orgs_2743_test.go:109: ORPHAN_FAIL=0
+--- PASS: TestComputeOrphanOrgs_2743 (0.00s)
+=== RUN   TestComputeOrphanOrgsEmpty_2743
+--- PASS: TestComputeOrphanOrgsEmpty_2743 (0.00s)
+=== RUN   TestOrphanOrgCLIFlagWired_2743
+    iam_orphan_orgs_2743_test.go:134: CLI_FLAG_WIRED=1
+    iam_orphan_orgs_2743_test.go:144: R4_OK=1
+--- PASS: TestOrphanOrgCLIFlagWired_2743 (0.01s)
+PASS
+ok  	tuneloop-backend/services	0.029s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796099132849 hold_ms=3633
+ORPHAN_ACTIVE_LISTED=1
+ORPHAN_REFERENCED_EXCLUDED=1
+ORPHAN_INACTIVE_EXCLUDED=1
+ORPHAN_PRIMARY_EXCLUDED=1
+ORPHAN_ORDER_STABLE=1
+ORPHAN_CASES=5
+ORPHAN_FAIL=0
+CLI_FLAG_WIRED=1
+R4_OK=1
+GO_TEST_EXIT=0

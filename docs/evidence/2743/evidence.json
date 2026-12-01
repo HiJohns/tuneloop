@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "issue": 2743,
+  "build": "1.0.2bd150e",
+  "commit": "2bd150efa0672d49963913b398ff9f82ed479a4e",
+  "dirty": false,
+  "plan_sha256": "d31cd9605e3203fe230315742bc8e2866f088c38a51a98fd3efedb6e908ce585",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2743 (branch issue-2743, base origin/develop 810a2ff8b)；Go go1.22.5 linux/amd64；ephemeral PG 127.0.0.1:15433 / tuneloop_test_local（testfixtures + fake IAM httptest）；重命令经 scripts/heavy-run.sh（host 锁）",
+  "gate": {
+    "plan_sha256": "d31cd9605e3203fe230315742bc8e2866f088c38a51a98fd3efedb6e908ce585"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2743.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2743/R1-iam-delete-client.txt"
+      ],
+      "assert": "exit 0；grep GO_TEST_EXIT=0、PATH_SERVICE_OK=1、PATH_USER_OK=1、NAMESPACED_DELETE_PATH=0、FORBIDDEN_SENTINEL=1、BIZ404_SENTINEL=1、SVC404_ENDPOINT_MISSING=1、SVC500_TYPED=1、R1_CASES=5、R1_FAIL=0、R1_OK=1",
+      "actual": "PASS：R1_CASE=403_forbidden_sentinel typed=0 endpoint_missing=0 forbidden=1 org_not_found=0、R1_CASE=404_business_org_not_found typed=0 endpoint_missing=0 forbidden=0 org_not_found=1、R1_CASE=404_transport_endpoint_missing typed=1 endpoint_missing=1 forbidden=0 org_not_found=0、R1_CASE=500_typed_transient typed=1 endpoint_missing=0 forbidden=0 org_not_found=0、PATH_SERVICE_OK=1、PATH_USER_OK=1、NAMESPACED_DELETE_PATH=0、FORBIDDEN_SENTINEL=1、BIZ404_SENTINEL=1、SVC404_ENDPOINT_MISSING=1、SVC500_TYPED=1、R1_CASES=5、R1_FAIL=0、R1_OK=1、GO_TEST_EXIT=0",
+      "expected": "PASS",
+      "negative": "路径仍含 namespaces/、403 未映射 ErrIAMForbidden、业务 404 与端点缺失不可判别 → FAIL",
+      "negative_result": "未触发：两路请求路径逐字为 /api/v1/organizations/<org>（PATH_SERVICE_OK=1、PATH_USER_OK=1），namespaced 删除路径 0 次（NAMESPACED_DELETE_PATH=0），403 命中 ErrIAMForbidden（FORBIDDEN_SENTINEL=1），业务 404 保持哨兵（BIZ404_SENTINEL=1）而传输层 404 走类型化错误（SVC404_ENDPOINT_MISSING=1）。若路径回归 namespaced、或 403/404 哨兵不可判别，该行即 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2743.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2743/R2-site-delete.txt"
+      ],
+      "assert": "exit 0；grep GO_TEST_EXIT=0、DEL_HTTP=200、DEL_IAM_CALLS=1、DEL_PATH_OK=1、DEL_LOCAL_STATUS=closed、DEL_FAIL_HTTP=502、DEL_FAIL_CODE=50200、DEL_FAIL_LOCAL_STATUS=active、DEL_ESC_USER_CALLS=1、DEL_ESC_SVC_CALLS=1、DEL_EM_HTTP=500、DEL_EM_CODE=50015、DEL_EM_LOCAL_STATUS=active、DEL_BIZ404_HTTP=200、DEL_ANCHOR_HTTP=400、DEL_ANCHOR_CODE=40002、DEL_ANCHOR_IAM_CALLS=0、DEL_NOORG_IAM_CALLS=0、DEL_CASES=7、DEL_CASES_FAIL=0、R2_OK=1",
+      "actual": "PASS：DEL_HTTP=200、DEL_IAM_CALLS=1、DEL_PATH_OK=1、DEL_USER_AUTH=1、DEL_LOCAL_STATUS=closed、DEL_FAIL_HTTP=502、DEL_FAIL_CODE=50200、DEL_FAIL_LOCAL_STATUS=active、DEL_ESC_USER_CALLS=1、DEL_ESC_SVC_CALLS=1、DEL_ESC_HTTP=200、DEL_EM_HTTP=500、DEL_EM_CODE=50015、DEL_EM_LOCAL_STATUS=active、DEL_BIZ404_HTTP=200、DEL_BIZ404_LOCAL_STATUS=closed、DEL_ANCHOR_HTTP=400、DEL_ANCHOR_CODE=40002、DEL_ANCHOR_IAM_CALLS=0、DEL_NOORG_IAM_CALLS=0、DEL_CASES=7、DEL_CASES_FAIL=0、R2_OK=1、GO_TEST_EXIT=0",
+      "expected": "PASS",
+      "negative": "IAM 失败仍回 200、失败后本地被写 closed、403 直接对外报错不升级、删除锚点网点、未绑定组织仍调 IAM → FAIL",
+      "negative_result": "未触发：IAM 失败回 502/50200 且本地仍 active（DEL_FAIL_HTTP=502、DEL_FAIL_CODE=50200、DEL_FAIL_LOCAL_STATUS=active），403 升级服务凭据后成功（DEL_ESC_USER_CALLS=1、DEL_ESC_SVC_CALLS=1、DEL_ESC_HTTP=200），锚点网点 400/40002 且 IAM 调用 0，未绑定组织不调 IAM（DEL_NOORG_IAM_CALLS=0）。若任一失败分支回 200 或在失败后写本地，该行即 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2743.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2743/R3-wiring.txt"
+      ],
+      "assert": "exit 0；grep NAMESPACED_DELETE_PATH=0、ORG_DELETE_HELPER_DEFS=1、SITE_DELETE_HELPER_USES=2、USER_TOKEN_DIRECT_DELETES=0、R3_OK=1",
+      "actual": "PASS：SCANNED_FILES=142、NAMESPACED_DELETE_PATH=0、ORG_DELETE_HELPER_DEFS=1、SITE_DELETE_HELPER_USES=2、USER_TOKEN_DIRECT_DELETES=0、R3_OK=1",
+      "expected": "PASS",
+      "negative": "任一 handler 自行实现凭据升级（USER_TOKEN_DIRECT_DELETES>0）或残留 namespaced 删除路径 → FAIL",
+      "negative_result": "未触发：升级逻辑只有一份（ORG_DELETE_HELPER_DEFS=1），删除入口与建网点补偿共用同一 helper（SITE_DELETE_HELPER_USES=2），handler 侧无第二处 DeleteOrganizationWithToken（USER_TOKEN_DIRECT_DELETES=0），坏路径清零（NAMESPACED_DELETE_PATH=0）。若出现第二份升级实现或坏路径回归，该行即 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2743.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2743/R4-orphan-report.txt"
+      ],
+      "assert": "exit 0；grep GO_TEST_EXIT=0、ORPHAN_ACTIVE_LISTED=1、ORPHAN_REFERENCED_EXCLUDED=1、ORPHAN_INACTIVE_EXCLUDED=1、ORPHAN_PRIMARY_EXCLUDED=1、ORPHAN_ORDER_STABLE=1、ORPHAN_CASES=5、ORPHAN_FAIL=0、CLI_FLAG_WIRED=1、R4_OK=1",
+      "actual": "PASS：ORPHAN_ACTIVE_LISTED=1、ORPHAN_REFERENCED_EXCLUDED=1、ORPHAN_INACTIVE_EXCLUDED=1、ORPHAN_PRIMARY_EXCLUDED=1、ORPHAN_ORDER_STABLE=1、ORPHAN_CASES=5、ORPHAN_FAIL=0、CLI_FLAG_WIRED=1、R4_OK=1、GO_TEST_EXIT=0",
+      "expected": "PASS",
+      "negative": "inactive/primary/已引用组织被列入，或排序不稳定，或 CLI 未接线 → FAIL",
+      "negative_result": "未触发：active 未引用组织被列出（ORPHAN_ACTIVE_LISTED=1），inactive/primary/已引用/缺 id 四类全部排除（ORPHAN_INACTIVE_EXCLUDED=1、ORPHAN_PRIMARY_EXCLUDED=1、ORPHAN_REFERENCED_EXCLUDED=1、ORPHAN_CASES=5），输出按 (name,id) 稳定（ORPHAN_ORDER_STABLE=1），CLI flag 已接线且报告无写路径（CLI_FLAG_WIRED=1）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2743.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2743/R5-build-docs.txt"
+      ],
+      "assert": "exit 0；grep BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0、API_DELETE_IAM_FIRST=1、API_DELETE_ERROR_MAP=1、API_DELETE_ANCHOR_GUARD=1、R5_OK=1",
+      "actual": "PASS：BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0、API_DELETE_IAM_FIRST=1、API_DELETE_ERROR_MAP=1、API_DELETE_ANCHOR_GUARD=1、R5_OK=1",
+      "expected": "PASS",
+      "negative": "任一 ≠0，或 api.md 删除网点章节未写 IAM 先行/错误映射/锚点守卫 → FAIL",
+      "negative_result": "未触发：go build ./... 与编译冒烟（go test ./... -run ^$）均 exit 0（BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0），gofmt 无差异（GOFMT_DIFF=0），api.md §4.5.3 已写 IAM 权威先行/错误映射表/锚点守卫（API_DELETE_IAM_FIRST=1、API_DELETE_ERROR_MAP=1、API_DELETE_ANCHOR_GUARD=1）。",
+      "pass": true
+    }
+  ]
+}

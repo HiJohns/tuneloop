@@ -1,0 +1,59 @@
+# build=1.0.2bd150e # commit=2bd150efa0672d49963913b398ff9f82ed479a4e # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1483189 at_ms=1796098958768 wait_ms=69950
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1483189 wait_ms=69950
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[WARNING] No .env file found in common paths
+=== RUN   TestDeleteOrganizationContract_2743
+=== RUN   TestDeleteOrganizationContract_2743/200_service_then_user_token_path
+2026/12/01 04:22:42 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/01 04:22:42 [IAMClient] Deleted organization: org_id=0f6f0d0e-0000-4000-8000-000000002743
+2026/12/01 04:22:42 [IAMClient] Deleted organization with user token: org_id=0f6f0d0e-0000-4000-8000-000000002743
+=== RUN   TestDeleteOrganizationContract_2743/403_forbidden_sentinel
+    iam_client_delete_org_2743_test.go:215: R1_CASE=403_forbidden_sentinel typed=0 endpoint_missing=0 forbidden=1 org_not_found=0
+=== RUN   TestDeleteOrganizationContract_2743/404_business_org_not_found
+    iam_client_delete_org_2743_test.go:215: R1_CASE=404_business_org_not_found typed=0 endpoint_missing=0 forbidden=0 org_not_found=1
+=== RUN   TestDeleteOrganizationContract_2743/404_transport_endpoint_missing
+2026/12/01 04:22:42 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_client_delete_org_2743_test.go:215: R1_CASE=404_transport_endpoint_missing typed=1 endpoint_missing=1 forbidden=0 org_not_found=0
+=== RUN   TestDeleteOrganizationContract_2743/500_typed_transient
+2026/12/01 04:22:42 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_client_delete_org_2743_test.go:215: R1_CASE=500_typed_transient typed=1 endpoint_missing=0 forbidden=0 org_not_found=0
+=== NAME  TestDeleteOrganizationContract_2743
+    iam_client_delete_org_2743_test.go:238: PATH_SERVICE_OK=1
+    iam_client_delete_org_2743_test.go:239: PATH_USER_OK=1
+    iam_client_delete_org_2743_test.go:240: NAMESPACED_DELETE_PATH=0
+    iam_client_delete_org_2743_test.go:241: FORBIDDEN_SENTINEL=1
+    iam_client_delete_org_2743_test.go:242: BIZ404_SENTINEL=1
+    iam_client_delete_org_2743_test.go:243: SVC404_ENDPOINT_MISSING=1
+    iam_client_delete_org_2743_test.go:244: SVC500_TYPED=1
+    iam_client_delete_org_2743_test.go:245: R1_CASES=5
+    iam_client_delete_org_2743_test.go:246: R1_FAIL=0
+    iam_client_delete_org_2743_test.go:256: R1_OK=1
+--- PASS: TestDeleteOrganizationContract_2743 (0.02s)
+    --- PASS: TestDeleteOrganizationContract_2743/200_service_then_user_token_path (0.01s)
+    --- PASS: TestDeleteOrganizationContract_2743/403_forbidden_sentinel (0.00s)
+    --- PASS: TestDeleteOrganizationContract_2743/404_business_org_not_found (0.00s)
+    --- PASS: TestDeleteOrganizationContract_2743/404_transport_endpoint_missing (0.00s)
+    --- PASS: TestDeleteOrganizationContract_2743/500_typed_transient (0.00s)
+PASS
+ok  	tuneloop-backend/services	0.074s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796098962714 hold_ms=3946
+R1_CASE=403_forbidden_sentinel typed=0 endpoint_missing=0 forbidden=1 org_not_found=0
+R1_CASE=404_business_org_not_found typed=0 endpoint_missing=0 forbidden=0 org_not_found=1
+R1_CASE=404_transport_endpoint_missing typed=1 endpoint_missing=1 forbidden=0 org_not_found=0
+R1_CASE=500_typed_transient typed=1 endpoint_missing=0 forbidden=0 org_not_found=0
+PATH_SERVICE_OK=1
+PATH_USER_OK=1
+NAMESPACED_DELETE_PATH=0
+FORBIDDEN_SENTINEL=1
+BIZ404_SENTINEL=1
+SVC404_ENDPOINT_MISSING=1
+SVC500_TYPED=1
+R1_CASES=5
+R1_FAIL=0
+R1_OK=1
+GO_TEST_EXIT=0

@@ -1,0 +1,101 @@
+# build=1.0.2bd150e # commit=2bd150efa0672d49963913b398ff9f82ed479a4e # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1490381 at_ms=1796099022500 wait_ms=58124
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1490381 wait_ms=58124
+[WARNING] No .env file found in common paths
+2026/12/01 04:23:48 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/12/01 04:23:49 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/12/01 04:23:49 [DB] Connected to database 'tuneloop_test'
+=== RUN   TestDeleteSiteIAMFirst_2743
+2026/12/01 04:23:49 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/12/01 04:23:49 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/12/01 04:23:49 [DB] Connected to database 'tuneloop_test'
+
+2026/12/01 04:23:50 [32m/tmp/opencode/tuneloop/wt-2743/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[597.920ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestDeleteSiteIAMFirst_2743/1_success_closes_local_site_after_IAM_delete
+2026/12/01 04:23:50 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/01 04:23:50 [TenantScope][observe] auto-scope injected for table=instruments (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/01 04:23:50 [TenantScope][observe] auto-scope injected for table=site_members (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/01 04:23:50 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:32937, clientID=test-ns, namespace=test-ns
+2026/12/01 04:23:50 [IAMClient] Deleted organization with user token: org_id=1f00ed44-425f-4a9d-a1bc-18bc68d661c2
+2026/12/01 04:23:50 [DeleteSite] IAM organization deactivated site=b7270555-6a43-49ce-8278-f32444292659 org=1f00ed44-425f-4a9d-a1bc-18bc68d661c2
+=== RUN   TestDeleteSiteIAMFirst_2743/2_transient_IAM_failure_answers_502_and_keeps_the_local_site_active
+2026/12/01 04:23:50 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41143, clientID=test-ns, namespace=test-ns
+2026/12/01 04:23:50 [DeleteSite] IAM organization delete failed site=53ffb4fd-bff1-4681-8c7b-243619705f1e org=9ede2e09-73d1-44c1-8b79-034cc91e7b41: DeleteOrganization returned status 500: {"error":"boom"}
+2026/12/01 04:23:50 [IAMFailure] kind=transient upstream_status=500 route=/api/merchant/sites/:id
+=== RUN   TestDeleteSiteIAMFirst_2743/3_user-token_403_escalates_to_service_credentials
+2026/12/01 04:23:50 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:36603, clientID=test-ns, namespace=test-ns
+2026/12/01 04:23:50 [IAMOrgDelete] IAM organization delete escalated to service credentials user=f0be550b-fa90-482b-a88a-568f9b29ec71 org=0f26bdc1-db39-4ea5-9914-8fbce7cfefd8
+2026/12/01 04:23:50 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/01 04:23:50 [IAMClient] Deleted organization: org_id=0f26bdc1-db39-4ea5-9914-8fbce7cfefd8
+2026/12/01 04:23:50 [DeleteSite] IAM organization deactivated site=50853f7d-064b-4680-97a4-20a6c0932d85 org=0f26bdc1-db39-4ea5-9914-8fbce7cfefd8
+=== RUN   TestDeleteSiteIAMFirst_2743/4_missing_upstream_endpoint_answers_500/50015
+2026/12/01 04:23:50 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39975, clientID=test-ns, namespace=test-ns
+2026/12/01 04:23:50 [DeleteSite] IAM organization delete failed site=4046c2bb-d582-48e9-a5a2-ce06cf50b6f7 org=4648f877-67df-4143-8218-6091f018c68c: DeleteOrganization returned status 404: {"message":"Not Found"}
+2026/12/01 04:23:50 [IAMFailure] kind=config upstream_status=404 endpoint_missing=true
+=== RUN   TestDeleteSiteIAMFirst_2743/5_business_404_is_idempotent_success
+2026/12/01 04:23:50 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:35413, clientID=test-ns, namespace=test-ns
+2026/12/01 04:23:50 [DeleteSite] IAM organization delete failed site=6f02df7c-253c-4947-9122-2d1cdf6207d9 org=b571b280-d257-4475-97bf-2b09f5642c8b: iam organization not found: {"error":"organization not found"}
+2026/12/01 04:23:50 [DeleteSite] IAM organization already gone site=6f02df7c-253c-4947-9122-2d1cdf6207d9 org=b571b280-d257-4475-97bf-2b09f5642c8b
+=== RUN   TestDeleteSiteIAMFirst_2743/6_anchor_site_is_rejected_before_IAM
+=== RUN   TestDeleteSiteIAMFirst_2743/7_site_without_IAM_organization_skips_IAM
+2026/12/01 04:23:50 [DeleteSite] WARN: site has no IAM organization, skipping IAM delete site=ef983af8-f0bb-4c70-9575-e4257c12e31b
+=== NAME  TestDeleteSiteIAMFirst_2743
+    site_delete_iam_2743_test.go:281: DEL_HTTP=200
+    site_delete_iam_2743_test.go:282: DEL_IAM_CALLS=1
+    site_delete_iam_2743_test.go:283: DEL_PATH_OK=1
+    site_delete_iam_2743_test.go:284: DEL_USER_AUTH=1
+    site_delete_iam_2743_test.go:285: DEL_LOCAL_STATUS=closed
+    site_delete_iam_2743_test.go:286: DEL_FAIL_HTTP=502
+    site_delete_iam_2743_test.go:287: DEL_FAIL_CODE=50200
+    site_delete_iam_2743_test.go:288: DEL_FAIL_LOCAL_STATUS=active
+    site_delete_iam_2743_test.go:289: DEL_ESC_USER_CALLS=1
+    site_delete_iam_2743_test.go:290: DEL_ESC_SVC_CALLS=1
+    site_delete_iam_2743_test.go:291: DEL_ESC_HTTP=200
+    site_delete_iam_2743_test.go:292: DEL_EM_HTTP=500
+    site_delete_iam_2743_test.go:293: DEL_EM_CODE=50015
+    site_delete_iam_2743_test.go:294: DEL_EM_LOCAL_STATUS=active
+    site_delete_iam_2743_test.go:295: DEL_BIZ404_HTTP=200
+    site_delete_iam_2743_test.go:296: DEL_BIZ404_LOCAL_STATUS=closed
+    site_delete_iam_2743_test.go:297: DEL_ANCHOR_HTTP=400
+    site_delete_iam_2743_test.go:298: DEL_ANCHOR_CODE=40002
+    site_delete_iam_2743_test.go:299: DEL_ANCHOR_IAM_CALLS=0
+    site_delete_iam_2743_test.go:300: DEL_NOORG_IAM_CALLS=0
+    site_delete_iam_2743_test.go:301: DEL_CASES=7
+    site_delete_iam_2743_test.go:302: DEL_CASES_FAIL=0
+    site_delete_iam_2743_test.go:305: R2_OK=1
+--- PASS: TestDeleteSiteIAMFirst_2743 (0.83s)
+    --- PASS: TestDeleteSiteIAMFirst_2743/1_success_closes_local_site_after_IAM_delete (0.01s)
+    --- PASS: TestDeleteSiteIAMFirst_2743/2_transient_IAM_failure_answers_502_and_keeps_the_local_site_active (0.01s)
+    --- PASS: TestDeleteSiteIAMFirst_2743/3_user-token_403_escalates_to_service_credentials (0.01s)
+    --- PASS: TestDeleteSiteIAMFirst_2743/4_missing_upstream_endpoint_answers_500/50015 (0.01s)
+    --- PASS: TestDeleteSiteIAMFirst_2743/5_business_404_is_idempotent_success (0.01s)
+    --- PASS: TestDeleteSiteIAMFirst_2743/6_anchor_site_is_rejected_before_IAM (0.01s)
+    --- PASS: TestDeleteSiteIAMFirst_2743/7_site_without_IAM_organization_skips_IAM (0.01s)
+PASS
+ok  	tuneloop-backend/handlers	1.759s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796099030388 hold_ms=7888
+DEL_HTTP=200
+DEL_IAM_CALLS=1
+DEL_PATH_OK=1
+DEL_USER_AUTH=1
+DEL_LOCAL_STATUS=closed
+DEL_FAIL_HTTP=502
+DEL_FAIL_CODE=50200
+DEL_FAIL_LOCAL_STATUS=active
+DEL_ESC_USER_CALLS=1
+DEL_ESC_SVC_CALLS=1
+DEL_ESC_HTTP=200
+DEL_EM_HTTP=500
+DEL_EM_CODE=50015
+DEL_EM_LOCAL_STATUS=active
+DEL_BIZ404_HTTP=200
+DEL_BIZ404_LOCAL_STATUS=closed
+DEL_ANCHOR_HTTP=400
+DEL_ANCHOR_CODE=40002
+DEL_ANCHOR_IAM_CALLS=0
+DEL_NOORG_IAM_CALLS=0
+DEL_CASES=7
+DEL_CASES_FAIL=0
+R2_OK=1
+GO_TEST_EXIT=0
