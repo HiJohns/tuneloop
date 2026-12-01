@@ -630,7 +630,9 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `site_id` / `site_name` | string | 员工上下文按 JWT `oid` 解析 `sites.name`（#2449）；顾客上下文不返回 |
-| `tenant_name` | string | 员工上下文按 JWT `tid` 解析 `merchants.name`（#2117）；顾客上下文不返回 |
+| `tenant_name` | string | 员工上下文按**组织锚链**解析 `merchants.name`（#2734，替代 #2117 的「只按 JWT `tid`」口径）：依次用 JWT `tid`/`oid`、`users.tenant_id`、所属站点 `sites.tenant_id`/`org_id` 匹配 `merchants.org_id`，再匹配**唯一**的 `merchants.tenant_id`；同一租户对应多个商户（歧义）不解析；员工上下文取不到时为 `""`；顾客上下文不返回 |
+
+> **为什么不是「按 `tenant_id` 查」**：`merchants.tenant_id` 是**平台级 IAM 租户**，可被多个商户共享；本地业务租户维度是 `merchants.org_id`（商户组织锚），`sites.tenant_id` = 商户 org、`sites.org_id` = 网点组织。组织级登录的 JWT `tid` 是所选组织自身（网点组织），按 `tenant_id` 恒查不到，且共享租户下会取到**他人商户名**（#2734）。解析器唯一实现：`backend/handlers/merchant_name_resolve.go`。
 
 移动端「我的」身份徽标据此渲染 `商户名 · 网点名 · 职位`（`docs/spec/ui/ui.md` §2.5a，#2502）；前端不得自行查询 `sites`/`merchants` 拼装组织名。
 
