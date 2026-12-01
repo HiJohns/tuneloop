@@ -1007,6 +1007,7 @@ func main() {
 	downloadPlatformCert := flag.Bool("download-platform-cert", false, "Download WeChat platform certificate and exit")
 	setOrderDetailPath := flag.String("set-order-detail-path", "", "Set WeChat mini program order detail path (e.g. 'pages-weapp/order-detail/index?out_trade_no=${商品订单号}')")
 	siteNameDrift := flag.Bool("site-name-drift", false, "Report sites.name/merchants.name vs IAM organization name drift (read-only dry-run), then exit")
+	iamOrphanOrgs := flag.Bool("iam-orphan-orgs", false, "Report IAM organizations with no local site/merchant reference (read-only dry-run), then exit")
 	flag.Parse()
 
 	// Load environment file if specified
@@ -1041,6 +1042,16 @@ func main() {
 	if *siteNameDrift {
 		if err := services.RunSiteNameDriftReport(db); err != nil {
 			fmt.Printf("FATAL: site name drift report failed: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	// #2743: 只读孤儿组织清单（IAM is_active 组织 vs 本地 sites/merchants 引用）。
+	// 同样没有任何写路径：清理需 Owner 授权后由运维执行（Decision Lock D6）。
+	if *iamOrphanOrgs {
+		if err := services.RunIAMOrphanOrgReport(db); err != nil {
+			fmt.Printf("FATAL: IAM orphan organization report failed: %v\n", err)
 			os.Exit(1)
 		}
 		return
