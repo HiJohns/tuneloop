@@ -509,3 +509,4 @@
 - 2026-12-01: Batch processing completed, including tasks: Resolved Issues: #2735
 - 2026-12-01: Batch processing completed, including tasks: Resolved Issues: #2733 (IAM 孤儿面板 502 降级 + 上游原文收口；merged #2744, ops follow-up #2745)
 - 2026-12-01: Batch processing completed, including tasks: Resolved Issues: #2743
+- 2026-12-01: Batch processing completed, including tasks: Resolved Issues: #2749
