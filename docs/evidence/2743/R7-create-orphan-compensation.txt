@@ -1,0 +1,36 @@
+# build=1.0.10d5bf5 # commit=10d5bf541e7c49af749a156798ed96946b3da8db # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-1838249 at_ms=1796149730332 wait_ms=193
+[heavy-lock] acquired scope=host slot=0 node=opencode-1838249 wait_ms=193
+[WARNING] No .env file found in common paths
+2026/12/01 18:29:08 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/12/01 18:29:09 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/12/01 18:29:09 [DB] Connected to database 'tuneloop_test'
+=== RUN   TestTransitSiteCreate2552_OrphanCompensated
+2026/12/01 18:29:09 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test sslmode=disable
+2026/12/01 18:29:09 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test
+2026/12/01 18:29:09 [DB] Connected to database 'tuneloop_test'
+
+2026/12/01 18:29:11 [32m/tmp/opencode/tuneloop/wt-2743/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[894.931ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "gift_policies", "instrument_levels", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/01 18:29:11 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41055, clientID=test-ns, namespace=test-ns
+2026/12/01 18:29:11 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/01 18:29:11 [IAMClient] Created organization: org_id=31596a04-3ba9-44ad-91fb-171a5b7428cf, admin_id=844f2631-9ab9-464e-b7a3-1a7a0d2fa86d
+
+2026/12/01 18:29:11 [31;1m/tmp/opencode/tuneloop/wt-2743/backend/handlers/transit_site_admin.go:177 [35;1mERROR: value too long for type character varying(255) (SQLSTATE 22001)
+[0m[33m[4.313ms] [34;1m[rows:0][0m INSERT INTO "sites" ("tenant_id","org_id","organization_code","parent_id","manager_id","name","address","type","latitude","longitude","phone","contact_name","postal_code","business_hours","status","manager_pending","deleted_at","created_at","updated_at","id") VALUES ('ad15caa9-fe43-4f4d-acf1-9bd9e0e381df','31596a04-3ba9-44ad-91fb-171a5b7428cf','',NULL,NULL,'长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长长','x','transit',0,0,'1','','','','active',false,NULL,'2026-12-01 18:29:11.319','2026-12-01 18:29:11.319','ca2f233a-e96f-4b33-9fbe-c54e68d2d607') RETURNING "id"
+2026/12/01 18:29:11 [IAMClient] Deleted organization: org_id=31596a04-3ba9-44ad-91fb-171a5b7428cf
+2026/12/01 18:29:11 [CreateAdminTransitSite] compensated orphan org=31596a04-3ba9-44ad-91fb-171a5b7428cf after local create failure
+ORPHAN_ORG_COMPENSATED=1
+SITE_ROWS_ON_FAILURE=0
+CREATE_STATUS=500
+--- PASS: TestTransitSiteCreate2552_OrphanCompensated (1.50s)
+PASS
+ok  	tuneloop-backend/handlers	3.209s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796149752000 hold_ms=21668
+ORPHAN_ORG_COMPENSATED=1
+SITE_ROWS_ON_FAILURE=0
+CREATE_STATUS=500
+GO_TEST_EXIT=0
+FIXTURE_GOFMT_OUTPUT:
+FIXTURE_GOFMT=0
+R7_OK=1

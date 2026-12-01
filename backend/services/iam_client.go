@@ -438,18 +438,12 @@ func (c *IAMClient) CreateOrganizationWithToken(token string, req *CreateOrganiz
 	return &parsed, nil
 }
 
+// DeleteOrganization deactivates an organization in IAM using service
+// credentials. Deletion is authoritative in IAM: the local mirror (sites.status)
+// must only be written after this call succeeds (#2743 D5).
 func (c *IAMClient) DeleteOrganization(orgID string) error {
-	nsID, err := c.getNamespaceID()
-	if err != nil {
-		return fmt.Errorf("DeleteOrganization: failed to resolve namespace: %w", err)
-	}
-	path := fmt.Sprintf("/api/v1/namespaces/%s/organizations/%s", nsID, orgID)
-	_, statusCode, err := c.doRequest("DELETE", path, nil)
-	if err != nil {
-		return fmt.Errorf("DeleteOrganization request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusNoContent {
-		return fmt.Errorf("DeleteOrganization returned status %d", statusCode)
+	if err := c.deleteOrganization("", orgID); err != nil {
+		return err
 	}
 	log.Printf("[IAMClient] Deleted organization: org_id=%s", orgID)
 	return nil
@@ -462,6 +456,7 @@ type Organization struct {
 	ParentID    *string `json:"parent_id"`
 	NamespaceID string  `json:"namespace_id"`
 	IsPrimary   bool    `json:"is_primary"`
+	IsActive    bool    `json:"is_active"`
 	Status      string  `json:"status"`
 	Description string  `json:"description"`
 	CreatedAt   string  `json:"created_at"`
@@ -1771,21 +1766,76 @@ func (c *IAMClient) RequestPasswordReset(userID string) error {
 
 // --- WithToken variants (for user identity scoping) ---
 
+// DeleteOrganizationWithToken deactivates an organization on behalf of an
+// end-user (their bearer token), so IAM can attribute the change and enforce the
+// caller's own organization permission. A 401/403 is reported as ErrIAMForbidden
+// so the caller can escalate to service credentials (#2743 D2).
 func (c *IAMClient) DeleteOrganizationWithToken(token, orgID string) error {
-	nsID, err := c.getNamespaceID()
-	if err != nil {
-		return fmt.Errorf("DeleteOrganizationWithToken: failed to resolve namespace: %w", err)
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return fmt.Errorf("%w: user token is required", ErrIAMInvalidRequest)
 	}
-	path := fmt.Sprintf("/api/v1/namespaces/%s/organizations/%s", nsID, orgID)
-	_, statusCode, err := c.doRequestWithToken("DELETE", path, token, nil)
-	if err != nil {
-		return fmt.Errorf("DeleteOrganizationWithToken request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusNoContent {
-		return fmt.Errorf("DeleteOrganizationWithToken returned status %d", statusCode)
+	if err := c.deleteOrganization(token, orgID); err != nil {
+		return err
 	}
 	log.Printf("[IAMClient] Deleted organization with user token: org_id=%s", orgID)
 	return nil
+}
+
+// deleteOrganization is the single implementation behind both public entry
+// points: an empty token means service credentials, a non-empty token means the
+// caller's bearer token.
+//
+// #2743: the upstream contract is `DELETE /api/v1/organizations/{org_id}`
+// (beaconiam `cmd/api/main.go`), which is a soft deactivation (`is_active=false`).
+// The previously used `DELETE /api/v1/namespaces/{ns}/organizations/{org}` route
+// does not exist upstream and failed with a permanent 404, so the namespace
+// round-trip is dropped entirely.
+//
+// Status mapping mirrors updateOrganizationName so callers can branch on
+// `errors.Is` instead of matching strings:
+//
+//	200/204          → nil
+//	401/403          → ErrIAMForbidden        (caller may escalate to service creds)
+//	404 endpoint     → *IAMClientHTTPError    (upstream route missing → 500/50015)
+//	404 business     → ErrIAMOrgNotFound      (already gone → idempotent)
+//	other            → *IAMClientHTTPError    (ClassifyIAMFailure: 5xx→502, 4xx→500)
+func (c *IAMClient) deleteOrganization(token, orgID string) error {
+	orgID = strings.TrimSpace(orgID)
+	if orgID == "" {
+		return fmt.Errorf("%w: organization id is required", ErrIAMInvalidRequest)
+	}
+
+	path := fmt.Sprintf("/api/v1/organizations/%s", orgID)
+	var (
+		respBody   []byte
+		statusCode int
+		err        error
+	)
+	if token == "" {
+		respBody, statusCode, err = c.doRequest("DELETE", path, nil)
+	} else {
+		respBody, statusCode, err = c.doRequestWithToken("DELETE", path, token, nil)
+	}
+	if err != nil {
+		return fmt.Errorf("DeleteOrganization request failed: %w", err)
+	}
+
+	switch statusCode {
+	case http.StatusOK, http.StatusNoContent:
+		return nil
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return fmt.Errorf("%w: %s", ErrIAMForbidden, string(respBody))
+	case http.StatusNotFound:
+		// #2707 口径：传输层 404（上游未部署该路由）与业务 404（组织不存在）
+		// 必须可判别；判据只来自 services.IAMEndpointMissing。
+		if IAMEndpointMissing(statusCode, respBody) {
+			return &IAMClientHTTPError{Op: "DeleteOrganization", Status: statusCode, Body: string(respBody)}
+		}
+		return fmt.Errorf("%w: %s", ErrIAMOrgNotFound, string(respBody))
+	default:
+		return &IAMClientHTTPError{Op: "DeleteOrganization", Status: statusCode, Body: string(respBody)}
+	}
 }
 
 func (c *IAMClient) UpdateUserWithToken(token, userID string, req *UpdateUserRequest) error {

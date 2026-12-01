@@ -94,6 +94,17 @@ func (f *transitIAMRecorder) handler() http.Handler {
 	mux.HandleFunc("/api/v1/organizations/", func(w http.ResponseWriter, r *http.Request) {
 		trimmed := strings.TrimPrefix(r.URL.Path, "/api/v1/organizations/")
 		parts := strings.Split(trimmed, "/")
+		// #2743（Rev 3）：删除组织走上游**真实注册**的 `DELETE /api/v1/organizations/{id}`
+		// （beaconiam cmd/api/main.go），因此删除计数必须落在这个分支。旧 namespaced
+		// 分支（/api/v1/namespaces/.../organizations/）上游从未注册，新实现也不再命中，
+		// 保留其形状仅为兼容历史断言，不再承担计数职责。
+		if r.Method == http.MethodDelete && len(parts) == 1 && parts[0] != "" {
+			f.mu.Lock()
+			f.deletes = append(f.deletes, parts[0])
+			f.mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if len(parts) >= 4 && parts[1] == "users" {
 			org, user, kind := parts[0], parts[2], parts[3]
 			action := ""

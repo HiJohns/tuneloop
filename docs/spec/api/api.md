@@ -1433,6 +1433,27 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `DELETE /api/merchant/sites/:id`
 
+> **注（#2743）**: **IAM `organizations` 是网点组织的权威源**，`sites.status` 只是本地镜像。
+> - **IAM 权威先行**：删除**先**停用 IAM 组织（`DELETE /api/v1/organizations/{org_id}`，上游语义是软停用 `is_active=false`），
+>   成功后才写本地 `sites.status = closed`；**任何 IAM 失败都不写本地**（网点保持原状态，前端可安全重试）。
+>   历史实现先写本地再调 IAM 且只在日志里记录失败，导致接口恒返回 200、IAM 侧长期留下孤儿组织。
+> - **凭据升级**：先用**调用者令牌**；IAM 返回 401/403 且操作者本地已通过 `organization_delete`（bit 14）→ 用服务凭据重试一次并记审计日志。
+>   （beaconiam 的 `DELETE /organizations/:id` 要求 `PermissionOwner`，商户管理员令牌在 IAM 只是 `ADMIN`。）
+> - **锚点网点守卫**：`org_id == tenant_id` 的锚点网点 → `400/40002`「该网点是商户/命名空间锚点网点，禁止删除」，**不调用 IAM**（否则会停用商户/命名空间根组织）。
+> - **`org_id` 为空**（历史未绑定组织的数据）→ 跳过 IAM，记 WARN 日志，继续本地收口。
+>
+> | 上游结果 | HTTP / 业务码 | 文案 | 本地状态 |
+> |---|---|---|---|
+> | 200 / 204（组织已停用） | `200` / `20000` | — | `status=closed` |
+> | 业务 404（`{"error":…}` 组织已不存在） | `200` / `20000`（幂等） | — | `status=closed` |
+> | 端点缺失 → 500/50015（上游版本未部署该路由，响应无 `{"error":…}` 信封） | `500` / `50015` | 「身份服务配置异常，请联系平台管理员处理」（固定，不可重试） | 不变（`active`） |
+> | 瞬时失败（网络 / 5xx / 429） | `502` / `50200` | 「网点未删除：身份服务暂不可用，请稍后重试」 | 不变（`active`） |
+> | 冲突 / 其它 4xx | `409` / `40900`、`500` / `50015` | 见 #2598 分类口径 | 不变（`active`） |
+> | IAM 成功但本地写失败 | `500` / `50000` | 「IAM 已停用该网点组织，本地同步失败，请重试」 | 不变（重试幂等） |
+>
+> 存量孤儿组织（无本地 `sites.org_id` / `merchants.org_id` 引用、且 `is_active=true`、`is_primary=false`）由只读 CLI
+> `--iam-orphan-orgs` 输出 `ORPHAN_ORG: id=<id> name=<name>` 与末行 `ORPHAN_ORG: <count>`；**清理需 Owner 授权后由运维执行**（无代码内自动删除路径）。
+
 **响应**:
 ```json
 {
