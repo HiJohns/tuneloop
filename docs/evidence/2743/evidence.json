@@ -91,8 +91,8 @@
       "assert": "exit 0；grep GO_TEST_EXIT=0、UPDATE_FAILURE_COMPENSATED=1、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、DRYRUN_IAM_CREATES=0、FIXTURE_GOFMT=0、R6_OK=1",
       "actual": "PASS：DRYRUN_IAM_CREATES=0、DRYRUN_WRITES=0、UPDATE_FAILURE_COMPENSATED=1、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、IAM_FAILURE_EXPLICIT=1、FIXTURE_GOFMT=0、R6_OK=1、GO_TEST_EXIT=0",
       "expected": "PASS",
-      "negative": "夹具仍按旧 namespaced 路径计数（修复前形态）→ UPDATE_FAILURE_COMPENSATED=0 → FAIL；或夹具未 gofmt（FIXTURE_GOFMT≠0）→ FAIL",
-      "negative_result": "未触发：fake IAM 的 `/api/v1/organizations/` handler 对 DELETE 计数并回 204（与 beaconiam 真实路由一致），补偿删除被正确观测（UPDATE_FAILURE_COMPENSATED=1），站点 org_id 未被改写（UPDATE_FAILURE_UNTOUCHED=1），本地写入失败显式返回（UPDATE_FAILURE_EXPLICIT=1），夹具 gofmt 干净（FIXTURE_GOFMT=0）。缺陷版实证（还原 60163d4af 的夹具形态后同一定向命令）：UPDATE_FAILURE_COMPENSATED=0、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、RED_RC=1、`--- FAIL: TestTransitBackfill2552_UpdateFailureCompensated`，即补偿真实发生却被误判未补偿。",
+      "negative": "夹具仍按旧 namespaced 路径计数或补偿删除未发生（UPDATE_FAILURE_COMPENSATED=0）→ FAIL",
+      "negative_result": "未触发：fake IAM 的 /api/v1/organizations/ handler 对 DELETE 计数并回 204（与 beaconiam 真实路由一致），补偿删除被正确观测（UPDATE_FAILURE_COMPENSATED=1），站点 org_id 未被改写（UPDATE_FAILURE_UNTOUCHED=1），本地写入失败显式返回（UPDATE_FAILURE_EXPLICIT=1），夹具 gofmt 干净（FIXTURE_GOFMT=0）。缺陷版实证（还原 60163d4af 的夹具形态后同一定向命令）：UPDATE_FAILURE_COMPENSATED=0、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、RED_RC=1、--- FAIL: TestTransitBackfill2552_UpdateFailureCompensated，即补偿真实发生却被误判未补偿。",
       "pass": true
     }
   ],
