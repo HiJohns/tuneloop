@@ -1,0 +1,203 @@
+# build=1.0.b42254238 # commit=b42254238e36c7a5a36e0a70618785e956211408 # dirty=false
+# tree=b42254238e36c7a5a36e0a70618785e956211408 generated_at=2026-12-01T00:03:48Z
+
+/tmp/opencode/tuneloop/wt-2732/frontend-pc/src/App.jsx
+  192:6  warning  React Hook useEffect has a missing dependency: 'location.pathname'. Either include it or remove the dependency array                   react-hooks/exhaustive-deps
+  368:6  warning  React Hook useEffect has missing dependencies: 'location.pathname' and 'navigate'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 2 problems (0 errors, 2 warnings)
+
+LINT_EXIT=0
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-135373 at_ms=1796083390155 wait_ms=199785
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-135373 wait_ms=199785
+
+> frontend-pc@1.0.0 build
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 4107 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-D_PgPwYX.css     38.19 kB │ gzip:   7.11 kB
+dist/assets/index-eVT4sblP.js   2,643.96 kB │ gzip: 815.94 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 35.59s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796083426959 hold_ms=36804
+PC_BUILD=0
+TAP version 13
+# TITLE_CHINESE=1
+# RETRY_CHINESE=1
+# GUIDANCE_CHINESE=1
+# NO_ENGLISH_CHROME=1
+# CASE_ORG_CONTEXT_MISSING=1
+# CASE_TOKEN_EXCHANGE=1
+# CASE_NETWORK_FALLBACK=1
+# CASE_QUERY_ERROR_MAPPED=1
+# CASE_MISSING_CODE=1
+# APP_WIRING_FROM_COPY=1
+# APP_BLOCK_NO_ENGLISH=1
+# APP_NO_CONSOLE_HINT=1
+# APP_KEEPS_CONSOLE_DIAG=1
+# PRE_FIX_RED=1
+# Subtest: copy owner 的页面 chrome 四字段均为中文
+ok 1 - copy owner 的页面 chrome 四字段均为中文
+  ---
+  duration_ms: 31.553427
+  type: 'test'
+  ...
+# Subtest: 全部页面可见文案（chrome + query 错误 + 缺码）零英文词
+ok 2 - 全部页面可见文案（chrome + query 错误 + 缺码）零英文词
+  ---
+  duration_ms: 0.963
+  type: 'test'
+  ...
+# Subtest: CASE 1：50202 组织上下文缺失 → 中文 message + 中文 hint
+ok 3 - CASE 1：50202 组织上下文缺失 → 中文 message + 中文 hint
+  ---
+  duration_ms: 3.090977
+  type: 'test'
+  ...
+# Subtest: CASE 2：token exchange 失败（50015）→ 后端中文 message 透传
+ok 4 - CASE 2：token exchange 失败（50015）→ 后端中文 message 透传
+  ---
+  duration_ms: 2.798228
+  type: 'test'
+  ...
+# Subtest: CASE 3：网络失败 → 落 copy owner 的 fallbackMessage
+ok 5 - CASE 3：网络失败 → 落 copy owner 的 fallbackMessage
+  ---
+  duration_ms: 5.875913
+  type: 'test'
+  ...
+# Subtest: CASE 4：?error=<code> 映射为中文，ASCII 码不进页面文案
+ok 6 - CASE 4：?error=<code> 映射为中文，ASCII 码不进页面文案
+  ---
+  duration_ms: 2.914141
+  type: 'test'
+  ...
+# Subtest: CASE 5：缺少授权码 → 中文可执行提示
+ok 7 - CASE 5：缺少授权码 → 中文可执行提示
+  ---
+  duration_ms: 4.17598
+  type: 'test'
+  ...
+# Subtest: 损坏输入（null / HTML 串 / 数组 / 空 message / 非数字 code）不抛异常且仍是中文
+ok 8 - 损坏输入（null / HTML 串 / 数组 / 空 message / 非数字 code）不抛异常且仍是中文
+  ---
+  duration_ms: 2.53406
+  type: 'test'
+  ...
+# Subtest: 接线：失败视图三处 chrome 文案来自 copy owner
+ok 9 - 接线：失败视图三处 chrome 文案来自 copy owner
+  ---
+  duration_ms: 13.267505
+  type: 'test'
+  ...
+# Subtest: 接线：失败视图片段无内联文案、无英文词、无开发者提示
+ok 10 - 接线：失败视图片段无内联文案、无英文词、无开发者提示
+  ---
+  duration_ms: 6.213754
+  type: 'test'
+  ...
+# Subtest: 接线：既有 [CALLBACK DEBUG] console 诊断仍保留
+ok 11 - 接线：既有 [CALLBACK DEBUG] console 诊断仍保留
+  ---
+  duration_ms: 5.157311
+  type: 'test'
+  ...
+# Subtest: 红绿：修前片段在同一英文检测下必须判红（守卫非恒真）
+ok 12 - 红绿：修前片段在同一英文检测下必须判红（守卫非恒真）
+  ---
+  duration_ms: 0.63212
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 317.074851
+COPY_TEST_EXIT=0
+TAP version 13
+# CODE_50202_MESSAGE=1
+# CODE_50202_HINT=1
+# ORG_HINT=1
+# OTHER_5XX_PASSTHROUGH=1
+# DAMAGED_BODY_FALLBACK=1
+# NAIVE_LEAK=1
+# Subtest: 50202 carries the backend message and an actionable org hint
+ok 1 - 50202 carries the backend message and an actionable org hint
+  ---
+  duration_ms: 9.300201
+  type: 'test'
+  ...
+# Subtest: 50202 with an english payload still yields the org hint
+ok 2 - 50202 with an english payload still yields the org hint
+  ---
+  duration_ms: 0.514856
+  type: 'test'
+  ...
+# Subtest: 50202 without a message falls back to the org-context copy
+ok 3 - 50202 without a message falls back to the org-context copy
+  ---
+  duration_ms: 0.32161
+  type: 'test'
+  ...
+# Subtest: other 5xx chinese messages pass through (not hidden by 认证失败)
+ok 4 - other 5xx chinese messages pass through (not hidden by 认证失败)
+  ---
+  duration_ms: 0.974271
+  type: 'test'
+  ...
+# Subtest: 4xx ascii technical strings fall back to chinese
+ok 5 - 4xx ascii technical strings fall back to chinese
+  ---
+  duration_ms: 1.784476
+  type: 'test'
+  ...
+# Subtest: damaged bodies degrade safely (null / html string / array)
+ok 6 - damaged bodies degrade safely (null / html string / array)
+  ---
+  duration_ms: 0.559187
+  type: 'test'
+  ...
+# Subtest: missing code keeps the message layer
+ok 7 - missing code keeps the message layer
+  ---
+  duration_ms: 0.526257
+  type: 'test'
+  ...
+# Subtest: repeated calls are idempotent (no state, no mutation)
+ok 8 - repeated calls are idempotent (no state, no mutation)
+  ---
+  duration_ms: 2.606962
+  type: 'test'
+  ...
+# Subtest: naive implementation is distinguishable from the real one (fixture is not blind)
+ok 9 - naive implementation is distinguishable from the real one (fixture is not blind)
+  ---
+  duration_ms: 1.660241
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 197.813249
+EXISTING_CALLBACK_TEST_EXIT=0
