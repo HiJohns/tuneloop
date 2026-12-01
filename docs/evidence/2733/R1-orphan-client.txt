@@ -1,17 +1,17 @@
-# build=1.0.f25e8f27a # commit=f25e8f27a576104f29da1eadbd22d97c94d922d1 # dirty=false
-# tree=f25e8f27a576104f29da1eadbd22d97c94d922d1
-# generated_at=2026-12-01T00:35:05Z HEAD=f25e8f27a576104f29da1eadbd22d97c94d922d1
+# build=1.0.98b5370f1 # commit=98b5370f1b5dd55090599092c6c9a6758b028779 # dirty=false
+# tree=98b5370f1b5dd55090599092c6c9a6758b028779
+# generated_at=2026-12-01T02:26:58Z HEAD=98b5370f1b5dd55090599092c6c9a6758b028779
 BASE_LACKS_SHADOW=1
 HEAD_HAS_SHADOW=1
 BASE_REF=a62bd307e90490b8f48fbdeebb9ef8962fcd7536
 GO_BUILD=0
 SERVICE_TEST_EXIT=0
 # ---- go build / go test 原始输出 ----
-[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-335811 at_ms=1796085306573 wait_ms=695
-[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-335811 wait_ms=695
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796085318128 hold_ms=11555
-[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-336246 at_ms=1796085318439 wait_ms=178
-[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-336246 wait_ms=178
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796092035592 wait_ms=16990
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=16990
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796092053715 hold_ms=18123
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796092157113 wait_ms=102013
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=102013
 # github.com/mattn/go-sqlite3
 sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
 sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
@@ -49,25 +49,36 @@ sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier f
     iam_failure_2733_test.go:74: R1_2733_OK=1
 --- PASS: TestIAMEndpointShadowed_2733 (0.00s)
 === RUN   TestListOrphanCandidatesShadowed_2733
-    iam_orphan_client_2733_test.go:48: CLIENT_FALLBACK_UNSUPPORTED=1
-    iam_orphan_client_2733_test.go:49: CLIENT_FALLBACK_PATH_PENDING=1
-    iam_orphan_client_2733_test.go:50: CLIENT_NO_ERROR=1
---- PASS: TestListOrphanCandidatesShadowed_2733 (0.00s)
+    iam_orphan_client_2733_test.go:53: CLIENT_FALLBACK_UNSUPPORTED=1
+    iam_orphan_client_2733_test.go:54: CLIENT_FALLBACK_PATH_PENDING=1
+    iam_orphan_client_2733_test.go:55: CLIENT_NO_ERROR=1
+--- PASS: TestListOrphanCandidatesShadowed_2733 (0.01s)
 === RUN   TestListOrphanCandidatesShadowed_2733Business400
-2026/12/01 00:35:20 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38631, clientID=test-ns, namespace=test-ns
-    iam_orphan_client_2733_test.go:66: CLIENT_OTHER_400_NO_FALLBACK=1
+2026/12/01 02:29:27 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:35057, clientID=test-ns, namespace=test-ns
+    iam_orphan_client_2733_test.go:71: CLIENT_OTHER_400_NO_FALLBACK=1
 --- PASS: TestListOrphanCandidatesShadowed_2733Business400 (0.00s)
 === RUN   TestListOrphanCandidatesShadowed_2733EndpointPredicate
-    iam_orphan_client_2733_test.go:90: UNSUPPORTED_404=1
-    iam_orphan_client_2733_test.go:90: UNSUPPORTED_405=1
-    iam_orphan_client_2733_test.go:90: UNSUPPORTED_shadowed_400=1
-    iam_orphan_client_2733_test.go:90: UNSUPPORTED_business_400=0
-    iam_orphan_client_2733_test.go:90: UNSUPPORTED_500=0
-    iam_orphan_client_2733_test.go:99: UNSUPPORTED_CASES=5
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_404=1
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_405=1
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_shadowed_400=1
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_business_400=0
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_500=0
+    iam_orphan_client_2733_test.go:104: UNSUPPORTED_CASES=5
 --- PASS: TestListOrphanCandidatesShadowed_2733EndpointPredicate (0.00s)
+=== RUN   TestListOrphanCandidatesShadowed_2733TypedUpstreamError
+2026/12/01 02:29:27 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38675, clientID=test-ns, namespace=test-ns
+    iam_orphan_client_2733_test.go:149: CLIENT_TYPED_UPSTREAM_STATUS=403
+    iam_orphan_client_2733_test.go:150: CLIENT_TYPED_KIND=config
+--- PASS: TestListOrphanCandidatesShadowed_2733TypedUpstreamError (0.00s)
+=== RUN   TestListOrphanCandidatesShadowed_2733FallbackTypedError
+2026/12/01 02:29:27 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39021, clientID=test-ns, namespace=test-ns
+2026/12/01 02:29:27 [IAMOrphan] orphan endpoint unsupported (status=400), fallback to scoped pending list
+2026/12/01 02:29:27 [IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list
+    iam_orphan_client_2733_test.go:172: CLIENT_FALLBACK_TYPED_UPSTREAM_STATUS=403
+--- PASS: TestListOrphanCandidatesShadowed_2733FallbackTypedError (0.01s)
 PASS
-ok  	tuneloop-backend/services	0.030s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796085320961 hold_ms=2522
+ok  	tuneloop-backend/services	0.141s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796092167621 hold_ms=10508
 SHADOW_400=1
 SHADOW_CASE=400 status=400 want=1 got=1
 SHADOW_400_UPPER=1
@@ -104,4 +115,7 @@ UNSUPPORTED_404=1
 UNSUPPORTED_405=1
 UNSUPPORTED_500=0
 UNSUPPORTED_CASES=5
+CLIENT_TYPED_UPSTREAM_STATUS=403
+CLIENT_TYPED_KIND=config
+CLIENT_FALLBACK_TYPED_UPSTREAM_STATUS=403
 # RESULT=PASS

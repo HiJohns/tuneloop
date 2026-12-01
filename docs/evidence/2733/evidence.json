@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "issue": 2733,
-  "build": "1.0.f25e8f27a",
-  "commit": "f25e8f27a576104f29da1eadbd22d97c94d922d1",
+  "build": "1.0.98b5370f1",
+  "commit": "98b5370f1b5dd55090599092c6c9a6758b028779",
   "dirty": false,
   "plan_sha256": "f46ee435d697e1c9ac4867dc7f6b9564286b9bb3e549f8c94cabbf934a7a1a60",
   "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
-  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2733 (branch issue-2733, base origin/develop a62bd307e); Go 1.25 toolchain (GOTOOLCHAIN auto) + go test ./services 与 ./handlers（PostgreSQL 127.0.0.1:15433 / tuneloop_test_local）+ node v22.23.5；go build/go test 经 scripts/heavy-run.sh 取 host 锁（scope=host）；证据在 fix commit f25e8f27a 之后生成，dirty=false",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2733 (branch issue-2733, base origin/develop a62bd307e); Go 1.25 toolchain (GOTOOLCHAIN auto) + go test ./services 与 ./handlers（PostgreSQL 127.0.0.1:15433 / tuneloop_test_local）+ node v22.23.5；go build/go test 经 scripts/heavy-run.sh 取 host 锁（scope=host）；证据在 round-2 fix commit 98b5370f1 之后生成，dirty=false",
   "gate": {
     "plan_sha256": "f46ee435d697e1c9ac4867dc7f6b9564286b9bb3e549f8c94cabbf934a7a1a60"
   },
@@ -19,10 +19,10 @@
         "docs/evidence/2733/R1-orphan-client.txt"
       ],
       "assert": "exit 0 且含 GO_BUILD=0 SERVICE_TEST_EXIT=0 SHADOW_400=1 SHADOW_400_UPPER=1 SHADOW_OTHER_400=0 SHADOW_422=0 SHADOW_200=0 CLIENT_FALLBACK_UNSUPPORTED=1 CLIENT_FALLBACK_PATH_PENDING=1 CLIENT_NO_ERROR=1 BASE_LACKS_SHADOW=1 HEAD_HAS_SHADOW=1",
-      "actual": "PASS：go build ./... 退出 0；services 定向测试 SHADOW_CASES=12 / SHADOW_FAIL=0（400 与 400 大小写为 1，其它 error 文案/空体/HTML/null/404/405/422/200 为 0，且 IAMEndpointMissing(400)=false 未被扩宽）；客户端 400 invalid user id → paths=[/api/v1/users/orphans, /api/v1/users]、status=pending、Unsupported=true、无 error、日志含 unsupported 与 status=400；真业务 400 invalid parameters 仍报错且不回退（CLIENT_OTHER_400_NO_FALLBACK=1）；BASE_REF=a62bd307e 无 IAMEndpointShadowed（BASE_LACKS_SHADOW=1），HEAD 有（HEAD_HAS_SHADOW=1）",
+      "actual": "PASS：go build ./... 退出 0；services 定向测试 SHADOW_CASES=12 / SHADOW_FAIL=0（400 与 400 大小写为 1，其它 error 文案/空体/HTML/null/404/405/422/200 为 0，且 IAMEndpointMissing(400)=false 未被扩宽）；客户端 400 invalid user id → paths=[/api/v1/users/orphans, /api/v1/users]、status=pending、Unsupported=true、无 error、日志含 unsupported 与 status=400；真业务 400 invalid parameters 仍报错且不回退（CLIENT_OTHER_400_NO_FALLBACK=1）；BASE_REF=a62bd307e 无 IAMEndpointShadowed（BASE_LACKS_SHADOW=1），HEAD 有（HEAD_HAS_SHADOW=1）；round-2 追加类型化出口断言：上游 403 → 错误可被 errors.As 取到 *IAMClientHTTPError{Op:ListOrphanCandidatesWithToken,Status:403}、ClassifyIAMFailure=(config,403)（CLIENT_TYPED_UPSTREAM_STATUS=403 / CLIENT_TYPED_KIND=config），回退链 ListPendingUsersWithToken 的 403 同样透传类型（CLIENT_FALLBACK_TYPED_UPSTREAM_STATUS=403）",
       "expected": "PASS（12 项 token 全为期望值）",
       "negative": "任一 shadow 负例变 1（把任意 4xx 当能力缺失）、CLIENT_FALLBACK_* 非 1、CLIENT_NO_ERROR=0、HEAD_HAS_SHADOW=0 → FAIL",
-      "negative_result": "未触发：SHADOW_OTHER_400=0 / SHADOW_422=0 / SHADOW_200=0 证明判据未放宽到「任意 4xx」；CLIENT_OTHER_400_NO_FALLBACK=1 证明真业务 400 仍走错误路径（不会把真故障伪装成「IAM 版本旧」）；BASE_LACKS_SHADOW=1 证明修前基线确无该判据（红绿可对照）",
+      "negative_result": "未触发：SHADOW_OTHER_400=0 / SHADOW_422=0 / SHADOW_200=0 证明判据未放宽到「任意 4xx」；CLIENT_OTHER_400_NO_FALLBACK=1 证明真业务 400 仍走错误路径（不会把真故障伪装成「IAM 版本旧」）；BASE_LACKS_SHADOW=1 证明修前基线确无该判据（红绿可对照）；round-2 红绿实证：缺陷版（非 200 用 untyped fmt.Errorf）下两条类型化用例 FAIL（ClassifyIAMFailure 返回 transient/0），修复版 PASS",
       "pass": true
     },
     {
@@ -33,10 +33,10 @@
         "docs/evidence/2733/R2-handler-no-leak.txt"
       ],
       "assert": "exit 0 且含 HANDLER_TEST_EXIT=0 SHADOW_FALLBACK_HTTP=200 FALLBACK_FLAG=1 ENDPOINT_PENDING=1 LIST_NO_UPSTREAM_LEAK=1 LIST_MESSAGE_CHINESE=1 PURGE_NO_UPSTREAM_LEAK=1 LOG_HAS_UPSTREAM=1",
-      "actual": "PASS：handlers 定向测试 3/3 PASS（TestIAMOrphan2733ShadowedFallback / NoUpstreamLeak / PurgeNoLeak）。上游 400 invalid user id → HTTP 200 + fallback_unsupported=true + endpoint=pending + 列表含 scoped pending 孤儿；上游 500（body 含哨兵串 UPSTREAM_SECRET_BODY）→ HTTP 502 / code 50200，message=「身份服务暂时不可用，请稍后重试」且不含哨兵串，日志仍含哨兵串；Purge 复核失败同样 50200 固定中文且不含哨兵串",
+      "actual": "PASS：handlers 定向测试 3/3 PASS（TestIAMOrphan2733ShadowedFallback / NoUpstreamLeak / PurgeNoLeak）。上游 400 invalid user id → HTTP 200 + fallback_unsupported=true + endpoint=pending + 列表含 scoped pending 孤儿；上游 500（body 含哨兵串 UPSTREAM_SECRET_BODY）→ HTTP 502 / code 50200，message=「身份服务暂时不可用，请稍后重试」且不含哨兵串，日志仍含哨兵串；Purge 复核失败同样 50200 固定中文且不含哨兵串；round-2 追加持久配置分支（round-1 审计 Bug 1）：上游 400 invalid parameters → HTTP 500 / code 50015 + 「身份服务配置异常，请联系平台管理员处理」（LIST_400_CONFIG_HTTP=500 / LIST_400_CONFIG_CODE=50015）；上游 403 → 500/50015（LIST_403_CONFIG_HTTP=500 / LIST_403_CONFIG_CODE=50015，LIST_403_CONFIG_LOGGED=1）；Purge 的 403 → 500/50015（PURGE_403_CONFIG_HTTP=500 / PURGE_403_CONFIG_CODE=50015）；5 个断言用例全部 PASS（handlers 定向 6/6）",
       "expected": "PASS（8 项 token 全为期望值）",
       "negative": "200 分支未出现、fallback_unsupported 非 true、响应 message 含 UPSTREAM_SECRET_BODY、Purge 仍泄漏、日志丢失上游详情 → FAIL",
-      "negative_result": "未触发：脚本对 「message 不含哨兵串」与「日志含哨兵串」双向断言同时成立（LIST_NO_UPSTREAM_LEAK=1 + LOG_HAS_UPSTREAM=1），泄漏或丢失诊断任一发生都会判红；Purge 路径单独断言 PURGE_NO_UPSTREAM_LEAK=1，只改 List 会在该行失败",
+      "negative_result": "未触发：脚本对 「message 不含哨兵串」与「日志含哨兵串」双向断言同时成立（LIST_NO_UPSTREAM_LEAK=1 + LOG_HAS_UPSTREAM=1），泄漏或丢失诊断任一发生都会判红；Purge 路径单独断言 PURGE_NO_UPSTREAM_LEAK=1，只改 List 会在该行失败；round-2 红绿实证：仅改判据未做类型化上抛时，400 invalid parameters / 403 / Purge 403 三条用例实测 502/50200（persistent 被宣传成可重试）FAIL，类型化修复后 500/50015 PASS",
       "pass": true
     },
     {
