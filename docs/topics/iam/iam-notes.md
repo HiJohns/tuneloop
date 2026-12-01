@@ -246,10 +246,31 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 | 语义 | `users` = 满足 `min_age_minute` 的**无活跃关系** pending 候选；`scanned_pending` = 命名空间内全量 pending 数（用于 `scanned` 展示，不得用 `users` 条数推断） |
 
 - **tuneloop 消费与回退（D2，先发 tuneloop 后发 IAM 也安全）**：
-  `services.IAMClient.ListOrphanCandidatesWithToken` 先调上述端点；遇到
-  **404 / 405**（旧 IAM 无该端点）或**响应缺 `users` 字段**（协议错误，区别于「合法空列表」）
-  时回退到既有 `GET /api/v1/users?status=pending`，置 `Unsupported=true`，
-  并 `log.Printf("[IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list")`。
+  `services.IAMClient.ListOrphanCandidatesWithToken` 先调上述端点；遇到下列任一形态即回退到
+  既有 `GET /api/v1/users?status=pending`，置 `Unsupported=true`：
+  1. **404 / 405**（旧 IAM 无该端点）；
+  2. **`400` 且 `error` 为 `invalid user id`**（路由被 `GET /users/:id` 抢占：`orphans` 不是 UUID，
+     见下节「2026-11-30 预生产实测」）；
+  3. **响应缺 `users` 字段**（协议错误，区别于「合法空列表」）。
+
+  判据唯一实现：`services.orphanEndpointUnsupported`（404/405）+
+  `services.IAMEndpointShadowed`（400 + 机器码，fail-closed，**不扩宽** `IAMEndpointMissing` 的 404 语义）。
+  回退日志：`log.Printf("[IAMOrphan] orphan endpoint unsupported (status=%d), fallback to scoped pending list")`
+  与 `log.Printf("[IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list")`。
+
+#### 2026-11-30 预生产实测（#2733）
+
+- **现象**：`GET /api/admin/iam-orphans` → `502`，`{"code":50200,"message":"failed to list IAM orphan candidates: … {\"error\":\"invalid user id\"}"}`。
+- **根因**：beaconiam `origin/main` 尚未注册 `/api/v1/users/orphans`（beaconiam#502 OPEN），请求被
+  `/users/:id` 命中，`id="orphans"` 非 UUID → 上游回 **400**（不是 404）；而客户端当时只把 404/405
+  当「端点缺失」→ 不触发回退 → handler 把 `err.Error()` 拼进用户可见 message（上游原文外溢）。
+- **修复判定命令**：
+  ```bash
+  grep -n "IAMEndpointShadowed\|orphanEndpointUnsupported" backend/services/iam_failure.go backend/services/iam_client.go
+  grep -n "respondIAMFailure" backend/handlers/iam_orphan.go   # List 与 Purge 两个调用点
+  ```
+  修复后：400 抢占形态 → `200` + `fallback_unsupported=true` + `endpoint=pending`；
+  其它上游失败 → `50200`（瞬时）/ `50015`（持久配置）固定中文，上游 JSON 只进日志。
 - **对外标记**：`GET /api/admin/iam-orphans` 响应 `fallback_unsupported`（bool）+
   `endpoint`（`orphans|pending`）+ `scanned`（新端点取 `scanned_pending`，回退取可见 pending 条数）；
   PC 面板据 `fallback_unsupported` 显示「当前 IAM 版本不支持全量孤儿扫描（仅显示可见 pending）」。

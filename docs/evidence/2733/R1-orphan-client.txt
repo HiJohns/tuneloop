@@ -1,0 +1,121 @@
+# build=1.0.98b5370f1 # commit=98b5370f1b5dd55090599092c6c9a6758b028779 # dirty=false
+# tree=a465951e49ab32beb395f68fbbd6c6b25ae36790
+# generated_at=2026-12-01T03:01:19Z HEAD=a465951e49ab32beb395f68fbbd6c6b25ae36790
+BASE_LACKS_SHADOW=1
+HEAD_HAS_SHADOW=1
+BASE_REF=a62bd307e90490b8f48fbdeebb9ef8962fcd7536
+GO_BUILD=0
+SERVICE_TEST_EXIT=0
+# ---- go build / go test 原始输出 ----
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-977649 at_ms=1796094080711 wait_ms=549
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-977649 wait_ms=549
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796094126970 hold_ms=46259
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-984012 at_ms=1796094127261 wait_ms=665
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-984012 wait_ms=665
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[WARNING] No .env file found in common paths
+=== RUN   TestIAMEndpointShadowed_2733
+    iam_failure_2733_test.go:56: SHADOW_400=1
+    iam_failure_2733_test.go:57: SHADOW_CASE=400 status=400 want=1 got=1
+    iam_failure_2733_test.go:56: SHADOW_400_UPPER=1
+    iam_failure_2733_test.go:57: SHADOW_CASE=400_upper status=400 want=1 got=1
+    iam_failure_2733_test.go:56: SHADOW_400_SENTENCE=1
+    iam_failure_2733_test.go:57: SHADOW_CASE=400_sentence status=400 want=1 got=1
+    iam_failure_2733_test.go:56: SHADOW_OTHER_400=0
+    iam_failure_2733_test.go:57: SHADOW_CASE=other_400 status=400 want=0 got=0
+    iam_failure_2733_test.go:56: SHADOW_EMPTY_OBJECT=0
+    iam_failure_2733_test.go:57: SHADOW_CASE=empty_object status=400 want=0 got=0
+    iam_failure_2733_test.go:56: SHADOW_EMPTY_BODY=0
+    iam_failure_2733_test.go:57: SHADOW_CASE=empty_body status=400 want=0 got=0
+    iam_failure_2733_test.go:56: SHADOW_HTML=0
+    iam_failure_2733_test.go:57: SHADOW_CASE=html status=400 want=0 got=0
+    iam_failure_2733_test.go:56: SHADOW_NULL=0
+    iam_failure_2733_test.go:57: SHADOW_CASE=null status=400 want=0 got=0
+    iam_failure_2733_test.go:56: SHADOW_404=0
+    iam_failure_2733_test.go:57: SHADOW_CASE=404 status=404 want=0 got=0
+    iam_failure_2733_test.go:56: SHADOW_405=0
+    iam_failure_2733_test.go:57: SHADOW_CASE=405 status=405 want=0 got=0
+    iam_failure_2733_test.go:56: SHADOW_200=0
+    iam_failure_2733_test.go:57: SHADOW_CASE=200 status=200 want=0 got=0
+    iam_failure_2733_test.go:56: SHADOW_422=0
+    iam_failure_2733_test.go:57: SHADOW_CASE=422 status=422 want=0 got=0
+    iam_failure_2733_test.go:63: SHADOW_CASES=12
+    iam_failure_2733_test.go:64: SHADOW_FAIL=0
+    iam_failure_2733_test.go:69: MISSING_400_STAYS_FALSE=1
+    iam_failure_2733_test.go:74: R1_2733_OK=1
+--- PASS: TestIAMEndpointShadowed_2733 (0.00s)
+=== RUN   TestListOrphanCandidatesShadowed_2733
+    iam_orphan_client_2733_test.go:53: CLIENT_FALLBACK_UNSUPPORTED=1
+    iam_orphan_client_2733_test.go:54: CLIENT_FALLBACK_PATH_PENDING=1
+    iam_orphan_client_2733_test.go:55: CLIENT_NO_ERROR=1
+--- PASS: TestListOrphanCandidatesShadowed_2733 (0.01s)
+=== RUN   TestListOrphanCandidatesShadowed_2733Business400
+2026/12/01 03:02:16 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:44083, clientID=test-ns, namespace=test-ns
+    iam_orphan_client_2733_test.go:71: CLIENT_OTHER_400_NO_FALLBACK=1
+--- PASS: TestListOrphanCandidatesShadowed_2733Business400 (0.00s)
+=== RUN   TestListOrphanCandidatesShadowed_2733EndpointPredicate
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_404=1
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_405=1
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_shadowed_400=1
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_business_400=0
+    iam_orphan_client_2733_test.go:95: UNSUPPORTED_500=0
+    iam_orphan_client_2733_test.go:104: UNSUPPORTED_CASES=5
+--- PASS: TestListOrphanCandidatesShadowed_2733EndpointPredicate (0.00s)
+=== RUN   TestListOrphanCandidatesShadowed_2733TypedUpstreamError
+2026/12/01 03:02:16 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41591, clientID=test-ns, namespace=test-ns
+    iam_orphan_client_2733_test.go:149: CLIENT_TYPED_UPSTREAM_STATUS=403
+    iam_orphan_client_2733_test.go:150: CLIENT_TYPED_KIND=config
+--- PASS: TestListOrphanCandidatesShadowed_2733TypedUpstreamError (0.01s)
+=== RUN   TestListOrphanCandidatesShadowed_2733FallbackTypedError
+2026/12/01 03:02:16 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:45063, clientID=test-ns, namespace=test-ns
+2026/12/01 03:02:16 [IAMOrphan] orphan endpoint unsupported (status=400), fallback to scoped pending list
+2026/12/01 03:02:16 [IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list
+    iam_orphan_client_2733_test.go:172: CLIENT_FALLBACK_TYPED_UPSTREAM_STATUS=403
+--- PASS: TestListOrphanCandidatesShadowed_2733FallbackTypedError (0.00s)
+PASS
+ok  	tuneloop-backend/services	0.161s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796094137121 hold_ms=9860
+SHADOW_400=1
+SHADOW_CASE=400 status=400 want=1 got=1
+SHADOW_400_UPPER=1
+SHADOW_CASE=400_upper status=400 want=1 got=1
+SHADOW_400_SENTENCE=1
+SHADOW_CASE=400_sentence status=400 want=1 got=1
+SHADOW_OTHER_400=0
+SHADOW_CASE=other_400 status=400 want=0 got=0
+SHADOW_EMPTY_OBJECT=0
+SHADOW_CASE=empty_object status=400 want=0 got=0
+SHADOW_EMPTY_BODY=0
+SHADOW_CASE=empty_body status=400 want=0 got=0
+SHADOW_HTML=0
+SHADOW_CASE=html status=400 want=0 got=0
+SHADOW_NULL=0
+SHADOW_CASE=null status=400 want=0 got=0
+SHADOW_404=0
+SHADOW_CASE=404 status=404 want=0 got=0
+SHADOW_405=0
+SHADOW_CASE=405 status=405 want=0 got=0
+SHADOW_200=0
+SHADOW_CASE=200 status=200 want=0 got=0
+SHADOW_422=0
+SHADOW_CASE=422 status=422 want=0 got=0
+SHADOW_CASES=12
+SHADOW_FAIL=0
+MISSING_400_STAYS_FALSE=1
+R1_2733_OK=1
+CLIENT_FALLBACK_UNSUPPORTED=1
+CLIENT_FALLBACK_PATH_PENDING=1
+CLIENT_NO_ERROR=1
+CLIENT_OTHER_400_NO_FALLBACK=1
+UNSUPPORTED_404=1
+UNSUPPORTED_405=1
+UNSUPPORTED_500=0
+UNSUPPORTED_CASES=5
+CLIENT_TYPED_UPSTREAM_STATUS=403
+CLIENT_TYPED_KIND=config
+CLIENT_FALLBACK_TYPED_UPSTREAM_STATUS=403
+# RESULT=PASS

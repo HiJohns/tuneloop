@@ -881,14 +881,17 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
 | `total` | 本次返回的孤儿数（`len(list)`，跨页聚合后） |
 | `scanned` | **全量 pending 数**（新端点取上游 `scanned_pending`；回退路径取可见 pending 条数）。用于区分「全平台只有 N 个 pending」与「本页只有 N 个孤儿」，不得据 `total` 推断 pending 规模 |
 | `min_age_minute` | 孤儿年龄阈值（服务端常量，回显供前端展示） |
-| `fallback_unsupported` | `true` = 当前 IAM 版本不支持孤儿端点（404/405 或协议缺字段），已自动回退到旧 `status=pending` 列表；此路径下列表受 IAM 活跃组织关系过滤，**可能漏掉无关系孤儿** |
+| `fallback_unsupported` | `true` = 当前 IAM 版本不支持孤儿端点，已自动回退到旧 `status=pending` 列表。触发形态共四种：① 上游 `404`；② 上游 `405`；③ 上游 `400` 且 `error` 为 `invalid user id`（IAM 未部署 `/users/orphans`，请求被 `GET /users/:id` 抢占，#2733）；④ 响应缺 `users` 字段（协议错误）。此路径下列表受 IAM 活跃组织关系过滤，**可能漏掉无关系孤儿** |
 | `endpoint` | 本次取数来源：`orphans`（新端点）/ `pending`（回退） |
 
 **错误码**：
 
 - `40100`：缺少用户 token（HTTP 401）；
 - `40300`：非系统管理员（HTTP 403，`requireSystemAdmin` 拦截，且不触发 IAM 调用）；
-- `50200`：调用 IAM 失败（含协议错误），`message` 为该次调用失败原因。
+- `50200`：**瞬时失败**（网络/超时/上游 429/5xx）。`message` 为固定中文「身份服务暂时不可用，请稍后重试」，**不含上游原文/上游 JSON**；上游详情只进后端日志（`[IAMOrphan] …`，口径见 #2497/#2598/#2733）；
+- `50015`：**持久配置失败**（上游 401/403/其它持久 4xx，以及服务端代发请求被上游 400/422 拒绝的配置类失败）。`message` 为固定中文「身份服务配置异常，请联系平台管理员处理」，重试无意义。本端点的上游 `404`/`405` **不属于**该分支——它们已被降级为 `200` + `fallback_unsupported=true`（见下），只有其它 IAM 调用的「对象不存在」类 404 才按持久配置处理。
+
+> 「IAM 版本不支持孤儿端点」**不是错误码**：`404`/`405`/`400 invalid user id`（路由被 `/users/:id` 抢占）/协议缺字段一律降级为 `200` + `fallback_unsupported=true` + `endpoint=pending`，由面板显示能力缺失提示。
 
 ##### `POST /api/admin/iam-orphans/purge`
 
@@ -926,6 +929,9 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
 实时复核；回退路径下对「不在旧列表」的 ID 逐条 `GetUser` 复算四条判定：
 本地 `users` 已存在该 `iam_sub` → 拒绝（`refuse to purge`）；不满足四条 → 进 `failed` 的
 `not an orphan`；`purged` 只统计 IAM 删除成功者。
+
+复核调用失败与 `List` 走**同一出口**（#2733）：瞬时失败 `50200` + 固定中文、持久配置失败
+`50015`；响应 `message` 不包含上游原文（上游 JSON 只进日志）。
 
 ---
 
