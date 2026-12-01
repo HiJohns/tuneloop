@@ -1,0 +1,62 @@
+# build=1.0.d8f043d05 # commit=d8f043d05998c1fd7c2760b4b552b61b2faa8b64 # dirty=false
+# tree=d8f043d05998c1fd7c2760b4b552b61b2faa8b64 base=46770681f5fc970f3840e512ac6aac0b0155aff4 generated_at=2026-12-01T01:29:15Z
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-484468 at_ms=1796087843451 wait_ms=64135
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-484468 wait_ms=64135
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796087858625 hold_ms=15174
+GO_BUILD=0
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-489675 at_ms=1796088540611 wait_ms=681380
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-489675 wait_ms=681380
+[WARNING] No .env file found in common paths
+2026/12/01 01:29:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2734 sslmode=disable
+2026/12/01 01:29:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2734
+2026/12/01 01:29:07 [DB] Connected to database 'tuneloop_test_2734'
+=== RUN   TestGetCurrentUser2734_OrgAnchorName
+2026/12/01 01:29:08 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2734 sslmode=disable
+2026/12/01 01:29:08 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2734
+2026/12/01 01:29:08 [DB] Connected to database 'tuneloop_test_2734'
+
+2026/12/01 01:29:08 [32m/tmp/opencode/tuneloop/wt-2734/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[597.588ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/01 01:29:08 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+ORG_ANCHOR_NAME=cadenza
+--- PASS: TestGetCurrentUser2734_OrgAnchorName (0.80s)
+=== RUN   TestGetCurrentUser2734_SelfRegisteredStaff
+
+2026/12/01 01:29:09 [32m/tmp/opencode/tuneloop/wt-2734/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[540.022ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "site_members", "sites", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/12/01 01:29:09 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+SELF_REGISTERED_STAFF_NAME=cadenza
+--- PASS: TestGetCurrentUser2734_SelfRegisteredStaff (0.68s)
+=== RUN   TestGetCurrentUser2734_SharedTenantAmbiguousEmpty
+
+2026/12/01 01:29:10 [32m/tmp/opencode/tuneloop/wt-2734/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[549.330ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "site_members", "sites", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/12/01 01:29:10 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+SHARED_TENANT_AMBIGUOUS_EMPTY=1
+--- PASS: TestGetCurrentUser2734_SharedTenantAmbiguousEmpty (0.69s)
+=== RUN   TestGetCurrentUser2734_CustomerKeyAbsent
+
+2026/12/01 01:29:10 [32m/tmp/opencode/tuneloop/wt-2734/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[524.228ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
+2026/12/01 01:29:10 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+CUSTOMER_KEY_ABSENT=1
+--- PASS: TestGetCurrentUser2734_CustomerKeyAbsent (0.66s)
+=== RUN   TestGetCurrentUser2734_EarlyReturnName
+
+2026/12/01 01:29:11 [32m/tmp/opencode/tuneloop/wt-2734/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[530.061ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
+
+2026/12/01 01:29:11 [31;1m/tmp/opencode/tuneloop/wt-2734/backend/handlers/user_staff.go:1635 [35;1mrecord not found
+[0m[33m[0.564ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE iam_sub = 'd9aa9e71-1ae4-4951-b2d4-7e0578ad35a9' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
+
+2026/12/01 01:29:11 [31;1m/tmp/opencode/tuneloop/wt-2734/backend/handlers/user_staff.go:1637 [35;1mrecord not found
+[0m[33m[0.469ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = 'd9aa9e71-1ae4-4951-b2d4-7e0578ad35a9' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
+EARLY_RETURN_NAME=cadenza
+--- PASS: TestGetCurrentUser2734_EarlyReturnName (0.66s)
+PASS
+ok  	tuneloop-backend/handlers	6.491s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796088554191 hold_ms=13580
+HANDLER_TEST_EXIT=0
+BASE_TENANT_ONLY_LOOKUP=1
+BASE_NO_ORG_ANCHOR=1
+HEAD_HAS_ORG_ANCHOR=1

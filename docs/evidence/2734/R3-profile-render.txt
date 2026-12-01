@@ -1,0 +1,96 @@
+# build=1.0.d8f043d05 # commit=d8f043d05998c1fd7c2760b4b552b61b2faa8b64 # dirty=false
+# tree=d8f043d05998c1fd7c2760b4b552b61b2faa8b64 base=46770681f5fc970f3840e512ac6aac0b0155aff4 generated_at=2026-12-01T01:31:10Z
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-531973 at_ms=1796088652781 wait_ms=17219
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-531973 wait_ms=17219
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-2734/frontend-mobile
+
+stdout | scripts/page-smoke/profile-identity-badge-2502.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeWeapp_2502 renders 商户名 · 网点名 · 职位
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at ErrorBoundary (/tmp/opencode/tuneloop/wt-2734/frontend-mobile/src/components-weapp/ErrorBoundary.jsx:8:1)
+    at Profile (/tmp/opencode/tuneloop/wt-2734/frontend-mobile/src/pages-weapp/Profile.jsx:161:49)
+Warning: React does not recognize the `showScrollbar` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `showscrollbar` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at ErrorBoundary (/tmp/opencode/tuneloop/wt-2734/frontend-mobile/src/components-weapp/ErrorBoundary.jsx:8:1)
+    at Profile (/tmp/opencode/tuneloop/wt-2734/frontend-mobile/src/pages-weapp/Profile.jsx:161:49)
+
+BADGE_TEXT=cadenza · 卡丹萨乐器 · 管理员
+OLD_TEXT_ABSENT=1
+stdout | scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeWeappFallback_2502 falls back to a single org segment
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+
+ ✓ scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeWeapp_2502 renders 商户名 · 网点名 · 职位 558ms
+BADGE_TEXT=卡丹萨乐器 · 管理员
+stdout | scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeWeappFallback_2502 falls back to a single org segment
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+
+BADGE_TEXT_ONLY_ROLE=管理员
+NO_UNDEFINED=1
+NO_LEADING_SEP=1
+stdout | scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeH5_2502 renders the same text as weapp
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+
+stderr | scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeH5_2502 renders the same text as weapp
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+ ✓ scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeWeappFallback_2502 falls back to a single org segment
+H5_BADGE_TEXT=cadenza · 卡丹萨乐器 · 管理员
+PARITY=1
+stdout | scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeCustomer_2502 hides org identity for customers
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+
+ ✓ scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeH5_2502 renders the same text as weapp
+stdout | scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeCustomer_2502 hides org identity for customers
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+
+CUSTOMER_BADGE_ABSENT=1
+NO_TENANT_LEAK=1
+stdout | scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeLegacyCustomer_2502 hides org identity for legacy USER+org tokens
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+
+ ✓ scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeCustomer_2502 hides org identity for customers
+stdout | scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeLegacyCustomer_2502 hides org identity for legacy USER+org tokens
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+[API Debug] Making request to: /notifications/unread-count
+[API Debug] Token found: true
+
+ORG_ABSENT_BOTH_ENDS=1
+FORMAT_FULL=a · b
+FORMAT_SINGLE=b
+FORMAT_EMPTY=
+ROLE_MULTI=管理员 · 维修师傅
+ROLE_FALLBACK=员工
+OLD_TEXT=卡丹萨乐器
+NEW_TEXT=cadenza · 卡丹萨乐器
+RED_GREEN=1
+ ✓ scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestProfileBadgeLegacyCustomer_2502 hides org identity for legacy USER+org tokens
+ ✓ scripts/page-smoke/profile-identity-badge-2502.test.jsx > profile identity badge (#2502) > TestIdentityHelperRedGreen_2502 proves old text dropped the merchant name
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  01:30:57
+   Duration  11.23s (transform 1.32s, setup 145ms, collect 2.49s, tests 1.13s, environment 5.08s, prepare 1.41s)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796088669234 hold_ms=16453
+VITEST_EXIT=0

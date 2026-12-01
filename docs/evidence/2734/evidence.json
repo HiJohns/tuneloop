@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2734,
+  "build": "1.0.d8f043d05",
+  "commit": "d8f043d05998c1fd7c2760b4b552b61b2faa8b64",
+  "dirty": false,
+  "plan_sha256": "09b6446bef1032ca26a94eb2b071ecc100cb2de85ceb73154f44154c1320a5a2",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2734 (branch issue-2734, base origin/develop 46770681f); Go 1.25 (/usr/local/go) handlers tests on PostgreSQL 127.0.0.1:15433 TUNELOOP_TEST_DB=tuneloop_test_2734 (created from tuneloop_test_template); node v22.23.5 nvm for vitest (frontend-mobile node_modules 复用主工作树); go build/test/vitest 经 host heavy-lock (heavy-run.sh); HEAD=d8f043d05998c1fd7c2760b4b552b61b2faa8b64",
+  "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2734.sh r1 > docs/evidence/2734/R1-users-me-tenant-name.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2734/R1-users-me-tenant-name.txt"
+      ],
+      "assert": "exit 0 且含 GO_BUILD=0 HANDLER_TEST_EXIT=0 ORG_ANCHOR_NAME=cadenza SELF_REGISTERED_STAFF_NAME=cadenza SHARED_TENANT_AMBIGUOUS_EMPTY=1 CUSTOMER_KEY_ABSENT=1 EARLY_RETURN_NAME=cadenza BASE_TENANT_ONLY_LOOKUP=1 BASE_NO_ORG_ANCHOR=1 HEAD_HAS_ORG_ANCHOR=1",
+      "actual": "PASS：go build ./... 0 退出（GO_BUILD=0）；定向用例 TestGetCurrentUser2734 全绿（HANDLER_TEST_EXIT=0）——真实拓扑（商户 cadenza {tenant_id=平台租户X, org_id=商户orgA}，站点 {tenant_id=商户orgA, org_id=网点orgS}，用户 {tenant_id=商户orgA}，JWT tid/oid=网点orgS）解析到 cadenza（ORG_ANCHOR_NAME=cadenza）；零租户自注册员工仍解析（SELF_REGISTERED_STAFF_NAME=cadenza）；共享租户 2 商户无 org 锚返回空串（SHARED_TENANT_AMBIGUOUS_EMPTY=1，既非 cadenza 亦非卡丹萨）；顾客上下文无该键（CUSTOMER_KEY_ABSENT=1）；本地无 users 行早退分支解析到 cadenza（EARLY_RETURN_NAME=cadenza）；基线红样：base=46770681f 的 user_staff.go 仅有 `Table(\"merchants\")...Where(\"tenant_id = ?\", tenantForMerchant)` 单键查询、无 resolveMerchantNameByScope（BASE_TENANT_ONLY_LOOKUP=1 / BASE_NO_ORG_ANCHOR=1），修后解析器含 org 锚且被 /users/me 调用（HEAD_HAS_ORG_ANCHOR=1）。",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "任一 token 偏离（歧义返回商户名、顾客出现该键、org 锚未生效、基线红样缺失）→ FAIL",
+      "negative_result": "负例方向：把解析键改回 merchants.tenant_id → ORG_ANCHOR_NAME 为空（真实形态取不到）；去掉歧义守卫（取任意行）→ SHARED_TENANT_AMBIGUOUS_EMPTY=0；顾客上下文也输出该键 → CUSTOMER_KEY_ABSENT=0；BASE_REF 不可读 → 脚本 INFRA-BLOCKED（exit 2），不伪造。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2734.sh r2 > docs/evidence/2734/R2-resolver-callers.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2734/R2-resolver-callers.txt"
+      ],
+      "assert": "exit 0 且含 HANDLER_TEST_EXIT=0 CHECK_USER_MERCHANT_NAME=cadenza INVITE_MERCHANT_NAME=示例商户铭牌 SINGLE_RESOLVER_IMPL=1",
+      "actual": "PASS：go test ./handlers -run 'TestCheckUserExists2734|TestResolveMerchantNameForSite2734|TestListMyPendingInvitations' 全绿（HANDLER_TEST_EXIT=0）——/users/check 冲突清单 merchant_name=cadenza（按 org 锚解析，CHECK_USER_MERCHANT_NAME=cadenza）；网点级邀请商户名仍为「示例商户铭牌」（INVITE_MERCHANT_NAME=示例商户铭牌，委托不改语义），既有 #2222 用例 TestListMyPendingInvitations 通过；唯一实现计数：resolveMerchantNameByScope=1、uniqueMerchantName=1、user_staff.go 直写 merchants 表=0、user_staff.go/staff_invite.go 的 Select(\"name\") 商户名查询=0（SINGLE_RESOLVER_IMPL=1）。",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "邀请列表商户名回归为空、冲突清单取到他人商户、解析实现出现两份 → FAIL",
+      "negative_result": "负例方向：resolveMerchantNameForSite 改回本地 First 查询 → INVITE_MERCHANT_NAME 在共享租户夹具下漂移；在 user_staff.go 重写一份 Table(\"merchants\") 查询 → SINGLE_RESOLVER_IMPL=0；冲突清单改回 tenant_id 单键 → CHECK_USER_MERCHANT_NAME 非 cadenza。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2734.sh r3 > docs/evidence/2734/R3-profile-render.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2734/R3-profile-render.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 BADGE_TEXT=cadenza · 卡丹萨乐器 · 管理员 H5_BADGE_TEXT=cadenza · 卡丹萨乐器 · 管理员 PARITY=1 NO_UNDEFINED=1 NO_LEADING_SEP=1 CUSTOMER_BADGE_ABSENT=1",
+      "actual": "PASS：既有 #2502 渲染用例 profile-identity-badge-2502.test.jsx 全绿（VITEST_EXIT=0）——H5 渲染 `cadenza · 卡丹萨乐器 · 管理员`（H5_BADGE_TEXT）、weapp 面渲染同文案（BADGE_TEXT）、双端一致（PARITY=1）、无 undefined/null（NO_UNDEFINED=1）、无前导分隔符（NO_LEADING_SEP=1）、顾客不渲染组织名（CUSTOMER_BADGE_ABSENT=1）。本单未改前端文件（git diff 无 frontend-mobile/src）。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "两端文案不一致、出现 undefined/null/前导分隔符、顾客渲染组织名、vitest 非 0 → FAIL",
+      "negative_result": "负例方向：前端把 tenant_name 自行拼装或回退成 undefined → NO_UNDEFINED=0 / 前导分隔符 → NO_LEADING_SEP=0；weapp 面与 H5 文案漂移 → PARITY=0；顾客渲染组织名 → CUSTOMER_BADGE_ABSENT=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2734.sh r4 > docs/evidence/2734/R4-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2734/R4-docs.txt"
+      ],
+      "assert": "exit 0 且含 DOCS_EXIT=0 API_ANCHOR_CHAIN=1 API_AMBIGUOUS_EMPTY=1 API_CUSTOMER_ABSENT=1 UI_DATASOURCE_SYNC=1 STALE_TID_ONLY_CLAIM=0",
+      "actual": "PASS：api.md §2.4.1 的 tenant_name 行改写为组织锚链（JWT tid/oid、users.tenant_id、站点 sites.tenant_id/org_id → merchants.org_id → 唯一 merchants.tenant_id）且写明歧义不解析、员工取不到为 `\"\"`、顾客不返回（API_ANCHOR_CHAIN=1 / API_AMBIGUOUS_EMPTY=1 / API_CUSTOMER_ABSENT=1）；ui.md §2.5a 数据源指向后端组织锚解析并回链 api.md §2.4.1（UI_DATASOURCE_SYNC=1）；两份文档均无「只按 JWT tid 解析 merchants.name」旧口径（STALE_TID_ONLY_CLAIM=0）。",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "文档仍写「只按 JWT tid 解析」、缺歧义或空串口径、ui.md 未同步 → FAIL",
+      "negative_result": "负例方向：api.md 保留旧句「按 JWT `tid` 解析 `merchants.name`」→ STALE_TID_ONLY_CLAIM=1；删掉歧义/空串口径 → API_AMBIGUOUS_EMPTY=0；ui.md 数据源改回 JWT tid 直查 → UI_DATASOURCE_SYNC=0（或 STALE_UI_TID_ONLY_CLAIM=1），任一为 0 → DOCS_EXIT=1。",
+      "pass": true
+    }
+  ]
+}
