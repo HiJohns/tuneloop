@@ -1,0 +1,22 @@
+# build=1.0.d8f043d05 # commit=d8f043d05998c1fd7c2760b4b552b61b2faa8b64 # dirty=false
+# tree=d8f043d05998c1fd7c2760b4b552b61b2faa8b64 base=46770681f5fc970f3840e512ac6aac0b0155aff4 generated_at=2026-12-01T01:31:10Z
+=== api.md §2.4.1 (anchored tenant_name row) ===
+12:| `tenant_name` | string | 员工上下文按**组织锚链**解析 `merchants.name`（#2734，替代 #2117 的「只按 JWT `tid`」口径）：依次用 JWT `tid`/`oid`、`users.tenant_id`、所属站点 `sites.tenant_id`/`org_id` 匹配 `merchants.org_id`，再匹配**唯一**的 `merchants.tenant_id`；同一租户对应多个商户（歧义）不解析；员工上下文取不到时为 `""`；顾客上下文不返回 |
+=== ui.md §2.5a (badge data source) ===
+#### 头部身份徽标（#2502）
+
+- **员工上下文**：姓名下一行显示 `{商户名} · {网点名} · {职位}`（分隔符固定为 ` · `）。
+- **数据源**：`GET /users/me` 的 `tenant_name`（后端按组织锚链解析 `merchants.name`，锚链与歧义口径见 `docs/spec/api/api.md` §2.4.1，#2734）与 `site_name`（JWT `oid` → `sites.name`，#2449）；前端不得自拼组织查询。
+- **回退**：缺任一组织段 → 只显示另一项；两者都缺 → 只显示职位；**禁止**渲染 `undefined`/`null`，也禁止出现前导/尾随 ` · `。
+- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；无匹配角色 → 员工；非员工 → 顾客。
+- **双端一致**：H5（`pages/Profile.jsx`）与 weapp（`pages-weapp/Profile.jsx`）同文案、同顺序，统一由 `frontend-mobile/src/utils/identity.js` 的 `identityBadgeText()` 产出（禁止页面各自拼口径）。weapp 多身份顾客的「顾客」徽标 H5 无（H5 无 `login_contexts`），登记为 `docs/cases/h5-weapp-differences.md` A23。
+- **可见性（#2502 D6）**：徽标仅在员工上下文显示——JWT `role` 非空且非 `USER`/`GUEST`（与 weapp `isStaff`、后端 `GetBusinessRole` 同口径，`isStaffBadgeVisible()`）。遗留 token 即使 `oid`/`tid` 非空但 `role=USER`，两端都不得显示商户/网点名。
+
+#### 顾客视图
+API_ANCHOR_CHAIN=1
+API_AMBIGUOUS_EMPTY=1
+API_CUSTOMER_ABSENT=1
+UI_DATASOURCE_SYNC=1
+STALE_TID_ONLY_CLAIM=0
+STALE_UI_TID_ONLY_CLAIM=0
+DOCS_EXIT=0

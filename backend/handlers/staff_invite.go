@@ -101,11 +101,8 @@ func ListMyPendingInvitations(c *gin.Context) {
 		if n, ok := merchantCache[orgID]; ok {
 			return n
 		}
-		var mrec models.Merchant
-		name := ""
-		if err := db.Select("name").First(&mrec, "org_id = ?", orgID).Error; err == nil {
-			name = mrec.Name
-		}
+		// #2734 D3：商户名解析统一走唯一实现（org 锚 + 歧义守卫），本文件不留第二份查询。
+		name := uniqueMerchantName(db, "org_id = ?", orgID)
 		merchantCache[orgID] = name
 		return name
 	}
@@ -146,24 +143,17 @@ func ListMyPendingInvitations(c *gin.Context) {
 // 实测数据形态为 **site.tenant_id = merchants.org_id**（卡丹萨：site tenant=bfce=cadenza org），
 // 依次回退 org_id=site.tenant → tenant_id=site.tenant → org_id=site.org；
 // 全部未命中返回 ""（前端回退仅展示网点名）。
+//
+// #2734：查询与歧义守卫统一委托 uniqueMerchantName（唯一实现），保留既有顺序语义；
+// 同一 tenant_id 挂多商户时返回 ""（不再取任意一行）。
 func resolveMerchantNameForSite(db *gorm.DB, siteOrgID, siteTenantID string) string {
-	try := func(where, val string) string {
-		if val == "" {
-			return ""
-		}
-		var m models.Merchant
-		if err := db.Select("name").First(&m, where, val).Error; err == nil {
-			return m.Name
-		}
-		return ""
-	}
-	if n := try("org_id = ?", siteTenantID); n != "" {
+	if n := uniqueMerchantName(db, "org_id = ?", siteTenantID); n != "" {
 		return n
 	}
-	if n := try("tenant_id = ?", siteTenantID); n != "" {
+	if n := uniqueMerchantName(db, "tenant_id = ?", siteTenantID); n != "" {
 		return n
 	}
-	return try("org_id = ?", siteOrgID)
+	return uniqueMerchantName(db, "org_id = ?", siteOrgID)
 }
 
 // AcceptInvite POST /api/user/accept-invite — 本人用邀请码加入（userOptionalAuth）。
