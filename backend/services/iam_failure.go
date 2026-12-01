@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 )
 
 // IAMFailureKind classifies an upstream IAM failure (#2598) so that handlers can
@@ -105,6 +106,35 @@ func IAMEndpointMissing(status int, body []byte) bool {
 		return false
 	}
 	return true
+}
+
+// IAMEndpointShadowed reports whether the upstream matched the request against a
+// different route because the deployed build does not expose the requested one
+// (path-parameter shadowing, #2733).
+//
+// Shape: a beaconiam build without `GET /api/v1/users/orphans` matches the
+// request against `GET /api/v1/users/:id`; "orphans" is not a UUID, so the
+// router answers `400 {"error":"invalid user id"}` — not a 404. The caller is
+// therefore talking to an IAM build that predates the endpoint, exactly like a
+// 404 from a missing route, and must degrade instead of surfacing a 502.
+//
+// Fail-closed: only status 400 with the machine code in the envelope's `error`
+// field. Empty / HTML / non-JSON bodies and any other 400 message stay business
+// errors, so a genuine fault is never disguised as "old IAM build".
+//
+// IAMEndpointMissing stays 404-only on purpose (#2706): "the route is missing"
+// and "the addressed object does not exist" are different semantics.
+func IAMEndpointShadowed(status int, body []byte) bool {
+	if status != http.StatusBadRequest {
+		return false
+	}
+	var payload struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return false
+	}
+	return strings.Contains(strings.ToLower(payload.Error), "invalid user id")
 }
 
 // classifyIAMUpstreamStatus is the single status→kind predicate.
