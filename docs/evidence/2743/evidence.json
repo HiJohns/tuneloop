@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "issue": 2743,
-  "build": "1.0.2bd150e",
-  "commit": "2bd150efa0672d49963913b398ff9f82ed479a4e",
+  "build": "1.0.f2ea831",
+  "commit": "f2ea83179a28cd905ca725fbe389c2036507109f",
   "dirty": false,
-  "plan_sha256": "d31cd9605e3203fe230315742bc8e2866f088c38a51a98fd3efedb6e908ce585",
+  "plan_sha256": "51db86847dc92eaa423265f36f73a57af98d19e68df92c053b50924fdaa5f41c",
   "tooling_commit": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2743 (branch issue-2743, base origin/develop 810a2ff8b)；Go go1.22.5 linux/amd64；ephemeral PG 127.0.0.1:15433 / tuneloop_test_local（testfixtures + fake IAM httptest）；重命令经 scripts/heavy-run.sh（host 锁）",
   "gate": {
-    "plan_sha256": "d31cd9605e3203fe230315742bc8e2866f088c38a51a98fd3efedb6e908ce585"
+    "plan_sha256": "51db86847dc92eaa423265f36f73a57af98d19e68df92c053b50924fdaa5f41c"
   },
   "rows": [
     {
@@ -80,6 +80,24 @@
       "negative": "任一 ≠0，或 api.md 删除网点章节缺 IAM 先行/错误映射/锚点守卫 → FAIL",
       "negative_result": "未触发：go build ./... 与编译冒烟（go test ./... -run ^$）均 exit 0（BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0），gofmt 无差异（GOFMT_DIFF=0），api.md §4.5.3 已写 IAM 权威先行/错误映射表/锚点守卫（API_DELETE_IAM_FIRST=1、API_DELETE_ERROR_MAP=1、API_DELETE_ANCHOR_GUARD=1）。",
       "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2743.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2743/R6-backfill-compensation.txt"
+      ],
+      "assert": "exit 0；grep GO_TEST_EXIT=0、UPDATE_FAILURE_COMPENSATED=1、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、DRYRUN_IAM_CREATES=0、FIXTURE_GOFMT=0、R6_OK=1",
+      "actual": "PASS：DRYRUN_IAM_CREATES=0、DRYRUN_WRITES=0、UPDATE_FAILURE_COMPENSATED=1、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、IAM_FAILURE_EXPLICIT=1、FIXTURE_GOFMT=0、R6_OK=1、GO_TEST_EXIT=0",
+      "expected": "PASS",
+      "negative": "夹具仍按旧 namespaced 路径计数（修复前形态）→ UPDATE_FAILURE_COMPENSATED=0 → FAIL；或夹具未 gofmt（FIXTURE_GOFMT≠0）→ FAIL",
+      "negative_result": "未触发：fake IAM 的 `/api/v1/organizations/` handler 对 DELETE 计数并回 204（与 beaconiam 真实路由一致），补偿删除被正确观测（UPDATE_FAILURE_COMPENSATED=1），站点 org_id 未被改写（UPDATE_FAILURE_UNTOUCHED=1），本地写入失败显式返回（UPDATE_FAILURE_EXPLICIT=1），夹具 gofmt 干净（FIXTURE_GOFMT=0）。缺陷版实证（还原 60163d4af 的夹具形态后同一定向命令）：UPDATE_FAILURE_COMPENSATED=0、UPDATE_FAILURE_UNTOUCHED=1、UPDATE_FAILURE_EXPLICIT=1、RED_RC=1、`--- FAIL: TestTransitBackfill2552_UpdateFailureCompensated`，即补偿真实发生却被误判未补偿。",
+      "pass": true
     }
+  ],
+  "fix_commits": [
+    "2bd150efa0672d49963913b398ff9f82ed479a4e",
+    "f2ea83179a28cd905ca725fbe389c2036507109f"
   ]
 }

@@ -6,6 +6,22 @@ Tags: code:go bug
 但 IAM 组织仍在；`journalctl` 显示 `DeleteOrganizationWithToken returned status 404`。本单收口
 「删网点 → IAM 组织同步停用 + 失败显式化」，并补一次只读孤儿清单。
 
+### Rev 2 — plan_delta 补登（来源：Escalation Packet，needMore）
+
+`/work` 在 pre-ready P5 全量 gate 实测发现 `TestTransitBackfill2552_UpdateFailureCompensated` 新增失败：
+`#2552` 回填的 fake IAM 只在**上游不存在的** namespaced 路由上统计删除次数，本单把
+`DeleteOrganization` 路径修正为 `DELETE /api/v1/organizations/{id}` 后，补偿删除真实发生但计数器不自增。
+即「实现正确、夹具过期」。Rev 2 补登四项（实现面只多改一个夹具分支）：
+
+1. `### Files` 增 `backend/services/transit_site_org_backfill_2552_test.go`（P6 变更文件申报）。
+2. 「被翻转的既有断言」表增 1 行，合计由「0 处」改为「1 处」。
+3. 新增矩阵行 **R6**（+ G0 / Evidence Contract / Artifact Provenance / 脚本 `r6`），把该夹具翻转变成
+   可确定性复现的证据，而不是只依赖 P5 全量 gate。
+4. `### Input Truth & Tool Preflight` 补「全量 gate 口径」（串行化避免跨包共享测试库噪声）与
+   「已知 baseline 噪声」两条，避免下一轮把既有噪声误判为 NEW failure。
+
+生产代码 `backend/services/transit_site_org_backfill.go` **不改**（补偿逻辑本身正确）。
+
 ### 根因（代码为据，`origin/develop` 2026-12-01）
 
 | # | 事实 | 依据 |
@@ -18,10 +34,11 @@ Tags: code:go bug
 | 6 | 该删除路由要求 `PermissionOwner`；商户管理员令牌在 IAM 是 `ADMIN` → 修好路径后会拿到 403，必须用「用户令牌 → 服务凭据」升级（与 #2457 改名同构） | `~/beaconiam cmd/api/main.go:300` + `internal/middleware/permission.go:28-67`；对照 `backend/handlers/site.go:713-737` |
 | 7 | 同一坏路径还被**建网点孤儿补偿**复用：本地落库失败时应删掉刚建的 IAM 组织，实际一直 404，补偿静默失效 | `backend/handlers/site.go:211-235`（`compensateSiteOrg2649`，调用点 `site.go:547`）、`backend/handlers/transit_site_admin.go:180`、`backend/services/transit_site_org_backfill.go:161,172` |
 | 8 | `DeleteSite` **缺锚点网点守卫**（`sites.org_id == sites.tenant_id`）：改名入口已有该守卫，删除入口没有。修好 IAM 调用后，删锚点网点会**停用商户/命名空间根组织** | `backend/handlers/site.go:679-685`（改名守卫）vs `backend/handlers/site.go:811-906`（删除无守卫） |
+| 9 | 路径契约修正会**翻转** `#2552` 回填夹具（Rev 2 实证）：该夹具只在 `namespaces/.../organizations/` 上 `deletes++`，新契约请求落在 `/api/v1/organizations/{id}` 兜底分支 → 补偿真实发生但断言 `UPDATE_FAILURE_COMPENSATED=0` | `backend/services/transit_site_org_backfill_2552_test.go:166-173`（old branch）、`:361-364`（断言）；P5 实测记录见 Escalation Packet |
 
 **结论**：路径契约错（维度 1）+ 失败静默（红线）+ 顺序颠倒（本地先行）+ 权限升级缺失，
 四者叠加导致「每次都返回成功、IAM 一直在留孤儿」。修复必须同时收口这四点，
-否则只改路径会从「静默 404」变成「永久 403」。
+否则只改路径会从「静默 404」变成「永久 403」；同时必须唤醒复用同一坏路径的回填夹具（根因 9）。
 
 ### 范围与语义修正（Architect 分析阶段）
 
@@ -34,6 +51,8 @@ Tags: code:go bug
    （含服务凭据升级），否则补偿仍会 403 静默失败。
 4. **孤儿清理是运维侧动作**：只读清单由本单交付（`--iam-orphan-orgs`），清理需 Owner 授权 +
    预生产/生产数据操作（红线：AI 不直接改库），作为部署侧待办在收口时登记。
+5. **（Rev 2）`#2552` 回填夹具属「过期夹具」**：它建模的路由上游从未注册。本单随路径契约翻转其
+   DELETE 计数分支（D8），生产代码 `transit_site_org_backfill.go` 不动；翻转以 R6 定向证据锁定。
 
 ### 变更点
 
@@ -78,18 +97,26 @@ Tags: code:go bug
      `deleteUserTokenStatus`、`deletePaths`、`deleteAuths`），零值 = 现有行为逐字不变。
    - `backend/services/iam_orphan_orgs_2743_test.go`：纯函数 4 类断言（active 未引用列入 / inactive 排除 /
      primary 排除 / 已引用排除）+ 稳定排序。
-7. **证据执行器** `scripts/verify-2743.sh`（r1–r5，provenance 首行 + TOKEN 断言）。
+   - **（Rev 2）`backend/services/transit_site_org_backfill_2552_test.go`**：`backfillIAMRecorder.newServer` 的
+     `/api/v1/organizations/` handler 增 `case r.Method == http.MethodDelete: f.deletes++; w.WriteHeader(http.StatusNoContent)`
+     —— 让 fake 按上游真实契约计数；既有 namespaced 分支保留为历史形状（新代码不再命中）。
+     生产代码 `backend/services/transit_site_org_backfill.go` **不改**。
+7. **证据执行器** `scripts/verify-2743.sh`（r1–r6，provenance 首行 + TOKEN 断言）
+   - 新增 `row_r6`：`( cd backend && run_heavy go test ./services -run '^TestTransitBackfill2552_' -count=1 -v )`，
+     抽取 TOKEN + 追加 `FIXTURE_GOFMT=<0|1>`（`gofmt -l backend/services/transit_site_org_backfill_2552_test.go` 行数）。
 8. **文档（Core Update）** `docs/spec/api/api.md` §4.5.3 删除网点补 IAM 契约（见 `## Core Update`）。
 
 ### 语义变更：被翻转的既有断言
 
 | 位置 | 旧断言 | 新预期 | 理由 |
 |---|---|---|---|
-| `backend/handlers/site_org_compensation_2649_test.go`（`ORG_DELETE_CALLS=1` / `NEG_*`） | 补偿删除计 1 次、失败不改对外 409 | **保持**（fake 按 `/organizations/` 匹配，路径收窄后仍命中） | 本单只改路径与升级方式，不改补偿语义（#2649 契约不动） |
+| `backend/handlers/site_org_compensation_2649_test.go`（`ORG_DELETE_CALLS=1` / `NEG_*`） | 补偿删除计 1 次、失败不改对外 409 | **保持**（该夹具用注入旋钮而非 URL 匹配，路径收窄不影响） | 本单只改路径与升级方式，不改补偿语义（#2649 契约不动） |
 | `backend/handlers/merchant_setup_test.go`（删除有在租乐器的网点） | 命中 40003，不进入 IAM | **保持** | 守卫顺序不变（守卫仍在 IAM 之前） |
 | `backend/services/iam_client_update_org_2457_test.go` 等同包改名/jwt 测试 | 既有断言 | **保持** | 只改删除方法，未触碰改名与解析 |
+| `backend/handlers/site_name_unique_2455_test.go`（fake DELETE 分支） | `strings.Contains(path,"/organizations/")` 命中即计删除 | **保持语义，仅加旋钮** | 该匹配对新旧路径都成立（`strings.Contains`），零值等价旧行为 |
 | `DeleteSite` 的「IAM 失败仍 200」 | 无既有测试断言（缺陷未被覆盖） | 新增 `502/50200`、`500/50015`、幂等 404 三类分支 | 本单修复目标；无测试被翻转 |
-| **合计翻转既有断言：0 处** | — | — | 新合同全部是**新增分支**，既有夹具零改动（只加旋钮，默认值等效旧行为） |
+| **（Rev 2）** `backend/services/transit_site_org_backfill_2552_test.go`（`backfillIAMRecorder.newServer` 的 DELETE 计数分支） | 删除请求仅在 `/api/v1/namespaces/.../organizations/` 上 `deletes++` | 删除请求按 `DELETE /api/v1/organizations/{id}` 计数（新上游契约），断言 `UPDATE_FAILURE_COMPENSATED=1` 语义不变 | 补偿逻辑未变，只是请求路径随上游契约修正；该夹具建模的是**上游不存在的路由**（过期夹具），不属实现缺陷 |
+| **合计翻转既有断言：1 处**（`#2552` 回填夹具的删除计数匹配路径；其余保持，新增分支不计入） | — | — | 反向证据：修复前夹具形态下同一命令得 `UPDATE_FAILURE_COMPENSATED=0`（Escalation Packet / P5 失败记录） |
 
 ### Reachability
 
@@ -103,7 +130,9 @@ Tags: code:go bug
 - 前置 3（`site.OrgID` 非空且非锚点）：预生产实测存在非空 org_id（问题单日志），锚点分支由 R2 用例覆盖。
 - 前置 4（孤儿清单可达）：`ListOrganizations()` 用服务凭据返回命名空间全量组织（含 `is_active`），
   `sites.org_id` / `merchants.org_id` 为本地引用集合（`services/site_name_drift.go` 同源查询）。
-- 结论：**REACHABLE**（生产入口 + 权限位 + IAM 令牌语义均由测试/代码双向固定）。
+- 前置 5（Rev 2 夹具可达）：`ApplyTransitSiteOrgBackfill` 的补偿分支（`transit_site_org_backfill.go:161,172`）
+  由真实 PG 条件更新失败注入（`createOrgID=not-a-uuid-2552` → PG 22P02）触发，非 mock 直调。
+- 结论：**REACHABLE**（生产入口 + 权限位 + IAM 令牌语义 + 回填补偿分支均由测试/代码双向固定）。
 
 ### Verification Matrix
 
@@ -114,6 +143,7 @@ Tags: code:go bug
 | R3 删除入口唯一化（结构不变量） | `backend/handlers/iam_org_delete.go` `backend/handlers/site.go` `backend/services/iam_client.go` | `bash scripts/verify-2743.sh r3` | 修后源码树（排除 `_test.go`）静态扫描 | backend（static） | `NAMESPACED_DELETE_PATH=0`、`ORG_DELETE_HELPER_DEFS=1`、`SITE_DELETE_HELPER_USES=2`、`USER_TOKEN_DIRECT_DELETES=0`；输出为空表示无第二套升级实现 | R3 |
 | R4 只读孤儿组织清单 | `backend/services/iam_orphan_orgs.go` `backend/services/iam_orphan_orgs_2743_test.go` `backend/main.go` | `bash scripts/verify-2743.sh r4` | 纯函数夹具：active 未引用 / inactive 未引用 / primary / 已引用 | backend（services 单测 + CLI 接线） | active 未引用被列出、inactive/primary/已引用全部排除、输出稳定排序；`CLI_FLAG_WIRED=1`；报告无写路径 | R4 |
 | R5 构建 / 格式化 / 编译冒烟 / api.md 契约 | `backend/services/iam_client.go` `docs/spec/api/api.md` | `bash scripts/verify-2743.sh r5` | 修后干净树（fix commit） | backend + docs | `BUILD_EXIT=0`、`GOFMT_DIFF=0`、`COMPILE_SMOKE_EXIT=0`、api.md 删除网点章节含 IAM 先行/错误映射/锚点守卫三段 | R5 |
+| R6（Rev 2）#2552 回填补偿夹具随路径契约翻转 | `backend/services/transit_site_org_backfill_2552_test.go` `scripts/verify-2743.sh` | `bash scripts/verify-2743.sh r6` | fake IAM `/api/v1/organizations/{id}` 收到 DELETE → 204；seed 夹具：一次 dry-run + 一次条件更新失败注入（`createOrgID=not-a-uuid-2552`） | backend（services 集成） | 定向用例集（脚本内按 `TestTransitBackfill2552_` 正则过滤）全绿：`UPDATE_FAILURE_COMPENSATED=1`、`UPDATE_FAILURE_UNTOUCHED=1`、`UPDATE_FAILURE_EXPLICIT=1`、`DRYRUN_IAM_CREATES=0`、`FIXTURE_GOFMT=0`、`GO_TEST_EXIT=0` | R6 |
 
 ### G0 Golden Acceptance
 
@@ -124,6 +154,7 @@ Tags: code:go bug
 | R3 | 修后源码树 `backend/handlers/**/*.go`、`backend/services/iam_client.go`（排除 `_test.go`） | `bash scripts/verify-2743.sh r3` | `docs/evidence/2743/R3-wiring.txt` | `NAMESPACED_DELETE_PATH=0`、`ORG_DELETE_HELPER_DEFS=1`、`SITE_DELETE_HELPER_USES=2`、`USER_TOKEN_DIRECT_DELETES=0`、`R3_OK=1` | 任一 handler 直接调 `DeleteOrganizationWithToken`（重复升级实现）、或残留 namespaced 删除路径 → FAIL |
 | R4 | 纯函数夹具：IAM 4 条组织（active 未引用 / active 已引用 / inactive 未引用 / primary 未引用） | `ComputeOrphanOrgs`（`RunIAMOrphanOrgReport` 的唯一比较核心） | `docs/evidence/2743/R4-orphan-report.txt` | `ORPHAN_ACTIVE_LISTED=1`、`ORPHAN_REFERENCED_EXCLUDED=1`、`ORPHAN_INACTIVE_EXCLUDED=1`、`ORPHAN_PRIMARY_EXCLUDED=1`、`ORPHAN_ORDER_STABLE=1`、`ORPHAN_CASES=5`、`ORPHAN_FAIL=0`、`CLI_FLAG_WIRED=1`、`R4_OK=1` | inactive/primary/已引用组织被列入，或排序不稳定，或 CLI 未接线 → FAIL |
 | R5 | 修后干净树（fix commit；`TMPDIR`/`GOCACHE` 落 home 侧缓存） | `bash scripts/verify-2743.sh r5`（`go build ./...`、`gofmt -l`、`go test ./... -run '^$'`、api.md 结构断言） | `docs/evidence/2743/R5-build-docs.txt` | `BUILD_EXIT=0`、`GOFMT_DIFF=0`、`COMPILE_SMOKE_EXIT=0`、`API_DELETE_IAM_FIRST=1`、`API_DELETE_ERROR_MAP=1`、`API_DELETE_ANCHOR_GUARD=1`、`R5_OK=1` | 任一 `≠0`，或 api.md 删除网点章节未写 IAM 先行/错误映射/锚点守卫 → FAIL |
+| R6（Rev 2） | 一次性 PG（`127.0.0.1:15433`，`tuneloop_test_local`）+ `backfillIAMRecorder{primary=<uuid>, createOK:true, createOrgID:"not-a-uuid-2552"}`；seed 4 站点（`seedBackfillFixture`）；fake 的 `/api/v1/organizations/` handler 对 DELETE 回 204 并 `deletes++` | `ApplyTransitSiteOrgBackfill`（生产回填实现，条件更新失败 → 补偿删除）+ `IAMClient.DeleteOrganization`（生产删除实现） | `docs/evidence/2743/R6-backfill-compensation.txt` | 首行 `# build=1.0.<fix短码> # commit=<40位> # dirty=false`；`UPDATE_FAILURE_COMPENSATED=1`、`UPDATE_FAILURE_UNTOUCHED=1`、`UPDATE_FAILURE_EXPLICIT=1`、`DRYRUN_IAM_CREATES=0`、`FIXTURE_GOFMT=0`、`GO_TEST_EXIT=0`、`R6_OK=1` | 夹具仍只按 `/api/v1/namespaces/.../organizations/` 计数（修复前形态）→ `UPDATE_FAILURE_COMPENSATED=0` → FAIL；夹具文件未 gofmt → `FIXTURE_GOFMT≠0` → FAIL |
 
 ### Input Truth & Tool Preflight
 
@@ -138,11 +169,20 @@ Tags: code:go bug
 - **差异核对**：`grep -c "namespaces/%s/organizations/%s" backend/services/iam_client.go` 现为 2（坏路径两处），
   修后必须为 0；`grep -c "DeleteOrganization" backend/handlers/*.go`（非测试）现为 3 处调用点，
   修后仍有 3 处，但只有 1 处保留用户令牌语义（`iam_org_delete.go`）。
+- **（Rev 2）夹具差异核对**：`grep -n "MethodDelete" backend/services/transit_site_org_backfill_2552_test.go`
+  修后应命中 2 处（历史 namespaced 分支 + `/api/v1/organizations/` 新分支），且 `deletes++` 位于新分支；
+  `git status --porcelain backend/services/transit_site_org_backfill.go` 必须为空（生产代码不改）。
 - **损坏输入拒绝**：空 `orgID` → services 层直接返回错误（不拼路径）；`site.OrgID == ""` → 跳过 IAM；
   业务 404 与传输层 404 互斥判定（`IAMEndpointMissing` 只看信封，禁止字符串匹配）。
 - **工具盲区（披露）**：① 本地失败注入（IAM 停用成功但本地 UPDATE 失败）无夹具，该分支靠代码审查 +
   500/50000 文案约定，不进入 R2 断言；② 预生产真机删除属部署侧验证（见 Out of Scope），本机以 fake IAM 为证；
   ③ `iam_orphan_orgs` 的 CLI 端到端需真实 IAM + DB，本单只断言纯函数 + flag 接线。
+- **（Rev 2）全量 gate 口径**：P5 全量 gate 统一用 `cd backend && go test ./... -p 1 -timeout 30m`
+  （仍是全量，仅串行化），基线跑与修后跑必须同一条命令。原因：`TestTransitBackfill2552_DryRunApplyIdempotentMembers`
+  与 `TestWarningWebhookRouting` 在默认并行（`-p=NumCPU`）下因 `handlers` 的 TRUNCATE 与 `services`
+  查询共享测试库互相干扰而偶发失败，`-p 1` 下稳定通过；该噪声与本单改动无关。
+- **（Rev 2）已知 baseline 噪声**：`backend/database` 的 `TestTenantIDP4Batch1MigrationUp/Down/DriftFailsFast/StartupValidation/TenantScope`
+  与 `backend/service` 的 `TestParseHeaderRow` 在修前基线即失败（本单未触碰这些包），P5 只拦「新增失败」，不得把它们计入本单缺陷。
 - **重命令前置**：`go build ./...` / `go test` 一律经 `scripts/heavy-run.sh`（host 锁，单命令持有）。
 
 ### Decision Lock
@@ -155,7 +195,8 @@ Tags: code:go bug
 | D4 | 锚点网点守卫 | Architect | `sites.org_id == sites.tenant_id` → `400/40002`「该网点是商户/命名空间锚点网点，禁止删除」，**不**调用 IAM。与 #2457 改名守卫同口径 | 若要求放行 → 必须先定义根组织停用后的归属，回 Architect |
 | D5 | 删除顺序 | Architect | IAM 先行、本地后写（与 #2457/#2459「IAM 权威先行」同口径）；IAM 失败不写本地 | 要求本地先行 + 回滚 → 回 Architect（并发窗口会短暂暴露 closed） |
 | D6 | 孤儿清理权限 | Architect/Owner | 本单只交付只读清单；任何 IAM 组织停用/删除的数据动作由 Owner 授权后由运维执行（红线：AI 不改库） | 要求代码内自动清理 → 拒绝（红线） |
-| D7 | 证据形态 | Architect | services 路径契约 + handler 生产入口 + 结构不变量 + 只读清单纯函数 + 构建/文档；无 UI 行（前端 `userFacingErrorMessage` 已透传 CJK，不改 FE） | 阻塞实现 |
+| D7 | 证据形态 | Architect | services 路径契约 + handler 生产入口 + 结构不变量 + 只读清单纯函数 + 构建/文档 + （Rev 2）回填补偿夹具；无 UI 行（前端 `userFacingErrorMessage` 已透传 CJK，不改 FE） | 阻塞实现 |
+| D8 | #2552 回填夹具的翻转边界（Rev 2） | Architect | 夹具必须建模上游**真实存在**的路由：`/api/v1/organizations/` 的 DELETE 分支计 `deletes++` 并回 204；断言 `UPDATE_FAILURE_COMPENSATED=1` 语义不变。禁止为过测放宽断言或删除既有用例；生产代码 `transit_site_org_backfill.go` 不改 | 要求改断言语义/删用例 → 回 Architect（属验收规则变更） |
 
 ### Bug Reflection Matrix
 
@@ -165,12 +206,14 @@ Tags: code:go bug
 | 静默吞错 | `log.Printf` 后继续 200 是红线；用户以为删成功、IAM 留孤儿 | R2 断 IAM 失败 → 502/50200/500/50015，本地不写 |
 | 顺序颠倒 | 先写本地再调 IAM，失败后本地已 closed 无法回退 | D5 IAM 先行；R2 断 `DEL_FAIL_LOCAL_STATUS=active` |
 | 一次修一个调用点 | 同一坏路径被删除入口 + 建网点补偿共用；只修删除，补偿仍静默失败 | 变更点 4 复用同一 helper；R3 断 `SITE_DELETE_HELPER_USES=2` |
+| 修好一处、夹具失衡 | 路径契约修正让复用该删除的 `#2552` 回填夹具计数失效（夹具建模的是上游不存在的路由），P5 永久红 | Rev 2 先补计划（Files + 翻转行 + R6）再改夹具；D8 锁定翻转边界 |
+| 只有全量 gate 兜底 | 夹具失效只由 P5 全量暴露，反馈慢且夹带并行噪声，易被判为「实现缺陷」 | R6 提供定向、确定性、可 grep 的补偿证据 |
 | 修好一个缺陷、引入更坏的缺陷 | 路径修好后，删锚点网点会停用商户根组织 | D4 锚点守卫；R2 断 `DEL_ANCHOR_IAM_CALLS=0` |
 | 验收口径与实际语义不符 | Issue 要求「GET 返回 404」，但上游 DELETE 是软停用 → 断言永假 | D1 重述判据为 `is_active=false`，并在计划开头显式说明 |
 | 用单测代替生产入口 | 只测 services 方法，不证明 handler 的真实失败语义 | R2 用真实路由 + 一次性 PG + fake IAM |
 | 判据复制粘贴 | 「是否端点缺失」「是否升级凭据」若各 handler 各写一份必分叉 | D2 + R3 `ORG_DELETE_HELPER_DEFS=1`、`USER_TOKEN_DIRECT_DELETES=0` |
 | 孤儿清理变成代码内自动删 | 自动删除 IAM 组织属高危数据动作，缺 Owner 授权 | D6 只读清单 + 运维执行 |
-| 证据只测 happy path | 只断「成功删除」无法证明失败不再吞掉 | R2 七轮（成功/失败/升级/端点缺失/业务 404/锚点/未绑定） |
+| 证据只测 happy path | 只断「成功删除」无法证明失败不再吞掉 | R2 七轮（成功/失败/升级/端点缺失/业务 404/锚点/未绑定）+ R6 负例 |
 
 ### Artifact Provenance
 
@@ -181,6 +224,7 @@ Tags: code:go bug
 | `docs/evidence/2743/R3-wiring.txt` | `# build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=false` |
 | `docs/evidence/2743/R4-orphan-report.txt` | `# build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=false` |
 | `docs/evidence/2743/R5-build-docs.txt` | `# build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=false` |
+| `docs/evidence/2743/R6-backfill-compensation.txt` | `# build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=false` |
 
 evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 
@@ -194,6 +238,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - **IAM 组织成员关系（`user_org_relations`）清理**：软停用后 IAM 侧关系不可用；关系清理与成员迁移另立。
 - **`DeleteMerchant` 不删除 IAM 组织**（与删除网点不对称）：不在本单，另立 Issue 评估。
 - **其它非 404 的端点/契约不匹配（405 等）**；**前端码表/文案变更**（`userFacingErrorMessage` 已透传 CJK）。
+- **（Rev 2）生产代码 `backend/services/transit_site_org_backfill.go` 的补偿逻辑调整**：本单只改其夹具；
+  若后续要求「补偿失败改为阻塞返回」，另立 Issue（会改变 #2552 契约）。
 
 ### Evidence Contract
 
@@ -204,6 +250,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | R3 | `bash scripts/verify-2743.sh r3` | `docs/evidence/2743/R3-wiring.txt` | exit 0；grep `NAMESPACED_DELETE_PATH=0`、`ORG_DELETE_HELPER_DEFS=1`、`SITE_DELETE_HELPER_USES=2`、`USER_TOKEN_DIRECT_DELETES=0`、`R3_OK=1` | PASS | 任一 handler 自行实现凭据升级（`USER_TOKEN_DIRECT_DELETES>0`）或残留 namespaced 删除路径 → FAIL | dev |
 | R4 | `bash scripts/verify-2743.sh r4` | `docs/evidence/2743/R4-orphan-report.txt` | exit 0；grep `GO_TEST_EXIT=0`、`ORPHAN_ACTIVE_LISTED=1`、`ORPHAN_REFERENCED_EXCLUDED=1`、`ORPHAN_INACTIVE_EXCLUDED=1`、`ORPHAN_PRIMARY_EXCLUDED=1`、`ORPHAN_ORDER_STABLE=1`、`ORPHAN_CASES=5`、`ORPHAN_FAIL=0`、`CLI_FLAG_WIRED=1`、`R4_OK=1` | PASS | inactive/primary/已引用组织被列入，或 CLI 未接线 → FAIL | dev |
 | R5 | `bash scripts/verify-2743.sh r5` | `docs/evidence/2743/R5-build-docs.txt` | exit 0；grep `BUILD_EXIT=0`、`GOFMT_DIFF=0`、`COMPILE_SMOKE_EXIT=0`、`API_DELETE_IAM_FIRST=1`、`API_DELETE_ERROR_MAP=1`、`API_DELETE_ANCHOR_GUARD=1`、`R5_OK=1` | PASS | 任一 `≠0`，或 api.md 删除网点章节缺 IAM 先行/错误映射/锚点守卫 → FAIL | dev |
+| R6 | `bash scripts/verify-2743.sh r6` | `docs/evidence/2743/R6-backfill-compensation.txt` | exit 0；grep `GO_TEST_EXIT=0`、`UPDATE_FAILURE_COMPENSATED=1`、`UPDATE_FAILURE_UNTOUCHED=1`、`UPDATE_FAILURE_EXPLICIT=1`、`DRYRUN_IAM_CREATES=0`、`FIXTURE_GOFMT=0`、`R6_OK=1` | PASS | 夹具仍按旧 namespaced 路径计数或补偿删除未发生（`UPDATE_FAILURE_COMPENSATED=0`）→ FAIL | dev |
 
 ### Files（变更文件清单）
 
@@ -216,6 +263,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `backend/handlers/site_delete_iam_2743_test.go`
 - `backend/services/iam_orphan_orgs_2743_test.go`
 - `backend/handlers/site_name_unique_2455_test.go`
+- `backend/services/transit_site_org_backfill_2552_test.go`
 - `scripts/verify-2743.sh`
 - `docs/spec/api/api.md`
 - `docs/evidence/2743/plan.md`
@@ -225,6 +273,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/2743/R3-wiring.txt`
 - `docs/evidence/2743/R4-orphan-report.txt`
 - `docs/evidence/2743/R5-build-docs.txt`
+- `docs/evidence/2743/R6-backfill-compensation.txt`
 - `docs/evidence/2743/evidence.json`
 - `docs/evidence/2743/pre-ready-2743.json`
 
@@ -245,8 +294,8 @@ none
 ### Workload
 
 - Size: M
-- Basis: 2 个服务方法（路径 + 错误映射）+ 1 个新 handler 辅助 + `DeleteSite` 重排（守卫/顺序/映射）+ 补偿复用 + 1 个只读报告（纯函数 + CLI）+ 3 个新测试文件 + 1 个夹具扩旋钮 + 1 个证据脚本 + api.md 三处 + 5 个证据产物 + evidence.json + gate 报告；无 migration
-- Confidence: high（判据与文案由 #2457/#2598/#2706/#2707 既有契约固定；上游软停用语义已由 `~/beaconiam` 源码确认）
+- Basis: 2 个服务方法（路径 + 错误映射）+ 1 个新 handler 辅助 + `DeleteSite` 重排（守卫/顺序/映射）+ 补偿复用 + 1 个只读报告（纯函数 + CLI）+ 3 个新测试文件 + 2 个既有夹具改写（2455 加旋钮、2552 翻删除计数分支）+ 1 个证据脚本 6 行 + api.md 三处 + 6 个证据产物 + evidence.json + gate 报告；无 migration
+- Confidence: high（判据与文案由 #2457/#2598/#2706/#2707 既有契约固定；上游软停用语义已由 `~/beaconiam` 源码确认；Rev 2 夹具翻转已由 P5 实测 + 本机定向复现确认）
 
 *Model: DeepSeek V4.1 Flash 1017*
 

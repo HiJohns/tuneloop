@@ -1,0 +1,71 @@
+# build=1.0.f2ea831 # commit=f2ea83179a28cd905ca725fbe389c2036507109f # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-1867729 at_ms=1796104196810 wait_ms=80301
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-1867729 wait_ms=80301
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[WARNING] No .env file found in common paths
+=== RUN   TestTransitBackfill2552_DryRunApplyIdempotentMembers
+
+2026/12/01 05:50:00 [32m/tmp/opencode/tuneloop/wt-2743/backend/services/transit_site_org_backfill_2552_test.go:48 [33mSLOW SQL >= 200ms
+[0m[31;1m[276.865ms] [33m[rows:0][35m CREATE DATABASE "tuneloop_test"[0m
+2026/12/01 05:50:00 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41989, clientID=test-ns, namespace=test-ns
+DRYRUN_WRITES=0
+DRYRUN_IAM_CREATES=0
+DRYRUN_UNCHANGED_SITES=4
+2026/12/01 05:50:00 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/01 05:50:00 [IAMClient] Created organization: org_id=44f5b73b-97d4-4777-a5c0-c28215cb0d2f, admin_id=425c655c-5c03-44bf-9458-c827eb357239
+2026/12/01 05:50:00 [IAMClient] Created organization: org_id=a3be8467-2689-4791-a5f8-e911a4ac38a6, admin_id=4db68961-6137-44c1-aca0-0737f7e9fc14
+APPLY_CREATED=2
+APPLY_UPDATED=2
+APPLY_SKIPPED=2
+SECOND_APPLY_UPDATED=0
+SECOND_APPLY_CREATED=0
+2026/12/01 05:50:00 [IAMClient] Bound user 84661bd7-3e64-40af-a512-58d52a221e67 to org 30fe794d-073c-44ec-854b-a86a0b6047e0 with role STAFF
+2026/12/01 05:50:00 [IAMClient] Unbound user 84661bd7-3e64-40af-a512-58d52a221e67 from org b331b916-0fbe-4a86-bf03-4dc5959182e9
+MEMBERS_REBIND=1
+MEMBERS_BIND_CALLS=1
+--- PASS: TestTransitBackfill2552_DryRunApplyIdempotentMembers (0.42s)
+=== RUN   TestTransitBackfill2552_IAMFailureExplicit
+2026/12/01 05:50:00 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:42585, clientID=test-ns, namespace=test-ns
+2026/12/01 05:50:00 [IAMClient] Obtained client credentials token, expires in 3600s
+IAM_FAILURE_EXPLICIT=1
+IAM_FAILURE_UNTOUCHED=1
+--- PASS: TestTransitBackfill2552_IAMFailureExplicit (0.17s)
+=== RUN   TestTransitBackfill2552_UpdateFailureCompensated
+2026/12/01 05:50:01 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39855, clientID=test-ns, namespace=test-ns
+2026/12/01 05:50:01 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/01 05:50:01 [IAMClient] Created organization: org_id=not-a-uuid-2552, admin_id=978afde1-0753-48fe-ae3a-8b64c9330f0a
+
+2026/12/01 05:50:01 [31;1m/tmp/opencode/tuneloop/wt-2743/backend/services/transit_site_org_backfill.go:156 [35;1mERROR: invalid input syntax for type uuid: "not-a-uuid-2552" (SQLSTATE 22P02)
+[0m[33m[0.731ms] [34;1m[rows:0][0m UPDATE "sites" SET "org_id"='not-a-uuid-2552',"updated_at"='2026-12-01 05:50:01.089' WHERE id = '3a247203-1aa7-4b7a-85e1-d28467ef6cb5' AND (org_id IS NULL OR org_id = tenant_id)
+2026/12/01 05:50:01 [IAMClient] Deleted organization: org_id=not-a-uuid-2552
+2026/12/01 05:50:01 [TransitBackfill] compensated orphan org=not-a-uuid-2552 after update failure site=3a247203-1aa7-4b7a-85e1-d28467ef6cb5
+UPDATE_FAILURE_COMPENSATED=1
+UPDATE_FAILURE_UNTOUCHED=1
+UPDATE_FAILURE_EXPLICIT=1
+--- PASS: TestTransitBackfill2552_UpdateFailureCompensated (0.19s)
+PASS
+ok  	tuneloop-backend/services	0.809s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796104201162 hold_ms=4352
+DRYRUN_WRITES=0
+DRYRUN_IAM_CREATES=0
+DRYRUN_UNCHANGED_SITES=4
+APPLY_CREATED=2
+APPLY_UPDATED=2
+APPLY_SKIPPED=2
+SECOND_APPLY_UPDATED=0
+SECOND_APPLY_CREATED=0
+MEMBERS_REBIND=1
+MEMBERS_BIND_CALLS=1
+IAM_FAILURE_EXPLICIT=1
+IAM_FAILURE_UNTOUCHED=1
+UPDATE_FAILURE_COMPENSATED=1
+UPDATE_FAILURE_UNTOUCHED=1
+UPDATE_FAILURE_EXPLICIT=1
+GO_TEST_EXIT=0
+FIXTURE_GOFMT_OUTPUT:
+FIXTURE_GOFMT=0
+R6_OK=1
