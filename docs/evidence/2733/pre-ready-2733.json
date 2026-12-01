@@ -1,16 +1,16 @@
 {
   "issue": 2733,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2733/tmp/pre-ready-2733.TvZIJR/plan.md",
-  "plan_sha256": "f46ee435d697e1c9ac4867dc7f6b9564286b9bb3e549f8c94cabbf934a7a1a60",
+  "plan": "/tmp/opencode/tuneloop/wt-2733/tmp/pre-ready-2733.ZQDuHJ/plan.md",
+  "plan_sha256": "67e8a06548ef705bed52d0473d495aa60f496e6c6e767ddb6a1aba3f65de6cc6",
   "config_sha": "bcebcfa076d96611cbbae526ae20a2b465b3ec90",
   "provenance": {
-    "build": "1.0.f25e8f27a",
-    "commit": "f25e8f27a576104f29da1eadbd22d97c94d922d1",
+    "build": "1.0.98b5370f1",
+    "commit": "98b5370f1b5dd55090599092c6c9a6758b028779",
     "dirty": false
   },
-  "summary": "tmp/pre-ready-2733-summary.md",
-  "timestamp": "20261201-012910",
+  "summary": "tmp/work-summary-2733.md",
+  "timestamp": "20261201-033828",
   "checks": [
     {
       "id": "P1",
@@ -75,7 +75,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=cache"
     },
     {
       "id": "P6",
