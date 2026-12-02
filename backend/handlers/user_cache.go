@@ -161,10 +161,23 @@ func siteMemberRoleCandidates(roles []string, primary string) []string {
 	return codes
 }
 
+// legacySiteMemberRoleAliases 收敛历史 `site_members` 行上的域关系码（#2747 F2）。
+//
+// 建站写点（handlers/site.go 把负责人写成 `roles=['manager']`，小写）与既有
+// handlers.normalizeRole（只认首字母大写的 `Manager`/`Staff`）口径不一致：`manager`
+// 既不是规范功能角色码，也过不了 services.DeriveRoles（那里只认 IAM 关系码
+// OWNER/ADMIN/STAFF/REPAIR_TECHNICIAN），于是会被 fail-closed 丢弃，网点负责人
+// 在 reconcileUserCache 后被降级成 USER。语义明确的旧域名在这里收敛，未知码仍然丢弃
+// （不升权）。写侧存量值不回填（D3：DB 写红线，需 Owner 授权）。
+var legacySiteMemberRoleAliases = map[string]string{
+	"manager": services.RoleSiteAdmin,
+}
+
 // normalizeToFunctionalRole 把成员行上的角色码收敛为规范功能角色码（#2747）。
 //
-// 规范码直接采用；历史行仍可能存域关系码（`STAFF`/`ADMIN`/`OWNER`），按网点级别
-// 经唯一派生点 services.DeriveRoles 映射（不在这里复制优先级表）。无法识别的返回空串，
+// 规范码直接采用；语义明确的旧域名（见 legacySiteMemberRoleAliases）按本单口径收敛；
+// 其余历史域关系码（`STAFF`/`ADMIN`/`OWNER`）按网点级别经唯一派生点
+// services.DeriveRoles 映射（不在这里复制优先级表）。无法识别的返回空串，
 // 调用方丢弃该候选（fail-closed）。
 func normalizeToFunctionalRole(raw string) string {
 	code := strings.ToLower(strings.TrimSpace(raw))
@@ -173,6 +186,9 @@ func normalizeToFunctionalRole(raw string) string {
 	}
 	if services.KnownRoleCode(code) {
 		return code
+	}
+	if alias, ok := legacySiteMemberRoleAliases[code]; ok {
+		return alias
 	}
 	return services.DeriveRoles(services.OrgLevelSite, code, nil).Primary
 }

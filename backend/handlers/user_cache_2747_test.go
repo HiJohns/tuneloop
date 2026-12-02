@@ -14,6 +14,7 @@ import (
 
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -202,4 +203,34 @@ func boolToken2747(cond bool) int {
 		return 1
 	}
 	return 0
+}
+
+// TestNormalizeToFunctionalRole2747Legacy 覆盖成员行角色码的收敛口径（#2747 F2）。
+//
+// 建站写点（handlers/site.go）把负责人写成小写 `manager`，而既有 handlers.normalizeRole
+// 只认首字母大写的 `Manager`/`Staff`；若这里 fail-closed 丢弃，网点负责人在
+// reconcileUserCache 后会被降级成 USER（审计 Round 1 F2）。规范码、旧域名、未知码三类
+// 必须分别给出「原样保留 / 映射到网点功能角色 / 丢弃（不升权）」。
+func TestNormalizeToFunctionalRole2747Legacy(t *testing.T) {
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "canonical site_admin", in: "site_admin", want: services.RoleSiteAdmin},
+		{name: "canonical padded/uppercase", in: " Site_Admin ", want: services.RoleSiteAdmin},
+		{name: "legacy lowercase manager (site.go writer)", in: "manager", want: services.RoleSiteAdmin},
+		{name: "legacy capitalized Manager (normalizeRole)", in: "Manager", want: services.RoleSiteAdmin},
+		{name: "legacy lowercase staff", in: "staff", want: services.RoleSiteMember},
+		{name: "legacy capitalized Staff", in: "Staff", want: services.RoleSiteMember},
+		{name: "IAM relation admin at site level", in: "ADMIN", want: services.RoleSiteAdmin},
+		{name: "shadow site_member stays canonical", in: "site_member", want: services.RoleSiteMember},
+		{name: "empty", in: "   ", want: ""},
+		{name: "unknown code is dropped (fail-closed)", in: "totally_unknown", want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, normalizeToFunctionalRole(tc.in))
+		})
+	}
 }
