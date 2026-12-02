@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2755,
-  "build": "1.0.99db1010d",
-  "commit": "99db1010d9ddb6c5018af1fd439781cf8adf8620",
+  "build": "1.0.74e8630",
+  "commit": "74e8630adb474e10e67f8b5a864bc30d3330a2f8",
   "dirty": false,
   "plan_sha256": "8b469bf5cc4f88121873d5784344b0a8009014e052a7d35a0cbd86a93be180fb",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2755 (branch issue-2755, base origin/develop a57e927d4); Go toolchain /home/coder/bin/go (go.mod go 1.25.0); fake IAM via httptest (services.startFakeIAM2749) + scratch PG schema in per-issue db tuneloop_test_2755 (127.0.0.1:15433); go build/test wrapped in ~/.config/opencode/scripts/heavy-run.sh (host lock); GOTMPDIR under the worktree tmp/ (host /tmp is tmpfs)",
