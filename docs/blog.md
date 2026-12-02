@@ -542,3 +542,4 @@
 - 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2801
 - 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2794（审计 PASS，PR #2818 已合并）；#2815 审计 REJECT 退回 /fixreview（gate 报告未按计划路径持久化）
 - 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2800
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2815
