@@ -407,11 +407,7 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 		}
 		if queued {
 			log.Printf("[MerchantAddMember] WARN role assignment deferred: pending activation user=%s org=%s code=%s", userID, bindOrg, templateCode)
-			deferredRoles = append(deferredRoles, gin.H{
-				"user_id":       userID,
-				"template_code": templateCode,
-				"reason":        "pending_activation",
-			})
+			deferredRoles = append(deferredRoles, deferredRoleEntry(userID, templateCode))
 		} else {
 			nsID := middleware.GetNamespaceID(c.Request.Context())
 			if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
@@ -543,6 +539,10 @@ func (h *MerchantMemberHandler) UpdateMemberRole(c *gin.Context) {
 		return
 	}
 
+	// #2815 D4：pending（未激活）成员在 IAM 侧没有 active 关系 —— 角色写入必然 404。
+	//   merchant_admin 分支以 bind 的 `queued` 判定；其余分支以 IAM status 判定；
+	//   命中 → 顺延（deferred_roles + WARN），不写 IAM、不返回 500。
+	var deferredRoles []gin.H
 	var iamUser models.User
 	if err := db.Where("id = ?", userID).First(&iamUser).Error; err == nil && iamUser.IAMSub != "" {
 		normalizedRole := normalizeRole(input.Role)
@@ -552,36 +552,44 @@ func (h *MerchantMemberHandler) UpdateMemberRole(c *gin.Context) {
 		iamClient := services.NewIAMClient()
 		userToken := services.ExtractUserToken(c)
 
+		deferred := false
 		// #2250（返工）：IAM 调用失败必须显式返回（不得本地改角色而 IAM 漂移）
 		if normalizedRole == "merchant_admin" {
-			if bindErr := iamClient.BindUserToOrganizationWithToken(userToken, iamUser.IAMSub, anchor, iamRole, middleware.GetUserID(c.Request.Context())); bindErr != nil {
+			queued, bindErr := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, iamUser.IAMSub, anchor, iamRole, middleware.GetUserID(c.Request.Context()))
+			if bindErr != nil {
 				log.Printf("[MerchantUpdateRole] BindUser failed for %s: %v", iamUser.IAMSub, bindErr)
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新成员角色失败，请稍后重试"})
 				return
 			}
-		} else {
-			if demoteErr := iamClient.UpdateUserRoleInOrgWithToken(userToken, anchor, iamUser.IAMSub, iamRole); demoteErr != nil {
-				log.Printf("[MerchantUpdateRole] UpdateRole failed for %s: %v", iamUser.IAMSub, demoteErr)
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新成员角色失败，请稍后重试"})
-				return
-			}
-		}
-
-		nsID := middleware.GetNamespaceID(c.Request.Context())
-		templates, err := iamClient.ListRoleTemplates(nsID)
-		if err != nil {
-			log.Printf("[MerchantUpdateRole] ListRoleTemplates failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新成员角色失败，请稍后再试"})
+			deferred = queued
+		} else if pendingActivationGuard(iamClient, iamUser.IAMSub) {
+			deferred = true
+		} else if demoteErr := iamClient.UpdateUserRoleInOrgWithToken(userToken, anchor, iamUser.IAMSub, iamRole); demoteErr != nil {
+			log.Printf("[MerchantUpdateRole] UpdateRole failed for %s: %v", iamUser.IAMSub, demoteErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新成员角色失败，请稍后重试"})
 			return
 		}
-		for _, t := range templates {
-			if t.Code == templateCode {
-				if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, iamUser.IAMSub, anchor, t.Code); err != nil {
-					log.Printf("[MerchantUpdateRole] AssignRoleTemplate failed: %v", err)
-					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新成员角色失败，请稍后再试"})
-					return
+
+		if deferred {
+			log.Printf("[MerchantUpdateRole] WARN role assignment deferred: pending activation user=%s org=%s code=%s", iamUser.IAMSub, anchor, templateCode)
+			deferredRoles = append(deferredRoles, deferredRoleEntry(userID, templateCode))
+		} else {
+			nsID := middleware.GetNamespaceID(c.Request.Context())
+			templates, err := iamClient.ListRoleTemplates(nsID)
+			if err != nil {
+				log.Printf("[MerchantUpdateRole] ListRoleTemplates failed: %v", err)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新成员角色失败，请稍后再试"})
+				return
+			}
+			for _, t := range templates {
+				if t.Code == templateCode {
+					if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, iamUser.IAMSub, anchor, t.Code); err != nil {
+						log.Printf("[MerchantUpdateRole] AssignRoleTemplate failed: %v", err)
+						c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新成员角色失败，请稍后再试"})
+						return
+					}
+					break
 				}
-				break
 			}
 		}
 	}
@@ -606,13 +614,19 @@ func (h *MerchantMemberHandler) UpdateMemberRole(c *gin.Context) {
 		return
 	}
 
+	respData := gin.H{
+		"merchant_id": merchantID,
+		"user_id":     userID,
+		"new_role":    input.Role,
+	}
+	// #2815 D4：pending 账号的角色分配顺延（形状与成员创建端点一致）。
+	if len(deferredRoles) > 0 {
+		respData["deferred_roles"] = deferredRoles
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,
-		"data": gin.H{
-			"merchant_id": merchantID,
-			"user_id":     userID,
-			"new_role":    input.Role,
-		},
+		"data": respData,
 	})
 }
 

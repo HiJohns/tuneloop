@@ -1222,6 +1222,20 @@ func (c *IAMClient) GetUser(userID string) (*User, error) {
 	return nil, fmt.Errorf("GetUser: user %s not found in response", userID)
 }
 
+// IsUserPending (#2815 D1) reports whether the IAM subject is still a pending
+// (unactivated) account. beaconiam only creates the org relation for activatable
+// users: a pending account's bind is enqueued (`queued`) and any org-scoped role
+// write answers 404 (#2788 / #2815). Callers that want to defer work must treat
+// only an explicit `status == "pending"` as pending; errors are returned so the
+// caller can decide (this client never silently degrades to a boolean).
+func (c *IAMClient) IsUserPending(userID string) (bool, error) {
+	user, err := c.GetUser(userID)
+	if err != nil {
+		return false, fmt.Errorf("IsUserPending: %w", err)
+	}
+	return strings.EqualFold(strings.TrimSpace(user.Status), "pending"), nil
+}
+
 // GetUserOrgIDs (#2114) returns the IAM-authoritative ACTIVE organization ids
 // of a user. beaconiam's GET /users/:id already filters is_active=true, so the
 // returned list only contains active relations ("是否 B 成员" 判定的权威来源）。

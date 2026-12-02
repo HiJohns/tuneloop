@@ -471,10 +471,33 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 
 Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；缺省时 `roles=[role]`；仅传 `role` 的**旧调用行为不变**）
 - 主角色 `role` = `roles[0]`；本地 `site_members.roles` 存全集；IAM 逐角色分配模板，`functional_roles` 为全集
-- 响应：成功 `20000`；`role_errors`（若有）随响应透出
+- 响应：成功 `20000`；`role_errors`（若有）与 `deferred_roles`（若有）随响应透出
 - **IAM 失败语义（#2461）**：主角色同步（IAM `PUT /organizations/{org}/users/{user}/role`，**JSON body** `{"role":"..."}`）失败 → `502` + code `50000`，且**不写本地**；模板/附加权限失败 → `200` + `role_errors`（沿用 #2375），本地主角色照常更新，禁止静默降级
+- **pending 账号顺延（#2815）**：成员仍在 IAM `pending`（邀请未激活）时，组织关系尚未建立，角色写入必然 `404`。服务端据此**顺延**：
+  - 提到 `site_admin` 的分支以 bind 的 `queued` 信号判定；其余分支以 IAM 用户详情 `status=pending` 判定；
+  - 命中 → `200` + `data.deferred_roles[{user_id, template_code, reason=pending_activation}]`（**每个请求角色一条**，`user_id` = 本地 `users.id`），**不调用** update-role / 模板分配，**不写** `role_errors`；本地 `site_members.role/roles` 照常更新；
+  - IAM 无法判定（详情查询失败）→ 打 WARN 后**沿用既有写路径**（不得把「未知」当 pending 顺延，也不得当作新的失败）。
 
-#### 成员创建：密码模式与 pending 角色顺延（#2366 / #2788）
+#### 中转网点成员改角色（#2815）
+
+**`PUT /api/admin/transit-sites/:id/members/:user_id`**
+
+Body：`{ "role": "site_admin" | "site_member" }`
+
+- **IAM 主体 = `users.iam_sub`**（与 `DELETE` 同口径；此前误用本地 `users.id`，自注册成员改角色会被 IAM 判 `404`）。
+- pending 账号（IAM `status=pending`）→ `200`，响应**顶层** `deferred_roles`（与同 handler 既有顶层 `role_errors` 同层，`data` 仍为 member 对象），条目 `{user_id(本地 id), template_code, reason=pending_activation}`；不调用 update-role / 模板分配。
+- 非 pending：IAM 主角色更新失败 → `502` + `50000`；模板分配失败 → `200` + 顶层 `role_errors`（#1935 红线不变）。
+
+#### 成员创建与角色变更：密码模式与 pending 角色顺延（#2366 / #2788 / #2800 / #2815）
+
+> **统一口径（创建 + 改角色四类端点共用）**：pending（未激活）账号在 IAM 侧只有排队的 bind，
+> `user_org_relations` 没有 active 行，任何角色写入都会 `404 user not found in organization`。
+> 服务端一律**顺延**为 `deferred_roles[{user_id, template_code, reason=pending_activation}]` + WARN 日志，
+> `role_errors` 只保留真实失败；适用端点：
+> `POST /api/users`（#2800）、`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、
+> `POST /api/admin/merchants/:id/members`（#2788）、`PUT /api/sites/:id/members/:uid`（`data.deferred_roles`）、
+> `PUT /api/admin/merchants/:id/members/:uid`（`data.deferred_roles`）、
+> `PUT /api/admin/transit-sites/:id/members/:user_id`（**顶层** `deferred_roles`）。
 
 三个成员创建端点**同构**（共用 `addMembersCore`）：
 `POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、`POST /api/admin/merchants/:id/members`（商户直属成员）。
@@ -7618,6 +7641,10 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 **接口**: `PUT /api/admin/merchants/:id/members/:uid`
 
 **请求 Body**: `{ "role": "merchant_admin" }`
+
+**响应**: 成功 `20000`，`data = {merchant_id, user_id, new_role}`。
+
+**pending 账号顺延（#2815）**: 成员仍在 IAM `pending`（邀请未激活）时，`merchant_admin` 分支以 bind 的 `queued` 判定、其余分支以 IAM `status=pending` 判定 → `200` + `data.deferred_roles[{user_id, template_code, reason=pending_activation}]`，**不调用** update-role / 模板分配、**不返回 500**；IAM 无法判定时沿用既有写路径（active 路径「任一步失败即 `500`」契约不变）。
 
 **错误码**:
 - `40002`: 目标是当前所有人（`所有人不能改角色，请使用转让所有权`）；或显式请求 OWNER

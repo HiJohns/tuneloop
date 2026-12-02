@@ -1,0 +1,72 @@
+# build=1.0.963a8f5 # commit=963a8f5f3c731edef319c8c45fc3d7ee8a09e604 # dirty=false
+GENERATED_AT_HEAD=8152b30f10deeac5d2e5cd6bc2c186ea88eb92f9
+FIX_REF=963a8f5f3c731edef319c8c45fc3d7ee8a09e604
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796208218811 wait_ms=566401
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=566401
+[WARNING] No .env file found in common paths
+2026/12/02 10:43:46 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815 sslmode=disable
+2026/12/02 10:43:47 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815
+2026/12/02 10:43:47 [DB] Connected to database 'tuneloop_test_2815'
+=== RUN   TestUpdateMemberRole2815_ActivePathsUnchanged
+2026/12/02 10:43:47 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815 sslmode=disable
+2026/12/02 10:43:47 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815
+2026/12/02 10:43:47 [DB] Connected to database 'tuneloop_test_2815'
+
+2026/12/02 10:43:48 [32m/tmp/opencode/tuneloop/wt-2815/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[598.777ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:43:48 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:42279, clientID=test-ns, namespace=test-ns
+2026/12/02 10:43:48 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:43:48 [IAMClient] Updated user role with user token: user=d15d722a-afba-4fd8-a13c-affcca0c88b8 role=STAFF org=b3c23ae9-5ae5-4e5a-bad9-46aa1ba4c37b
+2026/12/02 10:43:48 [IAMClient] Assigned role template site_member to user d15d722a-afba-4fd8-a13c-affcca0c88b8 (via user token)
+2026/12/02 10:43:48 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:42279, clientID=test-ns, namespace=test-ns
+2026/12/02 10:43:48 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:43:48 [IAMClient] Updated user role with user token: user=eb100007-f689-443d-b73c-18727187ae4d role=STAFF org=b3c23ae9-5ae5-4e5a-bad9-46aa1ba4c37b
+2026/12/02 10:43:48 [IAMClient] Assigned role template site_member to user eb100007-f689-443d-b73c-18727187ae4d (via user token)
+2026/12/02 10:43:48 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:42279, clientID=test-ns, namespace=test-ns
+2026/12/02 10:43:48 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:43:48 [IAMClient] Updated user role with user token: user=63112196-d980-4e9b-9248-bd8e8eb3b2c1 role=ADMIN org=b3c23ae9-5ae5-4e5a-bad9-46aa1ba4c37b
+2026/12/02 10:43:48 [IAMClient] Assigned role template site_admin to user 63112196-d980-4e9b-9248-bd8e8eb3b2c1 (via user token)
+    member_role_change_pending_2815_test.go:570: SITE_ACTIVE_DEFERRED=0
+    member_role_change_pending_2815_test.go:571: SITE_ACTIVE_ASSIGN=1
+    member_role_change_pending_2815_test.go:572: MERCHANT_ACTIVE_DEFERRED=0
+    member_role_change_pending_2815_test.go:573: MERCHANT_ACTIVE_ASSIGN=1
+    member_role_change_pending_2815_test.go:574: TRANSIT_ACTIVE_DEFERRED=0
+    member_role_change_pending_2815_test.go:575: TRANSIT_ACTIVE_UPDATE_ROLE=1
+    member_role_change_pending_2815_test.go:576: TRANSIT_ACTIVE_ASSIGN=1
+    member_role_change_pending_2815_test.go:577: TRANSIT_ACTIVE_SUB_USED=1
+--- PASS: TestUpdateMemberRole2815_ActivePathsUnchanged (0.82s)
+PASS
+ok  	tuneloop-backend/handlers	2.947s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796208228972 hold_ms=10161
+SITE_ACTIVE_DEFERRED=0
+SITE_ACTIVE_ASSIGN=1
+MERCHANT_ACTIVE_DEFERRED=0
+MERCHANT_ACTIVE_ASSIGN=1
+TRANSIT_ACTIVE_DEFERRED=0
+TRANSIT_ACTIVE_UPDATE_ROLE=1
+TRANSIT_ACTIVE_ASSIGN=1
+TRANSIT_ACTIVE_SUB_USED=1
+GO_TEST_EXIT=0
+--- pre-existing role-change cases (exit=0)
+2026/12/02 10:47:12 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:40013, clientID=test-ns, namespace=test-ns
+2026/12/02 10:47:12 [IAMClient] Bound user 70ca4909-c30b-4567-85a4-3cbec4486f44 to org 00000000-0000-4000-8000-1935ab0c0001 with role STAFF (user token)
+2026/12/02 10:47:12 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:47:12 [AddMember] AssignRoleTemplate failed for user 70ca4909-c30b-4567-85a4-3cbec4486f44 code site_member: AssignRoleTemplateToUserWithToken returned status 404: 404 page not found
+2026/12/02 10:47:12 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:40013, clientID=test-ns, namespace=test-ns
+2026/12/02 10:47:12 [IAMClient] Unbound user with user token: user=70ca4909-c30b-4567-85a4-3cbec4486f44 org=00000000-0000-4000-8000-1935ab0c0001
+2026/12/02 10:47:12 [IAMClient] Obtained client credentials token, expires in 3600s
+--- PASS: TestTransitSiteMemberRoleRestriction (0.79s)
+=== RUN   TestTransitSiteMemberRoleTemplateErrorReported
+
+2026/12/02 10:47:12 [32m/tmp/opencode/tuneloop/wt-2815/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[689.148ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "sites", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:47:12 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:42675, clientID=test-ns, namespace=test-ns
+2026/12/02 10:47:12 [IAMClient] Bound user fa56749f-a53d-4579-ac2b-b669d1d8726c to org 00000000-0000-4000-8000-1935ab0c0001 with role STAFF (user token)
+2026/12/02 10:47:12 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:47:12 [AddMember] ListRoleTemplates failed: ListRoleTemplates returned status 500: iam role templates down
+--- PASS: TestTransitSiteMemberRoleTemplateErrorReported (0.89s)
+PASS
+ok  	tuneloop-backend/handlers	15.001s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796208433455 hold_ms=21920
+EXISTING_ROLE_TESTS_EXIT=0
+EXISTING_ROLE_TESTS_CASES=14

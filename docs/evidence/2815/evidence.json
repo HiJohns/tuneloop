@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "issue": 2815,
+  "build": "1.0.963a8f5",
+  "commit": "963a8f5f3c731edef319c8c45fc3d7ee8a09e604",
+  "dirty": false,
+  "plan_sha256": "07e63a98eeacea4060d032047573195963b7ad3a4d081cee39281d0c12f16aa1",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2815 (branch issue-2815, base origin/develop 71c1525da); Postgres one-off 127.0.0.1:15433 db tuneloop_test_2815 via testfixtures.SetupTestDB; fake beaconiam httptest server per test (queued bind / 404 role writes / GET user detail status); Go toolchain /usr/local/go (go.mod go 1.25.0); host heavy-lock via heavy-run.sh; scratch TMPDIR/RED_DIR outside the quota-bound /tmp tmpfs; no frontend involved",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2815.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2815/R1-site-pending.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、SITE_ADMIN_HTTP=200、SITE_ADMIN_DEFERRED=1、SITE_ADMIN_ASSIGN=0、SITE_ADMIN_ROLE_ERRORS=0、SITE_MEMBER_HTTP=200、SITE_MEMBER_DEFERRED=2、SITE_MEMBER_UPDATE_ROLE=0、SITE_MEMBER_ASSIGN=0、SITE_UNKNOWN_HTTP=502、SITE_UNKNOWN_DEFERRED=0",
+      "actual": "PASS：GO_TEST_EXIT=0；① site_admin 分支（bind 返回 queued）HTTP=200、deferred_roles=1、assign 调用 0、role_errors 0，本地 site_members.role 仍更新为 site_admin；② site_member 分支（IAM status=pending、roles 2 个）HTTP=200、deferred_roles=2（每个请求角色一条）、update-role 0、assign 0，本地 roles 全集已更新；③ 不可判定（GET /users/:id 500）仍走既有写路径 → 502 且无 deferred_roles（未新增假告警）",
+      "expected": "PASS（11 个 token 全为期望值）",
+      "negative": "pending 仍报 role_errors / 仍调 assign / 未知态被当 pending 顺延 → FAIL",
+      "negative_result": "base 树同用例：bind 的 queued 被忽略、assign 仍被调用 → role_errors 非空且无 deferred_roles（RED_SITE_ADMIN_DEFERRED=0 / RED_SITE_ADMIN_ROLE_ERRORS=1，见 R5）。若把「不可判定」当 pending 顺延，③ 会从 502 变成 200 且出现 deferred_roles → 判红",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2815.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2815/R2-merchant-pending.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、MERCHANT_ADMIN_HTTP=200、MERCHANT_ADMIN_DEFERRED=1、MERCHANT_ADMIN_ASSIGN=0、MERCHANT_STAFF_HTTP=200、MERCHANT_STAFF_DEFERRED=1、MERCHANT_STAFF_UPDATE_ROLE=0、MERCHANT_STAFF_ASSIGN=0",
+      "actual": "PASS：GO_TEST_EXIT=0；① merchant_admin 分支（bind queued）HTTP=200、deferred_roles=1（template_code=merchant_admin）、assign 0；② merchant_staff 分支（IAM status=pending）HTTP=200、deferred_roles=1、update-role 0、assign 0；两分支均未返回 500",
+      "expected": "PASS（8 个 token 全为期望值）",
+      "negative": "pending 返回 500 / 缺 deferred_roles / 仍调 assign → FAIL",
+      "negative_result": "去掉 queued/status 门闩 → pending 分支回到 500/缺 deferred_roles；把 merchant_staff 分支也按 queued 判定会因无 bind 而不顺延 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2815.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2815/R3-transit-pending.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、TRANSIT_HTTP=200、TRANSIT_DEFERRED=1、TRANSIT_ROLE_ERRORS=0、TRANSIT_UPDATE_ROLE=0、TRANSIT_ASSIGN=0、TRANSIT_IAM_SUB_USED=1",
+      "actual": "PASS：GO_TEST_EXIT=0；中转成员（本地 users.id ≠ iam_sub）pending 改角色 HTTP=200、顶层 deferred_roles=1、role_errors 0、update-role 0、assign 0；pending 判定与写调用所用主体均为 users.iam_sub（TRANSIT_IAM_SUB_USED=1）",
+      "expected": "PASS（7 个 token 全为期望值）",
+      "negative": "仍返回 502 / 仍用本地 id 调 IAM / 假 role_errors → FAIL",
+      "negative_result": "沿用本地 users.id 作 IAM 主体（base 行为）→ GET /users/<local id> 查不到该成员状态、update-role 404 → 判红；把顺延写进 role_errors 会让 TRANSIT_ROLE_ERRORS 变 1 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2815.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2815/R4-active-regression.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、SITE_ACTIVE_DEFERRED=0、SITE_ACTIVE_ASSIGN=1、MERCHANT_ACTIVE_DEFERRED=0、MERCHANT_ACTIVE_ASSIGN=1、TRANSIT_ACTIVE_DEFERRED=0、TRANSIT_ACTIVE_UPDATE_ROLE=1、EXISTING_ROLE_TESTS_EXIT=0、EXISTING_ROLE_TESTS_CASES=14（以 TestUpdateMemberRole / TestUpdateMerchantMemberRole / TestTransitSiteMemberRole / TestMerchantMemberRole 四个前缀计数的顶层用例数）",
+      "actual": "PASS：GO_TEST_EXIT=0；三个端点 active 对照 SITE_ACTIVE_DEFERRED=0 / SITE_ACTIVE_ASSIGN=1 / MERCHANT_ACTIVE_DEFERRED=0 / MERCHANT_ACTIVE_ASSIGN=1 / TRANSIT_ACTIVE_DEFERRED=0 / TRANSIT_ACTIVE_UPDATE_ROLE=1（按端点增量度量，主体=iam_sub）；既有 14 个改角色用例原样通过（EXISTING_ROLE_TESTS_EXIT=0、EXISTING_ROLE_TESTS_CASES=14）",
+      "expected": "PASS（9 个 token 全为期望值）",
+      "negative": "active 被误判顺延（assign 0）/ 既有改角色用例需要改断言才过（CASES≠14）→ FAIL",
+      "negative_result": "门闩写成「所有成员都顺延」→ SITE_ACTIVE_ASSIGN / MERCHANT_ACTIVE_ASSIGN 变 0、TRANSIT_ACTIVE_UPDATE_ROLE 变 0 → 判红；既有用例被改断言才能通过 → EXISTING_ROLE_TESTS_CASES≠14 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2815.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2815/R5-redgreen.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 RED_EXIT=1、RED_SITE_ADMIN_DEFERRED=0、RED_SITE_ADMIN_ROLE_ERRORS=1、GREEN_EXIT=0、GREEN_SITE_ADMIN_DEFERRED=1",
+      "actual": "PASS：base 树（git archive 71c1525，仅拷入新测试文件）RED_EXIT=1、RED_SITE_ADMIN_DEFERRED=0、RED_SITE_ADMIN_ROLE_ERRORS=1（假失败信号复现）；修后树 GREEN_EXIT=0、GREEN_SITE_ADMIN_DEFERRED=1",
+      "expected": "PASS（5 个 token 全为期望值）",
+      "negative": "base 树也绿（用例没测到缺陷）/ 修后仍红 → FAIL",
+      "negative_result": "红样不红（base 树也通过 = 用例没测到缺陷）或修后仍红 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2815.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2815/R6-build.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 BUILD_EXIT=0、VET_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：BUILD_EXIT=0（go build ./...）、VET_EXIT=0（go vet ./handlers ./services）、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0（go test ./... -run '^$' 全包编译通过）",
+      "expected": "PASS（4 个 token 全为期望值）",
+      "negative": "编译/vet/gofmt/编译冒烟失败 → FAIL",
+      "negative_result": "编译/vet/gofmt/编译冒烟任一失败 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2815.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2815/R7-docs.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 DOCS_EXIT=0、API_SITES_DEFERRED=1、API_MERCHANT_DEFERRED=1、API_TRANSIT_DEFERRED=1、API_PENDING_ACTIVATION_SHARED=1、API_DEFERRED_FIELDS=1",
+      "actual": "PASS：api.md 三个改角色端点各自登记 deferred_roles（网点 data.deferred_roles / 商户 data.deferred_roles / 中转顶层 deferred_roles），并与创建端点共享同一 pending_activation 口径（统一口径段 + {user_id,template_code,reason=pending_activation} 字段）",
+      "expected": "PASS（6 个 token 全为期望值）",
+      "negative": "任一端点未登记 deferred_roles / 未与创建端点共享同一口径 → FAIL",
+      "negative_result": "任一端点未登记 deferred_roles，或未与创建端点共享同一口径 → 判红",
+      "pass": true
+    }
+  ]
+}
