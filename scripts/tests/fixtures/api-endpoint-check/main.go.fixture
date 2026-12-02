@@ -1,0 +1,13 @@
+package main
+
+// Fixture registry for scripts/tests/test_api_endpoint_check.sh.
+// Mirrors backend/main.go's shape: routes are registered on the "/api" group
+// and parameters appear as :id and *storage_key.
+
+func register(api ginRouter) {
+	api.GET("/users", listUsers)
+	api.GET("/users/me", currentUser)
+	api.PUT("/instruments/:id/media/:media_id", putMedia)
+	api.DELETE("/instruments/media/key/*storage_key", deleteMedia)
+	api.POST("/orders", createOrder)
+}
