@@ -4,7 +4,7 @@
 # 用法：
 #   bash scripts/verify-2887.sh r1   # 取值/风险判定脏净夹具（9 夹具，含逗号在字符串内、纯 %d、中文业务对象）
 #   bash scripts/verify-2887.sh r2   # 修前快照必红（现存 3 处被新口径抓到）
-#   bash scripts/verify-2887.sh r3   # 修后必绿（闸绿 + 构建绿 + 定向测试绿 + 文案已中文）
+#   bash scripts/verify-2887.sh r3   # 修后必绿（闸绿 + 构建绿 + 定向测试绿 + 文案已中文 + --update-baseline 解析失败不写盘）
 #   bash scripts/verify-2887.sh r4   # 注入回归：新闸判红、旧闸漏判（红绿实证）
 #   bash scripts/verify-2887.sh r1 r2 r3 r4
 #
@@ -83,6 +83,7 @@ run_r1() {
   check_eq SELF_TEST_EXPR_COMMA_IN_STRING_RED "$(metric "$out" SELF_TEST_EXPR_COMMA_IN_STRING_RED)" 1
   check_eq SELF_TEST_EXPR_FMT_CLEAN "$(metric "$out" SELF_TEST_EXPR_FMT_CLEAN)" 0
   check_eq SELF_TEST_EXPR_TYPEDMSG_CLEAN "$(metric "$out" SELF_TEST_EXPR_TYPEDMSG_CLEAN)" 0
+  check_eq SELF_TEST_EXPR_PARSE_ERROR_RED "$(metric "$out" SELF_TEST_EXPR_PARSE_ERROR_RED)" 1
   check_eq SELFTEST_EXIT "$rc" 0
 }
 
@@ -151,7 +152,7 @@ run_r2() {
 }
 
 run_r3() {
-  printf '## R3 修后必绿（闸绿、构建绿、定向测试绿、文案已中文）\n'
+  printf '## R3 修后必绿（闸绿、构建绿、定向测试绿、文案已中文、--update-baseline 解析失败不写盘）\n'
   local out rc total keys rows new_expr new_ascii old_hits new_hits build_rc test_rc
   out="$(bash "$SCAN" --check 2>&1)"; rc=$?
   total="$(metric "$out" EXPR_TOTAL)"
@@ -190,6 +191,48 @@ run_r3() {
   check_eq BUILD_EXIT "$build_rc" 0
   check_eq TEST_EXIT "$test_rc" 0
   check_eq CHECK_EXIT "$rc" 0
+  # review Bug 1：--update-baseline 解析失败必须先判红且不写盘（同一 R3 产物内）
+  run_update_baseline_guard
+}
+
+# #2887 F1（review Bug 1）：--update-baseline 在取值解析失败时必须先判红、不写盘。
+# 用隔离扫描根 + 隔离基线副本，断言 exit 2、PARSE_ERROR>0、两份基线 sha256 不变。
+run_update_baseline_guard() {
+  printf '\n## R3b --update-baseline 解析失败不写盘（review Bug 1）\n'
+  local fixture scan_root base_dir ub_out ub_rc sha_before_base sha_after_base sha_before_expr sha_after_expr
+  local unchanged_base=0 unchanged_expr=0 parsed
+  fixture="$(mktemp -d "$ROOT/tmp/ubguard-2887.XXXXXX")"
+  scan_root="$fixture/scan"
+  base_dir="$fixture/base"
+  mkdir -p "$scan_root/backend/handlers" "$base_dir"
+  cat > "$scan_root/backend/handlers/zz_broken_2887.go" <<'GO'
+package handlers
+
+var brokenProbe = gin.H{"code": 50000, "message": fmt.Sprintf("x", err
+GO
+  cp docs/ops/ascii-message-baseline.txt "$base_dir/ascii-message-baseline.txt"
+  cp docs/ops/ascii-message-expr-baseline.txt "$base_dir/ascii-message-expr-baseline.txt"
+  sha_before_base="$(sha256sum "$base_dir/ascii-message-baseline.txt" | cut -d' ' -f1)"
+  sha_before_expr="$(sha256sum "$base_dir/ascii-message-expr-baseline.txt" | cut -d' ' -f1)"
+  ub_out="$(ASCII_SCAN_ROOT="$scan_root" \
+            ASCII_BASELINE="$base_dir/ascii-message-baseline.txt" \
+            ASCII_EXPR_BASELINE="$base_dir/ascii-message-expr-baseline.txt" \
+            bash "$SCAN" --update-baseline 2>&1)"; ub_rc=$?
+  sha_after_base="$(sha256sum "$base_dir/ascii-message-baseline.txt" | cut -d' ' -f1)"
+  sha_after_expr="$(sha256sum "$base_dir/ascii-message-expr-baseline.txt" | cut -d' ' -f1)"
+  [ "$sha_before_base" = "$sha_after_base" ] && unchanged_base=1
+  [ "$sha_before_expr" = "$sha_after_expr" ] && unchanged_expr=1
+  parsed="$(metric "$ub_out" PARSE_ERROR)"
+  printf 'UPDATE_PARSE_EXIT=%s\n' "$ub_rc"
+  printf 'UPDATE_PARSE_ERROR=%s\n' "${parsed:-<missing>}"
+  printf 'UPDATE_BASELINE_SHA_UNCHANGED=%d\n' "$unchanged_base"
+  printf 'UPDATE_EXPR_BASELINE_SHA_UNCHANGED=%d\n' "$unchanged_expr"
+  printf '%s\n' "$ub_out" | grep '^PARSE_ERROR: ' || true
+  rm -rf "$fixture"
+  check_eq UPDATE_PARSE_EXIT "$ub_rc" 2
+  check_eq UPDATE_PARSE_ERROR "$parsed" 1
+  check_eq UPDATE_BASELINE_SHA_UNCHANGED "$unchanged_base" 1
+  check_eq UPDATE_EXPR_BASELINE_SHA_UNCHANGED "$unchanged_expr" 1
 }
 
 run_r4() {

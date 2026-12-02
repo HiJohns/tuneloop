@@ -25,11 +25,12 @@
 #   2. 整词 `err`/`errs` 之外的上游文本（如 `resp.Body`）不静态判定。
 #   3. 跨行 `"message":` 已覆盖（取值可跨行）；注释块内同形文本仍可能被计入（不新增解析器）。
 #   4. 只扫 `backend/handlers` + `backend/middleware`（ASCII_SCAN_ROOT 可覆盖）。
-#   5. 取值时字符串未闭合 / 括号不闭合 → `PARSE_ERROR>0` 且 exit 2（禁止静默当 0）。
+#   5. 取值时字符串未闭合 / 括号不闭合 → `PARSE_ERROR>0` 且 exit 2（禁止静默当 0）；
+#      `--check` / `--report` / `--update-baseline` 共用 `require_parse_ok`，写盘前判定。
 #
 # 用法：
 #   bash scripts/scan-ascii-messages.sh --check             # 对比基线；NEW>0 或 NEW_EXPR>0 → exit 1
-#   bash scripts/scan-ascii-messages.sh --update-baseline   # 原子写两份基线（幂等）
+#   bash scripts/scan-ascii-messages.sh --update-baseline   # 原子写两份基线（幂等；解析失败 → exit 2 且不改写任何基线）
 #   bash scripts/scan-ascii-messages.sh --self-test         # 夹具自检：脏样本必须判红、干净样本必须放行
 #   bash scripts/scan-ascii-messages.sh --report            # 仅打印统计
 #
@@ -305,13 +306,26 @@ collect_expr_root > "$temp_current.expr"
 parse_error_count="$(grep -c . "$PARSE_ERROR_FILE" 2>/dev/null || true)"
 parse_error_count="${parse_error_count:-0}"
 
+# #2887: 取值解析失败（字符串/括号不闭合）在任何模式下都不得被当成「扫描成功」。
+# 唯一判定放在这里，--check / --report / --update-baseline 共用：先输出
+# PARSE_ERROR=<n> 与逐条明细，再 exit 2；调用方必须在**写盘之前**调用它。
+require_parse_ok() {
+  [ "${parse_error_count:-0}" -gt 0 ] 2>/dev/null || return 0
+  printf 'PARSE_ERROR=%s\n' "$parse_error_count"
+  while IFS= read -r pe; do
+    [ -n "$pe" ] || continue
+    printf 'PARSE_ERROR: %s\n' "$pe"
+  done < "$PARSE_ERROR_FILE"
+  exit 2
+}
+
 if [ "$MODE" = "--self-test" ]; then
   fixture_dir="$(mktemp -d "${TMPDIR:-/tmp}/ascii-self.XXXXXX")"
   trap 'rm -rf "$fixture_dir"; rm -f "$temp_current" "${temp_current}".*' EXIT
 
   mkdir -p "$fixture_dir/dirty" "$fixture_dir/clean" "$fixture_dir/dirty_expr" "$fixture_dir/clean_expr"
   mkdir -p "$fixture_dir/expr_sprintf" "$fixture_dir/expr_err_arg" "$fixture_dir/expr_comma" \
-           "$fixture_dir/expr_fmt_clean" "$fixture_dir/expr_typed"
+           "$fixture_dir/expr_fmt_clean" "$fixture_dir/expr_typed" "$fixture_dir/expr_broken"
   cat > "$fixture_dir/dirty/sample.go" <<'GO'
 package sample
 
@@ -362,6 +376,12 @@ package sample
 
 var x = gin.H{"code": 40001, "message": transferErr.Message}
 GO
+  # #2887 F1：取值解析失败（括号未闭合）→ 必须计入 PARSE_ERROR，不得静默当 0
+  cat > "$fixture_dir/expr_broken/sample.go" <<'GO'
+package sample
+
+var x = gin.H{"code": 50000, "message": fmt.Sprintf("x", err
+GO
 
   collect "$fixture_dir/dirty" > "$temp_current.dirty"
   collect "$fixture_dir/clean" > "$temp_current.clean"
@@ -372,6 +392,14 @@ GO
   collect_expr "$fixture_dir/expr_comma" > "$temp_current.expr_comma"
   collect_expr "$fixture_dir/expr_fmt_clean" > "$temp_current.expr_fmt_clean"
   collect_expr "$fixture_dir/expr_typed" > "$temp_current.expr_typed"
+  # 解析失败夹具：只看本次 collect 新增的 PARSE_ERROR 行数（前序扫描可能已有行）。
+  parse_before="$(grep -c . "$PARSE_ERROR_FILE" 2>/dev/null || true)"
+  parse_before="${parse_before:-0}"
+  collect_expr "$fixture_dir/expr_broken" > "$temp_current.expr_broken"
+  parse_after="$(grep -c . "$PARSE_ERROR_FILE" 2>/dev/null || true)"
+  parse_after="${parse_after:-0}"
+  broken_parse=$((parse_after - parse_before))
+  [ "$broken_parse" -gt 0 ] 2>/dev/null && broken_parse=1 || broken_parse=0
   dirty_hits="$(current_rows "$temp_current.dirty")"
   clean_hits="$(current_rows "$temp_current.clean")"
   dirty_expr_hits="$(current_rows "$temp_current.dirty_expr")"
@@ -401,10 +429,12 @@ GO
   printf 'SELF_TEST_EXPR_COMMA_IN_STRING_RED=%d\n' "$comma_red"
   printf 'SELF_TEST_EXPR_FMT_CLEAN=%s\n' "$fmt_clean_hits"
   printf 'SELF_TEST_EXPR_TYPEDMSG_CLEAN=%s\n' "$typed_clean_hits"
+  printf 'SELF_TEST_EXPR_PARSE_ERROR_RED=%d\n' "$broken_parse"
   if [ "$detected" = "1" ] && [ "$clean_hits" = "0" ] &&
      [ "$expr_detected" = "1" ] && [ "$clean_expr_hits" = "0" ] &&
      [ "$sprintf_red" = "1" ] && [ "$err_arg_red" = "1" ] && [ "$comma_red" = "1" ] &&
-     [ "$fmt_clean_hits" = "0" ] && [ "$typed_clean_hits" = "0" ]; then
+     [ "$fmt_clean_hits" = "0" ] && [ "$typed_clean_hits" = "0" ] &&
+     [ "$broken_parse" = "1" ]; then
     printf 'SELFTEST_EXIT=0\n'
     exit 0
   fi
@@ -413,6 +443,8 @@ GO
 fi
 
 if [ "$MODE" = "--update-baseline" ]; then
+  # #2887: 解析失败必须在写盘之前判红（禁止静默丢弃无法解析的行后重写基线）。
+  require_parse_ok
   mkdir -p "$(dirname "$BASELINE")"
   tmp_out="${BASELINE}.tmp.$$"
   { write_baseline_header; cat "$temp_current"; } > "$tmp_out" || { echo "ERROR: cannot write baseline" >&2; exit 2; }
@@ -487,13 +519,7 @@ printf 'NEW_ASCII=%s\n' "$new_count"
 printf 'PARSE_ERROR=%s\n' "$parse_error_count"
 
 # #2887: 取值解析失败（字符串/括号不闭合）→ 不静默当 0，直接 exit 2。
-if [ "$parse_error_count" -gt 0 ] 2>/dev/null; then
-  while IFS= read -r pe; do
-    [ -n "$pe" ] || continue
-    printf 'PARSE_ERROR: %s\n' "$pe"
-  done < "$PARSE_ERROR_FILE"
-  exit 2
-fi
+require_parse_ok
 
 if [ "$MODE" = "--report" ]; then
   exit 0
