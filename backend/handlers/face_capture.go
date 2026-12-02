@@ -48,7 +48,7 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 	ctx := c.Request.Context()
 	userID := middleware.GetUserID(ctx)
 	if userID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 40104, "message": "not logged in"})
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 40104, "message": "请先登录"})
 		return
 	}
 
@@ -60,11 +60,11 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 	videoFile, videoHeader, videoErr := c.Request.FormFile("video")
 
 	if !isAppend && imageErr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "image file is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请上传照片"})
 		return
 	}
 	if isAppend && imageErr != nil && videoErr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "image or video file is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请上传照片或视频"})
 		return
 	}
 
@@ -72,7 +72,7 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 	if imageErr == nil {
 		imageExt := strings.ToLower(filepath.Ext(imageHeader.Filename))
 		if imageExt != ".jpg" && imageExt != ".jpeg" && imageExt != ".png" && imageExt != ".webp" {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "unsupported image format, use jpg/png/webp"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "图片格式不支持，请使用 JPG、PNG 或 WebP"})
 			return
 		}
 	}
@@ -92,7 +92,7 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 		var batch models.FaceCaptureBatch
 		if err := db.Where("id = ? AND user_id = ? AND status = ?", appendBatchID, localUser.ID, "pending").
 			First(&batch).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "batch not found or not pending"})
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "人脸采集批次不存在或已处理"})
 			return
 		}
 	}
@@ -114,7 +114,7 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 		imageKey = "face_captures/" + localUser.ID + "/" + batchID + "/selfie" + imageExt
 		if err := storage.Upload(ctx, imageKey, imageFile, contentTypeForKey(imageKey)); err != nil {
 			log.Printf("[FaceCapture] save image failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to store selfie"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "保存自拍照片失败"})
 			return
 		}
 	}
@@ -169,7 +169,7 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 			return nil
 		}); err != nil {
 			log.Printf("[FaceCapture] batch create failed for %s: %v", localUser.ID, err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create capture batch"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建人脸采集批次失败"})
 			return
 		}
 	}
@@ -198,7 +198,7 @@ func (h *FaceCaptureHandler) GetFaceCaptureStatus(c *gin.Context) {
 	ctx := c.Request.Context()
 	userID := middleware.GetUserID(ctx)
 	if userID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 40104, "message": "not logged in"})
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 40104, "message": "请先登录"})
 		return
 	}
 

@@ -123,7 +123,7 @@ func (h *PayscoreHandler) CreateAssessment(c *gin.Context) {
 	// #2352 Rev.2 D2: 评测标的 = 乐器原价（与押金档位/差额无关）。
 	risk := creditRiskAmount(price, order.DepositFull)
 	if risk <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "instrument price is required for credit assessment"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "信用评估需要乐器价格"})
 		return
 	}
 

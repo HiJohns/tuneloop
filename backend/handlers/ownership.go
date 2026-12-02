@@ -26,7 +26,7 @@ func GetOwnershipInfo(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
-			"message": "ownership not found",
+			"message": "所有权记录不存在",
 		})
 		return
 	}
@@ -53,7 +53,7 @@ func DownloadOwnershipCertificate(c *gin.Context) {
 	if err := db.First(&cert, "order_id = ?", orderID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
-			"message": "certificate not found",
+			"message": "所有权凭证不存在",
 		})
 		return
 	}
@@ -77,7 +77,7 @@ func DownloadOwnershipCertificate(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to generate PDF",
+			"message": "生成所有权凭证文件失败",
 		})
 		return
 	}
@@ -101,7 +101,7 @@ func TriggerOwnershipTransfer(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "transfer failed: " + err.Error(),
+			"message": "过户失败：" + err.Error(),
 		})
 		return
 	}

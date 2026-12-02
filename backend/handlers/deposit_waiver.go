@@ -117,7 +117,7 @@ func GetDepositWaiverEligibility(c *gin.Context) {
 	ctx := c.Request.Context()
 	iamSub := middleware.GetUserID(ctx)
 	if iamSub == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 40001, "message": "login required"})
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 40001, "message": "请先登录"})
 		return
 	}
 	db := database.GetDB().WithContext(ctx)

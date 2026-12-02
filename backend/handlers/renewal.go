@@ -393,7 +393,7 @@ func ConfirmRenewal(c *gin.Context) {
 		fr := err.Error()
 		record.FailReason = &fr
 		db.Model(&record).Updates(map[string]interface{}{"status": "failed", "fail_reason": fr})
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create payment: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付记录失败：" + err.Error()})
 		return
 	}
 

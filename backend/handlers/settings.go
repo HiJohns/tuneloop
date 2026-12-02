@@ -107,7 +107,7 @@ func UpsertGlobalSetting(c *gin.Context) {
 		Columns:   []clause.Column{{Name: "tenant_id"}, {Name: "setting_key"}},
 		DoUpdates: clause.AssignmentColumns([]string{"setting_value", "updated_by", "updated_at"}),
 	}).Create(&setting).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save setting"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "保存设置项失败"})
 		return
 	}
 
@@ -117,7 +117,7 @@ func UpsertGlobalSetting(c *gin.Context) {
 		log.Printf("[MediaRegistry] reconcile html refs for %s failed: %v", key, err)
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "saved"})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "保存成功"})
 }
 
 func UpsertSetting(c *gin.Context) {
@@ -154,7 +154,7 @@ func UpsertSetting(c *gin.Context) {
 			UpdatedBy:    userID,
 		}
 		if err := db.Create(&setting).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create setting"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建设置项失败"})
 			return
 		}
 	} else {
@@ -162,7 +162,7 @@ func UpsertSetting(c *gin.Context) {
 		setting.UpdatedBy = userID
 		setting.UpdatedAt = time.Now()
 		if err := db.Save(&setting).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update setting"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新设置项失败"})
 			return
 		}
 	}
