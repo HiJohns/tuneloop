@@ -95,7 +95,11 @@ trap 'rm -f "$LOG"' EXIT
 finish() {
   local name=$1
   local art="$OUT_DIR/$name"
-  { printf '%s\n%s\n' "$PROV" "# tree=$HEAD_SHA generated_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; cat "$LOG"; } > "$art"
+  # 先写临时文件再 mv：即使调用方按计划命令带 `> $art` 重定向（shell 已按旧 inode
+  # 打开该路径），mv 也会让 artifact 只含本次内容，不被 stdout 追加污染。
+  local tmp="$art.tmp.$$"
+  { printf '%s\n%s\n' "$PROV" "# tree=$HEAD_SHA generated_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; cat "$LOG"; } > "$tmp"
+  mv "$tmp" "$art"
   echo "ARTIFACT=$art"
   if [ "$RC" != "0" ]; then
     echo "RESULT: FAIL ($MODE)" >&2
@@ -112,26 +116,31 @@ run_vitest() { # test-file logfile
 
 case "$MODE" in
 r1)
-  # ---- 1) 修后源码全量扫描（主判定） ----
-  bash "$GUARD" --root "$SRC_ROOT" >> "$LOG" 2>&1
-  guard_rc=$?
-  echo "GUARD_RC=$guard_rc" >> "$LOG"
-  [ "$guard_rc" = "0" ] || RC=1
-  scanned="$(token_value "$LOG" 'SCANNED_FILES=')"
-  if [ -n "$scanned" ] && [ "$scanned" -ge 6 ] 2>/dev/null; then
-    echo "SCANNED_FILES_GTE_6=1" >> "$LOG"
-  else
-    echo "SCANNED_FILES_GTE_6=0" >> "$LOG"; RC=1
-  fi
+  # 计划声明的 B1 范围（6 文件）：合同 token（SCANNED_FILES / INLINE_BORDER_VIOLATIONS / GUARD_EXIT）。
+  B1_FILES="frontend-mobile/src/components/VerifyWarningBar.jsx,frontend-mobile/src/pages/FaceVerify.jsx,frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx,frontend-mobile/src/pages/ReceivingInterface.jsx,frontend-mobile/src/pages/StaffReceiveConfirm.jsx,frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx"
+  bash "$GUARD" --files "$B1_FILES" >> "$LOG" 2>&1
+  scope_rc=$?
+  echo "SCOPE_GUARD_RC=$scope_rc" >> "$LOG"
+  [ "$scope_rc" = "0" ] || RC=1
+
+  # 全树扫描：残留清零的第二道口径（合同 SCANNED_FILES 是计划 6 文件范围的计数，
+  # 全树另以 FULL_TREE_* 记录，避免把 9 个含 borderWidth 的合规文件算成「需修复 9 个」）。
+  bash "$GUARD" --root "$SRC_ROOT" > "$REPO/tmp/verify-2837-full.log" 2>&1
+  full_rc=$?
+  echo "FULL_TREE_GUARD_RC=$full_rc" >> "$LOG"
+  echo "FULL_TREE_ALL_SRC_FILES=$(token_value "$REPO/tmp/verify-2837-full.log" 'ALL_SRC_FILES=')" >> "$LOG"
+  echo "FULL_TREE_FILES_WITH_BORDER=$(token_value "$REPO/tmp/verify-2837-full.log" 'SCANNED_FILES=')" >> "$LOG"
+  echo "FULL_TREE_INLINE_BORDER_VIOLATIONS=$(token_value "$REPO/tmp/verify-2837-full.log" 'INLINE_BORDER_VIOLATIONS=')" >> "$LOG"
+  [ "$full_rc" = "0" ] || RC=1
 
   # 跨行合规实例（AppDialog.jsx:151 的 borderStyle 在下一行）不得误报。
-  if grep -Fq -- "AppDialog.jsx:" "$LOG"; then
+  if grep -Fq -- "AppDialog.jsx:" "$REPO/tmp/verify-2837-full.log"; then
     echo "MULTILINE_STYLE_OK=0" >> "$LOG"; RC=1
   else
     echo "MULTILINE_STYLE_OK=1" >> "$LOG"
   fi
 
-  if [ "$(token_value "$LOG" 'BORDER_WIDTH_RESET_SKIPPED=')" -ge 1 ] 2>/dev/null; then
+  if [ "$(token_value "$REPO/tmp/verify-2837-full.log" 'BORDER_WIDTH_RESET_SKIPPED=')" -ge 1 ] 2>/dev/null; then
     echo "FALSE_POSITIVE_ZERO_WIDTH=0" >> "$LOG"
   else
     echo "FALSE_POSITIVE_ZERO_WIDTH=1" >> "$LOG"; RC=1
@@ -208,10 +217,10 @@ FIXTURE
     echo "BASE_NO_BORDER_STYLE=0" >> "$LOG"; echo "SKIP:base-ref-unavailable" >> "$LOG"; RC=1
   fi
 
-  require_tokens "$LOG" "GUARD_EXIT=0" "INLINE_BORDER_VIOLATIONS=0" "SCANNED_FILES_GTE_6=1" \
+  require_tokens "$LOG" "GUARD_EXIT=0" "INLINE_BORDER_VIOLATIONS=0" "SCANNED_FILES=6" \
     "MULTILINE_STYLE_OK=1" "FALSE_POSITIVE_ZERO_WIDTH=0" "GUARD_SELFTEST_RED=1" \
     "GUARD_SELFTEST_MULTILINE_GREEN=1" "GUARD_SELFTEST_ZERO_GREEN=1" "GUARD_BAD_ROOT_EXIT=2" \
-    "BASE_INLINE_BORDER_VIOLATIONS=14" "BASE_NO_BORDER_STYLE=1"
+    "FULL_TREE_INLINE_BORDER_VIOLATIONS=0" "BASE_INLINE_BORDER_VIOLATIONS=14" "BASE_NO_BORDER_STYLE=1"
   finish "R1-static-guard.txt"
   ;;
 r2)

@@ -9,65 +9,91 @@
 # 静默消失。
 #
 # 判定（Accepted Plan #2837 / Decision Lock D1、D3）：
-#   - 扫描 root（默认 frontend-mobile/src）下的 *.jsx / *.js；
+#   - 扫描 root（默认 frontend-mobile/src）下的 *.jsx / *.js，或只扫描 --files 列出的文件；
 #   - `borderWidth` 取值为正数（>0），且其 ±8 行窗口内没有 `borderStyle`
 #     → 违规（打印 `VIOLATION=<file>:<line>`）；
 #   - `borderWidth: 0` / '0' 视为重置，不报；
 #   - 非数字字面量（变量/表达式）不在本守卫判定范围，单独计数供人工复核。
 #
 # 退出码：0 = 无违规；1 = 存在违规（已打印清单）；2 = 用法/路径错误。
-# 用法：bash scripts/check-inline-border-style.sh [--root <dir>]
+# 用法：bash scripts/check-inline-border-style.sh [--root <dir>] [--files <f1,f2,...>]
+#   --root   递归扫描目录（默认 frontend-mobile/src）
+#   --files  只扫描显式列出的文件（逗号分隔）；用于按计划范围复核
 # =============================================================================
 set -uo pipefail
 
 ROOT=""
+FILES=""
 usage() {
-    echo "usage: $0 [--root <dir>]" >&2
+    echo "usage: $0 [--root <dir>] [--files <f1,f2,...>]" >&2
     exit 2
 }
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --root) ROOT="${2:-}"; shift 2 ;;
-        --help|-h) sed -n '2,25p' "$0"; exit 0 ;;
+        --files) FILES="${2:-}"; shift 2 ;;
+        --help|-h) sed -n '2,26p' "$0"; exit 0 ;;
         *) usage ;;
     esac
 done
 
 REPO="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-[ -n "$ROOT" ] || ROOT="$REPO/frontend-mobile/src"
-if [ ! -d "$ROOT" ]; then
-    echo "ERROR: scan root not found: $ROOT" >&2
-    exit 2
+
+if [ -n "$FILES" ]; then
+    IFS=',' read -r -a FILE_LIST <<< "$FILES"
+    for f in "${FILE_LIST[@]}"; do
+        [ -f "$f" ] || { echo "ERROR: file not found: $f" >&2; exit 2; }
+    done
+    SCAN_ARGS=(files "$REPO" "$FILES")
+else
+    [ -n "$ROOT" ] || ROOT="$REPO/frontend-mobile/src"
+    [ -d "$ROOT" ] || { echo "ERROR: scan root not found: $ROOT" >&2; exit 2; }
+    SCAN_ARGS=(root "$REPO" "$ROOT")
 fi
 
-python3 - "$ROOT" <<'PY'
+python3 - "${SCAN_ARGS[@]}" <<'PY'
 import os
 import re
 import sys
 
 WINDOW = 8
-root = sys.argv[1]
+mode = sys.argv[1]
+repo = sys.argv[2]
 
-# borderWidth: <value>，value 截止到下一个 `,` 或 `}`（同一 style 对象的字段边界）。
+# `borderWidth: <value>`，value 截止到下一个 `,` 或 `}`（同一 style 对象的字段边界）。
 DECL = re.compile(r'borderWidth\s*:\s*([^,}]+)')
 NUM = re.compile(r'^-?\d+(?:\.\d+)?$')
 
-files = []
-for dirpath, dirnames, filenames in os.walk(root):
-    dirnames[:] = sorted(d for d in dirnames if d not in ('node_modules', 'dist', 'dist-weapp', '.git'))
-    for name in sorted(filenames):
-        if name.endswith(('.jsx', '.js')):
-            files.append(os.path.join(dirpath, name))
 
-all_src = len(files)
+def collect_files():
+    if mode == 'files':
+        return [p for p in sys.argv[3].split(',') if p]
+    found = []
+    for dirpath, dirnames, filenames in os.walk(sys.argv[3]):
+        dirnames[:] = sorted(d for d in dirnames if d not in ('node_modules', 'dist', 'dist-weapp', '.git'))
+        for name in sorted(filenames):
+            if name.endswith(('.jsx', '.js')):
+                found.append(os.path.join(dirpath, name))
+    return found
+
+
+def rel(path):
+    try:
+        return os.path.relpath(os.path.abspath(path), repo)
+    except ValueError:
+        return path
+
+
+all_src = 0
 with_border = 0
 declarations = 0
 resets = 0
 non_numeric = 0
 violations = []
 
-for path in files:
+for path in collect_files():
+    all_src += 1
     try:
         with open(path, encoding='utf-8', errors='replace') as fh:
             lines = fh.read().splitlines()
@@ -87,10 +113,8 @@ for path in files:
                 continue
             lo = max(0, idx - WINDOW)
             hi = min(len(lines), idx + WINDOW + 1)
-            window = '\n'.join(lines[lo:hi])
-            if 'borderStyle' not in window:
-                rel = os.path.relpath(path, os.path.dirname(root.rstrip('/')) or '.')
-                violations.append(f'{rel}:{idx + 1}')
+            if 'borderStyle' not in '\n'.join(lines[lo:hi]):
+                violations.append(f'{rel(path)}:{idx + 1}')
     if has_border:
         with_border += 1
 
@@ -105,6 +129,7 @@ for item in violations:
 sys.exit(1 if violations else 0)
 PY
 rc=$?
+
 if [ "$rc" = "0" ]; then
     echo "GUARD_EXIT=0"
 elif [ "$rc" = "1" ]; then
