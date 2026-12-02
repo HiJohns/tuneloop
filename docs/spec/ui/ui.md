@@ -3087,6 +3087,8 @@ const handleSyncUsersFromIAM = async () => {
     - 密码与邮箱**二者至少填一项**，否则后端 `40001`（邀请无投递通道）
   - **绑定现有用户**：展示只读用户名/姓名/邮箱/手机 + 角色下拉；提交 `user_ids`
   - 提交后续：成功（20000/20100）关闭 + 重置 + 刷新列表 + `onRefresh`；`deferred_roles`（pending 账号角色顺延，`reason=pending_activation`）**不产生失败告警**，仅提示「已添加，激活后自动分配权限」；真实 `role_errors` → `message.warning`；`bind_errors` → 显示错误并刷新；`initial_passwords` → `Modal.success` **一次性**展示（`copyable`）；`40901` 冲突按「同商户不同网点 → 确认后加入 / 已是本网点 → 提示 / 与商户无关 → 提示联系商户管理员」处理
+    - `deferred_roles` **只可能出现在「绑定既有 pending 账号」路径**（提交 `user_ids`）；新建用户路径走密码模式（`auto_generate` / 手填密码）恒直接激活、IAM bind 不排队，不会产生顺延提示（#2801 D4：该分支加提示即不可达代码）
+    - 商户成员管理（`MerchantMemberManagement.jsx`，`POST /admin/merchants/:id/members`）同规则：`deferred_roles` 只提示不顺延、`role_errors` 仍为 `message.warning`（#2801）
 - 角色仅 `site_admin`/`site_member`；**IAM 同步**（bind 先行，失败不写本地缓存）；错误一律 `message.error` 透出（禁止静默）
 - **#2052 创建员工（`StaffManagement.jsx`）**：弹窗默认显示**创建表单**（`createTab='create'`，搜索为次 Tab）；表单提交若 `GET /users/check` 命中既有账户 → **不再弹冲突选择框**，改为 `POST /sites/:id/invites/send` 发送**加入邀请通知** → `Modal.info` 提示「已发送邀请，请其在『系统消息』接受/拒绝」
 - **#2052 消息页**：`staff_invite` 通知卡片渲染**接受 / 拒绝**按钮（`POST /user/invitations/:id/accept|reject`），点击卡片本身不跳转

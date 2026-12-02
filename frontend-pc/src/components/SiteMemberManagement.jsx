@@ -6,6 +6,7 @@ import { formatBeijingDate } from '../utils/date';
 import { adminApi, invitesApi } from '../services/api';
 import PasswordSettingFields from './PasswordSettingFields';
 import InitialPasswordModal from './InitialPasswordModal';
+import { pendingActivationNotice } from '../utils/deferredRoles';
 import FormConflictAlert from './FormConflictAlert';
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
 
@@ -227,6 +228,8 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
           if (response.data?.role_errors?.length > 0) {
             message.warning('绑定成功，但部分角色权限分配失败。');
           }
+          const deferredNotice = pendingActivationNotice(response.data);
+          if (deferredNotice) message.info(deferredNotice);
         } else if (response.code === 40311 || response.code === 40911) {
           promptApply({ identifier: phone.trim() || email.trim() || username.trim(), role: selectedRole });
         } else {
