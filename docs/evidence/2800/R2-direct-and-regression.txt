@@ -1,74 +1,58 @@
 # build=1.0.685ba8e # commit=685ba8ee199a2d7bafeee8eef0db13af9eac0c1e # dirty=false
-GENERATED_AT_HEAD=41d1f5f05b664e14c171512c46048755627ba577
+GENERATED_AT_HEAD=0e011d7d2afcb3d3178cd6f5f5ca20e107e6a645
 FIX_REF=685ba8ee199a2d7bafeee8eef0db13af9eac0c1e
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796195455196 wait_ms=88822
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=88822
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796209015736 wait_ms=122759
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=122759
 [WARNING] No .env file found in common paths
-2026/12/02 07:11:12 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800 sslmode=disable
-2026/12/02 07:11:13 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800
-2026/12/02 07:11:13 [DB] Connected to database 'tuneloop_test_2800'
+2026/12/02 10:57:55 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800 sslmode=disable
+2026/12/02 10:57:58 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800
+2026/12/02 10:57:58 [DB] Connected to database 'tuneloop_test_2800'
 === RUN   TestCreateUser2800_DirectActivationAssigns
-2026/12/02 07:11:13 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800 sslmode=disable
-2026/12/02 07:11:13 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800
-2026/12/02 07:11:13 [DB] Connected to database 'tuneloop_test_2800'
+2026/12/02 10:57:58 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800 sslmode=disable
+2026/12/02 10:57:58 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800
+2026/12/02 10:57:58 [DB] Connected to database 'tuneloop_test_2800'
 
-2026/12/02 07:11:14 [32m/tmp/opencode/tuneloop/wt-2800/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[1011.987ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
-2026/12/02 07:11:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:40341, clientID=test-ns, namespace=test-ns
-2026/12/02 07:11:15 [IAMClient] Obtained client credentials token, expires in 7200s
-2026/12/02 07:11:15 [#2247] GetOrganization(7e69643b-a745-41fd-a45e-066e98a51e77) failed: GetOrganization: IAM response missing org id
+2026/12/02 10:57:59 [32m/tmp/opencode/tuneloop/wt-2800/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[651.844ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:57:59 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43763, clientID=test-ns, namespace=test-ns
+2026/12/02 10:57:59 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 10:57:59 [#2247] GetOrganization(954ede4b-c2d1-49f9-9612-76efa4db1534) failed: GetOrganization: IAM response missing org id
 
-2026/12/02 07:11:15 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
-[0m[33m[1.044ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = '7e69643b-a745-41fd-a45e-066e98a51e77' ORDER BY "merchants"."id" LIMIT 1
-2026/12/02 07:11:15 [CreateUser] #2247: cannot resolve merchant for org=7e69643b-a745-41fd-a45e-066e98a51e77 tenant=7e69643b-a745-41fd-a45e-066e98a51e77 (fallback to tenant)
-2026/12/02 07:11:15 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 10:57:59 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[0.728ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = '954ede4b-c2d1-49f9-9612-76efa4db1534' ORDER BY "merchants"."id" LIMIT 1
+2026/12/02 10:57:59 [CreateUser] #2247: cannot resolve merchant for org=954ede4b-c2d1-49f9-9612-76efa4db1534 tenant=954ede4b-c2d1-49f9-9612-76efa4db1534 (fallback to tenant)
+2026/12/02 10:57:59 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
 
-2026/12/02 07:11:15 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:259 [35;1mrecord not found
-[0m[33m[0.831ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '7e69643b-a745-41fd-a45e-066e98a51e77' AND username = 'u2800active' AND deleted_at IS NULL) AND "users"."tenant_id" = '7e69643b-a745-41fd-a45e-066e98a51e77' ORDER BY "users"."id" LIMIT 1
+2026/12/02 10:57:59 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[0.579ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '954ede4b-c2d1-49f9-9612-76efa4db1534' AND username = 'u2800active' AND deleted_at IS NULL) AND "users"."tenant_id" = '954ede4b-c2d1-49f9-9612-76efa4db1534' ORDER BY "users"."id" LIMIT 1
 
-2026/12/02 07:11:15 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:273 [35;1mrecord not found
-[0m[33m[0.655ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '7e69643b-a745-41fd-a45e-066e98a51e77' AND phone = '13900002801' AND deleted_at IS NULL) AND "users"."tenant_id" = '7e69643b-a745-41fd-a45e-066e98a51e77' ORDER BY "users"."id" LIMIT 1
+2026/12/02 10:57:59 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:273 [35;1mrecord not found
+[0m[33m[0.480ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '954ede4b-c2d1-49f9-9612-76efa4db1534' AND phone = '13900002801' AND deleted_at IS NULL) AND "users"."tenant_id" = '954ede4b-c2d1-49f9-9612-76efa4db1534' ORDER BY "users"."id" LIMIT 1
 
-2026/12/02 07:11:15 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:286 [35;1mrecord not found
-[0m[33m[0.479ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '7e69643b-a745-41fd-a45e-066e98a51e77' AND email = 'u2800active@example.com' AND deleted_at IS NULL) AND "users"."tenant_id" = '7e69643b-a745-41fd-a45e-066e98a51e77' ORDER BY "users"."id" LIMIT 1
-2026/12/02 07:11:15 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/12/02 07:11:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:40341, clientID=test-ns, namespace=test-ns
-2026/12/02 07:11:15 [IAMClient] Obtained client credentials token, expires in 7200s
-2026/12/02 07:11:15 [IAMClient] Bound user 31f566e7-6197-415a-99cc-d78266f6f7c8 to org 7e69643b-a745-41fd-a45e-066e98a51e77 with role STAFF (user token)
-2026/12/02 07:11:15 [IAMClient] Assigned role template site_member to user 31f566e7-6197-415a-99cc-d78266f6f7c8 (via user token)
+2026/12/02 10:57:59 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:286 [35;1mrecord not found
+[0m[33m[0.370ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '954ede4b-c2d1-49f9-9612-76efa4db1534' AND email = 'u2800active@example.com' AND deleted_at IS NULL) AND "users"."tenant_id" = '954ede4b-c2d1-49f9-9612-76efa4db1534' ORDER BY "users"."id" LIMIT 1
+2026/12/02 10:57:59 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 10:57:59 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43763, clientID=test-ns, namespace=test-ns
+2026/12/02 10:57:59 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 10:57:59 [IAMClient] Bound user 1c110438-bc69-415c-a664-ebd55d47fafc to org 954ede4b-c2d1-49f9-9612-76efa4db1534 with role STAFF (user token)
+2026/12/02 10:57:59 [IAMClient] Assigned role template site_member to user 1c110438-bc69-415c-a664-ebd55d47fafc (via user token)
     create_user_invite_deferred_2800_test.go:281: CASE_ACTIVE_ASSIGN=1
     create_user_invite_deferred_2800_test.go:282: CASE_ACTIVE_DEFERRED=0
     create_user_invite_deferred_2800_test.go:283: CASE_ACTIVE_ROLE_ERRORS=0
     create_user_invite_deferred_2800_test.go:284: CASE_ACTIVE_LOCAL_STATUS=active
---- PASS: TestCreateUser2800_DirectActivationAssigns (1.54s)
+--- PASS: TestCreateUser2800_DirectActivationAssigns (0.85s)
 PASS
-ok  	tuneloop-backend/handlers	2.827s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796195475375 hold_ms=20179
+ok  	tuneloop-backend/handlers	3.447s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796209079376 hold_ms=63640
 CASE_ACTIVE_ASSIGN=1
 CASE_ACTIVE_DEFERRED=0
 CASE_ACTIVE_ROLE_ERRORS=0
 CASE_ACTIVE_LOCAL_STATUS=active
 GO_TEST_EXIT=0
 --- legacy CreateUser regression (exit=0)
-2026/12/02 07:11:38 [IAMClient] Bound user bb30523e-07fe-4558-a999-b4e8566c36c3 to org 88b2440e-8737-4db3-b3ec-34b9fbb76d65 with role ADMIN (user token)
-2026/12/02 07:11:38 [CreateUser] ListRoleTemplates failed: failed to parse ListRoleTemplates response: json: cannot unmarshal object into Go value of type []struct { ID string "json:\"id\""; Code string "json:\"code\"" }
---- PASS: TestCreateUser2068_TechnicianMergedAndConflict (0.96s)
-=== RUN   TestCreateUserOrphanMark_2364
-
-2026/12/02 07:11:39 [32m/tmp/opencode/tuneloop/wt-2800/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[587.015ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "site_members", "sites", "tenants", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
-
-2026/12/02 07:11:39 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
-[0m[33m[0.594ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = 'bcd96f77-7319-433d-a6d7-af326946a8cf' ORDER BY "merchants"."id" LIMIT 1
-
-2026/12/02 07:11:39 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:259 [35;1mrecord not found
-[0m[33m[0.868ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'bcd96f77-7319-433d-a6d7-af326946a8cf' AND username = 'orphan_2364' AND deleted_at IS NULL) AND "users"."tenant_id" = 'bcd96f77-7319-433d-a6d7-af326946a8cf' ORDER BY "users"."id" LIMIT 1
-
-2026/12/02 07:11:39 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:273 [35;1mrecord not found
-[0m[33m[0.830ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'bcd96f77-7319-433d-a6d7-af326946a8cf' AND phone = '13800002364' AND deleted_at IS NULL) AND "users"."tenant_id" = 'bcd96f77-7319-433d-a6d7-af326946a8cf' ORDER BY "users"."id" LIMIT 1
---- PASS: TestCreateUserOrphanMark_2364 (0.74s)
-PASS
-ok  	tuneloop-backend/handlers	4.695s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796195499569 hold_ms=19135
+--- PASS: TestCreateUser2073_BioAllTypesAndDualWrite (0.81s)
+--- PASS: TestCreateTechnician2679_UserAndProfileThenUsernameConflictNoHalfState (0.68s)
+--- PASS: TestCreateUser2068_TechnicianMergedAndConflict (0.69s)
+--- PASS: TestCreateUserOrphanMark_2364 (0.67s)
 REGRESSION_EXIT=0
 REGRESSION_CASES=4
