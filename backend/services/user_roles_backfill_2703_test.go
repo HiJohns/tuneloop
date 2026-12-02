@@ -252,6 +252,24 @@ func TestUserRolesBackfill2747Shadow(t *testing.T) {
 		Role: "merchant_staff", Status: "active",
 	}).Error)
 
+	// W3/W4：同一用户同时有「直属」与「影子」两行（跨商户受邀是正常数据形态，
+	// idx_mm_unique 只是普通索引）。两种插入顺序各一例：无论扫描顺序如何，
+	// 直属身份都不得被影子行挤掉（Round 3 audit Bug 1）。
+	mkMemberRow := func(userID, role string) {
+		require.NoError(t, db.Create(&models.MerchantMember{
+			ID: uuid.New().String(), TenantID: tenantID, MerchantID: tenantID, UserID: userID,
+			Role: role, Status: "active",
+		}).Error)
+	}
+
+	w3 := mkUser("USER", nil) // 影子先插入，直属后插入
+	mkMemberRow(w3, "site_member")
+	mkMemberRow(w3, "merchant_staff")
+
+	w4 := mkUser("USER", nil) // 直属先插入，影子后插入
+	mkMemberRow(w4, "merchant_staff")
+	mkMemberRow(w4, "site_member")
+
 	plan, err := services.PlanUserRolesBackfill(db)
 	require.NoError(t, err)
 
@@ -280,7 +298,37 @@ func TestUserRolesBackfill2747Shadow(t *testing.T) {
 	require.True(t, directIncluded, "直属 merchant_staff 仍须并入镜像")
 	require.False(t, w2Row.SkipNoStaff, "直属行不得被判无员工身份")
 
+	// W3/W4：直属 + 影子双行用户 —— 直属码必须并入，影子码不得并入，
+	// 且结论与插入/扫描顺序无关（Round 3 audit Bug 1 的回归锁）。
+	hasCode := func(row services.BackfillPlanRow, code string) bool {
+		for _, c := range row.Desired {
+			if c == code {
+				return true
+			}
+		}
+		return false
+	}
+	multiDirectIncluded := true
+	multiShadowNotCounted := true
+	for name, id := range map[string]string{"W3 影子先插入": w3, "W4 直属先插入": w4} {
+		require.Contains(t, byID, id, name)
+		row := byID[id]
+		require.True(t, hasCode(row, "merchant_staff"), "%s：直属码必须并入镜像", name)
+		require.False(t, row.SkipNoStaff, "%s：双行用户不得被判无员工身份", name)
+		require.False(t, hasCode(row, "site_member"), "%s：影子码绝不能进 users.roles", name)
+		if !hasCode(row, "merchant_staff") || row.SkipNoStaff {
+			multiDirectIncluded = false
+		}
+		if hasCode(row, "site_member") {
+			multiShadowNotCounted = false
+		}
+	}
+	require.True(t, multiDirectIncluded, "双行用户（直属 + 影子）必须保留直属身份")
+	require.True(t, multiShadowNotCounted, "双行用户不得把影子码并入镜像")
+
 	fmt.Printf("BACKFILL_SHADOW_SKIPPED=%d\n", flag2703Ext(shadowSkipped))
 	fmt.Printf("BACKFILL_DIRECT_INCLUDED=%d\n", flag2703Ext(directIncluded))
 	fmt.Printf("SHADOW_DESIRED_EMPTY=%d\n", flag2703Ext(len(w1Row.Desired) == 0))
+	fmt.Printf("BACKFILL_MULTIROW_DIRECT_INCLUDED=%d\n", flag2703Ext(multiDirectIncluded))
+	fmt.Printf("BACKFILL_MULTIROW_SHADOW_NOT_COUNTED=%d\n", flag2703Ext(multiShadowNotCounted))
 }

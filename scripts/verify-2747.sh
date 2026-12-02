@@ -193,13 +193,16 @@ r4)
 
 r5)
   header "R5-backfill-shadow" \
-    "shadow-only(merchant_members.role=site_member, empty mirror) + direct merchant_staff"
+    "shadow-only(merchant_members.role=site_member, empty mirror) + direct merchant_staff + 双行用户（直属+影子，两种插入顺序）"
   echo "# entry: services.PlanUserRolesBackfill（运维回填工具，只读计划）"
   echo "# negative: 影子码绝不能进 users.roles（否则缺陷经镜像回流）"
+  echo "# negative: 双行用户（同一 user 有直属 + 影子两行）不得因行序丢掉直属身份"
   go_log r5 ./services 'TestUserRolesBackfill2747Shadow'; TEST_RC="$LAST_RC"
   expect BACKFILL_TEST_EXIT 0 "$TEST_RC"
   expect BACKFILL_SHADOW_SKIPPED 1 "$(token_of "$WORK/r5.log" BACKFILL_SHADOW_SKIPPED)"
   expect BACKFILL_DIRECT_INCLUDED 1 "$(token_of "$WORK/r5.log" BACKFILL_DIRECT_INCLUDED)"
+  expect BACKFILL_MULTIROW_DIRECT_INCLUDED 1 "$(token_of "$WORK/r5.log" BACKFILL_MULTIROW_DIRECT_INCLUDED)"
+  expect BACKFILL_MULTIROW_SHADOW_NOT_COUNTED 1 "$(token_of "$WORK/r5.log" BACKFILL_MULTIROW_SHADOW_NOT_COUNTED)"
   finish
   ;;
 
