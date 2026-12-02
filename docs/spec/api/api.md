@@ -2523,6 +2523,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **batch_type 枚举**: shipping / forwarding / accepting / returning / relaying / receiving / repaired
 
+**错误**: `40002`（请求体绑定失败，字段点名）/ `40003`（`批次类型不能为空` / `批次类型取值不正确`）
+
 **行为说明**:
 - `is_display=true` 时自动重置同乐器的其他展示批次
 - 视频唯一性：后上传的视频自动替换旧视频（删除旧视频 + 缩略图 + DB 记录）

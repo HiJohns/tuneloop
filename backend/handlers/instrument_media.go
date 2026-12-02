@@ -40,6 +40,17 @@ var validBatchTypes = map[string]bool{
 	"repair":     true,
 }
 
+// batchTypeMessage renders the 40003 message for a post-bind enum failure.
+// #2764: the branch used to echo the raw value in English ("invalid batch_type: x"),
+// which the clients downgrade to the generic fallback (#2639 / api.md §1.3).
+// It stays a Chinese business reason and never re-states the submitted value.
+func batchTypeMessage(value string) string {
+	if strings.TrimSpace(value) == "" {
+		return "批次类型不能为空"
+	}
+	return "批次类型取值不正确"
+}
+
 func buildStructuredKey(ctx context.Context, originalKey string, batchType string, seq int) string {
 	tenantID := middleware.GetTenantID(ctx)
 	orgID := middleware.GetOrgID(ctx)
@@ -79,7 +90,7 @@ func CreateInstrumentMedia(c *gin.Context) {
 	}
 
 	if !validBatchTypes[req.BatchType] {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "invalid batch_type: " + req.BatchType})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": batchTypeMessage(req.BatchType)})
 		return
 	}
 
