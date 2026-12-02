@@ -8,6 +8,8 @@
 #   R3 List 合并台账（source/reason + resolved 不出现 + 扫描行不丢）     → r3
 #   R4 Purge 台账行（成功置 resolved / 失败保持 open / 非管理员 403）    → r4
 #   R5 文档口径 + 面板静态接线 + ESLint                                  → r5
+#   R6 全量 gate（独立 Issue 无 Parent → 全量 build + go test ./...）     → r6
+#      （Round 1 audit B1：全量 gate 必须有执行者与可核验产物）
 #
 # 产物首行 provenance `# build=1.0.<fix短码> # commit=<sha> # dirty=<bool>`，末行 `# RESULT=PASS|FAIL`。
 # 重命令（go build / go test）一律经 heavy-run.sh 取 host 锁（AGENTS #2651）。
@@ -17,9 +19,9 @@ set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5) ;;
+  r1|r2|r3|r4|r5|r6) ;;
   *)
-    echo "usage: $0 <r1..r5>" >&2
+    echo "usage: $0 <r1..r6>" >&2
     exit 2
     ;;
 esac
@@ -200,6 +202,62 @@ case "$MODE" in
     grep -q '^R5_OK$' "$LOG" || RC=1
     require_tokens "$LOG" 'API_FIELDS=1' 'OPS_FLOW=1' 'UI_COLUMNS=2' 'UI_LEDGER_BRANCH=1' \
       'LINT_EXIT=0' 'LINT_ERRORS=0' || RC=1
+    ;;
+  r6)
+    # Round 1 audit B1：本单为独立 Issue（body 无 Parent），全量 gate 必须由本单
+    # 自己的证据承担（不得写成「由 pre-ready P5/批次承担」）。产物落
+    # docs/evidence/2773/full-gate.txt，首行 provenance + build exit + 全量计数。
+    NAME="full-gate.txt"
+    GATE_RUN="${GATE_RUN:-$HOME/.config/opencode/scripts/gate-run.sh}"
+    GATE_CMD="${GATE_CMD:-cd backend && go build ./... && go test ./... -count=1 -timeout 20m -p 2}"
+    GATE_ADAPTER="${GATE_ADAPTER:-generic}"
+    [ -x "$GATE_RUN" ] || { echo "FATAL: gate-run.sh not executable: $GATE_RUN" >&2; exit 2; }
+
+    # 1) 显式 build 退出码（combined 命令里 build 失败会短路 test）。
+    ( cd "$REPO/backend" && heavy go build ./... ) > "$WORK/r6.build.log" 2>&1
+    BUILD_RC=$?
+
+    # 2) 全量测试经 gate-run.sh（内部 heavy-lock + 结果缓存；pre-ready P5 可复用）。
+    START=$(date +%s)
+    bash "$GATE_RUN" --repo "$REPO" --commit "$HEAD_SHA" --command "$GATE_CMD" \
+      --adapter "$GATE_ADAPTER" --output "$WORK/r6.gate.json" --log "$WORK/r6.gate.log"
+    GATE_RC=$?
+    DUR=$(( $(date +%s) - START ))
+
+    FAILS="$(grep -cE '^(--- FAIL|FAIL[[:space:]])' "$WORK/r6.gate.log" 2>/dev/null || true)"
+    PANICS="$(grep -c '^panic:' "$WORK/r6.gate.log" 2>/dev/null || true)"
+    OKS="$(grep -cE '^ok[[:space:]]+tuneloop-backend/' "$WORK/r6.gate.log" 2>/dev/null || true)"
+    NO_TEST_FILES="$(grep -cE '^ok[[:space:]]+tuneloop-backend/.*\[no test files\]' "$WORK/r6.gate.log" 2>/dev/null || true)"
+    for tok in FAILS PANICS OKS NO_TEST_FILES; do
+      eval "v=\${$tok}"; [ -n "$v" ] || eval "$tok=0"
+    done
+    GATE_SOURCE="run"
+    [ -f "$WORK/r6.gate.json" ] && GATE_SOURCE="$(jq -r '.source // "run"' "$WORK/r6.gate.json" 2>/dev/null || echo run)"
+
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      printf 'TESTED_TREE=%s\n' "$HEAD_SHA"
+      printf 'FIX_REF=%s\n' "$FIX_SHA"
+      echo "# 独立 Issue 全量 gate：backend go build ./... + go test ./...（经 gate-run.sh heavy-lock）"
+      printf 'COMMAND=%s\n' "$GATE_CMD"
+      printf 'GATE_SOURCE=%s\n' "$GATE_SOURCE"
+      printf 'GO_BUILD_RC=%s\n' "$BUILD_RC"
+      printf 'FULL_SUITE_EXIT=%s\n' "$GATE_RC"
+      printf 'FAIL_COUNT=%s\n' "$FAILS"
+      printf 'PANIC_COUNT=%s\n' "$PANICS"
+      printf 'OK_PACKAGES=%s\n' "$OKS"
+      printf 'NO_TEST_FILES_PACKAGES=%s\n' "$NO_TEST_FILES"
+      printf 'DURATION_SEC=%s\n' "$DUR"
+      if [ "$BUILD_RC" = "0" ] && [ "$GATE_RC" = "0" ] && [ "$FAILS" = "0" ] \
+        && [ "$PANICS" = "0" ] && [ "$OKS" -gt 0 ]; then
+        echo "R6_OK"
+      else
+        echo "R6_FAIL"
+      fi
+    } > "$LOG" 2>&1
+    grep -q '^R6_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'GO_BUILD_RC=0' 'FULL_SUITE_EXIT=0' 'FAIL_COUNT=0' 'PANIC_COUNT=0' || RC=1
     ;;
 esac
 
