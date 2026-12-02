@@ -1,7 +1,7 @@
 {
   "issue": 2842,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2842/tmp/pre-ready-2842.BanZRn/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2842/tmp/pre-ready-2842.jN18ju/plan.md",
   "plan_sha256": "f5bbedd9fd33d667aed59bc77e852a771048d066dfd444040564c35b9856aa42",
   "config_sha": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
   "provenance": {
@@ -9,8 +9,8 @@
     "commit": "b8fed8322b88f05e0d706e226d5981a8022f61c4",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2842.md",
-  "timestamp": "20261202-180437",
+  "summary": "tmp/fix-summary-2842.md",
+  "timestamp": "20261202-190739",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -74,8 +74,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "no go.mod/package.json and no --full-gate-cmd: full gate not applicable"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (998d09bde); source head=cache baseline=cache"
     },
     {
       "id": "P6",
