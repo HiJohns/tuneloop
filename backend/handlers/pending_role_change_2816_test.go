@@ -111,6 +111,12 @@ func (m *iamRoleMock2816) setup(t *testing.T) {
 				writeJSON(w, map[string]string{"error": "role endpoint unavailable"})
 				return
 			}
+			// beaconiam 真实行为：pending 账号没有 active 关系 → 角色写入 404。
+			if m.statusOf(sub) == statusPending2816 {
+				w.WriteHeader(http.StatusNotFound)
+				writeJSON(w, map[string]string{"error": "user not found in organization"})
+				return
+			}
 			writeJSON(w, map[string]interface{}{"code": 20000})
 			return
 		}
