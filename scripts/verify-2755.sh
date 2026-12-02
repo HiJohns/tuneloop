@@ -167,7 +167,7 @@ row_r1() {
 
   # 失败明细（仅供审阅，不参与 token 判定）。
   {
-    echo '--- go test (filtered) ---'
+    echo '--- filtered test output ---'
     grep -E '^(=== RUN|--- (PASS|FAIL|SKIP)|PASS|FAIL|ok )|_test\.go:[0-9]+:' "$WORK/r1.raw" | head -80
   } >> "$out"
   write_artifact "R1-drift-cli-e2e.txt" "$out"
@@ -200,9 +200,9 @@ row_r2() {
   fi
 
   {
-    echo '--- go build (tail) ---'
+    echo '--- build tail ---'
     tail -5 "$WORK/r2-build.log"
-    echo '--- compile smoke (tail) ---'
+    echo '--- compile smoke tail ---'
     tail -5 "$WORK/r2-smoke.log"
   } >> "$out"
   write_artifact "R2-build.txt" "$out"
