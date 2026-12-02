@@ -1,12 +1,12 @@
 # build=1.0.e6fa58f60 # commit=e6fa58f60f6bf2f03b12570b50f25b74b96b0789 # dirty=false
 # FIXTURE=R8-docs SEED=api.md（扫码绑定第 4 条 + 10.18.0 人员列表/direct）+ user-cache-reconcile.md §3
-# tree=e6fa58f60f6bf2f03b12570b50f25b74b96b0789
+# tree=83ff74c797257e30c35901d68d4e959f429f033a
 # entry: 文档静态断言（口径同步，非运行时）
 DOCS_EXIT=0
 API_MERGE_PRIORITY_UPDATED=1
 API_SHADOW_DIRECT_SEMANTICS=1
 RECONCILE_DOC_FN_UNION=1
 RECONCILE_DOC_SHADOW_TERM=1
-# section-order: #2567(line 377) < 10.18.0(line 6838) -> order_ok=1
+# section-order: #2567(line 377) < 10.18.0(line 6875) -> order_ok=1
 # provenance-tree: dirty=false (artifact must be generated at the fix commit)
 # RESULT=PASS
