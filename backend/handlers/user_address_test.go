@@ -105,9 +105,10 @@ func TestUserAddress_LoggedIn_CRUD(t *testing.T) {
 	assert.Equal(t, float64(20000), resp["code"])
 	addrID := resp["data"].(map[string]interface{})["id"].(string)
 
-	// Update → 200
+	// Update → 200（#2765：请求体同新增，必填字段需齐全）
 	code, _ = addrCall(t, router, "PUT", "/api/user/addresses/"+addrID, map[string]interface{}{
-		"recipient_name": "李四", "phone": "13800000001", "detail": "某路2号",
+		"recipient_name": "李四", "phone": "13800000001", "province": "上海市", "city": "浦东新区",
+		"detail": "某路2号",
 	})
 	assert.Equal(t, http.StatusOK, code)
 
@@ -125,7 +126,8 @@ func TestUserAddress_ShadowUserAutoCreated(t *testing.T) {
 	router, db := setupUserAddressTest(t, iamSub) // 无本地 users 记录
 
 	code, resp := addrCall(t, router, "POST", "/api/user/addresses", map[string]interface{}{
-		"recipient_name": "王五", "phone": "13900000000", "detail": "shadow 路1号",
+		"recipient_name": "王五", "phone": "13900000000", "province": "北京市", "city": "东城区",
+		"detail": "shadow 路1号",
 	})
 	require.Equal(t, http.StatusCreated, code, "%v", resp)
 	assert.Equal(t, float64(20000), resp["code"])

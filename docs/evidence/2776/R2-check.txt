@@ -1,0 +1,35 @@
+# build=1.0.e931f716a # commit=e931f716a1a506bb53b1f82c6a2262372e3e7b3c # dirty=false
+# tree=e931f716a1a506bb53b1f82c6a2262372e3e7b3c generated_at=2026-12-02T02:44:37Z
+--- good (doc-good.md) exit=0
+OK: GET /api/users
+OK: GET /api/users/me
+OK: PUT /api/instruments/:id/media/:id
+OK: DELETE /api/instruments/media/key/:id
+OK: POST /api/orders
+OK=5 UNKNOWN=0 TOTAL=5
+--- method-mismatch (doc-method-mismatch.md) exit=1
+UNKNOWN_ENDPOINT: POST /api/users (line 3)
+OK=0 UNKNOWN=1 TOTAL=1
+--- unknown (doc-unknown.md) exit=1
+UNKNOWN_ENDPOINT: GET /api/does-not-exist (line 3)
+OK=0 UNKNOWN=1 TOTAL=1
+--- query (doc-query.md) exit=0
+OK: GET /api/users
+OK=1 UNKNOWN=0 TOTAL=1
+--- brace (doc-brace-param.md) exit=0
+OK: PUT /api/instruments/:id/media/:id
+OK=1 UNKNOWN=0 TOTAL=1
+--- me-only exit=0
+--- prefix-trap exit=1
+UNKNOWN_ENDPOINT: GET /api/users/me/inbox (line 1)
+OK=0 UNKNOWN=1 TOTAL=1
+GOOD_EXIT=0
+METHOD_MISMATCH_EXIT=1
+UNKNOWN_EXIT=1
+QUERY_STRIPPED=1
+BRACE_PARAM_NORMALIZED=1
+USERS_ME_EXACT=1
+--- unit tests exit=0
+TESTS_PASSED=1
+RESULT: PASS
+TESTS_EXIT=0

@@ -1,0 +1,15 @@
+# build=1.0.9f3aff10e # commit=9f3aff10e8204b57ce06d816891bdc8b0535f56c # dirty=false
+# tree=9f3aff10e8204b57ce06d816891bdc8b0535f56c generated_at=2026-12-02T02:06:25Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 at_ms=1796177144547 wait_ms=229
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 wait_ms=229
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796177172972 hold_ms=28425
+BUILD_EXIT=0
+GOFMT_DIFF=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 at_ms=1796177173359 wait_ms=231
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 wait_ms=231
+ok  	tuneloop-backend/handlers	1.228s [no tests to run]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796177185236 hold_ms=11877
+COMPILE_SMOKE_EXIT=0
+SCOPE_FN_DEFS=1
+SCOPE_CALLSITES=3
+LEGACY_RAW_PATH_CALLS=0

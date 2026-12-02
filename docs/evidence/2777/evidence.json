@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2777,
+  "build": "1.0.c48f6567f",
+  "commit": "c48f6567fabf50c0c49da34f7b20e238973de702",
+  "dirty": false,
+  "plan_sha256": "c10329ad3accfcc78b278cea830a743244dccbf65f000f411a21657cca36665c",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2777 (branch issue-2777, base origin/develop e21824ea6); read-only inputs: backend/main.go (482 routes), docs/spec/api/api.md, backend/handlers/{gift_policies,discount,warning,webhook_config}.go + models/{membership,discount}.go + services/{email,webhook}.go; bash+awk+jq, no Go build/test, no DB",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2777.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2777/R1-endpoint-check.txt"
+      ],
+      "assert": "exit 0 且含 UNKNOWN=0、TOTAL=482、OK_COUNT=13；逐条 13 个 OK: <METHOD> <path>",
+      "actual": "PASS：13 条目标端点全部 OK（OK_COUNT=13、UNKNOWN=0），注册表 TOTAL=482 未变；负例把 POST /api/admin/discount-policies 改成 /api/merchant/discount-policies 后被判 UNKNOWN 且 exit 1。tokens=OK_COUNT=13 UNKNOWN=0 TOTAL=482 NEGATIVE_EXIT=1 NEGATIVE_UNKNOWN=1",
+      "expected": "PASS（4 项 token + 13 条明细）",
+      "negative": "任一新增路径写错（/merchant/discount-policies 形态）→ UNKNOWN>0 → FAIL",
+      "negative_result": "实测红：夹具中一条路径改成 /api/merchant/discount-policies 后 UNKNOWN_ENDPOINT 命中 1 条、exit 1（NEGATIVE_UNKNOWN=1、NEGATIVE_EXIT=1），说明 13 条全 OK 不是抽取失效造成的假绿。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2777.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2777/R2-field-accuracy.txt"
+      ],
+      "assert": "exit 0 且含 FIELD_UNKNOWN=0、MISSING_KEY_FIELD=0、ENDPOINT_SEGMENTS=13",
+      "actual": "PASS：13 段共 41 个文档字段全部可在 handler/model 的 json 标签或 gin.H 键中追溯（FIELD_UNKNOWN=0、ENDPOINT_SEGMENTS=13、MISSING_KEY_FIELD=0）；负例实测：注入自造字段 discount_rate → NEG_FIELD_UNKNOWN=1，删除折扣码表 code 行 → NEG_MISSING_KEY=1",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "自造字段或漏写关键字段 → FAIL",
+      "negative_result": "实测红：同一字段提取器对注入 discount_rate 的副本报 NEG_FIELD_UNKNOWN=1；删掉折扣码请求体的 code 行后关键字段核对报 NEG_MISSING_KEY=1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2777.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2777/R3-gate.txt"
+      ],
+      "assert": "exit 0 且含 GATE_EQ_EXIT=0、GATE_UP_EXIT=0、GATE_DOWN_EXIT=1、GATE_MISSING_EXIT=2、GATE_INVALID_EXIT=2、DEFAULT_BEHAVIOR_UNCHANGED=1、TESTS_EXIT=0",
+      "actual": "PASS：5 种基线输入全部按期望判定（GATE_EQ_EXIT=0、GATE_UP_EXIT=0、GATE_DOWN_EXIT=1 且打印 BASELINE_DROP、GATE_MISSING_EXIT=2、GATE_INVALID_EXIT=2，另 GATE_NOFIELD_EXIT=2）；无参默认行为仍 exit 1（171 未覆盖，DEFAULT_BEHAVIOR_UNCHANGED=1）；--update-baseline 原子写且字节幂等（UPDATE_IDEMPOTENT=1）；测试套件 TESTS_EXIT=0",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "下降/缺失/非法未判红、默认行为被改 → FAIL",
+      "negative_result": "实测红：cases-down（covered 2）对 covered=4 的基线 → exit 1 + BASELINE_DROP；缺失基线与非法 JSON 均 exit 2 + E_BASELINE_INVALID，不会被当成 0 放行。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2777.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2777/R4-baseline.txt"
+      ],
+      "assert": "exit 0 且含 APIDOC_COVERED_DELTA=13（或更大）、APIDOC_STALE_DELTA<=0、APIDOC_TOTAL=482、CASES_TOTAL=482、CASES_SUM_OK=1、GATE_PASS=1",
+      "actual": "PASS：apidoc covered 278→291（APIDOC_COVERED_DELTA=13）、stale 94→80（APIDOC_STALE_DELTA=-14）、APIDOC_TOTAL=482；cases covered 152 + exempt 159 + uncovered 171 = 482（CASES_TOTAL=482、CASES_SUM_OK=1）；两个基线文件写入后 cases 门 exit 0（GATE_PASS=1），apidoc 门 covered/stale 不变差（APIDOC_GATE_PASS=1）",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "基线未更新、stale 增长、cases 基线缺失 → FAIL",
+      "negative_result": "若基线未随补全更新，APIDOC_COVERED_DELTA 会是 0（<13）→ RC=1；若 stale 增加则 APIDOC_STALE_DELTA_LE_0=0 → RC=1；基线缺失时 GATE_PASS=0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2777.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2777/R5-docs-structure.txt"
+      ],
+      "assert": "exit 0 且含 SEC_12_10=1、SEC_12_11=1、SEC_12_12=1、OFFLINE_MARKER=1、STALE_PATHS_REMOVED=1",
+      "actual": "PASS：§12.10/§12.11/§12.12 各出现 1 次；§12.6 保留「已下线」并指向 §12.10（OFFLINE_MARKER=1）；全文 0 条 rebate-config/promo-plans 端点引用（STALE_PATHS_REMOVED=1、STALE_PATH_REFS=0）；§12.7 含 4 条现役 discount 族引用 + 顾客侧 apply。负例实测：重新注入 GET /api/admin/promo-plans → NEG_STALE_REF_REINTRODUCED=1；删除 §12.11 标题 → NEG_SECTION_MISSING=1",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "章节缺失/重复、旧路径仍以「接口」形态出现 → FAIL",
+      "negative_result": "实测红：把 GET /api/admin/promo-plans 写回文档 → STALE_PATH_REFS=1 判红；删掉 §12.11 标题 → SEC_12_11=0 判红。",
+      "pass": true
+    }
+  ]
+}

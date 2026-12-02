@@ -1,0 +1,20 @@
+# build=1.0.e931f716a # commit=e931f716a1a506bb53b1f82c6a2262372e3e7b3c # dirty=false
+# tree=e931f716a1a506bb53b1f82c6a2262372e3e7b3c generated_at=2026-12-02T02:44:46Z
+DEVIATION_ROWS=14
+UNKNOWN_ENDPOINT: POST /api/merchant/discount-policies (line 2)
+UNKNOWN_ENDPOINT: POST /api/merchant/discount-codes (line 3)
+UNKNOWN_ENDPOINT: PUT /api/merchant/gift-policies (line 4)
+UNKNOWN_ENDPOINT: PUT /api/merchant/instruments/:id/promo-overrides (line 5)
+UNKNOWN_ENDPOINT: PUT /api/merchant/membership-levels/:id/benefits (line 6)
+UNKNOWN_ENDPOINT: POST /api/merchant/membership-levels (line 7)
+UNKNOWN_ENDPOINT: PUT /api/merchant/membership-levels/:id (line 8)
+UNKNOWN_ENDPOINT: POST /api/merchant/users/:id/points (line 9)
+UNKNOWN_ENDPOINT: PUT /api/admin/warning-settings (line 10)
+UNKNOWN_ENDPOINT: PUT /api/merchant/webhook (line 11)
+UNKNOWN_ENDPOINT: POST /api/addresses (line 12)
+UNKNOWN_ENDPOINT: POST /api/guarantors (line 13)
+UNKNOWN_ENDPOINT: POST /api/leases (line 14)
+UNKNOWN_ENDPOINT: POST /api/deposits (line 15)
+OK=0 UNKNOWN=14 TOTAL=14
+DEVIATION_UNKNOWN=14
+DEVIATION_EXIT=1

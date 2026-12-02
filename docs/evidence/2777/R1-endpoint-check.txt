@@ -1,0 +1,24 @@
+# build=1.0.c48f6567f # commit=c48f6567fabf50c0c49da34f7b20e238973de702 # dirty=false
+# tree=aeaaf7a5c61930c34a3443841572f799a396cd29 generated_at=2026-12-02T03:44:16Z
+TARGETS_CHECK_EXIT=0
+OK: GET /api/admin/gift-policies
+OK: PUT /api/admin/gift-policies
+OK: GET /api/admin/discount-policies
+OK: POST /api/admin/discount-policies
+OK: GET /api/admin/discount-codes
+OK: POST /api/admin/discount-codes
+OK: POST /api/discount-codes/apply
+OK: GET /api/warning-settings
+OK: PUT /api/warning-settings
+OK: POST /api/warning-settings/test-webhook
+OK: GET /api/merchant/notification-webhook
+OK: PUT /api/merchant/notification-webhook
+OK: POST /api/merchant/notification-webhook/test
+OK=13 UNKNOWN=0 TOTAL=13
+OK_COUNT=13
+UNKNOWN=0
+EXTRACT_EXIT=0
+TOTAL=482
+NEGATIVE_EXIT=1
+NEGATIVE_UNKNOWN=1
+UNKNOWN_ENDPOINT: POST /api/merchant/discount-policies (line 4)

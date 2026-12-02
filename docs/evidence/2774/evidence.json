@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "issue": 2774,
+  "build": "1.0.196c654",
+  "commit": "196c65440aef74b5bd2876601fcedaec2ed461f4",
+  "dirty": false,
+  "plan_sha256": "15793d71b079a8610160b56f28981167886883efa8075fd13fd7d1ec9c42ee31",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "environment": "isolated worktree /home/coder/tuneloop-wt/tuneloop/wt-2774 (branch issue-2774, base origin/develop 0c5d49a00). Node v22.23.5 (nvm) + vitest/jsdom + @testing-library/react for H5 interaction, node --test for the shared module; frontend-mobile/node_modules symlinked from the primary worktree (gitignored). Heavy steps (smoke/builds) go through the workflow heavy-run wrapper (host lock).",
+  "gate": {
+    "plan_sha256": "15793d71b079a8610160b56f28981167886883efa8075fd13fd7d1ec9c42ee31"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2774.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2774/R1-address-flow.txt"
+      ],
+      "assert": "exit 0 且含 VALID_MISSING_RECIPIENT=recipient_name、VALID_MISSING_PHONE=phone、VALID_MISSING_PROVINCE=province、VALID_MISSING_CITY=city、VALID_MISSING_DETAIL=detail、VALID_TRIM_WHITESPACE=1、VALID_DISTRICT_OPTIONAL=1、VALID_COMPLETE=1、SAVE_OK=1、SAVE_40002_BLOCK=1、SAVE_409_CONTINUE=1、SAVE_NETWORK_CONTINUE=1、SAVE_FALLBACK_MESSAGE=1、NODE_TEST_EXIT=0、R1_OK=1",
+      "actual": "PASS：node --test src/utils/addressFlow.test.mjs 8/8 通过；必填缺失逐字段命中（recipient_name/phone/province/city/detail）、空白串按缺失（VALID_TRIM_WHITESPACE=1）、直辖市 district 空仍合规（VALID_DISTRICT_OPTIONAL=1）、完整地址无提示（VALID_COMPLETE=1）；保存分流：成功 SAVE_OK=1、40002 阻断 SAVE_40002_BLOCK=1、40900 继续 SAVE_409_CONTINUE=1、网络错误继续且中文兜底 SAVE_NETWORK_CONTINUE=1 / SAVE_FALLBACK_MESSAGE=1；NODE_TEST_EXIT=0",
+      "expected": "PASS（15 项 token 全为期望值）",
+      "negative": "district 变必填、40002 不阻断、409 阻断、空白串绕过、缺 err.message 时不兜底 → FAIL",
+      "negative_result": "未触发：district 为空仍判合规；40002 与 40900 的分流互斥成立（前者 blocked=true、后者 blocked=false）；空白串 province 被判缺失；无 message 的错误走中文兜底。若把 district 纳入必填会使 VALID_DISTRICT_OPTIONAL=0，若一律阻断会使 SAVE_409_CONTINUE=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2774.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2774/R2-h5-interaction.txt"
+      ],
+      "assert": "exit 0 且含 H5_PREVALIDATE_MSG=请填写省份、H5_PREVALIDATE_NO_ORDER=1、H5_40002_ALERT_CJK=1、H5_40002_NO_ORDER=1、H5_409_ALERT_CJK=1、H5_409_CONTINUE_ORDER=1、H5_SAVE_UNCHECKED_NO_POST=1、H5_SUBMIT_RECOVERED=1、H5_CASES=4、SMOKE_TARGET_EXIT=0、R2_OK=1",
+      "actual": "PASS：jsdom 真实渲染 /checkout?id=inst-1（地址列表为空 → 新地址表单）；4 场景：缺省份被本地拦截且 0 次 POST /user/orders（H5_PREVALIDATE_MSG=请填写省份、H5_PREVALIDATE_NO_ORDER=1）；保存返回 40002 → 中文提示、0 次下单、按钮文案回到「提交订单」（H5_40002_ALERT_CJK=1、H5_40002_NO_ORDER=1、H5_SUBMIT_RECOVERED=1）；保存返回 409/40900 → 中文提示且继续下单（H5_409_ALERT_CJK=1、H5_409_CONTINUE_ORDER=1）；取消勾选保存地址 → 0 次 POST /user/addresses 且 1 次下单（H5_SAVE_UNCHECKED_NO_POST=1）；H5_CASES=4、SMOKE_TARGET_EXIT=0",
+      "expected": "PASS（11 项 token 全为期望值）",
+      "negative": "空省份仍下单、40002 后仍下单、409 阻断下单、取消勾选仍 POST 地址、按钮卡在处理中 → FAIL",
+      "negative_result": "未触发：场景 1 无下单请求且提示「请填写省份」；场景 2（40002）无下单请求且按钮恢复到「提交订单」；场景 3（40900）有 1 次下单；场景 4 无地址保存请求。若修前形态（静默吞错）则 alerts 为空、H5_40002_ALERT_CJK=0 且仍会下单",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2774.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2774/R3-wiring.txt"
+      ],
+      "assert": "exit 0 且含 H5_WIRING_IMPORT=1、WEAPP_WIRING_IMPORT=1、WEAPP_SITES=2、NO_SWALLOWED_SAVE=0、ADDR_MANAGER_VALIDATES=1、ADDR_MANAGER_DUP_RULES=0、R3_OK=1",
+      "actual": "PASS：静态接线断言——H5 与 weapp 两个 Checkout 副本均 import addressFlow（各 1），weapp 副本 saveCheckoutAddress 调用点 2 处（WEAPP_SITES=2）；三个文件里 console.error('save address failed' 命中 0（NO_SWALLOWED_SAVE=0）；AddressManager 使用共享 addressValidationMessage（ADDR_MANAGER_VALIDATES=1）且不再自写 !form.recipient_name / !form.phone 规则（ADDR_MANAGER_DUP_RULES=0）",
+      "expected": "PASS（7 项 token 全为期望值；NO_SWALLOWED_SAVE=0 表示命中数 0）",
+      "negative": "任一副本仍 console.error('save address failed'、weapp 漏改、AddressManager 自写必填 → FAIL",
+      "negative_result": "未触发：三文件内 console.error('save address failed' 命中数为 0；weapp 副本两处均改用共享模块（WEAPP_SITES=2）；AddressManager 无第二套必填字面量。若回退任一副本或恢复静默 catch，NO_SWALLOWED_SAVE>0 或 WEAPP_SITES<2 → R3_OK=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2774.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2774/R4-smoke-full.txt"
+      ],
+      "assert": "exit 0 且含 SMOKE_FULL_EXIT=0、SMOKE_FAIL=0、R4_OK=1；输出含 H5 /checkout 与 weapp pages-weapp/checkout 通过行",
+      "actual": "PASS：npm run smoke 全量 page-smoke 通过（SMOKE_FULL_EXIT=0、SMOKE_FAIL=0），输出含「H5 /checkout renders without fatal errors」与「weapp checkout renders without fatal errors」两条通过行（SMOKE_H5_CHECKOUT=1、SMOKE_WEAPP_CHECKOUT=1），本单新增用例同批通过",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "任一页面渲染异常或新用例失败 → FAIL",
+      "negative_result": "未触发：全量 smoke 0 失败，H5 与 weapp 两条 checkout 渲染行均出现。若新用例或任一页面渲染抛错，SMOKE_FULL_EXIT≠0 或 SMOKE_FAIL>0 → R4_OK=0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2774.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2774/R5-build.txt"
+      ],
+      "assert": "exit 0 且含 ESLINT_EXIT=0、H5_BUILD_EXIT=0、WEAPP_BUILD_EXIT=0、R5_OK=1",
+      "actual": "PASS：npx eslint（6 个改动文件）0 error（26 warning 全为既有 i18n/hooks 提示，非本单引入）= ESLINT_EXIT=0；npm run build:h5 exit 0（H5_BUILD_EXIT=0）；npm run build:weapp exit 0（WEAPP_BUILD_EXIT=0）",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "ESLint error、任一构建非 0 → FAIL",
+      "negative_result": "未触发：ESLint 0 error、双端构建 exit 0。若共享模块导入路径写错或 weapp 副本引用未定义符号，构建会非 0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2774.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2774/R6-docs.txt"
+      ],
+      "assert": "exit 0 且含 UI_CHECKOUT_ADDR_SAVE=1、UI_ADDR_MANAGER_VALIDATION=1、UI_DUAL_COPY_NOTE=1、DOCS_EXIT=0、R6_OK=1",
+      "actual": "PASS：§2.22 新增「收货地址提交与保存（#2774）」含必填集合 recipient_name/district 口径、40002 与 40900 分流；§2.23.1 补「保存前必填校验」与「区可选」；两副本同口径 + 唯一实现 addressFlow.mjs 均已写明（UI_CHECKOUT_ADDR_SAVE=1、UI_ADDR_MANAGER_VALIDATION=1、UI_DUAL_COPY_NOTE=1）",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "文档缺必填/分流口径、只写单副本 → FAIL",
+      "negative_result": "未触发：三段口径均写入 ui.md 对应小节（§2.22 与 §2.23.1）。若只写单副本或缺 40002/40900 分流，对应 token 为 0",
+      "pass": true
+    }
+  ]
+}

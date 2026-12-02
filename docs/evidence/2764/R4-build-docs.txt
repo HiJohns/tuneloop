@@ -1,0 +1,47 @@
+# build=1.0.0b500e5 # commit=0b500e507ec752f5da587bf91a56b68c50ecfc72 # dirty=false
+--- go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796176858222 wait_ms=1700
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=1700
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796176892709 hold_ms=34487
+
+--- gofmt -l (handlers/instrument_media.go handlers/instrument_media_2764_test.go)
+
+--- go test ./handlers -run '^$' (compile smoke)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796176893446 wait_ms=-226
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=-226
+ok  	tuneloop-backend/handlers	0.444s [no tests to run]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796176903521 hold_ms=10075
+
+--- api.md §5.10.2 error-code contract
+#### 5.10.2 绑定媒体到乐器
+
+**接口**: `POST /api/instruments/:id/media`
+
+**请求 Body**:
+```json
+{
+  "batch_type": "shipping",
+  "is_display": true,
+  "files": [
+    { "file_key": "1234567890_a1b2c3d4.jpg", "file_type": "image", "sort_order": 1 },
+    { "file_key": "0987654321_e5f6g7h8.mp4", "file_type": "video", "sort_order": 0 }
+  ]
+}
+```
+
+**batch_type 枚举**: shipping / forwarding / accepting / returning / relaying / receiving / repaired
+
+**错误**: `40002`（请求体绑定失败，字段点名）/ `40003`（`批次类型不能为空` / `批次类型取值不正确`）
+
+**行为说明**:
+- `is_display=true` 时自动重置同乐器的其他展示批次
+- 视频唯一性：后上传的视频自动替换旧视频（删除旧视频 + 缩略图 + DB 记录）
+- 视频上传后自动提取缩略图（需容器部署 FFmpeg）
+
+**成功响应**: `{ "code": 20000, "data": { "batch_id": "uuid" } }`
+BUILD_EXIT=0
+GOFMT_DIFF=0
+COMPILE_SMOKE_EXIT=0
+API_DOC_ERROR_CODE=1
+API_DOC_EMPTY_MSG=1
+API_DOC_INVALID_MSG=1

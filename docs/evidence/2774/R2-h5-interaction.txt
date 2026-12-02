@@ -1,0 +1,74 @@
+# build=1.0.196c654 # commit=196c65440aef74b5bd2876601fcedaec2ed461f4 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796180830952 wait_ms=17596
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=17596
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/tuneloop-wt/tuneloop/wt-2774/frontend-mobile
+
+stderr | scripts/page-smoke/checkout-address-save-2774.test.jsx > #2774 H5 下单页地址必填与保存失败分流 > 场景 1：未填省份 → 本地拦截，不发下单请求
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stdout | scripts/page-smoke/checkout-address-save-2774.test.jsx > #2774 H5 下单页地址必填与保存失败分流 > 场景 2：保存返回 40002 → 中文提示、不下单、按钮恢复
+[API Debug] Making request to: /user/addresses
+[API Debug] Token found: true
+
+stdout | scripts/page-smoke/checkout-address-save-2774.test.jsx > #2774 H5 下单页地址必填与保存失败分流 > 场景 2：保存返回 40002 → 中文提示、不下单、按钮恢复
+[API Debug] Making request to: /user/addresses
+[API Debug] Token found: true
+
+stdout | scripts/page-smoke/checkout-address-save-2774.test.jsx > #2774 H5 下单页地址必填与保存失败分流 > 场景 3：保存返回 409/40900（重复地址）→ 中文提示后继续下单
+[API Debug] Making request to: /user/addresses
+[API Debug] Token found: true
+
+stderr | scripts/page-smoke/checkout-address-save-2774.test.jsx > #2774 H5 下单页地址必填与保存失败分流 > 场景 3：保存返回 409/40900（重复地址）→ 中文提示后继续下单
+No routes matched location "/credit-assessment?order_id=order-1" 
+
+stdout | scripts/page-smoke/checkout-address-save-2774.test.jsx > #2774 H5 下单页地址必填与保存失败分流 > 场景 3：保存返回 409/40900（重复地址）→ 中文提示后继续下单
+[API Debug] Making request to: /user/addresses
+[API Debug] Token found: true
+[API Debug] Making request to: /user/orders
+[API Debug] Token found: true
+
+stdout | scripts/page-smoke/checkout-address-save-2774.test.jsx > #2774 H5 下单页地址必填与保存失败分流 > 场景 4：取消勾选保存地址 → 不保存、直接下单
+[API Debug] Making request to: /user/addresses
+[API Debug] Token found: true
+
+H5_PREVALIDATE_MSG=请填写省份
+H5_PREVALIDATE_NO_ORDER=1
+H5_40002_ALERT_CJK=1
+H5_40002_NO_ORDER=1
+H5_409_ALERT_CJK=1
+H5_409_CONTINUE_ORDER=1
+H5_SAVE_UNCHECKED_NO_POST=1
+H5_SUBMIT_RECOVERED=1
+H5_CASES=4
+stderr | scripts/page-smoke/checkout-address-save-2774.test.jsx > #2774 H5 下单页地址必填与保存失败分流 > 场景 4：取消勾选保存地址 → 不保存、直接下单
+No routes matched location "/credit-assessment?order_id=order-1" 
+
+stdout | scripts/page-smoke/checkout-address-save-2774.test.jsx > #2774 H5 下单页地址必填与保存失败分流 > 场景 4：取消勾选保存地址 → 不保存、直接下单
+[API Debug] Making request to: /user/orders
+[API Debug] Token found: true
+
+ ✓ scripts/page-smoke/checkout-address-save-2774.test.jsx (4 tests) 2106ms
+   ✓ #2774 H5 下单页地址必填与保存失败分流 > 场景 1：未填省份 → 本地拦截，不发下单请求 1303ms
+   ✓ #2774 H5 下单页地址必填与保存失败分流 > 场景 4：取消勾选保存地址 → 不保存、直接下单 385ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  03:07:13
+   Duration  5.90s (transform 723ms, setup 99ms, collect 710ms, tests 2.11s, environment 2.05s, prepare 429ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796180839427 hold_ms=8475
+H5_PREVALIDATE_MSG=请填写省份
+H5_PREVALIDATE_NO_ORDER=1
+H5_40002_ALERT_CJK=1
+H5_40002_NO_ORDER=1
+H5_409_ALERT_CJK=1
+H5_409_CONTINUE_ORDER=1
+H5_SAVE_UNCHECKED_NO_POST=1
+H5_SUBMIT_RECOVERED=1
+H5_CASES=4
+SMOKE_TARGET_EXIT=0
+R2_OK=1
+# RESULT=PASS

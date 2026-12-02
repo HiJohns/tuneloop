@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2763,
+  "build": "1.0.9f3aff10e",
+  "commit": "9f3aff10e8204b57ce06d816891bdc8b0535f56c",
+  "dirty": false,
+  "plan_sha256": "e70e3832933c59a5d9aedcf8e182183c1d8ef96a7f5d2e5525b1259149318930",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2763 (branch issue-2763, base origin/develop c9cc0ca38); Postgres test DB 127.0.0.1:15433 (TUNELOOP_TEST_DB=tuneloop_test_2763, template clone via handlers TestMain); gin in-process routes for GET/POST /api/{admin,merchant,site}/points-policies and PUT /api/merchant/points-policies/:id; Go 1.22.5; host heavy-lock via heavy-run.sh",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2763.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2763/R1-path-parser.txt"
+      ],
+      "assert": "exit 0 且含 GO_TEST_EXIT=0、SCOPE_PATH_CASES=12、SCOPE_PATH_FAILED=0、API_PREFIX_STRIPPED=1、FALSE_PREFIX_REJECTED=1、LEGACY_FORM_STILL_OK=1",
+      "actual": "PASS：12 条路径矩阵全部命中期望 scope；/api/{admin,merchant,site} 剥离 api 段后正确解析，/api/adminx/… 与 /apix/admin/… 均被拒（不误匹配），无 /api 的旧形态仍解析；tokens=--- PASS: TestScopeTypeFromPath2763 (0.00s) GO_TEST_EXIT=0",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "修前 /api/admin/... 解析为空（API_PREFIX_STRIPPED=0）；TrimPrefix 式实现误剥 /apix/admin/...（FALSE_PREFIX_REJECTED=0）；只支持一种形态（LEGACY_FORM_STILL_OK=0）→ FAIL",
+      "negative_result": "修复前实测红（HEAD^ 的 points_policy.go + 本单新用例，tmp/red-2763.log）：SCOPE_PATH_FAILED=3、API_PREFIX_STRIPPED=0（三条 /api/... 全部解析为空），FALSE_PREFIX_REJECTED=1 / LEGACY_FORM_STILL_OK=1 只是既有行为；若改用 strings.TrimPrefix(path,\"/api\") → /apix/admin/... 被误剥（FALSE_PREFIX_REJECTED=0）；若只保留 /api 形态 → LEGACY_FORM_STILL_OK=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2763.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2763/R2-scope-routes.txt"
+      ],
+      "assert": "exit 0 且含 GO_TEST_EXIT=0、ADMIN_LIST_STATUS=200、ADMIN_LIST_CODE=20000、ADMIN_CREATE_STATUS=200、ADMIN_CREATE_SCOPE=system、BIND_AFTER_SCOPE_CODE=40002、BIND_AFTER_SCOPE_MSG=参数不合法：有效天数类型不正确、MERCHANT_LIST_ONLY_OWN=1、MERCHANT_CROSS_PUT_STATUS=404、SITE_LIST_STATUS=200",
+      "actual": "PASS：生产形态（Group(\"/api\")）下 admin List 200/20000、Create 200 且 scope_type=system、valid_days:\"abc\" 命中 参数不合法：有效天数类型不正确（不再被请求地址不正确抢占）、商户 List 只见本商户 org、跨商户 PUT 404、site List 200；tokens=--- PASS: TestPointsPolicyScopeRoutes2763 (1.35s) GO_TEST_EXIT=0",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "修前 List 全 400（ADMIN_LIST_STATUS=400）；绑定错误被 scope 抢占（BIND_AFTER_SCOPE_MSG=请求地址不正确）；跨商户 PUT 200（未拦）或 403（锚解析失败假绿，MERCHANT_CROSS_PUT_STATUS≠404）→ FAIL",
+      "negative_result": "修复前实测红：GET /api/admin/points-policies 返回 400（expected 200 / actual 400，即 ADMIN_LIST_STATUS=400、code=40002 请求地址不正确），后续 List/Create 全部不可达；跨商户 PUT 因 merchant 锚分支被跳过而放行（或锚解析失败 403）→ MERCHANT_CROSS_PUT_STATUS≠404",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2763.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2763/R3-regression.txt"
+      ],
+      "assert": "exit 0 且含 GO_TEST_EXIT=0、REGRESSION_PASSED=2、REGRESSION_FAILED=0，并含 --- PASS: TestPointsPolicies_SharedTenantIsolation_2251 与 --- PASS: TestErrorMessages2639 两行",
+      "actual": "PASS：2251 商户隔离与 2639 文案两套件顶层 --- PASS 恰 2 条、--- FAIL 0 条；请求地址不正确 / 编号不正确 断言逐字不变；tokens=--- PASS: TestErrorMessages2639 (0.97s) --- PASS: TestPointsPolicies_SharedTenantIsolation_2251 (0.75s) GO_TEST_EXIT=0 REGRESSION_PASSED=2 REGRESSION_FAILED=0",
+      "expected": "PASS（3 项 token 全为期望值 + 2 条 PASS 行）",
+      "negative": "旧形态被破坏或 2639 未知 scope 断言漂移（REGRESSION_FAILED>0）→ FAIL",
+      "negative_result": "若只支持 /api 形态，2251 用例（无前缀旧形态）变红；若改动 2639 的 /t/… 未知 scope 语义 → REGRESSION_FAILED>0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2763.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2763/R4-build-scan.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0、SCOPE_FN_DEFS=1、SCOPE_CALLSITES=3、LEGACY_RAW_PATH_CALLS=0",
+      "actual": "PASS：go build ./... 通过；2 个 Go 文件 gofmt 无差异；handlers 包编译冒烟通过；静态扫描 scope 解析 1 处定义 / 3 处调用 / 0 处裸 URL.Path 调用；tokens=BUILD_EXIT=0 GOFMT_DIFF=0 COMPILE_SMOKE_EXIT=0 SCOPE_FN_DEFS=1 SCOPE_CALLSITES=3 LEGACY_RAW_PATH_CALLS=0",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "编译失败、gofmt 有差异、仍有裸 URL.Path 调用点（LEGACY_RAW_PATH_CALLS>0）、或重复实现解析函数（SCOPE_FN_DEFS>1）→ FAIL",
+      "negative_result": "编译失败 → BUILD_EXIT≠0；任一文件未 gofmt → GOFMT_DIFF>0；仍有裸 scopeTypeFromPath(c.Request.URL.Path) 调用 → LEGACY_RAW_PATH_CALLS>0；出现第二份解析实现 → SCOPE_FN_DEFS>1",
+      "pass": true
+    }
+  ]
+}

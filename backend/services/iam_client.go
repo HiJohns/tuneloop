@@ -1592,7 +1592,24 @@ func (c *IAMClient) CheckMembership(userID, orgID string) (bool, error) {
 	return false, nil
 }
 
+// BindUserToOrganizationWithToken binds a user to an organization with the
+// caller's own token. It keeps the historical signature for its callers; the
+// queued/pending information is exposed by the *Detailed variant (#2788 D2).
 func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, operatorID string) error {
+	_, err := c.BindUserToOrganizationWithTokenDetailed(token, userID, orgID, role, operatorID)
+	return err
+}
+
+// BindUserToOrganizationWithTokenDetailed is BindUserToOrganizationWithToken
+// plus the IAM truth "the binding was only queued".
+//
+// beaconiam does not create the organization relation for a user whose status is
+// still `pending` (invite flow): it enqueues the bind in `user_task_queues` and
+// answers 200 with a body containing `queued`
+// (`~/beaconiam/internal/handler/org_handler.go:1103-1126`). Callers must not
+// treat that as an active relationship — a role-template assignment for such a
+// user is answered with 404 `user not found in organization` (#2788 symptom ②).
+func (c *IAMClient) BindUserToOrganizationWithTokenDetailed(token, userID, orgID, role, operatorID string) (bool, error) {
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
 		Action: "bind",
@@ -1602,20 +1619,27 @@ func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, 
 	}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
 	if err != nil {
-		return fmt.Errorf("BindUser request failed: %w", err)
+		return false, fmt.Errorf("BindUser request failed: %w", err)
 	}
 
 	if statusCode == http.StatusBadRequest {
-		return fmt.Errorf("bad request (sole admin cannot be demoted): %s", string(respBody))
+		return false, fmt.Errorf("bad request (sole admin cannot be demoted): %s", string(respBody))
 	}
 	if statusCode == http.StatusForbidden {
-		return fmt.Errorf("permission denied: %s", string(respBody))
+		return false, fmt.Errorf("permission denied: %s", string(respBody))
 	}
 	if statusCode == http.StatusNotFound {
-		return fmt.Errorf("user or organization not found: user=%s org=%s", userID, orgID)
+		return false, fmt.Errorf("user or organization not found: user=%s org=%s", userID, orgID)
 	}
 	if statusCode != http.StatusOK {
-		return fmt.Errorf("BindUser returned status %d: %s", statusCode, string(respBody))
+		return false, fmt.Errorf("BindUser returned status %d: %s", statusCode, string(respBody))
+	}
+
+	// #2788 D2: `queued` = pending user, relation NOT created yet.
+	queued := strings.Contains(strings.ToLower(string(respBody)), "queued")
+	if queued {
+		log.Printf("[IAMClient] Bind user %s to org %s queued (pending activation)", userID, orgID)
+		return true, nil
 	}
 
 	log.Printf("[IAMClient] Bound user %s to org %s with role %s (user token)", userID, orgID, role)
@@ -1623,7 +1647,7 @@ func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, 
 	// Increment perm_version to notify clients of permission change
 	c.IncrementPermVersion()
 
-	return nil
+	return false, nil
 }
 
 func (c *IAMClient) UnbindUserFromOrganization(userID, orgID, operatorID string) error {

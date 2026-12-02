@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "issue": 2780,
+  "build": "1.0.f0073ae",
+  "commit": "f0073ae4773b0ff9a51f9fa512177f9a58cdc4f7",
+  "dirty": false,
+  "plan_sha256": "5ce28be0ee2ce55ecb143e7e21c6f4f61584aaa280fef93eca93c602cbace58c",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "environment": "isolated worktree /home/coder/tuneloop-wt/tuneloop/wt-2780 (branch issue-2780, base origin/develop c9cc0ca38). backend/service has no DB dependency; r1 additionally builds a throwaway detached worktree at <fix>^ for the red sample; heavy commands go through the workflow heavy-run wrapper (host lock).",
+  "gate": {
+    "plan_sha256": "5ce28be0ee2ce55ecb143e7e21c6f4f61584aaa280fef93eca93c602cbace58c"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2780.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2780/R1-redgreen.txt"
+      ],
+      "assert": "exit 0 且含 RED_TREE=（=<fix>^ 全 sha）、RED_FAIL=1、RED_FAILED_SUBTESTS=3、GREEN_PASS=1、GREEN_EXIT=0、R1_OK=1",
+      "actual": "PASS：throwaway worktree 在 <fix>^ (c9cc0ca38ada261453093215e1f9b6a911a1ea84) 上运行 go test ./service -run '^TestParseHeaderRow$' → FAIL，失败子用例恰 3 个（english_headers / chinese_headers / mixed_headers），因为它们仍期望 brand 被映射；HEAD（修后）同命令 PASS（--- PASS: TestParseHeaderRow，GREEN_EXIT=0）",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "红样本不 FAIL、红样本子用例数≠3、修后仍 FAIL → FAIL",
+      "negative_result": "已实证：基线（<fix>^）RED_FAIL=1 且 RED_FAILED_SUBTESTS=3；修后 GREEN_EXIT=0、GREEN_PASS=1。若红样本取错（拿到已修版本）RED_FAIL=0 而 R1_OK=0；若修后仍 FAIL 则 GREEN_EXIT≠0 且 GREEN_PASS=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2780.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2780/R2-legacy-guard.txt"
+      ],
+      "assert": "exit 0 且含 LEGACY_IGNORED=1、LEGACY_COUNT=1、LEGACY_INDEX=4、GOFMT_DIFF=0、R2_OK=1",
+      "actual": "PASS：-run '^TestParseHeaderRow$/^legacy_fields_ignored$' → LEGACY_IGNORED=1、LEGACY_COUNT=1、LEGACY_INDEX=4（brand/model/monthly_rate/stock 全部被跳过，category_name 仍按原始索引 4 取值）；gofmt -l backend/service/instrument_test.go 无输出（GOFMT_DIFF=0）",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "brand 回加后仍 PASS（守卫失效）、索引不为 4（跳过逻辑错）、gofmt 差异 → FAIL",
+      "negative_result": "未触发：守卫子用例同时断言 len(got)==1 与 got[\"category_name\"]==4 且 4 个已移除字段零命中；把 brand 加回 headerMap 会使 leaked>0 → t.Fatalf → 无 token → R2_OK=0；改写索引会让 LEGACY_INDEX≠4",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2780.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2780/R3-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、R3_OK=1",
+      "actual": "PASS：cd backend && go build ./... exit 0（BUILD_EXIT=0）；go test ./... -run '^$' 全包编译冒烟 exit 0（COMPILE_SMOKE_EXIT=0，无用例执行）",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "编译失败 / 编译冒烟非 0 → FAIL",
+      "negative_result": "未触发：编译与编译冒烟均 exit 0；新增的 assertLegacyHeaderFieldsIgnored2780 若签名/引用不匹配，编译冒烟会非 0 而 R3_OK=0",
+      "pass": true
+    }
+  ]
+}

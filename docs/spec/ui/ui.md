@@ -1546,6 +1546,15 @@ API 来源：
 
 **样式**: 红色（`text-red-500` / `#ef4444`）13px 中等字重，下单页在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前），归还页在订单信息卡之后。（#2273 协议提示为 12px 常规字重，与物流费提醒的 13px 中等字重区分）
 
+**收货地址提交与保存（#2774）**: 下单页「使用新地址 + 勾选『设置为我的收货地址』」是核心下单流程里用户可见的承诺，必须**先校验、再保存、失败可见**（H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 两副本**同口径**，判断逻辑唯一实现在 `frontend-mobile/src/utils/addressFlow.mjs`）：
+
+1. **提交前必填校验**：`recipient_name` / `phone` / `province` / `city` / `detail` 五项（空白串视同缺失），`district` **可选**（直辖市/特别行政区无区级，要求它会把合法地址拦死）。缺失即本地拦截并提示「请填写<称呼>」，**不发出**保存或下单请求。
+2. **保存失败按错误码分流**（后端契约见 `docs/spec/api/api.md` §8.10.2，#2765）：
+   - `40002`（地址不合法）→ 中文提示 + **中止本次提交**，并把提交按钮复位（不得卡在「处理中...」）；
+   - 其它（`40900` 重复地址 / 网络错误 / 5xx）→ 中文提示（ASCII 技术串一律回落中文兜底）+ **继续下单**，避免「同一地址重复保存」把下单永久卡死。
+3. **禁止静默吞错**：`catch` 里只 `console.error` 而不给用户反馈属缺陷（本单已 4 处清零）。
+
+
 ---
 
 
@@ -1608,6 +1617,7 @@ API 来源：
 - 列表项：收货人 / 电话 / 默认标签；省市区详细地址
 - 操作：编辑 / 设默认（非默认时）/ 删除
 - 表单：收货人、电话、省市区（weapp 用 `Picker`，H5 用原生 select）、详细地址、邮编（6 位校验）
+- **保存前必填校验（#2774）**：收货人 / 手机号 / 省 / 市 / 详细地址（**区可选**），缺失即本地拦截并提示「请填写<称呼>」；校验实现复用 `frontend-mobile/src/utils/addressFlow.mjs`（与下单页同一份判定，禁止自写第二套必填规则）
 - 跨端：Taro 组件 + 平台 `dialog`/`getInputValue`
 
 ### 2.20.1 PC 乐器管理（乐器列表 + 库存监控，两独立页）
@@ -3072,9 +3082,11 @@ const handleSyncUsersFromIAM = async () => {
   - `DELETE /admin/transit-sites/:id/members/:user_id`（按 `site_id` + `user_id` 归属校验，跨站 404）
 - 列表列：姓名 | 邮箱 | 角色（**行内 Select 即时更新**）| 加入时间 | 操作（移除，**Popconfirm**）；搜索框「搜索姓名或邮箱」（前端过滤）；空态「暂无成员」；加载态 Table `loading`
 - 添加成员 Modal（宽 520）：
-  - **新建用户**：用户名* / 姓名* / 邮箱* / 手机*；`username`/`email`/`phone` 失焦调 `GET /users/check?<field>=`，命中即标红「已注册」并提供「改为绑定现有用户」；角色下拉（静态两类，默认 `site_member`）；复选「跳过邮箱验证（直接激活）」
+  - **新建用户**：用户名* / 姓名* / 邮箱（选填）/ 手机*；`username`/`email`/`phone` 失焦调 `GET /users/check?<field>=`，命中即标红「已注册」并提供「改为绑定现有用户」；角色下拉（静态两类，默认 `site_member`）；**密码设置**（共享组件 `PasswordSettingFields`）：`自动生成`（后端生成 12 位随机密码，创建后仅展示一次）/ `手动设置`（前端校验强度）+ 复选「首次登录需修改密码」（`force_password_change`）
+    - 邮箱只作通知通道：`自动生成` + 填了邮箱同样**直接激活**并回显一次性密码（#2788；旧「有邮箱即邀请」已废止）
+    - 密码与邮箱**二者至少填一项**，否则后端 `40001`（邀请无投递通道）
   - **绑定现有用户**：展示只读用户名/姓名/邮箱/手机 + 角色下拉；提交 `user_ids`
-  - 提交后续：成功（20000/20100）关闭 + 重置 + 刷新列表 + `onRefresh`；有 `role_errors` → `message.warning`；`bind_errors` → 显示错误并刷新；`skip_activation` 且有 `initial_passwords` → `Modal.success` **一次性**展示（`copyable`）；`40901` 冲突按「同商户不同网点 → 确认后加入 / 已是本网点 → 提示 / 与商户无关 → 提示联系商户管理员」处理
+  - 提交后续：成功（20000/20100）关闭 + 重置 + 刷新列表 + `onRefresh`；`deferred_roles`（pending 账号角色顺延，`reason=pending_activation`）**不产生失败告警**，仅提示「已添加，激活后自动分配权限」；真实 `role_errors` → `message.warning`；`bind_errors` → 显示错误并刷新；`initial_passwords` → `Modal.success` **一次性**展示（`copyable`）；`40901` 冲突按「同商户不同网点 → 确认后加入 / 已是本网点 → 提示 / 与商户无关 → 提示联系商户管理员」处理
 - 角色仅 `site_admin`/`site_member`；**IAM 同步**（bind 先行，失败不写本地缓存）；错误一律 `message.error` 透出（禁止静默）
 - **#2052 创建员工（`StaffManagement.jsx`）**：弹窗默认显示**创建表单**（`createTab='create'`，搜索为次 Tab）；表单提交若 `GET /users/check` 命中既有账户 → **不再弹冲突选择框**，改为 `POST /sites/:id/invites/send` 发送**加入邀请通知** → `Modal.info` 提示「已发送邀请，请其在『系统消息』接受/拒绝」
 - **#2052 消息页**：`staff_invite` 通知卡片渲染**接受 / 拒绝**按钮（`POST /user/invitations/:id/accept|reject`），点击卡片本身不跳转

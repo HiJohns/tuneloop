@@ -1,0 +1,36 @@
+# build=1.0.7460253 # commit=7460253069037d87879e56b086e751edf55ac23f # dirty=false
+BASE_REF=c34496f64f4fe5ba3018445cf9fe0e10e1826509
+--- pre-fix tree (c34496f64f4fe5ba3018445cf9fe0e10e1826509) run (exit=1)
+2026/12/02 04:21:42 [DB] Connected to database 'tuneloop_test_2788'
+
+2026/12/02 04:21:42 [32m/home/coder/worktrees/tuneloop/wt-2788/tmp/red-2788/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[706.139ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 04:21:42 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 04:21:42 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:44943, clientID=test-ns, namespace=test-ns
+2026/12/02 04:21:42 [IAMClient] ListUsers: baseURL=http://127.0.0.1:44943, namespace=test-ns, clientID=test-ns
+2026/12/02 04:21:42 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 04:21:42 [IAMClient] ListUsers: statusCode=200, responseLen=12
+2026/12/02 04:21:42 [IAMClient] ListUsers: parsed result - users count=0, data count=0
+2026/12/02 04:21:42 [IAMClient] ListUsers: returning 0 users from 'data' field
+2026/12/02 04:21:42 [IAMClient] Created user via CreateOrGetUser: user_id=53821dbf-880b-45d2-8692-1a811c768fb7
+2026/12/02 04:21:42 [TenantScope][observe] auto-scope injected for table=site_members (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 04:21:42 [IAMClient] Bound user 53821dbf-880b-45d2-8692-1a811c768fb7 to org b8ec5fd1-511f-4b4a-876f-51c1f01674cb with role STAFF (user token)
+2026/12/02 04:21:42 [IAMClient] Assigned role template site_member to user 53821dbf-880b-45d2-8692-1a811c768fb7 (via user token)
+--- FAIL: TestAddMember2788_AutoGenerateWithEmail (0.96s)
+    member_password_modes_2788_test.go:204: 
+        	Error Trace:	/home/coder/worktrees/tuneloop/wt-2788/tmp/red-2788/backend/handlers/member_password_modes_2788_test.go:204
+        	Error:      	Should be true
+        	Test:       	TestAddMember2788_AutoGenerateWithEmail
+        	Messages:   	auto_generate 必须回显一次性密码：map[directly_added:[map[role:site_member user_id:53821dbf-880b-45d2-8692-1a811c768fb7]] site_id:cdcd612d-cf20-4c05-bfcc-b56af032bffe]
+FAIL
+FAIL	tuneloop-backend/handlers	2.053s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796185303299 hold_ms=90094
+--- fixed tree run (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 at_ms=1796185787456 wait_ms=482730
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 wait_ms=482730
+ok  	tuneloop-backend/handlers	2.749s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796185802395 hold_ms=14939
+RED_TEST_CASES=1
+RED_EXIT=1
+GREEN_EXIT=0

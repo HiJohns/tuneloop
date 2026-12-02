@@ -1050,9 +1050,9 @@ func main() {
 	// #2743: 只读孤儿组织清单（IAM is_active 组织 vs 本地 sites/merchants 引用）。
 	// 同样没有任何写路径：清理需 Owner 授权后由运维执行（Decision Lock D6）。
 	if *iamOrphanOrgs {
-		if err := services.RunIAMOrphanOrgReport(db); err != nil {
-			fmt.Printf("FATAL: IAM orphan organization report failed: %v\n", err)
-			os.Exit(1)
+		// #2749: 退出码契约下沉到 services.RunIAMOrphanOrgCLI（文案/退出码/输出流逐字不变）。
+		if rc := services.RunIAMOrphanOrgCLI(db, os.Stdout); rc != 0 {
+			os.Exit(rc)
 		}
 		return
 	}

@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2765,
+  "build": "1.0.8990d6f8c",
+  "commit": "8990d6f8c54abcaabf1e25f7e7367ca7d64a425a",
+  "dirty": false,
+  "plan_sha256": "7b98a6a883a2d65b19ae26a6a135704f81b2d973d6473a034ce5a76751273fca",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2765 (branch issue-2765, base origin/develop 95bd91ce6); Postgres test DB 127.0.0.1:15433 (TUNELOOP_TEST_DB=tuneloop_test_2765, template clone via handlers TestMain); gin in-process routes for POST /api/user/addresses and PUT /api/user/addresses/:id; Go 1.22.5; host heavy-lock via heavy-run.sh",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2765.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2765/R1-create-required.txt"
+      ],
+      "assert": "exit 0 且含 GO_TEST_EXIT=0、CREATE_EMPTY_BODY_STATUS=400、CREATE_EMPTY_BODY_CODE=40002、CREATE_EMPTY_BODY_MSG=参数不合法：收件人不能为空、CREATE_MISSING_FIELD_CASES=5、CREATE_WHITESPACE_REJECTED=1、CREATE_TYPE_ERROR_MSG=参数不合法：省份类型不正确、CREATE_NO_BODY_MSG=参数不合法，请检查后重试、CREATE_ROWS_AFTER_REJECT=0、CREATE_DISTRICT_OPTIONAL=1、CREATE_VALID_STATUS=201",
+      "actual": "PASS：空 body/无 body/逐个缺 5 字段/空白串/类型错误全部 400+40002 且逐字段点名；被拒后 user_addresses 计数为 0（零写入）；直辖市（district 空）201 且 detail 落库；tokens=--- PASS: TestUserAddressRequired2765Create (1.24s) --- PASS: TestUserAddressRequired2765DistrictOptional (0.79s) GO_TEST_EXIT=0",
+      "expected": "PASS（11 项 token 全为期望值）",
+      "negative": "修前 POST {} 201 且新增 1 行（CREATE_EMPTY_BODY_CODE=20000、CREATE_ROWS_AFTER_REJECT=1）；required 放行空白串（CREATE_WHITESPACE_REJECTED=0）；district 被误设必填（CREATE_DISTRICT_OPTIONAL=0）→ FAIL",
+      "negative_result": "修复前实测红（HEAD^ 的 user_address.go + 本单新用例，tmp/red-2765.log）：CREATE_EMPTY_BODY_STATUS=201、CREATE_EMPTY_BODY_CODE=20000、CREATE_EMPTY_BODY_MSG=success、CREATE_MISSING_FIELD_CASES=0，TestUserAddressRequired2765Create 在空白串断言处 abort（CREATE_ROWS_AFTER_REJECT 无法产出，即 POST {} 确实落了一行）；若把 district 纳入必填则独立的 DistrictOptional 用例变 400，CREATE_DISTRICT_OPTIONAL=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2765.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2765/R2-update-required.txt"
+      ],
+      "assert": "exit 0 且含 GO_TEST_EXIT=0、UPDATE_EMPTY_BODY_STATUS=400、UPDATE_EMPTY_BODY_CODE=40002、UPDATE_EMPTY_BODY_MSG=参数不合法：收件人不能为空、UPDATE_MISSING_FIELD_CASES=5、UPDATE_ROW_UNCHANGED=1、UPDATE_VALID_STATUS=200、UPDATE_VALID_PERSISTED=1",
+      "actual": "PASS：PUT {} 与逐个缺 5 字段均 400+40002；既有行 5 个必填列 + is_default 逐字段不变；合法 PUT 200 且新值落库；tokens=--- PASS: TestUserAddressRequired2765Update (1.07s) GO_TEST_EXIT=0",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "修前 PUT {} 200 且清空既有行（UPDATE_EMPTY_BODY_CODE=20000、UPDATE_ROW_UNCHANGED=0）；校验后置导致覆盖空值（UPDATE_ROW_UNCHANGED=0）→ FAIL",
+      "negative_result": "修复前实测红（同上）：UPDATE_EMPTY_BODY_STATUS=200、UPDATE_EMPTY_BODY_CODE=20000、UPDATE_EMPTY_BODY_MSG=success、UPDATE_ROW_UNCHANGED=0、UPDATE_MISSING_FIELD_CASES=0（PUT {} 把 5 个必填列就地清空）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2765.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2765/R3-regression.txt"
+      ],
+      "assert": "exit 0 且含 GO_TEST_EXIT=0、REGRESSION_PASSED=5、REGRESSION_FAILED=0，并含 --- PASS: TestUserAddress_Anonymous401 与 --- PASS: TestBindErrorMessages2604 两行",
+      "actual": "PASS：5 个既有套件顶层 --- PASS 恰 5 条、--- FAIL 0 条；401 语义与 2604 文案逐字不变；tokens=--- PASS: TestBindErrorMessages2604 (1.12s) --- PASS: TestSelfQueryTenantScope2621 (0.84s) --- PASS: TestSelfQueryTenantScope2621/ensure_local_user (0.00s) --- PASS: TestSelfQueryTenantScope2621/local_user_id (0.00s) --- PASS: TestSelfQueryTenantScope2621/points_balance (0.01s) --- PASS: TestSelfQueryTenantScope2621/points_transactions (0.00s) --- PASS: TestSelfQueryTenantScope2621/pending_orders (0.01s) --- PASS: TestSelfQueryTenantScope2621/face_capture (0.00s) --- PASS: TestSelfQueryTenantScope2621/addresses (0.00s) --- PASS: TestSelfQueryTenantScope2621/pay_calculate (0.01s) --- PASS: TestSelfQueryTenantScope2621/deposit_waiver (0.00s) --- PASS: TestSelfQueryTenantScope2621/customer_role (0.00s) --- PASS: TestSelfQueryTenantScope2621/cross_tenant_scoped (0.01s) --- PASS: TestUserAddress_Anonymous401 (0.75s) --- PASS: TestUserAddress_LoggedIn_CRUD (0.76s) --- PASS: TestUserAddress_ShadowUserAutoCreated (0.74s) GO_TEST_EXIT=0 REGRESSION_PASSED=5 REGRESSION_FAILED=0",
+      "expected": "PASS（3 项 token 全为期望值 + 2 条 PASS 行）",
+      "negative": "匿名守卫被挪到必填判定之后（401 变 400/40002）、或 2604 文案被自拼字符串替换（REGRESSION_FAILED>0）→ FAIL",
+      "negative_result": "若匿名守卫被挪到必填判定之后，TestUserAddress_Anonymous401 变 400/40002 → REGRESSION_FAILED>0；若 2604 文案被自拼字符串替换 → 该套件断言失败（REGRESSION_PASSED<5）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2765.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2765/R4-build-docs.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0、API_DOC_REQUIRED_FIELDS=1、API_DOC_DISTRICT_OPTIONAL=1、API_DOC_40002=1",
+      "actual": "PASS：go build ./... 通过；3 个 Go 文件 gofmt 无差异；handlers 包编译冒烟通过；api.md §8.10.2/§8.10.3 已写必填集合、district 可空与 40002 形态；tokens=BUILD_EXIT=0 GOFMT_DIFF=0 COMPILE_SMOKE_EXIT=0 API_DOC_REQUIRED_FIELDS=1 API_DOC_DISTRICT_OPTIONAL=1 API_DOC_40002=1",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "编译失败（BUILD_EXIT 非 0）、gofmt 有差异（GOFMT_DIFF>0）、api.md 未写必填集合或把 district 写成必填（API_DOC_* 为 0）→ FAIL",
+      "negative_result": "编译失败 → BUILD_EXIT≠0；任一文件未 gofmt → GOFMT_DIFF>0；文档未写必填集合或把 district 写成必填 → API_DOC_* 为 0",
+      "pass": true
+    }
+  ]
+}

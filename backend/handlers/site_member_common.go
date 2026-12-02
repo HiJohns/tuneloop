@@ -54,6 +54,9 @@ type addMemberResult struct {
 	BindErrors       []gin.H
 	InitialPasswords []gin.H
 	RoleErrors       []gin.H
+	// #2788 D2：IAM bind 被排队（账号仍 pending）的用户 → 角色模板分配顺延，
+	// 不计入 RoleErrors（账号状态导致，不是配置失败）。
+	DeferredRoles []gin.H
 }
 
 type addMemberFail struct {
@@ -69,9 +72,14 @@ type addMemberFail struct {
 //  1. username 空且 email 空 → 400（无可用的登录标识）；
 //  2. username 空且 email 非空 → username 显式取 email（旧行为，不再静默回退）；
 //  3. password 与 auto_generate 同时出现 → 400（二选一）；
-//  4. 手动密码 / 无邮箱自动生成 / 旧 skip_activation → 直接激活并一次性回显密码；
-//  5. 有邮箱 + 自动生成 → 仍走邀请（D2：IAM 邮件流程，本任务不改变该分支）；
+//  4. 手动密码 / 自动生成 / 旧 skip_activation → 直接激活并一次性回显密码；
+//  5. 无密码模式 + 有邮箱 → 邀请（IAM 邮件流程，pending 账号）；
 //  6. 无密码模式且无邮箱 → 400（邀请无投递通道）。
+//
+// #2788 D1：邮箱只是**通知通道**，不再改变激活方式 —— `auto_generate` 无论是否
+// 填邮箱都走直接激活（与单用户创建 user_staff.go / platform_staff.go 同口径）。
+// 旧口径（有邮箱 + 自动生成 → 邀请）与表单承诺「12 位随机密码，创建后仅展示一次」
+// 相反，导致管理员拿不到初始密码、无法登录。
 //
 // 返回值 identifier 为实际登录名，用于 initial_passwords[].identifier 回显。
 func newUserCreateReq(c *gin.Context, nu addMemberUser, reason, operatorID string, skipActivation bool) (*services.CreateUserRequest, string, *addMemberFail) {
@@ -106,7 +114,8 @@ func newUserCreateReq(c *gin.Context, nu addMemberUser, reason, operatorID strin
 			}}
 		}
 		direct, password = true, nu.Password
-	case nu.AutoGenerate && email == "":
+	case nu.AutoGenerate:
+		// #2788 D1：邮箱不复位激活方式（旧实现要求 email=="" 才 direct）。
 		direct, password = true, generatePassword()
 	case skipActivation: // 保留旧 skip_activation 语义：服务端生成密码并一次性下发
 		direct, password = true, generatePassword()
@@ -129,7 +138,8 @@ func newUserCreateReq(c *gin.Context, nu addMemberUser, reason, operatorID strin
 	}
 	if direct {
 		createReq.Password = password
-		createReq.SendNotificationEmail = true
+		// #2788 D1：邮箱仅作通知通道；空邮箱时不得尝试投递（旧实现恒为 true）。
+		createReq.SendNotificationEmail = email != ""
 		createReq.NotificationLang = middleware.GetCulture(c)
 	} else {
 		callbackURL := os.Getenv("EXTERNAL_WEB_URL")
@@ -139,6 +149,15 @@ func newUserCreateReq(c *gin.Context, nu addMemberUser, reason, operatorID strin
 		createReq.CallbackURL = callbackURL
 	}
 	return createReq, username, nil
+}
+
+// statusFromDirect 把「直接激活 / 邀请」映射为本地 users.status（#2788 D3）。
+// 本地缓存不得谎报：邀请分支的 IAM 账号是 pending，本地也必须 pending。
+func statusFromDirect(skipActivation bool) string {
+	if skipActivation {
+		return "active"
+	}
+	return "pending"
 }
 
 // addMembersCore 执行成员添加（新建用户 → IAM 绑定 → 角色模板 → 本地缓存）。
@@ -239,11 +258,16 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 				IAMSub:   userResult.UserID,
 				TenantID: tenantID,
 				OrgID:    site.OrgID,
-				Name:     createReq.Name,
-				Email:    createReq.Email,
-				Phone:    createReq.Phone,
-				Role:     "site_member",
-				Status:   "active",
+				// #2788 D3：本地缓存必须按请求写真值 —— username 供查重/展示，
+				// status 反映 IAM 真值（direct→active / invite→pending），
+				// force_password_change 触发首次登录强制改密。
+				Username:            createReq.Username,
+				Name:                createReq.Name,
+				Email:               createReq.Email,
+				Phone:               createReq.Phone,
+				Role:                "site_member",
+				Status:              statusFromDirect(createReq.SkipActivation),
+				ForcePasswordChange: createReq.ForcePasswordChange,
 			}
 			if err := db.Create(&localUser).Error; err != nil {
 				log.Printf("[AddMember] Failed to create local user %s: %v", userResult.UserID, err)
@@ -327,7 +351,10 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 		templateCode := normalizedRole
 
 		if site.OrgID != "" {
-			if err := iamClient.BindUserToOrganizationWithToken(userToken, userID, site.OrgID, iamRole, operatorID); err != nil {
+			// #2788 D2：bind 被排队（pending 账号）时 IAM 尚未建关系，
+			// 此时分配功能角色模板必然 404，改为顺延并记 WARN。
+			queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, userID, site.OrgID, iamRole, operatorID)
+			if err != nil {
 				log.Printf("[AddMember] IAM BindUser failed for user %s to org %s: %v", userID, site.OrgID, err)
 				res.BindErrors = append(res.BindErrors, gin.H{
 					"user_id": userID,
@@ -335,26 +362,35 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 				})
 				continue
 			}
-			nsID := middleware.GetNamespaceID(c.Request.Context())
-			if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
-				for _, t := range templates {
-					if t.Code == templateCode {
-						if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, userID, site.OrgID, t.Code); err != nil {
-							log.Printf("[AddMember] AssignRoleTemplate failed for user %s code %s: %v", userID, templateCode, err)
-							res.RoleErrors = append(res.RoleErrors, gin.H{
-								"user_id":       userID,
-								"template_code": templateCode,
-								"error":         err.Error(),
-							})
-						}
-						break
-					}
-				}
-			} else {
-				log.Printf("[AddMember] ListRoleTemplates failed: %v", err)
-				res.RoleErrors = append(res.RoleErrors, gin.H{
-					"error": "failed to list role templates: " + err.Error(),
+			if queued {
+				log.Printf("[AddMember] WARN role assignment deferred: pending activation user=%s org=%s code=%s", userID, site.OrgID, templateCode)
+				res.DeferredRoles = append(res.DeferredRoles, gin.H{
+					"user_id":       userID,
+					"template_code": templateCode,
+					"reason":        "pending_activation",
 				})
+			} else {
+				nsID := middleware.GetNamespaceID(c.Request.Context())
+				if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
+					for _, t := range templates {
+						if t.Code == templateCode {
+							if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, userID, site.OrgID, t.Code); err != nil {
+								log.Printf("[AddMember] AssignRoleTemplate failed for user %s code %s: %v", userID, templateCode, err)
+								res.RoleErrors = append(res.RoleErrors, gin.H{
+									"user_id":       userID,
+									"template_code": templateCode,
+									"error":         err.Error(),
+								})
+							}
+							break
+						}
+					}
+				} else {
+					log.Printf("[AddMember] ListRoleTemplates failed: %v", err)
+					res.RoleErrors = append(res.RoleErrors, gin.H{
+						"error": "failed to list role templates: " + err.Error(),
+					})
+				}
 			}
 		}
 
