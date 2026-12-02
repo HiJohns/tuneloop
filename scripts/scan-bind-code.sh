@@ -11,6 +11,10 @@
 #
 # 解析方式：以 `bindmsg.Message(` / `bindmsg.MessageScoped(` 为锚点，在前后 400 字符
 # 窗口内取最近的 `"code": N`；取不到 → UNRESOLVED 并 exit 2（不静默当 0）。
+# `--check` 同时要求计划 §1 清单（CHECKLIST，33 条文件:行锚点）全部命中且为 40002；
+# 任一条目因行号漂移失配 → `CHECKLIST_MISS` + `CHECKLIST_DRIFT=1` + exit 1
+# （#2769 Round 1 低危建议 1：漂移不得让覆盖率静默下降）。`--self-test` 的夹具建在
+# 项目 `tmp/` 下（仓库约定：临时目录一律用项目 tmp/）。
 #
 # 输出（机器可判定）：
 #   BIND_SITES=<出口数> CODE_40002=<数> CODE_OTHER=<数> UNRESOLVED=<数>
@@ -65,14 +69,15 @@ backend/handlers/user_staff.go:1878
 backend/handlers/user_staff.go:2518
 backend/handlers/user_staff.go:2579"
 
-scan() { # <scan-root> <default|checklist-only>
-  local root="$1" mode="$2"
+scan() { # <scan-root> <default|checklist-only> [strict-checklist]
+  local root="$1" mode="$2" strict="${3:-1}"
   BIND_SCAN_ROOT="$root" BIND_CHECKLIST="$CHECKLIST" BIND_MODE="$mode" \
-    python3 - <<'PY'
+    BIND_STRICT_CHECKLIST="$strict" python3 - <<'PY'
 import os, pathlib, re, sys
 
 root = pathlib.Path(os.environ['BIND_SCAN_ROOT'])
 mode = os.environ['BIND_MODE']
+strict_checklist = os.environ.get('BIND_STRICT_CHECKLIST', '1') == '1'
 anchor = re.compile(r'bindmsg\.Message(?:Scoped)?\(')
 code_re = re.compile(r'"code"\s*:\s*(\d+)')
 
@@ -122,6 +127,7 @@ print(f'CODE_OTHER={len(others)}')
 print(f'UNRESOLVED={len(unresolved)}')
 print(f'CHECKLIST_COVERED={covered}')
 print(f'CHECKLIST_TOTAL={len(checklist)}')
+print(f'CHECKLIST_MISS_COUNT={len(missing)}')
 
 for f, l, c in sites:
     print(('OK: ' if c == '40002' else 'VIOLATION: ') + f'{f}:{l} code={c}')
@@ -135,13 +141,20 @@ if unresolved:
     exit_code = 2
 elif others:
     exit_code = 1
+elif missing and strict_checklist:
+    # #2769 Round 1 audit（低危建议 1）：清单条目行号漂移过去会让
+    # CHECKLIST_COVERED 静默下降而闸仍然 0。现在清单未全覆盖即判红，漂移必须
+    # 显式修（更新 CHECKLIST 锚点），不得静默降级。
+    print('CHECKLIST_DRIFT=1')
+    exit_code = 1
 print(f'SCAN_EXIT={exit_code}')
 sys.exit(exit_code)
 PY
 }
 
 if [ "$MODE" = "--self-test" ]; then
-  fixture="$(mktemp -d "${TMPDIR:-/tmp}/bind-self.XXXXXX")"
+  mkdir -p "$ROOT/tmp"
+  fixture="$(mktemp -d "$ROOT/tmp/bind-self.XXXXXX")"
   trap 'rm -rf "$fixture"' EXIT
   mkdir -p "$fixture/dirty/backend/handlers" "$fixture/clean/backend/handlers"
 
@@ -166,8 +179,8 @@ func Sample(c *gin.Context) {
 }
 GO
 
-  dirty_out="$(scan "$fixture/dirty" default 2>&1)"; dirty_rc=$?
-  clean_out="$(scan "$fixture/clean" default 2>&1)"; clean_rc=$?
+  dirty_out="$(scan "$fixture/dirty" default 0 2>&1)"; dirty_rc=$?
+  clean_out="$(scan "$fixture/clean" default 0 2>&1)"; clean_rc=$?
 
   detected=0
   printf '%s' "$dirty_out" | grep -q '^CODE_OTHER=1$' && detected=1

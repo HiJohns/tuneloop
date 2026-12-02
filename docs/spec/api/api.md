@@ -34,7 +34,7 @@
 > 2. **内部诊断形态**（`pq:` / `sqlstate` / `rpc error` / `grpc:` / `dial tcp` / `connection refused` / `connection reset` / `no such host` / `i/o timeout` / `context deadline exceeded` / `context canceled` / `unexpected eof` / `invalid memory address` / `nil pointer` / `panic:` / `runtime error` / `unsupported protocol scheme` / `x509:` / `cannot unmarshal` / `record not found`，以及「中文前缀 + 冒号 + ASCII 尾串」形态）→ 一律由 `ERROR_CODE_MAP` 通用文案兜底（无映射则 L5 fallback），**绝不回显**；
 > 3. **后端契约约束**：5xx 的 `message` 必须是**固定字面量文案**，**禁止**拼接 `err.Error()`（诊断只能进日志）。后端侧的静态扫描为主保证（#2497 `CJK_ERR_CONCAT=0`），前端形态判定只是二次网；新增诊断形态需同步更新双端 marker 表与 fixture。
 
-> **请求体绑定失败（#2603）**：`c.ShouldBindJSON` 校验/解析失败时，`message` **必须**由唯一出口 `backend/bindmsg` 的 `bindmsg.Message(err)` 生成——中文点名「哪一项不能为空 / 格式不对 / 类型不正确」，或整体不可解析时给出「请求体格式不正确，请检查后重试」。**禁止**把 `err.Error()` 的 Go/JSON 原文（`invalid character '\x17' in string`、`invalid parameters: …`、`cannot unmarshal …`、`Field validation for …`）拼进 `message`：前端 L2 只透传含 CJK 的可读文案，英文技术串会被判「无具体原因」并降级为 L3/L5 通用兜底，用户因此看不到**哪个字段**错了。绑定失败**一律** `400` + `code=40002`（**无例外**；#2769 已取消曾经的 `instrument` 状态更新分支例外）——`40001` 仅用于**非绑定**的业务校验，`40000` 为历史码（仅存量非绑定分支，新增代码禁用，见 §14.4）；不得改为其它 code 或 HTTP 200；`40002` 属业务可纠正冲突白名单（见 `frontend-pc/src/utils/formConflict.js`），可落表单内常驻提示（#2569 口径）。字段称呼表与文案模板的唯一 owner 为 `backend/bindmsg/bindmsg.go`，新增请求体字段须同步登记称呼（称呼不得含 ASCII 字母）。
+> **请求体绑定失败（#2603）**：`c.ShouldBindJSON` 校验/解析失败时，`message` **必须**由唯一出口 `backend/bindmsg` 的 `bindmsg.Message(err)` 生成——中文点名「哪一项不能为空 / 格式不对 / 类型不正确」，或整体不可解析时给出「请求体格式不正确，请检查后重试」。**禁止**把 `err.Error()` 的 Go/JSON 原文（`invalid character '\x17' in string`、`invalid parameters: …`、`cannot unmarshal …`、`Field validation for …`）拼进 `message`：前端 L2 只透传含 CJK 的可读文案，英文技术串会被判「无具体原因」并降级为 L3/L5 通用兜底，用户因此看不到**哪个字段**错了。经 `backend/bindmsg` 统一出口的请求体绑定失败**一律** `400` + `code=40002`（**无例外**；#2769 已取消曾经的 `instrument` 状态更新分支例外）。**尚未迁移到 `bindmsg` 的手写绑定分支**（如 `POST /api/instruments` 的 `c.ShouldBindJSON` 分支，当前仍返回 `40001` + `err.Error()` 原文）是**已知存量例外**，其收敛归 #2863（本类分支不得新增，也不得自行发明第三种码）；`40001` 仅用于**非绑定**的业务校验，`40000` 为历史码（仅存量非绑定分支，新增代码禁用，见 §14.4）；不得改为其它 code 或 HTTP 200；`40002` 属业务可纠正冲突白名单（见 `frontend-pc/src/utils/formConflict.js`），可落表单内常驻提示（#2569 口径）。字段称呼表与文案模板的唯一 owner 为 `backend/bindmsg/bindmsg.go`，新增请求体字段须同步登记称呼（称呼不得含 ASCII 字母）。
 
 > **400 族服务校验文案（#2639）**：非绑定失败的 `400xx` 服务校验分支（`40001` / `40002` / `40003`）`message` **必须**是中文业务原因——例如「优惠码已过期」「推荐奖励比例必须在 0~1 之间」「推广类型必须是折扣、返利或租转售」「会员等级编号不正确」。**禁止**两种写法：① 英文常量（`invalid id`、`status required`、`could not determine scope from path`）；② 点名 JSON 字段的文案（`level_id 不能为负数`、`referral_ratio 必须在 0~1.0 之间`）——字段名属 API 词汇，不是用户词汇。原因同 #2603：前端 L2 只透传含 CJK 的文案，纯 ASCII 会被判「无具体原因」并降级为 L3 `code_map`（`40002` → 「信息不完整，请补充必填项」），把「优惠码已过期」「折扣未生效」这类**可纠正**的业务原因整体吞掉。需点名某项时唯一出口仍是 `backend/bindmsg`（`FieldLabel` / `Message`）；不点名字段的业务原因直接写中文，**不得**在 handler 内复制 bindmsg 模板或自建称呼表。HTTP 状态与 `code` 维持修前基线（400 + 原 `40001`/`40002`/`40003`），不得借文案收敛改码或改分支顺序。
 > **同名异义字段的作用域（#2608）**：若同一 JSON 字段名在不同端点含义不同（如 `items` 在库存批量改租金中是「乐器列表」、在会员权益批量替换中是「权益项」），该端点**必须**调用 `bindmsg.MessageScoped(<端点作用域>, err)`，由作用域覆盖表给出本端点的称呼；**禁止**在 handler 内自定义称呼、复制文案，或为了单端点改写全局称呼表（全局表仍是单一 owner，作用域表同样唯一 owner 为 `backend/bindmsg/bindmsg.go`）。未登记作用域或作用域内未覆盖的字段一律回落全局表，因此 `bindmsg.Message(err)` 的既有语义（#2603 已交付的 28 处调用点与断言）保持不变。
@@ -1792,8 +1792,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **错误响应**:
 ```json
-{ "code": 40002, "message": "Key: 'CreateInstrumentRequest.CategoryID' Error:Field validation for 'CategoryID' failed on the 'required' tag" }
-{ "code": 40002, "message": "level_id is required" }
+{ "code": 40001, "message": "Key: 'CreateInstrumentRequest.CategoryID' Error:Field validation for 'CategoryID' failed on the 'required' tag" }  // 手写绑定分支，待 #2863 收敛为 40002 + bindmsg 文案
+{ "code": 40001, "message": "level_id is required" }  // 业务校验（ShouldBindJSON 成功后的必填判断），保持 40001
 { "code": 40005, "message": "invalid pricing format: ..." }
 { "code": 40901, "message": "识别码已存在" }
 { "code": 50000, "message": "failed to create instrument: ..." }
@@ -8336,8 +8336,8 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 |--------|------|
 | 20000 | 成功 |
 | 40000 | 请求参数/上下文不满足（**历史码**：仅存量非绑定分支，新增代码禁用；#2769） |
-| 40001 | 通用错误（**非绑定**业务校验；请求体绑定失败不得使用） |
-| 40002 | 参数错误（**含请求体绑定失败**：`c.ShouldBindJSON` 失败一律 `400` + `40002`，无例外；#2769） |
+| 40001 | 通用错误（**非绑定**业务校验；经 `bindmsg` 出口的请求体绑定失败不得使用。未迁移到 `bindmsg` 的手写绑定分支现仍用本码，收敛归 #2863） |
+| 40002 | 参数错误（**含经 `backend/bindmsg` 出口的请求体绑定失败**：`c.ShouldBindJSON` 失败一律 `400` + `40002`，无例外；#2769。手写绑定分支的例外与收敛见 #2863） |
 | 40100 | 认证失败（缺 Authorization） |
 | 40101 | Token 过期 / 签名校验失败 |
 | 40102 | Token issuer 不合法 |

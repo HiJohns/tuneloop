@@ -231,17 +231,43 @@ row_r5() {
   sec144="$(awk '/^### 14\.4 /{f=1} /^### 14\.5 /{f=0} f' "$doc")"
 
   local no_exc=0 def=0 legacy=0 endpoint=0
-  printf '%s' "$sec13" | grep -q '无例外' \
+
+  # §1.3：口径限定到 bindmsg 出口（「统一出口」+「一律」+「无例外」），并显式登记
+  # 尚未迁移的手写分支与其跟踪 Issue（#2769 Round 1 Bug 2）。
+  printf '%s' "$sec13" | grep -q '统一出口' \
     && printf '%s' "$sec13" | grep -q '一律' \
+    && printf '%s' "$sec13" | grep -q '无例外' \
+    && printf '%s' "$sec13" | grep -q '尚未迁移' \
+    && printf '%s' "$sec13" | grep -q '#2863' \
     && ! printf '%s' "$sec13" | grep -q 'instrument` 状态更新分支为 `40001' \
     && no_exc=1
-  printf '%s' "$sec144" | grep -q '40002.*绑定失败' && def=1
+
+  # §14.4：40002 行必须限定为 bindmsg 出口的绑定失败；40000 必须标历史码。
+  printf '%s' "$sec144" | grep -q 'bindmsg' \
+    && printf '%s' "$sec144" | grep -q '40002.*绑定失败' \
+    && def=1
   printf '%s' "$sec144" | grep -q '40000.*历史码' && legacy=1
-  # 端点示例：绑定失败示例必须写 40002（不再 40001）
-  grep -q "Field validation for 'CategoryID' failed" "$doc" \
-    && ! grep -q '"code": 40001, "message": "Key: '"'"'CreateInstrumentRequest.CategoryID'"'"'' "$doc" \
-    && grep -q '"code": 40002, "message": "level_id is required"' "$doc" \
-    && endpoint=1
+
+  # 端点示例逐行语义（#2769 Round 1 Bug 1：值被改≠值对）：
+  #   ① 手写绑定分支（CategoryID 绑定失败）仍是 40001，且标注待 #2863 收敛；
+  #   ② 业务校验（level_id 必填，ShouldBindJSON 成功之后）必须是 40001；
+  #   ③ 负例：不得再出现 40002 + level_id 的组合。
+  local bind_row biz_row
+  bind_row="$(grep -F "Field validation for 'CategoryID' failed" "$doc" | head -1)"
+  biz_row="$(grep -F '"level_id is required"' "$doc" | head -1)"
+  local handwritten=0 business=0 wrong=0
+  printf '%s' "$bind_row" | grep -q '"code": 40001' \
+    && printf '%s' "$bind_row" | grep -q '#2863' \
+    && handwritten=1
+  printf '%s' "$biz_row" | grep -q '"code": 40001' && business=1
+  grep -qF '"code": 40002, "message": "level_id is required"' "$doc" && wrong=1
+  if [ "$handwritten" = "1" ] && [ "$business" = "1" ] && [ "$wrong" = "0" ]; then endpoint=1; fi
+
+  # 跟踪 Issue 必须在三处（§1.3 / §14.4 / 端点示例）可追溯，不得只写「归 #2778」。
+  local ref_count
+  ref_count="$(grep -c '#2863' "$doc")"
+  local ref_ok=0
+  [ "${ref_count:-0}" -ge 3 ] && ref_ok=1
 
   {
     echo "--- §1.3 (binding failure rule)"
@@ -250,18 +276,25 @@ row_r5() {
     echo "--- §14.4 (code table head)"
     printf '%s\n' "$sec144" | head -12
     echo
-    echo "--- endpoint binding example"
-    grep -n 'Field validation for .CategoryID' "$doc" | head -2
-    grep -n '"level_id is required"' "$doc" | head -2
+    echo "--- endpoint rows (semantic)"
+    printf '%s\n' "$bind_row"
+    printf '%s\n' "$biz_row"
+    echo
+    echo "--- negative: 40002 + level_id rows (must be 0)"
+    grep -cF '"code": 40002, "message": "level_id is required"' "$doc" || true
   } >> "$artifact"
 
   printf 'API_BIND_RULE_NO_EXCEPTION=%d\n' "$no_exc" >> "$artifact"
   printf 'API_40002_DEF=%d\n' "$def" >> "$artifact"
   printf 'API_40000_LEGACY=%d\n' "$legacy" >> "$artifact"
   printf 'API_ENDPOINT_BIND_CODES=%d\n' "$endpoint" >> "$artifact"
+  printf 'API_ENDPOINT_HANDWRITTEN_40001=%d\n' "$handwritten" >> "$artifact"
+  printf 'API_ENDPOINT_BUSINESS_40001=%d\n' "$business" >> "$artifact"
+  printf 'API_PENDING_ISSUE_REF=%d\n' "$ref_ok" >> "$artifact"
+  printf 'API_WRONG_40002_ROWS=%d\n' "$wrong" >> "$artifact"
 
   local ok=0
-  if [ "$no_exc$def$legacy$endpoint" = "1111" ]; then ok=1; fi
+  if [ "$no_exc$def$legacy$endpoint" = "1111" ] && [ "$ref_ok" = "1" ]; then ok=1; fi
   printf 'R5_OK=%d\n' "$ok" >> "$artifact"
   [ "$ok" = "1" ] && printf '# RESULT=PASS\n' >> "$artifact" || printf '# RESULT=FAIL\n' >> "$artifact"
   [ "$ok" = "1" ]
