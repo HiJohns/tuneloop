@@ -1,0 +1,32 @@
+# build=1.0.196c654 # commit=196c65440aef74b5bd2876601fcedaec2ed461f4 # dirty=false
+--- H5 Checkout wiring
+16:import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
+357:      const invalidAddress = addressValidationMessage(newAddress)
+368:          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+995:      const invalidAddress = addressValidationMessage(newAddress)
+1005:          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+
+--- weapp Checkout wiring
+10:import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
+278:      const invalidAddress = addressValidationMessage(newAddress)
+307:          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+960:      const invalidAddress = addressValidationMessage(newAddress)
+985:          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+
+--- AddressManager wiring
+7:import { addressValidationMessage } from '../utils/addressFlow.mjs'
+45:    const invalid = addressValidationMessage(form)
+
+--- swallowed save branches (must be 0)
+(none)
+
+--- second required-field rule set in AddressManager (must be 0)
+(none)
+H5_WIRING_IMPORT=1
+WEAPP_WIRING_IMPORT=1
+WEAPP_SITES=2
+NO_SWALLOWED_SAVE=0
+ADDR_MANAGER_VALIDATES=1
+ADDR_MANAGER_DUP_RULES=0
+R3_OK=1
+# RESULT=PASS
