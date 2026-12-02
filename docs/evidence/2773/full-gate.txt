@@ -1,24 +1,26 @@
-# build=1.0.6c8cb4a5f # commit=6c8cb4a5fd390017915acaf4de4a29eb75d9148b # dirty=false
-GENERATED_AT_HEAD=113402c863aba3064b1ebd02f953438820be2dce
-TESTED_TREE=113402c863aba3064b1ebd02f953438820be2dce
-FIX_REF=6c8cb4a5fd390017915acaf4de4a29eb75d9148b
+# build=1.0.efa7ca80b # commit=efa7ca80beadf48c3b4a87203356f627794f350e # dirty=false
+GENERATED_AT_HEAD=f9eda06305bb8c531d8cb9b8b0f09167fb6ff04a
+TESTED_TREE=f9eda06305bb8c531d8cb9b8b0f09167fb6ff04a
+FIX_REF=efa7ca80beadf48c3b4a87203356f627794f350e
 # 独立 Issue 全量 gate：backend go build ./... + go test ./...（gate-run.sh heavy-lock；基线差分判 PASS）
 COMMAND=cd backend && go build ./... && go test ./... -count=1 -timeout 20m -p 1
 GATE_SOURCE=run
+HEAD_LOG_GENERATED=1
 GO_BUILD_RC=0
 FULL_SUITE_EXIT=1
 FAIL_COUNT=5
 FAIL_PACKAGE_COUNT=1
 PANIC_COUNT=0
 OK_PACKAGES=8
-DURATION_SEC=885
+DURATION_SEC=960
 BASELINE=31be464364265f455c4f300ab7d120eef1648d0a
+BASELINE_GATE_SOURCE=run
 BASELINE_FULL_SUITE_EXIT=1
 BASELINE_FAIL_COUNT=6
 HEAD_FAIL_COUNT=6
 FULL_GATE_NEW_FAILURES=0
 NEW_FAILURES=
-BASELINE_DURATION_SEC=1187
+BASELINE_DURATION_SEC=1076
 HEAD_FAILURES=PKG:tuneloop-backend/database,TEST:TestTenantIDP4Batch1DriftFailsFast,TEST:TestTenantIDP4Batch1MigrationDown,TEST:TestTenantIDP4Batch1MigrationUp,TEST:TestTenantIDP4Batch1StartupValidation,TEST:TestTenantIDP4Batch1TenantScope
 BASELINE_FAILURES=PKG:tuneloop-backend/database,TEST:TestTenantIDP4Batch1DriftFailsFast,TEST:TestTenantIDP4Batch1MigrationDown,TEST:TestTenantIDP4Batch1MigrationUp,TEST:TestTenantIDP4Batch1StartupValidation,TEST:TestTenantIDP4Batch1TenantScope
 R6_OK
