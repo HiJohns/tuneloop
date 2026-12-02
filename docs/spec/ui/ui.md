@@ -138,6 +138,8 @@
 
 **⚠️ weapp 样式禁区**（详见 `AGENTS.md` §weapp 样式禁区规则，#1831）：`space-y/x`、分数类（`w-1/2` 等）、变体类（`active:`/`hover:` 等）、透明度类（`bg-x/80`）、任意值类（`text-[10px]`/`bg-[#hex]` 等全部含 `[` 类）在 weapp 端被 postcss wxsCompat **静默删除**。内联写法参考：间距 `gap:'12px'`、宽度 `width:'50%'`、居中 `top:'50%'+transform:'translateY(-50%)'`。存量归 #1832 收敛，新代码禁止新增。
 
+**⚠️ 内联边框必须同时写 `borderStyle: 'solid'`**：weapp 端没有 Tailwind preflight 的 `border-style` 重置，只写 `borderWidth` + `borderColor` 会静默不渲染（H5 靠 preflight 才可见，#2834 / #2837）。新增代码由 `scripts/check-inline-border-style.sh` 扫描（`borderWidth` 为正数且 ±8 行内无 `borderStyle` 即判红）。
+
 ---
 
 ### 2.1b React Mobile App 路由表（Vite 模式）

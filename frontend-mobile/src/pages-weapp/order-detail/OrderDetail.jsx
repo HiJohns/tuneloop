@@ -960,7 +960,7 @@ export default function OrderDetail() {
               </View>
               <View
                 onClick={() => handleDamageReject(order.damage)}
-                style={{ flex: 1, padding: '9px 0', backgroundColor: '#f4f4f5', borderWidth: 1, borderColor: '#d4d4d8', borderRadius: 10, textAlign: 'center', marginLeft: 6 }}
+                style={{ flex: 1, padding: '9px 0', backgroundColor: '#f4f4f5', borderWidth: 1, borderStyle: 'solid', borderColor: '#d4d4d8', borderRadius: 10, textAlign: 'center', marginLeft: 6 }}
               >
                 <Text style={{ color: '#52525b', fontWeight: '700', fontSize: 14 }}>拒绝</Text>
               </View>
