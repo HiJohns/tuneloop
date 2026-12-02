@@ -1,0 +1,16 @@
+# build=1.0.99db101 # commit=99db1010d9ddb6c5018af1fd439781cf8adf8620 # dirty=false
+# tree=99db1010d9ddb6c5018af1fd439781cf8adf8620 generated_at=2026-12-02T19:09:06Z
+BUILD_EXIT=0
+GOFMT_DIFF=0
+COMPILE_SMOKE_EXIT=0
+R2_OK=1
+--- go build (tail) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-023e8005 at_ms=1796238491255 wait_ms=-119
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-023e8005 wait_ms=-119
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796238520192 hold_ms=28937
+--- compile smoke (tail) ---
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796238545411 hold_ms=24940
