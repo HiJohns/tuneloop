@@ -1,0 +1,80 @@
+# build=1.0.df828e4 # commit=df828e49528cbf557a809d15834090f04e010463 # dirty=false
+
+--- §1.3 (binding failure rule)
+### 1.3 统一响应格式
+
+**成功响应:**
+```json
+{
+  "code": 20000,
+  "data": {},
+  "message": "success"
+}
+```
+
+**错误响应:**
+```json
+{
+  "code": 40001,
+  "message": "错误描述信息"
+}
+```
+
+> **用户可见文案（#1675 / #2480 / #2504 / #2560）**：后端 `message` 为机器可读标识（英文为主，**不得原样展示给用户**），前端统一由 `resolveErrorMessage` 解析（`frontend-mobile/src/services/errorMessages.js` / `frontend-pc/src/services/errorMessages.js`，层序 owner 为 `errorMessageResolution.mjs`）翻译为用户友好中文。五层回退：L1 `message_map` 精确匹配（高频错误，如 `order not found` → 「未找到订单」）→ L2 `human_message` 可读中文透传（含 CJK **且非内部诊断形态**才透传，优先于 code 家族；#2480/#2560）→ L3 `code_map` code 家族映射（如 40400 → 「未找到相关数据」、40303 → 「暂无权限访问该页面」）→ L4 `raw_message`（**已不可达**：含 CJK 的文案在 L2 已返回，本层仅保留层名以兼容历史断言/日志；#2504 D8）→ L5 调用点业务 fallback（ASCII 机器串不外溢）。完整错误码分类见 [`docs/archive/reports/backend_api_error_codes_report.md`](../../archive/reports/backend_api_error_codes_report.md)。新增后端错误消息时，如属用户可见高频错误，请同步补充 `ERROR_MESSAGE_MAP`；新增错误码请同时补 `ERROR_CODE_MAP`（PC + mobile，文案逐字一致）。
+
+> **5xx 文案口径（#2560）**：`code >= 50000` 的 `message` 按**形态**（不是状态族）判定，双端同口径（`isInternalDiagnosticMessage`，PC 与 mobile 逐字一致）：
+> 1. **固定用户文案**（面向用户、可操作，如「切换网点失败且 IAM 回滚失败，请联系管理员人工核对 IAM 组织关系」「SMTP 配置校验失败，请检查端口与凭据后重试」）→ **原样透传**（L2 `human_message`，PC/mobile 一致）；
+> 2. **内部诊断形态**（`pq:` / `sqlstate` / `rpc error` / `grpc:` / `dial tcp` / `connection refused` / `connection reset` / `no such host` / `i/o timeout` / `context deadline exceeded` / `context canceled` / `unexpected eof` / `invalid memory address` / `nil pointer` / `panic:` / `runtime error` / `unsupported protocol scheme` / `x509:` / `cannot unmarshal` / `record not found`，以及「中文前缀 + 冒号 + ASCII 尾串」形态）→ 一律由 `ERROR_CODE_MAP` 通用文案兜底（无映射则 L5 fallback），**绝不回显**；
+> 3. **后端契约约束**：5xx 的 `message` 必须是**固定字面量文案**，**禁止**拼接 `err.Error()`（诊断只能进日志）。后端侧的静态扫描为主保证（#2497 `CJK_ERR_CONCAT=0`），前端形态判定只是二次网；新增诊断形态需同步更新双端 marker 表与 fixture。
+
+> **请求体绑定失败（#2603）**：`c.ShouldBindJSON` 校验/解析失败时，`message` **必须**由唯一出口 `backend/bindmsg` 的 `bindmsg.Message(err)` 生成——中文点名「哪一项不能为空 / 格式不对 / 类型不正确」，或整体不可解析时给出「请求体格式不正确，请检查后重试」。**禁止**把 `err.Error()` 的 Go/JSON 原文（`invalid character '\x17' in string`、`invalid parameters: …`、`cannot unmarshal …`、`Field validation for …`）拼进 `message`：前端 L2 只透传含 CJK 的可读文案，英文技术串会被判「无具体原因」并降级为 L3/L5 通用兜底，用户因此看不到**哪个字段**错了。经 `backend/bindmsg` 统一出口的请求体绑定失败**一律** `400` + `code=40002`（**无例外**；#2769 已取消曾经的 `instrument` 状态更新分支例外）。**尚未迁移到 `bindmsg` 的手写绑定分支**（如 `POST /api/instruments` 的 `c.ShouldBindJSON` 分支，当前仍返回 `40001` + `err.Error()` 原文）是**已知存量例外**，其收敛归 #2863（本类分支不得新增，也不得自行发明第三种码）；`40001` 仅用于**非绑定**的业务校验，`40000` 为历史码（仅存量非绑定分支，新增代码禁用，见 §14.4）；不得改为其它 code 或 HTTP 200；`40002` 属业务可纠正冲突白名单（见 `frontend-pc/src/utils/formConflict.js`），可落表单内常驻提示（#2569 口径）。字段称呼表与文案模板的唯一 owner 为 `backend/bindmsg/bindmsg.go`，新增请求体字段须同步登记称呼（称呼不得含 ASCII 字母）。
+
+> **400 族服务校验文案（#2639）**：非绑定失败的 `400xx` 服务校验分支（`40001` / `40002` / `40003`）`message` **必须**是中文业务原因——例如「优惠码已过期」「推荐奖励比例必须在 0~1 之间」「推广类型必须是折扣、返利或租转售」「会员等级编号不正确」。**禁止**两种写法：① 英文常量（`invalid id`、`status required`、`could not determine scope from path`）；② 点名 JSON 字段的文案（`level_id 不能为负数`、`referral_ratio 必须在 0~1.0 之间`）——字段名属 API 词汇，不是用户词汇。原因同 #2603：前端 L2 只透传含 CJK 的文案，纯 ASCII 会被判「无具体原因」并降级为 L3 `code_map`（`40002` → 「信息不完整，请补充必填项」），把「优惠码已过期」「折扣未生效」这类**可纠正**的业务原因整体吞掉。需点名某项时唯一出口仍是 `backend/bindmsg`（`FieldLabel` / `Message`）；不点名字段的业务原因直接写中文，**不得**在 handler 内复制 bindmsg 模板或自建称呼表。HTTP 状态与 `code` 维持修前基线（400 + 原 `40001`/`40002`/`40003`），不得借文案收敛改码或改分支顺序。
+> **同名异义字段的作用域（#2608）**：若同一 JSON 字段名在不同端点含义不同（如 `items` 在库存批量改租金中是「乐器列表」、在会员权益批量替换中是「权益项」），该端点**必须**调用 `bindmsg.MessageScoped(<端点作用域>, err)`，由作用域覆盖表给出本端点的称呼；**禁止**在 handler 内自定义称呼、复制文案，或为了单端点改写全局称呼表（全局表仍是单一 owner，作用域表同样唯一 owner 为 `backend/bindmsg/bindmsg.go`）。未登记作用域或作用域内未覆盖的字段一律回落全局表，因此 `bindmsg.Message(err)` 的既有语义（#2603 已交付的 28 处调用点与断言）保持不变。
+
+**PC 客户端非 2xx 契约（#2563）**：本节定义**服务端**响应格式；客户端如何消费非 2xx 由 `frontend-pc/src/services/apiError.js`（唯一 owner，纯函数 `resolveHttpFailure`）决定，不得在页面内联解析：
+
+| HTTP 状态 | 客户端形态 | 说明 |
+|---|---|---|
+| `2xx` | 返回解析后的 body | 标准格式 `{ code, data, message }` 原样返回 |
+| `401` | 先走鉴权域（`40104`/`40105`/`40106`/`40107` + 刷新 + idle 超时） | **本域行为不变**，先于非 2xx 分支处理 |
+| `404` | 返回对象 `{ code: 40400, data: null, status: 404 }` | 历史契约保持不变 |
+| `409` | 返回对象 `{ code: 后端 code \|\| 40900, data, status: 409 }` | `40900` 等业务可纠正冲突由此可达 |
+| 其余非 2xx（`400` / `403` / `429` / `5xx`） | **抛出 `Error`（`name=ApiError`），并在 Error 上携带 `error.code` / `error.status` / `error.data`** | 文案仍由 `resolveErrorMessage` 解析；`code` 仅在后端给出有限数字时写入 |
+
+由此，业务可纠正冲突（`40002` / `40004` / `40005` / `40900` / `40911` / `40913` / `40914`，白名单唯一 owner 为 `frontend-pc/src/utils/formConflict.js`）无论由 `409` 还是 `400` 送达，调用方都能在 **`catch`** 分支用 `isBusinessCorrectableConflict(err)` 判定并落到表单内持久提示（`FormConflictAlert`）。`40910`（未细分 IAM 冲突）/ `40901` / `40902` **不**在名单内：它们需要「本人登录自助加入 / 既有账户选择」而非改一个输入即可重试，各有独立的 Modal/引导分支。**禁止**把某个 4xx 私自改成「返回对象」形态绕过本契约——会让没有 `else` 分支的调用点变成静默成功。
+
+> **409 冲突文案禁令（#2729）**：409 响应体的 `message` 必须是**含 CJK 的具体原因**（如「该员工已是本商户的维修师，请选择其他人」），**禁止**回英文机器串或拼接上游 `err.Error()`。原因：PC 侧 `resolveErrorMessage` 把 ASCII 判为「无可读原因」，落 `ERROR_CODE_MAP[40900] = 数据冲突，请刷新后重试`——既遮蔽真实原因，又给出无效建议（刷新不能解决重名/重复关联）。共享 `conflictText` 同样带「必须含 CJK」守卫，ASCII-only message 一律回落调用点中文兜底（#2504 同口径）。
+
+> **传输层网络错误（#2609）**：`request()` 的 `await fetch(...)` 自身 reject（断网、DNS 失败、跨域、代理中断）产生的是**浏览器原生 `TypeError`**（`Failed to fetch` / `NetworkError when attempting to fetch resource.` / `Load failed`），它**不经** `resolveHttpFailure`、**没有** `code`、`name !== 'ApiError'`——即上面「非 2xx 契约」的兜底也覆盖不到它。因此 PC 端用户可见文案**必须**经唯一出口 `frontend-pc/src/services/apiError.js` 的 `userFacingErrorMessage(err, fallback)`：仅 `name === 'ApiError'` 时透传已中文化的 `message`，其余（浏览器 `TypeError`、普通 `Error`、非对象抛出值）一律回落调用点中文兜底。**禁止**页面内联 `err?.message || '中文'`——断网时它把这个英文技术串直接弹给用户，与本节「ASCII 机器串不外溢」相反（存量域外写法已登记 #2612，由该 Issue 收敛）。
+
+--- §14.4 (code table head)
+### 14.4 错误码定义
+| 错误码 | 说明 |
+|--------|------|
+| 20000 | 成功 |
+| 40000 | 请求参数/上下文不满足（**历史码**：仅存量非绑定分支，新增代码禁用；#2769） |
+| 40001 | 通用错误（**非绑定**业务校验；经 `bindmsg` 出口的请求体绑定失败不得使用。未迁移到 `bindmsg` 的手写绑定分支现仍用本码，收敛归 #2863） |
+| 40002 | 参数错误（**含经 `backend/bindmsg` 出口的请求体绑定失败**：`c.ShouldBindJSON` 失败一律 `400` + `40002`，无例外；#2769。手写绑定分支的例外与收敛见 #2863） |
+| 40100 | 认证失败（缺 Authorization） |
+| 40101 | Token 过期 / 签名校验失败 |
+| 40102 | Token issuer 不合法 |
+| 40104 | Token 无组织绑定 |
+| 40105 | 账户不存在（已在 IAM 删除，#1735） |
+
+--- endpoint rows (semantic)
+{ "code": 40001, "message": "Key: 'CreateInstrumentRequest.CategoryID' Error:Field validation for 'CategoryID' failed on the 'required' tag" }  // 手写绑定分支，待 #2863 收敛为 40002 + bindmsg 文案
+{ "code": 40001, "message": "level_id is required" }  // 业务校验（ShouldBindJSON 成功后的必填判断），保持 40001
+
+--- negative: 40002 + level_id rows (must be 0)
+0
+API_BIND_RULE_NO_EXCEPTION=1
+API_40002_DEF=1
+API_40000_LEGACY=1
+API_ENDPOINT_BIND_CODES=1
+API_ENDPOINT_HANDWRITTEN_40001=1
+API_ENDPOINT_BUSINESS_40001=1
+API_PENDING_ISSUE_REF=1
+API_WRONG_40002_ROWS=0
+R5_OK=1
+# RESULT=PASS

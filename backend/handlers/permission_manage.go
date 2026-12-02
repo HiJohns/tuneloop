@@ -117,7 +117,7 @@ func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 
 	var req setUserPermReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -166,7 +166,7 @@ func (h *PermissionManageHandler) SetUserRole(c *gin.Context) {
 
 	var req setUserRoleReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	log.Printf("[SetUserRole] request body: role_code=%s", req.RoleCode)

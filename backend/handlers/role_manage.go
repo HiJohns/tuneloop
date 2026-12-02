@@ -123,7 +123,7 @@ func (h *RoleManageHandler) CreateRole(c *gin.Context) {
 
 	var req createRoleReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": bindmsg.Message(err, bindmsg.ScopeRole)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopeRole)})
 		return
 	}
 
@@ -174,7 +174,7 @@ func (h *RoleManageHandler) UpdateRole(c *gin.Context) {
 
 	var req updateRoleReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": bindmsg.Message(err, bindmsg.ScopeRole)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopeRole)})
 		return
 	}
 

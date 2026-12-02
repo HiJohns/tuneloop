@@ -154,8 +154,8 @@ func TestBindErrorMessages2603(t *testing.T) {
 		// payment_calculate.go
 		{name: "payment.CalculatePayment", method: http.MethodPost, route: "/t/pay/calculate", path: "/t/pay/calculate", handler: CalculatePayment, code: 40002, body: `{}`, wantMsg: "参数不合法：类型不能为空"},
 
-		// instrument.go (this branch answers 40001, not 40002 — must not change)
-		{name: "instrument.UpdateInstrumentStatus", method: http.MethodPut, route: "/t/instruments/:id/status", path: "/t/instruments/" + uuid.New().String() + "/status", handler: UpdateInstrumentStatus, code: 40001, body: `{}`, wantMsg: "参数不合法：库存状态不能为空"},
+		// instrument.go (#2769: the instrument exception is gone — binding failures are always 40002)
+		{name: "instrument.UpdateInstrumentStatus", method: http.MethodPut, route: "/t/instruments/:id/status", path: "/t/instruments/" + uuid.New().String() + "/status", handler: UpdateInstrumentStatus, code: 40002, body: `{}`, wantMsg: "参数不合法：库存状态不能为空"},
 
 		// coupon_pricing.go
 		{key: "COUPON", name: "coupon.ValidateCoupon", method: http.MethodPost, route: "/t/coupons/validate", path: "/t/coupons/validate", handler: ValidateCoupon, code: 40002, body: `{}`, wantMsg: "参数不合法：优惠码不能为空", captureM: true},

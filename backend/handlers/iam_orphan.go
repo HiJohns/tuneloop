@@ -318,7 +318,7 @@ func (h *IAMOrphanHandler) Purge(c *gin.Context) {
 		UserIDs []string `json:"user_ids"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	if len(req.UserIDs) == 0 {
