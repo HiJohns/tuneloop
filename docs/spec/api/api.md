@@ -7004,6 +7004,13 @@ GET /api/admin/dashboard/near-transfers
 - **唯一性冲突**（phone/email/username）：
   - 本地预检（同租户）：`409 40900` + `data:[{id,name,phone,email,...}]`（candidates）；前端据此前置提示/发送邀请通知（#2052）
   - IAM 创建冲突（namespace 级）：`409 40910/40911/40913/40914` + `data:{conflict_field, conflict_value}`；`40911`=用户名（username）、`40913`=手机号（phone）、`40914`=邮箱（email），未识别字段回退 `40910`（#2290）。`username` 必填（#2366 D3），不再以 email 回退。
+
+**归属范围前置校验（#2766）**：
+
+- **绑定目标组织**由 `user_type` 派生：`site_staff` → 网点组织（`sites.org_id`，为空回退 JWT tenant）；`merchant_direct` / `repair_technician` → **商户根组织**（`merchants.org_id`，无法解析时回退 JWT tenant）。
+- 目标组织必须 ∈ 操作者的**可见组织**（`middleware.GetVisibleOrgIDs`：`system_admin`/`platform_staff` 为平台级不受限；`site_member` = `oid`；其余 = `oid + 子孙`）。该集合与 IAM `BindUser` 的可见性过滤**同源**，因此前置放行与绑定成功不会分叉。
+- **越界**（目标组织不在可见组织内）→ `403` + code `40301` + 固定中文（按 `user_type` 三条：商户直属员工 / 维修师傅 / 网点员工），并且**在创建 IAM 账号之前拦截**——越界请求不在 IAM 留下账号（不产生孤儿、不占用邮箱/手机号）。依据：预生产 #2766（网点管理员创建商户直属员工 → IAM 404 → 500 + 孤儿）。
+- **绑定失败**（越界以外的上游失败：404/5xx 等）仍返回 `500`，`message` 固定为中文「创建员工失败：未能加入目标组织，请联系系统管理员核对 IAM 组织关系」，IAM 原始错误只进服务端日志（不得外溢英文技术串）。`data.orphan` / `data.iam_user_id` 标记与 `create_user_orphan` 日志保持不变（#2369 契约）。
 | position | string | 否 | 职位 |
 | site_id | string | 否 | 归属网点 ID |
 | role | string | 否 | 角色：site_member / site_admin / repair_technician |
@@ -7029,6 +7036,7 @@ GET /api/admin/dashboard/near-transfers
 - 本地预检 `phone`、`email`、`username` 仅在同租户内唯一，冲突返回 `40900`
 - IAM 登录名（`username`）、邮箱、手机号为 **namespace 级唯一**；IAM 创建时冲突返回 `40910`/`40911`/`40913`/`40914`（见上）
 - 只有 `site_admin`/`merchant_admin` 可以创建 `site_admin` 角色
+- **归属范围**（#2766）：绑定目标组织必须 ∈ 操作者可见组织（见上「归属范围前置校验」），越界 → `403 / 40301` + 固定中文，且在创建 IAM 账号之前拦截（不产生孤儿）
 - 创建用户后自动在 IAM 侧绑定组织、设置权限位图、分配角色模板；**邀请模式创建的是 pending 账号**，bind 只入队 → 角色模板分配**顺延**（见下方 `deferred_roles`，口径同 §成员创建端点）
 
 **响应**:
