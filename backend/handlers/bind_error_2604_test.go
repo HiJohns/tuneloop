@@ -4,14 +4,15 @@ package handlers
 // 直接相加) now funnel into the shared bindmsg message builder. The response must
 // name the offending field in Chinese; raw
 // Go/JSON wording (`invalid character '\x17' in string`, `cannot unmarshal …`,
-// `Field validation …`) must never reach the client, and the business code must
-// stay exactly what it was before the fix (40000/40001/40002 are not unified).
+// `Field validation …`) must never reach the client. #2769: every binding failure
+// answers 400 + 40002 (the old 40000/40001 drift is gone); non-binding business
+// validation codes are untouched by this table.
 //
 // Each endpoint is driven twice through the real gin handler:
 //   - malformed body (raw control character) → 请求体格式不正确，请检查后重试
 //   - missing required field / wrong type     → 参数不合法：<称呼>…
 //
-// Assertions are hard: HTTP 400, unchanged code, no ASCII letters, no raw
+// Assertions are hard: HTTP 400, code pinned to 40002, no ASCII letters, no raw
 // decoder phrase, exact message equality.
 
 import (
@@ -119,19 +120,19 @@ func TestBindErrorMessages2604(t *testing.T) {
 		{name: "auth.PostLogin", method: http.MethodPost, route: "/t/auth/login", path: "/t/auth/login", handler: authHandler.PostLogin, code: 40002, body: `{"identifier":"13000000000"}`, wantMsg: "参数不合法：密码不能为空"},
 		{key: "PERSON", name: "auth.PostRegister", method: http.MethodPost, route: "/t/auth/register", path: "/t/auth/register", handler: authHandler.PostRegister, code: 40002, body: `{"nickname":"复验","phone":"13000000000"}`, wantMsg: "参数不合法：姓名不能为空"},
 		// confirmation_session.go (1)
-		{name: "confirmation.Create", method: http.MethodPost, route: "/t/confirmation-sessions", path: "/t/confirmation-sessions", handler: confirmationHandler.Create, code: 40001, body: `{"user_id":"u","confirm_type":"email","action_type":"site_staff"}`, wantMsg: "参数不合法：确认目标不能为空"},
+		{name: "confirmation.Create", method: http.MethodPost, route: "/t/confirmation-sessions", path: "/t/confirmation-sessions", handler: confirmationHandler.Create, code: 40002, body: `{"user_id":"u","confirm_type":"email","action_type":"site_staff"}`, wantMsg: "参数不合法：确认目标不能为空"},
 		// registration_session.go (2)
 		{name: "registration.Create", method: http.MethodPost, route: "/t/auth/registration-sessions", path: "/t/auth/registration-sessions", handler: registrationHandler.CreateRegistrationSession, code: 40002, body: `{"nickname":"n","name":"张","phone":"13000000000","id_photos":"x"}`, wantMsg: "参数不合法：证件照类型不正确"},
 		{name: "registration.Rebind", method: http.MethodPost, route: "/t/auth/registration-sessions/:id/rebind", path: "/t/auth/registration-sessions/" + userPathID + "/rebind", handler: registrationHandler.RebindRegistrationSession, code: 40002, body: `{"wx_code":123}`, wantMsg: "参数不合法：微信授权码类型不正确"},
 		// face_verify.go (2)
-		{name: "faceverify.Token", method: http.MethodPost, route: "/t/user/face-verify/token", path: "/t/user/face-verify/token", handler: faceVerifyHandler.Token, code: 40001, body: `{"name":"张三"}`, wantMsg: "参数不合法：身份证号不能为空"},
-		{name: "faceverify.Result", method: http.MethodPost, route: "/t/user/face-verify/result", path: "/t/user/face-verify/result", handler: faceVerifyHandler.Result, code: 40001, body: `{}`, wantMsg: "参数不合法：核身凭证不能为空"},
+		{name: "faceverify.Token", method: http.MethodPost, route: "/t/user/face-verify/token", path: "/t/user/face-verify/token", handler: faceVerifyHandler.Token, code: 40002, body: `{"name":"张三"}`, wantMsg: "参数不合法：身份证号不能为空"},
+		{name: "faceverify.Result", method: http.MethodPost, route: "/t/user/face-verify/result", path: "/t/user/face-verify/result", handler: faceVerifyHandler.Result, code: 40002, body: `{}`, wantMsg: "参数不合法：核身凭证不能为空"},
 		// permission_manage.go (2)
-		{name: "permission.SetUserPermissions", method: http.MethodPut, route: "/t/iam/users/:id/permissions", path: "/t/iam/users/" + userPathID + "/permissions", handler: permissionHandler.SetUserPermissions, code: 40000, body: `{}`, wantMsg: "参数不合法：权限项列表不能为空"},
-		{name: "permission.SetUserRole", method: http.MethodPut, route: "/t/iam/users/:id/role", path: "/t/iam/users/" + userPathID + "/role", handler: permissionHandler.SetUserRole, code: 40000, body: `{}`, wantMsg: "参数不合法：角色编码不能为空"},
+		{name: "permission.SetUserPermissions", method: http.MethodPut, route: "/t/iam/users/:id/permissions", path: "/t/iam/users/" + userPathID + "/permissions", handler: permissionHandler.SetUserPermissions, code: 40002, body: `{}`, wantMsg: "参数不合法：权限项列表不能为空"},
+		{name: "permission.SetUserRole", method: http.MethodPut, route: "/t/iam/users/:id/role", path: "/t/iam/users/" + userPathID + "/role", handler: permissionHandler.SetUserRole, code: 40002, body: `{}`, wantMsg: "参数不合法：角色编码不能为空"},
 		// role_manage.go (2)
-		{key: "ROLE", name: "role.Create", method: http.MethodPost, route: "/t/admin/roles", path: "/t/admin/roles", handler: roleHandler.CreateRole, code: 40000, body: `{"name":"r","cus_perm_codes":["x"]}`, wantMsg: "参数不合法：角色编码不能为空"},
-		{name: "role.Update", method: http.MethodPut, route: "/t/admin/roles/:id", path: "/t/admin/roles/" + userPathID, handler: roleHandler.UpdateRole, code: 40000, body: `{"name":123,"cus_perm_codes":["x"]}`, wantMsg: "参数不合法：角色名称类型不正确"},
+		{key: "ROLE", name: "role.Create", method: http.MethodPost, route: "/t/admin/roles", path: "/t/admin/roles", handler: roleHandler.CreateRole, code: 40002, body: `{"name":"r","cus_perm_codes":["x"]}`, wantMsg: "参数不合法：角色编码不能为空"},
+		{name: "role.Update", method: http.MethodPut, route: "/t/admin/roles/:id", path: "/t/admin/roles/" + userPathID, handler: roleHandler.UpdateRole, code: 40002, body: `{"name":123,"cus_perm_codes":["x"]}`, wantMsg: "参数不合法：角色名称类型不正确"},
 		// platform_staff.go (1) — system-admin + own org
 		{name: "platformstaff.Create", method: http.MethodPost, route: "/t/admin/platform-staff", path: "/t/admin/platform-staff", handler: platformStaffHandler.Create, code: 40002, body: `{"username":"staff"}`, wantMsg: "参数不合法：姓名不能为空", systemAdmin: true},
 		// smtp_config.go (1) — system-admin
@@ -153,8 +154,8 @@ func TestBindErrorMessages2604(t *testing.T) {
 		// instrument_media.go (1)
 		{name: "instrumentmedia.Create", method: http.MethodPost, route: "/t/instruments/:id/media", path: "/t/instruments/" + userPathID + "/media", handler: CreateInstrumentMedia, code: 40002, body: `{"files":"x"}`, wantMsg: "参数不合法：文件列表类型不正确"},
 		// pricing.go (2)
-		{name: "pricing.UpdateMerchantConfig", method: http.MethodPut, route: "/t/merchant/pricing-config", path: "/t/merchant/pricing-config", handler: UpdateMerchantPricingConfig, code: 40001, body: `{"template_id":"t"}`, wantMsg: "参数不合法：配置项不能为空"},
-		{name: "pricing.BatchSet", method: http.MethodPut, route: "/t/instruments/batch-pricing", path: "/t/instruments/batch-pricing", handler: BatchSetInstrumentPricing, code: 40001, body: `{}`, wantMsg: "参数不合法：乐器列表不能为空"},
+		{name: "pricing.UpdateMerchantConfig", method: http.MethodPut, route: "/t/merchant/pricing-config", path: "/t/merchant/pricing-config", handler: UpdateMerchantPricingConfig, code: 40002, body: `{"template_id":"t"}`, wantMsg: "参数不合法：配置项不能为空"},
+		{name: "pricing.BatchSet", method: http.MethodPut, route: "/t/instruments/batch-pricing", path: "/t/instruments/batch-pricing", handler: BatchSetInstrumentPricing, code: 40002, body: `{}`, wantMsg: "参数不合法：乐器列表不能为空"},
 		// billing.go (1)
 		{name: "billing.UpsertSettlementConfig", method: http.MethodPut, route: "/t/admin/merchant/:id/settlement", path: "/t/admin/merchant/" + userPathID + "/settlement", handler: UpsertSettlementConfig, code: 40002, body: `{"profit_share_ratio":"x"}`, wantMsg: "参数不合法：分成比例类型不正确"},
 	}
