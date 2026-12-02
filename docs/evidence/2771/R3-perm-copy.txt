@@ -1,6 +1,6 @@
-# build=1.0.8b09be8 # commit=8b09be8bf022990a2d5ec0bbfbebc0912e14da1f # dirty=false
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796185209864 wait_ms=375524
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=375524
+# build=1.0.36df4bd # commit=36df4bd4b21225bfcae9004a2145632541a5a6b5 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796236034594 wait_ms=721
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=721
 [WARNING] No .env file found in common paths
 === RUN   TestErrorCopy2771_Permission
     error_copy_2771_test.go:140: SYS_PERM_HTTP=403
@@ -12,8 +12,8 @@
     error_copy_2771_test.go:146: COMPAT_PASS_THROUGH=1
 --- PASS: TestErrorCopy2771_Permission (0.00s)
 PASS
-ok  	tuneloop-backend/middleware	0.043s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796185212963 hold_ms=3099
+ok  	tuneloop-backend/middleware	0.017s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796236037749 hold_ms=3155
 SYS_PERM_HTTP=403
 SYS_PERM_CODE=40303
 SYS_PERM_MSG=当前账号无权执行此操作

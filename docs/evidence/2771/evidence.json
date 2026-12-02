@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2771,
-  "build": "1.0.8b09be8",
-  "commit": "8b09be8bf022990a2d5ec0bbfbebc0912e14da1f",
+  "build": "1.0.36df4bd",
+  "commit": "36df4bd4b21225bfcae9004a2145632541a5a6b5",
   "dirty": false,
   "plan_sha256": "1fa4084d1a02d97280c5da749d6d9ce5b22df5c7f1a471e6a60139938313849a",
   "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
@@ -33,10 +33,10 @@
         "docs/evidence/2771/R2-batch-copy.txt"
       ],
       "assert": "exit 0 且含 BATCH_MISSING_CODE=40001、BATCH_MISSING_MSG=参数不合法：导入会话不能为空、BATCH_UNKNOWN_CODE=40002、BATCH_EXPIRED_CODE=40003、BATCH_CSV_CODE=40003、BATCH_ZIP_CODE=40003、BATCH_EMPTY_CODE=40005、BATCH_ASCII_LEAK=0、BATCH_RAW_LEAK=0",
-      "actual": "PASS：ExecuteBatchImport 空对象 → 400/40001「参数不合法：导入会话不能为空」（bindmsg 作用域把 session_id 称为「导入会话」）；未知 session → 40002、过期 session（CreatedAt 回拨 31 分钟）→ 40003；Preview 缺商户上下文 → 40001、非 .csv → 40003、空 CSV（仅表头）→ 40005；UploadBatchMedia 无 session_id → 40001。所有分支含 CJK 且 ASCII 段 ⊆ 豁免集（BATCH_ASCII_LEAK=0）、无原始错误串（BATCH_RAW_LEAK=0）",
+      "actual": "PASS：ExecuteBatchImport 空对象 → 400/40001「参数不合法：导入会话不能为空」（bindmsg 作用域把 session_id 称为「导入会话」）；语法错误体 {\"probe\":\"\\x17\"} → 400/40001「请求体格式不正确，请检查后重试」（未回显 decoder 原文）；未知 session → 40002、过期 session（CreatedAt 回拨 31 分钟）→ 40003；Preview 缺商户上下文 → 40001、非 .csv → 40003、空 CSV（仅表头）→ 40005；UploadBatchMedia 提交有效 session_id + media.csv 文件名 → 真正命中「非 .zip」分支 40003「仅支持压缩包（.zip）文件」（对照：同一 handler 不提交 session_id → 40001，证明 40003 不是被会话校验吞掉）；旧入口 BatchImportInstruments 同扩展名 → 40003 同文案。全部被断言消息收集进切片后由 asciiLeaks2771/rawLeaks2771 求和（BATCH_ASCII_LEAK=0、BATCH_RAW_LEAK=0，非手写常量）",
       "expected": "PASS（9 项 token 全为期望值）",
       "negative": "任一分支仍英文/拼原始错误/code 变化 → FAIL",
-      "negative_result": "未触发：六个 400 分支的 code 与修前基线逐条一致，文案全部中文；绑定失败走 bindmsg 作用域（「导入会话」而非「支付会话」）。若保留 `session_id is required` 则 BATCH_ASCII_LEAK>0；若改码（40001→40002）用例直接失败",
+      "negative_result": "未触发：六个 400 分支的 code 与修前基线逐条一致，文案全部中文；绑定失败走 bindmsg 作用域（「导入会话」而非「支付会话」）。若保留 `session_id is required` 则 BATCH_ASCII_LEAK>0；若改码（40001→40002）用例直接失败。反向验证（本轮实测）：把两处「仅支持压缩包（.zip）文件」临时改回 `Only ZIP files are supported` → TestErrorCopy2771_BatchImport 在 ZIP 文案断言处 FAIL（expected 仅支持压缩包（.zip）文件 / actual Only ZIP files are supported），还原后 PASS，证明该分支确实由响应驱动而非常量",
       "pass": true
     },
     {

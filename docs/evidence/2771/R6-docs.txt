@@ -1,4 +1,4 @@
-# build=1.0.8b09be8 # commit=8b09be8bf022990a2d5ec0bbfbebc0912e14da1f # dirty=false
+# build=1.0.36df4bd # commit=36df4bd4b21225bfcae9004a2145632541a5a6b5 # dirty=false
 --- api.md §1.3 excerpt (403/404 rule)
 ### 1.3 统一响应格式
 
