@@ -1,10 +1,10 @@
-# build=1.0.6c8cb4a5f # commit=6c8cb4a5fd390017915acaf4de4a29eb75d9148b # dirty=false
-GENERATED_AT_HEAD=efa7ca80beadf48c3b4a87203356f627794f350e
-FIX_REF=6c8cb4a5fd390017915acaf4de4a29eb75d9148b
+# build=1.0.efa7ca80b # commit=efa7ca80beadf48c3b4a87203356f627794f350e # dirty=false
+GENERATED_AT_HEAD=26ab3b27fdc9ec6a8e3cbeef11478421f05b75cb
+FIX_REF=efa7ca80beadf48c3b4a87203356f627794f350e
 # fake IAM：create 200 / bind 404 或 200 / purge 403 → CreateUser 500 + data.orphan + 台账 upsert
 GO_TEST_EXIT=0
 HTTP_STATUS=500 ORPHAN_FLAG=1 LEDGER_ROWS=1 REASON=bind_failed LEDGER_STATUS=open DEDUP_ROWS=1 LOCAL_TX_HTTP_STATUS=500 LOCAL_TX_ORPHAN_FLAG=1 LOCAL_TX_LEDGER_ROWS=1 LOCAL_TX_REASON=local_tx_failed LOCAL_TX_LEDGER_STATUS=open LOCAL_TX_DEDUP_ROWS=1
---- PASS: TestIAMOrphanLedgerWrite_2773 (1.04s)
---- PASS: TestIAMOrphanLedgerLocalTxFailed_2773 (1.02s)
+--- PASS: TestIAMOrphanLedgerWrite_2773 (1.11s)
+--- PASS: TestIAMOrphanLedgerLocalTxFailed_2773 (0.91s)
 R2_OK
 # RESULT=PASS

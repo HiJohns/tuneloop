@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2773,
-  "build": "1.0.6c8cb4a5f",
-  "commit": "6c8cb4a5fd390017915acaf4de4a29eb75d9148b",
+  "build": "1.0.efa7ca80b",
+  "commit": "efa7ca80beadf48c3b4a87203356f627794f350e",
   "dirty": false,
   "plan_sha256": "d19ec19bdf40cc912ff7062ba85229fa8c18e5e7cad7f7d2add3eab44ba9a225",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2773 (branch issue-2773, base origin/develop 31be464); one-off PostgreSQL 127.0.0.1:15433 template clone (never dev/prod); Go 1.25 toolchain + host heavy-lock via heavy-run.sh; frontend-pc eslint (node_modules shared from canonical checkout, not committed)",
