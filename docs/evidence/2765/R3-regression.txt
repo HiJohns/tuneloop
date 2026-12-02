@@ -1,0 +1,140 @@
+# build=1.0.8990d6f8c # commit=8990d6f8c54abcaabf1e25f7e7367ca7d64a425a # dirty=false
+# tree=8990d6f8c54abcaabf1e25f7e7367ca7d64a425a generated_at=2026-12-02T01:07:48Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 at_ms=1796173653558 wait_ms=710
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 wait_ms=710
+[WARNING] No .env file found in common paths
+2026/12/02 01:07:42 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2765 sslmode=disable
+2026/12/02 01:07:43 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2765
+2026/12/02 01:07:43 [DB] Connected to database 'tuneloop_test_2765'
+=== RUN   TestBindErrorMessages2604
+2026/12/02 01:07:43 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2765 sslmode=disable
+2026/12/02 01:07:43 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2765
+2026/12/02 01:07:43 [DB] Connected to database 'tuneloop_test_2765'
+
+2026/12/02 01:07:44 [32m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[838.585ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 01:07:44 [SetUserRole] Request: userID=862d470b-e165-4384-8f01-8bbd4ac39fca orgID=dff4a8e6-5f56-42c4-8639-1c712bc5a0e2
+
+2026/12/02 01:07:44 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/permission_manage.go:162 [35;1mrecord not found
+[0m[33m[1.080ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = '862d470b-e165-4384-8f01-8bbd4ac39fca' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
+2026/12/02 01:07:44 [SetUserRole] Request: userID=862d470b-e165-4384-8f01-8bbd4ac39fca orgID=dff4a8e6-5f56-42c4-8639-1c712bc5a0e2
+
+2026/12/02 01:07:44 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/permission_manage.go:162 [35;1mrecord not found
+[0m[33m[0.583ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = '862d470b-e165-4384-8f01-8bbd4ac39fca' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
+    bind_error_2604_test.go:250: BIND2604_CASES_TOTAL=50
+    bind_error_2604_test.go:251: BIND2604_CASES_FAIL=0
+    bind_error_2604_test.go:252: BIND2604_ASCII_LEAK=0
+    bind_error_2604_test.go:253: BIND2604_RAW_PHRASE_LEAK=0
+    bind_error_2604_test.go:254: BIND2604_ROLE_CODE_MSG=参数不合法：角色编码不能为空
+    bind_error_2604_test.go:255: BIND2604_PERSON_NAME_MSG=参数不合法：姓名不能为空
+    bind_error_2604_test.go:256: BIND2604_IDS_MSG=参数不合法：乐器列表不能为空
+    bind_error_2604_test.go:257: BIND2604_SYNTAX_MSG=请求体格式不正确，请检查后重试
+--- PASS: TestBindErrorMessages2604 (1.12s)
+=== RUN   TestSelfQueryTenantScope2621
+
+2026/12/02 01:07:45 [32m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[599.322ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
+=== RUN   TestSelfQueryTenantScope2621/ensure_local_user
+    self_query_tenant_scope_2621_test.go:140: ENSURE_HIT=1
+    self_query_tenant_scope_2621_test.go:141: ENSURE_NO_NEW_ROW=1
+    self_query_tenant_scope_2621_test.go:142: USERS_ROW_COUNT_DELTA=0
+=== RUN   TestSelfQueryTenantScope2621/local_user_id
+    self_query_tenant_scope_2621_test.go:152: LOCAL_USER_ID_HIT=1
+=== RUN   TestSelfQueryTenantScope2621/points_balance
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/services/membership_engine.go:67 [35;1mERROR: invalid input syntax for type uuid: "iam-sub-2621" (SQLSTATE 22P02)
+[0m[33m[0.419ms] [34;1m[rows:0][0m SELECT count(*) FROM "order_payment_records" WHERE user_id = 'iam-sub-2621' AND status = 'pending' AND order_type IN ('damage','repair','loss')
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/services/membership_engine.go:143 [35;1mrecord not found
+[0m[33m[0.408ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+    self_query_tenant_scope_2621_test.go:160: POINTS_BALANCE_HTTP=200
+=== RUN   TestSelfQueryTenantScope2621/points_transactions
+2026/12/02 01:07:45 [TenantScope][observe] auto-scope injected for table=points_transactions (add explicit scope, then set ExplicitTenantScopeOnly)
+    self_query_tenant_scope_2621_test.go:168: POINTS_TX_HTTP=200
+=== RUN   TestSelfQueryTenantScope2621/pending_orders
+2026/12/02 01:07:45 [TenantScope][observe] auto-scope injected for table=pending_orders (add explicit scope, then set ExplicitTenantScopeOnly)
+    self_query_tenant_scope_2621_test.go:177: PENDING_ORDER_CREATE_HTTP=201
+    self_query_tenant_scope_2621_test.go:183: PENDING_ORDER_HTTP=200
+=== RUN   TestSelfQueryTenantScope2621/face_capture
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/face_capture.go:219 [35;1mrecord not found
+[0m[33m[1.300ms] [34;1m[rows:0][0m SELECT * FROM "face_capture_batches" WHERE user_id = '9fce63b2-5bf3-4f81-b7bc-607622ccca31' ORDER BY submitted_at DESC,"face_capture_batches"."id" LIMIT 1
+    self_query_tenant_scope_2621_test.go:191: FACE_CAPTURE_NOT_404=1
+=== RUN   TestSelfQueryTenantScope2621/addresses
+    self_query_tenant_scope_2621_test.go:199: ADDRESSES_HTTP=200
+=== RUN   TestSelfQueryTenantScope2621/pay_calculate
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/services/membership_engine.go:139 [35;1mrecord not found
+[0m[33m[0.787ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 10 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/services/membership_engine.go:143 [35;1mrecord not found
+[0m[33m[0.545ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/services/membership_engine.go:139 [35;1mrecord not found
+[0m[33m[0.529ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 10 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/services/membership_engine.go:143 [35;1mrecord not found
+[0m[33m[0.446ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+2026/12/02 01:07:45 [TenantScope][observe] auto-scope injected for table=orders (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/payment_calculate.go:158 [35;1mrecord not found
+[0m[33m[0.668ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = '586fed72-ac57-49ff-b361-97a5968cc7ee' AND "orders"."tenant_id" = 'd65e1e18-034d-4cd4-b58f-b407707b5d5e' ORDER BY "orders"."id" LIMIT 1
+    self_query_tenant_scope_2621_test.go:217: PAY_CALC_NO_USER_ERROR=1
+=== RUN   TestSelfQueryTenantScope2621/deposit_waiver
+2026/12/02 01:07:45 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/deposit_waiver.go:64 [35;1mrecord not found
+[0m[33m[1.439ms] [34;1m[rows:0][0m SELECT face_verified, id_photo_other_type, id_photo_other_verified, credit_score FROM "users" WHERE id = '9fce63b2-5bf3-4f81-b7bc-607622ccca31' AND "users"."tenant_id" = 'd65e1e18-034d-4cd4-b58f-b407707b5d5e' ORDER BY "users"."id" LIMIT 1
+    self_query_tenant_scope_2621_test.go:236: DEPOSIT_WAIVER_NOT_PROFILE_NOT_READY=1
+=== RUN   TestSelfQueryTenantScope2621/customer_role
+2026/12/02 01:07:45 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:46411, clientID=test-ns, namespace=test-ns
+2026/12/02 01:07:45 [IAMClient] Obtained client credentials token, expires in 3600s
+    self_query_tenant_scope_2621_test.go:244: CUSTOMER_ROLE_HTTP=200
+=== RUN   TestSelfQueryTenantScope2621/cross_tenant_scoped
+
+2026/12/02 01:07:45 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/self_query_tenant_scope_2621_test.go:254 [35;1mrecord not found
+[0m[33m[8.353ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE iam_sub = 'iam-sub-2621-other' AND "users"."tenant_id" = 'd65e1e18-034d-4cd4-b58f-b407707b5d5e' ORDER BY "users"."id" LIMIT 1
+    self_query_tenant_scope_2621_test.go:261: CROSS_TENANT_HIDDEN=1
+    self_query_tenant_scope_2621_test.go:273: DOMAIN_QUERY_STILL_SCOPED=1
+=== NAME  TestSelfQueryTenantScope2621
+    self_query_tenant_scope_2621_test.go:279: CASES_TOTAL=11
+    self_query_tenant_scope_2621_test.go:280: CASES_FAIL=0
+--- PASS: TestSelfQueryTenantScope2621 (0.84s)
+    --- PASS: TestSelfQueryTenantScope2621/ensure_local_user (0.00s)
+    --- PASS: TestSelfQueryTenantScope2621/local_user_id (0.00s)
+    --- PASS: TestSelfQueryTenantScope2621/points_balance (0.01s)
+    --- PASS: TestSelfQueryTenantScope2621/points_transactions (0.00s)
+    --- PASS: TestSelfQueryTenantScope2621/pending_orders (0.01s)
+    --- PASS: TestSelfQueryTenantScope2621/face_capture (0.00s)
+    --- PASS: TestSelfQueryTenantScope2621/addresses (0.00s)
+    --- PASS: TestSelfQueryTenantScope2621/pay_calculate (0.01s)
+    --- PASS: TestSelfQueryTenantScope2621/deposit_waiver (0.00s)
+    --- PASS: TestSelfQueryTenantScope2621/customer_role (0.00s)
+    --- PASS: TestSelfQueryTenantScope2621/cross_tenant_scoped (0.01s)
+=== RUN   TestUserAddress_Anonymous401
+
+2026/12/02 01:07:46 [32m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[597.202ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "users", "pending_orders" RESTART IDENTITY CASCADE[0m
+--- PASS: TestUserAddress_Anonymous401 (0.75s)
+=== RUN   TestUserAddress_LoggedIn_CRUD
+
+2026/12/02 01:07:46 [32m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[592.765ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates" RESTART IDENTITY CASCADE[0m
+--- PASS: TestUserAddress_LoggedIn_CRUD (0.76s)
+=== RUN   TestUserAddress_ShadowUserAutoCreated
+
+2026/12/02 01:07:47 [32m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[585.932ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
+
+2026/12/02 01:07:47 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/user_address.go:35 [35;1mrecord not found
+[0m[33m[1.058ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE iam_sub = '480c6277-cb5b-401a-b207-60009b609464' ORDER BY "users"."id" LIMIT 1
+
+2026/12/02 01:07:47 [31;1m/home/coder/worktrees/tuneloop/wt-2765/backend/middleware/iam.go:563 [35;1mrecord not found
+[0m[33m[0.569ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE iam_sub = '480c6277-cb5b-401a-b207-60009b609464' ORDER BY "users"."id" LIMIT 1
+--- PASS: TestUserAddress_ShadowUserAutoCreated (0.74s)
+PASS
+ok  	tuneloop-backend/handlers	5.613s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796173668240 hold_ms=14682
+GO_TEST_EXIT=0
+REGRESSION_PASSED=5
+REGRESSION_FAILED=0
