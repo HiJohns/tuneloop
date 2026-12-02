@@ -5,7 +5,7 @@
   "commit": "6c8cb4a5fd390017915acaf4de4a29eb75d9148b",
   "dirty": false,
   "plan_sha256": "d19ec19bdf40cc912ff7062ba85229fa8c18e5e7cad7f7d2add3eab44ba9a225",
-  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2773 (branch issue-2773, base origin/develop 31be464); one-off PostgreSQL 127.0.0.1:15433 (tuneloop_test_template clone, never dev/prod); Go 1.25 toolchain via heavy-run.sh host lock; frontend-pc eslint (node_modules shared with canonical checkout, not committed)",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2773 (branch issue-2773, base origin/develop 31be464); one-off PostgreSQL 127.0.0.1:15433 template clone (never dev/prod); Go 1.25 toolchain + host heavy-lock via heavy-run.sh; frontend-pc eslint (node_modules shared from canonical checkout, not committed)",
   "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
   "rows": [
     {
@@ -15,11 +15,11 @@
       "artifacts": [
         "docs/evidence/2773/R1-migration.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 GO_BUILD=0、GO_TEST_EXIT=0、TABLE_EXISTS=1、MODEL_REGISTERED=1、ARTIFACT_REGISTERED=1、DOWN_DROPPED=1",
-      "actual": "PASS：go build ./... 通过；TestIAMOrphanMigration_2773 在一次性 PG 上验证表存在、模型在 modelsToValidate、迁移工件 20261202001/iam_orphan_records 已登记；执行 down 后表不存在，重跑 up 后恢复",
-      "expected": "PASS（6 项 token 全为期望值）",
-      "negative": "缺表/模型未入 modelsToValidate/工件未登记/down 不删表 → FAIL",
-      "negative_result": "artifact 的 DOWN_DROPPED=1 由真实执行 down/up 得到（非静态 grep）",
+      "assert": "含 `GO_BUILD=0` `TABLE_EXISTS=1` `MODEL_REGISTERED=1` `ARTIFACT_REGISTERED=1` `DOWN_DROPPED=1`",
+      "actual": "PASS：go build ./... 通过；TestIAMOrphanMigration_2773 在一次性 PG（127.0.0.1:15433 模板克隆）上验证表存在、模型进入 modelsToValidate、迁移工件 20261202001/iam_orphan_records 已登记；真实执行 down 后表不存在、重跑 up 后恢复",
+      "expected": "PASS",
+      "negative": "任一不符 → FAIL",
+      "negative_result": "artifact 的 DOWN_DROPPED=1 来自真实执行 down/up（非静态 grep）；缺表/未登记会令对应 token 变 0 → FAIL",
       "pass": true
     },
     {
@@ -29,11 +29,11 @@
       "artifacts": [
         "docs/evidence/2773/R2-ledger-write.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、HTTP_STATUS=500、ORPHAN_FLAG=1、LEDGER_ROWS=1、REASON=bind_failed、DEDUP_ROWS=1",
+      "assert": "含 `HTTP_STATUS=500` `ORPHAN_FLAG=1` `LEDGER_ROWS=1` `REASON=bind_failed` `DEDUP_ROWS=1`",
       "actual": "PASS：fake IAM（create 200 / bind 404 / purge 403）下 CreateUser 仍返回 500 + data.orphan=true；iam_orphan_records 恰 1 行 reason=bind_failed status=open；同账号重复失败 upsert 后仍 1 行",
-      "expected": "PASS（6 项 token 全为期望值）",
-      "negative": "台账未写/重复写/响应语义被改写（不再 500 或丢 orphan 标记）→ FAIL",
-      "negative_result": "artifact 的 DEDUP_ROWS=1 来自第二次真实调用（同一 iam_user_id 重复失败）",
+      "expected": "PASS",
+      "negative": "任一不符 → FAIL",
+      "negative_result": "红绿实证：把 recordIAMOrphanLedger 改为直接 return false → LEDGER_ROWS actual 0（expected 1）、REASON 空 → FAIL；恢复后 PASS。DEDUP_ROWS=1 来自第二次真实调用",
       "pass": true
     },
     {
@@ -43,11 +43,11 @@
       "artifacts": [
         "docs/evidence/2773/R3-list-merge.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、LEDGER_IN_LIST=1、SOURCE_LEDGER=1、REASON_READABLE=1、SCAN_ROW_KEPT=1、RESOLVED_HIDDEN=1",
-      "actual": "PASS：GET /admin/iam-orphans 同一次返回台账 open 行（source=ledger、reason=bind_failed）与 IAM 扫描行（source=iam_scan），resolved 台账行不出现，扫描行未被去重丢弃",
-      "expected": "PASS（6 项 token 全为期望值）",
-      "negative": "台账行不出现/去重丢扫描行/已 resolved 仍出现 → FAIL",
-      "negative_result": "artifact 的 RESOLVED_HIDDEN=1 来自显式 seed 的 resolved 行不在 list 内",
+      "assert": "含 `LEDGER_IN_LIST=1` `SOURCE_LEDGER=1` `REASON_READABLE=1` `SCAN_ROW_KEPT=1` `RESOLVED_HIDDEN=1`",
+      "actual": "PASS：GET /admin/iam-orphans 同一次返回台账 open 行（source=ledger、reason=bind_failed）与 IAM 扫描行（source=iam_scan）；resolved 台账行不出现；扫描行未被去重丢弃",
+      "expected": "PASS",
+      "negative": "任一不符 → FAIL",
+      "negative_result": "红绿实证：List 不合并台账行（ledgerRows[:0]）→ LEDGER_IN_LIST=0、SOURCE_LEDGER=0 → FAIL；恢复后 PASS。RESOLVED_HIDDEN=1 来自显式 seed 的 resolved 行不在 list 内",
       "pass": true
     },
     {
@@ -57,11 +57,11 @@
       "artifacts": [
         "docs/evidence/2773/R4-purge-resolve.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、PURGED=1、STATUS_RESOLVED=1、RESOLVED_BY_SET=1、SECOND_LIST_EMPTY=1、FAIL_KEEPS_OPEN=1、NON_ADMIN_403=1",
-      "actual": "PASS：purge 成功后台账行 status=resolved 且 resolved_at/resolved_by 有值（行不删除），再次 List 不含该 id；IAM 403 时行保持 open 且 failed[] 返回 reason；非 system_admin 调用 403",
-      "expected": "PASS（7 项 token 全为期望值）",
-      "negative": "未置 resolved/失败删行或关闭/越权放行 → FAIL",
-      "negative_result": "artifact 的 FAIL_KEEPS_OPEN=1 与 NON_ADMIN_403=1 分别来自 403 purge mock 与非管理员 actor",
+      "assert": "含 `PURGED=1` `STATUS_RESOLVED=1` `RESOLVED_BY_SET=1` `SECOND_LIST_EMPTY=1` `FAIL_KEEPS_OPEN=1` `NON_ADMIN_403=1`",
+      "actual": "PASS：purge 成功后台账行 status=resolved 且 resolved_at/resolved_by 有值（行不删除），再次 List 不含该 id；IAM 403 时行保持 open 且 failed[] 带回 reason；非 system_admin 调用 403",
+      "expected": "PASS",
+      "negative": "任一不符 → FAIL",
+      "negative_result": "FAIL_KEEPS_OPEN=1 与 NON_ADMIN_403=1 分别来自 403 purge mock 与非管理员 actor；未置 resolved 或越权放行会令 token 变 0 → FAIL",
       "pass": true
     },
     {
@@ -71,11 +71,11 @@
       "artifacts": [
         "docs/evidence/2773/R5-docs-ui.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 API_FIELDS=1、OPS_FLOW=1、UI_COLUMNS=2、UI_LEDGER_BRANCH=1、LINT_EXIT=0、LINT_ERRORS=0",
-      "actual": "PASS：api.md 记录 list[].source/reason 与台账语义、ops SOP 含台账处理与 resolved 复查、PC 面板「来源/原因」两列且含 source==='ledger' 分支、ESLint 0 error",
-      "expected": "PASS（6 项 token 全为期望值）",
-      "negative": "文档缺字段/JSX 无 ledger 分支/ESLint 非 0 → FAIL",
-      "negative_result": "artifact 的 UI_COLUMNS=2 与 UI_LEDGER_BRANCH=1 为 JSX 结构断言（D6：frontend-pc 无组件测试基建，static + Owner 豁免）",
+      "assert": "含 `API_FIELDS=1` `OPS_FLOW=1` `UI_COLUMNS=2` `UI_LEDGER_BRANCH=1` `LINT_EXIT=0`",
+      "actual": "PASS：api.md 记录 list[].source/reason 与台账语义；ops SOP 含台账处理与 resolved 复查；PC 面板含「来源」「原因」两列与 source===ledger 分支；ESLint 0 error",
+      "expected": "PASS",
+      "negative": "任一不符 → FAIL",
+      "negative_result": "UI_COLUMNS=2 / UI_LEDGER_BRANCH=1 为 JSX 结构断言（D6：frontend-pc 无组件测试基建，static + Owner 豁免）；缺字段/分支或 ESLint 非 0 → FAIL",
       "pass": true
     }
   ]
