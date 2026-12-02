@@ -1,16 +1,16 @@
 {
   "issue": 2827,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2827/tmp/pre-ready-2827.7RfOny/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2827/tmp/pre-ready-2827.zoEi3i/plan.md",
   "plan_sha256": "c8abd46231d19252e324222fb88dcbd53ce39fc2adf6b359b55f8c6482b15c67",
   "config_sha": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
   "provenance": {
-    "build": "1.0.427b66f",
-    "commit": "427b66f09a6aeaed133529399da45719924f6ad0",
+    "build": "1.0.158b2f2",
+    "commit": "158b2f2ce227c400eeaba26e5d501dff67ffe37d",
     "dirty": false
   },
-  "summary": "tmp/pre-ready-2827-summary.md",
-  "timestamp": "20261202-201240",
+  "summary": "tmp/fix-summary-2827.md",
+  "timestamp": "20261202-233925",
   "checks": [
     {
       "id": "P1",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "WARN",
-      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",

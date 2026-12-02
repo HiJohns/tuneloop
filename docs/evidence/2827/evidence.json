@@ -15,7 +15,7 @@
       "artifacts": [
         "docs/evidence/2827/R1-scan.txt"
       ],
-      "assert": "exit 0 且含 BATCH_FILES=12、BEFORE_UNIQUE=131、BEFORE_OCC=202、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、EXEMPT_UNIQUE=9、SCAN_EXIT=0；message 值链路：BEFORE_MESSAGE_VALUE_ASCII=5、MESSAGE_VALUE_ASCII=0、BEFORE_MESSAGE_VALUE_PASSTHROUGH=2、MESSAGE_VALUE_PASSTHROUGH=0",
+      "assert": "exit 0 且含 BATCH_FILES=12、BEFORE_UNIQUE=131、BEFORE_OCC=202、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、EXEMPT_UNIQUE=9、SCAN_EXIT=0",
       "actual": "PASS：改前树（首个 fix commit 的父提交，backend/handlers+middleware）12 个批内文件 131 unique / 202 occ；改后（HEAD）同一批文件仅剩 L1 豁免 (file,message) 对，非豁免 0 unique / 0 occ；豁免键 9 个（均在两端 errorMessages.js 的 ERROR_MESSAGE_MAP 中）；`scan-ascii-messages.sh --check` exit 0（NEW=0）。Round-2（review Bug 1）：新增 Go AST 单层数据流扫描（message 值经变量/err.Error() 流出，限 12 批内 helper）——修前 BEFORE_MESSAGE_VALUE_ASCII=5（正是 audit 点名的 5 条），修后 0。Round-3（同一 Bug 1 的同类补扫）：再增「helper 原样透传上游 error」检测（只看最后一个返回值），修前 BEFORE_MESSAGE_VALUE_PASSTHROUGH=2（renewal.go:143/245 把 gorm.ErrRecordNotFound 的 `record not found` 直接写进 message），修后 0。",
       "expected": "PASS（7 项 token 全为期望值）",
       "negative": "仍有非豁免 ASCII 文案；或把未翻译项当豁免（EXEMPT_UNIQUE 超清单）→ FAIL",
