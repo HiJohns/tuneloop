@@ -29,10 +29,10 @@
       "artifacts": [
         "docs/evidence/2773/R2-ledger-write.txt"
       ],
-      "assert": "含 `HTTP_STATUS=500` `ORPHAN_FLAG=1` `LEDGER_ROWS=1` `REASON=bind_failed` `DEDUP_ROWS=1`",
-      "actual": "PASS：fake IAM（create 200 / bind 404 / purge 403）下 CreateUser 仍返回 500 + data.orphan=true；iam_orphan_records 恰 1 行 reason=bind_failed status=open；同账号重复失败 upsert 后仍 1 行",
+      "assert": "含 `HTTP_STATUS=500` `ORPHAN_FLAG=1` `LEDGER_ROWS=1` `REASON=bind_failed` `DEDUP_ROWS=1` `LOCAL_TX_HTTP_STATUS=500` `LOCAL_TX_ORPHAN_FLAG=1` `LOCAL_TX_LEDGER_ROWS=1` `LOCAL_TX_REASON=local_tx_failed` `LOCAL_TX_LEDGER_STATUS=open` `LOCAL_TX_DEDUP_ROWS=1`",
+      "actual": "PASS：① fake IAM（create 200 / bind 404 / purge 403）下 CreateUser 返回 500 + data.orphan=true，iam_orphan_records 恰 1 行 reason=bind_failed status=open，同账号重复失败 upsert 后仍 1 行；② 本地事务失败分支（merchant_direct 无商户行 → transaction 回滚；bind 成功、purge 403）同样写台账：reason=local_tx_failed status=open、重复触发 upsert 后仍 1 行（D3 两处回滚失败均已断言）",
       "expected": "PASS",
-      "negative": "任一不符 → FAIL",
+      "negative": "任一不符 → FAIL（含 local_tx_failed 分支不得漏写台账）",
       "negative_result": "红绿实证：把 recordIAMOrphanLedger 改为直接 return false → LEDGER_ROWS actual 0（expected 1）、REASON 空 → FAIL；恢复后 PASS。DEDUP_ROWS=1 来自第二次真实调用",
       "pass": true
     },

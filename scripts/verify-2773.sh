@@ -102,22 +102,24 @@ case "$MODE" in
     ;;
   r2)
     NAME="R2-ledger-write.txt"
-    ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestIAMOrphanLedgerWrite_2773' -count=1 -v -timeout 15m ) \
+    ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestIAMOrphanLedger(Write|LocalTxFailed)_2773' -count=1 -v -timeout 15m ) \
       > "$WORK/r2.gotest.log" 2>&1
     TEST_RC=$?
     {
       printf '%s\n' "$PROV"
       printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
       printf 'FIX_REF=%s\n' "$FIX_SHA"
-      echo "# fake IAM：create 200 / bind 404 / purge 403 → CreateUser 500 + data.orphan + 台账 upsert"
+      echo "# fake IAM：create 200 / bind 404 或 200 / purge 403 → CreateUser 500 + data.orphan + 台账 upsert"
       printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
-      grep -oE '(HTTP_STATUS|ORPHAN_FLAG|LEDGER_ROWS|REASON|LEDGER_STATUS|DEDUP_ROWS)=[A-Za-z0-9_]+' "$WORK/r2.gotest.log" | tr '\n' ' ' | sed 's/ $/\n/'
+      grep -oE '(LOCAL_TX_)?(HTTP_STATUS|ORPHAN_FLAG|LEDGER_ROWS|REASON|LEDGER_STATUS|DEDUP_ROWS)=[A-Za-z0-9_]+' "$WORK/r2.gotest.log" | tr '\n' ' ' | sed 's/ $/\n/'
       grep -E '^--- (PASS|FAIL): Test' "$WORK/r2.gotest.log"
       if [ "$TEST_RC" = "0" ]; then echo "R2_OK"; else echo "R2_FAIL"; fi
     } > "$LOG" 2>&1
     grep -q '^R2_OK$' "$LOG" || RC=1
     require_tokens "$LOG" 'GO_TEST_EXIT=0' 'HTTP_STATUS=500' 'ORPHAN_FLAG=1' 'LEDGER_ROWS=1' \
-      'REASON=bind_failed' 'DEDUP_ROWS=1' || RC=1
+      'REASON=bind_failed' 'DEDUP_ROWS=1' 'LOCAL_TX_HTTP_STATUS=500' 'LOCAL_TX_ORPHAN_FLAG=1' \
+      'LOCAL_TX_LEDGER_ROWS=1' 'LOCAL_TX_REASON=local_tx_failed' 'LOCAL_TX_LEDGER_STATUS=open' \
+      'LOCAL_TX_DEDUP_ROWS=1' || RC=1
     ;;
   r3)
     NAME="R3-list-merge.txt"

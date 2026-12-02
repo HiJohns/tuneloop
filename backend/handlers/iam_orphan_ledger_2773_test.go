@@ -35,7 +35,9 @@ import (
 	"tuneloop-backend/testutil"
 )
 
-// clearLedger2773 清空台账：该表不在 testfixtures.allTables 内，不会被 ResetTestDB 清。
+// clearLedger2773 清空台账。ResetTestDB 实际会 TRUNCATE pg_tables 中有数据的全部表
+// （含 iam_orphan_records），这里显式清一次只是防御：直接调用 SetupTestDB 而未
+// reset 的用例仍能得到干净台账。
 func clearLedger2773(t *testing.T, db *gorm.DB) {
 	t.Helper()
 	require.NoError(t, db.Exec("DELETE FROM iam_orphan_records").Error)
@@ -217,6 +219,107 @@ func TestIAMOrphanLedgerWrite_2773(t *testing.T) {
 	assert.EqualValues(t, 1, dedupRows, "重复触发不得产生第二行")
 
 	t.Logf("HTTP_STATUS=%d ORPHAN_FLAG=%d LEDGER_ROWS=%d REASON=%s LEDGER_STATUS=%s DEDUP_ROWS=%d PURGE_CALLS=%d",
+		status, orphanFlag, rows, reason, rowStatus, dedupRows, purgeCalls)
+}
+
+// R2 第二态：本地事务失败（merchant_direct 无商户行）同样写台账，reason=local_tx_failed。
+// 与 bind_failed 同属 D3 的「两处 CreateUser 回滚失败」，此前零断言。
+func TestIAMOrphanLedgerLocalTxFailed_2773(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := testfixtures.SetupTestDB(t)
+	testutil.SetDB(t, db)
+	clearLedger2773(t, db)
+
+	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
+	operatorID := uuid.New().String()
+	require.NoError(t, db.Create(&models.User{
+		ID: operatorID, IAMSub: operatorID, TenantID: tenantID, OrgID: tenantID,
+		Username: "op2773l", Role: "ADMIN", Status: "active",
+	}).Error)
+
+	iamUserID := uuid.New().String()
+	purgeCalls := 0
+	startIAMMock2364(t, func(mux *http.ServeMux) {
+		// bind 成功（非 GET 返回 success）→ 才能走到本地事务失败分支。
+		mux.HandleFunc("/api/v1/organizations/", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				writeJSON2364(w, map[string]interface{}{"id": tenantID, "name": "MerchantOrg", "is_primary": false})
+				return
+			}
+			writeJSON2364(w, map[string]interface{}{"success": true})
+		})
+		mux.HandleFunc("/api/v1/users", func(w http.ResponseWriter, r *http.Request) {
+			writeJSON2364(w, map[string]interface{}{"data": map[string]interface{}{
+				"user_id": iamUserID, "status": "pending",
+			}})
+		})
+		mux.HandleFunc("/api/v1/users/"+iamUserID+"/purge", func(w http.ResponseWriter, r *http.Request) {
+			purgeCalls++
+			w.WriteHeader(http.StatusForbidden)
+			writeJSON2364(w, map[string]string{"error": "only namespace admin can purge users"})
+		})
+		mux.HandleFunc("/api/v1/namespaces/", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+			writeJSON2364(w, map[string]string{"error": "not found"})
+		})
+	})
+
+	router := gin.New()
+	router.Use(injectActor2364(tenantID, tenantID, operatorID, "ADMIN"))
+	h := &UserStaffHandler{}
+	router.POST("/users", h.CreateUser)
+
+	create := func() *httptest.ResponseRecorder {
+		body, _ := json.Marshal(map[string]interface{}{
+			"user_type":     "merchant_direct",
+			"username":      "orphan_local_tx_2773",
+			"name":          "本地事务失败孤儿",
+			"phone":         "13800002774",
+			"auto_generate": true,
+		})
+		req := httptest.NewRequest(http.MethodPost, "/users", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w
+	}
+
+	w := create()
+	status := w.Code
+	var resp map[string]interface{}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp), "body=%s", w.Body.String())
+	data, _ := resp["data"].(map[string]interface{})
+	orphanFlag := 0
+	if data != nil && data["orphan"] == true {
+		orphanFlag = 1
+	}
+
+	var stored []models.IAMOrphanRecord
+	require.NoError(t, db.Where("iam_user_id = ?", iamUserID).Find(&stored).Error)
+	rows := len(stored)
+	reason := ""
+	rowStatus := ""
+	if rows == 1 {
+		reason = stored[0].Reason
+		rowStatus = stored[0].Status
+	}
+
+	// 同一账号再次失败：upsert，不产生第二行。
+	w = create()
+	require.Equal(t, http.StatusInternalServerError, w.Code, "body=%s", w.Body.String())
+	var dedupRows int64
+	require.NoError(t, db.Model(&models.IAMOrphanRecord{}).Where("iam_user_id = ?", iamUserID).Count(&dedupRows).Error)
+
+	assert.Equal(t, http.StatusInternalServerError, status, "响应语义不得改变")
+	assert.Equal(t, 1, orphanFlag, "必须保留 data.orphan=true")
+	assert.Equal(t, 1, rows, "台账必须恰 1 行")
+	assert.Equal(t, services.OrphanReasonLocalTxFailed, reason)
+	assert.Equal(t, services.OrphanRecordOpen, rowStatus)
+	assert.EqualValues(t, 1, dedupRows, "重复触发不得产生第二行")
+	assert.Equal(t, 2, purgeCalls, "每次失败都要尝试 purge（两次请求各一次）")
+
+	t.Logf("LOCAL_TX_HTTP_STATUS=%d LOCAL_TX_ORPHAN_FLAG=%d LOCAL_TX_LEDGER_ROWS=%d LOCAL_TX_REASON=%s LOCAL_TX_LEDGER_STATUS=%s LOCAL_TX_DEDUP_ROWS=%d LOCAL_TX_PURGE_CALLS=%d",
 		status, orphanFlag, rows, reason, rowStatus, dedupRows, purgeCalls)
 }
 
