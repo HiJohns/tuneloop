@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 	"time"
 	"tuneloop-backend/bindmsg"
@@ -126,7 +127,9 @@ func ListDiscountCodeUsages(c *gin.Context) {
 	}
 	var usages []models.DiscountCodeUsage
 	if err := query.Order("created_at DESC").Find(&usages).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": err.Error()})
+		// #2771 / #2560: 原始 DB 错误只进日志，用户只看到固定中文文案
+		log.Printf("[DiscountCode] list usages failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询优惠码使用记录失败，请稍后重试"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": usages})
@@ -148,7 +151,7 @@ func ApplyDiscountCode(c *gin.Context) {
 
 	var code models.DiscountCode
 	if err := db.Where("code = ?", req.Code).First(&code).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "discount code not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "优惠码不存在，请检查后重新输入"})
 		return
 	}
 	if !code.IsActive {
