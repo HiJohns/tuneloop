@@ -1,197 +1,694 @@
 #!/usr/bin/env bash
-# scan-bind-code.sh — 「bindmsg 出口业务码必须是 40002」防漂移闸（#2769）。
+# scan-bind-code.sh — 「bindmsg 出口业务码 + 手写绑定分支」防漂移闸（#2769 / #2877 S1）。
 #
-# 背景：同一类「请求体绑定失败」曾同时回 40000 / 40001 / 40002（33 处无业务规律），
-# 三张绑定文案表的 code 字段把漂移固化成了契约。本闸让漂移无法再静默进入主干。
+# 背景：同一类「请求体绑定失败」曾同时回 40000 / 40001 / 40002（33 处无业务规律）。
+# #2769 收了「bindmsg 出口码必须 40002」的出口侧；本单（#2877 S1）把闸扩面到手写
+# `c.ShouldBind*` 分支本身：任何未走 bindmsg 出口、或静默吞掉绑定错误的分支都判红。
 #
 # 用法：
-#   bash scripts/scan-bind-code.sh --check      # 全部出口必须 40002；违规 → exit 1
-#   bash scripts/scan-bind-code.sh --report     # 打印统计 + 逐条明细（不判红）
-#   bash scripts/scan-bind-code.sh --self-test  # 夹具自检：一条 40001 假出口必须判红
+#   bash scripts/scan-bind-code.sh --report        # 打印指标 + 逐条明细（不判红；缺失基线时自动落盘）
+#   bash scripts/scan-bind-code.sh --check         # 判红（红因只允许 §3 列出的几类）
+#   bash scripts/scan-bind-code.sh --write-baseline# 重新生成 docs/ops/bind-handwritten-baseline.txt
+#   bash scripts/scan-bind-code.sh --self-test     # 8 夹具自检（红绿 + 伪附回归）
 #
-# 解析方式：以 `bindmsg.Message(` / `bindmsg.MessageScoped(` 为锚点，在前后 400 字符
-# 窗口内取最近的 `"code": N`；取不到 → UNRESOLVED 并 exit 2（不静默当 0）。
-# `--check` 同时要求计划 §1 清单（CHECKLIST，33 条文件:行锚点）全部命中且为 40002；
-# 任一条目因行号漂移失配 → `CHECKLIST_MISS` + `CHECKLIST_DRIFT=1` + exit 1
-# （#2769 Round 1 低危建议 1：漂移不得让覆盖率静默下降）。`--self-test` 的夹具建在
-# 项目 `tmp/` 下（仓库约定：临时目录一律用项目 tmp/）。
+# 环境变量（夹具/漂移测试用）：
+#   BIND_SCAN_ROOT        扫描根（默认仓库根；只扫 <root>/backend/handlers/*.go）
+#   BIND_ANCHORS_FILE     bindmsg 出口锚点文件（默认 docs/ops/bind-exit-anchors.txt）
+#   BIND_BASELINE_FILE    手写基线文件（默认 docs/ops/bind-handwritten-baseline.txt）
+#   BIND_BASELINE_BOOTSTRAP=0  禁止 --report 自动落盘基线（夹具使用）
 #
-# 输出（机器可判定）：
-#   BIND_SITES=<出口数> CODE_40002=<数> CODE_OTHER=<数> UNRESOLVED=<数>
-#   CHECKLIST_COVERED=<计划 §1 清单中被确认 40002 的条数>
-#   OK: <file>:<line> <code> / VIOLATION: <file>:<line> code=<n>
-#   SCAN_EXIT=0|1|2
+# ── 判定口径（唯一权威；#2877 Rev.2 §3.1–§3.3）─────────────────────────────
+# 分支定位（严格 locator，禁止伪附）：
+#   1. 内联式   `if <err> := c.ShouldBind...; <cond> { ... }`      → 分支体 = 该 if 块
+#   2. 相邻式   `<err> := c.ShouldBind...` + 紧邻 `if <err> != nil { ... }` → 该 if 块
+#   3. 丢弃式   `_ = c.ShouldBind...` / 裸调用                      → 无分支 = UNHANDLED
+#   4. 反向式   `if <err> := c.ShouldBind...; <err> == nil { ... }` → 无失败响应 = UNHANDLED
+#   5. 其它形态（helper 抽走 / 赋值与判断之间插入其它语句 / 条件不闭合）→ UNRESOLVED（exit 2）
+#   硬约束：定位失败时**禁止**把后续任意 `if err != nil { ... }` 当成本站点的分支。
+#
+# 分类：
+#   COMPLIANT_BINDMSG   走 bindmsg.Message(Scoped)，code=40002，条件为纯 err != nil
+#   VIOLATION_EXIT      走 bindmsg 但 code != 40002
+#   VIOLATION_PURE      未走 bindmsg，条件为纯 err != nil，分支有响应
+#   VIOLATION_MIXED     条件同时含 err != nil 与业务字段判断（必须拆两支）
+#   VIOLATION_UNHANDLED 绑定错误被丢弃 / 只在成功时读取 / 失败后不响应
+#   UNRESOLVED          分支体无法定位或条件不闭合（exit 2，不得当 0）
+#   VIOLATION = HANDWRITTEN_VIOLATION = MIXED + PURE + UNHANDLED（手写未迁移站点数，单一含义）
+#
+# ── 工具盲区（本闸已知边界，改动前先读）─────────────────────────────────────
+#   1. 伪附：丢弃式调用后紧跟的 `if err := db...; err != nil { code 40400 }` 不是绑定
+#      分支，禁止归属（#2877 实测：原基线的 40400/40404 条目全是伪附）。
+#   2. 绑定被抽到 helper（`bindOrFail(c,&req)`）时 `err` 分支不在 handler 本体 →
+#      该锚点从基线消失 → BASELINE_MISS 判红；不猜、不自动迁移锚点。
+#   3. 闸只看「是否走 bindmsg + 码是否 40002」；文案语义（字段称呼、scoped 同名异义）
+#      不在本闸范围，Message 与 MessageScoped 都算合规。
+#   4. 只扫 `backend/handlers`（BIND_SCAN_ROOT 可覆盖）；backend/internal 与
+#      backend/services 不在本闸范围。
+#   5. 多行 condition：mixed 判定基于 `{` 之前的**完整条件文本**（含换行），不得只看首行。
+#
+# 输出（机器可判定；指标块在前，SCAN_EXIT 在最后）：
+#   TOTAL_BIND_SITES= BIND_SITES= CODE_40002= CODE_OTHER= VIOLATION_EXIT= KNOWN_VIOLATION=
+#   HANDWRITTEN_BIND_SITES= HANDWRITTEN_OK= HANDWRITTEN_MIXED= HANDWRITTEN_PURE=
+#   HANDWRITTEN_UNHANDLED= HANDWRITTEN_ALLOWLISTED= HANDWRITTEN_VIOLATION= VIOLATION=
+#   UNRESOLVED= ANCHOR_COVERED= ANCHOR_MISS= ANCHOR_NEW= BASELINE_MISS= BASELINE_DIFF=
+#   HANDWRITTEN_NEW= ALLOWLIST_UNKNOWN= SCAN_EXIT=0|1|2
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 
 SCAN_ROOT="${BIND_SCAN_ROOT:-$ROOT}"
+ANCHORS_FILE="${BIND_ANCHORS_FILE:-$ROOT/docs/ops/bind-exit-anchors.txt}"
+BASELINE_FILE="${BIND_BASELINE_FILE:-$ROOT/docs/ops/bind-handwritten-baseline.txt}"
+BASELINE_BOOTSTRAP="${BIND_BASELINE_BOOTSTRAP:-1}"
+
+# 业务分支豁免表：S1 冻结为空集（D2）。非空条目必须是基线锚点，否则 ALLOWLIST_UNKNOWN 判红；
+# 新增任意条目须 Architect 另立合同变更。
+BUSINESS_BRANCH_ALLOWLIST=()
+
 MODE="${1:---check}"
 case "$MODE" in
-  --check|--report|--self-test) ;;
-  -h|--help) sed -n '2,24p' "${BASH_SOURCE[0]}"; exit 0 ;;
-  *) echo "usage: $0 [--check|--report|--self-test]" >&2; exit 2 ;;
+  --check|--report|--self-test|--write-baseline) ;;
+  -h|--help) sed -n '2,60p' "${BASH_SOURCE[0]}"; exit 0 ;;
+  *) echo "usage: $0 [--check|--report|--self-test|--write-baseline]" >&2; exit 2 ;;
 esac
 
-# Plan §1 checklist: the 33 sites that answered 40000/40001 before #2769.
-CHECKLIST="backend/handlers/api.go:867
-backend/handlers/api.go:934
-backend/handlers/api.go:1066
-backend/handlers/confirmation_session.go:70
-backend/handlers/face_verify.go:47
-backend/handlers/face_verify.go:106
-backend/handlers/iam_orphan.go:213
-backend/handlers/instrument.go:960
-backend/handlers/lease.go:130
-backend/handlers/lease.go:189
-backend/handlers/lease.go:345
-backend/handlers/lease.go:401
-backend/handlers/merchant.go:201
-backend/handlers/merchant.go:685
-backend/handlers/merchant.go:765
-backend/handlers/merchant_member.go:148
-backend/handlers/merchant_member.go:484
-backend/handlers/merchant_member.go:971
-backend/handlers/permission_manage.go:120
-backend/handlers/permission_manage.go:169
-backend/handlers/pricing.go:122
-backend/handlers/pricing.go:257
-backend/handlers/role_manage.go:126
-backend/handlers/role_manage.go:177
-backend/handlers/setup.go:65
-backend/handlers/site_member.go:91
-backend/handlers/site_member.go:181
-backend/handlers/transit_site_admin.go:430
-backend/handlers/user_staff.go:208
-backend/handlers/user_staff.go:1348
-backend/handlers/user_staff.go:1878
-backend/handlers/user_staff.go:2518
-backend/handlers/user_staff.go:2579"
-
-scan() { # <scan-root> <default|checklist-only> [strict-checklist]
-  local root="$1" mode="$2" strict="${3:-1}"
-  BIND_SCAN_ROOT="$root" BIND_CHECKLIST="$CHECKLIST" BIND_MODE="$mode" \
-    BIND_STRICT_CHECKLIST="$strict" python3 - <<'PY'
+scan() { # <mode: report|check> [bootstrap]
+  local mode="$1" bootstrap="${2:-0}"
+  BIND_SCAN_ROOT="$SCAN_ROOT" \
+  BIND_ANCHORS_FILE="$ANCHORS_FILE" \
+  BIND_BASELINE_FILE="$BASELINE_FILE" \
+  BIND_MODE="$mode" \
+  BIND_BASELINE_BOOTSTRAP="$bootstrap" \
+  BIND_ALLOWLIST="$(IFS=,; echo "${BUSINESS_BRANCH_ALLOWLIST[*]:-}")" \
+  BIND_BASELINE_REL="${BASELINE_FILE#"$ROOT"/}" \
+  BIND_ANCHORS_REL="${ANCHORS_FILE#"$ROOT"/}" \
+    python3 - <<'PY'
 import os, pathlib, re, sys
+from collections import Counter, OrderedDict
 
 root = pathlib.Path(os.environ['BIND_SCAN_ROOT'])
 mode = os.environ['BIND_MODE']
-strict_checklist = os.environ.get('BIND_STRICT_CHECKLIST', '1') == '1'
-anchor = re.compile(r'bindmsg\.Message(?:Scoped)?\(')
-code_re = re.compile(r'"code"\s*:\s*(\d+)')
+anchors_file = pathlib.Path(os.environ['BIND_ANCHORS_FILE'])
+baseline_file = pathlib.Path(os.environ['BIND_BASELINE_FILE'])
+bootstrap = os.environ.get('BIND_BASELINE_BOOTSTRAP', '0') == '1'
+baseline_rel = os.environ.get('BIND_BASELINE_REL') or str(baseline_file)
+anchors_rel = os.environ.get('BIND_ANCHORS_REL') or str(anchors_file)
+allowlist = set(x for x in os.environ.get('BIND_ALLOWLIST', '').split(',') if x)
+
+KNOWN_EXIT_ANCHOR = 'instrument_batch_import.go:ExecuteBatchImport'
+KNOWN_EXIT_TOKEN = 'INSTRUMENT_BATCH_IMPORT_445'
+
+handlers_dir = root / 'backend' / 'handlers'
+if not handlers_dir.is_dir():
+    print(f'TOTAL_BIND_SITES=0')
+    print(f'UNRESOLVED=1')
+    print(f'UNRESOLVED: <scan-root>:{handlers_dir} reason=missing-handlers-dir')
+    print('SCAN_EXIT=2')
+    sys.exit(2)
+
+CALL_RE = re.compile(r'\bc\.ShouldBind(?:JSON|Query|Uri|Header|TOML|YAML|XML|Form|FormPost|FormMultipart|ProtoBuf)?\(')
+FUNC_RE = re.compile(r'^func\s+(?:\([^)]*\)\s*)?(\w+)\s*\(', re.M)
+CODE_RE = re.compile(r'"code"\s*:\s*(\d+)')
+RESP_RE = re.compile(r'\bc\.(?:JSON|Abort|AbortWithStatus|AbortWithStatusJSON|String|Data|Status|Redirect|HTML|File|Stream)\s*\(')
+BUSINESS_RE = re.compile(r'\breq\.|\bbody\.|\bpayload\.|\bupdate\.|\blen\(|\bstrings\.')
+
+
+def find_close_paren(text, open_idx):
+    depth, i, n = 0, open_idx, len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '"':
+            i += 1
+            while i < n:
+                if text[i] == '\\':
+                    i += 2
+                    continue
+                if text[i] == '"':
+                    break
+                i += 1
+        elif ch == '`':
+            i += 1
+            while i < n and text[i] != '`':
+                i += 1
+        elif ch == '(':
+            depth += 1
+        elif ch == ')':
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return -1
+
+
+def find_header_brace(text, start):
+    depth, i, n = 0, start, len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '/' and i + 1 < n and text[i + 1] == '/':
+            j = text.find('\n', i)
+            i = n if j < 0 else j
+            continue
+        if ch == '"':
+            i += 1
+            while i < n:
+                if text[i] == '\\':
+                    i += 2
+                    continue
+                if text[i] == '"':
+                    break
+                i += 1
+        elif ch == '`':
+            i += 1
+            while i < n and text[i] != '`':
+                i += 1
+        elif ch in '([{':
+            if ch == '{' and depth == 0:
+                return i
+            depth += 1
+        elif ch in ')]}':
+            depth -= 1
+        i += 1
+    return -1
+
+
+def find_block_end(text, brace_idx):
+    depth, i, n = 0, brace_idx, len(text)
+    while i < n:
+        ch = text[i]
+        if ch == '"':
+            i += 1
+            while i < n:
+                if text[i] == '\\':
+                    i += 2
+                    continue
+                if text[i] == '"':
+                    break
+                i += 1
+        elif ch == '`':
+            i += 1
+            while i < n and text[i] != '`':
+                i += 1
+        elif ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return -1
+
+
+def func_at(text, pos):
+    name = None
+    for m in FUNC_RE.finditer(text, 0, pos):
+        name = m.group(1)
+    return name
+
+
+def body_facts(body):
+    has_bind = 'bindmsg.Message' in body
+    m = CODE_RE.search(body)
+    code = m.group(1) if m else None
+    has_resp = bool(RESP_RE.search(body))
+    return has_bind, code, has_resp
+
+
+def classify_pure(var, cond, body):
+    has_bind, code, has_resp = body_facts(body)
+    if cond == f'{var} == nil':
+        return 'VIOLATION_UNHANDLED', 'reverse-form', code
+    if cond == f'{var} != nil':
+        if has_bind:
+            return ('COMPLIANT_BINDMSG', '', code) if code == '40002' else ('VIOLATION_EXIT', '', code)
+        if not has_resp:
+            return 'VIOLATION_UNHANDLED', 'no-response', code
+        return 'VIOLATION_PURE', '', code
+    if f'{var} != nil' in cond:
+        if BUSINESS_RE.search(cond):
+            return 'VIOLATION_MIXED', 'mixed-condition', code
+        if has_bind and code == '40002':
+            return 'COMPLIANT_BINDMSG', '', code
+        if not has_resp:
+            return 'VIOLATION_UNHANDLED', 'no-response', code
+        return 'VIOLATION_PURE', 'non-canonical-cond', code
+    return 'UNRESOLVED', 'unparsable-condition', code
+
 
 sites = []
-unresolved = []
-for path in sorted((root / 'backend/handlers').glob('*.go')):
+for path in sorted(handlers_dir.glob('*.go')):
     if path.name.endswith('_test.go'):
         continue
     text = path.read_text()
-    for m in anchor.finditer(text):
+    base = path.name
+    for m in CALL_RE.finditer(text):
         pos = m.start()
-        line = text[:pos].count('\n') + 1
-        window = text[max(0, pos - 400):pos]
-        matches = list(code_re.finditer(window))
-        if matches:
-            code = matches[-1].group(1)
-        else:
-            fwd = list(code_re.finditer(text[pos:pos + 400]))
-            code = fwd[0].group(1) if fwd else None
-        rel = str(path.relative_to(root))
-        if code is None:
-            unresolved.append((rel, line, 'UNRESOLVED'))
-        else:
-            sites.append((rel, line, code))
+        call_open = text.index('(', pos)
+        call_close = find_close_paren(text, call_open)
+        line_start = text.rfind('\n', 0, pos) + 1
+        before = text[line_start:pos]
+        lineno = text[:pos].count('\n') + 1
+        fn = func_at(text, pos) or '<unknown>'
+        anchor = f'{base}:{fn}'
+        inline = re.match(r'^\s*if\s+(\w+)\s*:=\s*$', before)
+        assign = re.match(r'^\s*(\w+)\s*:=\s*$', before)
+        if inline:
+            var = inline.group(1)
+            semi = text.find(';', call_close)
+            if semi < 0:
+                sites.append(dict(anchor=anchor, line=lineno, cls='UNRESOLVED', code=None, detail='no-semicolon'))
+                continue
+            brace = find_header_brace(text, semi + 1)
+            if brace < 0:
+                sites.append(dict(anchor=anchor, line=lineno, cls='UNRESOLVED', code=None, detail='no-header-brace'))
+                continue
+            cond = ' '.join(text[semi + 1:brace].split())
+            end = find_block_end(text, brace)
+            if end < 0:
+                sites.append(dict(anchor=anchor, line=lineno, cls='UNRESOLVED', code=None, detail='unclosed-block'))
+                continue
+            body = text[brace + 1:end]
+            cls, detail, code = classify_pure(var, cond, body)
+            sites.append(dict(anchor=anchor, line=lineno, cls=cls, code=code, detail=detail or cond[:80]))
+            continue
+        if re.match(r'^\s*_\s*=\s*$', before):
+            sites.append(dict(anchor=anchor, line=lineno, cls='VIOLATION_UNHANDLED', code=None, detail='discard-call'))
+            continue
+        if before.strip() == '':
+            sites.append(dict(anchor=anchor, line=lineno, cls='VIOLATION_UNHANDLED', code=None, detail='bare-call'))
+            continue
+        if assign:
+            var = assign.group(1)
+            rest = text[call_close + 1:]
+            m2 = re.match(r'\s*(?://[^\n]*\n\s*)*if\s+' + re.escape(var) + r'\s*(!=\s*nil|==\s*nil)\s*\{', rest)
+            if m2:
+                brace = call_close + 1 + m2.end() - 1
+                end = find_block_end(text, brace)
+                if end < 0:
+                    sites.append(dict(anchor=anchor, line=lineno, cls='UNRESOLVED', code=None, detail='unclosed-block-adjacent'))
+                    continue
+                body = text[brace + 1:end]
+                op = '== nil' if m2.group(1).startswith('==') else '!= nil'
+                cls, detail, code = classify_pure(var, f'{var} {op}', body)
+                sites.append(dict(anchor=anchor, line=lineno, cls=cls, code=code, detail='adjacent:' + (detail or '')))
+                continue
+            sites.append(dict(anchor=anchor, line=lineno, cls='UNRESOLVED', code=None, detail='adjacent-if-missing'))
+            continue
+        sites.append(dict(anchor=anchor, line=lineno, cls='UNRESOLVED', code=None, detail='unrecognised-call-form'))
 
-by_code = {}
-for _, _, code in sites:
-    by_code[code] = by_code.get(code, 0) + 1
+# ── 存活检查：锚点唯一（否则锚点断言不可判定）──────────────────────────────
+anchor_counts = Counter(s['anchor'] for s in sites)
+dups = sorted(a for a, n in anchor_counts.items() if n > 1)
 
-others = [(f, l, c) for f, l, c in sites if c != '40002']
+counts = Counter(s['cls'] for s in sites)
+bind_sites = counts['COMPLIANT_BINDMSG'] + counts['VIOLATION_EXIT']
+unresolved = counts['UNRESOLVED']
+exit_violations = sorted(s['anchor'] for s in sites if s['cls'] == 'VIOLATION_EXIT')
 
-checklist = [line.strip() for line in os.environ.get('BIND_CHECKLIST', '').splitlines() if line.strip()]
-covered = 0
-missing = []
-for entry in checklist:
-    rel, _, want_line = entry.rpartition(':')
-    key = (rel, int(want_line))
-    hit = [c for f, l, c in sites if (f, l) == key]
-    if hit and hit[0] == '40002':
-        covered += 1
-    else:
-        missing.append(f'{rel}:{want_line} (resolved={hit[0] if hit else "no-anchor-at-line"})')
+# ── 锚点文件（bindmsg 出口）────────────────────────────────────────────────
+def read_data_rows(path):
+    if not path.exists():
+        return []
+    rows = []
+    for line in path.read_text().splitlines():
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        rows.append(line.rstrip('\n'))
+    return rows
 
-print(f'BIND_SITES={len(sites)}')
-print(f'CODE_40002={by_code.get("40002", 0)}')
-print(f'CODE_OTHER={len(others)}')
-print(f'UNRESOLVED={len(unresolved)}')
-print(f'CHECKLIST_COVERED={covered}')
-print(f'CHECKLIST_TOTAL={len(checklist)}')
-print(f'CHECKLIST_MISS_COUNT={len(missing)}')
+anchor_rows = read_data_rows(anchors_file)
+anchor_expected = OrderedDict()
+for row in anchor_rows:
+    parts = row.split()
+    anchor_expected[parts[0]] = parts[1] if len(parts) > 1 else '40002'
+anchor_missing = [a for a in anchor_expected if a not in anchor_counts]
+anchor_covered = len(anchor_expected) - len(anchor_missing)
+# ANCHOR_NEW 只报告（S2–S5 迁移会自然新增 bindmsg 出口），不参与判红。
+# 口径：只对 bindmsg 出口站点取「文件内没有的锚点」，手写站点不计。
+anchor_new = sorted(
+    s['anchor'] for s in sites
+    if s['cls'] in ('COMPLIANT_BINDMSG', 'VIOLATION_EXIT') and s['anchor'] not in anchor_expected
+)
 
-for f, l, c in sites:
-    print(('OK: ' if c == '40002' else 'VIOLATION: ') + f'{f}:{l} code={c}')
-for f, l, c in unresolved:
-    print(f'UNRESOLVED: {f}:{l}')
-for entry in missing:
-    print(f'CHECKLIST_MISS: {entry}')
+# ── 基线（手写站点）───────────────────────────────────────────────────────
+baseline_rows = read_data_rows(baseline_file)
+live_handwritten = [
+    s for s in sites
+    if s['cls'] in ('VIOLATION_MIXED', 'VIOLATION_PURE', 'VIOLATION_UNHANDLED')
+]
+if baseline_rows:
+    baseline_order = [row.split('\t')[0] for row in baseline_rows]
+    baseline_meta = {}
+    for row in baseline_rows:
+        parts = row.split('\t')
+        baseline_meta[parts[0]] = parts[1] if len(parts) > 1 else ''
+    by_anchor = {s['anchor']: s for s in sites}
+    baseline_missing = [a for a in baseline_order if a not in by_anchor]
+    hw_ok = hw_allow = hw_mixed = hw_pure = hw_unhandled = 0
+    diff_rows = []
+    for a in baseline_order:
+        s = by_anchor.get(a)
+        if s is None:
+            continue
+        cls = s['cls']
+        if cls == 'COMPLIANT_BINDMSG':
+            hw_ok += 1
+        elif cls == 'VIOLATION_MIXED':
+            hw_mixed += 1
+        elif cls == 'VIOLATION_PURE':
+            hw_pure += 1
+        elif cls == 'VIOLATION_UNHANDLED':
+            hw_unhandled += 1
+        if cls != baseline_meta.get(a):
+            diff_rows.append((a, baseline_meta.get(a), cls))
+    hw_bind_sites = len(baseline_rows)
+    handwritten_new = sorted(
+        s['anchor'] for s in live_handwritten if s['anchor'] not in baseline_meta
+    )
+    allowlist_unknown = sorted(a for a in allowlist if a not in baseline_meta)
+    hw_allow = sum(1 for a in baseline_order if a in allowlist)
+else:
+    baseline_missing = []
+    diff_rows = []
+    hw_bind_sites = len(live_handwritten)
+    hw_ok = 0
+    hw_allow = 0
+    hw_mixed = counts['VIOLATION_MIXED']
+    hw_pure = counts['VIOLATION_PURE']
+    hw_unhandled = counts['VIOLATION_UNHANDLED']
+    handwritten_new = []
+    allowlist_unknown = sorted(allowlist)
 
-exit_code = 0
-if unresolved:
+hw_violation = hw_mixed + hw_pure + hw_unhandled
+violation = hw_violation
+
+# ── 恒等式自检（违反 → exit 2，不得静默）───────────────────────────────────
+identity_errors = []
+if dups:
+    identity_errors.append('anchor-not-unique:' + ','.join(dups[:5]))
+if violation != hw_violation:
+    identity_errors.append('violation-alias-mismatch')
+if not baseline_missing:
+    # 无漂移时恒等式必须成立（§3.3）。
+    if hw_ok + hw_allow + hw_mixed + hw_pure + hw_unhandled != hw_bind_sites:
+        identity_errors.append('handwritten-partition-mismatch')
+    if hw_ok + hw_allow + violation != hw_bind_sites:
+        identity_errors.append('handwritten-identity-mismatch')
+    if baseline_rows and hw_bind_sites != len(baseline_rows):
+        identity_errors.append('baseline-row-count-mismatch')
+else:
+    # 有漂移时（BASELINE_MISS 判红，exit 1）：缺失锚点不得被重复归入其它分类，
+    # 否则说明基线行集合本身被并发改写 → 才是解析/不变量错误（exit 2）。
+    if hw_ok + hw_allow + hw_mixed + hw_pure + hw_unhandled + len(baseline_missing) != hw_bind_sites:
+        identity_errors.append('handwritten-partition-mismatch-with-drift')
+if anchor_expected and anchor_covered != len(anchor_expected):
+    # 锚点缺失是红（ANCHOR_MISS），不是解析失败；只在 covered > total 时才是不变量错误。
+    if anchor_covered > len(anchor_expected):
+        identity_errors.append('anchor-coverage-overflow')
+
+# ── 基线落盘（首次 --report）──────────────────────────────────────────────
+baseline_written = 0
+if mode != 'check' and bootstrap and not baseline_rows and live_handwritten:
+    lines = [
+        '# bind-handwritten-baseline.txt — 手写绑定分支冻结基线（#2877 S1 / Rev.2）',
+        '#',
+        '# 冻结基线（#2877 S1）；终态 HANDWRITTEN_OK=88；S2–S5 只允许把 class 迁移为',
+        '# COMPLIANT_BINDMSG（并同步 code/line 参考列），禁止改行集合（锚点集）。',
+        '#',
+        '# 格式：<file:func>\t<class>\tcode=<n>\tline=<n>',
+        '#   file  相对 backend/handlers 的文件名；func 为最近的前置 func 声明名',
+        '#   class §3.2 分类（VIOLATION_MIXED/PURE/UNHANDLED；S2–S5 迁为 COMPLIANT_BINDMSG）',
+        '#   code  该分支内的响应码，code=0 表示分支内无响应码（静默吞错）',
+        '#   line  生成时行号，仅作参考，不参与断言',
+        '#',
+        '# 工具盲区（改闸门前必读）：',
+        '#   1. 丢弃式调用（_ = c.ShouldBindJSON）后紧跟的 db 错误分支不是绑定分支（伪附）。',
+        '#   2. 绑定抽到 helper 后 err 分支不在 handler 本体 → 锚点消失 → BASELINE_MISS 判红。',
+        '#   3. 只看「是否走 bindmsg + 码是否 40002」，文案语义不在本闸范围。',
+        '#   4. 只扫 backend/handlers（BIND_SCAN_ROOT 可覆盖）。',
+        '#   5. 多行 condition 按 `{` 之前的完整条件文本判定 mixed。',
+    ]
+    order = sorted(live_handwritten, key=lambda s: (s['anchor'].split(':')[0], s['line']))
+    for s in order:
+        lines.append(f"{s['anchor']}\t{s['cls']}\tcode={s['code'] or 0}\tline={s['line']}")
+    baseline_file.parent.mkdir(parents=True, exist_ok=True)
+    baseline_file.write_text('\n'.join(lines) + '\n')
+    baseline_written = 1
+
+# ── 判红 ─────────────────────────────────────────────────────────────────
+red_classes = []
+if violation > 0:
+    red_classes.append('VIOLATION')
+if counts['VIOLATION_EXIT'] > 0:
+    red_classes.append('VIOLATION_EXIT')
+if unresolved > 0:
+    red_classes.append('UNRESOLVED')
+if anchor_missing:
+    red_classes.append('ANCHOR_MISS')
+if baseline_missing:
+    red_classes.append('BASELINE_MISS')
+if handwritten_new:
+    red_classes.append('HANDWRITTEN_NEW')
+if allowlist_unknown:
+    red_classes.append('ALLOWLIST_UNKNOWN')
+
+if unresolved > 0 or identity_errors:
     exit_code = 2
-elif others:
+elif red_classes:
     exit_code = 1
-elif missing and strict_checklist:
-    # #2769 Round 1 audit（低危建议 1）：清单条目行号漂移过去会让
-    # CHECKLIST_COVERED 静默下降而闸仍然 0。现在清单未全覆盖即判红，漂移必须
-    # 显式修（更新 CHECKLIST 锚点），不得静默降级。
-    print('CHECKLIST_DRIFT=1')
-    exit_code = 1
+else:
+    exit_code = 0
+
+known_violation = KNOWN_EXIT_TOKEN if exit_violations == [KNOWN_EXIT_ANCHOR] else 'none'
+
+print(f'TOTAL_BIND_SITES={len(sites)}')
+print(f'BIND_SITES={bind_sites}')
+print(f'CODE_40002={counts["COMPLIANT_BINDMSG"]}')
+print(f'CODE_OTHER={counts["VIOLATION_EXIT"]}')
+print(f'VIOLATION_EXIT={counts["VIOLATION_EXIT"]}')
+print(f'KNOWN_VIOLATION={known_violation}')
+print(f'HANDWRITTEN_BIND_SITES={hw_bind_sites}')
+print(f'HANDWRITTEN_OK={hw_ok}')
+print(f'HANDWRITTEN_MIXED={hw_mixed}')
+print(f'HANDWRITTEN_PURE={hw_pure}')
+print(f'HANDWRITTEN_UNHANDLED={hw_unhandled}')
+print(f'HANDWRITTEN_ALLOWLISTED={hw_allow}')
+print(f'HANDWRITTEN_VIOLATION={hw_violation}')
+print(f'VIOLATION={violation}')
+print(f'UNRESOLVED={unresolved}')
+print(f'ANCHOR_COVERED={anchor_covered}')
+print(f'ANCHOR_MISS={len(anchor_missing)}')
+print(f'ANCHOR_NEW={len(anchor_new)}')
+print(f'BASELINE_MISS={len(baseline_missing)}')
+print(f'BASELINE_DIFF={len(diff_rows)}')
+print(f'HANDWRITTEN_NEW={len(handwritten_new)}')
+print(f'ALLOWLIST_UNKNOWN={len(allowlist_unknown)}')
+print(f'BASELINE_WRITTEN={baseline_written}')
+for err in identity_errors:
+    print(f'IDENTITY_ERROR={err}')
+
+for s in sites:
+    if s['cls'] == 'COMPLIANT_BINDMSG':
+        print(f"OK: {s['anchor']} line={s['line']} code={s['code']}")
+    elif s['cls'] == 'UNRESOLVED':
+        print(f"UNRESOLVED: {s['anchor']} line={s['line']} reason={s['detail']}")
+    else:
+        print(f"VIOLATION: {s['anchor']} line={s['line']} class={s['cls']} code={s['code']} {s['detail']}")
+for a in anchor_missing:
+    print(f'ANCHOR_MISS: {a}')
+for a in baseline_missing:
+    print(f'BASELINE_MISS: {a}')
+for a in handwritten_new:
+    print(f'HANDWRITTEN_NEW: {a}')
+for a in allowlist_unknown:
+    print(f'ALLOWLIST_UNKNOWN: {a}')
+for a, old, new in diff_rows:
+    print(f'BASELINE_DIFF: {a} baseline={old} current={new}')
+if red_classes:
+    print('RED: ' + ','.join(red_classes))
+if baseline_rows:
+    print(f'BASELINE_SOURCE={baseline_rel}')
+if anchor_rows:
+    print(f'ANCHOR_SOURCE={anchors_rel}')
 print(f'SCAN_EXIT={exit_code}')
 sys.exit(exit_code)
 PY
 }
 
+if [ "$MODE" = "--write-baseline" ]; then
+  BIND_BASELINE_BOOTSTRAP=1 scan report 1
+  exit $?
+fi
+
+if [ "$MODE" = "--report" ]; then
+  scan report "$BASELINE_BOOTSTRAP" || true
+  exit 0
+fi
+
 if [ "$MODE" = "--self-test" ]; then
   mkdir -p "$ROOT/tmp"
-  fixture="$(mktemp -d "$ROOT/tmp/bind-self.XXXXXX")"
+  fixture="$(mktemp -d "$ROOT/tmp/bind-selftest.XXXXXX")"
   trap 'rm -rf "$fixture"' EXIT
-  mkdir -p "$fixture/dirty/backend/handlers" "$fixture/clean/backend/handlers"
 
-  cat > "$fixture/dirty/backend/handlers/sample.go" <<'GO'
+  mkdir -p "$fixture"/{pure,clean,mixed,discard,reversed,falseattach,exitcode,allclean}/backend/handlers
+
+  # ① 纯手写 40001 + err.Error()（必须判 VIOLATION_PURE）
+  cat > "$fixture/pure/backend/handlers/sample.go" <<'GO'
 package handlers
 
-func Sample(c *gin.Context) {
+func PureHandwritten(c *gin.Context) {
+	var req struct{ Name string `json:"name"` }
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": err.Error()})
 		return
 	}
 }
 GO
+  # ② bindmsg + 40002（干净出口，单独检出能力）
   cat > "$fixture/clean/backend/handlers/sample.go" <<'GO'
 package handlers
 
-func Sample(c *gin.Context) {
+func CleanBindmsg(c *gin.Context) {
+	var req struct{ Name string `json:"name"` }
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 }
 GO
+  # ③ mixed 未拆（err != nil || 业务判断）
+  cat > "$fixture/mixed/backend/handlers/sample.go" <<'GO'
+package handlers
 
-  dirty_out="$(scan "$fixture/dirty" default 0 2>&1)"; dirty_rc=$?
-  clean_out="$(scan "$fixture/clean" default 0 2>&1)"; clean_rc=$?
+func MixedUnsplitted(c *gin.Context) {
+	var req struct{ Name string `json:"name"` }
+	if err := c.ShouldBindJSON(&req); err != nil || req.Name == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "name required"})
+		return
+	}
+}
+GO
+  # ④ `_ =` 丢弃式
+  cat > "$fixture/discard/backend/handlers/sample.go" <<'GO'
+package handlers
+
+func DiscardedBind(c *gin.Context) {
+	var req struct{ Name string `json:"name"` }
+	_ = c.ShouldBindJSON(&req)
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": req.Name})
+}
+GO
+  # ⑤ err == nil 才读（反向式）
+  cat > "$fixture/reversed/backend/handlers/sample.go" <<'GO'
+package handlers
+
+func ReversedBind(c *gin.Context) {
+	var req struct{ Name string `json:"name"` }
+	if err := c.ShouldBindJSON(&req); err == nil {
+		c.JSON(http.StatusOK, gin.H{"code": 20000, "message": req.Name})
+	}
+}
+GO
+  # ⑥ 丢弃式调用 + 后续 db 40400 分支（伪附回归：不得判 PURE）
+  cat > "$fixture/falseattach/backend/handlers/sample.go" <<'GO'
+package handlers
+
+func FalseAttach(c *gin.Context) {
+	var req struct{ Name string `json:"name"` }
+	_ = c.ShouldBindJSON(&req)
+	var row models.Instrument
+	if err := db.Where("id = ?", c.Param("id")).First(&row).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "not found"})
+		return
+	}
+}
+GO
+  # ⑦ bindmsg + 40001（既有假出口）
+  cat > "$fixture/exitcode/backend/handlers/sample.go" <<'GO'
+package handlers
+
+func WrongExitCode(c *gin.Context) {
+	var req struct{ Name string `json:"name"` }
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		return
+	}
+}
+GO
+  # ⑧ 全干净（无任何绑定站点）
+  cat > "$fixture/allclean/backend/handlers/sample.go" <<'GO'
+package handlers
+
+func NoBinding(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "ok"})
+}
+GO
+
+  run_fixture() { # <dir>
+    BIND_SCAN_ROOT="$fixture/$1" \
+    BIND_ANCHORS_FILE="$fixture/no-anchors.txt" \
+    BIND_BASELINE_FILE="$fixture/no-baseline.txt" \
+    BIND_BASELINE_BOOTSTRAP=0 \
+      bash "${BASH_SOURCE[0]}" --report 2>&1
+  }
+  metric() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -1; }
+
+  pure_out="$(run_fixture pure)"
+  clean_out="$(run_fixture clean)"
+  mixed_out="$(run_fixture mixed)"
+  discard_out="$(run_fixture discard)"
+  reversed_out="$(run_fixture reversed)"
+  attach_out="$(run_fixture falseattach)"
+  exit_out="$(run_fixture exitcode)"
+  allclean_out="$(run_fixture allclean)"
+  allclean_rc=0
+  BIND_SCAN_ROOT="$fixture/allclean" BIND_ANCHORS_FILE="$fixture/no-anchors.txt" \
+  BIND_BASELINE_FILE="$fixture/no-baseline.txt" BIND_BASELINE_BOOTSTRAP=0 \
+    bash "${BASH_SOURCE[0]}" --check >/dev/null 2>&1 || allclean_rc=$?
+  clean_rc=0
+  BIND_SCAN_ROOT="$fixture/clean" BIND_ANCHORS_FILE="$fixture/no-anchors.txt" \
+  BIND_BASELINE_FILE="$fixture/no-baseline.txt" BIND_BASELINE_BOOTSTRAP=0 \
+    bash "${BASH_SOURCE[0]}" --check >/dev/null 2>&1 || clean_rc=$?
 
   detected=0
-  printf '%s' "$dirty_out" | grep -q '^CODE_OTHER=1$' && detected=1
+  [ "$(metric "$pure_out" HANDWRITTEN_PURE)" = "1" ] && detected=1
+  handed_red=0
+  [ "$(metric "$pure_out" HANDWRITTEN_PURE)" = "1" ] && handed_red=1
+  mixed_red=0
+  [ "$(metric "$mixed_out" HANDWRITTEN_MIXED)" = "1" ] && mixed_red=1
+  unhandled_red=0
+  [ "$(metric "$discard_out" HANDWRITTEN_UNHANDLED)" = "1" ] && unhandled_red=$((unhandled_red + 1))
+  [ "$(metric "$reversed_out" HANDWRITTEN_UNHANDLED)" = "1" ] && unhandled_red=$((unhandled_red + 1))
+  false_attach=0
+  [ "$(metric "$attach_out" HANDWRITTEN_PURE)" = "0" ] || false_attach=$((false_attach + 1))
+  [ "$(metric "$attach_out" HANDWRITTEN_UNHANDLED)" = "1" ] || false_attach=$((false_attach + 1))
+  exit_ok=0
+  [ "$(metric "$exit_out" VIOLATION_EXIT)" = "1" ] && exit_ok=1
+  clean_ok=0
+  [ "$(metric "$clean_out" VIOLATION)" = "0" ] && [ "$(metric "$clean_out" BIND_SITES)" = "1" ] && clean_ok=1
+
   printf 'SELF_TEST_DETECTED=%d\n' "$detected"
-  printf 'SELF_TEST_CLEAN=%d\n' "$clean_rc"
-  [ "$detected" = "1" ] && [ "$clean_rc" = "0" ] && exit 0 || exit 1
+  printf 'SELF_TEST_CLEAN=%d\n' "$allclean_rc"
+  printf 'SELF_TEST_HANDWRITTEN_RED=%d\n' "$handed_red"
+  printf 'SELF_TEST_MIXED_RED=%d\n' "$mixed_red"
+  printf 'SELF_TEST_UNHANDLED_RED=%d\n' "$unhandled_red"
+  printf 'SELF_TEST_FALSE_ATTACH=%d\n' "$false_attach"
+  printf 'SELF_TEST_EXIT_VIOLATION=%d\n' "$exit_ok"
+  printf 'SELF_TEST_BINDMSG_OK=%d\n' "$clean_ok"
+  printf 'SELF_TEST_CLEAN_FIXTURE_EXIT=%d\n' "$clean_rc"
+
+  status=0
+  [ "$detected" = "1" ] || status=1
+  [ "$handed_red" = "1" ] || status=1
+  [ "$mixed_red" = "1" ] || status=1
+  [ "$unhandled_red" = "2" ] || status=1
+  [ "$false_attach" = "0" ] || status=1
+  [ "$exit_ok" = "1" ] || status=1
+  [ "$clean_ok" = "1" ] || status=1
+  [ "$allclean_rc" = "0" ] || status=1
+  [ "$clean_rc" = "0" ] || status=1
+  printf 'SELFTEST_EXIT=%d\n' "$status"
+  exit "$status"
 fi
 
-if [ "$MODE" = "--report" ]; then
-  scan "$SCAN_ROOT" default || true
-  exit 0
-fi
-
-scan "$SCAN_ROOT" default
+scan check 0
