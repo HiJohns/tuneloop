@@ -58,10 +58,10 @@
         "docs/evidence/2773/R4-purge-resolve.txt"
       ],
       "assert": "含 PURGED=1 STATUS_RESOLVED=1 RESOLVED_BY_SET=1 SECOND_LIST_EMPTY=1 FAIL_KEEPS_OPEN=1 NON_ADMIN_403=1",
-      "actual": "PASS：purge 成功后台账行 status=resolved 且 resolved_at/resolved_by 有值（行不删除），再次 List 不含该 id；IAM 403 时行保持 open 且 failed[] 带回 reason；非 system_admin 调用 403",
+      "actual": "PASS：purge 成功后台账行 status=resolved 且 resolved_at/resolved_by 有值（行不删除），再次 List 不含该 id；IAM 403 时行保持 open 且 failed[] 带回 reason；非 system_admin 调用 403；台账行在并发窗口内已被关闭/删除（RowsAffected==0）时 resolveOrphanLedgerRecord 显式报错，不覆盖已有 resolved 留痕（R4 产物含 RESOLVE_GUARD_* token）",
       "expected": "PASS",
       "negative": "任一不符 → FAIL",
-      "negative_result": "FAIL_KEEPS_OPEN=1 与 NON_ADMIN_403=1 分别来自 403 purge mock 与非管理员 actor；未置 resolved 或越权放行会令 token 变 0 → FAIL",
+      "negative_result": "FAIL_KEEPS_OPEN=1 与 NON_ADMIN_403=1 分别来自 403 purge mock 与非管理员 actor；RESOLVE_GUARD_MISSING/CLOSED 来自缺失行与已 resolved 行（红绿实证：移除 RowsAffected 守卫 → 两者变 0 → FAIL，恢复后 =1）；未置 resolved 或越权放行会令 token 变 0 → FAIL",
       "pass": true
     },
     {
