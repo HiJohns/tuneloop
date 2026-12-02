@@ -7783,92 +7783,137 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 ---
 
-### 12.6 返点配置
+### 12.6 返点配置（系统级已下线 / 商户级开关现役）
 
-> ⚠️ **已废弃（#1899 方案 A）**：本模块已从 PC 菜单/路由与后端移除，表数据保留。返点/乐币规则统一由「乐币规则」（`gift_policies`：pay_ratio 抵扣比例 + referral_ratio 裂变比例 + referral_reg_points 邀请奖）承担，见 §12.8 相关章节。
+> ⚠️ **系统级已下线（#1899 方案 A，端点已移除）**：旧的系统级「返点配置」端点（`rebate-config`）已从 PC 菜单/路由与后端一并移除，仅保留表数据。**该端点不再存在，按旧路径调用必然 404**，任何单据/客户端都不得再引用。现役的按级别返点/乐币规则见 §12.10「乐币规则」。
+>
+> 商户级「返点参与开关」**仍在役**（`merchant/rebate-opt-in`，`backend/handlers/merchant_rebate.go`）：语义是「本商户是否参与平台返点/乐币活动」，写 `merchants.rebate_opt_in`，与 §12.10 的按级别 `pay_ratio` 配置互不替代。
 
+**权限码**: 登录 + 商户上下文（无额外 `cus_perm`）
 
-**权限码**: `rebate:manage`
+**接口**: `GET /api/merchant/rebate-opt-in` — 获取本商户返点参与状态
 
-**接口**: `GET /api/admin/rebate-config` — 获取返点配置
+**响应**:
+```json
+{
+  "code": 20000,
+  "data": { "rebate_opt_in": true }
+}
+```
+
+**响应字段**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| rebate_opt_in | bool | 本商户是否参与返点/乐币活动（`merchants.rebate_opt_in`） |
+
+**接口**: `PUT /api/merchant/rebate-opt-in` — 更新本商户返点参与状态
+
+**请求 Body**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| opt_in | bool | 是否参与返点/乐币活动（**必填**） |
+
+**响应**: `{ "code": 20000, "message": "updated" }`
+
+**错误码**: `40300` 缺少租户上下文；`40400` 无商户归属（`resolveOperatorMerchantConfig` 失败）；`40002` 请求体绑定失败；`50000` 落库失败
+
+---
+
+### 12.7 折扣政策管理
+
+**权限码**: `cus_perm rebate:manage`（§12.7.1 / §12.7.2 管理端）；§12.7.3 顾客侧仅需登录（`userOptionalAuth`）
+
+现役模型由 `discount_policies`（政策，定义租金/押金/物流折扣系数与上限）与 `discount_codes`（折扣码，挂在政策下）两部分组成。
+
+#### 12.7.1 折扣政策（discount-policies）
+
+**接口**: `GET /api/admin/discount-policies` — 列出折扣政策（按创建时间倒序）
+
+**响应**（`data` 为政策数组）:
+```json
+{
+  "code": 20000,
+  "data": [
+    {
+      "id": "uuid",
+      "name": "秋季租金 9 折",
+      "rent_discount": 0.9,
+      "deposit_discount": 0.9,
+      "shipping_discount": 0.9,
+      "max_amount": 0,
+      "valid_from": null,
+      "valid_to": null,
+      "is_active": true,
+      "created_at": "2026-12-01T10:00:00Z",
+      "updated_at": "2026-12-01T10:00:00Z"
+    }
+  ]
+}
+```
+
+**接口**: `POST /api/admin/discount-policies` — 创建折扣政策
+
+**请求 Body**（`name` 必填）:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| name | string | 政策名称（**必填**） |
+| rent_discount | number | 租金折扣系数（0.9 = 9 折；默认 1 = 不打折） |
+| deposit_discount | number | 押金折扣系数 |
+| shipping_discount | number | 物流费折扣系数 |
+| max_amount | number | 优惠上限（**元**，后端 `models.FromYuan()` 转分存储；0 = 不封顶） |
+| valid_from | timestamp | 生效时间（可空） |
+| valid_to | timestamp | 失效时间（可空） |
+
+**响应**: `data` = 政策对象（含 `id` / `name` / `rent_discount` / `deposit_discount` / `shipping_discount` / `max_amount` / `valid_from` / `valid_to` / `is_active` / `created_at` / `updated_at`）
+
+**错误码**: `40002` 请求体绑定失败（`bindmsg.Message`）；`50000` 落库失败
+
+#### 12.7.2 折扣码（discount-codes）
+
+**接口**: `GET /api/admin/discount-codes` — 列出折扣码（可选 Query `code` 精确过滤）
+
+**接口**: `POST /api/admin/discount-codes` — 创建折扣码（挂在某个政策下）
+
+**请求 Body**（`code` / `policy_id` 必填）:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| code | string | 折扣码（**必填**，全局唯一） |
+| policy_id | string | 关联折扣政策 ID（**必填**） |
+| max_uses | int | 最大使用次数（0 = 不限） |
+| expires_at | timestamp | 过期时间（可空） |
+
+**响应**: `data` = 折扣码对象（含 `id` / `code` / `policy_id` / `max_uses` / `usage_count` / `expires_at` / `is_active` / `created_at` / `updated_at`）
+
+**错误码**: `40002` 请求体绑定失败；`50000` 落库失败
+
+#### 12.7.3 顾客侧试算（下单前）
+
+**接口**: `POST /api/discount-codes/apply` — 校验折扣码并返回可用折扣系数（顾客下单前试算）
+
+**请求 Body**（`code` 必填）:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| code | string | 折扣码（**必填**） |
 
 **响应**:
 ```json
 {
   "code": 20000,
   "data": {
-    "rates": [
-      { "level_id": 1, "rebate_rate": 0.02 },
-      { "level_id": 2, "rebate_rate": 0.05 }
-    ]
+    "code_id": "uuid",
+    "policy_id": "uuid",
+    "policy_name": "秋季租金 9 折",
+    "rent_discount": 0.9,
+    "deposit_discount": 0.9,
+    "shipping_discount": 0.9,
+    "max_amount": 0
   }
 }
 ```
 
-**接口**: `PUT /api/admin/rebate-config` — 更新返点配置（按会员级别设租金→点数返还比例）
-
-**接口**: `GET /api/merchant/rebate-opt-in` — 获取商户返点参与状态
-
-**响应**:
-```json
-{
-  "code": 20000,
-  "data": { "opt_in": true }
-}
-```
-
-**接口**: `PUT /api/merchant/rebate-opt-in` — 更新商户返点参与状态
-
-**请求 Body**:
-```json
-{ "opt_in": false }
-```
-
----
-
-### 12.7 折扣政策管理
-
-> ⚠️ **已废弃（#1899 方案 A）**：本模块已从 PC 菜单/路由与后端移除，表数据保留。返点/乐币规则统一由「乐币规则」（`gift_policies`：pay_ratio 抵扣比例 + referral_ratio 裂变比例 + referral_reg_points 邀请奖）承担，见 §12.8 相关章节。
-
-
-**权限码**: `promo:manage`
-
-#### 12.7.1 系统级
-
-**接口**: `GET /api/admin/promo-plans` — 列出系统折扣政策
-
-**接口**: `POST /api/admin/promo-plans` — 创建系统折扣政策
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| plan_name | string | 政策名称 |
-| plan_type | string | 类型: overdue_discount / seasonal |
-| is_active | bool | 是否启用 |
-| applicable_levels | string | 适用会员级别 ID 列表 (逗号分隔) |
-
-**接口**: `PUT /api/admin/promo-plans/:id` — 更新系统折扣政策
-
-**接口**: `DELETE /api/admin/promo-plans/:id` — 删除系统折扣政策
-
-**接口**: `GET /api/admin/promo-plans/:id/details` — 获取折扣政策详情（按级别折扣率）
-
-**接口**: `PUT /api/admin/promo-plans/:id/details` — 更新折扣政策详情
-
-**请求 Body**:
-```json
-{ "details": [{ "level_id": 1, "discount_rate": 0.9 }] }
-```
-
-#### 12.7.2 商户级
-
-**接口**: `GET /api/merchant/promo-plans` — 列出商户折扣政策
-**接口**: `POST /api/merchant/promo-plans` — 创建商户折扣政策
-**接口**: `PUT /api/merchant/promo-plans/:id` — 更新
-**接口**: `DELETE /api/merchant/promo-plans/:id` — 删除
-**接口**: `GET /api/merchant/promo-plans/:id/details` — 详情
-**接口**: `PUT /api/merchant/promo-plans/:id/details` — 更新详情
-
-参数同系统级。
+**错误码**:
+- `40400` 折扣码不存在
+- `40002` 折扣码已停用 / 使用次数已达上限 / 已过期；或政策已停用、尚未生效、已过期
 
 ---
 
@@ -7928,6 +7973,173 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 **接口**: `GET /api/site/points-policies` — 列出网点点数政策
 **接口**: `POST /api/site/points-policies` — 创建
 **接口**: `PUT /api/site/points-policies/:id` — 更新
+
+---
+
+### 12.10 乐币规则（gift-policies）
+
+**权限码**: `cus_perm rebate:manage`
+
+按会员级别配置乐币（赠点）抵扣与裂变奖励。`level_id=0` 是**默认兜底行**：未单独配置的级别在运行时使用 0 号行的值，列表接口对这类级别返回 `is_fallback=true`。
+
+**接口**: `GET /api/admin/gift-policies` — 列出所有会员级别的乐币规则（含未配置级别的占位行）
+
+**响应**（`data` 按 `level_id` 升序；`level_id=0` 仅在已存在兜底行时出现）:
+```json
+{
+  "code": 20000,
+  "data": [
+    {
+      "level_id": 0,
+      "name": "默认（未设置级别）",
+      "pay_ratio": 0.3,
+      "referral_ratio": 0.02,
+      "referral_reg_points": 10,
+      "is_active": true,
+      "is_fallback": false
+    }
+  ]
+}
+```
+
+**响应字段**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| level_id | int | 会员级别 ID（0 = 默认兜底行） |
+| name | string | 级别名称 |
+| pay_ratio | number | 赠点抵扣比例（0~`pay_ratio_max`） |
+| referral_ratio | number | 裂变奖励比例（0~1） |
+| referral_reg_points | number | 邀请注册赠点（0~100000） |
+| is_active | bool | 是否启用 |
+| is_fallback | bool | 本行是否沿用 0 号兜底值（该级别未单独配置） |
+
+**接口**: `PUT /api/admin/gift-policies` — 更新某会员级别的乐币规则（行不存在时自动创建）
+
+**请求 Body**（`level_id` 必填；其余字段可选，未传则保持原值）:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| level_id | int | 会员级别 ID（0 = 默认兜底行，**不得为负**） |
+| pay_ratio | number | 赠点抵扣比例（0~`pay_ratio_max`） |
+| referral_ratio | number | 裂变奖励比例（0~1） |
+| referral_reg_points | number | 邀请注册赠点（0~100000） |
+| is_active | bool | 是否启用 |
+
+**响应**: `{ "code": 20000, "message": "updated" }`
+
+**错误码**: `40002`（会员等级为负数 / 比例或赠点超界，文案含允许区间）；`50000` 落库失败
+
+> **全局参数**（同一模块的 `point-settings` 端点维护，不属于上表的级别行字段，改动即时生效）：`pay_ratio_max`（赠点最高抵扣比例，默认 1.0，范围 0~1）、`point_batch_validity_months`（乐币有效期月数，1~120）、`point_expiry_reminder_days`（到期提醒提前天数，0~365）。`pay_ratio` 允许的上界由 `pay_ratio_max` 决定。
+>
+> | 字段 | 类型 | 说明 |
+> |------|------|------|
+> | pay_ratio_max | number | 赠点最高抵扣比例（0~1，默认 1.0） |
+> | point_batch_validity_months | number | 乐币有效期月数（1~120，默认 24） |
+> | point_expiry_reminder_days | number | 到期提醒提前天数（0~365，默认 30） |
+
+---
+
+### 12.11 预警设置（warning-settings）
+
+**权限码**: `sys_perm tenant:view`
+
+预警通知是**单一配置**（不按严重级别拆分）：收件人为自由填写的邮箱（不限于平台用户），可另配企业微信机器人 Webhook。机器人地址只写不回显（#1909）。
+
+**接口**: `GET /api/warning-settings` — 读取预警通知配置
+
+**响应**:
+```json
+{
+  "code": 20000,
+  "data": {
+    "enabled": true,
+    "emails": ["ops@example.com"],
+    "cooldown_minutes": 30,
+    "webhook_enabled": false,
+    "webhook_url": "",
+    "webhook_configured": false
+  }
+}
+```
+
+**响应字段**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| enabled | bool | 是否启用邮件通知 |
+| emails | array<string> | 收件邮箱列表（自由填写，不限平台用户） |
+| cooldown_minutes | int | 同一预警的通知冷却分钟数 |
+| webhook_enabled | bool | 是否启用企业微信机器人 |
+| webhook_url | string | **恒为空串**：已存的机器人地址不回显（#1909） |
+| webhook_configured | bool | 是否已保存机器人地址（前端据此显示「已配置」） |
+
+**接口**: `PUT /api/warning-settings` — 保存预警通知配置
+
+**请求 Body**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| enabled | bool | 是否启用邮件通知 |
+| emails | array<string> | 收件邮箱列表（最多 50 个） |
+| cooldown_minutes | int | 通知冷却分钟数（0~1440） |
+| webhook_enabled | bool | 是否启用企业微信机器人 |
+| webhook_url | string | 机器人地址（留空表示保留原值） |
+
+**响应**: `{ "code": 20000, "message": "saved" }`
+
+**错误码**: `40002`（绑定失败；收件箱超过 50 个、邮箱格式不正确、冷却时间越界、机器人地址非企业微信域名）；`50000` 落库失败
+
+**接口**: `POST /api/warning-settings/test-webhook` — 向**平台**机器人发送测试消息
+
+**响应**: `{ "code": 20000, "message": "测试消息已发送" }`
+
+**错误码**: `40002` 未配置或未启用机器人、测试发送失败；`50000` 读取配置失败
+
+---
+
+### 12.12 商户通知 Webhook
+
+**权限码**: 仅商户管理员（`business_role = merchant_admin`）；非商户管理员或无商户归属 → `40300`
+
+商户为自己**本商户**的企业微信群配置机器人，接收本商户业务通知；未配置或推送失败时降级为站内通知，不阻断业务。
+
+**接口**: `GET /api/merchant/notification-webhook` — 读取本商户机器人配置
+
+**响应**:
+```json
+{
+  "code": 20000,
+  "data": {
+    "enabled": true,
+    "url_set": true,
+    "url": "",
+    "tenant_id": "uuid"
+  }
+}
+```
+
+**响应字段**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| enabled | bool | 是否启用机器人推送 |
+| url_set | bool | 是否已保存机器人地址 |
+| url | string | **恒为空串**：机器人地址不回显（#1909） |
+| tenant_id | string | 配置归属的商户组织 ID（#2262：配置键 = 商户 org） |
+
+**接口**: `PUT /api/merchant/notification-webhook` — 保存本商户机器人配置
+
+**请求 Body**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| enabled | bool | 是否启用机器人推送 |
+| url | string | 机器人地址（留空表示保留原值） |
+
+**响应**: `{ "code": 20000, "message": "saved" }`
+
+**错误码**: `40300` 非商户管理员 / 无商户归属；`40002` 绑定失败或机器人地址校验失败
+
+**接口**: `POST /api/merchant/notification-webhook/test` — 向本商户机器人发送测试消息
+
+**响应**: `{ "code": 20000, "message": "测试消息已发送" }`
+
+**错误码**: `40300` 非商户管理员 / 无商户归属；`40002` 未配置或未启用、测试发送失败
 
 ---
 
