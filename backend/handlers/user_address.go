@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -28,7 +29,7 @@ func resolveAddressUserID(c *gin.Context, db *gorm.DB) (string, int, string) {
 	ctx := c.Request.Context()
 	iamSub := middleware.GetUserID(ctx)
 	if iamSub == "" {
-		return "", http.StatusUnauthorized, "login required"
+		return "", http.StatusUnauthorized, "请先登录后再操作"
 	}
 	// #2621 身份查询：预检同样用身份句柄（域查询仍走 db）。
 	var localUser models.User
@@ -38,9 +39,11 @@ func resolveAddressUserID(c *gin.Context, db *gorm.DB) (string, int, string) {
 	localID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
 		if strings.Contains(err.Error(), "no user ID") {
-			return "", http.StatusUnauthorized, "login required"
+			return "", http.StatusUnauthorized, "请先登录后再操作"
 		}
-		return "", http.StatusInternalServerError, "user sync failed: " + err.Error()
+		// #2896: 上游英文原文只进日志，用户侧只给中文可行动文案（不静默吞错）。
+		log.Printf("[user_address] EnsureLocalUser failed: %v", err)
+		return "", http.StatusInternalServerError, "用户信息同步失败，请稍后重试"
 	}
 	return localID, 0, ""
 }

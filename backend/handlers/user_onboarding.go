@@ -267,7 +267,7 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 		}
 	}
 
-	msg := "upload success"
+	msg := "照片已上传"
 	if side == "other" {
 		msg = "第二证件照已提交审核，类型将由平台审核时指定"
 	}
