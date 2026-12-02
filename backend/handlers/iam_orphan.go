@@ -16,12 +16,14 @@ package handlers
 // 但他们有本地 users 行，因此第 3 条是关键区分。
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"time"
 
 	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
+	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
 
@@ -50,6 +52,50 @@ type iamOrphanItem struct {
 	Phone      string     `json:"phone"`
 	CreatedAt  *time.Time `json:"created_at,omitempty"`
 	AgeMinutes int64      `json:"age_minutes"`
+	// #2773：source 区分「台账行」（active + 已带组织关系的绑定失败孤儿）与
+	// 「IAM 扫描行」（旧的四条判定命中）；reason 仅台账行有值。
+	Source string `json:"source"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// 面板条目来源（#2773 D4）。
+const (
+	orphanSourceLedger = "ledger"
+	orphanSourceScan   = "iam_scan"
+)
+
+// loadOpenOrphanLedger 读取台账中待清理的行（#2773 D4：List/Purge 共用）。
+func loadOpenOrphanLedger(db *gorm.DB) ([]models.IAMOrphanRecord, error) {
+	var rows []models.IAMOrphanRecord
+	err := db.Where("status = ?", services.OrphanRecordOpen).
+		Order("created_at ASC").Find(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("load iam_orphan_records: %w", err)
+	}
+	return rows, nil
+}
+
+// orphanItemFromLedger 把台账行投影成面板条目（台账行优先，D4）。
+func orphanItemFromLedger(rec *models.IAMOrphanRecord, now time.Time) iamOrphanItem {
+	item := iamOrphanItem{
+		ID:       rec.IAMUserID,
+		Username: rec.Username,
+		Name:     rec.Name,
+		Email:    rec.Email,
+		Phone:    rec.Phone,
+		Source:   orphanSourceLedger,
+		Reason:   rec.Reason,
+	}
+	if !rec.CreatedAt.IsZero() {
+		created := rec.CreatedAt
+		item.CreatedAt = &created
+		age := int64(now.Sub(created).Minutes())
+		if age < 0 {
+			age = 0
+		}
+		item.AgeMinutes = age
+	}
+	return item
 }
 
 // isEligibleOrphan 是 D2 四条判定的唯一实现（#2470 D4：语义不变）。
@@ -132,6 +178,19 @@ func localIAMSubSet(db *gorm.DB, ids []string) map[string]bool {
 	return result
 }
 
+// recordIAMOrphanLedger 登记一次「回滚 purge 失败」的 IAM 孤儿（#2773 D2）。
+//
+// best effort：写入失败只记日志，绝不改变调用方的 HTTP 响应语义（#2773 D2）——
+// 「记录失败」不得掩盖原始创建失败的 500 + data.orphan 语义。
+func recordIAMOrphanLedger(db *gorm.DB, in services.RecordIAMOrphanInput) bool {
+	if err := services.RecordIAMOrphan(db, in); err != nil {
+		log.Printf("[IAMOrphan] ledger write failed iam_user_id=%s reason=%s: %v",
+			in.IAMUserID, in.Reason, err)
+		return false
+	}
+	return true
+}
+
 // List handles GET /admin/iam-orphans.
 //
 // 返回当前命名空间内所有孤儿（跨页聚合，D6），不修改任何数据。
@@ -170,7 +229,35 @@ func (h *IAMOrphanHandler) List(c *gin.Context) {
 	}
 	localSubs := localIAMSubSet(db, ids)
 
-	items := orphanFromPending(pending, localSubs, time.Now())
+	// #2773 D4：list = 台账 open 行 ∪ IAM 扫描结果，按 iam_user_id 去重、台账行优先。
+	// 台账行覆盖「active + 已带组织关系」的绑定失败孤儿（四条判定永不命中）。
+	ledgerRows, ledgerErr := loadOpenOrphanLedger(db)
+	if ledgerErr != nil {
+		// 台账是这类孤儿的唯一发现入口：读取失败必须显式失败，不得静默降级成扫描-only。
+		log.Printf("[IAMOrphan] ledger read failed: %v", ledgerErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "读取 IAM 孤儿台账失败"})
+		return
+	}
+	now := time.Now()
+	items := make([]iamOrphanItem, 0, len(ledgerRows)+len(pending))
+	seen := make(map[string]bool, len(ledgerRows)+len(pending))
+	for i := range ledgerRows {
+		rec := &ledgerRows[i]
+		if rec.IAMUserID == "" || seen[rec.IAMUserID] {
+			continue
+		}
+		seen[rec.IAMUserID] = true
+		items = append(items, orphanItemFromLedger(rec, now))
+	}
+	for _, item := range orphanFromPending(pending, localSubs, now) {
+		if seen[item.ID] {
+			continue
+		}
+		seen[item.ID] = true
+		item.Source = orphanSourceScan
+		items = append(items, item)
+	}
+
 	scanned := candidates.ScannedPending
 	if scanned <= 0 {
 		scanned = len(pending)
@@ -253,6 +340,20 @@ func (h *IAMOrphanHandler) Purge(c *gin.Context) {
 	db := database.GetDB().WithContext(database.IdentityCtx(c.Request.Context()))
 	localSubs := localIAMSubSet(db, ids)
 
+	// #2773 D4/D5：台账 open 行与扫描行同为候选（同源判定仍逐 ID 复核）。
+	ledgerRows, ledgerErr := loadOpenOrphanLedger(db)
+	if ledgerErr != nil {
+		log.Printf("[IAMOrphan] ledger read failed (purge): %v", ledgerErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "读取 IAM 孤儿台账失败"})
+		return
+	}
+	ledgerByID := make(map[string]*models.IAMOrphanRecord, len(ledgerRows))
+	for i := range ledgerRows {
+		if ledgerRows[i].IAMUserID != "" {
+			ledgerByID[ledgerRows[i].IAMUserID] = &ledgerRows[i]
+		}
+	}
+
 	// 逐 ID 复核当前（实时）孤儿状态，避免用过期面板数据误删。
 	now := time.Now()
 	eligible := eligibleOrphanIDs(ids, candidates.Users, localSubs, now)
@@ -282,19 +383,47 @@ func (h *IAMOrphanHandler) Purge(c *gin.Context) {
 
 	purged := 0
 	failed := make([]gin.H, 0)
+	actor := middleware.GetUserID(c.Request.Context())
 	for _, id := range ids {
 		if localSubs[id] {
 			failed = append(failed, gin.H{"user_id": id, "error": "user exists locally; refuse to purge (D5)"})
 			continue
 		}
-		if !eligible[id] {
+		rec := ledgerByID[id]
+		if !eligible[id] && rec == nil {
 			failed = append(failed, gin.H{"user_id": id, "error": "not an orphan (pending/org/age check failed)"})
 			continue
 		}
 		if err := iamClient.PurgeUserWithToken(token, id); err != nil {
 			log.Printf("[IAMOrphan] purge failed for %s: %v", id, err)
-			failed = append(failed, gin.H{"user_id": id, "error": err.Error()})
+			entry := gin.H{"user_id": id, "error": err.Error()}
+			if rec != nil {
+				// D5：台账行清理失败必须显式可见并保持 open（不得假装成功）。
+				entry["reason"] = rec.Reason
+			}
+			failed = append(failed, entry)
 			continue
+		}
+		if rec != nil {
+			// #2773 D5：仅 purge 成功后置 resolved；不在失败时关闭台账行。
+			resolvedAt := time.Now()
+			res := db.Model(&models.IAMOrphanRecord{}).
+				Where("iam_user_id = ? AND status = ?", id, services.OrphanRecordOpen).
+				Updates(map[string]interface{}{
+					"status":      services.OrphanRecordResolved,
+					"resolved_at": resolvedAt,
+					"resolved_by": actor,
+				})
+			if res.Error != nil {
+				// IAM 侧已删除但台账未关闭 → 必须显式失败，否则下次面板会对已删账号再报一次。
+				log.Printf("[IAMOrphan] ledger resolve failed for %s: %v", id, res.Error)
+				failed = append(failed, gin.H{
+					"user_id": id,
+					"error":   "IAM user purged but ledger resolve failed: " + res.Error.Error(),
+					"reason":  rec.Reason,
+				})
+				continue
+			}
 		}
 		purged++
 	}

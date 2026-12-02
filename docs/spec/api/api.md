@@ -862,6 +862,12 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
 **孤儿判定（四条缺一不可）**：IAM `status=pending` **且** `org_id` 空 **且** 本地 `users`
 无该 `iam_sub` 行 **且** 创建时间早于 `min_age_minute`（服务端常量 60 分钟，用于避开正在进行的创建流程）。
 
+> **#2773 台账（active + 已带组织关系形态）**：`POST /users` 建号后绑定组织失败（`bind_failed`）
+> 或本地事务失败（`local_tx_failed`）时，回滚 `PurgeUser` 被 IAM 拒绝（403，仅 namespace admin
+> 可清理他人），会留下 **active + 已带组织关系 + 本地无 users 行** 的账号——上述四条**全部不命中**。
+> 这类账号由后端写入 `iam_orphan_records` 台账（`reason` 记录失败原因），面板返回时合并展示，
+> 并标注 `source=ledger`。台账行清理成功后置 `status=resolved`（不删行，留审计）。
+
 ##### `GET /api/admin/iam-orphans`
 
 **权限**：系统管理员（namespace admin / owner）；缺失用户 token → `40100`。
@@ -879,15 +885,27 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
     "list": [
       {
         "id": "1dd0d85e-…",
+        "username": "merge-c-20261202",
+        "name": "",
+        "email": "merge-c@example.test",
+        "phone": "",
+        "created_at": "2026-12-02T04:05:38Z",
+        "age_minutes": 65,
+        "source": "ledger",
+        "reason": "bind_failed"
+      },
+      {
+        "id": "9a44c1f0-…",
         "username": "orphan_test_2469",
         "name": "",
         "email": "orphan@example.com",
         "phone": "",
         "created_at": "2026-11-24T17:00:00Z",
-        "age_minutes": 65
+        "age_minutes": 65,
+        "source": "iam_scan"
       }
     ],
-    "total": 1,
+    "total": 2,
     "scanned": 2,
     "min_age_minute": 60,
     "fallback_unsupported": false,
@@ -900,11 +918,13 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
 
 | 字段 | 说明 |
 |------|------|
-| `list[]` | 满足四条判定的孤儿（每项含 `id`/`username`/`name`/`email`/`phone`/`created_at`/`age_minutes`） |
+| `list[]` | 台账 open 行 ∪ 满足四条判定的 IAM 扫描行（按 `id` 去重，台账行优先）；每项含 `id`/`username`/`name`/`email`/`phone`/`created_at`/`age_minutes`/`source`/`reason` |
+| `list[].source` | `ledger` = 创建回滚失败登记在台账的孤儿（active + 已带组织关系，不受四条判定限制）；`iam_scan` = 满足四条判定的 IAM 扫描行（无 `reason`） |
+| `list[].reason` | 仅台账行有值：`bind_failed`（绑定组织失败后回滚被拒）/ `local_tx_failed`（本地事务失败后回滚被拒） |
 | `total` | 本次返回的孤儿数（`len(list)`，跨页聚合后） |
 | `scanned` | **全量 pending 数**（新端点取上游 `scanned_pending`；回退路径取可见 pending 条数）。用于区分「全平台只有 N 个 pending」与「本页只有 N 个孤儿」，不得据 `total` 推断 pending 规模 |
 | `min_age_minute` | 孤儿年龄阈值（服务端常量，回显供前端展示） |
-| `fallback_unsupported` | `true` = 当前 IAM 版本不支持孤儿端点，已自动回退到旧 `status=pending` 列表。触发形态共四种：① 上游 `404`；② 上游 `405`；③ 上游 `400` 且 `error` 为 `invalid user id`（IAM 未部署 `/users/orphans`，请求被 `GET /users/:id` 抢占，#2733）；④ 响应缺 `users` 字段（协议错误）。此路径下列表受 IAM 活跃组织关系过滤，**可能漏掉无关系孤儿** |
+| `fallback_unsupported` | `true` = 当前 IAM 版本不支持孤儿端点，已自动回退到旧 `status=pending` 列表。触发形态共四种：① 上游 `404`；② 上游 `405`；③ 上游 `400` 且 `error` 为 `invalid user id`（IAM 未部署 `/users/orphans`，请求被 `GET /users/:id` 抢占，#2733）；④ 响应缺 `users` 字段（协议错误）。此路径下列表受 IAM 活跃组织关系过滤，**可能漏掉无关系孤儿**（台账行不受影响） |
 | `endpoint` | 本次取数来源：`orphans`（新端点）/ `pending`（回退） |
 
 **错误码**：
@@ -944,14 +964,19 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `purged` | number | IAM 删除成功的账号数 |
-| `failed` | array | 未清理项，每项含 `user_id` 与 `error` |
+| `purged` | number | IAM 删除成功的账号数（含台账行；台账行清理成功后置 `status=resolved`） |
+| `failed` | array | 未清理项，每项含 `user_id` 与 `error`；台账行的失败项额外带 `reason`（`bind_failed`/`local_tx_failed`） |
 | `notes` | string[] | 后续动作提示（**字符串数组**，不是单个字符串） |
 
 **语义（D5，List/Purge 同源）**：清理前用与 `List` **同一**候选来源（同一新端点、同一回退）
-实时复核；回退路径下对「不在旧列表」的 ID 逐条 `GetUser` 复算四条判定：
-本地 `users` 已存在该 `iam_sub` → 拒绝（`refuse to purge`）；不满足四条 → 进 `failed` 的
-`not an orphan`；`purged` 只统计 IAM 删除成功者。
+实时复核；**台账 open 行**（#2773）与扫描命中行同为候选，台账行不要求满足四条判定（其形态是
+active + 已带组织关系）。回退路径下对「不在旧列表」的 ID 逐条 `GetUser` 复算四条判定：
+本地 `users` 已存在该 `iam_sub` → 拒绝（`refuse to purge`）；既非台账行且不满足四条 → 进
+`failed` 的 `not an orphan`；`purged` 只统计 IAM 删除成功者。
+
+**台账行关闭语义（#2773 D5）**：仅当 IAM 删除成功才把该行置 `status=resolved`（写
+`resolved_at`/`resolved_by`），**不删除行**（留审计）；IAM 拒绝时该行保持 `open` 并在
+`failed` 中返回原因——「看得见但清不掉」必须显式可见，不得假装成功。
 
 复核调用失败与 `List` 走**同一出口**（#2733）：瞬时失败 `50200` + 固定中文、持久配置失败
 `50015`；响应 `message` 不包含上游原文（上游 JSON 只进日志）。

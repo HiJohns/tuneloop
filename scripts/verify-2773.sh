@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# =============================================================================
+# scripts/verify-2773.sh — 证据生成器（#2773 IAM 孤儿台账：可发现、可清理）
+#
+# 口径（Accepted Plan）：
+#   R1 迁移与启动校验（表 + modelsToValidate + 迁移工件 + down 可回滚）  → verify-2773.sh r1
+#   R2 绑定失败写台账（500/orphan 语义不变 + upsert 去重）              → r2
+#   R3 List 合并台账（source/reason + resolved 不出现 + 扫描行不丢）     → r3
+#   R4 Purge 台账行（成功置 resolved / 失败保持 open / 非管理员 403）    → r4
+#   R5 文档口径 + 面板静态接线 + ESLint                                  → r5
+#
+# 产物首行 provenance `# build=1.0.<fix短码> # commit=<sha> # dirty=<bool>`，末行 `# RESULT=PASS|FAIL`。
+# 重命令（go build / go test）一律经 heavy-run.sh 取 host 锁（AGENTS #2651）。
+# 测试库 = 一次性 PostgreSQL（POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15433，不触达 dev/prod）。
+# =============================================================================
+set -uo pipefail
+
+MODE="${1:-}"
+case "$MODE" in
+  r1|r2|r3|r4|r5) ;;
+  *)
+    echo "usage: $0 <r1..r5>" >&2
+    exit 2
+    ;;
+esac
+
+REPO="$(git rev-parse --show-toplevel)"; cd "$REPO" || exit 2
+ISSUE=2773
+OUT_DIR="${OUT_DIR:-$REPO/docs/evidence/$ISSUE}"; mkdir -p "$OUT_DIR"
+EVIDENCE_DIR="docs/evidence/$ISSUE"
+API_DOC="docs/spec/api/api.md"
+OPS_DOC="docs/ops/pending-user-orphan-cleanup.md"
+UI_PAGE="frontend-pc/src/pages/System/UserManagement.jsx"
+
+# 测试库：一次性 PostgreSQL（#2341 口径，不使用 jobmaster-postgres）。
+export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
+export POSTGRES_PORT="${POSTGRES_PORT:-15433}"
+export POSTGRES_USER="${POSTGRES_USER:-tuneloop_user}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
+# 构建临时目录必须落在项目 tmp/（系统 /tmp 为受限 tmpfs，会 disk quota exceeded）。
+export TMPDIR="${TMPDIR:-$REPO/tmp/verify-$ISSUE-build}"
+mkdir -p "$TMPDIR"
+
+HEAD_SHA="$(git rev-parse HEAD)"
+if [ -z "${FIX_REF:-}" ]; then
+  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse 2>/dev/null | head -1)"
+fi
+FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
+git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor of HEAD" >&2; exit 3; }
+FIX_SHORT="$(git rev-parse --short "$FIX_SHA")"
+DIRTY=false
+[ -n "$(git status --porcelain --untracked-files=no -- . ":(exclude)$EVIDENCE_DIR")" ] && DIRTY=true
+PROV="# build=1.0.$FIX_SHORT # commit=$FIX_SHA # dirty=$DIRTY"
+HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
+LOCK_DIR="${HEAVY_LOCK_DIR:-/tmp/opencode/locks}"
+WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-XXXXXX")" || exit 2
+trap 'rm -rf "$WORK"' EXIT
+
+heavy() {
+  if [ -x "$HEAVY_RUN" ]; then bash "$HEAVY_RUN" --dir "$LOCK_DIR" -- "$@"; else "$@"; fi
+}
+
+require_tokens() { # log tokens...
+  local log="$1"; shift
+  local missing="" tok
+  for tok in "$@"; do
+    grep -Fq -- "$tok" "$log" || missing="$missing [$tok]"
+  done
+  if [ -n "$missing" ]; then
+    echo "ASSERT_FAIL: missing tokens:$missing" >&2
+    return 1
+  fi
+}
+
+NAME=""
+RC=0
+LOG="$WORK/$MODE.log"
+: > "$LOG"
+
+case "$MODE" in
+  r1)
+    NAME="R1-migration.txt"
+    ( cd "$REPO/backend" && heavy go build ./... ) > "$WORK/r1.build.log" 2>&1
+    BUILD_RC=$?
+    ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestIAMOrphanMigration_2773' -count=1 -v -timeout 10m ) \
+      > "$WORK/r1.gotest.log" 2>&1
+    TEST_RC=$?
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      printf 'FIX_REF=%s\n' "$FIX_SHA"
+      echo "# 迁移 20261202001_iam_orphan_records + db.go 两处注册 + down/up 回滚"
+      printf 'GO_BUILD=%s\n' "$BUILD_RC"
+      printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
+      grep -oE '(TABLE_EXISTS|MODEL_REGISTERED|ARTIFACT_REGISTERED|DOWN_DROPPED)=[01]' "$WORK/r1.gotest.log" | tr '\n' ' ' | sed 's/ $/\n/'
+      grep -E '^--- (PASS|FAIL): Test' "$WORK/r1.gotest.log"
+      if [ "$BUILD_RC" = "0" ] && [ "$TEST_RC" = "0" ]; then echo "R1_OK"; else echo "R1_FAIL"; fi
+    } > "$LOG" 2>&1
+    grep -q '^R1_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'GO_BUILD=0' 'GO_TEST_EXIT=0' 'TABLE_EXISTS=1' 'MODEL_REGISTERED=1' \
+      'ARTIFACT_REGISTERED=1' 'DOWN_DROPPED=1' || RC=1
+    ;;
+  r2)
+    NAME="R2-ledger-write.txt"
+    ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestIAMOrphanLedgerWrite_2773' -count=1 -v -timeout 15m ) \
+      > "$WORK/r2.gotest.log" 2>&1
+    TEST_RC=$?
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      printf 'FIX_REF=%s\n' "$FIX_SHA"
+      echo "# fake IAM：create 200 / bind 404 / purge 403 → CreateUser 500 + data.orphan + 台账 upsert"
+      printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
+      grep -oE '(HTTP_STATUS|ORPHAN_FLAG|LEDGER_ROWS|REASON|LEDGER_STATUS|DEDUP_ROWS)=[A-Za-z0-9_]+' "$WORK/r2.gotest.log" | tr '\n' ' ' | sed 's/ $/\n/'
+      grep -E '^--- (PASS|FAIL): Test' "$WORK/r2.gotest.log"
+      if [ "$TEST_RC" = "0" ]; then echo "R2_OK"; else echo "R2_FAIL"; fi
+    } > "$LOG" 2>&1
+    grep -q '^R2_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'GO_TEST_EXIT=0' 'HTTP_STATUS=500' 'ORPHAN_FLAG=1' 'LEDGER_ROWS=1' \
+      'REASON=bind_failed' 'DEDUP_ROWS=1' || RC=1
+    ;;
+  r3)
+    NAME="R3-list-merge.txt"
+    ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestIAMOrphanListMerge_2773' -count=1 -v -timeout 15m ) \
+      > "$WORK/r3.gotest.log" 2>&1
+    TEST_RC=$?
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      printf 'FIX_REF=%s\n' "$FIX_SHA"
+      echo "# 台账 open 行 + IAM 扫描行（同一次 List）；resolved 行不出现"
+      printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
+      grep -oE '(LEDGER_IN_LIST|SOURCE_LEDGER|REASON_READABLE|SCAN_ROW_KEPT|RESOLVED_HIDDEN)=[0-9]+' "$WORK/r3.gotest.log" | tr '\n' ' ' | sed 's/ $/\n/'
+      grep -E '^--- (PASS|FAIL): Test' "$WORK/r3.gotest.log"
+      if [ "$TEST_RC" = "0" ]; then echo "R3_OK"; else echo "R3_FAIL"; fi
+    } > "$LOG" 2>&1
+    grep -q '^R3_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'GO_TEST_EXIT=0' 'LEDGER_IN_LIST=1' 'SOURCE_LEDGER=1' 'REASON_READABLE=1' \
+      'SCAN_ROW_KEPT=1' 'RESOLVED_HIDDEN=1' || RC=1
+    ;;
+  r4)
+    NAME="R4-purge-resolve.txt"
+    ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestIAMOrphanPurgeLedger_2773' -count=1 -v -timeout 15m ) \
+      > "$WORK/r4.gotest.log" 2>&1
+    TEST_RC=$?
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      printf 'FIX_REF=%s\n' "$FIX_SHA"
+      echo "# 台账 open 行：purge 成功置 resolved / IAM 403 保持 open / 非 system_admin 403"
+      printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
+      grep -oE '(PURGED|STATUS_RESOLVED|RESOLVED_BY_SET|SECOND_LIST_EMPTY|FAIL_KEEPS_OPEN|FAIL_REASON_RETURNED|NON_ADMIN_403|NON_ADMIN_CODE)=[0-9]+' "$WORK/r4.gotest.log" | tr '\n' ' ' | sed 's/ $/\n/'
+      grep -E '^--- (PASS|FAIL): Test' "$WORK/r4.gotest.log"
+      if [ "$TEST_RC" = "0" ]; then echo "R4_OK"; else echo "R4_FAIL"; fi
+    } > "$LOG" 2>&1
+    grep -q '^R4_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'GO_TEST_EXIT=0' 'PURGED=1' 'STATUS_RESOLVED=1' 'RESOLVED_BY_SET=1' \
+      'SECOND_LIST_EMPTY=1' 'FAIL_KEEPS_OPEN=1' 'NON_ADMIN_403=1' || RC=1
+    ;;
+  r5)
+    NAME="R5-docs-ui.txt"
+    API_FIELDS=0
+    if grep -Fq 'list[].source' "$REPO/$API_DOC" && grep -Fq 'list[].reason' "$REPO/$API_DOC" \
+      && grep -Fq 'iam_orphan_records' "$REPO/$API_DOC"; then
+      API_FIELDS=1
+    fi
+    OPS_FLOW=0
+    if grep -Fq 'iam_orphan_records' "$REPO/$OPS_DOC" \
+      && grep -Fq "status = 'resolved'" "$REPO/$OPS_DOC" \
+      && grep -Fq 'bind_failed' "$REPO/$OPS_DOC"; then
+      OPS_FLOW=1
+    fi
+    UI_COLUMNS="$(grep -cE "title: '(来源|原因)'" "$REPO/$UI_PAGE" || true)"
+    UI_LEDGER_BRANCH=0
+    grep -Fq "r.source === 'ledger'" "$REPO/$UI_PAGE" && UI_LEDGER_BRANCH=1
+    ( cd "$REPO/frontend-pc" && npx eslint src/pages/System/UserManagement.jsx ) > "$WORK/r5.lint.log" 2>&1
+    LINT_EXIT=$?
+    LINT_ERRORS="$(grep -c ' error ' "$WORK/r5.lint.log" || true)"
+    {
+      printf '%s\n' "$PROV"
+      printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
+      printf 'FIX_REF=%s\n' "$FIX_SHA"
+      echo "# api.md 契约字段 + 运维台账流程 + PC 面板两列（static）+ ESLint"
+      printf 'API_FIELDS=%s\n' "$API_FIELDS"
+      printf 'OPS_FLOW=%s\n' "$OPS_FLOW"
+      printf 'UI_COLUMNS=%s\n' "$UI_COLUMNS"
+      printf 'UI_LEDGER_BRANCH=%s\n' "$UI_LEDGER_BRANCH"
+      printf 'LINT_EXIT=%s\n' "$LINT_EXIT"
+      printf 'LINT_ERRORS=%s\n' "$LINT_ERRORS"
+      if [ "$API_FIELDS" = "1" ] && [ "$OPS_FLOW" = "1" ] && [ "$UI_COLUMNS" = "2" ] \
+        && [ "$UI_LEDGER_BRANCH" = "1" ] && [ "$LINT_EXIT" = "0" ] && [ "$LINT_ERRORS" = "0" ]; then
+        echo "R5_OK"
+      else
+        echo "R5_FAIL"
+      fi
+    } > "$LOG" 2>&1
+    grep -q '^R5_OK$' "$LOG" || RC=1
+    require_tokens "$LOG" 'API_FIELDS=1' 'OPS_FLOW=1' 'UI_COLUMNS=2' 'UI_LEDGER_BRANCH=1' \
+      'LINT_EXIT=0' 'LINT_ERRORS=0' || RC=1
+    ;;
+esac
+
+if [ "$RC" = "0" ]; then
+  echo "# RESULT=PASS" >> "$LOG"
+else
+  echo "# RESULT=FAIL" >> "$LOG"
+fi
+
+ART="$OUT_DIR/$NAME"
+cp "$LOG" "$ART"
+echo "ARTIFACT=$ART"
+if [ "$RC" != "0" ]; then
+  echo "RESULT: FAIL ($MODE)" >&2
+  exit 1
+fi
+echo "RESULT: PASS ($MODE)"
