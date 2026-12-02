@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2887,
-  "build": "1.0.7793c263b",
-  "commit": "7793c263bf4f3bb0d7181b306493055934daab32",
+  "build": "1.0.73e0b33c5",
+  "commit": "73e0b33c51a11ef6db33c4348b5fa6e296b748b8",
   "dirty": false,
   "plan_sha256": "7502d2296e299b9a01b36990de5ea84376811a39aa110caf4710a518f0dfcb17",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2887 (branch issue-2887, base origin/develop 8199ebdea); scanner gate is bash+python3 static; R3 additionally runs `cd backend && go build ./...` and `go test ./handlers -run TestAddMember|TestAddMerchantMember -count=1` against the isolated test DB namesspace tuneloop_test_* created by the handlers TestMain (backend/.env is local-only and gitignored); no production/prerelease database or schema is touched, no baseline file is rewritten",
@@ -16,10 +16,10 @@
         "docs/evidence/2887/R1-self-test.txt"
       ],
       "assert": "exit 0 且含 SELF_TEST_DETECTED=1、SELF_TEST_CLEAN=0、SELF_TEST_EXPR_DETECTED=1、SELF_TEST_EXPR_CLEAN=0、SELF_TEST_EXPR_SPRINTF_RED=1、SELF_TEST_EXPR_ERR_ARG_RED=1、SELF_TEST_EXPR_COMMA_IN_STRING_RED=1、SELF_TEST_EXPR_FMT_CLEAN=0、SELF_TEST_EXPR_TYPEDMSG_CLEAN=0、SELFTEST_EXIT=0",
-      "actual": "PASS：9 夹具全部符合预期。字面量脏样本 DETECTED=1、中文净样本 CLEAN=0；err.Error() 脏样本 EXPR_DETECTED=1、bindmsg.Message(err) 净样本 EXPR_CLEAN=0；新增夹具：Sprintf 内含 result.Error.Error()（旧口径在首个逗号截断）判红 SPRINTF_RED=1；Sprintf 含 %v + err 判红 ERR_ARG_RED=1；格式串内含逗号 \"a, b: %v\" + err 判红 COMMA_IN_STRING_RED=1；纯 %d 的 Sprintf 不误报 FMT_CLEAN=0；transferErr.Message（本地中文业务错误对象）不误报 TYPEDMSG_CLEAN=0。",
+      "actual": "PASS：9 夹具全部符合预期。字面量脏样本 DETECTED=1、中文净样本 CLEAN=0；err.Error() 脏样本 EXPR_DETECTED=1、bindmsg.Message(err) 净样本 EXPR_CLEAN=0；新增夹具：Sprintf 内含 result.Error.Error()（旧口径在首个逗号截断）判红 SPRINTF_RED=1；Sprintf 含 %v + err 判红 ERR_ARG_RED=1；格式串内含逗号 \"a, b: %v\" + err 判红 COMMA_IN_STRING_RED=1；纯 %d 的 Sprintf 不误报 FMT_CLEAN=0；transferErr.Message（本地中文业务错误对象）不误报 TYPEDMSG_CLEAN=0。 Round-2（review Bug 1）：新增「括号未闭合」解析失败夹具，SELF_TEST_EXPR_PARSE_ERROR_RED=1，既有 10 个 token 值不变。",
       "expected": "PASS（10 token）",
       "negative": "任一脏夹具判绿 / 净夹具判红 → FAIL",
-      "negative_result": "净样本若被误报会直接体现为 SELF_TEST_EXPR_FMT_CLEAN>0 或 SELF_TEST_EXPR_TYPEDMSG_CLEAN>0；脏样本漏判则对应 *_RED=0。实测五项新夹具分别为 1/1/1/0/0，且 SELFTEST_EXIT=0。",
+      "negative_result": "净样本若被误报会直接体现为 SELF_TEST_EXPR_FMT_CLEAN>0 或 SELF_TEST_EXPR_TYPEDMSG_CLEAN>0；脏样本漏判则对应 *_RED=0。实测五项新夹具分别为 1/1/1/0/0，且 SELFTEST_EXIT=0。 解析失败夹具若不被计入则 SELF_TEST_EXPR_PARSE_ERROR_RED=0 判红。",
       "pass": true
     },
     {
@@ -44,10 +44,10 @@
         "docs/evidence/2887/R3-postfix-green.txt"
       ],
       "assert": "exit 0 且含 EXPR_TOTAL=49、EXPR_KEYS=25、EXPR_BASELINE_ROWS=25、NEW_EXPR=0、NEW_ASCII=0、OLD_TEXT_HITS=0、NEW_TEXT_HITS=3、BUILD_EXIT=0、TEST_EXIT=0、CHECK_EXIT=0",
-      "actual": "PASS：修后真实仓库：EXPR_TOTAL=49、EXPR_KEYS=25、EXPR_BASELINE_ROWS=25（基线未被重写）、NEW_EXPR=0、NEW_ASCII=0、CHECK_EXIT=0；三个文件里旧英文文案命中 OLD_TEXT_HITS=0，中文新文案命中 NEW_TEXT_HITS=3；cd backend && go build ./... BUILD_EXIT=0；go test ./handlers -run 'TestAddMember|TestAddMerchantMember' -count=1 TEST_EXIT=0。",
+      "actual": "PASS：修后真实仓库：EXPR_TOTAL=49、EXPR_KEYS=25、EXPR_BASELINE_ROWS=25（基线未被重写）、NEW_EXPR=0、NEW_ASCII=0、CHECK_EXIT=0；三个文件里旧英文文案命中 OLD_TEXT_HITS=0，中文新文案命中 NEW_TEXT_HITS=3；cd backend && go build ./... BUILD_EXIT=0；go test ./handlers -run 'TestAddMember|TestAddMerchantMember' -count=1 TEST_EXIT=0。 Round-2（review Bug 1，同一产物内 R3b）：隔离扫描根注入括号未闭合文件后 --update-baseline 得 UPDATE_PARSE_EXIT=2、UPDATE_PARSE_ERROR=1，且两份基线 sha256 前后不变（UPDATE_BASELINE_SHA_UNCHANGED=1 / UPDATE_EXPR_BASELINE_SHA_UNCHANGED=1）。",
       "expected": "PASS（10 token）",
       "negative": "基线被重写 / 旧英文文案仍在 / 构建或测试非 0 → FAIL",
-      "negative_result": "基线被重写会使 EXPR_BASELINE_ROWS≠25；旧文案残留会 OLD_TEXT_HITS>0；构建/测试失败会 BUILD_EXIT/TEST_EXIT≠0。实测 25/0/0/0。",
+      "negative_result": "基线被重写会使 EXPR_BASELINE_ROWS≠25；旧文案残留会 OLD_TEXT_HITS>0；构建/测试失败会 BUILD_EXIT/TEST_EXIT≠0。实测 25/0/0/0。 若 --update-baseline 在解析失败时仍 exit 0 或改写了任一基线（sha256 变化）则 R3b 判红。",
       "pass": true
     },
     {

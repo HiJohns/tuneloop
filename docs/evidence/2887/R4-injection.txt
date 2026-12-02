@@ -1,4 +1,4 @@
-# build=1.0.7793c263b # commit=7793c263bf4f3bb0d7181b306493055934daab32 # dirty=false
+# build=1.0.73e0b33c5 # commit=73e0b33c51a11ef6db33c4348b5fa6e296b748b8 # dirty=false
 
 ## R4 注入回归：新闸判红、旧闸漏判（红绿实证）
 OLD_GATE_COMMIT=8199ebdea
