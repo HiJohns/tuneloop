@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "issue": 2838,
+  "build": "1.0.b74eb1c4",
+  "commit": "b74eb1c4fc24536ad8520575686d6d99a2fe93de",
+  "dirty": false,
+  "plan_sha256": "5f4a9069fa6e63734ed16e6ed2deea12c760d2e7cfd0634728f9cf3695a545b5",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2838 (branch issue-2838, base origin/develop 84dd1a279); Node v22.23.5 (nvm) + vitest + @testing-library/react (jsdom); frontend-mobile/node_modules symlinked from the primary worktree (gitignored, not committed); host heavy lock via heavy-run.sh; no backend/DB involved",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2838.sh r1 > docs/evidence/2838/R1-role-mapping.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2838/R1-role-mapping.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 ROLE_ADMIN_MEMBER=管理员 ROLE_ADMIN=管理员 ROLE_MEMBER=员工 ROLE_ADMIN_TECH=管理员 · 维修师傅 ROLE_MEMBER_TECH=员工 · 维修师傅 ROLE_EMPTY=员工 ROLE_TRIPLE=管理员 · 维修师傅 NO_ADMIN_MEMBER_PAIR=1 NAIVE_OLD_IMPL_RED=1（@testing-library render + DOM 断言）",
+      "actual": "PASS：TEST_EXIT=0、VITEST_EXIT=0；ROLE_ADMIN_MEMBER=管理员、ROLE_ADMIN=管理员、ROLE_MEMBER=员工、ROLE_ADMIN_TECH=管理员 · 维修师傅、ROLE_MEMBER_TECH=员工 · 维修师傅、ROLE_EMPTY=员工、ROLE_TRIPLE=管理员 · 维修师傅；NO_ADMIN_MEMBER_PAIR=1（任何组合都不再产出并列文案）、NAIVE_OLD_IMPL_RED=1（旧实现（无集合精简）确实产出「cadenza · 海淀店 · 管理员 · 员工」，与新结果不同）、BASE_ROLE_FN_NO_DEDUP=1（base 树 identity.js 无集合精简）。每行既断言纯函数值，也 render 后断言 DOM 叶子文案。",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "旧实现仍判绿、维修师傅被吞、空集合显示成「顾客」 → FAIL",
+      "negative_result": "三处负例均由同一用例覆盖：NAIVE_OLD_IMPL_RED 对旧实现直接对比；ROLE_ADMIN_TECH / ROLE_TRIPLE 断言维修师傅仍并列；R1 走 util 纯函数 + render，页面级实现无法通过",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2838.sh r2 > docs/evidence/2838/R2-profile-render.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2838/R2-profile-render.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 BADGE_TEXT=cadenza · 海淀店 · 管理员 H5_BADGE_TEXT=cadenza · 海淀店 · 管理员 PARITY=1 MEMBER_ONLY_BADGE_TEXT=cadenza · 海淀店 · 员工 ADMIN_WORD_ABSENT_ON_MEMBER=1 NO_UNDEFINED=1 NO_LEADING_SEP=1 ESLINT_NOUNDEF=0（H5 与 weapp 双端 render + fireEvent 打桩 fetch）",
+      "actual": "PASS：H5 与 weapp 双端 render（fetch 打桩）后徽标叶子文案 = cadenza · 海淀店 · 管理员，BADGE_TEXT / H5_BADGE_TEXT 一致、PARITY=1、NO_UNDEFINED=1、NO_LEADING_SEP=1；member-only 负例 = cadenza · 海淀店 · 员工 且 ADMIN_WORD_ABSENT_ON_MEMBER=1（页面无「管理员」叶子）；ESLint 对 identity.js + 新用例 exit 0 且 ESLINT_NOUNDEF=0",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "双端口径漂移、member-only 账号显示「管理员」、出现 undefined/前导分隔符 → FAIL",
+      "negative_result": "R2 用真实 Profile 组件渲染而非纯函数：member-only 用例断言叶子文案恰为「cadenza · 海淀店 · 员工」且页面无「管理员」；若只改页面不改 util，R1 判红；若只改 util 但页面另拼，PARITY/member-only 断言判红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2838.sh r3 > docs/evidence/2838/R3-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2838/R3-docs.txt"
+      ],
+      "assert": "exit 0 且含 DOCS_EXIT=0 UI_ADMIN_IMPLIES_MEMBER=1 UI_TECH_STILL_PARALLEL=1 OLD_MULTI_ROLE_SENTENCE=0",
+      "actual": "PASS：docs/spec/ui/ui.md §2.5a 含「`site_admin` 隐含 `site_member`」与「其它角色（如维修师傅）仍并列」，旧句「（多角色以 ` · ` 连接）」已不存在（OLD_MULTI_ROLE_SENTENCE=0），DOCS_EXIT=0",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "§2.5a 未补隐含关系、把维修师傅也一并抑制、旧句残留 → FAIL",
+      "negative_result": "R3 对 ui.md 做定点字符串断言（非全文匹配）：只改代码不改文档时 UI_ADMIN_IMPLIES_MEMBER=0 立即判红",
+      "pass": true
+    }
+  ]
+}
