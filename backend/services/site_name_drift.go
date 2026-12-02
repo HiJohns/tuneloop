@@ -2,6 +2,7 @@ package services
 
 import (
 	"fmt"
+	"io"
 
 	"gorm.io/gorm"
 
@@ -105,14 +106,20 @@ func computeNameDrift(local []localNameRef, iam []OrgNameRef) []DriftRow {
 	return rows
 }
 
-// RunSiteNameDriftReport 打印「本地网点/商户名 vs IAM 组织名」漂移清单（只读）。
+// RunSiteNameDriftReportTo 打印「本地网点/商户名 vs IAM 组织名」漂移清单到 w（只读）。
 // 网点段：无差异时输出 `DRIFT: 0`；有差异时每行
 // `DRIFT: site=<id> org=<id> local=<name> iam=<name>`，末行 `DRIFT: <count>`。
 // 商户段（#2459）：`MERCHANT_DRIFT: merchant=<id> org=<id> local=<name> iam=<name>`，
 // 末行 `MERCHANT_DRIFT: <count>`。不含任何写路径（Decision Lock D6）。
-func RunSiteNameDriftReport(db *gorm.DB) error {
+//
+// #2755：输出流注入使「生产入口 → stdout + 退出码」可被端到端断言（等价拆分，
+// 文案/格式/判据逐字不变，见 Decision Lock D1）。
+func RunSiteNameDriftReportTo(w io.Writer, db *gorm.DB) error {
 	if db == nil {
 		return fmt.Errorf("site name drift report: database is nil")
+	}
+	if w == nil {
+		w = io.Discard
 	}
 
 	var sites []models.Site
@@ -149,14 +156,30 @@ func RunSiteNameDriftReport(db *gorm.DB) error {
 
 	rows := ComputeSiteNameDrift(local, iam)
 	for _, row := range rows {
-		fmt.Printf("DRIFT: site=%s org=%s local=%q iam=%q\n", row.SiteID, row.OrgID, row.LocalName, row.IAMName)
+		fmt.Fprintf(w, "DRIFT: site=%s org=%s local=%q iam=%q\n", row.SiteID, row.OrgID, row.LocalName, row.IAMName)
 	}
-	fmt.Printf("DRIFT: %d\n", len(rows))
+	fmt.Fprintf(w, "DRIFT: %d\n", len(rows))
 
 	merchantRows := ComputeMerchantNameDrift(localMerchants, iam)
 	for _, row := range merchantRows {
-		fmt.Printf("MERCHANT_DRIFT: merchant=%s org=%s local=%q iam=%q\n", row.SiteID, row.OrgID, row.LocalName, row.IAMName)
+		fmt.Fprintf(w, "MERCHANT_DRIFT: merchant=%s org=%s local=%q iam=%q\n", row.SiteID, row.OrgID, row.LocalName, row.IAMName)
 	}
-	fmt.Printf("MERCHANT_DRIFT: %d\n", len(merchantRows))
+	fmt.Fprintf(w, "MERCHANT_DRIFT: %d\n", len(merchantRows))
 	return nil
+}
+
+// RunSiteNameDriftCLI 是 `--site-name-drift` 的退出码契约（main.go 的唯一消费者）：
+// 成功 → 0；失败 → 向 w 打印与 #2457/#2459 逐字一致的 FATAL 行并返回 1（禁止静默成功）。
+//
+// #2755：把 main.go 内联的 `err → FATAL + os.Exit(1)` 映射单点化，使退出码与 stdout
+// 可在不重定向 os.Stdout 的前提下被断言（同 #2749 对 --iam-orphan-orgs 的补强）。
+func RunSiteNameDriftCLI(db *gorm.DB, w io.Writer) int {
+	if w == nil {
+		w = io.Discard
+	}
+	if err := RunSiteNameDriftReportTo(w, db); err != nil {
+		fmt.Fprintf(w, "FATAL: site name drift report failed: %v\n", err)
+		return 1
+	}
+	return 0
 }
