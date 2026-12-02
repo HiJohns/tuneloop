@@ -1,0 +1,25 @@
+# build=1.0.427b66f # commit=427b66f09a6aeaed133529399da45719924f6ad0 # dirty=false
+--- scan-ascii-messages.sh --check (post-fix)
+CURRENT_TOTAL=1288
+CURRENT_ROWS=929
+BASELINE_ROWS=929
+NEW=0
+REMOVED=0
+NEW_ASCII=0
+--- per-file (post-fix, batch files)
+backend/handlers/appeal.go	unique=2	occ=5
+backend/handlers/face_capture.go	unique=1	occ=2
+backend/handlers/ownership.go	unique=1	occ=3
+backend/handlers/renewal.go	unique=1	occ=1
+backend/handlers/repair_service.go	unique=1	occ=2
+backend/handlers/settings.go	unique=2	occ=6
+backend/handlers/user_settlement.go	unique=2	occ=4
+BATCH_FILES=12
+BEFORE_UNIQUE=131
+BEFORE_OCC=202
+AFTER_NON_EXEMPT_UNIQUE=0
+AFTER_NON_EXEMPT_OCC=0
+EXEMPT_UNIQUE=9
+SCAN_EXIT=0
+RESULT: PASS
+ROW=r1

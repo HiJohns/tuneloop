@@ -1,0 +1,7 @@
+# build=1.0.427b66f # commit=427b66f09a6aeaed133529399da45719924f6ad0 # dirty=false
+--- git diff --stat docs/ops/ascii-message-baseline.txt
+BASELINE_ADDED_ROWS=0
+BASELINE_REMOVED_ROWS=136
+EXEMPT_ROWS_PRESENT=9
+RESULT: PASS
+ROW=r4
