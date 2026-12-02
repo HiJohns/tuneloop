@@ -1,0 +1,9 @@
+# build=1.0.6c8cb4a5f # commit=6c8cb4a5fd390017915acaf4de4a29eb75d9148b # dirty=false
+GENERATED_AT_HEAD=6c8cb4a5fd390017915acaf4de4a29eb75d9148b
+FIX_REF=6c8cb4a5fd390017915acaf4de4a29eb75d9148b
+# 台账 open 行 + IAM 扫描行（同一次 List）；resolved 行不出现
+GO_TEST_EXIT=0
+LEDGER_IN_LIST=1 SOURCE_LEDGER=1 REASON_READABLE=1 SCAN_ROW_KEPT=1 RESOLVED_HIDDEN=1
+--- PASS: TestIAMOrphanListMerge_2773 (0.80s)
+R3_OK
+# RESULT=PASS
