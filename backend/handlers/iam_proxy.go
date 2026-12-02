@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"sort"
 	"strconv"
 	"time"
 	"tuneloop-backend/bindmsg"
@@ -871,6 +872,108 @@ func (h *IAMProxyHandler) SyncOrganizations(c *gin.Context) {
 	})
 }
 
+// orgMeta (#2767 D2) is the per-organization datum the sync scope needs: the
+// BFS depth inside the caller's hierarchy and the derived role level.
+type orgMeta struct {
+	parentID string
+	depth    int
+	level    string
+}
+
+// buildOrgClosure (#2767 D2) returns the caller org plus ALL of its descendants
+// (breadth-first), together with each org's depth and role level.
+//
+// Only taking direct children (the pre-#2767 behaviour) missed site-level users:
+// a site org is a grandchild of the merchant org, so those users matched nothing
+// and fell back to the caller org — which is how merchant users ended up owned by
+// the platform org. An empty/unavailable organization list degrades to
+// {caller org} explicitly (no panic, no silent "everything is in scope").
+func buildOrgClosure(orgs []services.Organization, callerOrg string) (map[string]bool, map[string]orgMeta) {
+	meta := make(map[string]orgMeta, len(orgs))
+	children := make(map[string][]string, len(orgs))
+	for _, org := range orgs {
+		parent := ""
+		if org.ParentID != nil {
+			parent = *org.ParentID
+		}
+		meta[org.ID] = orgMeta{parentID: parent, level: services.NormalizeOrgLevel(org.Type)}
+		if parent != "" {
+			children[parent] = append(children[parent], org.ID)
+		}
+	}
+
+	inScope := make(map[string]bool, len(orgs))
+	if callerOrg == "" {
+		return inScope, meta
+	}
+	inScope[callerOrg] = true
+	queue := []string{callerOrg}
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+		depth := meta[current].depth
+		ids := children[current]
+		sort.Strings(ids) // deterministic traversal
+		for _, id := range ids {
+			if inScope[id] {
+				continue
+			}
+			m := meta[id]
+			m.depth = depth + 1
+			meta[id] = m
+			inScope[id] = true
+			queue = append(queue, id)
+		}
+	}
+	return inScope, meta
+}
+
+// deepestActiveOrg (#2767 D2) picks the most specific ACTIVE relation inside the
+// caller's scope. Ties are broken by org id so the归属 never depends on the order
+// IAM happens to return relations in (the old code took the first match).
+func deepestActiveOrg(rels []services.OrgRelation, inScope map[string]bool, meta map[string]orgMeta) (string, string, bool) {
+	bestID := ""
+	bestRole := ""
+	bestDepth := -1
+	for _, rel := range rels {
+		if !rel.IsActive || !inScope[rel.ID] {
+			continue
+		}
+		depth := meta[rel.ID].depth
+		if depth > bestDepth || (depth == bestDepth && rel.ID < bestID) {
+			bestID = rel.ID
+			bestRole = rel.Role
+			bestDepth = depth
+		}
+	}
+	if bestDepth < 0 {
+		return "", "", false
+	}
+	return bestID, bestRole, true
+}
+
+// tenantIDForOrg (#2767 D1) maps an IAM organization to the local tenant: a site
+// org resolves through its sites row (sites.org_id → sites.tenant_id, the #2508
+// semantics); any other org (merchant root, platform org) is its own tenant.
+//
+// The caller's tenant is deliberately NOT consulted — deriving it from the caller
+// is exactly the defect this Issue fixes.
+func tenantIDForOrg(db *gorm.DB, orgID string) string {
+	if orgID == "" {
+		return ""
+	}
+	var tenantID string
+	if err := db.Model(&models.Site{}).
+		Where("org_id = ?", orgID).
+		Order("created_at ASC").
+		Limit(1).
+		Select("tenant_id").
+		Scan(&tenantID).Error; err != nil || tenantID == "" {
+		return orgID
+	}
+	return tenantID
+}
+
 // POST /api/iam/users/sync
 func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 	client := services.NewIAMClient()
@@ -905,20 +1008,23 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 	var synced, skipped, conflicts int
 	var details []gin.H
 
-	// Build valid org scope: caller's merchant org + direct child orgs
-	// Filters out users that don't belong to this merchant's hierarchy
+	// #2767 D2：作用域闭包 = 调用者 org 的**全部后代**（BFS），而不是只取直接子组织。
+	// 只取直接子组织会漏掉网点级用户（网站 org 是商户 org 的孙子层），
+	// 让他们匹配失败后回退到调用者 org —— 正是本单「商户用户被写进平台组织」的成因之一。
 	userOrgID := middleware.GetOrgID(ctx)
-	validOrgIDs := map[string]bool{userOrgID: true}
+	var iamOrgs []services.Organization
+	if orgs, err := client.ListOrganizationsWithToken(userToken); err == nil {
+		iamOrgs = orgs
+	} else {
+		// 显式降级：拿不到组织列表时闭包退化为 {caller org}，不静默当成「无父级」。
+		log.Printf("[IAMProxy] SyncUsers: failed to list organizations, scope falls back to caller org %s: %v", userOrgID, err)
+	}
+	validOrgIDs, orgMetaByID := buildOrgClosure(iamOrgs, userOrgID)
 	// #2626 D1/D4：派生需要组织级别，而 user_org_relations 只带关系角色 —— 组织类型
 	// 从组织列表取（同一批次已拉取，无额外请求）。
-	orgLevels := map[string]string{}
-	if orgs, err := client.ListOrganizationsWithToken(userToken); err == nil {
-		for _, org := range orgs {
-			orgLevels[org.ID] = services.NormalizeOrgLevel(org.Type)
-			if org.ParentID != nil && *org.ParentID == userOrgID {
-				validOrgIDs[org.ID] = true
-			}
-		}
+	orgLevels := make(map[string]string, len(orgMetaByID))
+	for orgID, orgMeta := range orgMetaByID {
+		orgLevels[orgID] = orgMeta.level
 	}
 
 	// Upsert each user
@@ -929,30 +1035,23 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 			details = append(details, gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "org_id": user.OrgID, "result": "skipped_inactive"})
 			continue
 		}
-		// Determine matched org and role from user_org_relations (via include_orgs=true)
-		// Prefer child orgs over the merchant org itself (the merchant org has no site).
-		matchedOrgID := ""
-		matchedRole := user.Role
-		for _, org := range user.Organizations {
-			if org.IsActive && validOrgIDs[org.ID] && org.ID != userOrgID {
-				matchedOrgID = org.ID
-				matchedRole = org.Role
-				break
-			}
-		}
-		// Fallback: merchant org itself (for users without a child org, e.g. merchant admin)
-		if matchedOrgID == "" {
-			for _, org := range user.Organizations {
-				if org.IsActive && validOrgIDs[org.ID] {
-					matchedOrgID = org.ID
-					matchedRole = org.Role
-					break
-				}
-			}
-		}
-		if matchedOrgID == "" {
+		// Determine the user's归属 org from its own IAM relations: the DEEPEST
+		// active relation inside the caller's scope wins (#2767 D2), with org id
+		// as the tie-breaker so the result never depends on IAM response order.
+		matchedOrgID, matchedRole, matched := deepestActiveOrg(user.Organizations, validOrgIDs, orgMetaByID)
+		if !matched {
 			skipped++
 			details = append(details, gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "org_id": user.OrgID, "result": "skipped"})
+			continue
+		}
+
+		// #2767 D1/D3：本地 tenant 由用户自己的组织派生（网点 → sites.tenant_id，
+		// 否则组织自身），**永不**取自调用者。派生租户与调用者租户不同 → 整行只读跳过，
+		// 一条列都不写（含 name/phone/role/status），平台身份同步不会再改写商户用户。
+		derivedTenant := tenantIDForOrg(db, matchedOrgID)
+		if derivedTenant != tenantID {
+			skipped++
+			details = append(details, gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "org_id": matchedOrgID, "result": "skipped_out_of_tenant"})
 			continue
 		}
 		var existingUser models.User
@@ -978,7 +1077,7 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 				Name:     user.Name,
 				Email:    user.Email,
 				Phone:    user.Phone,
-				TenantID: tenantID,
+				TenantID: derivedTenant,
 				OrgID:    matchedOrgID,
 				Role:     mirror.Primary,
 				Roles:    mirror.All,
@@ -991,7 +1090,7 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 				details = append(details, gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "org_id": matchedOrgID, "result": "error"})
 			} else {
 				synced++
-				ensureSiteMember(db, newUser.ID, matchedOrgID, matchedRole, tenantID)
+				ensureSiteMember(db, newUser.ID, matchedOrgID, matchedRole, derivedTenant)
 				details = append(details, gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "org_id": matchedOrgID, "result": "added"})
 			}
 		} else if err == nil {
@@ -1037,8 +1136,9 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 				updates["org_id"] = matchedOrgID
 				needsUpdate = true
 			}
-			if existingUser.TenantID != tenantID {
-				updates["tenant_id"] = tenantID
+			// #2767 D1：写入派生租户（用户自身组织推导），绝不写调用者 tenant。
+			if existingUser.TenantID != derivedTenant {
+				updates["tenant_id"] = derivedTenant
 				needsUpdate = true
 			}
 
@@ -1049,12 +1149,12 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 					details = append(details, gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "org_id": matchedOrgID, "result": "error"})
 				} else {
 					synced++
-					ensureSiteMember(db, existingUser.ID, matchedOrgID, matchedRole, tenantID)
+					ensureSiteMember(db, existingUser.ID, matchedOrgID, matchedRole, derivedTenant)
 					details = append(details, gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "org_id": matchedOrgID, "result": "updated"})
 				}
 			} else {
 				skipped++
-				if ensureSiteMember(db, existingUser.ID, matchedOrgID, matchedRole, tenantID) {
+				if ensureSiteMember(db, existingUser.ID, matchedOrgID, matchedRole, derivedTenant) {
 					synced++
 					skipped--
 				}
