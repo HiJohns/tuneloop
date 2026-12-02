@@ -107,6 +107,15 @@ pre_fix_baseline() { # <outfile> <baseline-path> <needle>
   }
 }
 
+prefix_parent() { # <needle> <path> -> 删除该行的提交的父提交（修前快照）
+  local sha
+  sha="$(git log -1 --format=%H -S "$1" -- "$2" 2>/dev/null || true)"
+  if [ -z "$sha" ]; then
+    return 1
+  fi
+  git rev-parse "${sha}^" 2>/dev/null || return 1
+}
+
 run_r1() {
   printf '## R1 文案收口（非豁免纯 ASCII 归零）\n'
   local pre after out rc
@@ -220,7 +229,13 @@ run_r4() {
   removed="$(comm -23 <(grep -v '^#' "$pre" | sort) <(grep -v '^#' "$BASELINE" | sort) | grep -c . || true)"
   exempt_present="$(grep -E "$(batch_regex)" "$BASELINE" | awk -F'\t' -v keys="$(printf '%s\n' "${EXEMPT_KEYS[@]}")" 'BEGIN{n=split(keys,k,"\n");for(i=1;i<=n;i++) E[k[i]]=1} E[$2]{c++} END{print c+0}')"
   expr_pre="$(mktemp "$ROOT/tmp/expr-before-2798.XXXXXX")"
-  if ! pre_fix_baseline "$expr_pre" "$EXPR_BASELINE" 'err.Error()'; then
+  local parent
+  if ! parent="$(prefix_parent 'failed to query addresses' "$BASELINE")" || [ -z "$parent" ]; then
+    printf 'PREFIX_ERROR=parent-missing-for-expr-baseline\n'
+    rm -f "$pre" "$expr_pre"; row_rc=1; return
+  fi
+  if ! git show "${parent}:${EXPR_BASELINE}" > "$expr_pre" 2>/dev/null; then
+    printf 'PREFIX_ERROR=show-failed:%s:%s\n' "${parent:0:9}" "$EXPR_BASELINE"
     rm -f "$pre" "$expr_pre"; row_rc=1; return
   fi
   expr_diff="$(comm -3 <(grep -v '^#' "$expr_pre" | sort) <(grep -v '^#' "$EXPR_BASELINE" | sort) | grep -c . || true)"
