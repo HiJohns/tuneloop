@@ -1,0 +1,55 @@
+# build=1.0.c9a99df # commit=c9a99dfb5e8d53c3eb0bb57ebe943ae54907ab1a # dirty=false
+--- go build ./... ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 at_ms=1796231460742 wait_ms=10528
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 wait_ms=10528
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796231482185 hold_ms=21443
+BUILD_EXIT=0
+--- go test ./... -run "^\$" (compile smoke) ---
+?   	tuneloop-backend/internal/engine	[no test files]
+?   	tuneloop-backend/internal/service	[no test files]
+?   	tuneloop-backend/internal/tasks	[no test files]
+ok  	tuneloop-backend/middleware	0.019s [no tests to run]
+ok  	tuneloop-backend/models	0.009s [no tests to run]
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+ok  	tuneloop-backend/service	0.016s [no tests to run]
+ok  	tuneloop-backend/services	0.047s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.009s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.013s [no tests to run]
+?   	tuneloop-backend/testutil	[no test files]
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796231543460 hold_ms=49186
+COMPILE_SMOKE_EXIT=0
+--- gofmt -l (changed Go files) ---
+(none)
+GOFMT_DIFF=0
+--- cd frontend-pc && npm run build ---
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 4109 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-D_PgPwYX.css     38.19 kB │ gzip:   7.11 kB
+dist/assets/index-CAeIOlpF.js   2,645.57 kB │ gzip: 816.56 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1m
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796231623886 hold_ms=62432
+PC_BUILD=0
+R6_OK=1
+# RESULT=PASS

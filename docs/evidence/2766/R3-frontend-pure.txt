@@ -1,0 +1,99 @@
+# build=1.0.c9a99df # commit=c9a99dfb5e8d53c3eb0bb57ebe943ae54907ab1a # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 at_ms=1796231413695 wait_ms=472384
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 wait_ms=472384
+TAP version 13
+# MODE_SITE_ADMIN_TYPE=site_staff
+# MODE_SITE_ADMIN_LOCKED=1
+# MODE_SITE_ADMIN_NO_SITE_BLOCKED=no-site
+# MODE_SITE_MEMBER_BLOCKED=role
+# MODE_MERCHANT_ADMIN_TYPE=merchant_direct
+# MODE_SYSTEM_ADMIN_TYPE=merchant_direct
+# MODE_UNKNOWN_DEFAULT=merchant_direct
+# PAYLOAD_SITE_TYPE=site_staff
+# PAYLOAD_SITE_KEEPS_SITE=1
+# PAYLOAD_DIRECT_DROPS_SITE=1
+# PAYLOAD_AUTOGEN_DROPS_PASSWORD=1
+# PAYLOAD_MANUAL_KEEPS_PASSWORD=1
+# PAYLOAD_EMAIL_TRIMMED=1
+# PAYLOAD_EMPTY_EMAIL_DROPPED=1
+# Subtest: site_admin derives site_staff with the locked own site
+ok 1 - site_admin derives site_staff with the locked own site
+  ---
+  duration_ms: 6.614112
+  type: 'test'
+  ...
+# Subtest: site_admin without own site is blocked with no-site (never falls back to merchant_direct)
+ok 2 - site_admin without own site is blocked with no-site (never falls back to merchant_direct)
+  ---
+  duration_ms: 0.95438
+  type: 'test'
+  ...
+# Subtest: site_member is blocked by role
+ok 3 - site_member is blocked by role
+  ---
+  duration_ms: 3.802481
+  type: 'test'
+  ...
+# Subtest: merchant_admin / system_admin keep merchant_direct
+ok 4 - merchant_admin / system_admin keep merchant_direct
+  ---
+  duration_ms: 0.483146
+  type: 'test'
+  ...
+# Subtest: unknown role defaults to merchant_direct (no accidental site path)
+ok 5 - unknown role defaults to merchant_direct (no accidental site path)
+  ---
+  duration_ms: 0.670311
+  type: 'test'
+  ...
+# Subtest: payload for site_staff keeps site_id / role from the form
+ok 6 - payload for site_staff keeps site_id / role from the form
+  ---
+  duration_ms: 2.411667
+  type: 'test'
+  ...
+# Subtest: payload for merchant_direct drops a stale site_id from the form
+ok 7 - payload for merchant_direct drops a stale site_id from the form
+  ---
+  duration_ms: 0.822597
+  type: 'test'
+  ...
+# Subtest: autoGenerate drops password, manual keeps it
+ok 8 - autoGenerate drops password, manual keeps it
+  ---
+  duration_ms: 0.493206
+  type: 'test'
+  ...
+# Subtest: email is trimmed and dropped when blank
+ok 9 - email is trimmed and dropped when blank
+  ---
+  duration_ms: 1.006762
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 505.678953
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796231414899 hold_ms=1204
+MODE_SITE_ADMIN_TYPE=site_staff
+MODE_SITE_ADMIN_LOCKED=1
+MODE_SITE_ADMIN_NO_SITE_BLOCKED=no-site
+MODE_SITE_MEMBER_BLOCKED=role
+MODE_MERCHANT_ADMIN_TYPE=merchant_direct
+MODE_SYSTEM_ADMIN_TYPE=merchant_direct
+MODE_UNKNOWN_DEFAULT=merchant_direct
+PAYLOAD_SITE_TYPE=site_staff
+PAYLOAD_SITE_KEEPS_SITE=1
+PAYLOAD_DIRECT_DROPS_SITE=1
+PAYLOAD_AUTOGEN_DROPS_PASSWORD=1
+PAYLOAD_MANUAL_KEEPS_PASSWORD=1
+PAYLOAD_EMAIL_TRIMMED=1
+PAYLOAD_EMPTY_EMAIL_DROPPED=1
+NODE_TEST_EXIT=0
+R3_OK=1
+# RESULT=PASS
