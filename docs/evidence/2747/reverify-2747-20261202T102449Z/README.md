@@ -85,3 +85,31 @@ contract.
    the request (drift table above), which is why the supplementary pinned run exists.
 3. `wc -c < failures-new.txt` = **0** ✅ and neither `failures-*.txt` contains
    `FAIL tuneloop-backend/handlers` ✅
+
+## Gate report regeneration (`pre-ready-2747.json`)
+
+The Auditor request also asks for the gate report to be regenerated with the
+same full-gate command. It was re-run through `tmp/run-pre-ready-rv6.sh`
+(log: `command-2-pre-ready.log`), byte-identical to the request's argument list
+except for two kinds of `--allow-file`:
+
+- `docs/evidence/2747/claim-base.json` — host-local claim marker, named by the request;
+- `docs/evidence/2747/pre-ready-2747.json` and the 15 files under
+  `docs/evidence/2747/reverify-*/` — the artifact tree the request itself
+  mandates (`artifact_dir`), which cannot appear in the frozen `### Files` list.
+  No product/source file is allowed through.
+
+Result: `RESULT: PASS`, `overall=PASS`, all 20 checks PASS/N/A
+(`P4 PASS`, `P5 PASS`, `P6 PASS`, `P12/P13/P14/P17/P19 PASS`). P5 reused the
+gate cache for `a8e74dc7f` (HEAD) and `a37dee7e1` (today's `origin/develop`),
+which is the recovery path the request explicitly allows; the full logs of both
+runs are kept next to this file.
+
+### Why the report shows `P5 PASS` while today's baseline log shows `FAIL handlers`
+
+P5 diffs the failure **sets**; `failures-new.txt` is empty, i.e. HEAD adds no
+new failure against `origin/develop`. The HEAD-side log is the one that matters
+for F1 and it is green (`ok tuneloop-backend/handlers 786.977s`), as is the
+request-time baseline. The five handler failures on today's develop tip were
+merged in after the request (`de805ae69`, `c9a99dfb5`, `70a7d27f6`) and belong
+to #2769 / #2766 / #2767 — none of them touches a file of this Issue.

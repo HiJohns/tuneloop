@@ -1,0 +1,27 @@
+PROVENANCE: fix=e6fa58f60f6bf2f03b12570b50f25b74b96b0789 request=2747-20261202T102449Z ts=2026-12-02T22:26:23Z
+CMD: bash tmp/run-pre-ready-rv6.sh  # Auditor pre-ready command + --allow-file for the request-mandated artifact_dir/report + gate cache
+[gate-run] source=cache(reused:non-input) key=e6d29fc4e1be reused_from=a8e74dc7f409
+[gate-run] source=cache key=09b61458ae9e adapter=generic
+ID   STATUS DETAIL
+P1   PASS   plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope
+P2   PASS   Work Summary covers all 8 matrix rows with PASS/N/A
+P3   PASS   all referenced evidence paths exist and are durable
+P4   PASS   all 1 affected command(s) passed
+P12  PASS   Evidence Contract complete: 8 row(s) match the plan and have durable artifacts
+P14  PASS   artifact provenance matches evidence (8 artifacts)
+P18  PASS   tooling_commit matches the running scripts (0bc6cba4e751d232b85741a3f81f6050c45a6bc6)
+P15  N/A    no batch gate reference in the plan
+P16  N/A    no UI render rows in the plan
+P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P19  PASS   claim-time base 9b75acb is an ancestor of HEAD
+P20  N/A    independent issue: P5 owns the full gate
+P5   PASS   full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache(reused:non-input) baseline=cache
+P6   PASS   all changed files are declared in the Accepted Plan
+P7   PASS   contract three-way section present
+P8   N/A    no panel/clarify files changed
+P9   N/A    no session/build_version/aiaudit/.rpt/.dat evidence referenced
+P10  N/A    no aiaudit reference
+P11  PASS   fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2747; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2747
+P13  PASS   fix commit and evidence artifacts are on origin/issue-2747
+REPORT: docs/evidence/2747/pre-ready-2747.json
+RESULT: PASS

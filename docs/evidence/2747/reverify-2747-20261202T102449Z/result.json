@@ -72,7 +72,27 @@
     "touches_this_issue_files": false
   },
   "pre_ready": {
-    "result": "PENDING",
-    "report": "docs/evidence/2747/pre-ready-2747.json"
-  }
+    "result": "PASS",
+    "report": "docs/evidence/2747/pre-ready-2747.json",
+    "timestamp": "20261202-222623",
+    "overall": "PASS",
+    "checks": {
+      "P4": "PASS",
+      "P5": "PASS",
+      "P6": "PASS",
+      "P12": "PASS",
+      "P13": "PASS",
+      "P14": "PASS",
+      "P17": "PASS",
+      "P19": "PASS"
+    },
+    "log": "docs/evidence/2747/reverify-2747-20261202T102449Z/command-2-pre-ready.log",
+    "gate_source": {
+      "head": "cache(reused:non-input) from a8e74dc7f409",
+      "baseline": "cache key=09b61458ae9e (a37dee7e1ae04)"
+    },
+    "p6_note": "The Auditor request mandates artifact_dir docs/evidence/2747/reverify-2747-20261202T102449Z/ and a regenerated pre-ready-2747.json; both live outside the frozen ### Files list, so they are passed via --allow-file (Architect-approved by the request itself). No product file is allowed."
+  },
+  "status": "PASS",
+  "finished_at": "2026-12-02T22:27:19Z"
 }
