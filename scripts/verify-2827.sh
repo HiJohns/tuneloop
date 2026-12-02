@@ -67,6 +67,10 @@ FROZEN_FILES=(
 
 COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
 [ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
+# R1 的「修前」快照取**首个** fix commit 的父提交（pre-#2827 树），与 provenance 用的
+# 最新 fix commit 无关；fixreview 追加 fix commit 后仍能复现 BEFORE_UNIQUE=131。
+PREFIX_COMMIT="$(git log --format=%H --reverse --grep="^fix(issue-$ISSUE)" 2>/dev/null | head -1)"
+[ -n "$PREFIX_COMMIT" ] || PREFIX_COMMIT="$COMMIT"
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"
 
@@ -122,6 +126,246 @@ non_exempt_totals() {
 # has_message <rows> <message>
 has_message() { awk -F'\t' -v m="$2" '$2==m {f=1} END {exit !f}' "$1"; }
 
+# message_value_sweep <root> <out> — review Bug 1 / G1：
+#   `"message": <ident>` / `"message": err.Error()` 这类「值经变量流出」的形态用 Go AST
+#   做单层、同包数据流：ident 在本函数内赋值到的本地 helper → helper 的 return 字面量。
+#   只认 12 个批内文件定义的 helper（批外既有债不在本单范围）。
+#   输出 `MESSAGE_VALUE_ASCII=<keys>` / `MESSAGE_VALUE_ASCII_SITES=<n>` + 逐键逐站点明细。
+message_value_sweep() {
+  local root="$1" out="$2" src="$TMP/message-value-sweep.go" rc
+  if ! command -v go > /dev/null 2>&1 && [ -x /usr/local/go/bin/go ]; then
+    PATH="/usr/local/go/bin:$PATH"
+  fi
+  cat > "$src" <<'GO'
+// message-value-sweep — #2827: message 值经变量/err.Error() 流出的纯 ASCII 检测（单层、同包）。
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+type funcInfo struct {
+	decl *ast.FuncDecl
+	file string
+}
+
+var funcs = map[string]funcInfo{}
+
+var batchFiles = map[string]bool{
+	"repair_service.go": true, "user_settlement.go": true, "appeal.go": true,
+	"guarantor.go": true, "face_capture.go": true, "face_verify.go": true,
+	"settings.go": true, "ownership.go": true, "assessment.go": true,
+	"renewal.go": true, "deposit_waiver.go": true, "payscore_handler.go": true,
+}
+
+func asciiLetter(s string) bool {
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+			return true
+		}
+	}
+	return false
+}
+
+func pureASCII(s string) bool {
+	for _, r := range s {
+		if r > 127 {
+			return false
+		}
+	}
+	return true
+}
+
+func returnedLiterals(fd *ast.FuncDecl) []string {
+	out := []string{}
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		ret, ok := n.(*ast.ReturnStmt)
+		if !ok {
+			return true
+		}
+		for _, res := range ret.Results {
+			switch v := res.(type) {
+			case *ast.BasicLit:
+				if v.Kind == token.STRING {
+					out = append(out, unquote(v.Value))
+				}
+			case *ast.CallExpr:
+				if len(v.Args) > 0 {
+					if bl, ok := v.Args[0].(*ast.BasicLit); ok && bl.Kind == token.STRING {
+						out = append(out, unquote(bl.Value))
+					}
+				}
+			}
+		}
+		return true
+	})
+	return out
+}
+
+func unquote(q string) string {
+	if strings.HasPrefix(q, "`") && strings.HasSuffix(q, "`") {
+		return strings.TrimSuffix(strings.TrimPrefix(q, "`"), "`")
+	}
+	if strings.HasPrefix(q, "\"") && strings.HasSuffix(q, "\"") {
+		return strings.TrimSuffix(strings.TrimPrefix(q, "\""), "\"")
+	}
+	return q
+}
+
+func calleeName(e ast.Expr) string {
+	if v, ok := e.(*ast.CallExpr); ok {
+		if f, ok := v.Fun.(*ast.Ident); ok {
+			return f.Name
+		}
+	}
+	return ""
+}
+
+func main() {
+	root := "."
+	if len(os.Args) > 1 {
+		root = os.Args[1]
+	}
+	dir := filepath.Join(root, "backend/handlers")
+	fset := token.NewFileSet()
+	pkgs, err := parser.ParseDir(fset, dir, func(fi os.FileInfo) bool {
+		return !strings.HasSuffix(fi.Name(), "_test.go")
+	}, 0)
+	if err != nil {
+		fmt.Printf("SWEEP_ERROR=%v\n", err)
+		os.Exit(2)
+	}
+	for _, pkg := range pkgs {
+		for name, file := range pkg.Files {
+			for _, decl := range file.Decls {
+				if fd, ok := decl.(*ast.FuncDecl); ok && fd.Recv == nil {
+					funcs[fd.Name.Name] = funcInfo{decl: fd, file: filepath.Base(name)}
+				}
+			}
+		}
+	}
+	keys := map[string]bool{}
+	sites := []string{}
+	for name, file := range flatten(pkgs) {
+		for _, decl := range file.Decls {
+			fd, ok := decl.(*ast.FuncDecl)
+			if !ok || fd.Body == nil {
+				continue
+			}
+			assigns := map[string][]string{}
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				as, ok := n.(*ast.AssignStmt)
+				if !ok {
+					return true
+				}
+				if len(as.Rhs) == 1 {
+					if fn := calleeName(as.Rhs[0]); fn != "" {
+						for _, lhs := range as.Lhs {
+							if id, ok := lhs.(*ast.Ident); ok {
+								assigns[id.Name] = append(assigns[id.Name], fn)
+							}
+						}
+					}
+					return true
+				}
+				for i, lhs := range as.Lhs {
+					id, ok := lhs.(*ast.Ident)
+					if !ok || i >= len(as.Rhs) {
+						continue
+					}
+					if fn := calleeName(as.Rhs[i]); fn != "" {
+						assigns[id.Name] = append(assigns[id.Name], fn)
+					}
+				}
+				return true
+			})
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				cl, ok := n.(*ast.CompositeLit)
+				if !ok {
+					return true
+				}
+				for _, elt := range cl.Elts {
+					kv, ok := elt.(*ast.KeyValueExpr)
+					if !ok {
+						continue
+					}
+					key, ok := kv.Key.(*ast.BasicLit)
+					if !ok || key.Kind != token.STRING || unquote(key.Value) != "message" {
+						continue
+					}
+					var idents []string
+					switch v := kv.Value.(type) {
+					case *ast.Ident:
+						idents = append(idents, v.Name)
+					case *ast.SelectorExpr:
+						if base, ok := v.X.(*ast.Ident); ok {
+							idents = append(idents, base.Name)
+						}
+					case *ast.CallExpr:
+						if sel, ok := v.Fun.(*ast.SelectorExpr); ok {
+							if base, ok := sel.X.(*ast.Ident); ok && sel.Sel != nil && sel.Sel.Name == "Error" {
+								idents = append(idents, base.Name)
+							}
+						}
+					}
+					for _, id := range idents {
+						for _, fn := range assigns[id] {
+							fi, ok := funcs[fn]
+							if !ok || !batchFiles[fi.file] {
+								continue
+							}
+							for _, lit := range returnedLiterals(fi.decl) {
+								if pureASCII(lit) && asciiLetter(lit) {
+									keys[lit] = true
+									sites = append(sites, fmt.Sprintf("%s:%d:%s:%s",
+										filepath.Base(name), fset.Position(kv.Value.Pos()).Line, fi.file, lit))
+								}
+							}
+						}
+					}
+				}
+				return true
+			})
+		}
+	}
+	sorted := make([]string, 0, len(keys))
+	for k := range keys {
+		sorted = append(sorted, k)
+	}
+	sort.Strings(sorted)
+	sort.Strings(sites)
+	fmt.Printf("MESSAGE_VALUE_ASCII=%d\n", len(sorted))
+	fmt.Printf("MESSAGE_VALUE_ASCII_SITES=%d\n", len(sites))
+	for _, k := range sorted {
+		fmt.Printf("MESSAGE_VALUE_ASCII_KEY: %s\n", k)
+	}
+	for _, s := range sites {
+		fmt.Printf("MESSAGE_VALUE_ASCII_SITE: %s\n", s)
+	}
+}
+
+func flatten(pkgs map[string]*ast.Package) map[string]*ast.File {
+	out := map[string]*ast.File{}
+	for _, pkg := range pkgs {
+		for name, f := range pkg.Files {
+			out[name] = f
+		}
+	}
+	return out
+}
+GO
+  run_heavy go run "$src" "$root" > "$out" 2>&1
+  rc=$?
+  return $rc
+}
+
 # ---------------------------------------------------------------------------
 # R1 文案收口：非豁免纯 ASCII 归零
 # ---------------------------------------------------------------------------
@@ -132,8 +376,8 @@ row_r1() {
 
   header "$artifact"
   rm -rf "$prefix"; mkdir -p "$prefix"
-  git archive "$COMMIT^" backend/handlers backend/middleware 2>/dev/null | tar -x -C "$prefix" || {
-    echo "FAIL: cannot materialise pre-fix tree from $COMMIT^" >> "$artifact"; return 1; }
+  git archive "$PREFIX_COMMIT^" backend/handlers backend/middleware 2>/dev/null | tar -x -C "$prefix" || {
+    echo "FAIL: cannot materialise pre-fix tree from $PREFIX_COMMIT^" >> "$artifact"; return 1; }
 
   # 两次全仓扫描互不依赖，并行跑（各约 2-3 分钟，扫描器逐行 fork grep）。
   local rc_before=0 rc_after=0
@@ -145,6 +389,15 @@ row_r1() {
 
   bash "$SCANNER" --check > "$TMP/check.log" 2>&1
   scan_exit=$?
+
+  # review Bug 1 / G1：message 值经变量/err.Error() 流出的纯 ASCII（修前 5 / 修后 0）
+  message_value_sweep "$prefix" "$TMP/mv-before.txt" || {
+    echo "FAIL: pre-fix message-value sweep failed" >> "$artifact"; return 1; }
+  message_value_sweep "" "$TMP/mv-after.txt" || {
+    echo "FAIL: post-fix message-value sweep failed" >> "$artifact"; return 1; }
+  local mv_before mv_after
+  mv_before="$(sed -n 's/^MESSAGE_VALUE_ASCII=//p' "$TMP/mv-before.txt" | head -1)"
+  mv_after="$(sed -n 's/^MESSAGE_VALUE_ASCII=//p' "$TMP/mv-after.txt" | head -1)"
 
   read -r b_u b_o <<< "$(batch_totals "$before")"
   read -r a_u a_o <<< "$(non_exempt_totals "$after")"
@@ -168,6 +421,11 @@ row_r1() {
     printf 'AFTER_NON_EXEMPT_OCC=%s\n' "${a_o:-0}"
     printf 'EXEMPT_UNIQUE=%s\n' "$e_u"
     printf 'SCAN_EXIT=%s\n' "$scan_exit"
+    echo '--- message value sweep (message 值经变量/err.Error()，12 批内 helper)'
+    printf 'BEFORE_MESSAGE_VALUE_ASCII=%s\n' "${mv_before:-<missing>}"
+    printf 'MESSAGE_VALUE_ASCII=%s\n' "${mv_after:-<missing>}"
+    grep -E '^MESSAGE_VALUE_ASCII_(KEY|SITE): ' "$TMP/mv-before.txt" 2>/dev/null | sed 's/^/BEFORE_/' || true
+    grep -E '^MESSAGE_VALUE_ASCII_(KEY|SITE): ' "$TMP/mv-after.txt" 2>/dev/null || true
   } >> "$artifact"
 
   token_is "$artifact" BATCH_FILES 12 || return 1
@@ -177,6 +435,8 @@ row_r1() {
   token_is "$artifact" AFTER_NON_EXEMPT_OCC 0 || return 1
   token_is "$artifact" EXEMPT_UNIQUE 9 || return 1
   token_is "$artifact" SCAN_EXIT 0 || return 1
+  token_is "$artifact" BEFORE_MESSAGE_VALUE_ASCII 5 || return 1
+  token_is "$artifact" MESSAGE_VALUE_ASCII 0 || return 1
   return 0
 }
 
@@ -236,7 +496,7 @@ row_r4() {
 
   header "$artifact"
   # 只比数据行：基线的 # 头注释不是键（否则会被计成「删除行」，数字虚高）。
-  git show "$COMMIT^:$BASELINE" 2>/dev/null | grep -v '^#' > "$old" \
+  git show "$PREFIX_COMMIT^:$BASELINE" 2>/dev/null | grep -v '^#' > "$old" \
     || { echo "FAIL: cannot read pre-fix baseline" >> "$artifact"; return 1; }
   [ -s "$old" ] || { echo "FAIL: pre-fix baseline has no data rows" >> "$artifact"; return 1; }
   grep -v '^#' "$BASELINE" > "$new"
@@ -291,7 +551,23 @@ row_r5() {
   frozen=0
   opt_out=0
   grep -qF '扩围需新 Owner 决策' "$SCOPE_DOC" && opt_out=1
-  [ "$frozen_lines" -eq 15 ] && grep -qF '247' "$SCOPE_DOC" && grep -qF '347' "$SCOPE_DOC" && [ "$opt_out" -eq 1 ] && frozen=1
+
+  # Bug 2（review）：不再 grep 数字字符串，而是按 fix commit 重算 15 个冻结文件的
+  # unique/occ 并与文档逐行比对（计数可复现，不靠「字符串存在」）。
+  scan_rows "" "$TMP/r5-rows.txt" || { echo "FAIL: r5 scan failed" >> "$artifact"; return 1; }
+  local recalc_ok=1 total_u=0 total_o=0 f doc_u doc_o cur_u cur_o mismatches=""
+  for f in "${FROZEN_FILES[@]}"; do
+    doc_u="$(awk -F'|' -v p="backend/handlers/$f" 'index($0,p){gsub(/[^0-9]/,"",$3); print $3; exit}' "$SCOPE_DOC")"
+    doc_o="$(awk -F'|' -v p="backend/handlers/$f" 'index($0,p){gsub(/[^0-9]/,"",$4); print $4; exit}' "$SCOPE_DOC")"
+    read -r cur_u cur_o <<< "$(awk -F'\t' -v p="backend/handlers/$f" '$1==p {u+=1; o+=$3} END {printf "%d %d", u+0, o+0}' "$TMP/r5-rows.txt")"
+    total_u=$((total_u + cur_u)); total_o=$((total_o + cur_o))
+    if [ "${doc_u:-x}" != "$cur_u" ] || [ "${doc_o:-x}" != "$cur_o" ]; then
+      recalc_ok=0
+      mismatches="$mismatches $f(doc=${doc_u:-?}/${doc_o:-?},actual=$cur_u/$cur_o)"
+    fi
+  done
+  [ "$frozen_lines" -eq 15 ] && [ "$recalc_ok" -eq 1 ] && \
+    grep -qF "合计 $total_u unique / $total_o occ" "$SCOPE_DOC" && [ "$opt_out" -eq 1 ] && frozen=1
 
   zero_lines=0
   for f in "${ZERO_HIT_FILES[@]}"; do
@@ -307,11 +583,23 @@ row_r5() {
     printf 'FROZEN_FILE_ROWS=%s\n' "$frozen_lines"
     printf 'SCOPE_DOC_ZERO_HITS=%s\n' "$zero"
     printf 'ZERO_HIT_FILE_ROWS=%s\n' "$zero_lines"
+    printf 'FROZEN_RECALC_MATCH=%s\n' "$recalc_ok"
+    printf 'FROZEN_RECALC_UNIQUE=%s\n' "$total_u"
+    printf 'FROZEN_RECALC_OCC=%s\n' "$total_o"
+    [ -n "$mismatches" ] && printf 'FROZEN_RECALC_MISMATCH=%s\n' "$mismatches"
+    echo '--- 逐文件重算（fix commit 扫描 vs 文档）'
+    for f in "${FROZEN_FILES[@]}"; do
+      read -r cur_u cur_o <<< "$(awk -F'\t' -v p="backend/handlers/$f" '$1==p {u+=1; o+=$3} END {printf "%d %d", u+0, o+0}' "$TMP/r5-rows.txt")"
+      printf '%s\tunique=%s\tocc=%s\n' "$f" "$cur_u" "$cur_o"
+    done
   } >> "$artifact"
 
   token_is "$artifact" SCOPE_DOC_P2_ALL 1 || return 1
   token_is "$artifact" SCOPE_DOC_FROZEN 1 || return 1
   token_is "$artifact" SCOPE_DOC_ZERO_HITS 1 || return 1
+  token_is "$artifact" FROZEN_RECALC_MATCH 1 || return 1
+  token_is "$artifact" FROZEN_RECALC_UNIQUE 246 || return 1
+  token_is "$artifact" FROZEN_RECALC_OCC 345 || return 1
   return 0
 }
 

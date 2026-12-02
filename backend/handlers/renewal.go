@@ -70,7 +70,7 @@ func loadOrderForRenewal(db *gorm.DB, orderID, userID string) (*models.Order, er
 	order.StartDate = sd
 	order.EndDate = ed
 	if order.Status != models.OrderStatusInLease && order.Status != models.OrderStatusExpired {
-		return nil, fmt.Errorf("order can only be renewed when status is in_lease or expired")
+		return nil, fmt.Errorf("只有租用中或已到期的订单才能续租")
 	}
 	return &order, nil
 }

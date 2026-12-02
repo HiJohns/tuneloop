@@ -54,12 +54,13 @@ L1 映射豁免（保持英文，Decision Lock D1，共 9 个键，均在
 
 ## 2. 冻结清单（Owner 决策「其余保持基线冻结」）
 
-三前缀之外、但顾客可直连的 15 个 handler 文件（合计 247 unique / 347 occ），
+三前缀之外、但顾客可直连的 15 个 handler 文件（合计 246 unique / 345 occ；
+计数时点 = #2827 fix commit `427b66f09`，逐文件可复算：`scripts/verify-2827.sh r5` 会按该提交重算并逐行比对），
 **P2 之外，冻结；扩围需新 Owner 决策另立 Issue**，禁止静默遗漏：
 
 | 文件 | unique | occ |
 |------|-------:|----:|
-| `backend/handlers/user_staff.go` | 46 | 78 |
+| `backend/handlers/user_staff.go` | 46 | 77 |
 | `backend/handlers/repair_request.go` | 49 | 67 |
 | `backend/handlers/instrument_media.go` | 34 | 51 |
 | `backend/handlers/technician_profile.go` | 23 | 28 |
@@ -71,11 +72,11 @@ L1 映射豁免（保持英文，Decision Lock D1，共 9 个键，均在
 | `backend/handlers/notification.go` | 7 | 13 |
 | `backend/handlers/client_error.go` | 4 | 5 |
 | `backend/handlers/coupon_pricing.go` | 1 | 1 |
-| `backend/handlers/discount.go` | 1 | 1 |
+| `backend/handlers/discount.go` | 0 | 0 |
 | `backend/handlers/membership_benefits.go` | 1 | 1 |
 | `backend/handlers/role.go` | 0 | 0 |
 
-合计 247 unique / 347 occ。冻结语义：这些文件的 ASCII 文案**不在本批范围**，
+合计 246 unique / 345 occ。冻结语义：这些文件的 ASCII 文案**不在本批范围**，
 新增仍受 `scripts/scan-ascii-messages.sh --check` 的增量冻结约束（`NEW=0`），
 清理需 Owner 新决策后另立 Issue，不得随本族批次静默扩围。
 

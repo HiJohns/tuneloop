@@ -103,10 +103,10 @@ func checkDepositWaiverEligibility(db *gorm.DB, userID string) (int, string) {
 		return 0, ""
 	}
 	if len(e.Reasons) == 1 && e.Reasons[0] == "user_not_found" {
-		return 40301, "deposit-free verification failed: user record not found"
+		return 40301, "免押资格校验失败：未找到您的用户资料，请先完善账户信息"
 	}
 	return 40301, fmt.Sprintf(
-		"deposit-free rental requires a verified student/faculty identity and credit score >= %d",
+		"免押租赁需完成学生/教师身份认证且信用分不低于 %d",
 		e.MinCreditScore)
 }
 

@@ -62,11 +62,11 @@ func genRepairCode(db *gorm.DB) string {
 // 优惠码/折扣导致的已付与报价差额由结算「多退少补」兜底。
 func repairServicePaymentAmount(rr *models.RepairRequest) (models.Cents, string) {
 	if rr.QuoteRepairCents == nil {
-		return 0, "quote missing"
+		return 0, "缺少报价金额，请让维修师傅重新报价"
 	}
 	if rr.Status == models.RepairReqStatusAdjustPending {
 		if rr.AdjustedQuoteCents == nil {
-			return 0, "adjustment amount missing"
+			return 0, "缺少调整后的金额，请让维修师傅重新提交费用调整"
 		}
 		diff := *rr.AdjustedQuoteCents - *rr.QuoteRepairCents
 		if diff < 0 {
