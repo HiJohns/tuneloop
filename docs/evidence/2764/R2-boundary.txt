@@ -1,0 +1,25 @@
+# build=1.0.0b500e5 # commit=0b500e507ec752f5da587bf91a56b68c50ecfc72 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796176805827 wait_ms=2563
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=2563
+[WARNING] No .env file found in common paths
+2026/12/02 02:00:23 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2764 sslmode=disable
+2026/12/02 02:00:24 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2764
+2026/12/02 02:00:24 [DB] Connected to database 'tuneloop_test_2764'
+=== RUN   TestInstrumentMediaBatchTypeBoundary2764
+    instrument_media_2764_test.go:161: VALID_ENUM_STATUS=400
+    instrument_media_2764_test.go:162: VALID_ENUM_CODE=40004
+    instrument_media_2764_test.go:163: VALID_ENUM_NOT_REJECTED=1
+    instrument_media_2764_test.go:164: TYPE_ERROR_CODE=40002
+    instrument_media_2764_test.go:165: TYPE_ERROR_MSG=参数不合法：批次类型类型不正确
+    instrument_media_2764_test.go:166: ENUM_CODE_UNCHANGED=1
+--- PASS: TestInstrumentMediaBatchTypeBoundary2764 (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.440s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796176825940 hold_ms=20113
+VALID_ENUM_STATUS=400
+VALID_ENUM_CODE=40004
+VALID_ENUM_NOT_REJECTED=1
+TYPE_ERROR_CODE=40002
+TYPE_ERROR_MSG=参数不合法：批次类型类型不正确
+ENUM_CODE_UNCHANGED=1
+GO_TEST_EXIT=0
