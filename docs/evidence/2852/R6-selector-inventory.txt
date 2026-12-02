@@ -1,0 +1,26 @@
+# build=1.0.bc56be1 # commit=bc56be12c64afa300a66b3a591dda60a665d4cb6 # dirty=false
+# authority: HITS = occurrences of the dead selector in backend/**/*_test.go
+#            (the authoritative test inventory of this repository)
+# gated = kept verbatim per Decision Lock D3 but behind the beaconiam upstream anchor
+DEAD_SELECTOR[TestUpdateUserPendingRoleErrors_2375] HITS=0 MODE=replaced IN_SCRIPTS=0
+DEAD_SELECTOR[TestUpdateMerchantAdminDemoteFailureCompensates_2461] HITS=0 MODE=replaced IN_SCRIPTS=0
+DEAD_SELECTOR[TestUpdateMerchantAdminBindFailureVisible_2461] HITS=0 MODE=replaced IN_SCRIPTS=0
+DEAD_SELECTOR[TestAuthorizationCodeGrant_BoundOrgContext_500] HITS=0 MODE=gated IN_SCRIPTS=2
+DEAD_SELECTOR[TestAuthorizationCodeGrant_LegacyCodeMultiOrg_OrgNotSelected_500] HITS=0 MODE=gated IN_SCRIPTS=1
+DEAD_SELECTOR[TestSelectOrg_(BindsCodeAndIsExchangeable|RejectsForeignCode)_500] HITS=0 MODE=gated IN_SCRIPTS=1
+NEW_SELECTOR[TestCreateUserRoleErrors_2375] RESOLVED=1
+NEW_SELECTOR[TestUpdateUserRole_2375] RESOLVED=1
+NEW_SELECTOR[TestUpdateUserRoleForbidden_2375] RESOLVED=1
+NEW_SELECTOR[TestUpdateUserUnknownStatusKeepsRoleErrors_2375] RESOLVED=1
+NEW_SELECTOR[TestUpdateUserRoleIAMPayload_2375] RESOLVED=1
+EDITED_SELECTOR[TestUpdateUserUnknownStatusKeepsRoleErrors_2375] RESOLVED=1
+EDITED_SELECTOR[TestUpdateMerchantAdminTransferReplacesBindDemote_2461] RESOLVED=1
+EDITED_SELECTOR[TestUpdateMerchantAdminTransferFailureVisible_2461] RESOLVED=1
+STALE_SELECTORS=0
+NEW_SELECTORS=5
+NEW_SELECTORS_RESOLVED=5
+EDITED_SELECTORS_RESOLVED=3
+BEACONIAM_500_ANCHOR_PRESENT=1
+INVENTORY_OK=1
+RESULT: PASS
+ROW=r6
