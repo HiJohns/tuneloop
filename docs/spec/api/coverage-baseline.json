@@ -1,0 +1,11 @@
+{
+  "apidoc": {
+    "covered": 278,
+    "missing": 204,
+    "stale": 94,
+    "total": 482,
+    "pct": 57
+  },
+  "captured_at": "2026-12-02T02:44:31Z",
+  "captured_commit": "e931f716a1a506bb53b1f82c6a2262372e3e7b3c"
+}
