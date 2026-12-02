@@ -9,8 +9,8 @@
 #   r3  R3-client-400.txt          IAM 400 不被吞（错误串含状态码与原文）
 #   r4  R4-site-failfast.txt       网点改角色主角色失败 → 502 + 本地不变
 #   r5  R5-template-errors.txt     模板分配失败 → 200 + role_errors
-#   r6  R6-merchant-compensate.txt 换管理员 demote 失败 → 502 + 补偿解绑 + 本地未提交
-#   r7  R7-merchant-bind-pending.txt bind 失败 → 200 + admin_pending + 告警字段
+#   r6  R6-merchant-compensate.txt 换所有人 = IAM 单事务转让（#2546 语义）：200 + 本地指针切换
+#   r7  R7-merchant-bind-pending.txt 转让失败 → 502/50200 + 本地指针不变（无半态）
 #   r8  R8-staff-role-errors.txt   直属员工改角色 IAM 失败 → 200 + role_errors + role 已更新
 #   r9  R9-failfast-regression.txt 既有 fail-fast 三入口回归（502/500/500）
 #   r10 R10-build.txt              go build ./... + 定向测试（含 2375 翻转断言回归）
@@ -31,11 +31,18 @@ esac
 ROOT="$(git rev-parse --show-toplevel)"
 HEAD_FULL="$(git rev-parse HEAD)"
 HEAD_SHORT="$(git rev-parse --short HEAD)"
-EVID="$ROOT/docs/evidence/2461"
+# #2852：证据产物的落盘目录可覆盖（回归行不得改写其它 Issue 的已提交产物）。
+EVID="${VERIFY_2461_EVID_DIR:-$ROOT/docs/evidence/2461}"
 mkdir -p "$EVID"
 
+# #2852：零用例守卫（选择器零匹配时 go test 仍 exit 0 → 必须显式判失败）。
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/go-test-guard.sh
+. "$SCRIPT_DIR/go-test-guard.sh"
+
 DIRTY=false
-if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]; then
+# 证据目录由本执行器自身重写；排除它（与 tmp/）才能让 provenance 的 dirty=false 成立。
+if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no -- . ':(exclude)docs/evidence' ':(exclude)tmp')" ]; then
   DIRTY=true
 fi
 
@@ -61,9 +68,15 @@ run_pkg_test() { # package, regex, timeout(default 15m)
 }
 
 emit() { # artifact_basename, log_file
-  local artifact="$1" log="$2"
+  local artifact="$1" log="$2" ran
+  # #2852：零用例守卫 —— go test -run 零匹配仍 exit 0，产物不得因此「绿」。
+  if ! ran="$(gtg_require_ran "$log" "$MODE")"; then
+    echo "ASSERT_FAIL: zero test cases executed ($MODE) — stale selector or empty run" >&2
+    exit 1
+  fi
   provenance > "$EVID/$artifact"
   cat "$log" >> "$EVID/$artifact"
+  echo "$ran" >> "$EVID/$artifact"
   echo "ARTIFACT=$EVID/$artifact"
 }
 
@@ -113,13 +126,16 @@ case "$MODE" in
     emit 'R5-template-errors.txt' "$LOG"
     ;;
   r6)
-    run_pkg_test handlers '^TestUpdateMerchantAdminDemoteFailureCompensates_2461$' >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
-    require_tokens "$LOG" 'STATUS=502' 'MSG_CONTAINS=旧管理员降级失败' 'IAM_UNBIND_CALLS=1' 'ADMIN_UID_UNCHANGED=1' || { cat "$LOG"; exit 1; }
+    # #2852 / #2546：用例已从「bind 新 OWNER + demote 旧 OWNER（失败补偿）」翻转为
+    # 「IAM 单事务转让」，旧选择器与旧 token 口径同时失效（historical_baseline → target_semantics）。
+    run_pkg_test handlers '^TestUpdateMerchantAdminTransferReplacesBindDemote_2461$' >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+    require_tokens "$LOG" 'STATUS=200' 'ADMIN_UID_SWITCHED=1' 'IAM_TRANSFER_CALLS=1' 'IAM_BIND_CALLS=0' || { cat "$LOG"; exit 1; }
     emit 'R6-merchant-compensate.txt' "$LOG"
     ;;
   r7)
-    run_pkg_test handlers '^TestUpdateMerchantAdminBindFailureVisible_2461$' >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
-    require_tokens "$LOG" 'STATUS=200' 'ADMIN_PENDING=true' 'ADMIN_SYNC_WARNING=1' || { cat "$LOG"; exit 1; }
+    # 转让失败 → 502 + CODE=50200，本地 admin_uid 不变；不存在 admin_pending 半态。
+    run_pkg_test handlers '^TestUpdateMerchantAdminTransferFailureVisible_2461$' >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+    require_tokens "$LOG" 'STATUS=502' 'CODE=50200' 'ADMIN_UID_UNCHANGED=1' || { cat "$LOG"; exit 1; }
     emit 'R7-merchant-bind-pending.txt' "$LOG"
     ;;
   r8)
@@ -139,10 +155,12 @@ case "$MODE" in
       ( cd "$ROOT/backend" && go build ./... ) || BUILD_EXIT=$?
       echo "BUILD_EXIT=$BUILD_EXIT"
       TESTS_FAIL=0
-      echo "TESTS_CMD=go test ./handlers -run '2461' ; go test ./handlers -run '2375' ; go test ./services -run '2461'"
-      ( cd "$ROOT/backend" && go test ./handlers -run '2461' -count=1 -timeout 15m ) || TESTS_FAIL=$((TESTS_FAIL + 1))
-      ( cd "$ROOT/backend" && go test ./handlers -run '2375' -count=1 -timeout 15m ) || TESTS_FAIL=$((TESTS_FAIL + 1))
-      ( cd "$ROOT/backend" && go test ./services -run '2461' -count=1 -timeout 15m ) || TESTS_FAIL=$((TESTS_FAIL + 1))
+      # -v 是必需的：#2852 的零用例守卫只能从 === RUN / --- PASS: 行计数，
+      # 去掉 -v 后本行的测试日志对「是否真的跑了用例」不可判定。
+      echo "TESTS_CMD=go test ./handlers -run '2461' -v ; go test ./handlers -run '2375' -v ; go test ./services -run '2461' -v"
+      ( cd "$ROOT/backend" && go test ./handlers -run '2461' -count=1 -timeout 15m -v ) || TESTS_FAIL=$((TESTS_FAIL + 1))
+      ( cd "$ROOT/backend" && go test ./handlers -run '2375' -count=1 -timeout 15m -v ) || TESTS_FAIL=$((TESTS_FAIL + 1))
+      ( cd "$ROOT/backend" && go test ./services -run '2461' -count=1 -timeout 15m -v ) || TESTS_FAIL=$((TESTS_FAIL + 1))
       echo "TESTS_FAIL=$TESTS_FAIL"
     } >"$LOG" 2>&1
     require_tokens "$LOG" 'BUILD_EXIT=0' 'TESTS_FAIL=0' || { cat "$LOG"; exit 1; }

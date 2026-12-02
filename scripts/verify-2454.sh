@@ -3,6 +3,11 @@
 # 用法：bash scripts/verify-2454.sh <r1|r2|r3|r4|r5|r6|r7>
 set -uo pipefail
 
+# #2852：零用例守卫（`go test -run` 零匹配仍 exit 0，必须显式判失败）。
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/go-test-guard.sh
+. "$SCRIPT_DIR/go-test-guard.sh"
+
 MODE="${1:-}"
 REPO_ROOT="$(git rev-parse --show-toplevel)"; cd "$REPO_ROOT" || exit 2
 export PATH="/usr/local/go/bin:${PATH}"
@@ -46,24 +51,56 @@ require_beaconiam() {
   [ -n "$BEACONIAM_COMMIT" ] || fail "beaconiam checkout missing (BEACONIAM_DIR=$BEACONIAM_DIR) — INFRA-BLOCKED"
 }
 
-run_iam_test() { # artifact-name test-regex
+# #2852 D3：beaconiam#500 的授权码用例只存在于功能分支 `origin/fix/500-code-org`，
+# 尚未合入 upstream。执行器必须以 **upstream 权威 ref** 校验用例是否存在：缺失时
+# 显式 INFRA-BLOCKED + ref 提示，绝不把 `[no tests to run]` 当成绿色（#2852 的原始
+# 缺陷形态），也不重写历史产物。
+BEACONIAM_TEST_REF="${BEACONIAM_TEST_REF:-origin/main}"
+BEACONIAM_REF_HINT="${BEACONIAM_REF_HINT:-origin/fix/500-code-org}"
+BEACONIAM_500_ANCHOR="${BEACONIAM_500_ANCHOR:-func TestAuthorizationCodeGrant_BoundOrgContext_500}"
+
+require_beaconiam_500_tests() {
   require_beaconiam
-  local art="$OUT_DIR/$1" regex="$2"
+  local ref_sha
+  ref_sha="$(git -C "$BEACONIAM_DIR" rev-parse --verify --quiet "${BEACONIAM_TEST_REF}^{commit}" 2>/dev/null || true)"
+  if [ -z "$ref_sha" ]; then
+    echo "INFRA-BLOCKED: beaconiam ref $BEACONIAM_TEST_REF not found in $BEACONIAM_DIR (HEAD=$BEACONIAM_COMMIT)"
+    echo "BEACONIAM_REF_HINT=$BEACONIAM_REF_HINT"
+    echo "# RESULT: FAIL (infra-blocked: authoritative ref missing)"
+    exit 3
+  fi
+  if ! git -C "$BEACONIAM_DIR" grep -q "$BEACONIAM_500_ANCHOR" "$BEACONIAM_TEST_REF" -- . 2>/dev/null; then
+    echo "INFRA-BLOCKED: beaconiam#500 authorization-code tests absent at $BEACONIAM_TEST_REF (checkout HEAD=$BEACONIAM_COMMIT)"
+    echo "BEACONIAM_REF_HINT=$BEACONIAM_REF_HINT"
+    echo "BEACONIAM_TEST_REF=$BEACONIAM_TEST_REF"
+    echo "BEACONIAM_TEST_REF_SHA=$ref_sha"
+    echo "# RESULT: FAIL (infra-blocked: upstream tests missing)"
+    exit 3
+  fi
+}
+
+run_iam_test() { # artifact-name test-regex
+  require_beaconiam_500_tests
+  local art="$OUT_DIR/$1" regex="$2" rc
   {
     echo "$PROVENANCE"
     echo "BEACONIAM_COMMIT=$BEACONIAM_COMMIT"
     ( cd "$BEACONIAM_DIR" && go test ./internal/auth -run "$regex" -count=1 -v )
   } 2>&1 | tee "$art"
-  return "${PIPESTATUS[0]}"
+  rc="${PIPESTATUS[0]}"
+  gtg_require_ran "$art" "2454-iam-$1" >> "$art" || return 1
+  return "$rc"
 }
 
 run_handler_test() { # artifact-name test-regex
-  local art="$OUT_DIR/$1" regex="$2"
+  local art="$OUT_DIR/$1" regex="$2" rc
   {
     echo "$PROVENANCE"
     ( cd "$REPO_ROOT/backend" && TUNELOOP_TEST_DB="tuneloop_test_2454_${MODE}" go test ./handlers -run "$regex" -count=1 -v )
   } 2>&1 | tee "$art"
-  return "${PIPESTATUS[0]}"
+  rc="${PIPESTATUS[0]}"
+  gtg_require_ran "$art" "2454-handler-$1" >> "$art" || return 1
+  return "$rc"
 }
 
 case "$MODE" in
