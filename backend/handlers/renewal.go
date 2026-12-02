@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -62,7 +63,11 @@ func loadOrderForRenewal(db *gorm.DB, orderID, userID string) (*models.Order, er
 	}
 	var order models.Order
 	if err := db.Where("id = ? AND user_id = ?", orderID, userID).First(&order).Error; err != nil {
-		return nil, err
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, fmt.Errorf("订单不存在或无权访问")
+		}
+		log.Printf("[renewal] load order %s failed: %v", orderID, err)
+		return nil, fmt.Errorf("读取订单失败，请稍后重试")
 	}
 	// GORM can't map PostgreSQL DATE → *string, read dates via raw query
 	var sd, ed *string

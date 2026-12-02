@@ -130,7 +130,10 @@ has_message() { awk -F'\t' -v m="$2" '$2==m {f=1} END {exit !f}' "$1"; }
 #   `"message": <ident>` / `"message": err.Error()` 这类「值经变量流出」的形态用 Go AST
 #   做单层、同包数据流：ident 在本函数内赋值到的本地 helper → helper 的 return 字面量。
 #   只认 12 个批内文件定义的 helper（批外既有债不在本单范围）。
-#   输出 `MESSAGE_VALUE_ASCII=<keys>` / `MESSAGE_VALUE_ASCII_SITES=<n>` + 逐键逐站点明细。
+#   helper 里 `return nil, err`（原样透传上游 error，如 gorm 的 "record not found"）
+#   也算同类缺陷：值不受本单文案控制，故单列 MESSAGE_VALUE_PASSTHROUGH 并须为 0。
+#   输出 `MESSAGE_VALUE_ASCII=<keys>` / `MESSAGE_VALUE_ASCII_SITES=<n>` /
+#   `MESSAGE_VALUE_PASSTHROUGH=<n>` + 逐键逐站点明细。
 message_value_sweep() {
   local root="$1" out="$2" src="$TMP/message-value-sweep.go" rc
   if ! command -v go > /dev/null 2>&1 && [ -x /usr/local/go/bin/go ]; then
@@ -209,6 +212,32 @@ func returnedLiterals(fd *ast.FuncDecl) []string {
 	return out
 }
 
+// passthroughReturns 报告 helper 里「原样透传外部 error」的 return 分支
+// （`return nil, err`）。这类值不受本单文案控制，上游（如
+// gorm.ErrRecordNotFound = "record not found"）仍是英文。
+// 只看**最后一个返回值**（message/error 的位置）：金额等前置返回值是裸标识符
+// 但属于数值，不能误判。
+func passthroughReturns(fd *ast.FuncDecl) int {
+	n := 0
+	ast.Inspect(fd.Body, func(node ast.Node) bool {
+		ret, ok := node.(*ast.ReturnStmt)
+		if !ok || len(ret.Results) == 0 {
+			return true
+		}
+		id, ok := ret.Results[len(ret.Results)-1].(*ast.Ident)
+		if !ok {
+			return true
+		}
+		switch id.Name {
+		case "nil", "true", "false":
+			return true
+		}
+		n++
+		return true
+	})
+	return n
+}
+
 func unquote(q string) string {
 	if strings.HasPrefix(q, "`") && strings.HasSuffix(q, "`") {
 		return strings.TrimSuffix(strings.TrimPrefix(q, "`"), "`")
@@ -253,6 +282,7 @@ func main() {
 	}
 	keys := map[string]bool{}
 	sites := []string{}
+	passSites := []string{}
 	for name, file := range flatten(pkgs) {
 		for _, decl := range file.Decls {
 			fd, ok := decl.(*ast.FuncDecl)
@@ -328,6 +358,10 @@ func main() {
 										filepath.Base(name), fset.Position(kv.Value.Pos()).Line, fi.file, lit))
 								}
 							}
+							if passthroughReturns(fi.decl) > 0 {
+								passSites = append(passSites, fmt.Sprintf("%s:%d:%s",
+									filepath.Base(name), fset.Position(kv.Value.Pos()).Line, fi.file))
+							}
 						}
 					}
 				}
@@ -341,13 +375,18 @@ func main() {
 	}
 	sort.Strings(sorted)
 	sort.Strings(sites)
+	sort.Strings(passSites)
 	fmt.Printf("MESSAGE_VALUE_ASCII=%d\n", len(sorted))
 	fmt.Printf("MESSAGE_VALUE_ASCII_SITES=%d\n", len(sites))
+	fmt.Printf("MESSAGE_VALUE_PASSTHROUGH=%d\n", len(passSites))
 	for _, k := range sorted {
 		fmt.Printf("MESSAGE_VALUE_ASCII_KEY: %s\n", k)
 	}
 	for _, s := range sites {
 		fmt.Printf("MESSAGE_VALUE_ASCII_SITE: %s\n", s)
+	}
+	for _, s := range passSites {
+		fmt.Printf("MESSAGE_VALUE_PASSTHROUGH_SITE: %s\n", s)
 	}
 }
 
@@ -395,9 +434,11 @@ row_r1() {
     echo "FAIL: pre-fix message-value sweep failed" >> "$artifact"; return 1; }
   message_value_sweep "" "$TMP/mv-after.txt" || {
     echo "FAIL: post-fix message-value sweep failed" >> "$artifact"; return 1; }
-  local mv_before mv_after
+  local mv_before mv_after pt_before pt_after
   mv_before="$(sed -n 's/^MESSAGE_VALUE_ASCII=//p' "$TMP/mv-before.txt" | head -1)"
   mv_after="$(sed -n 's/^MESSAGE_VALUE_ASCII=//p' "$TMP/mv-after.txt" | head -1)"
+  pt_before="$(sed -n 's/^MESSAGE_VALUE_PASSTHROUGH=//p' "$TMP/mv-before.txt" | head -1)"
+  pt_after="$(sed -n 's/^MESSAGE_VALUE_PASSTHROUGH=//p' "$TMP/mv-after.txt" | head -1)"
 
   read -r b_u b_o <<< "$(batch_totals "$before")"
   read -r a_u a_o <<< "$(non_exempt_totals "$after")"
@@ -424,8 +465,12 @@ row_r1() {
     echo '--- message value sweep (message 值经变量/err.Error()，12 批内 helper)'
     printf 'BEFORE_MESSAGE_VALUE_ASCII=%s\n' "${mv_before:-<missing>}"
     printf 'MESSAGE_VALUE_ASCII=%s\n' "${mv_after:-<missing>}"
+    printf 'BEFORE_MESSAGE_VALUE_PASSTHROUGH=%s\n' "${pt_before:-<missing>}"
+    printf 'MESSAGE_VALUE_PASSTHROUGH=%s\n' "${pt_after:-<missing>}"
     grep -E '^MESSAGE_VALUE_ASCII_(KEY|SITE): ' "$TMP/mv-before.txt" 2>/dev/null | sed 's/^/BEFORE_/' || true
     grep -E '^MESSAGE_VALUE_ASCII_(KEY|SITE): ' "$TMP/mv-after.txt" 2>/dev/null || true
+    grep -E '^MESSAGE_VALUE_PASSTHROUGH_SITE: ' "$TMP/mv-before.txt" 2>/dev/null | sed 's/^/BEFORE_/' || true
+    grep -E '^MESSAGE_VALUE_PASSTHROUGH_SITE: ' "$TMP/mv-after.txt" 2>/dev/null || true
   } >> "$artifact"
 
   token_is "$artifact" BATCH_FILES 12 || return 1
@@ -437,6 +482,8 @@ row_r1() {
   token_is "$artifact" SCAN_EXIT 0 || return 1
   token_is "$artifact" BEFORE_MESSAGE_VALUE_ASCII 5 || return 1
   token_is "$artifact" MESSAGE_VALUE_ASCII 0 || return 1
+  token_is "$artifact" BEFORE_MESSAGE_VALUE_PASSTHROUGH 2 || return 1
+  token_is "$artifact" MESSAGE_VALUE_PASSTHROUGH 0 || return 1
   return 0
 }
 
