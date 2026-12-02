@@ -1,0 +1,27 @@
+# build=1.0.8990d6f8c # commit=8990d6f8c54abcaabf1e25f7e7367ca7d64a425a # dirty=false
+# tree=8990d6f8c54abcaabf1e25f7e7367ca7d64a425a generated_at=2026-12-02T01:07:32Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 at_ms=1796173641790 wait_ms=940
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 wait_ms=940
+[WARNING] No .env file found in common paths
+2026/12/02 01:07:30 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2765 sslmode=disable
+2026/12/02 01:07:30 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2765
+2026/12/02 01:07:30 [DB] Connected to database 'tuneloop_test_2765'
+=== RUN   TestUserAddressRequired2765Update
+2026/12/02 01:07:30 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2765 sslmode=disable
+2026/12/02 01:07:30 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2765
+2026/12/02 01:07:30 [DB] Connected to database 'tuneloop_test_2765'
+
+2026/12/02 01:07:31 [32m/home/coder/worktrees/tuneloop/wt-2765/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[813.462ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+    user_address_required_2765_test.go:198: UPDATE_EMPTY_BODY_STATUS=400
+    user_address_required_2765_test.go:199: UPDATE_EMPTY_BODY_CODE=40002
+    user_address_required_2765_test.go:200: UPDATE_EMPTY_BODY_MSG=参数不合法：收件人不能为空
+    user_address_required_2765_test.go:214: UPDATE_MISSING_FIELD_CASES=5
+    user_address_required_2765_test.go:229: UPDATE_ROW_UNCHANGED=1
+    user_address_required_2765_test.go:242: UPDATE_VALID_STATUS=200
+    user_address_required_2765_test.go:252: UPDATE_VALID_PERSISTED=1
+--- PASS: TestUserAddressRequired2765Update (1.07s)
+PASS
+ok  	tuneloop-backend/handlers	2.227s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796173652485 hold_ms=10695
+GO_TEST_EXIT=0

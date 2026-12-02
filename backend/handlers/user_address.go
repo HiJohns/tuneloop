@@ -63,6 +63,59 @@ func addressGuard(c *gin.Context, db *gorm.DB) (string, bool) {
 	return "", false
 }
 
+// addressWriteRequest is the shared payload of CreateAddress and UpdateAddress
+// (api.md §8.10.2 / §8.10.3: 更新请求体同新增). Both write paths must run the
+// same required-field predicate, so the body type is declared once (#2765).
+type addressWriteRequest struct {
+	RecipientName string `json:"recipient_name"`
+	Phone         string `json:"phone"`
+	Province      string `json:"province"`
+	City          string `json:"city"`
+	District      string `json:"district"`
+	Detail        string `json:"detail"`
+	PostalCode    string `json:"postal_code"`
+	IsDefault     bool   `json:"is_default"`
+}
+
+// addressRequiredFields is the required set in message order (Decision Lock D1).
+// `district` is intentionally absent: 直辖市/特别行政区 have no district level in
+// the region data, so the field is legitimately empty (D2).
+var addressRequiredFields = []struct {
+	json string
+	read func(addressWriteRequest) string
+}{
+	{"recipient_name", func(r addressWriteRequest) string { return r.RecipientName }},
+	{"phone", func(r addressWriteRequest) string { return r.Phone }},
+	{"province", func(r addressWriteRequest) string { return r.Province }},
+	{"city", func(r addressWriteRequest) string { return r.City }},
+	{"detail", func(r addressWriteRequest) string { return r.Detail }},
+}
+
+// firstBlankAddressField returns the JSON name of the first required field that
+// is blank after trimming, or "" when every required field is present. The
+// columns are NOT NULL with an empty-string default (migration 058), so only the
+// application layer can reject empty values.
+func firstBlankAddressField(req addressWriteRequest) string {
+	for _, f := range addressRequiredFields {
+		if strings.TrimSpace(f.read(req)) == "" {
+			return f.json
+		}
+	}
+	return ""
+}
+
+// addressValidationMessage renders the 40002 message through bindmsg (the single
+// owner of field 称呼) and returns "" when the payload is acceptable. Only the
+// first missing field is reported, so the order in addressRequiredFields is the
+// reporting order (D1).
+func addressValidationMessage(req addressWriteRequest) string {
+	field := firstBlankAddressField(req)
+	if field == "" {
+		return ""
+	}
+	return "参数不合法：" + bindmsg.FieldLabel(field) + "不能为空"
+}
+
 // ListAddresses returns the current user's addresses, default first
 func (h *UserAddressHandler) ListAddresses(c *gin.Context) {
 	ctx := c.Request.Context()
@@ -96,18 +149,15 @@ func (h *UserAddressHandler) CreateAddress(c *gin.Context) {
 		return
 	}
 
-	var req struct {
-		RecipientName string `json:"recipient_name"`
-		Phone         string `json:"phone"`
-		Province      string `json:"province"`
-		City          string `json:"city"`
-		District      string `json:"district"`
-		Detail        string `json:"detail"`
-		PostalCode    string `json:"postal_code"`
-		IsDefault     bool   `json:"is_default"`
-	}
+	var req addressWriteRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	// Required-field check runs before the duplicate lookup and the transaction so
+	// a rejected request writes nothing (no is_default reset side effect, D3).
+	if msg := addressValidationMessage(req); msg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": msg})
 		return
 	}
 
@@ -174,18 +224,15 @@ func (h *UserAddressHandler) UpdateAddress(c *gin.Context) {
 		return
 	}
 
-	var req struct {
-		RecipientName string `json:"recipient_name"`
-		Phone         string `json:"phone"`
-		Province      string `json:"province"`
-		City          string `json:"city"`
-		District      string `json:"district"`
-		Detail        string `json:"detail"`
-		PostalCode    string `json:"postal_code"`
-		IsDefault     bool   `json:"is_default"`
-	}
+	var req addressWriteRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	// Same predicate as CreateAddress (#2765 D3): the update body is a full-field
+	// overwrite, so an empty body would otherwise blank the five required columns.
+	if msg := addressValidationMessage(req); msg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": msg})
 		return
 	}
 
