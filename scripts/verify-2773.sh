@@ -206,58 +206,103 @@ case "$MODE" in
   r6)
     # Round 1 audit B1：本单为独立 Issue（body 无 Parent），全量 gate 必须由本单
     # 自己的证据承担（不得写成「由 pre-ready P5/批次承担」）。产物落
-    # docs/evidence/2773/full-gate.txt，首行 provenance + build exit + 全量计数。
+    # docs/evidence/2773/full-gate.txt：首行 provenance + build exit + 全量计数，
+    # 并以 claim-base（origin/develop 基线）做失败集差分（仓库既有 P5 口径）：
+    # 本环境测试库未按迁移链构建，`database` P4 用例在基线即失败，故 PASS 判据是
+    # FULL_GATE_NEW_FAILURES=0（HEAD 失败集 ⊆ 基线失败集），而非 FAIL_COUNT=0。
     NAME="full-gate.txt"
     GATE_RUN="${GATE_RUN:-$HOME/.config/opencode/scripts/gate-run.sh}"
-    GATE_CMD="${GATE_CMD:-cd backend && go build ./... && go test ./... -count=1 -timeout 20m -p 2}"
+    GATE_CMD="${GATE_CMD:-cd backend && go build ./... && go test ./... -count=1 -timeout 20m -p 1}"
     GATE_ADAPTER="${GATE_ADAPTER:-generic}"
     [ -x "$GATE_RUN" ] || { echo "FATAL: gate-run.sh not executable: $GATE_RUN" >&2; exit 2; }
+
+    BASE_REF="${BASELINE_REF:-$(jq -r '.base_sha // empty' "$REPO/$EVIDENCE_DIR/claim-base.json" 2>/dev/null || true)}"
+    [ -n "$BASE_REF" ] || BASE_REF="$(git merge-base "$HEAD_SHA" origin/develop)"
+    BASE_SHA="$(git rev-parse "${BASE_REF}^{commit}")"
+    git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA" || { echo "FATAL: baseline not ancestor of HEAD" >&2; exit 3; }
 
     # 1) 显式 build 退出码（combined 命令里 build 失败会短路 test）。
     ( cd "$REPO/backend" && heavy go build ./... ) > "$WORK/r6.build.log" 2>&1
     BUILD_RC=$?
 
-    # 2) 全量测试经 gate-run.sh（内部 heavy-lock + 结果缓存；pre-ready P5 可复用）。
+    # 2) HEAD 全量 gate（gate-run.sh：heavy-lock + 结果缓存，pre-ready P5 可复用）。
     START=$(date +%s)
     bash "$GATE_RUN" --repo "$REPO" --commit "$HEAD_SHA" --command "$GATE_CMD" \
-      --adapter "$GATE_ADAPTER" --output "$WORK/r6.gate.json" --log "$WORK/r6.gate.log"
-    GATE_RC=$?
-    DUR=$(( $(date +%s) - START ))
+      --adapter "$GATE_ADAPTER" --output "$WORK/r6.head.json" --log "$WORK/r6.head.log"
+    HEAD_RC=$?
+    DUR_HEAD=$(( $(date +%s) - START ))
 
-    FAILS="$(grep -cE '^(--- FAIL|FAIL[[:space:]])' "$WORK/r6.gate.log" 2>/dev/null || true)"
-    PANICS="$(grep -c '^panic:' "$WORK/r6.gate.log" 2>/dev/null || true)"
-    OKS="$(grep -cE '^ok[[:space:]]+tuneloop-backend/' "$WORK/r6.gate.log" 2>/dev/null || true)"
-    NO_TEST_FILES="$(grep -cE '^ok[[:space:]]+tuneloop-backend/.*\[no test files\]' "$WORK/r6.gate.log" 2>/dev/null || true)"
-    for tok in FAILS PANICS OKS NO_TEST_FILES; do
+    # 3) 基线全量 gate（同一命令、同一工作树外的新检出）。
+    BASE_WT="$WORK/wt-baseline"
+    START=$(date +%s)
+    if git worktree add --detach "$BASE_WT" "$BASE_SHA" > "$WORK/r6.basewt.log" 2>&1; then
+      bash "$GATE_RUN" --repo "$BASE_WT" --commit "$BASE_SHA" --command "$GATE_CMD" \
+        --adapter "$GATE_ADAPTER" --output "$WORK/r6.base.json" --log "$WORK/r6.base.log"
+      BASE_RC=$?
+      git worktree remove --force "$BASE_WT" >/dev/null 2>&1 || true
+    else
+      BASE_RC=2
+    fi
+    DUR_BASE=$(( $(date +%s) - START ))
+
+    fail_set() { # logfile
+      {
+        grep -E '^--- FAIL:' "$1" 2>/dev/null | sed -E 's/^--- FAIL: ([^ ]+).*/TEST:\1/'
+        grep -E '^FAIL[[:space:]]' "$1" 2>/dev/null | sed -E 's/^FAIL[[:space:]]+([^[:space:]]+).*/PKG:\1/'
+        grep -E '^panic:' "$1" 2>/dev/null | sed 's/^/PANIC:/'
+      } | sort -u
+    }
+    HEAD_SET="$(fail_set "$WORK/r6.head.log")"
+    BASE_SET="$(fail_set "$WORK/r6.base.log")"
+    NEW_FAILS="$(comm -13 <(printf '%s\n' "$BASE_SET") <(printf '%s\n' "$HEAD_SET") | grep . || true)"
+
+    count_lines() { printf '%s\n' "$1" | grep -c . || true; }
+    HEAD_SET_N="$(count_lines "$HEAD_SET")"
+    BASE_SET_N="$(count_lines "$BASE_SET")"
+    NEW_N="$(count_lines "$NEW_FAILS")"
+    FAILS="$(grep -cE '^--- FAIL:' "$WORK/r6.head.log" 2>/dev/null || true)"
+    FAIL_PKGS="$(grep -cE '^FAIL[[:space:]]' "$WORK/r6.head.log" 2>/dev/null || true)"
+    PANICS="$(grep -c '^panic:' "$WORK/r6.head.log" 2>/dev/null || true)"
+    OKS="$(grep -cE '^ok[[:space:]]+tuneloop-backend/' "$WORK/r6.head.log" 2>/dev/null || true)"
+    for tok in FAILS FAIL_PKGS PANICS OKS; do
       eval "v=\${$tok}"; [ -n "$v" ] || eval "$tok=0"
     done
     GATE_SOURCE="run"
-    [ -f "$WORK/r6.gate.json" ] && GATE_SOURCE="$(jq -r '.source // "run"' "$WORK/r6.gate.json" 2>/dev/null || echo run)"
+    [ -f "$WORK/r6.head.json" ] && GATE_SOURCE="$(jq -r '.source // "run"' "$WORK/r6.head.json" 2>/dev/null || echo run)"
 
     {
       printf '%s\n' "$PROV"
       printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"
       printf 'TESTED_TREE=%s\n' "$HEAD_SHA"
       printf 'FIX_REF=%s\n' "$FIX_SHA"
-      echo "# 独立 Issue 全量 gate：backend go build ./... + go test ./...（经 gate-run.sh heavy-lock）"
+      echo "# 独立 Issue 全量 gate：backend go build ./... + go test ./...（gate-run.sh heavy-lock；基线差分判 PASS）"
       printf 'COMMAND=%s\n' "$GATE_CMD"
       printf 'GATE_SOURCE=%s\n' "$GATE_SOURCE"
       printf 'GO_BUILD_RC=%s\n' "$BUILD_RC"
-      printf 'FULL_SUITE_EXIT=%s\n' "$GATE_RC"
+      printf 'FULL_SUITE_EXIT=%s\n' "$HEAD_RC"
       printf 'FAIL_COUNT=%s\n' "$FAILS"
+      printf 'FAIL_PACKAGE_COUNT=%s\n' "$FAIL_PKGS"
       printf 'PANIC_COUNT=%s\n' "$PANICS"
       printf 'OK_PACKAGES=%s\n' "$OKS"
-      printf 'NO_TEST_FILES_PACKAGES=%s\n' "$NO_TEST_FILES"
-      printf 'DURATION_SEC=%s\n' "$DUR"
-      if [ "$BUILD_RC" = "0" ] && [ "$GATE_RC" = "0" ] && [ "$FAILS" = "0" ] \
-        && [ "$PANICS" = "0" ] && [ "$OKS" -gt 0 ]; then
+      printf 'DURATION_SEC=%s\n' "$DUR_HEAD"
+      printf 'BASELINE=%s\n' "$BASE_SHA"
+      printf 'BASELINE_FULL_SUITE_EXIT=%s\n' "$BASE_RC"
+      printf 'BASELINE_FAIL_COUNT=%s\n' "$BASE_SET_N"
+      printf 'HEAD_FAIL_COUNT=%s\n' "$HEAD_SET_N"
+      printf 'FULL_GATE_NEW_FAILURES=%s\n' "$NEW_N"
+      printf 'NEW_FAILURES=%s\n' "$(printf '%s' "$NEW_FAILS" | tr '\n' ',' )"
+      printf 'BASELINE_DURATION_SEC=%s\n' "$DUR_BASE"
+      printf 'HEAD_FAILURES=%s\n' "$(printf '%s' "$HEAD_SET" | tr '\n' ',')"
+      printf 'BASELINE_FAILURES=%s\n' "$(printf '%s' "$BASE_SET" | tr '\n' ',')"
+      if [ "$BUILD_RC" = "0" ] && [ "$NEW_N" = "0" ] && [ "$PANICS" = "0" ] \
+        && [ "$OKS" -gt 0 ] && [ "$BASE_RC" != "2" ]; then
         echo "R6_OK"
       else
         echo "R6_FAIL"
       fi
     } > "$LOG" 2>&1
     grep -q '^R6_OK$' "$LOG" || RC=1
-    require_tokens "$LOG" 'GO_BUILD_RC=0' 'FULL_SUITE_EXIT=0' 'FAIL_COUNT=0' 'PANIC_COUNT=0' || RC=1
+    require_tokens "$LOG" 'GO_BUILD_RC=0' 'FULL_GATE_NEW_FAILURES=0' 'PANIC_COUNT=0' || RC=1
     ;;
 esac
 
