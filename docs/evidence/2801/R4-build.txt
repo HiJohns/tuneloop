@@ -1,0 +1,12 @@
+# build=1.0.6cef19f57 # commit=6cef19f57343470b7b878e1e382218020458db0a # dirty=false
+GENERATED_AT_HEAD=6cef19f57343470b7b878e1e382218020458db0a
+FIX_REF=6cef19f57343470b7b878e1e382218020458db0a
+# ESLint（3 个前端文件）+ vite 生产构建
+ESLINT_EXIT=0
+NO_UNDEF=0
+PC_BUILD_EXIT=0
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1m 32s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796192151587 hold_ms=96394
+R4_OK
+# RESULT=PASS
