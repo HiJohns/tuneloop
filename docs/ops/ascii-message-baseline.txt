@@ -80,12 +80,6 @@ backend/handlers/auth.go	unable to extract phone number	1
 backend/handlers/auth.go	user_id or context is required	1
 backend/handlers/auth.go	wx-phone decrypt failed: 	1
 backend/handlers/auth.go	wx-phone failed: 	1
-backend/handlers/banner.go	banner id is required	2
-backend/handlers/banner.go	banner not found	3
-backend/handlers/banner.go	failed to create banner: 	1
-backend/handlers/banner.go	failed to list banners	2
-backend/handlers/banner.go	failed to update banner: 	1
-backend/handlers/banner.go	success	5
 backend/handlers/billing.go	access denied	1
 backend/handlers/billing.go	failed to create settlement: 	1
 backend/handlers/billing.go	failed to query billing: 	1
@@ -130,7 +124,6 @@ backend/handlers/confirmation_session.go	token is required	1
 backend/handlers/confirmation_session.go	user not found	1
 backend/handlers/coupon_pricing.go	amount_cents must be >= 0	1
 backend/handlers/deposit_waiver.go	login required	1
-backend/handlers/discount.go	discount code not found	1
 backend/handlers/face_capture.go	batch not found or not pending	1
 backend/handlers/face_capture.go	failed to create capture batch	1
 backend/handlers/face_capture.go	failed to store selfie	1
@@ -267,18 +260,6 @@ backend/handlers/instrument.go	level_id is required	1
 backend/handlers/instrument.go	missing tenant_id in context	1
 backend/handlers/instrument.go	sn parameter is required	1
 backend/handlers/instrument.go	success	1
-backend/handlers/instrument_batch_import.go	CSV file is empty or has no data rows	1
-backend/handlers/instrument_batch_import.go	Failed to parse CSV: 	1
-backend/handlers/instrument_batch_import.go	Failed to read ZIP: 	2
-backend/handlers/instrument_batch_import.go	File upload failed: 	3
-backend/handlers/instrument_batch_import.go	Invalid or expired session	2
-backend/handlers/instrument_batch_import.go	Only CSV files (.csv) are supported	1
-backend/handlers/instrument_batch_import.go	Only ZIP files (.zip) are supported	1
-backend/handlers/instrument_batch_import.go	Only ZIP files are supported	1
-backend/handlers/instrument_batch_import.go	Session expired, please re-upload	1
-backend/handlers/instrument_batch_import.go	Tenant ID is required	2
-backend/handlers/instrument_batch_import.go	ZIP parsing errors	1
-backend/handlers/instrument_batch_import.go	session_id is required	1
 backend/handlers/instrument_import.go	Export failed: 	1
 backend/handlers/instrument_import.go	Failed to generate Excel file: 	1
 backend/handlers/instrument_import.go	Failed to generate template: 	2
@@ -406,12 +387,6 @@ backend/handlers/lease.go	Lease not found	3
 backend/handlers/lease.go	Lease terminated successfully	1
 backend/handlers/lease.go	Lease updated successfully	1
 backend/handlers/lease.go	tenant_id not found	4
-backend/handlers/mall_image.go	failed to create mall image: 	1
-backend/handlers/mall_image.go	failed to list mall images	2
-backend/handlers/mall_image.go	failed to update mall image: 	1
-backend/handlers/mall_image.go	mall image id is required	2
-backend/handlers/mall_image.go	mall image not found	3
-backend/handlers/mall_image.go	success	5
 backend/handlers/membership_benefits.go	membership level not found	1
 backend/handlers/membership_level.go	deleted	1
 backend/handlers/membership_level.go	updated	1
@@ -548,18 +523,9 @@ backend/handlers/property.go	property not found	4
 backend/handlers/property.go	property_name (or property_id as property name) is required	2
 backend/handlers/property.go	source option not found	1
 backend/handlers/property.go	target value must be in confirmed status	1
-backend/handlers/public.go	Failed to count instruments	1
-backend/handlers/public.go	Failed to fetch categories	1
-backend/handlers/public.go	Failed to fetch instruments	1
-backend/handlers/public.go	Failed to fetch sites	1
-backend/handlers/public.go	Instrument not found	1
-backend/handlers/public.go	config required	1
 backend/handlers/public.go	failed to query pricing config	1
-backend/handlers/public.go	home menu config saved	1
-backend/handlers/public.go	instrument has no base daily rate configured	1
 backend/handlers/public.go	instrument id is required	3
 backend/handlers/public.go	instrument not found	3
-backend/handlers/public.go	invalid instrument id format	1
 backend/handlers/public.go	sn is required	1
 backend/handlers/quote.go	failed to accept quote	1
 backend/handlers/quote.go	failed to create quote	1
@@ -949,7 +915,7 @@ backend/handlers/user_settlement.go	settlement confirmed	1
 backend/handlers/user_settlement.go	settlement not found	1
 backend/handlers/user_settlement.go	user sync failed	1
 backend/handlers/user_staff.go	IAM assign role template failed: 	1
-backend/handlers/user_staff.go	IAM bind user to organization failed: 	2
+backend/handlers/user_staff.go	IAM bind user to organization failed: 	1
 backend/handlers/user_staff.go	IAM set user permissions failed: 	1
 backend/handlers/user_staff.go	IAM user creation failed: 	2
 backend/handlers/user_staff.go	IAM user creation failed: empty user_id returned	2
@@ -1067,5 +1033,3 @@ backend/middleware/iam.go	no organization binding in token, please contact your 
 backend/middleware/iam.go	owner privileges required	1
 backend/middleware/iam.go	site manager privileges required	1
 backend/middleware/iam.go	token_revoked	1
-backend/middleware/permissions.go	insufficient customer permission	2
-backend/middleware/permissions.go	insufficient system permission	2
