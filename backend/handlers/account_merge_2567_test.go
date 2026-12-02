@@ -85,7 +85,7 @@ func TestAccountMergeReconcilesCache_2567(t *testing.T) {
 	env := seedMergeEnv2567(t)
 	db := database.GetDB()
 
-	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub))
+	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub, iamAuthority2794(env.tenantID, env.orgID)))
 
 	var gotX, gotY models.User
 	require.NoError(t, db.Where("id = ?", env.x.ID).First(&gotX).Error)
@@ -107,7 +107,7 @@ func TestAccountMergeReconcilesCache_2567(t *testing.T) {
 	assert.EqualValues(t, 1, membershipRows, "MEMBERSHIP_ROWS")
 
 	// 二次执行幂等：缓存三元组不漂移、成员行不复制。
-	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub))
+	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub, iamAuthority2794(env.tenantID, env.orgID)))
 	require.NoError(t, db.Where("id = ?", env.y.ID).First(&gotY).Error)
 	assert.Equal(t, "merchant_staff", gotY.Role, "IDEMPOTENT_ROLE")
 	require.NoError(t, db.Model(&models.MerchantMember{}).
@@ -161,7 +161,7 @@ func TestAccountMergeSiteMemberReconcile_2567(t *testing.T) {
 		Role: "site_admin", Roles: []string{"site_admin"}, Status: "active",
 	}).Error)
 
-	require.NoError(t, migrateMergedAccountLocal(db, x.IAMSub, y.IAMSub))
+	require.NoError(t, migrateMergedAccountLocal(db, x.IAMSub, y.IAMSub, iamAuthority2794(orgID)))
 
 	var gotX, gotY models.User
 	require.NoError(t, db.Where("id = ?", x.ID).First(&gotX).Error)
@@ -214,7 +214,7 @@ func TestListStaffHidesObsolete_2567(t *testing.T) {
 	require.NoError(t, db.Create(&pendingUser).Error)
 	require.NoError(t, db.Create(&disabledUser).Error)
 
-	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub))
+	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub, iamAuthority2794(env.tenantID, env.orgID)))
 
 	// 观察者是该商户组织的管理员：org 取合并后 Y 归属的商户组织（=tenant）。
 	r := staffRouter2567(env.tenantID, env.tenantID, env.y.ID)
@@ -277,7 +277,7 @@ func TestPersonnelMerchantViewHidesObsolete_2567(t *testing.T) {
 		Role: "site_member", Roles: []string{"site_member"}, Status: "active",
 	}).Error)
 
-	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub))
+	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub, iamAuthority2794(env.tenantID, env.orgID)))
 
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
@@ -331,7 +331,7 @@ func TestAccountMergeWritesAudit_2567(t *testing.T) {
 	env := seedMergeEnv2567(t)
 	db := database.GetDB()
 
-	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub))
+	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub, iamAuthority2794(env.tenantID, env.orgID)))
 
 	var audits []models.AuditLog
 	require.NoError(t, db.Where("action = ?", "ACCOUNT_MERGE").Find(&audits).Error)
@@ -408,7 +408,7 @@ func TestAccountMergeAuditAttribution_2567(t *testing.T) {
 		Role: "merchant_staff", Status: "active",
 	}).Error)
 
-	require.NoError(t, migrateMergedAccountLocal(db, legacySub, toSub))
+	require.NoError(t, migrateMergedAccountLocal(db, legacySub, toSub, iamAuthority2794(tenantID)))
 
 	var audits []models.AuditLog
 	require.NoError(t, db.Where("action = ?", "ACCOUNT_MERGE").Find(&audits).Error)
@@ -463,7 +463,7 @@ func TestAccountMergeClosesLocalTodo_2567(t *testing.T) {
 		Status: "waiting", Token: "tok" + uuid.NewString()[:8], ExpiresAt: time.Now().Add(24 * time.Hour),
 	}).Error)
 
-	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub))
+	require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub, iamAuthority2794(env.tenantID, env.orgID)))
 
 	var invite models.StaffInvite
 	require.NoError(t, db.Where("invitee_user_id = ?", env.x.ID).First(&invite).Error)
