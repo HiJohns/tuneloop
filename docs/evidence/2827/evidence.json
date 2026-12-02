@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2827,
-  "build": "1.0.c50378a",
-  "commit": "c50378aadcde567e33bfec069073e941ad4df0e8",
+  "build": "1.0.158b2f2",
+  "commit": "158b2f2ce227c400eeaba26e5d501dff67ffe37d",
   "dirty": false,
   "plan_sha256": "c8abd46231d19252e324222fb88dcbd53ce39fc2adf6b359b55f8c6482b15c67",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2827 (branch issue-2827, base origin/develop 1163deae9); scanner scripts/scan-ascii-messages.sh (authoritative); pre-fix rows from `git archive <fix>^` into tmp/prefix-tree with ASCII_SCAN_ROOT; real PostgreSQL for handlers tests (POSTGRES_*/TUNELOOP_TEST_DB defaults); Go toolchain /usr/local/go; TMPDIR/GOCACHE on $HOME (host /tmp is a 3.8G tmpfs); heavy commands via ~/.config/opencode/scripts/heavy-run.sh (host lock); no frontend changes, no HTTP/code changes",
@@ -15,8 +15,8 @@
       "artifacts": [
         "docs/evidence/2827/R1-scan.txt"
       ],
-      "assert": "exit 0 且含 BATCH_FILES=12、BEFORE_UNIQUE=131、BEFORE_OCC=202、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、EXEMPT_UNIQUE=9、SCAN_EXIT=0",
-      "actual": "PASS：改前树（fix^ 的 backend/handlers+middleware）12 个批内文件 131 unique / 202 occ；改后（HEAD）同一批文件仅剩 10 个 L1 豁免 (file,message) 对 / 23 occ，非豁免 0 unique / 0 occ；豁免键 9 个（均在两端 errorMessages.js 的 ERROR_MESSAGE_MAP 中）；`scan-ascii-messages.sh --check` exit 0（NEW=0）。 Round-2（review Bug 1）：新增 Go AST 单层数据流扫描（message 值经变量/err.Error() 流出，限 12 批内 helper）——修前 BEFORE_MESSAGE_VALUE_ASCII=5（正是 audit 点名的 5 条），修后 MESSAGE_VALUE_ASCII=0。",
+      "assert": "exit 0 且含 BATCH_FILES=12、BEFORE_UNIQUE=131、BEFORE_OCC=202、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、EXEMPT_UNIQUE=9、SCAN_EXIT=0；message 值链路：BEFORE_MESSAGE_VALUE_ASCII=5、MESSAGE_VALUE_ASCII=0、BEFORE_MESSAGE_VALUE_PASSTHROUGH=2、MESSAGE_VALUE_PASSTHROUGH=0",
+      "actual": "PASS：改前树（首个 fix commit 的父提交，backend/handlers+middleware）12 个批内文件 131 unique / 202 occ；改后（HEAD）同一批文件仅剩 L1 豁免 (file,message) 对，非豁免 0 unique / 0 occ；豁免键 9 个（均在两端 errorMessages.js 的 ERROR_MESSAGE_MAP 中）；`scan-ascii-messages.sh --check` exit 0（NEW=0）。Round-2（review Bug 1）：新增 Go AST 单层数据流扫描（message 值经变量/err.Error() 流出，限 12 批内 helper）——修前 BEFORE_MESSAGE_VALUE_ASCII=5（正是 audit 点名的 5 条），修后 0。Round-3（同一 Bug 1 的同类补扫）：再增「helper 原样透传上游 error」检测（只看最后一个返回值），修前 BEFORE_MESSAGE_VALUE_PASSTHROUGH=2（renewal.go:143/245 把 gorm.ErrRecordNotFound 的 `record not found` 直接写进 message），修后 0。",
       "expected": "PASS（7 项 token 全为期望值）",
       "negative": "仍有非豁免 ASCII 文案；或把未翻译项当豁免（EXEMPT_UNIQUE 超清单）→ FAIL",
       "negative_result": "负例：若把任意一条非豁免文案留在英文（例如漏掉 repair_service.go 的 `access denied`），AFTER_NON_EXEMPT_UNIQUE 会 ≥1 且 `--check` 仍 exit 0（因为 --update-baseline 会把漏改项写回基线）——本行判定因此**不依赖 --check 单值**，而是直接从改后树重算非豁免计数；把未翻译项塞进豁免清单会让 EXEMPT_UNIQUE>9（§2 清单只有 9 个键）→ FAIL。 若仍有英文值经变量流入 message，则 MESSAGE_VALUE_ASCII>0 判红。",
@@ -72,7 +72,7 @@
         "docs/evidence/2827/R5-scope-doc.txt"
       ],
       "assert": "exit 0 且含 SCOPE_DOC_P2_ALL=1、SCOPE_DOC_FROZEN=1、SCOPE_DOC_ZERO_HITS=1",
-      "actual": "PASS：`docs/ops/ascii-message-scope.md` 含 P2 全集 4 批（#2797/#2798/#2799/#2827，合计 325 unique / 499 occ）、冻结清单 15 文件（247 unique / 347 occ，含「扩围需新 Owner 决策」）、零命中登记 7 文件（0 unique / 0 occ），三块均可用 grep 复现。 Round-2（review Bug 2）：冻结清单计数改为按 fix commit 逐文件重算比对（FROZEN_RECALC_MATCH=1、FROZEN_RECALC_UNIQUE=246、FROZEN_RECALC_OCC=345；user_staff.go 46/77、discount.go 0/0），文档同时标注计数时点。",
+      "actual": "PASS：`docs/ops/ascii-message-scope.md` 含 P2 全集 4 批（#2797/#2798/#2799/#2827，合计 325 unique / 499 occ）、冻结清单 15 文件、零命中登记 7 文件（0 unique / 0 occ），三块均可复现。Round-2（review Bug 2）：冻结清单计数改为按 fix commit 逐文件重算比对并标注计数时点——FROZEN_RECALC_MATCH=1、FROZEN_RECALC_UNIQUE=246、FROZEN_RECALC_OCC=345（user_staff.go 46/77、discount.go 0/0，与独立 grep 复核一致），不再靠 grep 数字字符串。",
       "expected": "PASS（3 项 token）",
       "negative": "文档缺冻结清单/零命中登记 → FAIL",
       "negative_result": "负例：文档缺冻结清单（FROZEN_FILE_ROWS<15）或漏登零命中文件（ZERO_HIT_FILE_ROWS<7）→ FAIL，避免「没扫到」与「已全中文」混淆。 文档任一文件计数与重算不符 → FROZEN_RECALC_MATCH=0 判红。",

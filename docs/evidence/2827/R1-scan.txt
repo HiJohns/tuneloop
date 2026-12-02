@@ -1,4 +1,4 @@
-# build=1.0.c50378a # commit=c50378aadcde567e33bfec069073e941ad4df0e8 # dirty=false
+# build=1.0.158b2f2 # commit=158b2f2ce227c400eeaba26e5d501dff67ffe37d # dirty=false
 --- scan-ascii-messages.sh --check (post-fix)
 CURRENT_TOTAL=1288
 CURRENT_ROWS=929
@@ -24,6 +24,8 @@ SCAN_EXIT=0
 --- message value sweep (message 值经变量/err.Error()，12 批内 helper)
 BEFORE_MESSAGE_VALUE_ASCII=5
 MESSAGE_VALUE_ASCII=0
+BEFORE_MESSAGE_VALUE_PASSTHROUGH=2
+MESSAGE_VALUE_PASSTHROUGH=0
 BEFORE_MESSAGE_VALUE_ASCII_KEY: adjustment amount missing
 BEFORE_MESSAGE_VALUE_ASCII_KEY: deposit-free rental requires a verified student/faculty identity and credit score >= %d
 BEFORE_MESSAGE_VALUE_ASCII_KEY: deposit-free verification failed: user record not found
@@ -39,5 +41,7 @@ BEFORE_MESSAGE_VALUE_ASCII_SITE: user_rental.go:302:deposit_waiver.go:deposit-fr
 BEFORE_MESSAGE_VALUE_ASCII_SITE: user_rental.go:302:deposit_waiver.go:deposit-free verification failed: user record not found
 BEFORE_MESSAGE_VALUE_ASCII_SITE: wechatpay_prepay.go:262:repair_service.go:adjustment amount missing
 BEFORE_MESSAGE_VALUE_ASCII_SITE: wechatpay_prepay.go:262:repair_service.go:quote missing
+BEFORE_MESSAGE_VALUE_PASSTHROUGH_SITE: renewal.go:143:renewal.go
+BEFORE_MESSAGE_VALUE_PASSTHROUGH_SITE: renewal.go:245:renewal.go
 RESULT: PASS
 ROW=r1
