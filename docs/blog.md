@@ -525,3 +525,23 @@
 - 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2710
 - 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2257 (P5 Epic acceptance report + residual registry + deterministic gate). Parent #2245 auto-closed.
 - 2026-11-30: 批量处理完成，包含任务: Resolved Issues: #2729
+- 2026-12-01: 批量处理完成，包含任务: Resolved Issues: #2732
+- 2026-12-01: 批量处理完成，包含任务: Resolved Issues: #2734
+- 2026-12-01: 批量处理完成，包含任务: Resolved Issues: #2735
+- 2026-12-01: 批量处理完成，包含任务: Resolved Issues: #2733 (IAM 孤儿面板 502 降级 + 上游原文收口；merged #2744, ops follow-up #2745)
+- 2026-12-01: 批量处理完成，包含任务: Resolved Issues: #2743
+- 2026-12-01: 批量处理完成，包含任务: Resolved Issues: #2749
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2765
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2764
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2763
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2780
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2776, #2772
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2774
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2777
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2788
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2801
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2794（审计 PASS，PR #2818 已合并）；#2815 审计 REJECT 退回 /fixreview（gate 报告未按计划路径持久化）
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2800
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2815
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2767
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2819

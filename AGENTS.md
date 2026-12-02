@@ -627,6 +627,52 @@ if (result.data.code === 20000) {   // ❌ 错误：多了一层 data
 | `BEACONIAM_INTERNAL_URL` 是否指向正确的实例 | Dev=5561, Prerelease=5560，不可混用 |
 | 前端 baseURL 是否与当前环境匹配 | Dev: `/api` → Vite proxy → 5557, Prerelease: 不同的代理配置 |
 
+> **端点表核对（强制）**：计划/单据里出现的每个端点都必须用 `scripts/api-endpoint-check.sh --check <文件>` 过一遍，
+> 见下节「Endpoint Table Rule（计划 / 单据）」。
+
+---
+
+### Endpoint Table Rule（计划 / 单据）
+
+> 来源：#2772 —— 计划与跟踪单按 handler 名臆造端点路径，实测 14 条**全部不存在**（`/merchant/discount-policies`
+> → 真实是 `/admin/discount-policies`；`/addresses` → 真实是 `/user/addresses` …），导致实现与验收阶段反复返工。
+
+**规则（强制）**：
+
+1. 端点的**唯一权威**是 `backend/main.go` 里的路由注册（`r.Group("/api")` 下的 `METHOD("/path")`）。
+   计划、跟踪单、验收清单中出现的每个端点必须写成 `METHOD /api/path`（含方法 + 完整路径）。
+2. 端点的来源必须可复现：附上 `bash scripts/api-endpoint-check.sh --extract` 的输出（或 `--check <文件>` 的
+   `OK=n UNKNOWN=0` 结论），不得只写「参见某 handler」。
+3. **禁止**按 handler 名 / 函数名 / 表名直接翻译成路径；**禁止**沿用旧版路径（`/merchant/...`、`/addresses`）。
+4. 交付前自查：`bash scripts/api-endpoint-check.sh --check <计划或单据文件>` 必须 `UNKNOWN=0`；
+   有未知端点时先改文档，不得在实现阶段「按文档补路由」（那是需求变更，要另立 Issue）。
+5. 文档漂移统计用 `bash scripts/api-endpoint-check.sh --coverage --json`（只报告，不判定阈值）。
+
+**本次实测的 14 条偏差（全部不存在，用作反例）**：
+
+| 臆造路径（不存在） | 真实注册 |
+|---|---|
+| `POST /merchant/discount-policies` | `POST /admin/discount-policies` |
+| `POST /merchant/discount-codes` | `POST /admin/discount-codes` |
+| `PUT /merchant/gift-policies` | `PUT /admin/gift-policies` |
+| `PUT /merchant/instruments/:id/promo-overrides` | `PUT /instruments/:id/promo-overrides` |
+| `PUT /merchant/membership-levels/:id/benefits` | `PUT /admin/membership-levels/:id/benefits` |
+| `POST /merchant/membership-levels` | `POST /admin/membership-levels` |
+| `PUT /merchant/membership-levels/:id` | `PUT /admin/membership-levels/:id` |
+| `POST /merchant/users/:id/points` | `POST /admin/user-management/:id/points-grant` |
+| `PUT /admin/warning-settings` | `PUT /warning-settings` |
+| `PUT /merchant/webhook` | `PUT /merchant/notification-webhook` |
+| `POST /addresses` | `POST /user/addresses` |
+| `POST /guarantors` | `POST /user/guarantors` |
+| `POST /leases` | `POST /merchant/leases` |
+| `POST /deposits` | `POST /merchant/deposits` |
+
+**审计清单**：
+
+- 计划/单据出现端点但未附 `--extract` 来源 → REJECT。
+- 计划/单据的端点在 `--check` 下报 `UNKNOWN_ENDPOINT` → REJECT（先改文档）。
+- 同一端点在不同单据里方法不同（如 `PUT` vs `POST`）→ REJECT。
+
 ---
 
 ### 历史案例索引 (Historical Incident Reference)

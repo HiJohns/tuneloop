@@ -1,0 +1,41 @@
+# build=1.0.9f3aff10e # commit=9f3aff10e8204b57ce06d816891bdc8b0535f56c # dirty=false
+# tree=9f3aff10e8204b57ce06d816891bdc8b0535f56c generated_at=2026-12-02T02:05:43Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 at_ms=1796177131254 wait_ms=351
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 wait_ms=351
+[WARNING] No .env file found in common paths
+2026/12/02 02:05:40 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2763 sslmode=disable
+2026/12/02 02:05:41 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2763
+2026/12/02 02:05:41 [DB] Connected to database 'tuneloop_test_2763'
+=== RUN   TestErrorMessages2639
+2026/12/02 02:05:41 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2763 sslmode=disable
+2026/12/02 02:05:41 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2763
+2026/12/02 02:05:41 [DB] Connected to database 'tuneloop_test_2763'
+
+2026/12/02 02:05:42 [32m/home/coder/worktrees/tuneloop/wt-2763/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[680.752ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+
+2026/12/02 02:05:42 [31;1m/home/coder/worktrees/tuneloop/wt-2763/backend/handlers/discount.go:168 [35;1mrecord not found
+[0m[33m[0.363ms] [34;1m[rows:0][0m SELECT * FROM "discount_policies" WHERE id = 'ae13b63b-7ee5-40e6-9888-49799996e2ed' AND is_active = true ORDER BY "discount_policies"."id" LIMIT 1
+    error_message_2639_test.go:330: MSG2639_CASES_TOTAL=35
+    error_message_2639_test.go:331: MSG2639_CASES_FAIL=0
+    error_message_2639_test.go:332: MSG2639_ASCII_LEAK=0
+    error_message_2639_test.go:333: MSG2639_FIELDNAME_LEAK=0
+    error_message_2639_test.go:334: MSG2639_HTTP_CODE_DRIFT=0
+    error_message_2639_test.go:335: MSG2639_DISCOUNT_EXPIRED=优惠码已过期
+    error_message_2639_test.go:336: MSG2639_REFERRAL_RANGE=推荐奖励比例必须在 0~1 之间
+    error_message_2639_test.go:337: MSG2639_OVERRIDE_TYPE=推广类型必须是折扣、返利或租转售
+    error_message_2639_test.go:338: MSG2639_BIND_CODE=参数不合法：优惠码不能为空
+    error_message_2639_test.go:339: MSG2639_BIND_STATUS=参数不合法：状态类型不正确
+    error_message_2639_test.go:340: MSG2639_WARNING_REASON=请求参数有误，请填写预警原因
+--- PASS: TestErrorMessages2639 (0.97s)
+=== RUN   TestPointsPolicies_SharedTenantIsolation_2251
+
+2026/12/02 02:05:43 [32m/home/coder/worktrees/tuneloop/wt-2763/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[593.310ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "discount_codes", "discount_policies", "pricing_templates", "system_settings", "users" RESTART IDENTITY CASCADE[0m
+--- PASS: TestPointsPolicies_SharedTenantIsolation_2251 (0.75s)
+PASS
+ok  	tuneloop-backend/handlers	2.622s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796177143631 hold_ms=12377
+GO_TEST_EXIT=0
+REGRESSION_PASSED=2
+REGRESSION_FAILED=0

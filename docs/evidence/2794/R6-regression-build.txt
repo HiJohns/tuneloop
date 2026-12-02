@@ -1,0 +1,50 @@
+# build=1.0.78370e2 # commit=78370e2200df6c95d5b561b1f19d1cf2d90b3539 # dirty=false
+GENERATED_AT_HEAD=78370e2200df6c95d5b561b1f19d1cf2d90b3539
+FIX_REF=78370e2200df6c95d5b561b1f19d1cf2d90b3539
+
+--- go build ./... (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-bc8141c9 at_ms=1796203948871 wait_ms=31396
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-bc8141c9 wait_ms=31396
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796203990712 hold_ms=41841
+--- go vet ./handlers (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-bc8141c9 at_ms=1796204018733 wait_ms=26118
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-bc8141c9 wait_ms=26118
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796204047914 hold_ms=29181
+--- go test ./... -run '^$' compile smoke (exit=0)
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796204552654 hold_ms=130152
+--- regression (exit=0, cases=9)
+--- PASS: TestAccountMergeReconcilesCache_2567 (0.82s)
+--- PASS: TestAccountMergeSiteMemberReconcile_2567 (0.77s)
+--- PASS: TestListStaffHidesObsolete_2567 (0.76s)
+--- PASS: TestPersonnelMerchantViewHidesObsolete_2567 (0.77s)
+--- PASS: TestAccountMergeWritesAudit_2567 (0.79s)
+--- PASS: TestAccountMergeAuditAttribution_2567 (0.91s)
+--- PASS: TestAccountMergeClosesLocalTodo_2567 (0.78s)
+--- PASS: TestMigrateMergedAccountLocal_2445 (0.92s)
+--- PASS: TestBindMergeFlow_2445 (0.81s)
+--- gofmt -l backend/handlers backend/services (differing files=0)
+--- role/write-site gate (exit=0)
+WRITE_SITES_ENUM=9
+WRITE_SITES_UNREGISTERED=0
+WRITE_SITES_STALE=0
+ROLE_SITES_ENUM=9
+ROLE_SITES_UNREGISTERED=0
+ROLE_SITES_STALE=0
+ROLE_SITE_SAME_SOURCE=8
+UNRESOLVED_TARGET=0
+NO_MIRROR_REGISTRY_EXEMPT=1
+NO_MIRROR_REGISTRY_UNLINKED=0
+NO_MIRROR_REGISTRY_STALE=0
+NO_MIRROR_REGISTRY_NO_REASON=0
+NO_MIRROR_REGISTRY_CONFLICT=0
+BUILD_EXIT=0
+VET_EXIT=0
+COMPILE_SMOKE_EXIT=0
+REGRESSION_EXIT=0
+REGRESSION_CASES=9
+GOFMT_CLEAN=1
+ROLE_REGISTRY_GATE_EXIT=0

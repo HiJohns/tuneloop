@@ -1,0 +1,48 @@
+# build=1.0.d8f043d05 # commit=d8f043d05998c1fd7c2760b4b552b61b2faa8b64 # dirty=false
+# tree=d8f043d05998c1fd7c2760b4b552b61b2faa8b64 base=46770681f5fc970f3840e512ac6aac0b0155aff4 generated_at=2026-12-01T01:30:35Z
+[heavy-lock] lock_acquired scope=host slot=0 node=ip-172-31-5-179-526265 at_ms=1796088623653 wait_ms=67763
+[heavy-lock] acquired scope=host slot=0 node=ip-172-31-5-179-526265 wait_ms=67763
+[WARNING] No .env file found in common paths
+2026/12/01 01:30:30 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2734 sslmode=disable
+2026/12/01 01:30:30 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2734
+2026/12/01 01:30:30 [DB] Connected to database 'tuneloop_test_2734'
+=== RUN   TestCheckUserExists2734_MerchantNameByOrg
+2026/12/01 01:30:31 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2734 sslmode=disable
+2026/12/01 01:30:31 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2734
+2026/12/01 01:30:31 [DB] Connected to database 'tuneloop_test_2734'
+
+2026/12/01 01:30:32 [32m/tmp/opencode/tuneloop/wt-2734/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[709.197ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/01 01:30:32 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+CHECK_USER_MERCHANT_NAME=cadenza
+--- PASS: TestCheckUserExists2734_MerchantNameByOrg (0.93s)
+=== RUN   TestResolveMerchantNameForSite2734_Delegation
+
+2026/12/01 01:30:32 [32m/tmp/opencode/tuneloop/wt-2734/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[549.123ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
+INVITE_MERCHANT_NAME=示例商户铭牌
+--- PASS: TestResolveMerchantNameForSite2734_Delegation (0.70s)
+=== RUN   TestListMyPendingInvitations
+
+2026/12/01 01:30:33 [32m/tmp/opencode/tuneloop/wt-2734/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[555.740ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
+
+2026/12/01 01:30:33 [31;1m/tmp/opencode/tuneloop/wt-2734/backend/handlers/staff_invite.go:90 [35;1mrecord not found
+[0m[33m[0.260ms] [34;1m[rows:0][0m SELECT "name","org_id","tenant_id" FROM "sites" WHERE id = '97cdd358-7593-4d4d-9095-5a97d68e3432' ORDER BY "sites"."id" LIMIT 1
+
+2026/12/01 01:30:33 [31;1m/tmp/opencode/tuneloop/wt-2734/backend/handlers/staff_invite.go:90 [35;1mrecord not found
+[0m[33m[0.286ms] [34;1m[rows:0][0m SELECT "name","org_id","tenant_id" FROM "sites" WHERE id = '959f4bb8-847a-4ea8-a357-3b083a8d2eef' ORDER BY "sites"."id" LIMIT 1
+
+2026/12/01 01:30:33 [31;1m/tmp/opencode/tuneloop/wt-2734/backend/handlers/staff_invite.go:90 [35;1mrecord not found
+[0m[33m[0.287ms] [34;1m[rows:0][0m SELECT "name","org_id","tenant_id" FROM "sites" WHERE id = 'e9c1dc66-c6a8-41e8-b73c-6c1ed7181ad6' ORDER BY "sites"."id" LIMIT 1
+--- PASS: TestListMyPendingInvitations (0.73s)
+PASS
+ok  	tuneloop-backend/handlers	3.311s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796088634766 hold_ms=11113
+HANDLER_TEST_EXIT=0
+RESOLVER_IMPL_COUNT=1
+UNIQUE_QUERY_COUNT=1
+USER_STAFF_TABLE_COUNT=0
+USER_STAFF_NAME_SELECT_COUNT=0
+INVITE_NAME_SELECT_COUNT=0
+SINGLE_RESOLVER_IMPL=1

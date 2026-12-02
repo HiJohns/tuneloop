@@ -1,0 +1,13 @@
+{
+  "cases": {
+    "routes": 482,
+    "covered": 152,
+    "exempt": 159,
+    "uncovered": 171,
+    "total": 482,
+    "pct": 47,
+    "business_total": 323
+  },
+  "captured_at": "2026-12-02T03:42:55Z",
+  "captured_commit": "c48f6567fabf50c0c49da34f7b20e238973de702"
+}

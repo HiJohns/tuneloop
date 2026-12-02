@@ -1,0 +1,41 @@
+# build=1.0.963a8f5 # commit=963a8f5f3c731edef319c8c45fc3d7ee8a09e604 # dirty=false
+GENERATED_AT_HEAD=8152b30f10deeac5d2e5cd6bc2c186ea88eb92f9
+FIX_REF=963a8f5f3c731edef319c8c45fc3d7ee8a09e604
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796207282680 wait_ms=90797
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=90797
+[WARNING] No .env file found in common paths
+2026/12/02 10:28:13 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815 sslmode=disable
+2026/12/02 10:28:13 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815
+2026/12/02 10:28:13 [DB] Connected to database 'tuneloop_test_2815'
+=== RUN   TestUpdateMerchantMemberRole2815_Pending
+2026/12/02 10:28:13 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815 sslmode=disable
+2026/12/02 10:28:13 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815
+2026/12/02 10:28:13 [DB] Connected to database 'tuneloop_test_2815'
+
+2026/12/02 10:28:14 [32m/tmp/opencode/tuneloop/wt-2815/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[638.457ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:28:14 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:37035, clientID=test-ns, namespace=test-ns
+2026/12/02 10:28:14 [IAMClient] Bind user b80befcb-3bab-4844-a00b-508eefea427a to org 72dbf745-eaf4-418a-9a39-c4ecd36581cb queued (pending activation)
+2026/12/02 10:28:14 [MerchantUpdateRole] WARN role assignment deferred: pending activation user=b80befcb-3bab-4844-a00b-508eefea427a org=72dbf745-eaf4-418a-9a39-c4ecd36581cb code=merchant_admin
+2026/12/02 10:28:14 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:37035, clientID=test-ns, namespace=test-ns
+2026/12/02 10:28:14 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:28:14 [MerchantUpdateRole] WARN role assignment deferred: pending activation user=a31a7c20-8860-4f39-8b79-662d563f828c org=72dbf745-eaf4-418a-9a39-c4ecd36581cb code=site_member
+    member_role_change_pending_2815_test.go:408: MERCHANT_ADMIN_HTTP=200
+    member_role_change_pending_2815_test.go:409: MERCHANT_ADMIN_DEFERRED=1
+    member_role_change_pending_2815_test.go:410: MERCHANT_ADMIN_ASSIGN=0
+    member_role_change_pending_2815_test.go:411: MERCHANT_STAFF_HTTP=200
+    member_role_change_pending_2815_test.go:412: MERCHANT_STAFF_DEFERRED=1
+    member_role_change_pending_2815_test.go:413: MERCHANT_STAFF_UPDATE_ROLE=0
+    member_role_change_pending_2815_test.go:414: MERCHANT_STAFF_ASSIGN=0
+--- PASS: TestUpdateMerchantMemberRole2815_Pending (0.85s)
+PASS
+ok  	tuneloop-backend/handlers	1.595s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796207294736 hold_ms=12056
+MERCHANT_ADMIN_HTTP=200
+MERCHANT_ADMIN_DEFERRED=1
+MERCHANT_ADMIN_ASSIGN=0
+MERCHANT_STAFF_HTTP=200
+MERCHANT_STAFF_DEFERRED=1
+MERCHANT_STAFF_UPDATE_ROLE=0
+MERCHANT_STAFF_ASSIGN=0
+GO_TEST_EXIT=0

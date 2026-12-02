@@ -65,6 +65,18 @@ type fakeIAMSite2455 struct {
 	// the #2455 behaviour byte for byte (no existing assertion changes).
 	rename404Body string
 	rename404Text bool
+	// #2743 knobs (zero value = #2455/#2649 behaviour unchanged):
+	//   deleteStatus           — force every DELETE /organizations/:id response status;
+	//   deleteUserTokenStatus  — force the status only for non-service-credential calls
+	//                            (models an IAM that rejects merchant-admin tokens with 403);
+	//   deleteBody             — response body used together with deleteStatus;
+	//   deletePaths/deleteAuths— every DELETE path + Authorization header seen, so the
+	//                            path contract and the credential-escalation path are assertable.
+	deleteStatus          int
+	deleteUserTokenStatus int
+	deleteBody            string
+	deletePaths           []string
+	deleteAuths           []string
 }
 
 func newFakeIAMSite2455(t *testing.T) *fakeIAMSite2455 {
@@ -80,15 +92,36 @@ func newFakeIAMSite2455(t *testing.T) *fakeIAMSite2455 {
 		case r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/organizations/"):
 			// #2649 R12：补偿删除。fake 维护存活组织集合，令「补偿后组织数不变」可断言；
 			// deleteFails 用于负例（补偿失败只能记 CRITICAL，不得改变对外 409）。
+			// #2743：记录请求路径与凭据，供「删除路径契约」与「用户令牌→服务凭据升级」断言。
 			orgID := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+			auth := r.Header.Get("Authorization")
 			f.mu.Lock()
 			f.deleteCalls++
+			f.deletePaths = append(f.deletePaths, r.URL.Path)
+			f.deleteAuths = append(f.deleteAuths, auth)
 			fail := f.deleteFails
+			forced := f.deleteStatus
+			if forced == 0 && auth != "Bearer svc-token-2455" && f.deleteUserTokenStatus != 0 {
+				forced = f.deleteUserTokenStatus
+			}
+			forcedBody := f.deleteBody
 			_, existed := f.orgIDs[orgID]
-			if !fail && existed {
+			if forced == 0 && !fail && existed {
 				delete(f.orgIDs, orgID)
 			}
 			f.mu.Unlock()
+			if forced != 0 {
+				if forcedBody == "" && forced == http.StatusNotFound {
+					// beaconiam 的业务 404 信封：`{"error": "<reason>"}`。
+					forcedBody = `{"error":"organization not found"}`
+				}
+				if forcedBody == "" {
+					forcedBody = `{"message":"Not Found"}`
+				}
+				w.WriteHeader(forced)
+				_, _ = w.Write([]byte(forcedBody))
+				return
+			}
 			if fail {
 				w.WriteHeader(http.StatusInternalServerError)
 				_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -97,9 +130,11 @@ func newFakeIAMSite2455(t *testing.T) *fakeIAMSite2455 {
 				return
 			}
 			if !existed {
+				// 业务 404（组织已不存在）必须带 `{"error":…}` 信封，否则会被
+				// services.IAMEndpointMissing 判为「上游未部署该路由」。
 				w.WriteHeader(http.StatusNotFound)
 				_ = json.NewEncoder(w).Encode(map[string]interface{}{
-					"code": 40400, "message": "organization not found",
+					"error": "organization not found",
 				})
 				return
 			}
@@ -201,6 +236,46 @@ func (f *fakeIAMSite2455) setDeleteFails(fail bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.deleteFails = fail
+}
+
+// setDeleteStatus forces every DELETE /organizations/:id to answer `status` with
+// `body` (empty body = the fake's default envelope for that status) (#2743).
+func (f *fakeIAMSite2455) setDeleteStatus(status int, body string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deleteStatus = status
+	f.deleteBody = body
+}
+
+// setDeleteUserTokenStatus forces `status` only for DELETE calls that do not carry
+// the client-credentials token — models beaconiam answering 403 to a merchant
+// admin's token while service credentials are accepted (#2743 credential escalation).
+func (f *fakeIAMSite2455) setDeleteUserTokenStatus(status int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deleteUserTokenStatus = status
+}
+
+// registerOrg adds an existing IAM organization to the fake so a DELETE on it
+// answers 200 (instead of the "organization not found" business 404) (#2743).
+func (f *fakeIAMSite2455) registerOrg(orgID, parentID string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.orgIDs[orgID] = parentID
+}
+
+// deletePathSnapshot returns every DELETE path the fake saw.
+func (f *fakeIAMSite2455) deletePathSnapshot() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.deletePaths...)
+}
+
+// deleteAuthSnapshot returns the Authorization header of every DELETE the fake saw.
+func (f *fakeIAMSite2455) deleteAuthSnapshot() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.deleteAuths...)
 }
 
 // addOrgName pre-registers an existing organization name under `parent` so the

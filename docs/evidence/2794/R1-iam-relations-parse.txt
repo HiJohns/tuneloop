@@ -1,0 +1,50 @@
+# build=1.0.78370e2 # commit=78370e2200df6c95d5b561b1f19d1cf2d90b3539 # dirty=false
+GENERATED_AT_HEAD=78370e2200df6c95d5b561b1f19d1cf2d90b3539
+FIX_REF=78370e2200df6c95d5b561b1f19d1cf2d90b3539
+
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-bc8141c9 at_ms=1796200731848 wait_ms=864719
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-bc8141c9 wait_ms=864719
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[WARNING] No .env file found in common paths
+=== RUN   TestGetUserRelationsParse2794
+=== RUN   TestGetUserRelationsParse2794/functional_roles_json_text
+2026/12/02 08:38:54 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_user_relations_2794_test.go:68: REL_PARSE_TEXT=1
+=== RUN   TestGetUserRelationsParse2794/functional_roles_native_array
+2026/12/02 08:38:54 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_user_relations_2794_test.go:82: REL_PARSE_ARRAY=1
+=== RUN   TestGetUserRelationsParse2794/empty_functional_roles_is_ok
+2026/12/02 08:38:54 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_user_relations_2794_test.go:96: REL_PARSE_EMPTY_OK=1
+=== RUN   TestGetUserRelationsParse2794/nested_user_organizations
+2026/12/02 08:38:54 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_user_relations_2794_test.go:116: REL_PARSE_NESTED=1
+=== RUN   TestGetUserRelationsParse2794/not_found_sentinel
+2026/12/02 08:38:54 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_user_relations_2794_test.go:128: REL_404_IS_NOT_FOUND=1
+=== RUN   TestGetUserRelationsParse2794/server_error_is_error_not_empty_set
+2026/12/02 08:38:54 [IAMClient] Obtained client credentials token, expires in 3600s
+    iam_user_relations_2794_test.go:149: REL_500_ERROR=1
+    iam_user_relations_2794_test.go:150: REL_EMPTY_ON_ERROR=0
+--- PASS: TestGetUserRelationsParse2794 (0.01s)
+    --- PASS: TestGetUserRelationsParse2794/functional_roles_json_text (0.00s)
+    --- PASS: TestGetUserRelationsParse2794/functional_roles_native_array (0.00s)
+    --- PASS: TestGetUserRelationsParse2794/empty_functional_roles_is_ok (0.00s)
+    --- PASS: TestGetUserRelationsParse2794/nested_user_organizations (0.00s)
+    --- PASS: TestGetUserRelationsParse2794/not_found_sentinel (0.00s)
+    --- PASS: TestGetUserRelationsParse2794/server_error_is_error_not_empty_set (0.00s)
+PASS
+ok  	tuneloop-backend/services	0.025s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796200734559 hold_ms=2711
+REL_PARSE_TEXT=1
+REL_PARSE_ARRAY=1
+REL_PARSE_EMPTY_OK=1
+REL_PARSE_NESTED=1
+REL_404_IS_NOT_FOUND=1
+REL_500_ERROR=1
+REL_EMPTY_ON_ERROR=0
+GO_TEST_EXIT=0

@@ -1,0 +1,49 @@
+# build=1.0.7460253 # commit=7460253069037d87879e56b086e751edf55ac23f # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 at_ms=1796184674715 wait_ms=407979
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 wait_ms=407979
+[WARNING] No .env file found in common paths
+2026/12/02 04:11:23 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2788 sslmode=disable
+2026/12/02 04:11:24 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2788
+2026/12/02 04:11:24 [DB] Connected to database 'tuneloop_test_2788'
+=== RUN   TestAddMember2788_AutoGenerateWithEmail
+2026/12/02 04:11:24 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2788 sslmode=disable
+2026/12/02 04:11:24 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2788
+2026/12/02 04:11:24 [DB] Connected to database 'tuneloop_test_2788'
+
+2026/12/02 04:11:25 [32m/home/coder/worktrees/tuneloop/wt-2788/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[694.226ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 04:11:25 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 04:11:25 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:40693, clientID=test-ns, namespace=test-ns
+2026/12/02 04:11:25 [AddMember] direct activation with generated/initial password for u2788
+2026/12/02 04:11:25 [IAMClient] ListUsers: baseURL=http://127.0.0.1:40693, namespace=test-ns, clientID=test-ns
+2026/12/02 04:11:25 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 04:11:25 [IAMClient] ListUsers: statusCode=200, responseLen=12
+2026/12/02 04:11:25 [IAMClient] ListUsers: parsed result - users count=0, data count=0
+2026/12/02 04:11:25 [IAMClient] ListUsers: returning 0 users from 'data' field
+2026/12/02 04:11:25 [IAMClient] Created user via CreateOrGetUser: user_id=96b3e588-4843-496d-9487-c6299bcbb61b
+2026/12/02 04:11:25 [TenantScope][observe] auto-scope injected for table=site_members (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 04:11:25 [IAMClient] Bound user 96b3e588-4843-496d-9487-c6299bcbb61b to org 42ad47ad-c639-4e77-80e2-a7647fb0b77c with role STAFF (user token)
+2026/12/02 04:11:25 [IAMClient] Assigned role template site_member to user 96b3e588-4843-496d-9487-c6299bcbb61b (via user token)
+    member_password_modes_2788_test.go:238: AUTOGEN_PASSWORD_RETURNED=1
+    member_password_modes_2788_test.go:239: AUTOGEN_PASSWORD_LEN=12
+    member_password_modes_2788_test.go:240: AUTOGEN_SKIP_ACTIVATION=1
+    member_password_modes_2788_test.go:241: AUTOGEN_NO_CALLBACK=1
+    member_password_modes_2788_test.go:242: AUTOGEN_NOTIFY_EMAIL=1
+    member_password_modes_2788_test.go:243: AUTOGEN_LOCAL_STATUS=active
+    member_password_modes_2788_test.go:244: AUTOGEN_LOCAL_USERNAME=1
+    member_password_modes_2788_test.go:245: AUTOGEN_FORCE_CHANGE=1
+    member_password_modes_2788_test.go:246: AUTOGEN_ROLE_ERRORS=0
+--- PASS: TestAddMember2788_AutoGenerateWithEmail (1.02s)
+PASS
+ok  	tuneloop-backend/handlers	2.372s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796184685812 hold_ms=11097
+AUTOGEN_PASSWORD_RETURNED=1
+AUTOGEN_PASSWORD_LEN=12
+AUTOGEN_SKIP_ACTIVATION=1
+AUTOGEN_NO_CALLBACK=1
+AUTOGEN_NOTIFY_EMAIL=1
+AUTOGEN_LOCAL_STATUS=active
+AUTOGEN_LOCAL_USERNAME=1
+AUTOGEN_FORCE_CHANGE=1
+AUTOGEN_ROLE_ERRORS=0
+TESTS_EXIT=0

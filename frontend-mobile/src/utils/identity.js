@@ -18,7 +18,12 @@ export function formatOrgIdentity(merchantName, siteName) {
 
 export function roleBadgeTextFromRoles(roles = [], isStaff = false) {
   if (!isStaff) return '顾客'
-  const labels = ROLE_BADGE_LABELS.filter(([code]) => roles.includes(code)).map(([, label]) => label)
+  // #2838：site_admin 隐含 site_member，不并列展示「管理员 · 员工」；
+  // 其余角色（如 repair_technician）仍按 ROLE_BADGE_LABELS 顺序并列。
+  const effectiveRoles = roles.includes('site_admin')
+    ? roles.filter((code) => code !== 'site_member')
+    : roles
+  const labels = ROLE_BADGE_LABELS.filter(([code]) => effectiveRoles.includes(code)).map(([, label]) => label)
   return labels.length > 0 ? labels.join(' · ') : '员工'
 }
 

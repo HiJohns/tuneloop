@@ -1,0 +1,50 @@
+# build=1.0.f0073ae # commit=f0073ae4773b0ff9a51f9fa512177f9a58cdc4f7 # dirty=false
+--- RED (<fix>^ = c9cc0ca38ada261453093215e1f9b6a911a1ea84)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796178639945 wait_ms=4821
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=4821
+=== RUN   TestParseHeaderRow
+=== RUN   TestParseHeaderRow/english_headers
+    instrument_test.go:331: parseHeaderRow() returned 1 fields, want 2
+=== RUN   TestParseHeaderRow/chinese_headers
+    instrument_test.go:331: parseHeaderRow() returned 1 fields, want 2
+=== RUN   TestParseHeaderRow/mixed_headers
+    instrument_test.go:331: parseHeaderRow() returned 1 fields, want 2
+=== RUN   TestParseHeaderRow/unknown_headers
+--- FAIL: TestParseHeaderRow (0.00s)
+    --- FAIL: TestParseHeaderRow/english_headers (0.00s)
+    --- FAIL: TestParseHeaderRow/chinese_headers (0.00s)
+    --- FAIL: TestParseHeaderRow/mixed_headers (0.00s)
+    --- PASS: TestParseHeaderRow/unknown_headers (0.00s)
+FAIL
+FAIL	tuneloop-backend/service	0.013s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796178643803 hold_ms=3858
+
+--- GREEN (HEAD = f0073ae)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796178671891 wait_ms=26666
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=26666
+=== RUN   TestParseHeaderRow
+=== RUN   TestParseHeaderRow/english_headers
+=== RUN   TestParseHeaderRow/chinese_headers
+=== RUN   TestParseHeaderRow/mixed_headers
+=== RUN   TestParseHeaderRow/unknown_headers
+=== RUN   TestParseHeaderRow/legacy_fields_ignored
+    instrument_test.go:348: LEGACY_IGNORED=1
+    instrument_test.go:348: LEGACY_COUNT=1
+    instrument_test.go:348: LEGACY_INDEX=4
+--- PASS: TestParseHeaderRow (0.00s)
+    --- PASS: TestParseHeaderRow/english_headers (0.00s)
+    --- PASS: TestParseHeaderRow/chinese_headers (0.00s)
+    --- PASS: TestParseHeaderRow/mixed_headers (0.00s)
+    --- PASS: TestParseHeaderRow/unknown_headers (0.00s)
+    --- PASS: TestParseHeaderRow/legacy_fields_ignored (0.00s)
+PASS
+ok  	tuneloop-backend/service	0.031s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796178677625 hold_ms=5734
+RED_TREE=c9cc0ca38ada261453093215e1f9b6a911a1ea84
+RED_FAIL=1
+RED_FAILED_SUBTESTS=3
+GREEN_EXIT=0
+GREEN_PASS=1
+R1_OK=1
+# RESULT=PASS

@@ -438,18 +438,12 @@ func (c *IAMClient) CreateOrganizationWithToken(token string, req *CreateOrganiz
 	return &parsed, nil
 }
 
+// DeleteOrganization deactivates an organization in IAM using service
+// credentials. Deletion is authoritative in IAM: the local mirror (sites.status)
+// must only be written after this call succeeds (#2743 D5).
 func (c *IAMClient) DeleteOrganization(orgID string) error {
-	nsID, err := c.getNamespaceID()
-	if err != nil {
-		return fmt.Errorf("DeleteOrganization: failed to resolve namespace: %w", err)
-	}
-	path := fmt.Sprintf("/api/v1/namespaces/%s/organizations/%s", nsID, orgID)
-	_, statusCode, err := c.doRequest("DELETE", path, nil)
-	if err != nil {
-		return fmt.Errorf("DeleteOrganization request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusNoContent {
-		return fmt.Errorf("DeleteOrganization returned status %d", statusCode)
+	if err := c.deleteOrganization("", orgID); err != nil {
+		return err
 	}
 	log.Printf("[IAMClient] Deleted organization: org_id=%s", orgID)
 	return nil
@@ -462,6 +456,7 @@ type Organization struct {
 	ParentID    *string `json:"parent_id"`
 	NamespaceID string  `json:"namespace_id"`
 	IsPrimary   bool    `json:"is_primary"`
+	IsActive    bool    `json:"is_active"`
 	Status      string  `json:"status"`
 	Description string  `json:"description"`
 	CreatedAt   string  `json:"created_at"`
@@ -1042,7 +1037,10 @@ func (c *IAMClient) ListPendingUsersWithToken(token string) ([]User, error) {
 			return nil, fmt.Errorf("ListPendingUsersWithToken request failed (page %d): %w", page, err)
 		}
 		if statusCode != http.StatusOK {
-			return nil, fmt.Errorf("ListPendingUsersWithToken returned status %d (page %d): %s", statusCode, page, string(respBody))
+			// #2733：必须带类型上抛，否则 ClassifyIAMFailure 只能按 transient(0)
+			// 分类，上游 401/403/其它 4xx 会被宣传成「请稍后重试」。
+			return nil, fmt.Errorf("ListPendingUsersWithToken returned status %d (page %d): %w", statusCode, page,
+				&IAMClientHTTPError{Op: "ListPendingUsersWithToken", Status: statusCode, Body: string(respBody)})
 		}
 
 		var result struct {
@@ -1075,15 +1073,30 @@ func (c *IAMClient) ListPendingUsersWithToken(token string) ([]User, error) {
 // OrphanCandidateResult is the normalised payload of the dedicated IAM orphan
 // endpoint (#2470 / beaconiam#502).
 //
-// Unsupported is true when the running IAM build has no orphan endpoint (404/405)
-// or violates the response contract; the scoped pending list is then used and the
+// Unsupported is true when the running IAM build has no orphan endpoint
+// (404/405, or 400 `invalid user id` when `/users/:id` shadows the route) or
+// violates the response contract; the scoped pending list is then used and the
 // panel must label itself as "capability unavailable" instead of silently
-// pretending the scan was exhaustive (D2/D3).
+// pretending the scan was exhaustive (D2/D3, #2733).
 type OrphanCandidateResult struct {
 	Users          []User
 	Total          int
 	ScannedPending int
 	Unsupported    bool
+}
+
+// orphanEndpointUnsupported is the single "this IAM build does not expose
+// GET /api/v1/users/orphans" predicate (#2470 D2, #2733). Call sites must not
+// duplicate the condition:
+//   - 404 / 405 → the route is simply absent;
+//   - 400 + `{"error":"invalid user id"}` → the route is shadowed by
+//     GET /users/:id, i.e. `orphans` was parsed as a user id (see
+//     IAMEndpointShadowed).
+func orphanEndpointUnsupported(status int, body []byte) bool {
+	if status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
+		return true
+	}
+	return IAMEndpointShadowed(status, body)
 }
 
 // ListOrphanCandidatesWithToken lists pending IAM users WITHOUT the active
@@ -1109,11 +1122,15 @@ func (c *IAMClient) ListOrphanCandidatesWithToken(token string, minAgeMinute int
 		if err != nil {
 			return nil, fmt.Errorf("ListOrphanCandidatesWithToken request failed (page %d): %w", page, err)
 		}
-		if statusCode == http.StatusNotFound || statusCode == http.StatusMethodNotAllowed {
+		if orphanEndpointUnsupported(statusCode, respBody) {
+			log.Printf("[IAMOrphan] orphan endpoint unsupported (status=%d), fallback to scoped pending list", statusCode)
 			return c.fallbackOrphanCandidatesWithToken(token)
 		}
 		if statusCode != http.StatusOK {
-			return nil, fmt.Errorf("ListOrphanCandidatesWithToken returned status %d (page %d): %s", statusCode, page, string(respBody))
+			// #2733：同上——非 200 必须带类型上抛（handler 的持久配置分支与
+			// 50015 出口依赖 errors.As 拿到 *IAMClientHTTPError）。
+			return nil, fmt.Errorf("ListOrphanCandidatesWithToken returned status %d (page %d): %w", statusCode, page,
+				&IAMClientHTTPError{Op: "ListOrphanCandidatesWithToken", Status: statusCode, Body: string(respBody)})
 		}
 
 		// Users is a pointer so a missing "users" field (protocol error) can be
@@ -1205,6 +1222,20 @@ func (c *IAMClient) GetUser(userID string) (*User, error) {
 	return nil, fmt.Errorf("GetUser: user %s not found in response", userID)
 }
 
+// IsUserPending (#2815 D1) reports whether the IAM subject is still a pending
+// (unactivated) account. beaconiam only creates the org relation for activatable
+// users: a pending account's bind is enqueued (`queued`) and any org-scoped role
+// write answers 404 (#2788 / #2815). Callers that want to defer work must treat
+// only an explicit `status == "pending"` as pending; errors are returned so the
+// caller can decide (this client never silently degrades to a boolean).
+func (c *IAMClient) IsUserPending(userID string) (bool, error) {
+	user, err := c.GetUser(userID)
+	if err != nil {
+		return false, fmt.Errorf("IsUserPending: %w", err)
+	}
+	return strings.EqualFold(strings.TrimSpace(user.Status), "pending"), nil
+}
+
 // GetUserOrgIDs (#2114) returns the IAM-authoritative ACTIVE organization ids
 // of a user. beaconiam's GET /users/:id already filters is_active=true, so the
 // returned list only contains active relations ("是否 B 成员" 判定的权威来源）。
@@ -1254,6 +1285,126 @@ func (c *IAMClient) GetUserOrgIDs(userID string) ([]string, error) {
 		}
 	}
 	return ids, nil
+}
+
+// UserOrgRelation is one element of the IAM detail endpoint's organizations[]
+// array (#2794). IAM is the single authority for a user's org identity; the
+// local cache must follow it instead of deriving a stronger role on its own.
+type UserOrgRelation struct {
+	// OrgID is the IAM organization the relation points at.
+	OrgID string
+	// Role is the relation role as IAM reports it (OWNER/ADMIN/STAFF/member…),
+	// kept verbatim — classification is the caller's single predicate.
+	Role string
+	// FunctionalRoles are the relation's functional role codes, also verbatim.
+	FunctionalRoles []string
+}
+
+// GetUserRelations (#2794) returns the ACTIVE org relations of a user together
+// with the relation role and functional role codes.
+//
+// Endpoint is the same one GetUser / GetUserOrgIDs use; the response body is
+// shared but the helpers stay independent (GetUser's User struct must not grow
+// this field — payment/mail callers depend on its current shape).
+//
+// Tolerated response shapes: {organizations:[…]}, {user:{organizations}},
+// {data:{organizations}}. `functional_roles` arrives as JSON **text** from
+// beaconiam (COALESCE(functional_roles::text,”)), but a native array is
+// accepted too; an empty string means "no functional roles", not an error.
+//
+// A failed read is always an error, never an empty slice: empty means "IAM
+// grants nothing", so degrading a 5xx/parse failure to [] would silently turn
+// an authorized merge into "no grant" and decide the merge with wrong data.
+func (c *IAMClient) GetUserRelations(userID string) ([]UserOrgRelation, error) {
+	path := fmt.Sprintf("/api/v1/users/%s", userID)
+	respBody, statusCode, err := c.doRequest("GET", path, nil)
+	if err != nil {
+		return nil, fmt.Errorf("GetUserRelations request failed: %w", err)
+	}
+	if statusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("GetUserRelations returned status %d: %w", statusCode, ErrUserNotFound)
+	}
+	if statusCode != http.StatusOK {
+		return nil, fmt.Errorf("GetUserRelations returned status %d: %s", statusCode, string(respBody))
+	}
+
+	type relationItem struct {
+		ID              string          `json:"id"`
+		Role            string          `json:"role"`
+		FunctionalRoles json.RawMessage `json:"functional_roles"`
+		IsActive        *bool           `json:"is_active"`
+	}
+	var result struct {
+		Organizations []relationItem `json:"organizations"`
+		User          struct {
+			Organizations []relationItem `json:"organizations"`
+		} `json:"user"`
+		Data struct {
+			Organizations []relationItem `json:"organizations"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return nil, fmt.Errorf("failed to parse GetUserRelations response: %w", err)
+	}
+	orgs := result.Organizations
+	if len(orgs) == 0 {
+		orgs = result.User.Organizations
+	}
+	if len(orgs) == 0 {
+		orgs = result.Data.Organizations
+	}
+
+	relations := make([]UserOrgRelation, 0, len(orgs))
+	for _, o := range orgs {
+		// The endpoint already filters is_active=true; keep the guard so a
+		// relaxed upstream cannot resurrect a retired relation.
+		if o.IsActive != nil && !*o.IsActive {
+			continue
+		}
+		if strings.TrimSpace(o.ID) == "" {
+			continue
+		}
+		roles, err := parseIAMFunctionalRoles(o.FunctionalRoles)
+		if err != nil {
+			return nil, fmt.Errorf("GetUserRelations: org %s functional_roles: %w", o.ID, err)
+		}
+		relations = append(relations, UserOrgRelation{
+			OrgID:           o.ID,
+			Role:            o.Role,
+			FunctionalRoles: roles,
+		})
+	}
+	return relations, nil
+}
+
+// parseIAMFunctionalRoles accepts the three shapes beaconiam has emitted for
+// `functional_roles` (#2794): JSON text (`"[\"merchant_staff\"]"`), a native
+// array, and empty/null (→ empty slice, never an error).
+func parseIAMFunctionalRoles(raw json.RawMessage) ([]string, error) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return []string{}, nil
+	}
+	if strings.HasPrefix(trimmed, `"`) {
+		var text string
+		if err := json.Unmarshal(raw, &text); err != nil {
+			return nil, fmt.Errorf("decode functional_roles text: %w", err)
+		}
+		text = strings.TrimSpace(text)
+		if text == "" {
+			return []string{}, nil
+		}
+		var roles []string
+		if err := json.Unmarshal([]byte(text), &roles); err != nil {
+			return nil, fmt.Errorf("decode functional_roles JSON text %q: %w", text, err)
+		}
+		return roles, nil
+	}
+	var roles []string
+	if err := json.Unmarshal(raw, &roles); err != nil {
+		return nil, fmt.Errorf("decode functional_roles array: %w", err)
+	}
+	return roles, nil
 }
 
 // GetUserAuthState (#1735) returns the IAM-authoritative subject validity
@@ -1575,7 +1726,24 @@ func (c *IAMClient) CheckMembership(userID, orgID string) (bool, error) {
 	return false, nil
 }
 
+// BindUserToOrganizationWithToken binds a user to an organization with the
+// caller's own token. It keeps the historical signature for its callers; the
+// queued/pending information is exposed by the *Detailed variant (#2788 D2).
 func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, operatorID string) error {
+	_, err := c.BindUserToOrganizationWithTokenDetailed(token, userID, orgID, role, operatorID)
+	return err
+}
+
+// BindUserToOrganizationWithTokenDetailed is BindUserToOrganizationWithToken
+// plus the IAM truth "the binding was only queued".
+//
+// beaconiam does not create the organization relation for a user whose status is
+// still `pending` (invite flow): it enqueues the bind in `user_task_queues` and
+// answers 200 with a body containing `queued`
+// (`~/beaconiam/internal/handler/org_handler.go:1103-1126`). Callers must not
+// treat that as an active relationship — a role-template assignment for such a
+// user is answered with 404 `user not found in organization` (#2788 symptom ②).
+func (c *IAMClient) BindUserToOrganizationWithTokenDetailed(token, userID, orgID, role, operatorID string) (bool, error) {
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
 		Action: "bind",
@@ -1585,20 +1753,27 @@ func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, 
 	}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
 	if err != nil {
-		return fmt.Errorf("BindUser request failed: %w", err)
+		return false, fmt.Errorf("BindUser request failed: %w", err)
 	}
 
 	if statusCode == http.StatusBadRequest {
-		return fmt.Errorf("bad request (sole admin cannot be demoted): %s", string(respBody))
+		return false, fmt.Errorf("bad request (sole admin cannot be demoted): %s", string(respBody))
 	}
 	if statusCode == http.StatusForbidden {
-		return fmt.Errorf("permission denied: %s", string(respBody))
+		return false, fmt.Errorf("permission denied: %s", string(respBody))
 	}
 	if statusCode == http.StatusNotFound {
-		return fmt.Errorf("user or organization not found: user=%s org=%s", userID, orgID)
+		return false, fmt.Errorf("user or organization not found: user=%s org=%s", userID, orgID)
 	}
 	if statusCode != http.StatusOK {
-		return fmt.Errorf("BindUser returned status %d: %s", statusCode, string(respBody))
+		return false, fmt.Errorf("BindUser returned status %d: %s", statusCode, string(respBody))
+	}
+
+	// #2788 D2: `queued` = pending user, relation NOT created yet.
+	queued := strings.Contains(strings.ToLower(string(respBody)), "queued")
+	if queued {
+		log.Printf("[IAMClient] Bind user %s to org %s queued (pending activation)", userID, orgID)
+		return true, nil
 	}
 
 	log.Printf("[IAMClient] Bound user %s to org %s with role %s (user token)", userID, orgID, role)
@@ -1606,7 +1781,7 @@ func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, 
 	// Increment perm_version to notify clients of permission change
 	c.IncrementPermVersion()
 
-	return nil
+	return false, nil
 }
 
 func (c *IAMClient) UnbindUserFromOrganization(userID, orgID, operatorID string) error {
@@ -1749,21 +1924,76 @@ func (c *IAMClient) RequestPasswordReset(userID string) error {
 
 // --- WithToken variants (for user identity scoping) ---
 
+// DeleteOrganizationWithToken deactivates an organization on behalf of an
+// end-user (their bearer token), so IAM can attribute the change and enforce the
+// caller's own organization permission. A 401/403 is reported as ErrIAMForbidden
+// so the caller can escalate to service credentials (#2743 D2).
 func (c *IAMClient) DeleteOrganizationWithToken(token, orgID string) error {
-	nsID, err := c.getNamespaceID()
-	if err != nil {
-		return fmt.Errorf("DeleteOrganizationWithToken: failed to resolve namespace: %w", err)
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return fmt.Errorf("%w: user token is required", ErrIAMInvalidRequest)
 	}
-	path := fmt.Sprintf("/api/v1/namespaces/%s/organizations/%s", nsID, orgID)
-	_, statusCode, err := c.doRequestWithToken("DELETE", path, token, nil)
-	if err != nil {
-		return fmt.Errorf("DeleteOrganizationWithToken request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusNoContent {
-		return fmt.Errorf("DeleteOrganizationWithToken returned status %d", statusCode)
+	if err := c.deleteOrganization(token, orgID); err != nil {
+		return err
 	}
 	log.Printf("[IAMClient] Deleted organization with user token: org_id=%s", orgID)
 	return nil
+}
+
+// deleteOrganization is the single implementation behind both public entry
+// points: an empty token means service credentials, a non-empty token means the
+// caller's bearer token.
+//
+// #2743: the upstream contract is `DELETE /api/v1/organizations/{org_id}`
+// (beaconiam `cmd/api/main.go`), which is a soft deactivation (`is_active=false`).
+// The previously used `DELETE /api/v1/namespaces/{ns}/organizations/{org}` route
+// does not exist upstream and failed with a permanent 404, so the namespace
+// round-trip is dropped entirely.
+//
+// Status mapping mirrors updateOrganizationName so callers can branch on
+// `errors.Is` instead of matching strings:
+//
+//	200/204          → nil
+//	401/403          → ErrIAMForbidden        (caller may escalate to service creds)
+//	404 endpoint     → *IAMClientHTTPError    (upstream route missing → 500/50015)
+//	404 business     → ErrIAMOrgNotFound      (already gone → idempotent)
+//	other            → *IAMClientHTTPError    (ClassifyIAMFailure: 5xx→502, 4xx→500)
+func (c *IAMClient) deleteOrganization(token, orgID string) error {
+	orgID = strings.TrimSpace(orgID)
+	if orgID == "" {
+		return fmt.Errorf("%w: organization id is required", ErrIAMInvalidRequest)
+	}
+
+	path := fmt.Sprintf("/api/v1/organizations/%s", orgID)
+	var (
+		respBody   []byte
+		statusCode int
+		err        error
+	)
+	if token == "" {
+		respBody, statusCode, err = c.doRequest("DELETE", path, nil)
+	} else {
+		respBody, statusCode, err = c.doRequestWithToken("DELETE", path, token, nil)
+	}
+	if err != nil {
+		return fmt.Errorf("DeleteOrganization request failed: %w", err)
+	}
+
+	switch statusCode {
+	case http.StatusOK, http.StatusNoContent:
+		return nil
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return fmt.Errorf("%w: %s", ErrIAMForbidden, string(respBody))
+	case http.StatusNotFound:
+		// #2707 口径：传输层 404（上游未部署该路由）与业务 404（组织不存在）
+		// 必须可判别；判据只来自 services.IAMEndpointMissing。
+		if IAMEndpointMissing(statusCode, respBody) {
+			return &IAMClientHTTPError{Op: "DeleteOrganization", Status: statusCode, Body: string(respBody)}
+		}
+		return fmt.Errorf("%w: %s", ErrIAMOrgNotFound, string(respBody))
+	default:
+		return &IAMClientHTTPError{Op: "DeleteOrganization", Status: statusCode, Body: string(respBody)}
+	}
 }
 
 func (c *IAMClient) UpdateUserWithToken(token, userID string, req *UpdateUserRequest) error {

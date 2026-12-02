@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "issue": 2764,
+  "build": "1.0.0b500e5",
+  "commit": "0b500e507ec752f5da587bf91a56b68c50ecfc72",
+  "dirty": false,
+  "plan_sha256": "d227691cae9fe6f3bcd16c74cf38c8c718b8c76a27d6029122c325fcf878bbfc",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "environment": "isolated worktree /home/coder/tuneloop-wt/tuneloop/wt-2764 (branch issue-2764, base origin/develop 95bd91ce6). Backend Go 1.25 toolchain, handler tests driven by gin + httptest; r3 uses the local test template tuneloop_test_template cloned to tuneloop_test_2764 (Postgres 127.0.0.1:15433). All heavy commands go through ~/.config/opencode/scripts/heavy-run.sh (host lock).",
+  "gate": {
+    "plan_sha256": "d227691cae9fe6f3bcd16c74cf38c8c718b8c76a27d6029122c325fcf878bbfc"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2764.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2764/R1-enum-message.txt"
+      ],
+      "assert": "exit 0；首行 provenance（# build=1.0.0b500e5 # commit=0b500e5… # dirty=false）；产物含 GO_TEST_EXIT=0、ENUM_INVALID_STATUS=400、ENUM_INVALID_CODE=40003、ENUM_INVALID_MSG=批次类型取值不正确、ENUM_EMPTY_MSG=批次类型不能为空、ENUM_BLANK_MSG=批次类型不能为空、ENUM_RAW_VALUE_ECHOED=0、ENUM_MSG_ASCII=0、ENUM_MSG_CJK=1，且含 --- PASS: TestInstrumentMediaBatchType2764",
+      "actual": "PASS：5 个夹具（bogus / {} / \"\" / 纯空白 / BOGUS）全部 400+40003；非法值 → 批次类型取值不正确，空/空白 → 批次类型不能为空；ENUM_RAW_VALUE_ECHOED=0（message 不含提交值）、ENUM_MSG_ASCII=0、ENUM_MSG_CJK=1；ENUM_CASES=5",
+      "expected": "PASS",
+      "negative": "修前形态（英文常量 + 回显原值）→ ENUM_INVALID_MSG 不符、ENUM_RAW_VALUE_ECHOED=1、ENUM_MSG_ASCII=1、ENUM_MSG_CJK=0 → 该行 FAIL；三类夹具共用一条文案 → ENUM_EMPTY_MSG 或 ENUM_BLANK_MSG 不成立 → FAIL",
+      "negative_result": "已实证（红样本）：把 handler 回退到 origin/develop 版本后 go test -run '^TestInstrumentMediaBatchType2764$' → FAIL，5 个子用例 actual 分别为 invalid batch_type: bogus / invalid batch_type:  / invalid batch_type:    / invalid batch_type: BOGUS；恢复修复版后同一用例 PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2764.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2764/R2-boundary.txt"
+      ],
+      "assert": "exit 0；首行 provenance；产物含 GO_TEST_EXIT=0、VALID_ENUM_STATUS=400、VALID_ENUM_CODE=40004、VALID_ENUM_NOT_REJECTED=1、TYPE_ERROR_CODE=40002、TYPE_ERROR_MSG=参数不合法：批次类型类型不正确、ENUM_CODE_UNCHANGED=1，且含 --- PASS: TestInstrumentMediaBatchTypeBoundary2764",
+      "actual": "PASS：{\"batch_type\":\"shipping\"}（无 files）→ 400+40004（合法枚举未被误拒，前进到 files 分支）；{\"batch_type\":123} → 400+40002+参数不合法：批次类型类型不正确（绑定分支文案未回归）；bogus → 仍 40003（未借文案收敛改码）",
+      "expected": "PASS",
+      "negative": "把枚举校验前置到绑定之前（123 变 40003）、合法值 shipping 被误拒（VALID_ENUM_CODE=40003）、或借文案收敛把码改成 40002（ENUM_CODE_UNCHANGED=0）→ 该行 FAIL",
+      "negative_result": "未触发：VALID_ENUM_CODE=40004、TYPE_ERROR_CODE=40002、ENUM_CODE_UNCHANGED=1，说明分支顺序与业务码均维持修前基线",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2764.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2764/R3-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；产物含 GO_TEST_EXIT=0、REGRESSION_PASSED=2、REGRESSION_FAILED=0，并含 --- PASS: TestInstrumentMedia_ExplicitScope_2276 与 --- PASS: TestBindErrorMessages2604 两行",
+      "actual": "PASS：既有两个套件在 Postgres 测试库上通过（REGRESSION_PASSED=2、REGRESSION_FAILED=0）；#2604 的 参数不合法：文件列表类型不正确 断言逐字不变，媒体读/删显式租户隔离未受影响",
+      "expected": "PASS",
+      "negative": "绑定分支文案被改写成业务文案（40002 文案漂移）或媒体读/删路径被波及（REGRESSION_FAILED>0，或顶层 PASS 行不为 2）→ 该行 FAIL",
+      "negative_result": "未触发：两个套件顶层 --- PASS 各一条、--- FAIL 0 条；本单未修改 bind_error_2604_test.go / instruments_media_2276_test.go（零翻转）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2764.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2764/R4-build-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；产物含 BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0、API_DOC_ERROR_CODE=1、API_DOC_EMPTY_MSG=1、API_DOC_INVALID_MSG=1",
+      "actual": "PASS：go build ./... exit 0；gofmt -l 对 handlers/instrument_media.go 与 handlers/instrument_media_2764_test.go 无输出（GOFMT_DIFF=0）；go test ./handlers -run '^$' 编译冒烟 ok（COMPILE_SMOKE_EXIT=0）；api.md §5.10.2 段落含 40003 与两条中文文案",
+      "expected": "PASS",
+      "negative": "编译失败（BUILD_EXIT≠0）、gofmt 有差异（GOFMT_DIFF>0）、编译冒烟失败（COMPILE_SMOKE_EXIT≠0）、api.md §5.10.2 未写 40003 或两条文案（API_DOC_* 为 0）→ 该行 FAIL",
+      "negative_result": "未触发：四项 token 均为期望值；§5.10.2 的 awk 截取（5.10.2 → 5.10.3）只在新补的错误码行命中，枚举列表未夹带改动",
+      "pass": true
+    }
+  ]
+}

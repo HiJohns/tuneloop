@@ -13,6 +13,7 @@ import regions from '../data/regions.json'
 import IdPhotoUploader from '../components/IdPhotoUploader'
 import VerifyWarningBar from '../components/VerifyWarningBar'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
+import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
 
 const CHECKOUT_DAYS_OPTIONS = { min: 1, max: 730, fallback: 1 }
 
@@ -351,9 +352,10 @@ function SingleCheckout({ id, navigate, resumePending }) {
       dialog.alert(t("请选择收货地址"))
       return
     }
-    if (useNewAddress && !newAddress.recipient_name) {
-      dialog.alert(t("请填写收货人"))
-      return
+    // #2774: 必填集合与后端 #2765 同口径（district 可选），避免必然失败的保存/下单
+    if (useNewAddress) {
+      const invalidAddress = addressValidationMessage(newAddress)
+      if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
 
     setSubmitting(true)
@@ -362,9 +364,10 @@ function SingleCheckout({ id, navigate, resumePending }) {
 
       if (useNewAddress) {
         if (saveAddress) {
-          try {
-            await addressesApi.create(newAddress)
-          } catch (e) { console.error('save address failed', e) }
+          // #2774: 保存失败不再静默；40002（地址不合法）中止本次下单，其它错误提示后继续
+          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+          if (savedAddress.message) dialog.alert(savedAddress.message)
+          if (savedAddress.blocked) { setSubmitting(false); return }
         }
         deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
       } else {
@@ -987,9 +990,10 @@ function BatchCheckout({ navigate }) {
       dialog.alert(t("请选择收货地址"))
       return
     }
-    if (useNewAddress && !newAddress.recipient_name) {
-      dialog.alert(t("请填写收货人"))
-      return
+    // #2774: 必填集合与后端 #2765 同口径（district 可选），避免必然失败的保存/下单
+    if (useNewAddress) {
+      const invalidAddress = addressValidationMessage(newAddress)
+      if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
     setSubmitting(true)
     try {
@@ -997,9 +1001,10 @@ function BatchCheckout({ navigate }) {
 
       if (useNewAddress) {
         if (saveAddress) {
-          try {
-            await addressesApi.create(newAddress)
-          } catch (e) { console.error('save address failed', e) }
+          // #2774: 保存失败不再静默；40002（地址不合法）中止本次下单，其它错误提示后继续
+          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+          if (savedAddress.message) dialog.alert(savedAddress.message)
+          if (savedAddress.blocked) { setSubmitting(false); return }
         }
         deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
       } else {

@@ -212,19 +212,18 @@ func (h *SiteHandler) GetSiteDetail(c *gin.Context) {
 // local site insert fails, so an aborted create cannot leave an orphan organization
 // behind (#2649 R12; same contract as #2552 D5 — best-effort, no retry).
 //
+// #2743：删除 IAM 组织不再在这里自己拼路径/升级凭据，统一复用
+// deleteIAMOrganization（Decision Lock D2）。补偿失败只记 CRITICAL，不改变对外
+// 409 语义（#2649 契约不变）。
+//
 // The compensation never touches pre-existing organizations: when IAM omits org_id the
 // handler falls back to the merchant anchor org, which this request did not create.
-// A failed compensation is logged at CRITICAL and must not change the HTTP response.
-func compensateSiteOrg2649(iamClient *services.IAMClient, userToken, createdOrgID, anchorOrgID string) {
+func compensateSiteOrg2649(c *gin.Context, iamClient *services.IAMClient, createdOrgID, anchorOrgID string) {
 	orgID := strings.TrimSpace(createdOrgID)
-	if orgID == "" || orgID == anchorOrgID {
+	if orgID == "" || orgID == strings.TrimSpace(anchorOrgID) {
 		return
 	}
-	if userToken == "" {
-		log.Printf("[CreateSite] CRITICAL: orphan org compensation skipped (no user token) org=%s", orgID)
-		return
-	}
-	if err := iamClient.DeleteOrganizationWithToken(userToken, orgID); err != nil {
+	if err := deleteIAMOrganization(c, iamClient, orgID, true); err != nil {
 		log.Printf("[CreateSite] CRITICAL: orphan org compensation failed org=%s: %v", orgID, err)
 		return
 	}
@@ -544,7 +543,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	if err := db.Create(&site).Error; err != nil {
 		// #2649 R12：本地落库失败时 IAM 组织已成孤儿，必须 best-effort 补偿删除
 		// （口径同 #2552 D5）。补偿失败只记 CRITICAL，不改变对外语义。
-		compensateSiteOrg2649(iamClient, userToken, orgResp.OrgID, anchorOrgID)
+		compensateSiteOrg2649(c, iamClient, orgResp.OrgID, anchorOrgID)
 		// #2455：IAM 判重名与本地写入之间仍可能被并发插入同名（两个请求几乎同时通过
 		// IAM 组织名唯一性检查，或导入脚本绕行），由 uq_sites_tenant_name 兜底；
 		// 唯一冲突必须映射为 409/40900（可读业务冲突），不得冒 500。
@@ -808,6 +807,19 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 }
 
 // DELETE /api/merchant/sites/:id - Soft delete
+//
+// #2743：删除是「IAM 权威先行」的两段式（Decision Lock D5），与 #2457 改名同口径：
+//
+//		锚点守卫 → 依赖守卫 → IAM 停用组织 → 本地 status=closed
+//
+//	  - IAM `organizations` 是网点组织的权威源；DELETE 在上游是软停用
+//	    （`is_active=false`），所以「已删除」的判据是组织不可用，而不是 GET 404（D1）；
+//	  - IAM 失败**不写本地**：旧实现先写 `status=closed` 再调 IAM，失败后本地已
+//	    不可回退，且只打日志继续返回 200（静默吞错红线）；
+//	  - IAM 返回业务 404（组织已不存在）视为幂等成功，继续写本地；
+//	  - 端点缺失（上游版本未部署该路由）→ 500/50015，不可重试；
+//	  - `org_id == tenant_id` 的锚点网点禁止删除（D4）：修好路径后若无守卫，
+//	    删锚点网点会直接停用商户/命名空间根组织。
 func (h *SiteHandler) DeleteSite(c *gin.Context) {
 	siteID := c.Param("id")
 	if siteID == "" {
@@ -820,6 +832,23 @@ func (h *SiteHandler) DeleteSite(c *gin.Context) {
 
 	db := database.GetDB().WithContext(c.Request.Context())
 	tenantID := middleware.GetTenantID(c.Request.Context())
+
+	// 先按 id + tenant_id 载入网点：不存在 → 404/40400（与改造前一致）。
+	var site models.Site
+	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{
+				"code":    40400,
+				"message": "site not found",
+			})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50000,
+			"message": "failed to load site: " + err.Error(),
+		})
+		return
+	}
 
 	// Check if site has children
 	var childCount int64
@@ -871,13 +900,53 @@ func (h *SiteHandler) DeleteSite(c *gin.Context) {
 		return
 	}
 
-	// Soft delete by setting status to closed
+	// D4：锚点网点（org_id == tenant_id）是商户/命名空间根组织，删除会停用整个
+	// 商户的组织根基。与 UpdateSite 改名守卫同口径，且在 IAM 调用之前拒绝。
+	if strings.TrimSpace(site.OrgID) == strings.TrimSpace(site.TenantID) && strings.TrimSpace(site.OrgID) != "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40002,
+			"message": "该网点是商户/命名空间锚点网点，禁止删除",
+		})
+		return
+	}
+
+	// IAM 先行：组织停用成功（或已不存在）之后才允许写本地。
+	if strings.TrimSpace(site.OrgID) == "" {
+		// 历史数据可能没有绑定 IAM 组织：保持兼容，不阻塞删除，但要留痕。
+		log.Printf("[DeleteSite] WARN: site has no IAM organization, skipping IAM delete site=%s", site.ID)
+	} else {
+		iamClient := services.NewIAMClient()
+		// D2/D4：本地已通过 organization_delete 位图时，允许在 IAM 以 403 拒绝
+		// 用户令牌后升级到服务凭据（商户管理员在 IAM 是 ADMIN < OWNER）。
+		allowServiceFallback := middleware.GetSysPerm(c.Request.Context())&(1<<middleware.SysPermOrganizationDelete) != 0
+		if iamErr := deleteIAMOrganization(c, iamClient, site.OrgID, allowServiceFallback); iamErr != nil {
+			log.Printf("[DeleteSite] IAM organization delete failed site=%s org=%s: %v", site.ID, site.OrgID, iamErr)
+			if errors.Is(iamErr, services.ErrIAMOrgNotFound) {
+				// 幂等：组织已不存在（先前删除/上游清理），继续本地收口。
+				log.Printf("[DeleteSite] IAM organization already gone site=%s org=%s", site.ID, site.OrgID)
+			} else if status, code, message, ok := iamEndpointMissingFailure(iamErr); ok {
+				c.JSON(status, gin.H{"code": code, "message": message})
+				return
+			} else {
+				respondIAMFailure(c, iamErr, iamFailureTexts{
+					Transient:          "网点未删除：身份服务暂不可用，请稍后重试",
+					UserActionAsConfig: true,
+				})
+				return
+			}
+		} else {
+			log.Printf("[DeleteSite] IAM organization deactivated site=%s org=%s", site.ID, site.OrgID)
+		}
+	}
+
+	// IAM 成功后写本地；失败则如实报错（重试幂等：IAM 侧已是停用状态）。
 	result := db.Model(&models.Site{}).Where("id = ? AND tenant_id = ?", siteID, tenantID).Update("status", "closed")
 
 	if result.Error != nil {
+		log.Printf("[DeleteSite] local status update failed site=%s org=%s: %v", site.ID, site.OrgID, result.Error)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to delete site: " + result.Error.Error(),
+			"message": "IAM 已停用该网点组织，本地同步失败，请重试",
 		})
 		return
 	}
@@ -888,15 +957,6 @@ func (h *SiteHandler) DeleteSite(c *gin.Context) {
 			"message": "site not found",
 		})
 		return
-	}
-
-	var site models.Site
-	if err := db.Where("id = ?", siteID).First(&site).Error; err == nil && site.OrgID != "" {
-		iamClient := services.NewIAMClient()
-		siteToken := services.ExtractUserToken(c)
-		if delErr := iamClient.DeleteOrganizationWithToken(siteToken, site.OrgID); delErr != nil {
-			log.Printf("[DeleteSite] IAM DeleteOrganization failed for org %s: %v", site.OrgID, delErr)
-		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{

@@ -1,0 +1,62 @@
+# build=1.0.963a8f5 # commit=963a8f5f3c731edef319c8c45fc3d7ee8a09e604 # dirty=false
+GENERATED_AT_HEAD=8152b30f10deeac5d2e5cd6bc2c186ea88eb92f9
+FIX_REF=963a8f5f3c731edef319c8c45fc3d7ee8a09e604
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796207174514 wait_ms=23963
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=23963
+[WARNING] No .env file found in common paths
+2026/12/02 10:26:25 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815 sslmode=disable
+2026/12/02 10:26:25 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815
+2026/12/02 10:26:25 [DB] Connected to database 'tuneloop_test_2815'
+=== RUN   TestUpdateSiteMemberRole2815_PendingSiteAdmin
+2026/12/02 10:26:25 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815 sslmode=disable
+2026/12/02 10:26:25 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815
+2026/12/02 10:26:25 [DB] Connected to database 'tuneloop_test_2815'
+
+2026/12/02 10:26:26 [32m/tmp/opencode/tuneloop/wt-2815/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[810.820ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:26:26 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:44859, clientID=test-ns, namespace=test-ns
+2026/12/02 10:26:26 [IAMClient] Bind user 040df2dc-59be-4c65-bbfc-14563ff4bba5 to org cd8f3346-d74b-4bd4-a319-1bd45ee86530 queued (pending activation)
+2026/12/02 10:26:26 [UpdateMemberRole] WARN role assignment deferred: pending activation user=040df2dc-59be-4c65-bbfc-14563ff4bba5 org=cd8f3346-d74b-4bd4-a319-1bd45ee86530 code=site_admin
+    member_role_change_pending_2815_test.go:264: SITE_ADMIN_HTTP=200
+    member_role_change_pending_2815_test.go:265: SITE_ADMIN_DEFERRED=1
+    member_role_change_pending_2815_test.go:266: SITE_ADMIN_ASSIGN=0
+    member_role_change_pending_2815_test.go:267: SITE_ADMIN_ROLE_ERRORS=0
+--- PASS: TestUpdateSiteMemberRole2815_PendingSiteAdmin (1.10s)
+=== RUN   TestUpdateSiteMemberRole2815_PendingSiteMemberMultiRole
+
+2026/12/02 10:26:27 [32m/tmp/opencode/tuneloop/wt-2815/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[760.069ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "site_members", "sites", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:26:28 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:32967, clientID=test-ns, namespace=test-ns
+2026/12/02 10:26:28 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:26:28 [UpdateMemberRole] WARN role assignment deferred: pending activation user=474bdd2c-35cc-4f56-ae22-acae8a6cef71 org=5c330c94-c8c0-48ba-a710-5ad483b75e63 code=site_member
+2026/12/02 10:26:28 [UpdateMemberRole] WARN role assignment deferred: pending activation user=474bdd2c-35cc-4f56-ae22-acae8a6cef71 org=5c330c94-c8c0-48ba-a710-5ad483b75e63 code=repair_technician
+    member_role_change_pending_2815_test.go:312: SITE_MEMBER_HTTP=200
+    member_role_change_pending_2815_test.go:313: SITE_MEMBER_DEFERRED=2
+    member_role_change_pending_2815_test.go:314: SITE_MEMBER_UPDATE_ROLE=0
+    member_role_change_pending_2815_test.go:315: SITE_MEMBER_ASSIGN=0
+--- PASS: TestUpdateSiteMemberRole2815_PendingSiteMemberMultiRole (1.19s)
+=== RUN   TestUpdateSiteMemberRole2815_UnknownKeepsLegacyPath
+
+2026/12/02 10:26:28 [32m/tmp/opencode/tuneloop/wt-2815/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[688.490ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "site_members", "sites", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:26:29 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:44591, clientID=test-ns, namespace=test-ns
+2026/12/02 10:26:29 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:26:29 [pendingActivationGuard] WARN pending check unavailable iam_sub=25248759-f5b5-4619-8f1e-a61af3abacf6: IsUserPending: GetUser returned status 500: {"error":"iam unavailable"}
+2026/12/02 10:26:29 [UpdateMemberRole] UpdateRole failed for 25248759-f5b5-4619-8f1e-a61af3abacf6: user or organization not found: user=25248759-f5b5-4619-8f1e-a61af3abacf6 org=9f041bb7-edb1-4c1e-9642-d685649f2b89
+    member_role_change_pending_2815_test.go:337: SITE_UNKNOWN_HTTP=502
+    member_role_change_pending_2815_test.go:338: SITE_UNKNOWN_DEFERRED=0
+--- PASS: TestUpdateSiteMemberRole2815_UnknownKeepsLegacyPath (0.96s)
+PASS
+ok  	tuneloop-backend/handlers	4.128s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796207189397 hold_ms=14883
+SITE_ADMIN_HTTP=200
+SITE_ADMIN_DEFERRED=1
+SITE_ADMIN_ASSIGN=0
+SITE_ADMIN_ROLE_ERRORS=0
+SITE_MEMBER_HTTP=200
+SITE_MEMBER_DEFERRED=2
+SITE_MEMBER_UPDATE_ROLE=0
+SITE_MEMBER_ASSIGN=0
+SITE_UNKNOWN_HTTP=502
+SITE_UNKNOWN_DEFERRED=0
+GO_TEST_EXIT=0

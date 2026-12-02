@@ -467,11 +467,16 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 
 	// #2375 D1：角色分配失败只警告、不回滚创建（data.role_errors）。
 	roleErrors := make([]gin.H, 0)
+	// #2800 D2：pending 账号的角色分配顺延（与三个成员端点同构），不塞进 roleErrors。
+	deferredRoles := make([]gin.H, 0)
 	if orgID != "" && user.IAMSub != "" {
 		userToken := services.ExtractUserToken(c)
 		operatorID := middleware.GetUserID(c.Request.Context())
 		iamRole := toIAMRole(resolvedRole)
-		if err := iamClient.BindUserToOrganizationWithToken(userToken, user.IAMSub, orgID, iamRole, operatorID); err != nil {
+		// #2800 B1：bind 被排队（pending 账号）时 IAM 尚未建关系，此时分配功能角色模板
+		// 必然 404；改用 *Detailed 拿到 `queued` 信号，改为顺延并记 WARN（与 #2788 D2 同口径）。
+		queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, user.IAMSub, orgID, iamRole, operatorID)
+		if err != nil {
 			// #2369：回滚 purge 用 service 身份，IAM 仅允许 namespace admin 清理他人 →
 			// 失败时留下 pending 孤儿。响应必须显式标记，便于管理员在孤儿面板收尾。
 			orphan := false
@@ -492,25 +497,36 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 			return
 		}
 
-		nsID := middleware.GetNamespaceID(c.Request.Context())
-		if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
-			found := false
-			for _, t := range templates {
-				if t.Code == resolvedRole {
-					found = true
-					if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, user.IAMSub, orgID, t.Code); err != nil {
-						log.Printf("[CreateUser] AssignRoleTemplateToUserWithToken failed for user %s code %s: %v", user.IAMSub, resolvedRole, err)
-						roleErrors = append(roleErrors, gin.H{"code": t.Code, "error": err.Error()})
-					}
-					break
-				}
-			}
-			if !found {
-				roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "role template not found in namespace"})
-			}
+		if queued {
+			// IAM 只把 bind 入队（pending 账号），关系未建立 → 角色模板分配顺延，
+			// 记 WARN 与 deferred_roles；账号激活后由 IAM 关系恢复补齐。
+			log.Printf("[CreateUser] WARN role assignment deferred: pending activation user=%s org=%s code=%s", user.IAMSub, orgID, resolvedRole)
+			deferredRoles = append(deferredRoles, gin.H{
+				"user_id":       user.ID,
+				"template_code": resolvedRole,
+				"reason":        "pending_activation",
+			})
 		} else {
-			log.Printf("[CreateUser] ListRoleTemplates failed: %v", err)
-			roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "failed to list role templates: " + err.Error()})
+			nsID := middleware.GetNamespaceID(c.Request.Context())
+			if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
+				found := false
+				for _, t := range templates {
+					if t.Code == resolvedRole {
+						found = true
+						if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, user.IAMSub, orgID, t.Code); err != nil {
+							log.Printf("[CreateUser] AssignRoleTemplateToUserWithToken failed for user %s code %s: %v", user.IAMSub, resolvedRole, err)
+							roleErrors = append(roleErrors, gin.H{"code": t.Code, "error": err.Error()})
+						}
+						break
+					}
+				}
+				if !found {
+					roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "role template not found in namespace"})
+				}
+			} else {
+				log.Printf("[CreateUser] ListRoleTemplates failed: %v", err)
+				roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "failed to list role templates: " + err.Error()})
+			}
 		}
 	}
 
@@ -605,6 +621,10 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	}
 	if len(roleErrors) > 0 {
 		respData["role_errors"] = roleErrors
+	}
+	// #2800 B2：pending 账号角色分配顺延（形状与三个成员端点逐字段一致）。
+	if len(deferredRoles) > 0 {
+		respData["deferred_roles"] = deferredRoles
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -1646,12 +1666,24 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 				"cus_perm_ext":      middleware.GetCusPermExt(ctx),
 				"site_id":           nil,
 			}
+			var shadowSiteTenant, shadowSiteOrg string
 			if orgID := middleware.GetOrgID(ctx); orgID != "" {
 				var site models.Site
 				if err := db.Where("org_id = ? AND status = ?", orgID, "active").First(&site).Error; err == nil {
 					result["site_id"] = site.ID
 					result["site_name"] = site.Name
+					shadowSiteTenant = site.TenantID
+					shadowSiteOrg = site.OrgID
 				}
+			}
+			// #2734：本地无 users 行的影子账号同样按锚集合解析商户名，避免同类症状复现。
+			if middleware.GetBusinessRole(ctx) != middleware.BusinessRoleCustomer {
+				result["tenant_name"] = resolveMerchantNameByScope(db,
+					middleware.GetTenantID(ctx),
+					shadowSiteTenant,
+					shadowSiteOrg,
+					middleware.GetOrgID(ctx),
+				)
 			}
 			c.JSON(http.StatusOK, gin.H{
 				"code":    20000,
@@ -1741,11 +1773,13 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 	// #2449: resolve the current site by JWT org context (IAM login context).
 	// Customer context (oid empty) => no site; do not fall back to the first row.
 	var memberSite struct {
-		SiteID   string
-		SiteName string
+		SiteID       string
+		SiteName     string
+		SiteTenantID string
+		SiteOrgID    string
 	}
 	loadSite := func(query *gorm.DB) bool {
-		return query.Select("site_members.site_id, sites.name as site_name").
+		return query.Select("site_members.site_id, sites.name as site_name, sites.tenant_id as site_tenant_id, sites.org_id as site_org_id").
 			Joins("JOIN sites ON sites.id = site_members.site_id").
 			Where("site_members.user_id = ? AND sites.status = ?", user.ID, "active").
 			Order("sites.created_at ASC").
@@ -1773,14 +1807,20 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 
 	// Merchant (tenant) name for staff org context (P-02): shown as a small
 	// tag next to the nickname in the profile page.
-	// #2117: 员工上下文以 JWT tid 为准——零租户自注册户（user.TenantID=00000000）
-	// 切换到员工上下文后按本地 tenant_id 永远查不到商户名，身份徽标缺失。
-	tenantForMerchant := user.TenantID
-	if jwtTid := middleware.GetTenantID(ctx); jwtTid != "" && jwtTid != user.TenantID {
-		tenantForMerchant = jwtTid
+	// #2734: 解析键曾是 merchants.tenant_id（平台级 IAM 租户，多商户共享），组织级登录
+	// （JWT tid = 网点组织）恒查不到 → 徽标永远缺商户名段；共享租户还会取到他人商户名。
+	// 现在按锚集合解析（JWT tid/oid + users.tenant_id + 站点 sites.tenant_id/org_id），
+	// 解析器见 merchant_name_resolve.go（0 行/歧义 → ""）。
+	merchantScopes := []string{
+		middleware.GetTenantID(ctx),
+		user.TenantID,
+		memberSite.SiteTenantID,
+		memberSite.SiteOrgID,
+		middleware.GetOrgID(ctx),
 	}
-	var merchantName string
-	if err := db.Table("merchants").Select("name").Where("tenant_id = ?", tenantForMerchant).Scan(&merchantName).Error; err == nil && merchantName != "" {
+	merchantName := resolveMerchantNameByScope(db, merchantScopes...)
+	// D2：员工上下文恒定输出该键（解析不到 = ""），顾客上下文不输出（保持既有契约）。
+	if middleware.GetBusinessRole(ctx) != middleware.BusinessRoleCustomer {
 		result["tenant_name"] = merchantName
 	}
 
@@ -2110,8 +2150,8 @@ func (h *UserStaffHandler) CheckUserExists(c *gin.Context) {
 
 	conflictList := make([]gin.H, 0, len(users)+1)
 	for _, u := range users {
-		var merchantName string
-		db.Table("merchants").Select("name").Where("tenant_id = ?", u.TenantID).Limit(1).Scan(&merchantName)
+		// #2734：商户名按组织锚解析（同一租户多商户时歧义 → ""），避免取到任意/他人商户名。
+		merchantName := resolveMerchantNameByScope(db, u.TenantID, u.OrgID)
 		conflictList = append(conflictList, gin.H{
 			"id": u.ID, "name": u.Name,
 			"username_masked": services.MaskUsername(u.Username),
@@ -2590,7 +2630,7 @@ func (h *UserStaffHandler) WxMergeCurrentUser(c *gin.Context) {
 	// #2445: IAM moved org relations; mirror the local staff cache too. The
 	// user.account_merged callback is the retry safety net.
 	data := gin.H{"merged": true, "to_user_id": req.ToUserID}
-	if syncErr := migrateMergedAccountLocal(database.GetDB().WithContext(database.IdentityCtx(ctx)), userID, req.ToUserID); syncErr != nil {
+	if syncErr := syncMergedAccountLocal(database.GetDB().WithContext(database.IdentityCtx(ctx)), userID, req.ToUserID); syncErr != nil {
 		log.Printf("[WxMergeCurrentUser] local account sync failed (from=%s to=%s): %v", userID, req.ToUserID, syncErr)
 		data["local_sync"] = false
 		data["warning"] = "员工身份本地数据同步失败，系统将自动重试"

@@ -419,18 +419,19 @@ export default function Cart() {
                       const itemSubtotal = pricing.rent + pricing.deposit
                       return (
                         <View key={itemId} className="py-4 flex items-start">
-                          {/* Checkbox column: 36×36 热区（>=32px）内居中 20×20 视觉框 */}
+                          {/* #2834: 40×80 热区（与 80 高主图垂直居中）内居中 20×20 视觉框。
+                              borderStyle 必须显式 solid —— 只给 width/color 时 weapp 边框不渲染（#2616 真机仍不可辨识的根因）。 */}
                           <View
                             data-testid="cart-select-hit"
                             className="flex-shrink-0 flex items-center justify-center"
                             onClick={() => !rentedOut && toggleSelect(itemId)}
-                            style={{ width: 36, height: 36, marginTop: 16 }}
+                            style={{ width: 40, height: 80, marginTop: 0 }}
                           >
                             <View
                               data-testid="cart-select-box"
                               style={{
-                                width: 20, height: 20, borderRadius: 4, borderWidth: 2,
-                                borderColor: rentedOut ? '#E4E4E7' : (selected.has(itemId) ? '#B98E5F' : '#71717A'),
+                                width: 20, height: 20, borderRadius: 4, borderWidth: 2, borderStyle: 'solid',
+                                borderColor: rentedOut ? '#E4E4E7' : (selected.has(itemId) ? '#B98E5F' : '#8C857B'),
                                 backgroundColor: rentedOut ? '#F4F4F5' : (selected.has(itemId) ? '#B98E5F' : '#FFFFFF'),
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 opacity: rentedOut ? 0.6 : 1,
@@ -457,9 +458,11 @@ export default function Cart() {
                                   style={{
                                     position: 'absolute', left: 0, right: 0, bottom: 0,
                                     backgroundColor: 'rgba(0,0,0,0.55)', paddingVertical: 2,
+                                    // #2735：居中必须写在块级覆盖容器上（Text 是内联元素，text-align 对自身无效）。
+                                    textAlign: 'center',
                                   }}
                                 >
-                                  <Text style={{ color: '#fff', fontSize: 9, textAlign: 'center', fontWeight: 'bold' }}>已被租出</Text>
+                                  <Text style={{ color: '#fff', fontSize: 9, fontWeight: 'bold' }}>已被租出</Text>
                                 </View>
                               )}
                             </View>

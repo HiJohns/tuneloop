@@ -12,21 +12,46 @@ import (
 	"github.com/google/uuid"
 )
 
+// scopeTypeFromPath derives the config scope from a request path.
+//
+// Routes are registered under the /api group (main.go), so a production path
+// looks like /api/admin/points-policies; the bare form (/admin/...) is still
+// accepted because tests and older direct invocations use it. Segments are
+// matched exactly, so /api/adminx/... or /apix/admin/... never resolve (#2763).
 func scopeTypeFromPath(path string) string {
-	if strings.HasPrefix(path, "/admin/") {
+	segments := strings.Split(strings.Trim(path, "/"), "/")
+	// Strip a single leading `api` segment only; a substring/prefix trim would
+	// also eat `/apix/...` and misclassify it.
+	if len(segments) > 0 && segments[0] == "api" {
+		segments = segments[1:]
+	}
+	if len(segments) == 0 {
+		return ""
+	}
+	switch segments[0] {
+	case "admin":
 		return "system"
-	}
-	if strings.HasPrefix(path, "/merchant/") {
+	case "merchant":
 		return "merchant"
-	}
-	if strings.HasPrefix(path, "/site/") {
+	case "site":
 		return "site"
 	}
 	return ""
 }
 
+// requestScopePath is the single source of the path fed to scopeTypeFromPath.
+// It prefers the matched route template (stable: no query string, no
+// client-controlled encoding) and falls back to the raw URL path so handlers
+// invoked directly in tests keep working (#2763 D2).
+func requestScopePath(c *gin.Context) string {
+	if fp := c.FullPath(); fp != "" {
+		return fp
+	}
+	return c.Request.URL.Path
+}
+
 func ListPointsPolicies(c *gin.Context) {
-	scopeType := scopeTypeFromPath(c.Request.URL.Path)
+	scopeType := scopeTypeFromPath(requestScopePath(c))
 	if scopeType == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请求地址不正确"})
 		return
@@ -56,7 +81,7 @@ func ListPointsPolicies(c *gin.Context) {
 }
 
 func CreatePointsPolicy(c *gin.Context) {
-	scopeType := scopeTypeFromPath(c.Request.URL.Path)
+	scopeType := scopeTypeFromPath(requestScopePath(c))
 	if scopeType == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请求地址不正确"})
 		return
@@ -118,7 +143,7 @@ func UpdatePointsPolicy(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 	// #2251：商户/网点范围更新必须命中本商户锚（防按 id 跨商户改写）
-	if scopeType := scopeTypeFromPath(c.Request.URL.Path); scopeType == "merchant" {
+	if scopeType := scopeTypeFromPath(requestScopePath(c)); scopeType == "merchant" {
 		anchor, ok := resolveMerchantConfigAnchor(ctx)
 		if !ok {
 			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "merchant scope not found"})

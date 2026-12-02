@@ -1,0 +1,15 @@
+# build=1.0.10d5bf5 # commit=10d5bf541e7c49af749a156798ed96946b3da8db # dirty=false
+SCANNED_FILES=142
+HELPER_DEFS:
+backend/handlers/iam_org_delete.go:39:func deleteIAMOrganization(c *gin.Context, iamClient *services.IAMClient, orgID string, allowServiceFallback bool) error {
+HELPER_USES:
+backend/handlers/iam_org_delete.go:39:func deleteIAMOrganization(c *gin.Context, iamClient *services.IAMClient, orgID string, allowServiceFallback bool) error {
+backend/handlers/site.go:226:	if err := deleteIAMOrganization(c, iamClient, orgID, true); err != nil {
+backend/handlers/site.go:922:		if iamErr := deleteIAMOrganization(c, iamClient, site.OrgID, allowServiceFallback); iamErr != nil {
+DIRECT_USER_TOKEN_DELETES:
+backend/handlers/iam_org_delete.go:53:	err := iamClient.DeleteOrganizationWithToken(userToken, orgID)
+NAMESPACED_DELETE_PATH=0
+ORG_DELETE_HELPER_DEFS=1
+SITE_DELETE_HELPER_USES=2
+USER_TOKEN_DIRECT_DELETES=0
+R3_OK=1

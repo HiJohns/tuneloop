@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2776,
+  "build": "1.0.e931f716a",
+  "commit": "e931f716a1a506bb53b1f82c6a2262372e3e7b3c",
+  "dirty": false,
+  "plan_sha256": "604cdb2a0ce5c913e0ad15ffc1fa3cac7928b2bc6b6e7879f633944713089cc7",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2776 (branch issue-2776, base origin/develop 0c5d49a00); Postgres test DB 127.0.0.1:15433 (TUNELOOP_TEST_DB=tuneloop_test, template clone via handlers TestMain); gin in-process routes for registry extraction from backend/main.go (482 routes), --check fixture matrix, --coverage over docs/spec/api/api.md; bash+awk+grep+jq; host heavy-lock via heavy-run.sh",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2776.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2776/R1-extract.txt"
+      ],
+      "assert": "exit 0 且含 TOTAL=482、ENDPOINT_LINES=482、FORBIDDEN_PREFIX=0（无 /api/api）、PARAM_STAR_NORMALIZED=1",
+      "actual": "PASS：从 backend/main.go 提取 482 条注册路由（ENDPOINT_LINES=482、TOTAL=482），无 /api/api 双前缀，*storage_key/{id}/<id> 等占位统一为 :id；tokens=EXTRACT_EXIT=0 ENDPOINT_LINES=482 TOTAL_LINE=TOTAL=482 FORBIDDEN_PREFIX=0 PARAM_STAR_NORMALIZED=1",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "计数与 main.go 不一致、出现双前缀/未归一参数 → FAIL",
+      "negative_result": "若提取只按字符串前缀拼接，会产出 /api/api/... 双前缀（FORBIDDEN_PREFIX>0）；若不做占位归一，*storage_key 会以原样出现（PARAM_STAR_NORMALIZED=0）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2776.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2776/R2-check.txt"
+      ],
+      "assert": "exit 0 且含 GOOD_EXIT=0、METHOD_MISMATCH_EXIT=1、UNKNOWN_EXIT=1、QUERY_STRIPPED=1、BRACE_PARAM_NORMALIZED=1、USERS_ME_EXACT=1、TESTS_EXIT=0",
+      "actual": "PASS：夹具矩阵：doc-good exit 0；方法不匹配/未知路径 exit 1；query 剔除；大括号占位归一；/api/users/me 不与 /api/users 混淆（更深路径仍判未知）；单测套件 TESTS_EXIT=0；tokens=OK=5 UNKNOWN=0 TOTAL=5 OK=0 UNKNOWN=1 TOTAL=1 OK=0 UNKNOWN=1 TOTAL=1 OK=1 UNKNOWN=0 TOTAL=1 OK=1 UNKNOWN=0 TOTAL=1 OK=0 UNKNOWN=1 TOTAL=1 GOOD_EXIT=0 METHOD_MISMATCH_EXIT=1 UNKNOWN_EXIT=1 QUERY_STRIPPED=1 BRACE_PARAM_NORMALIZED=1 USERS_ME_EXACT=1 TESTS_PASSED=1 TESTS_EXIT=0",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "方法不匹配放行、前缀混淆、query 未剔除 → FAIL",
+      "negative_result": "若 --check 只比对路径不比对方法，POST /api/users 会被放行（METHOD_MISMATCH_EXIT=0）；若用前缀匹配，/api/users/me/inbox 会被 /api/users 放行（USERS_ME_EXACT=0）；若不去 query，?page=1 会被判未知（QUERY_STRIPPED=0）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2776.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2776/R3-coverage.txt"
+      ],
+      "assert": "exit 0 且含 JSON_PARSE_OK=1、SUM_OK=1、TOTAL=482、COVERED_GT_0=1、STALE_GT_0=1、BASELINE_WRITTEN=1、BASELINE_TOTAL=482",
+      "actual": "PASS：真实 api.md 覆盖：covered+missing=total=482、stale>0；--coverage --json 可由 jq 解析；基线快照写入且 total=482；tokens=COVERAGE_EXIT=0 JSON_PARSE_OK=1 SUM_OK=1 TOTAL=482 COVERED_GT_0=1 STALE_GT_0=1 BASELINE_WRITTEN=1 BASELINE_TOTAL=482",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "JSON 不可解析、covered+missing≠total、stale=0（抽取失效）→ FAIL",
+      "negative_result": "若文档抽取失效，stale=0 且 covered 远小于现值（STALE_GT_0=0）；若计数口径不一致，covered+missing≠total（SUM_OK=0）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2776.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2776/R4-deviation.txt"
+      ],
+      "assert": "exit 0（脚本自身成功）且含 DEVIATION_ROWS=14、DEVIATION_UNKNOWN=14、DEVIATION_EXIT=1",
+      "actual": "PASS：父 Issue #2772 的 14 条臆造路径逐条 UNKNOWN_ENDPOINT，被检查文件 exit 1；tokens=DEVIATION_ROWS=14 OK=0 UNKNOWN=14 TOTAL=14 DEVIATION_UNKNOWN=14 DEVIATION_EXIT=1",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "任一条偏差未被判红、或整体 exit 0 → FAIL",
+      "negative_result": "任一条臆造路径被放行 → DEVIATION_UNKNOWN<14；整体 exit 0 → DEVIATION_EXIT≠1",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2776.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2776/R5-rule.txt"
+      ],
+      "assert": "exit 0 且含 RULE_SECTION=1、RULE_EXTRACT_CMD=1、RULE_FORBID_GUESS=1、DEVIATION_SAMPLES=14、BASH_SYNTAX_OK=1",
+      "actual": "PASS：AGENTS.md 含 Endpoint Table Rule 小节、--extract 来源要求、禁止臆造条款与 14 条偏差示例；校验器 bash -n 通过；tokens=RULE_SECTION=1 RULE_EXTRACT_CMD=1 RULE_FORBID_GUESS=1 DEVIATION_SAMPLES=14 BASH_SYNTAX_OK=1",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "规则缺失/示例不足/脚本语法错 → FAIL",
+      "negative_result": "规则小节缺失（RULE_SECTION=0）、未写 --extract 来源（RULE_EXTRACT_CMD=0）、未写禁止臆造（RULE_FORBID_GUESS=0）、偏差示例不足 14（DEVIATION_SAMPLES<14）→ FAIL",
+      "pass": true
+    }
+  ]
+}

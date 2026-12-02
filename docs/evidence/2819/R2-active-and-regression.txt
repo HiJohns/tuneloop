@@ -1,0 +1,63 @@
+# build=1.0.4849dbe # commit=4849dbe56e808678e9c7ce1c67ef5135faa3a82e # dirty=false
+GENERATED_AT_HEAD=4849dbe56e808678e9c7ce1c67ef5135faa3a82e
+FIX_REF=4849dbe56e808678e9c7ce1c67ef5135faa3a82e
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-068e1db2 at_ms=1796218455325 wait_ms=-517
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-068e1db2 wait_ms=-517
+[DEBUG] Loaded .env from: ../.env
+2026/12/02 13:34:21 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2819 sslmode=disable
+2026/12/02 13:34:22 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2819
+2026/12/02 13:34:22 [DB] Connected to database 'tuneloop_test_2819'
+=== RUN   TestCreateMerchant2819_ActiveAdminAssigns
+2026/12/02 13:34:22 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2819 sslmode=disable
+2026/12/02 13:34:22 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2819
+2026/12/02 13:34:22 [DB] Connected to database 'tuneloop_test_2819'
+
+2026/12/02 13:34:23 [32m/tmp/opencode/tuneloop/wt-2819/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[726.671ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 13:34:23 [TenantScope][observe] auto-scope injected for table=merchants (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 13:34:23 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:42879, clientID=test-ns, namespace=test-ns
+2026/12/02 13:34:23 [IAMClient] ListUsers: baseURL=http://127.0.0.1:42879, namespace=test-ns, clientID=test-ns
+2026/12/02 13:34:23 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 13:34:23 [IAMClient] ListUsers: statusCode=200, responseLen=12
+2026/12/02 13:34:23 [IAMClient] ListUsers: parsed result - users count=0, data count=0
+2026/12/02 13:34:23 [IAMClient] ListUsers: returning 0 users from 'data' field
+2026/12/02 13:34:23 [IAMClient] Created user via CreateOrGetUser: user_id=f46f24c6-a99c-4295-9c0a-594a0c1f5929
+
+2026/12/02 13:34:23 [31;1m/tmp/opencode/tuneloop/wt-2819/backend/handlers/merchant.go:303 [35;1mrecord not found
+[0m[33m[0.977ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = 'f46f24c6-a99c-4295-9c0a-594a0c1f5929' ORDER BY "users"."id" LIMIT 1
+2026/12/02 13:34:23 [CreateMerchant] Warning: admin user f46f24c6-a99c-4295-9c0a-594a0c1f5929 not found in local DB: record not found
+2026/12/02 13:34:23 [IAMClient] Created organization with user token: org_id=62a8884e-ce50-4cf1-b07a-9f5c913cd35c, admin_id=3a39bb06-93ce-46d1-9b40-34ec5a72327e
+2026/12/02 13:34:23 [IAMClient] Bound user f46f24c6-a99c-4295-9c0a-594a0c1f5929 to org 62a8884e-ce50-4cf1-b07a-9f5c913cd35c with role OWNER (user token)
+2026/12/02 13:34:23 [CreateMerchant] Bound admin f46f24c6-a99c-4295-9c0a-594a0c1f5929 to org 62a8884e-ce50-4cf1-b07a-9f5c913cd35c
+2026/12/02 13:34:23 [initSystemRoles] Starting role init for tenant=62a8884e-ce50-4cf1-b07a-9f5c913cd35c ns=ns-2819
+2026/12/02 13:34:23 [initSystemRoles] Created system role site_member for tenant 62a8884e-ce50-4cf1-b07a-9f5c913cd35c
+2026/12/02 13:34:23 [initSystemRoles] Created system role repair_technician for tenant 62a8884e-ce50-4cf1-b07a-9f5c913cd35c
+2026/12/02 13:34:23 [initSystemRoles] Created system role merchant_admin for tenant 62a8884e-ce50-4cf1-b07a-9f5c913cd35c
+2026/12/02 13:34:23 [initSystemRoles] Created system role site_admin for tenant 62a8884e-ce50-4cf1-b07a-9f5c913cd35c
+2026/12/02 13:34:23 [IAMClient] Synced sys_perm for role merchant_admin: bits=[10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29] → 1073740800
+2026/12/02 13:34:23 [IAMClient] Synced cus_perm for role merchant_admin
+2026/12/02 13:34:23 [initSystemRoles] Warning: failed to sync sys_perm for site_admin: SyncRoleTemplateSysPerm: role template not found for code site_admin
+2026/12/02 13:34:23 [initSystemRoles] Warning: failed to sync cus_perm for site_admin: SyncRoleTemplateCusPerm: role template not found for code site_admin
+2026/12/02 13:34:23 [initSystemRoles] Warning: failed to sync cus_perm for site_member: SyncRoleTemplateCusPerm: role template not found for code site_member
+2026/12/02 13:34:23 [initSystemRoles] Warning: failed to sync cus_perm for repair_technician: SyncRoleTemplateCusPerm: role template not found for code repair_technician
+2026/12/02 13:34:23 [IAMClient] Assigned role template merchant_admin to user f46f24c6-a99c-4295-9c0a-594a0c1f5929 (via user token)
+2026/12/02 13:34:23 [CreateMerchant] Assigned merchant_admin role to f46f24c6-a99c-4295-9c0a-594a0c1f5929
+2026/12/02 13:34:23 [CreateMerchant] skip_activation=true initialPassword="4SVdDhDxW8Vo" orgResp.InitialPassword="" finalPassword="4SVdDhDxW8Vo" respHasPassword=true
+    merchant_create_deferred_2819_test.go:313: CASE_ACTIVE_ASSIGN=1
+    merchant_create_deferred_2819_test.go:314: CASE_ACTIVE_DEFERRED=0
+    merchant_create_deferred_2819_test.go:315: CASE_ACTIVE_ROLE_ERRORS=0
+    merchant_create_deferred_2819_test.go:316: CASE_ACTIVE_LOCAL_STATUS=active
+--- PASS: TestCreateMerchant2819_ActiveAdminAssigns (1.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.979s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796218464407 hold_ms=9082
+CASE_ACTIVE_ASSIGN=1
+CASE_ACTIVE_DEFERRED=0
+CASE_ACTIVE_ROLE_ERRORS=0
+CASE_ACTIVE_LOCAL_STATUS=active
+GO_TEST_EXIT=0
+--- legacy CreateMerchant regression (exit=0)
+--- PASS: TestIAMMock_MerchantCreate_CallsIAM (0.83s)
+--- PASS: TestCreateMerchant_WithoutAdmin (0.69s)
+REGRESSION_EXIT=0
+REGRESSION_CASES=2

@@ -241,6 +241,15 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 >
 > PC 前端收到 `50202` 时展示后端 message 并重新发起 OAuth；受保护接口返回 `40104` 时清 token 并以
 > `logout_reason=org_context_missing` 登出，登出页文案「登录上下文缺失，请重新登录并选择组织」。
+>
+> **登录失败页文案口径（#2732）**：回调失败页（`/callback`）的用户可见文案由
+> `frontend-pc/src/services/authCallbackFailure.js` 的 `CALLBACK_FAILURE_COPY`（`title` / `retryLabel` /
+> `guidance` / `fallbackMessage`）**单一提供**——标题「登录失败」、按钮「重新登录」、常驻说明
+> 「请稍后重试；若仍失败，请联系平台管理员」，页面不得内联任何标题/按钮/说明文案。
+> 失败页**禁止**出现英文 chrome（英文标题、英文按钮）与「查看控制台」式开发者提示：技术细节只走
+> `console`（`[CALLBACK DEBUG]`），不得展示给终端用户。
+> `?error=<code>` 回跳必须经 `describeOAuthErrorParam` 映射为固定中文说明，ASCII 错误码不得出现在页面上，
+> 未知码统一落 `OAUTH_ERROR_FALLBACK`；缺少 `code` 时展示 `MISSING_CODE_MESSAGE`。
 
 ---
 
@@ -364,11 +373,26 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 **行为**：
 1. tuneloop 调用 IAM `POST /api/v1/auth/wx-merge-confirm`（凭证即 ticket，无需 X 访问令牌）；
 2. IAM 将 X（管理员预建，`active|init|pending`）置 `obsolete`，组织关系（含职能角色）迁移到 Y（openid 已绑定的个人账户），**不迁移 X 的密码**；
-3. tuneloop 同步本地员工表（`site_members` / `merchant_members` / `technician_profiles`）从 X 本地用户到 Y 本地用户；冲突行去重并合并角色；
+   **同 org 冲突时的规则**：IAM 保留目标 Y 的存活关系（X 的关系置 `is_active=false`），**不就地升级 Y 的角色**——「角色随关系转入」由
+   beaconiam#522 在共享引擎里按角色优先级取高 + `functional_roles` 并集交付；在 #522 落地前，tuneloop 的本地镜像**不得高于 IAM**；
+3. tuneloop 读取 IAM 合并后的最终关系（`IAMClient.GetUserRelations` = `GET /api/v1/users/:id` 的 `organizations[]`：关系角色 + `functional_roles`），
+   作为**唯一权威**逐组织判定是否同步本地员工表（`site_members` / `merchant_members` / `technician_profiles`）：IAM 授权该组织
+   （关系角色 `OWNER|ADMIN|STAFF`，或含规范功能角色码）才把行挂到 Y；**未授权则行留在已废止的 X**（fail-closed，不猜测目标组织）；
+   冲突行去重并合并角色；读取权威失败 → 同步失败（`local_sync:false` + `warning` / 回调 500 重试），**不得降级为空关系集**；
 4. **#2567 缓存镜像**：同一事务内调用 `reconcileUserCache` 重算双方 `users.role/tenant_id/org_id` —— Y 继承组织身份（`merchant_members` 优先，其次 `site_members`+`sites`），X 回落顾客态（`USER` + nil UUID）；
+   **#2794 多值镜像**：`users.roles` 的**来源 = IAM `user_org_relations`**，经 `services.DeriveRoles` + `FilterKnownRoleCodes` 派生后**覆盖写**（空集合写 `[]`，陈旧码随 IAM 撤销而消失）；`reconcileUserCache` 仍不写该镜像（单一来源）；
 5. **#2567 本地待办关闭**：X 的 `staff_invites`（`status='pending'`）→ `rejected` + `reject_reason='account_merged'`；`confirmation_sessions`（`status='waiting'`）→ `cancelled`（表缺失时跳过并记日志）。**语义是「关闭」不是「转挂」**；IAM 侧 `user_task_queues` 属运维，tuneloop 不直连 IAM 库；
 6. **#2567 审计**：同一事务写 `audit_logs`（`action=ACCOUNT_MERGE`、`resource=user`、`resource_id`=X 本地 id、`details={from_local, from_iam_sub, to_local, to_iam_sub, org_id, source:"qr_bind", reconcile_source:"membership"}`）；写入失败**整笔回滚**（合并留痕不得丢失）。归属字段取**合并后已落库**的行（`reconcileUserCache` 只用 SQL 写回，内存结构体仍是合并前的空值 → 直接取会把 `org_id` 写成 nil UUID）；`from_iam_sub` 保留 X **合并前**的本地值（legacy 行为空，不拿回填值冒充历史）；
+   **#2794 审计幂等**：X→`obsolete` 的迁移改为**状态 CAS**（`WHERE id=? AND status <> 'obsolete'`），只有 CAS 成功的那一次写 `ACCOUNT_MERGE`；
+   同步调用与 `user.account_merged` 回调重放/并发时**只写 1 条**（重放仍执行迁移，可修复「已 obsolete 但行未迁」的半途失败，但不写第二条审计）。
+   `details` 追加 `staff_transfer`（`migrated` / `skipped_no_iam_grant`）、`staff_rows_skipped`、`iam_authority_orgs`；既有键保持不变；
 7. token 状态置 `merged`，PC 轮询显示合并成功。
+
+> **#2794 单一权威（本地不得高于 IAM）**：合并路径的本地结果一律以 IAM 合并后的最终关系为准——IAM 授权到什么程度，本地就迁移/镜像到什么程度；
+> 未授权 → 不迁移、不升级。权威读取的唯一实现在 `backend/services/iam_client.go` 的 `IAMClient.GetUserRelations`，判定唯一谓词在
+> `backend/handlers/account_merge.go` 的 `iamGrantsOrgStaff`（三张 staff 表共用，禁止各写一份）。三个入口（`/wechat-bind/merge`、
+> `/users/me/wx-merge`、`user.account_merged` 回调）统一经 `syncMergedAccountLocal` 读取权威。
+> 根因（同 org 冲突合并不升级角色）由共享引擎修复：**beaconiam#522**；tuneloop 不做应用层「补偿」（避免同一策略两份实现）。
 
 **响应**：`200 / 20000` + `data: {merged:true, from_user_id, to_user_id, needs_credentials, suggested_username}`；本地同步失败时额外返回 `local_sync:false` + `warning`（不阻断 IAM 合并，由 `user.account_merged` 回调重试）。
 
@@ -447,8 +471,54 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 
 Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；缺省时 `roles=[role]`；仅传 `role` 的**旧调用行为不变**）
 - 主角色 `role` = `roles[0]`；本地 `site_members.roles` 存全集；IAM 逐角色分配模板，`functional_roles` 为全集
-- 响应：成功 `20000`；`role_errors`（若有）随响应透出
+- 响应：成功 `20000`；`role_errors`（若有）与 `deferred_roles`（若有）随响应透出
 - **IAM 失败语义（#2461）**：主角色同步（IAM `PUT /organizations/{org}/users/{user}/role`，**JSON body** `{"role":"..."}`）失败 → `502` + code `50000`，且**不写本地**；模板/附加权限失败 → `200` + `role_errors`（沿用 #2375），本地主角色照常更新，禁止静默降级
+- **pending 账号顺延（#2815）**：成员仍在 IAM `pending`（邀请未激活）时，组织关系尚未建立，角色写入必然 `404`。服务端据此**顺延**：
+  - 提到 `site_admin` 的分支以 bind 的 `queued` 信号判定；其余分支以 IAM 用户详情 `status=pending` 判定；
+  - 命中 → `200` + `data.deferred_roles[{user_id, template_code, reason=pending_activation}]`（**每个请求角色一条**，`user_id` = 本地 `users.id`），**不调用** update-role / 模板分配，**不写** `role_errors`；本地 `site_members.role/roles` 照常更新；
+  - IAM 无法判定（详情查询失败）→ 打 WARN 后**沿用既有写路径**（不得把「未知」当 pending 顺延，也不得当作新的失败）。
+
+#### 中转网点成员改角色（#2815）
+
+**`PUT /api/admin/transit-sites/:id/members/:user_id`**
+
+Body：`{ "role": "site_admin" | "site_member" }`
+
+- **IAM 主体 = `users.iam_sub`**（与 `DELETE` 同口径；此前误用本地 `users.id`，自注册成员改角色会被 IAM 判 `404`）。
+- pending 账号（IAM `status=pending`）→ `200`，响应**顶层** `deferred_roles`（与同 handler 既有顶层 `role_errors` 同层，`data` 仍为 member 对象），条目 `{user_id(本地 id), template_code, reason=pending_activation}`；不调用 update-role / 模板分配。
+- 非 pending：IAM 主角色更新失败 → `502` + `50000`；模板分配失败 → `200` + 顶层 `role_errors`（#1935 红线不变）。
+
+#### 成员创建与角色变更：密码模式与 pending 角色顺延（#2366 / #2788 / #2800 / #2815）
+
+> **统一口径（创建 + 改角色四类端点共用）**：pending（未激活）账号在 IAM 侧只有排队的 bind，
+> `user_org_relations` 没有 active 行，任何角色写入都会 `404 user not found in organization`。
+> 服务端一律**顺延**为 `deferred_roles[{user_id, template_code, reason=pending_activation}]` + WARN 日志，
+> `role_errors` 只保留真实失败；适用端点：
+> `POST /api/users`（#2800）、`POST /api/merchants`（#2819）、`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、
+> `POST /api/admin/merchants/:id/members`（#2788）、`PUT /api/sites/:id/members/:uid`（`data.deferred_roles`）、
+> `PUT /api/admin/merchants/:id/members/:uid`（`data.deferred_roles`）、
+> `PUT /api/admin/transit-sites/:id/members/:user_id`（**顶层** `deferred_roles`）。
+
+三个成员创建端点**同构**（共用 `addMembersCore`）：
+`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、`POST /api/admin/merchants/:id/members`（商户直属成员）。
+
+**`new_users[]` 条目**：`{username, name, email, phone, role, password, auto_generate, force_password_change}`。密码模式判定（顺序即优先级）：
+
+| 输入组合 | 激活方式 | `initial_passwords` | 本地 `users.status` |
+|----------|----------|---------------------|---------------------|
+| `password` 非空 | 直接激活（校验强度） | 回显手动密码 | `active` |
+| `auto_generate=true` | 直接激活 | 回显 12 位随机密码 | `active` |
+| 旧客户端 `skip_activation=true` | 直接激活 | 回显 12 位随机密码 | `active` |
+| 无密码模式 + 有邮箱 | 邀请（IAM 邮件流程，账号 pending） | 不返回 | `pending` |
+| 无密码模式 + 无邮箱 | `40001`（邀请无投递通道） | — | — |
+
+- **`auto_generate=true` 无论是否填写邮箱都直接激活**：邮箱只是通知通道（`send_notification_email = email != ""`），不再把激活方式降级为邀请。旧口径「有邮箱 + 自动生成 → 邀请」已废止（#2788）——表单承诺「12 位随机密码，创建后仅展示一次」，与邀请分支相反会导致管理员拿不到初始密码。
+- `password` 与 `auto_generate` 互斥（同时出现 → `40001`）。
+- 本地 `users` 缓存按请求写真值：`username`（查重/展示依赖）、`status`（`active`/`pending`）、`force_password_change`（首次登录强制改密）。
+
+**响应 `data.deferred_roles[]`**（`{user_id, template_code, reason}`）：`reason` 恒为 `pending_activation`。
+
+> pending 账号（邀请分支新建，或管理员挂接既有 pending 账号）在 IAM 侧 bind 只入队（`user_task_queues`），组织关系尚未建立；此时分配功能角色模板必然 `404 user not found in organization`。服务端因此**顺延**该用户的角色分配并记 `deferred_roles` + WARN 日志，`role_errors` 只保留真实失败（不得把账号状态造成的 404 报成「权限分配失败」）。
 
 #### 邀请制加入（#2031 → #2216 改**定向邀请制**，一人一号）
 
@@ -621,7 +691,9 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `site_id` / `site_name` | string | 员工上下文按 JWT `oid` 解析 `sites.name`（#2449）；顾客上下文不返回 |
-| `tenant_name` | string | 员工上下文按 JWT `tid` 解析 `merchants.name`（#2117）；顾客上下文不返回 |
+| `tenant_name` | string | 员工上下文按**组织锚链**解析 `merchants.name`（#2734，替代 #2117 的「只按 JWT `tid`」口径）：依次用 JWT `tid`/`oid`、`users.tenant_id`、所属站点 `sites.tenant_id`/`org_id` 匹配 `merchants.org_id`，再匹配**唯一**的 `merchants.tenant_id`；同一租户对应多个商户（歧义）不解析；员工上下文取不到时为 `""`；顾客上下文不返回 |
+
+> **为什么不是「按 `tenant_id` 查」**：`merchants.tenant_id` 是**平台级 IAM 租户**，可被多个商户共享；本地业务租户维度是 `merchants.org_id`（商户组织锚），`sites.tenant_id` = 商户 org、`sites.org_id` = 网点组织。组织级登录的 JWT `tid` 是所选组织自身（网点组织），按 `tenant_id` 恒查不到，且共享租户下会取到**他人商户名**（#2734）。解析器唯一实现：`backend/handlers/merchant_name_resolve.go`。
 
 移动端「我的」身份徽标据此渲染 `商户名 · 网点名 · 职位`（`docs/spec/ui/ui.md` §2.5a，#2502）；前端不得自行查询 `sites`/`merchants` 拼装组织名。
 
@@ -775,6 +847,18 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **说明**: 手动触发从 IAM 同步用户列表到本地 users 表，包括 name、email、phone、role、org_id、status
 
+**归属派生（#2767，强制口径）**:
+
+- `users.tenant_id` / `users.org_id` **由用户自身最深 active 关系派生**，**不取调用者 tenant**：
+  命中组织是网点（本地 `sites.org_id`）→ `tenant_id = sites.tenant_id`、`org_id = 该网点组织`；
+  否则该组织本身既是 `org_id` 也是 `tenant_id`（商户根组织 / 平台组织）。
+- **作用域闭包** = 调用者 org 的**全部后代**（BFS：商户 → 网点，含孙子层）。调用者 scope 外的
+  关系不参与匹配；闭包内多个 active 关系时取**最深**（同深度按 org id 升序，结果与 IAM 返回顺序无关）。
+- **跨租户只读跳过（护栏）**：派生租户 ≠ 调用者租户 → 整行**不写任何列**（含 name/email/phone/role/status），
+  计入 `skipped`，`details[].result = "skipped_out_of_tenant"`。平台身份同步**不得**改动商户用户；
+  需要同步某商户的用户请以该商户管理员身份执行。
+- 同租户内 name/email/phone/role/status 仍以 IAM 为准（行为不变）。
+
 **权限**: ADMIN, OWNER
 
 **请求 Body**: 无
@@ -810,9 +894,17 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **字段说明**:
 - `synced`: 成功同步的用户数量（含新增与更新）
-- `skipped`: 跳过的用户数量（已存在且一致）
+- `skipped`: 跳过的用户数量（已存在且一致 / 无 active 关系 / 非 active / **跨租户只读跳过**）
 - `conflicts`: 发生冲突的数量
-- `details`: 逐条明细数组，每项含 `id`（IAM 用户 ID）、`name`、`email`、`org_id`、`result`（added/existing/updated/error）
+- `details`: 逐条明细数组，每项含 `id`（IAM 用户 ID）、`name`、`email`、`org_id`、`result`
+- `details[].result` 取值集合（#2767 只**新增** `skipped_out_of_tenant`，既有值语义不变）：
+  - `added` 新建 shadow 用户
+  - `updated` 既有用户按 IAM 更新（同租户内）
+  - `existing` 已一致（若补充了 site_members 行则计入 synced）
+  - `skipped` 无 active 关系落在调用者 scope 内
+  - `skipped_inactive` IAM 侧用户非 active
+  - `skipped_out_of_tenant` 派生租户 ≠ 调用者租户（**整行不写**，平台身份不改商户用户）
+  - `error` 本地写入失败（计入 conflicts）
 
 ---
 
@@ -870,14 +962,17 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
 | `total` | 本次返回的孤儿数（`len(list)`，跨页聚合后） |
 | `scanned` | **全量 pending 数**（新端点取上游 `scanned_pending`；回退路径取可见 pending 条数）。用于区分「全平台只有 N 个 pending」与「本页只有 N 个孤儿」，不得据 `total` 推断 pending 规模 |
 | `min_age_minute` | 孤儿年龄阈值（服务端常量，回显供前端展示） |
-| `fallback_unsupported` | `true` = 当前 IAM 版本不支持孤儿端点（404/405 或协议缺字段），已自动回退到旧 `status=pending` 列表；此路径下列表受 IAM 活跃组织关系过滤，**可能漏掉无关系孤儿** |
+| `fallback_unsupported` | `true` = 当前 IAM 版本不支持孤儿端点，已自动回退到旧 `status=pending` 列表。触发形态共四种：① 上游 `404`；② 上游 `405`；③ 上游 `400` 且 `error` 为 `invalid user id`（IAM 未部署 `/users/orphans`，请求被 `GET /users/:id` 抢占，#2733）；④ 响应缺 `users` 字段（协议错误）。此路径下列表受 IAM 活跃组织关系过滤，**可能漏掉无关系孤儿** |
 | `endpoint` | 本次取数来源：`orphans`（新端点）/ `pending`（回退） |
 
 **错误码**：
 
 - `40100`：缺少用户 token（HTTP 401）；
 - `40300`：非系统管理员（HTTP 403，`requireSystemAdmin` 拦截，且不触发 IAM 调用）；
-- `50200`：调用 IAM 失败（含协议错误），`message` 为该次调用失败原因。
+- `50200`：**瞬时失败**（网络/超时/上游 429/5xx）。`message` 为固定中文「身份服务暂时不可用，请稍后重试」，**不含上游原文/上游 JSON**；上游详情只进后端日志（`[IAMOrphan] …`，口径见 #2497/#2598/#2733）；
+- `50015`：**持久配置失败**（上游 401/403/其它持久 4xx，以及服务端代发请求被上游 400/422 拒绝的配置类失败）。`message` 为固定中文「身份服务配置异常，请联系平台管理员处理」，重试无意义。本端点的上游 `404`/`405` **不属于**该分支——它们已被降级为 `200` + `fallback_unsupported=true`（见下），只有其它 IAM 调用的「对象不存在」类 404 才按持久配置处理。
+
+> 「IAM 版本不支持孤儿端点」**不是错误码**：`404`/`405`/`400 invalid user id`（路由被 `/users/:id` 抢占）/协议缺字段一律降级为 `200` + `fallback_unsupported=true` + `endpoint=pending`，由面板显示能力缺失提示。
 
 ##### `POST /api/admin/iam-orphans/purge`
 
@@ -915,6 +1010,9 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
 实时复核；回退路径下对「不在旧列表」的 ID 逐条 `GetUser` 复算四条判定：
 本地 `users` 已存在该 `iam_sub` → 拒绝（`refuse to purge`）；不满足四条 → 进 `failed` 的
 `not an orphan`；`purged` 只统计 IAM 删除成功者。
+
+复核调用失败与 `List` 走**同一出口**（#2733）：瞬时失败 `50200` + 固定中文、持久配置失败
+`50015`；响应 `message` 不包含上游原文（上游 JSON 只进日志）。
 
 ---
 
@@ -1415,6 +1513,27 @@ POST /api/confirmation-sessions/:id/reject
 #### 4.5.3 删除网点
 
 **接口**: `DELETE /api/merchant/sites/:id`
+
+> **注（#2743）**: **IAM `organizations` 是网点组织的权威源**，`sites.status` 只是本地镜像。
+> - **IAM 权威先行**：删除**先**停用 IAM 组织（`DELETE /api/v1/organizations/{org_id}`，上游语义是软停用 `is_active=false`），
+>   成功后才写本地 `sites.status = closed`；**任何 IAM 失败都不写本地**（网点保持原状态，前端可安全重试）。
+>   历史实现先写本地再调 IAM 且只在日志里记录失败，导致接口恒返回 200、IAM 侧长期留下孤儿组织。
+> - **凭据升级**：先用**调用者令牌**；IAM 返回 401/403 且操作者本地已通过 `organization_delete`（bit 14）→ 用服务凭据重试一次并记审计日志。
+>   （beaconiam 的 `DELETE /organizations/:id` 要求 `PermissionOwner`，商户管理员令牌在 IAM 只是 `ADMIN`。）
+> - **锚点网点守卫**：`org_id == tenant_id` 的锚点网点 → `400/40002`「该网点是商户/命名空间锚点网点，禁止删除」，**不调用 IAM**（否则会停用商户/命名空间根组织）。
+> - **`org_id` 为空**（历史未绑定组织的数据）→ 跳过 IAM，记 WARN 日志，继续本地收口。
+>
+> | 上游结果 | HTTP / 业务码 | 文案 | 本地状态 |
+> |---|---|---|---|
+> | 200 / 204（组织已停用） | `200` / `20000` | — | `status=closed` |
+> | 业务 404（`{"error":…}` 组织已不存在） | `200` / `20000`（幂等） | — | `status=closed` |
+> | 端点缺失 → 500/50015（上游版本未部署该路由，响应无 `{"error":…}` 信封） | `500` / `50015` | 「身份服务配置异常，请联系平台管理员处理」（固定，不可重试） | 不变（`active`） |
+> | 瞬时失败（网络 / 5xx / 429） | `502` / `50200` | 「网点未删除：身份服务暂不可用，请稍后重试」 | 不变（`active`） |
+> | 冲突 / 其它 4xx | `409` / `40900`、`500` / `50015` | 见 #2598 分类口径 | 不变（`active`） |
+> | IAM 成功但本地写失败 | `500` / `50000` | 「IAM 已停用该网点组织，本地同步失败，请重试」 | 不变（重试幂等） |
+>
+> 存量孤儿组织（无本地 `sites.org_id` / `merchants.org_id` 引用、且 `is_active=true`、`is_primary=false`）由只读 CLI
+> `--iam-orphan-orgs` 输出 `ORPHAN_ORG: id=<id> name=<name>` 与末行 `ORPHAN_ORG: <count>`；**清理需 Owner 授权后由运维执行**（无代码内自动删除路径）。
 
 **响应**:
 ```json
@@ -2484,6 +2603,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ```
 
 **batch_type 枚举**: shipping / forwarding / accepting / returning / relaying / receiving / repaired
+
+**错误**: `40002`（请求体绑定失败，字段点名）/ `40003`（`批次类型不能为空` / `批次类型取值不正确`）
 
 **行为说明**:
 - `is_display=true` 时自动重置同乐器的其他展示批次
@@ -4469,6 +4590,14 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 }
 ```
 
+**必填字段**: `recipient_name`（收件人）、`phone`（手机号）、`province`（省份）、
+`city`（城市）、`detail`（详细地址）。`district`（区/县）在直辖市与特别行政区可为空；
+`postal_code` 可选（非空时由前端校验 6 位数字）。
+
+**校验失败**: `400` + `{"code": 40002, "message": "参数不合法：<字段称呼>不能为空"}`——
+只报**第一个**缺失字段，顺序为 收件人 → 手机号 → 省份 → 城市 → 详细地址；纯空白串
+（`"   "`）同样按缺失处理。
+
 **响应**:
 ```json
 {
@@ -4498,6 +4627,10 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **接口**: `PUT /api/user/addresses/:id`
 
 **请求 Body**: 同新增地址
+
+**必填校验**: 同新增地址——五个必填字段（收件人 / 手机号 / 省份 / 城市 / 详细地址）任一缺失
+或为纯空白 → `400` + `40002 参数不合法：<字段称呼>不能为空`，**既有地址不被修改**（全字段覆盖
+语义下，直接放行空 body 会就地清空既有行）。
 
 **响应**:
 ```json
@@ -6896,7 +7029,7 @@ GET /api/admin/dashboard/near-transfers
 - 本地预检 `phone`、`email`、`username` 仅在同租户内唯一，冲突返回 `40900`
 - IAM 登录名（`username`）、邮箱、手机号为 **namespace 级唯一**；IAM 创建时冲突返回 `40910`/`40911`/`40913`/`40914`（见上）
 - 只有 `site_admin`/`merchant_admin` 可以创建 `site_admin` 角色
-- 创建用户后自动在 IAM 侧绑定组织、设置权限位图、分配角色模板
+- 创建用户后自动在 IAM 侧绑定组织、设置权限位图、分配角色模板；**邀请模式创建的是 pending 账号**，bind 只入队 → 角色模板分配**顺延**（见下方 `deferred_roles`，口径同 §成员创建端点）
 
 **响应**:
 ```json
@@ -6918,6 +7051,26 @@ GET /api/admin/dashboard/near-transfers
 ```
 
 > `initial_password` 仅在 `auto_generate=true` 时返回，展示一次后应丢弃。
+
+**响应 `data.deferred_roles[]`**（#2800；`{user_id, template_code, reason}`）：`user_id` = 本地 `users.id`，`reason` 恒为 `pending_activation`；形状与三个成员创建端点（`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、`POST /api/admin/merchants/:id/members`）**逐字段一致**。
+
+```json
+{
+  "code": 20000,
+  "message": "success",
+  "data": {
+    "id": "uuid",
+    "username": "invited",
+    "deferred_roles": [
+      {"user_id": "uuid", "template_code": "site_member", "reason": "pending_activation"}
+    ]
+  }
+}
+```
+
+> 邀请模式（无 `password`、无 `auto_generate`、有 `email`）创建的是 **pending** 账号：IAM bind 只入队（`user_task_queues`），组织关系尚未建立，此时分配角色模板必然 `404 user not found in organization`。服务端因此**顺延**该用户的角色分配并记 `deferred_roles` + WARN 日志，账号激活（关系建立）后由 IAM 关系恢复补齐；`role_errors` **只保留真实失败**，不得把账号状态造成的 404 报成「权限分配失败」；本地 `users.status` 取 IAM 真值（`pending`）。
+>
+> 直接激活模式（`auto_generate=true` 或显式 `password`）bind 会立即建关系，照常分配角色模板，**不返回** `deferred_roles`。
 
 ---
 
@@ -7304,7 +7457,10 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
     "directly_added": ["uuid"],
     "callback_url": "https://example.com/api/iam/confirmation-callback",
     "iam_admin_id": "uuid",
-    "initial_password": "AbCd1234XyZ"
+    "initial_password": "AbCd1234XyZ",
+    "deferred_roles": [
+      {"user_id": "uuid", "template_code": "merchant_admin", "reason": "pending_activation"}
+    ]
   }
 }
 ```
@@ -7313,6 +7469,16 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | initial_password | string | 仅在 `skip_activation=true` 时返回。管理员初始密码，请尽快通知管理员修改 |
+| deferred_roles | array | **仅当管理员账号仍是 pending（邀请分支）时出现**。`[{user_id, template_code, reason}]`，`template_code` 恒为 `merchant_admin`、`reason` 恒为 `pending_activation`。表示角色模板分配被**顺延**（IAM bind 只入队，关系未建立），账号激活后由 IAM 关系恢复补齐。`user_id` 解析顺序见下 |
+
+**pending 管理员与角色顺延（#2819）**：`skip_activation=false` + `admin_name`/`admin_email` 时，管理员经 IAM 建号流程创建为 **pending** 账号，IAM bind 只入队（`user_task_queues`），组织关系尚未建立 —— 此时分配 `merchant_admin` 模板必然 `404 user not found in organization`。服务端因此：
+
+- **顺延**角色分配：不调用 assign，`WARN` 日志 + 响应 `data.deferred_roles`；
+- `role_errors` **只保留真实失败**（列模板失败 / 分配真实失败），不得把账号状态造成的 404 报成「权限分配失败」；
+- 本地 `users` 镜像的 `status` 取 IAM 真值（邀请分支为 `pending`，bind 入队同为 `pending`），不再无条件写 `active`；
+- `deferred_roles[].user_id` 三段解析：① 本地镜像按 `id` 命中 ⇒ `users.id`；② 否则按 `iam_sub` 反查本地镜像 ⇒ 该行 `users.id`；③ 仍无镜像行（邀请刚建号，尚未登录/同步）⇒ 回退 IAM 用户 id（与响应 `admin_uid` 同源）。
+- `skip_activation=true`（直接激活）bind 立即建关系 ⇒ 照常分配模板，**不返回** `deferred_roles`。
+- 与「成员创建与角色变更：密码模式与 pending 角色顺延（#2366 / #2788 / #2800 / #2815）」为同一口径，`deferred_roles` 形状逐字段一致。
 
 **错误码**:
 - `40002`: 商户名已存在
@@ -7508,6 +7674,10 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 **接口**: `PUT /api/admin/merchants/:id/members/:uid`
 
 **请求 Body**: `{ "role": "merchant_admin" }`
+
+**响应**: 成功 `20000`，`data = {merchant_id, user_id, new_role}`。
+
+**pending 账号顺延（#2815）**: 成员仍在 IAM `pending`（邀请未激活）时，`merchant_admin` 分支以 bind 的 `queued` 判定、其余分支以 IAM `status=pending` 判定 → `200` + `data.deferred_roles[{user_id, template_code, reason=pending_activation}]`，**不调用** update-role / 模板分配、**不返回 500**；IAM 无法判定时沿用既有写路径（active 路径「任一步失败即 `500`」契约不变）。
 
 **错误码**:
 - `40002`: 目标是当前所有人（`所有人不能改角色，请使用转让所有权`）；或显式请求 OWNER
@@ -7731,92 +7901,137 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 ---
 
-### 12.6 返点配置
+### 12.6 返点配置（系统级已下线 / 商户级开关现役）
 
-> ⚠️ **已废弃（#1899 方案 A）**：本模块已从 PC 菜单/路由与后端移除，表数据保留。返点/乐币规则统一由「乐币规则」（`gift_policies`：pay_ratio 抵扣比例 + referral_ratio 裂变比例 + referral_reg_points 邀请奖）承担，见 §12.8 相关章节。
+> ⚠️ **系统级已下线（#1899 方案 A，端点已移除）**：旧的系统级「返点配置」端点（`rebate-config`）已从 PC 菜单/路由与后端一并移除，仅保留表数据。**该端点不再存在，按旧路径调用必然 404**，任何单据/客户端都不得再引用。现役的按级别返点/乐币规则见 §12.10「乐币规则」。
+>
+> 商户级「返点参与开关」**仍在役**（`merchant/rebate-opt-in`，`backend/handlers/merchant_rebate.go`）：语义是「本商户是否参与平台返点/乐币活动」，写 `merchants.rebate_opt_in`，与 §12.10 的按级别 `pay_ratio` 配置互不替代。
 
+**权限码**: 登录 + 商户上下文（无额外 `cus_perm`）
 
-**权限码**: `rebate:manage`
+**接口**: `GET /api/merchant/rebate-opt-in` — 获取本商户返点参与状态
 
-**接口**: `GET /api/admin/rebate-config` — 获取返点配置
+**响应**:
+```json
+{
+  "code": 20000,
+  "data": { "rebate_opt_in": true }
+}
+```
+
+**响应字段**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| rebate_opt_in | bool | 本商户是否参与返点/乐币活动（`merchants.rebate_opt_in`） |
+
+**接口**: `PUT /api/merchant/rebate-opt-in` — 更新本商户返点参与状态
+
+**请求 Body**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| opt_in | bool | 是否参与返点/乐币活动（**必填**） |
+
+**响应**: `{ "code": 20000, "message": "updated" }`
+
+**错误码**: `40300` 缺少租户上下文；`40400` 无商户归属（`resolveOperatorMerchantConfig` 失败）；`40002` 请求体绑定失败；`50000` 落库失败
+
+---
+
+### 12.7 折扣政策管理
+
+**权限码**: `cus_perm rebate:manage`（§12.7.1 / §12.7.2 管理端）；§12.7.3 顾客侧仅需登录（`userOptionalAuth`）
+
+现役模型由 `discount_policies`（政策，定义租金/押金/物流折扣系数与上限）与 `discount_codes`（折扣码，挂在政策下）两部分组成。
+
+#### 12.7.1 折扣政策（discount-policies）
+
+**接口**: `GET /api/admin/discount-policies` — 列出折扣政策（按创建时间倒序）
+
+**响应**（`data` 为政策数组）:
+```json
+{
+  "code": 20000,
+  "data": [
+    {
+      "id": "uuid",
+      "name": "秋季租金 9 折",
+      "rent_discount": 0.9,
+      "deposit_discount": 0.9,
+      "shipping_discount": 0.9,
+      "max_amount": 0,
+      "valid_from": null,
+      "valid_to": null,
+      "is_active": true,
+      "created_at": "2026-12-01T10:00:00Z",
+      "updated_at": "2026-12-01T10:00:00Z"
+    }
+  ]
+}
+```
+
+**接口**: `POST /api/admin/discount-policies` — 创建折扣政策
+
+**请求 Body**（`name` 必填）:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| name | string | 政策名称（**必填**） |
+| rent_discount | number | 租金折扣系数（0.9 = 9 折；默认 1 = 不打折） |
+| deposit_discount | number | 押金折扣系数 |
+| shipping_discount | number | 物流费折扣系数 |
+| max_amount | number | 优惠上限（**元**，后端 `models.FromYuan()` 转分存储；0 = 不封顶） |
+| valid_from | timestamp | 生效时间（可空） |
+| valid_to | timestamp | 失效时间（可空） |
+
+**响应**: `data` = 政策对象（含 `id` / `name` / `rent_discount` / `deposit_discount` / `shipping_discount` / `max_amount` / `valid_from` / `valid_to` / `is_active` / `created_at` / `updated_at`）
+
+**错误码**: `40002` 请求体绑定失败（`bindmsg.Message`）；`50000` 落库失败
+
+#### 12.7.2 折扣码（discount-codes）
+
+**接口**: `GET /api/admin/discount-codes` — 列出折扣码（可选 Query `code` 精确过滤）
+
+**接口**: `POST /api/admin/discount-codes` — 创建折扣码（挂在某个政策下）
+
+**请求 Body**（`code` / `policy_id` 必填）:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| code | string | 折扣码（**必填**，全局唯一） |
+| policy_id | string | 关联折扣政策 ID（**必填**） |
+| max_uses | int | 最大使用次数（0 = 不限） |
+| expires_at | timestamp | 过期时间（可空） |
+
+**响应**: `data` = 折扣码对象（含 `id` / `code` / `policy_id` / `max_uses` / `usage_count` / `expires_at` / `is_active` / `created_at` / `updated_at`）
+
+**错误码**: `40002` 请求体绑定失败；`50000` 落库失败
+
+#### 12.7.3 顾客侧试算（下单前）
+
+**接口**: `POST /api/discount-codes/apply` — 校验折扣码并返回可用折扣系数（顾客下单前试算）
+
+**请求 Body**（`code` 必填）:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| code | string | 折扣码（**必填**） |
 
 **响应**:
 ```json
 {
   "code": 20000,
   "data": {
-    "rates": [
-      { "level_id": 1, "rebate_rate": 0.02 },
-      { "level_id": 2, "rebate_rate": 0.05 }
-    ]
+    "code_id": "uuid",
+    "policy_id": "uuid",
+    "policy_name": "秋季租金 9 折",
+    "rent_discount": 0.9,
+    "deposit_discount": 0.9,
+    "shipping_discount": 0.9,
+    "max_amount": 0
   }
 }
 ```
 
-**接口**: `PUT /api/admin/rebate-config` — 更新返点配置（按会员级别设租金→点数返还比例）
-
-**接口**: `GET /api/merchant/rebate-opt-in` — 获取商户返点参与状态
-
-**响应**:
-```json
-{
-  "code": 20000,
-  "data": { "opt_in": true }
-}
-```
-
-**接口**: `PUT /api/merchant/rebate-opt-in` — 更新商户返点参与状态
-
-**请求 Body**:
-```json
-{ "opt_in": false }
-```
-
----
-
-### 12.7 折扣政策管理
-
-> ⚠️ **已废弃（#1899 方案 A）**：本模块已从 PC 菜单/路由与后端移除，表数据保留。返点/乐币规则统一由「乐币规则」（`gift_policies`：pay_ratio 抵扣比例 + referral_ratio 裂变比例 + referral_reg_points 邀请奖）承担，见 §12.8 相关章节。
-
-
-**权限码**: `promo:manage`
-
-#### 12.7.1 系统级
-
-**接口**: `GET /api/admin/promo-plans` — 列出系统折扣政策
-
-**接口**: `POST /api/admin/promo-plans` — 创建系统折扣政策
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| plan_name | string | 政策名称 |
-| plan_type | string | 类型: overdue_discount / seasonal |
-| is_active | bool | 是否启用 |
-| applicable_levels | string | 适用会员级别 ID 列表 (逗号分隔) |
-
-**接口**: `PUT /api/admin/promo-plans/:id` — 更新系统折扣政策
-
-**接口**: `DELETE /api/admin/promo-plans/:id` — 删除系统折扣政策
-
-**接口**: `GET /api/admin/promo-plans/:id/details` — 获取折扣政策详情（按级别折扣率）
-
-**接口**: `PUT /api/admin/promo-plans/:id/details` — 更新折扣政策详情
-
-**请求 Body**:
-```json
-{ "details": [{ "level_id": 1, "discount_rate": 0.9 }] }
-```
-
-#### 12.7.2 商户级
-
-**接口**: `GET /api/merchant/promo-plans` — 列出商户折扣政策
-**接口**: `POST /api/merchant/promo-plans` — 创建商户折扣政策
-**接口**: `PUT /api/merchant/promo-plans/:id` — 更新
-**接口**: `DELETE /api/merchant/promo-plans/:id` — 删除
-**接口**: `GET /api/merchant/promo-plans/:id/details` — 详情
-**接口**: `PUT /api/merchant/promo-plans/:id/details` — 更新详情
-
-参数同系统级。
+**错误码**:
+- `40400` 折扣码不存在
+- `40002` 折扣码已停用 / 使用次数已达上限 / 已过期；或政策已停用、尚未生效、已过期
 
 ---
 
@@ -7876,6 +8091,173 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 **接口**: `GET /api/site/points-policies` — 列出网点点数政策
 **接口**: `POST /api/site/points-policies` — 创建
 **接口**: `PUT /api/site/points-policies/:id` — 更新
+
+---
+
+### 12.10 乐币规则（gift-policies）
+
+**权限码**: `cus_perm rebate:manage`
+
+按会员级别配置乐币（赠点）抵扣与裂变奖励。`level_id=0` 是**默认兜底行**：未单独配置的级别在运行时使用 0 号行的值，列表接口对这类级别返回 `is_fallback=true`。
+
+**接口**: `GET /api/admin/gift-policies` — 列出所有会员级别的乐币规则（含未配置级别的占位行）
+
+**响应**（`data` 按 `level_id` 升序；`level_id=0` 仅在已存在兜底行时出现）:
+```json
+{
+  "code": 20000,
+  "data": [
+    {
+      "level_id": 0,
+      "name": "默认（未设置级别）",
+      "pay_ratio": 0.3,
+      "referral_ratio": 0.02,
+      "referral_reg_points": 10,
+      "is_active": true,
+      "is_fallback": false
+    }
+  ]
+}
+```
+
+**响应字段**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| level_id | int | 会员级别 ID（0 = 默认兜底行） |
+| name | string | 级别名称 |
+| pay_ratio | number | 赠点抵扣比例（0~`pay_ratio_max`） |
+| referral_ratio | number | 裂变奖励比例（0~1） |
+| referral_reg_points | number | 邀请注册赠点（0~100000） |
+| is_active | bool | 是否启用 |
+| is_fallback | bool | 本行是否沿用 0 号兜底值（该级别未单独配置） |
+
+**接口**: `PUT /api/admin/gift-policies` — 更新某会员级别的乐币规则（行不存在时自动创建）
+
+**请求 Body**（`level_id` 必填；其余字段可选，未传则保持原值）:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| level_id | int | 会员级别 ID（0 = 默认兜底行，**不得为负**） |
+| pay_ratio | number | 赠点抵扣比例（0~`pay_ratio_max`） |
+| referral_ratio | number | 裂变奖励比例（0~1） |
+| referral_reg_points | number | 邀请注册赠点（0~100000） |
+| is_active | bool | 是否启用 |
+
+**响应**: `{ "code": 20000, "message": "updated" }`
+
+**错误码**: `40002`（会员等级为负数 / 比例或赠点超界，文案含允许区间）；`50000` 落库失败
+
+> **全局参数**（同一模块的 `point-settings` 端点维护，不属于上表的级别行字段，改动即时生效）：`pay_ratio_max`（赠点最高抵扣比例，默认 1.0，范围 0~1）、`point_batch_validity_months`（乐币有效期月数，1~120）、`point_expiry_reminder_days`（到期提醒提前天数，0~365）。`pay_ratio` 允许的上界由 `pay_ratio_max` 决定。
+>
+> | 字段 | 类型 | 说明 |
+> |------|------|------|
+> | pay_ratio_max | number | 赠点最高抵扣比例（0~1，默认 1.0） |
+> | point_batch_validity_months | number | 乐币有效期月数（1~120，默认 24） |
+> | point_expiry_reminder_days | number | 到期提醒提前天数（0~365，默认 30） |
+
+---
+
+### 12.11 预警设置（warning-settings）
+
+**权限码**: `sys_perm tenant:view`
+
+预警通知是**单一配置**（不按严重级别拆分）：收件人为自由填写的邮箱（不限于平台用户），可另配企业微信机器人 Webhook。机器人地址只写不回显（#1909）。
+
+**接口**: `GET /api/warning-settings` — 读取预警通知配置
+
+**响应**:
+```json
+{
+  "code": 20000,
+  "data": {
+    "enabled": true,
+    "emails": ["ops@example.com"],
+    "cooldown_minutes": 30,
+    "webhook_enabled": false,
+    "webhook_url": "",
+    "webhook_configured": false
+  }
+}
+```
+
+**响应字段**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| enabled | bool | 是否启用邮件通知 |
+| emails | array<string> | 收件邮箱列表（自由填写，不限平台用户） |
+| cooldown_minutes | int | 同一预警的通知冷却分钟数 |
+| webhook_enabled | bool | 是否启用企业微信机器人 |
+| webhook_url | string | **恒为空串**：已存的机器人地址不回显（#1909） |
+| webhook_configured | bool | 是否已保存机器人地址（前端据此显示「已配置」） |
+
+**接口**: `PUT /api/warning-settings` — 保存预警通知配置
+
+**请求 Body**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| enabled | bool | 是否启用邮件通知 |
+| emails | array<string> | 收件邮箱列表（最多 50 个） |
+| cooldown_minutes | int | 通知冷却分钟数（0~1440） |
+| webhook_enabled | bool | 是否启用企业微信机器人 |
+| webhook_url | string | 机器人地址（留空表示保留原值） |
+
+**响应**: `{ "code": 20000, "message": "saved" }`
+
+**错误码**: `40002`（绑定失败；收件箱超过 50 个、邮箱格式不正确、冷却时间越界、机器人地址非企业微信域名）；`50000` 落库失败
+
+**接口**: `POST /api/warning-settings/test-webhook` — 向**平台**机器人发送测试消息
+
+**响应**: `{ "code": 20000, "message": "测试消息已发送" }`
+
+**错误码**: `40002` 未配置或未启用机器人、测试发送失败；`50000` 读取配置失败
+
+---
+
+### 12.12 商户通知 Webhook
+
+**权限码**: 仅商户管理员（`business_role = merchant_admin`）；非商户管理员或无商户归属 → `40300`
+
+商户为自己**本商户**的企业微信群配置机器人，接收本商户业务通知；未配置或推送失败时降级为站内通知，不阻断业务。
+
+**接口**: `GET /api/merchant/notification-webhook` — 读取本商户机器人配置
+
+**响应**:
+```json
+{
+  "code": 20000,
+  "data": {
+    "enabled": true,
+    "url_set": true,
+    "url": "",
+    "tenant_id": "uuid"
+  }
+}
+```
+
+**响应字段**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| enabled | bool | 是否启用机器人推送 |
+| url_set | bool | 是否已保存机器人地址 |
+| url | string | **恒为空串**：机器人地址不回显（#1909） |
+| tenant_id | string | 配置归属的商户组织 ID（#2262：配置键 = 商户 org） |
+
+**接口**: `PUT /api/merchant/notification-webhook` — 保存本商户机器人配置
+
+**请求 Body**:
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| enabled | bool | 是否启用机器人推送 |
+| url | string | 机器人地址（留空表示保留原值） |
+
+**响应**: `{ "code": 20000, "message": "saved" }`
+
+**错误码**: `40300` 非商户管理员 / 无商户归属；`40002` 绑定失败或机器人地址校验失败
+
+**接口**: `POST /api/merchant/notification-webhook/test` — 向本商户机器人发送测试消息
+
+**响应**: `{ "code": 20000, "message": "测试消息已发送" }`
+
+**错误码**: `40300` 非商户管理员 / 无商户归属；`40002` 未配置或未启用、测试发送失败
 
 ---
 

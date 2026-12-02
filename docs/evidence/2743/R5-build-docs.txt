@@ -1,0 +1,35 @@
+# build=1.0.10d5bf5 # commit=10d5bf541e7c49af749a156798ed96946b3da8db # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-1854350 at_ms=1796150071540 wait_ms=175
+[heavy-lock] acquired scope=host slot=0 node=opencode-1854350 wait_ms=175
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796150225052 hold_ms=153512
+GOFMT_OUTPUT:
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-1860727 at_ms=1796150231545 wait_ms=86
+[heavy-lock] acquired scope=host slot=0 node=opencode-1860727 wait_ms=86
+ok  	tuneloop-backend	0.078s [no tests to run]
+ok  	tuneloop-backend/bindmsg	0.044s [no tests to run]
+?   	tuneloop-backend/cmd/migrate	[no test files]
+ok  	tuneloop-backend/database	0.017s [no tests to run]
+ok  	tuneloop-backend/handlers	38.349s [no tests to run]
+?   	tuneloop-backend/handlers/testfixtures	[no test files]
+?   	tuneloop-backend/internal/engine	[no test files]
+?   	tuneloop-backend/internal/service	[no test files]
+?   	tuneloop-backend/internal/tasks	[no test files]
+ok  	tuneloop-backend/middleware	0.533s [no tests to run]
+ok  	tuneloop-backend/models	0.028s [no tests to run]
+ok  	tuneloop-backend/service	0.012s [no tests to run]
+ok  	tuneloop-backend/services	0.151s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.009s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.026s [no tests to run]
+?   	tuneloop-backend/testutil	[no test files]
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796150338512 hold_ms=106967
+BUILD_EXIT=0
+GOFMT_DIFF=0
+COMPILE_SMOKE_EXIT=0
+API_DELETE_IAM_FIRST=1
+API_DELETE_ERROR_MAP=1
+API_DELETE_ANCHOR_GUARD=1
+R5_OK=1

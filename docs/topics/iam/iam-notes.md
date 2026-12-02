@@ -215,8 +215,10 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 | 阶段 | C（被吸收） | A（保留） |
 |---|---|---|
 | 合并前 | IAM `active` + 组织 relation（org/职能角色）；本地 `users.status=active`、三宿字段=组织身份 | IAM `active`，仅 `customer` 用途；本地 `users.role=USER`、`tenant_id`/`org_id`=nil UUID |
-| 合并后（IAM 权威） | `status=obsolete`；组织 relation 停用（**不删除** IAM 用户） | 承接 C 的组织 relation（角色沿用 C 的关系角色） |
-| 合并后（本地缓存） | `users.status=obsolete`；`role=USER`、三宿字段=nil UUID；不进成员列表/人员管理 | 承接 `merchant_members`/`site_members`/`technician_profiles`；三宿字段镜像为组织身份 |
+| 合并后（IAM 权威） | `status=obsolete`；组织 relation 停用（**不删除** IAM 用户） | 承接 C 的组织 relation（**同 org 冲突**：IAM 保留 A 的存活关系，并按角色优先级取高 + `functional_roles` 并集——由 beaconiam#522 在共享引擎交付；#522 落地前 A 的关系角色保持原值） |
+| 合并后（本地缓存） | `users.status=obsolete`；`role=USER`、三宿字段=nil UUID；不进成员列表/人员管理 | 承接 `merchant_members`/`site_members`/`technician_profiles`；三宿字段镜像为组织身份；**IAM 未授权该组织时本地不迁移 staff 行**（本地不得高于 IAM，fail-closed） |
+
+**同 org 冲突合并（#2794 口径）**：X 与 A 已在同一 org 时，IAM 只把 X 的关系 `is_active=false`，**不会就地升级 A 的关系角色**——「角色优先级取高 + `functional_roles` 并集」由 beaconiam#522 在共享引擎交付。在 #522 落地前，tuneloop 必须**本地不得高于 IAM**：读取 IAM 合并后的最终关系（`IAMClient.GetUserRelations`），逐组织判定是否迁移 staff 行；未授权 → 行留在已废止的 C，`users.roles` 镜像按 IAM 权威集合覆盖（`services.DeriveRoles` + `FilterKnownRoleCodes`）。本地禁止调用 IAM 写接口「补偿」角色（同一策略两份实现，其它消费方仍拿不到角色）。
 
 **本地缓存收口（D2）**：`users.role` / `tenant_id` / `org_id` 是成员关系的**缓存**，任何改变成员的路径（合并、解绑、移除成员）都调用 `backend/handlers/user_cache.go` 的 `reconcileUserCache(tx, userID)` 重算，禁止各处手写这三列。合并路径已接入（本单）；解绑/移除成员由 #2568 接入。
 
@@ -246,10 +248,31 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 | 语义 | `users` = 满足 `min_age_minute` 的**无活跃关系** pending 候选；`scanned_pending` = 命名空间内全量 pending 数（用于 `scanned` 展示，不得用 `users` 条数推断） |
 
 - **tuneloop 消费与回退（D2，先发 tuneloop 后发 IAM 也安全）**：
-  `services.IAMClient.ListOrphanCandidatesWithToken` 先调上述端点；遇到
-  **404 / 405**（旧 IAM 无该端点）或**响应缺 `users` 字段**（协议错误，区别于「合法空列表」）
-  时回退到既有 `GET /api/v1/users?status=pending`，置 `Unsupported=true`，
-  并 `log.Printf("[IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list")`。
+  `services.IAMClient.ListOrphanCandidatesWithToken` 先调上述端点；遇到下列任一形态即回退到
+  既有 `GET /api/v1/users?status=pending`，置 `Unsupported=true`：
+  1. **404 / 405**（旧 IAM 无该端点）；
+  2. **`400` 且 `error` 为 `invalid user id`**（路由被 `GET /users/:id` 抢占：`orphans` 不是 UUID，
+     见下节「2026-11-30 预生产实测」）；
+  3. **响应缺 `users` 字段**（协议错误，区别于「合法空列表」）。
+
+  判据唯一实现：`services.orphanEndpointUnsupported`（404/405）+
+  `services.IAMEndpointShadowed`（400 + 机器码，fail-closed，**不扩宽** `IAMEndpointMissing` 的 404 语义）。
+  回退日志：`log.Printf("[IAMOrphan] orphan endpoint unsupported (status=%d), fallback to scoped pending list")`
+  与 `log.Printf("[IAMOrphan] orphan endpoint unsupported, fallback to scoped pending list")`。
+
+#### 2026-11-30 预生产实测（#2733）
+
+- **现象**：`GET /api/admin/iam-orphans` → `502`，`{"code":50200,"message":"failed to list IAM orphan candidates: … {\"error\":\"invalid user id\"}"}`。
+- **根因**：beaconiam `origin/main` 尚未注册 `/api/v1/users/orphans`（beaconiam#502 OPEN），请求被
+  `/users/:id` 命中，`id="orphans"` 非 UUID → 上游回 **400**（不是 404）；而客户端当时只把 404/405
+  当「端点缺失」→ 不触发回退 → handler 把 `err.Error()` 拼进用户可见 message（上游原文外溢）。
+- **修复判定命令**：
+  ```bash
+  grep -n "IAMEndpointShadowed\|orphanEndpointUnsupported" backend/services/iam_failure.go backend/services/iam_client.go
+  grep -n "respondIAMFailure" backend/handlers/iam_orphan.go   # List 与 Purge 两个调用点
+  ```
+  修复后：400 抢占形态 → `200` + `fallback_unsupported=true` + `endpoint=pending`；
+  其它上游失败 → `50200`（瞬时）/ `50015`（持久配置）固定中文，上游 JSON 只进日志。
 - **对外标记**：`GET /api/admin/iam-orphans` 响应 `fallback_unsupported`（bool）+
   `endpoint`（`orphans|pending`）+ `scanned`（新端点取 `scanned_pending`，回退取可见 pending 条数）；
   PC 面板据 `fallback_unsupported` 显示「当前 IAM 版本不支持全量孤儿扫描（仅显示可见 pending）」。

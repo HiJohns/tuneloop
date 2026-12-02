@@ -1,0 +1,23 @@
+# build=1.0.f0073ae # commit=f0073ae4773b0ff9a51f9fa512177f9a58cdc4f7 # dirty=false
+--- go test ./service -run '^TestParseHeaderRow$/^legacy_fields_ignored$' -v
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796178704987 wait_ms=24278
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=24278
+=== RUN   TestParseHeaderRow
+=== RUN   TestParseHeaderRow/legacy_fields_ignored
+    instrument_test.go:348: LEGACY_IGNORED=1
+    instrument_test.go:348: LEGACY_COUNT=1
+    instrument_test.go:348: LEGACY_INDEX=4
+--- PASS: TestParseHeaderRow (0.00s)
+    --- PASS: TestParseHeaderRow/legacy_fields_ignored (0.00s)
+PASS
+ok  	tuneloop-backend/service	0.027s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796178708724 hold_ms=3737
+
+--- gofmt -l service/instrument_test.go
+LEGACY_IGNORED=1
+LEGACY_COUNT=1
+LEGACY_INDEX=4
+GOFMT_DIFF=0
+GO_TEST_EXIT=0
+R2_OK=1
+# RESULT=PASS

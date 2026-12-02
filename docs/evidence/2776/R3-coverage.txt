@@ -1,0 +1,11 @@
+# build=1.0.e931f716a # commit=e931f716a1a506bb53b1f82c6a2262372e3e7b3c # dirty=false
+# tree=e931f716a1a506bb53b1f82c6a2262372e3e7b3c generated_at=2026-12-02T02:44:43Z
+COVERAGE_EXIT=0
+{"covered":278,"missing":204,"stale":94,"total":482,"pct":57}
+JSON_PARSE_OK=1
+SUM_OK=1
+TOTAL=482
+COVERED_GT_0=1
+STALE_GT_0=1
+BASELINE_WRITTEN=1
+BASELINE_TOTAL=482

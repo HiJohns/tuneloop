@@ -1,0 +1,36 @@
+# build=1.0.963a8f5 # commit=963a8f5f3c731edef319c8c45fc3d7ee8a09e604 # dirty=false
+GENERATED_AT_HEAD=8152b30f10deeac5d2e5cd6bc2c186ea88eb92f9
+FIX_REF=963a8f5f3c731edef319c8c45fc3d7ee8a09e604
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796207641825 wait_ms=345686
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=345686
+[WARNING] No .env file found in common paths
+2026/12/02 10:34:09 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815 sslmode=disable
+2026/12/02 10:34:09 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815
+2026/12/02 10:34:09 [DB] Connected to database 'tuneloop_test_2815'
+=== RUN   TestUpdateTransitSiteMemberRole2815_PendingUsesIAMSub
+2026/12/02 10:34:10 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815 sslmode=disable
+2026/12/02 10:34:10 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815
+2026/12/02 10:34:10 [DB] Connected to database 'tuneloop_test_2815'
+
+2026/12/02 10:34:10 [32m/tmp/opencode/tuneloop/wt-2815/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[541.919ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:34:10 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39197, clientID=test-ns, namespace=test-ns
+2026/12/02 10:34:10 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:34:10 [TransitSiteAdmin] WARN role assignment deferred: pending activation user=fa7a58f0-9da9-4062-a7d9-50362947e438 org=9e335b54-1475-47d1-b249-3615c0844353 code=site_admin
+    member_role_change_pending_2815_test.go:461: TRANSIT_HTTP=200
+    member_role_change_pending_2815_test.go:462: TRANSIT_DEFERRED=1
+    member_role_change_pending_2815_test.go:463: TRANSIT_ROLE_ERRORS=0
+    member_role_change_pending_2815_test.go:464: TRANSIT_UPDATE_ROLE=0
+    member_role_change_pending_2815_test.go:465: TRANSIT_ASSIGN=0
+    member_role_change_pending_2815_test.go:466: TRANSIT_IAM_SUB_USED=1
+--- PASS: TestUpdateTransitSiteMemberRole2815_PendingUsesIAMSub (0.75s)
+PASS
+ok  	tuneloop-backend/handlers	1.418s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796207651485 hold_ms=9660
+TRANSIT_HTTP=200
+TRANSIT_DEFERRED=1
+TRANSIT_ROLE_ERRORS=0
+TRANSIT_UPDATE_ROLE=0
+TRANSIT_ASSIGN=0
+TRANSIT_IAM_SUB_USED=1
+GO_TEST_EXIT=0
