@@ -82,7 +82,7 @@ func (h *WechatBindHandler) GenBindToken(c *gin.Context) {
 
 	randBytes := make([]byte, 8)
 	if _, err := rand.Read(randBytes); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to generate bind token"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "生成绑定凭证失败，请稍后重试"})
 		return
 	}
 	token := hex.EncodeToString(randBytes)
@@ -104,7 +104,7 @@ func (h *WechatBindHandler) GenBindToken(c *gin.Context) {
 		bindTokensMu.Lock()
 		delete(bindTokens, token)
 		bindTokensMu.Unlock()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to generate binding QR code"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "生成绑定二维码失败，请稍后重试"})
 		return
 	}
 	imgData, codeErr := services.GetWxacodeUnlimited(accessToken, "bind_"+token, "pages-weapp/bind/index", services.GetWxEnvVersion())
@@ -113,7 +113,7 @@ func (h *WechatBindHandler) GenBindToken(c *gin.Context) {
 		bindTokensMu.Lock()
 		delete(bindTokens, token)
 		bindTokensMu.Unlock()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to generate binding QR code"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "生成绑定二维码失败，请稍后重试"})
 		return
 	}
 	wxacodeBase64 := base64.StdEncoding.EncodeToString(imgData)
@@ -159,7 +159,7 @@ func (h *WechatBindHandler) ConfirmBind(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		log.Printf("[ConfirmBind] body parse error: %v", err)
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "token and exchange_token required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少绑定凭证，请重新获取"})
 		return
 	}
 
@@ -180,7 +180,7 @@ func (h *WechatBindHandler) ConfirmBind(c *gin.Context) {
 			}
 			return "n/a"
 		}())
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "invalid or expired token"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "绑定链接无效或已过期，请重新获取"})
 		return
 	}
 	userID := entry.UserID
@@ -250,7 +250,7 @@ func (h *WechatBindHandler) ConfirmBind(c *gin.Context) {
 	entry.Status = "bound"
 	bindTokensMu.Unlock()
 
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "binding success"})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "微信绑定成功"})
 }
 
 // describeMergeTarget resolves the human labels shown on the merge
@@ -302,7 +302,7 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 		MergeTicket string `json:"merge_ticket" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "token and merge_ticket required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少绑定或合并凭证，请重新发起"})
 		return
 	}
 
@@ -310,7 +310,7 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 	entry, exists := bindTokens[req.Token]
 	if !exists {
 		bindTokensMu.Unlock()
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "invalid or expired token"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "绑定链接无效或已过期，请重新获取"})
 		return
 	}
 	if entry.Status == "merged" {
@@ -321,7 +321,7 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 			"suggested_username": entry.SuggestedUsername,
 		}
 		bindTokensMu.Unlock()
-		c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "already merged", "data": data})
+		c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "该微信账号已合并，无需重复操作", "data": data})
 		return
 	}
 	if entry.Status != "needs_merge" {
@@ -336,7 +336,7 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 	}
 	if entry.MergeTicket == "" || entry.MergeTicket != req.MergeTicket {
 		bindTokensMu.Unlock()
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid or expired merge ticket"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "合并凭证无效或已过期，请重新发起绑定"})
 		return
 	}
 	userID := entry.UserID
@@ -369,7 +369,7 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 		// Ticket/token mismatch: never let a ticket for another account mutate
 		// this bind token's local data.
 		log.Printf("[MergeBind] ticket from_user_id %s != token user iam_sub %s", result.FromUserID, user.IAMSub)
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "merge ticket does not match binding token"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "合并凭证与绑定信息不一致，请重新发起绑定"})
 		return
 	}
 
@@ -403,7 +403,7 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 		data["local_sync"] = false
 		data["warning"] = "员工身份本地数据同步失败，系统将自动重试；如员工身份未生效请联系管理员"
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "merged", "data": data})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "账号合并成功", "data": data})
 }
 
 // needsCredentialsForIAMUser reports whether the account has never had a
@@ -453,7 +453,7 @@ func (h *WechatBindHandler) Unbind(c *gin.Context) {
 		return
 	}
 	// #2016 S3: 本地 users.wx_openid 缓存列已废弃（IAM 绑定表为唯一来源）
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "unbind success"})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "微信解绑成功"})
 }
 
 // ConfirmBindPage serves a static guide page for old QR codes. Real binding

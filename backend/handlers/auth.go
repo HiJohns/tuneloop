@@ -110,7 +110,7 @@ func (h *AuthHandler) Callback(c *gin.Context) {
 	if code == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "missing required parameter: code",
+			"message": "缺少微信登录凭证，请重新授权",
 		})
 		return
 	}
@@ -166,14 +166,15 @@ func (h *AuthHandler) Callback(c *gin.Context) {
 		if strings.Contains(err.Error(), "already used") {
 			c.JSON(http.StatusOK, gin.H{
 				"code":    20000,
-				"message": "code already used, please login again",
+				"message": "登录凭证已使用，请重新登录",
 				"data":    gin.H{"relogin": true},
 			})
 			return
 		}
+		log.Printf("[Callback] failed to exchange code for token: %v", err.Error())
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to exchange code for token: " + err.Error(),
+			"message": "微信登录凭证校验失败，请重新登录",
 		})
 		return
 	}
@@ -421,7 +422,7 @@ func (h *AuthHandler) PostRegister(c *gin.Context) {
 	if userName == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "phone is required",
+			"message": "请填写手机号",
 		})
 		return
 	}
@@ -494,9 +495,10 @@ func (h *AuthHandler) PostRegister(c *gin.Context) {
 	// Login to get JWT via password grant
 	tokenResp, loginErr := h.iamService.IAMLogin(userName, req.Password)
 	if loginErr != nil {
+		log.Printf("[PostRegister] IAM login after register failed: %v", loginErr.Error())
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "IAM login after register failed: " + loginErr.Error(),
+			"message": "注册成功但自动登录失败，请手动登录",
 		})
 		return
 	}
@@ -626,7 +628,7 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "missing required parameter: code",
+			"message": "缺少微信登录凭证，请重新授权",
 		})
 		return
 	}
@@ -639,9 +641,10 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 		// (frontend #1639) instead.
 		phoneResp, err := h.iamService.WxPhone(req.EncryptedData, req.IV, "")
 		if err != nil {
+			log.Printf("[WxLogin] wx-phone decrypt failed: %v", err.Error())
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"code":    50000,
-				"message": "wx-phone decrypt failed: " + err.Error(),
+				"message": "解密微信手机号失败，请重试",
 			})
 			return
 		}
@@ -654,7 +657,7 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 		if phone == "" {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"code":    40002,
-				"message": "unable to extract phone number",
+				"message": "未能获取到手机号，请重新授权",
 			})
 			return
 		}
@@ -673,9 +676,10 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 				IsProfileCompleted: false,
 			}
 			if err := h.db.Create(&user).Error; err != nil {
+				log.Printf("[WxLogin] failed to create user: %v", err.Error())
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"code":    50000,
-					"message": "failed to create user: " + err.Error(),
+					"message": "创建用户失败，请稍后重试",
 				})
 				return
 			}
@@ -683,9 +687,10 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 			// Issue local JWT for this new user
 			guestToken, tokenErr := h.iamService.CreateGuestToken()
 			if tokenErr != nil {
+				log.Printf("[WxLogin] failed to issue token: %v", tokenErr.Error())
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"code":    50000,
-					"message": "failed to issue token: " + tokenErr.Error(),
+					"message": "签发登录凭证失败，请稍后重试",
 				})
 				return
 			}
@@ -778,9 +783,10 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 				}
 				if err := h.db.Create(&localUser).Error; err != nil {
 					log.Printf("[WxLogin] Channel 3: failed to create local user %s: %v", claims.UserID, err)
+					log.Printf("[WxLogin] failed to create user: %v", err.Error())
 					c.JSON(http.StatusInternalServerError, gin.H{
 						"code":    50000,
-						"message": "failed to create user: " + err.Error(),
+						"message": "创建用户失败，请稍后重试",
 					})
 					return
 				}
@@ -813,9 +819,10 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 	// IAM doesn't know this user → create GUEST locally
 	guestToken, tokenErr := h.iamService.CreateGuestToken()
 	if tokenErr != nil {
+		log.Printf("[WxLogin] failed to issue guest token: %v", tokenErr.Error())
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to issue guest token: " + tokenErr.Error(),
+			"message": "签发游客登录凭证失败，请稍后重试",
 		})
 		return
 	}
@@ -842,7 +849,7 @@ func (h *AuthHandler) WxAccounts(c *gin.Context) {
 	if code == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "missing required parameter: code",
+			"message": "缺少微信登录凭证，请重新授权",
 		})
 		return
 	}
@@ -1042,14 +1049,14 @@ func (h *AuthHandler) WxLoginSelect(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "missing required parameter: exchange_token",
+			"message": "缺少登录凭证，请重新进入",
 		})
 		return
 	}
 	if req.UserID == "" && req.Context == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "user_id or context is required",
+			"message": "缺少用户身份，请重新登录",
 		})
 		return
 	}
@@ -1103,16 +1110,17 @@ func (h *AuthHandler) WxPhone(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "missing required parameters: encrypted_data, iv",
+			"message": "缺少手机号解密参数，请重新授权",
 		})
 		return
 	}
 
 	resp, err := h.iamService.WxPhone(req.EncryptedData, req.IV, req.UserID)
 	if err != nil {
+		log.Printf("[WxPhone] wx-phone failed: %v", err.Error())
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "wx-phone failed: " + err.Error(),
+			"message": "获取微信手机号失败，请重试",
 		})
 		return
 	}
@@ -1128,7 +1136,7 @@ func (h *AuthHandler) WxPhoneCode(c *gin.Context) {
 		Code string `json:"code" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "code required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少微信登录凭证，请重新授权"})
 		return
 	}
 
@@ -1136,14 +1144,15 @@ func (h *AuthHandler) WxPhoneCode(c *gin.Context) {
 	appID := os.Getenv("WX_APPID")
 	appSecret := os.Getenv("WX_APPSECRET")
 	if appID == "" || appSecret == "" {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "WX_APPID or WX_APPSECRET not configured"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "服务端未配置微信登录参数，请联系管理员"})
 		return
 	}
 
 	// Get WeChat access token
 	tokenResp, err := http.Get(fmt.Sprintf("https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=%s&secret=%s", appID, appSecret))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to get WeChat token: " + err.Error()})
+		log.Printf("[WxPhoneCode] failed to get WeChat token: %v", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "获取微信登录状态失败，请重试"})
 		return
 	}
 	defer tokenResp.Body.Close()
@@ -1153,11 +1162,12 @@ func (h *AuthHandler) WxPhoneCode(c *gin.Context) {
 		ErrMsg      string `json:"errmsg"`
 	}
 	if err := json.NewDecoder(tokenResp.Body).Decode(&tokenResult); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to parse WeChat token"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解析微信登录状态失败，请重试"})
 		return
 	}
 	if tokenResult.AccessToken == "" {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "WeChat token error: " + tokenResult.ErrMsg})
+		log.Printf("[WxPhoneCode] WeChat token error: %v", tokenResult.ErrMsg)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "获取微信登录状态失败，请重试"})
 		return
 	}
 
@@ -1170,7 +1180,8 @@ func (h *AuthHandler) WxPhoneCode(c *gin.Context) {
 		bytes.NewBuffer(phoneBody),
 	)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to call WeChat phone API: " + err.Error()})
+		log.Printf("[WxPhoneCode] failed to call WeChat phone API: %v", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "调用微信手机号服务失败，请重试"})
 		return
 	}
 	defer phoneResp.Body.Close()
@@ -1184,11 +1195,12 @@ func (h *AuthHandler) WxPhoneCode(c *gin.Context) {
 		} `json:"phone_info"`
 	}
 	if err := json.NewDecoder(phoneResp.Body).Decode(&phoneResult); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to parse phone response"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解析微信手机号结果失败，请重试"})
 		return
 	}
 	if phoneResult.ErrCode != 0 {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "WeChat phone error: " + phoneResult.ErrMsg})
+		log.Printf("[WxPhoneCode] WeChat phone error: %v", phoneResult.ErrMsg)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "获取微信手机号失败，请重试"})
 		return
 	}
 
@@ -1225,7 +1237,7 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 		log.Printf("[Auth] failed to read pc session state: %v", sessionErr)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to read session state",
+			"message": "读取登录会话失败，请重新登录",
 		})
 		return
 	}
@@ -1241,7 +1253,7 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to refresh token",
+			"message": "刷新登录凭证失败，请重新登录",
 		})
 		return
 	}
@@ -1267,7 +1279,7 @@ func (h *AuthHandler) PCActivity(c *gin.Context) {
 	if iamSub == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"code":    40104,
-			"message": "authentication required",
+			"message": "请先登录",
 		})
 		return
 	}
@@ -1283,7 +1295,7 @@ func (h *AuthHandler) PCActivity(c *gin.Context) {
 		log.Printf("[Auth] failed to record pc activity sub=%s: %v", iamSub, result.Error)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to record activity",
+			"message": "记录登录活跃状态失败，请稍后重试",
 		})
 		return
 	}
