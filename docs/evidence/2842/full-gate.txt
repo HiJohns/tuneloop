@@ -1,0 +1,34 @@
+# build=1.0.b8fed83 # commit=b8fed8322b88f05e0d706e226d5981a8022f61c4 # dirty=false
+
+--- full gate (independent Issue, no Gate Scope / no Batch Gate Reference)
+COMMAND=cd backend && go build ./... && go test ./... -count=1 -timeout 20m
+HEAD_COMMIT=8a29a29c8
+BASELINE=998d09bde
+RUNNER=scripts/gate-run.sh (adapter=go, heavy-lock scope=host)
+
+GO_BUILD_RC=0
+FULL_SUITE_EXIT=1
+FAIL_COUNT=2
+PANIC_COUNT=0
+BASE_FAIL_COUNT=2
+FULL_GATE_NEW_FAILURES=0
+
+--- head failures
+--- FAIL: TestBulkImportIAMRole2540
+--- FAIL: TestUserRolesBackfill2703
+FAIL tuneloop-backend/handlers
+FAIL tuneloop-backend/services
+
+--- baseline failures
+--- FAIL: TestBulkImportIAMRole2540
+--- FAIL: TestUserRolesBackfill2703
+FAIL tuneloop-backend/handlers
+FAIL tuneloop-backend/services
+
+--- provenance / source
+HEAD_SOURCE=run HEAD_KEY=39201993e751d99e812fe56134152670511c3255c3e134f66420f5313452f726
+BASE_SOURCE=run BASE_KEY=f5c8828a7953dfb0b31d29c0cdc65638aa27df6d4da3f58d0d36fab12a015d78
+
+--- diff
+FULL_GATE_NEW_FAILURES=0
+note: 两个失败用例（TestBulkImportIAMRole2540 / TestUserRolesBackfill2703）在 claim base 998d09bde 上同样失败 → 属既有失败基线，本单未引入新失败；FULL_SUITE_EXIT=1 为基线既有失败所致（失败集相等）。

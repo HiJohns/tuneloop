@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "issue": 2842,
+  "build": "1.0.b8fed83",
+  "commit": "b8fed8322b88f05e0d706e226d5981a8022f61c4",
+  "dirty": false,
+  "plan_sha256": "f5bbedd9fd33d667aed59bc77e852a771048d066dfd444040564c35b9856aa42",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2842 (branch issue-2842, base origin/develop 998d09bde); Postgres 127.0.0.1:15433 db tuneloop_test_2842 via testfixtures.SetupTestDB, fake beaconiam httptest server per case (organizations / role-templates / users/:id status / assign); Go toolchain /usr/local/go (go.mod go 1.25.0); host heavy-lock via heavy-run.sh; scratch TMPDIR/GOTMPDIR outside the quota-bound /tmp tmpfs; no frontend involved",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2842.sh r1 > docs/evidence/2842/R1-pending-deferred.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2842/R1-pending-deferred.txt"
+      ],
+      "assert": "exit 0 且含 CASE_PENDING_STATUS=201 CASE_PENDING_ASSIGN=0 CASE_PENDING_TEMPLATE_CALLS=0 CASE_PENDING_DEFERRED=1 CASE_PENDING_DEFERRED_CODE=site_admin CASE_PENDING_DEFERRED_REASON=pending_activation CASE_PENDING_DEFERRED_USER=local CASE_PENDING_LOCAL_STATUS=pending CASE_PENDING_ROLE_ERRORS=0 CASE_PENDING_WARN=1 CASE_PENDING_RETRY_LOGS=0",
+      "actual": "PASS：邀请分支（无 manager_id，manager_name/manager_email 走邀请）IAM 返回 pending 管理员 → 201；CASE_PENDING_ASSIGN=0 且 CASE_PENDING_TEMPLATE_CALLS=0（顺延后不再拉模板、不发 assign）；CASE_PENDING_DEFERRED=1 且 code=site_admin、reason=pending_activation、user_id = 本地 users.id（CASE_PENDING_DEFERRED_USER=local）；本地 users.status=pending；CASE_PENDING_ROLE_ERRORS=0；日志含 [CreateSite] WARN role assignment deferred: pending activation（CASE_PENDING_WARN=1）且不含 AssignRoleTemplate attempt（CASE_PENDING_RETRY_LOGS=0）",
+      "expected": "PASS（11 项 token 全为期望值）",
+      "negative": "仍 assign / 仍重试 404 / 本地 active / 无 deferred / 塞进 role_errors → FAIL",
+      "negative_result": "修复前（base 树 998d09b）同一用例产出 CASE_PENDING_ASSIGN=1、CASE_PENDING_TEMPLATE_CALLS=1、CASE_PENDING_DEFERRED=0、CASE_PENDING_LOCAL_STATUS=active（见 R3 的 RED 段）；把 pending 分支也塞进 roleErrors 会让 CASE_PENDING_ROLE_ERRORS 变 1；deferred_roles.user_id 恒填 IAM id 会让 CASE_PENDING_DEFERRED_USER 非 local",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2842.sh r2 > docs/evidence/2842/R2-active-and-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2842/R2-active-and-regression.txt"
+      ],
+      "assert": "exit 0 且含 CASE_ACTIVE_STATUS=201 CASE_ACTIVE_ASSIGN=1 CASE_ACTIVE_TEMPLATE_CODE=site_admin CASE_ACTIVE_DEFERRED=0 CASE_ACTIVE_LOCAL_STATUS=active CASE_ACTIVE_ROLE_ERRORS=0 REGRESSION_EXIT=0 REGRESSION_OK=1 REGRESSION_FAILS=0",
+      "actual": "PASS：已激活负责人（IAM status=active）→ 201；CASE_ACTIVE_ASSIGN=1、CASE_ACTIVE_TEMPLATE_CODE=site_admin（正常分配不回退）、CASE_ACTIVE_DEFERRED=0（不误顺延）、本地 status=active、无 role_errors；既有 CreateSite/UpdateSite/NormalizeSiteName 套件原样复跑：REGRESSION_EXIT=0、REGRESSION_CASES=32、REGRESSION_FAILS=0、REGRESSION_OK=1（既有断言未修改，D7）",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "active 被误顺延 / 既有 CreateSite 用例回归失败 / 回归集合匹配到 0 例 → FAIL",
+      "negative_result": "pending 判定若写成恒 true，CASE_ACTIVE_ASSIGN 立即变 0 且 CASE_ACTIVE_DEFERRED 变 1；回归集合同时统计 ^--- PASS: 与 ^--- FAIL:，REGRESSION_FAILS>0 或 REGRESSION_CASES<20 时 REGRESSION_OK=0 判红（不允许用 exit 0 冒充全绿）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2842.sh r3 > docs/evidence/2842/R3-redgreen.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2842/R3-redgreen.txt"
+      ],
+      "assert": "exit 0 且含 RED_CASE_PENDING_DEFERRED=0 GREEN_CASE_PENDING_DEFERRED=1 GREEN_EXIT=0，且 RED_EXIT 非 0",
+      "actual": "PASS：base 树（git archive 998d09bde，仅拷入新测试文件）RED_EXIT=1、RED_CASE_PENDING_DEFERRED=0（RED 段可见 CASE_PENDING_ASSIGN=1、CASE_PENDING_TEMPLATE_CALLS=1、CASE_PENDING_LOCAL_STATUS=active）；修后树 GREEN_EXIT=0、GREEN_CASE_PENDING_DEFERRED=1",
+      "expected": "PASS（base 必红、修后必绿）",
+      "negative": "base 树也绿（断言未钉住缺陷）、或修后树红 → FAIL",
+      "negative_result": "红样在 base 树确实断言失败：deferred_roles 缺失且本地 users.status 仍 active，说明用例命中缺陷路径而非恒真；token 在断言之前输出，因此红样仍产出 CASE_PENDING_DEFERRED=0 供机器判定",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2842.sh r4 > docs/evidence/2842/R4-role-errors.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2842/R4-role-errors.txt"
+      ],
+      "assert": "exit 0 且含 CASE_FAIL_STATUS=201 CASE_FAIL_ASSIGN=3 CASE_FAIL_ROLE_ERRORS=1 CASE_FAIL_ROLE_ERROR_CODE=site_admin CASE_FAIL_ROLE_ERROR_NONEMPTY=1 CASE_FAIL_DEFERRED=0",
+      "actual": "PASS：active 负责人 + assign 连续 3 次 500 → 201（创建成功语义不变）；CASE_FAIL_ASSIGN=3（既有 3 次重试保留）；CASE_FAIL_ROLE_ERRORS=1 且 template_code=site_admin、error 非空（真实失败不再只打日志）；CASE_FAIL_DEFERRED=0（不误记顺延）",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "失败被静默吞掉 / 误记 deferred / 返回 5xx → FAIL",
+      "negative_result": "删掉 roleErrors append 时 CASE_FAIL_ROLE_ERRORS 变为 0 判红；把失败改记 deferredRoles 会让 CASE_FAIL_DEFERRED 变 1；若把角色失败当创建失败返回 5xx，CASE_FAIL_STATUS 非 201 判红",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2842.sh r5 > docs/evidence/2842/R5-manager-id-pending.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2842/R5-manager-id-pending.txt"
+      ],
+      "assert": "exit 0 且含 CASE_MID_STATUS=201 CASE_MID_ASSIGN=0 CASE_MID_DEFERRED_USER=manager_id CASE_MID_LOCAL_STATUS=pending CASE_MID_ROLE_ERRORS=0",
+      "actual": "PASS：请求带 manager_id（本地无镜像行）+ IAM pending → 201；CASE_MID_ASSIGN=0；deferred_roles[0].user_id == 请求的 manager_id（CASE_MID_DEFERRED_USER=manager_id，本地 users.id 口径，D5）；补建的本地行 status=pending；无 role_errors",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "user_id 用 IAM id 冒充本地 id / 本地 active / 仍 assign → FAIL",
+      "negative_result": "把 deferredUserID 改成恒用 adminID 时 CASE_MID_DEFERRED_USER 变 iam 判红；本地状态仍硬写 active 时 CASE_MID_LOCAL_STATUS 非 pending 判红",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2842.sh r6 > docs/evidence/2842/R6-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2842/R6-build.txt"
+      ],
+      "assert": "exit 0 且含 GO_BUILD_EXIT=0 GO_VET_EXIT=0 GOFMT_DIRTY=0 COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：GO_BUILD_EXIT=0（go build ./...）、GO_VET_EXIT=0（go vet ./handlers）、GOFMT_DIRTY=0（gofmt -l backend/handlers 无差异）、COMPILE_SMOKE_EXIT=0（go test ./... -run '^$' 全包编译通过）",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "编译失败 / vet 失败 / gofmt 未跑 / 编译冒烟失败 → FAIL",
+      "negative_result": "硬失败面：任何类型或导入错误会让 GO_BUILD_EXIT 或 COMPILE_SMOKE_EXIT 非 0；gofmt 差异会让 GOFMT_DIRTY 非 0",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2842.sh r7 > docs/evidence/2842/R7-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2842/R7-docs.txt"
+      ],
+      "assert": "exit 0 且含 DOCS_EXIT=0 API_SITE_DEFERRED_ROLES=1 API_SITE_ROLE_ERRORS=1 API_SITE_PENDING_LOCAL_STATUS=1 API_SITE_RESPONSE_SHAPE=1 API_SITE_PENDING_NOT_IN_ROLE_ERRORS=1",
+      "actual": "PASS：api.md 4.5.1 节（awk 截取 4.5.1→4.5.2）含 deferred_roles[] 契约（user_id/template_code/reason 且 reason=pending_activation）、role_errors[] 契约、『本地 users.status 取 IAM 真值（邀请 ⇒ pending）』、『pending 不入 role_errors』，响应示例含 iam_org_id/iam_admin_id 且不再残留漂移的 site_id；artifact 内附该节原文摘录",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "契约未登记 / 仍写「pending 记 role_errors」/ 响应示例仍漂移 → FAIL",
+      "negative_result": "只改代码不改 api.md 时 API_SITE_DEFERRED_ROLES 或 API_SITE_ROLE_ERRORS 为 0 判红；响应示例未纠偏会命中 site_id 使 API_SITE_RESPONSE_SHAPE=0；语义写反（pending 计入 role_errors）会让 API_SITE_PENDING_NOT_IN_ROLE_ERRORS=0",
+      "pass": true
+    }
+  ]
+}

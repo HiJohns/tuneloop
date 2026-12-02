@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2799,
+  "build": "1.0.64099ad",
+  "commit": "64099ade2779481a9e3a2f990e4d8564cf3d1c31",
+  "dirty": false,
+  "plan_sha256": "0d82be2bdebf52dc81bc5793a859c38a28e76dd468c81aa832da0e66f3b4232a",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2799 (branch issue-2799, base origin/develop 8199ebde); scanner scripts/scan-ascii-messages.sh (authoritative); pre-fix rows from `git archive <fix>^` into tmp/prefix-tree with ASCII_SCAN_ROOT; real PostgreSQL for the handlers test (127.0.0.1:15433 / tuneloop_test_2799); Go toolchain /usr/local/go; TMPDIR/GOCACHE on $HOME (host /tmp is a 3.8G tmpfs with a per-user quota); heavy commands via ~/.config/opencode/scripts/heavy-run.sh (host lock); no frontend changes, no HTTP/code changes",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2799.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2799/R1-scan.txt"
+      ],
+      "assert": "exit 0 且含 BATCH_FILES=3、BEFORE_UNIQUE=25、BEFORE_OCC=45、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、EXEMPT_UNIQUE=4、SCAN_EXIT=0",
+      "actual": "PASS：改前树（fix^ 的 backend/handlers+middleware）3 个批内文件 25 unique / 45 occ；改后（HEAD）同一批文件仅剩 4 个 L1 豁免键对应的 4 个 (file,message) 对 / 8 occ，非豁免 0 unique / 0 occ；`scan-ascii-messages.sh --check` exit 0（NEW=0）。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "仍有非豁免 ASCII 文案；或把未翻译项当豁免（EXEMPT_UNIQUE 超清单）→ FAIL",
+      "negative_result": "负例：若把任意一条非豁免文案留在英文（例如漏掉 public.go 的 `Instrument not found`，它与豁免键 `instrument not found` 仅大小写不同），AFTER_NON_EXEMPT_UNIQUE 会 ≥1；把未翻译项塞进豁免清单会让 EXEMPT_UNIQUE>4（§2 清单只有 4 个键）→ FAIL。`--check` 单独不足以证明收口（`--update-baseline` 会把漏改项写回基线），故本行从改后树重算。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2799.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2799/R2-tests.txt"
+      ],
+      "assert": "exit 0 且含 TESTS_RUN>=1、TESTS_PASS=1、GO_TEST_EXIT=0，且 --- PASS: 覆盖 §2 翻转用例",
+      "actual": "PASS：`go test ./handlers -run '^(TestBanner_CRUD)$' -count=1 -v` exit 0，1 个用例执行并 `--- PASS: TestBanner_CRUD`；该用例覆盖 banner.go 的创建/更新/查询分支（本批文案所在路径），翻译后仍绿。",
+      "expected": "PASS（3 项 token + 翻转用例覆盖）",
+      "negative": "零用例执行；翻转用例仍断言英文旧串 → FAIL",
+      "negative_result": "负例：若翻译时误改了分支条件或 code（D2 违规），TestBanner_CRUD 会因 HTTP 状态/响应码变化而失败；零用例执行（`[no tests to run]`）则 TESTS_RUN=0 → FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2799.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2799/R3-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：`go build ./...` exit 0；`go test ./... -run '^$'`（全包编译冒烟）exit 0，证明 37 处字符串替换未破坏任何包的编译。",
+      "expected": "PASS（2 项 token）",
+      "negative": "构建/编译冒烟非 0 → FAIL",
+      "negative_result": "负例：任一文件出现语法错误或字符串拼接被破坏，`go build ./...` 或编译冒烟即为非 0 → FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2799.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2799/R4-baseline.txt"
+      ],
+      "assert": "exit 0 且含 BASELINE_ADDED_ROWS=0、BASELINE_REMOVED_ROWS>=21、EXEMPT_ROWS_PRESENT=4",
+      "actual": "PASS：基线键级 diff 无新增（BASELINE_ADDED_ROWS=0），删除 36 个键（本批 21 个已翻译键 + 15 个此前已消失的历史键，后者由 `--update-baseline` 全量重算必然回收）；4 个 L1 豁免键全部保留在基线中（EXEMPT_ROWS_PRESENT=4）。",
+      "expected": "PASS（3 项 token）",
+      "negative": "基线新增行；豁免键被删 → FAIL",
+      "negative_result": "负例：若翻译引入新的 ASCII 文案（例如中文后拼了英文前缀），`--update-baseline` 会把新键写进基线 → BASELINE_ADDED_ROWS>0 → FAIL；若误删 L1 豁免键，EXEMPT_ROWS_PRESENT<4 → FAIL。",
+      "pass": true
+    }
+  ]
+}

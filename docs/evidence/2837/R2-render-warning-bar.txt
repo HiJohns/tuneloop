@@ -1,0 +1,26 @@
+# build=1.0.f502a77f3 # commit=f502a77f30b14bb23c022e38199391e13408f23b # dirty=false
+# tree=f502a77f30b14bb23c022e38199391e13408f23b generated_at=2026-12-02T18:47:37Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-023e8005 at_ms=1796237251166 wait_ms=73414
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-023e8005 wait_ms=73414
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-2837/frontend-mobile
+
+BORDER_STYLE=solid
+BORDER_WIDTH=1px
+REJECTED_BORDER_COLOR=#fecaca
+BACKGROUND_KEPT=1
+DEFAULT_BORDER_COLOR=#fde68a
+NAIVE_NO_BORDER_STYLE_RED=1
+ ✓ scripts/page-smoke/verify-warning-bar-2837.test.jsx > VerifyWarningBar inline border (#2837) > TestVerifyWarningBarRejected_2837 renders a solid 1px #fecaca border and keeps the rejected palette
+ ✓ scripts/page-smoke/verify-warning-bar-2837.test.jsx > VerifyWarningBar inline border (#2837) > TestVerifyWarningBarDefault_2837 renders a solid 1px #fde68a border for the not-yet-verified state
+ ✓ scripts/page-smoke/verify-warning-bar-2837.test.jsx > VerifyWarningBar inline border (#2837) > TestNaiveInlineBorder_2837 proves the pre-fix form (no borderStyle) is not solid
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  18:47:33
+   Duration  3.17s (transform 130ms, setup 53ms, collect 487ms, tests 90ms, environment 1.47s, prepare 645ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796237256394 hold_ms=5228
+VITEST_EXIT=0
+CHECKBOX_TEST_UNCHANGED=1

@@ -86,7 +86,7 @@ func GetPublicInstruments(c *gin.Context) {
 	if err := query.Count(&total).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "Failed to count instruments",
+			"message": "统计乐器数量失败",
 		})
 		return
 	}
@@ -95,7 +95,7 @@ func GetPublicInstruments(c *gin.Context) {
 	if err := query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&instruments).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "Failed to fetch instruments",
+			"message": "查询乐器列表失败",
 		})
 		return
 	}
@@ -275,7 +275,7 @@ func GetPublicInstrumentByID(c *gin.Context) {
 	if err := db.First(&instrument, "id = ?", id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
-			"message": "Instrument not found",
+			"message": "乐器不存在",
 		})
 		return
 	}
@@ -422,7 +422,7 @@ func GetPublicCategories(c *gin.Context) {
 	if err := query.Order("sort ASC, created_at ASC").Find(&categories).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "Failed to fetch categories",
+			"message": "查询乐器分类失败",
 		})
 		return
 	}
@@ -465,7 +465,7 @@ func GetPublicSites(c *gin.Context) {
 
 	var sites []models.Site
 	if err := query.Find(&sites).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "Failed to fetch sites"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询网点信息失败"})
 		return
 	}
 
@@ -482,7 +482,7 @@ func GetPublicInstrumentPricingV2(c *gin.Context) {
 		return
 	}
 	if _, err := uuid.Parse(id); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "invalid instrument id format"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "乐器编号格式不正确"})
 		return
 	}
 
@@ -496,7 +496,7 @@ func GetPublicInstrumentPricingV2(c *gin.Context) {
 	// ≤0 时回退 pricing JSONB daily_rent（元语义），语义与列表端对齐。
 	rate := resolveDailyRateCents(instrument)
 	if rate <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "instrument has no base daily rate configured"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "该乐器未配置基础日租金"})
 		return
 	}
 	rateCents := models.Cents(rate)
@@ -759,7 +759,7 @@ func SetHomeMenuConfig(c *gin.Context) {
 		Config string `json:"config"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "config required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请先提供配置"})
 		return
 	}
 
@@ -776,7 +776,7 @@ func SetHomeMenuConfig(c *gin.Context) {
 		db.Create(&models.SystemSetting{TenantID: systemTenantID, SettingKey: key, SettingValue: req.Config, UpdatedBy: userID})
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "home menu config saved"})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "首页菜单配置已保存"})
 }
 
 // SearchInstruments searches instruments by SN or name.

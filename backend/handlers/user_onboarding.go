@@ -30,7 +30,8 @@ func (h *UserOnboardingHandler) GetOnboardingStatus(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed: " + err.Error()})
+		log.Printf("[GetOnboardingStatus] user sync failed: %v", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户资料失败，请稍后重试"})
 		return
 	}
 
@@ -60,7 +61,8 @@ func (h *UserOnboardingHandler) CompleteOnboarding(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed: " + err.Error()})
+		log.Printf("[CompleteOnboarding] user sync failed: %v", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户资料失败，请稍后重试"})
 		return
 	}
 
@@ -81,13 +83,14 @@ func (h *UserOnboardingHandler) CompleteOnboarding(c *gin.Context) {
 	}
 
 	if err := db.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to complete onboarding: " + err.Error()})
+		log.Printf("[CompleteOnboarding] failed to complete onboarding: %v", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "完成实名认证失败，请稍后重试"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "onboarding completed",
+		"message": "实名认证已完成",
 	})
 }
 
@@ -97,13 +100,14 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed: " + err.Error()})
+		log.Printf("[UploadIDPhoto] user sync failed: %v", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户资料失败，请稍后重试"})
 		return
 	}
 
 	side := c.PostForm("side")
 	if side != "front" && side != "back" && side != "other" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "invalid side, must be front, back, or other"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "证件照片方向无效，只能是正面、反面或其他"})
 		return
 	}
 
@@ -146,18 +150,18 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 	c.Request.ParseMultipartForm(10 << 20)
 	file, err := c.FormFile("file")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "no file uploaded"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请先选择要上传的文件"})
 		return
 	}
 
 	mimeType := file.Header.Get("Content-Type")
 	if mimeType != "image/jpeg" && mimeType != "image/png" && mimeType != "image/webp" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "only JPEG, PNG, WebP allowed"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "仅支持 JPEG、PNG、WebP 格式的图片"})
 		return
 	}
 
 	if file.Size > 5*1024*1024 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "file too large, max 5MB"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "文件过大，最大支持 5MB"})
 		return
 	}
 
@@ -166,7 +170,7 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 
 	reader, err := file.Open()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50002, "message": "failed to open file"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50002, "message": "打开上传文件失败，请重新上传"})
 		return
 	}
 	defer reader.Close()
@@ -174,7 +178,7 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 	storage := services.NewMediaStorage()
 	if err := storage.Upload(ctx, filename, reader, mimeType); err != nil {
 		log.Printf("id photo upload failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "failed to save file"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "保存上传文件失败，请稍后重试"})
 		return
 	}
 
@@ -221,7 +225,7 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 	}
 	if err := db.Model(&models.User{}).Where("id = ?", userID).Update(col, filename).Error; err != nil {
 		log.Printf("id photo persist failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "failed to save photo reference"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
 		return
 	}
 
@@ -244,7 +248,7 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 		if err := db.Model(&models.User{}).Where("id = ?", userID).
 			Updates(docUpdates).Error; err != nil {
 			log.Printf("[IDPhoto] reset second-doc verification failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "failed to submit second document"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "提交第二份证件材料失败，请稍后重试"})
 			return
 		}
 		var pendingCount int64
@@ -252,7 +256,7 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 			Where("user_id = ? AND kind = ? AND status = ?", userID, "second_doc", "pending").
 			Count(&pendingCount).Error; err != nil {
 			log.Printf("[IDPhoto] second-doc idempotency check failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "failed to submit second document"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "提交第二份证件材料失败，请稍后重试"})
 			return
 		}
 		if pendingCount == 0 {
@@ -261,7 +265,7 @@ func (h *UserOnboardingHandler) UploadIDPhoto(c *gin.Context) {
 				SubmittedAt: time.Now(), CreatedAt: time.Now(),
 			}).Error; err != nil {
 				log.Printf("[IDPhoto] create second-doc review batch failed: %v", err)
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "failed to submit second document"})
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "提交第二份证件材料失败，请稍后重试"})
 				return
 			}
 		}
@@ -288,7 +292,8 @@ func (h *UserOnboardingHandler) GetIdPhotos(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed: " + err.Error()})
+		log.Printf("[GetIdPhotos] user sync failed: %v", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户资料失败，请稍后重试"})
 		return
 	}
 
@@ -329,13 +334,14 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed: " + err.Error()})
+		log.Printf("[DeleteIdPhoto] user sync failed: %v", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户资料失败，请稍后重试"})
 		return
 	}
 
 	side := c.Query("side")
 	if side != "front" && side != "back" && side != "other" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "invalid side, must be front, back, or other"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "证件照片方向无效，只能是正面、反面或其他"})
 		return
 	}
 
@@ -382,7 +388,7 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 		updates["intro_letter_url"] = nil
 	}
 	if err := db.Model(&models.User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to delete photo"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
 		return
 	}
 	if side == "other" {
@@ -395,7 +401,7 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "deleted",
+		"message": "已删除",
 	})
 }
 
@@ -412,7 +418,7 @@ func (h *UserOnboardingHandler) GetUserIdPhotos(c *gin.Context) {
 	case middleware.BusinessRoleSiteAdmin, middleware.BusinessRoleSiteMember, middleware.BusinessRoleMerchantAdmin, middleware.BusinessRoleSystemAdmin:
 		// staff or platform-level: allowed
 	default:
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "no permission to view user id photos"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权查看该用户的证件照片"})
 		return
 	}
 
@@ -466,18 +472,18 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 	c.Request.ParseMultipartForm(10 << 20)
 	file, err := c.FormFile("file")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "no file uploaded"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请先选择要上传的文件"})
 		return
 	}
 
 	mimeType := file.Header.Get("Content-Type")
 	if mimeType != "image/jpeg" && mimeType != "image/png" && mimeType != "image/webp" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "only JPEG, PNG, WebP allowed"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "仅支持 JPEG、PNG、WebP 格式的图片"})
 		return
 	}
 
 	if file.Size > 5*1024*1024 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "file too large, max 5MB"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "文件过大，最大支持 5MB"})
 		return
 	}
 
@@ -486,7 +492,7 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 
 	reader, err := file.Open()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50002, "message": "failed to open file"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50002, "message": "打开上传文件失败，请重新上传"})
 		return
 	}
 	defer reader.Close()
@@ -494,7 +500,7 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 	storage := services.NewMediaStorage()
 	if err := storage.Upload(ctx, filename, reader, mimeType); err != nil {
 		log.Printf("admin id photo upload failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "failed to save file"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "保存上传文件失败，请稍后重试"})
 		return
 	}
 
@@ -532,13 +538,13 @@ func (h *UserOnboardingHandler) AdminUploadIDPhoto(c *gin.Context) {
 	}
 	if err := db.Model(&models.User{}).Where("id = ?", targetID).Update(col, filename).Error; err != nil {
 		log.Printf("admin id photo persist failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "failed to save photo reference"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "upload success",
+		"message": "上传成功",
 		"data": gin.H{
 			"url":  fileURL,
 			"side": side,
@@ -563,7 +569,7 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 
 	side := c.Query("side")
 	if side != "front" && side != "back" && side != "other" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "invalid side, must be front, back, or other"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "证件照片方向无效，只能是正面、反面或其他"})
 		return
 	}
 
@@ -610,7 +616,7 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 		updates["intro_letter_url"] = nil
 	}
 	if err := db.Model(&models.User{}).Where("id = ?", targetID).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to delete photo"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "删除照片失败，请稍后重试"})
 		return
 	}
 	if side == "other" {
@@ -623,6 +629,6 @@ func (h *UserOnboardingHandler) AdminDeleteIdPhoto(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "deleted",
+		"message": "已删除",
 	})
 }

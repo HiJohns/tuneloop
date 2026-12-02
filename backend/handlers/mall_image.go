@@ -29,13 +29,13 @@ func (h *MallImageHandler) ListMallImages(c *gin.Context) {
 
 	var images []models.MallImage
 	if err := db.Order("sort_order asc").Find(&images).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list mall images"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询商城图片失败"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data": gin.H{
 			"list": images,
 		},
@@ -74,13 +74,13 @@ func (h *MallImageHandler) CreateMallImage(c *gin.Context) {
 		UpdatedAt: time.Now(),
 	}
 	if err := db.Create(&image).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create mall image: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建商城图片失败：" + err.Error()})
 		return
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data":    image,
 	})
 }
@@ -91,13 +91,13 @@ func (h *MallImageHandler) UpdateMallImage(c *gin.Context) {
 
 	id := c.Param("id")
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "mall image id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "商城图片编号不能为空"})
 		return
 	}
 
 	var existing models.MallImage
 	if err := db.Where("id = ?", id).First(&existing).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "mall image not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "商城图片不存在"})
 		return
 	}
 
@@ -134,13 +134,13 @@ func (h *MallImageHandler) UpdateMallImage(c *gin.Context) {
 	}
 
 	if err := db.Model(&existing).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update mall image: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新商城图片失败：" + err.Error()})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 	})
 }
 
@@ -150,13 +150,13 @@ func (h *MallImageHandler) DeleteMallImage(c *gin.Context) {
 
 	id := c.Param("id")
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "mall image id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "商城图片编号不能为空"})
 		return
 	}
 
 	var image models.MallImage
 	if err := db.Where("id = ?", id).First(&image).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "mall image not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "商城图片不存在"})
 		return
 	}
 
@@ -171,13 +171,13 @@ func (h *MallImageHandler) DeleteMallImage(c *gin.Context) {
 
 	result := db.Where("id = ?", id).Delete(&image)
 	if result.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "mall image not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "商城图片不存在"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 	})
 }
 
@@ -187,13 +187,13 @@ func (h *MallImageHandler) GetPublicMallImages(c *gin.Context) {
 
 	var images []models.MallImage
 	if err := db.Where("status = ?", "active").Order("sort_order asc").Find(&images).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list mall images"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询商城图片失败"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data": gin.H{
 			"list": images,
 		},

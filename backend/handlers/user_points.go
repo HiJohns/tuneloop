@@ -45,7 +45,7 @@ func (h *UserPointsHandler) GetBalance(c *gin.Context) {
 	// #1983 阶段 2：余额 = 未过期批次 SUM（users.promo_points 快照已废弃）。
 	promoBalance, err := services.GetUserPointsBalance(db, localUser.ID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to compute points balance"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "计算乐币余额失败，请稍后重试"})
 		return
 	}
 
@@ -87,7 +87,7 @@ func (h *UserPointsHandler) ListTransactions(c *gin.Context) {
 
 	var transactions []models.PointsTransaction
 	if err := query.Order("created_at DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&transactions).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query transactions"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询乐币明细失败，请稍后重试"})
 		return
 	}
 
