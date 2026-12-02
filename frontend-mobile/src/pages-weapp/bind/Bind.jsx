@@ -37,6 +37,9 @@ export default function Bind() {
   // #2601：失败态文案统一由解析层（services/errorMessages.js）给出，页面只保留
   // 调用点 fallback；否则持久失败（500/50015 配置异常）会被写成可重试的「请重试」。
   const [failText, setFailText] = useState('')
+  // #2840：只有「凭证/二维码失效」这类服务端拒绝才提示重新生成二维码；
+  // 网络瞬时失败不得误导用户去让管理员重发码。
+  const [showMergeHint, setShowMergeHint] = useState(false)
 
   useEffect(() => {
     const params = Taro.getCurrentInstance().router?.params || {}
@@ -116,8 +119,11 @@ export default function Bind() {
         return
       }
       setFailText(resolveErrorMessage(result, '合并失败，请稍后重试'))
+      // #2840：服务端 40002/40004 = token 或 merge_ticket 失效 → 才提示重新生成二维码。
+      setShowMergeHint([40002, 40004].includes(Number(result.code)))
       setStatus('merge_error')
     } catch {
+      setShowMergeHint(false)
       setStatus('merge_error')
     }
   }
@@ -211,21 +217,23 @@ export default function Bind() {
       )}
 
       {status === 'merge_error' && (
-        <View style={{ alignItems: 'center' }}>
+        <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <Text style={{ fontSize: 48, marginBottom: 16 }}>❌</Text>
           <Text style={{ fontSize: 18, fontWeight: '700', color: '#000', marginBottom: 8 }}>合并失败</Text>
           <Text style={{ fontSize: 14, color: '#71717a', marginBottom: 8, textAlign: 'center', lineHeight: '22px' }}>
             {failText || '合并失败，请稍后重试'}
           </Text>
-          <Text style={{ fontSize: 14, color: '#71717a', marginBottom: 24, textAlign: 'center', lineHeight: '22px' }}>
-            请让管理员重新生成绑定二维码后再扫码。
-          </Text>
+          {showMergeHint && (
+            <Text style={{ fontSize: 14, color: '#71717a', marginBottom: 24, textAlign: 'center', lineHeight: '22px' }}>
+              请让管理员重新生成绑定二维码后再扫码。
+            </Text>
+          )}
           <Button onClick={() => navigation.safeBack()} style={primaryBtn}>返回</Button>
         </View>
       )}
 
       {status === 'error' && (
-        <View style={{ alignItems: 'center' }}>
+        <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <Text style={{ fontSize: 48, marginBottom: 16 }}>❌</Text>
           <Text style={{ fontSize: 18, fontWeight: '700', color: '#000', marginBottom: 8 }}>绑定失败</Text>
           <Text style={{ fontSize: 14, color: '#71717a', marginBottom: 24, textAlign: 'center', lineHeight: '22px' }}>
