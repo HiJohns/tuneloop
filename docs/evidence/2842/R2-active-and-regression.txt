@@ -1,0 +1,78 @@
+# build=1.0.b8fed83 # commit=b8fed8322b88f05e0d706e226d5981a8022f61c4 # dirty=false
+# tree=b8fed8322b88f05e0d706e226d5981a8022f61c4
+GENERATED_AT_HEAD=b8fed8322b88f05e0d706e226d5981a8022f61c4
+FIX_REF=b8fed8322b88f05e0d706e226d5981a8022f61c4
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-b4649b04 at_ms=1796231543144 wait_ms=58748
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-b4649b04 wait_ms=58748
+[WARNING] No .env file found in common paths
+2026/12/02 17:12:30 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842 sslmode=disable
+2026/12/02 17:12:30 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842
+2026/12/02 17:12:30 [DB] Connected to database 'tuneloop_test_2842'
+=== RUN   TestCreateSite2842_ActiveAdminAssigns
+2026/12/02 17:12:30 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842 sslmode=disable
+2026/12/02 17:12:30 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842
+2026/12/02 17:12:30 [DB] Connected to database 'tuneloop_test_2842'
+
+2026/12/02 17:12:31 [32m/tmp/opencode/tuneloop/wt-2842/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[627.181ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+
+2026/12/02 17:12:31 [31;1m/tmp/opencode/tuneloop/wt-2842/backend/handlers/site.go:611 [35;1mERROR: insert or update on table "site_members" violates foreign key constraint "site_members_tenant_id_fkey" (SQLSTATE 23503)
+[0m[33m[2.462ms] [34;1m[rows:0][0m INSERT INTO "site_members" ("tenant_id","site_id","user_id","role","status","iam_task_id","created_at","updated_at","roles") VALUES ('6edb4607-3874-425b-9c0e-915dee8c6f09','28a8260f-05a7-43c3-aca0-67089ce2b739','d6232c5d-9656-4bcc-8c47-ea9bb0c8e0c8','manager','active','','2026-12-02 17:12:31.725','2026-12-02 17:12:31.725','["manager"]') RETURNING "id","roles"
+    site_create_deferred_roles_2842_test.go:336: CASE_ACTIVE_STATUS=201
+    site_create_deferred_roles_2842_test.go:337: CASE_ACTIVE_ASSIGN=1
+    site_create_deferred_roles_2842_test.go:338: CASE_ACTIVE_TEMPLATE_CODE=site_admin
+    site_create_deferred_roles_2842_test.go:339: CASE_ACTIVE_TEMPLATE_CALLS=1
+    site_create_deferred_roles_2842_test.go:340: CASE_ACTIVE_USER_QUERIES=1
+    site_create_deferred_roles_2842_test.go:341: CASE_ACTIVE_DEFERRED=0
+    site_create_deferred_roles_2842_test.go:342: CASE_ACTIVE_LOCAL_STATUS=active
+    site_create_deferred_roles_2842_test.go:343: CASE_ACTIVE_ROLE_ERRORS=0
+--- PASS: TestCreateSite2842_ActiveAdminAssigns (0.83s)
+PASS
+ok  	tuneloop-backend/handlers	1.459s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796231552938 hold_ms=9794
+CASE_ACTIVE_STATUS=201
+CASE_ACTIVE_ASSIGN=1
+CASE_ACTIVE_TEMPLATE_CODE=site_admin
+CASE_ACTIVE_TEMPLATE_CALLS=1
+CASE_ACTIVE_USER_QUERIES=1
+CASE_ACTIVE_DEFERRED=0
+CASE_ACTIVE_LOCAL_STATUS=active
+CASE_ACTIVE_ROLE_ERRORS=0
+GO_TEST_EXIT=0
+--- legacy CreateSite/UpdateSite regression (exit=0)
+--- PASS: TestUpdateSiteMemberRole2815_PendingSiteAdmin (1.46s)
+--- PASS: TestUpdateSiteMemberRole2815_PendingSiteMemberMultiRole (1.27s)
+--- PASS: TestUpdateSiteMemberRole2815_UnknownKeepsLegacyPath (0.96s)
+--- PASS: TestCreateSite_ExplicitScope_2276 (0.85s)
+--- PASS: TestCreateSite_NilUUIDAdminSkipsTemplate_2479 (0.87s)
+--- PASS: TestCreateSite_EmptyAdminSkipsTemplate_2479 (0.94s)
+--- PASS: TestCreateSite_WithAdminAssignsTemplate_2479 (1.04s)
+--- PASS: TestCreateSite_AdminTemplateRetryKept_2479 (1.94s)
+--- PASS: TestCreateSite_InvalidAdminSkipsTemplate_2479 (1.96s)
+--- PASS: TestCreateSite_NilUUIDAdminSkipsLocalRows_2479 (1.83s)
+--- PASS: TestCreateSite_AnchorIsMerchantOrg_2266 (0.98s)
+--- PASS: TestCreateSiteDuplicateName2581 (0.86s)
+--- PASS: TestCreateSiteCrossMerchantSameName2581 (0.89s)
+--- PASS: TestCreateSiteIAMForbidden2602 (0.89s)
+--- PASS: TestNormalizeSiteName2477 (0.00s)
+--- PASS: TestCreateSiteNormalizedName2477 (0.94s)
+--- PASS: TestCreateSiteEmptyName2477 (0.84s)
+--- PASS: TestUpdateSiteNormalizedNoop2477 (0.87s)
+--- PASS: TestUpdateSiteNormalizedRename2477 (0.87s)
+--- PASS: TestCreateSite_DuplicateNameRejectedByIAM_2455 (0.92s)
+--- PASS: TestCreateSite_CrossTenantSameNameAllowed_2455 (1.06s)
+--- PASS: TestUpdateSite_DuplicateNameRejectedBeforeIAM_2455 (0.88s)
+--- PASS: TestCreateSite_OrphanOrgCompensation_2649 (0.85s)
+--- PASS: TestUpdateSite_WritesIAMBeforeLocal_2457 (0.82s)
+--- PASS: TestUpdateSite_IAMFailureKeepsLocal_2457 (0.79s)
+--- PASS: TestUpdateSite_IAMConflictMapsTo409_2457 (0.84s)
+--- PASS: TestUpdateSite_ForbiddenEscalatesToServiceCredentials_2457 (0.80s)
+--- PASS: TestUpdateSite_NoopRenameSkipsIAM_2457 (0.95s)
+--- PASS: TestUpdateSite_AnchorGuard_2457 (0.89s)
+--- PASS: TestUpdateSite_DuplicateNamePrecheck_2457 (0.78s)
+--- PASS: TestUpdateSite_EmptyNameRejected_2457 (0.84s)
+--- PASS: TestCreateSiteStaffRoleDomain_2462 (0.89s)
+REGRESSION_EXIT=0
+REGRESSION_CASES=32
+REGRESSION_FAILS=0
+REGRESSION_OK=1

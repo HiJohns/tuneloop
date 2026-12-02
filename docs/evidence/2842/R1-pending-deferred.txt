@@ -1,0 +1,49 @@
+# build=1.0.b8fed83 # commit=b8fed8322b88f05e0d706e226d5981a8022f61c4 # dirty=false
+# tree=b8fed8322b88f05e0d706e226d5981a8022f61c4
+GENERATED_AT_HEAD=b8fed8322b88f05e0d706e226d5981a8022f61c4
+FIX_REF=b8fed8322b88f05e0d706e226d5981a8022f61c4
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-b4649b04 at_ms=1796230132930 wait_ms=962226
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-b4649b04 wait_ms=962226
+[WARNING] No .env file found in common paths
+2026/12/02 16:49:00 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842 sslmode=disable
+[test-template] migrations replayed: files=411 up=223 statements=1800 create_table=14 create_index=0 index_guard=283 dml_guard=54 alter_table=1015 add_column=6 version=20261128002
+Built test template tuneloop_test_template
+2026/12/02 16:49:21 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842
+2026/12/02 16:49:21 [DB] Connected to database 'tuneloop_test_2842'
+=== RUN   TestCreateSite2842_PendingAdminDefersRoleTemplate
+2026/12/02 16:49:21 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842 sslmode=disable
+2026/12/02 16:49:21 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842
+2026/12/02 16:49:21 [DB] Connected to database 'tuneloop_test_2842'
+
+2026/12/02 16:49:22 [32m/tmp/opencode/tuneloop/wt-2842/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[924.222ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+
+2026/12/02 16:49:22 [31;1m/tmp/opencode/tuneloop/wt-2842/backend/handlers/site.go:611 [35;1mERROR: insert or update on table "site_members" violates foreign key constraint "site_members_tenant_id_fkey" (SQLSTATE 23503)
+[0m[33m[3.285ms] [34;1m[rows:0][0m INSERT INTO "site_members" ("tenant_id","site_id","user_id","role","status","iam_task_id","created_at","updated_at","roles") VALUES ('2a32b4eb-8e8e-465b-b728-daedb4ac4224','af62b523-a049-434d-8dca-b30cda79759f','da3d1dc7-5e89-4309-9d15-c923ebb8ed76','manager','active','','2026-12-02 16:49:22.605','2026-12-02 16:49:22.605','["manager"]') RETURNING "id","roles"
+    site_create_deferred_roles_2842_test.go:285: CASE_PENDING_STATUS=201
+    site_create_deferred_roles_2842_test.go:286: CASE_PENDING_ASSIGN=0
+    site_create_deferred_roles_2842_test.go:287: CASE_PENDING_TEMPLATE_CALLS=0
+    site_create_deferred_roles_2842_test.go:288: CASE_PENDING_DEFERRED=1
+    site_create_deferred_roles_2842_test.go:289: CASE_PENDING_DEFERRED_CODE=site_admin
+    site_create_deferred_roles_2842_test.go:290: CASE_PENDING_DEFERRED_REASON=pending_activation
+    site_create_deferred_roles_2842_test.go:291: CASE_PENDING_DEFERRED_USER=local
+    site_create_deferred_roles_2842_test.go:292: CASE_PENDING_LOCAL_STATUS=pending
+    site_create_deferred_roles_2842_test.go:293: CASE_PENDING_ROLE_ERRORS=0
+    site_create_deferred_roles_2842_test.go:294: CASE_PENDING_WARN=1
+    site_create_deferred_roles_2842_test.go:295: CASE_PENDING_RETRY_LOGS=0
+--- PASS: TestCreateSite2842_PendingAdminDefersRoleTemplate (1.24s)
+PASS
+ok  	tuneloop-backend/handlers	22.088s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796230163109 hold_ms=30179
+CASE_PENDING_STATUS=201
+CASE_PENDING_ASSIGN=0
+CASE_PENDING_TEMPLATE_CALLS=0
+CASE_PENDING_DEFERRED=1
+CASE_PENDING_DEFERRED_CODE=site_admin
+CASE_PENDING_DEFERRED_REASON=pending_activation
+CASE_PENDING_DEFERRED_USER=local
+CASE_PENDING_LOCAL_STATUS=pending
+CASE_PENDING_ROLE_ERRORS=0
+CASE_PENDING_WARN=1
+CASE_PENDING_RETRY_LOGS=0
+GO_TEST_EXIT=0

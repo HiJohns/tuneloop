@@ -1490,11 +1490,32 @@ POST /api/confirmation-sessions/:id/reject
 {
   "code": 20000,
   "data": {
-    "site_id": "site-002",
-    "created_at": "2026-03-22T10:00:00Z"
+    "id": "site-002",
+    "site": { "id": "site-002", "name": "北京海淀店", "tenant_id": "org-merchant-001", "org_id": "org-site-002" },
+    "iam_org_id": "org-site-002",
+    "iam_admin_id": "user-002"
   }
 }
 ```
+
+> **注（#2842）: 负责人角色分配顺延 / 角色失败透出（`deferred_roles` / `role_errors`）**
+>
+> 本端点通过 IAM `CreateOrganization` **级联建号**创建负责人（恒带 `CallbackURL`、不设 `skip_activation`），
+> 因此邀请分支的 IAM 账号是 **`pending`**：pending 账号在 IAM 侧没有 active 组织关系，分配 `site_admin`
+> 角色模板必然 `404 user not found in organization`。契约如下：
+>
+> - `data.deferred_roles[]`（仅非空时透出）——**角色分配顺延**，形状与成员创建端点 / 单用户创建逐字段一致：
+>   ```json
+>   { "user_id": "<本地 users.id>", "template_code": "site_admin", "reason": "pending_activation" }
+>   ```
+>   `user_id` 语义：本地 `users.id` 优先（`manager_id` 路径即请求给出的 `manager_id`；邀请分支本地行以 IAM 管理员 id 建行，二者相等）。
+> - `data.role_errors[]`（仅非空时透出）——**真实失败**（模板列表拉取失败 / 分配重试耗尽）：
+>   ```json
+>   { "user_id": "<iam 用户 id>", "template_code": "site_admin", "error": "<上游原文>" }
+>   ```
+>   **pending 不入 `role_errors`**（账号状态导致，不是配置失败）。
+> - 本地 `users.status` 取 IAM 真值（邀请 ⇒ pending），不得对 pending 账号谎报 `active`。
+> - `deferred_roles` / `role_errors` 都**不改变创建成功语义**：网点与组织已建，HTTP 仍 `201` / `code` 仍 `20000`。
 
 > **注（#2602 / beaconiam#515）: 授权口径与错误码**
 >
