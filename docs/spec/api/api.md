@@ -494,7 +494,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 > `user_org_relations` 没有 active 行，任何角色写入都会 `404 user not found in organization`。
 > 服务端一律**顺延**为 `deferred_roles[{user_id, template_code, reason=pending_activation}]` + WARN 日志，
 > `role_errors` 只保留真实失败；适用端点：
-> `POST /api/users`（#2800）、`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、
+> `POST /api/users`（#2800）、`POST /api/merchants`（#2819）、`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、
 > `POST /api/admin/merchants/:id/members`（#2788）、`PUT /api/sites/:id/members/:uid`（`data.deferred_roles`）、
 > `PUT /api/admin/merchants/:id/members/:uid`（`data.deferred_roles`）、
 > `PUT /api/admin/transit-sites/:id/members/:user_id`（**顶层** `deferred_roles`）。
@@ -7437,7 +7437,10 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
     "directly_added": ["uuid"],
     "callback_url": "https://example.com/api/iam/confirmation-callback",
     "iam_admin_id": "uuid",
-    "initial_password": "AbCd1234XyZ"
+    "initial_password": "AbCd1234XyZ",
+    "deferred_roles": [
+      {"user_id": "uuid", "template_code": "merchant_admin", "reason": "pending_activation"}
+    ]
   }
 }
 ```
@@ -7446,6 +7449,16 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | initial_password | string | 仅在 `skip_activation=true` 时返回。管理员初始密码，请尽快通知管理员修改 |
+| deferred_roles | array | **仅当管理员账号仍是 pending（邀请分支）时出现**。`[{user_id, template_code, reason}]`，`template_code` 恒为 `merchant_admin`、`reason` 恒为 `pending_activation`。表示角色模板分配被**顺延**（IAM bind 只入队，关系未建立），账号激活后由 IAM 关系恢复补齐。`user_id` 解析顺序见下 |
+
+**pending 管理员与角色顺延（#2819）**：`skip_activation=false` + `admin_name`/`admin_email` 时，管理员经 IAM 建号流程创建为 **pending** 账号，IAM bind 只入队（`user_task_queues`），组织关系尚未建立 —— 此时分配 `merchant_admin` 模板必然 `404 user not found in organization`。服务端因此：
+
+- **顺延**角色分配：不调用 assign，`WARN` 日志 + 响应 `data.deferred_roles`；
+- `role_errors` **只保留真实失败**（列模板失败 / 分配真实失败），不得把账号状态造成的 404 报成「权限分配失败」；
+- 本地 `users` 镜像的 `status` 取 IAM 真值（邀请分支为 `pending`，bind 入队同为 `pending`），不再无条件写 `active`；
+- `deferred_roles[].user_id` 三段解析：① 本地镜像按 `id` 命中 ⇒ `users.id`；② 否则按 `iam_sub` 反查本地镜像 ⇒ 该行 `users.id`；③ 仍无镜像行（邀请刚建号，尚未登录/同步）⇒ 回退 IAM 用户 id（与响应 `admin_uid` 同源）。
+- `skip_activation=true`（直接激活）bind 立即建关系 ⇒ 照常分配模板，**不返回** `deferred_roles`。
+- 与「成员创建与角色变更：密码模式与 pending 角色顺延（#2366 / #2788 / #2800 / #2815）」为同一口径，`deferred_roles` 形状逐字段一致。
 
 **错误码**:
 - `40002`: 商户名已存在
