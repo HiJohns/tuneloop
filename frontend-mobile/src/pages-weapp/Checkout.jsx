@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus } from '../platform'
 import { fetchWaiverEligibility, waiverReasonText, showWaiverIneligible, downloadLetterTemplate, uploadLetterPhoto } from '../utils/depositWaiver'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
+import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
 import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import { formatBeijingDate } from '../utils/format'
 import regions from '../data/regions.json'
@@ -272,9 +273,10 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
       dialog.alert(t("请选择收货地址"))
       return
     }
-    if (useNewAddress && !newAddress.recipient_name) {
-      dialog.alert(t("请填写收货人"))
-      return
+    // #2774: 必填集合与后端 #2765 同口径（district 可选），避免必然失败的保存/下单
+    if (useNewAddress) {
+      const invalidAddress = addressValidationMessage(newAddress)
+      if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
     // #2357: 差额档需 ≥2 位本人担保人（在确认页选择）
     if (depositWaived && selectedGuarantorIds.length < 2) {
@@ -301,9 +303,10 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
 
       if (useNewAddress) {
         if (saveAddress) {
-          try {
-            await addressesApi.create(newAddress)
-          } catch (e) { console.error('save address failed', e) }
+          // #2774: 保存失败不再静默；40002（地址不合法）中止本次下单，其它错误提示后继续
+          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+          if (savedAddress.message) dialog.alert(savedAddress.message)
+          if (savedAddress.blocked) { setSubmitting(false); return }
         }
         deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
       } else {
@@ -952,9 +955,10 @@ function BatchCheckout({ nav }) {
       dialog.alert(t("请选择收货地址"))
       return
     }
-    if (useNewAddress && !newAddress.recipient_name) {
-      dialog.alert(t("请填写收货人"))
-      return
+    // #2774: 必填集合与后端 #2765 同口径（district 可选），避免必然失败的保存/下单
+    if (useNewAddress) {
+      const invalidAddress = addressValidationMessage(newAddress)
+      if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
     // #2352 Rev.2 D3: 确认页不采集担保人/推荐信/档位（档位在支付页自选）。
 
@@ -977,9 +981,10 @@ function BatchCheckout({ nav }) {
 
       if (useNewAddress) {
         if (saveAddress) {
-          try {
-            await addressesApi.create(newAddress)
-          } catch (e) { console.error('save address failed', e) }
+          // #2774: 保存失败不再静默；40002（地址不合法）中止本次下单，其它错误提示后继续
+          const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
+          if (savedAddress.message) dialog.alert(savedAddress.message)
+          if (savedAddress.blocked) { setSubmitting(false); return }
         }
         deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
       } else {

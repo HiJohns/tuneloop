@@ -4,6 +4,7 @@ import { addressesApi, resolveErrorMessage } from '../services/api'
 import { env, dialog, getInputValue } from '../platform'
 import regions from '../data/regions.json'
 import { secondaryButtonStyle, primaryButtonStyle } from '../utils/buttonStyles.mjs'
+import { addressValidationMessage } from '../utils/addressFlow.mjs'
 
 const inputClass = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm'
 const provinceNames = regions.map(r => r.name)
@@ -40,8 +41,9 @@ export default function AddressManager({ user }) {
   }
 
   const handleSave = async () => {
-    if (!form.recipient_name) { dialog.alert('请填写收货人'); return }
-    if (!form.phone) { dialog.alert('请填写手机号'); return }
+    // #2774: 必填校验复用共享出口（与下单页同口径：收货人/手机号/省/市/详细地址，区可选）
+    const invalid = addressValidationMessage(form)
+    if (invalid) { dialog.alert(invalid); return }
     if (form.postal_code && !/^\d{6}$/.test(form.postal_code)) { dialog.alert('邮编格式不正确，请输入6位数字'); return }
     setSaving(true)
     try {

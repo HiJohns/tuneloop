@@ -1,0 +1,49 @@
+# build=1.0.196c654 # commit=196c65440aef74b5bd2876601fcedaec2ed461f4 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796180811218 wait_ms=262301
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=262301
+VALID_MISSING_RECIPIENT=recipient_name
+VALID_MISSING_PHONE=phone
+VALID_MISSING_PROVINCE=province
+VALID_MISSING_CITY=city
+VALID_MISSING_DETAIL=detail
+VALID_TRIM_WHITESPACE=1
+VALID_DISTRICT_OPTIONAL=1
+VALID_COMPLETE=1
+SAVE_OK=1
+SAVE_40002_BLOCK=1
+SAVE_409_CONTINUE=1
+SAVE_NETWORK_CONTINUE=1
+SAVE_FALLBACK_MESSAGE=1
+✔ 必填集合与顺序对齐后端 addressRequiredFields (8.761723ms)
+✔ 空白串按缺失处理（trim 语义） (1.354223ms)
+✔ district 可选：直辖市（district 空）判定合规 (2.701454ms)
+✔ 完整地址返回空提示 (0.376072ms)
+✔ 保存成功：不阻断、无提示 (2.533669ms)
+✔ 40002：阻断下单并透传后端中文文案 (0.817166ms)
+✔ 40900 重复地址：不阻断，提示后继续下单 (1.94448ms)
+✔ 网络错误：不阻断，走中文兜底文案 (0.780244ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 220.71294
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796180811680 hold_ms=462
+VALID_MISSING_RECIPIENT=recipient_name
+VALID_MISSING_PHONE=phone
+VALID_MISSING_PROVINCE=province
+VALID_MISSING_CITY=city
+VALID_MISSING_DETAIL=detail
+VALID_TRIM_WHITESPACE=1
+VALID_DISTRICT_OPTIONAL=1
+VALID_COMPLETE=1
+SAVE_OK=1
+SAVE_40002_BLOCK=1
+SAVE_409_CONTINUE=1
+SAVE_NETWORK_CONTINUE=1
+SAVE_FALLBACK_MESSAGE=1
+NODE_TEST_EXIT=0
+R1_OK=1
+# RESULT=PASS
