@@ -255,25 +255,27 @@ func TestUpdateSiteMemberRole2815_PendingSiteAdmin(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, "pending 改角色不得失败：%s", w.Body.String())
 
 	roles := deferredOf(t, w.Body.Bytes(), "data", "deferred_roles")
+	mock.mu.Lock()
+	binds, assigns := mock.bindCalls, mock.assignCalls
+	mock.mu.Unlock()
+	roleErrors := countKey2815(t, w.Body.Bytes(), "data", "role_errors")
+
+	// 观测值先落 token 再断言：base 树（红样）在同一用例失败时仍要产出机器可判定 token。
+	t.Logf("SITE_ADMIN_HTTP=%d", w.Code)
+	t.Logf("SITE_ADMIN_DEFERRED=%d", len(roles))
+	t.Logf("SITE_ADMIN_ASSIGN=%d", assigns)
+	t.Logf("SITE_ADMIN_ROLE_ERRORS=%d", roleErrors)
+
 	require.Len(t, roles, 1)
 	assert.Equal(t, localUserID, roles[0]["user_id"])
 	assert.Equal(t, "site_admin", roles[0]["template_code"])
 	assert.Equal(t, "pending_activation", roles[0]["reason"])
-
-	mock.mu.Lock()
-	binds, assigns := mock.bindCalls, mock.assignCalls
-	mock.mu.Unlock()
 	assert.Equal(t, 1, binds, "pending 仍会尝试 bind（拿 queued 信号）")
 	assert.Equal(t, 0, assigns, "pending 不得再发无效的 assign 调用")
 
 	var m models.SiteMember
 	require.NoError(t, database.GetDB().Where("site_id = ? AND user_id = ?", siteID, localUserID).First(&m).Error)
 	assert.Equal(t, "site_admin", m.Role, "本地角色仍按请求更新")
-
-	t.Logf("SITE_ADMIN_HTTP=%d", w.Code)
-	t.Logf("SITE_ADMIN_DEFERRED=%d", len(roles))
-	t.Logf("SITE_ADMIN_ASSIGN=%d", assigns)
-	t.Logf("SITE_ADMIN_ROLE_ERRORS=%d", countKey2815(t, w.Body.Bytes(), "data", "role_errors"))
 }
 
 // R1-②: 网点成员降到 site_member 且 roles 含 2 个角色 → IAM status pending 判定顺延，
