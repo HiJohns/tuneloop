@@ -295,25 +295,25 @@ func TestParseHeaderRow(t *testing.T) {
 	}{
 		{
 			name:      "english headers",
-			headerRow: []string{"brand", "category_name"},
+			headerRow: []string{"sn", "category_name"},
 			want: map[string]int{
-				"brand":         0,
+				"sn":            0,
 				"category_name": 1,
 			},
 		},
 		{
 			name:      "chinese headers",
-			headerRow: []string{"品牌", "分类名称"},
+			headerRow: []string{"识别码", "分类名称"},
 			want: map[string]int{
-				"brand":         0,
+				"sn":            0,
 				"category_name": 1,
 			},
 		},
 		{
 			name:      "mixed headers",
-			headerRow: []string{"brand", "分类名称"},
+			headerRow: []string{"sn", "分类名称"},
 			want: map[string]int{
-				"brand":         0,
+				"sn":            0,
 				"category_name": 1,
 			},
 		},
@@ -321,6 +321,15 @@ func TestParseHeaderRow(t *testing.T) {
 			name:      "unknown headers",
 			headerRow: []string{"unknown1", "unknown2"},
 			want:      map[string]int{},
+		},
+		{
+			// #2579 D10 守卫：headerMap 已移除 brand/model/monthly_rate/stock，
+			// 这些字段不得被重新映射；未知列跳过、已知列仍按原始索引取值。
+			name:      "legacy fields ignored",
+			headerRow: []string{"brand", "model", "monthly_rate", "stock", "category_name"},
+			want: map[string]int{
+				"category_name": 4,
+			},
 		},
 	}
 
@@ -335,6 +344,35 @@ func TestParseHeaderRow(t *testing.T) {
 					t.Errorf("parseHeaderRow() field %s = %d, want %d", field, got[field], idx)
 				}
 			}
+			if tt.name == "legacy fields ignored" {
+				assertLegacyHeaderFieldsIgnored2780(t, got)
+			}
 		})
 	}
+}
+
+// assertLegacyHeaderFieldsIgnored2780 guards #2579 D10: fields removed from headerMap
+// (brand / model / monthly_rate / stock) must never be mapped again. Length and index
+// are asserted explicitly — asserting the length alone would hide index drift.
+func assertLegacyHeaderFieldsIgnored2780(t *testing.T, got map[string]int) {
+	t.Helper()
+
+	leaked := 0
+	for _, removed := range []string{"brand", "model", "monthly_rate", "stock"} {
+		if _, ok := got[removed]; ok {
+			leaked++
+		}
+	}
+	idx, ok := got["category_name"]
+	if !ok || idx != 4 || len(got) != 1 || leaked != 0 {
+		t.Fatalf("legacy header guard broken: got=%v (want exactly {category_name:4})", got)
+	}
+
+	ignored := 0
+	if len(got) == 1 && leaked == 0 {
+		ignored = 1
+	}
+	t.Logf("LEGACY_IGNORED=%d", ignored)
+	t.Logf("LEGACY_COUNT=%d", len(got))
+	t.Logf("LEGACY_INDEX=%d", idx)
 }
