@@ -1,0 +1,44 @@
+# build=1.0.6c9a5e6 # commit=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb # dirty=false
+GENERATED_AT_HEAD=97889a17de22859305b134af5a4b601c44c25343
+FIX_REF=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796215027565 wait_ms=234096
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=234096
+[WARNING] No .env file found in common paths
+2026/12/02 12:37:14 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816 sslmode=disable
+2026/12/02 12:37:14 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816
+2026/12/02 12:37:14 [DB] Connected to database 'tuneloop_test_2816'
+=== RUN   TestPendingRoleUnknownStatus2816
+2026/12/02 12:37:14 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816 sslmode=disable
+2026/12/02 12:37:14 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816
+2026/12/02 12:37:14 [DB] Connected to database 'tuneloop_test_2816'
+
+2026/12/02 12:37:15 [32m/tmp/opencode/tuneloop/wt-2816/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[761.302ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "coupons", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 12:37:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33893, clientID=test-ns, namespace=test-ns
+2026/12/02 12:37:15 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 12:37:15 [pendingActivationGuard] WARN pending check unavailable iam_sub=20d83c1c-d2a7-4671-8794-6a77e0c12760: IsUserPending: GetUser returned status 500: {"error":"iam unavailable"}
+2026/12/02 12:37:15 [IAMClient] Assigned role template repair_technician to user 20d83c1c-d2a7-4671-8794-6a77e0c12760 (via user token)
+2026/12/02 12:37:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33893, clientID=test-ns, namespace=test-ns
+2026/12/02 12:37:15 [SetUserRole] Request: userID=6927574a-d49f-4557-9b9e-38513b0d5824 orgID=fa0b47ff-1f9c-4c46-9465-df3cb7745dfd
+2026/12/02 12:37:15 [SetUserRole] orgID overridden by users.OrgID: 287c7c96-c943-4b2a-9e30-37ed11e78664
+2026/12/02 12:37:15 [SetUserRole] request body: role_code=site_member
+2026/12/02 12:37:15 [SetUserRole] IAMSub found by users.id: iamUserID=20d83c1c-d2a7-4671-8794-6a77e0c12760
+2026/12/02 12:37:15 [SetUserRole] Calling IAM: token_len=8 org=287c7c96-c943-4b2a-9e30-37ed11e78664 user=20d83c1c-d2a7-4671-8794-6a77e0c12760 role=STAFF
+2026/12/02 12:37:15 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 12:37:15 [pendingActivationGuard] WARN pending check unavailable iam_sub=20d83c1c-d2a7-4671-8794-6a77e0c12760: IsUserPending: GetUser returned status 500: {"error":"iam unavailable"}
+2026/12/02 12:37:15 [SetUserRole] UpdateUserRoleInOrgWithToken failed: userID=6927574a-d49f-4557-9b9e-38513b0d5824 iamUserID=20d83c1c-d2a7-4671-8794-6a77e0c12760 orgID=287c7c96-c943-4b2a-9e30-37ed11e78664 role=STAFF err=user or organization not found: user=20d83c1c-d2a7-4671-8794-6a77e0c12760 org=287c7c96-c943-4b2a-9e30-37ed11e78664
+    pending_role_change_2816_test.go:398: UNKNOWN_USER_EDIT_HTTP=200
+    pending_role_change_2816_test.go:399: UNKNOWN_USER_EDIT_ROLE_ERRORS=1
+    pending_role_change_2816_test.go:400: UNKNOWN_USER_EDIT_DEFERRED=0
+    pending_role_change_2816_test.go:401: UNKNOWN_SETROLE_HTTP=500
+    pending_role_change_2816_test.go:402: UNKNOWN_SETROLE_DEFERRED=0
+--- PASS: TestPendingRoleUnknownStatus2816 (0.99s)
+PASS
+ok  	tuneloop-backend/handlers	1.661s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796215035829 hold_ms=8264
+UNKNOWN_USER_EDIT_HTTP=200
+UNKNOWN_USER_EDIT_ROLE_ERRORS=1
+UNKNOWN_USER_EDIT_DEFERRED=0
+UNKNOWN_SETROLE_HTTP=500
+UNKNOWN_SETROLE_DEFERRED=0
+GO_TEST_EXIT=0
