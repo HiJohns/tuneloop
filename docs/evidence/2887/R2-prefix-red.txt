@@ -1,0 +1,24 @@
+# build=1.0.7793c263b # commit=7793c263bf4f3bb0d7181b306493055934daab32 # dirty=false
+
+## R2 修前快照必红（现存 3 处被新口径抓到）
+SNAPSHOT_FILE=backend/handlers/site_member_common.go <- 8199ebdea
+SNAPSHOT_FILE=backend/handlers/merchant_member.go <- 8199ebdea
+SNAPSHOT_FILE=backend/handlers/report.go <- 8199ebdea
+EXPR_TOTAL=52
+EXPR_KEYS=28
+EXPR_BASELINE_ROWS=25
+NEW_EXPR=3
+CHECK_EXIT=1
+PARSE_ERROR=0
+PREFIX_RED_DECISIVE=1
+NEW_EXPR: backend/handlers/merchant_member.go|fmt.Sprintf("Failed to add member %s: %s", userID, result.Error.Error())
+NEW_EXPR: backend/handlers/report.go|fmt.Sprintf("Failed to generate report: %v", err)
+NEW_EXPR: backend/handlers/site_member_common.go|fmt.Sprintf("Failed to add member %s: %s", userID, result.Error.Error())
+ASSERT EXPR_TOTAL=52 OK
+ASSERT EXPR_KEYS=28 OK
+ASSERT EXPR_BASELINE_ROWS=25 OK
+ASSERT NEW_EXPR=3 OK
+ASSERT CHECK_EXIT=1 OK
+ASSERT PARSE_ERROR=0 OK
+ASSERT PREFIX_RED_DECISIVE=1 OK
+RESULT: PASS
