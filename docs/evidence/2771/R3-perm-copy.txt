@@ -1,0 +1,26 @@
+# build=1.0.8b09be8 # commit=8b09be8bf022990a2d5ec0bbfbebc0912e14da1f # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796185209864 wait_ms=375524
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=375524
+[WARNING] No .env file found in common paths
+=== RUN   TestErrorCopy2771_Permission
+    error_copy_2771_test.go:140: SYS_PERM_HTTP=403
+    error_copy_2771_test.go:141: SYS_PERM_CODE=40303
+    error_copy_2771_test.go:142: SYS_PERM_MSG=当前账号无权执行此操作
+    error_copy_2771_test.go:143: CUS_PERM_CODE=40305
+    error_copy_2771_test.go:144: CUS_PERM_MSG=当前账号无权执行此操作
+    error_copy_2771_test.go:145: PERM_ASCII_LEAK=0
+    error_copy_2771_test.go:146: COMPAT_PASS_THROUGH=1
+--- PASS: TestErrorCopy2771_Permission (0.00s)
+PASS
+ok  	tuneloop-backend/middleware	0.043s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796185212963 hold_ms=3099
+SYS_PERM_HTTP=403
+SYS_PERM_CODE=40303
+SYS_PERM_MSG=当前账号无权执行此操作
+CUS_PERM_CODE=40305
+CUS_PERM_MSG=当前账号无权执行此操作
+PERM_ASCII_LEAK=0
+COMPAT_PASS_THROUGH=1
+GO_TEST_EXIT=0
+R3_OK=1
+# RESULT=PASS

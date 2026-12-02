@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "issue": 2771,
+  "build": "1.0.8b09be8",
+  "commit": "8b09be8bf022990a2d5ec0bbfbebc0912e14da1f",
+  "dirty": false,
+  "plan_sha256": "1fa4084d1a02d97280c5da749d6d9ce5b22df5c7f1a471e6a60139938313849a",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "environment": "isolated worktree /home/coder/tuneloop-wt/tuneloop/wt-2771 (branch issue-2771, base origin/develop e21824ea6). Go 1.25 toolchain; handler tests use the local Postgres test template (tuneloop_test_template → tuneloop_test_2771). r4 rebuilds the pre-fix source tree from <fix>^ via git archive to freeze the baseline. Heavy commands go through the workflow heavy-run wrapper (host lock).",
+  "gate": {
+    "plan_sha256": "1fa4084d1a02d97280c5da749d6d9ce5b22df5c7f1a471e6a60139938313849a"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2771.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2771/R1-discount-copy.txt"
+      ],
+      "assert": "exit 0 且含 DISC_404_HTTP=404、DISC_404_CODE=40400、DISC_404_MSG=优惠码不存在，请检查后重新输入、DISC_500_CODE=50000、DISC_500_RAW_LEAK=0、DISC_ASCII_LEAK=0",
+      "actual": "PASS：POST /discount-codes/apply {\"code\":\"NOPE-2771\"} → 404/40400「优惠码不存在，请检查后重新输入」（DISC_404_HTTP=404、DISC_404_CODE=40400）；把 database.SetDB 指向不可达实例（DisableAutomaticPing）后调用 GET /discount-codes/usages → 500/50000「查询优惠码使用记录失败，请稍后重试」，响应不含 pq:/sqlstate/连接串（DISC_500_RAW_LEAK=0），404 文案 ASCII 泄漏为 0（DISC_ASCII_LEAK=0）",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "文案仍英文、500 含原始错误、code 变化 → FAIL",
+      "negative_result": "未触发：404 与 500 文案均含 CJK 且无 ASCII 字母；500 响应不含任何原始数据库错误标记。若保留 `discount code not found` 则 DISC_ASCII_LEAK>0；若仍拼 err.Error() 则 DISC_500_RAW_LEAK>0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2771.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2771/R2-batch-copy.txt"
+      ],
+      "assert": "exit 0 且含 BATCH_MISSING_CODE=40001、BATCH_MISSING_MSG=参数不合法：导入会话不能为空、BATCH_UNKNOWN_CODE=40002、BATCH_EXPIRED_CODE=40003、BATCH_CSV_CODE=40003、BATCH_ZIP_CODE=40003、BATCH_EMPTY_CODE=40005、BATCH_ASCII_LEAK=0、BATCH_RAW_LEAK=0",
+      "actual": "PASS：ExecuteBatchImport 空对象 → 400/40001「参数不合法：导入会话不能为空」（bindmsg 作用域把 session_id 称为「导入会话」）；未知 session → 40002、过期 session（CreatedAt 回拨 31 分钟）→ 40003；Preview 缺商户上下文 → 40001、非 .csv → 40003、空 CSV（仅表头）→ 40005；UploadBatchMedia 无 session_id → 40001。所有分支含 CJK 且 ASCII 段 ⊆ 豁免集（BATCH_ASCII_LEAK=0）、无原始错误串（BATCH_RAW_LEAK=0）",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "任一分支仍英文/拼原始错误/code 变化 → FAIL",
+      "negative_result": "未触发：六个 400 分支的 code 与修前基线逐条一致，文案全部中文；绑定失败走 bindmsg 作用域（「导入会话」而非「支付会话」）。若保留 `session_id is required` 则 BATCH_ASCII_LEAK>0；若改码（40001→40002）用例直接失败",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2771.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2771/R3-perm-copy.txt"
+      ],
+      "assert": "exit 0 且含 SYS_PERM_HTTP=403、SYS_PERM_CODE=40303、SYS_PERM_MSG=当前账号无权执行此操作、CUS_PERM_CODE=40305、CUS_PERM_MSG=当前账号无权执行此操作、PERM_ASCII_LEAK=0、COMPAT_PASS_THROUGH=1",
+      "actual": "PASS：RequireSysPerm 缺位 → 403/40303「当前账号无权执行此操作」；RequireSysPermOrRole 角色不匹配 → 403/40303 同文案；RequireCusPerm 缺位 → 403/40305 同文案；RequireAnyCusPerm 全缺 → 403/40305 同文案；兼容语义 sys_perm==0 仍放行（COMPAT_PASS_THROUGH=1）；403 文案无 ASCII 字母（PERM_ASCII_LEAK=0）",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "403 文案仍英文、code 变化、sys_perm=0 被拒 → FAIL",
+      "negative_result": "未触发：四个入口均为 403 + 原 code + 中文文案，且 sys_perm==0 仍 200。若改码或仍返回英文则用例失败；若把放行分支一起改掉则 COMPAT_PASS_THROUGH=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2771.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2771/R4-ascii-gate.txt"
+      ],
+      "assert": "exit 0 且含 NEW_ASCII=0、BASELINE_ROWS>0、SELF_TEST_DETECTED=1、SELF_TEST_CLEAN=0、UPDATE_IDEMPOTENT=1、REMOVED>=15",
+      "actual": "PASS：基线由 <fix>^ 源码生成（BASELINE_ROWS=1065，唯一键冻结）；修后工作树 --check → NEW_ASCII=0、REMOVED=15（本单修掉的 15 条唯一条目）；两次 --update-baseline 产物字节一致（UPDATE_IDEMPOTENT=1）；--self-test 的脏样本被判红（SELF_TEST_DETECTED=1）、干净样本零命中（SELF_TEST_CLEAN=0）",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "新增 ASCII 未判红、自测夹具未检出、基线非法当 0 → FAIL",
+      "negative_result": "未触发：NEW_ASCII=0（未新增纯 ASCII 文案），自检夹具可判红，基线连续两次生成字节一致。若基线缺失/为空脚本 exit 2（不静默当 0）；若有人新增一条英文文案则 --check exit 1 且 NEW_ASCII>0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2771.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2771/R5-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：go build ./... exit 0（BUILD_EXIT=0）；gofmt -l 对 6 个改动 Go 文件无输出（GOFMT_DIFF=0）；go test ./handlers ./middleware -run '^$' 编译冒烟 exit 0（COMPILE_SMOKE_EXIT=0）",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "编译失败/gofmt 有差异/编译冒烟非 0 → FAIL",
+      "negative_result": "未触发：编译、gofmt、编译冒烟均通过。若 bindmsg 作用域映射或新测试引用写错，编译会失败",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2771.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2771/R6-docs.txt"
+      ],
+      "assert": "exit 0 且含 API_403_404_RULE=1、API_AUTH_MACHINE_CODE_EXEMPT=1、API_TECH_TOKEN_EXEMPT=1",
+      "actual": "PASS：api.md §1.3 已写入「403/404 业务分支文案」段（含 40303/40400 与中文要求）、IAM 401 机器码豁免（account_inactive / token_revoked）、技术标识豁免（.csv/.zip/SN），三个 token 均为 1",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "文档未写 403/404 口径或未列豁免 → FAIL",
+      "negative_result": "未触发：§1.3 段落同时含 403/404 规则与两类豁免。若只写 400/5xx 或漏掉机器码/技术标识豁免，对应 token 为 0",
+      "pass": true
+    }
+  ]
+}

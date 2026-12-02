@@ -1,0 +1,19 @@
+# build=1.0.8b09be8 # commit=8b09be8bf022990a2d5ec0bbfbebc0912e14da1f # dirty=false
+--- go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796185907393 wait_ms=542280
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=542280
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796185930115 hold_ms=22722
+
+--- gofmt -l (changed go files)
+
+--- go test ./handlers ./middleware -run '^$' (compile smoke)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796186047606 wait_ms=116088
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=116088
+ok  	tuneloop-backend/handlers	2.593s [no tests to run]
+ok  	tuneloop-backend/middleware	0.031s [no tests to run]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796186062268 hold_ms=14662
+BUILD_EXIT=0
+GOFMT_DIFF=0
+COMPILE_SMOKE_EXIT=0
+R5_OK=1
+# RESULT=PASS

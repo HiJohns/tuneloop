@@ -1,0 +1,33 @@
+# build=1.0.8b09be8 # commit=8b09be8bf022990a2d5ec0bbfbebc0912e14da1f # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796184819327 wait_ms=39381
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=39381
+[WARNING] No .env file found in common paths
+2026/12/02 04:13:51 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2771 sslmode=disable
+2026/12/02 04:13:52 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2771
+2026/12/02 04:13:52 [DB] Connected to database 'tuneloop_test_2771'
+=== RUN   TestErrorCopy2771_BatchImport
+    error_copy_2771_test.go:250: BATCH_MISSING_CODE=40001
+    error_copy_2771_test.go:251: BATCH_MISSING_MSG=参数不合法：导入会话不能为空
+    error_copy_2771_test.go:252: BATCH_UNKNOWN_CODE=40002
+    error_copy_2771_test.go:253: BATCH_EXPIRED_CODE=40003
+    error_copy_2771_test.go:254: BATCH_CSV_CODE=40003
+    error_copy_2771_test.go:255: BATCH_ZIP_CODE=40003
+    error_copy_2771_test.go:256: BATCH_EMPTY_CODE=40005
+    error_copy_2771_test.go:257: BATCH_ASCII_LEAK=0
+    error_copy_2771_test.go:258: BATCH_RAW_LEAK=0
+--- PASS: TestErrorCopy2771_BatchImport (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.036s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796184832583 hold_ms=13256
+BATCH_MISSING_CODE=40001
+BATCH_MISSING_MSG=参数不合法：导入会话不能为空
+BATCH_UNKNOWN_CODE=40002
+BATCH_EXPIRED_CODE=40003
+BATCH_CSV_CODE=40003
+BATCH_ZIP_CODE=40003
+BATCH_EMPTY_CODE=40005
+BATCH_ASCII_LEAK=0
+BATCH_RAW_LEAK=0
+GO_TEST_EXIT=0
+R2_OK=1
+# RESULT=PASS
