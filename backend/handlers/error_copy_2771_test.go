@@ -32,6 +32,7 @@ import (
 const (
 	msgNoPermission = "当前账号无权执行此操作"
 	msgCodeNotFound = "优惠码不存在，请检查后重新输入"
+	msgZipOnly2771  = "仅支持压缩包（.zip）文件"
 )
 
 func hasCJK2771(s string) bool {
@@ -127,8 +128,12 @@ func withTenant2771(req *http.Request, tenantID string) *http.Request {
 }
 
 // multipartHandler2771 drives one handler with a single uploaded file.
-func multipartHandler2771(t *testing.T, handler gin.HandlerFunc, path, filename string, content []byte, tenantID string) (*httptest.ResponseRecorder, apiResp2771) {
+// forms 是随文件一起提交的表单字段（例如 media 上传的 session_id）——
+// #2771 Round 1 Bug 1：缺少 session_id 会让 UploadBatchMedia 提前走「会话不存在」
+// 分支，被测的「非 .zip」分支根本不会执行。
+func multipartHandler2771(t *testing.T, handler gin.HandlerFunc, path, filename string, content []byte, tenantID string, forms ...string) (*httptest.ResponseRecorder, apiResp2771) {
 	t.Helper()
+	require.Zero(t, len(forms)%2, "forms must be key/value pairs")
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	router.POST(path, handler)
@@ -139,6 +144,9 @@ func multipartHandler2771(t *testing.T, handler gin.HandlerFunc, path, filename 
 	require.NoError(t, err)
 	_, err = part.Write(content)
 	require.NoError(t, err)
+	for i := 0; i < len(forms); i += 2 {
+		require.NoError(t, writer.WriteField(forms[i], forms[i+1]))
+	}
 	require.NoError(t, writer.Close())
 
 	req := httptest.NewRequest(http.MethodPost, path, &body)
@@ -193,16 +201,33 @@ func TestErrorCopy2771_Discount(t *testing.T) {
 func TestErrorCopy2771_BatchImport(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
+	// asserted 收集本轮所有被断言的消息，BATCH_ASCII_LEAK / BATCH_RAW_LEAK 由它
+	// 机器计算（#2771 Round 1 Bug 2：此前两个 token 是手写常量，且不含 ZIP 分支文案）。
+	asserted := make([]string, 0, 12)
+
 	// 1) 缺 session_id（字段缺失）→ bindmsg 作用域称呼「导入会话」
 	rec, resp := jsonHandler2771(t, ExecuteBatchImport, "/instruments/batch-import", `{}`, "tenant-2771")
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 	require.Equal(t, 40001, resp.Code)
 	require.Equal(t, "参数不合法：导入会话不能为空", resp.Message)
+	missing := resp
+	asserted = append(asserted, resp.Message)
+
+	// 1b) 语法错误体（G0 R2 声明的 fixture：{"probe":"\x17"}）→ 统一的语法错误文案，
+	//     不得回显 Go decoder 原文（#2771 Round 1 Bug 3）。
+	syntaxRec, syntaxResp := jsonHandler2771(t, ExecuteBatchImport, "/instruments/batch-import", "{\"probe\":\"\x17\"}", "tenant-2771")
+	require.Equal(t, http.StatusBadRequest, syntaxRec.Code)
+	require.Equal(t, 40001, syntaxResp.Code)
+	require.Equal(t, "请求体格式不正确，请检查后重试", syntaxResp.Message)
+	require.True(t, hasCJK2771(syntaxResp.Message))
+	asserted = append(asserted, syntaxResp.Message)
 
 	// 2) 未知 session
 	_, resp = jsonHandler2771(t, ExecuteBatchImport, "/instruments/batch-import", `{"session_id":"nope-2771"}`, "tenant-2771")
 	require.Equal(t, 40002, resp.Code)
 	require.Equal(t, "导入会话不存在或已失效，请重新上传文件", resp.Message)
+	unknown := resp
+	asserted = append(asserted, resp.Message)
 
 	// 3) 过期 session（31 分钟前创建）
 	importSessions["sess-2771-expired"] = &ImportSession{TenantID: "tenant-2771", CreatedAt: time.Now().Add(-31 * time.Minute)}
@@ -210,50 +235,80 @@ func TestErrorCopy2771_BatchImport(t *testing.T) {
 	_, resp = jsonHandler2771(t, ExecuteBatchImport, "/instruments/batch-import", `{"session_id":"sess-2771-expired"}`, "tenant-2771")
 	require.Equal(t, 40003, resp.Code)
 	require.Equal(t, "导入会话已过期（超过 30 分钟），请重新上传文件", resp.Message)
+	expired := resp
+	asserted = append(asserted, resp.Message)
 
 	// 4) 缺少商户上下文
 	_, resp = jsonHandler2771(t, PreviewBatchImport, "/instruments/batch-import/preview", ``, "")
 	require.Equal(t, 40001, resp.Code)
 	require.Equal(t, "当前账号缺少商户上下文，请重新登录", resp.Message)
+	asserted = append(asserted, resp.Message)
 
 	// 5) 非 CSV 文件
 	_, resp = multipartHandler2771(t, PreviewBatchImport, "/instruments/batch-import/preview", "rows.txt", []byte("sn,name\n"), "tenant-2771")
 	require.Equal(t, 40003, resp.Code)
 	require.Equal(t, "仅支持逗号分隔（.csv）文件", resp.Message)
+	csvCode := resp
+	asserted = append(asserted, resp.Message)
 
 	// 6) 空 CSV（无数据行）
 	_, resp = multipartHandler2771(t, PreviewBatchImport, "/instruments/batch-import/preview", "rows.csv", []byte("识别码,分类名称\n"), "tenant-2771")
 	require.Equal(t, 40005, resp.Code)
 	require.Equal(t, "CSV 文件为空或没有数据行", resp.Message)
+	empty := resp
+	asserted = append(asserted, resp.Message)
 
-	// 7) 非 ZIP 文件（media 上传，需先有 session）
+	// 7) 非 ZIP 文件（media 上传，带有效 session_id → 真正命中「非 .zip」分支）
+	//    #2771 Round 1 Bug 1：此前未提交 session_id，断言的是「会话不存在」分支。
 	importSessions["sess-2771-media"] = &ImportSession{TenantID: "tenant-2771", CreatedAt: time.Now()}
 	defer delete(importSessions, "sess-2771-media")
-	rec, resp = multipartHandler2771(t, UploadBatchMedia, "/instruments/batch-import/media", "media.csv", []byte("sn\n"), "tenant-2771")
-	// session_id 走 PostForm，此处缺失 → 会话不存在分支
-	require.Equal(t, http.StatusBadRequest, rec.Code)
-	require.Equal(t, 40001, resp.Code)
-	require.Equal(t, "导入会话不存在或已失效，请重新上传文件", resp.Message)
-	require.True(t, hasCJK2771(resp.Message))
 
-	// 全部 400 分支均不得回显原始错误 / 非豁免 ASCII
-	for _, message := range []string{
-		resp.Message,
-		"参数不合法：导入会话不能为空",
-		"仅支持逗号分隔（.csv）文件",
-		"CSV 文件为空或没有数据行",
-	} {
-		require.Empty(t, rawLeaks2771(message), "message=%q", message)
-		require.Empty(t, asciiLeaks2771(message), "message=%q", message)
+	// 7a) 对照：不提交 session_id → 走「会话不存在」（40001），证明第 7 步的 40003
+	//     确实来自 session 有效时的「非 .zip」分支，而不是被前一个分支吞掉。
+	ctrlRec, ctrlResp := multipartHandler2771(t, UploadBatchMedia, "/instruments/batch-import/media",
+		"media.csv", []byte("sn\n"), "tenant-2771")
+	require.Equal(t, http.StatusBadRequest, ctrlRec.Code)
+	require.Equal(t, 40001, ctrlResp.Code, "无 session_id 必须先命中会话校验")
+	require.NotEqual(t, msgZipOnly2771, ctrlResp.Message, "对照分支不得返回非 zip 文案")
+	asserted = append(asserted, ctrlResp.Message)
+
+	zipRec, zipResp := multipartHandler2771(t, UploadBatchMedia, "/instruments/batch-import/media",
+		"media.csv", []byte("sn\n"), "tenant-2771", "session_id", "sess-2771-media")
+	require.Equal(t, http.StatusBadRequest, zipRec.Code)
+	require.Equal(t, 40003, zipResp.Code, "非 zip 文件必须返回 40003")
+	require.Equal(t, msgZipOnly2771, zipResp.Message)
+	require.True(t, hasCJK2771(zipResp.Message))
+	asserted = append(asserted, zipResp.Message)
+
+	// 8) 同一「非 .zip」分支的旧入口 BatchImportInstruments（真 ZIP 之外的扩展名）
+	legacyRec, legacyResp := multipartHandler2771(t, BatchImportInstruments, "/instruments/batch-import/legacy",
+		"rows.csv", []byte("sn,name\n"), "tenant-2771")
+	require.Equal(t, http.StatusBadRequest, legacyRec.Code)
+	require.Equal(t, 40003, legacyResp.Code, "BatchImportInstruments 非 zip 文件必须返回 40003")
+	require.Equal(t, msgZipOnly2771, legacyResp.Message)
+	asserted = append(asserted, legacyResp.Message)
+
+	// 全部被断言的 400 分支均不得回显原始错误 / 非豁免 ASCII（机器求和，非手写常量）
+	// 计数器自检：英文文案/原始 decoder 文本必须被判红，否则 *_LEAK=0 是空断言。
+	require.NotEmpty(t, asciiLeaks2771("Only ZIP files are supported"), "泄漏计数器不得放行英文文案")
+	require.NotEmpty(t, rawLeaks2771("invalid character '\\x17' in string literal"), "泄漏计数器不得放行 decoder 原文")
+
+	asciiLeakCount := 0
+	rawLeakCount := 0
+	for _, message := range asserted {
+		asciiLeakCount += len(asciiLeaks2771(message))
+		rawLeakCount += len(rawLeaks2771(message))
 	}
+	require.Zero(t, asciiLeakCount, "messages=%q", asserted)
+	require.Zero(t, rawLeakCount, "messages=%q", asserted)
 
-	t.Logf("BATCH_MISSING_CODE=%d", 40001)
-	t.Logf("BATCH_MISSING_MSG=%s", "参数不合法：导入会话不能为空")
-	t.Logf("BATCH_UNKNOWN_CODE=%d", 40002)
-	t.Logf("BATCH_EXPIRED_CODE=%d", 40003)
-	t.Logf("BATCH_CSV_CODE=%d", 40003)
-	t.Logf("BATCH_ZIP_CODE=%d", 40003)
-	t.Logf("BATCH_EMPTY_CODE=%d", 40005)
-	t.Logf("BATCH_ASCII_LEAK=%d", 0)
-	t.Logf("BATCH_RAW_LEAK=%d", 0)
+	t.Logf("BATCH_MISSING_CODE=%d", missing.Code)
+	t.Logf("BATCH_MISSING_MSG=%s", missing.Message)
+	t.Logf("BATCH_UNKNOWN_CODE=%d", unknown.Code)
+	t.Logf("BATCH_EXPIRED_CODE=%d", expired.Code)
+	t.Logf("BATCH_CSV_CODE=%d", csvCode.Code)
+	t.Logf("BATCH_ZIP_CODE=%d", zipResp.Code)
+	t.Logf("BATCH_EMPTY_CODE=%d", empty.Code)
+	t.Logf("BATCH_ASCII_LEAK=%d", asciiLeakCount)
+	t.Logf("BATCH_RAW_LEAK=%d", rawLeakCount)
 }
