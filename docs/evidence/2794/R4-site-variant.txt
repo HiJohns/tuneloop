@@ -1,0 +1,90 @@
+# build=1.0.78370e2 # commit=78370e2200df6c95d5b561b1f19d1cf2d90b3539 # dirty=false
+GENERATED_AT_HEAD=78370e2200df6c95d5b561b1f19d1cf2d90b3539
+FIX_REF=78370e2200df6c95d5b561b1f19d1cf2d90b3539
+
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-bc8141c9 at_ms=1796201038948 wait_ms=38064
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-bc8141c9 wait_ms=38064
+[WARNING] No .env file found in common paths
+2026/12/02 08:44:19 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2794 sslmode=disable
+2026/12/02 08:44:20 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2794
+2026/12/02 08:44:20 [DB] Connected to database 'tuneloop_test_2794'
+=== RUN   TestAccountMergeSiteVariant_2794
+=== RUN   TestAccountMergeSiteVariant_2794/granted
+2026/12/02 08:44:21 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2794 sslmode=disable
+2026/12/02 08:44:21 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2794
+2026/12/02 08:44:21 [DB] Connected to database 'tuneloop_test_2794'
+
+2026/12/02 08:44:23 [32m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[1283.555ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+
+2026/12/02 08:44:23 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/account_merge.go:502 [35;1mrecord not found
+[0m[33m[0.944ms] [34;1m[rows:0][0m SELECT * FROM "site_members" WHERE tenant_id = 'e513bc80-363d-4b2f-b34f-261ec57409fc' AND site_id = '1565e35e-47f3-40d2-937b-6f47ec1963b9' AND user_id = 'c63c771b-145c-4587-adae-d0173f7dfdaa' ORDER BY "site_members"."id" LIMIT 1
+
+2026/12/02 08:44:23 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/user_cache.go:51 [35;1mrecord not found
+[0m[33m[0.714ms] [34;1m[rows:0][0m SELECT * FROM "merchant_members" WHERE user_id = 'c63c771b-145c-4587-adae-d0173f7dfdaa' AND status = 'active' ORDER BY created_at ASC,"merchant_members"."id" LIMIT 1
+2026/12/02 08:44:23 [UserCache] reconciled user=c63c771b-145c-4587-adae-d0173f7dfdaa role=site_member tenant=e513bc80-363d-4b2f-b34f-261ec57409fc org=f1b2941f-fbb6-432a-8d83-9d5a21f288e3
+
+2026/12/02 08:44:23 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/user_cache.go:51 [35;1mrecord not found
+[0m[33m[0.718ms] [34;1m[rows:0][0m SELECT * FROM "merchant_members" WHERE user_id = '7f008ef6-6f3a-4e54-a163-4cd984894e34' AND status = 'active' ORDER BY created_at ASC,"merchant_members"."id" LIMIT 1
+
+2026/12/02 08:44:23 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/user_cache.go:65 [35;1mrecord not found
+[0m[33m[0.433ms] [34;1m[rows:0][0m SELECT * FROM "site_members" WHERE user_id = '7f008ef6-6f3a-4e54-a163-4cd984894e34' AND status = 'active' ORDER BY created_at ASC,"site_members"."id" LIMIT 1
+2026/12/02 08:44:23 [UserCache] reconciled user=7f008ef6-6f3a-4e54-a163-4cd984894e34 role=USER tenant=00000000-0000-0000-0000-000000000000 org=00000000-0000-0000-0000-000000000000
+2026/12/02 08:44:23 [AccountMerge] local staff data migrated: 7f008ef6-6f3a-4e54-a163-4cd984894e34 (iam-X-2794) -> c63c771b-145c-4587-adae-d0173f7dfdaa (iam-Y-2794); migrated_rows=1 skipped_rows=0 authority_orgs=1 closed invites=0 confirm_sessions=0
+    account_merge_2794_test.go:329: GRANTED_MIGRATED=1
+    account_merge_2794_test.go:330: GRANTED_Y_ROLE=site_member
+    account_merge_2794_test.go:331: GRANTED_ROLES_HAS_REPAIR_TECH=1
+=== RUN   TestAccountMergeSiteVariant_2794/ungranted
+
+2026/12/02 08:44:24 [32m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[913.769ms] [33m[rows:0][35m TRUNCATE TABLE "audit_logs", "membership_levels", "merchants", "pricing_templates", "site_members", "sites", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/12/02 08:44:24 [AccountMerge] site_members row cfec0213-538e-4990-b49b-512d50c6e304: IAM grants no staff identity in org 687db815-db04-446e-ac65-090ddea91cd6; not migrated
+
+2026/12/02 08:44:24 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/user_cache.go:51 [35;1mrecord not found
+[0m[33m[0.382ms] [34;1m[rows:0][0m SELECT * FROM "merchant_members" WHERE user_id = '09423249-6261-4294-bc25-d80ba93cb6f3' AND status = 'active' ORDER BY created_at ASC,"merchant_members"."id" LIMIT 1
+
+2026/12/02 08:44:24 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/user_cache.go:65 [35;1mrecord not found
+[0m[33m[0.536ms] [34;1m[rows:0][0m SELECT * FROM "site_members" WHERE user_id = '09423249-6261-4294-bc25-d80ba93cb6f3' AND status = 'active' ORDER BY created_at ASC,"site_members"."id" LIMIT 1
+2026/12/02 08:44:24 [UserCache] reconciled user=09423249-6261-4294-bc25-d80ba93cb6f3 role=USER tenant=00000000-0000-0000-0000-000000000000 org=00000000-0000-0000-0000-000000000000
+
+2026/12/02 08:44:24 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/user_cache.go:51 [35;1mrecord not found
+[0m[33m[0.571ms] [34;1m[rows:0][0m SELECT * FROM "merchant_members" WHERE user_id = 'bedfe03c-7e98-4059-8cf4-00dd51d4d93c' AND status = 'active' ORDER BY created_at ASC,"merchant_members"."id" LIMIT 1
+2026/12/02 08:44:24 [UserCache] reconciled user=bedfe03c-7e98-4059-8cf4-00dd51d4d93c role=site_member tenant=2b407683-3d9e-408a-9350-78c26c139bf1 org=687db815-db04-446e-ac65-090ddea91cd6
+2026/12/02 08:44:24 [AccountMerge] local staff data migrated: bedfe03c-7e98-4059-8cf4-00dd51d4d93c (iam-X-2794) -> 09423249-6261-4294-bc25-d80ba93cb6f3 (iam-Y-2794); migrated_rows=0 skipped_rows=1 authority_orgs=1 closed invites=0 confirm_sessions=0
+    account_merge_2794_test.go:347: UNGRANTED_MIGRATED=0
+    account_merge_2794_test.go:348: UNGRANTED_Y_SITE_ROWS=0
+=== RUN   TestAccountMergeSiteVariant_2794/missing_site_row
+
+2026/12/02 08:44:25 [32m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[707.499ms] [33m[rows:0][35m TRUNCATE TABLE "audit_logs", "membership_levels", "merchants", "pricing_templates", "site_members", "sites", "tenants", "users" RESTART IDENTITY CASCADE[0m
+
+2026/12/02 08:44:25 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/account_merge.go:485 [35;1mrecord not found
+[0m[33m[0.737ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE id = 'd9d36f3e-e565-4f13-9a91-56c8e2d97c75' ORDER BY "sites"."id" LIMIT 1
+2026/12/02 08:44:25 [AccountMerge] site_members row ed5daee4-739d-4827-9524-ecfe95c775b9: site d9d36f3e-e565-4f13-9a91-56c8e2d97c75 not found; leaving it on the retired account
+2026/12/02 08:44:25 [AccountMerge] merchant_members row ff64b328-fc36-4d50-b901-21bb040df5e8: IAM grants no staff identity in org 69a6b0eb-c198-4f0a-8ad8-7642759701f7; not migrated
+
+2026/12/02 08:44:25 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/user_cache.go:51 [35;1mrecord not found
+[0m[33m[0.428ms] [34;1m[rows:0][0m SELECT * FROM "merchant_members" WHERE user_id = '0011bb7d-a04c-4c93-a31a-18d76be4a139' AND status = 'active' ORDER BY created_at ASC,"merchant_members"."id" LIMIT 1
+
+2026/12/02 08:44:25 [31;1m/home/coder/worktrees/tuneloop/wt-2794/backend/handlers/user_cache.go:65 [35;1mrecord not found
+[0m[33m[0.487ms] [34;1m[rows:0][0m SELECT * FROM "site_members" WHERE user_id = '0011bb7d-a04c-4c93-a31a-18d76be4a139' AND status = 'active' ORDER BY created_at ASC,"site_members"."id" LIMIT 1
+2026/12/02 08:44:25 [UserCache] reconciled user=0011bb7d-a04c-4c93-a31a-18d76be4a139 role=USER tenant=00000000-0000-0000-0000-000000000000 org=00000000-0000-0000-0000-000000000000
+2026/12/02 08:44:25 [UserCache] reconciled user=ca439ed5-0edd-44f9-841c-15d1596ae556 role=merchant_staff tenant=69a6b0eb-c198-4f0a-8ad8-7642759701f7 org=69a6b0eb-c198-4f0a-8ad8-7642759701f7
+2026/12/02 08:44:25 [AccountMerge] local staff data migrated: ca439ed5-0edd-44f9-841c-15d1596ae556 (iam-X-2794) -> 0011bb7d-a04c-4c93-a31a-18d76be4a139 (iam-Y-2794); migrated_rows=0 skipped_rows=2 authority_orgs=0 closed invites=0 confirm_sessions=0
+    account_merge_2794_test.go:382: MISSING_SITE_MIGRATED=0
+    account_merge_2794_test.go:383: MISSING_SITE_ROWS_KEPT=1
+--- PASS: TestAccountMergeSiteVariant_2794 (4.50s)
+    --- PASS: TestAccountMergeSiteVariant_2794/granted (2.24s)
+    --- PASS: TestAccountMergeSiteVariant_2794/ungranted (1.32s)
+    --- PASS: TestAccountMergeSiteVariant_2794/missing_site_row (0.94s)
+PASS
+ok  	tuneloop-backend/handlers	6.705s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796201066160 hold_ms=27212
+GRANTED_MIGRATED=1
+GRANTED_Y_ROLE=site_member
+GRANTED_ROLES_HAS_REPAIR_TECH=1
+UNGRANTED_MIGRATED=0
+UNGRANTED_Y_SITE_ROWS=0
+MISSING_SITE_MIGRATED=0
+MISSING_SITE_ROWS_KEPT=1
+GO_TEST_EXIT=0

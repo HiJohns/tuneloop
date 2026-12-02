@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "issue": 2794,
+  "build": "1.0.78370e2",
+  "commit": "78370e2200df6c95d5b561b1f19d1cf2d90b3539",
+  "dirty": false,
+  "plan_sha256": "bb584744187074ff5adb77ecffd48b10a9492cc3c8f18f421d9c51f55c928da3",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2794 (branch issue-2794, base origin/develop 71c1525d); one-off PostgreSQL 127.0.0.1:15433 TUNELOOP_TEST_DB=tuneloop_test_2794; IAM via httptest fake (details endpoint organizations[]); heavy-lock scope=host via heavy-run.sh; GOCACHE isolated under tmp/ for R5/R6 rerun (shared cache was trimmed by a concurrent host build)",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2794.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2794/R1-iam-relations-parse.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、REL_PARSE_TEXT=1、REL_PARSE_ARRAY=1、REL_PARSE_EMPTY_OK=1、REL_PARSE_NESTED=1、REL_404_IS_NOT_FOUND=1、REL_500_ERROR=1、REL_EMPTY_ON_ERROR=0",
+      "actual": "PASS；tokens=REL_PARSE_TEXT=1 REL_PARSE_ARRAY=1 REL_PARSE_EMPTY_OK=1 REL_PARSE_NESTED=1 REL_404_IS_NOT_FOUND=1 REL_500_ERROR=1 REL_EMPTY_ON_ERROR=0 GO_TEST_EXIT=0",
+      "expected": "PASS（8 个 token 全为期望值）",
+      "negative": "空串被当成解析错误、数组形态不识别、非 200 降级为空集合 → FAIL",
+      "negative_result": "未单独执行变异：负例由 REL_EMPTY_ON_ERROR=0 与 REL_404_IS_NOT_FOUND=1/REL_500_ERROR=1 断言承载——500 路径实测返回 error（若降级为空集合该 token 变 1）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2794.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2794/R2-grant-migrate.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、MIGRATED_ROWS=1、Y_MERCHANT_ROWS=1、Y_ROLE=merchant_staff、Y_ROLES_HAS_MERCHANT_STAFF=1、Y_TENANT_MATCH=1、X_STATUS=obsolete、AUDIT_ROWS=1、AUDIT_STAFF_TRANSFER=migrated",
+      "actual": "PASS；tokens=MIGRATED_ROWS=1 Y_MERCHANT_ROWS=1 Y_ROLE=merchant_staff Y_ROLES_HAS_MERCHANT_STAFF=1 Y_TENANT_MATCH=1 X_STATUS=obsolete AUDIT_ROWS=1 AUDIT_STAFF_TRANSFER=migrated GO_TEST_EXIT=0",
+      "expected": "PASS（9 个 token 全为期望值）",
+      "negative": "授权存在却不迁移、users.roles 缺 merchant_staff、审计缺失或 2 条 → FAIL",
+      "negative_result": "已实测红：去掉 B2.4 的 setUserRolesMirror（account_merge.go 变异）后同一用例 FAIL——Y_ROLES_HAS_MERCHANT_STAFF=0（断言 expect 1）；恢复后 PASS。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2794.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2794/R3-no-grant-skip.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、Y_MERCHANT_ROWS_ZERO=1、X_MERCHANT_ROWS_KEPT=1、Y_ROLE=USER、Y_ROLES_EMPTY=1、Y_TENANT_ZERO=1、AUDIT_ROWS=1、AUDIT_STAFF_TRANSFER=skipped_no_iam_grant、AUDIT_STAFF_ROWS_SKIPPED=1",
+      "actual": "PASS；tokens=Y_MERCHANT_ROWS_ZERO=1 X_MERCHANT_ROWS_KEPT=1 Y_ROLE=USER Y_ROLES_EMPTY=1 Y_TENANT_ZERO=1 AUDIT_ROWS=1 AUDIT_STAFF_TRANSFER=skipped_no_iam_grant AUDIT_STAFF_ROWS_SKIPPED=1 GO_TEST_EXIT=0",
+      "expected": "PASS（9 个 token 全为期望值）",
+      "negative": "未授权仍迁移（本地高于 IAM）、member 被判成授权、审计写 2 条 → FAIL",
+      "negative_result": "已实测红：把 iamGrantsOrgStaff 改成恒 true（去掉逐组织门闩）后同一子用例 FAIL——Y_MERCHANT_ROWS_ZERO=0 / X_MERCHANT_ROWS_KEPT=0 / Y_ROLE=merchant_staff / AUDIT_STAFF_TRANSFER=migrated；恢复后 PASS。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2794.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2794/R4-site-variant.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、GRANTED_MIGRATED=1、GRANTED_Y_ROLE=site_member、GRANTED_ROLES_HAS_REPAIR_TECH=1、UNGRANTED_MIGRATED=0、UNGRANTED_Y_SITE_ROWS=0、MISSING_SITE_MIGRATED=0",
+      "actual": "PASS；tokens=GRANTED_MIGRATED=1 GRANTED_Y_ROLE=site_member GRANTED_ROLES_HAS_REPAIR_TECH=1 UNGRANTED_MIGRATED=0 UNGRANTED_Y_SITE_ROWS=0 MISSING_SITE_MIGRATED=0 MISSING_SITE_ROWS_KEPT=1 GO_TEST_EXIT=0",
+      "expected": "PASS（7 个 token 全为期望值）",
+      "negative": "站点变体漏门闩、站点行缺失时 panic 或误迁移 → FAIL",
+      "negative_result": "与 R3 同源变异（谓词恒 true）实测红：同一门闩覆盖三张表，merchant 变体翻转即证明谓词不是恒真；站点支路的 granted/ungranted/missing 三支在 artifact 中分别 PASS，缺失站点行分支未 panic（MISSING_SITE_MIGRATED=0 且用例成功）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2794.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2794/R5-audit-idempotency.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、SEQ_AUDIT_ROWS=1、SEQ_MEMBERSHIP_ROWS=1、CONC_AUDIT_ROWS=1、CONC_MEMBERSHIP_ROWS=1、CONC_CALLS_OK=2、REPLAY_NO_ERROR=1",
+      "actual": "PASS；tokens=SEQ_AUDIT_ROWS=1 SEQ_MEMBERSHIP_ROWS=1 REPLAY_NO_ERROR=1 CONC_AUDIT_ROWS=1 CONC_MEMBERSHIP_ROWS=1 CONC_CALLS_OK=2 GO_TEST_EXIT=0",
+      "expected": "PASS（7 个 token 全为期望值）",
+      "negative": "重放/并发写 2 条审计、并发产生 2 行成员、重放返回 error → FAIL",
+      "negative_result": "已实测红：把 firstRun 改成恒 true（去掉状态 CAS）后两用例 FAIL——SEQ_AUDIT_ROWS=2、CONC_AUDIT_ROWS=2（各有两条 ACCOUNT_MERGE）；恢复 CAS 后 PASS。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2794.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2794/R6-regression-build.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 BUILD_EXIT=0、VET_EXIT=0、COMPILE_SMOKE_EXIT=0、REGRESSION_EXIT=0、REGRESSION_CASES=9、GOFMT_CLEAN=1、ROLE_REGISTRY_GATE_EXIT=0",
+      "actual": "PASS；tokens=WRITE_SITES_ENUM=9 WRITE_SITES_UNREGISTERED=0 WRITE_SITES_STALE=0 ROLE_SITES_ENUM=9 ROLE_SITES_UNREGISTERED=0 ROLE_SITES_STALE=0 ROLE_SITE_SAME_SOURCE=8 UNRESOLVED_TARGET=0 NO_MIRROR_REGISTRY_EXEMPT=1 NO_MIRROR_REGISTRY_UNLINKED=0 NO_MIRROR_REGISTRY_STALE=0 NO_MIRROR_REGISTRY_NO_REASON=0 NO_MIRROR_REGISTRY_CONFLICT=0 BUILD_EXIT=0 VET_EXIT=0 COMPILE_SMOKE_EXIT=0 REGRESSION_EXIT=0 REGRESSION_CASES=9 GOFMT_CLEAN=1 ROLE_REGISTRY_GATE_EXIT=0",
+      "expected": "PASS（7 个 token 全为期望值）",
+      "negative": "编译失败、既有用例被改断言才通过（REGRESSION_CASES≠9）、扫描门禁红 → FAIL",
+      "negative_result": "未单独执行变异（回归行）：既有 9 用例断言一行未改，diff 只补授权夹具实参与 fake IAM organizations[]；若改断言，REGRESSION_CASES 计数契约（9）与 D6 会直接暴露。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2794.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2794/R7-role-write-sites.txt"
+      ],
+      "assert": "exit 0；含 WRITE_SITES_ENUM=9、WRITE_SITES_UNREGISTERED=0、WRITE_SITES_STALE=0、ROLE_SITES_ENUM=9、ROLE_SITES_UNREGISTERED=0、ROLE_SITES_STALE=0、ROLE_SITE_SAME_SOURCE=8、NO_MIRROR_REGISTRY_CONFLICT=0、NO_MIRROR_REGISTRY_NO_REASON=0、UNRESOLVED_TARGET=0",
+      "actual": "PASS；tokens=UNRESOLVED_TARGET_SITES=20 LOCAL=20 CANDIDATES=0 REGISTERED=0 WRITE_SITES_ENUM=9 WRITE_SITES_UNREGISTERED=0 WRITE_SITES_STALE=0 WRITE_INLINE_LITERAL=0 ROLE_SITES_ENUM=9 ROLE_SITES_UNREGISTERED=0 ROLE_SITES_STALE=0 ROLE_SITE_SAME_SOURCE=8 ROLE_ASSIGN_WITHOUT_MIRROR=0 DELTA_ONLY_REGISTERED=1 UNRESOLVED_DERIVED=0 ALLOWLIST_ENTRIES=3 ALLOWLIST_UNLINKED=0 INIT_IAM_ROLE_ENTRIES=11 INIT_IAM_ROLE_UNLINKED=0 LITERAL_ROLE_UNACCOUNTED=0 COLUMN_UPDATE_EXCLUDED=4 MAP_ANY_LITERAL=0 UNRESOLVED_TARGET=0 UNRESOLVED_REGISTRY_UNLINKED=0 UNRESOLVED_REGISTRY_STALE=0 NO_MIRROR_REGISTRY_EXEMPT=1 NO_MIRROR_REGISTRY_UNLINKED=0 NO_MIRROR_REGISTRY_STALE=0 NO_MIRROR_REGISTRY_NO_REASON=0 NO_MIRROR_REGISTRY_CONFLICT=0 UNRESOLVED_TARGET_SITES=20 LOCAL=20 CANDIDATES=0 REGISTERED=0 WRITE_SITES_ENUM=9 WRITE_SITES_UNREGISTERED=0 WRITE_SITES_STALE=0 WRITE_INLINE_LITERAL=0 ROLE_SITES_ENUM=9 ROLE_SITES_UNREGISTERED=0 ROLE_SITES_STALE=0 ROLE_SITE_SAME_SOURCE=8 ROLE_ASSIGN_WITHOUT_MIRROR=0 DELTA_ONLY_REGISTERED=1 UNRESOLVED_DERIVED=0 ALLOWLIST_ENTRIES=3 ALLOWLIST_UNLINKED=0 INIT_IAM_ROLE_ENTRIES=11 INIT_IAM_ROLE_UNLINKED=0 LITERAL_ROLE_UNACCOUNTED=0 COLUMN_UPDATE_EXCLUDED=4 MAP_ANY_LITERAL=0 UNRESOLVED_TARGET=0 UNRESOLVED_REGISTRY_UNLINKED=0 UNRESOLVED_REGISTRY_STALE=0 NO_MIRROR_REGISTRY_EXEMPT=1 NO_MIRROR_REGISTRY_UNLINKED=0 NO_MIRROR_REGISTRY_STALE=0 NO_MIRROR_REGISTRY_NO_REASON=0 NO_MIRROR_REGISTRY_CONFLICT=0 GATE_EXIT=0",
+      "expected": "PASS（10 个扫描 token 全为期望值）",
+      "negative": "新镜像写点未入 REGISTRY（WRITE_SITES_UNREGISTERED≥1）、误入 REGISTRY_ROLE（ROLE_SITES_STALE≥1）、登记腐烂、与 no-mirror 冲突 → FAIL",
+      "negative_result": "已实测红：登记前（提交前实测）WRITE_SITES_ENUM=9 但 WRITE_SITES_UNREGISTERED=1（新 setUserRolesMirror 写点未入册）；登记 REGISTRY 后归零，ROLE_SITES_STALE 保持 0。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2794.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2794/R8-docs.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 DOCS_EXIT=0、API_MERGE_IAM_AUTHORITY=1、API_AUDIT_IDEMPOTENT=1、API_ROLES_MIRROR_SOURCE=1、IAM_NOTES_CONFLICT_RULE=1、ORG_MERGE_ROLE_RULE=1、NO_LOCAL_ABOVE_IAM=1、CROSS_REPO_REF=1",
+      "actual": "PASS；tokens=API_MERGE_IAM_AUTHORITY=1 API_AUDIT_IDEMPOTENT=1 API_ROLES_MIRROR_SOURCE=1 IAM_NOTES_CONFLICT_RULE=1 ORG_MERGE_ROLE_RULE=1 NO_LOCAL_ABOVE_IAM=1 CROSS_REPO_REF=1 DOCS_EXIT=0",
+      "expected": "PASS（8 个 token 全为期望值）",
+      "negative": "文档仍宣称「无条件转入」、未写本地不高于 IAM、未回链跨仓单 → FAIL",
+      "negative_result": "未单独执行变异：8 个 token 均来自三份文档的实际文本命中（修前 api.md/iam-notes.md 只写「角色沿用 C 的关系角色」、无 beaconiam#522 回链，对应 token 为 0）。",
+      "pass": true
+    }
+  ]
+}
