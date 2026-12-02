@@ -1,0 +1,24 @@
+# build=1.0.963a8f5 # commit=963a8f5f3c731edef319c8c45fc3d7ee8a09e604 # dirty=false
+GENERATED_AT_HEAD=8152b30f10deeac5d2e5cd6bc2c186ea88eb92f9
+FIX_REF=963a8f5f3c731edef319c8c45fc3d7ee8a09e604
+--- go build ./... (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796208675428 wait_ms=237119
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=237119
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796208689661 hold_ms=14233
+--- go vet ./handlers ./services (exit=0)
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796209015609 hold_ms=10998
+--- go test ./... -run '^$' (exit=0)
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796209160155 hold_ms=64900
+--- gofmt -l (differing files=0)
+BUILD_EXIT=0
+VET_EXIT=0
+GOFMT_DIFF=0
+COMPILE_SMOKE_EXIT=0

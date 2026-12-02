@@ -1,0 +1,51 @@
+# build=1.0.963a8f5 # commit=963a8f5f3c731edef319c8c45fc3d7ee8a09e604 # dirty=false
+GENERATED_AT_HEAD=8152b30f10deeac5d2e5cd6bc2c186ea88eb92f9
+FIX_REF=963a8f5f3c731edef319c8c45fc3d7ee8a09e604
+BASE_REF=71c1525da0da0981754fbe874871ec86661627d7
+--- pre-fix tree (71c1525da0da0981754fbe874871ec86661627d7) run (exit=1)
+2026/12/02 10:17:44 [DB] Connected to database 'tuneloop_test_2815'
+=== RUN   TestUpdateSiteMemberRole2815_PendingSiteAdmin
+2026/12/02 10:17:44 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815 sslmode=disable
+2026/12/02 10:17:44 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2815
+2026/12/02 10:17:44 [DB] Connected to database 'tuneloop_test_2815'
+
+2026/12/02 10:17:45 [32m/home/coder/.cache/red-2815/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[583.800ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:17:45 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:42595, clientID=test-ns, namespace=test-ns
+2026/12/02 10:17:45 [IAMClient] Bind user a9eb4634-cfa9-4749-b719-1545c453b8e3 to org e718e984-c9a7-4e80-b393-0814fbf49610 queued (pending activation)
+2026/12/02 10:17:45 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 10:17:45 [UpdateMemberRole] AssignRoleTemplate failed code=site_admin: AssignRoleTemplateToUserWithToken returned status 404: {"error":"user not found in organization"}
+    member_role_change_pending_2815_test.go:264: SITE_ADMIN_HTTP=200
+    member_role_change_pending_2815_test.go:265: SITE_ADMIN_DEFERRED=0
+    member_role_change_pending_2815_test.go:266: SITE_ADMIN_ASSIGN=1
+    member_role_change_pending_2815_test.go:267: SITE_ADMIN_ROLE_ERRORS=1
+    member_role_change_pending_2815_test.go:269: 
+        	Error Trace:	/home/coder/.cache/red-2815/backend/handlers/member_role_change_pending_2815_test.go:269
+        	Error:      	"[]" should have 1 item(s), but has 0
+        	Test:       	TestUpdateSiteMemberRole2815_PendingSiteAdmin
+--- FAIL: TestUpdateSiteMemberRole2815_PendingSiteAdmin (0.81s)
+FAIL
+FAIL	tuneloop-backend/handlers	1.747s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796206665641 hold_ms=174148
+--- fixed tree run (exit=0)
+2026/12/02 10:25:42 [DB] Connected to database 'tuneloop_test_2815'
+
+2026/12/02 10:25:42 [32m/tmp/opencode/tuneloop/wt-2815/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[676.415ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 10:25:42 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:34105, clientID=test-ns, namespace=test-ns
+2026/12/02 10:25:42 [IAMClient] Bind user 74dfdc08-7e64-4362-ab74-a998bca0a56b to org 058e9605-5176-4754-82c4-5c6f25814b63 queued (pending activation)
+2026/12/02 10:25:42 [UpdateMemberRole] WARN role assignment deferred: pending activation user=74dfdc08-7e64-4362-ab74-a998bca0a56b org=058e9605-5176-4754-82c4-5c6f25814b63 code=site_admin
+    member_role_change_pending_2815_test.go:264: SITE_ADMIN_HTTP=200
+    member_role_change_pending_2815_test.go:265: SITE_ADMIN_DEFERRED=1
+    member_role_change_pending_2815_test.go:266: SITE_ADMIN_ASSIGN=0
+    member_role_change_pending_2815_test.go:267: SITE_ADMIN_ROLE_ERRORS=0
+--- PASS: TestUpdateSiteMemberRole2815_PendingSiteAdmin (0.91s)
+PASS
+ok  	tuneloop-backend/handlers	2.914s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796207143314 hold_ms=56686
+RED_EXIT=1
+RED_SITE_ADMIN_DEFERRED=0
+RED_SITE_ADMIN_ROLE_ERRORS=1
+GREEN_EXIT=0
+GREEN_SITE_ADMIN_DEFERRED=1
