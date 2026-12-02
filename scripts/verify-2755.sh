@@ -13,7 +13,10 @@
 # 每份产物首行为 provenance：`# build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=false`
 #
 # 环境（可用环境变量覆盖）：POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15433
-# POSTGRES_USER=tuneloop_user POSTGRES_PASSWORD=trust TUNELOOP_TEST_DB=tuneloop_test_local
+# POSTGRES_USER=tuneloop_user POSTGRES_PASSWORD=trust TUNELOOP_TEST_DB=tuneloop_test_2755
+#
+# 注：默认库名用本单专属 `tuneloop_test_2755`（计划 Input Truth 里的 `tuneloop_test_local`
+# 是 analyze 期的共享库名；共享库会被其它并发节点 DROP，导致用例 skip → token 缺失）。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -49,7 +52,7 @@ export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
 export POSTGRES_PORT="${POSTGRES_PORT:-15433}"
 export POSTGRES_USER="${POSTGRES_USER:-tuneloop_user}"
 export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
-export TUNELOOP_TEST_DB="${TUNELOOP_TEST_DB:-tuneloop_test_local}"
+export TUNELOOP_TEST_DB="${TUNELOOP_TEST_DB:-tuneloop_test_2755}"
 export TUNELOOP_DB_SIMPLE_PROTOCOL=1
 export IAM_NAMESPACE="${IAM_NAMESPACE:-test-ns}"
 export IAM_SECRET="${IAM_SECRET:-test-secret-1489}"
@@ -97,6 +100,7 @@ row_r1() {
   ( cd backend && run_heavy go test ./services -run "$regex" -count=1 -v ) > "$WORK/r1.raw" 2>&1
   local rc=$?
   echo "GO_TEST_EXIT=$rc" >> "$out"
+  echo "TEST_DB=$TUNELOOP_TEST_DB" >> "$out"
 
   # 逐项 token：只在对应断言通过时才会打印出期望值。
   local token
