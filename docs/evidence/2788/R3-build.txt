@@ -1,0 +1,18 @@
+# build=1.0.7460253 # commit=7460253069037d87879e56b086e751edf55ac23f # dirty=false
+--- go build ./... (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 at_ms=1796184778743 wait_ms=50640
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 wait_ms=50640
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796184816299 hold_ms=37556
+--- go vet ./handlers ./services (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 at_ms=1796184832762 wait_ms=14910
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 wait_ms=14910
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796184844979 hold_ms=12217
+--- gofmt -l (differing files=0)
+BUILD_EXIT=0
+VET_EXIT=0
+GOFMT_DIFF=0

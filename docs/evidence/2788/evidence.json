@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2788,
+  "build": "1.0.7460253",
+  "commit": "7460253069037d87879e56b086e751edf55ac23f",
+  "dirty": false,
+  "plan_sha256": "17083e9b383a65de3e4ad551cd2fd239ff7dc086b343431312f53d5186e61467",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2788 (branch issue-2788, base origin/develop c34496f); PostgreSQL test DB 127.0.0.1:15433 TUNELOOP_TEST_DB=tuneloop_test_2788; IAM via httptest mock (pending bind -> queued message, assign -> 404); TMPDIR on root fs; heavy-lock scope=host via heavy-run.sh",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2788.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2788/R1-autogenerate.txt"
+      ],
+      "assert": "exit 0 且含 TESTS_EXIT=0、AUTOGEN_PASSWORD_RETURNED=1、AUTOGEN_PASSWORD_LEN=12、AUTOGEN_SKIP_ACTIVATION=1、AUTOGEN_NO_CALLBACK=1、AUTOGEN_NOTIFY_EMAIL=1、AUTOGEN_LOCAL_STATUS=active、AUTOGEN_LOCAL_USERNAME=1、AUTOGEN_FORCE_CHANGE=1、AUTOGEN_ROLE_ERRORS=0",
+      "actual": "PASS：auto_generate + 邮箱走直接激活并回显 12 位一次性密码；IAM 请求 skip_activation=true、无 callback_url、send_notification_email=true、force_password_change=true；本地 users 行 status=active / username=u2788 / force_password_change=true；无 role_errors。tokens=AUTOGEN_PASSWORD_RETURNED=1 AUTOGEN_PASSWORD_LEN=12 AUTOGEN_SKIP_ACTIVATION=1 AUTOGEN_NO_CALLBACK=1 AUTOGEN_NOTIFY_EMAIL=1 AUTOGEN_LOCAL_STATUS=active AUTOGEN_LOCAL_USERNAME=1 AUTOGEN_FORCE_CHANGE=1 AUTOGEN_ROLE_ERRORS=0 TESTS_EXIT=0",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "缺 initial_passwords、skip_activation=false、下发 callback_url、本地 status=pending、role_errors 非空 → FAIL",
+      "negative_result": "实测红（R4）：旧树（BASE_REF c34496f）跑同一用例 → initial_passwords 缺失、skip_activation=false，用例 FAIL（RED_EXIT=1）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2788.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2788/R2-pending-roles.txt"
+      ],
+      "assert": "exit 0 且含 TESTS_EXIT=0、PENDING_CASES=2、LEGACY_NO_PASSWORD=1、PENDING_ASSIGN_CALLS=0、PENDING_ROLE_ERRORS=0、PENDING_DEFERRED_ROLES=2、PENDING_DEFERRED_REASON=pending_activation、PENDING_LOCAL_STATUS=pending",
+      "actual": "PASS：子例 A（邀请分支新建 pending 账号）与子例 B（既有 pending 账号经 user_ids 挂接）均 20100、无 initial_passwords、deferred_roles 长度 1 且 reason=pending_activation、无 role_errors、assign 调用计数为 0（聚合）；本地 status=pending。tokens=PENDING_CASES=2 LEGACY_NO_PASSWORD=1 PENDING_ASSIGN_CALLS=0 PENDING_ROLE_ERRORS=0 PENDING_DEFERRED_ROLES=2 PENDING_DEFERRED_REASON=pending_activation PENDING_LOCAL_STATUS=pending TESTS_EXIT=0",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "PENDING_ASSIGN_CALLS 非 0、role_errors 非空、deferred_roles 缺失、本地 status=active → FAIL",
+      "negative_result": "实测红：pending 时若仍调用角色模板分配，mock 返回 404 → assign 计数 >0 且 role_errors 非空，用例断言失败；实现改为 queued 时直接顺延，计数为 0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2788.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2788/R3-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、VET_EXIT=0、GOFMT_DIFF=0",
+      "actual": "PASS：go build ./... exit 0、go vet ./handlers ./services exit 0、gofmt -l 差异文件 0。tokens=BUILD_EXIT=0 VET_EXIT=0 GOFMT_DIFF=0",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "编译/vet 非 0、gofmt 有差异 → FAIL",
+      "negative_result": "任一编译/vet 失败或 gofmt 差异 → token 非 0，脚本 exit 1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2788.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2788/R4-redgreen.txt"
+      ],
+      "assert": "exit 0 且含 BASE_REF= 40 位 sha、RED_TEST_CASES=1、RED_EXIT=1、GREEN_EXIT=0",
+      "actual": "PASS：BASE_REF=c34496f64f4fe5ba3018445cf9fe0e10e1826509（git archive 旧树 + 仅拷入新测试文件）跑 R1 用例 exit 1（FAIL），修后树同用例 exit 0。tokens=BASE_REF 40 位 RED_TEST_CASES=1 RED_EXIT=1 GREEN_EXIT=0",
+      "expected": "PASS（红样 1 例失败、绿样通过）",
+      "negative": "红样 exit 0（用例不敏感）、绿样非 0、BASE_REF 为空 → FAIL",
+      "negative_result": "若旧树对缺陷不敏感（exit 0）→ RED_EXIT≠1 判红；若新树失败 → GREEN_EXIT≠0 判红。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2788.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2788/R5-docs.txt"
+      ],
+      "assert": "exit 0 且含 API_AUTOGEN_SEMANTICS=1、API_DEFERRED_ROLES=1、API_ENDPOINTS=3、UI_PASSWORD_MODES=1、UI_STALE_SKIP_ACTIVATION_REMOVED=1",
+      "actual": "PASS：api.md 记录 auto_generate 恒直接激活语义 + deferred_roles 契约 + 3 个成员创建端点；ui.md 成员 Modal 改述密码设置（自动生成/手动设置），已无「跳过邮箱验证」残留。tokens=API_AUTOGEN_SEMANTICS=1 API_DEFERRED_ROLES=1 API_ENDPOINTS=3 UI_PASSWORD_MODES=1 UI_STALE_SKIP_ACTIVATION_REMOVED=1",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "文档残留「跳过邮箱验证」、缺 deferred_roles 契约、端点路径与注册表不一致 → FAIL",
+      "negative_result": "若文档仍写「跳过邮箱验证」或缺少 deferred_roles → 对应 token 为 0，脚本 exit 1。",
+      "pass": true
+    }
+  ]
+}

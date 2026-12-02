@@ -476,6 +476,10 @@ func AddTransitSiteMember(c *gin.Context) {
 	if len(res.RoleErrors) > 0 {
 		data["role_errors"] = res.RoleErrors
 	}
+	// #2788 D4：与 sites 端点对称透出 pending 账号的顺延角色分配。
+	if len(res.DeferredRoles) > 0 {
+		data["deferred_roles"] = res.DeferredRoles
+	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": data})
 }
 

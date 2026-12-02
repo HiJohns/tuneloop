@@ -185,6 +185,8 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 	var bindErrors []gin.H
 	var initialPasswords []gin.H
 	var roleErrors []gin.H
+	// #2788 D2/D4：pending 账号（bind 被排队）的角色模板分配顺延。
+	var deferredRoles []gin.H
 
 	if len(input.NewUsers) > 0 {
 		for _, nu := range input.NewUsers {
@@ -315,12 +317,15 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 				IAMSub:   userResult.UserID,
 				TenantID: merchantAnchor,
 				OrgID:    merchantAnchor,
-				Name:     createReq.Name,
-				Email:    createReq.Email,
-				Phone:    createReq.Phone,
-				Role:     mirror.Primary,
-				Roles:    mirror.All,
-				Status:   "active",
+				// #2788 D3：本地缓存写请求真值（username / status / 强制改密）。
+				Username:            createReq.Username,
+				Name:                createReq.Name,
+				Email:               createReq.Email,
+				Phone:               createReq.Phone,
+				Role:                mirror.Primary,
+				Roles:               mirror.All,
+				Status:              statusFromDirect(createReq.SkipActivation),
+				ForcePasswordChange: createReq.ForcePasswordChange,
 			}
 			if err := db.Create(&localUser).Error; err != nil {
 				log.Printf("[MerchantAddMember] Failed to create local user %s: %v", userResult.UserID, err)
@@ -389,7 +394,10 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 		if bindOrg == "" {
 			bindOrg = tenantID
 		}
-		if err := iamClient.BindUserToOrganizationWithToken(userToken, userID, bindOrg, iamRole, operatorID); err != nil {
+		// #2788 D2：bind 被排队（pending 账号）时 IAM 未建关系，模板分配必然 404
+		// → 顺延为 deferred_roles + WARN，不计入 role_errors。
+		queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, userID, bindOrg, iamRole, operatorID)
+		if err != nil {
 			log.Printf("[MerchantAddMember] IAM BindUser failed for user %s to org %s: %v", userID, bindOrg, err)
 			bindErrors = append(bindErrors, gin.H{
 				"user_id": userID,
@@ -397,26 +405,35 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 			})
 			continue
 		}
-		nsID := middleware.GetNamespaceID(c.Request.Context())
-		if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
-			for _, t := range templates {
-				if t.Code == templateCode {
-					if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, userID, bindOrg, t.Code); err != nil {
-						log.Printf("[MerchantAddMember] AssignRoleTemplate failed for user %s code %s: %v", userID, templateCode, err)
-						roleErrors = append(roleErrors, gin.H{
-							"user_id":       userID,
-							"template_code": templateCode,
-							"error":         err.Error(),
-						})
-					}
-					break
-				}
-			}
-		} else {
-			log.Printf("[MerchantAddMember] ListRoleTemplates failed: %v", err)
-			roleErrors = append(roleErrors, gin.H{
-				"error": "failed to list role templates: " + err.Error(),
+		if queued {
+			log.Printf("[MerchantAddMember] WARN role assignment deferred: pending activation user=%s org=%s code=%s", userID, bindOrg, templateCode)
+			deferredRoles = append(deferredRoles, gin.H{
+				"user_id":       userID,
+				"template_code": templateCode,
+				"reason":        "pending_activation",
 			})
+		} else {
+			nsID := middleware.GetNamespaceID(c.Request.Context())
+			if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
+				for _, t := range templates {
+					if t.Code == templateCode {
+						if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, userID, bindOrg, t.Code); err != nil {
+							log.Printf("[MerchantAddMember] AssignRoleTemplate failed for user %s code %s: %v", userID, templateCode, err)
+							roleErrors = append(roleErrors, gin.H{
+								"user_id":       userID,
+								"template_code": templateCode,
+								"error":         err.Error(),
+							})
+						}
+						break
+					}
+				}
+			} else {
+				log.Printf("[MerchantAddMember] ListRoleTemplates failed: %v", err)
+				roleErrors = append(roleErrors, gin.H{
+					"error": "failed to list role templates: " + err.Error(),
+				})
+			}
 		}
 
 		member := models.MerchantMember{
@@ -460,6 +477,10 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 	}
 	if len(roleErrors) > 0 {
 		responseData["role_errors"] = roleErrors
+	}
+	// #2788 D4：与 sites / transit-sites 端点对称。
+	if len(deferredRoles) > 0 {
+		responseData["deferred_roles"] = deferredRoles
 	}
 
 	c.JSON(http.StatusCreated, gin.H{

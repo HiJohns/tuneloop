@@ -1,0 +1,68 @@
+# build=1.0.7460253 # commit=7460253069037d87879e56b086e751edf55ac23f # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 at_ms=1796184706732 wait_ms=19262
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-1f65f9a8 wait_ms=19262
+[WARNING] No .env file found in common paths
+2026/12/02 04:12:00 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2788 sslmode=disable
+2026/12/02 04:12:01 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2788
+2026/12/02 04:12:01 [DB] Connected to database 'tuneloop_test_2788'
+=== RUN   TestAddMember2788_LegacyInviteDefersRoles
+2026/12/02 04:12:02 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2788 sslmode=disable
+2026/12/02 04:12:02 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2788
+2026/12/02 04:12:02 [DB] Connected to database 'tuneloop_test_2788'
+
+2026/12/02 04:12:03 [32m/home/coder/worktrees/tuneloop/wt-2788/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[1358.747ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 04:12:03 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 04:12:03 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:32915, clientID=test-ns, namespace=test-ns
+2026/12/02 04:12:03 [IAMClient] ListUsers: baseURL=http://127.0.0.1:32915, namespace=test-ns, clientID=test-ns
+2026/12/02 04:12:03 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 04:12:04 [IAMClient] ListUsers: statusCode=200, responseLen=12
+2026/12/02 04:12:04 [IAMClient] ListUsers: parsed result - users count=0, data count=0
+2026/12/02 04:12:04 [IAMClient] ListUsers: returning 0 users from 'data' field
+2026/12/02 04:12:04 [IAMClient] Created user via CreateOrGetUser: user_id=29322467-32c3-4072-b22e-71325b0e78fd
+2026/12/02 04:12:04 [TenantScope][observe] auto-scope injected for table=site_members (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 04:12:04 [IAMClient] Bind user 29322467-32c3-4072-b22e-71325b0e78fd to org 68f5b937-c82b-46d3-abed-1111b14cf454 queued (pending activation)
+2026/12/02 04:12:04 [AddMember] WARN role assignment deferred: pending activation user=29322467-32c3-4072-b22e-71325b0e78fd org=68f5b937-c82b-46d3-abed-1111b14cf454 code=site_member
+    member_password_modes_2788_test.go:282: CASE_A_DEFERRED=1
+    member_password_modes_2788_test.go:283: CASE_A_ASSIGN=0
+    member_password_modes_2788_test.go:284: CASE_A_ROLE_ERRORS=0
+    member_password_modes_2788_test.go:285: CASE_A_NO_PASSWORD=1
+    member_password_modes_2788_test.go:286: CASE_A_REASON=pending_activation
+    member_password_modes_2788_test.go:287: CASE_A_LOCAL_STATUS=pending
+--- PASS: TestAddMember2788_LegacyInviteDefersRoles (1.63s)
+=== RUN   TestAddMember2788_ExistingPendingUserDefersRoles
+
+2026/12/02 04:12:04 [32m/home/coder/worktrees/tuneloop/wt-2788/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[736.476ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "site_members", "sites", "tenants", "users" RESTART IDENTITY CASCADE[0m
+2026/12/02 04:12:04 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 04:12:04 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41721, clientID=test-ns, namespace=test-ns
+2026/12/02 04:12:04 [IAMClient] Bind user 12d7cf14-a3d1-42fb-9f61-c41118c8b7b7 to org 06f3cc4d-0415-4137-b34c-bf21fb1c4539 queued (pending activation)
+2026/12/02 04:12:04 [AddMember] WARN role assignment deferred: pending activation user=12d7cf14-a3d1-42fb-9f61-c41118c8b7b7 org=06f3cc4d-0415-4137-b34c-bf21fb1c4539 code=site_member
+    member_password_modes_2788_test.go:323: CASE_B_DEFERRED=1
+    member_password_modes_2788_test.go:324: CASE_B_ASSIGN=0
+    member_password_modes_2788_test.go:325: CASE_B_ROLE_ERRORS=0
+    member_password_modes_2788_test.go:326: CASE_B_REASON=pending_activation
+    member_password_modes_2788_test.go:327: CASE_B_LOCAL_STATUS=pending
+--- PASS: TestAddMember2788_ExistingPendingUserDefersRoles (0.96s)
+PASS
+ok  	tuneloop-backend/handlers	4.509s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796184725412 hold_ms=18680
+CASE_A_DEFERRED=1
+CASE_A_ASSIGN=0
+CASE_A_ROLE_ERRORS=0
+CASE_A_NO_PASSWORD=1
+CASE_A_REASON=pending_activation
+CASE_A_LOCAL_STATUS=pending
+CASE_B_DEFERRED=1
+CASE_B_ASSIGN=0
+CASE_B_ROLE_ERRORS=0
+CASE_B_REASON=pending_activation
+CASE_B_LOCAL_STATUS=pending
+TESTS_EXIT=0
+PENDING_CASES=2
+LEGACY_NO_PASSWORD=1
+PENDING_ASSIGN_CALLS=0
+PENDING_ROLE_ERRORS=0
+PENDING_DEFERRED_ROLES=2
+PENDING_DEFERRED_REASON=pending_activation
+PENDING_LOCAL_STATUS=pending
