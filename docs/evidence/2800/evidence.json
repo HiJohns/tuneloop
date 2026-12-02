@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2800,
+  "build": "1.0.685ba8e",
+  "commit": "685ba8ee199a2d7bafeee8eef0db13af9eac0c1e",
+  "dirty": false,
+  "plan_sha256": "51981eaf8ccc9bb38825a6cc93d749a812ed7fb7fb2eab3b9175d3f7df24dd42",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2800 (branch issue-2800, base origin/develop 31be46436); Postgres one-off 127.0.0.1:15433 db tuneloop_test_2800 via testfixtures.SetupTestDB, fake beaconiam httptest server per case; Go toolchain /usr/local/go (go.mod go 1.25.0); host heavy-lock via heavy-run.sh; scratch TMPDIR outside the quota-bound /tmp tmpfs; no frontend involved",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2800.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2800/R1-invite-deferred.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、CASE_INVITE_DEFERRED=1、CASE_INVITE_REASON=pending_activation、CASE_INVITE_TEMPLATE=site_member、CASE_INVITE_USER_ID_MATCH=1、CASE_INVITE_ASSIGN=0、CASE_INVITE_ROLE_ERRORS=0、CASE_INVITE_LOCAL_STATUS=pending",
+      "actual": "PASS：GO_TEST_EXIT=0、CASE_INVITE_DEFERRED=1、CASE_INVITE_REASON=pending_activation、CASE_INVITE_TEMPLATE=site_member、CASE_INVITE_USER_ID_MATCH=1（deferred_roles.user_id 为本地 users.id，不是 IAM sub）、CASE_INVITE_ASSIGN=0（bind 入队后不再调用角色模板分配）、CASE_INVITE_ROLE_ERRORS=0、CASE_INVITE_LOCAL_STATUS=pending；日志含 [CreateUser] WARN role assignment deferred: pending activation",
+      "expected": "PASS（8 个 token 全为期望值）",
+      "negative": "仍调 assign / 顺延写进 role_errors / 缺 deferred_roles → FAIL",
+      "negative_result": "修复前（base 树 31be464）同一用例产出 CASE_INVITE_ASSIGN=1、CASE_INVITE_ROLE_ERRORS=1、CASE_INVITE_DEFERRED=0（见 R3 的 RED 段）；把 queued 分支也塞进 roleErrors 会让 CASE_INVITE_ROLE_ERRORS 变 1 判红；deferred_roles 缺失时 R1 断言 require.Len(1) 直接失败",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2800.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2800/R2-direct-and-regression.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、CASE_ACTIVE_ASSIGN=1、CASE_ACTIVE_DEFERRED=0、CASE_ACTIVE_ROLE_ERRORS=0、CASE_ACTIVE_LOCAL_STATUS=active、REGRESSION_CASES=4、REGRESSION_EXIT=0",
+      "actual": "PASS：GO_TEST_EXIT=0、CASE_ACTIVE_ASSIGN=1（直接激活照常分配一次模板）、CASE_ACTIVE_DEFERRED=0、CASE_ACTIVE_ROLE_ERRORS=0、CASE_ACTIVE_LOCAL_STATUS=active；既有 4 个 CreateUser 用例（TestCreateUser2068_TechnicianMergedAndConflict / TestCreateUser2073_BioAllTypesAndDualWrite / TestCreateTechnician2679_UserAndProfileThenUsernameConflictNoHalfState / TestCreateUserOrphanMark_2364）原样通过，REGRESSION_CASES=4、REGRESSION_EXIT=0",
+      "expected": "PASS（7 个 token 全为期望值）",
+      "negative": "直接激活被误判顺延（assign 0）/ 既有 4 用例被改断言才过（REGRESSION_CASES≠4）→ FAIL",
+      "negative_result": "负例对照即本行主用例：auto_generate=true 时 fake bind 返回非 queued，assign 计数必须为 1；4 个既有用例取自建仓原样文件，本单未修改其断言（grep role_errors 命中 0）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2800.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2800/R3-redgreen.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 RED_EXIT=1、RED_INVITE_ASSIGN=1、RED_INVITE_ROLE_ERRORS=1、GREEN_EXIT=0、GREEN_INVITE_ASSIGN=0",
+      "actual": "PASS：base 树（git archive 31be464，仅拷入新测试文件）RED_EXIT=1、RED_INVITE_ASSIGN=1、RED_INVITE_ROLE_ERRORS=1（假失败信号复现：deferred_roles 缺失且 role_errors 非空）；修后树 GREEN_EXIT=0、GREEN_INVITE_ASSIGN=0、GREEN_INVITE_DEFERRED=1",
+      "expected": "PASS（5 个 token 全为期望值）",
+      "negative": "红样不红（base 树也通过 = 用例没测到缺陷）→ FAIL",
+      "negative_result": "红样在 base 树确实断言失败（\\\"[]\\\" should have 1 item(s), but has 0，deferred_roles 缺失且 role_errors 非空），证明用例命中缺陷路径而非恒真",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2800.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2800/R4-build.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 BUILD_EXIT=0、VET_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：BUILD_EXIT=0（go build ./...）、VET_EXIT=0（go vet ./handlers ./services）、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0（go test ./... -run '^$' 全包编译通过）",
+      "expected": "PASS（4 个 token 全为期望值）",
+      "negative": "编译/vet/gofmt 失败 → FAIL",
+      "negative_result": "硬失败面：任何类型/导入错误都会让 BUILD_EXIT 或 COMPILE_SMOKE_EXIT 非 0；gofmt 差异会让 GOFMT_DIFF 非 0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2800.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2800/R5-docs.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 DOCS_EXIT=0、API_DEFERRED_ROLES=1、API_PENDING_SEMANTICS=1、API_ROLE_ERRORS_REAL_ONLY=1、API_ENDPOINT_POST_USERS=1",
+      "actual": "PASS：api.md §10.18.1 含 deferred_roles 契约、pending 语义（「邀请模式（无 password、无 auto_generate、有 email）创建的是 pending 账号」）、「role_errors 只保留真实失败」以及 **接口**: POST /api/users",
+      "expected": "PASS（5 个 token 全为期望值）",
+      "negative": "api.md 未登记 deferred_roles / 未写 pending 语义 → FAIL",
+      "negative_result": "R5 对 api.md 做定点字符串断言（非全文匹配）；只改代码不改文档时 API_DEFERRED_ROLES=0 立即判红",
+      "pass": true
+    }
+  ]
+}

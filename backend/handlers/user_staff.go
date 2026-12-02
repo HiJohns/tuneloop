@@ -467,11 +467,16 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 
 	// #2375 D1：角色分配失败只警告、不回滚创建（data.role_errors）。
 	roleErrors := make([]gin.H, 0)
+	// #2800 D2：pending 账号的角色分配顺延（与三个成员端点同构），不塞进 roleErrors。
+	deferredRoles := make([]gin.H, 0)
 	if orgID != "" && user.IAMSub != "" {
 		userToken := services.ExtractUserToken(c)
 		operatorID := middleware.GetUserID(c.Request.Context())
 		iamRole := toIAMRole(resolvedRole)
-		if err := iamClient.BindUserToOrganizationWithToken(userToken, user.IAMSub, orgID, iamRole, operatorID); err != nil {
+		// #2800 B1：bind 被排队（pending 账号）时 IAM 尚未建关系，此时分配功能角色模板
+		// 必然 404；改用 *Detailed 拿到 `queued` 信号，改为顺延并记 WARN（与 #2788 D2 同口径）。
+		queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, user.IAMSub, orgID, iamRole, operatorID)
+		if err != nil {
 			// #2369：回滚 purge 用 service 身份，IAM 仅允许 namespace admin 清理他人 →
 			// 失败时留下 pending 孤儿。响应必须显式标记，便于管理员在孤儿面板收尾。
 			orphan := false
@@ -492,25 +497,36 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 			return
 		}
 
-		nsID := middleware.GetNamespaceID(c.Request.Context())
-		if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
-			found := false
-			for _, t := range templates {
-				if t.Code == resolvedRole {
-					found = true
-					if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, user.IAMSub, orgID, t.Code); err != nil {
-						log.Printf("[CreateUser] AssignRoleTemplateToUserWithToken failed for user %s code %s: %v", user.IAMSub, resolvedRole, err)
-						roleErrors = append(roleErrors, gin.H{"code": t.Code, "error": err.Error()})
-					}
-					break
-				}
-			}
-			if !found {
-				roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "role template not found in namespace"})
-			}
+		if queued {
+			// IAM 只把 bind 入队（pending 账号），关系未建立 → 角色模板分配顺延，
+			// 记 WARN 与 deferred_roles；账号激活后由 IAM 关系恢复补齐。
+			log.Printf("[CreateUser] WARN role assignment deferred: pending activation user=%s org=%s code=%s", user.IAMSub, orgID, resolvedRole)
+			deferredRoles = append(deferredRoles, gin.H{
+				"user_id":       user.ID,
+				"template_code": resolvedRole,
+				"reason":        "pending_activation",
+			})
 		} else {
-			log.Printf("[CreateUser] ListRoleTemplates failed: %v", err)
-			roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "failed to list role templates: " + err.Error()})
+			nsID := middleware.GetNamespaceID(c.Request.Context())
+			if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
+				found := false
+				for _, t := range templates {
+					if t.Code == resolvedRole {
+						found = true
+						if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, user.IAMSub, orgID, t.Code); err != nil {
+							log.Printf("[CreateUser] AssignRoleTemplateToUserWithToken failed for user %s code %s: %v", user.IAMSub, resolvedRole, err)
+							roleErrors = append(roleErrors, gin.H{"code": t.Code, "error": err.Error()})
+						}
+						break
+					}
+				}
+				if !found {
+					roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "role template not found in namespace"})
+				}
+			} else {
+				log.Printf("[CreateUser] ListRoleTemplates failed: %v", err)
+				roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "failed to list role templates: " + err.Error()})
+			}
 		}
 	}
 
@@ -605,6 +621,10 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	}
 	if len(roleErrors) > 0 {
 		respData["role_errors"] = roleErrors
+	}
+	// #2800 B2：pending 账号角色分配顺延（形状与三个成员端点逐字段一致）。
+	if len(deferredRoles) > 0 {
+		respData["deferred_roles"] = deferredRoles
 	}
 
 	c.JSON(http.StatusOK, gin.H{
