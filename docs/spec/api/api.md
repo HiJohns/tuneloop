@@ -6971,7 +6971,7 @@ GET /api/admin/dashboard/near-transfers
 - 本地预检 `phone`、`email`、`username` 仅在同租户内唯一，冲突返回 `40900`
 - IAM 登录名（`username`）、邮箱、手机号为 **namespace 级唯一**；IAM 创建时冲突返回 `40910`/`40911`/`40913`/`40914`（见上）
 - 只有 `site_admin`/`merchant_admin` 可以创建 `site_admin` 角色
-- 创建用户后自动在 IAM 侧绑定组织、设置权限位图、分配角色模板
+- 创建用户后自动在 IAM 侧绑定组织、设置权限位图、分配角色模板；**邀请模式创建的是 pending 账号**，bind 只入队 → 角色模板分配**顺延**（见下方 `deferred_roles`，口径同 §成员创建端点）
 
 **响应**:
 ```json
@@ -6993,6 +6993,26 @@ GET /api/admin/dashboard/near-transfers
 ```
 
 > `initial_password` 仅在 `auto_generate=true` 时返回，展示一次后应丢弃。
+
+**响应 `data.deferred_roles[]`**（#2800；`{user_id, template_code, reason}`）：`user_id` = 本地 `users.id`，`reason` 恒为 `pending_activation`；形状与三个成员创建端点（`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、`POST /api/admin/merchants/:id/members`）**逐字段一致**。
+
+```json
+{
+  "code": 20000,
+  "message": "success",
+  "data": {
+    "id": "uuid",
+    "username": "invited",
+    "deferred_roles": [
+      {"user_id": "uuid", "template_code": "site_member", "reason": "pending_activation"}
+    ]
+  }
+}
+```
+
+> 邀请模式（无 `password`、无 `auto_generate`、有 `email`）创建的是 **pending** 账号：IAM bind 只入队（`user_task_queues`），组织关系尚未建立，此时分配角色模板必然 `404 user not found in organization`。服务端因此**顺延**该用户的角色分配并记 `deferred_roles` + WARN 日志，账号激活（关系建立）后由 IAM 关系恢复补齐；`role_errors` **只保留真实失败**，不得把账号状态造成的 404 报成「权限分配失败」；本地 `users.status` 取 IAM 真值（`pending`）。
+>
+> 直接激活模式（`auto_generate=true` 或显式 `password`）bind 会立即建关系，照常分配角色模板，**不返回** `deferred_roles`。
 
 ---
 
