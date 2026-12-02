@@ -1,20 +1,18 @@
-# build=1.0.de805ae # commit=de805ae699f57903e11d0b4a458619ff10d6ccf3 # dirty=false
+# build=1.0.df828e4 # commit=df828e49528cbf557a809d15834090f04e010463 # dirty=false
 
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796188321282 wait_ms=358572
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=358572
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796237053493 wait_ms=173
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=173
 [WARNING] No .env file found in common paths
-2026/12/02 05:12:15 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769 sslmode=disable
-[test-template] migrations replayed: files=411 up=223 statements=1800 create_table=14 create_index=0 index_guard=283 dml_guard=54 alter_table=1015 add_column=6 version=20261128002
-Built test template tuneloop_test_template
-2026/12/02 05:12:29 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769
-2026/12/02 05:12:29 [DB] Connected to database 'tuneloop_test_2769'
+2026/12/02 18:45:06 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769 sslmode=disable
+2026/12/02 18:45:06 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769
+2026/12/02 18:45:06 [DB] Connected to database 'tuneloop_test_2769'
 === RUN   TestBindErrorMessages2603
-2026/12/02 05:12:29 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769 sslmode=disable
-2026/12/02 05:12:29 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769
-2026/12/02 05:12:29 [DB] Connected to database 'tuneloop_test_2769'
+2026/12/02 18:45:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769 sslmode=disable
+2026/12/02 18:45:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769
+2026/12/02 18:45:07 [DB] Connected to database 'tuneloop_test_2769'
 
-2026/12/02 05:12:30 [32m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[815.093ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "coupons", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 18:45:07 [32m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[627.186ms] [33m[rows:0][35m TRUNCATE TABLE "schema_migrations", "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
     bind_error_2603_test.go:269: BIND2603_CASES_TOTAL=52
     bind_error_2603_test.go:270: BIND2603_CASES_FAIL=0
     bind_error_2603_test.go:271: BIND2603_ASCII_LEAK=0
@@ -24,19 +22,19 @@ Built test template tuneloop_test_template
     bind_error_2603_test.go:275: BIND2603_WAREHOUSE_MSG=参数不合法：物流单号不能为空
     bind_error_2603_test.go:276: BIND2603_COUPON_MSG=参数不合法：优惠码不能为空
     bind_error_2603_test.go:277: BIND2603_SYNTAX_MSG=请求体格式不正确，请检查后重试
---- PASS: TestBindErrorMessages2603 (1.34s)
+--- PASS: TestBindErrorMessages2603 (0.84s)
 === RUN   TestBindErrorMessages2604
 
-2026/12/02 05:12:31 [32m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[615.067ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "banners", "pricing_templates", "mall_images" RESTART IDENTITY CASCADE[0m
-2026/12/02 05:12:31 [SetUserRole] Request: userID=df99078a-f145-4744-aaa5-b82b86a37ace orgID=9c6d5870-778b-41b4-83c1-166f080fdec7
+2026/12/02 18:45:08 [32m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[536.292ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "banners", "pricing_templates", "mall_images" RESTART IDENTITY CASCADE[0m
+2026/12/02 18:45:08 [SetUserRole] Request: userID=576d4693-1a59-4188-a2b9-379f2e5861cf orgID=5bd3de2a-6bb1-4090-b668-99d944f7d8a7
 
-2026/12/02 05:12:31 [31;1m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/permission_manage.go:162 [35;1mrecord not found
-[0m[33m[2.171ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = 'df99078a-f145-4744-aaa5-b82b86a37ace' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
-2026/12/02 05:12:31 [SetUserRole] Request: userID=df99078a-f145-4744-aaa5-b82b86a37ace orgID=9c6d5870-778b-41b4-83c1-166f080fdec7
+2026/12/02 18:45:08 [31;1m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/permission_manage.go:162 [35;1mrecord not found
+[0m[33m[0.623ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = '576d4693-1a59-4188-a2b9-379f2e5861cf' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
+2026/12/02 18:45:08 [SetUserRole] Request: userID=576d4693-1a59-4188-a2b9-379f2e5861cf orgID=5bd3de2a-6bb1-4090-b668-99d944f7d8a7
 
-2026/12/02 05:12:31 [31;1m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/permission_manage.go:162 [35;1mrecord not found
-[0m[33m[0.526ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = 'df99078a-f145-4744-aaa5-b82b86a37ace' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
+2026/12/02 18:45:08 [31;1m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/permission_manage.go:162 [35;1mrecord not found
+[0m[33m[0.421ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = '576d4693-1a59-4188-a2b9-379f2e5861cf' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
     bind_error_2604_test.go:251: BIND2604_CASES_TOTAL=50
     bind_error_2604_test.go:252: BIND2604_CASES_FAIL=0
     bind_error_2604_test.go:253: BIND2604_ASCII_LEAK=0
@@ -45,15 +43,15 @@ Built test template tuneloop_test_template
     bind_error_2604_test.go:256: BIND2604_PERSON_NAME_MSG=参数不合法：姓名不能为空
     bind_error_2604_test.go:257: BIND2604_IDS_MSG=参数不合法：乐器列表不能为空
     bind_error_2604_test.go:258: BIND2604_SYNTAX_MSG=请求体格式不正确，请检查后重试
---- PASS: TestBindErrorMessages2604 (0.80s)
+--- PASS: TestBindErrorMessages2604 (0.69s)
 === RUN   TestBindErrorMessages2605
 
-2026/12/02 05:12:32 [32m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[580.245ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
-2026/12/02 05:12:33 [TenantScope][observe] auto-scope injected for table=leases (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/12/02 05:12:33 [TenantScope][observe] auto-scope injected for table=deposits (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/12/02 05:12:33 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/12/02 05:12:33 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 18:45:09 [32m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[469.987ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
+2026/12/02 18:45:09 [TenantScope][observe] auto-scope injected for table=leases (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 18:45:09 [TenantScope][observe] auto-scope injected for table=deposits (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 18:45:09 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 18:45:09 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
     bind_error_2605_test.go:318: BIND2605_CASES_TOTAL=44
     bind_error_2605_test.go:319: BIND2605_CASES_FAIL=0
     bind_error_2605_test.go:320: BIND2605_ASCII_LEAK=0
@@ -63,10 +61,10 @@ Built test template tuneloop_test_template
     bind_error_2605_test.go:324: BIND2605_CATEGORY_ITEMS_MSG=参数不合法：分类列表不能为空
     bind_error_2605_test.go:325: BIND2605_LEASE_MSG=参数不合法：乐器不能为空
     bind_error_2605_test.go:326: BIND2605_SYNTAX_MSG=请求体格式不正确，请检查后重试
---- PASS: TestBindErrorMessages2605 (1.36s)
+--- PASS: TestBindErrorMessages2605 (0.96s)
 PASS
-ok  	tuneloop-backend/handlers	18.317s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796188353726 hold_ms=32444
+ok  	tuneloop-backend/handlers	3.562s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796237109920 hold_ms=56427
 
 --- table code scan (must be 0 rows still on 40000/40001)
 ROWS_STILL_OLD=0

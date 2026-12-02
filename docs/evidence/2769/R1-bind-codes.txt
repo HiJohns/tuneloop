@@ -1,4 +1,4 @@
-# build=1.0.de805ae # commit=de805ae699f57903e11d0b4a458619ff10d6ccf3 # dirty=false
+# build=1.0.df828e4 # commit=df828e49528cbf557a809d15834090f04e010463 # dirty=false
 
 BIND_SITES=92
 CODE_40002=92
@@ -6,6 +6,7 @@ CODE_OTHER=0
 UNRESOLVED=0
 CHECKLIST_COVERED=33
 CHECKLIST_TOTAL=33
+CHECKLIST_MISS_COUNT=0
 OK: backend/handlers/api.go:867 code=40002
 OK: backend/handlers/api.go:934 code=40002
 OK: backend/handlers/api.go:1066 code=40002

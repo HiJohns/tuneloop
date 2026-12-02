@@ -1,20 +1,18 @@
-# build=1.0.de805ae # commit=de805ae699f57903e11d0b4a458619ff10d6ccf3 # dirty=false
+# build=1.0.df828e4 # commit=df828e49528cbf557a809d15834090f04e010463 # dirty=false
 
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796188456530 wait_ms=100672
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=100672
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796237110342 wait_ms=197
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=197
 [WARNING] No .env file found in common paths
-2026/12/02 05:14:24 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769 sslmode=disable
-[test-template] migrations replayed: files=411 up=223 statements=1800 create_table=14 create_index=0 index_guard=283 dml_guard=54 alter_table=1015 add_column=6 version=20261128002
-Built test template tuneloop_test_template
-2026/12/02 05:14:34 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769
-2026/12/02 05:14:34 [DB] Connected to database 'tuneloop_test_2769'
+2026/12/02 18:45:16 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769 sslmode=disable
+2026/12/02 18:45:16 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769
+2026/12/02 18:45:16 [DB] Connected to database 'tuneloop_test_2769'
 === RUN   TestBindCode2769Endpoints
-2026/12/02 05:14:34 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769 sslmode=disable
-2026/12/02 05:14:34 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769
-2026/12/02 05:14:34 [DB] Connected to database 'tuneloop_test_2769'
+2026/12/02 18:45:16 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769 sslmode=disable
+2026/12/02 18:45:16 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2769
+2026/12/02 18:45:16 [DB] Connected to database 'tuneloop_test_2769'
 
-2026/12/02 05:14:35 [32m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[594.440ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 18:45:17 [32m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[685.704ms] [33m[rows:0][35m TRUNCATE TABLE "schema_migrations", "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
 [GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
  - using env:	export GIN_MODE=release
  - using code:	gin.SetMode(gin.ReleaseMode)
@@ -45,16 +43,16 @@ Built test template tuneloop_test_template
 
 [GIN-debug] PUT    /t/gift-policy            --> tuneloop-backend/handlers.UpdateGiftPolicy (2 handlers)
 
-2026/12/02 05:14:35 [31;1m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/services/point_batches.go:63 [35;1mrecord not found
-[0m[33m[0.785ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND setting_key = 'pay_ratio_max' ORDER BY "system_settings"."id" LIMIT 1
+2026/12/02 18:45:17 [31;1m/home/coder/tuneloop-wt/tuneloop/wt-2769/backend/services/point_batches.go:63 [35;1mrecord not found
+[0m[33m[1.663ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND setting_key = 'pay_ratio_max' ORDER BY "system_settings"."id" LIMIT 1
     bind_error_2605_test.go:405: GIFT_VALIDATION_CODE=40002
     bind_error_2605_test.go:408: HTTP_ALL_400=1
     bind_error_2605_test.go:409: MSG_UNCHANGED=1
     bind_error_2605_test.go:410: ENDPOINT_CASES=5
---- PASS: TestBindCode2769Endpoints (0.79s)
+--- PASS: TestBindCode2769Endpoints (0.96s)
 PASS
-ok  	tuneloop-backend/handlers	11.375s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796188476658 hold_ms=20128
+ok  	tuneloop-backend/handlers	1.940s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796237118125 hold_ms=7783
 LEASE_CODE=40002
 DEPOSIT_CODE=40002
 CATEGORY_CODE=40002
