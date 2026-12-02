@@ -1,11 +1,11 @@
-# build=1.0.e8b93e05b # commit=e8b93e05badfd7f09d725bb6ac3917a1d2b37400 # dirty=false
+# build=1.0.e6fa58f60 # commit=e6fa58f60f6bf2f03b12570b50f25b74b96b0789 # dirty=false
 # FIXTURE=R6-reconcile-allow SEED=fixtures/reconcile-2623 + u-fn-multi(STAFF,fn[site_member,site_admin],local site_admin) + u-fn-negative(STAFF,fn[site_member],local site_admin)
-# tree=e8b93e05badfd7f09d725bb6ac3917a1d2b37400
+# tree=e6fa58f60f6bf2f03b12570b50f25b74b96b0789
 # entry: bash scripts/reconcile-user-cache.sh --fixture（预生产巡检同一入口）
 # 口径: allow = map(iam_role) ∪ functional_roles 中已知功能角色码
-  | # build=1.0.2ad70e7b # commit=2ad70e7bafc8eb42dd02b5ffd5317d70e49a709c # dirty=false
-  | GENERATED_AT_HEAD=e8b93e05badfd7f09d725bb6ac3917a1d2b37400
-  | RECONCILE_DATE=2026-12-01
+  | # build=1.0.2ad70e7b # commit=2ad70e7bafc8eb42dd02b5ffd5317d70e49a709c # dirty=true
+  | GENERATED_AT_HEAD=e6fa58f60f6bf2f03b12570b50f25b74b96b0789
+  | RECONCILE_DATE=2026-12-02
   | RECONCILE_SOURCE=fixture
   | USERS_LOCAL=18
   | USERS_IAM_ACTIVE=17

@@ -1,6 +1,6 @@
-# build=1.0.e8b93e05b # commit=e8b93e05badfd7f09d725bb6ac3917a1d2b37400 # dirty=false
+# build=1.0.e6fa58f60 # commit=e6fa58f60f6bf2f03b12570b50f25b74b96b0789 # dirty=false
 # FIXTURE=R8-docs SEED=api.md（扫码绑定第 4 条 + 10.18.0 人员列表/direct）+ user-cache-reconcile.md §3
-# tree=e8b93e05badfd7f09d725bb6ac3917a1d2b37400
+# tree=e6fa58f60f6bf2f03b12570b50f25b74b96b0789
 # entry: 文档静态断言（口径同步，非运行时）
 DOCS_EXIT=0
 API_MERGE_PRIORITY_UPDATED=1

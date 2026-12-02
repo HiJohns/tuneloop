@@ -1,35 +1,35 @@
-# build=1.0.e8b93e05b # commit=e8b93e05badfd7f09d725bb6ac3917a1d2b37400 # dirty=false
+# build=1.0.e6fa58f60 # commit=e6fa58f60f6bf2f03b12570b50f25b74b96b0789 # dirty=false
 # FIXTURE=R1-class-matrix SEED=5 users: site_admin(shadow mm) / site roles[site_member,repair_technician] / direct merchant_staff / technician_profile / shadow-only
-# tree=e8b93e05badfd7f09d725bb6ac3917a1d2b37400
+# tree=e6fa58f60f6bf2f03b12570b50f25b74b96b0789
 # entry: reconcileUserCache(tx,userID) — 生产入口：成员变更事务内重算
 # authority: target_semantics（#2747 Owner 2026-12-01 四类成员表）；基线仅作红样本
-  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d237849 at_ms=1796168969367 wait_ms=497387
-  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d237849 wait_ms=497387
+  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796170870241 wait_ms=137
+  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=137
   | [WARNING] No .env file found in common paths
-  | 2026/12/01 23:49:41 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49 sslmode=disable
-  | 2026/12/01 23:49:44 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49
-  | 2026/12/01 23:49:44 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49'
+  | 2026/12/02 00:21:20 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | 2026/12/02 00:21:21 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/02 00:21:21 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
   | === RUN   TestUserCache2747ClassMatrix
-  | 2026/12/01 23:49:44 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49 sslmode=disable
-  | 2026/12/01 23:49:44 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49
-  | 2026/12/01 23:49:44 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49'
+  | 2026/12/02 00:21:21 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | 2026/12/02 00:21:21 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/02 00:21:21 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
   | 
-  | 2026/12/01 23:49:45 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-  | [0m[31;1m[726.601ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
-  | 2026/12/01 23:49:45 [UserCache] reconciled user=08bfa8ba-6412-4eaf-ae18-3fc3affad308 role=site_admin tenant=c8891cad-ac20-4b90-a3b0-99bf176f3d8f org=3e11f481-ac91-4a60-a5ee-8af2441c8bae
-  | 2026/12/01 23:49:45 [UserCache] reconciled user=88bbc558-db28-48c3-80fe-27097676dd07 role=repair_technician tenant=c8891cad-ac20-4b90-a3b0-99bf176f3d8f org=3e11f481-ac91-4a60-a5ee-8af2441c8bae
-  | 2026/12/01 23:49:45 [UserCache] reconciled user=0c58151e-7956-4c0b-abd6-2a4c8b591301 role=merchant_staff tenant=6087990c-5e0a-4f53-9c97-08e94b88355d org=6087990c-5e0a-4f53-9c97-08e94b88355d
-  | 2026/12/01 23:49:45 [UserCache] reconciled user=38f9a411-cf8c-4100-9f0f-7e0547c3f1d6 role=repair_technician tenant=6087990c-5e0a-4f53-9c97-08e94b88355d org=6087990c-5e0a-4f53-9c97-08e94b88355d
-  | 2026/12/01 23:49:45 [UserCache] reconciled user=84d43458-01e5-4e86-9729-00dfb75d8aa4 role=USER tenant=6087990c-5e0a-4f53-9c97-08e94b88355d org=6087990c-5e0a-4f53-9c97-08e94b88355d
+  | 2026/12/02 00:21:22 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+  | [0m[31;1m[649.188ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+  | 2026/12/02 00:21:22 [UserCache] reconciled user=6be62dd6-76cc-4f26-bf61-f88c20cea57d role=site_admin tenant=bf15da11-ac45-4bc7-a6b4-12cf540eecd6 org=8df5b4c4-0141-4fa4-89f7-e52e80215e61
+  | 2026/12/02 00:21:22 [UserCache] reconciled user=9637a20e-3c74-4792-aa3e-79b1cd3b3888 role=repair_technician tenant=bf15da11-ac45-4bc7-a6b4-12cf540eecd6 org=8df5b4c4-0141-4fa4-89f7-e52e80215e61
+  | 2026/12/02 00:21:22 [UserCache] reconciled user=ba76e163-fc28-438c-bbb7-4b2fe4a48c60 role=merchant_staff tenant=914b1040-519a-4562-98b8-67864dbfbbd5 org=914b1040-519a-4562-98b8-67864dbfbbd5
+  | 2026/12/02 00:21:22 [UserCache] reconciled user=2450a912-a8a6-403c-a1d7-be935ce08f3c role=repair_technician tenant=914b1040-519a-4562-98b8-67864dbfbbd5 org=914b1040-519a-4562-98b8-67864dbfbbd5
+  | 2026/12/02 00:21:22 [UserCache] reconciled user=48946fc4-e27e-4271-acba-282999fb37bd role=USER tenant=914b1040-519a-4562-98b8-67864dbfbbd5 org=914b1040-519a-4562-98b8-67864dbfbbd5
   | CLASS_SITE_ADMIN=1
   | CLASS_SITE_TECH=1
   | CLASS_MERCHANT_STAFF=1
   | CLASS_MERCHANT_TECH=1
   | CLASS_SHADOW_ROLE=USER
-  | --- PASS: TestUserCache2747ClassMatrix (1.15s)
+  | --- PASS: TestUserCache2747ClassMatrix (0.96s)
   | PASS
-  | ok  	tuneloop-backend/handlers	4.080s
-  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796168986656 hold_ms=17289
+  | ok  	tuneloop-backend/handlers	2.080s
+  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796170882979 hold_ms=12738
 GO_BUILD_EXIT=0
 CACHE_CLASS_TEST_EXIT=0
 BASE_LACKS_DIRECT_PREDICATE=1

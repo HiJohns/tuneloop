@@ -1,30 +1,30 @@
-# build=1.0.e8b93e05b # commit=e8b93e05badfd7f09d725bb6ac3917a1d2b37400 # dirty=false
+# build=1.0.e6fa58f60 # commit=e6fa58f60f6bf2f03b12570b50f25b74b96b0789 # dirty=false
 # FIXTURE=R3-personnel-direct SEED=shadow(site_member, no site) + direct merchant_staff + site member + direct=true + by-id
-# tree=e8b93e05badfd7f09d725bb6ac3917a1d2b37400
+# tree=e6fa58f60f6bf2f03b12570b50f25b74b96b0789
 # entry: GET /api/admin/personnel（merchant 视图）与 http 等价 by-id 可见性判定
 # 口径: services.DirectMerchantRoles() 白名单（影子排除）
-  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d237849 at_ms=1796169007755 wait_ms=242
-  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d237849 wait_ms=242
+  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796170893499 wait_ms=352
+  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=352
   | [WARNING] No .env file found in common paths
-  | 2026/12/01 23:50:27 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49 sslmode=disable
-  | 2026/12/01 23:50:28 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49
-  | 2026/12/01 23:50:28 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49'
+  | 2026/12/02 00:21:39 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | 2026/12/02 00:21:40 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/02 00:21:40 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
   | === RUN   TestPersonnel2747DirectFilter
-  | 2026/12/01 23:50:29 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49 sslmode=disable
-  | 2026/12/01 23:50:29 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49
-  | 2026/12/01 23:50:29 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__run_5d237849_48c86b49'
+  | 2026/12/02 00:21:40 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | 2026/12/02 00:21:40 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/02 00:21:40 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
   | 
-  | 2026/12/01 23:50:31 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-  | [0m[31;1m[845.808ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+  | 2026/12/02 00:21:41 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+  | [0m[31;1m[625.909ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
   | DIRECT_STAFF_LISTED=1
   | SHADOW_MEMBER_ABSENT=1
   | SHADOW_MEMBER_ABSENT_DIRECT=1
   | SITE_MEMBER_STILL_LISTED=1
   | BYID_SHADOW_HIDDEN=1
-  | --- PASS: TestPersonnel2747DirectFilter (2.40s)
+  | --- PASS: TestPersonnel2747DirectFilter (0.87s)
   | PASS
-  | ok  	tuneloop-backend/handlers	4.656s
-  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796169032434 hold_ms=24679
+  | ok  	tuneloop-backend/handlers	1.600s
+  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796170901413 hold_ms=7914
 PERSONNEL_TEST_EXIT=0
 DIRECT_STAFF_LISTED=1
 SHADOW_MEMBER_ABSENT=1
