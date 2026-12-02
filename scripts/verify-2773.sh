@@ -142,7 +142,7 @@ case "$MODE" in
     ;;
   r4)
     NAME="R4-purge-resolve.txt"
-    ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestIAMOrphanPurgeLedger_2773' -count=1 -v -timeout 15m ) \
+    ( cd "$REPO/backend" && heavy go test ./handlers -run 'TestIAMOrphan(PurgeLedger|ResolveGuard)_2773' -count=1 -v -timeout 15m ) \
       > "$WORK/r4.gotest.log" 2>&1
     TEST_RC=$?
     {
@@ -151,13 +151,14 @@ case "$MODE" in
       printf 'FIX_REF=%s\n' "$FIX_SHA"
       echo "# 台账 open 行：purge 成功置 resolved / IAM 403 保持 open / 非 system_admin 403"
       printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
-      grep -oE '(PURGED|STATUS_RESOLVED|RESOLVED_BY_SET|SECOND_LIST_EMPTY|FAIL_KEEPS_OPEN|FAIL_REASON_RETURNED|NON_ADMIN_403|NON_ADMIN_CODE)=[0-9]+' "$WORK/r4.gotest.log" | tr '\n' ' ' | sed 's/ $/\n/'
+      grep -oE '(PURGED|STATUS_RESOLVED|RESOLVED_BY_SET|SECOND_LIST_EMPTY|FAIL_KEEPS_OPEN|FAIL_REASON_RETURNED|NON_ADMIN_403|NON_ADMIN_CODE|RESOLVE_GUARD_MISSING|RESOLVE_GUARD_CLOSED|RESOLVE_GUARD_UNTOUCHED)=[0-9]+' "$WORK/r4.gotest.log" | tr '\n' ' ' | sed 's/ $/\n/'
       grep -E '^--- (PASS|FAIL): Test' "$WORK/r4.gotest.log"
       if [ "$TEST_RC" = "0" ]; then echo "R4_OK"; else echo "R4_FAIL"; fi
     } > "$LOG" 2>&1
     grep -q '^R4_OK$' "$LOG" || RC=1
     require_tokens "$LOG" 'GO_TEST_EXIT=0' 'PURGED=1' 'STATUS_RESOLVED=1' 'RESOLVED_BY_SET=1' \
-      'SECOND_LIST_EMPTY=1' 'FAIL_KEEPS_OPEN=1' 'NON_ADMIN_403=1' || RC=1
+      'SECOND_LIST_EMPTY=1' 'FAIL_KEEPS_OPEN=1' 'NON_ADMIN_403=1' \
+      'RESOLVE_GUARD_MISSING=1' 'RESOLVE_GUARD_CLOSED=1' 'RESOLVE_GUARD_UNTOUCHED=1' || RC=1
     ;;
   r5)
     NAME="R5-docs-ui.txt"

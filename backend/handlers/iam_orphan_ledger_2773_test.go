@@ -558,3 +558,43 @@ func boolToInt2773(b bool) int {
 	}
 	return 0
 }
+
+// R4 第三态（Low#2）：台账行在并发窗口内已被关闭/删除时，resolve 必须显式失败
+// （RowsAffected==0 不得假装成功），且不得覆盖已有的 resolved 留痕。
+func TestIAMOrphanResolveGuard_2773(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := testfixtures.SetupTestDB(t)
+	testutil.SetDB(t, db)
+	clearLedger2773(t, db)
+
+	// 缺失行：RowsAffected==0 → 必须返回错误。
+	missingID := "iam-ledger-resolve-missing-2773"
+	missingErr := resolveOrphanLedgerRecord(db, missingID, "operator-2773")
+	missingGuard := 0
+	if missingErr != nil {
+		missingGuard = 1
+	}
+
+	// 已关闭行：同样 RowsAffected==0 → 错误，且原 resolved_by 不被覆盖。
+	closedID := "iam-ledger-already-closed-2773"
+	seedLedger2773(t, db, closedID, services.OrphanReasonBindFailed, services.OrphanRecordResolved,
+		time.Now().Add(-3*time.Hour))
+	closedErr := resolveOrphanLedgerRecord(db, closedID, "operator-2773-new")
+	closedGuard := 0
+	if closedErr != nil {
+		closedGuard = 1
+	}
+	var row models.IAMOrphanRecord
+	require.NoError(t, db.Where("iam_user_id = ?", closedID).First(&row).Error)
+	untouched := 0
+	if row.Status == services.OrphanRecordResolved && row.ResolvedBy == "operator-2773" {
+		untouched = 1
+	}
+
+	assert.Equal(t, 1, missingGuard, "缺失行必须显式失败（RowsAffected==0）")
+	assert.Equal(t, 1, closedGuard, "已关闭行必须显式失败（RowsAffected==0）")
+	assert.Equal(t, 1, untouched, "已关闭行的 resolved_by 不得被覆盖")
+
+	t.Logf("RESOLVE_GUARD_MISSING=%d RESOLVE_GUARD_CLOSED=%d RESOLVE_GUARD_UNTOUCHED=%d",
+		missingGuard, closedGuard, untouched)
+}

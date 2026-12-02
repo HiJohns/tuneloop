@@ -178,6 +178,27 @@ func localIAMSubSet(db *gorm.DB, ids []string) map[string]bool {
 	return result
 }
 
+// resolveOrphanLedgerRecord 关闭一条台账行（#2773 D5：仅 purge 成功后调用）。
+//
+// 必须校验 RowsAffected：0 行说明该 open 行已被并发请求关闭或已被删除，
+// 此时不得假装成功（否则「计数 purged 但台账未关闭」会让面板长期残留幽灵行）。
+func resolveOrphanLedgerRecord(db *gorm.DB, iamUserID, actor string) error {
+	res := db.Model(&models.IAMOrphanRecord{}).
+		Where("iam_user_id = ? AND status = ?", iamUserID, services.OrphanRecordOpen).
+		Updates(map[string]interface{}{
+			"status":      services.OrphanRecordResolved,
+			"resolved_at": time.Now(),
+			"resolved_by": actor,
+		})
+	if res.Error != nil {
+		return fmt.Errorf("resolve iam_orphan_records: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("no open iam_orphan_records row for %s (already resolved or removed)", iamUserID)
+	}
+	return nil
+}
+
 // recordIAMOrphanLedger 登记一次「回滚 purge 失败」的 IAM 孤儿（#2773 D2）。
 //
 // best effort：写入失败只记日志，绝不改变调用方的 HTTP 响应语义（#2773 D2）——
@@ -406,20 +427,12 @@ func (h *IAMOrphanHandler) Purge(c *gin.Context) {
 		}
 		if rec != nil {
 			// #2773 D5：仅 purge 成功后置 resolved；不在失败时关闭台账行。
-			resolvedAt := time.Now()
-			res := db.Model(&models.IAMOrphanRecord{}).
-				Where("iam_user_id = ? AND status = ?", id, services.OrphanRecordOpen).
-				Updates(map[string]interface{}{
-					"status":      services.OrphanRecordResolved,
-					"resolved_at": resolvedAt,
-					"resolved_by": actor,
-				})
-			if res.Error != nil {
+			if err := resolveOrphanLedgerRecord(db, id, actor); err != nil {
 				// IAM 侧已删除但台账未关闭 → 必须显式失败，否则下次面板会对已删账号再报一次。
-				log.Printf("[IAMOrphan] ledger resolve failed for %s: %v", id, res.Error)
+				log.Printf("[IAMOrphan] ledger resolve failed for %s: %v", id, err)
 				failed = append(failed, gin.H{
 					"user_id": id,
-					"error":   "IAM user purged but ledger resolve failed: " + res.Error.Error(),
+					"error":   "IAM user purged but ledger resolve failed: " + err.Error(),
 					"reason":  rec.Reason,
 				})
 				continue
