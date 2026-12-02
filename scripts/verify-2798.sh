@@ -132,11 +132,14 @@ run_r1() {
   grep -nE '"message": *"[^"]*"' $(printf 'backend/handlers/%s.go ' "${BATCH[@]}") \
     | grep -vP '[\x{4e00}-\x{9fff}]' > "$live" || true
   after_occ="$(grep -c . "$live" || true)"
-  after_unique="$(sed -E 's/^[^:]+:[0-9]+:[[:space:]]*//' "$live" | sort -u | grep -c . || true)"
-  non_exempt_unique="$(sed -E 's/^[^:]+:[0-9]+:[[:space:]]*//' "$live" \
-    | grep -vF -f <(printf 'message": "%s"\n' "${EXEMPT_KEYS[@]}") | grep -c . || true)"
-  non_exempt_occ="$(grep -vF -f <(printf 'message": "%s"\n' "${EXEMPT_KEYS[@]}") "$live" | grep -c . || true)"
-  rm -f "$live"
+  # (file,message) 行口径：user not found 在 4 个文件里是 4 行，不得合并成 1 条
+  local rows
+  rows="$(mktemp "$ROOT/tmp/live-rows-2798.XXXXXX")"
+  sed -E 's|^([^:]+):[0-9]+:.*"message": *"([^"]*)".*|\1\t\2|' "$live" | sort -u > "$rows"
+  after_unique="$(grep -c . "$rows" || true)"
+  non_exempt_unique="$(EXEMPT_KEYS="$(printf '%s\n' "${EXEMPT_KEYS[@]}")" awk -F'\t' 'BEGIN{n=split(ENVIRON["EXEMPT_KEYS"],k,"\n");for(i=1;i<=n;i++) E[k[i]]=1} !($2 in E)' "$rows" | grep -c . || true)"
+  non_exempt_occ="$(EXEMPT_KEYS="$(printf '%s\n' "${EXEMPT_KEYS[@]}")" awk -F'\t' 'BEGIN{n=split(ENVIRON["EXEMPT_KEYS"],k,"\n");for(i=1;i<=n;i++) E[k[i]]=1} !($2 in E){c++} END{print c+0}' "$rows")"
+  rm -f "$live" "$rows"
 
   printf 'BATCH_FILES=%s\n' "${#BATCH[@]}"
   printf 'BEFORE_UNIQUE=%s\n' "$before_unique"
