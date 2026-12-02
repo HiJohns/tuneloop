@@ -1040,9 +1040,9 @@ func main() {
 	// #2457 / #2459: 只读漂移报告（sites.name / merchants.name vs IAM organizations.name）。
 	// 没有任何写路径：存量对齐由 Owner 裁定后交 ops 执行（Decision Lock D6）。
 	if *siteNameDrift {
-		if err := services.RunSiteNameDriftReport(db); err != nil {
-			fmt.Printf("FATAL: site name drift report failed: %v\n", err)
-			os.Exit(1)
+		// #2755: 退出码契约下沉到 services.RunSiteNameDriftCLI（文案/退出码/输出流逐字不变）。
+		if rc := services.RunSiteNameDriftCLI(db, os.Stdout); rc != 0 {
+			os.Exit(rc)
 		}
 		return
 	}
