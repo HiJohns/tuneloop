@@ -519,3 +519,4 @@
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2777
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2788
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2801
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2794（审计 PASS，PR #2818 已合并）；#2815 审计 REJECT 退回 /fixreview（gate 报告未按计划路径持久化）
