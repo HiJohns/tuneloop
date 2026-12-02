@@ -1,22 +1,27 @@
-# build=1.0.f727fb516 commit=f727fb516b93f8e354dce25ae53249dca20d5c50 dirty=false
+# build=1.0.effcc7e2c # commit=effcc7e2cd3f4217822ff7b480149d95b16be4b2 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d at_ms=1796254677236 wait_ms=305
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d wait_ms=305
 
 > frontend-pc@1.0.0 build
 > vite build
 
 vite v5.4.21 building for production...
 transforming...
-Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-✓ 5418 modules transformed.
+✓ 4110 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                     0.53 kB │ gzip:   0.34 kB
-dist/assets/index-B2wkjN-i.css     38.38 kB │ gzip:   7.13 kB
-dist/assets/index-Dp30HDmF.js   2,617.51 kB │ gzip: 804.81 kB
+dist/assets/index-D_PgPwYX.css     38.19 kB │ gzip:   7.11 kB
+dist/assets/index-BOWUhdmj.js   2,646.11 kB │ gzip: 816.86 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 1m
+✓ built in 48.88s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796254727603 hold_ms=50367
+BUILD_TOKEN=1
+# RESULT: PASS
