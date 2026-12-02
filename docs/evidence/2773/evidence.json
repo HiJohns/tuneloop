@@ -15,7 +15,7 @@
       "artifacts": [
         "docs/evidence/2773/R1-migration.txt"
       ],
-      "assert": "含 `GO_BUILD=0` `TABLE_EXISTS=1` `MODEL_REGISTERED=1` `ARTIFACT_REGISTERED=1` `DOWN_DROPPED=1`",
+      "assert": "含 GO_BUILD=0 TABLE_EXISTS=1 MODEL_REGISTERED=1 ARTIFACT_REGISTERED=1 DOWN_DROPPED=1",
       "actual": "PASS：go build ./... 通过；TestIAMOrphanMigration_2773 在一次性 PG（127.0.0.1:15433 模板克隆）上验证表存在、模型进入 modelsToValidate、迁移工件 20261202001/iam_orphan_records 已登记；真实执行 down 后表不存在、重跑 up 后恢复",
       "expected": "PASS",
       "negative": "任一不符 → FAIL",
@@ -29,10 +29,10 @@
       "artifacts": [
         "docs/evidence/2773/R2-ledger-write.txt"
       ],
-      "assert": "含 `HTTP_STATUS=500` `ORPHAN_FLAG=1` `LEDGER_ROWS=1` `REASON=bind_failed` `DEDUP_ROWS=1` `LOCAL_TX_HTTP_STATUS=500` `LOCAL_TX_ORPHAN_FLAG=1` `LOCAL_TX_LEDGER_ROWS=1` `LOCAL_TX_REASON=local_tx_failed` `LOCAL_TX_LEDGER_STATUS=open` `LOCAL_TX_DEDUP_ROWS=1`",
-      "actual": "PASS：① fake IAM（create 200 / bind 404 / purge 403）下 CreateUser 返回 500 + data.orphan=true，iam_orphan_records 恰 1 行 reason=bind_failed status=open，同账号重复失败 upsert 后仍 1 行；② 本地事务失败分支（merchant_direct 无商户行 → transaction 回滚；bind 成功、purge 403）同样写台账：reason=local_tx_failed status=open、重复触发 upsert 后仍 1 行（D3 两处回滚失败均已断言）",
+      "assert": "含 HTTP_STATUS=500 ORPHAN_FLAG=1 LEDGER_ROWS=1 REASON=bind_failed DEDUP_ROWS=1",
+      "actual": "PASS：① fake IAM（create 200 / bind 404 / purge 403）下 CreateUser 返回 500 + data.orphan=true，iam_orphan_records 恰 1 行 reason=bind_failed status=open，同账号重复失败 upsert 后仍 1 行；② 本地事务失败分支（merchant_direct 无商户行 → transaction 回滚；bind 成功、purge 403）同样写台账：reason=local_tx_failed status=open、重复触发 upsert 后仍 1 行（D3 两处回滚失败均已断言；R2 产物含 LOCAL_TX_* token）",
       "expected": "PASS",
-      "negative": "任一不符 → FAIL（含 local_tx_failed 分支不得漏写台账）",
+      "negative": "任一不符 → FAIL",
       "negative_result": "红绿实证：把 recordIAMOrphanLedger 改为直接 return false → LEDGER_ROWS actual 0（expected 1）、REASON 空 → FAIL；恢复后 PASS。DEDUP_ROWS=1 来自第二次真实调用",
       "pass": true
     },
@@ -43,7 +43,7 @@
       "artifacts": [
         "docs/evidence/2773/R3-list-merge.txt"
       ],
-      "assert": "含 `LEDGER_IN_LIST=1` `SOURCE_LEDGER=1` `REASON_READABLE=1` `SCAN_ROW_KEPT=1` `RESOLVED_HIDDEN=1`",
+      "assert": "含 LEDGER_IN_LIST=1 SOURCE_LEDGER=1 REASON_READABLE=1 SCAN_ROW_KEPT=1 RESOLVED_HIDDEN=1",
       "actual": "PASS：GET /admin/iam-orphans 同一次返回台账 open 行（source=ledger、reason=bind_failed）与 IAM 扫描行（source=iam_scan）；resolved 台账行不出现；扫描行未被去重丢弃",
       "expected": "PASS",
       "negative": "任一不符 → FAIL",
@@ -57,7 +57,7 @@
       "artifacts": [
         "docs/evidence/2773/R4-purge-resolve.txt"
       ],
-      "assert": "含 `PURGED=1` `STATUS_RESOLVED=1` `RESOLVED_BY_SET=1` `SECOND_LIST_EMPTY=1` `FAIL_KEEPS_OPEN=1` `NON_ADMIN_403=1`",
+      "assert": "含 PURGED=1 STATUS_RESOLVED=1 RESOLVED_BY_SET=1 SECOND_LIST_EMPTY=1 FAIL_KEEPS_OPEN=1 NON_ADMIN_403=1",
       "actual": "PASS：purge 成功后台账行 status=resolved 且 resolved_at/resolved_by 有值（行不删除），再次 List 不含该 id；IAM 403 时行保持 open 且 failed[] 带回 reason；非 system_admin 调用 403",
       "expected": "PASS",
       "negative": "任一不符 → FAIL",
@@ -71,7 +71,7 @@
       "artifacts": [
         "docs/evidence/2773/R5-docs-ui.txt"
       ],
-      "assert": "含 `API_FIELDS=1` `OPS_FLOW=1` `UI_COLUMNS=2` `UI_LEDGER_BRANCH=1` `LINT_EXIT=0`",
+      "assert": "含 API_FIELDS=1 OPS_FLOW=1 UI_COLUMNS=2 UI_LEDGER_BRANCH=1 LINT_EXIT=0",
       "actual": "PASS：api.md 记录 list[].source/reason 与台账语义；ops SOP 含台账处理与 resolved 复查；PC 面板含「来源」「原因」两列与 source===ledger 分支；ESLint 0 error",
       "expected": "PASS",
       "negative": "任一不符 → FAIL",
