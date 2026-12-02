@@ -1,0 +1,133 @@
+# build=1.0.b8fed83 # commit=b8fed8322b88f05e0d706e226d5981a8022f61c4 # dirty=false
+# tree=b8fed8322b88f05e0d706e226d5981a8022f61c4
+GENERATED_AT_HEAD=b8fed8322b88f05e0d706e226d5981a8022f61c4
+FIX_REF=b8fed8322b88f05e0d706e226d5981a8022f61c4
+DOCS_EXIT=0
+API_SITE_DEFERRED_ROLES=1
+API_SITE_ROLE_ERRORS=1
+API_SITE_PENDING_LOCAL_STATUS=1
+API_SITE_RESPONSE_SHAPE=1
+API_SITE_PENDING_NOT_IN_ROLE_ERRORS=1
+--- §4.5.1 excerpt (matched section)
+#### 4.5.1 创建网点
+
+**接口**: `POST /api/merchant/sites`
+
+**请求 Body**:
+```json
+{
+  "name": "北京海淀店",
+  "address": "北京市海淀区xxx路456号",
+  "latitude": 39.9562,
+  "longitude": 116.2987,
+  "phone": "010-87654321",
+  "business_hours": "09:00-21:00",
+  "manager_user_id": "user-002",
+  "transit_site_id": "site-003",
+  "merchant_id": "merchant-001"
+}
+```
+
+> **注（#2266）**: 网点归属锚 = **目标商户 org**（`sites.tenant_id = merchants.org_id`），IAM 新组织父级同为此 org。
+> - 商户管理员：可省略 `merchant_id`，服务端按操作者解析本商户；若传入他人商户 → **403**。
+> - 平台管理员代建：**必须**传 `merchant_id`（可用 `GET /api/merchants` 列表），否则 **40301**；`merchant_id` 无效/商户 `org_id` 为空 → **40002**。
+>
+> **注（#2455）—— 同商户网点名唯一**：同一 `tenant_id`（= 商户 org）下网点名不可重复（`lower(name)` 归一，排除软删除；DB 唯一部分索引 `uq_sites_tenant_name`）。
+> - 重名判定**唯一权威 = IAM `CreateOrganization`**（组织名唯一性）。**创建入口（`POST /api/merchant/sites`）不做本地预检**：请求先发 IAM，IAM 拒绝 → `409/40900`（`同商户已存在同名网点`，中文），**不创建本地半态行**（无 IAM 放行则本地不写）。**编辑改名入口（`PUT /api/merchant/sites/:id`）仍沿用「本地预检 + IAM」双保险**（`D2` 只豁免创建入口，不得读成整体网点重名口径）。
+> - `name` 按 `TrimSpace` 归一后再作为 IAM body 与本地写入的单一真值（`" 卡丹萨乐器 "` 与 `卡丹萨乐器` 视为同名，不能靠加空格绕过 IAM 侧组织名唯一性）；空白名 → `400/40002`。
+> - 存储层兜底：**IAM 判重名通过之后**仍可能并发插入同名（或导入脚本绕行），由 `uq_sites_tenant_name` 拒绝，数据库 `23505` 映射为 `409/40900`（不返回 500）。
+> - **不同商户允许同名**（`tenant_id` 不同）；UI 靠「商户名 · 网点名」区分（见 wx-accounts `contexts[].label`）。
+> - 存量同商户重名：迁移 `20261123002` fail-fast 并列出 tenant/name/ids；只读清单 `bash scripts/site-name-duplicates.sh --report`（无写路径，改名由 Owner 授权后交运维执行）。
+>
+> **注**: `transit_site_id` 为受控商户（`merchant_type=controlled`）创建网点时的必填项。可选的中转网点通过 `GET /api/public/sites?type=transit` 获取（返回含 `address`）。
+
+> **注（2026-11-26 组织模型）**：`type` 取值收敛为 `direct`（直营店，默认）与 `franchise`（加盟店）；`partner`（合作店）**暂不支持**，传值 → `40002`。
+> - **直营店**：`manager_user_id` 可省略（允许零成员）；IAM 建 `parent_id = 商户 org_id` 的**分支组织**（`kind=branch`，无 OWNER），`sites.org_id` 为该子组织。
+> - **加盟店**：**必须**传 `owner_user_id`（否则 `40002`）；IAM 在命名空间下建**独立组织**（`parent_id = null`，`kind=franchise`）并把该用户绑为 **OWNER**，随后建 `org_link(kind=franchise)` 关联当前商户；`sites.org_id` 为该独立组织。
+> - 角色模板：直营店继承所属商户 OWNER 定义的模板；加盟店按 `org_link` 继承（默认开）。
+
+> **注（#2581）**: 同一商户（`sites.tenant_id` = 商户 `org_id`）内已存在同名网点 / IAM 组织名冲突 → **`409/40900`**，
+> `message` 为**中文具体原因**：`该商户下已存在同名网点「<name>」，请换一个名称`（与 §4.5.2 改名口径一致）。
+> - 判据：IAM 返回 409 → 哨兵 `services.ErrOrganizationNameConflict`（`errors.Is`，见 #2552），保留字符串匹配兼容历史 message；
+> - 文案必须含 CJK：PC 端 `resolveErrorMessage` 对 ASCII message 一律落 `ERROR_CODE_MAP[40900]` 通用文案
+>   「数据冲突，请刷新后重试」，用户读不出真实原因（#2581 缺陷根因）；
+> - PC 端据 `40900` 走**表单内持久提示**（`FormConflictAlert`），不得降级为数秒消失的 toast；
+> - **跨商户同名仍允许**（唯一性 scope = 商户内，不是全局）；本地重名预检/归一化见 #2477。
+
+> **注（#2477）: 名称归一化与判重权威**
+> - **归一化（入库前，IAM 与本地同串）**：`name` 先 `trim`，再把**连续空白折叠为单个半角空格**；
+>   空白含半角空格、制表 `\t`、换行 `\n` 与**全角空格 `U+3000`**。
+>   例：`" 测试网点 A "`、`"测试网点　A"`（全角）、`"测试网点\tA"` 归一化后都是 `"测试网点 A"`。
+> - **不折叠大小写**：`"ABC"` 与 `"abc"` 视为不同名称（大小写语义由 IAM 组织名唯一性判定）。
+> - **归一化后为空** → **`400/40002`**「网点名称不能为空」，且**不调用 IAM**。
+> - **重名判定唯一权威 = IAM `CreateOrganization`**（Owner 2026-11-26 裁定）：服务端**不做本地重名预检**、
+>   **不新增本地唯一索引**；归一化只保证「视觉同串」在 IAM 侧落到同一个名字上。
+> - 存量「仅空白差异」的同商户网点可用 `scripts/site-name-similar-2477.sh`（**只读**）列出，
+>   改名须 Owner 逐条授权。
+
+> **注（#2674）: 中转网点共用同一归一化与 IAM-first 改名口径**
+> 中转网点管理端点（`POST /api/admin/transit-sites`、`PUT /api/admin/transit-sites/:id`）与普通网点
+> **共用同一归一化函数**（`NormalizeSiteName`，口径见上条 #2477）与**同一改名顺序**（#2457）：
+> - **创建**：`name` 归一化后为空 → **`400/40002`**「中转网点名称不能为空」，且在**租户校验与任何 IAM 调用之前**返回
+>   （旧实现的「空则回落『中转网点』」兜底已移除）；同一归一化串同时写入 IAM 组织名与该网点 `sites.name`。
+> - **改名（`PUT`）**：先载入站点（不存在 → **`404/40400`**），仅在**归一化后与现值不同**时才调 IAM；
+>   仅空白变体（如现值 `新 站` + 请求 `新　站`）视为未改名（不调 IAM、不写 `name` 列）。
+> - **改名守卫（全部在 IAM 调用之前，`400/40002`）**：归一化后为空；`org_id` 为空（未绑 IAM 组织，禁止本地单边改名）；
+>   `org_id == tenant_id`（平台锚点组织，禁止改名）。
+> - **IAM 失败不落本地**：IAM `403` → **`403/40301`**、`404` → **`404/40400`**（业务：组织不存在）、**端点缺失 → 500/50015**（上游未部署该路由，响应无 `{"error":…}` 信封；固定文案「身份服务配置异常，请联系平台管理员处理」，不可重试，#2707）、`409` → **`409/40900`**、其它 → **`502/50000`**；
+>   本地写失败且 IAM 已改名 → **`500/50000`**「IAM 已改名，本地同步失败，请重试」。
+> - 重名判重权威仍是 IAM（本端点**不做**本地重名预检）。
+
+**响应**:
+```json
+{
+  "code": 20000,
+  "data": {
+    "id": "site-002",
+    "site": { "id": "site-002", "name": "北京海淀店", "tenant_id": "org-merchant-001", "org_id": "org-site-002" },
+    "iam_org_id": "org-site-002",
+    "iam_admin_id": "user-002"
+  }
+}
+```
+
+> **注（#2842）: 负责人角色分配顺延 / 角色失败透出（`deferred_roles` / `role_errors`）**
+>
+> 本端点通过 IAM `CreateOrganization` **级联建号**创建负责人（恒带 `CallbackURL`、不设 `skip_activation`），
+> 因此邀请分支的 IAM 账号是 **`pending`**：pending 账号在 IAM 侧没有 active 组织关系，分配 `site_admin`
+> 角色模板必然 `404 user not found in organization`。契约如下：
+>
+> - `data.deferred_roles[]`（仅非空时透出）——**角色分配顺延**，形状与成员创建端点 / 单用户创建逐字段一致：
+>   ```json
+>   { "user_id": "<本地 users.id>", "template_code": "site_admin", "reason": "pending_activation" }
+>   ```
+>   `user_id` 语义：本地 `users.id` 优先（`manager_id` 路径即请求给出的 `manager_id`；邀请分支本地行以 IAM 管理员 id 建行，二者相等）。
+> - `data.role_errors[]`（仅非空时透出）——**真实失败**（模板列表拉取失败 / 分配重试耗尽）：
+>   ```json
+>   { "user_id": "<iam 用户 id>", "template_code": "site_admin", "error": "<上游原文>" }
+>   ```
+>   **pending 不入 `role_errors`**（账号状态导致，不是配置失败）。
+> - 本地 `users.status` 取 IAM 真值（邀请 ⇒ pending），不得对 pending 账号谎报 `active`。
+> - `deferred_roles` / `role_errors` 都**不改变创建成功语义**：网点与组织已建，HTTP 仍 `201` / `code` 仍 `20000`。
+
+> **注（#2602 / beaconiam#515）: 授权口径与错误码**
+>
+> | 调用者 | 可否创建 | 说明 |
+> |---|---|---|
+> | 商户 **OWNER** | ✅ | 可在本商户 org 下建网点（顶层组织亦允许） |
+> | 商户 **ADMIN** | ✅ | **仅限本商户 org 子树内**（IAM `CreateOrg` 校验 `parent` 落在调用者可见范围）；跨商户/跨命名空间 → `403` |
+> | 网点管理员（`site_admin`） | ❌ | 无 `organization:create` 位 → `403/40303` |
+> | 平台管理员（`namespace_admin`） | ❌（本接口） | 有无 `sys_perm` 位 12 取决于命名空间策略；平台代建请走 `merchant_id` 分支或平台运维流程 |
+>
+> 错误码约定：
+>
+> | HTTP | code | message | 触发 |
+> |---|---|---|---|
+> | 409 | `40900` | `该商户下已存在同名网点「<name>」，请换一个名称` | 同商户重名（IAM 组织名冲突 / 本地唯一索引） |
+> | 403 | `40300` | `权限不足：当前账号无权在该商户下创建网点` | IAM 返回 401/403（哨兵 `services.ErrIAMForbidden`）；**不得**再出现 `Failed to create sub-organization in IAM: …` 这类英文原文 |
+> | 403 | `40301` | 无商户归属 / 无权为其他商户创建网点 | `merchant_id` 越权 |
+> | 400 | `40002` | 具体原因（中文） | 参数不合法 / `merchant_id` 无效 / 受控商户缺 `transit_site_id` / `partner` 类型 |
+> | 5xx | `50000` / `50200` | `创建网点组织失败，请稍后再试`（中文，不含 IAM 原文） | IAM 不可达 / 未知失败 |
+>
+> 前端口径：`40900`/`40002` → 表单内持久提示（`FormConflictAlert`）；`40300` → 明确中文 toast（不可通过改输入解决，不需要常驻）；5xx → 中文兜底 + 日志留原文。
+

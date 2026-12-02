@@ -1,0 +1,41 @@
+# build=1.0.b8fed83 # commit=b8fed8322b88f05e0d706e226d5981a8022f61c4 # dirty=false
+# tree=b8fed8322b88f05e0d706e226d5981a8022f61c4
+GENERATED_AT_HEAD=b8fed8322b88f05e0d706e226d5981a8022f61c4
+FIX_REF=b8fed8322b88f05e0d706e226d5981a8022f61c4
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-b4649b04 at_ms=1796230542174 wait_ms=844
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-b4649b04 wait_ms=844
+[WARNING] No .env file found in common paths
+2026/12/02 16:56:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842 sslmode=disable
+2026/12/02 16:56:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842
+2026/12/02 16:56:07 [DB] Connected to database 'tuneloop_test_2842'
+=== RUN   TestCreateSite2842_ManagerIDPendingDefersWithLocalID
+2026/12/02 16:56:08 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842 sslmode=disable
+2026/12/02 16:56:08 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842
+2026/12/02 16:56:08 [DB] Connected to database 'tuneloop_test_2842'
+
+2026/12/02 16:56:09 [32m/tmp/opencode/tuneloop/wt-2842/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[693.175ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+
+2026/12/02 16:56:09 [31;1m/tmp/opencode/tuneloop/wt-2842/backend/handlers/site.go:354 [35;1mrecord not found
+[0m[33m[2.254ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = '42255034-35e6-4ea0-b4cf-6ff78aec2623' AND "users"."tenant_id" = 'b2663193-1b52-487e-a571-2b8fafc746b1' ORDER BY "users"."id" LIMIT 1
+
+2026/12/02 16:56:09 [31;1m/tmp/opencode/tuneloop/wt-2842/backend/handlers/site.go:504 [35;1mrecord not found
+[0m[33m[0.693ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = '42255034-35e6-4ea0-b4cf-6ff78aec2623' AND "users"."tenant_id" = 'b2663193-1b52-487e-a571-2b8fafc746b1' ORDER BY "users"."id" LIMIT 1
+
+2026/12/02 16:56:09 [31;1m/tmp/opencode/tuneloop/wt-2842/backend/handlers/site.go:611 [35;1mERROR: insert or update on table "site_members" violates foreign key constraint "site_members_tenant_id_fkey" (SQLSTATE 23503)
+[0m[33m[3.114ms] [34;1m[rows:0][0m INSERT INTO "site_members" ("tenant_id","site_id","user_id","role","status","iam_task_id","created_at","updated_at","roles") VALUES ('99517985-4949-4ac2-b4c6-30f366506d5d','8f5104bc-1f20-4d1e-9d73-a47ceca63d75','42255034-35e6-4ea0-b4cf-6ff78aec2623','manager','active','','2026-12-02 16:56:09.177','2026-12-02 16:56:09.177','["manager"]') RETURNING "id","roles"
+    site_create_deferred_roles_2842_test.go:435: CASE_MID_STATUS=201
+    site_create_deferred_roles_2842_test.go:436: CASE_MID_ASSIGN=0
+    site_create_deferred_roles_2842_test.go:437: CASE_MID_DEFERRED_USER=manager_id
+    site_create_deferred_roles_2842_test.go:438: CASE_MID_LOCAL_STATUS=pending
+    site_create_deferred_roles_2842_test.go:439: CASE_MID_ROLE_ERRORS=0
+--- PASS: TestCreateSite2842_ManagerIDPendingDefersWithLocalID (1.07s)
+PASS
+ok  	tuneloop-backend/handlers	2.249s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796230569664 hold_ms=27490
+CASE_MID_STATUS=201
+CASE_MID_ASSIGN=0
+CASE_MID_DEFERRED_USER=manager_id
+CASE_MID_LOCAL_STATUS=pending
+CASE_MID_ROLE_ERRORS=0
+GO_TEST_EXIT=0
