@@ -142,7 +142,12 @@ row_r2() {
   local reg_rc=$?
   local reg_cases=0
   reg_cases="$(grep -cE '^--- PASS: (TestCreateUser2068_TechnicianMergedAndConflict|TestCreateUser2073_BioAllTypesAndDualWrite|TestCreateTechnician2679_UserAndProfileThenUsernameConflictNoHalfState|TestCreateUserOrphanMark_2364) ' "$log_reg" 2>/dev/null || echo 0)"
-  { echo "--- legacy CreateUser regression (exit=$reg_rc)"; tail -20 "$log_reg"; } >> "$artifact"
+  # #2800 audit Finding 4: emit every matched case line so the artifact is
+  # self-evident (a `tail -20` window hid 2 of the 4 `--- PASS` lines even though
+  # REGRESSION_CASES is derived from the full log).
+  { echo "--- legacy CreateUser regression (exit=$reg_rc)"
+    grep -E '^--- (PASS|FAIL): (TestCreateUser2068_TechnicianMergedAndConflict|TestCreateUser2073_BioAllTypesAndDualWrite|TestCreateTechnician2679_UserAndProfileThenUsernameConflictNoHalfState|TestCreateUserOrphanMark_2364)( |$)' "$log_reg" 2>/dev/null || true
+  } >> "$artifact"
   printf 'REGRESSION_EXIT=%d\nREGRESSION_CASES=%s\n' "$reg_rc" "$reg_cases" >> "$artifact"
 
   [ "$rc" = "0" ] || return 1
