@@ -19,6 +19,12 @@
 }
 ```
 
+**业务成功码（#2841）**：`code` 的成功值不是一个，而是一个**集合**——查询/更新类端点返回 `20000`（HTTP 200），**创建**类端点返回 `20100`（HTTP 201，全仓 13 个创建端点一致，如 `POST /api/merchants`）。传输层（`frontend-pc/src/services/api.js`）对 2xx **原样返回** body，**不**把 `20100` 归一成 `20000`。因此：
+
+- 客户端成功判定必须兼容 `20000` 与 `20100`；
+- PC 侧唯一谓词为 `isBusinessSuccess(resp)`（`frontend-pc/src/utils/responseCodes.js`，`SUCCESS_CODES = [20000, 20100]`），**禁止**页面内联 `code !== 20000`（会把成功创建判成失败，见 #2841 现场：商户创建页弹「操作失败」并 return）；
+- 既有 20+ 处内联 `code === 20000 || code === 20100` 调用点行为与该谓词等价，按 #2841 D2 不在该单机械迁移；新增/修改调用点必须使用该谓词。
+
 **错误响应:**
 ```json
 {
@@ -7521,6 +7527,13 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 - `deferred_roles[].user_id` 三段解析：① 本地镜像按 `id` 命中 ⇒ `users.id`；② 否则按 `iam_sub` 反查本地镜像 ⇒ 该行 `users.id`；③ 仍无镜像行（邀请刚建号，尚未登录/同步）⇒ 回退 IAM 用户 id（与响应 `admin_uid` 同源）。
 - `skip_activation=true`（直接激活）bind 立即建关系 ⇒ 照常分配模板，**不返回** `deferred_roles`。
 - 与「成员创建与角色变更：密码模式与 pending 角色顺延（#2366 / #2788 / #2800 / #2815）」为同一口径，`deferred_roles` 形状逐字段一致。
+
+**客户端消费（#2841）**：
+
+- `20100` 视为**成功**（PC 唯一谓词 `isBusinessSuccess(resp)`）：关闭/离开表单 → 进入商户详情 → 刷新列表 → 路由到 `/merchants`；
+- `data.deferred_roles` 非空 → 提示「已添加，激活后自动分配权限」（`frontend-pc/src/utils/deferredRoles.js` 的 `pendingActivationNotice` 单一来源），**只能** `message.info`，不得用 warning/error（顺延不是失败）；页面不得自行解析 `deferred_roles` 字面量；
+- `409` / `40900`（商户名重名等业务可纠正冲突）仍走表单内持久提示（`FormConflictAlert` + `setFormConflict`），不得变成成功提示；
+- 真机/浏览器回评属部署侧 Follow-Up（#2841 D7），本契约不以此行作为验收依据。
 
 **错误码**:
 - `40002`: 商户名已存在
