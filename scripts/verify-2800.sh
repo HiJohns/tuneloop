@@ -181,11 +181,11 @@ row_r3() {
   green_rc=$?
 
   local red_assign red_role
-  red_assign="$(sed -n 's/^CASE_INVITE_ASSIGN=\([0-9]*\)$/\1/p' "$log.red" | head -1)"
-  red_role="$(sed -n 's/^CASE_INVITE_ROLE_ERRORS=\([0-9]*\)$/\1/p' "$log.red" | head -1)"
+  red_assign="$(sed -n 's/.*CASE_INVITE_ASSIGN=\([0-9][0-9]*\).*/\1/p' "$log.red" | head -1)"
+  red_role="$(sed -n 's/.*CASE_INVITE_ROLE_ERRORS=\([0-9][0-9]*\).*/\1/p' "$log.red" | head -1)"
   local green_assign green_deferred
-  green_assign="$(sed -n 's/^CASE_INVITE_ASSIGN=\([0-9]*\)$/\1/p' "$log.green" | head -1)"
-  green_deferred="$(sed -n 's/^CASE_INVITE_DEFERRED=\([0-9]*\)$/\1/p' "$log.green" | head -1)"
+  green_assign="$(sed -n 's/.*CASE_INVITE_ASSIGN=\([0-9][0-9]*\).*/\1/p' "$log.green" | head -1)"
+  green_deferred="$(sed -n 's/.*CASE_INVITE_DEFERRED=\([0-9][0-9]*\).*/\1/p' "$log.green" | head -1)"
 
   { echo "--- pre-fix tree ($base_full) run (exit=$red_rc)"; tail -30 "$log.red";
     echo "--- fixed tree run (exit=$green_rc)"; tail -20 "$log.green"; } >> "$artifact"

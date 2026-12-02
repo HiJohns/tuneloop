@@ -126,7 +126,8 @@ func setupCreateUser2800(t *testing.T) (tenantID, siteID string, router *gin.Eng
 	mux.HandleFunc("/api/v1/users/", func(w http.ResponseWriter, r *http.Request) {
 		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 		if len(parts) >= 5 && parts[4] == "roles" {
-			userID := parts[2]
+			// /api/v1/users/<uid>/roles → indexes: [api v1 users <uid> roles]
+			userID := parts[3]
 			fake.mu.Lock()
 			fake.assignCalls++
 			fake.mu.Unlock()
