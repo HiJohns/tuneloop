@@ -535,3 +535,4 @@
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2798
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2887
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2902
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: (none)｜REJECTED: #2827（分支与 develop 不可合并：ascii-message-baseline 因 16 条非本批 stale 行重叠删除冲突）、#2911（plan 快照 docs/evidence/2911/plan.md 未入库 + evidence.json 缺 plan_sha256，plan-source 四源判红）
