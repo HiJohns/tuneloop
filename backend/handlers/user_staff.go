@@ -1418,6 +1418,8 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 
 	// #2375：角色白名单（禁止提权到商户负责人/平台角色）。
 	roleErrors := make([]gin.H, 0)
+	// #2816 D1：pending（未激活）账号的角色写入顺延，不进 roleErrors。
+	deferredRoles := make([]gin.H, 0)
 	newRole := strings.TrimSpace(req.Role)
 	if req.Role != "" && newRole == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "role must not be blank"})
@@ -1555,11 +1557,18 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 			} else {
 				userToken := services.ExtractUserToken(c)
 				iamClient := services.NewIAMClient()
-				if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, existingUser.IAMSub, toIAMRole(newRole)); err != nil {
-					roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "update IAM role: " + err.Error()})
-				}
-				if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, existingUser.IAMSub, orgID, newRole); err != nil {
-					roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "assign role template: " + err.Error()})
+				// #2816 D1：pending 账号无 active 关系，update-role / assign 必 404
+				// → 顺延（不写 IAM、不产生 role_errors），与成员改角色同口径（#2815）。
+				if pendingActivationGuard(iamClient, existingUser.IAMSub) {
+					log.Printf("[UpdateUser] WARN role assignment deferred: pending activation user=%s org=%s code=%s", existingUser.IAMSub, orgID, newRole)
+					deferredRoles = append(deferredRoles, deferredRoleEntry(userID, newRole))
+				} else {
+					if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, existingUser.IAMSub, toIAMRole(newRole)); err != nil {
+						roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "update IAM role: " + err.Error()})
+					}
+					if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, existingUser.IAMSub, orgID, newRole); err != nil {
+						roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "assign role template: " + err.Error()})
+					}
 				}
 			}
 		}
@@ -1628,6 +1637,10 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	}
 	if len(roleErrors) > 0 {
 		respData["role_errors"] = roleErrors
+	}
+	// #2816 D1：pending 账号的角色分配顺延（与 data.role_errors 同层）。
+	if len(deferredRoles) > 0 {
+		respData["deferred_roles"] = deferredRoles
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,

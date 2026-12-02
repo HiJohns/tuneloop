@@ -497,7 +497,8 @@ Body：`{ "role": "site_admin" | "site_member" }`
 > `POST /api/users`（#2800）、`POST /api/merchants`（#2819）、`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、
 > `POST /api/admin/merchants/:id/members`（#2788）、`PUT /api/sites/:id/members/:uid`（`data.deferred_roles`）、
 > `PUT /api/admin/merchants/:id/members/:uid`（`data.deferred_roles`）、
-> `PUT /api/admin/transit-sites/:id/members/:user_id`（**顶层** `deferred_roles`）。
+> `PUT /api/admin/transit-sites/:id/members/:user_id`（**顶层** `deferred_roles`）、
+> `PUT /api/users/:id` 的角色变更分支与 `PUT /api/admin/users/:id/roles`（`data.deferred_roles`，#2816）。
 
 三个成员创建端点**同构**（共用 `addMembersCore`）：
 `POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、`POST /api/admin/merchants/:id/members`（商户直属成员）。
@@ -6540,6 +6541,8 @@ PUT /api/merchant/appeals/:id/resolve
 }
 ```
 
+**pending 账号顺延（#2816）**: 目标账号在 IAM 侧仍是 `pending`（邀请未激活、无 active 关系）时，`update-role` 必然 `404`。服务端据此**顺延**：仍返回 `20000`（不再 `500`），`message` 文案不变，新增 `data = {role_code, deferred_roles[{user_id, template_code, reason=pending_activation}]}`（`user_id` = 本地 `users.id`）；本地 `site_members.role/roles` 照常更新。IAM 明确 `active` 时行为不变（`update-role` 失败仍 `500` fail-fast）；IAM 用户详情不可判定时打 WARN 并沿用既有写路径（不得把未知当 pending 顺延）。
+
 ### 10.5.2 权限管理 — 角色列表
 
 **接口**: `GET /api/admin/roles`
@@ -7294,6 +7297,12 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
   - 网点调动 / 清空归属网点 → `400 40002`「账号归属缺失，请先补全成员关系」并中止
   - 角色变更 → 本地更新照常成功，错误写入 `data.role_errors`（`account attribution missing`，非阻断，#2375 D3）
 - 任何情况下不得把 nil UUID 当作组织 ID 发给 IAM
+
+**pending 账号的角色顺延（`roleChanged` 分支，#2816）**
+
+- 目标账号在 IAM 侧仍是 `pending`（邀请未激活）→ 组织关系未建立，`update-role` / 模板分配必然 `404`。
+- 命中 → 响应 `data.deferred_roles[{user_id(本地 users.id), template_code, reason=pending_activation}]` + WARN，**不调用** `update-role`、**不调用**模板分配、**不写** `data.role_errors`；本地 `users.role/roles` 与域记录（`site_members` / `merchant_members`）照常更新。
+- IAM 明确 `active` → 契约不变（失败进 `data.role_errors`，非阻断）；不可判定 → 打 WARN 后沿用既有路径（不得顺延）。
 
 **邻居写路径（同根因入口，#2527 D7）**
 

@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "issue": 2816,
+  "build": "1.0.6c9a5e6",
+  "commit": "6c9a5e6ab4981e8d8c38ec99abdf34a239895efb",
+  "dirty": false,
+  "plan_sha256": "21a9fa8e6dc427689c477c9b4703536fa6e4f5ecef1be9d49a16762b6836874b",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2816 (branch issue-2816, base origin/issue-2815 96ba88dac because #2815 ships the shared pendingActivationGuard/deferredRoleEntry helpers); Postgres one-off 127.0.0.1:15433 db tuneloop_test_2816 via testfixtures.SetupTestDB; fake beaconiam httptest server per test (user detail status / 404 role writes for pending); Go toolchain /usr/local/go (go.mod go 1.25.0); host heavy-lock via heavy-run.sh; scratch TMPDIR/RED_DIR outside the quota-bound /tmp tmpfs; no frontend involved",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2816.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2816/R1-user-edit-pending.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、USER_EDIT_HTTP=200、USER_EDIT_DEFERRED=1、USER_EDIT_REASON=pending_activation、USER_EDIT_ROLE_ERRORS=0、USER_EDIT_ROLE_CALLS=0、USER_EDIT_TMPL_CALLS=0、USER_EDIT_LOCAL_ROLE=1",
+      "actual": "PASS：GO_TEST_EXIT=0；PUT /api/users/:id（roleChanged）对 pending 账号 HTTP=200、data.deferred_roles=1（reason=pending_activation、template_code=repair_technician、user_id=本地 users.id）、role_errors 缺省、IAM update-role 0 次、模板 0 次，本地 users.role 已更新为新角色",
+      "expected": "PASS（8 个 token 全为期望值）",
+      "negative": "仍报 role_errors / 仍调 update-role 或模板 / 本地未更新 → FAIL",
+      "negative_result": "base 树同用例：pending 仍调用 update-role → 404 → role_errors 非空且无 deferred_roles（RED_USER_EDIT_DEFERRED=0 / RED_USER_EDIT_ROLE_ERRORS=1，见 R5）；若把不可判定当 pending 顺延，R4 的人员编辑会变成无 role_errors → 判红",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2816.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2816/R2-set-role-pending.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、SETROLE_HTTP=200、SETROLE_DEFERRED=1、SETROLE_ROLE_CALLS=0、SETROLE_LOCAL_ROLE=1",
+      "actual": "PASS：GO_TEST_EXIT=0；PUT /api/admin/users/:id/roles 对 pending 账号 HTTP=200（不再 500）、data.deferred_roles=1、IAM update-role 0 次，本地 site_members.role 已更新为新角色",
+      "expected": "PASS（5 个 token 全为期望值）",
+      "negative": "返回 500 / 缺 deferred_roles / 仍调 update-role → FAIL",
+      "negative_result": "base 树：pending 角色设置直接 500（SETROLE_HTTP=500）→ 判红；把 active 也顺延会让 ACTIVE_SETROLE_ROLE_CALLS 变 0 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2816.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2816/R3-active-regression.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、ACTIVE_USER_EDIT_DEFERRED=0、ACTIVE_USER_EDIT_ROLE_CALLS=1、ACTIVE_USER_EDIT_ROLE_ERRORS=0、ACTIVE_SETROLE_ROLE_CALLS=1、ACTIVE_SETROLE_FAILFAST_HTTP=500、EXISTING_ROLE_TESTS_EXIT=0、EXISTING_ROLE_TESTS_CASES=19",
+      "actual": "PASS：GO_TEST_EXIT=0；active 人员编辑无 deferred_roles、roleCalls 增量 1、无 role_errors；active 角色设置 roleCalls 增量 1；active + IAM 500 仍 500 fail-fast；既有 19 个改角色/角色分配用例原样通过（EXISTING_ROLE_TESTS_EXIT=0、CASES=19，17 PASS + 2 处既有 t.Skip 占位）",
+      "expected": "PASS（8 个 token 全为期望值）",
+      "negative": "active 被误顺延 / fail-fast 被改成 200 / 既有用例需改断言才过（CASES≠19）→ FAIL",
+      "negative_result": "门闩写成「所有账号顺延」→ ACTIVE_USER_EDIT_ROLE_CALLS / ACTIVE_SETROLE_ROLE_CALLS 变 0 且 ACTIVE_USER_EDIT_DEFERRED 变 1 → 判红；把 fail-fast 改成 200 会让 ACTIVE_SETROLE_FAILFAST_HTTP≠500 → 判红；既有用例需改断言才过 → CASES≠19 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2816.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2816/R4-unknown-status.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、UNKNOWN_USER_EDIT_HTTP=200、UNKNOWN_USER_EDIT_ROLE_ERRORS=1、UNKNOWN_USER_EDIT_DEFERRED=0、UNKNOWN_SETROLE_HTTP=500、UNKNOWN_SETROLE_DEFERRED=0",
+      "actual": "PASS：GO_TEST_EXIT=0；IAM 用户详情 500（不可判定）时人员编辑仍 200 + role_errors=1、无 deferred_roles；角色设置仍 500、无 deferred_roles（错误码语义未变）",
+      "expected": "PASS（6 个 token 全为期望值）",
+      "negative": "未知态被当 pending 顺延 / 未知态改变既有错误码 → FAIL",
+      "negative_result": "把「不可判定」当 pending：人员编辑会从 200+role_errors 变成 200+deferred_roles（ROLE_ERRORS 0 / DEFERRED 1）→ 判红；角色设置会从 500 变成 200 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2816.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2816/R5-redgreen.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 RED_EXIT=1、RED_USER_EDIT_DEFERRED=0、RED_USER_EDIT_ROLE_ERRORS=1、GREEN_EXIT=0、GREEN_USER_EDIT_DEFERRED=1",
+      "actual": "PASS：base 树（git archive 96ba88d，仅拷入新测试文件）RED_EXIT=1、RED_USER_EDIT_DEFERRED=0、RED_USER_EDIT_ROLE_ERRORS=1（pending 仍写 IAM → 404 → 假 role_errors）；修后树 GREEN_EXIT=0、GREEN_USER_EDIT_DEFERRED=1",
+      "expected": "PASS（5 个 token 全为期望值）",
+      "negative": "base 树也绿（用例没测到缺陷）/ 修后仍红 → FAIL",
+      "negative_result": "红样不红（base 树也通过 = 用例没测到缺陷）或修后仍红 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2816.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2816/R6-build.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 BUILD_EXIT=0、VET_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：BUILD_EXIT=0（go build ./...）、VET_EXIT=0（go vet ./handlers）、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0（go test ./... -run '^$' 全包编译通过）",
+      "expected": "PASS（4 个 token 全为期望值）",
+      "negative": "编译/vet/gofmt/编译冒烟失败 → FAIL",
+      "negative_result": "编译/vet/gofmt/编译冒烟任一失败 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2816.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2816/R7-docs.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 DOCS_EXIT=0、API_USER_EDIT_DEFERRED=1、API_SET_ROLE_DEFERRED=1、API_PENDING_ACTIVATION_SHARED=1、API_DEFERRED_FIELDS=1",
+      "actual": "PASS：api.md §10.5.1 与 PUT /api/users/:id 角色变更分支各自登记 deferred_roles 与顺延语义，并在统一口径段把两端点与成员端点归入同一 pending_activation 口径（字段形状一致）",
+      "expected": "PASS（5 个 token 全为期望值）",
+      "negative": "任一端点未登记 / 未与成员端点共享口径 → FAIL",
+      "negative_result": "任一端点未登记 deferred_roles，或未与成员端点共享同一口径 → 判红",
+      "pass": true
+    }
+  ]
+}
