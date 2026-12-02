@@ -11,9 +11,10 @@
 #   r4 → docs/evidence/2852/R4-2461-r7.txt             2461 R7 转让失败对齐 + 重生成
 #   r5 → docs/evidence/2852/R5-2454-precondition.txt   2454 前置阻断（不伪造绿）
 #   r6 → docs/evidence/2852/R6-selector-inventory.txt  选择器清点（死选择器归零）
-#   r7 → docs/evidence/2852/R7-build.txt               bash -n + 构建 + 绿色行回归
+#   r7 → docs/evidence/2852/R7-build.txt               bash -n + 构建 + 绿色行回归 + 零用例 FAIL marker
+#   r8 → docs/evidence/2852/R8-bundle-consistency.txt  历史证据包回归守卫（bundle 冻结 / 零差异）
 #
-# 用法：bash scripts/verify-2852.sh <r1..r7> [<row> ...]
+# 用法：bash scripts/verify-2852.sh <r1..r8> [<row> ...]
 # 环境覆盖：POSTGRES_* / TUNELOOP_TEST_DB 由被调用的执行器负责；
 #   BEACONIAM_DIR / BEACONIAM_TEST_REF 由 verify-2454.sh 解释。
 # 产物首行 provenance：`# build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=false`
@@ -30,12 +31,12 @@ ROWS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) sed -n '2,19p' "${BASH_SOURCE[0]}"; exit 0 ;;
-    r[1-7]) ROWS+=("$1"); shift ;;
+    r[1-8]) ROWS+=("$1"); shift ;;
     *) echo "usage: $0 <r1..r7> [<row> ...]" >&2; exit 2 ;;
   esac
 done
 if [ "${#ROWS[@]}" -eq 0 ]; then
-  echo "usage: $0 <r1..r7> [<row> ...]" >&2
+  echo "usage: $0 <r1..r8> [<row> ...]" >&2
   exit 2
 fi
 
@@ -67,8 +68,9 @@ run_heavy() {
 
 dirty_flag() {
   local d
-  # 证据目录与 tmp/ 由本执行器自身重写，必须排除，否则 dirty=false 永远不成立。
-  d="$(git status --porcelain --untracked-files=no -- . ':(exclude)docs/evidence' ':(exclude)tmp' 2>/dev/null)"
+  # #2852 Rev.2 / D10：只排除本单产物目录与 tmp/（不排除整棵 docs/evidence），
+  # 否则跨 Issue 改写历史产物在 provenance 上不可见。
+  d="$(git status --porcelain --untracked-files=no -- . ":(exclude)$EDIR" ':(exclude)tmp' 2>/dev/null)"
   if [ -z "$d" ]; then printf 'false'; else printf 'true'; fi
 }
 
@@ -129,6 +131,11 @@ row_r1() {
   token_is "$artifact" ZERO_TESTS_FAIL 1 || return 1
   token_is "$artifact" ZERO_TESTS_EXIT 1 || return 1
   token_is "$artifact" REAL_TESTS_PASS 1 || return 1
+  token_is "$artifact" REAL_TESTS_EXIT 0 || return 1
+  token_is "$artifact" ALL_SKIPPED_FAIL 1 || return 1
+  token_is "$artifact" ALL_SKIPPED_EXIT 1 || return 1
+  token_is "$artifact" SKIPPED_FIXTURE_PASSED 0 || return 1
+  token_is "$artifact" SKIPPED_FIXTURE_SKIPPED 1 || return 1
   token_is "$artifact" SELFTEST PASS || return 1
   return 0
 }
@@ -138,39 +145,55 @@ row_r1() {
 # ---------------------------------------------------------------------------
 row_r2() {
   local artifact="$EDIR/R2-2375-r5.txt" log="$TMP/r2-2375-r5.log"
-  local src="docs/evidence/2375/R5-update-pending.txt"
+  local regen_dir="$EDIR/regen-2375"
+  local regen_art="$regen_dir/R5-update-pending.txt"
+  local hist="docs/evidence/2375/R5-update-pending.txt"
   local old_name="TestUpdateUserPendingRoleErrors_2375"
-  local sel rc real_pass old_absent=1 ran n_exec
+  local sel rc=0 real_pass=0 old_absent=1 untouched=0 prov_valid=0 n_exec=0
+  local before after ran_out
 
   header "$artifact"
-  bash scripts/verify-2375.sh r5-pending > "$log" 2>&1
+  before="$(sha256sum "$hist" | awk '{print $1}')"
+  rm -rf "$regen_dir"
+  mkdir -p "$regen_dir"
+  VERIFY_2375_EVID_DIR="$regen_dir" EVID_EXTRA_EXCLUDE="$EDIR" run_heavy bash scripts/verify-2375.sh r5-pending > "$log" 2>&1
   rc=$?
+  after="$(sha256sum "$hist" | awk '{print $1}')"
+  [ "$before" = "$after" ] && untouched=1
 
   sel="$(selector_2375 'r5-pending')"
-  [ -f "$src" ] && cat "$src" >> "$artifact"
-
-  real_pass="$(count_lines "$src" "--- PASS: ${sel:-__none__}")"
-  if [ "$(count_lines "$src" "$old_name")" -ne 0 ] \
+  if [ -f "$regen_art" ]; then
+    prov_valid="$(head -n 1 "$regen_art" | grep -cE '^# build=[^ ]+ # commit=[0-9a-f]{7,40} # dirty=false$' || true)"
+    real_pass="$(count_lines "$regen_art" "--- PASS: ${sel:-__none__}")"
+    if ran_out="$(guards_executed "$regen_art" "2852-r2-2375-r5" 2>&1)"; then :; else ran_out="$(printf '%s' "$ran_out" | head -1)"; fi
+    n_exec="$(printf '%s\n' "$ran_out" | sed -n 's/^TESTS_EXECUTED=//p' | head -1)"
+  fi
+  if [ "$(count_lines "$regen_art" "$old_name")" -ne 0 ] \
      || [ "$(count_lines scripts/verify-2375.sh "$old_name")" -ne 0 ]; then
     old_absent=0
   fi
-  if ran="$(guards_executed "$src" "2852-r2-2375-r5" 2>&1)"; then :; else ran="$(printf '%s' "$ran" | head -1)"; fi
-  n_exec="$(printf '%s' "$ran" | sed -n 's/^TESTS_EXECUTED=//p' | head -1)"
 
   {
-    printf 'SOURCE_ARTIFACT=%s\n' "$src"
+    printf 'REGEN_ARTIFACT=%s\n' "$regen_art"
+    echo '--- regen log (verify-2375.sh r5-pending)'
+    cat "$log"
     printf 'SELECTOR=%s\n' "${sel:-none}"
-    printf 'REAL_PASS_LINE=%s\n' "$real_pass"
+    printf 'REAL_PASS_LINE=%s\n' "${real_pass:-0}"
+    printf 'PROVENANCE_HEADER_VALID=%s\n' "${prov_valid:-0}"
     printf 'OLD_TEST_NAME_ABSENT=%s\n' "$old_absent"
     printf 'GO_TEST_EXIT=%s\n' "$rc"
+    printf 'HISTORICAL_ARTIFACT_UNTOUCHED=%s\n' "$untouched"
+    if [ "${n_exec:-0}" -ge 1 ]; then printf 'TESTS_EXECUTED_GE1=1\n'; else printf 'TESTS_EXECUTED_GE1=0\n'; fi
     printf 'TESTS_EXECUTED=%s\n' "${n_exec:-0}"
   } >> "$artifact"
 
   [ "$rc" -eq 0 ] || return 1
-  [ "${real_pass:-0}" -ge 1 ] || return 1
+  token_is "$artifact" PROVENANCE_HEADER_VALID 1 || return 1
+  token_is "$artifact" REAL_PASS_LINE 1 || return 1
   token_is "$artifact" OLD_TEST_NAME_ABSENT 1 || return 1
+  token_is "$artifact" HISTORICAL_ARTIFACT_UNTOUCHED 1 || return 1
+  token_is "$artifact" TESTS_EXECUTED_GE1 1 || return 1
   token_is "$artifact" SELECTOR "${sel:-none}" || return 1
-  [ "${n_exec:-0}" -ge 1 ] || return 1
   return 0
 }
 
@@ -179,74 +202,122 @@ row_r2() {
 # ---------------------------------------------------------------------------
 row_r3() {
   local artifact="$EDIR/R3-2461-r6.txt" log="$TMP/r3-2461-r6.log"
-  local src="docs/evidence/2461/R6-merchant-compensate.txt"
-  local sel rc real_pass n_exec new_owner=1 half_state=1
+  local regen_dir="$EDIR/regen-2461-r6"
+  local regen_art="$regen_dir/R6-merchant-compensate.txt"
+  local hist="docs/evidence/2461/R6-merchant-compensate.txt"
+  local sel rc=0 real_pass=0 old_absent=1 untouched=0 n_exec=0 before after ran_out
+  local status="" switched=0 transfer=0 bind_calls=""
 
   header "$artifact"
-  bash scripts/verify-2461.sh r6 > "$log" 2>&1
+  before="$(sha256sum "$hist" | awk '{print $1}')"
+  rm -rf "$regen_dir"
+  mkdir -p "$regen_dir"
+  VERIFY_2461_EVID_DIR="$regen_dir" EVID_EXTRA_EXCLUDE="$EDIR" run_heavy bash scripts/verify-2461.sh r6 > "$log" 2>&1
   rc=$?
+  after="$(sha256sum "$hist" | awk '{print $1}')"
+  [ "$before" = "$after" ] && untouched=1
 
   sel="$(selector_2461 r6)"
-  [ -f "$src" ] && cat "$src" >> "$artifact"
-
-  real_pass="$(count_lines "$src" "--- PASS: ${sel:-__none__}")"
-  # 旧口径（bind+demote 补偿）必须不再出现；出现即说明仍在跑旧语义。
-  [ "$(count_lines "$src" 'MSG_CONTAINS=旧管理员降级失败')" -eq 0 ] || new_owner=0
-  [ "$(count_lines "$src" 'ADMIN_PENDING=true')" -eq 0 ] || half_state=0
-  if ran_out="$(guards_executed "$src" "2852-r3-2461-r6" 2>&1)"; then :; else ran_out="$(printf '%s' "$ran_out" | head -1)"; fi
-  n_exec="$(printf '%s' "$ran_out" | sed -n 's/^TESTS_EXECUTED=//p' | head -1)"
+  if [ -f "$regen_art" ]; then
+    real_pass="$(count_lines "$regen_art" "--- PASS: ${sel:-__none__}")"
+    status="$(grep -oE 'STATUS=[0-9]+' "$regen_art" | head -1 | cut -d= -f2)"
+    switched="$(grep -cE '(^| )ADMIN_UID_SWITCHED=1( |$)' "$regen_art" || true)"
+    transfer="$(grep -cE '(^| )IAM_TRANSFER_CALLS=1( |$)' "$regen_art" || true)"
+    bind_calls="$(grep -oE 'IAM_BIND_CALLS=[0-9]+' "$regen_art" | head -1 | cut -d= -f2)"
+    if ran_out="$(guards_executed "$regen_art" "2852-r3-2461-r6" 2>&1)"; then :; else ran_out="$(printf '%s' "$ran_out" | head -1)"; fi
+    n_exec="$(printf '%s\n' "$ran_out" | sed -n 's/^TESTS_EXECUTED=//p' | head -1)"
+  fi
+  # 旧口径（bind + demote 补偿）必须不再出现；出现即说明仍在跑旧语义。
+  if [ "$(count_lines "$regen_art" 'MSG_CONTAINS=旧管理员降级失败')" -ne 0 ] \
+     || [ "$(count_lines "$regen_art" 'ADMIN_PENDING=true')" -ne 0 ]; then
+    old_absent=0
+  fi
 
   {
-    printf 'SOURCE_ARTIFACT=%s\n' "$src"
+    printf 'REGEN_ARTIFACT=%s\n' "$regen_art"
+    echo '--- regen log (verify-2461.sh r6)'
+    cat "$log"
+    printf 'STATUS=%s\n' "${status:-none}"
+    printf 'ADMIN_UID_SWITCHED=%s\n' "$([ "${switched:-0}" -ge 1 ] && echo 1 || echo 0)"
+    printf 'IAM_TRANSFER_CALLS=%s\n' "$([ "${transfer:-0}" -ge 1 ] && echo 1 || echo 0)"
+    printf 'IAM_BIND_CALLS=%s\n' "${bind_calls:-none}"
     printf 'SELECTOR=%s\n' "${sel:-none}"
-    printf 'REAL_PASS_LINE=%s\n' "$real_pass"
-    printf 'NEW_OWNER_SEMANTICS=%s\n' "$new_owner"
-    printf 'NO_HALF_STATE=%s\n' "$half_state"
+    printf 'REAL_PASS_LINE=%s\n' "${real_pass:-0}"
+    printf 'OLD_SEMANTICS_ABSENT=%s\n' "$old_absent"
     printf 'GO_TEST_EXIT=%s\n' "$rc"
+    printf 'HISTORICAL_ARTIFACT_UNTOUCHED=%s\n' "$untouched"
+    if [ "${n_exec:-0}" -ge 1 ]; then printf 'TESTS_EXECUTED_GE1=1\n'; else printf 'TESTS_EXECUTED_GE1=0\n'; fi
     printf 'TESTS_EXECUTED=%s\n' "${n_exec:-0}"
   } >> "$artifact"
 
   [ "$rc" -eq 0 ] || return 1
-  [ "${real_pass:-0}" -ge 1 ] || return 1
-  token_is "$artifact" NEW_OWNER_SEMANTICS 1 || return 1
-  token_is "$artifact" NO_HALF_STATE 1 || return 1
-  [ "${n_exec:-0}" -ge 1 ] || return 1
+  token_is "$artifact" STATUS 200 || return 1
+  token_is "$artifact" ADMIN_UID_SWITCHED 1 || return 1
+  token_is "$artifact" IAM_TRANSFER_CALLS 1 || return 1
+  token_is "$artifact" IAM_BIND_CALLS 0 || return 1
+  token_is "$artifact" OLD_SEMANTICS_ABSENT 1 || return 1
+  token_is "$artifact" REAL_PASS_LINE 1 || return 1
+  token_is "$artifact" HISTORICAL_ARTIFACT_UNTOUCHED 1 || return 1
+  token_is "$artifact" TESTS_EXECUTED_GE1 1 || return 1
   return 0
 }
 
 row_r4() {
   local artifact="$EDIR/R4-2461-r7.txt" log="$TMP/r4-2461-r7.log"
-  local src="docs/evidence/2461/R7-merchant-bind-pending.txt"
-  local sel rc real_pass n_exec no_half=1 old_status=1
+  local regen_dir="$EDIR/regen-2461-r7"
+  local regen_art="$regen_dir/R7-merchant-bind-pending.txt"
+  local hist="docs/evidence/2461/R7-merchant-bind-pending.txt"
+  local sel rc=0 real_pass=0 untouched=0 no_half=1 n_exec=0 before after ran_out
+  local status="" code="" uid_unchanged=0
 
   header "$artifact"
-  bash scripts/verify-2461.sh r7 > "$log" 2>&1
+  before="$(sha256sum "$hist" | awk '{print $1}')"
+  rm -rf "$regen_dir"
+  mkdir -p "$regen_dir"
+  VERIFY_2461_EVID_DIR="$regen_dir" EVID_EXTRA_EXCLUDE="$EDIR" run_heavy bash scripts/verify-2461.sh r7 > "$log" 2>&1
   rc=$?
+  after="$(sha256sum "$hist" | awk '{print $1}')"
+  [ "$before" = "$after" ] && untouched=1
 
   sel="$(selector_2461 r7)"
-  [ -f "$src" ] && cat "$src" >> "$artifact"
-
-  real_pass="$(count_lines "$src" "--- PASS: ${sel:-__none__}")"
-  [ "$(count_lines "$src" 'ADMIN_PENDING=true')" -eq 0 ] || no_half=0
-  [ "$(count_lines "$src" 'STATUS=200')" -eq 0 ] || old_status=0
-  if ran_out="$(guards_executed "$src" "2852-r4-2461-r7" 2>&1)"; then :; else ran_out="$(printf '%s' "$ran_out" | head -1)"; fi
-  n_exec="$(printf '%s' "$ran_out" | sed -n 's/^TESTS_EXECUTED=//p' | head -1)"
+  if [ -f "$regen_art" ]; then
+    real_pass="$(count_lines "$regen_art" "--- PASS: ${sel:-__none__}")"
+    status="$(grep -oE 'STATUS=[0-9]+' "$regen_art" | head -1 | cut -d= -f2)"
+    code="$(grep -oE 'CODE=[0-9]+' "$regen_art" | head -1 | cut -d= -f2)"
+    uid_unchanged="$(grep -cE '(^| )ADMIN_UID_UNCHANGED=1( |$)' "$regen_art" || true)"
+    if ran_out="$(guards_executed "$regen_art" "2852-r4-2461-r7" 2>&1)"; then :; else ran_out="$(printf '%s' "$ran_out" | head -1)"; fi
+    n_exec="$(printf '%s\n' "$ran_out" | sed -n 's/^TESTS_EXECUTED=//p' | head -1)"
+  fi
+  # 半态 / 旧成功语义都不得出现。
+  if [ "$(count_lines "$regen_art" 'ADMIN_PENDING=true')" -ne 0 ] \
+     || [ "$(count_lines "$regen_art" 'STATUS=200')" -ne 0 ]; then
+    no_half=0
+  fi
 
   {
-    printf 'SOURCE_ARTIFACT=%s\n' "$src"
+    printf 'REGEN_ARTIFACT=%s\n' "$regen_art"
+    echo '--- regen log (verify-2461.sh r7)'
+    cat "$log"
+    printf 'STATUS=%s\n' "${status:-none}"
+    printf 'CODE=%s\n' "${code:-none}"
+    printf 'ADMIN_UID_UNCHANGED=%s\n' "$([ "${uid_unchanged:-0}" -ge 1 ] && echo 1 || echo 0)"
     printf 'SELECTOR=%s\n' "${sel:-none}"
-    printf 'REAL_PASS_LINE=%s\n' "$real_pass"
+    printf 'REAL_PASS_LINE=%s\n' "${real_pass:-0}"
     printf 'NO_HALF_STATE=%s\n' "$no_half"
-    printf 'OLD_SUCCESS_STATUS_ABSENT=%s\n' "$old_status"
     printf 'GO_TEST_EXIT=%s\n' "$rc"
+    printf 'HISTORICAL_ARTIFACT_UNTOUCHED=%s\n' "$untouched"
+    if [ "${n_exec:-0}" -ge 1 ]; then printf 'TESTS_EXECUTED_GE1=1\n'; else printf 'TESTS_EXECUTED_GE1=0\n'; fi
     printf 'TESTS_EXECUTED=%s\n' "${n_exec:-0}"
   } >> "$artifact"
 
   [ "$rc" -eq 0 ] || return 1
-  [ "${real_pass:-0}" -ge 1 ] || return 1
+  token_is "$artifact" STATUS 502 || return 1
+  token_is "$artifact" CODE 50200 || return 1
+  token_is "$artifact" ADMIN_UID_UNCHANGED 1 || return 1
   token_is "$artifact" NO_HALF_STATE 1 || return 1
-  token_is "$artifact" OLD_SUCCESS_STATUS_ABSENT 1 || return 1
-  [ "${n_exec:-0}" -ge 1 ] || return 1
+  token_is "$artifact" REAL_PASS_LINE 1 || return 1
+  token_is "$artifact" HISTORICAL_ARTIFACT_UNTOUCHED 1 || return 1
+  token_is "$artifact" TESTS_EXECUTED_GE1 1 || return 1
   return 0
 }
 
@@ -401,7 +472,7 @@ row_r7() {
   local reg_dir="$TMP/2461-regression"
   local regart="$reg_dir/R5-template-errors.txt"
   local reg_sel="TestUpdateMemberRoleTemplateErrorsVisible_2461"
-  local bn=0 build_rc=0 reg_rc=0 reg_pass=0 n_exec=0 f ran_out
+  local bn=0 build_rc=0 reg_rc=0 reg_pass=0 n_exec=0 f ran_out marker_wired=0
 
   header "$artifact"
 
@@ -421,7 +492,7 @@ row_r7() {
 
   # 绿色行回归：守卫不得误伤原本就绿的执行器行（产物写临时目录，不改其它 Issue 的已提交产物）。
   rm -rf "$reg_dir"
-  VERIFY_2461_EVID_DIR="$reg_dir" bash scripts/verify-2461.sh r5 > "$log_r" 2>&1
+  VERIFY_2461_EVID_DIR="$reg_dir" EVID_EXTRA_EXCLUDE="$EDIR" run_heavy bash scripts/verify-2461.sh r5 > "$log_r" 2>&1
   reg_rc=$?
   { echo '--- verify-2461.sh r5 (regression)'; tail -20 "$log_r"; } >> "$artifact"
   printf 'R5_REGRESSION_EXIT=%s\n' "$reg_rc" >> "$artifact"
@@ -433,7 +504,13 @@ row_r7() {
 
   if ran_out="$(guards_executed "$regart" "2852-r7-regression" 2>&1)"; then :; else ran_out="$(printf '%s' "$ran_out" | head -1)"; fi
   n_exec="$(printf '%s' "$ran_out" | sed -n 's/^TESTS_EXECUTED=//p' | head -1)"
+  if [ "${n_exec:-0}" -ge 1 ]; then printf 'TESTS_EXECUTED_GE1=1\n'; else printf 'TESTS_EXECUTED_GE1=0\n'; fi >> "$artifact"
   printf 'TESTS_EXECUTED=%s\n' "${n_exec:-0}" >> "$artifact"
+
+  # 零用例失败分支必须真的把 FAIL 写进产物（2375 / 2461 两个执行器），
+  # 否则「失败也留痕」只是口头约定（Rev.2 低优先项）。
+  marker_wired="$(grep -l 'RESULT: FAIL' scripts/verify-2375.sh scripts/verify-2461.sh 2>/dev/null | wc -l | tr -d ' ')"
+  printf 'FAIL_MARKER_WIRED=%s\n' "${marker_wired:-0}" >> "$artifact"
 
   [ "$bn" -eq 0 ] || return 1
   [ "$build_rc" -eq 0 ] || return 1
@@ -441,7 +518,77 @@ row_r7() {
   token_is "$artifact" BASH_N_EXIT 0 || return 1
   token_is "$artifact" BUILD_EXIT 0 || return 1
   token_is "$artifact" R5_REGRESSION_PASS 1 || return 1
+  token_is "$artifact" FAIL_MARKER_WIRED 2 || return 1
+  token_is "$artifact" TESTS_EXECUTED_GE1 1 || return 1
   [ "${n_exec:-0}" -ge 1 ] || return 1
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# R8 历史证据包回归守卫（#2852 Rev.2 / D8）：其它 Issue 的 bundle 必须保持冻结
+# ---------------------------------------------------------------------------
+row_r8() {
+  local artifact="$EDIR/R8-bundle-consistency.txt"
+  local ea="${EVIDENCE_ARTIFACTS_BIN:-$HOME/.config/opencode/scripts/evidence-artifacts.sh}"
+  local out_2461="" out_2375="" rc_2461=1 rc_2375=1
+  local b2461_result="FAIL" b2461_artifacts=0 b2461_problems=0
+  local b2375_problems=0 b2375_mismatch=0 regression=0 baseline=0 diff_flag=1
+  local base="" diff_out=""
+
+  header "$artifact"
+
+  if [ -x "$ea" ]; then
+    out_2461="$(bash "$ea" --issue 2461 --repo "$ROOT" 2>&1)"
+    rc_2461=$?
+    out_2375="$(bash "$ea" --issue 2375 --repo "$ROOT" 2>&1)"
+    rc_2375=$?
+  else
+    out_2461="EVIDENCE_ARTIFACTS_MISSING=$ea"
+    out_2375="EVIDENCE_ARTIFACTS_MISSING=$ea"
+  fi
+
+  [ "$rc_2461" -eq 0 ] && b2461_result="PASS"
+  b2461_artifacts="$(printf '%s\n' "$out_2461" | sed -n 's/^PASS: \([0-9][0-9]*\) artifacts$/\1/p' | tail -1)"
+  b2461_problems="$(printf '%s\n' "$out_2461" | grep -cE '^EA[0-9]+:' || true)"
+  b2375_problems="$(printf '%s\n' "$out_2375" | grep -cE '^EA[0-9]+:' || true)"
+  b2375_mismatch="$(printf '%s\n' "$out_2375" | grep -cE 'provenance mismatch' || true)"
+  regression="${b2375_mismatch:-0}"
+  if [ "${b2375_problems:-0}" -le 7 ] && [ "${b2375_mismatch:-0}" -eq 0 ]; then
+    baseline=1
+  fi
+
+  base="$(git merge-base origin/develop HEAD 2>/dev/null || true)"
+  if [ -z "$base" ]; then
+    diff_flag=1
+    diff_out="no-merge-base"
+  elif diff_out="$(git diff --name-only "$base" -- docs/evidence/2375 docs/evidence/2461 2>&1)"; then
+    if [ -z "$diff_out" ]; then diff_flag=0; else diff_flag=1; fi
+  else
+    diff_flag=1
+  fi
+
+  {
+    printf 'BUNDLE_2461_RESULT=%s\n' "$b2461_result"
+    printf 'BUNDLE_2461_ARTIFACTS=%s\n' "${b2461_artifacts:-0}"
+    printf 'BUNDLE_2461_PROBLEMS=%s\n' "${b2461_problems:-0}"
+    printf 'BUNDLE_2375_REGRESSION=%s\n' "$regression"
+    printf 'BUNDLE_2375_PROBLEMS=%s\n' "${b2375_problems:-0}"
+    printf 'BUNDLE_2375_BASELINE_OR_BETTER=%s\n' "$baseline"
+    printf 'HISTORICAL_EVIDENCE_DIFF=%s\n' "$diff_flag"
+    printf 'MERGE_BASE=%s\n' "${base:-none}"
+    if [ -n "$diff_out" ]; then printf 'HISTORICAL_EVIDENCE_DIFF_FILES=%s\n' "$(printf '%s' "$diff_out" | tr '\n' ' ')"; fi
+    echo '--- evidence-artifacts.sh --issue 2461'
+    printf '%s\n' "$out_2461"
+    echo '--- evidence-artifacts.sh --issue 2375'
+    printf '%s\n' "$out_2375"
+  } >> "$artifact"
+
+  token_is "$artifact" BUNDLE_2461_RESULT PASS || return 1
+  token_is "$artifact" BUNDLE_2461_ARTIFACTS 10 || return 1
+  token_is "$artifact" BUNDLE_2461_PROBLEMS 0 || return 1
+  token_is "$artifact" BUNDLE_2375_REGRESSION 0 || return 1
+  token_is "$artifact" BUNDLE_2375_BASELINE_OR_BETTER 1 || return 1
+  token_is "$artifact" HISTORICAL_EVIDENCE_DIFF 0 || return 1
   return 0
 }
 

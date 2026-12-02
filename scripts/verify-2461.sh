@@ -41,8 +41,17 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/go-test-guard.sh"
 
 DIRTY=false
-# 证据目录由本执行器自身重写；排除它（与 tmp/）才能让 provenance 的 dirty=false 成立。
-if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no -- . ':(exclude)docs/evidence' ':(exclude)tmp')" ]; then
+# #2852 Rev.2 / D10：只排除本次产物目录（可被 VERIFY_2461_EVID_DIR 覆盖）与 tmp/，
+# 不排除整棵 docs/evidence —— 否则跨 Issue 改写历史产物在 provenance 上不可见。
+EVID_REL="$(realpath --relative-to="$ROOT" "$EVID" 2>/dev/null || printf '%s' "$EVID")"
+# 调用方（如 verify-2852.sh）可用 EVID_EXTRA_EXCLUDE=<a:b> 声明「同一次证据运行的其它产物目录」，
+# 仍然只排除产物目录（不排除整棵 docs/evidence），跨 Issue 改写照样可见。
+EXCL=(":(exclude)$EVID_REL" ":(exclude)tmp")
+if [ -n "${EVID_EXTRA_EXCLUDE:-}" ]; then
+  IFS=':' read -r -a _extra <<< "$EVID_EXTRA_EXCLUDE"
+  for _e in "${_extra[@]}"; do [ -n "$_e" ] && EXCL+=(":(exclude)$_e"); done
+fi
+if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no -- . "${EXCL[@]}")" ]; then
   DIRTY=true
 fi
 
@@ -69,9 +78,17 @@ run_pkg_test() { # package, regex, timeout(default 15m)
 
 emit() { # artifact_basename, log_file
   local artifact="$1" log="$2" ran
-  # #2852：零用例守卫 —— go test -run 零匹配仍 exit 0，产物不得因此「绿」。
+  # #2852 Rev.2：守卫失败时也必须留痕（provenance + TESTS_EXECUTED=0 + RESULT: FAIL），
+  # 否则会留下「旧绿产物 + 执行器红」的半态，后续审计无法从产物本身看出失败。
   if ! ran="$(gtg_require_ran "$log" "$MODE")"; then
-    echo "ASSERT_FAIL: zero test cases executed ($MODE) — stale selector or empty run" >&2
+    {
+      provenance
+      cat "$log"
+      printf '%s\n' "$ran"
+      printf '# RESULT: FAIL (%s: zero executed or zero passed test cases — see TESTS_* counters)\n' "$MODE"
+    } > "$EVID/$artifact"
+    echo "ARTIFACT=$EVID/$artifact"
+    echo "ASSERT_FAIL: guard rejected the run ($MODE) — no executed/passing test case" >&2
     exit 1
   fi
   provenance > "$EVID/$artifact"
