@@ -22,6 +22,12 @@ const VERIFY_STATUS = {
   rejected: { label: '审核驳回', color: 'red' },
 }
 
+// #2773：孤儿面板「来源 / 原因」两列的唯一文案映射。
+// ledger = 创建回滚失败时登记的台账行（active + 已带组织关系，IAM 扫描永远看不到）；
+// iam_scan = 旧四条判定命中的 IAM 扫描行。
+const ORPHAN_SOURCE_LABELS = { ledger: '台账', iam_scan: 'IAM 扫描' }
+const ORPHAN_REASON_LABELS = { bind_failed: '绑定组织失败', local_tx_failed: '本地事务失败' }
+
 function idCardStatus(user) {
   if (!user) return 'none'
   if (user.face_verified) return 'verified'
@@ -287,13 +293,18 @@ export default function UserManagement() {
   // #2469: 空态互斥与判定条件（四条条件收进 Tooltip，不再以红条正文呈现）
   const orphanEmpty = isEmptyState({ loading: orphanLoading, error: orphanError, list: orphans })
   const orphanMinAgeLabel = Number.isFinite(orphanMinAge) ? orphanMinAge : 60
-  const orphanConditions = `孤儿判定（四条全部满足）：① 本地 users 表无本地记录；② IAM 侧无活跃组织关系；③ 账号状态为 pending；④ 已挂起 ≥ ${orphanMinAgeLabel} 分钟`
+  const orphanConditions = `孤儿判定：IAM 扫描行需同时满足 ① 本地 users 表无本地记录；② IAM 侧无活跃组织关系；③ 账号状态为 pending；④ 已挂起 ≥ ${orphanMinAgeLabel} 分钟。「来源=台账」行是创建时回滚失败（绑定组织失败/本地事务失败）的 IAM 账号，不受上述四条限制。`
 
   const orphanColumns = [
     { title: '登录名', dataIndex: 'username', key: 'username', render: v => v || '-' },
     { title: '姓名', dataIndex: 'name', key: 'name', render: v => v || '-' },
     { title: '邮箱', dataIndex: 'email', key: 'email', render: v => v || '-' },
     { title: '手机', dataIndex: 'phone', key: 'phone', render: v => v || '-' },
+    { title: '来源', dataIndex: 'source', key: 'source', width: 100, render: v => ORPHAN_SOURCE_LABELS[v] || '-' },
+    {
+      title: '原因', dataIndex: 'reason', key: 'reason', width: 130,
+      render: (v, r) => (r.source === 'ledger' ? (ORPHAN_REASON_LABELS[v] || v || '-') : '-'),
+    },
     { title: '创建时间', dataIndex: 'created_at', key: 'created_at', render: v => v ? formatBeijingDateTimeShort(v) : '-' },
     { title: '已挂起', dataIndex: 'age_minutes', key: 'age_minutes', render: v => (v != null ? `${v} 分钟` : '-') },
     {

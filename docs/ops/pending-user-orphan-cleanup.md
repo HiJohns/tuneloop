@@ -16,6 +16,27 @@
 > **不要**只按「pending + 无组织关系」判定：正常邀请制用户在被接受前同样是 pending，
 > 但他们有本地 `users` 行，必须排除。
 
+## 1.1 台账形态的孤儿（#2773，active + 已带组织关系）
+
+创建用户时若 IAM 建号成功、绑定组织失败（`bind_failed`）或本地事务失败（`local_tx_failed`），
+回滚 `PurgeUser` 会被 IAM 拒绝（403 仅 namespace admin 可清理他人），留下
+**active + 已带组织关系（例如挂在平台组织）+ 本地无 users 行** 的账号。
+
+这类账号四条判定**全部不命中**（不是 pending、org 非空），IAM 扫描永远看不到，因此由后端写入
+`iam_orphan_records` 台账：
+
+| 列 | 含义 |
+|---|---|
+| `iam_user_id` | IAM 账号 ID（唯一键，重复失败只刷新现场信息，不产生第二行） |
+| `reason` | `bind_failed` / `local_tx_failed` |
+| `target_org_id` | 当时目标组织（可空） |
+| `error_message` | 原始 IAM 拒绝原因（仅内部） |
+| `status` | `open`（待清理）/ `resolved`（已清理，`resolved_at`/`resolved_by` 留痕） |
+
+面板 `GET /api/admin/iam-orphans` 返回 **台账 open 行 ∪ IAM 扫描行**，用 `source` 区分
+（`ledger` / `iam_scan`），`reason` 仅台账行有值。清理成功后台账行置 `resolved` 且**不删除**
+（保留审计）；IAM 拒绝时行保持 `open`，失败原因随 `failed[]` 返回。
+
 ## 2. 本次实例（2026-11-16，预生产）
 
 ```text
@@ -35,7 +56,9 @@
 
 1. PC 管理后台 → **系统 → 用户管理**（`/system/user-management`）。
 2. 点击工具栏 **「IAM 孤儿账号」**。
-3. 面板列出：登录名 / 姓名 / 邮箱 / 手机 / 创建时间 / 已挂起分钟数；支持单个或勾选批量清理。
+3. 面板列出：登录名 / 姓名 / 邮箱 / 手机 / **来源** / **原因** / 创建时间 / 已挂起分钟数；支持单个或勾选批量清理。
+   - `来源=IAM 扫描`：满足第 1 节四条判定的 pending 孤儿；
+   - `来源=台账`：第 1.1 节的 active + 已带组织关系孤儿，`原因` 列显示 `bind_failed` / `local_tx_failed`。
 
 ### 3.2 API（等价，便于脚本核对）
 
@@ -91,8 +114,32 @@ curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: applic
 保护规则（后端强制）：
 
 - 本地 `users` 中存在该 `iam_sub` → 该 ID 进 `failed`，**不删除**（D5）。
-- 非孤儿（org_id 非空 / 年龄不足 / 非 pending）→ 进 `failed`，不删除。
+- 既非台账行、又不满足四条判定（org_id 非空 / 年龄不足 / 非 pending）→ 进 `failed`，不删除。
 - `user_ids` 为空 → 400 `40001`（不静默成功）。
+- **台账行**（#2773）：IAM 删除成功 → 台账置 `status=resolved`（记录 `resolved_at`/`resolved_by`），
+  行保留供审计；IAM 拒绝 → 行保持 `open`，并在 `failed[]` 中返回 `reason`。
+
+### 4.3 台账行复查（#2773）
+
+清理台账形态孤儿后，按下列顺序复查（只读）：
+
+```sql
+-- tuneloop 数据库：台账行必须为 resolved，且 resolved_by/resolved_at 有值
+SELECT iam_user_id, reason, status, created_at, resolved_at, resolved_by
+FROM iam_orphan_records
+WHERE iam_user_id = '<IAM_USER_ID>';
+-- 期望：status = 'resolved'，resolved_at/resolved_by 非空
+
+-- 仍 open 的行 = IAM 拒绝清理（面板 failed 会给出原因）；按第 5 节核对后重试
+SELECT iam_user_id, reason, error_message, created_at
+FROM iam_orphan_records
+WHERE status = 'open'
+ORDER BY created_at;
+```
+
+若 IAM 侧拒绝（403 `only namespace admin can purge users`），清理动作必须由 namespace admin
+在面板执行（service 身份无权）；仍失败时按 `error_message` + `journalctl` 的
+`create_user_orphan` 标记走人工兜底。
 
 ## 5. `user_task_queues` 收尾（IAM 侧）
 

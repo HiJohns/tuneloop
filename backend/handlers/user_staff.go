@@ -492,6 +492,18 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 				log.Printf("[CreateUser] rollback purge failed for %s: %v", user.IAMSub, purgeErr)
 				log.Printf("[CreateUser] create_user_orphan iam_user_id=%s reason=bind_failed purge_error=%v", user.IAMSub, purgeErr)
 				orphan = true
+				// #2773 D2：这类账号是 active + 已带组织关系，IAM 扫描永远看不到，
+				// 必须落台账（best effort，失败只日志）。
+				recordIAMOrphanLedger(db, services.RecordIAMOrphanInput{
+					IAMUserID:    user.IAMSub,
+					Username:     user.Username,
+					Email:        user.Email,
+					Phone:        user.Phone,
+					Name:         user.Name,
+					Reason:       services.OrphanReasonBindFailed,
+					TargetOrgID:  orgID,
+					ErrorMessage: purgeErr.Error(),
+				})
 			}
 			resp := gin.H{"code": 50000, "message": "创建员工失败：未能加入目标组织，请联系系统管理员核对 IAM 组织关系"}
 			if orphan {
@@ -597,6 +609,17 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 				log.Printf("[CreateUser] rollback purge failed for %s: %v", user.IAMSub, purgeErr)
 				log.Printf("[CreateUser] create_user_orphan iam_user_id=%s reason=local_tx_failed purge_error=%v", user.IAMSub, purgeErr)
 				orphan = true
+				// #2773 D2：本地事务失败同样可能留下 active/带关系的 IAM 账号。
+				recordIAMOrphanLedger(db, services.RecordIAMOrphanInput{
+					IAMUserID:    user.IAMSub,
+					Username:     user.Username,
+					Email:        user.Email,
+					Phone:        user.Phone,
+					Name:         user.Name,
+					Reason:       services.OrphanReasonLocalTxFailed,
+					TargetOrgID:  orgID,
+					ErrorMessage: purgeErr.Error(),
+				})
 			}
 		}
 		resp := gin.H{"code": 50000, "message": "failed to create user: " + err.Error()}
