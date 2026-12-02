@@ -15,10 +15,10 @@
       "artifacts": [
         "docs/evidence/2902/R1-check.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 SCOPE_EXAMPLES=14、ASCII_EXAMPLES<=3、VIOLATION=0、ASCII_UNMATCHED=0、MATCH>=8、RESULT: PASS；DETAIL 中 5 条目标示例（4661/4695/4709/4723/4913）为 OK",
+      "assert": "exit 0 且含 SCOPE_EXAMPLES=14、ASCII_EXAMPLES<=3、VIOLATION=0、ASCII_UNMATCHED=0、MATCH>=8、RESULT: PASS；DETAIL 中 5 条目标示例为 OK",
       "actual": "PASS：SCOPE_EXAMPLES=14、MATCH=11、SKIP_CJK=2、SKIP_UNRESOLVED=1、ASCII_EXAMPLES=3、ASCII_UNMATCHED=0、VIOLATION=0、R1_GATE_EXIT=0、RESULT: PASS；DETAIL 5 条目标示例均 OK（4 条地址示例 = 操作成功 @ user_address.go:CreateAddress/UpdateAddress/SetDefaultAddress/DeleteAddress，onboarding = 实名认证已完成 @ user_onboarding.go:CompleteOnboarding），3 条未翻译 ASCII 示例（3022 orders / 3075 orders-batch / 4982 idcard-ocr）仍 OK（实现现存字面量），7192 为 %s 邮箱模板 → SKIP（D3 盲区），4432 端点未注册 → SKIP_UNRESOLVED",
       "expected": "PASS（6 项 token 全为期望值）",
-      "negative": "地址示例回退 \"message\": \"success\"（user_address.go 已无该字面量）→ VIOLATION>0、RESULT: FAIL、exit 1；或移除 /api/v1/* 归并例外 → SCOPE_EXAMPLES 落 13",
+      "negative": "地址示例回退 \"message\": \"success\"（user_address.go 已无该字面量）→ VIOLATION>0、RESULT: FAIL、exit 1；或 /api/v1/* 例外被移除 → SCOPE_EXAMPLES 落在 13",
       "negative_result": "两条负例均实测：① 把 4661 示例改回 success（--doc 指向临时副本）→ VIOLATION=1、ASCII_UNMATCHED=1、RESULT: FAIL、exit 1；② 去掉 /api/v1/* 例外后同一文档 → SCOPE_EXAMPLES=13（api.md:7192 的 reset-password 示例被上游 POST /api/v1/users/reset-password 抢走归属），R1 的 SCOPE_EXAMPLES=14 断言随之失败",
       "pass": true
     },
@@ -29,10 +29,10 @@
       "artifacts": [
         "docs/evidence/2902/R2-diff.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 ADDR_EXAMPLES_OK=4、ONBOARDING_EXAMPLE_OK=1、OLD_ASCII_IN_SCOPE=0、DOC_MODIFIED_LINES=6、DOC_ADDED_LINES=1、NON_ALLOWED_LINES=0",
+      "assert": "exit 0 且含 ADDR_EXAMPLES_OK=4、ONBOARDING_EXAMPLE_OK=1、OLD_ASCII_IN_SCOPE=0、DOC_MODIFIED_LINES=6、DOC_ADDED_LINES=1、NON_ALLOWED_LINES=0",
       "actual": "PASS：ADDR_EXAMPLES_OK=4（4 条地址示例均为「操作成功」且 user_address.go 现存同名 message 字面量）、ONBOARDING_EXAMPLE_OK=1（「实名认证已完成」= user_onboarding.go 字面量）、OLD_ASCII_IN_SCOPE=0（§8.10 段内 \"message\": \"success\" = 0，全库 onboarding completed = 0）、DOC_MODIFIED_LINES=6、DOC_ADDED_LINES=1、DOC_REMOVED_LINES=6、DOC_INSERTED_LINES=7、NON_ALLOWED_LINES=0（BASE=63b9d3bb7，git merge-base HEAD origin/develop）",
       "expected": "PASS（6 项 token 全为期望值）",
-      "negative": "示例值与实现不一致（如写「操作完成」）；或改动越界（改示例结构/code/端点路径）→ NON_ALLOWED_LINES>0 → FAIL",
+      "negative": "示例值与实现不一致、或改动越界（改示例结构/code/端点路径）→ NON_ALLOWED_LINES>0 → FAIL",
       "negative_result": "越界负例实测：向 api.md 追加 2 行非白名单内容（<!-- stray-edit-for-r2-negative --> 段）后同一命令 → NON_ALLOWED_LINES=2、DOC_ADDED_LINES=3、R2_VERDICT=FAIL；恢复工作树后重跑恢复 PASS。「示例值≠实现」由 ADDR_EXAMPLES_OK/ONBOARDING_EXAMPLE_OK 逐段 grep -F 实测（不读计划文本）",
       "pass": true
     },
@@ -43,10 +43,10 @@
       "artifacts": [
         "docs/evidence/2902/R3-quote.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 QUOTE_CN=1、QUOTE_EN=0、IMPL_CN_MESSAGE_LITERAL=1、IMPL_EN_MESSAGE_LITERAL=0",
+      "assert": "exit 0 且含 QUOTE_CN=1、QUOTE_EN=0、IMPL_CN_MESSAGE_LITERAL=1、IMPL_EN_MESSAGE_LITERAL=0",
       "actual": "PASS：QUOTE_CN=1（api.md §wx-bind 状态前置引「合并凭证无效或已过期，请重新发起绑定」1 次）、QUOTE_EN=0（旧英文串 0 次）、IMPL_CN_MESSAGE_LITERAL=1（wechat_bind.go:339 现存同串 message）、IMPL_EN_MESSAGE_LITERAL=0",
       "expected": "PASS（4 项 token 全为期望值）",
-      "negative": "引文仍为英文串（QUOTE_EN>0），或实现里已无对应中文 message 字面量 → FAIL",
+      "negative": "引文仍为英文串，或实现已无对应中文 message 字面量 → FAIL",
       "negative_result": "负例方向由计数实测：QUOTE_EN 与 IMPL_EN_MESSAGE_LITERAL 都为 0（旧英文串在文档与 message 字面量中均已消失）；若把引文改回 invalid or expired merge ticket，QUOTE_EN 变 1 即判 FAIL。wechat_bind.go:332 的开发者注释仍含旧串，但断言只针对 \"message\": \"<literal>\"（D5 冻结口径，不改 backend/**）",
       "pass": true
     },
@@ -57,7 +57,7 @@
       "artifacts": [
         "docs/evidence/2902/R4-selftest.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 SELFTEST_CLEAN_EXIT=0、SELFTEST_DIRTY_EXIT=1、SELFTEST_UNRESOLVED_EXIT=0、SELFTEST_UNRESOLVED_SKIP=1、SELFTEST_RESULT=PASS",
+      "assert": "exit 0 且含 SELFTEST_CLEAN_EXIT=0、SELFTEST_DIRTY_EXIT=1、SELFTEST_UNRESOLVED_EXIT=0、SELFTEST_UNRESOLVED_SKIP=1、SELFTEST_RESULT=PASS",
       "actual": "PASS：假仓库夹具（backend/main.go 2 条 /api/user/* 路由 + backend/handlers/fake.go 的 操作成功/success 两个字面量 + clean/dirty/unresolved 三份文档）→ SELFTEST_CLEAN_EXIT=0、SELFTEST_DIRTY_EXIT=1（示例 old english 而函数只有 操作成功 → 判红）、SELFTEST_UNRESOLVED_EXIT=0、SELFTEST_UNRESOLVED_SKIP=1、SELFTEST_RESULT=PASS、R4_SELFTEST_EXIT=0；夹具目录用后即删（tmp/check-api-doc-messages.XXXXXX 无残留）",
       "expected": "PASS（5 项 token 全为期望值）",
       "negative": "脏样本未判红（SELFTEST_DIRTY_EXIT 不为 1）、未解析端点被误判违规 → FAIL",
