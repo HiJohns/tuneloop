@@ -3305,6 +3305,12 @@ const handleSyncUsersFromIAM = async () => {
       - 「转让所有权」按钮：仅后端 `viewer_is_owner === true`（归一化 `merchants.admin_uid` = 当前登录账号的本地 `users.id`）且 `owner_uid` 已锚定、存在候选成员时显示——**禁止**用平台级 `user_info.isOwner`（= `users.is_owner` 遗留标记，与组织 OWNER 无关）；候选按 `include=all&page_size=100` 分页补拉到 `total`；弹窗内选择候选（本商户 active 成员，排除当前所有人）+ 固定文案「转让后你将成为管理员」+ 二次确认（不可撤销）
       - 管理员列表：「添加管理员」只创建 **ADMIN**（不再有「设为负责人」选项）；管理员可移除（最后 1 名管理员禁用移除，后端 `40009` 兜底）；所有人行不显示「移除」；**商户管理员视角下「添加管理员」按钮与行内「移除」整体隐藏**（成员增删仍是平台专属写路由，`40303`）
     - **商户管理员视角（#2546 D13）**：菜单「商户管理」对其可见，列表/详情数据面收窄到**本商户**；隐藏「创建商户」「删除」「编辑基本信息」「分账配置」与列表编辑入口（平台专属写操作对商户管理员仍 `40303`）；详情默认落在「所有人」Tab（只读信息 + 转让）
+    - **提交后续（#2841）**：
+      - **成功判定兼容 `20000` / `20100`**（创建类端点返回 `20100`）：统一走 `frontend-pc/src/utils/responseCodes.js` 的 `isBusinessSuccess(resp)`，禁止页面内联 `code !== 20000`（该写法会把成功创建判成失败 → 弹「操作失败」且不导航、不刷新列表）；
+      - 成功 → `message.success`（创建/更新）→ 进入商户详情 → 刷新列表 → 路由到 `/merchants`；
+      - `data.deferred_roles` 非空（pending 管理员角色顺延）→ `message.info`「已添加，激活后自动分配权限」（`pendingActivationNotice` 单一来源，不得用 warning/error，页面不得自解析 `deferred_roles`）；
+      - `409`/`40900`（商户名重名等）→ 表单内 `FormConflictAlert` 持久提示（`setFormConflict`），不得变成成功提示；
+      - 同页 `handleDelete`（DELETE）与 `saveSettlement`（PUT）成功码恒 `20000`，不使用该谓词（#2841 D5）。
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
   - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）
