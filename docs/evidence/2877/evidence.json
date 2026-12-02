@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2877,
+  "build": "1.0.f17bb70d3",
+  "commit": "f17bb70d392c55d568c3b72b52de6d89c6505aa8",
+  "dirty": false,
+  "plan_sha256": "8e2950eebdb939b1702d33a154ed3d2d1a9ba0376b1e99635e0af727d85e5ce1",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2877 (branch issue-2877, base origin/develop 8199ebdea); scripts-only gate (bash + python3 stdlib; no Go test/db/heavy suite); Go compile smoke `cd backend && go build ./...` rc=0; fixtures = full copy of backend/handlers under the worktree tmp/",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2877.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2877/R1-self-test.txt"
+      ],
+      "assert": "exit 0 且含 SELF_TEST_DETECTED=1、SELF_TEST_CLEAN=0、SELF_TEST_HANDWRITTEN_RED=1、SELF_TEST_MIXED_RED=1、SELF_TEST_UNHANDLED_RED=2、SELF_TEST_FALSE_ATTACH=0、SELFTEST_EXIT=0、RESULT: PASS",
+      "actual": "PASS：8 夹具自检。①纯手写 40001 判 HANDWRITTEN_PURE=1（SELF_TEST_HANDWRITTEN_RED=1）；③mixed 未拆判 HANDWRITTEN_MIXED=1；④`_ =` 丢弃与 ⑤`err == nil` 反向式两条均判 HANDWRITTEN_UNHANDLED=1（合计 2）；⑥丢弃式调用后紧跟 db 40400 分支未被伪附成 PURE（SELF_TEST_FALSE_ATTACH=0，判为 UNHANDLED）；⑦bindmsg+40001 判 VIOLATION_EXIT=1；②干净 bindmsg 出口 BIND_SITES=1 且 VIOLATION=0；⑧全干净夹具 --check exit 0（SELF_TEST_CLEAN=0）",
+      "expected": "PASS（7 token 全为期望值 + RESULT: PASS）",
+      "negative": "夹具 ① 判绿（SELF_TEST_HANDWRITTEN_RED=0）/ 夹具 ③ 判绿（SELF_TEST_MIXED_RED=0）/ 夹具 ⑥ 被判成 VIOLATION_PURE（SELF_TEST_FALSE_ATTACH>0）→ FAIL",
+      "negative_result": "实测红绿：把丢弃式误判为 PURE 的缺陷版（tmp/scan-broken-discard.sh）→ SELF_TEST_UNHANDLED_RED=1、SELF_TEST_FALSE_ATTACH=2、SELFTEST_EXIT=1；去掉 mixed 判定的缺陷版（tmp/scan-broken-mixed.sh）→ SELF_TEST_MIXED_RED=0、SELFTEST_EXIT=1；修后版本 SELFTEST_EXIT=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2877.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2877/R2-report.txt"
+      ],
+      "assert": "exit 0 且含 TOTAL_BIND_SITES=181、HANDWRITTEN_BIND_SITES=88、HANDWRITTEN_MIXED=23、HANDWRITTEN_PURE=57、HANDWRITTEN_UNHANDLED=8、HANDWRITTEN_OK=0、HANDWRITTEN_VIOLATION=88、VIOLATION=88、UNRESOLVED=0、BASELINE_DIFF=0、REPORT_EXIT=0、RESULT: PASS",
+      "actual": "PASS：真实仓库 @develop(8199ebd)+fix HEAD 实测 TOTAL_BIND_SITES=181、BIND_SITES=93、CODE_40002=92、VIOLATION_EXIT=1、HANDWRITTEN_BIND_SITES=88（= docs/ops/bind-handwritten-baseline.txt 数据行数）、MIXED=23/PURE=57/UNHANDLED=8、HANDWRITTEN_ALLOWLISTED=0、HANDWRITTEN_OK=0、VIOLATION=88、UNRESOLVED=0、BASELINE_MISS=0、BASELINE_DIFF=0、HANDWRITTEN_NEW=0；恒等式 0+0+23+57+8=88、88=23+57+8、0+0+88=88 成立",
+      "expected": "PASS（11 token 全为期望值 + RESULT: PASS）",
+      "negative": "恒等式不成立 / baseline 行数不是 88 / 报告与文件不一致（BASELINE_DIFF>0）→ FAIL",
+      "negative_result": "脚本内恒等式自检违反时打印 IDENTITY_ERROR 并 exit 2，verify-2877.sh 的 ASSERT 行转 FAIL；baseline 行数与 HANDWRITTEN_BIND_SITES 双向核对（§3.3）。R4 的基线漂移夹具实证 BASELINE_MISS 路径会判红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2877.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2877/R3-anchor-drift.txt"
+      ],
+      "assert": "exit 0 且含 DRIFT_FIXTURE_ANCHOR_MISS=1、DRIFT_FIXTURE_EXIT=1、ANCHOR_DRIFT_DETECTED=1、RESULT: PASS",
+      "actual": "PASS：夹具 = backend/handlers 全量副本 + 把 docs/ops/bind-exit-anchors.txt 首条锚点 api.go:CreateCategory 改名为 CreateCategoryDriftFixture；扫描得到 ANCHOR_MISS=1（只有被改名的那一条失配，COVERED=92）且 --check exit 1",
+      "expected": "PASS（3 token 全为期望值 + RESULT: PASS）",
+      "negative": "锚点改名后仍判绿（ANCHOR_MISS=0 / exit 0）→ FAIL",
+      "negative_result": "夹具本身即负例：改名后若闸仍 exit 0，则 ANCHOR_DRIFT_DETECTED=0 且 ASSERT DRIFT_FIXTURE_ANCHOR_MISS=1 失败；实测 MISS=1、exit=1。夹具用整目录副本，缺文件不会把 MISS 放大成 92",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2877.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2877/R4-baseline-drift.txt"
+      ],
+      "assert": "exit 0 且含 BASELINE_DRIFT_FIXTURE_MISS=1、BASELINE_DRIFT_FIXTURE_EXIT=1、ANCHOR_COVERED=93、ANCHOR_MISS=0、BASELINE_MISS=0、HANDWRITTEN_NEW=0、RESULT: PASS",
+      "actual": "PASS：夹具 = backend/handlers 全量副本 + 把 docs/ops/bind-handwritten-baseline.txt 首条锚点 assessment.go:SubmitAssessment 改名 → BASELINE_MISS=1 且 --check exit 1（漂移判红，不是 exit 2 的解析失败）；真实仓库同批实测 ANCHOR_COVERED=93、ANCHOR_MISS=0、BASELINE_MISS=0、HANDWRITTEN_NEW=0（零漂移）",
+      "expected": "PASS（6 token 全为期望值 + RESULT: PASS）",
+      "negative": "基线改名后仍判绿 / 真实仓库出现漂移（BASELINE_MISS>0 或 ANCHOR_MISS>0）→ FAIL",
+      "negative_result": "夹具运行即验证「基线函数改名 → BASELINE_MISS=1 且 exit 1」；真实仓库断言覆盖零漂移。实现侧已修正降级路径：BASELINE_MISS 场景不再被恒等式自检误判成 exit 2（exit 2 只保留给解析失败）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2877.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2877/R5-check-red.txt"
+      ],
+      "assert": "exit 0 且含 SCAN_EXIT=1、VIOLATION=88、VIOLATION_EXIT=1、UNRESOLVED=0、ANCHOR_MISS=0、BASELINE_MISS=0、KNOWN_VIOLATION=INSTRUMENT_BATCH_IMPORT_445、RESULT: PASS",
+      "actual": "PASS：真实仓库 --check exit 1，红因 RED: VIOLATION,VIOLATION_EXIT；VIOLATION=88（=23+57+8 手写未迁移）、VIOLATION_EXIT=1（instrument_batch_import.go:ExecuteBatchImport 的 40001，归 #2878）、UNRESOLVED=0、ANCHOR_MISS=0、BASELINE_MISS=0，说明判红来源是真实违规而非解析失败",
+      "expected": "PASS（7 token 全为期望值 + RESULT: PASS）",
+      "negative": "UNRESOLVED>0（解析失败当红线理由）/ VIOLATION=0（本单未迁移 handler，若为 0 说明漏检）→ FAIL",
+      "negative_result": "UNRESOLVED>0 时 SCAN_EXIT=2，ASSERT SCAN_EXIT=1 直接失败；VIOLATION=0 时 ASSERT VIOLATION=88 失败。实测 UNRESOLVED=0 且 VIOLATION=88，红因仅真实违规",
+      "pass": true
+    }
+  ]
+}
