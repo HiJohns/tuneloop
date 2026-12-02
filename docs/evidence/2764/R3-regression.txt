@@ -1,0 +1,43 @@
+# build=1.0.0b500e5 # commit=0b500e507ec752f5da587bf91a56b68c50ecfc72 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796176832126 wait_ms=4870
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=4870
+[WARNING] No .env file found in common paths
+2026/12/02 02:00:50 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2764 sslmode=disable
+2026/12/02 02:00:51 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2764
+2026/12/02 02:00:51 [DB] Connected to database 'tuneloop_test_2764'
+=== RUN   TestBindErrorMessages2604
+2026/12/02 02:00:52 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2764 sslmode=disable
+2026/12/02 02:00:52 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2764
+2026/12/02 02:00:52 [DB] Connected to database 'tuneloop_test_2764'
+
+2026/12/02 02:00:53 [32m/home/coder/tuneloop-wt/tuneloop/wt-2764/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[1100.744ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 02:00:53 [SetUserRole] Request: userID=2392d23d-ec04-4ec8-a3b8-758898517578 orgID=0148118e-4add-45be-b044-3a3564788238
+
+2026/12/02 02:00:53 [31;1m/home/coder/tuneloop-wt/tuneloop/wt-2764/backend/handlers/permission_manage.go:162 [35;1mrecord not found
+[0m[33m[1.711ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = '2392d23d-ec04-4ec8-a3b8-758898517578' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
+2026/12/02 02:00:53 [SetUserRole] Request: userID=2392d23d-ec04-4ec8-a3b8-758898517578 orgID=0148118e-4add-45be-b044-3a3564788238
+
+2026/12/02 02:00:53 [31;1m/home/coder/tuneloop-wt/tuneloop/wt-2764/backend/handlers/permission_manage.go:162 [35;1mrecord not found
+[0m[33m[1.623ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = '2392d23d-ec04-4ec8-a3b8-758898517578' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
+    bind_error_2604_test.go:250: BIND2604_CASES_TOTAL=50
+    bind_error_2604_test.go:251: BIND2604_CASES_FAIL=0
+    bind_error_2604_test.go:252: BIND2604_ASCII_LEAK=0
+    bind_error_2604_test.go:253: BIND2604_RAW_PHRASE_LEAK=0
+    bind_error_2604_test.go:254: BIND2604_ROLE_CODE_MSG=参数不合法：角色编码不能为空
+    bind_error_2604_test.go:255: BIND2604_PERSON_NAME_MSG=参数不合法：姓名不能为空
+    bind_error_2604_test.go:256: BIND2604_IDS_MSG=参数不合法：乐器列表不能为空
+    bind_error_2604_test.go:257: BIND2604_SYNTAX_MSG=请求体格式不正确，请检查后重试
+--- PASS: TestBindErrorMessages2604 (1.63s)
+=== RUN   TestInstrumentMedia_ExplicitScope_2276
+
+2026/12/02 02:00:54 [32m/home/coder/tuneloop-wt/tuneloop/wt-2764/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[710.840ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "users" RESTART IDENTITY CASCADE[0m
+2026/12/02 02:00:54 [TenantScope][observe] auto-scope injected for table=instrument_media (add explicit scope, then set ExplicitTenantScopeOnly)
+--- PASS: TestInstrumentMedia_ExplicitScope_2276 (0.96s)
+PASS
+ok  	tuneloop-backend/handlers	4.599s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796176855224 hold_ms=23098
+REGRESSION_PASSED=2
+REGRESSION_FAILED=0
+GO_TEST_EXIT=0

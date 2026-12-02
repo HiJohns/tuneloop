@@ -1,0 +1,46 @@
+# build=1.0.0b500e5 # commit=0b500e507ec752f5da587bf91a56b68c50ecfc72 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a at_ms=1796176779221 wait_ms=839
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8a65653a wait_ms=839
+[WARNING] No .env file found in common paths
+2026/12/02 01:59:58 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2764 sslmode=disable
+2026/12/02 01:59:59 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2764
+2026/12/02 02:00:00 [DB] Connected to database 'tuneloop_test_2764'
+
+2026/12/02 02:00:00 [32m/home/coder/tuneloop-wt/tuneloop/wt-2764/backend/handlers/testfixtures/template.go:367 [33mSLOW SQL >= 200ms
+[0m[31;1m[366.337ms] [33m[rows:1][35m SELECT data_type FROM information_schema.columns
+				WHERE table_schema='public' AND table_name='settlement_calculations' AND column_name='rent_cash_paid_net_cents'[0m
+=== RUN   TestInstrumentMediaBatchType2764
+=== RUN   TestInstrumentMediaBatchType2764/invalid_enum
+=== RUN   TestInstrumentMediaBatchType2764/missing_field
+=== RUN   TestInstrumentMediaBatchType2764/empty_string
+=== RUN   TestInstrumentMediaBatchType2764/blank_string
+=== RUN   TestInstrumentMediaBatchType2764/uppercase_invalid
+=== NAME  TestInstrumentMediaBatchType2764
+    instrument_media_2764_test.go:123: ENUM_INVALID_STATUS=400
+    instrument_media_2764_test.go:124: ENUM_INVALID_CODE=40003
+    instrument_media_2764_test.go:125: ENUM_INVALID_MSG=批次类型取值不正确
+    instrument_media_2764_test.go:126: ENUM_EMPTY_MSG=批次类型不能为空
+    instrument_media_2764_test.go:127: ENUM_BLANK_MSG=批次类型不能为空
+    instrument_media_2764_test.go:128: ENUM_RAW_VALUE_ECHOED=0
+    instrument_media_2764_test.go:129: ENUM_MSG_ASCII=0
+    instrument_media_2764_test.go:130: ENUM_MSG_CJK=1
+    instrument_media_2764_test.go:131: ENUM_CASES=5
+--- PASS: TestInstrumentMediaBatchType2764 (0.00s)
+    --- PASS: TestInstrumentMediaBatchType2764/invalid_enum (0.00s)
+    --- PASS: TestInstrumentMediaBatchType2764/missing_field (0.00s)
+    --- PASS: TestInstrumentMediaBatchType2764/empty_string (0.00s)
+    --- PASS: TestInstrumentMediaBatchType2764/blank_string (0.00s)
+    --- PASS: TestInstrumentMediaBatchType2764/uppercase_invalid (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	2.713s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796176801425 hold_ms=22204
+ENUM_INVALID_STATUS=400
+ENUM_INVALID_CODE=40003
+ENUM_INVALID_MSG=批次类型取值不正确
+ENUM_EMPTY_MSG=批次类型不能为空
+ENUM_BLANK_MSG=批次类型不能为空
+ENUM_RAW_VALUE_ECHOED=0
+ENUM_MSG_ASCII=0
+ENUM_MSG_CJK=1
+ENUM_CASES=5
+GO_TEST_EXIT=0
