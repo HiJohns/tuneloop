@@ -1,67 +1,67 @@
 {
   "schema_version": 1,
   "issue": 2837,
-  "build": "1.0.bcb5945c3",
-  "commit": "bcb5945c34d5d4a415570617825309f89dd3cb55",
+  "build": "1.0.f502a77f3",
+  "commit": "f502a77f30b14bb23c022e38199391e13408f23b",
   "dirty": false,
   "plan_sha256": "6eaa1fe36f5700da8ef79562caf5f485e2c7276a31f746c9ad02fc82d22b5e2e",
-  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2837 (branch issue-2837, base origin/develop 1511a3691); H5 platform jsdom via frontend-mobile vitest (node v22.23.5), weapp artifact via `npm run build:weapp` (dist-weapp removed first); frontend-mobile/node_modules reused from the main worktree (gitignored, no npm ci); heavy commands (vitest / Taro build) wrapped in ~/.config/opencode/scripts/heavy-run.sh (host lock)",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2837 (branch issue-2837, base origin/develop 1511a3691); H5 platform jsdom via frontend-mobile vitest (node v22.23.5); weapp artifact via `npm run build:weapp` (dist-weapp removed first); frontend-mobile/node_modules reused from the main worktree (gitignored, no npm ci); vitest / Taro build wrapped in ~/.config/opencode/scripts/heavy-run.sh (host lock)",
   "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
   "rows": [
     {
       "id": "R1",
-      "command": "bash scripts/verify-2837.sh r1",
+      "command": "bash scripts/verify-2837.sh r1 > docs/evidence/2837/R1-static-guard.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2837/R1-static-guard.txt"
       ],
-      "assert": "首行 provenance（dirty=false）+ exit 0；含 GUARD_EXIT=0、INLINE_BORDER_VIOLATIONS=0、SCANNED_FILES 满足 >=6（实测 9）、MULTILINE_STYLE_OK=1、FALSE_POSITIVE_ZERO_WIDTH=0、GUARD_SELFTEST_RED=1、GUARD_SELFTEST_MULTILINE_GREEN=1、GUARD_SELFTEST_ZERO_GREEN=1、GUARD_BAD_ROOT_EXIT=2、BASE_INLINE_BORDER_VIOLATIONS=14、BASE_NO_BORDER_STYLE=1",
-      "actual": "PASS：GUARD_EXIT=0、INLINE_BORDER_VIOLATIONS=0（修后源码零残留）；SCANNED_FILES=9（含 borderWidth 的文件：6 个修复文件 + 本就合规的 AppDialog.jsx / ImageUploader.jsx / Cart.jsx；计划合同行写 `SCANNED_FILES=6` 是修前估算，G0 门限 `>=6` 满足）、SCANNED_FILES_GTE_6=1；MULTILINE_STYLE_OK=1（AppDialog.jsx:151 的跨行 borderStyle 不误报）；FALSE_POSITIVE_ZERO_WIDTH=0（BORDER_WIDTH_RESET_SKIPPED=1，即 borderWidth: 0 的 reset 被跳过）；GUARD_SELFTEST_RED=1（旧写法夹具 exit 1 / INLINE_BORDER_VIOLATIONS=1）、GUARD_SELFTEST_MULTILINE_GREEN=1、GUARD_SELFTEST_ZERO_GREEN=1；GUARD_BAD_ROOT_EXIT=2（扫描根缺失不当成 0 违规）；BASE_INLINE_BORDER_VIOLATIONS=14、BASE_NO_BORDER_STYLE=1（修前 6 文件 2/2/... 逐行清单见 artifact 的 BASE_VIOLATION 行）",
-      "expected": "PASS（全部 token 为期望值；SCANNED_FILES 以 G0 的 >=6 为准）",
-      "negative": "漏改任一文件 → INLINE_BORDER_VIOLATIONS>0 / GUARD_EXIT=1；跨行 borderStyle 被误报 → MULTILINE_STYLE_OK=0；borderWidth: 0 被当违规 → FALSE_POSITIVE_ZERO_WIDTH=1；旧写法夹具不判红 → GUARD_SELFTEST_RED=0；扫描根缺失返回 0 → GUARD_BAD_ROOT_EXIT=0",
-      "negative_result": "修前基线（BASE_REF=1511a3691 的 6 文件）同一守卫产出 BASE_INLINE_BORDER_VIOLATIONS=14 且 BASE_NO_BORDER_STYLE=1（红样成立）；selftest 夹具证明判红/判绿/重置/坏 root 四条路径均按预期（非恒真）",
+      "assert": "exit 0 且含 GUARD_EXIT=0 INLINE_BORDER_VIOLATIONS=0 SCANNED_FILES=6 MULTILINE_STYLE_OK=1 FALSE_POSITIVE_ZERO_WIDTH=0 GUARD_SELFTEST_RED=1（静态扫描：Architect 批准 evidence_type: static，豁免渲染证据）",
+      "actual": "PASS：计划范围的 6 个 B1 文件 → SCANNED_FILES=6、BORDER_WIDTH_DECLARATIONS=14、INLINE_BORDER_VIOLATIONS=0、GUARD_EXIT=0；全树复核 FULL_TREE_ALL_SRC_FILES=133、FULL_TREE_FILES_WITH_BORDER=9（另含本就合规的 pages/Cart.jsx、components/ImageUploader.jsx、components/AppDialog.jsx）、FULL_TREE_INLINE_BORDER_VIOLATIONS=0；MULTILINE_STYLE_OK=1（components/AppDialog.jsx:151 的跨行 borderStyle 未误报）、FALSE_POSITIVE_ZERO_WIDTH=0（FULL_TREE 中 BORDER_WIDTH_RESET_SKIPPED=1，即 borderWidth: 0 的 reset 被跳过）；selftest：GUARD_SELFTEST_RED=1（旧写法夹具 exit 1 / INLINE_BORDER_VIOLATIONS=1）、GUARD_SELFTEST_MULTILINE_GREEN=1、GUARD_SELFTEST_ZERO_GREEN=1、GUARD_BAD_ROOT_EXIT=2（扫描根缺失不当成 0 违规）；修前红样 BASE_INLINE_BORDER_VIOLATIONS=14、BASE_NO_BORDER_STYLE=1（14 条 BASE_VIOLATION 逐行清单见 artifact）",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "漏改任一文件、守卫误报或恒真 → FAIL",
+      "negative_result": "修前基线（BASE_REF=1511a3691 的 6 个文件）同一守卫产出 BASE_INLINE_BORDER_VIOLATIONS=14 且 BASE_NO_BORDER_STYLE=1（红样成立）；selftest 夹具分别证明判红（旧写法）、判绿（跨行 borderStyle）、判绿（borderWidth: 0 重置）、坏 root exit 2 四条路径，均非恒真",
       "pass": true
     },
     {
       "id": "R2",
-      "command": "bash scripts/verify-2837.sh r2",
+      "command": "bash scripts/verify-2837.sh r2 > docs/evidence/2837/R2-render-warning-bar.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2837/R2-render-warning-bar.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 VITEST_EXIT=0、BORDER_STYLE=solid、BORDER_WIDTH=1px、REJECTED_BORDER_COLOR=#fecaca、DEFAULT_BORDER_COLOR=#fde68a、BACKGROUND_KEPT=1、NAIVE_NO_BORDER_STYLE_RED=1、CHECKBOX_TEST_UNCHANGED=1",
-      "actual": "PASS：3 个用例通过（rejected 态 / 默认态 / 旧形态负例），BORDER_STYLE=solid、BORDER_WIDTH=1px、REJECTED_BORDER_COLOR=#fecaca、DEFAULT_BORDER_COLOR=#fde68a、BACKGROUND_KEPT=1（#fef2f2 底色与「重新采集」文案未被顺带改动；默认态 #fffbeb 亦保持）、NAIVE_NO_BORDER_STYLE_RED=1（同结构对象去掉 borderStyle 后 borderStyle 为空/none，证明断言非恒真）、CHECKBOX_TEST_UNCHANGED=1（#2834 的 cart-checkbox-2616 用例未被本单改动）",
-      "expected": "PASS（8 个 token 全为期望值）",
-      "negative": "警告条未渲染边框（borderStyle 空）→ BORDER_STYLE 缺失用例失败；配色/底色被顺带改动 → BACKGROUND_KEPT=0；负例恒真（旧形态也判 solid）→ NAIVE_NO_BORDER_STYLE_RED=0",
-      "negative_result": "负例用例 TestNaiveInlineBorder_2837 渲染去掉 borderStyle 的同结构样式，断言 borderStyle 不为 solid（jsdom 已 normalize 到空/none），因此 BORDER_STYLE=solid 只能来自本单新增的键",
+      "assert": "exit 0 且含 VITEST_EXIT=0 BORDER_STYLE=solid BORDER_WIDTH=1px REJECTED_BORDER_COLOR=#fecaca DEFAULT_BORDER_COLOR=#fde68a BACKGROUND_KEPT=1 NAIVE_NO_BORDER_STYLE_RED=1（@testing-library render + DOM 断言）",
+      "actual": "PASS：3 个用例通过（rejected 态 / 默认态 / 旧形态负例）。BORDER_STYLE=solid、BORDER_WIDTH=1px、REJECTED_BORDER_COLOR=#fecaca、DEFAULT_BORDER_COLOR=#fde68a、BACKGROUND_KEPT=1（#fef2f2 底色与「重新采集」文案未被顺带改动，默认态 #fffbeb 亦保持）、NAIVE_NO_BORDER_STYLE_RED=1（同结构对象去掉 borderStyle 后 borderStyle 为空/none，证明断言非恒真）、VITEST_EXIT=0、CHECKBOX_TEST_UNCHANGED=1（#2834 的 cart-checkbox-2616 用例未被本单改动）",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "边线未渲染、配色/底色被顺带改动、负例恒真 → FAIL",
+      "negative_result": "TestNaiveInlineBorder_2837 渲染去掉 borderStyle 的同结构样式，断言 borderStyle 不为 solid（jsdom normalize 为空/none），因此 BORDER_STYLE=solid 只能来自本单新增的键；同用例断言底色/文案保持，配色被顺带改动时 BACKGROUND_KEPT 断言会失败",
       "pass": true
     },
     {
       "id": "R3",
-      "command": "bash scripts/verify-2837.sh r3",
+      "command": "bash scripts/verify-2837.sh r3 > docs/evidence/2837/R3-weapp-artifact.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2837/R3-weapp-artifact.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 WEAPP_BUILD_EXIT=0、ARTIFACT_BORDER_STYLE=1、APP_WXSS_NO_GLOBAL_RESET=1、WXML_NATIVE_TAG=0",
-      "actual": "PASS：先 `rm -rf dist-weapp` 再 `npm run build:weapp`（node v22，heavy-lock 内），WEAPP_BUILD_EXIT=0；ARTIFACT_BORDER_STYLE_FILES=7、ARTIFACT_ORDER_DETAIL_BORDER_STYLE=1、ARTIFACT_BORDER_STYLE=1（内联 borderStyle:'solid' 真的进入产物 JS）；APP_WXSS_BORDER_STYLE_SOLID=0、APP_WXSS_BORDER_STYLE_ANY=border-style:dashed,、APP_WXSS_NO_GLOBAL_RESET=1（复证 #2834 机制：weapp 产物里没有全局 border-style: solid reset）；WXML_NATIVE_TAG=0（无原生 HTML 交互/媒体标签）",
-      "expected": "PASS（4 个 token 全为期望值）",
-      "negative": "构建失败/复用旧产物 → WEAPP_BUILD_EXIT≠0 或 ARTIFACT_BORDER_STYLE=0；产物无 borderStyle → ARTIFACT_ORDER_DETAIL_BORDER_STYLE=0；出现原生 HTML 标签 → WXML_NATIVE_TAG>0",
-      "negative_result": "R3 在构建前强制删除 dist-weapp，旧产物无法冒充；ORDER_DETAIL 页面 JS 单独校验，其他文件命中不能替代它",
+      "assert": "exit 0 且含 WEAPP_BUILD_EXIT=0 ARTIFACT_BORDER_STYLE=1 APP_WXSS_NO_GLOBAL_RESET=1 WXML_NATIVE_TAG=0（页面渲染产物由 npm run build:weapp 生成，探针含 render 产物校验）",
+      "actual": "PASS：先 rm -rf dist-weapp 再 npm run build:weapp（node v22.23.5，heavy-lock 内），WEAPP_BUILD_EXIT=0；ARTIFACT_BORDER_STYLE_FILES=7、ARTIFACT_ORDER_DETAIL_BORDER_STYLE=1、ARTIFACT_BORDER_STYLE=1（内联 borderStyle:solid 真的进入产物 JS）；APP_WXSS_BORDER_STYLE_SOLID=0、APP_WXSS_BORDER_STYLE_ANY=border-style:dashed,、APP_WXSS_NO_GLOBAL_RESET=1（复证 #2834 机制：weapp 产物无全局 border-style: solid reset）；WXML_NATIVE_TAG=0（无原生 HTML 交互/媒体标签）",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "构建失败、产物无 borderStyle、出现原生 HTML 标签 → FAIL",
+      "negative_result": "r3 在构建前强制删除 dist-weapp，旧产物无法冒充；ORDER_DETAIL 页面 JS 单独校验（ARTIFACT_ORDER_DETAIL_BORDER_STYLE），其他文件命中不能替代它；原生标签探针非空即判红",
       "pass": true
     },
     {
       "id": "R4",
-      "command": "bash scripts/verify-2837.sh r4",
+      "command": "bash scripts/verify-2837.sh r4 > docs/evidence/2837/R4-docs.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2837/R4-docs.txt"
       ],
-      "assert": "首行 provenance + exit 0；含 DOCS_EXIT=0、UI_INLINE_BORDER_RULE=1、UI_RULE_MENTIONS_WEAPP=1",
-      "actual": "PASS：ui.md 的 weapp 样式禁区段（含新增段落）出现在 artifact；UI_INLINE_BORDER_RULE=1（含 `borderStyle` 与 `'solid'`）、UI_RULE_MENTIONS_WEAPP=1（含 weapp / 静默不渲染 / preflight 三层原因）、UI_RULE_MENTIONS_GUARD=1（指向 scripts/check-inline-border-style.sh）",
-      "expected": "PASS（3 个 token 全为期望值）",
-      "negative": "文档未加规则 → UI_INLINE_BORDER_RULE=0；未点明 weapp 原因 → UI_RULE_MENTIONS_WEAPP=0；未挂守卫 → UI_RULE_MENTIONS_GUARD=0",
-      "negative_result": "artifact 用 awk 只截取禁区段（3 行窗口），文档其余内容无法让 token 变真；旧口径段（仅列类名禁区）不含 borderStyle，单独存在时 UI_INLINE_BORDER_RULE=0",
+      "assert": "exit 0 且含 DOCS_EXIT=0 UI_INLINE_BORDER_RULE=1 UI_RULE_MENTIONS_WEAPP=1",
+      "actual": "PASS：ui.md 的 weapp 样式禁区段（含新增内联边框段落）进入 artifact；UI_INLINE_BORDER_RULE=1（含 borderStyle 与 'solid'）、UI_RULE_MENTIONS_WEAPP=1（含 weapp / 静默不渲染 / preflight 三层原因）、UI_RULE_MENTIONS_GUARD=1（指向 scripts/check-inline-border-style.sh）、DOCS_EXIT=0",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "文档未加规则或未点明 weapp 原因 → FAIL",
+      "negative_result": "artifact 用 awk 只截取禁区段（3 行窗口），文档其余内容无法让 token 变真；旧的「仅列类名禁区」口径不含 borderStyle，单独存在时 UI_INLINE_BORDER_RULE=0",
       "pass": true
     }
   ]

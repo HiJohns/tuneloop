@@ -1,7 +1,7 @@
-# build=1.0.bcb5945c3 # commit=bcb5945c34d5d4a415570617825309f89dd3cb55 # dirty=false
-# tree=bcb5945c34d5d4a415570617825309f89dd3cb55 generated_at=2026-12-02T18:41:39Z
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-023e8005 at_ms=1796236894410 wait_ms=234
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-023e8005 wait_ms=234
+# build=1.0.f502a77f3 # commit=f502a77f30b14bb23c022e38199391e13408f23b # dirty=false
+# tree=f502a77f30b14bb23c022e38199391e13408f23b generated_at=2026-12-02T18:47:37Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-023e8005 at_ms=1796237251166 wait_ms=73414
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-023e8005 wait_ms=73414
 [33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
 
  RUN  v2.1.9 /tmp/opencode/tuneloop/wt-2837/frontend-mobile
@@ -18,9 +18,9 @@ NAIVE_NO_BORDER_STYLE_RED=1
 
  Test Files  1 passed (1)
       Tests  3 passed (3)
-   Start at  18:41:36
-   Duration  3.23s (transform 258ms, setup 78ms, collect 515ms, tests 154ms, environment 1.24s, prepare 414ms)
+   Start at  18:47:33
+   Duration  3.17s (transform 130ms, setup 53ms, collect 487ms, tests 90ms, environment 1.47s, prepare 645ms)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796236899492 hold_ms=5082
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796237256394 hold_ms=5228
 VITEST_EXIT=0
 CHECKBOX_TEST_UNCHANGED=1

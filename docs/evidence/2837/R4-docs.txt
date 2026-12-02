@@ -1,5 +1,5 @@
-# build=1.0.bcb5945c3 # commit=bcb5945c34d5d4a415570617825309f89dd3cb55 # dirty=false
-# tree=bcb5945c34d5d4a415570617825309f89dd3cb55 generated_at=2026-12-02T18:41:34Z
+# build=1.0.f502a77f3 # commit=f502a77f30b14bb23c022e38199391e13408f23b # dirty=false
+# tree=f502a77f30b14bb23c022e38199391e13408f23b generated_at=2026-12-02T18:47:37Z
 **⚠️ weapp 样式禁区**（详见 `AGENTS.md` §weapp 样式禁区规则，#1831）：`space-y/x`、分数类（`w-1/2` 等）、变体类（`active:`/`hover:` 等）、透明度类（`bg-x/80`）、任意值类（`text-[10px]`/`bg-[#hex]` 等全部含 `[` 类）在 weapp 端被 postcss wxsCompat **静默删除**。内联写法参考：间距 `gap:'12px'`、宽度 `width:'50%'`、居中 `top:'50%'+transform:'translateY(-50%)'`。存量归 #1832 收敛，新代码禁止新增。
 
 **⚠️ 内联边框必须同时写 `borderStyle: 'solid'`**：weapp 端没有 Tailwind preflight 的 `border-style` 重置，只写 `borderWidth` + `borderColor` 会静默不渲染（H5 靠 preflight 才可见，#2834 / #2837）。新增代码由 `scripts/check-inline-border-style.sh` 扫描（`borderWidth` 为正数且 ±8 行内无 `borderStyle` 即判红）。
