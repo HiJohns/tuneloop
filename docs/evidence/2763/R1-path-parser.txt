@@ -1,0 +1,19 @@
+# build=1.0.9f3aff10e # commit=9f3aff10e8204b57ce06d816891bdc8b0535f56c # dirty=false
+# tree=9f3aff10e8204b57ce06d816891bdc8b0535f56c generated_at=2026-12-02T02:05:15Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 at_ms=1796177097938 wait_ms=583
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e7942c00 wait_ms=583
+[WARNING] No .env file found in common paths
+2026/12/02 02:05:14 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2763 sslmode=disable
+2026/12/02 02:05:14 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2763
+2026/12/02 02:05:14 [DB] Connected to database 'tuneloop_test_2763'
+=== RUN   TestScopeTypeFromPath2763
+    points_policy_scope_2763_test.go:70: SCOPE_PATH_CASES=12
+    points_policy_scope_2763_test.go:71: SCOPE_PATH_FAILED=0
+    points_policy_scope_2763_test.go:72: API_PREFIX_STRIPPED=1
+    points_policy_scope_2763_test.go:73: FALSE_PREFIX_REJECTED=1
+    points_policy_scope_2763_test.go:74: LEGACY_FORM_STILL_OK=1
+--- PASS: TestScopeTypeFromPath2763 (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.076s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796177115222 hold_ms=17284
+GO_TEST_EXIT=0
