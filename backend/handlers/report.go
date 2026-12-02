@@ -3,6 +3,7 @@ package handlers
 import (
 	"bytes"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -115,9 +116,11 @@ func HandleAssessmentReport(db *gorm.DB) gin.HandlerFunc {
 		// Generate PDF
 		pdfBytes, err := GenerateAssessmentReport(db, orderID, c)
 		if err != nil {
+			// #2887: 上游英文原文只进日志；用户侧只给中文可行动文案。
+			log.Printf("[HandleAssessmentReport] generate assessment report failed: order=%s err=%v", orderID, err)
 			c.JSON(500, gin.H{
 				"code":    50000,
-				"message": fmt.Sprintf("Failed to generate report: %v", err),
+				"message": "生成报告失败，请稍后重试",
 			})
 			return
 		}
