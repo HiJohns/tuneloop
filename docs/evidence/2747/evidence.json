@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2747,
-  "build": "1.0.e6fa58f60",
-  "commit": "e6fa58f60f6bf2f03b12570b50f25b74b96b0789",
+  "build": "1.0.c5b6d36",
+  "commit": "c5b6d3637fb1395223da67dc971ab59c242c02e5",
   "dirty": false,
   "plan_sha256": "6b05b8ffd359b18e3a5a595d23e5d0815187c926acd2fa9b96370f3b81a0c2ac",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2747 (branch issue-2747, base origin/develop 9b75acb77); PostgreSQL test DB 127.0.0.1:15433 (per-run clone, testfixtures.SetupTestDB); gin in-process routes for GET /admin/personnel and GET /admin/user-management(/:id); resolveUserCache / PlanUserRolesBackfill executed directly against that DB; offline fixture reconcile (no DB writes); Go toolchain from golang.org/toolchain@go1.25.0; host heavy-lock via heavy-run.sh; GOTMPDIR=$(pwd)/tmp/gotmp Round 2 (fix-on-audit e6fa58f60): artifacts regenerated at the F2 fix commit; F2 legacy `manager` alias covered by TestNormalizeToFunctionalRole2747Legacy and by the full-suite P5 diff in docs/evidence/2747/pre-ready-2747.json. Round 3 (fix-on-audit e6fa58f60 + develop sync 83ff74c79): origin/develop merged into issue-2747 (no conflicts) so the review-side P5 baseline diff compares against a develop that already contains the upstream test fixes; every R1-R8 artifact is regenerated on the merged tree (artifact line 3 `# tree=83ff74c797257e30c35901d68d4e959f429f033a`), assertions/tokens unchanged, so the evidence describes the exact tree under review.",
@@ -72,7 +72,7 @@
         "docs/evidence/2747/R5-backfill-shadow.txt"
       ],
       "assert": "exit 0 且含 BACKFILL_TEST_EXIT=0、BACKFILL_SHADOW_SKIPPED=1、BACKFILL_DIRECT_INCLUDED=1",
-      "actual": "PASS：BACKFILL_TEST_EXIT=0；仅影子行（merchant_members.role='site_member'、空镜像）→ SkipNoStaff 且期望集合为空（BACKFILL_SHADOW_SKIPPED=1，SHADOW_DESIRED_EMPTY=1）；直属 merchant_staff 仍并入期望集合（BACKFILL_DIRECT_INCLUDED=1）；既有 #2703 用例 token 未变（PLAN_ROWS=4、PLAN_SKIP_NO_STAFF=1）",
+      "actual": "PASS：`bash scripts/verify-2747.sh r5` exit 0 —— BACKFILL_TEST_EXIT=0、BACKFILL_SHADOW_SKIPPED=1、BACKFILL_DIRECT_INCLUDED=1（既有 3 项 token 不变）。Round 4（audit Bug 1）：新增双行夹具 W3（影子行先插入）/ W4（直属行先插入）后，新 token BACKFILL_MULTIROW_DIRECT_INCLUDED=1、BACKFILL_MULTIROW_SHADOW_NOT_COUNTED=1；缺陷版（merchantRoleByUser 先到先得 + 无 ORDER BY）该用例 FAIL（3/3 复现），修复版 PASS。",
       "expected": "PASS（3 项 token 全为期望值）",
       "negative": "影子行期望集合含 site_member（BACKFILL_SHADOW_SKIPPED 不成立）、直属 merchant_staff 被误跳过 → FAIL",
       "negative_result": "修复前 PlanUserRolesBackfill 直接把 merchantRoleByUser 并入 candidates：影子行期望集合={site_member} 且 hasStaffIdentity=true（BACKFILL_SHADOW_SKIPPED=0、SHADOW_DESIRED_EMPTY=0），#2703 回填后影子码进入 users.roles，经镜像回流再次成为主角色",
