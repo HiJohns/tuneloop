@@ -151,6 +151,10 @@ func (h *SiteMemberHandler) AddMember(c *gin.Context) {
 	if len(res.RoleErrors) > 0 {
 		responseData["role_errors"] = res.RoleErrors
 	}
+	// #2788 D4：pending 账号的角色分配顺延，与 role_errors（真实失败）区分。
+	if len(res.DeferredRoles) > 0 {
+		responseData["deferred_roles"] = res.DeferredRoles
+	}
 
 	c.JSON(http.StatusCreated, gin.H{
 		"code": 20100,

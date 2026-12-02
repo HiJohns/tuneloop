@@ -459,6 +459,29 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
 - 响应：成功 `20000`；`role_errors`（若有）随响应透出
 - **IAM 失败语义（#2461）**：主角色同步（IAM `PUT /organizations/{org}/users/{user}/role`，**JSON body** `{"role":"..."}`）失败 → `502` + code `50000`，且**不写本地**；模板/附加权限失败 → `200` + `role_errors`（沿用 #2375），本地主角色照常更新，禁止静默降级
 
+#### 成员创建：密码模式与 pending 角色顺延（#2366 / #2788）
+
+三个成员创建端点**同构**（共用 `addMembersCore`）：
+`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、`POST /api/admin/merchants/:id/members`（商户直属成员）。
+
+**`new_users[]` 条目**：`{username, name, email, phone, role, password, auto_generate, force_password_change}`。密码模式判定（顺序即优先级）：
+
+| 输入组合 | 激活方式 | `initial_passwords` | 本地 `users.status` |
+|----------|----------|---------------------|---------------------|
+| `password` 非空 | 直接激活（校验强度） | 回显手动密码 | `active` |
+| `auto_generate=true` | 直接激活 | 回显 12 位随机密码 | `active` |
+| 旧客户端 `skip_activation=true` | 直接激活 | 回显 12 位随机密码 | `active` |
+| 无密码模式 + 有邮箱 | 邀请（IAM 邮件流程，账号 pending） | 不返回 | `pending` |
+| 无密码模式 + 无邮箱 | `40001`（邀请无投递通道） | — | — |
+
+- **`auto_generate=true` 无论是否填写邮箱都直接激活**：邮箱只是通知通道（`send_notification_email = email != ""`），不再把激活方式降级为邀请。旧口径「有邮箱 + 自动生成 → 邀请」已废止（#2788）——表单承诺「12 位随机密码，创建后仅展示一次」，与邀请分支相反会导致管理员拿不到初始密码。
+- `password` 与 `auto_generate` 互斥（同时出现 → `40001`）。
+- 本地 `users` 缓存按请求写真值：`username`（查重/展示依赖）、`status`（`active`/`pending`）、`force_password_change`（首次登录强制改密）。
+
+**响应 `data.deferred_roles[]`**（`{user_id, template_code, reason}`）：`reason` 恒为 `pending_activation`。
+
+> pending 账号（邀请分支新建，或管理员挂接既有 pending 账号）在 IAM 侧 bind 只入队（`user_task_queues`），组织关系尚未建立；此时分配功能角色模板必然 `404 user not found in organization`。服务端因此**顺延**该用户的角色分配并记 `deferred_roles` + WARN 日志，`role_errors` 只保留真实失败（不得把账号状态造成的 404 报成「权限分配失败」）。
+
 #### 邀请制加入（#2031 → #2216 改**定向邀请制**，一人一号）
 
 | 端点 | 组 | 说明 |
