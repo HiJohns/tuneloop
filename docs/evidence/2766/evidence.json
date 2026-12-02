@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "issue": 2766,
+  "build": "1.0.c9a99df",
+  "commit": "c9a99dfb5e8d53c3eb0bb57ebe943ae54907ab1a",
+  "dirty": false,
+  "plan_sha256": "9129dcc0c0a9b8b6e6eac7c3d67bfff53bc92e5d68dbd7ebcf5c52cb7d65d05c",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2766 (branch issue-2766, base origin/develop 84dd1a2)；后端定向单测（fake IAM httptest + 临时 PG schema，本地测试库 TUNELOOP_TEST_DB=tuneloop_test_local@127.0.0.1:15433；red 基线为 fix 父提交 worktree）+ `node --test`（frontend-pc 纯函数，PATH 前置 nvm v22）+ ESLint + `go build ./...` + 编译冒烟 `go test ./... -run '^$'` + `npm run build`；重命令均经 scripts/heavy-run.sh 取 host 锁；GOCACHE/TMPDIR 落在 $HOME/.cache/ocbuild-2766",
+  "gate": {
+    "plan_sha256": "9129dcc0c0a9b8b6e6eac7c3d67bfff53bc92e5d68dbd7ebcf5c52cb7d65d05c"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2766.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2766/R1-redgreen.txt"
+      ],
+      "assert": "exit 0 且含 RED_TREE=<fix父提交>、RED_GUARD_HTTP=500、RED_IAM_CREATE_CALLS=1、RED_ORPHAN_FLAG=1、RED_FAIL=1、GREEN_GUARD_HTTP=403、GREEN_IAM_CREATE_CALLS=0、GREEN_ORPHAN_FLAG=0、GREEN_FAIL=0、R1_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：red 段在 fix 父提交 84dd1a27971b24625869740014bb992c4589d8d3 的独立 worktree（拷入同一用例）跑出 RED_GUARD_HTTP=500、RED_IAM_CREATE_CALLS=1、RED_ORPHAN_FLAG=1、RED_FAIL=1（用例 FAIL，进程退出码 1）；green 段在 HEAD 同一用例跑出 GREEN_GUARD_HTTP=403、GREEN_IAM_CREATE_CALLS=0、GREEN_ORPHAN_FLAG=0、GREEN_FAIL=0、GREEN_GO_TEST_EXIT=0，且越界提示含中文并返回 40301",
+      "expected": "PASS（9 项 token 全为期望值 + red 树 = fix 父提交）",
+      "negative": "修复后仍先建 IAM 账号（GREEN_IAM_CREATE_CALLS 非 0）、修前用例也 PASS（RED_FAIL 不为 1）、red 树不是 fix 父提交 → FAIL",
+      "negative_result": "已实证：red 段本身即负例实证——去掉守卫（fix 父提交）后同一用例转红（RED_FAIL=1、RED_ORPHAN_FLAG=1），恢复守卫后为 GREEN_FAIL=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2766.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2766/R2-scope-matrix.txt"
+      ],
+      "assert": "exit 0 且含 MATRIX_CASES=6、MATRIX_FAIL=0、CASE_SA_DIRECT_HTTP=403、CASE_SA_DIRECT_CREATES=0、CASE_SA_TECH_HTTP=403、CASE_SA_TECH_CREATES=0、CASE_SA_SITE_STAFF_HTTP=200、CASE_SA_SITE_STAFF_BIND_OWN_ORG=1、CASE_SA_SITE_STAFF_MEMBERS=1、CASE_SA_SIBLING_HTTP=403、CASE_SA_SIBLING_CREATES=0、CASE_MA_DIRECT_HTTP=200、CASE_MA_DIRECT_MEMBERS=1、CASE_BIND_FAIL_HTTP=500、CASE_BIND_FAIL_MSG_CJK=1、CASE_BIND_FAIL_ASCII_LEAK=0、GO_TEST_EXIT=0、R2_OK=1；CASE_* 派生 token 行数 = 18",
+      "actual": "PASS：go test ./handlers -run '^TestCreateUser2766_' 全绿（MATRIX_CASES=6、MATRIX_FAIL=0）。6 例逐个：site_admin×merchant_direct → 403/CREATES=0；site_admin×repair_technician → 403/CREATES=0；site_admin×site_staff(本网点) → 200 且 CASE_SA_SITE_STAFF_BIND_ORG 逐字等于夹具 site.OrgID（31a0d52e-…）+ site_members 1 行；site_admin×site_staff(兄弟网点) → 403/CREATES=0；merchant_admin×merchant_direct → 200 + merchant_members 1 行；bind 404 + purge 403 → 500 + 中文 + ASCII_LEAK=0 + orphan 标记保留。CASE_* token 行 18 条",
+      "expected": "PASS（18 项 token 全为期望值）",
+      "negative": "兄弟网点放行（CASE_SA_SIBLING_HTTP 非 403）、technician 漏拦（CASE_SA_TECH_HTTP 非 403）、商户管理员被误拒（CASE_MA_DIRECT_HTTP 非 200）、绑定失败仍外溢英文（CASE_BIND_FAIL_ASCII_LEAK 非 0）→ FAIL",
+      "negative_result": "同一产物内的负例实证：CASE_SA_SIBLING_HTTP=403 / CASE_SA_SIBLING_CREATES=0 与 CASE_SA_DIRECT_CREATES=0 固定了「越界不得建号」；若把可见集合判据换成「角色白名单」，用例 CASE_SA_SITE_STAFF(本网点) 与 CASE_MA_DIRECT 的正向断言会失败（R1 red 段已实证判据缺失时的行为）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2766.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2766/R3-frontend-pure.txt"
+      ],
+      "assert": "exit 0 且含 MODE_SITE_ADMIN_TYPE=site_staff、MODE_SITE_ADMIN_LOCKED=1、MODE_SITE_ADMIN_NO_SITE_BLOCKED=no-site、MODE_SITE_MEMBER_BLOCKED=role、MODE_MERCHANT_ADMIN_TYPE=merchant_direct、MODE_SYSTEM_ADMIN_TYPE=merchant_direct、MODE_UNKNOWN_DEFAULT=merchant_direct、PAYLOAD_SITE_TYPE=site_staff、PAYLOAD_SITE_KEEPS_SITE=1、PAYLOAD_DIRECT_DROPS_SITE=1、PAYLOAD_AUTOGEN_DROPS_PASSWORD=1、PAYLOAD_MANUAL_KEEPS_PASSWORD=1、PAYLOAD_EMAIL_TRIMMED=1、PAYLOAD_EMPTY_EMAIL_DROPPED=1、NODE_TEST_EXIT=0、R3_OK=1；MODE_*/PAYLOAD_* 行数 = 14",
+      "actual": "PASS：node --test frontend-pc/tests/staffCreateMode.test.mjs → 9 subtest / pass 9 / fail 0；14 条 MODE_*/PAYLOAD_* token 逐条为期望值（含大写角色 SITE_ADMIN 归一化、无网点 no-site 阻断、direct payload 丢弃 stale site_id、autoGenerate 丢弃 password、email trim/空串丢弃）",
+      "expected": "PASS（16 项 token 全为期望值）",
+      "negative": "site_admin 解析成 merchant_direct、direct payload 仍带 site_id、autoGenerate 仍发 password、email 未 trim → FAIL",
+      "negative_result": "已实证：把 tmp/r3red 副本里的 site_admin 分支改回 merchant_direct（模拟未派生）后重跑 → not ok 1 / not ok 2 / not ok 6，pass 6 fail 3；恢复派生后 pass 9 fail 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2766.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2766/R4-wiring-static.txt"
+      ],
+      "assert": "exit 0 且含 IMPORT_MODE_HELPER=1、PAGE_USES_MODE=1、HARDCODED_MERCHANT_DIRECT=0、BLOCKED_SUBMIT_GUARD=1、SITE_LOCKED_SELECT=1、NO_SITE_HINT=1、ESLINT_EXIT=0、R4_OK=1",
+      "actual": "PASS：StaffManagement.jsx 恰 1 处 import staffCreateMode、恰 1 处 resolveStaffCreateMode 调用点、`user_type: 'merchant_direct'` 硬编码 0 处、提交按钮 disabled={!!createMode.blockedReason} 1 处、归属网点 disabled={!!lockedSiteId} 1 处、no-site 提示 1 处；ESLint（StaffManagement.jsx + staffCreateMode.js）exit 0，仅 6 条既有 warning（no-use-before-define / exhaustive-deps），0 error",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "页面仍硬编码 user_type: 'merchant_direct'、提交按钮无 blockedReason 阻断、site 选择未锁定、ESLint 报错 → FAIL",
+      "negative_result": "已实证：`git show <fix父提交>:frontend-pc/src/pages/StaffManagement.jsx | grep -c \"user_type: 'merchant_direct'\"` → 1（修前 HARDCODED_MERCHANT_DIRECT 为 1，即本行会 FAIL）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2766.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2766/R5-docs.txt"
+      ],
+      "assert": "exit 0 且含 API_SCOPE_RULE=1、API_NO_ORPHAN_RULE=1、API_IAM_BIND_COPY=1、UI_ROLE_DERIVED=1、UI_SITE_ADMIN_PATH=1、DOCS_EXIT=0、R5_OK=1",
+      "actual": "PASS：api.md §10.18.1 含「归属范围前置校验」段（可见组织 + 403/40301 + 创建 IAM 账号之前拦截 + 固定中文绑定失败文案）；ui.md 人员管理·创建用户含按 business_role 派生的表（含归属网点已锁定与未找到归属网点提示）。token 全为期望值，DOCS_EXIT=0",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "ui.md 仍写只创建商户直属员工（UI_ROLE_DERIVED 不成立）、api.md 缺 403 归属范围契约（API_SCOPE_RULE 不成立）→ FAIL",
+      "negative_result": "已实证：`git show <fix父提交>:docs/spec/ui/ui.md | grep -c '按 `business_role` 派生'` → 0；`git show <fix父提交>:docs/spec/api/api.md | grep -c '未能加入目标组织'` → 0（修前两行为 0，即本行会 FAIL）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2766.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2766/R6-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、GOFMT_DIFF=0、PC_BUILD=0、R6_OK=1",
+      "actual": "PASS：`go build ./...` exit 0；编译冒烟 `go test ./... -run '^$' -count=1` exit 0；gofmt -l 三个改动 Go 文件无差异（GOFMT_DIFF=0）；`cd frontend-pc && npm run build` exit 0（PC 构建产物含新 util/页面接线）",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "编译失败（BUILD_EXIT 非 0）、gofmt 有差异（GOFMT_DIFF>0）、PC 构建非 0 → FAIL",
+      "negative_result": "未触发：BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、GOFMT_DIFF=0、PC_BUILD=0；若守卫签名/接线写错（如常量未定义、页面 import 路径错误），编译与 PC 构建会直接非 0",
+      "pass": true
+    }
+  ]
+}

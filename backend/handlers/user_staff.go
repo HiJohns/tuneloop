@@ -395,6 +395,13 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		}
 	}
 
+	// #2766：目标组织必须在操作者可见组织内，否则 IAM 以 404 拒绝 bind 并留下孤儿。
+	// 必须在 iamClient.CreateUser 之前拦截：失败即 403，不产生 IAM 账号。
+	if msg := createUserScopeViolation(c.Request.Context(), userType, orgID); msg != "" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": msg})
+		return
+	}
+
 	iamClient := services.NewIAMClient()
 	// #2366 D3：username 必填，删除「留空回退 email」的隐式分支。
 	username := req.Username
@@ -479,13 +486,14 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		if err != nil {
 			// #2369：回滚 purge 用 service 身份，IAM 仅允许 namespace admin 清理他人 →
 			// 失败时留下 pending 孤儿。响应必须显式标记，便于管理员在孤儿面板收尾。
+			log.Printf("[CreateUser] bind failed for iam_user=%s org=%s: %v", user.IAMSub, orgID, err)
 			orphan := false
 			if purgeErr := iamClient.PurgeUser(user.IAMSub); purgeErr != nil {
 				log.Printf("[CreateUser] rollback purge failed for %s: %v", user.IAMSub, purgeErr)
 				log.Printf("[CreateUser] create_user_orphan iam_user_id=%s reason=bind_failed purge_error=%v", user.IAMSub, purgeErr)
 				orphan = true
 			}
-			resp := gin.H{"code": 50000, "message": "IAM bind user to organization failed: " + err.Error()}
+			resp := gin.H{"code": 50000, "message": "创建员工失败：未能加入目标组织，请联系系统管理员核对 IAM 组织关系"}
 			if orphan {
 				resp["data"] = gin.H{
 					"orphan":      true,

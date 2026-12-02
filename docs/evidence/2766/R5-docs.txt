@@ -1,0 +1,20 @@
+# build=1.0.c9a99df # commit=c9a99dfb5e8d53c3eb0bb57ebe943ae54907ab1a # dirty=false
+# api=docs/spec/api/api.md
+# ui=docs/spec/ui/ui.md
+API_SCOPE_RULE=1
+API_NO_ORPHAN_RULE=1
+API_IAM_BIND_COPY=1
+UI_ROLE_DERIVED=1
+UI_SITE_ADMIN_PATH=1
+API_SCOPE_LINE:
+7008:**归属范围前置校验（#2766）**：
+7039:- **归属范围**（#2766）：绑定目标组织必须 ∈ 操作者可见组织（见上「归属范围前置校验」），越界 → `403 / 40301` + 固定中文，且在创建 IAM 账号之前拦截（不产生孤儿）
+API_BIND_COPY_LINE:
+7013:- **绑定失败**（越界以外的上游失败：404/5xx 等）仍返回 `500`，`message` 固定为中文「创建员工失败：未能加入目标组织，请联系系统管理员核对 IAM 组织关系」，IAM 原始错误只进服务端日志（不得外溢英文技术串）。`data.orphan` / `data.iam_user_id` 标记与 `create_user_orphan` 日志保持不变（#2369 契约）。
+UI_DERIVED_LINE:
+2687:- **表单范围（#2390 起，#2766 修订）**：人员管理页的「创建员工」表单的**创建类型按 `business_role` 派生**（单一出口 `frontend-pc/src/utils/staffCreateMode.js::resolveStaffCreateMode`），表单首项**不再**是「用户类型」Radio：
+UI_SITE_ADMIN_LINE:
+2695:  - `site_admin` 正常态页首提示：「您正在为「{siteName}」创建网点员工（归属网点已锁定）；商户直属员工请由商户管理员创建。」
+DOCS_EXIT=0
+R5_OK=1
+# RESULT=PASS
