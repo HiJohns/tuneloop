@@ -4507,6 +4507,14 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 }
 ```
 
+**必填字段**: `recipient_name`（收件人）、`phone`（手机号）、`province`（省份）、
+`city`（城市）、`detail`（详细地址）。`district`（区/县）在直辖市与特别行政区可为空；
+`postal_code` 可选（非空时由前端校验 6 位数字）。
+
+**校验失败**: `400` + `{"code": 40002, "message": "参数不合法：<字段称呼>不能为空"}`——
+只报**第一个**缺失字段，顺序为 收件人 → 手机号 → 省份 → 城市 → 详细地址；纯空白串
+（`"   "`）同样按缺失处理。
+
 **响应**:
 ```json
 {
@@ -4536,6 +4544,10 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **接口**: `PUT /api/user/addresses/:id`
 
 **请求 Body**: 同新增地址
+
+**必填校验**: 同新增地址——五个必填字段（收件人 / 手机号 / 省份 / 城市 / 详细地址）任一缺失
+或为纯空白 → `400` + `40002 参数不合法：<字段称呼>不能为空`，**既有地址不被修改**（全字段覆盖
+语义下，直接放行空 body 会就地清空既有行）。
 
 **响应**:
 ```json
