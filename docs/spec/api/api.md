@@ -847,6 +847,18 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **说明**: 手动触发从 IAM 同步用户列表到本地 users 表，包括 name、email、phone、role、org_id、status
 
+**归属派生（#2767，强制口径）**:
+
+- `users.tenant_id` / `users.org_id` **由用户自身最深 active 关系派生**，**不取调用者 tenant**：
+  命中组织是网点（本地 `sites.org_id`）→ `tenant_id = sites.tenant_id`、`org_id = 该网点组织`；
+  否则该组织本身既是 `org_id` 也是 `tenant_id`（商户根组织 / 平台组织）。
+- **作用域闭包** = 调用者 org 的**全部后代**（BFS：商户 → 网点，含孙子层）。调用者 scope 外的
+  关系不参与匹配；闭包内多个 active 关系时取**最深**（同深度按 org id 升序，结果与 IAM 返回顺序无关）。
+- **跨租户只读跳过（护栏）**：派生租户 ≠ 调用者租户 → 整行**不写任何列**（含 name/email/phone/role/status），
+  计入 `skipped`，`details[].result = "skipped_out_of_tenant"`。平台身份同步**不得**改动商户用户；
+  需要同步某商户的用户请以该商户管理员身份执行。
+- 同租户内 name/email/phone/role/status 仍以 IAM 为准（行为不变）。
+
 **权限**: ADMIN, OWNER
 
 **请求 Body**: 无
@@ -882,9 +894,17 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **字段说明**:
 - `synced`: 成功同步的用户数量（含新增与更新）
-- `skipped`: 跳过的用户数量（已存在且一致）
+- `skipped`: 跳过的用户数量（已存在且一致 / 无 active 关系 / 非 active / **跨租户只读跳过**）
 - `conflicts`: 发生冲突的数量
-- `details`: 逐条明细数组，每项含 `id`（IAM 用户 ID）、`name`、`email`、`org_id`、`result`（added/existing/updated/error）
+- `details`: 逐条明细数组，每项含 `id`（IAM 用户 ID）、`name`、`email`、`org_id`、`result`
+- `details[].result` 取值集合（#2767 只**新增** `skipped_out_of_tenant`，既有值语义不变）：
+  - `added` 新建 shadow 用户
+  - `updated` 既有用户按 IAM 更新（同租户内）
+  - `existing` 已一致（若补充了 site_members 行则计入 synced）
+  - `skipped` 无 active 关系落在调用者 scope 内
+  - `skipped_inactive` IAM 侧用户非 active
+  - `skipped_out_of_tenant` 派生租户 ≠ 调用者租户（**整行不写**，平台身份不改商户用户）
+  - `error` 本地写入失败（计入 conflicts）
 
 ---
 
