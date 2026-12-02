@@ -1,0 +1,78 @@
+{
+  "provenance": {
+    "fix": "e6fa58f60f6bf2f03b12570b50f25b74b96b0789",
+    "request": "2747-20261202T102449Z",
+    "ts": "2026-12-02T22:01:38Z",
+    "head": "a8e74dc7f4096b3cf859b15da1fcf930748cf614",
+    "baseline": "a37dee7e1ae040dfaa3637f3d70a9cac40e83f8b",
+    "baseline_requesttime": "71c1525da",
+    "worktree": "/home/coder/worktrees/tuneloop/wt-2747"
+  },
+  "commands": [
+    {
+      "n": 1,
+      "command": "cd backend && go test ./... -count=1 -timeout 20m -p 2",
+      "target": "HEAD a8e74dc7f",
+      "exit_code": 1,
+      "handlers_package": "ok tuneloop-backend/handlers 786.977s",
+      "unit_test_failures": 5,
+      "failure_set": [
+        "--- FAIL: TestTenantIDP4Batch1DriftFailsFast",
+        "--- FAIL: TestTenantIDP4Batch1MigrationDown",
+        "--- FAIL: TestTenantIDP4Batch1MigrationUp",
+        "--- FAIL: TestTenantIDP4Batch1StartupValidation",
+        "--- FAIL: TestTenantIDP4Batch1TenantScope",
+        "FAIL tuneloop-backend/database"
+      ],
+      "artifact": "head-full-gate.log / gate-head.json / failures-head.txt"
+    },
+    {
+      "n": 2,
+      "command": "cd backend && go test ./... -count=1 -timeout 20m -p 2",
+      "target": "origin/develop a37dee7e1 (today, moved after the request)",
+      "exit_code": 1,
+      "handlers_package": "FAIL tuneloop-backend/handlers (5 stale tests introduced by later develop merges)",
+      "unit_test_failures": 10,
+      "artifact": "baseline-full-gate.log / gate-baseline.json / failures-baseline.txt"
+    },
+    {
+      "n": 3,
+      "command": "cd backend && go test ./... -count=1 -timeout 20m -p 2",
+      "target": "origin/develop at request time 71c1525da (supplementary)",
+      "exit_code": 1,
+      "handlers_package": "ok tuneloop-backend/handlers 785.899s",
+      "unit_test_failures": 5,
+      "note": "failure set byte-identical to command 1",
+      "artifact": "baseline-requesttime-full-gate.log / gate-baseline-requesttime.json / failures-baseline-requesttime.txt"
+    }
+  ],
+  "assertions": {
+    "head_handlers_ok": 1,
+    "baseline_handlers_ok_requesttime": 1,
+    "baseline_handlers_ok_today": 0,
+    "failures_new_bytes": 0,
+    "head_fail_handlers": 0,
+    "baseline_fail_handlers_today": 1,
+    "baseline_fail_handlers_requesttime": 0
+  },
+  "baseline_drift": {
+    "cause": "origin/develop advanced 71c1525da -> a37dee7e1 after the request was written",
+    "commits": [
+      "de805ae69 fix(issue-2769): unify binding failure business code to 40002",
+      "c9a99dfb5 fix(issue-2766): scope pre-check returns 403 before iamClient.CreateUser",
+      "70a7d27f6 fix(issue-2767): IAM user sync scope derives from the deepest relation"
+    ],
+    "affected_tests": [
+      "TestCreateUserMissingUsername_2366",
+      "TestCreateUser2309_BindFailurePurgesIAM",
+      "TestCreateUser2309_LocalTxFailurePurgesIAM",
+      "TestResolveMerchantScopePreFixRed_2364",
+      "TestSyncUsers_ScopeFilter"
+    ],
+    "touches_this_issue_files": false
+  },
+  "pre_ready": {
+    "result": "PENDING",
+    "report": "docs/evidence/2747/pre-ready-2747.json"
+  }
+}
