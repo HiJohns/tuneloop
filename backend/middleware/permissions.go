@@ -143,7 +143,7 @@ func RequireSysPerm(bit int) gin.HandlerFunc {
 		if sysPerm&(1<<bit) == 0 {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 				"code":    40303,
-				"message": "insufficient system permission",
+				"message": "当前账号无权执行此操作",
 			})
 			return
 		}
@@ -177,7 +177,7 @@ func RequireSysPermOrRole(bit int, roles ...string) gin.HandlerFunc {
 		}
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 			"code":    40303,
-			"message": "insufficient system permission",
+			"message": "当前账号无权执行此操作",
 		})
 	}
 }
@@ -209,7 +209,7 @@ func RequireCusPerm(name string) gin.HandlerFunc {
 		if cusPerm&(1<<bit) == 0 {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 				"code":    40305,
-				"message": "insufficient customer permission",
+				"message": "当前账号无权执行此操作",
 			})
 			return
 		}
@@ -250,7 +250,7 @@ func RequireAnyCusPerm(names ...string) gin.HandlerFunc {
 		}
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 			"code":    40305,
-			"message": "insufficient customer permission",
+			"message": "当前账号无权执行此操作",
 		})
 	}
 }
