@@ -215,8 +215,10 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 | 阶段 | C（被吸收） | A（保留） |
 |---|---|---|
 | 合并前 | IAM `active` + 组织 relation（org/职能角色）；本地 `users.status=active`、三宿字段=组织身份 | IAM `active`，仅 `customer` 用途；本地 `users.role=USER`、`tenant_id`/`org_id`=nil UUID |
-| 合并后（IAM 权威） | `status=obsolete`；组织 relation 停用（**不删除** IAM 用户） | 承接 C 的组织 relation（角色沿用 C 的关系角色） |
-| 合并后（本地缓存） | `users.status=obsolete`；`role=USER`、三宿字段=nil UUID；不进成员列表/人员管理 | 承接 `merchant_members`/`site_members`/`technician_profiles`；三宿字段镜像为组织身份 |
+| 合并后（IAM 权威） | `status=obsolete`；组织 relation 停用（**不删除** IAM 用户） | 承接 C 的组织 relation（**同 org 冲突**：IAM 保留 A 的存活关系，并按角色优先级取高 + `functional_roles` 并集——由 beaconiam#522 在共享引擎交付；#522 落地前 A 的关系角色保持原值） |
+| 合并后（本地缓存） | `users.status=obsolete`；`role=USER`、三宿字段=nil UUID；不进成员列表/人员管理 | 承接 `merchant_members`/`site_members`/`technician_profiles`；三宿字段镜像为组织身份；**IAM 未授权该组织时本地不迁移 staff 行**（本地不得高于 IAM，fail-closed） |
+
+**同 org 冲突合并（#2794 口径）**：X 与 A 已在同一 org 时，IAM 只把 X 的关系 `is_active=false`，**不会就地升级 A 的关系角色**——「角色优先级取高 + `functional_roles` 并集」由 beaconiam#522 在共享引擎交付。在 #522 落地前，tuneloop 必须**本地不得高于 IAM**：读取 IAM 合并后的最终关系（`IAMClient.GetUserRelations`），逐组织判定是否迁移 staff 行；未授权 → 行留在已废止的 C，`users.roles` 镜像按 IAM 权威集合覆盖（`services.DeriveRoles` + `FilterKnownRoleCodes`）。本地禁止调用 IAM 写接口「补偿」角色（同一策略两份实现，其它消费方仍拿不到角色）。
 
 **本地缓存收口（D2）**：`users.role` / `tenant_id` / `org_id` 是成员关系的**缓存**，任何改变成员的路径（合并、解绑、移除成员）都调用 `backend/handlers/user_cache.go` 的 `reconcileUserCache(tx, userID)` 重算，禁止各处手写这三列。合并路径已接入（本单）；解绑/移除成员由 #2568 接入。
 

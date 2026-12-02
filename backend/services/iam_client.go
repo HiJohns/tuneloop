@@ -1273,6 +1273,126 @@ func (c *IAMClient) GetUserOrgIDs(userID string) ([]string, error) {
 	return ids, nil
 }
 
+// UserOrgRelation is one element of the IAM detail endpoint's organizations[]
+// array (#2794). IAM is the single authority for a user's org identity; the
+// local cache must follow it instead of deriving a stronger role on its own.
+type UserOrgRelation struct {
+	// OrgID is the IAM organization the relation points at.
+	OrgID string
+	// Role is the relation role as IAM reports it (OWNER/ADMIN/STAFF/member…),
+	// kept verbatim — classification is the caller's single predicate.
+	Role string
+	// FunctionalRoles are the relation's functional role codes, also verbatim.
+	FunctionalRoles []string
+}
+
+// GetUserRelations (#2794) returns the ACTIVE org relations of a user together
+// with the relation role and functional role codes.
+//
+// Endpoint is the same one GetUser / GetUserOrgIDs use; the response body is
+// shared but the helpers stay independent (GetUser's User struct must not grow
+// this field — payment/mail callers depend on its current shape).
+//
+// Tolerated response shapes: {organizations:[…]}, {user:{organizations}},
+// {data:{organizations}}. `functional_roles` arrives as JSON **text** from
+// beaconiam (COALESCE(functional_roles::text,”)), but a native array is
+// accepted too; an empty string means "no functional roles", not an error.
+//
+// A failed read is always an error, never an empty slice: empty means "IAM
+// grants nothing", so degrading a 5xx/parse failure to [] would silently turn
+// an authorized merge into "no grant" and decide the merge with wrong data.
+func (c *IAMClient) GetUserRelations(userID string) ([]UserOrgRelation, error) {
+	path := fmt.Sprintf("/api/v1/users/%s", userID)
+	respBody, statusCode, err := c.doRequest("GET", path, nil)
+	if err != nil {
+		return nil, fmt.Errorf("GetUserRelations request failed: %w", err)
+	}
+	if statusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("GetUserRelations returned status %d: %w", statusCode, ErrUserNotFound)
+	}
+	if statusCode != http.StatusOK {
+		return nil, fmt.Errorf("GetUserRelations returned status %d: %s", statusCode, string(respBody))
+	}
+
+	type relationItem struct {
+		ID              string          `json:"id"`
+		Role            string          `json:"role"`
+		FunctionalRoles json.RawMessage `json:"functional_roles"`
+		IsActive        *bool           `json:"is_active"`
+	}
+	var result struct {
+		Organizations []relationItem `json:"organizations"`
+		User          struct {
+			Organizations []relationItem `json:"organizations"`
+		} `json:"user"`
+		Data struct {
+			Organizations []relationItem `json:"organizations"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return nil, fmt.Errorf("failed to parse GetUserRelations response: %w", err)
+	}
+	orgs := result.Organizations
+	if len(orgs) == 0 {
+		orgs = result.User.Organizations
+	}
+	if len(orgs) == 0 {
+		orgs = result.Data.Organizations
+	}
+
+	relations := make([]UserOrgRelation, 0, len(orgs))
+	for _, o := range orgs {
+		// The endpoint already filters is_active=true; keep the guard so a
+		// relaxed upstream cannot resurrect a retired relation.
+		if o.IsActive != nil && !*o.IsActive {
+			continue
+		}
+		if strings.TrimSpace(o.ID) == "" {
+			continue
+		}
+		roles, err := parseIAMFunctionalRoles(o.FunctionalRoles)
+		if err != nil {
+			return nil, fmt.Errorf("GetUserRelations: org %s functional_roles: %w", o.ID, err)
+		}
+		relations = append(relations, UserOrgRelation{
+			OrgID:           o.ID,
+			Role:            o.Role,
+			FunctionalRoles: roles,
+		})
+	}
+	return relations, nil
+}
+
+// parseIAMFunctionalRoles accepts the three shapes beaconiam has emitted for
+// `functional_roles` (#2794): JSON text (`"[\"merchant_staff\"]"`), a native
+// array, and empty/null (→ empty slice, never an error).
+func parseIAMFunctionalRoles(raw json.RawMessage) ([]string, error) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return []string{}, nil
+	}
+	if strings.HasPrefix(trimmed, `"`) {
+		var text string
+		if err := json.Unmarshal(raw, &text); err != nil {
+			return nil, fmt.Errorf("decode functional_roles text: %w", err)
+		}
+		text = strings.TrimSpace(text)
+		if text == "" {
+			return []string{}, nil
+		}
+		var roles []string
+		if err := json.Unmarshal([]byte(text), &roles); err != nil {
+			return nil, fmt.Errorf("decode functional_roles JSON text %q: %w", text, err)
+		}
+		return roles, nil
+	}
+	var roles []string
+	if err := json.Unmarshal(raw, &roles); err != nil {
+		return nil, fmt.Errorf("decode functional_roles array: %w", err)
+	}
+	return roles, nil
+}
+
 // GetUserAuthState (#1735) returns the IAM-authoritative subject validity
 // (token_version + status) for userID, backed by a short-TTL process-local
 // cache. Errors are returned unwrapped so callers can use errors.Is against

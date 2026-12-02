@@ -376,7 +376,7 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 	// Local staff tables are keyed by local user id (site_members etc.); sync
 	// them synchronously, with the IAM user.account_merged callback as retry
 	// safety net. A local failure must be surfaced (never silently swallowed).
-	localSyncErr := migrateMergedAccountLocal(db, result.FromUserID, result.ToUserID)
+	localSyncErr := syncMergedAccountLocal(db, result.FromUserID, result.ToUserID)
 	if localSyncErr != nil {
 		log.Printf("[MergeBind] local account sync failed (from=%s to=%s): %v", result.FromUserID, result.ToUserID, localSyncErr)
 	}

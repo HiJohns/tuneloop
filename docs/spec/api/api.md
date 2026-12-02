@@ -373,11 +373,26 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 **行为**：
 1. tuneloop 调用 IAM `POST /api/v1/auth/wx-merge-confirm`（凭证即 ticket，无需 X 访问令牌）；
 2. IAM 将 X（管理员预建，`active|init|pending`）置 `obsolete`，组织关系（含职能角色）迁移到 Y（openid 已绑定的个人账户），**不迁移 X 的密码**；
-3. tuneloop 同步本地员工表（`site_members` / `merchant_members` / `technician_profiles`）从 X 本地用户到 Y 本地用户；冲突行去重并合并角色；
+   **同 org 冲突时的规则**：IAM 保留目标 Y 的存活关系（X 的关系置 `is_active=false`），**不就地升级 Y 的角色**——「角色随关系转入」由
+   beaconiam#522 在共享引擎里按角色优先级取高 + `functional_roles` 并集交付；在 #522 落地前，tuneloop 的本地镜像**不得高于 IAM**；
+3. tuneloop 读取 IAM 合并后的最终关系（`IAMClient.GetUserRelations` = `GET /api/v1/users/:id` 的 `organizations[]`：关系角色 + `functional_roles`），
+   作为**唯一权威**逐组织判定是否同步本地员工表（`site_members` / `merchant_members` / `technician_profiles`）：IAM 授权该组织
+   （关系角色 `OWNER|ADMIN|STAFF`，或含规范功能角色码）才把行挂到 Y；**未授权则行留在已废止的 X**（fail-closed，不猜测目标组织）；
+   冲突行去重并合并角色；读取权威失败 → 同步失败（`local_sync:false` + `warning` / 回调 500 重试），**不得降级为空关系集**；
 4. **#2567 缓存镜像**：同一事务内调用 `reconcileUserCache` 重算双方 `users.role/tenant_id/org_id` —— Y 继承组织身份（`merchant_members` 优先，其次 `site_members`+`sites`），X 回落顾客态（`USER` + nil UUID）；
+   **#2794 多值镜像**：`users.roles` 的**来源 = IAM `user_org_relations`**，经 `services.DeriveRoles` + `FilterKnownRoleCodes` 派生后**覆盖写**（空集合写 `[]`，陈旧码随 IAM 撤销而消失）；`reconcileUserCache` 仍不写该镜像（单一来源）；
 5. **#2567 本地待办关闭**：X 的 `staff_invites`（`status='pending'`）→ `rejected` + `reject_reason='account_merged'`；`confirmation_sessions`（`status='waiting'`）→ `cancelled`（表缺失时跳过并记日志）。**语义是「关闭」不是「转挂」**；IAM 侧 `user_task_queues` 属运维，tuneloop 不直连 IAM 库；
 6. **#2567 审计**：同一事务写 `audit_logs`（`action=ACCOUNT_MERGE`、`resource=user`、`resource_id`=X 本地 id、`details={from_local, from_iam_sub, to_local, to_iam_sub, org_id, source:"qr_bind", reconcile_source:"membership"}`）；写入失败**整笔回滚**（合并留痕不得丢失）。归属字段取**合并后已落库**的行（`reconcileUserCache` 只用 SQL 写回，内存结构体仍是合并前的空值 → 直接取会把 `org_id` 写成 nil UUID）；`from_iam_sub` 保留 X **合并前**的本地值（legacy 行为空，不拿回填值冒充历史）；
+   **#2794 审计幂等**：X→`obsolete` 的迁移改为**状态 CAS**（`WHERE id=? AND status <> 'obsolete'`），只有 CAS 成功的那一次写 `ACCOUNT_MERGE`；
+   同步调用与 `user.account_merged` 回调重放/并发时**只写 1 条**（重放仍执行迁移，可修复「已 obsolete 但行未迁」的半途失败，但不写第二条审计）。
+   `details` 追加 `staff_transfer`（`migrated` / `skipped_no_iam_grant`）、`staff_rows_skipped`、`iam_authority_orgs`；既有键保持不变；
 7. token 状态置 `merged`，PC 轮询显示合并成功。
+
+> **#2794 单一权威（本地不得高于 IAM）**：合并路径的本地结果一律以 IAM 合并后的最终关系为准——IAM 授权到什么程度，本地就迁移/镜像到什么程度；
+> 未授权 → 不迁移、不升级。权威读取的唯一实现在 `backend/services/iam_client.go` 的 `IAMClient.GetUserRelations`，判定唯一谓词在
+> `backend/handlers/account_merge.go` 的 `iamGrantsOrgStaff`（三张 staff 表共用，禁止各写一份）。三个入口（`/wechat-bind/merge`、
+> `/users/me/wx-merge`、`user.account_merged` 回调）统一经 `syncMergedAccountLocal` 读取权威。
+> 根因（同 org 冲突合并不升级角色）由共享引擎修复：**beaconiam#522**；tuneloop 不做应用层「补偿」（避免同一策略两份实现）。
 
 **响应**：`200 / 20000` + `data: {merged:true, from_user_id, to_user_id, needs_credentials, suggested_username}`；本地同步失败时额外返回 `local_sync:false` + `warning`（不阻断 IAM 合并，由 `user.account_merged` 回调重试）。
 
