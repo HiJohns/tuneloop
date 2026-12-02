@@ -93,9 +93,61 @@ trap 'rm -rf "$WORK"' EXIT
 
 BOOL() { if [ "$1" = "1" ]; then echo 1; else echo 0; fi; }
 
+# 测试库是 scratch 夹具的前置条件（计划 Input Truth 把「测试库可用」列为 preflight）。
+# 本机共享测试库会被并发节点 / 清理任务 DROP，导致用例 skip → token 缺失（假红）。
+# 因此在 r1 前显式确保本单专属空库存在：只 CREATE DATABASE（不建表、不写记录），
+# 表由测试夹具在自己的 scratch schema 内创建并在 t.Cleanup 中 DROP。
+ensure_test_db() { # out-file
+  local gen="$ROOT/tmp/dbensure-$ISSUE"
+  mkdir -p "$gen"
+  cat > "$gen/main.go" <<'GOEOF'
+package main
+
+import (
+	"database/sql"
+	"fmt"
+	"os"
+
+	_ "github.com/lib/pq"
+)
+
+func main() {
+	dsn := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=postgres sslmode=disable",
+		os.Getenv("POSTGRES_HOST"), os.Getenv("POSTGRES_PORT"),
+		os.Getenv("POSTGRES_USER"), os.Getenv("POSTGRES_PASSWORD"))
+	name := os.Getenv("TUNELOOP_TEST_DB")
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		fmt.Println("DB_PROBE_EXIT=1")
+		return
+	}
+	defer db.Close()
+	var exists bool
+	if err := db.QueryRow("select exists(select 1 from pg_database where datname=$1)", name).Scan(&exists); err != nil {
+		fmt.Println("DB_PROBE_EXIT=1")
+		return
+	}
+	if exists {
+		fmt.Println("DB_PRESENT=1")
+		fmt.Println("DB_PROBE_EXIT=0")
+		return
+	}
+	if _, err := db.Exec("CREATE DATABASE " + `"` + name + `"`); err != nil {
+		fmt.Printf("DB_CREATE_ERROR=%v\n", err)
+		fmt.Println("DB_PROBE_EXIT=1")
+		return
+	}
+	fmt.Println("DB_CREATED=1")
+	fmt.Println("DB_PROBE_EXIT=0")
+}
+GOEOF
+  ( cd "$ROOT/backend" && PATH="/home/coder/bin:/usr/local/go/bin:$PATH" go run "../tmp/dbensure-$ISSUE/main.go" 2>&1 ) | tee -a "$1"
+}
+
 row_r1() {
   local out="$WORK/r1.out"
   : > "$out"
+  ensure_test_db "$out"
   local regex='^(TestSiteNameDriftCLI2755_.*|TestSiteNameDriftCLIFlagWired_2755)$'
   ( cd backend && run_heavy go test ./services -run "$regex" -count=1 -v ) > "$WORK/r1.raw" 2>&1
   local rc=$?
