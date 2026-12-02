@@ -1,16 +1,16 @@
 {
   "issue": 2773,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2773/tmp/pre-ready-2773.bjrVlO/plan.md",
+  "plan": "docs/evidence/2773/plan.md",
   "plan_sha256": "d19ec19bdf40cc912ff7062ba85229fa8c18e5e7cad7f7d2add3eab44ba9a225",
   "config_sha": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
   "provenance": {
-    "build": "1.0.6c8cb4a5f",
-    "commit": "6c8cb4a5fd390017915acaf4de4a29eb75d9148b",
+    "build": "1.0.efa7ca80b",
+    "commit": "efa7ca80beadf48c3b4a87203356f627794f350e",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2773.md",
-  "timestamp": "20261202-060414",
+  "summary": "tmp/fix-summary-2773.md",
+  "timestamp": "20261202-180307",
   "checks": [
     {
       "id": "P1",
@@ -74,8 +74,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "no go.mod/package.json and no --full-gate-cmd: full gate not applicable"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (31be464364265f455c4f300ab7d120eef1648d0a); source head=cache(reused:non-input) baseline=cache"
     },
     {
       "id": "P6",
