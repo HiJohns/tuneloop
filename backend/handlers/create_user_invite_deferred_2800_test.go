@@ -198,41 +198,54 @@ func TestCreateUser2800_InviteDefersRoles(t *testing.T) {
 	data, ok := resp["data"].(map[string]interface{})
 	require.True(t, ok, "resp=%v", resp)
 
-	roles, ok := data["deferred_roles"].([]interface{})
-	require.True(t, ok, "pending 账号必须透出 deferred_roles：%v", data)
-	require.Len(t, roles, 1)
-	entry := roles[0].(map[string]interface{})
-	assert.Equal(t, "pending_activation", entry["reason"])
-	assert.Equal(t, "site_member", entry["template_code"])
-
+	// Observed values are logged **before** the assertions so the red-green run on the
+	// pre-fix tree still emits machine-readable tokens (the case must be red there).
 	localID, _ := data["id"].(string)
-	require.NotEmpty(t, localID)
-	assert.Equal(t, localID, entry["user_id"], "deferred_roles.user_id 必须是本地 users.id")
 	fake.mu.Lock()
 	iamSub := fake.lastUserID
 	fake.mu.Unlock()
+
+	roles, _ := data["deferred_roles"].([]interface{})
+	reason, templateCode, userIDField := "", "", ""
+	if len(roles) > 0 {
+		if entry, ok := roles[0].(map[string]interface{}); ok {
+			reason, _ = entry["reason"].(string)
+			templateCode, _ = entry["template_code"].(string)
+			userIDField, _ = entry["user_id"].(string)
+		}
+	}
+	matches := 0
+	if userIDField != "" && userIDField == localID {
+		matches = 1
+	}
+	localStatus := ""
+	var u models.User
+	if err := db.Where("id = ? AND tenant_id = ?", localID, tenantID).First(&u).Error; err == nil {
+		localStatus = u.Status
+	}
+
+	t.Logf("CASE_INVITE_DEFERRED=%d", len(roles))
+	t.Logf("CASE_INVITE_REASON=%s", reason)
+	t.Logf("CASE_INVITE_TEMPLATE=%s", templateCode)
+	t.Logf("CASE_INVITE_USER_ID_MATCH=%d", matches)
+	t.Logf("CASE_INVITE_ASSIGN=%d", fake.assignCalls)
+	t.Logf("CASE_INVITE_ROLE_ERRORS=%d", countKey(data, "role_errors"))
+	t.Logf("CASE_INVITE_LOCAL_STATUS=%s", localStatus)
+
+	require.Len(t, roles, 1, "pending 账号必须透出 deferred_roles：%v", data)
+	require.NotEmpty(t, localID)
+	assert.Equal(t, "pending_activation", reason)
+	assert.Equal(t, "site_member", templateCode)
+	assert.Equal(t, localID, userIDField, "deferred_roles.user_id 必须是本地 users.id")
 	require.NotEmpty(t, iamSub)
-	assert.NotEqual(t, iamSub, entry["user_id"], "不得填 IAM sub")
+	assert.NotEqual(t, iamSub, userIDField, "不得填 IAM sub")
 
 	assert.NotContains(t, data, "role_errors", "pending 账号不得产生角色失败告警")
 	assert.Equal(t, 0, fake.assignCalls, "pending 账号不得再发无效的 assign 调用")
 
-	var u models.User
 	require.NoError(t, db.Where("id = ? AND tenant_id = ?", localID, tenantID).First(&u).Error)
 	assert.Equal(t, "pending", u.Status, "邀请分支本地状态必须与 IAM 一致（pending）")
 	assert.Equal(t, iamSub, u.IAMSub)
-
-	matches := 0
-	if entry["user_id"] == localID {
-		matches = 1
-	}
-	t.Logf("CASE_INVITE_DEFERRED=%d", len(roles))
-	t.Logf("CASE_INVITE_REASON=%s", entry["reason"])
-	t.Logf("CASE_INVITE_TEMPLATE=%s", entry["template_code"])
-	t.Logf("CASE_INVITE_USER_ID_MATCH=%d", matches)
-	t.Logf("CASE_INVITE_ASSIGN=%d", fake.assignCalls)
-	t.Logf("CASE_INVITE_ROLE_ERRORS=%d", countKey(data, "role_errors"))
-	t.Logf("CASE_INVITE_LOCAL_STATUS=%s", u.Status)
 }
 
 // R2: direct activation branch still assigns exactly one template (gate must not over-trigger).

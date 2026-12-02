@@ -17,6 +17,7 @@
 #   POSTGRES_USER=tuneloop_user POSTGRES_PASSWORD=trust TUNELOOP_TEST_DB=tuneloop_test_2800
 #   TMPDIR (default: ${HOME}/.cache/gobuild-2800 — this host's /tmp is a small tmpfs with a
 #   per-user quota, and worktrees may live under /tmp, so scratch must not land there)
+#   RED_DIR (default: ${HOME}/.cache/red-2800 — base-tree checkout for r3, same reason)
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -55,7 +56,9 @@ export IAM_NAMESPACE="${IAM_NAMESPACE:-test-ns}"
 export IAM_SECRET="${IAM_SECRET:-test-secret-1489}"
 export TMPDIR="${TMPDIR:-$HOME/.cache/gobuild-$ISSUE}"
 export GOTMPDIR="${GOTMPDIR:-$TMPDIR}"
-mkdir -p "$EDIR" "$ROOT/tmp/evidence-$ISSUE" "$TMPDIR" || exit 2
+# r3 base-tree checkout lives outside the repo: the repo may sit on a quotad tmpfs.
+RED_DIR="${RED_DIR:-$HOME/.cache/red-$ISSUE}"
+mkdir -p "$EDIR" "$ROOT/tmp/evidence-$ISSUE" "$TMPDIR" "$RED_DIR" || exit 2
 
 TEST_R1='^TestCreateUser2800_InviteDefersRoles$'
 TEST_R2='^TestCreateUser2800_DirectActivationAssigns$'
@@ -159,7 +162,7 @@ row_r2() {
 row_r3() {
   local artifact="$EDIR/R3-redgreen.txt"
   local log="$ROOT/tmp/evidence-$ISSUE/r3.log"
-  local red_dir="$ROOT/tmp/red-$ISSUE"
+  local red_dir="$RED_DIR"
   header "$artifact"
   local base_full
   base_full="$(git rev-parse "$BASE_REF")"
@@ -180,7 +183,7 @@ row_r3() {
   local red_assign red_role
   red_assign="$(sed -n 's/^CASE_INVITE_ASSIGN=\([0-9]*\)$/\1/p' "$log.red" | head -1)"
   red_role="$(sed -n 's/^CASE_INVITE_ROLE_ERRORS=\([0-9]*\)$/\1/p' "$log.red" | head -1)"
-  local green_assign green_deferred green_role
+  local green_assign green_deferred
   green_assign="$(sed -n 's/^CASE_INVITE_ASSIGN=\([0-9]*\)$/\1/p' "$log.green" | head -1)"
   green_deferred="$(sed -n 's/^CASE_INVITE_DEFERRED=\([0-9]*\)$/\1/p' "$log.green" | head -1)"
 
