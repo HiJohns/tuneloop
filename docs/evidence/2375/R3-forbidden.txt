@@ -1,16 +1,21 @@
-# build=1.0.f727fb516 commit=f727fb516b93f8e354dce25ae53249dca20d5c50 dirty=false
-[DEBUG] Loaded .env from: ../.env
-2026/11/19 00:43:17 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
-2026/11/19 00:43:17 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
-2026/11/19 00:43:17 [DB] Connected to database 'tuneloop_test_verify2375'
+# build=1.0.effcc7e2c # commit=effcc7e2cd3f4217822ff7b480149d95b16be4b2 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d at_ms=1796254667907 wait_ms=265
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d wait_ms=265
+[WARNING] No .env file found in common paths
+2026/12/02 23:37:54 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
+2026/12/02 23:37:55 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
+2026/12/02 23:37:55 [DB] Connected to database 'tuneloop_test_verify2375'
 === RUN   TestUpdateUserRoleForbidden_2375
-2026/11/19 00:43:17 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
-2026/11/19 00:43:17 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
-2026/11/19 00:43:17 [DB] Connected to database 'tuneloop_test_verify2375'
-2026/11/19 00:43:18 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 23:37:55 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
+2026/12/02 23:37:55 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
+2026/12/02 23:37:55 [DB] Connected to database 'tuneloop_test_verify2375'
 
-2026/11/19 00:43:18 [31;1m/home/coder/tuneloop/backend/handlers/user_staff.go:720 [35;1mrecord not found
-[0m[33m[0.394ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (id = '50756c58-90cd-4313-ba0e-9d63d68dee93' AND tenant_id = 'fe5d03cf-ac81-443d-9c9a-cf7455b8d9e9' AND deleted_at IS NULL) AND "users"."tenant_id" = 'fe5d03cf-ac81-443d-9c9a-cf7455b8d9e9' ORDER BY "users"."id" LIMIT 1
---- PASS: TestUpdateUserRoleForbidden_2375 (0.29s)
+2026/12/02 23:37:56 [32m/home/coder/tuneloop-wt/tuneloop/wt-2911/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[605.477ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 23:37:56 [UpdateUser] WARN: invisible staff user=42c6e151-1a2d-40d2-ac17-cd16e656e5e7 actor=1cc03d4f-e944-4801-b8f3-c924ddc86069 role=merchant_admin tid=36cc9dab-a675-4a4c-b3d7-d0ab4bceb005 oid=36cc9dab-a675-4a4c-b3d7-d0ab4bceb005 user_role=site_member user_tid=514853c0-486a-458d-b6b1-1f0f5548566b
+--- PASS: TestUpdateUserRoleForbidden_2375 (0.85s)
 PASS
-ok  	tuneloop-backend/handlers	1.248s
+ok  	tuneloop-backend/handlers	2.252s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796254676791 hold_ms=8884
+TESTS_EXECUTED=1
+# RESULT: PASS

@@ -1,21 +1,25 @@
-# build=1.0.f727fb516 commit=f727fb516b93f8e354dce25ae53249dca20d5c50 dirty=false
-[DEBUG] Loaded .env from: ../.env
-2026/11/19 00:43:06 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
-2026/11/19 00:43:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
-2026/11/19 00:43:07 [DB] Connected to database 'tuneloop_test_verify2375'
+# build=1.0.effcc7e2c # commit=effcc7e2cd3f4217822ff7b480149d95b16be4b2 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d at_ms=1796254655658 wait_ms=206
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d wait_ms=206
+[WARNING] No .env file found in common paths
+2026/12/02 23:37:45 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
+2026/12/02 23:37:46 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
+2026/12/02 23:37:46 [DB] Connected to database 'tuneloop_test_verify2375'
 === RUN   TestUpdateUserRole_2375
-2026/11/19 00:43:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
-2026/11/19 00:43:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
-2026/11/19 00:43:07 [DB] Connected to database 'tuneloop_test_verify2375'
-2026/11/19 00:43:08 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/11/19 00:43:08 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43457, clientID=test-ns, namespace=test-ns
-2026/11/19 00:43:08 [IAMClient] Updated user role with user token: user=7891763f-e778-4bfc-a5e3-6943d81a7a00 role=repair_technician org=455004ba-6b6c-4bbb-b96b-3c6c142e8e64
-2026/11/19 00:43:08 [IAMClient] Obtained client credentials token, expires in 7200s
-2026/11/19 00:43:08 [IAMClient] Assigned role template repair_technician to user 7891763f-e778-4bfc-a5e3-6943d81a7a00 (via user token)
+2026/12/02 23:37:46 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
+2026/12/02 23:37:46 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
+2026/12/02 23:37:46 [DB] Connected to database 'tuneloop_test_verify2375'
 
-2026/11/19 00:43:08 [31;1m/home/coder/tuneloop/backend/handlers/user_staff.go:924 [35;1mERROR: invalid input syntax for type json (SQLSTATE 22P02)
-[0m[33m[1.822ms] [34;1m[rows:0][0m UPDATE "site_members" SET "role"='repair_technician',"roles"=('repair_technician'),"updated_at"='2026-11-19 00:43:08.113' WHERE user_id = '945f7d4a-9789-44ce-bf58-072f01686e36' AND tenant_id = '455004ba-6b6c-4bbb-b96b-3c6c142e8e64'
-2026/11/19 00:43:08 [UpdateUser] site_members role sync failed user=945f7d4a-9789-44ce-bf58-072f01686e36: ERROR: invalid input syntax for type json (SQLSTATE 22P02)
---- PASS: TestUpdateUserRole_2375 (0.35s)
+2026/12/02 23:37:47 [32m/home/coder/tuneloop-wt/tuneloop/wt-2911/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[643.918ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 23:37:47 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:40775, clientID=test-ns, namespace=test-ns
+2026/12/02 23:37:47 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 23:37:47 [pendingActivationGuard] WARN pending check unavailable iam_sub=45926e00-f7dc-4d39-846e-37a4dcaac06a: IsUserPending: GetUser: user 45926e00-f7dc-4d39-846e-37a4dcaac06a not found in response
+2026/12/02 23:37:47 [IAMClient] Updated user role with user token: user=45926e00-f7dc-4d39-846e-37a4dcaac06a role=repair_technician org=90251849-3af1-44c3-a710-6e9dabce5cb3
+2026/12/02 23:37:47 [IAMClient] Assigned role template repair_technician to user 45926e00-f7dc-4d39-846e-37a4dcaac06a (via user token)
+--- PASS: TestUpdateUserRole_2375 (0.85s)
 PASS
-ok  	tuneloop-backend/handlers	1.350s
+ok  	tuneloop-backend/handlers	1.804s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796254667489 hold_ms=11831
+TESTS_EXECUTED=1
+# RESULT: PASS
