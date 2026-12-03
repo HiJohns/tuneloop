@@ -10,7 +10,6 @@ docs/spec/ui/ui.md
 docs/cases/lease.md
 scripts/verify-2980.sh
 docs/evidence/2980/plan.md
-docs/evidence/2980/claim-base.json
 docs/evidence/2980/evidence.json
 docs/evidence/2980/R1-predicates.txt
 docs/evidence/2980/R2-zero-assessment.txt

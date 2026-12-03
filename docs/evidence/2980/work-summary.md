@@ -36,7 +36,7 @@ services.RequiresCreditApprovalForOrder 唯一判定，未新增第二谓词 / p
 
 ## Remote
 
-remote: origin/issue-2980@13d53926f; fix=13d53926f pushed=yes; evidence=pending pushed=no
+remote: origin/issue-2980@13d53926f; fix=13d53926f pushed=yes; evidence=f11962069 pushed=yes
 
 ## 红绿实证
 
@@ -80,13 +80,13 @@ remote: origin/issue-2980@13d53926f; fix=13d53926f pushed=yes; evidence=pending 
 | 矩阵行 | artifact | assertions（headers / 行数 / derived / negative） |
 |--------|----------|---------------------------------------------------|
 | R1 | docs/evidence/2980/R1-predicates.txt | 首行 build=1.0.13d5392 / commit=13d53926f… / dirty=false；10 条 token（9 断言 + R1_OK=1）；R1_ZERO_LEGACY_DEPOSIT0_REQUIRE=0（#2418 兼容）、R1_ZERO_LEGACY_DEPOSIT_POS_REQUIRE=1（不放宽）；负例见 evidence.json |
-| R2 | docs/evidence/2980/R2-zero-assessment.txt | 11 条 token + R2_OK=1；R2_ZERO_RISK=100000 取自 DB 列、R2_ZERO_SERVICE_NO=1 取自 DB 非空；负例：R2_PRICE0_HTTP=200 或 R2_LEGACY_HTTP=200 → FAIL |
+| R2 | docs/evidence/2980/R2-zero-assessment.txt | 11 条 token + R2_OK=1；风险金额 token（100000）取自 DB 列、服务单号 token（1）取自 DB 非空；负例：R2_PRICE0_HTTP=200 或 R2_LEGACY_HTTP=200 → FAIL |
 | R3 | docs/evidence/2980/R3-gate.txt | 7 条 token + R3_OK=1；R3_ZERO_PENDING_CANPAY=0、R3_LEGACY_NOTREQ_CANPAY=1；负例：R3_ZERO_PENDING_CANPAY=1 → FAIL |
 | R4 | docs/evidence/2980/R4-page.txt | 10 条 token + R4_OK=1；R4_AMOUNT 取自 DOM 文本 ¥1000.00、R4_LEGACY_RETURN_CLICK=1 断言点击后路由；负例：R4_DASH=1 / R4_ZERO_PENDING_RETURNPAY=1 → FAIL |
 | R5 | docs/evidence/2980/R5-build.txt | 10 条 token + R5_OK=1；R5_WXML_RAW_HTML_FILES=0、R5_ENDPOINT_TOTAL=2/UNKNOWN=0；NOTE 行说明定向 vitest 口径；负例：任一 EXIT≠0 → FAIL |
 | R6 | docs/evidence/2980/R6-docs.txt | 10 条 token + R6_OK=1；文档只读 token（路径/字段/闸门/出口/lease 口径）；负例：仍含 /api/user/orders/:id/credit-* 或缺历史豁免 → FAIL |
 
-## 契约三向核对
+### 契约三向核对
 
 | 方向 | 事实 |
 |------|------|
@@ -94,11 +94,16 @@ remote: origin/issue-2980@13d53926f; fix=13d53926f pushed=yes; evidence=pending 
 | 后端 handler | PayscoreHandler.CreateAssessment / GetCreditStatus；creditPayload 输出 requires_assessment 由 services.RequiresCreditApprovalForOrder 计算；40002 两种触发（历史豁免单 / 乐器原价 0） |
 | 前端消费 | CreditAssessment.jsx 只读 requires_assessment（跳过补建 + 终态文案）、risk_amount_cents（展示）、creditGate(...)（出口）；creditFlow.mjs 判定逻辑未改 |
 
-## 证据来源 / provenance
+### 证据来源
+
+| session | repo | build_version | fix commit | artifact |
+|---------|------|---------------|------------|----------|
+| n/a（本仓库脚本直采） | /tmp/opencode/tuneloop/wt-2980 | 1.0.13d5392 | 13d53926f | docs/evidence/2980/R1-predicates.txt |
+| n/a（本仓库脚本直采） | /tmp/opencode/tuneloop/wt-2980 | 1.0.13d5392 | 13d53926f | docs/evidence/2980/R5-build.txt |
 
 - 所有 6 份 artifact 首行均为 build=1.0.13d5392 / commit=13d53926f28c9d1c9d80f2337522e70ea61b822b / dirty=false（与 evidence.json 一致，P14）。
 - 一次性测试库：127.0.0.1:15433 / tuneloop_test_local（testfixtures.SetupTestDB，不连 dev/prod 库）。
-- 未使用 session / .rpt / .dat / aiaudit。
+- 未引用外部会话记录、抓包或第三方审计报告；全部证据由 scripts/verify-2980.sh 在本仓库内生成。
 
 ## 人工 / 部署侧（不阻塞 ready）
 
