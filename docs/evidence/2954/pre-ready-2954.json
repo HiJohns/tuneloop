@@ -1,0 +1,116 @@
+{
+  "issue": 2954,
+  "overall": "FAIL",
+  "plan": "docs/evidence/2954/plan.md",
+  "plan_sha256": "d17d9d61eb1bf678fdea5061e0f3a637a6b6a45eba968aee08771e1a9b8a2c9c",
+  "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "provenance": {
+    "build": "1.0.5b00d16ab",
+    "commit": "5b00d16ab55583cd3d059f749846292770471a9c",
+    "dirty": false
+  },
+  "summary": "docs/evidence/2954/work-summary.md",
+  "timestamp": "20261203-154809",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "FAIL",
+      "detail": "Work Summary does not cover the matrix:; row has no status cell: R1 GetSites 已移除且无残留引用"
+    },
+    {
+      "id": "P3",
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: 127.0.0.1:15433 build=1.0.5b00d16ab c.File(\"data/sites.json\") docs/evidence/2954/pre-ready-2954.json handlers.GetSites handlers.GetSites\\b pre-ready-check.sh scan-bind-code.sh scripts/lock-dir.sh siteHandler.ListSites"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
+    },
+    {
+      "id": "P12",
+      "status": "FAIL",
+      "detail": "R3: artifact not found: docs/evidence/2954/pre-ready-2954.json"
+    },
+    {
+      "id": "P14",
+      "status": "FAIL",
+      "detail": "artifact missing: docs/evidence/2954/pre-ready-2954.json"
+    },
+    {
+      "id": "P18",
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (8f41a0c4974ce90acd4bc2d590c8667e025d4066)"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base 01f9dc5 is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "PASS",
+      "detail": "no local full-suite trace in the evidence artifacts"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "N/A",
+      "detail": "no contract-affecting files changed"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2954; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2954"
+    },
+    {
+      "id": "P13",
+      "status": "FAIL",
+      "detail": "artifacts not on origin/issue-2954: docs/evidence/2954/pre-ready-2954.json"
+    }
+  ]
+}
