@@ -303,6 +303,8 @@ steps:
 - 审批 = 邀请，**同一枚业务权限 `member:invite`**（商户管理员默认拥有，可授予商户直属 staff）
 - 邀请有效期 **3 天（72h）**；过期 → `expired`
 - 申请去重：同商户+网点+目标处于 `pending_approval/pending` 唯一
+- **网点管理员不得直接建号（#2934，O-06）**：网点管理员不能经 `/staff`「创建员工」、「批量导入」或「直发邀请」建立/邀请账户——这些端点（`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`）对其返回 `403/40301` + 固定文案「仅商户管理员可创建/邀请，请提交申请」，且在任何 IAM 建号之前拦截。网点管理员**唯一**可用路径 = 「申请加入」（`POST /api/sites/:id/members/apply` → `pending_approval`）→ 商户管理员审批发邀请。
+- **P1 保持**：`POST /api/sites/:id/members` 的 `user_ids`（已是本商户成员）对网点管理员**仍然允许**直接绑定；`new_users`（P3 建号）返回 `40311 + need_apply`（既有 #2114 口径不变）。
 
 ---
 
@@ -312,6 +314,10 @@ steps:
 - **直属成员管理**（人员管理子页）：
   - 商户：商户直属员工（`merchant_staff`，复用现有角色），可直接**邀请/创建**
   - 平台：平台员工（`system_admin`）
+- **商户管理员两个「直接创建」入口的语义区分（#2934 裁定）**：
+  - `/staff`「创建员工」= **商户直属员工**（`merchant_direct` → `merchant_members`，角色 `merchant_staff`），归属商户根组织；
+  - 网点页「添加成员」（`/organization/sites` → 成员，或 `/staff`「网点成员管理」）= **该网点成员**（`site_member` / `site_admin` → `site_members`），归属该网点组织。
+  - 两个入口都保留，不得合并：前者是商户直属雇员，后者是网点归属成员，`personnel_type` 与数据面（直属筛选/网点筛选）不同。
 - **PC 消息中心（#2114）**：顶栏铃铛 + 未读红点 + 消息列表；`invite_application` 通知可**按钮直达邀请管理**；复用既有 `notifications` 表与端点
 - **顾客不允许登录后台**：后台登录上下文不列「顾客」项（beaconiam#491 B5）
 

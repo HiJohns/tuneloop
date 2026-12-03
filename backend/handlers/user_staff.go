@@ -186,6 +186,13 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	ctx := c.Request.Context()
 	tenantID := middleware.GetTenantID(ctx)
 
+	// #2934：网点管理员不得直接建号（O-06「邀请一律由商户管理员发出」）。
+	// 必须在 ShouldBindJSON / 任何 IAM 调用之前拦截：越界请求不得在 IAM 留下账号。
+	if siteAdminDirectCreateDenied(ctx) {
+		respondSiteAdminDirectCreateDenied(c)
+		return
+	}
+
 	var req struct {
 		// #2366 D3：后台创建只有 username 必填；phone/email 可选。
 		Username            string    `json:"username" binding:"required"`

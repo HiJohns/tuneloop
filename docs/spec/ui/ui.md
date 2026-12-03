@@ -2686,17 +2686,19 @@ const handleSyncUsersFromIAM = async () => {
 
 **位置**: 人员管理页 →「创建用户」（原 Modal 内「搜索用户/创建用户」双 Tab 已移除——搜索 Tab 为死 Tab，state 从未写入）
 
-- **表单范围（#2390 起，#2766 修订）**：人员管理页的「创建员工」表单的**创建类型按 `business_role` 派生**（单一出口 `frontend-pc/src/utils/staffCreateMode.js::resolveStaffCreateMode`），表单首项**不再**是「用户类型」Radio：
+- **表单范围（#2390 起；#2766 修订；#2934 再裁定）**：人员管理页的「创建员工」入口与创建类型**按 `business_role` 派生**（创建类型出口 `frontend-pc/src/utils/staffCreateMode.js::resolveStaffCreateMode`，入口可见性出口 `frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries`），表单首项**不再**是「用户类型」Radio：
 
-| business_role | 创建类型 | 归属 | 条件字段 | 提交阻断 |
-|---------------|----------|------|----------|----------|
-| `merchant_admin` / `system_admin` | 商户直属员工（`merchant_direct`） | 商户根组织 | 职位 | — |
-| `site_admin` | 网点员工（`site_staff`） | **锁定为 `/users/me.site_id`**（网点下拉 disabled，无类型选择器） | 角色（管理员/成员） | `site_id` 为空 → `blockedReason=no-site` |
-| `site_member` | —（该角色无 `sys_perm bit17`，路由不可达） | — | — | `blockedReason=role`（fail-closed） |
+| business_role | 创建员工入口 | 创建类型 | 归属 | 条件字段 | 提交阻断 |
+|---------------|:---:|------|------|----------|----------|
+| `merchant_admin` / `system_admin` / `platform_staff` | ✅ | 商户直属员工（`merchant_direct`） | 商户根组织 | 职位 | — |
+| `site_admin` | ❌（**不提供创建入口**） | — | — | — | `blockedReason=role`；改为「网点成员管理」+「申请加入」（见 §3.30） |
+| `site_member` | ❌ | — | — | — | `blockedReason=role`（fail-closed） |
+| 未知 / 空 `business_role` | ✅ | 商户直属员工（`merchant_direct`） | 商户根组织 | 职位 | —（后端角色守卫为权威，前端不劣化既有可用性） |
 
-  - `site_admin` 正常态页首提示：「您正在为「{siteName}」创建网点员工（归属网点已锁定）；商户直属员工请由商户管理员创建。」
-  - `site_admin` 无归属网点：页首 `warning` 提示「未找到您的归属网点，无法创建员工。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。」，**提交按钮禁用**；不得回退为商户直属员工（#2766 D5，会重新触发 IAM 404 → 500 + 孤儿）
-  - `site_admin` 不再渲染「前往网点管理」提示与死链（无 `sys_perm bit10`，#2447）；该提示与跳转仅对 `merchant_direct` 路径且持有网点管理权限的角色显示
+  - **#2934（Owner 裁定，取代 #2766 的局部放宽）**：网点管理员**不得直接创建员工/账户**，只能「申请加入」→ 商户管理员审批并发邀请 → 用户接受 → 后台完成「绑定网点 + 分配角色」（`docs/cases/organization.md` O-06）。因此 `/staff` 对其**隐藏**「创建员工」「批量导入」，并**新增**「网点成员管理」「申请加入」两个入口（入口位置与弹窗字段见 §3.30）。
+  - `site_admin` 无归属网点（`/users/me.site_id` 为空）：两个入口 `disabled`，页首 `warning` 提示「未找到您的归属网点，「网点成员管理」「申请加入」暂不可用。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。」
+  - 创建视图残留（直链/截图还原的 `viewMode='create'`）：无创建权限的角色进入即回落到列表，不留「能填但必被 403」的死表单；即使被强制打开，页首也提示 403 文案「仅商户管理员可创建/邀请，请提交申请」且提交禁用。
+  - `site_admin` 不渲染「前往网点管理」提示与死链（无 `sys_perm bit10`，#2447）；该提示与跳转仅对 `merchant_direct` 路径且持有网点管理权限的角色显示
   - 维修师改由独立的「创建维修师」入口创建（见下）
 - **唯一性冲突**：提交前 `GET /users/check`；命中既有账户 → **自动发送「加入邀请通知」（#2052）**并由被邀请人自助接受/拒绝（不硬报冲突、不代挂）
 - **用户名语义（#2290）**：用户名 = 登录账号（可选，平台内唯一；留空自动使用邮箱）。姓名可重名，不参与唯一性；表单「用户名」不得用于填姓名
@@ -4016,7 +4018,7 @@ components/
 - H5：`jweixin` + 微信 JSAPI 的支付分拉起**待 v2（D6）**，当前 H5 不展示支付分入口；微信外浏览器不支持时降级为普通支付并提示。
 - 两端差异登记见 `docs/cases/h5-weapp-differences.md`。
 
-### 3.30 人员创建/邀请与重置入口（#2448）
+### 3.30 人员创建/邀请与重置入口（#2448，#2934 落地）
 
 | 角色 | `/staff` 可见入口 |
 |---|---|
@@ -4024,7 +4026,13 @@ components/
 | 网点管理员 | **仅**「网点成员管理」「申请加入」；不显示创建/批量导入/邀请/直属 |
 | 网点成员 | 无管理入口 |
 
-- 网点管理员提交申请弹窗：姓名/手机号或邮箱/角色/网点/备注 → `pending_approval`；提示「已提交申请，等待商户管理员审批」。
+**入口落地（#2934，唯一实现）**
+
+- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
+- 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
+- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1），未注册/非本商户成员返回 `40311` 并引导提交申请。
+- 「申请加入」= `components/SiteMemberApplyModal.jsx`，字段 **手机号或邮箱（必填）/ 角色（默认网点员工，可选网点管理员）/ 备注（选填）**——**无姓名、无网点字段**（后端 `POST /api/sites/:id/members/apply` 的契约只有 `{identifier, role, note}`，网点取自路径参数，申请人 = 当前登录的网点管理员）。提交成功提示「已提交申请，等待商户管理员审批」；`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」（不用 3 秒 toast）；其它失败原样透出后端中文 `message`。
+- 网点管理员提交申请后状态为 `pending_approval`，由商户管理员在「邀请管理」审批（同意 → 发邀请 → 被邀请人接受 → 自动绑定网点 + 分配角色）。
 - 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
 - 无邮箱重置：行内与批量使用同一弹窗——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；不得出现「去补充邮箱」或假成功。
-- 403 文案：「仅商户管理员可创建/邀请，请提交申请」。
+- 403 文案（固定，逐字）：「仅商户管理员可创建/邀请，请提交申请」。触发面：`site_admin` 调 `POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`（见 `docs/spec/api/api.md` §10.18.1「业务角色门控」）。

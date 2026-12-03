@@ -439,6 +439,14 @@ func loadInvitationForUser(db *gorm.DB, id, localUserID string, c *gin.Context) 
 func SendStaffInvite(c *gin.Context) {
 	siteID := c.Param("id")
 	ctx := c.Request.Context()
+
+	// #2934：网点管理员不得直发邀请（O-06「邀请一律由商户管理员发出」）。
+	// 放在 hasSiteAccess / 任何 IAM、DB 写入之前。
+	if siteAdminDirectCreateDenied(ctx) {
+		respondSiteAdminDirectCreateDenied(c)
+		return
+	}
+
 	db := database.GetDB().WithContext(ctx)
 	tenantID := middleware.GetTenantID(ctx)
 

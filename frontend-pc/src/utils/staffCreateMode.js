@@ -5,14 +5,19 @@
 // 走这条路没问题；但网点管理员（oid = 网点组织）绑定商户根组织会被 IAM 的可见
 // 范围过滤以 404 拒绝（父组织不在 `oid + 子孙` 内）→ 500 + 孤儿账号。
 //
-// 因此创建类型必须按后端权威的 `business_role` 派生，而不是写死：
-//   - site_admin  → 本网点员工（`site_staff`），归属网点锁定为 `/users/me.site_id`
-//   - site_member → 同上，但该角色没有创建权限，前端直接阻断（fail-closed）
+// 因此创建类型必须按后端权威的 `business_role` 派生（#2934 起）：
+//   - site_admin  → **不提供创建入口**（`blockedReason=role`）：网点管理员不得直接建号，
+//                   只能「申请加入」由商户管理员审批后发邀请（O-06）。#2766 的
+//                   「site_admin → site_staff 本网点员工」已被 #2934（Owner 裁定）取代。
+//   - site_member → 同上，该角色没有创建权限，前端直接阻断（fail-closed）
 //   - 其余/未知   → 商户直属员工（`merchant_direct`），保持 #2390 既有口径
 //
 // 本模块只做纯计算：不发请求、不读 localStorage（角色由调用方传入）。
 
-/** 无归属网点：`site_admin` 的 `site_id` 为空时阻断提交（Decision Lock D5）。 */
+/**
+ * 无归属网点：**#2934 起不再用于任何角色**（`site_admin` 已改为 `blockedReason=role`）。
+ * 常量保留供历史引用与 #2766 证据对照，新代码不得再产出该值。
+ */
 export const STAFF_CREATE_BLOCKED_NO_SITE = 'no-site'
 
 /** 角色无创建权限：`site_member` 不得创建员工（与后端 sys_perm bit17 门控对齐）。 */
@@ -38,28 +43,25 @@ function normalizedRole(raw) {
 /**
  * 派生当前操作者的「创建员工」模式。
  *
+ * `siteId` 自 #2934 起不再参与派生（网点管理员已无创建入口，不需要锁定归属网点）；
+ * 调用方仍可传入，本函数忽略。
+ *
  * @param {{ businessRole?: unknown, siteId?: unknown }} [input]
  * @returns {{ userType: 'site_staff'|'merchant_direct', requiresSite: boolean, siteId: string, blockedReason: ''|'no-site'|'role' }}
  */
-export function resolveStaffCreateMode({ businessRole, siteId } = {}) {
+export function resolveStaffCreateMode({ businessRole } = {}) {
   const role = normalizedRole(businessRole)
-  const normalizedSiteId = trimmedString(siteId)
 
-  if (role === 'site_member') {
+  // #2934：网点管理员不得直接创建员工（后端 POST /users 返回 403/40301）。
+  // 与 site_member 同口径 fail-closed，但仍保留 merchant_direct 类型以免下游
+  // 读取 userType 的分支出现空值（提交被 blockedReason 阻断，走不出去）。
+  // 取代 #2766 D5 的「site_admin → site_staff + no-site 阻断」。
+  if (role === 'site_member' || role === 'site_admin') {
     return {
-      userType: SITE_STAFF,
-      requiresSite: true,
-      siteId: normalizedSiteId,
+      userType: MERCHANT_DIRECT,
+      requiresSite: false,
+      siteId: '',
       blockedReason: STAFF_CREATE_BLOCKED_ROLE,
-    }
-  }
-
-  if (role === 'site_admin') {
-    return {
-      userType: SITE_STAFF,
-      requiresSite: true,
-      siteId: normalizedSiteId,
-      blockedReason: normalizedSiteId ? '' : STAFF_CREATE_BLOCKED_NO_SITE,
     }
   }
 
