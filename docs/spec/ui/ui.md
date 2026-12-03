@@ -4030,7 +4030,7 @@ components/
 
 - 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
 - 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
-- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1），未注册/非本商户成员返回 `40311` 并引导提交申请。
+- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）——当前实现下该分支表现为通用失败提示，**申请引导（`promptApply`）尚未接线**（接线缺陷由 #2939 跟踪，本规格不承诺引导已生效）。
 - 「申请加入」= `components/SiteMemberApplyModal.jsx`，字段 **手机号或邮箱（必填）/ 角色（默认网点员工，可选网点管理员）/ 备注（选填）**——**无姓名、无网点字段**（后端 `POST /api/sites/:id/members/apply` 的契约只有 `{identifier, role, note}`，网点取自路径参数，申请人 = 当前登录的网点管理员）。提交成功提示「已提交申请，等待商户管理员审批」；`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」（不用 3 秒 toast）；其它失败原样透出后端中文 `message`。
 - 网点管理员提交申请后状态为 `pending_approval`，由商户管理员在「邀请管理」审批（同意 → 发邀请 → 被邀请人接受 → 自动绑定网点 + 分配角色）。
 - 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。

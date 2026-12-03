@@ -53,8 +53,8 @@ export default function StaffManagement() {
   const [initialPasswords, setInitialPasswords] = useState([])
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const [lockedSiteId, setLockedSiteId] = useState(null)
-  // #2766 D4/D5：创建模式由业务角色派生（site_admin → 本网点员工，归属网点锁定
-  // `/users/me.site_id`；其余 → 商户直属员工）。类型/归属无第二来源。
+  // #2934：创建模式由业务角色派生——site_admin / site_member → blockedReason=role
+  // （不提供创建入口，只能走「申请加入」）；其余/未知 → 商户直属员工。类型无第二来源。
   const createMode = resolveStaffCreateMode({
     businessRole: meContext.businessRole || readCachedBusinessRole(),
     siteId: meContext.siteId || lockedSiteId || '',
@@ -215,9 +215,6 @@ export default function StaffManagement() {
   // #2400 D1：本函数**不触碰**一次性密码弹窗状态——成功分支先开后关会把弹窗立即关掉。
   const resetCreateForm = () => {
     createUserForm.resetFields()
-    // #2766：网点管理员/成员的归属网点是锁定值，resetFields 会把它清空——
-    // 不重新回填会让「禁用 + 空值」的网点下拉永远无法通过必填校验。
-    if (lockedSiteId) createUserForm.setFieldsValue({ site_id: lockedSiteId })
     setCreateAutoGenerate(true)
     setCreateForcePasswordChange(true)
     setCreatePhotoFile(null)
@@ -251,13 +248,9 @@ export default function StaffManagement() {
         message.error('请填写登录名')
         return
       }
-      // #2766 D5：无归属网点 / 无创建权限时不提交（按钮已禁用，此处兜底防直调）。
+      // #2934：无创建权限时不提交（按钮已禁用，此处兜底防直调）。
       if (createMode.blockedReason) {
-        message.error(
-          createMode.blockedReason === 'no-site'
-            ? '缺少归属网点，无法创建员工'
-            : '当前账号无权创建员工',
-        )
+        message.error('当前账号无权创建员工')
         return
       }
       // #2766 D4：user_type / site_id 只由 createMode 决定（创建类型不再有第二来源）。
@@ -899,32 +892,14 @@ export default function StaffManagement() {
         className="mb-4" 
         size="small"
       >
-        {/* #2766：创建类型按角色派生——网点管理员建「本网点员工」（归属网点锁定），
-            其余角色保持 #2390 的「商户直属员工」口径。 */}
-        {createMode.requiresSite && !createMode.blockedReason && (
-          <Alert
-            type="info"
-            showIcon
-            className="mb-3"
-            message={`您正在为「${meContext.siteName || '您的网点'}」创建网点员工（归属网点已锁定）；商户直属员工请由商户管理员创建。`}
-          />
-        )}
-        {/* #2934：网点管理员/网点成员没有创建权限——表单即便被强制打开也不得提交。 */}
+        {/* #2934：网点管理员/网点成员没有创建权限——表单即便被强制打开也不得提交。
+            创建类型只有 merchant_direct 一种口径（site_staff 路径已随 #2934 下线）。 */}
         {createMode.blockedReason === 'role' && (
           <Alert
             type="warning"
             showIcon
             className="mb-3"
             message="仅商户管理员可创建/邀请，请提交申请"
-          />
-        )}
-        {/* #2766 D5（历史分支，保留防御）：无归属网点时不得回退到商户直属员工 */}
-        {createMode.blockedReason === 'no-site' && (
-          <Alert
-            type="warning"
-            showIcon
-            className="mb-3"
-            message="未找到您的归属网点，无法创建员工。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。"
           />
         )}
         {/* #2390/#2447：网点员工创建统一走「网点管理 → 成员」；该提示与死链仅对有网点管理
@@ -985,25 +960,8 @@ export default function StaffManagement() {
             onForcePasswordChangeChange={setCreateForcePasswordChange}
           />
 
-          {/* #2766：网点员工路径（site_admin 派生）——归属网点锁定 `/users/me.site_id` */}
-          {createMode.requiresSite && (
-            <>
-              <Form.Item name="site_id" label="归属网点" rules={[{ required: true }]}>
-                <Select placeholder="选择网点" disabled={!!lockedSiteId}>
-                  {siteOptions.map(o => (
-                    <Option key={o.key} value={o.value}>{o.label}</Option>
-                  ))}
-                </Select>
-              </Form.Item>
-              <Form.Item name="role" label="角色" initialValue="site_member">
-                <Select>
-                  <Option value="site_admin">管理员</Option>
-                  <Option value="site_member">成员</Option>
-                </Select>
-              </Form.Item>
-            </>
-          )}
-
+          {/* #2934：创建类型只有「商户直属员工」一种（site_staff 路径已下线），
+              归属网点由后端按 merchant_direct 处理，页面不再提供网点选择。 */}
           {/* 商户直属员工：职位 */}
           {createMode.userType === 'merchant_direct' && (
             <Form.Item name="position" label="职位">
@@ -1027,7 +985,7 @@ export default function StaffManagement() {
 
           {/* #2372：密码模式默认自动生成；「有邮箱且未设密码」时后端保留邀请（邮件）语义 */}
           <Space>
-            {/* #2766 D5：无归属网点/无创建权限时禁用提交（提示见上方 Alert） */}
+            {/* #2934：无创建权限时禁用提交（提示见上方 Alert） */}
             <Button type="primary" htmlType="submit" disabled={!!createMode.blockedReason}>创建员工</Button>
             <Button onClick={() => { resetCreateState(); setViewMode('list') }}>取消</Button>
           </Space>

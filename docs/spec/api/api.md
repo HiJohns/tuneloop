@@ -7049,6 +7049,12 @@ GET /api/admin/dashboard/near-transfers
 | username | string | 是 | 登录用户名（IAM namespace 内唯一）；**后台创建必填**（#2366 D3），不再回退 email 作为登录名 |
 | **user_type** | string | 否 | **#2068**：`site_staff`(缺省) \| `repair_technician` \| `merchant_direct`；决定归属与是否一并建档案/关系 |
 | **bio** | string | 否 | **#2068/#2073**：简介（富文本 HTML）——**全类型**落 `users.bio`；`repair_technician` 另**双写** `technician_profiles.bio` |
+| position | string | 否 | 职位 |
+| site_id | string | 否 | 归属网点 ID |
+| role | string | 否 | 角色：site_member / site_admin / repair_technician |
+| password | string | 否 | 管理员设置的初始密码（8位+大写+小写+数字） |
+| auto_generate | bool | 否 | 自动生成密码（true时忽略 password 字段） |
+| force_password_change | bool | 否 | 首次登录强制修改密码 |
 
 **#2068 用户类型与合并创建（单事务）**：
 
@@ -7087,12 +7093,6 @@ GET /api/admin/dashboard/near-transfers
 - `merchant_admin` / `system_admin` / `platform_staff` / 未知角色不受本门控影响（既有 #2766 可见组织守卫继续作为纵深防御）。
 
 **网点管理员唯一的成员入口**：`POST /api/sites/:id/members/apply`（`{identifier, role, note}` → `20100`，`status=pending_approval`），由商户管理员经 `POST /api/admin/invites/:id/approve` 审批后发邀请。
-| position | string | 否 | 职位 |
-| site_id | string | 否 | 归属网点 ID |
-| role | string | 否 | 角色：site_member / site_admin / repair_technician |
-| password | string | 否 | 管理员设置的初始密码（8位+大写+小写+数字） |
-| auto_generate | bool | 否 | 自动生成密码（true时忽略 password 字段） |
-| force_password_change | bool | 否 | 首次登录强制修改密码 |
 
 **密码设置场景**:
 

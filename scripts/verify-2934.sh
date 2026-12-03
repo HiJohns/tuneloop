@@ -29,10 +29,11 @@ HEAVY="$HOME/.config/opencode/scripts/heavy-run.sh"
 FIX_SHA="$(git rev-parse HEAD)"
 FIX_SHORT="$(git rev-parse --short=10 HEAD)"
 BUILD_TAG="1.0.${FIX_SHORT}"
-# dirty = tracked modifications only (the evidence artifacts themselves are new
-# untracked files at generation time; they must not mark the build dirty).
+# dirty = tracked modifications only, excluding this script's own outputs:
+# docs/evidence/** are generated artifacts (they are tracked once committed, so
+# counting them would make every re-generation look dirty) and tmp is scratch.
 DIRTY="false"
-if [ -n "$(git status --porcelain --untracked-files=no -- backend frontend-pc scripts docs 2>/dev/null)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=no -- backend frontend-pc scripts docs ':(exclude)docs/evidence' 2>/dev/null)" ]; then
   DIRTY="true"
 fi
 
@@ -50,6 +51,11 @@ mkdir -p "$GOCACHE" "$GOTMPDIR" "$TMPDIR"
 for node_bin in "$HOME/.nvm/versions/node/v22.23.5/bin" "$HOME/.nvm/versions/node/v22.22.3/bin"; do
   [ -d "$node_bin" ] && export PATH="$node_bin:$PATH" && break
 done
+# Go toolchain：非登录 shell 的 PATH 里常常没有 `go`（heavy-run/heavy-lock 的子进程直接用 `go`），
+# 缺它会把 R1/R2/R6 变成 rc=127 而不是真正的断言失败。
+if ! command -v go >/dev/null 2>&1 && [ -x /usr/local/go/bin/go ]; then
+  export PATH="/usr/local/go/bin:$PATH"
+fi
 
 WORK="$(mktemp -d "$TMPDIR/verify-2934-XXXXXX")"
 cleanup() { rm -rf "$WORK"; }
@@ -151,10 +157,19 @@ r1() {
   local red_log="$WORK/r1-red.log"
   local green_log="$WORK/green.log"
 
+  # 红树 = **首个** fix(issue-2934) 提交的父提交（= claim base）。
+  # fixreview 在同一分支追加 fix commit 后，`<最新 fix>^` 已是「含守卫」的树，
+  # 再用它当红树就复现不出修前状态；与 #2827 同口径固定到首个 fix commit 的父提交。
+  local first_fix
+  first_fix="$(git log --format=%H --reverse --grep='^fix(issue-2934)' | head -1)"
+  [ -n "$first_fix" ] || first_fix="$FIX_SHA"
+  local red_base
+  red_base="$(git rev-parse "${first_fix}^")"
+
   git worktree remove --force "$red_tree" >/dev/null 2>&1 || true
   rm -rf "$red_tree"
   mkdir -p "$ROOT/tmp"
-  git worktree add --detach "$red_tree" "${FIX_SHA}^" >/dev/null 2>&1 || {
+  git worktree add --detach "$red_tree" "$red_base" >/dev/null 2>&1 || {
     echo "INFRA:RED_WORKTREE_FAILED"
     return 2
   }
@@ -177,7 +192,7 @@ r1() {
   token_from RED_IAM_CREATE_CALLS 1 "$red_log"
   token_from RED_ROLE_GUARD 0 "$red_log"
   token_from RED_FAIL 1 "$red_log"
-  token_want RED_TREE_IS_FIX_PARENT "$([ "$RED_TREE_SHA" = "$(git rev-parse "${FIX_SHA}^")" ] && echo 1 || echo 0)" 1
+  token_want RED_TREE_IS_FIX_PARENT "$([ "$RED_TREE_SHA" = "$(git rev-parse "${first_fix}^")" ] && echo 1 || echo 0)" 1
   token_want RED_TEST_EXIT_NONZERO "$([ "$RED_EXIT" != "0" ] && echo 1 || echo 0)" 1
   token_from GREEN_FORBID_HTTP 403 "$green_log"
   token_from GREEN_FORBID_CODE 40301 "$green_log"
@@ -298,19 +313,47 @@ r5() {
   local api="$ROOT/docs/spec/api/api.md"
   local ui="$ROOT/docs/spec/ui/ui.md"
   local cases="$ROOT/docs/cases/organization.md"
+  local prefix_api="$WORK/r5-api-prefix.md"
 
-  python3 - "$api" "$ui" "$cases" >"$WORK/r5.out" <<'PY'
+  # Round-1 audit Bug 1 的红树：修前（HEAD 的父提交）api.md 里参数表被章节标题截断。
+  git show "$(git rev-parse HEAD^):docs/spec/api/api.md" >"$prefix_api" 2>/dev/null || : >"$prefix_api"
+
+  python3 - "$api" "$ui" "$cases" "$prefix_api" >"$WORK/r5.out" <<'PY'
 import sys
 
 api = open(sys.argv[1], encoding='utf-8').read()
 ui = open(sys.argv[2], encoding='utf-8').read()
 cases = open(sys.argv[3], encoding='utf-8').read()
+prefix_api = open(sys.argv[4], encoding='utf-8').read() if len(sys.argv) > 4 else ''
 
 MSG = '仅商户管理员可创建/邀请，请提交申请'
 
 
 def emit(name, ok):
     print(f"{name}={1 if ok else 0}")
+
+
+def param_table(src):
+    """§10.18.1「参数说明」后的第一张表：连续 | 行数 + 块内是否混入 ** 章节标题。"""
+    anchor = src.find('**参数说明**:')
+    if anchor < 0:
+        return None
+    lines = src[anchor:].split('\n')
+    start = None
+    for i, line in enumerate(lines[1:], 1):
+        if line.startswith('|'):
+            start = i
+            break
+    if start is None:
+        return None
+    rows = []
+    for line in lines[start:]:
+        if not line.startswith('|'):
+            break
+        rows.append(line)
+    data = rows[2:] if len(rows) >= 2 else []
+    heading_in_block = any(r.lstrip().startswith('**') for r in rows)
+    return {'rows': len(data), 'heading': heading_in_block}
 
 
 gate = api.split('**业务角色门控（#2934', 1)
@@ -322,6 +365,13 @@ emit('API_THREE_ENDPOINTS',
                                        'POST /api/sites/:id/invites/send')))
 emit('API_SITE_MEMBERS_P1P3', '40311' in gate_section and 'new_users' in gate_section
      and 'user_ids' in gate_section)
+
+# Round-1 audit Bug 1：参数表必须完整（12 行数据 + 表块内无 ** 章节标题）。
+param = param_table(api) or {'rows': 0, 'heading': True}
+emit('API_PARAM_TABLE_STRUCT', param['rows'] == 12 and not param['heading'])
+# 同一断言跑在修前 api.md 上必须判红（结构性负例），否则该 token 无鉴别力。
+pparam = param_table(prefix_api) or {'rows': 0, 'heading': True}
+emit('API_PARAM_TABLE_PREFIX_STRUCT', pparam['rows'] == 12 and not pparam['heading'])
 
 # §3.10：site_admin 不得再派生 site_staff（旧行已删除），改为「不提供创建入口」。
 emit('UI_SITE_ADMIN_NO_CREATE',
@@ -335,6 +385,11 @@ verification = '手机号或邮箱（必填）' in sec and '备注（选填）' 
 verification = verification and '姓名/手机号或邮箱' not in ui and '无姓名' in sec
 emit('UI_APPLY_MODAL_FIELDS', verification)
 
+# Round-1 audit Bug 2：40311 的「引导提交申请」在运行时不可达（apiError 对 403 抛错），
+# 文档不得再承诺引导生效，并须回链跟踪单 #2939。
+emit('UI_40311_GUIDANCE_HONEST',
+     '成员直加遵循 #2114' in sec and '并引导提交申请' not in sec and '#2939' in sec)
+
 emit('CASES_O06_APPLY_ONLY',
      '网点管理员不得直接建号（#2934' in cases and MSG in cases
      and 'user_ids' in cases and '40311' in cases)
@@ -343,8 +398,11 @@ PY
   token_from API_ROLE_GATE 1 "$WORK/r5.out"
   token_from API_THREE_ENDPOINTS 1 "$WORK/r5.out"
   token_from API_SITE_MEMBERS_P1P3 1 "$WORK/r5.out"
+  token_from API_PARAM_TABLE_STRUCT 1 "$WORK/r5.out"
+  token_from API_PARAM_TABLE_PREFIX_STRUCT 0 "$WORK/r5.out"
   token_from UI_SITE_ADMIN_NO_CREATE 1 "$WORK/r5.out"
   token_from UI_APPLY_MODAL_FIELDS 1 "$WORK/r5.out"
+  token_from UI_40311_GUIDANCE_HONEST 1 "$WORK/r5.out"
   token_from CASES_O06_APPLY_ONLY 1 "$WORK/r5.out"
   token_want DOCS_EXIT "$([ "$FAILS" = "0" ] && echo 0 || echo 1)" 0
   token_want R5_OK "$([ "$FAILS" = "0" ] && echo 1 || echo 0)" 1
