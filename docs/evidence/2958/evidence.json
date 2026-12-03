@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2958,
+  "build": "1.0.3e5c22a94",
+  "commit": "3e5c22a943b15faa5ac8998140084d8309e24e52",
+  "dirty": false,
+  "plan_sha256": "475345c1629b2f1874965fab58b96b273672238b70005e5cdbc1b4ff2af84eab",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2958 (branch issue-2958, base origin/develop aa436f2c5); go1.25.0 (/usr/local/go/bin); one-shot PG 127.0.0.1:15433 db=tuneloop_test_2958 (POSTGRES_USER=tuneloop_user, IAM_SECRET=test-secret-2958, IAM_NAMESPACE=test-ns); fake IAM via backend/handlers iamFake2766 (httptest); go build/test 经 scripts/heavy-run.sh (host heavy-lock); HEAD=3e5c22a943b15faa5ac8998140084d8309e24e52",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2958.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2958/R1-redgreen.txt"
+      ],
+      "assert": "exit 0 且含 GREEN_TEST_EXIT=0、CASE_SA_HTTP=403、CASE_SA_CODE=40301、CASE_SA_CREATES=0、CASE_SA_NEED_APPLY=1、RED_TEST_EXIT=1、GATE_RESTORED=1、R1_OK=1",
+      "actual": "PASS：生产 site_admin 形态（tid=商户 org、oid=网点 org、IAM role=ADMIN、sys_perm=bit15-17，GetBusinessRole 显式断言为 site_admin）调用 `POST /api/iam/users` 得 HTTP 403 / code 40301 / 固定中文「仅商户管理员可创建/邀请，请提交申请」/ data.need_apply=true，fake IAM 的建号计数为 0（拒绝早于任何 IAM 调用）。红样：在工作树内临时删除 handler 内的 `if iamCreateUserDenied(ctx) { … }` 后重跑同一用例 → `--- FAIL: TestIAMCreateUser2958_SiteAdminDenied`（RED_TEST_EXIT=1，RED_SAMPLE_STILL_GREEN=0）；随后 `git checkout` 还原并断言 `git diff --quiet -- backend/handlers/iam_proxy.go`（GATE_RESTORED=1）。",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "红样仍绿（RED_TEST_EXIT=0）、源码未还原（GATE_RESTORED 非 1）、仍先建 IAM 账号（CASE_SA_CREATES 非 0）→ FAIL",
+      "negative_result": "已实测：删除门控后 site_admin 得 200 + creates=1 → 用例断言失败（RED_TEST_EXIT=1）。若门控放在 IAM 调用之后，CASE_SA_HTTP=403 但 CASE_SA_CREATES=1 → FAIL。若错误码写成 40303 或文案非逐字固定 → R1 的 CODE/MESSAGE 断言失败。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2958.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2958/R2-role-matrix.txt"
+      ],
+      "assert": "exit 0 且含 MATRIX_CASES=6、MATRIX_FAIL=0、CASE_SA_BIT17_HTTP=403、CASE_SM_LEGACY_HTTP=403、CASE_SM_LEGACY_CREATES=0、CASE_SM_OTHERBIT_HTTP=403、CASE_MA_HTTP=200、CASE_MA_CREATES=1、CASE_NSA_HTTP=200、CASE_NOTENANT_HTTP=401、R2_OK=1",
+      "actual": "PASS：6 组 actor × 位图矩阵全部符合期望——site_admin(bit17) → 403/CREATES=0（持位不等于可用）；site_member(`SysPerm:0`，legacy 直通面) → 403/CREATES=0（本单核心漏口闭合）；site_member(bit16) → 403；merchant_admin(tid==oid+ADMIN+bit17) → 200/CREATES=1（不误伤）；namespace_admin(NAMESPACE_ADMIN+bit17) → 200/CREATES=1（不误伤）；namespace_admin + 空 tenant → 401（认证层语义先于角色判定）。MATRIX_CASES=6、MATRIX_FAIL=0。",
+      "expected": "PASS（11 项 token 全为期望值）",
+      "negative": "site_member（SysPerm:0）仍 200、merchant_admin 或 namespace_admin 被误拒、空 tenant 变 403 → FAIL",
+      "negative_result": "负例方向：只用业务角色谓词 → site_member 直通 → CASE_SM_LEGACY_HTTP=200 = FAIL；只挂路由层 RequireSysPerm → site_admin 放行 → CASE_SA_BIT17_HTTP=200 = FAIL；门控提前到 tenant 守卫之前 → CASE_NOTENANT_HTTP=403 = FAIL；把 merchant_admin 一并拒绝 → CASE_MA_HTTP=403 = FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2958.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2958/R3-docs.txt"
+      ],
+      "assert": "exit 0 且含 DOC_API_PERM_LINE=1、DOC_API_GATE_ROW=1、DOC_PERM_EXCEPTION=1、DOCS_EXIT=0、R3_OK=1",
+      "actual": "PASS：api.md §2.6.2 含「user:create / 严格 / 40301」（DOC_API_PERM_LINE=1）；api.md §10.18.1 门控表含 `POST /api/iam/users` 行与固定中文（DOC_API_GATE_ROW=1）；permissions.md §4.3 含该端点 + 严格判定 + 「全局中间件语义不变」例外登记（DOC_PERM_EXCEPTION=1）。",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "§2.6.2 缺权限行、§10.18.1 缺该端点行、§4.3 缺例外登记 → FAIL",
+      "negative_result": "负例方向：不改文档（沿用修前文本）→ DOC_API_PERM_LINE=0 / DOC_API_GATE_ROW=0 / DOC_PERM_EXCEPTION=0；只在 §4.3 写「直通不变」而无例外 → DOC_PERM_EXCEPTION=0（与实现冲突可被捕获）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2958.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2958/R4-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、GOFMT_DIFF=0、ENDPOINT_OK=1、ENDPOINT_UNKNOWN=0、ENDPOINT_TOTAL=1、R4_OK=1",
+      "actual": "PASS：`go build ./...` exit 0（BUILD_EXIT=0）；`go test ./handlers -run '^$' -count=1` 编译冒烟 exit 0（COMPILE_SMOKE_EXIT=0）；`gofmt -l` 两个改动 Go 文件无差异（GOFMT_DIFF=0）；端点注册核对 `POST /api/iam/users` → `OK=1 UNKNOWN=0 TOTAL=1`，ENDPOINT_OK=1。全量 `go test ./...` 不在本单行级执行（Gate Scope local / 看板 #2450）。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "编译失败、gofmt 差异、端点 registry 缺该路径或门禁空转 → FAIL",
+      "negative_result": "负例方向：门控函数引用未定义符号 → BUILD_EXIT≠0；漏 import `context` → 编译失败；格式未整理 → GOFMT_DIFF>0；清单写成不存在的路径（如 `POST /iam/users` 缺 /api 前缀）→ ENDPOINT_UNKNOWN>0 / BAD_PREFIX；清单留空 → `WARN:NO_ENDPOINTS_FOUND` exit 1 → ENDPOINT_OK=0。",
+      "pass": true
+    }
+  ]
+}
