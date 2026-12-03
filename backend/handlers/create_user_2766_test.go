@@ -16,6 +16,9 @@ package handlers
 //   R1: RED_GUARD_HTTP=500 RED_IAM_CREATE_CALLS=1 RED_ORPHAN_FLAG=1 RED_FAIL=1
 //       GREEN_GUARD_HTTP=403 GREEN_IAM_CREATE_CALLS=0 GREEN_ORPHAN_FLAG=0 GREEN_FAIL=0
 //   R2: MATRIX_CASES=6 MATRIX_FAIL=0 + 每个 CASE_* token
+//
+// #2934（Owner 裁定）取代 CASE 3 的「网点管理员建本网点员工 = 200」语义：网点管理员
+// 不得直接创建员工，只能提交申请（O-06）。CASE 3 现断言 403 + 40301 + 0 create。
 
 import (
 	"encoding/json"
@@ -360,6 +363,7 @@ func TestCreateUser2766_ScopeMatrix(t *testing.T) {
 	}
 
 	// CASE 1：site_admin × merchant_direct → 403，不创建 IAM 账号。
+	// #2934：结果口径不变，拦截点已前移到业务角色守卫（createUserScopeViolation 保留为纵深防御）。
 	cases++
 	fx.iam.configure(fx.merchantOrg, http.StatusNotFound, http.StatusForbidden)
 	code, resp := doCreate2068(t, router2766(fx.siteAdmin2766()), map[string]interface{}{
@@ -385,33 +389,34 @@ func TestCreateUser2766_ScopeMatrix(t *testing.T) {
 	check(code == http.StatusForbidden, "site_admin×repair_technician 应 403，实际 %d", code)
 	check(creates == 0, "site_admin×repair_technician 不得创建 IAM 账号，实际 %d", creates)
 
-	// CASE 3：site_admin × site_staff(本网点) → 200，bind 目标 = 本网点 org，site_members 1 行。
+	// CASE 3：site_admin × site_staff(本网点) → 403 + 40301，不创建 IAM 账号、不落 site_members。
+	// #2934（Owner 裁定）取代 #2766 的局部放宽：网点管理员不得直接创建员工，
+	// 只能提交「申请加入」由商户管理员审批后发邀请（O-06）。拦截点前移到角色守卫，
+	// 因此本用例不再断言 bind 目标 / site_members 行数（恒为 0）。
 	cases++
 	fx.iam.configure("", 0, 0)
 	code, resp = doCreate2068(t, router2766(fx.siteAdmin2766()), map[string]interface{}{
 		"name": "本网点员工", "username": "case3_2766", "user_type": userTypeSiteStaff2766,
 		"site_id": fx.siteID, "auto_generate": true,
 	})
+	creates = fx.iam.createCalls()
 	binds := fx.iam.bindCalls()
-	bindOrg := ""
-	if len(binds) == 1 {
-		bindOrg = binds[0].OrgID
-	}
-	data, _ := resp["data"].(map[string]interface{})
-	newUserID, _ := data["id"].(string)
 	siteMembers := int64(0)
-	if newUserID != "" {
+	if newUserID := respUserID2766(resp); newUserID != "" {
 		siteMembers = count(&models.SiteMember{}, "user_id = ?", newUserID)
 	}
 	fmt.Printf("CASE_SA_SITE_STAFF_HTTP=%d\n", code)
-	fmt.Printf("CASE_SA_SITE_STAFF_BIND_ORG=%s\n", bindOrg)
-	fmt.Printf("CASE_SA_SITE_STAFF_BIND_OWN_ORG=%d\n", boolToken2766(bindOrg != "" && bindOrg == fx.siteOrg))
+	fmt.Printf("CASE_SA_SITE_STAFF_BINDS=%d\n", len(binds))
+	fmt.Printf("CASE_SA_SITE_STAFF_CREATES=%d\n", creates)
 	fmt.Printf("CASE_SA_SITE_STAFF_MEMBERS=%d\n", siteMembers)
-	check(code == http.StatusOK, "site_admin×site_staff(本网点) 应 200，实际 %d (%v)", code, resp["message"])
-	check(len(binds) == 1 && bindOrg == fx.siteOrg, "bind 目标必须逐字等于本网点 org=%s，实际 %q", fx.siteOrg, bindOrg)
-	check(siteMembers == 1, "site_members 必须恰好 1 行，实际 %d", siteMembers)
+	check(code == http.StatusForbidden, "site_admin×site_staff(本网点) 应 403（#2934 角色守卫），实际 %d (%v)", code, resp["message"])
+	check(responseCode2766(resp) == 40301, "site_admin×site_staff(本网点) 应返回 40301，实际 %d", responseCode2766(resp))
+	check(creates == 0, "site_admin×site_staff(本网点) 不得创建 IAM 账号，实际 %d", creates)
+	check(len(binds) == 0, "site_admin×site_staff(本网点) 不得发生 bind，实际 %d", len(binds))
+	check(siteMembers == 0, "site_members 必须 0 行，实际 %d", siteMembers)
 
 	// CASE 4：site_admin × site_staff(兄弟网点) → 403，不创建 IAM 账号。
+	// #2934：同样由角色守卫短路，不再区分网点归属（结果不变）。
 	cases++
 	fx.iam.configure("", 0, 0)
 	code, resp = doCreate2068(t, router2766(fx.siteAdmin2766()), map[string]interface{}{
@@ -431,8 +436,8 @@ func TestCreateUser2766_ScopeMatrix(t *testing.T) {
 	code, resp = doCreate2068(t, router2766(fx.merchantAdmin2766()), map[string]interface{}{
 		"name": "商户直属员工", "username": "case5_2766", "user_type": userTypeMerchantDirect2766, "auto_generate": true,
 	})
-	data, _ = resp["data"].(map[string]interface{})
-	newUserID, _ = data["id"].(string)
+	data, _ := resp["data"].(map[string]interface{})
+	newUserID, _ := data["id"].(string)
 	merchantMembers := int64(0)
 	if newUserID != "" {
 		merchantMembers = count(&models.MerchantMember{}, "user_id = ?", newUserID)
@@ -470,4 +475,14 @@ func boolToken2766(v bool) int {
 		return 1
 	}
 	return 0
+}
+
+// respUserID2766 安全读取创建响应里的新用户 id（缺 data 时返回空串，不 panic）。
+func respUserID2766(resp map[string]interface{}) string {
+	data, ok := resp["data"].(map[string]interface{})
+	if !ok {
+		return ""
+	}
+	id, _ := data["id"].(string)
+	return id
 }

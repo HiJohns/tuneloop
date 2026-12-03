@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "issue": 2934,
+  "build": "1.0.92a38d6679",
+  "commit": "92a38d6679ae80e8c40f71e556e3a7ab89137f6d",
+  "dirty": false,
+  "plan_sha256": "0e8f2564eef4343477cb8a533cb351f966ad0643b051248e14261a1bcb8fb70c",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "Go 1.25（/usr/local/go/bin）+ 本地 PG 127.0.0.1:15433/tuneloop_test_local（testfixtures 每次重建 schema）+ Node v22（node --test）+ frontend-pc npm build；fake IAM 由 httptest 提供；红段/修前样本来自首个 fix(issue-2934) 提交的父提交（claim base dc2293be4）worktree。本轮 = Round-1 audit 修复的收尾：api.md 参数表复原 + ui.md §3.30 与运行时对齐 + 清除 requiresSite/no-site 死分支与其同类路径（撞库邀请处的 site_staff/repair_technician 三元回退），全部 R1–R6 在新 fix commit 上重跑",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2934.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2934/R1-redgreen.txt"
+      ],
+      "assert": "exit 0 且含 RED_FORBID_HTTP=200、RED_IAM_CREATE_CALLS=1、RED_ROLE_GUARD=0、RED_FAIL=1、GREEN_FORBID_HTTP=403、GREEN_FORBID_CODE=40301、GREEN_IAM_CREATE_CALLS=0、GREEN_ROLE_GUARD=1、GREEN_FAIL=0、R1_OK=1；red 段须来自 <fix>^ worktree（RED_TREE 与 fix 父提交一致）",
+      "actual": "PASS：红段在**首个** fix(issue-2934) 提交的父提交 dc2293be4（claim base）worktree 上复现修前状态（RED_FORBID_HTTP=200、RED_IAM_CREATE_CALLS=1、RED_ROLE_GUARD=0、RED_FAIL=1、RED_TREE_IS_FIX_PARENT=1、RED_TEST_EXIT_NONZERO=1）；绿段在本轮 fix commit 92a38d6679 上（GREEN_FORBID_HTTP=403、GREEN_FORBID_CODE=40301、GREEN_IAM_CREATE_CALLS=0、GREEN_ROLE_GUARD=1、GREEN_FAIL=0）。本轮把红树基准由 `<最新 fix>^` 改为「首个 fix 提交的父提交」：追加 fix commit 后 `<最新 fix>^` 已含守卫，用它当红树就复现不出修前状态（与 #2827 同口径）；红段断言本身未放宽。",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "修前用例也 PASS（RED_FAIL 不为 1）、修后仍先建 IAM 账号、red 树不是 fix 父提交 → FAIL",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2934.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2934/R2-role-matrix.txt"
+      ],
+      "assert": "exit 0 且含 MATRIX_CASES=6、MATRIX_FAIL=0、CASE_SA_USERS_HTTP=403、CASE_SA_USERS_CREATES=0、CASE_SA_BULK_HTTP=403、CASE_SA_INVITE_SEND_HTTP=403、CASE_SA_MEMBERS_NEW_USERS=40311、CASE_SA_MEMBERS_P1_HTTP 为 200 或 201、CASE_MA_USERS_HTTP=200、GO_TEST_EXIT=0、R2_OK=1",
+      "actual": "PASS：6 例角色 × 端点矩阵在本轮 fix commit 上重跑全绿——site_admin 三条直建端点均 403 且 0 次 IAM create、网点成员 new_users=40311、P1 绑定 201、商户管理员正向 200、MATRIX_CASES=6、MATRIX_FAIL=0；本轮未改后端守卫与用例，重跑用于证明文档/前端清理未回归后端语义。",
+      "expected": "PASS（11 项 token 全为期望值）",
+      "negative": "批量导入仍 200、直发邀请仍 201、P1 误拒、商户管理员被误拒、CASE_SA_MEMBERS_NEW_USERS 不是 40311 → FAIL",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2934.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2934/R3-frontend-pure.txt"
+      ],
+      "assert": "exit 0 且含 ENTRY_SITE_ADMIN_CREATE=0、ENTRY_SITE_ADMIN_MANAGE=1、ENTRY_SITE_ADMIN_APPLY=1、ENTRY_MERCHANT_CREATE=1、ENTRY_SYSTEM_CREATE=1、ENTRY_SITE_MEMBER_NONE=1、ENTRY_UNKNOWN_CREATE=1、APPLY_IDENTIFIER_PHONE=1、APPLY_ROLE_DEFAULT=1、APPLY_NOTE_OMITTED=1、MODE_SITE_ADMIN_BLOCKED=role、MODE_SITE_ADMIN_TYPE=merchant_direct、MODE_MERCHANT_ADMIN_TYPE=merchant_direct、NODE_TEST_EXIT=0、R3_OK=1",
+      "actual": "PASS：node --test 两个纯函数用例在本轮 fix commit 上重跑 13 个断言全绿（入口派生 7 项 + apply payload 3 项 + staffCreateMode 语义翻转 3 项），NODE_TEST_EXIT=0。",
+      "expected": "PASS（15 项 token 全为期望值）",
+      "negative": "site_admin 仍可创建、仍派生 site_staff、备注空仍发空串、角色缺省非 site_member → FAIL",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2934.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2934/R4-wiring-static.txt"
+      ],
+      "assert": "exit 0 且含 IMPORT_ENTRY_HELPER=1、CREATE_BUTTON_GATED=1、BULK_BUTTON_GATED=1、MANAGE_ENTRY=1、APPLY_ENTRY=1、APPLY_MODAL_ENDPOINT=1、APPLY_MODAL_NO_CREATE_CALL=1、NO_SITE_DISABLED=1、ESLINT_EXIT=0、R4_OK=1",
+      "actual": "PASS：9 个页面/弹窗结构 token 全为 1，ESLint 0 error（本轮删除的死分支：`createMode.requiresSite` 提示、`blockedReason === 'no-site'` 提示、网点选择表单块与 `site_id` 回填、handleSubmit 的 no-site 三元；同类路径对称扫描另删除「撞库后发送加入邀请」处的 `userType === 'site_staff'` / `'repair_technician'` 三元与 `staffApi.sendStaffInvite(values.site_id, …)` 回退，统一走 `invitesApi.inviteToMerchant`；两个新入口、按钮门控、apply 端点接线与 token 断言均未改动）。",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "按钮未门控、弹窗调用创建端点、无网点未禁用、ESLint 报错 → FAIL",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2934.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2934/R5-docs.txt"
+      ],
+      "assert": "exit 0 且含 API_ROLE_GATE=1、API_THREE_ENDPOINTS=1、API_SITE_MEMBERS_P1P3=1、UI_SITE_ADMIN_NO_CREATE=1、UI_APPLY_MODAL_FIELDS=1、CASES_O06_APPLY_ONLY=1、DOCS_EXIT=0、R5_OK=1",
+      "actual": "PASS：原有 6 项口径 token 全为 1（业务角色门控 403/40301 + 三端点、P1/P3 语义、§3.10 不提供创建入口、§3.30 弹窗字段无姓名、cases O-06），Round-1 audit 要求的结构性 token 亦成立：`API_PARAM_TABLE_STRUCT=1`（§10.18.1「参数说明」表 = 12 行连续数据行、表块内无 `**` 章节标题）与 `API_PARAM_TABLE_PREFIX_STRUCT=0`（同一断言跑在修前 api.md 上判红）、`UI_40311_GUIDANCE_HONEST=1`（§3.30 不再承诺「40311 并引导提交申请」，回链 #2939）。本轮把修前样本由 `<最新 fix>^` 固定到「首个 fix(issue-2934) 提交的父提交」= claim base dc2293be4（与 R1 同口径）：追加 fix commit 后 `<最新 fix>^` 已含修复，负例会恒为 1 而失去鉴别力；断言本身未放宽。",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "ui.md 仍写 site_admin → 网点员工、api.md 缺 40301 契约、§3.30 仍写“姓名” → FAIL",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2934.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2934/R6-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、GOFMT_DIFF=0、PC_BUILD=0、R6_OK=1",
+      "actual": "PASS：本轮 fix commit 上重跑 `go build ./...`（BUILD_EXIT=0）、全包编译冒烟（COMPILE_SMOKE_EXIT=0）、受影响 Go 文件 gofmt 无差异（GOFMT_DIFF=0）、PC 构建（PC_BUILD=0），证明文档与 StaffManagement.jsx 死分支清理未破坏编译。",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "编译失败、gofmt 有差异、PC 构建非 0 → FAIL",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    }
+  ]
+}

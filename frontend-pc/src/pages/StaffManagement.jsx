@@ -14,6 +14,9 @@ import { buildPersonnelQuery, attributionMissingBadge } from '../utils/personnel
 import { isMerchantAdminRole, readCachedBusinessRole } from '../utils/businessRole'
 import { isCreateIntent } from '../utils/staffCreateIntent'
 import { buildStaffCreatePayload, resolveStaffCreateMode } from '../utils/staffCreateMode'
+import { resolveSiteMemberEntries } from '../utils/siteMemberEntry'
+import SiteMemberManagement from '../components/SiteMemberManagement'
+import SiteMemberApplyModal from '../components/SiteMemberApplyModal'
 import { checkPermission, isSystemLevelRole, SysPermBits } from '../config/menuPermissions'
 import { usePermission } from '../hooks/usePermission'
 import 'react-quill/dist/quill.snow.css'
@@ -50,12 +53,19 @@ export default function StaffManagement() {
   const [initialPasswords, setInitialPasswords] = useState([])
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const [lockedSiteId, setLockedSiteId] = useState(null)
-  // #2766 D4/D5：创建模式由业务角色派生（site_admin → 本网点员工，归属网点锁定
-  // `/users/me.site_id`；其余 → 商户直属员工）。类型/归属无第二来源。
+  // #2934：创建模式由业务角色派生——site_admin / site_member → blockedReason=role
+  // （不提供创建入口，只能走「申请加入」）；其余/未知 → 商户直属员工。类型无第二来源。
   const createMode = resolveStaffCreateMode({
     businessRole: meContext.businessRole || readCachedBusinessRole(),
     siteId: meContext.siteId || lockedSiteId || '',
   })
+  // #2934：按 business_role 派生人员管理入口——网点管理员不得到创建/批量导入，
+  // 只能「网点成员管理」+「申请加入」（不依赖 sys_perm bit10 / `/organization/sites`）。
+  const siteEntries = resolveSiteMemberEntries(meContext.businessRole || readCachedBusinessRole())
+  // #2934：网点管理员的两个入口弹窗（成员管理 Modal 内嵌 SiteMemberManagement；
+  // 申请加入走 POST /sites/:id/members/apply → pending_approval）。
+  const [memberManageOpen, setMemberManageOpen] = useState(false)
+  const [applyOpen, setApplyOpen] = useState(false)
   // #2679：创建维修师对话框（与 /staff/direct 复用同一共享件 CreateTechnicianModal）。
   const [techOpen, setTechOpen] = useState(false)
 
@@ -99,6 +109,12 @@ export default function StaffManagement() {
       }
     }
   }, [])
+
+  // #2934：无创建权限的角色（网点管理员 / 网点成员）不得停留在创建视图——
+  // 直链、截图还原或上一会话残留的 viewMode='create' 会留下「能填但必被 403」的死表单。
+  useEffect(() => {
+    if (!siteEntries.canCreateStaff && viewMode === 'create') setViewMode('list')
+  }, [siteEntries.canCreateStaff, viewMode])
 
   useEffect(() => {
     fetchStaffList()
@@ -199,9 +215,6 @@ export default function StaffManagement() {
   // #2400 D1：本函数**不触碰**一次性密码弹窗状态——成功分支先开后关会把弹窗立即关掉。
   const resetCreateForm = () => {
     createUserForm.resetFields()
-    // #2766：网点管理员/成员的归属网点是锁定值，resetFields 会把它清空——
-    // 不重新回填会让「禁用 + 空值」的网点下拉永远无法通过必填校验。
-    if (lockedSiteId) createUserForm.setFieldsValue({ site_id: lockedSiteId })
     setCreateAutoGenerate(true)
     setCreateForcePasswordChange(true)
     setCreatePhotoFile(null)
@@ -235,13 +248,9 @@ export default function StaffManagement() {
         message.error('请填写登录名')
         return
       }
-      // #2766 D5：无归属网点 / 无创建权限时不提交（按钮已禁用，此处兜底防直调）。
+      // #2934：无创建权限时不提交（按钮已禁用，此处兜底防直调）。
       if (createMode.blockedReason) {
-        message.error(
-          createMode.blockedReason === 'no-site'
-            ? '缺少归属网点，无法创建员工'
-            : '当前账号无权创建员工',
-        )
+        message.error('当前账号无权创建员工')
         return
       }
       // #2766 D4：user_type / site_id 只由 createMode 决定（创建类型不再有第二来源）。
@@ -263,14 +272,12 @@ export default function StaffManagement() {
             if (m.code === 20000) merchantId = m.data?.id || null
           } catch { /* 无商户上下文 → 禁用邀请按钮 */ }
         }
-        const canInvite = createMode.userType === 'merchant_direct'
-          ? !!merchantId
-          : (createMode.userType === 'site_staff' ? !!values.site_id : false)
-        const inviteHint = createMode.userType === 'repair_technician'
-          ? '维修师请到「直属成员管理」邀请，或让本人登录后加入。'
-          : (canInvite
-            ? '将向该账号发送「加入邀请」，由本人在系统消息中接受。'
-            : '当前上下文无法发送邀请，请到「负责人管理 / 邀请管理」操作。')
+        // #2934：创建类型只剩「商户直属员工」一种（site_staff / repair_technician 直建路径
+        // 已下线），邀请统一走商户级邀请；无商户上下文 → 禁用邀请按钮。
+        const canInvite = !!merchantId
+        const inviteHint = canInvite
+          ? '将向该账号发送「加入邀请」，由本人在系统消息中接受。'
+          : '当前上下文无法发送邀请，请到「负责人管理 / 邀请管理」操作。'
         Modal.confirm({
           title: '该手机号/邮箱已注册',
           width: 520,
@@ -285,9 +292,7 @@ export default function StaffManagement() {
           cancelText: '修改信息',
           onOk: async () => {
             if (!canInvite) return
-            const resp = createMode.userType === 'merchant_direct'
-              ? await invitesApi.inviteToMerchant(merchantId, { identifier, kind: 'merchant_staff' })
-              : await staffApi.sendStaffInvite(values.site_id, { identifier, role: values.role || 'site_member' })
+            const resp = await invitesApi.inviteToMerchant(merchantId, { identifier, kind: 'merchant_staff' })
             if (resp.code === 20100) {
               message.success('邀请已发出，待对方接受')
               resetCreateState()
@@ -725,19 +730,45 @@ export default function StaffManagement() {
                 </Button>
               </>
             )}
-            <Button
-              icon={<UploadOutlined />}
-              onClick={() => navigate('/staff/bulk-import')}
-            >
-              批量导入
-            </Button>
-            <Button 
-              type="primary" 
-              icon={<PlusOutlined />}
-              onClick={() => { resetCreateState(); setViewMode('create') }} // #2072: 进入即重置
-            >
-              创建员工
-            </Button>
+            {/* #2934：网点管理员没有创建/批量导入入口（后端 POST /users、
+                POST /admin/bulk-import/accounts 对其返回 403/40301）；改为
+                「网点成员管理」+「申请加入」，两个入口都内联在本页，不依赖
+                sys_perm bit10（`/organization/sites` 对其是死链，#2447）。 */}
+            {siteEntries.canCreateStaff && (
+              <Button
+                icon={<UploadOutlined />}
+                onClick={() => navigate('/staff/bulk-import')}
+              >
+                批量导入
+              </Button>
+            )}
+            {siteEntries.canCreateStaff && (
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => { resetCreateState(); setViewMode('create') }} // #2072: 进入即重置
+              >
+                创建员工
+              </Button>
+            )}
+            {siteEntries.canManageOwnSite && (
+              <Button
+                icon={<TeamOutlined />}
+                disabled={!meContext.siteId}
+                onClick={() => setMemberManageOpen(true)}
+              >
+                网点成员管理
+              </Button>
+            )}
+            {siteEntries.canApplyJoin && (
+              <Button
+                icon={<SendOutlined />}
+                disabled={!meContext.siteId}
+                onClick={() => setApplyOpen(true)}
+              >
+                申请加入
+              </Button>
+            )}
             {/* #2679：维修师创建入口（内联对话框；不再需要先跳「直属成员管理」） */}
             {canCreateTechnician && (
               <Button icon={<PlusOutlined />} onClick={() => setTechOpen(true)}>
@@ -747,6 +778,17 @@ export default function StaffManagement() {
           </Space>
         }
       >
+        {/* #2934：没有归属网点的网点管理员无法管理成员/提交申请——显式说明，
+            不让入口「点了没反应」。 */}
+        {(siteEntries.canManageOwnSite || siteEntries.canApplyJoin) && !meContext.siteId && (
+          <Alert
+            type="warning"
+            showIcon
+            className="mb-4"
+            message="未找到您的归属网点，「网点成员管理」「申请加入」暂不可用。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。"
+          />
+        )}
+
         <Form
           form={searchForm} /* #2427: 供直属开关 onChange 读取当前筛选值 */
           name="staff-search" /* #2072: 命名空间化字段 id，避免与创建表单同名 id 致浏览器自动填充 */
@@ -846,23 +888,14 @@ export default function StaffManagement() {
         className="mb-4" 
         size="small"
       >
-        {/* #2766：创建类型按角色派生——网点管理员建「本网点员工」（归属网点锁定），
-            其余角色保持 #2390 的「商户直属员工」口径。 */}
-        {createMode.requiresSite && !createMode.blockedReason && (
-          <Alert
-            type="info"
-            showIcon
-            className="mb-3"
-            message={`您正在为「${meContext.siteName || '您的网点'}」创建网点员工（归属网点已锁定）；商户直属员工请由商户管理员创建。`}
-          />
-        )}
-        {/* #2766 D5：网点管理员无归属网点时不得回退到商户直属员工（会重新触发 500 + 孤儿） */}
-        {createMode.blockedReason === 'no-site' && (
+        {/* #2934：网点管理员/网点成员没有创建权限——表单即便被强制打开也不得提交。
+            创建类型只有 merchant_direct 一种口径（site_staff 路径已随 #2934 下线）。 */}
+        {createMode.blockedReason === 'role' && (
           <Alert
             type="warning"
             showIcon
             className="mb-3"
-            message="未找到您的归属网点，无法创建员工。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。"
+            message="仅商户管理员可创建/邀请，请提交申请"
           />
         )}
         {/* #2390/#2447：网点员工创建统一走「网点管理 → 成员」；该提示与死链仅对有网点管理
@@ -923,25 +956,8 @@ export default function StaffManagement() {
             onForcePasswordChangeChange={setCreateForcePasswordChange}
           />
 
-          {/* #2766：网点员工路径（site_admin 派生）——归属网点锁定 `/users/me.site_id` */}
-          {createMode.requiresSite && (
-            <>
-              <Form.Item name="site_id" label="归属网点" rules={[{ required: true }]}>
-                <Select placeholder="选择网点" disabled={!!lockedSiteId}>
-                  {siteOptions.map(o => (
-                    <Option key={o.key} value={o.value}>{o.label}</Option>
-                  ))}
-                </Select>
-              </Form.Item>
-              <Form.Item name="role" label="角色" initialValue="site_member">
-                <Select>
-                  <Option value="site_admin">管理员</Option>
-                  <Option value="site_member">成员</Option>
-                </Select>
-              </Form.Item>
-            </>
-          )}
-
+          {/* #2934：创建类型只有「商户直属员工」一种（site_staff 路径已下线），
+              归属网点由后端按 merchant_direct 处理，页面不再提供网点选择。 */}
           {/* 商户直属员工：职位 */}
           {createMode.userType === 'merchant_direct' && (
             <Form.Item name="position" label="职位">
@@ -965,7 +981,7 @@ export default function StaffManagement() {
 
           {/* #2372：密码模式默认自动生成；「有邮箱且未设密码」时后端保留邀请（邮件）语义 */}
           <Space>
-            {/* #2766 D5：无归属网点/无创建权限时禁用提交（提示见上方 Alert） */}
+            {/* #2934：无创建权限时禁用提交（提示见上方 Alert） */}
             <Button type="primary" htmlType="submit" disabled={!!createMode.blockedReason}>创建员工</Button>
             <Button onClick={() => { resetCreateState(); setViewMode('list') }}>取消</Button>
           </Space>
@@ -980,6 +996,38 @@ export default function StaffManagement() {
         passwords={initialPasswords}
         onClose={() => { setPasswordModalOpen(false); setInitialPasswords([]) }}
       />
+
+      {/* #2934：「网点成员管理」——内嵌共享件，归属网点锁定 `/users/me.site_id`，
+          角色字典注入，组件内不再外调 `/admin/roles`（避免 site_admin 无 bit10 权限）。 */}
+      {siteEntries.canManageOwnSite && (
+        <Modal
+          title={`网点成员管理${meContext.siteName ? ` · ${meContext.siteName}` : ''}`}
+          open={memberManageOpen}
+          onCancel={() => setMemberManageOpen(false)}
+          footer={null}
+          width={720}
+          destroyOnClose
+        >
+          <SiteMemberManagement
+            siteId={meContext.siteId}
+            roles={[
+              { code: 'site_admin', name: '网点管理员' },
+              { code: 'site_member', name: '网点员工' },
+            ]}
+          />
+        </Modal>
+      )}
+
+      {/* #2934：「申请加入」——只调 POST /sites/:id/members/apply（不建号、不直加）。 */}
+      {siteEntries.canApplyJoin && (
+        <SiteMemberApplyModal
+          open={applyOpen}
+          siteId={meContext.siteId}
+          siteName={meContext.siteName}
+          onClose={() => setApplyOpen(false)}
+          onSubmitted={fetchStaffList}
+        />
+      )}
 
       {/* #2679：创建维修师对话框（与「直属成员管理」同一实现） */}
       <CreateTechnicianModal
