@@ -449,7 +449,8 @@ row_r1() {
 
   {
     echo "--- scan-ascii-messages.sh --check (post-fix)"
-    sed -n '1,6p' "$TMP/check.log"
+    # 全 11 行指标（含 NEW_EXPR / NEW_ASCII / PARSE_ERROR），供 review 的 G1/G3 逐项复核。
+    sed -n '1,12p' "$TMP/check.log"
     echo "--- per-file (post-fix, batch files)"
     awk -F'\t' -v list="${BATCH_FILES[*]}" '
       BEGIN { n=split(list, a, " "); for (i=1;i<=n;i++) want["backend/handlers/" a[i]]=1 }
@@ -561,6 +562,9 @@ row_r4() {
   {
     echo "--- git diff --stat $BASELINE"
     git diff --stat -- "$BASELINE" | tail -2
+    # Round-2 audit G1：基线是在 merge-up 后的树上用扫描器重算的（非手写并集），并记录合并事实。
+    printf 'TREE_COMMIT=%s\n' "$(git rev-parse HEAD)"
+    printf 'MERGED_UPSTREAM=%s\n' "$(git rev-parse -q --verify origin/develop 2>/dev/null || echo unknown)"
     printf 'BASELINE_ADDED_ROWS=%s\n' "${added:-0}"
     printf 'BASELINE_REMOVED_ROWS=%s\n' "${removed:-0}"
     printf 'EXEMPT_ROWS_PRESENT=%s\n' "$present"
