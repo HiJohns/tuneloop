@@ -782,6 +782,14 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **说明**: Just-In-Time 用户创建，用于网点负责人注册
 
+**权限与门控（#2958）**:
+
+- 本端点直接创建 IAM 账号 + 本地用户，属平台级「建号」能力，**严格判定**（不沿用 `RequireSysPerm` 的 `sys_perm==0` legacy 直通：位图缺失 = 拒绝）：
+  `denied = (business_role == site_admin) OR (sys_perm 缺 bit 17 user:create)`。
+- 命中 → `403` + code `40301` + 固定中文「仅商户管理员可创建/邀请，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用之前**拦截（不产生 active 孤儿、不占用手机号/邮箱）。
+- `tid == ""`（未认证租户）仍是 `401` / `40100`：认证层语义先于角色判定。
+- 该端点是 legacy 能力：**当前前端无调用方**（`grep -rn "iam/users" frontend-pc/src frontend-mobile/src` 只命中 `POST /api/iam/users/sync` 与 `PUT /api/iam/users/:id`）。
+
 **请求 Body**:
 ```json
 {
@@ -7092,6 +7100,7 @@ GET /api/admin/dashboard/near-transfers
 | `POST /api/users` | 直接创建员工/维修师/商户直属员工（`user_type` 任意取值均拒） |
 | `POST /api/admin/bulk-import/accounts` | 批量导入账户（`dry_run=true` 同样 403，避免「试运行通过、正式必失败」） |
 | `POST /api/sites/:id/invites/send` | 网点直发邀请（O-06「邀请一律由商户管理员发出」） |
+| `POST /api/iam/users` | IAM 直建账户 + 本地用户（#2958）。门控比前三条更严：除 `site_admin` 外，**缺 `sys_perm user:create`(bit17) 的角色也拒绝**（含 `site_member` 的 `sys_perm==0` legacy 直通面）；同样 `403` + `40301` + 固定中文 + `need_apply`，且在 IAM 调用之前 |
 
 - `POST /api/sites/:id/members` 的门控**保持** #2114 既有口径（本单只加回归用例，不改语义）：
   - `new_users`（P3 建号）→ `403` + code **`40311`** + `data.need_apply=true`（不是 40301：这是「需申请」而非「角色禁止」）；

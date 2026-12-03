@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -267,6 +268,16 @@ func reverse(s string) string {
 	return string(runes)
 }
 
+// #2958: POST /api/iam/users 是平台级「建号」端点（直接创建 IAM 账号 + 本地用户），
+// 且当前前端无调用方。它的收口不沿用 RequireSysPerm 的 sys_perm==0 legacy 直通：
+// 位图缺失时 fail-closed。业务角色判据与 #2934 同源（网点管理员只能申请加入）。
+func iamCreateUserDenied(ctx context.Context) bool {
+	if middleware.GetBusinessRole(ctx) == middleware.BusinessRoleSiteAdmin {
+		return true
+	}
+	return middleware.GetSysPerm(ctx)&(1<<middleware.SysPermUserCreate) == 0
+}
+
 // POST /api/iam/users - Create IAM user (JIT provisioning)
 func (h *IAMProxyHandler) CreateUser(c *gin.Context) {
 	var req struct {
@@ -304,6 +315,13 @@ func (h *IAMProxyHandler) CreateUser(c *gin.Context) {
 			"code":    40100,
 			"message": "tenant not authenticated",
 		})
+		return
+	}
+
+	// #2958: 业务角色 + user:create 严格判定（fail-closed），必须早于任何 IAM 调用 /
+	// 本地写入：一旦先建号再拒绝，就会留下 active 孤儿并占用手机号/邮箱。
+	if iamCreateUserDenied(ctx) {
+		respondSiteAdminDirectCreateDenied(c)
 		return
 	}
 
