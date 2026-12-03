@@ -78,7 +78,9 @@ test('creditGate：四态 → 可支付/入口/原因', () => {
   assert.equal(expired.action, 'assessment')
 
   const notRequired = creditGate({ requires_assessment: false, credit_state: '' })
-  assert.equal(notRequired.canPay, true, '乐器零押金/全额档不得被拦截')
+  // #2980：`requires_assessment=false` 只代表历史非 payscore 零押金单（`credit_path=""`），
+  // 不代表「零押金」——新单一律 payscore 且必须评测。
+  assert.equal(notRequired.canPay, true, '历史空路径订单（requires_assessment=false）不得被拦截')
 })
 
 test('resolveCreditLaunch：mock / 缺 package / weapp / h5 / 微信外', () => {
