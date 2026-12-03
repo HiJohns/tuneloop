@@ -1,4 +1,4 @@
-# build=1.0.894273825e # commit=894273825e8823f8303e5bc8a0d34e04647d4ee9 # dirty=false
+# build=1.0.0ad3db24f1 # commit=0ad3db24f1f7522443d6269fb7a582bbbc6ecfe1 # dirty=false
 ENTRY_SITE_ADMIN_CREATE=0
 ENTRY_SITE_ADMIN_MANAGE=1
 ENTRY_SITE_ADMIN_APPLY=1
