@@ -644,11 +644,20 @@ if (result.data.code === 20000) {   // ❌ 错误：多了一层 data
 2. 端点的来源必须可复现：附上 `bash scripts/api-endpoint-check.sh --extract` 的输出（或 `--check <文件>` 的
    `OK=n UNKNOWN=0` 结论），不得只写「参见某 handler」。
 3. **禁止**按 handler 名 / 函数名 / 表名直接翻译成路径；**禁止**沿用旧版路径（`/merchant/...`、`/addresses`）。
-4. 交付前自查：`bash scripts/api-endpoint-check.sh --check <计划或单据文件>` 必须 `UNKNOWN=0`；
+4. 交付前自查：`bash scripts/api-endpoint-check.sh --check <计划或单据文件>` 必须 `UNKNOWN=0`
+   **且 `TOTAL>0`**；`TOTAL=0` 时脚本输出 `WARN:NO_ENDPOINTS_FOUND` 并 exit 1（空文件/纯散文不算通过）——
    有未知端点时先改文档，不得在实现阶段「按文档补路由」（那是需求变更，要另立 Issue）。
 5. 文档漂移统计用 `bash scripts/api-endpoint-check.sh --coverage --json`（只报告，不判定阈值）。
+6. **缺 `/api` 前缀同样判违规**（#2946）：`--check` 对 `POST /merchant/discount-policies`、
+   `PUT /addresses` 这类裸路径输出 `BAD_PREFIX: <METHOD> <原始路径> (line N)` 并计入 unknown（exit 1），
+   **不会**自动补前缀后放过。复现：`bash scripts/api-endpoint-check.sh --check <文件>`；
+   修法一律是把单据里的引用写成完整 `/api/...` 路径。方法集含 `HEAD`/`OPTIONS`
+   （与外部 `ENDPOINT_RE` 对齐），因此外部触发不会因方法过滤而空转。
 
 **本次实测的 14 条偏差（全部不存在，用作反例）**：
+
+> 表内路径为 #2772 的**历史原文**（缺少 `/api` 前缀的形态）；正式单据必须写完整 `METHOD /api/path`，
+> `--check` 会对裸路径报 `BAD_PREFIX`（见规则 6）。
 
 | 臆造路径（不存在） | 真实注册 |
 |---|---|

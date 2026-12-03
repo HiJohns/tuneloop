@@ -1,0 +1,13 @@
+AGENTS.md
+docs/evidence/2946/R0-redgreen.txt
+docs/evidence/2946/R1-prefix-matrix.txt
+docs/evidence/2946/R2-regression.txt
+docs/evidence/2946/R3-tests.txt
+docs/evidence/2946/changed-files.txt
+docs/evidence/2946/evidence.json
+docs/evidence/2946/plan.md
+docs/evidence/2946/work-summary.md
+scripts/api-endpoint-check.sh
+scripts/tests/fixtures/api-endpoint-check/doc-no-prefix.md
+scripts/tests/test_api_endpoint_check.sh
+scripts/verify-2946.sh
