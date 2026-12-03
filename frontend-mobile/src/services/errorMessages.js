@@ -96,10 +96,6 @@ export const ERROR_MESSAGE_MAP = {
   'instrument in use': '乐器正在使用中，无法删除',
   'instrument has linked orders': '乐器存在关联订单（历史交易），无法删除',
   'delete instrument failed': '删除乐器失败，请重试',
-  // #1861: staff refund / settlement isolation messages
-  'order does not belong to your site': '订单不属于您所在的网点',
-  'no permission to refund orders': '无退款权限',
-  'order is not in refunding status': '订单当前状态不允许退款',
   // #2601 Rev.2 D6b：扫码绑定/合并的「过期/失效」分支仍是机器串（后端保留 ASCII，
   // 文案 owner 在前端码表）。不登记会落到 ERROR_CODE_MAP 的 40004/40002 通用语义
   // （「数据已存在」「信息不完整」），把「二维码过期」误陈述成别的失败。
