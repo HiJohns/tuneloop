@@ -579,3 +579,4 @@
 - 2026-12-03: 批量处理完成，包含任务: Accepted Plans（仅出计划，未改代码）: #2980（零押金订单「评测死路」：把评测发起判据 Q1 与支付闸门判据 Q2 从单一谓词分离，载荷新增 `payment_requires_approved`，评测页补「返回继续支付」出口且金额不再显示「—」，Rev 1，size:L）、#2979（重复地址：后端 409 下发 `data.address_id` + 前端 `await dialog.alert` + 自动选中已存在地址 + 中止本次提交，翻转 2 条旧断言，Rev 1，size:L）；#2839 被其他节点占用（agent:node-opencode-s33-p33-1e2b1a）跳过；同时纠正 #2980/#2979 正文里的裸端点路径（`POST /orders/...`、`POST /api/users/me/addresses`、`POST /api/orders` → 注册表实际路径，避免 plan-lint `E_ENDPOINT_UNKNOWN`，#2946）
 - 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2980
 - 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2979
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2939
