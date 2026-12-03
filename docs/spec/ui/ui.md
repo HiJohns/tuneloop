@@ -1118,6 +1118,13 @@ API 来源：
   - **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真）：只渲染**阻断视图**——保留页头「购物车」标题与返回，正文为「员工账户不支持购物车」+「请切换到顾客身份后使用」+「去首页」（标记 `data-testid="cart-staff-blocked"`）；**不渲染**条目、勾选框、「删除所选(N)」、「去结算」
   - **不清空**本地 `cart_{user_id}`：数据属同一自然人，切回顾客身份原样还在（隐藏 ≠ 删除）
   - **不自动跳转**：避免深链/登录回跳循环，阻断态即为稳定可断言页面
+- **条目点击进详情**（#2963，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
+  - 可点区域 = **封面图**、**识别码块**（SN + 等级/类别气泡）、**阶梯价格块**；点击进入该乐器的详情页
+  - 跳转口径：H5 `navigate('/instrument?id=<instrument_id>')`；weapp `Taro.navigateTo({ url: '/pages-weapp/detail/index?id=<instrument_id>' })`（复用 `nav()` 映射，禁止第二套路径）
+  - **不可点区域**（点击不导航）：勾选热区、租期 `+`/`−`、单项删除、头部动作（返回 / 批量删除）、「去结算」按钮
+  - **`stock_status` 不门控浏览**：已租出行（封面带「已被租出」覆盖条）同样可进详情——进详情是只读动作，`#1659` 只禁选中与提交，详情页自身按 `isRentable` 关闭租赁/加购
+  - 脏条目（缺 `instrument_id`/`id`）不导航（不得拼出 `?id=undefined`）
+- **识别码全文**（#2963）：标题列识别码（SN）不得单行省略，允许换行（`whiteSpace: 'normal'` + `wordBreak: 'break-all'`），长码即便无可断点也折行展示全文
 
 ### 2.8 乐器详情页加入购物车
 

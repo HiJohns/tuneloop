@@ -1,0 +1,11 @@
+# build=1.0.0a3c4fbbc0 # commit=0a3c4fbbc0293c96286024201ea5a675a168e722 # dirty=false
+VITEST_EXIT=0
+H5_SN_NAV=/instrument?id=inst-1
+H5_PRICE_NAV=/instrument?id=inst-1
+H5_COVER_NAV=/instrument?id=inst-1
+H5_RENTED_NAV=/instrument?id=inst-2
+H5_CHECKBOX_NO_NAV=1
+H5_STEPPER_NO_NAV=1
+H5_DELETE_NO_NAV=1
+# TOKEN_ROWS=8 FAIL=0
+# RESULT=PASS
