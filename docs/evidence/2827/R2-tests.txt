@@ -1,22 +1,22 @@
 # build=1.0.158b2f2 # commit=158b2f2ce227c400eeaba26e5d501dff67ffe37d # dirty=false
 --- go test ./handlers -run ^TestListAppeals$
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796254244264 wait_ms=269
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=269
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796269228855 wait_ms=279
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=279
 [WARNING] No .env file found in common paths
-2026/12/02 23:30:55 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2827 sslmode=disable
-2026/12/02 23:30:55 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2827
-2026/12/02 23:30:55 [DB] Connected to database 'tuneloop_test_2827'
+2026/12/03 03:41:34 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2827 sslmode=disable
+2026/12/03 03:41:35 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2827
+2026/12/03 03:41:35 [DB] Connected to database 'tuneloop_test_2827'
 === RUN   TestListAppeals
-2026/12/02 23:30:55 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2827 sslmode=disable
-2026/12/02 23:30:55 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2827
-2026/12/02 23:30:55 [DB] Connected to database 'tuneloop_test_2827'
+2026/12/03 03:41:35 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2827 sslmode=disable
+2026/12/03 03:41:35 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2827
+2026/12/03 03:41:35 [DB] Connected to database 'tuneloop_test_2827'
 
-2026/12/02 23:30:56 [32m/tmp/opencode/tuneloop/wt-2827/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[791.322ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
---- PASS: TestListAppeals (1.10s)
+2026/12/03 03:41:36 [32m/tmp/opencode/tuneloop/wt-2827/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[680.082ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+--- PASS: TestListAppeals (0.92s)
 PASS
-ok  	tuneloop-backend/handlers	2.031s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796254257222 hold_ms=12958
+ok  	tuneloop-backend/handlers	1.786s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796269296693 hold_ms=67838
 TESTS_RUN=1
 TESTS_PASS=1
 GO_TEST_EXIT=0

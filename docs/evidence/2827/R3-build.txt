@@ -1,19 +1,19 @@
 # build=1.0.158b2f2 # commit=158b2f2ce227c400eeaba26e5d501dff67ffe37d # dirty=false
 --- go build ./...
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796254394705 wait_ms=2310
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=2310
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796254415780 hold_ms=21075
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796269297137 wait_ms=236
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=236
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796269334484 hold_ms=37347
 --- go test ./... -run ^$ (compile smoke)
-ok  	tuneloop-backend/service	0.036s [no tests to run]
-ok  	tuneloop-backend/services	0.036s [no tests to run]
-ok  	tuneloop-backend/services/tencentcloud	0.010s [no tests to run]
-ok  	tuneloop-backend/services/wechatpay	0.029s [no tests to run]
+ok  	tuneloop-backend/service	0.020s [no tests to run]
+ok  	tuneloop-backend/services	0.022s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.007s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.009s [no tests to run]
 ?   	tuneloop-backend/testutil	[no test files]
 ?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
 ?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
 ?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
 ?   	tuneloop-backend/tools/oss_smoke	[no test files]
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796254457748 hold_ms=30828
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796269436507 hold_ms=101367
 BUILD_EXIT=0
 COMPILE_SMOKE_EXIT=0
 RESULT: PASS

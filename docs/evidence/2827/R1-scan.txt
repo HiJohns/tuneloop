@@ -1,11 +1,16 @@
 # build=1.0.158b2f2 # commit=158b2f2ce227c400eeaba26e5d501dff67ffe37d # dirty=false
 --- scan-ascii-messages.sh --check (post-fix)
-CURRENT_TOTAL=1288
-CURRENT_ROWS=929
-BASELINE_ROWS=929
+CURRENT_TOTAL=1139
+CURRENT_ROWS=826
+BASELINE_ROWS=826
 NEW=0
 REMOVED=0
+EXPR_TOTAL=49
+EXPR_KEYS=25
+EXPR_BASELINE_ROWS=25
+NEW_EXPR=0
 NEW_ASCII=0
+PARSE_ERROR=0
 --- per-file (post-fix, batch files)
 backend/handlers/appeal.go	unique=2	occ=5
 backend/handlers/face_capture.go	unique=1	occ=2
