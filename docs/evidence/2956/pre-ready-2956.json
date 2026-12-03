@@ -5,12 +5,12 @@
   "plan_sha256": "d1092f6efd89f1f58b1c5d8d7fc63c221687898b6ff77f142c07dec55bb8b7ee",
   "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "provenance": {
-    "build": "1.0.697dfa979",
-    "commit": "697dfa979a7e52cca763350cec593f5752def4b2",
+    "build": "1.0.5676c120a",
+    "commit": "5676c120a153847caa5f3e498dd31751d928bc22",
     "dirty": false
   },
   "summary": "docs/evidence/2956/work-summary.md",
-  "timestamp": "20261203-164941",
+  "timestamp": "20261203-225201",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
