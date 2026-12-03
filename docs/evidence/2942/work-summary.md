@@ -113,3 +113,30 @@ remote: origin/issue-2942@<evidence-sha>; fix=b819ee466f45909eeb05b9c61d9ba050e1
 - 无。文案变化随下一次发布生效（`banner/mall_image/appeal/face_verify/guarantor/ownership/renewal/repair_service/user_settlement` 的失败提示改为固定中文），属预期；真机走查随预生产验证窗口覆盖。
 
 *Model: deepseek/deepseek-flash*
+
+### Pre-ready gate
+
+命令（工作树 /home/coder/worktrees/tuneloop/wt-2942，隔离 PG 127.0.0.1:15433）：
+
+```
+~/.config/opencode/scripts/pre-ready-check.sh 2942 \
+  --summary-file docs/evidence/2942/work-summary.md \
+  --changed-files docs/evidence/2942/changed-files.txt \
+  --affected-cmd "cd backend && go test ./handlers -run '^$' -count=1" \
+  --evidence-file docs/evidence/2942/evidence.json \
+  --fix-commit b819ee466f45909eeb05b9c61d9ba050e17f9631 \
+  --gate-lock-scope host \
+  --report docs/evidence/2942/pre-ready-2942.json
+```
+
+结果：
+
+```
+P1 PASS  P2 PASS  P3 PASS  P4 PASS  P5 PASS (covered by gate wave board #2450, local scope)
+P6 PASS  P7 PASS  P8 N/A   P9 N/A   P10 N/A
+P11 PASS P12 PASS P13 PASS P14 PASS P15 N/A
+P16 N/A  P17 PASS P18 PASS P19 PASS P20 PASS
+RESULT: PASS
+```
+
+报告：`docs/evidence/2942/pre-ready-2942.json`（已推送，HEAD=f9740aee1）。
