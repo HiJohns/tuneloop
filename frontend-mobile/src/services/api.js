@@ -505,6 +505,9 @@ export async function request(endpoint, options = {}) {
     )
     const requestError = new Error(resolvedMessage)
     if (error.code !== undefined) requestError.code = error.code
+    // #2979: 结构化错误体（如重复地址的 `data.address_id`）必须透出，否则调用方
+    // 只能按文案匹配。只追加字段，不改 L1/L2/L3 文案解析层序。
+    if (error.data !== undefined) requestError.data = error.data
     throw requestError
   }
 
