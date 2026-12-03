@@ -105,3 +105,30 @@ remote: origin/issue-2946@<evidence-sha>; fix=0400f4380d23823f3d361467b61b9fc015
 - 后续（建议另立 Issue，Owner 决定）：ops-followup.sh 的 exit 1 分支只 grep `UNKNOWN_ENDPOINT:`，遇到 `BAD_PREFIX` 会落到兜底消息（跨仓，本单不改）；`docs/spec/api/api.md` 的 30 处裸路径引用是否统一补前缀。
 
 *Model: deepseek/deepseek-flash*
+
+### Pre-ready gate
+
+命令（工作树 /home/coder/worktrees/tuneloop/wt-2946）：
+
+```
+~/.config/opencode/scripts/pre-ready-check.sh 2946 \
+  --summary-file docs/evidence/2946/work-summary.md \
+  --changed-files docs/evidence/2946/changed-files.txt \
+  --affected-cmd "bash scripts/tests/test_api_endpoint_check.sh" \
+  --evidence-file docs/evidence/2946/evidence.json \
+  --fix-commit 0400f4380d23823f3d361467b61b9fc015b970f9 \
+  --gate-lock-scope host \
+  --report docs/evidence/2946/pre-ready-2946.json
+```
+
+结果：
+
+```
+P1 PASS  P2 PASS  P3 PASS  P4 PASS  P5 PASS (covered by gate wave board #2450, local scope)
+P6 PASS  P7 N/A   P8 N/A   P9 N/A   P10 N/A
+P11 PASS P12 PASS P13 PASS P14 PASS P15 N/A
+P16 N/A  P17 PASS P18 PASS P19 PASS P20 PASS
+RESULT: PASS
+```
+
+报告：`docs/evidence/2946/pre-ready-2946.json`（已推送，HEAD=88326fdc4）。
