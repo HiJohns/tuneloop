@@ -98,7 +98,8 @@ func TestPayGate(t *testing.T) {
 		{"enforce=true reduced 未评估拒绝", "true", "reduced", "payscore", "", http.StatusForbidden, 40320},
 		{"enforce=true reduced 已拒绝", "true", "reduced", "payscore", "rejected", http.StatusForbidden, 40320},
 		{"enforce=true reduced 已通过放行", "true", "reduced", "payscore", "approved", http.StatusOK, 20000},
-		{"enforce=true zero(payscore) 零押金放行", "true", "zero", "payscore", "", http.StatusOK, 20000},
+		// #2980（Owner 2026-12-04）：乐器本身零押金不豁免评测 —— zero + payscore 未评测必须拒绝。
+		{"enforce=true zero(payscore) 零押金未评估拒绝", "true", "zero", "payscore", "", http.StatusForbidden, 40320},
 		{"enforce=true zero(payscore) 已通过放行", "true", "zero", "payscore", "approved", http.StatusOK, 20000},
 		{"enforce=true 乐器零押金放行", "true", "zero", "", "", http.StatusOK, 20000},
 		{"enforce=true full 未评估拒绝", "true", "full", "payscore", "", http.StatusForbidden, 40320},
@@ -210,7 +211,8 @@ func TestCreditPayloadPackage(t *testing.T) {
 	assert.Equal(t, expire.Format(time.RFC3339), payload["credit_package_expire_at"])
 	assert.Equal(t, false, payload["mock"])
 
-	// 负例：乐器零押金（internal）不应再要求评估。
+	// 负例：历史空路径（`credit_path=""`）的零押金单不要求评估（#2418 R3 兼容）。
+	// 注意：判据是「历史空路径 + 押金 0」，不是「乐器零押金」——新单一律 payscore。
 	freeOrder := &models.Order{DepositTier: models.DepositTierZero, DepositCreditPath: ""}
 	assert.Equal(t, false, mockHandler.creditPayload(freeOrder)["requires_assessment"])
 

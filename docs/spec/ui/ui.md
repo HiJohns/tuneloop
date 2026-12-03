@@ -4032,7 +4032,7 @@ components/
 
 ### 8.2 支付页「微信信用评测」入口
 
-- `reduced` / `zero` 订单在 `credit_state != approved` 时，支付页展示「微信信用评测」入口并禁用支付按钮。
+- `full` / `reduced` / `zero` 三档一致（`#2418` / `#2980`）：`PAYSCORE_ENFORCE=true` 时只要 `credit_state != approved`，支付页展示「微信信用评测」入口并禁用支付按钮。`zero` 的 `payscore` 新单同样必须 `approved`（零押金不豁免评测）。
 - 入口跳转信用评测页；评测通过后回到支付页，金额与所选档位一致。
 
 ### 8.3 信用评测页契约
@@ -4040,7 +4040,10 @@ components/
 - 页面只接收 `order_id`（由后端返回 `risk_amount_cents` / `tier`）；不再接收前端传入的 `tier`/风险金额。
 - 唯一微信交接点：小程序 `wx.openBusinessView`；H5 暂未启用（见 §8.4）。
 - `return_path`：评测完成后返回的站内路径（默认支付页），仅允许站内相对路径。
-- 评测标的金额 = 乐器原价（`risk_amount_cents`），不得显示「—」。
+- 评测标的金额 = 乐器原价（`risk_amount_cents`），不得显示「—」；金额尚未返回（`risk_amount_cents <= 0`）时显示「待微信返回」。
+- **「无需评测」终态**（#2980，只可能出现在历史非 payscore 零押金单）：`requires_assessment=false` 时展示「本单无需信用评测，可直接支付」，主按钮为「返回继续支付」，且**不得**自动补建评测（后端必返回 `40002`）。
+- **失败出口**（#2980）：发起评测失败（`40002` / `502` / 状态拉取失败）时必须提供可点的「返回订单」出口，禁止只留 disabled 按钮。
+- `pending` 且未 `approved` 时**不得**展示「返回继续支付」（否则二次死路），该状态只允许拉起评测或返回订单。
 
 ### 8.4 H5 / weapp 差异
 

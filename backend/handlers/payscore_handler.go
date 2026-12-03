@@ -94,7 +94,9 @@ func (h *PayscoreHandler) CreateAssessment(c *gin.Context) {
 		return
 	}
 	if !services.RequiresCreditApprovalForOrder(order.DepositTier, order.DepositCreditPath, orderDepositCents(&order)) {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "该押金档位无需信用评估"})
+		// #2980：豁免由「信用路径 + 押金」共同决定（仅历史非 payscore 零押金单），
+		// 不再是档位自身属性；文案不得把豁免说成「该档位无需评估」。
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "该订单无需信用评估（历史零押金订单）"})
 		return
 	}
 	switch order.CreditState {

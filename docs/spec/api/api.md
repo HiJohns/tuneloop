@@ -8742,9 +8742,11 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 ### 15.2 接口
 
-- `POST /api/user/orders/:id/credit-assessment`：创建/复用支付分服务单；已 `approved` 直接返回现状，`pending` 复用同一 `credit_service_order_no`（不重复建单）。返回 `credit_state`、`credit_service_order_no`、`risk_amount_cents`。
-- `GET /api/user/orders/:id/credit-status`：查询并推进状态机（pending → approved/rejected），返回同上字段。
-- **支付闸门**：`reduced` / `zero` 订单在 `credit_state != approved` 时，支付接口返回 400 并提示先完成微信信用评测；`full` 不受影响。
+- `POST /api/orders/:id/credit-assessment`：创建/复用支付分服务单；已 `approved` 直接返回现状，`pending` 复用同一 `credit_service_order_no`（不重复建单）。返回 `credit_state`、`credit_service_order_no`、`risk_amount_cents`、`requires_assessment`。
+- `GET /api/orders/:id/credit-status`：查询并推进状态机（pending → approved/rejected），返回同上字段。
+- `requires_assessment`（#2980）：是否需要信用评测，由 `services.RequiresCreditApprovalForOrder(tier, credit_path, orders.deposit)` 唯一判定 —— `full` / `reduced` 恒为 `true`；`zero` 在 `deposit_credit_path=payscore`（新单一律 payscore）时为 `true`，仅「历史非 payscore 且 `orders.deposit=0`」的订单为 `false`。发起评测闸门、支付闸门、页面载荷三处共用同一判定，不得各自内联。
+- **支付闸门**：`PAYSCORE_ENFORCE=true` 时 `full` / `reduced` / `zero` 三档一致 —— `credit_state != approved` 一律拦截（HTTP 403 / 业务码 `40320`）。零押金 payscore 新单不豁免评测（评估标的 = 乐器原价，Owner 2026-12-04 裁定）；豁免只限历史非 payscore 零押金单。
+- **`40002` 两种触发条件**：① 历史非 payscore 零押金单调用发起评测（该订单无需信用评估）；② 乐器原价 `<= 0`，无法确定评估标的（不得伪造成功）。
 
 ### 15.3 配置
 

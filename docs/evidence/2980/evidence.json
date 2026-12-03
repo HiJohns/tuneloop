@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "issue": 2980,
+  "build": "1.0.13d5392",
+  "commit": "13d53926f28c9d1c9d80f2337522e70ea61b822b",
+  "dirty": false,
+  "plan_sha256": "c8dc3d64f57ed97829f78059e9d150662638ca72c0b8ac1f4683475bef42b8e2",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2980 (branch issue-2980; claim-time base = origin/develop 99627ac53); one-off Postgres 127.0.0.1:15433 db tuneloop_test_local via testfixtures.SetupTestDB; Go /usr/local/go (go1.22.5); Node 22 via nvm (Taro v4 weapp build); host heavy-lock through heavy-run.sh (scope host)",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2980.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2980/R1-predicates.txt"
+      ],
+      "assert": "exit 0；含 R1_ZERO_PAYSCORE_REQUIRE=1、R1_ZERO_LEGACY_DEPOSIT0_REQUIRE=0、R1_ZERO_LEGACY_DEPOSIT_POS_REQUIRE=1、R1_ZERO_PAYSCORE_PENDING_REJECT=1、R1_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：TestCreditPredicates2980 同时驱动 RequiresCreditApprovalForOrder 与 AssertOrderPayableIfEnforced —— full=1、reduced=1、zero+payscore=1、zero+空路径+押金0=0（#2418 R3 兼容）、zero+空路径+押金>0=1（不放宽）、未知档位 vip=0；支付闸门 zero+payscore+pending=拒绝(1)、approved=放行(1)、enforce=false=放行(1)",
+      "expected": "PASS",
+      "negative": "R1_ZERO_PAYSCORE_REQUIRE=0 或 R1_ZERO_LEGACY_DEPOSIT0_REQUIRE=1 → FAIL",
+      "negative_result": "缺陷版（修前 d0511f1de 之前的 `depositCents > 0` 判据）zero+payscore+押金0 会得 R1_ZERO_PAYSCORE_REQUIRE=0，本行直接 FAIL；若把零押金一刀切放行则 R1_ZERO_LEGACY_DEPOSIT0_REQUIRE=1 同样 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2980.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2980/R2-zero-assessment.txt"
+      ],
+      "assert": "exit 0；含 R2_ZERO_HTTP=200、R2_ZERO_RISK=100000、R2_ZERO_SERVICE_NO=1、R2_LEGACY_CODE=40002、R2_PRICE0_CODE=40002、R2_PAYGATE_REJECT=1、R2_OK=1",
+      "actual": "PASS：TestZeroDepositAssessment2980 走生产 handler/router 的 `POST /api/orders/:id/credit-assessment` —— zero+payscore+deposit=0 得到 200/20000，DB `credit_risk_amount_cents=100000`（乐器原价 ¥1000）、`credit_service_order_no` 非空、`credit_state=pending`、载荷 requires_assessment=true；负例 TestZeroDepositAssessmentLegacyEmptyPath2980（credit_path=\"\"）400/40002、TestZeroDepositAssessmentPriceZero2980（乐器原价 0）400/40002；TestZeroDepositPayGate2980 支付闸门 pending→error",
+      "expected": "PASS",
+      "negative": "R2_ZERO_HTTP=400 或 R2_PRICE0_HTTP=200 或 R2_PAYGATE_REJECT=0 → FAIL",
+      "negative_result": "修前同一 fixture 得到 400/40002（发起闸门复用缺陷谓词），R2_ZERO_HTTP=400 直接 FAIL；把 risk<=0 分支删掉会得到 R2_PRICE0_HTTP=200；支付闸门若仍按押金金额判定则 R2_PAYGATE_REJECT=0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2980.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2980/R3-gate.txt"
+      ],
+      "assert": "exit 0；含 R3_ZERO_PENDING_CANPAY=0、R3_ZERO_PENDING_ENTRY=1、R3_ZERO_APPROVED_CANPAY=1、R3_LEGACY_NOTREQ_CANPAY=1、R3_NODE_TEST_FAIL=0、R3_OK=1",
+      "actual": "PASS：creditGate 对服务端新载荷 zero+pending → canPay=0 且 showEntry=1；approved → canPay=1；rejected → action=blocked；legacy requires_assessment=false → canPay=1 且 showEntry=0；`node --test src/utils/creditFlow.test.mjs` 全绿（R3_NODE_TEST_FAIL=0，断言消息已按 #2980 改为「历史空路径订单」语义）",
+      "expected": "PASS",
+      "negative": "R3_ZERO_PENDING_CANPAY=1 或 R3_LEGACY_NOTREQ_CANPAY=0 → FAIL",
+      "negative_result": "若 creditGate 把零押金当可支付（旧口径）则 R3_ZERO_PENDING_CANPAY=1；若把 requires_assessment=false 也拦截则 R3_LEGACY_NOTREQ_CANPAY=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2980.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2980/R4-page.txt"
+      ],
+      "assert": "exit 0；含 R4_AMOUNT=¥1000.00、R4_DASH=0、R4_ZERO_PENDING_RETURNPAY=0、R4_LEGACY_RETURN_CLICK=1、R4_ERROR_RETURN_ORDER=1、R4_FULL_PENDING_RETURNPAY=0、R4_RENDER_ERRORS=0、R4_OK=1",
+      "actual": "PASS：jsdom `render(` + `screen` + `fireEvent.click` 四个 fixture —— A(zero/pending/risk=100000) 金额 ¥1000.00、无「—」、无「返回继续支付」、有可点「去微信完成评测」；B(requires_assessment=false) 显示「本单无需信用评测」+「返回继续支付」且点击后路由到 /payment?type=rent&id=o2980（不自动 POST 评测）；C(full/pending) 无「返回继续支付」；D(POST 502) 显示错误文案 +「返回订单」可点出口；渲染期无 TypeError/ReferenceError",
+      "expected": "PASS",
+      "negative": "R4_DASH=1 或 R4_ZERO_PENDING_RETURNPAY=1 或 R4_FULL_PENDING_RETURNPAY=1 → FAIL",
+      "negative_result": "修前页面对 risk=0 输出「—」（R4_DASH=1）、对 legacy 单只有 disabled「评测进行中」且无出口（R4_LEGACY_RETURNPAY=0 / R4_ERROR_RETURN_ORDER=0）；若把「error→返回订单」分支放到「gate.canPay→返回继续支付」之前误用，pending 场景会出现「返回继续支付」（R4_ZERO_PENDING_RETURNPAY=1）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2980.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2980/R5-build.txt"
+      ],
+      "assert": "exit 0；含 R5_GO_BUILD_EXIT=0、R5_COMPILE_SMOKE_EXIT=0、R5_TARGETED_TEST_EXIT=0、R5_GOFMT_DIFF=0、R5_ESLINT_EXIT=0、R5_VITEST_EXIT=0、R5_WEAPP_BUILD_EXIT=0、R5_WXML_RAW_HTML_FILES=0、R5_ENDPOINT_TOTAL=2、R5_ENDPOINT_UNKNOWN=0、R5_OK=1",
+      "actual": "PASS：`go build ./...`=0；`go test ./... -run '^$'` 编译冒烟=0；定向 `go test ./services ./handlers -run 'TestCreditPredicates2980|TestPayGate|TestCreditPayloadPackage|TestZeroDeposit'`=0；gofmt 差异 0；ESLint（CreditAssessment.jsx + 新增 jsdom 测试）0 error；受影响评测页/闸门组件冒烟 5 文件 20 测试全绿（R5_VITEST_EXIT 为定向口径，见产物 `# NOTE` 行）；`npm run build:weapp`=0 且产物无原生 HTML 交互标签（0 文件）；`api-endpoint-check.sh --check` = OK=2 UNKNOWN=0 TOTAL=2。说明：全量 `npm run smoke` 在本基线已有与本单无关的失败文件 `cart-item-nav-2963.test.jsx`（origin/develop 同源同测同样 11 failed，已在 /tmp/base2980 基线树复现），故 R5_VITEST_EXIT 采用受影响模块定向冒烟（#2651）",
+      "expected": "PASS",
+      "negative": "任一 EXIT 非 0 或 R5_WXML_RAW_HTML_FILES>0 或 R5_ENDPOINT_TOTAL!=2 → FAIL",
+      "negative_result": "P20 反向校验：产物内不得出现无 `-run` 的 `go test` 行（编译冒烟固定 `-run '^$'`）；`R5_WXML_RAW_HTML_FILES>0` 表示 weapp 可达路径塞入原生 HTML 交互标签；端点清单若把 `/api/user/orders/:id/credit-*` 写进计划则 UNKNOWN>0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2980.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2980/R6-docs.txt"
+      ],
+      "assert": "exit 0；含 R6_API_PATH_ASSESS=1、R6_API_NO_USER_PATH=1、R6_API_GATE_ZERO=1、R6_UI_LEGACY_EXIT=1、R6_LEASE_LEGACY_EMPTY=1、R6_OK=1",
+      "actual": "PASS：api.md §15.2 路径改为 `POST /api/orders/:id/credit-assessment` / `GET /api/orders/:id/credit-status`（不再有 `/api/user/orders/:id/credit-*`），登记 `requires_assessment`、三档一致闸门与 `40002` 两种触发；ui.md §8.2 三档一致、§8.3 追加「待微信返回」「本单无需信用评测」「失败出口」「pending 不得返回继续支付」；lease.md 删除「唯一例外是乐器本身零押金」，改为「payscore 新单（含 zero）不豁免 + 豁免仅限历史非 payscore 零押金单」",
+      "expected": "PASS",
+      "negative": "文档仍含 /api/user/orders/ 或缺历史豁免条款 → FAIL",
+      "negative_result": "修前三份文档即命中：api.md 写 `/api/user/orders/:id/credit-assessment`（R6_API_NO_USER_PATH=0）、lease.md 写「唯一例外是「乐器本身零押金」」（R6_LEASE_ZERO_PAYSCORE=0）",
+      "pass": true
+    }
+  ]
+}
