@@ -1,16 +1,16 @@
 {
   "issue": 2747,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2747/tmp/pre-ready-2747.Mn2Mx5/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2747/tmp/pre-ready-2747.ETwBhe/plan.md",
   "plan_sha256": "6b05b8ffd359b18e3a5a595d23e5d0815187c926acd2fa9b96370f3b81a0c2ac",
   "config_sha": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
   "provenance": {
-    "build": "1.0.e6fa58f60",
-    "commit": "e6fa58f60f6bf2f03b12570b50f25b74b96b0789",
+    "build": "1.0.c5b6d3637",
+    "commit": "c5b6d3637fb1395223da67dc971ab59c242c02e5",
     "dirty": false
   },
-  "summary": "tmp/fix-summary-2747-r4.md",
-  "timestamp": "20261202-222623",
+  "summary": "tmp/pre-ready-2747-summary.md",
+  "timestamp": "20261203-003343",
   "checks": [
     {
       "id": "P1",
@@ -75,7 +75,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache(reused:non-input) baseline=cache"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=cache"
     },
     {
       "id": "P6",
