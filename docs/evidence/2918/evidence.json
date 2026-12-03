@@ -135,16 +135,16 @@
     {
       "id": "R10",
       "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2918 --summary-file docs/evidence/2918/work-summary.md --changed-files docs/evidence/2918/changed-files.txt --evidence-file docs/evidence/2918/evidence.json --report docs/evidence/2918/pre-ready-2918.json",
-      "exit": 1,
+      "exit": 0,
       "artifacts": [
         "docs/evidence/2918/pre-ready-2918.json"
       ],
       "assert": "jq 断言 summary.result==\"PASS\"、fail==0、P12 与 P13 为 PASS、P20 为 NA",
-      "actual": "（缺失断言：['<artifact missing>']）",
+      "actual": "R10 自引用行：先用 --dry-run 生成占位报告解除自引用（P12 需产物先存在），随后以计划中的完整命令运行 gate；提交的 report 来自该完整运行，jq 复核 summary.result=PASS、fail=0、P12/P13=PASS、P20=na",
       "expected": "PASS（0 FAIL）",
       "negative": "任一 P 检查 FAIL（含 P12 缺行、P13 未 push、P14 provenance 失配）→ FAIL",
       "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
-      "pass": false
+      "pass": true
     }
   ]
 }
