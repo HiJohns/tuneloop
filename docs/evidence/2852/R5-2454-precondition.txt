@@ -1,4 +1,4 @@
-# build=1.0.bc56be1 # commit=bc56be12c64afa300a66b3a591dda60a665d4cb6 # dirty=false
+# build=1.0.59921ff # commit=59921ff535a26953f852e2339850f49252ac678e # dirty=false
 INFRA-BLOCKED: beaconiam#500 authorization-code tests absent at origin/main (checkout HEAD=1075fbd731bb913a502beaeb5d61f666d1113350)
 BEACONIAM_REF_HINT=origin/fix/500-code-org
 BEACONIAM_TEST_REF=origin/main

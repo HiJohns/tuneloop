@@ -1,30 +1,21 @@
-# build=1.0.bc56be1 # commit=bc56be12c64afa300a66b3a591dda60a665d4cb6 # dirty=false
-# build=1.0.bc56be12c # commit=bc56be12c64afa300a66b3a591dda60a665d4cb6 # dirty=false
-[WARNING] No .env file found in common paths
-2026/12/02 19:14:10 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2461 sslmode=disable
-2026/12/02 19:14:10 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2461
-2026/12/02 19:14:10 [DB] Connected to database 'tuneloop_test_2461'
-=== RUN   TestUpdateMerchantAdminTransferReplacesBindDemote_2461
-2026/12/02 19:14:11 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2461 sslmode=disable
-2026/12/02 19:14:11 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2461
-2026/12/02 19:14:11 [DB] Connected to database 'tuneloop_test_2461'
-
-2026/12/02 19:14:12 [32m/tmp/opencode/tuneloop/wt-2852/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
-[0m[31;1m[566.059ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
-2026/12/02 19:14:12 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33475, clientID=test-ns, namespace=test-ns
-2026/12/02 19:14:12 [IAMClient] Transferred org f15f4bd0-08a4-4d43-8659-c016654a0d4f ownership to user 2ed3e535-589b-45b6-9482-0e82cc905c17 (user token)
-2026/12/02 19:14:12 [UpdateMerchant] ownership transferred merchant=8a46020d-137b-47a3-8bc4-908f1a10660c previous_owner=76bae1c7-0e0a-4505-9e5e-fe34fdbdac69 new_owner=0e6e2285-204d-4b8a-8dbf-5114eec59d0a
-    member_role_iam_fail_2461_test.go:352: STATUS=200 IAM_TRANSFER_CALLS=1 IAM_BIND_CALLS=0 IAM_ROLE_CALLS=0 IAM_UNBIND_CALLS=0 ADMIN_UID_SWITCHED=1
---- PASS: TestUpdateMerchantAdminTransferReplacesBindDemote_2461 (1.20s)
-PASS
-ok  	tuneloop-backend/handlers	2.042s
-TESTS_EXECUTED=1
-SOURCE_ARTIFACT=docs/evidence/2461/R6-merchant-compensate.txt
+# build=1.0.59921ff # commit=59921ff535a26953f852e2339850f49252ac678e # dirty=false
+REGEN_ARTIFACT=docs/evidence/2852/regen-2461-r6/R6-merchant-compensate.txt
+--- regen log (verify-2461.sh r6)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d at_ms=1796256357961 wait_ms=171
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d wait_ms=171
+ARTIFACT=docs/evidence/2852/regen-2461-r6/R6-merchant-compensate.txt
+RESULT: PASS (r6)
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796256367942 hold_ms=9981
+STATUS=200
+ADMIN_UID_SWITCHED=1
+IAM_TRANSFER_CALLS=1
+IAM_BIND_CALLS=0
 SELECTOR=TestUpdateMerchantAdminTransferReplacesBindDemote_2461
 REAL_PASS_LINE=1
-NEW_OWNER_SEMANTICS=1
-NO_HALF_STATE=1
+OLD_SEMANTICS_ABSENT=1
 GO_TEST_EXIT=0
+HISTORICAL_ARTIFACT_UNTOUCHED=1
+TESTS_EXECUTED_GE1=1
 TESTS_EXECUTED=1
 RESULT: PASS
 ROW=r3

@@ -1,15 +1,20 @@
-# build=1.0.bc56be1 # commit=bc56be12c64afa300a66b3a591dda60a665d4cb6 # dirty=false
+# build=1.0.59921ff # commit=59921ff535a26953f852e2339850f49252ac678e # dirty=false
 BASH_N_EXIT=0
 --- go build ./...
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-58a1e25d at_ms=1796239169841 wait_ms=300873
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-58a1e25d wait_ms=300873
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796239186160 hold_ms=16319
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d at_ms=1796256379913 wait_ms=182
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d wait_ms=182
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796256393940 hold_ms=14027
 BUILD_EXIT=0
 --- verify-2461.sh r5 (regression)
-ARTIFACT=/tmp/opencode/tuneloop/wt-2852/tmp/evidence-2852/2461-regression/R5-template-errors.txt
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d at_ms=1796256394258 wait_ms=-251
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d wait_ms=-251
+ARTIFACT=/home/coder/tuneloop-wt/tuneloop/wt-2852/tmp/evidence-2852/2461-regression/R5-template-errors.txt
 RESULT: PASS (r5)
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796256402167 hold_ms=7909
 R5_REGRESSION_EXIT=0
 R5_REGRESSION_PASS=1
+TESTS_EXECUTED_GE1=1
 TESTS_EXECUTED=1
+FAIL_MARKER_WIRED=2
 RESULT: PASS
 ROW=r7

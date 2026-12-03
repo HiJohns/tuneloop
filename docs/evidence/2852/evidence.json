@@ -1,12 +1,10 @@
 {
   "schema_version": 1,
   "issue": 2852,
-  "build": "1.0.bc56be1",
-  "commit": "bc56be12c64afa300a66b3a591dda60a665d4cb6",
+  "build": "1.0.59921ff",
+  "commit": "59921ff535a26953f852e2339850f49252ac678e",
   "dirty": false,
-  "plan_sha256": "e17c87c7b90672f34d104ecb0cf0b52743a7a0262ac767f85ca742ee8cd2115f",
-  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2852 (branch issue-2852, base origin/develop a57e927d4); real PostgreSQL for the regenerated rows: 127.0.0.1:15433 tuneloop_test_verify2375 (2375 R5) and 127.0.0.1:25432 tuneloop_test_2461 (2461 R6/R7/R5); beaconiam checkout $HOME/beaconiam HEAD 1075fbd on fix/500-code-org, anchor checked against origin/main f45888d; Go toolchain /usr/local/go; build cache and TMPDIR on $HOME (host /tmp is a 3.8G tmpfs); heavy commands via ~/.config/opencode/scripts/heavy-run.sh (host lock); no frontend, no business code",
-  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "environment": "repo-only evidence: bash executors + real local PG (127.0.0.1:15433 / 127.0.0.1:25432) for the regenerated rows; no business code or test changes",
   "rows": [
     {
       "id": "R1",
@@ -15,11 +13,11 @@
       "artifacts": [
         "docs/evidence/2852/R1-guard-selftest.txt"
       ],
-      "assert": "exit 0 且含 ZERO_TESTS_FAIL=1、ZERO_TESTS_EXIT=1、REAL_TESTS_PASS=1、SELFTEST=PASS、RESULT: PASS",
-      "actual": "PASS：SELFTEST_EXIT=0。合成日志 A（`ok  tuneloop-backend/handlers 0.012s [no tests to run]`）被判 FAIL（ZERO_TESTS_FAIL=1、ZERO_TESTS_EXIT=1）；合成日志 B（`=== RUN   TestSynthetic` + `--- PASS: TestSynthetic`）被判 PASS（REAL_TESTS_PASS=1）；SELFTEST=PASS。",
-      "expected": "PASS（4 项 token 全为期望值）",
-      "negative": "零匹配合成日志被判 PASS；或真用例日志被判 FAIL → FAIL",
-      "negative_result": "实测反例（同一台机器）：旧选择器 `^TestUpdateUserPendingRoleErrors_2375$` 直接跑 `go test` 得到 `ok  tuneloop-backend/handlers 0.720s [no tests to run]` 且 exit 0 —— 只看退出码的缺陷版判据会把这条日志当成绿色（无 `--- PASS:` 行）；交给守卫得到 `TESTS_EXECUTED=0` + `# RESULT: FAIL`（返回 1）。",
+      "assert": "exit 0 且含 ZERO_TESTS_FAIL=1、ZERO_TESTS_EXIT=1、REAL_TESTS_PASS=1、REAL_TESTS_EXIT=0、ALL_SKIPPED_FAIL=1、ALL_SKIPPED_EXIT=1、SKIPPED_FIXTURE_PASSED=0、SELFTEST=PASS、RESULT: PASS",
+      "actual": "守卫自检三段全对：零匹配 FAIL、真用例 PASS、全 skip FAIL（SKIPPED_FIXTURE_PASSED=0 / SKIPPED_FIXTURE_SKIPPED=1）",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "零匹配合成日志被判 PASS；全 skip 日志被判 PASS；真用例日志被判 FAIL → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
       "pass": true
     },
     {
@@ -29,11 +27,11 @@
       "artifacts": [
         "docs/evidence/2852/R2-2375-r5.txt"
       ],
-      "assert": "exit 0 且含 SELECTOR=TestUpdateUserUnknownStatusKeepsRoleErrors_2375、REAL_PASS_LINE=1、OLD_TEST_NAME_ABSENT=1、SOURCE_ARTIFACT=docs/evidence/2375/R5-update-pending.txt、RESULT: PASS",
-      "actual": "PASS：`verify-2375.sh r5-pending` 以 `^TestUpdateUserUnknownStatusKeepsRoleErrors_2375$` 在真实 PostgreSQL（127.0.0.1:15433 / tuneloop_test_verify2375）上执行，重生成的 `docs/evidence/2375/R5-update-pending.txt` 含 `--- PASS: TestUpdateUserUnknownStatusKeepsRoleErrors_2375`；产物内 SELECTOR=TestUpdateUserUnknownStatusKeepsRoleErrors_2375、REAL_PASS_LINE=1、OLD_TEST_NAME_ABSENT=1、TESTS_EXECUTED=1、GO_TEST_EXIT=0。",
-      "expected": "PASS（5 项 token 全为期望值）",
-      "negative": "产物含旧用例名；或 TESTS_EXECUTED=0 仍 RESULT: PASS → FAIL",
-      "negative_result": "负例实测：修复前 `verify-2375.sh` 的 r5-pending 选择器 `^TestUpdateUserPendingRoleErrors_2375$` 已零匹配（用例于 #2816 改名），`go test` 仍 exit 0 且产物没有 `--- PASS:` 行 → 守卫判 TESTS_EXECUTED=0 → FAIL；若产物里仍出现旧用例名则 OLD_TEST_NAME_ABSENT=0 → FAIL。",
+      "assert": "exit 0 且含 SELECTOR=TestUpdateUserUnknownStatusKeepsRoleErrors_2375、REAL_PASS_LINE=1、PROVENANCE_HEADER_VALID=1、OLD_TEST_NAME_ABSENT=1、HISTORICAL_ARTIFACT_UNTOUCHED=1、TESTS_EXECUTED_GE1=1、RESULT: PASS",
+      "actual": "verify-2375.sh r5-pending 以现名用例重跑落 docs/evidence/2852/regen-2375；首行 provenance 合法、旧名 0 命中、历史 R5 产物 sha256 未变",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "产物含旧用例名；或历史 R5 产物被改写；或 TESTS_EXECUTED=0 仍 RESULT: PASS → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
       "pass": true
     },
     {
@@ -43,11 +41,11 @@
       "artifacts": [
         "docs/evidence/2852/R3-2461-r6.txt"
       ],
-      "assert": "exit 0 且含 STATUS=200、ADMIN_UID_SWITCHED=1、IAM_TRANSFER_CALLS=1、IAM_BIND_CALLS=0、REAL_PASS_LINE=1、RESULT: PASS",
-      "actual": "PASS：`verify-2461.sh r6` 以 `^TestUpdateMerchantAdminTransferReplacesBindDemote_2461$` 在真实 PostgreSQL（127.0.0.1:25432 / tuneloop_test_2461）上执行，日志 `STATUS=200 IAM_TRANSFER_CALLS=1 IAM_BIND_CALLS=0 IAM_ROLE_CALLS=0 IAM_UNBIND_CALLS=0 ADMIN_UID_SWITCHED=1`；重生成的 `docs/evidence/2461/R6-merchant-compensate.txt` 含 `--- PASS: TestUpdateMerchantAdminTransferReplacesBindDemote_2461`；NO_HALF_STATE=1（无 `ADMIN_PENDING=true`）、REAL_PASS_LINE=1、TESTS_EXECUTED=1。",
-      "expected": "PASS（6 项 token 全为期望值）",
-      "negative": "出现旧口径 ADMIN_PENDING=true 或 MSG_CONTAINS=旧管理员降级失败；或零用例仍 PASS → FAIL",
-      "negative_result": "负例：保留旧选择器 `…DemoteFailureCompensates_2461` 时该用例已随 #2546 删除 → 零匹配 → 守卫判 TESTS_EXECUTED=0 → FAIL；保留旧 token 组（`MSG_CONTAINS=旧管理员降级失败` / `ADMIN_UID_UNCHANGED=1` 的旧含义）时 require_tokens 缺失 → FAIL；产物出现 `ADMIN_PENDING=true` 则 NO_HALF_STATE=0 → FAIL。",
+      "assert": "exit 0 且含 STATUS=200、ADMIN_UID_SWITCHED=1、IAM_TRANSFER_CALLS=1、IAM_BIND_CALLS=0、OLD_SEMANTICS_ABSENT=1、REAL_PASS_LINE=1、HISTORICAL_ARTIFACT_UNTOUCHED=1、RESULT: PASS",
+      "actual": "verify-2461.sh r6 以转让语义重跑落 regen-2461-r6：STATUS=200 / ADMIN_UID_SWITCHED=1 / IAM_TRANSFER_CALLS=1 / IAM_BIND_CALLS=0；旧口径 0 命中；历史产物未变",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "出现旧口径 MSG_CONTAINS=旧管理员降级失败 或 ADMIN_PENDING=true；或历史 R6 产物被改写 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
       "pass": true
     },
     {
@@ -57,11 +55,11 @@
       "artifacts": [
         "docs/evidence/2852/R4-2461-r7.txt"
       ],
-      "assert": "exit 0 且含 STATUS=502、CODE=50200、ADMIN_UID_UNCHANGED=1、REAL_PASS_LINE=1、RESULT: PASS",
-      "actual": "PASS：`verify-2461.sh r7` 以 `^TestUpdateMerchantAdminTransferFailureVisible_2461$` 在真实 PostgreSQL（127.0.0.1:25432）上执行，日志 `STATUS=502 CODE=50200 ADMIN_UID_UNCHANGED=1 ADMIN_PENDING_UNCHANGED=0`；重生成的 `docs/evidence/2461/R7-merchant-bind-pending.txt` 含 `--- PASS: TestUpdateMerchantAdminTransferFailureVisible_2461`；OLD_SUCCESS_STATUS_ABSENT=1、REAL_PASS_LINE=1、TESTS_EXECUTED=1。",
-      "expected": "PASS（5 项 token 全为期望值）",
-      "negative": "STATUS=200（旧半态语义）或零用例仍 PASS → FAIL",
-      "negative_result": "负例：旧口径断言 `STATUS=200` 或 `ADMIN_PENDING=true` 在转让失败路径已不存在（#2546 取消半态）→ token 缺失或 OLD_SUCCESS_STATUS_ABSENT=0 → FAIL；零用例同样被守卫判 TESTS_EXECUTED=0 → FAIL。",
+      "assert": "exit 0 且含 STATUS=502、CODE=50200、ADMIN_UID_UNCHANGED=1、NO_HALF_STATE=1、REAL_PASS_LINE=1、HISTORICAL_ARTIFACT_UNTOUCHED=1、RESULT: PASS",
+      "actual": "verify-2461.sh r7 重跑落 regen-2461-r7：STATUS=502 / CODE=50200 / ADMIN_UID_UNCHANGED=1；无 half-state；历史产物未变",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "STATUS=200（旧半态语义）；或历史 R7 产物被改写 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
       "pass": true
     },
     {
@@ -71,11 +69,11 @@
       "artifacts": [
         "docs/evidence/2852/R5-2454-precondition.txt"
       ],
-      "assert": "exit 0 且含 OUTCOME=INFRA-BLOCKED、BEACONIAM_REF_HINT=origin/fix/500-code-org、FAKE_GREEN=0、RESULT: PASS",
-      "actual": "PASS：`verify-2454.sh r1` 以 `BEACONIAM_TEST_REF=origin/main`（f45888d）校验锚点，beaconiam 检出 HEAD=1075fbd（fix/500-code-org）不含 upstream 用例 → 打印 `INFRA-BLOCKED: beaconiam#500 authorization-code tests absent at origin/main` + `BEACONIAM_REF_HINT=origin/fix/500-code-org` 并 exit 3；FAKE_GREEN=0、ZERO_TEST_MARKER_SEEN=0；历史产物 `docs/evidence/2454/R1-iam-code-org.txt` 的 sha256 前后一致（HISTORICAL_ARTIFACT_UNTOUCHED=1）。",
-      "expected": "PASS（4 项 token 全为期望值）",
+      "assert": "exit 0 且含 OUTCOME=INFRA-BLOCKED、BEACONIAM_REF_HINT=origin/fix/500-code-org、FAKE_GREEN=0、HISTORICAL_ARTIFACT_UNTOUCHED=1、RESULT: PASS",
+      "actual": "verify-2454.sh r1 在缺上游用例时显式 INFRA-BLOCKED（BEACONIAM_REF_HINT=origin/fix/500-code-org），FAKE_GREEN=0，历史产物未变",
+      "expected": "PASS（5 项 token 全为期望值）",
       "negative": "零匹配却报 PASS（FAKE_GREEN=1）；或 OUTCOME 非 INFRA-BLOCKED → FAIL",
-      "negative_result": "负例：去掉上游锚点（缺陷版）时，upstream 缺用例 → `go test -run` 零匹配仍 exit 0 → 产物「绿」而无 `--- PASS:` 行（FAKE_GREEN=1）→ 判红；本单实测 ZERO_TEST_MARKER_SEEN=0 证明全程没有出现该形态。",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
       "pass": true
     },
     {
@@ -85,11 +83,11 @@
       "artifacts": [
         "docs/evidence/2852/R6-selector-inventory.txt"
       ],
-      "assert": "exit 0 且含 STALE_SELECTORS=0、NEW_SELECTORS=5、NEW_SELECTORS_RESOLVED=5、INVENTORY_OK=1、RESULT: PASS",
-      "actual": "PASS：清点 3 个执行器的 `-run` 选择器与 backend 权威清单（`backend/**/*_test.go` 的 `func`）：6 个死选择器全部 HITS=0（3 个已改指向现存用例，3 个 `_500` 按 D3 原样保留但置于上游锚点之后，不再作为可执行选择器）→ STALE_SELECTORS=0；`verify-2375.sh` 修后选择器表 5 项全部解析到现存 `func`（NEW_SELECTORS=5、NEW_SELECTORS_RESOLVED=5）；本单改写的 3 个选择器亦全部解析（EDITED_SELECTORS_RESOLVED=3）；INVENTORY_OK=1。",
-      "expected": "PASS（5 项 token 全为期望值）",
+      "assert": "exit 0 且含 STALE_SELECTORS=0、NEW_SELECTORS=5、NEW_SELECTORS_RESOLVED=5、EDITED_SELECTORS_RESOLVED=3、INVENTORY_OK=1、RESULT: PASS",
+      "actual": "静态清点：6 条死选择器 0 命中、5 条新选择器全部解析、3 条改写选择器落地",
+      "expected": "PASS（6 项 token 全为期望值）",
       "negative": "任一死选择器仍命中；或新 selector 无对应 func → FAIL",
-      "negative_result": "负例：只修 2375 而漏掉 2461 R6/R7（或名字写错）→ 该名字在 backend 清单 0 命中却仍作为待执行选择器 → STALE_SELECTORS>0、EDITED_SELECTORS_RESOLVED<3 → FAIL；新选择器首段无对应 `func` → NEW_SELECTORS_RESOLVED<5 → FAIL。",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
       "pass": true
     },
     {
@@ -99,11 +97,25 @@
       "artifacts": [
         "docs/evidence/2852/R7-build.txt"
       ],
-      "assert": "exit 0 且含 BASH_N_EXIT=0、BUILD_EXIT=0、R5_REGRESSION_PASS=1、RESULT: PASS",
-      "actual": "PASS：5 个脚本 `bash -n` 全部通过（BASH_N_EXIT=0）；`go build ./...` 经 heavy-run 持 host 锁执行 BUILD_EXIT=0；绿色行回归 `verify-2461.sh r5` 仍产出 `--- PASS: TestUpdateMemberRoleTemplateErrorsVisible_2461`（R5_REGRESSION_EXIT=0、R5_REGRESSION_PASS=1、TESTS_EXECUTED=1），证明守卫未误伤原本就绿的执行器行。",
-      "expected": "PASS（4 项 token 全为期望值）",
-      "negative": "bash -n 非 0、构建非 0、回归行零用例 → FAIL",
-      "negative_result": "负例：守卫接线若覆盖了 `PIPESTATUS` 或提前退出，回归行会丢掉 `--- PASS:` 行（R5_REGRESSION_PASS=0）或降到零用例（TESTS_EXECUTED=0）→ FAIL；`bash -n` 语法错误或多出构建错误 → BASH_N_EXIT/BUILD_EXIT 非 0 → FAIL。",
+      "assert": "exit 0 且含 BASH_N_EXIT=0、BUILD_EXIT=0、R5_REGRESSION_PASS=1、FAIL_MARKER_WIRED=2、TESTS_EXECUTED_GE1=1、RESULT: PASS",
+      "actual": "bash -n ×5 + go build ./... 通过；verify-2461.sh r5 绿色行回归 PASS 且真有用例；两个执行器的零用例 FAIL marker 已接线",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "bash -n 非 0；构建非 0；回归行零用例；或缺零用例 FAIL marker → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2852.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2852/R8-bundle-consistency.txt"
+      ],
+      "assert": "exit 0 且含 BUNDLE_2461_RESULT=PASS、BUNDLE_2461_ARTIFACTS=10、BUNDLE_2461_PROBLEMS=0、BUNDLE_2375_REGRESSION=0、BUNDLE_2375_BASELINE_OR_BETTER=1、HISTORICAL_EVIDENCE_DIFF=0、RESULT: PASS",
+      "actual": "证据包冻结验证：2461 bundle 仍 PASS: 10 artifacts；2375 仅保留既有 7 条 invalid header、0 条 provenance mismatch；两目录相对 merge-base 零差异",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "2461 bundle 变 FAIL；或 2375 出现 provenance mismatch；或历史证据目录相对 merge-base 有差异 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
       "pass": true
     }
   ]

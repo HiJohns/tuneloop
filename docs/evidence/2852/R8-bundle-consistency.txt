@@ -1,0 +1,22 @@
+# build=1.0.59921ff # commit=59921ff535a26953f852e2339850f49252ac678e # dirty=false
+BUNDLE_2461_RESULT=PASS
+BUNDLE_2461_ARTIFACTS=10
+BUNDLE_2461_PROBLEMS=0
+BUNDLE_2375_REGRESSION=0
+BUNDLE_2375_PROBLEMS=7
+BUNDLE_2375_BASELINE_OR_BETTER=1
+HISTORICAL_EVIDENCE_DIFF=0
+MERGE_BASE=1032d4443fba2ede653a1d3461cc75dae6f5abc3
+--- evidence-artifacts.sh --issue 2461
+PASS: 10 artifacts
+--- evidence-artifacts.sh --issue 2375
+EA1: invalid provenance header: docs/evidence/2375/R1-role-errors.txt
+EA2: invalid provenance header: docs/evidence/2375/R2-role-update.txt
+EA3: invalid provenance header: docs/evidence/2375/R3-forbidden.txt
+EA4: invalid provenance header: docs/evidence/2375/R4-list-role.txt
+EA5: invalid provenance header: docs/evidence/2375/R5-update-pending.txt
+EA6: invalid provenance header: docs/evidence/2375/R6-iam-mapping.txt
+EA7: invalid provenance header: docs/evidence/2375/R7-role-column.md
+FAIL: 7 problem(s)
+RESULT: PASS
+ROW=r8
