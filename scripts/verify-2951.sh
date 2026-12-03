@@ -55,7 +55,38 @@ require_tokens() { # <log> <token...>
   if [ -n "$missing" ]; then echo "ASSERT_FAIL: missing tokens:$missing" >&2; return 1; fi
 }
 metric() { sed -n "s/^$2=\([0-9][0-9]*\)$/\1/p" "$1" | head -1; }
-presence() { if grep -Eq "$2" "$1"; then echo 1; else echo 0; fi; }
+
+# presence PATH PATTERN — 1 = 匹配存在，0 = 不存在。
+#
+# #2951 Round 1 audit Bug 1：旧实现 `grep -Eq "$2" "$1"` 对**目录**调用会返回 rc=2
+# （`grep: <dir>: Is a directory`），而旧实现只看真/假 → 落到 else 输出 0，使
+# SYNCUSER_DEFS / SYNCUSER_TYPES 在符号确实存在的树上也恒为 0（断言永不失败）。
+# 现在：递归扫描（grep -r），并且把退出码语义写死——
+#   rc=0 → 1，rc=1 → 0，rc>=2（目录误用/权限/正则错误）→ ASSERT_FAIL 并让整行失败。
+PRESENCE_ERR=0
+presence() {
+  local path="$1" pattern="$2" rc=0
+  grep -rEq -- "$pattern" "$path" 2>/dev/null || rc=$?
+  case "$rc" in
+    0) echo 1 ;;
+    1) echo 0 ;;
+    *)
+      echo "ASSERT_FAIL: presence scanner error rc=$rc (path=$path pattern=$pattern)" >&2
+      PRESENCE_ERR=1
+      echo "SCAN_ERROR"
+      ;;
+  esac
+}
+
+# prefix_tree — 本单**修前**树：删除 `backend/handlers/user.go` 的那个提交的父提交。
+# fixreview 在同一分支追加 fix commit 后，`<最新 fix>^` 已是「含修复」的树，
+# 用它取修前样本会得到空的/已迁移的基线（R1 正向控制与 R2 基线红样都会失去鉴别力）。
+prefix_tree() {
+  local deletion
+  deletion="$(git log --format=%H -1 --diff-filter=D -- backend/handlers/user.go)"
+  [ -n "$deletion" ] || deletion="$FIX_SHA"
+  git rev-parse "${deletion}^"
+}
 
 FIX_REF="${FIX_REF:-$(git rev-parse HEAD)}"
 FIX_SHA="$(git rev-parse "$FIX_REF")"
@@ -85,8 +116,13 @@ fi
 case "$MODE" in
   r1)
     provenance
-    fixture="$WORK/red-symbol-fixture.go"
-    cat > "$fixture" <<'GOFIX'
+    # 红样/正向控制都用**目录**（与生产扫描同一条代码路径）：audit Bug 1 指出旧红样用的是
+    # 单文件 fixture，红样通过并不能证明「对目录的生产扫描」有效。
+    red_dir="$WORK/red-symbol-dir"
+    clean_dir="$WORK/clean-dir"
+    prefix_dir="$WORK/prefix-handlers"
+    mkdir -p "$red_dir" "$clean_dir" "$prefix_dir"
+    cat > "$red_dir/red-symbol-fixture.go" <<'GOFIX'
 package fixture
 
 // #2951 red-symbol fixture: the three shapes the remover must detect.
@@ -98,14 +134,24 @@ func SyncUser() {}
 
 const route = "/api/user/sync"
 GOFIX
+    printf 'package fixture\n\n// nothing removed-invariant lives here.\nconst answer = 42\n' > "$clean_dir/clean-fixture.go"
+    # 正向控制：把**修前**真实的 user.go 放进目录，目录扫描必须报 1（证明能发现回流的 handler）。
+    # 修前树 = 删除 `backend/handlers/user.go` 的那个提交的父提交；fixreview 追加 fix commit 后
+    # `<最新 fix>^` 已不含 user.go，拿它当修前样本会让正向控制恒为 0（无鉴别力）。
+    prefix_sha="$(prefix_tree)"
+    git show "${prefix_sha}:backend/handlers/user.go" > "$prefix_dir/user.go" 2>/dev/null || : > "$prefix_dir/user.go"
     user_go_present=0; [ -f backend/handlers/user.go ] && user_go_present=1
     defs=$(presence backend/handlers '^func SyncUser\(')
     types=$(presence backend/handlers '^type SyncUser(Request|Response) struct')
     refs=$(grep -rn 'handlers\.User\b' backend 2>/dev/null | wc -l | tr -d ' ')
     route=$(presence backend/main.go '"/user/sync"')
-    red_defs=$(presence "$fixture" '^func SyncUser\(')
-    red_types=$(presence "$fixture" '^type SyncUser(Request|Response) struct')
-    red_route=$(presence "$fixture" '/api/user/sync')
+    red_defs=$(presence "$red_dir" '^func SyncUser\(')
+    red_types=$(presence "$red_dir" '^type SyncUser(Request|Response) struct')
+    red_route=$(presence "$red_dir" '/api/user/sync')
+    clean_defs=$(presence "$clean_dir" '^func SyncUser\(')
+    clean_types=$(presence "$clean_dir" '^type SyncUser(Request|Response) struct')
+    prefix_defs=$(presence "$prefix_dir" '^func SyncUser\(')
+    prefix_types=$(presence "$prefix_dir" '^type SyncUser(Request|Response) struct')
 
     echo "USER_GO_PRESENT=$user_go_present"
     echo "SYNCUSER_DEFS=$defs"
@@ -115,10 +161,20 @@ GOFIX
     echo "RED_DETECT_DEFS=$red_defs"
     echo "RED_DETECT_TYPES=$red_types"
     echo "RED_DETECT_ROUTE=$red_route"
+    echo "RED_CLEAN_DETECT_DEFS=$clean_defs"
+    echo "RED_CLEAN_DETECT_TYPES=$clean_types"
+    echo "PREFIX_POSITIVE_DEFS=$prefix_defs"
+    echo "PREFIX_POSITIVE_TYPES=$prefix_types"
+    echo "PREFIX_SOURCE_IS_PREFIX_TREE=$([ -s "$prefix_dir/user.go" ] && echo 1 || echo 0)"
+    echo "SCANNER_ERROR=$PRESENCE_ERR"
 
-    if [ "$user_go_present" != "0" ] || [ "$defs" != "0" ] || [ "$types" != "0" ] || [ "$refs" != "0" ] || [ "$route" != "0" ] \
-       || [ "$red_defs" != "1" ] || [ "$red_types" != "1" ] || [ "$red_route" != "1" ]; then
-      echo "ASSERT_FAIL: removal or red detector contract violated" >&2
+    if [ "$PRESENCE_ERR" != "0" ] \
+       || [ "$user_go_present" != "0" ] || [ "$defs" != "0" ] || [ "$types" != "0" ] || [ "$refs" != "0" ] || [ "$route" != "0" ] \
+       || [ "$red_defs" != "1" ] || [ "$red_types" != "1" ] || [ "$red_route" != "1" ] \
+       || [ "$clean_defs" != "0" ] || [ "$clean_types" != "0" ] \
+       || [ "$prefix_defs" != "1" ] || [ "$prefix_types" != "1" ] \
+       || [ "$( [ -s "$prefix_dir/user.go" ] && echo 1 || echo 0 )" != "1" ]; then
+      echo "ASSERT_FAIL: removal or red/positive/clean detector contract violated" >&2
       exit 1
     fi
     ;;
@@ -139,7 +195,8 @@ GOFIX
     row_absent=0; grep -Eq '^user\.go:SyncUser' docs/ops/bind-handwritten-baseline.txt || row_absent=1
 
     old_baseline="$WORK/baseline-old.txt"
-    git show "${FIX_SHA}^:docs/ops/bind-handwritten-baseline.txt" > "$old_baseline"
+    git show "$(prefix_tree):docs/ops/bind-handwritten-baseline.txt" > "$old_baseline"
+    echo "BASELINE_PREFIX_TREE=$(prefix_tree)"
     red_report="$WORK/report-red.txt"
     BIND_BASELINE_FILE="$old_baseline" bash scripts/scan-bind-code.sh --report > "$red_report" 2>&1 || true
     red_miss=$(metric "$red_report" BASELINE_MISS)
