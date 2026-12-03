@@ -123,6 +123,6 @@ P15 N/A / P16 N/A / P8 N/A / P10 N/A
 RESULT: PASS
 ```
 
-说明：首次 gate 运行的 P4 曾因宿主机 `/tmp`（3.8G tmpfs）写满导致 Go 链接失败（`No space left on device`）与测试库变量缺失而 FAIL；本轮在调用侧导出 `TMPDIR/GOTMPDIR`（指向 `~/.cache/ocbuild-2980/tmp`，根分区）与 `POSTGRES_*`/`TUNELOOP_DB=tuneloop_test_local` 后重跑，P4 通过。
+说明：首次 gate 运行的 P4 曾因宿主机 `/tmp`（3.8G tmpfs）写满导致 Go 链接失败（`No space left on device`）与测试库变量缺失而 FAIL；本轮在调用侧导出 TMPDIR/GOTMPDIR（指向 ~/.cache/ocbuild-2980/tmp，根分区）与 POSTGRES_* 及 TUNELOOP_DB=tuneloop_test_local 后重跑，P4 通过。
 
 *Model: DeepSeek V4.1 Flash 1017*

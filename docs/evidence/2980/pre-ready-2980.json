@@ -1,7 +1,7 @@
 {
   "issue": 2980,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2980/tmp/pre-ready-2980.8USr7H/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2980/tmp/pre-ready-2980.jN0Fw5/plan.md",
   "plan_sha256": "c8dc3d64f57ed97829f78059e9d150662638ca72c0b8ac1f4683475bef42b8e2",
   "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2980/work-summary.md",
-  "timestamp": "20261203-204958",
+  "timestamp": "20261203-205059",
   "checks": [
     {
       "id": "P1",
