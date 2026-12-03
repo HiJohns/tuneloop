@@ -59,7 +59,7 @@ func (h *FaceVerifyHandler) Token(c *gin.Context) {
 			return
 		}
 		log.Printf("[FaceVerify] GetToken failed for user %s: %v", userID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50001, "message": "获取人脸核身凭证失败：" + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50001, "message": "人脸核身凭证获取失败，请稍后重试"})
 		return
 	}
 
@@ -114,7 +114,7 @@ func (h *FaceVerifyHandler) Result(c *gin.Context) {
 			return
 		}
 		log.Printf("[FaceVerify] GetResult failed for user %s: %v", userID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "获取人脸核身结果失败：" + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "人脸核身结果查询失败，请稍后重试"})
 		return
 	}
 

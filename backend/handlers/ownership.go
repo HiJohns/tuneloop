@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
+
 	"tuneloop-backend/database"
 	"tuneloop-backend/internal/engine"
 	"tuneloop-backend/internal/service"
@@ -99,9 +101,11 @@ func TriggerOwnershipTransfer(c *gin.Context) {
 
 	err := ownershipEngine.CheckAndTransfer(orderID)
 	if err != nil {
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Ownership] transfer failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "过户失败：" + err.Error(),
+			"message": "过户失败，请稍后重试",
 		})
 		return
 	}

@@ -398,7 +398,9 @@ func ConfirmRenewal(c *gin.Context) {
 		fr := err.Error()
 		record.FailReason = &fr
 		db.Model(&record).Updates(map[string]interface{}{"status": "failed", "fail_reason": fr})
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付记录失败：" + err.Error()})
+		// #2942：上游原文只进日志（fail_reason 仍保留诊断值），用户侧固定中文文案。
+		log.Printf("[Renewal] create jsapi order failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付记录失败，请稍后重试"})
 		return
 	}
 

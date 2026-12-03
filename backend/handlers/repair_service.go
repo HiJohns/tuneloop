@@ -1661,7 +1661,7 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 				log.Printf("[RepairService.Dispatch] refund failed for %s: %v", rr.ID, err)
 				c.JSON(http.StatusBadGateway, gin.H{
 					"code":    50200,
-					"message": "退款失败，维修单仍保持开启可重试：" + err.Error(),
+					"message": "退款失败，维修单仍保持开启，可稍后重试",
 					"data": gin.H{"id": rr.ID, "refund_cents": diff,
 						"actual_cents": actual, "prepaid_cents": prepaid},
 				})

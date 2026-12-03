@@ -74,7 +74,9 @@ func (h *MallImageHandler) CreateMallImage(c *gin.Context) {
 		UpdatedAt: time.Now(),
 	}
 	if err := db.Create(&image).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建商城图片失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[MallImage] create failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建商城图片失败，请稍后重试"})
 		return
 	}
 
@@ -134,7 +136,9 @@ func (h *MallImageHandler) UpdateMallImage(c *gin.Context) {
 	}
 
 	if err := db.Model(&existing).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新商城图片失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[MallImage] update failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新商城图片失败，请稍后重试"})
 		return
 	}
 
