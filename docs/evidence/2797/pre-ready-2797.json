@@ -1,16 +1,16 @@
 {
   "issue": 2797,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2797/tmp/pre-ready-2797.sdiUGr/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2797/tmp/pre-ready-2797.uD4mgu/plan.md",
   "plan_sha256": "66f172532f4b84b13df1452f196b4b061733f2ad2e096b8235b234703e787f53",
-  "config_sha": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "provenance": {
-    "build": "1.0.04bc8d642",
-    "commit": "04bc8d6428eba36e8a97ea3ab8163ab6cb312f15",
+    "build": "1.0.97e06303e",
+    "commit": "97e06303e698706654e1a3b46907c061172b42fb",
     "dirty": false
   },
   "summary": "tmp/pre-ready-2797-summary.md",
-  "timestamp": "20261203-002849",
+  "timestamp": "20261203-095040",
   "checks": [
     {
       "id": "P1",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
     },
     {
       "id": "P12",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (0bc6cba4e751d232b85741a3f81f6050c45a6bc6)"
+      "detail": "tooling_commit matches the running scripts (8f41a0c4974ce90acd4bc2d590c8667e025d4066)"
     },
     {
       "id": "P15",

@@ -6,7 +6,7 @@
   "dirty": false,
   "plan_sha256": "66f172532f4b84b13df1452f196b4b061733f2ad2e096b8235b234703e787f53",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2797 (branch issue-2797, base origin/develop a656197eb); R1/R4 are static scans over the fix tree (scripts/scan-ascii-messages.sh, no DB); R2 runs the four named handlers tests against the local dev test DB from the gitignored backend/.env (POSTGRES_HOST=127.0.0.1:25432, TUNELOOP_DB=tuneloop_debug) via the host lock; R3 = go build ./... + full-package compile smoke. No production/prerelease data or schema is touched.",
-  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "rows": [
     {
       "id": "R1",
