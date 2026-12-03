@@ -1,13 +1,16 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -128,8 +131,12 @@ func ApplySiteMembership(c *gin.Context) {
 		Role       string `json:"role"`
 		Note       string `json:"note"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Identifier) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少被邀请人手机号/邮箱"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if strings.TrimSpace(req.Identifier) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写被邀请人的手机号或邮箱"})
 		return
 	}
 
@@ -326,7 +333,12 @@ func RejectInvite(c *gin.Context) {
 	var req struct {
 		Reason string `json:"reason"`
 	}
-	_ = c.ShouldBindJSON(&req)
+	// #2879 D3: an absent body means "no reason given" and keeps the business
+	// flow; a body that cannot be decoded must not be swallowed.
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
 
 	var inv models.StaffInvite
 	if err := db.Where("id = ? AND tenant_id = ?", id, tenantID).First(&inv).Error; err != nil {
@@ -368,8 +380,12 @@ func InviteToMerchant(c *gin.Context) {
 		Identifier string `json:"identifier"`
 		Kind       string `json:"kind"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Identifier) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少被邀请人手机号/邮箱"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if strings.TrimSpace(req.Identifier) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写被邀请人的手机号或邮箱"})
 		return
 	}
 
@@ -466,8 +482,12 @@ func InvitePlatformStaff(c *gin.Context) {
 	var req struct {
 		Identifier string `json:"identifier"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Identifier) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少被邀请人手机号/邮箱"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if strings.TrimSpace(req.Identifier) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写被邀请人的手机号或邮箱"})
 		return
 	}
 

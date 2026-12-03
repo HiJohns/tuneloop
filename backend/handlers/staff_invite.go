@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -180,7 +181,7 @@ func AcceptInvite(c *gin.Context) {
 		Code string `json:"code" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少邀请码"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -450,8 +451,12 @@ func SendStaffInvite(c *gin.Context) {
 		Identifier string `json:"identifier"` // 手机号或邮箱
 		Role       string `json:"role"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Identifier) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少手机号/邮箱"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if strings.TrimSpace(req.Identifier) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写被邀请人的手机号或邮箱"})
 		return
 	}
 	identifier := strings.TrimSpace(req.Identifier)

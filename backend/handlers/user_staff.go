@@ -2306,8 +2306,12 @@ func (h *UserStaffHandler) BatchDeleteUsers(c *gin.Context) {
 		IDs []string `json:"ids" binding:"required"`
 	}
 
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.IDs) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "ids is required and must not be empty"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if len(req.IDs) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请至少选择一名用户"})
 		return
 	}
 
@@ -2366,8 +2370,12 @@ func (h *UserStaffHandler) ResetPassword(c *gin.Context) {
 		RedirectURL string   `json:"redirect_url"`
 	}
 
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.UserIDs) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "user_ids is required and must not be empty"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if len(req.UserIDs) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请至少选择一名待重置密码的用户"})
 		return
 	}
 

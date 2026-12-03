@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -134,7 +135,7 @@ func (h *TechnicianProfileHandler) Create(c *gin.Context) {
 		Experience []technicianExperience `json:"experience"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "user_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
@@ -196,7 +197,7 @@ func (h *TechnicianProfileHandler) Update(c *gin.Context) {
 		Experience []technicianExperience `json:"experience"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
@@ -244,8 +245,12 @@ func (h *TechnicianProfileHandler) SetStatus(c *gin.Context) {
 	var body struct {
 		Status string `json:"status" binding:"required"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || (body.Status != "active" && body.Status != "inactive") {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "status must be active or inactive"})
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if body.Status != "active" && body.Status != "inactive" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "状态只能设置为启用或停用"})
 		return
 	}
 	ctx := c.Request.Context()
