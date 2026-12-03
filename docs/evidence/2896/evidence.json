@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2896,
+  "build": "1.0.32af894a9",
+  "commit": "32af894a953b446a288eff061be41d1da9d4fbce",
+  "dirty": false,
+  "plan_sha256": "6ccf96ad20b63576eb4ec5455afe56629eac921e69f1dbe09a6361f46747c58b",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2896 (branch issue-2896, base origin/develop a37dee7e1); R1/R4 are static checks; R2/R3 run Go commands through the host lock against the isolated test database namespace tuneloop_test_* created by the handlers TestMain (backend/.env is local-only and gitignored); no production/prerelease data or schema is touched",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2896.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2896/R1-varform.txt"
+      ],
+      "assert": "exit 0 且含 SITES=4、ASCII_LEFT=0、ERR_ECHO_LEFT=0、LOG_KEPT>=1",
+      "actual": "PASS：4 个站点全部命中并已中文化 —— SITE_1 user_address.go:32（匿名 401）、SITE_2 user_address.go:42（no user ID 401）、SITE_3 user_address.go:46（同步失败 500）、SITE_4 user_onboarding.go:270（上传成功 200）；SITES=4、ASCII_LEFT=0（3 个旧英文形态已归零）、ERR_ECHO_LEFT=0（err.Error() 不再进用户文案）、LOG_KEPT=1（同步失败仍 log.Printf，不静默吞错）。",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "站点数不足；仍含 ASCII 引号串；err.Error() 仍在用户文案 → FAIL",
+      "negative_result": "站点数不足（SITES<4）或任一站点仍是英文（ASCII_LEFT>0）或仍把 err.Error() 拼进返回文案（ERR_ECHO_LEFT>0）→ 判红；丢弃错误（LOG_KEPT<1）同样判红（红线：不得静默吞错）。实测 4/0/0/1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2896.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2896/R2-tests.txt"
+      ],
+      "assert": "exit 0 且含 TESTS_RUN>=5、TESTS_PASS>=5、TESTS_FAIL=0、GO_TEST_EXIT=0，且 --- PASS: 覆盖 §3.3 的 5 个具名用例",
+      "actual": "PASS：5 个具名用例全部 PASS —— TestUserAddress_Anonymous401、TestUserAddress_LoggedIn_CRUD、TestUserAddress_ShadowUserAutoCreated、TestIdPhotoUploadPersistsAndDeletes、TestUploadIDPhoto_SecondDocTriggersReview；TESTS_RUN=5、TESTS_PASS=5、TESTS_FAIL=0、GO_TEST_EXIT=0（401/40001、200/20000 与分支行为未变）。",
+      "expected": "PASS（4 项 token + 用例覆盖）",
+      "negative": "零用例执行；401/40001 断言漂移 → FAIL",
+      "negative_result": "零用例执行（TESTS_RUN=0、无 `--- PASS:`）→ check_ge 判红；401/40001 或 200/20000 漂移 → TESTS_FAIL>0 且 GO_TEST_EXIT≠0。实测 5/5/0/0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2896.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2896/R3-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：cd backend && go build ./... BUILD_EXIT=0；go test ./... -run '^$' -count=1（全包编译冒烟）COMPILE_SMOKE_EXIT=0。",
+      "expected": "PASS（2 项 token）",
+      "negative": "构建/编译冒烟非 0 → FAIL",
+      "negative_result": "构建或编译冒烟非 0 → BUILD_EXIT/COMPILE_SMOKE_EXIT 判红（并打印尾部日志）。实测均 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2896.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2896/R4-ascii-gate.txt"
+      ],
+      "assert": "exit 0 且含 NEW=0、NEW_EXPR=0、SCAN_EXIT=0",
+      "actual": "PASS：既有类级闸 --check（未改口径）NEW=0、NEW_EXPR=0、SCAN_EXIT=0，说明改动未引入新的 ASCII 文案或表达式直出。",
+      "expected": "PASS（3 项 token）",
+      "negative": "新引入 ASCII \"message\" 字面量或表达式直出 → FAIL",
+      "negative_result": "改动若新增 `\"message\": \"<ASCII>\"` 或表达式直出 → NEW/NEW_EXPR 非 0 且 SCAN_EXIT≠0。实测 0/0/0。",
+      "pass": true
+    }
+  ]
+}

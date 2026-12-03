@@ -1,0 +1,8 @@
+# build=1.0.c5b6d3637 # commit=c5b6d3637fb1395223da67dc971ab59c242c02e5 # dirty=false
+# FIXTURE=R7-compile-smoke SEED=clean tree at fix commit; 5 changed Go files
+# tree=e96a45e31aad51a2fe13c4dbbe467440a6c2e1ae
+# entry: go build ./... / go test ./... -run '^$' / gofmt -l
+GO_BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+GOFMT_CLEAN=1
+# RESULT=PASS

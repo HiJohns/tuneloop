@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -27,6 +28,7 @@ func TestUserDetail_PersonnelTypeAndIntroLetter_2108(t *testing.T) {
 	memberID := uuid.New().String()
 	techID := uuid.New().String()
 	adminID := uuid.New().String()
+	shadowID := uuid.New().String() // #2747：仅商户影子行（统计归属）→ 顾客
 	siteID := uuid.New().String()
 	tid := uuid.New().String()
 
@@ -39,6 +41,7 @@ func TestUserDetail_PersonnelTypeAndIntroLetter_2108(t *testing.T) {
 	mk(memberID)
 	mk(techID)
 	mk(adminID)
+	mk(shadowID)
 
 	introLetter := "media/intro-letters/" + customerID + "/letter.jpg"
 	require.NoError(t, db.Model(&models.User{}).Where("id = ?", customerID).
@@ -47,6 +50,11 @@ func TestUserDetail_PersonnelTypeAndIntroLetter_2108(t *testing.T) {
 	testfixtures.SeedTenantFK(t, db, tid) // #2443: site_members tenant FK
 	require.NoError(t, db.Create(&models.SiteMember{TenantID: tid, SiteID: siteID, UserID: memberID, Role: "STAFF", Status: "active"}).Error)
 	require.NoError(t, db.Create(&models.TechnicianProfile{ID: uuid.New().String(), UserID: techID, TenantID: tid, Status: "active"}).Error)
+	// #2747：仅商户影子行（role=site_member）——统计归属，不是员工身份。
+	require.NoError(t, db.Create(&models.MerchantMember{
+		ID: uuid.New().String(), TenantID: tid, MerchantID: uuid.New().String(),
+		UserID: shadowID, Role: "site_member", Status: "active",
+	}).Error)
 
 	h := NewUserManagementHandler()
 	r := gin.New()
@@ -80,4 +88,8 @@ func TestUserDetail_PersonnelTypeAndIntroLetter_2108(t *testing.T) {
 	assert.Equal(t, "staff", getDetail(memberID)["personnel_type"])
 	// 师傅：technician_profiles 口径 = staff
 	assert.Equal(t, "staff", getDetail(techID)["personnel_type"])
+	// #2747：仅商户影子行 → customer（不得因存在 merchant_members 行就算员工）
+	shadowType, _ := getDetail(shadowID)["personnel_type"].(string)
+	assert.Equal(t, "customer", shadowType, "影子行详情 personnel_type 必须为 customer")
+	fmt.Printf("DETAIL_SHADOW_CUSTOMER=%d\n", boolToken2747(shadowType == "customer"))
 }

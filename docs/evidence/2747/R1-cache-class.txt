@@ -1,0 +1,44 @@
+# build=1.0.c5b6d3637 # commit=c5b6d3637fb1395223da67dc971ab59c242c02e5 # dirty=false
+# FIXTURE=R1-class-matrix SEED=5 users: site_admin(shadow mm) / site roles[site_member,repair_technician] / direct merchant_staff / technician_profile / shadow-only
+# tree=e96a45e31aad51a2fe13c4dbbe467440a6c2e1ae
+# entry: reconcileUserCache(tx,userID) — 生产入口：成员变更事务内重算
+# authority: target_semantics（#2747 Owner 2026-12-01 四类成员表）；基线仅作红样本
+  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796257417957 wait_ms=168
+  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=168
+  | [WARNING] No .env file found in common paths
+  | 2026/12/03 00:24:31 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | [test-template] migrations replayed: files=411 up=223 statements=1800 create_table=14 create_index=0 index_guard=283 dml_guard=54 alter_table=1015 add_column=6 version=20261128002
+  | Built test template tuneloop_test_template
+  | 2026/12/03 00:24:46 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/03 00:24:46 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
+  | === RUN   TestUserCache2747ClassMatrix
+  | 2026/12/03 00:24:46 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | 2026/12/03 00:24:46 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/03 00:24:46 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
+  | 
+  | 2026/12/03 00:24:47 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+  | [0m[31;1m[771.347ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+  | 2026/12/03 00:24:48 [UserCache] reconciled user=f2f2661d-04ce-40d8-b022-b2dd8e40ecd8 role=site_admin tenant=22bb80a7-dc70-401f-9f9a-dd8f2ee8e8c1 org=b52c478f-b41d-4fc2-a5f2-8962676214b2
+  | 2026/12/03 00:24:48 [UserCache] reconciled user=96c144d4-03e9-4bd5-b09e-eab165954f2e role=repair_technician tenant=22bb80a7-dc70-401f-9f9a-dd8f2ee8e8c1 org=b52c478f-b41d-4fc2-a5f2-8962676214b2
+  | 2026/12/03 00:24:48 [UserCache] reconciled user=e6867d18-2048-4739-82d9-07cf821b675c role=merchant_staff tenant=357e93e3-55ec-4fe7-bf49-3db573b1c225 org=357e93e3-55ec-4fe7-bf49-3db573b1c225
+  | 2026/12/03 00:24:48 [UserCache] reconciled user=a5b6d836-c032-4a21-9adf-f8c794bb3f96 role=repair_technician tenant=357e93e3-55ec-4fe7-bf49-3db573b1c225 org=357e93e3-55ec-4fe7-bf49-3db573b1c225
+  | 2026/12/03 00:24:48 [UserCache] reconciled user=560c4b35-104d-40d0-9793-bd00fcbec5a5 role=USER tenant=357e93e3-55ec-4fe7-bf49-3db573b1c225 org=357e93e3-55ec-4fe7-bf49-3db573b1c225
+  | CLASS_SITE_ADMIN=1
+  | CLASS_SITE_TECH=1
+  | CLASS_MERCHANT_STAFF=1
+  | CLASS_MERCHANT_TECH=1
+  | CLASS_SHADOW_ROLE=USER
+  | --- PASS: TestUserCache2747ClassMatrix (1.72s)
+  | PASS
+  | ok  	tuneloop-backend/handlers	17.496s
+  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796257488799 hold_ms=70842
+GO_BUILD_EXIT=0
+CACHE_CLASS_TEST_EXIT=0
+BASE_LACKS_DIRECT_PREDICATE=1
+HEAD_HAS_DIRECT_PREDICATE=1
+CLASS_SITE_ADMIN=1
+CLASS_SITE_TECH=1
+CLASS_MERCHANT_STAFF=1
+CLASS_MERCHANT_TECH=1
+CLASS_SHADOW_ROLE=USER
+# RESULT=PASS

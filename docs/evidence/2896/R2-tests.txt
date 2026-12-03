@@ -1,0 +1,17 @@
+# build=1.0.32af894a9 # commit=32af894a953b446a288eff061be41d1da9d4fbce # dirty=false
+
+## R2 地址/证件照用例回归（码/状态不变）
+TESTS_RUN=5
+TESTS_PASS=5
+TESTS_FAIL=0
+GO_TEST_EXIT=0
+--- PASS: TestUserAddress_Anonymous401 (1.24s)
+--- PASS: TestUserAddress_LoggedIn_CRUD (0.96s)
+--- PASS: TestUserAddress_ShadowUserAutoCreated (0.87s)
+--- PASS: TestIdPhotoUploadPersistsAndDeletes (0.88s)
+--- PASS: TestUploadIDPhoto_SecondDocTriggersReview (0.99s)
+ASSERT TESTS_RUN=5 OK(min=5)
+ASSERT TESTS_PASS=5 OK(min=5)
+ASSERT TESTS_FAIL=0 OK
+ASSERT GO_TEST_EXIT=0 OK
+RESULT: PASS

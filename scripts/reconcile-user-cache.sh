@@ -365,7 +365,11 @@ iam_role_of_template() { # template code -> IAM relation role ("" when not mappe
 }
 
 allowed_local_roles() { # iam_role froles -> space separated allowlist
-  local role="$1" froles="$2" allowed="" code item mapped
+  # #2747：允许集合 = map(iam_role) ∪ functional_roles 中属于已知功能角色码的项。
+  # 旧口径要求「正向映射 == 关系角色」才并入，导致 STAFF + fn[site_member,site_admin]
+  # 这类多角色用户被误报 ROLE_MISMATCH（真实功能角色含 site_admin 却不被承认）。
+  # 未知关系角色 + 空 fn 仍返回空串 → 调用方判 ROLE_UNVERIFIED（不静默放行）。
+  local role="$1" froles="$2" allowed="" code item
   case "$role" in
     OWNER) allowed="merchant_admin" ;;
     ADMIN) allowed="site_admin merchant_admin" ;;
@@ -373,16 +377,15 @@ allowed_local_roles() { # iam_role froles -> space separated allowlist
     repair_technician) allowed="repair_technician" ;;
     *) allowed="" ;;
   esac
-  [ -n "$allowed" ] || { printf '%s' ""; return 0; }
   local IFS=','
   for item in $froles; do
     code="$(printf '%s' "$item" | tr -d ' ')"
     [ -n "$code" ] || continue
-    mapped="$(iam_role_of_template "$code")"
-    [ "$mapped" = "$role" ] || continue
+    # 只接受 ToIAMRole 有正向原像的已知功能角色码；映射到哪个关系角色不再限制。
+    [ -n "$(iam_role_of_template "$code")" ] || continue
     case " $allowed " in
       *" $code "*) ;;
-      *) allowed="$allowed $code" ;;
+      *) allowed="${allowed:+$allowed }$code" ;;
     esac
   done
   printf '%s' "$allowed"

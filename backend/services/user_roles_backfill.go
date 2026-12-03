@@ -110,6 +110,7 @@ UNION ALL
 SELECT mm.user_id AS user_id, '' AS site_roles, '' AS site_role, mm.role AS merchant
 FROM merchant_members mm
 WHERE mm.status = 'active'
+ORDER BY user_id, merchant
 `).Scan(&memberships).Error; err != nil {
 		return plan, fmt.Errorf("load memberships: %w", err)
 	}
@@ -124,7 +125,10 @@ WHERE mm.status = 'active'
 		if m.SiteRole != "" && siteRoleByUser[m.UserID] == "" {
 			siteRoleByUser[m.UserID] = m.SiteRole
 		}
-		if m.Merchant != "" && merchantRoleByUser[m.UserID] == "" {
+		// #2747：`merchant_members` 允许同一用户多行（直属 + 跨商户影子，idx_mm_unique
+		// 只是普通索引），而行序不稳定。这里**只记录直属行**：若先扫到影子行再把单值填满，
+		// 同一用户就会丢掉真实直属身份并被判 SkipNoStaff（非确定性）。
+		if m.Merchant != "" && merchantRoleByUser[m.UserID] == "" && IsDirectMerchantRole(m.Merchant) {
 			merchantRoleByUser[m.UserID] = m.Merchant
 		}
 	}
@@ -148,7 +152,11 @@ WHERE mm.status = 'active'
 		if role := siteRoleByUser[u.ID]; role != "" {
 			candidates = append(candidates, role)
 		}
-		if role := merchantRoleByUser[u.ID]; role != "" {
+		// #2747：只有真正的直属角色才并入镜像；影子码（member / site_member /
+		// site_admin）是统计归属，写进 users.roles 会把它们回流成主角色。
+		merchantDirectRole := ""
+		if role := merchantRoleByUser[u.ID]; IsDirectMerchantRole(role) {
+			merchantDirectRole = role
 			candidates = append(candidates, role)
 		}
 		if _, ok := techUsers[u.ID]; ok {
@@ -159,7 +167,7 @@ WHERE mm.status = 'active'
 		_, isTech := techUsers[u.ID]
 		hasStaffIdentity := len(siteRolesByUser[u.ID]) > 0 ||
 			siteRoleByUser[u.ID] != "" ||
-			merchantRoleByUser[u.ID] != "" ||
+			merchantDirectRole != "" ||
 			isTech
 		desired := FilterKnownRoleCodes(candidates)
 

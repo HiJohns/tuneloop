@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "issue": 2911,
+  "build": "1.0.effcc7e2c",
+  "commit": "effcc7e2cd3f4217822ff7b480149d95b16be4b2",
+  "dirty": false,
+  "plan_sha256": "385820680b85a8b3d7a336bb4cd1ee0764f6113c9ce50637972ca42308a08177",
+  "environment": "repo-only assertions on bash + jq + git; bundle regenerated at the fix commit; no backend/frontend source changes",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2911.sh r1 > docs/evidence/2911/R1-bundle-pass.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2911/R1-bundle-pass.txt"
+      ],
+      "assert": "BUNDLE_RESULT=PASS、ARTIFACTS=7、PROBLEMS=0、末行 RESULT: PASS",
+      "actual": "PASS: 7 artifacts（BUNDLE_RESULT=PASS / PROBLEMS=0 / ARTIFACT_HEADERS_VALID=7）",
+      "expected": "PASS: 7 artifacts",
+      "negative": "坏头 → FAIL: <n> problem(s) 且本行 FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2911.sh r2 > docs/evidence/2911/R2-provenance-consistency.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2911/R2-provenance-consistency.txt"
+      ],
+      "assert": "HEADER_BUILD_MATCH=7、HEADER_COMMIT_MATCH=7、HEADER_DIRTY_FALSE=7、SEPARATOR_COUNT_OK=7、COMMIT_IS_ANCESTOR=1",
+      "actual": "7/7 首行 build/commit/dirty 与 bundle 逐字一致；SEPARATOR_COUNT_OK=7；commit 可解析且为 HEAD 祖先",
+      "expected": "7/7 一致且 commit 可解析",
+      "negative": "任一字段与 bundle 不同 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2911.sh r3 > docs/evidence/2911/R3-real-test-proof.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2911/R3-real-test-proof.txt"
+      ],
+      "assert": "PASS_COUNT=1（5 份后端行各一）、R5_PASS_LINE=TestUpdateUserUnknownStatusKeepsRoleErrors_2375、OLD_NAME_HITS=0",
+      "actual": "5 份后端产物各 1 条 === RUN 与 1 条 --- PASS: TestUpdateUserUnknownStatusKeepsRoleErrors_2375；OLD_NAME_HITS=0",
+      "expected": "真跑现名用例，旧名零命中",
+      "negative": "零用例或旧名残留 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2911.sh r4 > docs/evidence/2911/R4-frontend-build-proof.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2911/R4-frontend-build-proof.txt"
+      ],
+      "assert": "BUILD_TOKEN=1、HEADER_VALID=1、LOG_LINES_GE10=1",
+      "actual": "frontend-pc 构建日志含 ✓ built in；首行 provenance 合法；日志行数 ≥10",
+      "expected": "构建日志真实且首行合法",
+      "negative": "只有首行无构建输出 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2911.sh r5 > docs/evidence/2911/R5-receipt-preserved.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2911/R5-receipt-preserved.txt"
+      ],
+      "assert": "TITLE_LINE_PRESERVED=1、EXECUTOR_USER=1、RECEIPT_VERSION=c8b44252b、FINAL_LINE_PASS=1",
+      "actual": "R7 回执正文（题名/executor: user/版本 c8b44252b/RESULT: PASS）原样保留，未代签",
+      "expected": "回执正文未被改写",
+      "negative": "正文缺题名/版本/结果 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2911.sh r6 > docs/evidence/2911/R6-bundle-json-integrity.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2911/R6-bundle-json-integrity.txt"
+      ],
+      "assert": "ROWS=7、ROWS_PASS_TRUE=7、R5_ASSERT_CURRENT_NAME=1、R7_EXIT_ZERO=1、ARTIFACTS_EXIST=7",
+      "actual": "bundle 7 行全 pass=true；R5 断言为现名用例；7 份产物存在且 provenance 与 bundle 一致",
+      "expected": "bundle 与产物自洽",
+      "negative": "pass=false 或断言停留旧名 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2911.sh r7 > docs/evidence/2911/R7-negative-fixtures.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2911/R7-negative-fixtures.txt"
+      ],
+      "assert": "NEG1_RC=1、NEG2_RC=1、REAL_BUNDLE_UNTOUCHED=1",
+      "actual": "两个负例均 rc=1（invalid provenance header / provenance mismatch）；真实 bundle sha256 未变",
+      "expected": "两个负例必红",
+      "negative": "负例被判 PASS → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import (
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -167,6 +168,8 @@ func personnelMerchantView(db *gorm.DB, tid, keyword, siteFilter string, directO
 		}
 	}
 	// 2) 直属员工（merchant_members）；指定网点时不列直属
+	// #2747：只认真正的直属角色（services.IsDirectMerchantRole）；`member` /
+	// `site_member` / `site_admin` 是统计影子，不得渲染成「直属员工」。
 	mmRoles := map[string]string{}
 	if siteFilter == "" {
 		var mms []struct {
@@ -174,7 +177,9 @@ func personnelMerchantView(db *gorm.DB, tid, keyword, siteFilter string, directO
 			Role   string
 		}
 		if err := db.Table("merchant_members").Select("user_id, role").
-			Where("tenant_id = ? AND status = 'active'", tid).Scan(&mms).Error; err != nil {
+			Where("tenant_id = ? AND status = 'active'", tid).
+			Where("LOWER(role) IN ?", services.DirectMerchantRoles()).
+			Scan(&mms).Error; err != nil {
 			return nil, fmt.Errorf("merchant_members scan failed: %w", err)
 		}
 		for _, m := range mms {
@@ -617,6 +622,7 @@ func hasMerchantMembership(db *gorm.DB, ctx context.Context, userID, tenantID st
 	}
 	if err := scoped.Table("merchant_members").
 		Where("user_id = ? AND tenant_id = ? AND status = 'active'", userID, tenantID).
+		Where("LOWER(role) IN ?", services.DirectMerchantRoles()).
 		Count(&count).Error; err != nil {
 		return false, fmt.Errorf("merchant membership check failed (user=%s tenant=%s): %w", userID, tenantID, err)
 	}
