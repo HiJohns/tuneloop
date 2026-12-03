@@ -12,6 +12,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { fixtures } from './fixtures'
+import { customerToken } from './mock-platform'
 import Cart from '../../src/pages/Cart'
 
 const emit = (token) => process.stdout.write(`${token}\n`)
@@ -61,6 +62,9 @@ const renderCart = () => render(
 
 describe('购物车勾选框视觉与热区 (#2616 R1)', () => {
   beforeEach(() => {
+    // #2962：购物车属顾客域（员工身份只渲染阻断视图），本用例断言购物车视觉，
+    // 必须显式使用顾客 token；断言（勾选对比度/禁用/热区）逐字不变。
+    window.localStorage.setItem('token', customerToken())
     seedCart([fixtures.cartItem, rentedItem])
     stubRentedInstrument()
   })

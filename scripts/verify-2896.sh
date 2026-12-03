@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # verify-2896.sh — #2896 变量/返回值形态英文 message 盲区收口证据执行器。
 #
 # 用法：

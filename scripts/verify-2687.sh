@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2687 定向验收：merchant_admin 白名单（R1/R2）+ 绑定写入归一（R3）+ 构建/测试（R4）
 # + 关系角色存量盘点一致性（R5）。
 #

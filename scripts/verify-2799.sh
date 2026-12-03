@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # verify-2799.sh — Evidence Contract executor for #2799 (P2-3 公开端点 ASCII 文案收口).
 #
 # 用法：bash scripts/verify-2799.sh <r1|r2|r3|r4> [<row> ...]

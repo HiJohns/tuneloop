@@ -562,7 +562,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 | 端点 | 组 | 说明 |
 |------|----|------|
-| `POST /api/sites/:id/members/apply` | `site_admin` | 网点管理员为**非本商户成员**（P2/P3）提交加入申请 `{identifier, role, note}` → 20100；已是本商户成员应改用直接添加 |
+| `POST /api/sites/:id/members/apply` | `site_admin` | 网点管理员为**非本商户成员**（P2/P3）提交加入申请 `{identifier, role, note}` → 20100；已是本商户成员应改用直接添加。**#2934**：这是 `site_admin` 唯一的成员入口——`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send` 对其返回 `403/40301`（见 §10.18.1「业务角色门控」）；`POST /api/sites/:id/members` 的 `new_users` 分支返回 `40311/need_apply`、`user_ids`（P1）仍允许 |
 | `GET /api/admin/invites?status=&site_id=` | `member:invite` | 邀请管理列表（提交网点 / 对象 / 邮件 / 职位 / 时间 / 状态） |
 | `GET /api/admin/invites/pending-count` | `member:invite` | 待审批数（人员管理徽标） |
 | `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意 → 发邀请（P3 在被邀请人接受时**自注册**建号） |
@@ -781,6 +781,14 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 **接口**: `POST /api/iam/users`
 
 **说明**: Just-In-Time 用户创建，用于网点负责人注册
+
+**权限与门控（#2958）**:
+
+- 本端点直接创建 IAM 账号 + 本地用户，属平台级「建号」能力，**严格判定**（不沿用 `RequireSysPerm` 的 `sys_perm==0` legacy 直通：位图缺失 = 拒绝）：
+  `denied = (business_role == site_admin) OR (sys_perm 缺 bit 17 user:create)`。
+- 命中 → `403` + code `40301` + 固定中文「仅商户管理员可创建/邀请，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用之前**拦截（不产生 active 孤儿、不占用手机号/邮箱）。
+- `tid == ""`（未认证租户）仍是 `401` / `40100`：认证层语义先于角色判定。
+- 该端点是 legacy 能力：**当前前端无调用方**（`grep -rn "iam/users" frontend-pc/src frontend-mobile/src` 只命中 `POST /api/iam/users/sync` 与 `PUT /api/iam/users/:id`）。
 
 **请求 Body**:
 ```json
@@ -7055,6 +7063,12 @@ GET /api/admin/dashboard/near-transfers
 | username | string | 是 | 登录用户名（IAM namespace 内唯一）；**后台创建必填**（#2366 D3），不再回退 email 作为登录名 |
 | **user_type** | string | 否 | **#2068**：`site_staff`(缺省) \| `repair_technician` \| `merchant_direct`；决定归属与是否一并建档案/关系 |
 | **bio** | string | 否 | **#2068/#2073**：简介（富文本 HTML）——**全类型**落 `users.bio`；`repair_technician` 另**双写** `technician_profiles.bio` |
+| position | string | 否 | 职位 |
+| site_id | string | 否 | 归属网点 ID |
+| role | string | 否 | 角色：site_member / site_admin / repair_technician |
+| password | string | 否 | 管理员设置的初始密码（8位+大写+小写+数字） |
+| auto_generate | bool | 否 | 自动生成密码（true时忽略 password 字段） |
+| force_password_change | bool | 否 | 首次登录强制修改密码 |
 
 **#2068 用户类型与合并创建（单事务）**：
 
@@ -7075,12 +7089,25 @@ GET /api/admin/dashboard/near-transfers
 - 目标组织必须 ∈ 操作者的**可见组织**（`middleware.GetVisibleOrgIDs`：`system_admin`/`platform_staff` 为平台级不受限；`site_member` = `oid`；其余 = `oid + 子孙`）。该集合与 IAM `BindUser` 的可见性过滤**同源**，因此前置放行与绑定成功不会分叉。
 - **越界**（目标组织不在可见组织内）→ `403` + code `40301` + 固定中文（按 `user_type` 三条：商户直属员工 / 维修师傅 / 网点员工），并且**在创建 IAM 账号之前拦截**——越界请求不在 IAM 留下账号（不产生孤儿、不占用邮箱/手机号）。依据：预生产 #2766（网点管理员创建商户直属员工 → IAM 404 → 500 + 孤儿）。
 - **绑定失败**（越界以外的上游失败：404/5xx 等）仍返回 `500`，`message` 固定为中文「创建员工失败：未能加入目标组织，请联系系统管理员核对 IAM 组织关系」，IAM 原始错误只进服务端日志（不得外溢英文技术串）。`data.orphan` / `data.iam_user_id` 标记与 `create_user_orphan` 日志保持不变（#2369 契约）。
-| position | string | 否 | 职位 |
-| site_id | string | 否 | 归属网点 ID |
-| role | string | 否 | 角色：site_member / site_admin / repair_technician |
-| password | string | 否 | 管理员设置的初始密码（8位+大写+小写+数字） |
-| auto_generate | bool | 否 | 自动生成密码（true时忽略 password 字段） |
-| force_password_change | bool | 否 | 首次登录强制修改密码 |
+
+**业务角色门控（#2934，Owner 裁定）**：
+
+- **判据唯一**：`middleware.GetBusinessRole(ctx) == site_admin`（不新增 `sys_perm` 位、不改 IAM）。路由层 `RequireRole("ADMIN", ...)` 与 `sys_perm bit17` 对 `site_admin` 都放行，因此**以 handler 内的业务角色判定为准**。
+- `site_admin` 调下列端点 → `403` + code `40301` + 固定中文「仅商户管理员可创建/邀请，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用之前**拦截（不产生 active 孤儿、不占用手机号/邮箱）：
+
+| 端点 | 说明 |
+|------|------|
+| `POST /api/users` | 直接创建员工/维修师/商户直属员工（`user_type` 任意取值均拒） |
+| `POST /api/admin/bulk-import/accounts` | 批量导入账户（`dry_run=true` 同样 403，避免「试运行通过、正式必失败」） |
+| `POST /api/sites/:id/invites/send` | 网点直发邀请（O-06「邀请一律由商户管理员发出」） |
+| `POST /api/iam/users` | IAM 直建账户 + 本地用户（#2958）。门控比前三条更严：除 `site_admin` 外，**缺 `sys_perm user:create`(bit17) 的角色也拒绝**（含 `site_member` 的 `sys_perm==0` legacy 直通面）；同样 `403` + `40301` + 固定中文 + `need_apply`，且在 IAM 调用之前 |
+
+- `POST /api/sites/:id/members` 的门控**保持** #2114 既有口径（本单只加回归用例，不改语义）：
+  - `new_users`（P3 建号）→ `403` + code **`40311`** + `data.need_apply=true`（不是 40301：这是「需申请」而非「角色禁止」）；
+  - `user_ids`（P1：已是本商户成员）→ 允许直接绑定（`201`）；非本商户成员 → `40311`。
+- `merchant_admin` / `system_admin` / `platform_staff` / 未知角色不受本门控影响（既有 #2766 可见组织守卫继续作为纵深防御）。
+
+**网点管理员唯一的成员入口**：`POST /api/sites/:id/members/apply`（`{identifier, role, note}` → `20100`，`status=pending_approval`），由商户管理员经 `POST /api/admin/invites/:id/approve` 审批后发邀请。
 
 **密码设置场景**:
 

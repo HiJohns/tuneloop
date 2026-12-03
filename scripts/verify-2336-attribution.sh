@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2336 R8: full handlers suite attribution.
 # Whitelist = 31 baseline failures (docs/evidence/2336/R3-baseline-pre-existing.txt,
 # baseline 3e50bc494) + 4 migration-environment failures deferred to #2341 (D11).

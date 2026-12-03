@@ -1,0 +1,26 @@
+# build=1.0.24dfdbf17 # commit=24dfdbf174bbec2e45cc318884afda3642546ad1 # dirty=false
+GENERATED_AT_HEAD=24dfdbf174bbec2e45cc318884afda3642546ad1
+BUILD_EXIT=0
+VET_EXIT=0
+COMPILE_SMOKE_EXIT=0
+GO_TEST_EXIT=0
+bind_migration_2879_test.go:272: BIND_CASES=14
+bind_migration_2879_test.go:273: BIND_400=14
+bind_migration_2879_test.go:274: BIND_40002=14
+bind_migration_2879_test.go:275: BIND_MSG_FROM_BINDMSG=14
+bind_migration_2879_test.go:276: BIND_ERRTEXT_LEAK=0
+bind_migration_2879_test.go:277: BIND_CJK=14
+bind_migration_2879_test.go:278: BIND_SUBTESTS_FAIL=0
+bind_migration_2879_test.go:366: BIZ_CASES=8
+bind_migration_2879_test.go:367: BIZ_BASELINE_CODE=8
+bind_migration_2879_test.go:368: BIZ_BINDMSG_PREFIX=0
+bind_migration_2879_test.go:369: BIZ_CJK=8
+bind_migration_2879_test.go:370: BIZ_SUBTESTS_FAIL=0
+RED_TEST_EXIT=1
+RED_BIND_SUBTESTS_FAIL=1
+SELFTEST_EXIT=0
+VERIFY2879_SYNTAX_OK=1
+VERIFY2879_BIND_CASES_14=1
+VERIFY2879_HANDWRITTEN_87=1
+VERIFY2879_DELTA_14=1
+VERIFY2879_SCOPE_GE_20=1

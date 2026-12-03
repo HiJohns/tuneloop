@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2686 定向验收：SyncOrganizations 业务角色门控（R1/R2）+ 单一真值前端（R5–R7）
 # + 注释/文档口径（R3/R4）。
 #

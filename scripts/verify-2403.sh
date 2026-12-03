@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2403 InviteToMerchant 商户查找（merchantConfigDB + 可见组织授权）验收脚本。
 # 用法：bash scripts/verify-2403.sh {r1-invite|r2-isolation|r3-dedup|build}
 set -euo pipefail

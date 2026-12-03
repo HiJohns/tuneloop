@@ -1,0 +1,12 @@
+backend/handlers/bind_migration_2879_test.go
+backend/handlers/user.go
+docs/evidence/2951/R1-unrouted-removal.txt
+docs/evidence/2951/R2-bind-gate.txt
+docs/evidence/2951/R3-build-regression.txt
+docs/evidence/2951/changed-files.txt
+docs/evidence/2951/evidence.json
+docs/evidence/2951/plan.md
+docs/evidence/2951/work-summary.md
+docs/ops/bind-handwritten-baseline.txt
+scripts/verify-2879.sh
+scripts/verify-2951.sh

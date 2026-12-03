@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2963,
+  "build": "1.0.0a3c4fbbc0",
+  "commit": "0a3c4fbbc0293c96286024201ea5a675a168e722",
+  "dirty": false,
+  "plan_sha256": "746e25393919c632e2e0e12378225521b08179b2282a39c3fd831633b668a43e",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2963 (branch issue-2963, base origin/develop aa436f2c5); Node v22.23.5 (nvm) + vitest 2.1.9 jsdom + @testing-library/react（H5 与 weapp 平台层两形态真实 render/fireEvent）；weapp 产物由 npm run build:weapp（Taro 4.2.0）生成，经 ~/.config/opencode/scripts/heavy-run.sh 取 host 锁；无 Go/DB 依赖",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2963.sh r1 > docs/evidence/2963/R1-h5-detail-nav.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2963/R1-h5-detail-nav.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0、H5_SN_NAV=/instrument?id=inst-1、H5_PRICE_NAV=/instrument?id=inst-1、H5_COVER_NAV=/instrument?id=inst-1、H5_RENTED_NAV=/instrument?id=inst-2、H5_CHECKBOX_NO_NAV=1、H5_STEPPER_NO_NAV=1、H5_DELETE_NO_NAV=1（@testing-library render + fireEvent 后读取探针路由渲染结果）",
+      "actual": "PASS：H5 真实渲染下点识别码块/阶梯价格块/封面均跳 /instrument?id=inst-1，已租出行点识别码跳 /instrument?id=inst-2，勾选热区/租期 +/−/删除均不导航（仍在 /cart，且 + 后步进器显示 31天）；8 项 token 全为期望值。",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "点识别码/价格/封面不导航、控件区误导航、已租出行不导航 → FAIL",
+      "negative_result": "实测红样两次：① 把 Cart.jsx 还原到修前（git checkout --，无 openDetail / 无 testid）→ vitest -t 'R1-' 4 failed（waitForItems 找不到 cart-item-sn/cart-item-title：Expected 2/1 Received 0），H5_* token 全 MISSING → RESULT: FAIL；② 把 onClick 挂到整行（含步进器，违反 D3）→ R1-5 失败（点击即离页，勾选/步进器断言整段崩），证明「控件区不导航」断言不自证真。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2963.sh r2 > docs/evidence/2963/R2-weapp-detail-nav.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2963/R2-weapp-detail-nav.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0、WEAPP_SN_NAV=/pages-weapp/detail/index?id=inst-1、WEAPP_RENTED_NAV=/pages-weapp/detail/index?id=inst-2、WEAPP_CHECKBOX_NO_NAV=1（weapp 平台层真实 render + Taro.navigateTo spy）",
+      "actual": "PASS：平台层切到 weapp 实现（env.isMiniProgram=true）后，点识别码块触发 Taro.navigateTo({url:'/pages-weapp/detail/index?id=inst-1'})，已租出行触发 '...id=inst-2'，点勾选热区 navigateTo 未被调用；4 项 token 全为期望值。",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "weapp 仍走 Taro shim 的 /pages/instrument/index、已租出行不可点、勾选触发导航 → FAIL",
+      "negative_result": "负例由 nav() 映射守卫：若 '/instrument?' 分支被写坏或去掉，实际 url 变为 '/pages/instrument/index?id=...'，WEAPP_SN_NAV 与期望值不等 → FAIL；勾选触发导航则 WEAPP_CHECKBOX_NO_NAV 缺失。3 例均在本 fix commit 上实测通过。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2963.sh r3 > docs/evidence/2963/R3-sn-full-text.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2963/R3-sn-full-text.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0、SN_FULL_TEXT=1、SN_NO_TRUNCATE=1、SN_WORD_BREAK=break-all、RENTED_SELECT_DISABLED=1、INVALID_ITEM_NO_NAV=1、NAIVE_TRUNCATE_RED=1、SOURCE_TRUNCATE_REMOVED=1（render 后读 DOM 文本/内联样式 + 源码静态断言）",
+      "actual": "PASS：30+ 字符识别码 textContent 与夹具逐字一致，className 不含 truncate，whiteSpace=normal、wordBreak=break-all；旧形态负例（className 含 truncate / 缺 wordBreak 的同构节点）判定为假；已租出行点勾选不改变选择且合计不变（#1659 不回退）；缺 instrument_id/id 的脏条目点击不导航不崩溃；源码识别码行静态无 truncate；8 项 token 全为期望值。",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "识别码仍省略、旧形态负例恒真（NAIVE_TRUNCATE_RED 归 0）、已租出可变选、脏条目导航到 id=undefined → FAIL",
+      "negative_result": "实测红样：git checkout -- 还原 Cart.jsx（识别码行仍带 truncate、无 cart-item-sn/cart-item-title）后 -t 'R3-' → 2 failed（R3-1 长码全文、R3-4 脏条目），SN_* token MISSING → RESULT: FAIL；R3-2/R3-3 修前也通过（它们断言负例判定式与 #1659 既有语义），故 SN_NO_TRUNCATE 与 SOURCE_TRUNCATE_REMOVED 由 R3-1 与源码断言共同承担，不会因负例恒真而放行。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2963.sh r4 > docs/evidence/2963/R4-weapp-artifact-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2963/R4-weapp-artifact-docs.txt"
+      ],
+      "assert": "exit 0 且含 WEAPP_BUILD_EXIT=0、ARTIFACT_DETAIL_ROUTE=1、ARTIFACT_BREAK_ALL=1、WXML_NATIVE_TAG=0、FORBIDDEN_CLASS_ADDED=0、ESLINT_ERRORS=0、UI_DOC_NAV_SPEC=1、CASE_DOC_NAV_SPEC=1（共享源 Cart.jsx 的 render 结果在 weapp 编译产物中的锚点探针 + 文档口径）",
+      "actual": "PASS：rm -rf dist-weapp 后 npm run build:weapp（node v22.23.5，经 heavy-run 取锁）exit 0；产物 pages-weapp/cart/index.js 命中 'pages-weapp/detail/index?id=' 与 'break-all'（后者为本单 fix 专有锚点）；wxml 原生 HTML 交互/媒体标签文件数 0；fix commit 新增 className 中 weapp 禁区类 0；定向 eslint error 0；ui.md §2.7 与 cart.md C-01 口径各 3 个锚点全命中；8 项 token 全为期望值。",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "构建失败/产物无导航目标或无 break-all、wxml 出现原生 HTML 标签、新增禁区类、eslint error、文档口径缺失 → FAIL",
+      "negative_result": "实测负例：切换文档措辞后 CASE_DOC_NAV_SPEC 曾归 0（首次运行实测 FAIL，修正 cart.md 与实现同口径后 PASS）；产物锚点区分性实测——修前 worktree 的 dist-weapp 页面 JS 有 'pages-weapp/detail/index?id=' 但无 'break-all'，故 ARTIFACT_BREAK_ALL 只在修复后为 1；若恢复 truncate 或去掉内联 wordBreak，该 token 归 0 → FAIL。",
+      "pass": true
+    }
+  ]
+}

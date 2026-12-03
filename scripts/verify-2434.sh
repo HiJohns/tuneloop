@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2434 Rev.4：扫码直达页返回兜底（R0 红例 / R1 判定表 / R2 探针 / R3 smoke /
 # R4 边界 / R5 Bind 真实渲染 / R6 溯源 / P5 全量 gate）。
 set -uo pipefail

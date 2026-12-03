@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import { dialog, storage, eventBus, env, session, useDidShow } from '../platform'
 import { apiFetch, getCartKey, getToken, redirectToLogin } from '../services/api'
+import { isStaffRole } from '../utils/role'
 
 const PLACEHOLDER_IMAGE = 'data:image/svg+xml,' + encodeURIComponent(`
   <svg xmlns="http://www.w3.org/2000/svg" width="200" height="160" viewBox="0 0 200 160">
@@ -95,6 +96,15 @@ export default function Cart() {
       return Taro.navigateTo({ url: `/pages-weapp/detail/index?id=${id}` })
     }
     return Taro.navigateTo({ url: to })
+  }
+
+  // #2963: 条目（封面 / 识别码块 / 阶梯价格块）点击进乐器详情。
+  // 进详情是只读动作，与库存状态无关（已租出行同样可看详情，详情页自身按
+  // isRentable 关闭租赁/加购）；脏条目（缺 instrument_id/id）不导航，避免
+  // 跳 /instrument?id=undefined。
+  const openDetail = (itemId) => {
+    if (!itemId) return
+    nav(`/instrument?id=${itemId}`)
   }
 
   // #1659: instrument rented out (or otherwise unavailable) in the cart
@@ -339,37 +349,65 @@ export default function Cart() {
     }
   }, [])
 
+  // #2962：购物车属顾客域。员工身份（isStaffRole，JWT oid/tid/role）只渲染阻断视图；
+  // 不清空 cart_{user_id}（数据属同一自然人，切回顾客上下文原样还在，Decision Lock D4），
+  // 也不自动跳转（避免深链/回跳循环，Decision Lock D3）。
+  const isStaff = isStaffRole()
+
+  const renderCartHeader = (trailing) => (
+    <View
+      data-testid="cart-header"
+      className="pb-2 flex items-center bg-white border-b border-zinc-100 flex-shrink-0"
+      style={{
+        boxSizing: 'border-box',
+        width: '100%',
+        paddingTop: env.isMiniProgram ? navBar.statusBarHeight + 8 : 12,
+        paddingLeft: 16,
+        paddingRight: env.isMiniProgram ? navBar.capsuleReserveRight : 16,
+      }}
+    >
+      <Text className="text-xl font-bold text-black" style={{ flexShrink: 0 }} onClick={() => nav(-1)}>❮</Text>
+      <Text
+        data-testid="cart-header-title"
+        className="text-lg font-black text-black"
+        style={{ flex: '1 1 0%', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center' }}
+      >购物车</Text>
+      {trailing || <View style={{ width: 24, flexShrink: 0 }} />}
+    </View>
+  )
+
+  if (isStaff) {
+    return (
+      <View style={{ backgroundColor: "#FDFBF7", height: '100vh', overflow: 'hidden' }} className="container h-screen w-screen overflow-hidden flex flex-col relative antialiased">
+        {renderCartHeader(null)}
+        <View
+          data-testid="cart-staff-blocked"
+          style={{ flex: '1 1 0%', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}
+        >
+          <Text style={{ fontSize: 64, opacity: 0.2, lineHeight: '72px' }}>🛒</Text>
+          <Text style={{ fontSize: 16, fontWeight: 900, color: '#3f3f46', textAlign: 'center' }}>员工账户不支持购物车</Text>
+          <Text style={{ fontSize: 13, color: '#a1a1aa', textAlign: 'center' }}>请切换到顾客身份后使用</Text>
+          <Text
+            data-testid="cart-staff-go-home"
+            onClick={handleGoHome}
+            style={{ marginTop: 8, color: '#2563eb', fontWeight: 700, fontSize: 14, borderBottom: '1px solid #2563eb', paddingBottom: 2 }}
+          >去首页</Text>
+        </View>
+      </View>
+    )
+  }
+
   return (
     <View style={{ backgroundColor: "#FDFBF7", height: '100vh', overflow: 'hidden' }} className="container h-screen w-screen overflow-hidden flex flex-col relative antialiased">
-      <View
-        data-testid="cart-header"
-        className="pb-2 flex items-center bg-white border-b border-zinc-100 flex-shrink-0"
-        style={{
-          boxSizing: 'border-box',
-          width: '100%',
-          paddingTop: env.isMiniProgram ? navBar.statusBarHeight + 8 : 12,
-          paddingLeft: 16,
-          paddingRight: env.isMiniProgram ? navBar.capsuleReserveRight : 16,
-        }}
-      >
-        <Text className="text-xl font-bold text-black" style={{ flexShrink: 0 }} onClick={() => nav(-1)}>❮</Text>
+      {/* #2042: 批量删除（有选择时显示）；#2616: 不换行、不被压缩 */}
+      {renderCartHeader(selected.size > 0 ? (
         <Text
-          data-testid="cart-header-title"
-          className="text-lg font-black text-black"
-          style={{ flex: '1 1 0%', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center' }}
-        >购物车</Text>
-        {/* #2042: 批量删除（有选择时显示）；#2616: 不换行、不被压缩 */}
-        {selected.size > 0 ? (
-          <Text
-            data-testid="cart-batch-delete"
-            className="text-sm text-red-500 font-bold"
-            style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-            onClick={handleBatchDelete}
-          >删除所选({selected.size})</Text>
-        ) : (
-          <View style={{ width: 24, flexShrink: 0 }} />
-        )}
-      </View>
+          data-testid="cart-batch-delete"
+          className="text-sm text-red-500 font-bold"
+          style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+          onClick={handleBatchDelete}
+        >删除所选({selected.size})</Text>
+      ) : null)}
 
       <ScrollView className="w-full flex-1 pb-24" scrollY showScrollbar={false}
         style={{ flex: '1 1 0%', minHeight: 0, height: '100%' }}>
@@ -444,9 +482,10 @@ export default function Cart() {
                           {/* Left column: cover image (top-aligned) */}
                           <View className="flex flex-col items-center flex-shrink-0" style={{ width: 80 }}>
                             <View
+                              data-testid="cart-item-cover"
                               className="w-20 h-20 bg-zinc-50 rounded-xl overflow-hidden flex items-center justify-center"
                               style={{ position: 'relative' }}
-                              onClick={rentedOut ? undefined : () => nav(`/instrument?id=${itemId}`)}
+                              onClick={() => openDetail(itemId)}
                             >
                               <Image
                                 src={imgSrc}
@@ -473,8 +512,17 @@ export default function Cart() {
                           <View className="flex-1 flex flex-col min-w-0">
                             {/* Row 1: SN + category/level bubbles + days stepper */}
                             <View className="flex items-start justify-between">
-                              <View className="flex-1 min-w-0">
-                                <Text className="text-base font-black text-black tracking-wide truncate block">{item.sn || item.name || '未知乐器'}</Text>
+                              <View
+                                data-testid="cart-item-title"
+                                className="flex-1 min-w-0"
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => openDetail(itemId)}
+                              >
+                                <Text
+                                  data-testid="cart-item-sn"
+                                  className="text-base font-black text-black tracking-wide block"
+                                  style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}
+                                >{item.sn || item.name || '未知乐器'}</Text>
                                 <View className="flex items-center flex-wrap gap-1 mt-1">
                                   {item.level_name && <Text className="bg-blue-50 text-blue-600 font-black px-1.5 py-0.5 rounded flex-shrink-0">{item.level_name}</Text>}
                                   <Text className="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded font-extrabold flex-shrink-0">🔶 {item.category_name || '乐器'}</Text>
@@ -490,7 +538,12 @@ export default function Cart() {
                             </View>
 
                             {/* Tier breakdown (小票标准：阶梯天数×日租金=费用 → 租金合计 + 押金 + 总金额) */}
-                            <View className="text-right mt-2" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            <View
+                              data-testid="cart-item-price"
+                              className="text-right mt-2"
+                              style={{ display: 'flex', flexDirection: 'column', gap: 2, cursor: 'pointer' }}
+                              onClick={() => openDetail(itemId)}
+                            >
                               {pricing.tiers.map((tier, i) => (
                                 <Text key={i} className="block text-zinc-500">
                                   {tier.days}天 × ¥{formatCents((tier.rate || 0))}/天 = ¥{formatCents((tier.fee || 0))}
