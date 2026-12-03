@@ -1,0 +1,33 @@
+# build=1.0.8e22958 # commit=8e229584f4d809fad7fb173063f86dc27408c5f3 # dirty=false
+GENERATED_AT_HEAD=8e229584f4d809fad7fb173063f86dc27408c5f3
+FIX_REF=8e229584f4d809fad7fb173063f86dc27408c5f3
+BASE_REF=383deb42f804fc077d40f003b5bc82d0198db843
+--- pre-fix tree (383deb42f804fc077d40f003b5bc82d0198db843) exit=1
+--- FAIL: TestResolveMerchantScopePreFixRed_2364 (0.87s)
+--- FAIL: TestCreateUser2309_LocalTxFailurePurgesIAM (0.67s)
+--- FAIL: TestCreateUser2309_BindFailurePurgesIAM (0.66s)
+--- FAIL: TestCreateUserMissingUsername_2366 (0.66s)
+FAIL
+FAIL	tuneloop-backend/handlers	3.570s
+FAIL
+--- fixed tree (HEAD) exit=0
+--- PASS: TestResolveMerchantScopePreFixRed_2364 (1.29s)
+--- PASS: TestCreateUser2309_LocalTxFailurePurgesIAM (0.89s)
+--- PASS: TestCreateUser2309_BindFailurePurgesIAM (0.69s)
+--- PASS: TestCreateUserMissingUsername_2366 (0.73s)
+ok  	tuneloop-backend/handlers	4.437s
+MERCHANT_SCOPE_CASE3_HTTP=500
+LOCAL_INSERT_ATTEMPT=1
+PURGE_CALLS_LOCAL=1
+PURGE_CALLS_BIND=1
+MISSING_USERNAME_CODE=40002
+RED_EXIT=1
+RED_2309_LOCAL=FAIL
+RED_2309_BIND=FAIL
+RED_2366_MISSING=FAIL
+RED_2364_CASE3=FAIL
+GREEN_EXIT=0
+GREEN_2309_LOCAL=PASS
+GREEN_2309_BIND=PASS
+GREEN_2366_MISSING=PASS
+GREEN_2364_CASE3=PASS

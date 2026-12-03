@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2940,
+  "build": "1.0.8e22958",
+  "commit": "8e229584f4d809fad7fb173063f86dc27408c5f3",
+  "dirty": false,
+  "plan_sha256": "1daaf90f8f4e4406b2f2d5494b4028c342aaf0248d18a0fdbd9d44c3ac5dde28",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2940 (branch issue-2940, base origin/develop 383deb42f); Postgres 127.0.0.1:15433 db tuneloop_test_2940 via handlers/testfixtures.SetupTestDB; fake beaconiam httptest server per test; Go toolchain /usr/local/go (backend go.mod); heavy-run.sh host lock around every go build/test; no frontend/build:weapp involved",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2940.sh r1 > docs/evidence/2940/R1-redgreen.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2940/R1-redgreen.txt"
+      ],
+      "assert": "命令 exit 0；产物含 RED_2309_LOCAL=FAIL、RED_2309_BIND=FAIL、RED_2366_MISSING=FAIL、RED_2364_CASE3=FAIL、GREEN_2309_LOCAL=PASS、GREEN_2309_BIND=PASS、GREEN_2366_MISSING=PASS、GREEN_2364_CASE3=PASS、MISSING_USERNAME_CODE=40002、LOCAL_INSERT_ATTEMPT=1、PURGE_CALLS_LOCAL=1、PURGE_CALLS_BIND=1、MERCHANT_SCOPE_CASE3_HTTP=500",
+      "actual": "PASS：父提交树（383deb42f804fc077d40f003b5bc82d0198db843 = claim base / origin/develop 分叉点）同命令 exit=1，4 条均 --- FAIL；修后 HEAD（8e229584f4d809fad7fb173063f86dc27408c5f3）exit=0，4 条均 --- PASS；语义 token：MISSING_USERNAME_CODE=40002、LOCAL_INSERT_ATTEMPT=1、PURGE_CALLS_LOCAL=1、PURGE_CALLS_BIND=1、MERCHANT_SCOPE_CASE3_HTTP=500（13 个 token 全为期望值）",
+      "expected": "13 个 token 全为期望值（红 4 + 绿 4 + 语义 5）",
+      "negative": "任一红段不为 FAIL（父树不红 = 前提失效）、任一绿段不为 PASS、LOCAL_INSERT_ATTEMPT 为 0（未真正覆盖本地失败分支）、或码值非 40002/500",
+      "negative_result": "父提交树同命令 exit=1 且 RED_2309_LOCAL/RED_2309_BIND/RED_2366_MISSING/RED_2364_CASE3 均为 FAIL（修复前必红，已实测）；若把 2309 的 actor 换回 tid != oid 形状，请求会被 #2766 可见组织守卫 403 拦截 → 本地事务分支不再被命中 → LOCAL_INSERT_ATTEMPT 缺失或为 0，判红",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2940.sh r2 > docs/evidence/2940/R2-related.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2940/R2-related.txt"
+      ],
+      "assert": "命令 exit 0；产物含 RELATED_FAIL=0、RELATED_OK=1、RELATED_TESTS>=8 的实测值",
+      "actual": "PASS：RELATED_EXIT=0、RELATED_FAIL=0、RELATED_TESTS=13、RELATED_OK=1；13 条顶层用例全部 --- PASS（#2766 守卫 2 条、激活回滚 3 条、2366 其余 3 条、2364 R1/R2 2 条、本单 3 条新增/修正用例）",
+      "expected": "同族回归全绿",
+      "negative": "任一 --- FAIL:、或 RELATED_OK 非 1",
+      "negative_result": "任一 --- FAIL: 行出现即 RELATED_FAIL>0 → 判红；RELATED_OK 由 ok 行推出，缺失（编译失败/超时）即为 0 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2940.sh r3 > docs/evidence/2940/R3-build.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2940/R3-build.txt"
+      ],
+      "assert": "命令 exit 0；产物含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：cd backend && go build ./... exit=0；编译冒烟 go test ./handlers -run '^$' -count=1 exit=0（ok ... [no tests to run]）",
+      "expected": "编译与编译冒烟通过",
+      "negative": "任一非 0（脚本内 && 短路 → token 缺失）",
+      "negative_result": "编译失败时脚本内 && 短路，BUILD_EXIT/COMPILE_SMOKE_EXIT 之一非 0 或 token 缺失 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2940.sh r4 > docs/evidence/2940/R4-scope.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2940/R4-scope.txt"
+      ],
+      "assert": "命令 exit 0；产物含 BACKEND_CHANGED=3、NON_TEST_CHANGED=0；列出 3 个 _test.go 路径",
+      "actual": "PASS：与 383deb42f804fc077d40f003b5bc82d0198db843 的 backend diff 仅 3 个 _test.go（user_staff_rollback_2309_test.go、user_staff_username_only_2366_test.go、user_staff_merchant_scope_2364_test.go）；BACKEND_CHANGED=3、NON_TEST_CHANGED=0",
+      "expected": "生产代码零改动",
+      "negative": "NON_TEST_CHANGED 非 0（改了 handler/模型）、或 BACKEND_CHANGED 非 3",
+      "negative_result": "若改动 handler/模型等生产文件，NON_TEST_CHANGED>0 → 判红；若只改了 2 个或 4 个测试文件，BACKEND_CHANGED≠3 → 判红",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2940 --summary-file docs/evidence/2940/work-summary.md --changed-files docs/evidence/2940/changed-files.txt --evidence-file docs/evidence/2940/evidence.json --report docs/evidence/2940/pre-ready-2940.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2940/pre-ready-2940.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14 为 PASS、P5 非 FAIL",
+      "actual": "PASS：docs/evidence/2940/pre-ready-2940.json 的 summary.result=PASS、fail=0，P12/P13/P14 PASS，P5 PASS（Gate Scope: local → 看板 #2450 OPEN + type:batch）",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P5 E_GATE_SCOPE_UNBOUND）",
+      "negative_result": "任一 P FAIL（P12 缺行/命令漂移、P13 未 push、P14 provenance 失配、P5 E_GATE_SCOPE_UNBOUND）都会使 overall=FAIL 且 exit 1 → 判红",
+      "pass": true
+    }
+  ]
+}

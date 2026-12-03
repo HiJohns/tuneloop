@@ -1,0 +1,10 @@
+# build=1.0.8e22958 # commit=8e229584f4d809fad7fb173063f86dc27408c5f3 # dirty=false
+GENERATED_AT_HEAD=8e229584f4d809fad7fb173063f86dc27408c5f3
+FIX_REF=8e229584f4d809fad7fb173063f86dc27408c5f3
+BASE_REF=383deb42f804fc077d40f003b5bc82d0198db843
+--- changed backend files vs 383deb42f804fc077d40f003b5bc82d0198db843
+backend/handlers/user_staff_merchant_scope_2364_test.go
+backend/handlers/user_staff_rollback_2309_test.go
+backend/handlers/user_staff_username_only_2366_test.go
+BACKEND_CHANGED=3
+NON_TEST_CHANGED=0
