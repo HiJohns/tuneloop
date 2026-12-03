@@ -244,8 +244,8 @@ row_r4() {
   { echo "--- pre-fix tree ($base_full) run (exit=$red_rc, failed subtests=$red_fail)"; tail -25 "$log.red";
     echo "--- fixed tree run (exit=$green_rc)"; tail -5 "$log.green";
     echo "--- gate self-test (exit=$selftest_rc)"; cat "$log.selftest"; } >> "$artifact"
-  printf 'RED_EXIT=%d\nRED_FAIL_SUBTESTS=%s\nREDGREEN_DECISIVE=%d\nGREEN_EXIT=%d\nSELF_TEST_HANDWRITTEN_RED=%s\nSELFTEST_EXIT=%d\n' \
-    "$red_rc" "$red_fail" "$decisive" "$green_rc" "${self_red:-missing}" "$selftest_rc" >> "$artifact"
+  printf 'RED_EXIT=%d\nRED_FAIL_SUBTESTS=%s\nRED_DECISIVE=%d\nREDGREEN_DECISIVE=%d\nGREEN_EXIT=%d\nSELF_TEST_HANDWRITTEN_RED=%s\nSELFTEST_EXIT=%d\n' \
+    "$red_rc" "$red_fail" "$decisive" "$decisive" "$green_rc" "${self_red:-missing}" "$selftest_rc" >> "$artifact"
 
   [ "$red_rc" != "0" ] || return 1
   [ "$green_rc" = "0" ] || return 1
