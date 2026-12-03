@@ -3,6 +3,7 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Image, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, getToken, getCartKey, redirectToLogin, resolveLogin } from '../services/api'
 import { env, dialog, getWindowSize, storage, session } from '../platform'
+import { isStaffRole } from '../utils/role'
 import { NAV_FALLBACK_HEIGHT, computeBottomInset, computeContentMinHeight, shouldLoadMore } from '../utils/scrollLayout'
 import {
   SORT_MODE,
@@ -243,7 +244,11 @@ export default function Home() {
     } catch { return 0 }
   })()
 
+  // #2962：购物车是顾客域功能；员工身份（isStaffRole）不渲染入口（与 H5 首页同构）。
+  const isStaff = isStaffRole()
+
   const handleCartClick = async () => {
+    if (isStaff) return
     const token = getToken()
     if (!token) {
       session.setItem('post_auth_redirect', '/pages-weapp/cart/index')
@@ -590,7 +595,9 @@ export default function Home() {
         </View>
           </View>
       </ScrollView>
-      <View onClick={handleCartClick} style={{ position: 'fixed', bottom: 96, right: 16, backgroundColor: '#002140', padding: 12, borderRadius: 999, boxShadow: '0 4px 6px rgba(0,0,0,0.1)', zIndex: 50 }}>
+      {/* #2962：员工身份不渲染购物车入口（顾客/游客可见）。 */}
+      {!isStaff && (
+      <View data-testid="home-cart-entry" onClick={handleCartClick} style={{ position: 'fixed', bottom: 96, right: 16, backgroundColor: '#002140', padding: 12, borderRadius: 999, boxShadow: '0 4px 6px rgba(0,0,0,0.1)', zIndex: 50 }}>
         <Text style={{ fontSize: 20 }}>🛒</Text>
         {cartItemCount > 0 && (
           <Text style={{ position: 'absolute', top: -4, right: -4, backgroundColor: '#ef4444', color: '#fff', fontSize: 10, width: 20, height: 20, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
@@ -598,6 +605,7 @@ export default function Home() {
           </Text>
         )}
       </View>
+      )}
       <BottomNav active="home" tenant={tenant} />
     </View>
     </View>

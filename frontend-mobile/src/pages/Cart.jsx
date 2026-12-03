@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import { dialog, storage, eventBus, env, session, useDidShow } from '../platform'
 import { apiFetch, getCartKey, getToken, redirectToLogin } from '../services/api'
+import { isStaffRole } from '../utils/role'
 
 const PLACEHOLDER_IMAGE = 'data:image/svg+xml,' + encodeURIComponent(`
   <svg xmlns="http://www.w3.org/2000/svg" width="200" height="160" viewBox="0 0 200 160">
@@ -339,37 +340,65 @@ export default function Cart() {
     }
   }, [])
 
+  // #2962：购物车属顾客域。员工身份（isStaffRole，JWT oid/tid/role）只渲染阻断视图；
+  // 不清空 cart_{user_id}（数据属同一自然人，切回顾客上下文原样还在，Decision Lock D4），
+  // 也不自动跳转（避免深链/回跳循环，Decision Lock D3）。
+  const isStaff = isStaffRole()
+
+  const renderCartHeader = (trailing) => (
+    <View
+      data-testid="cart-header"
+      className="pb-2 flex items-center bg-white border-b border-zinc-100 flex-shrink-0"
+      style={{
+        boxSizing: 'border-box',
+        width: '100%',
+        paddingTop: env.isMiniProgram ? navBar.statusBarHeight + 8 : 12,
+        paddingLeft: 16,
+        paddingRight: env.isMiniProgram ? navBar.capsuleReserveRight : 16,
+      }}
+    >
+      <Text className="text-xl font-bold text-black" style={{ flexShrink: 0 }} onClick={() => nav(-1)}>❮</Text>
+      <Text
+        data-testid="cart-header-title"
+        className="text-lg font-black text-black"
+        style={{ flex: '1 1 0%', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center' }}
+      >购物车</Text>
+      {trailing || <View style={{ width: 24, flexShrink: 0 }} />}
+    </View>
+  )
+
+  if (isStaff) {
+    return (
+      <View style={{ backgroundColor: "#FDFBF7", height: '100vh', overflow: 'hidden' }} className="container h-screen w-screen overflow-hidden flex flex-col relative antialiased">
+        {renderCartHeader(null)}
+        <View
+          data-testid="cart-staff-blocked"
+          style={{ flex: '1 1 0%', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}
+        >
+          <Text style={{ fontSize: 64, opacity: 0.2, lineHeight: '72px' }}>🛒</Text>
+          <Text style={{ fontSize: 16, fontWeight: 900, color: '#3f3f46', textAlign: 'center' }}>员工账户不支持购物车</Text>
+          <Text style={{ fontSize: 13, color: '#a1a1aa', textAlign: 'center' }}>请切换到顾客身份后使用</Text>
+          <Text
+            data-testid="cart-staff-go-home"
+            onClick={handleGoHome}
+            style={{ marginTop: 8, color: '#2563eb', fontWeight: 700, fontSize: 14, borderBottom: '1px solid #2563eb', paddingBottom: 2 }}
+          >去首页</Text>
+        </View>
+      </View>
+    )
+  }
+
   return (
     <View style={{ backgroundColor: "#FDFBF7", height: '100vh', overflow: 'hidden' }} className="container h-screen w-screen overflow-hidden flex flex-col relative antialiased">
-      <View
-        data-testid="cart-header"
-        className="pb-2 flex items-center bg-white border-b border-zinc-100 flex-shrink-0"
-        style={{
-          boxSizing: 'border-box',
-          width: '100%',
-          paddingTop: env.isMiniProgram ? navBar.statusBarHeight + 8 : 12,
-          paddingLeft: 16,
-          paddingRight: env.isMiniProgram ? navBar.capsuleReserveRight : 16,
-        }}
-      >
-        <Text className="text-xl font-bold text-black" style={{ flexShrink: 0 }} onClick={() => nav(-1)}>❮</Text>
+      {/* #2042: 批量删除（有选择时显示）；#2616: 不换行、不被压缩 */}
+      {renderCartHeader(selected.size > 0 ? (
         <Text
-          data-testid="cart-header-title"
-          className="text-lg font-black text-black"
-          style={{ flex: '1 1 0%', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center' }}
-        >购物车</Text>
-        {/* #2042: 批量删除（有选择时显示）；#2616: 不换行、不被压缩 */}
-        {selected.size > 0 ? (
-          <Text
-            data-testid="cart-batch-delete"
-            className="text-sm text-red-500 font-bold"
-            style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-            onClick={handleBatchDelete}
-          >删除所选({selected.size})</Text>
-        ) : (
-          <View style={{ width: 24, flexShrink: 0 }} />
-        )}
-      </View>
+          data-testid="cart-batch-delete"
+          className="text-sm text-red-500 font-bold"
+          style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+          onClick={handleBatchDelete}
+        >删除所选({selected.size})</Text>
+      ) : null)}
 
       <ScrollView className="w-full flex-1 pb-24" scrollY showScrollbar={false}
         style={{ flex: '1 1 0%', minHeight: 0, height: '100%' }}>

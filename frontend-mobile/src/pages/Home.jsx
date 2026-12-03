@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { View, Text, Image, ScrollView } from '@tarojs/components'
 import { apiFetch, getToken, getCartKey, redirectToLogin } from '../services/api'
 import { dialog, env, getWindowSize, storage, session } from '../platform'
+import { isStaffRole } from '../utils/role'
 import {
   SORT_MODE,
   SORT_LABEL,
@@ -124,7 +125,12 @@ export default function Home() {
     } catch { return 0 }
   })()
 
+  // #2962：购物车是顾客域功能；员工身份（isStaffRole，JWT oid/tid/role）不渲染入口。
+  // 判定口径统一走 utils/role.js，不读 /users/me 的 role 快照（缓存可能滞后）。
+  const isStaff = isStaffRole()
+
   const handleCartClick = () => {
+    if (isStaff) return
     const token = getToken()
     if (!token) {
       session.setItem('post_auth_redirect', '/cart')
@@ -512,8 +518,10 @@ export default function Home() {
       {/* Floating cart icon — OUTSIDE the B layer (overflow:hidden clip layer).
           Inside the clip layer, weapp strict CSS clips fixed children and the
           z-50 < z-100 stack blocks taps (#1601). Inline zIndex 10004 keeps it
-          above the content layer and sibling to the menu. */}
-      <View onClick={handleCartClick} className="fixed bottom-24 right-4 text-white p-3 rounded-full shadow-lg"
+          above the content layer and sibling to the menu.
+          #2962: 员工身份不渲染（购物车属顾客域），判定口径 isStaffRole()。 */}
+      {!isStaff && (
+      <View data-testid="home-cart-entry" onClick={handleCartClick} className="fixed bottom-24 right-4 text-white p-3 rounded-full shadow-lg"
         style={{ zIndex: 10004, backgroundColor: '#002140' }}>
         <Text className="text-xl">🛒</Text>
         {cartItemCount > 0 && (
@@ -522,6 +530,7 @@ export default function Home() {
           </Text>
         )}
       </View>
+      )}
     </View>
   )
 }
