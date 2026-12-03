@@ -6,7 +6,7 @@
   "dirty": false,
   "plan_sha256": "c8abd46231d19252e324222fb88dcbd53ce39fc2adf6b359b55f8c6482b15c67",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2827 (branch issue-2827, claim-base origin/develop 1163deae9, merge-up to origin/develop 07d6be1f6 per Round-2 audit: baseline recomputed with `scan-ascii-messages.sh --update-baseline` on the merged tree, no rebase so the fix commit and build=1.0.<fix> stay valid); scanner scripts/scan-ascii-messages.sh (authoritative); pre-fix rows from `git archive <fix>^` into tmp/prefix-tree with ASCII_SCAN_ROOT; real PostgreSQL for handlers tests (127.0.0.1:15433, TUNELOOP_TEST_DB=tuneloop_test_2827); Go toolchain /usr/local/go; TMPDIR/GOCACHE on $HOME (host /tmp is a 3.8G tmpfs); heavy commands via ~/.config/opencode/scripts/heavy-run.sh (host lock); no frontend changes, no HTTP/code changes",
-  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "rows": [
     {
       "id": "R1",
