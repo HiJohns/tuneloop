@@ -103,7 +103,7 @@ remote: origin/issue-2940@<evidence-sha>; fix=8e229584f4d809fad7fb173063f86dc274
 ### 证据真实性 / 持久化
 
 - 4 份文本产物均落 `docs/evidence/2940/`，首行 provenance `# build=1.0.8e22958 # commit=8e229584f4d809fad7fb173063f86dc27408c5f3 # dirty=false`，生成于 fix 提交后的干净树（tracked-clean，`docs/evidence` 与 `tmp` 不参与 dirty 判定）。
-- 合同命令按 Accepted Plan 原样执行。`tmp/` 仅存原始 go test 日志，关键输出已内联到产物与本节。
+- 合同命令按 Accepted Plan 原样执行。工作区 tmp 目录仅存原始 go test 日志，关键输出已内联到产物与本节。
 - 环境：隔离 worktree `/tmp/opencode/tuneloop/wt-2940`（branch `issue-2940`，base `origin/develop` 383deb42f）；Postgres 127.0.0.1:15433 / `tuneloop_test_2940`；每个用例自带 fake beaconiam httptest server；所有 `go build`/`go test` 经 heavy-run.sh（host 锁）。
 
 ### 人工 / 部署侧（不阻塞本单 ready）
