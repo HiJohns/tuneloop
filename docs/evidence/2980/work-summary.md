@@ -112,6 +112,17 @@ remote: origin/issue-2980@13d53926f; fix=13d53926f pushed=yes; evidence=f1196206
 
 ## Pre-ready gate
 
-_pending：本次运行后回填 RESULT 行与报告路径。_
+`pre-ready-check.sh 2980 …` → `RESULT: PASS`（报告：docs/evidence/2980/pre-ready-2980.json；`overall=PASS`，`plan_sha256=c8dc3d64f57ed97829f78059e9d150662638ca72c0b8ac1f4683475bef42b8e2`）。
+
+关键输出：
+
+```
+P1 PASS / P2 PASS (6 rows) / P3 PASS / P4 PASS (1 affected cmd) / P12 PASS (6 rows) / P14 PASS (6 artifacts)
+P5 PASS (gate wave board #2450, local scope) / P6 PASS / P7 PASS / P9 PASS / P11 PASS / P13 PASS / P19 PASS
+P15 N/A / P16 N/A / P8 N/A / P10 N/A
+RESULT: PASS
+```
+
+说明：首次 gate 运行的 P4 曾因宿主机 `/tmp`（3.8G tmpfs）写满导致 Go 链接失败（`No space left on device`）与测试库变量缺失而 FAIL；本轮在调用侧导出 `TMPDIR/GOTMPDIR`（指向 `~/.cache/ocbuild-2980/tmp`，根分区）与 `POSTGRES_*`/`TUNELOOP_DB=tuneloop_test_local` 后重跑，P4 通过。
 
 *Model: DeepSeek V4.1 Flash 1017*
