@@ -1,7 +1,7 @@
 {
   "issue": 2911,
   "overall": "PASS",
-  "plan": "/home/coder/tuneloop-wt/tuneloop/wt-2911/tmp/pre-ready-2911.ZiBw0J/plan.md",
+  "plan": "/home/coder/tuneloop-wt/tuneloop/wt-2911/tmp/pre-ready-2911.H5rcuj/plan.md",
   "plan_sha256": "385820680b85a8b3d7a336bb4cd1ee0764f6113c9ce50637972ca42308a08177",
   "config_sha": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "tmp/pre-ready-2911-summary.md",
-  "timestamp": "20261202-234331",
+  "timestamp": "20261203-003547",
   "checks": [
     {
       "id": "P1",
