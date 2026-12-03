@@ -1,16 +1,16 @@
 {
   "issue": 2951,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2951/tmp/pre-ready-2951.dBS76Y/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2951/tmp/pre-ready-2951.Rm95hh/plan.md",
   "plan_sha256": "896e8470eab62d98804e6b0fba06d56d8740cc3ef15c5023ad7e9e32f6b78b5b",
   "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "provenance": {
-    "build": "1.0.1c0931f3a",
-    "commit": "1c0931f3a6e5c60f5c60e1366257ab2f83e640a4",
+    "build": "1.0.24dfdbf17",
+    "commit": "24dfdbf174bbec2e45cc318884afda3642546ad1",
     "dirty": false
   },
   "summary": "docs/evidence/2951/work-summary.md",
-  "timestamp": "20261203-085952",
+  "timestamp": "20261203-092849",
   "checks": [
     {
       "id": "P1",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "WARN",
-      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",

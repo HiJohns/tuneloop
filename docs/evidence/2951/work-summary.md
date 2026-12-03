@@ -25,12 +25,12 @@
 - 红样 1（检测器空转防线，Round 1 audit Bug 1 修复后）：`presence()` 改为 `grep -rEq` 且退出码显式
   （rc=0→1 / rc=1→0 / rc>=2→`ASSERT_FAIL` + exit 1）。红样落在**目录**上（与生产扫描同一条代码路径）：
   红目录 → `RED_DETECT_DEFS=1`、`RED_DETECT_TYPES=1`、`RED_DETECT_ROUTE=1`；干净目录 →
-  `RED_CLEAN_DETECT_DEFS=0`、`RED_CLEAN_DETECT_TYPES=0`；正向控制（把修前真实 `user.go` 放进目录）→
+  `RED_CLEAN_DETECT_DEFS=0`、`RED_CLEAN_DETECT_TYPES=0`；正向控制（把修前真实 user.go 放进目录）→
   `PREFIX_POSITIVE_DEFS=1`、`PREFIX_POSITIVE_TYPES=1`、`PREFIX_SOURCE_IS_PREFIX_TREE=1`、
   `SCANNER_ERROR=0`（产物不再出现 `Is a directory`）。
-  实测反例（旧缺陷）：同一执行器在**修前树**（`e040636f1`，`backend/handlers/user.go` 存在）上运行 →
+  实测反例（旧缺陷）：同一执行器在**修前树**（`e040636f1`，backend/handlers/user.go 存在）上运行 →
   `SYNCUSER_DEFS=1`、`SYNCUSER_TYPES=1` → `ASSERT_FAIL`（exit 1）；旧检测器在该树上恒输出 0。
-- 红样 2（基线同批防线）：把**修前基线**（88 行，取自 `prefix_tree()` = 删除 `user.go` 提交的父提交
+- 红样 2（基线同批防线）：把**修前基线**（88 行，取自 `prefix_tree()` = 删除 user.go 提交的父提交
   `e040636f1`）喂给同一扫描器 → `RED_BASELINE_MISS=1`（代码删了基线没删必红）。同类路径同批修正：
   修前基线样本不再取「最新 fix 的父提交」——追加 fix commit 后该树已含修复后的基线，红样会恒为 0。
 - 红样 3（断言强度防线）：`git archive` 临时检出里把保留站点 `backend/handlers/client_error.go` 的绑定支回退为手写 40001 → `RED_TEST_EXIT=1`、`RED_BIND_SUBTESTS_FAIL=1`；修后树同用例 PASS。临时检出用后即删，不入库。
@@ -65,9 +65,9 @@
 
 ### G0 Golden Acceptance
 
-- R1：fixture = 修后工作树（目录扫描）+ 红符号**目录** + 干净目录 + 修前 `user.go` 目录（正向控制）；
+- R1：fixture = 修后工作树（目录扫描）+ 红符号**目录** + 干净目录 + 修前 user.go 目录（正向控制）；
   断言 8 个合同 token（另加 `RED_CLEAN_*` / `PREFIX_POSITIVE_*` / `SCANNER_ERROR`）；负例 = 红样未命中（检测器空转）。
-- R2：fixture = 修后 87 行基线 + 修前 88 行基线（取 `prefix_tree()`，即删除 `user.go` 提交的父提交）；断言 11 token；负例 = 旧基线 + 新代码时 `BASELINE_MISS` 必须为 1。
+- R2：fixture = 修后 87 行基线 + 修前 88 行基线（取 `prefix_tree()`，即删除 user.go 提交的父提交）；断言 11 token；负例 = 旧基线 + 新代码时 `BASELINE_MISS` 必须为 1。
 - R3：fixture = 修后 HEAD + 临时检出红树（`backend/handlers/client_error.go` 回退手写）+ 一次性 PG；断言 19 token；负例 = 红树仍绿（断言被削弱）。
 
 ### 语义变更 / 保持
