@@ -131,7 +131,12 @@ func TestReassignRepairService_2229_Validation(t *testing.T) {
 	code, resp := svcPost(t, f, rsReassignActor2229(f, siteAdmin), "/repair-services/"+rr1+"/reassign",
 		map[string]interface{}{"technician_id": tech2})
 	assert.Equal(t, http.StatusBadRequest, code)
-	assert.Contains(t, resp["message"], "reason")
+	// #2949 F3 / #2827: production message localized (repair_service.go:901); the
+	// HTTP/code assertions stay untouched.
+	msg, _ := resp["message"].(string)
+	assert.Contains(t, msg, "请填写原因")
+	t.Logf("REASSIGN_VALIDATION_HTTP=%d", code)
+	t.Logf("REASSIGN_VALIDATION_MSG=%s", msg)
 
 	// 2) 非网点管理员（维修师本人/普通员工）→ 403
 	rr2 := rsSeedOrder2229(t, f, models.RepairReqStatusPendingQuote, f.customerID, "R229V2")

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"fmt"
 	"testing"
 
 	"tuneloop-backend/models"
@@ -101,6 +102,18 @@ func TestWarningWebhookRouting(t *testing.T) {
 	_, err = SendWarningNotification(warning)
 	require.NoError(t, err)
 	assert.Equal(t, []string{merchantURL}, sent)
+	// #2949 R3: evidence token computed from the actual routing decision.
+	routed := ""
+	if len(sent) == 1 {
+		switch sent[0] {
+		case merchantURL:
+			routed = "merchant"
+		case platformURL:
+			routed = "platform"
+		}
+	}
+	fmt.Printf("WEBHOOK_SENT=%s\n", routed)
+	assert.Equal(t, "merchant", routed, "商户机器人必须优先于平台机器人")
 	defer db.Where("id = ?", m.ID).Delete(&models.Merchant{})
 	defer db.Where("tenant_id = ? AND setting_key = ?", tenantID, MerchantWebhookKey).Delete(&models.SystemSetting{})
 

@@ -323,11 +323,17 @@ func TestAccountMergeSiteVariant_2794(t *testing.T) {
 		}
 
 		assert.Equal(t, 1, migrated, "GRANTED_MIGRATED")
-		assert.Equal(t, "site_member", gotY.Role, "GRANTED_Y_ROLE")
+		// #2949 F1 / #2626 D4: the fixture grants both roles on the same site, and
+		// `users.role` is the *derived primary* role whose priority is
+		// merchant_admin > site_admin > repair_technician > merchant_staff > site_member,
+		// so repair_technician wins over site_member (historical baseline asserted
+		// the single-value role that predates #2626).
+		assert.Equal(t, "repair_technician", gotY.Role, "GRANTED_Y_ROLE")
 		assert.Equal(t, 1, hasTech, "GRANTED_ROLES_HAS_REPAIR_TECH")
 
 		t.Logf("GRANTED_MIGRATED=%d", migrated)
 		t.Logf("GRANTED_Y_ROLE=%s", gotY.Role)
+		t.Logf("GRANTED_ROLES=%v", gotY.Roles)
 		t.Logf("GRANTED_ROLES_HAS_REPAIR_TECH=%d", hasTech)
 	})
 
@@ -356,10 +362,9 @@ func TestAccountMergeSiteVariant_2794(t *testing.T) {
 		// Production schemas carry a site_members→sites FK, so the dangling row
 		// needs the constraint out of the way for this case only (restored below).
 		//
-		// X keeps its merchant membership on purpose: leaving the orphan row on
-		// the retired account makes its cache recompute resolve through the
-		// merchant row instead of the dangling site (resolveUserCache is out of
-		// scope here), so the case proves the site branch alone.
+		// X keeps its merchant membership on purpose: after the rollback the
+		// merchant row must still be there, which proves the rejection happened
+		// before any membership was moved (no half-migrated account).
 		dropSiteMembersSiteFK2794(t, db)
 		orphanSiteID := uuid.NewString()
 		require.NoError(t, db.Create(&models.SiteMember{
@@ -367,9 +372,18 @@ func TestAccountMergeSiteVariant_2794(t *testing.T) {
 			Role: "site_member", Roles: []string{"site_member"}, Status: "active",
 		}).Error)
 
-		// No IAM grant at all: both the merchant row (tenant) and the dangling
-		// site row must be skipped — the latter without erroring on the lookup.
-		require.NoError(t, migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub, nil))
+		// #2949 F1b / #2747 D3b: broken input is refused, not guessed. The
+		// membership row points at a site that no longer exists, so
+		// `resolveUserCache` must return an error instead of inventing an org
+		// (`user_cache.go:77-81`). `migrateSiteMembers` skipping the row only
+		// covers the migration phase; the cache recompute runs afterwards on X
+		// and refuses, so the whole merge transaction rolls back — nothing is
+		// half-committed. (Production schemas carry a site_members→sites FK, so
+		// this dangling row is only reachable as corrupted input.)
+		err := migrateMergedAccountLocal(db, env.x.IAMSub, env.y.IAMSub, nil)
+		require.Error(t, err, "MISSING_SITE_MERGE_ERR: dangling site_member row must fail closed")
+		assert.Contains(t, err.Error(), "site lookup",
+			"MISSING_SITE_MERGE_ERR_KIND: rejection must come from the site lookup rule")
 
 		var ySiteRows, xSiteRows, xMerchantRows int64
 		require.NoError(t, db.Model(&models.SiteMember{}).Where("user_id = ?", env.y.ID).Count(&ySiteRows).Error)
@@ -379,8 +393,18 @@ func TestAccountMergeSiteVariant_2794(t *testing.T) {
 		assert.EqualValues(t, 0, ySiteRows, "MISSING_SITE_MIGRATED")
 		assert.EqualValues(t, 1, xSiteRows, "MISSING_SITE_ROWS_KEPT")
 		assert.EqualValues(t, 1, xMerchantRows, "MISSING_SITE_MERCHANT_KEPT")
+
+		// #2949 F1b: the rejection must roll the transaction back, so X is not
+		// left half-retired (status CAS happens before the cache recompute).
+		var xAfter models.User
+		require.NoError(t, db.Where("id = ?", env.x.ID).First(&xAfter).Error)
+		assert.NotEqual(t, "obsolete", xAfter.Status, "MISSING_SITE_X_STATUS: transaction must roll back")
+
+		t.Logf("MISSING_SITE_MERGE_ERR=1")
 		t.Logf("MISSING_SITE_MIGRATED=%d", ySiteRows)
 		t.Logf("MISSING_SITE_ROWS_KEPT=%d", xSiteRows)
+		t.Logf("MISSING_SITE_MERCHANT_KEPT=%d", xMerchantRows)
+		t.Logf("MISSING_SITE_X_STATUS=%s", xAfter.Status)
 	})
 }
 
