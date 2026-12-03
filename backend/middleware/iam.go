@@ -670,6 +670,23 @@ func GetBusinessRole(ctx context.Context) string {
 	return BusinessRoleSiteMember
 }
 
+// IsStaffContext reports whether the request carries a staff identity
+// context (#2964). It mirrors the mobile client's single source of truth
+// (frontend-mobile/src/utils/role.js: isStaffRole): staff = oid/tid present
+// OR a non-customer role (anything other than "" / USER / GUEST).
+//
+// Use it ONLY for identity gating on customer-domain endpoints (e.g. order
+// creation). Data-plane scoping keeps using GetBusinessRole (#2681/#2687):
+// a legacy "USER + oid/tid" token is still a customer for visibility rules,
+// but must not be able to create customer-domain orders.
+func IsStaffContext(ctx context.Context) bool {
+	role := GetRole(ctx)
+	if role != "" && role != "USER" && role != "GUEST" {
+		return true
+	}
+	return GetOrgID(ctx) != "" || GetTenantID(ctx) != ""
+}
+
 func GetVisibleOrgIDs(ctx context.Context) ([]string, error) {
 	businessRole := GetBusinessRole(ctx)
 	orgID := GetOrgID(ctx)

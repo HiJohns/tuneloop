@@ -2,7 +2,18 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { captureRender } from './harness'
+import { makeToken, customerToken } from './mock-platform'
 import { criticalRoutes, discoverH5Routes, discoverWeappPages } from './routes'
+
+// #2964：顾客域路由必须显式声明身份前提（setup.js 默认 token 仍是员工，D6 不漂移）。
+// 既有断言语义一行不改，只按 route.token 写入对应夹具。
+const applyRouteIdentity = (route) => {
+  if (route.token === 'customer') {
+    window.localStorage.setItem('token', customerToken())
+  } else if (route.token === 'staff') {
+    window.localStorage.setItem('token', makeToken())
+  }
+}
 
 describe('mobile page render smoke', () => {
   afterEach(() => cleanup())
@@ -14,6 +25,7 @@ describe('mobile page render smoke', () => {
 
   for (const route of criticalRoutes) {
     it(`${route.name} renders without fatal errors`, async () => {
+      applyRouteIdentity(route)
       window.history.replaceState({}, '', route.entry)
       const { default: Page } = await route.load()
       const errors = await captureRender(
@@ -68,6 +80,8 @@ describe('mobile page render smoke', () => {
       return jsonResp({ code: 20000, data: {} })
     }
     try {
+      // #2964：支付页属顾客域，本用例必须显式顾客身份（默认 token 是员工）。
+      window.localStorage.setItem('token', customerToken())
       window.history.replaceState({}, '', '/payment?type=rent&id=order-1')
       const { default: Payment } = await import('../../src/pages/Payment')
       const errors = await captureRender(

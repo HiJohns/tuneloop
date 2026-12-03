@@ -13,6 +13,7 @@ import { formatBeijingDate } from '../utils/format'
 import regions from '../data/regions.json'
 import IdPhotoUploader from '../components/IdPhotoUploader'
 import { t } from '../i18n'
+import { isStaffRole } from '../utils/role'
 
 
 const IMG_BASE = env.apiBaseUrl.replace(/\/api$/, '')
@@ -1262,6 +1263,25 @@ export default function Checkout() {
   const instance = Taro.getCurrentInstance()
   const { id, resume_pending } = instance.router?.params || {}
   const nav = (url) => { Taro.navigateTo({ url }) }
+  // #2964：确认订单页属顾客域（weapp 是独立实现，不是 H5 薄壳）。员工身份只渲染
+  // 阻断视图；Home 是 tabBar 页，动作必须走 switchTab（navigateTo 会静默失败）。
+  if (isStaffRole()) {
+    return (
+      <View
+        data-testid="checkout-staff-blocked"
+        style={{ backgroundColor: '#FDFBF7', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}
+      >
+        <Text style={{ fontSize: 64, opacity: 0.2, lineHeight: '72px' }}>🧾</Text>
+        <Text style={{ fontSize: 16, fontWeight: 900, color: '#3f3f46', textAlign: 'center' }}>员工账户不支持下单</Text>
+        <Text style={{ fontSize: 13, color: '#a1a1aa', textAlign: 'center' }}>请切换到顾客身份后使用</Text>
+        <Text
+          data-testid="checkout-staff-go-home"
+          onClick={() => Taro.switchTab({ url: '/pages-weapp/home/index' })}
+          style={{ marginTop: 8, color: '#2563eb', fontWeight: 700, fontSize: 14, borderBottom: '1px solid #2563eb', paddingBottom: 2 }}
+        >去首页</Text>
+      </View>
+    )
+  }
   if (id) {
     return <SingleCheckout id={id} nav={nav} resumePending={resume_pending || ''} />
   }
