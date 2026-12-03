@@ -282,6 +282,12 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		publicGroup.GET("/public/merchants", handlers.ListPublicMerchants)
 		publicGroup.GET("/public/settings/:key", handlers.GetPublicSetting)
 		publicGroup.GET("/public/instruments/search", handlers.SearchInstruments)
+		// #2955 / docs/spec/api/api.md §3.1: brand theming is a pre-login,
+		// read-only resource with no sensitive fields, so it belongs to the
+		// no-cache public group rather than authRequired (authenticated-only
+		// would make it unusable before login). Unknown/empty client_id falls
+		// back to the built-in `default` brand.
+		publicGroup.GET("/common/brand-config", handlers.GetBrandConfig)
 	}
 	bindHandler := handlers.NewWechatBindHandler()
 	api.POST("/wechat-bind/confirm", bindHandler.ConfirmBind)
