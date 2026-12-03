@@ -11,6 +11,12 @@
     （`-run '^$'` / `-c` / `-o`）显式豁免并打印 `ZERO_CASE_GUARD: exempt (compile-smoke)`；
     `GTG_DISABLE=1` 可关、`GTG_KEEP_LOG=1` 保留日志。
   - source 进入/退出各快照一次 shell 选项（D6：不改变调用方 `set -u` / `pipefail` / `-e`）。
+    Round 1 audit Bug 2 修复：快照改为同 shell 直接读 `$-` + `[[ -o pipefail ]]`
+    （旧的 `$(set +o)` 在命令替换子 shell 里丢失 `errexit`，恢复时会关掉调用方的 `-e`）。
+  - Round 1 audit Bug 1 修复：child bash（`run_heavy` → heavy-lock、`bash -c`）只继承**导出**的
+    函数，因此在导出 `go()` 的同时导出判定 helper（`gtg_verify_log` / `gtg_require_ran` /
+    `gtg_count_matches` / `gtg_tests_*`）。此前只导出 `go` → child 里 helper 不可见 →
+    `gtg_verify_log: command not found` → **通过的测试被强制 exit 1**（90/144 个接线执行器）。
   - 既有对外面（`--log` / `--self-test` / `gtg_require_ran` 与 9 个自检 token 值）保持不变，
     #2852 已验收的证据口径不受影响。
 - 接线：base 清点出的 **144 个**未接入执行器各 **+2 行**（shebang 后注释 + source），不改任何
@@ -22,14 +28,15 @@
 
 ### 2. 文件与提交
 
-- fix 提交：`3026bb91f`（144 个执行器 `+2/−0`、守卫扩展、4 个新脚本、1 份运维文档）。
+- fix 提交：`3026bb91f`（144 个执行器 `+2/−0`、守卫扩展、4 个新脚本、1 份运维文档）
+  + Round 1 audit 修复提交：`85dfb8d72`（helper 导出 + D6 同 shell 选项快照 + R1/R2/R9 证据增强）。
 - 证据提交：`2f9316458`（10 份合同产物 + `docs/evidence/2918/evidence.json` + 三份冻结批清单 +
   `docs/evidence/2918/selector-allowlist.txt` + `docs/evidence/2918/plan.md` + 本摘要），其后追加
   plan 快照（Rev.4）、R10 自引用引导与最终 gate 报告提交（远端 `origin/issue-2918` HEAD）。
 - 冻结批清单：`docs/evidence/2918/batch-1-files.txt`（S 类 49）、`docs/evidence/2918/batch-2-files.txt`
   （V 类 79）、`docs/evidence/2918/batch-3-files.txt`（F 类 16），合计 144 =
   base `WITH_GO_TEST(148) − GUARDED(4)`。
-- Remote：`remote: origin/issue-2918@3026bb91f; fix=3026bb91f pushed=yes; evidence=2f9316458 pushed=yes`。
+- Remote：`origin/issue-2918`；fix `3026bb91f` 与 audit 修复 `85dfb8d72` 均已 push（P13 成立）。
 
 ### 3. 验证层级
 
@@ -50,6 +57,19 @@
 - 真实执行器回归：`scripts/verify-2423.sh` 的 r1 行重跑 exit 0，产物仍含
   `--- PASS: TestComputeRefundSpecT23_2423`，且新增 `ZERO_CASE_GUARD=PASS` / `TESTS_EXECUTED=1`；
   历史 `docs/evidence/2423/R1-t23.txt` 的 sha256 未变（R9）。
+- **child-shell 红绿（audit Bug 1）**：R2 新增 `run_heavy`（heavy-lock child bash）与 `bash -c`
+  两形态，各覆盖真/死选择器：
+  - 修复版：`CHILD_HEAVY_EXIT=0`、`CHILD_HEAVY_EXECUTED_GE1=1`、`CHILD_HEAVY_DEAD_EXIT=1`、
+    `CHILD_BASHC_EXIT=0`、`CHILD_BASHC_DEAD_EXIT=1`、`CHILD_HELPER_MISSING=0`；
+  - 缺陷版（上一版守卫，只导出 `go`）：同一 child 拓扑下 `gtg_verify_log: command not found`，
+    通过的用例被强制 exit 1（审计复现结论，R9 的 `HEAVY_RED_*` 在真实执行器上再次实证）。
+- **真实执行器经 `run_heavy`（audit Bug 1 拓扑）**：一次性 worktree 跑 `scripts/verify-2706.sh r1`
+  （内部 `run_heavy go test ./services`）→ `HEAVY_EXECUTOR_EXIT=0`、`HEAVY_REAL_PASS_LINE=1`、
+  `TESTS_EXECUTED=1`、`ZERO_CASE_GUARD=PASS`、`HEAVY_HELPER_MISSING=0`；
+  同一 worktree 换回上一版守卫 → `HEAVY_RED_EXECUTOR_EXIT=1`、`HEAVY_RED_HELPER_MISSING=1`（红样成立）。
+- **D6 红绿（audit Bug 2）**：R1 夹具先 `set -euo pipefail` 再 source，断言 `$-` 逐字不变 →
+  修复版 `SOURCE_OPTIONS_BEFORE=ehuB` / `SOURCE_OPTIONS_AFTER=ehuB` / `SOURCE_OPTIONS_PRESERVED=1`；
+  上一版守卫（`$(set +o)` 快照）同一夹具 → `SOURCE_OPTIONS_PRESERVED=0`（`DEFECTIVE_GUARD_DETECTED=1`）。
 
 ### 5. Accepted Plan 对照（逐条，n/n 完成）
 
