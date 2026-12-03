@@ -1,0 +1,13 @@
+frontend-pc/src/pages/Login/index.tsx
+frontend-pc/src/components/BrandProvider/index.tsx
+scripts/verify-2956.sh
+docs/spec/ui/ui.md
+docs/evidence/2956/plan.md
+docs/evidence/2956/R1-dead-code.txt
+docs/evidence/2956/R2-build.txt
+docs/evidence/2956/R3-eslint.txt
+docs/evidence/2956/R4-docs.txt
+docs/evidence/2956/evidence.json
+docs/evidence/2956/work-summary.md
+docs/evidence/2956/changed-files.txt
+docs/evidence/2956/pre-ready-2956.json
