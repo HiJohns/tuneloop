@@ -213,4 +213,8 @@ func TestCreditPayloadPackage(t *testing.T) {
 	// 负例：乐器零押金（internal）不应再要求评估。
 	freeOrder := &models.Order{DepositTier: models.DepositTierZero, DepositCreditPath: ""}
 	assert.Equal(t, false, mockHandler.creditPayload(freeOrder)["requires_assessment"])
+
+	// #2980：zero + payscore 新单（乐器零押金）必须要求评估，标的=乐器原价。
+	payscoreZero := &models.Order{DepositTier: models.DepositTierZero, DepositCreditPath: models.DepositCreditPathPayscore}
+	assert.Equal(t, true, mockHandler.creditPayload(payscoreZero)["requires_assessment"])
 }
