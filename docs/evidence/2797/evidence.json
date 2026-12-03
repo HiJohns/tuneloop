@@ -18,7 +18,7 @@
       "assert": "exit 0 且含 BATCH_FILES=7、BEFORE_UNIQUE=79、BEFORE_OCC=121、EXEMPT_UNIQUE=12、EXEMPT_ROWS=13、EXEMPT_OCC=42、AFTER_UNIQUE=13、AFTER_OCC=42、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、SCAN_EXIT=0",
       "actual": "PASS：修前基线由 `git log -S 'failed to aggregate transit fees'` 反查「删除本批基线行的提交」的父提交（a656197eb）取得，未硬编码 issue/commit。7 个批文件修前 79 行 / 121 次；12 个 L1 豁免键占 13 行 / 42 次；修后本批只剩这 13 行 / 42 次，非豁免纯 ASCII 文案 AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0；全仓 `scan-ascii-messages.sh --check` exit 0（NEW=0 / REMOVED=0 / NEW_EXPR=0 / PARSE_ERROR=0）。",
       "expected": "PASS（11 项 token 全为期望值）",
-      "negative": "仍有非豁免 ASCII 文案；或把未翻译项当豁免（EXEMPT_UNIQUE>12 / EXEMPT_ROWS>13）；或残留行数 ≠ 豁免行数（AFTER_UNIQUE≠13）→ FAIL",
+      "negative": "仍有非豁免 ASCII 文案；或把未翻译项当豁免（EXEMPT_UNIQUE>12 / EXEMPT_ROWS>13）；或残留行数 ≠ 豁免行数 → FAIL",
       "negative_result": "若仍有一条未翻译文案，AFTER_NON_EXEMPT_UNIQUE>0 判红；若把未翻译项塞进豁免清单，EXEMPT_UNIQUE>12 且 R4 的 BASELINE_REMOVED_ROWS<66 判红；若残留行数与豁免行数不一致，AFTER_UNIQUE≠13 判红。实测 13 行 / 42 次且非豁免 0/0。",
       "pass": true
     },
@@ -32,7 +32,7 @@
       "assert": "exit 0 且含 TESTS_RUN>=4、TESTS_PASS>=4、TESTS_FAIL=0、GO_TEST_EXIT=0，且 --- PASS: 覆盖 §2 翻转用例 TestCreateRentalOrder",
       "actual": "PASS：4 个具名用例全部 PASS —— TestCreateRentalOrder（§2 唯一翻转断言：`success` → `下单成功`，HTTP 201 与 code=20000 不变）、TestGetElectronicContract、TestIntegration_Scenario1_RentalClosedLoop、TestPrepayMembership_AlreadyPaid_40002；TESTS_RUN=4、TESTS_PASS=4、TESTS_FAIL=0、GO_TEST_EXIT=0，`FLIP_CASE_PASS=1`。以隔离测试库（tuneloop_debug）运行，非 skip。",
       "expected": "PASS（4 项 token + 翻转用例覆盖）",
-      "negative": "零用例执行（[no tests to run]）；或 TestCreateRentalOrder 仍断言英文旧串而 FAIL → FAIL",
+      "negative": "零用例执行；TestCreateRentalOrder 仍断言英文旧串而 FAIL → FAIL",
       "negative_result": "零用例执行时 TESTS_RUN=0 且 `--- PASS:` 缺失 → check_ge 判红；若期望串未翻转，TestCreateRentalOrder 的 message 断言失败 → TESTS_FAIL>0 且 GO_TEST_EXIT≠0、FLIP_CASE_PASS=0 同时判红。实测 4/4/0/0 且翻转用例 PASS。",
       "pass": true
     },
@@ -60,7 +60,7 @@
       "assert": "exit 0 且含 BASELINE_ADDED_ROWS=0、BASELINE_REMOVED_ROWS>=66、BASELINE_REMOVED_SCOPE_ONLY=1、EXEMPT_UNIQUE=12、EXEMPT_ROWS_PRESENT=13、EXPR_BASELINE_DIFF_ROWS=0",
       "actual": "PASS：`docs/ops/ascii-message-baseline.txt` 相对修前快照（a656197eb）新增 0 行、删除 66 行，且 66 行全部落在 7 个批文件内（BASELINE_REMOVED_SCOPE_ONLY=1），修后基线剩 881 条数据行；12 个 L1 豁免键仍全部在基线中，占 13 行（EXEMPT_ROWS_PRESENT=13）；`ascii-message-expr-baseline.txt` 数据行逐行零差异（EXPR_BASELINE_DIFF_ROWS=0）。",
       "expected": "PASS（6 项 token 全为期望值）",
-      "negative": "基线新增行；删除行越界（不属于 7 个批文件）；豁免键被误删 → FAIL",
+      "negative": "基线新增行；删除行越界；豁免键被删 → FAIL",
       "negative_result": "若漏跑 `--update-baseline` 或代码仍英文，REMOVED<66 判红；若把非本批文件的行一起删掉，BASELINE_REMOVED_SCOPE_ONLY=0 判红；若误删豁免键，EXEMPT_UNIQUE<12 / EXEMPT_ROWS_PRESENT<13 判红；若改动表达式基线，EXPR_BASELINE_DIFF_ROWS>0 判红。实测 0/66/1/12/13/0。",
       "pass": true
     }
