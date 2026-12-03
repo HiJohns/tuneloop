@@ -1,0 +1,52 @@
+# build=1.0.158b2f2 # commit=158b2f2ce227c400eeaba26e5d501dff67ffe37d # dirty=false
+--- scan-ascii-messages.sh --check (post-fix)
+CURRENT_TOTAL=1139
+CURRENT_ROWS=826
+BASELINE_ROWS=826
+NEW=0
+REMOVED=0
+EXPR_TOTAL=49
+EXPR_KEYS=25
+EXPR_BASELINE_ROWS=25
+NEW_EXPR=0
+NEW_ASCII=0
+PARSE_ERROR=0
+--- per-file (post-fix, batch files)
+backend/handlers/appeal.go	unique=2	occ=5
+backend/handlers/face_capture.go	unique=1	occ=2
+backend/handlers/ownership.go	unique=1	occ=3
+backend/handlers/renewal.go	unique=1	occ=1
+backend/handlers/repair_service.go	unique=1	occ=2
+backend/handlers/settings.go	unique=2	occ=6
+backend/handlers/user_settlement.go	unique=2	occ=4
+BATCH_FILES=12
+BEFORE_UNIQUE=131
+BEFORE_OCC=202
+AFTER_NON_EXEMPT_UNIQUE=0
+AFTER_NON_EXEMPT_OCC=0
+EXEMPT_UNIQUE=9
+SCAN_EXIT=0
+--- message value sweep (message 值经变量/err.Error()，12 批内 helper)
+BEFORE_MESSAGE_VALUE_ASCII=5
+MESSAGE_VALUE_ASCII=0
+BEFORE_MESSAGE_VALUE_PASSTHROUGH=2
+MESSAGE_VALUE_PASSTHROUGH=0
+BEFORE_MESSAGE_VALUE_ASCII_KEY: adjustment amount missing
+BEFORE_MESSAGE_VALUE_ASCII_KEY: deposit-free rental requires a verified student/faculty identity and credit score >= %d
+BEFORE_MESSAGE_VALUE_ASCII_KEY: deposit-free verification failed: user record not found
+BEFORE_MESSAGE_VALUE_ASCII_KEY: order can only be renewed when status is in_lease or expired
+BEFORE_MESSAGE_VALUE_ASCII_KEY: quote missing
+BEFORE_MESSAGE_VALUE_ASCII_SITE: renewal.go:143:renewal.go:order can only be renewed when status is in_lease or expired
+BEFORE_MESSAGE_VALUE_ASCII_SITE: renewal.go:245:renewal.go:order can only be renewed when status is in_lease or expired
+BEFORE_MESSAGE_VALUE_ASCII_SITE: repair_service.go:1111:repair_service.go:adjustment amount missing
+BEFORE_MESSAGE_VALUE_ASCII_SITE: repair_service.go:1111:repair_service.go:quote missing
+BEFORE_MESSAGE_VALUE_ASCII_SITE: repair_service.go:1494:repair_service.go:adjustment amount missing
+BEFORE_MESSAGE_VALUE_ASCII_SITE: repair_service.go:1494:repair_service.go:quote missing
+BEFORE_MESSAGE_VALUE_ASCII_SITE: user_rental.go:302:deposit_waiver.go:deposit-free rental requires a verified student/faculty identity and credit score >= %d
+BEFORE_MESSAGE_VALUE_ASCII_SITE: user_rental.go:302:deposit_waiver.go:deposit-free verification failed: user record not found
+BEFORE_MESSAGE_VALUE_ASCII_SITE: wechatpay_prepay.go:262:repair_service.go:adjustment amount missing
+BEFORE_MESSAGE_VALUE_ASCII_SITE: wechatpay_prepay.go:262:repair_service.go:quote missing
+BEFORE_MESSAGE_VALUE_PASSTHROUGH_SITE: renewal.go:143:renewal.go
+BEFORE_MESSAGE_VALUE_PASSTHROUGH_SITE: renewal.go:245:renewal.go
+RESULT: PASS
+ROW=r1

@@ -62,11 +62,11 @@ func genRepairCode(db *gorm.DB) string {
 // 优惠码/折扣导致的已付与报价差额由结算「多退少补」兜底。
 func repairServicePaymentAmount(rr *models.RepairRequest) (models.Cents, string) {
 	if rr.QuoteRepairCents == nil {
-		return 0, "quote missing"
+		return 0, "缺少报价金额，请让维修师傅重新报价"
 	}
 	if rr.Status == models.RepairReqStatusAdjustPending {
 		if rr.AdjustedQuoteCents == nil {
-			return 0, "adjustment amount missing"
+			return 0, "缺少调整后的金额，请让维修师傅重新提交费用调整"
 		}
 		diff := *rr.AdjustedQuoteCents - *rr.QuoteRepairCents
 		if diff < 0 {
@@ -455,11 +455,11 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	userID := middleware.GetUserID(ctx)
 	if userID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 40100, "message": "authentication required"})
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 40100, "message": "请先登录"})
 		return
 	}
 	if strings.TrimSpace(body.Description) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "description is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写问题描述"})
 		return
 	}
 	// #2060: 试奏视频可选；仅做长度校验（与 photos 的宽松口径一致，不做存在性强校验）
@@ -470,7 +470,7 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 	if body.UserInstrumentID != "" {
 		var ui models.UserInstrument
 		if err := db.Where("id = ? AND user_id = ?", body.UserInstrumentID, userID).First(&ui).Error; err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "user instrument not found or not owned by caller"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "乐器不存在或不属于当前用户"})
 			return
 		}
 	}
@@ -498,12 +498,12 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 	// #1974 T1（2026-09-18 设计变更）：创建即**锁定师傅**（必填），师傅**直属商户**
 	// → 回填 technician_id + tenant_id（**不再有 site 维度**）
 	if strings.TrimSpace(body.TechnicianID) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "technician_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择维修师傅"})
 		return
 	}
 	var profile models.TechnicianProfile
 	if err := db.Where("user_id = ? AND status = ?", body.TechnicianID, "active").First(&profile).Error; err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "technician not found or inactive"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "维修师傅不存在或已停用"})
 		return
 	}
 	// #2248：归属锚 = 商户 org（不得回落共享 tenant）
@@ -533,7 +533,7 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 	}
 	if err := create.Create(&rr).Error; err != nil {
 		log.Printf("[RepairService.Create] create failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create repair service"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建维修服务失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, userID, "created", "创建维修服务单")
@@ -555,7 +555,7 @@ func (h *RepairServiceHandler) ListMine(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	userID := middleware.GetUserID(ctx)
 	if userID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 40100, "message": "authentication required"})
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 40100, "message": "请先登录"})
 		return
 	}
 	var list []models.RepairRequest
@@ -580,7 +580,7 @@ func (h *RepairServiceHandler) ListMine(c *gin.Context) {
 	page := parseInt(c.DefaultQuery("page", "1"), 1)
 	pageSize := clampPageSize(parseInt(c.DefaultQuery("page_size", "20"), 20), 20, maxPageSize)
 	if err := query.Order(orderClause).Offset((page - 1) * pageSize).Limit(pageSize).Find(&list).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list repair services"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询维修服务失败"})
 		return
 	}
 	// RS-12 列表待办提示数据源：每单已评价标记 + 待补缴额（#1955 分状态列表）
@@ -631,7 +631,7 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	userID := middleware.GetUserID(ctx)
@@ -640,7 +640,7 @@ func (h *RepairServiceHandler) Get(c *gin.Context) {
 	// 员工按 JWT 归属（有 tid/oid，repairServiceStaffAllowed），不得跨租户读。
 	if rr.UserID != userID {
 		if !isRepairStaffRole(role) || !repairServiceStaffAllowed(rr, ctx) {
-			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 			return
 		}
 	}
@@ -805,28 +805,28 @@ func (h *RepairServiceHandler) SelectTechnician(c *gin.Context) {
 		TechnicianID string `json:"technician_id" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "technician_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择维修师傅"})
 		return
 	}
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.UserID != middleware.GetUserID(ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusPendingQuote {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "technician can only be selected before quoting"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "只有报价前才能选择维修师傅"})
 		return
 	}
 	// #2122：维修师直属商户 → 只回填商户租户，**不再挂靠网点**（清空 site_id）
 	tenantID, ok := resolveTechnicianTenant(db, body.TechnicianID)
 	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "technician not found"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "维修师傅不存在"})
 		return
 	}
 	tenantID = normalizeRepairTenant(db, tenantID) // #2248：归属锚 = 商户 org
@@ -842,7 +842,7 @@ func (h *RepairServiceHandler) SelectTechnician(c *gin.Context) {
 			"tenant_id":     tenantID,
 			"updated_at":    time.Now(),
 		}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to select technician"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "选择维修师傅失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "technician_selected", "选择维修师")
@@ -893,12 +893,12 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 		Reason       string `json:"reason"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "technician_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择维修师傅"})
 		return
 	}
 	reason := strings.TrimSpace(body.Reason)
 	if reason == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写原因"})
 		return
 	}
 	ctx := c.Request.Context()
@@ -909,7 +909,7 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 	var rr models.RepairRequest
 	if err := db.WithContext(database.IdentityCtx(ctx)).
 		Where("id = ? AND type = ?", c.Param("id"), repairServiceTypeVal).First(&rr).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusPendingQuote {
@@ -921,14 +921,14 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 	operatorSub := middleware.GetUserID(ctx)
 	orderTenant := normalizeRepairTenant(db, rr.TenantID)
 	if orderTenant == "" || !siteAdminMerchantTenants(db, operatorSub)[orderTenant] {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "only the merchant's site_admin can reassign"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "只有本商户的网点管理员才能改派"})
 		return
 	}
 
 	// 目标：本商户在册维修师（active 档案，见 RS-13）
 	targetTenant, found := resolveTechnicianTenant(db, body.TechnicianID)
 	if !found || normalizeRepairTenant(db, targetTenant) != orderTenant {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "technician is not in this merchant"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "维修师傅不属于本商户"})
 		return
 	}
 	targetLocal := localUserIDBySub(db, body.TechnicianID)
@@ -939,11 +939,11 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 	db.WithContext(database.IdentityCtx(ctx)).Model(&models.TechnicianProfile{}).
 		Where("user_id = ? AND status = ?", targetLocal, "active").Count(&tpCount)
 	if tpCount == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "target is not an active technician"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "目标用户不是在职维修师傅"})
 		return
 	}
 	if isAssignedTechnician(&rr, body.TechnicianID, db) {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "technician is already assigned"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "已指定维修师傅，请勿重复指定"})
 		return
 	}
 
@@ -969,7 +969,7 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 		"tenant_id":     orderTenant,
 		"updated_at":    time.Now(),
 	}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to reassign"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "改派维修师傅失败"})
 		return
 	}
 
@@ -1017,28 +1017,28 @@ func (h *RepairServiceHandler) Quote(c *gin.Context) {
 		QuoteMaterialCents  int64 `json:"quote_material_cents"` // #2085 料钱
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.QuoteRepairCents < 0 || body.QuoteMaterialCents < 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid quote"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "报价金额不正确"})
 		return
 	}
 	ctx := c.Request.Context()
 	role := middleware.GetRole(ctx)
 	if !isRepairStaffRole(role) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusPendingQuote {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "quote is only allowed in pending_quote"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "只有待报价状态才能报价"})
 		return
 	}
 	// 报价必须先选师（才有网点/租户归属），且操作者须属该网点（F1）
 	if !repairServiceStaffAllowed(rr, ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	now := time.Now()
@@ -1059,7 +1059,7 @@ func (h *RepairServiceHandler) Quote(c *gin.Context) {
 		updates["technician_id"] = localID
 	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to quote"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交报价失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "quoted",
@@ -1090,20 +1090,20 @@ func (h *RepairServiceHandler) AcceptQuote(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.UserID != middleware.GetUserID(ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusPendingPay || rr.QuoteStatus != "pending" {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "no pending quote to accept"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有可接受的待处理报价"})
 		return
 	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
 		Updates(map[string]interface{}{"quote_status": "accepted", "updated_at": time.Now()}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to accept quote"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "接受报价失败"})
 		return
 	}
 	amount, msg := repairServicePaymentAmount(rr)
@@ -1136,11 +1136,11 @@ func (h *RepairServiceHandler) DeclineQuote(c *gin.Context) {
 	}
 	reasonLabel, ok := repairQuoteDeclineReasons[body.Reason]
 	if !ok {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid decline reason"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "拒绝原因不正确"})
 		return
 	}
 	if len([]rune(body.Note)) > 200 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "note too long (max 200)"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "备注过长，最多 200 字"})
 		return
 	}
 
@@ -1148,15 +1148,15 @@ func (h *RepairServiceHandler) DeclineQuote(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	rr, okLoad := loadRepairService(db, c.Param("id"))
 	if !okLoad {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.UserID != middleware.GetUserID(ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusPendingPay || rr.QuoteStatus != "pending" {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "no pending quote to decline"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有可拒绝的待处理报价"})
 		return
 	}
 
@@ -1170,7 +1170,7 @@ func (h *RepairServiceHandler) DeclineQuote(c *gin.Context) {
 		updates["quote_decline_note"] = body.Note
 	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to decline quote"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "拒绝报价失败"})
 		return
 	}
 
@@ -1200,22 +1200,22 @@ func (h *RepairServiceHandler) Ship(c *gin.Context) {
 		TrackingNumber  string `json:"tracking_number" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "tracking_number is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写物流单号"})
 		return
 	}
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.UserID != middleware.GetUserID(ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusPaid {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "shipping is only allowed after payment"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "只有支付后才能发货"})
 		return
 	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
@@ -1225,7 +1225,7 @@ func (h *RepairServiceHandler) Ship(c *gin.Context) {
 			"status":           models.RepairReqStatusShipping,
 			"updated_at":       time.Now(),
 		}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update shipping"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新物流信息失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "shipped", "用户寄出 "+body.TrackingNumber)
@@ -1259,13 +1259,13 @@ func (h *RepairServiceHandler) Receive(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	if !isRepairStaffRole(middleware.GetRole(ctx)) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusShipping {
@@ -1282,7 +1282,7 @@ func (h *RepairServiceHandler) Receive(c *gin.Context) {
 		timelineType = "received_by_tech"
 		timelineMsg = "维修师确认收货（拍照留档）"
 	} else if !repairServiceStaffAllowed(rr, ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	photosJSON, _ := json.Marshal(body.Photos)
@@ -1295,7 +1295,7 @@ func (h *RepairServiceHandler) Receive(c *gin.Context) {
 			"received_at":    now,
 			"updated_at":     now,
 		}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to record receive"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "记录收货失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, uid, timelineType, timelineMsg)
@@ -1317,7 +1317,7 @@ func (h *RepairServiceHandler) Start(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusPendingRepair {
@@ -1330,7 +1330,7 @@ func (h *RepairServiceHandler) Start(c *gin.Context) {
 	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
 		Updates(map[string]interface{}{"status": models.RepairReqStatusRepairing, "updated_at": time.Now()}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to start repair"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "开始维修失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, uid, "repair_started", "维修师开始维修")
@@ -1345,28 +1345,28 @@ func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 		LogisticsFeeCents int64 `json:"logistics_fee_cents"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.Leg < 1 || body.LogisticsFeeCents < 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid leg fee"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "上门费金额不正确"})
 		return
 	}
 	ctx := c.Request.Context()
 	if !isRepairStaffRole(middleware.GetRole(ctx)) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if !repairServiceStaffAllowed(rr, ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	switch rr.Status {
 	case models.RepairReqStatusShipping, models.RepairReqStatusPendingRepair, models.RepairReqStatusRepairing, models.RepairReqStatusDoneRepair, models.RepairReqStatusPaid:
 	default:
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "leg fee not allowed in current status"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "当前状态不允许收取上门费"})
 		return
 	}
 	fee := models.RepairLogisticsFee{
@@ -1379,7 +1379,7 @@ func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 	}
 	if err := db.Create(&fee).Error; err != nil {
 		log.Printf("[RepairService.AddLegFee] create failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to add leg fee"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "添加上门费失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "leg_fee",
@@ -1395,26 +1395,26 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		IncurredCents int64 `json:"incurred_cents" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.NewQuoteCents < 0 || body.IncurredCents < 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "new_quote_cents and incurred_cents are required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "新报价与实际发生费用不能为空"})
 		return
 	}
 	if body.IncurredCents > body.NewQuoteCents {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "incurred_cents must not exceed new_quote_cents"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "实际发生费用不能超过新报价"})
 		return
 	}
 	ctx := c.Request.Context()
 	if !isRepairStaffRole(middleware.GetRole(ctx)) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if !repairServiceStaffAllowed(rr, ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	// #2116 修订（用户裁定）：加价只能在**收货之后维修中**发起——
@@ -1422,11 +1422,11 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 	switch rr.Status {
 	case models.RepairReqStatusRepairing:
 	default:
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "adjustment is only allowed while shipping or repairing"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "只有物流中或维修中才能调整费用"})
 		return
 	}
 	if rr.QuoteRepairCents == nil {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "quote missing"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "缺少报价"})
 		return
 	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
@@ -1437,7 +1437,7 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 			"status":                models.RepairReqStatusAdjustPending,
 			"updated_at":            time.Now(),
 		}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to submit adjustment"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交费用调整失败"})
 		return
 	}
 	// 用户继续时应付**差价**（新总价 − 原报价修理费），非全额
@@ -1473,20 +1473,20 @@ func (h *RepairServiceHandler) AdjustAccept(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.UserID != middleware.GetUserID(ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusAdjustPending {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "no pending adjustment"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有待处理的费用调整"})
 		return
 	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
 		Updates(map[string]interface{}{"quote_status": "accepted", "updated_at": time.Now()}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to accept adjustment"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "接受费用调整失败"})
 		return
 	}
 	payable, msg := repairServicePaymentAmount(rr)
@@ -1505,15 +1505,15 @@ func (h *RepairServiceHandler) AdjustDecline(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.UserID != middleware.GetUserID(ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusAdjustPending {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "no pending adjustment"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有待处理的费用调整"})
 		return
 	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
@@ -1522,7 +1522,7 @@ func (h *RepairServiceHandler) AdjustDecline(c *gin.Context) {
 			"status":       models.RepairReqStatusDoneRepair,
 			"updated_at":   time.Now(),
 		}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to decline adjustment"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "拒绝费用调整失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "adjust_declined", "用户拒绝加价，停止修理")
@@ -1533,28 +1533,28 @@ func (h *RepairServiceHandler) AdjustDecline(c *gin.Context) {
 func (h *RepairServiceHandler) Complete(c *gin.Context) {
 	ctx := c.Request.Context()
 	if !isRepairStaffRole(middleware.GetRole(ctx)) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if !repairServiceStaffAllowed(rr, ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	switch rr.Status {
 	case models.RepairReqStatusRepairing: // #2116：收货后才可完成修理（shipping 直达完成已关闭）
 	default:
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "repair cannot be completed in current status"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "当前状态无法完成维修"})
 		return
 	}
 	if err := db.Model(&models.RepairRequest{}).Where("id = ?", rr.ID).
 		Updates(map[string]interface{}{"status": models.RepairReqStatusDoneRepair, "updated_at": time.Now()}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to complete repair"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "完成维修失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, middleware.GetUserID(ctx), "repair_completed", "师傅完成修理")
@@ -1575,26 +1575,26 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 		LogisticsFeeCents int64  `json:"logistics_fee_cents"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "tracking_number is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写物流单号"})
 		return
 	}
 	ctx := c.Request.Context()
 	if !isRepairStaffRole(middleware.GetRole(ctx)) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusDoneRepair {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "dispatch is only allowed after repair completion"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "只有维修完成后才能派发"})
 		return
 	}
 	if !repairServiceStaffAllowed(rr, ctx) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	now := time.Now()
@@ -1632,7 +1632,7 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 		var rec models.OrderPaymentRecord
 		if err := db.Where("order_id = ? AND order_type = ? AND type = ? AND status = ?", rr.ID, "repair", "payment", "paid").
 			Order("created_at DESC").First(&rec).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "paid record not found for refund"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "未找到可退款的支付记录"})
 			return
 		}
 		outRefundNo := fmt.Sprintf("repair_re_%s", rr.ID[:8])
@@ -1661,7 +1661,7 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 				log.Printf("[RepairService.Dispatch] refund failed for %s: %v", rr.ID, err)
 				c.JSON(http.StatusBadGateway, gin.H{
 					"code":    50200,
-					"message": "refund failed, repair remains open for retry: " + err.Error(),
+					"message": "退款失败，维修单仍保持开启可重试：" + err.Error(),
 					"data": gin.H{"id": rr.ID, "refund_cents": diff,
 						"actual_cents": actual, "prepaid_cents": prepaid},
 				})
@@ -1725,7 +1725,7 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 			}).Error
 	}); err != nil {
 		log.Printf("[RepairService.Dispatch] settle tx failed for %s: %v", rr.ID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to settle repair service"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算维修服务失败"})
 		return
 	}
 	if actual > prepaid {
@@ -1786,29 +1786,29 @@ func (h *RepairServiceHandler) Review(c *gin.Context) {
 		Photos  []string `json:"photos"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.Rating < 1 || body.Rating > 5 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "rating must be between 1 and 5"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "评分必须在 1 到 5 之间"})
 		return
 	}
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 	rr, ok := loadRepairService(db, c.Param("id"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "repair service not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "维修服务不存在"})
 		return
 	}
 	userID := middleware.GetUserID(ctx)
 	if rr.UserID != userID {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	if rr.Status != models.RepairReqStatusClosed {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "review is only allowed after settlement"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "只有结算后才能评价"})
 		return
 	}
 	var cnt int64
 	db.Model(&models.RepairReview{}).Where("repair_id = ?", rr.ID).Count(&cnt)
 	if cnt > 0 {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "review already exists"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "已经评价过了，请勿重复提交"})
 		return
 	}
 	review := models.RepairReview{
@@ -1826,7 +1826,7 @@ func (h *RepairServiceHandler) Review(c *gin.Context) {
 	}
 	if err := db.Create(&review).Error; err != nil {
 		log.Printf("[RepairService.Review] create failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to submit review"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交评价失败"})
 		return
 	}
 	appendRepairServiceTimeline(db, rr.ID, userID, "reviewed", fmt.Sprintf("评价 %d 星", body.Rating))
@@ -1837,7 +1837,7 @@ func (h *RepairServiceHandler) Review(c *gin.Context) {
 func (h *RepairServiceHandler) ListPendingDispatch(c *gin.Context) {
 	ctx := c.Request.Context()
 	if !isRepairStaffRole(middleware.GetRole(ctx)) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	db := database.GetDB().WithContext(ctx)
@@ -1851,7 +1851,7 @@ func (h *RepairServiceHandler) ListPendingDispatch(c *gin.Context) {
 	}
 	scopes := repairServiceTenantScope(ctx)
 	if len(scopes) == 0 {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	query := db.WithContext(database.IdentityCtx(ctx)).
@@ -1859,7 +1859,7 @@ func (h *RepairServiceHandler) ListPendingDispatch(c *gin.Context) {
 		Where("tenant_id IN ?", scopes)
 	var list []models.RepairRequest
 	if err := query.Order("updated_at ASC").Find(&list).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list pending dispatches"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询待派发任务失败"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": list, "total": len(list)}})
@@ -1871,7 +1871,7 @@ func (h *RepairServiceHandler) ListPendingDispatch(c *gin.Context) {
 func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 	ctx := c.Request.Context()
 	if !isRepairStaffRole(middleware.GetRole(ctx)) {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有操作权限"})
 		return
 	}
 	db := database.GetDB().WithContext(ctx)
@@ -1910,7 +1910,7 @@ func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 			return
 		}
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "scope must be mine or site"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "查询范围只能是本人或本网点"})
 		return
 	}
 	if statusParam := c.Query("status"); statusParam != "" {
@@ -1941,7 +1941,7 @@ func (h *RepairServiceHandler) ListTasks(c *gin.Context) {
 	var list []models.RepairRequest
 	if err := query.Order(orderClause).Limit(200).Find(&list).Error; err != nil {
 		log.Printf("[RepairService.ListTasks] query failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list tasks"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询维修任务失败"})
 		return
 	}
 	// TEMP-DIAG #2134：定位「工作台全 0」——输出上下文与命中行数（确认后移除）
