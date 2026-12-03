@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2798,
+  "build": "1.0.6e86ae26f",
+  "commit": "6e86ae26fc625f3cad414eca9c509b869b03b6d1",
+  "dirty": false,
+  "plan_sha256": "fc283f9ad802a05a42448deb1152048b42a9206d79f0ab83b6ce9503a2a3d0d2",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2798 (branch issue-2798, base origin/develop a37dee7e1); R1/R4 are static scans (scan-ascii-messages.sh) over the fix tree; R2/R3 run Go commands through the host lock against the isolated test database namespace tuneloop_test_* created by the handlers TestMain (backend/.env is local-only and gitignored); no production/prerelease data or schema is touched",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2798.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2798/R1-scan.txt"
+      ],
+      "assert": "exit 0 且含 BATCH_FILES=7、BEFORE_UNIQUE=90、BEFORE_OCC=131、EXEMPT_UNIQUE=5、EXEMPT_ROWS=8、AFTER_UNIQUE=8、AFTER_OCC=19、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、SCAN_EXIT=0",
+      "actual": "PASS：修前基线由 git -S 反查「删除本批基线行的提交」的父提交版本（a37dee7e1）取得，未硬编码 issue/commit。7 个批文件修前 90 行 / 131 次；5 个 L1 豁免键占 8 行 / 19 次；修后本批只剩这 8 行 / 19 次，非豁免纯 ASCII 文案 AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0；全仓 --check exit 0。",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "仍有非豁免 ASCII 文案；或把未翻译项当豁免（EXEMPT_ROWS 超 8）→ FAIL",
+      "negative_result": "若仍有非豁免纯 ASCII 文案，AFTER_NON_EXEMPT_UNIQUE>0 判红；若把未翻译项塞进豁免清单，EXEMPT_ROWS_PRESENT>8 且 R4 的 REMOVED 不足 82 判红。实测 0/0、8 行。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2798.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2798/R2-tests.txt"
+      ],
+      "assert": "exit 0 且含 TESTS_RUN>=3、TESTS_PASS>=3、TESTS_FAIL=0、GO_TEST_EXIT=0，且 --- PASS: 覆盖 §3.2 的 3 个具名用例",
+      "actual": "PASS：3 个具名用例全部 PASS —— TestPostRegister_NoPassword_WxBind_FullFlow、TestMigrateMergedAccountLocal_2445、TestConfirmBind_MissingParams（后者专门守「码/状态不变」）；TESTS_RUN=3、TESTS_PASS=3、TESTS_FAIL=0、GO_TEST_EXIT=0。用例以真实测试库（隔离命名空间 tuneloop_test_*）运行。",
+      "expected": "PASS（4 项 token + 用例覆盖）",
+      "negative": "零用例执行（[no tests to run]）；用例因文案改动导致 code/HTTP 断言变化 → FAIL",
+      "negative_result": "零用例执行时 TESTS_RUN=0 且 `--- PASS:` 缺失 → check_ge 判红；用例因文案/码改动失败时 TESTS_FAIL>0 与 GO_TEST_EXIT≠0 同时判红。实测 3/3/0/0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2798.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2798/R3-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：cd backend && go build ./... BUILD_EXIT=0；go test ./... -run '^$' -count=1（全包编译冒烟，不跑用例）COMPILE_SMOKE_EXIT=0。",
+      "expected": "PASS（2 项 token）",
+      "negative": "构建/编译冒烟非 0 → FAIL",
+      "negative_result": "构建或编译冒烟非 0 → BUILD_EXIT/COMPILE_SMOKE_EXIT 判红（并打印尾部日志）。实测均 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2798.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2798/R4-baseline.txt"
+      ],
+      "assert": "exit 0 且含 BASELINE_ADDED_ROWS=0、BASELINE_REMOVED_ROWS=82、EXEMPT_ROWS_PRESENT=8、EXPR_BASELINE_DIFF_ROWS=0",
+      "actual": "PASS：修前基线（父提交 a37dee7e1）vs 修后基线：新增 0 行、删除 82 行（与可翻译行数一致）、当前基线 947 行；8 行 L1 豁免键仍在（EXEMPT_ROWS_PRESENT=8）；表达式基线逐行零差异（EXPR_BASELINE_DIFF_ROWS=0）。",
+      "expected": "PASS（4 项 token）",
+      "negative": "基线新增行；removed 不等于 82；豁免键被删；表达式基线被改动 → FAIL",
+      "negative_result": "基线新增行（说明新出现 ASCII 文案或漏跑 --update-baseline）→ ADDED>0 判红；removed≠82（漏改/多改）→ 判红；豁免键被误删 → EXEMPT_ROWS_PRESENT<8 判红；表达式基线被改动 → EXPR_BASELINE_DIFF_ROWS>0 判红。实测 0/82/8/0。",
+      "pass": true
+    }
+  ]
+}

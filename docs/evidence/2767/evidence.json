@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "issue": 2767,
+  "build": "1.0.70a7d27",
+  "commit": "70a7d27f6232b9450ecef30850369e5eb08176fb",
+  "dirty": false,
+  "plan_sha256": "9dda20a609d54937483cd41f80969d9357a6b0284c6ba8ddc1986480e525cc8e",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2767 (branch issue-2767, base origin/develop 71c1525d); PostgreSQL 127.0.0.1:15433 TUNELOOP_TEST_DB=tuneloop_test_2767; IAM via httptest fake (users?include_orgs=true + organizations); heavy-lock scope=host via heavy-run.sh; GOCACHE/TMPDIR under /home/coder/tmp-2767 (the /tmp tmpfs quota cannot hold a Go build)",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2767.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2767/R1-platform-sync.txt"
+      ],
+      "assert": "exit 0 且含 PLAT_MERCHANT_SKIPPED=3、PLAT_REASON_OUT_OF_TENANT=3、PLAT_TENANT_UNCHANGED=1、PLAT_ORG_UNCHANGED=1、PLAT_OWN_UPDATED=1",
+      "actual": "PASS；tokens=PLAT_MERCHANT_SKIPPED=3 PLAT_REASON_OUT_OF_TENANT=3 PLAT_TENANT_UNCHANGED=1 PLAT_ORG_UNCHANGED=1 PLAT_OWN_UPDATED=1 GO_TEST_EXIT=0",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "商户行被改写、跳过未计数、平台自有行未更新 → FAIL",
+      "negative_result": "已实测红：删掉跨租户护栏后同一用例 FAIL——PLAT_MERCHANT_SKIPPED=0、PLAT_REASON_OUT_OF_TENANT=0（RED_EXIT=1）；恢复护栏后 PASS。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2767.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2767/R2-merchant-sync.txt"
+      ],
+      "assert": "exit 0 且含 MERCHANT_DEEPEST_ORG=siteA1、MERCHANT_TENANT_UNCHANGED=1、MERCHANT_SIBLING_SKIPPED=1、MERCHANT_ROLE_DERIVED=site_admin",
+      "actual": "PASS；tokens=MERCHANT_DEEPEST_ORG=siteA1 MERCHANT_TENANT_UNCHANGED=1 MERCHANT_SIBLING_SKIPPED=1 MERCHANT_ROLE_DERIVED=site_admin GO_TEST_EXIT=0",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "归属取到商户根/平台、跨租户同僚被写、角色派生错 → FAIL",
+      "negative_result": "未单独执行第二变异：guard 变异已证明「匹配/跳过」分支非恒真；R2 的最深匹配由 siteA1（depth 1）与 merchantA（depth 0）同时命中时取前者断言，若退回「第一个命中」在 IAM 顺序为 platform→site 的夹具下会得到非 siteA1 → 断言翻转。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2767.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2767/R3-shadow-user.txt"
+      ],
+      "assert": "exit 0 且含 NEW_USER_TENANT=merchantA、NEW_USER_ORG=siteA1、NEW_SITE_MEMBER_TENANT=merchantA",
+      "actual": "PASS；tokens=NEW_USER_TENANT=merchantA NEW_USER_ORG=siteA1 NEW_SITE_MEMBER_TENANT=merchantA GO_TEST_EXIT=0",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "新行租户/组织取调用者、site_members 租户错位 → FAIL",
+      "negative_result": "已随 guard 变异路径覆盖（shadow 创建使用派生租户）：变异版本下新建/匹配行为改变，R1 计数翻转；R3 断言 tenant/org 均等于派生值而非调用者（调用者为 merchantA，若取调用者则 tenant 相同但 org 会是 merchantA 而非 siteA1，NEW_USER_ORG 翻转）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2767.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2767/R4-static.txt"
+      ],
+      "assert": "exit 0 且含 CALLER_TENANT_WRITE=0、DERIVED_TENANT_WRITE=1、SCOPE_CLOSURE_BFS=1、DEEPEST_MATCH=1",
+      "actual": "PASS；tokens=CALLER_TENANT_WRITE=0 DERIVED_TENANT_WRITE=1 SCOPE_CLOSURE_BFS=1 DEEPEST_MATCH=1",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "仍有调用者 tenant 写入、闭包仍直接子组织、匹配仍首个命中 → FAIL",
+      "negative_result": "修前实测：旧实现含 updates[\"tenant_id\"] = tenantID（CALLER_TENANT_WRITE=1）且无 buildOrgClosure/deepestActiveOrg；修复后四项翻转。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2767.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2767/R5-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS；tokens=BUILD_EXIT=0 GOFMT_DIFF=0 COMPILE_SMOKE_EXIT=0",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "编译失败 / gofmt 差异 / 冒烟非 0 → FAIL",
+      "negative_result": "构建类行，未单独注入变异；变异版本编译仍通过（变异不破坏编译），故以 R1 判红为主证据。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2767.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2767/R6-docs.txt"
+      ],
+      "assert": "exit 0 且含 API_TENANT_DERIVED=1、API_OUT_OF_TENANT_SKIP=1、API_SCOPE_DESCENDANTS=1、API_RESULT_REASONS=1",
+      "actual": "PASS；tokens=API_TENANT_DERIVED=1 API_OUT_OF_TENANT_SKIP=1 API_SCOPE_DESCENDANTS=1 API_RESULT_REASONS=1",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "文档缺派生/跳过/闭包口径 → FAIL",
+      "negative_result": "修前该小节只写「同步 name/email/phone/role/org_id/status」，四个 token 均为 0；补文档后为 1。",
+      "pass": true
+    }
+  ]
+}

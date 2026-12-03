@@ -8,6 +8,8 @@ import MerchantMemberManagement from '../components/MerchantMemberManagement';
 import { userFacingErrorMessage } from '../services/apiError';
 import FormConflictAlert from '../components/FormConflictAlert';
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
+import { isBusinessSuccess } from '../utils/responseCodes';
+import { pendingActivationNotice } from '../utils/deferredRoles';
 
 // #2489 Rev.9 D9：列表视图（删除这类无输入可改的动作）不做常驻提示，
 // 用停留 30 秒的 toast 呈现；表单/弹窗仍用 FormConflictAlert 常驻。
@@ -187,16 +189,20 @@ const MerchantManagement = () => {
       const resp = formMode === 'edit' && editingMerchant
         ? await api.put(`/merchants/${editingMerchant.id}`, values)
         : await api.post('/merchants', values);
-      if (resp && resp.code !== 20000) {
+      // #2841 D2：成功码判定收敛到单一谓词（创建类端点返回 20100，查询/更新 20000）。
+      if (!isBusinessSuccess(resp)) {
         if (isBusinessCorrectableConflict(resp)) {
           // #2489：商户重名等 409 业务冲突改为表单内持久提示（语义以 #2459 为准）。
           setFormConflict(conflictText(resp, '操作失败，请调整后重试'))
         } else {
-          message.error(resp.message || '操作失败')
+          message.error(resp?.message || '操作失败')
         }
         return;
       }
       message.success(formMode === 'edit' && editingMerchant ? '商户更新成功' : '商户创建成功');
+      // #2841 D3：pending 管理员的角色顺延不是失败——只经单一来源判定并走 message.info。
+      const pendingNotice = pendingActivationNotice(resp?.data);
+      if (pendingNotice) message.info(pendingNotice);
       setFormConflict('');
       setViewMode('detail');
       fetchMerchants();

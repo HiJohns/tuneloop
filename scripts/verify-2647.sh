@@ -68,6 +68,7 @@ HEAD_SHA="$(git rev-parse HEAD)"
 # 写点登记（D8）：path<TAB>form<TAB>occurrence-index（同 path+form 内按行号升序，1-based）。
 # 登记键不含行号 —— 行号随编辑漂移；artifact 打印实际 file:line 供人工核对。
 REGISTRY="$(cat <<'TSV'
+backend/handlers/account_merge.go	map-assign	1
 backend/handlers/iam_callback.go	map-assign	1
 backend/handlers/iam_proxy.go	struct-literal	1
 backend/handlers/iam_proxy.go	map-assign	1
@@ -1085,7 +1086,10 @@ tokens = {
 }
 
 expected = {
-    'WRITE_SITES_ENUM': 8,
+    # #2794 B5：期望值由登记集合派生（REGISTRY 镜像写点表），不再是魔法数字；
+    # 强度仍由 WRITE_SITES_UNREGISTERED=0（检测 ⊆ 登记）+ WRITE_SITES_STALE=0
+    # （登记 ⊆ 检测）双向闭合承担，二者不得删除。
+    'WRITE_SITES_ENUM': len(reg_roles),
     'WRITE_SITES_UNREGISTERED': 0,
     'WRITE_SITES_STALE': 0,
     'WRITE_INLINE_LITERAL': 0,

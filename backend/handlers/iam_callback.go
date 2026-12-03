@@ -216,7 +216,7 @@ func handleUserAccountMerged(payload map[string]interface{}, c *gin.Context) {
 		return
 	}
 	db := database.GetDB().WithContext(c.Request.Context())
-	if err := migrateMergedAccountLocal(db, from, to); err != nil {
+	if err := syncMergedAccountLocal(db, from, to); err != nil {
 		log.Printf("[IAMCallback] user.account_merged failed (from=%s to=%s): %v", from, to, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to migrate local staff data"})
 		return

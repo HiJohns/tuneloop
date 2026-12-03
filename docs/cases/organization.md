@@ -344,8 +344,12 @@ steps:
 > - 组织 B 的员工账户 C 的绑定二维码发给顾客 A → A 扫码后提示「将绑定到 {组织}（原员工 {C}），原员工账户将**废止**」→ A 确认；
 > - 确认后：**C 置 `obsolete`（废止，保留可追溯、不再登录/不再出现在成员列表）**；**A 绑定到组织 B**，组织 B 成员列表显示 **A**；`users.role/tenant_id/org_id` 经 `reconcileUserCache` 镜像；
 > - **密码**：A 尚无密码 → 合并确认后提示「设置登录密码 + 确认密码」；A 已有密码 → 跳过；
-> - **审计**：写 `audit_logs`（`ACCOUNT_MERGE`，含 from/to `iam_sub`、组织、来源 `qr_bind`）；
+> - **审计**：写 `audit_logs`（`ACCOUNT_MERGE`，含 from/to `iam_sub`、组织、来源 `qr_bind`）；**按状态 CAS 幂等**——同步调用与 `user.account_merged` 回调重放/并发只写 1 条；
 > - **本地待办/邀请**：C 的 `staff_invites(pending)` → `rejected(reason=account_merged)`、`confirmation_sessions(waiting)` → `cancelled`；IAM 的 `user_task_queues` 归运维侧（tuneloop 不直连 IAM 库）。
+>
+> **角色规则（#2794，跨仓）**：C 的组织 relation 转入 A 时，**同 org 冲突**（A 已有存活关系）不就地升级 A 的角色——「按角色优先级取高 + `functional_roles` 并集」由
+> **beaconiam#522** 在 IAM 共享引擎交付；在此之前本地镜像**不得高于 IAM**：tuneloop 读取 IAM 合并后的最终关系（`GetUserRelations`）逐组织判定，
+> IAM 未授权该组织 → **不迁移** C 的 staff 行（行留在已废止的 C），`users.roles` 按 IAM 权威集合覆盖写。禁止在 tuneloop 调 IAM 写接口「补偿」角色。
 
 - 用户以用户名/密码登录后绑定微信，若该微信**已绑定另一账户 Y**：
   1. 提示「发现您已使用此微信号注册有账户，将合并」→ **拒绝**＝放弃绑定（当前账户不变）；**同意**＝执行合并

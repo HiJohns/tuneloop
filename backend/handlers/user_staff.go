@@ -205,7 +205,7 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
 		return
 	}
 	// #2366 D3：username 为唯一必填登录标识；全空白视为缺失（前端已 trim，后端兜底）。
@@ -395,6 +395,13 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		}
 	}
 
+	// #2766：目标组织必须在操作者可见组织内，否则 IAM 以 404 拒绝 bind 并留下孤儿。
+	// 必须在 iamClient.CreateUser 之前拦截：失败即 403，不产生 IAM 账号。
+	if msg := createUserScopeViolation(c.Request.Context(), userType, orgID); msg != "" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": msg})
+		return
+	}
+
 	iamClient := services.NewIAMClient()
 	// #2366 D3：username 必填，删除「留空回退 email」的隐式分支。
 	username := req.Username
@@ -467,20 +474,38 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 
 	// #2375 D1：角色分配失败只警告、不回滚创建（data.role_errors）。
 	roleErrors := make([]gin.H, 0)
+	// #2800 D2：pending 账号的角色分配顺延（与三个成员端点同构），不塞进 roleErrors。
+	deferredRoles := make([]gin.H, 0)
 	if orgID != "" && user.IAMSub != "" {
 		userToken := services.ExtractUserToken(c)
 		operatorID := middleware.GetUserID(c.Request.Context())
 		iamRole := toIAMRole(resolvedRole)
-		if err := iamClient.BindUserToOrganizationWithToken(userToken, user.IAMSub, orgID, iamRole, operatorID); err != nil {
+		// #2800 B1：bind 被排队（pending 账号）时 IAM 尚未建关系，此时分配功能角色模板
+		// 必然 404；改用 *Detailed 拿到 `queued` 信号，改为顺延并记 WARN（与 #2788 D2 同口径）。
+		queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, user.IAMSub, orgID, iamRole, operatorID)
+		if err != nil {
 			// #2369：回滚 purge 用 service 身份，IAM 仅允许 namespace admin 清理他人 →
 			// 失败时留下 pending 孤儿。响应必须显式标记，便于管理员在孤儿面板收尾。
+			log.Printf("[CreateUser] bind failed for iam_user=%s org=%s: %v", user.IAMSub, orgID, err)
 			orphan := false
 			if purgeErr := iamClient.PurgeUser(user.IAMSub); purgeErr != nil {
 				log.Printf("[CreateUser] rollback purge failed for %s: %v", user.IAMSub, purgeErr)
 				log.Printf("[CreateUser] create_user_orphan iam_user_id=%s reason=bind_failed purge_error=%v", user.IAMSub, purgeErr)
 				orphan = true
+				// #2773 D2：这类账号是 active + 已带组织关系，IAM 扫描永远看不到，
+				// 必须落台账（best effort，失败只日志）。
+				recordIAMOrphanLedger(db, services.RecordIAMOrphanInput{
+					IAMUserID:    user.IAMSub,
+					Username:     user.Username,
+					Email:        user.Email,
+					Phone:        user.Phone,
+					Name:         user.Name,
+					Reason:       services.OrphanReasonBindFailed,
+					TargetOrgID:  orgID,
+					ErrorMessage: purgeErr.Error(),
+				})
 			}
-			resp := gin.H{"code": 50000, "message": "IAM bind user to organization failed: " + err.Error()}
+			resp := gin.H{"code": 50000, "message": "创建员工失败：未能加入目标组织，请联系系统管理员核对 IAM 组织关系"}
 			if orphan {
 				resp["data"] = gin.H{
 					"orphan":      true,
@@ -492,25 +517,36 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 			return
 		}
 
-		nsID := middleware.GetNamespaceID(c.Request.Context())
-		if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
-			found := false
-			for _, t := range templates {
-				if t.Code == resolvedRole {
-					found = true
-					if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, user.IAMSub, orgID, t.Code); err != nil {
-						log.Printf("[CreateUser] AssignRoleTemplateToUserWithToken failed for user %s code %s: %v", user.IAMSub, resolvedRole, err)
-						roleErrors = append(roleErrors, gin.H{"code": t.Code, "error": err.Error()})
-					}
-					break
-				}
-			}
-			if !found {
-				roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "role template not found in namespace"})
-			}
+		if queued {
+			// IAM 只把 bind 入队（pending 账号），关系未建立 → 角色模板分配顺延，
+			// 记 WARN 与 deferred_roles；账号激活后由 IAM 关系恢复补齐。
+			log.Printf("[CreateUser] WARN role assignment deferred: pending activation user=%s org=%s code=%s", user.IAMSub, orgID, resolvedRole)
+			deferredRoles = append(deferredRoles, gin.H{
+				"user_id":       user.ID,
+				"template_code": resolvedRole,
+				"reason":        "pending_activation",
+			})
 		} else {
-			log.Printf("[CreateUser] ListRoleTemplates failed: %v", err)
-			roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "failed to list role templates: " + err.Error()})
+			nsID := middleware.GetNamespaceID(c.Request.Context())
+			if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
+				found := false
+				for _, t := range templates {
+					if t.Code == resolvedRole {
+						found = true
+						if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, user.IAMSub, orgID, t.Code); err != nil {
+							log.Printf("[CreateUser] AssignRoleTemplateToUserWithToken failed for user %s code %s: %v", user.IAMSub, resolvedRole, err)
+							roleErrors = append(roleErrors, gin.H{"code": t.Code, "error": err.Error()})
+						}
+						break
+					}
+				}
+				if !found {
+					roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "role template not found in namespace"})
+				}
+			} else {
+				log.Printf("[CreateUser] ListRoleTemplates failed: %v", err)
+				roleErrors = append(roleErrors, gin.H{"code": resolvedRole, "error": "failed to list role templates: " + err.Error()})
+			}
 		}
 	}
 
@@ -573,6 +609,17 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 				log.Printf("[CreateUser] rollback purge failed for %s: %v", user.IAMSub, purgeErr)
 				log.Printf("[CreateUser] create_user_orphan iam_user_id=%s reason=local_tx_failed purge_error=%v", user.IAMSub, purgeErr)
 				orphan = true
+				// #2773 D2：本地事务失败同样可能留下 active/带关系的 IAM 账号。
+				recordIAMOrphanLedger(db, services.RecordIAMOrphanInput{
+					IAMUserID:    user.IAMSub,
+					Username:     user.Username,
+					Email:        user.Email,
+					Phone:        user.Phone,
+					Name:         user.Name,
+					Reason:       services.OrphanReasonLocalTxFailed,
+					TargetOrgID:  orgID,
+					ErrorMessage: purgeErr.Error(),
+				})
 			}
 		}
 		resp := gin.H{"code": 50000, "message": "failed to create user: " + err.Error()}
@@ -605,6 +652,10 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	}
 	if len(roleErrors) > 0 {
 		respData["role_errors"] = roleErrors
+	}
+	// #2800 B2：pending 账号角色分配顺延（形状与三个成员端点逐字段一致）。
+	if len(deferredRoles) > 0 {
+		respData["deferred_roles"] = deferredRoles
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -1345,7 +1396,7 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
 		return
 	}
 
@@ -1390,6 +1441,8 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 
 	// #2375：角色白名单（禁止提权到商户负责人/平台角色）。
 	roleErrors := make([]gin.H, 0)
+	// #2816 D1：pending（未激活）账号的角色写入顺延，不进 roleErrors。
+	deferredRoles := make([]gin.H, 0)
 	newRole := strings.TrimSpace(req.Role)
 	if req.Role != "" && newRole == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "role must not be blank"})
@@ -1527,11 +1580,18 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 			} else {
 				userToken := services.ExtractUserToken(c)
 				iamClient := services.NewIAMClient()
-				if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, existingUser.IAMSub, toIAMRole(newRole)); err != nil {
-					roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "update IAM role: " + err.Error()})
-				}
-				if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, existingUser.IAMSub, orgID, newRole); err != nil {
-					roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "assign role template: " + err.Error()})
+				// #2816 D1：pending 账号无 active 关系，update-role / assign 必 404
+				// → 顺延（不写 IAM、不产生 role_errors），与成员改角色同口径（#2815）。
+				if pendingActivationGuard(iamClient, existingUser.IAMSub) {
+					log.Printf("[UpdateUser] WARN role assignment deferred: pending activation user=%s org=%s code=%s", existingUser.IAMSub, orgID, newRole)
+					deferredRoles = append(deferredRoles, deferredRoleEntry(userID, newRole))
+				} else {
+					if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, existingUser.IAMSub, toIAMRole(newRole)); err != nil {
+						roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "update IAM role: " + err.Error()})
+					}
+					if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, existingUser.IAMSub, orgID, newRole); err != nil {
+						roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "assign role template: " + err.Error()})
+					}
 				}
 			}
 		}
@@ -1600,6 +1660,10 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	}
 	if len(roleErrors) > 0 {
 		respData["role_errors"] = roleErrors
+	}
+	// #2816 D1：pending 账号的角色分配顺延（与 data.role_errors 同层）。
+	if len(deferredRoles) > 0 {
+		respData["deferred_roles"] = deferredRoles
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
@@ -1875,7 +1939,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		IdCardNo         *string `json:"id_card_no"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -2515,7 +2579,7 @@ func (h *UserStaffHandler) WxBindCurrentUser(c *gin.Context) {
 		Code string `json:"code" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopeWx)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopeWx)})
 		return
 	}
 
@@ -2576,7 +2640,7 @@ func (h *UserStaffHandler) WxMergeCurrentUser(c *gin.Context) {
 		OpenID   string `json:"openid" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
@@ -2610,7 +2674,7 @@ func (h *UserStaffHandler) WxMergeCurrentUser(c *gin.Context) {
 	// #2445: IAM moved org relations; mirror the local staff cache too. The
 	// user.account_merged callback is the retry safety net.
 	data := gin.H{"merged": true, "to_user_id": req.ToUserID}
-	if syncErr := migrateMergedAccountLocal(database.GetDB().WithContext(database.IdentityCtx(ctx)), userID, req.ToUserID); syncErr != nil {
+	if syncErr := syncMergedAccountLocal(database.GetDB().WithContext(database.IdentityCtx(ctx)), userID, req.ToUserID); syncErr != nil {
 		log.Printf("[WxMergeCurrentUser] local account sync failed (from=%s to=%s): %v", userID, req.ToUserID, syncErr)
 		data["local_sync"] = false
 		data["warning"] = "员工身份本地数据同步失败，系统将自动重试"

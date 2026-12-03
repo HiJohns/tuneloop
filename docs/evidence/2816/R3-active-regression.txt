@@ -1,0 +1,75 @@
+# build=1.0.6c9a5e6 # commit=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb # dirty=false
+GENERATED_AT_HEAD=97889a17de22859305b134af5a4b601c44c25343
+FIX_REF=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796214470495 wait_ms=70096
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=70096
+[WARNING] No .env file found in common paths
+2026/12/02 12:27:59 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816 sslmode=disable
+2026/12/02 12:27:59 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816
+2026/12/02 12:27:59 [DB] Connected to database 'tuneloop_test_2816'
+=== RUN   TestPendingRoleActivePaths2816
+2026/12/02 12:27:59 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816 sslmode=disable
+2026/12/02 12:27:59 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816
+2026/12/02 12:27:59 [DB] Connected to database 'tuneloop_test_2816'
+
+2026/12/02 12:28:00 [32m/tmp/opencode/tuneloop/wt-2816/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[675.076ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "coupons", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 12:28:00 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:34627, clientID=test-ns, namespace=test-ns
+2026/12/02 12:28:00 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 12:28:00 [IAMClient] Updated user role with user token: user=fd2dbcb3-b5f1-474e-b461-a26b9fffa4eb role=repair_technician org=c49cf1eb-e34b-4477-8f6c-cb0e4859385c
+2026/12/02 12:28:00 [IAMClient] Assigned role template repair_technician to user fd2dbcb3-b5f1-474e-b461-a26b9fffa4eb (via user token)
+2026/12/02 12:28:00 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:34627, clientID=test-ns, namespace=test-ns
+2026/12/02 12:28:00 [SetUserRole] Request: userID=26b48971-1a67-4f95-a55e-561e4da2da99 orgID=7925dbee-c765-4a18-add7-dc4647d5ea61
+2026/12/02 12:28:00 [SetUserRole] orgID overridden by users.OrgID: c49cf1eb-e34b-4477-8f6c-cb0e4859385c
+2026/12/02 12:28:00 [SetUserRole] request body: role_code=site_member
+2026/12/02 12:28:00 [SetUserRole] IAMSub found by users.id: iamUserID=fd2dbcb3-b5f1-474e-b461-a26b9fffa4eb
+2026/12/02 12:28:00 [SetUserRole] Calling IAM: token_len=8 org=c49cf1eb-e34b-4477-8f6c-cb0e4859385c user=fd2dbcb3-b5f1-474e-b461-a26b9fffa4eb role=STAFF
+2026/12/02 12:28:00 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 12:28:00 [IAMClient] Updated user role with user token: user=fd2dbcb3-b5f1-474e-b461-a26b9fffa4eb role=STAFF org=c49cf1eb-e34b-4477-8f6c-cb0e4859385c
+2026/12/02 12:28:00 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:34627, clientID=test-ns, namespace=test-ns
+2026/12/02 12:28:00 [SetUserRole] Request: userID=26b48971-1a67-4f95-a55e-561e4da2da99 orgID=7925dbee-c765-4a18-add7-dc4647d5ea61
+2026/12/02 12:28:00 [SetUserRole] orgID overridden by users.OrgID: c49cf1eb-e34b-4477-8f6c-cb0e4859385c
+2026/12/02 12:28:00 [SetUserRole] request body: role_code=site_member
+2026/12/02 12:28:00 [SetUserRole] IAMSub found by users.id: iamUserID=fd2dbcb3-b5f1-474e-b461-a26b9fffa4eb
+2026/12/02 12:28:00 [SetUserRole] Calling IAM: token_len=8 org=c49cf1eb-e34b-4477-8f6c-cb0e4859385c user=fd2dbcb3-b5f1-474e-b461-a26b9fffa4eb role=STAFF
+2026/12/02 12:28:00 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 12:28:00 [SetUserRole] UpdateUserRoleInOrgWithToken failed: userID=26b48971-1a67-4f95-a55e-561e4da2da99 iamUserID=fd2dbcb3-b5f1-474e-b461-a26b9fffa4eb orgID=c49cf1eb-e34b-4477-8f6c-cb0e4859385c role=STAFF err=UpdateUserRoleWithToken returned status 500: {"error":"role endpoint unavailable"}
+    pending_role_change_2816_test.go:368: ACTIVE_USER_EDIT_DEFERRED=0
+    pending_role_change_2816_test.go:369: ACTIVE_USER_EDIT_ROLE_CALLS=1
+    pending_role_change_2816_test.go:370: ACTIVE_USER_EDIT_ROLE_ERRORS=0
+    pending_role_change_2816_test.go:371: ACTIVE_SETROLE_ROLE_CALLS=1
+    pending_role_change_2816_test.go:372: ACTIVE_SETROLE_FAILFAST_HTTP=500
+--- PASS: TestPendingRoleActivePaths2816 (0.92s)
+PASS
+ok  	tuneloop-backend/handlers	1.582s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796214480675 hold_ms=10180
+ACTIVE_USER_EDIT_DEFERRED=0
+ACTIVE_USER_EDIT_ROLE_CALLS=1
+ACTIVE_USER_EDIT_ROLE_ERRORS=0
+ACTIVE_SETROLE_ROLE_CALLS=1
+ACTIVE_SETROLE_FAILFAST_HTTP=500
+GO_TEST_EXIT=0
+--- pre-existing role/role-assign cases (exit=0)
+--- PASS: TestUpdateUser_SiteIDNoChange (0.00s)
+=== RUN   TestUpdateUser_UserNotFound
+
+2026/12/02 12:33:11 [31;1m/tmp/opencode/tuneloop/wt-2816/backend/handlers/personnel.go:511 [35;1mrecord not found
+[0m[33m[0.436ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE id = '2eb6bab2-bb09-4ead-bf80-9df4cb2d0989' AND deleted_at IS NULL ORDER BY "users"."id" LIMIT 1
+--- PASS: TestUpdateUser_UserNotFound (0.00s)
+=== RUN   TestUpdateUser_SiteIDClear
+    user_staff_test.go:127: UpdateUser site clear requires IAM bind/unbind — not available in unit-test environment; see #974
+--- SKIP: TestUpdateUser_SiteIDClear (0.00s)
+=== RUN   TestUpdateUser_SiteIDChanged_SiteNotFound
+
+2026/12/02 12:33:11 [31;1m/tmp/opencode/tuneloop/wt-2816/backend/handlers/user_staff.go:1456 [35;1mrecord not found
+[0m[33m[0.387ms] [34;1m[rows:0][0m SELECT * FROM "sites" WHERE id = '9f25f545-dc9b-4425-a5c2-f74e70e4e4e4' AND tenant_id = '29431187-a9fa-43fd-b48e-ae60604789d8' ORDER BY "sites"."id" LIMIT 1
+--- PASS: TestUpdateUser_SiteIDChanged_SiteNotFound (0.00s)
+=== RUN   TestUpdateUser_SiteIDChange_UnbindFails_NoDbUpdate
+    user_staff_test.go:173: UpdateUser site change requires IAM bind/unbind + FK tenant reference — not available in unit-test environment; see #974
+--- SKIP: TestUpdateUser_SiteIDChange_UnbindFails_NoDbUpdate (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	10.331s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796214792137 hold_ms=16840
+EXISTING_ROLE_TESTS_EXIT=0
+EXISTING_ROLE_TESTS_CASES=19
+EXISTING_ROLE_TESTS_PASS=17

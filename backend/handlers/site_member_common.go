@@ -64,6 +64,36 @@ type addMemberFail struct {
 	Body   gin.H
 }
 
+// deferredRoleEntry 组装「角色分配顺延」条目（#2815 D2）。
+// 形状与成员创建端点（#2788）及单用户创建（#2800）逐字段一致：
+// user_id 为本地 users.id，reason 恒为 pending_activation。
+func deferredRoleEntry(userID, templateCode string) gin.H {
+	return gin.H{
+		"user_id":       userID,
+		"template_code": templateCode,
+		"reason":        "pending_activation",
+	}
+}
+
+// pendingActivationGuard 判定 IAM 主体是否仍是 pending（未激活）账号（#2815 D2/D2'）。
+//
+// 返回 true = IAM 明确 status=pending：调用方必须**顺延**角色写入（不发 assign、
+// 不发 update-role），改为回 deferredRoleEntry。
+// 返回 false = 非 pending，**或无法判定**（IAM 查询失败 / 空主体）：调用方沿用既有
+// 写路径。无法判定时打一条 WARN —— 既不能把「未知」当 pending（会静默漏同步），
+// 也不能把「未知」当失败（会新增假告警）。
+func pendingActivationGuard(iamClient *services.IAMClient, iamSub string) bool {
+	if iamClient == nil || iamSub == "" {
+		return false
+	}
+	pending, err := iamClient.IsUserPending(iamSub)
+	if err != nil {
+		log.Printf("[pendingActivationGuard] WARN pending check unavailable iam_sub=%s: %v", iamSub, err)
+		return false
+	}
+	return pending
+}
+
 // newUserCreateReq 归一化 new_users 条目并构造 IAM 创建请求（#2366 D1/D6）。
 // 网点成员（addMembersCore）与商户直属成员（merchant_member.AddMember）共用本函数，
 // 避免「手动密码 / 自动生成 / 邀请」规则在两处漂移。
@@ -364,11 +394,7 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 			}
 			if queued {
 				log.Printf("[AddMember] WARN role assignment deferred: pending activation user=%s org=%s code=%s", userID, site.OrgID, templateCode)
-				res.DeferredRoles = append(res.DeferredRoles, gin.H{
-					"user_id":       userID,
-					"template_code": templateCode,
-					"reason":        "pending_activation",
-				})
+				res.DeferredRoles = append(res.DeferredRoles, deferredRoleEntry(userID, templateCode))
 			} else {
 				nsID := middleware.GetNamespaceID(c.Request.Context())
 				if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
@@ -404,9 +430,11 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 
 		result := db.Create(&member)
 		if result.Error != nil {
+			// #2887: 上游英文原文只进日志；用户侧只给中文可行动文案。
+			log.Printf("[AddMember] create site member failed: user=%s err=%v", userID, result.Error)
 			return res, &addMemberFail{http.StatusInternalServerError, gin.H{
 				"code":    50000,
-				"message": fmt.Sprintf("Failed to add member %s: %s", userID, result.Error.Error()),
+				"message": "添加成员失败，请稍后重试",
 			}}
 		}
 

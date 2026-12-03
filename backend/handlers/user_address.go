@@ -127,7 +127,7 @@ func (h *UserAddressHandler) ListAddresses(c *gin.Context) {
 
 	var addresses []models.UserAddress
 	if err := db.Where("user_id = ?", userID).Order("is_default DESC, created_at DESC").Find(&addresses).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query addresses"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询收货地址失败，请稍后重试"})
 		return
 	}
 
@@ -170,7 +170,7 @@ func (h *UserAddressHandler) CreateAddress(c *gin.Context) {
 			userID, req.RecipientName, req.Phone, req.Detail).
 		Count(&existingCount)
 	if existingCount > 0 {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "address already exists"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该收货地址已存在"})
 		return
 	}
 
@@ -179,7 +179,7 @@ func (h *UserAddressHandler) CreateAddress(c *gin.Context) {
 	if req.IsDefault {
 		if err := tx.Model(&models.UserAddress{}).Where("user_id = ?", userID).Update("is_default", false).Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to reset defaults"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "重置默认地址失败，请稍后重试"})
 			return
 		}
 	}
@@ -200,7 +200,7 @@ func (h *UserAddressHandler) CreateAddress(c *gin.Context) {
 	}
 	if err := tx.Create(&addr).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create address"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "新增收货地址失败，请稍后重试"})
 		return
 	}
 
@@ -208,7 +208,7 @@ func (h *UserAddressHandler) CreateAddress(c *gin.Context) {
 
 	c.JSON(http.StatusCreated, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data":    addr,
 	})
 }
@@ -238,7 +238,7 @@ func (h *UserAddressHandler) UpdateAddress(c *gin.Context) {
 
 	var addr models.UserAddress
 	if err := db.Where("id = ? AND user_id = ?", addrID, userID).First(&addr).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "address not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "收货地址不存在或已删除"})
 		return
 	}
 
@@ -247,7 +247,7 @@ func (h *UserAddressHandler) UpdateAddress(c *gin.Context) {
 	if req.IsDefault {
 		if err := tx.Model(&models.UserAddress{}).Where("user_id = ? AND id != ?", userID, addrID).Update("is_default", false).Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to reset defaults"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "重置默认地址失败，请稍后重试"})
 			return
 		}
 	}
@@ -265,7 +265,7 @@ func (h *UserAddressHandler) UpdateAddress(c *gin.Context) {
 	}
 	if err := tx.Model(&models.UserAddress{}).Where("id = ? AND user_id = ?", addrID, userID).Updates(updates).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update address"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "修改收货地址失败，请稍后重试"})
 		return
 	}
 
@@ -273,7 +273,7 @@ func (h *UserAddressHandler) UpdateAddress(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 	})
 }
 
@@ -290,7 +290,7 @@ func (h *UserAddressHandler) SetDefaultAddress(c *gin.Context) {
 
 	var addr models.UserAddress
 	if err := db.Where("id = ? AND user_id = ?", addrID, userID).First(&addr).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "address not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "收货地址不存在或已删除"})
 		return
 	}
 
@@ -298,12 +298,12 @@ func (h *UserAddressHandler) SetDefaultAddress(c *gin.Context) {
 
 	if err := tx.Model(&models.UserAddress{}).Where("user_id = ?", userID).Update("is_default", false).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to reset defaults"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "重置默认地址失败，请稍后重试"})
 		return
 	}
 	if err := tx.Model(&models.UserAddress{}).Where("id = ?", addrID).Update("is_default", true).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to set default"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "设置默认地址失败，请稍后重试"})
 		return
 	}
 
@@ -311,7 +311,7 @@ func (h *UserAddressHandler) SetDefaultAddress(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 	})
 }
 
@@ -328,12 +328,12 @@ func (h *UserAddressHandler) DeleteAddress(c *gin.Context) {
 
 	result := db.Where("id = ? AND user_id = ?", addrID, userID).Delete(&models.UserAddress{})
 	if result.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "address not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "收货地址不存在或已删除"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 	})
 }

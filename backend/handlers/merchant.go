@@ -197,7 +197,7 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
+			"code":    40002,
 			"message": bindmsg.Message(err),
 		})
 		return
@@ -235,6 +235,8 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 
 	var adminUserID string
 	var adminIAMSub string
+	// #2819 B4: IAM 建号返回的真实状态（邀请分支为 pending）。
+	var adminIAMStatus string
 	var userIDsToProcess []map[string]interface{}
 	var initialPassword string
 
@@ -283,6 +285,7 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 		}
 		adminUserID = userResult.UserID
 		adminIAMSub = userResult.UserID
+		adminIAMStatus = userResult.Status
 		userIDsToProcess = []map[string]interface{}{{"user_id": userResult.UserID, "action_type": "merchant_admin"}}
 	} else if len(input.UserIDs) > 0 {
 		adminUserID = input.UserIDs[0]["user_id"].(string)
@@ -414,9 +417,16 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 	}
 
 	// Explicitly bind admin user to the new organization in IAM
+	// #2819 B1：bind 改用 *Detailed 拿到 `queued` 信号（pending 账号的绑定只入队，
+	// IAM 侧组织关系尚未建立，见 #2788 D2 同口径）。bind 失败仍只 WARN、不中断创建。
+	bindQueued := false
 	if adminIAMSub != "" && iamOrgID != "" {
-		if err := iamClient.BindUserToOrganizationWithToken(userToken, adminIAMSub, iamOrgID, "OWNER", middleware.GetUserID(c.Request.Context())); err != nil {
-			log.Printf("[CreateMerchant] Warning: failed to bind admin to org: %v", err)
+		queued, bindErr := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, adminIAMSub, iamOrgID, "OWNER", middleware.GetUserID(c.Request.Context()))
+		if bindErr != nil {
+			log.Printf("[CreateMerchant] Warning: failed to bind admin to org: %v", bindErr)
+		} else if queued {
+			bindQueued = true
+			log.Printf("[CreateMerchant] Bind admin %s to org %s queued (pending activation)", adminIAMSub, iamOrgID)
 		} else {
 			log.Printf("[CreateMerchant] Bound admin %s to org %s", adminIAMSub, iamOrgID)
 		}
@@ -432,30 +442,52 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 	// Cus_perm comes from the role template (created by system during bootstrap),
 	// so namespace admin doesn't need to possess those bits directly.
 	var roleErrors []gin.H
+	// #2819 B3：pending 账号的角色分配顺延（与三成员端点 / 单用户创建同构），
+	// 不塞进 roleErrors —— role_errors 只保留真实失败。
+	var deferredRoles []gin.H
 	if adminIAMSub != "" && iamOrgID != "" {
-		nsID := middleware.GetNamespaceID(c.Request.Context())
-		templates, err := iamClient.ListRoleTemplates(nsID)
-		if err == nil {
-			for _, t := range templates {
-				if t.Code == "merchant_admin" {
-					if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, adminIAMSub, iamOrgID, t.Code); err != nil {
-						log.Printf("[CreateMerchant] Warning: failed to assign merchant_admin role: %v", err)
-						roleErrors = append(roleErrors, gin.H{
-							"user_id":       adminIAMSub,
-							"template_code": "merchant_admin",
-							"error":         err.Error(),
-						})
-					} else {
-						log.Printf("[CreateMerchant] Assigned merchant_admin role to %s", adminIAMSub)
-					}
-					break
+		if bindQueued {
+			// #2819 B2：deferred_roles.user_id 语义 —— 本地 users.id 优先；邀请分支
+			// 刚建的 IAM 账号在本地通常没有镜像行，此时按 iam_sub 反查本地镜像，
+			// 仍无镜像行则回退 IAM 用户 id（与响应 admin_uid 同源）。
+			deferredUserID := adminUser.ID
+			if deferredUserID == "" {
+				var mirrorUser models.User
+				rawDB := database.GetDB().WithContext(context.Background())
+				if err := rawDB.Where("iam_sub = ?", adminIAMSub).First(&mirrorUser).Error; err == nil {
+					deferredUserID = mirrorUser.ID
 				}
 			}
+			if deferredUserID == "" {
+				deferredUserID = adminIAMSub
+			}
+			log.Printf("[CreateMerchant] WARN role assignment deferred: pending activation user=%s org=%s code=merchant_admin", adminIAMSub, iamOrgID)
+			deferredRoles = append(deferredRoles, deferredRoleEntry(deferredUserID, "merchant_admin"))
 		} else {
-			log.Printf("[CreateMerchant] Warning: failed to list role templates: %v", err)
-			roleErrors = append(roleErrors, gin.H{
-				"error": "failed to list role templates: " + err.Error(),
-			})
+			nsID := middleware.GetNamespaceID(c.Request.Context())
+			templates, err := iamClient.ListRoleTemplates(nsID)
+			if err == nil {
+				for _, t := range templates {
+					if t.Code == "merchant_admin" {
+						if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, adminIAMSub, iamOrgID, t.Code); err != nil {
+							log.Printf("[CreateMerchant] Warning: failed to assign merchant_admin role: %v", err)
+							roleErrors = append(roleErrors, gin.H{
+								"user_id":       adminIAMSub,
+								"template_code": "merchant_admin",
+								"error":         err.Error(),
+							})
+						} else {
+							log.Printf("[CreateMerchant] Assigned merchant_admin role to %s", adminIAMSub)
+						}
+						break
+					}
+				}
+			} else {
+				log.Printf("[CreateMerchant] Warning: failed to list role templates: %v", err)
+				roleErrors = append(roleErrors, gin.H{
+					"error": "failed to list role templates: " + err.Error(),
+				})
+			}
 		}
 	}
 
@@ -465,11 +497,20 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 	// 必须经 DeriveRoles 统一派生后同时写主角色与多值镜像，禁止在此内联赋值。
 	if adminIAMSub != "" && iamOrgID != "" {
 		mirror := services.DeriveRoles(services.OrgLevelMerchant, services.IAMRoleOwner, []string{services.RoleMerchantAdmin})
+		// #2819 B4：本地 status 取 IAM 真值（邀请分支 IAM 返回 pending），
+		// bind 入队说明关系未建立 ⇒ 账号仍是 pending；直接激活路径保持 active。
+		localStatus := "active"
+		if adminIAMStatus != "" {
+			localStatus = adminIAMStatus
+		}
+		if bindQueued {
+			localStatus = "pending"
+		}
 		adminUpdates := map[string]interface{}{
 			"org_id":    iamOrgID,
 			"tenant_id": iamOrgID,
 			"role":      mirror.Primary,
-			"status":    "active",
+			"status":    localStatus,
 		}
 		// #2647 R7：map Update 绕过 serializer → users.roles 必须显式 ?::jsonb；
 		// 并且不得静默吞错（Round 2 失败项 3）：编码或写入失败都要让调用方看到。
@@ -520,6 +561,10 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 	}
 	if len(roleErrors) > 0 {
 		responseData["role_errors"] = roleErrors
+	}
+	// #2819 B3：pending 管理员角色分配顺延（形状与三成员端点 / 单用户创建逐字段一致）。
+	if len(deferredRoles) > 0 {
+		responseData["deferred_roles"] = deferredRoles
 	}
 	c.JSON(http.StatusCreated, gin.H{
 		"code": 20100,
@@ -682,7 +727,7 @@ func (h *MerchantHandler) UpdateSelfMerchant(c *gin.Context) {
 		OrgID string `json:"org_id"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -761,7 +806,7 @@ func (h *MerchantHandler) UpdateMerchant(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
+			"code":    40002,
 			"message": bindmsg.Message(err),
 		})
 		return

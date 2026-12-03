@@ -6,6 +6,7 @@ import { formatBeijingDate } from '../utils/date';
 import PasswordSettingFields from './PasswordSettingFields';
 import InitialPasswordModal from './InitialPasswordModal'
 import { resolveCreateFeedback } from '../utils/createFeedback';
+import { pendingActivationNotice } from '../utils/deferredRoles';
 import FormConflictAlert from './FormConflictAlert';
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
 import { transferCandidates, canRemoveMember, canTransferOwnership, transferConfirmText } from '../utils/merchantOwnership';
@@ -259,6 +260,8 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
           if (response.data?.role_errors?.length > 0) {
             message.warning('绑定成功，但部分角色权限分配失败。');
           }
+          const deferredNotice = pendingActivationNotice(response.data);
+          if (deferredNotice) message.info(deferredNotice);
         } else {
           // #2485 D1：POST /admin/merchants/:id/members（AddMember）只导出
           // 40001/40901/50000，不含业务可纠正码 → 持久提示分支不可达，保持 toast。

@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2801,
+  "build": "1.0.6cef19f57",
+  "commit": "6cef19f57343470b7b878e1e382218020458db0a",
+  "dirty": false,
+  "plan_sha256": "5c890d0a49833fe9d01436cdb1068d7735e74c21504cbc5bfad4005eb78e45db",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2801 (branch issue-2801, base origin/develop 31be464); Node 22.23.5 (nvm) for node --test + vite build; one-off PostgreSQL 127.0.0.1:15433 for the #2788 endpoint replay; heavy-run.sh host lock for test/build commands",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2801.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2801/R1-notice-unit.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 NODE_TEST_EXIT=0、NOTICE_TEXT_OK=1、NOTICE_ABSENT_EMPTY=1、NOTICE_EMPTY_ARR_EMPTY=1、NOTICE_WITH_ROLE_ERRORS=1、NOTICE_GARBAGE_EMPTY=1",
+      "actual": "PASS：node --test 5 个用例全绿——命中返回 ui.md 逐字文案「已添加，激活后自动分配权限」；字段缺失 / 空数组 / null / 非数组均返回空串且不抛错；与 role_errors 并存时仍返回提示",
+      "expected": "PASS（6 个 token 全为期望值）",
+      "negative": "缺字段也弹提示 / 空数组弹提示 / 有 role_errors 时提示丢失 → FAIL",
+      "negative_result": "负例由测试直接钉死：若改成「data 非空即返回」→ NOTICE_ABSENT_EMPTY 断言失败；空数组/损坏输入返回提示同样判红",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2801.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2801/R2-wiring.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 NODE_TEST_EXIT=0、SITE_EXISTING_CONSUMES=1、MERCHANT_EXISTING_CONSUMES=1、CALLSITE_COUNT_SITE=1、CALLSITE_COUNT_MERCHANT=1、DEFERRED_LITERAL_OUTSIDE_UTIL=0、NEW_USERS_BRANCH_UNTOUCHED=1、ROLE_ERRORS_WARNING_KEPT=1",
+      "actual": "PASS：接线守卫 3 个用例全绿——两个组件各恰 1 处 pendingActivationNotice(response.data) 且位于 formMode === 'existing' 分支内、紧邻 message.info(；两组件内 deferred_roles 字面量 0 命中；new_users 分支无该调用；role_errors 仍走 message.warning",
+      "expected": "PASS（8 个 token 全为期望值）",
+      "negative": "任一组件未接、组件内自解析 deferred_roles、误接 new_users 分支 → FAIL",
+      "negative_result": "负例：组件内自解析 deferred_roles → DEFERRED_LITERAL_OUTSIDE_UTIL≥1 判红；提示接进 new_users 分支 → NEW_USERS_BRANCH_UNTOUCHED=0 判红；用 warning/error 承载 → message.info 相邻断言判红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2801.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2801/R3-endpoint.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、CASE_B_DEFERRED=1、CASE_B_ASSIGN=0、CASE_B_REASON=pending_activation、CASE_B_ROLE_ERRORS=0、CASE_B_LOCAL_STATUS=pending、CASE_A_DEFERRED=1",
+      "actual": "PASS：#2788 既有用例（不在本单改后端）在一次性 PG 上复跑通过：CASE_B（绑定既有 pending 账号）DEFERRED=1 / ASSIGN=0 / REASON=pending_activation / ROLE_ERRORS=0 / LOCAL_STATUS=pending；CASE_A（邀请分支）DEFERRED=1",
+      "expected": "PASS（7 个 token 全为期望值）",
+      "negative": "端点不再透出 deferred_roles、pending 账号被写 role_errors、assign 被调用 → FAIL",
+      "negative_result": "后端契约未被本单改动（diff 无 backend/）；用例复跑即为回归守卫，端点不再透出 deferred_roles 会令 DEFERRED=0 判红",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2801.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2801/R4-build.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 ESLINT_EXIT=0、NO_UNDEF=0、PC_BUILD_EXIT=0",
+      "actual": "PASS：3 个前端文件 npx eslint 0 error、no-undef 0；frontend-pc npm run build（vite）exit 0",
+      "expected": "PASS（3 个 token 全为期望值）",
+      "negative": "ESLint no-undef（漏 import）、构建失败 → FAIL",
+      "negative_result": "ESLint no-undef（漏 import）或构建失败 → 对应 token 非 0 判红",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2801.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2801/R5-docs.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 DOCS_EXIT=0、UI_DEFERRED_NOTICE_KEPT=1、UI_PENDING_PATH_CLARIFIED=1、UI_MERCHANT_SAME_RULE=1",
+      "actual": "PASS：ui.md 承诺原句保留；新增「只可能出现在绑定既有 pending 账号路径」边界；新增商户成员管理同规则说明",
+      "expected": "PASS（4 个 token 全为期望值）",
+      "negative": "承诺原句被删、未标注 pending 路径、未写商户同规则 → FAIL",
+      "negative_result": "删掉承诺原句 → UI_DEFERRED_NOTICE_KEPT=0 判红；缺路径边界/商户规则 → 对应 token 0 判红",
+      "pass": true
+    }
+  ]
+}

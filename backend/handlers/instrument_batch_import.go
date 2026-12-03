@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -122,31 +123,33 @@ func DownloadCSVTemplate(c *gin.Context) {
 func PreviewBatchImport(c *gin.Context) {
 	tenantID := middleware.GetTenantID(c.Request.Context())
 	if tenantID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "Tenant ID is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "当前账号缺少商户上下文，请重新登录"})
 		return
 	}
 
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "File upload failed: " + err.Error()})
+		log.Printf("[BatchImport] file upload failed: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "文件上传失败，请重试"})
 		return
 	}
 	defer file.Close()
 
 	if !strings.HasSuffix(strings.ToLower(header.Filename), ".csv") {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "Only CSV files (.csv) are supported"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "仅支持逗号分隔（.csv）文件"})
 		return
 	}
 
 	reader := csv.NewReader(file)
 	records, err := reader.ReadAll()
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "Failed to parse CSV: " + err.Error()})
+		log.Printf("[BatchImport] parse csv failed: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "解析 CSV 文件失败，请检查格式后重试"})
 		return
 	}
 
 	if len(records) < 2 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40005, "message": "CSV file is empty or has no data rows"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40005, "message": "CSV 文件为空或没有数据行"})
 		return
 	}
 
@@ -332,19 +335,20 @@ func UploadBatchMedia(c *gin.Context) {
 	sessionID := c.PostForm("session_id")
 	session, exists := importSessions[sessionID]
 	if !exists || session.TenantID != middleware.GetTenantID(ctx) {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "Invalid or expired session"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "导入会话不存在或已失效，请重新上传文件"})
 		return
 	}
 
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "File upload failed: " + err.Error()})
+		log.Printf("[BatchImport] file upload failed: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "文件上传失败，请重试"})
 		return
 	}
 	defer file.Close()
 
 	if !strings.HasSuffix(strings.ToLower(header.Filename), ".zip") {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "Only ZIP files are supported"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "仅支持压缩包（.zip）文件"})
 		return
 	}
 
@@ -354,7 +358,8 @@ func UploadBatchMedia(c *gin.Context) {
 
 	zipReader, err := zip.NewReader(file.(io.ReaderAt), header.Size)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "Failed to read ZIP: " + err.Error()})
+		log.Printf("[BatchImport] read zip failed: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "读取压缩包失败，请检查文件后重试"})
 		return
 	}
 
@@ -437,19 +442,19 @@ func ExecuteBatchImport(c *gin.Context) {
 		PropertyResolutions []PropertyResolutionReq `json:"property_resolutions"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "session_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.MessageScoped("instrument_batch_import", err)})
 		return
 	}
 
 	session, exists := importSessions[req.SessionID]
 	if !exists {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "Invalid or expired session"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "导入会话不存在或已失效，请重新上传文件"})
 		return
 	}
 
 	if time.Since(session.CreatedAt) > 30*time.Minute {
 		delete(importSessions, req.SessionID)
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "Session expired, please re-upload"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "导入会话已过期（超过 30 分钟），请重新上传文件"})
 		return
 	}
 
@@ -924,31 +929,33 @@ func init() {
 func BatchImportInstruments(c *gin.Context) {
 	tenantID := middleware.GetTenantID(c.Request.Context())
 	if tenantID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "Tenant ID is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "当前账号缺少商户上下文，请重新登录"})
 		return
 	}
 
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "File upload failed: " + err.Error()})
+		log.Printf("[BatchImport] file upload failed: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "文件上传失败，请重试"})
 		return
 	}
 	defer file.Close()
 
 	if !strings.HasSuffix(strings.ToLower(header.Filename), ".zip") {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "Only ZIP files (.zip) are supported"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "仅支持压缩包（.zip）文件"})
 		return
 	}
 
 	zipReader, err := zip.NewReader(file.(io.ReaderAt), header.Size)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "Failed to read ZIP: " + err.Error()})
+		log.Printf("[BatchImport] read zip failed: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "读取压缩包失败，请检查文件后重试"})
 		return
 	}
 
 	csvData, _, errors := parseZIPArchive(zipReader)
 	if len(errors) > 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40005, "message": "ZIP parsing errors", "errors": errors})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40005, "message": "压缩包内容解析失败，请检查后重试", "errors": errors})
 		return
 	}
 

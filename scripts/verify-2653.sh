@@ -88,7 +88,7 @@ if [ "$ROW" = "r1" ]; then
     > "$tokens" 2>&1 || rc=$?
   if grep -q 'ASSERT_FAIL' "$tokens"; then rc=1; fi
   assert_tokens "$tokens" "$fails" \
-    WRITE_SITES_ENUM=8 \
+    WRITE_SITES_ENUM=9 \
     WRITE_SITES_UNREGISTERED=0 \
     WRITE_SITES_STALE=0 \
     WRITE_INLINE_LITERAL=0 \

@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "issue": 2852,
+  "build": "1.0.59921ff",
+  "commit": "59921ff535a26953f852e2339850f49252ac678e",
+  "dirty": false,
+  "environment": "repo-only evidence: bash executors + real local PG (127.0.0.1:15433 / 127.0.0.1:25432) for the regenerated rows; no business code or test changes",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2852.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2852/R1-guard-selftest.txt"
+      ],
+      "assert": "exit 0 且含 ZERO_TESTS_FAIL=1、ZERO_TESTS_EXIT=1、REAL_TESTS_PASS=1、REAL_TESTS_EXIT=0、ALL_SKIPPED_FAIL=1、ALL_SKIPPED_EXIT=1、SKIPPED_FIXTURE_PASSED=0、SELFTEST=PASS、RESULT: PASS",
+      "actual": "守卫自检三段全对：零匹配 FAIL、真用例 PASS、全 skip FAIL（SKIPPED_FIXTURE_PASSED=0 / SKIPPED_FIXTURE_SKIPPED=1）",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "零匹配合成日志被判 PASS；全 skip 日志被判 PASS；真用例日志被判 FAIL → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2852.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2852/R2-2375-r5.txt"
+      ],
+      "assert": "exit 0 且含 SELECTOR=TestUpdateUserUnknownStatusKeepsRoleErrors_2375、REAL_PASS_LINE=1、PROVENANCE_HEADER_VALID=1、OLD_TEST_NAME_ABSENT=1、HISTORICAL_ARTIFACT_UNTOUCHED=1、TESTS_EXECUTED_GE1=1、RESULT: PASS",
+      "actual": "verify-2375.sh r5-pending 以现名用例重跑落 docs/evidence/2852/regen-2375；首行 provenance 合法、旧名 0 命中、历史 R5 产物 sha256 未变",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "产物含旧用例名；或历史 R5 产物被改写；或 TESTS_EXECUTED=0 仍 RESULT: PASS → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2852.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2852/R3-2461-r6.txt"
+      ],
+      "assert": "exit 0 且含 STATUS=200、ADMIN_UID_SWITCHED=1、IAM_TRANSFER_CALLS=1、IAM_BIND_CALLS=0、OLD_SEMANTICS_ABSENT=1、REAL_PASS_LINE=1、HISTORICAL_ARTIFACT_UNTOUCHED=1、RESULT: PASS",
+      "actual": "verify-2461.sh r6 以转让语义重跑落 regen-2461-r6：STATUS=200 / ADMIN_UID_SWITCHED=1 / IAM_TRANSFER_CALLS=1 / IAM_BIND_CALLS=0；旧口径 0 命中；历史产物未变",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "出现旧口径 MSG_CONTAINS=旧管理员降级失败 或 ADMIN_PENDING=true；或历史 R6 产物被改写 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2852.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2852/R4-2461-r7.txt"
+      ],
+      "assert": "exit 0 且含 STATUS=502、CODE=50200、ADMIN_UID_UNCHANGED=1、NO_HALF_STATE=1、REAL_PASS_LINE=1、HISTORICAL_ARTIFACT_UNTOUCHED=1、RESULT: PASS",
+      "actual": "verify-2461.sh r7 重跑落 regen-2461-r7：STATUS=502 / CODE=50200 / ADMIN_UID_UNCHANGED=1；无 half-state；历史产物未变",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "STATUS=200（旧半态语义）；或历史 R7 产物被改写 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2852.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2852/R5-2454-precondition.txt"
+      ],
+      "assert": "exit 0 且含 OUTCOME=INFRA-BLOCKED、BEACONIAM_REF_HINT=origin/fix/500-code-org、FAKE_GREEN=0、HISTORICAL_ARTIFACT_UNTOUCHED=1、RESULT: PASS",
+      "actual": "verify-2454.sh r1 在缺上游用例时显式 INFRA-BLOCKED（BEACONIAM_REF_HINT=origin/fix/500-code-org），FAKE_GREEN=0，历史产物未变",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "零匹配却报 PASS（FAKE_GREEN=1）；或 OUTCOME 非 INFRA-BLOCKED → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2852.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2852/R6-selector-inventory.txt"
+      ],
+      "assert": "exit 0 且含 STALE_SELECTORS=0、NEW_SELECTORS=5、NEW_SELECTORS_RESOLVED=5、EDITED_SELECTORS_RESOLVED=3、INVENTORY_OK=1、RESULT: PASS",
+      "actual": "静态清点：6 条死选择器 0 命中、5 条新选择器全部解析、3 条改写选择器落地",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "任一死选择器仍命中；或新 selector 无对应 func → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2852.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2852/R7-build.txt"
+      ],
+      "assert": "exit 0 且含 BASH_N_EXIT=0、BUILD_EXIT=0、R5_REGRESSION_PASS=1、FAIL_MARKER_WIRED=2、TESTS_EXECUTED_GE1=1、RESULT: PASS",
+      "actual": "bash -n ×5 + go build ./... 通过；verify-2461.sh r5 绿色行回归 PASS 且真有用例；两个执行器的零用例 FAIL marker 已接线",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "bash -n 非 0；构建非 0；回归行零用例；或缺零用例 FAIL marker → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2852.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2852/R8-bundle-consistency.txt"
+      ],
+      "assert": "exit 0 且含 BUNDLE_2461_RESULT=PASS、BUNDLE_2461_ARTIFACTS=10、BUNDLE_2461_PROBLEMS=0、BUNDLE_2375_REGRESSION=0、BUNDLE_2375_BASELINE_OR_BETTER=1、HISTORICAL_EVIDENCE_DIFF=0、RESULT: PASS",
+      "actual": "证据包冻结验证：2461 bundle 仍 PASS: 10 artifacts；2375 仅保留既有 7 条 invalid header、0 条 provenance mismatch；两目录相对 merge-base 零差异",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "2461 bundle 变 FAIL；或 2375 出现 provenance mismatch；或历史证据目录相对 merge-base 有差异 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    }
+  ]
+}

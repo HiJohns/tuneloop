@@ -1,0 +1,19 @@
+# build=1.0.df828e4 # commit=df828e49528cbf557a809d15834090f04e010463 # dirty=false
+
+--- go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796237118518 wait_ms=203
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=203
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796237149753 hold_ms=31235
+
+--- gofmt -l (changed handlers)
+
+--- go test ./handlers -run '^$' (compile smoke)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796237149446 wait_ms=197
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=197
+ok  	tuneloop-backend/handlers	0.717s [no tests to run]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796237156839 hold_ms=7393
+BUILD_EXIT=0
+GOFMT_DIFF=0
+COMPILE_SMOKE_EXIT=0
+R4_OK=1
+# RESULT=PASS

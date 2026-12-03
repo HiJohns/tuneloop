@@ -87,7 +87,7 @@ func (h *SiteMemberHandler) AddMember(c *gin.Context) {
 	var input addMemberInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
+			"code":    40002,
 			"message": bindmsg.Message(err),
 		})
 		return
@@ -181,7 +181,7 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
+			"code":    40002,
 			"message": bindmsg.Message(err),
 		})
 		return
@@ -210,7 +210,11 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 
 	// Update IAM binding to match new role
 	// #2461 D2：主角色同步失败 = fail-fast（502，本地不写）；模板分配失败 = role_errors 可见。
+	// #2815 D3：pending（未激活）成员在 IAM 侧没有 active 关系 —— 角色写入必然 404。
+	//   site_admin 分支以 bind 的 `queued` 判定；其余分支以 IAM status 判定；
+	//   两者命中 → 顺延（deferred_roles + WARN），不写 IAM、不产生 role_errors。
 	var roleErrors []gin.H
+	var deferredRoles []gin.H
 	var site models.Site
 	if err := db.Where("id = ?", siteID).First(&site).Error; err == nil && site.OrgID != "" {
 		iamClient := services.NewIAMClient()
@@ -219,9 +223,11 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 		if err := database.GetDB().Where("id = ?", userID).First(&iamUser).Error; err == nil && iamUser.IAMSub != "" {
 			iamRole := toIAMRole(primaryRole)
 
+			deferred := false
 			// Update org role in IAM — 失败必须显式返回，禁止只 log 后继续写本地（主线：权限漂移）
 			if primaryRole == "site_admin" {
-				if bindErr := iamClient.BindUserToOrganizationWithToken(userToken, iamUser.IAMSub, site.OrgID, iamRole, middleware.GetUserID(c.Request.Context())); bindErr != nil {
+				queued, bindErr := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, iamUser.IAMSub, site.OrgID, iamRole, middleware.GetUserID(c.Request.Context()))
+				if bindErr != nil {
 					log.Printf("[UpdateMemberRole] BindUser failed for %s: %v", iamUser.IAMSub, bindErr)
 					c.JSON(http.StatusBadGateway, gin.H{
 						"code":    50000,
@@ -229,34 +235,45 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 					})
 					return
 				}
-			} else {
-				if demoteErr := iamClient.UpdateUserRoleInOrgWithToken(userToken, site.OrgID, iamUser.IAMSub, iamRole); demoteErr != nil {
-					log.Printf("[UpdateMemberRole] UpdateRole failed for %s: %v", iamUser.IAMSub, demoteErr)
-					c.JSON(http.StatusBadGateway, gin.H{
-						"code":    50000,
-						"message": "Failed to sync member role to IAM: " + demoteErr.Error(),
-					})
-					return
-				}
+				// #2815：bind 只入队 = pending 账号，关系未建立。
+				deferred = queued
+			} else if pendingActivationGuard(iamClient, iamUser.IAMSub) {
+				// #2815：pending 账号无 active 关系，update-role 必 404 → 顺延。
+				deferred = true
+			} else if demoteErr := iamClient.UpdateUserRoleInOrgWithToken(userToken, site.OrgID, iamUser.IAMSub, iamRole); demoteErr != nil {
+				log.Printf("[UpdateMemberRole] UpdateRole failed for %s: %v", iamUser.IAMSub, demoteErr)
+				c.JSON(http.StatusBadGateway, gin.H{
+					"code":    50000,
+					"message": "Failed to sync member role to IAM: " + demoteErr.Error(),
+				})
+				return
 			}
-			// #2035: 为集合中每个角色分配对应模板（IAM functional_roles 全集）
-			// #2461 D2：模板/附加权限失败不阻断本地更新，但必须随响应可见（role_errors）。
-			nsID := middleware.GetNamespaceID(c.Request.Context())
-			if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
-				for _, t := range templates {
-					for _, rc := range allRoles {
-						if t.Code == rc {
-							if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, iamUser.IAMSub, site.OrgID, t.Code); err != nil {
-								log.Printf("[UpdateMemberRole] AssignRoleTemplate failed code=%s: %v", t.Code, err)
-								roleErrors = append(roleErrors, gin.H{"code": t.Code, "error": "assign role template: " + err.Error()})
+
+			if deferred {
+				for _, rc := range allRoles {
+					log.Printf("[UpdateMemberRole] WARN role assignment deferred: pending activation user=%s org=%s code=%s", iamUser.IAMSub, site.OrgID, rc)
+					deferredRoles = append(deferredRoles, deferredRoleEntry(userID, rc))
+				}
+			} else {
+				// #2035: 为集合中每个角色分配对应模板（IAM functional_roles 全集）
+				// #2461 D2：模板/附加权限失败不阻断本地更新，但必须随响应可见（role_errors）。
+				nsID := middleware.GetNamespaceID(c.Request.Context())
+				if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
+					for _, t := range templates {
+						for _, rc := range allRoles {
+							if t.Code == rc {
+								if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, iamUser.IAMSub, site.OrgID, t.Code); err != nil {
+									log.Printf("[UpdateMemberRole] AssignRoleTemplate failed code=%s: %v", t.Code, err)
+									roleErrors = append(roleErrors, gin.H{"code": t.Code, "error": "assign role template: " + err.Error()})
+								}
+								break
 							}
-							break
 						}
 					}
+				} else {
+					log.Printf("[UpdateMemberRole] ListRoleTemplates failed: %v", err)
+					roleErrors = append(roleErrors, gin.H{"error": "failed to list role templates: " + err.Error()})
 				}
-			} else {
-				log.Printf("[UpdateMemberRole] ListRoleTemplates failed: %v", err)
-				roleErrors = append(roleErrors, gin.H{"error": "failed to list role templates: " + err.Error()})
 			}
 		}
 	}
@@ -296,6 +313,10 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 	// #2461 D2：模板/附加权限同步失败不阻断，但必须可见（沿用 #2375 role_errors 契约）。
 	if len(roleErrors) > 0 {
 		respData["role_errors"] = roleErrors
+	}
+	// #2815 D3：pending 账号的角色分配顺延（形状与成员创建端点一致）。
+	if len(deferredRoles) > 0 {
+		respData["deferred_roles"] = deferredRoles
 	}
 
 	c.JSON(http.StatusOK, gin.H{

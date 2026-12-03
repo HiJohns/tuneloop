@@ -1,0 +1,38 @@
+# build=1.0.6c9a5e6 # commit=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb # dirty=false
+GENERATED_AT_HEAD=97889a17de22859305b134af5a4b601c44c25343
+FIX_REF=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796214047692 wait_ms=491074
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=491074
+[WARNING] No .env file found in common paths
+2026/12/02 12:21:00 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816 sslmode=disable
+2026/12/02 12:21:01 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816
+2026/12/02 12:21:01 [DB] Connected to database 'tuneloop_test_2816'
+=== RUN   TestUpdateUserPendingDefersRole2816
+2026/12/02 12:21:01 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816 sslmode=disable
+2026/12/02 12:21:01 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816
+2026/12/02 12:21:01 [DB] Connected to database 'tuneloop_test_2816'
+
+2026/12/02 12:21:02 [32m/tmp/opencode/tuneloop/wt-2816/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[836.611ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 12:21:03 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33815, clientID=test-ns, namespace=test-ns
+2026/12/02 12:21:03 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 12:21:03 [UpdateUser] WARN role assignment deferred: pending activation user=f888105b-bfc5-4995-8271-1fcd39c6fea6 org=57c9d203-3b93-429b-b213-279fdc76227f code=repair_technician
+    pending_role_change_2816_test.go:278: USER_EDIT_HTTP=200
+    pending_role_change_2816_test.go:279: USER_EDIT_DEFERRED=1
+    pending_role_change_2816_test.go:280: USER_EDIT_REASON=pending_activation
+    pending_role_change_2816_test.go:281: USER_EDIT_ROLE_ERRORS=0
+    pending_role_change_2816_test.go:282: USER_EDIT_ROLE_CALLS=0
+    pending_role_change_2816_test.go:283: USER_EDIT_TMPL_CALLS=0
+    pending_role_change_2816_test.go:284: USER_EDIT_LOCAL_ROLE=1
+--- PASS: TestUpdateUserPendingDefersRole2816 (1.34s)
+PASS
+ok  	tuneloop-backend/handlers	2.537s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796214063775 hold_ms=16083
+USER_EDIT_HTTP=200
+USER_EDIT_DEFERRED=1
+USER_EDIT_REASON=pending_activation
+USER_EDIT_ROLE_ERRORS=0
+USER_EDIT_ROLE_CALLS=0
+USER_EDIT_TMPL_CALLS=0
+USER_EDIT_LOCAL_ROLE=1
+GO_TEST_EXIT=0

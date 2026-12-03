@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2819,
+  "build": "1.0.4849dbe",
+  "commit": "4849dbe56e808678e9c7ce1c67ef5135faa3a82e",
+  "dirty": false,
+  "plan_sha256": "2cafb85533d5b8dae1f04b648a83440b4d9c941b835c50ae1233f9fc68d91d07",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2819 (branch issue-2819, base origin/develop ce033ffd5); Postgres one-off 127.0.0.1:15433 db tuneloop_test_2819 via testfixtures.SetupTestDB, fake beaconiam httptest server per case; Go toolchain /usr/local/go (go.mod go 1.25.0); host heavy-lock via heavy-run.sh; scratch TMPDIR/GOTMPDIR outside the quota-bound /tmp tmpfs; no frontend involved",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2819.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2819/R1-invite-deferred.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、CASE_INVITE_DEFERRED=1、CASE_INVITE_TEMPLATE=merchant_admin、CASE_INVITE_REASON=pending_activation、CASE_INVITE_USER_ID_LOCAL=1、CASE_INVITE_USER_ID_FALLBACK=1、CASE_INVITE_ASSIGN=0、CASE_INVITE_ROLE_ERRORS=0、CASE_INVITE_LOCAL_STATUS=pending",
+      "actual": "PASS：GO_TEST_EXIT=0、CASE_INVITE_DEFERRED=1、CASE_INVITE_REASON=pending_activation、CASE_INVITE_TEMPLATE=merchant_admin、CASE_INVITE_USER_ID_LOCAL=1（有本地镜像行时 deferred_roles.user_id = 本地 users.id）、CASE_INVITE_USER_ID_FALLBACK=1（无镜像行时回退 IAM 用户 id）、CASE_INVITE_ASSIGN=0（bind 入队后不再调用角色模板分配）、CASE_INVITE_ROLE_ERRORS=0、CASE_INVITE_LOCAL_STATUS=pending；日志含 [CreateMerchant] WARN role assignment deferred: pending activation",
+      "expected": "PASS（9 个 token 全为期望值）",
+      "negative": "仍调 assign / 顺延写进 role_errors / user_id 口径错 / 本地 status 仍 active ⇒ FAIL",
+      "negative_result": "修复前（base 树 ce033ff）同一用例产出 CASE_INVITE_ASSIGN=1、CASE_INVITE_ROLE_ERRORS=1、CASE_INVITE_DEFERRED=0（见 R3 的 RED 段）；把 queued 分支也塞进 roleErrors 会让 CASE_INVITE_ROLE_ERRORS 变 1；deferred_roles 缺失时 require.Equal(1, count) 直接失败；user_id 恒填 IAM sub 会让 CASE_INVITE_USER_ID_LOCAL=0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2819.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2819/R2-active-and-regression.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 GO_TEST_EXIT=0、CASE_ACTIVE_ASSIGN=1、CASE_ACTIVE_DEFERRED=0、CASE_ACTIVE_ROLE_ERRORS=0、CASE_ACTIVE_LOCAL_STATUS=active、REGRESSION_CASES=2、REGRESSION_EXIT=0",
+      "actual": "PASS：GO_TEST_EXIT=0、CASE_ACTIVE_ASSIGN=1（skip_activation=true 照常分配一次 merchant_admin 模板）、CASE_ACTIVE_DEFERRED=0、CASE_ACTIVE_ROLE_ERRORS=0、CASE_ACTIVE_LOCAL_STATUS=active；既有 2 个 CreateMerchant 用例（TestIAMMock_MerchantCreate_CallsIAM / TestCreateMerchant_WithoutAdmin）原样通过，REGRESSION_CASES=2、REGRESSION_EXIT=0",
+      "expected": "PASS（7 个 token 全为期望值）",
+      "negative": "直接激活被误判顺延（assign 0）/ 既有用例被改断言才过（REGRESSION_CASES≠2）⇒ FAIL",
+      "negative_result": "负例对照即本行主用例：skip_activation=true 时 fake bind 返回非 queued，assign 计数必须为 1；2 个既有用例取自建仓原样文件，本单未修改其断言（grep role_errors 命中 0）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2819.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2819/R3-redgreen.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 RED_EXIT=1、RED_INVITE_ASSIGN=1、RED_INVITE_ROLE_ERRORS=1、GREEN_EXIT=0、GREEN_INVITE_ASSIGN=0、GREEN_INVITE_DEFERRED=1",
+      "actual": "PASS：base 树（git archive ce033ffd5，仅拷入新测试文件）RED_EXIT=1、RED_INVITE_ASSIGN=1、RED_INVITE_ROLE_ERRORS=1（假失败信号复现：deferred_roles 缺失且 role_errors 非空）；修后树 GREEN_EXIT=0、GREEN_INVITE_ASSIGN=0、GREEN_INVITE_DEFERRED=1",
+      "expected": "PASS（6 个 token 全为期望值）",
+      "negative": "红样不红（base 树也通过 = 用例没测到缺陷）⇒ FAIL",
+      "negative_result": "红样在 base 树确实断言失败（deferred_roles 缺失、本地 status=active），证明用例命中缺陷路径而非恒真",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2819.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2819/R4-build.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 BUILD_EXIT=0、VET_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：BUILD_EXIT=0（go build ./...）、VET_EXIT=0（go vet ./handlers ./services）、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0（go test ./... -run '^$' 全包编译通过）",
+      "expected": "PASS（4 个 token 全为期望值）",
+      "negative": "编译/vet/gofmt 失败 ⇒ FAIL",
+      "negative_result": "硬失败面：任何类型/导入错误都会让 BUILD_EXIT 或 COMPILE_SMOKE_EXIT 非 0；gofmt 差异会让 GOFMT_DIFF 非 0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2819.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2819/R5-docs.txt"
+      ],
+      "assert": "首行 provenance + exit 0；含 DOCS_EXIT=0、API_DEFERRED_ROLES=1、API_PENDING_SEMANTICS=1、API_ROLE_ERRORS_REAL_ONLY=1、API_MERCHANT_CREATE=1",
+      "actual": "PASS：api.md §12.3.1 含 deferred_roles 契约（响应示例 + 字段说明 + user_id 三段解析）、pending 管理员顺延语义（**pending 管理员与角色顺延（#2819）**）、「role_errors 只保留真实失败（列模板失败 / 分配真实失败）」以及 **接口**: POST /api/merchants",
+      "expected": "PASS（5 个 token 全为期望值）",
+      "negative": "api.md 未登记 deferred_roles / 未写 pending 语义 / 未保留商户创建端点小节 ⇒ FAIL",
+      "negative_result": "R5 对 api.md 做定点字符串断言（非全文匹配）；只改代码不改文档时 API_DEFERRED_ROLES=0 或 API_PENDING_SEMANTICS=0 立即判红",
+      "pass": true
+    }
+  ]
+}

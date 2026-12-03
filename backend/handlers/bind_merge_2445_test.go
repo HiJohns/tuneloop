@@ -80,7 +80,7 @@ func TestMigrateMergedAccountLocal_2445(t *testing.T) {
 		ID: uuid.NewString(), UserID: x.ID, TenantID: tenantID, Status: "active",
 	}).Error)
 
-	require.NoError(t, migrateMergedAccountLocal(db, "iam-X-2445", "iam-Y-2445"))
+	require.NoError(t, migrateMergedAccountLocal(db, "iam-X-2445", "iam-Y-2445", iamAuthority2794(tenantID, orgID)))
 
 	var gotX, gotY models.User
 	require.NoError(t, db.Where("id = ?", x.ID).First(&gotX).Error)
@@ -107,10 +107,10 @@ func TestMigrateMergedAccountLocal_2445(t *testing.T) {
 	assert.Equal(t, y.ID, tp.UserID)
 
 	// Idempotent second run.
-	require.NoError(t, migrateMergedAccountLocal(db, "iam-X-2445", "iam-Y-2445"))
+	require.NoError(t, migrateMergedAccountLocal(db, "iam-X-2445", "iam-Y-2445", iamAuthority2794(tenantID, orgID)))
 }
 
-func bindMergeMockIAM(t *testing.T, mergeTicket string, from, to string, captureBind *map[string]interface{}) *httptest.Server {
+func bindMergeMockIAM(t *testing.T, mergeTicket string, from, to, grantOrgID string, captureBind *map[string]interface{}) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
 	writeJSON := func(w http.ResponseWriter, v interface{}) {
@@ -152,10 +152,16 @@ func bindMergeMockIAM(t *testing.T, mergeTicket string, from, to string, capture
 		})
 	})
 	mux.HandleFunc("/api/v1/users/", func(w http.ResponseWriter, r *http.Request) {
+		// #2794: the merge reads Y's post-merge IAM relations; a detail response
+		// without organizations[] means "IAM grants nothing" (fail-closed), so the
+		// fake must expose the grant the flow is expected to mirror.
 		writeJSON(w, map[string]interface{}{
 			"user": map[string]interface{}{
 				"id": to, "username": "13900002445", "phone": "13900002445",
 				"name": "Y", "status": "active",
+			},
+			"organizations": []map[string]interface{}{
+				{"id": grantOrgID, "role": "STAFF", "functional_roles": "[\"site_admin\"]", "is_active": true},
 			},
 		})
 	})
@@ -191,7 +197,7 @@ func TestBindMergeFlow_2445(t *testing.T) {
 
 	ticket := uuid.NewString()
 	from, to := x.IAMSub, y.IAMSub
-	srv := bindMergeMockIAM(t, ticket, from, to, nil)
+	srv := bindMergeMockIAM(t, ticket, from, to, orgID, nil)
 	defer srv.Close()
 	services.SetIAMInternalURLForTesting(srv.URL)
 	defer services.SetIAMInternalURLForTesting("")

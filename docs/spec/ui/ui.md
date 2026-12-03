@@ -138,6 +138,8 @@
 
 **⚠️ weapp 样式禁区**（详见 `AGENTS.md` §weapp 样式禁区规则，#1831）：`space-y/x`、分数类（`w-1/2` 等）、变体类（`active:`/`hover:` 等）、透明度类（`bg-x/80`）、任意值类（`text-[10px]`/`bg-[#hex]` 等全部含 `[` 类）在 weapp 端被 postcss wxsCompat **静默删除**。内联写法参考：间距 `gap:'12px'`、宽度 `width:'50%'`、居中 `top:'50%'+transform:'translateY(-50%)'`。存量归 #1832 收敛，新代码禁止新增。
 
+**⚠️ 内联边框必须同时写 `borderStyle: 'solid'`**：weapp 端没有 Tailwind preflight 的 `border-style` 重置，只写 `borderWidth` + `borderColor` 会静默不渲染（H5 靠 preflight 才可见，#2834 / #2837）。新增代码由 `scripts/check-inline-border-style.sh` 扫描（`borderWidth` 为正数且 ±8 行内无 `borderStyle` 即判红）。
+
 ---
 
 ### 2.1b React Mobile App 路由表（Vite 模式）
@@ -678,7 +680,7 @@ setInterval(() => {
 - **员工上下文**：姓名下一行显示 `{商户名} · {网点名} · {职位}`（分隔符固定为 ` · `）。
 - **数据源**：`GET /users/me` 的 `tenant_name`（后端按组织锚链解析 `merchants.name`，锚链与歧义口径见 `docs/spec/api/api.md` §2.4.1，#2734）与 `site_name`（JWT `oid` → `sites.name`，#2449）；前端不得自拼组织查询。
 - **回退**：缺任一组织段 → 只显示另一项；两者都缺 → 只显示职位；**禁止**渲染 `undefined`/`null`，也禁止出现前导/尾随 ` · `。
-- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；无匹配角色 → 员工；非员工 → 顾客。
+- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；`site_admin` **隐含 `site_member`**，不并列展示「管理员 · 员工」（#2838）；无匹配角色 → 员工；非员工 → 顾客。
 - **双端一致**：H5（`pages/Profile.jsx`）与 weapp（`pages-weapp/Profile.jsx`）同文案、同顺序，统一由 `frontend-mobile/src/utils/identity.js` 的 `identityBadgeText()` 产出（禁止页面各自拼口径）。weapp 多身份顾客的「顾客」徽标 H5 无（H5 无 `login_contexts`），登记为 `docs/cases/h5-weapp-differences.md` A23。
 - **可见性（#2502 D6）**：徽标仅在员工上下文显示——JWT `role` 非空且非 `USER`/`GUEST`（与 weapp `isStaff`、后端 `GetBusinessRole` 同口径，`isStaffBadgeVisible()`）。遗留 token 即使 `oid`/`tid` 非空但 `role=USER`，两端都不得显示商户/网点名。
 
@@ -2684,7 +2686,18 @@ const handleSyncUsersFromIAM = async () => {
 
 **位置**: 人员管理页 →「创建用户」（原 Modal 内「搜索用户/创建用户」双 Tab 已移除——搜索 Tab 为死 Tab，state 从未写入）
 
-- **表单范围（#2390 起）**：人员管理页的「创建员工」表单只创建**商户直属员工**（条件字段 = 职位）；网点员工改由「网点管理 → 成员」邀请/添加，维修师改由下方独立的「创建维修师」入口创建——表单首项**不再**是「用户类型」Radio
+- **表单范围（#2390 起，#2766 修订）**：人员管理页的「创建员工」表单的**创建类型按 `business_role` 派生**（单一出口 `frontend-pc/src/utils/staffCreateMode.js::resolveStaffCreateMode`），表单首项**不再**是「用户类型」Radio：
+
+| business_role | 创建类型 | 归属 | 条件字段 | 提交阻断 |
+|---------------|----------|------|----------|----------|
+| `merchant_admin` / `system_admin` | 商户直属员工（`merchant_direct`） | 商户根组织 | 职位 | — |
+| `site_admin` | 网点员工（`site_staff`） | **锁定为 `/users/me.site_id`**（网点下拉 disabled，无类型选择器） | 角色（管理员/成员） | `site_id` 为空 → `blockedReason=no-site` |
+| `site_member` | —（该角色无 `sys_perm bit17`，路由不可达） | — | — | `blockedReason=role`（fail-closed） |
+
+  - `site_admin` 正常态页首提示：「您正在为「{siteName}」创建网点员工（归属网点已锁定）；商户直属员工请由商户管理员创建。」
+  - `site_admin` 无归属网点：页首 `warning` 提示「未找到您的归属网点，无法创建员工。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。」，**提交按钮禁用**；不得回退为商户直属员工（#2766 D5，会重新触发 IAM 404 → 500 + 孤儿）
+  - `site_admin` 不再渲染「前往网点管理」提示与死链（无 `sys_perm bit10`，#2447）；该提示与跳转仅对 `merchant_direct` 路径且持有网点管理权限的角色显示
+  - 维修师改由独立的「创建维修师」入口创建（见下）
 - **唯一性冲突**：提交前 `GET /users/check`；命中既有账户 → **自动发送「加入邀请通知」（#2052）**并由被邀请人自助接受/拒绝（不硬报冲突、不代挂）
 - **用户名语义（#2290）**：用户名 = 登录账号（可选，平台内唯一；留空自动使用邮箱）。姓名可重名，不参与唯一性；表单「用户名」不得用于填姓名
 - **IAM 冲突提示（#2290）**：创建时若 IAM 返回字段冲突，提示必须指明具体字段与值，并给可操作建议（更换用户名 / 留空用邮箱 / 更换手机号或邮箱 / 让本人登录后自助加入）；不得只显示「服务器开小差」或三字段合一文案
@@ -3087,6 +3100,8 @@ const handleSyncUsersFromIAM = async () => {
     - 密码与邮箱**二者至少填一项**，否则后端 `40001`（邀请无投递通道）
   - **绑定现有用户**：展示只读用户名/姓名/邮箱/手机 + 角色下拉；提交 `user_ids`
   - 提交后续：成功（20000/20100）关闭 + 重置 + 刷新列表 + `onRefresh`；`deferred_roles`（pending 账号角色顺延，`reason=pending_activation`）**不产生失败告警**，仅提示「已添加，激活后自动分配权限」；真实 `role_errors` → `message.warning`；`bind_errors` → 显示错误并刷新；`initial_passwords` → `Modal.success` **一次性**展示（`copyable`）；`40901` 冲突按「同商户不同网点 → 确认后加入 / 已是本网点 → 提示 / 与商户无关 → 提示联系商户管理员」处理
+    - `deferred_roles` **只可能出现在「绑定既有 pending 账号」路径**（提交 `user_ids`）；新建用户路径走密码模式（`auto_generate` / 手填密码）恒直接激活、IAM bind 不排队，不会产生顺延提示（#2801 D4：该分支加提示即不可达代码）
+    - 商户成员管理（`MerchantMemberManagement.jsx`，`POST /admin/merchants/:id/members`）同规则：`deferred_roles` 只提示不顺延、`role_errors` 仍为 `message.warning`（#2801）
 - 角色仅 `site_admin`/`site_member`；**IAM 同步**（bind 先行，失败不写本地缓存）；错误一律 `message.error` 透出（禁止静默）
 - **#2052 创建员工（`StaffManagement.jsx`）**：弹窗默认显示**创建表单**（`createTab='create'`，搜索为次 Tab）；表单提交若 `GET /users/check` 命中既有账户 → **不再弹冲突选择框**，改为 `POST /sites/:id/invites/send` 发送**加入邀请通知** → `Modal.info` 提示「已发送邀请，请其在『系统消息』接受/拒绝」
 - **#2052 消息页**：`staff_invite` 通知卡片渲染**接受 / 拒绝**按钮（`POST /user/invitations/:id/accept|reject`），点击卡片本身不跳转
@@ -3303,6 +3318,12 @@ const handleSyncUsersFromIAM = async () => {
       - 「转让所有权」按钮：仅后端 `viewer_is_owner === true`（归一化 `merchants.admin_uid` = 当前登录账号的本地 `users.id`）且 `owner_uid` 已锚定、存在候选成员时显示——**禁止**用平台级 `user_info.isOwner`（= `users.is_owner` 遗留标记，与组织 OWNER 无关）；候选按 `include=all&page_size=100` 分页补拉到 `total`；弹窗内选择候选（本商户 active 成员，排除当前所有人）+ 固定文案「转让后你将成为管理员」+ 二次确认（不可撤销）
       - 管理员列表：「添加管理员」只创建 **ADMIN**（不再有「设为负责人」选项）；管理员可移除（最后 1 名管理员禁用移除，后端 `40009` 兜底）；所有人行不显示「移除」；**商户管理员视角下「添加管理员」按钮与行内「移除」整体隐藏**（成员增删仍是平台专属写路由，`40303`）
     - **商户管理员视角（#2546 D13）**：菜单「商户管理」对其可见，列表/详情数据面收窄到**本商户**；隐藏「创建商户」「删除」「编辑基本信息」「分账配置」与列表编辑入口（平台专属写操作对商户管理员仍 `40303`）；详情默认落在「所有人」Tab（只读信息 + 转让）
+    - **提交后续（#2841）**：
+      - **成功判定兼容 `20000` / `20100`**（创建类端点返回 `20100`）：统一走 `frontend-pc/src/utils/responseCodes.js` 的 `isBusinessSuccess(resp)`，禁止页面内联 `code !== 20000`（该写法会把成功创建判成失败 → 弹「操作失败」且不导航、不刷新列表）；
+      - 成功 → `message.success`（创建/更新）→ 进入商户详情 → 刷新列表 → 路由到 `/merchants`；
+      - `data.deferred_roles` 非空（pending 管理员角色顺延）→ `message.info`「已添加，激活后自动分配权限」（`pendingActivationNotice` 单一来源，不得用 warning/error，页面不得自解析 `deferred_roles`）；
+      - `409`/`40900`（商户名重名等）→ 表单内 `FormConflictAlert` 持久提示（`setFormConflict`），不得变成成功提示；
+      - 同页 `handleDelete`（DELETE）与 `saveSettlement`（PUT）成功码恒 `20000`，不使用该谓词（#2841 D5）。
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
   - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）

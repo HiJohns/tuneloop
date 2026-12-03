@@ -1,0 +1,62 @@
+# build=1.0.4849dbe # commit=4849dbe56e808678e9c7ce1c67ef5135faa3a82e # dirty=false
+GENERATED_AT_HEAD=4849dbe56e808678e9c7ce1c67ef5135faa3a82e
+FIX_REF=4849dbe56e808678e9c7ce1c67ef5135faa3a82e
+BASE_REF=ce033ffd51d0d178730d0c75a655361650f8768b
+--- pre-fix tree (ce033ffd51d0d178730d0c75a655361650f8768b) run (exit=1)
+        	            	 template_code:merchant_admin user_id:388f1b5e-2892-4a76-96c6-1dc1a4268439]]]
+    merchant_create_deferred_2819_test.go:277: 
+        	Error Trace:	/home/coder/.cache/red-2819/backend/handlers/merchant_create_deferred_2819_test.go:277
+        	Error:      	Not equal: 
+        	            	expected: "388f1b5e-2892-4a76-96c6-1dc1a4268439"
+        	            	actual  : ""
+        	            	
+        	            	Diff:
+        	            	--- Expected
+        	            	+++ Actual
+        	            	@@ -1 +1 @@
+        	            	-388f1b5e-2892-4a76-96c6-1dc1a4268439
+        	            	+
+        	Test:       	TestCreateMerchant2819_InviteNoMirrorFallsBackToIAMID
+        	Messages:   	无本地镜像行时 user_id 回退 IAM 用户 id
+    merchant_create_deferred_2819_test.go:278: 
+        	Error Trace:	/home/coder/.cache/red-2819/backend/handlers/merchant_create_deferred_2819_test.go:278
+        	Error:      	map[string]interface {}{"admin_uid":"388f1b5e-2892-4a76-96c6-1dc1a4268439", "callback_url":"http://example.com", "code":"受邀商户2819b", "directly_added":[]interface {}{"388f1b5e-2892-4a76-96c6-1dc1a4268439"}, "iam_admin_id":"63429efc-6510-4384-9f55-f90316263574", "iam_org_id":"0e2d0b0c-b113-4743-b12a-1f5e72b899be", "id":"690ebf7e-0f2b-4f88-b1db-1bb0cbe0de6e", "name":"受邀商户2819b", "role_errors":[]interface {}{map[string]interface {}{"error":"AssignRoleTemplateToUserWithToken returned status 404: {\"error\":\"user not found in organization\"}\n", "template_code":"merchant_admin", "user_id":"388f1b5e-2892-4a76-96c6-1dc1a4268439"}}} should not contain "role_errors"
+        	Test:       	TestCreateMerchant2819_InviteNoMirrorFallsBackToIAMID
+    merchant_create_deferred_2819_test.go:279: 
+        	Error Trace:	/home/coder/.cache/red-2819/backend/handlers/merchant_create_deferred_2819_test.go:279
+        	Error:      	Not equal: 
+        	            	expected: 0
+        	            	actual  : 1
+        	Test:       	TestCreateMerchant2819_InviteNoMirrorFallsBackToIAMID
+--- FAIL: TestCreateMerchant2819_InviteNoMirrorFallsBackToIAMID (1.11s)
+FAIL
+FAIL	tuneloop-backend/handlers	6.263s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796218591751 hold_ms=110947
+--- fixed tree run (exit=0)
+2026/12/02 13:36:59 [initSystemRoles] Created system role repair_technician for tenant a13d3014-b454-4c8e-95a2-ea3db49c2e63
+2026/12/02 13:36:59 [initSystemRoles] Created system role merchant_admin for tenant a13d3014-b454-4c8e-95a2-ea3db49c2e63
+2026/12/02 13:36:59 [IAMClient] Synced sys_perm for role merchant_admin: bits=[10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29] → 1073740800
+2026/12/02 13:36:59 [IAMClient] Synced cus_perm for role merchant_admin
+2026/12/02 13:36:59 [initSystemRoles] Warning: failed to sync sys_perm for site_admin: SyncRoleTemplateSysPerm: role template not found for code site_admin
+2026/12/02 13:36:59 [initSystemRoles] Warning: failed to sync cus_perm for site_admin: SyncRoleTemplateCusPerm: role template not found for code site_admin
+2026/12/02 13:36:59 [initSystemRoles] Warning: failed to sync cus_perm for site_member: SyncRoleTemplateCusPerm: role template not found for code site_member
+2026/12/02 13:36:59 [initSystemRoles] Warning: failed to sync cus_perm for repair_technician: SyncRoleTemplateCusPerm: role template not found for code repair_technician
+
+2026/12/02 13:36:59 [31;1m/tmp/opencode/tuneloop/wt-2819/backend/handlers/merchant.go:457 [35;1mrecord not found
+[0m[33m[0.483ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE iam_sub = '7a33de3c-4a58-468e-8014-e8e6a7343bf1' ORDER BY "users"."id" LIMIT 1
+2026/12/02 13:36:59 [CreateMerchant] WARN role assignment deferred: pending activation user=7a33de3c-4a58-468e-8014-e8e6a7343bf1 org=a13d3014-b454-4c8e-95a2-ea3db49c2e63 code=merchant_admin
+2026/12/02 13:36:59 [CreateMerchant] skip_activation=false initialPassword="" orgResp.InitialPassword="" finalPassword="" respHasPassword=false
+    merchant_create_deferred_2819_test.go:272: CASE_INVITE_USER_ID_FALLBACK=1
+    merchant_create_deferred_2819_test.go:273: CASE_INVITE_ASSIGN=0
+    merchant_create_deferred_2819_test.go:274: CASE_INVITE_ROLE_ERRORS=0
+--- PASS: TestCreateMerchant2819_InviteNoMirrorFallsBackToIAMID (0.81s)
+PASS
+ok  	tuneloop-backend/handlers	2.485s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796218619927 hold_ms=27203
+RED_EXIT=1
+RED_INVITE_ASSIGN=1
+RED_INVITE_ROLE_ERRORS=1
+GREEN_EXIT=0
+GREEN_INVITE_ASSIGN=0
+GREEN_INVITE_DEFERRED=1

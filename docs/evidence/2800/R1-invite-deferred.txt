@@ -1,0 +1,57 @@
+# build=1.0.685ba8e # commit=685ba8ee199a2d7bafeee8eef0db13af9eac0c1e # dirty=false
+GENERATED_AT_HEAD=41d1f5f05b664e14c171512c46048755627ba577
+FIX_REF=685ba8ee199a2d7bafeee8eef0db13af9eac0c1e
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796195340634 wait_ms=516721
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=516721
+[WARNING] No .env file found in common paths
+2026/12/02 07:09:19 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800 sslmode=disable
+2026/12/02 07:09:21 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800
+2026/12/02 07:09:21 [DB] Connected to database 'tuneloop_test_2800'
+=== RUN   TestCreateUser2800_InviteDefersRoles
+2026/12/02 07:09:22 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800 sslmode=disable
+2026/12/02 07:09:22 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2800
+2026/12/02 07:09:22 [DB] Connected to database 'tuneloop_test_2800'
+
+2026/12/02 07:09:23 [32m/tmp/opencode/tuneloop/wt-2800/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[707.009ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 07:09:23 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:45693, clientID=test-ns, namespace=test-ns
+2026/12/02 07:09:23 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 07:09:23 [#2247] GetOrganization(b08f400f-310c-4c1e-9093-0b9b07bc1a8d) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 07:09:23 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[1.080ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = 'b08f400f-310c-4c1e-9093-0b9b07bc1a8d' ORDER BY "merchants"."id" LIMIT 1
+2026/12/02 07:09:23 [CreateUser] #2247: cannot resolve merchant for org=b08f400f-310c-4c1e-9093-0b9b07bc1a8d tenant=b08f400f-310c-4c1e-9093-0b9b07bc1a8d (fallback to tenant)
+2026/12/02 07:09:23 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/02 07:09:23 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[0.880ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'b08f400f-310c-4c1e-9093-0b9b07bc1a8d' AND username = 'u2800invite' AND deleted_at IS NULL) AND "users"."tenant_id" = 'b08f400f-310c-4c1e-9093-0b9b07bc1a8d' ORDER BY "users"."id" LIMIT 1
+
+2026/12/02 07:09:23 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:273 [35;1mrecord not found
+[0m[33m[0.697ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'b08f400f-310c-4c1e-9093-0b9b07bc1a8d' AND phone = '13900002800' AND deleted_at IS NULL) AND "users"."tenant_id" = 'b08f400f-310c-4c1e-9093-0b9b07bc1a8d' ORDER BY "users"."id" LIMIT 1
+
+2026/12/02 07:09:23 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:286 [35;1mrecord not found
+[0m[33m[0.669ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'b08f400f-310c-4c1e-9093-0b9b07bc1a8d' AND email = 'u2800@example.com' AND deleted_at IS NULL) AND "users"."tenant_id" = 'b08f400f-310c-4c1e-9093-0b9b07bc1a8d' ORDER BY "users"."id" LIMIT 1
+2026/12/02 07:09:23 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 07:09:23 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:45693, clientID=test-ns, namespace=test-ns
+2026/12/02 07:09:23 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 07:09:23 [IAMClient] Bind user 881bc864-8712-4571-984b-558352fe928a to org b08f400f-310c-4c1e-9093-0b9b07bc1a8d queued (pending activation)
+2026/12/02 07:09:23 [CreateUser] WARN role assignment deferred: pending activation user=881bc864-8712-4571-984b-558352fe928a org=b08f400f-310c-4c1e-9093-0b9b07bc1a8d code=site_member
+    create_user_invite_deferred_2800_test.go:228: CASE_INVITE_DEFERRED=1
+    create_user_invite_deferred_2800_test.go:229: CASE_INVITE_REASON=pending_activation
+    create_user_invite_deferred_2800_test.go:230: CASE_INVITE_TEMPLATE=site_member
+    create_user_invite_deferred_2800_test.go:231: CASE_INVITE_USER_ID_MATCH=1
+    create_user_invite_deferred_2800_test.go:232: CASE_INVITE_ASSIGN=0
+    create_user_invite_deferred_2800_test.go:233: CASE_INVITE_ROLE_ERRORS=0
+    create_user_invite_deferred_2800_test.go:234: CASE_INVITE_LOCAL_STATUS=pending
+--- PASS: TestCreateUser2800_InviteDefersRoles (1.16s)
+PASS
+ok  	tuneloop-backend/handlers	5.281s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796195364713 hold_ms=24079
+CASE_INVITE_DEFERRED=1
+CASE_INVITE_REASON=pending_activation
+CASE_INVITE_TEMPLATE=site_member
+CASE_INVITE_USER_ID_MATCH=1
+CASE_INVITE_ASSIGN=0
+CASE_INVITE_ROLE_ERRORS=0
+CASE_INVITE_LOCAL_STATUS=pending
+GO_TEST_EXIT=0

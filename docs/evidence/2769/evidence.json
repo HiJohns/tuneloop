@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "issue": 2769,
+  "build": "1.0.df828e4",
+  "commit": "df828e49528cbf557a809d15834090f04e010463",
+  "dirty": false,
+  "plan_sha256": "049f220b950e1a37273dea4c70eefa6b24dbee972051e3b2a28f5929d9381257",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "environment": "isolated worktree /home/coder/tuneloop-wt/tuneloop/wt-2769 (branch issue-2769, base origin/develop c34496f64). Go 1.25; handler tests use the local Postgres test template (tuneloop_test_template → tuneloop_test_2769). Heavy commands go through the workflow heavy-run wrapper (host lock).",
+  "gate": {
+    "plan_sha256": "049f220b950e1a37273dea4c70eefa6b24dbee972051e3b2a28f5929d9381257"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2769.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2769/R1-bind-codes.txt"
+      ],
+      "assert": "exit 0 且含 BIND_SITES=92、CODE_40002=92、CODE_OTHER=0、UNRESOLVED=0、SCAN_EXIT=0、CHECKLIST_COVERED=33",
+      "actual": "PASS：scripts/scan-bind-code.sh --check 解析全部 92 个 bindmsg 出口（锚点 ±400 字符窗口取最近 \"code\"），全部 40002（CODE_40002=92、CODE_OTHER=0、UNRESOLVED=0、SCAN_EXIT=0）；计划 §1 的 33 条清单逐条命中且现值为 40002（CHECKLIST_COVERED=33/33、CHECKLIST_MISS_COUNT=0）；--self-test 的 40001 假出口被判红（SELF_TEST_DETECTED=1），干净夹具放行（SELF_TEST_CLEAN=0），夹具建在项目 tmp/ 下",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "任一出口非 40002、锚点解析失败、清单未覆盖 → FAIL",
+      "negative_result": "未触发：92/92 出口均为 40002，清单 33 条全覆盖；若任一出口仍是 40000/40001 则 CODE_OTHER>0 且 exit 1；若锚点解析不到 code 则 UNRESOLVED>0 且 exit 2（不静默当 0）；本轮新增清单漂移判红并已实测：把 checklist 一条 867→868 类漂移后 CHECKLIST_MISS_COUNT=1、CHECKLIST_DRIFT=1、exit 1，还原后 exit 0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2769.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2769/R2-bind-tables.txt"
+      ],
+      "assert": "exit 0 且含 GO_TEST_EXIT=0、TABLE_2603_PASS=1、TABLE_2604_PASS=1、TABLE_2605_PASS=1、ROWS_40002_ONLY=1、MSG_ASSERTS_KEPT=1",
+      "actual": "PASS：go test ./handlers -run '^TestBindErrorMessages260[345]$' 三张表全部通过（TABLE_2603_PASS/2604/2605=1/1/1）；表内已无 40000/40001 的 code 行（ROWS_40002_ONLY=1，ROWS_STILL_OLD=0）；wantMsg 断言数与 <fix>^ 逐字相同（MSG_ASSERTS_KEPT=1），未靠删断言过关",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "任一表失败、表内仍有 40000/40001、删除文案断言 → FAIL",
+      "negative_result": "未触发：三表全绿且表内无旧码行；文案断言数前后一致。若靠删除 wantMsg 行过关，MSG_ASSERTS_KEPT=0；若仍有 40000/40001 行，ROWS_40002_ONLY=0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2769.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2769/R3-endpoints.txt"
+      ],
+      "assert": "exit 0 且含 LEASE_CODE=40002、DEPOSIT_CODE=40002、CATEGORY_CODE=40002、MERCHANT_CODE=40002、GIFT_VALIDATION_CODE=40002、HTTP_ALL_400=1、MSG_UNCHANGED=1",
+      "actual": "PASS：TestBindCode2769Endpoints 真实驱动 Issue 表 5 个端点 —— lease.CreateLease、lease.CreateDeposit、api.CreateCategory、merchant.CreateMerchant、gift_policies.UpdateGiftPolicy 全部 400/40002（LEASE_CODE/DEPOSIT_CODE/CATEGORY_CODE/MERCHANT_CODE/GIFT_VALIDATION_CODE 均 40002），HTTP_ALL_400=1 且文案逐字不变（MSG_UNCHANGED=1）",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "端点仍返回旧码、HTTP 变化、文案被改 → FAIL",
+      "negative_result": "未触发：五个端点全部 400/40002 且文案与修前逐字一致；若某端点仍返回旧码或文案被改动，对应 token 或 MSG_UNCHANGED 会不符",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2769.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2769/R4-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、GOFMT_DIFF=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：go build ./... exit 0（BUILD_EXIT=0）；gofmt -l 对本次改动的 18 个 Go 文件无输出（GOFMT_DIFF=0）；go test ./handlers -run '^$' 编译冒烟 exit 0（COMPILE_SMOKE_EXIT=0）",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "编译失败 / gofmt 差异 / 冒烟非 0 → FAIL",
+      "negative_result": "未触发：编译、gofmt、编译冒烟均通过；若码值替换破坏了 gin.H 结构或测试表语法，编译会失败",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2769.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2769/R5-docs.txt"
+      ],
+      "assert": "exit 0 且含 API_BIND_RULE_NO_EXCEPTION=1、API_40002_DEF=1、API_40000_LEGACY=1、API_ENDPOINT_BIND_CODES=1",
+      "actual": "PASS：api.md §1.3 的口径限定为「经 backend/bindmsg 统一出口的请求体绑定失败一律 400 + 40002（无例外）」，并显式登记尚未迁移的手写分支为例外、收敛归 #2863（API_BIND_RULE_NO_EXCEPTION=1）；§14.4 的 40000 历史码行与 40002「含 bindmsg 绑定失败」行均在（API_40002_DEF=1、API_40000_LEGACY=1）；端点示例逐行语义：手写绑定分支（CreateInstrumentRequest.CategoryID）保持 40001 且标注待 #2863 收敛（API_ENDPOINT_HANDWRITTEN_40001=1），业务校验 level_id 必填为 40001（API_ENDPOINT_BUSINESS_40001=1），负例 40002+level_id 行数为 0（API_WRONG_40002_ROWS=0），三处均可追溯到 #2863（API_PENDING_ISSUE_REF=1）",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "文档仍写例外、码表缺 40000、端点示例仍 40001 → FAIL",
+      "negative_result": "未触发：§1.3 例外句已删除并限定到 bindmsg 出口，§14.4 两行已补，端点示例回到实现真值（level_id=40001）。反向实测：① 把 level_id 示例改回 40002 → API_ENDPOINT_BIND_CODES=0、API_WRONG_40002_ROWS=1、R5 exit 1（旧断言会把它当 PASS，正是 Round 1 Bug 1 的盲点）；② 删除 §1.3 的 #2863 引用 → API_BIND_RULE_NO_EXCEPTION=0、exit 1。还原后均 PASS",
+      "pass": true
+    }
+  ]
+}

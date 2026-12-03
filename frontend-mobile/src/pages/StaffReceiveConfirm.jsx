@@ -189,12 +189,12 @@ export default function StaffReceiveConfirm() {
         <View className="flex gap-3 mb-4">
           <View onClick={() => { setHasDamage(false); setDamageReason(''); setDamageAmount('') }}
             className="flex-1 py-2 rounded-lg font-medium text-sm flex items-center justify-center"
-            style={{ backgroundColor: !hasDamage ? '#dcfce7' : '#f4f4f5', color: !hasDamage ? '#15803d' : '#71717a', borderWidth: 2, borderColor: !hasDamage ? '#22c55e' : 'transparent' }}>
+            style={{ backgroundColor: !hasDamage ? '#dcfce7' : '#f4f4f5', color: !hasDamage ? '#15803d' : '#71717a', borderWidth: 2, borderStyle: 'solid', borderColor: !hasDamage ? '#22c55e' : 'transparent' }}>
             <Text className="text-sm font-bold">{t("无损坏")}</Text>
           </View>
           <View onClick={() => setHasDamage(true)}
             className="flex-1 py-2 rounded-lg font-medium text-sm flex items-center justify-center"
-            style={{ backgroundColor: hasDamage ? '#fee2e2' : '#f4f4f5', color: hasDamage ? '#dc2626' : '#71717a', borderWidth: 2, borderColor: hasDamage ? '#ef4444' : 'transparent' }}>
+            style={{ backgroundColor: hasDamage ? '#fee2e2' : '#f4f4f5', color: hasDamage ? '#dc2626' : '#71717a', borderWidth: 2, borderStyle: 'solid', borderColor: hasDamage ? '#ef4444' : 'transparent' }}>
             <Text className="text-sm font-bold">{t("有损坏")}</Text>
           </View>
         </View>

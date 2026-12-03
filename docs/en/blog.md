@@ -518,3 +518,22 @@
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2774
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2777
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2788
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2801
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2794（审计 PASS，PR #2818 已合并）；#2815 审计 REJECT 退回 /fixreview（gate 报告未按计划路径持久化）
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2800
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2815
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2767
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2819
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2766
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2816, #2773, #2841
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2771
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2769
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2837
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2842
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2866, #2755
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2799
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2798
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2887
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2902
+- 2026-12-02: Batch processing completed, including tasks: Resolved Issues: (none)｜REJECTED: #2827（分支与 develop 不可合并：ascii-message-baseline 因 16 条非本批 stale 行重叠删除冲突）、#2911（plan 快照 docs/evidence/2911/plan.md 未入库 + evidence.json 缺 plan_sha256，plan-source 四源判红）
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2852

@@ -1,0 +1,62 @@
+# build=1.0.685ba8e # commit=685ba8ee199a2d7bafeee8eef0db13af9eac0c1e # dirty=false
+GENERATED_AT_HEAD=41d1f5f05b664e14c171512c46048755627ba577
+FIX_REF=685ba8ee199a2d7bafeee8eef0db13af9eac0c1e
+BASE_REF=31be464364265f455c4f300ab7d120eef1648d0a
+--- pre-fix tree (31be464364265f455c4f300ab7d120eef1648d0a) run (exit=1)
+[0m[33m[0.666ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'e02dc6ff-7e90-4e03-9637-ac6b7e3c0db9' AND username = 'u2800invite' AND deleted_at IS NULL) AND "users"."tenant_id" = 'e02dc6ff-7e90-4e03-9637-ac6b7e3c0db9' ORDER BY "users"."id" LIMIT 1
+
+2026/12/02 07:23:18 [31;1m/home/coder/.cache/red-2800/backend/handlers/user_staff.go:273 [35;1mrecord not found
+[0m[33m[0.601ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'e02dc6ff-7e90-4e03-9637-ac6b7e3c0db9' AND phone = '13900002800' AND deleted_at IS NULL) AND "users"."tenant_id" = 'e02dc6ff-7e90-4e03-9637-ac6b7e3c0db9' ORDER BY "users"."id" LIMIT 1
+
+2026/12/02 07:23:18 [31;1m/home/coder/.cache/red-2800/backend/handlers/user_staff.go:286 [35;1mrecord not found
+[0m[33m[0.507ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'e02dc6ff-7e90-4e03-9637-ac6b7e3c0db9' AND email = 'u2800@example.com' AND deleted_at IS NULL) AND "users"."tenant_id" = 'e02dc6ff-7e90-4e03-9637-ac6b7e3c0db9' ORDER BY "users"."id" LIMIT 1
+2026/12/02 07:23:18 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 07:23:18 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43291, clientID=test-ns, namespace=test-ns
+2026/12/02 07:23:18 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 07:23:18 [IAMClient] Bind user 329f4159-b60b-40bd-a851-391343a58711 to org e02dc6ff-7e90-4e03-9637-ac6b7e3c0db9 queued (pending activation)
+2026/12/02 07:23:18 [CreateUser] AssignRoleTemplateToUserWithToken failed for user 329f4159-b60b-40bd-a851-391343a58711 code site_member: AssignRoleTemplateToUserWithToken returned status 404: {"error":"user not found in organization"}
+    create_user_invite_deferred_2800_test.go:228: CASE_INVITE_DEFERRED=0
+    create_user_invite_deferred_2800_test.go:229: CASE_INVITE_REASON=
+    create_user_invite_deferred_2800_test.go:230: CASE_INVITE_TEMPLATE=
+    create_user_invite_deferred_2800_test.go:231: CASE_INVITE_USER_ID_MATCH=0
+    create_user_invite_deferred_2800_test.go:232: CASE_INVITE_ASSIGN=1
+    create_user_invite_deferred_2800_test.go:233: CASE_INVITE_ROLE_ERRORS=1
+    create_user_invite_deferred_2800_test.go:234: CASE_INVITE_LOCAL_STATUS=pending
+    create_user_invite_deferred_2800_test.go:236: 
+        	Error Trace:	/home/coder/.cache/red-2800/backend/handlers/create_user_invite_deferred_2800_test.go:236
+        	Error:      	"[]" should have 1 item(s), but has 0
+        	Test:       	TestCreateUser2800_InviteDefersRoles
+        	Messages:   	pending 账号必须透出 deferred_roles：map[created_at:2026-12-02T07:23:18.546867975Z email:u2800@example.com id:e564039d-473f-4dbd-87ed-2b59a68e9b9b name:受邀2800 phone:13900002800 position: role_errors:[map[code:site_member error:AssignRoleTemplateToUserWithToken returned status 404: {"error":"user not found in organization"}
+        	            	]] updated_at:2026-12-02T07:23:18.546868065Z username:u2800invite]
+--- FAIL: TestCreateUser2800_InviteDefersRoles (1.18s)
+FAIL
+FAIL	tuneloop-backend/handlers	3.009s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796196198948 hold_ms=20224
+--- fixed tree run (exit=0)
+[0m[33m[0.439ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '54f2215b-991f-4873-8568-6a86e7155de1' AND phone = '13900002800' AND deleted_at IS NULL) AND "users"."tenant_id" = '54f2215b-991f-4873-8568-6a86e7155de1' ORDER BY "users"."id" LIMIT 1
+
+2026/12/02 07:33:48 [31;1m/tmp/opencode/tuneloop/wt-2800/backend/handlers/user_staff.go:286 [35;1mrecord not found
+[0m[33m[0.423ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '54f2215b-991f-4873-8568-6a86e7155de1' AND email = 'u2800@example.com' AND deleted_at IS NULL) AND "users"."tenant_id" = '54f2215b-991f-4873-8568-6a86e7155de1' ORDER BY "users"."id" LIMIT 1
+2026/12/02 07:33:48 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 07:33:48 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38999, clientID=test-ns, namespace=test-ns
+2026/12/02 07:33:48 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 07:33:48 [IAMClient] Bind user 2eb201dd-2262-425d-8ff5-925c0d3a7ad5 to org 54f2215b-991f-4873-8568-6a86e7155de1 queued (pending activation)
+2026/12/02 07:33:48 [CreateUser] WARN role assignment deferred: pending activation user=2eb201dd-2262-425d-8ff5-925c0d3a7ad5 org=54f2215b-991f-4873-8568-6a86e7155de1 code=site_member
+    create_user_invite_deferred_2800_test.go:228: CASE_INVITE_DEFERRED=1
+    create_user_invite_deferred_2800_test.go:229: CASE_INVITE_REASON=pending_activation
+    create_user_invite_deferred_2800_test.go:230: CASE_INVITE_TEMPLATE=site_member
+    create_user_invite_deferred_2800_test.go:231: CASE_INVITE_USER_ID_MATCH=1
+    create_user_invite_deferred_2800_test.go:232: CASE_INVITE_ASSIGN=0
+    create_user_invite_deferred_2800_test.go:233: CASE_INVITE_ROLE_ERRORS=0
+    create_user_invite_deferred_2800_test.go:234: CASE_INVITE_LOCAL_STATUS=pending
+--- PASS: TestCreateUser2800_InviteDefersRoles (0.86s)
+PASS
+ok  	tuneloop-backend/handlers	2.242s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796196829219 hold_ms=11114
+RED_EXIT=1
+RED_INVITE_ASSIGN=1
+RED_INVITE_ROLE_ERRORS=1
+GREEN_EXIT=0
+GREEN_INVITE_ASSIGN=0
+GREEN_INVITE_DEFERRED=1

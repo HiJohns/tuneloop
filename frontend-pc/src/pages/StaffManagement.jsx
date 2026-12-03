@@ -13,6 +13,7 @@ import { resetPasswordSummary } from '../utils/resetPasswordSummary'
 import { buildPersonnelQuery, attributionMissingBadge } from '../utils/personnelQuery'
 import { isMerchantAdminRole, readCachedBusinessRole } from '../utils/businessRole'
 import { isCreateIntent } from '../utils/staffCreateIntent'
+import { buildStaffCreatePayload, resolveStaffCreateMode } from '../utils/staffCreateMode'
 import { checkPermission, isSystemLevelRole, SysPermBits } from '../config/menuPermissions'
 import { usePermission } from '../hooks/usePermission'
 import 'react-quill/dist/quill.snow.css'
@@ -31,7 +32,10 @@ export default function StaffManagement() {
   const [searchParams, setSearchParams] = useState({}) // #2427: 只存规范化后的查询参数（空值已被省略）
   const [siteTree, setSiteTree] = useState([])
   const [viewMode, setViewMode] = useState('list') // 'list' | 'create'
-  const [userType, setUserType] = useState('merchant_direct') // #2390: 仅保留商户直属员工
+  // #2766：创建类型按 business_role 派生，不再保留独立的 userType state（单一来源）。
+  // `/users/me` 是权威来源（business_role / site_id / site_name）；登录时落盘的
+  // `user_business_role` 只作为该请求返回前的兜底。
+  const [meContext, setMeContext] = useState({ businessRole: '', siteId: '', siteName: '' })
   const [createPhotoFile, setCreatePhotoFile] = useState(null) // #2073: 创建照片文件（头像，创建后上传）
   const [createPhotoUrl, setCreatePhotoUrl] = useState('') // #2073: 本地预览 URL（选择即预览）
   const [createFormKey, setCreateFormKey] = useState(0) // #2074: 创建表单重挂载 key（清空 ReactQuill 等非受控残留）
@@ -46,6 +50,12 @@ export default function StaffManagement() {
   const [initialPasswords, setInitialPasswords] = useState([])
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const [lockedSiteId, setLockedSiteId] = useState(null)
+  // #2766 D4/D5：创建模式由业务角色派生（site_admin → 本网点员工，归属网点锁定
+  // `/users/me.site_id`；其余 → 商户直属员工）。类型/归属无第二来源。
+  const createMode = resolveStaffCreateMode({
+    businessRole: meContext.businessRole || readCachedBusinessRole(),
+    siteId: meContext.siteId || lockedSiteId || '',
+  })
   // #2679：创建维修师对话框（与 /staff/direct 复用同一共享件 CreateTechnicianModal）。
   const [techOpen, setTechOpen] = useState(false)
 
@@ -58,12 +68,18 @@ export default function StaffManagement() {
 
   useEffect(() => {
     staffApi.getMe().then(res => {
-      if (res.code === 20000 && res.data && res.data.site_id) {
-        const businessRole = (res.data.business_role || '').toLowerCase()
-        if (businessRole === 'site_admin' || businessRole === 'site_member') {
-          createUserForm.setFieldsValue({ site_id: res.data.site_id })
-          setLockedSiteId(res.data.site_id)
-        }
+      if (res.code !== 20000 || !res.data) return
+      const businessRole = (res.data.business_role || '').toLowerCase()
+      // #2766：创建模式（类型 + 归属）由 /users/me 的权威角色派生；
+      // self site 同时回填表单并锁定，网点管理员无法改到兄弟网点。
+      setMeContext({
+        businessRole,
+        siteId: res.data.site_id || '',
+        siteName: res.data.site_name || '',
+      })
+      if (res.data.site_id && (businessRole === 'site_admin' || businessRole === 'site_member')) {
+        createUserForm.setFieldsValue({ site_id: res.data.site_id })
+        setLockedSiteId(res.data.site_id)
       }
     }).catch(() => {})
   }, [createUserForm])
@@ -178,14 +194,16 @@ export default function StaffManagement() {
     })
   }
 
-  // #2072: 创建表单状态重置（表单字段 + 类型 + 照片预览）；四出口统一调用
-  // #2390: 默认类型改为 merchant_direct（网点员工走网点页）
+  // #2072: 创建表单状态重置（表单字段 + 照片预览）；四出口统一调用
+  // #2766：创建类型不再是表单状态（由 createMode 派生），此处不再重置类型。
   // #2400 D1：本函数**不触碰**一次性密码弹窗状态——成功分支先开后关会把弹窗立即关掉。
   const resetCreateForm = () => {
     createUserForm.resetFields()
+    // #2766：网点管理员/成员的归属网点是锁定值，resetFields 会把它清空——
+    // 不重新回填会让「禁用 + 空值」的网点下拉永远无法通过必填校验。
+    if (lockedSiteId) createUserForm.setFieldsValue({ site_id: lockedSiteId })
     setCreateAutoGenerate(true)
     setCreateForcePasswordChange(true)
-    setUserType('merchant_direct')
     setCreatePhotoFile(null)
     setCreatePhotoUrl('')
     setCreateFormKey(k => k + 1) // #2074: 强制重挂载（ReactQuill 忽略 value=undefined，仅 resetFields 清不掉编辑器）
@@ -217,17 +235,20 @@ export default function StaffManagement() {
         message.error('请填写登录名')
         return
       }
-      const payload = {
-        ...values,
-        // #2401：表单不再提供员工类型选择；固定为商户直属员工（后端契约不变）。
-        user_type: 'merchant_direct',
-        username: values.username.trim(),
-        auto_generate: createAutoGenerate,
-        force_password_change: createForcePasswordChange,
+      // #2766 D5：无归属网点 / 无创建权限时不提交（按钮已禁用，此处兜底防直调）。
+      if (createMode.blockedReason) {
+        message.error(
+          createMode.blockedReason === 'no-site'
+            ? '缺少归属网点，无法创建员工'
+            : '当前账号无权创建员工',
+        )
+        return
       }
-      if (values.email?.trim()) payload.email = values.email.trim()
-      else delete payload.email
-      if (createAutoGenerate) delete payload.password
+      // #2766 D4：user_type / site_id 只由 createMode 决定（创建类型不再有第二来源）。
+      const payload = buildStaffCreatePayload(values, createMode, {
+        autoGenerate: createAutoGenerate,
+        forcePasswordChange: createForcePasswordChange,
+      })
       const checkResult = await staffApi.checkUserExists(values.phone, values.email, values.username)
       if (checkResult.code === 20000 && checkResult.data?.exists) {
         // #2402 Rev.2：撞库不自动发邀请；先提示冲突，由管理员显式选择。
@@ -236,16 +257,16 @@ export default function StaffManagement() {
         const who = existing.name || existing.phone || existing.email || ''
         const identifier = values.phone || values.email || values.username || ''
         let merchantId = null
-        if (userType === 'merchant_direct') {
+        if (createMode.userType === 'merchant_direct') {
           try {
             const m = await invitesApi.myMerchant()
             if (m.code === 20000) merchantId = m.data?.id || null
           } catch { /* 无商户上下文 → 禁用邀请按钮 */ }
         }
-        const canInvite = userType === 'merchant_direct'
+        const canInvite = createMode.userType === 'merchant_direct'
           ? !!merchantId
-          : (userType === 'site_staff' ? !!values.site_id : false)
-        const inviteHint = userType === 'repair_technician'
+          : (createMode.userType === 'site_staff' ? !!values.site_id : false)
+        const inviteHint = createMode.userType === 'repair_technician'
           ? '维修师请到「直属成员管理」邀请，或让本人登录后加入。'
           : (canInvite
             ? '将向该账号发送「加入邀请」，由本人在系统消息中接受。'
@@ -264,7 +285,7 @@ export default function StaffManagement() {
           cancelText: '修改信息',
           onOk: async () => {
             if (!canInvite) return
-            const resp = userType === 'merchant_direct'
+            const resp = createMode.userType === 'merchant_direct'
               ? await invitesApi.inviteToMerchant(merchantId, { identifier, kind: 'merchant_staff' })
               : await staffApi.sendStaffInvite(values.site_id, { identifier, role: values.role || 'site_member' })
             if (resp.code === 20100) {
@@ -825,9 +846,28 @@ export default function StaffManagement() {
         className="mb-4" 
         size="small"
       >
-        {/* #2390：网点员工创建统一走「网点管理 → 成员」；本页仅创建商户直属员工 */}
-        {/* #2447：网点管理员无网点管理权限，不显示该提示与死链 */}
-        {canManageSites && (
+        {/* #2766：创建类型按角色派生——网点管理员建「本网点员工」（归属网点锁定），
+            其余角色保持 #2390 的「商户直属员工」口径。 */}
+        {createMode.requiresSite && !createMode.blockedReason && (
+          <Alert
+            type="info"
+            showIcon
+            className="mb-3"
+            message={`您正在为「${meContext.siteName || '您的网点'}」创建网点员工（归属网点已锁定）；商户直属员工请由商户管理员创建。`}
+          />
+        )}
+        {/* #2766 D5：网点管理员无归属网点时不得回退到商户直属员工（会重新触发 500 + 孤儿） */}
+        {createMode.blockedReason === 'no-site' && (
+          <Alert
+            type="warning"
+            showIcon
+            className="mb-3"
+            message="未找到您的归属网点，无法创建员工。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。"
+          />
+        )}
+        {/* #2390/#2447：网点员工创建统一走「网点管理 → 成员」；该提示与死链仅对有网点管理
+            权限的角色显示（网点管理员自身走上面的派生路径）。 */}
+        {createMode.userType === 'merchant_direct' && canManageSites && (
           <Alert
             type="info"
             showIcon
@@ -883,8 +923,8 @@ export default function StaffManagement() {
             onForcePasswordChangeChange={setCreateForcePasswordChange}
           />
 
-          {/* 网点员工：归属网点 + 角色 */}
-          {userType === 'site_staff' && (
+          {/* #2766：网点员工路径（site_admin 派生）——归属网点锁定 `/users/me.site_id` */}
+          {createMode.requiresSite && (
             <>
               <Form.Item name="site_id" label="归属网点" rules={[{ required: true }]}>
                 <Select placeholder="选择网点" disabled={!!lockedSiteId}>
@@ -903,7 +943,7 @@ export default function StaffManagement() {
           )}
 
           {/* 商户直属员工：职位 */}
-          {userType === 'merchant_direct' && (
+          {createMode.userType === 'merchant_direct' && (
             <Form.Item name="position" label="职位">
               <Input placeholder="如：客服 / 运营" />
             </Form.Item>
@@ -925,7 +965,8 @@ export default function StaffManagement() {
 
           {/* #2372：密码模式默认自动生成；「有邮箱且未设密码」时后端保留邀请（邮件）语义 */}
           <Space>
-            <Button type="primary" htmlType="submit">创建员工</Button>
+            {/* #2766 D5：无归属网点/无创建权限时禁用提交（提示见上方 Alert） */}
+            <Button type="primary" htmlType="submit" disabled={!!createMode.blockedReason}>创建员工</Button>
             <Button onClick={() => { resetCreateState(); setViewMode('list') }}>取消</Button>
           </Space>
         </Form>

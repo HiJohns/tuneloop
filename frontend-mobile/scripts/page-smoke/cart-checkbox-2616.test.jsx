@@ -2,9 +2,9 @@
 //
 // 断言的三种视觉态（Decision Lock D3）：
 //   选中   → 填充 #B98E5F + 白色 ✓
-//   未选中 → 2px #71717A 边框 + #FFFFFF 填充（对 #FDFBF7/白底可分辨）
+//   未选中 → 2px solid #8C857B 边框 + #FFFFFF 填充（#2834：显式 borderStyle，否则 weapp 不渲染）
 //   禁用   → #E4E4E7 / #F4F4F5 + opacity 0.6，且点击不可选中（#1659 语义不回退）
-// 另断言可点热区 ≥ 32px（视觉框仍是 20×20，D4）。
+// 另断言可点热区 ≥ 40px（#2834 起 40×80，视觉框仍是 20×20，D4）。
 //
 // 颜色断言一律经 DOM 归一化（D9），不硬编码 rgb() 字面量。
 // 证据 token 走 process.stdout（page-smoke 的 setup 已 mock console.log）。
@@ -92,14 +92,18 @@ describe('购物车勾选框视觉与热区 (#2616 R1)', () => {
     })
     fireEvent.click(hit)
     const box = container.querySelectorAll('[data-testid="cart-select-box"]')[0]
-    expect(box.style.borderColor).toBe(norm('#71717A'))
+    expect(box.style.borderColor).toBe(norm('#8C857B'))
+    // #2834：边框必须显式 solid —— 只写 width/color 时 weapp 的 border-style 默认 none，边框不渲染。
+    expect(box.style.borderStyle).toBe('solid')
+    expect(box.style.borderStyle).not.toBe('none')
     expect(box.style.backgroundColor).toBe(norm('#FFFFFF'))
     expect(box.textContent).not.toContain('✓')
     emit('CART_CHECKBOX_UNSELECTED_CONTRAST=1')
+    emit('CART_CHECKBOX_UNSELECTED_BORDER_SOLID=1')
     emit('CART_CHECKBOX_UNSELECTED_WHITE_BG=1')
   })
 
-  it('R1-3 可点热区 ≥ 32px（实测 36，视觉框仍 20）', async () => {
+  it('R1-3 可点热区 ≥ 40px（#2834 起 40×80，视觉框仍 20）', async () => {
     const { container } = renderCart()
     const hit = await waitFor(() => {
       const found = container.querySelectorAll('[data-testid="cart-select-hit"]')
@@ -108,8 +112,8 @@ describe('购物车勾选框视觉与热区 (#2616 R1)', () => {
     })
     const box = container.querySelectorAll('[data-testid="cart-select-box"]')[0]
     const side = Number.parseInt(hit.style.width, 10)
-    expect(side).toBeGreaterThanOrEqual(32)
-    expect(Number.parseInt(hit.style.height, 10)).toBeGreaterThanOrEqual(32)
+    expect(side).toBeGreaterThanOrEqual(40)
+    expect(Number.parseInt(hit.style.height, 10)).toBeGreaterThanOrEqual(40)
     expect(Number.parseInt(box.style.width, 10)).toBe(20)
     emit(`CART_CHECKBOX_TAP_SIZE=${side}`)
   })

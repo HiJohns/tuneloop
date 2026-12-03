@@ -427,7 +427,7 @@ func AddTransitSiteMember(c *gin.Context) {
 
 	var input addMemberInput
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	// 角色收敛：中转仅两类
@@ -509,15 +509,25 @@ func UpdateTransitSiteMemberRole(c *gin.Context) {
 	}
 
 	var roleErrors []gin.H
+	var deferredRoles []gin.H
 	if site.OrgID != "" && member.UserID != "" {
 		iamClient := services.NewIAMClient()
 		userToken := services.ExtractUserToken(c)
-		if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, site.OrgID, member.UserID, toIAMRole(req.Role)); err != nil {
-			log.Printf("[TransitSiteAdmin] IAM role update failed: %v", err)
-			c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "角色更新失败，请稍后再试"})
-			return
+		// #2815 D5/D6：IAM 主体取 users.iam_sub（与 RemoveTransitSiteMember 同口径）。
+		// 此前把本地 users.id 当 IAM 主体传，自注册成员改角色会被 IAM 判 404。
+		iamSub := resolveIAMSub(db, member.UserID)
+		if pendingActivationGuard(iamClient, iamSub) {
+			// #2815 D5：pending 成员无 active 关系 → 顺延，不写 IAM、不产生 role_errors。
+			log.Printf("[TransitSiteAdmin] WARN role assignment deferred: pending activation user=%s org=%s code=%s", iamSub, site.OrgID, req.Role)
+			deferredRoles = append(deferredRoles, deferredRoleEntry(member.UserID, req.Role))
+		} else {
+			if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, site.OrgID, iamSub, toIAMRole(req.Role)); err != nil {
+				log.Printf("[TransitSiteAdmin] IAM role update failed: %v", err)
+				c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "角色更新失败，请稍后再试"})
+				return
+			}
+			roleErrors = assignTransitRoleTemplate(c, iamClient, userToken, iamSub, site.OrgID, req.Role)
 		}
-		roleErrors = assignTransitRoleTemplate(c, iamClient, userToken, member.UserID, site.OrgID, req.Role)
 	}
 
 	if err := db.Model(&member).Update("role", req.Role).Error; err != nil {
@@ -529,6 +539,10 @@ func UpdateTransitSiteMemberRole(c *gin.Context) {
 	if len(roleErrors) > 0 {
 		// audit #1935 Bug A（红线）：IAM 角色模板失败必须透出，不得静默 200
 		resp["role_errors"] = roleErrors
+	}
+	if len(deferredRoles) > 0 {
+		// #2815 D3：与同 handler 既有顶层 role_errors 同层（data 仍是 member 对象）。
+		resp["deferred_roles"] = deferredRoles
 	}
 	c.JSON(http.StatusOK, resp)
 }

@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2866,
+  "build": "1.0.a1bf1e7",
+  "commit": "a1bf1e7d5721ebc2a3e54c67b3ebe6d76a5674da",
+  "dirty": false,
+  "plan_sha256": "d203b18961a002a7af41b313ebc6454347958e030606e3d90a80bd234124bbaf",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2866 (branch issue-2866, base origin/develop 1163deae9); pure bash static gate (no Go build, no database, no heavy commands); fixtures = git archive of the fix commit for backend/handlers + backend/middleware plus injected lines under the worktree tmp/",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2866.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2866/R1-expr-gate.txt"
+      ],
+      "assert": "exit 0 且含 CLEAN_EXIT=0、INJECTED_EXIT=1、INJECTED_NEW_EXPR=1、INJECTED_NEW_ASCII=0、RESULT: PASS",
+      "actual": "PASS：CLEAN_EXIT=0（未注入副本，默认仓库基线）、INJECTED_EXIT=1、INJECTED_NEW_EXPR=1、INJECTED_NEW_ASCII=0，且明细行逐字为 NEW_EXPR: backend/handlers/credit_gate.go|err.Error()（INJECTED_DETAIL_OK=1）。注入形态是「同文件同表达式再加一处」（基线计数 1 → 2），因此本条同时证明 D3 的计数感知路径生效（不是只比键集合）",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "注入后仍 exit 0 或 INJECTED_NEW_EXPR=0（补盲无效）→ FAIL",
+      "negative_result": "未注入副本必须 exit 0（否则基线漂移/误报）；注入后若仍 exit 0 或 NEW_EXPR=0 则补盲无效。本次注入用「同文件同表达式 +1」形态：若实现只比键集合（不比较计数），INJECTED_NEW_EXPR 会是 0 → 本行判红，而实测为 1，证明计数感知有效",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2866.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2866/R2-selftest.txt"
+      ],
+      "assert": "exit 0 且含 SELF_TEST_DETECTED=1、SELF_TEST_CLEAN=0、SELF_TEST_EXPR_DETECTED=1、SELF_TEST_EXPR_CLEAN=0",
+      "actual": "PASS：SELF_TEST_DETECTED=1（字面量脏样本）、SELF_TEST_CLEAN=0（中文净样本）、SELF_TEST_EXPR_DETECTED=1（表达式脏样本 err.Error()）、SELF_TEST_EXPR_CLEAN=0（bindmsg.Message(err) 净样本不误报）、SELFTEST_EXIT=0",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "clean_expr 误报或 dirty_expr 未检出 → FAIL",
+      "negative_result": "clean_expr 夹具（bindmsg.Message(err)）若被误判会打印 SELF_TEST_EXPR_CLEAN=1 → 判红（闸会误伤合法出口）；dirty_expr 未检出则 SELF_TEST_EXPR_DETECTED=0 → 判红。两条路径都在同一 self-test 内执行",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2866.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2866/R3-baseline-consistency.txt"
+      ],
+      "assert": "exit 0 且含 EXPR_TOTAL=49、EXPR_KEYS=25、EXPR_BASELINE_ROWS=25、NEW_EXPR=0、NEW_ASCII=0、CHECK_EXIT=0",
+      "actual": "PASS：EXPR_TOTAL=49、EXPR_KEYS=25、EXPR_BASELINE_ROWS=25（BASELINE_FILE_ROWS=25）、NEW_EXPR=0、NEW_ASCII=0、REPORT_EXIT=0、CHECK_EXIT=0；冻结基线仅 25 条数据行、合计 49 次命中",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "基线行数与现状不符或 CHECK_EXIT 非 0 → FAIL",
+      "negative_result": "若工作树新增一处表达式形态（键新增或计数增加），--check 会 NEW_EXPR>0 并 exit 1；若基线被手改与现状不符，EXPR_BASELINE_ROWS/EXPR_KEYS 会偏离 25/25 或 NEW_EXPR>0。R1 注入用例已实证该比对会在真实扫描中触发",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2866.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2866/R4-docs-and-syntax.txt"
+      ],
+      "assert": "exit 0 且含 DOC_EXPR_COVERED=1、DOC_BASELINE_NAMED=1、BASH_N_EXIT=0、RESULT: PASS",
+      "actual": "PASS：DOC_EXPR_COVERED=1（api.md 类级闸段含 `\"message\": <expr>.Error()` 口径）、DOC_BASELINE_NAMED=1（点名 docs/ops/ascii-message-expr-baseline.txt）、DOC_STRING_FORM_COVERED=1（含 string( 形态）、BASH_N_EXIT=0（扫描器与执行器 bash -n 均通过）",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "api.md 未提表达式形态；脚本语法错误 → FAIL",
+      "negative_result": "文档未写表达式形态 → DOC_EXPR_COVERED=0；未点名基线文件 → DOC_BASELINE_NAMED=0；脚本语法错误 → BASH_N_EXIT=1。三者任一为 0 即判红",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2866.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2866/R5-literal-regression.txt"
+      ],
+      "assert": "exit 0 且含 LITERAL_CLEAN_EXIT=0、LITERAL_INJECTED_EXIT=1、LITERAL_NEW_ASCII=1、RESULT: PASS",
+      "actual": "PASS：LITERAL_CLEAN_EXIT=0、LITERAL_INJECTED_EXIT=1、LITERAL_NEW_ASCII=1、LITERAL_NEW_EXPR=0——注入纯 ASCII 字面量仍被既有字面量路径判红，说明补盲没有改变/削弱原闸",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "注入纯 ASCII 字面量后仍 exit 0（既有闸被改坏）→ FAIL",
+      "negative_result": "若为补盲而改坏字面量路径，注入纯 ASCII 字面量后仍 exit 0 → LITERAL_INJECTED_EXIT≠1 或 LITERAL_NEW_ASCII=0 → 判红；本次实测 1/1，且 REMOVED=15 / NEW_ASCII=0 与修前一致",
+      "pass": true
+    }
+  ]
+}
