@@ -1159,6 +1159,58 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 
 // UpdateUser updates existing user information
 // PUT /api/users/:id
+// staffMerchantMembership 是 GetStaffUser 读侧 `merchant_members` 的归属结果（只读上下文）。
+//
+// 区分「直属行」与「影子行」是 #2747 的唯一谓词（services.IsDirectMerchantRole）；
+// 影子行（`site_member` / `member` / `site_admin`）只表示商户统计归属，不算员工。
+type staffMerchantMembership struct {
+	// MerchantID / Role 是**展示行**（有直属行时取首个直属行，否则取首个影子行，均不零化）。
+	MerchantID string
+	Role       string
+	// IsDirect 表示展示行是真正的直属角色。
+	IsDirect bool
+	// HasAny 表示存在任一 active 行（影子也算）——用于区分「无商户关系」的兼容兜底。
+	HasAny bool
+}
+
+// loadStaffMerchantMembership 读取用户的商户归属，并按 #2747 的唯一谓词分类（#2904）。
+//
+// 三条约束（Plan §2）：
+//  1. 「直属」= 存在**直属角色**行（services.IsDirectMerchantRole），不是「存在任一行」；
+//  2. 多行必须确定化：`ORDER BY created_at ASC, merchant_id ASC`，直属行优先作为展示行；
+//  3. 查询错误必须上抛（调用方 500），不得静默按「无直属/无商户」渲染（#2427 R3 同类）。
+func loadStaffMerchantMembership(db *gorm.DB, userID string) (staffMerchantMembership, error) {
+	var rows []struct {
+		MerchantID string
+		Role       string
+	}
+	if err := db.Table("merchant_members").
+		Select("merchant_id, role").
+		Where("user_id = ? AND status = 'active'", userID).
+		Order("created_at ASC, merchant_id ASC").
+		Scan(&rows).Error; err != nil {
+		return staffMerchantMembership{}, fmt.Errorf("query merchant memberships: %w", err)
+	}
+
+	out := staffMerchantMembership{HasAny: len(rows) > 0}
+	if len(rows) == 0 {
+		return out, nil
+	}
+
+	// 首个直属行优先作为展示行；没有直属行时保留首个影子行的归属（不零化，#2747 D2）。
+	display := rows[0]
+	for _, row := range rows {
+		if services.IsDirectMerchantRole(row.Role) {
+			display = row
+			out.IsDirect = true
+			break
+		}
+	}
+	out.MerchantID = display.MerchantID
+	out.Role = display.Role
+	return out, nil
+}
+
 // GetStaffUser GET /admin/staff/:id（#2429）
 // 编辑页按 id 加载用户，避免依赖前端 location.state（刷新/直达即「无法获取用户数据」）。
 // 同时返回归属网点（site_members 权威）与直属商户/维修师傅标识，供前端按类型渲染字段。
@@ -1234,19 +1286,19 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 	}
 
 	// 直属商户（merchant_members）
-	var mm struct {
-		MerchantID string
-		Role       string
+	// #2904：单一谓词（services.IsDirectMerchantRole）+ 多行确定化 + 错误上抛。
+	membership, err := loadStaffMerchantMembership(db, user.ID)
+	if err != nil {
+		log.Printf("[GetStaffUser] ERROR: user=%s %v", user.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询商户归属失败，请稍后重试"})
+		return
 	}
-	db.Table("merchant_members").
-		Select("merchant_id, role").
-		Where("user_id = ? AND status = 'active'", user.ID).
-		Scan(&mm)
 
 	var techCount int64
 	db.Model(&models.TechnicianProfile{}).Where("user_id = ?", user.ID).Count(&techCount)
 	isSiteStaff := len(memberships) > 0
-	isDirectStaff := mm.MerchantID != "" || !isSiteStaff
+	// #2904：直属 = 存在直属角色行；「无 site 且无任何商户行」保留 #2429 兼容兜底。
+	isDirectStaff := membership.IsDirect || (!isSiteStaff && !membership.HasAny)
 	// #2626 D1 / #2703 D1（过渡兜底，只读侧）：`roles[]` 由 resolveStaffRoleSet 解析——
 	// 镜像 `users.roles` 非空即权威；镜像为空时按 active membership 的
 	// `site_members.roles`（多值，仅规范码）→ `users.role` → 主 membership `site_role`
@@ -1264,7 +1316,7 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 			"email":            user.Email,
 			"position":         user.Position,
 			"role":             user.Role,
-			"roles":            resolveStaffRoleSet(user.Roles, siteRolesAll, user.Role, primary.Role, mm.Role),
+			"roles":            resolveStaffRoleSet(user.Roles, siteRolesAll, user.Role, primary.Role, membership.Role),
 			"status":           user.Status,
 			"tenant_id":        user.TenantID,
 			"org_id":           user.OrgID,
@@ -1273,8 +1325,8 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 			"site_role":        primary.Role,
 			"site_memberships": membershipList,
 			"is_site_staff":    isSiteStaff,
-			"merchant_id":      mm.MerchantID,
-			"merchant_role":    mm.Role,
+			"merchant_id":      membership.MerchantID,
+			"merchant_role":    membership.Role,
 			"is_technician":    techCount > 0,
 			"is_direct_staff":  isDirectStaff,
 		},
