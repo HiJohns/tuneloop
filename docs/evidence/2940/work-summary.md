@@ -91,7 +91,7 @@ remote: origin/issue-2940@<evidence-sha>; fix=8e229584f4d809fad7fb173063f86dc274
 - 为什么 serialized：默认 `-p 2` 下 `services` / `database` 与 `handlers` 共用同一个测试库（`tuneloop_test_2940`），前者的建/删表用例会与后者的用例并发冲突（实测：`relation "users" does not exist` / `relation "merchants" does not exist`，并出现一次 nil-pointer panic）。改成 `-p 1` 后同一 HEAD 上 `NEW_PANIC_COUNT=0`、`NEW_FAILURES=` 为空。
 - 批次级红绿（计划 §6 的验收口径）：baseline 差集中**包含**本单 4 条（`TestCreateUser2309_LocalTxFailurePurgesIAM` / `_BindFailurePurgesIAM` / `TestCreateUserMissingUsername_2366` / `TestResolveMerchantScopePreFixRed_2364`），HEAD 差集中**一条都没有** → `FULL_GATE_NEW_FAILURES=0`。
 - 残留既有失败（HEAD 11 条 / baseline 同现，**非本单引入**）：`handlers` 的 `TestAccountMergeSiteVariant_2794`、`TestBulkImportIAMRole2540`、`TestComplete2116_ShippingDirectBlocked`、`TestReassignRepairService_2229_Validation`、`TestSyncUsers_ScopeFilter`、`TestWarningWebhookRouting`；`database` 的 `TestTenantIDP4Batch1{Up,Down,DriftFailsFast,StartupValidation,TenantScope}`。已按计划 Out of Scope「登记 + 另立 Issue」另立 **#2949**，不在本单扩围；本单不把它们写成通过。
-- 原始日志（仅本机，未入库）：`docs/evidence/batch/2026-12-03-2940/full-gate.log`（HEAD）与 `full-gate-baseline.log`（origin/develop）。
+- 原始日志（仅本机，未入库）：`docs/evidence/batch/2026-12-03-2940/full-gate.log`（HEAD）与 `docs/evidence/batch/2026-12-03-2940/full-gate-baseline.log`（origin/develop）。
 - 行级证据不承担包级/全量套件（E_SUBTASK_GATE / #2651）；包级全绿的判据即上述 baseline 差分（4 条转绿、0 新增）。
 
 ### 依赖顺序 / 验收规则
