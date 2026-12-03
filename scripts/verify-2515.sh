@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # verify-2515.sh — Evidence Contract runner for #2515
 #   (GET /instrument-loss 未按 oid 隔离：网点账号可见本商户全部网点丢失台账)
 #

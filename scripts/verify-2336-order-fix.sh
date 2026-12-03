@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2336 R9: order-dependence red/green pair.
 # RED  = pre-fix full-suite excerpts captured in docs/evidence/2336/R3-handlers.txt.
 # GREEN = the same two tests run isolated on current code.

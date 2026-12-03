@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2349 R1: 4 strict-schema repair fixtures — red (#2349 body / #2344 drift) vs green (current run).
 set -euo pipefail
 export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"

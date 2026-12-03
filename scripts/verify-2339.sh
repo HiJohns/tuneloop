@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2339 Group B triage：9 个基线失败测试的定向验收 + 推导/红绿证据。
 # 用法：bash scripts/verify-2339.sh <r1-batch-order|r2-create-order|r3-return-refund|r4-refund-diff|r5-scenarios|r6-settlement|r7-detail|r8-diff|r9-derivation|r10-red-green>
 # 每个模式把带 provenance 头的输出写入 docs/evidence/2339/ 对应产物。

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2414：POST /api/user/rental/calculate 押金口径（#2406 规则）验收。
 # 用法：bash scripts/verify-2414.sh <r1|r2|r3|r4|r5|r6|r7>
 # 每个模式会把带 provenance 头的输出写入 docs/evidence/2414/ 对应产物。

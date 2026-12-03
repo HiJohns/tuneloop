@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2446：P2 合并后设置用户名/密码 — 证据生成。
 # 用法：bash scripts/verify-2446.sh <r1-backend|r2-user-me|r3-credentials-smoke|r4-entry|r5-weapp-build|r6-prerelease|r7-owner>
 set -uo pipefail

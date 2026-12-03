@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2344 R1: 6 strict-schema fixture fixes — red (#2342 escalation list) vs green (current -v run).
 # Also records D5 drift (fixtures outside the 6) without claiming them as fixed.
 set -euo pipefail

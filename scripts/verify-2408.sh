@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2408：PAYSCORE_MOCK_RESULT（approved/rejected/pending）验收脚本。
 # 用法：bash scripts/verify-2408.sh <r1-default|r2-rejected|r3-pending|r4-unknown|r5-isolation|r6-build>
 # 每个模式写 docs/evidence/2408/ 对应产物（首行 provenance）。
