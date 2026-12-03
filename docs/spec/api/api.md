@@ -4737,6 +4737,36 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 只报**第一个**缺失字段，顺序为 收件人 → 手机号 → 省份 → 城市 → 详细地址；纯空白串
 （`"   "`）同样按缺失处理。
 
+**重复地址（#2979）**: `user_id + recipient_name + phone + detail` 四元组已存在时返回
+`409` + 结构化 `data`（**客户端据此自动选中既有地址，不得重复创建，也不得按文案匹配**）：
+
+```json
+{
+  "code": 40900,
+  "message": "该收货地址已存在",
+  "data": {
+    "address_id": "addr-001",
+    "address": {
+      "id": "addr-001",
+      "recipient_name": "李四",
+      "phone": "13900000000",
+      "province": "上海市",
+      "city": "上海市",
+      "district": "浦东新区",
+      "detail": "xxx路456号",
+      "postal_code": "200000",
+      "is_default": false
+    }
+  }
+}
+```
+
+- `data.address_id` 是既有行的 id；`data.address` 是既有行快照（`is_default` 为现值，
+  服务端不改写它）。
+- 客户端应：提示「该地址已存在，已为您选中」→ 选中 `data.address_id` → **中止本次提交**
+  （不创建订单、不跳评测页）；用户再次提交才继续下单。
+- 数据库异常不得退化成 409（会误导用户「地址已存在」）→ 返回 `500` + `50000`。
+
 **响应**:
 ```json
 {
