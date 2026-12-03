@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "issue": 2956,
-  "build": "1.0.697dfa979",
-  "commit": "697dfa979a7e52cca763350cec593f5752def4b2",
+  "build": "1.0.5676c120a",
+  "commit": "5676c120a153847caa5f3e498dd31751d928bc22",
   "dirty": false,
   "plan_sha256": "d1092f6efd89f1f58b1c5d8d7fc63c221687898b6ff77f142c07dec55bb8b7ee",
-  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2956 (branch issue-2956, base origin/develop aca240533); node v22.23.5 for Vite build + ESLint (frontend-pc node_modules copied from the main worktree, package.json identical); heavy commands via scripts/heavy-run.sh with scripts/lock-dir.sh resolution; HEAD=697dfa979a7e52cca763350cec593f5752def4b2",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2956 (branch issue-2956, base origin/develop aca240533); node v22.23.5 for Vite build + ESLint (frontend-pc node_modules copied from the main worktree, package.json identical); heavy commands via scripts/heavy-run.sh with scripts/lock-dir.sh resolution; HEAD=5676c120a153847caa5f3e498dd31751d928bc22",
   "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "rows": [
     {
@@ -16,7 +16,7 @@
         "docs/evidence/2956/R1-dead-code.txt"
       ],
       "assert": "exit 0 且含 GREEN_FILES_PRESENT=0、GREEN_REF_HITS=0、GREEN_BROKEN_IMPORT=0、RED_FILES_PRESENT=2、RED_REF_HITS_ATLEAST_2=1、RED_BROKEN_IMPORT=1",
-      "actual": "PASS：HEAD 上两个死文件均不存在（GREEN_FILES_PRESENT=0），frontend-pc/src 内 BrandProvider / pages/Login 引用 0 行（GREEN_REF_HITS=0），断链目标目录不存在且消费页已删除（GREEN_BROKEN_IMPORT=0）。红样取父提交（697dfa979^）：两个文件都存在（RED_FILES_PRESENT=2），引用 4 行（RED_REF_HITS=4，≥2 断言 RED_REF_HITS_ATLEAST_2=1），消费页存在而其相对导入目标目录缺失（RED_BROKEN_IMPORT=1）——证明「0 命中」不是空转。",
+      "actual": "PASS：HEAD 上两个死文件均不存在（GREEN_FILES_PRESENT=0），frontend-pc/src 内 BrandProvider / pages/Login 引用 0 行（GREEN_REF_HITS=0），断链目标目录不存在且消费页已删除（GREEN_BROKEN_IMPORT=0）。红样取首个 fix(issue-2956) 提交的父提交（697dfa979^，即删除前基线）：两个文件都存在（RED_FILES_PRESENT=2），引用 4 行（RED_REF_HITS=4，≥2 断言 RED_REF_HITS_ATLEAST_2=1），消费页存在而其相对导入目标目录缺失（RED_BROKEN_IMPORT=1）——证明「0 命中」不是空转。返工提交（5676c120a）的父提交已删除死代码，故 R1 基线固定为 FIRST_FIX_SHA^。",
       "expected": "PASS（6 项 token 全为期望值）",
       "negative": "删除后仍有引用/文件仍在；父提交红样不成立 → FAIL",
       "negative_result": "负例方向：删除后仍留引用 → GREEN_REF_HITS>0；文件仍在 → GREEN_FILES_PRESENT>0；父提交红样不成立（文件数≠2 / 引用<2 / 断链不成立）→ RED_* 断言 FAIL。",
@@ -58,10 +58,10 @@
         "docs/evidence/2956/R4-docs.txt"
       ],
       "assert": "exit 0 且含 DOC_NO_BRANDPROVIDER_CLAIM=1、DOC_PC_LOGIN_IAM=1、DOC_BRAND_ENDPOINT_REF=1、DOCS_EXIT=0",
-      "actual": "PASS：ui.md §1.1 已改为「后端契约已就绪 / PC 渲染层未接入」且不再声称 BrandProvider 动态加载（DOC_NO_BRANDPROVIDER_CLAIM=1），仍保留 GET /api/common/brand-config 与 api.md 的指引（DOC_BRAND_ENDPOINT_REF=1）；§3.2 已改为 IAM OAuth 托管登录（含 buildIAMLoginURL）且删除了虚构的 BrandProvider 组件示例（DOC_PC_LOGIN_IAM=1）。",
+      "actual": "PASS：ui.md §1.1 已改为「后端契约已就绪 / PC 渲染层未接入」且不再声称 BrandProvider 动态加载（DOC_NO_BRANDPROVIDER_CLAIM=1），仍保留 GET /api/common/brand-config 与 api.md 指引（DOC_BRAND_ENDPOINT_REF=1）；§3.2 已改为 IAM OAuth 托管登录（含 buildIAMLoginURL）且删除了虚构的 BrandProvider 组件示例（DOC_PC_LOGIN_IAM=1）；§6.1 已改为真实口径、无代码块且无 CSS 变量注入（DOC_S61_REAL_STATE=1），父提交 e11f0e9d7 的 §6.1 含 2 个代码块 + setProperty 注入（RED_S61_FAKE_IMPL=1），证明该断言不自证真——Round 1 审计 Bug 1 已收敛（合同 4 项 token 全部保持期望值，新增 2 项为 §6.1 同口径诊断断言）。",
       "expected": "PASS（4 项 token 全为期望值）",
       "negative": "§1.1 仍宣称 BrandProvider / 覆盖所有页面；§3.2 仍保留虚构组件树 → FAIL",
-      "negative_result": "负例方向：§1.1 仍写「BrandProvider 根据 client_id 动态加载」→ DOC_NO_BRANDPROVIDER_CLAIM=0；§3.2 仍保留虚构组件树（BrandProvider config=）→ DOC_PC_LOGIN_IAM=0；§1.1 丢掉 brand-config 指引 → DOC_BRAND_ENDPOINT_REF=0。",
+      "negative_result": "负例方向：§1.1 仍写「BrandProvider 根据 client_id 动态加载」→ DOC_NO_BRANDPROVIDER_CLAIM=0；§3.2 仍保留虚构组件树（BrandProvider config=）→ DOC_PC_LOGIN_IAM=0；§1.1 丢掉 brand-config 指引 → DOC_BRAND_ENDPOINT_REF=0；§6.1 仍有代码块或 setProperty 注入 → DOC_S61_REAL_STATE=0；父提交取不到虚构实现 → RED_S61_FAKE_IMPL=0（断言空转，判 FAIL）。",
       "pass": true
     }
   ]
