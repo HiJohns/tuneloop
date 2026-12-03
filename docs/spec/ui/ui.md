@@ -9,9 +9,10 @@
 ## 一、设计原则
 
 ### 1.1 白标化适配 (White-labeling)
-- **BrandProvider**: 根据 `client_id` 动态加载品牌配置
-- **动态变量**: `--brand-primary`, `--brand-logo-url`
-- **覆盖范围**: 所有页面（小程序/PC）支持主题切换
+
+- **后端契约已就绪**：`GET /api/common/brand-config` 返回 `primary_color` / `logo_url` / `brand_name` / `support_phone`（契约见 `docs/spec/api/api.md` §3.1）。
+- **PC 渲染层当前未接入**：仓库内没有品牌配置 Provider 组件，也没有任何 `--brand-primary` / `--brand-logo-url` 的写入方；App 与页面均不读取该端点（原 `BrandProvider` + 未路由的 `pages/Login` 已删除：#2956）。
+- **接入渲染需先定义**：主题色 / Logo / 名称的落点（哪些页面）、品牌标识来源（`client_id` 或租户）、加载态与首屏阻塞策略——属产品/设计决策，定义后另立 Issue 实施。
 
 ### 1.2 状态色规范
 
@@ -1771,66 +1772,11 @@ API 来源：
 
 ---
 
-### 3.2 登录页 (`/login`)
+### 3.2 登录页（IAM OAuth 托管，#2956）
 
-**组件结构**:
-```tsx
-// pages/Login/index.tsx
-import { BrandProvider } from '@/components/BrandProvider';
-
-const LoginPage: React.FC = () => {
-  const { brandConfig, loading } = useBrandConfig();
-
-  if (loading) {
-    return (
-      <div className="redirect-transition">
-        <Spin size="large" />
-        <p>正在跳转至安全身份验证中心...</p>
-      </div>
-    );
-  }
-
-  return (
-    <BrandProvider config={brandConfig}>
-      <div className="login-container" style={{ '--brand-primary': brandConfig.primary_color }}>
-        <div className="login-box">
-          <img src={brandConfig.logo_url} className="brand-logo" alt="logo" />
-          <h1 className="brand-name">{brandConfig.brand_name}</h1>
-          <Button 
-            type="primary" 
-            size="large" 
-            onClick={redirectToIAM}
-            style={{ backgroundColor: 'var(--brand-primary)' }}
-          >
-            立即登录
-          </Button>
-        </div>
-      </div>
-    </BrandProvider>
-  );
-};
-```
-
-**BrandProvider 实现**:
-```tsx
-// components/BrandProvider/index.tsx
-import { ConfigProvider } from 'antd';
-
-const BrandProvider: React.FC<{ config: BrandConfig; children: React.ReactNode }> = ({ config, children }) => {
-  return (
-    <ConfigProvider
-      theme={{
-        token: {
-          colorPrimary: config.primary_color,
-          borderRadius: 6,
-        },
-      }}
-    >
-      {children}
-    </ConfigProvider>
-  );
-};
-```
+- **PC 无本地 `/login` 路由**：登录统一由 IAM OAuth 托管 —— `frontend-pc/src/App.jsx` 用 `buildIAMLoginURL()` 构造授权地址、`redirectToIAMLogin()` 跳转；会话超时同样重定向到 IAM。
+- **登录 UI 由 IAM（beaconiam）提供**：本仓不维护页面级登录组件。历史上存在的 `pages/Login/index.tsx` 与 `components/BrandProvider/index.tsx` 已删除（无路由、无挂载点、导入路径失效，属死代码）。
+- **品牌化（白标）**：后端 `GET /api/common/brand-config` 契约已就绪（`docs/spec/api/api.md` §3.1），但 PC 渲染层未接入。若产品需要品牌化登录入口，先按 §1.1 定义落点与加载态，再另立 Issue 实施。
 
 ---
 
@@ -3597,7 +3543,6 @@ const handleSyncUsersFromIAM = async () => {
 |----------|------|----------|
 | `AssetCard` | 资产卡片展示 | 小程序/PC |
 | `OwnershipProgressBar` | 租转售进度条 | 小程序/PC |
-| `BrandProvider` | 白标化主题注入 | PC |
 | `ShadowUserBadge` | 影子用户标识 | PC |
 | `PricingMatrixGrid` | 定价矩阵网格 | PC |
 | `AssetTimeline` | 资产流转时间轴 | PC |
@@ -3806,7 +3751,8 @@ const OwnershipProgressBar: React.FC<OwnershipProgressBarProps> = (props) => {
 | **资产审计** | 流转轨迹/统计大屏 | - | ✅ | 100% |
 | **增强功能** | LBS网点地图/服务包对比/免押开关 | ✅ | - | 100% |
 | **管理增强** | 调拨申请/全网资产地图/Timeline | - | ✅ | 100% |
-| **技术增强** | 白标化BrandProvider/影子用户标识 | ✅ | ✅ | 100% |
+| **技术增强** | 影子用户标识 | ✅ | ✅ | 100% |
+| **技术增强** | 白标化（后端 `brand-config` 契约已就绪，PC 渲染层未接入，#2956） | - | - | 未实现（规划中） |
 
 **总体覆盖率: 100%**
 
@@ -3890,8 +3836,6 @@ components/
 │   ├── index.tsx
 │   ├── index.wxml
 │   └── index.wxss
-├── BrandProvider/                # 白标化提供者
-│   └── index.tsx
 ├── ShadowUserBadge/              # 影子用户标识
 │   └── index.tsx
 ├── PricingMatrixGrid/            # 定价矩阵网格
