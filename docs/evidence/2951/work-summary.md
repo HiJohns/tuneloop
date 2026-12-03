@@ -74,7 +74,7 @@
 | 方向 | 核对内容 | 结论 |
 |------|----------|------|
 | 代码 ↔ 路由 | 删除前 `grep -n "SyncUser" backend/main.go` = 0，删除后 `ROUTE_USER_SYNC=0`；真实同步端点 `POST /api/iam/users/sync` 未改动 | 一致 |
-| 代码 ↔ 闸门 | 锚点 `user.go:SyncUser` 与代码同批删除（`BASELINE_MISS=0`），旧基线单独使用必红（`RED_BASELINE_MISS=1`） | 一致 |
+| 代码 ↔ 闸门 | 锚点 user.go:SyncUser 与代码同批删除（`BASELINE_MISS=0`），旧基线单独使用必红（`RED_BASELINE_MISS=1`） | 一致 |
 | 闸门 ↔ 契约测试 | 契约案例数 14 与扫描器 `HANDWRITTEN_BIND_SITES=87` / `HANDWRITTEN_OK=14` 对齐；回退一个保留站点契约测试必红 | 一致 |
 
 ### Pre-ready gate
