@@ -80,3 +80,30 @@ remote: origin/issue-2941@<evidence-sha>; fix=d71a377cd6c1f96193271166ac7b0c0f30
 - 无。本单为映射表死条目清理 + 源码守卫，映射表随下一次构建生效；如需真机确认退款族文案，随预生产验证窗口一并覆盖（非本单新增风险）。
 
 *Model: deepseek/deepseek-flash*
+
+### Pre-ready gate
+
+命令（工作树 /home/coder/worktrees/tuneloop/wt-2941，Node v22）：
+
+```
+~/.config/opencode/scripts/pre-ready-check.sh 2941 \
+  --summary-file docs/evidence/2941/work-summary.md \
+  --changed-files docs/evidence/2941/changed-files.txt \
+  --affected-cmd "cd frontend-mobile && node --test tests/errorMessages-dead-keys-2941.test.mjs" \
+  --evidence-file docs/evidence/2941/evidence.json \
+  --fix-commit d71a377cd6c1f96193271166ac7b0c0f305ffeac \
+  --gate-lock-scope host \
+  --report docs/evidence/2941/pre-ready-2941.json
+```
+
+结果：
+
+```
+P1 PASS  P2 PASS  P3 PASS  P4 PASS  P5 PASS (covered by gate wave board #2450, local scope)
+P6 PASS  P7 N/A   P8 N/A   P9 N/A   P10 N/A
+P11 PASS P12 PASS P13 PASS P14 PASS P15 N/A
+P16 N/A  P17 PASS P18 PASS P19 PASS P20 PASS
+RESULT: PASS
+```
+
+报告：`docs/evidence/2941/pre-ready-2941.json`（已推送，HEAD=d0d7d4b15）。
