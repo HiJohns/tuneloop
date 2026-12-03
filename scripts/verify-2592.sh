@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # scripts/verify-2592.sh — #2592「商户/成员链路 5xx 文案固定字面量 + 诊断只进日志」证据生成器。
 #
 # 用法：bash scripts/verify-2592.sh <r1|r2|r3|r4|r5>

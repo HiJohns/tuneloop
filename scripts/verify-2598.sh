@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2598 verification harness — one subcommand per Evidence Contract row.
 #
 #   bash scripts/verify-2598.sh r1   # 上游失败分类器（四类 + 状态提取 + 文本保持）

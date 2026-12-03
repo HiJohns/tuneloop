@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # verify-2527.sh — Evidence Contract runner for #2527
 #   (归属缺失（nil UUID）用户的批量重置密码 / 网点调动 / IAM 归属推导)
 #

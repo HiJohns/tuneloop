@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2405 邀请接受按 kind 落库验收（Rev.2：产物带 provenance）。
 # 用法：bash scripts/verify-2405.sh <r1-merchant-staff|r2-technician|r3-idempotent|r4-site-regression|r5-build|r6-cross-merchant|r7-cross-tenant-tech>
 set -uo pipefail

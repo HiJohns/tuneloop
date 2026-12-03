@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2424 S2：结算退款口径切换（毛额/净额分列 + 净额执行）证据驱动。
 #
 # 用法：bash scripts/verify-2424.sh <r1-phase-a|r2-regression|r3-switch|r4-matrix|r5-execution|r6-doc|r7-build>

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2449: /users/me site follows JWT oid; staff list site_names.
 # Rev.2（审计返工）：dirty 含 untracked、R1/R2 独立用例、R3 显式 build 证据。
 set -uo pipefail

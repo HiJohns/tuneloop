@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2615 证据生成器 — 丢失台账 IA 收敛（记录列表 + 单一登记入口 + 详情页恢复）。
 #
 # 用法：bash scripts/verify-2615.sh <r1..r5|gate>
