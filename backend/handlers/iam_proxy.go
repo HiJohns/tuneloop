@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"reflect"
 	"sort"
@@ -34,6 +35,57 @@ func NewIAMProxyHandler() *IAMProxyHandler {
 	}
 }
 
+// #2971: IAM 账户操作面（改号/改密、跨租户检索）的业务角色 + 权限位判据。
+//
+// 背景：#2934/#2958 只收口了「创建」面，同一 authRequired 组内仍有三处缺口：
+//   - PUT  /api/iam/users/:id      改 name/email/phone/password（服务端 IAM 凭据，IAM 侧看不到调用方身份）
+//   - GET  /api/iam/users/search   跨租户枚举 PII（原实现 database.GetDB() 无 ctx、无租户过滤）
+//   - GET  /api/iam/users/lookup   无门控 + identifier 未转义
+//
+// 判据（与 #2934/#2958 同源：网点管理员不得直接操作用户账户，只能申请）：
+//   - 写面：系统级角色（system_admin / platform_staff，#1964 口径）豁免；site_admin 一律拒；
+//     其余角色按 user:update(bit18) fail-closed（位图缺失 = 拒绝，不沿用 sys_perm==0 直通）。
+//   - 读面：仅 merchant_admin + 系统级角色；其余一律拒。
+const iamAccountOpDenialMessage = "仅商户管理员可操作用户账户，请提交申请"
+
+// respondIAMAccountOpDenied 输出 403 / 40301 + 固定中文（单一文案 owner）。
+func respondIAMAccountOpDenied(c *gin.Context) {
+	c.JSON(http.StatusForbidden, gin.H{
+		"code":    40301,
+		"message": iamAccountOpDenialMessage,
+		"data":    gin.H{"need_apply": true},
+	})
+}
+
+// isIAMSystemLevelRole：系统级角色按 #1964 口径放行（permissions.go isSystemLevelRole，
+// iam.go GetVisibleOrgIDs 对二者返回 nil = 全量可见）。
+func isIAMSystemLevelRole(ctx context.Context) bool {
+	switch middleware.GetBusinessRole(ctx) {
+	case middleware.BusinessRoleSystemAdmin, middleware.BusinessRolePlatformStaff:
+		return true
+	}
+	return false
+}
+
+// iamUpdateUserDenied：写面判据。
+func iamUpdateUserDenied(ctx context.Context) bool {
+	if isIAMSystemLevelRole(ctx) {
+		return false
+	}
+	if middleware.GetBusinessRole(ctx) == middleware.BusinessRoleSiteAdmin {
+		return true
+	}
+	return middleware.GetSysPerm(ctx)&(1<<middleware.SysPermUserUpdate) == 0
+}
+
+// iamAccountReadDenied：读面判据（search / lookup）。
+func iamAccountReadDenied(ctx context.Context) bool {
+	if middleware.GetBusinessRole(ctx) == middleware.BusinessRoleMerchantAdmin {
+		return false
+	}
+	return !isIAMSystemLevelRole(ctx)
+}
+
 // GET /api/iam/users/lookup?identifier=xxx - Query user by phone or email
 func (h *IAMProxyHandler) LookupUser(c *gin.Context) {
 	identifier := c.Query("identifier")
@@ -45,8 +97,15 @@ func (h *IAMProxyHandler) LookupUser(c *gin.Context) {
 		return
 	}
 
+	// #2971: 读面门控——必须在任何 IAM 调用之前（参数校验 40002 优先于此，保持既有契约）。
+	if iamAccountReadDenied(c.Request.Context()) {
+		respondIAMAccountOpDenied(c)
+		return
+	}
+
 	// Forward request to IAM
-	url := fmt.Sprintf("%s/api/v1/users/lookup?email=%s", h.baseURL, identifier)
+	// #2971: identifier 必须转义，否则含 & 的值会被截断成另一个查询参数。
+	url := fmt.Sprintf("%s/api/v1/users/lookup?email=%s", h.baseURL, neturl.QueryEscape(identifier))
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -154,14 +213,29 @@ func (h *IAMProxyHandler) SearchUsers(c *gin.Context) {
 		return
 	}
 
+	// #2971: 读面门控（仅 merchant_admin + 系统级角色可检索；认证层 401 先于角色层 403）。
+	if iamAccountReadDenied(ctx) {
+		respondIAMAccountOpDenied(c)
+		return
+	}
+
 	merchantID := c.Query("merchant_id")
 
-	// Perform fuzzy search in local users table (across all tenants)
-	db := database.GetDB()
+	// Perform fuzzy search in local users table.
+	// #2971: 原实现 database.GetDB() 无 ctx、无租户过滤 → 任意登录员工可跨租户枚举 PII。
+	// 这里跳过单列自动注入（ExplicitTenantScopeOnly），改为显式范围过滤（见下）。
+	db := database.GetDB().WithContext(database.ExplicitTenantScopeOnly(ctx))
 	var users []models.User
 
 	// Build fuzzy search query
 	query := db.Where("deleted_at IS NULL")
+
+	// #2971: 范围隔离——GetVisibleOrgIDs 对 system_admin/platform_staff 返回 nil（全量），
+	// 其余角色返回 oid + 后代。users.tenant_id 是商户归属的稳定列（#2249 存在 nil UUID 存量行），
+	// 因此同时按 tenant_id 与 org_id 双列过滤。
+	if visibleOrgs, err := middleware.GetVisibleOrgIDs(ctx); err == nil && visibleOrgs != nil {
+		query = query.Where("(tenant_id IN ? OR org_id IN ?)", visibleOrgs, visibleOrgs)
+	}
 
 	// Search in name, email, and phone fields
 	searchPattern := "%" + q + "%"
@@ -602,6 +676,20 @@ func (h *IAMProxyHandler) UpdateIAMUser(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+
+	// #2971: 顺序 = body 校验(40002) → tenant(401) → 角色位图(403) → IAM 调用。
+	// 空 tid 若先过角色层会落到 system_admin 分支被豁免（fail-open）。
+	if middleware.GetTenantID(ctx) == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"code":    40100,
+			"message": "tenant not authenticated",
+		})
+		return
+	}
+	if iamUpdateUserDenied(ctx) {
+		respondIAMAccountOpDenied(c)
+		return
+	}
 
 	callbackURL := os.Getenv("EXTERNAL_WEB_URL")
 	if callbackURL == "" {
