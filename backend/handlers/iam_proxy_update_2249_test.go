@@ -56,7 +56,7 @@ func TestIAMProxy_UpdateIAMUser_ZeroTenant_2249(t *testing.T) {
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		c.Request = c.Request.WithContext(
-			testutil.TestActor{TenantID: merchantOrg, OrgID: merchantOrg, UserID: uuid.NewString(), Role: "ADMIN"}.InjectContext(c.Request.Context()))
+			testutil.TestActor{TenantID: merchantOrg, OrgID: merchantOrg, UserID: uuid.NewString(), Role: "ADMIN", SysPerm: 1 << 18}.InjectContext(c.Request.Context()))
 		c.Next()
 	})
 	r.POST("/api/iam/users/:id", h.UpdateIAMUser)
