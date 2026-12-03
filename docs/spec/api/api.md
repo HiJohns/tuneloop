@@ -1264,10 +1264,12 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `GET /api/common/brand-config`
 
+**鉴权**: 公开只读（无鉴权）。该端点是登录前的主题资源、不含敏感字段，注册在公开组（`publicGroup` + `NoCache()`），登录前后都可用。
+
 **请求参数**:
 | 参数 | 类型 | 说明 |
 |------|------|------|
-| client_id | string | IAM 客户端 ID |
+| client_id | string | 品牌键（当前内置 `default` / `tuneloop-pro`）。为空或未知时回落 `default`，**不返回 404/500** |
 
 **响应**:
 ```json
@@ -1281,6 +1283,10 @@ POST /api/confirmation-sessions/:id/reject
   }
 }
 ```
+
+**字段说明**:
+- `data` **只含** `primary_color` / `logo_url` / `brand_name` / `support_phone` 四个字段（**不返回 `id` / `client_id`**）。
+- 当前取值来自后端内置缺省（不读取 `brand_configs` 表、不做租户过滤）。表驱动配置（含租户/白名单口径）另立 Issue（#2955 D4）。
 
 ---
 
