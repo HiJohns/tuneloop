@@ -160,10 +160,47 @@ row_r1() {
   else
     printf 'COMPILE_SMOKE_EXEMPT=0\n' >> "$art"
   fi
-  # source 不得改变调用方 shell 选项（D6）。
-  printf 'set +eu\n. "%s/scripts/go-test-guard.sh"\ncase "$-" in *e*) printf "SOURCE_OPTIONS_PRESERVED=0\\n" ;; *) printf "SOURCE_OPTIONS_PRESERVED=1\\n" ;; esac\n' "$ROOT" > "$dir/opts.sh"
-  bash "$dir/opts.sh" > "$dir/opts.out" 2>&1
+  # source 不得改变调用方 shell 选项（D6）。Round 1 audit Bug 2：
+  # 旧夹具先 `set +eu` 再 source，缺陷实现（`$(set +o)` 在命令替换里丢失 errexit）
+  # 同样 PASS → 不可区分。现在：**先 set -euo pipefail 再 source**，断言 `$-` 逐字不变。
+  cat > "$dir/opts.sh" <<'OPTS'
+#!/usr/bin/env bash
+set -euo pipefail
+before="$-"
+. "$GUARD"
+after="$-"
+case "$before" in *e*) be=1 ;; *) be=0 ;; esac
+case "$after" in *e*) ae=1 ;; *) ae=0 ;; esac
+printf 'SOURCE_OPTIONS_BEFORE=%s\n' "$before"
+printf 'SOURCE_OPTIONS_AFTER=%s\n' "$after"
+if [ "$before" = "$after" ] && [ "$be" = "$ae" ]; then
+  printf 'SOURCE_OPTIONS_PRESERVED=1\n'
+else
+  printf 'SOURCE_OPTIONS_PRESERVED=0\n'
+  exit 1
+fi
+OPTS
+  GUARD="$ROOT/scripts/go-test-guard.sh" bash "$dir/opts.sh" > "$dir/opts.out" 2>&1
+  printf 'SOURCE_OPTIONS_EXIT=%d\n' "$?" >> "$art"
   cat "$dir/opts.out" >> "$art"
+
+  # 负例（同路径红样）：上一版守卫（`$(set +o)` 快照）跑同一夹具必须判红，
+  # 否则该 token 无鉴别力。上一版 = 最近第二次改动 scripts/go-test-guard.sh 的版本。
+  local prev_guard_commit
+  prev_guard_commit="$(git log --format=%H -2 -- scripts/go-test-guard.sh | tail -1)"
+  if [ -n "$prev_guard_commit" ]; then
+    mkdir -p "$dir/defect/scripts"
+    git show "${prev_guard_commit}:scripts/go-test-guard.sh" > "$dir/defect/scripts/go-test-guard.sh" 2>/dev/null || true
+  fi
+  printf 'DEFECTIVE_GUARD_COMMIT=%s\n' "${prev_guard_commit:-none}" >> "$art"
+  GUARD="$dir/defect/scripts/go-test-guard.sh" bash "$dir/opts.sh" > "$dir/opts-defect.out" 2>&1
+  printf 'DEFECTIVE_GUARD_EXIT=%d\n' "$?" >> "$art"
+  cat "$dir/opts-defect.out" >> "$art"
+  if grep -qF 'SOURCE_OPTIONS_PRESERVED=0' "$dir/opts-defect.out" 2>/dev/null; then
+    printf 'DEFECTIVE_GUARD_DETECTED=1\n' >> "$art"
+  else
+    printf 'DEFECTIVE_GUARD_DETECTED=0\n' >> "$art"
+  fi
 
   local ok=1
   [ "$rc" -eq 0 ] || ok=0
@@ -177,6 +214,8 @@ row_r1() {
   token_is "$art" JSON_SELECTOR_EXIT 0 || ok=0
   token_is "$art" COMPILE_SMOKE_EXEMPT 1 || ok=0
   token_is "$art" SOURCE_OPTIONS_PRESERVED 1 || ok=0
+  token_is "$art" SOURCE_OPTIONS_EXIT 0 || ok=0
+  token_is "$art" DEFECTIVE_GUARD_DETECTED 1 || ok=0
   [ "$ok" -eq 1 ] && finish PASS || finish FAIL
 }
 
@@ -227,6 +266,80 @@ row_r2() {
   printf 'RUNNER_EXIT=%d\n' "$?" >> "$art"
   grep -E '^(TESTS_EXECUTED|ZERO_CASE_GUARD)' "$dir/runner.out" >> "$art" || true
 
+  # --- child-shell 形态（Round 1 audit Bug 1）------------------------------------
+  # 真实执行器的拓扑是「父 shell source 守卫 → `run_heavy`/`bash -c` 在**新的 bash 进程**
+  # 里跑 go test」。导出函数是唯一继承通道：只导出 go 会让 helper 在 child 里不可见，
+  # 把通过的测试判成失败。这里用 stub go 隔离编译，只验守卫的继承行为。
+  local stubbin="$dir/stub-bin"
+  mkdir -p "$stubbin"
+  cat > "$stubbin/go" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+  *NoSuchGuardFixture*) printf 'ok  \ttuneloop-backend/middleware\t0.010s [no tests to run]\n'; exit 0 ;;
+esac
+printf '=== RUN   TestStub\n'
+printf -- '--- PASS: TestStub (0.00s)\n'
+printf 'PASS\n'
+printf 'ok  \ttuneloop-backend/middleware\t0.011s\n'
+exit 0
+STUB
+  chmod +x "$stubbin/go"
+
+  cat > "$dir/child-heavy.sh" <<'CHILD'
+#!/usr/bin/env bash
+set -uo pipefail
+REPO_ROOT="$1"; STUB="$2"; SELECTOR="$3"
+export PATH="$STUB:$PATH"
+. "$REPO_ROOT/scripts/go-test-guard.sh"
+run_heavy() { bash "$HOME/.config/opencode/scripts/heavy-run.sh" --scope host --timeout "${HEAVY_LOCK_TIMEOUT:-600}" -- "$@"; }
+run_heavy go test ./middleware -run "$SELECTOR" -count=1 -v
+CHILD
+  cat > "$dir/child-bashc.sh" <<'CHILD'
+#!/usr/bin/env bash
+set -uo pipefail
+REPO_ROOT="$1"; STUB="$2"; SELECTOR="$3"
+export PATH="$STUB:$PATH"
+. "$REPO_ROOT/scripts/go-test-guard.sh"
+bash -c "go test ./middleware -run '$SELECTOR' -count=1 -v"
+CHILD
+
+  bash "$dir/child-heavy.sh" "$ROOT" "$stubbin" '^TestStub$' > "$dir/child-heavy.out" 2>&1
+  printf 'CHILD_HEAVY_EXIT=%d\n' "$?" >> "$art"
+  bash "$dir/child-heavy.sh" "$ROOT" "$stubbin" '^TestNoSuchGuardFixture_9999$' > "$dir/child-heavy-dead.out" 2>&1
+  printf 'CHILD_HEAVY_DEAD_EXIT=%d\n' "$?" >> "$art"
+  bash "$dir/child-bashc.sh" "$ROOT" "$stubbin" '^TestStub$' > "$dir/child-bashc.out" 2>&1
+  printf 'CHILD_BASHC_EXIT=%d\n' "$?" >> "$art"
+  bash "$dir/child-bashc.sh" "$ROOT" "$stubbin" '^TestNoSuchGuardFixture_9999$' > "$dir/child-bashc-dead.out" 2>&1
+  printf 'CHILD_BASHC_DEAD_EXIT=%d\n' "$?" >> "$art"
+
+  if grep -qE '^TESTS_EXECUTED=([1-9][0-9]*)' "$dir/child-heavy.out"; then
+    printf 'CHILD_HEAVY_EXECUTED_GE1=1\n' >> "$art"
+  else
+    printf 'CHILD_HEAVY_EXECUTED_GE1=0\n' >> "$art"
+  fi
+  if grep -qF 'ZERO_CASE_GUARD=FAIL' "$dir/child-heavy-dead.out"; then
+    printf 'CHILD_HEAVY_DEAD_MARKER=1\n' >> "$art"
+  else
+    printf 'CHILD_HEAVY_DEAD_MARKER=0\n' >> "$art"
+  fi
+  if grep -qE '^TESTS_EXECUTED=([1-9][0-9]*)' "$dir/child-bashc.out"; then
+    printf 'CHILD_BASHC_EXECUTED_GE1=1\n' >> "$art"
+  else
+    printf 'CHILD_BASHC_EXECUTED_GE1=0\n' >> "$art"
+  fi
+  if grep -qF 'ZERO_CASE_GUARD=FAIL' "$dir/child-bashc-dead.out"; then
+    printf 'CHILD_BASHC_DEAD_MARKER=1\n' >> "$art"
+  else
+    printf 'CHILD_BASHC_DEAD_MARKER=0\n' >> "$art"
+  fi
+  # 负例：child 内 helper 不可见（`gtg_verify_log: command not found`）→ 不得出现。
+  local helper_missing=0
+  if grep -qE 'gtg_[a-z_]+: command not found|command not found: gtg_' \
+      "$dir/child-heavy.out" "$dir/child-heavy-dead.out" "$dir/child-bashc.out" "$dir/child-bashc-dead.out" 2>/dev/null; then
+    helper_missing=1
+  fi
+  printf 'CHILD_HELPER_MISSING=%d\n' "$helper_missing" >> "$art"
+
   local ok=1
   token_is "$art" REAL_SELECTOR_EXIT 0 || ok=0
   token_is "$art" REAL_SELECTOR_EXECUTED_GE1 1 || ok=0
@@ -235,6 +348,15 @@ row_r2() {
   token_is "$art" FULL_PKG_EXIT 0 || ok=0
   token_is "$art" COMPILE_SMOKE_EXEMPT 1 || ok=0
   token_is "$art" RUNNER_EXIT 0 || ok=0
+  token_is "$art" CHILD_HEAVY_EXIT 0 || ok=0
+  token_is "$art" CHILD_HEAVY_EXECUTED_GE1 1 || ok=0
+  token_is "$art" CHILD_HEAVY_DEAD_EXIT 1 || ok=0
+  token_is "$art" CHILD_HEAVY_DEAD_MARKER 1 || ok=0
+  token_is "$art" CHILD_BASHC_EXIT 0 || ok=0
+  token_is "$art" CHILD_BASHC_EXECUTED_GE1 1 || ok=0
+  token_is "$art" CHILD_BASHC_DEAD_EXIT 1 || ok=0
+  token_is "$art" CHILD_BASHC_DEAD_MARKER 1 || ok=0
+  token_is "$art" CHILD_HELPER_MISSING 0 || ok=0
   [ "$ok" -eq 1 ] && finish PASS || finish FAIL
 }
 
@@ -571,12 +693,63 @@ row_r9() {
     printf 'HISTORICAL_UNTOUCHED=0\n' >> "$art"
   fi
 
+  # --- 真实执行器经 run_heavy 执行（Round 1 audit Bug 1 的真实拓扑）-------------
+  # 在一次性 worktree 里跑 scripts/verify-2706.sh r1（其内部 `run_heavy go test ./services`），
+  # 不触碰主工作树的历史证据；红样把上一版守卫（未导出 helper）放回同一 worktree 再跑一次。
+  local wt="$TMP/r9-wt" heavy_rc=0 red_rc=0 prev_guard_commit
+  git worktree remove --force "$wt" >/dev/null 2>&1 || true
+  rm -rf "$wt"
+  if git worktree add --detach "$wt" HEAD >/dev/null 2>&1; then
+    # verify-2706.sh 把 go test 日志写进 worktree 内的 artifact（stdout 只有 `r1: PASS/FAIL`），
+    # 因此 PASS 行 / 守卫 token / helper 缺失都从该 artifact 读取。
+    local wt_art="$wt/docs/evidence/2706/R1-endpoint-missing-table.txt"
+    ( cd "$wt" && run_heavy bash scripts/verify-2706.sh r1 ) > "$TMP/r9-heavy.out" 2>&1
+    heavy_rc=$?
+    printf 'HEAVY_EXECUTOR_EXIT=%d\n' "$heavy_rc" >> "$art"
+    grep -E '^(GO_TEST_EXIT|ZERO_CASE_GUARD|TESTS_EXECUTED|MISSING_CASES|R1_OK)=' "$wt_art" >> "$art" 2>/dev/null || true
+    if grep -qF -- '--- PASS: TestIAMEndpointMissing_2706' "$wt_art" 2>/dev/null; then
+      printf 'HEAVY_REAL_PASS_LINE=1\n' >> "$art"
+    else
+      printf 'HEAVY_REAL_PASS_LINE=0\n' >> "$art"
+    fi
+    if grep -qE 'gtg_[a-z_]+: command not found|command not found: gtg_' "$wt_art" "$TMP/r9-heavy.out" 2>/dev/null; then
+      printf 'HEAVY_HELPER_MISSING=1\n' >> "$art"
+    else
+      printf 'HEAVY_HELPER_MISSING=0\n' >> "$art"
+    fi
+
+    prev_guard_commit="$(git log --format=%H -2 -- scripts/go-test-guard.sh | tail -1)"
+    if [ -n "$prev_guard_commit" ]; then
+      git show "${prev_guard_commit}:scripts/go-test-guard.sh" > "$wt/scripts/go-test-guard.sh" 2>/dev/null || true
+    fi
+    ( cd "$wt" && run_heavy bash scripts/verify-2706.sh r1 ) > "$TMP/r9-heavy-red.out" 2>&1
+    red_rc=$?
+    printf 'HEAVY_RED_EXECUTOR_EXIT=%d\n' "$red_rc" >> "$art"
+    if grep -qE 'gtg_[a-z_]+: command not found|command not found: gtg_' "$wt_art" "$TMP/r9-heavy-red.out" 2>/dev/null; then
+      printf 'HEAVY_RED_HELPER_MISSING=1\n' >> "$art"
+    else
+      printf 'HEAVY_RED_HELPER_MISSING=0\n' >> "$art"
+    fi
+  else
+    printf 'HEAVY_EXECUTOR_EXIT=worktree-failed\n' >> "$art"
+    printf 'HEAVY_RED_EXECUTOR_EXIT=worktree-failed\n' >> "$art"
+    printf 'HEAVY_HELPER_MISSING=missing\n' >> "$art"
+    printf 'HEAVY_RED_HELPER_MISSING=missing\n' >> "$art"
+  fi
+  git worktree remove --force "$wt" >/dev/null 2>&1 || true
+  git worktree prune >/dev/null 2>&1 || true
+
   local ok=1
   token_is "$art" EXECUTOR_EXIT 0 || ok=0
   token_is "$art" REAL_PASS_LINE 1 || ok=0
   token_is "$art" SHIM_MARKER 1 || ok=0
   token_is "$art" TESTS_EXECUTED_GE1 1 || ok=0
   token_is "$art" HISTORICAL_UNTOUCHED 1 || ok=0
+  token_is "$art" HEAVY_EXECUTOR_EXIT 0 || ok=0
+  token_is "$art" HEAVY_REAL_PASS_LINE 1 || ok=0
+  token_is "$art" HEAVY_HELPER_MISSING 0 || ok=0
+  token_is "$art" HEAVY_RED_HELPER_MISSING 1 || ok=0
+  grep -Eq '^HEAVY_RED_EXECUTOR_EXIT=[1-9]' "$art" || ok=0
   [ "$ok" -eq 1 ] && finish PASS || finish FAIL
 }
 

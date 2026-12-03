@@ -49,9 +49,14 @@
 #   source 不改变调用方的 shell 选项（进入/退出各快照一次，见 D6）。
 
 # --- source 语义：快照调用方 shell 选项，导出函数后原样恢复（#2918 D6） ---
-GTG_RESTORE_OPTS=""
+# 不能用 `$(set +o)` 快照：bash 在命令替换子 shell 里关闭 errexit，快照会变成
+# `set +o errexit`，恢复时反而**关掉**调用方的 -e（#2918 Round 1 audit Bug 2）。
+# `$-` 是同一 shell 的直接展开；pipefail 用 `[[ -o pipefail ]]` 读取，同样不经过子 shell。
+GTG_ENTRY_FLAGS=""
+GTG_ENTRY_PIPEFAIL=0
 if [ "${BASH_SOURCE[0]}" != "${0}" ]; then
-  GTG_RESTORE_OPTS="$(set +o)"
+  GTG_ENTRY_FLAGS="$-"
+  [[ -o pipefail ]] && GTG_ENTRY_PIPEFAIL=1
   set +eu
 fi
 set -o pipefail
@@ -255,6 +260,14 @@ go() {
   return "$rc"
 }
 export -f go 2>/dev/null || GTG_FUNCTION_EXPORT=unavailable
+# child bash（`heavy-run.sh` → `heavy-lock.sh` 的 `bash -c`、以及显式 `bash -c "go test …"`）
+# 只继承**导出**的函数：只导出 go 会让 go() 在 child 里调用 helper 时报
+# `gtg_verify_log: command not found`，进而把通过的测试强制判成失败
+# （#2918 Round 1 audit Bug 1）。判据只有这一份，child 侧不得复制。
+for _gtg_fn in gtg_verify_log gtg_require_ran gtg_count_matches gtg_tests_executed gtg_tests_passed gtg_tests_skipped; do
+  export -f "$_gtg_fn" 2>/dev/null || GTG_FUNCTION_EXPORT=unavailable
+done
+unset _gtg_fn
 
 gtg_usage() {
   sed -n '2,60p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -355,7 +368,10 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
 fi
 
 # 恢复调用方 shell 选项（#2918 D6）；本文件不得改变调用方语义。
-if [ -n "${GTG_RESTORE_OPTS:-}" ]; then
-  eval "$GTG_RESTORE_OPTS"
-  unset GTG_RESTORE_OPTS
+if [ -n "${GTG_ENTRY_FLAGS:-}" ]; then
+  case "$GTG_ENTRY_FLAGS" in *e*) set -e ;; *) set +e ;; esac
+  case "$GTG_ENTRY_FLAGS" in *u*) set -u ;; *) set +u ;; esac
+  case "$GTG_ENTRY_FLAGS" in *f*) set -f ;; *) set +f ;; esac
+  if [ "${GTG_ENTRY_PIPEFAIL:-0}" = "1" ]; then set -o pipefail; else set +o pipefail; fi
+  unset GTG_ENTRY_FLAGS GTG_ENTRY_PIPEFAIL
 fi
