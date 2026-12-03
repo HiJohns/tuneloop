@@ -1,0 +1,19 @@
+# build=1.0.04bc8d642 # commit=04bc8d6428eba36e8a97ea3ab8163ab6cb312f15 # dirty=false
+
+## R2 受影响用例回归 + §2 翻转断言（HTTP/code 不变）
+TESTS_RUN=4
+TESTS_PASS=4
+TESTS_FAIL=0
+GO_TEST_EXIT=0
+FLIP_CASE=TestCreateRentalOrder
+FLIP_CASE_PASS=1
+--- PASS: TestIntegration_Scenario1_RentalClosedLoop (1.26s)
+--- PASS: TestPrepayMembership_AlreadyPaid_40002 (0.98s)
+--- PASS: TestCreateRentalOrder (1.06s)
+--- PASS: TestGetElectronicContract (0.95s)
+ASSERT TESTS_RUN=4 OK(min=4)
+ASSERT TESTS_PASS=4 OK(min=4)
+ASSERT TESTS_FAIL=0 OK
+ASSERT GO_TEST_EXIT=0 OK
+ASSERT FLIP_CASE_PASS=1 OK
+RESULT: PASS
