@@ -4006,10 +4006,14 @@ components/
 - **平台管理员**：展示「邀请平台员工」→ `POST /api/admin/platform-staff/invites {identifier}`
 - 邀请均需对方已注册（手机号/邮箱）；待对方在移动端「我的 → 系统消息」接受后生效。
 
-#### 3.28.4 网点成员管理 P2/P3 申请弹窗（`SiteMemberManagement.jsx`）
-- 网点管理员在「添加成员」提交后，若后端返回 `40311`（`data.need_apply=true`，因目标非本商户成员），弹出确认框：「您没有权限邀请该用户，需商户管理员同意。是否提出加入申请？」
-- 确认 → `POST /api/sites/:id/members/apply {identifier, role}` → 建 `pending_approval` 并通知商户管理员。
-- 覆盖 `existing`（P2 已注册）与 `new_users`（P3 未注册）两条分支。
+#### 3.28.4 网点成员管理 P2/P3 申请弹窗（`SiteMemberManagement.jsx`，#2114 / #2939）
+- 网点管理员在「添加成员」提交后，若后端判定目标「非本商户成员」（`data.need_apply=true`），弹出确认框：「您没有权限邀请该用户，需商户管理员同意。是否提出加入申请？」确认 → `POST /api/sites/:id/members/apply {identifier, role}` → 建 `pending_approval` 并通知商户管理员。
+- **两条错误形态都必须覆盖（#2939 运行时路径）**：
+  - `40311` 由后端以 **HTTP 403** 返回 → `frontend-pc/src/services/apiError.js::resolveHttpFailure`（#2563 契约）把它包成 `kind: 'throw'` 的 `ApiError`（`name='ApiError'`、`code=40311`）→ 因此**响应码分支不可达**，判定在 `handleSubmit` 的 `catch` 侧：`frontend-pc/src/utils/siteMemberApply.js::isNeedApplyError(error)` 为真 → `promptApply(buildSiteApplyPayload(...))`；
+  - `40911` 由后端以 **HTTP 409** 返回 → 传输层返回结果对象（`kind: 'result'`）→ 既有 `response.code === 40311 || response.code === 40911` 响应分支仍保留（两处：`existing` / `new_users`），改由同一 `buildSiteApplyPayload` 派生 payload。
+- **其它错误的处置**：非 need-apply 错误经 `userFacingErrorMessage(error, '操作失败')` 透出后端可读 `message`（禁止再一律弹「操作失败」；ASCII 技术串仍回落中文兜底，见 `docs/spec/api/api.md` §1.3）。
+- **payload 口径（D3）**：`identifier` 恒为 `{identifier, role}`——`existing` 取 手机号 → 邮箱 → 用户名，`new_users` 取 手机号 → 邮箱；统一 `trim`，不新增 `existingUser.*` 回退。
+- 覆盖 `existing`（P2 已注册，含 `same_tenant === false` 的前置引导）与 `new_users`（P3 未注册）两条业务分支。
 
 #### 3.28.5 PC 消息中心（`NotificationCenter.jsx`，顶栏铃铛）
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
@@ -4065,7 +4069,7 @@ components/
 
 - 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
 - 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
-- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）——当前实现下该分支表现为通用失败提示，**申请引导（`promptApply`）尚未接线**（接线缺陷由 #2939 跟踪，本规格不承诺引导已生效）。
+- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）→ 弹出「是否提出加入申请？」确认框（`40311` 走 HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定；`40911` 走 HTTP 409 结果对象的响应分支；两条路径详见 §3.28.4）。
 - 「申请加入」= `components/SiteMemberApplyModal.jsx`，字段 **手机号或邮箱（必填）/ 角色（默认网点员工，可选网点管理员）/ 备注（选填）**——**无姓名、无网点字段**（后端 `POST /api/sites/:id/members/apply` 的契约只有 `{identifier, role, note}`，网点取自路径参数，申请人 = 当前登录的网点管理员）。提交成功提示「已提交申请，等待商户管理员审批」；`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」（不用 3 秒 toast）；其它失败原样透出后端中文 `message`。
 - 网点管理员提交申请后状态为 `pending_approval`，由商户管理员在「邀请管理」审批（同意 → 发邀请 → 被邀请人接受 → 自动绑定网点 + 分配角色）。
 - 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
