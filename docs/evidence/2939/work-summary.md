@@ -21,7 +21,7 @@
 |---|------|------|----------|
 | F1 | SiteMemberManagement 的 `response.code === 40311 || 40911` 分支 | 40911 可达、40311 不可达 | **保持**（2 处未删），改由 buildSiteApplyPayload 派生 payload |
 | F2 | apiError.js 的 403 → `kind: 'throw'`（#2563） | 不变 | **保持**（本单不改传输层；回退会让 256 个无 else 分支调用点静默成功） |
-| F3 | catch 无差别 `message.error('操作失败')` | 40311 也被吞成通用 toast | **翻转**：need-apply → 确认框；其它 → userFacingErrorMessage 透出后端可读文案 |
+| F3 | catch 无差别 message.error('操作失败') | 40311 也被吞成通用 toast | **翻转**：need-apply → 确认框；其它 → userFacingErrorMessage 透出后端可读文案 |
 | F4 | catchGuardWiring-2700 的 RAW_RE 口径 | 覆盖 3 个站点 | **扩展**：本单新增 catch 走同一 helper，R2 对同站点做同口径断言（无裸 .message） |
 | F5 | siteFormConflictWiring 的 SiteManagement 断言 | 不涉及本组件 | **保持**（不改） |
 
