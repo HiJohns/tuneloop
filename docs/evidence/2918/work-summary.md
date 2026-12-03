@@ -24,7 +24,8 @@
 
 - fix 提交：`3026bb91f`（144 个执行器 `+2/−0`、守卫扩展、4 个新脚本、1 份运维文档）。
 - 证据提交：`2f9316458`（10 份合同产物 + `docs/evidence/2918/evidence.json` + 三份冻结批清单 +
-  `docs/evidence/2918/selector-allowlist.txt` + `docs/evidence/2918/plan.md` + 本摘要）。
+  `docs/evidence/2918/selector-allowlist.txt` + `docs/evidence/2918/plan.md` + 本摘要），其后追加
+  plan 快照（Rev.4）、R10 自引用引导与最终 gate 报告提交（远端 `origin/issue-2918` HEAD）。
 - 冻结批清单：`docs/evidence/2918/batch-1-files.txt`（S 类 49）、`docs/evidence/2918/batch-2-files.txt`
   （V 类 79）、`docs/evidence/2918/batch-3-files.txt`（F 类 16），合计 144 =
   base `WITH_GO_TEST(148) − GUARDED(4)`。
