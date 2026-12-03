@@ -140,11 +140,12 @@
         "docs/evidence/2918/pre-ready-2918.json"
       ],
       "assert": "jq 断言 summary.result==\"PASS\"、fail==0、P12 与 P13 为 PASS、P20 为 NA",
-      "actual": "R10 自引用行：先用 --dry-run 生成占位报告解除自引用（P12 要求产物先存在），随后以计划中的完整命令运行 gate；提交的 report 来自该完整运行，jq 复核 overall=PASS、fail=0、P12/P13=PASS、P20=N/A",
+      "actual": "R10 自引用行：先用 --dry-run 生成占位报告解除自引用，随后以计划命令完整运行。报告 schema 为 overall/checks（无 summary.result/fail 字段，见审计 Minor 2；assert 保持冻结原文）：overall=PASS，FAIL 计数 0，唯一 WARN 为 P4（计划命令未传 --affected-cmd，与 Round 1 审计记录一致）；P12/P13/P14/P17/P18/P19 PASS，P20 N/A，P5 N/A（仓库根无 go module / npm manifest，本单 Go 侧零改动）。本轮新增 tooling_commit 字段使 P18 由 WARN 变 PASS。",
       "expected": "PASS（0 FAIL）",
       "negative": "任一 P 检查 FAIL（含 P12 缺行、P13 未 push、P14 provenance 失配）→ FAIL",
       "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
       "pass": true
     }
-  ]
+  ],
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066"
 }

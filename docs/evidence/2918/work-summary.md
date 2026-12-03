@@ -154,15 +154,19 @@
 P1   PASS   plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope
 P2   PASS   Work Summary covers all 10 matrix rows with PASS/N/A
 P3   PASS   all referenced evidence paths exist and are durable
+P4   WARN   no --affected-cmd supplied; affected-package tests were not run（计划命令未带该参数，同 Round 1 审计记录）
+P5   N/A    no go.mod/package.json and no --full-gate-cmd: full gate not applicable
 P6   PASS   all changed files are declared in the Accepted Plan
 P11  PASS   fix commit(s) are ancestors of HEAD; worktree guard: PASS isolated worktree
 P12  PASS   Evidence Contract complete: 10 row(s) match the plan and have durable artifacts
 P13  PASS   fix commit and evidence artifacts are on origin/issue-2918
 P14  PASS   artifact provenance matches evidence (10 artifacts)
 P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P18  PASS   tooling_commit matches the running scripts (8f41a0c4974ce90acd4bc2d590c8667e025d4066)
 P19  PASS   claim-time base 07d6be1 is an ancestor of HEAD
+P20  N/A    independent issue: P5 owns the full gate
 REPORT: docs/evidence/2918/pre-ready-2918.json
-RESULT: PASS
+RESULT: PASS（0 FAIL，1 WARN = P4）
 ```
 
 *Model: DeepSeek V4.1 Flash 1017*
