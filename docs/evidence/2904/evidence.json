@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2904,
+  "build": "1.0.fefb72be1e",
+  "commit": "fefb72be1e397d75f27f35621ee33d78f0862cb7",
+  "dirty": false,
+  "plan_sha256": "8774d23d6a58fb6bd9c734afb785e6602358f158cb78a43354bf7170125167d5",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "Go 1.25 + 隔离 PostgreSQL 测试库（testfixtures，每 run 独立 schema）+ 基线实现文件覆盖对照（git show <base>:user_staff.go）",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2904.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2904/R1-redgreen.txt"
+      ],
+      "assert": "exit 0 且含 RED_EXIT 非 0、RED_FAIL_CASES>=2、GREEN_EXIT=0、GREEN_PASS_CASES>=2、RESTORE_OK=1",
+      "actual": "base 07d6be1f6 实现：RED_EXIT=1、RED_FAIL_CASES=2；HEAD 实现：GREEN_EXIT=0、GREEN_PASS_CASES=2；RESTORE_OK=1",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "base 版跑同一用例却 PASS（用例没覆盖影子行）、或 base 文件未恢复 → FAIL",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2904.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2904/R2-tests.txt"
+      ],
+      "assert": "exit 0 且含 TESTS_RUN>=5、TESTS_PASS>=5、TESTS_FAIL=0、GO_TEST_EXIT=0",
+      "actual": "TESTS_RUN=11、TESTS_PASS=8、TESTS_FAIL=0、GO_TEST_EXIT=0（含 #2429 两条 wire 回归 + 4 个新用例）",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "过度收紧（直属角色被判 false）→ 既有 #2429 用例 FAIL → TESTS_FAIL>0",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2904.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2904/R3-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0（全量业务用例由批次看板 #2450 承担）",
+      "expected": "PASS（2 项 token）",
+      "negative": "构建或编译冒烟非 0",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2904.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2904/R4-static.txt"
+      ],
+      "assert": "exit 0 且含 PREDICATE_USES>=1、OLD_PATTERN=0、INLINE_ROLE_COMPARE=0、MULTIROW_ORDERED=1、SCAN_ERROR_HANDLED=1",
+      "actual": "PREDICATE_USES=4、OLD_PATTERN=0、INLINE_ROLE_COMPARE=0、MULTIROW_ORDERED=1、SCAN_ERROR_HANDLED=1",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "保留旧判据/内联白名单/无排序/吞错误 → 对应 token 判红",
+      "negative_result": "任一断言不符即 RESULT: FAIL（脚本 exit 1）",
+      "pass": true
+    }
+  ]
+}

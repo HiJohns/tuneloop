@@ -1,0 +1,8 @@
+# build=1.0.fefb72be1e # commit=fefb72be1e397d75f27f35621ee33d78f0862cb7 # dirty=false
+TESTS_RUN=11
+TESTS_PASS=8
+TESTS_FAIL=0
+GO_TEST_EXIT=0
+R2_OK=1
+# TOKEN_ROWS=5 FAIL=0
+# RESULT=PASS
