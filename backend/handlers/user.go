@@ -1,8 +1,11 @@
 package handlers
 
 import (
-	"github.com/gin-gonic/gin"
 	"net/http"
+
+	"tuneloop-backend/bindmsg"
+
+	"github.com/gin-gonic/gin"
 )
 
 type User struct {
@@ -34,7 +37,7 @@ func SyncUser(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "invalid parameters",
+			"message": bindmsg.Message(err),
 		})
 		return
 	}

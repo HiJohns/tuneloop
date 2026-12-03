@@ -102,7 +102,7 @@ func TestSMTPConfig(c *gin.Context) {
 		To string `json:"to" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "收件邮箱必填"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	if _, err := mail.ParseAddress(strings.TrimSpace(req.To)); err != nil {
