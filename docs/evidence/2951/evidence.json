@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2951,
-  "build": "1.0.1c0931f3a",
-  "commit": "1c0931f3a6e5c60f5c60e1366257ab2f83e640a4",
+  "build": "1.0.24dfdbf17",
+  "commit": "24dfdbf174bbec2e45cc318884afda3642546ad1",
   "dirty": false,
   "plan_sha256": "896e8470eab62d98804e6b0fba06d56d8740cc3ef15c5023ad7e9e32f6b78b5b",
   "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
@@ -16,10 +16,10 @@
         "docs/evidence/2951/R1-unrouted-removal.txt"
       ],
       "assert": "命令 exit 0；产物含 USER_GO_PRESENT=0、SYNCUSER_DEFS=0、SYNCUSER_TYPES=0、HANDLERS_USER_REFS=0、ROUTE_USER_SYNC=0、RED_DETECT_DEFS=1、RED_DETECT_TYPES=1、RED_DETECT_ROUTE=1；首行 provenance",
-      "actual": "USER_GO_PRESENT=0、SYNCUSER_DEFS=0、SYNCUSER_TYPES=0、HANDLERS_USER_REFS=0、ROUTE_USER_SYNC=0；红样 RED_DETECT_DEFS=1、RED_DETECT_TYPES=1、RED_DETECT_ROUTE=1",
+      "actual": "USER_GO_PRESENT=0、SYNCUSER_DEFS=0、SYNCUSER_TYPES=0、HANDLERS_USER_REFS=0、ROUTE_USER_SYNC=0；红样（目录模式）RED_DETECT_DEFS=1、RED_DETECT_TYPES=1、RED_DETECT_ROUTE=1；同路径负例 RED_CLEAN_DETECT_DEFS=0、RED_CLEAN_DETECT_TYPES=0；正向控制（修前真实 user.go 目录）PREFIX_POSITIVE_DEFS=1、PREFIX_POSITIVE_TYPES=1、PREFIX_SOURCE_IS_PREFIX_TREE=1；SCANNER_ERROR=0（产物无 Is a directory）",
       "expected": "8 个 token 全部为期望值",
       "negative": "USER_GO_PRESENT=1（没删）或 SYNCUSER_DEFS>0（符号以别的文件回流）；或 RED_DETECT_*=0（检测器空转、断言无意义）",
-      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "negative_result": "实测：修前树 e040636f1（含 backend/handlers/user.go）上运行同一执行器 → SYNCUSER_DEFS=1、SYNCUSER_TYPES=1 → ASSERT_FAIL（exit 1）；干净目录 → RED_CLEAN_DETECT_*=0；红目录 → RED_DETECT_*=1。旧实现（grep -Eq 对目录 rc=2 当 0）在该树上恒输出 0，无法证伪。",
       "pass": true
     },
     {
@@ -30,10 +30,10 @@
         "docs/evidence/2951/R2-bind-gate.txt"
       ],
       "assert": "命令 exit 0；产物含 HANDWRITTEN_BIND_SITES=87、HANDWRITTEN_OK=14、BASELINE_MISS=0、BASELINE_DIFF=14、UNRESOLVED=0、ANCHOR_MISS=0、ANCHOR_NEW=14、ANCHOR_COVERED=93、HANDWRITTEN_NEW=0、BASELINE_ROW_ABSENT=1、RED_BASELINE_MISS=1",
-      "actual": "HANDWRITTEN_BIND_SITES=87、HANDWRITTEN_OK=14、BASELINE_MISS=0、BASELINE_DIFF=14、UNRESOLVED=0、ANCHOR_MISS=0、ANCHOR_NEW=14、ANCHOR_COVERED=93、HANDWRITTEN_NEW=0、BASELINE_ROW_ABSENT=1、RED_BASELINE_MISS=1",
+      "actual": "HANDWRITTEN_BIND_SITES=87、HANDWRITTEN_OK=14、BASELINE_MISS=0、BASELINE_DIFF=14、UNRESOLVED=0、ANCHOR_MISS=0、ANCHOR_NEW=14、ANCHOR_COVERED=93、HANDWRITTEN_NEW=0、BASELINE_ROW_ABSENT=1、RED_BASELINE_MISS=1；修前基线样本取自 prefix_tree()=e040636f1（删除 user.go 提交的父提交）",
       "expected": "11 个 token 全部为期望值",
       "negative": "BASELINE_MISS>0（代码删了基线没删）；或 RED_BASELINE_MISS=0（红样不成立，说明该断言测不到东西）；或 UNRESOLVED>0（闸门定位失败）",
-      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "negative_result": "实测：修前 88 行基线 + 修后代码 → RED_BASELINE_MISS=1（红样成立）；修后基线 → BASELINE_MISS=0。",
       "pass": true
     },
     {
