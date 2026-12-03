@@ -186,7 +186,8 @@ func TestCreateRentalOrder(t *testing.T) {
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	require.NoError(t, err)
 	assert.Equal(t, 20000, response.Code)
-	assert.Equal(t, "success", response.Message)
+	// #2797: 顾客可见文案中文化后期望串同步（HTTP/code 断言不变）。
+	assert.Equal(t, "下单成功", response.Message)
 	assert.NotEmpty(t, response.Data["order_id"])
 	assert.NotEmpty(t, response.Data["lease_id"])
 	// #2339 D5：CalculateDays 含结束日（1/1–1/15 = 15 天）+ 押金 500 → 650。

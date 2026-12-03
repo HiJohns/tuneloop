@@ -54,7 +54,7 @@ func CalculatePayment(c *gin.Context) {
 	switch req.Type {
 	case "rent", "repair_service", "repair", "requote", "damage", "refund", "deposit-refund", "renewal", "payment_shortfall":
 		if _, err := uuid.Parse(req.ID); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "id is required and must be a valid uuid"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请提供有效的乐器标识"})
 			return
 		}
 	}
@@ -98,7 +98,7 @@ func CalculatePayment(c *gin.Context) {
 			return
 		}
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid type"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "不支持的计算类型，请检查后重试"})
 		return
 	}
 

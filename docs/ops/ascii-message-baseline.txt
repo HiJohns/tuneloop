@@ -396,37 +396,10 @@ backend/handlers/notification.go	Failed to mark notification as read	1
 backend/handlers/notification.go	Failed to resolve user	5
 backend/handlers/notification.go	notification not found	2
 backend/handlers/notification.go	success	2
-backend/handlers/order.go	cannot cancel order in current status	1
-backend/handlers/order.go	failed to aggregate transit fees	2
-backend/handlers/order.go	failed to cancel order	2
-backend/handlers/order.go	failed to fetch order: 	1
-backend/handlers/order.go	failed to query order links	1
-backend/handlers/order.go	failed to query orders	1
-backend/handlers/order.go	failed to record status history: 	1
-backend/handlers/order.go	failed to update delivery address: 	1
-backend/handlers/order.go	failed to update deposit tier	1
-backend/handlers/order.go	failed to update instrument status: 	1
-backend/handlers/order.go	failed to update order status: 	4
 backend/handlers/order.go	instrument not found	2
 backend/handlers/order.go	invalid request	1
-backend/handlers/order.go	no fields to update	1
-backend/handlers/order.go	not your order	2
-backend/handlers/order.go	order can only be cancelled by staff when status is paid or pending_shipment	1
-backend/handlers/order.go	order can only be cancelled when status is reserved or paid	1
-backend/handlers/order.go	order can only be paid when status is reserved	1
-backend/handlers/order.go	order can only be picked up when status is paid	1
-backend/handlers/order.go	order can only be returned when status is in_lease	1
-backend/handlers/order.go	order id required	1
 backend/handlers/order.go	order not found	12
 backend/handlers/order.go	order_id is required	8
-backend/handlers/order.go	out_trade_no is required	1
-backend/handlers/order.go	payment session not found	1
-backend/handlers/order.go	sn parameter is required	1
-backend/handlers/order.go	update failed: 	1
-backend/handlers/order.go	updated	1
-backend/handlers/order_terminate.go	failed to persist deposit refund	1
-backend/handlers/order_terminate.go	failed to release inventory	1
-backend/handlers/order_terminate.go	failed to terminate order	1
 backend/handlers/order_terminate.go	order id is required	1
 backend/handlers/order_terminate.go	order not found	1
 backend/handlers/ownership.go	certificate not found	1
@@ -434,8 +407,6 @@ backend/handlers/ownership.go	failed to generate PDF	1
 backend/handlers/ownership.go	order id is required	3
 backend/handlers/ownership.go	ownership not found	1
 backend/handlers/ownership.go	transfer failed: 	1
-backend/handlers/payment_calculate.go	id is required and must be a valid uuid	1
-backend/handlers/payment_calculate.go	invalid type	1
 backend/handlers/payscore_handler.go	instrument price is required for credit assessment	1
 backend/handlers/permission_manage.go	cannot grant permission you don't have: 	1
 backend/handlers/permission_manage.go	failed to count users: 	1
@@ -769,10 +740,6 @@ backend/handlers/technician_profile.go	updated	1
 backend/handlers/technician_profile.go	user is not in this merchant	1
 backend/handlers/technician_profile.go	user not found	1
 backend/handlers/technician_profile.go	user_id is required	1
-backend/handlers/transit_order.go	photos required	1
-backend/handlers/transit_order.go	received	1
-backend/handlers/transit_order.go	repacked	1
-backend/handlers/transit_order.go	shipped	1
 backend/handlers/transit_order.go	tracking number required	1
 backend/handlers/transit_route.go	deleted	1
 backend/handlers/transit_route.go	failed to create	1
@@ -807,23 +774,7 @@ backend/handlers/user_management_idcard.go	user not found	2
 backend/handlers/user_onboarding.go	invalid side, must be front or back	1
 backend/handlers/user_onboarding.go	user not found	7
 backend/handlers/user_points.go	user not found	2
-backend/handlers/user_rental.go	failed to calculate pricing	1
-backend/handlers/user_rental.go	failed to commit transaction	2
-backend/handlers/user_rental.go	failed to compute points balance	1
-backend/handlers/user_rental.go	failed to create contract	1
-backend/handlers/user_rental.go	failed to create contract for 	1
-backend/handlers/user_rental.go	failed to create order for 	1
-backend/handlers/user_rental.go	failed to create order: 	1
-backend/handlers/user_rental.go	failed to create user record: 	2
-backend/handlers/user_rental.go	failed to deduct points	1
-backend/handlers/user_rental.go	failed to link guarantors	1
-backend/handlers/user_rental.go	failed to link guarantors for 	1
-backend/handlers/user_rental.go	failed to query contracts: 	1
 backend/handlers/user_rental.go	failed to query pricing config	3
-backend/handlers/user_rental.go	failed to record transaction	1
-backend/handlers/user_rental.go	failed to reserve instrument	1
-backend/handlers/user_rental.go	failed to reserve instrument 	1
-backend/handlers/user_rental.go	success	2
 backend/handlers/user_rental.go	user sync failed	2
 backend/handlers/user_settlement.go	failed to close order	1
 backend/handlers/user_settlement.go	failed to create refund record	1
@@ -917,27 +868,10 @@ backend/handlers/wechatpay_admin.go	out_trade_no required	1
 backend/handlers/wechatpay_admin.go	payment record not found	1
 backend/handlers/wechatpay_admin.go	query failed	1
 backend/handlers/wechatpay_admin.go	query failed: 	1
-backend/handlers/wechatpay_callback.go	invalid body	1
-backend/handlers/wechatpay_callback.go	ok	2
-backend/handlers/wechatpay_callback.go	processing failed	1
-backend/handlers/wechatpay_callback.go	refund processing failed	1
-backend/handlers/wechatpay_callback.go	verification failed	1
-backend/handlers/wechatpay_prepay.go	amount must be positive	1
 backend/handlers/wechatpay_prepay.go	failed to create payment record	1
-backend/handlers/wechatpay_prepay.go	failed to create payment: 	4
 backend/handlers/wechatpay_prepay.go	failed to save payment record	8
-backend/handlers/wechatpay_prepay.go	failed to update deposit tier	1
-backend/handlers/wechatpay_prepay.go	invalid order_type, must be rent/repair/damage/renewal/membership/payment_shortfall/loss	1
 backend/handlers/wechatpay_prepay.go	membership payment requires open_id	1
-backend/handlers/wechatpay_prepay.go	no pending loss shortfall to pay	1
-backend/handlers/wechatpay_prepay.go	no pending shortfall to pay	1
-backend/handlers/wechatpay_prepay.go	order_id is required for 	1
-backend/handlers/wechatpay_prepay.go	payment record not found	1
-backend/handlers/wechatpay_prepay.go	payment side effects failed	1
-backend/handlers/wechatpay_prepay.go	query failed: 	1
 backend/handlers/wechatpay_prepay.go	registration session not found or not pending	1
-backend/handlers/wechatpay_prepay.go	renewal payment requires open_id	1
-backend/handlers/wechatpay_prepay.go	repair service is not payable in current status	1
 backend/middleware/audit_logger.go	cannot read request body	1
 backend/middleware/iam.go	account_inactive	1
 backend/middleware/iam.go	account_not_found	1
