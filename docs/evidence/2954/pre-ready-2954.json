@@ -1,6 +1,6 @@
 {
   "issue": 2954,
-  "overall": "FAIL",
+  "overall": "PASS",
   "plan": "docs/evidence/2954/plan.md",
   "plan_sha256": "d17d9d61eb1bf678fdea5061e0f3a637a6b6a45eba968aee08771e1a9b8a2c9c",
   "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2954/work-summary.md",
-  "timestamp": "20261203-154809",
+  "timestamp": "20261203-154852",
   "checks": [
     {
       "id": "P1",
@@ -19,13 +19,13 @@
     },
     {
       "id": "P2",
-      "status": "FAIL",
-      "detail": "Work Summary does not cover the matrix:; row has no status cell: R1 GetSites 已移除且无残留引用"
+      "status": "PASS",
+      "detail": "Work Summary covers all 3 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: 127.0.0.1:15433 build=1.0.5b00d16ab c.File(\"data/sites.json\") docs/evidence/2954/pre-ready-2954.json handlers.GetSites handlers.GetSites\\b pre-ready-check.sh scan-bind-code.sh scripts/lock-dir.sh siteHandler.ListSites"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R3: artifact not found: docs/evidence/2954/pre-ready-2954.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 3 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/2954/pre-ready-2954.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (3 artifacts)"
     },
     {
       "id": "P18",
@@ -75,7 +75,7 @@
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "detail": "sub-task: full gate belongs to the parent/batch gate"
     },
     {
       "id": "P6",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-2954: docs/evidence/2954/pre-ready-2954.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2954"
     }
   ]
 }
