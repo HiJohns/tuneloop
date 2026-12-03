@@ -1,7 +1,7 @@
 {
   "issue": 2918,
-  "overall": "FAIL",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2918/tmp/pre-ready-2918.6kBNr2/plan.md",
+  "overall": "PASS",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2918/tmp/pre-ready-2918.YD90RW/plan.md",
   "plan_sha256": "17a48b92ac20a5dcae112260fef34118d3e217206108f1b43d620609ff1b25df",
   "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2918/work-summary.md",
-  "timestamp": "20261203-041617",
+  "timestamp": "20261203-041954",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: docs/evidence/2918/pre-ready-2918.json"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R10: pass must be true (got: false); R10: exit must be 0 (got: 1); R10: artifact not found: docs/evidence/2918/pre-ready-2918.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 10 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/2918/pre-ready-2918.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (10 artifacts)"
     },
     {
       "id": "P18",
@@ -75,7 +75,7 @@
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "detail": "no go.mod/package.json and no --full-gate-cmd: full gate not applicable"
     },
     {
       "id": "P6",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-2918: docs/evidence/2918/pre-ready-2918.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2918"
     }
   ]
 }

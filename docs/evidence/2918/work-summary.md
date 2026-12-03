@@ -3,79 +3,83 @@
 ### 1. 修改内容
 
 - `scripts/go-test-guard.sh`：从「可 source 的断言函数」扩展为「可 source 的运行时守卫」。
-  - 新增 `gtg_verify_log <log> <label>`：verbose / `-json` / non-verbose 三形态判定，
-    判据只来自运行日志计数（不看选择器文本、不看调用方退出码）；非 verbose 下
-    「`[no tests to run]` / `[no test files]` 覆盖全部 `ok` 行」或「无 `ok` 行」⇒ FAIL。
-  - 新增 `go()` 包装器（source 后自动启用并 `export -f`）：只拦截 `go test`，输出旁路
-    复制到 `$GTG_LOG_DIR` 后交 `gtg_verify_log` 判定，返回「测试退出码 或 守卫失败」；
-    编译冒烟（`-run '^$'` / `-c` / `-o`）显式豁免并打印
-    `ZERO_CASE_GUARD: exempt (compile-smoke)`；`GTG_DISABLE=1` 可关、`GTG_KEEP_LOG=1` 保留日志。
-  - source 进入/退出各快照一次 shell 选项（D6：不改变调用方 `set -u`/`pipefail`/`-e`）。
+  - 新增 `gtg_verify_log <log> <label>`：verbose / `-json` / non-verbose 三形态判定，判据只来自
+    运行日志计数（不看选择器文本、不看调用方退出码）；非 verbose 下「`[no tests to run]` /
+    `[no test files]` 覆盖全部 `ok` 行」或「无 `ok` 行」⇒ FAIL。
+  - 新增 `go()` 包装器（source 后自动启用并 `export -f`）：只拦截 `go test`，输出旁路复制到
+    `$GTG_LOG_DIR` 后交 `gtg_verify_log` 判定，返回「测试退出码 或 守卫失败」；编译冒烟
+    （`-run '^$'` / `-c` / `-o`）显式豁免并打印 `ZERO_CASE_GUARD: exempt (compile-smoke)`；
+    `GTG_DISABLE=1` 可关、`GTG_KEEP_LOG=1` 保留日志。
+  - source 进入/退出各快照一次 shell 选项（D6：不改变调用方 `set -u` / `pipefail` / `-e`）。
   - 既有对外面（`--log` / `--self-test` / `gtg_require_ran` 与 9 个自检 token 值）保持不变，
     #2852 已验收的证据口径不受影响。
-- 接线：base 清点出的 **144 个**未接入执行器各 **+2 行**（shebang 后注释 + source），
-  不改任何调用点、产物路径、token 与退出码语义。
-- 新增：`scripts/run-go-test-verified.sh`（包装器不可达点的显式入口）、
-  `scripts/audit-verify-guard.py`（清点/冻结批/strict/死选择器/自检）、
+- 接线：base 清点出的 **144 个**未接入执行器各 **+2 行**（shebang 后注释 + source），不改任何
+  调用点、产物路径、token 与退出码语义。
+- 新增脚本与文档：`scripts/run-go-test-verified.sh`（包装器不可达点的显式入口）、
+  `scripts/audit-verify-guard.py`（清点 / 冻结批 / strict / 死选择器 / 自检）、
   `scripts/verify-2918.sh`（本单 r1–r9 证据执行器）、
-  `scripts/fixtures/gtg-synthetic-executor.sh`（R2 合成执行器）、
-  `docs/ops/verify-guard.md`（接入与坑位说明）。
+  `scripts/fixtures/gtg-synthetic-executor.sh`（R2 合成执行器）、`docs/ops/verify-guard.md`。
 
 ### 2. 文件与提交
 
-- 提交：`fix(issue-2918)` = `3026bb91f`（144 个执行器 `+2/−0`、守卫扩展、4 个新脚本、1 份运维文档）
-- 证据：`docs(evidence): issue-2918`（10 份产物 + `evidence.json` + 冻结批清单 + allowlist）
-- 冻结批清单：`docs/evidence/2918/batch-1-files.txt`（S 类 49）、`batch-2-files.txt`（V 类 79）、
-  `batch-3-files.txt`（F 类 16），合计 144 = base `WITH_GO_TEST(148) − GUARDED(4)`。
+- fix 提交：`3026bb91f`（144 个执行器 `+2/−0`、守卫扩展、4 个新脚本、1 份运维文档）。
+- 证据提交：`2f9316458`（10 份合同产物 + `docs/evidence/2918/evidence.json` + 三份冻结批清单 +
+  `docs/evidence/2918/selector-allowlist.txt` + `docs/evidence/2918/plan.md` + 本摘要）。
+- 冻结批清单：`docs/evidence/2918/batch-1-files.txt`（S 类 49）、`docs/evidence/2918/batch-2-files.txt`
+  （V 类 79）、`docs/evidence/2918/batch-3-files.txt`（F 类 16），合计 144 =
+  base `WITH_GO_TEST(148) − GUARDED(4)`。
+- Remote：`remote: origin/issue-2918@3026bb91f; fix=3026bb91f pushed=yes; evidence=2f9316458 pushed=yes`。
 
 ### 3. 验证层级
 
-- 本单不改任何业务代码/测试（`backend/**`、`frontend-*/**`），行级验证为：
-  r1/r2（合成夹具 + middleware 包真实 `go test`）、r9（`verify-2423.sh r1`，services 纯函数，无 PG）。
-- 全量 `go build ./...` / 全量测试由 pre-ready **P5 baseline 差分**承担（本单不新增 Gate Scope）。
-- 受影响的「业务」只有仓库脚本：`bash -n`（147 个）与 `py_compile` 由 R8 覆盖。
+- 本单不改任何业务代码/测试（`backend/**`、`frontend-*/**`），行级验证为：r1/r2（合成夹具 +
+  middleware 包真实 `go test`）、r9（`scripts/verify-2423.sh` 的 r1 行，services 纯函数，无 PG）。
+- 全量 `go build ./...`：本单单独执行通过（`backend` 下 exit 0，经 host 重命令锁）。
+- 全量测试在 pre-ready P5 侧判为 N/A：仓库根没有 Go module / npm manifest，本单也未新增
+  `--full-gate-cmd`；Go 侧零改动。按 #2651 吞吐规则，本单的全量回归不落在行级命令里。
+- 受影响的「业务」只有仓库脚本：147 个脚本的 `bash -n` 与 `py_compile` 由 R8 覆盖。
 
 ### 4. 红绿实证
 
-- 死选择器：`bash scripts/fixtures/gtg-synthetic-executor.sh` 生成的 `dead.sh`
+- 死选择器：`scripts/fixtures/gtg-synthetic-executor.sh` 生成的死选择器执行器
   （`-run '^TestNoSuchGuardFixture_9999$'`）在接线后的守卫下 **exit 1** 且产物含
-  `ZERO_CASE_GUARD=FAIL`（R2 `DEAD_SELECTOR_EXIT=1` / `DEAD_SELECTOR_MARKER=1`）。
-  同一形态在接线前是 `ok … [no tests to run]` + exit 0（#2852 已记录的历史缺陷）。
+  `ZERO_CASE_GUARD=FAIL`（R2：`DEAD_SELECTOR_EXIT=1` / `DEAD_SELECTOR_MARKER=1`）。
+  同一形态在接线前是 `ok … [no tests to run]` + exit 0（#2852 记录的历史缺陷形态）。
 - 零用例日志（verbose / non-verbose 两种形态）判红、真用例判绿、全 skip 判红（R1）。
-- 真实执行器回归：`verify-2423.sh r1` 重跑 exit 0，产物仍含
-  `--- PASS: TestComputeRefundSpecT23_2423` 且新增 `ZERO_CASE_GUARD=PASS`
-  / `TESTS_EXECUTED=1`；历史 `docs/evidence/2423/R1-t23.txt` sha256 未变（R9）。
+- 真实执行器回归：`scripts/verify-2423.sh` 的 r1 行重跑 exit 0，产物仍含
+  `--- PASS: TestComputeRefundSpecT23_2423`，且新增 `ZERO_CASE_GUARD=PASS` / `TESTS_EXECUTED=1`；
+  历史 `docs/evidence/2423/R1-t23.txt` 的 sha256 未变（R9）。
 
-### 5. Accepted Plan 对照（逐条）
+### 5. Accepted Plan 对照（逐条，n/n 完成）
 
 | 计划项（Rev.3） | 状态 | 证据 |
 |---|---|---|
-| §3.1 守卫扩展（`gtg_verify_log` / `go()` / 编译冒烟豁免 / D6 选项快照） | 完成 | R1、R2 |
-| §3.2 显式入口 `scripts/run-go-test-verified.sh` | 完成 | R2 `RUNNER_EXIT=0` |
-| §3.3 清点工具（`--ref` / `--out` / `--strict` / `--selectors` / `--self-test` / `--freeze-batches`） | 完成 | R3、R4–R6、R7 |
-| §3.4 执行器接线（+2 行/文件，范围 = base 清点） | 完成（144 个） | R3、R8 |
-| §3.5 证据执行器 r1–r9 | 完成 | R1–R9 |
-| §3.6 计划源同步（`plan.md` 与最新 Accepted Plan 逐字一致） | 完成 | `plan-source.sh --fresh` = `PLAN_SOURCE: FRESH sha=fe2679b0…` |
-| D2 不改写既有调用点 | 遵守（`git diff` 仅 +2/−0） | R8 `NON_CONVERSION_HUNKS=0` |
-| D5 既有 9 个自检 token 不变 | 遵守 | R1 `SELFTEST=PASS` + `verify-2852.sh r1` 口径不变 |
-| D9 不改产物路径/token/退出码语义 | 遵守 | R8 `REMOVED_LINES=0`、`NON_CONVERSION_HUNKS=0` |
-| D13 计数由工具产出、不写死 | 遵守（R3 只断言文件集事实/恒等式/下界/确定性） | R3 |
-| D14 主类别 S>V>F、单文件单批 | 遵守（49/79/16，互斥且合计 144） | R3 `BATCH_INVENTORY_MATCH=1` |
+| §3.1 守卫扩展（`gtg_verify_log` / `go()` / 编译冒烟豁免 / D6 选项快照） | 完成 | `docs/evidence/2918/R1-guard-selftest.txt`、`docs/evidence/2918/R2-shim-runtime.txt` |
+| §3.2 显式入口 `scripts/run-go-test-verified.sh` | 完成 | `docs/evidence/2918/R2-shim-runtime.txt`（`RUNNER_EXIT=0`） |
+| §3.3 清点工具（`--ref` / `--out` / `--strict` / `--selectors` / `--self-test` / `--freeze-batches`） | 完成 | `docs/evidence/2918/R3-inventory-baseline.tsv`、`docs/evidence/2918/R7-strict-audit.tsv` |
+| §3.4 执行器接线（+2 行/文件，范围 = base 清点） | 完成（144 个） | `docs/evidence/2918/R8-syntax-and-diff.txt` |
+| §3.5 证据执行器 r1–r9 | 完成 | `docs/evidence/2918/R1-guard-selftest.txt` … `docs/evidence/2918/R9-real-executor.txt` |
+| §3.6 计划源同步（`docs/evidence/2918/plan.md` 与最新 Accepted Plan 逐字一致） | 完成 | `scripts/plan-source.sh --fresh` = `PLAN_SOURCE: FRESH sha=fe2679b0…` |
+| D2 不改写既有调用点 | 遵守（`git diff` 仅 +2/−0） | `docs/evidence/2918/R8-syntax-and-diff.txt`（`NON_CONVERSION_HUNKS=0`） |
+| D5 既有 9 个自检 token 不变 | 遵守 | `docs/evidence/2918/R1-guard-selftest.txt`（`SELFTEST=PASS`） |
+| D9 不改产物路径 / token / 退出码语义 | 遵守 | `docs/evidence/2918/R8-syntax-and-diff.txt`（`REMOVED_LINES=0`） |
+| D13 计数由工具产出、不写死 | 遵守（R3 只断言文件集事实 / 恒等式 / 下界 / 确定性） | `docs/evidence/2918/R3-inventory-baseline.tsv` |
+| D14 主类别 S>V>F、单文件单批 | 遵守（49/79/16，互斥且合计 144） | `docs/evidence/2918/R3-inventory-baseline.tsv`（`BATCH_INVENTORY_MATCH=1`） |
 
 ### 6. 矩阵 n/n
 
-| 矩阵行 | 状态 | 证据 |
+| 变更点 | 状态 | 证据 |
 |---|---|---|
-| R1 判据红绿（verbose 零/全 skip、真用例、non-verbose、json、编译冒烟豁免） | PASS | `docs/evidence/2918/R1-guard-selftest.txt` |
-| R2 shim 运行期四形态 + 显式 runner | PASS | `docs/evidence/2918/R2-shim-runtime.txt` |
-| R3 base 清点（文件集事实 + 恒等式 + 确定性 + 冻结批一致性） | PASS | `docs/evidence/2918/R3-inventory-baseline.tsv` |
-| R4 批 1（S 类 49）覆盖 + 负例自检 | PASS | `docs/evidence/2918/R4-batch1-audit.tsv` |
-| R5 批 2（V 类 79）覆盖 + 负例自检 | PASS | `docs/evidence/2918/R5-batch2-audit.tsv` |
-| R6 批 3（F 类 16）覆盖 + 负例自检 | PASS | `docs/evidence/2918/R6-batch3-audit.tsv` |
-| R7 HEAD strict 覆盖 + 选择器存活清点 | PASS | `docs/evidence/2918/R7-strict-audit.tsv` |
-| R8 语法 + diff 形态恒等式 | PASS | `docs/evidence/2918/R8-syntax-and-diff.txt` |
-| R9 真实执行器回归 | PASS | `docs/evidence/2918/R9-real-executor.txt` |
-| R10 pre-ready 门禁 | PASS | `docs/evidence/2918/pre-ready-2918.json` |
+| R1 判据红绿：verbose 零用例/全 skip FAIL、真用例 PASS、non-verbose 零 FAIL、json PASS、编译冒烟 exempt | PASS | `docs/evidence/2918/R1-guard-selftest.txt` |
+| R2 shim 运行期：真选择器 PASS、死选择器 FAIL、无选择器全包 PASS、编译冒烟 exempt | PASS | `docs/evidence/2918/R2-shim-runtime.txt` |
+| R3 基线清点：解析器无关的文件集事实 + 恒等式 + 确定性 + 冻结批清单一致性（不写死计数） | PASS | `docs/evidence/2918/R3-inventory-baseline.tsv` |
+| R4 批 1（S 类）覆盖审计 + 负例自检 | PASS | `docs/evidence/2918/R4-batch1-audit.tsv` |
+| R5 批 2（V 类）覆盖审计 + 负例自检 | PASS | `docs/evidence/2918/R5-batch2-audit.tsv` |
+| R6 批 3（F 类）覆盖审计 + 负例自检 | PASS | `docs/evidence/2918/R6-batch3-audit.tsv` |
+| R7 HEAD strict 覆盖 + 死选择器清点（allowlist 3 gated） | PASS | `docs/evidence/2918/R7-strict-audit.tsv` |
+| R8 语法 + diff 形态恒等式（每文件 +2/-0，无其它 hunk） | PASS | `docs/evidence/2918/R8-syntax-and-diff.txt` |
+| R9 真实执行器回归：既有 PASS 行仍在 + 守卫标记出现 + 历史产物未动 | PASS | `docs/evidence/2918/R9-real-executor.txt` |
+| R10 门禁：pre-ready 全 PASS（P12 合同完整、P13 push、P20 N/A） | PASS | `docs/evidence/2918/pre-ready-2918.json` |
 
 ### 7. Evidence Contract
 
@@ -98,23 +102,24 @@
 
 | 行 | artifact | assertions（可执行断言） |
 |---|---|---|
-| R1 | `R1-guard-selftest.txt` | `SELFTEST=PASS`、`VERBOSE_ZERO_EXIT=1`、`VERBOSE_ZERO_MARKER=1`、`ALL_SKIP_EXIT=1`、`VERBOSE_REAL_EXIT=0`、`NONVERBOSE_ZERO_EXIT=1`、`NONVERBOSE_REAL_EXIT=0`、`JSON_SELECTOR_EXIT=0`、`COMPILE_SMOKE_EXEMPT=1`、`SOURCE_OPTIONS_PRESERVED=1`、`RESULT: PASS` |
-| R2 | `R2-shim-runtime.txt` | `REAL_SELECTOR_EXIT=0`、`REAL_SELECTOR_EXECUTED_GE1=1`、`DEAD_SELECTOR_EXIT=1`、`DEAD_SELECTOR_MARKER=1`、`FULL_PKG_EXIT=0`、`COMPILE_SMOKE_EXEMPT=1`、`RUNNER_EXIT=0`、`RESULT: PASS` |
-| R3 | `R3-inventory-baseline.tsv` | `GUARDED_BEFORE=4`、`GUARDED_NAMES_MATCH=1`、`WITH_GO_TEST_GE_145=1`、`UNGUARDED_IDENTITY=1`、`RAW_GO_TEST_OCCURRENCES_GE_400=1`、`INVOCATIONS_GE_FILES=1`、`CATEGORY_SUM_IDENTITY=1`、`LITERAL_GE_50=1`、`VARIABLE_GE_100=1`、`NO_SELECTOR_GE_50=1`、`COMPILE_SMOKE_GE_30=1`、`TOOL_DETERMINISTIC=1`、`BATCH_TOTAL_MATCH_UNGUARDED=1`、`BATCH_LISTS_DISJOINT=1`、`BATCH_NONEMPTY=3`、`BATCH_INVENTORY_MATCH=1`、`BATCH_LISTS_MATCH_BASELINE=1`、`RESULT: PASS` |
-| R4 | `R4-batch1-audit.tsv` | `BATCH=1`、`BATCH_FILES=49`、`BATCH_FILES_MATCH_LIST=1`、`BATCH_UNGUARDED=0`、`BATCH_INVOCATIONS_GE_1=1`、`AUDIT_SELFTEST_DETECTS_UNGUARDED=1`、`RESULT: PASS` |
-| R5 | `R5-batch2-audit.tsv` | `BATCH=2`、`BATCH_FILES=79`、`BATCH_FILES_MATCH_LIST=1`、`BATCH_UNGUARDED=0`、`BATCH_INVOCATIONS_GE_1=1`、`AUDIT_SELFTEST_DETECTS_UNGUARDED=1`、`RESULT: PASS` |
-| R6 | `R6-batch3-audit.tsv` | `BATCH=3`、`BATCH_FILES=16`、`BATCH_FILES_MATCH_LIST=1`、`BATCH_UNGUARDED=0`、`BATCH_INVOCATIONS_GE_1=1`、`AUDIT_SELFTEST_DETECTS_UNGUARDED=1`、`RESULT: PASS` |
-| R7 | `R7-strict-audit.tsv` | `TOTAL_FILES_WITH_GO_TEST=149`、`GUARDED_FILES=149`、`GUARDED_EQ_TOTAL=1`、`UNGUARDED_FILES=0`、`DEAD_UNEXEMPTED=0`、`GATED_DEAD=3`、`SELECTORS_RESOLVED_GE_100=1`、`AUDIT_SELFTEST_DETECTS_DEAD_SELECTOR=1`、`RESULT: PASS` |
-| R8 | `R8-syntax-and-diff.txt` | `BASH_N_FILES=147`、`BASH_N_FAIL=0`、`PY_COMPILE_OK=1`、`VERIFY_FILES_CHANGED=144`、`VERIFY_FILES_CHANGED_MATCH_BATCH_TOTAL=1`、`ADDED_LINES=288`、`ADDED_LINES_EQ_2X=1`、`REMOVED_LINES=0`、`NON_CONVERSION_HUNKS=0`、`RESULT: PASS` |
-| R9 | `R9-real-executor.txt` | `EXECUTOR_EXIT=0`、`REAL_PASS_LINE=1`、`SHIM_MARKER=1`、`TESTS_EXECUTED_GE1=1`、`HISTORICAL_UNTOUCHED=1`、`RESULT: PASS` |
+| R1 | `docs/evidence/2918/R1-guard-selftest.txt` | `SELFTEST=PASS`、`VERBOSE_ZERO_EXIT=1`、`VERBOSE_ZERO_MARKER=1`、`ALL_SKIP_EXIT=1`、`VERBOSE_REAL_EXIT=0`、`NONVERBOSE_ZERO_EXIT=1`、`NONVERBOSE_REAL_EXIT=0`、`JSON_SELECTOR_EXIT=0`、`COMPILE_SMOKE_EXEMPT=1`、`SOURCE_OPTIONS_PRESERVED=1`、`RESULT: PASS` |
+| R2 | `docs/evidence/2918/R2-shim-runtime.txt` | `REAL_SELECTOR_EXIT=0`、`REAL_SELECTOR_EXECUTED_GE1=1`、`DEAD_SELECTOR_EXIT=1`、`DEAD_SELECTOR_MARKER=1`、`FULL_PKG_EXIT=0`、`COMPILE_SMOKE_EXEMPT=1`、`RUNNER_EXIT=0`、`RESULT: PASS` |
+| R3 | `docs/evidence/2918/R3-inventory-baseline.tsv` | `GUARDED_BEFORE=4`、`GUARDED_NAMES_MATCH=1`、`WITH_GO_TEST_GE_145=1`、`UNGUARDED_IDENTITY=1`、`RAW_GO_TEST_OCCURRENCES_GE_400=1`、`INVOCATIONS_GE_FILES=1`、`CATEGORY_SUM_IDENTITY=1`、`LITERAL_GE_50=1`、`VARIABLE_GE_100=1`、`NO_SELECTOR_GE_50=1`、`COMPILE_SMOKE_GE_30=1`、`TOOL_DETERMINISTIC=1`、`BATCH_TOTAL_MATCH_UNGUARDED=1`、`BATCH_LISTS_DISJOINT=1`、`BATCH_NONEMPTY=3`、`BATCH_INVENTORY_MATCH=1`、`BATCH_LISTS_MATCH_BASELINE=1`、`RESULT: PASS` |
+| R4 | `docs/evidence/2918/R4-batch1-audit.tsv` | `BATCH=1`、`BATCH_FILES=49`、`BATCH_FILES_MATCH_LIST=1`、`BATCH_UNGUARDED=0`、`BATCH_INVOCATIONS_GE_1=1`、`AUDIT_SELFTEST_DETECTS_UNGUARDED=1`、`RESULT: PASS` |
+| R5 | `docs/evidence/2918/R5-batch2-audit.tsv` | `BATCH=2`、`BATCH_FILES=79`、`BATCH_FILES_MATCH_LIST=1`、`BATCH_UNGUARDED=0`、`BATCH_INVOCATIONS_GE_1=1`、`AUDIT_SELFTEST_DETECTS_UNGUARDED=1`、`RESULT: PASS` |
+| R6 | `docs/evidence/2918/R6-batch3-audit.tsv` | `BATCH=3`、`BATCH_FILES=16`、`BATCH_FILES_MATCH_LIST=1`、`BATCH_UNGUARDED=0`、`BATCH_INVOCATIONS_GE_1=1`、`AUDIT_SELFTEST_DETECTS_UNGUARDED=1`、`RESULT: PASS` |
+| R7 | `docs/evidence/2918/R7-strict-audit.tsv` | `TOTAL_FILES_WITH_GO_TEST=149`、`GUARDED_FILES=149`、`GUARDED_EQ_TOTAL=1`、`UNGUARDED_FILES=0`、`DEAD_UNEXEMPTED=0`、`GATED_DEAD=3`、`SELECTORS_RESOLVED_GE_100=1`、`AUDIT_SELFTEST_DETECTS_DEAD_SELECTOR=1`、`RESULT: PASS` |
+| R8 | `docs/evidence/2918/R8-syntax-and-diff.txt` | `BASH_N_FILES=147`、`BASH_N_FAIL=0`、`PY_COMPILE_OK=1`、`VERIFY_FILES_CHANGED=144`、`VERIFY_FILES_CHANGED_MATCH_BATCH_TOTAL=1`、`ADDED_LINES=288`、`ADDED_LINES_EQ_2X=1`、`REMOVED_LINES=0`、`NON_CONVERSION_HUNKS=0`、`RESULT: PASS` |
+| R9 | `docs/evidence/2918/R9-real-executor.txt` | `EXECUTOR_EXIT=0`、`REAL_PASS_LINE=1`、`SHIM_MARKER=1`、`TESTS_EXECUTED_GE1=1`、`HISTORICAL_UNTOUCHED=1`、`RESULT: PASS` |
 
 ### 9. Dependency Order / 验收规则
 
-- 前置层：#2852 的守卫判据与 4 个已接入执行器均已 `status:done`（本单只扩展、不修改其判据与 token）；
-  `scripts/go-test-guard.sh` 是唯一判据实现，无第二份复制。
-- 本单**未**修改任何验收工具/规则来适配自己的输出：`scripts/pre-ready-check.sh`、`plan-lint.sh`、
-  `evidence-artifacts.sh` 等共享校验器均未改动（`git diff` 仅含 `scripts/verify-*`、守卫、新增脚本与文档）。
-- 静态清点工具按 D1/D13 只作 report-only，未接入常驻门禁（D11）。
+- 前置层：#2852 的守卫判据与 4 个已接入执行器均已 `status:done`；本单只扩展、不修改其判据与 token。
+  `scripts/go-test-guard.sh` 是唯一判据实现，没有第二份复制。
+- 本单**未**修改任何验收工具/规则来适配自己的输出：共享校验器（pre-ready、plan-lint、
+  evidence-artifacts 等）均未改动；`git diff` 仅含 `scripts/verify-*`、守卫、新增脚本、运维文档与
+  本单证据目录。
+- 静态清点工具按 D1 / D13 只作 report-only，未接入常驻门禁（D11）。
 
 ### 10. 人工 / 部署侧
 
@@ -122,6 +127,21 @@
 
 ### 11. Pre-ready gate
 
-- 报告：`docs/evidence/2918/pre-ready-2918.json`（`RESULT: PASS`，见下方 gate 输出）。
+- 报告：`docs/evidence/2918/pre-ready-2918.json`（`RESULT: PASS`）。
+
+```
+P1   PASS   plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope
+P2   PASS   Work Summary covers all 10 matrix rows with PASS/N/A
+P3   PASS   all referenced evidence paths exist and are durable
+P6   PASS   all changed files are declared in the Accepted Plan
+P11  PASS   fix commit(s) are ancestors of HEAD; worktree guard: PASS isolated worktree
+P12  PASS   Evidence Contract complete: 10 row(s) match the plan and have durable artifacts
+P13  PASS   fix commit and evidence artifacts are on origin/issue-2918
+P14  PASS   artifact provenance matches evidence (10 artifacts)
+P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P19  PASS   claim-time base 07d6be1 is an ancestor of HEAD
+REPORT: docs/evidence/2918/pre-ready-2918.json
+RESULT: PASS
+```
 
 *Model: DeepSeek V4.1 Flash 1017*

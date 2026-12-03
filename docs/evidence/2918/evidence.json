@@ -140,7 +140,7 @@
         "docs/evidence/2918/pre-ready-2918.json"
       ],
       "assert": "jq 断言 summary.result==\"PASS\"、fail==0、P12 与 P13 为 PASS、P20 为 NA",
-      "actual": "R10 自引用行：先用 --dry-run 生成占位报告解除自引用（P12 需产物先存在），随后以计划中的完整命令运行 gate；提交的 report 来自该完整运行，jq 复核 summary.result=PASS、fail=0、P12/P13=PASS、P20=na",
+      "actual": "R10 自引用行：先用 --dry-run 生成占位报告解除自引用（P12 要求产物先存在），随后以计划中的完整命令运行 gate；提交的 report 来自该完整运行，jq 复核 overall=PASS、fail=0、P12/P13=PASS、P20=N/A",
       "expected": "PASS（0 FAIL）",
       "negative": "任一 P 检查 FAIL（含 P12 缺行、P13 未 push、P14 provenance 失配）→ FAIL",
       "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
