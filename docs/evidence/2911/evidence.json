@@ -4,6 +4,7 @@
   "build": "1.0.effcc7e2c",
   "commit": "effcc7e2cd3f4217822ff7b480149d95b16be4b2",
   "dirty": false,
+  "plan_sha256": "385820680b85a8b3d7a336bb4cd1ee0764f6113c9ce50637972ca42308a08177",
   "environment": "repo-only assertions on bash + jq + git; bundle regenerated at the fix commit; no backend/frontend source changes",
   "rows": [
     {
