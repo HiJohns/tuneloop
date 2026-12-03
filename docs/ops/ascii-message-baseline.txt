@@ -39,39 +39,7 @@ backend/handlers/audit_log.go	audit log not found	1
 backend/handlers/audit_log.go	failed to export audit logs: 	1
 backend/handlers/audit_log.go	failed to query audit logs: 	1
 backend/handlers/audit_log.go	invalid request body	1
-backend/handlers/auth.go	IAM login after register failed: 	1
-backend/handlers/auth.go	WX_APPID or WX_APPSECRET not configured	1
-backend/handlers/auth.go	WeChat phone error: 	1
-backend/handlers/auth.go	WeChat token error: 	1
-backend/handlers/auth.go	authentication required	1
-backend/handlers/auth.go	code already used, please login again	1
-backend/handlers/auth.go	code required	1
-backend/handlers/auth.go	failed to call WeChat phone API: 	1
-backend/handlers/auth.go	failed to create user: 	2
-backend/handlers/auth.go	failed to exchange code for token: 	1
-backend/handlers/auth.go	failed to get WeChat token: 	1
-backend/handlers/auth.go	failed to issue guest token: 	1
-backend/handlers/auth.go	failed to issue token: 	1
-backend/handlers/auth.go	failed to parse WeChat token	1
-backend/handlers/auth.go	failed to parse phone response	1
-backend/handlers/auth.go	failed to read session state	1
-backend/handlers/auth.go	failed to record activity	1
-backend/handlers/auth.go	failed to refresh token	1
 backend/handlers/auth.go	invalid request body	1
-backend/handlers/auth.go	missing required parameter: code	3
-backend/handlers/auth.go	missing required parameter: exchange_token	1
-backend/handlers/auth.go	missing required parameters: encrypted_data, iv	1
-backend/handlers/auth.go	phone is required	1
-backend/handlers/auth.go	unable to extract phone number	1
-backend/handlers/auth.go	user_id or context is required	1
-backend/handlers/auth.go	wx-phone decrypt failed: 	1
-backend/handlers/auth.go	wx-phone failed: 	1
-backend/handlers/banner.go	banner id is required	2
-backend/handlers/banner.go	banner not found	3
-backend/handlers/banner.go	failed to create banner: 	1
-backend/handlers/banner.go	failed to list banners	2
-backend/handlers/banner.go	failed to update banner: 	1
-backend/handlers/banner.go	success	5
 backend/handlers/billing.go	access denied	1
 backend/handlers/billing.go	failed to create settlement: 	1
 backend/handlers/billing.go	failed to query billing: 	1
@@ -354,12 +322,6 @@ backend/handlers/lease.go	Lease not found	3
 backend/handlers/lease.go	Lease terminated successfully	1
 backend/handlers/lease.go	Lease updated successfully	1
 backend/handlers/lease.go	tenant_id not found	4
-backend/handlers/mall_image.go	failed to create mall image: 	1
-backend/handlers/mall_image.go	failed to list mall images	2
-backend/handlers/mall_image.go	failed to update mall image: 	1
-backend/handlers/mall_image.go	mall image id is required	2
-backend/handlers/mall_image.go	mall image not found	3
-backend/handlers/mall_image.go	success	5
 backend/handlers/membership_benefits.go	membership level not found	1
 backend/handlers/membership_level.go	deleted	1
 backend/handlers/membership_level.go	updated	1
@@ -491,18 +453,9 @@ backend/handlers/property.go	property not found	4
 backend/handlers/property.go	property_name (or property_id as property name) is required	2
 backend/handlers/property.go	source option not found	1
 backend/handlers/property.go	target value must be in confirmed status	1
-backend/handlers/public.go	Failed to count instruments	1
-backend/handlers/public.go	Failed to fetch categories	1
-backend/handlers/public.go	Failed to fetch instruments	1
-backend/handlers/public.go	Failed to fetch sites	1
-backend/handlers/public.go	Instrument not found	1
-backend/handlers/public.go	config required	1
 backend/handlers/public.go	failed to query pricing config	1
-backend/handlers/public.go	home menu config saved	1
-backend/handlers/public.go	instrument has no base daily rate configured	1
 backend/handlers/public.go	instrument id is required	3
 backend/handlers/public.go	instrument not found	3
-backend/handlers/public.go	invalid instrument id format	1
 backend/handlers/public.go	sn is required	1
 backend/handlers/quote.go	failed to accept quote	1
 backend/handlers/quote.go	failed to create quote	1
@@ -518,28 +471,8 @@ backend/handlers/quote.go	repair request not found	2
 backend/handlers/quote.go	repair_request_id and quote_id required	1
 backend/handlers/quote.go	repair_request_id required	2
 backend/handlers/referral.go	user not found	2
-backend/handlers/registration_session.go	code or session_id is required	1
-backend/handlers/registration_session.go	failed to create registration session	1
-backend/handlers/registration_session.go	failed to open file	1
-backend/handlers/registration_session.go	failed to reload session	1
-backend/handlers/registration_session.go	failed to resolve wechat identity	1
-backend/handlers/registration_session.go	failed to save file	1
-backend/handlers/registration_session.go	failed to save photo reference	1
-backend/handlers/registration_session.go	failed to update session: 	1
-backend/handlers/registration_session.go	file too large, max 5MB	1
-backend/handlers/registration_session.go	invalid side, must be front, back, other, or intro	1
-backend/handlers/registration_session.go	no file uploaded	1
-backend/handlers/registration_session.go	no pending registration session	1
-backend/handlers/registration_session.go	only JPEG, PNG, WebP allowed	1
-backend/handlers/registration_session.go	payment not completed for this session	1
 backend/handlers/registration_session.go	registration session expired, please resubmit	1
-backend/handlers/registration_session.go	registration session not found	3
 backend/handlers/registration_session.go	registration session not found or not pending	1
-backend/handlers/registration_session.go	session has no reserved user	1
-backend/handlers/registration_session.go	session id required	1
-backend/handlers/registration_session.go	session openid missing; please restart registration	1
-backend/handlers/registration_session.go	upload success	1
-backend/handlers/registration_session.go	wx_code is required	1
 backend/handlers/renewal.go	failed to create payment record	1
 backend/handlers/repair.go	at least one photo record is required before completing	1
 backend/handlers/repair.go	comment is required	1
@@ -756,14 +689,6 @@ backend/handlers/transit_site_admin.go	removed	1
 backend/handlers/transit_site_admin.go	transit site not found	5
 backend/handlers/transit_site_admin.go	updated	2
 backend/handlers/user.go	invalid parameters	1
-backend/handlers/user_address.go	address already exists	1
-backend/handlers/user_address.go	address not found	3
-backend/handlers/user_address.go	failed to create address	1
-backend/handlers/user_address.go	failed to query addresses	1
-backend/handlers/user_address.go	failed to reset defaults	3
-backend/handlers/user_address.go	failed to set default	1
-backend/handlers/user_address.go	failed to update address	1
-backend/handlers/user_address.go	success	4
 backend/handlers/user_management.go	failed to grant points: 	1
 backend/handlers/user_management.go	failed to query users	2
 backend/handlers/user_management.go	failed to update user	1
@@ -774,25 +699,8 @@ backend/handlers/user_management_idcard.go	failed to update id card info	1
 backend/handlers/user_management_idcard.go	no fields provided	1
 backend/handlers/user_management_idcard.go	success	2
 backend/handlers/user_management_idcard.go	user not found	2
-backend/handlers/user_onboarding.go	deleted	2
-backend/handlers/user_onboarding.go	failed to complete onboarding: 	1
-backend/handlers/user_onboarding.go	failed to delete photo	2
-backend/handlers/user_onboarding.go	failed to open file	2
-backend/handlers/user_onboarding.go	failed to save file	2
-backend/handlers/user_onboarding.go	failed to save photo reference	2
-backend/handlers/user_onboarding.go	failed to submit second document	3
-backend/handlers/user_onboarding.go	file too large, max 5MB	2
 backend/handlers/user_onboarding.go	invalid side, must be front or back	1
-backend/handlers/user_onboarding.go	invalid side, must be front, back, or other	3
-backend/handlers/user_onboarding.go	no file uploaded	2
-backend/handlers/user_onboarding.go	no permission to view user id photos	1
-backend/handlers/user_onboarding.go	onboarding completed	1
-backend/handlers/user_onboarding.go	only JPEG, PNG, WebP allowed	2
-backend/handlers/user_onboarding.go	upload success	1
 backend/handlers/user_onboarding.go	user not found	7
-backend/handlers/user_onboarding.go	user sync failed: 	5
-backend/handlers/user_points.go	failed to compute points balance	1
-backend/handlers/user_points.go	failed to query transactions	1
 backend/handlers/user_points.go	user not found	2
 backend/handlers/user_rental.go	failed to calculate pricing	1
 backend/handlers/user_rental.go	failed to commit transaction	2
@@ -883,17 +791,6 @@ backend/handlers/warning.go	not found	1
 backend/handlers/warning.go	saved	1
 backend/handlers/warning.go	updated	1
 backend/handlers/webhook_config.go	saved	1
-backend/handlers/wechat_bind.go	already merged	1
-backend/handlers/wechat_bind.go	binding success	1
-backend/handlers/wechat_bind.go	failed to generate bind token	1
-backend/handlers/wechat_bind.go	failed to generate binding QR code	2
-backend/handlers/wechat_bind.go	invalid or expired merge ticket	1
-backend/handlers/wechat_bind.go	invalid or expired token	2
-backend/handlers/wechat_bind.go	merge ticket does not match binding token	1
-backend/handlers/wechat_bind.go	merged	1
-backend/handlers/wechat_bind.go	token and exchange_token required	1
-backend/handlers/wechat_bind.go	token and merge_ticket required	1
-backend/handlers/wechat_bind.go	unbind success	1
 backend/handlers/wechat_bind.go	user not found	4
 backend/handlers/wechatpay_admin.go	out_trade_no required	1
 backend/handlers/wechatpay_admin.go	payment record not found	1

@@ -1,0 +1,34 @@
+# docs/ops/ascii-message-expr-baseline.txt — #2866 类级闸表达式基线（勿手改，使用 --update-baseline）
+#
+# 扫描口径：backend/handlers/*.go + backend/middleware/*.go（排除 *_test.go），
+#           命中 `"message": <expr>` 且 expr 含 `.Error()` 或 `string(`
+#           （即把 DB/驱动/上游英文原文直出给用户）。
+# 语义：增量冻结——**新增键**或**同键计数增加**即判红；删除/减少放行。
+# 盲区：跨行 `"message":`（值在下一行）、变量形态 `"message": msg`（无法静态判定 CJK）。
+# 存量清理：本基线即债单（打包见本文件各行），按批次排期处理，不在闸门补盲单内清洗。
+# 列：file<TAB>expr<TAB>count
+backend/handlers/credit_gate.go	err.Error()	1
+backend/handlers/discount.go	err.Error()	4
+backend/handlers/gift_policies.go	err.Error()	7
+backend/handlers/iam_proxy.go	string(body)	1
+backend/handlers/instrument.go	err.Error()	2
+backend/handlers/instrument_photo.go	err.Error()	1
+backend/handlers/instrument_promo_override.go	err.Error()	3
+backend/handlers/invoice.go	err.Error()	1
+backend/handlers/membership_benefits.go	err.Error()	3
+backend/handlers/membership_level.go	err.Error()	4
+backend/handlers/merchant_rebate.go	err.Error()	1
+backend/handlers/order.go	err.Error()	1
+backend/handlers/order.go	verr.Error()	1
+backend/handlers/platform_staff.go	err.Error()	1
+backend/handlers/points_policy.go	err.Error()	2
+backend/handlers/points_policy.go	result.Error.Error()	1
+backend/handlers/renewal.go	err.Error()	2
+backend/handlers/site_member_common.go	err.Error()	1
+backend/handlers/smtp_config.go	err.Error()	1
+backend/handlers/user_change_password.go	err.Error()	1
+backend/handlers/user_rental.go	err.Error()	1
+backend/handlers/user_staff.go	err.Error()	2
+backend/handlers/warning.go	err.Error()	2
+backend/handlers/webhook_config.go	err.Error()	4
+backend/handlers/wechatpay_prepay.go	verr.Error()	1
