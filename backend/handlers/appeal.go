@@ -341,7 +341,9 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 
 	// Save appeal
 	if err := db.Save(&appeal).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "处理申诉失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Appeal] resolve save failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "处理申诉失败，请稍后重试"})
 		return
 	}
 
@@ -554,7 +556,9 @@ func (h *AppealHandler) SubmitAppeal(c *gin.Context) {
 	}
 
 	if err := db.Create(&appeal).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建申诉失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Appeal] create failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建申诉失败，请稍后重试"})
 		return
 	}
 
@@ -681,7 +685,9 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 
 	// Update damage report
 	if err := db.Save(&damageReport).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新定损单失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Appeal] damage report save failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新定损单失败，请稍后重试"})
 		return
 	}
 

@@ -1879,7 +1879,7 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 	result, err := executeRefund(db, order)
 	if err != nil {
 		log.Printf("[StaffRefundOrder] executeRefund failed for %s: %v", orderID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "退款失败：" + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "退款失败，请稍后重试"})
 		return
 	}
 

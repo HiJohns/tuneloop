@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,7 +34,9 @@ func (h *GuarantorHandler) ListGuarantors(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户信息失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Guarantor] ensure local user failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户信息失败，请稍后重试"})
 		return
 	}
 
@@ -59,7 +62,9 @@ func (h *GuarantorHandler) CreateGuarantor(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户信息失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Guarantor] ensure local user failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户信息失败，请稍后重试"})
 		return
 	}
 
@@ -118,7 +123,9 @@ func (h *GuarantorHandler) DeleteGuarantor(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户信息失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Guarantor] ensure local user failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户信息失败，请稍后重试"})
 		return
 	}
 
@@ -173,11 +180,13 @@ func (h *GuarantorHandler) OCRIDCard(c *gin.Context) {
 	}
 	info, err := provider.RecognizeIDCard(imagePath, req.Side)
 	if err != nil {
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Guarantor] OCR recognize failed: %v", err)
 		// Return available:false on failure so frontend can degrade to manual
 		c.JSON(http.StatusOK, gin.H{
 			"code":    20000,
 			"data":    gin.H{"available": false},
-			"message": "证件识别失败：" + err.Error(),
+			"message": "证件识别失败，请手动填写信息",
 		})
 		return
 	}
