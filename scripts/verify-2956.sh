@@ -7,7 +7,7 @@
 #                                       → docs/evidence/2956/R1-dead-code.txt
 #   r2  PC 生产构建（npm run build）      → docs/evidence/2956/R2-build.txt
 #   r3  ESLint no-undef 零错误            → docs/evidence/2956/R3-eslint.txt
-#   r4  规格口径（ui.md §1.1 / §3.2）      → docs/evidence/2956/R4-docs.txt
+#   r4  规格口径（ui.md §1.1 / §3.2 / §6.1）→ docs/evidence/2956/R4-docs.txt
 #
 # 用法：bash scripts/verify-2956.sh r1|r2|r3|r4
 # 产物：首行 `# build=1.0.<fix短码> # commit=<fix full sha> # dirty=<bool>`
@@ -87,6 +87,10 @@ ref_hits() { # 源码树引用计数（BrandProvider + pages/Login 两个模式�
 }
 
 BASE_REF="$(git rev-parse "$FIX_SHA^")"
+# R1 红样必须取「删除前」的基线：首个 fix(issue-2956) 提交的父提交
+# （后续返工提交的父提交已不含死代码，不能作为删除类红样）。
+FIRST_FIX_SHA="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse 2>/dev/null | head -1)"
+R1_BASE_REF="$(git rev-parse "${FIRST_FIX_SHA:-$FIX_SHA}^")"
 
 case "$MODE" in
 r1)
@@ -97,16 +101,16 @@ r1)
   broken=0; [ -d frontend-pc/src/pages/components ] && broken=1
 
   red_files=0
-  git cat-file -e "$BASE_REF:$DEAD_LOGIN" 2>/dev/null && red_files=$((red_files + 1))
-  git cat-file -e "$BASE_REF:$DEAD_PROVIDER" 2>/dev/null && red_files=$((red_files + 1))
-  red_refs="$(git grep -h -E "BrandProvider|pages/Login" "$BASE_REF" -- frontend-pc/src 2>/dev/null | wc -l | tr -d ' ')"
+  git cat-file -e "$R1_BASE_REF:$DEAD_LOGIN" 2>/dev/null && red_files=$((red_files + 1))
+  git cat-file -e "$R1_BASE_REF:$DEAD_PROVIDER" 2>/dev/null && red_files=$((red_files + 1))
+  red_refs="$(git grep -h -E "BrandProvider|pages/Login" "$R1_BASE_REF" -- frontend-pc/src 2>/dev/null | wc -l | tr -d ' ')"
 
   # 「断链」定义：消费页存在，但它的相对导入目标目录不存在
   # （pages/Login 的 '../components/BrandProvider' 解析为 src/pages/components/...）。
   base_login_present=0
-  git cat-file -e "$BASE_REF:$DEAD_LOGIN" 2>/dev/null && base_login_present=1
+  git cat-file -e "$R1_BASE_REF:$DEAD_LOGIN" 2>/dev/null && base_login_present=1
   base_pages_components=0
-  git cat-file -e "$BASE_REF:frontend-pc/src/pages/components" 2>/dev/null && base_pages_components=1
+  git cat-file -e "$R1_BASE_REF:frontend-pc/src/pages/components" 2>/dev/null && base_pages_components=1
   red_broken=0
   if [ "$base_login_present" = "1" ] && [ "$base_pages_components" = "0" ]; then red_broken=1; fi
 
@@ -215,10 +219,37 @@ r4)
   else
     echo "DOC_BRAND_ENDPOINT_REF=0" >> "$LOG"; RC=1
   fi
+  # §6.1 白标化技术要点：与 §1.1/§3.2 同口径，不得再出现虚构实现（Round 1 审计 Bug 1）
+  #   绿样本：修后 §6.1 无代码块、无 CSS 变量注入、且明确写「未接入」。
+  #   红样本：父提交（$BASE_REF）的 §6.1 有代码块 + setProperty 注入 → 证明断言不自证真。
+  section61() { # $1 = 文件内容来源（路径或 git rev-parse 表达式）
+    if [ -f "$1" ]; then awk '/^### 6\.1 /{on=1} on && /^### 6\.2 /{exit} on{print}' "$1" 2>/dev/null
+    else git show "$1:docs/spec/ui/ui.md" 2>/dev/null | awk '/^### 6\.1 /{on=1} on && /^### 6\.2 /{exit} on{print}'
+    fi
+  }
+  s61_green="$(section61 "$UI_DOC")"
+  s61_green_fake=0
+  printf '%s\n' "$s61_green" | grep -Fq -- 'setProperty(' && s61_green_fake=1
+  printf '%s\n' "$s61_green" | grep -Fq -- '```' && s61_green_fake=1
+  if [ "$s61_green_fake" = "0" ] && printf '%s\n' "$s61_green" | grep -Fq -- '未接入'; then
+    echo "DOC_S61_REAL_STATE=1" >> "$LOG"
+  else
+    echo "DOC_S61_REAL_STATE=0" >> "$LOG"; RC=1
+  fi
+  s61_red="$(section61 "$BASE_REF")"
+  s61_red_fake=0
+  printf '%s\n' "$s61_red" | grep -Fq -- 'setProperty(' && s61_red_fake=1
+  printf '%s\n' "$s61_red" | grep -Fq -- '```' && s61_red_fake=1
+  if [ "$s61_red_fake" = "1" ]; then
+    echo "RED_S61_FAKE_IMPL=1" >> "$LOG"
+  else
+    echo "RED_S61_FAKE_IMPL=0" >> "$LOG"; RC=1
+  fi
+
   if [ "$RC" = "0" ]; then echo "DOCS_EXIT=0" >> "$LOG"; else echo "DOCS_EXIT=1" >> "$LOG"; fi
 
   require_tokens "$LOG" "DOC_NO_BRANDPROVIDER_CLAIM=1" "DOC_PC_LOGIN_IAM=1" \
-    "DOC_BRAND_ENDPOINT_REF=1" "DOCS_EXIT=0"
+    "DOC_BRAND_ENDPOINT_REF=1" "DOC_S61_REAL_STATE=1" "RED_S61_FAKE_IMPL=1" "DOCS_EXIT=0"
   finish "R4-docs.txt"
   ;;
 esac

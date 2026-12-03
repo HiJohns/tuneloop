@@ -3762,63 +3762,18 @@ const OwnershipProgressBar: React.FC<OwnershipProgressBarProps> = (props) => {
 
 ### 6.1 Lin-IAM 白标化适配
 
-**前端实现**:
-```typescript
-// hooks/useBrandConfig.ts
-import { useEffect, useState } from 'react';
-import { getBrandConfig } from '@/api/common';
+**当前状态（真实口径，2026-12-03 核验；口径与 §1.1 / §3.2 一致，#2956）**:
 
-interface BrandConfig {
-  primary_color: string;
-  logo_url: string;
-  brand_name: string;
-  support_phone: string;
-}
-
-export const useBrandConfig = (clientId: string) => {
-  const [config, setConfig] = useState<BrandConfig | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadConfig = async () => {
-      try {
-        const { data } = await getBrandConfig(clientId);
-        setConfig(data);
-        // 注入CSS变量
-        document.documentElement.style.setProperty('--brand-primary', data.primary_color);
-      } catch (error) {
-        console.error('加载品牌配置失败:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadConfig();
-  }, [clientId]);
-
-  return { brandConfig: config, loading };
-};
-```
-
-**小程序实现**:
-```javascript
-// utils/brand.js
-export const loadBrandConfig = (clientId) => {
-  return new Promise((resolve, reject) => {
-    wx.request({
-      url: `${API_BASE}/api/common/brand-config`,
-      data: { client_id: clientId },
-      success: (res) => {
-        const config = res.data.data;
-        // 存储到全局
-        getApp().globalData.brandConfig = config;
-        resolve(config);
-      },
-      fail: reject,
-    });
-  });
-};
-```
+- **后端契约已就绪**：`GET /api/common/brand-config` 返回 `primary_color` / `logo_url` / `brand_name` / `support_phone`，契约见 `docs/spec/api/api.md` §3.1。该端点是公共接口，任何接入方可直接使用。
+- **前端渲染层未接入**：
+  - PC：仓库内**没有**品牌配置 Provider / Hook，也没有任何 `--brand-primary` / `--brand-logo-url` 的写入方（原 `components/BrandProvider` 已删除，#2956）；`App.jsx` 与各页面均不读取该端点。`text-brand-primary` / `bg-brand-primary` 等类名来自 `frontend-pc/tailwind.config.js` 的静态 `brand.*` 令牌，与品牌配置无关。
+  - 小程序 / H5：**没有**品牌配置加载器文件，也没有 `getApp().globalData.brandConfig` 之类的全局写入方。
+  - 已删除的历史文件：`frontend-pc/src/components/BrandProvider/index.tsx`、`frontend-pc/src/pages/Login/index.tsx`（无挂载点 / 无路由 / 导入路径失效）。
+- **接入前需先定义**（产品/设计决策，定义后另立 Issue 实施）：
+  1. 品牌标识来源：`client_id` 还是租户；
+  2. 注入范围：主题色 / Logo / 品牌名 / 客服电话分别落在哪些页面（PC / H5 / 小程序各自的范围）；
+  3. 加载态：是否阻塞首屏、请求失败时的兜底色（当前为 Tailwind 静态令牌）。
+- **本节约束**：本节只描述仓库内真实存在的能力，不得再给出「已实现」性质的代码示例；任何示例必须指向仓库内真实文件，否则删除。此前本节的两段虚构实现（PC Hook 注入 CSS 变量、小程序全局缓存）正是 #2956 返工的根因。
 
 ---
 
