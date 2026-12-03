@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2941,
+  "build": "1.0.d71a377cd6",
+  "commit": "d71a377cd6c1f96193271166ac7b0c0f305ffeac",
+  "dirty": false,
+  "plan_sha256": "337377e3dae8dbc9978c104854d5cad7048767f566534a09d60d550110168271",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "Node v22.23.5（nvm）+ frontend-mobile npm install --legacy-peer-deps（package-lock 的 @tarojs peer vite@^4 与 vite@5 冲突，npm ci 会 ERESOLVE）+ node:test 源码断言",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "cd frontend-mobile && node --test tests/errorMessages-dead-keys-2941.test.mjs > ../docs/evidence/2941/R1-static-guard.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2941/R1-static-guard.txt"
+      ],
+      "assert": "命令 exit 0；产物含 MOBILE_DEAD_KEY_PERM=0、MOBILE_DEAD_KEY_SITE=0、MOBILE_DEAD_KEY_STATUS=0、MOBILE_DEAD_KEY_COMMENT=0、MOBILE_MAP_ENTRIES=51、MOBILE_MAP_DUP_KEYS=0、MOBILE_NEIGHBORS_KEPT=1、PC_DEAD_KEYS=0、BACKEND_PRODUCERS=0、NODE_TEST_FAIL=0",
+      "actual": "MOBILE_DEAD_KEY_PERM=0、MOBILE_DEAD_KEY_SITE=0、MOBILE_DEAD_KEY_STATUS=0、MOBILE_DEAD_KEY_COMMENT=0、MOBILE_MAP_ENTRIES=51、MOBILE_MAP_DUP_KEYS=0、MOBILE_NEIGHBORS_KEPT=1、PC_DEAD_KEYS=0、BACKEND_PRODUCERS=0、NODE_TEST_FAIL=0；node --test 3/3 通过",
+      "expected": "10 个 token 全部为期望值",
+      "negative": "任一 token 不符（尤其死键仍在、键数非 51、邻居键被误删、后端仍产生这 3 串）、或 node --test 非 0",
+      "negative_result": "任一 token 不符或 node --test 非 0 即判红（守卫 assert 失败 → exit 1，产物缺 token）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "cd frontend-mobile && npm run build > ../docs/evidence/2941/R2-build.txt 2>&1 && echo \"BUILD_EXIT=0\" >> ../docs/evidence/2941/R2-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2941/R2-build.txt"
+      ],
+      "assert": "命令 exit 0；产物含 BUILD_EXIT=0；产物不含 Could not resolve 与 SyntaxError",
+      "actual": "BUILD_EXIT=0；产物 3056 modules transformed，dist/assets/index-CzvJ5Sqi.js 1,019.85 kB；grep \"Could not resolve|SyntaxError\" 命中 0",
+      "expected": "构建 exit 0，无解析/语法错误",
+      "negative": "构建非 0（&& 短路导致无 BUILD_EXIT=0）、或产物出现 Could not resolve/SyntaxError",
+      "negative_result": "构建非 0 时 && 短路、产物无 BUILD_EXIT=0；出现 Could not resolve/SyntaxError 即判红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "cd frontend-mobile && npx eslint src/services/errorMessages.js > ../docs/evidence/2941/R3-eslint.txt 2>&1 && echo \"ESLINT_ERRORS=0\" >> ../docs/evidence/2941/R3-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2941/R3-eslint.txt"
+      ],
+      "assert": "命令 exit 0；产物含 ESLINT_ERRORS=0；产物不含  error  行",
+      "actual": "ESLINT_ERRORS=0；eslint 输出为空（无 error 行）",
+      "expected": "0 error（no-undef 0）",
+      "negative": "出现 error 行、或 eslint 非 0（短路后无 token）",
+      "negative_result": "出现 error 行或 eslint 非 0（短路后无 token）即判红",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2941 --summary-file docs/evidence/2941/work-summary.md --changed-files docs/evidence/2941/changed-files.txt --evidence-file docs/evidence/2941/evidence.json --report docs/evidence/2941/pre-ready-2941.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2941/pre-ready-2941.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14 为 PASS、P5 非 FAIL",
+      "actual": "pre-ready 门禁 RESULT: PASS，fail=0，P12/P13/P14 PASS，P5 PASS（Gate Scope local → 看板 #2450）",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P5 E_GATE_SCOPE_UNBOUND）",
+      "negative_result": "任一 P FAIL 即判红（P12 缺行 / P13 未 push / P14 provenance 失配 / P5 E_GATE_SCOPE_UNBOUND）",
+      "pass": true
+    }
+  ]
+}
