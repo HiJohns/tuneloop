@@ -1,7 +1,7 @@
 {
   "issue": 2951,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-2951/tmp/pre-ready-2951.dWRLia/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-2951/tmp/pre-ready-2951.dBS76Y/plan.md",
   "plan_sha256": "896e8470eab62d98804e6b0fba06d56d8740cc3ef15c5023ad7e9e32f6b78b5b",
   "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2951/work-summary.md",
-  "timestamp": "20261203-085926",
+  "timestamp": "20261203-085952",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: backend/handlers/user.go client_error.go docs/evidence/2951/pre-ready-2951.json require.Len user.go:SyncUser verify-2879.sh"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R4: artifact not found: docs/evidence/2951/pre-ready-2951.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 4 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/2951/pre-ready-2951.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (4 artifacts)"
     },
     {
       "id": "P18",
@@ -74,8 +74,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope)"
     },
     {
       "id": "P6",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-2951: docs/evidence/2951/pre-ready-2951.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2951"
     }
   ]
 }
