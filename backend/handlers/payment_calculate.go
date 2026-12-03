@@ -54,7 +54,7 @@ func CalculatePayment(c *gin.Context) {
 	switch req.Type {
 	case "rent", "repair_service", "repair", "requote", "damage", "refund", "deposit-refund", "renewal", "payment_shortfall":
 		if _, err := uuid.Parse(req.ID); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请提供有效的乐器标识"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "支付数据不存在，请返回后重新进入"})
 			return
 		}
 	}
