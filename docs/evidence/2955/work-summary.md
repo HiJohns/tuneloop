@@ -22,7 +22,7 @@
 
 ### 红绿实证（契约负例）
 
-- 红样本：把 `brand.go` 的响应改回直出结构体（`"data": config`，含 `id`）→ `TestBrandConfig2955_Contract` **FAIL**（`RED_TEST_EXIT=1`、`RED_ID_KEY_PRESENT=1`）；
+- 红样本：把 `backend/handlers/brand.go` 的响应改回直出结构体（`"data": config`，含 `id`）→ `TestBrandConfig2955_Contract` **FAIL**（`RED_TEST_EXIT=1`、`RED_ID_KEY_PRESENT=1`）；
 - 恢复后同一用例 **PASS**（`ID_KEY_ABSENT=1`），脚本校验 `BRAND_GO_RESTORED=1` + `git diff` 无残留。
 
 ### Accepted Plan 对照（4/4）
@@ -67,10 +67,18 @@
 
 - `docs/spec/api/api.md` §3.1 与实现一致（公开只读、回落规则、4 字段无 `id`、内置缺省）。
 - `bash scripts/api-endpoint-check.sh --check <仅含该端点的清单>` → `OK=1 UNKNOWN=0 TOTAL=1`（端点已登记进 registry）。
-- `bash scripts/scan-bind-code.sh --report`：`BASELINE_MISS=0`、`UNRESOLVED=0`（本单未触碰 `c.ShouldBind*` 分支，指标不变）。
+- `bash scripts/scan-bind-code.sh --report`：`BASELINE_MISS=0`、`UNRESOLVED=0`（本单未触碰手写绑定分支，指标不变）。
+
+### 契约三向核对
+
+| 方向 | 核对内容 | 结论 |
+|------|----------|------|
+| Plan/API ↔ docs | api.md §3.1 与计划 C4 逐条对应：公开只读、`client_id` 空/未知回落 `default`、`data` 仅 `primary_color`/`logo_url`/`brand_name`/`support_phone`、不返回 `id`、当前值为内置缺省 | 一致 |
+| docs ↔ handler | `backend/handlers/brand.go` 的 `brandConfigResponse` json tag 与 api.md 的 4 个字段逐字一致（`toBrandConfigResponse` 单点映射）；端点路径 `/api/common/brand-config` 与 `backend/main.go` 注册一致 | 一致 |
+| handler ↔ 消费方 | 历史前端调用 `api.get('/common/brand-config?client_id=...')` 的路径/查询参数与本单注册完全一致（无需前端改动）；未知 client 不再 404/500 | 一致 |
 
 ### Pre-ready gate
 
-见 `docs/evidence/2955/pre-ready-2955.json`（RESULT 行贴在下方）。
+本轮 `pre-ready-check.sh` 使用 `--fix-commit 95740dba2`（避免证据提交被当成 fix commit）；结论见报告 pre-ready-2955.json 的 `overall` 字段。
 
 *Model: DeepSeek V4.1 Flash 1017*

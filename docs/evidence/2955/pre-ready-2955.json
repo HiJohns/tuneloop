@@ -1,0 +1,116 @@
+{
+  "issue": 2955,
+  "overall": "FAIL",
+  "plan": "/tmp/opencode/tuneloop/wt-2955/tmp/pre-ready-2955.L4RdPQ/plan.md",
+  "plan_sha256": "61c153e8c06d484b2a6067d61f3c6374a8c782f2df7465a4770474fb9fa4501f",
+  "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "provenance": {
+    "build": "1.0.95740dba2",
+    "commit": "95740dba25341359240707e3d539b91e90399741",
+    "dirty": false
+  },
+  "summary": "docs/evidence/2955/work-summary.md",
+  "timestamp": "20261203-083545",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "Work Summary covers all 4 matrix rows with PASS/N/A"
+    },
+    {
+      "id": "P3",
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: brand.go c.ShouldBind* docs/evidence/2955/pre-ready-2955.json"
+    },
+    {
+      "id": "P4",
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+    },
+    {
+      "id": "P12",
+      "status": "FAIL",
+      "detail": "commit must equal the latest fix commit 0ce78d2acabac80274a44293658304173208c5c7 (got: 95740dba25341359240707e3d539b91e90399741); R4: artifact not found: docs/evidence/2955/pre-ready-2955.json"
+    },
+    {
+      "id": "P14",
+      "status": "FAIL",
+      "detail": "artifact missing: docs/evidence/2955/pre-ready-2955.json"
+    },
+    {
+      "id": "P18",
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (8f41a0c4974ce90acd4bc2d590c8667e025d4066)"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base e040636 is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "PASS",
+      "detail": "no local full-suite trace in the evidence artifacts"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+    },
+    {
+      "id": "P6",
+      "status": "FAIL",
+      "detail": "changed files not declared in the plan (Architect approval required): docs/evidence/2955/claim-base.json"
+    },
+    {
+      "id": "P7",
+      "status": "FAIL",
+      "detail": "contract-affecting change requires '### 契约三向核对' (Plan/API, docs, handler/frontend)"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2955; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2955"
+    },
+    {
+      "id": "P13",
+      "status": "FAIL",
+      "detail": "artifacts not on origin/issue-2955: docs/evidence/2955/pre-ready-2955.json"
+    }
+  ]
+}
