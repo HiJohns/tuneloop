@@ -79,6 +79,12 @@
 
 ### Pre-ready gate
 
-本轮 pre-ready 门禁使用 `--fix-commit 95740dba2`（避免证据提交被当成 fix commit 而触发 P12/P13 错位）；结论见报告 pre-ready-2955.json 的 `overall` 字段。
+本轮 pre-ready 门禁使用 `--fix-commit 95740dba2`（避免证据提交被当成 fix commit 而触发 P12/P13 错位）。
+
+```
+RESULT: PASS
+```
+
+P12 / P13 / P14 / P17 / P19 / P20 PASS，P5 为 sub-task（全量随看板 #2450），P4 为 WARN（定向用例已由 R1/R2 执行器跑过）。
 
 *Model: DeepSeek V4.1 Flash 1017*
