@@ -1,0 +1,49 @@
+# build=1.0.2fc02e9a2 # commit=2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e # dirty=false
+# tree=2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e generated_at=2026-12-03T14:17:16Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-12ced65c at_ms=1796307422461 wait_ms=89590
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-12ced65c wait_ms=89590
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/worktrees/tuneloop/wt-2962/frontend-mobile
+
+stdout | scripts/page-smoke/staff-cart-2962.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R2 详情页入口与加购按钮按身份渲染 (detail-entry) > R2-1 员工身份：H5 详情页无 detail-cart-entry、无「加入购物车」
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at Detail (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Detail.jsx:60:48)
+    at Router (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: React does not recognize the `scrollWithAnimation` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrollwithanimation` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at Detail (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Detail.jsx:60:48)
+    at Router (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: React does not recognize the `showScrollbar` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `showscrollbar` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at Detail (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Detail.jsx:60:48)
+    at Router (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+DETAIL_STAFF_CART=0
+DETAIL_STAFF_ADDTOCART=0
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R2 详情页入口与加购按钮按身份渲染 (detail-entry) > R2-1 员工身份：H5 详情页无 detail-cart-entry、无「加入购物车」
+DETAIL_CUSTOMER_CART=1
+DETAIL_CUSTOMER_ADDTOCART=1
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R2 详情页入口与加购按钮按身份渲染 (detail-entry) > R2-2 顾客身份：H5 详情页有 detail-cart-entry 与「加入购物车」
+WEAPP_DETAIL_STAFF_CART=0
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R2 详情页入口与加购按钮按身份渲染 (detail-entry) > R2-3 员工身份：weapp 详情页无 detail-cart-entry
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 8 skipped (11)
+   Start at  14:17:06
+   Duration  8.48s (transform 1.11s, setup 79ms, collect 5.24s, tests 315ms, environment 1.08s, prepare 835ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796307434860 hold_ms=12399
+VITEST_EXIT=0

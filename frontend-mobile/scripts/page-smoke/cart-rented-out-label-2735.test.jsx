@@ -10,6 +10,7 @@ import { render, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { View, Text } from '@tarojs/components'
 import { fixtures } from './fixtures'
+import { customerToken } from './mock-platform'
 import Cart from '../../src/pages/Cart'
 
 const emit = (token) => process.stdout.write(`${token}\n`)
@@ -66,6 +67,9 @@ const NaiveInlineOverlay = () => (
 
 describe('购物车「已被租出」覆盖标签居中 (#2735 R1)', () => {
   beforeEach(() => {
+    // #2962：购物车属顾客域（员工身份只渲染阻断视图），本用例断言「已租出」标签，
+    // 必须显式使用顾客 token；断言逐字不变。
+    window.localStorage.setItem('token', customerToken())
     seedCart([fixtures.cartItem, rentedItem])
     stubRentedInstrument()
   })

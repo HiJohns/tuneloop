@@ -4,6 +4,7 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Image, ScrollView, Video } from '@tarojs/components'
 import { apiFetch, getCartKey, getToken, resolveLogin } from '../services/api'
 import { dialog, env, getWindowSize, previewImage, session, storage } from '../platform'
+import { isStaffRole } from '../utils/role'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../utils/format'
 import { calculateDays } from '../utils/daycalc'
 import { t } from '../i18n'
@@ -53,6 +54,9 @@ export default function Detail() {
   const bannerTouchStartXRef = useRef(0)
   const isRentable = instrument?.stock_status === 'available'
   const isCustomer = !currentUser || currentUser?.role === 'USER'
+  // #2962：员工身份（isStaffRole）不显示加购按钮与浮动购物车入口（与 H5 详情页同构）。
+  const isStaff = isStaffRole()
+  const canShop = isRentable && isCustomer && !isStaff
   const baseUrl = env.apiBaseUrl
   const fixImg = (url) => url && !url.startsWith('http') && !url.startsWith('data:') ? baseUrl.replace(/\/api$/, '') + url : url
   const dailyRent = pricingV2?.base_daily_rate || 0
@@ -412,8 +416,9 @@ export default function Detail() {
         </View>
       </ScrollView>
 
-      {/* Floating cart icon */}
-      <View onClick={() => nav('/pages-weapp/cart/index')} style={{ position: 'fixed', bottom: 96, right: 16, backgroundColor: '#002140', color: '#fff', padding: 12, borderRadius: 999, boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', zIndex: 51, transform: cartBouncing ? 'scale(1.25)' : 'scale(1)', transition: 'transform 0.3s ease-in-out' }}>
+      {/* Floating cart icon — #2962：员工身份不渲染（购物车属顾客域）。 */}
+      {!isStaff && (
+      <View data-testid="detail-cart-entry" onClick={() => nav('/pages-weapp/cart/index')} style={{ position: 'fixed', bottom: 96, right: 16, backgroundColor: '#002140', color: '#fff', padding: 12, borderRadius: 999, boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', zIndex: 51, transform: cartBouncing ? 'scale(1.25)' : 'scale(1)', transition: 'transform 0.3s ease-in-out' }}>
         <Text style={{ fontSize: 20 }}>🛒</Text>
         {cartItemCount > 0 && (
           <Text style={{ position: 'absolute', top: -4, right: -4, backgroundColor: '#ef4444', color: '#fff', fontSize: 12, width: 20, height: 20, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '700' }}>
@@ -421,10 +426,11 @@ export default function Detail() {
           </Text>
         )}
       </View>
+      )}
 
       {/* Bottom panel */}
       <View style={{ backgroundColor: '#FDF4E7', borderTop: '1px solid #f4f4f5', padding: 16, display: 'flex', flexDirection: 'column', zIndex: 50, boxShadow: '0 -4px 6px -1px rgba(0,0,0,0.1)' }}>
-        {isRentable && isCustomer ? (
+        {isRentable && canShop ? (
           <>
             <View style={{ display: 'flex', width: '100%' }}>
               <View

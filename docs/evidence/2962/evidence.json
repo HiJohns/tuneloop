@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "issue": 2962,
+  "build": "1.0.2fc02e9a2",
+  "commit": "2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e",
+  "dirty": false,
+  "plan_sha256": "fe3423d6df84af1b32d91ca30c850718d9cf81a440747783cf538e3864e3c86b",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2962 (branch issue-2962, base origin/develop aa436f2c5); node v22.23.5 for vitest 2.1.9 + Taro weapp build + vite H5 build (frontend-mobile node_modules copied from main worktree); vitest / npm run build:weapp / npm run build / npm run smoke / eslint 经 host heavy-lock (heavy-run.sh); HEAD=2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2962.sh r1 > docs/evidence/2962/R1-home-entry.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2962/R1-home-entry.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 HOME_STAFF_ENTRY=0 HOME_CUSTOMER_ENTRY=1 HOME_GUEST_ENTRY=1 WEAPP_HOME_STAFF_ENTRY=0 NAIVE_ENTRY_RED=1",
+      "actual": "PASS：vitest + @testing-library 真实 render（H5 pages/Home.jsx 与 pages-weapp/Home.jsx）：员工 token（role=STAFF + oid/tid）下 H5 首页 DOM 无 `home-cart-entry`（HOME_STAFF_ENTRY=0），weapp 首页同样无（WEAPP_HOME_STAFF_ENTRY=0）；顾客 token（role=USER，无 oid/tid）与无 token 游客均渲染入口（HOME_CUSTOMER_ENTRY=1 / HOME_GUEST_ENTRY=1）；修前形态组件 NaiveCartEntry（入口无条件渲染）被同一探针判「可见」（NAIVE_ENTRY_RED=1，证明断言可证伪）；基线对照 origin/develop 的 Home.jsx 不含 isStaffRole（BASE_HOME_STAFF_GUARD_PRESENT=0）。",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "员工身份仍见购物车入口、顾客/游客被误隐藏、可证伪负例未判红 → FAIL",
+      "negative_result": "负例方向：去掉 `{!isStaff && …}` → 员工态 querySelector 命中 home-cart-entry → HOME_STAFF_ENTRY=1 / WEAPP_HOME_STAFF_ENTRY=1；把判定写成恒 true → HOME_CUSTOMER_ENTRY=0 / HOME_GUEST_ENTRY=0；探针恒假（例如只查不存在的 testid）→ NaiveCartEntry 判不可见 → NAIVE_ENTRY_RED=0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2962.sh r2 > docs/evidence/2962/R2-detail-entry.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2962/R2-detail-entry.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 DETAIL_STAFF_CART=0 DETAIL_STAFF_ADDTOCART=0 DETAIL_CUSTOMER_CART=1 DETAIL_CUSTOMER_ADDTOCART=1 WEAPP_DETAIL_STAFF_CART=0",
+      "actual": "PASS：真实 render 详情页（H5 pages/Detail.jsx 与 pages-weapp/Detail.jsx）：员工 token 下无 `detail-cart-entry` 且页面无「加入购物车」文案（DETAIL_STAFF_CART=0 / DETAIL_STAFF_ADDTOCART=0），落在既有「乐器可租赁 / 当前乐器可供租赁」提示分支；顾客 token + `/users/me` 打桩 role=USER 时入口与按钮同时存在（DETAIL_CUSTOMER_CART=1 / DETAIL_CUSTOMER_ADDTOCART=1）；weapp 详情页员工态无入口（WEAPP_DETAIL_STAFF_CART=0）。",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "员工身份仍见浮动入口或「加入购物车」、顾客被误隐藏 → FAIL",
+      "negative_result": "负例方向：详情页只改浮动入口、底部栏仍用 `isRentable && isCustomer`（/users/me 快照）→ 员工 token 下出现「加入购物车」→ DETAIL_STAFF_ADDTOCART=1；把 canShop 写成恒 false → DETAIL_CUSTOMER_CART=0 / DETAIL_CUSTOMER_ADDTOCART=0；只改 H5 不改 weapp → WEAPP_DETAIL_STAFF_CART=1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2962.sh r3 > docs/evidence/2962/R3-cart-guard.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2962/R3-cart-guard.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 CART_STAFF_BLOCKED=1 CART_STAFF_ITEMS=0 CART_STAFF_CHECKOUT=0 CART_STAFF_BATCH_DELETE=0 CART_STAFF_HEADER_TITLE=1 CART_CUSTOMER_ITEMS=1 CART_CUSTOMER_CHECKOUT=1 WEAPP_CART_STAFF_BLOCKED=1",
+      "actual": "PASS：真实 render 共享 Cart.jsx（H5 与 pages-weapp/cart 薄壳）：员工态渲染 `cart-staff-blocked`（CART_STAFF_BLOCKED=1 / WEAPP_CART_STAFF_BLOCKED=1），页头标题仍为「购物车」（CART_STAFF_HEADER_TITLE=1），但无条目（CART_STAFF_ITEMS=0，按 item.sn 判定）、无「去结算」（CART_STAFF_CHECKOUT=0）、无「删除所选(N)」（CART_STAFF_BATCH_DELETE=0）；阻断态下本地 cart_user-1 仍保留 1 件（D4 不清空）；顾客态同页正常渲染条目与「去结算」（CART_CUSTOMER_ITEMS=1 / CART_CUSTOMER_CHECKOUT=1）；基线对照 origin/develop 的 Cart.jsx 无 `cart-staff-blocked`（BASE_STAFF_BLOCKED_ABSENT=1）。",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "员工阻断态仍渲染条目/「去结算」/「删除所选」、顾客购物车被误阻断、页头标题丢失 → FAIL",
+      "negative_result": "负例方向：阻断分支插在 hooks 之前（违反 hook 顺序）或漏掉条目区 → CART_STAFF_ITEMS=1；保留底部栏 → CART_STAFF_CHECKOUT=1；复用带 selected 的页头 → CART_STAFF_BATCH_DELETE=1；阻断判定写在顾客分支 → CART_CUSTOMER_ITEMS=0 / CART_CUSTOMER_CHECKOUT=0；阻断视图另画标题 → CART_STAFF_HEADER_TITLE=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2962.sh r4 > docs/evidence/2962/R4-weapp-artifact.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2962/R4-weapp-artifact.txt"
+      ],
+      "assert": "exit 0 且含 WEAPP_BUILD_EXIT=0 WEAPP_CART_JS=1 WEAPP_HOME_JS=1 WEAPP_DETAIL_JS=1 CART_STAFF_GUARD_IN_BUNDLE=1 NATIVE_HTML_TAGS=0 FORBIDDEN_CLASS_ADDED=0",
+      "actual": "PASS：npm run build:weapp（node 22，先 rm -rf dist-weapp）exit 0（WEAPP_BUILD_EXIT=0）；三份页面产物存在（WEAPP_CART_JS=1 / WEAPP_HOME_JS=1 / WEAPP_DETAIL_JS=1）；cart 页面 JS 同时含阻断文案（原文或 \\uXXXX 转义）与 `cart-staff-blocked` 标记（CART_STAFF_BLOCK_TEXT_IN_BUNDLE=1 / CART_STAFF_TESTID_IN_BUNDLE=1 → CART_STAFF_GUARD_IN_BUNDLE=1），home / detail 产物含各自入口标记（HOME_CART_TESTID_IN_BUNDLE=1 / DETAIL_CART_TESTID_IN_BUNDLE=1）；探针自证伪：去掉 testid 后判 0（PROBE_SELFTEST_STRIPPED=1）；wxml 原生 HTML 交互/媒体标签探针为空（NATIVE_HTML_TAGS=0）；fix commit 新增行未引入禁区类（FORBIDDEN_CLASS_ADDED=0）。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "构建失败、页面产物缺失、门控字面量不在产物、出现原生 HTML 标签、新增禁区类 → FAIL",
+      "negative_result": "负例方向：复用旧 dist-weapp 或构建失败 → WEAPP_BUILD_EXIT≠0 / WEAPP_*_JS=0；阻断文案被删或改用未编译字面量 → CART_STAFF_GUARD_IN_BUNDLE=0；在阻断视图用 div/span 等原生标签（weapp 不渲染）→ NATIVE_HTML_TAGS>0；新增 hover:/text-[ 等禁区类 → FORBIDDEN_CLASS_ADDED>0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2962.sh r5 > docs/evidence/2962/R5-smoke-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2962/R5-smoke-regression.txt"
+      ],
+      "assert": "exit 0 且含 SMOKE_EXIT=0 FLIPPED_FIXTURES=3 SKIPPED_CASES=0",
+      "actual": "PASS：npm run smoke（vitest 全量 30 文件 / 162 用例）全绿（SMOKE_EXIT=0，输出 `Tests 162 passed (162)`）；3 个既有购物车用例显式使用顾客 token（FLIPPED_FIXTURES=3：cart-checkbox-2616 / cart-header-2616 / cart-rented-out-label-2735；断言逐字未改）；无 skip 用例（SKIPPED_CASES=0）。",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "既有用例退化为红、翻转夹具缺失（仍用默认员工 token）、有用例被 skip → FAIL",
+      "negative_result": "负例方向：不翻转夹具 → 员工默认 token 命中阻断视图，cart-checkbox-2616 找不到勾选框 → SMOKE_EXIT≠0；夹具未改/被删 → FLIPPED_FIXTURES<3；用 `it.skip` 或 `describe.skip` 迁就 → SKIPPED_CASES>0 且退出码掩盖失败。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2962.sh r6 > docs/evidence/2962/R6-h5-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2962/R6-h5-build.txt"
+      ],
+      "assert": "exit 0 且含 H5_BUILD_EXIT=0 H5_DIST_INDEX=1",
+      "actual": "PASS：npm run build（vite，node 22）exit 0（H5_BUILD_EXIT=0），产物 frontend-mobile/dist/index.html 存在（H5_DIST_INDEX=1）。",
+      "expected": "PASS（2 项 token 全为期望值）",
+      "negative": "构建失败或产物缺失 → FAIL",
+      "negative_result": "负例方向：JSX 语法错误或导入不存在的导出 → vite 构建非零退出（H5_BUILD_EXIT≠0）；构建产物目录被清空 → H5_DIST_INDEX=0。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2962.sh r7 > docs/evidence/2962/R7-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2962/R7-eslint.txt"
+      ],
+      "assert": "exit 0 且含 ESLINT_EXIT=0 NO_UNDEF=0",
+      "actual": "PASS：npx eslint 覆盖 5 个实现文件 + 新增用例，exit 0（ESLINT_EXIT=0），输出无 `no-undef`（NO_UNDEF=0，仅既有 i18n/hooks 风格 warning）。",
+      "expected": "PASS（2 项 token 全为期望值）",
+      "negative": "ESLint error 或出现 no-undef → FAIL",
+      "negative_result": "负例方向：`isStaffRole` 未导入/拼错 → no-undef error（NO_UNDEF>0）；删掉未使用导入失败 → error 计数非零（ESLINT_EXIT≠0）。",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+# build=1.0.2fc02e9a2 # commit=2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e # dirty=false
+# tree=2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e generated_at=2026-12-03T14:22:54Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-12ced65c at_ms=1796307769190 wait_ms=37021
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-12ced65c wait_ms=37021
+
+/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/scripts/page-smoke/staff-cart-2962.test.jsx
+  0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
+
+/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages-weapp/Detail.jsx
+   89:20   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  190:42   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  194:42   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  280:115  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  281:60   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  285:93   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  324:95   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  335:64   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  342:97   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  349:136  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  357:72   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  363:72   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  371:68   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  372:84   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  376:85   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  377:70   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  388:100  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  401:98   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  461:82   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  468:99   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  469:94   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  474:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  475:64   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  476:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  479:71   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  480:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  488:23   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  494:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  495:64   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  496:64   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  497:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  500:80   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  507:64   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  508:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  520:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  521:64   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  522:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  527:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  528:64   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  534:25   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  540:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  541:64   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  542:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  545:71   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  546:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  554:25   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  560:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  561:64   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  567:25   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  574:99   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  575:94   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+
+/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages-weapp/Home.jsx
+  110:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  346:22   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  485:20   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  524:116  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  844:44   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+
+/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Cart.jsx
+  141:6    warning  React Hook useEffect has a missing dependency: 'mergeDedup'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  177:6    warning  React Hook useEffect has a missing dependency: 'cartItems'. Either include it or remove the dependency array   react-hooks/exhaustive-deps
+  282:37   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  365:8    warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  379:98   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  380:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  385:12   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  400:10   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  411:79   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  412:118  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  437:99   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  494:100  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  498:120  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  515:94   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  525:46   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  525:82   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  528:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  529:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  530:83   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  540:50   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  541:71   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  545:78   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  560:51   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  570:10   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+
+/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Detail.jsx
+  177:6    warning  React Hook useEffect has a missing dependency: 'baseUrl'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  189:34   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  193:34   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  208:57   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  209:59   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  297:60   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  308:58   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  309:58   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  346:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  355:70   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  371:65   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  378:110  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  386:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  392:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  400:51   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  401:58   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  405:71   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  406:70   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  417:74   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  430:70   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  484:67   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  491:62   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  492:56   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  497:60   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  498:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  499:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  502:58   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  503:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  511:23   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  517:61   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  518:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  519:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  520:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  523:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  529:59   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  530:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  531:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  538:66   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  543:59   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  544:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  545:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  550:59   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  551:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  557:25   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  563:58   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  564:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  565:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  568:58   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  569:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  577:25   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  583:59   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  584:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  590:25   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  597:61   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  598:56   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+
+/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Home.jsx
+   73:65  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                          i18n/no-hardcoded-ui-string
+  227:22  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                          i18n/no-hardcoded-ui-string
+  282:6   warning  React Hook useEffect has missing dependencies: 'searchParams' and 'selectedCategory'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+  282:7   warning  React Hook useEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically checked  react-hooks/exhaustive-deps
+  329:20  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                          i18n/no-hardcoded-ui-string
+  455:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                          i18n/no-hardcoded-ui-string
+  501:41  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                          i18n/no-hardcoded-ui-string
+
+✖ 143 problems (0 errors, 143 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796307774492 hold_ms=5302
+ESLINT_EXIT=0
+NO_UNDEF=0
