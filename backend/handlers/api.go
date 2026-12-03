@@ -1089,10 +1089,6 @@ func UpdateCategorySort(c *gin.Context) {
 	})
 }
 
-func GetSites(c *gin.Context) {
-	c.File("data/sites.json")
-}
-
 func HandleUpload(c *gin.Context) {
 	// #2075: 路由在 userOptionalAuth 组（顾客上下文 tid="" 也可上传）；
 	// 匿名请求（Optional 拦截器不注入 claims → GetUserID 为空）仍拒绝 —— #1681 保护不变
