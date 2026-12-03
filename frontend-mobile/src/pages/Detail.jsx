@@ -10,6 +10,7 @@ import { formatBeijingDate, formatBeijingDateTimeShort } from '../utils/format'
 import { calculateDays } from '../utils/daycalc'
 import { View, Text, Image, Button, Video, ScrollView } from '@tarojs/components'
 import { pendingOrderHint } from '../utils/pendingOrder.mjs'
+import { isStaffRole } from '../utils/role'
 
 const PLACEHOLDER_IMAGE = 'data:image/svg+xml,' + encodeURIComponent(`
   <svg xmlns="http://www.w3.org/2000/svg" width="200" height="160" viewBox="0 0 200 160">
@@ -54,6 +55,10 @@ export default function Detail() {
   const bannerTouchStartXRef = useRef(0)
   const isRentable = instrument?.stock_status === 'available'
   const isCustomer = !currentUser || currentUser?.role === 'USER'
+  // #2962：购物车/加购属顾客域。员工身份（isStaffRole）即便 /users/me 快照仍是
+  // USER（缓存滞后），也不得看到加购按钮与浮动购物车入口。
+  const isStaff = isStaffRole()
+  const canShop = isRentable && isCustomer && !isStaff
   const baseUrl = env.apiBaseUrl
   const dailyRent = pricingV2?.base_daily_rate || 0
   const deposit = instrument?.deposit || pricingV2?.deposit || 0
@@ -441,8 +446,11 @@ export default function Detail() {
       </ScrollView>
 
       {/* Floating cart icon — high zIndex above the native ScrollView layer
-          (weapp: native scroll component can cover subsequent fixed views) */}
+          (weapp: native scroll component can cover subsequent fixed views)
+          #2962: 员工身份不渲染（购物车属顾客域）。 */}
+      {!isStaff && (
       <View
+        data-testid="detail-cart-entry"
         onClick={() => navigate('/cart')}
         className={`fixed bottom-24 right-4 text-white p-3 rounded-full shadow-lg ${cartBouncing ? 'scale-125' : ''}`}
         style={{ transition: 'transform 0.3s ease-in-out', zIndex: 10004, backgroundColor: '#002140' }}
@@ -454,10 +462,11 @@ export default function Detail() {
           </Text>
         )}
       </View>
+      )}
 
       {/* Bottom panel */}
       <View className="border-t border-zinc-100 p-4 flex flex-col z-50 shadow-2xl" style={{ backgroundColor: '#FDF4E7', gap: 8 }}>
-        {isRentable && isCustomer ? (
+        {isRentable && canShop ? (
           <>
             <View className="flex w-full" style={{ gap: 12 }}>
               <View
