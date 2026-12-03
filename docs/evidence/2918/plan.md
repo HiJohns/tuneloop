@@ -1,4 +1,10 @@
-## Accepted Plan — #2918 其余 verify 执行器接入零用例守卫（Rev.3：计数值改由工具产出，契约只断言文件集事实 + 恒等式 + 下界）
+## Accepted Plan — #2918 其余 verify 执行器接入零用例守卫（Rev.4：Rev.3 基础上逐条登记 base 清点补齐的接线文件与认领基线元数据）
+
+**Rev.4 变更（root_cause: `plan_gap`，来源 #2918 `/work` 执行期 P6）**：Rev.3 的 `### Files` 只逐个登记了
+base `7ab31c678` 的 141 个执行器快照；本单 claim-time base 为 `07d6be1f6`，`--freeze-batches` 清点的未接入
+执行器为 **144** 个。Rev.3 §8 已授权「base 前进时按 base 清点一并接线」，但 P6 只接受逐条登记，故 Rev.4
+把 3 个补齐文件与 `docs/evidence/2918/claim-base.json` 写入 `### Files`。**实现面、判据、矩阵、Evidence
+Contract 与 Decision Lock 均不变**；R3/R7 的 token 与断言保持 Rev.3 口径（数值由工具产出）。
 
 ### 0. 结论与范围
 
@@ -289,6 +295,12 @@ gate 分区由工具冻结清单决定，R7 strict 审计覆盖全部文件，�
 
 - `scripts/go-test-guard.sh`
 
+**修改（base 清点补齐，Rev.4 登记；各 +2 行）**
+
+- `scripts/verify-2747.sh`
+- `scripts/verify-2896.sh`
+- `scripts/verify-2911.sh`
+
 **修改（接线组 1，各 +2 行；base 快照 50 个文件）**
 
 - `scripts/verify-2342-cleanup.sh`
@@ -460,6 +472,7 @@ gate 分区由工具冻结清单决定，R7 strict 审计覆盖全部文件，�
 - `docs/evidence/2918/work-summary.md`
 - `docs/evidence/2918/changed-files.txt`
 - `docs/evidence/2918/pre-ready-2918.json`
+- `docs/evidence/2918/claim-base.json`
 
 ### 9. Out of Scope
 
@@ -492,5 +505,6 @@ gate 分区由工具冻结清单决定，R7 strict 审计覆盖全部文件，�
 - 部署侧：无（只改仓库脚本与证据产物，不触碰预生产/生产）。
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 
 
