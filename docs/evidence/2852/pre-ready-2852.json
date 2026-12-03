@@ -1,16 +1,16 @@
 {
   "issue": 2852,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2852/tmp/pre-ready-2852.6pt0FA/plan.md",
-  "plan_sha256": "e17c87c7b90672f34d104ecb0cf0b52743a7a0262ac767f85ca742ee8cd2115f",
+  "plan": "/home/coder/tuneloop-wt/tuneloop/wt-2852/tmp/pre-ready-2852.jQUYz6/plan.md",
+  "plan_sha256": "25def2f06cd14f627f349093ec753a55769a10dda8d17e948d92d97704611b5f",
   "config_sha": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
   "provenance": {
-    "build": "1.0.bc56be1",
-    "commit": "bc56be12c64afa300a66b3a591dda60a665d4cb6",
+    "build": "1.0.59921ff",
+    "commit": "59921ff535a26953f852e2339850f49252ac678e",
     "dirty": false
   },
   "summary": "tmp/pre-ready-2852-summary.md",
-  "timestamp": "20261202-192235",
+  "timestamp": "20261203-001401",
   "checks": [
     {
       "id": "P1",
@@ -20,7 +20,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 7 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 8 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -35,17 +35,17 @@
     {
       "id": "P12",
       "status": "PASS",
-      "detail": "Evidence Contract complete: 7 row(s) match the plan and have durable artifacts"
+      "detail": "Evidence Contract complete: 8 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
       "status": "PASS",
-      "detail": "artifact provenance matches evidence (7 artifacts)"
+      "detail": "artifact provenance matches evidence (8 artifacts)"
     },
     {
       "id": "P18",
-      "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (0bc6cba4e751d232b85741a3f81f6050c45a6bc6)"
+      "status": "WARN",
+      "detail": "tooling_commit missing (legacy bundle); config_sha=0bc6cba4e751d232b85741a3f81f6050c45a6bc6"
     },
     {
       "id": "P15",
@@ -65,7 +65,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base a57e927 is an ancestor of HEAD"
+      "detail": "claim-time base 1032d44 is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -105,7 +105,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2852; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2852"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2852; worktree guard: PASS isolated worktree=/home/coder/tuneloop-wt/tuneloop/wt-2852"
     },
     {
       "id": "P13",
