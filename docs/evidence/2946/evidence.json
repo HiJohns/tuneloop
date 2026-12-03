@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2946,
+  "build": "1.0.0400f4380d",
+  "commit": "0400f4380d23823f3d361467b61b9fc015b970f9",
+  "dirty": false,
+  "plan_sha256": "df8c06f77094340b80bb70cf5c843dd307e53dc06b0288f60a80affc087cb95c",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "bash 5 + awk + jq（仓库内脚本工具）；无 Go、无前端构建；红态对照用 git merge-base 版脚本",
+  "rows": [
+    {
+      "id": "R0",
+      "command": "bash scripts/verify-2946.sh r0 > docs/evidence/2946/R0-redgreen.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2946/R0-redgreen.txt"
+      ],
+      "assert": "命令 exit 0；产物含 OLD_EXIT=0、OLD_TOTAL=0、OLD_BAD=0、NEW_EXIT=1、NEW_TOTAL=2、NEW_BAD=2；首行 provenance",
+      "actual": "OLD_EXIT=0、OLD_TOTAL=0、OLD_BAD=0（基线脚本取自 merge-base，缺陷复现）；NEW_EXIT=1、NEW_TOTAL=2、NEW_BAD=2；VERIFY_FAIL=0",
+      "expected": "红态可复现且修后翻转",
+      "negative": "旧脚本也报 OLD_TOTAL=2（说明红态证据无效）；或修后 NEW_EXIT=0（缺陷仍存在）",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2946.sh r1 > docs/evidence/2946/R1-prefix-matrix.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2946/R1-prefix-matrix.txt"
+      ],
+      "assert": "命令 exit 0；产物含 NOPREFIX_EXIT=1、NOPREFIX_BAD=2、NOPREFIX_UNKNOWN=2、MIXED_OK=1、MIXED_UNKNOWN=1、EMPTY_EXIT=1、EMPTY_WARN=1、EMPTY_SUMMARY=0、PROSE_EXIT=1、URL_EXIT=0、URL_TOTAL=1、HEAD_EXIT=1、QUIET_BAD_PRINTED=1、GOOD_EXIT=0",
+      "actual": "NOPREFIX_EXIT=1、NOPREFIX_BAD=2、NOPREFIX_UNKNOWN=2、MIXED_OK=1、MIXED_UNKNOWN=1、EMPTY_EXIT=1、EMPTY_WARN=1、EMPTY_SUMMARY=0、PROSE_EXIT=1、URL_EXIT=0、URL_TOTAL=1、HEAD_EXIT=1、QUIET_BAD_PRINTED=1、GOOD_EXIT=0",
+      "expected": "14 个 token 全部为期望值",
+      "negative": "裸路径仍 exit 0（NOPREFIX_EXIT=0）；或空输入仍打印汇总行（EMPTY_SUMMARY=1）；或外部 URL 被误判为路径引用（URL_TOTAL=2）",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2946.sh r2 > docs/evidence/2946/R2-regression.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2946/R2-regression.txt"
+      ],
+      "assert": "命令 exit 0；产物含 EXTRACT_TOTAL=5、EXTRACT_NO_DOUBLE_PREFIX=1、COV_GOOD=5/0/0/5、COV_NOPREFIX_STALE=0、COV_REAL_SUM_OK=1、COV_JSON_PARSE_OK=1、GOOD_EXIT=0、UNKNOWN_EXIT=1、METHOD_MISMATCH_EXIT=1、QUERY_EXIT=0、BRACE_EXIT=0",
+      "actual": "EXTRACT_TOTAL=5、EXTRACT_NO_DOUBLE_PREFIX=1、COV_GOOD=5/0/0/5、COV_NOPREFIX_STALE=0、COV_REAL_SUM_OK=1、COV_JSON_PARSE_OK=1、GOOD_EXIT=0、UNKNOWN_EXIT=1、METHOD_MISMATCH_EXIT=1、QUERY_EXIT=0、BRACE_EXIT=0",
+      "expected": "覆盖/提取口径零变化",
+      "negative": "--coverage 把裸路径算进 stale（COV_NOPREFIX_STALE>0）；或既有 fixture 退出码改变",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2946.sh r3 > docs/evidence/2946/R3-tests.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2946/R3-tests.txt"
+      ],
+      "assert": "命令 exit 0；产物含 TESTS_EXIT=0、TESTS_PASSED=1、BASH_SYNTAX_OK=1、HELP_BADPREFIX=1、HELP_NOENDPOINTS=1、AGENTS_RULE_SECTION=1、AGENTS_BADPREFIX_TOKEN=1、AGENTS_TOTALPOS_TOKEN=1、AGENTS_DEVIATION_SAMPLES=14",
+      "actual": "TESTS_EXIT=0、TESTS_PASSED=1、BASH_SYNTAX_OK=1、HELP_BADPREFIX=1、HELP_NOENDPOINTS=1、AGENTS_RULE_SECTION=1、AGENTS_BADPREFIX_TOKEN=1、AGENTS_TOTALPOS_TOKEN=1、AGENTS_DEVIATION_SAMPLES=14",
+      "expected": "单测全绿且文档规则可 grep",
+      "negative": "单测失败；--help 未含新口径（说明头部注释/sed 范围未同步）；AGENTS 规则未落地",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2946 --summary-file docs/evidence/2946/work-summary.md --changed-files docs/evidence/2946/changed-files.txt --evidence-file docs/evidence/2946/evidence.json --report docs/evidence/2946/pre-ready-2946.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2946/pre-ready-2946.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14 为 PASS、P5 非 FAIL",
+      "actual": "pre-ready RESULT: PASS，fail=0，P12/P13/P14 PASS，P5 PASS（Gate Scope local → 看板 #2450）",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺合同行、P13 未 push、P14 provenance 失配、P5 E_GATE_SCOPE_UNBOUND）",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    }
+  ]
+}
