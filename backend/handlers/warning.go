@@ -66,7 +66,11 @@ func CreateWarning(c *gin.Context) {
 		ObjectID    string `json:"object_id"`
 		Description string `json:"description"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.Reason == "" {
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if req.Reason == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请求参数有误，请填写预警原因"})
 		return
 	}

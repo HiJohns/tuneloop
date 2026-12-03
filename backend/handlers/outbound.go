@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 
@@ -73,8 +74,8 @@ func (h *OutboundHandler) ConfirmOutbound(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
-			"message": "无效的请求数据",
+			"code":    40002,
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
