@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 2797,
-  "build": "1.0.04bc8d642",
-  "commit": "04bc8d6428eba36e8a97ea3ab8163ab6cb312f15",
+  "build": "1.0.97e06303e",
+  "commit": "97e06303e698706654e1a3b46907c061172b42fb",
   "dirty": false,
   "plan_sha256": "66f172532f4b84b13df1452f196b4b061733f2ad2e096b8235b234703e787f53",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2797 (branch issue-2797, base origin/develop a656197eb); R1/R4 are static scans over the fix tree (scripts/scan-ascii-messages.sh, no DB); R2 runs the four named handlers tests against the local dev test DB from the gitignored backend/.env (POSTGRES_HOST=127.0.0.1:25432, TUNELOOP_DB=tuneloop_debug) via the host lock; R3 = go build ./... + full-package compile smoke. No production/prerelease data or schema is touched.",
@@ -16,7 +16,7 @@
         "docs/evidence/2797/R1-scan.txt"
       ],
       "assert": "exit 0 且含 BATCH_FILES=7、BEFORE_UNIQUE=79、BEFORE_OCC=121、EXEMPT_UNIQUE=12、EXEMPT_ROWS=13、EXEMPT_OCC=42、AFTER_UNIQUE=13、AFTER_OCC=42、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、SCAN_EXIT=0",
-      "actual": "PASS：修前基线由 `git log -S 'failed to aggregate transit fees'` 反查「删除本批基线行的提交」的父提交（a656197eb）取得，未硬编码 issue/commit。7 个批文件修前 79 行 / 121 次；12 个 L1 豁免键占 13 行 / 42 次；修后本批只剩这 13 行 / 42 次，非豁免纯 ASCII 文案 AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0；全仓 `scan-ascii-messages.sh --check` exit 0（NEW=0 / REMOVED=0 / NEW_EXPR=0 / PARSE_ERROR=0）。",
+      "actual": "PASS：修前基线由 `git log -S 'failed to aggregate transit fees'` 反查「删除本批基线行的提交」的父提交（a656197eb）取得，未硬编码 issue/commit。7 个批文件修前 79 行 / 121 次；12 个 L1 豁免键占 13 行 / 42 次；修后本批只剩这 13 行 / 42 次，非豁免纯 ASCII 文案 AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0；全仓 `scan-ascii-messages.sh --check` exit 0（NEW=0 / REMOVED=0 / NEW_EXPR=0 / PARSE_ERROR=0）；Round 1 audit 修复（97e06303e）只改 `/pay/calculate` 40002 文案实体（乐器标识 → 支付数据不存在），本行计数期望不变并已在新 fix commit 上重生成（dirty=false）。",
       "expected": "PASS（11 项 token 全为期望值）",
       "negative": "仍有非豁免 ASCII 文案；或把未翻译项当豁免（EXEMPT_UNIQUE>12 / EXEMPT_ROWS>13）；或残留行数 ≠ 豁免行数 → FAIL",
       "negative_result": "若仍有一条未翻译文案，AFTER_NON_EXEMPT_UNIQUE>0 判红；若把未翻译项塞进豁免清单，EXEMPT_UNIQUE>12 且 R4 的 BASELINE_REMOVED_ROWS<66 判红；若残留行数与豁免行数不一致，AFTER_UNIQUE≠13 判红。实测 13 行 / 42 次且非豁免 0/0。",
