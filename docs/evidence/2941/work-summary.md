@@ -36,9 +36,18 @@ remote: origin/issue-2941@<evidence-sha>; fix=d71a377cd6c1f96193271166ac7b0c0f30
 | 计划项 | 状态 |
 |--------|------|
 | C1 删除 3 死键 + `#1861` 注释，键数 54 → 51，其余不动 | 完成 |
-| C2 新增 `errorMessages-dead-keys-2941.test.mjs`（①–⑥ 六项断言） | 完成 |
+| C2 新增 `frontend-mobile/tests/errorMessages-dead-keys-2941.test.mjs`（①–⑥ 六项断言） | 完成 |
 | §3 语义变更表 F1–F6（F1 翻转、F2–F6 保持） | 完成（`ERROR_CODE_MAP` / `resolveErrorMessage` 零 diff） |
 | Files 清单 | 全部落地（2 个源码/测试 + 3 份证据 + plan.md + work-summary.md + changed-files.txt + evidence.json + gate 报告） |
+
+### Verification Matrix（逐行）
+
+| 变更点 | 状态 | 证据 |
+|--------|------|------|
+| R1 死键清理 + 双向不变量静态守卫 | PASS | `docs/evidence/2941/R1-static-guard.txt` |
+| R2 移动端构建（映射表被打包） | PASS | `docs/evidence/2941/R2-build.txt` |
+| R3 lint（改动文件 0 error） | PASS | `docs/evidence/2941/R3-eslint.txt` |
+| R4 pre-ready 门禁 | PASS | `docs/evidence/2941/pre-ready-2941.json` |
 
 ### Evidence Contract
 
@@ -58,13 +67,13 @@ remote: origin/issue-2941@<evidence-sha>; fix=d71a377cd6c1f96193271166ac7b0c0f30
 | R1 | `docs/evidence/2941/R1-static-guard.txt` | 首行 provenance；10 个 token 逐条相等 | 死键残留（`MOBILE_DEAD_KEY_*=1`）/ 键数≠51 / 邻居键缺失 / 后端仍产出这 3 串 |
 | R2 | `docs/evidence/2941/R2-build.txt` | 首行 provenance；`BUILD_EXIT=0`；无解析/语法错误 | 构建失败（短路后无 token）或产物出现 `Could not resolve`/`SyntaxError` |
 | R3 | `docs/evidence/2941/R3-eslint.txt` | 首行 provenance；`ESLINT_ERRORS=0`；无 error 行 | 出现 error 行 |
-| R4 | `docs/evidence/2941/pre-ready-2941.json` | `summary.result=PASS`、`fail=0`、P12/P13/P14 PASS | 任一 P FAIL |
+| R4 | `docs/evidence/2941/pre-ready-2941.json` | summary.result=PASS、fail=0、P12/P13/P14 PASS | 任一 P FAIL |
 
 ### 证据真实性 / 持久化
 
 - 三份文本产物均落 `docs/evidence/2941/`，首行 `dirty=false`（生成于 fix 提交 `d71a377cd`，tracked-clean）。
 - 合同命令按原样执行；首行 provenance 由执行时统一注入（`# build=<fix> # commit=<fix> # dirty=false`），正文即命令原始输出（plan §7 要求）。
-- 环境：`frontend-mobile` 依赖以 `npm install --legacy-peer-deps` 安装（仓库既有 `package-lock.json` 与 `@tarojs/plugin-framework-react` 的 peer `vite@^4` 冲突，`npm ci` 会 ERESOLVE；Makefile 本身用 `npm install`）。Node v22.23.5。
+- 环境：`frontend-mobile` 依赖以 `npm install --legacy-peer-deps` 安装（仓库既有 lockfile 与 @tarojs/plugin-framework-react 的 peer vite@^4 冲突，npm ci 会 ERESOLVE；Makefile 本身用 `npm install`）。Node v22.23.5。
 
 ### 人工 / 部署侧（不阻塞本单 ready）
 
