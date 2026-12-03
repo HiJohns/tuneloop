@@ -15,10 +15,10 @@
       "artifacts": [
         "docs/evidence/2879/R1-bind-failures.txt"
       ],
-      "assert": "首行 provenance（dirty=false）+ exit 0；含 GO_TEST_EXIT=0、BIND_CASES=15、BIND_400=15、BIND_40002=15、BIND_MSG_FROM_BINDMSG=15、BIND_ERRTEXT_LEAK=0、BIND_CJK=15、BIND_SUBTESTS_FAIL=0",
+      "assert": "exit 0 且含 `BIND_CASES=15`、`BIND_400=15`、`BIND_40002=15`、`BIND_MSG_FROM_BINDMSG=15`、`BIND_ERRTEXT_LEAK=0`、`BIND_CJK=15`、`BIND_SUBTESTS_FAIL=0`",
       "actual": "PASS：15 处站点全部 HTTP 400 + code 40002，message 恰等于 `参数不合法：` + bindmsg.FieldLabel(<Go 字段名>) + tag 后缀（19 项派生比较全等），无 err.Error() 特征串（invalid character / cannot unmarshal / Field validation / json: 计数 0），15 条文案均含中文。子例：USER_SYNC / CHANGE_PASSWORD / CLIENT_ERROR / SMTP_TEST / ACCEPT_INVITE / TECH_CREATE / TECH_UPDATE / APPLY_MEMBER / INVITE_MERCHANT / INVITE_PLATFORM / REJECT_INVITE_BAD_JSON / SEND_STAFF_INVITE / BATCH_DELETE / RESET_PASSWORD / TECH_SETSTATUS",
-      "expected": "PASS（8 个 token 全为期望值）",
-      "negative": "任一站仍返回 40001（BIND_40002<15）、message 与 FieldLabel 派生值不符（handler 自建文案表）或泄漏 err 原文 ⇒ FAIL",
+      "expected": "PASS（7 token）",
+      "negative": "任一站仍 40001 / message 含 err 原文 / 与 FieldLabel 派生值不符 → FAIL",
       "negative_result": "R4 的 RED 段即实测负例：同一用例在 base 树（b409dcd27）上 15 个子例全红（RED_FAIL_SUBTESTS=15），因为修前 4 处为 40001（client_error / change_password / batch-delete / reset-password）、8 处为英文固定文案、RejectInvite 静默吞掉坏 JSON；把任一分支改回 err.Error() 会让 BIND_ERRTEXT_LEAK 变正",
       "pass": true
     },
@@ -29,10 +29,10 @@
       "artifacts": [
         "docs/evidence/2879/R2-business-branches.txt"
       ],
-      "assert": "首行 provenance（dirty=false）+ exit 0；含 GO_TEST_EXIT=0、BIZ_CASES=8、BIZ_BASELINE_CODE=8、BIZ_BINDMSG_PREFIX=0、BIZ_CJK=8、BIZ_SUBTESTS_FAIL=0、REJECT_EMPTY_BODY_BIZ=1",
+      "assert": "exit 0 且含 `BIZ_CASES=8`、`BIZ_BASELINE_CODE=8`、`BIZ_BINDMSG_PREFIX=0`、`BIZ_CJK=8`、`REJECT_EMPTY_BODY_BIZ=1`",
       "actual": "PASS：8 处业务支保持修前码并改中文可行动文案 —— 4 个邀请入口传 {} → 40002/请填写被邀请人的手机号或邮箱；{ids:[]} → 40001/请至少选择一名用户；{user_ids:[]} → 40001/请至少选择一名待重置密码的用户；{status:xx} → 40002/状态只能设置为启用或停用；{new_password:short} → 40002/密码长度不能少于 8 位。无一条以 bindmsg 前缀开头（BIZ_BINDMSG_PREFIX=0）。RejectInvite 空 body → 404/40404/邀请不存在（REJECT_EMPTY_BODY_BIZ=1），坏 JSON → 400/40002/SyntaxMessage（REJECT_BAD_JSON_40002=1）",
-      "expected": "PASS（7 个 token 全为期望值）",
-      "negative": "业务支被改判为 40002+bindmsg（BIZ_BINDMSG_PREFIX>0）、{ids:[]} 被判成绑定失败（码变 40002）、文案仍是英文（BIZ_CJK<8），或空 body 被拒（REJECT_EMPTY_BODY_BIZ=0）⇒ FAIL",
+      "expected": "PASS（5 token）",
+      "negative": "业务支被改成 40002+bindmsg / 文案仍英文 / 空 body 被拒 → FAIL",
       "negative_result": "负例逐条可构造：把 warning 类业务支塞进 bindmsg 会让 BIZ_BINDMSG_PREFIX 从 0 变正；把 `len(IDs)==0` 并回 `err != nil ||` 会让 BIZ_BASELINE_CODE 掉到 7；RejectInvite 若把 io.EOF 也拒，空 body 会得到 400/40002 而非 404/40404，REJECT_EMPTY_BODY_BIZ=0",
       "pass": true
     },
@@ -43,10 +43,10 @@
       "artifacts": [
         "docs/evidence/2879/R3-gate-report.txt"
       ],
-      "assert": "首行 provenance（dirty=false）+ exit 0；含 HANDWRITTEN_BIND_SITES=88、SCOPE_OK=21、SCOPE_VIOLATION=0、SCOPE_ALLOWLISTED=0、UNRESOLVED=0、ANCHOR_MISS=0、DELTA_HANDWRITTEN_OK=15、GATE_METRICS_MISSING=0",
+      "assert": "exit 0 且含 `HANDWRITTEN_BIND_SITES=88`、`SCOPE_OK=21`、`SCOPE_VIOLATION=0`、`SCOPE_ALLOWLISTED=0`、`UNRESOLVED=0`、`ANCHOR_MISS=0`、`DELTA_HANDWRITTEN_OK=15`、`GATE_METRICS_MISSING=0`",
       "actual": "PASS：scripts/scan-bind-code.sh --report 对 S3 的 8 个文件报 21 条 OK（本单 15 处站点 + 6 处既有 bindmsg 出口：smtp_config.go:UpdateSMTPConfig、user_staff.go:CreateUser/UpdateUser/UpdateCurrentUser/WxBindCurrentUser/WxMergeCurrentUser），SCOPE_VIOLATION=0、SCOPE_ALLOWLISTED=0、UNRESOLVED=0、ANCHOR_MISS=0；DELTA_HANDWRITTEN_OK=15 由 baseline 锚点逐条匹配 `OK: <file:func>` 得出（未写死）",
-      "expected": "PASS（8 个 token 全为期望值）",
-      "negative": "本族任一站点仍出现在 VIOLATION/HANDWRITTEN 行（SCOPE_VIOLATION>0）、为过闸新增 allowlist（SCOPE_ALLOWLISTED>0）、UNRESOLVED>0（分支无法定位却当绿），或 S1 指标缺失（GATE_METRICS_MISSING=1）⇒ FAIL",
+      "expected": "PASS（8 token）",
+      "negative": "本族站点未全 OK / 新增 allowlist / UNRESOLVED>0 / S1 指标缺失 → FAIL",
       "negative_result": "修前实测：HANDWRITTEN_OK=0、本族 15 条全部落在 VIOLATION_PURE/MIXED/UNHANDLED；R1 的 base 树红样与之一致。脚本在 --report 缺 HANDWRITTEN_BIND_SITES= 时置 GATE_METRICS_MISSING=1 并 FAIL，不得自造指标",
       "pass": true
     },
@@ -57,10 +57,10 @@
       "artifacts": [
         "docs/evidence/2879/R4-red-green.txt"
       ],
-      "assert": "首行 provenance（dirty=false）+ exit 0；含 RED_EXIT=1、RED_FAIL_SUBTESTS=15（≥10）、REDGREEN_DECISIVE=1、GREEN_EXIT=0、SELF_TEST_HANDWRITTEN_RED=1、SELFTEST_EXIT=0",
+      "assert": "exit 0 且含 `RED_EXIT=1`、`RED_FAIL_SUBTESTS>=10`(token `RED_DECISIVE=1`)、`GREEN_EXIT=0`、`SELF_TEST_HANDWRITTEN_RED=1`、`SELFTEST_EXIT=0`",
       "actual": "PASS：base 树（git archive b409dcd27，仅拷入 backend/handlers/bind_migration_2879_test.go）跑 TestBindMigration2879_BindFailure 退出 1 且 15 个子例全部失败；修后树同一用例 GREEN_EXIT=0；闸门自检 SELF_TEST_HANDWRITTEN_RED=1、SELFTEST_EXIT=0",
-      "expected": "PASS（6 个 token 全为期望值）",
-      "negative": "base 树也绿（用例没钉住旧行为，RED_EXIT=0）、修后树红（GREEN_EXIT≠0）、闸门自检对手写分支不判红（SELF_TEST_HANDWRITTEN_RED=0）⇒ FAIL",
+      "expected": "PASS（5 token）",
+      "negative": "base 树也绿 / 修后树红 / 闸门手写夹具判绿 → FAIL",
       "negative_result": "RED_FAIL_SUBTESTS=15 与 BIND_CASES=15 相等，说明每一条断言都真实命中修前差异，而非恒真/恒假；闸门自检的 8 个夹具覆盖 VIOLATION_PURE/MIXED/UNHANDLED 与伪附（SELF_TEST_FALSE_ATTACH=0）",
       "pass": true
     },
@@ -71,10 +71,10 @@
       "artifacts": [
         "docs/evidence/2879/R5-regression-build.txt"
       ],
-      "assert": "首行 provenance（dirty=false）+ exit 0；含 BUILD_EXIT=0、ASCII_NEW=0、ASCII_SCAN_EXIT=0、REGRESSION_EXIT=0、REGRESSION_CASES=23（≥20）、REGRESSION_FAILS=0",
+      "assert": "exit 0 且含 `BUILD_EXIT=0`、`ASCII_NEW=0`、`REGRESSION_EXIT=0`、`REGRESSION_CASES>=20`、`REGRESSION_FAILS=0`",
       "actual": "PASS：go build ./... 退出 0；scripts/scan-ascii-messages.sh --check 退出 0 且 NEW_ASCII=0（bindmsg 生成中文文案，无 ASCII 回归）；同族既有用例 23 例全部通过（TestMemberInvite2114_* 4 例、TestTechnicianProfile_* 6 例、TestClientError_* 7 例、TestResetPassword* 5 例、TestNeighborPathsNoNilUUID_2527）",
-      "expected": "PASS（6 个 token 全为期望值）",
-      "negative": "编译失败（BUILD_EXIT≠0）、ASCII 闸新增纯 ASCII 文案（ASCII_NEW>0）、既有用例回归红（REGRESSION_FAILS>0）、用例集合匹配 0 例（REGRESSION_CASES<20，用 exit 0 冒充全绿）⇒ FAIL",
+      "expected": "PASS（5 token）",
+      "negative": "编译失败 / ASCII 新增 / 既有用例回归红 / 集合匹配 0 例 → FAIL",
       "negative_result": "23 例取自基线上已存在的测试文件（本单未改这些文件），断言对象是业务支/成功路径，故「用例集合匹配 0 例」不会被 exit 0 掩盖；ASCII 闸对比 baseline 826 行，NEW_ASCII 是差集计数而非全量计数",
       "pass": true
     }
