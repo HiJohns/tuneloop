@@ -32,7 +32,7 @@
 ## 红绿实证（静态删除类，红样 = 检测器可证伪）
 
 - 修前（基线）：^func GetSites\( 命中 1；本单删除后 → **0**；handlers.GetSites\b 引用 0 → 保持 0。
-- 红样 fixture（含 `func GetSites(...)` 与 `handlers.GetSites` 引用）被同一检测器命中（`RED_DETECT_DEFS=1`、`RED_DETECT_REFS=1`）——证明「0 命中」不是空转结果。
+- 红样 fixture（含 `func GetSites(...)` 与 handlers.GetSites 引用）被同一检测器命中（`RED_DETECT_DEFS=1`、`RED_DETECT_REFS=1`）——证明「0 命中」不是空转结果。
 
 ```
 GETSITES_DEFS=0
@@ -63,7 +63,7 @@ RED_DETECT_REFS=1
 
 | 行 | fixture | entry | artifact | assertions（实测值） |
 |---|---|---|---|---|
-| R1 | 修后工作树 + 红样 fixture（同形签名 + `handlers.GetSites` 引用） | `bash scripts/verify-2954.sh r1` | `docs/evidence/2954/R1-dead-handler-removed.txt` | GETSITES_DEFS=0、HANDLERS_GETSITES_REFS=0、API_GO_PRESENT=1、RED_DETECT_DEFS=1、RED_DETECT_REFS=1 |
+| R1 | 修后工作树 + 红样 fixture（同形签名 + handlers.GetSites 引用） | `bash scripts/verify-2954.sh r1` | `docs/evidence/2954/R1-dead-handler-removed.txt` | GETSITES_DEFS=0、HANDLERS_GETSITES_REFS=0、API_GO_PRESENT=1、RED_DETECT_DEFS=1、RED_DETECT_REFS=1 |
 | R2 | 修后工作树 + 冻结基线（87 行） | `bash scripts/verify-2954.sh r2` | `docs/evidence/2954/R2-build-gate-unchanged.txt` | BUILD_EXIT=0、VET_EXIT=0、COMPILE_SMOKE_EXIT=0、HANDWRITTEN_BIND_SITES=87、BASELINE_MISS=0、UNRESOLVED=0、BASELINE_ROW_COUNT=87 |
 | R3 | 修后 HEAD 干净树 + 已 push | scripts/pre-ready-check.sh | `docs/evidence/2954/pre-ready-2954.json` | summary.result=PASS、fail=0、P12/P13/P14 PASS、P5 非 FAIL |
 
