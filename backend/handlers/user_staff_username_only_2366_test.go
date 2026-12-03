@@ -87,7 +87,11 @@ func TestCreateUserMissingUsername_2366(t *testing.T) {
 		"name": "无用户名", "auto_generate": true, "user_type": "repair_technician",
 	})
 	assert.Equal(t, http.StatusBadRequest, code)
-	assert.EqualValues(t, 40001, resp["code"])
+	// #2940 F3：username 缺失先命中断言绑定 `binding:"required"` → 40002（#2863 起
+	// bindmsg 是绑定/校验失败的唯一码口径），显式 40001 分支只在「全空白串通过绑定后」
+	// 才可达（见 TestCreateUserBlankUsername_2366）。旧期望 40001 是绑定码统一前的基线。
+	assert.EqualValues(t, 40002, resp["code"])
+	t.Logf("MISSING_USERNAME_CODE=%v", resp["code"])
 
 	var after int64
 	require.NoError(t, db.Model(&models.User{}).Where("tenant_id = ?", tenantID).Count(&after).Error)
