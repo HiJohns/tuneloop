@@ -1,7 +1,7 @@
 {
   "issue": 2955,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-2955/tmp/pre-ready-2955.L4RdPQ/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-2955/tmp/pre-ready-2955.abKAAA/plan.md",
   "plan_sha256": "61c153e8c06d484b2a6067d61f3c6374a8c782f2df7465a4770474fb9fa4501f",
   "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2955/work-summary.md",
-  "timestamp": "20261203-083545",
+  "timestamp": "20261203-083634",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: brand.go c.ShouldBind* docs/evidence/2955/pre-ready-2955.json"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "commit must equal the latest fix commit 0ce78d2acabac80274a44293658304173208c5c7 (got: 95740dba25341359240707e3d539b91e90399741); R4: artifact not found: docs/evidence/2955/pre-ready-2955.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 4 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/2955/pre-ready-2955.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (4 artifacts)"
     },
     {
       "id": "P18",
@@ -75,17 +75,17 @@
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "detail": "sub-task: full gate belongs to the parent/batch gate"
     },
     {
       "id": "P6",
-      "status": "FAIL",
-      "detail": "changed files not declared in the plan (Architect approval required): docs/evidence/2955/claim-base.json"
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
     },
     {
       "id": "P7",
-      "status": "FAIL",
-      "detail": "contract-affecting change requires '### 契约三向核对' (Plan/API, docs, handler/frontend)"
+      "status": "PASS",
+      "detail": "contract three-way section present"
     },
     {
       "id": "P8",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-2955: docs/evidence/2955/pre-ready-2955.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2955"
     }
   ]
 }
