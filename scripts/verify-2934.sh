@@ -315,8 +315,13 @@ r5() {
   local cases="$ROOT/docs/cases/organization.md"
   local prefix_api="$WORK/r5-api-prefix.md"
 
-  # Round-1 audit Bug 1 的红树：修前（HEAD 的父提交）api.md 里参数表被章节标题截断。
-  git show "$(git rev-parse HEAD^):docs/spec/api/api.md" >"$prefix_api" 2>/dev/null || : >"$prefix_api"
+  # Round-1 audit Bug 1 的红树：修前（**首个** fix(issue-2934) 提交的父提交 = claim base）
+  # api.md 里参数表被章节标题截断。与 r1 同口径：fixreview 追加 fix commit 后
+  # `<最新 fix>^` 已含修复，再用它当修前样本就复现不出「断表」。
+  local first_fix
+  first_fix="$(git log --format=%H --reverse --grep='^fix(issue-2934)' | head -1)"
+  [ -n "$first_fix" ] || first_fix="$FIX_SHA"
+  git show "$(git rev-parse "${first_fix}^"):docs/spec/api/api.md" >"$prefix_api" 2>/dev/null || : >"$prefix_api"
 
   python3 - "$api" "$ui" "$cases" "$prefix_api" >"$WORK/r5.out" <<'PY'
 import sys

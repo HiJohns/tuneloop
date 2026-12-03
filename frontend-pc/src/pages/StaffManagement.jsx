@@ -272,14 +272,12 @@ export default function StaffManagement() {
             if (m.code === 20000) merchantId = m.data?.id || null
           } catch { /* 无商户上下文 → 禁用邀请按钮 */ }
         }
-        const canInvite = createMode.userType === 'merchant_direct'
-          ? !!merchantId
-          : (createMode.userType === 'site_staff' ? !!values.site_id : false)
-        const inviteHint = createMode.userType === 'repair_technician'
-          ? '维修师请到「直属成员管理」邀请，或让本人登录后加入。'
-          : (canInvite
-            ? '将向该账号发送「加入邀请」，由本人在系统消息中接受。'
-            : '当前上下文无法发送邀请，请到「负责人管理 / 邀请管理」操作。')
+        // #2934：创建类型只剩「商户直属员工」一种（site_staff / repair_technician 直建路径
+        // 已下线），邀请统一走商户级邀请；无商户上下文 → 禁用邀请按钮。
+        const canInvite = !!merchantId
+        const inviteHint = canInvite
+          ? '将向该账号发送「加入邀请」，由本人在系统消息中接受。'
+          : '当前上下文无法发送邀请，请到「负责人管理 / 邀请管理」操作。'
         Modal.confirm({
           title: '该手机号/邮箱已注册',
           width: 520,
@@ -294,9 +292,7 @@ export default function StaffManagement() {
           cancelText: '修改信息',
           onOk: async () => {
             if (!canInvite) return
-            const resp = createMode.userType === 'merchant_direct'
-              ? await invitesApi.inviteToMerchant(merchantId, { identifier, kind: 'merchant_staff' })
-              : await staffApi.sendStaffInvite(values.site_id, { identifier, role: values.role || 'site_member' })
+            const resp = await invitesApi.inviteToMerchant(merchantId, { identifier, kind: 'merchant_staff' })
             if (resp.code === 20100) {
               message.success('邀请已发出，待对方接受')
               resetCreateState()
