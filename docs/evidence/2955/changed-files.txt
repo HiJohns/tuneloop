@@ -1,0 +1,13 @@
+backend/handlers/brand.go
+backend/main.go
+backend/main_2955_test.go
+docs/evidence/2955/R1-wiring-contract.txt
+docs/evidence/2955/R2-contract-negative.txt
+docs/evidence/2955/R3-build-gate.txt
+docs/evidence/2955/changed-files.txt
+docs/evidence/2955/claim-base.json
+docs/evidence/2955/evidence.json
+docs/evidence/2955/plan.md
+docs/evidence/2955/work-summary.md
+docs/spec/api/api.md
+scripts/verify-2955.sh

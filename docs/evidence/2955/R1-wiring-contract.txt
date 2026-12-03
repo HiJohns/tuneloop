@@ -1,0 +1,22 @@
+# build=1.0.95740dba2 # commit=95740dba25341359240707e3d539b91e90399741 # dirty=false
+GENERATED_AT_HEAD=95740dba25341359240707e3d539b91e90399741
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-64d1b530 at_ms=1796286152266 wait_ms=-345
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-64d1b530 wait_ms=-345
+[WARNING] No .env file found in common paths
+=== RUN   TestBrandConfig2955_RouteWired
+2026/12/03 08:28:23 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2955 sslmode=disable
+2026/12/03 08:28:23 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2955 sslmode=disable
+2026/12/03 08:28:23 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2955
+2026/12/03 08:28:23 [DB] Connected to database 'tuneloop_test_2955'
+2026/12/03 08:28:23 [FaceVerify] provider=manual auto_enabled=false configured=false
+2026/12/03 08:28:23 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+    main_2955_test.go:142: ROUTES_HAS_BRAND=1
+    main_2955_test.go:143: HTTP_STATUS=200
+    main_2955_test.go:144: CODE=20000
+    main_2955_test.go:145: DATA_KEYS=4
+    main_2955_test.go:146: DEFAULT_BRAND_NAME=TuneLoop
+--- PASS: TestBrandConfig2955_RouteWired (0.21s)
+PASS
+ok  	tuneloop-backend	0.255s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796286504124 hold_ms=351858
+TEST_EXIT=0

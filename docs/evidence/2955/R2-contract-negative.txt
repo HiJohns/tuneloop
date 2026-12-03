@@ -1,0 +1,27 @@
+# build=1.0.95740dba2 # commit=95740dba25341359240707e3d539b91e90399741 # dirty=false
+GENERATED_AT_HEAD=95740dba25341359240707e3d539b91e90399741
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-64d1b530 at_ms=1796286508138 wait_ms=651
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-64d1b530 wait_ms=651
+[WARNING] No .env file found in common paths
+=== RUN   TestBrandConfig2955_Contract
+2026/12/03 08:28:34 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2955 sslmode=disable
+2026/12/03 08:28:34 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2955 sslmode=disable
+2026/12/03 08:28:34 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2955
+2026/12/03 08:28:34 [DB] Connected to database 'tuneloop_test_2955'
+2026/12/03 08:28:34 [FaceVerify] provider=manual auto_enabled=false configured=false
+2026/12/03 08:28:34 [IAMClient] NewIAMClient: baseURL=, clientID=test-ns, namespace=test-ns
+    main_2955_test.go:203: UNKNOWN_FALLBACK=1
+    main_2955_test.go:204: PRO_BRAND_NAME=TuneLoop Pro
+    main_2955_test.go:205: ID_KEY_ABSENT=1
+--- PASS: TestBrandConfig2955_Contract (0.16s)
+PASS
+ok  	tuneloop-backend	0.225s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796286514455 hold_ms=6317
+GREEN_TEST_EXIT=0
+RED_ID_KEY_PRESENT=1
+--- FAIL: TestBrandConfig2955_Contract (0.22s)
+FAIL
+FAIL	tuneloop-backend	0.288s
+FAIL
+RED_TEST_EXIT=1
+BRAND_GO_RESTORED=1
