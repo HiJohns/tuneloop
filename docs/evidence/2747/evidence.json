@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "issue": 2747,
-  "build": "1.0.c5b6d36",
+  "build": "1.0.c5b6d3637",
   "commit": "c5b6d3637fb1395223da67dc971ab59c242c02e5",
   "dirty": false,
   "plan_sha256": "6b05b8ffd359b18e3a5a595d23e5d0815187c926acd2fa9b96370f3b81a0c2ac",
@@ -72,7 +72,7 @@
         "docs/evidence/2747/R5-backfill-shadow.txt"
       ],
       "assert": "exit 0 且含 BACKFILL_TEST_EXIT=0、BACKFILL_SHADOW_SKIPPED=1、BACKFILL_DIRECT_INCLUDED=1",
-      "actual": "PASS：`bash scripts/verify-2747.sh r5` exit 0 —— BACKFILL_TEST_EXIT=0、BACKFILL_SHADOW_SKIPPED=1、BACKFILL_DIRECT_INCLUDED=1（既有 3 项 token 不变）。Round 4（audit Bug 1）：新增双行夹具 W3（影子行先插入）/ W4（直属行先插入）后，新 token BACKFILL_MULTIROW_DIRECT_INCLUDED=1、BACKFILL_MULTIROW_SHADOW_NOT_COUNTED=1；缺陷版（merchantRoleByUser 先到先得 + 无 ORDER BY）该用例 FAIL（3/3 复现），修复版 PASS。",
+      "actual": "PASS：bash scripts/verify-2747.sh r5 exit 0 —— BACKFILL_TEST_EXIT=0、BACKFILL_SHADOW_SKIPPED=1、BACKFILL_DIRECT_INCLUDED=1（既有 3 项 token 不变）。Round 4（audit Bug 1）：新增双行夹具 W3（影子行先插入）/ W4（直属行先插入），新 token BACKFILL_MULTIROW_DIRECT_INCLUDED=1、BACKFILL_MULTIROW_SHADOW_NOT_COUNTED=1；缺陷版（merchantRoleByUser 先到先得 + 无 ORDER BY）在 W3 处 FAIL（Error Trace user_roles_backfill_2703_test.go:316「W3 影子先插入：直属码必须并入镜像」），修复版 PASS。",
       "expected": "PASS（3 项 token 全为期望值）",
       "negative": "影子行期望集合含 site_member（BACKFILL_SHADOW_SKIPPED 不成立）、直属 merchant_staff 被误跳过 → FAIL",
       "negative_result": "修复前 PlanUserRolesBackfill 直接把 merchantRoleByUser 并入 candidates：影子行期望集合={site_member} 且 hasStaffIdentity=true（BACKFILL_SHADOW_SKIPPED=0、SHADOW_DESIRED_EMPTY=0），#2703 回填后影子码进入 users.roles，经镜像回流再次成为主角色",

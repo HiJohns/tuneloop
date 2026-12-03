@@ -1,11 +1,11 @@
 # build=1.0.c5b6d3637 # commit=c5b6d3637fb1395223da67dc971ab59c242c02e5 # dirty=false
 # FIXTURE=R5-backfill-shadow SEED=shadow-only(merchant_members.role=site_member, empty mirror) + direct merchant_staff + 双行用户（直属+影子，两种插入顺序）
-# tree=c5b6d3637fb1395223da67dc971ab59c242c02e5
+# tree=e96a45e31aad51a2fe13c4dbbe467440a6c2e1ae
 # entry: services.PlanUserRolesBackfill（运维回填工具，只读计划）
 # negative: 影子码绝不能进 users.roles（否则缺陷经镜像回流）
 # negative: 双行用户（同一 user 有直属 + 影子两行）不得因行序丢掉直属身份
-  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796255028350 wait_ms=510
-  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=510
+  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796257547489 wait_ms=249
+  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=249
   | # github.com/mattn/go-sqlite3
   | sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
   | sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
@@ -13,18 +13,18 @@
   |        |         ^
   | [WARNING] No .env file found in common paths
   | === RUN   TestUserRolesBackfill2747Shadow
-  | 2026/12/02 23:43:54 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop sslmode=disable
-  | 2026/12/02 23:43:54 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop
-  | 2026/12/02 23:43:54 [DB] Connected to database 'tuneloop'
+  | 2026/12/03 00:25:51 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop sslmode=disable
+  | 2026/12/03 00:25:51 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop
+  | 2026/12/03 00:25:51 [DB] Connected to database 'tuneloop'
   | BACKFILL_SHADOW_SKIPPED=1
   | BACKFILL_DIRECT_INCLUDED=1
   | SHADOW_DESIRED_EMPTY=1
   | BACKFILL_MULTIROW_DIRECT_INCLUDED=1
   | BACKFILL_MULTIROW_SHADOW_NOT_COUNTED=1
-  | --- PASS: TestUserRolesBackfill2747Shadow (0.39s)
+  | --- PASS: TestUserRolesBackfill2747Shadow (0.34s)
   | PASS
-  | ok  	tuneloop-backend/services	0.451s
-  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796255035331 hold_ms=6981
+  | ok  	tuneloop-backend/services	0.383s
+  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796257551952 hold_ms=4463
 BACKFILL_TEST_EXIT=0
 BACKFILL_SHADOW_SKIPPED=1
 BACKFILL_DIRECT_INCLUDED=1
