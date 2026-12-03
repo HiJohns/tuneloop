@@ -27,7 +27,7 @@
 
 ### Accepted Plan 对照（5/5）
 
-1. C1 删除 `backend/handlers/user.go` → 完成
+1. C1 删除 backend/handlers/user.go → 完成
 2. C2 契约测试去案例 + 15→14 → 完成
 3. C3 冻结基线去行 + 88→87 + 说明 → 完成
 4. C4 `scripts/verify-2879.sh` 计数同步（语义不变）→ 完成
@@ -61,7 +61,7 @@
 
 ### 语义变更 / 保持
 
-- 翻转：`USER_SYNC` 案例删除、`require.Len` 15→14、基线 88→87、`scripts/verify-2879.sh` 15/88/≥21 → 14/87/≥20。
+- 翻转：`USER_SYNC` 案例删除、require.Len 15→14、基线 88→87、`scripts/verify-2879.sh` 15/88/≥21 → 14/87/≥20。
 - 保持：其余 14 例断言与「每站点 400 + 40002 + bindmsg」强度（R3 红样实证）；`scripts/scan-bind-code.sh` 分类逻辑零改动（`SELFTEST_EXIT=0`）；历史证据 `docs/evidence/2879/*` 未重生成。
 
 ### 文档 / 端点闸
