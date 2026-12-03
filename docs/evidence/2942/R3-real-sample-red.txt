@@ -1,0 +1,27 @@
+# build=1.0.b819ee466f # commit=b819ee466f45909eeb05b9c61d9ba050e17f9631 # dirty=false
+CURRENT_TOTAL=1124
+CURRENT_ROWS=813
+BASELINE_ROWS=826
+NEW=0
+REMOVED=13
+EXPR_TOTAL=66
+EXPR_KEYS=40
+EXPR_BASELINE_ROWS=25
+NEW_EXPR=15
+NEW_ASCII=0
+PARSE_ERROR=0
+NEW_EXPR: backend/handlers/appeal.go|"创建申诉失败：" + err.Error()
+NEW_EXPR: backend/handlers/appeal.go|"处理申诉失败：" + err.Error()
+NEW_EXPR: backend/handlers/appeal.go|"更新定损单失败：" + err.Error()
+NEW_EXPR: backend/handlers/banner.go|"创建横幅失败：" + err.Error()
+NEW_EXPR: backend/handlers/banner.go|"更新横幅失败：" + err.Error()
+NEW_EXPR: backend/handlers/face_verify.go|"获取人脸核身凭证失败：" + err.Error()
+NEW_EXPR: backend/handlers/face_verify.go|"获取人脸核身结果失败：" + err.Error()
+NEW_EXPR: backend/handlers/guarantor.go|"同步用户信息失败：" + err.Error()
+NEW_EXPR: backend/handlers/guarantor.go|"证件识别失败：" + err.Error()
+NEW_EXPR: backend/handlers/mall_image.go|"创建商城图片失败：" + err.Error()
+NEW_EXPR: backend/handlers/mall_image.go|"更新商城图片失败：" + err.Error()
+NEW_EXPR: backend/handlers/ownership.go|"过户失败：" + err.Error()
+NEW_EXPR: backend/handlers/renewal.go|"创建支付记录失败：" + err.Error()
+NEW_EXPR: backend/handlers/repair_service.go|"退款失败，维修单仍保持开启可重试：" + err.Error()
+NEW_EXPR: backend/handlers/user_settlement.go|"退款失败：" + err.Error()

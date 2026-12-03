@@ -1,0 +1,7 @@
+# build=1.0.b819ee466f # commit=b819ee466f45909eeb05b9c61d9ba050e17f9631 # dirty=false
+handlers/banner.go:2
+handlers/mall_image.go:2
+handlers/appeal.go:3
+handlers/guarantor.go:4
+handlers/ownership.go:1
+handlers/renewal.go:1
