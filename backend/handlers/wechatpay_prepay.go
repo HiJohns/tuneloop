@@ -449,7 +449,7 @@ func PrepayOrder(c *gin.Context) {
 					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 					return
 				}
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败：" + err.Error()})
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 				return
 			}
 			record.Method = strPtr("native")
@@ -489,7 +489,7 @@ func PrepayOrder(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败：" + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 			return
 		}
 		record.Method = strPtr("jsapi")
@@ -566,7 +566,7 @@ func PrepayOrder(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败：" + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 			return
 		}
 		record.Method = strPtr("jsapi")
@@ -628,7 +628,7 @@ func PrepayOrder(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败：" + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 			return
 		}
 		record.Method = strPtr("jsapi")
@@ -692,7 +692,7 @@ func QueryPayment(c *gin.Context) {
 	client := wechatpay.GetClient()
 	wxResult, err := client.QueryOrder(ctx, req.OutTradeNo)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询支付记录失败：" + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询支付记录失败，请稍后重试"})
 		return
 	}
 

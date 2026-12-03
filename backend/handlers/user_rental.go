@@ -477,7 +477,7 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 			UpdatedAt: time.Now(),
 		}
 		if err := db.Create(&shadowUser).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建用户记录失败：" + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建用户记录失败，请稍后重试"})
 			return
 		}
 		// Fetch real user info from IAM to replace shadow defaults
@@ -858,7 +858,7 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 	snapshotReferralLevel(&order)
 	if err := createOrderWithNo(tx, &order); err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建订单失败：" + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建订单失败，请稍后重试"})
 		return
 	}
 	insertInitialTermVersion(tx, &order)
@@ -1105,7 +1105,7 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 			UpdatedAt: time.Now(),
 		}
 		if err := db.Create(&shadowUser).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建用户记录失败：" + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建用户记录失败，请稍后重试"})
 			return
 		}
 		// Fetch real user info from IAM to replace shadow defaults
@@ -1427,7 +1427,7 @@ func (h *UserRentalHandler) ListContracts(c *gin.Context) {
 
 	var contracts []models.ElectronicContract
 	if err := db.Where("user_id = ?", userID).Order("generated_at DESC").Find(&contracts).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询合同失败：" + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询合同失败，请稍后重试"})
 		return
 	}
 
