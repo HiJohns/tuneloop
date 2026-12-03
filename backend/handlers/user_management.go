@@ -62,9 +62,12 @@ func (h *UserManagementHandler) List(c *gin.Context) {
 		q = q.Where("COALESCE(id_photo_other, '') <> '' AND COALESCE(id_photo_other_type, '') = ''")
 	}
 	// #2064: 账户管理筛选（全部/顾客/员工+管理员）——员工判定 = 存在任一成员身份
+	// #2747：商户行的影子角色（member / site_member / site_admin）不算员工，
+	// 与人员管理共用同一白名单（services.DirectMerchantRoles）。
 	if pt := c.Query("personnel_type"); pt == "customer" || pt == "staff" {
 		staffExists := "EXISTS (SELECT 1 FROM site_members sm WHERE sm.user_id = users.id)" +
-			" OR EXISTS (SELECT 1 FROM merchant_members mm WHERE mm.user_id = users.id)" +
+			" OR EXISTS (SELECT 1 FROM merchant_members mm WHERE mm.user_id = users.id" +
+			" AND LOWER(mm.role) IN (" + directMerchantRoleSQLList() + "))" +
 			" OR EXISTS (SELECT 1 FROM technician_profiles tp WHERE tp.user_id = users.id)"
 		if pt == "staff" {
 			q = q.Where(staffExists)
@@ -326,10 +329,13 @@ func userDetail(u models.User, db *gorm.DB) gin.H {
 
 // isStaffPerson 复用 #2064 List 的员工判定（site_members/merchant_members/
 // technician_profiles 任一成员身份），供 Get 详情与前端区块门控。
+//
+// #2747：商户行只认直属角色（与列表同一白名单），影子角色落 customer。
 func isStaffPerson(db *gorm.DB, userID string) string {
 	var isStaff bool
 	if err := db.Raw("SELECT EXISTS (SELECT 1 FROM site_members sm WHERE sm.user_id = ?)"+
-		" OR EXISTS (SELECT 1 FROM merchant_members mm WHERE mm.user_id = ?)"+
+		" OR EXISTS (SELECT 1 FROM merchant_members mm WHERE mm.user_id = ?"+
+		" AND LOWER(mm.role) IN ("+directMerchantRoleSQLList()+"))"+
 		" OR EXISTS (SELECT 1 FROM technician_profiles tp WHERE tp.user_id = ?)",
 		userID, userID, userID).Scan(&isStaff).Error; err != nil {
 		// #2108 审计观察：判定失败不得静默按 customer 处理——至少留痕（保守回落 false）
@@ -339,6 +345,19 @@ func isStaffPerson(db *gorm.DB, userID string) string {
 		return "staff"
 	}
 	return "customer"
+}
+
+// directMerchantRoleSQLList 把 services.DirectMerchantRoles() 渲染成 SQL 字面量列表
+// （#2747）：账户管理的员工判定要与人员管理共用同一份白名单，避免两处内联漂移。
+//
+// 角色码来自编译期常量，不含用户输入；仍做单引号转义以防未来扩面引入拼接。
+func directMerchantRoleSQLList() string {
+	roles := services.DirectMerchantRoles()
+	quoted := make([]string, 0, len(roles))
+	for _, role := range roles {
+		quoted = append(quoted, "'"+strings.ReplaceAll(role, "'", "''")+"'")
+	}
+	return strings.Join(quoted, ",")
 }
 
 // resolveStorageKey converts a stored media storage key into an accessible URL.

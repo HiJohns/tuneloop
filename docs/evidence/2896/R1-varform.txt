@@ -1,0 +1,16 @@
+# build=1.0.32af894a9 # commit=32af894a953b446a288eff061be41d1da9d4fbce # dirty=false
+
+## R1 4 个盲区站点归零
+SITE_1=backend/handlers/user_address.go:32 -> 请先登录后再操作
+SITE_2=backend/handlers/user_address.go:42 -> 请先登录后再操作
+SITE_3=backend/handlers/user_address.go:46 -> 用户信息同步失败，请稍后重试
+SITE_4=backend/handlers/user_onboarding.go:270 -> 照片已上传
+SITES=4
+ASCII_LEFT=0
+ERR_ECHO_LEFT=0
+LOG_KEPT=1
+ASSERT SITES=4 OK
+ASSERT ASCII_LEFT=0 OK
+ASSERT ERR_ECHO_LEFT=0 OK
+ASSERT LOG_KEPT=1 OK(min=1)
+RESULT: PASS

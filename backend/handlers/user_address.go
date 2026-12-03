@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -28,7 +30,7 @@ func resolveAddressUserID(c *gin.Context, db *gorm.DB) (string, int, string) {
 	ctx := c.Request.Context()
 	iamSub := middleware.GetUserID(ctx)
 	if iamSub == "" {
-		return "", http.StatusUnauthorized, "login required"
+		return "", http.StatusUnauthorized, "请先登录后再操作"
 	}
 	// #2621 身份查询：预检同样用身份句柄（域查询仍走 db）。
 	var localUser models.User
@@ -38,9 +40,11 @@ func resolveAddressUserID(c *gin.Context, db *gorm.DB) (string, int, string) {
 	localID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
 		if strings.Contains(err.Error(), "no user ID") {
-			return "", http.StatusUnauthorized, "login required"
+			return "", http.StatusUnauthorized, "请先登录后再操作"
 		}
-		return "", http.StatusInternalServerError, "user sync failed: " + err.Error()
+		// #2896: 上游英文原文只进日志，用户侧只给中文可行动文案（不静默吞错）。
+		log.Printf("[user_address] EnsureLocalUser failed: %v", err)
+		return "", http.StatusInternalServerError, "用户信息同步失败，请稍后重试"
 	}
 	return localID, 0, ""
 }
@@ -163,14 +167,29 @@ func (h *UserAddressHandler) CreateAddress(c *gin.Context) {
 
 	db = database.GetDB().WithContext(ctx)
 
-	// Check for duplicate address
-	var existingCount int64
-	db.Model(&models.UserAddress{}).
-		Where("user_id = ? AND recipient_name = ? AND phone = ? AND detail = ?",
-			userID, req.RecipientName, req.Phone, req.Detail).
-		Count(&existingCount)
-	if existingCount > 0 {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该收货地址已存在"})
+	// #2979: the duplicate branch returns the existing row (`data.address_id` /
+	// `data.address`) so the client can select it instead of retrying the create.
+	// Without the structure the frontend could only match on the message text,
+	// and would keep posting orders with an address that was never created.
+	var existing models.UserAddress
+	dupErr := db.Where("user_id = ? AND recipient_name = ? AND phone = ? AND detail = ?",
+		userID, req.RecipientName, req.Phone, req.Detail).First(&existing).Error
+	if dupErr == nil {
+		c.JSON(http.StatusConflict, gin.H{
+			"code":    40900,
+			"message": "该收货地址已存在",
+			"data": gin.H{
+				"address_id": existing.ID,
+				"address":    existing,
+			},
+		})
+		return
+	}
+	if !errors.Is(dupErr, gorm.ErrRecordNotFound) {
+		// Never swallow the lookup failure: an empty 409 here would tell the user
+		// "address exists" while the real cause is a DB error.
+		log.Printf("[user_address] duplicate lookup failed: %v", dupErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询收货地址失败，请稍后重试"})
 		return
 	}
 

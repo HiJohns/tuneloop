@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -43,8 +44,12 @@ func CreatePendingOrder(c *gin.Context) {
 	var req struct {
 		Payload json.RawMessage `json:"payload"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.Payload) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少 payload"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if len(req.Payload) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请提供待处理订单数据"})
 		return
 	}
 

@@ -1,0 +1,22 @@
+# build=1.0.8e22958 # commit=8e229584f4d809fad7fb173063f86dc27408c5f3 # dirty=false
+GENERATED_AT_HEAD=8e229584f4d809fad7fb173063f86dc27408c5f3
+FIX_REF=8e229584f4d809fad7fb173063f86dc27408c5f3
+--- related regression set exit=0
+--- PASS: TestCreateUser2766_ScopeGuardRedGreen (1.05s)
+--- PASS: TestCreateUser2766_ScopeMatrix (1.06s)
+--- PASS: TestCreateMerchantDirectMerchantScope_2364 (1.05s)
+--- PASS: TestResolveMerchantScopePreFixRed_2364 (1.14s)
+--- PASS: TestCreateUser2309_LocalTxFailurePurgesIAM (0.86s)
+--- PASS: TestCreateUser2309_BindFailurePurgesIAM (0.72s)
+--- PASS: TestActivateUser2309_BindFailurePurgesIAM (0.89s)
+--- PASS: TestActivateUser2309_PermissionFailurePurgesIAM (0.87s)
+--- PASS: TestActivateUser2309_LocalUpdateFailurePurgesIAM (0.96s)
+--- PASS: TestCreateUserUsernameOnly_2366 (1.01s)
+--- PASS: TestCreateUserMissingUsername_2366 (0.92s)
+--- PASS: TestCreateUserBlankUsername_2366 (0.95s)
+--- PASS: TestCreateUserEmptyContactNoConflict_2366 (0.98s)
+ok  	tuneloop-backend/handlers	13.821s
+RELATED_EXIT=0
+RELATED_FAIL=0
+RELATED_TESTS=13
+RELATED_OK=1

@@ -1,0 +1,78 @@
+# build=1.0.9cf300e # commit=9cf300e42d831a43baba48d8989fe1a624ee905f # dirty=false
+GENERATED_AT_HEAD=9cf300e42d831a43baba48d8989fe1a624ee905f
+FIX_REF=9cf300e42d831a43baba48d8989fe1a624ee905f
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 at_ms=1796336731277 wait_ms=7662
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 wait_ms=7662
+[WARNING] No .env file found in common paths
+2026/12/03 22:25:42 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880 sslmode=disable
+2026/12/03 22:25:43 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880
+2026/12/03 22:25:43 [DB] Connected to database 'tuneloop_test_2880'
+=== RUN   TestBindMigration2880_BindFailure
+2026/12/03 22:25:43 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880 sslmode=disable
+2026/12/03 22:25:43 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880
+2026/12/03 22:25:43 [DB] Connected to database 'tuneloop_test_2880'
+
+2026/12/03 22:25:44 [32m/home/coder/worktrees/tuneloop/wt-2880/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[763.296ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestBindMigration2880_BindFailure/TRANSIT_SITE_CREATE
+=== RUN   TestBindMigration2880_BindFailure/TRANSIT_SITE_UPDATE
+=== RUN   TestBindMigration2880_BindFailure/TRANSIT_MEMBER_ROLE
+=== RUN   TestBindMigration2880_BindFailure/TRANSIT_ROUTE
+=== RUN   TestBindMigration2880_BindFailure/OUTBOUND
+=== RUN   TestBindMigration2880_BindFailure/PENDING_ORDER
+=== RUN   TestBindMigration2880_BindFailure/FORWARDING_LAST_MILE
+=== RUN   TestBindMigration2880_BindFailure/INVOICE_SUBMIT
+2026/12/03 22:25:44 [Invoice] invalid submit payload: Key: 'invoiceSubmitRequest.Groups' Error:Field validation for 'Groups' failed on the 'required' tag
+=== RUN   TestBindMigration2880_BindFailure/MERCHANT_INVOICE_REPLY
+2026/12/03 22:25:44 [MerchantInvoice] invalid reply payload: invalid character '\x17' in string literal
+=== RUN   TestBindMigration2880_BindFailure/QUOTE
+=== RUN   TestBindMigration2880_BindFailure/WARNING
+=== RUN   TestBindMigration2880_BindFailure/LOSS_REGISTER
+=== RUN   TestBindMigration2880_BindFailure/LOSS_RESTORE
+=== RUN   TestBindMigration2880_BindFailure/MEDIA_DISPLAY
+=== RUN   TestBindMigration2880_BindFailure/LABEL_CREATE
+=== RUN   TestBindMigration2880_BindFailure/LABEL_MERGE
+=== RUN   TestBindMigration2880_BindFailure/AUDIT_EXPORT
+=== RUN   TestBindMigration2880_BindFailure/CONFIRM_REJECT
+=== RUN   TestBindMigration2880_BindFailure/FACE_REVIEW
+=== NAME  TestBindMigration2880_BindFailure
+    bind_migration_2880_test.go:271: BIND_CASES=19
+    bind_migration_2880_test.go:272: BIND_400=19
+    bind_migration_2880_test.go:273: BIND_40002=19
+    bind_migration_2880_test.go:274: BIND_MSG_FROM_BINDMSG=19
+    bind_migration_2880_test.go:275: BIND_ERRTEXT_LEAK=0
+    bind_migration_2880_test.go:276: BIND_CJK=19
+    bind_migration_2880_test.go:277: BIND_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2880_BindFailure (1.03s)
+    --- PASS: TestBindMigration2880_BindFailure/TRANSIT_SITE_CREATE (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/TRANSIT_SITE_UPDATE (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/TRANSIT_MEMBER_ROLE (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/TRANSIT_ROUTE (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/OUTBOUND (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/PENDING_ORDER (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/FORWARDING_LAST_MILE (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/INVOICE_SUBMIT (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/MERCHANT_INVOICE_REPLY (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/QUOTE (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/WARNING (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/LOSS_REGISTER (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/LOSS_RESTORE (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/MEDIA_DISPLAY (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/LABEL_CREATE (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/LABEL_MERGE (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/AUDIT_EXPORT (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/CONFIRM_REJECT (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/FACE_REVIEW (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.781s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796336744642 hold_ms=13365
+BIND_CASES=19
+BIND_400=19
+BIND_40002=19
+BIND_MSG_FROM_BINDMSG=19
+BIND_ERRTEXT_LEAK=0
+BIND_CJK=19
+BIND_SUBTESTS_FAIL=0
+BIND_SUBTEST_PASS=19
+GO_TEST_EXIT=0
+RESULT: PASS

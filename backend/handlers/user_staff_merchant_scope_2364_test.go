@@ -223,6 +223,9 @@ func TestResolveMerchantScopePreFixRed_2364(t *testing.T) {
 	assert.Equal(t, merchantOrg, fixed.OrgID)
 
 	// 3) 共享 tenant 多商户 → 按 D2 不解析；真实 handler 必须 500 + 既有文案（不是 50000 之外的静默）
+	// #2940 F4：actor 必须是「有权限创建商户直属员工」的商户管理员形状（tid == oid）。
+	// 旧的 `tid != oid + ADMIN` 在 #2766 守卫处被 403 拦截，本步永远走不到
+	// 「商户无法解析 → 500」；step 1/2 的 pre-fix 根因断言逐字不动。
 	require.NoError(t, db.Create(&models.Merchant{
 		ID:           uuid.NewString(),
 		TenantID:     namespaceOrg,
@@ -237,7 +240,7 @@ func TestResolveMerchantScopePreFixRed_2364(t *testing.T) {
 	}).Error)
 
 	r := router2367(testutil.TestActor{
-		TenantID: namespaceOrg, OrgID: uuid.NewString(), UserID: uuid.NewString(), Role: "ADMIN",
+		TenantID: namespaceOrg, OrgID: namespaceOrg, UserID: uuid.NewString(), Role: "ADMIN",
 	})
 	code, resp := doCreate2068(t, r, map[string]interface{}{
 		"name":          "无法解析商户",
@@ -248,6 +251,7 @@ func TestResolveMerchantScopePreFixRed_2364(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, code, "resp=%v", resp)
 	msg, _ := resp["message"].(string)
 	assert.Contains(t, msg, "merchant not found for operator scope")
+	t.Logf("MERCHANT_SCOPE_CASE3_HTTP=%d", code)
 
 	var n int64
 	require.NoError(t, db.Model(&models.User{}).Where("username = ?", unresolved2364Username).Count(&n).Error)

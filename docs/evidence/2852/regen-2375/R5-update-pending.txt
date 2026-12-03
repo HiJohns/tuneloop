@@ -1,0 +1,22 @@
+# build=1.0.59921ff53 # commit=59921ff535a26953f852e2339850f49252ac678e # dirty=false
+[WARNING] No .env file found in common paths
+2026/12/03 00:05:55 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
+2026/12/03 00:05:56 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
+2026/12/03 00:05:56 [DB] Connected to database 'tuneloop_test_verify2375'
+=== RUN   TestUpdateUserUnknownStatusKeepsRoleErrors_2375
+2026/12/03 00:05:56 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
+2026/12/03 00:05:56 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
+2026/12/03 00:05:56 [DB] Connected to database 'tuneloop_test_verify2375'
+
+2026/12/03 00:05:57 [32m/home/coder/tuneloop-wt/tuneloop/wt-2852/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[642.109ms] [33m[rows:0][35m TRUNCATE TABLE "_test_template_meta", "instrument_levels", "coupons", "schema_migrations", "membership_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits" RESTART IDENTITY CASCADE[0m
+2026/12/03 00:05:57 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33037, clientID=test-ns, namespace=test-ns
+2026/12/03 00:05:57 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/03 00:05:57 [pendingActivationGuard] WARN pending check unavailable iam_sub=a634a068-c17b-4408-8a67-a0d833b07a32: IsUserPending: GetUser: user a634a068-c17b-4408-8a67-a0d833b07a32 not found in response
+2026/12/03 00:05:57 [IAMClient] Assigned role template repair_technician to user a634a068-c17b-4408-8a67-a0d833b07a32 (via user token)
+--- PASS: TestUpdateUserUnknownStatusKeepsRoleErrors_2375 (0.84s)
+PASS
+ok  	tuneloop-backend/handlers	1.401s
+TESTS_EXECUTED=1
+TESTS_PASSED=1
+TESTS_SKIPPED=0

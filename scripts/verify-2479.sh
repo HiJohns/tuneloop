@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # scripts/verify-2479.sh — #2479 CreateSite「无负责人（nil UUID）」不得作为 IAM 模板分配目标
 # 的证据生成器（R1–R7）。
 #

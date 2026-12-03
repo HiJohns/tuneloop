@@ -1,0 +1,42 @@
+# build=1.0.abc4aacdf # commit=abc4aacdf000ff14a53e459c4cd3d8aa4f349731 # dirty=false
+TAP version 13
+# WIRING_IMPORT_RESOLVES=1
+# WIRING_CATCH_GUARD=1
+# WIRING_CATCH_PROMPTAPPLY=1
+# WIRING_CATCH_SURFACE_MESSAGE=1
+# WIRING_GUARD_BEFORE_FALLBACK=1
+# WIRING_CATCH_RAW_MESSAGE=0
+# WIRING_RESPONSE_BRANCH_KEPT=1
+# Subtest: import 可解析：判定与 payload 派生来自 utils/siteMemberApply
+ok 1 - import 可解析：判定与 payload 派生来自 utils/siteMemberApply
+  ---
+  duration_ms: 9.154717
+  type: 'test'
+  ...
+# Subtest: catch 先守卫 isNeedApplyError，再 promptApply，最后透出文案
+ok 2 - catch 先守卫 isNeedApplyError，再 promptApply，最后透出文案
+  ---
+  duration_ms: 1.814207
+  type: 'test'
+  ...
+# Subtest: catch 内不得直出异常接收者的 .message
+ok 3 - catch 内不得直出异常接收者的 .message
+  ---
+  duration_ms: 1.748845
+  type: 'test'
+  ...
+# Subtest: 既有 40911 响应分支保留（不删、不翻转）
+ok 4 - 既有 40911 响应分支保留（不删、不翻转）
+  ---
+  duration_ms: 0.444724
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 229.575515

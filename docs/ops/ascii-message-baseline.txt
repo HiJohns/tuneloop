@@ -33,22 +33,8 @@ backend/handlers/api.go	failed to fetch instrument: 	1
 backend/handlers/api.go	failed to read image	1
 backend/handlers/api.go	instrument id is required	1
 backend/handlers/api.go	instrument not found	1
-backend/handlers/appeal.go	adjust_amount required for adjust decision	1
 backend/handlers/appeal.go	appeal not found	2
-backend/handlers/appeal.go	damage report has no amount	1
-backend/handlers/appeal.go	damage report not found	3
-backend/handlers/appeal.go	decision must be no_damage, adjust, or confirm	1
-backend/handlers/appeal.go	failed to create appeal: 	1
-backend/handlers/appeal.go	failed to resolve appeal: 	1
-backend/handlers/appeal.go	failed to resolve user	2
-backend/handlers/appeal.go	failed to update damage report: 	1
 backend/handlers/appeal.go	order not found	3
-backend/handlers/appeal.go	success	3
-backend/handlers/assessment.go	Assessment submitted successfully	1
-backend/handlers/assessment.go	Failed to update instrument status	1
-backend/handlers/assessment.go	Failed to update order status	1
-backend/handlers/assessment.go	Invalid request data	1
-backend/handlers/assessment.go	Order not found	2
 backend/handlers/audit_log.go	audit log not found	1
 backend/handlers/audit_log.go	failed to export audit logs: 	1
 backend/handlers/audit_log.go	failed to query audit logs: 	1
@@ -97,14 +83,6 @@ backend/handlers/confirmation_session.go	tenant not authenticated	1
 backend/handlers/confirmation_session.go	token is required	1
 backend/handlers/confirmation_session.go	user not found	1
 backend/handlers/coupon_pricing.go	amount_cents must be >= 0	1
-backend/handlers/deposit_waiver.go	login required	1
-backend/handlers/face_capture.go	batch not found or not pending	1
-backend/handlers/face_capture.go	failed to create capture batch	1
-backend/handlers/face_capture.go	failed to store selfie	1
-backend/handlers/face_capture.go	image file is required	1
-backend/handlers/face_capture.go	image or video file is required	1
-backend/handlers/face_capture.go	not logged in	2
-backend/handlers/face_capture.go	unsupported image format, use jpg/png/webp	1
 backend/handlers/face_capture.go	user not found	2
 backend/handlers/face_review.go	action must be approve or reject	1
 backend/handlers/face_review.go	batch not found or already reviewed	1
@@ -119,14 +97,6 @@ backend/handlers/face_review.go	real_name, id_card_no, id_card_expire, id_card_a
 backend/handlers/face_review.go	reason is required for reject	1
 backend/handlers/face_review.go	user has no second document to review	1
 backend/handlers/face_review.go	user not found	1
-backend/handlers/face_verify.go	face verify not configured	2
-backend/handlers/face_verify.go	face verify result failed: 	1
-backend/handlers/face_verify.go	face verify token failed: 	1
-backend/handlers/face_verify.go	failed to save user info	1
-backend/handlers/face_verify.go	failed to save verification result	1
-backend/handlers/face_verify.go	invalid id_card_no format, must be 18 digits (last may be X)	1
-backend/handlers/face_verify.go	not logged in	2
-backend/handlers/face_verify.go	success	2
 backend/handlers/financial_ledger_admin.go	order not found	1
 backend/handlers/financial_ledger_admin.go	recompute failed: 	1
 backend/handlers/forwarding_session.go	completed	1
@@ -151,15 +121,6 @@ backend/handlers/forwarding_session.go	session must be received to mark ready	1
 backend/handlers/forwarding_session.go	shipped	1
 backend/handlers/forwarding_session.go	success	1
 backend/handlers/gift_policies.go	updated	2
-backend/handlers/guarantor.go	OCR recognition failed: 	1
-backend/handlers/guarantor.go	OCR service not configured	1
-backend/handlers/guarantor.go	failed to create guarantor	1
-backend/handlers/guarantor.go	failed to query guarantors	1
-backend/handlers/guarantor.go	guarantor not found	1
-backend/handlers/guarantor.go	image not found	1
-backend/handlers/guarantor.go	side must be FRONT or BACK	1
-backend/handlers/guarantor.go	success	2
-backend/handlers/guarantor.go	user sync failed: 	3
 backend/handlers/handler_db.go	Database connection not available	1
 backend/handlers/iam_callback.go	already processed	1
 backend/handlers/iam_callback.go	bind failed: 	1
@@ -396,18 +357,42 @@ backend/handlers/notification.go	Failed to mark notification as read	1
 backend/handlers/notification.go	Failed to resolve user	5
 backend/handlers/notification.go	notification not found	2
 backend/handlers/notification.go	success	2
+backend/handlers/order.go	cannot cancel order in current status	1
+backend/handlers/order.go	failed to aggregate transit fees	2
+backend/handlers/order.go	failed to cancel order	2
+backend/handlers/order.go	failed to fetch order: 	1
+backend/handlers/order.go	failed to query order links	1
+backend/handlers/order.go	failed to query orders	1
+backend/handlers/order.go	failed to record status history: 	1
+backend/handlers/order.go	failed to update delivery address: 	1
+backend/handlers/order.go	failed to update deposit tier	1
+backend/handlers/order.go	failed to update instrument status: 	1
+backend/handlers/order.go	failed to update order status: 	4
 backend/handlers/order.go	instrument not found	2
 backend/handlers/order.go	invalid request	1
+backend/handlers/order.go	no fields to update	1
+backend/handlers/order.go	not your order	2
+backend/handlers/order.go	order can only be cancelled by staff when status is paid or pending_shipment	1
+backend/handlers/order.go	order can only be cancelled when status is reserved or paid	1
+backend/handlers/order.go	order can only be paid when status is reserved	1
+backend/handlers/order.go	order can only be picked up when status is paid	1
+backend/handlers/order.go	order can only be returned when status is in_lease	1
+backend/handlers/order.go	order id required	1
 backend/handlers/order.go	order not found	12
 backend/handlers/order.go	order_id is required	8
+backend/handlers/order.go	out_trade_no is required	1
+backend/handlers/order.go	payment session not found	1
+backend/handlers/order.go	sn parameter is required	1
+backend/handlers/order.go	update failed: 	1
+backend/handlers/order.go	updated	1
+backend/handlers/order_terminate.go	failed to persist deposit refund	1
+backend/handlers/order_terminate.go	failed to release inventory	1
+backend/handlers/order_terminate.go	failed to terminate order	1
 backend/handlers/order_terminate.go	order id is required	1
 backend/handlers/order_terminate.go	order not found	1
-backend/handlers/ownership.go	certificate not found	1
-backend/handlers/ownership.go	failed to generate PDF	1
 backend/handlers/ownership.go	order id is required	3
-backend/handlers/ownership.go	ownership not found	1
-backend/handlers/ownership.go	transfer failed: 	1
-backend/handlers/payscore_handler.go	instrument price is required for credit assessment	1
+backend/handlers/payment_calculate.go	id is required and must be a valid uuid	1
+backend/handlers/payment_calculate.go	invalid type	1
 backend/handlers/permission_manage.go	cannot grant permission you don't have: 	1
 backend/handlers/permission_manage.go	failed to count users: 	1
 backend/handlers/permission_manage.go	failed to list users: 	1
@@ -489,7 +474,6 @@ backend/handlers/referral.go	user not found	2
 backend/handlers/registration_session.go	registration session expired, please resubmit	1
 backend/handlers/registration_session.go	registration session not found or not pending	1
 backend/handlers/renewal.go	failed to create payment record	1
-backend/handlers/renewal.go	failed to create payment: 	1
 backend/handlers/repair.go	at least one photo record is required before completing	1
 backend/handlers/repair.go	comment is required	1
 backend/handlers/repair.go	failed to accept repair	1
@@ -595,63 +579,7 @@ backend/handlers/repair_request.go	updated	1
 backend/handlers/repair_request.go	you do not belong to the receiving site	1
 backend/handlers/repair_request.go	you do not belong to this repair site	2
 backend/handlers/repair_request.go	you do not belong to this transit site	2
-backend/handlers/repair_service.go	access denied	23
-backend/handlers/repair_service.go	adjustment is only allowed while shipping or repairing	1
-backend/handlers/repair_service.go	authentication required	2
-backend/handlers/repair_service.go	description is required	1
-backend/handlers/repair_service.go	dispatch is only allowed after repair completion	1
-backend/handlers/repair_service.go	failed to accept adjustment	1
-backend/handlers/repair_service.go	failed to accept quote	1
-backend/handlers/repair_service.go	failed to add leg fee	1
-backend/handlers/repair_service.go	failed to complete repair	1
-backend/handlers/repair_service.go	failed to create repair service	1
-backend/handlers/repair_service.go	failed to decline adjustment	1
-backend/handlers/repair_service.go	failed to decline quote	1
-backend/handlers/repair_service.go	failed to list pending dispatches	1
-backend/handlers/repair_service.go	failed to list repair services	1
-backend/handlers/repair_service.go	failed to list tasks	1
-backend/handlers/repair_service.go	failed to quote	1
-backend/handlers/repair_service.go	failed to reassign	1
-backend/handlers/repair_service.go	failed to record receive	1
-backend/handlers/repair_service.go	failed to select technician	1
-backend/handlers/repair_service.go	failed to settle repair service	1
-backend/handlers/repair_service.go	failed to start repair	1
-backend/handlers/repair_service.go	failed to submit adjustment	1
-backend/handlers/repair_service.go	failed to submit review	1
-backend/handlers/repair_service.go	failed to update shipping	1
-backend/handlers/repair_service.go	incurred_cents must not exceed new_quote_cents	1
-backend/handlers/repair_service.go	invalid decline reason	1
-backend/handlers/repair_service.go	invalid leg fee	1
-backend/handlers/repair_service.go	invalid quote	1
 backend/handlers/repair_service.go	invalid request	2
-backend/handlers/repair_service.go	leg fee not allowed in current status	1
-backend/handlers/repair_service.go	new_quote_cents and incurred_cents are required	1
-backend/handlers/repair_service.go	no pending adjustment	2
-backend/handlers/repair_service.go	no pending quote to accept	1
-backend/handlers/repair_service.go	no pending quote to decline	1
-backend/handlers/repair_service.go	note too long (max 200)	1
-backend/handlers/repair_service.go	only the merchant's site_admin can reassign	1
-backend/handlers/repair_service.go	paid record not found for refund	1
-backend/handlers/repair_service.go	quote is only allowed in pending_quote	1
-backend/handlers/repair_service.go	quote missing	1
-backend/handlers/repair_service.go	rating must be between 1 and 5	1
-backend/handlers/repair_service.go	reason is required	1
-backend/handlers/repair_service.go	refund failed, repair remains open for retry: 	1
-backend/handlers/repair_service.go	repair cannot be completed in current status	1
-backend/handlers/repair_service.go	repair service not found	16
-backend/handlers/repair_service.go	review already exists	1
-backend/handlers/repair_service.go	review is only allowed after settlement	1
-backend/handlers/repair_service.go	scope must be mine or site	1
-backend/handlers/repair_service.go	shipping is only allowed after payment	1
-backend/handlers/repair_service.go	target is not an active technician	1
-backend/handlers/repair_service.go	technician can only be selected before quoting	1
-backend/handlers/repair_service.go	technician is already assigned	1
-backend/handlers/repair_service.go	technician is not in this merchant	1
-backend/handlers/repair_service.go	technician not found	1
-backend/handlers/repair_service.go	technician not found or inactive	1
-backend/handlers/repair_service.go	technician_id is required	3
-backend/handlers/repair_service.go	tracking_number is required	2
-backend/handlers/repair_service.go	user instrument not found or not owned by caller	1
 backend/handlers/role_manage.go	cannot assign permission you don't have: 	2
 backend/handlers/role_manage.go	cannot delete system role	1
 backend/handlers/role_manage.go	failed to create role in IAM: 	1
@@ -667,11 +595,7 @@ backend/handlers/role_manage.go	role deleted	1
 backend/handlers/role_manage.go	role is assigned to members, reassign them first	1
 backend/handlers/role_manage.go	role not found	2
 backend/handlers/role_manage.go	role updated	1
-backend/handlers/settings.go	failed to create setting	1
-backend/handlers/settings.go	failed to save setting	1
-backend/handlers/settings.go	failed to update setting	1
 backend/handlers/settings.go	invalid request body	2
-backend/handlers/settings.go	saved	1
 backend/handlers/settings.go	setting key is required	4
 backend/handlers/setup.go	Failed to check system status: 	1
 backend/handlers/setup.go	Failed to create system admin: 	1
@@ -740,6 +664,10 @@ backend/handlers/technician_profile.go	updated	1
 backend/handlers/technician_profile.go	user is not in this merchant	1
 backend/handlers/technician_profile.go	user not found	1
 backend/handlers/technician_profile.go	user_id is required	1
+backend/handlers/transit_order.go	photos required	1
+backend/handlers/transit_order.go	received	1
+backend/handlers/transit_order.go	repacked	1
+backend/handlers/transit_order.go	shipped	1
 backend/handlers/transit_order.go	tracking number required	1
 backend/handlers/transit_route.go	deleted	1
 backend/handlers/transit_route.go	failed to create	1
@@ -774,25 +702,25 @@ backend/handlers/user_management_idcard.go	user not found	2
 backend/handlers/user_onboarding.go	invalid side, must be front or back	1
 backend/handlers/user_onboarding.go	user not found	7
 backend/handlers/user_points.go	user not found	2
+backend/handlers/user_rental.go	failed to calculate pricing	1
+backend/handlers/user_rental.go	failed to commit transaction	2
+backend/handlers/user_rental.go	failed to compute points balance	1
+backend/handlers/user_rental.go	failed to create contract	1
+backend/handlers/user_rental.go	failed to create contract for 	1
+backend/handlers/user_rental.go	failed to create order for 	1
+backend/handlers/user_rental.go	failed to create order: 	1
+backend/handlers/user_rental.go	failed to create user record: 	2
+backend/handlers/user_rental.go	failed to deduct points	1
+backend/handlers/user_rental.go	failed to link guarantors	1
+backend/handlers/user_rental.go	failed to link guarantors for 	1
+backend/handlers/user_rental.go	failed to query contracts: 	1
 backend/handlers/user_rental.go	failed to query pricing config	3
+backend/handlers/user_rental.go	failed to record transaction	1
+backend/handlers/user_rental.go	failed to reserve instrument	1
+backend/handlers/user_rental.go	failed to reserve instrument 	1
+backend/handlers/user_rental.go	success	2
 backend/handlers/user_rental.go	user sync failed	2
-backend/handlers/user_settlement.go	failed to close order	1
-backend/handlers/user_settlement.go	failed to create refund record	1
-backend/handlers/user_settlement.go	failed to create settlement	1
-backend/handlers/user_settlement.go	failed to create shortfall record	1
-backend/handlers/user_settlement.go	failed to restore instrument status	1
-backend/handlers/user_settlement.go	failed to update settlement status	3
-backend/handlers/user_settlement.go	failed to update total spending	1
-backend/handlers/user_settlement.go	no permission to refund orders	1
-backend/handlers/user_settlement.go	order does not belong to your site	2
-backend/handlers/user_settlement.go	order is not in refunding status	1
 backend/handlers/user_settlement.go	order not found	3
-backend/handlers/user_settlement.go	order not in settlement status	1
-backend/handlers/user_settlement.go	refund failed: 	1
-backend/handlers/user_settlement.go	refund processed	1
-backend/handlers/user_settlement.go	settlement already exists	1
-backend/handlers/user_settlement.go	settlement confirmed	1
-backend/handlers/user_settlement.go	settlement not found	1
 backend/handlers/user_settlement.go	user sync failed	1
 backend/handlers/user_staff.go	IAM assign role template failed: 	1
 backend/handlers/user_staff.go	IAM bind user to organization failed: 	1
@@ -868,10 +796,27 @@ backend/handlers/wechatpay_admin.go	out_trade_no required	1
 backend/handlers/wechatpay_admin.go	payment record not found	1
 backend/handlers/wechatpay_admin.go	query failed	1
 backend/handlers/wechatpay_admin.go	query failed: 	1
+backend/handlers/wechatpay_callback.go	invalid body	1
+backend/handlers/wechatpay_callback.go	ok	2
+backend/handlers/wechatpay_callback.go	processing failed	1
+backend/handlers/wechatpay_callback.go	refund processing failed	1
+backend/handlers/wechatpay_callback.go	verification failed	1
+backend/handlers/wechatpay_prepay.go	amount must be positive	1
 backend/handlers/wechatpay_prepay.go	failed to create payment record	1
+backend/handlers/wechatpay_prepay.go	failed to create payment: 	4
 backend/handlers/wechatpay_prepay.go	failed to save payment record	8
+backend/handlers/wechatpay_prepay.go	failed to update deposit tier	1
+backend/handlers/wechatpay_prepay.go	invalid order_type, must be rent/repair/damage/renewal/membership/payment_shortfall/loss	1
 backend/handlers/wechatpay_prepay.go	membership payment requires open_id	1
+backend/handlers/wechatpay_prepay.go	no pending loss shortfall to pay	1
+backend/handlers/wechatpay_prepay.go	no pending shortfall to pay	1
+backend/handlers/wechatpay_prepay.go	order_id is required for 	1
+backend/handlers/wechatpay_prepay.go	payment record not found	1
+backend/handlers/wechatpay_prepay.go	payment side effects failed	1
+backend/handlers/wechatpay_prepay.go	query failed: 	1
 backend/handlers/wechatpay_prepay.go	registration session not found or not pending	1
+backend/handlers/wechatpay_prepay.go	renewal payment requires open_id	1
+backend/handlers/wechatpay_prepay.go	repair service is not payable in current status	1
 backend/middleware/audit_logger.go	cannot read request body	1
 backend/middleware/iam.go	account_inactive	1
 backend/middleware/iam.go	account_not_found	1

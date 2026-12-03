@@ -1,0 +1,52 @@
+# build=1.0.24612fb # commit=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2 # dirty=false
+GENERATED_AT_HEAD=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2
+FIX_REF=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2
+--- go build ./... (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 at_ms=1796281402416 wait_ms=279
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 wait_ms=279
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796281447480 hold_ms=45064
+--- scan-ascii-messages.sh --check (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 at_ms=1796281448639 wait_ms=796
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 wait_ms=796
+CURRENT_TOTAL=1132
+CURRENT_ROWS=819
+BASELINE_ROWS=826
+NEW=0
+REMOVED=7
+EXPR_TOTAL=49
+EXPR_KEYS=25
+EXPR_BASELINE_ROWS=25
+NEW_EXPR=0
+NEW_ASCII=0
+PARSE_ERROR=0
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796281477595 hold_ms=28956
+--- same-family regression (exit=0, cases=23, fails=0)
+--- PASS: TestClientError_RecordsAuditLog (1.17s)
+--- PASS: TestClientError_AnonymousUsesZeroUUID (0.87s)
+--- PASS: TestClientError_RejectsOversizeStack (1.03s)
+--- PASS: TestClientError_RejectsMissingMessage (0.95s)
+--- PASS: TestClientError_RateLimitsSameIPAndMessage (0.65s)
+--- PASS: TestClientError_RedactsSensitiveValues (0.66s)
+--- PASS: TestClientError_LogsForJournalctl (0.68s)
+--- PASS: TestMemberInvite2114_ApplyCreatesPendingApprovalAndNotifies (0.69s)
+--- PASS: TestMemberInvite2114_PendingCountApproveAndReject (0.74s)
+--- PASS: TestMemberInvite2114_DirectMerchantInvite (0.74s)
+--- PASS: TestMemberInvite2114_DirectInviteDuplicateRejected (0.77s)
+--- PASS: TestResetPasswordNoEmail_2389 (0.72s)
+--- PASS: TestResetPasswordInvisibleCustomerSkipped_2527 (0.68s)
+--- PASS: TestResetPasswordZeroTenantVisible_2527 (0.75s)
+--- PASS: TestResetPasswordMixedClassification_2527 (0.76s)
+--- PASS: TestResetPasswordAllInvisible_2527 (0.82s)
+--- PASS: TestNeighborPathsNoNilUUID_2527 (0.86s)
+--- PASS: TestTechnicianProfile_AuditTrail2059 (0.87s)
+--- PASS: TestTechnicianProfile_CRUD (1.56s)
+--- PASS: TestTechnicianProfile_Validation (1.67s)
+--- PASS: TestTechnicianProfile_PublicListAndGet (0.93s)
+--- PASS: TestTechnicianProfile_ActiveSessionCount (0.71s)
+--- PASS: TestTechnicianProfile_PublicList_HidesUnactivatedUser_2228 (0.75s)
+BUILD_EXIT=0
+ASCII_NEW=0
+ASCII_SCAN_EXIT=0
+REGRESSION_EXIT=0
+REGRESSION_CASES=23
+REGRESSION_FAILS=0

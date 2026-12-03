@@ -289,7 +289,7 @@ func SetMediaDisplay(c *gin.Context) {
 		BatchID string `json:"batch_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	if req.BatchID == "" {

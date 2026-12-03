@@ -39,7 +39,7 @@ func (h *AssessmentHandler) GetAssessmentData(c *gin.Context) {
 	if err := h.db.Table("orders").Where("id = ? AND tenant_id = ?", orderID, middleware.GetTenantID(c.Request.Context())).First(&order).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
-			"message": "Order not found",
+			"message": "订单不存在",
 		})
 		return
 	}
@@ -101,7 +101,7 @@ func (h *AssessmentHandler) SubmitAssessment(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
-			"message": "Invalid request data",
+			"message": "请求数据有误，请检查后重试",
 		})
 		return
 	}
@@ -116,7 +116,7 @@ func (h *AssessmentHandler) SubmitAssessment(c *gin.Context) {
 	if err := h.db.Table("orders").Where("id = ? AND tenant_id = ?", orderID, middleware.GetTenantID(c.Request.Context())).First(&order).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
-			"message": "Order not found",
+			"message": "订单不存在",
 		})
 		return
 	}
@@ -143,7 +143,7 @@ func (h *AssessmentHandler) SubmitAssessment(c *gin.Context) {
 			Updates(instUpdates).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"code":    50000,
-				"message": "Failed to update instrument status",
+				"message": "更新乐器状态失败",
 			})
 			return
 		}
@@ -153,14 +153,14 @@ func (h *AssessmentHandler) SubmitAssessment(c *gin.Context) {
 	if err := h.db.Table("orders").Where("id = ?", orderID).Update("status", "assessed").Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "Failed to update order status",
+			"message": "更新订单状态失败",
 		})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "Assessment submitted successfully",
+		"message": "定损结果已提交",
 		"data": gin.H{
 			"maintenance_ticket_created": req.HasDamage,
 			"instrument_status_updated":  req.HasDamage,

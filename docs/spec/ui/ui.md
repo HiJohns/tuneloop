@@ -389,6 +389,20 @@ setInterval(() => {
 | 数据 | 价格模式全量 100/页按 `total` 翻页；默认模式 50/页无限滚动；失败回退原模式与原列表 |
 | 跨分类 | 排序状态保留并按当前模式重载；页面重挂载恢复默认 |
 
+#### 浮动购物车入口（Home.jsx，#2962）
+
+首页右下角浮动购物车入口的身份可见性（用户可见契约，H5 `pages/Home.jsx` 与 weapp `pages-weapp/Home.jsx` 同源规则）：
+
+| 项 | 规格 |
+|----|------|
+| 位置 | 右下角浮动胶囊（H5 `fixed bottom-24 right-4`；weapp `bottom: 96; right: 16`），标记 `data-testid="home-cart-entry"` |
+| 顾客（`role=USER`、无 `oid`/`tid`） | 渲染入口，点击进 `/cart`（未登录先登录回跳） |
+| 游客（无 token） | 渲染入口，点击触发登录分流 |
+| 员工身份（`utils/role.js` 的 `isStaffRole()` 为真：`oid`/`tid` 非空 **或** 角色非 `USER`/`GUEST`） | **不渲染**（DOM 不存在，不是 `opacity`/`display:none`）；`handleCartClick` 同时短路返回 |
+| 判定来源 | JWT claims（`isStaffRole()`），**不读** `/users/me` 的 role 快照（缓存可能滞后） |
+
+> 购物车是顾客域功能：员工身份即使同一自然人曾有顾客身份，也不得看到/进入购物车（详见 §2.7「身份可用范围」）。
+
 ---
 
 ### 2.3 乐器详情页 (`/pages/instrument/detail`)
@@ -1099,6 +1113,18 @@ API 来源：
   - 位置：封面图容器内底部覆盖条（`position: absolute; left: 0; right: 0; bottom: 0`，半透明黑底）
   - **居中口径**：`textAlign: 'center'` 必须写在**块级覆盖容器**上（`Text` 是内联元素，写在其上不生效）
   - 字号 `9`、白色 `#fff`、`fontWeight: 'bold'` 保持现状；内边距/高度不在本条目调整范围
+- **身份可用范围**（#2962，用户可见契约；H5 与 weapp 薄壳 `pages-weapp/cart` 同源，实现 `frontend-mobile/src/pages/Cart.jsx`）：
+  - **顾客**（`role=USER`、无 `oid`/`tid`）：完整购物车（条目 / 勾选 / 批量删除 / 去结算），行为不变
+  - **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真）：只渲染**阻断视图**——保留页头「购物车」标题与返回，正文为「员工账户不支持购物车」+「请切换到顾客身份后使用」+「去首页」（标记 `data-testid="cart-staff-blocked"`）；**不渲染**条目、勾选框、「删除所选(N)」、「去结算」
+  - **不清空**本地 `cart_{user_id}`：数据属同一自然人，切回顾客身份原样还在（隐藏 ≠ 删除）
+  - **不自动跳转**：避免深链/登录回跳循环，阻断态即为稳定可断言页面
+- **条目点击进详情**（#2963，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
+  - 可点区域 = **封面图**、**识别码块**（SN + 等级/类别气泡）、**阶梯价格块**；点击进入该乐器的详情页
+  - 跳转口径：H5 `navigate('/instrument?id=<instrument_id>')`；weapp `Taro.navigateTo({ url: '/pages-weapp/detail/index?id=<instrument_id>' })`（复用 `nav()` 映射，禁止第二套路径）
+  - **不可点区域**（点击不导航）：勾选热区、租期 `+`/`−`、单项删除、头部动作（返回 / 批量删除）、「去结算」按钮
+  - **`stock_status` 不门控浏览**：已租出行（封面带「已被租出」覆盖条）同样可进详情——进详情是只读动作，`#1659` 只禁选中与提交，详情页自身按 `isRentable` 关闭租赁/加购
+  - 脏条目（缺 `instrument_id`/`id`）不导航（不得拼出 `?id=undefined`）
+- **识别码全文**（#2963）：标题列识别码（SN）不得单行省略，允许换行（`whiteSpace: 'normal'` + `wordBreak: 'break-all'`），长码即便无可断点也折行展示全文
 
 ### 2.8 乐器详情页加入购物车
 
@@ -1107,10 +1133,14 @@ API 来源：
 - 已加入购物车 → 按钮变为「已加入购物车」，灰色不可点击
 - 已加入时再次点击 → 跳转 `/cart`
 
+**身份可见性**（#2962，用户可见契约）：
+- 「加入购物车 / 立即租赁」按钮与浮动购物车图标**仅顾客身份显示**（`isStaffRole()` 为真即员工 → 两者都不渲染，底部只保留既有「乐器可租赁 / 当前乐器可供租赁」提示）
+- 员工身份不得通过详情页加购或进入购物车（购物车页另有阻断视图，见 §2.7）
+
 **交互**：
 - 点击加入 → 不弹窗、不跳转
 - 🛒 浮动图标执行 scale(1→1.25→1) 弹跳动画（300ms ease-in-out）
-- 图标始终可见（含角标数字）
+- 图标仅顾客身份渲染（含角标数字）
 
 ---
 
@@ -1553,8 +1583,10 @@ API 来源：
 1. **提交前必填校验**：`recipient_name` / `phone` / `province` / `city` / `detail` 五项（空白串视同缺失），`district` **可选**（直辖市/特别行政区无区级，要求它会把合法地址拦死）。缺失即本地拦截并提示「请填写<称呼>」，**不发出**保存或下单请求。
 2. **保存失败按错误码分流**（后端契约见 `docs/spec/api/api.md` §8.10.2，#2765）：
    - `40002`（地址不合法）→ 中文提示 + **中止本次提交**，并把提交按钮复位（不得卡在「处理中...」）；
-   - 其它（`40900` 重复地址 / 网络错误 / 5xx）→ 中文提示（ASCII 技术串一律回落中文兜底）+ **继续下单**，避免「同一地址重复保存」把下单永久卡死。
+   - `40900`（**重复地址**）→ 提示「**该地址已存在，已为您选中**」→ **自动选中**后端 `data.address_id` 指向的既有地址（`is_default` 按现值，不写库）→ **中止本次提交**（不建单、不跳评测页）；用户再次点提交才下单；
+   - 其它（网络错误 / 5xx）→ 中文提示（ASCII 技术串一律回落中文兜底）+ **继续下单**，避免「同一地址重复保存」把下单永久卡死。
 3. **禁止静默吞错**：`catch` 里只 `console.error` 而不给用户反馈属缺陷（本单已 4 处清零）。
+4. **提示必须 `await`（#2979）**：`dialog.alert(...)` 返回 Promise，任何保存失败的提示都要 `await` 后再决定继续/中止——弹窗未关闭前**不得**创建订单或跳转页面（现场事故：弹窗与 `POST /api/user/orders` 同秒发生，订单已生成并跳到信用评测页）。
 
 
 ---
@@ -2686,17 +2718,19 @@ const handleSyncUsersFromIAM = async () => {
 
 **位置**: 人员管理页 →「创建用户」（原 Modal 内「搜索用户/创建用户」双 Tab 已移除——搜索 Tab 为死 Tab，state 从未写入）
 
-- **表单范围（#2390 起，#2766 修订）**：人员管理页的「创建员工」表单的**创建类型按 `business_role` 派生**（单一出口 `frontend-pc/src/utils/staffCreateMode.js::resolveStaffCreateMode`），表单首项**不再**是「用户类型」Radio：
+- **表单范围（#2390 起；#2766 修订；#2934 再裁定）**：人员管理页的「创建员工」入口与创建类型**按 `business_role` 派生**（创建类型出口 `frontend-pc/src/utils/staffCreateMode.js::resolveStaffCreateMode`，入口可见性出口 `frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries`），表单首项**不再**是「用户类型」Radio：
 
-| business_role | 创建类型 | 归属 | 条件字段 | 提交阻断 |
-|---------------|----------|------|----------|----------|
-| `merchant_admin` / `system_admin` | 商户直属员工（`merchant_direct`） | 商户根组织 | 职位 | — |
-| `site_admin` | 网点员工（`site_staff`） | **锁定为 `/users/me.site_id`**（网点下拉 disabled，无类型选择器） | 角色（管理员/成员） | `site_id` 为空 → `blockedReason=no-site` |
-| `site_member` | —（该角色无 `sys_perm bit17`，路由不可达） | — | — | `blockedReason=role`（fail-closed） |
+| business_role | 创建员工入口 | 创建类型 | 归属 | 条件字段 | 提交阻断 |
+|---------------|:---:|------|------|----------|----------|
+| `merchant_admin` / `system_admin` / `platform_staff` | ✅ | 商户直属员工（`merchant_direct`） | 商户根组织 | 职位 | — |
+| `site_admin` | ❌（**不提供创建入口**） | — | — | — | `blockedReason=role`；改为「网点成员管理」+「申请加入」（见 §3.30） |
+| `site_member` | ❌ | — | — | — | `blockedReason=role`（fail-closed） |
+| 未知 / 空 `business_role` | ✅ | 商户直属员工（`merchant_direct`） | 商户根组织 | 职位 | —（后端角色守卫为权威，前端不劣化既有可用性） |
 
-  - `site_admin` 正常态页首提示：「您正在为「{siteName}」创建网点员工（归属网点已锁定）；商户直属员工请由商户管理员创建。」
-  - `site_admin` 无归属网点：页首 `warning` 提示「未找到您的归属网点，无法创建员工。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。」，**提交按钮禁用**；不得回退为商户直属员工（#2766 D5，会重新触发 IAM 404 → 500 + 孤儿）
-  - `site_admin` 不再渲染「前往网点管理」提示与死链（无 `sys_perm bit10`，#2447）；该提示与跳转仅对 `merchant_direct` 路径且持有网点管理权限的角色显示
+  - **#2934（Owner 裁定，取代 #2766 的局部放宽）**：网点管理员**不得直接创建员工/账户**，只能「申请加入」→ 商户管理员审批并发邀请 → 用户接受 → 后台完成「绑定网点 + 分配角色」（`docs/cases/organization.md` O-06）。因此 `/staff` 对其**隐藏**「创建员工」「批量导入」，并**新增**「网点成员管理」「申请加入」两个入口（入口位置与弹窗字段见 §3.30）。
+  - `site_admin` 无归属网点（`/users/me.site_id` 为空）：两个入口 `disabled`，页首 `warning` 提示「未找到您的归属网点，「网点成员管理」「申请加入」暂不可用。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。」
+  - 创建视图残留（直链/截图还原的 `viewMode='create'`）：无创建权限的角色进入即回落到列表，不留「能填但必被 403」的死表单；即使被强制打开，页首也提示 403 文案「仅商户管理员可创建/邀请，请提交申请」且提交禁用。
+  - `site_admin` 不渲染「前往网点管理」提示与死链（无 `sys_perm bit10`，#2447）；该提示与跳转仅对 `merchant_direct` 路径且持有网点管理权限的角色显示
   - 维修师改由独立的「创建维修师」入口创建（见下）
 - **唯一性冲突**：提交前 `GET /users/check`；命中既有账户 → **自动发送「加入邀请通知」（#2052）**并由被邀请人自助接受/拒绝（不硬报冲突、不代挂）
 - **用户名语义（#2290）**：用户名 = 登录账号（可选，平台内唯一；留空自动使用邮箱）。姓名可重名，不参与唯一性；表单「用户名」不得用于填姓名
@@ -3972,10 +4006,14 @@ components/
 - **平台管理员**：展示「邀请平台员工」→ `POST /api/admin/platform-staff/invites {identifier}`
 - 邀请均需对方已注册（手机号/邮箱）；待对方在移动端「我的 → 系统消息」接受后生效。
 
-#### 3.28.4 网点成员管理 P2/P3 申请弹窗（`SiteMemberManagement.jsx`）
-- 网点管理员在「添加成员」提交后，若后端返回 `40311`（`data.need_apply=true`，因目标非本商户成员），弹出确认框：「您没有权限邀请该用户，需商户管理员同意。是否提出加入申请？」
-- 确认 → `POST /api/sites/:id/members/apply {identifier, role}` → 建 `pending_approval` 并通知商户管理员。
-- 覆盖 `existing`（P2 已注册）与 `new_users`（P3 未注册）两条分支。
+#### 3.28.4 网点成员管理 P2/P3 申请弹窗（`SiteMemberManagement.jsx`，#2114 / #2939）
+- 网点管理员在「添加成员」提交后，若后端判定目标「非本商户成员」（`data.need_apply=true`），弹出确认框：「您没有权限邀请该用户，需商户管理员同意。是否提出加入申请？」确认 → `POST /api/sites/:id/members/apply {identifier, role}` → 建 `pending_approval` 并通知商户管理员。
+- **两条错误形态都必须覆盖（#2939 运行时路径）**：
+  - `40311` 由后端以 **HTTP 403** 返回 → `frontend-pc/src/services/apiError.js::resolveHttpFailure`（#2563 契约）把它包成 `kind: 'throw'` 的 `ApiError`（`name='ApiError'`、`code=40311`）→ 因此**响应码分支不可达**，判定在 `handleSubmit` 的 `catch` 侧：`frontend-pc/src/utils/siteMemberApply.js::isNeedApplyError(error)` 为真 → `promptApply(buildSiteApplyPayload(...))`；
+  - `40911` 由后端以 **HTTP 409** 返回 → 传输层返回结果对象（`kind: 'result'`）→ 既有 `response.code === 40311 || response.code === 40911` 响应分支仍保留（两处：`existing` / `new_users`），改由同一 `buildSiteApplyPayload` 派生 payload。
+- **其它错误的处置**：非 need-apply 错误经 `userFacingErrorMessage(error, '操作失败')` 透出后端可读 `message`（禁止再一律弹「操作失败」；ASCII 技术串仍回落中文兜底，见 `docs/spec/api/api.md` §1.3）。
+- **payload 口径（D3）**：`identifier` 恒为 `{identifier, role}`——`existing` 取 手机号 → 邮箱 → 用户名，`new_users` 取 手机号 → 邮箱；统一 `trim`，不新增 `existingUser.*` 回退。
+- 覆盖 `existing`（P2 已注册，含 `same_tenant === false` 的前置引导）与 `new_users`（P3 未注册）两条业务分支。
 
 #### 3.28.5 PC 消息中心（`NotificationCenter.jsx`，顶栏铃铛）
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
@@ -4000,7 +4038,7 @@ components/
 
 ### 8.2 支付页「微信信用评测」入口
 
-- `reduced` / `zero` 订单在 `credit_state != approved` 时，支付页展示「微信信用评测」入口并禁用支付按钮。
+- `full` / `reduced` / `zero` 三档一致（`#2418` / `#2980`）：`PAYSCORE_ENFORCE=true` 时只要 `credit_state != approved`，支付页展示「微信信用评测」入口并禁用支付按钮。`zero` 的 `payscore` 新单同样必须 `approved`（零押金不豁免评测）。
 - 入口跳转信用评测页；评测通过后回到支付页，金额与所选档位一致。
 
 ### 8.3 信用评测页契约
@@ -4008,7 +4046,10 @@ components/
 - 页面只接收 `order_id`（由后端返回 `risk_amount_cents` / `tier`）；不再接收前端传入的 `tier`/风险金额。
 - 唯一微信交接点：小程序 `wx.openBusinessView`；H5 暂未启用（见 §8.4）。
 - `return_path`：评测完成后返回的站内路径（默认支付页），仅允许站内相对路径。
-- 评测标的金额 = 乐器原价（`risk_amount_cents`），不得显示「—」。
+- 评测标的金额 = 乐器原价（`risk_amount_cents`），不得显示「—」；金额尚未返回（`risk_amount_cents <= 0`）时显示「待微信返回」。
+- **「无需评测」终态**（#2980，只可能出现在历史非 payscore 零押金单）：`requires_assessment=false` 时展示「本单无需信用评测，可直接支付」，主按钮为「返回继续支付」，且**不得**自动补建评测（后端必返回 `40002`）。
+- **失败出口**（#2980）：发起评测失败（`40002` / `502` / 状态拉取失败）时必须提供可点的「返回订单」出口，禁止只留 disabled 按钮。
+- `pending` 且未 `approved` 时**不得**展示「返回继续支付」（否则二次死路），该状态只允许拉起评测或返回订单。
 
 ### 8.4 H5 / weapp 差异
 
@@ -4016,7 +4057,7 @@ components/
 - H5：`jweixin` + 微信 JSAPI 的支付分拉起**待 v2（D6）**，当前 H5 不展示支付分入口；微信外浏览器不支持时降级为普通支付并提示。
 - 两端差异登记见 `docs/cases/h5-weapp-differences.md`。
 
-### 3.30 人员创建/邀请与重置入口（#2448）
+### 3.30 人员创建/邀请与重置入口（#2448，#2934 落地）
 
 | 角色 | `/staff` 可见入口 |
 |---|---|
@@ -4024,7 +4065,13 @@ components/
 | 网点管理员 | **仅**「网点成员管理」「申请加入」；不显示创建/批量导入/邀请/直属 |
 | 网点成员 | 无管理入口 |
 
-- 网点管理员提交申请弹窗：姓名/手机号或邮箱/角色/网点/备注 → `pending_approval`；提示「已提交申请，等待商户管理员审批」。
+**入口落地（#2934，唯一实现）**
+
+- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
+- 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
+- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）→ 弹出「是否提出加入申请？」确认框（`40311` 走 HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定；`40911` 走 HTTP 409 结果对象的响应分支；两条路径详见 §3.28.4）。
+- 「申请加入」= `components/SiteMemberApplyModal.jsx`，字段 **手机号或邮箱（必填）/ 角色（默认网点员工，可选网点管理员）/ 备注（选填）**——**无姓名、无网点字段**（后端 `POST /api/sites/:id/members/apply` 的契约只有 `{identifier, role, note}`，网点取自路径参数，申请人 = 当前登录的网点管理员）。提交成功提示「已提交申请，等待商户管理员审批」；`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」（不用 3 秒 toast）；其它失败原样透出后端中文 `message`。
+- 网点管理员提交申请后状态为 `pending_approval`，由商户管理员在「邀请管理」审批（同意 → 发邀请 → 被邀请人接受 → 自动绑定网点 + 分配角色）。
 - 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
 - 无邮箱重置：行内与批量使用同一弹窗——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；不得出现「去补充邮箱」或假成功。
-- 403 文案：「仅商户管理员可创建/邀请，请提交申请」。
+- 403 文案（固定，逐字）：「仅商户管理员可创建/邀请，请提交申请」。触发面：`site_admin` 调 `POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`（见 `docs/spec/api/api.md` §10.18.1「业务角色门控」）。

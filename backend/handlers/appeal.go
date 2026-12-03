@@ -215,7 +215,7 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 	}
 
 	if req.Decision != "no_damage" && req.Decision != "adjust" && req.Decision != "confirm" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "decision must be no_damage, adjust, or confirm"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "处理结论只能是无需赔付、调整金额或确认"})
 		return
 	}
 
@@ -235,7 +235,7 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 	// Get associated damage report
 	var damageReport models.DamageReport
 	if err := db.Where("id = ?", appeal.DamageReportID).First(&damageReport).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "damage report not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "定损单不存在"})
 		return
 	}
 
@@ -268,7 +268,7 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 
 	case "adjust":
 		if req.AdjustAmount <= 0 {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "adjust_amount required for adjust decision"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "调整金额不能为空"})
 			return
 		}
 		finalAmount = req.AdjustAmount
@@ -303,7 +303,7 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 
 	case "confirm":
 		if damageReport.DamageAmount == nil {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "damage report has no amount"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "定损单缺少金额"})
 			return
 		}
 		finalAmount = (*damageReport.DamageAmount).ToYuan()
@@ -341,7 +341,9 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 
 	// Save appeal
 	if err := db.Save(&appeal).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve appeal: " + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Appeal] resolve save failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "处理申诉失败，请稍后重试"})
 		return
 	}
 
@@ -445,7 +447,7 @@ func (h *AppealHandler) ResolveAppeal(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data":    appeal,
 	})
 }
@@ -474,14 +476,14 @@ func (h *AppealHandler) SubmitAppeal(c *gin.Context) {
 	// (#1742 观察项，单独评估).
 	localUserID, err := middleware.LocalUserID(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve user"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "获取用户信息失败"})
 		return
 	}
 
 	// #1724: customer JWT 无 tid——按 #688 规则不能用 GetTenantID 过滤。
 	var damageReport models.DamageReport
 	if err := db.Where("id = ? AND user_id = ?", req.DamageReportID, localUserID).First(&damageReport).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "damage report not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "定损单不存在"})
 		return
 	}
 	// #1858 幂等守卫：已同意/已申诉的定损不接受再次申诉（重复申诉会重复置
@@ -554,7 +556,9 @@ func (h *AppealHandler) SubmitAppeal(c *gin.Context) {
 	}
 
 	if err := db.Create(&appeal).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create appeal: " + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Appeal] create failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建申诉失败，请稍后重试"})
 		return
 	}
 
@@ -594,7 +598,7 @@ func (h *AppealHandler) SubmitAppeal(c *gin.Context) {
 
 	c.JSON(http.StatusCreated, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data":    appeal,
 	})
 }
@@ -612,7 +616,7 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 	// notification.user_id store the local users.id, not the JWT sub.
 	localUserID, err := middleware.LocalUserID(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve user"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "获取用户信息失败"})
 		return
 	}
 
@@ -620,7 +624,7 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 	// report/order 只按 id+user 查询，tenant 从 order 推导。
 	var damageReport models.DamageReport
 	if err := db.Where("id = ? AND user_id = ?", damageID, localUserID).First(&damageReport).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "damage report not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "定损单不存在"})
 		return
 	}
 
@@ -681,7 +685,9 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 
 	// Update damage report
 	if err := db.Save(&damageReport).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update damage report: " + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Appeal] damage report save failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新定损单失败，请稍后重试"})
 		return
 	}
 
@@ -808,7 +814,7 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data": gin.H{
 			"damage_report":    damageReport,
 			"order_status":     nextOrderStatus,

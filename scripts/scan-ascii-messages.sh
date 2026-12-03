@@ -19,6 +19,15 @@
 #   `)`/`]`/`}` 先判顶层终止再减深度，`,` **仅在同一深度为 0 时终止**。
 #   取值做 `\s+`→单空格归一后，再生成 `code_view`（字符串/字符字面量整体替换为 ""）判风险。
 #
+# 第三形态（#2942）：`"message": "<含 CJK 的前缀>" + err.Error()` 拼接。
+#   触发条件 = 值以**含 CJK 的字符串字面量开头且紧跟 `+`**，此后按上面同一状态机取值、
+#   同一 RISK_RE 判定（`code_view` 会把该中文前缀抹成 ""，因此 `+ err.Error()` 仍被命中）。
+#   - ASCII 前缀拼接（`"failed: " + err.Error()`）**不**进入表达式基线（D2）：仍只由字面量
+#     基线计数，避免一次改动把上百条既有行变成 NEW_EXPR 噪音。
+#   - 纯字面量、`"中文 " + 非风险变量`（如 `item.InstrumentID`）仍放行。
+#   - 豁免：`bindmsg.Message*`（既有）与 `"<中文前缀>" + iamErrorMessage(err)`（#2243 决议：
+#     IAM 4xx 保留可读 message；mapper 透传不是 `err` 转换，收敛需 Owner 另立 Issue）。
+#
 # 工具盲区（改闸门前必读）：
 #   1. `code_view` 只抹字面量，不做类型推导；`transferErr.Message` / `perr.Message`
 #      这类本地中文业务错误对象字段按设计不匹配（`\berrs?\b` 是整词匹配）。
@@ -27,6 +36,8 @@
 #   4. 只扫 `backend/handlers` + `backend/middleware`（ASCII_SCAN_ROOT 可覆盖）。
 #   5. 取值时字符串未闭合 / 括号不闭合 → `PARSE_ERROR>0` 且 exit 2（禁止静默当 0）；
 #      `--check` / `--report` / `--update-baseline` 共用 `require_parse_ok`，写盘前判定。
+#   6. 拼接形态只在**首段**是含 CJK 字面量时判定；首段为变量（`x + "中文：" + err.Error()`）
+#      本来就走表达式路径，不受影响（#2942）。
 #
 # 用法：
 #   bash scripts/scan-ascii-messages.sh --check             # 对比基线；NEW>0 或 NEW_EXPR>0 → exit 1
@@ -127,17 +138,16 @@ parse_err_path = os.environ['ASCII_PARSE_ERR']
 MSG_RE = re.compile(r'"message"\s*:\s*')
 RISK_RE = re.compile(r'\.Error\b|string\(|\berrs?\b')
 EXEMPT_RE = re.compile(r'^bindmsg\.(?:Message|MessageScoped)\(')
+# #2942 D3：`"<中文前缀>" + iamErrorMessage(err)` 是 #2243 的显式决议（IAM 4xx 保留可读
+# message，不再一律 500）。`iamErrorMessage` 是 mapper 而不是 `err` 转换，按同族显式豁免；
+# 若要收敛该文案，须 Owner 另立 Issue（本单不改）。
+CONCAT_EXEMPT_RE = re.compile(r'^"(?:[^"\\]|\\.)*"\s*\+\s*iamErrorMessage\(')
+CJK_RE = re.compile(r'[\u4e00-\u9fff]')
 
 
-def extract_value(text, start):
-    i, n = start, len(text)
-    while i < n and text[i] in ' \t\r\n':
-        i += 1
-    if i >= n:
-        return None, 'eof'
-    if text[i] == '"':
-        return None, 'literal'
-    begin = i
+def scan_expression(text, begin):
+    """从 begin 起按分隔符感知规则扫描一个表达式值（逗号仅在深度 0 终止）。"""
+    i, n = begin, len(text)
     depth = 0
     while i < n:
         ch = text[i]
@@ -173,6 +183,36 @@ def extract_value(text, start):
             return text[begin:i], None
         i += 1
     return None, 'eof'
+
+
+def extract_value(text, start):
+    i, n = start, len(text)
+    while i < n and text[i] in ' \t\r\n':
+        i += 1
+    if i >= n:
+        return None, 'eof'
+    if text[i] == '"':
+        # #2942：首段是字面量时，若「含 CJK 且紧跟 +」则整段按表达式判定（第三形态）；
+        # 其余（纯字面量、ASCII 前缀拼接）维持原语义返回 'literal'（D2：不双计基线）。
+        begin = i
+        j = i + 1
+        while j < n:
+            if text[j] == '\\':
+                j += 2
+                continue
+            if text[j] == '"':
+                break
+            j += 1
+        if j >= n:
+            return None, 'literal'  # 未闭合：保持既有语义（不计解析失败）
+        literal = text[i:j+1]
+        k = j + 1
+        while k < n and text[k] in ' \t\r\n':
+            k += 1
+        if k < n and text[k] == '+' and CJK_RE.search(literal):
+            return scan_expression(text, begin)
+        return None, 'literal'
+    return scan_expression(text, i)
 
 
 def code_view(value):
@@ -230,7 +270,8 @@ for d in dirs:
             expr = ' '.join(value.split())
             if not expr:
                 continue
-            if RISK_RE.search(code_view(expr)) and not EXEMPT_RE.match(expr):
+            if RISK_RE.search(code_view(expr)) and not EXEMPT_RE.match(expr) \
+                    and not CONCAT_EXEMPT_RE.match(expr):
                 key = (display_path(path), expr)
                 rows[key] = rows.get(key, 0) + 1
 
@@ -383,6 +424,51 @@ package sample
 var x = gin.H{"code": 50000, "message": fmt.Sprintf("x", err
 GO
 
+  # #2942 第三形态夹具：CJK 前缀 + 上游原文（真实历史样本逐字取自 banner.go 修复前）
+  mkdir -p "$fixture_dir/concat_real" "$fixture_dir/concat_string" "$fixture_dir/concat_ascii_expr" \
+           "$fixture_dir/concat_ascii_literal" "$fixture_dir/concat_var" "$fixture_dir/concat_exempt" \
+           "$fixture_dir/concat_noop"
+  cat > "$fixture_dir/concat_real/sample.go" <<'GO'
+package sample
+
+var x = gin.H{"code": 50000, "message": "创建横幅失败：" + err.Error()}
+GO
+  cat > "$fixture_dir/concat_string/sample.go" <<'GO'
+package sample
+
+var x = gin.H{"code": 50000, "message": "解析响应失败：" + string(body)}
+GO
+  # 净样本：ASCII 前缀拼接维持字面量口径（D2，不得计入表达式基线）
+  cat > "$fixture_dir/concat_ascii_expr/sample.go" <<'GO'
+package sample
+
+var x = gin.H{"code": 50000, "message": "failed: " + err.Error()}
+GO
+  # 净样本：纯 ASCII 字面量仍由字面量基线计数（collect 命中 1 行）
+  cat > "$fixture_dir/concat_ascii_literal/sample.go" <<'GO'
+package sample
+
+var x = gin.H{"code": 40000, "message": "legacy english copy"}
+GO
+  # 净样本：中文前缀 + 非风险变量（无 err/.Error()/string(）
+  cat > "$fixture_dir/concat_var/sample.go" <<'GO'
+package sample
+
+var x = gin.H{"code": 40001, "message": "乐器 " + item.InstrumentID + " 暂不可租"}
+GO
+  # 净样本：mapper 透传豁免（#2243 决议）
+  cat > "$fixture_dir/concat_exempt/sample.go" <<'GO'
+package sample
+
+var x = gin.H{"code": 40001, "message": "创建用户失败（IAM）：" + iamErrorMessage(err)}
+GO
+  # 净样本：字面量 + 字面量，无上游文本
+  cat > "$fixture_dir/concat_noop/sample.go" <<'GO'
+package sample
+
+var x = gin.H{"code": 50000, "message": "创建失败：" + "请稍后重试"}
+GO
+
   collect "$fixture_dir/dirty" > "$temp_current.dirty"
   collect "$fixture_dir/clean" > "$temp_current.clean"
   collect_expr "$fixture_dir/dirty_expr" > "$temp_current.dirty_expr"
@@ -410,6 +496,22 @@ GO
   fmt_clean_hits="$(current_rows "$temp_current.expr_fmt_clean")"
   typed_clean_hits="$(current_rows "$temp_current.expr_typed")"
 
+  # #2942：第三形态夹具（CJK 前缀 + 上游原文）红/绿对照
+  collect_expr "$fixture_dir/concat_real" > "$temp_current.concat_real"
+  collect_expr "$fixture_dir/concat_string" > "$temp_current.concat_string"
+  collect_expr "$fixture_dir/concat_ascii_expr" > "$temp_current.concat_ascii_expr"
+  collect "$fixture_dir/concat_ascii_literal" > "$temp_current.concat_ascii_literal"
+  collect_expr "$fixture_dir/concat_var" > "$temp_current.concat_var"
+  collect_expr "$fixture_dir/concat_exempt" > "$temp_current.concat_exempt"
+  collect_expr "$fixture_dir/concat_noop" > "$temp_current.concat_noop"
+  concat_real_hits="$(current_rows "$temp_current.concat_real")"
+  concat_string_hits="$(current_rows "$temp_current.concat_string")"
+  concat_ascii_expr_hits="$(current_rows "$temp_current.concat_ascii_expr")"
+  concat_ascii_literal_hits="$(current_rows "$temp_current.concat_ascii_literal")"
+  concat_var_hits="$(current_rows "$temp_current.concat_var")"
+  concat_exempt_hits="$(current_rows "$temp_current.concat_exempt")"
+  concat_noop_hits="$(current_rows "$temp_current.concat_noop")"
+
   detected=0
   [ "$dirty_hits" -gt 0 ] && detected=1
   expr_detected=0
@@ -430,11 +532,23 @@ GO
   printf 'SELF_TEST_EXPR_FMT_CLEAN=%s\n' "$fmt_clean_hits"
   printf 'SELF_TEST_EXPR_TYPEDMSG_CLEAN=%s\n' "$typed_clean_hits"
   printf 'SELF_TEST_EXPR_PARSE_ERROR_RED=%d\n' "$broken_parse"
+  # #2942：第三形态 token（红样本必须命中；净样本必须 0；ASCII 字面量仍计 1 行）
+  printf 'SELF_TEST_CONCAT_REAL_RED=%d\n' "$([ "$concat_real_hits" -gt 0 ] && echo 1 || echo 0)"
+  printf 'SELF_TEST_CONCAT_STRING_RED=%d\n' "$([ "$concat_string_hits" -gt 0 ] && echo 1 || echo 0)"
+  printf 'SELF_TEST_CONCAT_ASCII_EXPR_CLEAN=%s\n' "$concat_ascii_expr_hits"
+  printf 'SELF_TEST_CONCAT_ASCII_LITERAL=%s\n' "$concat_ascii_literal_hits"
+  printf 'SELF_TEST_CONCAT_VAR_CLEAN=%s\n' "$concat_var_hits"
+  printf 'SELF_TEST_CONCAT_EXEMPT_CLEAN=%s\n' "$concat_exempt_hits"
+  printf 'SELF_TEST_CONCAT_NOOP_CLEAN=%s\n' "$concat_noop_hits"
   if [ "$detected" = "1" ] && [ "$clean_hits" = "0" ] &&
      [ "$expr_detected" = "1" ] && [ "$clean_expr_hits" = "0" ] &&
      [ "$sprintf_red" = "1" ] && [ "$err_arg_red" = "1" ] && [ "$comma_red" = "1" ] &&
      [ "$fmt_clean_hits" = "0" ] && [ "$typed_clean_hits" = "0" ] &&
-     [ "$broken_parse" = "1" ]; then
+     [ "$broken_parse" = "1" ] &&
+     [ "$concat_real_hits" -gt 0 ] && [ "$concat_string_hits" -gt 0 ] &&
+     [ "$concat_ascii_expr_hits" = "0" ] && [ "$concat_ascii_literal_hits" = "1" ] &&
+     [ "$concat_var_hits" = "0" ] && [ "$concat_exempt_hits" = "0" ] &&
+     [ "$concat_noop_hits" = "0" ]; then
     printf 'SELFTEST_EXIT=0\n'
     exit 0
   fi

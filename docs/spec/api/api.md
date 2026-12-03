@@ -43,7 +43,7 @@
 > **请求体绑定失败（#2603）**：`c.ShouldBindJSON` 校验/解析失败时，`message` **必须**由唯一出口 `backend/bindmsg` 的 `bindmsg.Message(err)` 生成——中文点名「哪一项不能为空 / 格式不对 / 类型不正确」，或整体不可解析时给出「请求体格式不正确，请检查后重试」。**禁止**把 `err.Error()` 的 Go/JSON 原文（`invalid character '\x17' in string`、`invalid parameters: …`、`cannot unmarshal …`、`Field validation for …`）拼进 `message`：前端 L2 只透传含 CJK 的可读文案，英文技术串会被判「无具体原因」并降级为 L3/L5 通用兜底，用户因此看不到**哪个字段**错了。经 `backend/bindmsg` 统一出口的请求体绑定失败**一律** `400` + `code=40002`（**无例外**；#2769 已取消曾经的 `instrument` 状态更新分支例外）。**尚未迁移到 `bindmsg` 的手写绑定分支**（如 `POST /api/instruments` 的 `c.ShouldBindJSON` 分支，当前仍返回 `40001` + `err.Error()` 原文）是**已知存量例外**，其收敛归 #2863（本类分支不得新增，也不得自行发明第三种码）；`40001` 仅用于**非绑定**的业务校验，`40000` 为历史码（仅存量非绑定分支，新增代码禁用，见 §14.4）；不得改为其它 code 或 HTTP 200；`40002` 属业务可纠正冲突白名单（见 `frontend-pc/src/utils/formConflict.js`），可落表单内常驻提示（#2569 口径）。字段称呼表与文案模板的唯一 owner 为 `backend/bindmsg/bindmsg.go`，新增请求体字段须同步登记称呼（称呼不得含 ASCII 字母）。
 
 > **400 族服务校验文案（#2639）**：非绑定失败的 `400xx` 服务校验分支（`40001` / `40002` / `40003`）`message` **必须**是中文业务原因——例如「优惠码已过期」「推荐奖励比例必须在 0~1 之间」「推广类型必须是折扣、返利或租转售」「会员等级编号不正确」。**禁止**两种写法：① 英文常量（`invalid id`、`status required`、`could not determine scope from path`）；② 点名 JSON 字段的文案（`level_id 不能为负数`、`referral_ratio 必须在 0~1.0 之间`）——字段名属 API 词汇，不是用户词汇。原因同 #2603：前端 L2 只透传含 CJK 的文案，纯 ASCII 会被判「无具体原因」并降级为 L3 `code_map`（`40002` → 「信息不完整，请补充必填项」），把「优惠码已过期」「折扣未生效」这类**可纠正**的业务原因整体吞掉。需点名某项时唯一出口仍是 `backend/bindmsg`（`FieldLabel` / `Message`）；不点名字段的业务原因直接写中文，**不得**在 handler 内复制 bindmsg 模板或自建称呼表。HTTP 状态与 `code` 维持修前基线（400 + 原 `40001`/`40002`/`40003`），不得借文案收敛改码或改分支顺序。
-> **403/404 业务分支文案（#2771）**：用户可见的业务错误——无权限、资源不存在、业务前置不满足——`message` **必须**是中文可行动文案（如「当前账号无权执行此操作」「优惠码不存在，请检查后重新输入」），`code` 与 HTTP 状态（`40303`/`40305`/`40400` 等）维持修前基线，**不得**借文案收敛改码。同类禁令与 400 族一致：禁止英文常量直出，禁止拼接 `err.Error()`（原始错误只进日志，#2560）。两类**豁免**：① IAM 401 鉴权族机器码（`account_inactive` / `token_revoked` / `invalid token …`）保持英文——它们由前端 `ERROR_MESSAGE_MAP` 的 L1 精确键映射为用户文案，改词会打断映射；② 技术标识允许 ASCII（文件格式 `.csv` / `.zip`、`SN`、`URL`、邮箱、纯数字），判定规则为「含 CJK」且「ASCII 段 ⊆ 豁免集」。拒绝接入新的纯 ASCII 文案由类级闸 `scripts/scan-ascii-messages.sh` + `docs/ops/ascii-message-baseline.txt`（增量冻结，存量清理见 #2778）保证；**上游原文直出的表达式形态**（`"message": <expr>.Error()`、`"message": string(...)`）同样纳入同一类级闸，冻结于 `docs/ops/ascii-message-expr-baseline.txt`——新增键或同键计数增加即判红（#2866），存量 49 处只冻结、清理另计。
+> **403/404 业务分支文案（#2771）**：用户可见的业务错误——无权限、资源不存在、业务前置不满足——`message` **必须**是中文可行动文案（如「当前账号无权执行此操作」「优惠码不存在，请检查后重新输入」），`code` 与 HTTP 状态（`40303`/`40305`/`40400` 等）维持修前基线，**不得**借文案收敛改码。同类禁令与 400 族一致：禁止英文常量直出，禁止拼接 `err.Error()`（原始错误只进日志，#2560）。两类**豁免**：① IAM 401 鉴权族机器码（`account_inactive` / `token_revoked` / `invalid token …`）保持英文——它们由前端 `ERROR_MESSAGE_MAP` 的 L1 精确键映射为用户文案，改词会打断映射；② 技术标识允许 ASCII（文件格式 `.csv` / `.zip`、`SN`、`URL`、邮箱、纯数字），判定规则为「含 CJK」且「ASCII 段 ⊆ 豁免集」。拒绝接入新的纯 ASCII 文案由类级闸 `scripts/scan-ascii-messages.sh` + `docs/ops/ascii-message-baseline.txt`（增量冻结，存量清理见 #2778）保证；**上游原文直出的表达式形态**（`"message": <expr>.Error()`、`"message": string(...)`、以及 `"message": "<CJK 前缀>" + err.Error()` 拼接，#2942）同样纳入同一类级闸，冻结于 `docs/ops/ascii-message-expr-baseline.txt`——新增键或同键计数增加即判红（#2866），存量 49 处只冻结、清理另计。ASCII 前缀拼接（`"message": "failed: " + err.Error()`）仍只由字面量基线冻结，**不**重复计入表达式基线（#2942 D2）。
 > **端点示例平价闸（#2902）**：端点响应示例与实现的平价由 `scripts/check-api-doc-messages.sh` 校验（P2 三前缀族：示例应为实现现存的 `message`；纯 ASCII 示例若已不是现存字面量即判红）。
 
 > **同名异义字段的作用域（#2608）**：若同一 JSON 字段名在不同端点含义不同（如 `items` 在库存批量改租金中是「乐器列表」、在会员权益批量替换中是「权益项」），该端点**必须**调用 `bindmsg.MessageScoped(<端点作用域>, err)`，由作用域覆盖表给出本端点的称呼；**禁止**在 handler 内自定义称呼、复制文案，或为了单端点改写全局称呼表（全局表仍是单一 owner，作用域表同样唯一 owner 为 `backend/bindmsg/bindmsg.go`）。未登记作用域或作用域内未覆盖的字段一律回落全局表，因此 `bindmsg.Message(err)` 的既有语义（#2603 已交付的 28 处调用点与断言）保持不变。
@@ -388,7 +388,7 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
    作为**唯一权威**逐组织判定是否同步本地员工表（`site_members` / `merchant_members` / `technician_profiles`）：IAM 授权该组织
    （关系角色 `OWNER|ADMIN|STAFF`，或含规范功能角色码）才把行挂到 Y；**未授权则行留在已废止的 X**（fail-closed，不猜测目标组织）；
    冲突行去重并合并角色；读取权威失败 → 同步失败（`local_sync:false` + `warning` / 回调 500 重试），**不得降级为空关系集**；
-4. **#2567 缓存镜像**：同一事务内调用 `reconcileUserCache` 重算双方 `users.role/tenant_id/org_id` —— Y 继承组织身份（`merchant_members` 优先，其次 `site_members`+`sites`），X 回落顾客态（`USER` + nil UUID）；
+4. **#2567 缓存镜像**：同一事务内调用 `reconcileUserCache` 重算双方 `users.role/tenant_id/org_id` —— Y 继承组织身份（**直属商户关系优先**：`merchant_members.role ∈ {merchant_admin, merchant_staff, repair_technician}`，其次 `site_members`+`sites`；`member`/`site_member`/`site_admin` 影子行**不参与主角色派生**、仅保留归属，#2747），X 回落顾客态（`USER` + nil UUID）；
    **#2794 多值镜像**：`users.roles` 的**来源 = IAM `user_org_relations`**，经 `services.DeriveRoles` + `FilterKnownRoleCodes` 派生后**覆盖写**（空集合写 `[]`，陈旧码随 IAM 撤销而消失）；`reconcileUserCache` 仍不写该镜像（单一来源）；
 5. **#2567 本地待办关闭**：X 的 `staff_invites`（`status='pending'`）→ `rejected` + `reject_reason='account_merged'`；`confirmation_sessions`（`status='waiting'`）→ `cancelled`（表缺失时跳过并记日志）。**语义是「关闭」不是「转挂」**；IAM 侧 `user_task_queues` 属运维，tuneloop 不直连 IAM 库；
 6. **#2567 审计**：同一事务写 `audit_logs`（`action=ACCOUNT_MERGE`、`resource=user`、`resource_id`=X 本地 id、`details={from_local, from_iam_sub, to_local, to_iam_sub, org_id, source:"qr_bind", reconcile_source:"membership"}`）；写入失败**整笔回滚**（合并留痕不得丢失）。归属字段取**合并后已落库**的行（`reconcileUserCache` 只用 SQL 写回，内存结构体仍是合并前的空值 → 直接取会把 `org_id` 写成 nil UUID）；`from_iam_sub` 保留 X **合并前**的本地值（legacy 行为空，不拿回填值冒充历史）；
@@ -562,7 +562,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 | 端点 | 组 | 说明 |
 |------|----|------|
-| `POST /api/sites/:id/members/apply` | `site_admin` | 网点管理员为**非本商户成员**（P2/P3）提交加入申请 `{identifier, role, note}` → 20100；已是本商户成员应改用直接添加 |
+| `POST /api/sites/:id/members/apply` | `site_admin` | 网点管理员为**非本商户成员**（P2/P3）提交加入申请 `{identifier, role, note}` → 20100；已是本商户成员应改用直接添加。**#2934**：这是 `site_admin` 唯一的成员入口——`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send` 对其返回 `403/40301`（见 §10.18.1「业务角色门控」）；`POST /api/sites/:id/members` 的 `new_users` 分支返回 `40311/need_apply`、`user_ids`（P1）仍允许 |
 | `GET /api/admin/invites?status=&site_id=` | `member:invite` | 邀请管理列表（提交网点 / 对象 / 邮件 / 职位 / 时间 / 状态） |
 | `GET /api/admin/invites/pending-count` | `member:invite` | 待审批数（人员管理徽标） |
 | `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意 → 发邀请（P3 在被邀请人接受时**自注册**建号） |
@@ -759,7 +759,13 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 **请求参数**:
 | 参数 | 类型 | 说明 |
 |------|------|------|
-| query | string | 邮箱或手机号查询 |
+| identifier | string | 邮箱或手机号查询（必填；转发 IAM 前经 `url.QueryEscape`，含 `&` 的标识不会被截断） |
+
+**权限与门控（#2971）**:
+
+- 仅 `merchant_admin` / `system_admin` / `platform_staff` 可调用；`site_admin` / `site_member` / `customer` → `403` + code `40301` + 固定中文「仅商户管理员可操作用户账户，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用之前**拦截。
+- 参数校验（缺 `identifier` → `40002`）优先于角色判定。
+- **数据面隔离**：本端点只做角色门控 + 原样转发调用方 token；结果可见范围由 IAM 侧按该 token 的 scope 决定（tuneloop 不自证跨租户隔离，见 #2971 Decision Lock D5）。
 
 **响应**:
 ```json
@@ -781,6 +787,14 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 **接口**: `POST /api/iam/users`
 
 **说明**: Just-In-Time 用户创建，用于网点负责人注册
+
+**权限与门控（#2958）**:
+
+- 本端点直接创建 IAM 账号 + 本地用户，属平台级「建号」能力，**严格判定**（不沿用 `RequireSysPerm` 的 `sys_perm==0` legacy 直通：位图缺失 = 拒绝）：
+  `denied = (business_role == site_admin) OR (sys_perm 缺 bit 17 user:create)`。
+- 命中 → `403` + code `40301` + 固定中文「仅商户管理员可创建/邀请，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用之前**拦截（不产生 active 孤儿、不占用手机号/邮箱）。
+- `tid == ""`（未认证租户）仍是 `401` / `40100`：认证层语义先于角色判定。
+- 该端点是 legacy 能力：**当前前端无调用方**（`grep -rn "iam/users" frontend-pc/src frontend-mobile/src` 只命中 `POST /api/iam/users/sync` 与 `PUT /api/iam/users/:id`）。
 
 **请求 Body**:
 ```json
@@ -1049,6 +1063,69 @@ active + 已带组织关系）。回退路径下对「不在旧列表」的 ID �
 复核调用失败与 `List` 走**同一出口**（#2733）：瞬时失败 `50200` + 固定中文、持久配置失败
 `50015`；响应 `message` 不包含上游原文（上游 JSON 只进日志）。
 
+#### 2.6.6 搜索 IAM 用户（`GET /api/iam/users/search`，#2971）
+
+**接口**: `GET /api/iam/users/search`
+
+**请求参数**:
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `q` | string | 必填；模糊匹配 `name` / `email` / `phone`（`ILIKE`）。缺失 → `40002` |
+| `limit` | int | 可选，1–50，默认 10（越界/非法回退默认 10） |
+| `merchant_id` | string | 可选；给出时逐行计算 `associated`（该用户是否属于此商户网点） |
+
+**响应**:
+
+```json
+{
+  "code": 20000,
+  "data": {
+    "users": [
+      { "id": "user-001", "name": "张三", "email": "z@example.com", "phone": "13800000000", "matched_field": "name", "associated": false }
+    ]
+  }
+}
+```
+
+**权限与门控（#2971）**:
+
+- 仅 `merchant_admin` / `system_admin` / `platform_staff` 可调用；其余（含 `site_admin`、`site_member`、`customer`）→ `403` + `40301` + 固定中文「仅商户管理员可操作用户账户，请提交申请」+ `data.need_apply=true`，且在任何 DB 读取之前。
+- `tid == ""` → `401` / `40100`（认证层先于角色层）。
+
+**范围隔离（#2971）**:
+
+- `merchant_admin` 的结果集按 `middleware.GetVisibleOrgIDs(ctx)` 过滤（`tenant_id IN (…) OR org_id IN (…)`，即 `oid` + 后代）；不得返回其它商户的行。
+- `system_admin` / `platform_staff` 的 `GetVisibleOrgIDs` 返回 `nil` → 全量（不变）。
+- 实现使用 `database.ExplicitTenantScopeOnly(ctx)` 跳过单列 `tenant_id` 自动注入，改由上述显式范围过滤（双列），避免 `org_id` 口径漏筛（#2971 D6）。
+
+#### 2.6.7 更新 IAM 用户（`PUT /api/iam/users/:id`，#2971）
+
+**接口**: `PUT /api/iam/users/:id`
+
+**请求 Body**:
+
+```json
+{ "name": "新名字", "email": "new@example.com", "phone": "13900139000", "password": "…" }
+```
+
+**响应**:
+
+```json
+{ "code": 20000, "data": { "id": "iam-user-id", "status": "success", "email_confirmation": "pending" } }
+```
+
+邮箱变更时 `data.email_confirmation = "pending"`（IAM 发送确认邮件）。
+
+**权限与门控（#2971）**:
+
+- **严格判定**（不沿用 `RequireSysPerm` 的 `sys_perm==0` legacy 直通）：
+  `denied = 非系统级角色 AND (business_role == site_admin OR sys_perm 缺 bit 18 user:update)`。
+- `system_admin` / `platform_staff` 豁免（#1964 口径；`GetVisibleOrgIDs` 返回 `nil` = 全量）。
+- 命中 → `403` + `40301` + 固定中文「仅商户管理员可操作用户账户，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用 / 本地缓存写入之前**拦截。
+- 顺序固定：`body` 绑定失败 `40002` → `tid == ""` `401`/`40100` → 角色/位图 `403`/`40301` → IAM 调用。
+- 该端点以**服务端 IAM 客户端凭据**调用 `api/v1/users/{id}`，IAM 侧看不到调用方身份，因此门控只能在 tuneloop 侧完成（#2971 D1）。
+
 ---
 
 ### 2.7 冷启动（Setup）
@@ -1264,10 +1341,12 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `GET /api/common/brand-config`
 
+**鉴权**: 公开只读（无鉴权）。该端点是登录前的主题资源、不含敏感字段，注册在公开组（`publicGroup` + `NoCache()`），登录前后都可用。
+
 **请求参数**:
 | 参数 | 类型 | 说明 |
 |------|------|------|
-| client_id | string | IAM 客户端 ID |
+| client_id | string | 品牌键（当前内置 `default` / `tuneloop-pro`）。为空或未知时回落 `default`，**不返回 404/500** |
 
 **响应**:
 ```json
@@ -1281,6 +1360,10 @@ POST /api/confirmation-sessions/:id/reject
   }
 }
 ```
+
+**字段说明**:
+- `data` **只含** `primary_color` / `logo_url` / `brand_name` / `support_phone` 四个字段（**不返回 `id` / `client_id`**）。
+- 当前取值来自后端内置缺省（不读取 `brand_configs` 表、不做租户过滤）。表驱动配置（含租户/白名单口径）另立 Issue（#2955 D4）。
 
 ---
 
@@ -4654,6 +4737,36 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 只报**第一个**缺失字段，顺序为 收件人 → 手机号 → 省份 → 城市 → 详细地址；纯空白串
 （`"   "`）同样按缺失处理。
 
+**重复地址（#2979）**: `user_id + recipient_name + phone + detail` 四元组已存在时返回
+`409` + 结构化 `data`（**客户端据此自动选中既有地址，不得重复创建，也不得按文案匹配**）：
+
+```json
+{
+  "code": 40900,
+  "message": "该收货地址已存在",
+  "data": {
+    "address_id": "addr-001",
+    "address": {
+      "id": "addr-001",
+      "recipient_name": "李四",
+      "phone": "13900000000",
+      "province": "上海市",
+      "city": "上海市",
+      "district": "浦东新区",
+      "detail": "xxx路456号",
+      "postal_code": "200000",
+      "is_default": false
+    }
+  }
+}
+```
+
+- `data.address_id` 是既有行的 id；`data.address` 是既有行快照（`is_default` 为现值，
+  服务端不改写它）。
+- 客户端应：提示「该地址已存在，已为您选中」→ 选中 `data.address_id` → **中止本次提交**
+  （不创建订单、不跳评测页）；用户再次提交才继续下单。
+- 数据库异常不得退化成 409（会误导用户「地址已存在」）→ 返回 `500` + `50000`。
+
 **响应**:
 ```json
 {
@@ -6996,7 +7109,7 @@ GET /api/admin/dashboard/near-transfers
 
 | businessRole | 可见范围 |
 |---|---|
-| merchant_admin | 本商户全员 = 各网点成员 ∪ **商户直属员工**（`merchant_members`）∪ **维修师傅**（`technician_profiles`）；直属/师傅行 site_name=「直属商户」、师傅 position=「维修师傅」。**归属锚定 membership**：由 `site_members→sites.tenant_id` / `merchant_members.tenant_id` / `technician_profiles.tenant_id` 决定，users 按 id 取回（**不按 `users.tenant_id` 过滤**——本地缓存该列不可靠） |
+| merchant_admin | 本商户全员 = 各网点成员 ∪ **商户直属员工**（`merchant_members.role ∈ {merchant_admin, merchant_staff, repair_technician}`）∪ **维修师傅**（`technician_profiles`）；直属/师傅行 site_name=「直属商户」、师傅 position=「维修师傅」。**#2747 直属白名单**：`merchant_members.role` 上的 `member` / `site_member` / `site_admin` 是「商户能统计本商户 + 下属网点全部人员」的**统计影子**，不代表权限、**不算员工**——既不进列表也**不进 `direct=true`**，by-id 同口径不可见（判定单点 `services.IsDirectMerchantRole`）。**归属锚定 membership**：由 `site_members→sites.tenant_id` / `merchant_members.tenant_id` / `technician_profiles.tenant_id` 决定，users 按 id 取回（**不按 `users.tenant_id` 过滤**——本地缓存该列不可靠） |
 | site_admin | **本网点（组织域）全部成员**：`JOIN sites s ON s.id = sm.site_id WHERE s.org_id = JWT oid`；不含维修师傅。JWT `oid` 是**网点自身的 IAM 组织 ID**（`sites.org_id`），与 `site_members.site_id`（`sites.id`）**不是同一域**（#2508）。一个组织下有多个站点时返回**该组织全部站点**成员，**不递归**子网点（`sites.parent_id`） |
 | system_admin | **平台员工**（根组织 users，role∈staff/namespace_admin/sys_admin）∪ **中转网点成员**（`site_members.site_id → sites`，且 `sites.type='transit'` **且** `sites.tenant_id = 平台租户`；平台租户=JWT `tid`，为空回落 `oid`）；平台员工无网点归属时 site_name=「平台」 |
 | 其他（customer 等） | `40303` |
@@ -7006,7 +7119,7 @@ GET /api/admin/dashboard/near-transfers
 - 成员行的本地租户列（`site_members.tenant_id` / 新建用户的 `users.tenant_id`）必须是**平台租户**（唯一键含 tenant，写成组织 ID 会让幂等判定失配 → 重复成员行）；
 - 中转成员判据用 `sites.tenant_id`（站点维度），**不用** `sites.org_id`（否则网点一旦有了子组织，既有成员会从系统视图/详情消失）。
 
-**Query**: `page`（默认 1）、`page_size`（默认 20，≤100）、`name`（姓名 ILIKE；页面搜索表单参数）、`site_id`（**merchant 视图**按网点过滤成员，师傅/直属员工不属网点故排除；**site_admin 视图亦生效**，语义为「与本组织求交」——跨组织站点 ID 得到空集，不报错、不泄漏）、`direct`（**merchant 视图**：`true`=只看直属员工（`merchant_members`）+ 维修师傅；与 `site_id` 同传时 **direct 优先**）、`search`（name/phone/email ILIKE，通用口径；name 优先）
+**Query**: `page`（默认 1）、`page_size`（默认 20，≤100）、`name`（姓名 ILIKE；页面搜索表单参数）、`site_id`（**merchant 视图**按网点过滤成员，师傅/直属员工不属网点故排除；**site_admin 视图亦生效**，语义为「与本组织求交」——跨组织站点 ID 得到空集，不报错、不泄漏）、`direct`（**merchant 视图**：`true`=只看**直属员工**（`merchant_members.role ∈ {merchant_admin, merchant_staff, repair_technician}`，影子角色 `member`/`site_member`/`site_admin` 不计入，见 #2747）+ 维修师傅；与 `site_id` 同传时 **direct 优先**）、`search`（name/phone/email ILIKE，通用口径；name 优先）
 
 **ID 域（#2508）**: `sites.org_id`（= JWT `oid`，组织 ID）与 `sites.id`（= `site_members.site_id`，本地主键）是两列不同域，生产上恒不相等。凡按组织隔离的查询必须 `JOIN sites` 用 `s.org_id`；把 `oid` 直接当 `site_id` 比较会恒返回 0 行且无报错（静默空列表）。
 
@@ -7049,6 +7162,12 @@ GET /api/admin/dashboard/near-transfers
 | username | string | 是 | 登录用户名（IAM namespace 内唯一）；**后台创建必填**（#2366 D3），不再回退 email 作为登录名 |
 | **user_type** | string | 否 | **#2068**：`site_staff`(缺省) \| `repair_technician` \| `merchant_direct`；决定归属与是否一并建档案/关系 |
 | **bio** | string | 否 | **#2068/#2073**：简介（富文本 HTML）——**全类型**落 `users.bio`；`repair_technician` 另**双写** `technician_profiles.bio` |
+| position | string | 否 | 职位 |
+| site_id | string | 否 | 归属网点 ID |
+| role | string | 否 | 角色：site_member / site_admin / repair_technician |
+| password | string | 否 | 管理员设置的初始密码（8位+大写+小写+数字） |
+| auto_generate | bool | 否 | 自动生成密码（true时忽略 password 字段） |
+| force_password_change | bool | 否 | 首次登录强制修改密码 |
 
 **#2068 用户类型与合并创建（单事务）**：
 
@@ -7069,12 +7188,27 @@ GET /api/admin/dashboard/near-transfers
 - 目标组织必须 ∈ 操作者的**可见组织**（`middleware.GetVisibleOrgIDs`：`system_admin`/`platform_staff` 为平台级不受限；`site_member` = `oid`；其余 = `oid + 子孙`）。该集合与 IAM `BindUser` 的可见性过滤**同源**，因此前置放行与绑定成功不会分叉。
 - **越界**（目标组织不在可见组织内）→ `403` + code `40301` + 固定中文（按 `user_type` 三条：商户直属员工 / 维修师傅 / 网点员工），并且**在创建 IAM 账号之前拦截**——越界请求不在 IAM 留下账号（不产生孤儿、不占用邮箱/手机号）。依据：预生产 #2766（网点管理员创建商户直属员工 → IAM 404 → 500 + 孤儿）。
 - **绑定失败**（越界以外的上游失败：404/5xx 等）仍返回 `500`，`message` 固定为中文「创建员工失败：未能加入目标组织，请联系系统管理员核对 IAM 组织关系」，IAM 原始错误只进服务端日志（不得外溢英文技术串）。`data.orphan` / `data.iam_user_id` 标记与 `create_user_orphan` 日志保持不变（#2369 契约）。
-| position | string | 否 | 职位 |
-| site_id | string | 否 | 归属网点 ID |
-| role | string | 否 | 角色：site_member / site_admin / repair_technician |
-| password | string | 否 | 管理员设置的初始密码（8位+大写+小写+数字） |
-| auto_generate | bool | 否 | 自动生成密码（true时忽略 password 字段） |
-| force_password_change | bool | 否 | 首次登录强制修改密码 |
+
+**业务角色门控（#2934，Owner 裁定）**：
+
+- **判据唯一**：`middleware.GetBusinessRole(ctx) == site_admin`（不新增 `sys_perm` 位、不改 IAM）。路由层 `RequireRole("ADMIN", ...)` 与 `sys_perm bit17` 对 `site_admin` 都放行，因此**以 handler 内的业务角色判定为准**。
+- `site_admin` 调下列端点 → `403` + code `40301` + 固定中文「仅商户管理员可创建/邀请，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用之前**拦截（不产生 active 孤儿、不占用手机号/邮箱）：
+
+| 端点 | 说明 |
+|------|------|
+| `POST /api/users` | 直接创建员工/维修师/商户直属员工（`user_type` 任意取值均拒） |
+| `POST /api/admin/bulk-import/accounts` | 批量导入账户（`dry_run=true` 同样 403，避免「试运行通过、正式必失败」） |
+| `POST /api/sites/:id/invites/send` | 网点直发邀请（O-06「邀请一律由商户管理员发出」） |
+| `POST /api/iam/users` | IAM 直建账户 + 本地用户（#2958）。门控比前三条更严：除 `site_admin` 外，**缺 `sys_perm user:create`(bit17) 的角色也拒绝**（含 `site_member` 的 `sys_perm==0` legacy 直通面）；同样 `403` + `40301` + 固定中文 + `need_apply`，且在 IAM 调用之前 |
+| `PUT /api/iam/users/:id` | 改 name/email/phone/**password**（#2971）。`site_admin` 一律拒；其余角色缺 `sys_perm user:update`(bit18) 拒（位图缺失 = 拒绝）；`system_admin`/`platform_staff` 豁免。`403` + `40301` + 固定中文「仅商户管理员可操作用户账户，请提交申请」+ `need_apply`，拒绝早于 IAM 调用；`tid==""` → `401` |
+| `GET /api/iam/users/search`、`GET /api/iam/users/lookup` | IAM 账户检索（#2971）。仅 `merchant_admin` + 系统级角色；`site_admin`/`site_member`/`customer` → `403` + `40301` + 固定中文 + `need_apply`，拒绝早于 IAM 调用 / DB 读取；`search` 结果集另按 `GetVisibleOrgIDs` 过滤（禁止跨租户枚举 PII） |
+
+- `POST /api/sites/:id/members` 的门控**保持** #2114 既有口径（本单只加回归用例，不改语义）：
+  - `new_users`（P3 建号）→ `403` + code **`40311`** + `data.need_apply=true`（不是 40301：这是「需申请」而非「角色禁止」）；
+  - `user_ids`（P1：已是本商户成员）→ 允许直接绑定（`201`）；非本商户成员 → `40311`。
+- `merchant_admin` / `system_admin` / `platform_staff` / 未知角色不受本门控影响（既有 #2766 可见组织守卫继续作为纵深防御）。
+
+**网点管理员唯一的成员入口**：`POST /api/sites/:id/members/apply`（`{identifier, role, note}` → `20100`，`status=pending_approval`），由商户管理员经 `POST /api/admin/invites/:id/approve` 审批后发邀请。
 
 **密码设置场景**:
 
@@ -8638,9 +8772,11 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 ### 15.2 接口
 
-- `POST /api/user/orders/:id/credit-assessment`：创建/复用支付分服务单；已 `approved` 直接返回现状，`pending` 复用同一 `credit_service_order_no`（不重复建单）。返回 `credit_state`、`credit_service_order_no`、`risk_amount_cents`。
-- `GET /api/user/orders/:id/credit-status`：查询并推进状态机（pending → approved/rejected），返回同上字段。
-- **支付闸门**：`reduced` / `zero` 订单在 `credit_state != approved` 时，支付接口返回 400 并提示先完成微信信用评测；`full` 不受影响。
+- `POST /api/orders/:id/credit-assessment`：创建/复用支付分服务单；已 `approved` 直接返回现状，`pending` 复用同一 `credit_service_order_no`（不重复建单）。返回 `credit_state`、`credit_service_order_no`、`risk_amount_cents`、`requires_assessment`。
+- `GET /api/orders/:id/credit-status`：查询并推进状态机（pending → approved/rejected），返回同上字段。
+- `requires_assessment`（#2980）：是否需要信用评测，由 `services.RequiresCreditApprovalForOrder(tier, credit_path, orders.deposit)` 唯一判定 —— `full` / `reduced` 恒为 `true`；`zero` 在 `deposit_credit_path=payscore`（新单一律 payscore）时为 `true`，仅「历史非 payscore 且 `orders.deposit=0`」的订单为 `false`。发起评测闸门、支付闸门、页面载荷三处共用同一判定，不得各自内联。
+- **支付闸门**：`PAYSCORE_ENFORCE=true` 时 `full` / `reduced` / `zero` 三档一致 —— `credit_state != approved` 一律拦截（HTTP 403 / 业务码 `40320`）。零押金 payscore 新单不豁免评测（评估标的 = 乐器原价，Owner 2026-12-04 裁定）；豁免只限历史非 payscore 零押金单。
+- **`40002` 两种触发条件**：① 历史非 payscore 零押金单调用发起评测（该订单无需信用评估）；② 乐器原价 `<= 0`，无法确定评估标的（不得伪造成功）。
 
 ### 15.3 配置
 

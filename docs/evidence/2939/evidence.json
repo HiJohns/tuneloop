@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2939,
+  "build": "1.0.abc4aacdf",
+  "commit": "abc4aacdf000ff14a53e459c4cd3d8aa4f349731",
+  "dirty": false,
+  "plan_sha256": "f6987d4f84629f37a9c1227aae116c3bd85b3ee75f815bec7fce12356c58adf5",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2939 (branch issue-2939, base origin/develop 4a63d345a); Node v22.23.5; frontend-pc node_modules symlinked from the integration tree (read-only); no DB/network needed (pure-function + static wiring + eslint + doc greps)",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "cd frontend-pc && node --test tests/siteMemberApply-2939.test.mjs > ../docs/evidence/2939/R1-site-member-apply.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2939/R1-site-member-apply.txt"
+      ],
+      "assert": "命令 exit 0；产物含 NEEDAPPLY_40311_THROW_TRUE=1、NEEDAPPLY_40311_TRANSPORT_KIND=throw、NEEDAPPLY_40301_FALSE=1、NEEDAPPLY_40002_FALSE=1、NEEDAPPLY_409_RESULT_FALSE=1、NEEDAPPLY_NETWORK_FALSE=1、NEEDAPPLY_NULL_FALSE=1、NEEDAPPLY_PLAIN_OBJ_FALSE=1、IDENT_EXISTING_PHONE=1、IDENT_EXISTING_USERNAME=1、IDENT_NEW_EMAIL=1、IDENT_NEW_IGNORES_USERNAME=1、ROLE_PASSTHROUGH=1、NAIVE_IMPL_BLIND=1",
+      "actual": "PASS：node --test 3/3（tests 3 / pass 3 / fail 0）。403+40311 经真实传输层 resolveHttpFailure 得到 kind=throw / ApiError(code=40311)，isNeedApplyError=true；403+40301、400+40002、409+40911（result 对象）、TypeError 断网、null、非 ApiError 的 {code:40311}、字符串 code 全部为 false。payload：existing 手机号优先（trim 后 13800000000）、回退 username，new 用邮箱、无手机号/邮箱时不把用户名当 identifier，role 原样透传。红绿：修前只看响应对象的实现（naiveResponseBranch）在 403 throw 形态上恒为 false（NAIVE_IMPL_BLIND=1），而新判定为 true。",
+      "expected": "14 个 token 全部为期望值，node --test 0 fail",
+      "negative": "任一 token 不符合期望；判定未覆盖 throw 路径；node --test 非 0；fixture 无法区分旧实现（红绿失效）",
+      "negative_result": "负例方向（红绿实证）：若把判定写成只看 error.code（不看 name）→ plain {code:40311} 与字符串 code 会误触，NEEDAPPLY_PLAIN_OBJ_FALSE / NEEDAPPLY_NON_NUMERIC_CODE_FALSE 变 0；若沿用修前响应分支 → 40311 引导永不可达（NAIVE_IMPL_BLIND=0）；若 identifier 口径改成 existingUser 回退 → IDENT_NEW_IGNORES_USERNAME=0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "cd frontend-pc && node --test tests/siteMemberApplyWiring-2939.test.mjs > ../docs/evidence/2939/R2-wiring.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2939/R2-wiring.txt"
+      ],
+      "assert": "命令 exit 0；产物含 WIRING_IMPORT_RESOLVES=1、WIRING_CATCH_GUARD=1、WIRING_CATCH_PROMPTAPPLY=1、WIRING_CATCH_SURFACE_MESSAGE=1、WIRING_CATCH_RAW_MESSAGE=0、WIRING_RESPONSE_BRANCH_KEPT=1、WIRING_GUARD_BEFORE_FALLBACK=1",
+      "actual": "PASS：node --test 4/4。组件 import 了 utils/siteMemberApply 的两个纯函数与 services/apiError 的 userFacingErrorMessage（模块可解析）；catch 片段内顺序为 isNeedApplyError(error) → promptApply(buildSiteApplyPayload(...)) → userFacingErrorMessage(error, '操作失败')；catch 内无异常接收者 .message 直出（RAW_RE 不命中）；既有 `response.code === 40311 || response.code === 40911` 分支仍为 2 处（existing/new）。",
+      "expected": "7 个 token 全部为期望值",
+      "negative": "任一 token 与期望相反（catch 内裸 .message、响应分支被删）、或 node --test 非 0、或 import 路径不可解析",
+      "negative_result": "负例方向：把 promptApply 挪到守卫之外（无条件弹框）→ WIRING_CATCH_PROMPTAPPLY 仍在但 GUARD_BEFORE_FALLBACK 变 0；catch 内写 `message.error(error.message)` → WIRING_CATCH_RAW_MESSAGE=1；删除响应分支 → WIRING_RESPONSE_BRANCH_KEPT=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "cd frontend-pc && npx eslint src/components/SiteMemberManagement.jsx src/utils/siteMemberApply.js > ../docs/evidence/2939/R3-eslint.txt 2>&1 && echo \"ESLINT_EXIT=0\" >> ../docs/evidence/2939/R3-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2939/R3-eslint.txt"
+      ],
+      "assert": "命令 exit 0；产物含 ESLINT_EXIT=0；产物不含  error  行",
+      "actual": "PASS：eslint 10.16.0 对两个改动文件 0 error（3 条既有 warning：fetchMembers/fetchRoles 的 no-use-before-define 与 exhaustive-deps），ESLINT_EXIT=0。",
+      "expected": "ESLINT_EXIT=0 且 0 error（no-undef 0）",
+      "negative": "出现任何 error 行、或 eslint 非 0（&& 短路时无 ESLINT_EXIT=0）、或 no-undef 命中",
+      "negative_result": "负例方向：引用未定义符号 → no-undef error（ESLINT_EXIT≠0）；文件语法错误 → eslint 非 0 且 `&&` 短路，产物无 ESLINT_EXIT=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "grep -n 'isNeedApplyError' docs/spec/ui/ui.md > docs/evidence/2939/R4-ui-spec.txt 2>&1 && grep -n '40911' docs/spec/ui/ui.md >> docs/evidence/2939/R4-ui-spec.txt 2>&1 && grep -n 'members/apply' docs/spec/ui/ui.md >> docs/evidence/2939/R4-ui-spec.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2939/R4-ui-spec.txt"
+      ],
+      "assert": "命令 exit 0；产物含 isNeedApplyError、40311、ApiError、40911、members/apply；产物不含 当前 UI 显示错误提示",
+      "actual": "PASS：docs/spec/ui/ui.md §3.28.4（:4010-4014）写明 40311 走 HTTP 403 异常 → catch 侧 isNeedApplyError 判定、40911 走 409 result 响应分支、payload 口径与 POST /api/sites/:id/members/apply；§3.30（:4072）同步入口说明。产物含 isNeedApplyError / 40311 / ApiError / 40911 / members/apply，且不再出现「当前 UI 显示错误提示」。",
+      "expected": "5 条正向 marker 成立",
+      "negative": "任一 marker 缺失、或出现 当前 UI 显示错误提示（临时表述未清理）、或 grep 非 0",
+      "negative_result": "负例方向：保留「申请引导尚未接线」旧表述 → 缺 isNeedApplyError marker 且出现旧措辞；只写 §3.28.4 不改 §3.30 → §3.30 仍谎报不可达。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2939 --summary-file docs/evidence/2939/work-summary.md --changed-files docs/evidence/2939/changed-files.txt --evidence-file docs/evidence/2939/evidence.json --report docs/evidence/2939/pre-ready-2939.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2939/pre-ready-2939.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14 为 PASS、P5 为 NA",
+      "actual": "PASS：pre-ready-check.sh 退出 0（RESULT: PASS），P12/P13/P14 均 PASS，P5 为 N/A（子任务，全量 gate 归父单 #2934 / 批次）。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行/多行、P13 未 push、P14 provenance 失配）→ FAIL",
+      "negative_result": "负例方向：evidence.json 缺行或多行、P13 未 push、P14 provenance 失配 → 对应 P FAIL，gate 非 0。",
+      "pass": true
+    }
+  ]
+}

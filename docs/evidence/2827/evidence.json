@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 2827,
+  "build": "1.0.158b2f2",
+  "commit": "158b2f2ce227c400eeaba26e5d501dff67ffe37d",
+  "dirty": false,
+  "plan_sha256": "c8abd46231d19252e324222fb88dcbd53ce39fc2adf6b359b55f8c6482b15c67",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2827 (branch issue-2827, claim-base origin/develop 1163deae9, merge-up to origin/develop 07d6be1f6 per Round-2 audit: baseline recomputed with `scan-ascii-messages.sh --update-baseline` on the merged tree, no rebase so the fix commit and build=1.0.<fix> stay valid); scanner scripts/scan-ascii-messages.sh (authoritative); pre-fix rows from `git archive <fix>^` into tmp/prefix-tree with ASCII_SCAN_ROOT; real PostgreSQL for handlers tests (127.0.0.1:15433, TUNELOOP_TEST_DB=tuneloop_test_2827); Go toolchain /usr/local/go; TMPDIR/GOCACHE on $HOME (host /tmp is a 3.8G tmpfs); heavy commands via ~/.config/opencode/scripts/heavy-run.sh (host lock); no frontend changes, no HTTP/code changes",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2827.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2827/R1-scan.txt"
+      ],
+      "assert": "exit 0 且含 BATCH_FILES=12、BEFORE_UNIQUE=131、BEFORE_OCC=202、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、EXEMPT_UNIQUE=9、SCAN_EXIT=0",
+      "actual": "PASS：改前树（首个 fix commit 的父提交，backend/handlers+middleware）12 个批内文件 131 unique / 202 occ；改后（merge-up 后的合并树 HEAD）同一批文件仅剩 L1 豁免 (file,message) 对，非豁免 0 unique / 0 occ；豁免键 9 个（均在两端 errorMessages.js 的 ERROR_MESSAGE_MAP 中）；`scan-ascii-messages.sh --check` exit 0，全 11 行指标落盘于产物：CURRENT_TOTAL=1139、CURRENT_ROWS=826、BASELINE_ROWS=826、NEW=0、REMOVED=0、NEW_EXPR=0、NEW_ASCII=0、PARSE_ERROR=0（Round-2 审计 G1/G3）。Round-2（review Bug 1）：新增 Go AST 单层数据流扫描（message 值经变量/err.Error() 流出，限 12 批内 helper）——修前 BEFORE_MESSAGE_VALUE_ASCII=5（正是 audit 点名的 5 条），修后 0。Round-3（同一 Bug 1 的同类补扫）：再增「helper 原样透传上游 error」检测（只看最后一个返回值），修前 BEFORE_MESSAGE_VALUE_PASSTHROUGH=2（renewal.go:143/245 把 gorm.ErrRecordNotFound 的 `record not found` 直接写进 message），修后 0。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "仍有非豁免 ASCII 文案；或把未翻译项当豁免（EXEMPT_UNIQUE 超清单）→ FAIL",
+      "negative_result": "负例：若把任意一条非豁免文案留在英文（例如漏掉 repair_service.go 的 `access denied`），AFTER_NON_EXEMPT_UNIQUE 会 ≥1 且 `--check` 仍 exit 0（因为 --update-baseline 会把漏改项写回基线）——本行判定因此**不依赖 --check 单值**，而是直接从改后树重算非豁免计数；把未翻译项塞进豁免清单会让 EXEMPT_UNIQUE>9（§2 清单只有 9 个键）→ FAIL。 若仍有英文值经变量流入 message，则 MESSAGE_VALUE_ASCII>0 判红。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2827.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2827/R2-tests.txt"
+      ],
+      "assert": "exit 0 且含 TESTS_RUN>=1、TESTS_PASS=1、GO_TEST_EXIT=0，且 --- PASS: 覆盖 §2 翻转用例",
+      "actual": "PASS：`go test ./handlers -run '^(TestListAppeals)$' -count=1 -v` exit 0（真库 127.0.0.1:15433 / tuneloop_test_2827，与 merge-up 后的合并树一致），`=== RUN` 1 个、`--- PASS: TestListAppeals` 存在；§2 登记的翻转点（appeal.go 的定损单文案）改为中文后该用例仍通过（该用例只断言 HTTP 状态，未硬编码 message）。",
+      "expected": "PASS（3 项 token + 翻转用例覆盖）",
+      "negative": "零用例执行；翻转用例仍断言英文旧串 → FAIL",
+      "negative_result": "负例：若翻译时误改了分支条件或 code（D2 违规），TestListAppeals 会因 HTTP 状态变化而失败；若零用例执行（`[no tests to run]`）则 TESTS_RUN=0 → FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2827.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2827/R3-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0",
+      "actual": "PASS：在 merge-up 后的合并树上（含 develop 侧 34 个新提交）`go build ./...` exit 0；`go test ./... -run '^$'`（全包编译冒烟）exit 0，证明合并后 179 处字符串替换与上游改动共存且未破坏任何包的编译。",
+      "expected": "PASS（2 项 token）",
+      "negative": "构建/编译冒烟非 0 → FAIL",
+      "negative_result": "负例：任一文件出现语法错误或多值字符串拼接破坏，`go build ./...` 或编译冒烟即为非 0 → FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2827.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2827/R4-baseline.txt"
+      ],
+      "assert": "exit 0 且含 BASELINE_ADDED_ROWS=0、BASELINE_REMOVED_ROWS>=122、EXEMPT_ROWS_PRESENT=9",
+      "actual": "PASS：merge-up 后在合并树上用 `scan-ascii-messages.sh --update-baseline` 重算基线（非手写并集、非 surgical 保留）：键级 diff 无新增（BASELINE_ADDED_ROWS=0），删除 239 个键（其中 121 个为本批已翻译键，其余为 develop 侧同族批次按同一全量口径回收的 stale 行）；9 个 L1 豁免键全部保留（EXEMPT_ROWS_PRESENT=9）。产物同时记录 TREE_COMMIT 与 MERGED_UPSTREAM（origin/develop），供 review 复核合并树来源。",
+      "expected": "PASS（3 项 token）",
+      "negative": "基线新增行；豁免键被删 → FAIL",
+      "negative_result": "负例：若翻译引入了新的 ASCII 文案（例如把中文写完又拼了英文前缀），`--update-baseline` 会把新键写进基线 → BASELINE_ADDED_ROWS>0 → FAIL；若误删 L1 豁免键，EXEMPT_ROWS_PRESENT<9 → FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2827.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2827/R5-scope-doc.txt"
+      ],
+      "assert": "exit 0 且含 SCOPE_DOC_P2_ALL=1、SCOPE_DOC_FROZEN=1、SCOPE_DOC_ZERO_HITS=1",
+      "actual": "PASS：`docs/ops/ascii-message-scope.md` 含 P2 全集 4 批（#2797/#2798/#2799/#2827，合计 325 unique / 499 occ）、冻结清单 15 文件、零命中登记 7 文件（0 unique / 0 occ），三块均可复现。Round-2（review Bug 2）：冻结清单计数改为按 fix commit 逐文件重算比对并标注计数时点——FROZEN_RECALC_MATCH=1、FROZEN_RECALC_UNIQUE=246、FROZEN_RECALC_OCC=345（user_staff.go 46/77、discount.go 0/0，与独立 grep 复核一致），不再靠 grep 数字字符串。",
+      "expected": "PASS（3 项 token）",
+      "negative": "文档缺冻结清单/零命中登记 → FAIL",
+      "negative_result": "负例：文档缺冻结清单（FROZEN_FILE_ROWS<15）或漏登零命中文件（ZERO_HIT_FILE_ROWS<7）→ FAIL，避免「没扫到」与「已全中文」混淆。 文档任一文件计数与重算不符 → FROZEN_RECALC_MATCH=0 判红。",
+      "pass": true
+    }
+  ]
+}

@@ -536,3 +536,27 @@
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2887
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: #2902
 - 2026-12-02: Batch processing completed, including tasks: Resolved Issues: (none)｜REJECTED: #2827（分支与 develop 不可合并：ascii-message-baseline 因 16 条非本批 stale 行重叠删除冲突）、#2911（plan 快照 docs/evidence/2911/plan.md 未入库 + evidence.json 缺 plan_sha256，plan-source 四源判红）
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2852
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2747, #2911
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2896
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2827
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2904
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2941; Rejected: #2918
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2946
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2942
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2940
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2879
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2955
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2934
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2951
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2918
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2962
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2963, #2958
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2954
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2971
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: (none) | #2978 analysis refused (Expectation #1 "identity verification must not block browsing" conflicts with docs/spec/features.md:18 and ui.md §2.6.2a-1 (#2202) "mandatory post-payment loop + global pull-back", and the body has no ## Core Update section) -> moved to status:analysis pending an Owner decision; recorded actionable defects D1 (weapp face-verify status-only/loading/auto branches have no escape or back control, FaceVerify.jsx:547-603), D2 (redirectTo replaces the page stack so system back is unavailable), D3 (api.js:495-500/573-578 global 40310 redirect bypasses the Checkout dialog + pending-order save, ui.md:1619/#2041), D4 (silent ID-photo upload failure needs a Probe); #2839 skipped (owned by another node, agent:node-opencode-s33-p33-1e2b1a)
+- 2026-12-03: Batch processing completed, including tasks: Accepted Plans (plans only, no code changes): #2980 (zero-deposit "assessment dead end": split the single predicate into Q1 assessment-initiation vs Q2 payment gate, add `payment_requires_approved` to the payload, add a "return to payment" exit and stop rendering "—" on the assessment page, Rev 1, size:L), #2979 (duplicate address: backend 409 now returns `data.address_id`, frontend awaits `dialog.alert`, auto-selects the existing address and aborts this submit, 2 existing assertions flipped, Rev 1, size:L); #2839 skipped (owned by another node, agent:node-opencode-s33-p33-1e2b1a); also corrected bare endpoint paths in the #2980/#2979 bodies (`POST /orders/...`, `POST /api/users/me/addresses`, `POST /api/orders` -> registered paths, avoiding plan-lint `E_ENDPOINT_UNKNOWN`, #2946)
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2980
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2979
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2939
+- 2026-12-03: Batch processing completed, including tasks: Resolved Issues: #2880

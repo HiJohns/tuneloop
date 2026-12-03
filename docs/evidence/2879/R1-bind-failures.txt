@@ -1,0 +1,67 @@
+# build=1.0.24612fb # commit=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2 # dirty=false
+GENERATED_AT_HEAD=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2
+FIX_REF=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 at_ms=1796281298966 wait_ms=26512
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 wait_ms=26512
+[WARNING] No .env file found in common paths
+2026/12/03 07:01:46 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2879 sslmode=disable
+2026/12/03 07:01:46 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2879
+2026/12/03 07:01:46 [DB] Connected to database 'tuneloop_test_2879'
+=== RUN   TestBindMigration2879_BindFailure
+2026/12/03 07:01:46 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2879 sslmode=disable
+2026/12/03 07:01:46 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2879
+2026/12/03 07:01:46 [DB] Connected to database 'tuneloop_test_2879'
+
+2026/12/03 07:01:47 [32m/tmp/opencode/tuneloop/wt-2879/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[615.777ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestBindMigration2879_BindFailure/USER_SYNC
+=== RUN   TestBindMigration2879_BindFailure/CHANGE_PASSWORD
+=== RUN   TestBindMigration2879_BindFailure/CLIENT_ERROR
+=== RUN   TestBindMigration2879_BindFailure/SMTP_TEST
+=== RUN   TestBindMigration2879_BindFailure/ACCEPT_INVITE
+=== RUN   TestBindMigration2879_BindFailure/TECH_CREATE
+=== RUN   TestBindMigration2879_BindFailure/TECH_UPDATE
+=== RUN   TestBindMigration2879_BindFailure/APPLY_MEMBER
+2026/12/03 07:01:47 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+=== RUN   TestBindMigration2879_BindFailure/INVITE_MERCHANT
+=== RUN   TestBindMigration2879_BindFailure/INVITE_PLATFORM
+=== RUN   TestBindMigration2879_BindFailure/REJECT_INVITE_BAD_JSON
+=== RUN   TestBindMigration2879_BindFailure/SEND_STAFF_INVITE
+=== RUN   TestBindMigration2879_BindFailure/BATCH_DELETE
+=== RUN   TestBindMigration2879_BindFailure/RESET_PASSWORD
+=== RUN   TestBindMigration2879_BindFailure/TECH_SETSTATUS
+=== NAME  TestBindMigration2879_BindFailure
+    bind_migration_2879_test.go:275: BIND_CASES=15
+    bind_migration_2879_test.go:276: BIND_400=15
+    bind_migration_2879_test.go:277: BIND_40002=15
+    bind_migration_2879_test.go:278: BIND_MSG_FROM_BINDMSG=15
+    bind_migration_2879_test.go:279: BIND_ERRTEXT_LEAK=0
+    bind_migration_2879_test.go:280: BIND_CJK=15
+    bind_migration_2879_test.go:281: BIND_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2879_BindFailure (0.82s)
+    --- PASS: TestBindMigration2879_BindFailure/USER_SYNC (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/CHANGE_PASSWORD (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/CLIENT_ERROR (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/SMTP_TEST (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/ACCEPT_INVITE (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/TECH_CREATE (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/TECH_UPDATE (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/APPLY_MEMBER (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/INVITE_MERCHANT (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/INVITE_PLATFORM (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/REJECT_INVITE_BAD_JSON (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/SEND_STAFF_INVITE (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/BATCH_DELETE (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/RESET_PASSWORD (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/TECH_SETSTATUS (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.549s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796281307655 hold_ms=8689
+BIND_CASES=15
+BIND_400=15
+BIND_40002=15
+BIND_MSG_FROM_BINDMSG=15
+BIND_ERRTEXT_LEAK=0
+BIND_CJK=15
+BIND_SUBTESTS_FAIL=0
+GO_TEST_EXIT=0

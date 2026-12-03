@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "issue": 2942,
+  "build": "1.0.b819ee466f",
+  "commit": "b819ee466f45909eeb05b9c61d9ba050e17f9631",
+  "dirty": false,
+  "plan_sha256": "d6130dc523f62967f99b63cc54663a55d1a7fa99b3f9c85c7304e790dacbc51b",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "bash + python3（仓库既有闸门）+ Go 1.25（build/编译冒烟，隔离 PG 127.0.0.1:15433/tuneloop_test_local）；修前对照用 git archive 导出 merge-base 树 + ASCII_SCAN_ROOT",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/scan-ascii-messages.sh --self-test > docs/evidence/2942/R1-self-test.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2942/R1-self-test.txt"
+      ],
+      "assert": "命令 exit 0；产物含 SELF_TEST_CONCAT_REAL_RED=1、SELF_TEST_CONCAT_STRING_RED=1、SELF_TEST_CONCAT_ASCII_EXPR_CLEAN=0、SELF_TEST_CONCAT_ASCII_LITERAL=1、SELF_TEST_CONCAT_VAR_CLEAN=0、SELF_TEST_CONCAT_EXEMPT_CLEAN=0、SELF_TEST_CONCAT_NOOP_CLEAN=0、SELFTEST_EXIT=0；且既有 SELF_TEST_DETECTED=1、SELF_TEST_CLEAN=0、SELF_TEST_EXPR_DETECTED=1、SELF_TEST_EXPR_CLEAN=0、SELF_TEST_EXPR_SPRINTF_RED=1、SELF_TEST_EXPR_ERR_ARG_RED=1、SELF_TEST_EXPR_COMMA_IN_STRING_RED=1、SELF_TEST_EXPR_FMT_CLEAN=0、SELF_TEST_EXPR_TYPEDMSG_CLEAN=0、SELF_TEST_EXPR_PARSE_ERROR_RED=1 逐字不变",
+      "actual": "18 token：SELFTEST_EXIT=0、SELF_TEST_CONCAT_REAL_RED=1、STRING_RED=1、ASCII_EXPR_CLEAN=0、ASCII_LITERAL=1、VAR_CLEAN=0、EXEMPT_CLEAN=0、NOOP_CLEAN=0，既有 10 token 全部维持期望值",
+      "expected": "18 个 token 全部为期望值，自检退出 0",
+      "negative": "任一 token 与期望不符（尤其真实历史样本未判红）、或自检失败、或既有 token 语义被改动",
+      "negative_result": "任一 token/计数不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/scan-ascii-messages.sh --check > docs/evidence/2942/R2-check.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2942/R2-check.txt"
+      ],
+      "assert": "命令 exit 0；产物含 NEW=0、NEW_ASCII=0、NEW_EXPR=0、PARSE_ERROR=0；git status --porcelain docs/ops/ascii-message-baseline.txt docs/ops/ascii-message-expr-baseline.txt 为空",
+      "actual": "NEW=0、NEW_ASCII=0、NEW_EXPR=0、PARSE_ERROR=0；EXPR_BASELINE_ROWS=25；两份基线 git diff 为空",
+      "expected": "4 个统计为 0，基线未改",
+      "negative": "--check 非 0；任一计数非 0；或基线文件被改动（用新增检测行刷基线）",
+      "negative_result": "任一 token/计数不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "mkdir -p tmp/2942-prefix && git archive --output=tmp/2942-prefix.tar \"$(git merge-base origin/develop HEAD)\" backend/handlers && tar -xf tmp/2942-prefix.tar -C tmp/2942-prefix && ASCII_SCAN_ROOT=tmp/2942-prefix bash scripts/scan-ascii-messages.sh --check > docs/evidence/2942/R3-real-sample-red.txt 2>&1 ; test -s docs/evidence/2942/R3-real-sample-red.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2942/R3-real-sample-red.txt"
+      ],
+      "assert": "产物含 NEW_EXPR=15（base 3a06c5c34 实测值；base 漂移按 §1/D11 回 Architect，不得自行改期望）；含 NEW_EXPR: backend/handlers/ 前缀的明细覆盖 banner.go、mall_image.go、appeal.go、face_verify.go、guarantor.go、ownership.go、renewal.go、repair_service.go、user_settlement.go 共 9 个文件；含 NEW_ASCII=0、PARSE_ERROR=0",
+      "actual": "NEW_EXPR=15（15 个唯一键），明细覆盖 handlers/{banner,mall_image,appeal,face_verify,guarantor,ownership,renewal,repair_service,user_settlement}.go 共 9 文件；NEW_ASCII=0、PARSE_ERROR=0",
+      "expected": "修前树命中 17 行（15 键）且覆盖全部 9 个文件",
+      "negative": "产物缺失；NEW_EXPR=0（新判定无效）；明细缺少上述任一文件；或 PARSE_ERROR 非 0",
+      "negative_result": "任一 token/计数不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "grep -n '2942' docs/spec/api/api.md > docs/evidence/2942/R4-doc.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2942/R4-doc.txt"
+      ],
+      "assert": "命令 exit 0；产物含 #2942、拼接、+ err.Error()、原始错误只进日志",
+      "actual": "命中 1 行（L46），含 #2942、拼接、+ err.Error()、原始错误只进日志",
+      "expected": "文档口径 4 个要素齐全",
+      "negative": "任一要素缺失、或 grep 非 0（文档未改）",
+      "negative_result": "任一 token/计数不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "cd backend && grep -Hc -e '\\[Banner\\] create failed' -e '\\[Banner\\] update failed' -e '\\[MallImage\\] create failed' -e '\\[MallImage\\] update failed' -e '\\[Appeal\\] resolve save failed' -e '\\[Appeal\\] create failed' -e '\\[Appeal\\] damage report save failed' -e '\\[Guarantor\\] ensure local user failed' -e '\\[Guarantor\\] OCR recognize failed' -e '\\[Ownership\\] transfer failed' -e '\\[Renewal\\] create jsapi order failed' handlers/banner.go handlers/mall_image.go handlers/appeal.go handlers/guarantor.go handlers/ownership.go handlers/renewal.go > ../docs/evidence/2942/R5-log.txt 2>&1 && gofmt -l handlers/banner.go handlers/mall_image.go handlers/appeal.go handlers/face_verify.go handlers/guarantor.go handlers/ownership.go handlers/renewal.go handlers/repair_service.go handlers/user_settlement.go >> ../docs/evidence/2942/R5-log.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2942/R5-log.txt"
+      ],
+      "assert": "命令 exit 0；产物前 6 行逐字为 handlers/banner.go:2、handlers/mall_image.go:2、handlers/appeal.go:3、handlers/guarantor.go:4、handlers/ownership.go:1、handlers/renewal.go:1（合计 13 条新日志）；gofmt -l 段为空",
+      "actual": "前 6 行 handlers/banner.go:2、mall_image.go:2、appeal.go:3、guarantor.go:4、ownership.go:1、renewal.go:1（合计 13）；gofmt -l 段为空",
+      "expected": "13 处新日志按 D10 前缀落地，9 文件 gofmt 干净",
+      "negative": "任一文件计数不符（漏日志/前缀漂移/多余命中）；gofmt -l 列出文件；**或把图案改回未转义的 [Banner] 形式**（BRE 字符类 → 全部计数为 0、exit 1，Rev 2 缺陷复现）",
+      "negative_result": "任一 token/计数不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "cd backend && for f in banner.go mall_image.go appeal.go face_verify.go guarantor.go ownership.go renewal.go repair_service.go user_settlement.go; do grep -Hc -e '\"创建横幅失败，请稍后重试\"' -e '\"更新横幅失败，请稍后重试\"' -e '\"创建商城图片失败，请稍后重试\"' -e '\"更新商城图片失败，请稍后重试\"' -e '\"处理申诉失败，请稍后重试\"' -e '\"创建申诉失败，请稍后重试\"' -e '\"更新定损单失败，请稍后重试\"' -e '\"人脸核身凭证获取失败，请稍后重试\"' -e '\"人脸核身结果查询失败，请稍后重试\"' -e '\"同步用户信息失败，请稍后重试\"' -e '\"证件识别失败，请手动填写信息\"' -e '\"过户失败，请稍后重试\"' -e '\"创建支付记录失败，请稍后重试\"' -e '\"退款失败，维修单仍保持开启，可稍后重试\"' -e '\"退款失败，请稍后重试\"' handlers/$f; done > ../docs/evidence/2942/R6-copy.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2942/R6-copy.txt"
+      ],
+      "assert": "命令 exit 0；产物 9 行逐字为 handlers/banner.go:2、handlers/mall_image.go:2、handlers/appeal.go:3、handlers/face_verify.go:2、handlers/guarantor.go:4、handlers/ownership.go:1、handlers/renewal.go:1、handlers/repair_service.go:1、handlers/user_settlement.go:1（合计 17）",
+      "actual": "9 行：banner 2 / mall_image 2 / appeal 3 / face_verify 2 / guarantor 4 / ownership 1 / renewal 1 / repair_service 1 / user_settlement 1（合计 17），措辞与 D5 逐字一致",
+      "expected": "15 条锁定文案逐文件命中 17 行，措辞与 D5 逐字一致",
+      "negative": "任一行计数不符（措辞漂移、漏改、仍保留冒号+拼接）；出现计划外文案",
+      "negative_result": "任一 token/计数不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "cd backend && go build ./... > ../docs/evidence/2942/R7-build.txt 2>&1 && go test ./handlers -run '^$' -count=1 >> ../docs/evidence/2942/R7-build.txt 2>&1 && echo \"BUILD_EXIT=0\" >> ../docs/evidence/2942/R7-build.txt && echo \"COMPILE_SMOKE_EXIT=0\" >> ../docs/evidence/2942/R7-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2942/R7-build.txt"
+      ],
+      "assert": "命令 exit 0；产物含 BUILD_EXIT=0 与 COMPILE_SMOKE_EXIT=0",
+      "actual": "BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0",
+      "expected": "编译与 handlers 编译冒烟均通过（9 文件改动 + 2 处新 import）",
+      "negative": "build 或编译冒烟非 0（则 && 短路、token 缺失）",
+      "negative_result": "任一 token/计数不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2942 --summary-file docs/evidence/2942/work-summary.md --changed-files docs/evidence/2942/changed-files.txt --evidence-file docs/evidence/2942/evidence.json --report docs/evidence/2942/pre-ready-2942.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2942/pre-ready-2942.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14 为 PASS、P5 非 FAIL",
+      "actual": "pre-ready RESULT: PASS，fail=0，P12/P13/P14 PASS，P5 PASS（Gate Scope local → 看板 #2450）",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P5 E_GATE_SCOPE_UNBOUND）",
+      "negative_result": "任一 token/计数不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    }
+  ]
+}

@@ -121,12 +121,66 @@ func setupStaffRollback2309(t *testing.T) (*gorm.DB, string, string, string, *se
 	return db, tenantID, orgID, operatorID, nil, r
 }
 
+// #2940 F1/F2：CreateUser 回滚用例的现场形状必须是「有权限创建者」——商户管理员
+// （JWT tid == oid）且商户可解析。旧的 `tid != oid + ADMIN` 形状在 #2766 引入可见
+// 组织前置守卫后先被 403 拦截（`merchant_direct` 的目标 org 是商户根组织，不在
+// 操作者网点可见集内），两条用例因此从未走到各自的失败分支（#2565 D2/D6 名称 ≠ 覆盖）。
+func setupCreateStaffRollback2309(t *testing.T) (*gorm.DB, string, *gin.Engine) {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	db := testfixtures.SetupTestDB(t)
+	merchantOrg := uuid.New().String()
+	operatorID := uuid.New().String()
+	require.NoError(t, db.Create(&models.User{
+		ID: operatorID, IAMSub: operatorID, TenantID: merchantOrg, OrgID: merchantOrg,
+		Username: "op2309create", Role: "admin", Status: "active",
+	}).Error)
+	// 可解析商户：org 分支 `merchants.org_id = operator org` 直接命中，
+	// 事务内 `merchant_direct` 分支才能继续（否则落到 merchant-not-found 早期返回）。
+	require.NoError(t, db.Create(&models.Merchant{
+		ID:           uuid.New().String(),
+		TenantID:     merchantOrg,
+		OrgID:        merchantOrg,
+		Name:         "M2309",
+		Code:         "M2309-" + merchantOrg[:8],
+		Address:      "x",
+		ContactName:  "c",
+		ContactPhone: "1",
+		Status:       "active",
+		AdminUID:     operatorID,
+	}).Error)
+	t.Setenv("IAM_SECRET", testIAMSecret)
+
+	h := &UserStaffHandler{}
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(
+			testutil.TestActor{TenantID: merchantOrg, OrgID: merchantOrg, UserID: operatorID, Role: "ADMIN"}.InjectContext(c.Request.Context()))
+		c.Next()
+	})
+	r.POST("/users", h.CreateUser)
+	return db, merchantOrg, r
+}
+
 func TestCreateUser2309_LocalTxFailurePurgesIAM(t *testing.T) {
-	db, tenantID, orgID, operatorID, _, r := setupStaffRollback2309(t)
-	_ = db
-	_ = tenantID
-	_ = orgID
-	_ = operatorID
+	db, _, r := setupCreateStaffRollback2309(t)
+
+	// #2940 F1：真正注入「本地 users 落库失败」。#2565 D2/D6 要求名称即覆盖——本用例
+	// 名为 LocalTxFailure，此前却没有任何失败注入（只是 IAM bind 之后的本地事务正常跑）；
+	// 用原子计数证明该分支确实被命中。
+	var insertAttempts int32
+	require.NoError(t, db.Callback().Create().Before("gorm:create").Register("fail_users_create_2309", func(tx *gorm.DB) {
+		table := tx.Statement.Table
+		if tx.Statement.Schema != nil && tx.Statement.Schema.Table != "" {
+			table = tx.Statement.Schema.Table
+		}
+		if table == "users" {
+			atomic.AddInt32(&insertAttempts, 1)
+			tx.AddError(errors.New("forced users insert failure"))
+		}
+	}))
+	// #2336：回调注册在共享 *gorm.DB 上，不清理会污染后续用例的 users INSERT。
+	t.Cleanup(func() { _ = db.Callback().Create().Remove("fail_users_create_2309") })
 
 	newUserID := uuid.New().String()
 	m := newIAMRollbackMock2309(t, newUserID)
@@ -146,10 +200,14 @@ func TestCreateUser2309_LocalTxFailurePurgesIAM(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
 	assert.EqualValues(t, 1, m.purges(), "local tx failure must call PurgeUser")
 	assert.EqualValues(t, 0, m.softDeletes(), "local tx failure must not call DeleteUser")
+	require.GreaterOrEqual(t, atomic.LoadInt32(&insertAttempts), int32(1),
+		"local users INSERT branch must be reached (create callback hit)")
+	t.Logf("LOCAL_INSERT_ATTEMPT=%d", atomic.LoadInt32(&insertAttempts))
+	t.Logf("PURGE_CALLS_LOCAL=%d", m.purges())
 }
 
 func TestCreateUser2309_BindFailurePurgesIAM(t *testing.T) {
-	_, _, _, _, _, r := setupStaffRollback2309(t)
+	_, _, r := setupCreateStaffRollback2309(t)
 	newUserID := uuid.New().String()
 	m := newIAMRollbackMock2309(t, newUserID)
 	m.failBind = true
@@ -169,6 +227,7 @@ func TestCreateUser2309_BindFailurePurgesIAM(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
 	assert.EqualValues(t, 1, m.purges(), "bind failure must call PurgeUser")
 	assert.EqualValues(t, 0, m.softDeletes(), "bind failure must not call DeleteUser")
+	t.Logf("PURGE_CALLS_BIND=%d", m.purges())
 }
 
 func TestActivateUser2309_BindFailurePurgesIAM(t *testing.T) {

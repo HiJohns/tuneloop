@@ -1,0 +1,4 @@
+# build=1.0.deadbee commit=deadbee dirty=false
+# negative fixture for #2911 / R7 — provenance header WITHOUT the ` # ` separators.
+# expected: evidence-artifacts.sh -> "EA1: invalid provenance header".
+# never referenced by a real evidence bundle.

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # scripts/verify-2457.sh — UpdateSite 改名 IAM 优先（#2457 v3）证据生成器。
 #
 # 用法：bash scripts/verify-2457.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11|r12|r14|r15>

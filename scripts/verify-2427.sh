@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2427：人员筛选——直属开关即时生效 + site_id 空值省略/UUID 校验。
 # 用法：bash scripts/verify-2427.sh {r1|r2|r3|r4|r5|r6|r7}
 set -euo pipefail

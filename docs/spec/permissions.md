@@ -270,6 +270,8 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 - **不削弱隔离**：`customer` / `merchant_admin` / `site_admin` / `site_member` / `repair_technician` 仍按下方位图严格校验。
 - **前端一致性（#2008）**：前端 `ProtectedRoute` 与菜单亦按 `businessRole ∈ {system_admin, platform_staff}` 判定放行（`frontend-pc/src/config/menuPermissions.js:isSystemLevelRole`），与后端口径统一；system_admin 菜单仍为**治理集**（`getNamespaceAdminMenuKeys`，含 `/appeals`），不展示商户/网点经营菜单。
 - `RequireSysPerm` 的 `sys_perm==0` 直通与 `RequireCusPerm` 的 `cus_perm==0` 直通（兼容旧 token）保持不变。
+- **例外（#2958）**：`POST /api/iam/users`（IAM 直建账户 + 本地用户，当前前端无调用方）在 **handler 内**按 `user:create`(bit17) **严格**判定——位图缺失即拒绝（不沿用 `sys_perm==0` 直通），且 `site_admin` 一律拒绝；错误面为本表同款 `403`/`40301`/`need_apply`。**全局中间件语义不变**（`RequireSysPerm` / `RequireCusPerm` 的直通口径照旧），改动只作用于该单端点。
+- **例外（#2971）**：`PUT /api/iam/users/:id` 在 handler 内按 `user:update`(bit18) **严格**判定（位图缺失 = 拒绝）且 `site_admin` 一律拒绝、`system_admin`/`platform_staff` 豁免；`GET /api/iam/users/search` 与 `GET /api/iam/users/lookup` 仅 `merchant_admin` + 系统级角色，且 `search` 结果集按 `GetVisibleOrgIDs` 过滤（`tenant_id`/`org_id` 双列）。错误面同为 `403`/`40301`/`need_apply`，拒绝早于 IAM 调用。**全局中间件语义不变**。
 
 ---
 

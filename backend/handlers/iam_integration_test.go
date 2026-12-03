@@ -307,6 +307,11 @@ func TestIAMIntegration_UserUpdate_EmailChange(t *testing.T) {
 		ctx := c.Request.Context()
 		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, tenantID)
 		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, userID)
+		// #2971：写面门控要求 merchant_admin（tid==oid + ADMIN）且持 user:update(bit18)。
+		// 该用例验证「邮箱变更 → email_confirmation=pending」，必须注入合法 actor 才能到达被测代码。
+		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, tenantID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyRole, "ADMIN")
+		ctx = context.WithValue(ctx, middleware.ContextKeySysPerm, int64(1<<middleware.SysPermUserUpdate))
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})
@@ -634,6 +639,10 @@ func TestIAMMock_UserUpdate_EmailChange_ReturnsPending(t *testing.T) {
 		ctx := c.Request.Context()
 		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, tenantID)
 		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, "operator")
+		// #2971：同上，注入 merchant_admin + bit18，保持 updateCalled / email_confirmation 断言不变。
+		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, tenantID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyRole, "ADMIN")
+		ctx = context.WithValue(ctx, middleware.ContextKeySysPerm, int64(1<<middleware.SysPermUserUpdate))
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
 	})

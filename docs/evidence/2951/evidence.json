@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2951,
+  "build": "1.0.24dfdbf17",
+  "commit": "24dfdbf174bbec2e45cc318884afda3642546ad1",
+  "dirty": false,
+  "plan_sha256": "896e8470eab62d98804e6b0fba06d56d8740cc3ef15c5023ad7e9e32f6b78b5b",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "bash 5 + python3（闸门/扫描）+ Go 1.25（backend 模块，一次性 PG tuneloop_test_2951）；重命令经 heavy-run.sh host 锁",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2951.sh r1 > docs/evidence/2951/R1-unrouted-removal.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2951/R1-unrouted-removal.txt"
+      ],
+      "assert": "命令 exit 0；产物含 USER_GO_PRESENT=0、SYNCUSER_DEFS=0、SYNCUSER_TYPES=0、HANDLERS_USER_REFS=0、ROUTE_USER_SYNC=0、RED_DETECT_DEFS=1、RED_DETECT_TYPES=1、RED_DETECT_ROUTE=1；首行 provenance",
+      "actual": "USER_GO_PRESENT=0、SYNCUSER_DEFS=0、SYNCUSER_TYPES=0、HANDLERS_USER_REFS=0、ROUTE_USER_SYNC=0；红样（目录模式）RED_DETECT_DEFS=1、RED_DETECT_TYPES=1、RED_DETECT_ROUTE=1；同路径负例 RED_CLEAN_DETECT_DEFS=0、RED_CLEAN_DETECT_TYPES=0；正向控制（修前真实 user.go 目录）PREFIX_POSITIVE_DEFS=1、PREFIX_POSITIVE_TYPES=1、PREFIX_SOURCE_IS_PREFIX_TREE=1；SCANNER_ERROR=0（产物无 Is a directory）",
+      "expected": "8 个 token 全部为期望值",
+      "negative": "USER_GO_PRESENT=1（没删）或 SYNCUSER_DEFS>0（符号以别的文件回流）；或 RED_DETECT_*=0（检测器空转、断言无意义）",
+      "negative_result": "实测：修前树 e040636f1（含 backend/handlers/user.go）上运行同一执行器 → SYNCUSER_DEFS=1、SYNCUSER_TYPES=1 → ASSERT_FAIL（exit 1）；干净目录 → RED_CLEAN_DETECT_*=0；红目录 → RED_DETECT_*=1。旧实现（grep -Eq 对目录 rc=2 当 0）在该树上恒输出 0，无法证伪。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2951.sh r2 > docs/evidence/2951/R2-bind-gate.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2951/R2-bind-gate.txt"
+      ],
+      "assert": "命令 exit 0；产物含 HANDWRITTEN_BIND_SITES=87、HANDWRITTEN_OK=14、BASELINE_MISS=0、BASELINE_DIFF=14、UNRESOLVED=0、ANCHOR_MISS=0、ANCHOR_NEW=14、ANCHOR_COVERED=93、HANDWRITTEN_NEW=0、BASELINE_ROW_ABSENT=1、RED_BASELINE_MISS=1",
+      "actual": "HANDWRITTEN_BIND_SITES=87、HANDWRITTEN_OK=14、BASELINE_MISS=0、BASELINE_DIFF=14、UNRESOLVED=0、ANCHOR_MISS=0、ANCHOR_NEW=14、ANCHOR_COVERED=93、HANDWRITTEN_NEW=0、BASELINE_ROW_ABSENT=1、RED_BASELINE_MISS=1；修前基线样本取自 prefix_tree()=e040636f1（删除 user.go 提交的父提交）",
+      "expected": "11 个 token 全部为期望值",
+      "negative": "BASELINE_MISS>0（代码删了基线没删）；或 RED_BASELINE_MISS=0（红样不成立，说明该断言测不到东西）；或 UNRESOLVED>0（闸门定位失败）",
+      "negative_result": "实测：修前 88 行基线 + 修后代码 → RED_BASELINE_MISS=1（红样成立）；修后基线 → BASELINE_MISS=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2951.sh r3 > docs/evidence/2951/R3-build-regression.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2951/R3-build-regression.txt"
+      ],
+      "assert": "命令 exit 0；产物含 BUILD_EXIT=0、VET_EXIT=0、COMPILE_SMOKE_EXIT=0、GO_TEST_EXIT=0、BIND_CASES=14、BIND_400=14、BIND_40002=14、BIND_MSG_FROM_BINDMSG=14、BIND_CJK=14、BIND_ERRTEXT_LEAK=0、BIZ_CASES=8、RED_TEST_EXIT=1、RED_BIND_SUBTESTS_FAIL=1、SELFTEST_EXIT=0、VERIFY2879_SYNTAX_OK=1、VERIFY2879_BIND_CASES_14=1、VERIFY2879_HANDWRITTEN_87=1、VERIFY2879_DELTA_14=1、VERIFY2879_SCOPE_GE_20=1",
+      "actual": "BUILD_EXIT=0、VET_EXIT=0、COMPILE_SMOKE_EXIT=0、GO_TEST_EXIT=0、BIND_CASES=14、BIND_400=14、BIND_40002=14、BIND_MSG_FROM_BINDMSG=14、BIND_CJK=14、BIND_ERRTEXT_LEAK=0、BIZ_CASES=8、RED_TEST_EXIT=1、RED_BIND_SUBTESTS_FAIL=1、SELFTEST_EXIT=0、VERIFY2879_SYNTAX_OK=1、VERIFY2879_BIND_CASES_14=1、VERIFY2879_HANDWRITTEN_87=1、VERIFY2879_DELTA_14=1、VERIFY2879_SCOPE_GE_20=1",
+      "expected": "19 个 token 全部为期望值",
+      "negative": "编译失败或契约测试 FAIL；RED_TEST_EXIT=0（把保留站点改回手写后测试仍绿 = 断言被削弱）；SELFTEST_EXIT!=0（闸门被改坏）",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2951 --summary-file docs/evidence/2951/work-summary.md --changed-files docs/evidence/2951/changed-files.txt --evidence-file docs/evidence/2951/evidence.json --report docs/evidence/2951/pre-ready-2951.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2951/pre-ready-2951.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14 为 PASS、P5 非 FAIL",
+      "actual": "pre-ready RESULT: PASS；fail=0；P12/P13/P14 PASS；P5 为 sub-task（Gate Scope local → 看板 #2450）",
+      "expected": "门禁 0 FAIL",
+      "negative": "任一 P FAIL；P12 缺合同行；P13 未 push origin/issue-2951；P14 provenance 失配；P5 E_GATE_SCOPE_UNBOUND",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+# build=1.0.24612fb # commit=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2 # dirty=false
+GENERATED_AT_HEAD=19ec866384d225cbc2070c7a029a0215e0fe4b87
+FIX_REF=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2
+BASE_REF=b409dcd2710d4bde49abddda7815c9da5e81533b
+--- pre-fix tree (b409dcd2710d4bde49abddda7815c9da5e81533b) run (exit=1, failed subtests=15)
+    bind_migration_2879_test.go:277: BIND_40002=10
+    bind_migration_2879_test.go:278: BIND_MSG_FROM_BINDMSG=0
+    bind_migration_2879_test.go:279: BIND_ERRTEXT_LEAK=2
+    bind_migration_2879_test.go:280: BIND_CJK=8
+    bind_migration_2879_test.go:281: BIND_SUBTESTS_FAIL=15
+--- FAIL: TestBindMigration2879_BindFailure (0.84s)
+    --- FAIL: TestBindMigration2879_BindFailure/USER_SYNC (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/CHANGE_PASSWORD (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/CLIENT_ERROR (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/SMTP_TEST (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/ACCEPT_INVITE (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/TECH_CREATE (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/TECH_UPDATE (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/APPLY_MEMBER (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/INVITE_MERCHANT (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/INVITE_PLATFORM (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/REJECT_INVITE_BAD_JSON (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/SEND_STAFF_INVITE (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/BATCH_DELETE (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/RESET_PASSWORD (0.00s)
+    --- FAIL: TestBindMigration2879_BindFailure/TECH_SETSTATUS (0.00s)
+FAIL
+FAIL	tuneloop-backend/handlers	2.460s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796282813313 hold_ms=8785
+--- fixed tree run (exit=0)
+    --- PASS: TestBindMigration2879_BindFailure/RESET_PASSWORD (0.00s)
+    --- PASS: TestBindMigration2879_BindFailure/TECH_SETSTATUS (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.896s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796282821852 hold_ms=8220
+--- gate self-test (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 at_ms=1796282822459 wait_ms=313
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 wait_ms=313
+SELF_TEST_DETECTED=1
+SELF_TEST_CLEAN=0
+SELF_TEST_HANDWRITTEN_RED=1
+SELF_TEST_MIXED_RED=1
+SELF_TEST_UNHANDLED_RED=2
+SELF_TEST_FALSE_ATTACH=0
+SELF_TEST_EXIT_VIOLATION=1
+SELF_TEST_BINDMSG_OK=1
+SELF_TEST_CLEAN_FIXTURE_EXIT=0
+SELFTEST_EXIT=0
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796282823711 hold_ms=1252
+RED_EXIT=1
+RED_FAIL_SUBTESTS=15
+RED_DECISIVE=1
+REDGREEN_DECISIVE=1
+GREEN_EXIT=0
+SELF_TEST_HANDWRITTEN_RED=1
+SELFTEST_EXIT=0

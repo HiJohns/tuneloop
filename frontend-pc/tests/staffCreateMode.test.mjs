@@ -1,14 +1,19 @@
-// #2766 R3：人员管理「创建员工」类型派生 + payload 组装的纯函数用例（node --test）。
+// 人员管理「创建员工」类型派生 + payload 组装的纯函数用例（node --test）。
+// #2766 建立；**#2934（Owner 裁定）翻转 site_admin 语义**：网点管理员不再派生
+// `site_staff`，而是 `blockedReason=role`（不得直接建号，只能「申请加入」）。
+// 同时删除 #2766 D5 的 `no-site` 断言——网点管理员根本没有创建入口，无需锁定归属网点。
 //
 // frontend-pc 没有组件测试运行器（devDependencies 无 vitest/@testing-library，
 // Decision Lock D6 Owner 豁免），因此把可判定逻辑收敛到 utils/staffCreateMode.js，
 // 用 Node 内置测试运行器覆盖；页面接线由 R4 的静态结构断言锁定。
 //
-// 输出 token（供 scripts/verify-2766.sh r3 断言）：
-//   MODE_SITE_ADMIN_TYPE=site_staff MODE_SITE_ADMIN_LOCKED=1
-//   MODE_SITE_ADMIN_NO_SITE_BLOCKED=no-site MODE_SITE_MEMBER_BLOCKED=role
-//   MODE_MERCHANT_ADMIN_TYPE=merchant_direct MODE_SYSTEM_ADMIN_TYPE=merchant_direct
-//   MODE_UNKNOWN_DEFAULT=merchant_direct PAYLOAD_SITE_TYPE=site_staff
+// 输出 token（供 scripts/verify-2934.sh r3 断言；#2766 的
+// MODE_SITE_ADMIN_TYPE=site_staff / MODE_SITE_ADMIN_LOCKED / MODE_SITE_ADMIN_NO_SITE_BLOCKED
+// 已由 #2934 取代，历史 token 只保留在 docs/evidence/2766/ 的原始产物中）：
+//   MODE_SITE_ADMIN_BLOCKED=role MODE_SITE_ADMIN_TYPE=merchant_direct
+//   MODE_SITE_MEMBER_BLOCKED=role MODE_MERCHANT_ADMIN_TYPE=merchant_direct
+//   MODE_SYSTEM_ADMIN_TYPE=merchant_direct MODE_UNKNOWN_DEFAULT=merchant_direct
+//   PAYLOAD_SITE_TYPE=site_staff（buildStaffCreatePayload 仍按显式 mode 支持 site_staff）
 //   PAYLOAD_SITE_KEEPS_SITE=1 PAYLOAD_DIRECT_DROPS_SITE=1
 //   PAYLOAD_AUTOGEN_DROPS_PASSWORD=1 PAYLOAD_MANUAL_KEEPS_PASSWORD=1
 //   PAYLOAD_EMAIL_TRIMMED=1 PAYLOAD_EMPTY_EMAIL_DROPPED=1
@@ -16,33 +21,32 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  STAFF_CREATE_BLOCKED_NO_SITE,
   STAFF_CREATE_BLOCKED_ROLE,
   buildStaffCreatePayload,
   resolveStaffCreateMode,
 } from '../src/utils/staffCreateMode.js'
 
-test('site_admin derives site_staff with the locked own site', () => {
+test('#2934: site_admin no longer derives site_staff — creation is blocked by role', () => {
   const mode = resolveStaffCreateMode({ businessRole: 'site_admin', siteId: 's1' })
-  assert.equal(mode.userType, 'site_staff')
-  assert.equal(mode.requiresSite, true)
-  assert.equal(mode.siteId, 's1')
-  assert.equal(mode.blockedReason, '')
+  assert.equal(mode.userType, 'merchant_direct', 'site_staff 不再是 /staff 的产出')
+  assert.equal(mode.requiresSite, false)
+  assert.equal(mode.blockedReason, 'role', '网点管理员不得直接创建员工（O-06）')
 
   // 大写角色也必须归一化（后端 business_role 历史上有大写写入）
   const upper = resolveStaffCreateMode({ businessRole: 'SITE_ADMIN', siteId: 's1' })
-  assert.equal(upper.userType, 'site_staff')
-  assert.equal(upper.blockedReason, '')
+  assert.equal(upper.blockedReason, 'role')
 
-  console.log('MODE_SITE_ADMIN_TYPE=site_staff')
-  console.log('MODE_SITE_ADMIN_LOCKED=1')
-})
+  // 旧行为必须已不存在：不得再有任何输入派生出 site_staff
+  for (const input of [
+    { businessRole: 'site_admin' },
+    { businessRole: 'site_admin', siteId: '' },
+    { businessRole: 'site_admin', siteId: 's1' },
+  ]) {
+    assert.notEqual(resolveStaffCreateMode(input).userType, 'site_staff', '旧 site_admin→site_staff 行为已翻转')
+  }
 
-test('site_admin without own site is blocked with no-site (never falls back to merchant_direct)', () => {
-  const mode = resolveStaffCreateMode({ businessRole: 'site_admin' })
-  assert.equal(mode.userType, 'site_staff')
-  assert.equal(mode.blockedReason, STAFF_CREATE_BLOCKED_NO_SITE)
-  console.log('MODE_SITE_ADMIN_NO_SITE_BLOCKED=no-site')
+  console.log('MODE_SITE_ADMIN_BLOCKED=role')
+  console.log('MODE_SITE_ADMIN_TYPE=merchant_direct')
 })
 
 test('site_member is blocked by role', () => {
@@ -65,8 +69,10 @@ test('unknown role defaults to merchant_direct (no accidental site path)', () =>
   console.log('MODE_UNKNOWN_DEFAULT=merchant_direct')
 })
 
-test('payload for site_staff keeps site_id / role from the form', () => {
-  const mode = resolveStaffCreateMode({ businessRole: 'site_admin', siteId: 's1' })
+test('payload for an explicit site_staff mode keeps site_id / role from the form', () => {
+  // buildStaffCreatePayload 的契约不变：mode 显式给出 site_staff 时仍组装网点字段
+  // （该类型不再由 resolveStaffCreateMode 产出，保留以覆盖既有调用/回归）。
+  const mode = { userType: 'site_staff', requiresSite: true, siteId: 's1', blockedReason: '' }
   const payload = buildStaffCreatePayload(
     { name: '网点员工', username: ' staff1 ', phone: '13900000001', site_id: 's1', role: 'site_member', position: '店员' },
     mode,

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2423 Rev.2：spec v2.3 退款纯函数 ComputeRefundSpec 验收（#2417 S1，不接线）。
 # 用法：bash scripts/verify-2423.sh <r0-spec|r1|r2|r3|r4|r5|r6-gate|r7-body>
 # Rev.3：r6-gate = 有效全量 gate（build + handlers 全量 + refund spec），r7-body = Issue body 守恒全式。

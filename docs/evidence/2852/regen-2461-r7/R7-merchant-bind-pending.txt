@@ -1,0 +1,20 @@
+# build=1.0.59921ff53 # commit=59921ff535a26953f852e2339850f49252ac678e # dirty=false
+[WARNING] No .env file found in common paths
+2026/12/03 00:06:16 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2461 sslmode=disable
+2026/12/03 00:06:16 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2461
+2026/12/03 00:06:17 [DB] Connected to database 'tuneloop_test_2461'
+=== RUN   TestUpdateMerchantAdminTransferFailureVisible_2461
+2026/12/03 00:06:17 [DB] Configuration loaded: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2461 sslmode=disable
+2026/12/03 00:06:17 [DB] Connecting: host=127.0.0.1 port=25432 user=tuneloop_user dbname=tuneloop_test_2461
+2026/12/03 00:06:17 [DB] Connected to database 'tuneloop_test_2461'
+
+2026/12/03 00:06:18 [32m/home/coder/tuneloop-wt/tuneloop/wt-2852/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[538.774ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/03 00:06:18 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43103, clientID=test-ns, namespace=test-ns
+    member_role_iam_fail_2461_test.go:387: STATUS=502 CODE=50200 ADMIN_UID_UNCHANGED=1 ADMIN_PENDING_UNCHANGED=0
+--- PASS: TestUpdateMerchantAdminTransferFailureVisible_2461 (1.12s)
+PASS
+ok  	tuneloop-backend/handlers	1.852s
+TESTS_EXECUTED=1
+TESTS_PASSED=1
+TESTS_SKIPPED=0

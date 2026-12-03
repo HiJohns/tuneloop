@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2361（#2268）：SettlementExecutor 验收（并发/幂等/部分成功/冲正/净额/迁移）。
 # 用法：bash scripts/verify-2361.sh <r1-concurrency|r2-idempotency|r3-partial|r4-reversal|r5-netting|r6-schema>
 # 每个模式把带 provenance 头的输出写入 docs/evidence/2361/ 对应产物。

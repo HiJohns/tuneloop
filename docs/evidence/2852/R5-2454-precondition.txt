@@ -1,0 +1,15 @@
+# build=1.0.59921ff # commit=59921ff535a26953f852e2339850f49252ac678e # dirty=false
+INFRA-BLOCKED: beaconiam#500 authorization-code tests absent at origin/main (checkout HEAD=1075fbd731bb913a502beaeb5d61f666d1113350)
+BEACONIAM_REF_HINT=origin/fix/500-code-org
+BEACONIAM_TEST_REF=origin/main
+BEACONIAM_TEST_REF_SHA=f45888d2248b3f520b3b4e29c93490dbf05ddf50
+# RESULT: FAIL (infra-blocked: upstream tests missing)
+SOURCE_ARTIFACT=docs/evidence/2454/R1-iam-code-org.txt
+OUTCOME=INFRA-BLOCKED
+BEACONIAM_REF_HINT=origin/fix/500-code-org
+FAKE_GREEN=0
+ZERO_TEST_MARKER_SEEN=0
+HISTORICAL_ARTIFACT_UNTOUCHED=1
+VERIFY_EXIT=3
+RESULT: PASS
+ROW=r5

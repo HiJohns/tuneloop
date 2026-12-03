@@ -1,0 +1,13 @@
+backend/handlers/user_staff_merchant_scope_2364_test.go
+backend/handlers/user_staff_rollback_2309_test.go
+backend/handlers/user_staff_username_only_2366_test.go
+scripts/verify-2940.sh
+docs/evidence/2940/R1-redgreen.txt
+docs/evidence/2940/R2-related.txt
+docs/evidence/2940/R3-build.txt
+docs/evidence/2940/R4-scope.txt
+docs/evidence/2940/evidence.json
+docs/evidence/2940/plan.md
+docs/evidence/2940/work-summary.md
+docs/evidence/2940/changed-files.txt
+docs/evidence/batch/2026-12-03-2940/full-gate.txt

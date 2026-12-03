@@ -13,6 +13,7 @@ import Taro from '@tarojs/taro'
 import * as platformMock from '../../src/platform'
 import Cart from '../../src/pages/Cart'
 import { fixtures } from './fixtures'
+import { customerToken } from './mock-platform'
 
 // weapp 平台实现 + 可切换的 env.isMiniProgram（同一文件覆盖 weapp / H5 两形态）。
 vi.mock('../../src/platform', async () => {
@@ -35,6 +36,9 @@ const header = (container) => container.querySelector('[data-testid="cart-header
 
 describe('购物车自定义导航头部胶囊避让 (#2616 R2)', () => {
   beforeEach(() => {
+    // #2962：购物车属顾客域（员工身份只渲染阻断视图），本用例断言页头胶囊/标题，
+    // 必须显式使用顾客 token；断言逐字不变。
+    window.localStorage.setItem('token', customerToken())
     platformMock.__envState.miniProgram = true
     window.localStorage.setItem('cart_user-1', JSON.stringify({ items: [fixtures.cartItem] }))
   })

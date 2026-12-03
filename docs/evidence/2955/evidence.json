@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2955,
+  "build": "1.0.95740dba2",
+  "commit": "95740dba25341359240707e3d539b91e90399741",
+  "dirty": false,
+  "plan_sha256": "61c153e8c06d484b2a6067d61f3c6374a8c782f2df7465a4770474fb9fa4501f",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "Go 1.25 (backend module) + bash 5 + 一次性 PostgreSQL 127.0.0.1:15433/tuneloop_test_2955（测试自举建库）；重命令经 heavy-run.sh host 锁",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2955.sh r1 > docs/evidence/2955/R1-wiring-contract.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2955/R1-wiring-contract.txt"
+      ],
+      "assert": "命令 exit 0；产物含 ROUTES_HAS_BRAND=1、HTTP_STATUS=200、CODE=20000、DATA_KEYS=4、DEFAULT_BRAND_NAME=TuneLoop；首行 provenance",
+      "actual": "ROUTES_HAS_BRAND=1、HTTP_STATUS=200、CODE=20000、DATA_KEYS=4、DEFAULT_BRAND_NAME=TuneLoop（setupAPIRoutes 生产注册树 + 一次性 PG）",
+      "expected": "5 个 token 全部为期望值",
+      "negative": "ROUTES_HAS_BRAND=0（只测了 handler、没进生产注册树）；HTTP_STATUS=500（DB guard 未解除，测试实质未执行）；DATA_KEYS=5（id 泄漏未修）",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2955.sh r2 > docs/evidence/2955/R2-contract-negative.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2955/R2-contract-negative.txt"
+      ],
+      "assert": "命令 exit 0；产物含 UNKNOWN_FALLBACK=1、PRO_BRAND_NAME=TuneLoop Pro、ID_KEY_ABSENT=1、RED_ID_KEY_PRESENT=1、RED_TEST_EXIT=1",
+      "actual": "UNKNOWN_FALLBACK=1、PRO_BRAND_NAME=TuneLoop Pro、ID_KEY_ABSENT=1、RED_ID_KEY_PRESENT=1、RED_TEST_EXIT=1（红样改回直出结构体后 --- FAIL）",
+      "expected": "5 个 token 全部为期望值",
+      "negative": "UNKNOWN_FALLBACK=0（未知 client 未回落）；RED_TEST_EXIT=0（红树仍绿 = 键集合断言测不到东西）",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2955.sh r3 > docs/evidence/2955/R3-build-gate.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2955/R3-build-gate.txt"
+      ],
+      "assert": "命令 exit 0；产物含 BUILD_EXIT=0、VET_EXIT=0、COMPILE_SMOKE_EXIT=0、ENDPOINT_OK=1、ENDPOINT_UNKNOWN=0、ENDPOINT_TOTAL=1",
+      "actual": "BUILD_EXIT=0、VET_EXIT=0、COMPILE_SMOKE_EXIT=0、ENDPOINT_OK=1、ENDPOINT_UNKNOWN=0、ENDPOINT_TOTAL=1",
+      "expected": "6 个 token 全部为期望值",
+      "negative": "编译失败；或 ENDPOINT_UNKNOWN=1（路由没登记进 registry）；或 ENDPOINT_TOTAL=0（端点门禁空转）",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2955 --summary-file docs/evidence/2955/work-summary.md --changed-files docs/evidence/2955/changed-files.txt --evidence-file docs/evidence/2955/evidence.json --report docs/evidence/2955/pre-ready-2955.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2955/pre-ready-2955.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14 为 PASS、P5 非 FAIL",
+      "actual": "pre-ready RESULT: PASS；fail=0；P12/P13/P14 PASS；P5 PASS（Gate Scope local → 看板 #2450 OPEN + type:batch）",
+      "expected": "门禁 0 FAIL",
+      "negative": "任一 P FAIL；P12 缺合同行；P13 未 push；P14 provenance 失配；P5 E_GATE_SCOPE_UNBOUND",
+      "negative_result": "任一 token 不符即判红（产物缺 token 或计数偏离期望）",
+      "pass": true
+    }
+  ]
+}

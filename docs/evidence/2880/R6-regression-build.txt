@@ -1,0 +1,126 @@
+# build=1.0.9cf300e # commit=9cf300e42d831a43baba48d8989fe1a624ee905f # dirty=false
+GENERATED_AT_HEAD=9cf300e42d831a43baba48d8989fe1a624ee905f
+FIX_REF=9cf300e42d831a43baba48d8989fe1a624ee905f
+--- go build ./... (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 at_ms=1796336839695 wait_ms=488
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 wait_ms=488
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796336879380 hold_ms=39685
+--- scan-ascii-messages.sh --check (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 at_ms=1796336880762 wait_ms=856
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 wait_ms=856
+CURRENT_TOTAL=1121
+CURRENT_ROWS=808
+BASELINE_ROWS=826
+NEW=0
+REMOVED=18
+EXPR_TOTAL=49
+EXPR_KEYS=25
+EXPR_BASELINE_ROWS=25
+NEW_EXPR=0
+NEW_ASCII=0
+PARSE_ERROR=0
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796336937436 hold_ms=56674
+--- same-family regression (exit=0, cases=94, pinned=2, fails=0)
+--- PASS: TestConfirmationSession2542_CusPermFailureRollsBack (1.69s)
+--- PASS: TestConfirmationSession2542_SuccessWritesCusPerm (1.20s)
+--- PASS: TestConfirmationSession2542_CompensationFailureExplicit (1.33s)
+--- PASS: TestConfirmationSession2542_IAMCallbackFailureReceipt (1.19s)
+--- PASS: TestConfirmSessionStatusGuard2576 (0.18s)
+--- PASS: TestConfirmSessionCallback2576 (0.10s)
+--- PASS: TestRejectConfirmationSession_2575 (0.10s)
+--- PASS: TestIAMCallbackReject_2575 (0.03s)
+--- PASS: TestConfirmationSessionHandler_Create (0.02s)
+--- PASS: TestConfirmationSessionHandler_Get (0.02s)
+--- PASS: TestConfirmationSessionHandler_Confirm (0.08s)
+--- PASS: TestErrorMessages2639 (1.08s)
+--- PASS: TestFaceReview_Approve (1.08s)
+--- PASS: TestFaceReview_Approve_LongExpire (1.04s)
+--- PASS: TestFaceReview_Reject (1.05s)
+--- PASS: TestFaceReview_Queue (1.03s)
+--- PASS: TestFaceReview_Queue_NormalizeDoublePrefix (0.97s)
+--- PASS: TestFaceReview_Reject_RequiresReason (0.93s)
+--- PASS: TestUpdateShipping_VerifyRequired (1.09s)
+--- PASS: TestFaceReview_Approve_RequiresRealInfo (1.28s)
+--- PASS: TestFaceReview_Approve_CollectedSkipsFields (0.99s)
+--- PASS: TestFaceReview_Queue_CollectedSummary (1.07s)
+--- PASS: TestFaceReview_Queue_Uncollected (0.85s)
+--- PASS: TestFaceReview_Queue_ZeroTenantCustomer (1.21s)
+--- PASS: TestFaceReview_UserBatches_ZeroTenantCustomer (1.13s)
+--- PASS: TestFaceReviewHistory_ApproveSnapshotAndSearch_2242 (1.11s)
+--- PASS: TestFaceReviewHistory_RejectAndActionFilter_2242 (1.05s)
+--- PASS: TestFaceReviewHistory_SnapshotNameSurvivesRename_2242 (1.20s)
+--- PASS: TestFaceReviewHistory_RequiresSysPerm_2242 (1.30s)
+--- PASS: TestForwardingSessionLifecycleAndFees (1.57s)
+--- PASS: TestLastMileReturnFeesMerchantPays (1.43s)
+--- PASS: TestRecordTransitFeeIdempotentUpdate (1.21s)
+--- PASS: TestSessionSearchFilters (1.07s)
+--- PASS: TestGetOrderLogisticsFeeTotalAggregation (1.01s)
+--- PASS: TestOutboundSessionAutoCreatedOnCreateOrder (1.09s)
+--- SKIP: TestScenarioB_ControlledMerchantForwarding (0.00s)
+--- PASS: TestInstrumentLoss2515_SiteScope (1.09s)
+--- PASS: TestInstrumentLoss2515_SiteAdminScope (1.04s)
+--- PASS: TestInstrumentLoss2515_MerchantAndPlatform (1.12s)
+--- PASS: TestInstrumentLoss2515_MultiSiteStaff (1.16s)
+--- PASS: TestInstrumentLoss2515_NegativeCrossSiteInstrument (1.10s)
+--- PASS: TestInstrumentLoss2615_ListAndGet (1.18s)
+--- PASS: TestInstrumentLoss2615_LegacyNoParams (1.68s)
+--- PASS: TestInstrumentLoss_InLease_Settlement (3.20s)
+--- PASS: TestInstrumentLoss_PreLease_FullRefund (2.74s)
+--- PASS: TestInstrumentLoss_Returning_Rent (1.85s)
+--- PASS: TestInstrumentLoss_Restore_Reversal (1.62s)
+--- PASS: TestInstrumentLoss_Restore_Damaged_Hold (1.55s)
+--- PASS: TestInstrumentLoss_NoLease_RecordsOnly (1.52s)
+--- PASS: TestInstrumentLoss_ShortfallPayCallback (1.11s)
+--- PASS: TestInstrumentLoss2510_IDDomainRootCause (1.14s)
+--- PASS: TestInstrumentLoss2510_RegisterBySiteOrg (1.70s)
+--- PASS: TestInstrumentLoss2510_RestoreBySiteOrg (1.15s)
+--- PASS: TestInstrumentLoss2510_CrossOrgDenied (1.11s)
+--- PASS: TestInstrumentLoss2510_OldOidConventionDenied (1.34s)
+--- PASS: TestInstrumentMediaBatchType2764 (0.00s)
+--- PASS: TestInstrumentMediaBatchTypeBoundary2764 (0.00s)
+--- PASS: TestInvoiceSubmit_TenantDerivedFromOrders_2262 (4.44s)
+--- PASS: TestInvoice_EligibleList (0.03s)
+--- PASS: TestInvoice_Submit (0.04s)
+--- PASS: TestInvoice_SubmitInvoiceInfoValidation (0.28s)
+--- PASS: TestInvoice_SubmitValidation (0.03s)
+--- PASS: TestInvoice_MerchantReply (0.15s)
+--- PASS: TestInvoice_MerchantReply_CrossTenant (0.03s)
+--- PASS: TestInvoice_Eligible_MerchantNameFallback (0.06s)
+--- PASS: TestCreatePendingOrder_TenantFromInstrument_2255 (1.25s)
+--- PASS: TestCreatePendingOrder_NoInstrument_FallsBackToPlatformZero_2255 (1.15s)
+--- PASS: TestPendingOrders_CRUDAndIsolation (1.06s)
+--- PASS: TestTransitMemberScope2552_RepeatedAddKeepsSingleRow (1.44s)
+--- PASS: TestTransitMemberScope2552_NewUserTenantIsLocal (1.24s)
+--- PASS: TestTransitMemberOrgPaths2552_RoleAndUnbind (1.51s)
+--- PASS: TestTransitSiteCreate2552_Contract (1.53s)
+--- PASS: TestTransitSiteCreate2552_PrimaryUnresolved (1.14s)
+--- PASS: TestTransitSiteCreate2552_OrphanCompensated (1.39s)
+--- PASS: TestTransitSiteCreate2597_PrimaryConfigInvariant (1.11s)
+--- PASS: TestTransitSiteCreate2597_PrimaryTransient (0.98s)
+--- PASS: TestTransitSiteDeactivate2597_MessageNoInternalRef (1.36s)
+--- PASS: TestTransitSiteCreate2598_PersistentFailure (1.08s)
+--- PASS: TestTransitSiteCreate2598_TransientFailure (1.05s)
+--- PASS: TestListControlledSitesExcludesTransit (1.22s)
+--- PASS: TestCreateAdminTransitSiteValidation (1.31s)
+--- PASS: TestDeleteTransitSiteRejectsWhenReferenced (1.43s)
+--- PASS: TestTransitSiteMemberRoleRestriction (1.63s)
+--- PASS: TestTransitSiteMemberIAMSync (1.49s)
+--- PASS: TestUpdateAdminTransitSiteContactName (1.59s)
+--- PASS: TestTransitSiteMemberRoleTemplateErrorReported (1.21s)
+--- PASS: TestNormalizeTransitName2674 (0.00s)
+--- PASS: TestCreateTransitName2674_NormalizedBothSides (1.08s)
+--- PASS: TestCreateTransitName2674_EmptyRejected (1.42s)
+--- PASS: TestUpdateTransitName2674_IAMFirst (1.35s)
+--- PASS: TestUpdateTransitName2674_Guards (1.28s)
+--- PASS: TestUpdateTransitName2674_IAMFailureNoLocalWrite (1.10s)
+--- PASS: TestUpdateTransitName2677_AnchorGuard (1.15s)
+--- PASS: TestUpdateTransitName2677_ForbiddenEscalatesToServiceCredentials (1.71s)
+--- PASS: TestUpdateTransitName2677_LocalWriteFailureAfterIAMRename (1.81s)
+BUILD_EXIT=0
+ASCII_NEW=0
+ASCII_SCAN_EXIT=0
+REGRESSION_EXIT=0
+REGRESSION_CASES=94
+REGRESSION_PINNED=2
+REGRESSION_FAILS=0
+RESULT: PASS

@@ -1,0 +1,10 @@
+# build=1.0.abc4aacdf # commit=abc4aacdf000ff14a53e459c4cd3d8aa4f349731 # dirty=false
+
+/tmp/opencode/tuneloop/wt-2939/frontend-pc/src/components/SiteMemberManagement.jsx
+  66:7  warning  'fetchMembers' was used before it was defined                                                                                       no-use-before-define
+  67:7  warning  'fetchRoles' was used before it was defined                                                                                         no-use-before-define
+  69:6  warning  React Hook useEffect has missing dependencies: 'fetchMembers' and 'fetchRoles'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 3 problems (0 errors, 3 warnings)
+
+ESLINT_EXIT=0

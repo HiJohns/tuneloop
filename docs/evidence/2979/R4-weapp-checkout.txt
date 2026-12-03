@@ -1,0 +1,12 @@
+# build=1.0.913ab93e1 # commit=913ab93e1c56aff7212411728401a0707d704d27 # dirty=false
+GENERATED_AT_HEAD=913ab93e1c56aff7212411728401a0707d704d27
+VITEST_WEAPP_EXIT=0
+WEAPP_409_ALERT_AWAITED=1
+WEAPP_409_ALERT_TEXT=1
+WEAPP_409_BUTTON_RESTORED=1
+WEAPP_409_NO_ORDER=1
+WEAPP_409_SELECTED=1
+ ✓ scripts/page-smoke/checkout-duplicate-address-2979.test.jsx (1 test) 1362ms
+   ✓ #2979 weapp 下单页重复地址：提示、等待确认、自动选中、不建单 > 409/40900（带 data.address_id）→ 弹窗等待确认 → 自动选中 → 不建单 1343ms
+R4_OK=1
+# RESULT=PASS

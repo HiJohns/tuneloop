@@ -1,0 +1,62 @@
+# build=1.0.9cf300e # commit=9cf300e42d831a43baba48d8989fe1a624ee905f # dirty=false
+GENERATED_AT_HEAD=9cf300e42d831a43baba48d8989fe1a624ee905f
+FIX_REF=9cf300e42d831a43baba48d8989fe1a624ee905f
+BASE_REF=4e45d3425a16e5c716d5b0e797100797b64167f4
+--- pre-fix tree (4e45d3425a16e5c716d5b0e797100797b64167f4) run (exit=1, failed subtests=19)
+    bind_migration_2880_test.go:272: BIND_400=19
+    bind_migration_2880_test.go:273: BIND_40002=8
+    bind_migration_2880_test.go:274: BIND_MSG_FROM_BINDMSG=0
+    bind_migration_2880_test.go:275: BIND_ERRTEXT_LEAK=8
+    bind_migration_2880_test.go:276: BIND_CJK=7
+    bind_migration_2880_test.go:277: BIND_SUBTESTS_FAIL=19
+--- FAIL: TestBindMigration2880_BindFailure (1.45s)
+    --- FAIL: TestBindMigration2880_BindFailure/TRANSIT_SITE_CREATE (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/TRANSIT_SITE_UPDATE (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/TRANSIT_MEMBER_ROLE (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/TRANSIT_ROUTE (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/OUTBOUND (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/PENDING_ORDER (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/FORWARDING_LAST_MILE (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/INVOICE_SUBMIT (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/MERCHANT_INVOICE_REPLY (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/QUOTE (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/WARNING (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/LOSS_REGISTER (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/LOSS_RESTORE (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/MEDIA_DISPLAY (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/LABEL_CREATE (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/LABEL_MERGE (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/AUDIT_EXPORT (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/CONFIRM_REJECT (0.00s)
+    --- FAIL: TestBindMigration2880_BindFailure/FACE_REVIEW (0.00s)
+FAIL
+FAIL	tuneloop-backend/handlers	2.709s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796336809176 hold_ms=19307
+--- fixed tree run (exit=0)
+    --- PASS: TestBindMigration2880_BindFailure/CONFIRM_REJECT (0.00s)
+    --- PASS: TestBindMigration2880_BindFailure/FACE_REVIEW (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	3.165s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796336832575 hold_ms=22323
+--- gate self-test (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 at_ms=1796336833585 wait_ms=659
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 wait_ms=659
+SELF_TEST_DETECTED=1
+SELF_TEST_CLEAN=0
+SELF_TEST_HANDWRITTEN_RED=1
+SELF_TEST_MIXED_RED=1
+SELF_TEST_UNHANDLED_RED=2
+SELF_TEST_FALSE_ATTACH=0
+SELF_TEST_EXIT_VIOLATION=1
+SELF_TEST_BINDMSG_OK=1
+SELF_TEST_CLEAN_FIXTURE_EXIT=0
+SELFTEST_EXIT=0
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796336837224 hold_ms=3639
+RED_EXIT=1
+RED_FAIL_SUBTESTS=19
+RED_DECISIVE=1
+GREEN_EXIT=0
+SELF_TEST_HANDWRITTEN_RED=1
+SELFTEST_EXIT=0
+RESULT: PASS

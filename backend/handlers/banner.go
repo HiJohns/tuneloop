@@ -90,7 +90,9 @@ func (h *BannerHandler) CreateBanner(c *gin.Context) {
 		UpdatedAt: time.Now(),
 	}
 	if err := db.Create(&banner).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建横幅失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Banner] create failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建横幅失败，请稍后重试"})
 		return
 	}
 
@@ -163,7 +165,9 @@ func (h *BannerHandler) UpdateBanner(c *gin.Context) {
 	}
 
 	if err := db.Model(&existing).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新横幅失败：" + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Banner] update failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新横幅失败，请稍后重试"})
 		return
 	}
 

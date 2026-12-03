@@ -161,13 +161,13 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 	}
 
 	if order.Status != models.OrderStatusInLease && order.Status != models.OrderStatusReturning && order.Status != models.OrderStatusDepositRefunding {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order not in settlement status"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "订单不在可结算状态"})
 		return
 	}
 
 	var existing models.Settlement
 	if err := db.Where("order_id = ?", orderID).First(&existing).Error; err == nil {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "settlement already exists"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "结算单已存在"})
 		return
 	}
 
@@ -196,7 +196,7 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 
 	if err := tx.Create(&settlement).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create settlement"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建结算单失败"})
 		return
 	}
 
@@ -239,13 +239,13 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 			}
 			if err := tx.Create(&shortfallRecord).Error; err != nil {
 				tx.Rollback()
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create shortfall record"})
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建欠款记录失败"})
 				return
 			}
 		}
 		if err := tx.Model(&settlement).Update("refund_status", "pending").Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update settlement status"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新结算状态失败"})
 			return
 		}
 		if order.Status == models.OrderStatusCompleted {
@@ -254,7 +254,7 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 	} else if result.NetCash == 0 {
 		if err := tx.Model(&settlement).Update("refund_status", "completed").Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update settlement status"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新结算状态失败"})
 			return
 		}
 	}
@@ -268,12 +268,12 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 		}
 		if rec == nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create refund record"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建退款记录失败"})
 			return
 		}
 		if err := tx.Model(&settlement).Update("refund_status", settlement.RefundStatus).Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update settlement status"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新结算状态失败"})
 			return
 		}
 	}
@@ -289,7 +289,7 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 		"updated_at":     time.Now(),
 	}).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update total spending"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新累计消费失败"})
 		return
 	}
 
@@ -298,7 +298,7 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 	if err := tx.Model(&models.Order{}).Where("id = ?", orderID).
 		Update("status", models.OrderStatusCompleted).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to close order"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "关闭订单失败"})
 		return
 	}
 
@@ -306,7 +306,7 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 	if err := tx.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).
 		Update("stock_status", models.StockStatusAvailable).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to restore instrument status"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "恢复乐器状态失败"})
 		return
 	}
 
@@ -329,7 +329,7 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "settlement confirmed",
+		"message": "结算已确认",
 		"data": gin.H{
 			"settlement_id":        settlement.ID,
 			"cash_refundable":      result.CashRefundable,
@@ -630,7 +630,7 @@ func (h *UserSettlementHandler) GetSettlement(c *gin.Context) {
 
 	var settlement models.Settlement
 	if err := db.Where("order_id = ?", orderID).First(&settlement).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "settlement not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "结算单不存在"})
 		return
 	}
 
@@ -1808,7 +1808,7 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 		middleware.BusinessRoleMerchantAdmin, middleware.BusinessRoleSystemAdmin:
 		// allowed
 	default:
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "no permission to refund orders"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "没有退款权限"})
 		return
 	}
 
@@ -1826,7 +1826,7 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 	if role == middleware.BusinessRoleSiteAdmin || role == middleware.BusinessRoleSiteMember {
 		orgID := middleware.GetOrgID(ctx)
 		if orgID == "" {
-			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "order does not belong to your site"})
+			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "该订单不属于当前网点"})
 			return
 		}
 		visible, visErr := middleware.GetVisibleOrgIDs(ctx)
@@ -1866,20 +1866,20 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 			}
 		}
 		if !allowed {
-			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "order does not belong to your site"})
+			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "该订单不属于当前网点"})
 			return
 		}
 	}
 
 	if order.Status != models.OrderStatusDepositRefunding {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "order is not in refunding status"})
+		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "订单不在退款中状态"})
 		return
 	}
 
 	result, err := executeRefund(db, order)
 	if err != nil {
 		log.Printf("[StaffRefundOrder] executeRefund failed for %s: %v", orderID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "refund failed: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "退款失败，请稍后重试"})
 		return
 	}
 
@@ -1899,7 +1899,7 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "refund processed",
+		"message": "退款已处理",
 		"data": gin.H{
 			"order_id":             orderID,
 			"cash_refundable":      result.CashRefundable,

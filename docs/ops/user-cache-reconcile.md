@@ -86,9 +86,15 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 | `STAFF` | `{site_member, merchant_staff}` |
 | 其它 / 空 | 不可判定 |
 
-- 关系上的 `functional_roles` 若含唯一可正向映射到该 IAM 角色的角色模板码，会并入允许集合（提高精度）；
+- **允许集合 = `map(iam_role)` ∪ `functional_roles` 中属于已知功能角色码的项**（#2747）：只要 fn 码是
+  `merchant_admin` / `site_admin` / `site_member` / `merchant_staff` / `repair_technician`（即 `ToIAMRole`
+  有正向原像），就**无条件并入**，不再要求「其正向映射等于关系角色」。旧口径会把
+  `STAFF` + fn `[site_member, site_admin]` 这类**多角色用户**误报成 `ROLE_MISMATCH`（本地 `site_admin`
+  其实正确）；并集不得退化成放行一切——fn 只含 `site_member` 的 `STAFF` 用户若本地写 `site_admin` 仍须报；
+- 影子码（`member` / `site_member` / `site_admin`）出现在 **`merchant_members.role`** 上时**不算员工**
+  （统计归属，见 #2747）：它们既不是直属身份，也不得被回填进 `users.roles` 镜像；
 - 本地 `role` ∉ 允许集合 → `ROLE_MISMATCH`；集合内 → 一致（即使无法确定具体是哪一个）；
-- IAM 角色在白名单外、或本地 `role` 为空 → `ROLE_UNVERIFIED`（只计数）；
+- IAM 角色在白名单外**且** fn 无可识别功能角色码，或本地 `role` 为空 → `ROLE_UNVERIFIED`（只计数）；
 - **本工具不产出修复目标值** → `ROLE_REPAIR_SUPPORTED=0`（多对一不可逆，猜具体值就是伪造权威）。
 
 ## 4. 为什么多上下文与 `member` 只计数、不判差异
