@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "issue": 2918,
+  "build": "1.0.3026bb9",
+  "commit": "3026bb91fa5735715a182ae343724a2608428f13",
+  "dirty": false,
+  "environment": "repo-only evidence: bash executors + synthetic guard fixtures; 真实 go test 运行仅限 middleware / services 包（无 PG）",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2918.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2918/R1-guard-selftest.txt"
+      ],
+      "assert": "exit 0 且含 SELFTEST=PASS、VERBOSE_ZERO_EXIT=1、VERBOSE_ZERO_MARKER=1、ALL_SKIP_EXIT=1、VERBOSE_REAL_EXIT=0、NONVERBOSE_ZERO_EXIT=1、NONVERBOSE_REAL_EXIT=0、JSON_SELECTOR_EXIT=0、COMPILE_SMOKE_EXEMPT=1、RESULT: PASS",
+      "actual": "守卫自检 SELFTEST=PASS；verbose 零用例/全 skip 判红、真用例判绿；non-verbose 零匹配判红；json 判绿；编译冒烟打印 ZERO_CASE_GUARD: exempt (compile-smoke)；source 前后 shell 选项不变（SOURCE_OPTIONS_PRESERVED=1）",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "零匹配或全 skip 判 PASS；真用例判 FAIL；-run '^$' 未豁免 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2918.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2918/R2-shim-runtime.txt"
+      ],
+      "assert": "exit 0 且含 REAL_SELECTOR_EXIT=0、REAL_SELECTOR_EXECUTED_GE1=1、DEAD_SELECTOR_EXIT=1、DEAD_SELECTOR_MARKER=1、FULL_PKG_EXIT=0、COMPILE_SMOKE_EXEMPT=1、RUNNER_EXIT=0、RESULT: PASS",
+      "actual": "source-once shim 四形态：真选择器 exit 0（TESTS_EXECUTED=1）、死选择器 exit 1 且 ZERO_CASE_GUARD=FAIL、无选择器全包 exit 0、编译冒烟 exempt；显式 runner exit 0",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "死选择器 exit 0；无选择器全包被判 FAIL；编译冒烟无豁免标记 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2918.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2918/R3-inventory-baseline.tsv"
+      ],
+      "assert": "exit 0 且含 GUARDED_BEFORE=4、GUARDED_NAMES_MATCH=1、WITH_GO_TEST_GE_145=1、UNGUARDED_IDENTITY=1、RAW_GO_TEST_OCCURRENCES_GE_400=1、INVOCATIONS_GE_FILES=1、CATEGORY_SUM_IDENTITY=1、LITERAL_GE_50=1、VARIABLE_GE_100=1、NO_SELECTOR_GE_50=1、COMPILE_SMOKE_GE_30=1、TOOL_DETERMINISTIC=1、BATCH_TOTAL_MATCH_UNGUARDED=1、BATCH_LISTS_DISJOINT=1、BATCH_NONEMPTY=3、BATCH_INVENTORY_MATCH=1、BATCH_LISTS_MATCH_BASELINE=1、RESULT: PASS",
+      "actual": "base 07d6be1f6 清点：217 个 verify-*.sh、148 含 go test、已接入 4（名单精确）、未接入 144；分类求和 = 调用点总数；两次运行逐字节一致；三份冻结批清单（49/79/16）合计 144 且与清点一致",
+      "expected": "PASS（18 项 token 全为期望值）",
+      "negative": "已接入数 ≠4 或名单不符；未接入 ≠ 含 go test − 已接入；分类求和 ≠ 调用点总数；两次运行不一致；清单合计 ≠ 未接入数、有重叠、有空批、或主类别与批不符 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2918.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2918/R4-batch1-audit.tsv"
+      ],
+      "assert": "exit 0 且含 BATCH=1、BATCH_FILES_GE_1=1、BATCH_FILES_MATCH_LIST=1、BATCH_UNGUARDED=0、AUDIT_SELFTEST_DETECTS_UNGUARDED=1、RESULT: PASS",
+      "actual": "批 1（S 类）49 个文件在 HEAD 全部 source 守卫（BATCH_UNGUARDED=0），清单行数一致；审计自检识别出合成未接线夹具",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "批内出现未接线文件；BATCH_FILES ≠ 清单行数；或自检无法识别合成未接线夹具 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2918.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2918/R5-batch2-audit.tsv"
+      ],
+      "assert": "exit 0 且含 BATCH=2、BATCH_FILES_GE_1=1、BATCH_FILES_MATCH_LIST=1、BATCH_UNGUARDED=0、AUDIT_SELFTEST_DETECTS_UNGUARDED=1、RESULT: PASS",
+      "actual": "批 2（V 类）79 个文件在 HEAD 全部 source 守卫（BATCH_UNGUARDED=0），清单行数一致；审计自检识别出合成未接线夹具",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "同上（批 2 面）→ FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2918.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2918/R6-batch3-audit.tsv"
+      ],
+      "assert": "exit 0 且含 BATCH=3、BATCH_FILES_GE_1=1、BATCH_FILES_MATCH_LIST=1、BATCH_UNGUARDED=0、AUDIT_SELFTEST_DETECTS_UNGUARDED=1、RESULT: PASS",
+      "actual": "批 3（F 类）16 个文件在 HEAD 全部 source 守卫（BATCH_UNGUARDED=0），清单行数一致；审计自检识别出合成未接线夹具",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "同上（批 3 面）→ FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2918.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2918/R7-strict-audit.tsv"
+      ],
+      "assert": "exit 0 且含 TOTAL_FILES_WITH_GO_TEST_GE_145=1、GUARDED_EQ_TOTAL=1、UNGUARDED_FILES=0、DEAD_UNEXEMPTED=0、GATED_DEAD=3、AUDIT_SELFTEST_DETECTS_DEAD_SELECTOR=1、RESULT: PASS",
+      "actual": "HEAD strict：149 个含 go test 的 verify-*.sh 全部接入（GUARDED_EQ_TOTAL=1、UNGUARDED_FILES=0）；本仓死选择器 0；allowlist 命中的 3 个 beaconiam gated 选择器登记为 GATED_DEAD=3，无陈旧豁免",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "任一文件未接线（UNGUARDED_FILES>0 或 GUARDED_EQ_TOTAL=0）；非 gated 死选择器；allowlist 陈旧 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2918.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2918/R8-syntax-and-diff.txt"
+      ],
+      "assert": "exit 0 且含 BASH_N_FILES_GE_141=1、BASH_N_FAIL=0、PY_COMPILE_OK=1、VERIFY_FILES_CHANGED_MATCH_BATCH_TOTAL=1、ADDED_LINES_EQ_2X=1、REMOVED_LINES=0、NON_CONVERSION_HUNKS=0、RESULT: PASS",
+      "actual": "147 个脚本 bash -n 全通过；py_compile OK；144 个接线文件各 +2/-0（ADDED_LINES = 2x144），去掉新增 2 行后与 base 逐字一致（NON_CONVERSION_HUNKS=0）",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "语法错误；改动文件数与清单合计不等；ADDED_LINES ≠ 2×VERIFY_FILES_CHANGED；有删除行 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-2918.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2918/R9-real-executor.txt"
+      ],
+      "assert": "exit 0 且含 EXECUTOR_EXIT=0、REAL_PASS_LINE=1、SHIM_MARKER=1、TESTS_EXECUTED_GE1=1、HISTORICAL_UNTOUCHED=1、RESULT: PASS",
+      "actual": "verify-2423.sh r1 重跑 exit 0：产物仍含 --- PASS: TestComputeRefundSpecT23_2423，且新增守卫标记（ZERO_CASE_GUARD=PASS、TESTS_EXECUTED=1）；历史 docs/evidence/2423/R1-t23.txt sha256 未变",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "执行器回归失败；重跑无 PASS 行；无守卫标记；历史产物被改写 → FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2918 --summary-file docs/evidence/2918/work-summary.md --changed-files docs/evidence/2918/changed-files.txt --evidence-file docs/evidence/2918/evidence.json --report docs/evidence/2918/pre-ready-2918.json",
+      "exit": 1,
+      "artifacts": [
+        "docs/evidence/2918/pre-ready-2918.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、fail==0、P12 与 P13 为 PASS、P20 为 NA",
+      "actual": "（缺失断言：['<artifact missing>']）",
+      "expected": "PASS（0 FAIL）",
+      "negative": "任一 P 检查 FAIL（含 P12 缺行、P13 未 push、P14 provenance 失配）→ FAIL",
+      "negative_result": "断言失败即 RESULT: FAIL 且 exit 1",
+      "pass": false
+    }
+  ]
+}

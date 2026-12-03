@@ -1,0 +1,30 @@
+# build=1.0.3026bb9 # commit=3026bb91fa5735715a182ae343724a2608428f13 # dirty=false
+BATCH=3
+BATCH_FILES=16
+BATCH_DECLARED=16
+BATCH_FILE=scripts/verify-2334.sh
+BATCH_FILE=scripts/verify-2336-attribution.sh
+BATCH_FILE=scripts/verify-2338-containment.sh
+BATCH_FILE=scripts/verify-2341-gate.sh
+BATCH_FILE=scripts/verify-2342-gate.sh
+BATCH_FILE=scripts/verify-2434.sh
+BATCH_FILE=scripts/verify-2497.sh
+BATCH_FILE=scripts/verify-2575.sh
+BATCH_FILE=scripts/verify-2621.sh
+BATCH_FILE=scripts/verify-2643.sh
+BATCH_FILE=scripts/verify-2671.sh
+BATCH_FILE=scripts/verify-2686.sh
+BATCH_FILE=scripts/verify-2708.sh
+BATCH_FILE=scripts/verify-2733.sh
+BATCH_FILE=scripts/verify-2801.sh
+BATCH_FILE=scripts/verify-2911.sh
+BATCH_FILES_GE_1=1
+BATCH_FILES_MATCH_LIST=1
+BATCH_UNGUARDED=0
+BATCH_INVOCATIONS_GE_1=1
+AUDIT_SELFTEST_DETECTS_UNGUARDED=1
+AUDIT_SELFTEST_DETECTS_DEAD_SELECTOR=1
+AUDIT_SELFTEST_GUARDED_NOT_FLAGGED=1
+SELFTEST_DEAD_UNEXEMPTED=1
+AUDIT_SELFTEST=PASS
+RESULT: PASS
