@@ -1,0 +1,21 @@
+# build=1.0.59921ff # commit=59921ff535a26953f852e2339850f49252ac678e # dirty=false
+REGEN_ARTIFACT=docs/evidence/2852/regen-2461-r6/R6-merchant-compensate.txt
+--- regen log (verify-2461.sh r6)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d at_ms=1796256357961 wait_ms=171
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d wait_ms=171
+ARTIFACT=docs/evidence/2852/regen-2461-r6/R6-merchant-compensate.txt
+RESULT: PASS (r6)
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796256367942 hold_ms=9981
+STATUS=200
+ADMIN_UID_SWITCHED=1
+IAM_TRANSFER_CALLS=1
+IAM_BIND_CALLS=0
+SELECTOR=TestUpdateMerchantAdminTransferReplacesBindDemote_2461
+REAL_PASS_LINE=1
+OLD_SEMANTICS_ABSENT=1
+GO_TEST_EXIT=0
+HISTORICAL_ARTIFACT_UNTOUCHED=1
+TESTS_EXECUTED_GE1=1
+TESTS_EXECUTED=1
+RESULT: PASS
+ROW=r3
