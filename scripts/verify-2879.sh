@@ -3,7 +3,7 @@
 #
 # Usage: bash scripts/verify-2879.sh <r1|r2|r3|r4|r5> [<row> ...]
 #
-#   r1 → docs/evidence/2879/R1-bind-failures.txt       15 处绑定支 → 400 + 40002 + bindmsg
+#   r1 → docs/evidence/2879/R1-bind-failures.txt       14 处绑定支 → 400 + 40002 + bindmsg（#2951 删除 user.SyncUser 后 15→14）
 #   r2 → docs/evidence/2879/R2-business-branches.txt   8 处业务支保基线码 + 中文；
 #                                                      RejectInvite 空 body 仍走业务流
 #   r3 → docs/evidence/2879/R3-gate-report.txt         S1 闸门：本族 8 文件站点全 OK
@@ -107,7 +107,7 @@ metric() {
   sed -n "s/^$2=\([0-9][0-9]*\)$/\1/p" "$1" | head -1
 }
 
-# R1: 15 binding branches → 400 + 40002 + bindmsg.
+# R1: 14 binding branches → 400 + 40002 + bindmsg (#2951: the unrouted user.SyncUser site was deleted).
 row_r1() {
   local artifact="$EDIR/R1-bind-failures.txt"
   local log="$ROOT/tmp/evidence-$ISSUE/r1.log"
@@ -120,12 +120,12 @@ row_r1() {
 
   [ "$rc" = "0" ] || return 1
   token_is "$artifact" GO_TEST_EXIT 0 || return 1
-  token_is "$artifact" BIND_CASES 15 || return 1
-  token_is "$artifact" BIND_400 15 || return 1
-  token_is "$artifact" BIND_40002 15 || return 1
-  token_is "$artifact" BIND_MSG_FROM_BINDMSG 15 || return 1
+  token_is "$artifact" BIND_CASES 14 || return 1
+  token_is "$artifact" BIND_400 14 || return 1
+  token_is "$artifact" BIND_40002 14 || return 1
+  token_is "$artifact" BIND_MSG_FROM_BINDMSG 14 || return 1
   token_is "$artifact" BIND_ERRTEXT_LEAK 0 || return 1
-  token_is "$artifact" BIND_CJK 15 || return 1
+  token_is "$artifact" BIND_CJK 14 || return 1
   token_is "$artifact" BIND_SUBTESTS_FAIL 0 || return 1
   return 0
 }
@@ -199,13 +199,13 @@ EOF
 
   [ "$rc" = "0" ] || [ "$rc" = "1" ] || return 1
   token_is "$artifact" GATE_METRICS_MISSING 0 || return 1
-  token_is "$artifact" HANDWRITTEN_BIND_SITES 88 || return 1
+  token_is "$artifact" HANDWRITTEN_BIND_SITES 87 || return 1
   token_is "$artifact" SCOPE_VIOLATION 0 || return 1
   token_is "$artifact" SCOPE_ALLOWLISTED 0 || return 1
   token_is "$artifact" UNRESOLVED 0 || return 1
   token_is "$artifact" ANCHOR_MISS 0 || return 1
-  token_is "$artifact" DELTA_HANDWRITTEN_OK 15 || return 1
-  [ "$scope_ok" -ge 21 ] || return 1
+  token_is "$artifact" DELTA_HANDWRITTEN_OK 14 || return 1
+  [ "$scope_ok" -ge 20 ] || return 1
   return 0
 }
 

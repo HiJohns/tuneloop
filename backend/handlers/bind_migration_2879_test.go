@@ -4,14 +4,14 @@ package handlers
 // its binding failures through `bindmsg` with business code 40002 (#2769 exit
 // 口径, #2877 gate).
 //
-// The 15 sites fall into three shapes (§0 of the Accepted Plan):
+// The 14 sites fall into three shapes (§0 of the Accepted Plan):
 //   - 7 pure binding failures                       → 400 + 40002 + bindmsg
 //   - 7 mixed (`err != nil || <business cond>`)     → split into two branches
 //   - 1 swallowed binding (`_ = c.ShouldBindJSON`)  → io.EOF = absent body,
 //                                                      every other error = 40002
 //
 // Contract tests:
-//   - TestBindMigration2879_BindFailure            15 subtests (7 pure + 7 mixed bind side + 1 bad JSON)
+//   - TestBindMigration2879_BindFailure            14 subtests (7 pure + 7 mixed bind side + 1 bad JSON)
 //   - TestBindMigration2879_BusinessBranch          8 subtests (business side keeps its pre-migration code)
 //   - TestBindMigration2879_RejectInviteOptionalBody  2 variants (absent body / bad JSON)
 //
@@ -148,7 +148,7 @@ func bind2879Call(t *testing.T, actor testutil.TestActor, method, route, path st
 }
 
 // ---------------------------------------------------------------------------
-// R1 — 15 binding branches
+// R1 — 14 binding branches
 // ---------------------------------------------------------------------------
 
 type bind2879BindCase struct {
@@ -177,9 +177,6 @@ func bind2879BindCases() []bind2879BindCase {
 	siteIDPath := func() string { return uuid.New().String() }
 
 	return []bind2879BindCase{
-		// 1. user.go — SyncUser (unrouted mock, migrated with the family, D5)
-		{key: "USER_SYNC", name: "user.SyncUser", method: http.MethodPost, route: "/api/user/sync", path: "/api/user/sync", body: `{}`, field: "Sub", suffix: "不能为空", actor: bind2879FixtureData.systemAdmin, handle: SyncUser},
-
 		// 2. user_change_password.go
 		{key: "CHANGE_PASSWORD", name: "user_change_password.ChangePasswordSelf", method: http.MethodPost, route: "/api/user/change-password", path: "/api/user/change-password", body: `{}`, field: "NewPassword", suffix: "不能为空", actor: bind2879FixtureData.userActor, handle: ChangePasswordSelf},
 
@@ -225,7 +222,7 @@ func TestBindMigration2879_BindFailure(t *testing.T) {
 	fx := bind2879Fixture(t)
 
 	cases := bind2879BindCases()
-	require.Len(t, cases, 15, "7 pure binding sites + 7 mixed binding sides + 1 swallowed binding (#2879 §0)")
+	require.Len(t, cases, 14, "6 pure binding sites + 7 mixed binding sides + 1 swallowed binding (#2879 §0; #2951 removed the unrouted user.SyncUser site)")
 
 	total, got400, got40002, fromBindmsg, errLeak, cjk, failed := 0, 0, 0, 0, 0, 0, 0
 

@@ -1,6 +1,6 @@
 # bind-handwritten-baseline.txt — 手写绑定分支冻结基线（#2877 S1 / Rev.2）
 #
-# 冻结基线（#2877 S1）；终态 HANDWRITTEN_OK=88；S2–S5 只允许把 class 迁移为
+# 冻结基线（#2877 S1）；终态 HANDWRITTEN_BIND_SITES=87 / HANDWRITTEN_OK=14；S2–S5 只允许把 class 迁移为
 # COMPLIANT_BINDMSG（并同步 code/line 参考列），禁止改行集合（锚点集）。
 #
 # 格式：<file:func>	<class>	code=<n>	line=<n>
@@ -8,6 +8,10 @@
 #   class §3.2 分类（VIOLATION_MIXED/PURE/UNHANDLED；S2–S5 迁为 COMPLIANT_BINDMSG）
 #   code  该分支内的响应码，code=0 表示分支内无响应码（静默吞错）
 #   line  生成时行号，仅作参考，不参与断言
+#
+# #2951：88 → 87 是「站点消失（backend/handlers/user.go 的未接线 mock SyncUser 被删除）」，
+# 不是 S2–S5 的迁移；scripts/scan-bind-code.sh 的 bootstrap 模板仍写 S1 时点的 88，
+# 日后重新生成基线须以本文件实测行数为准（#2882 D2）。
 #
 # 工具盲区（改闸门前必读）：
 #   1. 丢弃式调用（_ = c.ShouldBindJSON）后紧跟的 db 错误分支不是绑定分支（伪附）。
@@ -92,7 +96,6 @@ transit_route.go:CreateTransitRoute	VIOLATION_PURE	code=40001	line=29
 transit_site_admin.go:CreateAdminTransitSite	VIOLATION_PURE	code=40001	line=80
 transit_site_admin.go:UpdateAdminTransitSite	VIOLATION_PURE	code=40001	line=211
 transit_site_admin.go:UpdateTransitSiteMemberRole	VIOLATION_PURE	code=40001	line=494
-user.go:SyncUser	VIOLATION_PURE	code=40002	line=34
 user_change_password.go:ChangePasswordSelf	VIOLATION_PURE	code=40001	line=50
 user_rental.go:CreateOrder	VIOLATION_PURE	code=40002	line=412
 user_rental.go:BatchCreateOrder	VIOLATION_PURE	code=40002	line=1020
