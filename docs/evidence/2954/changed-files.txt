@@ -1,0 +1,9 @@
+backend/handlers/api.go
+scripts/verify-2954.sh
+docs/evidence/2954/plan.md
+docs/evidence/2954/R1-dead-handler-removed.txt
+docs/evidence/2954/R2-build-gate-unchanged.txt
+docs/evidence/2954/evidence.json
+docs/evidence/2954/work-summary.md
+docs/evidence/2954/changed-files.txt
+docs/evidence/2954/pre-ready-2954.json
