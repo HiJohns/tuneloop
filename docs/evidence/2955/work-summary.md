@@ -75,10 +75,10 @@
 |------|----------|------|
 | Plan/API ↔ docs | api.md §3.1 与计划 C4 逐条对应：公开只读、`client_id` 空/未知回落 `default`、`data` 仅 `primary_color`/`logo_url`/`brand_name`/`support_phone`、不返回 `id`、当前值为内置缺省 | 一致 |
 | docs ↔ handler | `backend/handlers/brand.go` 的 `brandConfigResponse` json tag 与 api.md 的 4 个字段逐字一致（`toBrandConfigResponse` 单点映射）；端点路径 `/api/common/brand-config` 与 `backend/main.go` 注册一致 | 一致 |
-| handler ↔ 消费方 | 历史前端调用 `api.get('/common/brand-config?client_id=...')` 的路径/查询参数与本单注册完全一致（无需前端改动）；未知 client 不再 404/500 | 一致 |
+| handler ↔ 消费方 | 历史前端调用（`frontend-pc/src/components/BrandProvider/index.tsx`）请求的路径与查询参数名（client_id）与本单注册完全一致（无需前端改动）；未知 client 不再 404/500 | 一致 |
 
 ### Pre-ready gate
 
-本轮 `pre-ready-check.sh` 使用 `--fix-commit 95740dba2`（避免证据提交被当成 fix commit）；结论见报告 pre-ready-2955.json 的 `overall` 字段。
+本轮 pre-ready 门禁使用 `--fix-commit 95740dba2`（避免证据提交被当成 fix commit 而触发 P12/P13 错位）；结论见报告 pre-ready-2955.json 的 `overall` 字段。
 
 *Model: DeepSeek V4.1 Flash 1017*
