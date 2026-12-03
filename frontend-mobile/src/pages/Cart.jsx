@@ -97,6 +97,15 @@ export default function Cart() {
     return Taro.navigateTo({ url: to })
   }
 
+  // #2963: 条目（封面 / 识别码块 / 阶梯价格块）点击进乐器详情。
+  // 进详情是只读动作，与库存状态无关（已租出行同样可看详情，详情页自身按
+  // isRentable 关闭租赁/加购）；脏条目（缺 instrument_id/id）不导航，避免
+  // 跳 /instrument?id=undefined。
+  const openDetail = (itemId) => {
+    if (!itemId) return
+    nav(`/instrument?id=${itemId}`)
+  }
+
   // #1659: instrument rented out (or otherwise unavailable) in the cart
   const isRentedOut = (item) => {
     const st = item.stock_status
@@ -444,9 +453,10 @@ export default function Cart() {
                           {/* Left column: cover image (top-aligned) */}
                           <View className="flex flex-col items-center flex-shrink-0" style={{ width: 80 }}>
                             <View
+                              data-testid="cart-item-cover"
                               className="w-20 h-20 bg-zinc-50 rounded-xl overflow-hidden flex items-center justify-center"
                               style={{ position: 'relative' }}
-                              onClick={rentedOut ? undefined : () => nav(`/instrument?id=${itemId}`)}
+                              onClick={() => openDetail(itemId)}
                             >
                               <Image
                                 src={imgSrc}
@@ -473,8 +483,17 @@ export default function Cart() {
                           <View className="flex-1 flex flex-col min-w-0">
                             {/* Row 1: SN + category/level bubbles + days stepper */}
                             <View className="flex items-start justify-between">
-                              <View className="flex-1 min-w-0">
-                                <Text className="text-base font-black text-black tracking-wide truncate block">{item.sn || item.name || '未知乐器'}</Text>
+                              <View
+                                data-testid="cart-item-title"
+                                className="flex-1 min-w-0"
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => openDetail(itemId)}
+                              >
+                                <Text
+                                  data-testid="cart-item-sn"
+                                  className="text-base font-black text-black tracking-wide block"
+                                  style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}
+                                >{item.sn || item.name || '未知乐器'}</Text>
                                 <View className="flex items-center flex-wrap gap-1 mt-1">
                                   {item.level_name && <Text className="bg-blue-50 text-blue-600 font-black px-1.5 py-0.5 rounded flex-shrink-0">{item.level_name}</Text>}
                                   <Text className="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded font-extrabold flex-shrink-0">🔶 {item.category_name || '乐器'}</Text>
@@ -490,7 +509,12 @@ export default function Cart() {
                             </View>
 
                             {/* Tier breakdown (小票标准：阶梯天数×日租金=费用 → 租金合计 + 押金 + 总金额) */}
-                            <View className="text-right mt-2" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            <View
+                              data-testid="cart-item-price"
+                              className="text-right mt-2"
+                              style={{ display: 'flex', flexDirection: 'column', gap: 2, cursor: 'pointer' }}
+                              onClick={() => openDetail(itemId)}
+                            >
                               {pricing.tiers.map((tier, i) => (
                                 <Text key={i} className="block text-zinc-500">
                                   {tier.days}天 × ¥{formatCents((tier.rate || 0))}/天 = ¥{formatCents((tier.fee || 0))}

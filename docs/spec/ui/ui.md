@@ -1099,6 +1099,13 @@ API 来源：
   - 位置：封面图容器内底部覆盖条（`position: absolute; left: 0; right: 0; bottom: 0`，半透明黑底）
   - **居中口径**：`textAlign: 'center'` 必须写在**块级覆盖容器**上（`Text` 是内联元素，写在其上不生效）
   - 字号 `9`、白色 `#fff`、`fontWeight: 'bold'` 保持现状；内边距/高度不在本条目调整范围
+- **条目点击进详情**（#2963，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
+  - 可点区域 = **封面图**、**识别码块**（SN + 等级/类别气泡）、**阶梯价格块**；点击进入该乐器的详情页
+  - 跳转口径：H5 `navigate('/instrument?id=<instrument_id>')`；weapp `Taro.navigateTo({ url: '/pages-weapp/detail/index?id=<instrument_id>' })`（复用 `nav()` 映射，禁止第二套路径）
+  - **不可点区域**（点击不导航）：勾选热区、租期 `+`/`−`、单项删除、头部动作（返回 / 批量删除）、「去结算」按钮
+  - **`stock_status` 不门控浏览**：已租出行（封面带「已被租出」覆盖条）同样可进详情——进详情是只读动作，`#1659` 只禁选中与提交，详情页自身按 `isRentable` 关闭租赁/加购
+  - 脏条目（缺 `instrument_id`/`id`）不导航（不得拼出 `?id=undefined`）
+- **识别码全文**（#2963）：标题列识别码（SN）不得单行省略，允许换行（`whiteSpace: 'normal'` + `wordBreak: 'break-all'`），长码即便无可断点也折行展示全文
 
 ### 2.8 乐器详情页加入购物车
 
