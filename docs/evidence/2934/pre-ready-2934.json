@@ -1,16 +1,16 @@
 {
   "issue": 2934,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2934/tmp/pre-ready-2934.EvyhFd/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2934/tmp/pre-ready-2934.UouHen/plan.md",
   "plan_sha256": "0e8f2564eef4343477cb8a533cb351f966ad0643b051248e14261a1bcb8fb70c",
   "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
   "provenance": {
-    "build": "1.0.894273825e",
-    "commit": "894273825e8823f8303e5bc8a0d34e04647d4ee9",
+    "build": "1.0.92a38d6679",
+    "commit": "92a38d6679ae80e8c40f71e556e3a7ab89137f6d",
     "dirty": false
   },
-  "summary": "tmp/work-summary-2934.md",
-  "timestamp": "20261203-033850",
+  "summary": "tmp/pre-ready-2934-summary.md",
+  "timestamp": "20261203-092009",
   "checks": [
     {
       "id": "P1",
