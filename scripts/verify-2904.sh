@@ -149,7 +149,7 @@ idx = src.find(marker)
 if idx < 0:
     sys.exit('RED_TEST_MARKER_MISSING')
 src = src[:idx].rstrip() + '\n'
-for line in ('\n\tgormPostgres "gorm.io/driver/postgres"', '\n\t"gorm.io/gorm"'):
+for line in ('\n\tgormPostgres "gorm.io/driver/postgres"', '\n\t"gorm.io/gorm"', '\n\t"strings"'):
     src = src.replace(line, '')
 open(path, 'w', encoding='utf-8').write(src)
 NARROW
