@@ -1,0 +1,12 @@
+--- FAIL: TestCreateUser2309_BindFailurePurgesIAM
+--- FAIL: TestCreateUser2309_LocalTxFailurePurgesIAM
+--- FAIL: TestCreateUserMissingUsername_2366
+--- FAIL: TestResolveMerchantScopePreFixRed_2364
+--- FAIL: TestSyncUsers_ScopeFilter
+--- FAIL: TestTenantIDP4Batch1DriftFailsFast
+--- FAIL: TestTenantIDP4Batch1MigrationDown
+--- FAIL: TestTenantIDP4Batch1MigrationUp
+--- FAIL: TestTenantIDP4Batch1StartupValidation
+--- FAIL: TestTenantIDP4Batch1TenantScope
+FAIL tuneloop-backend/database
+FAIL tuneloop-backend/handlers

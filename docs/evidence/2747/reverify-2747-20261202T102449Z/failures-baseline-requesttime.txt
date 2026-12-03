@@ -1,0 +1,6 @@
+--- FAIL: TestTenantIDP4Batch1DriftFailsFast
+--- FAIL: TestTenantIDP4Batch1MigrationDown
+--- FAIL: TestTenantIDP4Batch1MigrationUp
+--- FAIL: TestTenantIDP4Batch1StartupValidation
+--- FAIL: TestTenantIDP4Batch1TenantScope
+FAIL tuneloop-backend/database

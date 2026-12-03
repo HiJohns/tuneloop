@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -36,7 +37,8 @@ type personnel2065Fixture struct {
 	customerOnly       string
 	otherTenantUser    string
 	zeroTenantMember   string // #2067: users.tenant_id 全零但 membership 在商户内（林维训形态）
-	directMember       string // #2067: 商户直属员工（merchant_members）
+	directMember       string // #2067: 商户直属员工（merchant_members，直属角色）
+	shadowMember       string // #2747: 仅商户影子行（role='site_member'、无网点）→ 不算员工
 }
 
 func setupPersonnel2065(t *testing.T) (*gin.Engine, personnel2065Fixture) {
@@ -64,6 +66,7 @@ func setupPersonnel2065(t *testing.T) (*gin.Engine, personnel2065Fixture) {
 		otherTenantUser:  uuid.New().String(),
 		zeroTenantMember: uuid.New().String(),
 		directMember:     uuid.New().String(),
+		shadowMember:     uuid.New().String(),
 	}
 
 	// #2344: 严格 schema 下 site_members 的 tenant_id/site_id 均有 FK（含 rootOrg/otherTid 场景）。
@@ -86,6 +89,7 @@ func setupPersonnel2065(t *testing.T) (*gin.Engine, personnel2065Fixture) {
 	// #2067: 本地 users 行租户号不可靠（全零）但 site_members 归属本商户
 	mkUser(f.zeroTenantMember, "00000000-0000-0000-0000-000000000000", "00000000-0000-0000-0000-000000000000", "零租户成员", "member")
 	mkUser(f.directMember, f.tid, f.tid, "直属员工", "member")
+	mkUser(f.shadowMember, f.tid, f.tid, "影子成员", "USER")
 
 	// 网点（含一个中转网点，归属根组织）
 	// #2508: sites.org_id 是网点自身的 IAM 组织 ID，与 sites.id（PK）**不同域**。
@@ -102,8 +106,11 @@ func setupPersonnel2065(t *testing.T) (*gin.Engine, personnel2065Fixture) {
 	// #2067: 零租户用户的网点成员身份（归属由 sites.tenant_id 决定）
 	testfixtures.SeedTenantFK(t, db, f.tid) // #2443: site_members tenant FK
 	require.NoError(t, db.Create(&models.SiteMember{TenantID: f.tid, SiteID: f.siteA, UserID: f.zeroTenantMember, Role: "STAFF", Roles: []string{"STAFF"}, Status: "active"}).Error)
-	// #2067: 商户直属员工
-	require.NoError(t, db.Create(&models.MerchantMember{TenantID: f.tid, MerchantID: uuid.New().String(), UserID: f.directMember, Role: "site_member", Status: "active"}).Error)
+	// #2747：商户直属员工 = 真正的直属角色（merchant_staff）；此前夹具用
+	// role='site_member' 断言「直属员工」，等于把缺陷固化进测试。
+	require.NoError(t, db.Create(&models.MerchantMember{TenantID: f.tid, MerchantID: uuid.New().String(), UserID: f.directMember, Role: "merchant_staff", Status: "active"}).Error)
+	// #2747：仅影子行（无网点/无技师档案）→ 统计归属，不得渲染成「直属员工」。
+	require.NoError(t, db.Create(&models.MerchantMember{TenantID: f.tid, MerchantID: uuid.New().String(), UserID: f.shadowMember, Role: "site_member", Status: "active"}).Error)
 	testfixtures.SeedTenantFK(t, db, f.rootOrg) // #2443: site_members tenant FK
 	require.NoError(t, db.Create(&models.SiteMember{TenantID: f.rootOrg, SiteID: f.transitSite, UserID: f.transitMember, Role: "STAFF", Roles: []string{"STAFF"}, Status: "active"}).Error)
 	// #2344: 他租户网点必须是真实行（严格 schema 下 site_members.site_id 有 FK）。
@@ -184,6 +191,8 @@ func TestPersonnel2065_MerchantView(t *testing.T) {
 	assert.NotContains(t, m, "纯顾客", "顾客不进人员管理")
 	assert.NotContains(t, m, "他商户成员", "跨商户不可见")
 	assert.NotContains(t, m, "平台员工", "平台员工不在商户视图")
+	// #2747：仅影子行（role='site_member'、无网点/技师档案）不得当成「直属员工」。
+	assert.NotContains(t, m, "影子成员", "影子行只是统计归属，不算员工")
 	// 师傅行：所属网点=直属商户、职位=维修师傅
 	tech := m["维修张师傅"]
 	assert.Equal(t, "直属商户", tech["site_name"])
@@ -281,6 +290,8 @@ func TestPersonnel2067_MembershipAnchorAndDirect(t *testing.T) {
 	assert.Contains(t, m, "零租户成员", "membership 锚定：users.tenant_id 不可靠")
 	assert.Contains(t, m, "直属员工", "商户直属员工须可见")
 	assert.Contains(t, m, "维修张师傅")
+	// #2747：影子行不进商户视图（与 direct 同口径）。
+	assert.NotContains(t, m, "影子成员", "影子行不得出现在商户视图")
 
 	// direct=true → 仅直属员工 + 师傅（排除网点成员）
 	code2, rows2 := personnelList2065Q(t, r, "actor=merchant&direct=true")
@@ -290,6 +301,7 @@ func TestPersonnel2067_MembershipAnchorAndDirect(t *testing.T) {
 	assert.Contains(t, m2, "维修张师傅")
 	assert.NotContains(t, m2, "网点A成员", "直属筛选排除网点成员")
 	assert.NotContains(t, m2, "零租户成员")
+	assert.NotContains(t, m2, "影子成员", "影子行不得进 direct=true")
 
 	// direct 优先：同时带 site_id 仍按直属（不返回空集）
 	code3, rows3 := personnelList2065Q(t, r, "actor=merchant&direct=true&site_id=00000000-0000-0000-0000-000000000001")
@@ -318,4 +330,57 @@ func TestPersonnel2072_NewestFirst(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	require.NotEmpty(t, rows)
 	assert.Equal(t, "最新成员", rows[0]["name"], "新建用户须排首位")
+}
+
+// #2747：直属白名单——「直属员工」只认真正的直属角色（merchant_admin /
+// merchant_staff / repair_technician）；`member` / `site_member` / `site_admin`
+// 是商户统计影子，不得渲染成「直属员工」，by-id 也不可见。
+func TestPersonnel2747DirectFilter(t *testing.T) {
+	r, f := setupPersonnel2065(t)
+
+	// 商户视图：直属 staff 与师傅在，影子行不在。
+	code, rows := personnelList2065Q(t, r, "actor=merchant")
+	require.Equal(t, http.StatusOK, code)
+	m := names2065(rows)
+	shadowAbsent := true
+	if _, ok := m["影子成员"]; ok {
+		shadowAbsent = false
+	}
+	require.True(t, shadowAbsent, "影子行不得出现在商户人员视图")
+	require.Contains(t, m, "直属员工", "直属 merchant_staff 仍须可见")
+
+	// direct=true 同口径。
+	code, rows = personnelList2065Q(t, r, "actor=merchant&direct=true")
+	require.Equal(t, http.StatusOK, code)
+	md := names2065(rows)
+	shadowAbsentDirect := true
+	if _, ok := md["影子成员"]; ok {
+		shadowAbsentDirect = false
+	}
+	require.True(t, shadowAbsentDirect, "影子行不得进入 direct=true")
+	require.Contains(t, md, "直属员工")
+	require.Contains(t, md, "维修张师傅")
+	// 网点成员仍须留在商户视图（过滤只能砍影子，不能误伤网点员工）。
+	require.Contains(t, m, "网点A成员")
+
+	fmt.Printf("DIRECT_STAFF_LISTED=%d\n", boolToken2747(hasName(m, "直属员工")))
+	fmt.Printf("SHADOW_MEMBER_ABSENT=%d\n", boolToken2747(shadowAbsent))
+	fmt.Printf("SHADOW_MEMBER_ABSENT_DIRECT=%d\n", boolToken2747(shadowAbsentDirect))
+	fmt.Printf("SITE_MEMBER_STILL_LISTED=%d\n", boolToken2747(hasName(m, "网点A成员")))
+
+	// by-id 可见性与列表同源：影子行对商户管理员不可见（与不存在统一映射为 404）。
+	db := database.GetDB()
+	ctx := testutil.TestActor{TenantID: f.tid, OrgID: f.tid, UserID: f.merchantAdmin, Role: "ADMIN"}.
+		InjectContext(t.Context())
+	_, lookup, err := loadVisibleStaffUser(db, ctx, f.shadowMember)
+	require.NoError(t, err)
+	byIDHidden := lookup == staffUserInvisible
+	require.True(t, byIDHidden, "影子行 by-id 必须不可见（BYID_SHADOW_HIDDEN）")
+	fmt.Printf("BYID_SHADOW_HIDDEN=%d\n", boolToken2747(byIDHidden))
+}
+
+// hasName 报告人员视图中是否存在该姓名行。
+func hasName(rows map[string]map[string]interface{}, name string) bool {
+	_, ok := rows[name]
+	return ok
 }
