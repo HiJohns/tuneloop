@@ -2,9 +2,9 @@
 
 ### 修改内容
 
-- 删除 `backend/handlers/user.go`（`User` / `SyncUserRequest` / `SyncUserResponse` / `SyncUser` 四个声明）。函数体是每次请求新建 map 的内存 mock（无 DB/IAM 写入、`exists` 恒 false），且 `backend/main.go` 从未注册该路由；真实同步由 `POST /api/iam/users/sync` 承担（D1）。
-- `backend/handlers/bind_migration_2879_test.go`：删除 `USER_SYNC` 案例，`require.Len(cases, 15)` → `14`，注释 15 → 14；其余 14 个案例与断言逐字不动（F1/F2）。
-- `docs/ops/bind-handwritten-baseline.txt`：删除 `user.go:SyncUser` 行（站点 88 → 87、合规 15 → 14），文件头登记「站点消失，不是 S2–S5 迁移」（F3）。
+- 删除 backend/handlers/user.go（`User` / `SyncUserRequest` / `SyncUserResponse` / `SyncUser` 四个声明）。函数体是每次请求新建 map 的内存 mock（无 DB/IAM 写入、`exists` 恒 false），且 `backend/main.go` 从未注册该路由；真实同步由 `POST /api/iam/users/sync` 承担（D1）。
+- `backend/handlers/bind_migration_2879_test.go`：删除 `USER_SYNC` 案例，require.Len(cases, 15) → 14，注释 15 → 14；其余 14 个案例与断言逐字不动（F1/F2）。
+- `docs/ops/bind-handwritten-baseline.txt`：删除 user.go:SyncUser 行（站点 88 → 87、合规 15 → 14），文件头登记「站点消失，不是 S2–S5 迁移」（F3）。
 - `scripts/verify-2879.sh`：计数随站点删除同步（15→14、88→87、15→14、`-ge 21`→`-ge 20`），断言语义不变（F4/D4）。
 - `scripts/verify-2951.sh`（新增）：证据执行器 r1–r3（符号/路由扫描 + 检测器红样；闸门指标 + 旧基线红样；构建/vet/编译冒烟 + 14 例契约测试 + 强度红样 + `--self-test` + 计数同步）。
 
@@ -57,11 +57,11 @@
 
 - R1：fixture = 修后工作树 + 红符号 fixture；断言 8 token；负例 = 红样未命中（检测器空转）。
 - R2：fixture = 修后 87 行基线 + 修前 88 行基线（`git show <fix>^:...`）；断言 11 token；负例 = 旧基线 + 新代码时 `BASELINE_MISS` 必须为 1。
-- R3：fixture = 修后 HEAD + 临时检出红树（`client_error.go` 回退手写）+ 一次性 PG；断言 19 token；负例 = 红树仍绿（断言被削弱）。
+- R3：fixture = 修后 HEAD + 临时检出红树（`backend/handlers/client_error.go` 回退手写）+ 一次性 PG；断言 19 token；负例 = 红树仍绿（断言被削弱）。
 
 ### 语义变更 / 保持
 
-- 翻转：`USER_SYNC` 案例删除、`require.Len` 15→14、基线 88→87、`verify-2879.sh` 15/88/≥21 → 14/87/≥20。
+- 翻转：`USER_SYNC` 案例删除、`require.Len` 15→14、基线 88→87、`scripts/verify-2879.sh` 15/88/≥21 → 14/87/≥20。
 - 保持：其余 14 例断言与「每站点 400 + 40002 + bindmsg」强度（R3 红样实证）；`scripts/scan-bind-code.sh` 分类逻辑零改动（`SELFTEST_EXIT=0`）；历史证据 `docs/evidence/2879/*` 未重生成。
 
 ### 文档 / 端点闸
