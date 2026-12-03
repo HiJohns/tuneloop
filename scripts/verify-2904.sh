@@ -129,9 +129,30 @@ count_marker() { # marker file — count matching lines
 
 # ------------------------------------------------------------------ r1: red/green
 RED_TARGET="backend/handlers/user_staff.go"
+RED_TEST="backend/handlers/user_staff_direct_2904_test.go"
 
 restore_red_target() {
   git checkout -- "$RED_TARGET" 2>/dev/null || true
+  git checkout -- "$RED_TEST" 2>/dev/null || true
+}
+
+# narrow_red_test 去掉「直接调用新 helper」的用例（Scan 错误路径），否则基线实现下
+# 整个包编译失败、行为用例无法产出 `--- FAIL:`。红段只保留行为对照（同一夹具、不同实现）。
+narrow_red_test() {
+  python3 - "$RED_TEST" <<'NARROW'
+import sys
+
+path = sys.argv[1]
+src = open(path, encoding='utf-8').read()
+marker = '// TestLoadStaffMerchantMembershipScanError_2904'
+idx = src.find(marker)
+if idx < 0:
+    sys.exit('RED_TEST_MARKER_MISSING')
+src = src[:idx].rstrip() + '\n'
+for line in ('\n\tgormPostgres "gorm.io/driver/postgres"', '\n\t"gorm.io/gorm"'):
+    src = src.replace(line, '')
+open(path, 'w', encoding='utf-8').write(src)
+NARROW
 }
 
 r1() {
@@ -147,6 +168,13 @@ r1() {
   if ! git show "${base}:${RED_TARGET}" > "$RED_TARGET"; then
     echo "RED_OVERWRITE_FAILED=1"
     restore_red_target
+    trap - EXIT
+    return 2
+  fi
+  if ! narrow_red_test; then
+    echo "RED_TEST_NARROW_FAILED=1"
+    restore_red_target
+    trap - EXIT
     return 2
   fi
   ( cd "$ROOT/backend" && heavy go test ./handlers \
