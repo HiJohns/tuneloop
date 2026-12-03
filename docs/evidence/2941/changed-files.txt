@@ -4,6 +4,7 @@ docs/evidence/2941/R3-eslint.txt
 docs/evidence/2941/changed-files.txt
 docs/evidence/2941/evidence.json
 docs/evidence/2941/plan.md
+docs/evidence/2941/pre-ready-2941.json
 docs/evidence/2941/work-summary.md
 frontend-mobile/src/services/errorMessages.js
 frontend-mobile/tests/errorMessages-dead-keys-2941.test.mjs
