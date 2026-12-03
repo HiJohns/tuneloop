@@ -32,7 +32,18 @@ if ! command -v go >/dev/null 2>&1 && [ -x /usr/local/go/bin/go ]; then
 fi
 
 HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
-LOCK_DIR="${HEAVY_LOCK_DIR:-/tmp/opencode/locks}"
+# 锁目录走 scripts/lock-dir.sh 的唯一解析（cron 与交互会话必须同目录）；--dir 仅作显式覆盖。
+LOCK_DIR="${HEAVY_LOCK_DIR:-$(bash "$HOME/.config/opencode/scripts/lock-dir.sh" 2>/dev/null || echo "$HOME/.local/state/opencode/locks")}"
+
+# 编译冒烟 `go test ./... -run '^$'` 会执行 handlers 的 TestMain（需要一次性 PG），
+# 与 #2934/#2955/#2958 同口径：127.0.0.1:15433 + 本单独立测试库。
+export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
+export POSTGRES_PORT="${POSTGRES_PORT:-15433}"
+export POSTGRES_USER="${POSTGRES_USER:-tuneloop_user}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
+export TUNELOOP_TEST_DB="${TUNELOOP_TEST_DB:-tuneloop_test_2954}"
+export IAM_NAMESPACE="${IAM_NAMESPACE:-test-ns}"
+export IAM_SECRET="${IAM_SECRET:-test-secret-2954}"
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-XXXXXX")" || exit 2
 trap 'rm -rf "$WORK"' EXIT
 
