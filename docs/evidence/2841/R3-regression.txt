@@ -1,0 +1,213 @@
+# build=1.0.913ab69 # commit=913ab692cec04c87b19aa4904d91103fe5951c1a # dirty=false
+# tree=913ab692cec04c87b19aa4904d91103fe5951c1a
+
+TAP version 13
+# NOTICE_TEXT_OK=1
+# NOTICE_ABSENT_EMPTY=1
+# NOTICE_EMPTY_ARR_EMPTY=1
+# NOTICE_WITH_ROLE_ERRORS=1
+# NOTICE_GARBAGE_EMPTY=1
+# Subtest: deferred_roles 命中时返回 ui.md 逐字文案
+ok 1 - deferred_roles 命中时返回 ui.md 逐字文案
+  ---
+  duration_ms: 2.869312
+  type: 'test'
+  ...
+# Subtest: 字段缺失（无 deferred_roles）不提示
+ok 2 - 字段缺失（无 deferred_roles）不提示
+  ---
+  duration_ms: 0.370312
+  type: 'test'
+  ...
+# Subtest: 空数组不提示
+ok 3 - 空数组不提示
+  ---
+  duration_ms: 0.339991
+  type: 'test'
+  ...
+# Subtest: deferred_roles 与 role_errors 并存时仍提示（顺延 ≠ 失败）
+ok 4 - deferred_roles 与 role_errors 并存时仍提示（顺延 ≠ 失败）
+  ---
+  duration_ms: 0.415473
+  type: 'test'
+  ...
+# Subtest: 损坏输入（null / 非数组）不抛错且不提示
+ok 5 - 损坏输入（null / 非数组）不抛错且不提示
+  ---
+  duration_ms: 2.385616
+  type: 'test'
+  ...
+# CALLSITE_COUNT_SITE=1
+# SITE_EXISTING_CONSUMES=1
+# NEW_USERS_BRANCH_UNTOUCHED=1
+# ROLE_ERRORS_WARNING_KEPT=1
+# CALLSITE_COUNT_MERCHANT=1
+# MERCHANT_EXISTING_CONSUMES=1
+# DEFERRED_LITERAL_OUTSIDE_UTIL=0
+# Subtest: SiteMemberManagement 在 existing 分支消费顺延提示
+ok 6 - SiteMemberManagement 在 existing 分支消费顺延提示
+  ---
+  duration_ms: 4.722401
+  type: 'test'
+  ...
+# Subtest: MerchantMemberManagement 在 existing 分支消费顺延提示
+ok 7 - MerchantMemberManagement 在 existing 分支消费顺延提示
+  ---
+  duration_ms: 0.555428
+  type: 'test'
+  ...
+# Subtest: deferred_roles 语义只在 utils/deferredRoles.js 内解析
+ok 8 - deferred_roles 语义只在 utils/deferredRoles.js 内解析
+  ---
+  duration_ms: 0.452594
+  type: 'test'
+  ...
+# TRUE_40900=1
+# TRUE_40002=1
+# TRUE_40004=1
+# TRUE_40005=1
+# FALSE_50000=1
+# FALSE_20000=1
+# FALSE_NULL=1
+# FALSE_UNDEFINED=1
+# FALSE_40901=1
+# FALSE_40902=1
+# TEXT_MESSAGE=网点名称已存在
+# TEXT_FALLBACK=请修改后重新提交
+# TEXT_OBJECT_FALLBACK=请修改后重新提交
+# TRUE_ENRICHED_ERROR=1
+# FALSE_PLAIN_ERROR=1
+# TEXT_ERROR_MESSAGE=分类名称已存在
+# TEXT_PLAIN_FALLBACK=请修改后重新提交
+# GREEN_40911_RUBRIC=1
+# GREEN_40913_RUBRIC=1
+# GREEN_40914_RUBRIC=1
+# GREEN_40910_EXCLUDED=1
+# GREEN_40901_EXCLUDED=1
+# GREEN_40902_EXCLUDED=1
+# GREEN_ASCII_GUARD=1
+# GREEN_CJK_KEPT=1
+# GREEN_CHAIN_KIND=result
+# GREEN_CHAIN_RUBRIC=1
+# GREEN_CHAIN_TEXT_MATCH=1
+# Subtest: 40900 / 40002 are business-correctable conflicts
+ok 9 - 40900 / 40002 are business-correctable conflicts
+  ---
+  duration_ms: 4.811154
+  type: 'test'
+  ...
+# Subtest: server faults / success / null are not correctable conflicts
+ok 10 - server faults / success / null are not correctable conflicts
+  ---
+  duration_ms: 0.688042
+  type: 'test'
+  ...
+# Subtest: 40901 (existing account, Modal guided) is excluded
+ok 11 - 40901 (existing account, Modal guided) is excluded
+  ---
+  duration_ms: 1.185828
+  type: 'test'
+  ...
+# Subtest: conflictText prefers the backend message
+ok 12 - conflictText prefers the backend message
+  ---
+  duration_ms: 0.527777
+  type: 'test'
+  ...
+# Subtest: conflictText falls back when message is empty or not a string
+ok 13 - conflictText falls back when message is empty or not a string
+  ---
+  duration_ms: 0.644381
+  type: 'test'
+  ...
+# Subtest: enriched Error is a correctable conflict, plain Error is not
+ok 14 - enriched Error is a correctable conflict, plain Error is not
+  ---
+  duration_ms: 0.503426
+  type: 'test'
+  ...
+# Subtest: 40911/40913/40914 are business-correctable, 40910/40901/40902 stay excluded
+ok 15 - 40911/40913/40914 are business-correctable, 40910/40901/40902 stay excluded
+  ---
+  duration_ms: 0.677121
+  type: 'test'
+  ...
+# Subtest: conflictText guards ASCII-only messages but keeps CJK reasons verbatim
+ok 16 - conflictText guards ASCII-only messages but keeps CJK reasons verbatim
+  ---
+  duration_ms: 0.436704
+  type: 'test'
+  ...
+# Subtest: 409 + CJK reason reaches conflictText verbatim through the transport layer
+ok 17 - 409 + CJK reason reaches conflictText verbatim through the transport layer
+  ---
+  duration_ms: 1.351923
+  type: 'test'
+  ...
+# CHAIN_KIND=result
+# CHAIN_CODE=40900
+# CHAIN_MSG_CJK=1
+# CHAIN_TEXT_MATCH=1
+# CHAIN_RUBRIC=1
+# CHAIN_CONFLICT_TEXT=该商户下已存在同名网点「海淀店」，请换一个名称
+# NEG_ENGLISH_KIND=result
+# NEG_ENGLISH_GENERIC=1
+# CATCH_KIND=throw
+# CATCH_RUBRIC=1
+# CATCH_TEXT_MATCH=1
+# Subtest: 409 + CJK message: passthrough, rubric hits, conflictText keeps the reason
+ok 18 - 409 + CJK message: passthrough, rubric hits, conflictText keeps the reason
+  ---
+  duration_ms: 3.904035
+  type: 'test'
+  ...
+# Subtest: negative: 409 + ASCII message still degrades to the generic conflict text
+ok 19 - negative: 409 + ASCII message still degrades to the generic conflict text
+  ---
+  duration_ms: 2.118868
+  type: 'test'
+  ...
+# Subtest: catch path: ApiError carrying 40900 still hits the shared rubric
+ok 20 - catch path: ApiError carrying 40900 still hits the shared rubric
+  ---
+  duration_ms: 1.491068
+  type: 'test'
+  ...
+# SITE_CATCH_USES_RUBRIC=1
+# SITE_CATCH_SETS_FORM_CONFLICT=1
+# SITE_ALERT_MOUNTED=1
+# API_ERROR_400_THROWS=1
+# Subtest: handleSubmit catch 用 rubric 判定并把文案写进 formConflict
+ok 21 - handleSubmit catch 用 rubric 判定并把文案写进 formConflict
+  ---
+  duration_ms: 2.80573
+  type: 'test'
+  ...
+# Subtest: FormConflictAlert 以 site-form-conflict 渲染（与复验口径一致）
+ok 22 - FormConflictAlert 以 site-form-conflict 渲染（与复验口径一致）
+  ---
+  duration_ms: 1.692924
+  type: 'test'
+  ...
+# Subtest: 400 族在传输层是「抛错并带 code」，因此能进入 catch
+ok 23 - 400 族在传输层是「抛错并带 code」，因此能进入 catch
+  ---
+  duration_ms: 0.468965
+  type: 'test'
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 526.81587
+REGRESSION_EXIT=0
+REGRESSION_PASS=23
+REGRESSION_FAILS=0
+REGRESSION_CHANGED_FILES=0
+REGRESSION_OK=1
+EXISTING_TESTS_UNCHANGED=1
+# RESULT=PASS

@@ -1,0 +1,108 @@
+# bind-exit-anchors.txt — bindmsg 出口锚点（#2877 S1 / Rev.2）
+#
+# 93 行 = 当前走 bindmsg.Message / MessageScoped 的出口站点（S1 时点）。
+# 锚点 = <file:func>（file 相对 backend/handlers；func 取最近的前置 func 声明名）。
+# 已验证 181 个 c.ShouldBind* 站点在该规则下锚点唯一，因此锚点不含行号（行号会随
+# S2–S5 迁移漂移，不参与断言）。
+#
+# 断言口径：
+#   ANCHOR_COVERED  本文件的数据行在当前仓库全部命中
+#   ANCHOR_MISS     锚点消失（回归）→ 判红
+#   ANCHOR_NEW      新增 bindmsg 出口（S2–S5 迁移自然产生，只报告不判红）
+#   码是否为 40002 不在本文件判定，另由 CODE_OTHER / VIOLATION_EXIT 统计（#2878 修
+#   instrument_batch_import.go:ExecuteBatchImport 的 40001）。
+#
+# 格式：<file:func> 40002
+api.go:CreateCategory 40002
+api.go:UpdateCategory 40002
+api.go:UpdateCategorySort 40002
+appeal.go:ResolveAppeal 40002
+appeal.go:SubmitAppeal 40002
+auth.go:PostLogin 40002
+auth.go:PostRegister 40002
+banner.go:CreateBanner 40002
+banner.go:UpdateBanner 40002
+billing.go:UpsertSettlementConfig 40002
+confirmation_session.go:Create 40002
+coupon_pricing.go:ValidateCoupon 40002
+discount.go:ApplyDiscountCode 40002
+discount.go:CreateDiscountCode 40002
+discount.go:CreateDiscountPolicy 40002
+face_verify.go:Result 40002
+face_verify.go:Token 40002
+gift_policies.go:UpdateGiftPolicy 40002
+gift_policies.go:UpdatePointSettings 40002
+guarantor.go:CreateGuarantor 40002
+guarantor.go:OCRIDCard 40002
+iam_orphan.go:Purge 40002
+iam_proxy.go:CreateUser 40002
+iam_proxy.go:UpdateIAMUser 40002
+instrument.go:BatchDeleteInstruments 40002
+instrument.go:UpdateInstrumentStatus 40002
+instrument_batch_import.go:ExecuteBatchImport 40002
+instrument_media.go:CreateInstrumentMedia 40002
+instrument_promo_override.go:UpdateInstrumentPromoOverride 40002
+inventory.go:BatchUpdateRent 40002
+inventory.go:TransferInventory 40002
+lease.go:CreateDeposit 40002
+lease.go:CreateLease 40002
+lease.go:UpdateDeposit 40002
+lease.go:UpdateLease 40002
+mall_image.go:CreateMallImage 40002
+mall_image.go:UpdateMallImage 40002
+membership_benefits.go:UpdateLevelBenefits 40002
+membership_level.go:CreateMembershipLevel 40002
+membership_level.go:UpdateMembershipLevel 40002
+merchant.go:CreateMerchant 40002
+merchant.go:UpdateMerchant 40002
+merchant.go:UpdateSelfMerchant 40002
+merchant_member.go:AddMember 40002
+merchant_member.go:TransferOwnership 40002
+merchant_member.go:UpdateMemberRole 40002
+merchant_rebate.go:UpdateMerchantRebateOptIn 40002
+payment_calculate.go:CalculatePayment 40002
+permission_manage.go:SetUserPermissions 40002
+permission_manage.go:SetUserRole 40002
+platform_staff.go:Create 40002
+points_policy.go:CreatePointsPolicy 40002
+points_policy.go:UpdatePointsPolicy 40002
+pricing.go:BatchSetInstrumentPricing 40002
+pricing.go:UpdateMerchantPricingConfig 40002
+property.go:ConfirmPropertyValue 40002
+property.go:CreateProperty 40002
+property.go:CreatePropertyOption 40002
+property.go:MergePropertyValues 40002
+property.go:UpdateProperty 40002
+registration_session.go:CreateRegistrationSession 40002
+registration_session.go:RebindRegistrationSession 40002
+renewal.go:CalculateRenewal 40002
+renewal.go:ConfirmRenewal 40002
+role_manage.go:CreateRole 40002
+role_manage.go:UpdateRole 40002
+setup.go:InitializeSystem 40002
+site.go:CreateSite 40002
+site.go:UpdateSite 40002
+site_member.go:AddMember 40002
+site_member.go:UpdateMemberRole 40002
+smtp_config.go:UpdateSMTPConfig 40002
+transit_site_admin.go:AddTransitSiteMember 40002
+user_address.go:CreateAddress 40002
+user_address.go:UpdateAddress 40002
+user_management.go:GrantPoints 40002
+user_management.go:Update 40002
+user_management_idcard.go:UpdateIdCard 40002
+user_onboarding.go:CompleteOnboarding 40002
+user_staff.go:CreateUser 40002
+user_staff.go:UpdateCurrentUser 40002
+user_staff.go:UpdateUser 40002
+user_staff.go:WxBindCurrentUser 40002
+user_staff.go:WxMergeCurrentUser 40002
+warehouse.go:AssessDamage 40002
+warehouse.go:ConfirmDelivery 40002
+warehouse.go:InspectReturn 40002
+warehouse.go:UpdateShipping 40002
+warning.go:UpdateWarningSettings 40002
+warning.go:UpdateWarningStatus 40002
+webhook_config.go:UpdateMerchantWebhook 40002
+wechatpay_prepay.go:PrepayOrder 40002
+wechatpay_prepay.go:QueryPayment 40002

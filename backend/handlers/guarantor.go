@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,13 +34,15 @@ func (h *GuarantorHandler) ListGuarantors(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed: " + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Guarantor] ensure local user failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户信息失败，请稍后重试"})
 		return
 	}
 
 	var guarantors []models.Guarantor
 	if err := db.Where("user_id = ?", userID).Order("created_at DESC").Find(&guarantors).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query guarantors"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询担保人失败"})
 		return
 	}
 
@@ -59,7 +62,9 @@ func (h *GuarantorHandler) CreateGuarantor(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed: " + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Guarantor] ensure local user failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户信息失败，请稍后重试"})
 		return
 	}
 
@@ -99,13 +104,13 @@ func (h *GuarantorHandler) CreateGuarantor(c *gin.Context) {
 		CreatedAt:      time.Now(),
 	}
 	if err := db.Create(&g).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create guarantor"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "添加担保人失败"})
 		return
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data":    g,
 	})
 }
@@ -118,19 +123,21 @@ func (h *GuarantorHandler) DeleteGuarantor(c *gin.Context) {
 	db := database.GetDB().WithContext(ctx)
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed: " + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Guarantor] ensure local user failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "同步用户信息失败，请稍后重试"})
 		return
 	}
 
 	result := db.Where("id = ? AND user_id = ?", guarantorID, userID).Delete(&models.Guarantor{})
 	if result.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "guarantor not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "担保人不存在"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 	})
 }
 
@@ -147,14 +154,14 @@ func (h *GuarantorHandler) OCRIDCard(c *gin.Context) {
 	}
 
 	if req.Side != "FRONT" && req.Side != "BACK" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "side must be FRONT or BACK"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "证件面别只能是正面或反面"})
 		return
 	}
 
 	// Resolve local file path from storage_key
 	imagePath := filepath.Join("uploads", "media", req.StorageKey)
 	if _, err := os.Stat(imagePath); os.IsNotExist(err) {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "image not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到上传的图片"})
 		return
 	}
 
@@ -165,7 +172,7 @@ func (h *GuarantorHandler) OCRIDCard(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{
 				"code":    20000,
 				"data":    gin.H{"available": false},
-				"message": "OCR service not configured",
+				"message": "证件识别服务未配置",
 			})
 			return
 		}
@@ -173,11 +180,13 @@ func (h *GuarantorHandler) OCRIDCard(c *gin.Context) {
 	}
 	info, err := provider.RecognizeIDCard(imagePath, req.Side)
 	if err != nil {
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Guarantor] OCR recognize failed: %v", err)
 		// Return available:false on failure so frontend can degrade to manual
 		c.JSON(http.StatusOK, gin.H{
 			"code":    20000,
 			"data":    gin.H{"available": false},
-			"message": "OCR recognition failed: " + err.Error(),
+			"message": "证件识别失败，请手动填写信息",
 		})
 		return
 	}

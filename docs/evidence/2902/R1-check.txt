@@ -1,0 +1,28 @@
+# build=1.0.4c0fcfa97 # commit=4c0fcfa97d43581768d0bc625a205074d30b9564 # dirty=false
+DOC=docs/spec/api/api.md
+SCOPE_ENDPOINTS=82
+SCOPE_EXAMPLES=14
+MATCH=11
+SKIP_CJK=2
+SKIP_UNRESOLVED=1
+ASCII_EXAMPLES=3
+ASCII_UNMATCHED=0
+VIOLATION=0
+OK 645 POST /api/auth/refresh "登录已超时，请重新登录" backend/handlers/auth.go:Refresh
+OK 3022 POST /api/user/orders "success" backend/handlers/user_rental.go:CreateOrder
+OK 3075 POST /api/user/orders/batch "success" backend/handlers/user_rental.go:BatchCreateOrder
+SKIP 4432 GET /api/user/leases/:id/progress "🎁 距离永久拥有仅剩 4 个月" -
+SKIP 4653 POST /api/user/addresses "参数不合法：<字段称呼>不能为空" backend/handlers/user_address.go:CreateAddress
+OK 4661 POST /api/user/addresses "操作成功" backend/handlers/user_address.go:CreateAddress
+OK 4695 PUT /api/user/addresses/:id "操作成功" backend/handlers/user_address.go:UpdateAddress
+OK 4709 PUT /api/user/addresses/:id/default "操作成功" backend/handlers/user_address.go:SetDefaultAddress
+OK 4723 DELETE /api/user/addresses/:id "操作成功" backend/handlers/user_address.go:DeleteAddress
+OK 4913 PUT /api/user/onboarding "实名认证已完成" backend/handlers/user_onboarding.go:CompleteOnboarding
+OK 4982 POST /api/user/idcard-ocr "OCR service not configured" backend/handlers/guarantor.go:OCRIDCard
+OK 5054 POST /api/auth/registration-sessions "检测到未完成的注册，可继续完成支付" backend/handlers/registration_session.go:CreateRegistrationSession
+OK 7170 POST /api/user/change-password "密码修改成功" backend/handlers/user_change_password.go:ChangePasswordSelf
+SKIP 7192 POST /api/user/reset-password "密码重置邮件已发送至 z***@example.com，请查收" backend/handlers/user_reset_password.go:ResetPasswordSelf
+RESULT: PASS
+R1_GATE_EXIT=0
+R1_VERDICT=PASS
+RESULT: PASS

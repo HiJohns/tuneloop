@@ -1,0 +1,20 @@
+# build=1.0.59921ff # commit=59921ff535a26953f852e2339850f49252ac678e # dirty=false
+REGEN_ARTIFACT=docs/evidence/2852/regen-2461-r7/R7-merchant-bind-pending.txt
+--- regen log (verify-2461.sh r7)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d at_ms=1796256368517 wait_ms=272
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d wait_ms=272
+ARTIFACT=docs/evidence/2852/regen-2461-r7/R7-merchant-bind-pending.txt
+RESULT: PASS (r7)
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796256378613 hold_ms=10096
+STATUS=502
+CODE=50200
+ADMIN_UID_UNCHANGED=1
+SELECTOR=TestUpdateMerchantAdminTransferFailureVisible_2461
+REAL_PASS_LINE=1
+NO_HALF_STATE=1
+GO_TEST_EXIT=0
+HISTORICAL_ARTIFACT_UNTOUCHED=1
+TESTS_EXECUTED_GE1=1
+TESTS_EXECUTED=1
+RESULT: PASS
+ROW=r4

@@ -144,7 +144,7 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
+			"code":    40002,
 			"message": bindmsg.Message(err),
 		})
 		return
@@ -440,9 +440,11 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 		}
 		result := db.Create(&member)
 		if result.Error != nil {
+			// #2887: 上游英文原文只进日志；用户侧只给中文可行动文案。
+			log.Printf("[MerchantAddMember] create merchant member failed: user=%s err=%v", userID, result.Error)
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"code":    50000,
-				"message": fmt.Sprintf("Failed to add member %s: %s", userID, result.Error.Error()),
+				"message": "添加成员失败，请稍后重试",
 			})
 			return
 		}
@@ -497,7 +499,7 @@ func (h *MerchantMemberHandler) UpdateMemberRole(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
+			"code":    40002,
 			"message": bindmsg.Message(err),
 		})
 		return
@@ -1003,7 +1005,7 @@ func (h *MerchantMemberHandler) TransferOwnership(c *gin.Context) {
 		UserID string `json:"user_id"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	targetUserID := strings.TrimSpace(input.UserID)

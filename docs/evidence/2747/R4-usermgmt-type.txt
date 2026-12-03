@@ -1,0 +1,41 @@
+# build=1.0.c5b6d3637 # commit=c5b6d3637fb1395223da67dc971ab59c242c02e5 # dirty=false
+# FIXTURE=R4-usermgmt-type SEED=shadow user + site member + technician + direct merchant_staff; personnel_type=staff/customer; GET /:id
+# tree=e96a45e31aad51a2fe13c4dbbe467440a6c2e1ae
+# entry: GET /api/admin/user-management(?personnel_type=) 与 /:id
+# 口径: 与 personnel 共用同一白名单（形态差异仅 filters）
+  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796257527494 wait_ms=716
+  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=716
+  | [WARNING] No .env file found in common paths
+  | 2026/12/03 00:25:39 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | 2026/12/03 00:25:39 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/03 00:25:39 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
+  | 
+  | 2026/12/03 00:25:40 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/template.go:367 [33mSLOW SQL >= 200ms
+  | [0m[31;1m[257.738ms] [33m[rows:1][35m SELECT data_type FROM information_schema.columns
+  | 				WHERE table_schema='public' AND table_name='settlements' AND column_name='actual_rent_amount'[0m
+  | === RUN   TestUserManagement2747ShadowNotStaff
+  | 2026/12/03 00:25:40 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | 2026/12/03 00:25:40 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/03 00:25:40 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
+  | 
+  | 2026/12/03 00:25:42 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+  | [0m[31;1m[1392.323ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+  | PERSONNEL_TYPE_SHADOW=customer
+  | STAFF_FILTER_EXCLUDES_SHADOW=1
+  | STAFF_FILTER_KEEPS_SITE_MEMBER=1
+  | --- PASS: TestUserManagement2747ShadowNotStaff (1.98s)
+  | === RUN   TestUserDetail_PersonnelTypeAndIntroLetter_2108
+  | 
+  | 2026/12/03 00:25:43 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+  | [0m[31;1m[799.341ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchant_members", "pricing_templates", "site_members", "sites", "tenants", "users", "technician_profiles" RESTART IDENTITY CASCADE[0m
+  | DETAIL_SHADOW_CUSTOMER=1
+  | --- PASS: TestUserDetail_PersonnelTypeAndIntroLetter_2108 (1.15s)
+  | PASS
+  | ok  	tuneloop-backend/handlers	5.226s
+  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796257544342 hold_ms=16848
+USERMGMT_TEST_EXIT=0
+PERSONNEL_TYPE_SHADOW=customer
+STAFF_FILTER_EXCLUDES_SHADOW=1
+STAFF_FILTER_KEEPS_SITE_MEMBER=1
+DETAIL_SHADOW_CUSTOMER=1
+# RESULT=PASS

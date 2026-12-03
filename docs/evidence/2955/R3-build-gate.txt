@@ -1,0 +1,22 @@
+# build=1.0.95740dba2 # commit=95740dba25341359240707e3d539b91e90399741 # dirty=false
+GENERATED_AT_HEAD=95740dba25341359240707e3d539b91e90399741
+BUILD_EXIT=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-64d1b530 at_ms=1796286565736 wait_ms=296
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-64d1b530 wait_ms=296
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796286591539 hold_ms=25803
+VET_EXIT=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-64d1b530 at_ms=1796286592318 wait_ms=606
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-64d1b530 wait_ms=606
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796286632639 hold_ms=40321
+COMPILE_SMOKE_EXIT=0
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796286861311 hold_ms=228353
+OK: GET /api/common/brand-config
+OK=1 UNKNOWN=0 TOTAL=1
+ENDPOINT_OK=1
+ENDPOINT_UNKNOWN=0
+ENDPOINT_TOTAL=1
+ENDPOINT_CHECK_EXIT=0

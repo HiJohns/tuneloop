@@ -1,0 +1,49 @@
+# build=1.0.2fc02e9a2 # commit=2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e # dirty=false
+# tree=2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e generated_at=2026-12-03T14:17:40Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-12ced65c at_ms=1796307452202 wait_ms=15820
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-12ced65c wait_ms=15820
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/worktrees/tuneloop/wt-2962/frontend-mobile
+
+stdout | scripts/page-smoke/staff-cart-2962.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R3 购物车页员工阻断视图 (cart-guard) > R3-1 员工身份：H5 购物车只渲染阻断视图（无条目/去结算/批量删除，页头标题仍在）
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+CART_STAFF_BLOCKED=1
+CART_STAFF_ITEMS=0
+CART_STAFF_CHECKOUT=0
+CART_STAFF_BATCH_DELETE=0
+CART_STAFF_HEADER_TITLE=1
+stderr | scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R3 购物车页员工阻断视图 (cart-guard) > R3-2 顾客身份：H5 购物车正常渲染条目与「去结算」
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at Cart (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Cart.jsx:86:42)
+    at Router (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: React does not recognize the `showScrollbar` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `showscrollbar` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at Cart (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Cart.jsx:86:42)
+    at Router (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+CART_CUSTOMER_ITEMS=1
+CART_CUSTOMER_CHECKOUT=1
+WEAPP_CART_STAFF_BLOCKED=1
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R3 购物车页员工阻断视图 (cart-guard) > R3-1 员工身份：H5 购物车只渲染阻断视图（无条目/去结算/批量删除，页头标题仍在）
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R3 购物车页员工阻断视图 (cart-guard) > R3-2 顾客身份：H5 购物车正常渲染条目与「去结算」
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R3 购物车页员工阻断视图 (cart-guard) > R3-3 员工身份：weapp 购物车薄壳渲染阻断视图
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 8 skipped (11)
+   Start at  14:17:34
+   Duration  6.22s (transform 977ms, setup 70ms, collect 3.69s, tests 218ms, environment 1.15s, prepare 403ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796307460403 hold_ms=8201
+VITEST_EXIT=0
+BASE_STAFF_BLOCKED_ABSENT=1

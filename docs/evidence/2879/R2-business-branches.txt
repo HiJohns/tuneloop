@@ -1,0 +1,68 @@
+# build=1.0.24612fb # commit=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2 # dirty=false
+GENERATED_AT_HEAD=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2
+FIX_REF=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 at_ms=1796281317395 wait_ms=8266
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 wait_ms=8266
+[WARNING] No .env file found in common paths
+2026/12/03 07:02:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2879 sslmode=disable
+2026/12/03 07:02:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2879
+2026/12/03 07:02:07 [DB] Connected to database 'tuneloop_test_2879'
+=== RUN   TestBindMigration2879_BusinessBranch
+2026/12/03 07:02:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2879 sslmode=disable
+2026/12/03 07:02:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2879
+2026/12/03 07:02:07 [DB] Connected to database 'tuneloop_test_2879'
+
+2026/12/03 07:02:08 [32m/tmp/opencode/tuneloop/wt-2879/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[675.681ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestBindMigration2879_BusinessBranch/APPLY_MEMBER
+2026/12/03 07:02:08 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+=== RUN   TestBindMigration2879_BusinessBranch/INVITE_MERCHANT
+=== RUN   TestBindMigration2879_BusinessBranch/INVITE_PLATFORM
+=== RUN   TestBindMigration2879_BusinessBranch/SEND_STAFF_INVITE
+=== RUN   TestBindMigration2879_BusinessBranch/BATCH_DELETE_EMPTY
+=== RUN   TestBindMigration2879_BusinessBranch/RESET_PASSWORD_EMPTY
+=== RUN   TestBindMigration2879_BusinessBranch/TECH_STATUS
+=== RUN   TestBindMigration2879_BusinessBranch/SHORT_PASSWORD
+=== NAME  TestBindMigration2879_BusinessBranch
+    bind_migration_2879_test.go:369: BIZ_CASES=8
+    bind_migration_2879_test.go:370: BIZ_BASELINE_CODE=8
+    bind_migration_2879_test.go:371: BIZ_BINDMSG_PREFIX=0
+    bind_migration_2879_test.go:372: BIZ_CJK=8
+    bind_migration_2879_test.go:373: BIZ_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2879_BusinessBranch (0.93s)
+    --- PASS: TestBindMigration2879_BusinessBranch/APPLY_MEMBER (0.00s)
+    --- PASS: TestBindMigration2879_BusinessBranch/INVITE_MERCHANT (0.00s)
+    --- PASS: TestBindMigration2879_BusinessBranch/INVITE_PLATFORM (0.00s)
+    --- PASS: TestBindMigration2879_BusinessBranch/SEND_STAFF_INVITE (0.00s)
+    --- PASS: TestBindMigration2879_BusinessBranch/BATCH_DELETE_EMPTY (0.00s)
+    --- PASS: TestBindMigration2879_BusinessBranch/RESET_PASSWORD_EMPTY (0.00s)
+    --- PASS: TestBindMigration2879_BusinessBranch/TECH_STATUS (0.00s)
+    --- PASS: TestBindMigration2879_BusinessBranch/SHORT_PASSWORD (0.00s)
+=== RUN   TestBindMigration2879_RejectInviteOptionalBody
+
+2026/12/03 07:02:09 [32m/tmp/opencode/tuneloop/wt-2879/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[510.490ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "pricing_templates", "sites", "users" RESTART IDENTITY CASCADE[0m
+2026/12/03 07:02:09 [TenantScope][observe] auto-scope injected for table=staff_invites (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/03 07:02:09 [31;1m/tmp/opencode/tuneloop/wt-2879/backend/handlers/member_invite_2114.go:344 [35;1mrecord not found
+[0m[33m[0.764ms] [34;1m[rows:0][0m SELECT * FROM "staff_invites" WHERE (id = 'dda1a51f-152d-42ee-a4b0-da4362ab3782' AND tenant_id = 'f3c5d64f-696f-4dc4-a115-c2565fbe9aa7') AND "staff_invites"."tenant_id" = 'f3c5d64f-696f-4dc4-a115-c2565fbe9aa7' ORDER BY "staff_invites"."id" LIMIT 1
+    bind_migration_2879_test.go:388: REJECT_EMPTY_BODY_STATUS=404
+    bind_migration_2879_test.go:389: REJECT_EMPTY_BODY_CODE=40404
+    bind_migration_2879_test.go:390: REJECT_EMPTY_BODY_MESSAGE=邀请不存在
+    bind_migration_2879_test.go:408: REJECT_EMPTY_BODY_BIZ=1
+    bind_migration_2879_test.go:409: REJECT_BAD_JSON_40002=1
+--- PASS: TestBindMigration2879_RejectInviteOptionalBody (0.65s)
+PASS
+ok  	tuneloop-backend/handlers	2.322s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796281329419 hold_ms=12024
+BIZ_CASES=8
+BIZ_BASELINE_CODE=8
+BIZ_BINDMSG_PREFIX=0
+BIZ_CJK=8
+BIZ_SUBTESTS_FAIL=0
+REJECT_EMPTY_BODY_STATUS=404
+REJECT_EMPTY_BODY_CODE=40404
+REJECT_EMPTY_BODY_MESSAGE=邀请不存在
+REJECT_EMPTY_BODY_BIZ=1
+REJECT_BAD_JSON_40002=1
+GO_TEST_EXIT=0

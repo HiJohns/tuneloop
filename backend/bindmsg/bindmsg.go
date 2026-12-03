@@ -237,6 +237,11 @@ var bindFieldLabelsScoped = map[string]map[string]string{
 	"membership_benefits": {
 		"items": "权益项",
 	},
+	// #2771: 批量导入的 session_id 指「导入会话」，与全局的「支付会话」语义不同
+	// （#2608 D6：同名字段不同语义必须走端点作用域覆盖）。
+	"instrument_batch_import": {
+		"session_id": "导入会话",
+	},
 }
 
 // bindFieldLabels is the single owner of field→称呼 mapping (#2603 D1/D3).

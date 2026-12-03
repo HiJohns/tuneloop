@@ -545,3 +545,33 @@
 - 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2815
 - 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2767
 - 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2819
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2766
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2816, #2773, #2841
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2771
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2769
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2837
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2842
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2866, #2755
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2799
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2798
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2887
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: #2902
+- 2026-12-02: 批量处理完成，包含任务: Resolved Issues: (none)｜REJECTED: #2827（分支与 develop 不可合并：ascii-message-baseline 因 16 条非本批 stale 行重叠删除冲突）、#2911（plan 快照 docs/evidence/2911/plan.md 未入库 + evidence.json 缺 plan_sha256，plan-source 四源判红）
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2852
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2747, #2911
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2896
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2827
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2904
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2941; Rejected: #2918
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2946
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2942
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2940
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2879
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2955
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2934
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2951
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2918
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2962
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2963, #2958
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2954
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2971

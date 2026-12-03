@@ -37,13 +37,13 @@ func (h *BannerHandler) ListBanners(c *gin.Context) {
 
 	var banners []models.Banner
 	if err := db.Order("sort_order asc").Find(&banners).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list banners"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询横幅失败"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data": gin.H{
 			"list": banners,
 		},
@@ -90,7 +90,9 @@ func (h *BannerHandler) CreateBanner(c *gin.Context) {
 		UpdatedAt: time.Now(),
 	}
 	if err := db.Create(&banner).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create banner: " + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Banner] create failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建横幅失败，请稍后重试"})
 		return
 	}
 
@@ -103,7 +105,7 @@ func (h *BannerHandler) CreateBanner(c *gin.Context) {
 
 	c.JSON(http.StatusCreated, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data":    banner,
 	})
 }
@@ -114,13 +116,13 @@ func (h *BannerHandler) UpdateBanner(c *gin.Context) {
 
 	id := c.Param("id")
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "banner id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "横幅编号不能为空"})
 		return
 	}
 
 	var existing models.Banner
 	if err := db.Where("id = ?", id).First(&existing).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "banner not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "横幅不存在"})
 		return
 	}
 
@@ -163,7 +165,9 @@ func (h *BannerHandler) UpdateBanner(c *gin.Context) {
 	}
 
 	if err := db.Model(&existing).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update banner: " + err.Error()})
+		// #2942：上游原文只进日志，用户侧固定中文可行动文案（api.md §1.3）。
+		log.Printf("[Banner] update failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新横幅失败，请稍后重试"})
 		return
 	}
 
@@ -178,7 +182,7 @@ func (h *BannerHandler) UpdateBanner(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 	})
 }
 
@@ -188,13 +192,13 @@ func (h *BannerHandler) DeleteBanner(c *gin.Context) {
 
 	id := c.Param("id")
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "banner id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "横幅编号不能为空"})
 		return
 	}
 
 	var banner models.Banner
 	if err := db.Where("id = ?", id).First(&banner).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "banner not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "横幅不存在"})
 		return
 	}
 
@@ -214,13 +218,13 @@ func (h *BannerHandler) DeleteBanner(c *gin.Context) {
 
 	result := db.Where("id = ?", id).Delete(&banner)
 	if result.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "banner not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "横幅不存在"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 	})
 }
 
@@ -273,7 +277,7 @@ func (h *BannerHandler) GetPublicBanners(c *gin.Context) {
 
 	var banners []models.Banner
 	if err := db.Where("status = ?", "active").Order("sort_order asc").Find(&banners).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list banners"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询横幅失败"})
 		return
 	}
 
@@ -301,7 +305,7 @@ func (h *BannerHandler) GetPublicBanners(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data": gin.H{
 			"list": result,
 		},

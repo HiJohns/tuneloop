@@ -1,0 +1,52 @@
+# build=1.0.913ab69 # commit=913ab692cec04c87b19aa4904d91103fe5951c1a # dirty=false
+# tree=913ab692cec04c87b19aa4904d91103fe5951c1a
+
+BASE_REF=998d09bded03b20086e71536a9ff1cdfd26c86a2
+--- RED (998d09bded03b20086e71536a9ff1cdfd26c86a2, base tree) ---
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file:///home/coder/.cache/red-2841/frontend-pc/src/utils/responseCodes.js'
+# }
+# Node.js v22.23.5
+# Subtest: tests/responseCodes-2841.test.mjs
+not ok 2 - tests/responseCodes-2841.test.mjs
+  ---
+  duration_ms: 86.506046
+  type: 'test'
+  location: '/home/coder/.cache/red-2841/frontend-pc/tests/responseCodes-2841.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 1
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 270.014856
+RED_EXIT=1
+RED_UNIT_IMPORT_FAILED=1
+--- GREEN (HEAD 913ab692cec04c87b19aa4904d91103fe5951c1a) ---
+# Subtest: null/undefined/non-object are not success and never throw
+ok 9 - null/undefined/non-object are not success and never throw
+  ---
+  duration_ms: 1.098365
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 597.768406
+GREEN_EXIT=0
+BASE_OLD_FORM=1
+HEAD_OLD_FORM=0
+# RESULT=PASS

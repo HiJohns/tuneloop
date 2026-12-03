@@ -186,6 +186,13 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	ctx := c.Request.Context()
 	tenantID := middleware.GetTenantID(ctx)
 
+	// #2934：网点管理员不得直接建号（O-06「邀请一律由商户管理员发出」）。
+	// 必须在 ShouldBindJSON / 任何 IAM 调用之前拦截：越界请求不得在 IAM 留下账号。
+	if siteAdminDirectCreateDenied(ctx) {
+		respondSiteAdminDirectCreateDenied(c)
+		return
+	}
+
 	var req struct {
 		// #2366 D3：后台创建只有 username 必填；phone/email 可选。
 		Username            string    `json:"username" binding:"required"`
@@ -205,7 +212,7 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
 		return
 	}
 	// #2366 D3：username 为唯一必填登录标识；全空白视为缺失（前端已 trim，后端兜底）。
@@ -395,6 +402,13 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		}
 	}
 
+	// #2766：目标组织必须在操作者可见组织内，否则 IAM 以 404 拒绝 bind 并留下孤儿。
+	// 必须在 iamClient.CreateUser 之前拦截：失败即 403，不产生 IAM 账号。
+	if msg := createUserScopeViolation(c.Request.Context(), userType, orgID); msg != "" {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": msg})
+		return
+	}
+
 	iamClient := services.NewIAMClient()
 	// #2366 D3：username 必填，删除「留空回退 email」的隐式分支。
 	username := req.Username
@@ -479,13 +493,26 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		if err != nil {
 			// #2369：回滚 purge 用 service 身份，IAM 仅允许 namespace admin 清理他人 →
 			// 失败时留下 pending 孤儿。响应必须显式标记，便于管理员在孤儿面板收尾。
+			log.Printf("[CreateUser] bind failed for iam_user=%s org=%s: %v", user.IAMSub, orgID, err)
 			orphan := false
 			if purgeErr := iamClient.PurgeUser(user.IAMSub); purgeErr != nil {
 				log.Printf("[CreateUser] rollback purge failed for %s: %v", user.IAMSub, purgeErr)
 				log.Printf("[CreateUser] create_user_orphan iam_user_id=%s reason=bind_failed purge_error=%v", user.IAMSub, purgeErr)
 				orphan = true
+				// #2773 D2：这类账号是 active + 已带组织关系，IAM 扫描永远看不到，
+				// 必须落台账（best effort，失败只日志）。
+				recordIAMOrphanLedger(db, services.RecordIAMOrphanInput{
+					IAMUserID:    user.IAMSub,
+					Username:     user.Username,
+					Email:        user.Email,
+					Phone:        user.Phone,
+					Name:         user.Name,
+					Reason:       services.OrphanReasonBindFailed,
+					TargetOrgID:  orgID,
+					ErrorMessage: purgeErr.Error(),
+				})
 			}
-			resp := gin.H{"code": 50000, "message": "IAM bind user to organization failed: " + err.Error()}
+			resp := gin.H{"code": 50000, "message": "创建员工失败：未能加入目标组织，请联系系统管理员核对 IAM 组织关系"}
 			if orphan {
 				resp["data"] = gin.H{
 					"orphan":      true,
@@ -589,6 +616,17 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 				log.Printf("[CreateUser] rollback purge failed for %s: %v", user.IAMSub, purgeErr)
 				log.Printf("[CreateUser] create_user_orphan iam_user_id=%s reason=local_tx_failed purge_error=%v", user.IAMSub, purgeErr)
 				orphan = true
+				// #2773 D2：本地事务失败同样可能留下 active/带关系的 IAM 账号。
+				recordIAMOrphanLedger(db, services.RecordIAMOrphanInput{
+					IAMUserID:    user.IAMSub,
+					Username:     user.Username,
+					Email:        user.Email,
+					Phone:        user.Phone,
+					Name:         user.Name,
+					Reason:       services.OrphanReasonLocalTxFailed,
+					TargetOrgID:  orgID,
+					ErrorMessage: purgeErr.Error(),
+				})
 			}
 		}
 		resp := gin.H{"code": 50000, "message": "failed to create user: " + err.Error()}
@@ -1128,6 +1166,58 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 
 // UpdateUser updates existing user information
 // PUT /api/users/:id
+// staffMerchantMembership 是 GetStaffUser 读侧 `merchant_members` 的归属结果（只读上下文）。
+//
+// 区分「直属行」与「影子行」是 #2747 的唯一谓词（services.IsDirectMerchantRole）；
+// 影子行（`site_member` / `member` / `site_admin`）只表示商户统计归属，不算员工。
+type staffMerchantMembership struct {
+	// MerchantID / Role 是**展示行**（有直属行时取首个直属行，否则取首个影子行，均不零化）。
+	MerchantID string
+	Role       string
+	// IsDirect 表示展示行是真正的直属角色。
+	IsDirect bool
+	// HasAny 表示存在任一 active 行（影子也算）——用于区分「无商户关系」的兼容兜底。
+	HasAny bool
+}
+
+// loadStaffMerchantMembership 读取用户的商户归属，并按 #2747 的唯一谓词分类（#2904）。
+//
+// 三条约束（Plan §2）：
+//  1. 「直属」= 存在**直属角色**行（services.IsDirectMerchantRole），不是「存在任一行」；
+//  2. 多行必须确定化：`ORDER BY created_at ASC, merchant_id ASC`，直属行优先作为展示行；
+//  3. 查询错误必须上抛（调用方 500），不得静默按「无直属/无商户」渲染（#2427 R3 同类）。
+func loadStaffMerchantMembership(db *gorm.DB, userID string) (staffMerchantMembership, error) {
+	var rows []struct {
+		MerchantID string
+		Role       string
+	}
+	if err := db.Table("merchant_members").
+		Select("merchant_id, role").
+		Where("user_id = ? AND status = 'active'", userID).
+		Order("created_at ASC, merchant_id ASC").
+		Scan(&rows).Error; err != nil {
+		return staffMerchantMembership{}, fmt.Errorf("query merchant memberships: %w", err)
+	}
+
+	out := staffMerchantMembership{HasAny: len(rows) > 0}
+	if len(rows) == 0 {
+		return out, nil
+	}
+
+	// 首个直属行优先作为展示行；没有直属行时保留首个影子行的归属（不零化，#2747 D2）。
+	display := rows[0]
+	for _, row := range rows {
+		if services.IsDirectMerchantRole(row.Role) {
+			display = row
+			out.IsDirect = true
+			break
+		}
+	}
+	out.MerchantID = display.MerchantID
+	out.Role = display.Role
+	return out, nil
+}
+
 // GetStaffUser GET /admin/staff/:id（#2429）
 // 编辑页按 id 加载用户，避免依赖前端 location.state（刷新/直达即「无法获取用户数据」）。
 // 同时返回归属网点（site_members 权威）与直属商户/维修师傅标识，供前端按类型渲染字段。
@@ -1203,19 +1293,19 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 	}
 
 	// 直属商户（merchant_members）
-	var mm struct {
-		MerchantID string
-		Role       string
+	// #2904：单一谓词（services.IsDirectMerchantRole）+ 多行确定化 + 错误上抛。
+	membership, err := loadStaffMerchantMembership(db, user.ID)
+	if err != nil {
+		log.Printf("[GetStaffUser] ERROR: user=%s %v", user.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询商户归属失败，请稍后重试"})
+		return
 	}
-	db.Table("merchant_members").
-		Select("merchant_id, role").
-		Where("user_id = ? AND status = 'active'", user.ID).
-		Scan(&mm)
 
 	var techCount int64
 	db.Model(&models.TechnicianProfile{}).Where("user_id = ?", user.ID).Count(&techCount)
 	isSiteStaff := len(memberships) > 0
-	isDirectStaff := mm.MerchantID != "" || !isSiteStaff
+	// #2904：直属 = 存在直属角色行；「无 site 且无任何商户行」保留 #2429 兼容兜底。
+	isDirectStaff := membership.IsDirect || (!isSiteStaff && !membership.HasAny)
 	// #2626 D1 / #2703 D1（过渡兜底，只读侧）：`roles[]` 由 resolveStaffRoleSet 解析——
 	// 镜像 `users.roles` 非空即权威；镜像为空时按 active membership 的
 	// `site_members.roles`（多值，仅规范码）→ `users.role` → 主 membership `site_role`
@@ -1233,7 +1323,7 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 			"email":            user.Email,
 			"position":         user.Position,
 			"role":             user.Role,
-			"roles":            resolveStaffRoleSet(user.Roles, siteRolesAll, user.Role, primary.Role, mm.Role),
+			"roles":            resolveStaffRoleSet(user.Roles, siteRolesAll, user.Role, primary.Role, membership.Role),
 			"status":           user.Status,
 			"tenant_id":        user.TenantID,
 			"org_id":           user.OrgID,
@@ -1242,8 +1332,8 @@ func (h *UserStaffHandler) GetStaffUser(c *gin.Context) {
 			"site_role":        primary.Role,
 			"site_memberships": membershipList,
 			"is_site_staff":    isSiteStaff,
-			"merchant_id":      mm.MerchantID,
-			"merchant_role":    mm.Role,
+			"merchant_id":      membership.MerchantID,
+			"merchant_role":    membership.Role,
 			"is_technician":    techCount > 0,
 			"is_direct_staff":  isDirectStaff,
 		},
@@ -1365,7 +1455,7 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
 		return
 	}
 
@@ -1410,6 +1500,8 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 
 	// #2375：角色白名单（禁止提权到商户负责人/平台角色）。
 	roleErrors := make([]gin.H, 0)
+	// #2816 D1：pending（未激活）账号的角色写入顺延，不进 roleErrors。
+	deferredRoles := make([]gin.H, 0)
 	newRole := strings.TrimSpace(req.Role)
 	if req.Role != "" && newRole == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "role must not be blank"})
@@ -1547,11 +1639,18 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 			} else {
 				userToken := services.ExtractUserToken(c)
 				iamClient := services.NewIAMClient()
-				if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, existingUser.IAMSub, toIAMRole(newRole)); err != nil {
-					roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "update IAM role: " + err.Error()})
-				}
-				if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, existingUser.IAMSub, orgID, newRole); err != nil {
-					roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "assign role template: " + err.Error()})
+				// #2816 D1：pending 账号无 active 关系，update-role / assign 必 404
+				// → 顺延（不写 IAM、不产生 role_errors），与成员改角色同口径（#2815）。
+				if pendingActivationGuard(iamClient, existingUser.IAMSub) {
+					log.Printf("[UpdateUser] WARN role assignment deferred: pending activation user=%s org=%s code=%s", existingUser.IAMSub, orgID, newRole)
+					deferredRoles = append(deferredRoles, deferredRoleEntry(userID, newRole))
+				} else {
+					if err := iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, existingUser.IAMSub, toIAMRole(newRole)); err != nil {
+						roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "update IAM role: " + err.Error()})
+					}
+					if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, existingUser.IAMSub, orgID, newRole); err != nil {
+						roleErrors = append(roleErrors, gin.H{"code": newRole, "error": "assign role template: " + err.Error()})
+					}
 				}
 			}
 		}
@@ -1620,6 +1719,10 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 	}
 	if len(roleErrors) > 0 {
 		respData["role_errors"] = roleErrors
+	}
+	// #2816 D1：pending 账号的角色分配顺延（与 data.role_errors 同层）。
+	if len(deferredRoles) > 0 {
+		respData["deferred_roles"] = deferredRoles
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
@@ -1895,7 +1998,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		IdCardNo         *string `json:"id_card_no"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -2210,8 +2313,12 @@ func (h *UserStaffHandler) BatchDeleteUsers(c *gin.Context) {
 		IDs []string `json:"ids" binding:"required"`
 	}
 
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.IDs) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "ids is required and must not be empty"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if len(req.IDs) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请至少选择一名用户"})
 		return
 	}
 
@@ -2270,8 +2377,12 @@ func (h *UserStaffHandler) ResetPassword(c *gin.Context) {
 		RedirectURL string   `json:"redirect_url"`
 	}
 
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.UserIDs) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "user_ids is required and must not be empty"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if len(req.UserIDs) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请至少选择一名待重置密码的用户"})
 		return
 	}
 
@@ -2535,7 +2646,7 @@ func (h *UserStaffHandler) WxBindCurrentUser(c *gin.Context) {
 		Code string `json:"code" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopeWx)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopeWx)})
 		return
 	}
 
@@ -2596,7 +2707,7 @@ func (h *UserStaffHandler) WxMergeCurrentUser(c *gin.Context) {
 		OpenID   string `json:"openid" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()

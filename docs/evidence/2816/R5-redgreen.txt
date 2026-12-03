@@ -1,0 +1,51 @@
+# build=1.0.6c9a5e6 # commit=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb # dirty=false
+GENERATED_AT_HEAD=97889a17de22859305b134af5a4b601c44c25343
+FIX_REF=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb
+BASE_REF=96ba88dac259ef19b46bcf55e5cc19e6c2bf210a
+--- pre-fix tree (96ba88dac259ef19b46bcf55e5cc19e6c2bf210a) run (exit=1)
+=== RUN   TestUpdateUserPendingDefersRole2816
+2026/12/02 12:06:19 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816 sslmode=disable
+2026/12/02 12:06:19 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816
+2026/12/02 12:06:19 [DB] Connected to database 'tuneloop_test_2816'
+
+2026/12/02 12:06:19 [32m/home/coder/.cache/red-2816/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[594.455ms] [33m[rows:0][35m TRUNCATE TABLE "membership_level_benefits", "instrument_levels", "_test_template_meta", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants" RESTART IDENTITY CASCADE[0m
+2026/12/02 12:06:19 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:36971, clientID=test-ns, namespace=test-ns
+2026/12/02 12:06:19 [IAMClient] Assigned role template repair_technician to user 99ce210c-7ce6-4cac-be12-3010142a7b0e (via user token)
+    pending_role_change_2816_test.go:278: USER_EDIT_HTTP=200
+    pending_role_change_2816_test.go:279: USER_EDIT_DEFERRED=0
+    pending_role_change_2816_test.go:280: USER_EDIT_REASON=
+    pending_role_change_2816_test.go:281: USER_EDIT_ROLE_ERRORS=1
+    pending_role_change_2816_test.go:282: USER_EDIT_ROLE_CALLS=1
+    pending_role_change_2816_test.go:283: USER_EDIT_TMPL_CALLS=1
+    pending_role_change_2816_test.go:284: USER_EDIT_LOCAL_ROLE=1
+    pending_role_change_2816_test.go:286: 
+        	Error Trace:	/home/coder/.cache/red-2816/backend/handlers/pending_role_change_2816_test.go:286
+        	Error:      	"[]" should have 1 item(s), but has 0
+        	Test:       	TestUpdateUserPendingDefersRole2816
+--- FAIL: TestUpdateUserPendingDefersRole2816 (0.86s)
+FAIL
+FAIL	tuneloop-backend/handlers	12.714s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796213180299 hold_ms=67681
+--- fixed tree run (exit=0)
+[0m[31;1m[612.090ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 12:12:31 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:33217, clientID=test-ns, namespace=test-ns
+2026/12/02 12:12:31 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 12:12:31 [UpdateUser] WARN role assignment deferred: pending activation user=9f147fdb-7949-4564-b9b0-589cdcc2ccc6 org=461b4c0c-5611-42ef-aa09-322215ea9f95 code=repair_technician
+    pending_role_change_2816_test.go:278: USER_EDIT_HTTP=200
+    pending_role_change_2816_test.go:279: USER_EDIT_DEFERRED=1
+    pending_role_change_2816_test.go:280: USER_EDIT_REASON=pending_activation
+    pending_role_change_2816_test.go:281: USER_EDIT_ROLE_ERRORS=0
+    pending_role_change_2816_test.go:282: USER_EDIT_ROLE_CALLS=0
+    pending_role_change_2816_test.go:283: USER_EDIT_TMPL_CALLS=0
+    pending_role_change_2816_test.go:284: USER_EDIT_LOCAL_ROLE=1
+--- PASS: TestUpdateUserPendingDefersRole2816 (0.81s)
+PASS
+ok  	tuneloop-backend/handlers	9.628s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796213552117 hold_ms=44309
+RED_EXIT=1
+RED_USER_EDIT_DEFERRED=0
+RED_USER_EDIT_ROLE_ERRORS=1
+GREEN_EXIT=0
+GREEN_USER_EDIT_DEFERRED=1

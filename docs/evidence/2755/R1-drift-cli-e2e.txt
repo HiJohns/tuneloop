@@ -1,0 +1,65 @@
+# build=1.0.74e8630 # commit=74e8630adb474e10e67f8b5a864bc30d3330a2f8 # dirty=false
+# tree=74e8630adb474e10e67f8b5a864bc30d3330a2f8 generated_at=2026-12-02T19:22:29Z
+DB_PRESENT=1
+DB_PROBE_EXIT=0
+GO_TEST_EXIT=0
+TEST_DB=tuneloop_test_2755
+E2E_DRIFT_NORMAL_EXIT=0
+E2E_DRIFT_NORMAL_SITE_ROWS=1
+E2E_DRIFT_NORMAL_MERCHANT_ROWS=1
+E2E_DRIFT_NORMAL_VERBATIM=1
+E2E_DRIFT_NORMAL_EXCLUDED=1
+E2E_DRIFT_PAGE_REQUESTS=2
+E2E_DRIFT_PAGE_HIT=1
+E2E_DRIFT_PAGE_EXIT=0
+E2E_DRIFT_EMPTY_EXIT=0
+E2E_DRIFT_EMPTY_LINES=2
+E2E_DRIFT_ERR_EXIT=1
+E2E_DRIFT_ERR_5XX_EXPLICIT=1
+E2E_DRIFT_ERR_TRANSPORT_EXPLICIT=1
+E2E_DRIFT_ERR_NO_SILENT_SUCCESS=1
+E2E_DRIFT_CASES=5
+E2E_DRIFT_FAIL=0
+DRIFT_CLI_FLAG_WIRED=1
+DRIFT_CLI_OLD_CALL_GONE=1
+DRIFT_CLI_READ_ONLY=1
+GO_TEST_CASES=6
+GO_TEST_FAIL_CASES=0
+GO_TEST_SKIPPED=0
+BASE_NO_CLI=1
+BASE_OLD_CALL=1
+R1_OK=1
+--- filtered test output ---
+=== RUN   TestSiteNameDriftCLI2755_Normal
+    site_name_drift_cli_2755_test.go:134: E2E_DRIFT_NORMAL_EXIT=0
+    site_name_drift_cli_2755_test.go:135: E2E_DRIFT_NORMAL_SITE_ROWS=1
+    site_name_drift_cli_2755_test.go:136: E2E_DRIFT_NORMAL_MERCHANT_ROWS=1
+    site_name_drift_cli_2755_test.go:137: E2E_DRIFT_NORMAL_VERBATIM=1
+    site_name_drift_cli_2755_test.go:138: E2E_DRIFT_NORMAL_EXCLUDED=1
+--- PASS: TestSiteNameDriftCLI2755_Normal (0.15s)
+=== RUN   TestSiteNameDriftCLI2755_Pagination
+    site_name_drift_cli_2755_test.go:182: E2E_DRIFT_PAGE_REQUESTS=2
+    site_name_drift_cli_2755_test.go:183: E2E_DRIFT_PAGE_HIT=1
+    site_name_drift_cli_2755_test.go:184: E2E_DRIFT_PAGE_EXIT=0
+--- PASS: TestSiteNameDriftCLI2755_Pagination (0.15s)
+=== RUN   TestSiteNameDriftCLI2755_Empty
+    site_name_drift_cli_2755_test.go:199: E2E_DRIFT_EMPTY_EXIT=0
+    site_name_drift_cli_2755_test.go:200: E2E_DRIFT_EMPTY_LINES=2
+--- PASS: TestSiteNameDriftCLI2755_Empty (0.12s)
+=== RUN   TestSiteNameDriftCLI2755_UpstreamFailure
+    site_name_drift_cli_2755_test.go:218: E2E_DRIFT_ERR_EXIT=1
+    site_name_drift_cli_2755_test.go:219: E2E_DRIFT_ERR_5XX_EXPLICIT=1
+    site_name_drift_cli_2755_test.go:220: E2E_DRIFT_ERR_NO_SILENT_SUCCESS=1
+--- PASS: TestSiteNameDriftCLI2755_UpstreamFailure (0.12s)
+=== RUN   TestSiteNameDriftCLI2755_TransportFailure
+    site_name_drift_cli_2755_test.go:240: E2E_DRIFT_ERR_TRANSPORT_EXPLICIT=1
+    site_name_drift_cli_2755_test.go:241: E2E_DRIFT_CASES=5
+    site_name_drift_cli_2755_test.go:242: E2E_DRIFT_FAIL=0
+--- PASS: TestSiteNameDriftCLI2755_TransportFailure (0.10s)
+=== RUN   TestSiteNameDriftCLIFlagWired_2755
+    site_name_drift_cli_2755_test.go:270: DRIFT_CLI_FLAG_WIRED=1
+    site_name_drift_cli_2755_test.go:271: DRIFT_CLI_OLD_CALL_GONE=1
+    site_name_drift_cli_2755_test.go:272: DRIFT_CLI_READ_ONLY=1
+--- PASS: TestSiteNameDriftCLIFlagWired_2755 (0.00s)
+PASS
+ok  	tuneloop-backend/services	0.668s

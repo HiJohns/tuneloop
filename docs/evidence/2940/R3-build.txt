@@ -1,0 +1,14 @@
+# build=1.0.8e22958 # commit=8e229584f4d809fad7fb173063f86dc27408c5f3 # dirty=false
+GENERATED_AT_HEAD=8e229584f4d809fad7fb173063f86dc27408c5f3
+FIX_REF=8e229584f4d809fad7fb173063f86dc27408c5f3
+--- go build ./... exit=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e846b677 at_ms=1796275345147 wait_ms=194
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e846b677 wait_ms=194
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796275374109 hold_ms=28962
+--- compile smoke: go test ./handlers -run '^$' exit=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e846b677 at_ms=1796275374643 wait_ms=408
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e846b677 wait_ms=408
+ok  	tuneloop-backend/handlers	0.793s [no tests to run]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796275386812 hold_ms=12169
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0

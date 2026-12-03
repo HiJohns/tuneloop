@@ -47,6 +47,19 @@ steps:
         ops:
           - {type: api, method: POST, path: /user/orders/batch, gate: "成功 → storage 移除已下单项 + eventBus.emit('cartUpdated')"}
     api: {method: POST, path: /user/orders/batch, params: [items]}
+  - seq: 4
+    action: 点击条目进入乐器详情
+    frontend:
+      - platform: [weapp, h5]
+        page: /cart
+        role: [customer, guest]
+        gate: ""
+        reach: "购物车列表 → 封面图 / 识别码块 / 阶梯价格块"
+        controls: [封面图, 识别码块, 阶梯价格块]
+        displays: [乐器详情页（识别码全文、图片、价格）]
+        ops:
+          - {type: navigate, feedback: "H5 /instrument?id=<instrument_id>；weapp /pages-weapp/detail/index?id=<instrument_id>"}
+    api: {}
 ---
 
 # C-01 购物车管理
@@ -73,6 +86,13 @@ steps:
 ### 去结算（跨端导航，来源 #1665 教训）
 - weapp 端跳转必须用完整路径 `/pages-weapp/checkout/index`（Taro shim 会把 `/checkout` 转成不存在的 `/pages/checkout/index`）
 - 未登录 → 来源 B 分流（见 account-select.md P-05）
+
+### 条目点击与识别码全文（#2963）
+- **可点进详情**：封面图、识别码块（SN + 等级/类别）、阶梯价格块 → 该乐器详情页（H5 `/instrument?id=<instrument_id>`；weapp `/pages-weapp/detail/index?id=<instrument_id>`）
+- **不导航**：勾选热区、租期 `+`/`−`、单项删除、头部动作（返回 / 批量删除）、「去结算」
+- **`stock_status` 不门控浏览**：已租出乐器（封面「已被租出」覆盖条）同样可进详情——`#1659` 只禁选中与提交，详情页自身按 `isRentable` 关闭租赁/加购
+- **识别码全文展示**：购物车标题列 SN 不得单行省略 → 去 `truncate`，`whiteSpace: 'normal'` + `wordBreak: 'break-all'`；长码即便无可断点也折行，全部字符可见（仅靠「可点击进详情」不能保证读全码）
+- **脏条目**：缺 `instrument_id`/`id` 的条目点击不导航（不得拼 `?id=undefined`）
 
 ## 验收
 - [ ] 下单成功后：首页角标消失 + 购物车页（返回/重进）不再显示已下单乐器

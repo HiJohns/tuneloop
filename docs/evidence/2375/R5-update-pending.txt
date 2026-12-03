@@ -1,19 +1,24 @@
-# build=1.0.f727fb516 commit=f727fb516b93f8e354dce25ae53249dca20d5c50 dirty=false
-[DEBUG] Loaded .env from: ../.env
-2026/11/19 00:43:27 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
-2026/11/19 00:43:28 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
-2026/11/19 00:43:28 [DB] Connected to database 'tuneloop_test_verify2375'
-=== RUN   TestUpdateUserPendingRoleErrors_2375
-2026/11/19 00:43:29 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
-2026/11/19 00:43:29 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
-2026/11/19 00:43:29 [DB] Connected to database 'tuneloop_test_verify2375'
-2026/11/19 00:43:29 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
-2026/11/19 00:43:29 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:45489, clientID=test-ns, namespace=test-ns
-2026/11/19 00:43:29 [IAMClient] Assigned role template repair_technician to user ac697c78-a5fe-4431-8f93-025cb1a23e0f (via user token)
+# build=1.0.effcc7e2c # commit=effcc7e2cd3f4217822ff7b480149d95b16be4b2 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d at_ms=1796254747762 wait_ms=18938
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-256bb18d wait_ms=18938
+[WARNING] No .env file found in common paths
+2026/12/02 23:39:14 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
+2026/12/02 23:39:15 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
+2026/12/02 23:39:15 [DB] Connected to database 'tuneloop_test_verify2375'
+=== RUN   TestUpdateUserUnknownStatusKeepsRoleErrors_2375
+2026/12/02 23:39:15 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375 sslmode=disable
+2026/12/02 23:39:15 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_verify2375
+2026/12/02 23:39:15 [DB] Connected to database 'tuneloop_test_verify2375'
 
-2026/11/19 00:43:29 [31;1m/home/coder/tuneloop/backend/handlers/user_staff.go:924 [35;1mERROR: invalid input syntax for type json (SQLSTATE 22P02)
-[0m[33m[2.982ms] [34;1m[rows:0][0m UPDATE "site_members" SET "role"='repair_technician',"roles"=('repair_technician'),"updated_at"='2026-11-19 00:43:29.591' WHERE user_id = 'd62cb85a-04fe-4d2b-b70a-ee9487dfae91' AND tenant_id = '1a32df31-826d-49c9-ace9-70f20b9fcc6d'
-2026/11/19 00:43:29 [UpdateUser] site_members role sync failed user=d62cb85a-04fe-4d2b-b70a-ee9487dfae91: ERROR: invalid input syntax for type json (SQLSTATE 22P02)
---- PASS: TestUpdateUserPendingRoleErrors_2375 (0.55s)
+2026/12/02 23:39:15 [32m/home/coder/tuneloop-wt/tuneloop/wt-2911/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[606.655ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 23:39:16 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:36927, clientID=test-ns, namespace=test-ns
+2026/12/02 23:39:16 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 23:39:16 [pendingActivationGuard] WARN pending check unavailable iam_sub=3477d1f7-f7f5-432d-a10d-b9a915d12ade: IsUserPending: GetUser: user 3477d1f7-f7f5-432d-a10d-b9a915d12ade not found in response
+2026/12/02 23:39:16 [IAMClient] Assigned role template repair_technician to user 3477d1f7-f7f5-432d-a10d-b9a915d12ade (via user token)
+--- PASS: TestUpdateUserUnknownStatusKeepsRoleErrors_2375 (0.81s)
 PASS
-ok  	tuneloop-backend/handlers	1.831s
+ok  	tuneloop-backend/handlers	1.636s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796254756268 hold_ms=8506
+TESTS_EXECUTED=1
+# RESULT: PASS

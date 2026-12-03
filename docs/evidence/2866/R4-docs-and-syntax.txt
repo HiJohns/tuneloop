@@ -1,0 +1,8 @@
+# build=1.0.a1bf1e7 # commit=a1bf1e7d5721ebc2a3e54c67b3ebe6d76a5674da # dirty=false
+# tree=a1bf1e7d5721ebc2a3e54c67b3ebe6d76a5674da generated_at=2026-12-02T19:38:09Z
+> **403/404 业务分支文案（#2771）**：用户可见的业务错误——无权限、资源不存在、业务前置不满足——`message` **必须**是中文可行动文案（如「当前账号无权执行此操作」「优惠码不存在，请检查后重新输入」），`code` 与 HTTP 状态（`40303`/`40305`/`40400` 等）维持修前基线，**不得**借文案收敛改码。同类禁令与 400 族一致：禁止英文常量直出，禁止拼接 `err.Error()`（原始错误只进日志，#2560）。两类**豁免**：① IAM 401 鉴权族机器码（`account_inactive` / `token_revoked` / `invalid token …`）保持英文——它们由前端 `ERROR_MESSAGE_MAP` 的 L1 精确键映射为用户文案，改词会打断映射；② 技术标识允许 ASCII（文件格式 `.csv` / `.zip`、`SN`、`URL`、邮箱、纯数字），判定规则为「含 CJK」且「ASCII 段 ⊆ 豁免集」。拒绝接入新的纯 ASCII 文案由类级闸 `scripts/scan-ascii-messages.sh` + `docs/ops/ascii-message-baseline.txt`（增量冻结，存量清理见 #2778）保证；**上游原文直出的表达式形态**（`"message": <expr>.Error()`、`"message": string(...)`）同样纳入同一类级闸，冻结于 `docs/ops/ascii-message-expr-baseline.txt`——新增键或同键计数增加即判红（#2866），存量 49 处只冻结、清理另计。
+DOC_EXPR_COVERED=1
+DOC_BASELINE_NAMED=1
+DOC_STRING_FORM_COVERED=1
+BASH_N_EXIT=0
+RESULT: PASS

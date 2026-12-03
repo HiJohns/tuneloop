@@ -64,6 +64,15 @@ func (h *BulkImportHandler) ImportOrganizations(c *gin.Context) {
 // POST /api/admin/bulk-import/accounts
 func (h *BulkImportHandler) ImportAccounts(c *gin.Context) {
 	ctx := c.Request.Context()
+
+	// #2934：网点管理员不得经批量导入直建账户（同一「谁可以直建」规则）。
+	// 放在 tenantID / 文件解析之前，保证 dry_run 与正式导入同口径（不出现
+	// 「试运行通过、正式必失败」的误导）。
+	if siteAdminDirectCreateDenied(ctx) {
+		respondSiteAdminDirectCreateDenied(c)
+		return
+	}
+
 	tenantID := middleware.GetTenantID(ctx)
 	if tenantID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "Tenant ID is required"})

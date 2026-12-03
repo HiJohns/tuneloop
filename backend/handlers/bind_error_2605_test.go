@@ -4,14 +4,15 @@ package handlers
 // request data: ` / `Invalid request: ` / `Invalid input: `) now funnel into
 // `bindmsg.Message`. The response must name the offending field in Chinese; raw
 // Go/JSON wording (`invalid character '\x17' in string`, `cannot unmarshal …`,
-// `Field validation …`) must never reach the client, and the business code must
-// stay exactly what it was before the fix (40000/40001 are not unified).
+// `Field validation …`) must never reach the client. #2769: every binding failure
+// answers 400 + 40002 (the old 40000/40001 drift is gone); non-binding business
+// validation codes are untouched by this table.
 //
 // Each endpoint is driven twice through the real gin handler:
 //   - malformed body (raw control character) → 请求体格式不正确，请检查后重试
 //   - missing required field / wrong type     → 参数不合法：<称呼>…
 //
-// Assertions are hard: HTTP 400, unchanged code, no ASCII letters, no raw
+// Assertions are hard: HTTP 400, code pinned to 40002, no ASCII letters, no raw
 // decoder phrase, exact message equality; `CreateCategory` additionally must not
 // leak the legacy `"error"` key.
 
@@ -180,36 +181,36 @@ func TestBindErrorMessages2605(t *testing.T) {
 
 	endpoints := []bind2605Endpoint{
 		// B4 iam_orphan.go (1)
-		{idx: 1, name: "iamorphan.Purge", method: http.MethodPost, route: "/t/iam/orphans/purge", path: "/t/iam/orphans/purge", handler: iamOrphanHandler.Purge, code: 40001, body: `{"user_ids":"x"}`, wantMsg: "参数不合法：用户列表类型不正确", systemAdmin: true},
+		{idx: 1, name: "iamorphan.Purge", method: http.MethodPost, route: "/t/iam/orphans/purge", path: "/t/iam/orphans/purge", handler: iamOrphanHandler.Purge, code: 40002, body: `{"user_ids":"x"}`, wantMsg: "参数不合法：用户列表类型不正确", systemAdmin: true},
 		// B3 user_staff.go (5)
-		{idx: 2, name: "userstaff.CreateUser", method: http.MethodPost, route: "/t/users", path: "/t/users", handler: userStaffHandler.CreateUser, code: 40001, body: `{"username":"staff"}`, wantMsg: "参数不合法：姓名不能为空"},
-		{idx: 3, name: "userstaff.UpdateUser", method: http.MethodPut, route: "/t/users/:id", path: "/t/users/" + staffUserID, handler: userStaffHandler.UpdateUser, code: 40001, body: `{"name":123}`, wantMsg: "参数不合法：姓名类型不正确", systemAdmin: true},
-		{idx: 4, name: "userstaff.UpdateCurrentUser", method: http.MethodPut, route: "/t/users/me", path: "/t/users/me", handler: userStaffHandler.UpdateCurrentUser, code: 40001, body: `{"nickname":123}`, wantMsg: "参数不合法：昵称类型不正确"},
-		{idx: 5, name: "userstaff.WxBindCurrentUser", method: http.MethodPost, route: "/t/users/me/wx-bind", path: "/t/users/me/wx-bind", handler: userStaffHandler.WxBindCurrentUser, code: 40001, body: `{}`, wantMsg: "参数不合法：微信授权码不能为空", key: "WX_CODE"},
-		{idx: 6, name: "userstaff.WxMergeCurrentUser", method: http.MethodPost, route: "/t/users/me/wx-merge", path: "/t/users/me/wx-merge", handler: userStaffHandler.WxMergeCurrentUser, code: 40001, body: `{"openid":"o"}`, wantMsg: "参数不合法：目标用户不能为空"},
+		{idx: 2, name: "userstaff.CreateUser", method: http.MethodPost, route: "/t/users", path: "/t/users", handler: userStaffHandler.CreateUser, code: 40002, body: `{"username":"staff"}`, wantMsg: "参数不合法：姓名不能为空"},
+		{idx: 3, name: "userstaff.UpdateUser", method: http.MethodPut, route: "/t/users/:id", path: "/t/users/" + staffUserID, handler: userStaffHandler.UpdateUser, code: 40002, body: `{"name":123}`, wantMsg: "参数不合法：姓名类型不正确", systemAdmin: true},
+		{idx: 4, name: "userstaff.UpdateCurrentUser", method: http.MethodPut, route: "/t/users/me", path: "/t/users/me", handler: userStaffHandler.UpdateCurrentUser, code: 40002, body: `{"nickname":123}`, wantMsg: "参数不合法：昵称类型不正确"},
+		{idx: 5, name: "userstaff.WxBindCurrentUser", method: http.MethodPost, route: "/t/users/me/wx-bind", path: "/t/users/me/wx-bind", handler: userStaffHandler.WxBindCurrentUser, code: 40002, body: `{}`, wantMsg: "参数不合法：微信授权码不能为空", key: "WX_CODE"},
+		{idx: 6, name: "userstaff.WxMergeCurrentUser", method: http.MethodPost, route: "/t/users/me/wx-merge", path: "/t/users/me/wx-merge", handler: userStaffHandler.WxMergeCurrentUser, code: 40002, body: `{"openid":"o"}`, wantMsg: "参数不合法：目标用户不能为空"},
 		// B1 api.go (3) — CreateCategory also drops the legacy `error` key
-		{idx: 7, name: "api.CreateCategory", method: http.MethodPost, route: "/t/categories", path: "/t/categories", handler: CreateCategory, code: 40001, body: `{"icon":"x"}`, wantMsg: "参数不合法：名称不能为空", noErrorKey: true},
-		{idx: 8, name: "api.UpdateCategory", method: http.MethodPut, route: "/t/categories/:id", path: "/t/categories/" + uuid.NewString(), handler: UpdateCategory, code: 40001, body: `{"visible":"x"}`, wantMsg: "参数不合法：是否可见类型不正确"},
-		{idx: 9, name: "api.UpdateCategorySort", method: http.MethodPut, route: "/t/categories/sort", path: "/t/categories/sort", handler: UpdateCategorySort, code: 40001, body: `{}`, wantMsg: "参数不合法：分类列表不能为空", key: "CATEGORY_ITEMS"},
-		// B1 lease.go (4) — 40000 must stay 40000
-		{idx: 10, name: "lease.CreateLease", method: http.MethodPost, route: "/t/leases", path: "/t/leases", handler: leaseHandler.CreateLease, code: 40000, body: `{"user_id":"u","start_date":"2026-01-01","end_date":"2026-02-01","monthly_rent":1,"deposit_amount":1}`, wantMsg: "参数不合法：乐器不能为空", key: "LEASE"},
-		{idx: 11, name: "lease.UpdateLease", method: http.MethodPut, route: "/t/leases/:id", path: "/t/leases/" + leaseID, handler: leaseHandler.UpdateLease, code: 40000, body: `{"monthly_rent":"x"}`, wantMsg: "参数不合法：月租金类型不正确"},
-		{idx: 12, name: "lease.CreateDeposit", method: http.MethodPost, route: "/t/deposits", path: "/t/deposits", handler: depositHandler.CreateDeposit, code: 40000, body: `{"lease_id":"l","user_id":"u","type":"rent","transaction_date":"2026-01-01"}`, wantMsg: "参数不合法：金额不能为空"},
-		{idx: 13, name: "lease.UpdateDeposit", method: http.MethodPut, route: "/t/deposits/:id", path: "/t/deposits/" + depositID, handler: depositHandler.UpdateDeposit, code: 40000, body: `{"status":123}`, wantMsg: "参数不合法：状态类型不正确"},
+		{idx: 7, name: "api.CreateCategory", method: http.MethodPost, route: "/t/categories", path: "/t/categories", handler: CreateCategory, code: 40002, body: `{"icon":"x"}`, wantMsg: "参数不合法：名称不能为空", noErrorKey: true},
+		{idx: 8, name: "api.UpdateCategory", method: http.MethodPut, route: "/t/categories/:id", path: "/t/categories/" + uuid.NewString(), handler: UpdateCategory, code: 40002, body: `{"visible":"x"}`, wantMsg: "参数不合法：是否可见类型不正确"},
+		{idx: 9, name: "api.UpdateCategorySort", method: http.MethodPut, route: "/t/categories/sort", path: "/t/categories/sort", handler: UpdateCategorySort, code: 40002, body: `{}`, wantMsg: "参数不合法：分类列表不能为空", key: "CATEGORY_ITEMS"},
+		// B1 lease.go (4) — 40000/40001 → 40002 (#2769)
+		{idx: 10, name: "lease.CreateLease", method: http.MethodPost, route: "/t/leases", path: "/t/leases", handler: leaseHandler.CreateLease, code: 40002, body: `{"user_id":"u","start_date":"2026-01-01","end_date":"2026-02-01","monthly_rent":1,"deposit_amount":1}`, wantMsg: "参数不合法：乐器不能为空", key: "LEASE"},
+		{idx: 11, name: "lease.UpdateLease", method: http.MethodPut, route: "/t/leases/:id", path: "/t/leases/" + leaseID, handler: leaseHandler.UpdateLease, code: 40002, body: `{"monthly_rent":"x"}`, wantMsg: "参数不合法：月租金类型不正确"},
+		{idx: 12, name: "lease.CreateDeposit", method: http.MethodPost, route: "/t/deposits", path: "/t/deposits", handler: depositHandler.CreateDeposit, code: 40002, body: `{"lease_id":"l","user_id":"u","type":"rent","transaction_date":"2026-01-01"}`, wantMsg: "参数不合法：金额不能为空"},
+		{idx: 13, name: "lease.UpdateDeposit", method: http.MethodPut, route: "/t/deposits/:id", path: "/t/deposits/" + depositID, handler: depositHandler.UpdateDeposit, code: 40002, body: `{"status":123}`, wantMsg: "参数不合法：状态类型不正确"},
 		// B2 merchant.go (2)
-		{idx: 14, name: "merchant.CreateMerchant", method: http.MethodPost, route: "/t/merchants", path: "/t/merchants", handler: merchantHandler.CreateMerchant, code: 40001, body: `{"phone":"1"}`, wantMsg: "参数不合法：名称不能为空"},
-		{idx: 15, name: "merchant.UpdateMerchant", method: http.MethodPut, route: "/t/merchants/:id", path: "/t/merchants/" + merchantID, handler: merchantHandler.UpdateMerchant, code: 40001, body: `{"transit_phone":123}`, wantMsg: "参数不合法：中转联系电话类型不正确"},
+		{idx: 14, name: "merchant.CreateMerchant", method: http.MethodPost, route: "/t/merchants", path: "/t/merchants", handler: merchantHandler.CreateMerchant, code: 40002, body: `{"phone":"1"}`, wantMsg: "参数不合法：名称不能为空"},
+		{idx: 15, name: "merchant.UpdateMerchant", method: http.MethodPut, route: "/t/merchants/:id", path: "/t/merchants/" + merchantID, handler: merchantHandler.UpdateMerchant, code: 40002, body: `{"transit_phone":123}`, wantMsg: "参数不合法：中转联系电话类型不正确"},
 		// B2 merchant_member.go (3)
-		{idx: 16, name: "merchantmember.AddMember", method: http.MethodPost, route: "/t/merchants/:id/members", path: "/t/merchants/" + merchantID + "/members", handler: merchantMemberHandler.AddMember, code: 40001, body: `{"new_users":"x"}`, wantMsg: "参数不合法：新成员列表类型不正确"},
-		{idx: 17, name: "merchantmember.UpdateMemberRole", method: http.MethodPut, route: "/t/merchants/:id/members/:uid", path: "/t/merchants/" + merchantID + "/members/" + uuid.NewString(), handler: merchantMemberHandler.UpdateMemberRole, code: 40001, body: `{}`, wantMsg: "参数不合法：角色不能为空"},
-		{idx: 18, name: "merchantmember.TransferOwnership", method: http.MethodPost, route: "/t/merchants/:id/transfer-ownership", path: "/t/merchants/" + merchantID + "/transfer-ownership", handler: merchantMemberHandler.TransferOwnership, code: 40001, body: `{"user_id":123}`, wantMsg: "参数不合法：用户编号类型不正确"},
+		{idx: 16, name: "merchantmember.AddMember", method: http.MethodPost, route: "/t/merchants/:id/members", path: "/t/merchants/" + merchantID + "/members", handler: merchantMemberHandler.AddMember, code: 40002, body: `{"new_users":"x"}`, wantMsg: "参数不合法：新成员列表类型不正确"},
+		{idx: 17, name: "merchantmember.UpdateMemberRole", method: http.MethodPut, route: "/t/merchants/:id/members/:uid", path: "/t/merchants/" + merchantID + "/members/" + uuid.NewString(), handler: merchantMemberHandler.UpdateMemberRole, code: 40002, body: `{}`, wantMsg: "参数不合法：角色不能为空"},
+		{idx: 18, name: "merchantmember.TransferOwnership", method: http.MethodPost, route: "/t/merchants/:id/transfer-ownership", path: "/t/merchants/" + merchantID + "/transfer-ownership", handler: merchantMemberHandler.TransferOwnership, code: 40002, body: `{"user_id":123}`, wantMsg: "参数不合法：用户编号类型不正确"},
 		// B2 setup.go (1) — requires users to be empty
-		{idx: 19, name: "setup.InitializeSystem", method: http.MethodPost, route: "/t/setup/init", path: "/t/setup/init", handler: setupHandler.InitializeSystem, code: 40001, body: `{"email":"bad","password":"12345678"}`, wantMsg: "参数不合法：邮箱格式不正确", emptyUsers: true},
+		{idx: 19, name: "setup.InitializeSystem", method: http.MethodPost, route: "/t/setup/init", path: "/t/setup/init", handler: setupHandler.InitializeSystem, code: 40002, body: `{"email":"bad","password":"12345678"}`, wantMsg: "参数不合法：邮箱格式不正确", emptyUsers: true},
 		// B2 site_member.go (2)
-		{idx: 20, name: "sitemember.AddMember", method: http.MethodPost, route: "/t/sites/:id/members", path: "/t/sites/" + siteID + "/members", handler: siteMemberHandler.AddMember, code: 40001, body: `{"new_users":"x"}`, wantMsg: "参数不合法：新成员列表类型不正确"},
-		{idx: 21, name: "sitemember.UpdateMemberRole", method: http.MethodPut, route: "/t/sites/:id/members/:uid", path: "/t/sites/" + siteID + "/members/" + uuid.NewString(), handler: siteMemberHandler.UpdateMemberRole, code: 40001, body: `{"roles":"x"}`, wantMsg: "参数不合法：角色列表类型不正确"},
+		{idx: 20, name: "sitemember.AddMember", method: http.MethodPost, route: "/t/sites/:id/members", path: "/t/sites/" + siteID + "/members", handler: siteMemberHandler.AddMember, code: 40002, body: `{"new_users":"x"}`, wantMsg: "参数不合法：新成员列表类型不正确"},
+		{idx: 21, name: "sitemember.UpdateMemberRole", method: http.MethodPut, route: "/t/sites/:id/members/:uid", path: "/t/sites/" + siteID + "/members/" + uuid.NewString(), handler: siteMemberHandler.UpdateMemberRole, code: 40002, body: `{"roles":"x"}`, wantMsg: "参数不合法：角色列表类型不正确"},
 		// B2 transit_site_admin.go (1)
-		{idx: 22, name: "transit.AddTransitSiteMember", method: http.MethodPost, route: "/t/transit-sites/:id/members", path: "/t/transit-sites/" + transitSiteID + "/members", handler: AddTransitSiteMember, code: 40001, body: `{"user_ids":"x"}`, wantMsg: "参数不合法：用户列表类型不正确"},
+		{idx: 22, name: "transit.AddTransitSiteMember", method: http.MethodPost, route: "/t/transit-sites/:id/members", path: "/t/transit-sites/" + transitSiteID + "/members", handler: AddTransitSiteMember, code: 40002, body: `{"user_ids":"x"}`, wantMsg: "参数不合法：用户列表类型不正确"},
 	}
 
 	require.Len(t, endpoints, 22, "22 binding points are closed by #2605")
@@ -328,4 +329,84 @@ func TestBindErrorMessages2605(t *testing.T) {
 		t.Errorf("BIND2605_CASES_TOTAL=%d, want 44", total)
 	}
 	require.Equal(t, 0, caseFail, "all binding cases must pass")
+}
+
+// TestBindCode2769Endpoints drives the five endpoints named in #2769 through the
+// real handlers and pins the business code to 40002 (the pre-fix drift answered
+// 40000/40001 for the same class of failure). Messages are asserted verbatim:
+// #2769 only consolidates codes, the copy belongs to #2771/#2778.
+func TestBindCode2769Endpoints(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	tenantID, orgID, userID := testfixtures.NewTenantIDs("bindcode2769")
+	actor := testutil.TestActor{TenantID: tenantID, OrgID: orgID, UserID: userID, Role: "STAFF"}
+
+	leaseHandler := NewLeaseHandler(db)
+	depositHandler := NewDepositHandler(db)
+	merchantHandler := NewMerchantHandler()
+
+	cases := []struct {
+		key     string
+		name    string
+		method  string
+		route   string
+		path    string
+		handler gin.HandlerFunc
+		body    string
+		wantMsg string
+	}{
+		{"LEASE_CODE", "lease.CreateLease", http.MethodPost, "/t/leases", "/t/leases", leaseHandler.CreateLease,
+			`{"monthly_rent":"abc"}`, "参数不合法：月租金类型不正确"},
+		{"DEPOSIT_CODE", "lease.CreateDeposit", http.MethodPost, "/t/deposits", "/t/deposits", depositHandler.CreateDeposit,
+			`{"deposit_amount":"abc"}`, "参数不合法：租约不能为空"},
+		{"CATEGORY_CODE", "api.CreateCategory", http.MethodPost, "/t/categories", "/t/categories", CreateCategory,
+			`{"name":123}`, "参数不合法：名称类型不正确"},
+		{"MERCHANT_CODE", "merchant.CreateMerchant", http.MethodPost, "/t/merchants", "/t/merchants", merchantHandler.CreateMerchant,
+			`{"name":123}`, "参数不合法：名称类型不正确"},
+		{"GIFT_VALIDATION_CODE", "gift_policies.UpdateGiftPolicy", http.MethodPut, "/t/gift-policy", "/t/gift-policy", UpdateGiftPolicy,
+			`{"pay_ratio":1.1}`, "乐币抵扣比例必须在 0~1 之间（赠点最多抵扣应付金额的 100%）"},
+	}
+
+	failures := 0
+	httpAll := 1
+	msgUnchanged := 1
+	for _, tc := range cases {
+		router := gin.New()
+		router.Use(func(c *gin.Context) {
+			c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
+			c.Next()
+		})
+		router.Handle(tc.method, tc.route, tc.handler)
+
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(tc.method, tc.path, bytes.NewBufferString(tc.body))
+		req.Header.Set("Content-Type", "application/json")
+		router.ServeHTTP(rec, req)
+
+		var resp struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp), "%s response must be JSON: %s", tc.name, rec.Body.String())
+
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: HTTP %d, want 400", tc.name, rec.Code)
+			httpAll = 0
+			failures++
+		}
+		if resp.Code != 40002 {
+			t.Errorf("%s: code %d, want 40002 (#2769)", tc.name, resp.Code)
+			failures++
+		}
+		if resp.Message != tc.wantMsg {
+			t.Errorf("%s: message = %q, want %q (copy must not change)", tc.name, resp.Message, tc.wantMsg)
+			msgUnchanged = 0
+			failures++
+		}
+		t.Logf("%s=%d", tc.key, resp.Code)
+	}
+
+	t.Logf("HTTP_ALL_400=%d", httpAll)
+	t.Logf("MSG_UNCHANGED=%d", msgUnchanged)
+	t.Logf("ENDPOINT_CASES=%d", len(cases))
+	require.Equal(t, 0, failures, "all five endpoints must answer 400/40002 with unchanged copy")
 }

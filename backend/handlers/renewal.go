@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -62,7 +63,11 @@ func loadOrderForRenewal(db *gorm.DB, orderID, userID string) (*models.Order, er
 	}
 	var order models.Order
 	if err := db.Where("id = ? AND user_id = ?", orderID, userID).First(&order).Error; err != nil {
-		return nil, err
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, fmt.Errorf("订单不存在或无权访问")
+		}
+		log.Printf("[renewal] load order %s failed: %v", orderID, err)
+		return nil, fmt.Errorf("读取订单失败，请稍后重试")
 	}
 	// GORM can't map PostgreSQL DATE → *string, read dates via raw query
 	var sd, ed *string
@@ -70,7 +75,7 @@ func loadOrderForRenewal(db *gorm.DB, orderID, userID string) (*models.Order, er
 	order.StartDate = sd
 	order.EndDate = ed
 	if order.Status != models.OrderStatusInLease && order.Status != models.OrderStatusExpired {
-		return nil, fmt.Errorf("order can only be renewed when status is in_lease or expired")
+		return nil, fmt.Errorf("只有租用中或已到期的订单才能续租")
 	}
 	return &order, nil
 }
@@ -393,7 +398,9 @@ func ConfirmRenewal(c *gin.Context) {
 		fr := err.Error()
 		record.FailReason = &fr
 		db.Model(&record).Updates(map[string]interface{}{"status": "failed", "fail_reason": fr})
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create payment: " + err.Error()})
+		// #2942：上游原文只进日志（fail_reason 仍保留诊断值），用户侧固定中文文案。
+		log.Printf("[Renewal] create jsapi order failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付记录失败，请稍后重试"})
 		return
 	}
 

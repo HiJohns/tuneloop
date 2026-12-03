@@ -1,0 +1,34 @@
+# build=1.0.c5b6d3637 # commit=c5b6d3637fb1395223da67dc971ab59c242c02e5 # dirty=false
+# FIXTURE=R3-personnel-direct SEED=shadow(site_member, no site) + direct merchant_staff + site member + direct=true + by-id
+# tree=e96a45e31aad51a2fe13c4dbbe467440a6c2e1ae
+# entry: GET /api/admin/personnel（merchant 视图）与 http 等价 by-id 可见性判定
+# 口径: services.DirectMerchantRoles() 白名单（影子排除）
+  | [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796257509623 wait_ms=652
+  | [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=652
+  | [WARNING] No .env file found in common paths
+  | 2026/12/03 00:25:23 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | 2026/12/03 00:25:24 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/03 00:25:24 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
+  | === RUN   TestPersonnel2747DirectFilter
+  | 2026/12/03 00:25:24 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511 sslmode=disable
+  | 2026/12/03 00:25:24 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511
+  | 2026/12/03 00:25:24 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__s249_p249_ee0461_81674511'
+  | 
+  | 2026/12/03 00:25:25 [32m/home/coder/worktrees/tuneloop/wt-2747/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+  | [0m[31;1m[786.777ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+  | DIRECT_STAFF_LISTED=1
+  | SHADOW_MEMBER_ABSENT=1
+  | SHADOW_MEMBER_ABSENT_DIRECT=1
+  | SITE_MEMBER_STILL_LISTED=1
+  | BYID_SHADOW_HIDDEN=1
+  | --- PASS: TestPersonnel2747DirectFilter (1.29s)
+  | PASS
+  | ok  	tuneloop-backend/handlers	2.792s
+  | [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796257526388 hold_ms=16765
+PERSONNEL_TEST_EXIT=0
+DIRECT_STAFF_LISTED=1
+SHADOW_MEMBER_ABSENT=1
+SHADOW_MEMBER_ABSENT_DIRECT=1
+SITE_MEMBER_STILL_LISTED=1
+BYID_SHADOW_HIDDEN=1
+# RESULT=PASS

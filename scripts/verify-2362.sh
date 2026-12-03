@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2362 Rev.3：支付端乐币额度/金额一致性 + 双端构建验收。
 # 用法：bash scripts/verify-2362.sh <r1-order-snapshot|r2-cap|r3-order-reject|r4-order-amount|r5-build-h5|r6-build-weapp>
 set -uo pipefail

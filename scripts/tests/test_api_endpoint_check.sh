@@ -115,6 +115,59 @@ EOF
 bash "$CHECK" --coverage --main-go "$MAIN_GO" --doc "$WORK/stale.md" --json > "$WORK/cov-stale.json" 2>&1
 [ "$(jq -r '.stale' "$WORK/cov-stale.json")" = "1" ] || fail "stale not detected"
 
+# ------------------------------------------- R4 prefix / empty / method set (#2946)
+check_exit "$FIX/doc-no-prefix.md" 1 "no-prefix"
+[ "$(grep -c '^BAD_PREFIX: ' "$WORK/out-no-prefix.txt")" = "2" ] \
+  || fail "no-prefix: expected 2 BAD_PREFIX lines"
+grep -Fq "BAD_PREFIX: POST /merchant/discount-policies (line 3)" "$WORK/out-no-prefix.txt" \
+  || fail "no-prefix: first bare path not reported verbatim"
+grep -Fq "BAD_PREFIX: PUT /addresses (line 4)" "$WORK/out-no-prefix.txt" \
+  || fail "no-prefix: second bare path not reported verbatim"
+
+# Mixed: one prefixed+registered reference and one bare path.
+cat > "$WORK/mixed.md" <<'EOF'
+`GET /api/users`
+`PUT /addresses`
+EOF
+check_exit "$WORK/mixed.md" 1 "mixed"
+grep -Fq "OK=1 UNKNOWN=1 TOTAL=2" "$WORK/out-mixed.txt" || fail "mixed: expected OK=1 UNKNOWN=1 TOTAL=2"
+
+# Empty document / prose-only document: no references is NOT a pass (#2946 D2).
+: > "$WORK/empty.md"
+check_exit "$WORK/empty.md" 1 "empty"
+grep -Fq "WARN:NO_ENDPOINTS_FOUND" "$WORK/out-empty.txt" || fail "empty: WARN token missing"
+grep -Eq '^OK=' "$WORK/out-empty.txt" && fail "empty: summary line must not be printed"
+
+printf '# Prose only\n\nNo endpoints here, just words.\n' > "$WORK/prose.md"
+check_exit "$WORK/prose.md" 1 "prose"
+grep -Fq "WARN:NO_ENDPOINTS_FOUND" "$WORK/out-prose.txt" || fail "prose: WARN token missing"
+
+# External URLs are not endpoint references (method must be followed by path).
+cat > "$WORK/url.md" <<'EOF'
+See `GET https://example.test/api/users` for details.
+`GET /api/users`
+EOF
+check_exit "$WORK/url.md" 0 "url"
+grep -Fq "OK=1 UNKNOWN=0 TOTAL=1" "$WORK/out-url.txt" || fail "url: external URL counted as reference"
+
+# Method set aligned with the external ENDPOINT_RE (HEAD/OPTIONS included).
+cat > "$WORK/head.md" <<'EOF'
+`HEAD /users`
+EOF
+check_exit "$WORK/head.md" 1 "head"
+grep -Fq "BAD_PREFIX: HEAD /users (line 1)" "$WORK/out-head.txt" || fail "head: HEAD method not recognised"
+
+# --quiet suppresses only OK lines; failure markers always print.
+QUIET_OUT="$(bash "$CHECK" --check "$FIX/doc-no-prefix.md" --main-go "$MAIN_GO" --quiet 2>&1)"
+printf '%s\n' "$QUIET_OUT" > "$WORK/out-quiet.txt"
+grep -Fq "BAD_PREFIX: PUT /addresses (line 4)" "$WORK/out-quiet.txt" \
+  || fail "quiet: BAD_PREFIX must not be suppressed"
+
+# --coverage keeps the /api-only extractor: bare paths are not counted as stale.
+bash "$CHECK" --coverage --doc "$FIX/doc-no-prefix.md" --main-go "$MAIN_GO" --json > "$WORK/cov-noprefix.json" 2>&1
+[ "$(jq -r '.stale' "$WORK/cov-noprefix.json")" = "0" ] \
+  || fail "coverage: bare paths must not be counted (stale != 0)"
+
 # ------------------------------------------------------- input damage -> exit 2
 bash "$CHECK" --extract --main-go "$WORK/missing.go" > "$WORK/bad-main.txt" 2>&1
 [ "$?" = "2" ] || fail "missing main.go should exit 2"

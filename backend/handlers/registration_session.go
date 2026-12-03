@@ -288,7 +288,7 @@ func (h *RegistrationSessionHandler) CreateRegistrationSession(c *gin.Context) {
 			}
 		}
 		log.Printf("[RegistrationSession] create failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create registration session"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建注册会话失败，请稍后重试"})
 		return
 	}
 
@@ -312,23 +312,23 @@ func (h *RegistrationSessionHandler) GetMyRegistrationSession(c *gin.Context) {
 	var session models.RegistrationSession
 	if sessionID != "" {
 		if err := db.Where("id = ?", sessionID).First(&session).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "registration session not found"})
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "注册会话不存在或已失效"})
 			return
 		}
 	} else if code != "" {
 		openid, err := h.resolveOpenid(code)
 		if err != nil {
 			log.Printf("[RegistrationSession] openid resolution failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve wechat identity"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "获取微信身份失败，请重新授权"})
 			return
 		}
 		if err := db.Where("openid = ? AND status = ?", openid, "pending").
 			Order("created_at desc").First(&session).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "no pending registration session"})
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "没有待完成的注册会话，请重新提交"})
 			return
 		}
 	} else {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "code or session_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少注册凭证，请重新进入注册流程"})
 		return
 	}
 
@@ -364,7 +364,7 @@ func (h *RegistrationSessionHandler) GetRegistrationSessionStatus(c *gin.Context
 	db := h.db.WithContext(c.Request.Context())
 	var session models.RegistrationSession
 	if err := db.Where("id = ?", c.Param("id")).First(&session).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "registration session not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "注册会话不存在或已失效"})
 		return
 	}
 
@@ -393,14 +393,14 @@ func (h *RegistrationSessionHandler) RebindRegistrationSession(c *gin.Context) {
 		return
 	}
 	if req.WxCode == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "wx_code is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少微信登录凭证，请重新授权"})
 		return
 	}
 
 	db := h.db.WithContext(c.Request.Context())
 	var session models.RegistrationSession
 	if err := db.Where("id = ?", c.Param("id")).First(&session).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "registration session not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "注册会话不存在或已失效"})
 		return
 	}
 	if session.Status == "completed" {
@@ -408,12 +408,12 @@ func (h *RegistrationSessionHandler) RebindRegistrationSession(c *gin.Context) {
 		return
 	}
 	if session.IAMUserID == nil || *session.IAMUserID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "session has no reserved user"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "注册会话未关联用户，请重新提交"})
 		return
 	}
 
 	if session.OpenID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "session openid missing; please restart registration"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "注册会话缺少微信身份，请重新开始注册"})
 		return
 	}
 	// #2308 v3: 服务端解析 wx_code 的 openid，只有与 session.OpenID 一致才允许绑定，
@@ -440,14 +440,15 @@ func (h *RegistrationSessionHandler) RebindRegistrationSession(c *gin.Context) {
 		"updated_at":     now,
 	}
 	if err := db.Model(&session).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update session: " + err.Error()})
+		log.Printf("[RebindRegistrationSession] failed to update session: %v", err.Error())
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新注册会话失败，请稍后重试"})
 		return
 	}
 
 	var record models.OrderPaymentRecord
 	if err := db.Where("session_id = ? AND status = ?", session.ID, "paid").
 		Order("created_at desc").First(&record).Error; err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "payment not completed for this session"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "本次注册尚未完成支付，请先支付"})
 		return
 	}
 	if err := applySideEffectsAndRecord(db, &record, now); err != nil {
@@ -458,7 +459,7 @@ func (h *RegistrationSessionHandler) RebindRegistrationSession(c *gin.Context) {
 
 	var updated models.RegistrationSession
 	if err := db.Where("id = ?", session.ID).First(&updated).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to reload session"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "重新读取注册会话失败，请稍后重试"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
@@ -503,7 +504,7 @@ func marshalForm(form registerForm) string {
 func (h *RegistrationSessionHandler) UploadSessionIDPhoto(c *gin.Context) {
 	sessionID := c.Param("id")
 	if sessionID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "session id required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "缺少注册会话标识，请重新进入注册流程"})
 		return
 	}
 
@@ -515,7 +516,7 @@ func (h *RegistrationSessionHandler) UploadSessionIDPhoto(c *gin.Context) {
 
 	side := c.PostForm("side")
 	if side != "front" && side != "back" && side != "other" && side != "intro" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "invalid side, must be front, back, other, or intro"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40004, "message": "照片类型无效，只能是正面、反面、其他或介绍图"})
 		return
 	}
 
@@ -540,18 +541,18 @@ func (h *RegistrationSessionHandler) UploadSessionIDPhoto(c *gin.Context) {
 	c.Request.ParseMultipartForm(10 << 20)
 	file, err := c.FormFile("file")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "no file uploaded"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请先选择要上传的文件"})
 		return
 	}
 
 	mimeType := file.Header.Get("Content-Type")
 	if mimeType != "image/jpeg" && mimeType != "image/png" && mimeType != "image/webp" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "only JPEG, PNG, WebP allowed"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "仅支持 JPEG、PNG、WebP 格式的图片"})
 		return
 	}
 
 	if file.Size > 5*1024*1024 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "file too large, max 5MB"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "文件过大，最大支持 5MB"})
 		return
 	}
 
@@ -560,7 +561,7 @@ func (h *RegistrationSessionHandler) UploadSessionIDPhoto(c *gin.Context) {
 
 	reader, err := file.Open()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50002, "message": "failed to open file"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50002, "message": "打开上传文件失败，请重新上传"})
 		return
 	}
 	defer reader.Close()
@@ -568,7 +569,7 @@ func (h *RegistrationSessionHandler) UploadSessionIDPhoto(c *gin.Context) {
 	storage := services.NewMediaStorage()
 	if err := storage.Upload(c.Request.Context(), filename, reader, mimeType); err != nil {
 		log.Printf("session id photo upload failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "failed to save file"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "保存上传文件失败，请稍后重试"})
 		return
 	}
 
@@ -598,13 +599,13 @@ func (h *RegistrationSessionHandler) UploadSessionIDPhoto(c *gin.Context) {
 
 	if err := h.db.Model(&session).Update("form_data", marshalForm(form)).Error; err != nil {
 		log.Printf("session form_data update failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "failed to save photo reference"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存照片记录失败，请稍后重试"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "upload success",
+		"message": "上传成功",
 		"data": gin.H{
 			"side":     side,
 			"file_key": filename,

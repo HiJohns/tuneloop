@@ -1,0 +1,34 @@
+# build=1.0.913ab69 # commit=913ab692cec04c87b19aa4904d91103fe5951c1a # dirty=false
+# tree=913ab692cec04c87b19aa4904d91103fe5951c1a
+
+--- eslint ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 at_ms=1796235355316 wait_ms=499
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 wait_ms=499
+
+/tmp/opencode/tuneloop/wt-2841/frontend-pc/src/pages/MerchantManagement.jsx
+  47:5  warning  'fetchMerchants' was used before it was defined                                                                    no-use-before-define
+  48:6  warning  React Hook useEffect has a missing dependency: 'fetchMerchants'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 2 problems (0 errors, 2 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796235358539 hold_ms=3223
+ESLINT_EXIT=0
+ESLINT_ERRORS=0
+--- npm run build (tail) ---
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 4109 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-D_PgPwYX.css     38.19 kB │ gzip:   7.11 kB
+dist/assets/index-L9GDLEDz.js   2,644.38 kB │ gzip: 816.12 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 43.62s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796235403611 hold_ms=44778
+BUILD_EXIT=0
+# RESULT=PASS

@@ -1,20 +1,20 @@
 {
   "schema_version": 1,
   "issue": 2375,
-  "build": "1.0.f727fb516",
-  "commit": "f727fb516b93f8e354dce25ae53249dca20d5c50",
+  "build": "1.0.effcc7e2c",
+  "commit": "effcc7e2cd3f4217822ff7b480149d95b16be4b2",
   "dirty": false,
-  "environment": "backend handlers role tests on PG 127.0.0.1:15433; frontend-pc build; evidence commit f727fb516",
+  "environment": "backend handlers role tests on PG 127.0.0.1:15433; frontend-pc build; bundle regenerated at 0610d57c9 by scripts/verify-2911.sh (#2911)",
   "rows": [
     {
       "id": "R1",
-      "command": "bash scripts/verify-2375.sh r1-role-errors",
+      "command": "bash scripts/verify-2911.sh regen-r1",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2375/R1-role-errors.txt"
       ],
       "assert": "exit 0；含 --- PASS: TestCreateUserRoleErrors_2375",
-      "actual": "PASS：创建时 IAM 404 → HTTP 200 + role_errors ≥1，用户行仍存在",
+      "actual": "PASS：创建时 IAM 404 → HTTP 200 + role_errors ≥1，用户行仍存在（0610d57c9 重跑）",
       "expected": "PASS",
       "negative": "角色失败导致 500/回滚 → FAIL",
       "negative_result": "断言失败即 exit 1",
@@ -22,13 +22,13 @@
     },
     {
       "id": "R2",
-      "command": "bash scripts/verify-2375.sh r2-role-update",
+      "command": "bash scripts/verify-2911.sh regen-r2",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2375/R2-role-update.txt"
       ],
       "assert": "exit 0；含 --- PASS: TestUpdateUserRole_2375；用例断言 mock 调用次数与 audit 行数",
-      "actual": "PASS：users.role 更新；IAM role/template 各 1 次；audit 1 行",
+      "actual": "PASS：users.role 更新；IAM role/template 各 1 次；audit 1 行（0610d57c9 重跑）",
       "expected": "PASS",
       "negative": "只改本地未调 IAM → FAIL",
       "negative_result": "断言失败即 exit 1",
@@ -36,13 +36,13 @@
     },
     {
       "id": "R3",
-      "command": "bash scripts/verify-2375.sh r3-forbidden",
+      "command": "bash scripts/verify-2911.sh regen-r3",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2375/R3-forbidden.txt"
       ],
       "assert": "exit 0；含 --- PASS: TestUpdateUserRoleForbidden_2375",
-      "actual": "PASS：merchant_admin 白名单外 403；跨租户 404",
+      "actual": "PASS：merchant_admin 白名单外 403；跨租户 404（0610d57c9 重跑）",
       "expected": "PASS",
       "negative": "提权/跨租户通过 → FAIL",
       "negative_result": "断言失败即 exit 1",
@@ -50,41 +50,41 @@
     },
     {
       "id": "R4",
-      "command": "bash scripts/verify-2375.sh r4-list-role",
+      "command": "bash scripts/verify-2911.sh regen-r4",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2375/R4-list-role.txt"
       ],
-      "assert": "exit 0；含 built in 且首行 PROVENANCE",
-      "actual": "PASS：frontend-pc vite build built in；首行 provenance",
+      "assert": "exit 0；含 ✓ built in 且首行为合法 provenance",
+      "actual": "PASS：frontend-pc vite build ✓ built in；首行 provenance 合法（0610d57c9 重跑）",
       "expected": "PASS",
-      "negative": "构建失败 → exit 1",
-      "negative_result": "构建失败即 exit 1",
+      "negative": "构建失败或日志只有首行无构建输出 → FAIL",
+      "negative_result": "构建失败/缺 ✓ built in 即 exit 1",
       "pass": true
     },
     {
       "id": "R5",
-      "command": "bash scripts/verify-2375.sh r5-pending",
+      "command": "bash scripts/verify-2911.sh regen-r5",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2375/R5-update-pending.txt"
       ],
-      "assert": "exit 0；含 --- PASS: TestUpdateUserPendingRoleErrors_2375",
-      "actual": "PASS：pending 用户 IAM role 404 → HTTP 200 + role_errors；本地 role 已更新",
+      "assert": "exit 0；含 --- PASS: TestUpdateUserUnknownStatusKeepsRoleErrors_2375",
+      "actual": "PASS：不可判定用户态 IAM role 404 → HTTP 200 + role_errors；本地 role 已更新（0610d57c9 真跑现名用例）",
       "expected": "PASS",
-      "negative": "返回 500 → FAIL",
-      "negative_result": "断言失败即 exit 1",
+      "negative": "返回 500 或零匹配假绿（缺 --- PASS: 现名用例）→ FAIL",
+      "negative_result": "断言失败或零用例守卫命中即 exit 1",
       "pass": true
     },
     {
       "id": "R6",
-      "command": "bash scripts/verify-2375.sh r6-iam-params",
+      "command": "bash scripts/verify-2911.sh regen-r6",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2375/R6-iam-mapping.txt"
       ],
       "assert": "exit 0；含 --- PASS: TestUpdateUserRoleIAMPayload_2375",
-      "actual": "PASS：org_id=existingUser.OrgID；repair_technician→repair_technician，merchant_staff→STAFF",
+      "actual": "PASS：org_id=existingUser.OrgID；repair_technician→repair_technician，merchant_staff→STAFF（0610d57c9 重跑）",
       "expected": "PASS",
       "negative": "org/role 与预期不符 → FAIL",
       "negative_result": "断言失败即 exit 1",
@@ -92,17 +92,17 @@
     },
     {
       "id": "R7",
-      "command": "grep -q 'RESULT: PASS' docs/evidence/2375/R7-role-column.md",
-      "exit": 1,
+      "command": "bash scripts/verify-2911.sh regen-r7",
+      "exit": 0,
       "artifacts": [
         "docs/evidence/2375/R7-role-column.md"
       ],
-      "assert": "exit 0",
-      "actual": "PENDING：Owner 角色列真机回执未签（Developer 不代签）",
+      "assert": "exit 0；正文 executor: user / preweb 1.0.95 / RESULT: PASS 原样保留（#2911 只前置 provenance 首行）",
+      "actual": "已签 PASS（2026-11-24，preweb 1.0.95 / build c8b44252b）",
       "expected": "PASS",
-      "negative": "回执缺失 → exit 1",
-      "negative_result": "RESULT: PENDING → exit 1",
-      "pass": false
+      "negative": "回执正文被改写或代签 → FAIL",
+      "negative_result": "题名/版本/结果任一缺失即 exit 1",
+      "pass": true
     }
   ]
 }

@@ -1,0 +1,259 @@
+# build=1.0.24612fb # commit=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2 # dirty=false
+GENERATED_AT_HEAD=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2
+FIX_REF=24612fb36a6e262c87dd3b7454ccba1c3b9c9aa2
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 at_ms=1796281329831 wait_ms=201
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-d30c3617 wait_ms=201
+TOTAL_BIND_SITES=181
+BIND_SITES=108
+CODE_40002=107
+CODE_OTHER=1
+VIOLATION_EXIT=1
+KNOWN_VIOLATION=INSTRUMENT_BATCH_IMPORT_445
+HANDWRITTEN_BIND_SITES=88
+HANDWRITTEN_OK=15
+HANDWRITTEN_MIXED=16
+HANDWRITTEN_PURE=50
+HANDWRITTEN_UNHANDLED=7
+HANDWRITTEN_ALLOWLISTED=0
+HANDWRITTEN_VIOLATION=73
+VIOLATION=73
+UNRESOLVED=0
+ANCHOR_COVERED=93
+ANCHOR_MISS=0
+ANCHOR_NEW=15
+BASELINE_MISS=0
+BASELINE_DIFF=15
+HANDWRITTEN_NEW=0
+ALLOWLIST_UNKNOWN=0
+BASELINE_WRITTEN=0
+OK: api.go:CreateCategory line=864 code=40002
+OK: api.go:UpdateCategory line=931 code=40002
+OK: api.go:UpdateCategorySort line=1063 code=40002
+OK: appeal.go:ResolveAppeal line=212 code=40002
+OK: appeal.go:SubmitAppeal line=460 code=40002
+VIOLATION: assessment.go:SubmitAssessment line=101 class=VIOLATION_PURE code=40001 err != nil
+VIOLATION: audit_log.go:ExportAuditLogs line=148 class=VIOLATION_PURE code=40001 err != nil
+VIOLATION: auth.go:Callback line=100 class=VIOLATION_UNHANDLED code=None reverse-form
+OK: auth.go:PostLogin line=345 code=40002
+OK: auth.go:PostRegister line=404 code=40002
+VIOLATION: auth.go:WxLogin line=628 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: auth.go:WxLoginSelect line=1049 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: auth.go:WxPhone line=1110 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: auth.go:WxPhoneCode line=1138 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: auth.go:Refresh line=1223 class=VIOLATION_PURE code=40002 err != nil
+OK: banner.go:CreateBanner line=66 code=40002
+OK: banner.go:UpdateBanner line=135 code=40002
+OK: billing.go:UpsertSettlementConfig line=303 code=40002
+OK: client_error.go:ClientError line=60 code=40002
+OK: confirmation_session.go:Create line=67 code=40002
+VIOLATION: confirmation_session.go:Reject line=274 class=VIOLATION_PURE code=40001 err != nil
+OK: coupon_pricing.go:ValidateCoupon line=64 code=40002
+OK: discount.go:CreateDiscountPolicy line=26 code=40002
+OK: discount.go:CreateDiscountCode line=73 code=40002
+OK: discount.go:ApplyDiscountCode line=145 code=40002
+VIOLATION: face_review.go:Review line=267 class=VIOLATION_PURE code=40002 err != nil
+OK: face_verify.go:Token line=46 code=40002
+OK: face_verify.go:Result line=105 code=40002
+VIOLATION: forwarding_session.go:ShipForwardingSession line=166 class=VIOLATION_UNHANDLED code=None discard-call
+VIOLATION: forwarding_session.go:ReceiveForwardingSession line=207 class=VIOLATION_UNHANDLED code=None discard-call
+VIOLATION: forwarding_session.go:LastMileForwardingSession line=270 class=VIOLATION_PURE code=40002 err != nil
+OK: gift_policies.go:UpdateGiftPolicy line=134 code=40002
+OK: gift_policies.go:UpdatePointSettings line=223 code=40002
+OK: guarantor.go:CreateGuarantor line=77 code=40002
+OK: guarantor.go:OCRIDCard line=144 code=40002
+OK: iam_orphan.go:Purge line=320 code=40002
+OK: iam_proxy.go:CreateUser line=282 code=40002
+OK: iam_proxy.go:UpdateIAMUser line=578 code=40002
+VIOLATION: instrument.go:CreateInstrument line=283 class=VIOLATION_PURE code=40001 err != nil
+VIOLATION: instrument.go:UpdateInstrument line=546 class=VIOLATION_PURE code=40001 err != nil
+VIOLATION: instrument.go:BatchUpdateInstrumentStatus line=877 class=VIOLATION_PURE code=40001 err != nil
+OK: instrument.go:UpdateInstrumentStatus line=957 code=40002
+OK: instrument.go:BatchDeleteInstruments line=1177 code=40002
+VIOLATION: instrument.go:SortInstrument line=1225 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: instrument_batch_import.go:ExecuteBatchImport line=444 class=VIOLATION_EXIT code=40001 err != nil
+VIOLATION: instrument_loss.go:Register line=160 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: instrument_loss.go:Restore line=355 class=VIOLATION_PURE code=40002 err != nil
+OK: instrument_media.go:CreateInstrumentMedia line=87 code=40002
+VIOLATION: instrument_media.go:SetMediaDisplay line=291 class=VIOLATION_PURE code=40002 err != nil
+OK: instrument_promo_override.go:UpdateInstrumentPromoOverride line=63 code=40002
+OK: inventory.go:TransferInventory line=132 code=40002
+OK: inventory.go:BatchUpdateRent line=411 code=40002
+VIOLATION: invoice.go:Submit line=201 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: label.go:CreateLabel line=66 class=VIOLATION_PURE code=40001 err != nil
+VIOLATION: label.go:MergeLabels line=147 class=VIOLATION_PURE code=40001 err != nil
+OK: lease.go:CreateLease line=129 code=40002
+OK: lease.go:UpdateLease line=188 code=40002
+OK: lease.go:CreateDeposit line=344 code=40002
+OK: lease.go:UpdateDeposit line=400 code=40002
+OK: mall_image.go:CreateMallImage line=56 code=40002
+OK: mall_image.go:UpdateMallImage line=111 code=40002
+OK: member_invite_2114.go:ApplySiteMembership line=134 code=40002
+OK: member_invite_2114.go:RejectInvite line=338 code=40002
+OK: member_invite_2114.go:InviteToMerchant line=383 code=40002
+OK: member_invite_2114.go:InvitePlatformStaff line=485 code=40002
+OK: membership_benefits.go:UpdateLevelBenefits line=47 code=40002
+OK: membership_level.go:CreateMembershipLevel line=30 code=40002
+OK: membership_level.go:UpdateMembershipLevel line=55 code=40002
+OK: merchant.go:CreateMerchant line=198 code=40002
+OK: merchant.go:UpdateSelfMerchant line=729 code=40002
+OK: merchant.go:UpdateMerchant line=807 code=40002
+VIOLATION: merchant_invoice.go:Reply line=117 class=VIOLATION_PURE code=40002 err != nil
+OK: merchant_member.go:AddMember line=145 code=40002
+OK: merchant_member.go:UpdateMemberRole line=500 code=40002
+OK: merchant_member.go:TransferOwnership line=1007 code=40002
+OK: merchant_rebate.go:UpdateMerchantRebateOptIn line=32 code=40002
+VIOLATION: order.go:PayOrder line=770 class=VIOLATION_UNHANDLED code=None discard-call
+VIOLATION: order.go:ReturnOrder line=952 class=VIOLATION_UNHANDLED code=None bare-call
+VIOLATION: order.go:StaffCancelOrder line=1308 class=VIOLATION_UNHANDLED code=None discard-call
+VIOLATION: order.go:AdminUpdateOrder line=1727 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: outbound.go:ConfirmOutbound line=74 class=VIOLATION_PURE code=40001 err != nil
+OK: payment_calculate.go:CalculatePayment line=42 code=40002
+VIOLATION: pending_order.go:CreatePendingOrder line=46 class=VIOLATION_MIXED code=40002 mixed-condition
+OK: permission_manage.go:SetUserPermissions line=119 code=40002
+OK: permission_manage.go:SetUserRole line=168 code=40002
+OK: platform_staff.go:Create line=145 code=40002
+OK: points_policy.go:CreatePointsPolicy line=95 code=40002
+OK: points_policy.go:UpdatePointsPolicy line=139 code=40002
+OK: pricing.go:UpdateMerchantPricingConfig line=119 code=40002
+OK: pricing.go:BatchSetInstrumentPricing line=254 code=40002
+OK: property.go:CreateProperty line=150 code=40002
+OK: property.go:UpdateProperty line=237 code=40002
+OK: property.go:CreatePropertyOption line=321 code=40002
+OK: property.go:ConfirmPropertyValue line=371 code=40002
+OK: property.go:MergePropertyValues line=495 code=40002
+VIOLATION: public.go:SetHomeMenuConfig line=761 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: quote.go:SubmitQuote line=32 class=VIOLATION_PURE code=40001 err != nil
+OK: registration_session.go:CreateRegistrationSession line=133 code=40002
+OK: registration_session.go:RebindRegistrationSession line=391 code=40002
+OK: renewal.go:CalculateRenewal line=137 code=40002
+OK: renewal.go:ConfirmRenewal line=230 code=40002
+VIOLATION: repair.go:RejectRepair line=182 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: repair.go:ReassignRepair line=303 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: repair.go:AddRecord line=359 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_admin.go:CreateAppeal line=113 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_admin.go:ReviewAppeal line=226 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_admin.go:ForwardAppeal line=261 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_config.go:SetRepairSetting line=51 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: repair_config.go:SetSiteShippingFee line=141 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_config.go:SetCheckFee line=184 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_request.go:UpdateTracking line=352 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: repair_request.go:AddRecord line=438 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_request.go:TransitProcess line=593 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_request.go:TransitRelay line=709 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_request.go:ReturnShipping line=834 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: repair_request.go:Requote line=1061 class=VIOLATION_PURE code=40001 err != nil
+VIOLATION: repair_service.go:Create line=450 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_service.go:SelectTechnician line=807 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_service.go:Reassign line=895 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_service.go:Quote line=1019 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: repair_service.go:DeclineQuote line=1133 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_service.go:Ship line=1202 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_service.go:Receive line=1252 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: repair_service.go:AddLegFee line=1347 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: repair_service.go:Adjust line=1397 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: repair_service.go:Dispatch line=1577 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: repair_service.go:Review line=1788 class=VIOLATION_MIXED code=40002 mixed-condition
+OK: role_manage.go:CreateRole line=125 code=40002
+OK: role_manage.go:UpdateRole line=176 code=40002
+VIOLATION: settings.go:UpsertGlobalSetting line=85 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: settings.go:UpsertSetting line=133 class=VIOLATION_PURE code=40002 err != nil
+OK: setup.go:InitializeSystem line=62 code=40002
+OK: site.go:CreateSite line=254 code=40002
+OK: site.go:UpdateSite line=673 code=40002
+OK: site_member.go:AddMember line=88 code=40002
+OK: site_member.go:UpdateMemberRole line=182 code=40002
+OK: smtp_config.go:UpdateSMTPConfig line=71 code=40002
+OK: smtp_config.go:TestSMTPConfig line=104 code=40002
+OK: staff_invite.go:AcceptInvite line=183 code=40002
+OK: staff_invite.go:SendStaffInvite line=454 code=40002
+OK: technician_profile.go:Create line=137 code=40002
+OK: technician_profile.go:Update line=199 code=40002
+OK: technician_profile.go:SetStatus line=248 code=40002
+VIOLATION: transit_order.go:TransitOrderReceive line=22 class=VIOLATION_MIXED code=40001 mixed-condition
+VIOLATION: transit_order.go:TransitOrderRepack line=71 class=VIOLATION_MIXED code=40001 mixed-condition
+VIOLATION: transit_route.go:CreateTransitRoute line=29 class=VIOLATION_PURE code=40001 err != nil
+VIOLATION: transit_site_admin.go:CreateAdminTransitSite line=80 class=VIOLATION_PURE code=40001 err != nil
+VIOLATION: transit_site_admin.go:UpdateAdminTransitSite line=211 class=VIOLATION_PURE code=40001 err != nil
+OK: transit_site_admin.go:AddTransitSiteMember line=429 code=40002
+VIOLATION: transit_site_admin.go:UpdateTransitSiteMemberRole line=494 class=VIOLATION_PURE code=40001 err != nil
+OK: user.go:SyncUser line=37 code=40002
+OK: user_address.go:CreateAddress line=156 code=40002
+OK: user_address.go:UpdateAddress line=231 code=40002
+OK: user_change_password.go:ChangePasswordSelf line=51 code=40002
+OK: user_management.go:Update line=145 code=40002
+OK: user_management.go:GrantPoints line=407 code=40002
+OK: user_management_idcard.go:UpdateIdCard line=36 code=40002
+OK: user_onboarding.go:CompleteOnboarding line=72 code=40002
+VIOLATION: user_rental.go:CreateOrder line=412 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: user_rental.go:BatchCreateOrder line=1020 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: user_rental.go:CalculateRental line=1571 class=VIOLATION_MIXED code=40002 mixed-condition
+VIOLATION: user_settlement.go:ConfirmSettlement line=153 class=VIOLATION_UNHANDLED code=None no-response
+OK: user_staff.go:CreateUser line=207 code=40002
+OK: user_staff.go:UpdateUser line=1450 code=40002
+OK: user_staff.go:UpdateCurrentUser line=1993 code=40002
+OK: user_staff.go:BatchDeleteUsers line=2309 code=40002
+OK: user_staff.go:ResetPassword line=2373 code=40002
+OK: user_staff.go:WxBindCurrentUser line=2641 code=40002
+OK: user_staff.go:WxMergeCurrentUser line=2702 code=40002
+OK: warehouse.go:UpdateShipping line=176 code=40002
+OK: warehouse.go:ConfirmDelivery line=326 code=40002
+OK: warehouse.go:InspectReturn line=526 code=40002
+OK: warehouse.go:AssessDamage line=876 code=40002
+VIOLATION: warning.go:CreateWarning line=69 class=VIOLATION_MIXED code=40001 mixed-condition
+OK: warning.go:UpdateWarningSettings line=135 code=40002
+OK: warning.go:UpdateWarningStatus line=154 code=40002
+OK: webhook_config.go:UpdateMerchantWebhook line=67 code=40002
+VIOLATION: wechat_bind.go:ConfirmBind line=160 class=VIOLATION_PURE code=40002 err != nil
+VIOLATION: wechat_bind.go:MergeBind line=304 class=VIOLATION_PURE code=40002 err != nil
+OK: wechatpay_prepay.go:PrepayOrder line=57 code=40002
+OK: wechatpay_prepay.go:QueryPayment line=678 code=40002
+BASELINE_DIFF: client_error.go:ClientError baseline=VIOLATION_PURE current=COMPLIANT_BINDMSG
+BASELINE_DIFF: member_invite_2114.go:ApplySiteMembership baseline=VIOLATION_MIXED current=COMPLIANT_BINDMSG
+BASELINE_DIFF: member_invite_2114.go:RejectInvite baseline=VIOLATION_UNHANDLED current=COMPLIANT_BINDMSG
+BASELINE_DIFF: member_invite_2114.go:InviteToMerchant baseline=VIOLATION_MIXED current=COMPLIANT_BINDMSG
+BASELINE_DIFF: member_invite_2114.go:InvitePlatformStaff baseline=VIOLATION_MIXED current=COMPLIANT_BINDMSG
+BASELINE_DIFF: smtp_config.go:TestSMTPConfig baseline=VIOLATION_PURE current=COMPLIANT_BINDMSG
+BASELINE_DIFF: staff_invite.go:AcceptInvite baseline=VIOLATION_PURE current=COMPLIANT_BINDMSG
+BASELINE_DIFF: staff_invite.go:SendStaffInvite baseline=VIOLATION_MIXED current=COMPLIANT_BINDMSG
+BASELINE_DIFF: technician_profile.go:Create baseline=VIOLATION_PURE current=COMPLIANT_BINDMSG
+BASELINE_DIFF: technician_profile.go:Update baseline=VIOLATION_PURE current=COMPLIANT_BINDMSG
+BASELINE_DIFF: technician_profile.go:SetStatus baseline=VIOLATION_MIXED current=COMPLIANT_BINDMSG
+BASELINE_DIFF: user.go:SyncUser baseline=VIOLATION_PURE current=COMPLIANT_BINDMSG
+BASELINE_DIFF: user_change_password.go:ChangePasswordSelf baseline=VIOLATION_PURE current=COMPLIANT_BINDMSG
+BASELINE_DIFF: user_staff.go:BatchDeleteUsers baseline=VIOLATION_MIXED current=COMPLIANT_BINDMSG
+BASELINE_DIFF: user_staff.go:ResetPassword baseline=VIOLATION_MIXED current=COMPLIANT_BINDMSG
+RED: VIOLATION,VIOLATION_EXIT
+BASELINE_SOURCE=docs/ops/bind-handwritten-baseline.txt
+ANCHOR_SOURCE=docs/ops/bind-exit-anchors.txt
+SCAN_EXIT=1
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796281330322 hold_ms=491
+--- scope lines (8 files)
+OK: client_error.go:ClientError line=60 code=40002
+OK: member_invite_2114.go:ApplySiteMembership line=134 code=40002
+OK: member_invite_2114.go:RejectInvite line=338 code=40002
+OK: member_invite_2114.go:InviteToMerchant line=383 code=40002
+OK: member_invite_2114.go:InvitePlatformStaff line=485 code=40002
+OK: smtp_config.go:UpdateSMTPConfig line=71 code=40002
+OK: smtp_config.go:TestSMTPConfig line=104 code=40002
+OK: staff_invite.go:AcceptInvite line=183 code=40002
+OK: staff_invite.go:SendStaffInvite line=454 code=40002
+OK: technician_profile.go:Create line=137 code=40002
+OK: technician_profile.go:Update line=199 code=40002
+OK: technician_profile.go:SetStatus line=248 code=40002
+OK: user.go:SyncUser line=37 code=40002
+OK: user_change_password.go:ChangePasswordSelf line=51 code=40002
+OK: user_staff.go:CreateUser line=207 code=40002
+OK: user_staff.go:UpdateUser line=1450 code=40002
+OK: user_staff.go:UpdateCurrentUser line=1993 code=40002
+OK: user_staff.go:BatchDeleteUsers line=2309 code=40002
+OK: user_staff.go:ResetPassword line=2373 code=40002
+OK: user_staff.go:WxBindCurrentUser line=2641 code=40002
+OK: user_staff.go:WxMergeCurrentUser line=2702 code=40002
+HANDWRITTEN_BIND_SITES=88
+SCOPE_OK=21
+SCOPE_VIOLATION=0
+SCOPE_ALLOWLISTED=0
+UNRESOLVED=0
+ANCHOR_MISS=0
+DELTA_HANDWRITTEN_OK=15
+GATE_METRICS_MISSING=0

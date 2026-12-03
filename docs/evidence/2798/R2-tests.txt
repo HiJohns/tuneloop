@@ -1,0 +1,15 @@
+# build=1.0.6e86ae26f # commit=6e86ae26fc625f3cad414eca9c509b869b03b6d1 # dirty=false
+
+## R2 受影响用例回归（码/状态不变）
+TESTS_RUN=3
+TESTS_PASS=3
+TESTS_FAIL=0
+GO_TEST_EXIT=0
+--- PASS: TestPostRegister_NoPassword_WxBind_FullFlow (1.06s)
+--- PASS: TestMigrateMergedAccountLocal_2445 (1.03s)
+--- PASS: TestConfirmBind_MissingParams (0.91s)
+ASSERT TESTS_RUN=3 OK(min=3)
+ASSERT TESTS_PASS=3 OK(min=3)
+ASSERT TESTS_FAIL=0 OK
+ASSERT GO_TEST_EXIT=0 OK
+RESULT: PASS

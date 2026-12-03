@@ -427,7 +427,7 @@ func AddTransitSiteMember(c *gin.Context) {
 
 	var input addMemberInput
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	// 角色收敛：中转仅两类

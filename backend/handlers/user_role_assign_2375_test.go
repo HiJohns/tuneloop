@@ -235,8 +235,13 @@ func TestUpdateUserRoleForbidden_2375(t *testing.T) {
 	rec.mu.Unlock()
 }
 
-// R5：pending 账号角色端点 404 → HTTP 200 + role_errors（不 500），本地 role 已更新。
-func TestUpdateUserPendingRoleErrors_2375(t *testing.T) {
+// R5：IAM 用户详情**不可判定**（mock 对 GET 只返回 `{"code":20000}`）→ 沿用既有路径：
+// 角色端点 404 → HTTP 200 + role_errors（不 500），本地 role 已更新。
+//
+// #2816 D5：本用例此前被当作「pending → role_errors」的证据，但真正的 pending 语义
+// （IAM status=pending → 顺延 deferred_roles）已由 #2815/#2816 覆盖；这里断言的是
+// 「不可判定 → 既有路径」，断言本身未改。
+func TestUpdateUserUnknownStatusKeepsRoleErrors_2375(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
 	testutil.SetDB(t, db)

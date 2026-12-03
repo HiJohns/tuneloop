@@ -2,9 +2,9 @@ package services
 
 import "testing"
 
-// TestAssertOrderPayableIfEnforced 覆盖 #2327 D4/D12/D13：
+// TestAssertOrderPayableIfEnforced 覆盖 #2327 D4/D12/D13 / #2980：
 //   - enforce=false 时一律放行（线上行为不变）；
-//   - zero 档要区分「乐器本身零押金」（internal/空路径）与「payscore 免押」。
+//   - zero 档区分 payscore 新单（需评测，标的=乐器原价）与历史空路径订单（豁免）。
 func TestAssertOrderPayableIfEnforced(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -21,8 +21,10 @@ func TestAssertOrderPayableIfEnforced(t *testing.T) {
 		{"enforce 开启 reduced 未评估拒绝", "reduced", "payscore", "", 50000, true, false},
 		{"enforce 开启 zero(payscore,押金>0) 未评估拒绝", "zero", "payscore", "", 50000, true, false},
 		{"enforce 开启 zero(payscore,押金>0) 已通过", "zero", "payscore", "approved", 50000, true, true},
-		// #2418 F2：乐器本身零押金（订单押金=0）与信用无关，不得被 enforce 误伤；判据不依赖路径。
-		{"enforce 开启 乐器零押金(payscore) 放行", "zero", "payscore", "", 0, true, true},
+		// #2980（Owner 2026-12-04）：乐器本身零押金不豁免评测，标的=乐器原价；
+		// 仅历史空路径订单（#2418 R3）继续放行。
+		{"enforce 开启 zero(payscore,押金=0) 未评估拒绝", "zero", "payscore", "", 0, true, false},
+		{"enforce 开启 zero(payscore,押金=0) 已通过", "zero", "payscore", "approved", 0, true, true},
 		{"enforce 开启 乐器零押金(历史空路径) 放行", "zero", "", "", 0, true, true},
 		{"enforce 开启 internal reduced 未评估拒绝", "reduced", "internal", "", 50000, true, false},
 		// #2418 F1：full 档同样要求 approved（不再按路径豁免）。
@@ -90,10 +92,14 @@ func TestAssertOrderPayableFullPayscore_2418(t *testing.T) {
 	}
 }
 
-// #2418 R7（复审 F2）：zero + payscore + 订单押金=0（乐器本身零押金）必须放行。
+// #2980（Owner 2026-12-04，取代 #2418 R7）：zero + payscore + 订单押金=0（乐器本身零押金）
+// 同样必须评测，评估标的=乐器原价；仅历史空路径继续豁免。
 func TestAssertOrderPayableZeroDepositPayscore_2418(t *testing.T) {
-	if err := AssertOrderPayableIfEnforced("zero", "payscore", "", 0, true); err != nil {
-		t.Fatalf("production zero-deposit instrument (payscore path) must be payable: %v", err)
+	if err := AssertOrderPayableIfEnforced("zero", "payscore", "", 0, true); err == nil {
+		t.Fatal("zero + payscore + 押金=0 + 未评测 must be rejected (#2980)")
+	}
+	if err := AssertOrderPayableIfEnforced("zero", "payscore", "approved", 0, true); err != nil {
+		t.Fatalf("zero + payscore + 押金=0 + approved must be payable: %v", err)
 	}
 	// 对照：信用免押（押金>0）仍必须评测。
 	if err := AssertOrderPayableIfEnforced("zero", "payscore", "", 50000, true); err == nil {

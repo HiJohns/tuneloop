@@ -1,0 +1,133 @@
+# build=1.0.c9a99df # commit=c9a99dfb5e8d53c3eb0bb57ebe943ae54907ab1a # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 at_ms=1796230913890 wait_ms=209576
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 wait_ms=209576
+[WARNING] No .env file found in common paths
+2026/12/02 17:02:12 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/12/02 17:02:13 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/12/02 17:02:13 [DB] Connected to database 'tuneloop_test_local'
+=== RUN   TestCreateUser2766_ScopeGuardRedGreen
+2026/12/02 17:02:13 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/12/02 17:02:13 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/12/02 17:02:13 [DB] Connected to database 'tuneloop_test_local'
+
+2026/12/02 17:02:14 [32m/tmp/opencode/tuneloop/wt-2766/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[824.395ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:43011, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [#2247] GetOrganization(ebbaf52a-2e36-4e65-8747-781d14af614e) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[3.116ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = 'ebbaf52a-2e36-4e65-8747-781d14af614e' ORDER BY "merchants"."id" LIMIT 1
+2026/12/02 17:02:15 [CreateUser] #2247: cannot resolve merchant for org=ebbaf52a-2e36-4e65-8747-781d14af614e tenant=a6ee248a-ec47-4b68-9fcb-3776b7090307 (fallback to tenant)
+2026/12/02 17:02:15 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[1.270ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = 'a6ee248a-ec47-4b68-9fcb-3776b7090307' AND username = 'redgreen_2766' AND deleted_at IS NULL) AND "users"."tenant_id" = 'a6ee248a-ec47-4b68-9fcb-3776b7090307' ORDER BY "users"."id" LIMIT 1
+GREEN_GUARD_HTTP=403
+GREEN_IAM_CREATE_CALLS=0
+GREEN_ORPHAN_FLAG=0
+GREEN_FAIL=0
+--- PASS: TestCreateUser2766_ScopeGuardRedGreen (1.27s)
+=== RUN   TestCreateUser2766_ScopeMatrix
+
+2026/12/02 17:02:15 [32m/tmp/opencode/tuneloop/wt-2766/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[694.101ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "merchants", "pricing_templates", "sites", "tenants" RESTART IDENTITY CASCADE[0m
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38799, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [#2247] GetOrganization(66dfc03c-27f1-4d86-82dc-cac33ca5f0b4) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[0.649ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = '66dfc03c-27f1-4d86-82dc-cac33ca5f0b4' ORDER BY "merchants"."id" LIMIT 1
+2026/12/02 17:02:15 [CreateUser] #2247: cannot resolve merchant for org=66dfc03c-27f1-4d86-82dc-cac33ca5f0b4 tenant=12d983eb-b99b-4a59-ad51-650e114ef423 (fallback to tenant)
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[1.065ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '12d983eb-b99b-4a59-ad51-650e114ef423' AND username = 'case1_2766' AND deleted_at IS NULL) AND "users"."tenant_id" = '12d983eb-b99b-4a59-ad51-650e114ef423' ORDER BY "users"."id" LIMIT 1
+CASE_SA_DIRECT_HTTP=403
+CASE_SA_DIRECT_CODE=40301
+CASE_SA_DIRECT_CREATES=0
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38799, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [#2247] GetOrganization(66dfc03c-27f1-4d86-82dc-cac33ca5f0b4) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[1.959ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = '66dfc03c-27f1-4d86-82dc-cac33ca5f0b4' ORDER BY "merchants"."id" LIMIT 1
+2026/12/02 17:02:15 [CreateUser] #2247: cannot resolve merchant for org=66dfc03c-27f1-4d86-82dc-cac33ca5f0b4 tenant=12d983eb-b99b-4a59-ad51-650e114ef423 (fallback to tenant)
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[0.671ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '12d983eb-b99b-4a59-ad51-650e114ef423' AND username = 'case2_2766' AND deleted_at IS NULL) AND "users"."tenant_id" = '12d983eb-b99b-4a59-ad51-650e114ef423' ORDER BY "users"."id" LIMIT 1
+CASE_SA_TECH_HTTP=403
+CASE_SA_TECH_CREATES=0
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38799, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [#2247] GetOrganization(66dfc03c-27f1-4d86-82dc-cac33ca5f0b4) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[0.669ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = '66dfc03c-27f1-4d86-82dc-cac33ca5f0b4' ORDER BY "merchants"."id" LIMIT 1
+2026/12/02 17:02:15 [CreateUser] #2247: cannot resolve merchant for org=66dfc03c-27f1-4d86-82dc-cac33ca5f0b4 tenant=12d983eb-b99b-4a59-ad51-650e114ef423 (fallback to tenant)
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[0.646ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '12d983eb-b99b-4a59-ad51-650e114ef423' AND username = 'case3_2766' AND deleted_at IS NULL) AND "users"."tenant_id" = '12d983eb-b99b-4a59-ad51-650e114ef423' ORDER BY "users"."id" LIMIT 1
+2026/12/02 17:02:15 [TenantScope][observe] auto-scope injected for table=sites (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 17:02:15 [TenantScope][observe] auto-scope injected for table=site_members (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38799, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [IAMClient] Created user: user_id=494b69fc-9f31-4e5c-a425-7c6b42777847, status=active
+2026/12/02 17:02:15 [IAMClient] Bound user 494b69fc-9f31-4e5c-a425-7c6b42777847 to org 66dfc03c-27f1-4d86-82dc-cac33ca5f0b4 with role ADMIN (user token)
+2026/12/02 17:02:15 [IAMClient] Incremented perm_version
+2026/12/02 17:02:15 [IAMClient] Assigned role template site_admin to user 494b69fc-9f31-4e5c-a425-7c6b42777847 (via user token)
+CASE_SA_SITE_STAFF_HTTP=200
+CASE_SA_SITE_STAFF_BIND_ORG=66dfc03c-27f1-4d86-82dc-cac33ca5f0b4
+CASE_SA_SITE_STAFF_BIND_OWN_ORG=1
+CASE_SA_SITE_STAFF_MEMBERS=1
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38799, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [#2247] GetOrganization(66dfc03c-27f1-4d86-82dc-cac33ca5f0b4) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[0.520ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = '66dfc03c-27f1-4d86-82dc-cac33ca5f0b4' ORDER BY "merchants"."id" LIMIT 1
+2026/12/02 17:02:15 [CreateUser] #2247: cannot resolve merchant for org=66dfc03c-27f1-4d86-82dc-cac33ca5f0b4 tenant=12d983eb-b99b-4a59-ad51-650e114ef423 (fallback to tenant)
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[1.838ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '12d983eb-b99b-4a59-ad51-650e114ef423' AND username = 'case4_2766' AND deleted_at IS NULL) AND "users"."tenant_id" = '12d983eb-b99b-4a59-ad51-650e114ef423' ORDER BY "users"."id" LIMIT 1
+CASE_SA_SIBLING_HTTP=403
+CASE_SA_SIBLING_CODE=40301
+CASE_SA_SIBLING_CREATES=0
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38799, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [#2247] GetOrganization(12d983eb-b99b-4a59-ad51-650e114ef423) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[0.794ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '12d983eb-b99b-4a59-ad51-650e114ef423' AND username = 'case5_2766' AND deleted_at IS NULL) AND "users"."tenant_id" = '12d983eb-b99b-4a59-ad51-650e114ef423' ORDER BY "users"."id" LIMIT 1
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38799, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [IAMClient] Created user: user_id=1028ab4a-b106-4e2b-8f73-33d5e6399378, status=active
+2026/12/02 17:02:15 [IAMClient] Bound user 1028ab4a-b106-4e2b-8f73-33d5e6399378 to org 12d983eb-b99b-4a59-ad51-650e114ef423 with role STAFF (user token)
+2026/12/02 17:02:15 [IAMClient] Incremented perm_version
+2026/12/02 17:02:15 [IAMClient] Assigned role template merchant_staff to user 1028ab4a-b106-4e2b-8f73-33d5e6399378 (via user token)
+CASE_MA_DIRECT_HTTP=200
+CASE_MA_DIRECT_MEMBERS=1
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38799, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [#2247] GetOrganization(12d983eb-b99b-4a59-ad51-650e114ef423) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 17:02:15 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[0.663ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '12d983eb-b99b-4a59-ad51-650e114ef423' AND username = 'case6_2766' AND deleted_at IS NULL) AND "users"."tenant_id" = '12d983eb-b99b-4a59-ad51-650e114ef423' ORDER BY "users"."id" LIMIT 1
+2026/12/02 17:02:15 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:38799, clientID=test-ns, namespace=test-ns
+2026/12/02 17:02:15 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 17:02:15 [IAMClient] Created user: user_id=51009a06-cc9b-42bc-9cd0-8dbafd0ff783, status=active
+2026/12/02 17:02:15 [CreateUser] bind failed for iam_user=51009a06-cc9b-42bc-9cd0-8dbafd0ff783 org=12d983eb-b99b-4a59-ad51-650e114ef423: user or organization not found: user=51009a06-cc9b-42bc-9cd0-8dbafd0ff783 org=12d983eb-b99b-4a59-ad51-650e114ef423
+2026/12/02 17:02:15 [CreateUser] rollback purge failed for 51009a06-cc9b-42bc-9cd0-8dbafd0ff783: PurgeUser returned status 403: {"code":403}
+2026/12/02 17:02:15 [CreateUser] create_user_orphan iam_user_id=51009a06-cc9b-42bc-9cd0-8dbafd0ff783 reason=bind_failed purge_error=PurgeUser returned status 403: {"code":403}
+CASE_BIND_FAIL_HTTP=500
+CASE_BIND_FAIL_MSG_CJK=1
+CASE_BIND_FAIL_ASCII_LEAK=0
+CASE_BIND_FAIL_ORPHAN=1
+MATRIX_CASES=6
+MATRIX_FAIL=0
+--- PASS: TestCreateUser2766_ScopeMatrix (0.98s)
+PASS
+ok  	tuneloop-backend/handlers	3.518s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796230936342 hold_ms=22452
+GO_TEST_EXIT=0
+R2_OK=1
+# RESULT=PASS

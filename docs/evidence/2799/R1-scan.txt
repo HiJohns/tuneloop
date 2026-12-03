@@ -1,0 +1,19 @@
+# build=1.0.64099ad # commit=64099ade2779481a9e3a2f990e4d8564cf3d1c31 # dirty=false
+--- scan-ascii-messages.sh --check (post-fix)
+CURRENT_TOTAL=1430
+CURRENT_ROWS=1029
+BASELINE_ROWS=1029
+NEW=0
+REMOVED=0
+EXPR_TOTAL=49
+--- per-file (post-fix, batch files)
+backend/handlers/public.go	unique=4	occ=8
+BATCH_FILES=3
+BEFORE_UNIQUE=25
+BEFORE_OCC=45
+AFTER_NON_EXEMPT_UNIQUE=0
+AFTER_NON_EXEMPT_OCC=0
+EXEMPT_UNIQUE=4
+SCAN_EXIT=0
+RESULT: PASS
+ROW=r1

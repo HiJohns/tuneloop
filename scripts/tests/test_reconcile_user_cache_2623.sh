@@ -82,7 +82,8 @@ r1)
   expect NIL_UUID 1 "$(token_of "$OUT" NIL_UUID)"
   expect MISSING_LOCAL 1 "$(token_of "$OUT" MISSING_LOCAL)"
   expect ORPHAN_LOCAL 1 "$(token_of "$OUT" ORPHAN_LOCAL)"
-  expect ROLE_MISMATCH 2 "$(token_of "$OUT" ROLE_MISMATCH)"
+  # #2747：多角色用户 union(fn) 后不再误报；反例 u-fn-negative 仍须报 → 2 + 1 = 3。
+  expect ROLE_MISMATCH 3 "$(token_of "$OUT" ROLE_MISMATCH)"
   expect ROLE_UNVERIFIED 1 "$(token_of "$OUT" ROLE_UNVERIFIED)"
   expect CONTEXT_AMBIGUOUS 1 "$(token_of "$OUT" CONTEXT_AMBIGUOUS)"
   expect MEMBER_ONLY 1 "$(token_of "$OUT" MEMBER_ONLY)"
@@ -130,6 +131,13 @@ r1)
   expect CUSTOMER_ZERO_UUID_NOT_FLAGGED 0 "$CUSTOMER_HIT"
   MULTI_HIT="$(jq -r '[.rows[] | select(.iam_sub == "u-context-multi" and (.category == "TENANT_MISMATCH" or .category == "ORG_MISMATCH"))] | length' "$JSON_OUT" 2>/dev/null || echo 1)"
   expect MULTI_CONTEXT_NOT_FLAGGED_AS_CONTEXT_DIFF 0 "$MULTI_HIT"
+
+  # #2747：允许集合 = map(iam_role) ∪ functional_roles。多角色用户不得再被误报，
+  # 但并集不得变成「放行一切」——反例 u-fn-negative（fn 只含 site_member，本地 site_admin）仍须报。
+  FN_MULTI_FLAGGED="$(jq -r '[.rows[] | select(.iam_sub == "u-fn-multi")] | length' "$JSON_OUT" 2>/dev/null || echo 1)"
+  expect RECONCILE_FN_MULTI_NOT_FLAGGED 1 "$([ "${FN_MULTI_FLAGGED:-1}" = "0" ] && echo 1 || echo 0)"
+  FN_NEG_HIT="$(jq -r '[.rows[] | select(.iam_sub == "u-fn-negative" and .category == "ROLE_MISMATCH")] | length' "$JSON_OUT" 2>/dev/null || echo 0)"
+  expect RECONCILE_FN_NEGATIVE_STILL_FLAGGED 1 "${FN_NEG_HIT:-0}"
 
   # 父链成环：不得死循环，且计入 ORG_UNRESOLVED
   CYCLE_IAM="$TMP/iam-cycle.tsv"

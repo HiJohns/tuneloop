@@ -13,12 +13,17 @@
 #       and a final "TOTAL=<n>" line.
 #
 #   --check FILE [--main-go FILE] [--quiet]
-#       Extracts "METHOD /api/..." references from FILE (backticked or in table
+#       Extracts "METHOD <path>" references from FILE (backticked or in table
 #       cells) and compares each against the registry:
 #         OK: METHOD /api/path
 #         UNKNOWN_ENDPOINT: METHOD /api/path (line N)
-#       Last line: "OK=<n> UNKNOWN=<m> TOTAL=<t>".
-#       Exit: 0 = all known, 1 = at least one unknown, 2 = unusable input.
+#         BAD_PREFIX: METHOD <raw path> (line N)   (#2946: no /api prefix)
+#       Last line: "OK=<n> UNKNOWN=<m> TOTAL=<t>"; BAD_PREFIX counts as unknown.
+#       Zero extracted references print "WARN:NO_ENDPOINTS_FOUND" (no summary
+#       line) and exit 1 — an empty document is NOT a pass (#2946 D2).
+#       --quiet suppresses only OK lines; failures always print.
+#       Exit: 0 = all known, 1 = at least one unknown/bad-prefix/zero refs,
+#             2 = unusable input.
 #
 #   --coverage [--doc FILE] [--main-go FILE] [--json]
 #       api.md coverage of the registry: COVERED/MISSING/STALE/TOTAL/PCT.
@@ -143,27 +148,71 @@ extract_refs() {
   ' "$f"
 }
 
+# --------------------------------------------------- doc extract (--check only)
+# extract_refs_any prints "LINE<TAB>METHOD<TAB>PATH" for endpoint-looking
+# references *including* paths without the /api prefix (#2946). Only --check
+# consumes it: unprefixed references must surface as BAD_PREFIX instead of
+# silently disappearing (the #2772 deviation shape: /merchant/..., /addresses).
+#
+# The method set matches the external ENDPOINT_RE used by
+# ~/.config/opencode/scripts/plan-lint.sh and ops-followup.sh (HEAD/OPTIONS
+# included) so an external trigger can never collapse into TOTAL=0 (#2946 D4).
+# extract_refs() above is intentionally untouched: --coverage keeps its
+# /api-only semantics (#2946 D3).
+extract_refs_any() {
+  local f="$1"
+  [ -f "$f" ] || die "E_FILE_INVALID: file not found: $f"
+  awk '
+    {
+      s = $0
+      while (match(s, /(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)[ \t]+`?\/[^ \t`"|,;)\]]+/)) {
+        ref = substr(s, RSTART, RLENGTH)
+        s = substr(s, RSTART + RLENGTH)
+        gsub(/`/, "", ref)
+        print NR "\t" ref
+      }
+    }
+  ' "$f"
+}
+
 # ------------------------------------------------------------------ check mode
 cmd_check() {
   [ -n "$CHECK_FILE" ] || die "E_FILE_INVALID: --check requires a file"
   [ -f "$CHECK_FILE" ] || die "E_FILE_INVALID: file not found: $CHECK_FILE"
-  local ok=0 unknown=0 total=0 line method path
+  local ok=0 unknown=0 total=0 line method path norm
   require_registry > "$REGFILE" || exit 2
 
   while IFS=$'\t' read -r line ref; do
     [ -n "${ref:-}" ] || continue
     method="${ref%% *}"
     path="${ref#* }"
-    path="$(normalize_path "$path")"
     total=$((total + 1))
-    if grep -Fxq -- "$method $path" "$REGFILE"; then
+    # #2946 D1/D5: a path without the /api prefix is a violation, not something
+    # to auto-complete (auto-completing would make the #2772 documents look OK).
+    # The raw path is printed so the document can be fixed verbatim.
+    case "$path" in
+      /api|/api/*) ;;
+      *)
+        unknown=$((unknown + 1))
+        printf 'BAD_PREFIX: %s %s (line %s)\n' "$method" "$path" "$line"
+        continue
+        ;;
+    esac
+    norm="$(normalize_path "$path")"
+    if grep -Fxq -- "$method $norm" "$REGFILE"; then
       ok=$((ok + 1))
-      [ "$QUIET" = "1" ] || printf 'OK: %s %s\n' "$method" "$path"
+      [ "$QUIET" = "1" ] || printf 'OK: %s %s\n' "$method" "$norm"
     else
       unknown=$((unknown + 1))
-      printf 'UNKNOWN_ENDPOINT: %s %s (line %s)\n' "$method" "$path" "$line"
+      printf 'UNKNOWN_ENDPOINT: %s %s (line %s)\n' "$method" "$norm" "$line"
     fi
-  done < <(extract_refs "$CHECK_FILE")
+  done < <(extract_refs_any "$CHECK_FILE")
+
+  # #2946 D2: zero references must fail loudly (empty file / prose-only).
+  if [ "$total" -eq 0 ]; then
+    printf 'WARN:NO_ENDPOINTS_FOUND\n'
+    return 1
+  fi
 
   printf 'OK=%d UNKNOWN=%d TOTAL=%d\n' "$ok" "$unknown" "$total"
   [ "$unknown" -eq 0 ] || return 1

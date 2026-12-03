@@ -38,28 +38,28 @@ func (h *FaceVerifyHandler) Token(c *gin.Context) {
 	ctx := c.Request.Context()
 	userID := middleware.GetUserID(ctx)
 	if userID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 40104, "message": "not logged in"})
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 40104, "message": "请先登录"})
 		return
 	}
 
 	var req faceVerifyTokenRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err, bindmsg.ScopePerson)})
 		return
 	}
 	if !idCardRegex.MatchString(req.IdCardNo) {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid id_card_no format, must be 18 digits (last may be X)"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "身份证号格式不正确，应为 18 位（末位可为 X）"})
 		return
 	}
 
 	bizToken, err := h.provider.GetToken(req.Name, req.IdCardNo)
 	if err != nil {
 		if err == tencentcloud.ErrNotConfigured {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40012, "message": "face verify not configured"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40012, "message": "人脸核身服务未配置"})
 			return
 		}
 		log.Printf("[FaceVerify] GetToken failed for user %s: %v", userID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50001, "message": "face verify token failed: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50001, "message": "人脸核身凭证获取失败，请稍后重试"})
 		return
 	}
 
@@ -72,13 +72,13 @@ func (h *FaceVerifyHandler) Token(c *gin.Context) {
 	}
 	if err := db.Model(&models.User{}).Where("iam_sub = ?", userID).Updates(updates).Error; err != nil {
 		log.Printf("[FaceVerify] persist user info failed for %s: %v", userID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50002, "message": "failed to save user info"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50002, "message": "保存用户信息失败"})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data": gin.H{
 			"biz_token": bizToken,
 		},
@@ -97,24 +97,24 @@ func (h *FaceVerifyHandler) Result(c *gin.Context) {
 	ctx := c.Request.Context()
 	userID := middleware.GetUserID(ctx)
 	if userID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 40104, "message": "not logged in"})
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 40104, "message": "请先登录"})
 		return
 	}
 
 	var req faceVerifyResultRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
 	passed, similarity, err := h.provider.GetResult(req.BizToken)
 	if err != nil {
 		if err == tencentcloud.ErrNotConfigured {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40012, "message": "face verify not configured"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40012, "message": "人脸核身服务未配置"})
 			return
 		}
 		log.Printf("[FaceVerify] GetResult failed for user %s: %v", userID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "face verify result failed: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50003, "message": "人脸核身结果查询失败，请稍后重试"})
 		return
 	}
 
@@ -128,14 +128,14 @@ func (h *FaceVerifyHandler) Result(c *gin.Context) {
 			"updated_at":         now,
 		}).Error; err != nil {
 			log.Printf("[FaceVerify] persist verification failed for %s: %v", userID, err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "failed to save verification result"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50004, "message": "保存核身结果失败"})
 			return
 		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    20000,
-		"message": "success",
+		"message": "操作成功",
 		"data": gin.H{
 			"passed":     passed,
 			"similarity": similarity,

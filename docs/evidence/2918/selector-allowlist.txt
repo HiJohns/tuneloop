@@ -1,0 +1,8 @@
+# #2918 D8：上游跨仓（beaconiam#500）gated 选择器白名单。
+# 格式：<仓库相对路径>\t<选择器>；空行与 `#` 注释忽略。
+# 这些选择器在本仓 backend/ 下永远零匹配——用例尚未合入 beaconiam upstream，
+# 由 verify-2454.sh 的 require_beaconiam_500_tests 在运行期显式 INFRA-BLOCKED
+# （#2852 R6 已登记）。登记在此仅用于把「跨仓前置」与本单缺陷区分开。
+scripts/verify-2454.sh	^TestAuthorizationCodeGrant_BoundOrgContext_500$
+scripts/verify-2454.sh	^TestAuthorizationCodeGrant_LegacyCodeMultiOrg_OrgNotSelected_500$
+scripts/verify-2454.sh	^(TestSelectOrg_BindsCodeAndIsExchangeable_500|TestSelectOrg_RejectsForeignCode_500)$

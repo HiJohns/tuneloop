@@ -1,0 +1,84 @@
+# build=1.0.c9a99df # commit=c9a99dfb5e8d53c3eb0bb57ebe943ae54907ab1a # dirty=false
+RED_TREE=84dd1a27971b24625869740014bb992c4589d8d3
+FIX_PARENT=84dd1a27971b24625869740014bb992c4589d8d3
+--- RED (84dd1a27971b24625869740014bb992c4589d8d3) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 at_ms=1796230643908 wait_ms=55946
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 wait_ms=55946
+[WARNING] No .env file found in common paths
+2026/12/02 16:57:43 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/12/02 16:57:43 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/12/02 16:57:43 [DB] Connected to database 'tuneloop_test_local'
+
+2026/12/02 16:57:44 [32m/tmp/opencode/tuneloop/wt-2766/tmp/wt-2766-red/backend/handlers/testfixtures/template.go:367 [33mSLOW SQL >= 200ms
+[0m[31;1m[236.934ms] [33m[rows:1][35m SELECT data_type FROM information_schema.columns
+				WHERE table_schema='public' AND table_name='settlements' AND column_name='prepaid_refunded'[0m
+=== RUN   TestCreateUser2766_ScopeGuardRedGreen
+2026/12/02 16:57:44 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/12/02 16:57:44 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/12/02 16:57:44 [DB] Connected to database 'tuneloop_test_local'
+
+2026/12/02 16:57:45 [32m/tmp/opencode/tuneloop/wt-2766/tmp/wt-2766-red/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[742.712ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 16:57:45 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39839, clientID=test-ns, namespace=test-ns
+2026/12/02 16:57:45 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 16:57:45 [#2247] GetOrganization(e8b4e990-8c34-4651-aab8-dc30529ea953) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 16:57:45 [31;1m/tmp/opencode/tuneloop/wt-2766/tmp/wt-2766-red/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[1.477ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = 'e8b4e990-8c34-4651-aab8-dc30529ea953' ORDER BY "merchants"."id" LIMIT 1
+2026/12/02 16:57:45 [CreateUser] #2247: cannot resolve merchant for org=e8b4e990-8c34-4651-aab8-dc30529ea953 tenant=10648313-9469-4b10-85bd-2eaedd6a3672 (fallback to tenant)
+2026/12/02 16:57:45 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/02 16:57:45 [31;1m/tmp/opencode/tuneloop/wt-2766/tmp/wt-2766-red/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[1.838ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '10648313-9469-4b10-85bd-2eaedd6a3672' AND username = 'redgreen_2766' AND deleted_at IS NULL) AND "users"."tenant_id" = '10648313-9469-4b10-85bd-2eaedd6a3672' ORDER BY "users"."id" LIMIT 1
+2026/12/02 16:57:45 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39839, clientID=test-ns, namespace=test-ns
+2026/12/02 16:57:45 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 16:57:45 [IAMClient] Created user: user_id=5703abcd-4100-4961-a705-2d2bd906a32f, status=active
+2026/12/02 16:57:45 [CreateUser] rollback purge failed for 5703abcd-4100-4961-a705-2d2bd906a32f: PurgeUser returned status 403: {"code":403}
+2026/12/02 16:57:45 [CreateUser] create_user_orphan iam_user_id=5703abcd-4100-4961-a705-2d2bd906a32f reason=bind_failed purge_error=PurgeUser returned status 403: {"code":403}
+RED_GUARD_HTTP=500
+RED_IAM_CREATE_CALLS=1
+RED_ORPHAN_FLAG=1
+RED_FAIL=1
+    create_user_2766_test.go:341: RED baseline：修复后仍到达 IAM 创建/绑定路径（http=500 creates=1 orphan=1 msg="IAM bind user to organization failed: user or organization not found: user=5703abcd-4100-4961-a705-2d2bd906a32f org=10648313-9469-4b10-85bd-2eaedd6a3672"）
+--- FAIL: TestCreateUser2766_ScopeGuardRedGreen (1.38s)
+FAIL
+FAIL	tuneloop-backend/handlers	2.852s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796230666336 hold_ms=22428
+RED_GO_TEST_EXIT=1
+--- GREEN (HEAD=c9a99dfb5e8d53c3eb0bb57ebe943ae54907ab1a) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 at_ms=1796230680266 wait_ms=12094
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-f21c8f01 wait_ms=12094
+[WARNING] No .env file found in common paths
+2026/12/02 16:58:15 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/12/02 16:58:16 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/12/02 16:58:16 [DB] Connected to database 'tuneloop_test_local'
+=== RUN   TestCreateUser2766_ScopeGuardRedGreen
+2026/12/02 16:58:16 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local sslmode=disable
+2026/12/02 16:58:16 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_local
+2026/12/02 16:58:16 [DB] Connected to database 'tuneloop_test_local'
+
+2026/12/02 16:58:18 [32m/tmp/opencode/tuneloop/wt-2766/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[791.749ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 16:58:18 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:41527, clientID=test-ns, namespace=test-ns
+2026/12/02 16:58:18 [IAMClient] Obtained client credentials token, expires in 7200s
+2026/12/02 16:58:18 [#2247] GetOrganization(6ebb44c6-df2a-4553-9c08-7eb7c1a13dd8) failed: GetOrganization: IAM response missing org id
+
+2026/12/02 16:58:18 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/merchant_scope_2247.go:25 [35;1mrecord not found
+[0m[33m[1.423ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE org_id = '6ebb44c6-df2a-4553-9c08-7eb7c1a13dd8' ORDER BY "merchants"."id" LIMIT 1
+2026/12/02 16:58:18 [CreateUser] #2247: cannot resolve merchant for org=6ebb44c6-df2a-4553-9c08-7eb7c1a13dd8 tenant=095c56b1-dbee-4f6d-8bb2-b07692e82b57 (fallback to tenant)
+2026/12/02 16:58:18 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/02 16:58:18 [31;1m/tmp/opencode/tuneloop/wt-2766/backend/handlers/user_staff.go:259 [35;1mrecord not found
+[0m[33m[1.320ms] [34;1m[rows:0][0m SELECT * FROM "users" WHERE (tenant_id = '095c56b1-dbee-4f6d-8bb2-b07692e82b57' AND username = 'redgreen_2766' AND deleted_at IS NULL) AND "users"."tenant_id" = '095c56b1-dbee-4f6d-8bb2-b07692e82b57' ORDER BY "users"."id" LIMIT 1
+GREEN_GUARD_HTTP=403
+GREEN_IAM_CREATE_CALLS=0
+GREEN_ORPHAN_FLAG=0
+GREEN_FAIL=0
+--- PASS: TestCreateUser2766_ScopeGuardRedGreen (1.30s)
+PASS
+ok  	tuneloop-backend/handlers	2.565s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796230698579 hold_ms=18313
+GREEN_GO_TEST_EXIT=0
+R1_OK=1
+# RESULT=PASS

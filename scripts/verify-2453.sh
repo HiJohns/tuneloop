@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2453：通知/收据/action_data 金额改用执行净额（NetCash）证据驱动。
 # 用法：bash scripts/verify-2453.sh <r1-receipt|r2-action-data|r3-shortfall|r4-regression|r5-build>
 set -uo pipefail

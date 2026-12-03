@@ -1,0 +1,10 @@
+# build=1.0.efa7ca80b # commit=efa7ca80beadf48c3b4a87203356f627794f350e # dirty=false
+GENERATED_AT_HEAD=26ab3b27fdc9ec6a8e3cbeef11478421f05b75cb
+FIX_REF=efa7ca80beadf48c3b4a87203356f627794f350e
+# 迁移 20261202001_iam_orphan_records + db.go 两处注册 + down/up 回滚
+GO_BUILD=0
+GO_TEST_EXIT=0
+TABLE_EXISTS=1 MODEL_REGISTERED=1 ARTIFACT_REGISTERED=1 DOWN_DROPPED=1
+--- PASS: TestIAMOrphanMigration_2773 (1.29s)
+R1_OK
+# RESULT=PASS

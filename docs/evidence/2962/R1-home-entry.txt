@@ -1,0 +1,71 @@
+# build=1.0.2fc02e9a2 # commit=2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e # dirty=false
+# tree=2fc02e9a2acb11e7ef3d0fddcca01f6652c6a99e generated_at=2026-12-03T14:15:30Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-12ced65c at_ms=1796307319329 wait_ms=-553
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-12ced65c wait_ms=-553
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/worktrees/tuneloop/wt-2962/frontend-mobile
+
+stdout | scripts/page-smoke/staff-cart-2962.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-1 员工身份：H5 首页不渲染 home-cart-entry
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at div
+    at Home (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Home.jsx:112:42)
+    at Router (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: React does not recognize the `scrollWithAnimation` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrollwithanimation` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at div
+    at Home (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Home.jsx:112:42)
+    at Router (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: Received `true` for a non-boolean attribute `enhanced`.
+
+If you want to write it to the DOM, pass a string instead: enhanced="true" or enhanced={value.toString()}.
+    at div
+    at div
+    at div
+    at Home (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Home.jsx:112:42)
+    at Router (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: React does not recognize the `showScrollbar` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `showscrollbar` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at div
+    at Home (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages/Home.jsx:112:42)
+    at Router (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+HOME_STAFF_ENTRY=0
+HOME_CUSTOMER_ENTRY=1
+HOME_GUEST_ENTRY=1
+stderr | scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-4 员工身份：weapp 首页不渲染 home-cart-entry
+Warning: React does not recognize the `scrollIntoView` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrollintoview` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at div
+    at Home (/home/coder/worktrees/tuneloop/wt-2962/frontend-mobile/src/pages-weapp/Home.jsx:171:37)
+
+WEAPP_HOME_STAFF_ENTRY=0
+NAIVE_ENTRY_RED=1
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-1 员工身份：H5 首页不渲染 home-cart-entry
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-2 顾客身份：H5 首页渲染 home-cart-entry
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-3 游客（无 token）：H5 首页渲染 home-cart-entry
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-4 员工身份：weapp 首页不渲染 home-cart-entry
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-5 可证伪负例：修前形态（NaiveCartEntry）被探针判为可见
+
+ Test Files  1 passed (1)
+      Tests  5 passed | 6 skipped (11)
+   Start at  14:15:20
+   Duration  8.39s (transform 1.25s, setup 96ms, collect 4.97s, tests 368ms, environment 1.25s, prepare 769ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796307329301 hold_ms=9972
+VITEST_EXIT=0
+BASE_HOME_STAFF_GUARD_PRESENT=0

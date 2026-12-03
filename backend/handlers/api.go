@@ -863,7 +863,7 @@ func CreateCategory(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
+			"code":    40002,
 			"message": bindmsg.Message(err),
 		})
 		return
@@ -930,7 +930,7 @@ func UpdateCategory(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
+			"code":    40002,
 			"message": bindmsg.Message(err),
 		})
 		return
@@ -1062,7 +1062,7 @@ func UpdateCategorySort(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
+			"code":    40002,
 			"message": bindmsg.Message(err, bindmsg.ScopeCategory),
 		})
 		return
@@ -1087,10 +1087,6 @@ func UpdateCategorySort(c *gin.Context) {
 		"code":    20000,
 		"message": "Category sort updated successfully",
 	})
-}
-
-func GetSites(c *gin.Context) {
-	c.File("data/sites.json")
 }
 
 func HandleUpload(c *gin.Context) {

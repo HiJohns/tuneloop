@@ -13,23 +13,24 @@ func ResolveCreditRiskAmount(tier string, fullDeposit, reducedDeposit, instrumen
 	return wechatpay.ComputeRiskAmount(tier, fullDeposit, reducedDeposit, instrumentPrice)
 }
 
-// RequiresCreditApprovalForOrder 是「订单级」的信用要求判定（#2327 D4/D13 / #2418）。
+// RequiresCreditApprovalForOrder 是「订单级」的信用要求判定（#2327 D4/D13 / #2418 / #2980）。
 //
 // Owner 2026-11-15「三档一致：未 approved 一律不可支付」：
 //   - full 档在 enforce 语义下同样要求 approved（#2418 F1，不再按路径豁免）；
 //   - reduced 档必须 approved；
-//   - zero 档仅当「订单押金为 0」（乐器本身零押金，D3）与信用无关；
-//     信用免押（订单押金 > 0）必须 approved。
+//   - zero 档在 payscore 路径下同样需要 approved（#2980 Owner 2026-12-04：
+//     乐器本身零押金不豁免评测，评估标的 = 乐器原价，见 wechatpay.ComputeRiskAmount）。
 //
-// #2418 F2：零押金判据是**订单押金金额**（depositCents），不是 `deposit_credit_path` 是否为空——
-// 新单一律 `path=payscore`，路径判据会把「乐器本身零押金」误判为需要评测。
-// creditPath 保留参数用于语义追溯，不参与判定。
+// #2980：此前以「订单押金金额」判定 zero 档，会把新单（path=payscore、乐器零押金）
+// 误判为无需评测 → `POST /credit-assessment` 40002、评测页金额恒 0。现在：
+//   - zero + payscore（新单）：需要评测；
+//   - zero + 空路径（#2418 R3 历史订单）：继续豁免，保持兼容。
 func RequiresCreditApprovalForOrder(tier, creditPath string, depositCents int64) bool {
 	switch tier {
 	case models.DepositTierFull:
 		return true
 	case models.DepositTierZero:
-		return depositCents > 0
+		return depositCents > 0 || creditPath == models.DepositCreditPathPayscore
 	case models.DepositTierReduced:
 		return true
 	default:

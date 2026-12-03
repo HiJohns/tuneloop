@@ -509,14 +509,14 @@ export default function FaceVerify() {
     if (loading) return null
     if (status === 'verified') {
       return (
-        <View style={{ padding: 12, backgroundColor: '#f0fdf4', borderRadius: 8, borderWidth: 1, borderColor: '#bbf7d0', marginBottom: 12 }}>
+        <View style={{ padding: 12, backgroundColor: '#f0fdf4', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#bbf7d0', marginBottom: 12 }}>
           <Text style={{ fontSize: 13, color: '#16a34a', fontWeight: '600' }}>✅ 已实名认证</Text>
         </View>
       )
     }
     if (!hasIdPhoto) {
       return (
-        <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderColor: '#fde68a', marginBottom: 12 }}>
+        <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
           <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600' }}>⚠️ 请先上传身份证或学生证照片</Text>
           <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>人脸识别前需先上传身份证件照（学生可上传学生证）。</Text>
           <View onClick={goUploadId} style={{ marginTop: 8 }}>
@@ -527,7 +527,7 @@ export default function FaceVerify() {
     }
     if (status === 'pending_review') {
       return (
-        <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderColor: '#fde68a', marginBottom: 12 }}>
+        <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
           <Text style={{ fontSize: 13, color: '#d97706', fontWeight: '600' }}>⚠️ 实名认证审核中</Text>
           <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>已提交人脸采样，平台员工审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。</Text>
         </View>
@@ -535,7 +535,7 @@ export default function FaceVerify() {
     }
     if (status === 'rejected') {
       return (
-        <View style={{ padding: 12, backgroundColor: '#fef2f2', borderRadius: 8, borderWidth: 1, borderColor: '#fecaca', marginBottom: 12 }}>
+        <View style={{ padding: 12, backgroundColor: '#fef2f2', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fecaca', marginBottom: 12 }}>
           <Text style={{ fontSize: 12, color: '#dc2626', fontWeight: '600' }}>审核未通过，请重新发起人脸识别。</Text>
         </View>
       )
@@ -577,7 +577,7 @@ export default function FaceVerify() {
           <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8, display: 'block' }}>实名认证</Text>
             {renderStatusBar()}
-            <View style={{ marginTop: 12, padding: 12, backgroundColor: '#f0fdf4', borderRadius: 8, borderWidth: 1, borderColor: '#bbf7d0' }}>
+            <View style={{ marginTop: 12, padding: 12, backgroundColor: '#f0fdf4', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#bbf7d0' }}>
               <Text style={{ fontSize: 13, fontWeight: '700', color: '#166534', display: 'block' }}>微信自动核身（腾讯云）</Text>
               <Text style={{ fontSize: 12, color: '#15803d', marginTop: 4, display: 'block' }}>
                 填写真实姓名与身份证号，跳转微信官方核验，通过后自动完成实名认证。

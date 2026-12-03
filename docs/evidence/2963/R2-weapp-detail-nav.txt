@@ -1,0 +1,7 @@
+# build=1.0.0a3c4fbbc0 # commit=0a3c4fbbc0293c96286024201ea5a675a168e722 # dirty=false
+VITEST_EXIT=0
+WEAPP_SN_NAV=/pages-weapp/detail/index?id=inst-1
+WEAPP_RENTED_NAV=/pages-weapp/detail/index?id=inst-2
+WEAPP_CHECKBOX_NO_NAV=1
+# TOKEN_ROWS=4 FAIL=0
+# RESULT=PASS

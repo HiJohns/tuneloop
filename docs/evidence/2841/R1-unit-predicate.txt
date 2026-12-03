@@ -1,0 +1,57 @@
+# build=1.0.913ab69 # commit=913ab692cec04c87b19aa4904d91103fe5951c1a # dirty=false
+# tree=913ab692cec04c87b19aa4904d91103fe5951c1a
+
+TAP version 13
+# UNIT_CASES=6
+# UNIT_NULL_SAFE=1
+# Subtest: SUCCESS_CODES covers query/update (20000) and create (20100)
+ok 1 - SUCCESS_CODES covers query/update (20000) and create (20100)
+  ---
+  duration_ms: 2.912683
+  type: 'test'
+  ...
+# Subtest: {code:20000} is success (query/update)
+ok 2 - {code:20000} is success (query/update)
+  ---
+  duration_ms: 0.410433
+  type: 'test'
+  ...
+# Subtest: {code:20100} is success (create, \#2841 root cause)
+ok 3 - {code:20100} is success (create, \#2841 root cause)
+  ---
+  duration_ms: 0.31219
+  type: 'test'
+  ...
+# Subtest: business errors are not success
+ok 4 - business errors are not success
+  ---
+  duration_ms: 0.296099
+  type: 'test'
+  ...
+# Subtest: response without code is not success (fail-closed)
+ok 5 - response without code is not success (fail-closed)
+  ---
+  duration_ms: 0.380172
+  type: 'test'
+  ...
+# Subtest: null/undefined/non-object are not success and never throw
+ok 6 - null/undefined/non-object are not success and never throw
+  ---
+  duration_ms: 1.453657
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 204.66154
+UNIT_CASES=6
+UNIT_NULL_SAFE=1
+NODE_TEST_EXIT=0
+UNIT_PASS=6
+UNIT_FAIL=0
+# RESULT=PASS

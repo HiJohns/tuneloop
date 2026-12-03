@@ -1,0 +1,7 @@
+# build=1.0.effcc7e2c # commit=effcc7e2cd3f4217822ff7b480149d95b16be4b2 # dirty=false
+NEG1_RC=1
+NEG1_HIT=invalid provenance header
+NEG2_RC=1
+NEG2_HIT=provenance mismatch
+REAL_BUNDLE_UNTOUCHED=1
+RESULT: PASS

@@ -1,0 +1,71 @@
+# build=1.0.c5b6d3637 # commit=c5b6d3637fb1395223da67dc971ab59c242c02e5 # dirty=false
+# FIXTURE=R6-reconcile-allow SEED=fixtures/reconcile-2623 + u-fn-multi(STAFF,fn[site_member,site_admin],local site_admin) + u-fn-negative(STAFF,fn[site_member],local site_admin)
+# tree=e96a45e31aad51a2fe13c4dbbe467440a6c2e1ae
+# entry: bash scripts/reconcile-user-cache.sh --fixture（预生产巡检同一入口）
+# 口径: allow = map(iam_role) ∪ functional_roles 中已知功能角色码
+  | # build=1.0.2ad70e7b # commit=2ad70e7bafc8eb42dd02b5ffd5317d70e49a709c # dirty=true
+  | GENERATED_AT_HEAD=e96a45e31aad51a2fe13c4dbbe467440a6c2e1ae
+  | RECONCILE_DATE=2026-12-03
+  | RECONCILE_SOURCE=fixture
+  | USERS_LOCAL=18
+  | USERS_IAM_ACTIVE=17
+  | TENANT_MISMATCH=2
+  | ORG_MISMATCH=2
+  | NIL_UUID=1
+  | MISSING_LOCAL=1
+  | ORPHAN_LOCAL=1
+  | ROLE_MISMATCH=3
+  | ROLE_UNVERIFIED=1
+  | CONTEXT_AMBIGUOUS=1
+  | MEMBER_ONLY=1
+  | IAM_MISSING=0
+  | ORG_UNRESOLVED=0
+  | ROLE_REPAIR_SUPPORTED=0
+  | DB_WRITES=0
+  | DETAIL_COUNT=13
+  | DETAIL iam_sub=u-context-multi category=CONTEXT_AMBIGUOUS local[tenant=11111111-1111-1111-1111-111111111111 org=11111111-1111-1111-1111-111111111111 role=merchant_admin] iam[loginable=2（多上下文，登录时由用户选择，本地只能存一个）]
+  | DETAIL iam_sub=u-fn-negative category=ROLE_MISMATCH local[role=site_admin] iam[iam_role=STAFF allow={site_member merchant_staff}]
+  | DETAIL iam_sub=u-member-only category=MEMBER_ONLY local[tenant=11111111-1111-1111-1111-111111111111 org=22222222-2222-2222-2222-222222222222] iam[仅 member 影子关系（与 resolveUserOrg 回退语义一致，不判差异）]
+  | DETAIL iam_sub=u-missing-local category=MISSING_LOCAL local[<absent>] iam[tenant=11111111-1111-1111-1111-111111111111 org=22222222-2222-2222-2222-222222222222 role=STAFF]
+  | DETAIL iam_sub=u-nil category=NIL_UUID local[tenant=00000000-0000-0000-0000-000000000000 org=00000000-0000-0000-0000-000000000000 role=site_member] iam[tenant=11111111-1111-1111-1111-111111111111 org=22222222-2222-2222-2222-222222222222 role=STAFF]
+  | DETAIL iam_sub=u-org-1 category=ORG_MISMATCH local[tenant=11111111-1111-1111-1111-111111111111 org=33333333-3333-3333-3333-333333333333 role=site_member] iam[tenant=11111111-1111-1111-1111-111111111111 org=22222222-2222-2222-2222-222222222222 role=STAFF]
+  | DETAIL iam_sub=u-org-2 category=ORG_MISMATCH local[tenant=11111111-1111-1111-1111-111111111111 org=22222222-2222-2222-2222-222222222222 role=site_admin] iam[tenant=11111111-1111-1111-1111-111111111111 org=11111111-1111-1111-1111-111111111111 role=ADMIN]
+  | DETAIL iam_sub=u-orphan category=ORPHAN_LOCAL local[tenant=11111111-1111-1111-1111-111111111111 org=22222222-2222-2222-2222-222222222222 role=site_member] iam[<no active relation>]
+  | DETAIL iam_sub=u-role-mismatch-1 category=ROLE_MISMATCH local[role=site_member] iam[iam_role=OWNER allow={merchant_admin}]
+  | DETAIL iam_sub=u-role-mismatch-2 category=ROLE_MISMATCH local[role=site_member] iam[iam_role=ADMIN allow={site_admin merchant_admin}]
+  | DETAIL iam_sub=u-role-unverified category=ROLE_UNVERIFIED local[role=site_member] iam[iam_role=VIEWER（白名单外/无法唯一确定）]
+  | DETAIL iam_sub=u-tenant-1 category=TENANT_MISMATCH local[tenant=33333333-3333-3333-3333-333333333333 org=22222222-2222-2222-2222-222222222222 role=site_admin] iam[tenant=11111111-1111-1111-1111-111111111111 org=22222222-2222-2222-2222-222222222222 role=ADMIN]
+  | DETAIL iam_sub=u-tenant-2 category=TENANT_MISMATCH local[tenant=33333333-3333-3333-3333-333333333333 org=11111111-1111-1111-1111-111111111111 role=merchant_admin] iam[tenant=11111111-1111-1111-1111-111111111111 org=11111111-1111-1111-1111-111111111111 role=OWNER]
+  | RESULT: PASS
+  | TOOL_EXIT=0
+  | TENANT_MISMATCH=2
+  | ORG_MISMATCH=2
+  | NIL_UUID=1
+  | MISSING_LOCAL=1
+  | ORPHAN_LOCAL=1
+  | ROLE_MISMATCH=3
+  | ROLE_UNVERIFIED=1
+  | CONTEXT_AMBIGUOUS=1
+  | MEMBER_ONLY=1
+  | ROLE_REPAIR_SUPPORTED=0
+  | DB_WRITES=0
+  | RESULT_PASS_LINES=1
+  | COUNT_SUM_MATCHES_ROWS=13
+  | SIX_CLASS_ROWS=10
+  | JSON_EXIT=0
+  | JSON_TOKENS_MATCH=1
+  | ROWS_SORTED=1
+  | CUSTOMER_ZERO_UUID_NOT_FLAGGED=0
+  | MULTI_CONTEXT_NOT_FLAGGED_AS_CONTEXT_DIFF=0
+  | RECONCILE_FN_MULTI_NOT_FLAGGED=1
+  | RECONCILE_FN_NEGATIVE_STILL_FLAGGED=1
+  | ORG_CYCLE_EXIT=0
+  | ORG_CYCLE_UNRESOLVED=1
+  | TEST_EXIT=0
+  | RESULT: PASS
+RECONCILE_TEST_EXIT=0
+RECONCILE_FN_MULTI_NOT_FLAGGED=1
+RECONCILE_FN_NEGATIVE_STILL_FLAGGED=1
+ROLE_MISMATCH=3
+DB_WRITES=0
+# RESULT=PASS

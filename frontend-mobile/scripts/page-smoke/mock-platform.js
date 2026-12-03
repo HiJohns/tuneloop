@@ -52,3 +52,16 @@ export function makeToken() {
   }
   return `smoke.${btoa(JSON.stringify(payload))}.signature`
 }
+
+// #2962：购物车/加购属顾客域（员工身份不可用）。需要顾客上下文的用例必须显式
+// 使用顾客 token（role=USER、无 oid/tid），默认 token（员工）保持不变。
+export function customerToken() {
+  const payload = {
+    sub: 'user-1',
+    user_id: 'user-1',
+    id: 'user-1',
+    role: 'USER',
+    exp: Math.floor(Date.now() / 1000) + 86400,
+  }
+  return `smoke.${btoa(JSON.stringify(payload))}.signature`
+}

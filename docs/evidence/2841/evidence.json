@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "issue": 2841,
+  "build": "1.0.913ab69",
+  "commit": "913ab692cec04c87b19aa4904d91103fe5951c1a",
+  "dirty": false,
+  "plan_sha256": "6ef613efd348143d26c75af36ae6d7a92e59d80ad2cfb87f4ebb653213bc864c",
+  "tooling_commit": "0bc6cba4e751d232b85741a3f81f6050c45a6bc6",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2841 (branch issue-2841, base origin/develop 998d09bde)；node 22（$HOME/.nvm/versions/node/v22.*）+ node --test 纯函数/结构断言 + npx eslint + vite npm run build（重命令经 scripts/heavy-run.sh 取 host 锁）+ base 树 git archive 红绿对跑（$HOME/.cache/red-2841）",
+  "gate": {
+    "plan_sha256": "6ef613efd348143d26c75af36ae6d7a92e59d80ad2cfb87f4ebb653213bc864c"
+  },
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2841.sh r1 > docs/evidence/2841/R1-unit-predicate.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2841/R1-unit-predicate.txt"
+      ],
+      "assert": "exit 0 且含 NODE_TEST_EXIT=0 UNIT_CASES=6 UNIT_PASS=6 UNIT_FAIL=0 UNIT_NULL_SAFE=1",
+      "actual": "PASS：node --test responseCodes-2841 → 6 subtest 全绿（UNIT_CASES=6、UNIT_PASS=6、UNIT_FAIL=0、UNIT_NULL_SAFE=1、NODE_TEST_EXIT=0）。20000 与 20100 均判成功；40900/40002/{} /null/undefined/非对象一律 false 且不抛错。",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "只认 20000、null 抛错、用例数不足 → FAIL",
+      "negative_result": "已实证：R5 的红段即该谓词缺失时的实证（base 树无 responseCodes 模块 → 用例导入失败 RED_UNIT_IMPORT_FAILED=1）；若只认 20000，UNIT_FAIL 会非零（20100 用例失败）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2841.sh r2 > docs/evidence/2841/R2-wiring.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2841/R2-wiring.txt"
+      ],
+      "assert": "exit 0 且含 NODE_TEST_EXIT=0 WIRING_SUCCESS_GUARD=1 WIRING_INFO_NOTICE=1 WIRING_CONFLICT_KEPT=1 WIRING_SINGLE_SOURCE=1 WIRING_NAIVE_OLD_FORM_RED=1",
+      "actual": "PASS：node --test merchantCreateSuccess-2841 → 3 subtest 全绿。真实页面 handleSubmit 使用 isBusinessSuccess(resp)、成功片段 pendingActivationNotice(→message.info) 距离 ≤200 字符、409 分支保留 setFormConflict(conflictText(、页面 deferred_roles 字面量 0 处；合成的旧形态片段（仅 resp.code !== 20000、无 message.info）喂给同一组守卫 → 全部判红（WIRING_NAIVE_OLD_FORM_RED=1）；同页 handleDelete/saveSettlement 的 code !== 20000 仍保留 2 处（D5）。",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "旧判定未移除 / 未消费顺延提示 / 提示用 warning/error / 页面自写 deferred_roles / 409 改成功 / 守卫不可证伪 → FAIL",
+      "negative_result": "已实证：同一组守卫对合成旧形态片段求值 → successGuard/infoNotice/conflictKept 全为 false（WIRING_NAIVE_OLD_FORM_RED=1），证明断言可证伪、非恒真。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2841.sh r3 > docs/evidence/2841/R3-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2841/R3-regression.txt"
+      ],
+      "assert": "exit 0 且含 REGRESSION_EXIT=0 REGRESSION_OK=1 REGRESSION_FAILS=0 EXISTING_TESTS_UNCHANGED=1",
+      "actual": "PASS：既有 5 个用例（deferredRoles-2801 / deferredRolesWiring-2801 / siteConflict2581 / siteFormConflictWiring / formConflict）原样复跑 → 23 pass / 0 fail（REGRESSION_EXIT=0、REGRESSION_FAILS=0）；git diff 对比 fix commit 这 5 个文件 → REGRESSION_CHANGED_FILES=0（EXISTING_TESTS_UNCHANGED=1）。",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "既有用例失败 / 既有用例被改动以迁就实现 → FAIL",
+      "negative_result": "未触发：23 pass / 0 fail，且 git diff 显示 5 个既有用例零改动（EXISTING_TESTS_UNCHANGED=1）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2841.sh r4 > docs/evidence/2841/R4-lint-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2841/R4-lint-build.txt"
+      ],
+      "assert": "exit 0 且含 ESLINT_EXIT=0 ESLINT_ERRORS=0 BUILD_EXIT=0",
+      "actual": "PASS：npx eslint src/pages/MerchantManagement.jsx src/utils/responseCodes.js → exit 0、0 error；cd frontend-pc && npm run build（vite 生产构建，经 heavy-run 取 host 锁）→ exit 0。",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "eslint error / vite 构建失败 → FAIL",
+      "negative_result": "未触发：ESLINT_EXIT=0 / ESLINT_ERRORS=0 / BUILD_EXIT=0；若页面 import 路径写错或 util 语法错误，eslint 与 vite build 会直接非 0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2841.sh r5 > docs/evidence/2841/R5-redgreen.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2841/R5-redgreen.txt"
+      ],
+      "assert": "exit 0 且含 BASE_OLD_FORM=1 HEAD_OLD_FORM=0 RED_UNIT_IMPORT_FAILED=1 GREEN_EXIT=0，且 RED_EXIT 非 0",
+      "actual": "PASS：BASE_REF=998d09bde（fix 父提交）整树 git archive 后拷入两个新用例 → RED_EXIT=1 且 RED_UNIT_IMPORT_FAILED=1（responseCodes 模块在 base 不存在）；base 源码 handleSubmit 仍含 resp.code !== 20000（BASE_OLD_FORM=1），修后树 HEAD_OLD_FORM=0；修后树同一批用例 GREEN_EXIT=0。",
+      "expected": "PASS（base 必红、修后必绿）",
+      "negative": "base 树也绿（断言未钉住缺陷）/ 修后树红 → FAIL",
+      "negative_result": "已实证：base 树 RED_EXIT 非 0（模块缺失 + 旧形态），修后树 GREEN_EXIT=0 —— 红绿对跑证明用例钉住了缺陷。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2841.sh r6 > docs/evidence/2841/R6-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2841/R6-docs.txt"
+      ],
+      "assert": "exit 0 且含 DOCS_EXIT=0 API_CLIENT_SUCCESS_CODE=1 API_CLIENT_SINGLE_SOURCE=1 API_SITE_CLIENT_CONSUME=1 UI_MERCHANT_SUBMIT_SUCCESS=1 UI_MERCHANT_INFO_NOTICE=1 UI_MERCHANT_CONFLICT_KEPT=1",
+      "actual": "PASS：api.md §1.3 含「业务成功码（#2841）」（20000 查询/更新、20100 创建 + isBusinessSuccess 唯一谓词）、§12.3.1 含「客户端消费（#2841）」（20100 视为成功、deferred_roles→message.info、409 表单内持久提示）；ui.md 商户管理含「提交后续（#2841）」（成功判定兼容双码、info 提示文案「已添加，激活后自动分配权限」、FormConflictAlert 冲突保留）。DOCS_EXIT=0。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "契约未登记成功码口径 / 未写单一谓词 / ui.md 未登记提交后续 → FAIL",
+      "negative_result": "已实证：fix 父提交的 api.md/ui.md 不含「业务成功码（#2841）」与「提交后续（#2841）」锚点（grep 命中 0），六项 token 会全部为 0 → R6 判红。",
+      "pass": true
+    }
+  ]
+}

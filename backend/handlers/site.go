@@ -427,36 +427,75 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		}
 	}
 
+	// #2842 B1：角色分配结果累加器（形状与 merchant.go / 三成员端点同构）。
+	// roleErrors 只保留真实失败；pending 账号的顺延记 deferredRoles。
+	var roleErrors []gin.H
+	var deferredRoles []gin.H
+	// #2842 B1/D1：IAM 真值判定（唯一入口 pendingActivationGuard，#2815）。
+	// 该入口没有 bind 调用，拿不到 #2819 的 queued 信号，只能看 IAM 用户状态。
+	adminPending := false
+
 	if !hasAdmin {
 		log.Printf("[CreateSite] skip role template assignment: no admin (site=%s org=%s)", siteName, siteOrgID)
 	} else {
-		nsID := middleware.GetNamespaceID(c.Request.Context())
-		if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
-			for _, t := range templates {
-				if t.Code == "site_admin" {
-					// Retry loop: IAM may not yet propagate the user
-					var assignErr error
-					for attempt := 0; attempt < 3; attempt++ {
-						if attempt > 0 {
-							time.Sleep(500 * time.Millisecond)
+		adminPending = pendingActivationGuard(iamClient, adminID)
+		if adminPending {
+			// #2842 B1/D2：pending 账号在 IAM 侧没有 active 组织关系，分配模板必 404；
+			// 顺延（不调用 assign、不进入重试循环），不写入 role_errors。
+			// deferred_roles.user_id 语义：本地 users.id 优先（D5）。
+			deferredUserID := ""
+			if managerUUID != nil {
+				deferredUserID = managerUUID.String()
+			}
+			if deferredUserID == "" {
+				deferredUserID = adminID
+			}
+			log.Printf("[CreateSite] WARN role assignment deferred: pending activation user=%s org=%s code=site_admin", adminID, siteOrgID)
+			deferredRoles = append(deferredRoles, deferredRoleEntry(deferredUserID, "site_admin"))
+		} else {
+			nsID := middleware.GetNamespaceID(c.Request.Context())
+			if templates, err := iamClient.ListRoleTemplates(nsID); err == nil {
+				for _, t := range templates {
+					if t.Code == "site_admin" {
+						// Retry loop: IAM may not yet propagate the user
+						var assignErr error
+						for attempt := 0; attempt < 3; attempt++ {
+							if attempt > 0 {
+								time.Sleep(500 * time.Millisecond)
+							}
+							if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, adminID, siteOrgID, t.Code); err != nil {
+								assignErr = err
+								log.Printf("[CreateSite] AssignRoleTemplate attempt %d failed for admin %s: %v", attempt+1, adminID, err)
+								continue
+							}
+							assignErr = nil
+							break
 						}
-						if err := iamClient.AssignRoleTemplateToUserWithToken(userToken, adminID, siteOrgID, t.Code); err != nil {
-							assignErr = err
-							log.Printf("[CreateSite] AssignRoleTemplate attempt %d failed for admin %s: %v", attempt+1, adminID, err)
-							continue
+						if assignErr != nil {
+							log.Printf("[CreateSite] AssignRoleTemplate failed after retries for admin %s: %v", adminID, assignErr)
+							// #2842 B1/D3：真实失败必须可见（不再只打日志）。
+							roleErrors = append(roleErrors, gin.H{
+								"user_id":       adminID,
+								"template_code": "site_admin",
+								"error":         assignErr.Error(),
+							})
 						}
-						assignErr = nil
 						break
 					}
-					if assignErr != nil {
-						log.Printf("[CreateSite] AssignRoleTemplate failed after retries for admin %s: %v", adminID, assignErr)
-					}
-					break
 				}
+			} else {
+				log.Printf("[CreateSite] ListRoleTemplates failed: %v", err)
+				roleErrors = append(roleErrors, gin.H{
+					"error": "failed to list role templates: " + err.Error(),
+				})
 			}
-		} else {
-			log.Printf("[CreateSite] ListRoleTemplates failed: %v", err)
 		}
+	}
+
+	// #2842 B2/D4：本地 users.status 取 IAM 真值 —— 邀请（pending）账号不得谎报 active。
+	localStatus := "active"
+	if hasAdmin && adminPending {
+		localStatus = "pending"
 	}
 
 	// Create local user record for FK constraint
@@ -476,7 +515,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 				OrgID:    siteOrgID,
 				Name:     req.ManagerName,
 				Role:     "site_admin",
-				Status:   "active",
+				Status:   localStatus,
 			}
 			if err := db.Create(&localUser).Error; err != nil {
 				log.Printf("[CreateSite] Failed to create local user record for manager %s: %v", managerUUID.String(), err)
@@ -495,7 +534,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 				Email:    req.ManagerEmail,
 				Phone:    req.ManagerPhone,
 				Role:     "site_member",
-				Status:   "active",
+				Status:   localStatus,
 			}
 			if err := db.Create(&localUser).Error; err != nil {
 				log.Printf("[CreateSite] Failed to create local user for manager %s: %v", adminID, err)
@@ -587,14 +626,25 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		}
 	}
 
+	// #2842 B3：可选信号 —— pending 负责人角色顺延 / 真实角色分配失败。
+	// 网点与组织已建，两者都不改变创建成功语义（仍 201/20000）；
+	// 形状与 merchant.go 同构：仅在非空时透出。
+	responseData := gin.H{
+		"id":           site.ID,
+		"site":         site,
+		"iam_org_id":   siteOrgID,
+		"iam_admin_id": orgResp.AdminID,
+	}
+	if len(deferredRoles) > 0 {
+		responseData["deferred_roles"] = deferredRoles
+	}
+	if len(roleErrors) > 0 {
+		responseData["role_errors"] = roleErrors
+	}
+
 	c.JSON(http.StatusCreated, gin.H{
 		"code": 20000,
-		"data": gin.H{
-			"id":           site.ID,
-			"site":         site,
-			"iam_org_id":   siteOrgID,
-			"iam_admin_id": orgResp.AdminID,
-		},
+		"data": responseData,
 	})
 }
 

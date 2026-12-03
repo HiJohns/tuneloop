@@ -27,7 +27,7 @@ const VerifyWarningBar = ({ status = '', navigate }) => {
     }
     return (
       // #1920: 两行布局（文字上/按钮下），按钮加大可读（fontSize 12、padding 6px 14px）
-      <View style={{ backgroundColor: isRejected ? '#fef2f2' : '#fffbeb', borderWidth: 1, borderColor: isRejected ? '#fecaca' : '#fde68a', borderRadius: 8, padding: 10, marginBottom: 12, display: 'flex', flexDirection: 'column' }}>
+      <View style={{ backgroundColor: isRejected ? '#fef2f2' : '#fffbeb', borderWidth: 1, borderStyle: 'solid', borderColor: isRejected ? '#fecaca' : '#fde68a', borderRadius: 8, padding: 10, marginBottom: 12, display: 'flex', flexDirection: 'column' }}>
         <Text style={{ fontSize: 12, color: isRejected ? '#dc2626' : '#92400e' }}>
           {text}
         </Text>

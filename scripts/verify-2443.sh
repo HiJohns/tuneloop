@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2443 Rev.5：handlers 严格 schema 全量恢复。
 # 用法：bash scripts/verify-2443.sh <r1|r2|r3|r4|r5-gate|r6|r7>
 set -uo pipefail

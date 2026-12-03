@@ -1,0 +1,37 @@
+# build=1.0.b8fed83 # commit=b8fed8322b88f05e0d706e226d5981a8022f61c4 # dirty=false
+# tree=b8fed8322b88f05e0d706e226d5981a8022f61c4
+GENERATED_AT_HEAD=b8fed8322b88f05e0d706e226d5981a8022f61c4
+FIX_REF=b8fed8322b88f05e0d706e226d5981a8022f61c4
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-b4649b04 at_ms=1796230514887 wait_ms=2523
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-b4649b04 wait_ms=2523
+[WARNING] No .env file found in common paths
+2026/12/02 16:55:36 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842 sslmode=disable
+2026/12/02 16:55:36 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842
+2026/12/02 16:55:37 [DB] Connected to database 'tuneloop_test_2842'
+=== RUN   TestCreateSite2842_ActiveAssignFailureSurfacesRoleErrors
+2026/12/02 16:55:37 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842 sslmode=disable
+2026/12/02 16:55:37 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2842
+2026/12/02 16:55:37 [DB] Connected to database 'tuneloop_test_2842'
+
+2026/12/02 16:55:38 [32m/tmp/opencode/tuneloop/wt-2842/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[857.982ms] [33m[rows:0][35m TRUNCATE TABLE "coupons", "membership_levels", "schema_migrations", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+
+2026/12/02 16:55:39 [31;1m/tmp/opencode/tuneloop/wt-2842/backend/handlers/site.go:611 [35;1mERROR: insert or update on table "site_members" violates foreign key constraint "site_members_tenant_id_fkey" (SQLSTATE 23503)
+[0m[33m[3.009ms] [34;1m[rows:0][0m INSERT INTO "site_members" ("tenant_id","site_id","user_id","role","status","iam_task_id","created_at","updated_at","roles") VALUES ('5f2b4a89-2773-48d2-8884-c8adcc1f9777','f9a76030-924c-463c-a046-84b7f1218392','c99fb8a2-33a3-4c5c-92f3-5e8a7de7577f','manager','active','','2026-12-02 16:55:39.907','2026-12-02 16:55:39.907','["manager"]') RETURNING "id","roles"
+    site_create_deferred_roles_2842_test.go:380: CASE_FAIL_STATUS=201
+    site_create_deferred_roles_2842_test.go:381: CASE_FAIL_ASSIGN=3
+    site_create_deferred_roles_2842_test.go:382: CASE_FAIL_ROLE_ERRORS=1
+    site_create_deferred_roles_2842_test.go:383: CASE_FAIL_ROLE_ERROR_CODE=site_admin
+    site_create_deferred_roles_2842_test.go:384: CASE_FAIL_ROLE_ERROR_NONEMPTY=1
+    site_create_deferred_roles_2842_test.go:385: CASE_FAIL_DEFERRED=0
+--- PASS: TestCreateSite2842_ActiveAssignFailureSurfacesRoleErrors (2.40s)
+PASS
+ok  	tuneloop-backend/handlers	3.854s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796230540599 hold_ms=25712
+CASE_FAIL_STATUS=201
+CASE_FAIL_ASSIGN=3
+CASE_FAIL_ROLE_ERRORS=1
+CASE_FAIL_ROLE_ERROR_CODE=site_admin
+CASE_FAIL_ROLE_ERROR_NONEMPTY=1
+CASE_FAIL_DEFERRED=0
+GO_TEST_EXIT=0

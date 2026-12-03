@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "issue": 2954,
+  "build": "1.0.5b00d16ab",
+  "commit": "5b00d16ab55583cd3d059f749846292770471a9c",
+  "dirty": false,
+  "plan_sha256": "d17d9d61eb1bf678fdea5061e0f3a637a6b6a45eba968aee08771e1a9b8a2c9c",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2954 (branch issue-2954, base synced to origin/develop 01f9dc5ee after #2951 merge; merge commit e70de04cb); go1.25.0 (/usr/local/go/bin); one-shot PG 127.0.0.1:15433 db=tuneloop_test_2954 for the handlers TestMain of the compile smoke; heavy commands via scripts/heavy-run.sh with scripts/lock-dir.sh resolution; HEAD=5b00d16ab55583cd3d059f749846292770471a9c",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2954.sh r1 > docs/evidence/2954/R1-dead-handler-removed.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2954/R1-dead-handler-removed.txt"
+      ],
+      "assert": "命令 exit 0；产物含 GETSITES_DEFS=0、HANDLERS_GETSITES_REFS=0、API_GO_PRESENT=1、RED_DETECT_DEFS=1、RED_DETECT_REFS=1；首行 provenance",
+      "actual": "PASS：`backend/handlers/api.go` 内 `^func GetSites\\(` 命中数 0（GETSITES_DEFS=0），`handlers.GetSites\\b` 全仓引用 0（HANDLERS_GETSITES_REFS=0），api.go 文件仍存在（API_GO_PRESENT=1，未误删整文件）。红样 fixture（`tmp/verify-2954-XXXX/red-symbol-fixture.go`，含同形签名 `func GetSites(...)` 与 `handlers.GetSites` 引用）被同一检测器命中（RED_DETECT_DEFS=1 / RED_DETECT_REFS=1），证明断言不是空转。",
+      "expected": "5 个 token 全部为期望值",
+      "negative": "GETSITES_DEFS=1（没删干净）；API_GO_PRESENT=0（误删整个文件）；RED_DETECT_*=0（检测器空转、断言无意义）",
+      "negative_result": "负例方向：保留 `func GetSites(` → GETSITES_DEFS=1 直接 FAIL；删掉整个 api.go → API_GO_PRESENT=0 FAIL；把 grep 模式写错（例如不带 `^func `）→ fixture 也匹配不到 → RED_DETECT_DEFS=0 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2954.sh r2 > docs/evidence/2954/R2-build-gate-unchanged.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2954/R2-build-gate-unchanged.txt"
+      ],
+      "assert": "命令 exit 0；产物含 BUILD_EXIT=0、VET_EXIT=0、COMPILE_SMOKE_EXIT=0、HANDWRITTEN_BIND_SITES=87、BASELINE_MISS=0、UNRESOLVED=0、BASELINE_ROW_COUNT=87",
+      "actual": "PASS：`go build ./...` exit 0（BUILD_EXIT=0，删除后无残留引用）；`go vet ./handlers` exit 0（VET_EXIT=0）；编译冒烟 `go test ./... -run '^$' -count=1` exit 0（COMPILE_SMOKE_EXIT=0，含 handlers TestMain 的一次性测试库）；手写绑定闸 `scripts/scan-bind-code.sh --report` 指标与删除前一致：HANDWRITTEN_BIND_SITES=87、BASELINE_MISS=0、UNRESOLVED=0，基线行数 BASELINE_ROW_COUNT=87。注：本单基线同步到含 #2951 的 origin/develop（01f9dc5ee）后该指标由 88 降为 87，正是计划冻结值；未修改 `docs/ops/bind-handwritten-baseline.txt`。",
+      "expected": "7 个 token 全部为期望值",
+      "negative": "编译失败（说明仍有引用）；BASELINE_MISS>0（基线被误改）；指标与 87 不符（说明改动溢出到别的站点）",
+      "negative_result": "负例方向：只删 handler 却留下调用点 → BUILD_EXIT≠0；为了让指标好看而改基线与锚点 → BASELINE_MISS>0 / BASELINE_ROW_COUNT≠87；顺手删了别的未接线 handler → HANDWRITTEN_BIND_SITES<87 → FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2954 --summary-file docs/evidence/2954/work-summary.md --changed-files docs/evidence/2954/changed-files.txt --evidence-file docs/evidence/2954/evidence.json --report docs/evidence/2954/pre-ready-2954.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2954/pre-ready-2954.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14 为 PASS、P5 非 FAIL",
+      "actual": "PASS：门禁 0 FAIL；P12（Evidence Contract 3 行齐全且产物存在）、P13（fix commit 与证据已 push 到 origin/issue-2954）、P14（artifact provenance 与 evidence.json 的 build/commit/dirty 逐字一致）均为 PASS；P5 按 Gate Scope local 采信批次看板 #2450（非 FAIL）。",
+      "expected": "门禁 0 FAIL",
+      "negative": "任一 P FAIL；P13 未 push；P14 provenance 失配；P5 E_GATE_SCOPE_UNBOUND",
+      "negative_result": "负例方向：未 push 就直接 ready → P13 FAIL；证据在 fix 之前生成或手改 evidence.json → P14 失配；删掉 `### Batch Gate Reference`/Gate Scope 绑定 → P5 FAIL。",
+      "pass": true
+    }
+  ]
+}

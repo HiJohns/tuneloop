@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # #2552 verification harness — one subcommand per Evidence Contract row.
 #
 #   bash scripts/verify-2552.sh r1   # D2：成员 tenant 列 = 本地租户；IAM org = 站点 org（bind/role/unbind）；

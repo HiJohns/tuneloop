@@ -117,7 +117,7 @@ func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 
 	var req setUserPermReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -166,7 +166,7 @@ func (h *PermissionManageHandler) SetUserRole(c *gin.Context) {
 
 	var req setUserRoleReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	log.Printf("[SetUserRole] request body: role_code=%s", req.RoleCode)
@@ -210,7 +210,13 @@ func (h *PermissionManageHandler) SetUserRole(c *gin.Context) {
 		return
 	}
 
-	if err := h.iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, iamUserID, iamRole); err != nil {
+	// #2816 D2：pending（未激活）账号在 IAM 侧没有 active 关系 → update-role 必 404。
+	// 命中门闩 → 顺延（不调 IAM、不再 500），本地缓存更新与响应文案保持不变。
+	deferredRoles := make([]gin.H, 0)
+	if pendingActivationGuard(h.iamClient, iamUserID) {
+		log.Printf("[SetUserRole] WARN role assignment deferred: pending activation user=%s org=%s code=%s", iamUserID, orgID, req.RoleCode)
+		deferredRoles = append(deferredRoles, deferredRoleEntry(userID, req.RoleCode))
+	} else if err := h.iamClient.UpdateUserRoleInOrgWithToken(userToken, orgID, iamUserID, iamRole); err != nil {
 		log.Printf("[SetUserRole] UpdateUserRoleInOrgWithToken failed: userID=%s iamUserID=%s orgID=%s role=%s err=%v", userID, iamUserID, orgID, iamRole, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update role: " + err.Error()})
 		return
@@ -223,7 +229,15 @@ func (h *PermissionManageHandler) SetUserRole(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "role updated, will take effect on next login"})
+	resp := gin.H{"code": 20000, "message": "role updated, will take effect on next login"}
+	if len(deferredRoles) > 0 {
+		// #2816 D2：追加 data 字段（message 文案不变，避免影响既有前端提示）。
+		resp["data"] = gin.H{
+			"role_code":      req.RoleCode,
+			"deferred_roles": deferredRoles,
+		}
+	}
+	c.JSON(http.StatusOK, resp)
 }
 
 func parsePQArray(s string) []string {

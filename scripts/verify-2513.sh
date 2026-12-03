@@ -1,4 +1,6 @@
 #!/bin/bash
+# #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # Evidence generator for #2513 (S5 维修服务 site 过滤/守卫 ID 域修复).
 #
 # Rows: r1 r2 r3 r4 (定向用例 + 特征串扫描), r5 (既有维修服务套件回归),

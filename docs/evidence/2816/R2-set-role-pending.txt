@@ -1,0 +1,39 @@
+# build=1.0.6c9a5e6 # commit=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb # dirty=false
+GENERATED_AT_HEAD=97889a17de22859305b134af5a4b601c44c25343
+FIX_REF=6c9a5e6ab4981e8d8c38ec99abdf34a239895efb
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e at_ms=1796214370601 wait_ms=304063
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5d509a3e wait_ms=304063
+[WARNING] No .env file found in common paths
+2026/12/02 12:26:20 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816 sslmode=disable
+[test-template] migrations replayed: files=411 up=223 statements=1800 create_table=14 create_index=0 index_guard=283 dml_guard=54 alter_table=1015 add_column=6 version=20261128002
+Built test template tuneloop_test_template
+2026/12/02 12:26:37 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816
+2026/12/02 12:26:37 [DB] Connected to database 'tuneloop_test_2816'
+=== RUN   TestSetUserRolePendingDefers2816
+2026/12/02 12:26:37 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816 sslmode=disable
+2026/12/02 12:26:37 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2816
+2026/12/02 12:26:37 [DB] Connected to database 'tuneloop_test_2816'
+
+2026/12/02 12:26:38 [32m/tmp/opencode/tuneloop/wt-2816/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[708.600ms] [33m[rows:0][35m TRUNCATE TABLE "membership_levels", "coupons", "instrument_levels", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "schema_migrations", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+2026/12/02 12:26:38 [IAMClient] NewIAMClient: baseURL=http://127.0.0.1:39199, clientID=test-ns, namespace=test-ns
+2026/12/02 12:26:38 [SetUserRole] Request: userID=601c647e-760d-496a-bdcc-55d5dca4ba34 orgID=67bb30eb-8231-4bcf-b95a-edf465e2492a
+2026/12/02 12:26:38 [SetUserRole] orgID overridden by users.OrgID: 0a929e3c-0225-49df-a277-956d7900146f
+2026/12/02 12:26:38 [SetUserRole] request body: role_code=repair_technician
+2026/12/02 12:26:38 [SetUserRole] IAMSub found by users.id: iamUserID=39de6c1e-c5cd-4d75-adff-4f26ed9f307b
+2026/12/02 12:26:38 [SetUserRole] Calling IAM: token_len=8 org=0a929e3c-0225-49df-a277-956d7900146f user=39de6c1e-c5cd-4d75-adff-4f26ed9f307b role=repair_technician
+2026/12/02 12:26:38 [IAMClient] Obtained client credentials token, expires in 3600s
+2026/12/02 12:26:38 [SetUserRole] WARN role assignment deferred: pending activation user=39de6c1e-c5cd-4d75-adff-4f26ed9f307b org=0a929e3c-0225-49df-a277-956d7900146f code=repair_technician
+    pending_role_change_2816_test.go:317: SETROLE_HTTP=200
+    pending_role_change_2816_test.go:318: SETROLE_DEFERRED=1
+    pending_role_change_2816_test.go:319: SETROLE_ROLE_CALLS=0
+    pending_role_change_2816_test.go:320: SETROLE_LOCAL_ROLE=1
+--- PASS: TestSetUserRolePendingDefers2816 (1.00s)
+PASS
+ok  	tuneloop-backend/handlers	18.167s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796214398954 hold_ms=28353
+SETROLE_HTTP=200
+SETROLE_DEFERRED=1
+SETROLE_ROLE_CALLS=0
+SETROLE_LOCAL_ROLE=1
+GO_TEST_EXIT=0

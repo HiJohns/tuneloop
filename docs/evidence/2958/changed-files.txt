@@ -1,0 +1,13 @@
+backend/handlers/iam_create_user_2958_test.go
+backend/handlers/iam_proxy.go
+docs/evidence/2958/R1-redgreen.txt
+docs/evidence/2958/R2-role-matrix.txt
+docs/evidence/2958/R3-docs.txt
+docs/evidence/2958/R4-build.txt
+docs/evidence/2958/changed-files.txt
+docs/evidence/2958/evidence.json
+docs/evidence/2958/plan.md
+docs/evidence/2958/work-summary.md
+docs/spec/api/api.md
+docs/spec/permissions.md
+scripts/verify-2958.sh
