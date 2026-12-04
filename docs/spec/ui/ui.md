@@ -1939,9 +1939,11 @@ const Dashboard: React.FC = () => {
 
 ### 3.4 商家管理端 - 左侧边栏
 
+> 以下为菜单结构示意（条目与路由以 `frontend-pc/src/App.jsx` 为准）。
+
 **菜单结构**:
 ```tsx
-// layouts/MerchantLayout/menu.tsx
+// 菜单 owner：frontend-pc/src/App.jsx（菜单数组）+ frontend-pc/src/config/menuPermissions.js（权限判定）
 const merchantMenu = [
   {
     key: 'asset',
@@ -2028,9 +2030,11 @@ const merchantMenu = [
 
 ### 3.5 平台运营端 - 左侧边栏
 
+> 以下为菜单结构示意（条目与路由以 `frontend-pc/src/App.jsx` 为准）。
+
 **菜单结构**:
 ```tsx
-// layouts/AdminLayout/menu.tsx
+// 菜单 owner：frontend-pc/src/App.jsx（菜单数组）+ frontend-pc/src/config/menuPermissions.js（权限判定）
 const adminMenu = [
   {
     key: 'merchant',
