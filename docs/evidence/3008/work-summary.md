@@ -74,6 +74,14 @@ remote: origin/issue-3008；fix=0518ba1de pushed=yes；evidence=<evidence commit
 - no-full-gate：本单只改 1 份规格文档的编号与位置 + 4 处注释 + 1 处脚本分片锚点，零运行时分支变更；已执行 R7 `go build ./...`（exit 0）与 R8 定向 eslint（exit 0）。全量 `go test ./...` 对本单无新增覆盖（无逻辑变更），按 #2651 吞吐规则由批次波次承担。
 - R7 环境说明：首次执行时 /tmp（tmpfs 3.8G）被并发 worktree 占满，linker 报 `mapping output file failed: disk quota exceeded`（exit 1，属环境而非代码）；改用根盘 TMPDIR=/home/coder/tmp/gobuild-3008 后同一条合同命令 exit 0。合同命令文本未改，仅外部环境变量不同，已写入 evidence.json 的 environment 字段。
 
+## 契约三向核对
+
+| 方向 | 内容 | 结论 |
+|---|---|---|
+| Plan / API | 本单不改任何 API 契约：docs/spec/api/api.md 未动，端点、请求/响应字段、错误码（含 40301/40311）零变更；backend 两处改动仅为注释行 | 一致 |
+| 文档 | docs/spec/ui/ui.md 人员节由 §3.30 改为 §3.31 并上移至章八之前；正文 18 行逐字不变（脚本比对 body identical=True），§3.10 两处入站引用同步改指 §3.31 | 一致 |
+| handler / frontend | user_role_2934.go:29、create_user_2934_test.go:29、SiteMemberApplyModal.jsx:10/:22 的 §3.30 注释同步为 §3.31；常量 roleGuardMessage2934 与组件行为零变更 | 一致 |
+
 ## 依赖顺序 / 验收规则
 
 - 无 shared materializer / presentation contract 前置依赖（本单未声明 Dependencies）。
