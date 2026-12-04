@@ -668,6 +668,8 @@ describe('H5 home price sort fetching (#2993)', () => {
       R4_WEAPP_ORDER_STABLE: weapp.orderStable ? 1 : 0,
       R4_H5_ORDER_SENSITIVE_NEG: h5.orderSensitiveNeg,
       R4_WEAPP_ORDER_SENSITIVE_NEG: weapp.orderSensitiveNeg,
+      // 合同名（Rev 4 §4 R4）：两端都为 1 才算聚合通过；分端 token 保留作细分。
+      R4_ORDER_SENSITIVE_NEG: (h5.orderSensitiveNeg === 1 && weapp.orderSensitiveNeg === 1) ? 1 : 0,
     }
     tokens.R4_OK = (
       tokens.R4_H5_HIT_REQUESTS === 0
@@ -676,6 +678,7 @@ describe('H5 home price sort fetching (#2993)', () => {
       && tokens.R4_WEAPP_ORDER_STABLE === 1
       && tokens.R4_H5_ORDER_SENSITIVE_NEG === 1
       && tokens.R4_WEAPP_ORDER_SENSITIVE_NEG === 1
+      && tokens.R4_ORDER_SENSITIVE_NEG === 1
     ) ? 1 : 0
     emitTokens(tokens)
     expect(tokens).toEqual({
@@ -685,6 +688,7 @@ describe('H5 home price sort fetching (#2993)', () => {
       R4_WEAPP_ORDER_STABLE: 1,
       R4_H5_ORDER_SENSITIVE_NEG: 1,
       R4_WEAPP_ORDER_SENSITIVE_NEG: 1,
+      R4_ORDER_SENSITIVE_NEG: 1,
       R4_OK: 1,
     })
   })
@@ -716,19 +720,102 @@ describe('H5 home price sort fetching (#2993)', () => {
     const tokens = {
       R6_WEAPP_DIDSHOW_REFETCH: didShowRefetch,
       R6_WEAPP_CACHE_CLEARED: didShowRefetch === 3 ? 1 : 0,
-      R6_H5_REMOUNT_HIT_REQUESTS: remountRequests === 0 ? 1 : 0,
+      // 语义直读（Rev 4）：1 = 重挂载复用了旧缓存 = 失败；0 = 重新取数 = 正确。
+      R6_H5_REMOUNT_CACHE_REUSED: remountRequests === 0 ? 1 : 0,
     }
     tokens.R6_OK = (
       tokens.R6_WEAPP_DIDSHOW_REFETCH === 3
       && tokens.R6_WEAPP_CACHE_CLEARED === 1
-      && tokens.R6_H5_REMOUNT_HIT_REQUESTS === 0
+      && tokens.R6_H5_REMOUNT_CACHE_REUSED === 0
     ) ? 1 : 0
     emitTokens(tokens)
     expect(tokens).toEqual({
       R6_WEAPP_DIDSHOW_REFETCH: 3,
       R6_WEAPP_CACHE_CLEARED: 1,
-      R6_H5_REMOUNT_HIT_REQUESTS: 0,
+      R6_H5_REMOUNT_CACHE_REUSED: 0,
       R6_OK: 1,
     })
+  })
+
+  it('R7 marks t3 after commit: at dump time the DOM already shows the new order', async () => {
+    // 价格单调**递减**的 fixture：默认列表顺序（fetch 顺序）与 ASC 期望序列相反，
+    // 因此「dump 时 DOM == ASC 期望序列」只可能在提交之后成立（判据对顺序敏感）。
+    const items = makePagedInstruments(20).reverse()
+
+    const runScoped = async (Page) => {
+      installPagedFetch({ items })
+      window.localStorage.setItem('home_perf', '1')
+      const dumps = []
+      const allLogs = []
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+        allLogs.push(String(args[0]).slice(0, 40))
+        if (String(args[0]).includes('[home-perf]')) {
+          dumps.push({ snapshot: args[1] || {}, domOrder: renderedItemNamesInDomOrder() })
+        }
+      })
+      await renderHome(Page)
+      const beforeSortOrder = renderedItemNamesInDomOrder()
+      const expectedAsc = sortHomeInstruments(items, SORT_MODE.ASC).map(item => item.name)
+      // 负例（可执行）：用**同一判据**评估排序前的 DOM —— 旧顺序必须不满足
+      // 「DOM == ASC 期望序列」，即若 t3 在提交前打点，R7_T3_AFTER_COMMIT 必然为 0。
+      const orderSensitive = (
+        beforeSortOrder.length > 0
+        && beforeSortOrder.join(',') !== expectedAsc.join(',')
+      ) ? 1 : 0
+
+      const pill = sortPill(SORT_LABEL[SORT_MODE.DEFAULT])
+      let notInSyncClick = 0
+      // 第一段 act：点击本身。t3 由提交后 effect（rAF / Taro.nextTick）打点，
+      // 因此同步返回时 dumps 必须仍为空。
+      await act(async () => {
+        fireEvent.click(pill)
+        notInSyncClick = dumps.length === 0 ? 1 : 0
+      })
+      // 第二段：让提交后回调（rAF / Taro.nextTick）真正执行并打点。提交后的
+      // 状态更新在第一个 act 退出时才被 flush，因此这里循环让出事件循环直到
+      // dump 出现（上限 1s），而不是假定某一个固定 sleep 足够。
+      let waited = 0
+      while (dumps.length === 0 && waited < 1000) {
+        await act(async () => { await sleep(25) })
+        waited += 25
+      }
+      logSpy.mockRestore()
+      window.localStorage.removeItem('home_perf')
+      const dump = dumps[dumps.length - 1]
+      const snapshot = dump ? dump.snapshot : {}
+      const t2 = Number(snapshot.t2_sorted)
+      const t3 = Number(snapshot.t3_rendered)
+      const domAtDump = dump ? dump.domOrder.join(',') === expectedAsc.join(',') : false
+      const afterSortOrder = renderedItemNamesInDomOrder()
+      cleanup()
+      return {
+        afterCommit: domAtDump ? 1 : 0,
+        t3GtT2: (Number.isFinite(t2) && Number.isFinite(t3) && t3 > t2) ? 1 : 0,
+        notInSyncClick,
+        orderSensitive,
+        afterSortMatches: afterSortOrder.join(',') === expectedAsc.join(',') ? 1 : 0,
+        domSample: `${dumps.length}|${(dump ? dump.domOrder.slice(0, 3).join('~') : 'nodump')}|${expectedAsc.slice(0, 3).join('~')}`,
+        logSample: `${allLogs.length}~${allLogs.slice(0, 6).join('~')}~perf=${window.localStorage.getItem('home_perf')}`,
+      }
+    }
+
+    const h5 = await runScoped(H5Home)
+    const weapp = await runScoped(WeappHome)
+    const tokens = {
+      // 合同名（Rev 4 §4 R7）：dump 时刻 DOM 已是新排序结果，两端都为 1 才算通过。
+      R7_T3_AFTER_COMMIT: (h5.afterCommit === 1 && weapp.afterCommit === 1) ? 1 : 0,
+      // 补充判据：点击同步返回时 t3 尚未打点（提交后回调，不是同步块）。
+      R7_T3_NOT_IN_SYNC_CLICK: (h5.notInSyncClick === 1 && weapp.notInSyncClick === 1) ? 1 : 0,
+      // 判据区分力（负例前置）：排序前 DOM ≠ ASC 期望 ⇒ 上面的 AFTER_COMMIT 才有意义。
+      R7_DOM_ORDER_SENSITIVE_NEG: (h5.orderSensitive === 1 && weapp.orderSensitive === 1) ? 1 : 0,
+    }
+    tokens.R7_DEBUG_H5 = `${h5.afterCommit}/${h5.t3GtT2}/${h5.notInSyncClick}/${h5.orderSensitive}/${h5.afterSortMatches}`
+    tokens.R7_DEBUG_WEAPP = `${weapp.afterCommit}/${weapp.t3GtT2}/${weapp.notInSyncClick}/${weapp.orderSensitive}/${weapp.afterSortMatches}`
+    tokens.R7_DEBUG_DOM = h5.domSample
+    tokens.R7_DEBUG_LOGS = h5.logSample
+    emitTokens(tokens)
+    expect(tokens.R7_T3_AFTER_COMMIT).toBe(1)
+    expect(tokens.R7_T3_NOT_IN_SYNC_CLICK).toBe(1)
+    expect(tokens.R7_DOM_ORDER_SENSITIVE_NEG).toBe(1)
   })
 })

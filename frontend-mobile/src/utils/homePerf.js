@@ -25,12 +25,15 @@ function defaultNow() {
   return Date.now()
 }
 
-// R7 (Rev 3): `t3_rendered` 必须严格晚于 `t2_sorted`；同一 tick（t3 === t2）判无效。
+// R7 (Rev 4): `t3_rendered` 必须**来自提交后路径**，且严格晚于 `t2_sorted`。
+//   - `committedBeforeT3 === true`：打点时刻调用方已确认 DOM 已是新顺序（提交已发生）；
+//   - `t3Ms > t2Ms`：同一 tick（t3 === t2）或无高分辨时钟时判无效。
 // 用高分辨时钟（performance.now，可注入）才能判定 1ms 以内的先后。
-export function isRenderMarkValid(t2, t3) {
-  const a = Number(t2)
-  const b = Number(t3)
+export function isRenderMarkValid({ t2Ms, t3Ms, committedBeforeT3 } = {}) {
+  const a = Number(t2Ms)
+  const b = Number(t3Ms)
   if (!Number.isFinite(a) || !Number.isFinite(b)) return false
+  if (committedBeforeT3 !== true) return false
   return b > a
 }
 

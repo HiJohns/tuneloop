@@ -103,10 +103,13 @@ describe('#2993 home list cache', () => {
     const markKeys = snapshot ? HOME_PERF_MARKS.filter(key => key in snapshot).length : 0
     const throwsSafe = isHomePerfEnabled({ getItem: () => { throw new Error('boom') } }) === false
 
-    // Rev 3：t3 必须严格晚于 t2；同 tick / 缺失必须判无效（R7_T3_GT_T2 / SAME_TICK_NEG）
-    const gtOk = isRenderMarkValid(10, 11) ? 1 : 0
-    const sameTickNeg = isRenderMarkValid(10, 10) ? 0 : 1
-    const missingNeg = isRenderMarkValid(10, undefined) ? 0 : 1
+    // Rev 4：isRenderMarkValid({ t2Ms, t3Ms, committedBeforeT3 }) 三字段语义。
+    //   - committedBeforeT3 === true 且 t3 > t2 → 有效；
+    //   - 同 tick（t3 === t2）/ 缺字段 / 未提交（committedBeforeT3 !== true）→ 无效。
+    const gtOk = isRenderMarkValid({ t2Ms: 10, t3Ms: 11, committedBeforeT3: true }) ? 1 : 0
+    const sameTickNeg = isRenderMarkValid({ t2Ms: 100, t3Ms: 100, committedBeforeT3: true }) ? 0 : 1
+    const missingNeg = isRenderMarkValid({ t2Ms: 10, t3Ms: undefined, committedBeforeT3: true }) ? 0 : 1
+    const notCommittedNeg = isRenderMarkValid({ t2Ms: 10, t3Ms: 11, committedBeforeT3: false }) ? 0 : 1
     // 可注入时钟：mark 返回注入值，保证 t3 > t2 可判定（不依赖墙钟毫秒）
     let injected = 0
     const meter = createHomePerfMeter(true, () => (injected += 1))
@@ -119,6 +122,7 @@ describe('#2993 home list cache', () => {
       R7_T3_GT_T2: gtOk,
       R7_T3_SAME_TICK_NEG: sameTickNeg,
       R7_T3_MISSING_NEG: missingNeg,
+      R7_T3_NOT_COMMITTED_NEG: notCommittedNeg,
       R7_CLOCK_INJECTABLE: injectedOk,
     }
     tokens.R7_OK = (
@@ -130,6 +134,7 @@ describe('#2993 home list cache', () => {
       && tokens.R7_T3_GT_T2 === 1
       && tokens.R7_T3_SAME_TICK_NEG === 1
       && tokens.R7_T3_MISSING_NEG === 1
+      && tokens.R7_T3_NOT_COMMITTED_NEG === 1
       && tokens.R7_CLOCK_INJECTABLE === 1
     ) ? 1 : 0
     emitTokens(tokens)
@@ -140,6 +145,7 @@ describe('#2993 home list cache', () => {
       R7_T3_GT_T2: 1,
       R7_T3_SAME_TICK_NEG: 1,
       R7_T3_MISSING_NEG: 1,
+      R7_T3_NOT_COMMITTED_NEG: 1,
       R7_CLOCK_INJECTABLE: 1,
       R7_OK: 1,
     })

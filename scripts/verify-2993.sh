@@ -15,9 +15,9 @@
 #   r5  缓存 TTL 60s / LRU 3 / key 组合 → docs/evidence/2993/R5-cache-unit.txt
 #   r6  返回页面即失效（weapp useDidShow / H5 重挂载）
 #                                        → docs/evidence/2993/R6-invalidation.txt
-#   r7  计时点关闭零副作用 / 开启 4 个 mark
+#   r7  计时点关闭零副作用 / 开启 4 个 mark / t3 来自提交后路径
 #                                        → docs/evidence/2993/R7-perf-meter.txt
-#   r8  定向冒烟（本单 2 个用例文件）+ 改动文件 eslint + baseline-red 登记
+#   r8  定向冒烟（本单 2 个用例文件）+ 改动文件 eslint + 排除集合为空
 #                                        → docs/evidence/2993/R8-verify.txt
 #   r9  文档口径（并发 / 白名单 / TTL+失效 / 两端等价）
 #                                        → docs/evidence/2993/R9-doc.txt
@@ -178,6 +178,8 @@ r4)
   expect_token R4_WEAPP_ORDER_STABLE 1
   expect_token R4_H5_ORDER_SENSITIVE_NEG 1
   expect_token R4_WEAPP_ORDER_SENSITIVE_NEG 1
+  # 合同名（Rev 4 §4 R4）: 两端聚合的逆序负例
+  expect_token R4_ORDER_SENSITIVE_NEG 1
   expect_token R4_OK 1
   finish R4-cache-hit.txt
   ;;
@@ -200,17 +202,21 @@ r6)
   expect_row_test R6
   expect_token R6_WEAPP_DIDSHOW_REFETCH 3
   expect_token R6_WEAPP_CACHE_CLEARED 1
-  expect_token R6_H5_REMOUNT_HIT_REQUESTS 0
+  expect_token R6_H5_REMOUNT_CACHE_REUSED 0
   expect_token R6_OK 1
   finish R6-invalidation.txt
   ;;
 r7)
-  run_file R7 scripts/page-smoke/home-list-cache.test.jsx
+  # C9：r7 同时跑纯函数用例与页面渲染用例（t3 提交后判据来自真实 DOM）。
+  run_file R7 scripts/page-smoke/home-list-cache.test.jsx scripts/page-smoke/home-sort.test.jsx
   extract_tokens R7 "$RAW"
   expect_row_test R7
   expect_token R7_DISABLED_LOGS 0
   expect_token R7_ENABLED_MARKS 4
   expect_token R7_MARK_KEYS 4
+  expect_token R7_T3_AFTER_COMMIT 1
+  # 负例（Rev 4 要求「DOM 仍旧序 ⇒ 判红」）：排序前 DOM 不得满足 AFTER_COMMIT 判据。
+  expect_token R7_DOM_ORDER_SENSITIVE_NEG 1
   expect_token R7_T3_GT_T2 1
   expect_token R7_T3_SAME_TICK_NEG 1
   expect_token R7_T3_MISSING_NEG 1
@@ -222,8 +228,9 @@ r8)
   # D12: targeted smoke only — the two #2993 test files, with explicit file
   # arguments (never the whole page-smoke suite; that belongs to batch #2450).
   TARGETED_FILES=(scripts/page-smoke/home-sort.test.jsx scripts/page-smoke/home-list-cache.test.jsx)
-  BASELINE_RED_FILES=(scripts/page-smoke/cart-item-nav-2963.test.jsx)
-  BASELINE_RED_REF=2994
+  # D11 / Rev 4: 排除集合**必须为空**（#2994 已 CLOSED，#2964 修复合入 develop）。
+  # 任何红文件都不得被排除来让本行变绿；出现失败即 FAIL。
+  BASELINE_RED_FILES=()
   LINT_FILES=(
     src/pages/Home.jsx
     src/pages-weapp/Home.jsx
@@ -255,16 +262,10 @@ r8)
   [ "$ESLINT_ERRORS" = "0" ] || RC=1
   if [ "$ESLINT_RC" != "0" ] && [ "$ESLINT_ERRORS" = "0" ]; then RC=1; fi
 
-  # baseline-red register (Baseline Red Register / D11): exactly one file,
-  # bound to #2994; the exclusion set must never grow to make R8 green.
+  # Baseline Red Register / D11：排除集合必须是空集。定向套件出现任何红文件
+  # → RC=1（VITEST_RC 判定），不得再把红文件登记为“已排除”来保持绿色。
   echo "R8_BASELINE_EXCLUDED=${#BASELINE_RED_FILES[@]}" >> "$LOG"
-  echo "R8_BASELINE_EXCLUDED_FILE=${BASELINE_RED_FILES[0]}" >> "$LOG"
-  echo "R8_BASELINE_EXCLUDED_REF=$BASELINE_RED_REF" >> "$LOG"
-  echo "R8_BASELINE_RED_NOT_IN_TARGETED=$([ "${TARGETED_FILES[*]}" = "${BASELINE_RED_FILES[*]}" ] && echo 0 || echo 1)" >> "$LOG"
-  [ "${#BASELINE_RED_FILES[@]}" = "1" ] || RC=1
-  [ "$BASELINE_RED_REF" = "2994" ] || RC=1
-  grep -Fq "cart-item-nav-2963.test.jsx" "$EVIDENCE_DIR/plan.md" || { echo "ASSERT_FAIL: plan missing baseline-red register" >&2; RC=1; }
-  grep -Fq "2994" "$EVIDENCE_DIR/plan.md" || { echo "ASSERT_FAIL: plan missing baseline-red tracking issue" >&2; RC=1; }
+  [ "${#BASELINE_RED_FILES[@]}" = "0" ] || { echo "ASSERT_FAIL: baseline exclusion set must be empty" >&2; RC=1; }
 
   R8_OK=1
   [ "$RC" = "0" ] || R8_OK=0
