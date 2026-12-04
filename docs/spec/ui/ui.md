@@ -3951,6 +3951,23 @@ components/
 - **数据源**：`GET /api/admin/repair-services`（**授权范围=商户组织**，网点账号后端返回空）
 - **交互**：状态筛选 + 起止时间（默认近 30 天，前端控制）+ 分页；列：编码/状态/顾客(脱敏)/维修师/报价合计/已付/待补缴/创建时间/更新时间/详情
 
+### 3.30 PC 顾客域下单身份门控（#2964 / #2998）
+
+**适用页面**：PC `/instruments/:id`（`frontend-pc/src/pages/InstrumentDetailUser.jsx`）——「立即租赁」属**顾客域下单**动作。
+
+**身份判据**（唯一 owner `frontend-pc/src/utils/role.js::isStaffRole`，镜像后端 `middleware.IsStaffContext`）：
+- **员工** = JWT `oid`/`tid` 非空，或 `role` 非空且非 `USER`/`GUEST`（含遗留 `USER + oid` 形态）
+- **顾客** = 其余（`role=USER` 且无 `oid`/`tid`）；`GUEST` 为匿名访客，按顾客处理
+- **禁止**用 `user_business_role`（#2686 业务角色口径；缓存缺失时回落 `site_member` 会把顾客误判为员工）
+- 判据 **fail-open**：token 缺失/过期 → 判顾客，最终由后端门控（403 + 40312）兜底
+
+**员工可见形态**：
+- 「立即租赁」按钮 **禁用**，并在按钮下方展示 `ERROR_CODE_MAP[40312]`（「员工账户不支持下单，请切换到顾客身份后使用」；文案唯一 owner = `services/errorMessages.js`，页面不得另写字面量）
+- `handleRent` 前置守卫必须**先于** `POST /api/user/orders`：即使按钮被绕过（Modal / 键盘 / 未来入口）也不发起请求
+
+**错误出口**：
+- `POST /api/user/orders` 的 403/40312 文案必须经 `userFacingErrorMessage(error, '创建订单失败')`（#2609）透传；**禁止**回落固定串「创建订单失败」——该串只用于非 `ApiError`（断网/跨域）场景
+
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 
 ### 8.1 结算页三档

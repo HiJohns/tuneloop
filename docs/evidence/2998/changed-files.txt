@@ -1,0 +1,7 @@
+docs/spec/ui/ui.md
+frontend-pc/src/pages/InstrumentDetailUser.jsx
+frontend-pc/src/utils/role.js
+frontend-pc/tests/staffOrderGateWiring-2998.test.mjs
+frontend-pc/tests/staffOrderMessage-2998.test.mjs
+frontend-pc/tests/staffRole-2998.test.mjs
+scripts/verify-2998.sh
