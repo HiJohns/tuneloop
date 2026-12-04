@@ -1,7 +1,7 @@
 {
   "issue": 3028,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3028/tmp/pre-ready-3028.pxVMNI/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3028/tmp/pre-ready-3028.abaSBv/plan.md",
   "plan_sha256": "eb7bf7cc20de591a04c31a954111029afd482c6c7cbc1e06890b54218080c0a9",
   "config_sha": "051b69f232a590f7c02eece43ffcfb967cce8df6",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/3028/work-summary.md",
-  "timestamp": "20261204-123211",
+  "timestamp": "20261204-123422",
   "checks": [
     {
       "id": "P1",
@@ -19,13 +19,13 @@
     },
     {
       "id": "P2",
-      "status": "FAIL",
-      "detail": "Work Summary contains a RISK status; RISK is not allowed before status:ready; row has no status cell: R2 生产入口 23 例（12 required 站点 + 11 错类型面）; row has no status cell: R3 红绿实证（base 树必红 / 修后必绿）"
+      "status": "PASS",
+      "detail": "Work Summary covers all 4 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: *json.UnmarshalTypeError .summary.fail=0 .summary.result=PASS 127.0.0.1:15433 _test.go bindmsg.FieldLabel bindmsg.Message*(err) bindmsg.go:540 bindmsg_3028_test.go:10 build=1.0.46153e27f c.ShouldBindJSON docs/evidence/3028/pre-ready-3028.json err.Error() go-test-guard.sh heavy-run.sh json.Unmarshal plan.md tmp/wt-3028-red validator.Struct"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R4: artifact not found: docs/evidence/3028/pre-ready-3028.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 4 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/3028/pre-ready-3028.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (4 artifacts)"
     },
     {
       "id": "P18",
@@ -75,7 +75,7 @@
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "detail": "no go.mod/package.json and no --full-gate-cmd: full gate not applicable"
     },
     {
       "id": "P6",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-3028: docs/evidence/3028/pre-ready-3028.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3028"
     }
   ]
 }
