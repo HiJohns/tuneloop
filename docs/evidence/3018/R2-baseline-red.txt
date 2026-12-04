@@ -1,0 +1,11 @@
+# build=1.0.61d5aec33 # commit=61d5aec331b9abd9c62f8b960ee40238614d02fb # dirty=false
+# issue=3018 mode=r2 doc=docs/spec/ui/ui.md head=61d5aec33
+
+R2_BASE=9a5b725bd
+R2_BASE_KIND=parent
+R2_BASE_FENCE_UNRESOLVED=9
+R2_BASE_ILLUSTRATIVE=0
+R2_HEAD_FENCE_UNRESOLVED=0
+R2_RED_GREEN=1
+R2_OK=1
+# RESULT=PASS
