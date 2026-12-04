@@ -1142,6 +1142,12 @@ API 来源：
 - 🛒 浮动图标执行 scale(1→1.25→1) 弹跳动画（300ms ease-in-out）
 - 图标仅顾客身份渲染（含角标数字）
 
+**信息卡展示（#2967）**（用户可见契约；H5 `pages/Detail.jsx` 与 weapp `pages-weapp/Detail.jsx` 各自实现、同口径）：
+- **标题** = `instrument.name || instrument.sn`，保持**单行省略**：H5 `truncate`、weapp `whiteSpace: 'nowrap'` + `textOverflow: 'ellipsis'`（#1842「标题与押金不交叠」契约不回退），测试锚点 `data-testid="detail-title"`
+- **「识别码」只读行**：信息卡内展示完整 `sn`（`data-testid="detail-sn"`），不得单行省略 → `whiteSpace: 'normal'` + `wordBreak: 'break-all'`；长码即便无可断点也必须折行展示全文
+- 公开详情接口 `GET /api/public/instruments/:id` **不返回 `name`** → 顾客端标题实际渲染 `sn`，因此该只读行是读全识别码的唯一路径
+- weapp 端该行使用**内联样式**（不依赖 Tailwind 任意值/变体类；`postcss wxsCompat` 会静默删除此类规则）
+
 ---
 
 ### 2.9 维修域页面设计（#1888）
