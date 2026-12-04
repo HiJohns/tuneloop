@@ -1,0 +1,116 @@
+{
+  "issue": 3001,
+  "overall": "FAIL",
+  "plan": "/tmp/opencode/tuneloop/wt-3001/tmp/pre-ready-3001.HGBhse/plan.md",
+  "plan_sha256": "ae1fd95af2a7d195400feac10fb93d989dcf625e233cf4525b67df172413aefb",
+  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "provenance": {
+    "build": "1.0.9393d6a1a",
+    "commit": "9393d6a1af0f391656ec2d7f0df8e5bb47b6a7ac",
+    "dirty": false
+  },
+  "summary": "docs/evidence/3001/work-summary.md",
+  "timestamp": "20261204-072019",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "FAIL",
+      "detail": "Work Summary does not cover the matrix:; row has no status cell: R1 README 项目结构树：每条被列出的路径在 fix commit 树中存在，且不再出现已删除路径; row has no status cell: R2 ui.md §3.4 / §3.5 菜单结构小节的 fence 路径注释指向真实 owner（App.jsx + menuPermissions.js），不再出现 layouts 假路径; row has no status cell: R3 修前红样（同一 checker 对 BASE_REF 文档判红），证明判据可证伪而非恒真; row has no status cell: R4 pre-ready 门禁（静态 + 证据完整性）"
+    },
+    {
+      "id": "P3",
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: backend/handlers/user.go changed-files.txt docs/evidence/3001/pre-ready-3001.json docs/prerelease-guide.md docs/topics/iam/iam.md docs/{features,api,ui,iam}.md evidence.json frontend-mobile/{pages,components,app.js} plan.md pre-ready-3001.json summary.fail=0 summary.result=PASS work-summary.md"
+    },
+    {
+      "id": "P4",
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+    },
+    {
+      "id": "P12",
+      "status": "FAIL",
+      "detail": "R1: assert does not match the plan contract; R1: expected does not match the plan contract; R1: negative does not match the plan contract; R2: assert does not match the plan contract; R2: expected does not match the plan contract; R2: negative does not match the plan contract; R3: assert does not match the plan contract; R3: expected does not match the plan contract; R3: negative does not match the plan contract; R4: assert does not match the plan contract; R4: artifact not found: docs/evidence/3001/pre-ready-3001.json"
+    },
+    {
+      "id": "P14",
+      "status": "FAIL",
+      "detail": "artifact missing: docs/evidence/3001/pre-ready-3001.json"
+    },
+    {
+      "id": "P18",
+      "status": "WARN",
+      "detail": "tooling_commit missing (legacy bundle); config_sha=ddd308ed6eef2bc6895bbc1d711a21434be46e36"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base 75471be is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "PASS",
+      "detail": "no local full-suite trace in the evidence artifacts"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "N/A",
+      "detail": "no contract-affecting files changed"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3001; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3001"
+    },
+    {
+      "id": "P13",
+      "status": "FAIL",
+      "detail": "artifacts not on origin/issue-3001: docs/evidence/3001/pre-ready-3001.json"
+    }
+  ]
+}
