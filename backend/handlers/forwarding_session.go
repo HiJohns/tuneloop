@@ -3,10 +3,13 @@ package handlers
 import (
 	"crypto/rand"
 	"encoding/json"
+	"errors"
+	"io"
 	"log"
 	"math/big"
 	"net/http"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -163,7 +166,13 @@ func ShipForwardingSession(c *gin.Context) {
 		TrackingNumber  string  `json:"tracking_number"`
 		ShippingFee     float64 `json:"shipping_fee"` // 元
 	}
-	_ = c.ShouldBindJSON(&req)
+	// #2880 D2: request body is optional here (partial backfill allowed), so an
+	// absent body keeps the default zero value. Anything else is a real binding
+	// failure and must not be swallowed.
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
 
 	var session models.ForwardingSession
 	if err := db.Where("id = ? AND tenant_id = ?", c.Param("id"), tenantID).First(&session).Error; err != nil {
@@ -204,7 +213,11 @@ func ReceiveForwardingSession(c *gin.Context) {
 	var req struct {
 		PhotoKeys []string `json:"photo_keys"`
 	}
-	_ = c.ShouldBindJSON(&req)
+	// #2880 D2: same optional-body semantics as ShipForwardingSession.
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
 
 	var session models.ForwardingSession
 	if err := db.Where("id = ? AND tenant_id = ?", c.Param("id"), tenantID).First(&session).Error; err != nil {
@@ -268,7 +281,7 @@ func LastMileForwardingSession(c *gin.Context) {
 		LogisticsFee    *float64 `json:"logistics_fee"` // 元；outbound=分段②（顾客承担）return=分段④（商户承担）
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "missing tracking_company, tracking_number or logistics_fee"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	if req.LogisticsFee == nil {

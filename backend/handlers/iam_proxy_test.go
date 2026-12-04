@@ -203,6 +203,9 @@ func TestIAMProxyHandler_LookupUser_Success(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 
 	c.Request = httptest.NewRequest("GET", "/api/iam/users/lookup?identifier=existing@example.com", nil)
+	// #2971：读面门控要求 merchant_admin / 系统级角色；本用例测「IAM 响应 → 统一格式」映射，
+	// 因此注入合法 actor（断言本身不变）。
+	c.Request = c.Request.WithContext(testActor2971().InjectContext(c.Request.Context()))
 	c.SetCookie("token", "test-token", 3600, "/", "", false, false)
 
 	handler.LookupUser(c)
@@ -236,6 +239,8 @@ func TestIAMProxyHandler_LookupUser_NotFound(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 
 	c.Request = httptest.NewRequest("GET", "/api/iam/users/lookup?identifier=nonexistent@example.com", nil)
+	// #2971：同上，注入合法 actor。
+	c.Request = c.Request.WithContext(testActor2971().InjectContext(c.Request.Context()))
 	c.SetCookie("token", "test-token", 3600, "/", "", false, false)
 
 	handler.LookupUser(c)
@@ -320,6 +325,8 @@ func TestIAMProxyHandler_Issue340_IntegrationFlow(t *testing.T) {
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Request = req
+		// #2971：注入合法 actor（读面门控），断言不变。
+		c.Request = c.Request.WithContext(testActor2971().InjectContext(c.Request.Context()))
 		c.SetCookie("token", "mock-token", 3600, "/", "localhost", false, true)
 
 		handler.LookupUser(c)
@@ -368,6 +375,8 @@ func TestIAMProxyHandler_Issue340_IntegrationFlow(t *testing.T) {
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Request = req
+		// #2971：注入合法 actor（读面门控），断言不变。
+		c.Request = c.Request.WithContext(testActor2971().InjectContext(c.Request.Context()))
 		c.SetCookie("token", "mock-token", 3600, "/", "localhost", false, true)
 
 		handler.LookupUser(c)

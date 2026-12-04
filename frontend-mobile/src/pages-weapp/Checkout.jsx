@@ -269,6 +269,22 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     })
   }
 
+  // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
+  // 让用户直接复用该地址而不是重填/重复建单。
+  const selectExistingAddress = async (addressId) => {
+    try {
+      const res = await addressesApi.list()
+      const list = Array.isArray(res) ? res : (res?.code === 20000 ? (res.data?.list || []) : [])
+      setAddresses(list)
+      if (list.some(item => item.id === addressId)) {
+        setSelectedAddressId(addressId)
+        setUseNewAddress(false)
+      }
+    } catch {
+      // 地址簿拉取失败：保留现有列表与表单，用户确认提示后可手动选择
+    }
+  }
+
   const handleSubmit = async () => {
     if (!useNewAddress && !selectedAddressId) {
       dialog.alert(t("请选择收货地址"))
@@ -304,10 +320,16 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
 
       if (useNewAddress) {
         if (saveAddress) {
-          // #2774: 保存失败不再静默；40002（地址不合法）中止本次下单，其它错误提示后继续
+          // #2774 / #2979：保存失败不再静默；40002（地址不合法）与 40900（重复地址）都中止
+          // 本次下单，其它错误提示后继续。提示必须 await —— 弹窗未关不得建单/跳评测页。
           const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
-          if (savedAddress.message) dialog.alert(savedAddress.message)
-          if (savedAddress.blocked) { setSubmitting(false); return }
+          if (savedAddress.message) await dialog.alert(savedAddress.message)
+          if (savedAddress.blocked) {
+            // #2979：重复地址 → 自动选中后端下发的既有地址，本次提交到此为止。
+            if (savedAddress.duplicate && savedAddress.addressId) await selectExistingAddress(savedAddress.addressId)
+            setSubmitting(false)
+            return
+          }
         }
         deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
       } else {
@@ -950,6 +972,22 @@ function BatchCheckout({ nav }) {
     })
   }
 
+  // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
+  // 让用户直接复用该地址而不是重填/重复建单。
+  const selectExistingAddress = async (addressId) => {
+    try {
+      const res = await addressesApi.list()
+      const list = Array.isArray(res) ? res : (res?.code === 20000 ? (res.data?.list || []) : [])
+      setAddresses(list)
+      if (list.some(item => item.id === addressId)) {
+        setSelectedAddressId(addressId)
+        setUseNewAddress(false)
+      }
+    } catch {
+      // 地址簿拉取失败：保留现有列表与表单，用户确认提示后可手动选择
+    }
+  }
+
   const handleSubmit = async () => {
     if (cartItems.length === 0) return
     if (!useNewAddress && !selectedAddressId) {
@@ -982,10 +1020,16 @@ function BatchCheckout({ nav }) {
 
       if (useNewAddress) {
         if (saveAddress) {
-          // #2774: 保存失败不再静默；40002（地址不合法）中止本次下单，其它错误提示后继续
+          // #2774 / #2979：保存失败不再静默；40002（地址不合法）与 40900（重复地址）都中止
+          // 本次下单，其它错误提示后继续。提示必须 await —— 弹窗未关不得建单/跳评测页。
           const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
-          if (savedAddress.message) dialog.alert(savedAddress.message)
-          if (savedAddress.blocked) { setSubmitting(false); return }
+          if (savedAddress.message) await dialog.alert(savedAddress.message)
+          if (savedAddress.blocked) {
+            // #2979：重复地址 → 自动选中后端下发的既有地址，本次提交到此为止。
+            if (savedAddress.duplicate && savedAddress.addressId) await selectExistingAddress(savedAddress.addressId)
+            setSubmitting(false)
+            return
+          }
         }
         deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
       } else {

@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "issue": 2971,
+  "build": "1.0.ddc709d97",
+  "commit": "ddc709d97e45ffd50533bf8838ffe940a338efc3",
+  "dirty": false,
+  "plan_sha256": "ff34061b8f16eef3d016fe796f006b872fe3a94064de9a8e62ce71a61f7020b2",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2971 (branch issue-2971, base origin/develop 01f9dc5ee); go1.25.0 (/usr/local/go/bin); one-shot PG 127.0.0.1:15433 db=tuneloop_test_2971 (IAM_NAMESPACE=test-ns, IAM_SECRET=test-secret-2971); fake IAM via httptest (iamFake2971: create/update/lookup counters + lookup email/Authorization capture); heavy commands via scripts/heavy-run.sh (host heavy-lock resolved by scripts/lock-dir.sh); HEAD=ddc709d97e45ffd50533bf8838ffe940a338efc3",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2971.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2971/R1-redgreen.txt"
+      ],
+      "assert": "exit 0 且含 GREEN_TEST_EXIT=0、CASE_SA_UPDATE_HTTP=403、CASE_SA_UPDATE_CODE=40301、CASE_SA_UPDATE_NEED_APPLY=1、CASE_SA_UPDATE_IAM_CALLS=0、CASE_SA_UPDATE_MSG_ZH=1、RED_TEST_EXIT=1、GATE_RESTORED=1、R1_OK=1",
+      "actual": "PASS：生产 site_admin 形态（tid=商户 org、oid=网点 org、Role=ADMIN、SysPerm=bit15-17；GetBusinessRole 显式断言为 site_admin）调用 PUT /api/iam/users/:id 得 HTTP 403 / 40301 / 固定中文「仅商户管理员可操作用户账户，请提交申请」/ data.need_apply=true，fake IAM 改号计数 0（拒绝早于任何 IAM 调用）。红样：在工作树内删除 handler 内 if iamUpdateUserDenied(ctx){…} 后重跑 → --- FAIL（RED_TEST_EXIT=1），随即 git checkout 还原并断言 git diff --quiet（GATE_RESTORED=1）。",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "红样仍绿（RED_TEST_EXIT=0）；源码未还原（GATE_RESTORED≠1）；先调 IAM 再拒绝（CASE_SA_UPDATE_IAM_CALLS≠0）→ FAIL",
+      "negative_result": "已实测：删除门控后 site_admin 得 200 + calls=1 → 用例失败（RED_TEST_EXIT=1）。门控若放在 IAM 调用之后 → HTTP 403 但 CALLS=1 → FAIL；错误码写成 40303 或文案非逐字固定 → CODE/MESSAGE 断言失败。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2971.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2971/R2-role-matrix.txt"
+      ],
+      "assert": "exit 0 且含 MATRIX_CASES=6、MATRIX_FAIL=0、CASE_UPDATE_SA_HTTP=403、CASE_UPDATE_SA_CALLS=0、CASE_UPDATE_SM_LEGACY_HTTP=403、CASE_UPDATE_SM_LEGACY_CALLS=0、CASE_UPDATE_SM_OTHERBIT_HTTP=403、CASE_UPDATE_MA_HTTP=200、CASE_UPDATE_MA_CALLS=1、CASE_UPDATE_NSA_HTTP=200、CASE_UPDATE_NOTENANT_HTTP=401、R2_OK=1",
+      "actual": "PASS：写面 6 组 actor × 位图全部符合期望——site_admin(bit15-17) → 403/CALLS=0（持位不等于可用）；site_member(SysPerm:0 legacy 直通面) → 403/CALLS=0（核心漏口闭合）；site_member(bit16) → 403；merchant_admin(tid==oid+ADMIN+bit18) → 200/CALLS=1；system_admin(NAMESPACE_ADMIN,SysPerm:0) → 200/CALLS=1（#1964 豁免，不误伤）；NAMESPACE_ADMIN + 空 tenant → 401（认证层先于角色层）。MATRIX_CASES=6、MATRIX_FAIL=0。",
+      "expected": "PASS（12 项 token 全为期望值）",
+      "negative": "site_member(SysPerm:0) 仍 200；merchant_admin/system_admin 被误拒；空 tenant 变 403 → FAIL",
+      "negative_result": "负例方向：只留业务角色谓词 → site_member 直通（CASE_UPDATE_SM_LEGACY_HTTP=200）；只挂路由 RequireSysPerm → site_admin 放行（CASE_UPDATE_SA_HTTP=200）；不给 system_admin 豁免 → CASE_UPDATE_NSA_HTTP=403；门控提前到 tenant 守卫前 → CASE_UPDATE_NOTENANT_HTTP=403。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2971.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2971/R3-search-scope.txt"
+      ],
+      "assert": "exit 0 且含 READ_MATRIX_CASES=5、READ_MATRIX_FAIL=0、CASE_SEARCH_SA_HTTP=403、CASE_SEARCH_SA_NEED_APPLY=1、CASE_SEARCH_SM_HTTP=403、CASE_SEARCH_CUSTOMER_HTTP=403、CASE_SEARCH_MA_ROWS=1、CASE_SEARCH_MA_CROSS_TENANT=0、CASE_SEARCH_NSA_ROWS=2、R3_OK=1",
+      "actual": "PASS：真实 PG 种子 u1(merchantOrg)/u2(otherMerchantOrg) 均命中「样本2971」——site_admin 403 + need_apply、site_member 403、customer 403；merchant_admin 只返回本商户 1 行且结果集不含 u2（CROSS_TENANT=0）；system_admin 返回全量 2 行（不被误限）。READ_MATRIX_CASES=5、READ_MATRIX_FAIL=0。",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "只加角色门控不加范围过滤（MA_ROWS=2 / CROSS_TENANT=1）；系统级角色被误限（NSA_ROWS≠2）→ FAIL",
+      "negative_result": "负例方向：去掉 GetVisibleOrgIDs 过滤（回到无 ctx 的 database.GetDB()）→ merchant_admin 查到 2 行且 CROSS_TENANT=1；把范围过滤套在 system_admin 上也生效 → NSA_ROWS=1；只挂读面门控不做 scope → 跨租户泄漏复现。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2971.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2971/R4-lookup-gate.txt"
+      ],
+      "assert": "exit 0 且含 CASE_LOOKUP_SA_HTTP=403、CASE_LOOKUP_SA_IAM_CALLS=0、CASE_LOOKUP_MA_HTTP=200、CASE_LOOKUP_MA_IAM_CALLS=1、CASE_LOOKUP_ESCAPE_OK=1、CASE_LOOKUP_TOKEN_FORWARDED=1、R4_OK=1",
+      "actual": "PASS：site_admin 调 GET /api/iam/users/lookup 得 403 且 fake IAM 查询计数 0（拒绝早于 IAM 调用）；merchant_admin 得 200，fake IAM 收到的 email 逐字等于 a&b@example.com（CASE_LOOKUP_ESCAPE_OK=1，identifier 未被 & 截断），Authorization 逐字等于 Bearer tok2971（CASE_LOOKUP_TOKEN_FORWARDED=1）。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "拒绝晚于 IAM 调用；identifier 未转义（ESCAPE_OK=0）；token 未转发 → FAIL",
+      "negative_result": "负例方向：把门控放在 http.NewRequest 之后 → CASE_LOOKUP_SA_IAM_CALLS=1；去掉 url.QueryEscape → 上游只收到 a（ESCAPE_OK=0）；不转发 cookie token → TOKEN_FORWARDED=0；把 merchant_admin 也拒 → MA_HTTP=403。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2971.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2971/R5-docs.txt"
+      ],
+      "assert": "exit 0 且含 DOC_API_LOOKUP_GATE=1、DOC_API_SEARCH_GATE=1、DOC_API_UPDATE_GATE=1、DOC_API_GATE_ROW=1、DOC_PERM_EXCEPTION=1、DOCS_EXIT=0、R5_OK=1",
+      "actual": "PASS：api.md §2.6.1 含「权限与门控（#2971）」+ merchant_admin + 40301 + identifier 参数行（参数名纠正）；§2.6.6 search 条目含范围隔离 + GetVisibleOrgIDs；§2.6.7 update 条目含 user:update + system_admin + 固定中文；§10.18.1 门控表含 PUT/search 两行与操作面文案；permissions.md §4.3 例外登记含 PUT /api/iam/users/:id + user:update + GetVisibleOrgIDs + 「不变」。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "§2.6.1/§2.6.6/§2.6.7/§10.18.1/§4.3 任一缺登记 → FAIL",
+      "negative_result": "负例方向：不改文档（沿用修前文本）→ 各 DOC_* token=0；只写 §2.6.1 不建 §2.6.6/§2.6.7 → DOC_API_SEARCH_GATE/DOC_API_UPDATE_GATE=0；§4.3 只写「直通不变」而无例外 → DOC_PERM_EXCEPTION=0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2971.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2971/R6-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、TARGETED_TEST_EXIT=0、COMPILE_SMOKE_EXIT=0、GOFMT_DIFF=0、VET_EXIT=0、ENDPOINT_OK=1、ENDPOINT_UNKNOWN=0、ENDPOINT_TOTAL=4、R6_OK=1",
+      "actual": "PASS：go build ./... exit 0；定向合计 go test ./handlers -run '^TestIAMAccountOps2971' exit 0；编译冒烟 go test ./handlers -run '^$' exit 0；gofmt -l 两个改动 Go 文件无差异；go vet ./handlers exit 0；端点清单 4 条（PUT /api/iam/users/:id、GET /api/iam/users/search、GET /api/iam/users/lookup、POST /api/iam/users）→ OK=4 UNKNOWN=0 TOTAL=4。全量 go test ./... 不在本单行级执行（Gate Scope local / 看板 #2450）。",
+      "expected": "PASS（9 项 token 全为期望值）",
+      "negative": "编译失败、定向/冒烟测试失败、gofmt/vet 差异、端点 registry 缺路径或门禁空转 → FAIL",
+      "negative_result": "负例方向：门控函数引用未定义符号或漏 import → BUILD_EXIT≠0；既有测试 actor 未适配 → TARGETED_TEST_EXIT≠0；代码未 gofmt → GOFMT_DIFF>0；端点清单写成缺 /api 前缀 → ENDPOINT_UNKNOWN>0；清单留空 → WARN:NO_ENDPOINTS_FOUND（ENDPOINT_OK=0）。",
+      "pass": true
+    }
+  ]
+}

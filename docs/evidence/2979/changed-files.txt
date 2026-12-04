@@ -1,0 +1,12 @@
+backend/handlers/user_address.go
+backend/handlers/user_address_dup_2979_test.go
+docs/spec/api/api.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/checkout-address-save-2774.test.jsx
+frontend-mobile/scripts/page-smoke/checkout-duplicate-address-2979.test.jsx
+frontend-mobile/src/pages-weapp/Checkout.jsx
+frontend-mobile/src/pages/Checkout.jsx
+frontend-mobile/src/services/api.js
+frontend-mobile/src/utils/addressFlow.mjs
+frontend-mobile/src/utils/addressFlow.test.mjs
+scripts/verify-2979.sh

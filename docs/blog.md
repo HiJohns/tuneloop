@@ -572,3 +572,14 @@
 - 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2951
 - 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2918
 - 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2962
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2963, #2958
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2954
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2971
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: (none)｜#2978 拒绝分析（Expectation #1「实名认证不应阻断浏览」与 docs/spec/features.md:18 及 ui.md §2.6.2a-1（#2202）「支付后强制闭环 + 全局拉回核身页」冲突且正文无 ## Core Update → 转 status:analysis 待 Owner 二选一）；同时登记可落地缺陷 D1（weapp 核身页 status-only/loading/auto 分支无逃生入口与返回，FaceVerify.jsx:547-603）、D2（redirectTo 替换页面栈致系统返回失效）、D3（api.js:495-500/573-578 的 40310 全局跳转架空 Checkout 对话框+暂存，ui.md:1619/#2041）、D4（证件照上传静默失败待 Probe）；#2839 被其他节点占用（agent:node-opencode-s33-p33-1e2b1a）跳过
+- 2026-12-03: 批量处理完成，包含任务: Accepted Plans（仅出计划，未改代码）: #2980（零押金订单「评测死路」：把评测发起判据 Q1 与支付闸门判据 Q2 从单一谓词分离，载荷新增 `payment_requires_approved`，评测页补「返回继续支付」出口且金额不再显示「—」，Rev 1，size:L）、#2979（重复地址：后端 409 下发 `data.address_id` + 前端 `await dialog.alert` + 自动选中已存在地址 + 中止本次提交，翻转 2 条旧断言，Rev 1，size:L）；#2839 被其他节点占用（agent:node-opencode-s33-p33-1e2b1a）跳过；同时纠正 #2980/#2979 正文里的裸端点路径（`POST /orders/...`、`POST /api/users/me/addresses`、`POST /api/orders` → 注册表实际路径，避免 plan-lint `E_ENDPOINT_UNKNOWN`，#2946）
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2980
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2979
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2939
+- 2026-12-03: 批量处理完成，包含任务: Resolved Issues: #2880
+- 2026-12-04: 批量处理完成，包含任务: Accepted Plans（仅出计划，未改代码）: #2993（首页价格排序取数瘦身 + 实例缓存：首屏页串行取 total 后其余页并发（3 轮→2 轮）、state 载荷按 11 键卡片白名单裁剪（images≤1）、分类级实例缓存 TTL 60s/LRU 3、可选计时点默认关闭；保留客户端排序与「全量拉取 + 一次性渲染」可见契约（不改 ui.md、不改后端），真机 ≤1.5s 由 Owner 预生产体验版 HAR 回评，未达标按 D9 另立 S2，Rev 1，size:L）
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: (none)｜#2992 review Round 1 REJECTED（Evidence Contract token 漂移：R5/R6 产物缺 R5_MISMATCH=0/R6_MISMATCH=0，R3/R4 断言 token 前缀命名与冻结合同不一致；产品实现本身通过代码/契约/可达性核验）

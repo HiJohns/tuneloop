@@ -1,17 +1,20 @@
-// #2774 R2：H5 下单页「使用新地址 + 保存地址」的真实渲染与交互（vitest + jsdom）。
+// #2774 R2 / #2979 R3：H5 下单页「使用新地址 + 保存地址」的真实渲染与交互（vitest + jsdom）。
 //
-// 缺陷形态：勾了「设置为我的收货地址」但 `POST /user/addresses` 失败被 `console.error`
-// 静默吞掉；同时提交前只校验收货人，空省/市也能提交 → 后端 #2765 的 40002 被吃掉。
+// 缺陷形态（#2774）：勾了「设置为我的收货地址」但 `POST /user/addresses` 失败被
+// `console.error` 静默吞掉。缺陷形态（#2979）：重复地址只弹「数据冲突」且 `dialog.alert`
+// 未 await → 弹窗还在屏幕上，订单已经创建并跳到信用评测页。
 //
-// 四个场景（D2 的分流口径）：
-//   1. 空省份 → 本地拦截（提示「请填写省份」），不发下单请求
+// 四个场景（D2 的分流口径 + #2979 收紧）：
+//   1. 空省份 → 本地拦截（提示「请填写省份」）；不勾选「设置为我的收货地址」→ 不保存、直接下单
 //   2. 保存返回 40002 → 中文提示 + **不**下单 + 按钮恢复可点
-//   3. 保存返回 409/40900（重复地址）→ 中文提示 + **继续**下单
-//   4. 取消勾选「设置为我的收货地址」→ 不发保存请求，直接下单
+//   3. 保存返回 409/40900（重复地址）→ 提示「该地址已存在，已为您选中」+ 自动选中既有地址
+//      + **不**下单（#2979 翻转：旧断言是「继续下单」）
+//   4. 保存网络错误 → 弹窗未确认前 `POST /user/orders` 计数保持 0，确认后才建单（await 证明）
 import { describe, it, expect, afterEach, beforeEach, vi, afterAll } from 'vitest'
 import { render, fireEvent, screen, waitFor, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { installFetchMock, customerToken } from './mock-platform'
+import { dialog } from '../../src/platform'
 
 const emit = (line) => process.stdout.write(`${line}\n`)
 const observed = {}
@@ -28,7 +31,7 @@ const jsonResponse = (payload, status = 200) => ({
 const isCJK = (text) => /[\u4e00-\u9fff]/.test(String(text || ''))
 
 // fetch 打桩：拦截地址读写与下单，其余（乐器详情、用户信息等）交给 smoke 基线 mock。
-function stubApi({ onAddressPost }) {
+function stubApi({ onAddressPost, addressList = [] } = {}) {
   const calls = []
   const baseFetch = global.fetch
   const fetchMock = vi.fn(async (input, init = {}) => {
@@ -37,7 +40,10 @@ function stubApi({ onAddressPost }) {
     calls.push({ url, method })
     if (url.includes('/user/addresses')) {
       if (method === 'POST') return onAddressPost ? onAddressPost() : jsonResponse({ code: 20000, data: { id: 'addr-new' } })
-      if (method === 'GET') return jsonResponse({ code: 20000, data: { list: [] } })
+      if (method === 'GET') {
+        const list = typeof addressList === 'function' ? addressList() : addressList
+        return jsonResponse({ code: 20000, data: { list } })
+      }
     }
     if (url.includes('/user/orders') && method === 'POST') {
       return jsonResponse({ code: 20000, data: { order_id: 'order-1' } })
@@ -92,7 +98,19 @@ const fillRegionAndDetail = async (container) => {
 
 const clickSubmit = () => fireEvent.click(screen.getByText('提交订单'))
 
-describe('#2774 H5 下单页地址必填与保存失败分流', () => {
+// #2979 夹具：既有地址（后端 409 时下发的同一条）
+const existingAddress = () => ({
+  id: 'addr-1',
+  recipient_name: '张三',
+  phone: '13800000000',
+  province: '北京市',
+  city: '东城区',
+  district: '',
+  detail: '某路1号',
+  is_default: false,
+})
+
+describe('#2774/#2979 H5 下单页地址必填、失败分流与重复地址', () => {
   // afterEach 会 unstubAllGlobals（连同 setup.js 的基线 mock），因此每个用例先重装基线再叠加本用例的拦截。
   beforeEach(() => {
     // #2964：确认订单页属顾客域（默认 token 仍是员工），本用例显式顾客身份；四个场景断言不变。
@@ -111,13 +129,17 @@ describe('#2774 H5 下单页地址必填与保存失败分流', () => {
     emit(`H5_40002_ALERT_CJK=${observed.blockedAlertCJK ? 1 : 0}`)
     emit(`H5_40002_NO_ORDER=${observed.blockedNoOrder ? 1 : 0}`)
     emit(`H5_409_ALERT_CJK=${observed.duplicateAlertCJK ? 1 : 0}`)
-    emit(`H5_409_CONTINUE_ORDER=${observed.duplicateContinueOrder ? 1 : 0}`)
+    emit(`H5_409_ALERT_TEXT=${observed.duplicateAlertText ? 1 : 0}`)
+    emit(`H5_409_NO_ORDER=${observed.duplicateNoOrder ? 1 : 0}`)
+    emit(`H5_409_SELECTED=${observed.duplicateSelected ? 1 : 0}`)
+    emit(`H5_409_BUTTON_RESTORED=${observed.duplicateButtonRestored ? 1 : 0}`)
+    emit(`H5_NET_ALERT_AWAITED=${observed.netAlertAwaited ? 1 : 0}`)
     emit(`H5_SAVE_UNCHECKED_NO_POST=${observed.uncheckedNoPost ? 1 : 0}`)
     emit(`H5_SUBMIT_RECOVERED=${observed.submitRecovered ? 1 : 0}`)
     emit(`H5_CASES=${observed.cases || 0}`)
   })
 
-  it('场景 1：未填省份 → 本地拦截，不发下单请求', async () => {
+  it('场景 1：未填省份 → 本地拦截；不勾选保存 → 不保存、直接下单', async () => {
     const api = stubApi({})
     const { container } = await renderCheckout()
     fillBasic()
@@ -134,6 +156,20 @@ describe('#2774 H5 下单页地址必填与保存失败分流', () => {
     expect(observed.prevalidateMessage).toBe('请填写省份')
     expect(observed.prevalidateNoOrder).toBe(true)
     expect(api.postCount('/user/addresses')).toBe(0)
+
+    // 补回省份后取消勾选「设置为我的收货地址」→ 不保存、直接下单（#2774 D2 保持不变）
+    fireEvent.change(container.querySelectorAll('select')[0], { target: { value: '北京市' } })
+    await waitFor(() => {
+      expect(container.querySelectorAll('select')[1].querySelectorAll('option').length).toBeGreaterThan(1)
+    })
+    fireEvent.change(container.querySelectorAll('select')[1], { target: { value: '东城区' } })
+    fireEvent.input(screen.getByPlaceholderText('详细地址'), { target: { value: '某路1号' } })
+    fireEvent.click(screen.getByRole('checkbox'))
+    clickSubmit()
+
+    await waitFor(() => expect(api.postCount('/user/orders')).toBe(1))
+    observed.uncheckedNoPost = api.postCount('/user/addresses') === 0
+    expect(observed.uncheckedNoPost).toBe(true)
   })
 
   it('场景 2：保存返回 40002 → 中文提示、不下单、按钮恢复', async () => {
@@ -159,39 +195,79 @@ describe('#2774 H5 下单页地址必填与保存失败分流', () => {
     expect(observed.submitRecovered).toBe(true)
   })
 
-  it('场景 3：保存返回 409/40900（重复地址）→ 中文提示后继续下单', async () => {
+  // #2979 翻转：旧断言是「重复地址 → 中文提示后继续下单（POST /user/orders = 1）」。
+  it('场景 3：保存返回 409/40900（重复地址）→ 提示已选中 + 自动选中 + 不建单', async () => {
+    const existing = existingAddress()
+    let listCalls = 0
     const api = stubApi({
-      onAddressPost: () => jsonResponse({ code: 40900, message: '该地址已存在' }, 409),
+      // 首次加载地址簿为空（露出新地址表单），重复失败后刷新时必须能看到既有地址
+      addressList: () => (listCalls++ === 0 ? [] : [existing]),
+      onAddressPost: () => jsonResponse({
+        code: 40900,
+        message: '该收货地址已存在',
+        data: { address_id: existing.id, address: existing },
+      }, 409),
     })
     const { container } = await renderCheckout()
     fillBasic()
     await fillRegionAndDetail(container)
     clickSubmit()
 
-    await waitFor(() => expect(api.postCount('/user/orders')).toBe(1))
+    await waitFor(() => expect(alerts.length).toBeGreaterThan(0))
+    await waitFor(() => {
+      const radios = container.querySelectorAll('input[type="radio"]')
+      expect(radios.length).toBe(1)
+      expect(radios[0].checked).toBe(true)
+    })
+    await waitFor(() => expect(screen.getByText('提交订单')).toBeTruthy())
 
-    observed.duplicateAlertCJK = alerts.some(isCJK)
-    observed.duplicateContinueOrder = api.postCount('/user/orders') === 1
+    const last = alerts[alerts.length - 1]
+    observed.duplicateAlertCJK = isCJK(last)
+    observed.duplicateAlertText = last === '该地址已存在，已为您选中'
+    observed.duplicateNoOrder = api.postCount('/user/orders') === 0
+    observed.duplicateSelected = container.querySelectorAll('input[type="radio"]')[0].checked === true
+    observed.duplicateButtonRestored = Boolean(screen.getByText('提交订单'))
     observed.cases = (observed.cases || 0) + 1
 
     expect(api.postCount('/user/addresses')).toBe(1)
     expect(observed.duplicateAlertCJK).toBe(true)
-    expect(observed.duplicateContinueOrder).toBe(true)
+    expect(observed.duplicateAlertText).toBe(true)
+    expect(observed.duplicateNoOrder).toBe(true)
+    expect(observed.duplicateSelected).toBe(true)
+    expect(observed.duplicateButtonRestored).toBe(true)
   })
 
-  it('场景 4：取消勾选保存地址 → 不保存、直接下单', async () => {
-    const api = stubApi({})
+  it('场景 4：保存网络错误 → 弹窗未确认前不建单，确认后才继续（await 证明）', async () => {
+    const api = stubApi({
+      onAddressPost: () => { throw new TypeError('Failed to fetch') },
+    })
     const { container } = await renderCheckout()
     fillBasic()
     await fillRegionAndDetail(container)
-    fireEvent.click(screen.getByRole('checkbox'))
-    clickSubmit()
 
+    // 受控弹窗：alert 的 Promise 由用例决定何时 resolve（等价于「用户点确定」）
+    const alertTexts = []
+    let resolveAlert = null
+    vi.spyOn(dialog, 'alert').mockImplementation((msg) => {
+      alertTexts.push(String(msg))
+      return new Promise((resolve) => { resolveAlert = resolve })
+    })
+
+    clickSubmit()
+    await waitFor(() => expect(alertTexts.length).toBe(1))
+    // 弹窗未确认：订单 POST 必须仍为 0（旧代码此处已建单并跳评测页）
+    await new Promise((resolve) => { setTimeout(resolve, 50) })
+    const noOrderWhilePending = api.postCount('/user/orders') === 0
+
+    resolveAlert()
     await waitFor(() => expect(api.postCount('/user/orders')).toBe(1))
 
-    observed.uncheckedNoPost = api.postCount('/user/addresses') === 0
+    observed.netAlertAwaited = noOrderWhilePending && api.postCount('/user/orders') === 1
     observed.cases = (observed.cases || 0) + 1
 
-    expect(observed.uncheckedNoPost).toBe(true)
+    expect(isCJK(alertTexts[0])).toBe(true)
+    expect(noOrderWhilePending).toBe(true)
+    expect(api.postCount('/user/addresses')).toBe(1)
+    expect(observed.netAlertAwaited).toBe(true)
   })
 })

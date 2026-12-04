@@ -759,7 +759,13 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 **请求参数**:
 | 参数 | 类型 | 说明 |
 |------|------|------|
-| query | string | 邮箱或手机号查询 |
+| identifier | string | 邮箱或手机号查询（必填；转发 IAM 前经 `url.QueryEscape`，含 `&` 的标识不会被截断） |
+
+**权限与门控（#2971）**:
+
+- 仅 `merchant_admin` / `system_admin` / `platform_staff` 可调用；`site_admin` / `site_member` / `customer` → `403` + code `40301` + 固定中文「仅商户管理员可操作用户账户，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用之前**拦截。
+- 参数校验（缺 `identifier` → `40002`）优先于角色判定。
+- **数据面隔离**：本端点只做角色门控 + 原样转发调用方 token；结果可见范围由 IAM 侧按该 token 的 scope 决定（tuneloop 不自证跨租户隔离，见 #2971 Decision Lock D5）。
 
 **响应**:
 ```json
@@ -781,6 +787,14 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 **接口**: `POST /api/iam/users`
 
 **说明**: Just-In-Time 用户创建，用于网点负责人注册
+
+**权限与门控（#2958）**:
+
+- 本端点直接创建 IAM 账号 + 本地用户，属平台级「建号」能力，**严格判定**（不沿用 `RequireSysPerm` 的 `sys_perm==0` legacy 直通：位图缺失 = 拒绝）：
+  `denied = (business_role == site_admin) OR (sys_perm 缺 bit 17 user:create)`。
+- 命中 → `403` + code `40301` + 固定中文「仅商户管理员可创建/邀请，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用之前**拦截（不产生 active 孤儿、不占用手机号/邮箱）。
+- `tid == ""`（未认证租户）仍是 `401` / `40100`：认证层语义先于角色判定。
+- 该端点是 legacy 能力：**当前前端无调用方**（`grep -rn "iam/users" frontend-pc/src frontend-mobile/src` 只命中 `POST /api/iam/users/sync` 与 `PUT /api/iam/users/:id`）。
 
 **请求 Body**:
 ```json
@@ -1048,6 +1062,69 @@ active + 已带组织关系）。回退路径下对「不在旧列表」的 ID �
 
 复核调用失败与 `List` 走**同一出口**（#2733）：瞬时失败 `50200` + 固定中文、持久配置失败
 `50015`；响应 `message` 不包含上游原文（上游 JSON 只进日志）。
+
+#### 2.6.6 搜索 IAM 用户（`GET /api/iam/users/search`，#2971）
+
+**接口**: `GET /api/iam/users/search`
+
+**请求参数**:
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `q` | string | 必填；模糊匹配 `name` / `email` / `phone`（`ILIKE`）。缺失 → `40002` |
+| `limit` | int | 可选，1–50，默认 10（越界/非法回退默认 10） |
+| `merchant_id` | string | 可选；给出时逐行计算 `associated`（该用户是否属于此商户网点） |
+
+**响应**:
+
+```json
+{
+  "code": 20000,
+  "data": {
+    "users": [
+      { "id": "user-001", "name": "张三", "email": "z@example.com", "phone": "13800000000", "matched_field": "name", "associated": false }
+    ]
+  }
+}
+```
+
+**权限与门控（#2971）**:
+
+- 仅 `merchant_admin` / `system_admin` / `platform_staff` 可调用；其余（含 `site_admin`、`site_member`、`customer`）→ `403` + `40301` + 固定中文「仅商户管理员可操作用户账户，请提交申请」+ `data.need_apply=true`，且在任何 DB 读取之前。
+- `tid == ""` → `401` / `40100`（认证层先于角色层）。
+
+**范围隔离（#2971）**:
+
+- `merchant_admin` 的结果集按 `middleware.GetVisibleOrgIDs(ctx)` 过滤（`tenant_id IN (…) OR org_id IN (…)`，即 `oid` + 后代）；不得返回其它商户的行。
+- `system_admin` / `platform_staff` 的 `GetVisibleOrgIDs` 返回 `nil` → 全量（不变）。
+- 实现使用 `database.ExplicitTenantScopeOnly(ctx)` 跳过单列 `tenant_id` 自动注入，改由上述显式范围过滤（双列），避免 `org_id` 口径漏筛（#2971 D6）。
+
+#### 2.6.7 更新 IAM 用户（`PUT /api/iam/users/:id`，#2971）
+
+**接口**: `PUT /api/iam/users/:id`
+
+**请求 Body**:
+
+```json
+{ "name": "新名字", "email": "new@example.com", "phone": "13900139000", "password": "…" }
+```
+
+**响应**:
+
+```json
+{ "code": 20000, "data": { "id": "iam-user-id", "status": "success", "email_confirmation": "pending" } }
+```
+
+邮箱变更时 `data.email_confirmation = "pending"`（IAM 发送确认邮件）。
+
+**权限与门控（#2971）**:
+
+- **严格判定**（不沿用 `RequireSysPerm` 的 `sys_perm==0` legacy 直通）：
+  `denied = 非系统级角色 AND (business_role == site_admin OR sys_perm 缺 bit 18 user:update)`。
+- `system_admin` / `platform_staff` 豁免（#1964 口径；`GetVisibleOrgIDs` 返回 `nil` = 全量）。
+- 命中 → `403` + `40301` + 固定中文「仅商户管理员可操作用户账户，请提交申请」+ `data.need_apply=true`，且**在任何 IAM 调用 / 本地缓存写入之前**拦截。
+- 顺序固定：`body` 绑定失败 `40002` → `tid == ""` `401`/`40100` → 角色/位图 `403`/`40301` → IAM 调用。
+- 该端点以**服务端 IAM 客户端凭据**调用 `api/v1/users/{id}`，IAM 侧看不到调用方身份，因此门控只能在 tuneloop 侧完成（#2971 D1）。
 
 ---
 
@@ -4664,6 +4741,36 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 只报**第一个**缺失字段，顺序为 收件人 → 手机号 → 省份 → 城市 → 详细地址；纯空白串
 （`"   "`）同样按缺失处理。
 
+**重复地址（#2979）**: `user_id + recipient_name + phone + detail` 四元组已存在时返回
+`409` + 结构化 `data`（**客户端据此自动选中既有地址，不得重复创建，也不得按文案匹配**）：
+
+```json
+{
+  "code": 40900,
+  "message": "该收货地址已存在",
+  "data": {
+    "address_id": "addr-001",
+    "address": {
+      "id": "addr-001",
+      "recipient_name": "李四",
+      "phone": "13900000000",
+      "province": "上海市",
+      "city": "上海市",
+      "district": "浦东新区",
+      "detail": "xxx路456号",
+      "postal_code": "200000",
+      "is_default": false
+    }
+  }
+}
+```
+
+- `data.address_id` 是既有行的 id；`data.address` 是既有行快照（`is_default` 为现值，
+  服务端不改写它）。
+- 客户端应：提示「该地址已存在，已为您选中」→ 选中 `data.address_id` → **中止本次提交**
+  （不创建订单、不跳评测页）；用户再次提交才继续下单。
+- 数据库异常不得退化成 409（会误导用户「地址已存在」）→ 返回 `500` + `50000`。
+
 **响应**:
 ```json
 {
@@ -7096,6 +7203,9 @@ GET /api/admin/dashboard/near-transfers
 | `POST /api/users` | 直接创建员工/维修师/商户直属员工（`user_type` 任意取值均拒） |
 | `POST /api/admin/bulk-import/accounts` | 批量导入账户（`dry_run=true` 同样 403，避免「试运行通过、正式必失败」） |
 | `POST /api/sites/:id/invites/send` | 网点直发邀请（O-06「邀请一律由商户管理员发出」） |
+| `POST /api/iam/users` | IAM 直建账户 + 本地用户（#2958）。门控比前三条更严：除 `site_admin` 外，**缺 `sys_perm user:create`(bit17) 的角色也拒绝**（含 `site_member` 的 `sys_perm==0` legacy 直通面）；同样 `403` + `40301` + 固定中文 + `need_apply`，且在 IAM 调用之前 |
+| `PUT /api/iam/users/:id` | 改 name/email/phone/**password**（#2971）。`site_admin` 一律拒；其余角色缺 `sys_perm user:update`(bit18) 拒（位图缺失 = 拒绝）；`system_admin`/`platform_staff` 豁免。`403` + `40301` + 固定中文「仅商户管理员可操作用户账户，请提交申请」+ `need_apply`，拒绝早于 IAM 调用；`tid==""` → `401` |
+| `GET /api/iam/users/search`、`GET /api/iam/users/lookup` | IAM 账户检索（#2971）。仅 `merchant_admin` + 系统级角色；`site_admin`/`site_member`/`customer` → `403` + `40301` + 固定中文 + `need_apply`，拒绝早于 IAM 调用 / DB 读取；`search` 结果集另按 `GetVisibleOrgIDs` 过滤（禁止跨租户枚举 PII） |
 
 - `POST /api/sites/:id/members` 的门控**保持** #2114 既有口径（本单只加回归用例，不改语义）：
   - `new_users`（P3 建号）→ `403` + code **`40311`** + `data.need_apply=true`（不是 40301：这是「需申请」而非「角色禁止」）；
@@ -8667,9 +8777,11 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 ### 15.2 接口
 
-- `POST /api/user/orders/:id/credit-assessment`：创建/复用支付分服务单；已 `approved` 直接返回现状，`pending` 复用同一 `credit_service_order_no`（不重复建单）。返回 `credit_state`、`credit_service_order_no`、`risk_amount_cents`。
-- `GET /api/user/orders/:id/credit-status`：查询并推进状态机（pending → approved/rejected），返回同上字段。
-- **支付闸门**：`reduced` / `zero` 订单在 `credit_state != approved` 时，支付接口返回 400 并提示先完成微信信用评测；`full` 不受影响。
+- `POST /api/orders/:id/credit-assessment`：创建/复用支付分服务单；已 `approved` 直接返回现状，`pending` 复用同一 `credit_service_order_no`（不重复建单）。返回 `credit_state`、`credit_service_order_no`、`risk_amount_cents`、`requires_assessment`。
+- `GET /api/orders/:id/credit-status`：查询并推进状态机（pending → approved/rejected），返回同上字段。
+- `requires_assessment`（#2980）：是否需要信用评测，由 `services.RequiresCreditApprovalForOrder(tier, credit_path, orders.deposit)` 唯一判定 —— `full` / `reduced` 恒为 `true`；`zero` 在 `deposit_credit_path=payscore`（新单一律 payscore）时为 `true`，仅「历史非 payscore 且 `orders.deposit=0`」的订单为 `false`。发起评测闸门、支付闸门、页面载荷三处共用同一判定，不得各自内联。
+- **支付闸门**：`PAYSCORE_ENFORCE=true` 时 `full` / `reduced` / `zero` 三档一致 —— `credit_state != approved` 一律拦截（HTTP 403 / 业务码 `40320`）。零押金 payscore 新单不豁免评测（评估标的 = 乐器原价，Owner 2026-12-04 裁定）；豁免只限历史非 payscore 零押金单。
+- **`40002` 两种触发条件**：① 历史非 payscore 零押金单调用发起评测（该订单无需信用评估）；② 乐器原价 `<= 0`，无法确定评估标的（不得伪造成功）。
 
 ### 15.3 配置
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -157,8 +158,11 @@ func (h *InstrumentLossHandler) Register(c *gin.Context) {
 		UserBurdenCents   int64    `json:"user_burden_cents"`
 		Photos            []string `json:"photos"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || body.ResponsibleParty == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "description and responsible_party are required"})
+	if err := c.ShouldBindJSON(&body); err != nil {
+		// #2880 D7: `responsible_party` is `binding:"required"`, so an empty
+		// value is already a binding failure. The former `|| ResponsibleParty == ""`
+		// clause was unreachable and is gone; the condition is pure `err != nil`.
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	switch body.ResponsibleParty {
@@ -353,7 +357,7 @@ func (h *InstrumentLossHandler) Restore(c *gin.Context) {
 		Photos      []string `json:"photos"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
