@@ -1,0 +1,18 @@
+# build=1.0.46153e27f # commit=46153e27f506ffc13dd28ffbc7868bb035cd53b5 # dirty=false
+GENERATED_AT_HEAD=46153e27f506ffc13dd28ffbc7868bb035cd53b5
+# base 树 = merge-base(origin/develop, HEAD) 的 worktree + 两个新测试文件副本；
+# 同一组 -run 选择器：base 必红（缺陷真的复现），修后 HEAD 必绿
+RED_TREE_HEAD=574cdc64181e23e45cf8cd8e89be771970a3bae8
+RED_BINDMSG_EXIT=1
+RED_BINDMSG_FAIL=1
+RED_HANDLER_EXIT=1
+RED_HANDLER_FAIL=1
+RED_ASCII_SHOWN=1
+GREEN_BINDMSG_EXIT=0
+GREEN_HANDLER_EXIT=0
+# green-bindmsg TESTS_EXECUTED=1
+# green-bindmsg TESTS_PASSED=1
+# green-handler TESTS_EXECUTED=24
+# green-handler TESTS_PASSED=24
+R3_OK=1
+RESULT: PASS
