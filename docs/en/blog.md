@@ -581,3 +581,4 @@
 - 2026-12-04: Batch processing completed, including tasks: Resolved Issues: #3018 (ui.md fence 路径收敛：§3.3 真实路径 + 8 处 doc-example: illustrative 标记 + §4.1/文档头说明；新增 check-doc-paths-3018.sh r1–r3，修前 9 条未解析 → 修后 0)
 - 2026-12-04: Batch processing completed, including tasks: Resolved Issues: #3028
 - 2026-12-04: Batch processing completed, including tasks: Resolved Issues: #3031
+- 2026-12-04: Batch processing completed, including tasks: Resolved Issues: #3030, #3024
