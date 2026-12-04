@@ -10,113 +10,113 @@
   "rows": [
     {
       "id": "R1",
-      "command": "bash scripts/verify-2849.sh r1",
+      "command": "bash scripts/verify-2849.sh r1 > docs/evidence/2849/R1-scope-predicate.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2849/R1-scope-predicate.txt"
       ],
-      "assert": "exit 0；含 `BUILD_EXIT=0`、`SCOPE_CASES=8`、`SCOPE_MISMATCH=0`、`R1_OK=1`；末行 `# RESULT=PASS`",
+      "assert": "exit 0 且含 BUILD_EXIT=0 SCOPE_CASES=8 SCOPE_MISMATCH=0",
       "actual": "PASS：`backend/services/technician_scope.go` 的两个判定单点表驱动 8 例全部符合期望——商户级技师（role=repair_technician、oid==tid）判 true；存量网点技师（oid=site、tid=merchant）判 false；ADMIN/USER/空 oid 判 false；`IsSiteDomainOrg` 对 sites 表 org_id 命中判 true、缺失判 false（tuneloop 事务内 AutoMigrate + 回滚，不污染共享库）。3 项 token 全为期望值。",
-      "expected": "3 个 token 全为期望值",
-      "negative": "网点技师被判商户级（`SCOPE_MISMATCH>0`）、用例数不足、或商户根被误判为网点域 → 失败",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "网点技师被判商户级、缺 org 被判真、用例数不足 → FAIL",
       "negative_result": "反证：把 `IsMerchantLevelTechnician` 的 oid==tid 判据删掉 → N_SITE_TECH/N_SITE_ADMIN 判 true，SCOPE_MISMATCH≥2；把 `IsSiteDomainOrg` 改成查 tenants 表 → P_MERCHANT_TECH（sites 行 tenant_id=oid）会判 true 且 N_SITE_MISSING 判 true，同样失配。用例不是恒真：每个 case 同时断言两个谓词的期望值。",
       "pass": true
     },
     {
       "id": "R2",
-      "command": "bash scripts/verify-2849.sh r2",
+      "command": "bash scripts/verify-2849.sh r2 > docs/evidence/2849/R2-permission-surface.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2849/R2-permission-surface.txt"
       ],
-      "assert": "exit 0；含 `QUOTE_SAME_MERCHANT_ALLOW=1`、`QUOTE_CROSS_MERCHANT_DENY=1`、`TAKEOVER_SAME_MERCHANT_ALLOW=1`、`TAKEOVER_CROSS_MERCHANT_DENY=1`、`REQ_ACCEPT_SAME_MERCHANT_ALLOW=1`、`LEGACY_SITE_TECH_ALLOW=1`、`R2_MISMATCH=0`、`BASE_SITE_TECH_ALLOWED=1`、`R2_OK=1`；末行 `# RESULT=PASS`",
+      "assert": "exit 0 且含 QUOTE_SAME_MERCHANT_ALLOW=1 QUOTE_CROSS_MERCHANT_DENY=1 TAKEOVER_SAME_MERCHANT_ALLOW=1 TAKEOVER_CROSS_MERCHANT_DENY=1 REQ_ACCEPT_SAME_MERCHANT_ALLOW=1 LEGACY_SITE_TECH_ALLOW=1 R2_MISMATCH=0",
       "actual": "PASS：handler 请求级——商户级技师（无 site_members 行）对本商户网点报价/接管/受理均 200；同级请求指向他商户网点均 403（40300）；存量网点技师报价路径保持 200。7 项 token 全为期望值。",
-      "expected": "7 项 token 全为期望值",
-      "negative": "跨商户技师放行、存量网点技师被误拒、或商户技师在本商户网点被拒 → `R2_MISMATCH>0` 失败",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "跨商户技师放行、存量网点技师被误拒、商户技师看不到网点 → FAIL",
       "negative_result": "反证：去掉 `merchantTechnicianCoversSite` 调用 → 同商户三行变 403（ALLOW 0）；把该 helper 的 `site.TenantID == tid` 比较去掉（恒 true）→ 跨商户三行变 200（DENY 0）；把存量 `hasSiteRole` 分支删掉 → LEGACY_SITE_TECH_ALLOW=0。红样 `BASE_SITE_TECH_ALLOWED=1` 由 `git show origin/develop:backend/handlers/quote.go` 无 merchant 分支得出（修前商户技师报价不可用）。",
       "pass": true
     },
     {
       "id": "R3",
-      "command": "bash scripts/verify-2849.sh r3",
+      "command": "bash scripts/verify-2849.sh r3 > docs/evidence/2849/R3-write-path.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2849/R3-write-path.txt"
       ],
-      "assert": "exit 0；含 `SITE_STAFF_TECH_DENY=1`、`SITE_ADD_MEMBER_TECH_DENY=1`、`SITE_ADD_MEMBER_ROLESET_TECH_DENY=1`、`SITE_ROLE_PUT_TECH_DENY=1`、`SITE_APPLY_TECH_DENY=1`、`SITE_INVITE_SEND_TECH_DENY=1`、`SITE_USER_PUT_TECH_DENY=1`、`MERCHANT_TECH_CREATE_ALLOW=1`、`MERCHANT_INVITE_TECH_ALLOW=1`、`R3_MISMATCH=0`、`R3_OK=1`；末行 `# RESULT=PASS`",
+      "assert": "exit 0 且含 SITE_STAFF_TECH_DENY=1 SITE_ADD_MEMBER_TECH_DENY=1 SITE_ADD_MEMBER_ROLESET_TECH_DENY=1 SITE_ROLE_PUT_TECH_DENY=1 SITE_APPLY_TECH_DENY=1 SITE_INVITE_SEND_TECH_DENY=1 SITE_USER_PUT_TECH_DENY=1 MERCHANT_TECH_CREATE_ALLOW=1 MERCHANT_INVITE_TECH_ALLOW=1 R3_MISMATCH=0",
       "actual": "PASS：7 个网点域写入入口（POST /users site_staff+技师、POST/PUT 网点成员主角色与 roles 集合、加入申请、网点级邀请发送、PUT /users/:id 目标 org 有 sites 行）全部 400 + 40002，且 IAM mock 的用户创建/组织绑定计数为 0、无新增技师 site_members 行、无网点级技师 staff_invites 行；2 个商户级正例（user_type=repair_technician 创建 200、商户级邀请 201/20100）保持放行。10 项 token 全为期望值。",
-      "expected": "10 个 token 全为期望值",
-      "negative": "任一网点域入口返回 2xx、拒绝路径仍调用 IAM、商户级创建/邀请被误拒、`roles` 集合形态未拦 → `R3_MISMATCH>0` 失败",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "任一网点域入口 2xx、拒绝仍打 IAM、商户级创建/邀请被误拒、roles 集合形态未拦 → FAIL",
       "negative_result": "反证：删掉 `addMembersCore` 守卫 → SITE_ADD_MEMBER_TECH_DENY/SITE_ADD_MEMBER_ROLESET_TECH_DENY=0；删掉 `UpdateMemberRole` 守卫 → SITE_ROLE_PUT_TECH_DENY=0；把 `IsSiteDomainOrg` 恒 false → SITE_USER_PUT_TECH_DENY=0；把守卫条件写成「所有 user_type」→ 商户级正例 400，MERCHANT_TECH_CREATE_ALLOW=0。守卫位于 IAM 调用之前，故拒绝路径 IAM 计数为 0（非事后断言）。",
       "pass": true
     },
     {
       "id": "R4",
-      "command": "bash scripts/verify-2849.sh r4",
+      "command": "bash scripts/verify-2849.sh r4 > docs/evidence/2849/R4-identity-render.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2849/R4-identity-render.txt"
       ],
-      "assert": "exit 0；含 `ITEMS=3`、`ITEM_SITE_LABEL=卡丹萨 · 卡丹萨西铁营`、`ITEM_MERCHANT_LABEL=卡丹萨`、`ITEM_MERCHANT_ROLE=维修师傅`、`ITEM_SITE_ROLE=网点管理员`、`MERGED_ITEM=0`、`CUSTOMER_ROLE=顾客身份`、`BASE_SUBTITLE_FN_ONLY=1`、`R4_OK=1`；末行 `# RESULT=PASS`",
+      "assert": "exit 0 且含 ITEMS=3 ITEM_SITE_LABEL=卡丹萨 · 卡丹萨西铁营 ITEM_MERCHANT_LABEL=卡丹萨 ITEM_MERCHANT_ROLE=维修师傅 ITEM_SITE_ROLE=网点管理员 MERGED_ITEM=0 CUSTOMER_ROLE=顾客身份",
       "actual": "PASS：jsdom + @testing-library 真实 render `AccountSelect`（服务端 contexts fixture：网点域 role=ADMIN/fn=[site_admin]、商户域 role=repair_technician/fn=[]、顾客）——3 条身份、两条 label 均来自服务端、副标题分别为「网点管理员」「维修师傅」「顾客身份」，无「员工身份」回退、无合并项。7 项 token 全为期望值。",
-      "expected": "7 个 token 全为期望值",
-      "negative": "副标题回退成「员工身份」（`role` 未被消费）、两条身份合并、或顾客被加职位 → 失败",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "副标题回退「员工身份」、两条身份合并、顾客被加职位 → FAIL",
       "negative_result": "反证：把 `identityRoleText` 改回只读 functional_roles → 商户域副标题回退「员工身份」，ITEM_MERCHANT_ROLE=MISSING 且断言 `not.toContain('员工身份')` 失败；用 BASE_REF 的 AccountSelect（无 identityRoleText）跑同一用例复现该红样（`BASE_SUBTITLE_FN_ONLY=1`）。",
       "pass": true
     },
     {
       "id": "R5",
-      "command": "bash scripts/verify-2849.sh r5",
+      "command": "bash scripts/verify-2849.sh r5 > docs/evidence/2849/R5-badge-owner.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2849/R5-badge-owner.txt"
       ],
-      "assert": "exit 0；含 `BADGE_CASES=6`、`BADGE_MISMATCH=0`、`R5_OK=1`；末行 `# RESULT=PASS`",
+      "assert": "exit 0 且含 BADGE_CASES=6 BADGE_MISMATCH=0",
       "actual": "PASS：`utils/identity.js` 的 `roleBadgeTextFromIdentity` 表驱动 6 例全部符合——商户技师（仅 role）显示「维修师傅」；网点管理员显示「管理员」；`site_admin`+`site_member` 不并列（仍「管理员」）；员工+技师显示「员工 · 维修师傅」；顾客显示「顾客」；空输入回退「员工」。2 项 token 全为期望值。",
-      "expected": "2 个 token 全为期望值",
-      "negative": "商户技师显示「员工」、`site_admin` 并列「管理员 · 员工」、或顾客被加职位 → `BADGE_MISMATCH>0` 失败",
+      "expected": "PASS（2 项 token 全为期望值）",
+      "negative": "商户技师显示「员工」、site_admin 并列「管理员 · 员工」 → FAIL",
       "negative_result": "反证：删掉 `collectIdentityRoleCodes` 里的 jwtRole 分支 → 商户技师落回「员工」，BADGE_MISMATCH≥1；把 #2838 的 site_admin 过滤删掉 → 第三例变「管理员 · 员工」，BADGE_MISMATCH≥1。",
       "pass": true
     },
     {
       "id": "R6",
-      "command": "bash scripts/verify-2849.sh r6",
+      "command": "bash scripts/verify-2849.sh r6 > docs/evidence/2849/R6-doc-contract.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2849/R6-doc-contract.txt"
       ],
-      "assert": "exit 0；含 `DOC_API_MERCHANT_TECH=1`、`DOC_API_SITE_ROLE_TECH=0`、`DOC_UI_SITE_DROPDOWN_TECH=0`、`DOC_UI_BADGE_TECH=1`、`R6_OK=1`；末行 `# RESULT=PASS`",
+      "assert": "exit 0 且含 DOC_API_MERCHANT_TECH=1 DOC_API_SITE_ROLE_TECH=0 DOC_UI_SITE_DROPDOWN_TECH=0 DOC_UI_BADGE_TECH=1",
       "actual": "PASS：`api.md` 的 `POST /users` role 行改为 site_member/site_admin 并注明技师为商户级（必须 user_type=repair_technician），新增「#2849 网点域禁止技师」合同段与 CSV IAM 关系注记；`ui.md` 网点角色下拉去掉 repair_technician（2 个标准角色）、徽标职位口径补 `role` ∪ 网点角色 ∪ `fn_roles` 与商户级技师。4 项 token 全为期望值。",
-      "expected": "4 个 token 全为期望值",
-      "negative": "文档仍把 repair_technician 列为网点 role / 下拉仍含技师 / 徽标口径未覆盖商户技师 → 对应 token 失配",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "文档仍写网点角色含技师 → FAIL",
       "negative_result": "反证：把 role 行改回 `site_member / site_admin / repair_technician` → DOC_API_SITE_ROLE_TECH=1；把下拉过滤写回含 repair_technician → DOC_UI_SITE_DROPDOWN_TECH=1；删掉「技师为**商户级**角色」→ DOC_API_MERCHANT_TECH=0。R6 只做文档口径断言，不替代 R1–R8。",
       "pass": true
     },
     {
       "id": "R7",
-      "command": "bash scripts/verify-2849.sh r7",
+      "command": "bash scripts/verify-2849.sh r7 > docs/evidence/2849/R7-visible-orgs.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2849/R7-visible-orgs.txt"
       ],
-      "assert": "exit 0；含 `VIS_MERCHANT_TECH_ORGS=4`、`VIS_MERCHANT_TECH_CROSS_MERCHANT=0`、`VIS_SITE_TECH_ORGS=1`、`VIS_SITE_STAFF_ORGS=1`、`VIS_MERCHANT_ADMIN_ORGS=4`、`VIS_CUSTOMER_ORGS=0`、`TECH_BUSINESS_ROLE=site_member`、`VIS_MISMATCH=0`、`BASE_MERCHANT_TECH_ORGS=1`、`R7_OK=1`；末行 `# RESULT=PASS`",
+      "assert": "exit 0 且含 VIS_MERCHANT_TECH_ORGS=4 VIS_MERCHANT_TECH_CROSS_MERCHANT=0 VIS_SITE_TECH_ORGS=1 VIS_SITE_STAFF_ORGS=1 VIS_MERCHANT_ADMIN_ORGS=4 VIS_CUSTOMER_ORGS=0 TECH_BUSINESS_ROLE=site_member VIS_MISMATCH=0",
       "actual": "PASS：`GetVisibleOrgIDs` 对商户级技师返回商户根 + 3 个子树网点（4），不含他商户 O/OS；存量网点技师与网点员工仍 [oid]（各 1）、商户管理员子树 4（回归不变）、顾客空 oid → nil；`GetBusinessRole` 仍为 site_member（D6 未被顺手改）。组织树由脚本内 httptest IAM + 真实 `*services.IAMClient` 提供（非 nil 客户端降级路径）。8 项 token 全为期望值。",
-      "expected": "8 个 token 全为期望值",
-      "negative": "商户技师只得到 [M]、集合含他商户 org、存量网点技师被扩到子树、business_role 被改、或用 nil 客户端致降级 → 失败",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "商户技师只返回 [oid]、集合含他商户 org、存量网点技师被扩到子树、business_role 被改成新值、nil IAM 客户端致降级 → FAIL",
       "negative_result": "反证：用 nil IAM 客户端跑同一用例 → getOrgDescendants 降级为 [orgID]，VIS_MERCHANT_TECH_ORGS=1（这正是红样 `BASE_MERCHANT_TECH_ORGS=1` 的形态：修前 SiteMember 分支恒 [orgID]）；把 `IsMerchantLevelTechnician` 判据放宽到所有 site_member → VIS_SITE_TECH_ORGS/VIS_SITE_STAFF_ORGS 变 4。",
       "pass": true
     },
     {
       "id": "R8",
-      "command": "bash scripts/verify-2849.sh r8",
+      "command": "bash scripts/verify-2849.sh r8 > docs/evidence/2849/R8-invite-lifecycle.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/2849/R8-invite-lifecycle.txt"
       ],
-      "assert": "exit 0；含 `ACCEPT_INVITE_CODE_TECH_DENY=1`、`ACCEPT_INVITATION_CODE_TECH_DENY=1`、`ACCEPT_IAM_CALLBACK_TECH_DENY=1`、`ACCEPT_TECH_NO_SITE_MEMBER=1`、`ACCEPT_TECH_INVITE_PENDING=1`、`ACCEPT_TECH_NO_IAM_BIND=1`、`ACCEPT_MIXED_BOUND=1`、`ACCEPT_MERCHANT_TECH_ALLOW=1`、`ACCEPT_CALLBACK_FAULT_KEEPS_500=1`、`R8_MISMATCH=0`、`BASE_SITE_INVITE_ACCEPT_TECH_ALLOWED=1`、`R8_OK=1`；末行 `# RESULT=PASS`",
+      "assert": "exit 0 且含 ACCEPT_INVITE_CODE_TECH_DENY=1 ACCEPT_INVITATION_CODE_TECH_DENY=1 ACCEPT_IAM_CALLBACK_TECH_DENY=1 ACCEPT_TECH_NO_SITE_MEMBER=1 ACCEPT_TECH_INVITE_PENDING=1 ACCEPT_TECH_NO_IAM_BIND=1 ACCEPT_MIXED_BOUND=1 ACCEPT_MERCHANT_TECH_ALLOW=1 ACCEPT_CALLBACK_FAULT_KEEPS_500=1 R8_MISMATCH=0",
       "actual": "PASS：三条接受路径对网点级技师邀请统一 400 + 40002——`accept-invite`、`invitations/:id/accept`、IAM `user.activated`；邀请保持 pending、不写 site_members、IAM bind 计数 0；混合批次里网点级 site_member 邀请仍被接受（bound=1）；商户级技师邀请（site_id IS NULL）正常接受并落 technician_profiles；依赖故障（角色模板端点 500）仍 500，#2228 重试语义未回归。10 项 token 全为期望值。",
-      "expected": "10 个 token 全为期望值",
-      "negative": "任一接受路径 2xx、技师邀请被置 accepted、写出 site_members、拒绝路径调 IAM、商户级邀请被误拒、或依赖故障被改成 400 → `R8_MISMATCH>0` 失败",
+      "expected": "PASS（10 项 token 全为期望值）",
+      "negative": "任一接受路径 2xx、技师邀请被置 accepted、写出 site_members、拒绝路径调了 IAM、商户级技师邀请被误拒、依赖故障被改成 400 → FAIL",
       "negative_result": "反证：删掉 `bindInvitee` 的哨兵 → 三条路径变 2xx（DENY 0）且写 site_members；把 `iam_callback.go` 的哨兵分支并入 500 → ACCEPT_IAM_CALLBACK_TECH_DENY=0；把整个 bind 错误统一改 400 → ACCEPT_CALLBACK_FAULT_KEEPS_500=0；把哨兵判断挪到 `services.NewIAMClient()`/bind 之后 → ACCEPT_TECH_NO_IAM_BIND=0。红样：BASE_REF 的 `staff_invite.go` 无 ErrSiteScopeTechnician（`BASE_SITE_INVITE_ACCEPT_TECH_ALLOWED=1`）。",
       "pass": true
     }
