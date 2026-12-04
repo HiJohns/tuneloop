@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/models"
 
@@ -48,8 +49,12 @@ func SetRepairSetting(c *gin.Context) {
 		Key   string `json:"key"`
 		Value string `json:"value"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.Key == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "key and value required"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if req.Key == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写配置项"})
 		return
 	}
 
@@ -139,7 +144,7 @@ func SetSiteShippingFee(c *gin.Context) {
 		Value string `json:"value"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "value required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -182,7 +187,7 @@ func SetCheckFee(c *gin.Context) {
 		Value string `json:"value"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "value required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 

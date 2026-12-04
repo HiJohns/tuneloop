@@ -283,8 +283,8 @@ func CreateInstrument(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		log.Printf("[DEBUG] CreateInstrument - BindJSON error: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
-			"message": err.Error(),
+			"code":    40002,
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -544,9 +544,10 @@ func UpdateInstrument(c *gin.Context) {
 
 	var req UpdateInstrumentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Printf("[DEBUG] UpdateInstrument - BindJSON error: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
-			"message": err.Error(),
+			"code":    40002,
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -875,9 +876,10 @@ func BatchUpdateInstrumentStatus(c *gin.Context) {
 		Status string   `json:"status" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Printf("[DEBUG] BatchUpdateInstrumentStatus - BindJSON error: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
-			"message": "invalid parameters: " + err.Error(),
+			"code":    40002,
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -1223,7 +1225,8 @@ func SortInstrument(c *gin.Context) {
 		Direction string `json:"direction" binding:"required,oneof=up down"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "direction must be up or down"})
+		log.Printf("[DEBUG] SortInstrument - BindJSON error: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 

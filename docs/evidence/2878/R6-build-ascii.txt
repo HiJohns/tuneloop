@@ -1,0 +1,7 @@
+# build=1.0.e1f2b93 # commit=e1f2b93b984cccb68e4ead9a066e779c23e3ab71 # dirty=false
+BUILD_EXIT=0
+ASCII_NEW=0
+ASCII_NEW_EXPR=0
+ASCII_SCAN_EXIT=0
+R6_OK=1
+# RESULT=PASS

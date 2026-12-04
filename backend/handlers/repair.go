@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -179,8 +180,12 @@ func (h *RepairHandler) RejectRepair(c *gin.Context) {
 	var req struct {
 		Comment string `json:"comment"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.Comment == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "comment is required"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if req.Comment == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写记录内容"})
 		return
 	}
 
@@ -300,8 +305,12 @@ func (h *RepairHandler) ReassignRepair(c *gin.Context) {
 	var req struct {
 		WorkerID string `json:"worker_id"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.WorkerID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "worker_id is required"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if req.WorkerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择维修师傅"})
 		return
 	}
 
@@ -357,7 +366,7 @@ func (h *RepairHandler) AddRecord(c *gin.Context) {
 		Photos  []string `json:"photos"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
