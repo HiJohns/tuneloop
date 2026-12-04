@@ -1,0 +1,14 @@
+docs/evidence/3006/R1-weapp-exits.txt
+docs/evidence/3006/R2-h5-exit.txt
+docs/evidence/3006/R3-rebind-landing.txt
+docs/evidence/3006/R4-docs.txt
+docs/evidence/3006/changed-files.txt
+docs/evidence/3006/evidence.json
+docs/evidence/3006/plan.md
+docs/evidence/3006/work-summary.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/face-verify-exit-3006.test.jsx
+frontend-mobile/scripts/page-smoke/rebind-landing-3006.test.jsx
+frontend-mobile/src/pages-weapp/profile-complete/ProfileComplete.jsx
+frontend-mobile/src/pages/FaceVerify.jsx
+scripts/verify-3006.sh

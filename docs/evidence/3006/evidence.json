@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "issue": 3006,
+  "build": "1.0.3139a89b8",
+  "commit": "3139a89b81cb97172a1562bc3c2af775e15f9e56",
+  "dirty": false,
+  "plan_sha256": "3013a0e6e03fab57b43089fd9ca7b82437eaa0f1fd37216c9ed676912e1d67ca",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3006 (branch issue-3006, base origin/develop 75471be28); frontend-mobile node_modules symlinked from the main worktree (package.json identical), vitest via scripts/heavy-run.sh (host lock), node v22.23.5",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3006.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3006/R1-weapp-exits.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FY_STATES=7`、`FY_EXIT_BACK=7`、`FY_EXIT_PROFILE=7`、`FY_BACK_NAV=1`、`FY_BACK_RELAUNCH=1`、`FY_PROFILE_NAV=1`、`FY_NEG_CONTROL_EMPTY=1`、`R1_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "7 个 weapp 静态状态（loading / verified / 无证件照 / pending_review / 能力加载中 / 自动核身 / 桌面微信）真实 render，每态各命中 1 个 face-verify-exit-back 与 1 个 face-verify-exit-profile（累计 7/7）。点击「返回」：栈=2 → Taro.navigateBack 1 次且 reLaunch 0 次；栈=1 → Taro.reLaunch({url:'/pages-weapp/profile/index'}) 1 次且 navigateBack 仍为 1（不叠加）。点击逃生入口 → Taro.switchTab({url:'/pages-weapp/profile/index'}) 1 次。负例控制：无出口桩组件两个选择器均 0（FY_NEG_CONTROL_EMPTY=1），证明锚点断言有鉴别力。",
+      "expected": "8 个 token 全为期望值",
+      "negative": "任一静态状态缺出口（`FY_EXIT_BACK`/`FY_EXIT_PROFILE` 小于 7）、点击无导航（`FY_BACK_NAV`/`FY_PROFILE_NAV` 为 0）、无出口桩未判空（`FY_NEG_CONTROL_EMPTY` 为 0）→ 失败",
+      "negative_result": "负例方向：任一静态状态缺出口 → FY_EXIT_BACK/FY_EXIT_PROFILE < 7；点击无导航 → FY_BACK_NAV/FY_BACK_RELAUNCH/FY_PROFILE_NAV=0；锚点断言恒真 → 无出口桩也会命中，FY_NEG_CONTROL_EMPTY=0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3006.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3006/R2-h5-exit.txt"
+      ],
+      "assert": "exit 0；含 `H5_EXIT_PROFILE=1`、`H5_PROFILE_NAV=1`、`R2_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "H5 形态（__envState.miniProgram=false）status=rejected 真实 render，文案「暂不实名认证？前往退出登录」存在（H5_EXIT_PROFILE=1）；点击后 MemoryRouter 真实路由落到 /profile（route-profile 探针出现，H5_PROFILE_NAV=1），#2202 逃生通道未退化。",
+      "expected": "3 个 token 全为期望值",
+      "negative": "H5 逃生入口被删或点击未落到 `/profile` → 失败",
+      "negative_result": "负例方向：H5 逃生入口被删 → H5_EXIT_PROFILE=0；点击未落到 /profile（仍停在核身页）→ H5_PROFILE_NAV=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3006.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3006/R3-rebind-landing.txt"
+      ],
+      "assert": "exit 0；含 `REBIND_FACE_VERIFY_HITS=0`、`REBIND_HOME_SWITCH=1`、`REBIND_NAIVE_REDIRECT_RED=1`、`REBIND_NO_NAV_RED=1`、`R3_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "源码接线守卫读取 src/pages-weapp/profile-complete/ProfileComplete.jsx 的 doResumeRebind 函数体：face-verify 命中 0（REBIND_FACE_VERIFY_HITS=0）、/pages-weapp/home/index 命中 >=1 且 switchTab 命中 >=1（REBIND_HOME_SWITCH=1）。负例 1（注入修前 redirectTo 核身页片段）判红（REBIND_NAIVE_REDIRECT_RED=1）；负例 2（删掉 switchTab 只留 toast）判红（REBIND_NO_NAV_RED=1）。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "落地仍跳核身页、未落到首页、两条注入片段未判红 → 失败",
+      "negative_result": "负例方向：落地仍 redirectTo 核身页 → REBIND_FACE_VERIFY_HITS>0 且守卫 ok=false（负例 1 判红）；删跳转不补落点 → homeSwitch/switchTab 缺失，守卫 ok=false（负例 2 判红）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3006.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3006/R4-docs.txt"
+      ],
+      "assert": "exit 0；含 `DOC_UI_NO_FORCE_PULLBACK=1`、`DOC_UI_ORDER_ONLY_GATE=1`、`DOC_UI_ANY_STATE_EXIT=1`、`DOC_UI_EXIT_STATES=5`、`R4_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "ui.md §2.6.2a-1 改写后：旧「拉回（强制）」与「全局拉回核身页」命中 0（DOC_UI_NO_FORCE_PULLBACK=1），含「不得因 id_verify_status 做全局 redirect」；含 40310 + 下单/支付（DOC_UI_ORDER_ONLY_GATE=1）；含「任何状态都必须有可见出口」（DOC_UI_ANY_STATE_EXIT=1）；5 类状态关键字（loading / status-only / 自动核身 / 桌面微信 / 相机采集）全命中（DOC_UI_EXIT_STATES=5）。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "文档仍写「拉回（强制）」、未写禁全局 redirect、5 类状态漏任一类（尤其 auto / 能力加载中）→ 失败",
+      "negative_result": "负例方向：文档仍写「拉回（强制）」或「全局拉回核身页」→ DOC_UI_NO_FORCE_PULLBACK=0；未写履约入口拦截 → DOC_UI_ORDER_ONLY_GATE=0；未写任何状态可退出 → DOC_UI_ANY_STATE_EXIT=0；5 类状态漏任一类 → DOC_UI_EXIT_STATES<5。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3006 --summary-file docs/evidence/3006/work-summary.md --changed-files docs/evidence/3006/changed-files.txt --evidence-file docs/evidence/3006/evidence.json --report docs/evidence/3006/pre-ready-3006.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3006/pre-ready-3006.json"
+      ],
+      "assert": "`jq` 断言 `summary.result==\"PASS\"`、`summary.fail==0`、P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "actual": "pre-ready 门禁 summary.result=PASS、summary.fail=0、0 FAIL；P12（证据合同 5 行齐全且与计划逐字一致）、P13（fix + evidence 已在 origin/issue-3006）、P14（provenance commit/dirty 一致）、P17（plan 快照与 Accepted Plan 一致）均 PASS；P5 由 Gate-Board #2450 批次承担。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL → 失败",
+      "negative_result": "负例方向：证据行缺失/漂移 → P12 FAIL；未 push 或 fix 不在 remote ref → P13 FAIL；provenance commit/dirty 与 evidence.json 不一致 → P14 FAIL；plan 快照过期 → P17 FAIL。",
+      "pass": true
+    }
+  ]
+}
