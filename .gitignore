@@ -48,7 +48,9 @@ tmp/.permission_cache.json
 backend/backend.log
 
 # Node.js modules (build artifacts)
-node_modules/
+# 必须写成非目录型规则（末尾不带 `/`）：新建 worktree 内该路径尚不存在，且钩子建的是
+# 软链——目录型规则对「不存在的路径」和「软链」都不匹配，会让 worktree 依赖链接被静默跳过（#3024）。
+node_modules
 .vite/
 certs/
 1582405481_20260714_cert.zip
@@ -75,7 +77,8 @@ LOCAL.md
 frontend-mobile/.nvmrc
 
 # 平台原生依赖（历史遗留仍被跟踪，已用 git rm --cached 移出索引）
-frontend-pc/node_modules/
+# 同上：目录型规则不匹配软链，必须写成非目录型（#3024）。
+frontend-pc/node_modules
 
 # 本机密钥/凭据文件（禁止提交；#1794 客户密钥临时文件）
 secrets.txt

@@ -2,7 +2,7 @@
 # #3024 evidence/regression runner: repo-local worktree post-create hook.
 #
 # Usage:
-#   bash scripts/tests/test_worktree_post_create.sh r1   # 7 fixture cases through the real worktree-create.sh
+#   bash scripts/tests/test_worktree_post_create.sh r1   # 8 fixture cases through the real worktree-create.sh
 #   bash scripts/tests/test_worktree_post_create.sh r2   # static portability + wiring + doc contract + safe exits
 #   bash scripts/tests/test_worktree_post_create.sh r3   # scope guard (changed files / tracked deps / clean tree)
 #
@@ -294,7 +294,38 @@ r1)
   fi
   case_end CASE7
 
-  expect R1_CASES 7 "$CASES"
+  # CASE 8 — this repository's REAL ignore rules (non-directory patterns):
+  # both packages link and the worktree stays clean (#3024 Rev 2)
+  C8_ROOT="$TMP/case8/repo"
+  C8_WTROOT="$TMP/case8/wtroot"
+  case_start
+  if fixture_init "$C8_ROOT" 1 0 && fixture_main_deps "$C8_ROOT"; then
+    # 用本仓真实 .gitignore（fix 后的非目录型版本）覆盖 fixture 的合成规则
+    cp "$REPO/.gitignore" "$C8_ROOT/.gitignore" || expect CASE8_COPY_GITIGNORE 1 0
+    git -C "$C8_ROOT" -c user.name=fixture -c user.email=fixture@example.invalid \
+      commit -q -am 'real gitignore' >/dev/null 2>&1
+    C8_DIRTYPE="$(grep -vE '^[[:space:]]*#' "$C8_ROOT/.gitignore" 2>/dev/null | grep -cE '(^|/)node_modules/$' 2>/dev/null || true)"
+    [ -n "$C8_DIRTYPE" ] || C8_DIRTYPE=0
+    if [ "$C8_DIRTYPE" = "0" ] && grep -qx 'node_modules' "$C8_ROOT/.gitignore" \
+       && grep -qx 'frontend-pc/node_modules' "$C8_ROOT/.gitignore"; then
+      expect CASE8_REAL_RULES 1 1
+    else
+      expect CASE8_REAL_RULES 1 0
+    fi
+    C8_RC="$(create_worktree "$C8_ROOT" case8 "$C8_WTROOT" "$TMP/case8-create.out")"
+    C8_WT="$C8_WTROOT/case8/wt-9001"
+    expect CASE8_CREATE_RC 0 "$C8_RC"
+    expect CASE8_WARN_NOT_IGNORED 0 "$([ "$(grep -c '^WARN:DEPS_NOT_IGNORED:' "$TMP/case8-create.out" 2>/dev/null || true)" -ge 1 ] && echo 1 || echo 0)"
+    expect CASE8_LINK_COUNT 2 "$(link_count "$TMP/case8-create.out")"
+    expect CASE8_MOBILE_LINK 1 "$(linked_ok "$C8_WT" frontend-mobile/node_modules)"
+    expect CASE8_PC_LINK 1 "$(linked_ok "$C8_WT" frontend-pc/node_modules)"
+    expect CASE8_STATUS_EMPTY 1 "$(status_empty "$C8_WT")"
+  else
+    expect CASE8_SETUP 1 0
+  fi
+  case_end CASE8
+
+  expect R1_CASES 8 "$CASES"
   expect R1_FAIL 0 "$CASE_FAILS"
   if [ "$FAILED" = "0" ]; then
     expect R1_OK 1 1
@@ -365,6 +396,21 @@ r2)
     expect DEPS_BAD_ENTRY_WARN 1 0
   fi
 
+  # 仓库 ignore 规则必须是非目录型：目录型既不匹配「尚不存在的路径」也不匹配软链
+  GI_DIR="$(grep -vE '^[[:space:]]*#' .gitignore 2>/dev/null | grep -cE '(^|/)node_modules/$' 2>/dev/null || true)"
+  [ -n "$GI_DIR" ] || GI_DIR=0
+  GI_TOP="$(grep -cE '^node_modules$' .gitignore 2>/dev/null || true)"
+  [ -n "$GI_TOP" ] || GI_TOP=0
+  GI_PC="$(grep -cx 'frontend-pc/node_modules' .gitignore 2>/dev/null || true)"
+  [ -n "$GI_PC" ] || GI_PC=0
+  if [ "$GI_DIR" = "0" ] && [ "$GI_TOP" -ge 1 ] && [ "$GI_PC" = "1" ]; then
+    expect GITIGNORE_NONDIR_OK 1 1
+  else
+    expect GITIGNORE_NONDIR_OK 1 0
+  fi
+  expect DOC_HAS_IGNORE_RULE_TYPES 1 "$(grep -Fq '## 目录型 vs 非目录型 ignore 规则' "$DOC" && echo 1 || echo 0)"
+  expect DOC_HAS_NODE_SCOPE_LIMIT 1 "$(grep -Fq '只在 ignore 规则为「非目录型」的仓库上生效' "$DOC" && echo 1 || echo 0)"
+
   if [ -f "$DOC" ] && grep -Fq 'OPENCODE_REPO_ROOT' "$DOC" && grep -Fq 'OPENCODE_WORKTREE_DIR' "$DOC"; then
     expect DOC_HAS_ENV_CONTRACT 1 1
   else
@@ -399,7 +445,7 @@ r3)
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     case "$f" in
-      "$HOOK"|"$DEPS_LIST"|scripts/tests/test_worktree_post_create.sh|"$DOC") ;;
+      "$HOOK"|"$DEPS_LIST"|scripts/tests/test_worktree_post_create.sh|"$DOC"|.gitignore) ;;
       docs/evidence/3024/*) ;;
       *) VIOLATIONS=$((VIOLATIONS + 1)) ;;
     esac
