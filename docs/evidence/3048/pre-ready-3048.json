@@ -1,16 +1,16 @@
 {
   "issue": 3048,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3048/tmp/pre-ready-3048.r16rKq/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3048/tmp/pre-ready-3048.qdY7Sj/plan.md",
   "plan_sha256": "bea9e136dbdeb760bc481b3d60df5bb59ca76ef2c564f29a8a2497fdff35a728",
-  "config_sha": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
-    "build": "1.0.2076da747b4c",
-    "commit": "2076da747b4c68d64b680ce64905b11331fb5a42",
+    "build": "1.0.3a08dadffe74",
+    "commit": "3a08dadffe7432570787ddbba64ec11f5d12274a",
     "dirty": false
   },
   "summary": "docs/evidence/3048/work-summary.md",
-  "timestamp": "20261204-150730",
+  "timestamp": "20261204-153038",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (051b69f232a590f7c02eece43ffcfb967cce8df6)"
+      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
     },
     {
       "id": "P15",
