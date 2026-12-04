@@ -2102,6 +2102,42 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 
 ---
 
+## 🧾 证据 runner 与合同 token（#3046，强制）
+
+> 来源：#2993 Round 1/2 的 4 个 FAIL 全部是同一类结构性缺陷——同一组验收 token 被**手写**在四处（计划合同、`scripts/verify-<N>.sh` 断言、测试里的 token 输出、`docs/evidence/<N>/evidence.json` 的 `assert`）。任一次改名/新增只落到其中一两处，就出现「`pass=true` 但产物里根本没有该 token」，而 `pre-ready-check.sh` P12 只比对字符串、不读产物，于是 gate 放行。
+
+**规则**：
+
+| # | 规则 | 违反后果 |
+|---|------|---------|
+| 1 | **计划合同是 token 的唯一源**：`## Evidence Contract` 表（`行 ID / 命令 / 产物 / 断言 / 期望值 / 负例 / 责任人`）定义了产物必须出现的 `NAME=VALUE` | 手打的 token 与合同漂移 → `MISS:` / `VALUE_MISMATCH:` |
+| 2 | 实现前先跑 `bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --checklist`，按输出照抄 token | 凭记忆写 token → 对账失败 |
+| 3 | 新增/修改的 `scripts/verify-<N>.sh` **必须** `source scripts/verify-lib.sh`，并用 `verify_lib_finish <N>` 收尾（自动对账 + 输出 `RESULT:` 行） | runner 未 source lib → `test_verify_runners_use_lib.sh` 判红 |
+| 4 | 产物首行 provenance（`verify_lib_provenance <N>`）、末行 `RESULT: PASS\|FAIL`；对账失败必须让该行 `RESULT: FAIL`，不得判绿 | 缺 provenance → `PROVENANCE_MISSING` |
+| 5 | 同一行 token 粒度一致：聚合 token 与分端 token（`T` 与 `T_<后缀>`）混用必须显式 `aggregate_of:` | 未声明 → `INCONSISTENT_GRANULARITY` |
+| 6 | 散文断言是唯一豁免通道，必须显式 `assert_type: prose`（列入人工判定行） | 散文断言无豁免 → `NO_TOKENS:<row>` |
+| 7 | 每行**恰好一个**仓库可见产物；`tmp/` 路径不作证据 | 多产物/`tmp/` → `BAD_ARTIFACT` |
+| 8 | `scripts/tests/verify-runners-allowlist.txt` 冻结存量 runner（`# baseline_count:` 头注），**只减不增** | 追加条目 → `ALLOWLIST_SHRINK_OK=0` |
+
+**工具与检查**（全部 repo-local，不依赖 `~/.config/opencode`）：
+
+```bash
+# 实现清单：每行 → 产物 / 必含 token / 合同命令
+bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --checklist
+# 对账：产物缺 token 或取值不同 → exit 1
+bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --verify
+# 计划改版：列出 token 增/删/改（含改名）
+bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --diff tmp/plan-<N>-old.md
+# 合同格式校验：列数 / 单产物 / tmp 拒绝 / 粒度一致性
+bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --lint-plan
+```
+
+- 判定前缀固定：`MISS:` / `VALUE_MISMATCH:` / `BAD_ARTIFACT:` / `PROVENANCE_MISSING:` / `NO_TOKENS:` / `INCONSISTENT_GRANULARITY:`。
+- 退出码：`0` 通过 / `1` 判红 / `2` 用法或基础设施错误（不得当通过）。
+- 边界：只校验「token 存在且取值一致」，不校验业务语义（DOM 顺序等仍由 fixture 负责）；不解析散文语义。
+
+---
+
 ### 2026-07-11: WeChat mini-program 调试方法论
 
 > 来源：Profile.jsx `fixImg` 作用域 bug，耗时 ~20 轮迭代。
