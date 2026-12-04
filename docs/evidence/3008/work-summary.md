@@ -74,7 +74,7 @@ remote: origin/issue-3008；fix=0518ba1de pushed=yes；evidence=<evidence commit
 - no-full-gate：本单只改 1 份规格文档的编号与位置 + 4 处注释 + 1 处脚本分片锚点，零运行时分支变更；已执行 R7 `go build ./...`（exit 0）与 R8 定向 eslint（exit 0）。全量 `go test ./...` 对本单无新增覆盖（无逻辑变更），按 #2651 吞吐规则由批次波次承担。
 - R7 环境说明：首次执行时 /tmp（tmpfs 3.8G）被并发 worktree 占满，linker 报 `mapping output file failed: disk quota exceeded`（exit 1，属环境而非代码）；改用根盘 TMPDIR=/home/coder/tmp/gobuild-3008 后同一条合同命令 exit 0。合同命令文本未改，仅外部环境变量不同，已写入 evidence.json 的 environment 字段。
 
-## 契约三向核对
+### 契约三向核对
 
 | 方向 | 内容 | 结论 |
 |---|---|---|
