@@ -91,5 +91,6 @@
       "negative_result": "反证：把任一消息写回英文 → NEW_ASCII>0 且 --check exit 1；引入 `\"message\": err.Error()` → NEW_EXPR>0；编译错误 → BUILD_EXIT≠0。",
       "pass": true
     }
-  ]
+  ],
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6"
 }
