@@ -3,7 +3,7 @@
 # scripts/verify-2949.sh — 证据执行器（#2949 收敛 backend/{handlers,services,database}
 # 残留既有失败：断言过期 / 测试库不自举 / 损坏输入断言过期）
 #
-# 用法：bash scripts/verify-2949.sh <r1..r7>
+# 用法：bash scripts/verify-2949.sh <r1..r8>
 #   r1  docs/evidence/2949/R1-handlers-stale.txt  handlers 文案/角色/损坏输入断言
 #   r2  docs/evidence/2949/R2-handlers-scope.txt  handlers 同步归属夹具
 #   r3  docs/evidence/2949/R3-services-db.txt     services 测试库自举（缺库 / 缺表）
@@ -11,6 +11,7 @@
 #   r5  docs/evidence/2949/R5-build.txt           go build ./... + 全包编译冒烟
 #   r6  docs/evidence/2949/R6-scope.txt           变更作用域（只改测试 + 本单脚本）
 #   r7  docs/evidence/2949/R7-gate.txt            pre-ready 门禁
+#   r8  docs/evidence/2949/R8-bind-2879.txt       2879 SEND_STAFF_INVITE 门控夹具（Rev 3 / F7）
 #   --dry-run  只打印将执行的命令与环境（不跑测试、不写证据）
 #
 # 口径（Accepted Plan Rev.2）：
@@ -29,7 +30,7 @@ set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|--dry-run) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|--dry-run) ;;
   *)
     sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
@@ -418,24 +419,58 @@ run_r5() {
 }
 
 # ================================================================= r6 =======
+# D13（Rev 3）：`docs/evidence/**` 归入 EVIDENCE_CHANGED（不参与 NON_TEST_CHANGED），
+# 且用「预期文件集」代替纯计数，使 r6 在「fix 提交」与「fix + 证据提交」两种 HEAD 上结论一致。
+EXPECTED_TEST_FILES="backend/handlers/account_merge_2794_test.go
+backend/handlers/repair_service_receive_2116_test.go
+backend/handlers/repair_service_reassign_2229_test.go
+backend/handlers/iam_proxy_test.go
+backend/services/testdb_2949_test.go
+backend/services/email_1898_test.go
+backend/services/webhook_1909_test.go
+backend/services/bulk_import_accounts_2540_test.go
+backend/database/tenant_id_p4_batch1_2643_test.go
+backend/handlers/bind_migration_2879_test.go"
+
 run_r6() {
   provenance_head
-  local list="$WORK/r6-files.txt"
+  local list="$WORK/r6-files.txt" changed_tests="$WORK/r6-tests.txt"
   git diff --name-only "$BASE_SHA".."$FIX_SHA" | sed '/^$/d' >"$list"
-  local total test_go script_added non_test=0 f
+  local total test_go script_added non_test=0 evidence_changed=0 f
   total=$(wc -l <"$list" | tr -d ' ')
   test_go=0
   script_added=0
+  : >"$changed_tests"
   while IFS= read -r f; do
     case "$f" in
-      backend/*_test.go) test_go=$((test_go + 1)) ;;
+      backend/*_test.go) test_go=$((test_go + 1)); printf '%s\n' "$f" >>"$changed_tests" ;;
       scripts/verify-2949.sh) script_added=1 ;;
+      docs/evidence/*) evidence_changed=$((evidence_changed + 1)) ;;
       *)
         say "NON_TEST_PATH=$f"
         non_test=$((non_test + 1))
         ;;
     esac
   done <"$list"
+
+  # 预期文件集比对（缺失 / 多余），逐行列出便于审计。
+  local expected_list="$WORK/r6-expected.txt" missing=0 unexpected=0
+  printf '%s\n' "$EXPECTED_TEST_FILES" | sed '/^$/d' | sort >"$expected_list"
+  sort -o "$changed_tests" "$changed_tests"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    if ! grep -Fxq "$f" "$changed_tests"; then
+      say "EXPECTED_TEST_FILE_MISSING=$f"
+      missing=$((missing + 1))
+    fi
+  done <"$expected_list"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    if ! grep -Fxq "$f" "$expected_list"; then
+      say "UNEXPECTED_TEST_FILE=$f"
+      unexpected=$((unexpected + 1))
+    fi
+  done <"$changed_tests"
 
   say "CHANGED_FILES_BEGIN"
   sed 's/^/FILE=/' "$list"
@@ -444,10 +479,89 @@ run_r6() {
   say "NON_TEST_CHANGED=$non_test"
   say "TEST_GO_CHANGED=$test_go"
   say "SCRIPT_ADDED=$script_added"
+  say "EVIDENCE_CHANGED=$evidence_changed"
+  say "EXPECTED_TEST_FILES_MISSING=$missing"
+  say "UNEXPECTED_TEST_CHANGED=$unexpected"
 
   [ "$non_test" = "0" ] || fail_assert "NON_TEST_CHANGED must be 0 (production code is out of scope, D6)"
-  [ "$test_go" = "9" ] || fail_assert "TEST_GO_CHANGED must be 9 (got $test_go)"
+  [ "$test_go" = "10" ] || fail_assert "TEST_GO_CHANGED must be 10 (got $test_go)"
+  [ "$missing" = "0" ] || fail_assert "EXPECTED_TEST_FILES_MISSING must be 0 (expected 10 _test.go files)"
+  [ "$unexpected" = "0" ] || fail_assert "UNEXPECTED_TEST_CHANGED must be 0 (no unrelated _test.go)"
   [ "$script_added" = "1" ] || fail_assert "SCRIPT_ADDED must be 1 (scripts/verify-2949.sh)"
+}
+
+# ================================================================= r8 =======
+# Rev 3 / F7：2879 的 SEND_STAFF_INVITE 两条用例换 merchant-admin actor（断言不变），
+# 并新增 site_admin 反向守卫证明 #2934 门控仍在。
+HANDLERS_SEL_R8='^(TestBindMigration2879_BindFailure|TestBindMigration2879_BusinessBranch|TestBindMigration2879_SiteAdminDoor)$'
+
+run_r8() {
+  provenance_head
+  say "SELECTOR=$HANDLERS_SEL_R8"
+  local red_log="$WORK/r8-red.log" green_log="$WORK/r8-green.log"
+  local red_db="tuneloop_test_2949_r8red" green_db="tuneloop_test_2949_r8"
+  ensure_base_worktree || return 1
+  run_tree "$BASE_WT/backend" "$red_log" "$red_db" ./handlers "$HANDLERS_SEL_R8"; local red_rc=$?
+  run_tree "$REPO/backend" "$green_log" "$green_db" ./handlers "$HANDLERS_SEL_R8"; local green_rc=$?
+  drop_db "$red_db"; drop_db "$green_db"
+
+  local r_bind r_biz g_bind g_biz g_door
+  r_bind=$(res "$red_log" TestBindMigration2879_BindFailure)
+  r_biz=$(res "$red_log" TestBindMigration2879_BusinessBranch)
+  g_bind=$(res "$green_log" TestBindMigration2879_BindFailure)
+  g_biz=$(res "$green_log" TestBindMigration2879_BusinessBranch)
+  g_door=$(res "$green_log" TestBindMigration2879_SiteAdminDoor)
+
+  say "RED_EXIT=$red_rc"
+  say "GREEN_EXIT=$green_rc"
+  say "RED_BIND_FAILURE=$r_bind"
+  say "RED_BIND_BUSINESS=$r_biz"
+  say "GREEN_BIND_FAILURE=$g_bind"
+  say "GREEN_BIND_BUSINESS=$g_biz"
+  say "GREEN_BIND_SA_DOOR=$g_door"
+
+  local name
+  for name in BIND_CASES BIND_400 BIND_40002 BIND_MSG_FROM_BINDMSG BIND_ERRTEXT_LEAK \
+              BIND_SUBTESTS_FAIL BIND_SEND_INVITE_HTTP BIND_SEND_INVITE_CODE \
+              BIZ_CASES BIZ_BASELINE_CODE BIZ_SUBTESTS_FAIL BIZ_SEND_INVITE_HTTP BIZ_SEND_INVITE_CODE \
+              BIND_SEND_INVITE_SA_HTTP BIND_SEND_INVITE_SA_CODE; do
+    say "$name=$(tok "$green_log" "$name")"
+  done
+
+  if [ "$r_bind" = ABSENT ] || [ "$r_biz" = ABSENT ]; then
+    say "RED_LOG_TAIL_BEGIN"
+    tail -30 "$red_log" 2>/dev/null
+    say "RED_LOG_TAIL_END"
+    fail_assert "red segment produced no per-test result (zero cases / compile / fixture failure)"
+  fi
+  if [ "$g_bind" = ABSENT ] || [ "$g_biz" = ABSENT ] || [ "$g_door" = ABSENT ]; then
+    say "GREEN_LOG_TAIL_BEGIN"
+    tail -40 "$green_log" 2>/dev/null
+    say "GREEN_LOG_TAIL_END"
+    fail_assert "green segment produced no per-test result (zero cases / compile / fixture failure)"
+  fi
+
+  [ "$r_bind" = FAIL ] || fail_assert "RED_BIND_FAILURE expected FAIL (got $r_bind): the #2934 gate must still reject the site_admin actor on the base tree"
+  [ "$r_biz" = FAIL ] || fail_assert "RED_BIND_BUSINESS expected FAIL (got $r_biz)"
+  [ "$g_bind" = PASS ] || fail_assert "GREEN_BIND_FAILURE expected PASS (got $g_bind)"
+  [ "$g_biz" = PASS ] || fail_assert "GREEN_BIND_BUSINESS expected PASS (got $g_biz)"
+  [ "$g_door" = PASS ] || fail_assert "GREEN_BIND_SA_DOOR expected PASS (got $g_door)"
+
+  [ "$(tok "$green_log" BIND_CASES)" = "14" ] || fail_assert "BIND_CASES must be 14"
+  [ "$(tok "$green_log" BIND_400)" = "14" ] || fail_assert "BIND_400 must be 14 (every binding branch reaches 400)"
+  [ "$(tok "$green_log" BIND_40002)" = "14" ] || fail_assert "BIND_40002 must be 14"
+  [ "$(tok "$green_log" BIND_MSG_FROM_BINDMSG)" = "14" ] || fail_assert "BIND_MSG_FROM_BINDMSG must be 14"
+  [ "$(tok "$green_log" BIND_ERRTEXT_LEAK)" = "0" ] || fail_assert "BIND_ERRTEXT_LEAK must be 0"
+  [ "$(tok "$green_log" BIND_SUBTESTS_FAIL)" = "0" ] || fail_assert "BIND_SUBTESTS_FAIL must be 0"
+  [ "$(tok "$green_log" BIND_SEND_INVITE_HTTP)" = "400" ] || fail_assert "BIND_SEND_INVITE_HTTP must be 400 (actor reaches the binding branch)"
+  [ "$(tok "$green_log" BIND_SEND_INVITE_CODE)" = "40002" ] || fail_assert "BIND_SEND_INVITE_CODE must be 40002"
+  [ "$(tok "$green_log" BIZ_CASES)" = "8" ] || fail_assert "BIZ_CASES must be 8"
+  [ "$(tok "$green_log" BIZ_BASELINE_CODE)" = "8" ] || fail_assert "BIZ_BASELINE_CODE must be 8 (business branches keep their codes)"
+  [ "$(tok "$green_log" BIZ_SUBTESTS_FAIL)" = "0" ] || fail_assert "BIZ_SUBTESTS_FAIL must be 0"
+  [ "$(tok "$green_log" BIZ_SEND_INVITE_HTTP)" = "400" ] || fail_assert "BIZ_SEND_INVITE_HTTP must be 400"
+  [ "$(tok "$green_log" BIZ_SEND_INVITE_CODE)" = "40002" ] || fail_assert "BIZ_SEND_INVITE_CODE must be 40002"
+  [ "$(tok "$green_log" BIND_SEND_INVITE_SA_HTTP)" = "403" ] || fail_assert "BIND_SEND_INVITE_SA_HTTP must be 403 (#2934 gate still in force)"
+  [ "$(tok "$green_log" BIND_SEND_INVITE_SA_CODE)" = "40301" ] || fail_assert "BIND_SEND_INVITE_SA_CODE must be 40301"
 }
 
 # ================================================================= r7 =======
@@ -508,6 +622,7 @@ case "$MODE" in
   r5) run_r5 ;;
   r6) run_r6 ;;
   r7) run_r7 ;;
+  r8) run_r8 ;;
   --dry-run)
     DRY=1
     say "DRY_RUN=1"

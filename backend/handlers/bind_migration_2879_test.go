@@ -115,6 +115,16 @@ func (fx bind2879FixtureData) admin() testutil.TestActor {
 	return testutil.TestActor{TenantID: fx.tenantID, OrgID: fx.orgID, UserID: fx.adminUser, Role: "ADMIN"}
 }
 
+// merchantAdmin is the actor shape required by #2934's owner ruling (O-06):
+// 网点管理员只能申请、不能直建/直发邀请. `middleware.GetBusinessRole` derives
+// merchant_admin when tid == oid and the role is OWNER/ADMIN (#2687), so only
+// this shape reaches SendStaffInvite's binding branch — the site_admin shape is
+// rejected earlier by siteAdminDirectCreateDenied (#2934) and is guarded by
+// TestBindMigration2879_SiteAdminDoor.
+func (fx bind2879FixtureData) merchantAdmin() testutil.TestActor {
+	return testutil.TestActor{TenantID: fx.tenantID, OrgID: fx.tenantID, UserID: fx.adminUser, Role: "OWNER", SysPerm: -1, CusPerm: -1}
+}
+
 func (fx bind2879FixtureData) systemAdmin() testutil.TestActor {
 	return testutil.TestActor{TenantID: fx.tenantID, OrgID: fx.orgID, UserID: fx.adminUser, Role: "NAMESPACE_ADMIN"}
 }
@@ -202,7 +212,7 @@ func bind2879BindCases() []bind2879BindCase {
 		{key: "REJECT_INVITE_BAD_JSON", name: "member_invite_2114.RejectInvite", method: http.MethodPost, route: "/api/admin/invites/:id/reject", path: "/api/admin/invites/PLACEHOLDER/reject", body: bind2879SyntaxBody, actor: bind2879FixtureData.admin, handle: RejectInvite},
 
 		// 12. staff_invite.go — SendStaffInvite (mixed, binding side)
-		{key: "SEND_STAFF_INVITE", name: "staff_invite.SendStaffInvite", method: http.MethodPost, route: "/api/sites/:id/invites/send", path: "/api/sites/PLACEHOLDER/invites/send", body: bind2879SyntaxBody, actor: bind2879FixtureData.admin, handle: SendStaffInvite},
+		{key: "SEND_STAFF_INVITE", name: "staff_invite.SendStaffInvite", method: http.MethodPost, route: "/api/sites/:id/invites/send", path: "/api/sites/PLACEHOLDER/invites/send", body: bind2879SyntaxBody, actor: bind2879FixtureData.merchantAdmin, handle: SendStaffInvite},
 
 		// 13./14. user_staff.go — mixed, binding side
 		{key: "BATCH_DELETE", name: "user_staff.BatchDeleteUsers", method: http.MethodDelete, route: "/api/users/batch", path: "/api/users/batch", body: `{}`, field: "IDs", suffix: "不能为空", actor: bind2879FixtureData.admin, handle: userStaff.BatchDeleteUsers},
@@ -263,6 +273,10 @@ func TestBindMigration2879_BindFailure(t *testing.T) {
 				t.Errorf("%s: message has no Chinese text: %q", tc.name, message)
 				ok = false
 			}
+			if tc.key == "SEND_STAFF_INVITE" {
+				t.Logf("BIND_SEND_INVITE_HTTP=%d", status)
+				t.Logf("BIND_SEND_INVITE_CODE=%d", code)
+			}
 			if !ok {
 				failed++
 			}
@@ -305,7 +319,7 @@ func bind2879BusinessCases() []bind2879BizCase {
 		{key: "APPLY_MEMBER", name: "member_invite_2114.ApplySiteMembership", method: http.MethodPost, route: "/api/sites/:id/members/apply", path: "/api/sites/PLACEHOLDER/members/apply", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: admin, handle: ApplySiteMembership},
 		{key: "INVITE_MERCHANT", name: "member_invite_2114.InviteToMerchant", method: http.MethodPost, route: "/api/admin/merchants/:id/invites", path: "/api/admin/merchants/PLACEHOLDER/invites", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: admin, handle: InviteToMerchant},
 		{key: "INVITE_PLATFORM", name: "member_invite_2114.InvitePlatformStaff", method: http.MethodPost, route: "/api/admin/platform-staff/invites", path: "/api/admin/platform-staff/invites", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: bind2879FixtureData.systemAdmin, handle: InvitePlatformStaff},
-		{key: "SEND_STAFF_INVITE", name: "staff_invite.SendStaffInvite", method: http.MethodPost, route: "/api/sites/:id/invites/send", path: "/api/sites/PLACEHOLDER/invites/send", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: admin, handle: SendStaffInvite},
+		{key: "SEND_STAFF_INVITE", name: "staff_invite.SendStaffInvite", method: http.MethodPost, route: "/api/sites/:id/invites/send", path: "/api/sites/PLACEHOLDER/invites/send", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: bind2879FixtureData.merchantAdmin, handle: SendStaffInvite},
 		// mixed: empty slice passes `required`, so the business branch owns it (#13 / #14)
 		{key: "BATCH_DELETE_EMPTY", name: "user_staff.BatchDeleteUsers", method: http.MethodDelete, route: "/api/users/batch", path: "/api/users/batch", body: `{"ids":[]}`, wantCode: 40001, wantMsg: "请至少选择一名用户", actor: admin, handle: userStaff.BatchDeleteUsers},
 		{key: "RESET_PASSWORD_EMPTY", name: "user_staff.ResetPassword", method: http.MethodPost, route: "/api/users/reset-password", path: "/api/users/reset-password", body: `{"user_ids":[]}`, wantCode: 40001, wantMsg: "请至少选择一名待重置密码的用户", actor: admin, handle: userStaff.ResetPassword},
@@ -357,6 +371,10 @@ func TestBindMigration2879_BusinessBranch(t *testing.T) {
 				t.Errorf("%s: message has no Chinese text: %q", tc.name, message)
 				ok = false
 			}
+			if tc.key == "SEND_STAFF_INVITE" {
+				t.Logf("BIZ_SEND_INVITE_HTTP=%d", status)
+				t.Logf("BIZ_SEND_INVITE_CODE=%d", code)
+			}
 			if !ok {
 				failed++
 			}
@@ -368,6 +386,29 @@ func TestBindMigration2879_BusinessBranch(t *testing.T) {
 	t.Logf("BIZ_BINDMSG_PREFIX=%d", bindmsgPrefix)
 	t.Logf("BIZ_CJK=%d", cjk)
 	t.Logf("BIZ_SUBTESTS_FAIL=%d", failed)
+}
+
+// ---------------------------------------------------------------------------
+// R8 reverse guard (Rev 3 / F7): #2934's owner ruling (O-06) must stay in force.
+//
+// 2879's SEND_STAFF_INVITE cases use the merchant-admin actor so they reach the
+// binding branch; this test proves the *site_admin* shape is still rejected
+// before any binding work — switching the actor fixed a stale fixture, it did
+// not remove the gate (removing it would be the "green by weakening" failure
+// mode R8's negative column rejects).
+// ---------------------------------------------------------------------------
+
+func TestBindMigration2879_SiteAdminDoor(t *testing.T) {
+	fx := bind2879Fixture(t)
+
+	status, code, message := bind2879Call(t, fx.admin(), http.MethodPost,
+		"/api/sites/:id/invites/send", "/api/sites/"+fx.siteID+"/invites/send", SendStaffInvite, `{}`)
+	t.Logf("BIND_SEND_INVITE_SA_HTTP=%d", status)
+	t.Logf("BIND_SEND_INVITE_SA_CODE=%d", code)
+	if status != http.StatusForbidden || code != 40301 || message != siteAdminDirectCreateDenialMessage {
+		t.Errorf("site_admin must stay gated by #2934 (403/40301/%q), got HTTP %d code %d message=%q",
+			siteAdminDirectCreateDenialMessage, status, code, message)
+	}
 }
 
 // ---------------------------------------------------------------------------
