@@ -20,6 +20,8 @@ package bindmsg
 
 import (
 	"encoding/json"
+	"errors"
+	"reflect"
 	"testing"
 )
 
@@ -107,16 +109,34 @@ var bind3030Rows = []bind3030Row{
 }
 
 // bind3030TypeErr asks encoding/json for the real error a wrong-typed body
-// produces: decoding `{"<field>":"x"}` into map[string]int reports the offending
-// map key as UnmarshalTypeError.Field (§2.1 fixture口径).
-func bind3030TypeErr(field string) error {
-	var target map[string]int
-	return json.Unmarshal([]byte(`{"`+field+`":"x"}`), &target)
+// produces. The decode target MUST be a struct field — that is the shape gin's
+// ShouldBindJSON uses on handler structs — because only a struct field (or a
+// nested field stack) reliably carries the offending JSON name through
+// `UnmarshalTypeError.Field`. A map target is NOT usable as the fixture basis:
+// whether it fills `Field` depends on the Go toolchain (empty on <=1.25, filled
+// on >=1.27), so a map-shaped fixture would pass or fail with the compiler
+// version rather than with the behaviour under test (#3042). Returns the error
+// plus the `Field` it reported so the caller can assert the fixture itself
+// produced what the test claims (FIELD_MATCH).
+func bind3030TypeErr(field string) (error, string) {
+	structType := reflect.StructOf([]reflect.StructField{{
+		Name: "Probe",
+		Type: reflect.TypeOf(""),
+		Tag:  reflect.StructTag(`json:"` + field + `"`),
+	}})
+	target := reflect.New(structType).Interface()
+	err := json.Unmarshal([]byte(`{"`+field+`":123}`), target)
+
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		return err, typeErr.Field
+	}
+	return err, ""
 }
 
 // TestFieldLabel3030 is the R1 row of the Evidence Contract.
 func TestFieldLabel3030(t *testing.T) {
-	checked, typeMsgs, dualSpelling, failures, asciiLeaks := 0, 0, 0, 0, 0
+	checked, typeMsgs, dualSpelling, fieldMatch, failures, asciiLeaks := 0, 0, 0, 0, 0, 0
 
 	for _, row := range bind3030Rows {
 		checked++
@@ -149,11 +169,21 @@ func TestFieldLabel3030(t *testing.T) {
 		}
 
 		// (3) the wrong-type face renders `<称呼>类型不正确` from a real error.
-		typeErr := bind3030TypeErr(row.field)
+		typeErr, gotField := bind3030TypeErr(row.field)
 		if typeErr == nil {
 			t.Errorf("%s: encoding/json returned no UnmarshalTypeError", row.field)
 			failures++
 			continue
+		}
+		// The fixture must carry the offending JSON name through
+		// UnmarshalTypeError.Field; otherwise the render assertion below would
+		// pass for the wrong reason (fallback wording, no field named) — #3042.
+		if gotField == row.field {
+			fieldMatch++
+		} else {
+			t.Errorf("%s: fixture reported UnmarshalTypeError.Field = %q, want %q",
+				row.field, gotField, row.field)
+			failures++
 		}
 		if want, gotMsg := messagePrefix+row.want+"类型不正确", Message(typeErr); gotMsg != want {
 			t.Errorf("%s: type message = %q, want %q", row.field, gotMsg, want)
@@ -197,20 +227,36 @@ func TestFieldLabel3030(t *testing.T) {
 		failures++
 	}
 
+	// (6) policy probe: a type error whose `Field` is empty must render
+	// FallbackMessage instead of naming a field we cannot identify (D3). The
+	// error is constructed directly so this assertion depends only on `render`,
+	// not on whether a given toolchain fills `Field` for map targets (#3042 B3).
+	fieldless := &json.UnmarshalTypeError{Value: "string", Type: reflect.TypeOf(0), Field: ""}
+	mapShapedFallback := 0
+	if Message(fieldless) == FallbackMessage {
+		mapShapedFallback = 1
+	} else {
+		t.Errorf("empty-Field type error must render FallbackMessage, got %q", Message(fieldless))
+		failures++
+	}
+
 	t.Logf("LABELS_3030=%d", checked)
 	t.Logf("LABEL_ASCII_LEAK=%d", asciiLeaks)
 	t.Logf("TYPE_MSGS=%d", typeMsgs)
+	t.Logf("FIELD_MATCH=%d", fieldMatch)
 	t.Logf("DUAL_SPELLING_OK=%d", dualSpelling)
 	t.Logf("UNKNOWN_FALLBACK=%d", unknownFallback)
+	t.Logf("MAP_SHAPED_FALLBACK=%d", mapShapedFallback)
 
 	if checked != 72 {
 		t.Fatalf("LABELS_3030=%d, want 72 (fixture drift)", checked)
 	}
-	if typeMsgs != 72 || dualSpelling != 72 {
-		t.Fatalf("TYPE_MSGS=%d DUAL_SPELLING_OK=%d, want 72/72", typeMsgs, dualSpelling)
+	if typeMsgs != 72 || dualSpelling != 72 || fieldMatch != 72 {
+		t.Fatalf("TYPE_MSGS=%d FIELD_MATCH=%d DUAL_SPELLING_OK=%d, want 72/72/72",
+			typeMsgs, fieldMatch, dualSpelling)
 	}
-	if asciiLeaks != 0 || unknownFallback != 1 || failures != 0 {
-		t.Fatalf("LABEL_ASCII_LEAK=%d UNKNOWN_FALLBACK=%d FAILURES=%d",
-			asciiLeaks, unknownFallback, failures)
+	if asciiLeaks != 0 || unknownFallback != 1 || mapShapedFallback != 1 || failures != 0 {
+		t.Fatalf("LABEL_ASCII_LEAK=%d UNKNOWN_FALLBACK=%d MAP_SHAPED_FALLBACK=%d FAILURES=%d",
+			asciiLeaks, unknownFallback, mapShapedFallback, failures)
 	}
 }
