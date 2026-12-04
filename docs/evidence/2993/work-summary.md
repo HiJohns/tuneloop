@@ -59,13 +59,11 @@ remote: origin/issue-2993；fix=f2f654052 pushed=yes；evidence=5e7608dba pushed
 |---|---|---|
 | R1 取数改「首屏页串行 + 其余页并发」：221 件 = 3 请求、**2 轮**、最大并发 2 | PASS | docs/evidence/2993/R1-parallel.txt |
 | R2 任一并发页失败：不提交部分结果、模式与列表回退、toast | PASS | docs/evidence/2993/R2-failure.txt |
-| R1 取数改「首屏页串行 + 其余页并发」：221 件 = 3 请求、**2 轮**、最大并发 2 | PASS | docs/evidence/2993/R1-parallel.txt |
-| R2 任一并发页失败：不提交部分结果、模式与列表回退、toast | PASS | docs/evidence/2993/R2-failure.txt |
-| R3 卡片载荷白名单：键集固定、`images` ≤1、`pricing`/`daily_rate_cents`/`stock_status` 保留、字节比 ≤0.75 | PASS | docs/evidence/2993/R3-trim.txt |
+| R3 卡片载荷白名单：键集固定、images ≤1、pricing/daily_rate_cents/stock_status 保留、字节比 ≤0.75 | PASS | docs/evidence/2993/R3-trim.txt |
 | R4 分类级实例缓存：回切同分类排序 **0 请求**，且回切后 **DOM 顺序** == 首次 asc 的 DOM 顺序 == ASC 期望序列 | PASS | docs/evidence/2993/R4-cache-hit.txt |
 | R5 缓存 TTL 60s / LRU 3 / key 组合 | PASS | docs/evidence/2993/R5-cache-unit.txt |
-| R6 返回页面即失效：weapp `useDidShow` 清缓存后重取；H5 重挂载不复用旧缓存 | PASS | docs/evidence/2993/R6-invalidation.txt |
-| R7 计时点默认关闭零副作用；开启时 4 个 mark，且 `t3_rendered` **来自提交后路径**（打点时 DOM 已是新顺序，`t3 > t2`） | PASS | docs/evidence/2993/R7-perf-meter.txt |
+| R6 返回页面即失效：weapp useDidShow 清缓存后重取；H5 重挂载不复用旧缓存 | PASS | docs/evidence/2993/R6-invalidation.txt |
+| R7 计时点默认关闭零副作用；开启时 4 个 mark，且 t3_rendered **来自提交后路径**（打点时 DOM 已是新顺序，t3 > t2） | PASS | docs/evidence/2993/R7-perf-meter.txt |
 | R8 强制验证：定向页面冒烟（本单 2 个用例文件）+ 改动文件 lint + **排除集合为空** | PASS | docs/evidence/2993/R8-verify.txt |
 | R9 文档口径：并发取数 / 载荷白名单 / 缓存 TTL 与失效 / 两端等价登记 | PASS | docs/evidence/2993/R9-doc.txt |
 | R10 pre-ready 门禁（静态 + 证据 + 门禁） | PASS | docs/evidence/2993/pre-ready-2993.json |
