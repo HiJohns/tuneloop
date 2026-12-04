@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "issue": 2993,
-  "build": "1.0.f2f654052",
-  "commit": "f2f654052dcfd065b9b3604a4fbe37340d49dcbf",
+  "build": "1.0.fc6b6d9d9",
+  "commit": "fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e",
   "dirty": false,
-  "plan_sha256": "8f15ed9927c60d588484a899728a4731f97986a52468228c16b3ecb1238fd07c",
+  "plan_sha256": "9c9fe3e679b0207c3a378aec85788197e8bfb2dc6a73c1b678dd33031d1cc383",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2993 (branch issue-2993, base origin/develop 8bb46ef05); node v22.23.5 via nvm 22 (Taro v4 requires Node 22); vitest 2.1.9 + jsdom, taro-stub shim; heavy commands via scripts/heavy-run.sh (host heavy-lock); targeted suites only (home-sort.test.jsx + home-list-cache.test.jsx) per Gate Scope: local / batch board #2450; HEAD=f2f654052dcfd065b9b3604a4fbe37340d49dcbf",
   "rows": [
     {
@@ -56,10 +56,10 @@
       "artifacts": [
         "docs/evidence/2993/R4-cache-hit.txt"
       ],
-      "assert": "exit 0；含 R4_H5_HIT_REQUESTS=0、R4_WEAPP_HIT_REQUESTS=0、R4_H5_ORDER_STABLE=1、R4_WEAPP_ORDER_STABLE=1、R4_OK=1；末行 # RESULT=PASS",
-      "actual": "PASS：H5 与 weapp 各跑一次「全部→asc→钢琴→全部」：回切「全部」的 pageSize=100 请求增量为 0（命中实例缓存），且回切后条目顺序与首次 asc 逐字一致：R4_H5_HIT_REQUESTS=0 / R4_WEAPP_HIT_REQUESTS=0 / R4_H5_ORDER_STABLE=1 / R4_WEAPP_ORDER_STABLE=1 / R4_OK=1。",
+      "assert": "exit 0；含 R4_H5_HIT_REQUESTS=0、R4_WEAPP_HIT_REQUESTS=0、R4_H5_ORDER_STABLE=1、R4_WEAPP_ORDER_STABLE=1、R4_H5_ORDER_SENSITIVE_NEG=1、R4_WEAPP_ORDER_SENSITIVE_NEG=1、R4_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：H5 与 weapp 各跑「全部→asc→钢琴→全部」。回切「全部」的 pageSize=100 请求增量为 0（命中实例缓存）；DOM 顺序由 renderedItemNamesInDomOrder()（不排序）取得，逐位等于 sortHomeInstruments(fixture, ASC) 的序列，回切后仍逐位一致；逆序负例判不等（ORDER_SENSITIVE_NEG=1）。token：HIT_REQUESTS=0/0、ORDER_STABLE=1/1、ORDER_SENSITIVE_NEG=1/1、R4_OK=1。",
       "expected": "5 个 token 全为期望值",
-      "negative": "命中后仍发 3 次请求（缓存未生效）或回切后顺序与首次不一致 → 失败",
+      "negative": "命中后仍发请求（缓存未生效）、回切顺序与首次不一致、或用已排序集合替代顺序断言（逆序也判通过）→ 失败",
       "negative_result": "负例方向：缓存未生效 → 回切时命中请求增量 3（≠0）；命中但取到别分类/旧排序 → ORDER_STABLE=0；键未含 tenant → 跨租户串数据（R5_KEY_TENANT=0 亦会红）。",
       "pass": true
     },
@@ -98,10 +98,10 @@
       "artifacts": [
         "docs/evidence/2993/R7-perf-meter.txt"
       ],
-      "assert": "exit 0；含 R7_DISABLED_LOGS=0、R7_ENABLED_MARKS=4、R7_MARK_KEYS=4、R7_OK=1；末行 # RESULT=PASS",
-      "actual": "PASS：关闭态（home_perf 未设置）mark/dump 零日志（R7_DISABLED_LOGS=0）；开启态（'1'）4 个 mark 全记录、dump 输出单条 [home-perf] 且键集合恰为 t0_sort_click/t1_pages_loaded/t2_sorted/t3_rendered；getItem 抛异常时 isHomePerfEnabled 返回 false：R7_ENABLED_MARKS=4 / R7_MARK_KEYS=4 / R7_OK=1。",
+      "assert": "exit 0；含 R7_DISABLED_LOGS=0、R7_ENABLED_MARKS=4、R7_MARK_KEYS=4、R7_T3_GT_T2=1、R7_T3_SAME_TICK_NEG=1、R7_T3_MISSING_NEG=1、R7_CLOCK_INJECTABLE=1、R7_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：关闭时零日志、开启时 4 个 mark；t3 由提交后回调打点（H5 useEffect+requestAnimationFrame、weapp Taro.nextTick/setTimeout(0)），isRenderMarkValid 要求 t3 严格大于 t2（同 tick / 缺失判无效）；时钟可注入（默认 performance.now()）→ t3>t2 可判定。token 全为 1。",
       "expected": "4 个 token 全为期望值",
-      "negative": "关闭态仍打日志（R7_DISABLED_LOGS>0）或开启态 mark 不足 4 个 → 失败",
+      "negative": "t3 在排序同步块内打点（t2===t3 仍判有效）、t3 缺失仍判有效、或时钟不可注入导致 t3>t2 无法判定 → 失败",
       "negative_result": "负例方向：关闭态仍打日志 → R7_DISABLED_LOGS>0；开启态 mark 缺失 → R7_ENABLED_MARKS<4 或 R7_MARK_KEYS<4；dump 多条日志或多/少键 → R7_OK=0。",
       "pass": true
     },
@@ -148,5 +148,5 @@
       "pass": true
     }
   ],
-  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36"
+  "tooling_commit": "fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e"
 }

@@ -1,19 +1,18 @@
-# build=1.0.f2f654052 # commit=f2f654052dcfd065b9b3604a4fbe37340d49dcbf # dirty=false
-GENERATED_AT_HEAD=f2f654052dcfd065b9b3604a4fbe37340d49dcbf
+# build=1.0.fc6b6d9d9 # commit=fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e # dirty=false
+GENERATED_AT_HEAD=fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e
 VITEST_EXIT_R4=0
- ✓ scripts/page-smoke/home-sort.test.jsx (17 tests) 9057ms
-   ✓ H5 home price sort > toggles all three states, preserves mode across categories, and resets on remount 889ms
-   ✓ weapp home price sort > toggles all three states and keeps mode across categories 608ms
-   ✓ home price sort layout > keeps the 52px pill clear of the category viewport at 375 and 320 302ms
-   ✓ home price sort layout > keeps the 52px pill clear of the category viewport in weapp at 375 and 320 318ms
-   ✓ H5 home price sort fetching (#2993) > R1 fetches the remaining pages in parallel: 3 requests in 2 rounds, 2 in flight 939ms
-   ✓ H5 home price sort fetching (#2993) > R2 rolls back the label and list when a parallel page fails 349ms
-   ✓ H5 home price sort fetching (#2993) > R4 serves a repeat category/sort switch from the instance cache on H5 and weapp 3332ms
-   ✓ H5 home price sort fetching (#2993) > R6 invalidates the cache when the page is shown again (weapp) or remounted (H5) 2042ms
+ ✓ scripts/page-smoke/home-sort.test.jsx (17 tests) 4780ms
+   ✓ H5 home price sort > toggles all three states, preserves mode across categories, and resets on remount 661ms
+   ✓ weapp home price sort > toggles all three states and keeps mode across categories 491ms
+   ✓ H5 home price sort fetching (#2993) > R1 fetches the remaining pages in parallel: 3 requests in 2 rounds, 2 in flight 330ms
+   ✓ H5 home price sort fetching (#2993) > R4 serves a repeat category/sort switch from the instance cache on H5 and weapp 1316ms
+   ✓ H5 home price sort fetching (#2993) > R6 invalidates the cache when the page is shown again (weapp) or remounted (H5) 1047ms
 R4_H5_HIT_REQUESTS=0
+R4_H5_ORDER_SENSITIVE_NEG=1
 R4_H5_ORDER_STABLE=1
 R4_OK=1
 R4_WEAPP_HIT_REQUESTS=0
+R4_WEAPP_ORDER_SENSITIVE_NEG=1
 R4_WEAPP_ORDER_STABLE=1
 ROW_CASE_R4=1
 # RESULT=PASS

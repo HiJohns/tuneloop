@@ -1,10 +1,14 @@
-# build=1.0.f2f654052 # commit=f2f654052dcfd065b9b3604a4fbe37340d49dcbf # dirty=false
-GENERATED_AT_HEAD=f2f654052dcfd065b9b3604a4fbe37340d49dcbf
+# build=1.0.fc6b6d9d9 # commit=fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e # dirty=false
+GENERATED_AT_HEAD=fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e
 VITEST_EXIT_R7=0
- ✓ scripts/page-smoke/home-list-cache.test.jsx (2 tests) 212ms
+ ✓ scripts/page-smoke/home-list-cache.test.jsx (2 tests) 9ms
+R7_CLOCK_INJECTABLE=1
 R7_DISABLED_LOGS=0
 R7_ENABLED_MARKS=4
 R7_MARK_KEYS=4
 R7_OK=1
+R7_T3_GT_T2=1
+R7_T3_MISSING_NEG=1
+R7_T3_SAME_TICK_NEG=1
 ROW_CASE_R7=1
 # RESULT=PASS

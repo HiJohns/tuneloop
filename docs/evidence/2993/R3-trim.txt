@@ -1,15 +1,12 @@
-# build=1.0.f2f654052 # commit=f2f654052dcfd065b9b3604a4fbe37340d49dcbf # dirty=false
-GENERATED_AT_HEAD=f2f654052dcfd065b9b3604a4fbe37340d49dcbf
+# build=1.0.fc6b6d9d9 # commit=fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e # dirty=false
+GENERATED_AT_HEAD=fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e
 VITEST_EXIT_R3=0
- ✓ scripts/page-smoke/home-sort.test.jsx (17 tests) 9941ms
-   ✓ H5 home price sort > toggles all three states, preserves mode across categories, and resets on remount 1360ms
-   ✓ weapp home price sort > toggles all three states and keeps mode across categories 719ms
-   ✓ home price sort layout > keeps the 52px pill clear of the category viewport at 375 and 320 319ms
-   ✓ home price sort layout > keeps the 52px pill clear of the category viewport in weapp at 375 and 320 371ms
-   ✓ H5 home price sort fetching (#2993) > R1 fetches the remaining pages in parallel: 3 requests in 2 rounds, 2 in flight 936ms
-   ✓ H5 home price sort fetching (#2993) > R2 rolls back the label and list when a parallel page fails 435ms
-   ✓ H5 home price sort fetching (#2993) > R4 serves a repeat category/sort switch from the instance cache on H5 and weapp 3140ms
-   ✓ H5 home price sort fetching (#2993) > R6 invalidates the cache when the page is shown again (weapp) or remounted (H5) 2212ms
+ ✓ scripts/page-smoke/home-sort.test.jsx (17 tests) 4755ms
+   ✓ H5 home price sort > toggles all three states, preserves mode across categories, and resets on remount 660ms
+   ✓ weapp home price sort > toggles all three states and keeps mode across categories 492ms
+   ✓ H5 home price sort fetching (#2993) > R1 fetches the remaining pages in parallel: 3 requests in 2 rounds, 2 in flight 343ms
+   ✓ H5 home price sort fetching (#2993) > R4 serves a repeat category/sort switch from the instance cache on H5 and weapp 1301ms
+   ✓ H5 home price sort fetching (#2993) > R6 invalidates the cache when the page is shown again (weapp) or remounted (H5) 1022ms
 R3_BYTES_RATIO_OK=1
 R3_DROPPED=3
 R3_IMAGES_MAX=1
