@@ -1,5 +1,6 @@
-# build=1.0.e6d7e57ff03c # commit=e6d7e57ff03ce473924c0352fd6384d6da785bfa # dirty=false
-GENERATED_AT_HEAD=e6d7e57ff03ce473924c0352fd6384d6da785bfa
+# build=1.0.26c80b34de07 # commit=26c80b34de07e467c9311feffeb64777d3514d6a # dirty=false
+GENERATED_AT_HEAD=26c80b34de07e467c9311feffeb64777d3514d6a
+gofmt: clean
     public_instruments_sort_3047_test.go:298: SORT3047_TOKEN FIXTURE_ROWS=22
     public_instruments_sort_3047_test.go:336: SORT3047_TOKEN FIXTURE_INTEGRITY=1
     public_instruments_sort_3047_test.go:348: SORT3047_TOKEN ASC_MATCH=1
@@ -14,8 +15,8 @@ GENERATED_AT_HEAD=e6d7e57ff03ce473924c0352fd6384d6da785bfa
     public_instruments_sort_3047_test.go:623: SORT3047_TOKEN BAD_PRICING_OK=1
     public_instruments_sort_3047_test.go:638: SORT3047_TOKEN DEFAULT_ORDER_SAME=1
     public_instruments_sort_3047_test.go:639: SORT3047_TOKEN UNKNOWN_SORT_DEFAULT=1
---- PASS: TestPublicInstrumentsPriceSort3047 (1.00s)
-ok  	tuneloop-backend/handlers	1.765s
+--- PASS: TestPublicInstrumentsPriceSort3047 (0.90s)
+ok  	tuneloop-backend/handlers	1.548s
 FIXTURE_ROWS=22
 FIXTURE_INTEGRITY=1
 ASC_MATCH=1
@@ -32,12 +33,12 @@ PREFIX_TUPLE_OK=1
 ROUND_HALF_UP_OK=1
 TEST_EXIT=0
 FAIL
-FAIL	tuneloop-backend/handlers	1.361s
+FAIL	tuneloop-backend/handlers	1.487s
 FAIL
 NEG_CONCAT_EXIT=1
 NEG_CONCAT_RED=1
 FAIL
-FAIL	tuneloop-backend/handlers	1.534s
+FAIL	tuneloop-backend/handlers	1.568s
 FAIL
 NEG_ROUND_EXIT=1
 NEG_ROUND_RED=1
