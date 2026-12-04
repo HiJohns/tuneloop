@@ -1,16 +1,16 @@
 {
   "issue": 2992,
   "overall": "PASS",
-  "plan": "docs/evidence/2992/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2992/tmp/pre-ready-2992.rO0Ct3/plan.md",
   "plan_sha256": "05059596513376539413c7595d3857a9e4880addb325159ebd4ba206b8c21f27",
-  "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
-    "build": "1.0.a10becd",
-    "commit": "a10becda820798ca7485e2d91aed72cbedaf6fb1",
+    "build": "1.0.e89699a",
+    "commit": "e89699a9e1e64c4e1623981a8886c8dea3674baf",
     "dirty": false
   },
   "summary": "tmp/work-summary-2992.md",
-  "timestamp": "20261204-033532",
+  "timestamp": "20261204-121715",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (8f41a0c4974ce90acd4bc2d590c8667e025d4066)"
+      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
     },
     {
       "id": "P15",
