@@ -1118,6 +1118,7 @@ API 来源：
   - **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真）：只渲染**阻断视图**——保留页头「购物车」标题与返回，正文为「员工账户不支持购物车」+「请切换到顾客身份后使用」+「去首页」（标记 `data-testid="cart-staff-blocked"`）；**不渲染**条目、勾选框、「删除所选(N)」、「去结算」
   - **不清空**本地 `cart_{user_id}`：数据属同一自然人，切回顾客身份原样还在（隐藏 ≠ 删除）
   - **不自动跳转**：避免深链/登录回跳循环，阻断态即为稳定可断言页面
+  - **同一身份规则继续适用于 `/checkout` 与 `/payment`**（直链同样阻断，见 §2.14「身份可用范围（#2964）」与 §2.22「确认订单页身份可用范围（#2964）」）：入口隐藏不是安全边界，直链/历史链接/登录回跳必须落到同一阻断视图
 - **条目点击进详情**（#2963，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
   - 可点区域 = **封面图**、**识别码块**（SN + 等级/类别气泡）、**阶梯价格块**；点击进入该乐器的详情页
   - 跳转口径：H5 `navigate('/instrument?id=<instrument_id>')`；weapp `Taro.navigateTo({ url: '/pages-weapp/detail/index?id=<instrument_id>' })`（复用 `nav()` 映射，禁止第二套路径）
@@ -1394,6 +1395,15 @@ API 来源：
 
 **说明**: 完成支付后，乐器进入预订状态
 
+**身份可用范围（#2964，用户可见契约；H5 `frontend-mobile/src/pages/Payment.jsx` 与 weapp `frontend-mobile/src/pages-weapp/payment/Payment.jsx` 是两份独立实现，两端逐字一致）**:
+- **顾客 / 游客**：完整支付页（金额明细 / 优惠码 / 点数选择 / 支付按钮），既有行为不变
+- **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真，即 JWT `oid`/`tid` 非空或角色非 `USER`/`GUEST`）：
+  - 只渲染**阻断视图**：标题「员工账户不支持支付」+ 说明「请切换到顾客身份后使用」+ 动作「去首页」（`data-testid="payment-staff-blocked"` / `payment-staff-go-home`）
+  - **不渲染**支付按钮、金额明细、优惠码、点数选择
+  - 两个数据 effect 首行短路：员工态**不发** `/api/pay/calculate` 与 `/api/orders/:id/credit-status`
+  - **不自动跳转**（同 §2.7 口径）；weapp「去首页」用 `Taro.switchTab`（Home 是 tabBar 页）
+- 在途订单不受影响：**服务端支付链路不加身份门控**（同一自然人切回顾客身份可继续支付，见 `api.md` §6.2 说明与本页既有语义）
+
 
 ---
 
@@ -1565,6 +1575,14 @@ API 来源：
 | `effectiveDeposit > 0` | 尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！ |
 
 位置：单件在合计摘要行下方；批量在 TOTAL 卡内**分组明细之后、「暖心提示」之前**（同属合计摘要区域）。
+
+**确认订单页身份可用范围（#2964，用户可见契约；H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 是两份独立实现，两端逐字一致）**：
+
+- **顾客 / 游客**：完整确认订单页（地址表单 / 费用明细 / 提交订单），既有行为不变
+- **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真）：只渲染**阻断视图**——标题「员工账户不支持下单」+ 说明「请切换到顾客身份后使用」+ 动作「去首页」（`data-testid="checkout-staff-blocked"` / `checkout-staff-go-home`）；**不渲染**「提交订单」、地址表单、费用明细
+- 阻断在 `SingleCheckout` / `BatchCheckout` 挂载**之前**返回：员工态不发起地址/乐器/担保人请求
+- **不自动跳转**（同 §2.7 口径）；weapp「去首页」用 `Taro.switchTab`（Home 是 tabBar 页）
+- 服务端同规则：`POST /api/user/orders` 与 `/batch` 对员工上下文返回 `403` + `40312`（见 `docs/spec/api/api.md` §6.2 / §6.3）
 
 **归还页（ReturnConfirm.jsx，共享版即两端）**: 所有订单无条件显示：
 
