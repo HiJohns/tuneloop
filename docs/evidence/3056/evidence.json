@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "issue": 3056,
+  "build": "1.0.e6d7e57ff03c",
+  "commit": "e6d7e57ff03ce473924c0352fd6384d6da785bfa",
+  "dirty": false,
+  "plan_sha256": "4502bfba75f8198af1b51650005d52b23f0ac76d1b2c6f1e29f8d298194787b3",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "isolated worktree (branch issue-3056, base origin/develop 6e75537); one-off PostgreSQL 127.0.0.1:15433 db=tuneloop_test_3056 (never touches jobmaster-postgres / dev DB); Go 1.x + Node v22.22.3; r1 replays two defect mutations through go test -overlay; no weapp build, no full suite",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3056.sh r1 > docs/evidence/3056/R1-sort-contract.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3056/R1-sort-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FIXTURE_ROWS=22`、`FIXTURE_CASES_OK=1`、`ASC_MATCH=1`、`DESC_MATCH=1`、`PREFIX_TUPLE_OK=1`、`ROUND_HALF_UP_OK=1`、`CLASS_SPLIT=3`、`STABLE_ORDER=1`、`PRICE_MATCH=1`、`EXCLUDED_OK=1`、`UNKNOWN_SORT_DEFAULT=1`、`NEG_CONCAT_RED=1`、`NEG_ROUND_RED=1`、`TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：一次性 PG（127.0.0.1:15433 / tuneloop_test_3056）播种 22 行夹具后调用生产 handler：FIXTURE_ROWS=22（实测 rows 长度，非写死）、FIXTURE_INTEGRITY=1、ASC_MATCH=1 / DESC_MATCH=1（两个模式的 id 序列逐字等于人工推导的 sort_modes）、CLASS_SPLIT=3、STABLE_ORDER=1（类 1/2 与同价按 (sn,id) 元组）、PRICE_MATCH=1（SQL 排序价 == 响应再派生 == 夹具 display_price_yuan）、BAD_PRICING_OK=1、EXCLUDED_OK=1（归档/丢失被排除且 total/分页自洽）、DEFAULT_ORDER_SAME=1、UNKNOWN_SORT_DEFAULT=1、FIXTURE_CASES_OK=1（5 行边界齐备）、PREFIX_TUPLE_OK=1（asc 中 …3064(SN-1) 紧随且先于 …3065(SN-10)，同时证明拼接键会给出相反顺序）、ROUND_HALF_UP_OK=1（PG 侧 …3066=1.01 / …3067=2.68 / …3068=1.00，且 math.Round(1.005*100)/100 给出 1.00 以证明判别位）+ NEG_CONCAT_RED=1 / NEG_ROUND_RED=1（两次 -overlay 注入缺陷版 public.go 均转红）、TEST_EXIT=0；末行 RESULT: PASS。",
+      "expected": "14 token 全为期望值",
+      "negative": "稳定键改回 `sn` 拼接 → `PREFIX_TUPLE_OK=0` 且 `NEG_CONCAT_RED=0`；`ROUND` 被移出排序表达式 → `ROUND_HALF_UP_OK=0`／`ASC_MATCH=0` 且 `NEG_ROUND_RED=0`；夹具少行或回避边界 → `FIXTURE_ROWS`/`FIXTURE_CASES_OK` 不符；`sort_modes` 按实测回填 → 负例注入不再转红（`NEG_*=0`）",
+      "negative_result": "两次注入都是真实执行的（`go test -overlay` 换入缺陷版 public.go）：① 稳定键 `COALESCE(sn,'') ASC, id ASC` → `COALESCE(sn,'') || '|' || id ASC`：用例退出码 1，日志中 PREFIX_TUPLE_OK=0 / ASC_MATCH=0 → NEG_CONCAT_RED=1；② 摘掉 `ROUND(..., 2)`（`ROUND(x)` 退化为取整）：退出码 1，ROUND_HALF_UP_OK=0 且 PRICE_MATCH=0 → NEG_ROUND_RED=1。还原后主运行 14 token 全绿。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3056.sh r2 > docs/evidence/3056/R2-js-rounding.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3056/R2-js-rounding.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `JS_PRICE_MISMATCH=0`、`JS_ROUND_HALF_UP=1`、`JS_TOFIX_DIFF=1`、`JS_ORDER_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`node --test frontend-mobile/src/utils/homeSort3056.test.mjs`（Node v22.22.3）4/4 通过：JS_PRICE_MISMATCH=0（22 行逐行 getHomeDisplayPrice == 夹具 display_price_yuan）；JS_ROUND_HALF_UP=1（1.005→1.01、2.675→2.68、9.125→9.13、1.004→1.00、12.5→12.5、0.005→0.01、-1.005→-1.01、非数字→null）；JS_TOFIX_DIFF=1（`Number((1.005).toFixed(2)) === 1 ≠ 1.01`、`Number((2.675).toFixed(2)) === 2.67 ≠ 2.68`，证明该行对旧实现敏感）；JS_ORDER_OK=1（客户端 sortHomeInstruments 的 asc/desc 序列剔除归档/丢失后逐字等于 sort_modes，且 SN-1 先于 SN-10）；末行 RESULT: PASS。",
+      "expected": "4 token 全为期望值",
+      "negative": "仍用 `toFixed` → `JS_ROUND_HALF_UP=0`（并 `JS_PRICE_MISMATCH>0`）；保留「sn+id 拼接」拼接 → `JS_ORDER_OK=0`；夹具某行价与模块派生不一致 → `JS_PRICE_MISMATCH>0`；`toFixed` 与 half-up 恰好同值 → `JS_TOFIX_DIFF=0`（判别位失效）",
+      "negative_result": "JS_TOFIX_DIFF=1 本身就是判别位实证（旧实现 `toFixed` 在 1.005/2.675 上给出 1.00/2.67）。拼接键的反证在 R1 的 NEG_CONCAT 注入里执行：换成拼接后 PREFIX_TUPLE_OK=0 且用例转红；本行 JS_ORDER_OK=1 与 R1 的 NEG_CONCAT_RED=1 共同证明「拼接 → 红、元组 → 绿」。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3056.sh r3 > docs/evidence/3056/R3-api-doc.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3056/R3-api-doc.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `API_DOC_ROUND=1`、`API_DOC_TIEBREAK=1`、`API_DOC_TOFIX_CALLS=0`、`ENDPOINT_REGISTRY_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：仅截取 `docs/spec/api/api.md` §5.1.1.1 段落做静态核对：API_DOC_ROUND=1（段落含「十进制 half-up」与 `roundYuanHalfUpTwo`，且明确「不得用 Number(raw.toFixed(2))」）；API_DOC_TIEBREAK=1（段落写明「两列**元组**比较」并给出 `SN-1`/`SN-10` 反序反例与「禁止拼接」）；API_DOC_TOFIX_CALLS=0（`对齐前端 … toFixed` 这一「把 toFixed 当权威」的旧措辞 0 命中）；ENDPOINT_REGISTRY_OK=1（`--extract` 仍只有 `GET /api/public/instruments`，未新增排序端点）；末行 RESULT: PASS。",
+      "expected": "4 token 全为期望值",
+      "negative": "文档仍把 `toFixed` 当权威 → `API_DOC_TOFIX_CALLS=1`；未写元组稳定序 → `API_DOC_TIEBREAK=0`；写成新端点/新方法 → `ENDPOINT_REGISTRY_OK=0`",
+      "negative_result": "修前基线可复现：base `6e75537` 的 §5.1.1.1 第 4 条原文为「比较前统一 `ROUND(x, 2)`（对齐前端 `Number(raw.toFixed(2))`）」——同一检测式（`对齐前端…toFixed`）在修前命中 1 次（即 `API_DOC_TOFIX_CALLS=1`，判红），修复后为 0；稳定序一段修前用「与前端 stableKey 的 '' 语义一致」（不提元组），故 `API_DOC_TIEBREAK=0`。",
+      "pass": true
+    }
+  ]
+}
