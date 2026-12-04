@@ -116,6 +116,18 @@
 
 - 真机复验（D7）：关闭小程序重开后不再被拉回核身页；未实名顾客浏览首页 / 列表 / 详情 / 购物车全程无跳转。归部署侧，收口时按需创建 [Ops-Followup of #3004]。
 
+### 契约三向核对（Plan/API ↔ docs ↔ handler/frontend）
+
+本单改动触及 API 契约文档（`docs/spec/api/api.md`），按三向核对逐条对齐：
+
+| 方向 | 事实 | 证据 |
+|------|------|------|
+| Plan / API（后端契约，本单不改） | `POST /api/user/orders` 等履约动作在核身受限时返回 `403 + code=40310 + data.reasons[]`（`no_id_photo` / `not_verified`） | `backend/handlers/identity_gate.go`（Out of Scope，未改动）；R2 用同一响应体形态打桩 |
+| docs（本次改动的口径） | `api.md`：前端不得因 40310 全局跳转；`request()` 抛带 `code` 与 `data.reasons` 的 Error；`apiFetch()` 原样返回；调用点可关闭对话框 + `pending_orders` 暂存。`features.md`：浏览/加购全程放行，仅下单/支付入口拦截 | R4：`DOC_API_NO_GLOBAL_REDIRECT=1`、`DOC_BROWSE_ALLOWED=1`、`DOC_NO_GLOBAL_PULLBACK=1` |
+| handler / frontend（实现） | 前端三处判据降级：hook 只写缓存；`request()` 抛 `code=40310` 且保留 `data.reasons`；`apiFetch()` 原样返回；`App-H5` 删除 `idBlocked` 重定向。字段名与后端 `data.reasons` 逐字一致（未自造字段） | R1（`GUARD_REDIRECTS=0`）、R2（`REQ_THROWS_40310=1`、`REQ_KEEPS_REASONS=1`、`FETCH_RETURNS_40310=1`）、R3（`APPH5_IDBLOCKED_HITS=0`） |
+
+一致性结论：文档描述的错误形态（403 + 40310 + reasons）与前端实现消费的形态完全一致；后端与端点签名未变（无迁移、无路由变更），本单不需要 API 版本或兼容层处理。
+
 ### Pre-ready gate
 
 （见 Gate 段；报告 docs/evidence/3004/pre-ready-3004.json）
