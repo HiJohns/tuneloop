@@ -1,16 +1,16 @@
 {
   "issue": 3024,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3024/tmp/pre-ready-3024.EBxnu6/plan.md",
-  "plan_sha256": "583c911620e05ed4a0ed2ac6eaef775b245967cb0dcde41865f2a4f5cec1d011",
-  "config_sha": "e04b73b1c360bae20fa1a79de29ad101be91f003",
+  "plan": "/tmp/opencode/tuneloop/wt-3024/tmp/pre-ready-3024.tl0Eol/plan.md",
+  "plan_sha256": "955755ed6022336a02f601873c953b5dce7433d0ab3576a9a13038b565e9f6d4",
+  "config_sha": "051b69f232a590f7c02eece43ffcfb967cce8df6",
   "provenance": {
-    "build": "1.0.8cf6b8b2",
-    "commit": "8cf6b8b238c74162875a01a179ccb4e36b85e7fa",
+    "build": "1.0.e117e473",
+    "commit": "e117e473ee1aec86f589178e8c18154097ce38e0",
     "dirty": false
   },
   "summary": "docs/evidence/3024/work-summary.md",
-  "timestamp": "20261204-093254",
+  "timestamp": "20261204-125827",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (e04b73b1c360bae20fa1a79de29ad101be91f003)"
+      "detail": "tooling_commit matches the running scripts (051b69f232a590f7c02eece43ffcfb967cce8df6)"
     },
     {
       "id": "P15",
@@ -65,17 +65,17 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 0e2c2e6 is an ancestor of HEAD"
+      "detail": "claim-time base 3676032 is an ancestor of HEAD"
     },
     {
       "id": "P20",
-      "status": "PASS",
-      "detail": "no local full-suite trace in the evidence artifacts"
+      "status": "N/A",
+      "detail": "independent issue: P5 owns the full gate"
     },
     {
       "id": "P5",
-      "status": "PASS",
-      "detail": "covered by gate wave board #2450 (local scope)"
+      "status": "N/A",
+      "detail": "no go.mod/package.json and no --full-gate-cmd: full gate not applicable"
     },
     {
       "id": "P6",
