@@ -1,7 +1,7 @@
 {
   "issue": 2993,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-2993/tmp/pre-ready-2993.cfg7Yf/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-2993/tmp/pre-ready-2993.STZJxr/plan.md",
   "plan_sha256": "9c9fe3e679b0207c3a378aec85788197e8bfb2dc6a73c1b678dd33031d1cc383",
   "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2993/work-summary.md",
-  "timestamp": "20261204-132427",
+  "timestamp": "20261204-132520",
   "checks": [
     {
       "id": "P1",
@@ -24,13 +24,13 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: home-list-cache.test.jsx home-sort.test.jsx scripts/page-smoke/cart-item-nav-2963.test.jsx"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
-      "status": "N/A",
-      "detail": "--dry-run: skipped 1 affected command(s)"
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -79,8 +79,8 @@
     },
     {
       "id": "P6",
-      "status": "FAIL",
-      "detail": "changed files not declared in the plan (Architect approval required): docs/evidence/2993/token-reconcile.txt"
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
     },
     {
       "id": "P7",

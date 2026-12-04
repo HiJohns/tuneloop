@@ -159,8 +159,13 @@ R9: R9_DOC_PARALLEL=1 R9_DOC_TRIM=1 R9_DOC_CACHE_TTL=1 R9_DOC_PARITY=1 R9_OK=1
 ## Pre-ready gate
 
 ```
-RESULT: PASS（10/10 静态与证据检查，P5 绑定批次看板 #2450）
-报告：docs/evidence/2993/pre-ready-2993.json
+$ ~/.config/opencode/scripts/pre-ready-check.sh 2993     --summary-file docs/evidence/2993/work-summary.md     --changed-files docs/evidence/2993/changed-files.txt     --evidence-file docs/evidence/2993/evidence.json     --plan-hash 9c9fe3e6… --affected-cmd "cd frontend-mobile && npx vitest run … home-sort.test.jsx home-list-cache.test.jsx"     --gate-adapter npm --gate-lock-scope host     --report docs/evidence/2993/pre-ready-2993.json
+
+P1 PASS  P2 PASS  P3 PASS  P4 PASS（1 affected command 全通过）
+P5 PASS（gate wave board #2450 / local scope）  P6 PASS  P12 PASS  P13 PASS
+P14 PASS  P16 PASS  P17 PASS  P18 PASS  P19 PASS  P20 PASS
+P7/P8/P9/P10/P15 N/A
+RESULT: PASS  (overall=PASS, fail=0, config_sha=ddd308ed6, report=docs/evidence/2993/pre-ready-2993.json)
 ```
 
 *Model: DeepSeek V4.1 Flash 1017*
