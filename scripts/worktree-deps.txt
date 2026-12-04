@@ -1,0 +1,10 @@
+# Dependency directories linked from the main tree into every new worktree.
+#
+# One repo-relative directory per line. Blank lines and lines starting with
+# '#' are ignored. Every entry must be gitignored in this repository: the
+# post-create hook refuses to link a path that is not ignored, because an
+# unignored symlink would turn the worktree into a dirty tree.
+#
+# The hook creates one link per entry for every package.json directory it
+# finds (dependency directories themselves are pruned from the scan).
+node_modules
