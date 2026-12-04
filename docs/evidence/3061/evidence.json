@@ -18,7 +18,7 @@
       "assert": "exit 0；首行 provenance；含 `LABEL_CASES=14`、`LABEL_MISMATCH=0`、`RAW_CODE_LEAK=0`、`PENDING_ROWS=5`、`PENDING_LABELS_OK=1`、`PENDING_RAW_LEAK=0`、`NOTIF_SEND_OK=1`、`NOTIF_APPLY_OK=1`、`NEG_OLD_MAP_RED=1`、`GO_TEST_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "PASS：一次性 PG（127.0.0.1:15433 / tuneloop_test_3061）上跑本单 3 个定向用例（`go test ./handlers -run '^(TestInviteRoleLabel3061|TestListMyPendingInvitations3061|TestInviteNotificationLabels3061)$'`，零用例守卫 TESTS_EXECUTED=3 / TESTS_PASSED=3）：LABEL_CASES=14（4 个 writer 的 kind×role 组合 + 空值 + 未知码逐行比对，含 platform_staff/site_member → 平台员工这一 kind 优先行）；LABEL_MISMATCH=0；RAW_CODE_LEAK=0（无任何结果命中 ^[a-z][a-z0-9_]*$）；PENDING_ROWS=5（真实 `GET /api/user/invitations/pending`：未登录/他人/已过期均不可见）；PENDING_LABELS_OK=1（商户成员/商户员工/维修师傅/平台员工/网点员工逐条命中）；PENDING_RAW_LEAK=0（role_label 均 != role）；NOTIF_APPLY_OK=1（`POST /api/sites/:id/members/apply` 后从 notifications 表读 invite_application 正文，含「网点员工」且无 ASCII 业务码）；NOTIF_SEND_OK=1（`POST /api/sites/:id/invites/send` 后读被邀请人通知，同样含中文标签且无业务码）；GO_TEST_EXIT=0；末行 RESULT: PASS。",
       "expected": "10 token 全为期望值",
-      "negative": "保留修前 role-only 映射 → `LABEL_MISMATCH>0`、`PENDING_LABELS_OK=0` 且 `NEG_OLD_MAP_RED=0`；handler 直接回显 `inv.Role` → `PENDING_RAW_LEAK>0`、`RAW_CODE_LEAK>0`；只改弹窗不改通知 → `NOTIF_SEND_OK=0` 或 `NOTIF_APPLY_OK=0`；选择器零匹配 → 零用例守卫判红（gtg_verify_log）",
+      "negative": "保留修前 role-only 映射 → `LABEL_MISMATCH>0`、`PENDING_MERCHANT_OK` 不成立且 `NEG_OLD_MAP_RED=0`；handler 直接回显 `inv.Role` → `PENDING_RAW_LEAK>0`、`RAW_CODE_LEAK>0`；只改弹窗不改通知 → `NOTIF_SEND_OK=0` 或 `NOTIF_APPLY_OK=0`",
       "negative_result": "缺陷注入真实执行：用 `-overlay` 把 `backend/handlers/staff_invite.go` 换成本地副本并在 `inviteRoleLabel` 入口插入 `kind = \"\"`（等价修前「只按 role 解析」）后重跑同一选择器 → 用例退出码 1，日志中 `LABEL_MISMATCH=3`（platform_staff 两行 + 关联断言）→ `NEG_OLD_MAP_RED=1`。还原后主运行 10 token 全绿。",
       "pass": true
     },
@@ -32,7 +32,7 @@
       "assert": "exit 0；首行 provenance；含 `RENDER_MERCHANT_OK=1`、`RENDER_SITE_OK=1`、`RENDER_NO_RAW_CODE=1`、`VITEST_FAILED=0`、`VITEST_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "PASS：`frontend-mobile` 下 Node v22.22.3 + `vitest run --config vitest.config.js scripts/page-smoke/join-invite-role-label-3061.test.jsx`（jsdom）对共享组件 `JoinSiteModal` 真实 `render(`（组件源码零改动）：RENDER_MERCHANT_OK=1（`screen.getByText('商户成员')` 命中，商户级副标题为中文标签）；RENDER_SITE_OK=1（正文含 `西铁营店 · 网点员工`）；RENDER_NO_RAW_CODE=1（正文不匹配 merchant_member|merchant_staff|platform_staff|repair_technician|site_member|member）；VITEST_FAILED=0；VITEST_EXIT=0；末行 RESULT: PASS。",
       "expected": "5 token 全为期望值",
-      "negative": "桩数据把 `role_label` 换成 `member` → `RENDER_NO_RAW_CODE=0`；弹窗只渲染标题不渲染副标题 → `RENDER_MERCHANT_OK=0`；用例被 skip / 删除 → `VITEST_FAILED`/退出码不符",
+      "negative": "桩数据把 `role_label` 换成 `member` → `RENDER_NO_RAW_CODE=0`；弹窗只渲染 title 不渲染副标题 → `RENDER_MERCHANT_OK=0`；用例被 skip / 删除 → `VITEST_FAILED`/退出码不符",
       "negative_result": "同文件第二个用例 `TestJoinSiteModalRawLabelRed_3061` 用修前形态桩（`role_label: 'member'`）渲染同一组件：`RENDER_OLD_LABEL_RED=1`（正文匹配到 ASCII `member` 且 `screen.queryByText('商户成员')` 为 null），证明上面的「无英文码」断言对旧形态确实敏感。",
       "pass": true
     },
