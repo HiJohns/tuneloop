@@ -362,12 +362,12 @@ none
 
 ### Batch Gate Reference
 
-- batch: 2026-12-03-2949
-- source: docs/evidence/batch/2026-12-03-2949/full-gate.txt
-- source_tree: f9b6d1036890439041bdda5e79ba24e780c7cc66
-- result: FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 FULL_GATE_NEW_FAILURES=0 BASELINE_FAIL_COUNT=17 NEW_PANIC_COUNT=0
-- timeout: 45m
-- marker: BATCH_GATE_REF_OK
+batch: 2026-12-03-2949
+source: docs/evidence/batch/2026-12-03-2949/full-gate.txt
+source_tree: f9b6d1036890439041bdda5e79ba24e780c7cc66
+result: FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 FULL_GATE_NEW_FAILURES=0 BASELINE_FAIL_COUNT=17 NEW_PANIC_COUNT=0
+timeout: 45m
+marker: BATCH_GATE_REF_OK
 
 > 说明：`source_tree` 与 `BASELINE_FAIL_COUNT` 在批次 gate 产出后按实际值回填；回填只允许替换这两个实测字段，
 > `result` 中 `FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0` 不得改动。

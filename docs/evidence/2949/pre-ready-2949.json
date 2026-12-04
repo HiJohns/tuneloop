@@ -1,0 +1,116 @@
+{
+  "issue": 2949,
+  "overall": "FAIL",
+  "plan": "/tmp/opencode/tuneloop/wt-2949/tmp/pre-ready-2949.r9xbNm/plan.md",
+  "plan_sha256": "4e14ea617cdba063171ebf4478411bee9eb69bd5f690ae851d90f573afeef34c",
+  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "provenance": {
+    "build": "1.0.f9b6d1036",
+    "commit": "f9b6d1036890439041bdda5e79ba24e780c7cc66",
+    "dirty": false
+  },
+  "summary": "docs/evidence/2949/work-summary.md",
+  "timestamp": "20261204-200341",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "FAIL",
+      "detail": "Work Summary contains a RISK status; RISK is not allowed before status:ready; row has no status cell: R8 2879 绑定分支门控夹具（F7，**Rev 3**）"
+    },
+    {
+      "id": "P3",
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: AutoMigrate(&models.Appeal{}) R1-handlers-stale.txt R2-handlers-scope.txt R3-services-db.txt R4-drill-db.txt R5-build.txt R6-scope.txt R7-gate.txt R8-bind-2879.txt baseline-diff.md batch-gate.sh build=1.0.f9b6d1036 check_rounds.py database.InitDB docs/evidence/2949/pre-ready-2949.json evidence.json full-gate-baseline.log full-gate.log full-gate.txt middleware.GetBusinessRole pre-ready-2949.json pre-ready-check.sh require.Error site_members.site_id t.Logf work-summary.md"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "all 4 affected command(s) passed"
+    },
+    {
+      "id": "P12",
+      "status": "FAIL",
+      "detail": "R7: artifact not found: docs/evidence/2949/pre-ready-2949.json"
+    },
+    {
+      "id": "P14",
+      "status": "FAIL",
+      "detail": "artifact missing: docs/evidence/2949/pre-ready-2949.json"
+    },
+    {
+      "id": "P18",
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
+    },
+    {
+      "id": "P15",
+      "status": "FAIL",
+      "detail": "E_BATCH_GATE_SOURCE: source file missing: <empty>"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base aca2405 is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "N/A",
+      "detail": "independent issue: P5 owns the full gate"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "N/A",
+      "detail": "no contract-affecting files changed"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2949; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2949"
+    },
+    {
+      "id": "P13",
+      "status": "FAIL",
+      "detail": "artifacts not on origin/issue-2949: docs/evidence/2949/R7-gate.txt docs/evidence/2949/pre-ready-2949.json"
+    }
+  ]
+}

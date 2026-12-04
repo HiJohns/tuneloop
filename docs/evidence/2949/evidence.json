@@ -4,7 +4,7 @@
   "build": "1.0.f9b6d1036",
   "commit": "f9b6d1036890439041bdda5e79ba24e780c7cc66",
   "dirty": false,
-  "plan_sha256": "4e14ea617cdba063171ebf4478411bee9eb69bd5f690ae851d90f573afeef34c",
+  "plan_sha256": "f7ef5d2b5d5a8209dd7540937be322439cdd15cb4abdbd171454abe852d9d931",
   "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2949 (branch issue-2949, base origin/develop merge-base aca2405331); PostgreSQL 127.0.0.1:15433 (POSTGRES_USER=tuneloop_user, trust) with per-row dedicated databases tuneloop_test_2949_r* and retained drill fixture <base>_p4drill; TMPDIR=$HOME/tmp/gobuild (repo tmp is on tmpfs); Go toolchain /home/coder/bin/go (backend go.mod); every go build/test wrapped by heavy-run.sh host lock; batch gate 2026-12-03-2949: FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 BASELINE=origin/develop BASELINE_FAIL_COUNT=17 FULL_GATE_NEW_FAILURES=0 FLAKY_TESTS=(empty)",
   "rows": [
