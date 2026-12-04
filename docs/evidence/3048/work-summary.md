@@ -93,7 +93,11 @@
 
 ### Pre-ready gate
 
-（占位：运行后回填 RESULT 行与报告路径）
+- 命令：`~/.config/opencode/scripts/pre-ready-check.sh 3048 --summary-file docs/evidence/3048/work-summary.md --changed-files docs/evidence/3048/changed-files.txt --evidence-file docs/evidence/3048/evidence.json --report docs/evidence/3048/pre-ready-3048.json`
+- 结果：`RESULT: PASS`（overall=PASS），报告：`docs/evidence/3048/pre-ready-3048.json`
+- plan 快照：`docs/evidence/3048/plan.md`，plan_sha256=bea9e136dbdeb760bc481b3d60df5bb59ca76ef2c564f29a8a2497fdff35a728（Accepted Plan 评论 IC_kwDORm6ATM8AAAABueHGhA）
+- 关键项：P2 矩阵 4 行全覆盖 PASS；P3 证据路径均存在且持久；P6 changed-files 均在计划 Files 内；P11 fix commit 为 HEAD 祖先且工作在隔离 worktree；P12 Evidence Contract 4 行齐全；P13 fix + 证据已在 origin/issue-3048；P14 provenance 与 evidence 一致；P19 claim-base 祖先成立；P20 无本地全量套件痕迹
+- P4（WARN）：未提供 `--affected-cmd`；本单为前端子任务，定向验证已由 R2/R3/R4 三个证据行承担（node --test / vitest / eslint），全量 go 套件不属于本单（P5 N/A，Gate-Board #2450 承担）
 
 ### 已知的既有环境缺陷（非本单引入）
 
