@@ -86,7 +86,7 @@
 | R1 | 目标测试文件（顾客令牌 + 409/40900 重复地址桩 + 受控 dialog.alert） | ./node_modules/.bin/vitest run --config vitest.config.js scripts/page-smoke/checkout-duplicate-address-2979.test.jsx（包装于 verify-3031.sh r1） | `docs/evidence/3031/R1-target-green.txt` | TARGET_FILE_EXIT=0、TARGET_FILE_PASSED=1、TARGET_FILE_FAILED=0、CUSTOMER_TOKEN_IN_BEFORE_EACH=1、R1_OK=1、WEAPP_409_* 5/5 | 删令牌行 → FAILED=1 / R1_OK=0；基线（员工令牌）同文件 1 failed |
 | R2 | 相邻 4 个 page-smoke 文件（均未改） | 同一 vitest 命令追加 4 文件（verify-3031.sh r2） | `docs/evidence/3031/R2-neighbors.txt` | NEIGHBOR_FILES=4、NEIGHBOR_PASSED_FILES=4、NEIGHBOR_FAILED=0、R2_OK=1 | 注入失败断言 → NEIGHBOR_FAILED=1 / R2_OK=0 |
 | R3 | 修后 3 个源码/夹具位置（setup.js、Checkout.jsx、目标文件） | bash scripts/verify-3031.sh r3 | `docs/evidence/3031/R3-guard.txt` | SETUP_STAFF_TOKEN=1、SETUP_CUSTOMER_TOKEN=0、WEAPP_STAFF_GATE=1、CUSTOMER_FIXTURE_USED=1、ASSERTIONS_KEPT=1、R3_OK=1 | setup.js 改顾客令牌 → R3_OK=0；删断言 → ASSERTIONS_KEPT=0 |
-| R4 | 修后 HEAD 干净树 + origin/issue-3031 已 push + evidence.json 已生成 | pre-ready-check.sh 3031 | `docs/evidence/3031/pre-ready-3031.json` | summary.result=PASS、summary.fail=0、P2/P3/P4/P6/P12/P13/P14/P17 PASS、P15 看板 #2450 OPEN | 未 push / 缺产物 → P13/P12 判红（首跑实测） |
+| R4 | 修后 HEAD 干净树 + origin/issue-3031 已 push + evidence.json 已生成 | pre-ready-check.sh 3031 | `docs/evidence/3031/pre-ready-3031.json` | summary.result=PASS、summary.fail=0、P2/P3/P6/P12/P13/P14/P17 PASS；P5 N/A（子任务，全量归批次 #2450） | 未 push / 缺产物 → P13/P12 判红（首跑实测） |
 
 ### 同类路径对称扫描
 
@@ -120,5 +120,27 @@
 
 - plan_sha256=02b3df5bf21489f208dbd60fc726fae72ceea7d1460589527136d4b7c084d475（`docs/evidence/3031/plan.md`，取自最新一条 Accepted Plan（Rev 1）评论）
 - plan-source.sh --issue 3031 --fresh → PLAN_SOURCE: FRESH
+
+
+### Pre-ready gate（实测）
+
+```
+P2   PASS   Work Summary covers all 4 matrix rows with PASS/N/A
+P3   PASS   all referenced evidence paths exist and are durable
+P12  PASS   Evidence Contract complete: 4 row(s) match the plan and have durable artifacts
+P13  PASS   fix commit and evidence artifacts are on origin/issue-3031
+P14  PASS   artifact provenance matches evidence (4 artifacts)
+P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P20  PASS   no local full-suite trace in the evidence artifacts
+P5   N/A    sub-task: full gate belongs to the parent/batch gate
+P4   WARN   no --affected-cmd supplied（合同 R4 命令未带该参数；行级证据由 R1/R2 承担）
+RESULT: PASS
+```
+
+报告：`docs/evidence/3031/pre-ready-3031.json`（overall=PASS，0 FAIL）。
+
+### Remote
+
+remote: origin/issue-3031; fix=6bd1854e4 pushed=yes; evidence commits pushed=yes
 
 *Model: DeepSeek V4.1 Flash 1017*
