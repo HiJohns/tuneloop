@@ -284,7 +284,7 @@ func CreateInstrument(c *gin.Context) {
 		log.Printf("[DEBUG] CreateInstrument - BindJSON error: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": bindmsg.Message(err),
+			"message": bindmsg.MessageScoped("instrument", err),
 		})
 		return
 	}
@@ -547,7 +547,7 @@ func UpdateInstrument(c *gin.Context) {
 		log.Printf("[DEBUG] UpdateInstrument - BindJSON error: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": bindmsg.Message(err),
+			"message": bindmsg.MessageScoped("instrument", err),
 		})
 		return
 	}

@@ -132,7 +132,7 @@ func ApplySiteMembership(c *gin.Context) {
 		Note       string `json:"note"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("member_invite", err)})
 		return
 	}
 	if strings.TrimSpace(req.Identifier) == "" {
@@ -381,7 +381,7 @@ func InviteToMerchant(c *gin.Context) {
 		Kind       string `json:"kind"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("member_invite", err)})
 		return
 	}
 	if strings.TrimSpace(req.Identifier) == "" {
@@ -483,7 +483,7 @@ func InvitePlatformStaff(c *gin.Context) {
 		Identifier string `json:"identifier"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("member_invite", err)})
 		return
 	}
 	if strings.TrimSpace(req.Identifier) == "" {

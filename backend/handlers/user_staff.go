@@ -2314,7 +2314,7 @@ func (h *UserStaffHandler) BatchDeleteUsers(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("user_batch", err)})
 		return
 	}
 	if len(req.IDs) == 0 {
