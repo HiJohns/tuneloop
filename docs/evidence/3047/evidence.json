@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "issue": 3047,
+  "build": "1.0.aadc00713",
+  "commit": "aadc007135490a18c88d9bc9be8ea0ee4861b49b",
+  "dirty": false,
+  "plan_sha256": "089408b9edde6baf5f3b81388ab79c0d0d8f3aadb650dc785c0c885df3261893",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3047 (branch issue-3047, base origin/develop cbe08e1ec); Go + one-off PostgreSQL 127.0.0.1:15433 db=tuneloop_test_3047 (never touches jobmaster-postgres / dev DB); r1 seeds backend/testdata/public_instruments_price_sort.json then calls the production handler and replays 5 defect mutations through `go test -overlay`; r2 adds the three pre-existing #2451 suites; r3 is a static doc/endpoint scan",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3047.sh r1 > docs/evidence/3047/R1-sort-contract.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3047/R1-sort-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FIXTURE_ROWS>=11`、`FIXTURE_INTEGRITY=1`、`ASC_MATCH=1`、`DESC_MATCH=1`、`CLASS_SPLIT=3`、`STABLE_ORDER=1`、`PRICE_MATCH=1`、`BAD_PRICING_OK=1`、`EXCLUDED_OK=1`、`UNKNOWN_SORT_DEFAULT=1`、`TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：artifact 首行 `# build=1.0.aadc00713 # commit=aadc007135490a18c88d9bc9be8ea0ee4861b49b # dirty=false`；逐 token 命中 FIXTURE_ROWS=17（≥11）、FIXTURE_INTEGRITY=1、ASC_MATCH=1、DESC_MATCH=1、CLASS_SPLIT=3、STABLE_ORDER=1、PRICE_MATCH=1、BAD_PRICING_OK=1、EXCLUDED_OK=1、UNKNOWN_SORT_DEFAULT=1、TEST_EXIT=0；末行 RESULT: PASS。数据来自真实 PG 播种 17 行夹具后调用生产 handler GetPublicInstruments（JSON 反序列化后逐件比对），非纯函数单测。",
+      "expected": "11 token 全为期望值",
+      "negative": "排序表达式漏 round 2 位 → `PRICE_MATCH=0`；`price_desc` 整体反转（二/三段被倒序）→ `DESC_MATCH=0`；不过滤 archived/lost → `EXCLUDED_OK=0`；坏 `pricing` 让查询 500 → `BAD_PRICING_OK=0`；未知 `sort` 改变缺省顺序 → `UNKNOWN_SORT_DEFAULT=0`",
+      "negative_result": "5 个变异经 `go test -overlay` 注入缺陷版 public.go 后全部复现（artifact `NEGATIVE_*` 段）：desc 方向固定为 ASC → NEGATIVE_desc_not_reversed=reproduced（DESC_MATCH=0）；可见性过滤换成 `1 = 1` → NEGATIVE_archived_not_filtered=reproduced（EXCLUDED_OK=0，归档/丢失进入 sort 结果且 total 变 17）；tier 取最小 MIN→MAX → NEGATIVE_tier_min_to_max=reproduced（PRICE_MATCH=0，SQL 价与夹具逐件不符）；未知 sort 落到 price_asc → NEGATIVE_unknown_sort_hijacked=reproduced（UNKNOWN_SORT_DEFAULT=0）；去掉 jsonb_typeof 守卫 → NEGATIVE_bad_pricing_unguarded=reproduced（坏 pricing 行让排序表达式报错、用例 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3047.sh r2 > docs/evidence/3047/R2-default-nonregression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3047/R2-default-nonregression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DEFAULT_ORDER_SAME=1`、`LEGACY_TESTS_PASS=3`、`NPLUS1_OK=1`、`TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：DEFAULT_ORDER_SAME=1（缺省查询的 id 序列逐字等于夹具 created_at DESC 序列，且仍包含 archived/lost 两行、不过滤）；LEGACY_TESTS_PASS=3（#2451 的 QueryCountInvariant / ResponseContract / MissingSiteAndTenantDefaults 三条 `--- PASS:`）；NPLUS1_OK=1（每页查询数与 pageSize 解耦的既有不变式仍绿）；TEST_EXIT=0；末行 RESULT: PASS。",
+      "expected": "4 token 全为期望值",
+      "negative": "缺省顺序被改 → `DEFAULT_ORDER_SAME=0`；N+1 回归 → `NPLUS1_OK=0`；2451 用例被改期望值 → `LEGACY_TESTS_PASS<3`",
+      "negative_result": "缺省分支与 sort 分支共用同一 handler，R1 的 `NEGATIVE_desc_not_reversed`/`NEGATIVE_archived_not_filtered` 变异直接证明差异只来自 sort 分支（缺省序列在同一次测试的 DEFAULT_ORDER_SAME 断言下不变）；#2451 三条用例未做任何期望值修改（diff 只新增文件与 sort 分支，见 `docs/evidence/3047/changed-files.txt`），故 LEGACY_TESTS_PASS 仍为 3，若改期望值会立即掉到 <3。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3047.sh r3 > docs/evidence/3047/R3-api-doc.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3047/R3-api-doc.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `API_DOC_SORT=1`、`API_DOC_SEMANTICS=1`、`API_DOC_DEFAULT=1`、`ENDPOINT_REGISTRY_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：API_DOC_SORT=1（公共乐器列表段落含 `sort=price_asc|price_desc` 与取值说明）；API_DOC_SEMANTICS=1（含 `类 0`/`类 1`/`类 2`、`sn ASC, id ASC`、`ROUND(x, 2)`、`stock_status IN (` 六项口径）；API_DOC_DEFAULT=1（含『缺省不回归』与 `created_at DESC`）；ENDPOINT_REGISTRY_OK=1（本次 diff 新增行经 `scripts/api-endpoint-check.sh --check` 得 OK=1 UNKNOWN=0 TOTAL=1，且 `GET /api/public/instruments` 仍在 backend/main.go 的 publicGroup 注册、方法未变）。",
+      "expected": "4 token 全为期望值",
+      "negative": "文档缺 `sort` 说明 → `API_DOC_SORT=0`；写成新端点/新方法 → `ENDPOINT_REGISTRY_OK=0`；未写缺省不回归 → `API_DOC_DEFAULT=0`",
+      "negative_result": "r3 的断言取自实际文件内容而非计划文本：删掉 `sort=price_asc|price_desc` 一行即 API_DOC_SORT=0；把新增行写成 `POST /api/public/instruments` 或新路径会命中 `api-endpoint-check.sh` 的 BAD_PREFIX/UNKNOWN_ENDPOINT → ENDPOINT_REGISTRY_OK=0（本次实测新增行为 `OK: GET /api/public/instruments`，TOTAL=1 UNKNOWN=0）；删掉『缺省不回归』段即 API_DOC_DEFAULT=0。三个 token 各自独立判定同一份 artifact。",
+      "pass": true
+    }
+  ]
+}

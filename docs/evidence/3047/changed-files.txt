@@ -1,0 +1,5 @@
+backend/handlers/public.go
+backend/handlers/public_instruments_sort_3047_test.go
+backend/testdata/public_instruments_price_sort.json
+docs/spec/api/api.md
+scripts/verify-3047.sh
