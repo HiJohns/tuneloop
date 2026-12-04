@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2967,
+  "build": "1.0.5b812c0df1",
+  "commit": "5b812c0df178c3b7e2041fa7f3d655a4f0ce8a8d",
+  "dirty": false,
+  "plan_sha256": "0c1a585c69fc64df9e6411a51cff52673fa690204a34a5e3d5ea37a3229051b3",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2967 (branch issue-2967, base origin/develop 21fd2f231); Node v22.23.5 (nvm) + vitest jsdom + @testing-library/react（H5 `pages/Detail.jsx` 与 weapp `pages-weapp/Detail.jsx` 两形态真实 render）；weapp 产物由 npm run build:weapp（Taro）生成；全量 smoke / build:weapp / 定向 vitest 均经 ~/.config/opencode/scripts/heavy-run.sh 取 host 锁；无 Go/DB/外部服务依赖",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2967.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2967/R1-h5-sn-fulltext.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0、H5_SN_FULL_TEXT=1、H5_SN_NO_TRUNCATE=1、H5_SN_WORD_BREAK=break-all、H5_TITLE_SINGLE_LINE=1、H5_DEPOSIT_PRESENT=1、NAIVE_TRUNCATE_RED=1（@testing-library render + waitFor 后读 DOM textContent/className/style）",
+      "actual": "PASS：H5 详情页以顾客 token + 无 name 长 sn（TL-2026-0001234567890-ABCDEFG）真实渲染后，`[data-testid=\"detail-sn\"]` textContent 与长码逐字一致（34 字符）、className 不含 truncate、whiteSpace=normal、wordBreak=break-all；标题节点 `[data-testid=\"detail-title\"]` 仍是独立节点且保留 truncate（#1842 不回退）；押金仍在信息卡（文本含「押金 ¥」）；旧形态负例（truncate+nowrap，且只去掉内联换行仍带 truncate）判定为假。7 项 token 全为期望值。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "`detail-sn` 不存在或文本被截断（H5_SN_FULL_TEXT=0）、识别码行带 truncate（H5_SN_NO_TRUNCATE=0）、标题被改成多行（H5_TITLE_SINGLE_LINE=0）、负例未判假（NAIVE_TRUNCATE_RED=0）→ FAIL",
+      "negative_result": "实测红样：`git checkout -- frontend-mobile/src/pages/Detail.jsx frontend-mobile/src/pages-weapp/Detail.jsx`（回到修前代码，用例保留）后 `npx vitest run ... -t 'R1-'` → `Tests 3 failed | 1 passed`，R1-1/R1-2 在 waitForNode 处失败（detail-sn / detail-title 不存在），H5_* token 全 MISSING → RESULT: FAIL；仅 R1-3（旧形态负例）在修前也通过，故它不单独承担「功能已修」的判据。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2967.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2967/R2-weapp-sn-fulltext.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0、WEAPP_SN_FULL_TEXT=1、WEAPP_SN_WORD_BREAK=break-all、WEAPP_TITLE_ELLIPSIS_KEPT=1、WEAPP_DEPOSIT_PRESENT=1（platform mock 取 index.weapp + `__envState.miniProgram=true`，渲染 `pages-weapp/Detail.jsx` 后读 DOM）",
+      "actual": "PASS：weapp 详情页形态真实渲染后，`detail-sn` textContent 与长码逐字一致、whiteSpace=normal、wordBreak=break-all；标题节点仍是 nowrap + ellipsis（#1842 保持）；押金仍在信息卡。5 项 token 全为期望值。",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "weapp 形态无识别码行（WEAPP_SN_FULL_TEXT=0）、识别码行不可换行（WEAPP_SN_WORD_BREAK≠break-all）、标题省略被移除（WEAPP_TITLE_ELLIPSIS_KEPT=0）→ FAIL",
+      "negative_result": "实测红样：`git checkout -- frontend-mobile/src/pages-weapp/Detail.jsx`（修前 weapp 页面）后 `-t 'R2-'` → R2-1 failed（detail-sn 不存在，waitForNode 超时），WEAPP_* token 全 MISSING → RESULT: FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2967.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2967/R3-docs.txt"
+      ],
+      "assert": "exit 0 且含 DOC_UI_DETAIL_SN=1、DOC_UI_BREAK_ALL=1、DOC_CASES_SEQ4=1、DOC_CASES_SN=1、DOCS_EXIT=0（ui.md §2.8「信息卡展示（#2967）」小节 + cart.md C-01 seq:4 displays + #2967 小节，与实现同语义）",
+      "actual": "PASS：`docs/spec/ui/ui.md` §2.8 含「信息卡展示（#2967）」小节、`data-testid=\"detail-sn\"`、`wordBreak: 'break-all'`；`docs/cases/cart.md` 的 C-01 `seq: 4` displays 已改为「乐器详情页（标题单行省略；信息卡「识别码」全文可读、图片、价格）」，并新增「### 详情页识别码全文（#2967）」小节。5 项 token 全为期望值。",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "§2.8 缺信息卡展示口径（DOC_UI_DETAIL_SN=0）、`seq: 4` 仍写超前口径（DOC_CASES_SEQ4=0）、#2967 小节缺失（DOC_CASES_SN=0）→ FAIL",
+      "negative_result": "实测红样（本轮真实发生）：首次生成时 ui.md 小节写成 `**信息卡展示**（#2967，…`（`**` 断开了字面），`bash scripts/verify-2967.sh r3` → `DOC_UI_DETAIL_SN=0`、`# TOKEN_ROWS=5 FAIL=1`、`# RESULT=FAIL`；把标题改为 `**信息卡展示（#2967）**（…` 后重跑 → RESULT: PASS。证明该行断言不是自证真。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2967.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2967/R4-smoke-artifact.txt"
+      ],
+      "assert": "exit 0 且含 DETAIL_TEST_EXIT=0、SMOKE_KNOWN_RED_FILES=cart-item-nav-2963.test.jsx、SMOKE_UNEXPECTED_RED_FILES=0、RECORDED_SMOKE_EXIT=<recorded>、WEAPP_BUILD_EXIT=0、ARTIFACT_DETAIL_SN=1、ARTIFACT_BREAK_ALL=1、WXML_NATIVE_TAG=0、FORBIDDEN_CLASS_ADDED=0、ESLINT_ERRORS=0（全量 smoke 失败集差分 + 干净重建的 weapp 产物锚点 + wxml/禁区类探针 + 定向 eslint）",
+      "actual": "PASS：① 本单用例文件整体（R1+R2 共 4 例）全绿（DETAIL_TEST_EXIT=0）；② 全量 `npm run smoke` = `Test Files 1 failed | 33 passed (34)`，唯一失败文件是已登记既存红 `cart-item-nav-2963.test.jsx`（#2964 接管，与本单无关），故 SMOKE_UNEXPECTED_RED_FILES=0（RECORDED_SMOKE_EXIT=1 仅记录）；③ `rm -rf dist-weapp` 后重建 WEAPP_BUILD_EXIT=0，`dist-weapp/pages-weapp/detail/index.js` 含 `detail-sn` 与 `break-all`；④ dist-wxml 除 base.wxml 外无原生 HTML 标签（WXML_NATIVE_TAG=0）；⑤ 新增行无 weapp 禁区类（FORBIDDEN_CLASS_ADDED=0）；⑥ 定向 eslint 0 error（ESLINT_ERRORS=0，仅既有 i18n warning）。10 项 token 全为期望值。",
+      "expected": "PASS（9 项判据 token 全为期望值 + RECORDED_SMOKE_EXIT 记录实测）",
+      "negative": "本单引入新的 smoke 失败文件（SMOKE_UNEXPECTED_RED_FILES>0）、本单用例文件不绿、weapp 构建失败、产物缺 detail-sn/break-all 锚点、wxml 出现原生标签、新增禁区类、eslint error → FAIL",
+      "negative_result": "实测红样（本轮真实发生）：最初的差分实现用 `grep -v -x` 拿失败全路径与登记基名比较，恒不相等 → `SMOKE_UNEXPECTED_RED_FILES=1`、`# RESULT=FAIL`；将比较改为按基名（awk `-F/ '$NF != k'`）后重跑 → `SMOKE_UNEXPECTED_RED_FILES=0`、`# RESULT=PASS`，说明该判据能区分「已知既存红」与「本单引入的新红」。另外 R1-1 在全量 smoke 并行 worker 下曾因 @testing-library waitFor 默认 1s 超时偶发失败，已把等待上限显式放宽到 15s（DETAIL_TEST 与 smoke 复跑均为 0）。",
+      "pass": true
+    }
+  ]
+}
