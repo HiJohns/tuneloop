@@ -8,6 +8,7 @@ import { env, dialog } from '../platform'
 import { creditGate, buildAssessmentRoute } from '../utils/creditFlow.mjs'
 import { guarantorsApi } from '../services/api'
 import { isStaffRole } from '../utils/role'
+import { postMembershipLanding } from '../utils/identityGate'
 import QRCode from 'qrcode'
 
 const baseUrl = env.apiBaseUrl
@@ -388,11 +389,12 @@ export default function Payment() {
     }
   }
 
-  // #1753: 支付成功后跳转。membership → 个人中心；其他 → 成功页。
+  // #1753: 支付成功后跳转。membership → 首页；其他 → 成功页。
   function afterPaySuccess(orderIdForSuccess) {
     if (pType === 'membership') {
-      // #1924: 注册支付保费后必须完成实名核身（自拍+视频）。
-      navigate('/face-verify', { replace: true })
+      // #3005 D4: 注册支付保费后不再强制进核身页——提示可稍后认证，回首页继续办事。
+      dialog.toast('会员费已支付，可稍后完成实名认证')
+      navigate(postMembershipLanding(false), { replace: true })
     } else {
       navigate(`/success?order_id=${orderIdForSuccess}`, { replace: true })
     }
