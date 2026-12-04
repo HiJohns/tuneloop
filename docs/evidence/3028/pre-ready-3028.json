@@ -1,0 +1,116 @@
+{
+  "issue": 3028,
+  "overall": "FAIL",
+  "plan": "/tmp/opencode/tuneloop/wt-3028/tmp/pre-ready-3028.pxVMNI/plan.md",
+  "plan_sha256": "eb7bf7cc20de591a04c31a954111029afd482c6c7cbc1e06890b54218080c0a9",
+  "config_sha": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "provenance": {
+    "build": "1.0.46153e27f",
+    "commit": "46153e27f506ffc13dd28ffbc7868bb035cd53b5",
+    "dirty": false
+  },
+  "summary": "docs/evidence/3028/work-summary.md",
+  "timestamp": "20261204-123211",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "FAIL",
+      "detail": "Work Summary contains a RISK status; RISK is not allowed before status:ready; row has no status cell: R2 生产入口 23 例（12 required 站点 + 11 错类型面）; row has no status cell: R3 红绿实证（base 树必红 / 修后必绿）"
+    },
+    {
+      "id": "P3",
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: *json.UnmarshalTypeError .summary.fail=0 .summary.result=PASS 127.0.0.1:15433 _test.go bindmsg.FieldLabel bindmsg.Message*(err) bindmsg.go:540 bindmsg_3028_test.go:10 build=1.0.46153e27f c.ShouldBindJSON docs/evidence/3028/pre-ready-3028.json err.Error() go-test-guard.sh heavy-run.sh json.Unmarshal plan.md tmp/wt-3028-red validator.Struct"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
+    },
+    {
+      "id": "P12",
+      "status": "FAIL",
+      "detail": "R4: artifact not found: docs/evidence/3028/pre-ready-3028.json"
+    },
+    {
+      "id": "P14",
+      "status": "FAIL",
+      "detail": "artifact missing: docs/evidence/3028/pre-ready-3028.json"
+    },
+    {
+      "id": "P18",
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (051b69f232a590f7c02eece43ffcfb967cce8df6)"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base 574cdc6 is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "N/A",
+      "detail": "independent issue: P5 owns the full gate"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "N/A",
+      "detail": "no contract-affecting files changed"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3028; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3028"
+    },
+    {
+      "id": "P13",
+      "status": "FAIL",
+      "detail": "artifacts not on origin/issue-3028: docs/evidence/3028/pre-ready-3028.json"
+    }
+  ]
+}
