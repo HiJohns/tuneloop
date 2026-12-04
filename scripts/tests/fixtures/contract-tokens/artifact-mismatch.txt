@@ -1,0 +1,4 @@
+# build=1.0.abcdef012345 # commit=0123456789abcdef0123456789abcdef01234567 # dirty=false
+FIXTURE_ALPHA=1
+FIXTURE_BETA=9
+RESULT: PASS
