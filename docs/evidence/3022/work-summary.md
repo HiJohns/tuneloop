@@ -46,6 +46,14 @@
 - 定向验证 = 两个判据入口本身：`bash scripts/verify-2956.sh r4`、`bash scripts/verify-2956.sh r4e`（均 PASS）。
 - 全量回归由批次波次 **#2450**（`type:batch`，OPEN）承担（`Gate Scope: local`）。
 
+## Pre-ready gate
+
+- 命令：`pre-ready-check.sh 3022 --summary-file docs/evidence/3022/work-summary.md --changed-files docs/evidence/3022/changed-files.txt --evidence-file docs/evidence/3022/evidence.json --report docs/evidence/3022/pre-ready-3022.json`
+- 结果：**RESULT: PASS**（summary.result=PASS、summary.fail=0），报告 `docs/evidence/3022/pre-ready-3022.json`
+- plan_sha256：`1148f1cf661e0e2ee6894cf31fd08e1f9c6ec477c45b4e5295335eda2a37e8fb`（= 最新 Accepted Plan 评论）
+- 逐项：P1/P2/P3/P5（#2450）/P6/P11/P12/P13/P14/P17/P18/P19/P20 = PASS；P4 无 `--affected-cmd`（WARN，本单无受影响代码包，定向验证已由 R1/R2 入口承担）；P7–P10、P15、P16 = N/A
+- 说明：P13 在本报告入库前会判 FAIL（artifact 未 push），入库后重跑即为 PASS；报告自身由 P14 `--exempt-path` 豁免。
+
 ## Remote
 
 - `remote: origin/issue-3022`；fix + evidence 均已 push，详见 pre-ready 报告（P13）。

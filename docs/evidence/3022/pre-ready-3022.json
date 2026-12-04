@@ -1,7 +1,7 @@
 {
   "issue": 3022,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3022/tmp/pre-ready-3022.uBKQTH/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3022/tmp/pre-ready-3022.EYHdAI/plan.md",
   "plan_sha256": "1148f1cf661e0e2ee6894cf31fd08e1f9c6ec477c45b4e5295335eda2a37e8fb",
   "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/3022/work-summary.md",
-  "timestamp": "20261204-092454",
+  "timestamp": "20261204-092533",
   "checks": [
     {
       "id": "P1",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=ddd308ed6eef2bc6895bbc1d711a21434be46e36"
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
     },
     {
       "id": "P15",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-3022: docs/evidence/3022/pre-ready-3022.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3022"
     }
   ]
 }
