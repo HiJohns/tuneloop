@@ -1,5 +1,5 @@
 # build=1.0.46153e27f # commit=46153e27f506ffc13dd28ffbc7868bb035cd53b5 # dirty=false
-GENERATED_AT_HEAD=db98cf85b00bb99b6608fe19628a1804fae92df7
+GENERATED_AT_HEAD=bebcae2511788cd2cf17ee56ed085f6e96f13152
 # 11 个 required 面字段的称呼（Accepted Plan §2.1）：JSON 名与 Go 字段名双写法同值、
 # required 面/类型错误面逐字命中、全表无 ASCII、未登记字段仍兜底 JSON 名
 ROW_3028 category_id=分类
