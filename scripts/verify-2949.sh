@@ -50,7 +50,9 @@ FIX_SHA="$(git rev-parse "$FIX_REF")" || { echo "cannot resolve FIX_REF=$FIX_REF
 FIX_SHORT="$(git rev-parse --short=9 "$FIX_SHA")"
 BASE_REF="${BASE_REF:-origin/develop}"
 BASE_SHA="${BASE_SHA:-$(git merge-base "$BASE_REF" "$FIX_SHA")}" || { echo "cannot resolve merge-base" >&2; exit 2; }
-BASE_WT="$CLEANUP_DIR/base"
+# 红段基线树：默认落在仓库 tmp/ 下；仓库位于 tmpfs（/tmp/opencode）时可覆盖到真实磁盘
+# （整棵树放不进 tmpfs）。
+BASE_WT="${VERIFY_2949_BASE_WT:-$CLEANUP_DIR/base}"
 
 # --- 门禁环境契约（计划 §1；可覆盖，实测值写入 Work Summary） -----------------
 export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
