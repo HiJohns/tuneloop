@@ -511,7 +511,7 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 				snB = *rowB.SN
 			}
 			// 拼接键必须真的反序，否则该判别位无区分力。
-			if (snB+"|"+idPrefix65) < (snA+"|"+idPrefix64) {
+			if (snB + "|" + idPrefix65) < (snA + "|" + idPrefix64) {
 				concatOrder = "reversed"
 			}
 		}
@@ -648,7 +648,7 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 	}
 }
 
-// sort3047SortKey 是稳定序的比较键（sn 空值按 ”，对齐前端 stableKey）。
+// sort3047SortKey 是稳定序的比较键：(sn, id) 两列元组，sn 空值按空串参与比较。
 func sort3047SortKey(item map[string]interface{}) string {
 	sn, _ := item["sn"].(string)
 	id, _ := item["id"].(string)

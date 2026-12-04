@@ -115,7 +115,7 @@ test('#3056 roundYuanHalfUpTwo is decimal half-up (PG ROUND semantics)', () => {
 
 test('#3056 toFixed diverges from the ruling (negative discriminator)', () => {
   assert.equal(Number((1.005).toFixed(2)), 1)
-  assert.equal(Number((1.005).toFixed(2)), 1.01 === Number((1.005).toFixed(2)) ? 1 : 1)
+  assert.equal(roundYuanHalfUpTwo(1.005), 1.01)
   assert.notEqual(Number((1.005).toFixed(2)), 1.01)
   assert.notEqual(Number((2.675).toFixed(2)), 2.68)
   assert.equal(tokens.JS_TOFIX_DIFF, 1)

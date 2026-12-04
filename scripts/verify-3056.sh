@@ -10,6 +10,7 @@
 #       STABLE_ORDER / PRICE_MATCH / BAD_PRICING_OK / EXCLUDED_OK /
 #       DEFAULT_ORDER_SAME / UNKNOWN_SORT_DEFAULT / FIXTURE_CASES_OK /
 #       PREFIX_TUPLE_OK / ROUND_HALF_UP_OK / NEG_CONCAT_RED / NEG_ROUND_RED / TEST_EXIT
+#       （另含无 token 的前置门禁：`gofmt -l` 必须为空，否则直接判红）
 #   r2  docs/evidence/3056/R2-js-rounding.txt
 #       前端口径（`node --test frontend-mobile/src/utils/homeSort3056.test.mjs`）：
 #       JS_PRICE_MISMATCH / JS_ROUND_HALF_UP / JS_TOFIX_DIFF / JS_ORDER_OK
@@ -106,6 +107,21 @@ case "$MODE" in
 
     TEST_PKG="./handlers"
     TEST_NAME='^TestPublicInstrumentsPriceSort3047$'
+
+    # gofmt 必须是干净的：Go 侧改动（含测试文件）不允许留下未格式化的代码。
+    # 无合同 token（计划 §Assertions 的 ID set 不变）；不干净直接判红且不产出 RESULT 行。
+    GOFMT_BIN="$(command -v gofmt 2>/dev/null || true)"
+    [ -n "$GOFMT_BIN" ] || GOFMT_BIN=/usr/local/go/bin/gofmt
+    if [ ! -x "$GOFMT_BIN" ]; then
+      echo "ERROR: gofmt not found (Go toolchain is required for r1)" >&2
+      exit 2
+    fi
+    gofmt_dirty="$("$GOFMT_BIN" -l backend/handlers/public_instruments_sort_3047_test.go backend/handlers/public.go)"
+    if [ -n "$gofmt_dirty" ]; then
+      echo "GOFMT_DIRTY: $(printf '%s' "$gofmt_dirty" | tr '\n' ' ')" >&2
+      exit 1
+    fi
+    echo "gofmt: clean"
 
     ( cd backend && heavy go test "$TEST_PKG" -run "$TEST_NAME" -count=1 -v ) > "$WORK/main.log" 2>&1
     TEST_EXIT=$?

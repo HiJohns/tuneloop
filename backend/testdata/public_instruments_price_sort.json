@@ -68,7 +68,7 @@
       "class": 0,
       "display_price_yuan": 2,
       "created_at": "2026-01-01T00:00:02Z",
-      "note": "sn 缺失：instruments.sn 为 NOT NULL DEFAULT ''（迁移 012），故缺失落为空串；COALESCE(sn,'') 与前端 stableKey 的 '' 同序 → 恒在最前"
+      "note": "sn 缺失：instruments.sn 为 NOT NULL DEFAULT ''（迁移 012），故缺失落为空串；稳定序按 (sn, id) 元组比较，sn 为空串时按 '' 参与首列比较 → 恒在最前"
     },
     {
       "id": "00000000-0000-4000-8000-000000003049",
@@ -123,7 +123,7 @@
       "class": 0,
       "display_price_yuan": 7,
       "created_at": "2026-01-01T00:00:07Z",
-      "note": "同价并列之一（与 SN-001/SN-008 同为 7 元；sn 等长无前缀关系，SQL sn,id 与前端 stableKey 序一致）"
+      "note": "同价并列之一（与 SN-001/SN-008 同为 7 元；sn 等长且无前缀关系时，单键拼接与 (sn, id) 元组同序；前缀关系语义由 SN-1/SN-10 两行钉死为元组）"
     },
     {
       "id": "00000000-0000-4000-8000-000000003058",
