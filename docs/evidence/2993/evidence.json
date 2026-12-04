@@ -147,5 +147,6 @@
       "negative_result": "负例方向：缺 Row 或产物缺失 → P12 FAIL；未 push → P13 FAIL；evidence 的 commit/build/dirty 与产物首行不一致 → P14 FAIL；plan snapshot 旧 → P17 FAIL；Gate Scope: local 未绑定 OPEN 的 type:batch 看板 → P5 E_GATE_SCOPE_UNBOUND。",
       "pass": true
     }
-  ]
+  ],
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36"
 }
