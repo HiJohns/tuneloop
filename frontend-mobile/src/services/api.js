@@ -492,11 +492,15 @@ export async function request(endpoint, options = {}) {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: 'Request failed' }))
-    // #2202: 核身受限（40310）→ 写缓存并拉回核身页
+    // #3004（纠正 #2202）：核身受限（40310）**不再**全局跳转；把结构化错误交回调用点，
+    // 由下单/支付入口用可关闭对话框处理（#3005）。返回 `[]` 会静默吞错（红线），必须抛出。
     if (error.code === 40310) {
-      storage.setItem('identity_verify_cache', JSON.stringify({ status: 'uploaded', ts: Date.now() }))
-      navigation.redirect(env.isMiniProgram ? '/pages-weapp/face-verify/index' : '/face-verify')
-      return []
+      const blocked = new Error(
+        resolveErrorMessage({ code: error.code, message: error.message }, '请先完成实名认证'),
+      )
+      blocked.code = 40310
+      if (error.data !== undefined) blocked.data = error.data
+      throw blocked
     }
     // #2497：走集中解析（code>=50000 忽略内部中文串，改 code 家族文案）。
     const resolvedMessage = resolveErrorMessage(
@@ -570,16 +574,6 @@ export async function apiFetch(url, options = {}) {
     } catch {}
     degradeToGuest()
     throw new Error('Unauthorized')
-  }
-
-  // #2202: 403 核身受限 → 拉回核身页
-  if (response.status === 403) {
-    const body403 = await response.clone().json().catch(() => null)
-    if (body403?.code === 40310) {
-      storage.setItem('identity_verify_cache', JSON.stringify({ status: 'uploaded', ts: Date.now() }))
-      navigation.redirect(env.isMiniProgram ? '/pages-weapp/face-verify/index' : '/face-verify')
-      return response
-    }
   }
 
   return response

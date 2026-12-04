@@ -586,6 +586,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 **创建订单**（`POST /api/user/orders`、`/user/orders/batch`）：新增前置校验 →
 - 缺证件照 / `face_verified=false` → `40310 need_identity`，`data.reasons: ["no_id_photo" | "not_verified"]`
+- **前端行为约束（#3004）**：前端**不得**因 `40310` 触发全局跳转（禁止 `navigation.redirect` 到核身页）；`request()` 必须抛出携带 `code=40310` 与 `data.reasons` 的 Error（禁止返回 `[]` 等静默吞错形态），`apiFetch()` 原样返回该响应；调用点必须以**可关闭对话框**处理，并保留 `pending_orders` 暂存（`#3005`）
 - 免押叠加校验仍为 `40301`（两个错误码并存，40310 先于 40301）
 
 **待提交订单 `pending_orders`**（`userOptionalAuth`，仅本人）
