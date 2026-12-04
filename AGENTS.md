@@ -905,6 +905,16 @@ pending_ship → shipping → inspecting → quoted → pending_payment → pend
 - **提交前自检**：`git status` / `git diff --cached --stat` 若出现上述路径（或任何 `node_modules/`、ELF/EXE 二进制、`.env*` 本机文件）→ **停止**，加入 `.gitignore` 并用 `git rm --cached` 移出索引（保留本地文件）。
 - 反例（2026-09-19 #1970 合并）：main 的 Windows 版 `Makefile`（`NODE22_PATH` + `include frontend-mobile/.env.local` + `cmd //c`/sshfs 目标）与 Linux 构建服务器冲突；`frontend-pc/node_modules`（**36,845** 文件）、`backend/service/tuneloop`（36MB ELF）、`backend/migrate`（26MB ELF）被提交，跨平台/跨机构互相覆盖。
 
+**严禁**：在 Issue / 计划 / 评论正文中写入**本机专属状态**（多节点协作下其他节点无法复现，会被当作项目事实去执行，产生错误结论或错误动作）。
+
+- **只写项目级、可复现的事实**：仓库内文件路径与行号、`git ls-files` / `git log` / `git show` 的输出、代码符号、配置项、文档章节号。
+- **禁止写入**：家目录或绝对路径形式的个人布局（把 `~/git/xxx`、`/tmp/opencode/...` 当成「我的主树/worktree」）、某台机器的 `git status` 条目数（如「主树 12 项 `M`」）、本地未入库文件、只有某节点才有的实验分支/脚本/进程、单机实测耗时（除非同时给出可复现命令并标明环境）。
+- **需要记录本机观察时**：写成「在 #N 实施中观察到 X（命令：`...`）」，只保留可复现部分；不可复现的部分不写。确需保留时放进 Issue 评论并标明节点，不进正文。
+- **平台差异不算本机状态**：Windows（Git Bash）无符号链接权限、macOS 自带 bash 3.2 等属于受支持平台的既知差异，可以写；「我这台机器没有 X」不算。
+- 反例（#3024）：「不处理"主树 12 项 tracked 软链长期 `M`"的问题」——该计数只在跑过 `prepare.sh` 的某个节点上成立（`git show HEAD:<软链>` 的目标是另一台机器的家目录路径，本机工作树被改写为本机家目录下的同路径），其他节点读数不同或为 0。
+
+**严禁**：用「我这边是 `status:wip`」这类叙述代替实时查询。状态一律以 `gh issue view <N> --json labels` 的结果为准，不写进正文。
+
 ---
 
 ## 🖥️ 生产服务器访问 (Production Server Access)
