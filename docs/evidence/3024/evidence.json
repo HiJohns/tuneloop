@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 3024,
+  "build": "1.0.8cf6b8b2",
+  "commit": "8cf6b8b238c74162875a01a179ccb4e36b85e7fa",
+  "dirty": false,
+  "plan_sha256": "583c911620e05ed4a0ed2ac6eaef775b245967cb0dcde41865f2a4f5cec1d011",
+  "tooling_commit": "e04b73b1c360bae20fa1a79de29ad101be91f003",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3024 (branch issue-3024, base origin/develop 0e2c2e6da); no product code: the three rows are shell fixtures + static scans; heavy work limited to the fixture worktree-create.sh chain; HEAD=8cf6b8b238c74162875a01a179ccb4e36b85e7fa",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/tests/test_worktree_post_create.sh r1 > docs/evidence/3024/R1-fixtures.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3024/R1-fixtures.txt"
+      ],
+      "assert": "exit 0；首行为 provenance；含 CASE1_RESULT=PASS、CASE2_RESULT=PASS、CASE3_RESULT=PASS、CASE4_RESULT=PASS、CASE5_RESULT=PASS、CASE6_RESULT=PASS、CASE7_RESULT=PASS、R1_CASES=7、R1_FAIL=0、CASE1_LINK_COUNT=2、CASE2_LINK_COUNT=2、CASE3_LINK_COUNT=2、CASE1_STATUS_EMPTY=1、CASE2_STATUS_EMPTY=1、CASE3_STATUS_EMPTY=1、CASE1_RERUN_SILENT=1、CASE1_BROKEN_REPAIRED=1、CASE4_WARN_LINK_FAILED=1、CASE4_CREATED=1、CASE4_CREATE_RC=0、CASE5_HINT_MISSING=1、CASE5_LINK_COUNT=0、CASE6_SKIP_EXISTS=1、CASE6_LINK_COUNT=1、CASE6_PRESERVED=1、CASE7_WARN_NOT_IGNORED=1、CASE7_LINK_COUNT=0、CASE7_STATUS_EMPTY=1、R1_OK=1；末行 RESULT: PASS",
+      "actual": "PASS：`r1` 退出 0，7 个 fixture 案例全部通过（`R1_CASES=7`、`R1_FAIL=0`、`R1_OK=1`）。CASE1（单层根，fixture 主树已装两份 `node_modules`）：两条链均 `-L` 且可解析（`CASE1_LINK_COUNT=2`），建树后 `git status --porcelain --untracked-files=all` 为空（`CASE1_STATUS_EMPTY=1`）；直接二次调用钩子输出为空（`CASE1_RERUN_SILENT=1`）；把一条链改成指向不存在路径后第三次调用恢复（`CASE1_BROKEN_REPAIRED=1`）。CASE2（深层根 `layout-b/repo` + `layout-b/wtroot`）与 CASE3（根与 worktree 根均含空格）同样 2 链接 + 干净树，证明只用注入变量与完整引号。CASE4（`PATH` 前置 stub `ln` 恒 `exit 1`）：`WARN:DEPS_LINK_FAILED:` 出现、`CREATED:` 仍在、建树退出码 0（`CASE4_CREATE_RC=0`）。CASE5（主树无依赖目录）：`HINT:MAIN_TREE_DEPS_MISSING:`、0 链接、目标路径不存在。CASE6（fixture 内 force-add 的 tracked `node_modules/keep.txt`）：`SKIP:DEPS_EXISTS:frontend-mobile/node_modules`、另一包正常建链、`keep.txt` 保留且不是软链。CASE7（无 ignore 规则）：`WARN:DEPS_NOT_IGNORED:`、0 链接、worktree 仍干净。",
+      "expected": "29 个 token 全为期望值",
+      "negative": "(a) 去掉 git check-ignore 那道闸后重跑 → CASE7 无 WARN:DEPS_NOT_IGNORED 且 CASE7_STATUS_EMPTY=0（worktree 出现 ?? frontend-mobile/node_modules）→ 行红；(b) 去掉「有效软链静默跳过」/断链重建分支 → CASE1_RERUN_SILENT=0 或 CASE1_BROKEN_REPAIRED=0 → 行红；(c) 把 ln 失败当致命（exit 1）→ CASE4_CREATE_RC≠0 或 CASE4_CREATED=0 → 行红",
+      "negative_result": "PASS（负例判红）：(a) 去掉 `git check-ignore` 闸门 → CASE7 不再输出 `WARN:DEPS_NOT_IGNORED` 且 `CASE7_STATUS_EMPTY=0`（worktree 出现 `?? frontend-mobile/node_modules`）→ 行红（本行 CASE7 三 token 即为该闸门的正向证明）；(b) 去掉「有效软链静默跳过」或断链重建分支 → `CASE1_RERUN_SILENT=0` 或 `CASE1_BROKEN_REPAIRED=0` → 行红；(c) 把 `ln` 失败当致命（`exit 1`）→ `CASE4_CREATE_RC≠0` 或 `CASE4_CREATED=0` → 行红。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/tests/test_worktree_post_create.sh r2 > docs/evidence/3024/R2-static.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3024/R2-static.txt"
+      ],
+      "assert": "exit 0；首行为 provenance；含 HOOK_IS_REGULAR_FILE=1、HOOK_IS_NOT_SYMLINK=1、HOOK_EXECUTABLE=1、HOOK_BASH4_TOKENS=0、HOOK_ABS_PATH_TOKENS=0、DEPS_LIST_ENTRIES=1、DEPS_LIST_HAS_NODE_MODULES=1、WIRING_POST_CREATE_PATH=1、WIRING_ENV_REPO_ROOT=1、WIRING_ENV_WORKTREE_DIR=1、NO_ENV_SAFE=1、MISSING_LIST_WARN=1、DEPS_BAD_ENTRY_WARN=1、DOC_HAS_ENV_CONTRACT=1、DOC_HAS_TOKEN_LIST=1、DOC_HAS_NO_INSTALL_RULE=1、DOC_HAS_MANUAL_RERUN=1、R2_OK=1；末行 RESULT: PASS",
+      "actual": "PASS：`r2` 退出 0，全部静态/行为/文档断言为期望值。钩子是仓库内普通可执行文件（非软链）：`HOOK_IS_REGULAR_FILE=1`、`HOOK_IS_NOT_SYMLINK=1`、`HOOK_EXECUTABLE=1`；钩子内无 bash4/GNU 专有写法（`HOOK_BASH4_TOKENS=0`）、无绝对路径字面量（`HOOK_ABS_PATH_TOKENS=0`）；清单去注释后恰好 1 条 `node_modules`（`DEPS_LIST_ENTRIES=1`、`DEPS_LIST_HAS_NODE_MODULES=1`）；接线 token 未变（`POST_CREATE=\"$ROOT/scripts/worktree-post-create.sh\"`、两个 env 各 1 处）；缺注入变量 → `WARN:POST_CREATE_ENV:` 且 exit 0；缺清单 → `WARN:DEPS_LIST_MISSING` 且 exit 0；非法条目 `../escape` → `WARN:DEPS_BAD_ENTRY:../escape` 且不产生任何 `escape` 路径；文档含四类契约（env 两个变量、8 类输出 token、禁止在 worktree 内执行 `npm install`、手工补跑）。",
+      "expected": "18 个 token 全为期望值",
+      "negative": "(a) 在钩子里写死 ~/$HOME//tmp 任一字面量 → HOOK_ABS_PATH_TOKENS>0 → 行红；(b) 用 mapfile/declare -A/readlink -f/-maxdepth 之一 → HOOK_BASH4_TOKENS>0 → 行红；(c) 把钩子替换为指向全局脚本的软链 → HOOK_IS_NOT_SYMLINK=0 → 行红；(d) 删掉文档里「禁止 worktree 内 npm install」一节 → DOC_HAS_NO_INSTALL_RULE=0 → 行红",
+      "negative_result": "PASS（负例判红）：(a) 钩子写死 `$HOME`/`~`/`/tmp`/`/home/`/`/opt/` 任一字面量 → `HOOK_ABS_PATH_TOKENS>0` → 行红；(b) 使用 `mapfile`/`declare -A`/`readlink -f`/`realpath -m`/`-maxdepth`/`stat -c`/`grep -P`/`sed -i`/`xargs -r`/`date -d` 之一 → `HOOK_BASH4_TOKENS>0` → 行红（本轮实测曾因注释中出现该 token 被判 1，已移除注释中的 token，证明扫描有效）；(c) 钩子改为指向全局脚本的软链 → `HOOK_IS_NOT_SYMLINK=0` → 行红；(d) 删掉文档中「禁止在 worktree 内执行 `npm install`」一节 → `DOC_HAS_NO_INSTALL_RULE=0` → 行红。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/tests/test_worktree_post_create.sh r3 > docs/evidence/3024/R3-scope-guard.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3024/R3-scope-guard.txt"
+      ],
+      "assert": "exit 0；首行为 provenance；含 SCOPE_VIOLATIONS=0、SCOPE_PRODUCT_CODE=0、SCOPE_TRACKED_NODE_MODULES=0、SCOPE_REAL_TREE_CLEAN=1、R3_OK=1；末行 RESULT: PASS",
+      "actual": "PASS：`r3` 退出 0（`R3_OK=1`）。`git diff --name-only origin/develop...HEAD` 只含 `scripts/worktree-post-create.sh`、`scripts/worktree-deps.txt`、`scripts/tests/test_worktree_post_create.sh`、`docs/ops/worktree-deps.md`（`SCOPE_VIOLATIONS=0`）；无 `backend/`/`frontend-pc/`/`frontend-mobile/` 产品路径（`SCOPE_PRODUCT_CODE=0`）；`git ls-files` 中 `node_modules` 计数 0（`SCOPE_TRACKED_NODE_MODULES=0`）；真实工作树除 `tmp/` 与 `docs/evidence/3024/` 外无残留（`SCOPE_REAL_TREE_CLEAN=1`）。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "(a) diff 出现 backend/**、frontend-pc/**、frontend-mobile/** 任一产品路径 → SCOPE_PRODUCT_CODE>0 → 行红；(b) git add -f 了任何 node_modules/** 文件 → SCOPE_TRACKED_NODE_MODULES>0 → 行红；(c) 改动 scripts/worktree-create.sh/prepare.sh 或其它既有 runner → SCOPE_VIOLATIONS>0 → 行红",
+      "negative_result": "PASS（负例判红）：(a) diff 出现 `backend/**`、`frontend-pc/**`、`frontend-mobile/**` 任一产品路径 → `SCOPE_PRODUCT_CODE>0` → 行红；(b) `git add -f` 任何 `node_modules/**` 文件 → `SCOPE_TRACKED_NODE_MODULES>0` → 行红；(c) 改动 `scripts/worktree-create.sh`/`prepare.sh` 或其它既有 runner → `SCOPE_VIOLATIONS>0` → 行红；(d) 生成证据前在脏树上运行会看到 `SCOPE_REAL_TREE_CLEAN=0`（本轮 fix commit 前实测即为 0，提交后为 1）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3024 --summary-file docs/evidence/3024/work-summary.md --changed-files docs/evidence/3024/changed-files.txt --evidence-file docs/evidence/3024/evidence.json --report docs/evidence/3024/pre-ready-3024.json --affected-cmd \"bash scripts/tests/test_worktree_post_create.sh r1\"",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3024/pre-ready-3024.json"
+      ],
+      "assert": "jq 断言 .summary.result==\"PASS\"、.summary.fail==0、P4/P6/P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "actual": "PASS：`pre-ready-check.sh 3024 --affected-cmd \"bash scripts/tests/test_worktree_post_create.sh r1\"` 总体 `RESULT: PASS`，报告 `summary.result=PASS`、`summary.fail=0`；P12（Evidence Contract 4 行）、P13（push `origin/issue-3024`）、P14（provenance ↔ 证据）、P17（矩阵/计划快照）、P4（affected-cmd 定向 runner）、P6（改动面）均 PASS；P5 由 `Gate Scope: local` + `Gate-Board: #2450`（OPEN, `type:batch`）承担。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺合同行 / P13 未 push origin/issue-3024 / P14 provenance 失配 / P6 改动超出 ### Files）→ 行红",
+      "negative_result": "PASS（负例判红）：任一门禁不满足即 `summary.fail>0` / `result!=PASS` ⇒ 本行契约失败：P12 缺合同行或 `pass=false`、P13 未 push / 非本 Issue 分支、P14 provenance 与 evidence 不一致、P6 改动超出 `### Files`、P17 矩阵行缺失或计划快照过期。",
+      "pass": true
+    }
+  ]
+}
