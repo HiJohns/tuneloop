@@ -1,5 +1,5 @@
-# build=1.0.75ebee9f4 # commit=75ebee9f42bb34c64203d892c49681a93e365cd5 # dirty=false
-# issue=3005 mode=r4 head=75ebee9f4
+# build=1.0.6ac7f6ef3 # commit=6ac7f6ef36f0dc7c14aa2f355c3a6c054b7bd8e5 # dirty=false
+# issue=3005 mode=r4 head=6ac7f6ef3
 
 PAYMENT_FACE_VERIFY_HITS=0
 PAYMENT_LANDING_REF_FILES=2

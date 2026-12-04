@@ -1,0 +1,9 @@
+# build=1.0.6ac7f6ef3 # commit=6ac7f6ef36f0dc7c14aa2f355c3a6c054b7bd8e5 # dirty=false
+# issue=3005 mode=r7 head=6ac7f6ef3
+
+PENDING_CACHE_DEFS=0
+PENDING_CACHE_SHARED_REFS=2
+PENDING_CACHE_OWNER=1
+IDENTITY_GATE_PURE=1
+R7_OK=1
+# RESULT=PASS

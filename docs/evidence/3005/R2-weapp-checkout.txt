@@ -1,12 +1,6 @@
-# build=1.0.75ebee9f4 # commit=75ebee9f42bb34c64203d892c49681a93e365cd5 # dirty=false
-# issue=3005 mode=r2 head=75ebee9f4
+# build=1.0.6ac7f6ef3 # commit=6ac7f6ef36f0dc7c14aa2f355c3a6c054b7bd8e5 # dirty=false
+# issue=3005 mode=r2 head=6ac7f6ef3
 
-H5_CACHE_BEFORE_DIALOG=0
-H5_CANCEL_NO_NAV=0
-H5_TARGET_FACE=0
-H5_TARGET_IDPHOTO=0
-H5_CACHE_FAIL_MSG=0
-R1_OK=0
 WEAPP_CACHE_BEFORE_DIALOG=1
 WEAPP_CANCEL_NO_NAV=1
 WEAPP_TARGET_FACE=1
