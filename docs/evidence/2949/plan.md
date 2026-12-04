@@ -364,8 +364,8 @@ none
 
 - batch: 2026-12-03-2949
 - source: docs/evidence/batch/2026-12-03-2949/full-gate.txt
-- source_tree: 由 `/work` 在 fix commit 上生成后回填（必须等于该提交的 40 位 sha）
-- result: FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 FULL_GATE_NEW_FAILURES=0 BASELINE_FAIL_COUNT=实测值 NEW_PANIC_COUNT=0
+- source_tree: f9b6d1036890439041bdda5e79ba24e780c7cc66
+- result: FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 FULL_GATE_NEW_FAILURES=0 BASELINE_FAIL_COUNT=17 NEW_PANIC_COUNT=0
 - timeout: 45m
 - marker: BATCH_GATE_REF_OK
 
@@ -373,5 +373,6 @@ none
 > `result` 中 `FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0` 不得改动。
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 
 

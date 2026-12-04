@@ -1,0 +1,26 @@
+# build=1.0.f9b6d1036 # commit=f9b6d1036890439041bdda5e79ba24e780c7cc66 # dirty=false
+GENERATED_AT_HEAD=f9b6d1036890439041bdda5e79ba24e780c7cc66
+BASE_TREE=aca24053315949e86c9ee1096e6b86c6b7cf644d
+MODE=r6
+CHANGED_FILES_BEGIN
+FILE=backend/database/tenant_id_p4_batch1_2643_test.go
+FILE=backend/handlers/account_merge_2794_test.go
+FILE=backend/handlers/bind_migration_2879_test.go
+FILE=backend/handlers/iam_proxy_test.go
+FILE=backend/handlers/repair_service_reassign_2229_test.go
+FILE=backend/handlers/repair_service_receive_2116_test.go
+FILE=backend/services/bulk_import_accounts_2540_test.go
+FILE=backend/services/email_1898_test.go
+FILE=backend/services/testdb_2949_test.go
+FILE=backend/services/webhook_1909_test.go
+FILE=docs/evidence/2949/plan.md
+FILE=scripts/verify-2949.sh
+CHANGED_FILES_END
+CHANGED_TOTAL=12
+NON_TEST_CHANGED=0
+TEST_GO_CHANGED=10
+SCRIPT_ADDED=1
+EVIDENCE_CHANGED=1
+EXPECTED_TEST_FILES_MISSING=0
+UNEXPECTED_TEST_CHANGED=0
+# RESULT: PASS (r6)
