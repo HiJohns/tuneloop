@@ -1,0 +1,14 @@
+docs/spec/api/api.md
+docs/ops/bind-handwritten-baseline.txt
+scripts/verify-2882.sh
+docs/evidence/2882/plan.md
+docs/evidence/2882/api-md-before.txt
+docs/evidence/2882/baseline-before.txt
+docs/evidence/2882/R1-section-1.3.txt
+docs/evidence/2882/R2-section-5.5.1.txt
+docs/evidence/2882/R3-section-14.4.txt
+docs/evidence/2882/R4-baseline-terminal.txt
+docs/evidence/2882/evidence.json
+docs/evidence/2882/work-summary.md
+docs/evidence/2882/changed-files.txt
+docs/evidence/2882/pre-ready-2882.json
