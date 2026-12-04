@@ -196,60 +196,150 @@ PY
   finish "R3-eslint.txt"
   ;;
 r4)
+  # Rev 2（D8）：文档级 sweep 不变式，输出固定 10 个 token（顺序见 Accepted Plan §3.3）。
+  # 命中行号只写 stderr（不写 artifact，保证 token 行数恒定）。
   UI_DOC="docs/spec/ui/ui.md"
-  # §1.1 白标化
-  awk '/^### 1\.1 /{on=1} on && /^### 1\.2 /{exit} on{print}' "$UI_DOC" > "$RAW" 2>/dev/null || true
-  if grep -Fq -- '未接入' "$RAW" && ! grep -Fq -- '根据 `client_id` 动态加载品牌配置' "$RAW"; then
-    echo "DOC_NO_BRANDPROVIDER_CLAIM=1" >> "$LOG"
-  else
-    echo "DOC_NO_BRANDPROVIDER_CLAIM=0" >> "$LOG"; RC=1
-  fi
-  # §3.2 登录页
-  awk '/^### 3\.2 /{on=1} on && /^### 3\.2\.1 /{exit} on{print}' "$UI_DOC" > "$RAW" 2>/dev/null || true
-  if grep -Fq -- 'IAM OAuth' "$RAW" && grep -Fq -- 'buildIAMLoginURL' "$RAW" \
-     && ! grep -Fq -- 'BrandProvider config=' "$RAW"; then
-    echo "DOC_PC_LOGIN_IAM=1" >> "$LOG"
-  else
-    echo "DOC_PC_LOGIN_IAM=0" >> "$LOG"; RC=1
-  fi
-  # §1.1 保留后端契约指引
-  awk '/^### 1\.1 /{on=1} on && /^### 1\.2 /{exit} on{print}' "$UI_DOC" > "$RAW" 2>/dev/null || true
-  if grep -Fq -- 'brand-config' "$RAW" && grep -Fq -- 'api.md' "$RAW"; then
-    echo "DOC_BRAND_ENDPOINT_REF=1" >> "$LOG"
-  else
-    echo "DOC_BRAND_ENDPOINT_REF=0" >> "$LOG"; RC=1
-  fi
-  # §6.1 白标化技术要点：与 §1.1/§3.2 同口径，不得再出现虚构实现（Round 1 审计 Bug 1）
-  #   绿样本：修后 §6.1 无代码块、无 CSS 变量注入、且明确写「未接入」。
-  #   红样本：父提交（$BASE_REF）的 §6.1 有代码块 + setProperty 注入 → 证明断言不自证真。
-  section61() { # $1 = 文件内容来源（路径或 git rev-parse 表达式）
-    if [ -f "$1" ]; then awk '/^### 6\.1 /{on=1} on && /^### 6\.2 /{exit} on{print}' "$1" 2>/dev/null
-    else git show "$1:docs/spec/ui/ui.md" 2>/dev/null | awk '/^### 6\.1 /{on=1} on && /^### 6\.2 /{exit} on{print}'
-    fi
-  }
-  s61_green="$(section61 "$UI_DOC")"
-  s61_green_fake=0
-  printf '%s\n' "$s61_green" | grep -Fq -- 'setProperty(' && s61_green_fake=1
-  printf '%s\n' "$s61_green" | grep -Fq -- '```' && s61_green_fake=1
-  if [ "$s61_green_fake" = "0" ] && printf '%s\n' "$s61_green" | grep -Fq -- '未接入'; then
-    echo "DOC_S61_REAL_STATE=1" >> "$LOG"
-  else
-    echo "DOC_S61_REAL_STATE=0" >> "$LOG"; RC=1
-  fi
-  s61_red="$(section61 "$BASE_REF")"
-  s61_red_fake=0
-  printf '%s\n' "$s61_red" | grep -Fq -- 'setProperty(' && s61_red_fake=1
-  printf '%s\n' "$s61_red" | grep -Fq -- '```' && s61_red_fake=1
-  if [ "$s61_red_fake" = "1" ]; then
-    echo "RED_S61_FAKE_IMPL=1" >> "$LOG"
-  else
-    echo "RED_S61_FAKE_IMPL=0" >> "$LOG"; RC=1
-  fi
+  R4_RED1_REF="${R4_RED1_REF:-697dfa979^}"   # 首个 fix 提交之父（删除前基线）
+  R4_RED2_REF="${R4_RED2_REF:-442d9c5c0}"     # Round 2 被拒 HEAD
+
+  SWEEP_PY="$WORK/sweep-2956.py"
+  cat > "$SWEEP_PY" <<'SWEEP_PY_EOF'
+import re
+import sys
+
+KW = ['BrandProvider', 'brand-config', '白标', '--brand-primary', '--brand-logo-url',
+      'useBrandConfig', 'getBrandConfig', 'globalData.brandConfig']
+AFF = ['✅', '实现', '注入', '动态加载', 'setProperty', 'getApp().globalData',
+       'import ', 'config=', '已上线', '已支持', '写入方']
+NEG = ['未接入', '未实现', '已删除', '不存在', '没有', '规划中', '另立 Issue',
+       '不读取', '无任何', '已移除', '已下线', '未提供']
+
+
+def scan(path, label):
+    prose = 0
+    fence = 0
+    prose_lines = []
+    fence_lines = []
+    in_fence = False
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        for idx, raw in enumerate(fh, 1):
+            line = raw.rstrip('\n')
+            if line.strip().startswith('```'):
+                in_fence = not in_fence
+                continue
+            has_kw = any(k in line for k in KW)
+            has_aff = any(a in line for a in AFF)
+            has_neg = any(n in line for n in NEG)
+            if in_fence:
+                if has_kw and not has_neg:
+                    fence += 1
+                    fence_lines.append(idx)
+            else:
+                if has_kw and has_aff and not has_neg:
+                    prose += 1
+                    prose_lines.append(idx)
+    if prose_lines:
+        print(f'[{label}] prose hits at lines: {prose_lines}', file=sys.stderr)
+    if fence_lines:
+        print(f'[{label}] code-fence hits at lines: {fence_lines}', file=sys.stderr)
+    return prose, fence
+
+
+def coverage(path):
+    rows = []
+    total_line = ''
+    header_line = ''
+    in_section = False
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        for raw in fh:
+            line = raw.rstrip('\n')
+            if line.startswith('> 覆盖度') and not header_line:
+                header_line = line
+            if re.match(r'^##\s*五', line):
+                in_section = True
+                continue
+            if in_section and line.startswith('## '):
+                in_section = False
+            if not in_section:
+                continue
+            if line.startswith('**总体覆盖率') and not total_line:
+                total_line = line
+                continue
+            if not line.startswith('|'):
+                continue
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if all(re.fullmatch(r':?-{2,}:?', c) for c in cells if c):
+                continue
+            if '功能模块' in line:
+                continue
+            rows.append(line)
+    impl = sum(1 for r in rows if '100%' in r)
+    unimpl = sum(1 for r in rows if '未实现' in r)
+    total = len(rows)
+    pairs = re.findall(r'(\d+)\s*/\s*(\d+)', total_line)
+    ok = 0
+    if len(pairs) == 1:
+        n, m = int(pairs[0][0]), int(pairs[0][1])
+        if m == total and n == impl and (total - impl) == unimpl:
+            if unimpl == 0 or ('100%' not in total_line and '100%' not in header_line):
+                ok = 1
+    return total, impl, unimpl, ok
+
+
+green, red1, red2 = sys.argv[1], sys.argv[2], sys.argv[3]
+red1_ok, red2_ok = sys.argv[4] == '1', sys.argv[5] == '1'
+
+gp, gf = scan(green, 'green')
+print(f'DOC_BRAND_CLAIM_HITS={gp}')
+print(f'DOC_BRAND_CODE_FENCE_HITS={gf}')
+
+rows, impl, unimpl, ok = coverage(green)
+print(f'DOC_COVERAGE_ROWS={rows}')
+print(f'DOC_COVERAGE_IMPL_ROWS={impl}')
+print(f'DOC_COVERAGE_UNIMPL_ROWS={unimpl}')
+print(f'DOC_COVERAGE_TOTAL_CONSISTENT={ok}')
+
+if red1_ok:
+    rp, rf = scan(red1, 'red1')
+    print(f'DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1={1 if rp >= 1 else 0}')
+    print(f'DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1={1 if rf >= 1 else 0}')
+else:
+    print('DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1=missing-ref')
+    print('DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1=missing-ref')
+
+if red2_ok:
+    _, _, _, red_ok = coverage(red2)
+    print(f'DOC_COVERAGE_TOTAL_CONSISTENT_RED={red_ok}')
+else:
+    print('DOC_COVERAGE_TOTAL_CONSISTENT_RED=missing-ref')
+SWEEP_PY_EOF
+
+  GREEN_TXT="$WORK/ui-green.md"
+  RED1_TXT="$WORK/ui-red1.md"
+  RED2_TXT="$WORK/ui-red2.md"
+  cp "$UI_DOC" "$GREEN_TXT"
+  git show "$R4_RED1_REF:$UI_DOC" > "$RED1_TXT" 2>/dev/null || : > "$RED1_TXT"
+  git show "$R4_RED2_REF:$UI_DOC" > "$RED2_TXT" 2>/dev/null || : > "$RED2_TXT"
+  RED1_OK=0; [ -s "$RED1_TXT" ] && RED1_OK=1
+  RED2_OK=0; [ -s "$RED2_TXT" ] && RED2_OK=1
+  echo "R4_RED1_REF=$R4_RED1_REF" >&2
+  echo "R4_RED2_REF=$R4_RED2_REF" >&2
+  python3 "$SWEEP_PY" "$GREEN_TXT" "$RED1_TXT" "$RED2_TXT" "$RED1_OK" "$RED2_OK" >> "$LOG"
+
+  require_tokens "$LOG" \
+    "DOC_BRAND_CLAIM_HITS=0" \
+    "DOC_BRAND_CODE_FENCE_HITS=0" \
+    "DOC_COVERAGE_ROWS=16" \
+    "DOC_COVERAGE_IMPL_ROWS=15" \
+    "DOC_COVERAGE_UNIMPL_ROWS=1" \
+    "DOC_COVERAGE_TOTAL_CONSISTENT=1" \
+    "DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1=1" \
+    "DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1=1" \
+    "DOC_COVERAGE_TOTAL_CONSISTENT_RED=0"
 
   if [ "$RC" = "0" ]; then echo "DOCS_EXIT=0" >> "$LOG"; else echo "DOCS_EXIT=1" >> "$LOG"; fi
 
-  require_tokens "$LOG" "DOC_NO_BRANDPROVIDER_CLAIM=1" "DOC_PC_LOGIN_IAM=1" \
-    "DOC_BRAND_ENDPOINT_REF=1" "DOC_S61_REAL_STATE=1" "RED_S61_FAKE_IMPL=1" "DOCS_EXIT=0"
+  require_tokens "$LOG" "DOCS_EXIT=0"
   finish "R4-docs.txt"
   ;;
 esac
