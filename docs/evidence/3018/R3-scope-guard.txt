@@ -1,0 +1,11 @@
+# build=1.0.44b94dd68 # commit=44b94dd68eeedd348b2cb6199bfcbbfd2127bc83 # dirty=false
+# issue=3018 mode=r3 doc=docs/spec/ui/ui.md head=44b94dd68
+
+CHANGED=docs/spec/ui/ui.md
+CHANGED=scripts/check-doc-paths-3018.sh
+SCOPE_PRODUCT_CODE=0
+SCOPE_FORBIDDEN_FILES=0
+SCOPE_3001_UNTOUCHED=1
+UI_PHANTOM_DIRS=0
+R3_OK=1
+# RESULT=PASS

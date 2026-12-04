@@ -1,0 +1,27 @@
+# build=1.0.44b94dd68 # commit=44b94dd68eeedd348b2cb6199bfcbbfd2127bc83 # dirty=false
+# issue=3018 mode=r1 doc=docs/spec/ui/ui.md head=44b94dd68
+
+FENCE=15 SECTION=3.3 Dashboard 首页 (`/dashboard`) KIND=real RESULT=real frontend-pc/src/pages/Dashboard.jsx
+FENCE=16 SECTION=3.4 商家管理端 - 左侧边栏 KIND=real RESULT=real frontend-pc/src/App.jsx frontend-pc/src/config/menuPermissions.js
+FENCE=17 SECTION=3.5 平台运营端 - 左侧边栏 KIND=real RESULT=real frontend-pc/src/App.jsx frontend-pc/src/config/menuPermissions.js
+FENCE=18 SECTION=3.6 定价矩阵页 - Excel 网格编辑 UI (`/admin/pricing-matrix`) KIND=illustrative RESULT=illustrative 
+FENCE=19 SECTION=3.7 资产流转轨迹 - Timeline 视图 (`/admin/assets/:id/trail`) KIND=illustrative RESULT=illustrative 
+FENCE=20 SECTION=3.8 全网资产地图 (`/admin/assets/map`) 【新增】 KIND=illustrative RESULT=illustrative 
+FENCE=21 SECTION=3.9 影子用户状态标识 KIND=illustrative RESULT=illustrative 
+FENCE=32 SECTION=4.2 AssetCard 组件 (跨平台) KIND=illustrative RESULT=illustrative 
+FENCE=33 SECTION=4.2 AssetCard 组件 (跨平台) KIND=illustrative RESULT=illustrative 
+FENCE=35 SECTION=4.3 OwnershipProgressBar 组件 KIND=illustrative RESULT=illustrative 
+FENCE=36 SECTION=4.3 OwnershipProgressBar 组件 KIND=illustrative RESULT=illustrative 
+UI_FENCE_TOTAL=11
+UI_FENCE_PARSE_SUSPECT=0
+UI_FENCE_REAL_PATHS=3
+UI_FENCE_ILLUSTRATIVE=8
+UI_FENCE_UNRESOLVED=0
+UI_ILLUSTRATIVE_UNREASONED=0
+UI_303_ASBUILT_PATH=1
+UI_MARKED_SECTIONS=6
+UI_37_SUPERSEDED=1
+UI_41_DESIGN_ONLY_NOTE=1
+UI_RULE_DOCUMENTED=1
+R1_OK=1
+# RESULT=PASS
