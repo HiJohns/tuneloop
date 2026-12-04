@@ -69,7 +69,7 @@ func PrepayOrder(c *gin.Context) {
 
 	validTypes := map[string]bool{"rent": true, "repair": true, "damage": true, "renewal": true, "membership": true, "payment_shortfall": true, "loss": true}
 	if !validTypes[req.OrderType] {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid order_type, must be rent/repair/damage/renewal/membership/payment_shortfall/loss"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "支付业务类型无效，请返回上一页重新发起"})
 		return
 	}
 
@@ -125,7 +125,7 @@ func PrepayOrder(c *gin.Context) {
 	switch req.OrderType {
 	case "rent", "repair", "damage", "payment_shortfall", "loss":
 		if effectiveOrderID == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order_id is required for " + req.OrderType})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少业务单据标识，无法发起支付，业务类型为 " + req.OrderType})
 			return
 		}
 	}
@@ -145,7 +145,7 @@ func PrepayOrder(c *gin.Context) {
 				}
 				if err := db.Model(&models.Order{}).Where("id = ?", order.ID).
 					Updates(map[string]interface{}{"deposit_tier": tier, "deposit": dep}).Error; err != nil {
-					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update deposit tier"})
+					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新押金档位失败，请稍后重试"})
 					return
 				}
 			}
@@ -269,12 +269,12 @@ func PrepayOrder(c *gin.Context) {
 				if err := db.Where("order_id = ? AND order_type = ? AND type = ? AND status = ? AND method = ?",
 					rr.ID, "repair", "payment", "pending", "shortfall").
 					Order("created_at DESC").First(&shortfallRec).Error; err != nil {
-					c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "no pending shortfall to pay"})
+					c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有待支付的补缴金额"})
 					return
 				}
 				baseAmount = shortfallRec.Amount
 			default:
-				c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "repair service is not payable in current status"})
+				c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "当前维修服务状态不支持支付"})
 				return
 			}
 		}
@@ -305,7 +305,7 @@ func PrepayOrder(c *gin.Context) {
 			Where("order_id = ? AND order_type = ? AND type = ? AND status = ? AND method = ?",
 				effectiveOrderID, "loss", "payment", "pending", "loss").
 			Select("COALESCE(SUM(amount), 0)").Scan(&shortfallInt).Error; err != nil || shortfallInt <= 0 {
-			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "no pending loss shortfall to pay"})
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "没有待支付的赔偿补缴金额"})
 			return
 		}
 		baseAmount = models.Cents(shortfallInt)
@@ -362,7 +362,7 @@ func PrepayOrder(c *gin.Context) {
 	// 零金额校验（#1682 调整）：无优惠码时金额必须为正；waive 优惠码后为 0
 	// 合法（走下方 waive 记账分支）。percent 优惠码后为 0 的极端场景同样允许。
 	if baseAmount < 0 || (baseAmount == 0 && couponApplied == "") {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "amount must be positive"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "支付金额必须大于 0"})
 		return
 	}
 
@@ -386,7 +386,7 @@ func PrepayOrder(c *gin.Context) {
 		if err := applySideEffects(tx, &record, now); err != nil {
 			tx.Rollback()
 			log.Printf("[PrepayOrder] waiver side effects failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "payment side effects failed"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "支付后续处理失败，请稍后重试"})
 			return
 		}
 		tx.Commit()
@@ -449,7 +449,7 @@ func PrepayOrder(c *gin.Context) {
 					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 					return
 				}
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create payment: " + err.Error()})
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 				return
 			}
 			record.Method = strPtr("native")
@@ -489,7 +489,7 @@ func PrepayOrder(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create payment: " + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 			return
 		}
 		record.Method = strPtr("jsapi")
@@ -531,7 +531,7 @@ func PrepayOrder(c *gin.Context) {
 		}
 		if req.OpenID == "" {
 			log.Printf("[PrepayOrder] renewal prepay without openid refused: user=%s", userID)
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "renewal payment requires open_id"})
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "续期支付缺少微信身份，请重新进入后重试"})
 			return
 		}
 		// 续期天数回填（#1826）：续期确认（ConfirmRenewal）已创建带 days 的
@@ -566,7 +566,7 @@ func PrepayOrder(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create payment: " + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 			return
 		}
 		record.Method = strPtr("jsapi")
@@ -628,7 +628,7 @@ func PrepayOrder(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create payment: " + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 			return
 		}
 		record.Method = strPtr("jsapi")
@@ -685,14 +685,14 @@ func QueryPayment(c *gin.Context) {
 
 	var record models.OrderPaymentRecord
 	if err := db.Where("out_trade_no = ?", req.OutTradeNo).First(&record).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "payment record not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到支付记录，请重新发起支付"})
 		return
 	}
 
 	client := wechatpay.GetClient()
 	wxResult, err := client.QueryOrder(ctx, req.OutTradeNo)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "query failed: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询支付记录失败，请稍后重试"})
 		return
 	}
 
