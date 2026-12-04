@@ -1,0 +1,9 @@
+# build=1.0.2ca8b4c8b # commit=2ca8b4c8bf30a9af6ef544162f830af05cef7b35 # dirty=false
+GENERATED_AT_HEAD=ce38450cee1e73f059acb84e9fda7c9e78088d1f
+# toolchain=go1.25.0
+# bindmsg 包级回归：既有 19 个用例（含 #2603/#2604/#2605/#2608/#2883/#3028）
+PKG_TESTS_EXECUTED=19
+PKG_TESTS_PASSED=19
+PKG_TESTS_FAILED=0
+TEST_EXIT=0
+RESULT: PASS

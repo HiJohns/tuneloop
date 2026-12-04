@@ -1,0 +1,9 @@
+# build=1.0.2ca8b4c8b # commit=2ca8b4c8bf30a9af6ef544162f830af05cef7b35 # dirty=false
+GENERATED_AT_HEAD=ce38450cee1e73f059acb84e9fda7c9e78088d1f
+# toolchain=go1.25.0
+# #3030 R1 生成器（断言未改）在 tmp/ 隔离目录重跑：夹具修好后其台账断言重新可复现
+LEGACY_R1_RC=0
+LEGACY_TYPE_MSGS=72
+LEGACY_LABELS_3030=72
+LEGACY_ARTIFACT_UNTOUCHED=1
+RESULT: PASS
