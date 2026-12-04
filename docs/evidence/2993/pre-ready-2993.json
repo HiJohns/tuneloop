@@ -1,7 +1,7 @@
 {
   "issue": 2993,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-2993/tmp/pre-ready-2993.xaRCnA/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-2993/tmp/pre-ready-2993.zsVJHM/plan.md",
   "plan_sha256": "9c9fe3e679b0207c3a378aec85788197e8bfb2dc6a73c1b678dd33031d1cc383",
   "config_sha": "5a6267ed52caf3501e1ad8a7208199012f2e675c",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2993/work-summary.md",
-  "timestamp": "20261204-164507",
+  "timestamp": "20261204-165256",
   "checks": [
     {
       "id": "P1",
@@ -19,13 +19,13 @@
     },
     {
       "id": "P2",
-      "status": "FAIL",
-      "detail": "Work Summary does not cover the matrix:; row has no status cell: R4 分类级实例缓存：回切同分类排序 **0 请求**，且回切后 **DOM 顺序** == 首次 asc 的 DOM 顺序 == ASC 期望序列; row has no status cell: R7 计时点默认关闭零副作用；开启时 4 个 mark，且 t3_rendered **来自提交后路径**（打点时 DOM 已是新顺序，t3 > t2）; row has no status cell: R8 强制验证：定向页面冒烟（本单 2 个用例文件）+ 改动文件 lint + **排除集合为空**"
+      "status": "PASS",
+      "detail": "Work Summary covers all 10 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: .sort() Taro.nextTick build=1.0.fc6b6d9d9 home-list-cache.test.jsx home-sort.test.jsx homePerf.js performance.now()"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,8 +34,8 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R4: assert does not match the plan contract; R4: expected does not match the plan contract; R4: negative does not match the plan contract; R6: assert does not match the plan contract; R6: negative does not match the plan contract; R7: assert does not match the plan contract; R7: expected does not match the plan contract; R7: negative does not match the plan contract; R8: assert does not match the plan contract; R8: expected does not match the plan contract; R8: negative does not match the plan contract"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 10 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "WARN",
-      "detail": "tooling_commit mismatch: evidence=fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e config_sha=5a6267ed52caf3501e1ad8a7208199012f2e675c"
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (5a6267ed52caf3501e1ad8a7208199012f2e675c)"
     },
     {
       "id": "P15",
@@ -74,13 +74,13 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope)"
     },
     {
       "id": "P6",
-      "status": "FAIL",
-      "detail": "changed files not declared in the plan (Architect approval required): docs/evidence/2993/claim-base.json"
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
     },
     {
       "id": "P7",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "fix commit fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e is not on origin/issue-2993; push origin HEAD:issue-2993 first"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2993"
     }
   ]
 }
