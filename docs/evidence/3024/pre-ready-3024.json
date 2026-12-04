@@ -1,7 +1,7 @@
 {
   "issue": 3024,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3024/tmp/pre-ready-3024.I3AcTs/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3024/tmp/pre-ready-3024.EBxnu6/plan.md",
   "plan_sha256": "583c911620e05ed4a0ed2ac6eaef775b245967cb0dcde41865f2a4f5cec1d011",
   "config_sha": "e04b73b1c360bae20fa1a79de29ad101be91f003",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/3024/work-summary.md",
-  "timestamp": "20261204-093245",
+  "timestamp": "20261204-093254",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: docs/evidence/3024/pre-ready-3024.json"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R4: artifact not found: docs/evidence/3024/pre-ready-3024.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 4 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/3024/pre-ready-3024.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (4 artifacts)"
     },
     {
       "id": "P18",
@@ -74,8 +74,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope)"
     },
     {
       "id": "P6",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-3024: docs/evidence/3024/pre-ready-3024.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3024"
     }
   ]
 }
