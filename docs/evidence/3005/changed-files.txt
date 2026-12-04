@@ -1,0 +1,17 @@
+frontend-mobile/src/utils/identityGate.js
+frontend-mobile/src/utils/identityGate.test.mjs
+frontend-mobile/src/pages/Checkout.jsx
+frontend-mobile/src/pages-weapp/Checkout.jsx
+frontend-mobile/src/pages/Payment.jsx
+frontend-mobile/src/pages-weapp/payment/Payment.jsx
+frontend-mobile/scripts/page-smoke/identity-gate-3005.test.jsx
+scripts/verify-3005.sh
+docs/evidence/3005/R1-h5-checkout.txt
+docs/evidence/3005/R2-weapp-checkout.txt
+docs/evidence/3005/R3-identity-gate.txt
+docs/evidence/3005/R4-payment-landing.txt
+docs/evidence/3005/pre-ready-3005.json
+docs/evidence/3005/evidence.json
+docs/evidence/3005/plan.md
+docs/evidence/3005/work-summary.md
+docs/evidence/3005/changed-files.txt
