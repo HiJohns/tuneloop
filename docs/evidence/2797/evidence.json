@@ -6,7 +6,7 @@
   "dirty": false,
   "plan_sha256": "66f172532f4b84b13df1452f196b4b061733f2ad2e096b8235b234703e787f53",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2797 (branch issue-2797; merge-up of origin/develop 21fd2f231 as eb77c9fff, then fix commit adb7b983c70205fb1a3fcb009c68dbf48513de81); R1/R4 are static scans over the merged tree (scripts/scan-ascii-messages.sh, no DB); R2 runs the four named handlers tests against the local dev test DB from the gitignored backend/.env (POSTGRES_HOST=127.0.0.1:25432, TUNELOOP_DB=tuneloop_debug) via the host lock; R3 = go build ./... + full-package compile smoke. No production/prerelease data or schema is touched.",
-  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "rows": [
     {
       "id": "R1",
@@ -16,7 +16,7 @@
         "docs/evidence/2797/R1-scan.txt"
       ],
       "assert": "exit 0 且含 BATCH_FILES=7、BEFORE_UNIQUE=79、BEFORE_OCC=121、EXEMPT_UNIQUE=12、EXEMPT_ROWS=13、EXEMPT_OCC=42、AFTER_UNIQUE=13、AFTER_OCC=42、AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0、SCAN_EXIT=0",
-      "actual": "PASS：分支已 merge-up origin/develop（合并提交 eb77c9fff，基线冲突按两侧删除取并集解决：develop 826 行 − 本批 66 行 = 760 行）。修前基线由 `git log -S 'failed to aggregate transit fees'` 反查「删除本批基线行的提交」（fix adb7b983c70205fb1a3fcb009c68dbf48513de81）的父提交（eb77c9fff，即合并树上的 develop 基线）取得，未硬编码 issue/commit：7 个批文件修前 79 行 / 121 次；12 个 L1 豁免键占 13 行 / 42 次；修后本批只剩这 13 行 / 42 次，非豁免纯 ASCII 文案 AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0；全仓 `scan-ascii-messages.sh --check` exit 0（SCAN_NEW=0 / SCAN_NEW_EXPR=0 / SCAN_PARSE_ERROR=0；SCAN_REMOVED=18 是 develop 侧既存的过期基线键，不是本单引入，见 Work Summary 说明）。Round 2 audit Bug A 已修：18 行「中文前缀 + err.Error()」改为固定中文文案，故 #2942 第三形态不再触发 NEW_EXPR。",
+      "actual": "PASS：分支已 merge-up origin/develop（合并提交 eb77c9fff，基线冲突按两侧删除取并集解决：develop 826 行 − 本批 66 行 = 760 行）。修前基线由 `git log -S 'failed to aggregate transit fees'` 反查「删除本批基线行的提交」（fix adb7b983c70205fb1a3fcb009c68dbf48513de81）的父提交（eb77c9fff，即合并树上的 develop 基线）取得，未硬编码 issue/commit：7 个批文件修前 79 行 / 121 次；12 个 L1 豁免键占 13 行 / 42 次；修后本批只剩这 13 行 / 42 次，非豁免纯 ASCII 文案 AFTER_NON_EXEMPT_UNIQUE=0、AFTER_NON_EXEMPT_OCC=0；全仓 `scan-ascii-messages.sh --check` exit 0（SCAN_NEW=0 / SCAN_NEW_EXPR=0 / SCAN_PARSE_ERROR=0；SCAN_REMOVED=18 是 develop 侧既存的过期基线键，不是本单引入：以 origin/develop 自己的代码树 + 自己的基线跑同一扫描器同样得 REMOVED=18，且 --update-baseline 全量重算会改写 18 条批外行并把 iam_proxy.go 的计数 2→3（=1 条计数增加键），会破坏冻结断言 BASELINE_ADDED_ROWS=0 / BASELINE_REMOVED_SCOPE_ONLY=1，故本单按并集删除语义保留）。Round 2 audit Bug A 已修：18 行「中文前缀 + err.Error()」改为固定中文文案，故 #2942 第三形态不再触发 NEW_EXPR。",
       "expected": "PASS（11 项 token 全为期望值）",
       "negative": "仍有非豁免 ASCII 文案；或把未翻译项当豁免（EXEMPT_UNIQUE>12 / EXEMPT_ROWS>13）；或残留行数 ≠ 豁免行数 → FAIL",
       "negative_result": "若仍有一条未翻译文案，AFTER_NON_EXEMPT_UNIQUE>0 判红；若把未翻译项塞进豁免清单，EXEMPT_UNIQUE>12 且 R4 的 BASELINE_REMOVED_ROWS<66 判红；若残留行数与豁免行数不一致，AFTER_UNIQUE≠13 判红；若仍有「中文前缀 + err.Error()」，SCAN_NEW_EXPR>0 且 SCAN_EXIT≠0 判红（Round 2 Bug A 的复现形态）。实测 13 行 / 42 次、非豁免 0/0、SCAN_EXIT=0、SCAN_NEW_EXPR=0。",
