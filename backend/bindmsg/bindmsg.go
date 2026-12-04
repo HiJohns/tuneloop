@@ -532,6 +532,24 @@ var bindFieldLabels = map[string]string{
 	"target_label_id":          "目标标签",
 	"token":                    "令牌",
 	"action":                   "操作",
+
+	// ---- #3028 扩面：乐器创建 / 维修指派 / 微信手机号 / 分段物流 / 加价 /
+	// 评价 / 续租计算 / 会话续期 / 扫码合并 ----
+	// 这 11 个字段都带 `binding:"required"`，绑定失败已经走 bindmsg.Message*(err)
+	// （#2881），但表里没有条目 → fieldLabel 回落 JSON snake 名，用户看到的是
+	// 「参数不合法：leg不能为空」这类 ASCII 文案。语义唯一（无同名异义），
+	// 因此只进全局表，bindFieldLabelsScoped 不动（#3028 D2）。
+	"category_id":     "分类",
+	"technician_id":   "维修师傅",
+	"encrypted_data":  "手机号密文",
+	"iv":              "加密向量",
+	"leg":             "物流段数",
+	"new_quote_cents": "新报价金额",
+	"incurred_cents":  "已发生金额",
+	"rating":          "评分",
+	"days":            "租赁天数",
+	"refresh_token":   "刷新令牌",
+	"merge_ticket":    "合并凭证",
 }
 
 // camelToSnake converts a Go struct field name into its JSON snake_case name.

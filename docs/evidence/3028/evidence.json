@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 3028,
+  "build": "1.0.46153e27f",
+  "commit": "46153e27f506ffc13dd28ffbc7868bb035cd53b5",
+  "dirty": false,
+  "plan_sha256": "eb7bf7cc20de591a04c31a954111029afd482c6c7cbc1e06890b54218080c0a9",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3028 (branch issue-3028, base origin/develop 574cdc641)；bindmsg 单测无 DB；handlers 契约测试连一次性 Postgres 127.0.0.1:15433（TUNELOOP_TEST_DB=tuneloop_test_local），不碰 dev 库；R3 红树为 tmp/wt-3028-red 的独立 worktree（base 574cdc641）；全部重命令经 heavy-run.sh 持 host 锁",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3028.sh r1 > docs/evidence/3028/R1-label-table.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3028/R1-label-table.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `LABELS_3028=11`、`LABEL_ASCII_LEAK=0`、`ROW_3028 category_id=分类`、`ROW_3028 technician_id=维修师傅`、`ROW_3028 encrypted_data=手机号密文`、`ROW_3028 iv=加密向量`、`ROW_3028 leg=物流段数`、`ROW_3028 new_quote_cents=新报价金额`、`ROW_3028 incurred_cents=已发生金额`、`ROW_3028 rating=评分`、`ROW_3028 days=租赁天数`、`ROW_3028 refresh_token=刷新令牌`、`ROW_3028 merge_ticket=合并凭证`、`REQUIRED_MSGS=11`、`TYPE_MSGS=11`、`UNKNOWN_FALLBACK=1`、`TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/3028/R1-label-table.txt` 的 11 行 `ROW_3028` 逐字等于 Accepted Plan §2.1（分类 / 维修师傅 / 手机号密文 / 加密向量 / 物流段数 / 新报价金额 / 已发生金额 / 评分 / 租赁天数 / 刷新令牌 / 合并凭证），JSON 名与 Go 字段名两种写法同值（含 camelToSnake 回退：CategoryID→category_id、IV→iv、MergeTicket→merge_ticket）；required 面 11/11 渲染「<称呼>不能为空」、类型错误面 11/11 渲染「<称呼>类型不正确」（错误由真实 validator / encoding/json 产生）；全表 232 条称呼（全局 232 + 作用域/枚举覆盖）ASCII 计数 0；未登记字段仍回落 JSON 名（UNKNOWN_FALLBACK=1）。",
+      "expected": "18 个 token 全为期望值",
+      "negative": "去掉表里任一新增条目后重跑 → 该 `ROW_3028` 变回落 JSON 名且 `LABEL_ASCII_LEAK>0` → 行红；把称呼写成含 ASCII 的 `leg段` → `LABEL_ASCII_LEAK>0` → 行红",
+      "negative_result": "实测（fix 46153e27f）：① 从 `bindFieldLabels` 删掉 `\"leg\": \"物流段数\"` → 产物变 `ROW_3028 leg=leg`、`LABEL_ASCII_LEAK=2`、`--- FAIL: TestFieldLabel3028`；② 把称呼改成含 ASCII 的 `\"leg\": \"leg段\"` → `ROW_3028 leg=leg段`、`LABEL_ASCII_LEAK=3`、`--- FAIL`。两种改法都让本行判红。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3028.sh r2 > docs/evidence/3028/R2-handler-msgs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3028/R2-handler-msgs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `HANDLER_CASES=23`、`HANDLER_400=23`、`HANDLER_40002=23`、`HANDLER_EXACT=23`、`HANDLER_ASCII_LEAK=0`、`HANDLER_ASCII_NEGATIVE=0`、`TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：23 例生产入口全部 HTTP 400 + code 40002 + 文案逐字等于 `<称呼>不能为空` / `<称呼>类型不正确`（12 个 required 站点含 technician_id 两处；11 个类型错误面每字段 1 例），HANDLER_ASCII_LEAK=0、HANDLER_ASCII_NEGATIVE=0（响应中不出现任何 ASCII 字段名，也不出现旧 `参数不合法：<json 名>不能为空` 形态），HANDLER_SUBTESTS_FAIL=0。",
+      "expected": "7 个 token 全为期望值",
+      "negative": "把 `category_id` 称呼改回 ASCII → `HANDLER_EXACT<23` 且 `HANDLER_ASCII_NEGATIVE>0` → 行红；把任一 handler 绑定失败分支改回裸 `err.Error()` → `HANDLER_EXACT` 下降且出现 `json:` 字样 → 行红",
+      "negative_result": "实测：① 把 `category_id` 称呼写成 ASCII `category_id` → HANDLER_ASCII_LEAK=2、HANDLER_ASCII_NEGATIVE=2、HANDLER_SUBTESTS_FAIL=2、`--- FAIL: TestBindLabels3028/CATEGORY_ID_REQUIRED`（HANDLER_EXACT 仍 23，因为期望由 `bindmsg.FieldLabel` 派生——称呼表被改坏由 R1 判红，本行判「是否露出 ASCII」）；② 把 `AddLegFee` 的绑定分支改回裸 `err.Error()` → HANDLER_EXACT=21（<23）、HANDLER_ASCII_LEAK=2、HANDLER_ASCII_NEGATIVE=1、`--- FAIL`。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3028.sh r3 > docs/evidence/3028/R3-red-green.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3028/R3-red-green.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RED_TREE_HEAD=`、`RED_BINDMSG_FAIL=1`、`RED_HANDLER_FAIL=1`、`RED_ASCII_SHOWN=1`、`GREEN_BINDMSG_EXIT=0`、`GREEN_HANDLER_EXIT=0`、`R3_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：红树 = `merge-base(origin/develop, HEAD)` = 574cdc641 的独立 worktree，拷入两个新测试文件后用同一组 `-run` 选择器运行：bindmsg `exit=1`、handlers `exit=1`，红日志中确实出现 `参数不合法：category_id不能为空`（RED_ASCII_SHOWN=1，缺陷在 base 树可复现）；修后 HEAD 同一选择器 bindmsg `exit=0`、handlers `exit=0`（R3_OK=1）。",
+      "expected": "7 个 token 全为期望值",
+      "negative": "base 树已被上游修好（选择器不红）→ `RED_BINDMSG_FAIL=0` 或 `RED_HANDLER_FAIL=0` → 行红（且按 §1 拒绝规则走 `escalation_router.sh`，禁止放宽）；修后树仍红 → `GREEN_*_EXIT` ≠ 0 → 行红",
+      "negative_result": "R3 行自身即双向自证：base 树的 `RED_*_FAIL` 若为 0（上游已修好 / 选择器失效）→ R3_OK=0 → 行红；修后树若仍红 → `GREEN_*_EXIT≠0` → 行红。另由 go-test-guard 的零用例守卫兜底：选择器零匹配 / 全 skip 时日志判 FAIL（GRN 段与 RED 段都不接受「无用例的空跑」。实测 base 树红日志含 `参数不合法：category_id不能为空`，修后同选择器 exit=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3028 --summary-file docs/evidence/3028/work-summary.md --changed-files docs/evidence/3028/changed-files.txt --evidence-file docs/evidence/3028/evidence.json --report docs/evidence/3028/pre-ready-3028.json --affected-cmd \"bash scripts/verify-3028.sh r1\"",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3028/pre-ready-3028.json"
+      ],
+      "assert": "`jq -r .summary.result` = `PASS` 且 `jq -r .summary.fail` = `0`；P4/P6/P12/P13/P14/P17 为 PASS",
+      "actual": "PASS：`pre-ready-check.sh 3028` 在同一 fix commit（46153e27f）的干净树上运行，RESULT: PASS、0 FAIL；P4（`--affected-cmd \"bash scripts/verify-3028.sh r1\"` 定向通过）、P6（changed-files ⊆ §12 Files）、P12（4 行合同各 1 条记录且 artifacts 真实存在）、P13（fix commit 与证据都在 origin/issue-3028）、P14（三份产物首行 provenance 与 evidence.json 一致）、P17 均为 PASS。",
+      "expected": "gate 0 FAIL",
+      "negative": "P12 缺合同行 / P13 未 push `origin/issue-3028` / P14 provenance 与 evidence.json 失配 / P6 改动超出 `### Files` → 行红",
+      "negative_result": "首次预跑（未 push 分支、`pre-ready-3028.json` 尚未落盘）即判红：P13 `remote ref not found/in fix not on origin/issue-3028`、P12 `artifact not found: docs/evidence/3028/pre-ready-3028.json`；push 该分支后同一命令转 PASS（0 FAIL）。P14 由 evidence.json 的 build/commit/dirty 与三份产物首行逐字比对兜底。",
+      "pass": true
+    }
+  ]
+}
