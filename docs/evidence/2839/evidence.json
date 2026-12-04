@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 2839,
+  "build": "1.0.b590923",
+  "commit": "b590923182f37c7e629581192fb9fa9cecd189e8",
+  "dirty": false,
+  "plan_sha256": "06d5ae368ffffd021e3501d0cd8bac3c8480d06351595059411a1fba78f887ab",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2839 (branch issue-2839, base origin/develop de1cad6ec)；Go 定向测试连 Postgres 127.0.0.1:15433（handlers TestMain 自建 per-node 库；services 用例为 httptest IAM mock，无 DB）；重命令经 heavy-run 持 host 锁",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2839.sh r1 > docs/evidence/2839/R1-client-typed-404.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2839/R1-client-typed-404.txt"
+      ],
+      "assert": "exit 0 且含 CLIENT_STATUS=404 CLIENT_OP=PurgeUserWithToken CLIENT_ENDPOINT_MISSING=0 CLIENT_PLAIN_404_ENDPOINT_MISSING=1",
+      "actual": "PASS：业务 404（{\"error\":\"user not found\"}）返回类型化 *IAMClientHTTPError（Op=PurgeUserWithToken、Status=404、Body 保留错误体），IAMEndpointMissing=false；纯文本 404（404 page not found）同样类型化但 IAMEndpointMissing=true；200 路径无错误；Error() 文本仍是 `PurgeUserWithToken returned status <n>: <body>`。",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "纯文本 404 被判业务 404、错误文本改变 → FAIL",
+      "negative_result": "反证：若 PurgeUserWithToken 继续用 fmt.Errorf(\"…status %d: %s\") 压平错误 → errors.As 失败（CLIENT_STATUS 缺失）；若把纯文本 404 也当业务 404（跳过 IAMEndpointMissing）→ CLIENT_PLAIN_404_ENDPOINT_MISSING=0；若改 Error() 文案 → 服务端用例的 Contains 断言失败。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2839.sh r2 > docs/evidence/2839/R2-ledger-resolve.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2839/R2-ledger-resolve.txt"
+      ],
+      "assert": "exit 0 且含 PURGED=0 RESOLVED_IAM_NOT_FOUND=1 LEDGER_STATUS_RESOLVED=1 RESOLVED_BY_PREFIX=1 FAILED_RESOLVED_FLAG=1 NOTES_HAS_ID=1 SECOND_LIST_ABSENT=1",
+      "actual": "PASS：台账 open 行 + IAM 业务 404 → 响应 200，purged=0、resolved_iam_not_found=1；台账行 status=resolved、resolved_by 前缀 iam-not-found:、resolved_at 非空、行未删除；failed[] 该条带 resolved=true；notes 含 iam-not-found resolved: <id>；第二次 List 不再出现该行。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "台账仍 open、purged 虚增、notes 缺失、第二次 List 仍出现 → FAIL",
+      "negative_result": "反证：把 404 分支写进 purge 成功路径 → PURGED=1；不调用 resolveOrphanLedgerRecord → LEDGER_STATUS_RESOLVED=0 且 SECOND_LIST_ABSENT=0；resolved_by 写裸 actor → RESOLVED_BY_PREFIX=0；不发 resolved 标记 → FAILED_RESOLVED_FLAG=0；notes 不加 → NOTES_HAS_ID=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2839.sh r3 > docs/evidence/2839/R3-keep-open.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2839/R3-keep-open.txt"
+      ],
+      "assert": "exit 0 且含 FORBIDDEN_OPEN=1 SERVER_ERROR_OPEN=1 TRANSPORT_404_OPEN=1 R3_RESOLVED_COUNT=0 R3_MISMATCH=0",
+      "actual": "PASS：403（业务体）、500（业务体）、transport 404（纯文本）三条台账行全部保持 open，resolved_iam_not_found=0，failed[] 均无 resolved=true，purged=0。",
+      "expected": "PASS（5 项 token 全为期望值）",
+      "negative": "任一负例被关闭或计数非 0 → FAIL",
+      "negative_result": "反证：把 404 判断放宽成「任何 4xx」→ FORBIDDEN_OPEN=0；只判 Status==404 不判 IAMEndpointMissing → TRANSPORT_404_OPEN=0；把 500 也收敛 → SERVER_ERROR_OPEN=0；任一被收敛都会使 R3_RESOLVED_COUNT>0 / R3_MISMATCH=1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2839.sh r4 > docs/evidence/2839/R4-doc-contract.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2839/R4-doc-contract.txt"
+      ],
+      "assert": "exit 0 且含 DOC_IAM_NOT_FOUND_RULE=1 DOC_403_KEEP_OPEN=1 DOC_TRANSPORT_404_KEEP_OPEN=1",
+      "actual": "PASS：docs/ops/pending-user-orphan-cleanup.md 的清理保护规则新增「台账行 + IAM 业务 404（D5 的显式修订）」段，写明 iam-not-found:<actor> 留痕、failed[].resolved / notes / resolved_iam_not_found 契约，并列出 403 / 5xx / transport 404 三类例外保持 open。",
+      "expected": "PASS（3 项 token 全为期望值）",
+      "negative": "文档缺 404 规则或缺 403/transport 例外 → FAIL",
+      "negative_result": "反证：删掉 iam-not-found 段落 → DOC_IAM_NOT_FOUND_RULE=0；删掉 403 例外行 → DOC_403_KEEP_OPEN=0；不写 transport 404 例外 → DOC_TRANSPORT_404_KEEP_OPEN=0。",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6"
+}
