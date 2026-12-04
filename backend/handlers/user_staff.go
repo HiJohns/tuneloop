@@ -1996,9 +1996,50 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		IdPhotoOtherType *string `json:"id_photo_other_type"`
 		RealName         *string `json:"real_name"`
 		IdCardNo         *string `json:"id_card_no"`
+		// #2992：可选的目标身份声明。写凭据（username/password）时与会话
+		// sub 比对，不一致即拒绝；纯资料更新忽略该字段。
+		ExpectIAMSub string `json:"expect_iam_sub"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+
+	// #2992：凭据写入必须声明目标身份。合并成功后客户端可能残留**他人**的
+	// token（事故：合并成功页「设置登录账号」把用户名/密码写进第三个账户）。
+	// 约束：expect_iam_sub 非空且与会话 sub 不一致 → 403/40304，不调 IAM、
+	// 不写本地，只落审计（Issue 期望 2「命中非目标账户应 403 且可观测」）。
+	// 无声明（空）保持既有单会话语义，仅改资料时不校验（D3）。
+	hasUsername := strings.TrimSpace(req.Username) != ""
+	hasPassword := req.Password != ""
+	expectSub := strings.TrimSpace(req.ExpectIAMSub)
+	if (hasUsername || hasPassword) && expectSub != "" && !strings.EqualFold(expectSub, userID) {
+		log.Printf("[UpdateCurrentUser] identity mismatch session_sub=%s expect_sub=%s has_username=%t has_password=%t",
+			userID, expectSub, hasUsername, hasPassword)
+		identityDB := database.GetDB().WithContext(database.IdentityCtx(ctx))
+		auditTenantID := strings.TrimSpace(tenantID)
+		if auditTenantID == "" {
+			// 顾客上下文无 tid：回退本地缓存行（同一 iam_sub 唯一）。
+			var row models.User
+			if err := identityDB.Select("tenant_id").Where("iam_sub = ?", userID).First(&row).Error; err == nil {
+				auditTenantID = strings.TrimSpace(row.TenantID)
+			}
+		}
+		if auditTenantID == "" {
+			// audit_logs.tenant_id 是 `uuid not null`：空串会 22P02 插入失败，
+			// 审计静默丢失 → 可观测性落空。零 UUID 兜底。
+			auditTenantID = uuid.Nil.String()
+		}
+		writeAuditLog(identityDB, auditTenantID, userID, "user.credentials_identity_mismatch", "user", userID,
+			map[string]interface{}{
+				"expect_iam_sub": expectSub,
+				"has_username":   hasUsername,
+				"has_password":   hasPassword,
+			})
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40304,
+			"message": "当前登录的账号不是目标账号，请重新登录后再设置",
+		})
 		return
 	}
 
@@ -2036,9 +2077,23 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 
 	if err := iamClient.UpdateUser(userID, iamReq); err != nil {
 		log.Printf("[UpdateCurrentUser] IAM UpdateUser failed for %s: %v", userID, err)
+		// #2992 D4：冲突文案统一走 iamConflictField（"check the neighbors"：
+		// 旧实现只把 username 冲突中文化，email/phone 会把 IAM 英文原文透传给用户）。
+		// 仅 409 归一到三类中文冲突提示；其它 IAM 失败保留原始错误，避免掩盖真实原因。
 		msg := err.Error()
-		if strings.Contains(strings.ToLower(msg), "username already exists") {
-			msg = "用户名已被占用，请换一个"
+		var httpErr *services.IAMClientHTTPError
+		isConflict := errors.As(err, &httpErr) && httpErr.Status == http.StatusConflict
+		if isConflict {
+			switch iamConflictField(err) {
+			case "username":
+				msg = "用户名已被占用，请换一个"
+			case "email":
+				msg = "邮箱已被占用，请换一个"
+			case "phone":
+				msg = "手机号已被占用，请换一个"
+			default:
+				msg = "资料与已有账号冲突，请检查用户名/邮箱/手机号"
+			}
 		}
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": msg})
 		return

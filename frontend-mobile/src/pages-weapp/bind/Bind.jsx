@@ -202,9 +202,12 @@ export default function Bind() {
               <Text style={{ display: 'block', fontSize: 13, color: '#b45309', marginBottom: 12, textAlign: 'center', lineHeight: '20px' }}>
                 你还没有设置登录用户名/密码，设置后可用于 PC 后台登录。
               </Text>
+              {/* #2992：必须把合并目标（to_user_id）带到设置页——设置页据此校验
+                  「声明目标 == 当前会话 sub」，防止残留他人 token 时写错账户。 */}
               <Button
                 onClick={() => navigation.navigateTo(
                   `/pages-weapp/credentials/index?username=${encodeURIComponent(mergeResult.suggested_username || '')}`
+                  + `&to_user_id=${encodeURIComponent(mergeResult.to_user_id || '')}`
                 )}
                 style={{ ...primaryBtn, marginBottom: 10 }}
               >

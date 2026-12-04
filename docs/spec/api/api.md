@@ -715,9 +715,14 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | `password` | string | ≥8 位且含大写/小写/数字；IAM 更新后 bump `token_version`，响应 `data.relogin=true`，客户端必须重新登录 |
 | `name` / `nickname` / `phone` / `email` | string | 兼容既有资料更新；`email` 变更仍走 IAM 确认邮件 |
 | `id_photo_other_type` | string | 第二证件类型自报：`student` / `teacher` / `work` / `other`；仅在 `id_photo_other` 有值时接受；`id_photo_other_verified=true` 后用户不可覆盖 → `40900`（审核员仍可修正）；非法枚举 → `40002` |
+| `expect_iam_sub` | string | **目标身份声明（#2992）**：写入主体应等于该 IAM user id。仅当请求**写凭据**（`username` 或 `password` 非空）时校验；与会话 JWT `sub` 不一致 → `403` + `40304`（中文「当前登录的账号不是目标账号，请重新登录后再设置」），**不调用 IAM、不写本地**，只落 `audit_logs`（`action=user.credentials_identity_mismatch`）。省略该字段时按既有单会话语义执行（兼容旧客户端）；纯资料更新（姓名/昵称/证件等）不受该字段影响 |
 
 **响应**：`{code:20000, data:{status:"success", relogin?:true, username?:string, needs_credentials?:boolean}}`。
-**错误**：`40002` 用户名格式/密码规则；`40900` 用户名冲突；`40104` 未登录。
+**错误**：
+- `40002` 用户名格式/密码规则；
+- `40104` 未登录；
+- `40304` `expect_iam_sub` 与当前会话主体不一致（凭据写入被拒，需重新登录；不可重试）；
+- `40900` 凭据冲突，`message` 按字段中文化：`username` →「用户名已被占用，请换一个」、`email` →「邮箱已被占用，请换一个」、`phone` →「手机号已被占用，请换一个」、其它 409 →「资料与已有账号冲突，请检查用户名/邮箱/手机号」（不向前端透传 IAM 英文原文）。
 
 ### 2.5 影子用户同步
 
