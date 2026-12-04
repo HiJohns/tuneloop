@@ -31,7 +31,7 @@
 ### 验证层级（Gate Scope: local）
 
 - 本单定向：go test ./bindmsg -run '^TestFieldLabel3030$'（R1）+ go test ./handlers -run '^TestBindLabels3030$'（R2，一次性 PG）+ R3 红绿。
-- 编译冒烟：go build ./...（backend，heavy 锁）→ exit 0。
+- 编译冒烟：go build ./...（backend，heavy 锁）→ exit 0（BUILD_RC=0）。注意 P5 在本单为 N/A（仓库根无 go.mod / package.json），全包编译由本行显式承担。
 - 同族回归：go test ./bindmsg ./handlers -run 'TestBind|TestFieldLabel|TestUnknownField|TestScoped|TestLabelCoverage' → ok bindmsg / ok handlers（#2604/#2605 覆盖计数、#2878/#2879/#2880/#2881/#2883 契约套件全绿 → §3 S1–S4 保持成立）。
 - 全量 go test ./...：不在本单（单 Issue 定向回收，批次/父任务承担）。
 
@@ -122,5 +122,27 @@
 
 - plan_sha256=1b4f562467523606b500aec6c33a694a8e32e27abb004a9fd793c3131066cc53（`docs/evidence/3030/plan.md`，取自最新一条 Accepted Plan（Rev 1）评论）
 - plan-source.sh --issue 3030 --fresh → PLAN_SOURCE: FRESH
+
+
+### Pre-ready gate（实测）
+
+```
+P2   PASS   Work Summary covers all 4 matrix rows with PASS/N/A
+P3   PASS   all referenced evidence paths exist and are durable
+P4   PASS   all 1 affected command(s) passed
+P12  PASS   Evidence Contract complete: 4 row(s) match the plan and have durable artifacts
+P13  PASS   fix commit and evidence artifacts are on origin/issue-3030
+P14  PASS   artifact provenance matches evidence (4 artifacts)
+P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P6   PASS   all changed files are declared in the Accepted Plan
+P5   N/A    no go.mod/package.json and no --full-gate-cmd: full gate not applicable
+RESULT: PASS
+```
+
+报告：`docs/evidence/3030/pre-ready-3030.json`（overall=PASS，0 FAIL）。
+
+### Remote
+
+remote: origin/issue-3030; fix=347e8fd12 pushed=yes; evidence commits pushed=yes
 
 *Model: DeepSeek V4.1 Flash 1017*
