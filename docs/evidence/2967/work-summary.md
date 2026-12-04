@@ -121,7 +121,26 @@ $ npx vitest run --config vitest.config.js scripts/page-smoke/detail-sn-fulltext
 
 ### Pre-ready gate
 
-（见下方 gate 结果段落；报告路径 docs/evidence/2967/pre-ready-2967.json）
+`RESULT: PASS`（exit 0），报告 `docs/evidence/2967/pre-ready-2967.json`
+
+| 检查 | 结果 |
+|------|------|
+| P1 plan 四段 | PASS |
+| P2 Work Summary 覆盖矩阵 | PASS（4 行） |
+| P3 证据路径可持久 | PASS |
+| P4 affected-cmd | WARN（计划 Gate 行未指定 affected-cmd；受影响测试由 R1/R2 行级证据覆盖） |
+| P5 full gate | PASS（由批次看板 #2450 承担，local scope） |
+| P6 变更范围 | PASS |
+| P11 worktree/祖先 | PASS |
+| P12 Evidence Contract | PASS（4 行与计划一致 + 产物齐全） |
+| P13 push 校验 | PASS |
+| P14 产物 provenance | PASS（4 份） |
+| P17 plan 快照/评论一致 | PASS |
+| P18 tooling_commit | WARN（工作流仓库 HEAD 与 report.config_sha 不一致；仅 WARN，不影响判定） |
+| P19 claim-base 祖先 | PASS |
+| P20 无本地全量痕迹 | PASS |
+
+plan_sha256=0c1a585c69fc64df9e6411a51cff52673fa690204a34a5e3d5ea37a3229051b3（gate 启动前后一致，无 PLAN_CHANGED_DURING_GATE）
 
 ### plan 快照
 
