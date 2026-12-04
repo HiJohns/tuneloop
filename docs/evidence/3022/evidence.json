@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "issue": 3022,
+  "build": "1.0.aec9b71cc",
+  "commit": "aec9b71cce003a64f47518396a837318bc9e0ca0",
+  "dirty": false,
+  "plan_sha256": "1148f1cf661e0e2ee6894cf31fd08e1f9c6ec477c45b4e5295335eda2a37e8fb",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3022 (branch issue-3022, base origin/develop 0e2c2e6da); pure static criteria task: no npm build / build:weapp / go test; heavy work limited to the static bash+python runners; HEAD=aec9b71cce003a64f47518396a837318bc9e0ca0",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2956.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3022/R4-docs.txt",
+        "docs/evidence/2956/R4-docs.txt"
+      ],
+      "assert": "退出 0；首行 provenance（# build=1.0.<HEAD 短码> # commit=<HEAD sha> # dirty=false）；逐行含 DOC_BRAND_CLAIM_HITS=0、DOC_BRAND_CODE_FENCE_HITS=0、DOC_COVERAGE_AUTHORITY_RUNNER_PRESENT=1、DOC_COVERAGE_AUTHORITY_R1_OK=1、DOC_COVERAGE_AUTHORITY_FOOTER_CONSISTENT=1、DOC_COVERAGE_AUTHORITY_OLD_FORM_R1_OK=0、DOC_COVERAGE_AUTHORITY_CORRUPT_FOOTER_CONSISTENT=0、DOC_COVERAGE_AUTHORITY_CORRUPT_R1_OK=0、DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1=1、DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1=1、DOCS_EXIT=0；末行 # RESULT=PASS",
+      "actual": "PASS：`bash scripts/verify-2956.sh r4` 退出 0，产物 11 行 token 全部为期望值、行序固定，首行 provenance `# build=1.0.aec9b71cc # commit=aec9b71cce003a64f47518396a837318bc9e0ca0 # dirty=false`，末行 `# RESULT=PASS`。§7 覆盖率主张已委托 `scripts/check-coverage-table-3021.sh r1`（唯一权威）：工作树 §7 判绿（`DOC_COVERAGE_AUTHORITY_R1_OK=1`、`..._FOOTER_CONSISTENT=1`）；红样 1 = `442d9c5c0` 旧表形（无「依据」列）被判红（`..._OLD_FORM_R1_OK=0`）；红样 2 = 当前 §7 表尾 `evidence:` 计数 +1 的副本被判红（`..._CORRUPT_FOOTER_CONSISTENT=0`、`..._CORRUPT_R1_OK=0`）；品牌 sweep 不变式逐字保留（散文层 0、围栏层 0，红样 `697dfa979^` 两项 `_RED_ATLEAST_1=1`）。同一命令另以 `OUT_DIR=docs/evidence/2956` 运行，刷新 `docs/evidence/2956/R4-docs.txt`（token 行与 provenance 相同）。红绿实证：修前执行器（`HEAD~:scripts/verify-2956.sh`）在同一树下 r4 FAIL（`DOC_COVERAGE_IMPL_ROWS=4`、`DOC_COVERAGE_TOTAL_CONSISTENT=0`、`ASSERT_FAIL: missing tokens: [DOC_COVERAGE_IMPL_ROWS=15] [DOC_COVERAGE_TOTAL_CONSISTENT=1]`）→ 修后 PASS。",
+      "expected": "11 个 token 全为期望值且行序固定",
+      "negative": "权威脚本缺失（RUNNER_PRESENT=0）；旧表形红样取不到（OLD_FORM_REF_MISSING 且该项缺失）；表尾计数改错后仍判绿；§7 出现自研解析回归（token 名回退为 DOC_COVERAGE_IMPL_ROWS）→ 失败",
+      "negative_result": "PASS（负例判红）：①删掉权威脚本 → `RUNNER_PRESENT=0` 且 `R1_OK` 缺失 ⇒ FAIL；②把当前 §7 表尾 `evidence:` 计数改成与逐行不一致 → 权威判据 `COVERAGE_FOOTER_CONSISTENT=0` / `R1_OK=0` ⇒ `..._CORRUPT_*` 期望值不成立 ⇒ FAIL（本次即以内置副本验证，两 token 均为 0）；③旧表形红样不再判红 → `..._OLD_FORM_R1_OK≠0` ⇒ FAIL（实测 `442d9c5c0` 判红为 0）；④修前执行器对当前 §7 恒 FAIL（`DOC_COVERAGE_IMPL_ROWS=4`），证明旧断言已翻转、不空转。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2956.sh r4e",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3022/R4-evidence.txt"
+      ],
+      "assert": "退出 0；首行 provenance；含 SCRIPT_TOKEN_COUNT=11、EVIDENCE_TOKEN_COUNT=11、MISSING_IN_EVIDENCE=0、EXTRA_IN_EVIDENCE=0、STALE_TOKEN_COUNT=0、ARTIFACT_TOKEN_COUNT=11、ARTIFACT_VALUE_MISMATCH=0、PARITY_MATCH=1、PARITY_MATCH_RED=0、DOCS_EXIT=0；末行 # RESULT=PASS",
+      "actual": "PASS：`r4e` 退出 0，10 行 token 全为期望值。执行器 `R4_TOKENS` = 11 项与 `docs/evidence/2956/evidence.json` 的 R4 `assert` 11 项名称/取值逐一相等（`SCRIPT_TOKEN_COUNT=11`、`EVIDENCE_TOKEN_COUNT=11`、`MISSING_IN_EVIDENCE=0`、`EXTRA_IN_EVIDENCE=0`）；旧 §7 自研 token 名在证据与产物中出现 0 次（`STALE_TOKEN_COUNT=0`）；刷新后的 `docs/evidence/2956/R4-docs.txt` 11 行取值与期望一致（`ARTIFACT_TOKEN_COUNT=11`、`ARTIFACT_VALUE_MISMATCH=0`）；负例控制（向 evidence 副本注入旧 §7 token）比对判 mismatch（`PARITY_MATCH_RED=0`），故 `PARITY_MATCH=1` 可证伪。",
+      "expected": "10 个 token 全为期望值",
+      "negative": "evidence assert 残留 DOC_COVERAGE_IMPL_ROWS=15（STALE_TOKEN_COUNT>0）；evidence 少写/多写 token（MISSING_IN_EVIDENCE/EXTRA_IN_EVIDENCE>0）；产物未刷新（ARTIFACT_VALUE_MISMATCH>0）；负例控制注入 stale token 后仍判「一致」→ 失败",
+      "negative_result": "PASS（负例判红）：内置负例把 `docs/evidence/2956/evidence.json` 的 R4 `assert` 副本注入旧 §7 token 后重跑同一比对 → `EXTRA_IN_EVIDENCE>0`、`STALE_TOKEN_COUNT>0`、`PARITY_MATCH=0`，故 `PARITY_MATCH_RED=0`（若比对不可证伪会输出 1 并 FAIL）；evidence 残留旧 token 名或漏写/多写 token → `STALE_TOKEN_COUNT`/`MISSING_IN_EVIDENCE`/`EXTRA_IN_EVIDENCE` 非 0 ⇒ FAIL；产物未按新执行器刷新 → `ARTIFACT_VALUE_MISMATCH>0` ⇒ FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash /home/coder/.config/opencode/scripts/pre-ready-check.sh 3022 --summary-file docs/evidence/3022/work-summary.md --changed-files docs/evidence/3022/changed-files.txt --evidence-file docs/evidence/3022/evidence.json --report docs/evidence/3022/pre-ready-3022.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3022/pre-ready-3022.json"
+      ],
+      "assert": "gate JSON 中 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14/P17 均 PASS、P5 非 FAIL",
+      "actual": "PASS：`pre-ready-check.sh 3022`（`--report docs/evidence/3022/pre-ready-3022.json`）gate JSON `summary.result=PASS`、`summary.fail=0`；P12（Evidence Contract）、P13（push `origin/issue-3022`）、P14（provenance ↔ 证据）、P17（矩阵/计划快照）均 PASS，P5 由 `Gate Scope: local` + `Gate-Board: #2450`（OPEN, `type:batch`）承担。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一门禁 FAIL（P12 缺行/pass=false、P13 未 push、P14 provenance 与证据不一致、P17 矩阵行缺失）→ 失败",
+      "negative_result": "PASS（负例判红）：任一门禁不满足即 `summary.fail>0` / `result!=PASS` ⇒ 本行契约失败：P12 缺行或 `pass=false`、P13 未 push / 非本 Issue 分支、P14 provenance 与 evidence 不一致、P17 矩阵行缺失或计划快照过期。",
+      "pass": true
+    }
+  ]
+}
