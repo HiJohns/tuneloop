@@ -3769,26 +3769,29 @@ const OwnershipProgressBar: React.FC<OwnershipProgressBarProps> = (props) => {
 
 ## 五、Features.md 覆盖率验证
 
-| 功能模块 | 功能点 | 小程序 | PC端 | 覆盖率 |
-|----------|--------|--------|------|--------|
-| **注册登录** | 微信快捷登录 | ✅ | ✅ | 100% |
-| **乐器租赁** | 分类列表/详情/阶梯定价/租期折扣 | ✅ | ✅ | 100% |
-| **订单支付** | 免押金/首期汇总/协议签署 | ✅ | ✅ | 100% |
-| **维保服务** | 在线维修/工单追踪/服务包查询 | ✅ | ✅ | 100% |
-| **个人中心** | 租约管理/收藏/地址 | ✅ | - | 100% |
-| **租转售** | 进度条/电子证书 | ✅ | ✅ | 100% |
-| **商家管理** | 设备台账/库存监控/所有权监控 | - | ✅ | 100% |
-| **租赁管理** | 租约台账/逾期预警 | - | ✅ | 100% |
-| **维保调度** | 工单管理/报价中心 | - | ✅ | 100% |
-| **财务结算** | 佣金明细/流水报表 | - | ✅ | 100% |
-| **平台治理** | 商家准入/RBAC/定价矩阵/押金监管 | - | ✅ | 100% |
-| **资产审计** | 流转轨迹/统计大屏 | - | ✅ | 100% |
-| **增强功能** | LBS网点地图/服务包对比/免押开关 | ✅ | - | 100% |
-| **管理增强** | 调拨申请/全网资产地图/Timeline | - | ✅ | 100% |
-| **技术增强** | 影子用户标识 | ✅ | ✅ | 100% |
-| **技术增强** | 白标化（后端 `brand-config` 契约已就绪，PC 渲染层未接入，#2956） | - | - | 未实现（规划中） |
+> **口径（能力面）**：本表每一「行」= 一个能力面（允许替代实现，但必须在「依据」列写明替代路径）；「依据」取值只能是四类：`evidence:<path>`（已 as-built 交付且路径真实存在，页面类须已注册路由）、`partial:<path>`（仅部分交付或有替代实现，须在功能点列写明缺哪项）、`missing:#N` / `missing:unfiled`（未交付，且已有／尚无需求 Issue）。覆盖率必须与依据自洽：`evidence:` ⇔ `100%`、`partial:` ⇔ 非 `100%`、`missing:*` ⇔ `0%`／`未实现`。平台列：`✅` = 该端已交付该行能力、`⚠️` = 仅部分／替代实现、`-` = 无实现或不适用。
+> **与 `docs/spec/features.md` 的关系**：`features.md` 的 16 行是**功能清单**（需求口径）；本表 16 行是同一组能力的 **as-built 交付核对**（能力口径，允许替代实现）。两表口径不得混用。
 
-**总体覆盖率: 已实现 15/16 项（16 行表体）；未实现 1 项：白标化（后端 `brand-config` 契约已就绪，PC 渲染层未接入，#2956）**
+| 功能模块 | 功能点 | 小程序 | PC端 | 覆盖率 | 依据 |
+|----------|--------|--------|------|--------|------|
+| **注册登录** | 微信快捷登录（PC 为 IAM OAuth 账号登录，无微信快捷登录） | ✅ | ⚠️ | 50% | partial:frontend-mobile/src/pages-weapp/login/Login.jsx |
+| **乐器租赁** | 分类列表/详情/阶梯定价/租期折扣 | ✅ | ✅ | 100% | evidence:frontend-mobile/src/pages/Home.jsx |
+| **订单支付** | 免押金/首期汇总/协议签署 | ✅ | ✅ | 100% | evidence:frontend-mobile/src/pages/Checkout.jsx |
+| **维保服务** | 在线维修/工单追踪/服务包查询（服务包仅 PC 财务配置项，移动端无查询入口） | ✅ | ⚠️ | 67% | partial:frontend-mobile/src/pages/MyRepairs.jsx |
+| **个人中心** | 租约管理/收藏（无实现）/地址 | ✅ | - | 67% | partial:frontend-mobile/src/pages/Profile.jsx |
+| **租转售** | 进度条/电子证书（均无实现） | - | - | 0% | missing:unfiled |
+| **商家管理** | 设备台账/库存监控/所有权监控（`AssetAuditDashboard.jsx` 未注册路由，不可达） | - | ⚠️ | 67% | partial:frontend-pc/src/pages/AssetAuditDashboard.jsx |
+| **租赁管理** | 租约台账/逾期预警 | - | ✅ | 100% | evidence:frontend-pc/src/pages/LeaseLedger.jsx |
+| **维保调度** | 工单管理/报价中心 | - | ✅ | 100% | evidence:frontend-pc/src/pages/admin/repair/MerchantRepairList.jsx |
+| **财务结算** | 佣金明细（无实现）/流水报表（`/admin/billing` 账单报表） | - | ⚠️ | 50% | partial:frontend-pc/src/pages/admin/billing/BillingDashboard.jsx |
+| **平台治理** | 商家准入/RBAC/定价矩阵（以配置表单实现，非矩阵视图）/押金监管（`DepositFlow.jsx` 未注册路由） | - | ⚠️ | 75% | partial:frontend-pc/src/pages/admin/pricing/MerchantPricingConfig.jsx |
+| **资产审计** | 流转轨迹（由乐器详情日志视图替代）/统计大屏（`AssetAuditDashboard.jsx` 未注册路由） | - | ⚠️ | 50% | partial:frontend-pc/src/pages/admin/instrument/Detail.jsx |
+| **增强功能** | LBS网点地图（无实现）/服务包对比（无实现）/免押开关 | ✅ | - | 33% | partial:frontend-mobile/src/utils/depositWaiver.js |
+| **管理增强** | 调拨申请/全网资产地图/Timeline（均无实现） | - | - | 0% | missing:unfiled |
+| **技术增强** | 影子用户标识（两端均无实现） | - | - | 0% | missing:unfiled |
+| **技术增强** | 白标化（后端 `brand-config` 契约已就绪，PC 渲染层未接入，#2956） | - | - | 未实现（规划中） | missing:#2956 |
+
+**总体覆盖率: evidence: 4 项 / partial: 8 项 / missing: 4 项 = 16 项（行 = 能力面，含替代实现；口径见本节开头）**
 
 ---
 
