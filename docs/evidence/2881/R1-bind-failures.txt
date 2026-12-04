@@ -1,0 +1,95 @@
+# build=1.0.ad7b064 # commit=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8 # dirty=false
+GENERATED_AT_HEAD=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+FIX_REF=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796378917119 wait_ms=126
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=126
+[WARNING] No .env file found in common paths
+2026/12/04 10:08:47 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881 sslmode=disable
+2026/12/04 10:08:47 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881
+2026/12/04 10:08:47 [DB] Connected to database 'tuneloop_test_2881'
+=== RUN   TestBindMigration2881_BindFailure
+2026/12/04 10:08:47 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881 sslmode=disable
+2026/12/04 10:08:47 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881
+2026/12/04 10:08:47 [DB] Connected to database 'tuneloop_test_2881'
+
+2026/12/04 10:08:48 [32m/tmp/opencode/tuneloop/wt-2881/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[590.783ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_CREATE
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_SELECT_TECHNICIAN
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_REASSIGN
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_DECLINE_QUOTE
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_SHIP
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_DISPATCH
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_QUOTE
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_RECEIVE
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_ADD_LEG_FEE
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_ADJUST
+=== RUN   TestBindMigration2881_BindFailure/REPAIR_REVIEW
+=== RUN   TestBindMigration2881_BindFailure/ORDER_ADMIN_UPDATE
+=== RUN   TestBindMigration2881_BindFailure/TRANSIT_RECEIVE
+=== RUN   TestBindMigration2881_BindFailure/TRANSIT_REPACK
+=== RUN   TestBindMigration2881_BindFailure/RENTAL_CREATE_ORDER
+=== RUN   TestBindMigration2881_BindFailure/RENTAL_BATCH_CREATE_ORDER
+=== RUN   TestBindMigration2881_BindFailure/RENTAL_CALCULATE
+=== RUN   TestBindMigration2881_BindFailure/AUTH_WX_LOGIN
+=== RUN   TestBindMigration2881_BindFailure/AUTH_WX_LOGIN_SELECT
+=== RUN   TestBindMigration2881_BindFailure/AUTH_WX_PHONE
+=== RUN   TestBindMigration2881_BindFailure/AUTH_WX_PHONE_CODE
+=== RUN   TestBindMigration2881_BindFailure/AUTH_REFRESH
+=== RUN   TestBindMigration2881_BindFailure/BIND_CONFIRM
+2026/12/04 10:08:48 [ConfirmBind] body parse error: Key: 'Token' Error:Field validation for 'Token' failed on the 'required' tag
+Key: 'ExchangeToken' Error:Field validation for 'ExchangeToken' failed on the 'required' tag
+=== RUN   TestBindMigration2881_BindFailure/BIND_MERGE
+=== RUN   TestBindMigration2881_BindFailure/ASSESSMENT_SUBMIT
+=== RUN   TestBindMigration2881_BindFailure/SETTINGS_GLOBAL
+=== RUN   TestBindMigration2881_BindFailure/SETTINGS_TENANT
+=== RUN   TestBindMigration2881_BindFailure/PUBLIC_HOME_MENU
+=== NAME  TestBindMigration2881_BindFailure
+    bind_migration_2881_test.go:316: BIND_CASES=28
+    bind_migration_2881_test.go:317: BIND_400=28
+    bind_migration_2881_test.go:318: BIND_40002=28
+    bind_migration_2881_test.go:319: BIND_MSG_FROM_BINDMSG=28
+    bind_migration_2881_test.go:320: BIND_ERRTEXT_LEAK=0
+    bind_migration_2881_test.go:321: BIND_CJK=28
+    bind_migration_2881_test.go:322: BIND_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2881_BindFailure (0.85s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_CREATE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_SELECT_TECHNICIAN (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_REASSIGN (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_DECLINE_QUOTE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_SHIP (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_DISPATCH (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_QUOTE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_RECEIVE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_ADD_LEG_FEE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_ADJUST (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/REPAIR_REVIEW (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/ORDER_ADMIN_UPDATE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/TRANSIT_RECEIVE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/TRANSIT_REPACK (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/RENTAL_CREATE_ORDER (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/RENTAL_BATCH_CREATE_ORDER (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/RENTAL_CALCULATE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/AUTH_WX_LOGIN (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/AUTH_WX_LOGIN_SELECT (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/AUTH_WX_PHONE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/AUTH_WX_PHONE_CODE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/AUTH_REFRESH (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/BIND_CONFIRM (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/BIND_MERGE (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/ASSESSMENT_SUBMIT (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/SETTINGS_GLOBAL (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/SETTINGS_TENANT (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/PUBLIC_HOME_MENU (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.563s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796378928641 hold_ms=11522
+BIND_CASES=28
+BIND_400=28
+BIND_40002=28
+BIND_MSG_FROM_BINDMSG=28
+BIND_ERRTEXT_LEAK=0
+BIND_CJK=28
+BIND_SUBTESTS_FAIL=0
+GO_TEST_EXIT=0
+RESULT: PASS

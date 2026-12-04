@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -97,7 +98,14 @@ func (h *AuthHandler) Callback(c *gin.Context) {
 		ClientType string `json:"client_type"`
 	}
 	if c.Request.Method == "POST" {
-		if err := c.ShouldBindJSON(&postBody); err == nil {
+		// #2881：无 body（io.EOF）保持既有语义——code/state/client_type 以 query 为准；
+		// 坏 JSON / 类型错不再静默忽略，改为 400/40002 + bindmsg（D2/D3）。
+		if err := c.ShouldBindJSON(&postBody); err != nil {
+			if !errors.Is(err, io.EOF) {
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+				return
+			}
+		} else {
 			if code == "" {
 				code = postBody.Code
 			}
@@ -626,9 +634,10 @@ func (h *AuthHandler) WxLogin(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
+		// #2881：绑定失败统一走 bindmsg（中文点名，不回传 Go/JSON 内部措辞）
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "缺少微信登录凭证，请重新授权",
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -1047,9 +1056,10 @@ func (h *AuthHandler) WxLoginSelect(c *gin.Context) {
 		Context       string `json:"context"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
+		// #2881：绑定失败统一走 bindmsg
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "缺少登录凭证，请重新进入",
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -1108,9 +1118,10 @@ func (h *AuthHandler) WxPhone(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
+		// #2881：绑定失败统一走 bindmsg
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "缺少手机号解密参数，请重新授权",
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -1136,7 +1147,8 @@ func (h *AuthHandler) WxPhoneCode(c *gin.Context) {
 		Code string `json:"code" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少微信登录凭证，请重新授权"})
+		// #2881：绑定失败统一走 bindmsg
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -1221,9 +1233,10 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
+		// #2881：绑定失败统一走 bindmsg
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "invalid request body",
+			"message": bindmsg.Message(err),
 		})
 		return
 	}

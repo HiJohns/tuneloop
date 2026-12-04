@@ -1,0 +1,100 @@
+# build=1.0.ad7b064 # commit=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8 # dirty=false
+GENERATED_AT_HEAD=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+FIX_REF=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+--- go build ./... (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796378959665 wait_ms=67
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=67
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796378973400 hold_ms=13735
+--- scan-ascii-messages.sh --check (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796378973511 wait_ms=67
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=67
+CURRENT_TOTAL=1035
+CURRENT_ROWS=737
+BASELINE_ROWS=760
+NEW=0
+REMOVED=23
+EXPR_TOTAL=49
+EXPR_KEYS=25
+EXPR_BASELINE_ROWS=25
+NEW_EXPR=0
+NEW_ASCII=0
+PARSE_ERROR=0
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796378981940 hold_ms=8429
+--- upstream verify recheck (exit=0)
+UPSTREAM verify-2797.sh r1: exit=1
+ASSERT AFTER_UNIQUE=11 FAIL(expected=13)
+ASSERT AFTER_OCC=40 FAIL(expected=42)
+UPSTREAM verify-2797.sh RESULT: FAIL
+UPSTREAM_REGISTERED_DRIFT: verify-2797.sh:AFTER_UNIQUE delta=-2
+UPSTREAM_REGISTERED_DRIFT: verify-2797.sh:AFTER_OCC delta=-2
+UPSTREAM verify-2798.sh r1: exit=1
+ASSERT AFTER_UNIQUE=7 FAIL(expected=8)
+ASSERT AFTER_OCC=18 FAIL(expected=19)
+UPSTREAM verify-2798.sh RESULT: FAIL
+UPSTREAM_REGISTERED_DRIFT: verify-2798.sh:AFTER_UNIQUE delta=-1
+UPSTREAM_REGISTERED_DRIFT: verify-2798.sh:AFTER_OCC delta=-1
+UPSTREAM verify-2799.sh r1: exit=0
+UPSTREAM verify-2799.sh RESULT: PASS (r1)
+UPSTREAM verify-2827.sh r1: exit=0
+UPSTREAM verify-2827.sh RESULT: PASS (r1)
+UPSTREAM_SCRIPTS_OK=2
+UPSTREAM_REGISTERED_DRIFT=4
+UPSTREAM_UNREGISTERED=0
+--- same-family regression (exit=0, cases=40, fails=0)
+--- PASS: TestSubmitAssessment2532_FallbackWritesSiteNotOrg (0.89s)
+--- PASS: TestSubmitAssessment2532_UnresolvableKeepsValue (0.72s)
+--- PASS: TestSubmitAssessment2532_PrimaryBranchUnchanged (0.70s)
+--- PASS: TestReturnOrder_2062_Audit (0.71s)
+--- PASS: TestWxLogin_Channel3_NewUser_CreatesLocalCache (0.85s)
+--- PASS: TestWxLogin_Channel3_ExistingLocalUser_IsNewFalse (0.74s)
+--- PASS: TestWxLoginSelect_Handler (0.63s)
+--- PASS: TestWxLoginSelect_FriendlyErrors (0.63s)
+--- PASS: TestConfirmSettlement_RestoresInstrument (0.68s)
+--- PASS: TestHomeMenuConfig_PlatformLevel_2251 (0.76s)
+--- PASS: TestStaffCancelOrder_UsesLedgerNet_2281 (0.72s)
+--- PASS: TestRepairService2513_PendingDispatchMerchantSeesLegacy (0.88s)
+--- PASS: TestRepairService2513_ListTasksSiteIncludesLegacy (0.98s)
+--- PASS: TestRepairService2513_StaffAllowedLegacySiteRow (0.93s)
+--- PASS: TestRepairService2513_Negative (0.97s)
+--- PASS: TestRepairService_Quote_CrossMerchantForbidden_2255 (0.93s)
+--- PASS: TestRepairServiceQuoteFlow_2293 (1.01s)
+--- PASS: TestRepairService_LeafOrgTenantScope_2134 (0.91s)
+--- PASS: TestRepairService_MerchantParentTenantScope_2134 (0.83s)
+--- PASS: TestRepairService_LeafOrgScope_Isolation_2134 (0.81s)
+--- PASS: TestRepairService_CreateNormalizesTenant_2134 (0.83s)
+--- PASS: TestRepairService_AmountsUnit (0.00s)
+--- PASS: TestRepairService_HappyPathSettlementRefund (1.04s)
+--- PASS: TestRepairService_AdjustAcceptPaysDifference (1.10s)
+--- PASS: TestRepairService_AdjustDeclineSettlement (0.99s)
+--- PASS: TestRepairService_SettlementShortfall (1.05s)
+--- PASS: TestRepairService_StatusGuardsAndTenantIsolation (1.01s)
+--- PASS: TestRepairService_TaskListScopes (0.95s)
+--- PASS: TestRepairService_DetailSite (0.96s)
+--- PASS: TestRepairService_Timeline (1.09s)
+--- PASS: TestRepairService_PaymentsSummary (1.09s)
+--- PASS: TestRepairService_ListMineStatusFilter (0.98s)
+--- PASS: TestRepairService_ShortfallPrepay (1.02s)
+--- PASS: TestRepairService_CreateVideo2060 (0.96s)
+--- PASS: TestRepairService_CouponDispatchDeduction_2096 (0.98s)
+--- PASS: TestRepairService_DeclineQuote_2093 (1.06s)
+--- PASS: TestRepairService_PaymentTimeout_PreservesPending_2097 (0.93s)
+--- PASS: TestRepairService_Notifications_2090 (0.99s)
+--- PASS: TestSubmitAssessment_Damaged_SetsCurrentSiteID (0.90s)
+--- PASS: TestConfirmSettlement_ClosesOrder (0.74s)
+--- excluded baseline-red case ^TestCreateRentalOrder$ on base ca795bf68f8453bc8ce3650fc8983d473e63f46f (exit=1)
+        	            	actual  : <nil>(<nil>)
+        	Test:       	TestCreateRentalOrder
+FAIL
+FAIL	tuneloop-backend/handlers	1.834s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796379107367 hold_ms=7627
+BUILD_EXIT=0
+ASCII_NEW=0
+ASCII_SCAN_EXIT=0
+UPSTREAM_VERIFY_OK=1
+UPSTREAM_UNREGISTERED=0
+REGRESSION_EXIT=0
+REGRESSION_CASES=40
+REGRESSION_FAILS=0
+REGRESSION_BASELINE_RED=1
+RESULT: PASS
