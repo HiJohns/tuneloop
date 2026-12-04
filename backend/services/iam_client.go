@@ -1011,7 +1011,14 @@ func (c *IAMClient) PurgeUserWithToken(token, userID string) error {
 		return fmt.Errorf("PurgeUserWithToken request failed: %w", err)
 	}
 	if statusCode != http.StatusOK {
-		return fmt.Errorf("PurgeUserWithToken returned status %d: %s", statusCode, string(respBody))
+		// #2839 D2：非 200 必须返回**类型化**上游错误，调用方（台账 purge）才能区分
+		// 「IAM 明确回答账号不存在（业务 404）」与「路由缺失（transport 404）」「403/5xx」。
+		// Error() 文本保持不变（`PurgeUserWithToken returned status <n>: <body>`）。
+		return &IAMClientHTTPError{
+			Op:     "PurgeUserWithToken",
+			Status: statusCode,
+			Body:   string(respBody),
+		}
 	}
 	return nil
 }
