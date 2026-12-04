@@ -19,9 +19,10 @@
 
 ### 验证层级（Gate Scope: local）
 
-- 本单定向：go test ./bindmsg -run '^TestFieldLabel3028$'（R1）+ go test ./handlers -run '^TestBindLabels3028$'（R2，一次性 PG）+ R3 红绿；go build ./... 由 pre-ready P5 承担。
+- 本单定向：go test ./bindmsg -run '^TestFieldLabel3028$'（R1）+ go test ./handlers -run '^TestBindLabels3028$'（R2，一次性 PG）+ R3 红绿。
+- 编译冒烟：go build ./...（backend，重命令经 heavy-run 持锁）→ exit 0（BUILD_RC=0）。P5 在本单为 N/A（仓库根无 go.mod / package.json，计划也未给 --full-gate-cmd），因此全包编译由本行显式承担。
 - 同族回归：go test ./bindmsg ./handlers -run 'TestBind|TestFieldLabel|TestUnknownField|TestScoped' → ok bindmsg / ok handlers（#2878/#2879/#2880/#2881/#2883 契约套件全绿；这些套件的期望由 bindmsg.FieldLabel 派生，补表后自动跟随，见 §3 S1）。
-- 全量回归：本单为独立 Follow-up，P5 在本地执行全量 gate。
+- 全量 go test ./...：不在本单（单 Issue 定向回收由批次/父任务承担）；本单只触及 bindmsg 表与两个新测试文件。
 
 ### 红绿实证（缺陷版 FAIL → 修复版 PASS）
 
