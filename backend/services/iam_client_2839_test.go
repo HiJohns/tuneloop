@@ -9,6 +9,7 @@ package services
 //	CLIENT_OP=PurgeUserWithToken
 //	CLIENT_ENDPOINT_MISSING=0
 //	CLIENT_PLAIN_404_ENDPOINT_MISSING=1
+//	CLIENT_FORBIDDEN_TEXT=1（Rev 2 D7：403 仍用旧串且保持类型化）
 
 import (
 	"encoding/json"
@@ -33,6 +34,11 @@ func TestPurgeUserWithToken2839(t *testing.T) {
 			// transport 404：空体 / 纯文本（路由缺失），不是业务错误体。
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte("404 page not found"))
+		case strings.HasSuffix(r.URL.Path, "/forbidden/purge"):
+			// 403：上游拒绝，不是「账号不存在」（Rev 2 D7：文案口径不变）。
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "only namespace admin can purge users"})
 		case strings.HasSuffix(r.URL.Path, "/ok/purge"):
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]string{"status": "purged"})
@@ -72,6 +78,30 @@ func TestPurgeUserWithToken2839(t *testing.T) {
 	fmt.Printf("CLIENT_OP=%s\n", httpErr.Op)
 	fmt.Printf("CLIENT_ENDPOINT_MISSING=%d\n", boolToInt2839(IAMEndpointMissing(httpErr.Status, []byte(httpErr.Body))))
 	fmt.Printf("CLIENT_PLAIN_404_ENDPOINT_MISSING=%d\n", boolToInt2839(IAMEndpointMissing(plainErr.Status, []byte(plainErr.Body))))
+
+	// 403（Rev 2 D7）：保持旧串 `PurgeUserWithToken returned status <n>: <body>`
+	// + 保持 *IAMClientHTTPError 类型化；不得改成 `permission denied: <body>`（会
+	// 改变其它 purge 调用方的对外文案）。两条同时成立才记 CLIENT_FORBIDDEN_TEXT=1。
+	err = c.PurgeUserWithToken("token-2839", "forbidden")
+	require.Error(t, err)
+	var forbiddenErr *IAMClientHTTPError
+	typed := errors.As(err, &forbiddenErr) && forbiddenErr != nil && forbiddenErr.Status == http.StatusForbidden
+	legacyText := err.Error() == fmt.Sprintf("PurgeUserWithToken returned status %d: %s", http.StatusForbidden, forbiddenErrBody(forbiddenErr))
+	noNewText := !strings.Contains(err.Error(), "permission denied:")
+	forbiddenOK := typed && legacyText && noNewText
+	fmt.Printf("CLIENT_FORBIDDEN_TEXT=%d\n", boolToInt2839(forbiddenOK))
+	require.True(t, typed, "403 must stay typed *IAMClientHTTPError, got %T: %v", err, err)
+	require.True(t, legacyText, "403 error text must stay `PurgeUserWithToken returned status <n>: <body>`, got %q", err.Error())
+	require.True(t, noNewText, "403 error text must not switch to `permission denied:`, got %q", err.Error())
+}
+
+// forbiddenErrBody returns the upstream body captured in the typed error so the
+// legacy text can be compared byte for byte.
+func forbiddenErrBody(e *IAMClientHTTPError) string {
+	if e == nil {
+		return ""
+	}
+	return e.Body
 }
 
 func boolToInt2839(b bool) int {

@@ -6,7 +6,7 @@
 #   r1 → docs/evidence/2839/R1-client-typed-404.txt  （PurgeUserWithToken 类型化 404）
 #   r2 → docs/evidence/2839/R2-ledger-resolve.txt    （业务 404 → 台账 resolved）
 #   r3 → docs/evidence/2839/R3-keep-open.txt         （403/5xx/transport 404 保持 open）
-#   r4 → docs/evidence/2839/R4-doc-contract.txt      （运维文档 D5 修订）
+#   r4 → docs/evidence/2839/R4-doc-contract.txt      （运维文档 + 核心 API 规格，Rev 2 D8）
 #
 # 首行 provenance（build/commit/dirty），其余行为 KEY=VALUE，末行 RESULT: PASS|FAIL。
 # 重命令（go test）经 scripts/heavy-run.sh 持 host 锁（#2651）。
@@ -60,7 +60,9 @@ run_heavy() {
 }
 
 dirty_flag() {
-  if [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+  # #2839 Rev 2：证据产物自身（docs/evidence/<N>/）不计入 dirty——它们由本脚本生成/
+  # 覆盖，若算进来则每次生成都会被判脏、永远出不了 dirty=false 的 artifact。
+  if [ -z "$(git status --porcelain --untracked-files=no -- . ":(exclude)docs/evidence/$ISSUE" 2>/dev/null)" ]; then
     echo false
   else
     echo true
@@ -103,7 +105,8 @@ row_r1() {
   header "$artifact"
   rc="$(go_row "$artifact" "$log" ./services '^TestPurgeUserWithToken2839$')"
   [ "$rc" = "0" ] || fails=$((fails + 1))
-  for pair in CLIENT_STATUS=404 CLIENT_OP=PurgeUserWithToken CLIENT_ENDPOINT_MISSING=0 CLIENT_PLAIN_404_ENDPOINT_MISSING=1; do
+  for pair in CLIENT_STATUS=404 CLIENT_OP=PurgeUserWithToken CLIENT_ENDPOINT_MISSING=0 \
+              CLIENT_PLAIN_404_ENDPOINT_MISSING=1 CLIENT_FORBIDDEN_TEXT=1; do
     fails="$(assert_token "$artifact" "${pair%%=*}" "${pair#*=}" "$fails")"
   done
   finish "$artifact" R1 "$fails"
@@ -135,6 +138,7 @@ row_r3() {
 row_r4() {
   local artifact="$EDIR/R4-doc-contract.txt" fails=0
   local doc="$ROOT/docs/ops/pending-user-orphan-cleanup.md"
+  local api_doc="$ROOT/docs/spec/api/api.md"
   header "$artifact"
 
   local rule=0 forbidden=0 transport=0
@@ -142,13 +146,30 @@ row_r4() {
   grep -q '403' "$doc" && grep -q '台账行仍保持' "$doc" && forbidden=1
   grep -q 'transport 404' "$doc" && transport=1
 
+  # Rev 2 D8：核心 API 规格同步（`resolved_iam_not_found` / `failed[].resolved` / D5 例外）。
+  # 后两项限定在 purge 端点小节内，避免命中文件其它段落。
+  local api_field=0 api_resolved=0 api_d5=0
+  local purge_sec="$SCRATCH/r4-purge-section.md"
+  awk '/^##### `POST \/api\/admin\/iam-orphans\/purge`/{f=1} f&&/^#### 2\.6\.6/{f=0} f' "$api_doc" > "$purge_sec"
+  grep -qF 'resolved_iam_not_found' "$purge_sec" && api_field=1
+  grep -qF 'failed[].resolved' "$purge_sec" && api_resolved=1
+  if grep -qF 'iam-not-found:' "$purge_sec" && grep -qF 'transport 404' "$purge_sec" && grep -qF '403' "$purge_sec"; then
+    api_d5=1
+  fi
+
   printf 'DOC_IAM_NOT_FOUND_RULE=%d\n' "$rule" >> "$artifact"
   printf 'DOC_403_KEEP_OPEN=%d\n' "$forbidden" >> "$artifact"
   printf 'DOC_TRANSPORT_404_KEEP_OPEN=%d\n' "$transport" >> "$artifact"
+  printf 'API_DOC_IAM_NOT_FOUND_FIELD=%d\n' "$api_field" >> "$artifact"
+  printf 'API_DOC_FAILED_RESOLVED=%d\n' "$api_resolved" >> "$artifact"
+  printf 'API_DOC_D5_EXCEPTION=%d\n' "$api_d5" >> "$artifact"
 
   [ "$rule" = "1" ] || fails=$((fails + 1))
   [ "$forbidden" = "1" ] || fails=$((fails + 1))
   [ "$transport" = "1" ] || fails=$((fails + 1))
+  [ "$api_field" = "1" ] || fails=$((fails + 1))
+  [ "$api_resolved" = "1" ] || fails=$((fails + 1))
+  [ "$api_d5" = "1" ] || fails=$((fails + 1))
   finish "$artifact" R4 "$fails"
 }
 
