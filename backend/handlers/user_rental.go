@@ -483,6 +483,7 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 			UpdatedAt: time.Now(),
 		}
 		if err := db.Create(&shadowUser).Error; err != nil {
+			log.Printf("[CreateOrder] create shadow user failed: userID=%s err=%v", userID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建用户记录失败，请稍后重试"})
 			return
 		}
@@ -864,6 +865,7 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 	snapshotReferralLevel(&order)
 	if err := createOrderWithNo(tx, &order); err != nil {
 		tx.Rollback()
+		log.Printf("[CreateOrder] create order failed: instrumentID=%s userID=%s err=%v", req.InstrumentID, userID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建订单失败，请稍后重试"})
 		return
 	}
@@ -1117,6 +1119,7 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 			UpdatedAt: time.Now(),
 		}
 		if err := db.Create(&shadowUser).Error; err != nil {
+			log.Printf("[BatchCreateOrder] create shadow user failed: userID=%s err=%v", userID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建用户记录失败，请稍后重试"})
 			return
 		}
@@ -1365,7 +1368,8 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 		snapshotReferralLevel(&order)
 		if err := createOrderWithNo(tx, &order); err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建订单失败，乐器 " + item.InstrumentID})
+			log.Printf("[BatchCreateOrder] create order failed: instrumentID=%s err=%v", item.InstrumentID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建订单失败，请稍后重试"})
 			return
 		}
 		insertInitialTermVersion(tx, &order)
@@ -1375,7 +1379,8 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 			for _, gid := range req.GuarantorIDs {
 				if err := tx.Create(&models.OrderGuarantor{OrderID: order.ID, GuarantorID: gid}).Error; err != nil {
 					tx.Rollback()
-					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "关联担保人失败，乐器 " + item.InstrumentID})
+					log.Printf("[BatchCreateOrder] link guarantor failed: instrumentID=%s guarantorID=%s err=%v", item.InstrumentID, gid, err)
+					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "关联担保人失败，请稍后重试"})
 					return
 				}
 			}
@@ -1395,14 +1400,16 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 		}
 		if err := tx.Create(&contract).Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建合同失败，乐器 " + item.InstrumentID})
+			log.Printf("[BatchCreateOrder] create contract failed: instrumentID=%s err=%v", item.InstrumentID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建合同失败，请稍后重试"})
 			return
 		}
 
 		// Update instrument stock_status
 		if err := tx.Model(&models.Instrument{}).Where("id = ?", item.InstrumentID).Update("stock_status", models.StockStatusRented).Error; err != nil {
 			tx.Rollback()
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "锁定乐器库存失败，乐器 " + item.InstrumentID})
+			log.Printf("[BatchCreateOrder] reserve instrument failed: instrumentID=%s err=%v", item.InstrumentID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "锁定乐器库存失败，请稍后重试"})
 			return
 		}
 
@@ -1439,6 +1446,7 @@ func (h *UserRentalHandler) ListContracts(c *gin.Context) {
 
 	var contracts []models.ElectronicContract
 	if err := db.Where("user_id = ?", userID).Order("generated_at DESC").Find(&contracts).Error; err != nil {
+		log.Printf("[ListContracts] query contracts failed: userID=%s err=%v", userID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询合同失败，请稍后重试"})
 		return
 	}
