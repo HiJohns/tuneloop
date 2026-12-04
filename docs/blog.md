@@ -584,3 +584,4 @@
 - 2026-12-04: 批量处理完成，包含任务: Accepted Plans（仅出计划，未改代码）: #2993（首页价格排序取数瘦身 + 实例缓存：首屏页串行取 total 后其余页并发（3 轮→2 轮）、state 载荷按 11 键卡片白名单裁剪（images≤1）、分类级实例缓存 TTL 60s/LRU 3、可选计时点默认关闭；保留客户端排序与「全量拉取 + 一次性渲染」可见契约（不改 ui.md、不改后端），真机 ≤1.5s 由 Owner 预生产体验版 HAR 回评，未达标按 D9 另立 S2，Rev 1，size:L）
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: (none)｜#2992 review Round 1 REJECTED（Evidence Contract token 漂移：R5/R6 产物缺 R5_MISMATCH=0/R6_MISMATCH=0，R3/R4 断言 token 前缀命名与冻结合同不一致；产品实现本身通过代码/契约/可达性核验）
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2964
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2956, #2967
