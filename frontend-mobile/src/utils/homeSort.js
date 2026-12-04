@@ -17,6 +17,69 @@ export const SORT_PILL_WIDTH = 52
 export const SORT_PAGE_SIZE = 100
 export const MAX_SORT_PAGES = 100
 
+// #2993 D6: the home card only consumes these 11 fields
+// (Home.jsx / pages-weapp/Home.jsx InstrumentCard). `pricing`,
+// `daily_rate_cents` and `stock_status` MUST survive trimming, otherwise the
+// sort price would drift away from the card price (#2355 red line).
+export const HOME_CARD_FIELDS = Object.freeze([
+  'id',
+  'sn',
+  'name',
+  'category_name',
+  'level_name',
+  'cover_image',
+  'thumbnail',
+  'images',
+  'daily_rate_cents',
+  'pricing',
+  'stock_status',
+])
+
+const HOME_CARD_IMAGE_LIMIT = 1
+
+function normalizeCardImages(images) {
+  if (!images) return []
+  let list = images
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list) } catch { return [] }
+  }
+  if (!Array.isArray(list)) return []
+  return list.slice(0, HOME_CARD_IMAGE_LIMIT)
+}
+
+// #2993 C1: keep only the card whitelist; `images` collapses to at most one
+// entry (the card only uses images[0] as a fallback cover).
+export function trimHomeInstrument(instrument) {
+  const source = instrument || {}
+  const trimmed = {}
+  for (const field of HOME_CARD_FIELDS) {
+    trimmed[field] = field === 'images' ? normalizeCardImages(source.images) : source[field]
+  }
+  return trimmed
+}
+
+export function trimHomeInstruments(list) {
+  return (list || []).map(trimHomeInstrument)
+}
+
+// #2993 D2: the first page must stay serial (it carries `total`); every
+// remaining page can be fetched concurrently. Returns the page numbers to
+// request in parallel plus whether the list exceeds the page cap.
+export function planPriceFetchPages({ total, pageSize, firstPageCount, maxPages = MAX_SORT_PAGES }) {
+  const totalCount = Number(total) || 0
+  const size = Number(pageSize) || 0
+  const firstCount = Number(firstPageCount) || 0
+  const cap = Number(maxPages) || 0
+  if (!shouldFetchNextPage({ page: 1, pageSize: size, total: totalCount, received: firstCount })) {
+    return { pages: [], truncated: false }
+  }
+  const neededPages = Math.ceil(totalCount / size)
+  const lastPage = Math.min(neededPages, cap)
+  const pages = []
+  for (let page = 2; page <= lastPage; page += 1) pages.push(page)
+  return { pages, truncated: neededPages > cap }
+}
+
 export function nextSortMode(mode) {
   if (mode === SORT_MODE.DEFAULT) return SORT_MODE.ASC
   if (mode === SORT_MODE.ASC) return SORT_MODE.DESC
