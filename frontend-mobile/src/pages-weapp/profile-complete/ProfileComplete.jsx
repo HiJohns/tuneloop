@@ -157,7 +157,9 @@ export default function ProfileComplete() {
       }
     }
     session.removeItem('pending_registration_session')
-    Taro.redirectTo({ url: '/pages-weapp/face-verify/index', fail: () => Taro.switchTab({ url: '/pages-weapp/home/index', fail: () => {} }) })
+    // #3006：注册/rebind 结束不再把用户锁进核身页——回首页并提示「可稍后实名认证」。
+    dialog.toast(t('注册完成，可稍后完成实名认证'), { duration: 2000 })
+    Taro.switchTab({ url: '/pages-weapp/home/index', fail: () => Taro.reLaunch({ url: '/pages-weapp/home/index', fail: () => {} }) })
   }
 
   const handleRegister = async () => {
