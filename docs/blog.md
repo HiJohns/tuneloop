@@ -605,3 +605,5 @@
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3030, #3024
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3005
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3037, #2882
+- 2026-12-04: 分析批次完成（仅出计划，未改代码）：#3042（gate-wave `TestFieldLabel3030` 夹具缺陷：类型错误面夹具解到 `map[string]int` → `UnmarshalTypeError.Field` 恒空 → 72 行恒落 `FallbackMessage`；改为 `reflect.StructOf` 结构体形（= 生产 gin 绑定形状）+ 新增 `FIELD_MATCH=72` 夹具自证与 `MAP_SHAPED_FALLBACK=1` 负例；`backend/bindmsg/bindmsg.go` 称呼表与 fallback 政策零改动；R2 在波次 commit `c1082193f` 上同码换夹具做红绿隔离（`OLD_TYPE_MSGS=0` → `NEW_TYPE_MSGS=72`）；R4 用 `OUT_DIR=tmp/` 重跑 #3030 R1 契约证明台账修复后可复现且不改他人台账；Rev 1，size:M）。队列已空：无 `status:todo`、无 `accepted + needMore`；8 个 `[Ops-Followup]` 仅带 `waitForConfirm`（设计上不进入流水线）；`status:analysis` 属人工闸门
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2993
