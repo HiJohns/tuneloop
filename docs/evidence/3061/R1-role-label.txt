@@ -1,0 +1,59 @@
+# build=1.0.770d0a1cd0e1 # commit=770d0a1cd0e1bcbfade921fee85762e73463cb33 # dirty=false
+GENERATED_AT_HEAD=770d0a1cd0e1bcbfade921fee85762e73463cb33
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_1=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_2=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_3=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_4=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_5=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_6=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_7=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_8=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_9=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_10=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_11=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_12=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_13=1
+    invite_role_label_3061_test.go:92: I3061_TOKEN LABEL_CASE_14=1
+    invite_role_label_3061_test.go:95: I3061_TOKEN LABEL_CASES=14
+    invite_role_label_3061_test.go:96: I3061_TOKEN LABEL_MISMATCH=0
+    invite_role_label_3061_test.go:97: I3061_TOKEN RAW_CODE_LEAK=0
+    invite_role_label_3061_test.go:98: I3061_TOKEN GO_TEST_DONE=1
+--- PASS: TestInviteRoleLabel3061 (0.00s)
+    invite_role_label_3061_test.go:234: I3061_TOKEN PENDING_ROWS=5
+    invite_role_label_3061_test.go:235: I3061_TOKEN PENDING_LABELS_OK=1
+    invite_role_label_3061_test.go:236: I3061_TOKEN PENDING_RAW_LEAK=0
+    invite_role_label_3061_test.go:237: I3061_TOKEN GO_TEST_DONE=1
+--- PASS: TestListMyPendingInvitations3061 (0.88s)
+    invite_role_label_3061_test.go:306: I3061_TOKEN NOTIF_APPLY_OK=1
+    invite_role_label_3061_test.go:307: I3061_TOKEN NOTIF_SEND_OK=1
+    invite_role_label_3061_test.go:308: I3061_TOKEN GO_TEST_DONE=1
+--- PASS: TestInviteNotificationLabels3061 (0.75s)
+ok  	tuneloop-backend/handlers	2.414s
+TESTS_EXECUTED=3
+TESTS_PASSED=3
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+LABEL_CASES=14
+LABEL_MISMATCH=0
+RAW_CODE_LEAK=0
+PENDING_ROWS=5
+PENDING_LABELS_OK=1
+PENDING_RAW_LEAK=0
+NOTIF_APPLY_OK=1
+NOTIF_SEND_OK=1
+GO_TEST_EXIT=0
+--- FAIL: TestListMyPendingInvitations3061 (0.88s)
+--- PASS: TestInviteNotificationLabels3061 (0.69s)
+FAIL
+FAIL	tuneloop-backend/handlers	2.292s
+FAIL
+NEG_INJECTION_EXIT=1
+NEG_LABEL_MISMATCH=3
+NEG_OLD_MAP_RED=1
+VERIFY_HIT=19
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
