@@ -189,7 +189,8 @@ func ApplySiteMembership(c *gin.Context) {
 		return
 	}
 
-	content := fmt.Sprintf("网点「%s」申请邀请 %s 加入（角色：%s）", site.Name, req.Identifier, inv.Role)
+	// #3061：正文角色走中文标签出口（唯一实现 inviteRoleLabel），不得透出 site_member 业务码。
+	content := fmt.Sprintf("网点「%s」申请邀请 %s 加入（角色：%s）", site.Name, req.Identifier, inviteRoleLabel(inv.Kind, inv.Role))
 	actionData := fmt.Sprintf(`{"invite_id":%q}`, inv.ID)
 	services.NotifyMerchantAdmins(db, tenantID, "invite_application", "新的成员邀请申请",
 		content, inv.ID, "staff_invite", "invite_manage", &actionData)
