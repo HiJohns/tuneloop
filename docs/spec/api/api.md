@@ -1705,6 +1705,7 @@ POST /api/confirmation-sessions/:id/reject
 | site_id | string | 网点 ID (可选) |
 | level_id | string | 级别 ID (可选) |
 | tenant | string | 租户 ID (可选, 不传则返回所有租户) |
+| sort | string | 服务端排序（可选）：`price_asc` / `price_desc`。大小写不敏感、两端去空格；缺省或未知值 → 保持 `created_at DESC`（#3047） |
 
 **响应**:
 ```json
@@ -1739,6 +1740,34 @@ POST /api/confirmation-sessions/:id/reject
 ```
 
 > **金额单位契约矩阵（#1750/#1755/#2047）**：`base_daily_rate`（分）、`daily_rate_cents`（分，权威展示字段）、`pricing` JSONB（元语义，历史写入可能为分——勿用于金额计算）、`pricing-v2`（**分**，#1755 迁移：base_daily_rate/tiers.daily_rate/deposit/shipping_fee 均为分）、`search` 的 `daily_rate_cents`（分）。**写请求（POST/PUT）输入均为元**：单条 `PUT /instruments/:id` 与批量 `PUT /instruments/batch-pricing` 的 `base_daily_rate` 均为**元**，后端 `ToCentsPtr` ×100 转分存库。前端展示价格一律消费分字段 `/100`。
+
+#### 5.1.1.1 服务端价格排序 `sort`（#3047）
+
+**接口**：`GET /api/public/instruments`（只新增查询参数 `sort`，**不新增端点、不改方法**，也不新增 `exclude_status` 等其它参数）。
+
+`sort=price_asc|price_desc` 把「首页价格排序」的排序 owner 从前端迁到 SQL，使价格模式一次请求即可拿到已排序的第一页（首屏 50 条 + 无限滚动）。
+
+**排序价（展示价）口径**——与前端 `frontend-mobile/src/utils/homeSort.js::getHomeDisplayPrice` 逐件一致，唯一期望来源是共享夹具 `backend/testdata/public_instruments_price_sort.json`：
+
+1. **展示价（元）** = `pricing.tiers[].daily_rate` 的**最小正值**（`daily_rate` 允许 JSON 数字或数字字符串）；
+2. 无有效档位 → 回退 `daily_rate_cents / 100`（该字段本身由 `base_daily_rate` 优先、其次 `pricing.daily_rent` 派生）；
+3. 两者皆无（或 ≤0）→ 判为「无价」；
+4. 比较前统一 `ROUND(x, 2)`（对齐前端 `Number(raw.toFixed(2))`），避免 9.004 / 9.005 类双端反序。
+
+**三段分段（顺序固定，`price_desc` 只反转第 1 段）**：
+
+| 段 | 判定 | 排序键 |
+|----|------|--------|
+| 类 0 | `stock_status = 'available'` 且**有价** | 展示价（`price_asc` 升序 / `price_desc` 降序） |
+| 类 1 | `available` 且**无价** | 稳定序 |
+| 类 2 | **非** `available` | 稳定序，恒排于类 0/1 之后（`price_desc` 也不整体反转） |
+
+**稳定序**：`sn ASC, id ASC`（`sn` 为 NULL 时按空字符串处理，与前端 `stableKey` 的 `''` 语义一致；同价/无价/非可租均使用它，同一查询重复调用顺序一致）。
+
+**可见性**：`sort` 模式下服务端**排除** `stock_status IN ('archived','lost')`（与前端 `normalizeHomeInstrumentPages` 的丢弃语义一致，保证 `total` 与实际页长自洽）。本端点**不新增** `exclude_status` 参数。
+
+**缺省不回归**：`sort` 缺省或未知值 → `ORDER BY created_at DESC`，且**不过滤** `archived`/`lost`（与 #2451 契约一致）；`page` / `pageSize`（最大 100）/ `total` 语义不变，`sort` 只影响 `ORDER BY` 与归档/丢失过滤。
+
 
 ### 5.1.2 乐器详情
 
