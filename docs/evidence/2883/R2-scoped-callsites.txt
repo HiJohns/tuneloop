@@ -1,0 +1,22 @@
+# build=1.0.2f0aa72f8 # commit=2f0aa72f8024a873bc3f795ed48df973835547aa # dirty=false
+GENERATED_AT_HEAD=2f0aa72f8024a873bc3f795ed48df973835547aa
+# 8 个调用方站点（B3–B6）走 MessageScoped：作用域称呼命中、业务码 40002 不变、与全局文案不同
+bind_scoped_2883_test.go:182: SCOPED_CALLSITES=8
+bind_scoped_2883_test.go:183: CASE_CODE_UNCHANGED=8
+bind_scoped_2883_test.go:184: CASE_SCOPE_WORD_OK=8
+bind_scoped_2883_test.go:185: CASE_SCOPE_WINS=8
+bind_scoped_2883_test.go:186: CASE_SUBTESTS_FAIL=0
+--- PASS: TestBindScoped2883Callsites (0.96s)
+--- PASS: TestBindScoped2883Callsites/CREATE_INSTRUMENT (0.00s)
+--- PASS: TestBindScoped2883Callsites/UPDATE_INSTRUMENT (0.00s)
+--- PASS: TestBindScoped2883Callsites/BATCH_DELETE_USERS (0.00s)
+--- PASS: TestBindScoped2883Callsites/ACCEPT_INVITE (0.00s)
+--- PASS: TestBindScoped2883Callsites/SEND_STAFF_INVITE (0.00s)
+--- PASS: TestBindScoped2883Callsites/APPLY_MEMBERSHIP (0.00s)
+--- PASS: TestBindScoped2883Callsites/INVITE_MERCHANT (0.00s)
+--- PASS: TestBindScoped2883Callsites/INVITE_PLATFORM (0.00s)
+ZERO_CASE_GUARD_LOG=/tmp/opencode/tuneloop/wt-2883/tmp/gobuild/gtg/go-test.2tKrFj.log
+ZERO_CASE_GUARD=PASS
+# TESTS_EXECUTED=9
+# TESTS_PASSED=9
+GO_TEST_EXIT=0
