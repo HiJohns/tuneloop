@@ -189,7 +189,7 @@ case "$MODE" in
       RAW_HTML="$(grep -cE '<(div|span|img|button|input|textarea|p|select|a)\b' "$PAGE_WXML" 2>/dev/null || true)"
       case "${RAW_HTML:-}" in ''|*[!0-9]*) RAW_HTML=0 ;; esac
       echo "# $PAGE_WXML raw-html lines=$RAW_HTML"
-      echo "# $PAGE_WXML:"; cat "$PAGE_WXML"
+      echo "# $PAGE_WXML:"; cat "$PAGE_WXML"; echo
       emit WEAPP_WXML_RAW_HTML "$RAW_HTML"
 
       # Taro 把中文串转义为 \uXXXX，且静态节点落在共享 base.wxml / 模块 chunk：
