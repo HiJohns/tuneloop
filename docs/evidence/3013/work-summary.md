@@ -31,6 +31,7 @@
 
 ## 验证层级（#2651）
 
+- no-full-gate：计划 Out of Scope 明确「不跑全量 go test ./...」，全量由批次波次承担；本单只跑定向命令。
 - 本单仅跑：go build ./...（exit 0）+ go test ./handlers -run '^TestErrorLog3013_'（23/23 PASS）+ go test ./handlers -run '^$'（exit 0）+ ascii 闸门。
 - 全量 go test ./... 由批次波次承担（Out of Scope 已声明）；未执行全量。
 
