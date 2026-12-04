@@ -110,6 +110,6 @@
 
 ### Remote
 
-``remote: origin/issue-3047@<sha>; fix=aadc00713 pushed=yes; evidence=<sha> pushed=yes``
+`remote: origin/issue-3047 (branch tip = 本轮 evidence commit); fix=aadc00713 pushed=yes; evidence pushed=yes`
 
 *Model: DeepSeek V4.1 Flash 1017*
