@@ -1037,8 +1037,12 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
   "message": "success",
   "data": {
     "purged": 1,
-    "failed": [{ "user_id": "…", "error": "not an orphan (pending/org/age check failed)" }],
-    "notes": ["IAM purge 不会清理 user_task_queues …"]
+    "resolved_iam_not_found": 1,
+    "failed": [
+      { "user_id": "…", "error": "not an orphan (pending/org/age check failed)" },
+      { "user_id": "…", "error": "PurgeUserWithToken returned status 404: {\"error\":\"user not found\"}", "resolved": true }
+    ],
+    "notes": ["IAM purge 不会清理 user_task_queues …", "iam-not-found resolved: …"]
   }
 }
 ```
@@ -1047,9 +1051,11 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `purged` | number | IAM 删除成功的账号数（含台账行；台账行清理成功后置 `status=resolved`） |
+| `purged` | number | IAM 删除成功的账号数（含台账行；台账行清理成功后置 `status=resolved`）。**IAM 业务 404 收敛的台账行不计入** |
+| `resolved_iam_not_found` | number | IAM 明确回答「账号不存在」（业务 404）而收敛为 `resolved` 的台账行数（#2839） |
 | `failed` | array | 未清理项，每项含 `user_id` 与 `error`；台账行的失败项额外带 `reason`（`bind_failed`/`local_tx_failed`） |
-| `notes` | string[] | 后续动作提示（**字符串数组**，不是单个字符串） |
+| `failed[].resolved` | boolean | 仅当该条是「IAM 业务 404 → 台账行已收敛」时为 `true`；其余失败项无该字段（#2839） |
+| `notes` | string[] | 后续动作提示（**字符串数组**，不是单个字符串）；IAM 业务 404 收敛时追加 `iam-not-found resolved: <id>` |
 
 **语义（D5，List/Purge 同源）**：清理前用与 `List` **同一**候选来源（同一新端点、同一回退）
 实时复核；**台账 open 行**（#2773）与扫描命中行同为候选，台账行不要求满足四条判定（其形态是
@@ -1057,9 +1063,21 @@ active + 已带组织关系）。回退路径下对「不在旧列表」的 ID �
 本地 `users` 已存在该 `iam_sub` → 拒绝（`refuse to purge`）；既非台账行且不满足四条 → 进
 `failed` 的 `not an orphan`；`purged` 只统计 IAM 删除成功者。
 
-**台账行关闭语义（#2773 D5）**：仅当 IAM 删除成功才把该行置 `status=resolved`（写
+**台账行关闭语义（#2773 D5，#2839 修订）**：仅当 IAM 删除成功才把该行置 `status=resolved`（写
 `resolved_at`/`resolved_by`），**不删除行**（留审计）；IAM 拒绝时该行保持 `open` 并在
 `failed` 中返回原因——「看得见但清不掉」必须显式可见，不得假装成功。
+
+**D5 的显式例外（#2839）**：当 IAM 明确回答「账号不存在」（`DELETE /api/v1/users/{id}/purge`
+返回 404 且响应体是业务错误体 `{"error":"…"}`）时，台账行同样置 `status=resolved`，
+`resolved_by = iam-not-found:<actor>`（actor = 操作者 user id），行保留审计；
+响应 `data.failed[]` 该条带 `resolved=true`，`notes` 追加 `iam-not-found resolved: <id>`，
+并计入 `data.resolved_iam_not_found`（`purged` 不增加）。以下情况**不属于**该例外，
+台账行保持 `open`：
+
+- **403**（上游拒绝，如 `only namespace admin can purge users`）——权限问题不是「账号不存在」；
+- **5xx**（上游故障）——可重试；
+- **transport 404**（响应体为空 / 纯文本 `404 page not found` / HTML）——表示 IAM 构建缺少该路由，
+  不是账号不存在，误判会错误关闭仍存在的账号。
 
 复核调用失败与 `List` 走**同一出口**（#2733）：瞬时失败 `50200` + 固定中文、持久配置失败
 `50015`；响应 `message` 不包含上游原文（上游 JSON 只进日志）。

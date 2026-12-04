@@ -1011,9 +1011,40 @@ func (c *IAMClient) PurgeUserWithToken(token, userID string) error {
 		return fmt.Errorf("PurgeUserWithToken request failed: %w", err)
 	}
 	if statusCode != http.StatusOK {
-		return fmt.Errorf("PurgeUserWithToken returned status %d: %s", statusCode, string(respBody))
+		// #2839 D2：非 200 必须返回**类型化**上游错误，调用方（台账 purge）才能区分
+		// 「IAM 明确回答账号不存在（业务 404）」与「路由缺失（transport 404）」「403/5xx」。
+		// D7：对外文案保持改造前逐字一致（`PurgeUserWithToken returned status <n>: <body>`），
+		// 因此用 purgeUserHTTPError 包一层——共享类型的 Error() 对 403 输出
+		// `permission denied: <body>`（#2598 口径），直接复用会改变本调用方的对外文案。
+		return &purgeUserHTTPError{inner: &IAMClientHTTPError{
+			Op:     "PurgeUserWithToken",
+			Status: statusCode,
+			Body:   string(respBody),
+		}}
 	}
 	return nil
+}
+
+// purgeUserHTTPError 是 PurgeUserWithToken 非 200 的对外错误形态（#2839 D7）：
+// Error() 保持改造前的 `PurgeUserWithToken returned status <n>: <body>` 文案，
+// 同时通过 Unwrap 暴露 *IAMClientHTTPError，使 errors.As / errors.Is 判定不变
+// （403 → ErrIAMForbidden、ClassifyIAMFailure 的上游状态提取）。
+type purgeUserHTTPError struct {
+	inner *IAMClientHTTPError
+}
+
+func (e *purgeUserHTTPError) Error() string {
+	if e == nil || e.inner == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("%s returned status %d: %s", e.inner.Op, e.inner.Status, e.inner.Body)
+}
+
+func (e *purgeUserHTTPError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.inner
 }
 
 // ListPendingUsersWithToken lists IAM users with status=pending using the caller's
