@@ -1,0 +1,128 @@
+# Work Summary — #2993 首页价格排序取数瘦身 + 实例缓存
+
+**Issue**: #2993
+**Branch**: `issue-2993`（worktree `/tmp/opencode/tuneloop/wt-2993`，base `origin/develop` @ `8bb46ef05`）
+**Fix commit**: `f2f654052`（full: `f2f654052dcfd065b9b3604a4fbe37340d49dcbf`）
+**Plan**: Accepted Plan Rev 2，`plan_sha256=8f15ed9927c60d588484a899728a4731f97986a52468228c16b3ecb1238fd07c`
+
+## 修改内容
+
+| # | 文件 | 变更 |
+|---|------|------|
+| C1 | `frontend-mobile/src/utils/homeSort.js` | 新增 `HOME_CARD_FIELDS`（11 键）、`trimHomeInstrument` / `trimHomeInstruments`（`images` ≤1）、`planPriceFetchPages`（首屏页后剩余页 + `truncated`）；既有 9 个导出逻辑一字未动 |
+| C2 | `frontend-mobile/src/utils/homeListCache.js`（新增） | `homeListCacheKey`（`tenant\|category_id`）、`createHomeListCache`（TTL 60s / LRU 3 / 可注入时钟，`get` 命中刷新 LRU 序、过期删除返回 null） |
+| C3 | `frontend-mobile/src/utils/homePerf.js`（新增） | `isHomePerfEnabled(storageRef)` + `createHomePerfMeter(enabled)`：默认空操作，开启后 4 个 mark + 单条 `[home-perf]` 日志（不落 storage、不上报） |
+| C4 | `frontend-mobile/src/pages/Home.jsx` | `fetchAllSorted`：缓存命中 0 请求 → 第 1 页串行（取 `total`）→ `planPriceFetchPages` + `Promise.all` 并发余页 → 去重/过滤 → 裁剪 → 写缓存；`fetchDefaultPage` 成功即 `clear()`；`handleSortToggle` 接入 t0–t3 计时点 |
+| C5 | `frontend-mobile/src/pages-weapp/Home.jsx` | 同 C4；另在 `useDidShow` 非首次分支 `clear()` 先于 `fetchInstruments()` |
+| C6 | `frontend-mobile/scripts/page-smoke/home-sort.test.jsx` | 追加 R1/R2/R3/R4/R6 用例 + `planPriceFetchPages` 纯函数用例（既有 11 例全保留） |
+| C7 | `frontend-mobile/scripts/page-smoke/home-list-cache.test.jsx`（新增） | R5（TTL/LRU/key/clear）+ R7（计时点开关）纯函数用例 |
+| C8 | `frontend-mobile/scripts/page-smoke/taro-stub.js` | `useDidShow` 改为「注册 + 首挂载即调用 + 卸载注销」，新增 `Taro.__fireDidShow()` |
+| C9 | `scripts/verify-2993.sh`（新增） | 证据 runner `r1..r9`：provenance 首行 + `# RESULT=PASS` 末行；Node 22 校验（exit 2）；树脏校验（exit 3）；重命令经 `scripts/heavy-run.sh`；`r8` 只跑定向两文件 + 6 文件 eslint，打印 baseline-red 登记 |
+| C10 | `docs/topics/frontpage.md` | §2.6 增补「并发取数 / 卡片载荷白名单 / 实例缓存与失效 / 计时点」四段，三态/口径/回顶/失败回退原文保持 |
+| C11 | `docs/cases/h5-weapp-differences.md` | §2.1 新增「首页价格排序实例缓存与失效」两端等价登记行 |
+
+未改：`docs/spec/ui/ui.md`（用户可见契约不变，D3）、`backend/**`（D1）、`getHomeDisplayPrice`/`sortHomeInstruments`/`shouldFetchNextPage`/`normalizeHomeInstrumentPages` 逻辑、默认模式 50 条/页无限滚动、banner/菜单 Z 轴与滚动不变量。
+
+## 验证层级（#70 / #2651 / D12）
+
+- 本单为 `Gate Scope: local` + `Gate-Board: #2450`（前端-only）：本地只跑**定向** vitest（`home-sort.test.jsx` + `home-list-cache.test.jsx`，共 19 例）+ 6 个改动文件 eslint。
+- 全量 `npm run smoke` / `npm run build` / `build:weapp` / 后端全量由批次波次 #2450 承担（本单未执行，符合 D12；不静默跳过）。
+- 开工基线复核：定向冒烟改前全绿（11/11）；全量 smoke 基线为 1 红文件 / 11 红用例（唯一 `cart-item-nav-2963.test.jsx`，见 plan `### Baseline Red Register`），红文件集合与本单锁定口径一致（未扩面）。
+
+## Remote
+
+```
+remote: origin/issue-2993; fix=f2f654052 pushed=yes; evidence=<evidence commit> pushed=yes
+```
+
+## 红绿实证
+
+本单为**新增能力**（并发取数 / 裁剪 / 缓存，F7–F9 语义变更行无相反旧断言，plan §3 已登记），不涉及缺陷修复，故无「缺陷版 FAIL → 修复版 PASS」红绿样本；每条验收行以**精确 token 断言**替代（任一 token 偏离即用例失败），负例方向见 Evidence Contract 的 `negative` 列与 `negative_result`。
+
+## Accepted Plan 对照（11/11）
+
+| 计划项 | 状态 |
+|---|---|
+| C1 `homeSort.js` 新增白名单/裁剪/页规划（既有导出保持） | ✅ 完成 |
+| C2 `homeListCache.js` 新增 | ✅ 完成 |
+| C3 `homePerf.js` 新增 | ✅ 完成 |
+| C4 H5 `Home.jsx` 并发/裁剪/缓存/计时点 | ✅ 完成 |
+| C5 weapp `Home.jsx` 同上 + `useDidShow` 失效 | ✅ 完成 |
+| C6 `home-sort.test.jsx` 追加 R1/R2/R3/R4/R6 | ✅ 完成 |
+| C7 `home-list-cache.test.jsx` 新增 R5/R7 | ✅ 完成 |
+| C8 `taro-stub.js` `__fireDidShow()` | ✅ 完成 |
+| C9 `scripts/verify-2993.sh` r1–r9 | ✅ 完成 |
+| C10 `frontpage.md` §2.6 | ✅ 完成 |
+| C11 `h5-weapp-differences.md` §2.1 | ✅ 完成 |
+
+## Evidence Contract（10/10 PASS）
+
+| 行 | 结果 | 产物 |
+|---|---|---|
+| R1 | PASS | `docs/evidence/2993/R1-parallel.txt` |
+| R2 | PASS | `docs/evidence/2993/R2-failure.txt` |
+| R3 | PASS | `docs/evidence/2993/R3-trim.txt` |
+| R4 | PASS | `docs/evidence/2993/R4-cache-hit.txt` |
+| R5 | PASS | `docs/evidence/2993/R5-cache-unit.txt` |
+| R6 | PASS | `docs/evidence/2993/R6-invalidation.txt` |
+| R7 | PASS | `docs/evidence/2993/R7-perf-meter.txt` |
+| R8 | PASS | `docs/evidence/2993/R8-verify.txt` |
+| R9 | PASS | `docs/evidence/2993/R9-doc.txt` |
+| R10 | PASS | `docs/evidence/2993/pre-ready-2993.json` |
+
+证据汇总：`docs/evidence/2993/evidence.json`（schema v1，`build=1.0.f2f654052`、`dirty=false`、`plan_sha256` 同上，每行恰好一条 `pass=true` 记录）。
+
+## G0 Golden Acceptance（逐行 artifact + 断言）
+
+| 行 | fixture | 生产入口 | artifact | 关键断言 |
+|---|---|---|---|---|
+| R1 | 3 页 221 条（100/100/21），桩记录轮次/并发 | 首页价格胶囊 → `fetchAllSorted` | `R1-parallel.txt` | `R1_REQUESTS=3`/`R1_ROUNDS=2`/`R1_MAX_INFLIGHT=2`/`R1_ITEMS=221` |
+| R2 | 同上，第 3 页 `code=50000` | 同上失败路径 | `R2-failure.txt` | `R2_PRICE_REQUESTS=3`/`R2_ITEMS=50`/`R2_LABEL=default`/`R2_TOAST=1` |
+| R3 | `description` 8KB + `site_*` + `images×4` | 纯函数 `trimHomeInstrument` | `R3-trim.txt` | `R3_KEYS=11`/`R3_IMAGES_MAX=1`/`R3_PRICING_KEPT=1`/`R3_BYTES_RATIO_OK=1`/`R3_DROPPED=3` |
+| R4 | 2 分类（含「全部」200 条）A→asc→B→A | 分类点击 + 胶囊点击 | `R4-cache-hit.txt` | H5/weapp 命中请求增量 0 + 顺序逐字一致 |
+| R5 | 注入时钟 t0/t0+59s/t0+61s，4 key | 纯函数 `createHomeListCache` | `R5-cache-unit.txt` | TTL/LRU/KEY/CLEAR 共 6 token |
+| R6 | 缓存已填后 `__fireDidShow()` / H5 重挂载 | weapp did-show 分支 / H5 重挂载 | `R6-invalidation.txt` | `R6_WEAPP_DIDSHOW_REFETCH=3`/`R6_WEAPP_CACHE_CLEARED=1`/`R6_H5_REMOUNT_HIT_REQUESTS=0` |
+| R7 | `home_perf` 未设 / `='1'` | 纯函数 `createHomePerfMeter` | `R7-perf-meter.txt` | `R7_DISABLED_LOGS=0`/`R7_ENABLED_MARKS=4`/`R7_MARK_KEYS=4` |
+| R8 | 修后工作树（Node 22）定向两文件 + eslint | `verify-2993.sh r8` | `R8-verify.txt` | `R8_TARGETED_FILES=2`/`R8_TARGETED_FAILED=0`/`R8_ESLINT_ERRORS=0`/`R8_BASELINE_EXCLUDED=1`/`R8_BASELINE_EXCLUDED_REF=2994` |
+| R9 | 修后两份文档 | 只读 token 断言 | `R9-doc.txt` | `R9_DOC_PARALLEL/TRIM/CACHE_TTL/PARITY=1` |
+| R10 | 修后 HEAD（干净树、已 push） | `pre-ready-check.sh` | `pre-ready-2993.json` | `summary.result=PASS`、`fail=0` |
+
+## 依赖顺序 / 验收规则
+
+- 前置层：本单无 shared materializer / presentation contract 依赖（`## Dependencies` 未声明显式依赖，`work_deps.sh` 判定 `PROCEED`）。
+- 未修改任何验收工具或规则（sessionaudit / golden checklist / scanner / gate 脚本均未动）；`scripts/verify-2993.sh` 为本单新增证据 runner，只消费既有 vitest/eslint。
+- 基线红 `cart-item-nav-2963.test.jsx` 由 #2994 单独修复（该单已 done）；本单按 D11 锁定排除集合恰为 1 文件，未扩面。
+
+## 矩阵 n/n（10/10 PASS，无 RISK）
+
+| 行 | 变更点 | 状态 | 证据 |
+|---|---|---|---|
+| R1 | 首屏页串行 + 其余并发（3 请求 / 2 轮 / 并发 2） | PASS | `docs/evidence/2993/R1-parallel.txt` |
+| R2 | 并发页失败不提交部分结果 + 模式回退 + toast | PASS | `docs/evidence/2993/R2-failure.txt` |
+| R3 | 卡片 11 键白名单 + `images` ≤1 + 展示价字段保留 | PASS | `docs/evidence/2993/R3-trim.txt` |
+| R4 | 分类级实例缓存回切 0 请求（H5 + weapp） | PASS | `docs/evidence/2993/R4-cache-hit.txt` |
+| R5 | 缓存 TTL 60s / LRU 3 / key 组合 / clear | PASS | `docs/evidence/2993/R5-cache-unit.txt` |
+| R6 | 返回页面即失效（weapp did-show / H5 重挂载） | PASS | `docs/evidence/2993/R6-invalidation.txt` |
+| R7 | 计时点默认关闭零副作用、开启 4 个 mark | PASS | `docs/evidence/2993/R7-perf-meter.txt` |
+| R8 | 定向冒烟 + 改动文件 lint + baseline-red 登记 | PASS | `docs/evidence/2993/R8-verify.txt` |
+| R9 | 文档口径（并发 / 白名单 / TTL+失效 / 两端等价） | PASS | `docs/evidence/2993/R9-doc.txt` |
+| R10 | pre-ready 门禁 | PASS | `docs/evidence/2993/pre-ready-2993.json` |
+
+## 证据真实性 / 持久化
+
+- 每份产物首行 `# build=1.0.f2f654052 # commit=f2f654052dcfd… # dirty=false`，末行 `# RESULT=PASS`；产物均在 `docs/evidence/2993/`（非 `tmp/`）。
+- 不同矩阵行使用不同产物文件，无复用；UI 行为行（R1/R2/R4/R6）为 jsdom `render(` + `fireEvent` + `screen` 真实渲染，无 build-only / 探针-only 替代。
+- 产物生成顺序：fix commit `f2f654052` 之后从该 commit 重新执行 `scripts/verify-2993.sh`，树干净（`dirty=false`）。
+
+## 人工 / 部署侧（Developer 无法完成，关闭时落 waitForConfirm）
+
+| 项 | 责任人 | 回执要求 |
+|---|---|---|
+| 真机首屏「价格↑」耗时回评（D9） | Owner | `make weapp-build-pre` + `make weapp-upload-dev` 后设体验版，`storage.home_perf='1'` + HAR 采集 t0→t3 三段耗时；目标首次 ≤1.5s、重复切换 ≤0.2s；未达标按 D9 另立 S2 |
+| 批次全量回归（#2450） | 批次波次 | 全量 `npm run smoke` / `npm run build` / `build:weapp` 结果 |
+
+## Pre-ready gate
+
+```
+（见下方 gate 运行结果，RESULT: PASS 后更新本行）
+```

@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "issue": 2993,
+  "build": "1.0.f2f654052",
+  "commit": "f2f654052dcfd065b9b3604a4fbe37340d49dcbf",
+  "dirty": false,
+  "plan_sha256": "8f15ed9927c60d588484a899728a4731f97986a52468228c16b3ecb1238fd07c",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2993 (branch issue-2993, base origin/develop 8bb46ef05); node v22.23.5 via nvm 22 (Taro v4 requires Node 22); vitest 2.1.9 + jsdom, taro-stub shim; heavy commands via scripts/heavy-run.sh (host heavy-lock); targeted suites only (home-sort.test.jsx + home-list-cache.test.jsx) per Gate Scope: local / batch board #2450; HEAD=f2f654052dcfd065b9b3604a4fbe37340d49dcbf",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2993.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/R1-parallel.txt"
+      ],
+      "assert": "exit 0；产物首行 provenance；含 R1_REQUESTS=3、R1_ROUNDS=2、R1_MAX_INFLIGHT=2、R1_ITEMS=221、R1_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：3 页 fixture（100/100/21，total=221）下一次价格胶囊点击 → pageSize=100 请求共 3 次、按批次记 2 轮（page1 串行拿 total → page2+page3 Promise.all 并发）、观测最大并发 2、渲染条目 221；R1_REQUESTS=3 / R1_ROUNDS=2 / R1_MAX_INFLIGHT=2 / R1_ITEMS=221 / R1_OK=1（见 R1-parallel.txt）。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "首屏仍串行（轮次为 3）或并发度仅为 1 或渲染条目非 221 或末行非 PASS → 失败",
+      "negative_result": "负例方向（用例逐 token 断言，任一偏离即失败）：仍按 3 轮串行 → R1_ROUNDS=3；只并发不先取 total → R1_ROUNDS≠2；未并发 → R1_MAX_INFLIGHT=1；条目被去重/过滤错 → R1_ITEMS≠221。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2993.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/R2-failure.txt"
+      ],
+      "assert": "exit 0；含 R2_PRICE_REQUESTS=3、R2_ITEMS=50、R2_LABEL=default、R2_TOAST=1、R2_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：第 3 页返回 code=50000 时价格请求仍为 3 次，但列表保持默认模式 50 条、胶囊回退到「价格⇅」（R2_LABEL=default）、toast 触发 1 次（window.alert 计数），无部分结果提交：R2_PRICE_REQUESTS=3 / R2_ITEMS=50 / R2_LABEL=default / R2_TOAST=1 / R2_OK=1。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "提交了部分结果（渲染条目为 200）或胶囊未回退（仍停在 asc）或未提示 toast → 失败",
+      "negative_result": "负例方向：提交了部分结果 → R2_ITEMS=200/221 而非 50；胶囊停在 asc → R2_LABEL=asc；未提示 → R2_TOAST=0；并发页失败被吞掉继续成功 → 请求数或列表非期望值。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2993.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/R3-trim.txt"
+      ],
+      "assert": "exit 0；含 R3_KEYS=11、R3_IMAGES_MAX=1、R3_PRICING_KEPT=1、R3_BYTES_RATIO_OK=1、R3_DROPPED=3、R3_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：重载荷 fixture（description 8KB + site_name/site_address/site_phone + images×4）经 trimHomeInstrument → 键数 11（= HOME_CARD_FIELDS 长度）、images 长度 1、pricing/daily_rate_cents/stock_status 逐字保留、JSON 字节比 ≤0.75、description/site_address/images[1..] 三处被丢弃：R3_KEYS=11 / R3_IMAGES_MAX=1 / R3_PRICING_KEPT=1 / R3_BYTES_RATIO_OK=1 / R3_DROPPED=3 / R3_OK=1。",
+      "expected": "6 个 token 全为期望值",
+      "negative": "展示价脱钩（pricing 被裁掉）或 images 超过 1 张或字节比未下降 → 失败",
+      "negative_result": "负例方向：未裁剪 → R3_KEYS>>11 且 R3_DROPPED=0；把 pricing/daily_rate_cents 裁掉 → R3_PRICING_KEPT=0（排序价与卡片价脱钩，#2355 红线）；images 未收敛 → R3_IMAGES_MAX=0；字节比未下降 → R3_BYTES_RATIO_OK=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2993.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/R4-cache-hit.txt"
+      ],
+      "assert": "exit 0；含 R4_H5_HIT_REQUESTS=0、R4_WEAPP_HIT_REQUESTS=0、R4_H5_ORDER_STABLE=1、R4_WEAPP_ORDER_STABLE=1、R4_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：H5 与 weapp 各跑一次「全部→asc→钢琴→全部」：回切「全部」的 pageSize=100 请求增量为 0（命中实例缓存），且回切后条目顺序与首次 asc 逐字一致：R4_H5_HIT_REQUESTS=0 / R4_WEAPP_HIT_REQUESTS=0 / R4_H5_ORDER_STABLE=1 / R4_WEAPP_ORDER_STABLE=1 / R4_OK=1。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "命中后仍发 3 次请求（缓存未生效）或回切后顺序与首次不一致 → 失败",
+      "negative_result": "负例方向：缓存未生效 → 回切时命中请求增量 3（≠0）；命中但取到别分类/旧排序 → ORDER_STABLE=0；键未含 tenant → 跨租户串数据（R5_KEY_TENANT=0 亦会红）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2993.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/R5-cache-unit.txt"
+      ],
+      "assert": "exit 0；含 R5_TTL_HIT=1、R5_TTL_EXPIRED_MISS=1、R5_LRU_EVICTED=1、R5_KEY_TENANT=1、R5_KEY_EMPTY=1、R5_CLEAR_EMPTIES=1、R5_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：注入时钟 t0 / t0+59s / t0+61s → 59s 命中、61s 过期未命中；4 个 key 顺序写入后上限 3 且最久未用者被淘汰；key 区分 tenant（t1|c1）且空值归一为空串；clear() 后 size=0 且读不到旧值：R5_TTL_HIT=1 / R5_TTL_EXPIRED_MISS=1 / R5_LRU_EVICTED=1 / R5_KEY_TENANT=1 / R5_KEY_EMPTY=1 / R5_CLEAR_EMPTIES=1 / R5_OK=1。",
+      "expected": "7 个 token 全为期望值",
+      "negative": "过期仍命中或 LRU 不淘汰或 key 不区分 tenant → 失败",
+      "negative_result": "负例方向：TTL 判反（59s 未命中）→ R5_TTL_HIT=0；过期仍命中 → R5_TTL_EXPIRED_MISS=0；未淘汰最久未用 → R5_LRU_EVICTED=0；键不含 tenant → R5_KEY_TENANT=0；空值未归一 → R5_KEY_EMPTY=0；clear 后仍可读 → R5_CLEAR_EMPTIES=0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2993.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/R6-invalidation.txt"
+      ],
+      "assert": "exit 0；jsdom render( + fireEvent + screen 计数；含 R6_WEAPP_DIDSHOW_REFETCH=3、R6_WEAPP_CACHE_CLEARED=1、R6_H5_REMOUNT_HIT_REQUESTS=0、R6_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：weapp 缓存已填后在 act() 内触发 Taro.__fireDidShow() → 先 clear 再重取，price 请求增量 3（若被缓存挡住则为 0）；H5 cleanup() 后重新 render 再切 asc → 未复用旧缓存（命中数 0，因重挂载产生新实例缓存后重新请求）：R6_WEAPP_DIDSHOW_REFETCH=3 / R6_WEAPP_CACHE_CLEARED=1 / R6_H5_REMOUNT_HIT_REQUESTS=0 / R6_OK=1。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "weapp 第二次 show 未重取（被缓存挡住）或 H5 重挂载复用旧缓存 → 失败",
+      "negative_result": "负例方向：weapp 返回页面未清缓存 → DIDSHOW_REFETCH=0（被缓存挡住）；清了但没重取 → 增量非 3；H5 若把缓存放模块级全局 → 重挂载后 0 请求（命中数 1）→ 断言失败。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2993.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/R7-perf-meter.txt"
+      ],
+      "assert": "exit 0；含 R7_DISABLED_LOGS=0、R7_ENABLED_MARKS=4、R7_MARK_KEYS=4、R7_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：关闭态（home_perf 未设置）mark/dump 零日志（R7_DISABLED_LOGS=0）；开启态（'1'）4 个 mark 全记录、dump 输出单条 [home-perf] 且键集合恰为 t0_sort_click/t1_pages_loaded/t2_sorted/t3_rendered；getItem 抛异常时 isHomePerfEnabled 返回 false：R7_ENABLED_MARKS=4 / R7_MARK_KEYS=4 / R7_OK=1。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "关闭态仍打日志（R7_DISABLED_LOGS>0）或开启态 mark 不足 4 个 → 失败",
+      "negative_result": "负例方向：关闭态仍打日志 → R7_DISABLED_LOGS>0；开启态 mark 缺失 → R7_ENABLED_MARKS<4 或 R7_MARK_KEYS<4；dump 多条日志或多/少键 → R7_OK=0。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2993.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/R8-verify.txt"
+      ],
+      "assert": "exit 0；含 R8_TARGETED_FILES=2、R8_TARGETED_FAILED=0、R8_ESLINT_ERRORS=0、R8_BASELINE_EXCLUDED=1、R8_BASELINE_EXCLUDED_REF=2994、R8_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：定向 vitest 两文件（home-sort.test.jsx + home-list-cache.test.jsx）= 2 个文件、failed 0；6 个改动文件 eslint error=0；baseline-red 排除集合恰为 1 个文件（scripts/page-smoke/cart-item-nav-2963.test.jsx）并绑定 #2994，且未混入定向集合：R8_TARGETED_FILES=2 / R8_TARGETED_FAILED=0 / R8_ESLINT_ERRORS=0 / R8_BASELINE_EXCLUDED=1 / R8_BASELINE_EXCLUDED_REF=2994 / R8_OK=1。",
+      "expected": "6 个 token 全为期望值",
+      "negative": "定向用例出现失败（TARGETED_FAILED>0）或 eslint error>0 或排除集合不等于 1 个文件 / 未绑定 #2994 / 该行执行了全量 smoke → 失败",
+      "negative_result": "负例方向：定向文件出现失败 → R8_TARGETED_FAILED>0；eslint error>0 → R8_ESLINT_ERRORS>0；排除集合为 0 或多于 1 个文件 → R8_BASELINE_EXCLUDED≠1；未绑定 #2994 → REF 不符；r8 内执行全量 smoke（无文件参数）→ 违反 D12（脚本固定带文件参数，且 pre-ready P20 反向校验）。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-2993.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/R9-doc.txt"
+      ],
+      "assert": "exit 0；含 R9_DOC_PARALLEL=1、R9_DOC_TRIM=1、R9_DOC_CACHE_TTL=1、R9_DOC_PARITY=1、R9_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：docs/topics/frontpage.md §2.6 含「并发取数（#2993）」「卡片载荷白名单（#2993）」「TTL 60s、LRU 3 条」；docs/cases/h5-weapp-differences.md §2.1 含「首页价格排序实例缓存与失效」行：R9_DOC_PARALLEL=1 / R9_DOC_TRIM=1 / R9_DOC_CACHE_TTL=1 / R9_DOC_PARITY=1 / R9_OK=1。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "文档未记录并发或缓存 TTL 或缺失两端等价登记 → 失败",
+      "negative_result": "负例方向：文档未记录并发/白名单/缓存 TTL/失效或缺失两端等价登记 → 对应 R9_DOC_* = 0。",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2993 --summary-file docs/evidence/2993/work-summary.md --changed-files docs/evidence/2993/changed-files.txt --evidence-file docs/evidence/2993/evidence.json --report docs/evidence/2993/pre-ready-2993.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2993/pre-ready-2993.json"
+      ],
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "actual": "PASS：pre-ready-check 报告 summary.result=PASS、summary.fail=0；P12（Evidence Contract 10 行齐全、产物存在）/ P13（fix+evidence 已 push、fix 为 origin/issue-2993 祖先）/ P14（provenance 与产物首行一致）/ P17（plan snapshot 与最新 Accepted Plan 评论一致）均 PASS，P5 按 Gate Scope: local 绑定批次看板 #2450。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行 / P13 未 push / P14 provenance 失配 / P5 E_GATE_SCOPE_UNBOUND） → 失败",
+      "negative_result": "负例方向：缺 Row 或产物缺失 → P12 FAIL；未 push → P13 FAIL；evidence 的 commit/build/dirty 与产物首行不一致 → P14 FAIL；plan snapshot 旧 → P17 FAIL；Gate Scope: local 未绑定 OPEN 的 type:batch 看板 → P5 E_GATE_SCOPE_UNBOUND。",
+      "pass": true
+    }
+  ]
+}
