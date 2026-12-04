@@ -122,11 +122,13 @@ evidence bundle：`docs/evidence/2949/evidence.json`（schema v1；build=1.0.f9b
 - 全量产物在 `docs/evidence/batch/2026-12-03-2949/`（full-gate.txt 入库；full-gate.log 与 full-gate-baseline.log 按仓库 .gitignore 的 *.log 规则只保留本机，不随提交入库），本单只引用，不在行级证据里跑全量（P20 N/A）。
 - 红/绿两段使用**不同** per-row 测试库名（如 tuneloop_test_2949_r8red / tuneloop_test_2949_r8），避免夹具互相污染。
 - DDL 只落在一次性/专用测试库（tuneloop_test_2949_r*、<base>_p4drill）；不触碰 dev / 预生产 / 生产库。
+- R7-gate.txt 是「门禁输出本身」：写入期间该文件处于被 truncate 状态，会被 git 视作工作树改动。为让 provenance 反映**源码树**状态（fix commit 干净），
+  执行 r7 期间对该单个文件使用 git update-index --assume-unchanged，跑完后立即恢复标记并把 PASS 产物入库；除该输出文件外工作树在开跑时为空。
 
 ## Dependency Order / 验收规则
 
 - Dependencies: none；批次看板 #2450 只是全量 gate 的消费方，不是实现前置。
-- 本单**未**修改任何验收工具/规则（未改 `scripts/pre-ready-check.sh`、`scripts/batch-gate.sh`、`scripts/check_rounds.py`）；`scripts/verify-2949.sh` 是本单新增的行级执行器，只做提取/比对，不合成语义 token。
+- 本单**未**修改任何验收工具/规则（工作流侧的 pre-ready-check.sh、batch-gate.sh、check_rounds.py 均未改动）；`scripts/verify-2949.sh` 是本单新增的行级执行器，只做提取/比对，不合成语义 token。
 - Rev 3 的 D12（F7 只换 actor、断言不动）与 D13（r6 用预期文件集 + `docs/evidence/**` 白名单）已按计划落地。
 
 ## 测试保真
