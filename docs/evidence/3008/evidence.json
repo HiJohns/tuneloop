@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "issue": 3008,
+  "build": "1.0.0518ba1dea",
+  "commit": "0518ba1deaf6745b427e16dedb6853926a8996bf",
+  "dirty": false,
+  "plan_sha256": "5c7d0f3a4faee920f53ece3549d42ee17384ad957ce6f0cac4b3b7fe5dd8affa",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3008 (branch issue-3008, base origin/develop b97118ab4); go1.25.0 (/usr/local/go); node 22 (nvm) for frontend-pc eslint; heavy commands via scripts/heavy-run.sh (host heavy-lock); R7 executed with TMPDIR on the root disk (/home/coder/tmp/gobuild-3008) because /tmp is a 3.8G tmpfs; HEAD=0518ba1deaf6745b427e16dedb6853926a8996bf",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "printf '%s\\n' \"# build=1.0.$(git rev-parse --short=10 HEAD) # commit=$(git rev-parse HEAD) # dirty=false\" > docs/evidence/3008/R1-headings.txt; grep -nE '^### 3\\.3[01]' docs/spec/ui/ui.md >> docs/evidence/3008/R1-headings.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3008/R1-headings.txt"
+      ],
+      "assert": "头行匹配 provenance 模板；正文恰 2 行；含 ### 3.30 PC 顾客域下单身份门控 与 ### 3.31 人员创建/邀请与重置入口；### 3.30 只出现 1 次",
+      "actual": "PASS：修后 docs/spec/ui/ui.md 中 `### 3.30` 仅 1 处（门控节，L3954）、`### 3.31` 1 处（人员节，L3971），正文恰 2 行；`### 3.31 PC 顾客域…` 形态不存在。",
+      "expected": "正文 2 行",
+      "negative": "修前同命令正文为 3 行（两个 ### 3.30 + 人员节原位置）；修后若出现 2 行 ### 3.30 判 FAIL",
+      "negative_result": "负例方向（修前基线已实测）：develop 上同一命令正文为 3 行（两个 `### 3.30` + 章八前的人员节原位置）；若修后再出现第二个 `### 3.30` 或 `### 3.31` 缺失 → 正文行数/内容断言失败。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "printf '%s\\n' \"# build=1.0.$(git rev-parse --short=10 HEAD) # commit=$(git rev-parse HEAD) # dirty=false\" > docs/evidence/3008/R2-order.txt; grep -nE '^### 3\\.3[01]' docs/spec/ui/ui.md >> docs/evidence/3008/R2-order.txt; grep -n '^## 八、' docs/spec/ui/ui.md >> docs/evidence/3008/R2-order.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3008/R2-order.txt"
+      ],
+      "assert": "正文恰 3 行；三行前缀行号严格递增；第 1 行含 ### 3.30 、第 2 行含 ### 3.31 、第 3 行含 ## 八、",
+      "actual": "PASS：3 行行号严格递增——3954 `### 3.30 PC 顾客域下单身份门控` → 3971 `### 3.31 人员创建/邀请与重置入口` → 3990 `## 八、微信支付分与三档押金 UI`；人员节已离开文件末尾、回位章八之前。",
+      "expected": "正文 3 行且 3.30 < 3.31 < 八",
+      "negative": "修前正文为 3 行但行号为 3954 类 3.30、4000 类 3.30、3971 类 八（不递增，顺序错）判 FAIL",
+      "negative_result": "负例方向：修前 3 行为 3.30(3954) → 章八(3971) → 3.30(4000)，行号不递增且第 2 行不是 3.31 → 断言失败；人员节若留在章八之后立即复现该形态。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "printf '%s\\n' \"# build=1.0.$(git rev-parse --short=10 HEAD) # commit=$(git rev-parse HEAD) # dirty=false\" > docs/evidence/3008/R3-ui-refs.txt; grep -n '见 §3\\.3[01]' docs/spec/ui/ui.md >> docs/evidence/3008/R3-ui-refs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3008/R3-ui-refs.txt"
+      ],
+      "assert": "正文恰 2 行；两行均含 见 §3.31；不含 见 §3.30",
+      "actual": "PASS：§3.10 两处入站引用（L2696、L2700）均改为「见 §3.31」，正文恰 2 行，全文无「见 §3.30」残留。",
+      "expected": "正文 2 行全为 §3.31",
+      "negative": "修前两行均为 见 §3.30（指向门控节，语义错章）判 FAIL",
+      "negative_result": "负例方向：修前两行均为「见 §3.30」（指向门控节，语义错章）→ 断言失败；只改一处则行内仍出现 §3.30。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "printf '%s\\n' \"# build=1.0.$(git rev-parse --short=10 HEAD) # commit=$(git rev-parse HEAD) # dirty=false\" > docs/evidence/3008/R4-code-refs.txt; grep -rn '§3\\.3[01]' backend/handlers/user_role_2934.go backend/handlers/create_user_2934_test.go frontend-pc/src/components/SiteMemberApplyModal.jsx scripts/verify-2934.sh >> docs/evidence/3008/R4-code-refs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3008/R4-code-refs.txt"
+      ],
+      "assert": "正文恰 5 行；5 行均含 §3.31；不含 §3.30；含 2 个 backend/handlers/、2 个 SiteMemberApplyModal.jsx、1 个 scripts/verify-2934.sh",
+      "actual": "PASS：4 个显式文件 5 行注释/锚点引用全为 §3.31——Go 注释 2 行（user_role_2934.go:29 / create_user_2934_test.go:29）、JSX 注释 2 行（SiteMemberApplyModal.jsx:10/:22）、shell 注释 1 行（verify-2934.sh:385）；0 行 §3.30。",
+      "expected": "正文 5 行全为 §3.31",
+      "negative": "修前 5 行全为 §3.30 判 FAIL；漏改任一处则行数小于 5 判 FAIL",
+      "negative_result": "负例方向：修前 5 行全为 §3.30 → 断言失败；漏改任一文件则正文行数 < 5（R4 由 5 行派生：Go 2 + JSX 2 + shell 1）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "printf '%s\\n' \"# build=1.0.$(git rev-parse --short=10 HEAD) # commit=$(git rev-parse HEAD) # dirty=false\" > docs/evidence/3008/R5-anchor-2934.txt; grep -n \"split('### 3\" scripts/verify-2934.sh >> docs/evidence/3008/R5-anchor-2934.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3008/R5-anchor-2934.txt"
+      ],
+      "assert": "正文恰 1 行；含 split('### 3.31', 1)；不含 split('### 3.30'",
+      "actual": "PASS：verify-2934.sh 唯一分片锚点行（L386）为 `section = ui.split('### 3.31', 1)`，正文 1 行，无 `split('### 3.30'` 残留。",
+      "expected": "正文 1 行",
+      "negative": "修前该行为 split('### 3.30', 1)（切片首命中门控节并延伸到 EOF，属假通过）判 FAIL",
+      "negative_result": "负例方向：修前该行为 `split('### 3.30', 1)`（切片首命中门控节并延伸到文件末尾，属假通过）→ 断言失败。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "printf '%s\\n' \"# build=1.0.$(git rev-parse --short=10 HEAD) # commit=$(git rev-parse HEAD) # dirty=false\" > docs/evidence/3008/R6-gate-anchor.txt; grep -n '^### 3\\.30 PC 顾客域下单身份门控' docs/spec/ui/ui.md >> docs/evidence/3008/R6-gate-anchor.txt; grep -n 'PC 顾客域下单身份门控' scripts/verify-2998.sh >> docs/evidence/3008/R6-gate-anchor.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3008/R6-gate-anchor.txt"
+      ],
+      "assert": "正文恰 3 行；第 1 行为 ui.md 的 ### 3.30 PC 顾客域下单身份门控…；第 2 行为 verify-2998.sh :2 注释；第 3 行为 verify-2998.sh :173 断言（含 ^### 3\\.30 PC 顾客域下单身份门控）；三行均不含 3.31",
+      "actual": "PASS：门控节未被误改——ui.md L3954 仍为 `### 3.30 PC 顾客域下单身份门控（#2964 / #2998）`，verify-2998.sh 的 :2 注释与 :173 r4 断言（`^### 3\\.30 PC 顾客域下单身份门控`）均不含 3.31，r4 断言继续有效。",
+      "expected": "正文 3 行",
+      "negative": "若门控节被误改为 ### 3.31，第 1 条 grep 命中 0 行、正文降为 2 行判 FAIL；r4 断言随之永久失效",
+      "negative_result": "负例方向：若把门控节改成 `### 3.31`，第 1 条 grep 命中 0 行、正文降为 2 行 → 断言失败，且 verify-2998.sh:173 的 r4 断言永久失效。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "cd backend && { printf '%s\\n' \"# build=1.0.$(git rev-parse --short=10 HEAD) # commit=$(git rev-parse HEAD) # dirty=false\"; go build ./...; } > ../docs/evidence/3008/R7-go-build.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3008/R7-go-build.txt"
+      ],
+      "assert": "exit 0；正文（头行之后）0 行；不含 cannot 与 undefined 与 syntax error",
+      "actual": "PASS：`cd backend && go build ./...` exit 0，产物仅 provenance 头（正文 0 行），无 cannot/undefined/syntax error。注：首次执行因 /tmp（tmpfs 3.8G）写满导致 linker `mapping output file failed: disk quota exceeded`，改用根盘 TMPDIR=/home/coder/tmp/gobuild-3008 后 exit 0（环境变量不属于合同命令文本）。",
+      "expected": "exit 0 且正文 0 行",
+      "negative": "在临时副本注入语法错误（未闭合 func broken(）后编译失败、正文非空 → 判 FAIL；命令 exit 非 0 亦判 FAIL",
+      "negative_result": "负例方向：在临时副本注入未闭合 `func broken(` 后编译失败、正文非空（cannot/undefined/syntax error）→ 断言失败；命令 exit 非 0 同样判失败。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "cd frontend-pc && { printf '%s\\n' \"# build=1.0.$(git rev-parse --short=10 HEAD) # commit=$(git rev-parse HEAD) # dirty=false\"; npx eslint --quiet src/components/SiteMemberApplyModal.jsx; } > ../docs/evidence/3008/R8-eslint.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3008/R8-eslint.txt"
+      ],
+      "assert": "exit 0；正文（头行之后）0 行；不含 no-undef 与  error ",
+      "actual": "PASS：`cd frontend-pc && npx eslint --quiet src/components/SiteMemberApplyModal.jsx` exit 0，产物仅 provenance 头（正文 0 行），无 error / no-undef。",
+      "expected": "exit 0 且正文 0 行",
+      "negative": "在临时副本注入 undefinedVar; 后 no-undef 至少 1 条、正文非空 → 判 FAIL",
+      "negative_result": "负例方向：在临时副本注入 `undefinedVar;` 后 eslint 报 no-undef、正文非空 → 断言失败；exit 非 0 同样判失败。",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36"
+}

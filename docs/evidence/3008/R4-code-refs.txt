@@ -1,0 +1,6 @@
+# build=1.0.0518ba1dea # commit=0518ba1deaf6745b427e16dedb6853926a8996bf # dirty=false
+backend/handlers/user_role_2934.go:29:// docs/spec/ui/ui.md §3.31 的 403 文案逐字一致。
+backend/handlers/create_user_2934_test.go:29:// roleGuardMessage2934 与 ui.md §3.31 的 403 文案逐字一致。
+frontend-pc/src/components/SiteMemberApplyModal.jsx:10:// 被邀请人只按手机号/邮箱定位），填了也发不出去（ui.md §3.31 同口径）。
+frontend-pc/src/components/SiteMemberApplyModal.jsx:22:/** 提交成功文案（与 ui.md §3.31 一致，禁止改写为「已加入」）。 */
+scripts/verify-2934.sh:385:# §3.31：申请弹窗字段 = 手机号或邮箱 / 角色 / 备注，且没有「姓名」字段。
