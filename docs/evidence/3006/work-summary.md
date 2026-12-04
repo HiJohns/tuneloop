@@ -19,7 +19,7 @@
 
 1. B1 `renderExitControls()` + 4 个调用点（status-only / 能力加载中 / auto / 桌面微信）→ 完成。
 2. B2 rebind 落地改回首页 + 可稍后认证（face-verify 命中 0）→ 完成。
-3. B3 `ui.md` §2.6.2a-1 四段口径 → 完成。
+3. B3 `docs/spec/ui/ui.md` §2.6.2a-1 四段口径 → 完成。
 4. B4 两个测试文件（R1 七状态 + 点击 + 负例 / H5 回归；R3 守卫 + 注入负例）→ 完成。
 5. B5 证据与门禁（`scripts/verify-3006.sh` r1–r4 + pre-ready 报告）→ 完成。
 
@@ -39,10 +39,10 @@
 
 | 变更点（矩阵行） | 状态 | 证据 |
 |---|---|---|
-| R1 weapp 七个静态状态（loading / verified / 无证件照 / pending_review / 能力加载中 / 自动核身 / 桌面微信）各自同时具备「返回」与「暂不实名认证」出口，且点击行为符合 `goBack`/`goToProfile` | PASS | `docs/evidence/3006/R1-weapp-exits.txt` |
+| R1 weapp 七个静态状态（loading / verified / 无证件照 / pending_review / 能力加载中 / 自动核身 / 桌面微信）各自同时具备「返回」与「暂不实名认证」出口，且点击行为符合 goBack/goToProfile | PASS | `docs/evidence/3006/R1-weapp-exits.txt` |
 | R2 H5 卡片态与逃生入口不退化，点击回「我的」 | PASS | `docs/evidence/3006/R2-h5-exit.txt` |
 | R3 注册/rebind 落地不再强制进核身页，且落到首页（不留在原地） | PASS | `docs/evidence/3006/R3-rebind-landing.txt` |
-| R4 `ui.md §2.6.2a-1` 口径：仅下单/支付拦截、禁止全局 redirect、任何状态可退出且 5 类状态列全（含 auto / 能力加载中） | PASS | `docs/evidence/3006/R4-docs.txt` |
+| R4 ui.md §2.6.2a-1 口径：仅下单/支付拦截、禁止全局 redirect、任何状态可退出且 5 类状态列全（含 auto / 能力加载中） | PASS | `docs/evidence/3006/R4-docs.txt` |
 | R5 pre-ready 门禁（静态 + 证据 + 批次绑定） | PASS | `docs/evidence/3006/pre-ready-3006.json` |
 
 ### Pre-ready gate
