@@ -1,16 +1,16 @@
 {
   "issue": 2993,
-  "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2993/tmp/pre-ready-2993.zsVJHM/plan.md",
+  "overall": "FAIL",
+  "plan": "/tmp/opencode/tuneloop/wt-2993/tmp/pre-ready-2993.cfg7Yf/plan.md",
   "plan_sha256": "9c9fe3e679b0207c3a378aec85788197e8bfb2dc6a73c1b678dd33031d1cc383",
-  "config_sha": "5a6267ed52caf3501e1ad8a7208199012f2e675c",
+  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
-    "build": "1.0.fc6b6d9d9",
-    "commit": "fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e",
+    "build": "1.0.eb37b65c0",
+    "commit": "eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6",
     "dirty": false
   },
   "summary": "docs/evidence/2993/work-summary.md",
-  "timestamp": "20261204-165256",
+  "timestamp": "20261204-132427",
   "checks": [
     {
       "id": "P1",
@@ -24,13 +24,13 @@
     },
     {
       "id": "P3",
-      "status": "PASS",
-      "detail": "all referenced evidence paths exist and are durable"
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: home-list-cache.test.jsx home-sort.test.jsx scripts/page-smoke/cart-item-nav-2963.test.jsx"
     },
     {
       "id": "P4",
-      "status": "WARN",
-      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+      "status": "N/A",
+      "detail": "--dry-run: skipped 1 affected command(s)"
     },
     {
       "id": "P12",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (5a6267ed52caf3501e1ad8a7208199012f2e675c)"
+      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
     },
     {
       "id": "P15",
@@ -79,8 +79,8 @@
     },
     {
       "id": "P6",
-      "status": "PASS",
-      "detail": "all changed files are declared in the Accepted Plan"
+      "status": "FAIL",
+      "detail": "changed files not declared in the plan (Architect approval required): docs/evidence/2993/token-reconcile.txt"
     },
     {
       "id": "P7",

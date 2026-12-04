@@ -9,10 +9,10 @@ docs/evidence/2993/R7-perf-meter.txt
 docs/evidence/2993/R8-verify.txt
 docs/evidence/2993/R9-doc.txt
 docs/evidence/2993/changed-files.txt
-docs/evidence/2993/claim-base.json
 docs/evidence/2993/evidence.json
 docs/evidence/2993/plan.md
 docs/evidence/2993/pre-ready-2993.json
+docs/evidence/2993/token-reconcile.txt
 docs/evidence/2993/work-summary.md
 docs/topics/frontpage.md
 frontend-mobile/scripts/page-smoke/home-list-cache.test.jsx

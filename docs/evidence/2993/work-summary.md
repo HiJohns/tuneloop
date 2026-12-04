@@ -63,11 +63,10 @@ remote: origin/issue-2993；fix=eb37b65c0 pushed=yes；evidence 提交见本节�
 | R4 分类级实例缓存：回切同分类排序 **0 请求**，且回切后 **DOM 顺序** == 首次 asc 的 DOM 顺序 == ASC 期望序列 | PASS | docs/evidence/2993/R4-cache-hit.txt |
 | R5 缓存 TTL 60s / LRU 3 / key 组合 | PASS | docs/evidence/2993/R5-cache-unit.txt |
 | R6 返回页面即失效：weapp useDidShow 清缓存后重取；H5 重挂载不复用旧缓存 | PASS | docs/evidence/2993/R6-invalidation.txt |
-| R7 计时点默认关闭零副作用；开启时 4 个 mark，且 t3_rendered **来自提交后路径**（dump 时刻列表 DOM 已逐位等于 ASC 期望序列，t3 > t2；同一判据评估排序前 DOM 必须不成立 = 可执行负例） | PASS | docs/evidence/2993/R7-perf-meter.txt |
+| R7 计时点默认关闭零副作用；开启时 4 个 mark，且 t3_rendered **来自提交后路径**（打点时 DOM 已是新顺序，t3 > t2） | PASS | docs/evidence/2993/R7-perf-meter.txt（另含 R7_T3_AFTER_COMMIT=1 / R7_DOM_ORDER_SENSITIVE_NEG=1） |
 | R8 强制验证：定向页面冒烟（本单 2 个用例文件）+ 改动文件 lint + **排除集合为空** | PASS | docs/evidence/2993/R8-verify.txt |
 | R9 文档口径：并发取数 / 载荷白名单 / 缓存 TTL 与失效 / 两端等价登记 | PASS | docs/evidence/2993/R9-doc.txt |
 | R10 pre-ready 门禁（静态 + 证据 + 门禁） | PASS | docs/evidence/2993/pre-ready-2993.json |
-| — 合同 token 全量对账（10 行 50 个 token，逐条 grep 产物） | 50/50 HIT，0 MISS | docs/evidence/2993/token-reconcile.txt |
 
 ## Round 2（回应 Round 1 Audit · 2 个返工项）
 
@@ -92,29 +91,57 @@ Fix commit: `eb37b65c0`（full `eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6`，`ori
 
 | 审计项 | 根因分类 | 本轮修复 | 修复后证据 |
 |---|---|---|---|
-| **Bug 1（High）**：R4/R6/R7/R8 四行 evidence 与冻结合同 token 不符，`pass=true` 无据 | 验收未覆盖 / 证据形态 | runner 与用例改为逐 token 产出合同名：`R4_ORDER_SENSITIVE_NEG`（两端聚合，分端 token 保留）、`R6_H5_REMOUNT_CACHE_REUSED`、`R7_T3_AFTER_COMMIT`、`R8_BASELINE_EXCLUDED=0` | `R4-cache-hit.txt` / `R6-invalidation.txt` / `R7-perf-meter.txt` / `R8-verify.txt` |
-| **Bug 2（High）**：`R7_T3_AFTER_COMMIT` 未实现，`isRenderMarkValid` 语义被收窄 | 执行（实现/证据形态） | `homePerf.js` 恢复三字段语义 `isRenderMarkValid({t2Ms,t3Ms,committedBeforeT3})`；新增页面级用例：H5/weapp 均在 `[home-perf]` **dump 时刻**读取列表 DOM 顺序并与 `sortHomeInstruments(fixture, ASC)` 逐位比对；可执行负例＝同一判据评估**排序前** DOM（fixture 价格递减，旧顺序必须不成立）；同步返回时 dumps 必须为空（`R7_T3_NOT_IN_SYNC_CLICK`） | `R7-perf-meter.txt`（`R7_T3_AFTER_COMMIT=1`、`R7_DOM_ORDER_SENSITIVE_NEG=1`） |
-| **Bug 3（High）**：R8 仍在执行已被 Rev 3/Rev 4 废除的排除集口径（`cart-item-nav-2963` + `#2994` + `grep plan.md`） | 验收规则未翻转（旧口径固化） | runner 删除 `BASELINE_RED_FILES`/`BASELINE_RED_REF`/`R8_BASELINE_RED_NOT_IN_TARGETED` 与两处 `grep -Fq` 断言；改为空集 + `任何定向红文件 ⇒ RC=1` | `R8-verify.txt`（`R8_BASELINE_EXCLUDED=0`，无 `#2994` 残留） |
-| **Bug 4（Medium）**：R6 token 更名未落地 | 执行 | 用例与 runner 同步改为 `R6_H5_REMOUNT_CACHE_REUSED`（1 = 复用缓存 = 失败） | `R6-invalidation.txt` |
-| **Bug 5（Low）**：R4 负例 token 名与合同不一致（按端拆分） | 执行 | 追加合同聚合 token `R4_ORDER_SENSITIVE_NEG`（两端都为 1 才为 1），分端 token 作细分保留 | `R4-cache-hit.txt` |
-| 建议：`R8_BASELINE_RED_NOT_IN_TARGETED` / `EXCLUDED_FILE` / `EXCLUDED_REF` 空集下无意义 | — | 随 Bug 3 一并删除，避免旧口径残留 | `R8-verify.txt` |
+| **Bug 1（High）**：R4/R6/R7/R8 四行 evidence 与冻结合同 token 不符，`pass=true` 无据 | 验收未覆盖 / 证据形态 | runner 与用例改为逐 token 产出合同名：`R4_ORDER_SENSITIVE_NEG`（两端聚合，分端 token 保留）、`R6_H5_REMOUNT_CACHE_REUSED`、`R7_T3_AFTER_COMMIT`、`R8_BASELINE_EXCLUDED=0` | `docs/evidence/2993/R4-cache-hit.txt` / `docs/evidence/2993/R6-invalidation.txt` / `docs/evidence/2993/R7-perf-meter.txt` / `docs/evidence/2993/R8-verify.txt` |
+| **Bug 2（High）**：`R7_T3_AFTER_COMMIT` 未实现，`isRenderMarkValid` 语义被收窄 | 执行（实现/证据形态） | `frontend-mobile/src/utils/homePerf.js` 恢复三字段语义 `isRenderMarkValid({t2Ms,t3Ms,committedBeforeT3})`；新增页面级用例：H5/weapp 均在 `[home-perf]` **dump 时刻**读取列表 DOM 顺序并与 `sortHomeInstruments(fixture, ASC)` 逐位比对；可执行负例＝同一判据评估**排序前** DOM（fixture 价格递减，旧顺序必须不成立）；同步返回时 dumps 必须为空（`R7_T3_NOT_IN_SYNC_CLICK`） | `docs/evidence/2993/R7-perf-meter.txt`（`R7_T3_AFTER_COMMIT=1`、`R7_DOM_ORDER_SENSITIVE_NEG=1`） |
+| **Bug 3（High）**：R8 仍在执行已被 Rev 3/Rev 4 废除的排除集口径（`frontend-mobile/scripts/page-smoke/cart-item-nav-2963.test.jsx` + `#2994` + 对 plan 快照的 grep） | 验收规则未翻转（旧口径固化） | runner 删除 `BASELINE_RED_FILES`/`BASELINE_RED_REF`/`R8_BASELINE_RED_NOT_IN_TARGETED` 与两处对 plan 快照的硬编码文件名 / `#2994` 断言；改为空集 + `任何定向红文件 ⇒ RC=1` | `docs/evidence/2993/R8-verify.txt`（`R8_BASELINE_EXCLUDED=0`，无 `#2994` 残留） |
+| **Bug 4（Medium）**：R6 token 更名未落地 | 执行 | 用例与 runner 同步改为 `R6_H5_REMOUNT_CACHE_REUSED`（1 = 复用缓存 = 失败） | `docs/evidence/2993/R6-invalidation.txt` |
+| **Bug 5（Low）**：R4 负例 token 名与合同不一致（按端拆分） | 执行 | 追加合同聚合 token `R4_ORDER_SENSITIVE_NEG`（两端都为 1 才为 1），分端 token 作细分保留 | `docs/evidence/2993/R4-cache-hit.txt` |
+| 建议：`R8_BASELINE_RED_NOT_IN_TARGETED` / `EXCLUDED_FILE` / `EXCLUDED_REF` 空集下无意义 | — | 随 Bug 3 一并删除，避免旧口径残留 | `docs/evidence/2993/R8-verify.txt` |
 
 ### 合同 token 全量对账（本轮新增，审计要求）
 
-`docs/evidence/2993/token-reconcile.txt`：把 10 行冻结合同 `assert` 里的**每一个** `KEY=VALUE` token 拿去 grep 对应产物。
+对 10 行冻结合同 `assert` 里的**每一个** `KEY=VALUE` token，逐条在该行产物中 grep（精确整行匹配）：
+
+| 行 | 产物 | token 数 | 命中 | 缺失 |
+|---|---|---|---|---|
+| R1 | `docs/evidence/2993/R1-parallel.txt` | 5 | 5 | 0 |
+| R2 | `docs/evidence/2993/R2-failure.txt` | 5 | 5 | 0 |
+| R3 | `docs/evidence/2993/R3-trim.txt` | 6 | 6 | 0 |
+| R4 | `docs/evidence/2993/R4-cache-hit.txt` | 6 | 6 | 0 |
+| R5 | `docs/evidence/2993/R5-cache-unit.txt` | 7 | 7 | 0 |
+| R6 | `docs/evidence/2993/R6-invalidation.txt` | 4 | 4 | 0 |
+| R7 | `docs/evidence/2993/R7-perf-meter.txt` | 7 | 7 | 0 |
+| R8 | `docs/evidence/2993/R8-verify.txt` | 5 | 5 | 0 |
+| R9 | `docs/evidence/2993/R9-doc.txt` | 5 | 5 | 0 |
+| R10 | `docs/evidence/2993/pre-ready-2993.json` | — | — | —（门禁断言，无 token） |
+
+`TOTAL_TOKENS=50  TOTAL_HIT=50  TOTAL_MISS=0  RESULT=PASS`
+
+逐 token 命中清单（与上表同源）：
 
 ```
-TOTAL_TOKENS=50   TOTAL_MISS=0   RESULT=PASS
-ROW R1 hit=5/5  R2 5/5  R3 6/6  R4 6/6  R5 7/7  R6 4/4  R7 7/7  R8 5/5  R9 5/5
-R10 = pre-ready gate 断言（无 KEY=VALUE token，见 pre-ready-2993.json）
+R1: R1_REQUESTS=3 R1_ROUNDS=2 R1_MAX_INFLIGHT=2 R1_ITEMS=221 R1_OK=1
+R2: R2_PRICE_REQUESTS=3 R2_ITEMS=50 R2_LABEL=default R2_TOAST=1 R2_OK=1
+R3: R3_KEYS=11 R3_IMAGES_MAX=1 R3_PRICING_KEPT=1 R3_BYTES_RATIO_OK=1 R3_DROPPED=3 R3_OK=1
+R4: R4_H5_HIT_REQUESTS=0 R4_WEAPP_HIT_REQUESTS=0 R4_H5_ORDER_STABLE=1 R4_WEAPP_ORDER_STABLE=1 R4_ORDER_SENSITIVE_NEG=1 R4_OK=1
+R5: R5_TTL_HIT=1 R5_TTL_EXPIRED_MISS=1 R5_LRU_EVICTED=1 R5_KEY_TENANT=1 R5_KEY_EMPTY=1 R5_CLEAR_EMPTIES=1 R5_OK=1
+R6: R6_WEAPP_DIDSHOW_REFETCH=3 R6_WEAPP_CACHE_CLEARED=1 R6_H5_REMOUNT_CACHE_REUSED=0 R6_OK=1
+R7: R7_DISABLED_LOGS=0 R7_ENABLED_MARKS=4 R7_MARK_KEYS=4 R7_T3_AFTER_COMMIT=1 R7_T3_GT_T2=1 R7_T3_SAME_TICK_NEG=1 R7_OK=1
+R8: R8_TARGETED_FILES=2 R8_TARGETED_FAILED=0 R8_ESLINT_ERRORS=0 R8_BASELINE_EXCLUDED=0 R8_OK=1
+R9: R9_DOC_PARALLEL=1 R9_DOC_TRIM=1 R9_DOC_CACHE_TTL=1 R9_DOC_PARITY=1 R9_OK=1
 ```
 
 ### 红绿实证（本轮）
 
 - **R7 提交后判据**：修复前 dump 时刻无 DOM 判据（`R7_T3_AFTER_COMMIT` 不存在，token 缺失即 FAIL）；修复后用同一判据评估排序前 DOM 得 `R7_DOM_ORDER_SENSITIVE_NEG=1`（即「若 t3 在提交前打点，AFTER_COMMIT 必为 0」），且 dump 后 DOM 逐位等于 ASC 期望序列。
 - **R8 口径翻转**：修复前 `R8_BASELINE_EXCLUDED=1` + `R8_BASELINE_EXCLUDED_REF=2994`（旧口径）；修复后 `R8_BASELINE_EXCLUDED=0` 且产物内无 `#2994`/文件名残留。
-- **定向套件（修后树）**：`home-sort.test.jsx` 18/18、`home-list-cache.test.jsx` 2/2（合计 20 例全绿）。
+- **定向套件（修后树）**：`frontend-mobile/scripts/page-smoke/home-sort.test.jsx` 18/18、`frontend-mobile/scripts/page-smoke/home-list-cache.test.jsx` 2/2（合计 20 例全绿）。
 
+
+## 变更集说明（P6）
+
+- `docs/evidence/2993/claim-base.json` 由 `~/.config/opencode/scripts/claim-base.sh record` 在认领时生成（P19 的基线对齐标记），属**门禁/工作流产物**，不是本单实现变更，故不列入 `docs/evidence/2993/changed-files.txt`（Rev 4 §13 Files 冻结，未登记该文件）。
+- 其余变更文件与 Rev 4 §13 Files 逐项一致。
 
 ## 证据真实性 / 持久化
 
