@@ -14,10 +14,10 @@
       "artifacts": [
         "docs/evidence/3005/R1-h5-checkout.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `H5_CACHE_BEFORE_DIALOG=1`、`H5_CANCEL_NO_NAV=1`、`H5_TARGET_FACE=1`、`H5_TARGET_IDPHOTO=1`、`H5_CACHE_FAIL_MSG=1`、`R1_OK=1`；不含 `WEAPP_` 与 `R2_`；末行 `# RESULT=PASS",
+      "assert": "exit 0；首行 provenance；含 H5_CACHE_BEFORE_DIALOG=1、H5_CANCEL_NO_NAV=1、H5_TARGET_FACE=1、H5_TARGET_IDPHOTO=1、H5_CACHE_FAIL_MSG=1、R1_OK=1；**不含** WEAPP_ 与 R2_；末行 # RESULT=PASS",
       "actual": "PASS：H5_CACHE_BEFORE_DIALOG=1、H5_CANCEL_NO_NAV=1、H5_TARGET_FACE=1、H5_TARGET_IDPHOTO=1、H5_CACHE_FAIL_MSG=1、R1_OK=1；产物仅含 `H5_*`/`R1_OK` 6 行（Rev 2 D12 按行过滤，无 `WEAPP_`/`R2_` 串味）；首行 provenance `# build=1.0.6ac7f6ef3 # commit=6ac7f6ef3… # dirty=false`，末行 '# RESULT=PASS'。用例为 jsdom 真实 render（H5 Checkout）+ fetch 打桩 + dialog.confirm 受控 Promise + MemoryRouter LocationProbe。",
-      "expected": "6 个 token 全为期望值，且产物不含他行 token",
-      "negative": "暂存发生在对话框之后、取消后仍导航、`reasons` 未分流、暂存失败仍称「已暂存」、产物混入 `WEAPP_`/`R2_` token → 失败",
+      "expected": "6 个 token 全为期望值",
+      "negative": "暂存发生在对话框之后、取消后仍导航、reasons 未分流、暂存失败仍称「已暂存」、产物混入 R2 token → 失败",
       "negative_result": "PASS（红绿实证 + 组内负例）：把 4 个调用点还原到 fix 父提交 0e2c2e6da → 同一用例文件 4 failed、H5_* 全 0、R1_OK=0；组内负例方向：暂存后置于对话框 / 取消仍导航 / 未按 reasons 分流 / 暂存失败仍称已暂存 → 对应 token 变 0。串味负例（Rev 2 直接取证）：本行上一版产物（fix commit 75ebee9f4）在 `docs/evidence/3005/R1-h5-checkout.txt` 里同时含 `WEAPP_CACHE_BEFORE_DIALOG=0`…`R2_OK=0`（`git show e3d17bbcd:docs/evidence/3005/R1-h5-checkout.txt`），即 Round 1 Bug 3；现行脚本按行过滤，并在检出他行 token 时输出 `TOKEN_LEAK=weapp-in-r1` 且 RC=1。",
       "pass": true
     },
@@ -28,10 +28,10 @@
       "artifacts": [
         "docs/evidence/3005/R2-weapp-checkout.txt"
       ],
-      "assert": "exit 0；含 `WEAPP_CACHE_BEFORE_DIALOG=1`、`WEAPP_CANCEL_NO_NAV=1`、`WEAPP_TARGET_FACE=1`、`WEAPP_TARGET_IDPHOTO=1`、`R2_OK=1`；不含 `H5_` 与 `R1_`；末行 `# RESULT=PASS",
+      "assert": "exit 0；含 WEAPP_CACHE_BEFORE_DIALOG=1、WEAPP_CANCEL_NO_NAV=1、WEAPP_TARGET_FACE=1、WEAPP_TARGET_IDPHOTO=1、R2_OK=1；**不含** H5_ 与 R1_；末行 # RESULT=PASS",
       "actual": "PASS：WEAPP_CACHE_BEFORE_DIALOG=1、WEAPP_CANCEL_NO_NAV=1、WEAPP_TARGET_FACE=1、WEAPP_TARGET_IDPHOTO=1、R2_OK=1；产物仅含 `WEAPP_*`/`R2_OK` 5 行（无 `H5_`/`R1_`）；目标断言为 `/pages-weapp/face-verify/index` 与 `/pages-weapp/profile/edit/index`（Taro.navigateTo spy），末行 '# RESULT=PASS'。",
-      "expected": "5 个 token 全为期望值，且产物不含他行 token",
-      "negative": "weapp 侧未同步（只改 H5）、产物混入 `H5_`/`R1_` token → 失败",
+      "expected": "5 个 token 全为期望值",
+      "negative": "weapp 侧未同步、产物混入 R1 token → 失败",
       "negative_result": "PASS（红绿实证）：同一用例在 fix 父提交 0e2c2e6da 上 4 failed、WEAPP_* 全 0、R2_OK=0；若只改 H5 未改 weapp 副本 → WEAPP_* 全 0（R1 绿而 R2 红）；串味负例由脚本 `TOKEN_LEAK=h5-in-r2` 兜底。",
       "pass": true
     },
@@ -42,7 +42,7 @@
       "artifacts": [
         "docs/evidence/3005/R3-identity-gate.txt"
       ],
-      "assert": "exit 0；含 `TARGET_IDPHOTO=1`、`TARGET_FACE=1`、`TARGET_UNKNOWN_IDPHOTO=1`、`MSG_CACHED_HONEST=1`、`MSG_UNCACHED_NO_CLAIM=1`、`LANDING_H5=1`、`LANDING_WEAPP=1`、`R3_OK=1`；末行 `# RESULT=PASS",
+      "assert": "exit 0；含 TARGET_IDPHOTO=1、TARGET_FACE=1、TARGET_UNKNOWN_IDPHOTO=1、MSG_CACHED_HONEST=1、MSG_UNCACHED_NO_CLAIM=1、LANDING_H5=1、LANDING_WEAPP=1、R3_OK=1；末行 # RESULT=PASS",
       "actual": "PASS：TARGET_IDPHOTO=1、TARGET_FACE=1、TARGET_UNKNOWN_IDPHOTO=1、MSG_CACHED_HONEST=1、MSG_UNCACHED_NO_CLAIM=1、LANDING_H5=1、LANDING_WEAPP=1、R3_OK=1（node --test，4 组用例全过）。",
       "expected": "8 个 token 全为期望值",
       "negative": "未知 reasons 跳核身、未暂存却称「已暂存」、落点仍为核身页 → 失败",
@@ -56,10 +56,10 @@
       "artifacts": [
         "docs/evidence/3005/R4-payment-landing.txt"
       ],
-      "assert": "exit 0；含 `PAYMENT_FACE_VERIFY_HITS=0`、`PAYMENT_LANDING_HOME=1`、`R4_OK=1`；末行 `# RESULT=PASS",
+      "assert": "exit 0；含 PAYMENT_FACE_VERIFY_HITS=0、PAYMENT_LANDING_HOME=1、R4_OK=1；末行 # RESULT=PASS",
       "actual": "PASS：PAYMENT_FACE_VERIFY_HITS=0（两个 Payment 文件均不再出现 face-verify）、PAYMENT_LANDING_REF_FILES=2（两端均 import postMembershipLanding）、PAYMENT_LANDING_HOME=1、R4_OK=1；末行 '# RESULT=PASS'。",
       "expected": "3 个 token 全为期望值",
-      "negative": "任一 Payment 文件仍引用核身页、会员成功后未落到首页 → 失败",
+      "negative": "任一 Payment 文件仍引用核身页、会员成功后未落首页 → 失败",
       "negative_result": "PASS（负例方向）：任一 Payment 文件仍含 face-verify → PAYMENT_FACE_VERIFY_HITS>0 → R4_OK=0；会员成功分支未接 postMembershipLanding → PAYMENT_LANDING_REF_FILES!=2 → R4_OK=0。",
       "pass": true
     },
@@ -70,7 +70,7 @@
       "artifacts": [
         "docs/evidence/3005/pre-ready-3005.json"
       ],
-      "assert": "jq` 断言 `summary.result==\"PASS\"`、`summary.fail==0`、P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "assert": "jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14/P17 为 PASS、P5 非 FAIL",
       "actual": "PASS：报告 overall=PASS（合同所称 summary.result）、0 FAIL（summary.fail=0）；P12/P13/P14/P17=PASS；P5=PASS（Gate Scope: local，Gate-Board #2450 为 OPEN + type:batch）。",
       "expected": "gate 0 FAIL",
       "negative": "任一 P FAIL → 失败",
@@ -84,7 +84,7 @@
       "artifacts": [
         "docs/evidence/3005/R6-doc-guard.txt"
       ],
-      "assert": "exit 0；含 `FEATURES_OLD_PAY_FACE=0`、`FEATURES_NEW_LANDING=1`、`UI_FORCED_LOOP=0`、`UI_DANGLING_REF=0`、`UI_OLD_40310_ORDER=0`、`UI_GATE_REF=1`、`UI_GATE_CACHE_FIRST=1`、`UI_GATE_REASONS=1`、`UI_GATE_CLOSABLE=1`、`UI_GATE_HONEST=1`、`UI_PAYMENT_LANDING=1`、`R6_OK=1`；末行 `# RESULT=PASS",
+      "assert": "exit 0；含 FEATURES_OLD_PAY_FACE=0、FEATURES_NEW_LANDING=1、UI_FORCED_LOOP=0、UI_DANGLING_REF=0、UI_OLD_40310_ORDER=0、UI_GATE_REF=1、UI_GATE_CACHE_FIRST=1、UI_GATE_REASONS=1、UI_GATE_CLOSABLE=1、UI_GATE_HONEST=1、UI_PAYMENT_LANDING=1、R6_OK=1；末行 # RESULT=PASS",
       "actual": "PASS：FEATURES_OLD_PAY_FACE=0、FEATURES_NEW_LANDING=1、UI_FORCED_LOOP=0、UI_DANGLING_REF=0、UI_OLD_40310_ORDER=0、UI_GATE_REF=1、UI_GATE_CACHE_FIRST=1、UI_GATE_REASONS=1、UI_GATE_CLOSABLE=1、UI_GATE_HONEST=1、UI_PAYMENT_LANDING=1、R6_OK=1；§2.6.2a-1 小节块（awk 截取至下一个 `####`/`#####`）同时含「先暂存」「data.reasons」「可关闭对话框」「不得声称「已为您暂存」」「会员费支付成功后」。",
       "expected": "12 个 token 全为期望值",
       "negative": "旧口径仍留在 features/ui、§2.6.2a-1 缺三句之一、只改文档不改实现导致两源不一致 → 失败",
@@ -98,10 +98,10 @@
       "artifacts": [
         "docs/evidence/3005/R7-dedup-guard.txt"
       ],
-      "assert": "exit 0；含 `PENDING_CACHE_DEFS=0`、`PENDING_CACHE_SHARED_REFS=2`、`IDENTITY_GATE_PURE=1`、`R7_OK=1`；末行 `# RESULT=PASS",
+      "assert": "exit 0；含 PENDING_CACHE_DEFS=0、PENDING_CACHE_SHARED_REFS=2、IDENTITY_GATE_PURE=1、R7_OK=1；末行 # RESULT=PASS",
       "actual": "PASS：PENDING_CACHE_DEFS=0（两个 Checkout 均无本地 `async function cachePendingOrder`）、PENDING_CACHE_SHARED_REFS=2（两端均 import `utils/pendingOrderCache`）、PENDING_CACHE_OWNER=1、IDENTITY_GATE_PURE=1（`identityGate.js` 无 `apiFetch`/`services/api`/`platform` 字样）、R7_OK=1。",
       "expected": "4 个 token 全为期望值",
-      "negative": "任一 Checkout 仍自带 `cachePendingOrder` 定义、只有一端 import 共享模块、决策模块引入副作用依赖 → 失败",
+      "negative": "任一 Checkout 仍自带 cachePendingOrder 定义、只有一端 import 共享模块、决策模块引入副作用依赖 → 失败",
       "negative_result": "PASS（红绿实证）：在 fix 父提交 e3d17bbcd 上同一断言 → 两个 Checkout 各有一个定义（PENDING_CACHE_DEFS=2）、共享模块不存在、`utils/pendingOrderCache` 引用为 0，R7_OK=0。",
       "pass": true
     }
