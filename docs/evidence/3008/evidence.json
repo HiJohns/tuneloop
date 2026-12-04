@@ -4,7 +4,7 @@
   "build": "1.0.0518ba1dea",
   "commit": "0518ba1deaf6745b427e16dedb6853926a8996bf",
   "dirty": false,
-  "plan_sha256": "5c7d0f3a4faee920f53ece3549d42ee17384ad957ce6f0cac4b3b7fe5dd8affa",
+  "plan_sha256": "2940524d65a9843a4fd8af4e2b1f42f319d2da57796a0e39a743632fab9a852c",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3008 (branch issue-3008, base origin/develop b97118ab4); go1.25.0 (/usr/local/go); node 22 (nvm) for frontend-pc eslint; heavy commands via scripts/heavy-run.sh (host heavy-lock); R7 executed with TMPDIR on the root disk (/home/coder/tmp/gobuild-3008) because /tmp is a 3.8G tmpfs; HEAD=0518ba1deaf6745b427e16dedb6853926a8996bf",
   "rows": [
     {

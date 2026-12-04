@@ -1,6 +1,13 @@
-## Accepted Plan — #3008 `docs/spec/ui/ui.md` 两个 `### 3.30` 收敛：人员节改 `§3.31` 并回位第八章之前（Rev 1）
+## Accepted Plan — #3008 `docs/spec/ui/ui.md` 两个 `### 3.30` 收敛：人员节改 `§3.31` 并回位第八章之前（Rev 2）
 
 Tags: doc
+
+> **Rev 2 增量（响应 `root_cause: plan_gap` escalation，仅补 `### Files`，实现口径零变更）**
+>
+> 1. **唯一缺口**：Rev 1 的 `### Files（变更文件清单）` 漏登记两个 **pre-ready 证据包元数据文件**（非实现文件）——`docs/evidence/3008/work-summary.md`、`docs/evidence/3008/changed-files.txt`。它们是 `pre-ready-check.sh --summary-file/--changed-files` 的必需输入且随证据入库，因此必然出现在 `git diff --name-only <base>^..HEAD` 中，触发 **P6 Scope isolation**（`changed files not declared in the plan`）。
+> 2. **修法**：仅在本节 `### Files` 追加上述两行；矩阵 R1–R8、Evidence Contract、G0、Decision Lock、Out of Scope、Workload 全部沿用 Rev 1，不新增验收行、不改任何期望值/负例。
+> 3. **禁止的绕过**：不得用 `--allow-file` 绕过 P6，也不得把这两份文件从 `changed-files.txt` 中剔除制造「全在计划内」的假象（它们确实被本单提交改动）。
+> 4. **P4 WARN**（`no --affected-cmd supplied`）属本单 doc/comment-only 形态（无受影响包可跑），非计划缺口，不因此扩范围。
 
 > **Architect 裁定摘要（develop @ `f409c58e9`，PR #3010 合并 #2998 之后）**
 >
@@ -182,6 +189,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/3008/plan.md`
 - `docs/evidence/3008/evidence.json`
 - `docs/evidence/3008/pre-ready-3008.json`
+- `docs/evidence/3008/work-summary.md`
+- `docs/evidence/3008/changed-files.txt`
 - `docs/evidence/3008/R1-headings.txt`
 - `docs/evidence/3008/R2-order.txt`
 - `docs/evidence/3008/R3-ui-refs.txt`
@@ -192,4 +201,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/3008/R8-eslint.txt`
 
 *Model: deepseek/deepseek-flash*
+
 
