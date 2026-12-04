@@ -1,7 +1,7 @@
 {
   "issue": 2849,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2849/tmp/pre-ready-2849.Lgv4Jb/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2849/tmp/pre-ready-2849.42QCb4/plan.md",
   "plan_sha256": "e0522324445ccbfec566636906d6c8ccfea630821fadcc15c32bea0cd5df4703",
   "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "tmp/pre-ready-2849-summary.md",
-  "timestamp": "20261204-135027",
+  "timestamp": "20261204-135056",
   "checks": [
     {
       "id": "P1",
