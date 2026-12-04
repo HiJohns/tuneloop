@@ -48,7 +48,7 @@
 ### Pre-ready gate
 
 - 命令：`bash ~/.config/opencode/scripts/pre-ready-check.sh 3006 --summary-file docs/evidence/3006/work-summary.md --changed-files docs/evidence/3006/changed-files.txt --evidence-file docs/evidence/3006/evidence.json --report docs/evidence/3006/pre-ready-3006.json`
-- 结果：首次运行后回填（见 `docs/evidence/3006/pre-ready-3006.json`）。
+- 结果：`RESULT: PASS`（报告 `docs/evidence/3006/pre-ready-3006.json`；P12/P13/P14/P17/P19/P20 全 PASS，P6 变更文件均在计划 Files 内，P5 为子任务→父/批次 gate）。
 
 ### 人工/部署侧
 
