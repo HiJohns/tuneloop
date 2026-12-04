@@ -15,8 +15,31 @@ import VerifyWarningBar from '../components/VerifyWarningBar'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
 import { isStaffRole } from '../utils/role'
+import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 
 const CHECKOUT_DAYS_OPTIONS = { min: 1, max: 730, fallback: 1 }
+
+// #3005: 40310 的调用点收敛——先暂存（文案与事实一致），再弹**可关闭**对话框；
+// 用户取消 → 零导航（表单与暂存订单都保留）。#3004 之后 40310 由 api 层以结构化错误
+// 抛出（err.code/err.data），返回码形态（resp.code）同样兼容。
+async function handleIdentityGate(resp, body, go) {
+  const cached = await cachePendingOrder(body)
+  const confirmed = await dialog.confirm(identityGateMessage(resp?.message, cached) + '，是否前往完成实名认证？')
+  if (confirmed) go(identityGateTarget(resp?.data?.reasons))
+}
+
+// #3005 D1: 40310 时先暂存再询问——「订单已为您暂存」的文案必须与实际缓存结果一致。
+async function cachePendingOrder(body) {
+  try {
+    const cacheResp = await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
+      method: 'POST',
+      body: JSON.stringify({ payload: body }),
+    })
+    return !!cacheResp && (cacheResp.ok || cacheResp.status === 200)
+  } catch {
+    return false
+  }
+}
 
 function parseImages(images) {
   if (!images) return []
@@ -376,6 +399,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
     }
 
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
@@ -400,7 +424,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
         }
       }
 
-      const body = {
+      body = {
         instrument_id: id,
         start_date: startDate,
         end_date: returnDate,
@@ -427,22 +451,17 @@ function SingleCheckout({ id, navigate, resumePending }) {
           navigate('/success', { replace: true })
         }
       } else if (resp.code === 40310) {
-        // #2040/#2041: 身份前置未满足 → 缓存订单 → 引导完成实名 → 通知回跳继续提交
-        const go = await dialog.confirm((resp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-        if (go) {
-          try {
-            await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-              method: 'POST',
-              body: JSON.stringify({ payload: body }),
-            })
-          } catch { /* 缓存失败不阻断引导 */ }
-          navigate('/profile/edit')
-        }
+        await handleIdentityGate(resp, body, navigate)
       } else {
         dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(resp, '未知错误') }))
       }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
+        await handleIdentityGate(err, body, navigate)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }
@@ -1035,6 +1054,7 @@ function BatchCheckout({ navigate }) {
       if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
@@ -1065,7 +1085,7 @@ function BatchCheckout({ navigate }) {
         end_date: dayjs().add((item.rent_qty || 30) - 1, 'day').format('YYYY-MM-DD'),
         rent_days: item.rent_qty || 30,
       }))
-      const body = { items }
+      body = { items }
         if (deliveryAddress) body.delivery_address = deliveryAddress
         // #2357: 批量结算暂只支持全额/零押（多件乐器的差额配置可能不同，逐件差额待后续）；
         // 单品确认页的「差额押金」拉杆走上面单品分支。
@@ -1088,22 +1108,16 @@ function BatchCheckout({ navigate }) {
             dialog.alert(t("下单成功，但未生成订单"))
           }
         } else if (orderResp.code === 40310) {
-          // #2040/#2041: 缓存订单 → 引导实名（通知回跳继续提交）
-          const go = await dialog.confirm((orderResp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-          if (go) {
-            try {
-              await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-                method: 'POST',
-                body: JSON.stringify({ payload: body }),
-              })
-            } catch { /* 缓存失败不阻断引导 */ }
-            navigate('/profile/edit')
-          }
+          await handleIdentityGate(orderResp, body, navigate)
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(orderResp, '未知错误') }))
         }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        await handleIdentityGate(err, body, navigate)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }

@@ -8,6 +8,7 @@ import {dialog, env, session, storage, wxLogin } from '../../platform'
 import { creditGate, buildAssessmentRoute } from '../../utils/creditFlow.mjs'
 import { t } from '../../i18n'
 import { isStaffRole } from '../../utils/role'
+import { postMembershipLanding } from '../../utils/identityGate'
 
 
 
@@ -360,9 +361,10 @@ export default function Payment() {
           Taro.redirectTo({ url: weappUrl, fail: () => exit('/pages-weapp/profile/index') })
           return
         }
-        // #1924: 注册（支付会员费）完成后必须完成实名核身（自拍+视频）。
+        // #3005 D4: 注册（支付会员费）完成后不再强制进核身页——提示可稍后认证，回首页。
         if (ok) {
-          Taro.redirectTo({ url: '/pages-weapp/face-verify/index', fail: () => exit('/pages-weapp/profile/index') })
+          dialog.toast('会员费已支付，可稍后完成实名认证')
+          exit(postMembershipLanding(true))
           return
         } else {
           exit('/pages-weapp/home/index')
