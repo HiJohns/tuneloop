@@ -7,6 +7,7 @@ import { apiFetch, resolveLogin, resolveErrorMessage, guarantorsApi } from '../.
 import {dialog, env, session, storage, wxLogin } from '../../platform'
 import { creditGate, buildAssessmentRoute } from '../../utils/creditFlow.mjs'
 import { t } from '../../i18n'
+import { isStaffRole } from '../../utils/role'
 
 
 
@@ -88,7 +89,12 @@ export default function Payment() {
   const couponInputRef = useRef('')
 
 
+  // #2964：支付页属顾客域（weapp 独立实现）。员工身份只渲染阻断视图；
+  // 数据 effect 首行短路，员工态不发 /pay/calculate 与 credit-status。
+  const isStaff = isStaffRole()
+
   useEffect(() => {
+    if (isStaff) return
     if (!pType) {
       // #1785: weapp may not have router params on first render; show error
       // after a short delay instead of staying stuck on loading forever.
@@ -149,6 +155,21 @@ export default function Payment() {
     }
   }, [pType, pId])
 
+  if (isStaff) {
+    return <View
+      data-testid="payment-staff-blocked"
+      style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}
+    >
+      <Text style={{ fontSize: 64, opacity: 0.2, lineHeight: '72px' }}>💳</Text>
+      <Text style={{ fontSize: 16, fontWeight: 900, color: '#3f3f46', textAlign: 'center' }}>员工账户不支持支付</Text>
+      <Text style={{ fontSize: 13, color: '#a1a1aa', textAlign: 'center' }}>请切换到顾客身份后使用</Text>
+      <Text
+        data-testid="payment-staff-go-home"
+        onClick={() => Taro.switchTab({ url: '/pages-weapp/home/index' })}
+        style={{ marginTop: 8, color: '#2563eb', fontWeight: 700, fontSize: 14, borderBottom: '1px solid #2563eb', paddingBottom: 2 }}
+      >去首页</Text>
+    </View>
+  }
   if (loading) {
     // #1785: if params are missing after delay, show explicit error
     if (!pType && paramsReady) {

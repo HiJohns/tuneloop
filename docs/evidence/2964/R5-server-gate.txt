@@ -1,0 +1,67 @@
+# build=1.0.fe6006a1d # commit=fe6006a1d6252c89e80a94d34cb328757988a5c0 # dirty=false
+# tree=fe6006a1d6252c89e80a94d34cb328757988a5c0 generated_at=2026-12-04T04:22:34Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd at_ms=1796358115149 wait_ms=388310
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd wait_ms=388310
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796358134376 hold_ms=19227
+GO_BUILD_EXIT=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd at_ms=1796358143459 wait_ms=7881
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd wait_ms=7881
+[WARNING] No .env file found in common paths
+2026/12/04 04:22:31 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_a1f03dbd_b072dc11 sslmode=disable
+2026/12/04 04:22:32 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_a1f03dbd_b072dc11
+2026/12/04 04:22:32 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__run_a1f03dbd_b072dc11'
+=== RUN   TestCreateOrderStaffGate2964
+2026/12/04 04:22:32 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_a1f03dbd_b072dc11 sslmode=disable
+2026/12/04 04:22:32 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_node_ip_172_31_5__run_a1f03dbd_b072dc11
+2026/12/04 04:22:32 [DB] Connected to database 'tuneloop_test_node_ip_172_31_5__run_a1f03dbd_b072dc11'
+
+2026/12/04 04:22:33 [32m/home/coder/worktrees/tuneloop/wt-2964/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[684.383ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+    user_rental_2964_test.go:133: STAFF_SINGLE_HTTP=403
+    user_rental_2964_test.go:134: STAFF_SINGLE_CODE=40312
+    user_rental_2964_test.go:135: STAFF_SINGLE_ORDERS=0
+    user_rental_2964_test.go:151: STAFF_BATCH_HTTP=403
+    user_rental_2964_test.go:152: STAFF_BATCH_CODE=40312
+    user_rental_2964_test.go:153: STAFF_BATCH_ORDERS=0
+
+2026/12/04 04:22:33 [31;1m/home/coder/worktrees/tuneloop/wt-2964/backend/handlers/user_rental.go:559 [35;1mrecord not found
+[0m[33m[5.538ms] [34;1m[rows:0][0m SELECT * FROM "merchant_pricing_configs" WHERE tenant_id = '513f08a6-de17-4784-a63f-7b8cb822cba7' ORDER BY "merchant_pricing_configs"."id" LIMIT 1
+
+2026/12/04 04:22:33 [31;1m/home/coder/worktrees/tuneloop/wt-2964/backend/services/membership_engine.go:143 [35;1mrecord not found
+[0m[33m[0.621ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+
+2026/12/04 04:22:33 [31;1m/home/coder/worktrees/tuneloop/wt-2964/backend/handlers/user_rental.go:1753 [35;1mrecord not found
+[0m[33m[0.503ms] [34;1m[rows:0][0m SELECT "payment_timeout" FROM "merchant_settlement_configs" WHERE tenant_id = '513f08a6-de17-4784-a63f-7b8cb822cba7' AND is_enabled = true ORDER BY "merchant_settlement_configs"."payment_timeout" LIMIT 1
+
+2026/12/04 04:22:33 [31;1m/home/coder/worktrees/tuneloop/wt-2964/backend/handlers/user_rental.go:1761 [35;1mrecord not found
+[0m[33m[0.568ms] [34;1m[rows:0][0m SELECT * FROM "system_settings" WHERE setting_key = 'payment_timeout_minutes' ORDER BY "system_settings"."id" LIMIT 1
+
+2026/12/04 04:22:33 [31;1m/home/coder/worktrees/tuneloop/wt-2964/backend/services/membership_engine.go:157 [35;1mrecord not found
+[0m[33m[0.524ms] [34;1m[rows:0][0m SELECT * FROM "referrals" WHERE referee_id = '1ffb0aba-8f8f-484c-af26-6d20f36f63a9' ORDER BY "referrals"."id" LIMIT 1
+
+2026/12/04 04:22:33 [31;1m/home/coder/worktrees/tuneloop/wt-2964/backend/handlers/merchant.go:1144 [35;1mrecord not found
+[0m[33m[0.367ms] [34;1m[rows:0][0m SELECT * FROM "merchants" WHERE tenant_id = '513f08a6-de17-4784-a63f-7b8cb822cba7' ORDER BY "merchants"."id" LIMIT 1
+    user_rental_2964_test.go:160: CUSTOMER_SINGLE_HTTP=201
+    user_rental_2964_test.go:161: CUSTOMER_SINGLE_CODE=20000
+    user_rental_2964_test.go:167: R2964_HANDLER_OK
+--- PASS: TestCreateOrderStaffGate2964 (0.94s)
+PASS
+ok  	tuneloop-backend/handlers	2.046s
+[WARNING] No .env file found in common paths
+=== RUN   TestIsStaffContext2964
+    staff_context_2964_test.go:38: CASE=STAFF+org ROLE="STAFF" OID="org-1" TID="tenant-1" GOT=true WANT=true
+    staff_context_2964_test.go:38: CASE=USER_no_org ROLE="USER" OID="" TID="" GOT=false WANT=false
+    staff_context_2964_test.go:38: CASE=USER_with_oid_tid ROLE="USER" OID="org-1" TID="tenant-1" GOT=true WANT=true
+    staff_context_2964_test.go:38: CASE=empty_role_with_tid ROLE="" OID="" TID="tenant-1" GOT=true WANT=true
+    staff_context_2964_test.go:38: CASE=GUEST_no_org ROLE="GUEST" OID="" TID="" GOT=false WANT=false
+    staff_context_2964_test.go:38: CASE=all_empty ROLE="" OID="" TID="" GOT=false WANT=false
+    staff_context_2964_test.go:45: STAFF_CONTEXT_CASES=6
+    staff_context_2964_test.go:46: STAFF_CONTEXT_MISMATCH=0
+    staff_context_2964_test.go:53: GET_BUSINESS_ROLE_USER=customer
+    staff_context_2964_test.go:56: R2964_MIDDLEWARE_OK
+--- PASS: TestIsStaffContext2964 (0.00s)
+PASS
+ok  	tuneloop-backend/middleware	0.026s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796358153483 hold_ms=10024
+GO_TEST_EXIT=0
+BASE_STAFF_GATE_ABSENT=1

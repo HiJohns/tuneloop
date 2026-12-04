@@ -1,0 +1,28 @@
+# build=1.0.fe6006a1d # commit=fe6006a1d6252c89e80a94d34cb328757988a5c0 # dirty=false
+# tree=fe6006a1d6252c89e80a94d34cb328757988a5c0 generated_at=2026-12-04T04:15:12Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd at_ms=1796357699947 wait_ms=428558
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd wait_ms=428558
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/worktrees/tuneloop/wt-2964/frontend-mobile
+
+stderr | scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R3 H5 支付页) > R3-1 员工：渲染阻断视图，无支付按钮
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+PAYMENT_H5_STAFF_BLOCKED=1
+PAYMENT_H5_STAFF_PAY_BTN=0
+ ✓ scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R3 H5 支付页) > R3-1 员工：渲染阻断视图，无支付按钮 795ms
+PAYMENT_H5_CUSTOMER_PAY_BTN=1
+PAYMENT_H5_CUSTOMER_BLOCKED=0
+NAIVE_PAYMENT_RED=1
+ ✓ scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R3 H5 支付页) > R3-2 顾客：无阻断视图，渲染支付按钮
+ ✓ scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R3 H5 支付页) > R3-3 可证伪负例：修前形态（无条件渲染支付按钮）判「可支付」
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  04:15:01
+   Duration  9.72s (transform 715ms, setup 106ms, collect 574ms, tests 884ms, environment 3.51s, prepare 2.75s)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796357711730 hold_ms=11783
+VITEST_EXIT=0

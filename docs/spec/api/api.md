@@ -3077,6 +3077,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 > 订单的 `tenant_id` 和 `org_id` 从乐器 (`instrument`) 记录中派生，无需依赖 token 中的组织绑定。
 >
 > **`org_id` 派生顺序（#2509 / #2512，强制）**：`instruments.org_id` → 按 `instruments.site_id` / `instruments.current_site_id` 反查 `sites.org_id`。**禁止**把 `sites.id`（站点主键）写入 `orders.org_id`（组织域）。三者均不可解析时返回 `400 / 40002`（乐器归属信息不完整），不得以站点 ID 兜底。
+>
+> **身份门控（#2964，强制）**：员工上下文（`middleware.IsStaffContext` 为真 = 角色非 `""`/`USER`/`GUEST` **或** JWT `oid`/`tid` 非空）→ `403` + `40312` + 固定中文「员工账户不支持下单，请切换到顾客身份后使用」，且**在任何绑定/影子用户/IAM 调用/落库之前**返回（零副作用）。该谓词与前端 `utils/role.js::isStaffRole()` 同口径；数据面 scoping 仍以 `GetBusinessRole()` 为准，两者不互相替代。在途订单的支付链路**不加**身份门控（同一自然人切回顾客身份可继续支付）。
 
 **请求 Body**:
 ```json
@@ -3127,6 +3129,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 > 订单的 `tenant_id` 和 `org_id` 从第一批乐器的记录中派生。
 >
 > **`org_id` 派生顺序（#2509 / #2512，强制）**：`instruments.org_id` → 按 `site_id` / `current_site_id` 反查 `sites.org_id`（**禁止**写入 `sites.id`）。批量要求**全部**条目可解析（全有或全无）：任一条目不可解析 → 整批返回 `400 / 40002`（消息含乐器 ID），且**零落库**，不得部分成功。
+>
+> **身份门控（#2964，强制）**：与单件同规则——员工上下文（`middleware.IsStaffContext` 为真）→ `403` + `40312` + 固定中文「员工账户不支持下单，请切换到顾客身份后使用」，在任何绑定/IAM/落库之前返回；**不得只改单件路径**（#1014 邻居检查）。
 
 **请求 Body**:
 ```json
@@ -8678,6 +8682,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 40107 | Token 已吊销（签发时间早于 token_version bump，#1735） |
 | 40300 | 权限不足 |
 | 40303 | 权限不足（角色/权限范围不匹配；`personnel` 等接口对非授权角色返回 `access denied` 机器码 → 前端映射「暂无权限访问该页面」，#2504） |
+| 40312 | 员工上下文使用顾客域下单接口（`POST /api/user/orders`、`/batch`；员工账户不支持下单，请切换到顾客身份后使用；#2964） |
 | 40400 | 资源不存在 |
 | 40900 | 资源冲突 |
 | 40910 | IAM 创建冲突（未细分字段，#2243/#2290） |

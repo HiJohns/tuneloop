@@ -14,6 +14,7 @@ import IdPhotoUploader from '../components/IdPhotoUploader'
 import VerifyWarningBar from '../components/VerifyWarningBar'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
+import { isStaffRole } from '../utils/role'
 
 const CHECKOUT_DAYS_OPTIONS = { min: 1, max: 730, fallback: 1 }
 
@@ -1314,6 +1315,27 @@ function BatchCheckout({ navigate }) {
 export default function Checkout() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  // #2964：确认订单页属顾客域。员工身份（isStaffRole，JWT oid/tid/role）只渲染阻断视图，
+  // 在 SingleCheckout / BatchCheckout 挂载之前返回——员工态不发起地址/乐器/担保人请求。
+  // 不自动跳转（避免深链/回跳循环，Decision Lock D3）。
+  const isStaff = isStaffRole()
+  if (isStaff) {
+    return (
+      <View
+        data-testid="checkout-staff-blocked"
+        style={{ backgroundColor: '#FDFBF7', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}
+      >
+        <Text style={{ fontSize: 64, opacity: 0.2, lineHeight: '72px' }}>🧾</Text>
+        <Text style={{ fontSize: 16, fontWeight: 900, color: '#3f3f46', textAlign: 'center' }}>员工账户不支持下单</Text>
+        <Text style={{ fontSize: 13, color: '#a1a1aa', textAlign: 'center' }}>请切换到顾客身份后使用</Text>
+        <Text
+          data-testid="checkout-staff-go-home"
+          onClick={() => navigate('/')}
+          style={{ marginTop: 8, color: '#2563eb', fontWeight: 700, fontSize: 14, borderBottom: '1px solid #2563eb', paddingBottom: 2 }}
+        >去首页</Text>
+      </View>
+    )
+  }
   // 跨端统一 query 约定（#1674）：单乐器直达结算 ?id=
   const id = searchParams.get('id') || ''
   // #2041: 待提交订单回跳续提（?resume_pending=<id>）

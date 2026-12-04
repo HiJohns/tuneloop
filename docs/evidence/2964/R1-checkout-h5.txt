@@ -1,0 +1,32 @@
+# build=1.0.fe6006a1d # commit=fe6006a1d6252c89e80a94d34cb328757988a5c0 # dirty=false
+# tree=fe6006a1d6252c89e80a94d34cb328757988a5c0 generated_at=2026-12-04T04:07:42Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd at_ms=1796357256190 wait_ms=249
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd wait_ms=249
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/worktrees/tuneloop/wt-2964/frontend-mobile
+
+stderr | scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R1 H5 确认订单页) > R1-1 员工：渲染阻断视图，无「提交订单」
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+CHECKOUT_H5_STAFF_BLOCKED=1
+CHECKOUT_H5_STAFF_SUBMIT=0
+stdout | scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R1 H5 确认订单页) > R1-2 顾客：无阻断视图，正常渲染「提交订单」
+[API Debug] Making request to: /user/addresses
+[API Debug] Token found: true
+
+ ✓ scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R1 H5 确认订单页) > R1-1 员工：渲染阻断视图，无「提交订单」 1217ms
+CHECKOUT_H5_CUSTOMER_SUBMIT=1
+CHECKOUT_H5_CUSTOMER_BLOCKED=0
+NAIVE_CHECKOUT_RED=1
+ ✓ scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R1 H5 确认订单页) > R1-2 顾客：无阻断视图，正常渲染「提交订单」
+ ✓ scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R1 H5 确认订单页) > R1-3 可证伪负例：修前形态（无条件渲染）判「可提交」，证明断言不是恒真
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  04:07:37
+   Duration  4.37s (transform 985ms, setup 96ms, collect 446ms, tests 1.39s, environment 1.19s, prepare 545ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796357262529 hold_ms=6339
+VITEST_EXIT=0

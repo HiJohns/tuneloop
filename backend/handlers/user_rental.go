@@ -393,6 +393,12 @@ func resolveDepositTier(instrument *models.Instrument, pricingResult *services.I
 
 // POST /api/user/orders - Create rental order
 func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
+	// #2964：顾客域端点身份门控——员工上下文必须在绑定/影子用户/IAM/落库之前拒绝。
+	if middleware.IsStaffContext(c.Request.Context()) {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40312, "message": "员工账户不支持下单，请切换到顾客身份后使用"})
+		return
+	}
+
 	var req struct {
 		InstrumentID         string      `json:"instrument_id" binding:"required"`
 		StartDate            string      `json:"start_date" binding:"required"`
@@ -1002,6 +1008,12 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 
 // POST /api/user/orders/batch - Batch create rental orders
 func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
+	// #2964：批量下单同规则（#1014 邻居检查），不得只改单件路径。
+	if middleware.IsStaffContext(c.Request.Context()) {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40312, "message": "员工账户不支持下单，请切换到顾客身份后使用"})
+		return
+	}
+
 	var req struct {
 		Items []struct {
 			InstrumentID string `json:"instrument_id" binding:"required"`

@@ -17,6 +17,7 @@ import Taro from '@tarojs/taro'
 import * as platformMock from '../../src/platform'
 import Cart from '../../src/pages/Cart'
 import { fixtures } from './fixtures'
+import { customerToken } from './mock-platform'
 
 vi.mock('../../src/platform', async () => {
   const actual = await import('../../src/platform/index.weapp')
@@ -27,6 +28,13 @@ vi.mock('../../src/platform', async () => {
 })
 
 const emit = (token) => process.stdout.write(`${token}\n`)
+
+// #2964 B10：购物车属顾客域（#2962 起员工身份只渲染阻断视图），本文件必须显式声明
+// 顾客身份，不得沿用 setup.js 的默认员工 token。断言与 fixture 一行不改。
+const useToken = (token) => {
+  window.localStorage.setItem('token', token)
+  window.localStorage.setItem('token_expiry', String(Date.now() + 86400000))
+}
 
 const seedCart = (items) => {
   window.localStorage.setItem('cart_user-1', JSON.stringify({ items }))
@@ -117,6 +125,7 @@ const fullCodeVisible = (el) => {
 
 describe('购物车条目点击进乐器详情 (#2963 R1 H5)', () => {
   beforeEach(() => {
+    useToken(customerToken())
     platformMock.__envState.miniProgram = false
     seedCart([fixtures.cartItem])
   })
@@ -215,6 +224,7 @@ describe('购物车条目点击进乐器详情 (#2963 R1 H5)', () => {
 
 describe('购物车条目点击进乐器详情 (#2963 R2 weapp)', () => {
   beforeEach(() => {
+    useToken(customerToken())
     platformMock.__envState.miniProgram = true
     seedCart([fixtures.cartItem])
   })
@@ -270,6 +280,7 @@ describe('购物车条目点击进乐器详情 (#2963 R2 weapp)', () => {
 
 describe('购物车识别码全文与既有语义 (#2963 R3)', () => {
   beforeEach(() => {
+    useToken(customerToken())
     platformMock.__envState.miniProgram = false
     seedCart([fixtures.cartItem])
   })
