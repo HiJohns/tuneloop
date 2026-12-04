@@ -108,4 +108,26 @@ Rev 1 已交付的钩子（`scripts/worktree-post-create.sh`）、清单（`scri
 - plan_sha256=955755ed6022336a02f601873c953b5dce7433d0ab3576a9a13038b565e9f6d4（`docs/evidence/3024/plan.md`，取自最新一条 Accepted Plan（Rev 2）评论）
 - plan-source.sh --issue 3024 --fresh → PLAN_SOURCE: FRESH
 
+
+### Pre-ready gate（实测）
+
+```
+P2   PASS   Work Summary covers all 4 matrix rows with PASS/N/A
+P3   PASS   all referenced evidence paths exist and are durable
+P4   PASS   all 1 affected command(s) passed
+P12  PASS   Evidence Contract complete: 4 row(s) match the plan and have durable artifacts
+P13  PASS   fix commit and evidence artifacts are on origin/issue-3024
+P14  PASS   artifact provenance matches evidence (4 artifacts)
+P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P6   PASS   all changed files are declared in the Accepted Plan
+P5   N/A    no go.mod/package.json and no --full-gate-cmd: full gate not applicable
+RESULT: PASS
+```
+
+报告：`docs/evidence/3024/pre-ready-3024.json`（overall=PASS，0 FAIL）。
+
+### Remote
+
+remote: origin/issue-3024; fix=e117e473e pushed=yes; evidence commits pushed=yes
+
 *Model: DeepSeek V4.1 Flash 1017*
