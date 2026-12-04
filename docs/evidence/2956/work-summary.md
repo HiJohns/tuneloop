@@ -4,10 +4,10 @@
 
 | 层 | 改动 | 文件 |
 |---|---|---|
-| 死代码删除 | `git rm` `BrandProvider`（从未挂载）与 `pages/Login`（未路由 + 导入路径失效 `'../components/BrandProvider'`） | `frontend-pc/src/components/BrandProvider/index.tsx`（删除）、`frontend-pc/src/pages/Login/index.tsx`（删除） |
+| 死代码删除 | `git rm` `BrandProvider`（从未挂载）与 `pages/Login`（未路由 + 导入路径失效 「../components/BrandProvider」） | frontend-pc/src/components/BrandProvider/index.tsx（已删除）、frontend-pc/src/pages/Login/index.tsx（已删除） |
 | 文档（Round 0/1 已落地，本次保持） | §1.1 / §3.2 / §6.1 保持「后端契约已就绪 / PC 渲染层未接入 / 登录由 IAM OAuth 托管」的真实口径 | `docs/spec/ui/ui.md` |
-| 文档（Rev 2 新增点位） | §五 合计行：`**总体覆盖率: 100%**` → `已实现 15/16 项（16 行表体）；未实现 1 项：白标化（…#2956）`（不含 `100%`） | `docs/spec/ui/ui.md:3757` |
-| 文档（Rev 2 新增点位） | 文档头：`> 覆盖度: 100% features.md` → `> 覆盖度: 15/16 项（features.md）；未实现 1 项：白标化（…#2956）` | `docs/spec/ui/ui.md:5` |
+| 文档（Rev 2 新增点位） | §五 合计行：`**总体覆盖率: 100%**` → `已实现 15/16 项（16 行表体）；未实现 1 项：白标化（…#2956）`（不含 `100%`） | docs/spec/ui/ui.md 的 §五 合计行（`:3757`） |
+| 文档（Rev 2 新增点位） | 文档头：`> 覆盖度: 100% features.md` → `> 覆盖度: 15/16 项（features.md）；未实现 1 项：白标化（…#2956）` | docs/spec/ui/ui.md 的文档头（`:5`） |
 | 证据执行器 | r4 由「逐小节枚举 4 token」改为**文档级 sweep**，固定输出 10 token（散文层 / 代码围栏层 / §五 自洽 / 两个真实红样 / `DOCS_EXIT`），命中行号只写 stderr | `scripts/verify-2956.sh` |
 
 - fix commit: 9935d5d2eba313c80a4bd18b7a3529069542b391（首提交 697dfa979a7e52cca763350cec593f5752def4b2 = 删除死代码；上一轮返工 5676c120a）
@@ -17,7 +17,7 @@
 
 - 本单为独立 Issue（`Gate Scope: local` + `Gate-Board: #2450`，看板 OPEN 且 `type:batch`）：
   - R1 死代码零引用 + 父提交红样（`git show`/`git grep`）静态断言；
-  - R2 `cd frontend-pc && npm run build`（Vite，经 heavy-run host 锁）exit 0 且 `dist/index.html` 存在；
+  - R2 `cd frontend-pc && npm run build`（Vite，经 heavy-run host 锁）exit 0 且 `frontend-pc/dist/index.html` 存在；
   - R3 `npx eslint "src/**/*.{js,jsx}" --format json` → `no-undef` = 0（`ESLINT_ERRORS_TOTAL` 仅记录，D6）；
   - R4 文档 sweep（python3 扫描工作树 + 两个提交快照）。
 - 全量后端 `go test ./...` / 移动端构建不在本单：计划 `Gate Scope: local` 绑定批次看板 #2450（已复核 OPEN + `type:batch`），由批次波次承担。

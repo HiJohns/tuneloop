@@ -6,7 +6,7 @@
   "dirty": false,
   "plan_sha256": "e9a0b26146ebb3a0897c9bc2d3b79252b1b30b6c70a40dcd21971ead4931a014",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2956 (branch issue-2956, base origin/develop aca240533); node v22.23.5 for Vite build + ESLint (frontend-pc node_modules copied from the main worktree, package.json identical); heavy commands via scripts/heavy-run.sh with scripts/lock-dir.sh resolution; HEAD=5676c120a153847caa5f3e498dd31751d928bc22",
-  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "rows": [
     {
       "id": "R1",

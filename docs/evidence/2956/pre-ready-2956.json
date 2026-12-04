@@ -2,15 +2,15 @@
   "issue": 2956,
   "overall": "PASS",
   "plan": "docs/evidence/2956/plan.md",
-  "plan_sha256": "d1092f6efd89f1f58b1c5d8d7fc63c221687898b6ff77f142c07dec55bb8b7ee",
-  "config_sha": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "plan_sha256": "e9a0b26146ebb3a0897c9bc2d3b79252b1b30b6c70a40dcd21971ead4931a014",
+  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
-    "build": "1.0.5676c120a",
-    "commit": "5676c120a153847caa5f3e498dd31751d928bc22",
+    "build": "1.0.9935d5d2e",
+    "commit": "9935d5d2eba313c80a4bd18b7a3529069542b391",
     "dirty": false
   },
   "summary": "docs/evidence/2956/work-summary.md",
-  "timestamp": "20261203-225201",
+  "timestamp": "20261204-044359",
   "checks": [
     {
       "id": "P1",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
     },
     {
       "id": "P12",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (8f41a0c4974ce90acd4bc2d590c8667e025d4066)"
+      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
     },
     {
       "id": "P15",
