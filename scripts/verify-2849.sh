@@ -12,7 +12,7 @@
 #   r7 → docs/evidence/2849/R7-visible-orgs.txt        （可见范围：商户技师子树 / 其余不变）
 #   r8 → docs/evidence/2849/R8-invite-lifecycle.txt    （三条接受路径 + 混合批次 + 商户正例）
 #
-# 每份额产物首行：`# build=1.0.<fix 短码> # commit=<fix 完整 sha> # dirty=<true|false>`
+# 每份额产物首行：`# build=1.0.<fix 短码> # commit=<fix 完整 sha> # dirty=<true|false>`，第二行 `# tree=<HEAD sha>`
 # 其余行为可 grep 的 TOKEN=VALUE 断言行 + `# RESULT=PASS`；dirty=true 判失败。
 # 重命令（go test / vitest）经 host 锁（scripts/heavy-run.sh，#2651）。
 set -uo pipefail
@@ -83,7 +83,9 @@ dirty_flag() {
 
 header() {
   mkdir -p "$(dirname "$1")"
+  # Plan §7：首行 provenance，随后 `# tree=<HEAD sha>`（生成时刻的实际树）。
   printf '# build=%s # commit=%s # dirty=%s\n' "$BUILD" "$COMMIT" "$(dirty_flag)" > "$1"
+  printf '# tree=%s\n' "$(git rev-parse HEAD)" >> "$1"
 }
 
 token_is() { grep -Fxq "$2=$3" "$1"; }
@@ -292,6 +294,18 @@ CFG
   grep -E '^BADGE_[A-Z_]+=' "$log" | sort -u >> "$artifact" || true
   fails="$(assert_token "$artifact" BADGE_CASES 6 "$fails")"
   fails="$(assert_token "$artifact" BADGE_MISMATCH 0 "$fails")"
+  # 页面级（Round 1 Audit Bug 1）：weapp「我的」徽标必须消费 JWT `role`。
+  # 报障输入 = 商户级技师（fn_roles 为空、无 site_members 行）→ 徽标「卡丹萨 · 维修师傅」，
+  # 旧实现回退「卡丹萨 · 员工」。
+  local log_page="$SCRATCH/r5-page.log"
+  local rc_page=0
+  ( cd frontend-mobile && PATH="$NODE_BIN:$PATH" run_heavy ./node_modules/.bin/vitest run \
+      --config vitest.config.js scripts/page-smoke/profile-badge-2849.test.jsx ) > "$log_page" 2>&1
+  rc_page=$?
+  [ "$rc_page" = "0" ] || fails=$((fails + 1))
+  grep -E '^WEAPP_BADGE_[A-Z_]+=' "$log_page" | sort -u >> "$artifact" || true
+  fails="$(assert_token "$artifact" WEAPP_BADGE_TECH 1 "$fails")"
+  fails="$(assert_token "$artifact" WEAPP_BADGE_FALLBACK_EMPLOYEE 0 "$fails")"
   finish "$artifact" R5 "$fails"
 }
 
