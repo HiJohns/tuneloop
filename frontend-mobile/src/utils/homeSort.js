@@ -1,4 +1,6 @@
-import { getMinTierDailyRateYuan } from './pricing'
+// #3056: explicit extension so `node --test` (ESM syntax detection) can import
+// this module from `homeSort3056.test.mjs`; Vite/Taro resolve it unchanged.
+import { getMinTierDailyRateYuan, roundYuanHalfUpTwo } from './pricing.js'
 
 export const SORT_MODE = Object.freeze({
   DEFAULT: 'default',
@@ -98,7 +100,8 @@ export function getHomeDisplayPrice(instrument) {
   const cents = Number(instrument && instrument.daily_rate_cents)
   const fallbackRate = Number.isFinite(cents) && cents > 0 ? cents / 100 : 0
   const raw = showFrom ? minTierRate : fallbackRate
-  const value = raw > 0 ? Number(raw.toFixed(2)) : null
+  // #3056（D1）：十进制 half-up（= PG ROUND(numeric,2)），不再用 toFixed。
+  const value = raw > 0 ? roundYuanHalfUpTwo(raw) : null
   return { value, showFrom: showFrom && value !== null }
 }
 
@@ -131,15 +134,22 @@ export function normalizeHomeInstrumentPages(pages) {
   return normalized
 }
 
-function stableKey(instrument) {
-  return `${instrument && instrument.sn ? instrument.sn : ''}|${instrument && instrument.id != null ? instrument.id : ''}`
+// #3056（D2）：稳定序 = `(sn, id)` 两列元组（#3047 规范），sn 为 NULL/空按 ''。
+// 旧实现用 `「sn|id」` 拼接比较：'|'(0x7C) > '0'(0x30)，会把 SN-10 排到 SN-1 之前，
+// 与服务端 `COALESCE(sn,'') ASC, id ASC` 反序。
+function stableTuple(instrument) {
+  const sn = instrument && instrument.sn ? String(instrument.sn) : ''
+  const id = instrument && instrument.id !== undefined && instrument.id !== null ? String(instrument.id) : ''
+  return [sn, id]
 }
 
 function compareStable(a, b) {
-  const ka = stableKey(a)
-  const kb = stableKey(b)
-  if (ka < kb) return -1
-  if (ka > kb) return 1
+  const [snA, idA] = stableTuple(a)
+  const [snB, idB] = stableTuple(b)
+  if (snA < snB) return -1
+  if (snA > snB) return 1
+  if (idA < idB) return -1
+  if (idA > idB) return 1
   return 0
 }
 
