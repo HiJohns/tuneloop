@@ -14,7 +14,22 @@ import regions from '../data/regions.json'
 import IdPhotoUploader from '../components/IdPhotoUploader'
 import { t } from '../i18n'
 import { isStaffRole } from '../utils/role'
+import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
+import { cachePendingOrder } from '../utils/pendingOrderCache'
 
+
+
+// #3005 D1: 40310 时先暂存再询问——「订单已为您暂存」的文案必须与实际缓存结果一致。
+// 暂存动作的 owner 是 `utils/pendingOrderCache.js`（Rev 2 D11），本文件不再自带实现。
+
+
+// #3005: 40310 调用点收敛（同 H5 口径）；weapp 目标统一为完整
+// `/pages-weapp/<route>/index`，避免 Taro 兼容层把短路径拼成 /pages/* 而静默失败。
+async function handleIdentityGateWeapp(resp, body) {
+  const cached = await cachePendingOrder(body)
+  const confirmed = await dialog.confirm(identityGateMessage(resp?.message, cached) + '，是否前往完成实名认证？')
+  if (confirmed) Taro.navigateTo({ url: `/pages-weapp${identityGateTarget(resp?.data?.reasons)}/index` })
+}
 
 const IMG_BASE = env.apiBaseUrl.replace(/\/api$/, '')
 const fixImg = (url) => url && !url.startsWith('http') && !url.startsWith('data:') ? IMG_BASE + url : url
@@ -315,6 +330,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     }
 
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
@@ -339,7 +355,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         }
       }
 
-      const body = {
+      body = {
         instrument_id: id,
         start_date: startDate,
         end_date: returnDate,
@@ -368,23 +384,18 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         }
       } else {
         if (resp.code === 40310) {
-          // #2040/#2041: 缓存订单 → 引导实名（通知回跳继续提交）
-          const go = await dialog.confirm((resp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-          if (go) {
-            try {
-              await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-                method: 'POST',
-                body: JSON.stringify({ payload: body }),
-              })
-            } catch { /* 缓存失败不阻断引导 */ }
-            Taro.navigateTo({ url: '/pages-weapp/profile/edit/index' })
-          }
+          await handleIdentityGateWeapp(resp, body)
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(resp, '未知错误') }))
         }
       }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
+        await handleIdentityGateWeapp(err, body)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }
@@ -1015,6 +1026,7 @@ function BatchCheckout({ nav }) {
     }
 
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
@@ -1045,7 +1057,7 @@ function BatchCheckout({ nav }) {
         end_date: dayjs().add((item.rent_qty || 30) - 1, 'day').format('YYYY-MM-DD'),
         rent_days: item.rent_qty || 30,
       }))
-      const body = { items }
+      body = { items }
       if (deliveryAddress) body.delivery_address = deliveryAddress
       // #2357: 购物车暂无差额拉杆（多件乐器差额配置可能不同）；全额/零押二选一
       body.deposit_tier = allZeroDeposit ? 'zero' : 'full'
@@ -1065,23 +1077,18 @@ function BatchCheckout({ nav }) {
         }
       } else {
         if (orderResp.code === 40310) {
-          // #2040/#2041: 缓存订单 → 引导实名（通知回跳继续提交）
-          const go = await dialog.confirm((orderResp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-          if (go) {
-            try {
-              await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-                method: 'POST',
-                body: JSON.stringify({ payload: body }),
-              })
-            } catch { /* 缓存失败不阻断引导 */ }
-            Taro.navigateTo({ url: '/pages-weapp/profile/edit/index' })
-          }
+          await handleIdentityGateWeapp(orderResp, body)
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(orderResp, '未知错误') }))
         }
       }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
+        await handleIdentityGateWeapp(err, body)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }

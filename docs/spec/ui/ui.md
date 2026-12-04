@@ -3,6 +3,7 @@
 > 版本: v2.4 (会员系统: 会员级别管理 + 返点配置 + 折扣政策 + 引导页 + 结算页 + 逾期告警)
 > 最后更新: 2026-09-11（§1.6 日期与时间显示规范·强制）
 > 覆盖度: 15/16 项（features.md）；未实现 1 项：白标化（后端 brand-config 契约已就绪，PC 渲染层未接入，#2956）
+> fence 示例代码首行若写文件路径，必须指向仓库中真实存在的文件；未实现的示例必须在首行标注 doc-example: illustrative 并写明原因（未实现/已废弃）与需求来源（scripts/check-doc-paths-3018.sh 校验）
 
 ---
 
@@ -800,7 +801,7 @@ API 来源：
 1. 填写昵称/地址等 → 点击注册 → 创建 session 拿到 `session_id`；**实名证件前置校验**：身份证正/反面必填（#1924 取消学生证豁免）
 2. 已选图槽位通过 `uploadPending()` 上传到会话级匿名端点 `POST /auth/registration-sessions/:id/id-photo`（无 token）；**空槽返回 `skip` 不计失败**（#1845：修复「仅传身份证仍弹上传失败」误报）
 3. 真实上传失败 → 弹窗「{侧面}上传失败，可在注册后于『编辑资料』补传」[继续支付 / 重试]（**非静默**）
-4. 成功 → 跳转支付页；支付回调 `completeRegistrationFromSession` 将照片转入 `users` 表；支付完成后跳转核身页（**强制闭环**，见 §2.6.2a「注册后强制核身闭环」）
+4. 成功 → 跳转支付页；支付回调 `completeRegistrationFromSession` 将照片转入 `users` 表；支付完成后回首页并提示「可稍后完成实名认证」（不强制进入核身页，见 §2.6.2a-1）
 
 **按钮规范**: 提交按钮文本「注册并支付」（动词+宾语）；进行中「处理中...」（#1744 按钮规范）
 
@@ -895,7 +896,14 @@ API 来源：
 
 ##### 2.6.2a-1 实名核身门控与退出（#2202 → #3006）
 
-**门控位置**：核身只在**履约入口**拦截——下单/支付命中 `40310` 时提示「请先完成实名认证」，并提供「去实名认证」与「暂不认证（订单已为您暂存）」（调用点口径见 #3005）；`pending_review` 同样不可下单（必须 `verified`），但可自由浏览。
+**门控位置**：核身只在**履约入口**拦截——下单/支付命中 `40310` 时提示「请先完成实名认证」，并提供「去实名认证」与可关闭的退出路径（暂存结果如实告知，见下「下单/支付拦截口径」与 #3005）；`pending_review` 同样不可下单（必须 `verified`），但可自由浏览。
+
+**下单/支付拦截口径（#3005）**：
+
+1. **先暂存，再询问**：命中 `40310` 时先 `POST /api/user/pending-orders` 暂存本次 payload，再弹**可关闭对话框**；
+2. **按 `data.reasons` 分流**：`no_id_photo` → 编辑资料；`not_verified` → 核身页；缺失或未知 → **编辑资料**（保守）；
+3. **文案必须与事实一致**：暂存失败时**不得声称「已为您暂存」**，提示「暂存失败，请稍后重试」；
+4. **取消不导航**：用户关闭对话框后停留当前页、表单与暂存订单保留；**会员费支付成功后**回首页并提示「可稍后完成实名认证」。
 
 **禁止条款**：**不得**因 `id_verify_status` 做全局 `redirect`（含关闭小程序重开后自动跳回核身页）；未实名用户可自由浏览、加购，只在履约入口被拦截。
 
@@ -1647,7 +1655,7 @@ API 来源：
 
 > 三处交互（对应 R1/R3）：
 > 1. **证件上传页**（个人资料）：未上传身份证正反面时，第二证件上传入口禁用/提示「请先上传身份证正反面」
-> 2. **Checkout 下单被拦**：命中 `40310` → 确认弹窗「订单已为您暂存，完成实名认证后可继续提交」→ 写入待提交订单 → 跳 `/profile/edit`
+> 2. **Checkout 下单被拦**：命中 `40310` → **先暂存**（`POST /api/user/pending-orders`）→ 可关闭对话框（文案由真实暂存结果派生，暂存失败时不得声称「已为您暂存」）→ 用户确认后按 `data.reasons` 分流（`no_id_photo` → 编辑资料；`not_verified` → 核身页；缺失/未知 → 编辑资料），取消则零导航
 > 3. **系统消息 / 我的**：`id_verify`（实名通过/驳回）通知与其它类型一致，点击进入 `message-detail` 消息详情页（#2178 起）——`storage.open_pending_modal=1` 不再由消息置入；「待提交订单」弹层保留作为 Checkout 拦截（命中 40310 写入待提交订单）的续提入口，不再由消息点击自动触发。——**「我的」菜单中不再提供「待提交订单」菜单入口（#2174）**
 >    - **双端一致性（#2041 整改 / #2053 整改 / #2174 调整 / #2178）**：H5（`pages/Profile.jsx` 的 `PendingOrdersModal`）与 weapp（`pages-weapp/Profile.jsx` 独立实现）**均保留「待提交订单」弹层**（#2174 已移除「我的」菜单入口）。
 >    - 续提跳转：已实名 → `checkout?id=<instrument_id>&resume_pending=<pending_id>`（weapp 用 `/pages-weapp/checkout/index`）；未实名 → 个人资料编辑页。
@@ -1850,7 +1858,7 @@ API 来源：
 
 **组件结构**:
 ```tsx
-// pages/Dashboard/index.tsx
+// frontend-pc/src/pages/Dashboard.jsx（示意片段：stats 为示例值，非逐行 as-built）
 import { Row, Col, Card, Statistic } from 'antd';
 import { useNavigate } from 'react-router-dom';
 
@@ -2117,7 +2125,7 @@ const adminMenu = [
 
 **组件实现**:
 ```tsx
-// pages/PricingMatrix/index.tsx
+// doc-example: illustrative —— 未实现（仓库无 PricingMatrix 页面，/admin/pricing-matrix 未注册，现状为 /pricing/config 配置表单）；需求来源：features.md §三.2 全局计费规则「定价矩阵」
 import { Table } from 'antd';
 
 const PricingMatrix: React.FC = () => {
@@ -2260,7 +2268,7 @@ const EditableCell: React.FC = ({
 
 **组件实现**:
 ```tsx
-// pages/AssetTrail/index.tsx
+// doc-example: illustrative —— 已废弃（/admin/assets/:id/trail 未注册，能力由乐器详情页 ActivityLogTab 日志视图取代）；需求来源：features.md §三.5 资产全生命周期审计「流转轨迹」（能力已由日志视图交付，本页不实现）
 import { Timeline } from 'antd';
 import { ClockCircleOutlined, CheckCircleOutlined, ToolOutlined } from '@ant-design/icons';
 
@@ -2364,7 +2372,7 @@ const AssetTrail: React.FC = () => {
 
 **组件实现**:
 ```tsx
-// pages/AssetsMap/index.tsx
+// doc-example: illustrative —— 未实现（/admin/assets/map 未注册，仓库无地图组件/依赖）；需求来源：未立项（features.md 无对应功能行）
 import AMapLoader from '@amap/amap-jsapi-loader';
 
 const AssetsMap: React.FC = () => {
@@ -2483,7 +2491,7 @@ const markerStyle = `
 
 **组件实现**:
 ```tsx
-// components/ShadowUserBadge/index.tsx
+// doc-example: illustrative —— 未实现（前端无该组件，is_shadow 仅为后端字段）；需求来源：未立项（features.md 无对应功能行）
 import { Tooltip, Badge } from 'antd';
 
 interface ShadowUserBadgeProps {
@@ -3582,13 +3590,15 @@ const handleSyncUsersFromIAM = async () => {
 | `AssetTimeline` | 资产流转时间轴 | PC |
 | `AssetsMap` | 资产分布地图 | PC |
 
+> 上表 6 个原子组件为 v2.0 设计稿清单，当前仓库均未实现（§4.2 / §4.3 的示例已标注「示意」）。
+
 ---
 
 ### 4.2 AssetCard 组件 (跨平台)
 
 **小程序实现**:
 ```html
-<!-- components/AssetCard/index.wxml -->
+<!-- doc-example: illustrative —— 未实现（仓库无 AssetCard 组件目录）；需求来源：未立项（features.md 无对应功能行） -->
 <view class="asset-card {{className}}">
   <image class="card-cover" src="{{coverImage}}" mode="aspectFill" />
   <view class="card-info">
@@ -3607,7 +3617,7 @@ const handleSyncUsersFromIAM = async () => {
 
 **PC 端实现**:
 ```tsx
-// components/AssetCard/index.tsx
+// doc-example: illustrative —— 未实现（仓库无 AssetCard 组件目录）；需求来源：未立项（features.md 无对应功能行）
 import { Card } from 'antd';
 
 interface AssetCardProps {
@@ -3693,7 +3703,7 @@ const AssetCard: React.FC<AssetCardProps> = (props) => {
 
 **小程序实现**:
 ```html
-<!-- components/OwnershipProgressBar/index.wxml -->
+<!-- doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明） -->
 <view class="ownership-progress">
   <view class="progress-ring" style="--progress: {{progress}}%">
     <text class="progress-text">{{accumulated}}/{{total}} 个月</text>
@@ -3716,7 +3726,7 @@ const AssetCard: React.FC<AssetCardProps> = (props) => {
 
 **PC 端实现**:
 ```tsx
-// components/OwnershipProgressBar/index.tsx
+// doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明）
 import { Progress, Button } from 'antd';
 
 interface OwnershipProgressBarProps {

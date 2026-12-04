@@ -1,0 +1,10 @@
+docs/evidence/3037/R1-self-test.txt
+docs/evidence/3037/R2-real-repo.txt
+docs/evidence/3037/R3-red-green.txt
+docs/evidence/3037/changed-files.txt
+docs/evidence/3037/evidence.json
+docs/evidence/3037/plan.md
+docs/evidence/3037/pre-ready-3037.json
+docs/evidence/3037/work-summary.md
+scripts/scan-bind-code.sh
+scripts/verify-3037.sh

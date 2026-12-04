@@ -1,0 +1,13 @@
+.gitignore
+docs/evidence/3024/R1-fixtures.txt
+docs/evidence/3024/R2-static.txt
+docs/evidence/3024/R3-scope-guard.txt
+docs/evidence/3024/changed-files.txt
+docs/evidence/3024/evidence.json
+docs/evidence/3024/plan.md
+docs/evidence/3024/pre-ready-3024.json
+docs/evidence/3024/work-summary.md
+docs/ops/worktree-deps.md
+scripts/tests/test_worktree_post_create.sh
+scripts/worktree-deps.txt
+scripts/worktree-post-create.sh

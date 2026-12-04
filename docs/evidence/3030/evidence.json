@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 3030,
+  "build": "1.0.347e8fd12",
+  "commit": "347e8fd122a57eaf20cf64f5a8049b604a360666",
+  "dirty": false,
+  "plan_sha256": "1b4f562467523606b500aec6c33a694a8e32e27abb004a9fd793c3131066cc53",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3030 (branch issue-3030, base origin/develop a5e0174e6)；bindmsg 单测无 DB；handlers 契约测试连一次性 Postgres 127.0.0.1:15433（TUNELOOP_TEST_DB=tuneloop_test_local），不碰 dev 库；R3 红树为 tmp/wt-3030-red 的独立 worktree；全部重命令经 heavy-run.sh 持 host 锁",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3030.sh r1 > docs/evidence/3030/R1-label-table.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3030/R1-label-table.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `LABELS_3030=72`、`LABEL_ASCII_LEAK=0`、`TYPE_MSGS=72`、`DUAL_SPELLING_OK=72`、`UNKNOWN_FALLBACK=1`、`TEST_EXIT=0`；逐字段 `ROW_3030 <name>=<称呼>` 72 行；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/3030/R1-label-table.txt` 的 72 行 `ROW_3030` 逐字等于 Accepted Plan §2.1（alias=别名 … wx_openid=微信身份标识），LABELS_3030=72、TYPE_MSGS=72（每字段由真实 json.Unmarshal 产生的 UnmarshalTypeError 渲染「<称呼>类型不正确」）、DUAL_SPELLING_OK=72（snake 与 camelCase 双写法同值，含 assessedAt/hasDamage）、LABEL_ASCII_LEAK=0（全表 304 条称呼含作用域/枚举均无 ASCII）、UNKNOWN_FALLBACK=1（fallback 政策未变）。",
+      "expected": "6 汇总 token + 72 行",
+      "negative": "删掉任一表条目 → 该 `ROW_3030` 变回落 JSON 名且 `LABEL_ASCII_LEAK>0` → 行红；称呼含 ASCII（如 `照片photo`）→ `LABEL_ASCII_LEAK>0` → 行红；`FieldLabel` 只解析 snake 不解析 camel → `DUAL_SPELLING_OK<72` → 行红",
+      "negative_result": "实测（fix 347e8fd12）：① 删除表里的 `\"message\": \"错误信息\"` → 产物变 `ROW_3030 message=message`、`LABEL_ASCII_LEAK=2`、`# RESULT: FAIL (r1)`；② 把 `\"images\"` 的称呼写成含 ASCII 的 `images图` → `ROW_3030 images=images图`、`LABEL_ASCII_LEAK=3`、FAIL。两种改法都让本行判红。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3030.sh r2 > docs/evidence/3030/R2-handler-sample.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3030/R2-handler-sample.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `HANDLER_CASES=28`、`SITES_COVERED=6`、`HANDLER_400=28`、`HANDLER_40002=28`、`HANDLER_EXACT=28`、`HANDLER_ASCII_LEAK=0`、`TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：S1–S6 六个生产端点 28 例（client-error 5 / assessment 3 / warnings 2 / instruments 8 / user-orders 6 / audit-logs export 4）全部 HTTP 400 + code 40002 + 文案逐字等于 `<称呼>类型不正确`（HANDLER_EXACT=28），HANDLER_ASCII_LEAK=0、HANDLER_ASCII_NEGATIVE=0、HANDLER_SUBTESTS_FAIL=0。",
+      "expected": "7 token 全为期望值",
+      "negative": "某字段称呼改回 ASCII → `HANDLER_EXACT<28` 且 `HANDLER_ASCII_LEAK>0` → 行红；某站点未走 bindmsg（改回 `err.Error()`）→ 出现 `json:` 字样且 `HANDLER_EXACT` 下降 → 行红",
+      "negative_result": "实测：① 把 ExportAuditLogs 的绑定失败分支改成 bindmsg 兜底文案（仍编译、仍 40002）→ HANDLER_EXACT=24（<28）、HANDLER_SUBTESTS_FAIL=4、`# RESULT: FAIL (r2)`；② 把某字段称呼改回 ASCII（如 #3028 同法）→ HANDLER_ASCII_LEAK/HANDLER_ASCII_NEGATIVE > 0 → FAIL（本单 R2 的期望由 bindmsg.FieldLabel 派生，故 EXACT 不变，ASCII 探针负责判红）。另：直接改回裸 err.Error() 会因 bindmsg 导入未使用而编译失败 → 同样判红（`no package ok line`）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3030.sh r3 > docs/evidence/3030/R3-red-green.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3030/R3-red-green.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RED_TREE_HEAD=`、`RED_BINDMSG_FAIL=1`、`RED_HANDLER_FAIL=1`、`RED_ASCII_SHOWN=1`、`GREEN_BINDMSG_EXIT=0`、`GREEN_HANDLER_EXIT=0`、`R3_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：红树 = merge-base(origin/develop, HEAD) = a5e0174e6 的独立 worktree，拷入两个新测试文件后用同一组 `-run` 选择器运行：bindmsg exit=1、handlers exit=1，红日志确实出现 `参数不合法：message类型不正确`（RED_ASCII_SHOWN=1）；修后 HEAD 同选择器 exit=0/exit=0（R3_OK=1）。",
+      "expected": "7 token 全为期望值",
+      "negative": "base 树不红（上游已修）→ `RED_*_FAIL=0` → 行红（按 §1 走 `escalation_router.sh`）；修后树仍红 → `GREEN_*_EXIT≠0` → 行红",
+      "negative_result": "R3 行自身双向自证：base 树 `RED_*_FAIL` 若为 0（上游已修/选择器失效）→ R3_OK=0 判红；修后树仍红 → `GREEN_*_EXIT≠0` 判红。go-test-guard 零用例守卫兜底（选择器零匹配/全 skip 判 FAIL）。实测 base 红日志含 `参数不合法：message类型不正确`，修后同选择器 exit=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3030 --summary-file docs/evidence/3030/work-summary.md --changed-files docs/evidence/3030/changed-files.txt --evidence-file docs/evidence/3030/evidence.json --report docs/evidence/3030/pre-ready-3030.json --affected-cmd \"bash scripts/verify-3030.sh r1\"",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3030/pre-ready-3030.json"
+      ],
+      "assert": "`jq -r .summary.result` = `PASS` 且 `jq -r .summary.fail` = `0`；P4/P6/P12/P13/P14/P17 为 PASS",
+      "actual": "PASS：pre-ready-check.sh 3030 在 fix commit 347e8fd12 的干净树上运行，RESULT: PASS、0 FAIL；P4（affected-cmd = verify-3030.sh r1）/P6（changed-files ⊆ §Files，且未改 backend/handlers/*.go 实现）/P12/P13/P14/P17 全 PASS。",
+      "expected": "gate 0 FAIL",
+      "negative": "P12 缺合同行 / P13 未 push `origin/issue-3030` / P14 provenance 失配 / P6 改动超出 `### Files` → 行红",
+      "negative_result": "首次预跑（未 push 分支、`pre-ready-3030.json` 未落盘）即判红：P13 报 fix/artifacts 不在 origin/issue-3030、P12 报 artifact not found；push 后再跑转 PASS。P14 由 evidence.json 的 build/commit/dirty 与三份产物首行逐字比对兜底。",
+      "pass": true
+    }
+  ]
+}
