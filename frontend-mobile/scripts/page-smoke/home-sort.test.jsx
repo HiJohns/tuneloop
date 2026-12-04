@@ -805,3 +805,133 @@ describe('#3048 R2b stale page append is dropped', () => {
     expect(tokens.R2B_WEAPP_STALE_CATEGORY).toBe(1)
   })
 })
+
+// =============================================================================
+// #3048 R2c（Round 2 审计回归）— 失败 / 被丢弃的首屏请求不得污染列表身份与提交状态。
+//
+// 缺陷 1（审计 Bug 1，High）：`listKeyRef` 在**请求前**就被写成新列表身份，首屏失败
+// 后不回滚 → 之后 `loadMore` 的 append 被身份守卫整体丢弃 → 无限滚动静默失效。
+// 缺陷 2（审计 Bug 2，Medium）：排序首屏响应被序号守卫丢弃后，调用方仍提交
+// `sortMode`（胶囊标签）与回顶/计时点 → 标签与列表口径不一致。
+//
+// 两个用例都断言真实 DOM 顺序与胶囊文案；不新增合同 token（红绿由 VITEST_EXIT 承载）。
+// =============================================================================
+
+// 默认列表首屏成功（total=120 → 可续页）、价格↑ 首屏失败、第 2 页返回一条独有行。
+function installFailSortAppendFetch() {
+  instrumentRequests = []
+  serverOrders = SERVER_ORDERS
+  failingSort = 'price_asc'
+  const TOTAL = 120
+  globalThis.fetch = vi.fn(async (input) => {
+    const url = String(input)
+    if (url.includes('/public/categories')) return response({ list: CATEGORIES })
+    if (url.includes('/public/banners')) return response({ list: [] })
+    if (!url.includes('/public/instruments?')) return response({ list: [] })
+    instrumentRequests.push(url)
+    const parsed = new URL(url, 'http://localhost')
+    const sort = parsed.searchParams.get('sort') || ''
+    const category = parsed.searchParams.get('category_id')
+    const page = Number(parsed.searchParams.get('page')) || 1
+    const pageSize = Number(parsed.searchParams.get('pageSize')) || 0
+    if (failingSort && sort === failingSort) {
+      return { ...response({}), json: async () => ({ code: 50000, message: 'failed' }) }
+    }
+    let list = (serverOrders[sort] || serverOrders[''] || DEFAULT_ORDER).map(byName).filter(Boolean)
+    if (category) list = list.filter(item => item.id === 'high')
+    if (page > 1) list = [STALE_PAGE_ITEM]
+    return response({ list, total: TOTAL, page, pageSize })
+  })
+}
+
+// 价格↑ 首屏挂起（由用例控制放行），其余请求立即返回。
+function installHeldSortFetch() {
+  instrumentRequests = []
+  serverOrders = SERVER_ORDERS
+  failingSort = ''
+  let release
+  const held = new Promise(resolve => { release = () => resolve() })
+  globalThis.fetch = vi.fn(async (input) => {
+    const url = String(input)
+    if (url.includes('/public/categories')) return response({ list: CATEGORIES })
+    if (url.includes('/public/banners')) return response({ list: [] })
+    if (!url.includes('/public/instruments?')) return response({ list: [] })
+    instrumentRequests.push(url)
+    const parsed = new URL(url, 'http://localhost')
+    const sort = parsed.searchParams.get('sort') || ''
+    const category = parsed.searchParams.get('category_id')
+    const pageSize = Number(parsed.searchParams.get('pageSize')) || 0
+    if (sort === 'price_asc') await held
+    let list = (serverOrders[sort] || serverOrders[''] || DEFAULT_ORDER).map(byName).filter(Boolean)
+    if (category) list = list.filter(item => item.id === 'high')
+    return response({ list, total: list.length + 60, page: 1, pageSize })
+  })
+  return release
+}
+
+describe('#3048 R2c failed or dropped sort first page must not poison the list', () => {
+  beforeEach(() => {
+    setViewportWidth(375)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    setViewportWidth(375)
+  })
+
+  it('R2c keeps paginating the visible list after the sort first page fails', async () => {
+    const runScoped = async (Page, scrollSelector) => {
+      installFailSortAppendFetch()
+      await renderHome(Page)
+      expect(visibleOrder()).toEqual(DEFAULT_ORDER)
+
+      // 切到 价格↑：首屏 500 → 标签回滚，列表保持原状
+      await clickSort(SORT_LABEL[SORT_MODE.DEFAULT])
+      expect(visibleOrder()).toEqual(DEFAULT_ORDER)
+      expect(screen.queryByText(SORT_LABEL[SORT_MODE.ASC])).toBeNull()
+
+      // 失败之后继续触底：屏幕上这份列表必须仍能续页（缺陷版会静默丢弃整页）
+      await triggerLoadMore(scrollSelector)
+      const afterLoadMore = visibleOrder().join(',')
+      cleanup()
+      return afterLoadMore
+    }
+
+    const h5 = await runScoped(H5Home, '.overflow-y-auto')
+    const weapp = await runScoped(WeappHome, '#home-scroll')
+    const expected = [...DEFAULT_ORDER, STALE_PAGE_ITEM.name].join(',')
+
+    expect(h5).toBe(expected)
+    expect(weapp).toBe(expected)
+  })
+
+  it('R2c does not commit the sort label when the sort response is dropped', async () => {
+    const runScoped = async (Page) => {
+      const release = installHeldSortFetch()
+      await renderHome(Page)
+      expect(visibleOrder()).toEqual(DEFAULT_ORDER)
+
+      // 价格↑ 首屏在途（挂起），随即切分类 → 可见列表变成「新分类 + 默认排序」
+      await clickSort(SORT_LABEL[SORT_MODE.DEFAULT])
+      await clickCategory('钢琴')
+      expect(visibleOrder()).toEqual(['高价琴'])
+      expect(screen.queryByText(SORT_LABEL[SORT_MODE.ASC])).toBeNull()
+
+      // 迟到的排序响应此刻返回：已被序号守卫丢弃，胶囊标签不得提交
+      await act(async () => { release(); await sleep(120) })
+      const labelAfterRelease = screen.queryByText(SORT_LABEL[SORT_MODE.ASC]) ? 'asc' : 'default'
+      const listAfterRelease = visibleOrder().join(',')
+      cleanup()
+      return { labelAfterRelease, listAfterRelease }
+    }
+
+    const h5 = await runScoped(H5Home)
+    const weapp = await runScoped(WeappHome)
+
+    expect(h5.labelAfterRelease).toBe('default')
+    expect(weapp.labelAfterRelease).toBe('default')
+    expect(h5.listAfterRelease).toBe('高价琴')
+    expect(weapp.listAfterRelease).toBe('高价琴')
+  })
+})

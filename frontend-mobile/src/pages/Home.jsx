@@ -193,7 +193,6 @@ export default function Home() {
     const seq = append ? requestSeqRef.current : ++requestSeqRef.current
     const cache = listCacheRef.current
     const cacheKey = homeListCacheKey({ tenant, categoryId: selectedCategory, sort: SORT_QUERY[mode] || '' })
-    if (!append) listKeyRef.current = cacheKey
     try {
       if (append) setLoadingMore(true)
       const { list, total } = await readListPage(pageNum, mode)
@@ -202,6 +201,11 @@ export default function Home() {
       // unsorted (or other-category) rows and poisons the instance cache.
       if (seq !== requestSeqRef.current) return
       if (append && listKeyRef.current !== cacheKey) return
+      // #3048 R2: only a page that is actually applied may claim the list
+      // identity. A failed or dropped first page must leave the identity of the
+      // list still on screen untouched, otherwise its pagination is silently
+      // discarded by the append guard above.
+      if (!append) listKeyRef.current = cacheKey
       // #2993 D7: a fresh default page means cached payloads may be stale
       // (price/stock changed) → drop every instance snapshot first.
       if (!append && mode === SORT_MODE.DEFAULT) cache.clear()
@@ -330,6 +334,14 @@ export default function Home() {
         setHasMore(more)
       } else {
         await fetchInstruments(1, false, { mode: next, throwOnError: true })
+        // #3048 R2: the first page may have been dropped by the sequence guard
+        // (a category switch changed the visible list while it was in flight).
+        // Committing the label / scroll reset / perf marks then would advertise a
+        // sort state that never took effect → only commit when this list identity
+        // is the one actually applied.
+        if (listKeyRef.current !== homeListCacheKey({
+          tenant, categoryId: selectedCategory, sort: sortValue
+        })) return
       }
       perf.mark('t1_pages_loaded')
       perf.mark('t2_sorted')
