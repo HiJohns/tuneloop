@@ -1,7 +1,7 @@
 {
   "issue": 2993,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-2993/tmp/pre-ready-2993.VrVr2d/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-2993/tmp/pre-ready-2993.aInoZF/plan.md",
   "plan_sha256": "8f15ed9927c60d588484a899728a4731f97986a52468228c16b3ecb1238fd07c",
   "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2993/work-summary.md",
-  "timestamp": "20261204-055638",
+  "timestamp": "20261204-055656",
   "checks": [
     {
       "id": "P1",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-2993: docs/evidence/2993/pre-ready-2993.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2993"
     }
   ]
 }
