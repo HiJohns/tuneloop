@@ -109,6 +109,8 @@ export default function Home() {
   // #2993 D8: timing marks are off unless `storage.home_perf === '1'`.
   const perfRef = useRef(null)
   if (!perfRef.current) perfRef.current = createHomePerfMeter(isHomePerfEnabled(storage))
+  // R7（Rev 3）：t3 必须落在提交之后 —— 用 state 触发 effect，再在 rAF 里打点。
+  const [renderMarkTick, setRenderMarkTick] = useState(0)
   const listScrollRef = useRef(null)
   const viewportHeight = getWindowSize().height - 142
   const [banners, setBanners] = useState([])
@@ -318,6 +320,23 @@ export default function Home() {
     setSearchParams(params)
   }
 
+  // R7（Rev 3）：提交后打点。useEffect 在 DOM 提交后执行，rAF 再等一帧，
+  // 确保 t3 反映「渲染完成」，而不是排序同步块内的时刻。
+  useEffect(() => {
+    if (!renderMarkTick) return undefined
+    const perf = perfRef.current
+    const mark = () => {
+      perf.mark('t3_rendered')
+      perf.dump()
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      const raf = requestAnimationFrame(mark)
+      return () => { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf) }
+    }
+    mark()
+    return undefined
+  }, [renderMarkTick])
+
   const handleSortToggle = useCallback(async () => {
     if (loading || sortLoadingRef.current || instruments.length === 0) return
     const previous = sortModeRef.current
@@ -357,8 +376,8 @@ export default function Home() {
       setSortMode(next)
       if (listScrollRef.current) listScrollRef.current.scrollTop = 0
       setScrollY(0)
-      perf.mark('t3_rendered')
-      perf.dump()
+      // t3 不在本同步块打点（React 提交发生在此之后），交由提交后 effect + rAF 打点
+      setRenderMarkTick(tick => tick + 1)
     } catch {
       sortModeRef.current = previous
       setSortMode(previous)

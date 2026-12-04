@@ -467,6 +467,21 @@ function renderedItemNames() {
   return Array.from(names).sort()
 }
 
+// R4 / D13：按 DOM 出现顺序返回（不去排序），用于「顺序」断言；
+// renderedItemNames()（排序版）只能用于计数，不能证明顺序。
+function renderedItemNamesInDomOrder() {
+  const seen = new Set()
+  const names = []
+  document.querySelectorAll('span').forEach((node) => {
+    const text = node.textContent
+    if (!text || !ITEM_NAME_RE.test(text)) return
+    if (seen.has(text)) return
+    seen.add(text)
+    names.push(text)
+  })
+  return names
+}
+
 describe('home price fetch planning (#2993)', () => {
   it('plans the remaining pages after a serial first page', () => {
     expect(planPriceFetchPages({ total: 221, pageSize: 100, firstPageCount: 100 })).toEqual({
@@ -620,7 +635,7 @@ describe('H5 home price sort fetching (#2993)', () => {
       installPagedFetch({ items })
       await renderHome(Page)
       await clickSort(SORT_LABEL[SORT_MODE.DEFAULT])
-      const ascOrder = renderedItemNames()
+      const ascOrder = renderedItemNamesInDomOrder()
       await act(async () => {
         fireEvent.click(screen.getByText('钢琴'))
         await sleep(120)
@@ -631,12 +646,17 @@ describe('H5 home price sort fetching (#2993)', () => {
         await sleep(120)
       })
       const hitRequests = paged.priceRequests - beforeHit
-      const afterOrder = renderedItemNames()
+      const afterOrder = renderedItemNamesInDomOrder()
       cleanup()
-      return {
-        hitRequests,
-        orderStable: ascOrder.length > 0 && ascOrder.join(',') === afterOrder.join(','),
-      }
+      // ASC 期望序列 = 用生产排序 helper 对同一 fixture 计算（数据层期望）；
+      // DOM 必须逐位等于它，且回切后仍逐位等于首次顺序（D13：不得用集合相等替代顺序）。
+      const expectedAsc = sortHomeInstruments(items, SORT_MODE.ASC).map(item => item.name)
+      const sameAsExpected = ascOrder.length > 0 && ascOrder.join(',') === expectedAsc.join(',')
+      const orderStable = sameAsExpected && afterOrder.join(',') === ascOrder.join(',')
+      // 负例（D13）：把回切序列反转后必须判不等，否则说明断言对顺序不敏感
+      const reversed = [...afterOrder].reverse()
+      const orderSensitiveNeg = reversed.join(',') !== expectedAsc.join(',') ? 1 : 0
+      return { hitRequests, orderStable, orderSensitiveNeg }
     }
 
     const h5 = await runScoped(H5Home)
@@ -646,12 +666,16 @@ describe('H5 home price sort fetching (#2993)', () => {
       R4_WEAPP_HIT_REQUESTS: weapp.hitRequests,
       R4_H5_ORDER_STABLE: h5.orderStable ? 1 : 0,
       R4_WEAPP_ORDER_STABLE: weapp.orderStable ? 1 : 0,
+      R4_H5_ORDER_SENSITIVE_NEG: h5.orderSensitiveNeg,
+      R4_WEAPP_ORDER_SENSITIVE_NEG: weapp.orderSensitiveNeg,
     }
     tokens.R4_OK = (
       tokens.R4_H5_HIT_REQUESTS === 0
       && tokens.R4_WEAPP_HIT_REQUESTS === 0
       && tokens.R4_H5_ORDER_STABLE === 1
       && tokens.R4_WEAPP_ORDER_STABLE === 1
+      && tokens.R4_H5_ORDER_SENSITIVE_NEG === 1
+      && tokens.R4_WEAPP_ORDER_SENSITIVE_NEG === 1
     ) ? 1 : 0
     emitTokens(tokens)
     expect(tokens).toEqual({
@@ -659,6 +683,8 @@ describe('H5 home price sort fetching (#2993)', () => {
       R4_WEAPP_HIT_REQUESTS: 0,
       R4_H5_ORDER_STABLE: 1,
       R4_WEAPP_ORDER_STABLE: 1,
+      R4_H5_ORDER_SENSITIVE_NEG: 1,
+      R4_WEAPP_ORDER_SENSITIVE_NEG: 1,
       R4_OK: 1,
     })
   })

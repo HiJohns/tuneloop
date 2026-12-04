@@ -155,6 +155,8 @@ export default function Home() {
   // #2993 D8: timing marks are off unless `storage.home_perf === '1'`.
   const perfRef = useRef(null)
   if (!perfRef.current) perfRef.current = createHomePerfMeter(isHomePerfEnabled(storage))
+  // R7（Rev 3）：t3 必须落在提交之后 —— 用 state 触发 effect，再在 nextTick 里打点。
+  const [renderMarkTick, setRenderMarkTick] = useState(0)
   const didShowRef = useRef(false)
   const [banners, setBanners] = useState([])
   const [currentBanner, setCurrentBanner] = useState(0)
@@ -476,6 +478,23 @@ export default function Home() {
     else setListScrollIntoView('home-list-top')
   }, [])
 
+  // R7（Rev 3）：提交后打点。weapp 用 Taro.nextTick（无则 setTimeout(0)），
+  // 确保 t3 反映「渲染 / SETDATA 完成」，而不是排序同步块内的时刻。
+  useEffect(() => {
+    if (!renderMarkTick) return undefined
+    const perf = perfRef.current
+    const mark = () => {
+      perf.mark('t3_rendered')
+      perf.dump()
+    }
+    if (Taro && typeof Taro.nextTick === 'function') {
+      Taro.nextTick(mark)
+    } else {
+      setTimeout(mark, 0)
+    }
+    return undefined
+  }, [renderMarkTick])
+
   const handleSortToggle = useCallback(async () => {
     if (loading || sortLoadingRef.current || instruments.length === 0) return
     const previous = sortModeRef.current
@@ -514,8 +533,8 @@ export default function Home() {
       sortModeRef.current = next
       setSortMode(next)
       resetHomeListScroll()
-      perf.mark('t3_rendered')
-      perf.dump()
+      // t3 不在本同步块打点（setData 跨 JS↔视图桥异步完成），交由提交后 effect + nextTick 打点
+      setRenderMarkTick(tick => tick + 1)
     } catch {
       sortModeRef.current = previous
       setSortMode(previous)

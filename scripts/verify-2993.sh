@@ -176,6 +176,8 @@ r4)
   expect_token R4_WEAPP_HIT_REQUESTS 0
   expect_token R4_H5_ORDER_STABLE 1
   expect_token R4_WEAPP_ORDER_STABLE 1
+  expect_token R4_H5_ORDER_SENSITIVE_NEG 1
+  expect_token R4_WEAPP_ORDER_SENSITIVE_NEG 1
   expect_token R4_OK 1
   finish R4-cache-hit.txt
   ;;
@@ -209,6 +211,10 @@ r7)
   expect_token R7_DISABLED_LOGS 0
   expect_token R7_ENABLED_MARKS 4
   expect_token R7_MARK_KEYS 4
+  expect_token R7_T3_GT_T2 1
+  expect_token R7_T3_SAME_TICK_NEG 1
+  expect_token R7_T3_MISSING_NEG 1
+  expect_token R7_CLOCK_INJECTABLE 1
   expect_token R7_OK 1
   finish R7-perf-meter.txt
   ;;
