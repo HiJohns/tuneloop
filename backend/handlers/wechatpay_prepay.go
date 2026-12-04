@@ -125,7 +125,8 @@ func PrepayOrder(c *gin.Context) {
 	switch req.OrderType {
 	case "rent", "repair", "damage", "payment_shortfall", "loss":
 		if effectiveOrderID == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少业务单据标识，无法发起支付，业务类型为 " + req.OrderType})
+			log.Printf("[PrepayOrder] missing order id: orderType=%s user=%s", req.OrderType, userID)
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少业务单据标识，无法发起支付"})
 			return
 		}
 	}
@@ -449,6 +450,8 @@ func PrepayOrder(c *gin.Context) {
 					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 					return
 				}
+				log.Printf("[PrepayOrder] create native order failed: orderType=%s user=%s outTradeNo=%s err=%v",
+					req.OrderType, userID, outTradeNo, err)
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 				return
 			}
@@ -489,6 +492,8 @@ func PrepayOrder(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
+			log.Printf("[PrepayOrder] create jsapi order failed: orderType=%s user=%s outTradeNo=%s err=%v",
+				req.OrderType, userID, outTradeNo, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 			return
 		}
@@ -566,6 +571,8 @@ func PrepayOrder(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
+			log.Printf("[PrepayOrder] create renewal jsapi order failed: user=%s outTradeNo=%s err=%v",
+				userID, outTradeNo, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 			return
 		}
@@ -628,6 +635,8 @@ func PrepayOrder(c *gin.Context) {
 				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to save payment record"})
 				return
 			}
+			log.Printf("[PrepayOrder] create membership jsapi order failed: user=%s sessionFlow=%v outTradeNo=%s err=%v",
+				userID, sessionFlow, outTradeNo, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "创建支付单失败，请稍后重试"})
 			return
 		}
@@ -692,6 +701,7 @@ func QueryPayment(c *gin.Context) {
 	client := wechatpay.GetClient()
 	wxResult, err := client.QueryOrder(ctx, req.OutTradeNo)
 	if err != nil {
+		log.Printf("[QueryPayment] query wechat order failed: outTradeNo=%s err=%v", req.OutTradeNo, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询支付记录失败，请稍后重试"})
 		return
 	}
