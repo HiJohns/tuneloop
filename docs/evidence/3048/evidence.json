@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 3048,
+  "build": "1.0.2076da747b4c",
+  "commit": "2076da747b4c68d64b680ce64905b11331fb5a42",
+  "dirty": false,
+  "plan_sha256": "bea9e136dbdeb760bc481b3d60df5bb59ca76ef2c564f29a8a2497fdff35a728",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "isolated worktree (branch issue-3048, base origin/develop 825c2cb31); frontend-mobile vitest (jsdom) + node --test on Node v22.22.3; 不连库、不连网络、不构建 weapp（Gate-Board 波次承担）；排序夹具只读消费 #3047 的 backend/testdata/public_instruments_price_sort.json",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3048.sh r1 > docs/evidence/3048/R1-doc-contract.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3048/R1-doc-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `UI_DOC_NEW=1`、`UI_DOC_STALE=0`、`FRONTPAGE_DOC_NEW=1`、`FRONTPAGE_DOC_STALE=0`、`H5WEAPP_DOC_NEW=1`、`H5WEAPP_DOC_STALE=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：首行 `# build=1.0.2076da747b4c # commit=2076da747b4c68d64b680ce64905b11331fb5a42 # dirty=false`；UI_DOC_NEW=1 / UI_DOC_STALE=0（docs/spec/ui/ui.md 首页规格「数据」行含 `sort=price_asc` 与 `50/页无限滚动`，不再含「全量 100/页」）；FRONTPAGE_DOC_NEW=1 / FRONTPAGE_DOC_STALE=0（docs/topics/frontpage.md §2.6 含 `sort=price_asc|price_desc`、`排序的**唯一 owner 是服务端**`、`tenant|category_id|sort`，旧的「价格模式不分页加载 / asc→desc 复用已拉取全量列表 / pageSize=100」0 命中）；H5WEAPP_DOC_NEW=1 / H5WEAPP_DOC_STALE=0（docs/cases/h5-weapp-differences.md A21 改为「服务端排序取数」，旧「全量拉取」0 命中）；末行 RESULT: PASS。",
+      "expected": "6 token 全为期望值",
+      "negative": "文档仍写「全量 100/页」→ `*_STALE=1` 判红；只改一处 → 对应 `*_DOC_NEW=0` 判红",
+      "negative_result": "N1（可执行）：把 docs/spec/ui/ui.md 的「数据」行退回旧口径「价格模式全量 100/页按 `total` 翻页」→ 同一命令输出 `UI_DOC_NEW=0`、`UI_DOC_STALE=1`（判红）；`git checkout -- docs/spec/ui/ui.md` 还原后恢复 `UI_DOC_NEW=1 / UI_DOC_STALE=0`。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3048.sh r2 > docs/evidence/3048/R2-js-contract.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3048/R2-js-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FIXTURE_ROWS>=11`、`FIXTURE_INTEGRITY=1`、`PRICE_MISMATCH=0`、`CACHE_KEY_MODE=1`、`DEAD_HELPERS=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`node --test src/utils/homeSort3048.test.mjs`（Node 22.22.3）3/3 通过；FIXTURE_ROWS=17（实测取夹具 rows 长度，非写死，≥11）；FIXTURE_INTEGRITY=1（`sort_modes.price_asc/price_desc` 的 id 集合与 rows 中非 archived/lost 的 15 行完全一致）；PRICE_MISMATCH=0（17 行逐行 `getHomeDisplayPrice().value == display_price_yuan`，含 9.125→9.13 的 round 2 位、空对象 pricing / null / 坏 JSON 回退 daily_rate_cents、class1 无价 → null）；CACHE_KEY_MODE=1（asc/desc/default 三键互不相同，默认键仍为 `t1|c1`，`SORT_QUERY` 映射 price_asc/price_desc，SORT_PAGE_SIZE=50）；DEAD_HELPERS=0（`sortHomeInstruments`/`planPriceFetchPages` 无导出、src 与 scripts 下无调用/import/export 形态引用）；末行 RESULT: PASS。",
+      "expected": "5 token 全为期望值",
+      "negative": "夹具缺失/坏 JSON → `FIXTURE_ROWS=0` 判红；卡片价与夹具不一致（如未 round 2 位）→ `PRICE_MISMATCH>0` 判红；缓存键仍不含 mode → `CACHE_KEY_MODE=0` 判红；`sortHomeInstruments`/`planPriceFetchPages` 仍被导出或引用 → `DEAD_HELPERS=1` 判红",
+      "negative_result": "N2（可执行）：向 frontend-mobile/src/utils/homeSort.js 追加 `export function sortHomeInstruments(list) { return [...(list || [])] }` → 同一用例输出 `DEAD_HELPERS=1`（判红）；还原后 DEAD_HELPERS=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3048.sh r3 > docs/evidence/3048/R3-ui-home-sort.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3048/R3-ui-home-sort.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R1_PRICE_REQUESTS=1`、`R1_SORT_PARAM=1`、`R1_PAGE_SIZE=50`、`R2_ROLLBACK=1`、`R4_CACHE_SAME_MODE=1`、`R4_CACHE_OTHER_MODE=0`、`R6_INVALIDATE=1`、`R7_ORDER_FROM_SERVER=1`、`WEAPP_PARITY=1`、`RENDER_TOKENS=1`、`VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`vitest run scripts/page-smoke/home-sort.test.jsx` 15/15 通过（VITEST_EXIT=0），断言全部来自 render + fireEvent + screen 驱动的 DOM 与真实请求 URL：R1_PRICE_REQUESTS=1 / R1_SORT_PARAM=1（`sort=price_asc`）/ R1_PAGE_SIZE=50（价格模式首屏 1 个请求）；R2_ROLLBACK=1（首屏 500 → 标签回退 default、列表保持原序、toast「排序失败，请重试」）；R4_CACHE_SAME_MODE=1（同 mode 再切 0 请求）与 R4_CACHE_OTHER_MODE=0（desc 不等 asc 缓存，必发新请求）；R6_INVALIDATE=1（weapp `__fireDidShow` 与 H5 重挂载都重新取数）；R7_ORDER_FROM_SERVER=1（服务端对 price_asc 故意返回与客户端排序相反的序列，DOM 逐位跟随服务端，配合 R7_CLIENT_SORT_NEG=1 证明判据对「客户端重排」敏感）；WEAPP_PARITY=1（weapp 同一契约）；RENDER_TOKENS=1（派生自测试文件 render/fireEvent/screen 实际计数 1/2/9）；末行 RESULT: PASS。",
+      "expected": "11 token 全为期望值",
+      "negative": "价格模式仍打 3 个请求 → `R1_PRICE_REQUESTS≠1` 判红；URL 缺 `sort` → `R1_SORT_PARAM=0` 判红；asc/desc 互相命中缓存 → `R4_CACHE_OTHER_MODE=1` 判红；weapp 未同步 → `WEAPP_PARITY=0` 判红；测试未用 `render/fireEvent/screen` → `RENDER_TOKENS=0` 判红",
+      "negative_result": "N3（可执行）：把 homeListCacheKey 改成忽略 sort（直接 `return base`）→ 同一用例输出 `R4_CACHE_OTHER_MODE=1`（asc/desc 互相命中，判红）；还原后 R4_CACHE_OTHER_MODE=0。顺序来源的反向证据：R7 的 invertedAsc 变体让「客户端重排」会掉 0，R7_CLIENT_SORT_NEG 即该判据的区分力自证。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3048.sh r4 > docs/evidence/3048/R4-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3048/R4-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ESLINT_NO_UNDEF=0`、`ESLINT_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：定向 ESLint（homeSort.js / homeListCache.js / pages/Home.jsx / pages-weapp/Home.jsx）exit 0，ESLINT_NO_UNDEF=0，ESLINT_ERRORS=0；ESLINT_WARNINGS=10 全部是既有的 `i18n/no-hardcoded-ui-string` 提示（既有 toast 文案等），非本单新增错误，不阻塞。",
+      "expected": "2 token 全为期望值",
+      "negative": "删除 helper 后仍有残留 import → `ESLINT_NO_UNDEF>0` 判红；eslint 配置错误 → `ESLINT_EXIT≠0` 判红",
+      "negative_result": "N4（可执行）：向 frontend-mobile/src/pages/Home.jsx 注入一行 `const __probeUndefined = undefinedProbeIdentifier` → 同一 ESLint 调用报 `no-undef` 1 条（判红）；还原后 ESLINT_NO_UNDEF=0。",
+      "pass": true
+    }
+  ]
+}

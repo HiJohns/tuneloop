@@ -1,0 +1,60 @@
+# build=1.0.2076da747b4c # commit=2076da747b4c68d64b680ce64905b11331fb5a42 # dirty=false
+GENERATED_AT_HEAD=2076da747b4c68d64b680ce64905b11331fb5a42
+stdout | scripts/page-smoke/home-sort.test.jsx > weapp home price sort (server-side ordering) > uses the same one-request server-sorted contract as H5
+WEAPP_PRICE_REQUESTS=1
+WEAPP_SORT_PARAM=1
+WEAPP_ORDER_FROM_SERVER=1
+WEAPP_PARITY=1
+
+stdout | scripts/page-smoke/home-sort.test.jsx > #3048 cache key + invalidation + order provenance > R4 serves a repeated switch to an already loaded mode from the instance cache
+R4_H5_SAME_MODE_REQUESTS=0
+R4_WEAPP_SAME_MODE_REQUESTS=0
+R4_H5_OTHER_MODE_HITS=0
+R4_WEAPP_OTHER_MODE_HITS=0
+R4_CACHE_SAME_MODE=1
+R4_CACHE_OTHER_MODE=0
+R4_ORDER_STABLE=1
+
+stdout | scripts/page-smoke/home-sort.test.jsx > #3048 cache key + invalidation + order provenance > R6 never serves return-to-page (weapp) or remount (H5) from the instance cache
+R6_WEAPP_DIDSHOW_REQUESTS=1
+R6_H5_REMOUNT_REQUESTS=1
+R6_INVALIDATE=1
+
+stdout | scripts/page-smoke/home-sort.test.jsx > #3048 cache key + invalidation + order provenance > R7 shows the order the server returned, not a client-side re-sort
+R7_H5_FOLLOWS_SERVER=1
+R7_WEAPP_FOLLOWS_SERVER=1
+R7_CLIENT_SORT_NEG=1
+R7_ORDER_FROM_SERVER=1
+
+ ✓ scripts/page-smoke/home-sort.test.jsx (15 tests) 4192ms
+   ✓ H5 home price sort (server-side ordering) > R1 switches to the server order in ONE paginated request (sort + 50/page) 494ms
+   ✓ H5 home price sort (server-side ordering) > R1 keeps the mode when switching category and resets on remount 440ms
+   ✓ weapp home price sort (server-side ordering) > uses the same one-request server-sorted contract as H5 339ms
+   ✓ #3048 cache key + invalidation + order provenance > R4 serves a repeated switch to an already loaded mode from the instance cache 955ms
+   ✓ #3048 cache key + invalidation + order provenance > R6 never serves return-to-page (weapp) or remount (H5) from the instance cache 781ms
+   ✓ #3048 cache key + invalidation + order provenance > R7 shows the order the server returned, not a client-side re-sort 421ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  15:04:43
+   Duration  6.05s (transform 458ms, setup 35ms, collect 763ms, tests 4.19s, environment 473ms, prepare 263ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796396689300 hold_ms=6519
+RENDER_CALLS=1 FIRE_EVENT_CALLS=2 SCREEN_CALLS=9
+R1_PRICE_REQUESTS=1
+R1_SORT_PARAM=1
+R1_PAGE_SIZE=50
+R2_ROLLBACK=1
+R4_CACHE_SAME_MODE=1
+R4_CACHE_OTHER_MODE=0
+R6_INVALIDATE=1
+R7_ORDER_FROM_SERVER=1
+WEAPP_PARITY=1
+RENDER_TOKENS=1
+VITEST_EXIT=0
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
