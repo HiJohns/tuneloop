@@ -1,33 +1,33 @@
-# build=1.0.2076da747b4c # commit=2076da747b4c68d64b680ce64905b11331fb5a42 # dirty=false
-GENERATED_AT_HEAD=2076da747b4c68d64b680ce64905b11331fb5a42
-[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796396682079 wait_ms=68
-[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=68
+# build=1.0.3a08dadffe74 # commit=3a08dadffe7432570787ddbba64ec11f5d12274a # dirty=false
+GENERATED_AT_HEAD=072f77b6bff0abe04ef9d474d9fc173bb94e4bfd
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796398095371 wait_ms=526
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=526
 TAP version 13
 # FIXTURE_ROWS=17
 # FIXTURE_INTEGRITY=1
 # PRICE_MISMATCH=0
 # CACHE_KEY_MODE=1
 # DEAD_HELPERS=0
-# (node:2769948) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/utils/homeSort.js is not specified and it doesn't parse as CommonJS.
+# (node:2992441) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/utils/homeSort.js is not specified and it doesn't parse as CommonJS.
 # Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 # To eliminate this warning, add "type": "module" to /tmp/opencode/tuneloop/wt-3048/frontend-mobile/package.json.
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: \#3048 fixture is self-consistent (rows vs sort_modes id sets)
 ok 1 - \#3048 fixture is self-consistent (rows vs sort_modes id sets)
   ---
-  duration_ms: 1.588536
+  duration_ms: 2.298553
   type: 'test'
   ...
 # Subtest: \#3048 card price equals the fixture display_price_yuan row by row
 ok 2 - \#3048 card price equals the fixture display_price_yuan row by row
   ---
-  duration_ms: 0.377459
+  duration_ms: 0.550627
   type: 'test'
   ...
 # Subtest: \#3048 cache key carries the sort mode
 ok 3 - \#3048 cache key carries the sort mode
   ---
-  duration_ms: 0.164223
+  duration_ms: 0.255058
   type: 'test'
   ...
 1..3
@@ -38,8 +38,8 @@ ok 3 - \#3048 cache key carries the sort mode
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 108.350365
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796396682257 hold_ms=178
+# duration_ms 171.253828
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796398095348 hold_ms=-23
 FIXTURE_ROWS=17
 FIXTURE_INTEGRITY=1
 PRICE_MISMATCH=0

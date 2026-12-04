@@ -1,106 +1,145 @@
-## Work Summary — #3048（Rev 1）首页价格模式切换服务端排序 + 50/页无限滚动 + 口径文档
+# Work Summary — #3048 首页价格模式切换服务端排序 + 50/页无限滚动 + 口径文档
 
-- **fix commit**: 2076da747b4c68d64b680ce64905b11331fb5a42（fix(issue-3048): home price sort via server sort= + 50/page paging）
-- **branch / worktree**: issue-3048（base origin/develop = 825c2cb31，含依赖 #3047 的合入）
-- **Remote**: remote: origin/issue-3048@2076da747b4c; fix=2076da747b4c pushed=yes; evidence=3e67d136e pushed=yes
+- **Round**: Rev 1（首轮实现）→ Round 2 fixreview（修复审计 Bug 1–4）
+- **fix commit（round 2）**: 3a08dadffe7432570787ddbba64ec11f5d12274a
+- **round 1 fix commit**: 2076da747b4c68d64b680ce64905b11331fb5a42
+- **branch / worktree**: issue-3048（base origin/develop = 825c2cb31，含依赖 #3047 的合入）；隔离 worktree；工具链 Node v22.23.5
+- **Remote**: origin/issue-3048（fix + 证据均已 push；P13 结果见下方 gate 报告）
 
-### 修改内容
+## 审计意见 → 修复项（n/n，4/4）
 
-| 变更点 | 文件 | 改动 |
+| 审计项 | 判定 | 修复 |
 |---|---|---|
-| B1 口径文档先行（D6） | `docs/spec/ui/ui.md`、`docs/topics/frontpage.md`、`docs/cases/h5-weapp-differences.md` | 首页「数据」行 → 服务端 sort=price_asc\|price_desc + 50/页无限滚动；§2.6 重写「取数与分页 / 排序归属 / 实例缓存」；A21「全量拉取」→「服务端排序取数」 |
-| B2 契约层收敛（D1） | `frontend-mobile/src/utils/homeSort.js` | SORT_PAGE_SIZE 100→50；新增 SORT_QUERY（mode → price_asc/price_desc）；删除 planPriceFetchPages、sortHomeInstruments（客户端第二套排序退役）；把 pricing 的 import 改为显式扩展名 `frontend-mobile/src/utils/pricing.js`（供 node --test 的 ESM 探测导入） |
-| B3 缓存键含 mode（D3） | `frontend-mobile/src/utils/homeListCache.js` | homeListCacheKey({tenant,categoryId,sort}) → tenant\|category_id\|sort；默认模式 sort 为空 → 保持旧形态 tenant\|category_id（既有 `frontend-mobile/scripts/page-smoke/home-list-cache.test.jsx` 断言不回退） |
-| B4 H5 取数与切换 | `frontend-mobile/src/pages/Home.jsx` | 删除 fetchAllSorted / fullInstrumentsRef；默认与价格模式共用一条分页取数（带 sort）；loadMore 价格模式同样生效；切换先读实例缓存（命中 0 请求、恢复 page/hasMore）否则取第 1 页；失败保留原列表 + toast + 标签回滚 |
-| B5 weapp 同构 | `frontend-mobile/src/pages-weapp/Home.jsx` | 与 B4 逐条同构（回顶仍走 resetHomeListScroll；useDidShow 非首次先 clear() 再重取） |
-| B6 测试翻转（F1–F9） | `frontend-mobile/scripts/page-smoke/home-sort.test.jsx`、`frontend-mobile/src/utils/homeSort3048.test.mjs` | 删除页计划/客户端排序用例；改为「1 请求 + sort= + pageSize=50」「服务端序列 == DOM」「缓存键含 mode」「返回/重挂载失效」「顺序来源反证」；新增夹具对照纯函数测试（逐件展示价 + 缓存键 + 死 helper 扫描） |
-| B7 证据 runner | `scripts/verify-3048.sh` | r1–r4，source scripts/verify-lib.sh + verify_lib_finish；重命令经 heavy-run.sh（host 锁只覆盖单条命令）；Node 固定 v22 |
+| Bug 1（High）append 响应不做序号校验 → 旧分页混入新列表 | 实现缺陷 | 两份 Home 组件（H5 与 weapp）：恢复**无条件**序号校验（序号落后即 return），并新增列表身份校验（列表键 = tenant\|category_id\|sort，append 只在身份未变时合并）；缓存命中的排序切换也推进同一序号（它不发请求但换了可见列表）。两份文件同构。 |
+| Bug 2（Medium）frontpage 文档仍把已删除的客户端排序写成实现 | 文档残留与 D1 相反 | 排序口径段改为「服务端 owns 分段 + 稳定序，前端只做卡片展示价」；导出树删除 sortHomeInstruments()、补 SORT_QUERY / SORT_PAGE_SIZE / trimHomeInstruments()；卡片价格注记同步为 #2355/#3048。 |
+| Bug 3（Medium）weapp 构建与产物探针无证据，承接方是过期波次看板 | 证据缺口 | 本单内执行一次定向 build:weapp 与 wxml 产物探针，输出落盘（见「weapp 构建与产物探针」）。 |
+| Bug 4（Medium）R2_ROLLBACK 未断言 toast 文案 | 验证保真 | 用例断言 window.alert 首个入参逐字等于 t('排序失败，请重试')，新增 R2_TOAST_EXACT 并纳入 R2_ROLLBACK 判定。 |
 
-### 验证层级（Issue #70）
+另按审计建议把 scripts/verify-3048.sh r1 的 stale 扫描扩展到 sortHomeInstruments() 导出条目与「卡片与排序统一调用」旧口径（**不新增合同 token**，只增强既有 FRONTPAGE_DOC_STALE 的区分力）。
 
-- 本单为子任务（Parent: #2995），按计划只跑**定向**验证：node --test（homeSort3048.test.mjs）、vitest（home-sort.test.jsx）、定向 ESLint。
-- 额外补充：在 `frontend-mobile` 下跑全量页面冒烟 npm run smoke → **40 files / 220 tests 全绿**，确认改动未波及其它页面。
-- **未执行**（计划 Out of Scope，由 Gate-Board #2450 波次承担）：npm run build:weapp 与 weapp 产物探针、全量 go build/test（本单未改后端）、真机 ≤1.0s（Owner 预生产 HAR 回评，D7）。
-
-### 红绿实证（负例逐条可执行）
-
-| 负例 | 注入 | 判红结果 | 还原后 |
-|---|---|---|---|
-| N1（R1） | `docs/spec/ui/ui.md`「数据」行退回「全量 100/页」 | UI_DOC_NEW=0、UI_DOC_STALE=1 | UI_DOC_NEW=1、UI_DOC_STALE=0 |
-| N2（R2） | `frontend-mobile/src/utils/homeSort.js` 追加 export function sortHomeInstruments(...) | DEAD_HELPERS=1 | DEAD_HELPERS=0 |
-| N3（R3） | homeListCacheKey 忽略 sort（直接 return base） | R4_CACHE_OTHER_MODE=1（asc/desc 互相命中） | R4_CACHE_OTHER_MODE=0 |
-| N4（R4） | `frontend-mobile/src/pages/Home.jsx` 注入 undefinedProbeIdentifier | ESLINT_NO_UNDEF=1 | ESLINT_NO_UNDEF=0 |
-
-> N3 是一次真实缺陷复现：证明 R4_CACHE_OTHER_MODE 对「缓存键不含 mode」确有区分力（否则该 token 恒 0 无意义）。
-
-### Accepted Plan 对照（n/n）
-
-| 计划项 | 状态 |
-|---|---|
-| B1 文档三处翻转（同批提交） | 完成 |
-| B2 homeSort 契约层：50 / SORT_QUERY / 删两个 helper | 完成 |
-| B3 homeListCache 键含 mode | 完成 |
-| B4 H5 统一分页 + 缓存 + 失败回滚 | 完成 |
-| B5 weapp 同构 | 完成 |
-| B6 F1–F9 翻转 + homeSort3048.test.mjs | 完成 |
-| B7 scripts/verify-3048.sh（r1–r4，verify-lib） | 完成 |
-
-8/8 完成。F1–F9 逐条：F1 删除页计划用例 ✅｜F2 删除客户端排序用例 ✅｜F3 价格模式 1 请求 ✅｜F4 首屏失败回滚 ✅｜F5 缓存键含 mode ✅｜F6 失效语义保持 ✅｜F7 顺序来自服务端 ✅｜F8 pageSize=50 ✅｜F9 fetch mock 以 sort= 识别价格模式 ✅。F10/F11：三份文档翻转 ✅；三态胶囊 52×32、回顶、跨分类保留、重挂载恢复、11 键裁剪、默认模式 50/页 —— 逐条保持（未改样式/文案/尺寸）✅。
-
-### Evidence Contract（逐行）
-
-| 行 | 结果 | 产物 |
-|---|---|---|
-| R1 | PASS | `docs/evidence/3048/R1-doc-contract.txt` |
-| R2 | PASS | `docs/evidence/3048/R2-js-contract.txt` |
-| R3 | PASS | `docs/evidence/3048/R3-ui-home-sort.txt` |
-| R4 | PASS | `docs/evidence/3048/R4-eslint.txt` |
-
-`docs/evidence/3048/evidence.json`：4 行全部 pass=true、dirty=false、build=1.0.2076da747b4c、commit=2076da747b4c…、plan_sha256=bea9e136dbde…；`scripts/contract-tokens.sh --plan docs/evidence/3048/plan.md --issue 3048 --verify` → VERIFY_HIT=23、MISS=0、MISMATCH=0、VERIFY: PASS。
-
-> 说明：verify_lib_finish 对账**整份合同**（四行产物都要在），因此首次 sweep 时后三行尚不存在 → 首轮 RESULT: FAIL 属预期；四份产物齐备后第二次 sweep 四行均 RESULT: PASS，最终落盘的是 PASS 版本。
-
-### G0 Golden Acceptance
-
-| 变更点 | fixture | 入口 | artifact | assertions | negative |
-|---|---|---|---|---|---|
-| R1 文档 | 三份文档目标段落 | `scripts/verify-3048.sh` r1 | `docs/evidence/3048/R1-doc-contract.txt` | 6 token 命中 + RESULT: PASS | 任一文档未改 / 旧句残留 |
-| R2 契约层 | `backend/testdata/public_instruments_price_sort.json`（17 行） | `scripts/verify-3048.sh` r2 | `docs/evidence/3048/R2-js-contract.txt` | FIXTURE_ROWS=17、id 集合一致、逐行价相等、键随 mode 变、死 helper 0 | 重新导出 helper / 键忽略 mode |
-| R3 渲染交互 | mock 服务端按 sort 返回序列 + 首屏 500 注入 | `scripts/verify-3048.sh` r3 | `docs/evidence/3048/R3-ui-home-sort.txt` | 11 token 命中（含 R1_PAGE_SIZE=50、RENDER_TOKENS=1、VITEST_EXIT=0） | 3 请求 / 缺 sort / 跨 mode 命中缓存 / weapp 不同步 / 无 render 断言 |
-| R4 静态质量 | 4 个改动源文件 | `scripts/verify-3048.sh` r4 | `docs/evidence/3048/R4-eslint.txt` | ESLINT_NO_UNDEF=0、ESLINT_EXIT=0 | 注入未定义标识符 |
-
-### Dependency Order / 验收规则
-
-- 前置 #3047（S2a 服务端排序 + 共享夹具）已 status:done 并合入 origin/develop（825c2cb31 Merge PR #3057）；本单只**只读**消费其夹具，未复制、未改后端（Out of Scope 遵守）。
-- 未修改任何验收工具/规则（`scripts/verify-lib.sh`、`scripts/contract-tokens.sh` 均未改；本单只新增 runner）。
-- 无延期项：真机 ≤1.0s 按 D7 由 Owner 回评，不属本单矩阵行。
-
-### 矩阵 n/n（对照计划 §4 Verification Matrix，行键逐字一致）
+## 矩阵 n/n（对照计划 §4 Verification Matrix，行键逐字一致）
 
 | 变更点 | 状态 | 证据 |
 |---|---|---|
-| B1 口径文档翻转 | PASS | `docs/evidence/3048/R1-doc-contract.txt` |
-| B2+B3 契约层收敛（删死 helper、价展示对齐夹具、缓存键含 mode） | PASS | `docs/evidence/3048/R2-js-contract.txt` |
-| B4+B5+B6 H5/weapp 交互与渲染（价格模式 1 请求、排序切换、缓存、回滚、回顶） | PASS | `docs/evidence/3048/R3-ui-home-sort.txt` |
-| B2+B4+B5 静态质量 | PASS | `docs/evidence/3048/R4-eslint.txt` |
+| B1 口径文档翻转 | PASS | docs/evidence/3048/R1-doc-contract.txt |
+| B2+B3 契约层收敛（删死 helper、价展示对齐夹具、缓存键含 mode） | PASS | docs/evidence/3048/R2-js-contract.txt |
+| B4+B5+B6 H5/weapp 交互与渲染（价格模式 1 请求、排序切换、缓存、回滚、回顶） | PASS | docs/evidence/3048/R3-ui-home-sort.txt |
+| B2+B4+B5 静态质量 | PASS | docs/evidence/3048/R4-eslint.txt |
 
-四行全部 PASS，无风险状态行；四行证据各自独立产物，未复用。
+与审计项的对应：Bug 1 → 第三行（新增两个 R2b 回归用例）；Bug 2 → 第一行（stale 扫描扩展）；Bug 3 → 第四行之外的构建证据（见下一节，不改冻结矩阵行）；Bug 4 → 第三行（toast 文案精确断言）。
 
-### 证据真实性 / 持久化
+## 红绿实证（修复类必填）
 
-- 四份 artifact 均由 fix commit 2076da747b4c 的干净树生成（首行 dirty=false），首行 provenance + 次行 GENERATED_AT_HEAD + 末行 RESULT: PASS。
-- 证据全部落在仓库内 docs/evidence 目录；临时目录只承载 runner 的中间日志（每次运行自清理），从未作为证据路径。
+### R2b — 旧分页响应必须被丢弃（Bug 1 回归用例）
 
-### Pre-ready gate
+用例位于 frontend-mobile/scripts/page-smoke/home-sort.test.jsx 的 `#3048 R2b stale page append is dropped`：把第 1 页 total 设为 120（hasMore=true）→ 触底滚动发出第 2 页请求并**挂起** → 响应未返回时切换排序（用例 1）/ 切换分类（用例 2）→ 再放行第 2 页，断言 DOM 仍逐位等于新列表，且第 2 页独有的「旧页琴」不得出现。
 
-- 命令：`~/.config/opencode/scripts/pre-ready-check.sh 3048 --summary-file docs/evidence/3048/work-summary.md --changed-files docs/evidence/3048/changed-files.txt --evidence-file docs/evidence/3048/evidence.json --report docs/evidence/3048/pre-ready-3048.json`
-- 结果：`RESULT: PASS`（overall=PASS），报告：`docs/evidence/3048/pre-ready-3048.json`
-- plan 快照：`docs/evidence/3048/plan.md`，plan_sha256=bea9e136dbdeb760bc481b3d60df5bb59ca76ef2c564f29a8a2497fdff35a728（Accepted Plan 评论 IC_kwDORm6ATM8AAAABueHGhA）
-- 关键项：P2 矩阵 4 行全覆盖 PASS；P3 证据路径均存在且持久；P6 changed-files 均在计划 Files 内；P11 fix commit 为 HEAD 祖先且工作在隔离 worktree；P12 Evidence Contract 4 行齐全；P13 fix + 证据已在 origin/issue-3048；P14 provenance 与 evidence 一致；P19 claim-base 祖先成立；P20 无本地全量套件痕迹
-- P4（WARN）：未提供 `--affected-cmd`；本单为前端子任务，定向验证已由 R2/R3/R4 三个证据行承担（node --test / vitest / eslint），全量 go 套件不属于本单（P5 N/A，Gate-Board #2450 承担）
+- 缺陷版（原实现的 `if (!append && seq !== requestSeqRef.current) return`）：
 
-### 已知的既有环境缺陷（非本单引入）
+```
+node node_modules/vitest/vitest.mjs run scripts/page-smoke/home-sort.test.jsx -t 'R2b'
+R2B_H5_STALE_CATEGORY=0
+R2B_WEAPP_STALE_CATEGORY=0
+× R2b drops an in-flight page append when the sort mode changes mid-flight
+× R2b drops an in-flight page append when the category changes mid-flight
+Tests  2 failed | 15 skipped (17)
+```
 
-- `scripts/tests/test_verify_runners_use_lib.sh` 在 base 825c2cb31 上即为红：`scripts/verify-2839.sh`、`scripts/verify-3047.sh` 未 source `scripts/verify-lib.sh` 且不在冻结 allowlist（该 allowlist 只减不增）。本单新增的 `scripts/verify-3048.sh` 已合规（source verify-lib + verify_lib_finish），未被列为 noncompliant。该缺陷属 #2839/#3047 的遗留，需另立 Issue 收敛，未在本单扩面。
+- 修复版（同一命令）：
+
+```
+R2B_H5_STALE_APPEND=1  R2B_WEAPP_STALE_APPEND=1
+R2B_H5_STALE_CATEGORY=1  R2B_WEAPP_STALE_CATEGORY=1
+Tests  17 passed (17)
+```
+
+- 文件全量（合同 R3 的入口命令，见 docs/evidence/3048/R3-ui-home-sort.txt）：17 passed，VITEST_EXIT=0。
+- 页面冒烟（移动端强制）：npm run smoke → Test Files 40 passed (40)、Tests 222 passed (222)。
+
+### R1 stale 扫描（Bug 2 回归）
+
+- 修复后：scripts/verify-3048.sh r1 → FRONTPAGE_DOC_NEW=1、FRONTPAGE_DOC_STALE=0。
+- 负例（可执行）：向 docs/topics/frontpage.md 追加一行 `└── sortHomeInstruments()` → 同一命令输出 FRONTPAGE_DOC_STALE=1（判红）；删除后回到 0。
+
+### R2 toast 文案（Bug 4）
+
+- 用例断言 window.alert 的首个入参逐字等于 t('排序失败，请重试')（H5 未挂载 DialogHost → dialog.toast 走 nativeAlert(t(msg))）；回滚判定从「alert 被调过」升级为「文案精确匹配」：R2_ROLLBACK=1、R2_TOAST_EXACT=1。
+- 负例（可执行）：把 toast 文案改成任意其它字符串 → R2_TOAST_EXACT=0 使 R2_ROLLBACK=0（判红）。
+
+### R4 静态质量
+
+- 定向 ESLint（homeSort.js / homeListCache.js / 两个 Home 组件）→ ESLINT_NO_UNDEF=0、ESLINT_ERRORS=0、ESLINT_WARNINGS=10（均为既有 i18n 提示，与 round 1 一致）。
+
+## weapp 构建与产物探针（Bug 3）
+
+命令（Node v22.23.5；重命令经重命令包装器取 host 锁，锁只覆盖该命令）：
+
+```
+cd frontend-mobile && heavy-run.sh --scope host --timeout 1800 -- npm run build:weapp
+```
+
+结果（2026-12-04，worktree HEAD = fix commit 3a08dadff）：
+
+```
+Taro v4.2.0
+✔ Webpack
+  Compiled successfully in 47.45s
+[heavy-lock] released scope=host slot=0 rc=0 hold_ms=55470
+BUILD_EXIT=0
+```
+
+产物探针（原生 HTML 标签不得出现在 wxml 中，base.wxml 除外）：
+
+```
+grep -rlE '<(div|span|img|button|input|textarea|p|select|a)\b' frontend-mobile/dist-weapp \
+  --include='*.wxml' | grep -v '/base.wxml$'
+→ PROBE_HITS=0（空输出 = 通过）
+```
+
+补充机器可判定读数：
+
+- 产物 wxml 文件数 = 61；dist-weapp 体积 2.0M。
+- frontend-mobile/dist-weapp/pages-weapp/home/index.js 中命中 price_asc 共 1 处 → 本单「服务端 sort= 取数」确实进了 weapp 产物，不只是改了源码。
+- 构建日志摘要（319 行）sha256 = 0cae75ac47c0e61bd9ef2adb2b96fad9e0c2b5860f1215afc252c6e0e62312ed。
+
+结论：weapp 端「控件可点 + 产物无原生 HTML 交互/媒体标签」在本轮有本单证据；build:weapp 不再依赖过期波次看板（#2450 属 2026-11-21 波次，其产物不可能包含本单 fix）。全量批次 gate 仍由所属波次看板承担（计划里 Gate Scope: local / Gate-Board: #2450 的登记不变，本单不重跑后端全量套件）。
+
+## Evidence Contract（逐行）
+
+| 行 | 结果 | 产物 | provenance |
+|---|---|---|---|
+| R1 | PASS | docs/evidence/3048/R1-doc-contract.txt | build=1.0.3a08dadffe74 / commit=3a08dadff… / dirty=false |
+| R2 | PASS | docs/evidence/3048/R2-js-contract.txt | 同上 |
+| R3 | PASS | docs/evidence/3048/R3-ui-home-sort.txt | 同上 |
+| R4 | PASS | docs/evidence/3048/R4-eslint.txt | 同上 |
+
+- scripts/contract-tokens.sh 对账：每份 artifact 末尾 VERIFY_HIT=23 / MISS=0 / MISMATCH=0 / VERIFY: PASS。
+- docs/evidence/3048/evidence.json：4 行 pass=true、dirty=false、build=1.0.3a08dadffe74、commit=3a08dadff…、plan_sha256=bea9e136dbde…。
+
+## 未改动的部分（避免越界）
+
+- 未改 homeSort.js / homeListCache.js 的既有导出语义（SORT_PAGE_SIZE=50、SORT_QUERY、键含 mode 保持）。
+- 未改三态胶囊 52×32、回顶、跨分类保留、重挂载恢复默认、11 键裁剪、默认模式 50 条/页无限滚动。
+- 未改验收工具/规则（scripts/verify-lib.sh、scripts/contract-tokens.sh 未改）；scripts/verify-3048.sh 仅增强既有 stale 正则，合同 token 集合不变（6/5/11/2 未增删）。
+- 未改后端（sort 实现与夹具归 #3047）；未复制夹具。
+
+## Pre-ready gate
+
+- 命令：pre-ready-check.sh 3048 --summary-file docs/evidence/3048/work-summary.md --changed-files docs/evidence/3048/changed-files.txt --evidence-file docs/evidence/3048/evidence.json --report docs/evidence/3048/pre-ready-3048.json
+- 结果与各项 PASS/NA 明细：docs/evidence/3048/pre-ready-3048.json（提交前以 --dry-run 校过 P12/P6，静态项通过后才启动后续检查）。
+
+## 根因分类（必填）
+
+- [x] 执行（实现 / 证据形态）
+- 计划 / 输入 / 工具：不适用。Bug 1 是重构时把无条件校验收窄为「仅非 append」的执行缺陷；Bug 4 是断言形态不保真；Bug 2 是文档同文件内残留；Bug 3 是证据承接方过期（证据形态），已在本单内补齐。均未改 Accepted Plan / 矩阵 / 合同。
+
+## 两轮升级（命中时必填）
+
+- 同一验收行连续失败轮次：1（本轮为首次返工，修复后合同行全 PASS）
+- 是否已停止最小补丁并要求更新计划/矩阵：否（本轮无需改计划；冻结的矩阵行/合同/Files 均未变动）
+
+## Acceptance Gaps (split out)
+
+- none
 
 *Model: DeepSeek V4.1 Flash 1017*

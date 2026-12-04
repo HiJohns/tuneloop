@@ -1,4 +1,13 @@
 docs/cases/h5-weapp-differences.md
+docs/evidence/3048/R1-doc-contract.txt
+docs/evidence/3048/R2-js-contract.txt
+docs/evidence/3048/R3-ui-home-sort.txt
+docs/evidence/3048/R4-eslint.txt
+docs/evidence/3048/changed-files.txt
+docs/evidence/3048/evidence.json
+docs/evidence/3048/plan.md
+docs/evidence/3048/pre-ready-3048.json
+docs/evidence/3048/work-summary.md
 docs/spec/ui/ui.md
 docs/topics/frontpage.md
 frontend-mobile/scripts/page-smoke/home-sort.test.jsx
