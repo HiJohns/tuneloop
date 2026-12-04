@@ -15,21 +15,12 @@ import IdPhotoUploader from '../components/IdPhotoUploader'
 import { t } from '../i18n'
 import { isStaffRole } from '../utils/role'
 import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
+import { cachePendingOrder } from '../utils/pendingOrderCache'
 
 
 
 // #3005 D1: 40310 时先暂存再询问——「订单已为您暂存」的文案必须与实际缓存结果一致。
-async function cachePendingOrder(body) {
-  try {
-    const cacheResp = await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-      method: 'POST',
-      body: JSON.stringify({ payload: body }),
-    })
-    return !!cacheResp && (cacheResp.ok || cacheResp.status === 200)
-  } catch {
-    return false
-  }
-}
+// 暂存动作的 owner 是 `utils/pendingOrderCache.js`（Rev 2 D11），本文件不再自带实现。
 
 
 // #3005: 40310 调用点收敛（同 H5 口径）；weapp 目标统一为完整
