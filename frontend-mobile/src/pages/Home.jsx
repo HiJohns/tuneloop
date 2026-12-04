@@ -8,23 +8,26 @@ import {
   SORT_MODE,
   SORT_LABEL,
   SORT_PAGE_SIZE,
+  SORT_QUERY,
   nextSortMode,
   computeMenuAvailWidth,
   getHomeDisplayPrice,
   normalizeHomeInstrumentPages,
-  planPriceFetchPages,
-  sortHomeInstruments,
   trimHomeInstruments,
 } from '../utils/homeSort'
 import { createHomeListCache, homeListCacheKey } from '../utils/homeListCache'
 import { createHomePerfMeter, isHomePerfEnabled } from '../utils/homePerf'
 import BottomNav from '../components/BottomNav'
 
-const PAGE_SIZE = 50
-
 const INSTRUMENT_PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect fill="#f0f0f0" width="96" height="96"/><text x="48" y="54" text-anchor="middle" fill="#ccc" font-size="24">🎸</text></svg>'
 )
+
+// #3048: page append shares the dedupe rule of normalizeHomeInstrumentPages.
+function mergeInstrumentPages(previous, next) {
+  const seen = new Set((previous || []).map(item => item.id))
+  return [...(previous || []), ...(next || []).filter(item => !seen.has(item.id))]
+}
 
 function parseImages(images) {
   if (!images) return []
@@ -99,7 +102,7 @@ export default function Home() {
   const loadingMoreRef = useRef(false)
   const sortLoadingRef = useRef(false)
   const sortModeRef = useRef(SORT_MODE.DEFAULT)
-  const fullInstrumentsRef = useRef([])
+  const instrumentsRef = useRef([])
   const requestSeqRef = useRef(0)
   // #2993 D4: cache lives on the component instance (not module scope) so a
   // remount on H5 naturally drops it, while weapp's keep-alive tab page clears
@@ -162,105 +165,56 @@ export default function Home() {
     } catch {}
   }, [baseUrl, tenant])
 
-  const fetchDefaultPage = useCallback(async (pageNum = 1, append = false, throwOnError = false) => {
-    const seq = append ? requestSeqRef.current : ++requestSeqRef.current
-    try {
-      if (append) setLoadingMore(true)
-      let url = `${baseUrl}/public/instruments?page=${pageNum}&pageSize=${PAGE_SIZE}`
-      if (selectedCategory) url += `&category_id=${selectedCategory}`
-      if (tenant) url += `&tenant=${tenant}`
-      const res = await apiFetch(url)
-      const result = await res.json()
-      if (result.code !== 20000) throw new Error('list request failed')
-      if (seq !== requestSeqRef.current) return
-      // #2993 D7: a fresh default page means the price-mode snapshot may be
-      // stale (price/stock changed) → drop the instance cache.
-      listCacheRef.current.clear()
-      const list = (result.data?.list || []).filter(i => i.stock_status !== 'archived' && i.stock_status !== 'lost')
-      setInstruments(prev => {
-        if (!append) return list
-        const seen = new Set(prev.map(i => i.id))
-        return [...prev, ...list.filter(i => !seen.has(i.id))]
-      })
-      if (!append) fullInstrumentsRef.current = []
-      pageRef.current = pageNum
-      const total = result.data?.total || 0
-      const more = pageNum * PAGE_SIZE < total
-      hasMoreRef.current = more
-      setHasMore(more)
-    } catch (error) {
-      if (throwOnError) throw error
-    } finally {
-      if (append) setLoadingMore(false)
-    }
+  // #3048 D1: the server owns the price ordering (`sort=price_asc|price_desc`),
+  // so the default mode and the price modes share ONE paginated read path.
+  const buildListUrl = useCallback((pageNum, mode) => {
+    let url = `${baseUrl}/public/instruments?page=${pageNum}&pageSize=${SORT_PAGE_SIZE}`
+    const sort = SORT_QUERY[mode]
+    if (sort) url += `&sort=${sort}`
+    if (selectedCategory) url += `&category_id=${selectedCategory}`
+    if (tenant) url += `&tenant=${tenant}`
+    return url
   }, [baseUrl, tenant, selectedCategory])
 
-  const fetchAllSorted = useCallback(async () => {
-    const seq = ++requestSeqRef.current
-    const cache = listCacheRef.current
-    const cacheKey = homeListCacheKey({ tenant, categoryId: selectedCategory })
-    // #2993 D5: cache hit = 0 requests (TTL 60s, LRU 3, key = tenant|category_id).
-    const cached = cache.get(cacheKey)
-    if (cached) return cached
-
-    const buildUrl = (page) => {
-      let url = `${baseUrl}/public/instruments?page=${page}&pageSize=${SORT_PAGE_SIZE}`
-      if (selectedCategory) url += `&category_id=${selectedCategory}`
-      if (tenant) url += `&tenant=${tenant}`
-      return url
-    }
-    const readPage = async (page) => {
-      const res = await apiFetch(buildUrl(page))
-      const result = await res.json()
-      if (result.code !== 20000) throw new Error('list request failed')
-      const list = Array.isArray(result.data?.list) ? result.data.list : []
-      return { list, total: Number(result.data?.total) || 0 }
-    }
-
-    // #2993 D2: page 1 stays serial (it carries `total`), the remaining pages
-    // are fetched concurrently → 3 serial rounds become 2.
-    const first = await readPage(1)
-    if (first.list.length === 0 && first.total > 0) throw new Error('incomplete list')
-    const { pages, truncated } = planPriceFetchPages({
-      total: first.total,
-      pageSize: SORT_PAGE_SIZE,
-      firstPageCount: first.list.length,
-    })
-    if (truncated) throw new Error('too many pages')
-
-    const rest = pages.length > 0 ? await Promise.all(pages.map(page => readPage(page))) : []
-    const allPages = [first.list, ...rest.map(entry => entry.list)]
-    const received = allPages.reduce((sum, list) => sum + list.length, 0)
-    if (received < first.total) throw new Error('incomplete list')
-    if (seq !== requestSeqRef.current) return null
-    // #2993 D6: trim to the card whitelist before it reaches state.
-    const trimmed = trimHomeInstruments(normalizeHomeInstrumentPages(allPages))
-    cache.set(cacheKey, trimmed)
-    return trimmed
-  }, [baseUrl, tenant, selectedCategory])
+  const readListPage = useCallback(async (pageNum, mode) => {
+    const res = await apiFetch(buildListUrl(pageNum, mode))
+    const result = await res.json()
+    if (result.code !== 20000) throw new Error('list request failed')
+    const list = Array.isArray(result.data?.list) ? result.data.list : []
+    return { list, total: Number(result.data?.total) || 0 }
+  }, [buildListUrl])
 
   const fetchInstruments = useCallback(async (pageNum = 1, append = false, options = {}) => {
     const mode = options.mode || sortModeRef.current
-    if (mode !== SORT_MODE.DEFAULT) {
-      if (append) return
-      try {
-        const all = await fetchAllSorted()
-        if (!all) return
-        fullInstrumentsRef.current = all
-        setInstruments(sortHomeInstruments(all, mode))
-        hasMoreRef.current = false
-        setHasMore(false)
-      } catch (error) {
-        if (options.throwOnError) throw error
-        dialog.toast('排序失败，请重试')
-      }
-      return
+    const seq = append ? requestSeqRef.current : ++requestSeqRef.current
+    const cache = listCacheRef.current
+    const cacheKey = homeListCacheKey({ tenant, categoryId: selectedCategory, sort: SORT_QUERY[mode] || '' })
+    try {
+      if (append) setLoadingMore(true)
+      const { list, total } = await readListPage(pageNum, mode)
+      if (!append && seq !== requestSeqRef.current) return
+      // #2993 D7: a fresh default page means cached payloads may be stale
+      // (price/stock changed) → drop every instance snapshot first.
+      if (!append && mode === SORT_MODE.DEFAULT) cache.clear()
+      // #2993 D6: trim to the card whitelist before it reaches state.
+      const pageItems = trimHomeInstruments(normalizeHomeInstrumentPages([list]))
+      const merged = append ? mergeInstrumentPages(instrumentsRef.current, pageItems) : pageItems
+      instrumentsRef.current = merged
+      setInstruments(merged)
+      pageRef.current = pageNum
+      const more = pageNum * SORT_PAGE_SIZE < total
+      hasMoreRef.current = more
+      setHasMore(more)
+      cache.set(cacheKey, { items: merged, page: pageNum, total, hasMore: more })
+    } catch (error) {
+      if (options.throwOnError) throw error
+    } finally {
+      if (append) setLoadingMore(false)
     }
-    await fetchDefaultPage(pageNum, append, options.throwOnError)
-  }, [fetchAllSorted, fetchDefaultPage])
+  }, [readListPage, tenant, selectedCategory])
 
   const loadMore = useCallback(() => {
-    if (sortModeRef.current !== SORT_MODE.DEFAULT || sortLoadingRef.current) return
+    if (sortLoadingRef.current) return
     if (!hasMoreRef.current || loadingMoreRef.current) return
     loadingMoreRef.current = true
     fetchInstruments(pageRef.current + 1, true).finally(() => { loadingMoreRef.current = false })
@@ -346,32 +300,25 @@ export default function Home() {
     sortLoadingRef.current = true
     setSortLoading(true)
     try {
-      if (next === SORT_MODE.ASC) {
-        const all = await fetchAllSorted()
-        if (!all) return
-        perf.mark('t1_pages_loaded')
-        fullInstrumentsRef.current = all
-        setInstruments(sortHomeInstruments(all, SORT_MODE.ASC))
-        perf.mark('t2_sorted')
-        hasMoreRef.current = false
-        setHasMore(false)
-      } else if (next === SORT_MODE.DESC) {
-        let all = fullInstrumentsRef.current
-        if (!all.length) {
-          all = await fetchAllSorted()
-          if (!all) return
-          fullInstrumentsRef.current = all
-        }
-        perf.mark('t1_pages_loaded')
-        setInstruments(sortHomeInstruments(all, SORT_MODE.DESC))
-        perf.mark('t2_sorted')
-        hasMoreRef.current = false
-        setHasMore(false)
+      // #3048 D3: the cache key carries the sort mode, so asc/desc (and the
+      // default list) never serve each other's rows.
+      const sortValue = SORT_QUERY[next] || ''
+      const cached = listCacheRef.current.get(
+        homeListCacheKey({ tenant, categoryId: selectedCategory, sort: sortValue })
+      )
+      if (cached && Array.isArray(cached.items)) {
+        // Cache hit → 0 requests, restore the cached page window as well.
+        instrumentsRef.current = cached.items
+        setInstruments(cached.items)
+        pageRef.current = Number(cached.page) || 1
+        const more = Boolean(cached.hasMore)
+        hasMoreRef.current = more
+        setHasMore(more)
       } else {
-        await fetchDefaultPage(1, false, true)
-        perf.mark('t1_pages_loaded')
-        perf.mark('t2_sorted')
+        await fetchInstruments(1, false, { mode: next, throwOnError: true })
       }
+      perf.mark('t1_pages_loaded')
+      perf.mark('t2_sorted')
       sortModeRef.current = next
       setSortMode(next)
       if (listScrollRef.current) listScrollRef.current.scrollTop = 0
@@ -386,7 +333,7 @@ export default function Home() {
       sortLoadingRef.current = false
       setSortLoading(false)
     }
-  }, [loading, instruments.length, fetchAllSorted, fetchDefaultPage])
+  }, [loading, instruments.length, fetchInstruments, tenant, selectedCategory])
 
   const navigateToCategory = (catId) => {
     const url = tenant ? `/instruments?category_id=${catId}&tenant=${tenant}` : `/instruments?category_id=${catId}`

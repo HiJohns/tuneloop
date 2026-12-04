@@ -1,4 +1,6 @@
-import { getMinTierDailyRateYuan } from './pricing'
+// #3048: explicit extension so `node --test` (ESM syntax detection) can import
+// this module from `homeSort3048.test.mjs`; Vite/Taro resolve it unchanged.
+import { getMinTierDailyRateYuan } from './pricing.js'
 
 export const SORT_MODE = Object.freeze({
   DEFAULT: 'default',
@@ -14,8 +16,16 @@ export const SORT_LABEL = Object.freeze({
 
 export const MENU_SIDE_PADDING = 16
 export const SORT_PILL_WIDTH = 52
-export const SORT_PAGE_SIZE = 100
+// #3048 D4: every mode pages at 50 items (the server owns the ordering).
+export const SORT_PAGE_SIZE = 50
 export const MAX_SORT_PAGES = 100
+
+// #3048 D1: sorting moved to the server (`GET /api/public/instruments?sort=`).
+// This map is the ONLY place that translates a sort mode into the query value.
+export const SORT_QUERY = Object.freeze({
+  [SORT_MODE.ASC]: 'price_asc',
+  [SORT_MODE.DESC]: 'price_desc',
+})
 
 // #2993 D6: the home card only consumes these 11 fields
 // (Home.jsx / pages-weapp/Home.jsx InstrumentCard). `pricing`,
@@ -60,24 +70,6 @@ export function trimHomeInstrument(instrument) {
 
 export function trimHomeInstruments(list) {
   return (list || []).map(trimHomeInstrument)
-}
-
-// #2993 D2: the first page must stay serial (it carries `total`); every
-// remaining page can be fetched concurrently. Returns the page numbers to
-// request in parallel plus whether the list exceeds the page cap.
-export function planPriceFetchPages({ total, pageSize, firstPageCount, maxPages = MAX_SORT_PAGES }) {
-  const totalCount = Number(total) || 0
-  const size = Number(pageSize) || 0
-  const firstCount = Number(firstPageCount) || 0
-  const cap = Number(maxPages) || 0
-  if (!shouldFetchNextPage({ page: 1, pageSize: size, total: totalCount, received: firstCount })) {
-    return { pages: [], truncated: false }
-  }
-  const neededPages = Math.ceil(totalCount / size)
-  const lastPage = Math.min(neededPages, cap)
-  const pages = []
-  for (let page = 2; page <= lastPage; page += 1) pages.push(page)
-  return { pages, truncated: neededPages > cap }
 }
 
 export function nextSortMode(mode) {
@@ -131,43 +123,3 @@ export function normalizeHomeInstrumentPages(pages) {
   return normalized
 }
 
-function stableKey(instrument) {
-  return `${instrument && instrument.sn ? instrument.sn : ''}|${instrument && instrument.id != null ? instrument.id : ''}`
-}
-
-function compareStable(a, b) {
-  const ka = stableKey(a)
-  const kb = stableKey(b)
-  if (ka < kb) return -1
-  if (ka > kb) return 1
-  return 0
-}
-
-export function sortHomeInstruments(list, mode) {
-  if (mode !== SORT_MODE.ASC && mode !== SORT_MODE.DESC) return [...(list || [])]
-
-  const available = []
-  const unavailable = []
-  for (const instrument of list || []) {
-    if (instrument && instrument.stock_status === 'available') available.push(instrument)
-    else unavailable.push(instrument)
-  }
-
-  const priced = []
-  const unpriced = []
-  for (const instrument of available) {
-    const { value } = getHomeDisplayPrice(instrument)
-    if (value === null) unpriced.push(instrument)
-    else priced.push({ instrument, value })
-  }
-
-  const direction = mode === SORT_MODE.ASC ? 1 : -1
-  priced.sort((a, b) => {
-    if (a.value !== b.value) return (a.value - b.value) * direction
-    return compareStable(a.instrument, b.instrument)
-  })
-  unpriced.sort(compareStable)
-  unavailable.sort(compareStable)
-
-  return [...priced.map(entry => entry.instrument), ...unpriced, ...unavailable]
-}
