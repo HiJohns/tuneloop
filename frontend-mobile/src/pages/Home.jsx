@@ -8,14 +8,16 @@ import {
   SORT_MODE,
   SORT_LABEL,
   SORT_PAGE_SIZE,
-  MAX_SORT_PAGES,
   nextSortMode,
   computeMenuAvailWidth,
   getHomeDisplayPrice,
   normalizeHomeInstrumentPages,
-  shouldFetchNextPage,
+  planPriceFetchPages,
   sortHomeInstruments,
+  trimHomeInstruments,
 } from '../utils/homeSort'
+import { createHomeListCache, homeListCacheKey } from '../utils/homeListCache'
+import { createHomePerfMeter, isHomePerfEnabled } from '../utils/homePerf'
 import BottomNav from '../components/BottomNav'
 
 const PAGE_SIZE = 50
@@ -99,6 +101,14 @@ export default function Home() {
   const sortModeRef = useRef(SORT_MODE.DEFAULT)
   const fullInstrumentsRef = useRef([])
   const requestSeqRef = useRef(0)
+  // #2993 D4: cache lives on the component instance (not module scope) so a
+  // remount on H5 naturally drops it, while weapp's keep-alive tab page clears
+  // it in `useDidShow` (return-to-page must never be served stale data).
+  const listCacheRef = useRef(null)
+  if (!listCacheRef.current) listCacheRef.current = createHomeListCache()
+  // #2993 D8: timing marks are off unless `storage.home_perf === '1'`.
+  const perfRef = useRef(null)
+  if (!perfRef.current) perfRef.current = createHomePerfMeter(isHomePerfEnabled(storage))
   const listScrollRef = useRef(null)
   const viewportHeight = getWindowSize().height - 142
   const [banners, setBanners] = useState([])
@@ -161,6 +171,9 @@ export default function Home() {
       const result = await res.json()
       if (result.code !== 20000) throw new Error('list request failed')
       if (seq !== requestSeqRef.current) return
+      // #2993 D7: a fresh default page means the price-mode snapshot may be
+      // stale (price/stock changed) → drop the instance cache.
+      listCacheRef.current.clear()
       const list = (result.data?.list || []).filter(i => i.stock_status !== 'archived' && i.stock_status !== 'lost')
       setInstruments(prev => {
         if (!append) return list
@@ -182,33 +195,46 @@ export default function Home() {
 
   const fetchAllSorted = useCallback(async () => {
     const seq = ++requestSeqRef.current
-    const pages = []
-    let page = 1
-    let total = 0
-    let received = 0
-    for (;;) {
+    const cache = listCacheRef.current
+    const cacheKey = homeListCacheKey({ tenant, categoryId: selectedCategory })
+    // #2993 D5: cache hit = 0 requests (TTL 60s, LRU 3, key = tenant|category_id).
+    const cached = cache.get(cacheKey)
+    if (cached) return cached
+
+    const buildUrl = (page) => {
       let url = `${baseUrl}/public/instruments?page=${page}&pageSize=${SORT_PAGE_SIZE}`
       if (selectedCategory) url += `&category_id=${selectedCategory}`
       if (tenant) url += `&tenant=${tenant}`
-      const res = await apiFetch(url)
+      return url
+    }
+    const readPage = async (page) => {
+      const res = await apiFetch(buildUrl(page))
       const result = await res.json()
       if (result.code !== 20000) throw new Error('list request failed')
       const list = Array.isArray(result.data?.list) ? result.data.list : []
-      pages.push(list)
-      total = Number(result.data?.total) || 0
-      received += list.length
-      if (list.length === 0) {
-        if (received < total) throw new Error('incomplete list')
-        break
-      }
-      if (!shouldFetchNextPage({ page, pageSize: SORT_PAGE_SIZE, total, received })) {
-        if (received < total && page >= MAX_SORT_PAGES) throw new Error('too many pages')
-        break
-      }
-      page += 1
+      return { list, total: Number(result.data?.total) || 0 }
     }
+
+    // #2993 D2: page 1 stays serial (it carries `total`), the remaining pages
+    // are fetched concurrently → 3 serial rounds become 2.
+    const first = await readPage(1)
+    if (first.list.length === 0 && first.total > 0) throw new Error('incomplete list')
+    const { pages, truncated } = planPriceFetchPages({
+      total: first.total,
+      pageSize: SORT_PAGE_SIZE,
+      firstPageCount: first.list.length,
+    })
+    if (truncated) throw new Error('too many pages')
+
+    const rest = pages.length > 0 ? await Promise.all(pages.map(page => readPage(page))) : []
+    const allPages = [first.list, ...rest.map(entry => entry.list)]
+    const received = allPages.reduce((sum, list) => sum + list.length, 0)
+    if (received < first.total) throw new Error('incomplete list')
     if (seq !== requestSeqRef.current) return null
-    return normalizeHomeInstrumentPages(pages)
+    // #2993 D6: trim to the card whitelist before it reaches state.
+    const trimmed = trimHomeInstruments(normalizeHomeInstrumentPages(allPages))
+    cache.set(cacheKey, trimmed)
+    return trimmed
   }, [baseUrl, tenant, selectedCategory])
 
   const fetchInstruments = useCallback(async (pageNum = 1, append = false, options = {}) => {
@@ -296,14 +322,18 @@ export default function Home() {
     if (loading || sortLoadingRef.current || instruments.length === 0) return
     const previous = sortModeRef.current
     const next = nextSortMode(previous)
+    const perf = perfRef.current
+    perf.mark('t0_sort_click')
     sortLoadingRef.current = true
     setSortLoading(true)
     try {
       if (next === SORT_MODE.ASC) {
         const all = await fetchAllSorted()
         if (!all) return
+        perf.mark('t1_pages_loaded')
         fullInstrumentsRef.current = all
         setInstruments(sortHomeInstruments(all, SORT_MODE.ASC))
+        perf.mark('t2_sorted')
         hasMoreRef.current = false
         setHasMore(false)
       } else if (next === SORT_MODE.DESC) {
@@ -313,16 +343,22 @@ export default function Home() {
           if (!all) return
           fullInstrumentsRef.current = all
         }
+        perf.mark('t1_pages_loaded')
         setInstruments(sortHomeInstruments(all, SORT_MODE.DESC))
+        perf.mark('t2_sorted')
         hasMoreRef.current = false
         setHasMore(false)
       } else {
         await fetchDefaultPage(1, false, true)
+        perf.mark('t1_pages_loaded')
+        perf.mark('t2_sorted')
       }
       sortModeRef.current = next
       setSortMode(next)
       if (listScrollRef.current) listScrollRef.current.scrollTop = 0
       setScrollY(0)
+      perf.mark('t3_rendered')
+      perf.dump()
     } catch {
       sortModeRef.current = previous
       setSortMode(previous)
