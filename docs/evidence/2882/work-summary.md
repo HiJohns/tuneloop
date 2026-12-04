@@ -107,4 +107,35 @@
 
 ## Pre-ready gate
 
-（见下方 gate 输出；`RESULT: PASS` 后追加。）
+```
+P1 PASS  plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope
+P2 PASS  Work Summary covers all 4 matrix rows with PASS/N/A
+P3 PASS  all referenced evidence paths exist and are durable
+P4 WARN  no --affected-cmd supplied; affected-package tests were not run
+P12 PASS Evidence Contract complete: 4 row(s) match the plan and have durable artifacts
+P14 PASS artifact provenance matches evidence (6 artifacts)
+P18 PASS tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)
+P15 N/A  no batch gate reference in the plan
+P16 N/A  no UI render rows in the plan
+P17 PASS plan snapshot and Accepted Plan comment match the gated plan
+P19 PASS claim-time base 3b104f2 is an ancestor of HEAD
+P20 PASS no local full-suite trace in the evidence artifacts
+P5  N/A  sub-task: full gate belongs to the parent/batch gate
+P6  PASS all changed files are declared in the Accepted Plan
+P7  PASS contract three-way section present
+P8  N/A  no panel/clarify files changed
+P9  N/A  no rpt/dat evidence referenced
+P10 N/A  no external audit report reference
+P11 PASS fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2882; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2882
+P13 PASS fix commit and evidence artifacts are on origin/issue-2882
+REPORT: docs/evidence/2882/pre-ready-2882.json
+RESULT: PASS
+```
+
+- `plan_sha256`: `f82e3fc9921b30249812f0044948de7ca83f8f552c8546109be200c39b79e1bc`（Accepted Plan Rev 3 comment `IC_kwDORm6ATM8AAAABudBSew`）
+- 报告路径：`docs/evidence/2882/pre-ready-2882.json`
+- 重命令：本单无（纯文档 + 秒级只读闸门/派生命令），未触发 host 锁排队。
+
+## Remote
+
+- `remote: origin/issue-2882; fix=3061855d1 pushed=yes; evidence pushed=yes`（最终 HEAD sha 以 `git rev-parse origin/issue-2882` 为准，避免 summary 自指 stale）
