@@ -1,5 +1,5 @@
 # build=1.0.347e8fd12 # commit=347e8fd122a57eaf20cf64f5a8049b604a360666 # dirty=false
-GENERATED_AT_HEAD=347e8fd122a57eaf20cf64f5a8049b604a360666
+GENERATED_AT_HEAD=0cf1cad0e2e059a9eee92d878dd95cfa0dd82f06
 # 72 个类型错误面字段的称呼（Accepted Plan §2.1）：JSON 名与 camelCase 双写法同值、
 # 每字段合成 UnmarshalTypeError 渲染命中、全表无 ASCII、未登记字段仍兜底 JSON 名
 ROW_3030 alias=别名
