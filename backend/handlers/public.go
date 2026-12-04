@@ -51,6 +51,90 @@ func resolveTenantName(db *gorm.DB, tenantID string) string {
 	return org.Name
 }
 
+// ---------------------------------------------------------------------------
+// #3047 公共乐器列表服务端价格排序（sort=price_asc|price_desc）
+//
+// 排序口径的唯一来源是前端 helper：frontend-mobile/src/utils/pricing.js
+// (getMinTierDailyRateYuan) + frontend-mobile/src/utils/homeSort.js
+// (getHomeDisplayPrice / sortHomeInstruments)。双端逐件一致性由共享夹具
+// backend/testdata/public_instruments_price_sort.json 断言。
+//
+// 表达式中的标识符只来自常量，方向取自枚举后的 sortMode，不含任何请求原文。
+// ---------------------------------------------------------------------------
+
+// publicInstrumentSortMode* 是 sort 参数的规范化取值（空串 = 缺省模式）。
+const (
+	PublicInstrumentSortPriceAsc  = "price_asc"
+	PublicInstrumentSortPriceDesc = "price_desc"
+)
+
+// publicInstrumentVisibleStatusSQL：价格排序模式下排除归档/丢失。
+// COALESCE 让 NULL 状态不被 SQL 三值逻辑误删（前端只丢弃 archived/lost）。
+const publicInstrumentVisibleStatusSQL = "COALESCE(stock_status, '') NOT IN ('archived','lost')"
+
+// pricingRoot：pricing 列是 jsonb，但 Go 侧以 string 承载；BTRIM/NULLIF 防御空串，
+// 保证任何历史脏值都不会让 ::jsonb 转型抛错（坏输入降级而非 500）。
+const publicInstrumentPricingRootSQL = `(NULLIF(BTRIM(pricing::text), ''))::jsonb`
+
+// pricingTiers：tiers 非数组（缺失 / 对象 / 标量）时降级为空数组，
+// 否则 jsonb_array_elements 会直接抛错。
+const publicInstrumentPricingTiersSQL = `(CASE WHEN jsonb_typeof(` + publicInstrumentPricingRootSQL + `->'tiers') = 'array' THEN ` + publicInstrumentPricingRootSQL + `->'tiers' ELSE '[]'::jsonb END)`
+
+// tierMinYuan：pricing.tiers[].daily_rate 的最小正值（元）。
+// daily_rate 允许 JSON 数字或数字字符串（对齐前端 Number(t.daily_rate)），
+// 非数字/非正/非标量条目一律忽略。
+// 正则用 `{0,1}` 而非 `?`，避免 GORM 把问号当成绑定占位符（证据脚本会内联该片段）。
+const publicInstrumentTierMinYuanSQL = `(SELECT MIN((tier_entry->>'daily_rate')::numeric) ` +
+	`FROM jsonb_array_elements(` + publicInstrumentPricingTiersSQL + `) AS tier_entry ` +
+	`WHERE (tier_entry->>'daily_rate') ~ '^[0-9]+([.][0-9]+){0,1}$' AND (tier_entry->>'daily_rate')::numeric > 0)`
+
+// baseDailyRateYuan：分 → 元（仅正值），对齐 resolveDailyRateCents 的 BaseDailyRate 分支。
+const publicInstrumentBaseDailyRateYuanSQL = `(CASE WHEN base_daily_rate > 0 THEN base_daily_rate / 100.0 END)`
+
+// dailyRentYuan：pricing.daily_rent（元）回退，对齐 services.ParseInstrumentPricing
+// 只接受 JSON 数值（布尔/数组/对象不算价）。
+const publicInstrumentDailyRentYuanSQL = `(CASE WHEN (` + publicInstrumentPricingRootSQL + `->>'daily_rent') ~ '^[0-9]+([.][0-9]+){0,1}$' ` +
+	`THEN NULLIF((` + publicInstrumentPricingRootSQL + `->>'daily_rent')::numeric, 0) END)`
+
+// publicInstrumentDisplayPriceYuanSQL：展示价（元），与 getHomeDisplayPrice 一致：
+// 最小档位价优先 → base_daily_rate/100 → daily_rent；≤0 视为无价（NULL）；
+// 比较前统一 ROUND(x, 2)，对齐前端 Number(raw.toFixed(2))。
+const publicInstrumentDisplayPriceYuanSQL = `ROUND(CASE WHEN COALESCE(` +
+	publicInstrumentTierMinYuanSQL + `, ` + publicInstrumentBaseDailyRateYuanSQL + `, ` + publicInstrumentDailyRentYuanSQL + `) > 0 ` +
+	`THEN COALESCE(` + publicInstrumentTierMinYuanSQL + `, ` + publicInstrumentBaseDailyRateYuanSQL + `, ` + publicInstrumentDailyRentYuanSQL + `) END, 2)`
+
+// publicInstrumentPriceClassSQL：三段分段（0 可租有价 / 1 可租无价 / 2 非可租）。
+const publicInstrumentPriceClassSQL = `(CASE WHEN COALESCE(stock_status, '') <> 'available' THEN 2 ` +
+	`WHEN ` + publicInstrumentDisplayPriceYuanSQL + ` IS NULL THEN 1 ELSE 0 END)`
+
+// normalizePublicInstrumentSort 规范化 sort 参数：大小写不敏感、两端去空格；
+// 未知值返回空串（按缺省处理，不报错——保持既有调用方兼容）。
+func normalizePublicInstrumentSort(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case PublicInstrumentSortPriceAsc:
+		return PublicInstrumentSortPriceAsc
+	case PublicInstrumentSortPriceDesc:
+		return PublicInstrumentSortPriceDesc
+	default:
+		return ""
+	}
+}
+
+// publicInstrumentPriceSortOrderSQL 构造价格排序 ORDER BY 片段。
+// 只有 cls = 0（可租有价）受方向影响；类 1/2 与同价并列恒按稳定序 sn,id，
+// 即 price_desc 不会把无价/非可租整体反转。
+// sn 为 NULL 时按空串参与比较（对齐前端 stableKey 的 ”）。
+func publicInstrumentPriceSortOrderSQL(sortMode string) string {
+	direction := "ASC"
+	if sortMode == PublicInstrumentSortPriceDesc {
+		direction = "DESC"
+	}
+	class := publicInstrumentPriceClassSQL
+	display := publicInstrumentDisplayPriceYuanSQL
+	return class + " ASC, (CASE WHEN " + class + " = 0 THEN " + display + " END) " + direction + " NULLS LAST, " +
+		"COALESCE(sn, '') ASC, id ASC"
+}
+
 func GetPublicInstruments(c *gin.Context) {
 	db := database.GetDB()
 
@@ -60,6 +144,7 @@ func GetPublicInstruments(c *gin.Context) {
 	siteID := c.Query("site_id")
 	levelID := c.Query("level_id")
 	tenantID := c.Query("tenant")
+	sortMode := normalizePublicInstrumentSort(c.Query("sort"))
 
 	if page < 1 {
 		page = 1
@@ -82,6 +167,12 @@ func GetPublicInstruments(c *gin.Context) {
 	if levelID != "" {
 		query = query.Where("level_id = ?", levelID)
 	}
+	// #3047：价格排序模式由服务端承担排序与「已归档/已丢失」过滤（前端
+	// normalizeHomeInstrumentPages 的丢弃语义），保证 total 与实际页长自洽。
+	// 缺省模式（sort 缺省/未知）行为不变：不排序、不过滤。
+	if sortMode != "" {
+		query = query.Where(publicInstrumentVisibleStatusSQL)
+	}
 
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -92,8 +183,13 @@ func GetPublicInstruments(c *gin.Context) {
 		return
 	}
 
+	orderClause := "created_at DESC"
+	if sortMode != "" {
+		orderClause = publicInstrumentPriceSortOrderSQL(sortMode)
+	}
+
 	var instruments []models.Instrument
-	if err := query.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&instruments).Error; err != nil {
+	if err := query.Order(orderClause).Offset(offset).Limit(pageSize).Find(&instruments).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
 			"message": "查询乐器列表失败",
