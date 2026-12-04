@@ -1,7 +1,7 @@
 {
   "issue": 2998,
-  "overall": "FAIL",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2998/tmp/pre-ready-2998.tGzUrV/plan.md",
+  "overall": "PASS",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2998/tmp/pre-ready-2998.PyQBxT/plan.md",
   "plan_sha256": "d030753ad8ad8cffcc824de314ca4b14d81b9a5dfc874fc01347b1619d97d9e3",
   "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2998/work-summary.md",
-  "timestamp": "20261204-050622",
+  "timestamp": "20261204-050909",
   "checks": [
     {
       "id": "P1",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R6: artifact not found: docs/evidence/2998/pre-ready-2998.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 6 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/2998/pre-ready-2998.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (6 artifacts)"
     },
     {
       "id": "P18",
@@ -74,8 +74,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope)"
     },
     {
       "id": "P6",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-2998: docs/evidence/2998/pre-ready-2998.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2998"
     }
   ]
 }

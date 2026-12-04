@@ -126,7 +126,29 @@
 
 ### Pre-ready gate
 
-（见 Gate 段；报告 docs/evidence/2998/pre-ready-2998.json）
+RESULT: PASS（exit 0），报告 `docs/evidence/2998/pre-ready-2998.json`；6 行证据（R1–R6）全部通过 P12 合同比对与 P14 provenance 校验。
+
+| 检查 | 结果 |
+|------|------|
+| P1 plan 四段 | PASS |
+| P2 Work Summary 覆盖矩阵 | PASS（6 行） |
+| P3 证据路径可持久 | PASS |
+| P4 affected-cmd | WARN（计划 Gate 行未指定；受影响测试由 R1/R2/R3 行级证据覆盖） |
+| P5 full gate | PASS（批次看板 #2450，local scope） |
+| P6 变更范围 | PASS |
+| P11 worktree/祖先 | PASS |
+| P12 Evidence Contract | PASS（6 行与计划逐字一致 + 产物齐全） |
+| P13 push 校验 | PASS |
+| P14 产物 provenance | PASS（6 份） |
+| P16 UI static exemption | PASS（D6 已登记豁免） |
+| P17 plan 快照一致 | PASS |
+| P18 tooling_commit | PASS |
+| P19 claim-base 祖先 | PASS |
+| P20 无本地全量痕迹 | PASS |
+
+说明：R6 行引用 gate 自身的报告，首跑因该产物尚未生成而 P12/P13/P14 报 not found；生成并 push 报告后二次运行全部 PASS（自引用合同行的两段式验证，非合同漂移）。
+
+plan_sha256=d030753ad8ad8cffcc824de314ca4b14d81b9a5dfc874fc01347b1619d97d9e3
 
 ### plan 快照
 
