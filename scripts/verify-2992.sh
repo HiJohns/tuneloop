@@ -70,6 +70,17 @@ token_is() { # <artifact> <TOKEN> <expected>
   grep -Fxq "$2=$3" "$1"
 }
 
+# 冻结合同的 token 名不带行前缀（如 MISMATCH_BLOCKS_FORM），测试产物文件带行前缀（R3_/R4_）。
+# 同一取值同时输出两种写法：前缀形态保留（行内自证），无前缀形态是 Evidence Contract 的断言名。
+contract_tokens() { # <token-file> <row-prefix> <contract-name...>
+  local file="$1" prefix="$2"; shift 2
+  local re="" name
+  for name in "$@"; do
+    re="${re:+$re|}$name"
+  done
+  sed -E "s/^${prefix}_(${re})=/\\1=/" "$file" | sort -u
+}
+
 finish() { # <artifact> <row>
   printf '%s_OK=1\n' "$2" >> "$1"
   printf '# RESULT=PASS\n' >> "$1"
@@ -180,15 +191,18 @@ row_r3() {
   local rc=$?
   [ -f "$tokens" ] || { fail "$artifact" "R3_NO_TOKENS"; return 1; }
   sort -u "$tokens" >> "$artifact"
+  contract_tokens "$tokens" R3 \
+    MISMATCH_BLOCKS_FORM MISMATCH_ALERT_ZH MISMATCH_CLEARS_TOKEN MATCH_ALLOWS_FORM \
+    PUT_EXPECT_PRESENT PUT_EXPECT_MATCHES_TOKEN FORBIDDEN_40304_HANDLED >> "$artifact"
   printf 'R3_VITEST_EXIT=%d\n' "$rc" >> "$artifact"
 
-  token_is "$artifact" R3_MISMATCH_BLOCKS_FORM 1 || { fail "$artifact" R3_MISMATCH_BLOCKS_FORM; return 1; }
-  token_is "$artifact" R3_MISMATCH_ALERT_ZH 1 || { fail "$artifact" R3_MISMATCH_ALERT_ZH; return 1; }
-  token_is "$artifact" R3_MISMATCH_CLEARS_TOKEN 1 || { fail "$artifact" R3_MISMATCH_CLEARS_TOKEN; return 1; }
-  token_is "$artifact" R3_MATCH_ALLOWS_FORM 1 || { fail "$artifact" R3_MATCH_ALLOWS_FORM; return 1; }
-  token_is "$artifact" R3_PUT_EXPECT_PRESENT 1 || { fail "$artifact" R3_PUT_EXPECT_PRESENT; return 1; }
-  token_is "$artifact" R3_PUT_EXPECT_MATCHES_TOKEN 1 || { fail "$artifact" R3_PUT_EXPECT_MATCHES_TOKEN; return 1; }
-  token_is "$artifact" R3_FORBIDDEN_40304_HANDLED 1 || { fail "$artifact" R3_FORBIDDEN_40304_HANDLED; return 1; }
+  token_is "$artifact" MISMATCH_BLOCKS_FORM 1 || { fail "$artifact" MISMATCH_BLOCKS_FORM; return 1; }
+  token_is "$artifact" MISMATCH_ALERT_ZH 1 || { fail "$artifact" MISMATCH_ALERT_ZH; return 1; }
+  token_is "$artifact" MISMATCH_CLEARS_TOKEN 1 || { fail "$artifact" MISMATCH_CLEARS_TOKEN; return 1; }
+  token_is "$artifact" MATCH_ALLOWS_FORM 1 || { fail "$artifact" MATCH_ALLOWS_FORM; return 1; }
+  token_is "$artifact" PUT_EXPECT_PRESENT 1 || { fail "$artifact" PUT_EXPECT_PRESENT; return 1; }
+  token_is "$artifact" PUT_EXPECT_MATCHES_TOKEN 1 || { fail "$artifact" PUT_EXPECT_MATCHES_TOKEN; return 1; }
+  token_is "$artifact" FORBIDDEN_40304_HANDLED 1 || { fail "$artifact" FORBIDDEN_40304_HANDLED; return 1; }
   token_is "$artifact" R3_MISMATCH 0 || { fail "$artifact" R3_MISMATCH; return 1; }
   token_is "$artifact" R3_VITEST_EXIT 0 || { fail "$artifact" R3_VITEST_EXIT; return 1; }
   finish "$artifact" R3
@@ -206,6 +220,8 @@ row_r4() {
   local rc=$?
   [ -f "$tokens" ] || { fail "$artifact" "R4_NO_TOKENS"; return 1; }
   sort -u "$tokens" >> "$artifact"
+  contract_tokens "$tokens" R4 \
+    CREDENTIALS_URL_HAS_TO_USER_ID CREDENTIALS_URL_HAS_USERNAME MERGED_COPY_KEEPS_SWITCH >> "$artifact"
   printf 'R4_VITEST_EXIT=%d\n' "$rc" >> "$artifact"
 
   # 红样对照：基线合并页只传 username，没有 to_user_id。
@@ -215,9 +231,9 @@ row_r4() {
   fi
   printf 'BASE_BIND_NO_TO_USER_ID=%d\n' "$base_bind" >> "$artifact"
 
-  token_is "$artifact" R4_CREDENTIALS_URL_HAS_TO_USER_ID 1 || { fail "$artifact" R4_CREDENTIALS_URL_HAS_TO_USER_ID; return 1; }
-  token_is "$artifact" R4_CREDENTIALS_URL_HAS_USERNAME 1 || { fail "$artifact" R4_CREDENTIALS_URL_HAS_USERNAME; return 1; }
-  token_is "$artifact" R4_MERGED_COPY_KEEPS_SWITCH 1 || { fail "$artifact" R4_MERGED_COPY_KEEPS_SWITCH; return 1; }
+  token_is "$artifact" CREDENTIALS_URL_HAS_TO_USER_ID 1 || { fail "$artifact" CREDENTIALS_URL_HAS_TO_USER_ID; return 1; }
+  token_is "$artifact" CREDENTIALS_URL_HAS_USERNAME 1 || { fail "$artifact" CREDENTIALS_URL_HAS_USERNAME; return 1; }
+  token_is "$artifact" MERGED_COPY_KEEPS_SWITCH 1 || { fail "$artifact" MERGED_COPY_KEEPS_SWITCH; return 1; }
   token_is "$artifact" R4_MISMATCH 0 || { fail "$artifact" R4_MISMATCH; return 1; }
   token_is "$artifact" R4_VITEST_EXIT 0 || { fail "$artifact" R4_VITEST_EXIT; return 1; }
   token_is "$artifact" BASE_BIND_NO_TO_USER_ID 1 || { fail "$artifact" BASE_BIND_NO_TO_USER_ID; return 1; }
@@ -234,12 +250,28 @@ row_r5() {
   local api="docs/spec/api/api.md" login="docs/topics/wechat/wechat-login.md"
   header "$artifact"
 
-  printf 'DOC_API_EXPECT_SUB=%s\n' "$(token_grep "$api" 'expect_iam_sub')" >> "$artifact"
-  printf 'DOC_API_40304=%s\n' "$(token_grep "$api" '40304')" >> "$artifact"
-  printf 'DOC_API_CONFLICT_ZH=%s\n' "$(token_grep "$api" '邮箱已被占用，请换一个')" >> "$artifact"
-  printf 'DOC_LOGIN_MERGE_INVARIANT=%s\n' "$(token_grep "$login" '合并后的会话主体不变量')" >> "$artifact"
-  printf 'DOC_LOGIN_EXPECT_SUB=%s\n' "$(token_grep "$login" 'expect_iam_sub')" >> "$artifact"
+  local v_expect_sub v_40304 v_conflict v_invariant v_login_sub mismatch=0
+  v_expect_sub="$(token_grep "$api" 'expect_iam_sub')"
+  v_40304="$(token_grep "$api" '40304')"
+  v_conflict="$(token_grep "$api" '邮箱已被占用，请换一个')"
+  v_invariant="$(token_grep "$login" '合并后的会话主体不变量')"
+  v_login_sub="$(token_grep "$login" 'expect_iam_sub')"
 
+  printf 'DOC_API_EXPECT_SUB=%s\n' "$v_expect_sub" >> "$artifact"
+  printf 'DOC_API_40304=%s\n' "$v_40304" >> "$artifact"
+  printf 'DOC_API_CONFLICT_ZH=%s\n' "$v_conflict" >> "$artifact"
+  printf 'DOC_LOGIN_MERGE_INVARIANT=%s\n' "$v_invariant" >> "$artifact"
+  printf 'DOC_LOGIN_EXPECT_SUB=%s\n' "$v_login_sub" >> "$artifact"
+
+  # roll-up：任一 DOC_* 不为期望值即 >0（与 R1–R4 的 *_MISMATCH 同口径，不写死 0）。
+  [ "$v_expect_sub" = "1" ] || mismatch=$((mismatch + 1))
+  [ "$v_40304" = "1" ] || mismatch=$((mismatch + 1))
+  [ "$v_conflict" = "1" ] || mismatch=$((mismatch + 1))
+  [ "$v_invariant" = "1" ] || mismatch=$((mismatch + 1))
+  [ "$v_login_sub" = "1" ] || mismatch=$((mismatch + 1))
+  printf 'R5_MISMATCH=%d\n' "$mismatch" >> "$artifact"
+
+  token_is "$artifact" R5_MISMATCH 0 || { fail "$artifact" R5_MISMATCH; return 1; }
   token_is "$artifact" DOC_API_EXPECT_SUB 1 || { fail "$artifact" DOC_API_EXPECT_SUB; return 1; }
   token_is "$artifact" DOC_API_40304 1 || { fail "$artifact" DOC_API_40304; return 1; }
   token_is "$artifact" DOC_API_CONFLICT_ZH 1 || { fail "$artifact" DOC_API_CONFLICT_ZH; return 1; }
@@ -271,10 +303,20 @@ row_r6() {
       frontend-mobile/dist-weapp/pages-weapp/credentials frontend-mobile/dist-weapp/pages-weapp/bind \
       --include='*.wxml' 2>/dev/null | wc -l)"
   fi
+  raw="$(printf '%s' "$raw" | tr -d '[:space:]')"
+  page_raw="$(printf '%s' "$page_raw" | tr -d '[:space:]')"
   printf 'WEAPP_NATIVE_HTML=%s\n' "$raw" >> "$artifact"
   printf 'WEAPP_NATIVE_HTML_TOUCHED_PAGES=%s\n' "$page_raw" >> "$artifact"
   printf 'NODE=%s\n' "$NODE_NOTE" >> "$artifact"
 
+  # roll-up：构建非 0 或任一原生标签命中即 >0（不写死 0）。
+  local mismatch=0
+  [ "$build_rc" = "0" ] || mismatch=$((mismatch + 1))
+  [ "$raw" = "0" ] || mismatch=$((mismatch + 1))
+  [ "$page_raw" = "0" ] || mismatch=$((mismatch + 1))
+  printf 'R6_MISMATCH=%d\n' "$mismatch" >> "$artifact"
+
+  token_is "$artifact" R6_MISMATCH 0 || { fail "$artifact" R6_MISMATCH; return 1; }
   token_is "$artifact" BUILD_WEAPP_EXIT 0 || { fail "$artifact" BUILD_WEAPP_EXIT; return 1; }
   token_is "$artifact" WEAPP_NATIVE_HTML 0 || { fail "$artifact" WEAPP_NATIVE_HTML; return 1; }
   token_is "$artifact" WEAPP_NATIVE_HTML_TOUCHED_PAGES 0 || { fail "$artifact" WEAPP_NATIVE_HTML_TOUCHED_PAGES; return 1; }
