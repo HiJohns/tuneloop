@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "issue": 2992,
-  "build": "1.0.a10becd",
-  "commit": "a10becda820798ca7485e2d91aed72cbedaf6fb1",
+  "build": "1.0.e89699a",
+  "commit": "e89699a9e1e64c4e1623981a8886c8dea3674baf",
   "dirty": false,
   "plan_sha256": "05059596513376539413c7595d3857a9e4880addb325159ebd4ba206b8c21f27",
-  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2992 (branch issue-2992; claim-time base = origin/develop 21fd2f231); one-off Postgres 127.0.0.1:15433 db tuneloop_test_local via testfixtures.SetupTestDB; Go /usr/local/go; Node 22 via nvm (Taro v4 weapp build); host heavy-lock through heavy-run.sh (scope host)",
-  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2992 (branch issue-2992; claim-time base = origin/develop 21fd2f231); one-off Postgres 127.0.0.1:15433 db tuneloop_test_local via testfixtures.SetupTestDB; Go /usr/local/go; Node 22 via nvm (Taro v4 weapp build); host heavy-lock through heavy-run.sh (scope host); round-2 audit fix: evidence regenerated at fix e89699a (R3/R4 emit the frozen contract token names verbatim next to the row-scoped aliases; R5/R6 gained computed R5_MISMATCH/R6_MISMATCH roll-ups)",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "rows": [
     {
       "id": "R1",
@@ -44,10 +44,10 @@
         "docs/evidence/2992/R3-credentials-identity.txt"
       ],
       "assert": "exit 0 且含 MISMATCH_BLOCKS_FORM=1 MISMATCH_ALERT_ZH=1 MISMATCH_CLEARS_TOKEN=1 MATCH_ALLOWS_FORM=1 PUT_EXPECT_PRESENT=1 PUT_EXPECT_MATCHES_TOKEN=1 FORBIDDEN_40304_HANDLED=1 R3_MISMATCH=0",
-      "actual": "PASS：credentials-identity-2992.test.jsx 用 render()/fireEvent 真实渲染设置页四个 fixture —— ?to_user_id=user-2（token sub=user-1）→ 无「保存登录账号」按钮、页面含「不是目标账号」、localStorage.token 被移除、无 PUT；?to_user_id=user-1 → 表单可见且无提示、PUT body.expect_iam_sub=user-1；无 to_user_id → 表单可见、PUT body.expect_iam_sub 等于 token.sub；服务端返回 40304 → 只发 1 次 PUT、清 token、切到「不是目标账号」提示且表单消失。",
+      "actual": "PASS：credentials-identity-2992.test.jsx 用 render()/fireEvent 真实渲染设置页四个 fixture —— ?to_user_id=user-2（token sub=user-1）→ 无「保存登录账号」按钮、页面含「不是目标账号」、localStorage.token 被移除、无 PUT；?to_user_id=user-1 → 表单可见且无提示、PUT body.expect_iam_sub=user-1；无 to_user_id → 表单可见、PUT body.expect_iam_sub 等于 token.sub；服务端返回 40304 → 只发 1 次 PUT、清 token、切到「不是目标账号」提示且表单消失。 Round-2（审计 Bug 3）：产物同时输出行内别名 R3_* 与冻结合同名 MISMATCH_BLOCKS_FORM=1 / MISMATCH_ALERT_ZH=1 / MISMATCH_CLEARS_TOKEN=1 / MATCH_ALLOWS_FORM=1 / PUT_EXPECT_PRESENT=1 / PUT_EXPECT_MATCHES_TOKEN=1 / FORBIDDEN_40304_HANDLED=1 与 R3_MISMATCH=0，合同 8 项 token 逐字可 grep（-Fx）命中。",
       "expected": "PASS（8 项 token 全为期望值）",
       "negative": "不匹配仍渲染表单或仍 PUT、40304 被当可重试、匹配被误拦 → FAIL",
-      "negative_result": "缺陷版 Credentials.jsx 只判 getToken() 存在性：?to_user_id=user-2 仍渲染表单且 PUT 会带着他人 token 发出 → R3_MISMATCH_BLOCKS_FORM=0、R3_MISMATCH_CLEARS_TOKEN=0、R3_MISMATCH>0。",
+      "negative_result": "缺陷版 Credentials.jsx 只判 getToken() 存在性：?to_user_id=user-2 仍渲染表单且 PUT 会带着他人 token 发出 → R3_MISMATCH_BLOCKS_FORM=0、R3_MISMATCH_CLEARS_TOKEN=0、R3_MISMATCH>0。 修后无前缀合同名同样由同一取值派生：契约断言不再依赖前缀，红样仍会判红。",
       "pass": true
     },
     {
@@ -58,7 +58,7 @@
         "docs/evidence/2992/R4-bind-target-identity.txt"
       ],
       "assert": "exit 0 且含 CREDENTIALS_URL_HAS_TO_USER_ID=1 CREDENTIALS_URL_HAS_USERNAME=1 MERGED_COPY_KEEPS_SWITCH=1 R4_MISMATCH=0",
-      "actual": "PASS：bind-needs-merge.test.jsx 真实渲染合并成功态并点击「设置登录账号」，navigateTo 目标 URL 含 to_user_id=u-y 与 username=13900002445；页面仍含「切换身份」文案（goRelogin 行为不变）。红样：origin/develop 的 Bind.jsx 跳转 URL 无 to_user_id（BASE_BIND_NO_TO_USER_ID=1）。",
+      "actual": "PASS：bind-needs-merge.test.jsx 真实渲染合并成功态并点击「设置登录账号」，navigateTo 目标 URL 含 to_user_id=u-y 与 username=13900002445；页面仍含「切换身份」文案（goRelogin 行为不变）。红样：origin/develop 的 Bind.jsx 跳转 URL 无 to_user_id（BASE_BIND_NO_TO_USER_ID=1）。 Round-2（审计 Bug 3）：产物同时输出 R4_* 与前缀剥离后的合同名 CREDENTIALS_URL_HAS_TO_USER_ID=1 / CREDENTIALS_URL_HAS_USERNAME=1 / MERGED_COPY_KEEPS_SWITCH=1 与 R4_MISMATCH=0，合同 4 项 token 逐字命中。",
       "expected": "PASS（4 项 token 全为期望值）",
       "negative": "跳转缺 to_user_id、或删掉「切换身份」/goRelogin → FAIL",
       "negative_result": "缺陷版跳转 URL 只拼 ?username=，to_user_id 缺失 → R4_CREDENTIALS_URL_HAS_TO_USER_ID=0 且 R4_MISMATCH=1。",
@@ -72,7 +72,7 @@
         "docs/evidence/2992/R5-doc-contract.txt"
       ],
       "assert": "exit 0 且含 DOC_API_EXPECT_SUB=1 DOC_API_40304=1 DOC_LOGIN_MERGE_INVARIANT=1 R5_MISMATCH=0",
-      "actual": "PASS：docs/spec/api/api.md §2.4.1 登记 expect_iam_sub 字段、40304 与 username/email/phone 三类 409 中文口径；docs/topics/wechat/wechat-login.md §7.5.1「合并后的会话主体不变量」写入 to_user_id == JWT sub、客户端预检 + 服务端 expect_iam_sub 强制、禁止「有 token 即同一账户」假设。",
+      "actual": "PASS：docs/spec/api/api.md §2.4.1 登记 expect_iam_sub 字段、40304 与 username/email/phone 三类 409 中文口径；docs/topics/wechat/wechat-login.md §7.5.1「合并后的会话主体不变量」写入 to_user_id == JWT sub、客户端预检 + 服务端 expect_iam_sub 强制、禁止「有 token 即同一账户」假设。 Round-2（审计 Bug 1）：新增 roll-up R5_MISMATCH=0（由 5 个 DOC_* 实值派生，非写死）；反例实测：把 api 路径指向不存在文件 → DOC_API_* 三项归 0 → R5_MISMATCH=3 且 RESULT:FAIL。",
       "expected": "PASS（4 项 token 全为期望值）",
       "negative": "文档未写 expect_iam_sub/40304/合并不变量 → FAIL",
       "negative_result": "未改文档时 api.md 无 expect_iam_sub（DOC_API_EXPECT_SUB=0）、无 40304（DOC_API_40304=0），wechat-login.md 无 §7.5.1 不变量（DOC_LOGIN_MERGE_INVARIANT=0）。",
@@ -86,7 +86,7 @@
         "docs/evidence/2992/R6-weapp-build.txt"
       ],
       "assert": "exit 0 且含 BUILD_WEAPP_EXIT=0 WEAPP_NATIVE_HTML=0 R6_MISMATCH=0",
-      "actual": "PASS：Node 22（nvm）+ npm run build:weapp 退出码 0；dist-weapp 全量 wxml 原生交互/媒体标签探针（排除 base.wxml）命中 0 个文件，credentials/bind 两页命中 0 个文件 —— 新状态块使用 Taro View/Text/Button，weapp 可达控件可见可点。",
+      "actual": "PASS：Node 22（nvm）+ npm run build:weapp 退出码 0；dist-weapp 全量 wxml 原生交互/媒体标签探针（排除 base.wxml）命中 0 个文件，credentials/bind 两页命中 0 个文件 —— 新状态块使用 Taro View/Text/Button，weapp 可达控件可见可点。 Round-2（审计 Bug 2）：新增 roll-up R6_MISMATCH=0（BUILD_WEAPP_EXIT / WEAPP_NATIVE_HTML / WEAPP_NATIVE_HTML_TOUCHED_PAGES 任一偏离即 >0）；反例实测：构建命令强制失败 → BUILD_WEAPP_EXIT=1 → R6_MISMATCH=1 且 RESULT:FAIL。",
       "expected": "PASS（3 项 token 全为期望值）",
       "negative": "构建非 0、或产物检出原生 HTML 交互标签 → FAIL",
       "negative_result": "若新状态块改用 div/button 原生标签，dist-weapp/pages-weapp/credentials 的 wxml 会检出原生标签 → WEAPP_NATIVE_HTML_TOUCHED_PAGES>0；Node 非 22 时 build:weapp 失败 → BUILD_WEAPP_EXIT≠0。",
