@@ -96,6 +96,16 @@
 - 负例 fixture 只存在于本地临时目录（已被 gitignore 忽略），未入库，也未替代任何合同产物。
 - 不同矩阵行使用不同产物；R4 报告由门禁自身产出（P14 运行时对该路径整体豁免，提交后按普通 JSON 校验其 provenance 的 build/commit/dirty 三个字段）。
 
+### 同类路径扫描（同根修复的全局扫描义务）
+
+`git grep -n "总体覆盖率|Features.md 覆盖率验证" -- .` 与 `git grep -ln "Features.md 覆盖率验证"` 的结论：
+
+- 只有本单新增的 `scripts/check-coverage-table-3021.sh` 与 `docs/spec/ui/ui.md` 命中（预期）。
+- `scripts/check-doc-paths-3001.sh` 虽引用 `docs/spec/ui/ui.md`，但只解析 §3.4/§3.5 菜单 fence，不涉及 §7 → 不受影响。
+- **`scripts/verify-2956.sh` 的 r4** 会解析 §7 表尾：其 `coverage()` 按旧格式 `已实现 n/m 项` 取 `(n,m)`，并假设「行要么 100%、要么未实现」。本单把表尾改为 evidence/partial/missing 三类计数、并引入 partial 行后，该断言不再成立（用其解析逻辑对修后文档实测 `(rows=16, impl=4, unimpl=1, ok=0)`，修前为 `ok=1`）。
+  - **未修改理由**：该文件不在 Accepted Plan 的 Files 清单内（P6 禁止把计划外文件塞进 gate）；它是 #2956 的一次性证据生成器，`git grep -n verify-2956` 仅命中 docs/evidence/2956 的历史记录，没有任何流水线/定时任务调用。按 Acceptance Freeze，若要翻转这处旧断言应另立 Follow-up（由审计/Owner 决定是否开单）。
+  - 本单自身对「表体与表尾自洽」的判据由 r1 的 `COVERAGE_FOOTER_CONSISTENT=1` 承担，语义不缺失。
+
 ### 人工 / 部署侧
 
 - 无。本单为文档 + 只读判据，无部署、无数据变更、无真机验证面。
