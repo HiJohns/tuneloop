@@ -5,6 +5,7 @@
   "commit": "aec9b71cce003a64f47518396a837318bc9e0ca0",
   "dirty": false,
   "plan_sha256": "1148f1cf661e0e2ee6894cf31fd08e1f9c6ec477c45b4e5295335eda2a37e8fb",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3022 (branch issue-3022, base origin/develop 0e2c2e6da); pure static criteria task: no npm build / build:weapp / go test; heavy work limited to the static bash+python runners; HEAD=aec9b71cce003a64f47518396a837318bc9e0ca0",
   "rows": [
     {
