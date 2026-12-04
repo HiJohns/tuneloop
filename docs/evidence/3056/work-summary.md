@@ -61,10 +61,10 @@
 
 | 审计项 | 矩阵行 | 修复 | 修复后证据 |
 |---|---|---|---|
-| Bug 1（Medium）计划 F4 未落地；三处仍引用已删除的 `stableKey` | R1（夹具语义）/ B3 | `backend/testdata/public_instruments_price_sort.json` 两行 note（`…3048` sn 缺失、`…3051` 同价并列）与 `backend/handlers/public_instruments_sort_3047_test.go::sort3047SortKey` 注释统一改为 `(sn, id)` 元组口径，不再引用 `stableKey`；`…3051` note 保留「等长/非前缀时两键同序，前缀关系由 SN-1/SN-10 钉死为元组」 | `grep -rn "stableKey" backend/testdata backend/handlers` → 仅剩 `backend/handlers/public.go:126` 一处（该文件被 Accepted Plan Out of Scope 排除，按审计 Deferred 保留；本单编辑过的夹具与测试文件 0 命中）；R1 `FIXTURE_ROWS=22`、`ASC_MATCH/DESC_MATCH=1` |
+| Bug 1（Medium）计划 F4 未落地；三处仍引用已删除的 `stableKey` | R1（夹具语义）/ B3 | `backend/testdata/public_instruments_price_sort.json` 两行 note（`…3048` sn 缺失、`…3051` 同价并列）与 `backend/handlers/public_instruments_sort_3047_test.go` 的 `sort3047SortKey` 注释统一改为 `(sn, id)` 元组口径，不再引用 `stableKey`；`…3051` note 保留「等长/非前缀时两键同序，前缀关系由 SN-1/SN-10 钉死为元组」 | `grep -rn "stableKey" backend/testdata backend/handlers` → 仅剩 backend/handlers/public.go（:126）一处（该文件被 Accepted Plan Out of Scope 排除，按审计 Deferred 保留；本单编辑过的夹具与测试文件 0 命中）；R1 `FIXTURE_ROWS=22`、`ASC_MATCH/DESC_MATCH=1` |
 | Bug 2（Low）新增 Go 代码不符合 gofmt | R1 | `gofmt -w` 修正 `(snB + "\|" + idPrefix65) < (snA + "\|" + idPrefix64)`；并在 `scripts/verify-3056.sh r1` 增加**无 token** 的 `gofmt -l` 前置门禁（干净继续、脏即判红，退出码 1） | `gofmt -l backend/handlers/public_instruments_sort_3047_test.go backend/handlers/public.go` → 空；产物第 3 行 `gofmt: clean`；`RESULT: PASS` |
 | Bug 3（Low）测试内永真断言 | R2 | 删除 `assert.equal(Number((1.005).toFixed(2)), 1.01 === Number((1.005).toFixed(2)) ? 1 : 1)`，改为显式正例 `assert.equal(roundYuanHalfUpTwo(1.005), 1.01)`；`JS_TOFIX_DIFF` 判别位（57–58 行）不变 | R2 `4/4 PASS`、`JS_TOFIX_DIFF=1`、`JS_ROUND_HALF_UP=1` |
-| 审计第 4 项 证据须在 new fix commit 上重生成 | R1/R2/R3 | 三份产物全部重跑，provenance `build/commit` 与 `evidence.json` 同步到 `1.0.26c80b34de07` / `26c80b34de07…`；`plan_sha256` 不变（`4502bfba…`） | 三份首行 `# build=1.0.26c80b34de07 # commit=26c80b34de07… # dirty=false`，末行 `RESULT: PASS`；`contract-tokens.sh --verify` → `VERIFY_HIT=22 / MISS=0 / MISMATCH=0` |
+| 审计第 4 项 证据须在 new fix commit 上重生成 | R1/R2/R3 | 三份产物全部重跑，provenance build/commit 与 `docs/evidence/3056/evidence.json` 同步到 1.0.26c80b34de07 / 26c80b34de07…；`plan_sha256` 不变（`4502bfba…`） | 三份首行 `# build=1.0.26c80b34de07 # commit=26c80b34de07… # dirty=false`，末行 `RESULT: PASS`；`contract-tokens.sh --verify` → `VERIFY_HIT=22 / MISS=0 / MISMATCH=0` |
 | 审计第 5 项 既有 `sort_modes`/期望值不得改动 | R1/R2 | 未改任何序列与期望值（`sort_modes` 20 条逐字不变、`fixture_version`/`order_contract_version`=1、`rows=22`、`excluded=2`） | `git diff` 仅注释/gofmt/测试断言与 runner 门禁；R1 两模式序列断言仍 `ASC_MATCH=1`/`DESC_MATCH=1` |
 
 根因分层声明：执行层（计划项 F4 的落地遗漏 + 语言格式未跑 gofmt + 断言写残），非计划缺口、非库层问题。
@@ -98,7 +98,7 @@
 
 ### Acceptance Gaps (split out)
 
-- gap: `backend/handlers/public.go` 排序注释仍与 D1/D2 相反（`:101` 写「对齐前端 `Number(raw.toFixed(2))`」、`:126` 引用已删除的 `stableKey`）
+- gap: `backend/handlers/public.go` 排序注释仍与 D1/D2 相反（:101 写「对齐前端 Number(raw.toFixed(2))」、:126 引用已删除的 stableKey）
   evidence: Round 1 审计报告 `### Deferred` 段落（该文件被 Accepted Plan 的 Out of Scope 排除且不在 `### Files`，属「ABC 已满足、需追加 D（注释口径）」的验收缺口）
   followup: 按审计 Deferred 指示，待本单最终关闭时以 `--cause acceptance_gap` 落盘为 Follow-up；本轮为 `/fixreview`（rejected→ready），不提前创建，原文逐字保留在下方
 
