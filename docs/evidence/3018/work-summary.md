@@ -8,8 +8,29 @@
 | `scripts/check-doc-paths-3018.sh` | 新增只读判据：r1 fence 清点 + 语义落点；r2 同一扫描器对 fix 父提交判红 / 对 HEAD 判绿；r3 范围守卫（产品代码、越界文件、#3001 面、6 个幽灵目录） |
 
 - fix commit: `44b94dd68`；evidence commit 见 `git log --grep docs(evidence): issue-3018`。
-- **Remote**：`remote: origin/issue-3018@44b94dd68; fix=44b94dd68 pushed=yes; evidence=docs/evidence/3018 目录随 docs(evidence) commit 一并 push=yes`
+- fix commit（Round 1）: `44b94dd68`；fix commit（Round 2，§4.3 需求来源修正，改动 `docs/spec/ui/ui.md` 2 行）: 见 `git log --grep 'issue-3018' -- docs/spec/ui/ui.md` 的最新一条 `docs(issue-3018): correct §4.3 requirement source`。
+- **Remote**：`remote: origin/issue-3018`；`fix=44b94dd68 pushed=yes`；`evidence=docs/evidence/3018 目录随 docs(evidence) commit 一并 push=yes`；Round 2 产物 provenance 指向 Round 2 fix commit。
 - 验证层级：纯文档 + 只读脚本任务，无 Go / 前端构建面；行级只跑 checker r1/r2/r3 静态判据 + pre-ready 门禁。全量 gate 由 **Gate Scope: local** 交给批次日 #2450（OPEN + type:batch）承担。
+
+### Round 2 返工（审计 Bug 1：§4.3 需求来源与 features.md 事实相反）
+
+审计结论：`ui.md:3699` / `ui.md:3722` 写「需求来源：未立项（features.md 无对应功能行）」，而 `docs/spec/features.md:48-50`（§一 用户端 §5 个人中心）明确要求「租转售进度条」与「电子所有权转移证明」。修复：两行改为
+`需求来源：features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明）`；示例正文、示意标记、原因描述、6 个幽灵目录、`features.md`、`scripts/check-doc-paths-3001.sh`、`docs/evidence/3001/**` 一律未动（R3 守卫）。
+
+**同类扫描：8 个 `doc-example: illustrative` 标记的「需求来源」逐条对 `features.md` 全文核对**（含 §一/§二/§四/§五；核对时刻 HEAD 的 `ui.md` 行号）：
+
+| ui.md 行 | 小节 / fence | 声明的需求来源 | features.md 核对依据 | 结论 |
+|---|---|---|---|---|
+| 2121 | §3.6 PricingMatrix | features.md §三.2「定价矩阵」 | `features.md:116`（§三.2 全局计费规则）「配置不同级别乐器的租金系数、押金比例、续租折扣」 | ✅ 一致 |
+| 2264 | §3.7 AssetTrail | features.md §三.5「流转轨迹」 | `features.md:132`（§三.5 资产全生命周期审计）「查看单台资产从入库到转售的全路径轨迹」 | ✅ 一致 |
+| 2368 | §3.8 AssetsMap | 未立项 | `features.md` 全文 `地图` 命中 0；§二/§三 无地图类需求行 | ✅ 一致（确属未立项） |
+| 2487 | §3.9 ShadowUserBadge | 未立项 | `features.md` 全文 `影子` 命中 0；`is_shadow` 仅为后端列，无对应需求行 | ✅ 一致（确属未立项） |
+| 3594 | §4.2 AssetCard（html） | 未立项 | `features.md` 全文 `资产卡` 命中 0；`卡片` 仅 `:196`「全局参数…乐币规则页全局参数卡片」（PC 配置页，非资产卡） | ✅ 一致（确属未立项） |
+| 3613 | §4.2 AssetCard（tsx） | 未立项 | 同上 | ✅ 一致（确属未立项） |
+| 3699 | §4.3 OwnershipProgressBar（html） | **原写「未立项」→ 已修正** | `features.md:49`（§一.5 个人中心「租约管理」）「可视化展示当前租约、已租时长及**租转售进度条**」；`:50`（「资产所有权」）「租满 12 个月后，支持查看/下载“电子所有权转移证明”」；另 §一.2 `:28` 租转售、§二.1 `:79` 所有权监控、§四 `:157` 租转售状态机 | ❌→✅ 已改为 §一.5（需求存在，实现缺失） |
+| 3722 | §4.3 OwnershipProgressBar（tsx） | **原写「未立项」→ 已修正** | 同上 | ❌→✅ 已改为 §一.5 |
+
+> 结论：8 个标记中仅 §4.3 两处来源失真（已修），其余 6 处与 `features.md` 全文一致。机器判据 `UI_ILLUSTRATIVE_UNREASONED=0` 只能证明「写了来源」，不能证明「来源为真」，故本节以人工逐条核对补足（Gate 盲区说明）。
 
 ### 逐条落点（§0 的 12 项）
 
@@ -21,7 +42,7 @@
 | 4 | §3.8 AssetsMap | `doc-example: illustrative` + 未实现（`/admin/assets/map` 未注册、无地图组件）+ 需求来源未立项 |
 | 5 | §3.9 ShadowUserBadge | `doc-example: illustrative` + 未实现（前端无组件，is_shadow 仅后端字段）+ 需求来源未立项 |
 | 6–7 | §4.2 AssetCard | 2 个 fence 均标记示意 + 未实现 + 未立项 |
-| 8–9 | §4.3 OwnershipProgressBar | 2 个 fence 均标记示意 + 未实现（租转售进度条未实现）+ 未立项 |
+| 8–9 | §4.3 OwnershipProgressBar | 2 个 fence 均标记示意 + 未实现（租转售进度条未实现）+ 需求来源 features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明）（Round 2 由「未立项」修正） |
 | 10 | §3.4 / §3.5 菜单 owner | **保持不动**（#3001 已收敛，F1） |
 | 11 | §4.1 原子组件表 | 表下新增说明行（6 个原子组件为 v2.0 设计稿清单，当前仓库均未实现） |
 | 12 | 文档头覆盖度 / 文档头规则 | 覆盖度声明**不改**（D6，口径属 features.md 16 行）；文档头新增 fence 编写规则 1 行 |

@@ -1,5 +1,5 @@
-# build=1.0.44b94dd68 # commit=44b94dd68eeedd348b2cb6199bfcbbfd2127bc83 # dirty=false
-# issue=3018 mode=r1 doc=docs/spec/ui/ui.md head=44b94dd68
+# build=1.0.61d5aec33 # commit=61d5aec331b9abd9c62f8b960ee40238614d02fb # dirty=false
+# issue=3018 mode=r1 doc=docs/spec/ui/ui.md head=61d5aec33
 
 FENCE=15 SECTION=3.3 Dashboard 首页 (`/dashboard`) KIND=real RESULT=real frontend-pc/src/pages/Dashboard.jsx
 FENCE=16 SECTION=3.4 商家管理端 - 左侧边栏 KIND=real RESULT=real frontend-pc/src/App.jsx frontend-pc/src/config/menuPermissions.js

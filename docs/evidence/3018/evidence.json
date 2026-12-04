@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "issue": 3018,
-  "build": "1.0.44b94dd68",
-  "commit": "44b94dd68eeedd348b2cb6199bfcbbfd2127bc83",
+  "build": "1.0.61d5aec33",
+  "commit": "61d5aec331b9abd9c62f8b960ee40238614d02fb",
   "dirty": false,
   "plan_sha256": "041c739c0df3a7faa41c4df60c35edc6a45399619f89e0c0423fe9dded5486c2",
-  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3018 (branch issue-3018, base origin/develop 9a5b725bd); doc + read-only checker change only (docs/spec/ui/ui.md fences + scripts/check-doc-paths-3018.sh); no Go build / no npm build (Gate Scope: local, board #2450)",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3018 (branch issue-3018, base origin/develop 9a5b725bd); doc + read-only checker change only (docs/spec/ui/ui.md fences + scripts/check-doc-paths-3018.sh); no Go build / no npm build (Gate Scope: local, board #2450) ; Round 2 (audit Bug 1): docs/spec/ui/ui.md §4.3 需求来源 corrected to features.md §一.5, all three artifacts regenerated at this commit",
   "rows": [
     {
       "id": "R1",
@@ -15,7 +15,7 @@
         "docs/evidence/3018/R1-ui-fences.txt"
       ],
       "assert": "exit 0；产物首行 provenance；含 `UI_FENCE_TOTAL=11`、`UI_FENCE_PARSE_SUSPECT=0`、`UI_FENCE_REAL_PATHS=3`、`UI_FENCE_ILLUSTRATIVE=8`、`UI_FENCE_UNRESOLVED=0`、`UI_ILLUSTRATIVE_UNREASONED=0`、`UI_303_ASBUILT_PATH=1`、`UI_MARKED_SECTIONS=6`、`UI_37_SUPERSEDED=1`、`UI_41_DESIGN_ONLY_NOTE=1`、`UI_RULE_DOCUMENTED=1`、`R1_OK=1`；末行 `# RESULT=PASS",
-      "actual": "PASS：UI_FENCE_TOTAL=11、UI_FENCE_PARSE_SUSPECT=0、UI_FENCE_REAL_PATHS=3、UI_FENCE_ILLUSTRATIVE=8、UI_FENCE_UNRESOLVED=0、UI_ILLUSTRATIVE_UNREASONED=0、UI_303_ASBUILT_PATH=1、UI_MARKED_SECTIONS=6、UI_37_SUPERSEDED=1、UI_41_DESIGN_ONLY_NOTE=1、UI_RULE_DOCUMENTED=1、R1_OK=1；逐行 FENCE 明细 11 条（3 real：§3.3 Dashboard.jsx、§3.4/§3.5 owner 两条；8 illustrative：§3.6/§3.7/§3.8/§3.9/§4.2×2/§4.3×2）；首行 provenance、末行 '# RESULT=PASS'。",
+      "actual": "PASS：UI_FENCE_TOTAL=11、UI_FENCE_PARSE_SUSPECT=0、UI_FENCE_REAL_PATHS=3、UI_FENCE_ILLUSTRATIVE=8、UI_FENCE_UNRESOLVED=0、UI_ILLUSTRATIVE_UNREASONED=0、UI_303_ASBUILT_PATH=1、UI_MARKED_SECTIONS=6、UI_37_SUPERSEDED=1、UI_41_DESIGN_ONLY_NOTE=1、UI_RULE_DOCUMENTED=1、R1_OK=1；逐行 FENCE 明细 11 条（3 real：§3.3 Dashboard.jsx、§3.4/§3.5 owner 两条；8 illustrative：§3.6/§3.7/§3.8/§3.9/§4.2×2/§4.3×2）；首行 provenance、末行 '# RESULT=PASS'。 Round 2: 复跑于修正后的 §4.3 需求来源（features.md §一.5）之上，12 个 token 期望值不变、全部命中。",
       "expected": "12 个 token 全为期望值",
       "negative": "任一 fence 仍指不存在的路径且无示意标记（`UI_FENCE_UNRESOLVED>0`）、示意标记缺「未实现/已废弃」或缺「需求来源：」（`UI_ILLUSTRATIVE_UNREASONED>0`）、§3.3 仍写 `pages/Dashboard/index.tsx`（`UI_303_ASBUILT_PATH` 判红）、§3.7 未写取代关系（`UI_37_SUPERSEDED` 判红）、§4.1 无说明（`UI_41_DESIGN_ONLY_NOTE` 判红）、fence 解析数 < 9（解析护栏判红）→ 失败",
       "negative_result": "PASS（负例均判红）：§3.6 改回 '// pages/PricingMatrix/index.tsx' → UI_FENCE_ILLUSTRATIVE=7、UI_FENCE_UNRESOLVED=1、UI_MARKED_SECTIONS=5、R1_OK=0；删掉 '需求来源：' → UI_ILLUSTRATIVE_UNREASONED=6、UI_MARKED_SECTIONS=2、R1_OK=0；删掉全部示意标记（fence 首行变散文）→ UI_FENCE_TOTAL=3、UI_FENCE_PARSE_SUSPECT=1、R1_OK=0；§3.7 去掉 ActivityLogTab → UI_37_SUPERSEDED=0、R1_OK=0。",
@@ -29,7 +29,7 @@
         "docs/evidence/3018/R2-baseline-red.txt"
       ],
       "assert": "exit 0；含 `R2_BASE_KIND=parent`、`R2_BASE_FENCE_UNRESOLVED=9`、`R2_BASE_ILLUSTRATIVE=0`、`R2_HEAD_FENCE_UNRESOLVED=0`、`R2_RED_GREEN=1`、`R2_OK=1`；末行 `# RESULT=PASS",
-      "actual": "PASS：R2_BASE_KIND=parent（红样取 fix 父提交 9a5b725bd，git show 读取，未复制进仓库）、R2_BASE_FENCE_UNRESOLVED=9、R2_BASE_ILLUSTRATIVE=0、R2_HEAD_FENCE_UNRESOLVED=0、R2_RED_GREEN=1、R2_OK=1；末行 '# RESULT=PASS'。",
+      "actual": "PASS：R2_BASE_KIND=parent（红样取 fix 父提交 9a5b725bd，git show 读取，未复制进仓库）、R2_BASE_FENCE_UNRESOLVED=9、R2_BASE_ILLUSTRATIVE=0、R2_HEAD_FENCE_UNRESOLVED=0、R2_RED_GREEN=1、R2_OK=1；末行 '# RESULT=PASS'。 Round 2: 基线仍为 44b94dd68^ = 9a5b725bd（9 unresolved），HEAD（含 §4.3 修正）为 0 unresolved，红绿可复现。",
       "expected": "6 个 token 全为期望值",
       "negative": "修前采样不是 9（说明扫描器漏解析或基线已变）、修后仍 >0、或红样取自工作树而非 `git show <fix 父提交>` → 失败",
       "negative_result": "PASS（负例判红）：改传 --base HEAD（非父提交）→ R2_BASE_KIND=explicit、R2_BASE_FENCE_UNRESOLVED=0、R2_BASE_ILLUSTRATIVE=8、R2_RED_GREEN=0、R2_OK=0、'# RESULT=FAIL'，证明红样必须取自 fix 父提交。",
@@ -43,7 +43,7 @@
         "docs/evidence/3018/R3-scope-guard.txt"
       ],
       "assert": "exit 0；含 `SCOPE_PRODUCT_CODE=0`、`SCOPE_FORBIDDEN_FILES=0`、`SCOPE_3001_UNTOUCHED=1`、`UI_PHANTOM_DIRS=0`、`R3_OK=1`；末行 `# RESULT=PASS",
-      "actual": "PASS：diff 仅 CHANGED=docs/spec/ui/ui.md 与 CHANGED=scripts/check-doc-paths-3018.sh；SCOPE_PRODUCT_CODE=0、SCOPE_FORBIDDEN_FILES=0、SCOPE_3001_UNTOUCHED=1、UI_PHANTOM_DIRS=0、R3_OK=1；末行 '# RESULT=PASS'。",
+      "actual": "PASS：diff 仅 CHANGED=docs/spec/ui/ui.md 与 CHANGED=scripts/check-doc-paths-3018.sh；SCOPE_PRODUCT_CODE=0、SCOPE_FORBIDDEN_FILES=0、SCOPE_3001_UNTOUCHED=1、UI_PHANTOM_DIRS=0、R3_OK=1；末行 '# RESULT=PASS'。 Round 2: 改动面仍仅 ui.md + 本单证据目录，产品代码 0、#3001 未触碰、6 个幽灵目录仍不存在。",
       "expected": "5 个 token 全为期望值",
       "negative": "diff 触及 `frontend-pc/**` / `frontend-mobile/**` / `backend/**`（`SCOPE_PRODUCT_CODE>0`）、新增 6 个幽灵目录之一（`UI_PHANTOM_DIRS>0`）、改动 `scripts/check-doc-paths-3001.sh` 或 `docs/evidence/3001/**`（`SCOPE_3001_UNTOUCHED` 判红）→ 失败",
       "negative_result": "PASS（负例判红）：把范围放宽到 origin/develop~30 → SCOPE_PRODUCT_CODE=80、SCOPE_FORBIDDEN_FILES=252、SCOPE_3001_UNTOUCHED=0、R3_OK=0、'# RESULT=FAIL'，证明产品代码/越界文件/3001 触碰都会被守卫。",
