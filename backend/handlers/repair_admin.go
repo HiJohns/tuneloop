@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -111,7 +112,7 @@ func CreateAppeal(c *gin.Context) {
 		Images      []string `json:"images"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -224,7 +225,7 @@ func ReviewAppeal(c *gin.Context) {
 		DesensitizedDesc string `json:"desensitized_description" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "desensitized_description required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	scopes := repairServiceTenantScope(ctx)
@@ -259,7 +260,7 @@ func ForwardAppeal(c *gin.Context) {
 		ForwardedTo string `json:"forwarded_to" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "forwarded_to required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	scopes := repairServiceTenantScope(ctx)
