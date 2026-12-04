@@ -1,7 +1,8 @@
 # Work Summary — #3048 首页价格模式切换服务端排序 + 50/页无限滚动 + 口径文档
 
-- **Round**: Rev 1（首轮实现）→ Round 2 fixreview（修复审计 Bug 1–4）
-- **fix commit（round 2）**: 3a08dadffe7432570787ddbba64ec11f5d12274a
+- **Round**: Rev 1（首轮实现）→ Round 2 fixreview（审计 Bug 1–4）→ Round 3 fixreview（审计 Round 2 的 Bug 1–3）
+- **fix commit（round 3，本单最新）**: b0737213cf60e00d2d33b4e3b44a78599f7c1741
+- **round 2 fix commit**: 3a08dadffe7432570787ddbba64ec11f5d12274a
 - **round 1 fix commit**: 2076da747b4c68d64b680ce64905b11331fb5a42
 - **branch / worktree**: issue-3048（base origin/develop = 825c2cb31，含依赖 #3047 的合入）；隔离 worktree；工具链 Node v22.23.5
 - **Remote**: origin/issue-3048（fix + 证据均已 push；P13 结果见下方 gate 报告）
@@ -53,7 +54,7 @@ R2B_H5_STALE_CATEGORY=1  R2B_WEAPP_STALE_CATEGORY=1
 Tests  17 passed (17)
 ```
 
-- 文件全量（合同 R3 的入口命令，见 docs/evidence/3048/R3-ui-home-sort.txt）：17 passed，VITEST_EXIT=0。
+- 文件全量（合同 R3 的入口命令，见 docs/evidence/3048/R3-ui-home-sort.txt）：Round 3 起为 **19 passed**（原 17 + 两个 R2c 回归用例），VITEST_EXIT=0。
 - 页面冒烟（移动端强制）：npm run smoke → Test Files 40 passed (40)、Tests 222 passed (222)。
 
 ### R1 stale 扫描（Bug 2 回归）
@@ -70,7 +71,38 @@ Tests  17 passed (17)
 
 - 定向 ESLint（homeSort.js / homeListCache.js / 两个 Home 组件）→ ESLINT_NO_UNDEF=0、ESLINT_ERRORS=0、ESLINT_WARNINGS=10（均为既有 i18n 提示，与 round 1 一致）。
 
-## weapp 构建与产物探针（Bug 3）
+## Round 3（/fixreview：Round 2 审计返工）
+
+审计（Round 2，REJECTED）给出 2 个实现缺陷 + 1 项证据 provenance，以及清单第 3 项（两个回归用例）与第 4 项（重跑 r1–r4 + gate）。
+
+| 审计项 | 矩阵行 | 修复 | 修复后证据 |
+|---|---|---|---|
+| Bug 1（High）非 append 请求失败后 listKeyRef 不回滚 → 该列表后续分页被静默丢弃 | B4+B5+B6（H5/weapp 交互） | 两份 Home 组件把 listKeyRef 的赋值从**请求前**移到**序号/身份守卫通过、即将应用响应时**（与 cache.set 同处）。失败或丢弃的首屏不再改写可见列表的身份 | 新用例 R2c①「首屏失败后仍能续页」：缺陷版 DOM = 高价琴,租赁琴,低价琴,无价琴,同价琴（缺第 2 页「旧页琴」）；修复版 = 追加「旧页琴」。H5 与 weapp 同断言 |
+| Bug 2（Medium）排序响应被序号守卫丢弃后仍提交 sortMode/回顶/计时点 | B4+B5+B6（H5/weapp 交互） | await fetchInstruments(...) 之后校验本次响应确实占用了目标列表身份（listKeyRef == 目标键），未应用则直接 return（finally 仍复位 sortLoading） | 新用例 R2c②「切排序在途 + 切分类不提交标签」：缺陷版胶囊标签变 asc；修复版保持 default，列表仍为新分类「高价琴」。H5 与 weapp 同断言 |
+| Bug 3（Low）artifact 次行 GENERATED_AT_HEAD 不可解析 | R1–R4 | R1–R4 全部在**已提交的** fix commit HEAD 上重跑，跑完不再 amend；GENERATED_AT_HEAD == fix commit | 四份产物次行 GENERATED_AT_HEAD=b0737213cf60e00d2d33b4e3b44a78599f7c1741（= 本单 fix commit，已 push） |
+| 清单 3 两个回归用例，不新增合同 token | B4+B5+B6 | frontend-mobile/scripts/page-smoke/home-sort.test.jsx 新增 `#3048 R2c ...`（两个用例，H5 + weapp 各跑一遍，共 4 次断言组）；红绿由既有 VITEST_EXIT 承载 | 全文件 19 passed（19）；合同 token 集合仍为 6/5/11/2，未增删 |
+| 清单 4 重跑 r1–r4 + pre-ready | R1–R4 | 四份 artifact 在 Round 3 fix commit 上重生成，evidence.json provenance 同步 | 四份均为 RESULT: PASS、VERIFY_HIT=23 / MISS=0 / MISMATCH=0；pre-ready 见下节 |
+
+缺陷版红绿实证（两个用例都在缺陷版 FAIL，修复版 PASS）：
+
+```
+$ node node_modules/vitest/vitest.mjs run scripts/page-smoke/home-sort.test.jsx -t 'R2c'   # 缺陷版（git checkout HEAD~1 的两份 Home.jsx）
+× R2c keeps paginating the visible list after the sort first page fails
+  → expected '高价琴,租赁琴,低价琴,无价琴,同价琴' to be '高价琴,租赁琴,低价琴,无价琴,同价琴,旧页琴'
+× R2c does not commit the sort label when the sort response is dropped
+  → expected 'asc' to be 'default'
+  Tests  2 failed | 17 skipped (19)
+
+$ 同一命令（修复版）
+✓ R2c keeps paginating the visible list after the sort first page fails
+✓ R2c does not commit the sort label when the sort response is dropped
+  Tests  2 passed | 17 skipped (19)
+
+$ node node_modules/vitest/vitest.mjs run scripts/page-smoke/home-sort.test.jsx   # 全文件（修复版）
+  Tests  19 passed (19)     # 见 docs/evidence/3048/R3-ui-home-sort.txt
+```
+
+## weapp 构建与产物探针（Round 2 Bug 3）
 
 命令（Node v22.23.5；重命令经重命令包装器取 host 锁，锁只覆盖该命令）：
 
@@ -108,13 +140,13 @@ grep -rlE '<(div|span|img|button|input|textarea|p|select|a)\b' frontend-mobile/d
 
 | 行 | 结果 | 产物 | provenance |
 |---|---|---|---|
-| R1 | PASS | docs/evidence/3048/R1-doc-contract.txt | build=1.0.3a08dadffe74 / commit=3a08dadff… / dirty=false |
+| R1 | PASS | docs/evidence/3048/R1-doc-contract.txt | build=1.0.b0737213cf60 / commit=b0737213c… / dirty=false |
 | R2 | PASS | docs/evidence/3048/R2-js-contract.txt | 同上 |
 | R3 | PASS | docs/evidence/3048/R3-ui-home-sort.txt | 同上 |
 | R4 | PASS | docs/evidence/3048/R4-eslint.txt | 同上 |
 
 - scripts/contract-tokens.sh 对账：每份 artifact 末尾 VERIFY_HIT=23 / MISS=0 / MISMATCH=0 / VERIFY: PASS。
-- docs/evidence/3048/evidence.json：4 行 pass=true、dirty=false、build=1.0.3a08dadffe74、commit=3a08dadff…、plan_sha256=bea9e136dbde…。
+- docs/evidence/3048/evidence.json：4 行 pass=true、dirty=false、build=1.0.b0737213cf60、commit=b0737213c…、plan_sha256=bea9e136dbde…（Accepted Plan 未变）。
 
 ## 未改动的部分（避免越界）
 
@@ -127,16 +159,17 @@ grep -rlE '<(div|span|img|button|input|textarea|p|select|a)\b' frontend-mobile/d
 
 - 命令：pre-ready-check.sh 3048 --summary-file docs/evidence/3048/work-summary.md --changed-files docs/evidence/3048/changed-files.txt --evidence-file docs/evidence/3048/evidence.json --report docs/evidence/3048/pre-ready-3048.json
 - 结果与各项 PASS/NA 明细：docs/evidence/3048/pre-ready-3048.json（提交前以 --dry-run 校过 P12/P6，静态项通过后才启动后续检查）。
+- Round 3：RESULT: PASS（P1/P2/P3/P6/P11/P12/P13/P14/P17/P19/P20 PASS；P4 WARN 子任务未传 --affected-cmd；P5 N/A 子任务全量归父/批次 gate）。
 
 ## 根因分类（必填）
 
 - [x] 执行（实现 / 证据形态）
-- 计划 / 输入 / 工具：不适用。Bug 1 是重构时把无条件校验收窄为「仅非 append」的执行缺陷；Bug 4 是断言形态不保真；Bug 2 是文档同文件内残留；Bug 3 是证据承接方过期（证据形态），已在本单内补齐。均未改 Accepted Plan / 矩阵 / 合同。
+- 计划 / 输入 / 工具：不适用。Round 2 的 Bug 1 是重构时把无条件校验收窄为「仅非 append」的执行缺陷；Bug 4 是断言形态不保真；Bug 2 是文档同文件内残留；Bug 3 是证据承接方过期（证据形态）。Round 3 的 Bug 1/2 是状态机不完整（身份与提交的原子性：列表身份只在应用时更新、标签只在应用后提交），Bug 3 是产物 provenance 的生成时机（在未提交的树上生成后又被 amend）。均未改 Accepted Plan / 矩阵 / 合同。
 
 ## 两轮升级（命中时必填）
 
-- 同一验收行连续失败轮次：1（本轮为首次返工，修复后合同行全 PASS）
-- 是否已停止最小补丁并要求更新计划/矩阵：否（本轮无需改计划；冻结的矩阵行/合同/Files 均未变动）
+- 同一验收行连续失败轮次：2（矩阵行 B4+B5+B6 的交互行在 Round 1、Round 2 各失败一次）
+- 是否已停止最小补丁并要求更新计划/矩阵：否 —— 两轮失败均由**实现状态机**引起（先少校验、后少回滚），合同/期望值/夹具口径自始未变且审计未要求改计划；Round 3 已把「身份只在应用时更新 + 只在应用后提交标签」写进实现，并以两个回归用例钉死（缺陷版必红）。若该行再次失败，将按 §8 走 `plan_gap` 回 Architect。
 
 ## Acceptance Gaps (split out)
 

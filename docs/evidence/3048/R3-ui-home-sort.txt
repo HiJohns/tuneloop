@@ -1,46 +1,46 @@
-# build=1.0.3a08dadffe74 # commit=3a08dadffe7432570787ddbba64ec11f5d12274a # dirty=false
-GENERATED_AT_HEAD=e08056153343d67101937a76417493c517e3a650
-R4_CACHE_OTHER_MODE=0
-R4_ORDER_STABLE=1
-
-stdout | scripts/page-smoke/home-sort.test.jsx > #3048 cache key + invalidation + order provenance > R6 never serves return-to-page (weapp) or remount (H5) from the instance cache
-R6_WEAPP_DIDSHOW_REQUESTS=1
-R6_H5_REMOUNT_REQUESTS=1
-R6_INVALIDATE=1
-
-stdout | scripts/page-smoke/home-sort.test.jsx > #3048 cache key + invalidation + order provenance > R7 shows the order the server returned, not a client-side re-sort
-R7_H5_FOLLOWS_SERVER=1
-R7_WEAPP_FOLLOWS_SERVER=1
-R7_CLIENT_SORT_NEG=1
-R7_ORDER_FROM_SERVER=1
-
-stdout | scripts/page-smoke/home-sort.test.jsx > #3048 R2b stale page append is dropped > R2b drops an in-flight page append when the sort mode changes mid-flight
-R2B_H5_STALE_APPEND=1
-R2B_WEAPP_STALE_APPEND=1
+# build=1.0.b0737213cf60 # commit=b0737213cf60e00d2d33b4e3b44a78599f7c1741 # dirty=false
+GENERATED_AT_HEAD=b0737213cf60e00d2d33b4e3b44a78599f7c1741
 
 stdout | scripts/page-smoke/home-sort.test.jsx > #3048 R2b stale page append is dropped > R2b drops an in-flight page append when the category changes mid-flight
 R2B_H5_STALE_CATEGORY=1
 R2B_WEAPP_STALE_CATEGORY=1
 
- ✓ scripts/page-smoke/home-sort.test.jsx (17 tests) 7269ms
-   ✓ H5 home price sort (server-side ordering) > R1 switches to the server order in ONE paginated request (sort + 50/page) 547ms
-   ✓ H5 home price sort (server-side ordering) > R1 keeps the mode when switching category and resets on remount 496ms
-   ✓ weapp home price sort (server-side ordering) > uses the same one-request server-sorted contract as H5 428ms
-   ✓ home price sort layout > keeps the 52px pill clear of the category viewport at 375 and 320 324ms
-   ✓ home price sort layout > keeps the 52px pill clear of the category viewport in weapp at 375 and 320 358ms
-   ✓ #3048 cache key + invalidation + order provenance > R4 serves a repeated switch to an already loaded mode from the instance cache 1078ms
-   ✓ #3048 cache key + invalidation + order provenance > R6 never serves return-to-page (weapp) or remount (H5) from the instance cache 901ms
-   ✓ #3048 cache key + invalidation + order provenance > R7 shows the order the server returned, not a client-side re-sort 541ms
-   ✓ #3048 R2b stale page append is dropped > R2b drops an in-flight page append when the sort mode changes mid-flight 1013ms
-   ✓ #3048 R2b stale page append is dropped > R2b drops an in-flight page append when the category changes mid-flight 1294ms
+stderr | scripts/page-smoke/home-sort.test.jsx > #3048 R2c failed or dropped sort first page must not poison the list > R2c keeps paginating the visible list after the sort first page fails
+Error: Not implemented: window.alert
+    at module.exports (/home/coder/tuneloop/frontend-mobile/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /home/coder/tuneloop/frontend-mobile/node_modules/jsdom/lib/jsdom/browser/Window.js:962:7
+    at nativeAlert (/tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/platform/browser.js:121:10)
+    at Object.toast (/tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/platform/browser.js:144:5)
+    at /tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/pages/Home.jsx:357:14 undefined
+
+stderr | scripts/page-smoke/home-sort.test.jsx > #3048 R2c failed or dropped sort first page must not poison the list > R2c keeps paginating the visible list after the sort first page fails
+Error: Not implemented: window.alert
+    at module.exports (/home/coder/tuneloop/frontend-mobile/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /home/coder/tuneloop/frontend-mobile/node_modules/jsdom/lib/jsdom/browser/Window.js:962:7
+    at nativeAlert (/tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/platform/browser.js:121:10)
+    at Object.toast (/tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/platform/browser.js:144:5)
+    at /tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/pages-weapp/Home.jsx:515:14 undefined
+
+ ✓ scripts/page-smoke/home-sort.test.jsx (19 tests) 7982ms
+   ✓ H5 home price sort (server-side ordering) > R1 switches to the server order in ONE paginated request (sort + 50/page) 560ms
+   ✓ H5 home price sort (server-side ordering) > R1 keeps the mode when switching category and resets on remount 485ms
+   ✓ weapp home price sort (server-side ordering) > uses the same one-request server-sorted contract as H5 371ms
+   ✓ home price sort layout > keeps the 52px pill clear of the category viewport in weapp at 375 and 320 301ms
+   ✓ #3048 cache key + invalidation + order provenance > R4 serves a repeated switch to an already loaded mode from the instance cache 995ms
+   ✓ #3048 cache key + invalidation + order provenance > R6 never serves return-to-page (weapp) or remount (H5) from the instance cache 900ms
+   ✓ #3048 cache key + invalidation + order provenance > R7 shows the order the server returned, not a client-side re-sort 526ms
+   ✓ #3048 R2b stale page append is dropped > R2b drops an in-flight page append when the sort mode changes mid-flight 892ms
+   ✓ #3048 R2b stale page append is dropped > R2b drops an in-flight page append when the category changes mid-flight 883ms
+   ✓ #3048 R2c failed or dropped sort first page must not poison the list > R2c keeps paginating the visible list after the sort first page fails 636ms
+   ✓ #3048 R2c failed or dropped sort first page must not poison the list > R2c does not commit the sort label when the sort response is dropped 903ms
 
  Test Files  1 passed (1)
-      Tests  17 passed (17)
-   Start at  15:28:20
-   Duration  9.76s (transform 515ms, setup 60ms, collect 956ms, tests 7.27s, environment 686ms, prepare 269ms)
+      Tests  19 passed (19)
+   Start at  15:47:38
+   Duration  10.59s (transform 577ms, setup 80ms, collect 1.05s, tests 7.98s, environment 702ms, prepare 328ms)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796398110252 hold_ms=10748
-RENDER_CALLS=1 FIRE_EVENT_CALLS=2 SCREEN_CALLS=9
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796399268845 hold_ms=11342
+RENDER_CALLS=1 FIRE_EVENT_CALLS=2 SCREEN_CALLS=12
 R1_PRICE_REQUESTS=1
 R1_SORT_PARAM=1
 R1_PAGE_SIZE=50
