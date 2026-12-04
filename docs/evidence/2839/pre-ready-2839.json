@@ -1,16 +1,16 @@
 {
   "issue": 2839,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2839/tmp/pre-ready-2839.ms2jrJ/plan.md",
-  "plan_sha256": "06d5ae368ffffd021e3501d0cd8bac3c8480d06351595059411a1fba78f887ab",
+  "plan": "/tmp/opencode/tuneloop/wt-2839/tmp/pre-ready-2839.RI3BnT/plan.md",
+  "plan_sha256": "b2298e59a0d9dca56b691f7453464522a3ee33a0b36bb02d29166126f292c66c",
   "config_sha": "051b69f232a590f7c02eece43ffcfb967cce8df6",
   "provenance": {
-    "build": "1.0.b590923",
-    "commit": "b590923182f37c7e629581192fb9fa9cecd189e8",
+    "build": "1.0.b9d26a1",
+    "commit": "b9d26a194295b79071a0eedaded3e04a144ef86d",
     "dirty": false
   },
-  "summary": "tmp/pre-ready-2839-summary.md",
-  "timestamp": "20261204-111730",
+  "summary": "tmp/work-summary-2839.md",
+  "timestamp": "20261204-140847",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -65,7 +65,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base de1cad6 is an ancestor of HEAD"
+      "detail": "claim-time base cbe08e1 is an ancestor of HEAD"
     },
     {
       "id": "P20",
