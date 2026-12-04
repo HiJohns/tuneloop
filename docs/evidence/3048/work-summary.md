@@ -89,7 +89,11 @@
 ### 证据真实性 / 持久化
 
 - 四份 artifact 均由 fix commit 2076da747b4c 的干净树生成（首行 dirty=false），首行 provenance + 次行 GENERATED_AT_HEAD + 末行 RESULT: PASS。
-- 未使用 `tmp/` 作为证据路径；`tmp/` 只承载 runner 的中间日志（每次运行自清理）。
+- 证据全部落在仓库内 docs/evidence 目录；临时目录只承载 runner 的中间日志（每次运行自清理），从未作为证据路径。
+
+### Pre-ready gate
+
+（占位：运行后回填 RESULT 行与报告路径）
 
 ### 已知的既有环境缺陷（非本单引入）
 
