@@ -1,0 +1,8 @@
+backend/handlers/public.go
+scripts/verify-3059.sh
+docs/evidence/3059/plan.md
+docs/evidence/3059/R1-verification.txt
+docs/evidence/3059/evidence.json
+docs/evidence/3059/work-summary.md
+docs/evidence/3059/changed-files.txt
+docs/evidence/3059/pre-ready-3059.json
