@@ -1,0 +1,62 @@
+# build=1.0.ad7b064 # commit=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8 # dirty=false
+GENERATED_AT_HEAD=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+FIX_REF=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+BASE_REF=ca795bf68f8453bc8ce3650fc8983d473e63f46f
+--- pre-fix tree (ca795bf68f8453bc8ce3650fc8983d473e63f46f) run (exit=1, failed subtests=28)
+    --- FAIL: TestBindMigration2881_BindFailure/REPAIR_REASSIGN (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/REPAIR_DECLINE_QUOTE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/REPAIR_SHIP (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/REPAIR_DISPATCH (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/REPAIR_QUOTE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/REPAIR_RECEIVE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/REPAIR_ADD_LEG_FEE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/REPAIR_ADJUST (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/REPAIR_REVIEW (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/ORDER_ADMIN_UPDATE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/TRANSIT_RECEIVE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/TRANSIT_REPACK (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/RENTAL_CREATE_ORDER (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/RENTAL_BATCH_CREATE_ORDER (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/RENTAL_CALCULATE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/AUTH_WX_LOGIN (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/AUTH_WX_LOGIN_SELECT (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/AUTH_WX_PHONE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/AUTH_WX_PHONE_CODE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/AUTH_REFRESH (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/BIND_CONFIRM (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/BIND_MERGE (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/ASSESSMENT_SUBMIT (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/SETTINGS_GLOBAL (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/SETTINGS_TENANT (0.00s)
+    --- FAIL: TestBindMigration2881_BindFailure/PUBLIC_HOME_MENU (0.00s)
+FAIL
+FAIL	tuneloop-backend/handlers	1.448s
+FAIL
+[heavy-lock] released scope=host slot=0 rc=1 at_ms=1796378951187 hold_ms=6606
+--- fixed tree run (exit=0)
+    --- PASS: TestBindMigration2881_BindFailure/SETTINGS_TENANT (0.00s)
+    --- PASS: TestBindMigration2881_BindFailure/PUBLIC_HOME_MENU (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.463s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796378958743 hold_ms=7447
+--- gate self-test (exit=0)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796378958859 wait_ms=67
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=67
+SELF_TEST_DETECTED=1
+SELF_TEST_CLEAN=0
+SELF_TEST_HANDWRITTEN_RED=1
+SELF_TEST_MIXED_RED=1
+SELF_TEST_UNHANDLED_RED=2
+SELF_TEST_FALSE_ATTACH=0
+SELF_TEST_EXIT_VIOLATION=1
+SELF_TEST_BINDMSG_OK=1
+SELF_TEST_CLEAN_FIXTURE_EXIT=0
+SELFTEST_EXIT=0
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796378959341 hold_ms=482
+RED_EXIT=1
+RED_FAIL_SUBTESTS=28
+RED_DECISIVE=1
+GREEN_EXIT=0
+SELF_TEST_HANDWRITTEN_RED=1
+SELFTEST_EXIT=0
+RESULT: PASS
