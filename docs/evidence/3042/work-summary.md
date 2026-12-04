@@ -31,14 +31,14 @@
 ### Commit
 
 - fix：`2ca8b4c8b` fix(issue-3042): bindmsg 类型错误面夹具改生产形状（结构体探针 + FIELD_MATCH 自证）
-- Remote：`remote: origin/issue-3042@<evidence-commit>; fix=2ca8b4c8b pushed=yes`
+- Remote：origin/issue-3042；fix=2ca8b4c8b pushed=yes；evidence=554db8e6c pushed=yes（报告提交在 gate PASS 后追加）
 
 ### 验证层级
 
 - 定向（本单全部本地验证，Gate Scope: local / Gate-Board #2450）：
   `GOTOOLCHAIN=go1.25.0 go test ./bindmsg -run '^TestFieldLabel3030$' -count=1 -v`（r1）、
   `-run '^Test' -count=1 -v`（r3，19 用例）、波次 commit `c1082193f` 上的红绿隔离（r2）、
-  #3030 R1 生成器在 `tmp/` 重跑（r4）。全部经 heavy-run.sh 持 host 锁。
+  #3030 R1 生成器在 tmp 隔离目录重跑（r4）。全部经 heavy-run.sh 持 host 锁。
 - 全量：由 Gate-Board #2450 波次承担（本单不本地跑全量）。
 
 ### 红绿实证（同码换夹具，R2）
@@ -100,6 +100,23 @@
 
 - 无。本单只改测试夹具与证据脚本，无 migration、无 API/DB、无 UI。
 
-<!-- PRE-READY-RESULT-PLACEHOLDER -->
+### Pre-ready gate
+
+```bash
+pre-ready-check.sh 3042 \
+  --summary-file docs/evidence/3042/work-summary.md \
+  --changed-files docs/evidence/3042/changed-files.txt \
+  --evidence-file docs/evidence/3042/evidence.json \
+  --fix-commit 2ca8b4c8bf30a9af6ef544162f830af05cef7b35 \
+  --affected-cmd "cd backend && GOTOOLCHAIN=go1.25.0 go test ./bindmsg -run '^TestFieldLabel3030$' -count=1" \
+  --gate-adapter go --gate-lock-scope host \
+  --report docs/evidence/3042/pre-ready-3042.json
+```
+
+- 结果：RESULT: PASS（P1/P2/P3/P4/P5/P6/P11/P12/P13/P14/P17/P18/P19/P20 全 PASS；
+  P7/P8/P9/P10/P15/P16 N/A）。P5 由 Gate-Board #2450（OPEN，type:batch）承担，本单不本地跑全量。
+- 报告：docs/evidence/3042/pre-ready-3042.json（plan_sha256=405128a0…）
+
+
 
 *Model: DeepSeek V4.1 Flash 1017*
