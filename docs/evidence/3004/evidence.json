@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 3004,
+  "build": "1.0.1d7d71a",
+  "commit": "1d7d71aa1cafcf276d49c2a2ac1d9686cb3fc493",
+  "dirty": false,
+  "plan_sha256": "3c300804c181685bc964f545b9cf22672cd900741172028cfd6021c8f0124a36",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-3004 (branch issue-3004, base origin/develop 7d6d05d88); Node v22.23.5 (nvm)；R1/R2 为 vitest jsdom 真实 render + fetch 打桩（经 heavy-run 持 host 锁）；R3 为源码守卫 + 两条注入负例；无 Go/DB/外部服务依赖",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3004.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3004/R1-guard-no-redirect.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `GUARD_STATUSES=5`、`GUARD_REDIRECTS=0`、`GUARD_CACHE_WRITTEN=5`、`GUARD_NETWORK_SAFE=1`、`R1_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：jsdom 真实 render 下 useIdentityGuard 对 none/uploaded/rejected/pending_review/verified 五种 id_verify_status 均零导航（navigation.redirect 调用数 0），且每次都把状态写入 identity_verify_cache（5/5，VerifyWarningBar 依赖的写入语义保持）；weapp 形态（miniProgram=true）同样零 face-verify 跳转；/users/me 网络失败时不抛异常、不导航。4 项判据 token 全为期望值。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "任一状态触发 redirect（`GUARD_REDIRECTS` 非 0）或缓存未写（`GUARD_CACHE_WRITTEN` 小于 5）→ 失败",
+      "negative_result": "反证：若任一状态触发 redirect → GUARD_REDIRECTS>0；若为「让测试过」而删掉缓存写入 → GUARD_CACHE_WRITTEN<5；若网络失败路径抛出或导航 → R1-3 失败且 GUARD_NETWORK_SAFE 缺失。修前（BASE_REF）hook 内 LOCKED_STATUSES 命中即 redirectToFaceVerify，三状态必红。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3004.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3004/R2-api-40310.txt"
+      ],
+      "assert": "exit 0；含 `API_REDIRECTS=0`、`REQ_THROWS_40310=1`、`REQ_KEEPS_REASONS=1`、`FETCH_RETURNS_40310=1`、`R2_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：fetch 打桩返回 403 + {code:40310, data:{reasons:['not_verified']}} 时，request()（经 api.post('/user/orders')）抛出 Error 且 code=40310、data.reasons 保留、不再返回 []；apiFetch() 原样返回 status=403 响应，调用点可读到 code=40310；两条路径都未调用 navigation.redirect。4 项判据 token 全为期望值。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "仍有 redirect、`request()` 返回 `[]` 或丢 code/reasons → 失败（静默吞错）",
+      "negative_result": "反证：若 request() 仍 return []（静默吞错）→ REQ_THROWS_40310=0；若丢弃 data.reasons → REQ_KEEPS_REASONS=0；若仍 redirect → API_REDIRECTS>0；若 apiFetch() 仍 redirect 或吞掉响应 → FETCH_RETURNS_40310=0。修前 api.js 两处 40310 分支均 redirect 且 request() 返回 []，本行三条判据在修前同时为红。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3004.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3004/R3-h5-guard.txt"
+      ],
+      "assert": "exit 0；含 `APPH5_IDBLOCKED_HITS=0`、`APPH5_FACE_VERIFY_REDIRECT=0`、`APPH5_TOKEN_CHECK_KEPT=1`、`APPH5_NAIVE_REDIRECT_RED=1`、`R3_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：修后 App-H5.jsx 中 idBlocked 命中 0、核身 redirect 命中 0，而 token/publicRoutes 判定（const token = getToken() + if (!token && !publicRoutes.includes(location))）保留；两条注入负例（BASE_REF 修前文件、修后文件追加 navigation.redirect('/face-verify') 片段）都被同一守卫判定为红。4 项判据 token 全为期望值。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "仍含 `idBlocked`/核身 redirect、或把 token 判定一并删掉、注入片段未判红 → 失败",
+      "negative_result": "实测红样：① git show origin/develop:frontend-mobile/src/App-H5.jsx（修前，含 idBlocked + redirect）→ guard 判红；② 在修后文件尾部注入 navigation.redirect('/face-verify') → guard 判红。两条合并为 APPH5_NAIVE_REDIRECT_RED=1，证明该守卫不是恒绿。另：若把 token 判定一并删掉（过度删除）→ APPH5_TOKEN_CHECK_KEPT=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3004.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3004/R4-docs.txt"
+      ],
+      "assert": "exit 0；含 `DOC_NO_GLOBAL_PULLBACK=1`、`DOC_BROWSE_ALLOWED=1`、`DOC_API_NO_GLOBAL_REDIRECT=1`、`R4_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：docs/spec/features.md 的实名条目改写为「强制实名 = 不能下单，不是不能浏览 / 浏览/加购全程放行」且不再出现「全局拉回」；docs/spec/api/api.md 的 40310 条目新增「前端不得因 40310 触发全局跳转；request() 抛带 code/data.reasons 的 Error；apiFetch() 原样返回；调用点可关闭对话框 + pending_orders 暂存」。3 项判据 token 全为期望值。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "文档仍写「全局拉回」或未写「前端不得全局跳转」→ 失败",
+      "negative_result": "反证：若 features.md 仍写「全局拉回」→ DOC_NO_GLOBAL_PULLBACK=0；若未写「浏览/加购全程放行」与 Owner 口径短语 → DOC_BROWSE_ALLOWED=0；若 api.md 未写禁止全局跳转/pending_orders → DOC_API_NO_GLOBAL_REDIRECT=0。ui.md §2.6.2a-1 的「全局拉回」按计划归 #3006（本单 Out of Scope），故不计入本行断言。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3004 --summary-file docs/evidence/3004/work-summary.md --changed-files docs/evidence/3004/changed-files.txt --evidence-file docs/evidence/3004/evidence.json --report docs/evidence/3004/pre-ready-3004.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3004/pre-ready-3004.json"
+      ],
+      "assert": "`jq` 断言 `summary.result==\"PASS\"`、`summary.fail==0`、P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "actual": "PASS：pre-ready-check.sh 3004 全绿——P1/P2/P3/P6/P11/P12/P13/P14/P16/P17/P18/P19/P20 PASS，P5 由批次看板 #2450 覆盖；RESULT: PASS（exit 0），报告 docs/evidence/3004/pre-ready-3004.json。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL → 失败",
+      "negative_result": "反证：证据缺失或断言漂移 → P12 FAIL；未 push → P13 FAIL；provenance 与 evidence.json 不一致 → P14 FAIL；plan 快照不一致 → P17 FAIL。本轮首跑因 R5 自身产物尚未生成而 P12/P13/P14 报 not found，生成并 push 报告后二次运行全部 PASS。",
+      "pass": true
+    }
+  ]
+}

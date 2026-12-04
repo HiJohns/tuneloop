@@ -1,0 +1,7 @@
+docs/spec/api/api.md
+docs/spec/features.md
+frontend-mobile/scripts/page-smoke/identity-browse-3004.test.jsx
+frontend-mobile/src/App-H5.jsx
+frontend-mobile/src/hooks/useIdentityGuard.js
+frontend-mobile/src/services/api.js
+scripts/verify-3004.sh
