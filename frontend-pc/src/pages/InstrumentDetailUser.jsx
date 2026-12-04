@@ -1,12 +1,20 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Card, Button, Space, Tag, Image, Descriptions, message, Modal } from 'antd'
+import { Card, Button, Space, Tag, Image, Descriptions, message, Modal, Alert } from 'antd'
 import { ShoppingCartOutlined, ArrowLeftOutlined, FileTextOutlined } from '@ant-design/icons'
-import { api } from '../services/api'
+import { api, getToken } from '../services/api'
+import { ERROR_CODE_MAP } from '../services/errorMessages'
+import { userFacingErrorMessage } from '../services/apiError'
+import { isStaffRole } from '../utils/role'
 
 export default function InstrumentDetailUser() {
   const { id } = useParams()
   const navigate = useNavigate()
+  // #2998：顾客域下单身份前置。判据 = PC 侧唯一 owner utils/role.js::isStaffRole
+  // （镜像后端 middleware.IsStaffContext）；文案 = ERROR_CODE_MAP[40312]（唯一 owner）。
+  // fail-open：无/过期 token → 判顾客，由后端门控 + 传输层错误兜底（D5）。
+  const staffBlocked = isStaffRole(getToken())
+  const staffBlockedHint = ERROR_CODE_MAP[40312]
   const [instrument, setInstrument] = useState(null)
   const [loading, setLoading] = useState(false)
   const [selectedImage, setSelectedImage] = useState(0)
@@ -31,6 +39,11 @@ export default function InstrumentDetailUser() {
   }
 
   const handleRent = async () => {
+    // #2998 D3：守卫先于构造 orderData 与 POST——按钮被绕过（Modal/未来入口）也不发请求。
+    if (staffBlocked) {
+      message.warning(staffBlockedHint)
+      return
+    }
     try {
       // Calculate dates
       const startDate = new Date()
@@ -57,7 +70,8 @@ export default function InstrumentDetailUser() {
       navigate(`/orders/${response.data.order_id}/payment`)
     } catch (error) {
       console.error('Failed to create order:', error)
-      message.error('创建订单失败')
+      // #2998 D4：ApiError 透传后端中文文案（40312 → 员工可行动提示）；非 ApiError 回落兜底串。
+      message.error(userFacingErrorMessage(error, '创建订单失败'))
     }
   }
 
@@ -197,12 +211,21 @@ export default function InstrumentDetailUser() {
                 size="large"
                 block
                 icon={<ShoppingCartOutlined />}
-                disabled={instrument.stock_status !== 'available'}
+                disabled={instrument.stock_status !== 'available' || staffBlocked}
                 onClick={() => setOrderModalVisible(true)}
                 className="h-12 text-lg"
               >
                 {instrument.stock_status === 'available' ? '立即租赁' : '暂不可租'}
               </Button>
+              {staffBlocked && (
+                <Alert
+                  data-testid="staff-order-blocked-hint"
+                  type="warning"
+                  showIcon
+                  message={staffBlockedHint}
+                  className="mt-3"
+                />
+              )}
             </div>
           </Card>
         </Space>
