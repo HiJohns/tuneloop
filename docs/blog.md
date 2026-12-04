@@ -592,3 +592,6 @@
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3001
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3006
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3021
+- 2026-12-04: 分析批次完成：#2993 收敛（Rev 4 计划冻结 + 勘误：S2=#2995 承接端到端 ≤1.5s，本单只承诺代理指标；plan-cap 已 reset，needMore 已清）；Accepted Plans（仅出计划，未改代码）: #3018（`ui.md` 11 个 fence 首行路径收敛为「真实路径 or `doc-example: illustrative`」+ 新判据 `scripts/check-doc-paths-3018.sh`；另拆 #3021）、#3021（§7 覆盖率表逐行 as-built `依据` 列 + `scripts/check-coverage-table-3021.sh`；初核 6 行主张不成立）
+- 2026-12-04: 分析批次完成：队列已空（无 `status:todo`、无 `accepted + needMore`）；Accepted Plans（仅出计划，未改代码）: #3024（新增仓库侧 worktree post-create 钩子 `scripts/worktree-post-create.sh` + 清单 `scripts/worktree-deps.txt`：建树后把 JS 依赖目录软链到主树；7 案例 fixture 链路含「未 gitignore 不建链」「`ln` 失败只 WARN」「已有真实目录不覆盖」「断链重建/幂等」；静态口径禁字面绝对路径与 bash4/GNU 专有写法；说明文档 `docs/ops/worktree-deps.md`；Rev 1，size:S）。未进入队列：`status:analysis` 的 #2778 / #3007 属人工闸门，#3005 `status:ready` 属 /review，4 个 `[Ops-Followup]` 跟踪单只带 `readyForConfirm`（无 `status:*`，设计上不进入流水线）
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3022（#3024/#3005 审计 REJECT → 待 fixreview）
