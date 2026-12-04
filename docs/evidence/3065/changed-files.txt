@@ -5,7 +5,6 @@ docs/evidence/3065/R3-render-cancel.txt
 docs/evidence/3065/R4-weapp-artifact.txt
 docs/evidence/3065/R5-docs.txt
 docs/evidence/3065/changed-files.txt
-docs/evidence/3065/claim-base.json
 docs/evidence/3065/evidence.json
 docs/evidence/3065/plan.md
 docs/spec/ui/ui.md
