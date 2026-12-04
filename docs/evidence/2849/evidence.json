@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "issue": 2849,
-  "build": "1.0.4bf8ede",
-  "commit": "4bf8ede2a5dc630aa375dc375d382265bb42fa3a",
+  "build": "1.0.a987b5d",
+  "commit": "a987b5d69332ac3de9c9899065fcb5861a8286e4",
   "dirty": false,
   "plan_sha256": "e0522324445ccbfec566636906d6c8ccfea630821fadcc15c32bea0cd5df4703",
-  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
-  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2849 (branch issue-2849, base origin/develop cbef1ae43)；Go 定向测试连 Postgres 127.0.0.1:15433（handlers TestMain 自建 per-node 库；services 在事务内 AutoMigrate 并回滚）；R4/R5 为 vitest jsdom 真实 render / 纯函数表驱动（Node v22）；全部经 heavy-run 持 host 锁；无外部 IAM 依赖（httptest mock）",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2849 (branch issue-2849, base origin/develop cbef1ae43); Go 定向测试连 Postgres 127.0.0.1:15433（handlers TestMain 自建 per-node 库；services 在事务内 AutoMigrate 并回滚）；R4/R5 为 vitest jsdom 真实 render / 纯函数表驱动 + R5 页面级 weapp Profile render（Node v22.23.5）；全部经 heavy-run 持 host 锁；无外部 IAM 依赖（httptest mock）；HEAD=a987b5d69332ac3de9c9899065fcb5861a8286e4",
   "rows": [
     {
       "id": "R1",
@@ -72,10 +72,10 @@
         "docs/evidence/2849/R5-badge-owner.txt"
       ],
       "assert": "exit 0 且含 BADGE_CASES=6 BADGE_MISMATCH=0",
-      "actual": "PASS：`utils/identity.js` 的 `roleBadgeTextFromIdentity` 表驱动 6 例全部符合——商户技师（仅 role）显示「维修师傅」；网点管理员显示「管理员」；`site_admin`+`site_member` 不并列（仍「管理员」）；员工+技师显示「员工 · 维修师傅」；顾客显示「顾客」；空输入回退「员工」。2 项 token 全为期望值。",
+      "actual": "PASS：`frontend-mobile/src/utils/identity.js` 纯函数表驱动 6 例全绿（BADGE_CASES=6 / BADGE_MISMATCH=0）；另由**页面级**用例 `frontend-mobile/scripts/page-smoke/profile-badge-2849.test.jsx` 真实 render weapp「我的」页（jsdom + `render(`），输入 = 商户级技师 JWT（role=repair_technician）+ `/site-members/me` 返回 roles=[] + user.tenant_name=卡丹萨，DOM 断言徽标恰为「卡丹萨 · 维修师傅」→ WEAPP_BADGE_TECH=1，且不存在「卡丹萨 · 员工」→ WEAPP_BADGE_FALLBACK_EMPLOYEE=0（WEAPP_BADGE_SAMPLE=卡丹萨 · 维修师傅）。页面级 token 为 Round 1 Audit Bug 1 的补充断言，冻结矩阵/合同口径未变。",
       "expected": "PASS（2 项 token 全为期望值）",
       "negative": "商户技师显示「员工」、site_admin 并列「管理员 · 员工」 → FAIL",
-      "negative_result": "反证：删掉 `collectIdentityRoleCodes` 里的 jwtRole 分支 → 商户技师落回「员工」，BADGE_MISMATCH≥1；把 #2838 的 site_admin 过滤删掉 → 第三例变「管理员 · 员工」，BADGE_MISMATCH≥1。",
+      "negative_result": "红绿实证（页面级）：修复前同一用例 WEAPP_BADGE_TECH=0 / WEAPP_BADGE_FALLBACK_EMPLOYEE=1（徽标「卡丹萨 · 员工」，因空 `roles` 数组 truthy 走 roleBadgeTextFromRoles([]) 回退「员工」）；修复后（传 jwtRole + siteRoles）WEAPP_BADGE_TECH=1 / FALLBACK=0。纯函数负例仍为：商户技师显示「员工」、site_admin 并列「管理员 · 员工」→ FAIL。",
       "pass": true
     },
     {

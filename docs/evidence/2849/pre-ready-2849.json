@@ -1,16 +1,16 @@
 {
   "issue": 2849,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2849/tmp/pre-ready-2849.kLFbxy/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2849/tmp/pre-ready-2849.Lgv4Jb/plan.md",
   "plan_sha256": "e0522324445ccbfec566636906d6c8ccfea630821fadcc15c32bea0cd5df4703",
-  "config_sha": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
-    "build": "1.0.4bf8ede",
-    "commit": "4bf8ede2a5dc630aa375dc375d382265bb42fa3a",
+    "build": "1.0.a987b5d",
+    "commit": "a987b5d69332ac3de9c9899065fcb5861a8286e4",
     "dirty": false
   },
   "summary": "tmp/pre-ready-2849-summary.md",
-  "timestamp": "20261204-104334",
+  "timestamp": "20261204-135027",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (051b69f232a590f7c02eece43ffcfb967cce8df6)"
+      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
     },
     {
       "id": "P15",
@@ -65,7 +65,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base cbef1ae is an ancestor of HEAD"
+      "detail": "claim-time base 21fd2f2 is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -105,7 +105,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2849; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2849"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2849; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-2849"
     },
     {
       "id": "P13",

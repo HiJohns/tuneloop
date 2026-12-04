@@ -1,5 +1,9 @@
-# build=1.0.4bf8ede # commit=4bf8ede2a5dc630aa375dc375d382265bb42fa3a # dirty=false
+# build=1.0.a987b5d # commit=a987b5d69332ac3de9c9899065fcb5861a8286e4 # dirty=false
+# tree=a987b5d69332ac3de9c9899065fcb5861a8286e4
 BADGE_CASES=6
 BADGE_MISMATCH=0
+WEAPP_BADGE_FALLBACK_EMPLOYEE=0
+WEAPP_BADGE_SAMPLE=卡丹萨 · 维修师傅
+WEAPP_BADGE_TECH=1
 R5_OK=1
 # RESULT=PASS
