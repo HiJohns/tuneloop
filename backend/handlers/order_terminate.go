@@ -36,7 +36,7 @@ func TerminateOrder(c *gin.Context) {
 		tx.Rollback()
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to terminate order",
+			"message": "终止订单失败，请稍后重试",
 		})
 		return
 	}
@@ -48,7 +48,7 @@ func TerminateOrder(c *gin.Context) {
 			tx.Rollback()
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"code":    50000,
-				"message": "failed to release inventory",
+				"message": "释放库存失败，请稍后重试",
 			})
 			return
 		}
@@ -59,7 +59,7 @@ func TerminateOrder(c *gin.Context) {
 	}
 	if err := tx.WithContext(c.Request.Context()).Save(&order).Error; err != nil {
 		tx.Rollback()
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to persist deposit refund"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "保存押金退款记录失败，请稍后重试"})
 		return
 	}
 

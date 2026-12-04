@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "issue": 2979,
+  "build": "1.0.913ab93e1",
+  "commit": "913ab93e1c56aff7212411728401a0707d704d27",
+  "dirty": false,
+  "plan_sha256": "35efbd611ee2abac1cdc29863fd7c93dfa8ae8cf9639d906bc44aa18db2a1d3e",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2979 (branch issue-2979, base origin/develop 99627ac53); go1.22.5 (/usr/local/go/bin); Node v22.23.5 (frontend-mobile node_modules symlinked from the integration tree, read-only); one-shot PG 127.0.0.1:15433 db=tuneloop_test_2979 (IAM_NAMESPACE=test-ns); go build cache + TMPDIR on /home (host /tmp is a small tmpfs); heavy commands via scripts/heavy-run.sh; HEAD=913ab93e1c56aff7212411728401a0707d704d27",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2979.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2979/R1-duplicate-contract.txt"
+      ],
+      "assert": "exit 0；含 CASE_DUP_HTTP=409、CASE_DUP_ADDRESS_ID_MATCH=1、CASE_DUP_ROWS=1、CASE_DUP_MSG_NO_CONFLICT=1、CASE_DIFF_ROWS=2、R1_OK=1",
+      "actual": "PASS：一次性 PG 内先建地址 A（201 + code 20000），再提交同一四元组（user_id+recipient_name+phone+detail，is_default 传 true）→ HTTP 409 / code 40900 / data.address_id 逐字等于 A.id / data.address.is_default=false（既有行未被改写）/ 文案为中文「该收货地址已存在」且不含「数据冲突」/ 表内仍 1 行；负例 detail 不同 → code 20000 且新增第二行（CASE_DIFF_ROWS=2）。注：计划矩阵写作 CASE_DIFF_HTTP=200，实际契约是 201 Created（api.md §8.10.2 只登记业务码 20000），产物记录真实值 CASE_DIFF_HTTP=201 并另给成功语义 token CASE_DIFF_SUCCESS=1。",
+      "expected": "PASS",
+      "negative": "CASE_DUP_ADDRESS_ID_MATCH=0 或 CASE_DUP_ROWS=2 → FAIL",
+      "negative_result": "负例方向（红绿实证）：修前实现只做 Count 后返回 409 无 data → data.address_id 为空（CASE_DUP_ADDRESS_ID_MATCH=0、CASE_DIFF 无影响）；若把 data 写成空 gin.H{} → 前端 duplicate 判定为假，H5/weapp 用例的 H5_409_SELECTED / WEAPP_409_SELECTED 随之变 0；若沿用英文 message → CASE_DUP_MSG_CJK=0；若把重复请求的 is_default=true 落库 → CASE_DUP_IS_DEFAULT=1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2979.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2979/R2-address-flow.txt"
+      ],
+      "assert": "exit 0；含 SAVE_409_SELECT=1、SAVE_409_NOID_BLOCK=1、SAVE_40002_BLOCK=1、SAVE_NETWORK_CONTINUE=1、R2_OK=1",
+      "actual": "PASS：node --test 11/11（tests 11 / pass 11 / fail 0）。真值表：40900+data.address_id → blocked=true、duplicate=true、addressId='addr-1'、message 逐字「该地址已存在，已为您选中」；40900+data.address.id → 同样取到 id；40900 缺 id → blocked=true、duplicate=false（fail-closed）；40002 → blocked=true 且透传后端中文；网络 TypeError → blocked=false + 中文兜底；成功 → created=true 且无提示。",
+      "expected": "PASS",
+      "negative": "SAVE_409_SELECT=0（旧「继续下单」语义复活）→ FAIL",
+      "negative_result": "负例方向（红绿实证）：修前 addressFlow.mjs 对 40900 返回 blocked=false → SAVE_409_SELECT=0 / SAVE_409_NO_ORDER=0（本行会 FAIL，旧断言固化的正是本单要消除的行为）；把缺 id 分支写成 blocked=false → SAVE_409_NOID_BLOCK=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2979.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2979/R3-h5-checkout.txt"
+      ],
+      "assert": "exit 0；含 H5_409_ALERT_TEXT=1、H5_409_NO_ORDER=1、H5_409_SELECTED=1、H5_NET_ALERT_AWAITED=1、H5_CASES=4、R3_OK=1",
+      "actual": "PASS：真实渲染 pages/Checkout.jsx（jsdom + MemoryRouter + 打桩 fetch），4 个用例全绿。A（重复地址）：POST /user/addresses 返回 409 {code:40900,data:{address_id:'addr-1'}} → 弹窗文案逐字「该地址已存在，已为您选中」、POST /user/orders 计数 0、地址簿刷新后 addr-1 单选态 checked=true、按钮文字回到「提交订单」。B（并发证明）：地址 POST 抛 TypeError，受控 dialog.alert Promise 未 resolve 期间（保留 50ms 观察窗）订单计数仍为 0，resolve 后才变 1。另含 40002 不建单与「未填省份本地拦截 + 不勾选保存直接下单」两个保持项。",
+      "expected": "PASS",
+      "negative": "H5_409_NO_ORDER=0 或 H5_NET_ALERT_AWAITED=0（弹窗期间建单）→ FAIL",
+      "negative_result": "负例方向（红绿实证）：修前 `if (savedAddress.message) dialog.alert(...)` 未 await 且 40900 不阻断 → H5_409_NO_ORDER=0（订单已创建）且 H5_NET_ALERT_AWAITED=0；去掉 selectExistingAddress 调用 → H5_409_SELECTED=0；漏 setSubmitting(false) → H5_409_BUTTON_RESTORED=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2979.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2979/R4-weapp-checkout.txt"
+      ],
+      "assert": "exit 0；含 WEAPP_409_ALERT_AWAITED=1、WEAPP_409_NO_ORDER=1、WEAPP_409_SELECTED=1、R4_OK=1",
+      "actual": "PASS：真实渲染 pages-weapp/Checkout.jsx（taro-shim + jsdom + MemoryRouter，Input/Picker 走 Taro 事件形状 e.detail.value 驱动）。409/40900 后弹窗文案逐字「该地址已存在，已为您选中」；弹窗 Promise 未 resolve 时仍停留在新地址表单且订单计数 0；resolve 后地址切换为已选中态（「+ 使用新地址」出现、表单消失），订单计数仍 0，按钮文案回到「提交订单」。",
+      "expected": "PASS",
+      "negative": "WEAPP_409_NO_ORDER=0（weapp 副本漏改）→ FAIL",
+      "negative_result": "负例方向（红绿实证）：只改 H5 副本 → WEAPP_409_ALERT_AWAITED=0 / WEAPP_409_NO_ORDER=0；weapp 副本漏 selectExistingAddress → WEAPP_409_SELECTED=0；漏 setSubmitting(false) → WEAPP_409_BUTTON_RESTORED=0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2979.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2979/R5-build.txt"
+      ],
+      "assert": "exit 0；含 GO_BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、TARGETED_TEST_EXIT=0、GOFMT_DIFF=0、ESLINT_EXIT=0、VITEST_EXIT=0、WEAPP_BUILD_EXIT=0、WXML_RAW_HTML_FILES=0、ENDPOINT_TOTAL=2、R5_OK=1",
+      "actual": "PASS：go build ./... = 0；go test ./handlers -run '^$' 编译冒烟 = 0；定向 go test ./handlers -run '^TestUserAddress' = 0（含新增 2979 契约测试）；gofmt 无差异；eslint 改动文件 0 error（仅既有 warning）；组件冒烟 31 文件 / 163 用例全绿；npm run build:weapp = 0 且 dist-weapp 的 wxml 探针 0 个原生 HTML 标签文件；端点校验 OK=2 UNKNOWN=0 TOTAL=2（POST /api/user/addresses、POST /api/user/orders）。既有基线失败 scripts/page-smoke/cart-item-nav-2963.test.jsx（11 用例，归属 Follow-up #2967/#2968，与本单地址链路无关，已在基线 origin/develop 与集成树 main 各自复现）单独测量并登记，不计入本行判据（VITEST_BASELINE_*）。全量 go test ./... 不在本单行级执行（Gate Scope local / 看板 #2450）。",
+      "expected": "PASS",
+      "negative": "任一 EXIT 非 0 或 ENDPOINT_TOTAL!=2 → FAIL",
+      "negative_result": "负例方向：weapp 副本引入原生 HTML 控件 → WXML_RAW_HTML_FILES>0；api.js 未透出 data 或 addressFlow 抛错 → R3/R4 失败连带门禁红；端点清单写成缺 /api 前缀 → ENDPOINT_UNKNOWN>0；清单留空 → WARN:NO_ENDPOINTS_FOUND（TOTAL=0）。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2979.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2979/R6-docs.txt"
+      ],
+      "assert": "exit 0；含 DOC_API_DUP_PRESENT=1、DOC_API_DUP_ADDRESS_ID=1、DOC_UI_DUP_NO_ORDER=1、DOC_UI_ALERT_AWAIT=1、R6_OK=1",
+      "actual": "PASS：api.md §8.10.2 新增「重复地址（#2979）」段，含 409 + code 40900 + data.address_id / data.address（is_default 现值）与「客户端应自动选中并中止本次提交」；ui.md「收货地址提交与保存（#2774）」把 40900 从「提示后继续下单」改为「提示已选中 → 自动选中 → 中止本次提交」，并新增第 4 条「提示必须 await」。",
+      "expected": "PASS",
+      "negative": "api.md 无重复地址响应段 / ui.md 未写中止提交 → FAIL",
+      "negative_result": "负例方向：只改代码不改文档 → 各 DOC_* token=0；api.md 只写 message 不写 data.address_id → DOC_API_DUP_ADDRESS_ID=0；ui.md 保留旧的「其它错误提示后继续」口径 → DOC_UI_DUP_NO_ORDER=0。",
+      "pass": true
+    }
+  ]
+}

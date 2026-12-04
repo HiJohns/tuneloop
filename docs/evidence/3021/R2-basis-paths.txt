@@ -1,0 +1,32 @@
+# build=1.0.3ea2a81df # commit=3ea2a81df0a477c1af1cffe34e37787ff2926fba # dirty=false
+# issue=3021 mode=r2 doc=docs/spec/ui/ui.md head=3ea2a81df
+
+ROW=1 MODULE=注册登录 BASIS=partial PATH=frontend-mobile/src/pages-weapp/login/Login.jsx ROUTING=na RESULT=ok
+ROW=2 MODULE=乐器租赁 BASIS=evidence PATH=frontend-mobile/src/pages/Home.jsx ROUTING=na RESULT=ok
+ROW=3 MODULE=订单支付 BASIS=evidence PATH=frontend-mobile/src/pages/Checkout.jsx ROUTING=na RESULT=ok
+ROW=4 MODULE=维保服务 BASIS=partial PATH=frontend-mobile/src/pages/MyRepairs.jsx ROUTING=na RESULT=ok
+ROW=5 MODULE=个人中心 BASIS=partial PATH=frontend-mobile/src/pages/Profile.jsx ROUTING=na RESULT=ok
+ROW=6 MODULE=租转售 BASIS=missing REF=unfiled RESULT=ok
+ROW=7 MODULE=商家管理 BASIS=partial PATH=frontend-pc/src/pages/AssetAuditDashboard.jsx ROUTING=unrouted RESULT=ok
+ROW=8 MODULE=租赁管理 BASIS=evidence PATH=frontend-pc/src/pages/LeaseLedger.jsx ROUTING=routed RESULT=ok
+ROW=9 MODULE=维保调度 BASIS=evidence PATH=frontend-pc/src/pages/admin/repair/MerchantRepairList.jsx ROUTING=routed RESULT=ok
+ROW=10 MODULE=财务结算 BASIS=partial PATH=frontend-pc/src/pages/admin/billing/BillingDashboard.jsx ROUTING=routed RESULT=ok
+ROW=11 MODULE=平台治理 BASIS=partial PATH=frontend-pc/src/pages/admin/pricing/MerchantPricingConfig.jsx ROUTING=routed RESULT=ok
+ROW=12 MODULE=资产审计 BASIS=partial PATH=frontend-pc/src/pages/admin/instrument/Detail.jsx ROUTING=routed RESULT=ok
+ROW=13 MODULE=增强功能 BASIS=partial PATH=frontend-mobile/src/utils/depositWaiver.js ROUTING=na RESULT=ok
+ROW=14 MODULE=管理增强 BASIS=missing REF=unfiled RESULT=ok
+ROW=15 MODULE=技术增强 BASIS=missing REF=unfiled RESULT=ok
+ROW=16 MODULE=技术增强 BASIS=missing REF=#2956 RESULT=ok
+KNOWN_FALSE KEY=个人中心 ROW=5 RATE=67% CORRECTED=1
+KNOWN_FALSE KEY=租转售 ROW=6 RATE=0% CORRECTED=1
+KNOWN_FALSE KEY=财务结算 ROW=10 RATE=50% CORRECTED=1
+KNOWN_FALSE KEY=资产审计 ROW=12 RATE=50% CORRECTED=1
+KNOWN_FALSE KEY=管理增强 ROW=14 RATE=0% CORRECTED=1
+KNOWN_FALSE KEY=技术增强@影子用户标识 ROW=15 RATE=0% CORRECTED=1
+COVERAGE_EVIDENCE_PATHS_MISSING=0
+COVERAGE_CLAIM_WITHOUT_EVIDENCE=0
+COVERAGE_MISSING_WITHOUT_REF=0
+COVERAGE_KNOWN_FALSE_CORRECTED=6
+COVERAGE_KNOWN_FALSE_TOTAL=6
+R2_OK=1
+# RESULT=PASS

@@ -7,7 +7,7 @@
 //     → 403 / 其它：原样透出后端中文 message（不静默）
 //
 // 刻意**不含**「姓名」字段：后端契约没有姓名字段（申请人=当前登录的网点管理员，
-// 被邀请人只按手机号/邮箱定位），填了也发不出去（ui.md §3.30 同口径）。
+// 被邀请人只按手机号/邮箱定位），填了也发不出去（ui.md §3.31 同口径）。
 // 本组件不提供任何「直接创建/直接添加」调用——网点管理员只能申请。
 import { useState } from 'react'
 import { Alert, Form, Input, Modal, Select, message } from 'antd'
@@ -19,7 +19,7 @@ const APPLY_ROLES = [
   { value: 'site_admin', label: '网点管理员' },
 ]
 
-/** 提交成功文案（与 ui.md §3.30 一致，禁止改写为「已加入」）。 */
+/** 提交成功文案（与 ui.md §3.31 一致，禁止改写为「已加入」）。 */
 export const APPLY_SUBMITTED_TEXT = '已提交申请，等待商户管理员审批'
 /** 40900 的去重提示（表单内持久提示，不用 3 秒 toast）。 */
 export const APPLY_DUPLICATE_TEXT = '该手机号/邮箱已有待处理的邀请申请'

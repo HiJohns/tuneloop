@@ -16,6 +16,7 @@ package handlers
 // 但他们有本地 users 行，因此第 3 条是关键区分。
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -176,6 +177,24 @@ func localIAMSubSet(db *gorm.DB, ids []string) map[string]bool {
 		result[s] = true
 	}
 	return result
+}
+
+// iamNotFoundResolvedByPrefix 是「业务 404 自动收敛」写入 resolved_by 的前缀（#2839 D3）。
+const iamNotFoundResolvedByPrefix = "iam-not-found:"
+
+// isIAMBusinessNotFound2839 判定 purge 失败是否属于「IAM 明确回答账号不存在」（#2839 D2）。
+//
+// 判据（唯一实现点，禁止字符串匹配 err.Error()）：
+//   - 类型化上游错误 `*services.IAMClientHTTPError` 且 Status == 404；
+//   - 且 `services.IAMEndpointMissing(404, body) == false`（业务体 `{"error":"..."}`）。
+//
+// 403 / 5xx / transport 404（空体 / 纯文本 / HTML）一律返回 false → 台账行保持 open。
+func isIAMBusinessNotFound2839(err error) bool {
+	var httpErr *services.IAMClientHTTPError
+	if !errors.As(err, &httpErr) || httpErr == nil || httpErr.Status != http.StatusNotFound {
+		return false
+	}
+	return !services.IAMEndpointMissing(httpErr.Status, []byte(httpErr.Body))
 }
 
 // resolveOrphanLedgerRecord 关闭一条台账行（#2773 D5：仅 purge 成功后调用）。
@@ -403,7 +422,10 @@ func (h *IAMOrphanHandler) Purge(c *gin.Context) {
 	}
 
 	purged := 0
+	resolvedIAMNotFound := 0
 	failed := make([]gin.H, 0)
+	notes := make([]string, 0, 2)
+	notes = append(notes, purgeQueueNote)
 	actor := middleware.GetUserID(c.Request.Context())
 	for _, id := range ids {
 		if localSubs[id] {
@@ -421,6 +443,20 @@ func (h *IAMOrphanHandler) Purge(c *gin.Context) {
 			if rec != nil {
 				// D5：台账行清理失败必须显式可见并保持 open（不得假装成功）。
 				entry["reason"] = rec.Reason
+			}
+			// #2839 D1/D2/D5：**仅** IAM 业务 404（明确回答账号不存在）视为已解决。
+			// 403 / 5xx / transport 404（路由缺失）继续 open，D5 不被放宽。
+			if rec != nil && isIAMBusinessNotFound2839(err) {
+				if rerr := resolveOrphanLedgerRecord(db, id, iamNotFoundResolvedByPrefix+actor); rerr != nil {
+					// RowsAffected==0（并发已关闭）等必须显式失败，不得假装成功。
+					log.Printf("[IAMOrphan] ledger resolve (iam-not-found) failed for %s: %v", id, rerr)
+					entry["error"] = "IAM user not found but ledger resolve failed: " + rerr.Error()
+					failed = append(failed, entry)
+					continue
+				}
+				entry["resolved"] = true
+				resolvedIAMNotFound++
+				notes = append(notes, "iam-not-found resolved: "+id)
 			}
 			failed = append(failed, entry)
 			continue
@@ -445,9 +481,10 @@ func (h *IAMOrphanHandler) Purge(c *gin.Context) {
 		"code":    20000,
 		"message": "success",
 		"data": gin.H{
-			"purged": purged,
-			"failed": failed,
-			"notes":  []string{purgeQueueNote},
+			"purged":                 purged,
+			"failed":                 failed,
+			"notes":                  notes,
+			"resolved_iam_not_found": resolvedIAMNotFound,
 		},
 	})
 }

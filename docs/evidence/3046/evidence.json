@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 3046,
+  "build": "1.0.55de8fc3c705",
+  "commit": "55de8fc3c705ebfbb45d94c71fd90ee0999c78af",
+  "dirty": false,
+  "plan_sha256": "91ec4601c743807ab43d71bf6245a448d2f0b9be28016da77ba4ebea9e4317ff",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3046 (branch issue-3046, base origin/develop cbe08e1ec); bash 5.x + POSIX awk/grep; no Go/npm build needed (repo-local shell tooling only); HEAD=55de8fc3c705ebfbb45d94c71fd90ee0999c78af",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/tests/test_contract_tokens.sh > docs/evidence/3046/R1-contract-tokens.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3046/R1-contract-tokens.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FIXTURE_OK=1`、`FIXTURE_MISS=1`、`FIXTURE_VALUE_MISMATCH=1`、`FIXTURE_RENAME_DIFF=1`、`FIXTURE_PROSE_SKIP=1`、`FIXTURE_MULTI_ARTIFACT=1`、`FIXTURE_GRANULARITY=1`、`SELFTEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：7 个夹具全部按期望方向判红/判绿（ok → --verify exit 0 + VERIFY_HIT=2/VERIFY_MISS=0；miss → exit 1 + MISS:R1:FIXTURE_BETA；value-mismatch → exit 1 + VALUE_MISMATCH:R1:FIXTURE_BETA expected=2 actual=9；renamed → verify exit 1 + MISS:R1:FIXTURE_GAMMA，--diff 输出 TOKEN_REMOVED/TOKEN_ADDED/TOKEN_CHANGED:R1:FIXTURE_BETA->FIXTURE_GAMMA；prose → exit 0 + MANUAL_ROW:R1 且无 MISS；multi-artifact → --lint-plan exit 1 + BAD_ARTIFACT:R1: reason=multi；granularity → --lint-plan exit 1 + INCONSISTENT_GRANULARITY:R1:）。8 个 token 全为期望值，SELFTEST_EXIT=0，末行 RESULT: PASS。",
+      "expected": "8 token 全为期望值",
+      "negative": "缺 token 不判红 → `FIXTURE_MISS=0`；取值不同不判红 → `FIXTURE_VALUE_MISMATCH=0`；散文行被误判缺失 → `FIXTURE_PROSE_SKIP=0`；多产物不报 `BAD_ARTIFACT` → `FIXTURE_MULTI_ARTIFACT=0`；聚合/分端混用不报 → `FIXTURE_GRANULARITY=0`",
+      "negative_result": "已实测（变异体红绿）：把 contract-tokens.sh 的 MISS 分支改成空语句后重跑，产物变为 FIXTURE_MISS=0 / SELFTEST_EXIT=1 / RESULT: FAIL（exit 1）；恢复后回到 SELFTEST_EXIT=0 / RESULT: PASS。夹具本身即负例方向：plan-miss/plan-value-mismatch/plan-renamed 若被放行即为缺陷。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/tests/test_verify_runners_use_lib.sh > docs/evidence/3046/R2-runner-lib.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3046/R2-runner-lib.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RUNNERS_NONCOMPLIANT=0`、`ALLOWLIST_BASELINE=<n>`、`ALLOWLIST_COUNT<=ALLOWLIST_BASELINE`、`UNLISTED_FAIL=1`、`ALLOWLIST_SHRINK_OK=1`、`SELFTEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：遍历 git ls-files 'scripts/verify-*.sh'（253 个，其中 lib 自身 scripts/verify-lib.sh 排除）= 252 个存量 runner 全部在冻结 allowlist 内，非 allowlist 未 source lib 的 runner 数为 0（RUNNERS_NONCOMPLIANT=0）；ALLOWLIST_BASELINE=252、ALLOWLIST_COUNT=252 → ALLOWLIST_SHRINK_OK=1；临时未 source lib 的 runner 夹具被扫描器命中（UNLISTED_FAIL=1），compliant 夹具不被误报（内部断言，无独立 token）。",
+      "expected": "6 token 全为期望值",
+      "negative": "新增 runner 不 source lib 仍判绿 → `RUNNERS_NONCOMPLIANT>0`；allowlist 被追加 → `ALLOWLIST_SHRINK_OK=0`；allowlist 外 runner 被漏扫 → `UNLISTED_FAIL=0`",
+      "negative_result": "已实测（变异体红绿）：从 allowlist 删掉 scripts/verify-2257.sh 后重跑 → RUNNERS_NONCOMPLIANT=1 / SELFTEST_EXIT=1 / RESULT: FAIL（exit 1），证明扫描确实依赖 allowlist 成员关系；恢复后 RUNNERS_NONCOMPLIANT=0 / RESULT: PASS。UNLISTED_FAIL 的负例由临时 runner 夹具证明（若漏扫则为 0）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/tests/test_verify_lib_finish.sh > docs/evidence/3046/R3-verify-lib.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3046/R3-verify-lib.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `LIB_PASS_EXIT=0`、`LIB_MISS_EXIT=1`、`LIB_RESULT_LINE=1`、`LIB_PROVENANCE_LINE=1`、`LIB_TMP_ARTIFACT_EXIT=1`、`SELFTEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：fixture runner（scripts/tests/fixtures/contract-tokens/runner-fixture.sh）ok 模式 exit 0 且首行 provenance（# build=1.0.<短码> # commit=<sha> # dirty=false）、末行 RESULT: PASS；miss 模式 exit 1 + MISS:R1:FIXTURE_BETA + RESULT: FAIL；mismatch 模式 exit 1 + VALUE_MISMATCH；tmp/ 产物经临时 plan 被拒（BAD_ARTIFACT:R1:）；verify_lib_emit 拒绝非法形态 BAD_TOKEN、接受 FIXTURE_ALPHA=1。",
+      "expected": "6 token 全为期望值",
+      "negative": "对账失败仍 exit 0 → `LIB_MISS_EXIT=0`；末行不是 `RESULT:` → `LIB_RESULT_LINE=0`；缺 provenance → `LIB_PROVENANCE_LINE=0`；`tmp/` 产物被接受 → `LIB_TMP_ARTIFACT_EXIT=0`",
+      "negative_result": "已实测（变异体红绿）：把 verify_lib_finish 的对账失败分支改成 `verify_lib_result pass; return 0` 后重跑 → LIB_MISS_EXIT=0 / SELFTEST_EXIT=1 / RESULT: FAIL（exit 1）；恢复后 LIB_MISS_EXIT=1 / RESULT: PASS。tmp/ 与 provenance 的负例由同一脚本内的断言覆盖。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/tests/test_contract_tokens.sh --doc-check > docs/evidence/3046/R4-doc.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3046/R4-doc.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_RUNNER_LIB=1`、`DOC_TOKEN_SINGLESOURCE=1`、`DOC_CHECKLIST_USAGE=1`、`DOC_ALLOWLIST_SHRINK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：AGENTS.md 新增节「🧾 证据 runner 与合同 token」被静态口径扫描命中 4/4：含 scripts/verify-lib.sh 与 verify_lib_finish（DOC_RUNNER_LIB=1）、含「唯一源」与 Evidence Contract（DOC_TOKEN_SINGLESOURCE=1）、含 --checklist 使用时机（DOC_CHECKLIST_USAGE=1）、含 verify-runners-allowlist.txt 与「只减不增」（DOC_ALLOWLIST_SHRINK=1）。",
+      "expected": "4 token 全为期望值",
+      "negative": "文档缺节 → 对应 token 0；文档仍鼓励手写 token → `DOC_TOKEN_SINGLESOURCE=0`",
+      "negative_result": "已实测（变异体红绿）：临时删除 AGENTS.md 新增节后重跑 --doc-check → 4 个 token 全部为 0、SELFTEST_EXIT=1 / RESULT: FAIL（exit 1）；恢复后 4/4 命中、RESULT: PASS。",
+      "pass": true
+    }
+  ]
+}

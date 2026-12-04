@@ -1,11 +1,18 @@
 # bind-handwritten-baseline.txt — 手写绑定分支冻结基线（#2877 S1 / Rev.2）
 #
-# 冻结基线（#2877 S1）；终态 HANDWRITTEN_BIND_SITES=87 / HANDWRITTEN_OK=14；S2–S5 只允许把 class 迁移为
-# COMPLIANT_BINDMSG（并同步 code/line 参考列），禁止改行集合（锚点集）。
+# 终态快照（#2863 S6 / #2882）：S2–S5 迁移完成后手写绑定分支全部走 `bindmsg` 出口，
+# HANDWRITTEN_BIND_SITES=87 / HANDWRITTEN_OK=87 / HANDWRITTEN_ALLOWLISTED=0 /
+# HANDWRITTEN_MIXED=0 / HANDWRITTEN_PURE=0 / HANDWRITTEN_UNHANDLED=0 / VIOLATION=0；
+# 新增手写分支由 scripts/scan-bind-code.sh 的 HANDWRITTEN_NEW / VIOLATION 判红（本文件是终态参照）。
+#
+# 生成方式（#2882 B4，派生式）：行集合 = origin/develop 冻结基线（锚点集与顺序不变，D9）；
+# class/code/line 由 `bash scripts/scan-bind-code.sh --report` 的 `OK:` 行派生
+# （`bash scripts/verify-2882.sh gen-baseline`）。终态下 `--write-baseline` 为 no-op
+# （写盘分支只在仍有未迁移站点时进入），闸门能力缺口见 #3037。
 #
 # 格式：<file:func>	<class>	code=<n>	line=<n>
 #   file  相对 backend/handlers 的文件名；func 为最近的前置 func 声明名
-#   class §3.2 分类（VIOLATION_MIXED/PURE/UNHANDLED；S2–S5 迁为 COMPLIANT_BINDMSG）
+#   class §3.2 分类（终态全为 COMPLIANT_BINDMSG）
 #   code  该分支内的响应码，code=0 表示分支内无响应码（静默吞错）
 #   line  生成时行号，仅作参考，不参与断言
 #
@@ -19,90 +26,90 @@
 #   3. 只看「是否走 bindmsg + 码是否 40002」，文案语义不在本闸范围。
 #   4. 只扫 backend/handlers（BIND_SCAN_ROOT 可覆盖）。
 #   5. 多行 condition 按 `{` 之前的完整条件文本判定 mixed。
-assessment.go:SubmitAssessment	VIOLATION_PURE	code=40001	line=101
-audit_log.go:ExportAuditLogs	VIOLATION_PURE	code=40001	line=148
-auth.go:Callback	VIOLATION_UNHANDLED	code=0	line=100
-auth.go:WxLogin	VIOLATION_PURE	code=40002	line=626
-auth.go:WxLoginSelect	VIOLATION_PURE	code=40002	line=1042
-auth.go:WxPhone	VIOLATION_PURE	code=40002	line=1103
-auth.go:WxPhoneCode	VIOLATION_PURE	code=40002	line=1130
-auth.go:Refresh	VIOLATION_PURE	code=40002	line=1211
-client_error.go:ClientError	VIOLATION_PURE	code=40001	line=59
-confirmation_session.go:Reject	VIOLATION_PURE	code=40001	line=274
-face_review.go:Review	VIOLATION_PURE	code=40002	line=267
-forwarding_session.go:ShipForwardingSession	VIOLATION_UNHANDLED	code=0	line=166
-forwarding_session.go:ReceiveForwardingSession	VIOLATION_UNHANDLED	code=0	line=207
-forwarding_session.go:LastMileForwardingSession	VIOLATION_PURE	code=40002	line=270
-instrument.go:CreateInstrument	VIOLATION_PURE	code=40001	line=283
-instrument.go:UpdateInstrument	VIOLATION_PURE	code=40001	line=546
-instrument.go:BatchUpdateInstrumentStatus	VIOLATION_PURE	code=40001	line=877
-instrument.go:SortInstrument	VIOLATION_PURE	code=40002	line=1225
-instrument_loss.go:Register	VIOLATION_MIXED	code=40002	line=160
-instrument_loss.go:Restore	VIOLATION_PURE	code=40002	line=355
-instrument_media.go:SetMediaDisplay	VIOLATION_PURE	code=40002	line=291
-invoice.go:Submit	VIOLATION_PURE	code=40002	line=201
-label.go:CreateLabel	VIOLATION_PURE	code=40001	line=66
-label.go:MergeLabels	VIOLATION_PURE	code=40001	line=147
-member_invite_2114.go:ApplySiteMembership	VIOLATION_MIXED	code=40002	line=131
-member_invite_2114.go:RejectInvite	VIOLATION_UNHANDLED	code=0	line=329
-member_invite_2114.go:InviteToMerchant	VIOLATION_MIXED	code=40002	line=371
-member_invite_2114.go:InvitePlatformStaff	VIOLATION_MIXED	code=40002	line=469
-merchant_invoice.go:Reply	VIOLATION_PURE	code=40002	line=117
-order.go:PayOrder	VIOLATION_UNHANDLED	code=0	line=770
-order.go:ReturnOrder	VIOLATION_UNHANDLED	code=0	line=952
-order.go:StaffCancelOrder	VIOLATION_UNHANDLED	code=0	line=1308
-order.go:AdminUpdateOrder	VIOLATION_PURE	code=40002	line=1727
-outbound.go:ConfirmOutbound	VIOLATION_PURE	code=40001	line=74
-pending_order.go:CreatePendingOrder	VIOLATION_MIXED	code=40002	line=46
-public.go:SetHomeMenuConfig	VIOLATION_PURE	code=40002	line=761
-quote.go:SubmitQuote	VIOLATION_PURE	code=40001	line=32
-repair.go:RejectRepair	VIOLATION_MIXED	code=40002	line=182
-repair.go:ReassignRepair	VIOLATION_MIXED	code=40002	line=303
-repair.go:AddRecord	VIOLATION_PURE	code=40002	line=359
-repair_admin.go:CreateAppeal	VIOLATION_PURE	code=40002	line=113
-repair_admin.go:ReviewAppeal	VIOLATION_PURE	code=40002	line=226
-repair_admin.go:ForwardAppeal	VIOLATION_PURE	code=40002	line=261
-repair_config.go:SetRepairSetting	VIOLATION_MIXED	code=40002	line=51
-repair_config.go:SetSiteShippingFee	VIOLATION_PURE	code=40002	line=141
-repair_config.go:SetCheckFee	VIOLATION_PURE	code=40002	line=184
-repair_request.go:UpdateTracking	VIOLATION_MIXED	code=40002	line=352
-repair_request.go:AddRecord	VIOLATION_PURE	code=40002	line=438
-repair_request.go:TransitProcess	VIOLATION_PURE	code=40002	line=593
-repair_request.go:TransitRelay	VIOLATION_PURE	code=40002	line=709
-repair_request.go:ReturnShipping	VIOLATION_MIXED	code=40002	line=834
-repair_request.go:Requote	VIOLATION_PURE	code=40001	line=1061
-repair_service.go:Create	VIOLATION_PURE	code=40002	line=450
-repair_service.go:SelectTechnician	VIOLATION_PURE	code=40002	line=807
-repair_service.go:Reassign	VIOLATION_PURE	code=40002	line=895
-repair_service.go:Quote	VIOLATION_MIXED	code=40002	line=1019
-repair_service.go:DeclineQuote	VIOLATION_PURE	code=40002	line=1133
-repair_service.go:Ship	VIOLATION_PURE	code=40002	line=1202
-repair_service.go:Receive	VIOLATION_MIXED	code=40002	line=1252
-repair_service.go:AddLegFee	VIOLATION_MIXED	code=40002	line=1347
-repair_service.go:Adjust	VIOLATION_MIXED	code=40002	line=1397
-repair_service.go:Dispatch	VIOLATION_PURE	code=40002	line=1577
-repair_service.go:Review	VIOLATION_MIXED	code=40002	line=1788
-settings.go:UpsertGlobalSetting	VIOLATION_PURE	code=40002	line=85
-settings.go:UpsertSetting	VIOLATION_PURE	code=40002	line=133
-smtp_config.go:TestSMTPConfig	VIOLATION_PURE	code=40002	line=104
-staff_invite.go:AcceptInvite	VIOLATION_PURE	code=40002	line=182
-staff_invite.go:SendStaffInvite	VIOLATION_MIXED	code=40002	line=453
-technician_profile.go:Create	VIOLATION_PURE	code=40002	line=136
-technician_profile.go:Update	VIOLATION_PURE	code=40002	line=198
-technician_profile.go:SetStatus	VIOLATION_MIXED	code=40002	line=247
-transit_order.go:TransitOrderReceive	VIOLATION_MIXED	code=40001	line=22
-transit_order.go:TransitOrderRepack	VIOLATION_MIXED	code=40001	line=71
-transit_route.go:CreateTransitRoute	VIOLATION_PURE	code=40001	line=29
-transit_site_admin.go:CreateAdminTransitSite	VIOLATION_PURE	code=40001	line=80
-transit_site_admin.go:UpdateAdminTransitSite	VIOLATION_PURE	code=40001	line=211
-transit_site_admin.go:UpdateTransitSiteMemberRole	VIOLATION_PURE	code=40001	line=494
-user_change_password.go:ChangePasswordSelf	VIOLATION_PURE	code=40001	line=50
-user_rental.go:CreateOrder	VIOLATION_PURE	code=40002	line=412
-user_rental.go:BatchCreateOrder	VIOLATION_PURE	code=40002	line=1020
-user_rental.go:CalculateRental	VIOLATION_MIXED	code=40002	line=1571
-user_settlement.go:ConfirmSettlement	VIOLATION_UNHANDLED	code=0	line=153
-user_staff.go:BatchDeleteUsers	VIOLATION_MIXED	code=40001	line=2257
-user_staff.go:ResetPassword	VIOLATION_MIXED	code=40001	line=2317
-warning.go:CreateWarning	VIOLATION_MIXED	code=40001	line=69
-wechat_bind.go:ConfirmBind	VIOLATION_PURE	code=40002	line=160
-wechat_bind.go:MergeBind	VIOLATION_PURE	code=40002	line=304
+assessment.go:SubmitAssessment	COMPLIANT_BINDMSG	code=40002	line=103
+audit_log.go:ExportAuditLogs	COMPLIANT_BINDMSG	code=40002	line=149
+auth.go:Callback	COMPLIANT_BINDMSG	code=40002	line=103
+auth.go:WxLogin	COMPLIANT_BINDMSG	code=40002	line=636
+auth.go:WxLoginSelect	COMPLIANT_BINDMSG	code=40002	line=1058
+auth.go:WxPhone	COMPLIANT_BINDMSG	code=40002	line=1120
+auth.go:WxPhoneCode	COMPLIANT_BINDMSG	code=40002	line=1149
+auth.go:Refresh	COMPLIANT_BINDMSG	code=40002	line=1235
+client_error.go:ClientError	COMPLIANT_BINDMSG	code=40002	line=60
+confirmation_session.go:Reject	COMPLIANT_BINDMSG	code=40002	line=274
+face_review.go:Review	COMPLIANT_BINDMSG	code=40002	line=268
+forwarding_session.go:ShipForwardingSession	COMPLIANT_BINDMSG	code=40002	line=172
+forwarding_session.go:ReceiveForwardingSession	COMPLIANT_BINDMSG	code=40002	line=217
+forwarding_session.go:LastMileForwardingSession	COMPLIANT_BINDMSG	code=40002	line=283
+instrument.go:CreateInstrument	COMPLIANT_BINDMSG	code=40002	line=283
+instrument.go:UpdateInstrument	COMPLIANT_BINDMSG	code=40002	line=546
+instrument.go:BatchUpdateInstrumentStatus	COMPLIANT_BINDMSG	code=40002	line=878
+instrument.go:SortInstrument	COMPLIANT_BINDMSG	code=40002	line=1227
+instrument_loss.go:Register	COMPLIANT_BINDMSG	code=40002	line=161
+instrument_loss.go:Restore	COMPLIANT_BINDMSG	code=40002	line=359
+instrument_media.go:SetMediaDisplay	COMPLIANT_BINDMSG	code=40002	line=291
+invoice.go:Submit	COMPLIANT_BINDMSG	code=40002	line=202
+label.go:CreateLabel	COMPLIANT_BINDMSG	code=40002	line=67
+label.go:MergeLabels	COMPLIANT_BINDMSG	code=40002	line=148
+member_invite_2114.go:ApplySiteMembership	COMPLIANT_BINDMSG	code=40002	line=134
+member_invite_2114.go:RejectInvite	COMPLIANT_BINDMSG	code=40002	line=338
+member_invite_2114.go:InviteToMerchant	COMPLIANT_BINDMSG	code=40002	line=383
+member_invite_2114.go:InvitePlatformStaff	COMPLIANT_BINDMSG	code=40002	line=485
+merchant_invoice.go:Reply	COMPLIANT_BINDMSG	code=40002	line=118
+order.go:PayOrder	COMPLIANT_BINDMSG	code=40002	line=775
+order.go:ReturnOrder	COMPLIANT_BINDMSG	code=40002	line=964
+order.go:StaffCancelOrder	COMPLIANT_BINDMSG	code=40002	line=1329
+order.go:AdminUpdateOrder	COMPLIANT_BINDMSG	code=40002	line=1751
+outbound.go:ConfirmOutbound	COMPLIANT_BINDMSG	code=40002	line=75
+pending_order.go:CreatePendingOrder	COMPLIANT_BINDMSG	code=40002	line=47
+public.go:SetHomeMenuConfig	COMPLIANT_BINDMSG	code=40002	line=762
+quote.go:SubmitQuote	COMPLIANT_BINDMSG	code=40002	line=33
+repair.go:RejectRepair	COMPLIANT_BINDMSG	code=40002	line=183
+repair.go:ReassignRepair	COMPLIANT_BINDMSG	code=40002	line=308
+repair.go:AddRecord	COMPLIANT_BINDMSG	code=40002	line=368
+repair_admin.go:CreateAppeal	COMPLIANT_BINDMSG	code=40002	line=114
+repair_admin.go:ReviewAppeal	COMPLIANT_BINDMSG	code=40002	line=227
+repair_admin.go:ForwardAppeal	COMPLIANT_BINDMSG	code=40002	line=262
+repair_config.go:SetRepairSetting	COMPLIANT_BINDMSG	code=40002	line=52
+repair_config.go:SetSiteShippingFee	COMPLIANT_BINDMSG	code=40002	line=146
+repair_config.go:SetCheckFee	COMPLIANT_BINDMSG	code=40002	line=189
+repair_request.go:UpdateTracking	COMPLIANT_BINDMSG	code=40002	line=353
+repair_request.go:AddRecord	COMPLIANT_BINDMSG	code=40002	line=443
+repair_request.go:TransitProcess	COMPLIANT_BINDMSG	code=40002	line=598
+repair_request.go:TransitRelay	COMPLIANT_BINDMSG	code=40002	line=714
+repair_request.go:ReturnShipping	COMPLIANT_BINDMSG	code=40002	line=839
+repair_request.go:Requote	COMPLIANT_BINDMSG	code=40002	line=1070
+repair_service.go:Create	COMPLIANT_BINDMSG	code=40002	line=451
+repair_service.go:SelectTechnician	COMPLIANT_BINDMSG	code=40002	line=809
+repair_service.go:Reassign	COMPLIANT_BINDMSG	code=40002	line=898
+repair_service.go:Quote	COMPLIANT_BINDMSG	code=40002	line=1023
+repair_service.go:DeclineQuote	COMPLIANT_BINDMSG	code=40002	line=1143
+repair_service.go:Ship	COMPLIANT_BINDMSG	code=40002	line=1213
+repair_service.go:Receive	COMPLIANT_BINDMSG	code=40002	line=1264
+repair_service.go:AddLegFee	COMPLIANT_BINDMSG	code=40002	line=1364
+repair_service.go:Adjust	COMPLIANT_BINDMSG	code=40002	line=1419
+repair_service.go:Dispatch	COMPLIANT_BINDMSG	code=40002	line=1604
+repair_service.go:Review	COMPLIANT_BINDMSG	code=40002	line=1816
+settings.go:UpsertGlobalSetting	COMPLIANT_BINDMSG	code=40002	line=87
+settings.go:UpsertSetting	COMPLIANT_BINDMSG	code=40002	line=136
+smtp_config.go:TestSMTPConfig	COMPLIANT_BINDMSG	code=40002	line=104
+staff_invite.go:AcceptInvite	COMPLIANT_BINDMSG	code=40002	line=183
+staff_invite.go:SendStaffInvite	COMPLIANT_BINDMSG	code=40002	line=462
+technician_profile.go:Create	COMPLIANT_BINDMSG	code=40002	line=137
+technician_profile.go:Update	COMPLIANT_BINDMSG	code=40002	line=199
+technician_profile.go:SetStatus	COMPLIANT_BINDMSG	code=40002	line=248
+transit_order.go:TransitOrderReceive	COMPLIANT_BINDMSG	code=40002	line=24
+transit_order.go:TransitOrderRepack	COMPLIANT_BINDMSG	code=40002	line=79
+transit_route.go:CreateTransitRoute	COMPLIANT_BINDMSG	code=40002	line=30
+transit_site_admin.go:CreateAdminTransitSite	COMPLIANT_BINDMSG	code=40002	line=80
+transit_site_admin.go:UpdateAdminTransitSite	COMPLIANT_BINDMSG	code=40002	line=211
+transit_site_admin.go:UpdateTransitSiteMemberRole	COMPLIANT_BINDMSG	code=40002	line=494
+user_change_password.go:ChangePasswordSelf	COMPLIANT_BINDMSG	code=40002	line=51
+user_rental.go:CreateOrder	COMPLIANT_BINDMSG	code=40002	line=420
+user_rental.go:BatchCreateOrder	COMPLIANT_BINDMSG	code=40002	line=1037
+user_rental.go:CalculateRental	COMPLIANT_BINDMSG	code=40002	line=1595
+user_settlement.go:ConfirmSettlement	COMPLIANT_BINDMSG	code=40002	line=158
+user_staff.go:BatchDeleteUsers	COMPLIANT_BINDMSG	code=40002	line=2316
+user_staff.go:ResetPassword	COMPLIANT_BINDMSG	code=40002	line=2380
+warning.go:CreateWarning	COMPLIANT_BINDMSG	code=40002	line=69
+wechat_bind.go:ConfirmBind	COMPLIANT_BINDMSG	code=40002	line=161
+wechat_bind.go:MergeBind	COMPLIANT_BINDMSG	code=40002	line=306

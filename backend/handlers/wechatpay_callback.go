@@ -27,7 +27,7 @@ func WechatPayCallback(c *gin.Context) {
 	body, err := io.ReadAll(c.Request.Body)
 	if err != nil {
 		log.Printf("[WechatPayCallback] failed to read body: %v", err)
-		c.JSON(http.StatusBadRequest, gin.H{"code": "FAIL", "message": "invalid body"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": "FAIL", "message": "回调请求体格式不正确"})
 		return
 	}
 
@@ -42,23 +42,23 @@ func WechatPayCallback(c *gin.Context) {
 		// serial identifies WHICH WeChat key signed this callback — capture it
 		// for key-rotation diagnosis (platform cert / 公钥 轮换时旧 key 验签失败）。
 		log.Printf("[WechatPayCallback] verification failed serial=%s timestamp=%s: %v", serial, timestamp, err)
-		c.JSON(http.StatusOK, gin.H{"code": "FAIL", "message": "verification failed"})
+		c.JSON(http.StatusOK, gin.H{"code": "FAIL", "message": "回调签名验证失败"})
 		return
 	}
 
 	if result.EventType == "REFUND.SUCCESS" {
 		if processRefundCallback(c, result) {
-			c.JSON(http.StatusOK, gin.H{"code": "SUCCESS", "message": "ok"})
+			c.JSON(http.StatusOK, gin.H{"code": "SUCCESS", "message": "成功"})
 		} else {
-			c.JSON(http.StatusOK, gin.H{"code": "FAIL", "message": "refund processing failed"})
+			c.JSON(http.StatusOK, gin.H{"code": "FAIL", "message": "退款结果处理失败"})
 		}
 		return
 	}
 
 	if processPaymentCallback(c, result) {
-		c.JSON(http.StatusOK, gin.H{"code": "SUCCESS", "message": "ok"})
+		c.JSON(http.StatusOK, gin.H{"code": "SUCCESS", "message": "成功"})
 	} else {
-		c.JSON(http.StatusOK, gin.H{"code": "FAIL", "message": "processing failed"})
+		c.JSON(http.StatusOK, gin.H{"code": "FAIL", "message": "支付结果处理失败"})
 	}
 }
 

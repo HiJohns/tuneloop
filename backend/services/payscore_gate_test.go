@@ -1,10 +1,14 @@
 package services
 
-import "testing"
+import (
+	"testing"
 
-// TestAssertOrderPayableIfEnforced 覆盖 #2327 D4/D12/D13：
+	"tuneloop-backend/models"
+)
+
+// TestAssertOrderPayableIfEnforced 覆盖 #2327 D4/D12/D13 / #2980：
 //   - enforce=false 时一律放行（线上行为不变）；
-//   - zero 档要区分「乐器本身零押金」（internal/空路径）与「payscore 免押」。
+//   - zero 档区分 payscore 新单（需评测，标的=乐器原价）与历史空路径订单（豁免）。
 func TestAssertOrderPayableIfEnforced(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -21,8 +25,10 @@ func TestAssertOrderPayableIfEnforced(t *testing.T) {
 		{"enforce 开启 reduced 未评估拒绝", "reduced", "payscore", "", 50000, true, false},
 		{"enforce 开启 zero(payscore,押金>0) 未评估拒绝", "zero", "payscore", "", 50000, true, false},
 		{"enforce 开启 zero(payscore,押金>0) 已通过", "zero", "payscore", "approved", 50000, true, true},
-		// #2418 F2：乐器本身零押金（订单押金=0）与信用无关，不得被 enforce 误伤；判据不依赖路径。
-		{"enforce 开启 乐器零押金(payscore) 放行", "zero", "payscore", "", 0, true, true},
+		// #2980（Owner 2026-12-04）：乐器本身零押金不豁免评测，标的=乐器原价；
+		// 仅历史空路径订单（#2418 R3）继续放行。
+		{"enforce 开启 zero(payscore,押金=0) 未评估拒绝", "zero", "payscore", "", 0, true, false},
+		{"enforce 开启 zero(payscore,押金=0) 已通过", "zero", "payscore", "approved", 0, true, true},
 		{"enforce 开启 乐器零押金(历史空路径) 放行", "zero", "", "", 0, true, true},
 		{"enforce 开启 internal reduced 未评估拒绝", "reduced", "internal", "", 50000, true, false},
 		// #2418 F1：full 档同样要求 approved（不再按路径豁免）。
@@ -90,13 +96,79 @@ func TestAssertOrderPayableFullPayscore_2418(t *testing.T) {
 	}
 }
 
-// #2418 R7（复审 F2）：zero + payscore + 订单押金=0（乐器本身零押金）必须放行。
+// #2980（Owner 2026-12-04，取代 #2418 R7）：zero + payscore + 订单押金=0（乐器本身零押金）
+// 同样必须评测，评估标的=乐器原价；仅历史空路径继续豁免。
 func TestAssertOrderPayableZeroDepositPayscore_2418(t *testing.T) {
-	if err := AssertOrderPayableIfEnforced("zero", "payscore", "", 0, true); err != nil {
-		t.Fatalf("production zero-deposit instrument (payscore path) must be payable: %v", err)
+	if err := AssertOrderPayableIfEnforced("zero", "payscore", "", 0, true); err == nil {
+		t.Fatal("zero + payscore + 押金=0 + 未评测 must be rejected (#2980)")
+	}
+	if err := AssertOrderPayableIfEnforced("zero", "payscore", "approved", 0, true); err != nil {
+		t.Fatalf("zero + payscore + 押金=0 + approved must be payable: %v", err)
 	}
 	// 对照：信用免押（押金>0）仍必须评测。
 	if err := AssertOrderPayableIfEnforced("zero", "payscore", "", 50000, true); err == nil {
 		t.Fatal("zero + payscore + 押金>0 + 未评测 must be rejected")
 	}
+}
+
+// TestCreditPredicates2980 是 #2980 的唯一判定真值表（Evidence Contract R1）。
+//
+// 同一谓词服务三处：creditPayload.requires_assessment、CreateAssessment 发起闸门、
+// 支付闸门；本测试同时跑 RequiresCreditApprovalForOrder 与 AssertOrderPayableIfEnforced，
+// 并输出机器可判定的 R1_* token（verify-2980.sh r1 采集）。
+func TestCreditPredicates2980(t *testing.T) {
+	b2i := func(v bool) int {
+		if v {
+			return 1
+		}
+		return 0
+	}
+	require := func(name, tier, path string, deposit int64) int {
+		got := RequiresCreditApprovalForOrder(tier, path, deposit)
+		t.Logf("%s=%d", name, b2i(got))
+		return b2i(got)
+	}
+	payable := func(name, tier, path, state string, deposit int64, enforce bool) int {
+		err := AssertOrderPayableIfEnforced(tier, path, state, deposit, enforce)
+		t.Logf("%s=%d", name, b2i(err == nil))
+		return b2i(err == nil)
+	}
+
+	full := require("R1_FULL_REQUIRE", models.DepositTierFull, models.DepositCreditPathPayscore, 0)
+	reduced := require("R1_REDUCED_REQUIRE", models.DepositTierReduced, models.DepositCreditPathPayscore, 0)
+	zeroPayscore := require("R1_ZERO_PAYSCORE_REQUIRE", models.DepositTierZero, models.DepositCreditPathPayscore, 0)
+	zeroLegacyZero := require("R1_ZERO_LEGACY_DEPOSIT0_REQUIRE", models.DepositTierZero, "", 0)
+	zeroLegacyPos := require("R1_ZERO_LEGACY_DEPOSIT_POS_REQUIRE", models.DepositTierZero, "", 50000)
+	unknown := require("R1_UNKNOWN_REQUIRE", "vip", models.DepositCreditPathPayscore, 0)
+
+	// 支付闸门与发起闸门同向：pending 拒绝、approved 放行、enforce=false 放行。
+	pendingReject := 0
+	if AssertOrderPayableIfEnforced(models.DepositTierZero, models.DepositCreditPathPayscore, CreditStatePending, 0, true) != nil {
+		pendingReject = 1
+	}
+	t.Logf("R1_ZERO_PAYSCORE_PENDING_REJECT=%d", pendingReject)
+	approvedPass := payable("R1_ZERO_PAYSCORE_APPROVED_PASS", models.DepositTierZero, models.DepositCreditPathPayscore, CreditStateApproved, 0, true)
+	enforceOff := payable("R1_ENFORCE_OFF_PASS", models.DepositTierZero, models.DepositCreditPathPayscore, CreditStatePending, 0, false)
+
+	want := []struct {
+		token string
+		got   int
+		want  int
+	}{
+		{"R1_FULL_REQUIRE", full, 1},
+		{"R1_REDUCED_REQUIRE", reduced, 1},
+		{"R1_ZERO_PAYSCORE_REQUIRE", zeroPayscore, 1},
+		{"R1_ZERO_LEGACY_DEPOSIT0_REQUIRE", zeroLegacyZero, 0},
+		{"R1_ZERO_LEGACY_DEPOSIT_POS_REQUIRE", zeroLegacyPos, 1},
+		{"R1_UNKNOWN_REQUIRE", unknown, 0},
+		{"R1_ZERO_PAYSCORE_PENDING_REJECT", pendingReject, 1},
+		{"R1_ZERO_PAYSCORE_APPROVED_PASS", approvedPass, 1},
+		{"R1_ENFORCE_OFF_PASS", enforceOff, 1},
+	}
+	for _, tc := range want {
+		if tc.got != tc.want {
+			t.Fatalf("%s = %d, want %d", tc.token, tc.got, tc.want)
+		}
+	}
+	t.Logf("R1_OK=1")
 }

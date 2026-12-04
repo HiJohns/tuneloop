@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "issue": 2882,
+  "build": "1.0.3061855d1",
+  "commit": "3061855d1b3a2f9f7025f90071be3604604529b0",
+  "dirty": false,
+  "plan_sha256": "f82e3fc9921b30249812f0044948de7ca83f8f552c8546109be200c39b79e1bc",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2882（branch issue-2882，base origin/develop 3b104f227）；纯文档 + ops 基线派生，不改 Go 代码/前端；闸门与证据均为秒级只读命令（无 heavy-run 需求）；证据在 fix commit 3061855d1 之后的干净树上重新生成（dirty=false）",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2882.sh r1 > docs/evidence/2882/R1-section-1.3.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2882/R1-section-1.3.txt",
+        "docs/evidence/2882/api-md-before.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `EXCEPTION_SENTENCES=0`、`NO_EXCEPTION_CLAIM=1`、`CLOSURE_REF=1`、`GATE_METRICS_NAMED=1`、`DIFF_REMOVED_LINES=4`、`DIFF_REMOVED_OUTSIDE_SCOPE=0`、`DIFF_ADDED_LINES_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/2882/R1-section-1.3.txt` 显示 EXCEPTION_SENTENCES=0、NO_EXCEPTION_CLAIM=1、CLOSURE_REF=1、GATE_METRICS_NAMED=1、DIFF_REMOVED_LINES=4、DIFF_REMOVED_OUTSIDE_SCOPE=0、DIFF_ADDED_LINES_OK=1；`git diff -U0 origin/develop -- docs/spec/api/api.md` 恰好删除 §0 的 4 个锚行（§1.3 例外句 / §5.5.1 英文示例 / §14.4 两行括注）并新增 4 行（每行含允许标记之一）。§1.3 段落现为「该族已由 #2863 收口：全仓手写绑定分支归零，由 `scripts/scan-bind-code.sh` 的 `HANDWRITTEN_OK` / `VIOLATION` 指标持续保证（新增手写分支即判红）」+ 原「无例外」口径。",
+      "expected": "7 token 全为期望值",
+      "negative": "例外句仍存在 → `EXCEPTION_SENTENCES>0` 行红；删了别处正文（被删行不在 4 个锚内）→ `DIFF_REMOVED_OUTSIDE_SCOPE>0` 行红；只写「已收口」但无闸门指标名 → `GATE_METRICS_NAMED=0` 行红",
+      "negative_result": "三条负例实测均判红（探针后立即还原，未提交）：① 回填「**尚未迁移到 `bindmsg` 的手写绑定分支**是**已知存量例外**」→ EXCEPTION_SENTENCES=1，`FAIL: EXCEPTION_SENTENCES expected=0 actual=1`，RESULT: FAIL；② 删除 §14.4 表外的 `| 40000 | …` 行 → DIFF_REMOVED_LINES=5、DIFF_REMOVED_OUTSIDE_SCOPE=1，RESULT: FAIL；③ 把收口句改为「由闸门持续保证」→ GATE_METRICS_NAMED=0，RESULT: FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2882.sh r2 > docs/evidence/2882/R2-section-5.5.1.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2882/R2-section-5.5.1.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `PRECONDITION_FAIL=0`、`CREATE_INSTRUMENT_40001_EXAMPLE=0`、`CREATE_INSTRUMENT_EXAMPLE_40002=1`、`PENDING_2863_COMMENT=0`、`EXAMPLE_EQUALS_TABLE=1`、`CATEGORY_LABEL_ASCII=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/2882/R2-section-5.5.1.txt` 显示 PRECONDITION_FAIL=0（`backend/bindmsg/bindmsg.go:542` 有 `\"category_id\": \"分类\"`，#3028 已合入）、CREATE_INSTRUMENT_40001_EXAMPLE=0、CREATE_INSTRUMENT_EXAMPLE_40002=1、PENDING_2863_COMMENT=0、EXAMPLE_EQUALS_TABLE=1（示例 message 恰为 `参数不合法：` + 称呼表条目 `分类` + `不能为空`）、CATEGORY_LABEL_ASCII=0。同块内业务校验示例 `{ \"code\": 40001, \"message\": \"level_id is required\" }` 保持不动（业务分支不属于本单）。",
+      "expected": "6 token 全为期望值",
+      "negative": "称呼表无 `category_id` 条目 → `PRECONDITION_FAIL=1` 行红（须 HOLD）；示例仍 `40001` + `Field validation` → `CREATE_INSTRUMENT_40001_EXAMPLE>0` 行红；示例手写 `category_id` 或多空格（≠ 表派生句）→ `EXAMPLE_EQUALS_TABLE=0` 行红",
+      "negative_result": "三条负例实测均判红（探针后立即还原，未提交）：① 回填 `{ \"code\": 40001, \"message\": \"Key: 'CreateInstrumentRequest.CategoryID' … 'required' tag\" }` → CREATE_INSTRUMENT_40001_EXAMPLE=1、CREATE_INSTRUMENT_EXAMPLE_40002=0，RESULT: FAIL；② 示例改成 `参数不合法：category_id不能为空` → EXAMPLE_EQUALS_TABLE=0，RESULT: FAIL（CATEGORY_LABEL_ASCII 仍 0，说明判红来自「与表派生不一致」而非 ASCII 检查）；③ 临时删除 `bindmsg.go` 的 `\"category_id\":` 行（模拟 #3028 未合入）→ PRECONDITION_FAIL=1、EXAMPLE_EQUALS_TABLE=0，RESULT: FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2882.sh r3 > docs/evidence/2882/R3-section-14.4.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2882/R3-section-14.4.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ROW_40001_BINDING_MENTION=0`、`ROW_40001_NONBINDING_CLAIM=1`、`ROW_40002_EXCEPTION_MENTION=0`、`ROW_40002_NO_EXCEPTION=1`、`ROW_COUNT_40001_40002=2`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/2882/R3-section-14.4.txt` 显示 ROW_40001_BINDING_MENTION=0、ROW_40001_NONBINDING_CLAIM=1、ROW_40002_EXCEPTION_MENTION=0、ROW_40002_NO_EXCEPTION=1、ROW_COUNT_40001_40002=2；§14.4 表结构未破坏（两行独立，40002 行保留「一律 400 + 40002，无例外」）。",
+      "expected": "5 token 全为期望值",
+      "negative": "`40001` 行仍写「手写绑定分支」→ 行红；`40002` 行仍写「例外/收敛」→ 行红；两行被合并或删除 → `ROW_COUNT_40001_40002≠2` 行红",
+      "negative_result": "实测（探针后立即还原，未提交）：回填 40002 行的「。手写绑定分支的例外与收敛见 #2863」→ ROW_40002_EXCEPTION_MENTION=2，`FAIL: ROW_40002_EXCEPTION_MENTION expected=0 actual=2`，RESULT: FAIL；另 40001 行的「手写绑定」短语与 ROW_COUNT≠2 由同一计数器直接判红（40002 行保留「无例外」不会被误判，因为计数只取「手写绑定|例外与收敛」）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2882.sh r4 > docs/evidence/2882/R4-baseline-terminal.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2882/R4-baseline-terminal.txt",
+        "docs/evidence/2882/baseline-before.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `PRECONDITION_FAIL=0`、`SCAN_EXIT=0`、`VIOLATION=0`、`UNRESOLVED=0`、`ANCHOR_MISS=0`、`BASELINE_MISS=0`、`BASELINE_DIFF=0`、`BASELINE_ROWS=87`、`HANDWRITTEN_BIND_SITES=87`、`IDENTITY_OK=1`、`BASELINE_HEADER_TERMINAL=1`、`BASELINE_CLASS_TERMINAL=1`、`BASELINE_ANCHORS_FROZEN=1`、`BASELINE_REGEN_DIFF=0`、`NO_REPORT_PASTE=1`、`PRODUCT_DOC_RESIDUE=0`、`RESIDUE_SCOPE=product-docs`、`NEG_BASELINE_MISS_RC=1`、`NEG_CLASS_DRIFT_DIFF=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/2882/R4-baseline-terminal.txt` 19 个 token 全为期望值。闸门 `bash scripts/scan-bind-code.sh --check` 读 committed 终态基线 → SCAN_EXIT=0、BASELINE_MISS=0、BASELINE_DIFF=0、IDENTITY_OK=1（实测 87+0=87）；重派生 `gen-baseline` 与仓库文件逐字节一致（BASELINE_REGEN_DIFF=0）；锚点集与 `origin/develop` 冻结基线完全相同（87 行，`BASELINE_ANCHORS_FROZEN=1`）。`baseline-before.txt` 记录修前分布 VIOLATION_MIXED=23 / VIOLATION_PURE=56 / VIOLATION_UNHANDLED=8（合计 87）。",
+      "expected": "19 token 全为期望值",
+      "negative": "基线锚点集被改（增减行）→ `BASELINE_ANCHORS_FROZEN=0` 或 `BASELINE_ROWS≠87` 行红；class 未迁为 `COMPLIANT_BINDMSG` → `BASELINE_DIFF>0` 行红；把 `--report` 的 `OK:` 行原文贴进基线 → `NO_REPORT_PASTE=0` 行红；闸门负例不复现（删行不判红 / 改 class 不变 diff）→ `NEG_BASELINE_MISS_RC≠1` 或 `NEG_CLASS_DRIFT_DIFF≠1` 行红；产品文档仍写「已知存量例外」→ `PRODUCT_DOC_RESIDUE>0` 行红",
+      "negative_result": "两条闸门负例内嵌为 token 并实测复现：`NEG_BASELINE_MISS_RC=1`（删 1 行扫描根副本使 `assessment.go:SubmitAssessment` 站点消失 → BASELINE_MISS=1、RED: BASELINE_MISS、exit 1）、`NEG_CLASS_DRIFT_DIFF=1`（基线副本改 1 行 class → BASELINE_DIFF=1）。另实测整行回填负例（探针后立即还原，未提交）：① 把基线换成修前版本 → BASELINE_DIFF=87、BASELINE_HEADER_TERMINAL=0、BASELINE_CLASS_TERMINAL=0，RESULT: FAIL；② 在产品文档 `docs/ops/bind-handwritten-baseline.txt` 追加一行「已知存量例外」→ PRODUCT_DOC_RESIDUE=1，RESULT: FAIL（`docs/evidence/**` 不计入扫描范围，D6）。",
+      "pass": true
+    }
+  ]
+}

@@ -13,7 +13,23 @@ import { formatBeijingDate } from '../utils/format'
 import regions from '../data/regions.json'
 import IdPhotoUploader from '../components/IdPhotoUploader'
 import { t } from '../i18n'
+import { isStaffRole } from '../utils/role'
+import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
+import { cachePendingOrder } from '../utils/pendingOrderCache'
 
+
+
+// #3005 D1: 40310 时先暂存再询问——「订单已为您暂存」的文案必须与实际缓存结果一致。
+// 暂存动作的 owner 是 `utils/pendingOrderCache.js`（Rev 2 D11），本文件不再自带实现。
+
+
+// #3005: 40310 调用点收敛（同 H5 口径）；weapp 目标统一为完整
+// `/pages-weapp/<route>/index`，避免 Taro 兼容层把短路径拼成 /pages/* 而静默失败。
+async function handleIdentityGateWeapp(resp, body) {
+  const cached = await cachePendingOrder(body)
+  const confirmed = await dialog.confirm(identityGateMessage(resp?.message, cached) + '，是否前往完成实名认证？')
+  if (confirmed) Taro.navigateTo({ url: `/pages-weapp${identityGateTarget(resp?.data?.reasons)}/index` })
+}
 
 const IMG_BASE = env.apiBaseUrl.replace(/\/api$/, '')
 const fixImg = (url) => url && !url.startsWith('http') && !url.startsWith('data:') ? IMG_BASE + url : url
@@ -268,6 +284,22 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     })
   }
 
+  // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
+  // 让用户直接复用该地址而不是重填/重复建单。
+  const selectExistingAddress = async (addressId) => {
+    try {
+      const res = await addressesApi.list()
+      const list = Array.isArray(res) ? res : (res?.code === 20000 ? (res.data?.list || []) : [])
+      setAddresses(list)
+      if (list.some(item => item.id === addressId)) {
+        setSelectedAddressId(addressId)
+        setUseNewAddress(false)
+      }
+    } catch {
+      // 地址簿拉取失败：保留现有列表与表单，用户确认提示后可手动选择
+    }
+  }
+
   const handleSubmit = async () => {
     if (!useNewAddress && !selectedAddressId) {
       dialog.alert(t("请选择收货地址"))
@@ -298,15 +330,22 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     }
 
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
       if (useNewAddress) {
         if (saveAddress) {
-          // #2774: 保存失败不再静默；40002（地址不合法）中止本次下单，其它错误提示后继续
+          // #2774 / #2979：保存失败不再静默；40002（地址不合法）与 40900（重复地址）都中止
+          // 本次下单，其它错误提示后继续。提示必须 await —— 弹窗未关不得建单/跳评测页。
           const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
-          if (savedAddress.message) dialog.alert(savedAddress.message)
-          if (savedAddress.blocked) { setSubmitting(false); return }
+          if (savedAddress.message) await dialog.alert(savedAddress.message)
+          if (savedAddress.blocked) {
+            // #2979：重复地址 → 自动选中后端下发的既有地址，本次提交到此为止。
+            if (savedAddress.duplicate && savedAddress.addressId) await selectExistingAddress(savedAddress.addressId)
+            setSubmitting(false)
+            return
+          }
         }
         deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
       } else {
@@ -316,7 +355,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         }
       }
 
-      const body = {
+      body = {
         instrument_id: id,
         start_date: startDate,
         end_date: returnDate,
@@ -345,23 +384,18 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         }
       } else {
         if (resp.code === 40310) {
-          // #2040/#2041: 缓存订单 → 引导实名（通知回跳继续提交）
-          const go = await dialog.confirm((resp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-          if (go) {
-            try {
-              await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-                method: 'POST',
-                body: JSON.stringify({ payload: body }),
-              })
-            } catch { /* 缓存失败不阻断引导 */ }
-            Taro.navigateTo({ url: '/pages-weapp/profile/edit/index' })
-          }
+          await handleIdentityGateWeapp(resp, body)
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(resp, '未知错误') }))
         }
       }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
+        await handleIdentityGateWeapp(err, body)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }
@@ -949,6 +983,22 @@ function BatchCheckout({ nav }) {
     })
   }
 
+  // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
+  // 让用户直接复用该地址而不是重填/重复建单。
+  const selectExistingAddress = async (addressId) => {
+    try {
+      const res = await addressesApi.list()
+      const list = Array.isArray(res) ? res : (res?.code === 20000 ? (res.data?.list || []) : [])
+      setAddresses(list)
+      if (list.some(item => item.id === addressId)) {
+        setSelectedAddressId(addressId)
+        setUseNewAddress(false)
+      }
+    } catch {
+      // 地址簿拉取失败：保留现有列表与表单，用户确认提示后可手动选择
+    }
+  }
+
   const handleSubmit = async () => {
     if (cartItems.length === 0) return
     if (!useNewAddress && !selectedAddressId) {
@@ -976,15 +1026,22 @@ function BatchCheckout({ nav }) {
     }
 
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
       if (useNewAddress) {
         if (saveAddress) {
-          // #2774: 保存失败不再静默；40002（地址不合法）中止本次下单，其它错误提示后继续
+          // #2774 / #2979：保存失败不再静默；40002（地址不合法）与 40900（重复地址）都中止
+          // 本次下单，其它错误提示后继续。提示必须 await —— 弹窗未关不得建单/跳评测页。
           const savedAddress = await saveCheckoutAddress({ address: newAddress, createAddress: addressesApi.create })
-          if (savedAddress.message) dialog.alert(savedAddress.message)
-          if (savedAddress.blocked) { setSubmitting(false); return }
+          if (savedAddress.message) await dialog.alert(savedAddress.message)
+          if (savedAddress.blocked) {
+            // #2979：重复地址 → 自动选中后端下发的既有地址，本次提交到此为止。
+            if (savedAddress.duplicate && savedAddress.addressId) await selectExistingAddress(savedAddress.addressId)
+            setSubmitting(false)
+            return
+          }
         }
         deliveryAddress = `${newAddress.recipient_name} ${newAddress.phone} ${newAddress.province}${newAddress.city}${newAddress.district} ${newAddress.detail}${newAddress.postal_code ? ' ' + newAddress.postal_code : ''}`
       } else {
@@ -1000,7 +1057,7 @@ function BatchCheckout({ nav }) {
         end_date: dayjs().add((item.rent_qty || 30) - 1, 'day').format('YYYY-MM-DD'),
         rent_days: item.rent_qty || 30,
       }))
-      const body = { items }
+      body = { items }
       if (deliveryAddress) body.delivery_address = deliveryAddress
       // #2357: 购物车暂无差额拉杆（多件乐器差额配置可能不同）；全额/零押二选一
       body.deposit_tier = allZeroDeposit ? 'zero' : 'full'
@@ -1020,23 +1077,18 @@ function BatchCheckout({ nav }) {
         }
       } else {
         if (orderResp.code === 40310) {
-          // #2040/#2041: 缓存订单 → 引导实名（通知回跳继续提交）
-          const go = await dialog.confirm((orderResp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-          if (go) {
-            try {
-              await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-                method: 'POST',
-                body: JSON.stringify({ payload: body }),
-              })
-            } catch { /* 缓存失败不阻断引导 */ }
-            Taro.navigateTo({ url: '/pages-weapp/profile/edit/index' })
-          }
+          await handleIdentityGateWeapp(orderResp, body)
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(orderResp, '未知错误') }))
         }
       }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
+        await handleIdentityGateWeapp(err, body)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }
@@ -1262,6 +1314,25 @@ export default function Checkout() {
   const instance = Taro.getCurrentInstance()
   const { id, resume_pending } = instance.router?.params || {}
   const nav = (url) => { Taro.navigateTo({ url }) }
+  // #2964：确认订单页属顾客域（weapp 是独立实现，不是 H5 薄壳）。员工身份只渲染
+  // 阻断视图；Home 是 tabBar 页，动作必须走 switchTab（navigateTo 会静默失败）。
+  if (isStaffRole()) {
+    return (
+      <View
+        data-testid="checkout-staff-blocked"
+        style={{ backgroundColor: '#FDFBF7', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}
+      >
+        <Text style={{ fontSize: 64, opacity: 0.2, lineHeight: '72px' }}>🧾</Text>
+        <Text style={{ fontSize: 16, fontWeight: 900, color: '#3f3f46', textAlign: 'center' }}>员工账户不支持下单</Text>
+        <Text style={{ fontSize: 13, color: '#a1a1aa', textAlign: 'center' }}>请切换到顾客身份后使用</Text>
+        <Text
+          data-testid="checkout-staff-go-home"
+          onClick={() => Taro.switchTab({ url: '/pages-weapp/home/index' })}
+          style={{ marginTop: 8, color: '#2563eb', fontWeight: 700, fontSize: 14, borderBottom: '1px solid #2563eb', paddingBottom: 2 }}
+        >去首页</Text>
+      </View>
+    )
+  }
   if (id) {
     return <SingleCheckout id={id} nav={nav} resumePending={resume_pending || ''} />
   }

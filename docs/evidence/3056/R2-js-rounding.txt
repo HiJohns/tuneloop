@@ -1,0 +1,24 @@
+# build=1.0.26c80b34de07 # commit=26c80b34de07e467c9311feffeb64777d3514d6a # dirty=false
+GENERATED_AT_HEAD=26c80b34de07e467c9311feffeb64777d3514d6a
+# JS_PRICE_MISMATCH=0
+# JS_ROUND_HALF_UP=1
+# JS_TOFIX_DIFF=1
+# JS_ORDER_OK=1
+# SORT_HELPER_PRESENT=1
+# JS_ORDER_DETAIL=tuple=1
+ok 1 - \#3056 every fixture row price equals getHomeDisplayPrice (decimal half-up)
+ok 2 - \#3056 roundYuanHalfUpTwo is decimal half-up (PG ROUND semantics)
+ok 3 - \#3056 toFixed diverges from the ruling (negative discriminator)
+ok 4 - \#3056 stable order follows the (sn, id) tuple when the client helper still exists
+# pass 4
+# fail 0
+JS_PRICE_MISMATCH=0
+JS_ROUND_HALF_UP=1
+JS_TOFIX_DIFF=1
+JS_ORDER_OK=1
+VERIFY_HIT=22
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

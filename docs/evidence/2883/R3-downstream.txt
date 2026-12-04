@@ -1,0 +1,47 @@
+# build=1.0.2f0aa72f8 # commit=2f0aa72f8024a873bc3f795ed48df973835547aa # dirty=false
+GENERATED_AT_HEAD=2f0aa72f8024a873bc3f795ed48df973835547aa
+# #2879 契约套件复跑：调用方换作用域后仅 2 处期望构造翻转（F1 code / F2 ids），用例结构不变
+bind_migration_2879_test.go:289: BIND_CASES=14
+bind_migration_2879_test.go:292: BIND_MSG_FROM_BINDMSG=14
+bind_migration_2879_test.go:293: BIND_ERRTEXT_LEAK=0
+bind_migration_2879_test.go:294: BIND_CJK=14
+bind_migration_2879_test.go:295: BIND_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2879_BindFailure (1.01s)
+--- PASS: TestBindMigration2879_BindFailure/CHANGE_PASSWORD (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/CLIENT_ERROR (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/SMTP_TEST (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/ACCEPT_INVITE (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/TECH_CREATE (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/TECH_UPDATE (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/APPLY_MEMBER (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/INVITE_MERCHANT (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/INVITE_PLATFORM (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/REJECT_INVITE_BAD_JSON (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/SEND_STAFF_INVITE (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/BATCH_DELETE (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/RESET_PASSWORD (0.00s)
+--- PASS: TestBindMigration2879_BindFailure/TECH_SETSTATUS (0.00s)
+bind_migration_2879_test.go:384: BIZ_CASES=8
+bind_migration_2879_test.go:385: BIZ_BASELINE_CODE=8
+bind_migration_2879_test.go:386: BIZ_BINDMSG_PREFIX=0
+bind_migration_2879_test.go:387: BIZ_CJK=8
+bind_migration_2879_test.go:388: BIZ_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2879_BusinessBranch (0.78s)
+--- PASS: TestBindMigration2879_BusinessBranch/APPLY_MEMBER (0.00s)
+--- PASS: TestBindMigration2879_BusinessBranch/INVITE_MERCHANT (0.00s)
+--- PASS: TestBindMigration2879_BusinessBranch/INVITE_PLATFORM (0.00s)
+--- PASS: TestBindMigration2879_BusinessBranch/SEND_STAFF_INVITE (0.00s)
+--- PASS: TestBindMigration2879_BusinessBranch/BATCH_DELETE_EMPTY (0.00s)
+--- PASS: TestBindMigration2879_BusinessBranch/RESET_PASSWORD_EMPTY (0.00s)
+--- PASS: TestBindMigration2879_BusinessBranch/TECH_STATUS (0.00s)
+--- PASS: TestBindMigration2879_BusinessBranch/SHORT_PASSWORD (0.00s)
+bind_migration_2879_test.go:403: REJECT_EMPTY_BODY_STATUS=404
+bind_migration_2879_test.go:404: REJECT_EMPTY_BODY_CODE=40404
+bind_migration_2879_test.go:405: REJECT_EMPTY_BODY_MESSAGE=邀请不存在
+bind_migration_2879_test.go:423: REJECT_EMPTY_BODY_BIZ=1
+--- PASS: TestBindMigration2879_RejectInviteOptionalBody (0.72s)
+# TESTS_EXECUTED=25
+# TESTS_PASSED=25
+DOWNSTREAM_EXIT=0
+FLIPPED_CASES=2
+DOWNSTREAM_FAILS=0

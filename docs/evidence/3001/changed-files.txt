@@ -1,0 +1,10 @@
+README.md
+docs/evidence/3001/R1-readme-paths.txt
+docs/evidence/3001/R2-ui-menu-fences.txt
+docs/evidence/3001/R3-baseline-redgreen.txt
+docs/evidence/3001/changed-files.txt
+docs/evidence/3001/evidence.json
+docs/evidence/3001/plan.md
+docs/evidence/3001/work-summary.md
+docs/spec/ui/ui.md
+scripts/check-doc-paths-3001.sh

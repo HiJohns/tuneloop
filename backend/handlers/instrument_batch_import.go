@@ -442,7 +442,7 @@ func ExecuteBatchImport(c *gin.Context) {
 		PropertyResolutions []PropertyResolutionReq `json:"property_resolutions"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": bindmsg.MessageScoped("instrument_batch_import", err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("instrument_batch_import", err)})
 		return
 	}
 

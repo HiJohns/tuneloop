@@ -56,7 +56,7 @@ steps:
         gate: ""
         reach: "购物车列表 → 封面图 / 识别码块 / 阶梯价格块"
         controls: [封面图, 识别码块, 阶梯价格块]
-        displays: [乐器详情页（识别码全文、图片、价格）]
+        displays: [乐器详情页（标题单行省略；信息卡「识别码」全文可读、图片、价格）]
         ops:
           - {type: navigate, feedback: "H5 /instrument?id=<instrument_id>；weapp /pages-weapp/detail/index?id=<instrument_id>"}
     api: {}
@@ -93,6 +93,12 @@ steps:
 - **`stock_status` 不门控浏览**：已租出乐器（封面「已被租出」覆盖条）同样可进详情——`#1659` 只禁选中与提交，详情页自身按 `isRentable` 关闭租赁/加购
 - **识别码全文展示**：购物车标题列 SN 不得单行省略 → 去 `truncate`，`whiteSpace: 'normal'` + `wordBreak: 'break-all'`；长码即便无可断点也折行，全部字符可见（仅靠「可点击进详情」不能保证读全码）
 - **脏条目**：缺 `instrument_id`/`id` 的条目点击不导航（不得拼 `?id=undefined`）
+
+### 详情页识别码全文（#2967）
+- 详情页标题 = `name || sn`，保持**单行省略**（H5 `truncate`；weapp `nowrap` + `ellipsis`），#1842「标题与押金不交叠」不回退
+- 公开详情接口 `/api/public/instruments/:id` 不返回 `name` → 顾客端标题即识别码 → 读全码落在信息卡**只读「识别码」行**
+- 该行口径：`whiteSpace: 'normal'` + `wordBreak: 'break-all'`，长码即便无可断点也折行展示全文（`data-testid="detail-sn"`）
+- 同一用户语义（识别码可读性）跨页不同落点：购物车在标题列（#2963），详情页在信息卡只读行（#2967）
 
 ## 验收
 - [ ] 下单成功后：首页角标消失 + 购物车页（返回/重进）不再显示已下单乐器

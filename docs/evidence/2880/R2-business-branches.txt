@@ -1,0 +1,48 @@
+# build=1.0.9cf300e # commit=9cf300e42d831a43baba48d8989fe1a624ee905f # dirty=false
+GENERATED_AT_HEAD=9cf300e42d831a43baba48d8989fe1a624ee905f
+FIX_REF=9cf300e42d831a43baba48d8989fe1a624ee905f
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 at_ms=1796336757834 wait_ms=11501
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 wait_ms=11501
+[WARNING] No .env file found in common paths
+2026/12/03 22:26:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880 sslmode=disable
+2026/12/03 22:26:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880
+2026/12/03 22:26:07 [DB] Connected to database 'tuneloop_test_2880'
+=== RUN   TestBindMigration2880_BusinessBranch
+2026/12/03 22:26:07 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880 sslmode=disable
+2026/12/03 22:26:07 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880
+2026/12/03 22:26:07 [DB] Connected to database 'tuneloop_test_2880'
+
+2026/12/03 22:26:08 [32m/home/coder/worktrees/tuneloop/wt-2880/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[676.334ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestBindMigration2880_BusinessBranch/PENDING_PAYLOAD
+=== RUN   TestBindMigration2880_BusinessBranch/WARNING_REASON
+=== RUN   TestBindMigration2880_BusinessBranch/TRANSIT_ADDRESS
+=== RUN   TestBindMigration2880_BusinessBranch/MEDIA_BATCH
+=== RUN   TestBindMigration2880_BusinessBranch/FACE_REJECT_REASON
+=== NAME  TestBindMigration2880_BusinessBranch
+    bind_migration_2880_test.go:366: BIZ_CASES=5
+    bind_migration_2880_test.go:367: BIZ_BASELINE_CODE=5
+    bind_migration_2880_test.go:368: BIZ_40001_KEPT=2
+    bind_migration_2880_test.go:369: BIZ_40003_KEPT=1
+    bind_migration_2880_test.go:370: BIZ_BINDMSG_PREFIX=0
+    bind_migration_2880_test.go:371: BIZ_EXACT_MSG=5
+    bind_migration_2880_test.go:372: BIZ_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2880_BusinessBranch (1.06s)
+    --- PASS: TestBindMigration2880_BusinessBranch/PENDING_PAYLOAD (0.00s)
+    --- PASS: TestBindMigration2880_BusinessBranch/WARNING_REASON (0.00s)
+    --- PASS: TestBindMigration2880_BusinessBranch/TRANSIT_ADDRESS (0.00s)
+    --- PASS: TestBindMigration2880_BusinessBranch/MEDIA_BATCH (0.00s)
+    --- PASS: TestBindMigration2880_BusinessBranch/FACE_REJECT_REASON (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.762s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796336769113 hold_ms=11279
+BIZ_CASES=5
+BIZ_BASELINE_CODE=5
+BIZ_40001_KEPT=2
+BIZ_40003_KEPT=1
+BIZ_BINDMSG_PREFIX=0
+BIZ_EXACT_MSG=5
+BIZ_SUBTESTS_FAIL=0
+BIZ_SUBTEST_PASS=5
+GO_TEST_EXIT=0
+RESULT: PASS

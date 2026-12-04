@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -200,7 +201,7 @@ func (h *InvoiceHandler) Submit(c *gin.Context) {
 	var req invoiceSubmitRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		log.Printf("[Invoice] invalid submit payload: %v", err)
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请求参数有误，请检查后重试"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 

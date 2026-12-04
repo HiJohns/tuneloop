@@ -29,6 +29,51 @@ func newInviteCode() string {
 	return hex.EncodeToString(b) // 16 hex chars
 }
 
+// inviteRoleLabels / inviteKindLabels — 邀请业务码 → 用户可见中文标签的**唯一码表**
+// （#3061）。新增邀请类型时只在这里补键；禁止在其它文件或前端再写第二份映射。
+var inviteRoleLabels = map[string]string{
+	"site_member":       "网点员工",
+	"site_admin":        "网点管理员",
+	"member":            "商户成员",
+	"merchant_member":   "商户成员",
+	"merchant_admin":    "商户管理员",
+	"merchant_staff":    "商户员工",
+	"platform_staff":    "平台员工",
+	"repair_technician": "维修师傅",
+}
+
+var inviteKindLabels = map[string]string{
+	"site_member":       "网点员工",
+	"merchant_member":   "商户成员",
+	"merchant_staff":    "商户员工",
+	"platform_staff":    "平台员工",
+	"repair_technician": "维修师傅",
+}
+
+// inviteRoleLabel 是邀请角色 → 用户可见中文标签的**唯一出口**（#3061）。
+//
+//  1. kind=platform_staff 优先：该 kind 的 role 被结构性复用为 site_member（O5），
+//     按 role 解析会得到「网点员工」（错标签）；
+//  2. 其余按 role 业务码解析（SendStaffInvite 不写 kind，只有 role）；
+//  3. role 未命中时用 kind 兜底（ApplySiteMembership 的 role 可能为空）；
+//  4. 仍未命中返回「成员」——**禁止**回显业务码（#3061 的缺陷形态就是直接把 role
+//     原样透给用户，前端 `role_label || role` 于是渲染出英文 `member`）。
+func inviteRoleLabel(kind, role string) string {
+	k := strings.ToLower(strings.TrimSpace(kind))
+	r := strings.ToLower(strings.TrimSpace(role))
+
+	if k == "platform_staff" {
+		return inviteKindLabels["platform_staff"]
+	}
+	if label, ok := inviteRoleLabels[r]; ok {
+		return label
+	}
+	if label, ok := inviteKindLabels[k]; ok {
+		return label
+	}
+	return "成员"
+}
+
 // ListMyPendingInvitations GET /api/user/invitations/pending — 我的待接受「定向」邀请（#2216）。
 // 匹配口径与 member_invite_2114 一致：invitee_user_id = 我，或（invitee_user_id IS NULL
 // 且 invitee_identifier ∈ {我的手机, 我的邮箱}）。不含邀请码；未登录/解析失败返回空列表。
@@ -74,12 +119,6 @@ func ListMyPendingInvitations(c *gin.Context) {
 		return
 	}
 
-	roleLabel := map[string]string{
-		"site_member":     "网点员工",
-		"merchant_member": "商户成员",
-		"merchant_staff":  "商户员工",
-		"platform_staff":  "平台员工",
-	}
 	type siteMeta struct{ name, orgID, tenantID string }
 	siteCache := map[string]siteMeta{}
 	siteMetaOf := func(id string) siteMeta {
@@ -121,10 +160,8 @@ func ListMyPendingInvitations(c *gin.Context) {
 			merchantName = merchantNameOf(inv.OrgID)
 			name = merchantName
 		}
-		label := roleLabel[inv.Role]
-		if label == "" {
-			label = inv.Role
-		}
+		// #3061：标签只能经 inviteRoleLabel 解析，禁止回显业务码（英文 member 曾由此透给用户）。
+		label := inviteRoleLabel(inv.Kind, inv.Role)
 		out = append(out, gin.H{
 			"id":            inv.ID,
 			"kind":          inv.Kind,
@@ -181,7 +218,7 @@ func AcceptInvite(c *gin.Context) {
 		Code string `json:"code" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("staff_invite", err)})
 		return
 	}
 
@@ -460,7 +497,7 @@ func SendStaffInvite(c *gin.Context) {
 		Role       string `json:"role"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("staff_invite", err)})
 		return
 	}
 	if strings.TrimSpace(req.Identifier) == "" {
@@ -520,7 +557,8 @@ func SendStaffInvite(c *gin.Context) {
 
 	services.Notify(db, tenantID, invitee.ID, "staff_invite",
 		"网点加入邀请",
-		fmt.Sprintf("邀请你加入网点「%s」（角色：%s），是否接受？", site.Name, role),
+		// #3061：正文角色必须走中文标签出口，不得透出 site_member 等业务码。
+		fmt.Sprintf("邀请你加入网点「%s」（角色：%s），是否接受？", site.Name, inviteRoleLabel("", role)),
 		invite.ID, "staff_invite", "staff_invite")
 
 	c.JSON(http.StatusCreated, gin.H{

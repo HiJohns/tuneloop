@@ -135,6 +135,27 @@ export default function FaceVerify() {
     }
   }
 
+  // #3006：weapp 静态状态统一出口——任何状态都能离开，无需先完成认证。
+  // 复用既有 goBack / goToProfile 语义（栈内无上级页时回「我的」，见 #2238/#2202）。
+  const renderExitControls = () => (
+    <View style={{ marginTop: 16, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <View
+        data-testid="face-verify-exit-back"
+        onClick={goBack}
+        style={{ paddingLeft: 24, paddingRight: 24, height: 40, borderRadius: 20, backgroundColor: '#915F38', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={{ fontSize: 14, color: '#fff' }}>返回</Text>
+      </View>
+      <Text
+        data-testid="face-verify-exit-profile"
+        onClick={goToProfile}
+        style={{ marginTop: 10, fontSize: 12, color: '#71717a' }}
+      >
+        暂不实名认证？前往退出登录
+      </Text>
+    </View>
+  )
+
   // Camera error handler
   const handleCameraError = (e) => {
     setCameraErr(e.detail?.errMsg || '摄像头授权失败，请在小程序设置中允许使用摄像头')
@@ -552,6 +573,7 @@ export default function FaceVerify() {
           <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8 }}>实名认证</Text>
             {renderStatusBar()}
+            {renderExitControls()}
           </View>
         </View>
       )
@@ -565,6 +587,7 @@ export default function FaceVerify() {
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8, display: 'block' }}>实名认证</Text>
             {renderStatusBar()}
             <Text style={{ fontSize: 13, color: '#6b7280', marginTop: 12, display: 'block' }}>加载中…</Text>
+            {renderExitControls()}
           </View>
         </View>
       )
@@ -602,6 +625,7 @@ export default function FaceVerify() {
                 {autoSubmitting ? '处理中...' : '发起微信核身'}
               </Button>
             </View>
+            {renderExitControls()}
           </View>
         </View>
       )
@@ -622,9 +646,7 @@ export default function FaceVerify() {
           <Text style={{ fontSize: 13, color: '#52525b', textAlign: 'center', lineHeight: '20px', marginBottom: 28 }}>
             实名认证需要录制动态视频（活体检测），电脑版微信不支持视频录制。请使用手机微信打开本小程序完成实名认证。
           </Text>
-          <View onClick={goBack} style={{ paddingLeft: 32, paddingRight: 32, height: 44, borderRadius: 22, backgroundColor: '#915F38', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 14, color: '#fff' }}>返回</Text>
-          </View>
+          {renderExitControls()}
         </View>
       )
     }

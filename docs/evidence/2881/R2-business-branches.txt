@@ -1,0 +1,51 @@
+# build=1.0.ad7b064 # commit=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8 # dirty=false
+GENERATED_AT_HEAD=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+FIX_REF=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796378928997 wait_ms=87
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=87
+[WARNING] No .env file found in common paths
+2026/12/04 10:08:54 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881 sslmode=disable
+2026/12/04 10:08:55 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881
+2026/12/04 10:08:55 [DB] Connected to database 'tuneloop_test_2881'
+=== RUN   TestBindMigration2881_BusinessBranch
+2026/12/04 10:08:55 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881 sslmode=disable
+2026/12/04 10:08:55 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881
+2026/12/04 10:08:55 [DB] Connected to database 'tuneloop_test_2881'
+
+2026/12/04 10:08:56 [32m/tmp/opencode/tuneloop/wt-2881/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[621.015ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestBindMigration2881_BusinessBranch/REPAIR_QUOTE
+=== RUN   TestBindMigration2881_BusinessBranch/REPAIR_RECEIVE
+=== RUN   TestBindMigration2881_BusinessBranch/REPAIR_ADD_LEG_FEE
+=== RUN   TestBindMigration2881_BusinessBranch/REPAIR_ADJUST
+=== RUN   TestBindMigration2881_BusinessBranch/REPAIR_REVIEW
+=== RUN   TestBindMigration2881_BusinessBranch/TRANSIT_RECEIVE
+=== RUN   TestBindMigration2881_BusinessBranch/TRANSIT_REPACK
+=== RUN   TestBindMigration2881_BusinessBranch/RENTAL_CALCULATE
+=== NAME  TestBindMigration2881_BusinessBranch
+    bind_migration_2881_test.go:415: BIZ_CASES=8
+    bind_migration_2881_test.go:416: BIZ_BASELINE_CODE=8
+    bind_migration_2881_test.go:417: BIZ_40001_KEPT=2
+    bind_migration_2881_test.go:418: BIZ_BINDMSG_PREFIX=0
+    bind_migration_2881_test.go:419: BIZ_CJK=8
+    bind_migration_2881_test.go:420: BIZ_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2881_BusinessBranch (0.88s)
+    --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_QUOTE (0.00s)
+    --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_RECEIVE (0.00s)
+    --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_ADD_LEG_FEE (0.00s)
+    --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_ADJUST (0.00s)
+    --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_REVIEW (0.00s)
+    --- PASS: TestBindMigration2881_BusinessBranch/TRANSIT_RECEIVE (0.00s)
+    --- PASS: TestBindMigration2881_BusinessBranch/TRANSIT_REPACK (0.00s)
+    --- PASS: TestBindMigration2881_BusinessBranch/RENTAL_CALCULATE (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	1.607s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796378936237 hold_ms=7240
+BIZ_CASES=8
+BIZ_BASELINE_CODE=8
+BIZ_40001_KEPT=2
+BIZ_BINDMSG_PREFIX=0
+BIZ_CJK=8
+BIZ_SUBTESTS_FAIL=0
+GO_TEST_EXIT=0
+RESULT: PASS

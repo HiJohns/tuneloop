@@ -1,0 +1,9 @@
+# build=1.0.2b7fffcd8 # commit=2b7fffcd8493867e80aa58ebc1d09d874e113c8f # dirty=false
+GENERATED_AT_HEAD=2b7fffcd8493867e80aa58ebc1d09d874e113c8f
+SCAN_EXIT=0
+# scan_report_exit=0
+NEW=0
+NEW_EXPR=0
+PARSE_ERROR=0
+R4_OK=1
+# RESULT=PASS

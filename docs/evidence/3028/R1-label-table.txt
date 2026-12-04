@@ -1,0 +1,25 @@
+# build=1.0.46153e27f # commit=46153e27f506ffc13dd28ffbc7868bb035cd53b5 # dirty=false
+GENERATED_AT_HEAD=bebcae2511788cd2cf17ee56ed085f6e96f13152
+# 11 个 required 面字段的称呼（Accepted Plan §2.1）：JSON 名与 Go 字段名双写法同值、
+# required 面/类型错误面逐字命中、全表无 ASCII、未登记字段仍兜底 JSON 名
+ROW_3028 category_id=分类
+ROW_3028 technician_id=维修师傅
+ROW_3028 encrypted_data=手机号密文
+ROW_3028 iv=加密向量
+ROW_3028 leg=物流段数
+ROW_3028 new_quote_cents=新报价金额
+ROW_3028 incurred_cents=已发生金额
+ROW_3028 rating=评分
+ROW_3028 days=租赁天数
+ROW_3028 refresh_token=刷新令牌
+ROW_3028 merge_ticket=合并凭证
+LABELS_3028=11
+LABEL_ASCII_LEAK=0
+LABELS_TOTAL=232
+REQUIRED_MSGS=11
+TYPE_MSGS=11
+UNKNOWN_FALLBACK=1
+# TESTS_EXECUTED=1
+# TESTS_PASSED=1
+TEST_EXIT=0
+RESULT: PASS

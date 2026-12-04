@@ -11,6 +11,8 @@ export const criticalRoutes = [
     name: 'H5 /checkout',
     pattern: '/checkout',
     entry: '/checkout?id=inst-1',
+    // #2964：顾客域路由，身份前提显式（markers/断言不变）
+    token: 'customer',
     // #2352: 确认页不再含押金档位选择器（档位改在支付页选择）；
     // 标记改为确认页稳定元素（费用明细 + 提交订单）。
     markers: ['费用明细', '提交订单', '应付总额'],
@@ -20,6 +22,7 @@ export const criticalRoutes = [
     name: 'H5 /checkout (zero deposit)',
     pattern: '/checkout',
     entry: '/checkout?id=inst-zero',
+    token: 'customer',
     markers: ['费用明细', '提交订单', '应付总额'],
     load: () => import('../../src/pages/checkout'),
   },
@@ -27,8 +30,42 @@ export const criticalRoutes = [
     name: 'H5 /payment',
     pattern: '/payment',
     entry: '/payment?type=rent&id=order-1',
+    token: 'customer',
     marker: '支付确认',
     load: () => import('../../src/pages/Payment'),
+  },
+  // #2964：同一路由的员工身份行——直链/历史链接必须渲染阻断视图（不渲染下单/支付控件）。
+  {
+    name: 'H5 /checkout (staff blocked)',
+    pattern: '/checkout',
+    entry: '/checkout?id=inst-1',
+    token: 'staff',
+    markers: ['员工账户不支持下单'],
+    load: () => import('../../src/pages/checkout'),
+  },
+  {
+    name: 'weapp checkout (staff blocked)',
+    pattern: '/weapp-checkout',
+    entry: '/weapp-checkout?id=inst-1',
+    token: 'staff',
+    markers: ['员工账户不支持下单'],
+    load: () => import('../../src/pages-weapp/checkout'),
+  },
+  {
+    name: 'H5 /payment (staff blocked)',
+    pattern: '/payment',
+    entry: '/payment?type=rent&id=order-1',
+    token: 'staff',
+    markers: ['员工账户不支持支付'],
+    load: () => import('../../src/pages/Payment'),
+  },
+  {
+    name: 'weapp payment (staff blocked)',
+    pattern: '/weapp-payment',
+    entry: '/weapp-payment?type=rent&id=order-1',
+    token: 'staff',
+    markers: ['员工账户不支持支付'],
+    load: () => import('../../src/pages-weapp/payment'),
   },
   {
     name: 'H5 /order/:id',
@@ -70,6 +107,7 @@ export const criticalRoutes = [
     name: 'weapp checkout',
     pattern: '/weapp-checkout',
     entry: '/weapp-checkout?id=inst-1',
+    token: 'customer',
     // #2352: weapp 确认页同样移除押金档位选择器（档位在支付页自选）；
     // 标记改为确认页稳定元素（费用明细 + 提交订单）。
     markers: ['费用明细', '提交订单', '应付总额'],
@@ -79,6 +117,7 @@ export const criticalRoutes = [
     name: 'weapp checkout (zero deposit)',
     pattern: '/weapp-checkout',
     entry: '/weapp-checkout?id=inst-zero',
+    token: 'customer',
     markers: ['费用明细', '零押金', '应付总额'],
     load: () => import('../../src/pages-weapp/checkout'),
   },
@@ -86,6 +125,7 @@ export const criticalRoutes = [
     name: 'weapp payment',
     pattern: '/weapp-payment',
     entry: '/weapp-payment?type=rent&id=order-1',
+    token: 'customer',
     marker: '支付确认',
     load: () => import('../../src/pages-weapp/payment'),
   },

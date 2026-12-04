@@ -7,6 +7,8 @@ import { apiFetch , resolveErrorMessage } from '../services/api'
 import { env, dialog } from '../platform'
 import { creditGate, buildAssessmentRoute } from '../utils/creditFlow.mjs'
 import { guarantorsApi } from '../services/api'
+import { isStaffRole } from '../utils/role'
+import { postMembershipLanding } from '../utils/identityGate'
 import QRCode from 'qrcode'
 
 const baseUrl = env.apiBaseUrl
@@ -38,7 +40,12 @@ export default function Payment() {
   // #2357（Owner 2026-11-15 改判）：档位在「确认订单页」选定并随下单提交，
   // 支付页只按订单已定档位展示金额，不再二次选择（原位置在页面最底部，不易发现）。
 
+  // #2964：支付页属顾客域。员工身份（isStaffRole，JWT oid/tid/role）只渲染阻断视图；
+  // 两个数据 effect 首行短路，员工态不发 /pay/calculate 与 /orders/:id/credit-status。
+  const isStaff = isStaffRole()
+
   useEffect(() => {
+    if (isStaff) return
     if (!pType) return
     const fetchData = async () => {
       if (pType === 'appeal') {
@@ -70,6 +77,7 @@ export default function Payment() {
 
   // #2327 S4: 租金支付页拉取信用状态（无该接口时静默降级，不影响其他支付类型）。
   useEffect(() => {
+    if (isStaff) return
     if (pType !== 'rent' || !pId) return
     let cancelled = false
     ;(async () => {
@@ -82,6 +90,23 @@ export default function Payment() {
     return () => { cancelled = true }
   }, [pType, pId])
 
+  if (isStaff) {
+    return (
+      <div
+        data-testid="payment-staff-blocked"
+        style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}
+      >
+        <div style={{ fontSize: 64, opacity: 0.2, lineHeight: '72px' }}>💳</div>
+        <div style={{ fontSize: 16, fontWeight: 900, color: '#3f3f46', textAlign: 'center' }}>员工账户不支持支付</div>
+        <div style={{ fontSize: 13, color: '#a1a1aa', textAlign: 'center' }}>请切换到顾客身份后使用</div>
+        <div
+          data-testid="payment-staff-go-home"
+          onClick={() => navigate('/')}
+          style={{ marginTop: 8, color: '#2563eb', fontWeight: 700, fontSize: 14, borderBottom: '1px solid #2563eb', paddingBottom: 2 }}
+        >去首页</div>
+      </div>
+    )
+  }
   if (loading) {
     return <div className="h-screen flex items-center justify-center">
       <span className="text-zinc-400">{t("加载中...")}</span>
@@ -364,11 +389,12 @@ export default function Payment() {
     }
   }
 
-  // #1753: 支付成功后跳转。membership → 个人中心；其他 → 成功页。
+  // #1753: 支付成功后跳转。membership → 首页；其他 → 成功页。
   function afterPaySuccess(orderIdForSuccess) {
     if (pType === 'membership') {
-      // #1924: 注册支付保费后必须完成实名核身（自拍+视频）。
-      navigate('/face-verify', { replace: true })
+      // #3005 D4: 注册支付保费后不再强制进核身页——提示可稍后认证，回首页继续办事。
+      dialog.toast('会员费已支付，可稍后完成实名认证')
+      navigate(postMembershipLanding(false), { replace: true })
     } else {
       navigate(`/success?order_id=${orderIdForSuccess}`, { replace: true })
     }

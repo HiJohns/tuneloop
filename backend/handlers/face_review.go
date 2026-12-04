@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -265,7 +266,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		SecondDocType   string `json:"second_doc_type"`   // #1924: 员工审核时指定第二证件类型（student/teacher/work/other）
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "action must be approve or reject"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	if req.Action == "reject" && req.Reason == "" {

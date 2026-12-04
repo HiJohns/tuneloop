@@ -1,0 +1,50 @@
+# build=1.0.26c80b34de07 # commit=26c80b34de07e467c9311feffeb64777d3514d6a # dirty=false
+GENERATED_AT_HEAD=26c80b34de07e467c9311feffeb64777d3514d6a
+gofmt: clean
+    public_instruments_sort_3047_test.go:298: SORT3047_TOKEN FIXTURE_ROWS=22
+    public_instruments_sort_3047_test.go:336: SORT3047_TOKEN FIXTURE_INTEGRITY=1
+    public_instruments_sort_3047_test.go:348: SORT3047_TOKEN ASC_MATCH=1
+    public_instruments_sort_3047_test.go:349: SORT3047_TOKEN DESC_MATCH=1
+    public_instruments_sort_3047_test.go:437: SORT3047_TOKEN CLASS_SPLIT=3
+    public_instruments_sort_3047_test.go:438: SORT3047_TOKEN PRICE_MATCH=1
+    public_instruments_sort_3047_test.go:486: SORT3047_TOKEN FIXTURE_CASES_OK=1
+    public_instruments_sort_3047_test.go:520: SORT3047_TOKEN PREFIX_TUPLE_OK=1
+    public_instruments_sort_3047_test.go:551: SORT3047_TOKEN ROUND_HALF_UP_OK=1
+    public_instruments_sort_3047_test.go:561: SORT3047_TOKEN STABLE_ORDER=1
+    public_instruments_sort_3047_test.go:597: SORT3047_TOKEN EXCLUDED_OK=1
+    public_instruments_sort_3047_test.go:623: SORT3047_TOKEN BAD_PRICING_OK=1
+    public_instruments_sort_3047_test.go:638: SORT3047_TOKEN DEFAULT_ORDER_SAME=1
+    public_instruments_sort_3047_test.go:639: SORT3047_TOKEN UNKNOWN_SORT_DEFAULT=1
+--- PASS: TestPublicInstrumentsPriceSort3047 (0.90s)
+ok  	tuneloop-backend/handlers	1.548s
+FIXTURE_ROWS=22
+FIXTURE_INTEGRITY=1
+ASC_MATCH=1
+DESC_MATCH=1
+CLASS_SPLIT=3
+STABLE_ORDER=1
+PRICE_MATCH=1
+BAD_PRICING_OK=1
+EXCLUDED_OK=1
+DEFAULT_ORDER_SAME=1
+UNKNOWN_SORT_DEFAULT=1
+FIXTURE_CASES_OK=1
+PREFIX_TUPLE_OK=1
+ROUND_HALF_UP_OK=1
+TEST_EXIT=0
+FAIL
+FAIL	tuneloop-backend/handlers	1.487s
+FAIL
+NEG_CONCAT_EXIT=1
+NEG_CONCAT_RED=1
+FAIL
+FAIL	tuneloop-backend/handlers	1.568s
+FAIL
+NEG_ROUND_EXIT=1
+NEG_ROUND_RED=1
+VERIFY_HIT=22
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

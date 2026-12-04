@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "issue": 2880,
+  "build": "1.0.9cf300e",
+  "commit": "9cf300e42d831a43baba48d8989fe1a624ee905f",
+  "dirty": false,
+  "plan_sha256": "e7298e751256daecd94f21c899a773a852dccff745566b028c7c7795c432c7c7",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2880 (branch issue-2880, base origin/develop 4e45d3425); Postgres 127.0.0.1:15433 db tuneloop_test_2880 via testfixtures.SetupTestDB; Go toolchain /usr/local/go; host heavy-lock via heavy-run.sh (scope host, timeout 3600); scratch TMPDIR/GOTMPDIR $HOME/.cache/gobuild-2880 outside the quota-bound /tmp tmpfs; no frontend involved",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2880.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2880/R1-bind-failures.txt"
+      ],
+      "assert": "exit 0 且含 BIND_CASES=19、BIND_400=19、BIND_40002=19、BIND_MSG_FROM_BINDMSG=19、BIND_ERRTEXT_LEAK=0、BIND_CJK=19、BIND_SUBTESTS_FAIL=0",
+      "actual": "PASS：19 处绑定支（17 纯绑定 + 2 混合的绑定支）全部 HTTP 400 + code 19 + message 恰等于 '参数不合法：' + bindmsg.FieldLabel(<Go 字段名>) + tag 后缀（派生比较全等 19/19），err 原文特征串泄漏计数 0，中文文案 19/19，子例全绿 19/19。子例：TRANSIT_SITE_CREATE / TRANSIT_SITE_UPDATE / TRANSIT_MEMBER_ROLE / TRANSIT_ROUTE / OUTBOUND / PENDING_ORDER / FORWARDING_LAST_MILE / INVOICE_SUBMIT / MERCHANT_INVOICE_REPLY / QUOTE / WARNING / LOSS_REGISTER / LOSS_RESTORE / MEDIA_DISPLAY / LABEL_CREATE / LABEL_MERGE / AUDIT_EXPORT / CONFIRM_REJECT / FACE_REVIEW",
+      "expected": "PASS（7 token）",
+      "negative": "任一站仍 40001 / err 原文 / 自建文案 → FAIL",
+      "negative_result": "R5 的 pre-fix 段即实测负例：同一用例在 base 树 4e45d3425 上 19/19 子例全红（BIND_40002=8、BIND_MSG_FROM_BINDMSG=0、BIND_ERRTEXT_LEAK=8），说明断言对修前行为敏感；把任一分支改回 err.Error() 会让 BIND_ERRTEXT_LEAK 变正",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2880.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2880/R2-business-branches.txt"
+      ],
+      "assert": "exit 0 且含 BIZ_CASES=5、BIZ_BASELINE_CODE=5、BIZ_40001_KEPT=2、BIZ_40003_KEPT=1、BIZ_BINDMSG_PREFIX=0、BIZ_EXACT_MSG=5",
+      "actual": "PASS：5 处业务支保持修前码且文案逐字相等（BIZ_EXACT_MSG=5、BIZ_BASELINE_CODE=5）—— payload 空 → 40002/请提供待处理订单数据；reason 空 → 40001/请求参数有误，请填写预警原因（D9 前缀未删，TestErrorMessages2639 的精确相等断言在 R6 同时为绿）；address 置空 → 40001/address/phone 不可为空；缺 batch_id → 40003/batch_id is required；reject 无 reason → 40002/reason is required for reject。无一条以 '参数不合法：' 开头（BIZ_BINDMSG_PREFIX=0），子例全绿 5/5",
+      "expected": "PASS（6 token）",
+      "negative": "业务支改码/走 bindmsg / 改文案（含给 warning 删 请求参数有误， 前缀）→ FAIL",
+      "negative_result": "把任一业务支并回 'err != nil ||' 会让 BIZ_BINDMSG_PREFIX 变正并破坏 BIZ_CASES；把 warning 文案改成 '请填写预警原因' 会让 BIZ_EXACT_MSG 从 5 掉到 4，并同时让 #2639 的 message != wantMsg 精确断言在 R6 判红（本单已实测该文案差异）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2880.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2880/R3-optional-body.txt"
+      ],
+      "assert": "exit 0 且含 OPT_CASES=2、OPT_EOF_DEFAULT=2、OPT_BAD_JSON_40002=2、OPT_40400_KEPT=2",
+      "actual": "PASS：2 处可选 body —— 空 body 仍走修前默认路径（OPT_EOF_DEFAULT=2、OPT_40400_KEPT=2，会话不存在仍是 40400 未被改码）；坏 JSON 不再被吞，返回 400 + 40002 + bindmsg.SyntaxMessage（OPT_BAD_JSON_40002=2）",
+      "expected": "PASS（4 token）",
+      "negative": "空 body 被拒 / 坏 JSON 静默 / 40400 被改 → FAIL",
+      "negative_result": "修前 base 树是 '_ = c.ShouldBindJSON(&req)'（静默吞错）：在 base 树上跑 R3 的坏 JSON 分支会停在 40400 而非 40002；若把 io.EOF 也当失败，空 body 会得到 40002 而非 40400（OPT_EOF_DEFAULT=0）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2880.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2880/R4-gate-report.txt"
+      ],
+      "assert": "exit 0 且含 SCOPE_VIOLATION=0、SCOPE_ALLOWLISTED=0、UNRESOLVED=0、ANCHOR_MISS=0、DELTA_HANDWRITTEN_OK>=21、PRECONDITION_FAIL=0 且 SCOPE_OK>=21",
+      "actual": "PASS：scripts/scan-bind-code.sh --report 对 §0 的 21 处站点逐一报 OK（SCOPE_OK=21、SCOPE_MISSING=0），SCOPE_VIOLATION=0、SCOPE_ALLOWLISTED=0、UNRESOLVED=0、ANCHOR_MISS=0；DELTA_HANDWRITTEN_OK=21 由 docs/ops/bind-handwritten-baseline.txt 的冻结锚点与本轮 OK 行逐条匹配得出（未写死）",
+      "expected": "PASS（7 token）",
+      "negative": "站点未全 OK / 新增 allowlist / UNRESOLVED>0 → FAIL",
+      "negative_result": "PRECONDITION_FAIL=1 在 --report 缺 HANDWRITTEN_BIND_SITES= 时强制 FAIL（不得自造指标）；实测负例：保留 instrument_loss.Register 的 '|| body.ResponsibleParty == \"\"' 死子句会被 classify_pure 判 VIOLATION_MIXED → SCOPE_VIOLATION 变正、SCOPE_OK<21；forwarding_session 两处 '_ =' 未改造则判 UNRESOLVED（exit 2）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2880.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2880/R5-red-green.txt"
+      ],
+      "assert": "exit 0 且含 RED_EXIT=1、RED_DECISIVE=1、GREEN_EXIT=0、SELF_TEST_HANDWRITTEN_RED=1、SELFTEST_EXIT=0",
+      "actual": "PASS：base 树（git archive 4e45d3425，仅拷入 backend/handlers/bind_migration_2880_test.go）跑 TestBindMigration2880_BindFailure 退出 1 且 19/19 子例失败（BIND_40002=8、BIND_MSG_FROM_BINDMSG=0、BIND_ERRTEXT_LEAK=8）；修后树同一用例 GREEN_EXIT=0；闸门自检 SELF_TEST_HANDWRITTEN_RED=1、SELFTEST_EXIT=0",
+      "expected": "PASS（5 token）",
+      "negative": "base 树也绿 / 修后树红 / 夹具判绿 → FAIL",
+      "negative_result": "RED_FAIL_SUBTESTS=19 与 BIND_CASES=19 相等，说明每条断言都真实命中修前差异而非恒真/恒假；闸门自检 8 个夹具覆盖 VIOLATION_PURE/MIXED/UNHANDLED 与伪附（SELF_TEST_FALSE_ATTACH=0）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2880.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2880/R6-regression-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、ASCII_NEW=0、REGRESSION_EXIT=0、REGRESSION_CASES>=22、REGRESSION_PINNED=2、REGRESSION_FAILS=0",
+      "actual": "PASS：go build ./... 退出 0；scripts/scan-ascii-messages.sh --check 退出 0 且 NEW_ASCII=0；同族既有用例 94 例全部通过（REGRESSION_FAILS=0），其中 pinned 两例均绿（REGRESSION_PINNED=2）：F7 翻转后的 TestCreateAdminTransitSiteValidation（code 40002 + 地址不能为空）与 TestErrorMessages2639（warning 业务支文案逐字不变）",
+      "expected": "PASS（6 token）",
+      "negative": "编译失败 / ASCII 新增 / 回归红（含 F7 未翻转）/ pinned 用例缺跑 / 集合 0 例 → FAIL",
+      "negative_result": "F7 未翻转时 TestCreateAdminTransitSiteValidation 断言 '必填' 与实测 '参数不合法：地址不能为空' 冲突 → 实测红（'\"参数不合法：地址不能为空\" does not contain \"必填\"'）；warning 文案若删 '请求参数有误，' 前缀 → TestErrorMessages2639 精确相等断言红；REGRESSION_PINNED<2 时即使其它用例全绿也 FAIL，避免 pinned 用例被静默移出集合",
+      "pass": true
+    }
+  ]
+}
