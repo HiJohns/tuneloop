@@ -1770,7 +1770,7 @@ POST /api/confirmation-sessions/:id/reject
 1. **展示价（元）** = `pricing.tiers[].daily_rate` 的**最小正值**（`daily_rate` 允许 JSON 数字或数字字符串）；
 2. 无有效档位 → 回退 `daily_rate_cents / 100`（该字段本身由 `base_daily_rate` 优先、其次 `pricing.daily_rent` 派生）；
 3. 两者皆无（或 ≤0）→ 判为「无价」；
-4. 比较前统一 `ROUND(x, 2)`（对齐前端 `Number(raw.toFixed(2))`），避免 9.004 / 9.005 类双端反序。
+4. **排序价与卡片展示价是同一个值**：**十进制 half-up 保留 2 位**（PG `ROUND(numeric, 2)` 语义）；前端由 `frontend-mobile/src/utils/pricing.js::roundYuanHalfUpTwo` 实现同一口径，**不得**用 `Number(raw.toFixed(2))`——双精度舍入在 `1.005`/`2.675` 上给出 `1.00`/`2.67`，与 PG 的 `1.01`/`2.68` 分叉（#2355 红线：显示价 ≠ 排序价）。
 
 **三段分段（顺序固定，`price_desc` 只反转第 1 段）**：
 
@@ -1780,7 +1780,9 @@ POST /api/confirmation-sessions/:id/reject
 | 类 1 | `available` 且**无价** | 稳定序 |
 | 类 2 | **非** `available` | 稳定序，恒排于类 0/1 之后（`price_desc` 也不整体反转） |
 
-**稳定序**：`sn ASC, id ASC`（`sn` 为 NULL 时按空字符串处理，与前端 `stableKey` 的 `''` 语义一致；同价/无价/非可租均使用它，同一查询重复调用顺序一致）。
+**稳定序**：`sn ASC, id ASC`（两列**元组**比较；`sn` 为 NULL/空串时按 `''` 处理）。同价/无价/非可租均使用它，同一查询重复调用顺序一致。**禁止**用 `「sn + id」` 拼接字符串比较——该写法在 `SN-1` / `SN-10` 这类前缀关系上会把 `SN-10` 排到 `SN-1` 之前，与服务端元组序相反（#3056）。
+
+> `sort_modes` 的期望序列由共享夹具 `backend/testdata/public_instruments_price_sort.json` 拥有；**双端都不许按实测输出回填**（否则负例注入不再转红，验收不成立）。
 
 **可见性**：`sort` 模式下服务端**排除** `stock_status IN ('archived','lost')`（与前端 `normalizeHomeInstrumentPages` 的丢弃语义一致，保证 `total` 与实际页长自洽）。本端点**不新增** `exclude_status` 参数。
 
