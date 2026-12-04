@@ -3696,7 +3696,7 @@ const AssetCard: React.FC<AssetCardProps> = (props) => {
 
 **小程序实现**:
 ```html
-<!-- doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：未立项（features.md 无对应功能行） -->
+<!-- doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明） -->
 <view class="ownership-progress">
   <view class="progress-ring" style="--progress: {{progress}}%">
     <text class="progress-text">{{accumulated}}/{{total}} 个月</text>
@@ -3719,7 +3719,7 @@ const AssetCard: React.FC<AssetCardProps> = (props) => {
 
 **PC 端实现**:
 ```tsx
-// doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：未立项（features.md 无对应功能行）
+// doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明）
 import { Progress, Button } from 'antd';
 
 interface OwnershipProgressBarProps {
