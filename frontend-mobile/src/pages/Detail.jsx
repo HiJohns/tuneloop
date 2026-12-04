@@ -291,7 +291,8 @@ export default function Detail() {
           <View className="bg-white rounded-2xl p-4 shadow-sm mb-3 flex flex-col" style={{ gap: 8 }}>
             <View className="flex justify-between items-start w-full">
               <View className="flex-1 min-w-0 pr-4">
-                <Text className="block text-2xl font-black text-black tracking-wide truncate">{instrument.name || instrument.sn}</Text>
+                {/* #2967: detail-title 仅作测试锚点，标题样式（truncate 单行省略）保持 #1842 契约 */}
+                <Text data-testid="detail-title" className="block text-2xl font-black text-black tracking-wide truncate">{instrument.name || instrument.sn}</Text>
               </View>
               <View className="flex-shrink-0 whitespace-nowrap text-right">
                 <Text className="text-base tracking-tight">
@@ -307,6 +308,13 @@ export default function Detail() {
               )}
               <Text className="text-base tracking-tight">
                 日租 ¥{formatCents(Number(dailyRent || 0))}/日
+              </Text>
+            </View>
+            {/* #2967: 识别码全文只读行（标题单行省略保持 #1842；公开详情接口无 name，标题即识别码） */}
+            <View className="flex items-start text-xs text-zinc-500 font-bold" style={{ gap: 8, marginTop: 8 }}>
+              <Text className="flex-shrink-0">识别码</Text>
+              <Text data-testid="detail-sn" className="flex-1 min-w-0" style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>
+                {instrument.sn || '—'}
               </Text>
             </View>
             <View className="border-t border-zinc-100 pt-3 flex justify-between items-center text-xs text-zinc-500 font-bold">

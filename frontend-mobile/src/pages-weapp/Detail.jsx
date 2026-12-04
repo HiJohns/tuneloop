@@ -269,7 +269,8 @@ export default function Detail() {
           {/* Card A: Instrument info + deposit */}
           <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', marginBottom: 12 }}>
             {/* #1842: 标题独占整行（单行省略）——押金不再与标题同行，杜绝长标题交叠 */}
-            <Text style={{ display: 'block', width: '100%', fontSize: 24, fontWeight: '900', color: '#000', letterSpacing: '0.025em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{instrument.name || instrument.sn}</Text>
+            {/* #2967: detail-title 仅作测试锚点；标题样式（nowrap+ellipsis 单行省略）保持 #1842 契约 */}
+            <Text data-testid="detail-title" style={{ display: 'block', width: '100%', fontSize: 24, fontWeight: '900', color: '#000', letterSpacing: '0.025em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{instrument.name || instrument.sn}</Text>
             <View style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, width: '100%' }}>
               <View style={{ display: 'flex', alignItems: 'center', flexShrink: 1, minWidth: 0 }}>
                 {levelName && (
@@ -286,6 +287,13 @@ export default function Detail() {
                   押金 ¥{formatCents((deposit || 0))} <Text style={{ color: '#a1a1aa', fontWeight: '400' }}>❯</Text>
                 </Text>
               </View>
+            </View>
+            {/* #2967: 识别码全文只读行（内联样式：weapp 不依赖 Tailwind 任意值/变体类） */}
+            <View style={{ display: 'flex', alignItems: 'flex-start', marginTop: 8, gap: 8 }}>
+              <Text style={{ fontSize: 12, color: '#71717a', fontWeight: 700, flexShrink: 0 }}>识别码</Text>
+              <Text data-testid="detail-sn" style={{ fontSize: 12, color: '#71717a', fontWeight: 700, flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-all' }}>
+                {instrument.sn || '—'}
+              </Text>
             </View>
             <View style={{ borderTop: '1px solid #f4f4f5', paddingTop: 12, marginTop: 12, display: 'flex', flexDirection: 'column', fontSize: 12, color: '#71717a', fontWeight: '700' }}>
               <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
