@@ -1,7 +1,7 @@
 {
   "issue": 3001,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3001/tmp/pre-ready-3001.HGBhse/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3001/tmp/pre-ready-3001.E9qiFV/plan.md",
   "plan_sha256": "ae1fd95af2a7d195400feac10fb93d989dcf625e233cf4525b67df172413aefb",
   "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/3001/work-summary.md",
-  "timestamp": "20261204-072019",
+  "timestamp": "20261204-072132",
   "checks": [
     {
       "id": "P1",
@@ -19,13 +19,13 @@
     },
     {
       "id": "P2",
-      "status": "FAIL",
-      "detail": "Work Summary does not cover the matrix:; row has no status cell: R1 README 项目结构树：每条被列出的路径在 fix commit 树中存在，且不再出现已删除路径; row has no status cell: R2 ui.md §3.4 / §3.5 菜单结构小节的 fence 路径注释指向真实 owner（App.jsx + menuPermissions.js），不再出现 layouts 假路径; row has no status cell: R3 修前红样（同一 checker 对 BASE_REF 文档判红），证明判据可证伪而非恒真; row has no status cell: R4 pre-ready 门禁（静态 + 证据完整性）"
+      "status": "PASS",
+      "detail": "Work Summary covers all 4 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: backend/handlers/user.go changed-files.txt docs/evidence/3001/pre-ready-3001.json docs/prerelease-guide.md docs/topics/iam/iam.md docs/{features,api,ui,iam}.md evidence.json frontend-mobile/{pages,components,app.js} plan.md pre-ready-3001.json summary.fail=0 summary.result=PASS work-summary.md"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R1: assert does not match the plan contract; R1: expected does not match the plan contract; R1: negative does not match the plan contract; R2: assert does not match the plan contract; R2: expected does not match the plan contract; R2: negative does not match the plan contract; R3: assert does not match the plan contract; R3: expected does not match the plan contract; R3: negative does not match the plan contract; R4: assert does not match the plan contract; R4: artifact not found: docs/evidence/3001/pre-ready-3001.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 4 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/3001/pre-ready-3001.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (4 artifacts)"
     },
     {
       "id": "P18",
@@ -74,8 +74,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope)"
     },
     {
       "id": "P6",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-3001: docs/evidence/3001/pre-ready-3001.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3001"
     }
   ]
 }

@@ -49,7 +49,7 @@
 ### Pre-ready gate
 
 - 命令：`bash ~/.config/opencode/scripts/pre-ready-check.sh 3001 --summary-file docs/evidence/3001/work-summary.md --changed-files docs/evidence/3001/changed-files.txt --evidence-file docs/evidence/3001/evidence.json --report docs/evidence/3001/pre-ready-3001.json`
-- 结果：首次运行 PASS 后回填（见 `docs/evidence/3001/pre-ready-3001.json`）。
+- 结果：`RESULT: PASS`（报告：`docs/evidence/3001/pre-ready-3001.json`；P12/P13/P14/P15(N/A)/P17/P19/P20 全 PASS，P6 变更文件均在计划 Files 内，P5 由 Gate-Board #2450 批次承担）。
 
 ### 人工/部署侧
 
