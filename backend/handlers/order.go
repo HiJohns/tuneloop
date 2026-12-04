@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -768,7 +770,12 @@ func PayOrder(c *gin.Context) {
 		DepositTier     string   `json:"deposit_tier"`  // #2352 Rev.2 D3: 支付页自选 full|reduced（zero 仅 0 押金乐器）
 		GuarantorIDs    []string `json:"guarantor_ids"` // reduced 必须 2 位
 	}
-	_ = c.ShouldBindJSON(&req)
+	// #2881：body 可选（weapp 支付可只带部分字段）。io.EOF = 未传 body，保持原默认语义；
+	// 其它绑定错误（坏 JSON / 字段类型错）必须拒绝，不得静默当作未传（禁止静默吞错）。
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
 
 	// Find order and check status
 	var order models.Order
@@ -953,7 +960,11 @@ func ReturnOrder(c *gin.Context) {
 		Photos         []string `json:"photos"`
 	}
 	// Body is optional for weapp (will fill logistics later)
-	c.ShouldBindJSON(&req)
+	// #2881：io.EOF = 未传 body（weapp 稍后补物流）→ 保持可选；坏 JSON / 类型错 → 400/40002 + bindmsg
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
 
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
@@ -1313,7 +1324,12 @@ func StaffCancelOrder(c *gin.Context) {
 	var req struct {
 		Reason string `json:"reason"`
 	}
-	_ = c.ShouldBindJSON(&req)
+	// #2881：reason 可空（body 可选）。io.EOF = 未传 → 保持 reason 空；
+	// 坏 JSON / 类型错 → 400/40002 + bindmsg（禁止静默吞错）。
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
 
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
@@ -1733,7 +1749,8 @@ func AdminUpdateOrder(c *gin.Context) {
 		ReturnedAt  string `json:"returned_at"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		// #2881：绑定失败统一走 bindmsg
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -448,7 +449,8 @@ func (h *RepairServiceHandler) Create(c *gin.Context) {
 		TechnicianID     string   `json:"technician_id"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		// #2881：绑定失败统一走 bindmsg（中文点名，不回传 Go/JSON 内部措辞）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
@@ -805,7 +807,8 @@ func (h *RepairServiceHandler) SelectTechnician(c *gin.Context) {
 		TechnicianID string `json:"technician_id" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择维修师傅"})
+		// #2881：绑定失败统一走 bindmsg（必填/类型错误点名字段）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
@@ -893,7 +896,8 @@ func (h *RepairServiceHandler) Reassign(c *gin.Context) {
 		Reason       string `json:"reason"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择维修师傅"})
+		// #2881：绑定失败统一走 bindmsg；业务校验（改派原因）保持在下方独立分支
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	reason := strings.TrimSpace(body.Reason)
@@ -1016,7 +1020,13 @@ func (h *RepairServiceHandler) Quote(c *gin.Context) {
 		QuoteLogisticsCents int64 `json:"quote_logistics_cents"`
 		QuoteMaterialCents  int64 `json:"quote_material_cents"` // #2085 料钱
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || body.QuoteRepairCents < 0 || body.QuoteMaterialCents < 0 {
+	if err := c.ShouldBindJSON(&body); err != nil {
+		// #2881：绑定失败统一走 bindmsg
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if body.QuoteRepairCents < 0 || body.QuoteMaterialCents < 0 {
+		// #2881：业务校验保持 40002 + 中文可行动文案（非绑定失败，不走 bindmsg）
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "报价金额不正确"})
 		return
 	}
@@ -1131,7 +1141,8 @@ func (h *RepairServiceHandler) DeclineQuote(c *gin.Context) {
 		Note   string `json:"note"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		// #2881：绑定失败统一走 bindmsg；拒单原因枚举是业务校验（下一分支）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	reasonLabel, ok := repairQuoteDeclineReasons[body.Reason]
@@ -1200,7 +1211,8 @@ func (h *RepairServiceHandler) Ship(c *gin.Context) {
 		TrackingNumber  string `json:"tracking_number" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写物流单号"})
+		// #2881：绑定失败统一走 bindmsg（物流单号必填由 binding tag 保证）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
@@ -1249,7 +1261,12 @@ func (h *RepairServiceHandler) Receive(c *gin.Context) {
 	var body struct {
 		Photos []string `json:"photos"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || len(body.Photos) == 0 {
+	if err := c.ShouldBindJSON(&body); err != nil {
+		// #2881：绑定失败统一走 bindmsg；拍照留档是业务校验（下一分支）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if len(body.Photos) == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请先拍照留档"})
 		return
 	}
@@ -1344,7 +1361,12 @@ func (h *RepairServiceHandler) AddLegFee(c *gin.Context) {
 		Leg               int   `json:"leg" binding:"required"`
 		LogisticsFeeCents int64 `json:"logistics_fee_cents"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || body.Leg < 1 || body.LogisticsFeeCents < 0 {
+	if err := c.ShouldBindJSON(&body); err != nil {
+		// #2881：绑定失败统一走 bindmsg；段数/金额是业务校验（下一分支）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if body.Leg < 1 || body.LogisticsFeeCents < 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "上门费金额不正确"})
 		return
 	}
@@ -1394,7 +1416,12 @@ func (h *RepairServiceHandler) Adjust(c *gin.Context) {
 		NewQuoteCents int64 `json:"new_quote_cents" binding:"required"`
 		IncurredCents int64 `json:"incurred_cents" binding:"required"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || body.NewQuoteCents < 0 || body.IncurredCents < 0 {
+	if err := c.ShouldBindJSON(&body); err != nil {
+		// #2881：绑定失败统一走 bindmsg；金额关系是业务校验（下一分支）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if body.NewQuoteCents < 0 || body.IncurredCents < 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "新报价与实际发生费用不能为空"})
 		return
 	}
@@ -1575,7 +1602,8 @@ func (h *RepairServiceHandler) Dispatch(c *gin.Context) {
 		LogisticsFeeCents int64  `json:"logistics_fee_cents"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写物流单号"})
+		// #2881：绑定失败统一走 bindmsg；发回物流单号必填由 binding tag 保证
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	ctx := c.Request.Context()
@@ -1785,7 +1813,12 @@ func (h *RepairServiceHandler) Review(c *gin.Context) {
 		Message string   `json:"message"`
 		Photos  []string `json:"photos"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || body.Rating < 1 || body.Rating > 5 {
+	if err := c.ShouldBindJSON(&body); err != nil {
+		// #2881：绑定失败统一走 bindmsg；评分范围是业务校验（下一分支）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if body.Rating < 1 || body.Rating > 5 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "评分必须在 1 到 5 之间"})
 		return
 	}

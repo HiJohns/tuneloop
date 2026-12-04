@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -416,7 +418,8 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请求参数不正确，请检查后重试"})
+		// #2881：绑定失败统一走 bindmsg（中文点名，不回传 Go/JSON 内部措辞）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -1032,7 +1035,8 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请求参数不正确，请检查后重试"})
+		// #2881：绑定失败统一走 bindmsg（中文点名，不回传 Go/JSON 内部措辞）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -1588,8 +1592,14 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 		InstrumentID string `json:"instrument_id" binding:"required"`
 		Days         int    `json:"days" binding:"required"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.Days <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请求参数不正确：需要乐器与正数天数"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		// #2881：绑定失败统一走 bindmsg
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if req.Days <= 0 {
+		// #2881：业务校验保持 40002 + 中文可行动文案
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择乐器并填写大于 0 的续租天数"})
 		return
 	}
 
