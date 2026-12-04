@@ -1,0 +1,69 @@
+# Evidence Contract token reconciliation (Rev 4, frozen)
+# fix_commit=eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6  plan_sha256=9c9fe3e679b0207c3a378aec85788197e8bfb2dc6a73c1b678dd33031d1cc383
+# method: for every Evidence Contract row, every `KEY=VALUE` token in the frozen
+#         `assert` cell is grepped (exact line match) in that row's artifact.
+
+ROW R1 | artifact=docs/evidence/2993/R1-parallel.txt | tokens=5 hit=5 miss=0 | PASS
+  HIT  R1_REQUESTS=3
+  HIT  R1_ROUNDS=2
+  HIT  R1_MAX_INFLIGHT=2
+  HIT  R1_ITEMS=221
+  HIT  R1_OK=1
+ROW R2 | artifact=docs/evidence/2993/R2-failure.txt | tokens=5 hit=5 miss=0 | PASS
+  HIT  R2_PRICE_REQUESTS=3
+  HIT  R2_ITEMS=50
+  HIT  R2_LABEL=default
+  HIT  R2_TOAST=1
+  HIT  R2_OK=1
+ROW R3 | artifact=docs/evidence/2993/R3-trim.txt | tokens=6 hit=6 miss=0 | PASS
+  HIT  R3_KEYS=11
+  HIT  R3_IMAGES_MAX=1
+  HIT  R3_PRICING_KEPT=1
+  HIT  R3_BYTES_RATIO_OK=1
+  HIT  R3_DROPPED=3
+  HIT  R3_OK=1
+ROW R4 | artifact=docs/evidence/2993/R4-cache-hit.txt | tokens=6 hit=6 miss=0 | PASS
+  HIT  R4_H5_HIT_REQUESTS=0
+  HIT  R4_WEAPP_HIT_REQUESTS=0
+  HIT  R4_H5_ORDER_STABLE=1
+  HIT  R4_WEAPP_ORDER_STABLE=1
+  HIT  R4_ORDER_SENSITIVE_NEG=1
+  HIT  R4_OK=1
+ROW R5 | artifact=docs/evidence/2993/R5-cache-unit.txt | tokens=7 hit=7 miss=0 | PASS
+  HIT  R5_TTL_HIT=1
+  HIT  R5_TTL_EXPIRED_MISS=1
+  HIT  R5_LRU_EVICTED=1
+  HIT  R5_KEY_TENANT=1
+  HIT  R5_KEY_EMPTY=1
+  HIT  R5_CLEAR_EMPTIES=1
+  HIT  R5_OK=1
+ROW R6 | artifact=docs/evidence/2993/R6-invalidation.txt | tokens=4 hit=4 miss=0 | PASS
+  HIT  R6_WEAPP_DIDSHOW_REFETCH=3
+  HIT  R6_WEAPP_CACHE_CLEARED=1
+  HIT  R6_H5_REMOUNT_CACHE_REUSED=0
+  HIT  R6_OK=1
+ROW R7 | artifact=docs/evidence/2993/R7-perf-meter.txt | tokens=7 hit=7 miss=0 | PASS
+  HIT  R7_DISABLED_LOGS=0
+  HIT  R7_ENABLED_MARKS=4
+  HIT  R7_MARK_KEYS=4
+  HIT  R7_T3_AFTER_COMMIT=1
+  HIT  R7_T3_GT_T2=1
+  HIT  R7_T3_SAME_TICK_NEG=1
+  HIT  R7_OK=1
+ROW R8 | artifact=docs/evidence/2993/R8-verify.txt | tokens=5 hit=5 miss=0 | PASS
+  HIT  R8_TARGETED_FILES=2
+  HIT  R8_TARGETED_FAILED=0
+  HIT  R8_ESLINT_ERRORS=0
+  HIT  R8_BASELINE_EXCLUDED=0
+  HIT  R8_OK=1
+ROW R9 | artifact=docs/evidence/2993/R9-doc.txt | tokens=5 hit=5 miss=0 | PASS
+  HIT  R9_DOC_PARALLEL=1
+  HIT  R9_DOC_TRIM=1
+  HIT  R9_DOC_CACHE_TTL=1
+  HIT  R9_DOC_PARITY=1
+  HIT  R9_OK=1
+ROW R10 | tokens=0 (pre-ready gate assertions, verified via pre-ready-2993.json)
+
+# TOTAL_TOKENS=50
+# TOTAL_MISS=0
+# RESULT=PASS

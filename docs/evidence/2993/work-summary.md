@@ -2,7 +2,7 @@
 
 **Issue**: #2993
 **Branch**: issue-2993（worktree /tmp/opencode/tuneloop/wt-2993，base origin/develop @ 8bb46ef05）
-**Fix commit**: fc6b6d9d9（full: fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e；Round 2 修复提交，Round 1 为 f2f654052）
+**Fix commit**: eb37b65c0（full: eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6；Round 3 修复提交；Round 2 = fc6b6d9d9，Round 1 = f2f654052）
 **Plan**: Accepted Plan Rev 4，plan_sha256=9c9fe3e679b0207c3a378aec85788197e8bfb2dc6a73c1b678dd33031d1cc383
 
 ## 修改内容
@@ -17,7 +17,7 @@
 | C6 | frontend-mobile/scripts/page-smoke/home-sort.test.jsx | 追加 R1/R2/R3/R4/R6 用例 + planPriceFetchPages 纯函数用例（既有 11 例全保留） |
 | C7 | frontend-mobile/scripts/page-smoke/home-list-cache.test.jsx（新增） | R5（TTL/LRU/key/clear）+ R7（计时点开关）纯函数用例 |
 | C8 | frontend-mobile/scripts/page-smoke/taro-stub.js | useDidShow 改为「注册 + 首挂载即调用 + 卸载注销」，新增 Taro.__fireDidShow() |
-| C9 | scripts/verify-2993.sh（新增） | 证据 runner r1..r9：provenance 首行 + RESULT 末行；Node 22 校验（exit 2）；树脏校验（exit 3）；重命令经 scripts/heavy-run.sh；r8 只跑定向两文件 + 6 文件 eslint，并打印 baseline-red 登记 |
+| C9 | scripts/verify-2993.sh（新增） | 证据 runner r1..r9：provenance 首行 + RESULT 末行；Node 22 校验（exit 2）；树脏校验（exit 3）；重命令经 scripts/heavy-run.sh；r8 只跑定向两文件 + 6 文件 eslint，并断言 baseline-red 排除集合为**空集**（D11） |
 | C10 | docs/topics/frontpage.md | §2.6 增补「并发取数 / 卡片载荷白名单 / 实例缓存与失效 / 计时点」四段，三态/口径/回顶/失败回退原文保持 |
 | C11 | docs/cases/h5-weapp-differences.md | §2.1 新增「首页价格排序实例缓存与失效」两端等价登记行 |
 
@@ -25,13 +25,13 @@
 
 ## 验证层级（#70 / #2651 / D12）
 
-- 本单为 Gate Scope: local + Gate-Board: #2450（前端-only）：本地只跑定向 vitest（home-sort.test.jsx + home-list-cache.test.jsx，共 19 例）+ 6 个改动文件 eslint。
+- 本单为 Gate Scope: local + Gate-Board: #2450（前端-only）：本地只跑定向 vitest（home-sort.test.jsx + home-list-cache.test.jsx，共 20 例）+ 6 个改动文件 eslint。
 - 全量 npm run smoke / npm run build / build:weapp / 后端全量由批次波次 #2450 承担（本单未执行，符合 D12；不静默跳过）。
-- 开工基线复核：定向冒烟改前全绿（11/11）；全量 smoke 基线为 1 红文件 / 11 红用例（唯一 cart-item-nav-2963.test.jsx，见 plan 的 Baseline Red Register 小节），红文件集合与本单锁定口径一致（未扩面）。
+- 开工基线复核：定向冒烟改前全绿（11/11）。Rev 2 曾登记唯一基线红文件 cart-item-nav-2963.test.jsx（#2994）；#2994 已 CLOSED、修复已合入 develop，故 Rev 4 / D11 起 **R8 排除集合为空**，定向套件出现任何红文件即 FAIL（runner 已删去 `BASELINE_RED_FILES`/`#2994` 登记断言）。
 
 ## Remote
 
-remote: origin/issue-2993；fix=f2f654052 pushed=yes；evidence=5e7608dba pushed=yes（pre-ready 报告随下一次 evidence 提交推送）
+remote: origin/issue-2993；fix=eb37b65c0 pushed=yes；evidence 提交见本节末（pre-ready 报告随该次 evidence 提交推送）
 
 ## 红绿实证
 
@@ -63,10 +63,11 @@ remote: origin/issue-2993；fix=f2f654052 pushed=yes；evidence=5e7608dba pushed
 | R4 分类级实例缓存：回切同分类排序 **0 请求**，且回切后 **DOM 顺序** == 首次 asc 的 DOM 顺序 == ASC 期望序列 | PASS | docs/evidence/2993/R4-cache-hit.txt |
 | R5 缓存 TTL 60s / LRU 3 / key 组合 | PASS | docs/evidence/2993/R5-cache-unit.txt |
 | R6 返回页面即失效：weapp useDidShow 清缓存后重取；H5 重挂载不复用旧缓存 | PASS | docs/evidence/2993/R6-invalidation.txt |
-| R7 计时点默认关闭零副作用；开启时 4 个 mark，且 t3_rendered **来自提交后路径**（打点时 DOM 已是新顺序，t3 > t2） | PASS | docs/evidence/2993/R7-perf-meter.txt |
+| R7 计时点默认关闭零副作用；开启时 4 个 mark，且 t3_rendered **来自提交后路径**（dump 时刻列表 DOM 已逐位等于 ASC 期望序列，t3 > t2；同一判据评估排序前 DOM 必须不成立 = 可执行负例） | PASS | docs/evidence/2993/R7-perf-meter.txt |
 | R8 强制验证：定向页面冒烟（本单 2 个用例文件）+ 改动文件 lint + **排除集合为空** | PASS | docs/evidence/2993/R8-verify.txt |
 | R9 文档口径：并发取数 / 载荷白名单 / 缓存 TTL 与失效 / 两端等价登记 | PASS | docs/evidence/2993/R9-doc.txt |
 | R10 pre-ready 门禁（静态 + 证据 + 门禁） | PASS | docs/evidence/2993/pre-ready-2993.json |
+| — 合同 token 全量对账（10 行 50 个 token，逐条 grep 产物） | 50/50 HIT，0 MISS | docs/evidence/2993/token-reconcile.txt |
 
 ## Round 2（回应 Round 1 Audit · 2 个返工项）
 
@@ -85,11 +86,41 @@ Fix commit: `fc6b6d9d9`（full `fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e`）
 **定向套件（修后树）**：`frontend-mobile/scripts/page-smoke/home-sort.test.jsx` 17/17、`frontend-mobile/scripts/page-smoke/home-list-cache.test.jsx` 2/2；证据由 `scripts/verify-2993.sh r1..r9` 在 fix commit 之后重跑（首行 `build 行 = 1.0 加 fix 短码`、`dirty=false`）。
 
 
+## Round 3（回应 Round 2 Audit · Bug 1–5 + 合同 token 全量对账）
+
+Fix commit: `eb37b65c0`（full `eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6`，`origin/issue-2993` 已推送）
+
+| 审计项 | 根因分类 | 本轮修复 | 修复后证据 |
+|---|---|---|---|
+| **Bug 1（High）**：R4/R6/R7/R8 四行 evidence 与冻结合同 token 不符，`pass=true` 无据 | 验收未覆盖 / 证据形态 | runner 与用例改为逐 token 产出合同名：`R4_ORDER_SENSITIVE_NEG`（两端聚合，分端 token 保留）、`R6_H5_REMOUNT_CACHE_REUSED`、`R7_T3_AFTER_COMMIT`、`R8_BASELINE_EXCLUDED=0` | `R4-cache-hit.txt` / `R6-invalidation.txt` / `R7-perf-meter.txt` / `R8-verify.txt` |
+| **Bug 2（High）**：`R7_T3_AFTER_COMMIT` 未实现，`isRenderMarkValid` 语义被收窄 | 执行（实现/证据形态） | `homePerf.js` 恢复三字段语义 `isRenderMarkValid({t2Ms,t3Ms,committedBeforeT3})`；新增页面级用例：H5/weapp 均在 `[home-perf]` **dump 时刻**读取列表 DOM 顺序并与 `sortHomeInstruments(fixture, ASC)` 逐位比对；可执行负例＝同一判据评估**排序前** DOM（fixture 价格递减，旧顺序必须不成立）；同步返回时 dumps 必须为空（`R7_T3_NOT_IN_SYNC_CLICK`） | `R7-perf-meter.txt`（`R7_T3_AFTER_COMMIT=1`、`R7_DOM_ORDER_SENSITIVE_NEG=1`） |
+| **Bug 3（High）**：R8 仍在执行已被 Rev 3/Rev 4 废除的排除集口径（`cart-item-nav-2963` + `#2994` + `grep plan.md`） | 验收规则未翻转（旧口径固化） | runner 删除 `BASELINE_RED_FILES`/`BASELINE_RED_REF`/`R8_BASELINE_RED_NOT_IN_TARGETED` 与两处 `grep -Fq` 断言；改为空集 + `任何定向红文件 ⇒ RC=1` | `R8-verify.txt`（`R8_BASELINE_EXCLUDED=0`，无 `#2994` 残留） |
+| **Bug 4（Medium）**：R6 token 更名未落地 | 执行 | 用例与 runner 同步改为 `R6_H5_REMOUNT_CACHE_REUSED`（1 = 复用缓存 = 失败） | `R6-invalidation.txt` |
+| **Bug 5（Low）**：R4 负例 token 名与合同不一致（按端拆分） | 执行 | 追加合同聚合 token `R4_ORDER_SENSITIVE_NEG`（两端都为 1 才为 1），分端 token 作细分保留 | `R4-cache-hit.txt` |
+| 建议：`R8_BASELINE_RED_NOT_IN_TARGETED` / `EXCLUDED_FILE` / `EXCLUDED_REF` 空集下无意义 | — | 随 Bug 3 一并删除，避免旧口径残留 | `R8-verify.txt` |
+
+### 合同 token 全量对账（本轮新增，审计要求）
+
+`docs/evidence/2993/token-reconcile.txt`：把 10 行冻结合同 `assert` 里的**每一个** `KEY=VALUE` token 拿去 grep 对应产物。
+
+```
+TOTAL_TOKENS=50   TOTAL_MISS=0   RESULT=PASS
+ROW R1 hit=5/5  R2 5/5  R3 6/6  R4 6/6  R5 7/7  R6 4/4  R7 7/7  R8 5/5  R9 5/5
+R10 = pre-ready gate 断言（无 KEY=VALUE token，见 pre-ready-2993.json）
+```
+
+### 红绿实证（本轮）
+
+- **R7 提交后判据**：修复前 dump 时刻无 DOM 判据（`R7_T3_AFTER_COMMIT` 不存在，token 缺失即 FAIL）；修复后用同一判据评估排序前 DOM 得 `R7_DOM_ORDER_SENSITIVE_NEG=1`（即「若 t3 在提交前打点，AFTER_COMMIT 必为 0」），且 dump 后 DOM 逐位等于 ASC 期望序列。
+- **R8 口径翻转**：修复前 `R8_BASELINE_EXCLUDED=1` + `R8_BASELINE_EXCLUDED_REF=2994`（旧口径）；修复后 `R8_BASELINE_EXCLUDED=0` 且产物内无 `#2994`/文件名残留。
+- **定向套件（修后树）**：`home-sort.test.jsx` 18/18、`home-list-cache.test.jsx` 2/2（合计 20 例全绿）。
+
+
 ## 证据真实性 / 持久化
 
 - 每份产物首行 build 行 = 1.0 加 fix 短码、commit 行 = fix 全长 sha、dirty=false，末行 RESULT=PASS；产物均在 docs/evidence/2993/（非 tmp/）。
 - 不同矩阵行使用不同产物文件，无复用；UI 行为行（R1/R2/R4/R6）为 jsdom render( + fireEvent + screen 真实渲染，无 build-only / 探针-only 替代。
-- 产物生成顺序：fix commit f2f654052 之后从该 commit 重新执行 scripts/verify-2993.sh，树干净（dirty=false）。
+- 产物生成顺序：fix commit **eb37b65c0** 之后从该 commit 重新执行 `scripts/verify-2993.sh r1..r9`，树干净（dirty=false）；`GENERATED_AT_HEAD` 与 evidence.json 的 `commit` 一致。
 
 ## 人工 / 部署侧（Developer 无法完成，关闭时落 waitForConfirm）
 

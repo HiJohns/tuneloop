@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "issue": 2993,
-  "build": "1.0.fc6b6d9d9",
-  "commit": "fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e",
+  "build": "1.0.eb37b65c0",
+  "commit": "eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6",
   "dirty": false,
   "plan_sha256": "9c9fe3e679b0207c3a378aec85788197e8bfb2dc6a73c1b678dd33031d1cc383",
-  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2993 (branch issue-2993, base origin/develop 8bb46ef05); node v22.23.5 via nvm 22 (Taro v4 requires Node 22); vitest 2.1.9 + jsdom, taro-stub shim; heavy commands via scripts/heavy-run.sh (host heavy-lock); targeted suites only (home-sort.test.jsx + home-list-cache.test.jsx) per Gate Scope: local / batch board #2450; HEAD=f2f654052dcfd065b9b3604a4fbe37340d49dcbf",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2993 (branch issue-2993, base origin/develop 8bb46ef05); node v22.23.5 via nvm 22 (Taro v4 requires Node 22); vitest 2.1.9 + jsdom, taro-stub shim; heavy commands via scripts/heavy-run.sh (host heavy-lock); targeted suites only (home-sort.test.jsx + home-list-cache.test.jsx) per Gate Scope: local / batch board #2450; HEAD=eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6",
   "rows": [
     {
       "id": "R1",
@@ -57,10 +57,10 @@
         "docs/evidence/2993/R4-cache-hit.txt"
       ],
       "assert": "exit 0；含 `R4_H5_HIT_REQUESTS=0`、`R4_WEAPP_HIT_REQUESTS=0`、`R4_H5_ORDER_STABLE=1`、`R4_WEAPP_ORDER_STABLE=1`、`R4_ORDER_SENSITIVE_NEG=1`、`R4_OK=1`；末行 `# RESULT=PASS",
-      "actual": "PASS：H5 与 weapp 各跑「全部→asc→钢琴→全部」。回切「全部」的 pageSize=100 请求增量为 0（命中实例缓存）；DOM 顺序由 renderedItemNamesInDomOrder()（不排序）取得，逐位等于 sortHomeInstruments(fixture, ASC) 的序列，回切后仍逐位一致；逆序负例判不等（ORDER_SENSITIVE_NEG=1）。token：HIT_REQUESTS=0/0、ORDER_STABLE=1/1、ORDER_SENSITIVE_NEG=1/1、R4_OK=1。",
+      "actual": "PASS：H5 与 weapp 各跑「全部→asc→钢琴→全部」。回切「全部」的 pageSize=100 请求增量为 0（命中实例缓存）；DOM 顺序由 renderedItemNamesInDomOrder()（不排序）取得，逐位等于 sortHomeInstruments(fixture, ASC) 的序列，回切后仍逐位一致；逆序负例判不等。token：R4_H5_HIT_REQUESTS=0、R4_WEAPP_HIT_REQUESTS=0、R4_H5_ORDER_STABLE=1、R4_WEAPP_ORDER_STABLE=1、R4_ORDER_SENSITIVE_NEG=1（两端聚合合同名，等同 R4_H5_ORDER_SENSITIVE_NEG=1 + R4_WEAPP_ORDER_SENSITIVE_NEG=1，分端 token 保留作细分）、R4_OK=1。",
       "expected": "6 个 token 全为期望值（`ORDER_STABLE` 用**未排序**的 DOM 顺序：首次 == 回切 == ASC 期望序列）",
       "negative": "命中后仍发 3 次请求（缓存未生效）或回切后 DOM 顺序与首次不一致或不是 ASC 期望序列，或逆序负例未判红（说明用的仍是集合比对）→ 失败",
-      "negative_result": "负例方向：缓存未生效 → 回切时命中请求增量 3（≠0）；命中但取到别分类/旧排序 → ORDER_STABLE=0；键未含 tenant → 跨租户串数据（R5_KEY_TENANT=0 亦会红）。",
+      "negative_result": "负例方向：缓存未生效 → 回切时命中请求增量 3（≠0）；命中但取到别分类/旧排序 → ORDER_STABLE=0；顺序断言退化为集合比对 → 逆序负例 R4_ORDER_SENSITIVE_NEG=0（聚合 token 取两端与运算）。",
       "pass": true
     },
     {
@@ -85,10 +85,10 @@
         "docs/evidence/2993/R6-invalidation.txt"
       ],
       "assert": "exit 0；jsdom `render(` + `fireEvent` + `screen` 计数；含 `R6_WEAPP_DIDSHOW_REFETCH=3`、`R6_WEAPP_CACHE_CLEARED=1`、`R6_H5_REMOUNT_CACHE_REUSED=0`、`R6_OK=1`；末行 `# RESULT=PASS",
-      "actual": "PASS：weapp 缓存已填后在 act() 内触发 Taro.__fireDidShow() → 先 clear 再重取，price 请求增量 3（若被缓存挡住则为 0）；H5 cleanup() 后重新 render 再切 asc → 未复用旧缓存（命中数 0，因重挂载产生新实例缓存后重新请求）：R6_WEAPP_DIDSHOW_REFETCH=3 / R6_WEAPP_CACHE_CLEARED=1 / R6_H5_REMOUNT_HIT_REQUESTS=0 / R6_OK=1。",
+      "actual": "PASS：weapp 缓存已填后在 act() 内触发 Taro.__fireDidShow() → 先 clear 再重取，price 请求增量 3（若被缓存挡住则为 0）；H5 cleanup() 后重新 render 再切 asc → 未复用旧缓存（重挂载产生新实例缓存后重新请求）。token：R6_WEAPP_DIDSHOW_REFETCH=3、R6_WEAPP_CACHE_CLEARED=1、R6_H5_REMOUNT_CACHE_REUSED=0（语义直读：1 = 复用了旧缓存 = 失败）、R6_OK=1。",
       "expected": "4 个 token 全为期望值",
       "negative": "weapp 第二次 show 未重取（被缓存挡住）或 H5 重挂载复用了旧缓存（`CACHE_REUSED=1`）→ 失败",
-      "negative_result": "负例方向：weapp 返回页面未清缓存 → DIDSHOW_REFETCH=0（被缓存挡住）；清了但没重取 → 增量非 3；H5 若把缓存放模块级全局 → 重挂载后 0 请求（命中数 1）→ 断言失败。",
+      "negative_result": "负例方向：weapp 返回页面未清缓存 → DIDSHOW_REFETCH=0（被缓存挡住）；清了但没重取 → 增量非 3；H5 若把缓存放模块级全局 → 重挂载后 0 请求（CACHE_REUSED=1）→ 断言失败。",
       "pass": true
     },
     {
@@ -99,10 +99,10 @@
         "docs/evidence/2993/R7-perf-meter.txt"
       ],
       "assert": "exit 0；含 `R7_DISABLED_LOGS=0`、`R7_ENABLED_MARKS=4`、`R7_MARK_KEYS=4`、`R7_T3_AFTER_COMMIT=1`、`R7_T3_GT_T2=1`、`R7_T3_SAME_TICK_NEG=1`、`R7_OK=1`；末行 `# RESULT=PASS",
-      "actual": "PASS：关闭时零日志、开启时 4 个 mark；t3 由提交后回调打点（H5 useEffect+requestAnimationFrame、weapp Taro.nextTick/setTimeout(0)），isRenderMarkValid 要求 t3 严格大于 t2（同 tick / 缺失判无效）；时钟可注入（默认 performance.now()）→ t3>t2 可判定。token 全为 1。",
+      "actual": "PASS：关闭态零日志；开启态 4 个 mark。t3 由提交后回调打点——H5 useEffect + requestAnimationFrame、weapp useEffect + Taro.nextTick(无则 setTimeout 0)；R7 用例用 console `[home-perf]` spy 在 **dump 时刻**读取 DOM 顺序（renderedItemNamesInDomOrder）并与 sortHomeInstruments(fixture, ASC) 期望序列逐位比对 → R7_T3_AFTER_COMMIT=1；点击同步返回时 dumps 仍为空（t3 尚未打点）→ R7_T3_NOT_IN_SYNC_CLICK=1。纯谓词 isRenderMarkValid({t2Ms,t3Ms,committedBeforeT3}) 三字段：t3>t2 且 committedBeforeT3===true 才有效 → R7_T3_GT_T2=1；同 tick(100/100) → R7_T3_SAME_TICK_NEG=1；缺字段 → R7_T3_MISSING_NEG=1；committedBeforeT3=false → R7_T3_NOT_COMMITTED_NEG=1；时钟可注入 → R7_CLOCK_INJECTABLE=1；可执行负例：用同一判据评估**排序前** DOM（fixture 价格递减，旧顺序 ≠ ASC 期望）必须不成立 → R7_DOM_ORDER_SENSITIVE_NEG=1。",
       "expected": "7 个 token 全为期望值（`t3` 在提交后回调打点，dump 时刻 DOM 已是新顺序）",
       "negative": "关闭态仍打日志（`R7_DISABLED_LOGS>0`）、mark 不足 4 个、`t3` 与 `t2` 同 tick（`T3_GT_T2=0`）、dump 时 DOM 仍是旧顺序（`T3_AFTER_COMMIT=0`）或同 tick 负例未判红（`T3_SAME_TICK_NEG=0`）→ 失败",
-      "negative_result": "负例方向：关闭态仍打日志 → R7_DISABLED_LOGS>0；开启态 mark 缺失 → R7_ENABLED_MARKS<4 或 R7_MARK_KEYS<4；dump 多条日志或多/少键 → R7_OK=0。",
+      "negative_result": "负例方向：关闭态仍打日志 → R7_DISABLED_LOGS>0；mark 缺失 → R7_ENABLED_MARKS<4 / R7_MARK_KEYS<4；同步块内打点 → R7_T3_NOT_IN_SYNC_CLICK=0；dump 时 DOM 仍旧序（rAF 在提交前执行）→ R7_T3_AFTER_COMMIT=0；同一判据评估排序前 DOM 必须不成立（否则判据无区分力）→ R7_DOM_ORDER_SENSITIVE_NEG=0；同 tick 判有效 → R7_T3_SAME_TICK_NEG=0；忽略 committedBeforeT3 → R7_T3_NOT_COMMITTED_NEG=0。",
       "pass": true
     },
     {
@@ -113,10 +113,10 @@
         "docs/evidence/2993/R8-verify.txt"
       ],
       "assert": "exit 0；含 `R8_TARGETED_FILES=2`、`R8_TARGETED_FAILED=0`、`R8_ESLINT_ERRORS=0`、`R8_BASELINE_EXCLUDED=0`、`R8_OK=1`；末行 `# RESULT=PASS",
-      "actual": "PASS：定向 vitest 两文件（home-sort.test.jsx + home-list-cache.test.jsx）= 2 个文件、failed 0；6 个改动文件 eslint error=0；baseline-red 排除集合恰为 1 个文件（scripts/page-smoke/cart-item-nav-2963.test.jsx）并绑定 #2994，且未混入定向集合：R8_TARGETED_FILES=2 / R8_TARGETED_FAILED=0 / R8_ESLINT_ERRORS=0 / R8_BASELINE_EXCLUDED=1 / R8_BASELINE_EXCLUDED_REF=2994 / R8_OK=1。",
+      "actual": "PASS：定向 vitest 两文件（home-sort.test.jsx + home-list-cache.test.jsx）= 2 个文件、failed 0；6 个改动文件 eslint error=0；baseline-red 排除集合为**空集**（D11/#2994 已 CLOSED，#2964 修复合入 develop，不再登记任何排除文件）。token：R8_TARGETED_FILES=2、R8_TARGETED_FAILED=0、R8_ESLINT_ERRORS=0、R8_BASELINE_EXCLUDED=0、R8_OK=1。",
       "expected": "5 个 token 全为期望值（排除集合必须为**空集**）",
       "negative": "定向用例出现失败（`TARGETED_FAILED>0`）或 eslint error>0 或排除集合非空（`BASELINE_EXCLUDED>0`，等于把红文件排除以让本行变绿）或该行执行了全量 `npm run smoke` → 失败",
-      "negative_result": "负例方向：定向文件出现失败 → R8_TARGETED_FAILED>0；eslint error>0 → R8_ESLINT_ERRORS>0；排除集合为 0 或多于 1 个文件 → R8_BASELINE_EXCLUDED≠1；未绑定 #2994 → REF 不符；r8 内执行全量 smoke（无文件参数）→ 违反 D12（脚本固定带文件参数，且 pre-ready P20 反向校验）。",
+      "negative_result": "负例方向：定向文件出现失败 → R8_TARGETED_FAILED>0；eslint error>0 → R8_ESLINT_ERRORS>0；排除集合非空（把红文件排除以让本行变绿）→ R8_BASELINE_EXCLUDED>0；r8 内执行全量 npm run smoke（无文件参数）→ 违反 D12。",
       "pass": true
     },
     {
@@ -148,5 +148,5 @@
       "pass": true
     }
   ],
-  "tooling_commit": "5a6267ed52caf3501e1ad8a7208199012f2e675c"
+  "tooling_commit": "eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6"
 }
