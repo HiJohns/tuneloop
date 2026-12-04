@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"net/http"
@@ -11,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -150,7 +153,13 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 	var req struct {
 		RefundMethod string `json:"refund_method"`
 	}
+	// #2881：body 可选。io.EOF = 未传 body → 保持原默认（refund_method=prepaid）；
+	// 坏 JSON / 类型错 → 400/40002 + bindmsg（禁止静默吞错，D2）。
 	if err := c.ShouldBindJSON(&req); err != nil {
+		if !errors.Is(err, io.EOF) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+			return
+		}
 		req.RefundMethod = "prepaid"
 	}
 

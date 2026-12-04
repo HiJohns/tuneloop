@@ -2,15 +2,19 @@
 # =============================================================================
 # scripts/verify-2956.sh — 证据生成器（#2956 删除 PC 品牌化死代码 + 规格口径对齐）
 #
-# 行定义（Accepted Plan #2956 Rev 1 / Decision Lock D1–D7）：
+# 行定义（Accepted Plan #2956 Rev 1 / Decision Lock D1–D7；r4 由 #3022 翻转）：
 #   r1  死代码消失 + 零引用 + 断链消失；父提交红样（git show/git grep）证明断言不自证真
 #                                       → docs/evidence/2956/R1-dead-code.txt
 #   r2  PC 生产构建（npm run build）      → docs/evidence/2956/R2-build.txt
 #   r3  ESLint no-undef 零错误            → docs/evidence/2956/R3-eslint.txt
-#   r4  规格口径（ui.md §1.1 / §3.2 / §6.1）→ docs/evidence/2956/R4-docs.txt
+#   r4  规格口径（ui.md §1.1 / §3.2 / §6.1）+ §7 覆盖率（委托 #3021 权威判据）
+#                                       → docs/evidence/2956/R4-docs.txt
+#   r4e #2956 R4 证据文本 ↔ 执行器 token 集合 ↔ 刷新产物 三方一致性
+#                                       → docs/evidence/2956/R4-evidence.txt
 #
-# 用法：bash scripts/verify-2956.sh r1|r2|r3|r4
-# 产物：首行 `# build=1.0.<fix短码> # commit=<fix full sha> # dirty=<bool>`
+# 用法：bash scripts/verify-2956.sh r1|r2|r3|r4|r4e
+# 产物：首行 `# build=1.0.<短码> # commit=<sha> # dirty=<bool>`
+#       r1–r3 锚定 #2956 fix 提交；r4/r4e 锚定运行提交 HEAD（#3022 D8）
 #       末行 `# RESULT=PASS|FAIL`；dirty=true 判 FAIL
 #       只输出 NAME=VALUE token（构建/eslint 原始日志留 TMPDIR，退出清理）
 # =============================================================================
@@ -18,8 +22,8 @@ set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4) ;;
-  *) echo "usage: $0 <r1|r2|r3|r4>" >&2; exit 2 ;;
+  r1|r2|r3|r4|r4e) ;;
+  *) echo "usage: $0 <r1|r2|r3|r4|r4e>" >&2; exit 2 ;;
 esac
 
 REPO="$(git rev-parse --show-toplevel)"; cd "$REPO" || exit 2
@@ -35,6 +39,45 @@ LOCK_DIR="${HEAVY_LOCK_DIR:-$(bash "$HOME/.config/opencode/scripts/lock-dir.sh" 
 DEAD_LOGIN="frontend-pc/src/pages/Login/index.tsx"
 DEAD_PROVIDER="frontend-pc/src/components/BrandProvider/index.tsx"
 
+# #3022 C1/D1：ui.md §7 覆盖率主张的唯一权威判据（#3021）。
+COVERAGE_AUTHORITY="scripts/check-coverage-table-3021.sh"
+
+# 红样锚（#3022 D4）：旧表形 = Round 2 被拒 HEAD；品牌红样 = 删除前基线。
+R4_OLD_FORM_REF="${R4_OLD_FORM_REF:-442d9c5c0}"
+R4_BRAND_RED_REF="${R4_BRAND_RED_REF:-697dfa979^}"
+
+# 单一期望值来源（#3022 C1）：r4 与 r4e 只读这一份数组，禁止在别处复制。
+R4_TOKENS=(
+  "DOC_BRAND_CLAIM_HITS=0"
+  "DOC_BRAND_CODE_FENCE_HITS=0"
+  "DOC_COVERAGE_AUTHORITY_RUNNER_PRESENT=1"
+  "DOC_COVERAGE_AUTHORITY_R1_OK=1"
+  "DOC_COVERAGE_AUTHORITY_FOOTER_CONSISTENT=1"
+  "DOC_COVERAGE_AUTHORITY_OLD_FORM_R1_OK=0"
+  "DOC_COVERAGE_AUTHORITY_CORRUPT_FOOTER_CONSISTENT=0"
+  "DOC_COVERAGE_AUTHORITY_CORRUPT_R1_OK=0"
+  "DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1=1"
+  "DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1=1"
+  "DOCS_EXIT=0"
+)
+
+# r4e 期望值（#3022 C2），顺序见 Accepted Plan §4/§5。
+R4E_TOKENS=(
+  "SCRIPT_TOKEN_COUNT=11"
+  "EVIDENCE_TOKEN_COUNT=11"
+  "MISSING_IN_EVIDENCE=0"
+  "EXTRA_IN_EVIDENCE=0"
+  "STALE_TOKEN_COUNT=0"
+  "ARTIFACT_TOKEN_COUNT=11"
+  "ARTIFACT_VALUE_MISMATCH=0"
+  "PARITY_MATCH=1"
+  "PARITY_MATCH_RED=0"
+  "DOCS_EXIT=0"
+)
+
+# 旧 §7 自研解析 token 名（#3022 F13：证据与产物中必须彻底消失）。
+STALE_TOKENS="DOC_COVERAGE_ROWS DOC_COVERAGE_IMPL_ROWS DOC_COVERAGE_UNIMPL_ROWS DOC_COVERAGE_TOTAL_CONSISTENT DOC_COVERAGE_TOTAL_CONSISTENT_RED"
+
 HEAD_SHA="$(git rev-parse HEAD)"
 if [ -z "${FIX_REF:-}" ]; then
   FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
@@ -42,9 +85,25 @@ fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor" >&2; exit 3; }
 FIX_SHORT="$(git rev-parse --short "$FIX_SHA")"
+
+# #3022 D8 / F11–F12：r4/r4e 的产物是 post-fix 生成，provenance 锚定运行提交 HEAD；
+# 同一轮既刷新 docs/evidence/2956 又写 docs/evidence/3022，故 dirty 判定排除整个
+# docs/evidence/。r1–r3 保持 #2956 fix 锚定与既有 dirty 面不变。
+case "$MODE" in
+  r4|r4e)
+    PROV_SHA="$HEAD_SHA"
+    PROV_SHORT="$(git rev-parse --short "$HEAD_SHA")"
+    DIRTY_EXCLUDES=(":(exclude)docs/evidence/" ":(exclude)tmp/")
+    ;;
+  *)
+    PROV_SHA="$FIX_SHA"
+    PROV_SHORT="$FIX_SHORT"
+    DIRTY_EXCLUDES=(":(exclude)$EVIDENCE_DIR" ":(exclude)tmp/")
+    ;;
+esac
 DIRTY=false
-[ -n "$(git status --porcelain --untracked-files=no -- . ":(exclude)$EVIDENCE_DIR" ":(exclude)tmp/" 2>/dev/null)" ] && DIRTY=true
-PROV="# build=1.0.$FIX_SHORT # commit=$FIX_SHA # dirty=$DIRTY"
+[ -n "$(git status --porcelain --untracked-files=no -- . "${DIRTY_EXCLUDES[@]}" 2>/dev/null)" ] && DIRTY=true
+PROV="# build=1.0.$PROV_SHORT # commit=$PROV_SHA # dirty=$DIRTY"
 
 heavy() {
   if [ -x "$HEAVY_RUN" ]; then bash "$HEAVY_RUN" --dir "$LOCK_DIR" --timeout 3600 -- "$@"; else "$@"; fi
@@ -80,6 +139,10 @@ require_tokens() { # file tokens...
     grep -Fxq -- "$tok" "$f" || missing="$missing [$tok]"
   done
   if [ -n "$missing" ]; then echo "ASSERT_FAIL: missing tokens:$missing" >&2; RC=1; fi
+}
+
+auth_token() { # authority-output name
+  printf '%s\n' "$1" | sed -nE "s/^$2=(-?[0-9]+)$/\1/p" | head -1
 }
 
 ref_hits() { # 源码树引用计数（BrandProvider + pages/Login 两个模式）
@@ -196,15 +259,62 @@ PY
   finish "R3-eslint.txt"
   ;;
 r4)
-  # Rev 2（D8）：文档级 sweep 不变式，输出固定 10 个 token（顺序见 Accepted Plan §3.3）。
-  # 命中行号只写 stderr（不写 artifact，保证 token 行数恒定）。
+  # #3022 C1/D1：§7 覆盖率主张只由 #3021 权威判据判定；本模式不再自研解析 §7，
+  # 也不再持有任何 §7 行数/计数硬编码。品牌 sweep（#2956 原不变式）逐字保留。
+  # 输出固定 11 个 token（顺序 = R4_TOKENS）；命中行号只写 stderr。
   UI_DOC="docs/spec/ui/ui.md"
-  R4_RED1_REF="${R4_RED1_REF:-697dfa979^}"   # 首个 fix 提交之父（删除前基线）
-  R4_RED2_REF="${R4_RED2_REF:-442d9c5c0}"     # Round 2 被拒 HEAD
 
+  GREEN_TXT="$WORK/ui-green.md"
+  OLD_TXT="$WORK/ui-old-form.md"
+  CORRUPT_TXT="$WORK/ui-corrupt.md"
+  BRAND_RED_TXT="$WORK/ui-brand-red.md"
+
+  cp "$UI_DOC" "$GREEN_TXT"
+
+  # 红样 1（F5/D4）：#3021 之前的旧表形（无 `依据` 列）必须被权威判据判红。
+  OLD_PRESENT=0
+  if git show "$R4_OLD_FORM_REF:$UI_DOC" > "$OLD_TXT" 2>/dev/null && [ -s "$OLD_TXT" ]; then
+    OLD_PRESENT=1
+  else
+    echo "OLD_FORM_REF_MISSING: $R4_OLD_FORM_REF" >&2
+  fi
+
+  # 品牌红样（F8/D5）：删除前基线仍有肯定式品牌声明与围栏虚构实现。
+  BRAND_RED_OK=0
+  if git show "$R4_BRAND_RED_REF:$UI_DOC" > "$BRAND_RED_TXT" 2>/dev/null && [ -s "$BRAND_RED_TXT" ]; then
+    BRAND_RED_OK=1
+  else
+    echo "BRAND_RED_REF_MISSING: $R4_BRAND_RED_REF" >&2
+  fi
+
+  # 红样 2（F6/D4）：把当前 §7 表尾三类计数改错（evidence: N 项 → N+1 项）。
+  CORRUPT_PRESENT=0
+  if python3 - "$GREEN_TXT" "$CORRUPT_TXT" <<'CORRUPT_PY'
+import re
+import sys
+
+src, dst = sys.argv[1], sys.argv[2]
+lines = open(src, encoding='utf-8', errors='replace').read().split('\n')
+for i, line in enumerate(lines):
+    if line.startswith('**总体覆盖率'):
+        match = re.search(r'evidence:\s*(\d+)\s*项', line)
+        if not match:
+            sys.exit(1)
+        bumped = int(match.group(1)) + 1
+        lines[i] = re.sub(r'evidence:\s*\d+\s*项', f'evidence: {bumped} 项', line, count=1)
+        open(dst, 'w', encoding='utf-8').write('\n'.join(lines))
+        sys.exit(0)
+sys.exit(1)
+CORRUPT_PY
+  then
+    CORRUPT_PRESENT=1
+  else
+    echo "CORRUPT_FOOTER_SAMPLE_MISSING" >&2
+  fi
+
+  # 品牌 sweep：只做品牌声明扫描（原 coverage() 解析器已删除）。
   SWEEP_PY="$WORK/sweep-2956.py"
   cat > "$SWEEP_PY" <<'SWEEP_PY_EOF'
-import re
 import sys
 
 KW = ['BrandProvider', 'brand-config', '白标', '--brand-primary', '--brand-logo-url',
@@ -245,59 +355,12 @@ def scan(path, label):
     return prose, fence
 
 
-def coverage(path):
-    rows = []
-    total_line = ''
-    header_line = ''
-    in_section = False
-    with open(path, encoding='utf-8', errors='replace') as fh:
-        for raw in fh:
-            line = raw.rstrip('\n')
-            if line.startswith('> 覆盖度') and not header_line:
-                header_line = line
-            if re.match(r'^##\s*五', line):
-                in_section = True
-                continue
-            if in_section and line.startswith('## '):
-                in_section = False
-            if not in_section:
-                continue
-            if line.startswith('**总体覆盖率') and not total_line:
-                total_line = line
-                continue
-            if not line.startswith('|'):
-                continue
-            cells = [c.strip() for c in line.strip().strip('|').split('|')]
-            if all(re.fullmatch(r':?-{2,}:?', c) for c in cells if c):
-                continue
-            if '功能模块' in line:
-                continue
-            rows.append(line)
-    impl = sum(1 for r in rows if '100%' in r)
-    unimpl = sum(1 for r in rows if '未实现' in r)
-    total = len(rows)
-    pairs = re.findall(r'(\d+)\s*/\s*(\d+)', total_line)
-    ok = 0
-    if len(pairs) == 1:
-        n, m = int(pairs[0][0]), int(pairs[0][1])
-        if m == total and n == impl and (total - impl) == unimpl:
-            if unimpl == 0 or ('100%' not in total_line and '100%' not in header_line):
-                ok = 1
-    return total, impl, unimpl, ok
-
-
-green, red1, red2 = sys.argv[1], sys.argv[2], sys.argv[3]
-red1_ok, red2_ok = sys.argv[4] == '1', sys.argv[5] == '1'
+green, red1 = sys.argv[1], sys.argv[2]
+red1_ok = sys.argv[3] == '1'
 
 gp, gf = scan(green, 'green')
 print(f'DOC_BRAND_CLAIM_HITS={gp}')
 print(f'DOC_BRAND_CODE_FENCE_HITS={gf}')
-
-rows, impl, unimpl, ok = coverage(green)
-print(f'DOC_COVERAGE_ROWS={rows}')
-print(f'DOC_COVERAGE_IMPL_ROWS={impl}')
-print(f'DOC_COVERAGE_UNIMPL_ROWS={unimpl}')
-print(f'DOC_COVERAGE_TOTAL_CONSISTENT={ok}')
 
 if red1_ok:
     rp, rf = scan(red1, 'red1')
@@ -306,40 +369,196 @@ if red1_ok:
 else:
     print('DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1=missing-ref')
     print('DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1=missing-ref')
-
-if red2_ok:
-    _, _, _, red_ok = coverage(red2)
-    print(f'DOC_COVERAGE_TOTAL_CONSISTENT_RED={red_ok}')
-else:
-    print('DOC_COVERAGE_TOTAL_CONSISTENT_RED=missing-ref')
 SWEEP_PY_EOF
 
-  GREEN_TXT="$WORK/ui-green.md"
-  RED1_TXT="$WORK/ui-red1.md"
-  RED2_TXT="$WORK/ui-red2.md"
-  cp "$UI_DOC" "$GREEN_TXT"
-  git show "$R4_RED1_REF:$UI_DOC" > "$RED1_TXT" 2>/dev/null || : > "$RED1_TXT"
-  git show "$R4_RED2_REF:$UI_DOC" > "$RED2_TXT" 2>/dev/null || : > "$RED2_TXT"
-  RED1_OK=0; [ -s "$RED1_TXT" ] && RED1_OK=1
-  RED2_OK=0; [ -s "$RED2_TXT" ] && RED2_OK=1
-  echo "R4_RED1_REF=$R4_RED1_REF" >&2
-  echo "R4_RED2_REF=$R4_RED2_REF" >&2
-  python3 "$SWEEP_PY" "$GREEN_TXT" "$RED1_TXT" "$RED2_TXT" "$RED1_OK" "$RED2_OK" >> "$LOG"
+  BRAND_KV="$WORK/brand-2956.kv"
+  python3 "$SWEEP_PY" "$GREEN_TXT" "$BRAND_RED_TXT" "$BRAND_RED_OK" > "$BRAND_KV"
+  kv() { sed -nE "s/^$1=(.*)$/\1/p" "$BRAND_KV" | head -1; }
 
-  require_tokens "$LOG" \
-    "DOC_BRAND_CLAIM_HITS=0" \
-    "DOC_BRAND_CODE_FENCE_HITS=0" \
-    "DOC_COVERAGE_ROWS=16" \
-    "DOC_COVERAGE_IMPL_ROWS=15" \
-    "DOC_COVERAGE_UNIMPL_ROWS=1" \
-    "DOC_COVERAGE_TOTAL_CONSISTENT=1" \
-    "DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1=1" \
-    "DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1=1" \
-    "DOC_COVERAGE_TOTAL_CONSISTENT_RED=0"
+  # 委托 #3021 权威判据，只取其内容结论（D3：不看它的退出码——它在 dirty 树上
+  # 会自判 RESULT=FAIL，而 r4 需要的是它对 §7 的判定）。
+  RUNNER_PRESENT=0
+  [ -f "$COVERAGE_AUTHORITY" ] && RUNNER_PRESENT=1
+  AUTH_R1_OK=""
+  AUTH_FOOTER_OK=""
+  AUTH_OLD_R1_OK=""
+  AUTH_CORRUPT_R1_OK=""
+  AUTH_CORRUPT_FOOTER_OK=""
+  if [ "$RUNNER_PRESENT" = "1" ]; then
+    AUTH_GREEN_OUT="$(bash "$COVERAGE_AUTHORITY" r1 --doc "$GREEN_TXT" --out-dir "$WORK/auth-green" 2>/dev/null || true)"
+    AUTH_R1_OK="$(auth_token "$AUTH_GREEN_OUT" R1_OK)"
+    AUTH_FOOTER_OK="$(auth_token "$AUTH_GREEN_OUT" COVERAGE_FOOTER_CONSISTENT)"
+    if [ "$OLD_PRESENT" = "1" ]; then
+      AUTH_OLD_OUT="$(bash "$COVERAGE_AUTHORITY" r1 --doc "$OLD_TXT" --out-dir "$WORK/auth-old" 2>/dev/null || true)"
+      AUTH_OLD_R1_OK="$(auth_token "$AUTH_OLD_OUT" R1_OK)"
+    fi
+    if [ "$CORRUPT_PRESENT" = "1" ]; then
+      AUTH_CORRUPT_OUT="$(bash "$COVERAGE_AUTHORITY" r1 --doc "$CORRUPT_TXT" --out-dir "$WORK/auth-corrupt" 2>/dev/null || true)"
+      AUTH_CORRUPT_R1_OK="$(auth_token "$AUTH_CORRUPT_OUT" R1_OK)"
+      AUTH_CORRUPT_FOOTER_OK="$(auth_token "$AUTH_CORRUPT_OUT" COVERAGE_FOOTER_CONSISTENT)"
+    fi
+  else
+    echo "AUTHORITY_RUNNER_MISSING: $COVERAGE_AUTHORITY" >&2
+  fi
+
+  {
+    echo "DOC_BRAND_CLAIM_HITS=$(kv DOC_BRAND_CLAIM_HITS)"
+    echo "DOC_BRAND_CODE_FENCE_HITS=$(kv DOC_BRAND_CODE_FENCE_HITS)"
+    echo "DOC_COVERAGE_AUTHORITY_RUNNER_PRESENT=$RUNNER_PRESENT"
+    echo "DOC_COVERAGE_AUTHORITY_R1_OK=${AUTH_R1_OK:-}"
+    echo "DOC_COVERAGE_AUTHORITY_FOOTER_CONSISTENT=${AUTH_FOOTER_OK:-}"
+    echo "DOC_COVERAGE_AUTHORITY_OLD_FORM_R1_OK=${AUTH_OLD_R1_OK:-}"
+    echo "DOC_COVERAGE_AUTHORITY_CORRUPT_FOOTER_CONSISTENT=${AUTH_CORRUPT_FOOTER_OK:-}"
+    echo "DOC_COVERAGE_AUTHORITY_CORRUPT_R1_OK=${AUTH_CORRUPT_R1_OK:-}"
+    echo "DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1=$(kv DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1)"
+    echo "DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1=$(kv DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1)"
+  } >> "$LOG"
+
+  # 前 10 项（品牌 2 + 权威 6 + 品牌红样 2）；DOCS_EXIT 由上面的判定推导。
+  require_tokens "$LOG" "${R4_TOKENS[@]:0:10}"
 
   if [ "$RC" = "0" ]; then echo "DOCS_EXIT=0" >> "$LOG"; else echo "DOCS_EXIT=1" >> "$LOG"; fi
 
   require_tokens "$LOG" "DOCS_EXIT=0"
   finish "R4-docs.txt"
+  ;;
+r4e)
+  # #3022 C2/D6：证据文本（#2956 R4 行）↔ 执行器 token 集合（R4_TOKENS）↔
+  # 刷新后的产物（docs/evidence/2956/R4-docs.txt）三方一致；旧 §7 token 名必须消失；
+  # 并内置负例控制（向 evidence 副本注入旧 token ⇒ 必须 mismatch）。
+  EVIDENCE_JSON="$EVIDENCE_DIR/evidence.json"
+  R4_ARTIFACT="$EVIDENCE_DIR/R4-docs.txt"
+  TOKENS_TXT="$WORK/r4-tokens.txt"
+  STALE_TXT="$WORK/r4-stale.txt"
+  RED_EVIDENCE="$WORK/evidence-r4-stale.json"
+
+  printf '%s\n' "${R4_TOKENS[@]}" > "$TOKENS_TXT"
+  printf '%s\n' $STALE_TOKENS > "$STALE_TXT"
+
+  PARITY_PY="$WORK/parity-2956-r4e.py"
+  cat > "$PARITY_PY" <<'PARITY_PY_EOF'
+import json
+import re
+import sys
+
+tokens_file, evidence_path, artifact_path, stale_file = sys.argv[1:5]
+expected = [line.strip() for line in open(tokens_file, encoding='utf-8') if line.strip()]
+exp_map = {}
+for token in expected:
+    name, _, value = token.partition('=')
+    exp_map[name] = value
+stale_names = [line.strip() for line in open(stale_file, encoding='utf-8') if line.strip()]
+
+TOKEN_RE = re.compile(r'[A-Z][A-Z0-9_]*=[A-Za-z0-9_.:-]+')
+
+
+def read_text(path):
+    try:
+        return open(path, encoding='utf-8', errors='replace').read()
+    except OSError:
+        return ''
+
+
+def r4_assert(path):
+    try:
+        data = json.load(open(path, encoding='utf-8'))
+    except (OSError, ValueError):
+        return ''
+    rows = [row for row in data.get('rows', []) if row.get('id') == 'R4']
+    return rows[-1].get('assert', '') if rows else ''
+
+
+def stale_hits(text):
+    hits = 0
+    for name in stale_names:
+        pattern = r'(?<![A-Za-z0-9_])' + re.escape(name) + r'(?![A-Za-z0-9_])'
+        hits += len(re.findall(pattern, text))
+    return hits
+
+
+evidence_text = read_text(evidence_path)
+artifact_text = read_text(artifact_path)
+
+ev_tokens = [t for t in TOKEN_RE.findall(r4_assert(evidence_path)) if not t.startswith('RESULT=')]
+art_tokens = [t for t in TOKEN_RE.findall(artifact_text) if not t.startswith('RESULT=')]
+
+
+def value_map(tokens):
+    mapping = {}
+    for token in tokens:
+        name, _, value = token.partition('=')
+        if name in exp_map and name not in mapping:
+            mapping[name] = value
+    return mapping
+
+
+ev_map = value_map(ev_tokens)
+art_map = value_map(art_tokens)
+
+missing = sorted(set(exp_map) - set(ev_map))
+extra = sorted({t.split('=', 1)[0] for t in ev_tokens} - set(exp_map))
+value_mismatch = sorted(n for n in exp_map if n in ev_map and ev_map[n] != exp_map[n])
+artifact_mismatch = sorted(n for n in exp_map if art_map.get(n) != exp_map[n])
+stale_count = stale_hits(evidence_text) + stale_hits(artifact_text)
+parity = 1 if (not missing and not extra and not value_mismatch
+               and not artifact_mismatch and stale_count == 0
+               and len(exp_map) == len(ev_tokens) == len(art_tokens)) else 0
+
+print(f'SCRIPT_TOKEN_COUNT={len(exp_map)}')
+print(f'EVIDENCE_TOKEN_COUNT={len(ev_tokens)}')
+print(f'MISSING_IN_EVIDENCE={len(missing)}')
+print(f'EXTRA_IN_EVIDENCE={len(extra)}')
+print(f'STALE_TOKEN_COUNT={stale_count}')
+print(f'ARTIFACT_TOKEN_COUNT={len(art_tokens)}')
+print(f'ARTIFACT_VALUE_MISMATCH={len(artifact_mismatch)}')
+print(f'PARITY_MATCH={parity}')
+for label, names in (('MISSING', missing), ('EXTRA', extra),
+                     ('VALUE_MISMATCH', value_mismatch),
+                     ('ARTIFACT_MISMATCH', artifact_mismatch)):
+    if names:
+        print(f'DETAIL_{label}=' + ','.join(names), file=sys.stderr)
+PARITY_PY_EOF
+
+  NORMAL_OUT="$(python3 "$PARITY_PY" "$TOKENS_TXT" "$EVIDENCE_JSON" "$R4_ARTIFACT" "$STALE_TXT" 2>>"$WORK/parity-normal.err" || true)"
+
+  # 负例控制：向 evidence 副本注入旧 §7 token，比对必须判 mismatch（可证伪）。
+  RED_PRESENT=1
+  if python3 - "$EVIDENCE_JSON" "$RED_EVIDENCE" <<'RED_PY'
+import json
+import sys
+
+src, dst = sys.argv[1], sys.argv[2]
+data = json.load(open(src, encoding='utf-8'))
+rows = [row for row in data.get('rows', []) if row.get('id') == 'R4']
+if not rows:
+    sys.exit(1)
+rows[-1]['assert'] = rows[-1].get('assert', '') + ' DOC_COVERAGE_IMPL_ROWS=15'
+open(dst, 'w', encoding='utf-8').write(json.dumps(data, ensure_ascii=False, indent=2))
+RED_PY
+  then
+    RED_PRESENT=0
+  fi
+
+  PARITY_RED=""
+  if [ "$RED_PRESENT" = "0" ]; then
+    RED_OUT="$(python3 "$PARITY_PY" "$TOKENS_TXT" "$RED_EVIDENCE" "$R4_ARTIFACT" "$STALE_TXT" 2>/dev/null || true)"
+    RED_PARITY="$(printf '%s\n' "$RED_OUT" | sed -nE 's/^PARITY_MATCH=([0-9]+)$/\1/p' | head -1)"
+    if [ "$RED_PARITY" = "1" ]; then PARITY_RED=1; else PARITY_RED=0; fi
+  else
+    echo "PARITY_RED_SAMPLE_MISSING" >&2
+  fi
+
+  {
+    printf '%s\n' "$NORMAL_OUT" | sed '/^$/d'
+    echo "PARITY_MATCH_RED=${PARITY_RED}"
+  } >> "$LOG"
+
+  # 前 9 项（含 PARITY_MATCH_RED）；DOCS_EXIT 由上面的判定推导。
+  require_tokens "$LOG" "${R4E_TOKENS[@]:0:9}"
+
+  if [ "$RC" = "0" ]; then echo "DOCS_EXIT=0" >> "$LOG"; else echo "DOCS_EXIT=1" >> "$LOG"; fi
+
+  require_tokens "$LOG" "DOCS_EXIT=0"
+  finish "R4-evidence.txt"
   ;;
 esac

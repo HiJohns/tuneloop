@@ -181,7 +181,7 @@ func AcceptInvite(c *gin.Context) {
 		Code string `json:"code" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("staff_invite", err)})
 		return
 	}
 
@@ -460,7 +460,7 @@ func SendStaffInvite(c *gin.Context) {
 		Role       string `json:"role"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("staff_invite", err)})
 		return
 	}
 	if strings.TrimSpace(req.Identifier) == "" {

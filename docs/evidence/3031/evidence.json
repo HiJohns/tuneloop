@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 3031,
+  "build": "1.0.6bd1854e4",
+  "commit": "6bd1854e438df64a7e10573b152214a68b7ba021",
+  "dirty": false,
+  "plan_sha256": "02b3df5bf21489f208dbd60fc726fae72ceea7d1460589527136d4b7c084d475",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3031 (branch issue-3031, base origin/develop 6fe4949b1)；page-smoke 走真实 jsdom render（@testing-library/react），node 22 + frontend-mobile/vitest.config.js；重命令经 heavy-run.sh 持 host 锁；不改 frontend-mobile/src/**，不改 setup.js 全局令牌",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3031.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3031/R1-target-green.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `TARGET_FILE_EXIT=0`、`TARGET_FILE_FAILED=0`、`TARGET_FILE_PASSED=1`、`CUSTOMER_TOKEN_IN_BEFORE_EACH=1`、`R1_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：`docs/evidence/3031/R1-target-green.txt` 显示 TARGET_FILE_EXIT=0、TARGET_FILE_PASSED=1、TARGET_FILE_FAILED=0、CUSTOMER_TOKEN_IN_BEFORE_EACH=1、R1_OK=1；用例自身 5 个 token（WEAPP_409_ALERT_TEXT / ALERT_AWAITED / NO_ORDER / SELECTED / BUTTON_RESTORED）全为 1，证明断言未被跳过或放宽——409/40900 重复地址弹窗、等待确认、自动选中、不建单、按钮复位全部成立。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "仍用员工令牌（页面渲染阻断视图）、跳过/删除用例、放宽既有断言 → 失败",
+      "negative_result": "实测（修复前基线 + 反向探针）：① 未补令牌时（develop 基线 6fe4949b1，setup.js 全局员工令牌）目标文件 1 failed / 1 文件失败，页面渲染 `checkout-staff-blocked` 视图（「员工账户不支持下单」），`getByPlaceholderText('姓名')` 超时；② 在修后文件里删掉 `localStorage.setItem('token', customerToken())` 一行重跑 → TARGET_FILE_EXIT=1、TARGET_FILE_FAILED=1、CUSTOMER_TOKEN_IN_BEFORE_EACH=0、R1_OK=0 → 行红。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3031.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3031/R2-neighbors.txt"
+      ],
+      "assert": "exit 0；含 `NEIGHBOR_FILES=4`、`NEIGHBOR_FAILED=0`、`R2_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：同一 vitest 入口（node 22 + vitest.config.js）同批跑 4 个相邻文件（checkout-address-save-2774 / checkout-batch-total-2436 / address-buttons-2432 / staff-cart-2962），NEIGHBOR_EXIT=0、NEIGHBOR_FILES=4、NEIGHBOR_PASSED_FILES=4、NEIGHBOR_FAILED=0、R2_OK=1；员工阻断正向用例 staff-cart-2962 在列且通过。",
+      "expected": "3 个 token 全为期望值",
+      "negative": "相邻用例任一失败（尤其 `staff-cart-2962`）→ 失败",
+      "negative_result": "实测：向相邻文件 address-buttons-2432 注入一条必然失败的断言（`expect(1).toBe(2)`）后重跑 → NEIGHBOR_EXIT=1、NEIGHBOR_PASSED_FILES=0、NEIGHBOR_FAILED=1、R2_OK=0 → 行红（探针后立即还原，未提交）。说明 NEIGHBOR_FAILED 是真实失败计数，不是恒 0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3031.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3031/R3-guard.txt"
+      ],
+      "assert": "exit 0；含 `SETUP_STAFF_TOKEN=1`、`WEAPP_STAFF_GATE=1`、`CUSTOMER_FIXTURE_USED=1`、`R3_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：SETUP_STAFF_TOKEN=1（setup.js 仍 `const token = makeToken()` + `setItem('token', token)`）、SETUP_CUSTOMER_TOKEN=0、WEAPP_STAFF_GATE=1（pages-weapp/Checkout.jsx 仍有 checkout-staff-blocked）、CUSTOMER_FIXTURE_USED=1（目标文件写顾客令牌）、ASSERTIONS_KEPT=1（5 个 WEAPP_409 emit 全在）、R3_OK=1 —— 只改夹具，全局员工语义与页面门控均未弱化。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "改 `setup.js` 全局令牌、放开页面员工门控、改断言代替补夹具 → 失败",
+      "negative_result": "实测：把 setup.js 的全局令牌改成 `customerToken()` 后重跑 → SETUP_STAFF_TOKEN=0、SETUP_CUSTOMER_TOKEN=1、R3_OK=0 → 行红（探针后立即还原）。另：放开页面员工门控会令 WEAPP_STAFF_GATE=0；改断言（删任一 WEAPP_409 emit）会令 ASSERTIONS_KEPT=0，同样判红。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3031 --summary-file docs/evidence/3031/work-summary.md --changed-files docs/evidence/3031/changed-files.txt --evidence-file docs/evidence/3031/evidence.json --report docs/evidence/3031/pre-ready-3031.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3031/pre-ready-3031.json"
+      ],
+      "assert": "`jq` 断言 `summary.result==\"PASS\"`、`summary.fail==0`、P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "actual": "PASS：pre-ready-check.sh 3031 在 fix commit 6bd1854e4 的干净树上运行，RESULT: PASS、0 FAIL；P2/P3/P4/P6/P12/P13/P14/P17 均 PASS，P5 按 Gate Scope 走批次看板 #2450（P15 校验看板 OPEN + type:batch）。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL → 失败",
+      "negative_result": "首跑（未 push 分支、`pre-ready-3031.json` 尚未落盘）即判红：P13 报 fix/artifacts 不在 origin/issue-3031，P12 报 artifact not found；push 后再跑转 PASS。P14 由 evidence.json 的 build/commit/dirty 与三份产物首行逐字比对兜底。",
+      "pass": true
+    }
+  ]
+}

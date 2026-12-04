@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -159,7 +160,8 @@ func (h *WechatBindHandler) ConfirmBind(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		log.Printf("[ConfirmBind] body parse error: %v", err)
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少绑定凭证，请重新获取"})
+		// #2881：绑定失败统一走 bindmsg（诊断仍只进日志，不回传 err 原文）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -302,7 +304,8 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 		MergeTicket string `json:"merge_ticket" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少绑定或合并凭证，请重新发起"})
+		// #2881：绑定失败统一走 bindmsg
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 

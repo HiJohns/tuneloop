@@ -1,0 +1,40 @@
+# build=1.0.2f0aa72f8 # commit=2f0aa72f8024a873bc3f795ed48df973835547aa # dirty=false
+GENERATED_AT_HEAD=2f0aa72f8024a873bc3f795ed48df973835547aa
+BUILD_CMD=cd backend && go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796385174523 wait_ms=69
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=69
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796385184494 hold_ms=9971
+BUILD_EXIT=0
+# TESTS_EXECUTED=1
+# TESTS_PASSED=1
+LABEL_TEST_EXIT=0
+AUDIT_CMD=bash scripts/verify-2883.sh r5 (embedded scan + R1 label test)
+AUDIT_ROWS=321
+AUDIT_COVERS_R1=28
+AUDIT_UNRESOLVED=0
+AUDIT_R1_WITH_SITE=25
+AUDIT_FALLBACK_UNREGISTERED=88
+AUDIT_FALLBACK_VALIDATION=7
+AUDIT_FALLBACK_TYPEONLY=81
+AUDIT_EXIT=0
+--- R1 rows without a live binding site (defensive / nested-only) ---
+sub||-|用户主体标识|R1_GLOBAL|-|0
+tenant_id||-|租户|R1_GLOBAL|-|0
+order_ids||-|订单列表|R1_GLOBAL|-|0
+--- unregistered binding fields (outside the 28 locked rows) ---
+refresh_token||auth.go|refresh_token|FALLBACK_UNREGISTERED|yes|1
+incurred_cents||repair_service.go|incurred_cents|FALLBACK_UNREGISTERED|yes|1
+leg||repair_service.go|leg|FALLBACK_UNREGISTERED|yes|1
+new_quote_cents||repair_service.go|new_quote_cents|FALLBACK_UNREGISTERED|yes|1
+rating||repair_service.go|rating|FALLBACK_UNREGISTERED|yes|1
+days||user_rental.go|days|FALLBACK_UNREGISTERED|yes|1
+merge_ticket||wechat_bind.go|merge_ticket|FALLBACK_UNREGISTERED|yes|1
+--- label-audit.txt head ---
+# build=1.0.2f0aa72f8 # commit=2f0aa72f8024a873bc3f795ed48df973835547aa # dirty=false
+GENERATED_AT_HEAD=2f0aa72f8024a873bc3f795ed48df973835547aa
+# 全族绑定字段称呼盘点（#2883 §0 的 28 行 + 机器扫描到其余绑定字段及其处置）
+# 生成：bash scripts/verify-2883.sh r5（扫描 handlers struct 的 json tag，不复制称呼字符串）
+FIELD|SCOPE|FILE|LABEL|DISPOSITION|BINDING|SITE_COUNT
+AUDIT_ROW|sub||-|用户主体标识|R1_GLOBAL|-|0
+AUDIT_ROW|tenant_id||-|租户|R1_GLOBAL|-|0
+AUDIT_ROW|org_id||merchant.go|组织|R1_GLOBAL|no|1

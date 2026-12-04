@@ -1,0 +1,10 @@
+# build=1.0.6bd1854e4 # commit=6bd1854e438df64a7e10573b152214a68b7ba021 # dirty=false
+GENERATED_AT_HEAD=6bd1854e438df64a7e10573b152214a68b7ba021
+# 相邻下单/地址用例不回归（含 staff-cart-2962 员工阻断正向用例）：
+# files: scripts/page-smoke/checkout-address-save-2774.test.jsx scripts/page-smoke/checkout-batch-total-2436.test.jsx scripts/page-smoke/address-buttons-2432.test.jsx scripts/page-smoke/staff-cart-2962.test.jsx
+NEIGHBOR_EXIT=0
+NEIGHBOR_FILES=4
+NEIGHBOR_PASSED_FILES=4
+NEIGHBOR_FAILED=0
+R2_OK=1
+# RESULT=PASS

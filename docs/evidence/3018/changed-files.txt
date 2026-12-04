@@ -1,0 +1,10 @@
+docs/spec/ui/ui.md
+scripts/check-doc-paths-3018.sh
+docs/evidence/3018/R1-ui-fences.txt
+docs/evidence/3018/R2-baseline-red.txt
+docs/evidence/3018/R3-scope-guard.txt
+docs/evidence/3018/pre-ready-3018.json
+docs/evidence/3018/evidence.json
+docs/evidence/3018/plan.md
+docs/evidence/3018/work-summary.md
+docs/evidence/3018/changed-files.txt

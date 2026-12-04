@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -349,8 +350,12 @@ func (h *RepairRequestHandler) UpdateTracking(c *gin.Context) {
 		TrackingCompany string `json:"tracking_company"`
 		TrackingNumber  string `json:"tracking_number"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || body.TrackingNumber == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "tracking_number required"})
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if body.TrackingNumber == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写物流单号"})
 		return
 	}
 
@@ -436,12 +441,12 @@ func (h *RepairRequestHandler) AddRecord(c *gin.Context) {
 		VideoURL string   `json:"video_url"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
 	if body.Comment == "" && len(body.Photos) == 0 && body.VideoURL == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "comment, photos, or video_url is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请至少填写记录内容、照片或视频之一"})
 		return
 	}
 
@@ -591,7 +596,7 @@ func (h *RepairRequestHandler) TransitProcess(c *gin.Context) {
 		TransitLogisticsFee float64 `json:"transit_logistics_fee"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -707,7 +712,7 @@ func (h *RepairRequestHandler) TransitRelay(c *gin.Context) {
 		Note               string   `json:"note"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -831,8 +836,12 @@ func (h *RepairRequestHandler) ReturnShipping(c *gin.Context) {
 		ReturnCompany        string `json:"return_company"`
 		ReturnTrackingNumber string `json:"return_tracking_number"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil || body.ReturnTrackingNumber == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "return_tracking_number required"})
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if body.ReturnTrackingNumber == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写发回物流单号"})
 		return
 	}
 
@@ -1059,7 +1068,7 @@ func (h *RepairRequestHandler) Requote(c *gin.Context) {
 		Comment      string  `json:"comment"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 

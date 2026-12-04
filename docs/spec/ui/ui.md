@@ -3,6 +3,7 @@
 > 版本: v2.4 (会员系统: 会员级别管理 + 返点配置 + 折扣政策 + 引导页 + 结算页 + 逾期告警)
 > 最后更新: 2026-09-11（§1.6 日期与时间显示规范·强制）
 > 覆盖度: 15/16 项（features.md）；未实现 1 项：白标化（后端 brand-config 契约已就绪，PC 渲染层未接入，#2956）
+> fence 示例代码首行若写文件路径，必须指向仓库中真实存在的文件；未实现的示例必须在首行标注 doc-example: illustrative 并写明原因（未实现/已废弃）与需求来源（scripts/check-doc-paths-3018.sh 校验）
 
 ---
 
@@ -1850,7 +1851,7 @@ API 来源：
 
 **组件结构**:
 ```tsx
-// pages/Dashboard/index.tsx
+// frontend-pc/src/pages/Dashboard.jsx（示意片段：stats 为示例值，非逐行 as-built）
 import { Row, Col, Card, Statistic } from 'antd';
 import { useNavigate } from 'react-router-dom';
 
@@ -2117,7 +2118,7 @@ const adminMenu = [
 
 **组件实现**:
 ```tsx
-// pages/PricingMatrix/index.tsx
+// doc-example: illustrative —— 未实现（仓库无 PricingMatrix 页面，/admin/pricing-matrix 未注册，现状为 /pricing/config 配置表单）；需求来源：features.md §三.2 全局计费规则「定价矩阵」
 import { Table } from 'antd';
 
 const PricingMatrix: React.FC = () => {
@@ -2260,7 +2261,7 @@ const EditableCell: React.FC = ({
 
 **组件实现**:
 ```tsx
-// pages/AssetTrail/index.tsx
+// doc-example: illustrative —— 已废弃（/admin/assets/:id/trail 未注册，能力由乐器详情页 ActivityLogTab 日志视图取代）；需求来源：features.md §三.5 资产全生命周期审计「流转轨迹」（能力已由日志视图交付，本页不实现）
 import { Timeline } from 'antd';
 import { ClockCircleOutlined, CheckCircleOutlined, ToolOutlined } from '@ant-design/icons';
 
@@ -2364,7 +2365,7 @@ const AssetTrail: React.FC = () => {
 
 **组件实现**:
 ```tsx
-// pages/AssetsMap/index.tsx
+// doc-example: illustrative —— 未实现（/admin/assets/map 未注册，仓库无地图组件/依赖）；需求来源：未立项（features.md 无对应功能行）
 import AMapLoader from '@amap/amap-jsapi-loader';
 
 const AssetsMap: React.FC = () => {
@@ -2483,7 +2484,7 @@ const markerStyle = `
 
 **组件实现**:
 ```tsx
-// components/ShadowUserBadge/index.tsx
+// doc-example: illustrative —— 未实现（前端无该组件，is_shadow 仅为后端字段）；需求来源：未立项（features.md 无对应功能行）
 import { Tooltip, Badge } from 'antd';
 
 interface ShadowUserBadgeProps {
@@ -3582,13 +3583,15 @@ const handleSyncUsersFromIAM = async () => {
 | `AssetTimeline` | 资产流转时间轴 | PC |
 | `AssetsMap` | 资产分布地图 | PC |
 
+> 上表 6 个原子组件为 v2.0 设计稿清单，当前仓库均未实现（§4.2 / §4.3 的示例已标注「示意」）。
+
 ---
 
 ### 4.2 AssetCard 组件 (跨平台)
 
 **小程序实现**:
 ```html
-<!-- components/AssetCard/index.wxml -->
+<!-- doc-example: illustrative —— 未实现（仓库无 AssetCard 组件目录）；需求来源：未立项（features.md 无对应功能行） -->
 <view class="asset-card {{className}}">
   <image class="card-cover" src="{{coverImage}}" mode="aspectFill" />
   <view class="card-info">
@@ -3607,7 +3610,7 @@ const handleSyncUsersFromIAM = async () => {
 
 **PC 端实现**:
 ```tsx
-// components/AssetCard/index.tsx
+// doc-example: illustrative —— 未实现（仓库无 AssetCard 组件目录）；需求来源：未立项（features.md 无对应功能行）
 import { Card } from 'antd';
 
 interface AssetCardProps {
@@ -3693,7 +3696,7 @@ const AssetCard: React.FC<AssetCardProps> = (props) => {
 
 **小程序实现**:
 ```html
-<!-- components/OwnershipProgressBar/index.wxml -->
+<!-- doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明） -->
 <view class="ownership-progress">
   <view class="progress-ring" style="--progress: {{progress}}%">
     <text class="progress-text">{{accumulated}}/{{total}} 个月</text>
@@ -3716,7 +3719,7 @@ const AssetCard: React.FC<AssetCardProps> = (props) => {
 
 **PC 端实现**:
 ```tsx
-// components/OwnershipProgressBar/index.tsx
+// doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明）
 import { Progress, Button } from 'antd';
 
 interface OwnershipProgressBarProps {

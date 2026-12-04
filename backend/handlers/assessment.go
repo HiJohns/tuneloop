@@ -4,6 +4,8 @@ import (
 	"log"
 	"net/http"
 	"time"
+
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 
@@ -99,10 +101,8 @@ func (h *AssessmentHandler) SubmitAssessment(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
-			"message": "请求数据有误，请检查后重试",
-		})
+		// #2881：绑定失败统一走 40002 + bindmsg（整支即绑定失败，无业务支）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
