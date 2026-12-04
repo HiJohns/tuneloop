@@ -113,3 +113,15 @@
 `remote: origin/issue-3047 (branch tip = 本轮 evidence commit); fix=aadc00713 pushed=yes; evidence pushed=yes`
 
 *Model: DeepSeek V4.1 Flash 1017*
+
+### Pre-ready gate
+
+- 命令：`~/.config/opencode/scripts/pre-ready-check.sh 3047 --summary-file docs/evidence/3047/work-summary.md --changed-files docs/evidence/3047/changed-files.txt --evidence-file docs/evidence/3047/evidence.json --report docs/evidence/3047/pre-ready-3047.json --fix-commit aadc00713 --affected-cmd "cd backend && go test ./handlers -count=1 -run '^TestPublicInstrumentsPriceSort3047$'"`
+- `RESULT: PASS`（`overall=PASS`），报告已持久化：`docs/evidence/3047/pre-ready-3047.json`
+- 关键行：`P2 PASS`（3/3 矩阵行）、`P4 PASS`（affected 定向测试）、`P12 PASS`（3 行合同）、`P13 PASS`（fix + evidence 在 `origin/issue-3047`）、`P6 PASS`、`P19 PASS`、`P20 PASS`。
+- 附加：`go build ./...` 通过（`backend/`，经 heavy-run.sh）。
+
+### 附加说明
+
+- 本单未修改任何前端文件（S2b/#3048 负责消费 `sort`）。
+- 夹具消费口径见上「共享夹具消费口径（给 S2b）」一节。
