@@ -15,7 +15,7 @@
 
 ### 关键实现口径（与前端 helper 逐件一致）
 
-1. 展示价（元） = `pricing.tiers[].daily_rate` 的最小正值 → 回退 `base_daily_rate/100` → `pricing.daily_rent`；比较前 `ROUND(x, 2)`（对齐 `Number(raw.toFixed(2))`）。
+1. 展示价（元） = pricing.tiers[].daily_rate 的最小正值 → 回退 `base_daily_rate/100` → pricing.daily_rent；比较前 `ROUND(x, 2)`（对齐 Number(raw.toFixed(2))）。
 2. 三段：`cls = 0`（可租有价，按展示价）→ `1`（可租无价）→ `2`（非可租），`price_desc` 只反转第 1 段。
 3. 稳定序 `sn, id`；`sn` 为 NULL 时按空串（对齐前端 `stableKey` 的 `''`）。
 4. 坏输入降级而非 500：`pricing` 为 jsonb null / `tiers` 非数组 / `daily_rate` 非数字 → 逐级回退到「无价」。
@@ -26,8 +26,8 @@
 `backend/testdata/public_instruments_price_sort.json` 是双端唯一期望来源，消费顺序固定为：
 
 1. **先**按 `excluded`（SN 列表）剔除归档/丢失行——服务端 `sort` 模式已做同样过滤，前端 `normalizeHomeInstrumentPages` 也丢弃这两种状态；
-2. **再**对剩余行排序/比对，`sort_modes.price_asc|price_desc` 就是剔除后的完整 id 序列（15 条）；
-3. `rows[].class`（0/1/2）与 `rows[].display_price_yuan`（无价行是 `null`）供逐件对照。
+2. **再**对剩余行排序/比对，sort_modes.price_asc / sort_modes.price_desc 就是剔除后的完整 id 序列（15 条）；
+3. rows[].class（0/1/2）与 rows[].display_price_yuan（无价行是 `null`）供逐件对照。
 
 直接拿 `rows`（含 `excluded` 行）喂 `sortHomeInstruments` 会把归档/丢失行归入末段，序列会多 2 条——这不是夹具错，而是漏了第 1 步。
 
@@ -37,7 +37,7 @@
 
 ### 验证层级
 
-- **定向**：`go test ./handlers -run '^(TestPublicInstrumentsPriceSort3047|TestPublicInstruments_QueryCountInvariant_2451|TestPublicInstruments_ResponseContract_2451|TestPublicInstruments_MissingSiteAndTenantDefaults_2451)$' -count=1`（一次性 PG `127.0.0.1:15433` / `tuneloop_test_3047`）。
+- **定向**：`go test ./handlers -run '^(TestPublicInstrumentsPriceSort3047|TestPublicInstruments_QueryCountInvariant_2451|TestPublicInstruments_ResponseContract_2451|TestPublicInstruments_MissingSiteAndTenantDefaults_2451)$' -count=1`（一次性 PG 127.0.0.1:15433 / `tuneloop_test_3047`）。
 - **编译**：`go build ./handlers` + `go vet ./handlers`。
 - **全量**：本单为子任务（`Gate Scope: local` / `Gate-Board: #2450`），`go build ./...` + `go test ./...` 由批次 #2450 承担。
 
@@ -68,7 +68,7 @@
 | B3 三段排序（`price_desc` 只反转类 0） | 完成 |
 | B4 `sort` 模式过滤 `archived`/`lost` | 完成 |
 | B5 共享夹具 `backend/testdata/public_instruments_price_sort.json` | 完成（17 行 ≥ 11） |
-| B6 契约测试 `public_instruments_sort_3047_test.go` | 完成 |
+| B6 契约测试 `backend/handlers/public_instruments_sort_3047_test.go` | 完成 |
 | B7 `docs/spec/api/api.md` 登记 | 完成 |
 | B8 `scripts/verify-3047.sh`（r1/r2/r3 + provenance） | 完成 |
 
@@ -77,7 +77,7 @@
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） | 状态 |
 |--------|-----------|-----------|----------|----------|----------|------------------------|------|
 | B1–B6 排序契约（三段/升/降/稳定序/无价/非可租/坏 JSON/过滤） | `backend/handlers/public.go` | `go test ./handlers -run '^TestPublicInstrumentsPriceSort3047$' -count=1 -v` | 修后 HEAD；`bash scripts/verify-3047.sh r1`（一次性 PG 播种夹具后调用生产 handler） | Go + PostgreSQL（一次性） | 11 token 全为期望值 | `docs/evidence/3047/R1-sort-contract.txt` | PASS |
-| B2/B3 缺省模式与 #2451 契约不回归 | `backend/handlers/public.go` | `go test ./handlers -run '^(TestPublicInstrumentsPriceSort3047\|TestPublicInstruments_QueryCountInvariant_2451\|TestPublicInstruments_ResponseContract_2451\|TestPublicInstruments_MissingSiteAndTenantDefaults_2451)$' -count=1` | 修后 HEAD；`bash scripts/verify-3047.sh r2`（一次性 PG） | Go + PostgreSQL（一次性） | 4 token 全为期望值 | `docs/evidence/3047/R2-default-nonregression.txt` | PASS |
+| B2/B3 缺省模式与 #2451 契约不回归 | `backend/handlers/public.go` | `go test ./handlers -count=1 -run` 四条用例（本单契约 + #2451 的 N+1 / 21 键 / 缺省值三例） | 修后 HEAD；`bash scripts/verify-3047.sh r2`（一次性 PG） | Go + PostgreSQL（一次性） | 4 token 全为期望值 | `docs/evidence/3047/R2-default-nonregression.txt` | PASS |
 | B7 API 文档登记 | `docs/spec/api/api.md` | `bash scripts/verify-3047.sh r3` | 修后 HEAD，静态口径扫描 + 端点注册表校验 | 文档 | 4 token 全为期望值 | `docs/evidence/3047/R3-api-doc.txt` | PASS |
 
 ### Evidence Contract（逐行）
@@ -96,12 +96,12 @@
 |--------|---------|-------|----------|------------|----------|
 | R1 | `backend/testdata/public_instruments_price_sort.json`（17 行，含多档/单档/无 tiers/回退/坏 tiers/坏档值/无价/非可租/同价/空 sn/round 边界/归档/丢失） | `bash scripts/verify-3047.sh r1` | `docs/evidence/3047/R1-sort-contract.txt` | 两 mode id 序列逐字等于 `sort_modes`；`class` 恒 0→1→2；同价与类 1/2 按 `sn,id` 升序；逐件 `display_price_yuan` 与响应派生值及 SQL 表达式值一致；`excluded` 不出现；未知/空 `sort` 顺序 == 缺省顺序 | 见红绿实证表（5/5 转红） |
 | R2 | 同一夹具 + 既有 #2451 fixture | `bash scripts/verify-3047.sh r2` | `docs/evidence/3047/R2-default-nonregression.txt` | 缺省序列 == `created_at DESC`；3 条 #2451 用例全绿（含 N+1 不变式） | 缺省顺序被改 → `DEFAULT_ORDER_SAME=0`；N+1 回归 → `NPLUS1_OK=0` |
-| R3 | `docs/spec/api/api.md` 新增段落 + `scripts/api-endpoint-check.sh` | `bash scripts/verify-3047.sh r3` | `docs/evidence/3047/R3-api-doc.txt` | 文档含 `sort=price_asc\|price_desc`、三段语义、缺省口径；新增行端点 `OK=1 UNKNOWN=0 TOTAL=1` 且 `GET /api/public/instruments` 仍在 `main.go` 注册 | 写成新端点/新方法 → `ENDPOINT_REGISTRY_OK=0` |
+| R3 | `docs/spec/api/api.md` 新增段落 + `scripts/api-endpoint-check.sh` | `bash scripts/verify-3047.sh r3` | `docs/evidence/3047/R3-api-doc.txt` | 文档含 `sort=price_asc\|price_desc`、三段语义、缺省口径；新增行端点 `OK=1 UNKNOWN=0 TOTAL=1` 且 `GET /api/public/instruments` 仍在 backend/main.go 注册 | 写成新端点/新方法 → `ENDPOINT_REGISTRY_OK=0` |
 
 ### Dependency Order / 验收规则
 
 - 前置层：本单是 S2 的 foundation（服务端排序 owner），无上游依赖（`## Dependencies` 为空）；下游 #3048 只读消费本单夹具。
-- 未修改任何验收工具/规则（`scripts/api-endpoint-check.sh`、`pre-ready-check.sh`、矩阵口径均未改；`scripts/verify-3047.sh` 是本单新增的证据执行器）。
+- 未修改任何验收工具/规则（`scripts/api-endpoint-check.sh`、pre-ready-check.sh、矩阵口径均未改；`scripts/verify-3047.sh` 是本单新增的证据执行器）。
 - `sort` 模式**未**新增 `exclude_status` 等其它查询参数（D2）；未引入 migration / 新列 / 索引（D4）；未改既有 #2451 断言（D3）。
 
 ### 人工/部署侧
