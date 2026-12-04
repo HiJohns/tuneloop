@@ -1,7 +1,7 @@
 {
   "issue": 3004,
-  "overall": "FAIL",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3004/tmp/pre-ready-3004.YHK3WQ/plan.md",
+  "overall": "PASS",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3004/tmp/pre-ready-3004.XRtidQ/plan.md",
   "plan_sha256": "3c300804c181685bc964f545b9cf22672cd900741172028cfd6021c8f0124a36",
   "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/3004/work-summary.md",
-  "timestamp": "20261204-052653",
+  "timestamp": "20261204-053227",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: api.md data.reasons features.md"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-3004: docs/evidence/3004/pre-ready-3004.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3004"
     }
   ]
 }
