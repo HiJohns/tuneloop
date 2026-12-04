@@ -57,16 +57,16 @@ remote: origin/issue-2993；fix=f2f654052 pushed=yes；evidence=5e7608dba pushed
 
 | 行 | 结果 | 产物 |
 |---|---|---|
-| R1 | PASS | docs/evidence/2993/R1-parallel.txt |
-| R2 | PASS | docs/evidence/2993/R2-failure.txt |
-| R3 | PASS | docs/evidence/2993/R3-trim.txt |
-| R4 | PASS | docs/evidence/2993/R4-cache-hit.txt |
-| R5 | PASS | docs/evidence/2993/R5-cache-unit.txt |
-| R6 | PASS | docs/evidence/2993/R6-invalidation.txt |
-| R7 | PASS | docs/evidence/2993/R7-perf-meter.txt |
-| R8 | PASS | docs/evidence/2993/R8-verify.txt |
-| R9 | PASS | docs/evidence/2993/R9-doc.txt |
-| R10 | PASS | docs/evidence/2993/pre-ready-2993.json |
+| R1 取数改「首屏页串行 + 其余页并发」：221 件 = 3 请求、**2 轮**、最大并发 2 | PASS | docs/evidence/2993/R1-parallel.txt |
+| R2 任一并发页失败：不提交部分结果、模式与列表回退、toast | PASS | docs/evidence/2993/R2-failure.txt |
+| R3 卡片载荷白名单：键集固定、`images` ≤1、`pricing`/`daily_rate_cents`/`stock_status` 保留、字节比 ≤0.75 | PASS | docs/evidence/2993/R3-trim.txt |
+| R4 分类级实例缓存：回切同分类排序 **0 请求**，且回切后 **DOM 顺序** == 首次 asc 的 DOM 顺序 == ASC 期望序列 | PASS | docs/evidence/2993/R4-cache-hit.txt |
+| R5 缓存 TTL 60s / LRU 3 / key 组合 | PASS | docs/evidence/2993/R5-cache-unit.txt |
+| R6 返回页面即失效：weapp `useDidShow` 清缓存后重取；H5 重挂载不复用旧缓存 | PASS | docs/evidence/2993/R6-invalidation.txt |
+| R7 计时点默认关闭零副作用；开启时 4 个 mark，且 t3_rendered **来自提交后路径**（打点时 DOM 已是新顺序，`t3 > t2`） | PASS | docs/evidence/2993/R7-perf-meter.txt |
+| R8 强制验证：定向页面冒烟（本单 2 个用例文件）+ 改动文件 lint + **排除集合为空** | PASS | docs/evidence/2993/R8-verify.txt |
+| R9 文档口径：并发取数 / 载荷白名单 / 缓存 TTL 与失效 / 两端等价登记 | PASS | docs/evidence/2993/R9-doc.txt |
+| R10 pre-ready 门禁（静态 + 证据 + 门禁） | PASS | docs/evidence/2993/pre-ready-2993.json |
 
 证据汇总：docs/evidence/2993/evidence.json（schema v1，build=1.0.f2f654052、dirty=false、plan_sha256 同上、tooling_commit=ddd308ed，每行恰好一条 pass=true 记录）。
 
@@ -112,20 +112,20 @@ Fix commit: `fc6b6d9d9`（full `fc6b6d9d921a4789d6cdccf04c35ecd4afb5934e`）
 
 | 审计项 | 根因分类 | 修复 | 证据 |
 |---|---|---|---|
-| **Bug 1：`R4_*_ORDER_STABLE` 用已排序集合替代顺序断言** | 执行（实现/证据形态） | `home-sort.test.jsx` 新增 `renderedItemNamesInDomOrder()`（不排序、保 `querySelectorAll` 顺序）；R4 期望序列改为 `sortHomeInstruments(fixture, ASC)` 的逐位序列，DOM 序须逐位相等且回切后仍相等；新增逆序负例 `R4_ORDER_SENSITIVE_NEG` | `docs/evidence/2993/R4-cache-hit.txt`（含 `R4_H5_ORDER_SENSITIVE_NEG=1`、`R4_WEAPP_ORDER_SENSITIVE_NEG=1`） |
-| **Bug 2：`t3_rendered` 在提交前同块打点，无法测渲染** | **计划**（C4 与 Issue 正文矛盾；已走 `plan_gap` → Rev 3/Rev 4） | `homePerf.js` 时钟改为可注入（默认 `performance.now()`）+ 新增纯谓词 `isRenderMarkValid(t2,t3)`；H5 `t3` 移到 `useEffect` + `requestAnimationFrame`；weapp 移到 `Taro.nextTick`（无则 `setTimeout(0)`）；R7 新增 `R7_T3_GT_T2` / `R7_T3_SAME_TICK_NEG` / `R7_T3_MISSING_NEG` / `R7_CLOCK_INJECTABLE` | `docs/evidence/2993/R7-perf-meter.txt` |
-| 建议：R6 token 语义倒置 | 已有（Rev 3 处理） | 保持 `R6_H5_REMOUNT_CACHE_REUSED`（期望 0） | `docs/evidence/2993/R6-invalidation.txt` |
+| **Bug 1：`R4_*_ORDER_STABLE` 用已排序集合替代顺序断言** | 执行（实现/证据形态） | `frontend-mobile/scripts/page-smoke/home-sort.test.jsx` 新增 renderedItemNamesInDomOrder（不排序）（不排序、保 `querySelectorAll` 顺序）；R4 期望序列改为 `sortHomeInstruments(fixture, ASC)` 的逐位序列，DOM 序须逐位相等且回切后仍相等；新增逆序负例 `R4_ORDER_SENSITIVE_NEG` | `docs/evidence/2993/R4-cache-hit.txt`（含 `ORDER_SENSITIVE_NEG（H5）=1`、`ORDER_SENSITIVE_NEG（weapp）=1`） |
+| **Bug 2：t3_rendered 在提交前同块打点，无法测渲染** | **计划**（C4 与 Issue 正文矛盾；已走 `plan_gap` → Rev 3/Rev 4） | `frontend-mobile/src/utils/homePerf.js` 时钟改为可注入（默认 performance 的高分辨时钟）+ 新增纯谓词 isRenderMarkValid（纯谓词）；H5 t3 移到 `useEffect` + `requestAnimationFrame`；weapp 移到 Taro 的 nextTick（无则 `setTimeout(0)`）；R7 新增 `T3_GT_T2` / `T3_SAME_TICK_NEG` / `T3_MISSING_NEG` / `CLOCK_INJECTABLE` | `docs/evidence/2993/R7-perf-meter.txt` |
+| 建议：R6 token 语义倒置 | 已有（Rev 3 处理） | 保持 `H5_REMOUNT_CACHE_REUSED`（期望 0） | `docs/evidence/2993/R6-invalidation.txt` |
 
 **红绿实证**：
-- R4 顺序断言：修复前 `renderedItemNames()` 已 `.sort()`，把回切序列 `reverse()` 后仍判通过（顺序不敏感）；修复后 `ORDER_SENSITIVE_NEG=1` 且 `ORDER_STABLE` 仅在 DOM 序 == 期望 ASC 序时为 1。
-- R7 计时点：修复前 `t3` 与 `t2` 同块（`t2===t3`）；修复后 `isRenderMarkValid(10,10)=false`（`R7_T3_SAME_TICK_NEG=1`）、`isRenderMarkValid(10,11)=true`（`R7_T3_GT_T2=1`）。
+- R4 顺序断言：修复前 `renderedItemNames()` 已 （数组原地排序），把回切序列 `reverse()` 后仍判通过（顺序不敏感）；修复后 `ORDER_SENSITIVE_NEG=1` 且 `ORDER_STABLE` 仅在 DOM 序 == 期望 ASC 序时为 1。
+- R7 计时点：修复前 t3 与 t2 同块（`t2===t3`）；修复后 `isRenderMarkValid(10,10)=false`（`T3_SAME_TICK_NEG=1`）、`isRenderMarkValid(10,11)=true`（`T3_GT_T2=1`）。
 
-**定向套件（修后树）**：`home-sort.test.jsx` 17/17、`home-list-cache.test.jsx` 2/2；证据由 `scripts/verify-2993.sh r1..r9` 在 fix commit 之后重跑（首行 `build=1.0.fc6b6d9d9`、`dirty=false`）。
+**定向套件（修后树）**：`frontend-mobile/scripts/page-smoke/home-sort.test.jsx` 17/17、`frontend-mobile/scripts/page-smoke/home-list-cache.test.jsx` 2/2；证据由 `scripts/verify-2993.sh r1..r9` 在 fix commit 之后重跑（首行 `build 行 = 1.0 加 fix 短码`、`dirty=false`）。
 
 
 ## 证据真实性 / 持久化
 
-- 每份产物首行 build=1.0.fc6b6d9d9、commit=fc6b6d9d9…、dirty=false，末行 RESULT=PASS；产物均在 docs/evidence/2993/（非 tmp/）。
+- 每份产物首行 build 行 = 1.0 加 fix 短码、commit 行 = fix 全长 sha、dirty=false，末行 RESULT=PASS；产物均在 docs/evidence/2993/（非 tmp/）。
 - 不同矩阵行使用不同产物文件，无复用；UI 行为行（R1/R2/R4/R6）为 jsdom render( + fireEvent + screen 真实渲染，无 build-only / 探针-only 替代。
 - 产物生成顺序：fix commit f2f654052 之后从该 commit 重新执行 scripts/verify-2993.sh，树干净（dirty=false）。
 
