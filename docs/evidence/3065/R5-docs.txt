@@ -1,5 +1,5 @@
 # build=1.0.ff149a2e4c1d # commit=ff149a2e4c1da40314d2a084fe194c41dc1a2d82 # dirty=false
-GENERATED_AT_HEAD=ff149a2e4c1da40314d2a084fe194c41dc1a2d82
+GENERATED_AT_HEAD=38d358a29f8d5354cbbee3b5d5cb35ea4d7cde11
 # docs/spec/ui/ui.md fallback markers: 3/3
 # impl CTA=改走人工通道
 # impl BLOCKED=微信提示该功能暂不可用，可改用人工通道完成实名认证
