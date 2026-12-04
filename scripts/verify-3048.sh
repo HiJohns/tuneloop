@@ -122,7 +122,9 @@ case "$MODE" in
        && grep -q '排序的\*\*唯一 owner 是服务端\*\*' "$FRONTPAGE_DOC" \
        && grep -q 'tenant|category_id|sort' "$FRONTPAGE_DOC"; then front_new=1; fi
     front_stale=0
-    if grep -qE '价格模式不分页加载|asc→desc 复用已拉取全量列表|`pageSize=100`' "$FRONTPAGE_DOC"; then front_stale=1; fi
+    # 审计 Bug 2：同文件内与本单语义相反的表述也算 stale —— 已删除的
+    # `sortHomeInstruments()` 导出树条目、以及「卡片与排序统一调用」的旧口径。
+    if grep -qE '价格模式不分页加载|asc→desc 复用已拉取全量列表|`pageSize=100`|sortHomeInstruments\(\)|卡片与排序统一调用' "$FRONTPAGE_DOC"; then front_stale=1; fi
 
     diff_new=0
     if grep -q '服务端排序取数' "$DIFF_DOC"; then diff_new=1; fi

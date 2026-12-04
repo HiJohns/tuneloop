@@ -151,6 +151,10 @@ export default function Home() {
   const sortModeRef = useRef(SORT_MODE.DEFAULT)
   const instrumentsRef = useRef([])
   const requestSeqRef = useRef(0)
+  // #3048 R2: identity of the list currently on screen (tenant|category|sort).
+  // A page append may only merge while the list it was requested for is still
+  // the active one.
+  const listKeyRef = useRef('')
   // #2993 D4: instance-scoped cache; weapp keeps this page alive, so
   // `useDidShow` clears it before refetching on return-to-page.
   const listCacheRef = useRef(null)
@@ -307,10 +311,15 @@ export default function Home() {
     const seq = append ? requestSeqRef.current : ++requestSeqRef.current
     const cache = listCacheRef.current
     const cacheKey = homeListCacheKey({ tenant, categoryId: selectedCategory, sort: SORT_QUERY[mode] || '' })
+    if (!append) listKeyRef.current = cacheKey
     try {
       if (append) setLoadingMore(true)
       const { list, total } = await readListPage(pageNum, mode)
-      if (!append && seq !== requestSeqRef.current) return
+      // #3048 R2: drop every stale response, append included. Letting an append
+      // from the previous mode/category merge into the new first page shows
+      // unsorted (or other-category) rows and poisons the instance cache.
+      if (seq !== requestSeqRef.current) return
+      if (append && listKeyRef.current !== cacheKey) return
       // #2993 D7: a fresh default page means cached payloads may be stale
       // (price/stock changed) → drop every instance snapshot first.
       if (!append && mode === SORT_MODE.DEFAULT) cache.clear()
@@ -467,6 +476,11 @@ export default function Home() {
       )
       if (cached && Array.isArray(cached.items)) {
         // Cache hit → 0 requests, restore the cached page window as well.
+        // #3048 R2: the visible list changes without a request, so bump the
+        // sequence here too — an in-flight append from the previous mode must be
+        // dropped instead of merging into the cached rows.
+        requestSeqRef.current += 1
+        listKeyRef.current = homeListCacheKey({ tenant, categoryId: selectedCategory, sort: sortValue })
         instrumentsRef.current = cached.items
         setInstruments(cached.items)
         pageRef.current = Number(cached.page) || 1

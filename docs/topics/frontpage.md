@@ -217,9 +217,9 @@ if (ms !== menuScrollRef.current) { menuScrollRef.current = ms; setMenuScroll(ms
 **计时点（#2993，默认关闭）**
 - `storage.home_perf = '1'` 时记录 `t0_sort_click` / `t1_pages_loaded` / `t2_sorted` / `t3_rendered` 并输出单条 `[home-perf]` 日志（真机 vConsole / Remote Debug 可读）；关闭时零日志、零副作用，不上报、不落 storage。
 
-**排序口径**
-- `stock_status === 'available'` 优先，非可租整体在后；可租组内按卡片展示价排序，无有效价在升序/降序都最后；同价按 SN/id 稳定排序。
-- 卡片与排序统一调用 `frontend-mobile/src/utils/homeSort.js` 的 `getHomeDisplayPrice`：优先阶梯最低日均价，缺失回退 `daily_rate_cents / 100`，round 2 位。
+**排序口径（服务端，前端只做展示）**
+- 分段与稳定序由服务端承担（#3047）：`stock_status === 'available'` 优先，非可租整体在后；可租组内按展示价排序，无有效价在升序/降序都最后；同价按 `sn, id` 元组稳定排序。
+- 前端**不再参与排序**：卡片展示调用 `frontend-mobile/src/utils/homeSort.js` 的 `getHomeDisplayPrice`（优先阶梯最低日均价，缺失回退 `daily_rate_cents / 100`，round 2 位），其取值必须与服务端排序键一致，否则展示价与顺序脱钩（#2355 红线）。
 - 排序状态仅保存在组件 state；跨一级/二级分类保留，页面重挂载恢复默认。每次成功切换后列表回顶（H5 `ScrollView` ref；weapp 顶部 spacer + `scrollIntoView`）。
 
 **尺寸**
@@ -289,12 +289,14 @@ frontend-mobile/src/pages/Home.jsx
 └── Home()              # 首页主组件
 
 frontend-mobile/src/utils/homeSort.js
-├── nextSortMode()      # 三态循环
+├── SORT_MODE / SORT_LABEL / SORT_QUERY  # 三态 ↔ 服务端 sort=price_asc|price_desc
+├── SORT_PAGE_SIZE / HOME_CARD_FIELDS
+├── nextSortMode()                       # 三态循环
 ├── computeMenuAvailWidth()
-├── getHomeDisplayPrice()  # 排序与卡片共用的展示价
+├── getHomeDisplayPrice()                # 卡片展示价（排序由服务端承担）
 ├── shouldFetchNextPage()
 ├── normalizeHomeInstrumentPages()
-└── sortHomeInstruments()
+└── trimHomeInstruments() / trimHomeInstrument()
 
 frontend-mobile/src/pages-weapp/Home.jsx
 ├── MenuContent()       # 菜单条子组件（支持触摸滑动）
@@ -307,7 +309,8 @@ frontend-mobile/src/pages-weapp/Home.jsx
 > `pricing.tiers[].daily_rate`（单位元）取 min）并以小字「起」后缀（`/日起`）；
 > `pricing` 缺失/解析失败时回退 `daily_rate_cents` 基准日租（不加「起」）。
 > H5（`pages/Home.jsx`）与 weapp（`pages-weapp/Home.jsx`）同一语义，改动需双端同步。
-> #2355 起两处卡片与价格排序统一调用 `utils/homeSort.js` 的 `getHomeDisplayPrice`。
+> #2355/#3048 起两处卡片统一调用 `utils/homeSort.js` 的 `getHomeDisplayPrice`；价格排序由
+> 服务端承担（`sort=price_asc|price_desc`），前端不再持有第二套排序实现。
 
 ---
 

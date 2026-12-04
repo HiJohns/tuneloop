@@ -21,6 +21,7 @@ import {
   trimHomeInstrument,
 } from '../../src/utils/homeSort'
 import { captureRender } from './harness'
+import { t } from '../../src/i18n'
 
 // =============================================================================
 // #3048 — 排序 owner 迁到服务端后的首页价格模式契约。
@@ -94,7 +95,18 @@ const INSTRUMENTS = [
 const DEFAULT_ORDER = ['高价琴', '租赁琴', '低价琴', '无价琴', '同价琴']
 const ASC_ORDER = ['低价琴', '同价琴', '高价琴', '无价琴', '租赁琴']
 const DESC_ORDER = ['高价琴', '低价琴', '同价琴', '无价琴', '租赁琴']
-const ALL_NAMES = new Set([...DEFAULT_ORDER, ...ASC_ORDER, ...DESC_ORDER])
+// 第 2 页独有行：若旧分页响应被合并，它会出现在 DOM 末尾（顺序/分类都错）。
+const STALE_PAGE_ITEM = {
+  id: 'stale-page-2',
+  sn: 'SN-Z',
+  name: '旧页琴',
+  category_name: '吉他',
+  stock_status: 'available',
+  daily_rate_cents: 1200,
+  pricing: '',
+  images: [],
+}
+const ALL_NAMES = new Set([...DEFAULT_ORDER, ...ASC_ORDER, ...DESC_ORDER, STALE_PAGE_ITEM.name])
 
 // 服务端排序契约（#3047）：`sort=` 决定序列，缺省保持原序。
 const SERVER_ORDERS = {
@@ -151,6 +163,64 @@ function installHomeFetch(options = {}) {
 function setViewportWidth(width) {
   Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: width })
   Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 667 })
+}
+
+// R2b（审计 Bug 1）：第 2 页响应被有意挂起，等切换排序/分类之后才 resolve ——
+// 这正是「旧 append 混入新列表」的竞态窗口。返回 release() 让用例控制时序。
+function installHeldAppendFetch() {
+  instrumentRequests = []
+  serverOrders = SERVER_ORDERS
+  failingSort = ''
+  let release
+  const held = new Promise(resolve => { release = () => resolve() })
+  const TOTAL = 120
+  globalThis.fetch = vi.fn(async (input) => {
+    const url = String(input)
+    if (url.includes('/public/categories')) return response({ list: CATEGORIES })
+    if (url.includes('/public/banners')) return response({ list: [] })
+    if (!url.includes('/public/instruments?')) return response({ list: [] })
+    instrumentRequests.push(url)
+    const parsed = new URL(url, 'http://localhost')
+    const sort = parsed.searchParams.get('sort') || ''
+    const category = parsed.searchParams.get('category_id')
+    const page = Number(parsed.searchParams.get('page')) || 1
+    let list = (serverOrders[sort] || serverOrders[''] || DEFAULT_ORDER).map(byName).filter(Boolean)
+    if (category) list = list.filter(item => item.id === 'high')
+    if (page > 1) {
+      if (!category && !sort) {
+        // 默认模式的第 2 页：挂起，直到用例显式放行。
+        await held
+        list = [STALE_PAGE_ITEM]
+      } else {
+        list = []
+      }
+    }
+    return response({ list, total: TOTAL, page, pageSize: 50 })
+  })
+  return release
+}
+
+function pageOf(url) {
+  return Number(new URL(url, 'http://localhost').searchParams.get('page')) || 0
+}
+
+// 触底滚动：H5 读 e.detail ?? e.target，weapp 读 e.detail，两条路径都给全。
+async function triggerLoadMore(selector) {
+  // weapp 的滚动收尾会跑 Taro.createSelectorQuery()（stub 未实现）；这里给一个
+  // 只回显 scrollTop 的替身，避免用例结束后抛 uncaught exception。
+  if (typeof Taro.createSelectorQuery !== 'function') {
+    Taro.createSelectorQuery = () => ({
+      select: () => ({ scrollOffset: () => ({ exec: () => {} }) }),
+    })
+  }
+  const el = document.querySelector(selector)
+  expect(el).toBeTruthy()
+  const event = new CustomEvent('scroll', { bubbles: true })
+  Object.defineProperty(event, 'detail', { value: { scrollTop: 700, scrollHeight: 1000 } })
+  await act(async () => {
+    el.dispatchEvent(event)
+    await sleep(80)
+  })
 }
 
 function sleep(ms) {
@@ -352,17 +422,31 @@ describe('H5 home price sort (server-side ordering)', () => {
 
     await clickSort(SORT_LABEL[SORT_MODE.DEFAULT])
 
+    // 审计 Bug 4：toast 必须逐字断言（dialog.toast 经 t() 处理，按真实输出比对），
+    // 只数「alert 被调过」会让改错文案也判绿。
+    const toastText = alertSpy.mock.calls.length > 0 ? alertSpy.mock.calls[0][0] : ''
+    const expectedToast = t('排序失败，请重试')
     const tokens = {
       R2_LABEL: screen.queryByText(SORT_LABEL[SORT_MODE.DEFAULT]) ? 1 : 0,
       R2_LIST: visibleOrder().join(',') === DEFAULT_ORDER.join(',') ? 1 : 0,
       R2_TOAST: alertSpy.mock.calls.length > 0 ? 1 : 0,
+      R2_TOAST_EXACT: toastText === expectedToast ? 1 : 0,
+      R2_TOAST_TEXT: toastText,
     }
     tokens.R2_ROLLBACK = (
-      tokens.R2_LABEL === 1 && tokens.R2_LIST === 1 && tokens.R2_TOAST === 1
+      tokens.R2_LABEL === 1 && tokens.R2_LIST === 1 && tokens.R2_TOAST === 1 && tokens.R2_TOAST_EXACT === 1
     ) ? 1 : 0
     emitTokens(tokens)
 
-    expect(tokens).toEqual({ R2_LABEL: 1, R2_LIST: 1, R2_TOAST: 1, R2_ROLLBACK: 1 })
+    expect(toastText).toBe(expectedToast)
+    expect(tokens).toEqual({
+      R2_LABEL: 1,
+      R2_LIST: 1,
+      R2_TOAST: 1,
+      R2_TOAST_EXACT: 1,
+      R2_TOAST_TEXT: expectedToast,
+      R2_ROLLBACK: 1,
+    })
   })
 })
 
@@ -625,5 +709,99 @@ describe('#3048 cache key + invalidation + order provenance', () => {
 
     expect(tokens.R7_ORDER_FROM_SERVER).toBe(1)
     expect(tokens.R7_CLIENT_SORT_NEG).toBe(1)
+  })
+})
+
+// =============================================================================
+// #3048 R2b（审计 Bug 1 回归）— 旧分页响应必须被丢弃。
+//
+// 修前缺陷：`if (!append && seq !== requestSeqRef.current) return` 让 append
+// 跳过序号校验 → 「第 2 页在途 + 切排序/切分类」时旧页被 merge 进新首屏，
+// 同时写进新 mode 的实例缓存。两个用例各自让第 2 页在切换之后才 resolve，
+// 断言 DOM 仍逐位等于新列表（旧页独有的「旧页琴」不得出现）。
+// =============================================================================
+
+describe('#3048 R2b stale page append is dropped', () => {
+  beforeEach(() => {
+    setViewportWidth(375)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    setViewportWidth(375)
+  })
+
+  it('R2b drops an in-flight page append when the sort mode changes mid-flight', async () => {
+    const runScoped = async (Page, scrollSelector) => {
+      const release = installHeldAppendFetch()
+      await renderHome(Page)
+      expect(visibleOrder()).toEqual(DEFAULT_ORDER)
+
+      await triggerLoadMore(scrollSelector)
+      expect(instrumentRequests.filter(url => pageOf(url) === 2).length).toBe(1)
+
+      // 第 2 页仍挂起时切到 价格↑
+      await clickSort(SORT_LABEL[SORT_MODE.DEFAULT])
+      const afterSwitch = visibleOrder()
+      expect(afterSwitch).toEqual(ASC_ORDER)
+
+      // 旧第 2 页此刻才返回 —— 必须整体丢弃（不 merge、不写缓存）
+      await act(async () => { release(); await sleep(120) })
+      const afterRelease = visibleOrder()
+      cleanup()
+      return { afterSwitch: afterSwitch.join(','), afterRelease: afterRelease.join(',') }
+    }
+
+    const h5 = await runScoped(H5Home, '.overflow-y-auto')
+    const weapp = await runScoped(WeappHome, '#home-scroll')
+    const expected = ASC_ORDER.join(',')
+
+    const tokens = {
+      R2B_H5_STALE_APPEND: h5.afterRelease === expected ? 1 : 0,
+      R2B_WEAPP_STALE_APPEND: weapp.afterRelease === expected ? 1 : 0,
+    }
+    emitTokens(tokens)
+
+    expect(h5.afterSwitch).toBe(expected)
+    expect(weapp.afterSwitch).toBe(expected)
+    expect(tokens.R2B_H5_STALE_APPEND).toBe(1)
+    expect(tokens.R2B_WEAPP_STALE_APPEND).toBe(1)
+  })
+
+  it('R2b drops an in-flight page append when the category changes mid-flight', async () => {
+    const runScoped = async (Page, scrollSelector) => {
+      const release = installHeldAppendFetch()
+      await renderHome(Page)
+      expect(visibleOrder()).toEqual(DEFAULT_ORDER)
+
+      await triggerLoadMore(scrollSelector)
+      expect(instrumentRequests.filter(url => pageOf(url) === 2).length).toBe(1)
+
+      // 第 2 页仍挂起时切到「钢琴」：新列表只有 1 条（高价琴）
+      await clickCategory('钢琴')
+      const afterSwitch = visibleOrder()
+      expect(afterSwitch).toEqual(['高价琴'])
+
+      await act(async () => { release(); await sleep(120) })
+      const afterRelease = visibleOrder()
+      cleanup()
+      return { afterSwitch: afterSwitch.join(','), afterRelease: afterRelease.join(',') }
+    }
+
+    const h5 = await runScoped(H5Home, '.overflow-y-auto')
+    const weapp = await runScoped(WeappHome, '#home-scroll')
+    const expected = '高价琴'
+
+    const tokens = {
+      R2B_H5_STALE_CATEGORY: h5.afterRelease === expected ? 1 : 0,
+      R2B_WEAPP_STALE_CATEGORY: weapp.afterRelease === expected ? 1 : 0,
+    }
+    emitTokens(tokens)
+
+    expect(h5.afterSwitch).toBe(expected)
+    expect(weapp.afterSwitch).toBe(expected)
+    expect(tokens.R2B_H5_STALE_CATEGORY).toBe(1)
+    expect(tokens.R2B_WEAPP_STALE_CATEGORY).toBe(1)
   })
 })
