@@ -1,0 +1,16 @@
+docs/cases/id-photos.md
+docs/evidence/3065/R1-classify.txt
+docs/evidence/3065/R2-render-blocked.txt
+docs/evidence/3065/R3-render-cancel.txt
+docs/evidence/3065/R4-weapp-artifact.txt
+docs/evidence/3065/R5-docs.txt
+docs/evidence/3065/changed-files.txt
+docs/evidence/3065/claim-base.json
+docs/evidence/3065/evidence.json
+docs/evidence/3065/plan.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/eid-jump-failure-classify-3065.test.jsx
+frontend-mobile/scripts/page-smoke/face-verify-eid-fallback-3065.test.jsx
+frontend-mobile/src/pages/FaceVerify.jsx
+frontend-mobile/src/utils/eidJumpFailure.js
+scripts/verify-3065.sh

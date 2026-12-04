@@ -1,0 +1,31 @@
+# build=1.0.ff149a2e4c1d # commit=ff149a2e4c1da40314d2a084fe194c41dc1a2d82 # dirty=false
+GENERATED_AT_HEAD=63cabbaa8448435c16b021442a47c71002feb879
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+✔ Webpack
+  Compiled successfully in 35.82s
+
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796415420368 hold_ms=41456
+BUILD_WEAPP_EXIT=0
+# frontend-mobile/dist-weapp/pages-weapp/face-verify/index.wxml raw-html lines=0
+# frontend-mobile/dist-weapp/pages-weapp/face-verify/index.wxml:
+<import src="../../base.wxml"/>
+<template is="taro_tmpl" data="{{root:root}}" />
+WEAPP_WXML_RAW_HTML=0
+# impl CTA text=改走人工通道
+WEAPP_WXML_CTA=1
+WEAPP_WXML_BLOCKED=1
+WEAPP_WXML_CTA=1
+WEAPP_WXML_BLOCKED=1
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
