@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "issue": 2878,
+  "build": "1.0.e1f2b93",
+  "commit": "e1f2b93b984cccb68e4ead9a066e779c23e3ab71",
+  "dirty": false,
+  "plan_sha256": "a1f6fa31aa20cf1ec4c54a180fbdb5964b6f60f8a1bf9409a39ec029b21e148d",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2878 (branch issue-2878, base origin/develop de1cad6ec)；Go 定向测试连 Postgres 127.0.0.1:15433（handlers TestMain 自建 per-node 库）；R5 红样树由 `git archive origin/develop` + 本单新增测试文件；全部重命令经 heavy-run 持 host 锁",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2878.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2878/R1-bind-failures.txt"
+      ],
+      "assert": "exit 0 且含 BIND_CASES=20、BIND_400=20、BIND_40002=20、BIND_MSG_FROM_BINDMSG=20、BIND_ERRTEXT_LEAK=0、BIND_CJK=20、BIND_SUBTESTS_FAIL=0",
+      "actual": "PASS：20 处站点全部 HTTP 400 + code 40002，message 与 bindmsg 派生值逐字相等（19 处 FieldLabel 派生 + instrument_batch_import 走 FieldLabelScoped 的「导入会话」），无 err.Error() 原文（invalid character/cannot unmarshal/Field validation 等）泄漏，全部含 CJK。",
+      "expected": "PASS（7 token）",
+      "negative": "任一站仍 40001 / err 原文泄漏 / 自建文案 → FAIL",
+      "negative_result": "反证：修前树（BASE_REF）跑同一用例 → BIND_40002=0（20 处全部 40001 或非 bindmsg），RED_EXIT=1、RED_DECISIVE=1（见 R5）；若把 message 改回 err.Error() → BIND_ERRTEXT_LEAK>0；若自建中文表而非 bindmsg → BIND_MSG_FROM_BINDMSG<20。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2878.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2878/R2-business-branches.txt"
+      ],
+      "assert": "exit 0 且含 BIZ_CASES=6、BIZ_40002=6、BIZ_BINDMSG_PREFIX=0、BIZ_CJK=6、BIZ_MSG_EXACT=6、F1_LEVEL_ID_ASSERT_KEPT=1",
+      "actual": "PASS：6 处业务支（物流单号 / 发回物流单号 / 全空记录 / 退回备注 / 指派师傅 / 配置项）均 40002 + 与 §3 登记文案逐字相等，且不是 bindmsg 前缀文案；F1（instrument_create 的 level_id 业务校验）保持 40001 + level_id is required。",
+      "expected": "PASS（6 token）",
+      "negative": "业务支改码或走 bindmsg / 文案非中文 / 文案与 §3 不逐字相等 / level_id 断言被翻 → FAIL",
+      "negative_result": "反证：把业务支改成 bindmsg.Message → BIZ_BINDMSG_PREFIX=6、BIZ_MSG_EXACT=0；保留英文文案 → BIZ_CJK<6、BIZ_MSG_EXACT<6；把 F1 也改成 40002 → F1_LEVEL_ID_ASSERT_KEPT=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2878.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2878/R3-instrument-regression.txt"
+      ],
+      "assert": "exit 0 且含 REGRESSION_EXIT=0、REGRESSION_FAILS=0、F1_LEVEL_ID_ASSERT_KEPT=1",
+      "actual": "PASS：既有 instrument 创建用例集合（-run '^TestCreateInstrument'）全绿；instrument_create_test.go 仍保留 40001 + level_id is required 的业务断言（未被翻转）。",
+      "expected": "PASS（3 token）",
+      "negative": "既有用例红 / 集合匹配 0 例 → FAIL",
+      "negative_result": "反证：若把 level_id 业务支改成 40002 → 既有断言失败 REGRESSION_FAILS>0；若把测试文件中的 40001 断言删掉 → F1_LEVEL_ID_ASSERT_KEPT=0；若 -run 模式写错匹配 0 例 → go test 输出 no tests 且失败。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2878.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2878/R4-gate-report.txt"
+      ],
+      "assert": "exit 0 且含 SCOPE_OK=22、SCOPE_VIOLATION=0、SCOPE_ALLOWLISTED=0、UNRESOLVED=0、ANCHOR_MISS=0、DELTA_HANDWRITTEN_OK=20、PRECONDITION_FAIL=0",
+      "actual": "PASS：S1 闸门报告显示本单 6 文件 22 个站点全部 OK（20 改动 + 2 基线），无 VIOLATION / UNRESOLVED / ANCHOR_MISS，未新增 allowlist；S1 指标 HANDWRITTEN_BIND_SITES 存在（前置条件满足），全仓库 HANDWRITTEN_VIOLATION=0。",
+      "expected": "PASS（7 token）",
+      "negative": "站点未全 OK / batch-import 仍 40001 / 新增 allowlist → FAIL",
+      "negative_result": "反证：回退 instrument_batch_import 的码 → KNOWN_VIOLATION=INSTRUMENT_BATCH_IMPORT_*、SCOPE_VIOLATION>0；把某站点写成自建文案 → 该站点 VIOLATION_PURE；新增 allowlist 条目 → ALLOWLIST_UNKNOWN / SCOPE_ALLOWLISTED>0；缺 S1 指标 → PRECONDITION_FAIL=1。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2878.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2878/R5-red-green.txt"
+      ],
+      "assert": "exit 0 且含 RED_EXIT=1、RED_DECISIVE=1、GREEN_EXIT=0、SELF_TEST_HANDWRITTEN_RED=1、SELFTEST_EXIT=0",
+      "actual": "PASS：修后树 GREEN_EXIT=0；BASE_REF 树（git archive + 本单新增测试文件）RED_EXIT=1 且 RED_DECISIVE=1（修前 BIND_40002=0 < 20）；S1 闸门 self-test 仍判「手写分支」为红（SELF_TEST_HANDWRITTEN_RED=1，SELFTEST_EXIT=0）。",
+      "expected": "PASS（5 token）",
+      "negative": "base 树也绿 / 修后树红 / 夹具判绿 → FAIL",
+      "negative_result": "反证：若测试对修前实现也通过 → RED_EXIT=0 或 BIND_40002=20（RED_DECISIVE=0）；若修后实现被回退 → GREEN_EXIT≠0；若闸门夹具失效（手写分支不再判红）→ SELF_TEST_HANDWRITTEN_RED=0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2878.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2878/R6-build-ascii.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、ASCII_NEW=0、ASCII_SCAN_EXIT=0",
+      "actual": "PASS：`go build ./...` 通过；ASCII 闸 --report 显示 NEW_ASCII=0、NEW_EXPR=0（本单只删英文文案、新增中文，无新增纯 ASCII 用户面文案），--check exit 0。",
+      "expected": "PASS（3 token）",
+      "negative": "编译失败 / ASCII 新增 → FAIL",
+      "negative_result": "反证：把任一消息写回英文 → NEW_ASCII>0 且 --check exit 1；引入 `\"message\": err.Error()` → NEW_EXPR>0；编译错误 → BUILD_EXIT≠0。",
+      "pass": true
+    }
+  ]
+}
