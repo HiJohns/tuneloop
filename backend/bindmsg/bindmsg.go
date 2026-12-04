@@ -242,6 +242,22 @@ var bindFieldLabelsScoped = map[string]map[string]string{
 	"instrument_batch_import": {
 		"session_id": "导入会话",
 	},
+	// #2883: 同名字段跨端点语义不同，只能走端点作用域，禁止把全局表弯向某一边
+	// （D1/D5：全局 code 仍是优惠码、ids 仍是乐器列表、identifier 仍是登录账号，
+	// level_id 仍是会员等级；这里只覆盖对应的邀请/批量/乐器入口）。
+	"instrument": {
+		"level_id": "乐器级别",
+	},
+	"user_batch": {
+		"ids": "用户列表",
+	},
+	"staff_invite": {
+		"code":       "邀请码",
+		"identifier": "手机号或邮箱",
+	},
+	"member_invite": {
+		"identifier": "手机号或邮箱",
+	},
 }
 
 // bindFieldLabels is the single owner of field→称呼 mapping (#2603 D1/D3).
@@ -488,6 +504,34 @@ var bindFieldLabels = map[string]string{
 	"webhook_enabled":             "企业微信通知开关",
 	"webhook_url":                 "企业微信通知地址",
 	"url":                         "通知地址",
+
+	// ---- #2883 扩面：身份 / 邀请 / 维修 / 发票 / 标签 / 其他 ----
+	// 语义唯一或跨域中性的字段走全局表；同名字段跨端点异义的 4 个字段
+	// （level_id / ids / code / identifier）只在 bindFieldLabelsScoped 覆盖，
+	// 全局条目保持原义（D1/D2/D3）。
+	"sub":                      "用户主体标识",
+	"tenant_id":                "租户",
+	"org_id":                   "组织",
+	"new_password":             "新密码",
+	"to":                       "收件邮箱",
+	"experience":               "工作经历",
+	"direction":                "方向",
+	"worker_id":                "维修师傅",
+	"video_url":                "视频地址",
+	"desensitized_description": "脱敏描述",
+	"forwarded_to":             "转发对象",
+	"key":                      "键名",
+	"property_resolutions":     "属性处理项",
+	"sn":                       "乐器序列号",
+	"responsible_party":        "责任方",
+	"controlled_site_id":       "受控网点",
+	"tracking_company":         "物流公司",
+	"order_ids":                "订单列表",
+	"groups":                   "分组",
+	"source_label_ids":         "来源标签",
+	"target_label_id":          "目标标签",
+	"token":                    "令牌",
+	"action":                   "操作",
 }
 
 // camelToSnake converts a Go struct field name into its JSON snake_case name.
