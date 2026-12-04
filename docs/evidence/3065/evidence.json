@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "issue": 3065,
+  "build": "1.0.ff149a2e4c1d",
+  "commit": "ff149a2e4c1da40314d2a084fe194c41dc1a2d82",
+  "dirty": false,
+  "plan_sha256": "b494befcae02cebde37604e4b1a926d561d25a33c6134197f23a32bda095c539",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "isolated worktree (branch issue-3065, base origin/develop ab12be525); Node v22.22.3 + vitest 2.1.9 (jsdom, @tarojs/components → taro-shim, @tarojs/taro → page-smoke taro-stub); weapp 产物由 `npm run build:weapp` 本地构建（Taro v4）后探针读取；r2/r3 桩接平台原语 Taro.request（保留 apiFetch → platform.request → Taro.request 真实链路）与 mp_ecard_sdk/main.startEid（jsdom 无真实 wx）；无 DB / 无后端 / 无全量套件",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3065.sh r1 > docs/evidence/3065/R1-classify.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3065/R1-classify.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CLASSIFY_CASES=7`、`CLASSIFY_CANCEL_OK=1`、`CLASSIFY_BLOCKED_OK=1`、`CLASSIFY_FAILED_OK=1`、`CLASSIFY_EMPTY_OK=1`、`CLASSIFY_RAW_LEAK=0`、`CLASSIFY_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`vitest run --config vitest.config.js scripts/page-smoke/eid-jump-failure-classify-3065.test.jsx`（6 用例 / Node v22.22.3）逐条比对 7 条 fixture：平台限制中文串与 `not allowed` → blocked；`…:fail cancel` → cancel；系统错误串与含 appid 串 → failed；`undefined` 与 `{errMsg:''}` → failed（且不抛错）。CLASSIFY_CASES=7；CLASSIFY_CANCEL_OK=1（唯一 cancel 用例命中且 `EID_JUMP_TOAST.cancel` 逐字为「已取消核身」）；CLASSIFY_BLOCKED_OK=1（含「平台限制串与取消串同现 → blocked 优先」的顺序断言，D2）；CLASSIFY_FAILED_OK=1；CLASSIFY_EMPTY_OK=1；CLASSIFY_RAW_LEAK=0（三条用户文案均不含 `wx0` / `navigateToMiniProgram` / `errMsg` / `undefined`）；CLASSIFY_VITEST_EXIT=0；末行 RESULT: PASS。",
+      "expected": "7 token 全为期望值",
+      "negative": "把平台限制串判成 `cancel` → `CLASSIFY_BLOCKED_OK` 为 0；把 `undefined` 判成 `cancel` → `CLASSIFY_EMPTY_OK` 为 0；把 `errMsg` 原文拼进用户文案 → `CLASSIFY_RAW_LEAK` 为 1；用例被删/skip → `CLASSIFY_VITEST_EXIT` 非 0",
+      "negative_result": "两次真实缺陷注入（`frontend-mobile/src/utils/eidJumpFailure.js` 本地改写后重跑同一 runner，还原后复跑全绿）：①`BLOCKED_MARKERS = []`（平台限制不再识别，等价「一律当失败」）→ `CLASSIFY_BLOCKED_OK=0`；②分类顺序颠倒（cancel 判定提前）→ 新增的同现顺序断言失败（`Tests 1 failed | 5 passed`），`CLASSIFY_BLOCKED_OK=0`。两种注入都使对照 token 归 0，证明断言有鉴别力。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3065.sh r2 > docs/evidence/3065/R2-render-blocked.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3065/R2-render-blocked.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FY_BLOCKED_CARD=1`、`FY_BLOCKED_REASON=1`、`FY_MANUAL_CTA=1`、`FY_MANUAL_CHANNEL=1`、`FY_AUTO_FORM_HIDDEN=1`、`FY_EXIT_KEPT=1`、`RENDER_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：jsdom 真实 `render(` FaceVerify（weapp 垫片，`platformMock.__envState.miniProgram=true`，`app_config.face_verify.auto_enabled=true`，`/users/me`=uploaded+证件照+实名信息）：点「发起微信核身」→ `POST /user/face-verify/token` 返回 biz_token → 捕获 `startEid` 入参后注入平台限制串 `navigateToMiniProgram:fail 由于小程序违规，该功能暂时无法使用`。FY_BLOCKED_CARD=1（`[data-testid=face-verify-eid-blocked]` 唯一）；FY_BLOCKED_REASON=1（卡片正文含用户可见「暂不可用」且不含原始 errMsg）；FY_MANUAL_CTA=1（按钮文案逐字「改走人工通道」）；点击后 FY_MANUAL_CHANNEL=1（`[data-testid=face-verify-manual-channel]`）、FY_AUTO_FORM_HIDDEN=1（「发起微信核身」消失）；FY_EXIT_KEPT=1（`face-verify-exit-back` 与 `face-verify-exit-profile` 各 1）；RENDER_VITEST_EXIT=0；末行 RESULT: PASS。",
+      "expected": "7 token 全为期望值",
+      "negative": "沿用修前 `cancelCallback`（统一 toast、无卡片）→ `FY_BLOCKED_CARD` 为 0；CTA 不切通道 → `FY_MANUAL_CHANNEL` 为 0；切通道后自动表单仍在 → `FY_AUTO_FORM_HIDDEN` 为 0；删 `renderExitControls()` → `FY_EXIT_KEPT` 为 0",
+      "negative_result": "红绿实证（真实执行）：把 `frontend-mobile/src/pages/FaceVerify.jsx` 临时还原为修前版本（`git checkout -- <file>`，即 base ab12be525 的 `cancelCallback: () => dialog.toast('已取消核身')` 与 `if (autoAvailable)` 独占分支）后重跑同一用例文件 → R2 用例失败（`expected false to be true`，页面停在自动表单、无失败卡片/无人工通道锚点），即 `FY_BLOCKED_CARD` / `FY_MANUAL_CHANNEL` / `FY_AUTO_FORM_HIDDEN` 均取不到 1；还原修复版后 6 个 R2 token 全为 1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3065.sh r3 > docs/evidence/3065/R3-render-cancel.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3065/R3-render-cancel.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FY_CANCEL_TOAST=1`、`FY_CANCEL_NO_CARD=1`、`FY_CANCEL_NO_CTA=1`、`FY_UNKNOWN_TOAST=1`、`FY_UNKNOWN_CTA=1`、`CANCEL_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：同一夹具分别注入 `navigateToMiniProgram:fail cancel` 与系统错误串。取消态：`Taro.showToast` 收到「已取消核身」（FY_CANCEL_TOAST=1）、无失败卡片（FY_CANCEL_NO_CARD=1）、无 CTA（FY_CANCEL_NO_CTA=1），且仍停在自动核身表单（表单未收起、无 manual-channel 锚点）——证明「一律兜底」不成立。未知失败态：提示走「核身跳转失败…」而非取消（FY_UNKNOWN_TOAST=1），CTA 出现（FY_UNKNOWN_CTA=1）——证明「一律当取消」也不成立。CANCEL_VITEST_EXIT=0；末行 RESULT: PASS。",
+      "expected": "6 token 全为期望值",
+      "negative": "取消也弹失败卡片 → `FY_CANCEL_NO_CARD` 为 0；取消文案被改写 → `FY_CANCEL_TOAST` 为 0；未知失败不给兜底 → `FY_UNKNOWN_CTA` 为 0",
+      "negative_result": "红绿实证（同一还原运行）：修前 `FaceVerify.jsx` 下取消态仍提示「已取消核身」（`FY_CANCEL_TOAST=1`、`FY_CANCEL_NO_CARD=1`、`FY_CANCEL_NO_CTA=1` 通过），而未知失败态无 CTA（`FY_UNKNOWN_CTA` 取不到 1，测试失败）——即旧实现把「系统错误」也当取消，正是本单要修的第二类缺陷；修复版该 token 为 1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3065.sh r4 > docs/evidence/3065/R4-weapp-artifact.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3065/R4-weapp-artifact.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BUILD_WEAPP_EXIT=0`、`WEAPP_WXML_RAW_HTML=0`、`WEAPP_WXML_CTA=1`、`WEAPP_WXML_BLOCKED=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：Node v22.22.3 下 `npm run build:weapp` 成功（BUILD_WEAPP_EXIT=0，Compiled successfully in 38.82s）；页面产物 `frontend-mobile/dist-weapp/pages-weapp/face-verify/index.wxml` 仅 `<import>` + `<template>` 两行，原生 HTML 标签行数 0（WEAPP_WXML_RAW_HTML=0）；整棵产物按 `\\uXXXX` 解码后包含按钮文案「改走人工通道」（WEAPP_WXML_CTA=1）与平台限制提示「微信提示该功能暂不可用」（WEAPP_WXML_BLOCKED=1）——即新控件与文案确实进了目标端产物。末行 RESULT: PASS。",
+      "expected": "4 token 全为期望值",
+      "negative": "用原生 `<button>` 做 CTA → wxml 命中原生标签 → `WEAPP_WXML_RAW_HTML>0`；构建失败/Node 版本不符 → `BUILD_WEAPP_EXIT` 非 0；CTA 文案未进产物 → `WEAPP_WXML_CTA` 为 0",
+      "negative_result": "CTA/BLOCKED 的敏感性经同一解码探针实测：把查询串替换为产物中不存在的文案 → 计数 0（探针不是恒真）。RAW_HTML 一项为结构性 0：本仓 Taro v4 产物把页面标记收敛到共享 `base.wxml`，各页 `index.wxml` 只有 import/template（与 AGENTS.md 的产物探针口径一致），因此该 token 不能单独证明「无原生标签」，行为证据由 R2/R3 的 `render(` 承担（Decision Lock D8）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3065.sh r5 > docs/evidence/3065/R5-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3065/R5-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_UI_AUTO_DEFAULT=1`、`DOC_UI_FALLBACK=1`、`DOC_UI_COPY=1`、`DOC_CASES_FALLBACK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/spec/ui/ui.md` §2.6.2a 仍保留默认口径「仅显示自动核身」（DOC_UI_AUTO_DEFAULT=1）；新增「自动通道失败兜底（#3065）」段并同时命中三个标记（兜底段标题 / 「改走人工通道」/「已取消核身」）→ DOC_UI_FALLBACK=1；实现里的「改走人工通道」与「微信提示该功能暂不可用，可改用人工通道完成实名认证」逐字出现在规格中 → DOC_UI_COPY=1；`docs/cases/id-photos.md` 自动核身流程补「失败分支」并命中「失败分支」/「改走人工通道」/「人工审核」→ DOC_CASES_FALLBACK=1。末行 RESULT: PASS。",
+      "expected": "4 token 全为期望值",
+      "negative": "文档仍写「仅显示自动核身」而删掉兜底段 → `DOC_UI_FALLBACK` 为 0；把默认口径改成「同时展示两通道」→ `DOC_UI_AUTO_DEFAULT` 为 0；按钮文案与实现不一致 → `DOC_UI_COPY` 为 0",
+      "negative_result": "基线可复现：修前 `docs/spec/ui/ui.md` 无「自动通道失败兜底（#3065）」段、无「改走人工通道」，`docs/cases/id-photos.md` 无「失败分支」（基线 `ab12be525` 上三处 grep 均 0 命中），按本 runner 的判定口径即为 `DOC_UI_FALLBACK=0`、`DOC_CASES_FALLBACK=0`；修复后分别为 1。",
+      "pass": true
+    }
+  ]
+}
