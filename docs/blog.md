@@ -596,3 +596,4 @@
 - 2026-12-04: 分析批次完成：队列已空（无 `status:todo`、无 `accepted + needMore`）；Accepted Plans（仅出计划，未改代码）: #3024（新增仓库侧 worktree post-create 钩子 `scripts/worktree-post-create.sh` + 清单 `scripts/worktree-deps.txt`：建树后把 JS 依赖目录软链到主树；7 案例 fixture 链路含「未 gitignore 不建链」「`ln` 失败只 WARN」「已有真实目录不覆盖」「断链重建/幂等」；静态口径禁字面绝对路径与 bash4/GNU 专有写法；说明文档 `docs/ops/worktree-deps.md`；Rev 1，size:S）。未进入队列：`status:analysis` 的 #2778 / #3007 属人工闸门，#3005 `status:ready` 属 /review，4 个 `[Ops-Followup]` 跟踪单只带 `readyForConfirm`（无 `status:*`，设计上不进入流水线）
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3022（#3024/#3005 审计 REJECT → 待 fixreview）
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2881
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2878
