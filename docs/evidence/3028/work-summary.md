@@ -113,8 +113,25 @@
 - plan_sha256=eb7bf7cc20de591a04c31a954111029afd482c6c7cbc1e06890b54218080c0a9（`docs/evidence/3028/plan.md`，取自最新一条 Accepted Plan（Rev 2）评论）
 - plan-source.sh --issue 3028 --fresh → PLAN_SOURCE: FRESH（开工前校验通过）
 
-### Pre-ready gate
 
-见 Pre-ready gate 段与 `docs/evidence/3028/pre-ready-3028.json`。
+### Pre-ready gate（实测）
+
+```
+P2   PASS   Work Summary covers all 4 matrix rows with PASS/N/A
+P3   PASS   all referenced evidence paths exist and are durable
+P4   PASS   all 1 affected command(s) passed
+P12  PASS   Evidence Contract complete: 4 row(s) match the plan and have durable artifacts
+P13  PASS   fix commit and evidence artifacts are on origin/issue-3028
+P14  PASS   artifact provenance matches evidence (4 artifacts)
+P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P5   N/A    no go.mod/package.json and no --full-gate-cmd: full gate not applicable
+RESULT: PASS
+```
+
+报告：`docs/evidence/3028/pre-ready-3028.json`（overall=PASS，0 FAIL）。
+
+### Remote
+
+remote: origin/issue-3028@68a8ffac; fix=46153e27f pushed=yes; evidence=68a8ffac pushed=yes
 
 *Model: DeepSeek V4.1 Flash 1017*
