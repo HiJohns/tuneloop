@@ -136,6 +136,9 @@ docs/evidence/3065/evidence.json：schema v1、dirty=false、commit=ff149a2e4c1d
 
 ## Pre-ready gate
 
-- 见下节（运行后回填 RESULT 与报告路径）。
+- 命令：pre-ready-check.sh 3065 --summary-file docs/evidence/3065/work-summary.md --changed-files docs/evidence/3065/changed-files.txt --evidence-file docs/evidence/3065/evidence.json --fix-commit ff149a2e4c1da40314d2a084fe194c41dc1a2d82 --report docs/evidence/3065/pre-ready-3065.json
+- 结果：RESULT: PASS（P1–P20 全 PASS/N/A；P5 由 Gate-Board #2450 波次覆盖，local scope）
+- 报告：docs/evidence/3065/pre-ready-3065.json（plan_sha256 = b494befcae02cebde37604e4b1a926d561d25a33c6134197f23a32bda095c539）
+- Accepted Plan 评论 id 2026-12-04T20:05:33Z；gate 期间计划未变化（无 PLAN_CHANGED_DURING_GATE）。
 
 *Model: DeepSeek V4.1 Flash 1017*
