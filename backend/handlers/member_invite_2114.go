@@ -140,6 +140,13 @@ func ApplySiteMembership(c *gin.Context) {
 		return
 	}
 
+	// #2849 D4/D7：网点域加入申请不再接受技师角色（技师是商户级，由商户管理员创建）。
+	// 在查重/落库/通知之前拒绝：不产生 staff_invites 行、不触达 IAM。
+	if services.ContainsTechnicianRole(normalizeRole(req.Role), nil) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+		return
+	}
+
 	var site models.Site
 	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "网点不存在"})

@@ -335,7 +335,7 @@ export default function Profile() {
               </View>
               {showStaffBadge && (
                 <Text className="text-xs text-zinc-400 mt-1">
-                  {identityBadgeText({ tenantName: user?.tenant_name, siteName: user?.site_name, roles: myRoles, isStaff: showStaffBadge })}
+                  {identityBadgeText({ tenantName: user?.tenant_name, siteName: user?.site_name, jwtRole: (parseJWT(token) || {}).role, siteRoles: myRoles, isStaff: showStaffBadge })}
                 </Text>
               )}
               {user?.membership_level_id && (
