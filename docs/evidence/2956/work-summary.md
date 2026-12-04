@@ -25,7 +25,7 @@
 
 ### Remote
 
-- remote: origin/issue-2956（见下方 push 后 sha）; fix=9935d5d2eba313c80a4bd18b7a3529069542b391 pushed=yes
+- remote: origin/issue-2956@da257c405149aee883f0cf02a1196095e44e0013; fix=9935d5d2eba313c80a4bd18b7a3529069542b391 pushed=yes; evidence=c4f8f2537 (bundle) + da257c405 (gate report) pushed=yes
 
 ### 红绿实证
 
@@ -89,5 +89,6 @@
 ### Pre-ready gate
 
 - 报告：docs/evidence/2956/pre-ready-2956.json
+- `RESULT: PASS`（P1/P2/P3/P5/P6/P11/P12/P13/P14/P17/P18/P19/P20 全 PASS；P4 为 WARN（本单无单测面，运行时门禁由 R2 `npm run build` 承担）；P7/P8/P9/P10/P15/P16 为 N/A。P5 = `covered by gate wave board #2450 (local scope)`）
 
 *Model: DeepSeek V4.1 Flash 1017*
