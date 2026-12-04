@@ -1,7 +1,7 @@
 {
   "issue": 3031,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3031/tmp/pre-ready-3031.HtnRwa/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3031/tmp/pre-ready-3031.Q7a601/plan.md",
   "plan_sha256": "02b3df5bf21489f208dbd60fc726fae72ceea7d1460589527136d4b7c084d475",
   "config_sha": "051b69f232a590f7c02eece43ffcfb967cce8df6",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/3031/work-summary.md",
-  "timestamp": "20261204-124124",
+  "timestamp": "20261204-124149",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: docs/evidence/3031/pre-ready-3031.json"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R4: artifact not found: docs/evidence/3031/pre-ready-3031.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 4 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/3031/pre-ready-3031.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (4 artifacts)"
     },
     {
       "id": "P18",
@@ -75,7 +75,7 @@
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20 static checks failed (static checks run first)"
+      "detail": "sub-task: full gate belongs to the parent/batch gate"
     },
     {
       "id": "P6",
@@ -109,8 +109,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-3031: docs/evidence/3031/pre-ready-3031.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3031"
     }
   ]
 }
