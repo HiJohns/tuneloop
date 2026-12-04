@@ -59,50 +59,14 @@ remote: origin/issue-2993；fix=f2f654052 pushed=yes；evidence=5e7608dba pushed
 |---|---|---|
 | R1 取数改「首屏页串行 + 其余页并发」：221 件 = 3 请求、**2 轮**、最大并发 2 | PASS | docs/evidence/2993/R1-parallel.txt |
 | R2 任一并发页失败：不提交部分结果、模式与列表回退、toast | PASS | docs/evidence/2993/R2-failure.txt |
+| R1 取数改「首屏页串行 + 其余页并发」：221 件 = 3 请求、**2 轮**、最大并发 2 | PASS | docs/evidence/2993/R1-parallel.txt |
+| R2 任一并发页失败：不提交部分结果、模式与列表回退、toast | PASS | docs/evidence/2993/R2-failure.txt |
 | R3 卡片载荷白名单：键集固定、`images` ≤1、`pricing`/`daily_rate_cents`/`stock_status` 保留、字节比 ≤0.75 | PASS | docs/evidence/2993/R3-trim.txt |
 | R4 分类级实例缓存：回切同分类排序 **0 请求**，且回切后 **DOM 顺序** == 首次 asc 的 DOM 顺序 == ASC 期望序列 | PASS | docs/evidence/2993/R4-cache-hit.txt |
 | R5 缓存 TTL 60s / LRU 3 / key 组合 | PASS | docs/evidence/2993/R5-cache-unit.txt |
 | R6 返回页面即失效：weapp `useDidShow` 清缓存后重取；H5 重挂载不复用旧缓存 | PASS | docs/evidence/2993/R6-invalidation.txt |
-| R7 计时点默认关闭零副作用；开启时 4 个 mark，且 t3_rendered **来自提交后路径**（打点时 DOM 已是新顺序，`t3 > t2`） | PASS | docs/evidence/2993/R7-perf-meter.txt |
+| R7 计时点默认关闭零副作用；开启时 4 个 mark，且 `t3_rendered` **来自提交后路径**（打点时 DOM 已是新顺序，`t3 > t2`） | PASS | docs/evidence/2993/R7-perf-meter.txt |
 | R8 强制验证：定向页面冒烟（本单 2 个用例文件）+ 改动文件 lint + **排除集合为空** | PASS | docs/evidence/2993/R8-verify.txt |
-| R9 文档口径：并发取数 / 载荷白名单 / 缓存 TTL 与失效 / 两端等价登记 | PASS | docs/evidence/2993/R9-doc.txt |
-| R10 pre-ready 门禁（静态 + 证据 + 门禁） | PASS | docs/evidence/2993/pre-ready-2993.json |
-
-证据汇总：docs/evidence/2993/evidence.json（schema v1，build=1.0.f2f654052、dirty=false、plan_sha256 同上、tooling_commit=ddd308ed，每行恰好一条 pass=true 记录）。
-
-## G0 Golden Acceptance（逐行 artifact + 断言）
-
-| 行 | fixture | 生产入口 | artifact | 关键断言 |
-|---|---|---|---|---|
-| R1 | 3 页 221 条（100/100/21），桩记录轮次/并发 | 首页价格胶囊 → fetchAllSorted | docs/evidence/2993/R1-parallel.txt | R1_REQUESTS=3 / R1_ROUNDS=2 / R1_MAX_INFLIGHT=2 / R1_ITEMS=221 |
-| R2 | 同上，第 3 页 code=50000 | 同上失败路径 | docs/evidence/2993/R2-failure.txt | R2_PRICE_REQUESTS=3 / R2_ITEMS=50 / R2_LABEL=default / R2_TOAST=1 |
-| R3 | description 8KB + site 三字段 + images×4 | 纯函数 trimHomeInstrument | docs/evidence/2993/R3-trim.txt | R3_KEYS=11 / R3_IMAGES_MAX=1 / R3_PRICING_KEPT=1 / R3_BYTES_RATIO_OK=1 / R3_DROPPED=3 |
-| R4 | 2 分类（「全部」200 条）A→asc→B→A | 分类点击 + 胶囊点击 | docs/evidence/2993/R4-cache-hit.txt | H5/weapp 命中请求增量 0 + 顺序逐字一致 |
-| R5 | 注入时钟 t0/t0+59s/t0+61s，4 key | 纯函数 createHomeListCache | docs/evidence/2993/R5-cache-unit.txt | TTL/LRU/KEY/CLEAR 共 6 token |
-| R6 | 缓存已填后 __fireDidShow() / H5 重挂载 | weapp did-show 分支 / H5 重挂载 | docs/evidence/2993/R6-invalidation.txt | R6_WEAPP_DIDSHOW_REFETCH=3 / R6_WEAPP_CACHE_CLEARED=1 / R6_H5_REMOUNT_HIT_REQUESTS=0 |
-| R7 | home_perf 未设 / 设为 1 | 纯函数 createHomePerfMeter | docs/evidence/2993/R7-perf-meter.txt | R7_DISABLED_LOGS=0 / R7_ENABLED_MARKS=4 / R7_MARK_KEYS=4 |
-| R8 | 修后工作树（Node 22）定向两文件 + eslint | scripts/verify-2993.sh r8 | docs/evidence/2993/R8-verify.txt | R8_TARGETED_FILES=2 / R8_TARGETED_FAILED=0 / R8_ESLINT_ERRORS=0 / R8_BASELINE_EXCLUDED=1 / R8_BASELINE_EXCLUDED_REF=2994 |
-| R9 | 修后两份文档 | 只读 token 断言 | docs/evidence/2993/R9-doc.txt | R9_DOC_PARALLEL/TRIM/CACHE_TTL/PARITY=1 |
-| R10 | 修后 HEAD（干净树、已 push） | pre-ready-check.sh | docs/evidence/2993/pre-ready-2993.json | summary.result=PASS、fail=0 |
-
-## 依赖顺序 / 验收规则
-
-- 前置层：本单无 shared materializer / presentation contract 依赖（plan 未声明显式依赖，scripts/work_deps.sh 判定 PROCEED）。
-- 未修改任何验收工具或规则（sessionaudit / golden checklist / scanner / gate 脚本均未动）；scripts/verify-2993.sh 为本单新增证据 runner，只消费既有 vitest/eslint。
-- 基线红 cart-item-nav-2963.test.jsx 由 #2994 单独修复（该单已 done）；本单按 D11 锁定排除集合恰为 1 个文件，未扩面。
-
-## 矩阵 n/n（10/10 PASS）
-
-| 变更点 | 状态 | 证据 |
-|---|---|---|
-| R1 取数改「首屏页串行 + 其余页并发」：221 件 = 3 请求、**2 轮**、最大并发 2 | PASS | docs/evidence/2993/R1-parallel.txt |
-| R2 任一并发页失败：不提交部分结果、模式与列表回退、toast | PASS | docs/evidence/2993/R2-failure.txt |
-| R3 卡片载荷白名单：键集固定、images ≤1、pricing/daily_rate_cents/stock_status 保留、字节比 ≤0.75 | PASS | docs/evidence/2993/R3-trim.txt |
-| R4 分类级实例缓存：回切同分类排序 **0 请求**；**DOM 顺序**逐位等于 ASC 期望序列且回切后一致，逆序负例判不等 | PASS | docs/evidence/2993/R4-cache-hit.txt |
-| R5 缓存 TTL 60s / LRU 3 / key 组合 | PASS | docs/evidence/2993/R5-cache-unit.txt |
-| R6 返回页面即失效：weapp useDidShow 清缓存后重取；H5 重挂载不复用旧缓存 | PASS | docs/evidence/2993/R6-invalidation.txt |
-| R7 计时点默认关闭零副作用、开启时输出 4 个 mark；**t3 提交后打点**（t3>t2 且同 tick 判无效）、时钟可注入 | PASS | docs/evidence/2993/R7-perf-meter.txt |
-| R8 强制验证：定向页面冒烟（本单 2 个用例文件）+ 改动文件 lint + baseline-red 排除登记 | PASS | docs/evidence/2993/R8-verify.txt |
 | R9 文档口径：并发取数 / 载荷白名单 / 缓存 TTL 与失效 / 两端等价登记 | PASS | docs/evidence/2993/R9-doc.txt |
 | R10 pre-ready 门禁（静态 + 证据 + 门禁） | PASS | docs/evidence/2993/pre-ready-2993.json |
 
