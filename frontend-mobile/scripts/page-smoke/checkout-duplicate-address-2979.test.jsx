@@ -9,7 +9,7 @@ import { describe, it, expect, afterEach, beforeEach, vi, afterAll } from 'vites
 import { render, fireEvent, screen, waitFor, cleanup, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { dialog } from '../../src/platform'
-import { installFetchMock } from './mock-platform'
+import { installFetchMock, customerToken } from './mock-platform'
 import regions from '../../src/data/regions.json'
 
 const emit = (line) => process.stdout.write(`${line}\n`)
@@ -124,6 +124,9 @@ const clickPay = () => fireEvent.click(payButton())
 describe('#2979 weapp 下单页重复地址：提示、等待确认、自动选中、不建单', () => {
   beforeEach(() => {
     installFetchMock()
+    // #3031：确认订单页属顾客域（#2964 员工门控）——本文件必须显式声明顾客令牌，
+    // 否则 setup.js 的全局员工令牌会让页面渲染 checkout-staff-blocked 阻断视图。
+    window.localStorage.setItem('token', customerToken())
   })
   afterEach(() => {
     cleanup()
