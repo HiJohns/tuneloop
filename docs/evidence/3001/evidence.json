@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "issue": 3001,
+  "build": "1.0.9393d6a1a",
+  "commit": "9393d6a1af0f391656ec2d7f0df8e5bb47b6a7ac",
+  "dirty": false,
+  "plan_sha256": "ae1fd95af2a7d195400feac10fb93d989dcf625e233cf4525b67df172413aefb",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3001 (branch issue-3001, base origin/develop 75471be28); doc-only change set (README.md + docs/spec/ui/ui.md + scripts/check-doc-paths-3001.sh), no node_modules / no Go build needed; BASE_REF=origin/develop for the red sample",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/check-doc-paths-3001.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3001/R1-readme-paths.txt"
+      ],
+      "assert": "exit 0；含 README_TREE_ENTRIES>=20、README_TREE_MISSING=0、README_TREE_PARSE_SUSPECT=0、README_NO_BRANDPROVIDER=1、README_NO_STALE_LAYOUTS=1、README_ILLUSTRATIVE_ESCAPE=0、README_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：解析 fix 树 README `## 📁 项目结构` fence 得 38 条节点（README_TREE_ENTRIES=38，>=20 护栏成立），逐条 `git ls-tree`/`git cat-file` 校验缺失 0 条（README_TREE_MISSING=0，README_TREE_MISSING_PATHS 为空）；BrandProvider 命中 0（README_NO_BRANDPROVIDER=1）、layouts/ 假路径命中 0（README_NO_STALE_LAYOUTS=1）、未使用示意标记（README_ILLUSTRATIVE_ESCAPE=0）。",
+      "expected": "PASS（6 行 token 全为期望值，且条目数 >= 20）",
+      "negative": "树中任一路径缺失（README_TREE_MISSING≠0）、仍含 BrandProvider 或 layouts/ 假路径、用示意标记绕过校验、条目数 <20 → 失败",
+      "negative_result": "负例方向：路径缺失 → README_TREE_MISSING>0；残留假路径 → README_NO_BRANDPROVIDER=0 / README_NO_STALE_LAYOUTS=0；示意标记 → README_ILLUSTRATIVE_ESCAPE>0；树被删成散文 → README_TREE_ENTRIES<20 且 README_TREE_PARSE_SUSPECT=1。R3 以同一解析器对 BASE_REF 判红（BASE_README_MISSING=14）证明判据可证伪。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/check-doc-paths-3001.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3001/R2-ui-menu-fences.txt"
+      ],
+      "assert": "exit 0；含 UI_FENCE_PATHS>=2、UI_MENU_FENCE_MISSING=0、UI_STALE_LAYOUT_PATHS=0、UI_FENCE_APP_REF=1、UI_FENCE_PERM_REF=1、UI_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：§3.4 与 §3.5 的 tsx fence 首行注释各抽出 2 条路径（共 UI_FENCE_PATHS=4：frontend-pc/src/App.jsx、frontend-pc/src/config/menuPermissions.js），逐条校验缺失 0（UI_MENU_FENCE_MISSING=0）；`layouts/**/menu.tsx` 命中 0（UI_STALE_LAYOUT_PATHS=0）；App.jsx 与 menuPermissions.js 均被引用（UI_FENCE_APP_REF=1、UI_FENCE_PERM_REF=1）。",
+      "expected": "PASS（6 行 token 全为期望值，且 fence 路径数 >= 2）",
+      "negative": "fence 路径注释仍指向 layouts/**/menu.tsx 或指向其它不存在文件、未引用 App.jsx / menuPermissions.js → 失败",
+      "negative_result": "负例方向：路径不存在 → UI_MENU_FENCE_MISSING>0；仍含 layouts/*/menu.tsx → UI_STALE_LAYOUT_PATHS!=0；owner 注释缺失 → UI_FENCE_APP_REF=0 或 UI_FENCE_PERM_REF=0。R3 以 BASE_REF 判红（BASE_UI_STALE=2）证明同一解析器在修前确实红过。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/check-doc-paths-3001.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3001/R3-baseline-redgreen.txt"
+      ],
+      "assert": "exit 0；含 BASE_README_MISSING>=10、BASE_UI_STALE=2、BASE_HAS_BRANDPROVIDER=1、POST_README_MISSING=0、POST_UI_STALE=0、REDGREEN_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：同一解析器对 BASE_REF=origin/develop（75471be28）的 README 树判出 14 条缺失路径（BASE_README_MISSING=14，>=10），ui.md 两处 `layouts/*/menu.tsx` 假路径（BASE_UI_STALE=2），BASE README 仍含 BrandProvider（BASE_HAS_BRANDPROVIDER=1）；对 fix 树判绿：POST_README_MISSING=0、POST_UI_STALE=0 → REDGREEN_OK=1。",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "修前文档被判绿（BASE_README_MISSING=0，判据恒真）或修后仍红（POST_README_MISSING≠0 / POST_UI_STALE≠0，修复无效）→ 失败",
+      "negative_result": "负例方向：判据恒真 → BASE_README_MISSING=0 或 BASE_UI_STALE=0；修复无效 → POST_* 非 0；任一命中则 REDGREEN_OK=0 并 exit 1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3001 --summary-file docs/evidence/3001/work-summary.md --changed-files docs/evidence/3001/changed-files.txt --evidence-file docs/evidence/3001/evidence.json --report docs/evidence/3001/pre-ready-3001.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3001/pre-ready-3001.json"
+      ],
+      "assert": "jq summary.result==\"PASS\" 且 summary.fail==0；P12/P13/P14/P17 为 PASS；P5 走批次看板 #2450（Gate Scope: local）",
+      "actual": "PASS：pre-ready 门禁 summary.result=PASS、summary.fail=0、0 FAIL；P12（证据合同）、P13（fix+evidence 已在 origin/issue-3001）、P14（provenance commit/dirty 一致）、P17 均 PASS；P5 依 Gate-Board #2450 采信批次 gate，不再逐单跑全量。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行或 command/assert 漂移、P13 未 push、P14 provenance 失配）→ 失败",
+      "negative_result": "负例方向：证据行缺失/漂移 → P12 FAIL；未 push 或 fix 不在 remote ref → P13 FAIL；provenance commit/dirty 与 evidence.json 不一致 → P14 FAIL。任一 FAIL 即 summary.fail>0。",
+      "pass": true
+    }
+  ]
+}
