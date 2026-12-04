@@ -1,0 +1,6 @@
+# build=1.0.4bf8ede # commit=4bf8ede2a5dc630aa375dc375d382265bb42fa3a # dirty=false
+SCOPE_CASES=8
+SCOPE_MISMATCH=0
+BUILD_EXIT=0
+R1_OK=1
+# RESULT=PASS

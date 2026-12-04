@@ -1,0 +1,5 @@
+# build=1.0.4bf8ede # commit=4bf8ede2a5dc630aa375dc375d382265bb42fa3a # dirty=false
+BADGE_CASES=6
+BADGE_MISMATCH=0
+R5_OK=1
+# RESULT=PASS
