@@ -153,7 +153,8 @@ row_r2() {
   rc="$(go_row "$artifact" "$log" ./handlers '^TestTechnicianScope2849Handlers$')"
   [ "$rc" = "0" ] || fails=$((fails + 1))
   for tok in QUOTE_SAME_MERCHANT_ALLOW QUOTE_CROSS_MERCHANT_DENY TAKEOVER_SAME_MERCHANT_ALLOW \
-             TAKEOVER_CROSS_MERCHANT_DENY REQ_ACCEPT_SAME_MERCHANT_ALLOW LEGACY_SITE_TECH_ALLOW; do
+             TAKEOVER_CROSS_MERCHANT_DENY REQ_ACCEPT_SAME_MERCHANT_ALLOW ACCEPT_REPAIR_SAME_MERCHANT_ALLOW \
+             ACCEPT_REPAIR_CROSS_MERCHANT_DENY LEGACY_SITE_TECH_ALLOW; do
     fails="$(assert_token "$artifact" "$tok" 1 "$fails")"
   done
   fails="$(assert_token "$artifact" R2_MISMATCH 0 "$fails")"
@@ -175,7 +176,8 @@ row_r3() {
   [ "$rc" = "0" ] || fails=$((fails + 1))
   for tok in SITE_STAFF_TECH_DENY SITE_ADD_MEMBER_TECH_DENY SITE_ADD_MEMBER_ROLESET_TECH_DENY \
              SITE_ROLE_PUT_TECH_DENY SITE_APPLY_TECH_DENY SITE_INVITE_SEND_TECH_DENY \
-             SITE_USER_PUT_TECH_DENY MERCHANT_TECH_CREATE_ALLOW MERCHANT_INVITE_TECH_ALLOW; do
+             SITE_USER_PUT_TECH_DENY SITE_USER_TRANSFER_TECH_DENY \
+             MERCHANT_TECH_CREATE_ALLOW MERCHANT_INVITE_TECH_ALLOW; do
     fails="$(assert_token "$artifact" "$tok" 1 "$fails")"
   done
   fails="$(assert_token "$artifact" R3_MISMATCH 0 "$fails")"

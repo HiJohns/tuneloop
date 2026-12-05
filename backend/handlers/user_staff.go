@@ -1045,6 +1045,26 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 	}
 
 	primaryRole, roles := siteTransferRoles(primaryRow, user.Role)
+
+	// #2849 D4/D7：网点域不得接受 repair_technician —— performSiteTransfer 的派生行同样适用。
+	// 请求级守卫（UpdateUser）只看请求体里的 role，「仅改 site_id」时 role 为空会整段跳过，
+	// 于是商户级技师被落成网点级（IAM 绑定到网点 org + site_members 行）。这里按「派生主角色 +
+	// 派生 roles 集合 + 账号镜像」判定，且必须在任何 IAM / 本地写入之前拒绝（禁止半成品状态）。
+	hasTechRole := services.ContainsTechnicianRole(primaryRole, roles)
+	if !hasTechRole && user != nil {
+		hasTechRole = services.ContainsTechnicianRole(user.Role, user.Roles)
+	}
+	if hasTechRole {
+		isSiteDomain, siteDomainErr := services.IsSiteDomainOrg(db, targetOrg)
+		if siteDomainErr != nil {
+			log.Printf("[UserStaff] switch site: resolve target domain failed user=%s org=%s: %v", userID, targetOrg, siteDomainErr)
+			return http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve target organization domain"}
+		}
+		if isSiteDomain {
+			return http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage}
+		}
+	}
+
 	token := services.ExtractUserToken(c)
 	iam := services.NewIAMClient()
 	iamDone := false

@@ -3,9 +3,11 @@ package handlers
 // #2849 R2/R3：技师域判定的请求级验收（不是源码 grep）。
 //
 // R2（权限面）：商户级技师（JWT role=repair_technician、oid==tid==商户根）可对本商户
-// 子树网点报价 / 接管 / 受理；跨商户一律拒绝；存量网点技师（site_members 行）行为不变。
-// R3（写入面）：6 个网点域写入入口 + PUT /users/:id 不再产出技师（400 + 40002），
-// 且拒绝路径不调用 IAM、不落 site_members / staff_invites；2 个商户级正例保持放行。
+// 子树网点报价 / 接管 / 受理（含 AcceptRepair 受理维修完成）；跨商户一律拒绝；
+// 存量网点技师（site_members 行）行为不变。
+// R3（写入面）：网点域写入入口 + PUT /users/:id（含仅改 site_id 的 performSiteTransfer
+// 派生行）不再产出技师（400 + 40002），且拒绝路径不调用 IAM、不落 site_members /
+// staff_invites；2 个商户级正例保持放行。
 //
 // 机器可判定 token（scripts/verify-2849.sh r2/r3 逐行过滤成 artifact）。
 
@@ -245,6 +247,15 @@ func TestTechnicianScope2849Handlers(t *testing.T) {
 			t.Errorf("%s: http=%d want=%d", name, got, want)
 		}
 	}
+	// checkResp 同时断言 HTTP 与业务 code（受理行要求 200/20000 与 403/40300）。
+	checkResp := func(name string, w *httptest.ResponseRecorder, wantHTTP int, wantCode float64) {
+		ok := w.Code == wantHTTP && codeOf2849(w) == wantCode
+		tok2849(name, ok)
+		if !ok {
+			mismatch++
+			t.Errorf("%s: http=%d code=%v want=%d/%v body=%s", name, w.Code, codeOf2849(w), wantHTTP, wantCode, w.Body.String())
+		}
+	}
 
 	techRouter := router2849(t, f.merchant, f.merchant, f.techSub, "repair_technician")
 	legacyRouter := router2849(t, f.merchant, f.merchant, f.legacySub, "repair_technician")
@@ -279,6 +290,20 @@ func TestTechnicianScope2849Handlers(t *testing.T) {
 	crossAcc, _ := seedRepairCase2849(t, db, f, f.otherSite)
 	w = do2849(techRouter, http.MethodPost, "/repair-requests/"+crossAcc+"/receive", nil)
 	check("REQ_ACCEPT_CROSS_MERCHANT_DENY", w.Code, http.StatusForbidden)
+
+	// --- 受理（AcceptRepair：repair_completed → 可用）：商户级技师对本商户网点放行 /
+	//     他商户网点拒绝（Round 2 Audit Bug 2：merchantTechnicianCoversSite 分支零断言）。
+	_, acceptInst := seedRepairCase2849(t, db, f, f.site)
+	require.NoError(t, db.Model(&models.Instrument{}).Where("id = ?", acceptInst).
+		Updates(map[string]interface{}{"repair_status": "repair_completed", "repair_worker_id": nil}).Error)
+	w = do2849(techRouter, http.MethodPost, "/repair/"+acceptInst+"/accept", nil)
+	checkResp("ACCEPT_REPAIR_SAME_MERCHANT_ALLOW", w, http.StatusOK, 20000)
+
+	_, crossAcceptInst := seedRepairCase2849(t, db, f, f.otherSite)
+	require.NoError(t, db.Model(&models.Instrument{}).Where("id = ?", crossAcceptInst).
+		Updates(map[string]interface{}{"repair_status": "repair_completed", "repair_worker_id": nil}).Error)
+	w = do2849(techRouter, http.MethodPost, "/repair/"+crossAcceptInst+"/accept", nil)
+	checkResp("ACCEPT_REPAIR_CROSS_MERCHANT_DENY", w, http.StatusForbidden, 40300)
 
 	// --- 存量网点技师：报价路径保持可用（不得回归） ---
 	legacyReq, _ := seedRepairCase2849(t, db, f, f.site)
@@ -371,6 +396,23 @@ func TestTechnicianWritePath2849(t *testing.T) {
 		"role": "repair_technician",
 	})
 	deny("SITE_USER_PUT_TECH_DENY", w)
+
+	// 7b) PUT /users/:id 仅发 site_id（不改 role）：商户级技师（无 site_members 行、org=商户根）
+	//     不得被 performSiteTransfer 的派生行落成网点级技师（Round 2 Audit Bug 1）——
+	//     400 + 40002 + 中文文案，且在 IAM / 本地写入之前拒绝。
+	w = do2849(adminRouter, http.MethodPut, "/users/"+f.techUser, map[string]interface{}{
+		"site_id": f.site,
+	})
+	transferDenied := w.Code == http.StatusBadRequest && codeOf2849(w) == 40002 &&
+		strings.Contains(w.Body.String(), services.SiteScopeTechnicianMessage)
+	tok2849("SITE_USER_TRANSFER_TECH_DENY", transferDenied)
+	if !transferDenied {
+		mismatch++
+		t.Errorf("SITE_USER_TRANSFER_TECH_DENY: http=%d code=%v body=%s", w.Code, codeOf2849(w), w.Body.String())
+	}
+	var techSiteRows int64
+	require.NoError(t, db.Model(&models.SiteMember{}).Where("user_id = ?", f.techUser).Count(&techSiteRows).Error)
+	require.EqualValues(t, 0, techSiteRows, "被拒的网点转移不得落 site_members 行")
 
 	// 拒绝路径不得触达 IAM / 不得新增技师行
 	require.EqualValues(t, 0, atomic.LoadInt32(&iam.userWrites), "拒绝路径不得创建 IAM 用户")
