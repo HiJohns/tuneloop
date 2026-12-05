@@ -1,7 +1,7 @@
-# build=1.0.bad880b0ed1e # commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32 # dirty=false
-GENERATED_AT_HEAD=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32
+# build=1.0.e26082cfd204 # commit=e26082cfd204ba27729483cbfe35391e7e540f56 # dirty=false
+GENERATED_AT_HEAD=e26082cfd204ba27729483cbfe35391e7e540f56
 # --- bash scripts/tests/test_verify_runners_use_lib.sh (exit=0) ---
-# build=1.0.bad880b0ed1e # commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32 # dirty=false
+# build=1.0.e26082cfd204 # commit=e26082cfd204ba27729483cbfe35391e7e540f56 # dirty=false
 RUNNERS_NONCOMPLIANT=0
 ALLOWLIST_BASELINE=252
 ALLOWLIST_COUNT=252

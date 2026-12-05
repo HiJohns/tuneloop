@@ -1,5 +1,5 @@
-# build=1.0.bad880b0ed1e # commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32 # dirty=false
-GENERATED_AT_HEAD=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32
+# build=1.0.e26082cfd204 # commit=e26082cfd204ba27729483cbfe35391e7e540f56 # dirty=false
+GENERATED_AT_HEAD=e26082cfd204ba27729483cbfe35391e7e540f56
 # scripts/verify-2839.sh: sources_lib=1 provenance=1 finish=1 selfcheck=1
 SOURCES_LIB_2839=1
 PROVENANCE_2839=1
@@ -25,6 +25,30 @@ SOURCES_LIB_3047=1
 PROVENANCE_3047=1
 FINISH_3047=1
 SELFCHECK_3047=1
+# prov-path 2839 header(R1-client-typed-404.txt): dirty=false (want false)
+PROV_PATH_2839=1
+# prov-path negative（旧写法直写 tracked 产物）2839: dirty=true (want true)
+PROV_PATH_NEG_2839=1
+# prov-path 2849 header(R1-scope-predicate.txt): dirty=false (want false)
+PROV_PATH_2849=1
+# prov-path negative（旧写法直写 tracked 产物）2849: dirty=true (want true)
+PROV_PATH_NEG_2849=1
+# prov-path 2992 header(R1-expect-identity.txt): dirty=false (want false)
+PROV_PATH_2992=1
+# prov-path negative（旧写法直写 tracked 产物）2992: dirty=true (want true)
+PROV_PATH_NEG_2992=1
+# prov-path 3047 finish(R1-sort-contract.txt): dirty=false (want false)
+PROV_PATH_3047=1
+# prov-path negative（旧写法直写 tracked 产物）3047: dirty=true (want true)
+PROV_PATH_NEG_3047=1
+# fail-path 3042 lib_finish_artifact(rc=1): last=RESULT: FAIL (want RESULT: FAIL)
+FAIL_PATH_3042=1
+# fail-path negative（旧写法无条件对账）3042: last=RESULT: PASS (want RESULT: PASS)
+FAIL_PATH_NEG_3042=1
+# fail-path 3047 finish(rc=1): last=RESULT: FAIL (want RESULT: FAIL)
+FAIL_PATH_3047=1
+# fail-path negative（旧写法无条件对账）3047: last=RESULT: PASS (want RESULT: PASS)
+FAIL_PATH_NEG_3047=1
 SHAPE_MISMATCH=0
 VERIFY_HIT=29
 VERIFY_MISS=0
