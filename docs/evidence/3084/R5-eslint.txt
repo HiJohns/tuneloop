@@ -1,0 +1,47 @@
+# build=1.0.70300e905820 # commit=70300e905820fcc563ac6e46f7bfc267eeb35936 # dirty=false
+GENERATED_AT_HEAD=70300e905820fcc563ac6e46f7bfc267eeb35936
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-692130 at_ms=1796445300248 wait_ms=52601
+[heavy-lock] acquired scope=host slot=0 node=opencode-692130 wait_ms=52601
+
+/tmp/opencode/tuneloop/wt-3084/frontend-mobile/scripts/page-smoke/payment-return-notice-3084.test.jsx
+  0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
+
+/tmp/opencode/tuneloop/wt-3084/frontend-mobile/src/pages-weapp/payment/Payment.jsx
+  158:6   warning  React Hook useEffect has missing dependencies: 'isStaff' and 'pAmount'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+  166:94  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                            i18n/no-hardcoded-ui-string
+  167:77  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                            i18n/no-hardcoded-ui-string
+  172:8   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                            i18n/no-hardcoded-ui-string
+  264:52  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                            i18n/no-hardcoded-ui-string
+  367:24  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                            i18n/no-hardcoded-ui-string
+  548:54  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                            i18n/no-hardcoded-ui-string
+  552:49  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                            i18n/no-hardcoded-ui-string
+  587:50  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                            i18n/no-hardcoded-ui-string
+  591:45  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                            i18n/no-hardcoded-ui-string
+
+/tmp/opencode/tuneloop/wt-3084/frontend-mobile/src/pages/ReturnConfirm.jsx
+  64:6  warning  React Hook useEffect has a missing dependency: 'baseUrl'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 12 problems (0 errors, 12 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796445306293 hold_ms=6045
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-697162 at_ms=1796445306597 wait_ms=100
+[heavy-lock] acquired scope=host slot=0 node=opencode-697162 wait_ms=100
+
+/tmp/opencode/tuneloop/wt-3084/frontend-mobile/scripts/page-smoke/payment-return-notice-3084.test.jsx
+  226:23  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  230:26  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+
+✖ 2 problems (0 errors, 2 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796445308798 hold_ms=2201
+LINT_FILE=frontend-mobile/src/pages-weapp/payment/Payment.jsx
+LINT_FILE=frontend-mobile/src/pages/ReturnConfirm.jsx
+LINT_FILE=frontend-mobile/scripts/page-smoke/payment-return-notice-3084.test.jsx
+ESLINT_EXIT=0
+LINT_NO_UNDEF=0
+VERIFY_HIT=35
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

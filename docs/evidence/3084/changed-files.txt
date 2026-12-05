@@ -1,0 +1,16 @@
+docs/evidence/3084/R1-render-notice.txt
+docs/evidence/3084/R2-weapp-artifact.txt
+docs/evidence/3084/R3-docs.txt
+docs/evidence/3084/R4-regression.txt
+docs/evidence/3084/R5-eslint.txt
+docs/evidence/3084/changed-files.txt
+docs/evidence/3084/claim-base.json
+docs/evidence/3084/evidence.json
+docs/evidence/3084/plan.md
+docs/evidence/3084/pre-ready-3084.json
+docs/evidence/3084/work-summary.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/payment-return-notice-3084.test.jsx
+frontend-mobile/src/pages-weapp/payment/Payment.jsx
+frontend-mobile/src/pages/ReturnConfirm.jsx
+scripts/verify-3084.sh
