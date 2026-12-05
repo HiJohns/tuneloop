@@ -412,13 +412,36 @@ export default function Cart() {
       <ScrollView className="w-full flex-1 pb-24" scrollY showScrollbar={false}
         style={{ flex: '1 1 0%', minHeight: 0, height: '100%' }}>
         {cartItems.length === 0 ? (
-          <View className="w-full flex flex-col items-center justify-center pt-24 px-6" style={{ gap: 16 }}>
+          // #3073: 空态三元素（图标 / 主文案 / 行动链接）必须显式同轴居中。
+          // `items-center` 只约束子元素盒子；weapp 无 preflight（无 Tailwind base），
+          // 容器 `w-full` + `px-6` 按 content-box 计算会溢出 48px、`Text` 盒内文字按平台
+          // 默认 text-align:left 贴左 —— 两条平台不对称都必须显式钉死（AGENTS.md #1514）。
+          <View
+            data-testid="cart-empty"
+            className="w-full flex flex-col items-center justify-center pt-24 px-6"
+            style={{ gap: 16, boxSizing: 'border-box' }}
+          >
             <View className="w-48 h-48 bg-transparent flex items-center justify-center relative">
               <Text className="text-9xl opacity-20">🛒</Text>
               <Text className="text-4xl absolute bottom-6 right-8">🎸</Text>
             </View>
-            <Text className="text-zinc-500 text-lg font-medium tracking-wide">购物车还是空的</Text>
-            <Text className="text-blue-600 font-bold text-sm border-b border-blue-600 pb-0.5" onClick={handleGoHome}>去逛逛</Text>
+            <Text
+              data-testid="cart-empty-title"
+              className="text-zinc-500 text-lg font-medium tracking-wide"
+              style={{ display: 'block', width: '100%', textAlign: 'center' }}
+            >购物车还是空的</Text>
+            <View data-testid="cart-empty-action" style={{ width: '100%', textAlign: 'center' }}>
+              <Text
+                className="text-blue-600 font-bold text-sm border-b border-blue-600 pb-0.5"
+                style={{
+                  display: 'inline-block',
+                  borderBottomWidth: '1px',
+                  borderBottomStyle: 'solid',
+                  borderBottomColor: '#2563eb',
+                }}
+                onClick={handleGoHome}
+              >去逛逛</Text>
+            </View>
           </View>
         ) : (
           <View className="p-4" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
