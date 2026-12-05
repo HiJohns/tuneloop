@@ -6,7 +6,7 @@
 - build: 1.0.362989f1402e
 - commit: 362989f1402e29346b4a8180dd4436a4520e846e
 - dirty: false
-- gate: PASS (pre-ready-3108.json @ 20261205-135900)
+- gate: PASS (pre-ready-3108.json @ 20261205-140036)
 - evidence rows: 5/5 PASS
 
 ### Round 2（Round 1 审计整改）
