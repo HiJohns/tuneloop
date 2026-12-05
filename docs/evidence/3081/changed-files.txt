@@ -1,0 +1,15 @@
+docs/evidence/3081/R1-render-notice.txt
+docs/evidence/3081/R2-weapp-artifact.txt
+docs/evidence/3081/R3-docs.txt
+docs/evidence/3081/R4-checkout-regression.txt
+docs/evidence/3081/R5-eslint.txt
+docs/evidence/3081/changed-files.txt
+docs/evidence/3081/evidence.json
+docs/evidence/3081/plan.md
+docs/evidence/3081/work-summary.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/checkout-notice-styles-3081.test.jsx
+frontend-mobile/src/pages-weapp/Checkout.jsx
+frontend-mobile/src/pages/Checkout.jsx
+frontend-mobile/src/utils/noticeStyles.mjs
+scripts/verify-3081.sh

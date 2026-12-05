@@ -1,0 +1,47 @@
+# build=1.0.d73bf241c7a0 # commit=d73bf241c7a094e5accd2ef3eedf373f225267ee # dirty=false
+GENERATED_AT_HEAD=d73bf241c7a094e5accd2ef3eedf373f225267ee
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a6a773db at_ms=1796441893149 wait_ms=162
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a6a773db wait_ms=162
+
+/tmp/opencode/tuneloop/wt-3081/frontend-mobile/scripts/page-smoke/checkout-notice-styles-3081.test.jsx
+  0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
+
+/tmp/opencode/tuneloop/wt-3081/frontend-mobile/src/pages-weapp/Checkout.jsx
+  1327:96  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  1328:79  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  1333:10  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+
+/tmp/opencode/tuneloop/wt-3081/frontend-mobile/src/pages/Checkout.jsx
+   203:6   warning  React Hook useEffect has a missing dependency: 'navigate'. Either include it or remove the dependency array. If 'navigate' changes too often, find the parent component that defines it and wrap that definition in useCallback  react-hooks/exhaustive-deps
+   271:50  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
+   966:6   warning  React Hook useMemo has unnecessary dependencies: 'canReduceAll' and 'depositWaived'. Either exclude them or remove the dependency array                                                                                          react-hooks/exhaustive-deps
+   975:6   warning  React Hook useMemo has unnecessary dependencies: 'canReduceAll' and 'depositWaived'. Either exclude them or remove the dependency array                                                                                          react-hooks/exhaustive-deps
+  1335:96  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
+  1336:79  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
+  1341:10  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
+
+✖ 11 problems (0 errors, 11 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796441894951 hold_ms=1802
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a6a773db at_ms=1796441895223 wait_ms=-372
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a6a773db wait_ms=-372
+
+/tmp/opencode/tuneloop/wt-3081/frontend-mobile/scripts/page-smoke/checkout-notice-styles-3081.test.jsx
+  216:25  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  219:24  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+
+✖ 2 problems (0 errors, 2 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796441896245 hold_ms=1022
+LINT_FILE=frontend-mobile/src/utils/noticeStyles.mjs
+LINT_FILE=frontend-mobile/src/pages/Checkout.jsx
+LINT_FILE=frontend-mobile/src/pages-weapp/Checkout.jsx
+LINT_FILE=frontend-mobile/scripts/page-smoke/checkout-notice-styles-3081.test.jsx
+ESLINT_EXIT=0
+LINT_NO_UNDEF=0
+VERIFY_HIT=31
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
