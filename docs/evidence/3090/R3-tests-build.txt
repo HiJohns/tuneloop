@@ -1,0 +1,81 @@
+# build=1.0.1f2150951fad # commit=1f2150951fadee96e8e08c8887c463d47d9ecb25 # dirty=false
+GENERATED_AT_HEAD=1f2150951fadee96e8e08c8887c463d47d9ecb25
+FIX_REF=1f2150951fadee96e8e08c8887c463d47d9ecb25
+PRE_BASE=d0dfcd90d81641c17026461b324b13c0c1111382
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e9a6268d at_ms=1796455412353 wait_ms=3388
+# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e9a6268d wait_ms=3388
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796455430354 hold_ms=18001
+# smoke: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e9a6268d at_ms=1796455450459 wait_ms=18613
+# smoke: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e9a6268d wait_ms=18613
+# smoke: ok  	tuneloop-backend/handlers	0.459s [no tests to run]
+# smoke: ZERO_CASE_GUARD: exempt (compile-smoke)
+# smoke: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796455459824 hold_ms=9365
+# targeted-run: raw_exit=0 log_lines=224 log_bytes=18522
+# test: --- PASS: TestReturnOrder_2062_Audit (0.83s)
+# test: --- PASS: TestBindMigration2881_BindFailure (0.68s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_CREATE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_SELECT_TECHNICIAN (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_REASSIGN (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_DECLINE_QUOTE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_SHIP (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_DISPATCH (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_QUOTE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_RECEIVE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_ADD_LEG_FEE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_ADJUST (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/REPAIR_REVIEW (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/ORDER_ADMIN_UPDATE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/TRANSIT_RECEIVE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/TRANSIT_REPACK (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/RENTAL_CREATE_ORDER (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/RENTAL_BATCH_CREATE_ORDER (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/RENTAL_CALCULATE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/AUTH_WX_LOGIN (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/AUTH_WX_LOGIN_SELECT (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/AUTH_WX_PHONE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/AUTH_WX_PHONE_CODE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/AUTH_REFRESH (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/BIND_CONFIRM (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/BIND_MERGE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/ASSESSMENT_SUBMIT (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/SETTINGS_GLOBAL (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/SETTINGS_TENANT (0.00s)
+# test:     --- PASS: TestBindMigration2881_BindFailure/PUBLIC_HOME_MENU (0.00s)
+# test: --- PASS: TestBindMigration2881_BusinessBranch (0.62s)
+# test:     --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_QUOTE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_RECEIVE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_ADD_LEG_FEE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_ADJUST (0.00s)
+# test:     --- PASS: TestBindMigration2881_BusinessBranch/REPAIR_REVIEW (0.00s)
+# test:     --- PASS: TestBindMigration2881_BusinessBranch/TRANSIT_RECEIVE (0.00s)
+# test:     --- PASS: TestBindMigration2881_BusinessBranch/TRANSIT_REPACK (0.00s)
+# test:     --- PASS: TestBindMigration2881_BusinessBranch/RENTAL_CALCULATE (0.00s)
+# test: --- PASS: TestBindMigration2881_OptionalBody (0.64s)
+# test:     --- PASS: TestBindMigration2881_OptionalBody/ORDER_PAY (0.00s)
+# test:     --- PASS: TestBindMigration2881_OptionalBody/ORDER_RETURN (0.00s)
+# test:     --- PASS: TestBindMigration2881_OptionalBody/ORDER_STAFF_CANCEL (0.00s)
+# test:     --- PASS: TestBindMigration2881_OptionalBody/AUTH_CALLBACK (0.00s)
+# test:     --- PASS: TestBindMigration2881_OptionalBody/SETTLEMENT_CONFIRM (0.02s)
+# test: --- PASS: TestGetOrder_FeeDetail_Unsettled (0.69s)
+# test: --- PASS: TestGetOrder_FeeDetail_Settled (0.70s)
+# test: PASS
+# test: ok  	tuneloop-backend/handlers	4.728s
+# gtg: TESTS_EXECUTED=47
+# gtg: TESTS_PASSED=47
+# gtg: TESTS_SKIPPED=0
+# gtg: ZERO_CASE_GUARD=PASS
+# gtg: GUARD_LOG_MODE=verbose
+# neg-red: exit=1 flipped_rows_failed=2（修前英文形态下两例必须 FAIL）
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+GO_TEST_EXIT=0
+TEST_FAIL_LINES=0
+OPTIONAL_BODY_SUBTESTS=5
+FLIPPED_E2E_ROWS=2
+STAFF_ROW_ENGLISH=1
+VERIFY_HIT=31
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

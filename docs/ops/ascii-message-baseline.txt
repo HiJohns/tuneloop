@@ -338,9 +338,8 @@ backend/handlers/notification.go	Failed to mark notification as read	1
 backend/handlers/notification.go	Failed to resolve user	5
 backend/handlers/notification.go	notification not found	2
 backend/handlers/notification.go	success	2
-backend/handlers/order.go	instrument not found	2
-backend/handlers/order.go	order not found	12
-backend/handlers/order.go	order_id is required	8
+backend/handlers/order.go	order not found	4
+backend/handlers/order.go	order_id is required	3
 backend/handlers/order_terminate.go	order id is required	1
 backend/handlers/order_terminate.go	order not found	1
 backend/handlers/ownership.go	order id is required	3
