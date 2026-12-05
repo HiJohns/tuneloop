@@ -96,7 +96,7 @@ build=1.0.800371bbd821、commit=800371bbd82101868406369f65366ba72f2fb70d。
 本轮不回改 Accepted Plan / `docs/evidence/3092/plan.md`（Acceptance Freeze），以权威扫描器读数 **31** 为准，并已写入 §4 与本表。
 
 **证据 provenance 口径（沿用仓库既有 runner 约定，非本轮放宽）**：`dirty` 只统计被跟踪的**代码**改动，
-排除本单证据目录与 `tmp/`；否则「生成证据会重写已跟踪产物」使 `dirty=false` 永不成立
+排除本单证据目录与仓库 tmp 目录；否则「生成证据会重写已跟踪产物」使 `dirty=false` 永不成立
 （与 `verify-2454` / `verify-2466` / `verify-2470` 等一致）。工作树整体洁净仍由 pre-ready **P5** 独立把关。
 
 ## Acceptance Gaps (split out)
