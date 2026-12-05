@@ -45,7 +45,10 @@ heavy() {
 }
 
 if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+  # audit Bug 2 / Observation: fix commits may be `feat(issue-3080)` or
+  # `fix(issue-3080)`; matching only `^fix(...)` silently falls back to HEAD and
+  # makes `build` drift from evidence.json when rerun on a later HEAD.
+  FIX_REF="$(git log --format=%H --grep="^\(feat\|fix\)(issue-$ISSUE)" -1 2>/dev/null || true)"
 fi
 export FIX_REF="${FIX_REF:-HEAD}"
 
@@ -149,13 +152,18 @@ echo "# R1 detectors: ui=$UI_HIT frontpage=$FRONTPAGE_HIT diff=$DIFF_HIT stale=$
 # -----------------------------------------------------------------------------
 TOKEN_FILE="$WORK/tokens-r2.txt"
 : > "$TOKEN_FILE"
-TEST_FILE="scripts/page-smoke/home-default-category-3080.test.jsx"
+# 审计 Bug 2：`VITEST_EXIT` 必须同时覆盖**新增**测试与**被翻转的既有夹具**
+# （`home-sort.test.jsx` 的 F1–F5 — 计划 §3 B5 承诺）。
+TEST_FILES=(
+  "scripts/page-smoke/home-default-category-3080.test.jsx"
+  "scripts/page-smoke/home-sort.test.jsx"
+)
 VITEST_EXIT=2
 if [ -x "$REPO/frontend-mobile/node_modules/.bin/vitest" ]; then
   (
     cd "$REPO/frontend-mobile" || exit 2
     node22_env >/dev/null
-    VERIFY_TOKEN_FILE="$TOKEN_FILE" heavy ./node_modules/.bin/vitest run --config vitest.config.js "$TEST_FILE"
+    VERIFY_TOKEN_FILE="$TOKEN_FILE" heavy ./node_modules/.bin/vitest run --config vitest.config.js "${TEST_FILES[@]}"
   ) > "$WORK/vitest.log" 2>&1
   VITEST_EXIT=$?
 else

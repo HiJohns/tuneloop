@@ -236,7 +236,7 @@ if (ms !== menuScrollRef.current) { menuScrollRef.current = ms; setMenuScroll(ms
 - 默认分类**不写入 URL**（H5）；用户主动点任一分类（含第一个）才写 `?category_id=`。weapp 无 URL，显式选择保存在页面实例 state（`switchTab` 返回保留、`reLaunch` 重新解析）。
 
 **取数门控（`categoryState`：`loading` / `ready` / `empty` / `failed`）**
-- `loading`：分类请求未返回前**不发乐器列表请求**（避免先拉全库再切分类的闪现）；分类行渲染 4 根 `72×16` 灰条占位，列表区复用既有骨架，菜单外层高度仍为 48px（不改内容高度，防回弹）。
+- `loading`：分类请求未返回前**不发乐器列表请求**（含首屏 effect 与滚动触底的续页请求 `loadMore` 两条取数入口，避免先拉全库再切分类的闪现）；分类行渲染 4 根 `72×16` 灰条占位，列表区复用既有骨架，菜单外层高度仍为 48px（不改内容高度，防回弹）。
 - `ready`：按 `activeCategoryId` 取数，首屏**恰好 1 个**列表请求（分类只拉一次，不随分类切换重复拉取）。
 - `failed`（请求异常 / `code != 20000` / `list` 非数组）：回退全库（请求不带 `category_id`）+ 分类行右侧 `分类加载失败` 轻提示，列表照常可用。
 - `empty`（成功但没有一级分类）：显示 `暂无分类`，**不发**乐器请求，不回退全库。

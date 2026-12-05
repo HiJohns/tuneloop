@@ -371,11 +371,15 @@ export default function Home() {
   }, [readListPage, tenant, activeCategoryId])
 
   const loadMore = useCallback(() => {
+    // #3080 D2: same gate as H5 — the scroll path must not paginate the whole
+    // library while the category request is still in flight (`loading`) or when
+    // the category collection is empty. Only `ready` / `failed` may paginate.
+    if (categoryState !== 'ready' && categoryState !== 'failed') return
     if (sortLoadingRef.current) return
     if (!hasMoreRef.current || loadingMoreRef.current) return
     loadingMoreRef.current = true
     fetchInstruments(pageRef.current + 1, true).finally(() => { loadingMoreRef.current = false })
-  }, [fetchInstruments])
+  }, [categoryState, fetchInstruments])
 
   // #3080: `useDidShow` is a page lifecycle that is registered once, so it must
   // read the LIVE category state / fetcher instead of the first-render closure

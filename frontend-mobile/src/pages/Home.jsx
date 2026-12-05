@@ -255,11 +255,17 @@ export default function Home() {
   }, [readListPage, tenant, activeCategoryId])
 
   const loadMore = useCallback(() => {
+    // #3080 D2: the scroll-to-bottom path is a second read entry point, so it
+    // must obey the same category gate as the first-page effect. While the
+    // category request is in flight (`loading`) `activeCategoryId` is null and an
+    // append would fetch page 2 of the WHOLE library; `empty` has no category at
+    // all. Only `ready` / `failed` (fallback) may paginate.
+    if (categoryState !== 'ready' && categoryState !== 'failed') return
     if (sortLoadingRef.current) return
     if (!hasMoreRef.current || loadingMoreRef.current) return
     loadingMoreRef.current = true
     fetchInstruments(pageRef.current + 1, true).finally(() => { loadingMoreRef.current = false })
-  }, [fetchInstruments])
+  }, [categoryState, fetchInstruments])
 
   const fetchBanners = useCallback(async () => {
     try {

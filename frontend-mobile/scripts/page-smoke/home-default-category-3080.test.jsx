@@ -2,6 +2,7 @@ import { appendFileSync } from 'node:fs'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
+import Taro from '@tarojs/taro'
 
 import H5Home from '../../src/pages/Home'
 import WeappHome from '../../src/pages-weapp/Home'
@@ -148,6 +149,27 @@ async function releaseCategoriesAndSettle() {
   })
 }
 
+// 第二取数入口（滚动触底 → `loadMore`）：审计 Bug 1 要求「分类未就绪不发乐器请求」
+// 同时覆盖首屏 effect 与续页请求，因此 landing 场景在放行分类**之前**先触底一次。
+// H5 读 `e.detail ?? e.target`，weapp 读 `e.detail` —— 两个字段都给全。
+async function triggerLoadMoreOnList() {
+  // weapp 滚动收尾会跑 Taro.createSelectorQuery()（stub 未实现）→ 给只回显
+  // scrollTop 的替身，避免用例结束后抛 uncaught exception。
+  if (typeof Taro.createSelectorQuery !== 'function') {
+    Taro.createSelectorQuery = () => ({
+      select: () => ({ scrollOffset: () => ({ exec: () => {} }) }),
+    })
+  }
+  const el = document.querySelector('#home-scroll') || document.querySelector('.overflow-y-auto')
+  expect(el).toBeTruthy()
+  const event = new CustomEvent('scroll', { bubbles: true })
+  Object.defineProperty(event, 'detail', { value: { scrollTop: 700, scrollHeight: 1000 } })
+  await act(async () => {
+    el.dispatchEvent(event)
+    await sleep(120)
+  })
+}
+
 // Tokens are the contract's `NAME=VALUE` lines; each is emitted exactly once.
 const collected = {}
 function emitTokens(tokens) {
@@ -165,6 +187,9 @@ function emitTokens(tokens) {
 async function runLandingScenario(Page) {
   installHomeFetch({ categories: 'hold' })
   const errors = await renderHomePage(Page)
+  // 门控必须同时覆盖「首屏请求」与「滚动续页请求」：先触底一次，再统计
+  // 分类未放行前的乐器请求数（两个入口共用同一个 token）。
+  await triggerLoadMoreOnList()
   const requestsBeforeCategories = instrumentRequests.length
   const bars = skeletonBars()
   const namesWhileLoading = menuNames()
@@ -389,6 +414,8 @@ describe('#3080 weapp default category landing', () => {
     expect(result.defaultRequestHasCategory).toBe(1)
     expect(result.requestsBeforeCategories).toBe(0)
     expect(result.skeletonBars).toBe(4)
+    // 断言-only（合同无 WEAPP_ONLY_ONE_LIST_REQUEST 行，不新增 token）
+    expect(result.onlyOneListRequest).toBe(1)
   })
 
   it('R2 mirrors the H5 failure fallback and empty state on weapp', async () => {
@@ -404,8 +431,19 @@ describe('#3080 weapp default category landing', () => {
     expect(empty.errors, empty.errors.join('\n\n')).toEqual([])
     expect(failed.fallbackNoCategory).toBe(1)
     expect(failed.hint).toBe(1)
+    // 断言-only：合同无 WEAPP_FAIL_LIST_NONEMPTY（不新增 token）
+    expect(failed.listNonEmpty).toBe(1)
     expect(empty.text).toBe(1)
     expect(empty.requests).toBe(0)
+  })
+
+  it('R2 names the empty list of a category on weapp', async () => {
+    // 断言-only：合同无 WEAPP_EMPTY_CATEGORY_INSTRUMENTS_TEXT（不新增 token）
+    installHomeFetch({ instruments: 'none' })
+    const errors = await renderHomePage(WeappHome)
+    expect(errors, errors.join('\n\n')).toEqual([])
+    expect(screen.queryByText('该分类暂无可用乐器')).toBeTruthy()
+    cleanup()
   })
 
   it('R2 keeps the weapp sub-menu 「全部」', async () => {
