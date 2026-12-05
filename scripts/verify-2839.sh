@@ -11,6 +11,9 @@
 # 首行 provenance（build/commit/dirty），其余行为 KEY=VALUE，末行 RESULT: PASS|FAIL。
 # #3046/#3125：source scripts/verify-lib.sh；产物首行 verify_lib_provenance、末行 verify_lib_finish 对账；
 # selfcheck 只做接线自检（不触发工具链/重命令，不写产物）。
+# #3125 R1（fixreview）：provenance 必须**先算到变量**再落盘——直接把
+# verify_lib_provenance 重定向进 tracked 产物会在算 dirty 之前截断该文件，
+# lib 的 `git status --untracked-files=no` 立刻看到「已跟踪文件被修改」→ 恒 dirty=true。
 # 重命令（go test）经 scripts/heavy-run.sh 持 host 锁（#2651）。
 set -uo pipefail
 
@@ -51,8 +54,6 @@ if [ -z "$FIX_REF" ]; then
 fi
 [ -n "$FIX_REF" ] || FIX_REF="$(git rev-parse HEAD)"
 COMMIT="$(git rev-parse "$FIX_REF")"
-SHORT="$(git rev-parse --short=7 "$COMMIT")"
-BUILD="1.0.$SHORT"
 
 export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
 export POSTGRES_PORT="${POSTGRES_PORT:-15433}"
@@ -81,7 +82,13 @@ dirty_flag() {
   fi
 }
 
-header() { mkdir -p "$(dirname "$1")"; FIX_REF="$COMMIT" verify_lib_provenance "$ISSUE" > "$1"; }
+header() {
+  # #3125 R1：先算 provenance（干净树口径），再截断/写入 tracked 产物。
+  local line
+  mkdir -p "$(dirname "$1")"
+  line="$(FIX_REF="$COMMIT" verify_lib_provenance "$ISSUE")" || return 2
+  printf '%s\n' "$line" > "$1"
+}
 token_is() { grep -Fxq "$2=$3" "$1"; }
 assert_token() { local a="$1" t="$2" w="$3" f="${4:-0}"; if token_is "$a" "$t" "$w"; then echo "$f"; else echo $((f + 1)); fi; }
 

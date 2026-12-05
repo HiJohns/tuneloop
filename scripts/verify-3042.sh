@@ -21,6 +21,8 @@
 # 第二行 `GENERATED_AT_HEAD=<sha>`，第三行 `# toolchain=go1.25.0`（注释，不新增 token）。
 # #3046/#3125：source scripts/verify-lib.sh；首行 verify_lib_provenance、末行 verify_lib_finish 对账；
 # selfcheck 只做接线自检（不触发工具链/重命令，不写产物）。
+# #3125 R2（fixreview）：断言失败时不得让 verify_lib_finish 追加 `RESULT: PASS`
+# （lib_finish_artifact 只在 rc=0 时对账，失败分支写 `RESULT: FAIL`，末行与退出码一致）。
 # 重命令（go test）一律经 heavy-run.sh 持 host 锁（#2651）。
 # =============================================================================
 set -uo pipefail
@@ -86,7 +88,6 @@ if [ -z "${FIX_REF:-}" ]; then
 fi
 FIX_SHA="$(git rev-parse "${FIX_REF:-HEAD}")"
 git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" || { echo "FATAL: FIX_REF not ancestor of HEAD" >&2; exit 3; }
-FIX_SHORT="$(git rev-parse --short "$FIX_SHA")"
 dirty_flag() {
   # 证据产物自身（docs/evidence/<issue>/）不计入 dirty：它们由本脚本生成/覆盖。
   if [ -z "$(git status --porcelain --untracked-files=no -- . ":(exclude)$EVIDENCE_DIR" 2>/dev/null)" ]; then
@@ -124,6 +125,20 @@ require_tokens() { # log tokens...
 RC=0
 LOG="$WORK/$MODE.log"
 : > "$LOG"
+
+# lib_finish_artifact <rc> — 产物落盘后写末行 RESULT（#3046 契约）。
+# #3125 R2（fixreview）：只有当断言本身全部通过时才做合同对账；断言已失败时无条件调用
+# verify_lib_finish 会在合同 token 齐全的情况下追加 `RESULT: PASS`，与进程 exit 1 矛盾。
+lib_finish_artifact() {
+  local rc="$1"
+  if [ "$rc" = "0" ]; then
+    verify_lib_finish "$ISSUE" >> "$ARTIFACT"
+    return $?
+  fi
+  printf 'LIB_CONTRACT=skipped(rc=%s)\n' "$rc" >> "$ARTIFACT"
+  verify_lib_result fail >> "$ARTIFACT"
+  return 1
+}
 
 case "$MODE" in
   r1)
@@ -278,8 +293,9 @@ ARTIFACT="$OUT_DIR/$NAME"
 # artifacts are committed evidence: keep them byte-stable and free of tmp paths
 sed "s#$WORK#<work>#g" "$LOG" > "$ARTIFACT.raw"
 mv "$ARTIFACT.raw" "$ARTIFACT"
-# #3046/#3125：末行 RESULT 由 verify-lib 的合同对账产出（不再手写 PASS/FAIL）。
-verify_lib_finish "$ISSUE" >> "$ARTIFACT"
+# #3046/#3125：末行 RESULT 由 verify-lib 的合同对账产出（不再手写 PASS/FAIL）；
+# 失败分支写 RESULT: FAIL（末行必须与退出码一致）。
+lib_finish_artifact "$RC"
 LIB_RC=$?
 echo "ARTIFACT:$ARTIFACT"
 sed -n '2,$p' "$ARTIFACT" | sed 's/^/  /'

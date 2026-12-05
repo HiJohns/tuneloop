@@ -24,6 +24,9 @@
 #   * 不回显裸全量套件（P20）：这里只跑本单用例 + 3 条 #2451 既有用例。
 #   * #3046/#3125：source scripts/verify-lib.sh；首行 verify_lib_provenance、末行
 #     verify_lib_finish 对账；selfcheck 只做接线自检（不触发工具链/重命令，不写产物）。
+#   * #3125 R1/R2（fixreview）：provenance 先算到变量再落盘（否则 tracked 产物被截断
+#     那一刻 git status 已脏 → 恒 dirty=true）；断言失败时写 `RESULT: FAIL`，不得由
+#     合同对账追加 `RESULT: PASS`。
 # =============================================================================
 set -uo pipefail
 
@@ -77,9 +80,6 @@ git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" 2>/dev/null || {
   echo "FATAL: FIX_REF=$FIX_SHA 不是 HEAD($HEAD_SHA) 的祖先" >&2
   exit 3
 }
-FIX_SHORT="$(git rev-parse --short "$FIX_SHA")"
-DIRTY=false
-[ -n "$(git status --porcelain --untracked-files=no -- . ":(exclude)docs/evidence/$ISSUE" 2>/dev/null)" ] && DIRTY=true
 prov() { FIX_REF="$FIX_SHA" verify_lib_provenance "$ISSUE"; }
 
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-${MODE}-XXXXXX")" || exit 2
@@ -165,11 +165,21 @@ PY
 }
 
 finish() { # artifact-name
-  local art="$OUT_DIR/$1" lib_rc
-  { prov; printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"; cat "$LOG"; } > "$art"
+  local art="$OUT_DIR/$1" lib_rc=0 provline
+  # #3125 R1（fixreview）：provenance 先算到变量，再截断 tracked 产物；直接把它重定向进
+  # 产物会让 lib 的 dirty 判定看到刚被截断的已跟踪文件 → 恒 dirty=true。
+  provline="$(prov)" || { echo "ERROR: provenance failed (FIX_REF=$FIX_SHA)" >&2; exit 2; }
+  { printf '%s\n' "$provline"; printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"; cat "$LOG"; } > "$art"
   # #3046/#3125：末行 RESULT 由 verify-lib 的合同对账产出（不再手写 PASS/FAIL）。
-  verify_lib_finish "$ISSUE" | tee -a "$art"
-  lib_rc=${PIPESTATUS[0]}
+  # #3125 R2（fixreview）：断言失败时不得追加 `RESULT: PASS`（末行必须与退出码一致）。
+  if [ "$RC" = "0" ]; then
+    verify_lib_finish "$ISSUE" | tee -a "$art"
+    lib_rc=${PIPESTATUS[0]}
+  else
+    printf 'LIB_CONTRACT=skipped(rc=%s)\n' "$RC" >> "$art"
+    verify_lib_result fail | tee -a "$art"
+    lib_rc=1
+  fi
   echo "ARTIFACT=$art"
   if [ "$RC" != "0" ] || [ "$lib_rc" != "0" ]; then
     echo "RESULT: FAIL ($MODE rc=$RC lib=$lib_rc)" >&2

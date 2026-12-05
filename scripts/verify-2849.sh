@@ -16,6 +16,8 @@
 # 其余行为可 grep 的 TOKEN=VALUE 断言行 + `# RESULT=PASS`；dirty=true 判失败。
 # #3046/#3125：source scripts/verify-lib.sh；产物首行 verify_lib_provenance、末行 verify_lib_finish 对账；
 # selfcheck 只做接线自检（不触发工具链/重命令，不写产物）。
+# #3125 R1（fixreview）：provenance 必须先算到变量再落盘（直接重定向进 tracked 产物会让
+# lib 的 dirty 判定看到刚被截断的已跟踪文件 → 恒 dirty=true）。
 # 重命令（go test / vitest）经 host 锁（scripts/heavy-run.sh，#2651）。
 set -uo pipefail
 
@@ -57,8 +59,6 @@ if [ -z "$FIX_REF" ]; then
 fi
 [ -n "$FIX_REF" ] || FIX_REF="$(git rev-parse HEAD)"
 COMMIT="$(git rev-parse "$FIX_REF")"
-SHORT="$(git rev-parse --short=7 "$COMMIT")"
-BUILD="1.0.$SHORT"
 BASE_REF="${BASE_REF:-origin/develop}"
 
 # 测试库：默认本机 15433（可用 POSTGRES_* 覆盖）；TUNELOOP_TEST_DB 仅用于无 TestMain 的包。
@@ -94,9 +94,12 @@ dirty_flag() {
 }
 
 header() {
+  # #3125 R1：先算 provenance（干净树口径），再截断/写入 tracked 产物。
+  local line
   mkdir -p "$(dirname "$1")"
   # Plan §7：首行 provenance（#3046 lib），随后 `# tree=<HEAD sha>`（生成时刻的实际树）。
-  FIX_REF="$COMMIT" verify_lib_provenance "$ISSUE" > "$1"
+  line="$(FIX_REF="$COMMIT" verify_lib_provenance "$ISSUE")" || return 2
+  printf '%s\n' "$line" > "$1"
   printf '# tree=%s\n' "$(git rev-parse HEAD)" >> "$1"
 }
 
