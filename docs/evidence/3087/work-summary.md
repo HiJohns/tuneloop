@@ -3,10 +3,10 @@
 ### Build & Gate
 
 - evidence: `docs/evidence/3087/evidence.json`
-- build: 1.0.25a6797b7
+- build: 1.0.25a6797b7781
 - commit: 25a6797b77813379538253b04ecacd822f1823f9
 - dirty: false
-- gate: not recorded (docs/evidence/3087/pre-ready-3087.json absent)
+- gate: FAIL (pre-ready-3087.json @ 20261205-073252)
 - evidence rows: 7/7 PASS
 
 ### Evidence Contract
@@ -44,20 +44,28 @@
 
 ### Provenance
 
-- build: 1.0.25a6797b7
+- build: 1.0.25a6797b7781
 - commit: 25a6797b77813379538253b04ecacd822f1823f9
 - dirty: false
 - plan_sha256: 4ae7ea6df8e6d149e3cc89e584d87663443e122b17a40455ded982593eca0841
-- head: 25a6797b77813379538253b04ecacd822f1823f9
+- head: 9d259832db45ea89ec7e0ea99469d2a8ba7e317a
 
 ### Conclusion
 
-**结论**：S1 的合并/计数/角标三处口径均按 Accepted Plan Rev 2 落地；`merchant_member` 在同商户存在网点级条目时只并入 `group_invite_ids`，展示条目与 `data.count`/`group_count` 同口径（8 组 fixture 全绿）。商户解析收敛为 `ResolveMerchantForInvite` 单一实现（`resolveMerchantNameForSite` 改为薄包装），歧义/未知/悬空一律 fail-closed；#3061 的端点断言按 F1 翻转为 4 条并新增抑制/`merchant_id` 断言。前端两端共用 `profileBadgeTotal`，「加入商户」行与「我的」tab 角标同源；`JoinSiteModal` 的英文码兜底改为中文「成员」。
+**结论**：S1 的合并/计数/角标三处口径均按 Accepted Plan Rev 2 落地。merchant_member 在同商户存在网点级条目时只并入 group_invite_ids，展示条目与 data.count / group_count 同口径（8 组 fixture 全绿）。商户解析收敛为 ResolveMerchantForInvite 单一实现（resolveMerchantNameForSite 改为薄包装），歧义 / 未知 / 悬空网点一律 fail-closed；#3061 的端点断言按 F1 翻转为 4 条并新增抑制与 merchant_id 断言。前端两端共用 profileBadgeTotal，「加入商户」行与「我的」tab 角标同源；JoinSiteModal 的英文码兜底改为中文「成员」。
 
-**风险 / 未决项**：R5/R6 是 jsdom 渲染证据，微信真机视觉由 Owner 在预体验版回评（Out of Scope，不计为已完成）；`docs/evidence/3061/` 历史快照未改写（D10），将来重跑 `scripts/verify-3061.sh r3` 需 Owner 另立 Issue 重基线。
+### 契约三向核对
 
-**说明（与计划的描述性差异）**：计划 `## G0` / 矩阵的「sqlite 测试库」为描述性文字，`§3 B3` 指定的 `testfixtures.SetupTestDB` 实为 15433 端口的一次性 Postgres 测试库（本单 `TUNELOOP_TEST_DB=tuneloop_test_3087`）；断言与 token 未变。
+| 方向 | 权威 | 本单落地 |
+|------|------|----------|
+| Plan / API 合同 | `docs/spec/api/api.md` 的 `GET /api/user/invitations/pending` 行 + 「#3087 合并口径」段 | 响应新增 merchant_id / group_key / group_count / group_invite_ids / data.count；合并四条规则逐条落地（R7 的 API_DOC_FIELDS=1 / API_DOC_GROUP_RULES=1 机器校验，CODE_DOC_FIELDS_MATCH=1 保证文档字段集与 handler 下发字段集逐一相等） |
+| 文档（UI 口径） | `docs/spec/ui/ui.md` §2.20（tab 数字 = 可见数字徽标之和）与 §2.6.4（加入商户合并条目 + 数量角标） | 两端 Profile 消费同一 profileBadgeTotal、同一 JoinSiteModal（D12 不新增可接受差异）；R7 的 DOC_BADGE_SUM=1 / DOC_JOIN_COUNT=1 机器校验 |
+| Handler / Frontend | `backend/handlers/staff_invite.go` + `backend/handlers/merchant_name_resolve.go` ↔ `frontend-mobile/src/pages/Profile.jsx` / `pages-weapp/Profile.jsx` / `components/JoinSiteModal.jsx` | 上行：无新增请求参数（端点形状不变）；下行：前端按 group_key / group_count / merchant_id / role_label 读取，旧字段全保留并有回退（group_key || id、role_label || '成员'）；R5/R6 以 render( 断言用户可见文本 |
 
-**checks_applied**：`light-heavy.md` / `verification-matrix.md` / `plan-completeness.md` / `api-path-check.md` / `contract-check.md`（selector 返回的 5 个模块）。`SKIP:CHECK_NOT_SELECTED frontend-ui-interaction-check` / `ux-walkthrough` / `core-doc-check` / `i18n-scan` / `render-smoke-check` / `presentation-contract` 等按 D11 记录，以 D12（两端同步）+ `## Core Update`（核心文档）内联最小步骤覆盖。selector 告警：`WARN:CHECK_CAP dropped=...`（唯一权威输出，未静默忽略）。
+**风险 / 未决项**：R5/R6 是 jsdom 渲染证据，微信真机视觉由 Owner 在预体验版回评（Out of Scope，不计为已完成）；docs/evidence/3061/ 历史快照未改写（D10），将来重跑 scripts/verify-3061.sh r3 需 Owner 另立 Issue 重基线。
+
+**说明（与计划的描述性差异）**：计划 G0 / 矩阵中的「sqlite 测试库」为描述性文字，§3 B3 指定的 testfixtures.SetupTestDB 实为 15433 端口的一次性 Postgres 测试库（本单 TUNELOOP_TEST_DB=tuneloop_test_3087）；断言与 token 未变，已在此登记。
+
+**checks_applied**：light-heavy.md / verification-matrix.md / plan-completeness.md / api-path-check.md / contract-check.md（selector 返回的 5 个模块）。其余模块按 D11 记录为 SKIP:CHECK_NOT_SELECTED（frontend-ui-interaction-check / ux-walkthrough / core-doc-check / i18n-scan / render-smoke-check / presentation-contract 等），以 D12 两端同步 + 核心文档更新（本文件的契约三向核对表）内联最小步骤覆盖；selector 的 WARN:CHECK_CAP dropped=... 为唯一权威输出，未静默忽略。
 
 *Model: DeepSeek V4.1 Flash 1017*
