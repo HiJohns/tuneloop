@@ -1,0 +1,67 @@
+# build=1.0.d9a7d8e26a33 # commit=d9a7d8e26a33a2b88b3199e40bae076d72a1e077 # dirty=false
+GENERATED_AT_HEAD=d9a7d8e26a33a2b88b3199e40bae076d72a1e077
+LINT_FILE=src/utils/checkoutSelection.mjs
+LINT_FILE=src/pages/Cart.jsx
+LINT_FILE=src/pages/Checkout.jsx
+LINT_FILE=src/pages-weapp/Checkout.jsx
+LINT_FILE=scripts/page-smoke/checkout-selection-3108.test.jsx
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796477975815 wait_ms=70
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=70
+
+/tmp/opencode/tuneloop/wt-3108/frontend-mobile/scripts/page-smoke/checkout-selection-3108.test.jsx
+  0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
+
+/tmp/opencode/tuneloop/wt-3108/frontend-mobile/src/pages-weapp/Checkout.jsx
+  1340:96  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  1341:79  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  1346:10  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+
+/tmp/opencode/tuneloop/wt-3108/frontend-mobile/src/pages/Cart.jsx
+  152:6    warning  React Hook useEffect has a missing dependency: 'mergeDedup'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  188:6    warning  React Hook useEffect has a missing dependency: 'cartItems'. Either include it or remove the dependency array   react-hooks/exhaustive-deps
+  293:37   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  378:8    warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  392:98   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  393:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  398:12   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  413:10   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  436:14   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  447:16   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  473:99   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  531:100  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  535:120  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  561:94   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  576:46   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  576:82   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  579:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  580:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  581:83   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  591:50   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  592:71   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  596:78   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  611:51   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+  621:10   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+
+/tmp/opencode/tuneloop/wt-3108/frontend-mobile/src/pages/Checkout.jsx
+   204:6   warning  React Hook useEffect has a missing dependency: 'navigate'. Either include it or remove the dependency array. If 'navigate' changes too often, find the parent component that defines it and wrap that definition in useCallback  react-hooks/exhaustive-deps
+   272:50  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
+   970:6   warning  React Hook useMemo has unnecessary dependencies: 'canReduceAll' and 'depositWaived'. Either exclude them or remove the dependency array                                                                                          react-hooks/exhaustive-deps
+   979:6   warning  React Hook useMemo has unnecessary dependencies: 'canReduceAll' and 'depositWaived'. Either exclude them or remove the dependency array                                                                                          react-hooks/exhaustive-deps
+  1339:96  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
+  1340:79  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
+  1345:10  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
+
+✖ 35 problems (0 errors, 35 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796477977273 hold_ms=1458
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796477977420 wait_ms=85
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=85
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796477978089 hold_ms=669
+ESLINT_EXIT=0
+LINT_NO_UNDEF=0
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

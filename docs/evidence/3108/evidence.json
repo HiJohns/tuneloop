@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3108,
+  "build": "1.0.d9a7d8e26a33",
+  "commit": "d9a7d8e26a33a2b88b3199e40bae076d72a1e077",
+  "dirty": false,
+  "plan_sha256": "fc4c3f16405661fc0f17619c622ef6d95e332d50066b359a55e6a591dba6541f",
+  "environment": "isolated worktree (issue-3108, base origin/develop cc1d6ef94); Node v22 + vitest (jsdom, @tarojs/components → src/taro-shim.js, @tarojs/taro → scripts/page-smoke/taro-stub.js) for R1/R4; Node 22 `npm run build:weapp` artifact probe for R2; static doc assertions for R3; ESLint for R5; no backend / API / DB / migration; full suite deferred to Gate-Board #2450",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3108.sh r1 > docs/evidence/3108/R1-render-selection.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3108/R1-render-selection.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `SNAPSHOT_ITEMS=1`、`SNAPSHOT_SELECTED_IDS=1`、`SNAPSHOT_SIG_MATCH=1`、`WEAPP_ROWS=1`、`H5_ROWS=1`、`EXCLUDED_SN_ABSENT=1`、`TOTAL_SELECTED_ONLY=1`、`STALE_FALLBACK_ROWS=2`、`NO_SNAPSHOT_ROWS=2`、`LEGACY_NAIVE_ROWS=2`、`VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/3108/R1-render-selection.txt` 首行 provenance（commit=d9a7d8e26a33a2b88b3199e40bae076d72a1e077，dirty=false）；jsdom 真实 `render(` + `fireEvent` 用例 `scripts/page-smoke/checkout-selection-3108.test.jsx` 6/6 通过：C1 只勾选 inst-1 后写入的 `cart_checkout` items 恰 1 条、`selected_ids` 恰 ['inst-1']、`cart_sig` 等于全量购物车指纹；C2 weapp 批量结算页只渲染 `SN-SMOKE-1`（`SN-SMOKE-2` 0 次）且金额为 `¥354.00`（无 `¥608.00`）；C3 H5 批量结算页同口径；C4 过期快照（`cart_sig` 不匹配）两端整体退回全量 2 件；C5 无快照（登录回跳/深链）两端全量 2 件；C6 修前「忽略快照直接取全量」的朴素实现同一夹具下得 2 件。实测 token：`SNAPSHOT_ITEMS=1`、`SNAPSHOT_SELECTED_IDS=1`、`SNAPSHOT_SIG_MATCH=1`、`WEAPP_ROWS=1`、`H5_ROWS=1`、`EXCLUDED_SN_ABSENT=1`、`TOTAL_SELECTED_ONLY=1`、`STALE_FALLBACK_ROWS=2`、`NO_SNAPSHOT_ROWS=2`、`LEGACY_NAIVE_ROWS=2`、`VITEST_EXIT=0`；末行 `RESULT: PASS`。",
+      "expected": "11 个 token 全为期望值",
+      "negative": "回退到修前 weapp 取数（整购物车）→ `WEAPP_ROWS` 变 2 且 `EXCLUDED_SN_ABSENT` 变 0、`TOTAL_SELECTED_ONLY` 变 0；H5 不回填当前购物车行 → 改快照内 `rent_qty` 后金额不随之变化，`TOTAL_SELECTED_ONLY` 变 0；把过期快照当有效 → `STALE_FALLBACK_ROWS` 变 1；把无快照当空车 → `NO_SNAPSHOT_ROWS` 变 0；`resolveCheckoutItems` 退化为「恒返回全量」→ `WEAPP_ROWS` 变 2 且 `LEGACY_NAIVE_ROWS` 与 `WEAPP_ROWS` 相等（自证伪失效）；vitest 失败 → `VITEST_EXIT` 非 0",
+      "negative_result": "红绿实证（真实执行）：把 3 个触点回退到 fix^ 形态（`git checkout HEAD^ -- frontend-mobile/src/pages/{Cart,Checkout}.jsx frontend-mobile/src/pages-weapp/Checkout.jsx`，即 weapp 读整购物车、Cart 只写 `{items}`）后重跑 `bash scripts/verify-3108.sh r1`，实测变为 `SNAPSHOT_ITEMS=0`、`WEAPP_ROWS=0`、`EXCLUDED_SN_ABSENT=0`、`TOTAL_SELECTED_ONLY=0`、`STALE_FALLBACK_ROWS=0`、`VITEST_EXIT=1`（`Tests 3 failed | 3 passed`），说明这些断言不是恒真；还原修复版后 11 个 token 全部回到期望值、6/6 用例通过。红日志留 `tmp/red-3108-r1.log`（本地复核物，不作证据提交）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3108.sh r2 > docs/evidence/3108/R2-weapp-artifact.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3108/R2-weapp-artifact.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_BUILD_EXIT=0`、`PRODUCT_RESOLVER=1`、`PROBE_SELFTEST=1`、`NATIVE_HTML_TAGS=0`、`FORBIDDEN_CLASS_ADDED=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/3108/R2-weapp-artifact.txt` 首行 provenance（commit=d9a7d8e26a33a2b88b3199e40bae076d72a1e077，dirty=false）；`rm -rf dist-weapp` 后 Node 22 `npm run build:weapp` 退出 0，在编译产物 `dist-weapp` 的全量 JS 中以 240 字符签名窗口命中 `cart_sig` + `selected_ids` 共现（`PRODUCT_RESOLVER_FILE=common.js`）——说明唯一判定确实进了 weapp 产物；探针自证伪在缺任一项/相距过远时不命中；非 `base.wxml` 的 wxml 原生 HTML 交互/媒体标签 0；fix commit 在 3 个触点的新增行 weapp 禁区类 0。实测 token：`WEAPP_BUILD_EXIT=0`、`PRODUCT_RESOLVER=1`、`PROBE_SELFTEST=1`、`NATIVE_HTML_TAGS=0`、`FORBIDDEN_CLASS_ADDED=0`；末行 `RESULT: PASS`。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "`build:weapp` 失败 → `WEAPP_BUILD_EXIT` 非 0；resolver 未进产物（例如 import 被裁）→ `PRODUCT_RESOLVER` 变 0；探针退化为单关键字整文件 grep（恒真）→ `PROBE_SELFTEST` 变 0；新增原生交互/媒体标签 → `NATIVE_HTML_TAGS` 大于 0；新增禁区类（`space-y-*` / `w-1/2` / `text-[..]` / `hover:` / `bg-zinc-50/80`）→ `FORBIDDEN_CLASS_ADDED` 大于 0",
+      "negative_result": "探针自证伪在本 artifact 内实测：同一 `signature_window` 对「只有 `cart_sig`」「只有 `selected_ids`」「两者相距 > 2×240 字符」三个负样本全部不命中，仅对同窗口共现的正样本命中（`PROBE_SELFTEST=1`），因此 `PRODUCT_RESOLVER=1` 不是单关键字整文件 grep 的恒真结果；resolver 若被裁掉（`import` 丢失或被平台分支排除）则产物内不再有 `selected_ids` + `cart_sig` 同窗口共现 → `PRODUCT_RESOLVER` 变 0。（本行未在红树上重建产物：`npm run build:weapp` 属重命令，红样本由同一探针的自证伪与 R1 的红树共同覆盖。）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3108.sh r3 > docs/evidence/3108/R3-docs.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3108/R3-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOCS_EXIT=0`、`UI_SELECTION_SPEC=1`、`CASE_SELECTION_SPEC=1`、`DOCS_CASE_CATALOG=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/3108/R3-docs.txt` 首行 provenance（commit=d9a7d8e26a33a2b88b3199e40bae076d72a1e077，dirty=false）；`docs/spec/ui/ui.md` §2.7「下单校验」按内容锚定截取后含结算取数契约 6/6 标记（结算页只包含勾选项 / `cart_checkout` / `selected_ids` / `cart_sig` / 整体退回全量 / `checkoutSelection.mjs`）；`docs/cases/cart.md` 新节「批量结算取数（#3108）」6/6 标记（含无快照回退全量、成功后清理）；`docs/cases/cases.md`「结算页只包含勾选项」命中 2 处（复选框选择 / 费用明细）。实测 token：`DOCS_EXIT=0`、`UI_SELECTION_SPEC=1`、`CASE_SELECTION_SPEC=1`、`DOCS_CASE_CATALOG=1`；末行 `RESULT: PASS`。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "`docs/spec/ui/ui.md` §2.7 未写结算取数契约 → `UI_SELECTION_SPEC` 变 0；`docs/cases/cart.md` 未写「批量结算取数」节 → `CASE_SELECTION_SPEC` 变 0；`docs/cases/cases.md` 两处未补「结算页只包含勾选项」→ `DOCS_CASE_CATALOG` 变 0",
+      "negative_result": "红绿实证（真实执行）：把 `docs/spec/ui/ui.md` §2.7 的「结算页只包含勾选项」改写为其它措辞后重跑 `bash scripts/verify-3108.sh r3`，实测 `UI_SELECTION_SPEC=0`、`DOCS_EXIT=1`（其余 5 个标记仍在，证明该判据针对的是这一条口径而不是整节存在性）；还原后回到 6/6、`DOCS_EXIT=0`。红日志留 `tmp/red-3108-r3.log`（本地复核物，不作证据提交）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3108.sh r4 > docs/evidence/3108/R4-cart-checkout-regression.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3108/R4-cart-checkout-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CART_CHECKOUT_REGRESSION_FILES=9`、`CART_CHECKOUT_REGRESSION_EXIT=0`、`CART_CHECKOUT_REGRESSION_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/3108/R4-cart-checkout-regression.txt` 首行 provenance（commit=d9a7d8e26a33a2b88b3199e40bae076d72a1e077，dirty=false）；同一 vitest 配置一次跑既有 9 个 cart/checkout 冒烟用例（cart-checkbox-2616 / cart-empty-state-3073 / cart-header-2616 / cart-item-nav-2963 / cart-rented-out-label-2735 / checkout-address-save-2774 / checkout-batch-total-2436 / checkout-duplicate-address-2979 / checkout-notice-styles-3081）全部通过；fix commit 的改动集合不含这 9 个文件（验收规则未随实现一起改）。实测 token：`CART_CHECKOUT_REGRESSION_FILES=9`、`CART_CHECKOUT_REGRESSION_EXIT=0`、`CART_CHECKOUT_REGRESSION_UNCHANGED=1`；末行 `RESULT: PASS`。",
+      "expected": "3 个 token 全为期望值",
+      "negative": "任一用例失败 → `CART_CHECKOUT_REGRESSION_EXIT` 非 0；改动这 9 个既有用例之一以适配本单 → `CART_CHECKOUT_REGRESSION_UNCHANGED` 变 0（验收规则不得随实现一起改）；删掉某个用例文件 → `CART_CHECKOUT_REGRESSION_FILES` 小于 9",
+      "negative_result": "`CART_CHECKOUT_REGRESSION_EXIT` 直接取 vitest 退出码（任一用例失败即非 0）；`CART_CHECKOUT_REGRESSION_UNCHANGED` 由 `git diff --name-only <fix>^ <fix>` 与 9 个文件逐一比对，为适配实现而改动其中任一文件即变 0；删掉用例文件则 `CART_CHECKOUT_REGRESSION_FILES` 小于 9。本 artifact 实测 `CART_CHECKOUT_REGRESSION_UNCHANGED=1` 且改动集合确实不含这 9 个文件（`git diff --name-only HEAD^ HEAD` 仅有本单 9 个交付文件）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3108.sh r5 > docs/evidence/3108/R5-eslint.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3108/R5-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ESLINT_EXIT=0`、`LINT_NO_UNDEF=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/3108/R5-eslint.txt` 首行 provenance（commit=d9a7d8e26a33a2b88b3199e40bae076d72a1e077，dirty=false）；5 个变更文件（`src/utils/checkoutSelection.mjs` / `src/pages/Cart.jsx` / `src/pages/Checkout.jsx` / `src/pages-weapp/Checkout.jsx` / `scripts/page-smoke/checkout-selection-3108.test.jsx`）ESLint 退出 0，`no-undef` 命中 0（新增用例按项目既有 `**/*.test.jsx` 忽略约定另跑 `--no-ignore` 仍为 0）。实测 token：`ESLINT_EXIT=0`、`LINT_NO_UNDEF=0`；末行 `RESULT: PASS`。",
+      "expected": "2 个 token 全为期望值",
+      "negative": "漏 import `resolveCheckoutItems` / `CHECKOUT_SNAPSHOT_KEY` → `LINT_NO_UNDEF` 大于 0 且 `ESLINT_EXIT` 非 0；只 lint 部分文件 → 产物缺少文件路径行（按文件计数断言）",
+      "negative_result": "红绿实证（真实执行）：在 `frontend-mobile/src/pages/Cart.jsx` 末尾注入未定义标识符后重跑 `bash scripts/verify-3108.sh r5`，实测 `ESLINT_EXIT=1`、`LINT_NO_UNDEF=1`（报错行 `'missingJsxSymbol' is not defined`）；还原后回到 `ESLINT_EXIT=0`、`LINT_NO_UNDEF=0`。红日志留 `tmp/red-3108-r5.log`（本地复核物，不作证据提交）。登记（不隐藏）：项目 `eslint.config.mjs` 的 `files: ['**/*.{js,jsx}']` 不含 `.mjs`，因此 `.mjs` 的 `no-undef` 不由本行覆盖（与仓库既有 `utils/*.mjs` 同待遇，扩面需另立 Issue）。",
+      "pass": true
+    }
+  ]
+}
