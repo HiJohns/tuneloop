@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3092 — [Sub-task of #2778] P2-B4 顾客可见英文 message：public 家族残留（settings / common sites / 维修师傅，9 条）
 Checks-Index: v1
@@ -11,6 +11,27 @@ Checks-Index: v1
 > 4. **两条 5xx 拼接必须拆成「固定中文 + 日志」**：`"failed to query nearby sites: " + err.Error()`（`site.go:104`）与 `"failed to get site: " + err.Error()`（`site.go:154`）若译成「中文前缀 + `err.Error()`」会新增表达式基线键，`scan-ascii-messages.sh --check` 直接判红（`docs/spec/api/api.md` §1.3：5xx 文案必须是固定字面量，禁止拼接 `err.Error()`）→ 改为固定文案 + `log.Printf` 记录原始错误。
 > 5. **前端零改动**：8 个旧串里只有 2 个是两端 `ERROR_MESSAGE_MAP` 的 L1 键，且本单之后**仍有**其它发射方（`setting key is required` → `settings.go:21/80/129` 的 admin/staff 分支；`site not found` → `site.go:693/848/892/1007` 与 `user_staff.go:345/1567`）→ **保留键**；其余 6 串本来就不在两端映射表里 → 无键可删。因此本单 `FRONTEND_FILES_CHANGED=0`。
 > 6. **新中文文案对 2 个 L1 键逐字等于映射值**（`缺少配置项标识`、`未找到网点`），顾客可见文本零变化（中文走 L2 直通）。
+
+### Rev 2 变更说明（2026-12-05，Architect）
+
+**触发**：`/own 3092` 的 fixreview 在 `origin/develop@88a77da8f` 上重跑证据时，R1 与 R5 各出现 1 条**与本单实现无关**的红（详见 `#3092` 的 owner-drive 交接评论）。Rev 2 **只修「验收度量口径」**：不改范围、不改实现、不改任何期望数值、不改 `Files`。
+
+#### 变更 1：R5 `AT_HEAD` 绝对值 → `AT_BATCH` 批次口径（消除时间耦合）
+
+- **旧**：`FROZEN_*_AT_HEAD` 取**工作树**（= `origin/develop` + 本单），把同父单 `#2778` 兄弟批次（#2797 / #2798 / #3089 / #3090 / #3091）在 trunk 上的**合法消减**算进本单 → 实测 222/314 vs 合同 226/319，**永久不可达**。
+- **新**：`FROZEN_UNIQUE_AT_BATCH` / `FROZEN_OCC_AT_BATCH` 的测量树 = **`BASE_REF`（`first-fix^`）的 15 个冻结文件 ⊕ 本单 3 个批内文件取分支版本**；期望值仍为 **226 / 319**（= 231−5 / 327−8），与负例「本批减少的冻结键不止本单 5 个」一一对应。
+- **观测行（不进合同）**：`FROZEN_UNIQUE_AT_WORKTREE` / `FROZEN_OCC_AT_WORKTREE` 记录裸工作树读数，把 trunk 漂移**可视化**而非判红。
+- **前置事实（已实测）**：`git diff 9bc62c133..88a77da8f -- backend/handlers/settings.go backend/handlers/site.go backend/handlers/technician_profile.go` 为空 → trunk 未触碰这 3 个文件，批次口径读数唯一无歧义。
+- **同类先例**：`#3093`（把 `verify-2827.sh r5` 的冻结计数 pin 到固定提交，消除同一类漂移）。
+
+#### 变更 2：R1 新增键 → 归因口径（trunk 既有红不再算本单违约）
+
+- **旧**：`ASCII_NEW_KEY=0` + `SCAN_CHECK_EXIT=0` 以**全仓** `--check` 为准 → trunk 一红（如 `#2849` 未登记基线导致 trunk 侧 3 条既有 `NEW`）本单即不可收口。
+- **新**：`BRANCH_ONLY_NEW_ASCII=0`（断言）—— 本分支新增 = 全仓 `NEW` − trunk `NEW`；`SCAN_CHECK_EXIT` 明确为**归因后退出码**（仅存在 trunk 既有 NEW 时为 0）。
+- **观测行（不进合同）**：`TRUNK_NEW_ASCII` / `WORKTREE_NEW_ASCII` 记录实测值。
+- trunk 侧缺行由独立单 `#3121` 修复（baseline-only 3 行）；**本单不得向基线新增任何行**（R4 的 `BASELINE_ADDED_ROWS=0` 不变）。
+
+> **未改动**：R1–R5 行数、`Files` 清单、R2/R3/R4 的全部 token 与期望值、`CUSTOMER_SITES_*` / `BASELINE_*` / `L1_*` 口径；`Workload` 仍为 `M`（仅度量口径 + 1 处 token 更名）。
 
 ### 0. 现状判定（逐条，只读核对 `9bc62c133`）
 
@@ -88,7 +109,7 @@ Checks-Index: v1
 | 冻结清单双口径 | `docs/ops/ascii-message-scope.md` §2 冻结本单 3 个文件中的 2 个（`site.go` 15/22、`technician_profile.go` 23/28），`settings.go` 属 §1.1 的 P2-4 批次（6/10）→ §2 追加注释 + 新增 §4 补充批次登记（R5 钉死「§2 数字零改动」） |
 | `verify-2827.sh r5` 现状 | **修前即红（pre-existing）**：r5 的 `scan_rows ""` 扫 HEAD，实测 231/327 ≠ 断言的 246/345（§0 摘要 3）；本单不修验收工具 → #3093 |
 | 文档平价闸 | `bash scripts/check-api-doc-messages.sh`（默认 `--prefix user,orders,public,auth,wx`）：`--prefix public` 读数为 `SCOPE_ENDPOINTS=6`、`SCOPE_EXAMPLES=0`、`VIOLATION=0`；`docs/spec/api/api.md` §4.2/§4.3（`/api/common/sites*`）只有成功示例、无错误 `message` 示例；`/api/common/*` 不在平价闸前缀族 → **本单不改 api.md**（无 `[Core Update Required]`） |
-| 损坏输入拒绝 | ① `--check` 出现 `NEW>0` / `NEW_EXPR>0` → 把英文搬到了别处，R1 判 FAIL；② 基线 diff 命中 3 个文件以外的行 → R4 的 `BASELINE_UNRELATED_ROWS_CHANGED` 非 0 判 FAIL；③ 中文文案与 L1 值不等（如写成「配置项标识不能为空」）→ R4 的 `L1_KEYS_KEPT` 仍为 2 但 R2 用响应断言判 FAIL；④ `PARSE_ERROR>0` 一律判 FAIL（不得当 0） |
+| 损坏输入拒绝 | ① 归因后 `BRANCH_ONLY_NEW_ASCII>0`（本分支新增的 ASCII 键）或 `NEW_EXPR>0` → 把英文搬到了别处，R1 判 FAIL（**纯 trunk 既有 NEW 不计入本单**，只记 `TRUNK_NEW_ASCII` 观测行）；② 基线 diff 命中 3 个文件以外的行 → R4 的 `BASELINE_UNRELATED_ROWS_CHANGED` 非 0 判 FAIL；③ 中文文案与 L1 值不等（如写成「配置项标识不能为空」）→ R4 的 `L1_KEYS_KEPT` 仍为 2 但 R2 用响应断言判 FAIL；④ `PARSE_ERROR>0` 一律判 FAIL（不得当 0） |
 | 工具盲区（逐条登记） | ① 扫描器只匹配字面量/已知拼接形态，`fmt.Sprintf` 与变量形态不计数 → 本单 9 处全部是字面量或 ASCII 前缀拼接，无盲区遗漏；② 扫描器不做「函数 → 路由」归属，故 §0.A 由人工逐行核对 `main.go`，并用「批外 ASCII 站点数不变」反向钉死；③ 注释块内同形文本可能被计入（不新增解析器）；④ 只扫 `backend/handlers` + `backend/middleware` |
 | 轻/重边界 | analyze/review 只读（`gh` / `git` / `grep` / 扫描器 / `plan-lint`）；`go build` / `go test` 属 work 阶段，经 `scripts/heavy-run.sh`（host 锁只覆盖单条命令） |
 | checks 选择器输出 | `bash scripts/select-checks.sh --tags "code:go,subtask,api-contract" --files "backend/handlers/settings.go backend/handlers/site.go backend/handlers/technician_profile.go frontend-pc/src/services/errorMessages.js frontend-mobile/src/services/errorMessages.js" --list` → `light-heavy`、`verification-matrix`、`plan-completeness`、`api-path-check`、`contract-check` + `WARN:CHECK_UNKNOWN_TAG subtask` / `WARN:CHECK_CAP dropped=…`；`evidence.json` 的 `checks_applied` 必须记录实际读取的模块 basename（含 baseline 三件） |
@@ -135,21 +156,21 @@ Checks-Index: v1
 
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） |
 |--------|-----------|-----------|----------|----------|----------|------------------------|
-| R1 顾客可达 9 站点 ASCII 归零、批外站点不变、闸门不新增 | `backend/handlers/settings.go`、`backend/handlers/site.go`、`backend/handlers/technician_profile.go`、`scripts/verify-3092.sh` | `bash scripts/verify-3092.sh r1` | 修后 HEAD（`FIX_REF` 修复提交）+ 已提交基线 | 后端 | 修前 3 文件 51 occ / 36 unique → 修后 42 occ / 32 unique；9 个批内站点归零；`OUT_OF_SCOPE_UNCHANGED=1`（批外站点逐行相等）；扫描器 `--check` exit 0（`ASCII_NEW_KEY=0`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`）；`--self-test` exit 0 | R1（`docs/evidence/3092/R1-scan.txt`） |
+| R1 顾客可达 9 站点 ASCII 归零、批外站点不变、闸门不新增 | `backend/handlers/settings.go`、`backend/handlers/site.go`、`backend/handlers/technician_profile.go`、`scripts/verify-3092.sh` | `bash scripts/verify-3092.sh r1` | 修后 HEAD（`FIX_REF` 修复提交）+ 已提交基线 | 后端 | 修前 3 文件 51 occ / 36 unique → 修后 42 occ / 32 unique；9 个批内站点归零；`OUT_OF_SCOPE_UNCHANGED=1`（批外站点逐行相等）；扫描器**归因** `--check` exit 0（`BRANCH_ONLY_NEW_ASCII=0` = 全仓 `NEW` − trunk `NEW`；`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`）；trunk 既有 `NEW` 仅记 `TRUNK_NEW_ASCII` 观测行；`--self-test` exit 0 | R1（`docs/evidence/3092/R1-scan.txt`） |
 | R2 定向运行时断言（8 子用例，含 2 个不可达分支行为断言 + 1 条 5xx 运行时） | `backend/handlers/public_msgs_3092_test.go`、`backend/handlers/settings.go`、`backend/handlers/site.go`、`backend/handlers/technician_profile.go` | `bash scripts/verify-3092.sh r2` | 修后 HEAD + 真实测试库；顾客上下文（`MakeCustomer("", …)`，`tid`/`oid` 空） | 后端：`GET /api/common/sites/nearby`、`GET /api/common/sites/:id`、`GET /api/common/repair-technicians/:id`、`GET /api/public/settings/:key` | `CASES_PASSED=8`、`CASES_FAILED=0`、`DB_UNAVAILABLE_SKIPS=0`、`GO_TEST_EXIT=0`；每例同时断言 `code`+HTTP+新中文三元组 | R2（`docs/evidence/3092/R2-tests.txt`） |
 | R3 构建与编译冒烟 | `backend/handlers/settings.go`、`backend/handlers/site.go`、`backend/handlers/technician_profile.go` | `bash scripts/verify-3092.sh r3` | 修后干净工作树（经 `heavy-run.sh`） | 后端 | `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0` | R3（`docs/evidence/3092/R3-build.txt`） |
 | R4 基线只删不增 + 2 个 L1 键保留 + 前端零改动 | `docs/ops/ascii-message-baseline.txt`、`scripts/verify-3092.sh` | `bash scripts/verify-3092.sh r4` | 修前基线（`FIX_REF^`）vs 修后基线；两端映射表只读核对 | 仓库 | `BASELINE_ADDED_ROWS=0`、`BASELINE_REMOVED_ROWS=5`、`BASELINE_COUNT_DECREMENTS=3`、`BASELINE_UNRELATED_ROWS_CHANGED=0`、`BASELINE_SETTINGS_KEY_COUNT=3`、`BASELINE_SITE_ID_COUNT=2`、`BASELINE_SITE_NOT_FOUND_COUNT=4`、`L1_KEYS_KEPT=2`、`L1_KEYS_ABSENT=6`、`FRONTEND_FILES_CHANGED=0` | R4（`docs/evidence/3092/R4-baseline-l1.txt`） |
-| R5 冻结清单文档口径 + api.md 平价未回归 + `verify-2827` 时间耦合事实登记 | `docs/ops/ascii-message-scope.md`、`scripts/verify-3092.sh` | `bash scripts/verify-3092.sh r5` | 修后 HEAD；`docs/spec/api/api.md` 只读 | 仓库（静态） | `SCOPE_DOC_FROZEN_ROWS=15`、`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15`、`SCOPE_DOC_B4_SECTION=1`、`SCOPE_DOC_SITE_NOTE=1`、`SCOPE_DOC_TECH_NOTE=1`、`API_DOC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`、`FROZEN_UNIQUE_AT_PARENT=231`、`FROZEN_OCC_AT_PARENT=327`、`FROZEN_UNIQUE_AT_HEAD=226`、`FROZEN_OCC_AT_HEAD=319` | R5（`docs/evidence/3092/R5-doc-consistency.txt`） |
+| R5 冻结清单文档口径 + api.md 平价未回归 + `verify-2827` 时间耦合事实登记 | `docs/ops/ascii-message-scope.md`、`scripts/verify-3092.sh` | `bash scripts/verify-3092.sh r5` | 批次口径（`FIX_REF^` 的 15 个冻结文件 ⊕ 本单 3 个批内文件取分支版本）+ 裸工作树观测行；`docs/spec/api/api.md` 只读 | 仓库（静态） | `SCOPE_DOC_FROZEN_ROWS=15`、`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15`、`SCOPE_DOC_B4_SECTION=1`、`SCOPE_DOC_SITE_NOTE=1`、`SCOPE_DOC_TECH_NOTE=1`、`API_DOC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`、`FROZEN_UNIQUE_AT_PARENT=231`、`FROZEN_OCC_AT_PARENT=327`、`FROZEN_UNIQUE_AT_BATCH=226`、`FROZEN_OCC_AT_BATCH=319` | R5（`docs/evidence/3092/R5-doc-consistency.txt`） |
 
 ## G0 Golden Acceptance
 
 | 行 ID | fixture（精确输入/seed） | entry（生产入口） | artifact（仓库可见路径） | assertions（可执行断言） | negative（必须失败的反例） |
 |-------|--------------------------|-------------------|--------------------------|--------------------------|----------------------------|
-| R1 | 修前树 = `git show <first-fix>^:backend/handlers/<file>`（3 个文件）；修后 = 工作树同名文件；基线 = 已提交版本 | `bash scripts/verify-3092.sh r1` | `docs/evidence/3092/R1-scan.txt` | 首行 provenance；`BATCH_FILES=3`、`CUSTOMER_SITES_BEFORE=9`、`CUSTOMER_SITES_AFTER=0`、`BEFORE_TOTAL_ASCII=51`、`AFTER_TOTAL_ASCII=42`、`SETTINGS_ASCII_AFTER=3`、`SITE_ASCII_AFTER=17`、`TECH_ASCII_AFTER=22`、`OUT_OF_SCOPE_UNCHANGED=1`、`ASCII_NEW_KEY=0`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`、`SCAN_CHECK_EXIT=0`、`SELF_TEST_EXIT=0`；末行 `RESULT: PASS` | 漏改任一顾客可达站点 → `CUSTOMER_SITES_AFTER` 大于 0；顺手改 staff 分支 → `OUT_OF_SCOPE_UNCHANGED` 为 0 且 `SITE_ASCII_AFTER`/`TECH_ASCII_AFTER` 小于期望；把 5xx 译成「中文前缀 + `err.Error()`」→ `EXPR_NEW_KEY` 大于 0；把英文挪到 `data`/变量形态 → `ASCII_NEW_KEY` 大于 0；未跑扫描 → `SCAN_CHECK_EXIT` 非 0 |
+| R1 | 修前树 = `git show <first-fix>^:backend/handlers/<file>`（3 个文件）；修后 = 工作树同名文件；基线 = 已提交版本 | `bash scripts/verify-3092.sh r1` | `docs/evidence/3092/R1-scan.txt` | 首行 provenance；`BATCH_FILES=3`、`CUSTOMER_SITES_BEFORE=9`、`CUSTOMER_SITES_AFTER=0`、`BEFORE_TOTAL_ASCII=51`、`AFTER_TOTAL_ASCII=42`、`SETTINGS_ASCII_AFTER=3`、`SITE_ASCII_AFTER=17`、`TECH_ASCII_AFTER=22`、`OUT_OF_SCOPE_UNCHANGED=1`、`BRANCH_ONLY_NEW_ASCII=0`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`、`SCAN_CHECK_EXIT=0`、`SELF_TEST_EXIT=0`；末行 `RESULT: PASS` | 漏改任一顾客可达站点 → `CUSTOMER_SITES_AFTER` 大于 0；顺手改 staff 分支 → `OUT_OF_SCOPE_UNCHANGED` 为 0 且 `SITE_ASCII_AFTER`/`TECH_ASCII_AFTER` 小于期望；把 5xx 译成「中文前缀 + `err.Error()`」→ `EXPR_NEW_KEY` 大于 0；把英文挪到 `data`/变量形态 → `BRANCH_ONLY_NEW_ASCII` 大于 0；未跑扫描 → `SCAN_CHECK_EXIT` 非 0 |
 | R2 | 真实测试库（`POSTGRES_*` / `TUNELOOP_TEST_DB` 可覆盖；不可达硬失败，禁 skip）；不存在 UUID = `…-000000000001/2`；`id=not-a-uuid`；顾客上下文 `MakeCustomer("", "cust-3092")` | `bash scripts/verify-3092.sh r2` | `docs/evidence/3092/R2-tests.txt` | `CASES_PASSED=8`、`CASES_FAILED=0`、`DB_UNAVAILABLE_SKIPS=0`、`GO_TEST_EXIT=0`；产物含 8 条 `--- PASS: TestPublicMsgs3092/…`，且断言对象是响应三元组（`code`+HTTP+`message`） | 任一文案仍为英文 → 对应用例 FAIL（`CASES_FAILED` 非 0）；改 `code`/HTTP → 对应用例 FAIL；DB 不可用却 skip → `CASES_PASSED` 小于 8 或 `DB_UNAVAILABLE_SKIPS` 非 0；把空参数分支判据写成恒真（例如只断言「响应存在」）→ case 5/7 无法区分，runner 的 `CASES_PASSED` 少 1 |
 | R3 | 修后干净工作树（`dirty=false`） | `bash scripts/verify-3092.sh r3` | `docs/evidence/3092/R3-build.txt` | `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`；末行 `RESULT: PASS` | 编译失败 → 非 0；产物出现无 `-run` 的全量套件行 → P20 判红 |
 | R4 | 修前基线 `git show <first-fix>^:docs/ops/ascii-message-baseline.txt`；修后工作树基线；两端 `ERROR_MESSAGE_MAP` | `bash scripts/verify-3092.sh r4` | `docs/evidence/3092/R4-baseline-l1.txt` | `BASELINE_ADDED_ROWS=0`、`BASELINE_REMOVED_ROWS=5`、`BASELINE_COUNT_DECREMENTS=3`、`BASELINE_UNRELATED_ROWS_CHANGED=0`、`BASELINE_SETTINGS_KEY_COUNT=3`、`BASELINE_SITE_ID_COUNT=2`、`BASELINE_SITE_NOT_FOUND_COUNT=4`、`L1_KEYS_KEPT=2`、`L1_KEYS_ABSENT=6`、`FRONTEND_FILES_CHANGED=0`；末行 `RESULT: PASS` | 只改代码不重写基线 → `BASELINE_REMOVED_ROWS` 小于 5 / `BASELINE_COUNT_DECREMENTS` 小于 3；全仓刷新 → `BASELINE_UNRELATED_ROWS_CHANGED` 大于 0；删 L1 键 → `L1_KEYS_KEPT` 小于 2；改前端文件 → `FRONTEND_FILES_CHANGED` 非 0；新增 ASCII 文案 → `BASELINE_ADDED_ROWS` 非 0 |
-| R5 | 修后 HEAD 的 `docs/ops/ascii-message-scope.md`；`git show <first-fix>^:` 同文件作对照；`docs/spec/api/api.md` 只读 | `bash scripts/verify-3092.sh r5` | `docs/evidence/3092/R5-doc-consistency.txt` | `SCOPE_DOC_FROZEN_ROWS=15`、`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15`、`SCOPE_DOC_B4_SECTION=1`、`SCOPE_DOC_SITE_NOTE=1`、`SCOPE_DOC_TECH_NOTE=1`、`API_DOC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`、`FROZEN_UNIQUE_AT_PARENT=231`、`FROZEN_OCC_AT_PARENT=327`、`FROZEN_UNIQUE_AT_HEAD=226`、`FROZEN_OCC_AT_HEAD=319`；末行 `RESULT: PASS` | 改了 §2 冻结表的数字 → `SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED` 小于 15；忘了登记补充批次 → `SCOPE_DOC_B4_SECTION` 或 `SCOPE_DOC_SITE_NOTE` 为 0；把 api.md 公共段改成与实现不一致的示例 → `API_DOC_VIOLATIONS` 大于 0；本批减少的冻结键不止本单 5 个 → `FROZEN_UNIQUE_AT_HEAD` 小于 226 / `FROZEN_OCC_AT_HEAD` 小于 319 |
+| R5 | 修后工作树的 `docs/ops/ascii-message-scope.md`；`git show <first-fix>^:` 同文件作对照；冻结计数用批次树（`FIX_REF^` 15 文件 ⊕ 本单 3 文件）；`docs/spec/api/api.md` 只读 | `bash scripts/verify-3092.sh r5` | `docs/evidence/3092/R5-doc-consistency.txt` | `SCOPE_DOC_FROZEN_ROWS=15`、`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15`、`SCOPE_DOC_B4_SECTION=1`、`SCOPE_DOC_SITE_NOTE=1`、`SCOPE_DOC_TECH_NOTE=1`、`API_DOC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`、`FROZEN_UNIQUE_AT_PARENT=231`、`FROZEN_OCC_AT_PARENT=327`、`FROZEN_UNIQUE_AT_BATCH=226`、`FROZEN_OCC_AT_BATCH=319`；末行 `RESULT: PASS` | 改了 §2 冻结表的数字 → `SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED` 小于 15；忘了登记补充批次 → `SCOPE_DOC_B4_SECTION` 或 `SCOPE_DOC_SITE_NOTE` 为 0；把 api.md 公共段改成与实现不一致的示例 → `API_DOC_VIOLATIONS` 大于 0；本批减少的冻结键不止本单 5 个 → `FROZEN_UNIQUE_AT_BATCH` 小于 226 / `FROZEN_OCC_AT_BATCH` 小于 319 |
 
 ### Assertions（G0 通用口径）
 
@@ -157,7 +178,7 @@ Checks-Index: v1
 - **title/section order**：provenance → 本合同 token 行 → `RESULT: PASS|FAIL`（`verify_lib_finish 3092` 对账）。
 - **ID set**：R1 = 14 token、R2 = 4、R3 = 2、R4 = 10、R5 = 11；不得增删。
 - **language**：token 名全大写英文，取值非负整数。
-- **derived values**：`BEFORE_*` 由 `FIX_REF^` 三文件派生；`AFTER_*` 由权威扫描口径在当前树按 `<file>\t<message>` 行派生；`OUT_OF_SCOPE_UNCHANGED` 由「批外站点行集合修前修后逐行相等」派生；`FROZEN_*` 由 §2 的 15 个冻结文件按同一口径在 `FIX_REF^` / 工作树上重算；`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED` 由「§2 表 15 行数字修前修后相等」派生；禁止手填。
+- **derived values**：`BEFORE_*` 由 `FIX_REF^` 三文件派生；`AFTER_*` 由权威扫描口径在当前树按 `<file>\t<message>` 行派生；`OUT_OF_SCOPE_UNCHANGED` 由「批外站点行集合修前修后逐行相等」派生；`FROZEN_*` 由 §2 的 15 个冻结文件按同一口径在 `FIX_REF^`（`AT_PARENT`）与**批次树**（`FIX_REF^` 15 文件 ⊕ 本单 3 个批内文件取分支版本，`AT_BATCH`）上重算；裸工作树读数只作 `AT_WORKTREE` 观测行，不进合同；`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED` 由「§2 表 15 行数字修前修后相等」派生；禁止手填。
 - **产物生成顺序**：`verify_lib_finish` 对账**全部**合同行，故首轮推荐 `r1 → r3 → r5 → r4 → r2`，之后再按任意顺序重跑一遍即全绿；中间态 `RESULT: FAIL` 属预期（兄弟产物未落盘），不得据此跳过。
 - **negative**：见 G0 各行 negative 列；`negative_result` 必须写入 `docs/evidence/3092/evidence.json`。
 
@@ -165,11 +186,11 @@ Checks-Index: v1
 
 | 行 ID | 命令 | 产物（仓库可见路径） | 断言（机器可判定） | 期望值 | 负例 | 责任人 |
 |-------|------|----------------------|--------------------|--------|------|--------|
-| R1 | `bash scripts/verify-3092.sh r1` | `docs/evidence/3092/R1-scan.txt` | exit 0；首行 provenance；含 `BATCH_FILES=3`、`CUSTOMER_SITES_BEFORE=9`、`CUSTOMER_SITES_AFTER=0`、`BEFORE_TOTAL_ASCII=51`、`AFTER_TOTAL_ASCII=42`、`SETTINGS_ASCII_AFTER=3`、`SITE_ASCII_AFTER=17`、`TECH_ASCII_AFTER=22`、`OUT_OF_SCOPE_UNCHANGED=1`、`ASCII_NEW_KEY=0`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`、`SCAN_CHECK_EXIT=0`、`SELF_TEST_EXIT=0`；末行 `RESULT: PASS` | PASS（14 token 全为期望值） | 漏改任一站点 → `CUSTOMER_SITES_AFTER` 大于 0；改到 staff 分支 → `OUT_OF_SCOPE_UNCHANGED` 为 0；中文前缀拼接 → `EXPR_NEW_KEY` 大于 0；英文搬到 `data` → `ASCII_NEW_KEY` 大于 0 | dev |
+| R1 | `bash scripts/verify-3092.sh r1` | `docs/evidence/3092/R1-scan.txt` | exit 0；首行 provenance；含 `BATCH_FILES=3`、`CUSTOMER_SITES_BEFORE=9`、`CUSTOMER_SITES_AFTER=0`、`BEFORE_TOTAL_ASCII=51`、`AFTER_TOTAL_ASCII=42`、`SETTINGS_ASCII_AFTER=3`、`SITE_ASCII_AFTER=17`、`TECH_ASCII_AFTER=22`、`OUT_OF_SCOPE_UNCHANGED=1`、`BRANCH_ONLY_NEW_ASCII=0`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`、`SCAN_CHECK_EXIT=0`、`SELF_TEST_EXIT=0`；末行 `RESULT: PASS` | PASS（14 token 全为期望值） | 漏改任一站点 → `CUSTOMER_SITES_AFTER` 大于 0；改到 staff 分支 → `OUT_OF_SCOPE_UNCHANGED` 为 0；中文前缀拼接 → `EXPR_NEW_KEY` 大于 0；英文搬到 `data` → `BRANCH_ONLY_NEW_ASCII` 大于 0 | dev |
 | R2 | `bash scripts/verify-3092.sh r2` | `docs/evidence/3092/R2-tests.txt` | exit 0；首行 provenance；含 `CASES_PASSED=8`、`CASES_FAILED=0`、`DB_UNAVAILABLE_SKIPS=0`、`GO_TEST_EXIT=0`；末行 `RESULT: PASS` | PASS（4 token 全为期望值） | 文案仍英文 / 改码 → `CASES_FAILED` 非 0；DB 不可用而 skip → `DB_UNAVAILABLE_SKIPS` 非 0；空参数分支判据恒真 → `CASES_PASSED` 小于 8 | dev |
 | R3 | `bash scripts/verify-3092.sh r3` | `docs/evidence/3092/R3-build.txt` | exit 0；首行 provenance；含 `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`；末行 `RESULT: PASS` | PASS（2 token 全为期望值） | 编译失败 → 非 0；出现无 `-run` 的全量套件行 → P20 判红 | dev |
 | R4 | `bash scripts/verify-3092.sh r4` | `docs/evidence/3092/R4-baseline-l1.txt` | exit 0；首行 provenance；含 `BASELINE_ADDED_ROWS=0`、`BASELINE_REMOVED_ROWS=5`、`BASELINE_COUNT_DECREMENTS=3`、`BASELINE_UNRELATED_ROWS_CHANGED=0`、`BASELINE_SETTINGS_KEY_COUNT=3`、`BASELINE_SITE_ID_COUNT=2`、`BASELINE_SITE_NOT_FOUND_COUNT=4`、`L1_KEYS_KEPT=2`、`L1_KEYS_ABSENT=6`、`FRONTEND_FILES_CHANGED=0`；末行 `RESULT: PASS` | PASS（10 token 全为期望值） | 未重写基线 → `BASELINE_REMOVED_ROWS` 小于 5；全仓刷新 → `BASELINE_UNRELATED_ROWS_CHANGED` 大于 0；删 L1 键 → `L1_KEYS_KEPT` 小于 2；改前端 → `FRONTEND_FILES_CHANGED` 非 0 | dev |
-| R5 | `bash scripts/verify-3092.sh r5` | `docs/evidence/3092/R5-doc-consistency.txt` | exit 0；首行 provenance；含 `SCOPE_DOC_FROZEN_ROWS=15`、`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15`、`SCOPE_DOC_B4_SECTION=1`、`SCOPE_DOC_SITE_NOTE=1`、`SCOPE_DOC_TECH_NOTE=1`、`API_DOC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`、`FROZEN_UNIQUE_AT_PARENT=231`、`FROZEN_OCC_AT_PARENT=327`、`FROZEN_UNIQUE_AT_HEAD=226`、`FROZEN_OCC_AT_HEAD=319`；末行 `RESULT: PASS` | PASS（11 token 全为期望值） | 改 §2 数字 → `SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED` 小于 15；缺补充批次登记 → `SCOPE_DOC_B4_SECTION` 为 0；api.md 示例漂移 → `API_DOC_VIOLATIONS` 大于 0；扩大收口面 → `FROZEN_UNIQUE_AT_HEAD` 小于 226 | dev |
+| R5 | `bash scripts/verify-3092.sh r5` | `docs/evidence/3092/R5-doc-consistency.txt` | exit 0；首行 provenance；含 `SCOPE_DOC_FROZEN_ROWS=15`、`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15`、`SCOPE_DOC_B4_SECTION=1`、`SCOPE_DOC_SITE_NOTE=1`、`SCOPE_DOC_TECH_NOTE=1`、`API_DOC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`、`FROZEN_UNIQUE_AT_PARENT=231`、`FROZEN_OCC_AT_PARENT=327`、`FROZEN_UNIQUE_AT_BATCH=226`、`FROZEN_OCC_AT_BATCH=319`；末行 `RESULT: PASS` | PASS（11 token 全为期望值） | 改 §2 数字 → `SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED` 小于 15；缺补充批次登记 → `SCOPE_DOC_B4_SECTION` 为 0；api.md 示例漂移 → `API_DOC_VIOLATIONS` 大于 0；扩大收口面 → `FROZEN_UNIQUE_AT_BATCH` 小于 226 | dev |
 
 ## Artifact Provenance
 
