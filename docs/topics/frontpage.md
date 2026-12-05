@@ -226,6 +226,35 @@ if (ms !== menuScrollRef.current) { menuScrollRef.current = ms; setMenuScroll(ms
 - 菜单左右 padding 16px、高度 48px；胶囊 52×32、`right: 8`、垂直居中、`zIndex: 2`。
 - 分类可视宽度 `computeMenuAvailWidth(windowWidth) = windowWidth - 2*16 - 52`（375→291，320→236），不新增第三行。
 
+### 2.7 首页分类行与默认分类（#3080）
+
+首页吸顶分类行**没有「全部」项**：首项即第一个一级分类，默认视图固定落在该分类上（H5 `pages/Home.jsx` 与 weapp `pages-weapp/Home.jsx` 同构）。
+
+**默认分类解析**
+- 分类集合来自 `GET /api/public/categories`，服务端已按 `sort ASC, created_at ASC` 排序 → 前端**不重排**；默认分类 = 响应里第一条 `parent_id` 为空的一级分类。
+- URL/页面参数给的 `category_id` 在集合内（含二级分类）→ 直接作为过滤条件（二级由后端展开后代）；不在集合内（已删除/非法）→ 回落默认分类，且不改写 URL（刷新幂等）。
+- 默认分类**不写入 URL**（H5）；用户主动点任一分类（含第一个）才写 `?category_id=`。weapp 无 URL，显式选择保存在页面实例 state（`switchTab` 返回保留、`reLaunch` 重新解析）。
+
+**取数门控（`categoryState`：`loading` / `ready` / `empty` / `failed`）**
+- `loading`：分类请求未返回前**不发乐器列表请求**（含首屏 effect 与滚动触底的续页请求 `loadMore` 两条取数入口，避免先拉全库再切分类的闪现）；分类行渲染 4 根 `72×16` 灰条占位，列表区复用既有骨架，菜单外层高度仍为 48px（不改内容高度，防回弹）。
+- `ready`：按 `activeCategoryId` 取数，首屏**恰好 1 个**列表请求（分类只拉一次，不随分类切换重复拉取）。
+- `failed`（请求异常 / `code != 20000` / `list` 非数组）：回退全库（请求不带 `category_id`）+ 分类行右侧 `分类加载失败` 轻提示，列表照常可用。
+- `empty`（成功但没有一级分类）：显示 `暂无分类`，**不发**乐器请求，不回退全库。
+
+**空态文案（三分支，不得合并）**
+
+| 状态 | 文案 |
+|------|------|
+| 分类集合为空 | `暂无分类` |
+| 当前分类下无可用乐器 | `该分类暂无可用乐器` |
+| 回退全库且为空 | `暂无乐器` |
+
+**其他不变项**
+- 二级菜单保留 `← 返回 / 全部 / 子分类…`，点「全部」仍按父分类过滤；进入二级自动选中父分类的行为不变。
+- 分页与取数口径不变：默认模式 50/页无限滚动，价格模式 `sort=price_asc|price_desc` 服务端排序 50/页；实例缓存键 `tenant|category_id|sort` 的 `category_id` 取**已解析**的分类。
+- 取消「全部」后用户不再有「浏览全库」入口（需求层变化，Owner 已确认，见各端用例文档）。
+
+
 ---
 
 ## 三、滚动状态管理

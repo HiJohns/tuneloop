@@ -153,7 +153,8 @@ function installHomeFetch(options = {}) {
       }
       const names = serverOrders[sort] || serverOrders[''] || DEFAULT_ORDER
       const list = names.map(byName).filter(Boolean)
-      const visible = category ? list.filter(item => item.id === 'high') : list
+      // #3080 F1: 默认落点是 cat-guitar（第一个一级分类），只有 cat-piano 收窄。
+      const visible = category === 'cat-piano' ? list.filter(item => item.id === 'high') : list
       return response({ list: visible, total: visible.length, page: 1, pageSize })
     }
     return response({ list: [] })
@@ -185,9 +186,10 @@ function installHeldAppendFetch() {
     const category = parsed.searchParams.get('category_id')
     const page = Number(parsed.searchParams.get('page')) || 1
     let list = (serverOrders[sort] || serverOrders[''] || DEFAULT_ORDER).map(byName).filter(Boolean)
-    if (category) list = list.filter(item => item.id === 'high')
+    // #3080 F2: 默认分类 cat-guitar 返回完整序列；只有 cat-piano 收窄。
+    if (category === 'cat-piano') list = list.filter(item => item.id === 'high')
     if (page > 1) {
-      if (!category && !sort) {
+      if (category !== 'cat-piano' && !sort) {
         // 默认模式的第 2 页：挂起，直到用例显式放行。
         await held
         list = [STALE_PAGE_ITEM]
@@ -357,6 +359,8 @@ describe('H5 home price sort (server-side ordering)', () => {
     expect(visibleOrder()).toEqual(DEFAULT_ORDER)
     expect(instrumentRequests.length).toBe(1)
     expect(instrumentRequests[0]).toContain('pageSize=50')
+    // #3080 F5: 无参进入必须落到第一个一级分类，且不因解析默认分类多一个请求。
+    expect(instrumentRequests[0]).toContain('category_id=cat-guitar')
     expect(sortParamOf(instrumentRequests[0])).toBe('')
 
     const mark = instrumentRequests.length
@@ -467,6 +471,8 @@ describe('weapp home price sort (server-side ordering)', () => {
     expect(visibleOrder()).toEqual(DEFAULT_ORDER)
     expect(instrumentRequests.length).toBe(1)
     expect(instrumentRequests[0]).toContain('pageSize=50')
+    // #3080 F5: 两端同一条默认落点契约。
+    expect(instrumentRequests[0]).toContain('category_id=cat-guitar')
 
     const mark = instrumentRequests.length
     await clickSort(SORT_LABEL[SORT_MODE.DEFAULT])
@@ -838,7 +844,8 @@ function installFailSortAppendFetch() {
       return { ...response({}), json: async () => ({ code: 50000, message: 'failed' }) }
     }
     let list = (serverOrders[sort] || serverOrders[''] || DEFAULT_ORDER).map(byName).filter(Boolean)
-    if (category) list = list.filter(item => item.id === 'high')
+    // #3080 F3/F4: 默认分类 cat-guitar 返回完整序列；只有 cat-piano 收窄。
+    if (category === 'cat-piano') list = list.filter(item => item.id === 'high')
     if (page > 1) list = [STALE_PAGE_ITEM]
     return response({ list, total: TOTAL, page, pageSize })
   })
@@ -863,7 +870,8 @@ function installHeldSortFetch() {
     const pageSize = Number(parsed.searchParams.get('pageSize')) || 0
     if (sort === 'price_asc') await held
     let list = (serverOrders[sort] || serverOrders[''] || DEFAULT_ORDER).map(byName).filter(Boolean)
-    if (category) list = list.filter(item => item.id === 'high')
+    // #3080 F3/F4: 默认分类 cat-guitar 返回完整序列；只有 cat-piano 收窄。
+    if (category === 'cat-piano') list = list.filter(item => item.id === 'high')
     return response({ list, total: list.length + 60, page: 1, pageSize })
   })
   return release

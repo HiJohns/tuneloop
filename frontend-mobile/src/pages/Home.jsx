@@ -90,6 +90,9 @@ export default function Home() {
   const categoryFromUrl = searchParams.get('category_id') || null
 
   const [categories, setCategories] = useState([])
+  // #3080 D2/D6: category lifecycle is a first-class state so the list request
+  // can be gated on it (loading/empty must not fall through to "全库").
+  const [categoryState, setCategoryState] = useState('loading')
   const [instruments, setInstruments] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -131,6 +134,14 @@ export default function Home() {
     ...cat,
     sub_categories: categories.filter(c => c.parent_id === cat.id).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
   }))
+  // #3080 D1/D8: 默认分类 = 分类响应里第一个一级分类（服务端已按 sort 排序，
+  // 前端不重排）。URL 给的 id 在分类集合内（含二级）则直接用；不在集合内
+  // （已删除/非法）回落默认分类。
+  const defaultCategoryId = topCategories.length > 0 ? topCategories[0].id : null
+  const urlCategoryKnown = Boolean(selectedCategory) && categories.some(c => c.id === selectedCategory)
+  const activeCategoryId = categoryState === 'ready'
+    ? (urlCategoryKnown ? selectedCategory : defaultCategoryId)
+    : null
   const catTouchStartRef = useRef({ x: 0, offset: 0 })
   const bannerTouchStartXRef = useRef(0)
   const lastSwipeRef = useRef(0)
@@ -163,22 +174,39 @@ export default function Home() {
     try {
       const res = await apiFetch(`${baseUrl}/public/categories${tenant ? `?tenant=${tenant}` : ''}`)
       const result = await res.json()
-      if (result.code === 20000) {
-        setCategories(result.data?.list || [])
+      if (result.code !== 20000) {
+        // #3080 D6: 请求失败 → 回退全库 + 轻提示（不得当成空分类）。
+        setCategories([])
+        setCategoryState('failed')
+        return
       }
-    } catch {}
+      const list = result.data?.list
+      if (!Array.isArray(list)) {
+        setCategories([])
+        setCategoryState('failed')
+        return
+      }
+      setCategories(list)
+      // #3080 D6: 成功但没有一级分类 → 空态（不发乐器请求，不回退全库）。
+      setCategoryState(list.some(cat => cat && !cat.parent_id) ? 'ready' : 'empty')
+    } catch {
+      setCategories([])
+      setCategoryState('failed')
+    }
   }, [baseUrl, tenant])
 
   // #3048 D1: the server owns the price ordering (`sort=price_asc|price_desc`),
   // so the default mode and the price modes share ONE paginated read path.
+  // #3080 D1: the filter is the RESOLVED category (default when the URL has none).
   const buildListUrl = useCallback((pageNum, mode) => {
     let url = `${baseUrl}/public/instruments?page=${pageNum}&pageSize=${SORT_PAGE_SIZE}`
     const sort = SORT_QUERY[mode]
     if (sort) url += `&sort=${sort}`
-    if (selectedCategory) url += `&category_id=${selectedCategory}`
+    if (activeCategoryId) url += `&category_id=${activeCategoryId}`
     if (tenant) url += `&tenant=${tenant}`
     return url
-  }, [baseUrl, tenant, selectedCategory])
+  }, [baseUrl, tenant, activeCategoryId])
+
 
   const readListPage = useCallback(async (pageNum, mode) => {
     const res = await apiFetch(buildListUrl(pageNum, mode))
@@ -192,7 +220,7 @@ export default function Home() {
     const mode = options.mode || sortModeRef.current
     const seq = append ? requestSeqRef.current : ++requestSeqRef.current
     const cache = listCacheRef.current
-    const cacheKey = homeListCacheKey({ tenant, categoryId: selectedCategory, sort: SORT_QUERY[mode] || '' })
+    const cacheKey = homeListCacheKey({ tenant, categoryId: activeCategoryId, sort: SORT_QUERY[mode] || '' })
     try {
       if (append) setLoadingMore(true)
       const { list, total } = await readListPage(pageNum, mode)
@@ -224,14 +252,20 @@ export default function Home() {
     } finally {
       if (append) setLoadingMore(false)
     }
-  }, [readListPage, tenant, selectedCategory])
+  }, [readListPage, tenant, activeCategoryId])
 
   const loadMore = useCallback(() => {
+    // #3080 D2: the scroll-to-bottom path is a second read entry point, so it
+    // must obey the same category gate as the first-page effect. While the
+    // category request is in flight (`loading`) `activeCategoryId` is null and an
+    // append would fetch page 2 of the WHOLE library; `empty` has no category at
+    // all. Only `ready` / `failed` (fallback) may paginate.
+    if (categoryState !== 'ready' && categoryState !== 'failed') return
     if (sortLoadingRef.current) return
     if (!hasMoreRef.current || loadingMoreRef.current) return
     loadingMoreRef.current = true
     fetchInstruments(pageRef.current + 1, true).finally(() => { loadingMoreRef.current = false })
-  }, [fetchInstruments])
+  }, [categoryState, fetchInstruments])
 
   const fetchBanners = useCallback(async () => {
     try {
@@ -251,11 +285,32 @@ export default function Home() {
     }
   }, [baseUrl, imageBaseUrl])
 
+  // #3080 D9: categories and banners are fetched once per mount — the list effect
+  // below must not re-pull categories on every category switch.
   useEffect(() => {
     fetchCategories()
-    fetchInstruments().finally(() => setLoading(false))
     fetchBanners()
-  }, [fetchCategories, fetchInstruments, fetchBanners])
+  }, [fetchCategories, fetchBanners])
+
+  // #3080 D2: gate the list on the resolved category. While the category request
+  // is in flight (`loading`) we must not fetch the whole library, otherwise the
+  // default view flashes "全库 → 分类"; `empty` has no category to filter on.
+  useEffect(() => {
+    if (categoryState === 'loading') return
+    if (categoryState === 'empty') {
+      setLoading(false)
+      return
+    }
+    fetchInstruments().finally(() => setLoading(false))
+  }, [categoryState, activeCategoryId, fetchInstruments])
+
+  // #3080 D8: a category_id that is no longer in the collection falls back to the
+  // default category. The URL is intentionally left untouched (refresh stays
+  // idempotent), only the page state is cleared.
+  useEffect(() => {
+    if (categoryState !== 'ready') return
+    if (selectedCategory && !urlCategoryKnown) setSelectedCategory(null)
+  }, [categoryState, selectedCategory, urlCategoryKnown])
 
   useEffect(() => {
     if (!banners.length) return
@@ -317,7 +372,7 @@ export default function Home() {
       // default list) never serve each other's rows.
       const sortValue = SORT_QUERY[next] || ''
       const cached = listCacheRef.current.get(
-        homeListCacheKey({ tenant, categoryId: selectedCategory, sort: sortValue })
+        homeListCacheKey({ tenant, categoryId: activeCategoryId, sort: sortValue })
       )
       if (cached && Array.isArray(cached.items)) {
         // Cache hit → 0 requests, restore the cached page window as well.
@@ -325,7 +380,7 @@ export default function Home() {
         // sequence here too — an in-flight append from the previous mode must be
         // dropped instead of merging into the cached rows.
         requestSeqRef.current += 1
-        listKeyRef.current = homeListCacheKey({ tenant, categoryId: selectedCategory, sort: sortValue })
+        listKeyRef.current = homeListCacheKey({ tenant, categoryId: activeCategoryId, sort: sortValue })
         instrumentsRef.current = cached.items
         setInstruments(cached.items)
         pageRef.current = Number(cached.page) || 1
@@ -340,7 +395,7 @@ export default function Home() {
         // sort state that never took effect → only commit when this list identity
         // is the one actually applied.
         if (listKeyRef.current !== homeListCacheKey({
-          tenant, categoryId: selectedCategory, sort: sortValue
+          tenant, categoryId: activeCategoryId, sort: sortValue
         })) return
       }
       perf.mark('t1_pages_loaded')
@@ -359,7 +414,7 @@ export default function Home() {
       sortLoadingRef.current = false
       setSortLoading(false)
     }
-  }, [loading, instruments.length, fetchInstruments, tenant, selectedCategory])
+  }, [loading, instruments.length, fetchInstruments, tenant, activeCategoryId])
 
   const navigateToCategory = (catId) => {
     const url = tenant ? `/instruments?category_id=${catId}&tenant=${tenant}` : `/instruments?category_id=${catId}`
@@ -488,7 +543,7 @@ export default function Home() {
           inline zIndex (Tailwind arbitrary z-[x] rules are not emitted) so it
           stays above the clip layer and is always clickable. */}
       <View className="fixed left-0 right-0 bg-transparent" style={{ top: `${242 - menuScroll}px`, zIndex: 10004 }}>
-        <MenuContent categories={topCategories} selectedCategory={selectedCategory} onCategoryChange={handleCategoryChange} catOffsetX={catOffsetX} setCatOffsetX={setCatOffsetX} scrolled={true} sortMode={sortMode} sortDisabled={loading || sortLoading || instruments.length === 0} onSortToggle={handleSortToggle} />
+        <MenuContent categories={topCategories} selectedCategory={activeCategoryId} categoryState={categoryState} onCategoryChange={handleCategoryChange} catOffsetX={catOffsetX} setCatOffsetX={setCatOffsetX} scrolled={true} sortMode={sortMode} sortDisabled={loading || sortLoading || instruments.length === 0} onSortToggle={handleSortToggle} />
       </View>
 
       {/* B: clip layer — wraps both ScrollView and BottomNav, overflow:hidden clips at edges */}
@@ -526,7 +581,11 @@ export default function Home() {
           ) : (
             <View className="text-center py-16" style={{ color: 'rgba(255,255,255,0.6)' }}>
               <Text className="text-5xl block mb-4">🎵</Text>
-              <Text className="text-lg">暂无乐器</Text>
+              <Text className="text-lg">
+                {categoryState === 'empty'
+                  ? '暂无分类'
+                  : activeCategoryId ? '该分类暂无可用乐器' : '暂无乐器'}
+              </Text>
             </View>
           )}
           </View>
@@ -563,8 +622,10 @@ export default function Home() {
   )
 }
 
-function MenuContent({ categories, selectedCategory, onCategoryChange, catOffsetX, setCatOffsetX, scrolled, sortMode = SORT_MODE.DEFAULT, sortDisabled, onSortToggle }) {
-  const items = [{ id: null, name: '全部', sub_categories: [] }, ...(categories || [])]
+function MenuContent({ categories, selectedCategory, categoryState = 'ready', onCategoryChange, catOffsetX, setCatOffsetX, scrolled, sortMode = SORT_MODE.DEFAULT, sortDisabled, onSortToggle }) {
+  // #3080 D5/D7: 顶部分类行不再有硬编码的「全部」，首项即第一个一级分类。
+  // 二级菜单里的「全部」（父分类）保留（D4）。
+  const items = categories || []
   const localTouchRef = useRef({ x: 0, offset: 0 })
   const [subMenuCat, setSubMenuCat] = useState(null)
 
@@ -625,12 +686,30 @@ function MenuContent({ categories, selectedCategory, onCategoryChange, catOffset
           }
         }}
       >
+        {categoryState === 'loading' ? (
+          // #3080 D2: 分类未就绪 → 4 根灰条占位（不发乐器请求）。容器高度/内边距
+          // 与外层 48px 都不变，避免内容高度突变导致回弹（#1540）。
+          <View data-testid="home-category-skeleton" style={{ display: 'flex', alignItems: 'center', gap: '12px', height: '100%' }}>
+            {Array(4).fill(0).map((_, i) => (
+              <View
+                key={i}
+                data-testid="home-category-skeleton-bar"
+                style={{ width: 72, height: 16, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.28)' }}
+              />
+            ))}
+          </View>
+        ) : categoryState === 'failed' ? (
+          // #3080 D6: 分类请求失败 → 回退全库 + 轻提示，列表照常可用。
+          <Text data-testid="home-category-failed" style={{ fontSize: 12, color: 'rgba(255,255,255,0.85)', textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>
+            分类加载失败
+          </Text>
+        ) : (
         <View className="inline-flex items-center"
           style={{ transform: `translateX(${catOffsetX}px)`, whiteSpace: 'nowrap', gap: '40px' }}
         >
           {displayItems.map(item => (
             <Text
-              key={item.id || 'all'}
+              key={item.id}
               className={`text-lg whitespace-nowrap ${selectedCategory === item.id ? `font-black border-b-2 pb-0.5 text-white border-white` : `font-bold`}`}
               style={{ textShadow: '0 1px 4px rgba(0,0,0,0.6)', ...(selectedCategory !== item.id ? { color: 'rgba(255,255,255,0.8)' } : {}) }}
               onClick={() => handleItemClick(item)}
@@ -639,6 +718,7 @@ function MenuContent({ categories, selectedCategory, onCategoryChange, catOffset
             </Text>
           ))}
         </View>
+        )}
       </View>
       <View
         onTouchStart={stopSortTouch}
