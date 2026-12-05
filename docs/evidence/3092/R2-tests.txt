@@ -1,0 +1,18 @@
+# build=1.0.3ad3e2a61e52 # commit=3ad3e2a61e526ec7352031289802500a49a9996d # dirty=false
+# GOTEST === RUN   TestPublicMsgs3092
+# GOTEST === RUN   TestPublicMsgs3092/case1_nearby_missing_lat
+# GOTEST === RUN   TestPublicMsgs3092/case2_nearby_missing_lng
+# GOTEST === RUN   TestPublicMsgs3092/case3_site_detail_not_found
+# GOTEST === RUN   TestPublicMsgs3092/case4_site_detail_invalid_uuid_5xx
+# GOTEST === RUN   TestPublicMsgs3092/case5_site_detail_empty_id_unreachable
+# GOTEST === RUN   TestPublicMsgs3092/case6_technician_not_found
+# GOTEST === RUN   TestPublicMsgs3092/case7_public_setting_empty_key_unreachable
+# GOTEST === RUN   TestPublicMsgs3092/case8_no_legacy_ascii_across_cases
+# GOTEST --- PASS: TestPublicMsgs3092 (1.08s)
+# GOTEST PASS
+# GOTEST ok  	tuneloop-backend/handlers	1.756s
+CASES_PASSED=8
+CASES_FAILED=0
+DB_UNAVAILABLE_SKIPS=0
+GO_TEST_EXIT=0
+RESULT: PASS
