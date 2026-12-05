@@ -60,7 +60,7 @@
 |------|------|----------|
 | Plan / API 合同 | `docs/spec/api/api.md` 的 `GET /api/user/invitations/pending` 行 + 「#3087 合并口径」段 | 响应新增 merchant_id / group_key / group_count / group_invite_ids / data.count；合并四条规则逐条落地（R7 的 API_DOC_FIELDS=1 / API_DOC_GROUP_RULES=1 机器校验，CODE_DOC_FIELDS_MATCH=1 保证文档字段集与 handler 下发字段集逐一相等） |
 | 文档（UI 口径） | `docs/spec/ui/ui.md` §2.20（tab 数字 = 可见数字徽标之和）与 §2.6.4（加入商户合并条目 + 数量角标） | 两端 Profile 消费同一 profileBadgeTotal、同一 JoinSiteModal（D12 不新增可接受差异）；R7 的 DOC_BADGE_SUM=1 / DOC_JOIN_COUNT=1 机器校验 |
-| Handler / Frontend | `backend/handlers/staff_invite.go` + `backend/handlers/merchant_name_resolve.go` ↔ `frontend-mobile/src/pages/Profile.jsx` / `pages-weapp/Profile.jsx` / `components/JoinSiteModal.jsx` | 上行：无新增请求参数（端点形状不变）；下行：前端按 group_key / group_count / merchant_id / role_label 读取，旧字段全保留并有回退（group_key || id、role_label || '成员'）；R5/R6 以 render( 断言用户可见文本 |
+| Handler / Frontend | `backend/handlers/staff_invite.go` + `backend/handlers/merchant_name_resolve.go` ↔ `frontend-mobile/src/pages/Profile.jsx` / `frontend-mobile/src/pages-weapp/Profile.jsx` / `frontend-mobile/src/components/JoinSiteModal.jsx` / `frontend-mobile/src/utils/profileBadge.mjs` | 上行：无新增请求参数（端点形状不变）；下行：前端按 group_key / group_count / merchant_id / role_label 读取，旧字段全保留并有回退（group_key || id、role_label || '成员'）；R5/R6 以 render( 断言用户可见文本 |
 
 **风险 / 未决项**：R5/R6 是 jsdom 渲染证据，微信真机视觉由 Owner 在预体验版回评（Out of Scope，不计为已完成）；docs/evidence/3061/ 历史快照未改写（D10），将来重跑 scripts/verify-3061.sh r3 需 Owner 另立 Issue 重基线。
 
