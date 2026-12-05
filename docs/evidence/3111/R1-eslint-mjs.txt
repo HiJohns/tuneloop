@@ -1,0 +1,22 @@
+# build=1.0.acfbcda1d98a # commit=acfbcda1d98a07bbb098252099cd0ec23925c39d # dirty=false
+GENERATED_AT_HEAD=49722dd59efa19c5f4a6c27b6f23dbde60b97aea
+CONFIG_FILES_LINE=73:    files: ["**/*.{js,jsx,mjs}"],
+CONFIG_FILES_INCLUDE_MJS=1
+ESLINT_VERSION=v8.57.1
+BLINDSPOT_CONFIG_NOT_REDUCED=0
+PKG_LINT_EXIT_RAW=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796480772826 wait_ms=69
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=69
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796480776581 hold_ms=3755
+MJS_CANARY_NO_UNDEF=1
+MJS_BLINDSPOT_NO_UNDEF=0
+JSX_CANARY_NO_UNDEF=1
+PKG_LINT_ERRORS=0
+PKG_LINT_MJS_FILES=37
+PKG_LINT_EXIT=0
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

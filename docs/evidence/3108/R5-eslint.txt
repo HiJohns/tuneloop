@@ -1,12 +1,12 @@
 # build=1.0.362989f1402e # commit=362989f1402e29346b4a8180dd4436a4520e846e # dirty=false
-GENERATED_AT_HEAD=2a1f03e6ed1170792d257634ed884404d1e72587
+GENERATED_AT_HEAD=49722dd59efa19c5f4a6c27b6f23dbde60b97aea
 LINT_EXPECTED=src/utils/checkoutSelection.mjs
 LINT_EXPECTED=src/pages/Cart.jsx
 LINT_EXPECTED=src/pages/Checkout.jsx
 LINT_EXPECTED=src/pages-weapp/Checkout.jsx
 LINT_EXPECTED=scripts/page-smoke/checkout-selection-3108.test.jsx
-[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796480705383 wait_ms=86
-[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=86
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796480779521 wait_ms=97
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=97
 
 /tmp/opencode/tuneloop/wt-3111/frontend-mobile/scripts/page-smoke/checkout-selection-3108.test.jsx
   0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
@@ -52,10 +52,10 @@ LINT_EXPECTED=scripts/page-smoke/checkout-selection-3108.test.jsx
 
 ✖ 34 problems (0 errors, 34 warnings)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796480706865 hold_ms=1482
-[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796480707011 wait_ms=84
-[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=84
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796480707736 hold_ms=725
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796480780876 hold_ms=1355
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796480781054 wait_ms=85
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=85
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796480781690 hold_ms=636
 LINT_COVERED=src/utils/checkoutSelection.mjs
 LINT_COVERED=src/pages/Cart.jsx
 LINT_COVERED=src/pages/Checkout.jsx

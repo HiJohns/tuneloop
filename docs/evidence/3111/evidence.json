@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3111,
+  "build": "1.0.acfbcda1d98a",
+  "commit": "acfbcda1d98a07bbb098252099cd0ec23925c39d",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3111.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3111/R1-eslint-mjs.txt"
+      ],
+      "assert": "exit 0 + token 值相等（`verify_lib_finish` 对账）",
+      "actual": "PASS：`docs/evidence/3111/R1-eslint-mjs.txt` 首行 provenance（commit=acfbcda1d98a07bbb098252099cd0ec23925c39d，dirty=false）；`frontend-mobile/eslint.config.mjs:73` 为 `files: [\"**/*.{js,jsx,mjs}\"]`；`.mjs` 金丝雀 no-undef=1、`.jsx` 金丝雀=1、「去掉 mjs 的配置副本」金丝雀=0；`eslint .`（等价 `npm run lint`）exit 0、severity=2 共 0 条；结果集中 `.mjs` 文件 37 个（与 `git ls-files` 的 37 一致）。实测 token：CONFIG_FILES_INCLUDE_MJS=1、MJS_CANARY_NO_UNDEF=1、MJS_BLINDSPOT_NO_UNDEF=0、JSX_CANARY_NO_UNDEF=1、PKG_LINT_EXIT=0、PKG_LINT_ERRORS=0、PKG_LINT_MJS_FILES=37；末行 RESULT: PASS。",
+      "expected": "`CONFIG_FILES_INCLUDE_MJS=1`、`MJS_CANARY_NO_UNDEF=1`、`MJS_BLINDSPOT_NO_UNDEF=0`、`JSX_CANARY_NO_UNDEF=1`、`PKG_LINT_EXIT=0`、`PKG_LINT_ERRORS=0`、`PKG_LINT_MJS_FILES=37`",
+      "negative": "把 `mjs` 从 `files` 移除 → `MJS_CANARY_NO_UNDEF=0` 且 `PKG_LINT_MJS_FILES=0` → 本行 FAIL",
+      "negative_result": "红绿实证（真实执行）：r1 把 `frontend-mobile/eslint.config.mjs` 复制成「去掉 mjs」的临时配置（建在 `frontend-mobile/tmp/canary-blindspot-3111/`，结束即删）并对同一 `.mjs` 金丝雀跑 `eslint --stdin`，实测 no-undef 条数 0（产物 MJS_BLINDSPOT_NO_UNDEF=0），而修后配置下同一金丝雀为 1 —— 证明判定信号是金丝雀而不是「文件路径出现在 JSON 里」（flat config 下未匹配 `files` 的文件照样进 `--format json`，msgs=0）。另实测（把真实配置临时改回 `{js,jsx}` 后跑 `eslint . --format json`，随后立即还原）：本仓 ESLint v8.57.1 对目录仍会枚举 `.mjs`，`.mjs` 记录数依然 37、error 数 0，因此计划负例列里「PKG_LINT_MJS_FILES 会变 0」这半句在实际工具链下不成立，本行的判红由 MJS_CANARY_NO_UNDEF=0 独立成立（与 Decision Lock D6 一致）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3111.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3111/R2-postcss-regex.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "PASS：`docs/evidence/3111/R2-postcss-regex.txt`；POSTCSS_FIX_COMMIT=acfbcda1d98a07bbb098252099cd0ec23925c39d、POSTCSS_PREFIX_REF=689e790729d85a67d172f7b0f1c3faf3ab61a0fa（fix 提交的父提交，取法见计划 §变更点 2）；修后 `postcss.config.mjs` 的 severity=2 为 0，修前同文件经 `--stdin` lint 为 4 条 `no-useless-escape`（红灯对照）；从旧/新源码各抓 2 条 `rule.selector.replace` 正则（old `/\\([!])/g` + `/\\([\\[\\]\\(\\)\\.])/g`；new `/\\([!])/g` + `/\\([[\\]().])/g`），对 20 条 Tailwind 转义 selector 语料逐条应用后不一致 0 条；突变体（去掉新模式的 `\\]` 转义）在同一语料上不一致 10 条。实测 token：POSTCSS_LINT_ERRORS=0、POSTCSS_PREFIX_LINT_ERRORS=4、POSTCSS_REGEX_CORPUS=20、POSTCSS_REGEX_MISMATCH=0、POSTCSS_REGEX_DETECTOR_MISMATCH=10；末行 RESULT: PASS。",
+      "expected": "`POSTCSS_LINT_ERRORS=0`、`POSTCSS_PREFIX_LINT_ERRORS=4`、`POSTCSS_REGEX_CORPUS=20`、`POSTCSS_REGEX_MISMATCH=0`、`POSTCSS_REGEX_DETECTOR_MISMATCH=10`",
+      "negative": "去掉新模式里的 `\\]` 转义（突变体）→ 语料不一致条数非 0 → 等价性判定必须判红",
+      "negative_result": "红绿实证（真实执行）：修前内容（POSTCSS_PREFIX_REF 版本）经 `eslint --stdin --stdin-filename postcss.config.mjs` 实测 4 条 `no-useless-escape`（POSTCSS_PREFIX_LINT_ERRORS=4），证明 POSTCSS_LINT_ERRORS=0 不是恒真；突变体（把新模式的 `\\]` 转义去掉，字符类提前闭合）在同一 20 条语料上与原模式不一致 10 条（POSTCSS_REGEX_DETECTOR_MISMATCH=10），证明等价性判定能判红；修后模式与原模式逐条相等（POSTCSS_REGEX_MISMATCH=0）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3111.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3111/R3-verify3108-coverage.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "PASS：`docs/evidence/3111/R3-verify3108-coverage.txt`；r3 以「先写 tmp 再落盘」方式重生 `docs/evidence/3108/R5-eslint.txt`（避免 tracked 文件在 provenance 计算前被截断导致假 dirty），#3108 的 r5 现在输出 LINT_EXPECTED / LINT_COVERED 各 5 行、LINT_FILES_EXPECTED=5、LINT_FILES_COVERED=5、LINT_FILES_MISSING=0、MJS_CANARY_NO_UNDEF=1、ESLINT_EXIT=0、LINT_NO_UNDEF=0、COVERAGE_ASSERT: PASS；r3 侧把同一批文件的 `--format json` 结果合并（每个文件一条记录，COVERAGE_UNION_RECORDS=5）后 `jq 'del(.[0])'`，覆盖缺失数由 0 变 1。实测 token：V3108_R5_EXIT=0、V3108_LINT_FILES_EXPECTED=5、V3108_LINT_FILES_COVERED=5、V3108_LINT_FILES_MISSING=0、V3108_MJS_CANARY_NO_UNDEF=1、V3108_LINT_NO_UNDEF=0、COVERAGE_DROP_DETECTED=1；末行 RESULT: PASS。",
+      "expected": "`V3108_R5_EXIT=0`、`V3108_LINT_FILES_EXPECTED=5`、`V3108_LINT_FILES_COVERED=5`、`V3108_LINT_FILES_MISSING=0`、`V3108_MJS_CANARY_NO_UNDEF=1`、`V3108_LINT_NO_UNDEF=0`、`COVERAGE_DROP_DETECTED=1`",
+      "negative": "对结果集 `jq 'del(.[0])'` 后缺失数必须为 1（`COVERAGE_DROP_DETECTED=1`）；若缺失数仍为 0 说明断言恒真 → 本行 FAIL",
+      "negative_result": "红绿实证（真实执行）：r3 对同一批 5 个文件的 JSON 结果集执行 `jq 'del(.[0])'` 后再用同一覆盖判定，缺失数从 COVERAGE_FULL_MISSING=0 变为 COVERAGE_DROPPED_MISSING=1 → COVERAGE_DROP_DETECTED=1；若删除一条结果后缺失数仍为 0（断言恒真）则本行 FAIL。同时 #3108 的 r5 自身的硬判定在覆盖缺失或金丝雀失效时打印 `COVERAGE_ASSERT: FAIL` 并 exit 1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3111.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3111/R4-docs.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "PASS：`docs/evidence/3111/R4-docs.txt`；`AGENTS.md:2081`（强制验证表 JS/MJS 行）命令为 `npx eslint \"src/**/*.{js,jsx,mjs}\"`，`AGENTS.md:2096` 的验证原则标题已改为「JS/MJS 修改（含 `frontend-mobile/src/**/*.mjs`…）」，全文件不再残留只含 `{js,jsx}` 的 ESLint 命令。实测 token：AGENTS_LINT_CMD_MJS=1、AGENTS_STALE_JSJSX_ONLY=0；末行 RESULT: PASS。",
+      "expected": "`AGENTS_LINT_CMD_MJS=1`、`AGENTS_STALE_JSJSX_ONLY=0`",
+      "negative": "命令列回退为 `{js,jsx}` → `AGENTS_LINT_CMD_MJS=0` 且 `AGENTS_STALE_JSJSX_ONLY=1` → 本行 FAIL",
+      "negative_result": "红绿实证：`AGENTS_STALE_JSJSX_ONLY` 用 `grep -oE 'src/\\*\\*/\\*\\.\\{js,jsx\\}'` 统计旧口径命令，修前该模式命中 1 次（`AGENTS.md:2081` 的 `npx eslint \"src/**/*.{js,jsx}\"`），修后为 0；把它改回 `{js,jsx}` 会让 AGENTS_LINT_CMD_MJS 变 0 且 AGENTS_STALE_JSJSX_ONLY 变 1 → 本行 FAIL。",
+      "pass": true
+    }
+  ]
+}
