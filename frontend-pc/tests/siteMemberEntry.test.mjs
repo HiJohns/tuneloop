@@ -4,10 +4,10 @@
 // Accepted Plan Decision Lock D6 沿用 #2766 的 Owner 静态豁免），因此可判定逻辑收敛到
 // `src/utils/siteMemberEntry.js`，页面接线由 R4 的只读结构断言锁定。
 //
-// 输出 token（供 scripts/verify-2934.sh r3 断言）：
+// 输出 token（#3122 R5：入口派生 + 结构化申请 payload；入口派生部分与 #2934 同口径）：
 //   ENTRY_SITE_ADMIN_CREATE=0 ENTRY_SITE_ADMIN_MANAGE=1 ENTRY_SITE_ADMIN_APPLY=1
 //   ENTRY_MERCHANT_CREATE=1 ENTRY_SYSTEM_CREATE=1 ENTRY_SITE_MEMBER_NONE=1
-//   ENTRY_UNKNOWN_CREATE=1 APPLY_IDENTIFIER_PHONE=1 APPLY_ROLE_DEFAULT=1
+//   ENTRY_UNKNOWN_CREATE=1 APPLY_STRUCTURED_FIELDS=8 APPLY_ROLE_DEFAULT=1
 //   APPLY_NOTE_OMITTED=1
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -61,24 +61,38 @@ test('unknown / empty role keeps create (D5: 后端守卫为权威，不劣化�
   console.log('ENTRY_UNKNOWN_CREATE=1')
 })
 
-test('apply payload uses phone first, defaults the role, omits blank note', () => {
-  const phonePayload = buildSiteApplyPayload({ phone: ' 13800000000 ', email: 'x@example.test', note: '' })
-  assert.equal(phonePayload.identifier, '13800000000', '手机号优先于邮箱')
-  assert.equal(phonePayload.role, 'site_member', '角色缺省 = site_member')
-  assert.equal(Object.prototype.hasOwnProperty.call(phonePayload, 'note'), false, '空备注必须省略')
+test('apply payload is structured, trims values, omits blank optional fields', () => {
+  const full = buildSiteApplyPayload({
+    name: ' 张三 ',
+    username: ' zhangsan ',
+    email: ' z@example.com ',
+    phone: ' 13800003122 ',
+    position: '店员',
+    bio: '<p>x</p>',
+    role: 'site_admin',
+    note: ' 海淀门店补人 ',
+  })
+  assert.equal(Object.keys(full).length, 8, '全字段入参必须产出 8 个结构化键')
+  assert.equal(full.name, '张三', '姓名去空格')
+  assert.equal(full.username, 'zhangsan', '登录名去空格')
+  assert.equal(full.phone, '13800003122', '手机号去空格')
+  assert.equal(full.role, 'site_admin')
+  assert.equal(full.note, '海淀门店补人', '备注去空格')
 
-  const emailPayload = buildSiteApplyPayload({ email: 'y@example.test' })
-  assert.equal(emailPayload.identifier, 'y@example.test', '无手机号时回落邮箱')
+  // 空可选字段省略；角色缺省 site_member（#3122 结构化口径）。
+  const minimal = buildSiteApplyPayload({ name: '张三', username: 'zhangsan', phone: '13900000000' })
+  assert.deepEqual(minimal, {
+    name: '张三',
+    username: 'zhangsan',
+    phone: '13900000000',
+    role: 'site_member',
+  })
 
-  const withNote = buildSiteApplyPayload({ phone: '13900000000', role: 'site_admin', note: ' 海淀门店补人 ' })
-  assert.equal(withNote.role, 'site_admin')
-  assert.equal(withNote.note, '海淀门店补人', '备注去空格')
+  // 契约不再有 identifier（#3122：用户名有独立字段），也没有网点字段（网点取自路径参数）。
+  assert.equal(Object.prototype.hasOwnProperty.call(full, 'identifier'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(full, 'site_id'), false)
 
-  // 契约没有姓名/网点字段（后端 ApplySiteMembership 不接收）
-  assert.equal(Object.prototype.hasOwnProperty.call(withNote, 'name'), false)
-  assert.equal(Object.prototype.hasOwnProperty.call(withNote, 'site_id'), false)
-
-  console.log(`APPLY_IDENTIFIER_PHONE=${b2i(phonePayload.identifier === '13800000000')}`)
-  console.log(`APPLY_ROLE_DEFAULT=${b2i(phonePayload.role === 'site_member')}`)
-  console.log(`APPLY_NOTE_OMITTED=${b2i(!Object.prototype.hasOwnProperty.call(phonePayload, 'note'))}`)
+  console.log(`APPLY_STRUCTURED_FIELDS=${Object.keys(full).length}`)
+  console.log(`APPLY_ROLE_DEFAULT=${b2i(minimal.role === 'site_member')}`)
+  console.log(`APPLY_NOTE_OMITTED=${b2i(!Object.prototype.hasOwnProperty.call(minimal, 'note'))}`)
 })

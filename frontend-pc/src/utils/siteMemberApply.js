@@ -30,25 +30,38 @@ export function isNeedApplyError(error) {
   return NEED_APPLY_CODES.includes(code)
 }
 
-const firstNonEmpty = (...values) => {
-  for (const value of values) {
-    const text = typeof value === 'string' ? value.trim() : ''
-    if (text) return text
-  }
-  return ''
-}
+const DEFAULT_APPLY_ROLE = 'site_member'
+
+const trimmedString = (value) => (typeof value === 'string' ? value.trim() : '')
 
 /**
- * 派生 `POST /api/sites/:id/members/apply` 的请求体（D3 口径，与改动前逐字一致）。
+ * 派生 `POST /api/sites/:id/members/apply` 的请求体（#3122 结构化口径）。
  *
- * - `existing`（已有账号）：手机号 → 邮箱 → 用户名
- * - `new`（新账号）：手机号 → 邮箱（新账号没有用户名可用）
+ * 契约：`{ name, username, email?, phone, position?, bio?, role, note? }`——姓名 /
+ * 登录名 / 手机号必填；`email / position / bio / note` 空串**省略**；`role` 缺省
+ * `site_member`。**不再产出 `identifier`**：用户名有独立字段，账户唯一性由后端的
+ * username / phone / email 三字段预检负责（D3）。
  *
- * 返回值恒为 `{ identifier, role }`；`trim` 在这里做一次，调用方不必重复。
+ * 签名保留 `formMode` 只为兼容既有 4 个调用点（`SiteMemberManagement` 的 existing/new
+ * 分支）；结构化后两条分支产出同一集合——`existing` 不再把 `username` 当身份标识。
+ * `trim` 在这里做一次，调用方不必重复。
  */
-export function buildSiteApplyPayload({ formMode, phone, email, username, role } = {}) {
-  const identifier = formMode === 'existing'
-    ? firstNonEmpty(phone, email, username)
-    : firstNonEmpty(phone, email)
-  return { identifier, role }
+export function buildSiteApplyPayload(values = {}) {
+  // `values.formMode` 仅保留兼容（existing/new 两分支产出同一集合），此处不读取。
+  const { name, username, email, phone, position, bio, role, note } = values
+  const payload = {
+    name: trimmedString(name),
+    username: trimmedString(username),
+  }
+  const trimmedEmail = trimmedString(email)
+  if (trimmedEmail) payload.email = trimmedEmail
+  payload.phone = trimmedString(phone)
+  const trimmedPosition = trimmedString(position)
+  if (trimmedPosition) payload.position = trimmedPosition
+  const trimmedBio = trimmedString(bio)
+  if (trimmedBio) payload.bio = trimmedBio
+  payload.role = trimmedString(role) || DEFAULT_APPLY_ROLE
+  const trimmedNote = trimmedString(note)
+  if (trimmedNote) payload.note = trimmedNote
+  return payload
 }

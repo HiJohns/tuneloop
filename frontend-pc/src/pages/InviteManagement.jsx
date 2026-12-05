@@ -4,6 +4,8 @@ import { ReloadOutlined } from '@ant-design/icons'
 import { invitesApi } from '../services/api'
 import { formatBeijingDate } from '../utils/date'
 import { userFacingErrorMessage } from '../services/apiError';
+import ApproveInviteModal from '../components/ApproveInviteModal'
+import InitialPasswordModal from '../components/InitialPasswordModal'
 
 // #2114 邀请管理（子页）：网点管理员的加入申请 → 商户管理员审批。
 const STATUS_META = {
@@ -41,6 +43,10 @@ export default function InviteManagement() {
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  // #3122：结构化申请走「审批并创建成员」弹窗；初始密码一次性展示。
+  const [approveTarget, setApproveTarget] = useState(null)
+  const [initialPasswords, setInitialPasswords] = useState([])
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false)
 
   const fetchList = useCallback(async () => {
     setLoading(true)
@@ -63,7 +69,13 @@ export default function InviteManagement() {
     fetchList()
   }, [fetchList])
 
+  // #3122：结构化申请（request_payload 非空）→ 打开「审批并创建成员」弹窗（审批即建号）；
+  // 存量申请（无 request_payload）→ 保持旧的「同意后发出邀请」确认框。
   const handleApprove = (record) => {
+    if (record.request_payload) {
+      setApproveTarget(record)
+      return
+    }
     Modal.confirm({
       title: '同意该加入申请？',
       content: `将向 ${record.invitee_name || record.invitee_identifier} 发出加入邀请，待其本人接受后生效。`,
@@ -83,6 +95,22 @@ export default function InviteManagement() {
         }
       },
     })
+  }
+
+  // 审批即建号成功：一次性展示初始密码（不落盘、不写 localStorage）。
+  const handleApproved = (data) => {
+    const passwords = (data.initial_passwords || []).map((p) => ({
+      identifier: p.identifier || p.username || p.email || '',
+      password: p.password,
+    }))
+    fetchList()
+    if (passwords.length > 0) {
+      setInitialPasswords(passwords)
+      setPasswordModalOpen(true)
+    }
+    if (data.role_errors && data.role_errors.length > 0) {
+      message.warning('成员已创建，但部分角色权限分配失败。')
+    }
   }
 
   const openReject = (record) => {
@@ -212,6 +240,20 @@ export default function InviteManagement() {
           locale={{ emptyText: '暂无邀请记录' }}
         />
       </Card>
+
+      <ApproveInviteModal
+        open={!!approveTarget}
+        invite={approveTarget}
+        onClose={() => setApproveTarget(null)}
+        onApproved={handleApproved}
+      />
+
+      <InitialPasswordModal
+        open={passwordModalOpen}
+        title="已创建 · 初始密码仅显示一次"
+        passwords={initialPasswords}
+        onClose={() => { setPasswordModalOpen(false); setInitialPasswords([]) }}
+      />
 
       <Modal
         title="拒绝加入申请"

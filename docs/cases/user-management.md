@@ -114,7 +114,7 @@ steps:
 
 ## 关键规则
 - **各级管各级**：网点管理员只能直接添加「已是本商户成员」的用户（P1）；其余一律走申请审批（P2/P3 返回 `40311 need_apply`）。商户管理员 / 系统管理员 / 平台员工不受限；中转网点（`type=transit`）豁免（#1938）。
-- **审批 = 邀请**：同一枚权限 `member:invite`；`merchant_admin` 模板默认含。
+- **审批即建号（#3122）**：结构化申请由商户管理员审批后**直接创建员工**（`request_payload` 为空的存量申请仍「审批 → 发邀请」）；同一枚权限 `member:invite`；`merchant_admin` 模板默认含。
 - **`member` 为平凡角色**：仅用于枚举，不参与门禁；判定「是否 B 成员」以 IAM 上 B 关系 active 为准（member 或 staff 均算）。
 - **邀请有效期 72h**；先支持单人（一人一行）。
 - **P3 自注册**：被邀请人接受时自注册建号（见 [account-lifecycle.md](../ops/account-lifecycle.md)）。
@@ -167,15 +167,16 @@ steps:
 
 ### 两种流程（只有两种）
 
-- **A. 网点管理员申请 → 商户管理员审批**：网点管理员选择姓名/手机号或邮箱/角色/网点/备注，提交后状态为 `pending_approval`；商户管理员审批后进入 `pending`（已发邀请），被邀请人接受后 `accepted`。
+- **A. 网点管理员添加成员 → 商户管理员审批**（#3122）：网点管理员填写姓名/登录名/邮箱/手机号/职位/简介/角色/备注（无照片无密码），提交后状态为 `pending_approval`（快照落 `request_payload`）；商户管理员审批**批准即建号** → `accepted`。存量申请（无 `request_payload`）审批后进入 `pending`（已发邀请），被邀请人接受后 `accepted`。
 - **B. 商户管理员直接执行**：商户管理员在 `/staff` 或 `/staff/direct` 创建/邀请，成功后按 #2388 的通道分支反馈。
 
-网点管理员页面只保留「网点成员管理」与「申请加入」，**不得显示「创建员工」「批量导入」「邀请」**；后端 `POST /api/users` 对网点管理员返回 **403**，文案：「仅商户管理员可创建/邀请，请提交申请」。
+网点管理员页面只保留「网点成员管理」与「添加成员」，**不得显示「创建员工」「批量导入」「邀请」**；后端 `POST /api/users` 对网点管理员返回 **403**，文案：「仅商户管理员可创建/邀请，请提交申请」。
 
 ### 申请状态机与约束
 
 ```
-pending_approval → pending（已发邀请） → accepted
+pending_approval → accepted（#3122 结构化申请：审批即建号）
+pending_approval → pending（存量申请：已发邀请） → accepted
         ├→ rejected
         ├→ cancelled
         └→ expired（72h）

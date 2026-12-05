@@ -54,16 +54,16 @@ export default function StaffManagement() {
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const [lockedSiteId, setLockedSiteId] = useState(null)
   // #2934：创建模式由业务角色派生——site_admin / site_member → blockedReason=role
-  // （不提供创建入口，只能走「申请加入」）；其余/未知 → 商户直属员工。类型无第二来源。
+  // （不提供创建入口，只能走「添加成员」申请）；其余/未知 → 商户直属员工。类型无第二来源。
   const createMode = resolveStaffCreateMode({
     businessRole: meContext.businessRole || readCachedBusinessRole(),
     siteId: meContext.siteId || lockedSiteId || '',
   })
   // #2934：按 business_role 派生人员管理入口——网点管理员不得到创建/批量导入，
-  // 只能「网点成员管理」+「申请加入」（不依赖 sys_perm bit10 / `/organization/sites`）。
+  // 只能「网点成员管理」+「添加成员」（不依赖 sys_perm bit10 / `/organization/sites`）。
   const siteEntries = resolveSiteMemberEntries(meContext.businessRole || readCachedBusinessRole())
   // #2934：网点管理员的两个入口弹窗（成员管理 Modal 内嵌 SiteMemberManagement；
-  // 申请加入走 POST /sites/:id/members/apply → pending_approval）。
+  // 添加成员走 POST /sites/:id/members/apply → pending_approval → 商户管理员审批即建号）。
   const [memberManageOpen, setMemberManageOpen] = useState(false)
   const [applyOpen, setApplyOpen] = useState(false)
   // #2679：创建维修师对话框（与 /staff/direct 复用同一共享件 CreateTechnicianModal）。
@@ -732,7 +732,7 @@ export default function StaffManagement() {
             )}
             {/* #2934：网点管理员没有创建/批量导入入口（后端 POST /users、
                 POST /admin/bulk-import/accounts 对其返回 403/40301）；改为
-                「网点成员管理」+「申请加入」，两个入口都内联在本页，不依赖
+                「网点成员管理」+「添加成员」，两个入口都内联在本页，不依赖
                 sys_perm bit10（`/organization/sites` 对其是死链，#2447）。 */}
             {siteEntries.canCreateStaff && (
               <Button
@@ -766,7 +766,7 @@ export default function StaffManagement() {
                 disabled={!meContext.siteId}
                 onClick={() => setApplyOpen(true)}
               >
-                申请加入
+                添加成员
               </Button>
             )}
             {/* #2679：维修师创建入口（内联对话框；不再需要先跳「直属成员管理」） */}
@@ -785,7 +785,7 @@ export default function StaffManagement() {
             type="warning"
             showIcon
             className="mb-4"
-            message="未找到您的归属网点，「网点成员管理」「申请加入」暂不可用。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。"
+            message="未找到您的归属网点，「网点成员管理」「添加成员」暂不可用。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。"
           />
         )}
 
@@ -1018,7 +1018,7 @@ export default function StaffManagement() {
         </Modal>
       )}
 
-      {/* #2934：「申请加入」——只调 POST /sites/:id/members/apply（不建号、不直加）。 */}
+      {/* #2934 / #3122：「添加成员」——只调 POST /sites/:id/members/apply（网点管理员不直接建号，由商户管理员审批）。 */}
       {siteEntries.canApplyJoin && (
         <SiteMemberApplyModal
           open={applyOpen}

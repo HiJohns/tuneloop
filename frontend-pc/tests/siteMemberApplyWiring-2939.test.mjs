@@ -49,7 +49,7 @@ test('import 可解析：判定与 payload 派生来自 utils/siteMemberApply', 
 
 test('catch 先守卫 isNeedApplyError，再 promptApply，最后透出文案', () => {
   const guardAt = CATCH.indexOf('isNeedApplyError(error)')
-  const applyAt = CATCH.indexOf("promptApply(buildSiteApplyPayload({ formMode, phone, email, username, role: selectedRole }))")
+  const applyAt = CATCH.indexOf('promptApply(buildSiteApplyPayload({')
   const surfaceAt = CATCH.indexOf("userFacingErrorMessage(error, '操作失败')")
 
   assert.notEqual(guardAt, -1, 'catch 必须判定 isNeedApplyError(error)')
@@ -58,10 +58,18 @@ test('catch 先守卫 isNeedApplyError，再 promptApply，最后透出文案', 
   assert.ok(guardAt < applyAt, '守卫必须在 promptApply 之前（否则无法决定是否弹框）')
   assert.ok(applyAt < surfaceAt, 'guard 分支必须先于兜底文案（互斥分支顺序）')
 
+  // #3122：结构化 payload 必须带 `name`，否则后端 40002「请填写成员姓名」。
+  const callOpen = CATCH.indexOf('promptApply(buildSiteApplyPayload({', applyAt)
+  const callClose = CATCH.indexOf('}))', callOpen)
+  assert.notEqual(callClose, -1, 'promptApply(buildSiteApplyPayload({ ... })) 调用必须闭合')
+  const callArgs = CATCH.slice(callOpen, callClose)
+  assert.equal(callArgs.includes('name'), true, 'catch 分支的 payload 必须传 name（#3122）')
+
   console.log('WIRING_CATCH_GUARD=1')
   console.log('WIRING_CATCH_PROMPTAPPLY=1')
   console.log('WIRING_CATCH_SURFACE_MESSAGE=1')
   console.log(`WIRING_GUARD_BEFORE_FALLBACK=${bit(guardAt < applyAt && applyAt < surfaceAt)}`)
+  console.log(`WIRING_PROMPTAPPLY_HAS_NAME=${bit(callArgs.includes('name'))}`)
 })
 
 test('catch 内不得直出异常接收者的 .message', () => {

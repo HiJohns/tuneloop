@@ -89,51 +89,58 @@ test('其它错误形态一律不得判为 need-apply（禁止误弹确认框）
   console.log(`NEEDAPPLY_CODES=${bit(NEED_APPLY_CODES[0] === 40311 && NEED_APPLY_CODES[1] === 40911)}`)
 })
 
-test('申请 payload：identifier 口径沿用现状（D3）且 trim', () => {
-  // existing：手机号优先，其次邮箱，最后用户名
-  const existingPhone = buildSiteApplyPayload({
+test('申请 payload：结构化口径（#3122）且 trim', () => {
+  // existing：结构化字段（姓名/登录名/邮箱/手机号/角色）；username 不再是身份标识。
+  const existingFull = buildSiteApplyPayload({
     formMode: 'existing',
-    phone: '  13800000000 ',
-    email: 'a@b.com',
-    username: 'zhangsan',
-    role: 'site_admin',
-  })
-  assert.deepEqual(existingPhone, { identifier: '13800000000', role: 'site_admin' })
-  console.log(`IDENT_EXISTING_PHONE=${bit(existingPhone.identifier === '13800000000')}`)
-
-  const existingUsername = buildSiteApplyPayload({
-    formMode: 'existing',
-    phone: '',
-    email: '   ',
+    name: ' 张三 ',
     username: ' zhangsan ',
-    role: 'site_member',
-  })
-  assert.deepEqual(existingUsername, { identifier: 'zhangsan', role: 'site_member' })
-  console.log(`IDENT_EXISTING_USERNAME=${bit(existingUsername.identifier === 'zhangsan')}`)
-
-  // new：手机号为空时用邮箱
-  const newEmail = buildSiteApplyPayload({
-    formMode: 'new',
-    phone: '',
-    email: ' new@b.com ',
-    username: 'ignored',
-    role: 'site_member',
-  })
-  assert.deepEqual(newEmail, { identifier: 'new@b.com', role: 'site_member' })
-  console.log(`IDENT_NEW_EMAIL=${bit(newEmail.identifier === 'new@b.com')}`)
-
-  // new：没有手机号/邮箱时不得把用户名当 identifier（D3）
-  const newNoIdentifier = buildSiteApplyPayload({
-    formMode: 'new',
-    phone: '',
-    email: '',
-    username: 'zhangsan',
+    phone: '  13800000000 ',
+    email: ' a@b.com ',
     role: 'site_admin',
   })
-  assert.deepEqual(newNoIdentifier, { identifier: '', role: 'site_admin' })
-  console.log(`IDENT_NEW_IGNORES_USERNAME=${bit(newNoIdentifier.identifier === '')}`)
+  assert.equal(existingFull.name, '张三')
+  assert.equal(existingFull.username, 'zhangsan')
+  assert.equal(existingFull.phone, '13800000000')
+  assert.equal(existingFull.email, 'a@b.com')
+  assert.equal(existingFull.role, 'site_admin')
+  console.log(`IDENT_EXISTING_PHONE=${bit(existingFull.phone === '13800000000')}`)
 
-  const rolePassthrough = buildSiteApplyPayload({ formMode: 'new', phone: '13900000000', role: 'site_admin' })
+  // new：同一集合（formMode 仅兼容保留），不再有 identifier 回落规则。
+  const newFull = buildSiteApplyPayload({
+    formMode: 'new',
+    name: '李四',
+    username: ' lisi ',
+    phone: ' 13900000000 ',
+    email: ' new@b.com ',
+    role: 'site_member',
+  })
+  assert.deepEqual(newFull, {
+    name: '李四',
+    username: 'lisi',
+    email: 'new@b.com',
+    phone: '13900000000',
+    role: 'site_member',
+  })
+  console.log(`IDENT_NEW_EMAIL=${bit(newFull.email === 'new@b.com')}`)
+
+  // 空可选字段省略；role 缺省 site_member；绝不产出 identifier。
+  const minimal = buildSiteApplyPayload({ formMode: 'new', name: '王五', username: 'wangwu', phone: '13700000000' })
+  assert.deepEqual(minimal, {
+    name: '王五',
+    username: 'wangwu',
+    phone: '13700000000',
+    role: 'site_member',
+  })
+  assert.equal(Object.prototype.hasOwnProperty.call(minimal, 'identifier'), false)
+  console.log(`IDENT_NEW_IGNORES_USERNAME=${bit(Object.keys(minimal).length === 4)}`)
+
+  // 既有 4 个调用点传 username 也不再被当成标识符（用户名有独立字段）。
+  const emptyEverything = buildSiteApplyPayload({ formMode: 'existing', username: 'zhangsan' })
+  assert.deepEqual(emptyEverything, { name: '', username: 'zhangsan', phone: '', role: 'site_member' })
+  console.log(`IDENT_EXISTING_USERNAME=${bit(Object.keys(emptyEverything).length === 4)}`)
+
+  const rolePassthrough = buildSiteApplyPayload({ formMode: 'new', name: '赵六', username: 'zhaoliu', phone: '13600000000', role: 'site_admin' })
   assert.equal(rolePassthrough.role, 'site_admin')
   console.log(`ROLE_PASSTHROUGH=${bit(rolePassthrough.role === 'site_admin')}`)
 })

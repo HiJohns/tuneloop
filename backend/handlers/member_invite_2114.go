@@ -380,6 +380,9 @@ func ListMerchantInvites(c *gin.Context) {
 	}
 
 	siteNames := map[string]string{}
+	// #3122：审批弹窗只读展示「提交人」。requested_by 是本地 users.id，按需解析姓名
+	// （同一次列表请求内缓存，避免 N+1）。
+	requesterNames := map[string]string{}
 	out := make([]gin.H, 0, len(invites))
 	for _, inv := range invites {
 		siteName := ""
@@ -394,6 +397,18 @@ func ListMerchantInvites(c *gin.Context) {
 				}
 			}
 		}
+		requesterName := ""
+		if inv.RequestedBy != nil && *inv.RequestedBy != "" {
+			if n, ok := requesterNames[*inv.RequestedBy]; ok {
+				requesterName = n
+			} else {
+				var u models.User
+				if err := db.Select("name").First(&u, "id = ?", *inv.RequestedBy).Error; err == nil {
+					requesterName = u.Name
+					requesterNames[*inv.RequestedBy] = u.Name
+				}
+			}
+		}
 		out = append(out, gin.H{
 			"id":                 inv.ID,
 			"kind":               inv.Kind,
@@ -405,6 +420,8 @@ func ListMerchantInvites(c *gin.Context) {
 			"status":             inv.Status,
 			"request_note":       inv.RequestNote,
 			"request_payload":    decodeStaffInvitePayload(inv.RequestPayload),
+			"requested_by":       inv.RequestedBy,
+			"requested_by_name":  requesterName,
 			"result_user_id":     inv.ResultUserID,
 			"reject_reason":      inv.RejectReason,
 			"created_at":         inv.CreatedAt,

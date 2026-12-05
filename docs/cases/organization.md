@@ -292,18 +292,19 @@ steps:
 | **P3** | 尚未在平台注册 | 同 P2 → 提交申请（记录手机/邮箱标识） |
 
 ## 申请与审批流程
-1. 网点管理员提交申请 → `staff_invites.status = pending_approval`（记录 `requested_by` 网点管理员、目标标识、目标网点角色）
+1. 网点管理员在「添加成员」（原「申请加入」）弹窗提交**完整员工信息**（姓名/登录名/邮箱/手机号/职位/简介/角色/备注，无照片无密码，#3122）→ `staff_invites.status = pending_approval`，字段快照落 `request_payload`（记录 `requested_by` 网点管理员、目标网点角色）
 2. 商户管理员收到**通知（带按钮直达「邀请管理」）**
-3. 商户管理员在**邀请管理**同意/拒绝：
-   - **同意** → 发邀请（`pending`）；P3 在被邀请人**接受时自注册**建号
+3. 商户管理员在**邀请管理**批准/拒绝：
+   - **批准（结构化申请）** → **审批即建号**：系统按申请字段直接创建员工（`addMembersCore`：IAM 建号 + 本地 `users` + `site_members` + 角色模板），状态 `accepted`，初始密码一次性回显；不再需要被邀请人二次接受
+   - **批准（存量申请，`request_payload` 为空）** → 发邀请（`pending`）；P3 在被邀请人**接受时自注册**建号
    - **拒绝** → `rejected` + 原因 → 通知申请人（网点管理员）
 4. 被邀请人接受 → 建立 `A:member(+customer)` + `B:member` + `C:{role}` → 通知网点管理员
 
 ## 关键规则
-- 审批 = 邀请，**同一枚业务权限 `member:invite`**（商户管理员默认拥有，可授予商户直属 staff）
+- **审批人 = 商户管理员（`member:invite`）**；#3122 起结构化申请**审批即建号**（不再只是发邀请），仅 `request_payload` 为空的存量申请保留「审批 → 发邀请」路径
 - 邀请有效期 **3 天（72h）**；过期 → `expired`
 - 申请去重：同商户+网点+目标处于 `pending_approval/pending` 唯一
-- **网点管理员不得直接建号（#2934，O-06）**：网点管理员不能经 `/staff`「创建员工」、「批量导入」或「直发邀请」建立/邀请账户——这些端点（`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`）对其返回 `403/40301` + 固定文案「仅商户管理员可创建/邀请，请提交申请」，且在任何 IAM 建号之前拦截。网点管理员**唯一**可用路径 = 「申请加入」（`POST /api/sites/:id/members/apply` → `pending_approval`）→ 商户管理员审批发邀请。
+- **网点管理员不得直接建号（#2934，O-06）**：网点管理员不能经 `/staff`「创建员工」、「批量导入」或「直发邀请」建立/邀请账户——这些端点（`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`）对其返回 `403/40301` + 固定文案「仅商户管理员可创建/邀请，请提交申请」，且在任何 IAM 建号之前拦截。网点管理员**唯一**可用路径 = 「添加成员」（`POST /api/sites/:id/members/apply` → `pending_approval`）→ 商户管理员审批（结构化申请审批即建号，见上）。
 - **P1 保持**：`POST /api/sites/:id/members` 的 `user_ids`（已是本商户成员）对网点管理员**仍然允许**直接绑定；`new_users`（P3 建号）返回 `40311 + need_apply`（既有 #2114 口径不变）。
 
 ---

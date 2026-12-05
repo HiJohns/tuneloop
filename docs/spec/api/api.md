@@ -563,19 +563,19 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 | 端点 | 组 | 说明 |
 |------|----|------|
-| `POST /api/sites/:id/members/apply` | `site_admin` | 网点管理员为**非本商户成员**（P2/P3）提交加入申请 `{identifier, role, note}` → 20100；已是本商户成员应改用直接添加。**#2934**：这是 `site_admin` 唯一的成员入口——`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send` 对其返回 `403/40301`（见 §10.18.1「业务角色门控」）；`POST /api/sites/:id/members` 的 `new_users` 分支返回 `40311/need_apply`、`user_ids`（P1）仍允许 |
+| `POST /api/sites/:id/members/apply` | `site_admin` | **#3122 结构化契约**：网点管理员「添加成员」提交完整员工信息 `{name, username, email?, phone, position?, bio?, role, note?}` → 20100 `{invite_id, status: pending_approval}`，字段快照落 `staff_invites.request_payload`（jsonb，**不含密码**）。校验：姓名/登录名/手机号必填（trim 后为空 → `40002`，逐字段文案「请填写成员姓名/登录名/手机号」）；登录名 ≤255 且无空白；`email` 若填须含 `@`；`role ∈ {site_member, site_admin}`（技师 → `40002`）；`users` 全站唯一预检（username/phone/email，命中 → `40900` + `data.conflicts`）；同网点同人待处理申请去重 → `40900`。`identifier` 字段保留仅为兼容旧客户端/字段级类型报错，新客户端不提交。**#2934**：这是 `site_admin` 唯一的成员入口——`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send` 对其返回 `403/40301`（见 §10.18.1「业务角色门控」）；`POST /api/sites/:id/members` 的 `new_users` 分支返回 `40311/need_apply`、`user_ids`（P1）仍允许 |
 | `GET /api/admin/invites?status=&site_id=` | `member:invite` | 邀请管理列表（提交网点 / 对象 / 邮件 / 职位 / 时间 / 状态） |
 | `GET /api/admin/invites/pending-count` | `member:invite` | 待审批数（人员管理徽标） |
-| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意 → 发邀请（P3 在被邀请人接受时**自注册**建号） |
+| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员审批。**#3122：申请带 `request_payload` → 审批即建号**（请求体 `{auto_generate, password?, force_password_change}`，`password` 与 `auto_generate` 互斥；原子抢占 `pending_approval → approving`，`RowsAffected=0` → `40910`；复用 `addMembersCore` 建号 + 绑定网点 + 分配角色，成功 `status=accepted` + `result_user_id` + 一次性 `initial_passwords`；建号失败回滚为 `pending_approval` 并透传 `40001/40311/40902/50000`；未选密码模式 → `40002`）。`request_payload` 为空的**存量**申请保持旧路径「同意 → 发邀请（`pending`），被邀请人接受时自注册建号」 |
 | `POST /api/admin/invites/:id/reject` | `member:invite` | 商户管理员拒绝（带原因）→ 通知申请人 |
 | `POST /api/admin/merchants/:id/invites` | `member:invite` | 直接邀请加入商户 / 商户直属员工 |
 | `POST /api/admin/platform-staff/invites` | `system_admin` | 平台直属成员邀请 |
 
-- **状态机**：`pending_approval →(商户同意) pending →(被邀请人接受) accepted`；`rejected`（商户或被邀请人）；`expired`（72h）；`cancelled`
+- **状态机**：`pending_approval →(商户审批即建号，结构化申请) accepted`；`pending_approval →(商户同意，存量申请) pending →(被邀请人接受) accepted`；`approving`（审批建号中的抢占态，失败回滚为 `pending_approval`）；`rejected`（商户或被邀请人）；`expired`（72h）；`cancelled`
 - **权限**：`member:invite`（cus_perm bit 30，商户管理员默认，可授予商户直属 staff）；申请提交为网点管理员
 - **各级管各级**：网点解绑仅解绑本级；商户「开除」= 解绑商户级并级联解绑其全部网点；删除用户仅系统管理员
 - **P3 未注册**：接受邀请时自注册建号，再建立 `A:member(+customer)` / `B:member` / `C:{role}`
-- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status` 增 `pending_approval/expired/cancelled`）
+- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status` 增 `pending_approval/expired/cancelled`；**#3122 增列 `request_payload`（jsonb，结构化申请快照）与 `result_user_id`（审批建号后的本地 `users.id`）**，迁移 `20261205001_staff_invite_request_payload_3122`）
 
 #### 身份前置与待提交订单契约（#2037 / #2039 / #2040 / #2041）
 
@@ -7270,7 +7270,7 @@ GET /api/admin/dashboard/near-transfers
   - `user_ids`（P1：已是本商户成员）→ 允许直接绑定（`201`）；非本商户成员 → `40311`。
 - `merchant_admin` / `system_admin` / `platform_staff` / 未知角色不受本门控影响（既有 #2766 可见组织守卫继续作为纵深防御）。
 
-**网点管理员唯一的成员入口**：`POST /api/sites/:id/members/apply`（`{identifier, role, note}` → `20100`，`status=pending_approval`），由商户管理员经 `POST /api/admin/invites/:id/approve` 审批后发邀请。
+**网点管理员唯一的成员入口**：`POST /api/sites/:id/members/apply`（#3122 结构化 `{name, username, email?, phone, position?, bio?, role, note?}` → `20100`，`status=pending_approval`），由**商户管理员**经 `POST /api/admin/invites/:id/approve` 审批；结构化申请**审批通过即建号**（`status=accepted`），无 `request_payload` 的存量申请仍「审批 → 发邀请」。
 
 **密码设置场景**:
 
@@ -8856,8 +8856,8 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ### 16.6 人员创建/邀请与网点流转（#2448）
 
 - `POST /api/users`：**仅商户管理员/平台管理员**可调用；网点管理员返回 `403`（不得创建 IAM 用户、不得留孤儿）。
-- `POST /api/sites/:id/members/apply`：网点管理员提交申请；body 含 `identifier`（手机或邮箱）、`role`、`note`；重复 `pending_approval|pending` → `409`；跨租户 → `40911`。
-- 审批：商户管理员 `approve/reject`；通过后状态 `pending`（邀请已发），被邀请人接受后 `accepted`；`expired` 为 72h。
+- `POST /api/sites/:id/members/apply`（#3122）：网点管理员「添加成员」提交结构化申请 `{name, username, email?, phone, position?, bio?, role, note?}`（姓名/登录名/手机号必填 → 缺任一项 `40002`；全站唯一冲突 `40900`；同网点重复申请 `40900`）；落 `staff_invites.request_payload`（**不含密码**）；跨租户 → `40911`。
+- 审批（#3122）：商户管理员 `approve/reject`；申请带 `request_payload` 时**审批即建号**（请求体 `{auto_generate, password?, force_password_change}`，建号复用 `addMembersCore`，成功 `accepted` + `result_user_id` + 一次性初始密码；失败回滚为 `pending_approval`）；`request_payload` 为空的存量申请通过后状态 `pending`（邀请已发），被邀请人接受后 `accepted`；`expired` 为 72h。
 - 网点流转：body 支持 `mode=transfer|multi_site`；缺省 **`transfer`**，`multi_site` 仅商户管理员可选。
 - 无邮箱重置：本单不新增直设端点；前端统一提示，直设执行归 #2374。已有邮箱重置端点不变。
 - 错误码：`40300` 无权限；`40900` 重复申请；`40911` 跨租户冲突；`40404` 目标不存在。

@@ -728,8 +728,8 @@ export const invitesApi = {
   list: (params = {}) => api.get('/admin/invites', { params }),
   // 待审批徽标数
   pendingCount: () => api.get('/admin/invites/pending-count'),
-  // 商户管理员审批申请
-  approve: (id) => api.post(`/admin/invites/${id}/approve`),
+  // 商户管理员审批申请（#3122：结构化申请可带密码模式 → 审批即建号）
+  approve: (id, data) => api.post(`/admin/invites/${id}/approve`, data),
   reject: (id, reason) => api.post(`/admin/invites/${id}/reject`, { reason }),
   // 商户直属 / 商户成员邀请
   inviteToMerchant: (merchantId, data) => api.post(`/admin/merchants/${merchantId}/invites`, data),
