@@ -1,16 +1,16 @@
 {
   "issue": 2849,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-2849/tmp/pre-ready-2849.42QCb4/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-2849/tmp/pre-ready-2849.ublfzn/plan.md",
   "plan_sha256": "e0522324445ccbfec566636906d6c8ccfea630821fadcc15c32bea0cd5df4703",
-  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "provenance": {
-    "build": "1.0.a987b5d",
-    "commit": "a987b5d69332ac3de9c9899065fcb5861a8286e4",
+    "build": "1.0.72cca8e",
+    "commit": "72cca8e61295dde75a61dd4f9b66b87947e32f04",
     "dirty": false
   },
   "summary": "tmp/pre-ready-2849-summary.md",
-  "timestamp": "20261204-135056",
+  "timestamp": "20261205-140442",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
+      "detail": "tooling_commit matches the running scripts (0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f)"
     },
     {
       "id": "P15",
@@ -71,6 +71,11 @@
       "id": "P20",
       "status": "N/A",
       "detail": "independent issue: P5 owns the full gate"
+    },
+    {
+      "id": "P21",
+      "status": "WARN",
+      "detail": "WARN:P21_LEGACY: plan has no Checks-Index: v1 marker; checks_applied unverified"
     },
     {
       "id": "P5",
