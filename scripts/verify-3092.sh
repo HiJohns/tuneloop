@@ -8,11 +8,14 @@
 #       以 `scripts/scan-ascii-messages.sh` 同一口径（`"message": "<literal>"` 且整串不含
 #       CJK）逐函数归属，比较 BASE_REF（首个 fix 提交的父提交）与工作树：9 个顾客可直连
 #       站点归零、批外站点逐行相等、
-#       全仓 `--check` 不新增（NEW=0 / NEW_EXPR=0）、扫描器 `--self-test` 判绿。
+#       全仓 `--check` **归因**（Rev 2）：BRANCH_ONLY_NEW_ASCII = 全仓 NEW − trunk
+#       （origin/develop 干净导出树）NEW；trunk 既有红不计入本单，只写观测行。
+#       扫描器 `--self-test` 判绿。
 #       → BATCH_FILES / CUSTOMER_SITES_BEFORE / CUSTOMER_SITES_AFTER / BEFORE_TOTAL_ASCII
 #         / AFTER_TOTAL_ASCII / SETTINGS_ASCII_AFTER / SITE_ASCII_AFTER / TECH_ASCII_AFTER
-#         / OUT_OF_SCOPE_UNCHANGED / ASCII_NEW_KEY / EXPR_NEW_KEY / PARSE_ERROR_COUNT
+#         / OUT_OF_SCOPE_UNCHANGED / BRANCH_ONLY_NEW_ASCII / EXPR_NEW_KEY / PARSE_ERROR_COUNT
 #         / SCAN_CHECK_EXIT / SELF_TEST_EXIT
+#       观测行（不进合同）：TRUNK_REF / TRUNK_NEW_ASCII / WORKTREE_NEW_ASCII。
 #   r2  docs/evidence/3092/R2-tests.txt
 #       真实测试库上的 8 子用例定向运行（`go test ./handlers -run TestPublicMsgs3092`），
 #       每例断言 code + HTTP + 中文 message 三元组（含 2 个不可达空参数分支的行为断言）。
@@ -31,13 +34,16 @@
 #         / L1_KEYS_ABSENT / FRONTEND_FILES_CHANGED
 #   r5  docs/evidence/3092/R5-doc-consistency.txt
 #       `docs/ops/ascii-message-scope.md` §2 冻结表 15 行数字一字不改 + §4 补充批次登记 +
-#       冻结集合重算（BASE_REF vs 工作树）+ api.md 平价闸未回归 +
+#       冻结集合重算 + api.md 平价闸未回归 +
 #       §4「本批之后」计数 vs 扫描器复算（SCOPE_DOC_B4_*，扩展断言：文档计数必须等于
 #       `CURRENT_ROWS` / `CURRENT_TOTAL` 与逐文件 unique，否则该行 `RESULT: FAIL`）。
+#       冻结计数口径（Rev 2）：AT_PARENT = BASE_REF 的 15 个冻结文件；
+#       AT_BATCH = BASE_REF 的 15 个文件 ⊕ 本单 3 个批内文件取分支版本（消除 trunk 漂移）；
+#       AT_WORKTREE 只作观测行（裸工作树读数，不进合同）。
 #       → SCOPE_DOC_FROZEN_ROWS / SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED / SCOPE_DOC_B4_SECTION
 #         / SCOPE_DOC_SITE_NOTE / SCOPE_DOC_TECH_NOTE / API_DOC_VIOLATIONS / DOC_PARITY_EXIT
-#         / FROZEN_UNIQUE_AT_PARENT / FROZEN_OCC_AT_PARENT / FROZEN_UNIQUE_AT_HEAD
-#         / FROZEN_OCC_AT_HEAD
+#         / FROZEN_UNIQUE_AT_PARENT / FROZEN_OCC_AT_PARENT / FROZEN_UNIQUE_AT_BATCH
+#         / FROZEN_OCC_AT_BATCH
 #         （扩展断言 SCOPE_DOC_B4_TOTAL_UNIQUE / SCOPE_DOC_B4_TOTAL_OCC
 #          / SCOPE_DOC_B4_SCANNER_UNIQUE / SCOPE_DOC_B4_SCANNER_OCC / SCOPE_DOC_B4_MATCH）
 #
@@ -260,8 +266,8 @@ case "$MODE" in
       emit BATCH_FILES 0; emit CUSTOMER_SITES_BEFORE 0; emit CUSTOMER_SITES_AFTER 0
       emit BEFORE_TOTAL_ASCII 0; emit AFTER_TOTAL_ASCII 0
       emit SETTINGS_ASCII_AFTER 0; emit SITE_ASCII_AFTER 0; emit TECH_ASCII_AFTER 0
-      emit OUT_OF_SCOPE_UNCHANGED 0; emit ASCII_NEW_KEY 0; emit EXPR_NEW_KEY 0
-      emit PARSE_ERROR_COUNT 0; emit SCAN_CHECK_EXIT 2; emit SELF_TEST_EXIT 2
+      emit OUT_OF_SCOPE_UNCHANGED 0; emit BRANCH_ONLY_NEW_ASCII 1; emit EXPR_NEW_KEY 1
+      emit PARSE_ERROR_COUNT 1; emit SCAN_CHECK_EXIT 2; emit SELF_TEST_EXIT 2
     else
       mkdir -p "$AFTER_DIR/backend/handlers"
       for f in "${BATCH_FILES_LIST[@]}"; do
@@ -332,49 +338,77 @@ case "$MODE" in
       fi
       info "COUNTER_CONSISTENT_WITH_SCANNER=$COUNTER_CONSISTENT"
 
-      # 全仓闸：--check 必须 NEW=0 / NEW_EXPR=0 / PARSE_ERROR=0
+      # 全仓闸（Rev 2 归因口径）：本分支新增 = 全仓 NEW − trunk（origin/develop）NEW。
+      # trunk 自身为红（如 #2849 在 user_staff.go 留下 3 条未登记基线）不计入本单违约，
+      # 只写 TRUNK_NEW_ASCII / WORKTREE_NEW_ASCII 观测行；`SCAN_CHECK_EXIT` 是归因后退出码。
       bash scripts/scan-ascii-messages.sh --check > "$WORK/scan-check.log" 2>&1
-      SCAN_CHECK_EXIT=$?
+      SCAN_RAW_EXIT=$?
       grep -E '^(CURRENT_TOTAL|CURRENT_ROWS|BASELINE_ROWS|NEW|REMOVED|EXPR_TOTAL|EXPR_KEYS|NEW_EXPR|NEW_ASCII|PARSE_ERROR)=' \
         "$WORK/scan-check.log" | sed 's/^/# SCAN /' | tee -a "$BODY"
-      emit ASCII_NEW_KEY "$(log_token NEW "$WORK/scan-check.log" -1)"
-      emit EXPR_NEW_KEY "$(log_token NEW_EXPR "$WORK/scan-check.log" -1)"
-      emit PARSE_ERROR_COUNT "$(log_token PARSE_ERROR "$WORK/scan-check.log" -1)"
-      if [ "$COUNTER_CONSISTENT" != "1" ] && [ "$SCAN_CHECK_EXIT" = "0" ]; then
-        echo "ERROR: 自建计数器与权威扫描器读数不一致（before=$BEFORE_TOTAL/$SCAN_BEFORE_TOTAL after=$AFTER_TOTAL/$SCAN_AFTER_TOTAL）" >&2
-        SCAN_CHECK_EXIT=1
-      fi
-      emit SCAN_CHECK_EXIT "$SCAN_CHECK_EXIT"
+      WORKTREE_NEW_ASCII="$(log_token NEW "$WORK/scan-check.log" -1)"
+      EXPR_NEW_KEY_VALUE="$(log_token NEW_EXPR "$WORK/scan-check.log" -1)"
+      PARSE_ERROR_VALUE="$(log_token PARSE_ERROR "$WORK/scan-check.log" -1)"
 
-      # 归因（机读事实，`#` info 行，不增删合同 token）：
-      # 逐条列出 NEW 键，并用 origin/develop 干净导出树（`git archive`）的同口径 `--check`
-      # 读数做对照——`NEW − TRUNK_NEW` 才是本单引入量。trunk 自身为红时（兄弟批次漏更基线），
-      # 该差值仍必须为 0，否则才判定本单把英文搬到了别处。
-      grep -E '^NEW_ASCII:' "$WORK/scan-check.log" | sed 's/^NEW_ASCII: /# NEW_ASCII_KEY /' | tee -a "$BODY"
+      BRANCH_KEYS="$WORK/branch-new-keys.txt"
+      TRUNK_KEYS="$WORK/trunk-new-keys.txt"
+      : > "$BRANCH_KEYS"
+      : > "$TRUNK_KEYS"
+      grep -E '^NEW_ASCII:' "$WORK/scan-check.log" | sed 's/^NEW_ASCII: //' | sort -u > "$BRANCH_KEYS"
+      grep -E '^NEW_ASCII:' "$WORK/scan-check.log" | sed 's/^NEW_ASCII: /# WORKTREE_NEW_ASCII_KEY /' | tee -a "$BODY"
+      info "TRUNK_REF=origin/develop"
+      info "WORKTREE_NEW_ASCII=$WORKTREE_NEW_ASCII（全仓 --check 的 NEW 计数，含 trunk 既有红）"
+
+      # trunk 对照：origin/develop 的干净导出树（不要用工作树）跑同一 `--check`。
+      TRUNK_ATTRIBUTION_AVAILABLE=0
+      TRUNK_NEW_ASCII=-1
       if git rev-parse --verify -q origin/develop >/dev/null 2>&1; then
         TRUNK_DIR="$WORK/trunk-tree"
         rm -rf "$TRUNK_DIR"
         mkdir -p "$TRUNK_DIR"
         if git archive origin/develop | tar -x -C "$TRUNK_DIR" 2>/dev/null; then
           ( cd "$TRUNK_DIR" && bash scripts/scan-ascii-messages.sh --check ) > "$WORK/trunk-check.log" 2>&1
-          TRUNK_NEW="$(log_token NEW "$WORK/trunk-check.log" -1)"
-          TRUNK_NEW_ASCII="$(log_token NEW_ASCII "$WORK/trunk-check.log" -1)"
-          TRUNK_EXPR="$(log_token NEW_EXPR "$WORK/trunk-check.log" -1)"
-          info "TRUNK_REF=origin/develop TRUNK_NEW=$TRUNK_NEW TRUNK_NEW_ASCII=$TRUNK_NEW_ASCII TRUNK_NEW_EXPR=$TRUNK_EXPR"
-          grep -E '^NEW_ASCII:' "$WORK/trunk-check.log" | sed 's/^NEW_ASCII: /# TRUNK_NEW_ASCII_KEY /' | tee -a "$BODY"
-          if [ "$TRUNK_NEW" = "-1" ]; then
-            info "TRUNK_ATTRIBUTION_AVAILABLE=0"
-          else
-            BRANCH_ONLY="$(comm -23 <(grep '^NEW_ASCII:' "$WORK/scan-check.log" | sed 's/^NEW_ASCII: //' | sort -u) \
-                                   <(grep '^NEW_ASCII:' "$WORK/trunk-check.log" | sed 's/^NEW_ASCII: //' | sort -u) | grep -c . || true)"
-            info "BRANCH_ONLY_NEW_ASCII=$BRANCH_ONLY（本单引入的非 trunk 既有 NEW 键数）"
+          TRUNK_NEW_ASCII="$(log_token NEW "$WORK/trunk-check.log" -1)"
+          if [ "$TRUNK_NEW_ASCII" != "-1" ]; then
+            TRUNK_ATTRIBUTION_AVAILABLE=1
+            grep -E '^NEW_ASCII:' "$WORK/trunk-check.log" | sed 's/^NEW_ASCII: //' | sort -u > "$TRUNK_KEYS"
+            grep -E '^NEW_ASCII:' "$WORK/trunk-check.log" | sed 's/^NEW_ASCII: /# TRUNK_NEW_ASCII_KEY /' | tee -a "$BODY"
           fi
-        else
-          info "TRUNK_ATTRIBUTION_AVAILABLE=0"
         fi
-      else
-        info "TRUNK_ATTRIBUTION_AVAILABLE=0"
       fi
+      info "TRUNK_NEW_ASCII=$TRUNK_NEW_ASCII"
+      info "TRUNK_ATTRIBUTION_AVAILABLE=$TRUNK_ATTRIBUTION_AVAILABLE"
+
+      BRANCH_ONLY="0"
+      if [ "$TRUNK_ATTRIBUTION_AVAILABLE" = "1" ]; then
+        BRANCH_ONLY="$(comm -23 "$BRANCH_KEYS" "$TRUNK_KEYS" | grep -c . || true)"
+        BRANCH_ONLY="${BRANCH_ONLY:-0}"
+      else
+        # 无法归因 → fail-closed：把全仓 NEW 当成本分支新增。
+        info "TRUNK_ATTRIBUTION_UNAVAILABLE：回退为全仓 NEW（fail-closed）"
+        BRANCH_ONLY=1
+        [ "$WORKTREE_NEW_ASCII" = "0" ] && BRANCH_ONLY=0
+      fi
+      info "BRANCH_ONLY_NEW_ASCII=$BRANCH_ONLY（本单引入的非 trunk 既有 NEW 键数）"
+      emit BRANCH_ONLY_NEW_ASCII "$BRANCH_ONLY"
+      if [ "$EXPR_NEW_KEY_VALUE" = "-1" ]; then EXPR_NEW_KEY_VALUE=1; fi
+      if [ "$PARSE_ERROR_VALUE" = "-1" ]; then PARSE_ERROR_VALUE=1; fi
+      emit EXPR_NEW_KEY "$EXPR_NEW_KEY_VALUE"
+      emit PARSE_ERROR_COUNT "$PARSE_ERROR_VALUE"
+
+      # 归因后退出码：只有「本分支新增 / 新表达式键 / 解析失败 / 自建计数器与权威扫描器不一致」
+      # 才判红；trunk 既有 NEW 不判红（Rev 2）。
+      if [ "$TRUNK_ATTRIBUTION_AVAILABLE" = "1" ]; then
+        SCAN_CHECK_EXIT=0
+        [ "$BRANCH_ONLY" = "0" ] || SCAN_CHECK_EXIT=1
+        [ "$EXPR_NEW_KEY_VALUE" = "0" ] || SCAN_CHECK_EXIT=1
+        [ "$PARSE_ERROR_VALUE" = "0" ] || SCAN_CHECK_EXIT=1
+        [ "${COUNTER_CONSISTENT:-0}" = "1" ] || SCAN_CHECK_EXIT=1
+      else
+        SCAN_CHECK_EXIT="$SCAN_RAW_EXIT"
+        [ "${COUNTER_CONSISTENT:-0}" = "1" ] || SCAN_CHECK_EXIT=1
+      fi
+      info "SCAN_RAW_EXIT=$SCAN_RAW_EXIT（trunk 既有红时为 1，非本单违约）"
+      emit SCAN_CHECK_EXIT "$SCAN_CHECK_EXIT"
 
       bash scripts/scan-ascii-messages.sh --self-test > "$WORK/scan-selftest.log" 2>&1
       SELF_TEST_EXIT=$?
@@ -581,8 +615,8 @@ PY
       echo "ERROR: cannot read ${BASE_REF}:$SCOPE_DOC" >&2
       for t in SCOPE_DOC_FROZEN_ROWS SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED SCOPE_DOC_B4_SECTION \
                SCOPE_DOC_SITE_NOTE SCOPE_DOC_TECH_NOTE API_DOC_VIOLATIONS DOC_PARITY_EXIT \
-               FROZEN_UNIQUE_AT_PARENT FROZEN_OCC_AT_PARENT FROZEN_UNIQUE_AT_HEAD \
-               FROZEN_OCC_AT_HEAD; do emit "$t" 0; done
+               FROZEN_UNIQUE_AT_PARENT FROZEN_OCC_AT_PARENT FROZEN_UNIQUE_AT_BATCH \
+               FROZEN_OCC_AT_BATCH; do emit "$t" 0; done
     else
       cp "$SCOPE_DOC" "$WORK/scope.after"
 
@@ -639,31 +673,50 @@ PY
       emit API_DOC_VIOLATIONS "$(log_token VIOLATION "$WORK/api-doc.log" -1)"
       emit DOC_PARITY_EXIT "$DOC_PARITY_EXIT"
 
-      # 冻结集合（§2 的 15 个文件）在 BASE_REF 与工作树上的重算
+      # 冻结集合（§2 的 15 个文件）三口径重算（Rev 2）：
+      #   AT_PARENT   = BASE_REF 的 15 个文件（父提交读数，不随 trunk 漂移）
+      #   AT_BATCH    = BASE_REF 的 15 个文件 ⊕ 本单 3 个批内文件取分支版本（批次口径，进合同）
+      #   AT_WORKTREE = 裸工作树读数（含 trunk 漂移，只作观测行）
       FROZEN_LIST=()
       while IFS= read -r f; do [ -n "$f" ] && FROZEN_LIST+=("$f"); done < <(cut -f1 "$WORK/frozen.after" | sed 's#^backend/handlers/##')
       info "冻结集合文件数=${#FROZEN_LIST[@]}"
 
-      FROZEN_BEFORE_DIR="$WORK/frozen-before"
-      FROZEN_AFTER_DIR="$WORK/frozen-after"
-      mkdir -p "$FROZEN_BEFORE_DIR/backend/handlers" "$FROZEN_AFTER_DIR/backend/handlers"
+      FROZEN_PARENT_DIR="$WORK/frozen-parent"
+      FROZEN_BATCH_DIR="$WORK/frozen-batch"
+      FROZEN_TREE_DIR="$WORK/frozen-worktree"
+      mkdir -p "$FROZEN_PARENT_DIR/backend/handlers" "$FROZEN_BATCH_DIR/backend/handlers" \
+               "$FROZEN_TREE_DIR/backend/handlers"
       FROZEN_RELS=()
       for f in "${FROZEN_LIST[@]}"; do
-        git show "${BASE_REF}:backend/handlers/$f" > "$FROZEN_BEFORE_DIR/backend/handlers/$f" 2>/dev/null || true
-        cp "backend/handlers/$f" "$FROZEN_AFTER_DIR/backend/handlers/$f" 2>/dev/null || true
+        git show "${BASE_REF}:backend/handlers/$f" > "$FROZEN_PARENT_DIR/backend/handlers/$f" 2>/dev/null || true
+        cp "backend/handlers/$f" "$FROZEN_TREE_DIR/backend/handlers/$f" 2>/dev/null || true
+        case "$f" in
+          settings.go|site.go|technician_profile.go)
+            cp "backend/handlers/$f" "$FROZEN_BATCH_DIR/backend/handlers/$f" 2>/dev/null || true ;;
+          *)
+            git show "${BASE_REF}:backend/handlers/$f" > "$FROZEN_BATCH_DIR/backend/handlers/$f" 2>/dev/null || true ;;
+        esac
         FROZEN_RELS+=("backend/handlers/$f")
       done
-      python3 "$WORK/ascii-count.py" "$FROZEN_BEFORE_DIR" "${FROZEN_RELS[@]}" > "$WORK/frozen-before.count"
-      python3 "$WORK/ascii-count.py" "$FROZEN_AFTER_DIR" "${FROZEN_RELS[@]}" > "$WORK/frozen-after.count"
-      FZ_BEFORE_U="$(awk -F'\t' '$1=="FILE_UNIQUE"{s+=$3} END{print s+0}' "$WORK/frozen-before.count")"
-      FZ_BEFORE_O="$(awk -F'\t' '$1=="FILE_TOTAL"{s+=$3} END{print s+0}' "$WORK/frozen-before.count")"
-      FZ_AFTER_U="$(awk -F'\t' '$1=="FILE_UNIQUE"{s+=$3} END{print s+0}' "$WORK/frozen-after.count")"
-      FZ_AFTER_O="$(awk -F'\t' '$1=="FILE_TOTAL"{s+=$3} END{print s+0}' "$WORK/frozen-after.count")"
-      info "冻结集合重算（unique / occ）：BASE_REF=$FZ_BEFORE_U/$FZ_BEFORE_O HEAD=$FZ_AFTER_U/$FZ_AFTER_O"
-      emit FROZEN_UNIQUE_AT_PARENT "$FZ_BEFORE_U"
-      emit FROZEN_OCC_AT_PARENT "$FZ_BEFORE_O"
-      emit FROZEN_UNIQUE_AT_HEAD "$FZ_AFTER_U"
-      emit FROZEN_OCC_AT_HEAD "$FZ_AFTER_O"
+      for sub in parent batch worktree; do
+        python3 "$WORK/ascii-count.py" "$WORK/frozen-$sub" "${FROZEN_RELS[@]}" > "$WORK/frozen-$sub.count"
+      done
+      fz_sum() { # <count-file> <FIELD_TOTAL|FIELD_UNIQUE>
+        awk -F'\t' -v k="$2" '$1==k{s+=$3} END{print s+0}' "$1"
+      }
+      FZ_PARENT_U="$(fz_sum "$WORK/frozen-parent.count" FILE_UNIQUE)"
+      FZ_PARENT_O="$(fz_sum "$WORK/frozen-parent.count" FILE_TOTAL)"
+      FZ_BATCH_U="$(fz_sum "$WORK/frozen-batch.count" FILE_UNIQUE)"
+      FZ_BATCH_O="$(fz_sum "$WORK/frozen-batch.count" FILE_TOTAL)"
+      FZ_TREE_U="$(fz_sum "$WORK/frozen-worktree.count" FILE_UNIQUE)"
+      FZ_TREE_O="$(fz_sum "$WORK/frozen-worktree.count" FILE_TOTAL)"
+      info "冻结集合重算（unique / occ）：AT_PARENT=$FZ_PARENT_U/$FZ_PARENT_O AT_BATCH=$FZ_BATCH_U/$FZ_BATCH_O AT_WORKTREE=$FZ_TREE_U/$FZ_TREE_O"
+      info "FROZEN_UNIQUE_AT_WORKTREE=$FZ_TREE_U"
+      info "FROZEN_OCC_AT_WORKTREE=$FZ_TREE_O"
+      emit FROZEN_UNIQUE_AT_PARENT "$FZ_PARENT_U"
+      emit FROZEN_OCC_AT_PARENT "$FZ_PARENT_O"
+      emit FROZEN_UNIQUE_AT_BATCH "$FZ_BATCH_U"
+      emit FROZEN_OCC_AT_BATCH "$FZ_BATCH_O"
 
       # §4「本批之后」计数 vs 权威扫描器复算（Round 1 Bug 1 的复发闸）。
       # 合同行未登记这些 token（计划已冻结，本轮不得改合同），但它们同样是机器断言：
