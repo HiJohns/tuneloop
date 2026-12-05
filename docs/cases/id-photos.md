@@ -120,7 +120,7 @@ steps:
 
   # ── 核身状态消费场景（#1787 补充设计） ──
   - seq: 8
-    action: 顾客下单确认页检查核身状态（警告 + 跳转，不阻断提交）
+    action: 顾客下单确认页检查核身状态（警告/提示 + 跳转；页面不禁用提交按钮，提交由后端 40310 拦截）
     frontend:
       - platform: [weapp, h5]
         page: /checkout
@@ -132,7 +132,7 @@ steps:
         ops:
           - {type: api, method: GET, path: /users/me}
     api: {method: GET, path: /users/me, params: []}
-    rule: "仅警告不阻断：未认证仍可提交订单；状态派生：none/uploaded/verified（#1807：跳转目标为编辑资料提交自拍，非人脸核身）"
+    rule: "#3004/#3005/#3103：页面不禁用提交按钮（只给警告/提示），但未核身不能下单——提交后由后端 40310 need_identity 拦截（data.reasons ∈ {no_id_photo, not_verified}）；前端以可关闭对话框处理：先 POST /api/user/pending-orders 暂存本次表单，关闭后停留当前页、表单与暂存订单保留；pending_review 可浏览不可下单（下单/发货均须 verified）；状态五态：none / uploaded / rejected / pending_review / verified；#1807：跳转目标为编辑资料提交自拍，非人脸核身"
   - seq: 9
     action: 顾客订单详情页检查核身状态（警告 + 跳转）
     frontend:
@@ -389,7 +389,7 @@ none（未上传证件照）
 **订单接口买家核身状态边界**：`GET /orders/:id` / 员工订单列表仅返回买家 `id_verify_status`（聚合状态，角标/校验数据源）；**禁止返回** real_name/id_card_no/证件照/自拍素材——用户对商户不可见原则。
 
 **消费点规则**：
-1. **订单确认页（/checkout）**：`none/uploaded/rejected` → 警告条 + 跳转按钮，**不阻断提交**（核身不设支付门槛）；`pending_review/verified` 无警告
+1. **订单确认页（/checkout）**：`none/uploaded/rejected` → 警告条 + 「去核身」跳转按钮；`pending_review` → 审核中提示按 `docs/spec/ui/ui.md` §2.6.2b 呈现（「实名认证审核中」）。**页面不禁用提交按钮**（≠ 下单可成功）：未核身时提交被**后端 `40310 need_identity`** 拦截（`data.reasons ∈ {no_id_photo, not_verified}`），前端以**可关闭对话框**处理（原因 + 「去实名认证」+ 先 `POST /api/user/pending-orders` 暂存本次表单），关闭后停留当前页、表单与**暂存订单**保留（`docs/spec/ui/ui.md` §2.6.2a-1「下单/支付拦截口径」、`docs/spec/api/api.md` 40310）。`pending_review` **可浏览不可下单**，下单/发货均须 `verified`
 2. **订单详情页（/order/:id）**：订单未发货时同警告；已发货后不再展示（履约已开始）
 3. **员工发货（PUT /warehouse/orders/:id/shipping）**：**后端强制校验** `id_verify_status=verified` → 否则拒绝（错误码 40002，message=`user id verification required`，前端映射「用户未完成实名核身，请联系平台运营完成审核」）；前端按钮置灰仅为 UX，不能替代后端校验；**无豁免**（无存量真实用户，全量强制）
 4. **待发货列表**：非 verified 订单显示角标（未核身/审核中），便于员工识别
@@ -413,7 +413,7 @@ none（未上传证件照）
 | 7 | PC | `/orders/:id` | site_admin/member | 发货/收货时查看 | **缺失** |
 | 8 | H5 | `/repair-request` | staff | 操作时查看 | **缺失** |
 | 9 | weapp | `/repair-request` | staff | 操作时查看 | **缺失** |
-| 10 | weapp+h5 | `/checkout` | customer | 核身状态警告 + 跳转（不阻断） | **已实现**（#1787/#1807） |
+| 10 | weapp+h5 | `/checkout` | customer | 核身警告/提示 + 跳转；提交由后端 40310 拦截（可关闭对话框 + 暂存订单） | **已实现**（#1787/#1807） |
 | 11 | weapp+h5 | `/order/:id` | customer | 订单详情核身警告 + 跳转 | **已实现**（#1787/#1807） |
 | 12 | weapp+h5 | `/staff/shipping` | site_admin/member | 发货按钮置灰 + 后端强制校验 | **已实现**（#1787） |
 | 13 | PC | `/face-review` | 平台员工/系统管理员 | 审核队列：查看证件照+自拍 → **填写 real_name/id_card_no** → 通过/驳回 | **已实现**（#1793/#1807） |
