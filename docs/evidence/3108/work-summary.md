@@ -46,4 +46,7 @@
 
 ### Conclusion
 
-_Model: add 3-5 lines of conclusion / risk / open items here._
+- 结论：weapp 取数分叉已消除 —— 两端 BatchCheckout 都只取勾选项，判定唯一源为 frontend-mobile/src/utils/checkoutSelection.mjs（勾选意图 + 全量指纹，过期整体退回全量，无快照退回全量）；R1–R5 全 PASS，gate pass=15 warn=0 fail=0。
+- 风险：R2 证明的是「唯一判定真的进了 weapp 产物」（cart_sig + selected_ids 同窗口共现）；真机行为仍需 Owner 在预生产体验版复核「勾选 1 件 → 结算页 1 件」，本单机器无法产生真机证据（按计划 Out of Scope，需要时走 ops-followup）。
+- 未决：项目 frontend-mobile/eslint.config.mjs 的 files 只覆盖 js/jsx，mjs 模块的 no-undef 不在 R5 覆盖范围（与仓库既有 mjs 模块同待遇）；扩面需另立 Issue，本单未擅自扩面。
+- checks：WARN:CHECK_UNKNOWN_TAG scope:mobile；WARN:CHECK_CAP dropped=fn-contract-check/api-path-check/frontend-ui-interaction-check/i18n-scan/presentation-contract/render-smoke-check/rich-content-check/ux-walkthrough；SKIP:CHECK_NOT_SELECTED 不适用说明 —— selector 返回的 frontend-diag / diag-feasibility 已读取，但本单无 Console 报错、不新增诊断日志，按计划 §1 登记为不适用。
