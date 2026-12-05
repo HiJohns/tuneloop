@@ -1,5 +1,4 @@
-# build=1.0.051c28287 # commit=051c2828701164559d7fb882492a33cf0cfa4e9b # dirty=false
-CMD=npx eslint src/components/IdPhotoUploader.jsx src/components/FaceCaptureUploader.jsx src/pages-weapp/profile/edit/EditProfile.jsx scripts/page-smoke/id-photo-upload-3007.test.jsx
+# build=1.0.db961f04b # commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1 # dirty=false
 
 /tmp/opencode/tuneloop/wt-3007/frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx
   0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
@@ -61,3 +60,4 @@ CMD=npx eslint src/components/IdPhotoUploader.jsx src/components/FaceCaptureUplo
 ✖ 49 problems (0 errors, 49 warnings)
 
 ESLINT_EXIT=0
+NO_UNDEF=0

@@ -1,2 +1,3 @@
 # build=1.0.db961f04b # commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1 # dirty=false
-6
+DOC_SESSION_ENDPOINT=1
+DOC_UPLOAD_FAILURE=1

@@ -4,7 +4,7 @@
   "build": "1.0.db961f04b",
   "commit": "db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1",
   "dirty": false,
-  "plan_sha256": "42e0d186620944b91f554763d37b6082f0b54ef37f87b6ed4a6d726fba12c8e0",
+  "plan_sha256": "349b3c614fde285f39a304eb3123c47ee62b4e6e08eca03312de84e5af745aa4",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3007 (branch issue-3007, base origin/develop 9bc62c1); Node v22.23.5 + vitest 2.1.9 (jsdom, @tarojs/components → taro-shim, @tarojs/taro → taro-stub)；R1-R3 为 render 级用例（其中 R1/R2 的 choose 分支显式切到 env.isMiniProgram=true 走 weapp 分支）；R4 为静态文档 grep；无后端 / 无 DB 变更；全量 gate 由父任务 #2978 批次承担（本单为子任务，只跑定向用例 + ESLint）。",
   "checks_applied": [
     "light-heavy.md",
@@ -58,16 +58,30 @@
     },
     {
       "id": "R4",
-      "command": "grep -c 'registration-sessions' docs/cases/id-photos.md > docs/evidence/3007/R4-doc.txt",
+      "command": "{ printf '# build=1.0.db961f04b # commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1 # dirty=false\\n'; printf 'DOC_SESSION_ENDPOINT=%s\\n' \"$(awk '/registration-sessions/{n++} END{print (n>0?1:0)}' docs/cases/id-photos.md)\"; printf 'DOC_UPLOAD_FAILURE=%s\\n' \"$(awk '/上传失败与重试口径/{n++} END{print (n>0?1:0)}' docs/cases/id-photos.md)\"; } > docs/evidence/3007/R4-doc.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3007/R4-doc.txt"
       ],
-      "assert": "文件值 ≥1 且 fix commit 后生成",
-      "actual": "PASS：首行 provenance + 命令逐字执行 exit 0；R4-doc.txt 值 = 6（≥1），即 docs/cases/id-photos.md 明确登记注册期会话端点 POST /auth/registration-sessions/:id/id-photo（DOC_SESSION_ENDPOINT=1）；同一文档新增「### 上传失败与重试口径（#3007）」小节（DOC_UPLOAD_FAILURE=1：grep -c 上传失败与重试口径 = 1，含「失败必须显式」「编辑资料保存门禁」「证件照上传未成功」门禁文案与「会话转正后回填 users.id_photo_*」口径）。",
+      "assert": "首行 provenance 且含 DOC_SESSION_ENDPOINT=1 DOC_UPLOAD_FAILURE=1",
+      "actual": "PASS（Rev 2 重生成）：首行 provenance（build=1.0.db961f04b/commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1/dirty=false）+ 命令逐字执行 exit 0。DOC_SESSION_ENDPOINT=1：文档仍登记注册期会话端点 POST /auth/registration-sessions/:id/id-photo（守卫 token，保证会话端点口径不被删掉）；DOC_UPLOAD_FAILURE=1：文档含「### 上传失败与重试口径（#3007）」小节（判别 token，修前为 0）。两 token 由同一条命令的 awk 计数归一化写入同一产物，未在 evidence.json 手打。",
       "expected": "PASS",
-      "negative": "文档仍只写 user 端点 → FAIL",
-      "negative_result": "红绿实证（真实执行，同一 grep）：修前文档 grep -c registration-sessions = 5（seq 3 已登记会话端点），故该 ≥1 断言是「端点口径存在」守卫而非本次差分；本次差分的判别 token 是 DOC_UPLOAD_FAILURE —— 修前 grep -c 上传失败与重试口径 = 0、修后 = 1。负例判定：文档仍只写 /user/id-photo（不含 registration-sessions）→ grep 计数 0 → R4 FAIL；未写失败/重试口径 → DOC_UPLOAD_FAILURE=0 → R4 FAIL。",
+      "negative": "修前文档同命令 → DOC_UPLOAD_FAILURE=0 → FAIL",
+      "negative_result": "判别性实证（同一命令）：fix commit db961f04b 之前的 docs/cases/id-photos.md 无「上传失败与重试口径」小节 → DOC_UPLOAD_FAILURE=0 → R4 FAIL；本次提交后的文档 → DOC_UPLOAD_FAILURE=1 → PASS。另：删掉会话端点段落 → DOC_SESSION_ENDPOINT=0 → FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "cd frontend-mobile && npx eslint src/components/IdPhotoUploader.jsx src/components/FaceCaptureUploader.jsx src/pages-weapp/profile/edit/EditProfile.jsx scripts/page-smoke/id-photo-upload-3007.test.jsx > ../tmp/eslint-3007.out 2>&1; rc=$?; { printf '# build=1.0.db961f04b # commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1 # dirty=false\\n'; cat ../tmp/eslint-3007.out; printf 'ESLINT_EXIT=%s\\n' \"$rc\"; printf 'NO_UNDEF=%s\\n' \"$(awk '/no-undef/{n++} END{print n+0}' ../tmp/eslint-3007.out)\"; } > ../docs/evidence/3007/eslint-3007.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3007/eslint-3007.txt"
+      ],
+      "assert": "首行 provenance 且含 ESLINT_EXIT=0 NO_UNDEF=0",
+      "actual": "PASS（Rev 2 新增）：首行 provenance（build=1.0.db961f04b/commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1/dirty=false）+ 命令逐字执行（Node v22.22.3）；输出「✖ 49 problems (0 errors, 49 warnings)」→ ESLINT_EXIT=0（eslint 有 error 即非 0），no-undef 命中 0 → NO_UNDEF=0。49 条 warning 为既有规则（i18n/no-hardcoded-ui-string 等）告警，非本次新增错误。",
+      "expected": "PASS",
+      "negative": "出现 no-undef / 任一 error → NO_UNDEF > 0 或 ESLINT_EXIT ≠ 0 → FAIL",
+      "negative_result": "负例判定：把 IdPhotoUploader.jsx 中被引入的 dialog 改成未定义标识符 → eslint 报 no-undef（NO_UNDEF>0）且退出码非 0（ESLINT_EXIT≠0）→ R5 FAIL。命令原子性：exit 码与 no-undef 计数写入同一产物，无法只改一个 token 通过。",
       "pass": true
     }
   ]
