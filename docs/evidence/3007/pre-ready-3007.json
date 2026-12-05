@@ -1,16 +1,16 @@
 {
   "issue": 3007,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3007/tmp/pre-ready-3007.cxIFls/plan.md",
-  "plan_sha256": "42e0d186620944b91f554763d37b6082f0b54ef37f87b6ed4a6d726fba12c8e0",
-  "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
+  "plan": "docs/evidence/3007/plan.md",
+  "plan_sha256": "349b3c614fde285f39a304eb3123c47ee62b4e6e08eca03312de84e5af745aa4",
+  "config_sha": "7ed6fba990fe713de520d014ec3eabfec571e7b1",
   "provenance": {
     "build": "1.0.db961f04b",
     "commit": "db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1",
     "dirty": false
   },
   "summary": "docs/evidence/3007/work-summary.md",
-  "timestamp": "20261205-051321",
+  "timestamp": "20261205-092844",
   "checks": [
     {
       "id": "P1",
@@ -20,7 +20,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 4 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 5 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -35,27 +35,27 @@
     {
       "id": "P12",
       "status": "PASS",
-      "detail": "Evidence Contract complete: 4 row(s) match the plan and have durable artifacts"
+      "detail": "Evidence Contract complete: 5 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
       "status": "PASS",
-      "detail": "artifact provenance matches evidence (4 artifacts)"
+      "detail": "artifact provenance matches evidence (5 artifacts)"
     },
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=7ed6fba990fe713de520d014ec3eabfec571e7b1"
     },
     {
       "id": "P15",
-      "status": "N/A",
-      "detail": "no batch gate reference in the plan"
+      "status": "PASS",
+      "detail": "batch gate reference source/tree/ancestry/result/timeout verified"
     },
     {
       "id": "P16",
-      "status": "N/A",
-      "detail": "no UI render rows in the plan"
+      "status": "PASS",
+      "detail": "UI rows use render evidence or a recorded static exemption"
     },
     {
       "id": "P17",
@@ -69,8 +69,8 @@
     },
     {
       "id": "P20",
-      "status": "PASS",
-      "detail": "no local full-suite trace in the evidence artifacts"
+      "status": "N/A",
+      "detail": "covered by Batch Gate Reference"
     },
     {
       "id": "P21",
