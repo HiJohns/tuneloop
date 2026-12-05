@@ -1,0 +1,29 @@
+# build=1.0.158b2f2 # commit=158b2f2ce227c400eeaba26e5d501dff67ffe37d # dirty=true
+SCOPE_DOC_P2_ALL=1
+P2_BATCH_ROWS=4
+SCOPE_DOC_FROZEN=0
+FROZEN_FILE_ROWS=15
+SCOPE_DOC_ZERO_HITS=1
+ZERO_HIT_FILE_ROWS=7
+FROZEN_RECALC_MATCH=0
+FROZEN_RECALC_UNIQUE=230
+FROZEN_RECALC_OCC=326
+FROZEN_RECALC_MISMATCH= user_staff.go(doc=46/77,actual=44/75) repair_request.go(doc=49/67,actual=45/60) instrument_media.go(doc=34/51,actual=33/50) technician_profile.go(doc=23/28,actual=20/25) site.go(doc=15/22,actual=14/21) quote.go(doc=13/15,actual=12/14) repair_admin.go(doc=12/13,actual=9/10) client_error.go(doc=4/5,actual=3/4)
+--- 逐文件重算（fix commit 扫描 vs 文档）
+user_staff.go	unique=44	occ=75
+repair_request.go	unique=45	occ=60
+instrument_media.go	unique=33	occ=50
+technician_profile.go	unique=20	occ=25
+api.go	unique=24	occ=26
+warehouse.go	unique=17	occ=26
+site.go	unique=14	occ=21
+quote.go	unique=12	occ=14
+repair_admin.go	unique=9	occ=10
+notification.go	unique=7	occ=13
+client_error.go	unique=3	occ=4
+coupon_pricing.go	unique=1	occ=1
+discount.go	unique=0	occ=0
+membership_benefits.go	unique=1	occ=1
+role.go	unique=0	occ=0
+RESULT: FAIL
+ROW=r5

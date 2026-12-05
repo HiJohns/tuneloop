@@ -1,0 +1,30 @@
+# build=1.0.158b2f2 # commit=158b2f2ce227c400eeaba26e5d501dff67ffe37d # dirty=false
+SCOPE_DOC_P2_ALL=1
+P2_BATCH_ROWS=4
+SCOPE_DOC_FROZEN=1
+FROZEN_FILE_ROWS=15
+SCOPE_DOC_ZERO_HITS=1
+ZERO_HIT_FILE_ROWS=7
+FROZEN_RECALC_MATCH=1
+FROZEN_RECALC_UNIQUE=246
+FROZEN_RECALC_OCC=345
+FROZEN_PIN_COMMIT: 427b66f09a6aeaed133529399da45719924f6ad0
+FROZEN_PIN_MATCH=1
+--- 逐文件重算（fix commit 扫描 vs 文档）
+user_staff.go	unique=46	occ=77
+repair_request.go	unique=49	occ=67
+instrument_media.go	unique=34	occ=51
+technician_profile.go	unique=23	occ=28
+api.go	unique=24	occ=26
+warehouse.go	unique=17	occ=26
+site.go	unique=15	occ=22
+quote.go	unique=13	occ=15
+repair_admin.go	unique=12	occ=13
+notification.go	unique=7	occ=13
+client_error.go	unique=4	occ=5
+coupon_pricing.go	unique=1	occ=1
+discount.go	unique=0	occ=0
+membership_benefits.go	unique=1	occ=1
+role.go	unique=0	occ=0
+RESULT: PASS
+ROW=r5
