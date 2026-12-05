@@ -38,7 +38,7 @@ func (h *UserOnboardingHandler) GetOnboardingStatus(c *gin.Context) {
 	var user models.User
 	if err := db.Select("id, name, onboarding_completed").
 		Where("id = ?", userID).First(&user).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
 		return
 	}
 
@@ -299,7 +299,7 @@ func (h *UserOnboardingHandler) GetIdPhotos(c *gin.Context) {
 
 	var user models.User
 	if err := db.Select("id_photo_front, id_photo_back, id_photo_other").Where("id = ?", userID).First(&user).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
 		return
 	}
 
@@ -354,7 +354,7 @@ func (h *UserOnboardingHandler) DeleteIdPhoto(c *gin.Context) {
 	// Read the old storage key, delete the physical file, then clear the field.
 	var user models.User
 	if err := db.Select(col).Where("id = ?", userID).First(&user).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
 		return
 	}
 	var oldKey string

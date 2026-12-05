@@ -52,6 +52,14 @@ L1 映射豁免（保持英文，Decision Lock D1，共 9 个键，均在
 `invalid request body`、`order id is required`、`order not found`、`setting key is required`、
 `user not found`、`user sync failed`。
 
+> **#3089（P2-B1 user 家族残留收尾）补充**：上述 L1 键中的 `user not found`、`user sync failed`、
+> `order not found`，以及同为两端 L1 键的 `failed to query pricing config`，已被 #3089 在
+> **`userOptionalAuth` 顾客可达 emitter** 上改为中文（新文案逐字等于两端 L1 中文值，顾客可见文本零变化）。
+> 这四个键**仍保留**在两端 `ERROR_MESSAGE_MAP`，供批外 emitter（`warehouse.go` / `appeal.go` /
+> `instrument.go` / `repair.go` 等）使用，不得删除。staff/admin 分支
+> （`GetUserIdPhotos` / `AdminUploadIDPhoto` / `AdminDeleteIdPhoto` / `StaffRefundOrder`）仍为英文；
+> 本节计数表与 §2 冻结数字**零改动**（未扩围）。
+
 ## 2. 冻结清单（Owner 决策「其余保持基线冻结」）
 
 三前缀之外、但顾客可直连的 15 个 handler 文件（合计 246 unique / 345 occ；

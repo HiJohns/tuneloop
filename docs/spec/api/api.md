@@ -3155,7 +3155,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ```json
 {
   "code": 20000,
-  "message": "success",
+  "message": "下单成功",
   "data": {
     "order_id": "order-001",
     "amount": 2800,
@@ -3210,7 +3210,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ```json
 {
   "code": 20000,
-  "message": "success",
+  "message": "下单成功",
   "data": {
     "orders": [
       { "order_id": "order-001", "amount": 2800, "status": "reserved" },
@@ -5147,7 +5147,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 {
   "code": 20000,
   "data": { "available": false },
-  "message": "OCR service not configured"
+  "message": "证件识别服务未配置"
 }
 ```
 
