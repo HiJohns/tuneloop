@@ -11,6 +11,8 @@
 #       → SNAPSHOT_ITEMS / SNAPSHOT_SELECTED_IDS / SNAPSHOT_SIG_MATCH / WEAPP_ROWS
 #         / H5_ROWS / EXCLUDED_SN_ABSENT / TOTAL_SELECTED_ONLY / STALE_FALLBACK_ROWS
 #         / NO_SNAPSHOT_ROWS / LEGACY_NAIVE_ROWS / VITEST_EXIT
+#         （附加可视行，非合同 token：RENTED_SELECTED_IDS / RENTED_SN_ABSENT ——
+#           Round 1 审计 Bug 1 的「已租出条目不得进结算快照」负例）
 #   r2  docs/evidence/3108/R2-weapp-artifact.txt
 #       `rm -rf dist-weapp` 后 Node 22 `npm run build:weapp`，对编译产物 JS 做签名窗口
 #       探针（`cart_sig` 与 `selected_ids` 在 ≤240 字符窗口内共现 = 唯一判定进了产物），
@@ -206,7 +208,7 @@ case "$MODE" in
       echo "MISSING_INFRA: frontend-mobile/node_modules missing" >&2
       for t in SNAPSHOT_ITEMS SNAPSHOT_SELECTED_IDS SNAPSHOT_SIG_MATCH WEAPP_ROWS H5_ROWS \
                EXCLUDED_SN_ABSENT TOTAL_SELECTED_ONLY STALE_FALLBACK_ROWS NO_SNAPSHOT_ROWS \
-               LEGACY_NAIVE_ROWS; do
+               LEGACY_NAIVE_ROWS RENTED_SELECTED_IDS RENTED_SN_ABSENT; do
         emit "$t" 0
       done
       emit VITEST_EXIT 2
@@ -216,7 +218,7 @@ case "$MODE" in
     run_vitest "$WORK/vitest.log" scripts/page-smoke/checkout-selection-3108.test.jsx
     VITEST_EXIT=$?
     strip_ansi "$WORK/vitest.log" > "$WORK/vitest.clean.log"
-    grep -E "^(SNAPSHOT_|WEAPP_ROWS|H5_ROWS|EXCLUDED_SN_ABSENT|TOTAL_SELECTED_ONLY|STALE_FALLBACK_ROWS|NO_SNAPSHOT_ROWS|LEGACY_NAIVE_ROWS|Tests |Test Files|not ok|FAIL)" \
+    grep -E "^(SNAPSHOT_|RENTED_|WEAPP_ROWS|H5_ROWS|EXCLUDED_SN_ABSENT|TOTAL_SELECTED_ONLY|STALE_FALLBACK_ROWS|NO_SNAPSHOT_ROWS|LEGACY_NAIVE_ROWS|Tests |Test Files|not ok|FAIL)" \
       "$WORK/vitest.clean.log" | tail -25
 
     emit SNAPSHOT_ITEMS "$(log_token SNAPSHOT_ITEMS "$WORK/vitest.clean.log" 0)"
@@ -229,6 +231,9 @@ case "$MODE" in
     emit STALE_FALLBACK_ROWS "$(log_token STALE_FALLBACK_ROWS "$WORK/vitest.clean.log" 0)"
     emit NO_SNAPSHOT_ROWS "$(log_token NO_SNAPSHOT_ROWS "$WORK/vitest.clean.log" 0)"
     emit LEGACY_NAIVE_ROWS "$(log_token LEGACY_NAIVE_ROWS "$WORK/vitest.clean.log" 0)"
+    # 附加证据行（非合同 token）：Round 1 审计 Bug 1 的「已租出条目不得进结算快照」。
+    emit RENTED_SELECTED_IDS "$(log_token RENTED_SELECTED_IDS "$WORK/vitest.clean.log" 0)"
+    emit RENTED_SN_ABSENT "$(log_token RENTED_SN_ABSENT "$WORK/vitest.clean.log" 0)"
     emit VITEST_EXIT "$VITEST_EXIT"
     if [ "$VITEST_EXIT" -ne 0 ]; then
       echo "--- vitest output (tail) ---" >&2

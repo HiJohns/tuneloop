@@ -8,14 +8,17 @@
 //   C4 过期快照负例（cart_sig 不匹配）→ 两端整体退回全量 2 件
 //   C5 无快照兼容负例（登录回跳/深链）→ 两端全量 2 件
 //   C6 修前规则自证伪：忽略快照直接取全量的朴素实现，在同一夹具下得 2 件
+//   C7 负例（Round 1 审计 Bug 1）：购物车含 1 件 available + 1 件已租出，
+//      且 `useDidShow` 重选把两者都放进 selected 时，写入的 selected_ids 仍须
+//      不含已租出条目，两端结算页只渲染 available 件（勾选意图 = 可结算项）
 //
 // 金额推演（fixtures.cartItem，rent_qty=30）：7×1000 + 23×800 = 25400；
 // item1 = 25400 + 押金 10000 = 35400 → ¥354.00；item2 = 25400 + 0 → ¥254.00；
 // 两件合计 60800 → ¥608.00。因此「只结算 item1」的判别断言 = 有 ¥354.00 且无 ¥608.00。
 //
 // 证据 token 走 process.stdout（page-smoke 的 setup 已 mock console.log）。
-import { describe, it, expect, afterEach, beforeEach } from 'vitest'
-import { render, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { render, fireEvent, cleanup, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { captureRender } from './harness'
 import { fixtures } from './fixtures'
@@ -34,6 +37,15 @@ const item2 = {
   pricing_v2: { ...fixtures.cartItem.pricing_v2, deposit: 0 },
 }
 const cart = [fixtures.cartItem, item2]
+
+// C7（Round 1 审计 Bug 1）：已租出条目的库存状态必须由库存接口确认，
+// 否则前端会把它当成可结算件（服务端才是硬边界，但结算页/下单 body 不该包含它）。
+const rentedItem = {
+  ...item2,
+  instrument_id: 'inst-9',
+  sn: 'SN-SMOKE-9',
+  stock_status: 'rented',
+}
 
 const seedCart = () => window.localStorage.setItem('cart_user-1', JSON.stringify({ items: cart }))
 const clearSnapshot = () => window.localStorage.removeItem('cart_checkout')
@@ -166,5 +178,90 @@ describe('购物车勾选 → 批量结算取数 (#3108 R1)', () => {
     // 同一夹具下「唯一判定」只取 1 件 —— 夹具能区分红绿。
     expect(renderedRows('SN-SMOKE-1')).toBe(1)
     emit(`LEGACY_NAIVE_ROWS=${naiveRows}`)
+  })
+
+  it('C7 负例：已租出条目不得进入结算快照（两端只结算 available 件）', async () => {
+    const rentedCart = [fixtures.cartItem, rentedItem]
+    window.localStorage.setItem('cart_user-1', JSON.stringify({ items: rentedCart }))
+
+    // 默认 fetch mock 对所有乐器都返回 available；这里让 inst-9 保持 rented，
+    // 才能复现「库存已租出」的真实状态。其余请求仍走默认 mock。
+    const baseFetch = window.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/public/instruments/inst-9') && !url.includes('/pricing-v2')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            code: 20000,
+            data: { ...fixtures.instrument, id: 'inst-9', sn: 'SN-SMOKE-9', stock_status: 'rented' },
+          }),
+        }
+      }
+      return baseFetch(input, init)
+    }))
+
+    try {
+      const { container } = render(
+        <MemoryRouter initialEntries={['/cart']}>
+          <Cart />
+        </MemoryRouter>
+      )
+      await waitFor(() => {
+        const found = container.querySelectorAll('[data-testid="cart-select-hit"]')
+        expect(found.length).toBe(2)
+        return found
+      })
+      // 已租出条目的勾选框是空灰框（不画 ✓）
+      expect(container.querySelectorAll('[data-testid="cart-select-box"]').length).toBe(2)
+
+      // 再次显示购物车（weapp 页面栈返回 / H5 bfcache 返回）：useDidShow 把
+      // storage 里的全部条目重新选进 selected（含已租出件），且它已无法取消勾选。
+      // 快照写入侧必须仍然只写「可结算」的勾选项。
+      await act(async () => {
+        const event = new Event('pageshow')
+        Object.defineProperty(event, 'persisted', { value: true })
+        window.dispatchEvent(event)
+      })
+
+      const checkoutBtn = await waitFor(() => {
+        const btn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('去结算'))
+        expect(btn).toBeTruthy()
+        return btn
+      })
+      fireEvent.click(checkoutBtn)
+
+      const raw = window.localStorage.getItem('cart_checkout')
+      expect(raw).toBeTruthy()
+      const snapshot = JSON.parse(raw)
+      expect(snapshot.items).toHaveLength(1)
+      expect(snapshot.selected_ids).toEqual(['inst-1'])
+      expect(snapshot.items.map((item) => item.instrument_id)).toEqual(['inst-1'])
+      // 指纹仍按全量购物车计算（过期判定口径不变）
+      expect(snapshot.cart_sig).toBe(cartSignature(rentedCart))
+
+      // 卸载购物车页，避免它的条目文本混进结算页的渲染断言。
+      cleanup()
+
+      const weappText = await renderCheckout(WeappCheckout, '/weapp-checkout', '/weapp-checkout')
+      expect(countOf(weappText, 'SN-SMOKE-1')).toBe(1)
+      expect(countOf(weappText, 'SN-SMOKE-9')).toBe(0)
+      expect(weappText).toContain('¥354.00')
+      expect(weappText).not.toContain('¥608.00')
+      cleanup()
+
+      const h5Text = await renderCheckout(H5Checkout, '/checkout', '/checkout')
+      expect(countOf(h5Text, 'SN-SMOKE-1')).toBe(1)
+      expect(countOf(h5Text, 'SN-SMOKE-9')).toBe(0)
+      expect(h5Text).toContain('¥354.00')
+      expect(h5Text).not.toContain('¥608.00')
+
+      emit(`RENTED_SELECTED_IDS=${snapshot.selected_ids.length}`)
+      emit(`RENTED_SN_ABSENT=${countOf(weappText, 'SN-SMOKE-9') === 0 && countOf(h5Text, 'SN-SMOKE-9') === 0 ? 1 : 0}`)
+    } finally {
+      vi.stubGlobal('fetch', baseFetch)
+    }
   })
 })

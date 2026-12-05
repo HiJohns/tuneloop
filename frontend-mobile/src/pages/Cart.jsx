@@ -323,7 +323,10 @@ export default function Cart() {
     if (selItems.length === 0) return
     // #3108: 快照只记录「勾选意图」（selected_ids + 全量购物车指纹），结算页据此
     // 回流当前购物车行；不得存条目副本（价格/租期会过期）。
-    storage.setJSON(CHECKOUT_SNAPSHOT_KEY, buildCheckoutSnapshot(cartItems, [...selected]))
+    // 勾选意图 = 可结算项：已租出条目在页面上是空灰框且无法取消勾选，但
+    // `useDidShow` 会把 storage 里的全部条目重选进 selected（weapp 返回/H5 bfcache），
+    // 因此必须用已过滤 rented 的 selItems，否则它们会进结算页与下单 body（#3108 R1）。
+    storage.setJSON(CHECKOUT_SNAPSHOT_KEY, buildCheckoutSnapshot(cartItems, selItems.map(getItemId)))
     nav('/checkout')
   }
 
