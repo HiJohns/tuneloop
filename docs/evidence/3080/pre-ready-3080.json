@@ -1,7 +1,7 @@
 {
   "issue": 3080,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3080/tmp/pre-ready-3080.Fy3Ui4/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3080/tmp/pre-ready-3080.xRYvmb/plan.md",
   "plan_sha256": "d215dc690c722f52fd6d1e7dba0a0c1e5d43d764724f503ce506853ebfa293f2",
   "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/3080/work-summary.md",
-  "timestamp": "20261205-031136",
+  "timestamp": "20261205-031212",
   "checks": [
     {
       "id": "P1",
@@ -114,8 +114,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "fix commit 2f2dd97b9c4532911390ab4d51a93e28ad324de4 is not on origin/issue-3080; push origin HEAD:issue-3080 first"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3080"
     }
   ]
 }
