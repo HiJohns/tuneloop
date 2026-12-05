@@ -1,0 +1,60 @@
+# build=1.0.bad880b0ed1e # commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32 # dirty=false
+GENERATED_AT_HEAD=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32
+# --- bash scripts/contract-tokens.sh --plan docs/evidence/2839/plan.md --verify (exit=0) ---
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+VERIFY_PASS_2839=1
+# --- negative control: drop CLIENT_STATUS in tmp copy (exit=1) ---
+MISS:R1:CLIENT_STATUS
+NEG_DETECTED_2839=1
+# --- bash scripts/contract-tokens.sh --plan docs/evidence/2849/plan.md --verify (exit=0) ---
+VERIFY_HIT=45
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+VERIFY_PASS_2849=1
+# --- negative control: drop BUILD_EXIT in tmp copy (exit=1) ---
+MISS:R1:BUILD_EXIT
+NEG_DETECTED_2849=1
+# --- bash scripts/contract-tokens.sh --plan docs/evidence/2992/plan.md --verify (exit=0) ---
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+VERIFY_PASS_2992=1
+# --- negative control: drop EXPECT_MATCH_ALLOW in tmp copy (exit=1) ---
+MISS:R1:EXPECT_MATCH_ALLOW
+NEG_DETECTED_2992=1
+# --- bash scripts/contract-tokens.sh --plan docs/evidence/3042/plan.md --verify (exit=0) ---
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+VERIFY_PASS_3042=1
+# --- negative control: drop TEST_EXIT in tmp copy (exit=1) ---
+MISS:R1:TEST_EXIT
+NEG_DETECTED_3042=1
+# --- bash scripts/contract-tokens.sh --plan docs/evidence/3047/plan.md --verify (exit=0) ---
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+VERIFY_PASS_3047=1
+# --- negative control: drop FIXTURE_INTEGRITY in tmp copy (exit=1) ---
+MISS:R1:FIXTURE_INTEGRITY
+NEG_DETECTED_3047=1
+VERIFY_MISS_TOTAL=0
+VERIFY_MISMATCH_TOTAL=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

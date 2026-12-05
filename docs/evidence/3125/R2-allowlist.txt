@@ -1,0 +1,19 @@
+# build=1.0.bad880b0ed1e # commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32 # dirty=false
+GENERATED_AT_HEAD=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32
+# --- frozen hits: 5 个 runner 在 scripts/tests/verify-runners-allowlist.txt 中的命中次数 ---
+scripts/verify-2839.sh	MISS
+scripts/verify-2849.sh	MISS
+scripts/verify-2992.sh	MISS
+scripts/verify-3042.sh	MISS
+scripts/verify-3047.sh	MISS
+# --- git diff origin/develop -- scripts/tests/verify-runners-allowlist.txt（空 = 未被放宽）---
+ALLOWLIST_COUNT=252
+ALLOWLIST_BASELINE=252
+FROZEN_HITS=0
+ALLOWLIST_DIFF_LINES=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

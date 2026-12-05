@@ -1,0 +1,34 @@
+# build=1.0.bad880b0ed1e # commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32 # dirty=false
+GENERATED_AT_HEAD=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32
+# scripts/verify-2839.sh: sources_lib=1 provenance=1 finish=1 selfcheck=1
+SOURCES_LIB_2839=1
+PROVENANCE_2839=1
+FINISH_2839=1
+SELFCHECK_2839=1
+# scripts/verify-2849.sh: sources_lib=1 provenance=1 finish=1 selfcheck=1
+SOURCES_LIB_2849=1
+PROVENANCE_2849=1
+FINISH_2849=1
+SELFCHECK_2849=1
+# scripts/verify-2992.sh: sources_lib=1 provenance=1 finish=1 selfcheck=1
+SOURCES_LIB_2992=1
+PROVENANCE_2992=1
+FINISH_2992=1
+SELFCHECK_2992=1
+# scripts/verify-3042.sh: sources_lib=1 provenance=1 finish=1 selfcheck=1
+SOURCES_LIB_3042=1
+PROVENANCE_3042=1
+FINISH_3042=1
+SELFCHECK_3042=1
+# scripts/verify-3047.sh: sources_lib=1 provenance=1 finish=1 selfcheck=1
+SOURCES_LIB_3047=1
+PROVENANCE_3047=1
+FINISH_3047=1
+SELFCHECK_3047=1
+SHAPE_MISMATCH=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

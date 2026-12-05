@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "issue": 3125,
+  "build": "1.0.bad880b0ed1e",
+  "commit": "bad880b0ed1ec133e11bc0ab67568dff3a4c9e32",
+  "dirty": false,
+  "plan_sha256": "822b260cafba864cc8b5a32d215eeba04692317afb227c2f7e9aac9f37c6e16f",
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3125.sh r1 > docs/evidence/3125/R1-guard.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3125/R1-guard.txt"
+      ],
+      "assert": "exit 0 且含 `RUNNERS_NONCOMPLIANT=0` `ALLOWLIST_SHRINK_OK=1` `UNLISTED_FAIL=1` `SELFTEST_EXIT=0` `RESULT: PASS`",
+      "actual": "PASS：docs/evidence/3125/R1-guard.txt 首行 provenance（build=1.0.bad880b0ed1e，commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32，dirty=false）。在改造后的工作树根执行 bash scripts/tests/test_verify_runners_use_lib.sh，exit=0，输出 RUNNERS_NONCOMPLIANT=0、ALLOWLIST_BASELINE=252、ALLOWLIST_COUNT=252、ALLOWLIST_SHRINK_OK=1、UNLISTED_FAIL=1、SELFTEST_EXIT=0、RESULT: PASS；产物实测 token：GUARD_EXIT=0、RUNNERS_NONCOMPLIANT=0、ALLOWLIST_SHRINK_OK=1、UNLISTED_FAIL=1、SELFTEST_EXIT=0；verify_lib_finish 对账 VERIFY_HIT=29 / VERIFY_MISS=0 / VERIFY_MISMATCH=0，末行 RESULT: PASS。",
+      "expected": "5 项均为期望值",
+      "negative": "任一 runner 未 source lib → 非合规计数非 0 且 `RESULT: FAIL`（R6 探针即该负例）",
+      "negative_result": "红绿实证（真实执行，2026-12-05，同一工作树）：修前（origin/develop ae80c2076）同一守卫得 RUNNERS_NONCOMPLIANT=5、SELFTEST_EXIT=1、RESULT: FAIL，指名 scripts/verify-2839.sh、scripts/verify-2849.sh、scripts/verify-2992.sh、scripts/verify-3042.sh、scripts/verify-3047.sh；修后同一命令得 RUNNERS_NONCOMPLIANT=0、SELFTEST_EXIT=0、RESULT: PASS。另由 R6 现场制造 tracked 但不 source lib 的探针 scripts/verify-3125-probe.sh，守卫再次转红（GUARD_RC=1、RUNNERS_NONCOMPLIANT=1），清理后回绿（POST_CLEAN_GUARD_RC=0），证明本行不是恒绿。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3125.sh r2 > docs/evidence/3125/R2-allowlist.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3125/R2-allowlist.txt"
+      ],
+      "assert": "exit 0 且含 `ALLOWLIST_COUNT=252` `ALLOWLIST_BASELINE=252` `FROZEN_HITS=0` `ALLOWLIST_DIFF_LINES=0`",
+      "actual": "PASS：docs/evidence/3125/R2-allowlist.txt 首行 provenance（commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32，dirty=false）。scripts/tests/verify-runners-allowlist.txt 去注释后条目数 252，头注 # baseline_count: 252；5 个 runner 逐条 grep -qxF 全部 MISS（FROZEN_HITS=0）；git diff origin/develop -- scripts/tests/verify-runners-allowlist.txt 为空（ALLOWLIST_DIFF_LINES=0）；实测 token：ALLOWLIST_COUNT=252、ALLOWLIST_BASELINE=252、FROZEN_HITS=0、ALLOWLIST_DIFF_LINES=0；verify_lib_finish 对账 VERIFY_HIT=29 / VERIFY_MISS=0 / VERIFY_MISMATCH=0，末行 RESULT: PASS。",
+      "expected": "4 项均为期望值",
+      "negative": "向 allowlist 追加任一 runner → 条目数超过 baseline，守卫只减不增判定转假",
+      "negative_result": "负例可判定性（未在本单执行写操作，属守卫内置判据）：若把任一 runner 追加进 allowlist，条目数 253 将超过头注 baseline_count 252，守卫 ALLOWLIST_SHRINK_OK 由 1 变 0 并使 SELFTEST_EXIT=1；同一 runner 一旦被冻结，R2 的 FROZEN_HITS 也会由 0 变 1 → 本行判红。本单对 allowlist 零改动（ALLOWLIST_DIFF_LINES=0），政策「只减不增」未被放宽。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3125.sh r3 > docs/evidence/3125/R3-runner-shape.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3125/R3-runner-shape.txt"
+      ],
+      "assert": "exit 0 且含 5 个 runner 的 `SOURCES_LIB_<N>=1` `PROVENANCE_<N>=1` `FINISH_<N>=1` `SELFCHECK_<N>=1`，以及 `SHAPE_MISMATCH=0`",
+      "actual": "PASS：docs/evidence/3125/R3-runner-shape.txt 首行 provenance（commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32，dirty=false）。对 scripts/verify-{2839,2849,2992,3042,3047}.sh 逐文件 grep：每个文件均命中 source/add 形态的 verify-lib.sh 接线、verify_lib_provenance、verify_lib_finish 与 selfcheck 模式；实测 token：SOURCES_LIB_<N>=1、PROVENANCE_<N>=1、FINISH_<N>=1、SELFCHECK_<N>=1（N∈{2839,2849,2992,3042,3047}，共 20 项）且 SHAPE_MISMATCH=0（共 21 项）；verify_lib_finish 对账 VERIFY_HIT=29 / VERIFY_MISS=0 / VERIFY_MISMATCH=0，末行 RESULT: PASS。",
+      "expected": "21 项均为期望值",
+      "negative": "从任一 runner 副本删掉 source 行（tmp 副本）→ 该 runner `SOURCES_LIB_<N>=0` 且 `SHAPE_MISMATCH>=1`",
+      "negative_result": "负例可判定性：从任一 runner 副本（tmp 副本，不改仓库文件）删掉 source 行后，SOURCES_LIB_<N> 由 1 变 0、SHAPE_MISMATCH 由 0 变为 ≥1 → 本行判红；这也是守卫扫描器的同一判定（R6 探针证明缺 source 行会同时被守卫与 R3 抓到）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3125.sh r4 > docs/evidence/3125/R4-contract-verify.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3125/R4-contract-verify.txt"
+      ],
+      "assert": "exit 0 且含 `VERIFY_PASS_2839=1` `VERIFY_PASS_2849=1` `VERIFY_PASS_2992=1` `VERIFY_PASS_3042=1` `VERIFY_PASS_3047=1` `VERIFY_MISS_TOTAL=0` `VERIFY_MISMATCH_TOTAL=0`",
+      "actual": "PASS：docs/evidence/3125/R4-contract-verify.txt 首行 provenance（commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32，dirty=false）。对 5 份历史计划 docs/evidence/{2839,2849,2992,3042,3047}/plan.md 跑 scripts/contract-tokens.sh --verify（不重跑任何业务模式）：五份均 exit=0 且 VERIFY: PASS，VERIFY_HIT 依次 18/45/33/23/18，VERIFY_MISS=0、VERIFY_MISMATCH=0；实测 token：VERIFY_PASS_<N>=1（5 项）、VERIFY_MISS_TOTAL=0、VERIFY_MISMATCH_TOTAL=0（共 7 项）；另对每份做 tmp 副本负例：删掉首行合同 token（CLIENT_STATUS / BUILD_EXIT / EXPECT_MATCH_ALLOW / TEST_EXIT / FIXTURE_INTEGRITY）后对账 exit=1 且出现 MISS:<行>:<token>，NEG_DETECTED_<N>=1（5 项）；verify_lib_finish 对账 VERIFY_HIT=29 / VERIFY_MISS=0 / VERIFY_MISMATCH=0，末行 RESULT: PASS。",
+      "expected": "7 项均为期望值",
+      "negative": "在产物副本里删掉一个合同 token 后对账 → 出现 `MISS:` 且 `VERIFY_PASS_<N>=0`（r4 用 tmp 副本自证）",
+      "negative_result": "负例（真实执行、产物内可见）：tmp 副本删 token 后对账给出 MISS:R1:CLIENT_STATUS（2839）、MISS:R1:BUILD_EXIT（2849）、MISS:R1:EXPECT_MATCH_ALLOW（2992）、MISS:R1:TEST_EXIT（3042）、MISS:R1:FIXTURE_INTEGRITY（3047）且 exit=1，NEG_DETECTED_<N> 均为 1；因此若改造后 runner 产物丢掉合同 token，VERIFY_PASS_<N> 会由 1 变 0、VERIFY_MISS_TOTAL>0 → 本行判红。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3125.sh r5 > docs/evidence/3125/R5-wiring.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3125/R5-wiring.txt"
+      ],
+      "assert": "exit 0 且含 `WIRING_2839=1` `WIRING_2849=1` `WIRING_2992=1` `WIRING_3042=1` `WIRING_3047=1` `WIRING_PROVENANCE=5` `WIRING_FAIL=0`",
+      "actual": "PASS：docs/evidence/3125/R5-wiring.txt 首行 provenance（commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32，dirty=false）。依次执行 bash scripts/verify-{2839,2849,2992,3042,3047}.sh selfcheck（只做接线自检，不触发 go/PG/node 与任何重命令）：5 次均 exit=0，stdout 均含 provenance 行 （# build=1.0.<fix> # commit=<fix> # dirty=...）与 RESULT: PASS；实测 token：WIRING_<N>=1（5 项）、WIRING_PROVENANCE=5、WIRING_FAIL=0（共 7 项）；verify_lib_finish 对账 VERIFY_HIT=29 / VERIFY_MISS=0 / VERIFY_MISMATCH=0，末行 RESULT: PASS。",
+      "expected": "7 项均为期望值",
+      "negative": "去掉某 runner 的 lib source 后其 `selfcheck` 非 0（`verify_lib_finish: command not found`）→ 该 `WIRING_<N>=0` 且 `WIRING_FAIL>=1`",
+      "negative_result": "负例可判定性：去掉某 runner 的 lib source 后其 selfcheck 会因 verify_lib_provenance/finish 未定义（command not found）非 0 退出且 stdout 无 provenance 行 → WIRING_<N>=0、WIRING_FAIL≥1 → 本行判红；同一缺失也会被 R3（SOURCES_LIB_<N>=0）与 R6（守卫判红）同时抓到。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3125.sh r6 > docs/evidence/3125/R6-negative.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3125/R6-negative.txt"
+      ],
+      "assert": "exit 0 且含 `PROBE_TRACKED=1` `GUARD_RC=1` `PROBE_NONCOMPLIANT=1` `PROBE_LISTED=1` `PROBE_CLEANED=1` `POST_CLEAN_GUARD_RC=0`",
+      "actual": "PASS：docs/evidence/3125/R6-negative.txt 首行 provenance（commit=bad880b0ed1ec133e11bc0ab67568dff3a4c9e32，dirty=false）。现场写入 scripts/verify-3125-probe.sh（不 source lib，只打印 PROBE_TOKEN=1 与 RESULT: PASS）并 git add -N 使其 tracked：git ls-files --error-unmatch 命中（PROBE_TRACKED=1）；守卫 exit=1（GUARD_RC=1）、RUNNERS_NONCOMPLIANT=1、FAIL 行逐字点名 scripts/verify-3125-probe.sh（PROBE_LISTED=1）；随后 git rm -f --cached + rm 清理，索引与工作树均无残留（PROBE_CLEANED=1），再跑守卫 exit=0（POST_CLEAN_GUARD_RC=0）；verify_lib_finish 对账 VERIFY_HIT=29 / VERIFY_MISS=0 / VERIFY_MISMATCH=0，末行 RESULT: PASS。",
+      "expected": "6 项均为期望值",
+      "negative": "探针清理失败（残留探针文件或 index 残留）→ 清理断言不成立，本行判红",
+      "negative_result": "负例（本行即负例本体，真实执行）：探针 tracked 且不 source lib 时守卫必须 exit=1 且点名该文件（实测 GUARD_RC=1、RUNNERS_NONCOMPLIANT=1、PROBE_LISTED=1）；若清理失败（探针文件残留或 index 残留），PROBE_CLEANED 变 0 → 本行判红；清理后守卫实测 POST_CLEAN_GUARD_RC=0，证明违规定位能力未被放宽。",
+      "pass": true
+    }
+  ]
+}
