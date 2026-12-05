@@ -959,12 +959,16 @@ API 来源：
 
 **顾客侧警告条**（`id_verify_status != verified` 且订单未发货时展示，**不阻断提交**）:
 
+**实现归属（#3105）**：两端共用同一组件 `frontend-mobile/src/components/VerifyWarningBar.jsx`，以 `surface` 入参区分形态（`'checkout'` 默认 / `'order'`）；H5 `/checkout` 与 weapp 结算页（`pages-weapp/checkout`，单件 + 批量）展示同文案同操作，不各写一份提示条。
+
 | 位置 | 触发状态 | 文案 | 操作 |
 |------|---------|------|------|
-| `/checkout`（确认订单页） | none/uploaded/rejected | 「请先完成实名核身，以免影响发货」 | 「去核身」→ 编辑资料页 |
-| `/checkout`（确认订单页） | pending_review | 「实名认证审核中，请等待审核通过后再下单」（**不阻断提交**，但下单/发货被 40310 拦截） | 「查看审核状态」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | none | 「请先完成实名认证与证件上传后才能下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | uploaded | 「实名认证审核中，审核通过后才能下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | rejected | 「实名核身审核未通过，请重新采集后下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | pending_review | 「实名认证审核中，请等待审核通过后再下单」（**不阻断提交**，但下单/发货被 40310 拦截；#3105 实现） | 「查看审核状态」→ 编辑资料页 |
 | `/order/:id`（订单详情，未发货） | none/uploaded/rejected | 同 checkout | 同上 |
-| `/order/:id`（订单详情，未发货） | pending_review | 「实名认证审核中」 | — |
+| `/order/:id`（订单详情，未发货） | pending_review | 「实名认证审核中」（#3105 实现） | — |
 | `/order/:id`（已发货） | 任意 | 不展示（履约已开始） | — |
 | verified | 任意 | 无警告 | — |
 

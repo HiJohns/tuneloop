@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "issue": 3105,
+  "build": "1.0.4875a5fa192b",
+  "commit": "4875a5fa192bd19e7ba9b39d5519427059b8dfea",
+  "dirty": false,
+  "plan_sha256": "b9d6e4587c35df80361ac7ea69613e9648a0015f80206e1213fab14f0e7b2f1b",
+  "environment": "isolated worktree (/tmp/opencode/tuneloop/wt-3105, branch issue-3105, base origin/develop 9467072002); Node v22.23.5 + vitest 2.1.9 (jsdom, @tarojs/components → src/taro-shim.js, @tarojs/taro → taro-stub) for R1/R2/R3; static doc/source assertions + ESLint for R4; 无后端 / 无 API / 无 DB / 无 migration；不跑全量套件（全量由 Gate-Board #2450 承担）",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "core-doc-check.md",
+    "core-update-audit.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3105.sh r1 > docs/evidence/3105/R1-h5-checkout.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3105/R1-h5-checkout.txt"
+      ],
+      "assert": "exit 0；首行 provenance；vitest render( + screen 用例通过；含 H5_PENDING_BAR=1、H5_PENDING_TEXT=1、H5_PENDING_ACTION=1、H5_PENDING_NAV=1、H5_PENDING_GOVERIFY_ABSENT=1、H5_VERIFIED_BAR=0、H5_REJECTED_BAR=1、H5_PREFIX_RED=1、H5_RENDER_ERRORS=0、VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "PASS：`scripts/page-smoke/verify-warning-bar-pending-3105.test.jsx` 在 jsdom 真实 `render(` 渲染 H5 `/checkout?id=inst-1`（`MemoryRouter` + `LocationProbe`，顾客 token，`/users/me` 桩 `id_verify_status=pending_review`）：页面出现长文案「实名认证审核中，请等待审核通过后再下单」（`H5_PENDING_BAR=1`、`H5_PENDING_TEXT=1`），「查看审核状态」控件可见（`H5_PENDING_ACTION=1`），`fireEvent.click` 后 `pathname=/profile/edit`（`H5_PENDING_NAV=1`），该条内不含「去核身」（`H5_PENDING_GOVERIFY_ABSENT=1`）；`verified` 零条（`H5_VERIFIED_BAR=0`）；`rejected` 仍为 #2040 红条 + 「重新采集」+「去核身」（`H5_REJECTED_BAR=1`）；修前 guard 的朴素副本对 pending_review 零渲染（`H5_PREFIX_RED=1`）；渲染期无 fatal console 错误（`H5_RENDER_ERRORS=0`）；vitest 退出 0（`VITEST_EXIT=0`）；末行 `RESULT: PASS`。",
+      "expected": "10 个 token 全为期望值",
+      "negative": "组件仍对 pending_review 早退 → H5_PENDING_BAR 变 0；缺按钮 → H5_PENDING_ACTION 变 0；跳错路径 → H5_PENDING_NAV 变 0；pending 混入「去核身」→ H5_PENDING_GOVERIFY_ABSENT 变 0；verified 也渲染 → H5_VERIFIED_BAR 变 1；rejected 样式/文案被改坏 → H5_REJECTED_BAR 变 0；自证用例失去判别力 → H5_PREFIX_RED 变 0；渲染抛错 → H5_RENDER_ERRORS 大于 0",
+      "negative_result": "红绿实证（真实执行，同一 runner）：把 4 个实现文件与 `docs/spec/ui/ui.md` 还原为修前形态（`git checkout HEAD^ -- <files>`，组件仍 `if (status === 'verified' || status === 'pending_review') return null`）后重跑 `bash scripts/verify-3105.sh r1`，同一 artifact 通道实测变为 `H5_PENDING_BAR=0`、`H5_PENDING_TEXT=0`、`H5_PENDING_ACTION=0`、`H5_PENDING_NAV=0`、`H5_PENDING_GOVERIFY_ABSENT=0`、`VITEST_EXIT=1`（该文件 6/10 用例失败），同时保留的语义守卫仍为 `H5_VERIFIED_BAR=0`、`H5_REJECTED_BAR=1`、`H5_PREFIX_RED=1`——说明断言不是恒真。还原修复版后 10/10 全绿、9 个 token 回到期望值。红产物与日志留在 tmp/red-3105-r1.log（本地复核物，不作证据提交）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3105.sh r2 > docs/evidence/3105/R2-weapp-checkout.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3105/R2-weapp-checkout.txt"
+      ],
+      "assert": "exit 0；首行 provenance；vitest render( + screen 用例通过；含 WEAPP_SINGLE_BAR=1、WEAPP_BATCH_BAR=1、WEAPP_PENDING_TEXT=1、WEAPP_PENDING_ACTION=1、WEAPP_PENDING_NAV=1、WEAPP_UPLOADED_BAR=1、WEAPP_PREFIX_RED=1、WEAPP_RENDER_ERRORS=0、VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "PASS：同一用例文件的 weapp 结算页两形态（`SingleCheckout` `/weapp-checkout?id=inst-1` 与 `BatchCheckout` `/weapp-checkout`，`env.isMiniProgram=true` 经 `Object.defineProperty` 逐用例切换，不改产品代码）在 `pending_review` 下各出现长文案与「查看审核状态」（`WEAPP_SINGLE_BAR=1`、`WEAPP_BATCH_BAR=1`、`WEAPP_PENDING_TEXT=1`、`WEAPP_PENDING_ACTION=1`）；`vi.spyOn(Taro,'navigateTo')` 断言点击参数为 `{ url: '/pages-weapp/profile/edit/index' }`（`WEAPP_PENDING_NAV=1`，不是 H5 短路径）；`uploaded` 仍走 #2040 既有文案「实名认证审核中，审核通过后才能下单」（`WEAPP_UPLOADED_BAR=1`）；修前 guard 的朴素副本零渲染（`WEAPP_PREFIX_RED=1`）；渲染期无 fatal console 错误（`WEAPP_RENDER_ERRORS=0`）；vitest 退出 0（`VITEST_EXIT=0`）；末行 `RESULT: PASS`。",
+      "expected": "9 个 token 全为期望值",
+      "negative": "只改 H5 未改 weapp → WEAPP_SINGLE_BAR 或 WEAPP_BATCH_BAR 变 0；weapp 用短路径 → WEAPP_PENDING_NAV 变 0；缺按钮 → WEAPP_PENDING_ACTION 变 0；uploaded 文案被换成 pending 文案 → WEAPP_UPLOADED_BAR 变 0；自证用例失去判别力 → WEAPP_PREFIX_RED 变 0；渲染抛错 → WEAPP_RENDER_ERRORS 大于 0",
+      "negative_result": "红绿实证（真实执行）：修前 weapp 结算页完全无条，同一 runner 在修前树上得到 `WEAPP_SINGLE_BAR=0`、`WEAPP_BATCH_BAR=0`、`WEAPP_PENDING_TEXT=0`、`WEAPP_PENDING_ACTION=0`、`WEAPP_PENDING_NAV=0`、`WEAPP_UPLOADED_BAR=0`、`VITEST_EXIT=1`（`WEAPP_PREFIX_RED=1` 保持 1，证明判定函数没有恒绿）；还原修复版后 9 个 token 全部回到期望值。红产物留在 tmp/red-3105-r2.log（本地复核物，不作证据提交）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3105.sh r3 > docs/evidence/3105/R3-order-detail.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3105/R3-order-detail.txt"
+      ],
+      "assert": "exit 0；首行 provenance；vitest render( + screen 用例通过；含 ORDER_H5_BAR=1、ORDER_WEAPP_BAR=1、ORDER_SHORT_TEXT=1、ORDER_NO_LONG_TEXT=1、ORDER_ACTION_ABSENT=1、ORDER_SHIPPED_BAR=0、ORDER_RENDER_ERRORS=0、VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "PASS：订单详情两端在 `status='paid'` + `user_id_verify_status='pending_review'` 下各渲染短文案「实名认证审核中」（H5 `ORDER_H5_BAR=1`、weapp `ORDER_WEAPP_BAR=1`、`ORDER_SHORT_TEXT=1`），两端均不含 checkout 长文案「请等待审核通过后再下单」（`ORDER_NO_LONG_TEXT=1`）、均无「查看审核状态」（`ORDER_ACTION_ABSENT=1`）；`status='shipped'` 时两端零条（`ORDER_SHIPPED_BAR=0`，既有`paid/pending_shipment` 门控未被放宽）；渲染期无 fatal console 错误（`ORDER_RENDER_ERRORS=0`）；vitest 退出 0（`VITEST_EXIT=0`）；末行 `RESULT: PASS`。",
+      "expected": "8 个 token 全为期望值",
+      "negative": "订单详情误用 checkout 形态 → ORDER_NO_LONG_TEXT 变 0 或 ORDER_ACTION_ABSENT 变 0；漏改 weapp 副本 → ORDER_WEAPP_BAR 变 0；放宽已发货门控 → ORDER_SHIPPED_BAR 变 1；短文案被替换 → ORDER_SHORT_TEXT 变 0；渲染抛错 → ORDER_RENDER_ERRORS 大于 0",
+      "negative_result": "红绿实证（真实执行）：修前订单详情被组件短路，同一 runner 得到 `ORDER_H5_BAR=0`、`ORDER_WEAPP_BAR=0`、`ORDER_SHORT_TEXT=0`、`ORDER_NO_LONG_TEXT=0`、`ORDER_ACTION_ABSENT=0`、`VITEST_EXIT=1`（`ORDER_SHIPPED_BAR=0` 始终为 0，说明该负例在修前修后都没有变化，不能单独证明修复）；还原修复版后 8 个 token 全部回到期望值。红产物留在 tmp/red-3105-r3.log（本地复核物，不作证据提交）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3105.sh r4 > docs/evidence/3105/R4-doc-lint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3105/R4-doc-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；静态结构断言命中；含 DOC_CHECKOUT_PENDING_ROW=1、DOC_PENDING_ACTION=1、DOC_ORDER_PENDING_ROW=1、DOC_THREE_STATES=1、DOC_BOTH_PLATFORMS=1、SRC_PENDING_TEXT_MATCH=1、SRC_PENDING_NOT_NULL=1、ESLINT_EXIT=0、LINT_NO_UNDEF=0；末行 RESULT: PASS",
+      "actual": "PASS：`docs/spec/ui/ui.md` §2.6.2b 按内容锚定（不引用会漂移的行号）截取后逐行断言：checkout `pending_review` 行含长文案（`DOC_CHECKOUT_PENDING_ROW=1`）与「查看审核状态」（`DOC_PENDING_ACTION=1`）；`/order/:id` `pending_review` 行含短文案且操作列为 `—`（`DOC_ORDER_PENDING_ROW=1`）；`none`/`uploaded`/`rejected` 三行 as-built 文案各命中（`DOC_THREE_STATES=1`）；表头下「实现归属（#3105）」句同时点名共享组件与 weapp 结算页（`DOC_BOTH_PLATFORMS=1`）；组件源码三个文案常量与文档逐字一致（`SRC_PENDING_TEXT_MATCH=1`），且不再有 `'verified' || status === 'pending_review'` 早退、改为 `if (status === 'verified') return null`（`SRC_PENDING_NOT_NULL=1`）；两份订单详情均显式 `surface=\"order\"`（`SURFACE_ORDER=1`）；5 个变更前端文件 ESLint 退出 0（`ESLINT_EXIT=0`）且 no-undef 命中 0（`LINT_NO_UNDEF=0`）；末行 `RESULT: PASS`。",
+      "expected": "9 个 token 全为期望值",
+      "negative": "文档未写 checkout 长文案行 → DOC_CHECKOUT_PENDING_ROW 变 0；缺「查看审核状态」→ DOC_PENDING_ACTION 变 0；order 行缺短文案或 — → DOC_ORDER_PENDING_ROW 变 0；三态文案未记录 → DOC_THREE_STATES 变 0；未标注两端范围 → DOC_BOTH_PLATFORMS 变 0；源码文案与文档不一致 → SRC_PENDING_TEXT_MATCH 变 0；仍保留 pending 早退 → SRC_PENDING_NOT_NULL 变 0；ESLint 报 no-undef → LINT_NO_UNDEF 大于 0",
+      "negative_result": "红绿实证（真实执行）：修前文档仍写单一旧句「请先完成实名核身，以免影响发货」、组件仍对 `pending_review` 早退，同一 runner 得到 `DOC_THREE_STATES=0`、`DOC_BOTH_PLATFORMS=0`、`DOC_OLD_SENTENCE_REMOVED=0`、`SRC_PENDING_TEXT_MATCH=0`、`SRC_PENDING_NOT_NULL=0`、`SURFACE_ORDER=0`（`DOC_CHECKOUT_PENDING_ROW` / `DOC_PENDING_ACTION` / `DOC_ORDER_PENDING_ROW` 在修前本就为 1——这两行规格已存在，本单只是把实现补齐，故不能靠它们单独证明修复）。还原修复版后 9 个 token 全部回到期望值。红产物留在 tmp/red-3105-r4.log（本地复核物，不作证据提交）。",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f"
+}
