@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3081,
-  "build": "1.0.d73bf241c7a0",
-  "commit": "d73bf241c7a094e5accd2ef3eedf373f225267ee",
+  "build": "1.0.a23c3f954967",
+  "commit": "a23c3f954967640b5592c062a6dc5a733a4efdaa",
   "dirty": false,
   "plan_sha256": "3559c29a0e2096190541bef098550c1a08ff37aa192a7e93d941e8c4ccfaf35f",
   "environment": "isolated worktree (branch issue-3081, base origin/develop 6c986da08); Node v22.23.5 + vitest (jsdom, @tarojs/components → src/taro-shim.js) for R1/R4; Node v22.23.5 + Taro `npm run build:weapp` 产物签名窗口探针 for R2; 静态文档断言 for R3; ESLint（含 `--no-ignore` 覆盖被忽略的页冒烟用例）for R5; 无后端 / 无 API / 无 DB / 无 migration；不跑全量套件（全量由 Gate-Board #2450 承担）",
@@ -50,10 +50,10 @@
         "docs/evidence/3081/R3-docs.txt"
       ],
       "assert": "exit 0；首行 provenance；含 `DOCS_EXIT=0`、`UI_NOTICE_SPEC=1`、`UI_NOTICE_SHARED=1`、`UI_NOTICE_OLD_SPLIT_REMOVED=1`；末行 `RESULT: PASS",
-      "actual": "PASS：按内容锚定截取 `docs/spec/ui/ui.md` 的「**下单页协议提示（#2273）**」段与其后的「**样式**」段（不引用行号，避免漂移）：协议提示段命中 `13px` / `字重 500` / `行高 20px` / `#C21838` / `下外边距 8px` 五处口径且指向 `noticeStyles.mjs`；样式段命中 `noticeStyles.mjs` / `共用` / `仅对齐` / `13px / 500 / 20px / #C21838` 四处共享 base 表述；全文不再出现旧的「12px 常规字重，与物流费提醒的 13px 中等字重区分」与「居中灰色纯文本」。`DOCS_EXIT=0`，末行 `RESULT: PASS`。",
+      "actual": "PASS：按内容锚定截取 `docs/spec/ui/ui.md` 的「**下单页协议提示（#2273）**」段与其后的「**样式**」段（不引用行号，避免漂移）：协议提示段命中 `13px` / `字重 500` / `行高 20px` / `#C21838` / `下外边距 8px` 五处口径且指向 `noticeStyles.mjs`（5/5）；样式段命中 `noticeStyles.mjs` / `共用` / `仅对齐` / `13px / 500 / 20px / #C21838` 四处共享 base 表述（4/4）；全文不再出现旧的「12px 常规字重，与物流费提醒的 13px 中等字重区分」与「居中灰色纯文本」。**Round 1 Bug 1 追加的负例**：对 §2.22 全文按句子（`。` / 换行）切分，凡含「归还页」的句子不得出现 `#C21838`（`RETURN_PAGE_BRAND=0`），且至少一句点明归还页仍是 `#ef4444` / `text-red-500`（`RETURN_PAGE_RED=1`）→ `UI_NOTICE_RETURN_SEPARATED=1`；`DOCS_EXIT=0`，末行 `RESULT: PASS`。",
       "expected": "4 个 token 全为期望值",
       "negative": "未改协议提示口径（仍写 12px/`#a1a1aa`）→ `UI_NOTICE_SPEC` 变 0；未写「两处共用同一 base」→ `UI_NOTICE_SHARED` 变 0；仍保留「12px 常规字重…区分」→ `UI_NOTICE_OLD_SPLIT_REMOVED` 变 0",
-      "negative_result": "红绿实证（真实执行，同一 runner）：首次写入时把协议提示段与「样式」段分隔提取（只取到协议提示段），实测 `UI_NOTICE_SHARED=0` / `DOCS_EXIT=1`（对真实文档判红）；改为同时截取后续「**样式**」段后为 1。同理保留旧「12px 与 13px 区分」句子或「居中灰色纯文本」表述会让 `UI_NOTICE_OLD_SPLIT_REMOVED` 归 0（runner 显式检查这两个短语是否仍存在于文档全文）。",
+      "negative_result": "红绿实证（真实执行，同一 runner）：首次写入时把协议提示段与「样式」段分隔提取（只取到协议提示段），实测 `UI_NOTICE_SHARED=0` / `DOCS_EXIT=1`（对真实文档判红）；改为同时截取后续「**样式**」段后为 1。同理保留旧「12px 与 13px 区分」句子或「居中灰色纯文本」表述会让 `UI_NOTICE_OLD_SPLIT_REMOVED` 归 0（runner 显式检查这两个短语是否仍存在于文档全文）。**Round 1 Bug 1 的红绿实证（真实执行）**：把 `docs/spec/ui/ui.md` 还原为修前形态（`git show d73bf241c:docs/spec/ui/ui.md`，即审计点名的「归还页 = 品牌红 #C21838」形态）后在同一 artifact 路径重跑 `bash scripts/verify-3081.sh r3` → 退出码 1、`RETURN_PAGE_RED=0` / `RETURN_PAGE_BRAND=1` / `UI_NOTICE_RETURN_SEPARATED=0` / `DOCS_EXIT=1`、末行 `RESULT: FAIL`，对账输出 `VALUE_MISMATCH:R3:DOCS_EXIT expected=0 actual=1`（红产物与红对账留在 tmp/red-r3-return.txt，属本地复核物，不作证据提交）；换回主语分离的文档后 `RETURN_PAGE_RED=1` / `RETURN_PAGE_BRAND=0` / `UI_NOTICE_RETURN_SEPARATED=1` / `DOCS_EXIT=0` / `RESULT: PASS`。",
       "pass": true
     },
     {

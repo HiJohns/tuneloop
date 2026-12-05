@@ -1,7 +1,7 @@
-# build=1.0.d73bf241c7a0 # commit=d73bf241c7a094e5accd2ef3eedf373f225267ee # dirty=false
-GENERATED_AT_HEAD=d73bf241c7a094e5accd2ef3eedf373f225267ee
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a6a773db at_ms=1796441893149 wait_ms=162
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a6a773db wait_ms=162
+# build=1.0.a23c3f954967 # commit=a23c3f954967640b5592c062a6dc5a733a4efdaa # dirty=false
+GENERATED_AT_HEAD=a23c3f954967640b5592c062a6dc5a733a4efdaa
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796443268969 wait_ms=174
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=174
 
 /tmp/opencode/tuneloop/wt-3081/frontend-mobile/scripts/page-smoke/checkout-notice-styles-3081.test.jsx
   0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
@@ -22,9 +22,9 @@ GENERATED_AT_HEAD=d73bf241c7a094e5accd2ef3eedf373f225267ee
 
 ✖ 11 problems (0 errors, 11 warnings)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796441894951 hold_ms=1802
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a6a773db at_ms=1796441895223 wait_ms=-372
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a6a773db wait_ms=-372
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796443271835 hold_ms=2866
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796443272124 wait_ms=174
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=174
 
 /tmp/opencode/tuneloop/wt-3081/frontend-mobile/scripts/page-smoke/checkout-notice-styles-3081.test.jsx
   216:25  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
@@ -32,7 +32,7 @@ GENERATED_AT_HEAD=d73bf241c7a094e5accd2ef3eedf373f225267ee
 
 ✖ 2 problems (0 errors, 2 warnings)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796441896245 hold_ms=1022
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796443273470 hold_ms=1346
 LINT_FILE=frontend-mobile/src/utils/noticeStyles.mjs
 LINT_FILE=frontend-mobile/src/pages/Checkout.jsx
 LINT_FILE=frontend-mobile/src/pages-weapp/Checkout.jsx
