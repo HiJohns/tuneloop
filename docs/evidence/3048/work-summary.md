@@ -1,11 +1,74 @@
 # Work Summary — #3048 首页价格模式切换服务端排序 + 50/页无限滚动 + 口径文档
 
-- **Round**: Rev 1（首轮实现）→ Round 2 fixreview（审计 Bug 1–4）→ Round 3 fixreview（审计 Round 2 的 Bug 1–3）
-- **fix commit（round 3，本单最新）**: b0737213cf60e00d2d33b4e3b44a78599f7c1741
+- **Round**: Rev 1（首轮实现）→ Round 2 fixreview（审计 Bug 1–4）→ Round 3 fixreview（审计 Round 2 的 Bug 1–3）→ Round 4 fixreview（审计 Round 3 的 2 个卡点）
+- **fix commit（round 4，本单最新）**: 02a80576347f6bb91fd0ade9f0fee2182b939393（merge commit，parents = 001c06a95 + e7580721f）
+- **round 3 fix commit**: b0737213cf60e00d2d33b4e3b44a78599f7c1741
 - **round 2 fix commit**: 3a08dadffe7432570787ddbba64ec11f5d12274a
 - **round 1 fix commit**: 2076da747b4c68d64b680ce64905b11331fb5a42
-- **branch / worktree**: issue-3048（base origin/develop = 825c2cb31，含依赖 #3047 的合入）；隔离 worktree；工具链 Node v22.23.5
+- **branch / worktree**: issue-3048（本轮已并入 origin/develop = e7580721f，含 #3056 的 half-up 口径与 17→22 行夹具）；隔离 worktree；工具链 Node v22.23.5
 - **Remote**: origin/issue-3048（fix + 证据均已 push；P13 结果见下方 gate 报告）
+
+## Round 4（/fixreview：审计 Round 3 的 2 个卡点，2/2）
+
+| 审计卡点（Round 3 Audit — REJECTED 2026-12-04T15:51Z） | 处置 | 证据 |
+|---|---|---|
+| 1. 分支未与已合入的依赖 #3056 集成（`git merge-tree` 报 `frontend-mobile/src/utils/homeSort.js` 内容冲突） | `git merge --no-edit origin/develop`（e7580721f），唯一冲突文件按「采纳 develop 的 pricing.js import + roundYuanHalfUpTwo 用法；保留本单 D1 的删除意图（stableTuple / compareStable / sortHomeInstruments 不恢复，`SORT_PAGE_SIZE` 仍 50，planPriceFetchPages 仍删除）」解决；merge commit = 02a805763 | 下方「冲突解决明细」 |
+| 2. 合并后冻结断言 `PRICE_MISMATCH=0` 实测 2（SN-015 1.005→1.00、SN-016 2.675→2.67） | 不改合同：改用 #3056 的十进制 half-up `roundYuanHalfUpTwo`（= PG `ROUND(numeric,2)`），并用 develop 合入的 22 行夹具重生成产物 → `PRICE_MISMATCH=0`、`FIXTURE_ROWS=22` | docs/evidence/3048/R2-js-contract.txt |
+
+**价格口径采用方式（Owner 2026-12-05 裁定：以 #3056 为准）**
+
+- 取整实现：frontend-mobile/src/utils/homeSort.js 第 97 行（`frontend-mobile/src/utils/homeSort.js`）的
+  getHomeDisplayPrice 由 Number(raw.toFixed(2)) 改为 roundYuanHalfUpTwo(raw)；第 6 行 import 引入
+  roundYuanHalfUpTwo（来源 `frontend-mobile/src/utils/pricing.js`）。
+- **只有一处实现**：H5（frontend-mobile/src/pages/Home.jsx 第 45 行）与 weapp
+  （frontend-mobile/src/pages-weapp/Home.jsx 第 79 行）都调用同一模块的 getHomeDisplayPrice，
+  两份 Home 文件内均无第二份取整（grep toFixed(2) 于两文件为空）。
+- 计价**语义**未变（阶梯最小日均价 / daily_rate_cents 回退 / 保留 2 位），只把「2 位」的取整方式从
+  二进制 toFixed 换成十进制 half-up —— 这正是 #3056 的 D1 口径，#3048 消费它。
+
+**冲突解决明细（`frontend-mobile/src/utils/homeSort.js`）**
+
+1. import 块：合并为 `import { getMinTierDailyRateYuan, roundYuanHalfUpTwo } from './pricing.js'`，注释同时标注两个 `node --test` 入口。
+2. getHomeDisplayPrice：采用 develop 侧实现（half-up），本单不保留 toFixed。
+3. 文件尾：develop 侧新增的 stableTuple / compareStable / sortHomeInstruments **不恢复**（本单 D1：排序唯一 owner = 服务端 #3047）。
+   develop 的 frontend-mobile/src/utils/homeSort3056.test.mjs 以 typeof 守卫探测该符号并在缺席时降级（SORT_HELPER_PRESENT=0），
+   因此删除不会破坏 #3056 的证据脚本。
+4. `SORT_PAGE_SIZE` 保持 50（develop 侧仍为 100，属依赖方未改；本单 D4 不变）。
+
+**`DEAD_HELPERS` 判定范围收敛（`frontend-mobile/src/utils/homeSort3048.test.mjs`）**
+
+- 现象：合并后 `DEAD_HELPERS=1`，命中项只有 develop 新增的 homeSort3056.test.mjs（3 处 homeSort.sortHomeInstruments() 的**守卫式探测**）。
+- 处置：扫描跳过 test/spec 后缀文件（探针允许探测已退役的可选符号）；**生产源码**（Home.jsx / homeSort.js / homeListCache.js 等）
+  的调用/导入/导出仍逐文件扫描并判红；模块导出检查（typeof homeSort[name] === 'function'）保持无条件。
+- 合同 token 与期望值**未变**（`DEAD_HELPERS=0`），仅判定范围收敛；红绿见下节 N2a/N2b。
+
+**红绿实证（本轮）**
+
+```
+# 红：把 getHomeDisplayPrice 退回 Number(raw.toFixed(2)) 并恢复两个死 helper 导出
+bash scripts/verify-3048.sh r2 > docs/evidence/3048/R2-js-contract.txt
+TEST_EXIT=1
+FIXTURE_ROWS=22  FIXTURE_INTEGRITY=0  PRICE_MISMATCH=2  CACHE_KEY_MODE=1  DEAD_HELPERS=1
+VALUE_MISMATCH:R2:FIXTURE_INTEGRITY expected=1 actual=0
+VALUE_MISMATCH:R2:PRICE_MISMATCH expected=0 actual=2
+VALUE_MISMATCH:R2:DEAD_HELPERS expected=0 actual=1
+RESULT: FAIL
+
+# 绿：还原为 half-up + 删除死 helper（本提交状态）
+bash scripts/verify-3048.sh r2 > docs/evidence/3048/R2-js-contract.txt
+FIXTURE_ROWS=22  FIXTURE_INTEGRITY=1  PRICE_MISMATCH=0  CACHE_KEY_MODE=1  DEAD_HELPERS=0
+RESULT: PASS
+```
+
+（`PRICE_MISMATCH=2` 与 Round 3 审计报的两行完全一致：SN-015 1.005、SN-016 2.675；22 行夹具含 SN-017 1.004 → 1.0 作非进位对照。）
+
+**产物重生成与 provenance**
+
+- 四行均在 fix commit `02a80576347f6bb91fd0ade9f0fee2182b939393` 的**干净工作树**上重生成：首行
+  `# build=1.0.02a80576347f # commit=02a80576347f… # dirty=false`，`GENERATED_AT_HEAD=02a80576347f…`，末行 RESULT: PASS。
+- 受本轮代码变更影响的产物：R2（价格口径 + 夹具 17→22 行）、R1/R3/R4（同一 fix commit 重生成；R3 用例数 17→19，
+  因 #3056 侧新增的 R2b 回归用例随分支一并存在）。
+- `scripts/contract-tokens.sh --plan docs/evidence/3048/plan.md --issue 3048 --verify` → `VERIFY_HIT=23 / MISS=0 / MISMATCH=0 / VERIFY: PASS`。
 
 ## 审计意见 → 修复项（n/n，4/4）
 
@@ -140,36 +203,39 @@ grep -rlE '<(div|span|img|button|input|textarea|p|select|a)\b' frontend-mobile/d
 
 | 行 | 结果 | 产物 | provenance |
 |---|---|---|---|
-| R1 | PASS | docs/evidence/3048/R1-doc-contract.txt | build=1.0.b0737213cf60 / commit=b0737213c… / dirty=false |
-| R2 | PASS | docs/evidence/3048/R2-js-contract.txt | 同上 |
+| R1 | PASS | docs/evidence/3048/R1-doc-contract.txt | build=1.0.02a80576347f / commit=02a80576347f… / dirty=false |
+| R2 | PASS | docs/evidence/3048/R2-js-contract.txt | 同上（FIXTURE_ROWS=22 / PRICE_MISMATCH=0 / DEAD_HELPERS=0） |
 | R3 | PASS | docs/evidence/3048/R3-ui-home-sort.txt | 同上 |
 | R4 | PASS | docs/evidence/3048/R4-eslint.txt | 同上 |
 
 - scripts/contract-tokens.sh 对账：每份 artifact 末尾 VERIFY_HIT=23 / MISS=0 / MISMATCH=0 / VERIFY: PASS。
-- docs/evidence/3048/evidence.json：4 行 pass=true、dirty=false、build=1.0.b0737213cf60、commit=b0737213c…、plan_sha256=bea9e136dbde…（Accepted Plan 未变）。
+- docs/evidence/3048/evidence.json：4 行 pass=true、dirty=false、build=1.0.02a80576347f、commit=02a80576347f…、plan_sha256=bea9e136dbde…（Accepted Plan 未变）。
 
 ## 未改动的部分（避免越界）
 
 - 未改 homeSort.js / homeListCache.js 的既有导出语义（SORT_PAGE_SIZE=50、SORT_QUERY、键含 mode 保持）。
 - 未改三态胶囊 52×32、回顶、跨分类保留、重挂载恢复默认、11 键裁剪、默认模式 50 条/页无限滚动。
-- 未改验收工具/规则（scripts/verify-lib.sh、scripts/contract-tokens.sh 未改）；scripts/verify-3048.sh 仅增强既有 stale 正则，合同 token 集合不变（6/5/11/2 未增删）。
-- 未改后端（sort 实现与夹具归 #3047）；未复制夹具。
+- 未改验收工具/规则（scripts/verify-lib.sh、scripts/contract-tokens.sh 未改）；Round 4 未改 scripts/verify-3048.sh；合同 token 集合与期望值不变（6/5/11/2 未增删，`PRICE_MISMATCH=0` 未放宽）。
+- 未改 `getHomeDisplayPrice` 的计价语义（阶梯最小日均价 / daily_rate_cents 回退 / 保留 2 位），Round 4 只把取整方式换成 #3056 的十进制 half-up。
+- 未改后端（sort 实现与夹具归 #3047/#3056）；未复制夹具（只读消费 backend/testdata/public_instruments_price_sort.json）。
+- 未改 Accepted Plan 的 `## Evidence Contract` / `### 4. Verification Matrix` / `### Files`（plan.md 未改动，plan-source.sh --fresh 仍 FRESH）。
 
 ## Pre-ready gate
 
 - 命令：pre-ready-check.sh 3048 --summary-file docs/evidence/3048/work-summary.md --changed-files docs/evidence/3048/changed-files.txt --evidence-file docs/evidence/3048/evidence.json --report docs/evidence/3048/pre-ready-3048.json
 - 结果与各项 PASS/NA 明细：docs/evidence/3048/pre-ready-3048.json（提交前以 --dry-run 校过 P12/P6，静态项通过后才启动后续检查）。
 - Round 3：RESULT: PASS（P1/P2/P3/P6/P11/P12/P13/P14/P17/P19/P20 PASS；P4 WARN 子任务未传 --affected-cmd；P5 N/A 子任务全量归父/批次 gate）。
+- Round 4：RESULT: PASS（同项口径；P3 已按「摘要内反引号 token 必须为可解析路径」重写本轮引用；P13 先 push 后复跑）。
 
 ## 根因分类（必填）
 
 - [x] 执行（实现 / 证据形态）
-- 计划 / 输入 / 工具：不适用。Round 2 的 Bug 1 是重构时把无条件校验收窄为「仅非 append」的执行缺陷；Bug 4 是断言形态不保真；Bug 2 是文档同文件内残留；Bug 3 是证据承接方过期（证据形态）。Round 3 的 Bug 1/2 是状态机不完整（身份与提交的原子性：列表身份只在应用时更新、标签只在应用后提交），Bug 3 是产物 provenance 的生成时机（在未提交的树上生成后又被 amend）。均未改 Accepted Plan / 矩阵 / 合同。
+- 计划 / 输入 / 工具：不适用。Round 2 的 Bug 1 是重构时把无条件校验收窄为「仅非 append」的执行缺陷；Bug 4 是断言形态不保真；Bug 2 是文档同文件内残留；Bug 3 是证据承接方过期（证据形态）。Round 3 的 Bug 1/2 是状态机不完整（身份与提交的原子性：列表身份只在应用时更新、标签只在应用后提交），Bug 3 是产物 provenance 的生成时机（在未提交的树上生成后又被 amend）。Round 4 的 2 个卡点属依赖未集成（分支未并入已合入的 #3056）+ 价格口径承接（toFixed 二进制取整 vs #3056 十进制 half-up），Owner 已裁定以 #3056 为准。均未改 Accepted Plan / 矩阵 / 合同。
 
 ## 两轮升级（命中时必填）
 
-- 同一验收行连续失败轮次：2（矩阵行 B4+B5+B6 的交互行在 Round 1、Round 2 各失败一次）
-- 是否已停止最小补丁并要求更新计划/矩阵：否 —— 两轮失败均由**实现状态机**引起（先少校验、后少回滚），合同/期望值/夹具口径自始未变且审计未要求改计划；Round 3 已把「身份只在应用时更新 + 只在应用后提交标签」写进实现，并以两个回归用例钉死（缺陷版必红）。若该行再次失败，将按 §8 走 `plan_gap` 回 Architect。
+- 同一验收行连续失败轮次：R2（B2+B3 契约层）连续 2 轮（Round 3 审计发现 `PRICE_MISMATCH=2` 后 Round 4 修复）；B4+B5+B6 交互行在 Round 1、Round 2 各失败一次。
+- 是否已停止最小补丁并要求更新计划/矩阵：否 —— 两轮失败均由**实现状态机**引起（先少校验、后少回滚），合同/期望值/夹具口径自始未变且审计未要求改计划；Round 3 已把「身份只在应用时更新 + 只在应用后提交标签」写进实现，并以两个回归用例钉死（缺陷版必红）。若该行再次失败，将按 §8 走 `plan_gap` 回 Architect。Round 4 的修复不是放宽容差，而是承接依赖方口径（#3056 half-up）+ 用依赖方夹具重生成，故不触发计划更新。
 
 ## Acceptance Gaps (split out)
 
