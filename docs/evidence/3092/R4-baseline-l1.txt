@@ -1,0 +1,26 @@
+# build=1.0.564386335842 # commit=564386335842dbebf9d54b45298fde76f9ca2015 # dirty=false
+# R4_BASE_REF=88a77da8f01d12abd37978f9b3743969dc3a552c (trunk-aligned) BASE_REF=3ad3e2a61e526ec7352031289802500a49a9996d^ (legacy)
+# legacy BASE_REF baseline numstat(added/removed)=8/66
+# BASELINE_REMOVED_ROW=backend/handlers/site.go|failed to get site: 
+# BASELINE_REMOVED_ROW=backend/handlers/site.go|failed to query nearby sites: 
+# BASELINE_REMOVED_ROW=backend/handlers/site.go|lat and lng are required
+# BASELINE_REMOVED_ROW=backend/handlers/technician_profile.go|failed to list technicians
+# BASELINE_REMOVED_ROW=backend/handlers/technician_profile.go|technician not found
+# BASELINE_COUNT_DECREMENT=backend/handlers/settings.go|setting key is required|4->3
+# BASELINE_COUNT_DECREMENT=backend/handlers/site.go|site id is required|3->2
+# BASELINE_COUNT_DECREMENT=backend/handlers/site.go|site not found|5->4
+BASELINE_ADDED_ROWS=0
+BASELINE_REMOVED_ROWS=5
+BASELINE_COUNT_DECREMENTS=3
+BASELINE_UNRELATED_ROWS_CHANGED=0
+BASELINE_SETTINGS_KEY_COUNT=3
+BASELINE_SITE_ID_COUNT=2
+BASELINE_SITE_NOT_FOUND_COUNT=4
+# L1_KEY_KEPT=setting key is required
+# L1_KEY_KEPT=site not found
+# L1_KEYS_KEPT=2 L1_KEYS_ABSENT=6
+L1_KEYS_KEPT=2
+L1_KEYS_ABSENT=6
+# FRONTEND_FILES_CHANGED=0
+FRONTEND_FILES_CHANGED=0
+RESULT: PASS
