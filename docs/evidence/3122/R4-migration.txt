@@ -1,0 +1,22 @@
+# build=1.0.b313b115ead6 # commit=b313b115ead66595eee31cedfe85cdf152151e01 # dirty=false
+GENERATED_AT_HEAD=b313b115ead66595eee31cedfe85cdf152151e01
+## migration artifacts
+UP=backend/database/migrations/20261205001_staff_invite_request_payload_3122.up.sql
+DOWN=backend/database/migrations/20261205001_staff_invite_request_payload_3122.down.sql
+9:ALTER TABLE staff_invites ADD COLUMN IF NOT EXISTS request_payload jsonb;
+11:ALTER TABLE staff_invites ADD COLUMN IF NOT EXISTS result_user_id uuid;
+2:ALTER TABLE staff_invites DROP COLUMN IF EXISTS request_payload;
+4:ALTER TABLE staff_invites DROP COLUMN IF EXISTS result_user_id;
+499:	{20261205001, "staff_invites", "request_payload", "成员申请结构化字段列（#3122）"},
+500:	{20261205001, "staff_invites", "result_user_id", "审批建号结果用户列（#3122）"},
+MIG_UP_EXISTS=1
+MIG_DOWN_EXISTS=1
+MIG_UP_ADD_COLUMNS=2
+MIG_DOWN_DROP_COLUMNS=2
+MIG_ARTIFACT_REGISTERED=2
+VERIFY_HIT=52
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "issue": 3122,
+  "build": "1.0.b313b115ead6",
+  "commit": "b313b115ead66595eee31cedfe85cdf152151e01",
+  "dirty": false,
+  "plan_sha256": "ce96b8b606ba8932aae6f55c3571072e6b35168b2fc4d0f50094bb2a45da873a",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "frontend-diag.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3122.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3122/R1-apply-contract.txt"
+      ],
+      "assert": "exit 0 + token 值相等（`verify_lib_finish` 对账）",
+      "actual": "APPLY_CREATE_CODE=20100 APPLY_PAYLOAD_NAME_OK=1 APPLY_PAYLOAD_USERNAME_OK=1 APPLY_PAYLOAD_POSITION_OK=1 APPLY_PAYLOAD_ROLE_OK=1 APPLY_PAYLOAD_HAS_PASSWORD=0 APPLY_MISSING_NAME=40002 APPLY_MISSING_USERNAME=40002 APPLY_MISSING_PHONE=40002 APPLY_BAD_ROLE=40002 APPLY_DUP_GLOBAL=40900 APPLY_DUP_PENDING=40900 | RESULT: PASS",
+      "expected": "`APPLY_CREATE_CODE=20100`、`APPLY_PAYLOAD_NAME_OK=1`、`APPLY_PAYLOAD_USERNAME_OK=1`、`APPLY_PAYLOAD_POSITION_OK=1`、`APPLY_PAYLOAD_ROLE_OK=1`、`APPLY_PAYLOAD_HAS_PASSWORD=0`、`APPLY_MISSING_NAME=40002`、`APPLY_MISSING_USERNAME=40002`、`APPLY_MISSING_PHONE=40002`、`APPLY_BAD_ROLE=40002`、`APPLY_DUP_GLOBAL=40900`、`APPLY_DUP_PENDING=40900`",
+      "negative": "去掉姓名必填校验 → 缺姓名的申请返回 20100（非 40002）→ 本行 FAIL",
+      "negative_result": "负例方向已锁定：APPLY_MISSING_NAME/USERNAME/PHONE=40002、APPLY_BAD_ROLE=40002、APPLY_DUP_GLOBAL/APPLY_DUP_PENDING=40900、APPLY_PAYLOAD_HAS_PASSWORD=0（密码不落 request_payload）——缺字段/非法角色/重名/重复申请均未落库成功",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3122.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3122/R2-approve-create.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "APPROVE_CREATE_CODE=20000 APPROVE_STATUS_OK=1 APPROVE_RESULT_USER_ID_OK=1 APPROVE_INITIAL_PASSWORD_LEN=12 APPROVE_SITE_MEMBER_ROLE_OK=1 APPROVE_MANUAL_PASSWORD=1 APPROVE_NO_PASSWORD=40002 APPROVE_SECOND_APPROVE=40910 APPROVE_FAIL_KEEPS_PENDING=1 APPROVE_LEGACY_STATUS_OK=1 | RESULT: PASS",
+      "expected": "`APPROVE_CREATE_CODE=20000`、`APPROVE_STATUS_OK=1`、`APPROVE_RESULT_USER_ID_OK=1`、`APPROVE_INITIAL_PASSWORD_LEN=12`、`APPROVE_SITE_MEMBER_ROLE_OK=1`、`APPROVE_MANUAL_PASSWORD=1`、`APPROVE_NO_PASSWORD=40002`、`APPROVE_SECOND_APPROVE=40910`、`APPROVE_FAIL_KEEPS_PENDING=1`、`APPROVE_LEGACY_STATUS_OK=1`",
+      "negative": "审批不写状态 → 申请仍为待审批 → 本行 FAIL；IAM 失败不回滚 → 申请卡在抢占态 → 本行 FAIL",
+      "negative_result": "负例方向已锁定：APPROVE_SECOND_APPROVE=40910（并发第二次审批被抢占而非重复建号）、APPROVE_FAIL_KEEPS_PENDING=1（建号失败回滚为待审批）、APPROVE_NO_PASSWORD=40002（未选密码模式不静默降级为邀请）、APPROVE_LEGACY_STATUS_OK=1（存量申请仍走发邀请）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3122.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3122/R3-role-mirror.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "ROLE_MIRROR_PRIMARY_OK=1 ROLE_MIRROR_SITE_MEMBER_OK=1 ROLE_MIRROR_DEFAULT_OK=1 | RESULT: PASS",
+      "expected": "`ROLE_MIRROR_PRIMARY_OK=1`、`ROLE_MIRROR_SITE_MEMBER_OK=1`、`ROLE_MIRROR_DEFAULT_OK=1`",
+      "negative": "回退硬编码本地角色 `site_member` → 申请人角色与成员行不一致 → 本行 FAIL",
+      "negative_result": "负例方向已锁定：ROLE_MIRROR_PRIMARY_OK=1（申请人 site_admin → users.role 与 site_members.role 同为 site_admin，不再硬编码 site_member）；ROLE_MIRROR_DEFAULT_OK=1（未指定角色默认 site_member）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3122.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3122/R4-migration.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "MIG_UP_EXISTS=1 MIG_DOWN_EXISTS=1 MIG_UP_ADD_COLUMNS=2 MIG_DOWN_DROP_COLUMNS=2 MIG_ARTIFACT_REGISTERED=2 | RESULT: PASS",
+      "expected": "`MIG_UP_EXISTS=1`、`MIG_DOWN_EXISTS=1`、`MIG_UP_ADD_COLUMNS=2`、`MIG_DOWN_DROP_COLUMNS=2`、`MIG_ARTIFACT_REGISTERED=2`",
+      "negative": "删掉 db.go 中 1 条工件登记 → 登记数变为 1 → 本行 FAIL",
+      "negative_result": "负例方向已锁定：MIG_ARTIFACT_REGISTERED=2——删掉 db.go 中任一条工件登记即为 1（#1986 快照库漂移静默通过的防线）；MIG_UP_ADD_COLUMNS/MIG_DOWN_DROP_COLUMNS=2 保证 up/down 对称",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3122.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3122/R5-builder-entry.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "APPLY_BUILDER_FIELDS=8 APPLY_BUILDER_OPTIONAL_OMITTED=1 APPLY_BUILDER_IDENTIFIER=0 APPLY_BUILDER_TRIM=1 APPLY_BUILDER_DEFAULT_ROLE_OK=1 STAFF_ENTRY_ADD_MEMBER_LABEL=1 STAFF_ENTRY_OLD_LABEL=0 | RESULT: PASS",
+      "expected": "`APPLY_BUILDER_FIELDS=8`、`APPLY_BUILDER_OPTIONAL_OMITTED=1`、`APPLY_BUILDER_IDENTIFIER=0`、`APPLY_BUILDER_TRIM=1`、`APPLY_BUILDER_DEFAULT_ROLE_OK=1`、`STAFF_ENTRY_ADD_MEMBER_LABEL=1`、`STAFF_ENTRY_OLD_LABEL=0`",
+      "negative": "builder 回退到只产 `identifier`+`role` → 字段数 2 且 identifier 计数 1 → 本行 FAIL；空可选入参仍产出 8 键 → 省略断言失败 → 本行 FAIL；3 个既有用例未翻转 → `node --test` 红 → 本行 FAIL",
+      "negative_result": "负例方向已锁定：APPLY_BUILDER_FIELDS=8 且 APPLY_BUILDER_OPTIONAL_OMITTED=1（空可选入参恰为 4 键，不是把空串保留成 8 键）、APPLY_BUILDER_IDENTIFIER=0（不再产出 identifier）、STAFF_ENTRY_OLD_LABEL=0（旧文案「申请加入」在 StaffManagement.jsx 中 0 处）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3122.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3122/R6-ui-render.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "UI_APPLY_TITLE_OK=1 UI_APPLY_OLD_TITLE=0 UI_APPLY_FIELD_LABELS=8 UI_APPLY_PHOTO_LABEL=0 UI_APPLY_HINT=1 UI_APPROVE_PREFILL=1 UI_APPROVE_PASSWORD_MODES=2 UI_APPROVE_OK_TEXT_OK=1 | RESULT: PASS",
+      "expected": "`UI_APPLY_TITLE_OK=1`、`UI_APPLY_OLD_TITLE=0`、`UI_APPLY_FIELD_LABELS=8`、`UI_APPLY_PHOTO_LABEL=0`、`UI_APPLY_HINT=1`、`UI_APPROVE_PREFILL=1`、`UI_APPROVE_PASSWORD_MODES=2`、`UI_APPROVE_OK_TEXT_OK=1`",
+      "negative": "标题回退为「申请加入」→ 旧标题计数 1 且标题断言失败 → 本行 FAIL；加回照片字段 → 照片标签计数 1 → 本行 FAIL",
+      "negative_result": "负例方向已锁定：UI_APPLY_OLD_TITLE=0（旧标题「申请加入」未回归）、UI_APPLY_PHOTO_LABEL=0（照片字段未回归）、UI_APPLY_HINT=1（「根据规定，您不能直接创建成员…」文案真实渲染）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3122.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3122/R7-docs.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "DOC_UI_SECTION=1 DOC_API_APPLY_BODY=1 DOC_API_APPROVE_CREATE=1 DOC_CASES_O06=1 DOC_CASES_ENTRY_LABEL=1 DOC_USER_MGMT_ENTRY_LABEL=1 DOC_LEGACY_APPLY_SAYS_INVITE=0 | RESULT: PASS",
+      "expected": "`DOC_UI_SECTION=1`、`DOC_API_APPLY_BODY=1`、`DOC_API_APPROVE_CREATE=1`、`DOC_CASES_O06=1`、`DOC_CASES_ENTRY_LABEL=1`、`DOC_USER_MGMT_ENTRY_LABEL=1`、`DOC_LEGACY_APPLY_SAYS_INVITE=0`",
+      "negative": "api.md 审批条目回退为「同意 → 发邀请」→ 建号口径断言失败 → 本行 FAIL；`cases.md` / `user-management.md` 未同步入口文案 → 对应 token 断言失败 → 本行 FAIL",
+      "negative_result": "负例方向已锁定：DOC_LEGACY_APPLY_SAYS_INVITE=0（五份文档均无「审批 = 邀请」旧口径）、DOC_CASES_ENTRY_LABEL/DOC_USER_MGMT_ENTRY_LABEL=1（用例文档入口文案已同步「添加成员」）",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f"
+}

@@ -1,0 +1,35 @@
+# build=1.0.b313b115ead6 # commit=b313b115ead66595eee31cedfe85cdf152151e01 # dirty=false
+GENERATED_AT_HEAD=b313b115ead66595eee31cedfe85cdf152151e01
+## ui.md §3.31
+4048:### 3.31 人员创建/邀请与重置入口（#2448，#2934 落地）
+4061:- 「添加成员」= `components/SiteMemberApplyModal.jsx`（#3122 由「申请加入」改名，语义为**为网点添加成员**，不是本人加入）。弹窗标题/入口按钮均为 **「添加成员」**，顶部提示（逐字）：「根据规定，您不能直接创建成员。请填写成员基本信息与角色，提交后由商户管理员审批。」
+2772:  - **#2934（Owner 裁定，取代 #2766 的局部放宽）**：网点管理员**不得直接创建员工/账户**，只能「添加成员」→ 商户管理员审批 → 审批通过即建号并完成「绑定网点 + 分配角色」（`docs/cases/organization.md` O-06）；#3122 起该入口由「申请加入」改名为「添加成员」，申请表补齐完整员工信息（姓名/登录名/邮箱/手机号/职位/简介/角色/备注，无照片无密码）。因此 `/staff` 对其**隐藏**「创建员工」「批量导入」，并**新增**「网点成员管理」「添加成员」两个入口（入口位置与弹窗字段见 §3.31）。
+4076:  - 结构化申请（`request_payload` 非空）→ **审批通过即建号**：商户管理员在「审批并创建成员」弹窗只读核对姓名/登录名/邮箱/手机号/职位/简介/角色/备注/提交网点/提交人/时间，选择密码模式（默认自动生成 + 首次登录强制改密），点「同意并创建」后系统直接创建员工并绑定网点/分配角色，初始密码一次性展示；
+## api.md apply/approve
+566:| `POST /api/sites/:id/members/apply` | `site_admin` | **#3122 结构化契约**：网点管理员「添加成员」提交完整员工信息 `{name, username, email?, phone, position?, bio?, role, note?}` → 20100 `{invite_id, status: pending_approval}`，字段快照落 `staff_invites.request_payload`（jsonb，**不含密码**）。校验：姓名/登录名/手机号必填（trim 后为空 → `40002`，逐字段文案「请填写成员姓名/登录名/手机号」）；登录名 ≤255 且无空白；`email` 若填须含 `@`；`role ∈ {site_member, site_admin}`（技师 → `40002`）；`users` 全站唯一预检（username/phone/email，命中 → `40900` + `data.conflicts`）；同网点同人待处理申请去重 → `40900`。`identifier` 字段保留仅为兼容旧客户端/字段级类型报错，新客户端不提交。**#2934**：这是 `site_admin` 唯一的成员入口——`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send` 对其返回 `403/40301`（见 §10.18.1「业务角色门控」）；`POST /api/sites/:id/members` 的 `new_users` 分支返回 `40311/need_apply`、`user_ids`（P1）仍允许 |
+7273:**网点管理员唯一的成员入口**：`POST /api/sites/:id/members/apply`（#3122 结构化 `{name, username, email?, phone, position?, bio?, role, note?}` → `20100`，`status=pending_approval`），由**商户管理员**经 `POST /api/admin/invites/:id/approve` 审批；结构化申请**审批通过即建号**（`status=accepted`），无 `request_payload` 的存量申请仍「审批 → 发邀请」。
+8859:- `POST /api/sites/:id/members/apply`（#3122）：网点管理员「添加成员」提交结构化申请 `{name, username, email?, phone, position?, bio?, role, note?}`（姓名/登录名/手机号必填 → 缺任一项 `40002`；全站唯一冲突 `40900`；同网点重复申请 `40900`）；落 `staff_invites.request_payload`（**不含密码**）；跨租户 → `40911`。
+569:| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员审批。**#3122：申请带 `request_payload` → 审批即建号**（请求体 `{auto_generate, password?, force_password_change}`，`password` 与 `auto_generate` 互斥；原子抢占 `pending_approval → approving`，`RowsAffected=0` → `40910`；复用 `addMembersCore` 建号 + 绑定网点 + 分配角色，成功 `status=accepted` + `result_user_id` + 一次性 `initial_passwords`；建号失败回滚为 `pending_approval` 并透传 `40001/40311/40902/50000`；未选密码模式 → `40002`）。`request_payload` 为空的**存量**申请保持旧路径「同意 → 发邀请（`pending`），被邀请人接受时自注册建号」 |
+574:- **状态机**：`pending_approval →(商户审批即建号，结构化申请) accepted`；`pending_approval →(商户同意，存量申请) pending →(被邀请人接受) accepted`；`approving`（审批建号中的抢占态，失败回滚为 `pending_approval`）；`rejected`（商户或被邀请人）；`expired`（72h）；`cancelled`
+## organization.md O-06
+298:   - **批准（结构化申请）** → **审批即建号**：系统按申请字段直接创建员工（`addMembersCore`：IAM 建号 + 本地 `users` + `site_members` + 角色模板），状态 `accepted`，初始密码一次性回显；不再需要被邀请人二次接受
+304:- **审批人 = 商户管理员（`member:invite`）**；#3122 起结构化申请**审批即建号**（不再只是发邀请），仅 `request_payload` 为空的存量申请保留「审批 → 发邀请」路径
+## cases.md / user-management.md entry label
+174:- 网点添加成员时，**无需确认**（下级组织仅邮件通知）
+1850:### 场景：网点管理员添加成员（#2448，#3122 修订）
+170:- **A. 网点管理员添加成员 → 商户管理员审批**（#3122）：网点管理员填写姓名/登录名/邮箱/手机号/职位/简介/角色/备注（无照片无密码），提交后状态为 `pending_approval`（快照落 `request_payload`）；商户管理员审批**批准即建号** → `accepted`。存量申请（无 `request_payload`）审批后进入 `pending`（已发邀请），被邀请人接受后 `accepted`。
+173:网点管理员页面只保留「网点成员管理」与「添加成员」，**不得显示「创建员工」「批量导入」「邀请」**；后端 `POST /api/users` 对网点管理员返回 **403**，文案：「仅商户管理员可创建/邀请，请提交申请」。
+DOC_LEGACY_HITS=0
+DOC_UI_SECTION=1
+DOC_API_APPLY_BODY=1
+DOC_API_APPROVE_CREATE=1
+DOC_CASES_O06=1
+DOC_CASES_ENTRY_LABEL=1
+DOC_USER_MGMT_ENTRY_LABEL=1
+DOC_LEGACY_APPLY_SAYS_INVITE=0
+VERIFY_HIT=52
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
