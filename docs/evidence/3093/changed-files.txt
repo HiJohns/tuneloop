@@ -1,0 +1,16 @@
+docs/evidence/3093/R1-pinned-clean.txt
+docs/evidence/3093/R2-decoupling-negative.txt
+docs/evidence/3093/R3-baseline-pin.txt
+docs/evidence/3093/R4-inputs-untouched.txt
+docs/evidence/3093/baseline-pin/R4-baseline.txt
+docs/evidence/3093/changed-files.txt
+docs/evidence/3093/clean/R5-scope-doc.txt
+docs/evidence/3093/evidence.json
+docs/evidence/3093/failclosed/R5-scope-doc.txt
+docs/evidence/3093/negative/R5-scope-doc.txt
+docs/evidence/3093/plan.md
+docs/evidence/3093/pre-ready-3093.json
+docs/evidence/3093/prefix-red/R5-scope-doc.txt
+docs/evidence/3093/work-summary.md
+scripts/verify-2827.sh
+scripts/verify-3093.sh
