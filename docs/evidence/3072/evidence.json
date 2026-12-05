@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "issue": 3072,
+  "build": "1.0.f82576ca8246",
+  "commit": "f82576ca82462e4eff7ff715b0d5a7841bd9a4d1",
+  "dirty": false,
+  "plan_sha256": "815b9b93b5eba207903bffba9b76688563b1555c2ec7a8dfdec9d6932670dfee",
+  "tooling_commit": "7a4ae5c5708a6df2b52326ef39437492a095d191",
+  "environment": "isolated worktree (branch issue-3072, base origin/develop cfe05b838); Node v22.22.3 + vitest 2.1.9 (jsdom, @tarojs/components → taro-shim, @tarojs/taro → page-smoke taro-stub); fetch 桩只替代后端 credit-status/credit-assessment 响应（页面 render 链路与 platform.request 真实执行）；无 DB / 无后端 / 无全量套件（build:weapp 与全量 smoke 由 Gate-Board #2450 承担）",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "core-doc-check.md",
+    "core-update-audit.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3072.sh r1 > docs/evidence/3072/R1-hint-helper.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3072/R1-hint-helper.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `HINT_FIXTURES=10`、`HINT_SHOW_OK=1`、`HINT_HIDE_OK=1`、`HINT_OLD_CONDITION_RED=1`、`HINT_NODE_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`node --test frontend-mobile/src/utils/creditFlow.test.mjs`（Node v22.22.3，11 用例）逐条比对 10 条 fixture：`pending`/未发起/缺省状态 → 显示；`approved`/`rejected`/`expired`/`paid`/`cancelled`/无截止时间/`requires_assessment=false` → 隐藏；另加未知状态串 `weird` → 隐藏（fail-closed）。HINT_FIXTURES=10、HINT_SHOW_OK=1（3 条 true）、HINT_HIDE_OK=1（7 条 false）、HINT_OLD_CONDITION_RED=1（对 approved fixture：修前条件 `Boolean(paymentDeadline)` 为 true、新判定为 false，证明断言对旧实现有鉴别力）、HINT_NODE_EXIT=0；末行 RESULT: PASS。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "判定退回「只看 payment_deadline」，approved 被判可显示时 `HINT_HIDE_OK` 变 0；漏掉 `requires_assessment=false` 分支时 `HINT_HIDE_OK` 变 0；fixture 被删/跳过时 `HINT_FIXTURES` 小于 10；`node --test` 失败时 `HINT_NODE_EXIT` 非 0",
+      "negative_result": "红绿实证（真实执行）：把 `shouldShowPaymentDeadlineHint` 临时改为修前条件 `Boolean(paymentDeadline)` 后重跑同一 runner → 表驱动用例失败（`# fail 1`），`HINT_HIDE_OK=0`、`HINT_OLD_CONDITION_RED=0`（approved fixture 被判为可显示）；还原修复版后两 token 回到 1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3072.sh r2 > docs/evidence/3072/R2-render-pending.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3072/R2-render-pending.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `HINT_PENDING_BANNER=1`、`HINT_PENDING_CANCEL_TEXT=1`、`HINT_PAGE_RAW_HTML_TAGS=0`、`HINT_RENDER_PENDING_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：jsdom 真实 `render(` `CreditAssessment`（`/credit-assessment?order_id=o3072`，`credit_state=pending`、`payment_deadline=now+10min`、`order_status=reserved`、`requires_assessment=true`、`risk_amount_cents=100000`）：页面出现「超时订单将自动取消」与「前完成信用评测与支付」（HINT_PENDING_BANNER=1 / HINT_PENDING_CANCEL_TEXT=1）——pending 正向不回归；页面源码原生 HTML 交互/媒体标签行数 0（HINT_PAGE_RAW_HTML_TAGS=0，提示条仍由 Taro `View`/`Text` 渲染）；vitest 退出 0（HINT_RENDER_PENDING_EXIT=0）；末行 RESULT: PASS。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "把提示条整体删掉（pending 也不再提示）时 `HINT_PENDING_BANNER` 变 0；提示条改用原生 `div` 时 `HINT_PAGE_RAW_HTML_TAGS` 变 1；vitest 用例失败时 `HINT_RENDER_PENDING_EXIT` 非 0",
+      "negative_result": "红绿实证（真实执行）：把提示条整块从 `frontend-mobile/src/pages/CreditAssessment.jsx` 临时删除后重跑 pending 用例 → 页面无「超时订单将自动取消」，`HINT_PENDING_BANNER=0` / `HINT_PENDING_CANCEL_TEXT=0` 且用例失败（1 failed）；还原后两 token 为 1——证明 pending 正向断言有鉴别力（不是恒真）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3072.sh r3 > docs/evidence/3072/R3-render-settled.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3072/R3-render-settled.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `HINT_APPROVED_BANNER=0`、`HINT_APPROVED_CANCEL_TEXT=0`、`HINT_APPROVED_PAY_CTA=1`、`HINT_REJECTED_BANNER=0`、`HINT_EXPIRED_BANNER=0`、`HINT_NOASSESS_BANNER=0`、`HINT_RENDER_SETTLED_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：同一测试文件四个 settled fixture（`payment_deadline` 均为 now+10min，修前会显示）：`approved` → 无「超时订单将自动取消」/无「前完成信用评测与支付」，但保留「评测通过」状态行与「返回继续支付」出口（HINT_APPROVED_BANNER=0 / HINT_APPROVED_CANCEL_TEXT=0 / HINT_APPROVED_PAY_CTA=1）；`rejected` → 无倒计时且保留「信用评测未通过」说明（HINT_REJECTED_BANNER=0）；`expired` → 无倒计时（HINT_EXPIRED_BANNER=0）；`requires_assessment=false` + `credit_state=''` → 无倒计时且仍显示「本单无需信用评测」（HINT_NOASSESS_BANNER=0）；vitest 退出 0（HINT_RENDER_SETTLED_EXIT=0）；末行 RESULT: PASS。",
+      "expected": "7 个 token 全为期望值",
+      "negative": "沿用修前条件 `credit?.payment_deadline &&` 时 approved 仍显示倒计时，`HINT_APPROVED_BANNER` 变 1；把「返回继续支付」一并隐藏时 `HINT_APPROVED_PAY_CTA` 变 0；rejected/expired 仍提示时对应 token 变 1；vitest 失败时 `HINT_RENDER_SETTLED_EXIT` 非 0",
+      "negative_result": "红绿实证（真实执行）：把同一页面条件临时还原为修前的 `{credit?.payment_deadline && (` 后重跑 settled 用例 → 4 个 settled 用例全部失败，`HINT_APPROVED_BANNER=1`、`HINT_APPROVED_CANCEL_TEXT=1`（即本单主缺陷可复现）；同一趟 pending 用例仍绿（`HINT_PENDING_BANNER=1`），证明红样例只针对已结算态；还原修复版后 approved/rejected/expired/no-assessment 四个 banner token 全为 0、`HINT_APPROVED_PAY_CTA=1`。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3072.sh r4 > docs/evidence/3072/R4-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3072/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_UI_HINT_CONDITION=1`、`DOC_UI_HINT_NEGATIVE=1`、`DOC_CASES_HINT_STATE=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/spec/ui/ui.md` §8.3 新增「支付截止提示的可见性（#3072）」条目，同一行命中标题 + `pending` + `order_status=reserved`（DOC_UI_HINT_CONDITION=1），并在同一行写明 `approved`/`rejected`/`expired` + `requires_assessment=false` 时「不得」再出现倒计时（DOC_UI_HINT_NEGATIVE=1）；`docs/cases/lease.md` 的原无条件句翻转为「评测页在『仍需评测』时显示订单截止时间」，并命中「不再显示该倒计时」+ `#3072`（DOC_CASES_HINT_STATE=1）；末行 RESULT: PASS。",
+      "expected": "3 个 token 全为期望值",
+      "negative": "`ui.md` 未写可见性条件时 `DOC_UI_HINT_CONDITION` 变 0；`ui.md` 未写终态禁止时 `DOC_UI_HINT_NEGATIVE` 变 0；`lease.md` 仍无条件要求显示截止时间时 `DOC_CASES_HINT_STATE` 变 0",
+      "negative_result": "红绿实证（真实执行 + 基线可复现）：本次实现中 `ui.md` 条目最初为多行且标题被加粗号拆开，runner 实测 `DOC_UI_HINT_CONDITION=0`、`DOC_UI_HINT_NEGATIVE=0`（条件/负向口径未在同一行成立）→ 改写为单行条目后为 1；`git show origin/develop:docs/cases/lease.md` 中「不再显示该倒计时」与 `#3072` 命中数均为 0（基线口径无条件要求显示截止时间），故修前 `DOC_CASES_HINT_STATE` 为 0，修后为 1。",
+      "pass": true
+    }
+  ]
+}

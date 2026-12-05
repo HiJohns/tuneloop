@@ -14,9 +14,25 @@ import IdPhotoUploader from '../components/IdPhotoUploader'
 import VerifyWarningBar from '../components/VerifyWarningBar'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
+import { CHECKOUT_SNAPSHOT_KEY, resolveCheckoutItems } from '../utils/checkoutSelection.mjs'
 import { isStaffRole } from '../utils/role'
+import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
+import { cachePendingOrder } from '../utils/pendingOrderCache'
+import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 
 const CHECKOUT_DAYS_OPTIONS = { min: 1, max: 730, fallback: 1 }
+
+// #3005: 40310 的调用点收敛——先暂存（文案与事实一致），再弹**可关闭**对话框；
+// 用户取消 → 零导航（表单与暂存订单都保留）。#3004 之后 40310 由 api 层以结构化错误
+// 抛出（err.code/err.data），返回码形态（resp.code）同样兼容。
+async function handleIdentityGate(resp, body, go) {
+  const cached = await cachePendingOrder(body)
+  const confirmed = await dialog.confirm(identityGateMessage(resp?.message, cached) + '，是否前往完成实名认证？')
+  if (confirmed) go(identityGateTarget(resp?.data?.reasons))
+}
+
+// #3005 D1: 40310 时先暂存再询问——「订单已为您暂存」的文案必须与实际缓存结果一致。
+// 暂存动作的 owner 是 `utils/pendingOrderCache.js`（Rev 2 D11），本文件不再自带实现。
 
 function parseImages(images) {
   if (!images) return []
@@ -376,6 +392,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
     }
 
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
@@ -400,7 +417,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
         }
       }
 
-      const body = {
+      body = {
         instrument_id: id,
         start_date: startDate,
         end_date: returnDate,
@@ -427,22 +444,17 @@ function SingleCheckout({ id, navigate, resumePending }) {
           navigate('/success', { replace: true })
         }
       } else if (resp.code === 40310) {
-        // #2040/#2041: 身份前置未满足 → 缓存订单 → 引导完成实名 → 通知回跳继续提交
-        const go = await dialog.confirm((resp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-        if (go) {
-          try {
-            await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-              method: 'POST',
-              body: JSON.stringify({ payload: body }),
-            })
-          } catch { /* 缓存失败不阻断引导 */ }
-          navigate('/profile/edit')
-        }
+        await handleIdentityGate(resp, body, navigate)
       } else {
         dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(resp, '未知错误') }))
       }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
+        await handleIdentityGate(err, body, navigate)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }
@@ -690,10 +702,10 @@ function SingleCheckout({ id, navigate, resumePending }) {
             <Text className="text-zinc-400 text-right mt-1">{t("租金 ¥")}{formatCents(totalRent)} {t("+ 押金 ¥")}{formatCents((deposit || 0))}</Text>
             {effectiveDeposit === 0 ? (
               // #1732: 0 押金订单（乐器本身 0 押金或免押金）→ 快递到付文案
-              <Text className="block text-red-500 font-medium mt-2 leading-relaxed">{t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！")}</Text>
+              <Text style={NOTICE_WARNING}>{t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！")}</Text>
             ) : (
               // #1732: 已付押金订单 → 押金扣除文案
-              <Text className="block text-red-500 font-medium mt-2 leading-relaxed">{t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！")}</Text>
+              <Text style={NOTICE_WARNING}>{t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！")}</Text>
             )}
           </View>
         </View>
@@ -811,7 +823,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
           <Text className="text-sm text-zinc-400">{t("应付总额")}</Text>
           <Text className="text-xl font-black" style={{ color: '#915F38' }}>¥{formatCents(totalAmount)}</Text>
         </View>
-        <Text className="block text-center text-xs text-zinc-400 leading-relaxed mb-2 px-1">
+        <Text style={{ ...NOTICE_LEGAL, padding: '0 4px' }}>
           {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
         </Text>
         {/* #2406：主 CTA 固定 48px 高（业界惯例 44~48），不再用上下 padding 撑高 */}
@@ -853,8 +865,11 @@ function BatchCheckout({ navigate }) {
       return
     }
     const loadData = async () => {
-      const data = storage.getJSON('cart_checkout', storage.getJSON(getCartKey(), { items: [] })) || { items: [] }
-      setCartItems(data.items)
+      // #3108: 结算只包含本次勾选项。快照（cart_checkout）记录勾选意图 + 全量指纹，
+      // 这里回流到当前购物车行；无快照（登录回跳/深链）或指纹过期 → 整体退回全量。
+      const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
+      const snapshot = storage.getJSON(CHECKOUT_SNAPSHOT_KEY, null)
+      setCartItems(resolveCheckoutItems(cart.items, snapshot))
       try {
         const addrRes = await addressesApi.list()
         let addrList = []
@@ -1035,6 +1050,7 @@ function BatchCheckout({ navigate }) {
       if (invalidAddress) { dialog.alert(invalidAddress); return }
     }
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
@@ -1065,7 +1081,7 @@ function BatchCheckout({ navigate }) {
         end_date: dayjs().add((item.rent_qty || 30) - 1, 'day').format('YYYY-MM-DD'),
         rent_days: item.rent_qty || 30,
       }))
-      const body = { items }
+      body = { items }
         if (deliveryAddress) body.delivery_address = deliveryAddress
         // #2357: 批量结算暂只支持全额/零押（多件乐器的差额配置可能不同，逐件差额待后续）；
         // 单品确认页的「差额押金」拉杆走上面单品分支。
@@ -1080,7 +1096,7 @@ function BatchCheckout({ navigate }) {
             const ids = new Set(cartItems.map(item => item.instrument_id || item.id))
             const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
             storage.setJSON(getCartKey(), { items: cart.items.filter(item => !ids.has(item.instrument_id || item.id)) })
-            storage.removeItem('cart_checkout')
+            storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
             eventBus.emit('cartUpdated')
             // Keep /checkout in history so payment back button returns here (#1629)
             navigate(`/credit-assessment?order_id=${orders[0].order_id}`)
@@ -1088,22 +1104,16 @@ function BatchCheckout({ navigate }) {
             dialog.alert(t("下单成功，但未生成订单"))
           }
         } else if (orderResp.code === 40310) {
-          // #2040/#2041: 缓存订单 → 引导实名（通知回跳继续提交）
-          const go = await dialog.confirm((orderResp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-          if (go) {
-            try {
-              await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-                method: 'POST',
-                body: JSON.stringify({ payload: body }),
-              })
-            } catch { /* 缓存失败不阻断引导 */ }
-            navigate('/profile/edit')
-          }
+          await handleIdentityGate(orderResp, body, navigate)
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(orderResp, '未知错误') }))
         }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        await handleIdentityGate(err, body, navigate)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }
@@ -1189,7 +1199,7 @@ function BatchCheckout({ navigate }) {
           </View>
 
           {/* #2299: 批量结算 D1 物流费提醒（与单件同构，按合计有效押金判定） */}
-          <Text className="block text-red-500 font-medium mt-2 leading-relaxed">
+          <Text style={NOTICE_WARNING}>
             {effectiveGrandDeposit === 0
               ? t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！")
               : t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！")}
@@ -1297,7 +1307,7 @@ function BatchCheckout({ navigate }) {
       </ScrollView>
 
       <View className="absolute bottom-0 left-0 right-0 bg-white p-4 pb-6 border-t border-zinc-100 z-50 flex flex-col items-center">
-        <Text className="block text-center text-xs text-zinc-400 leading-relaxed mb-2 px-2">
+        <Text style={{ ...NOTICE_LEGAL, padding: '0 8px' }}>
           {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
         </Text>
          <Button

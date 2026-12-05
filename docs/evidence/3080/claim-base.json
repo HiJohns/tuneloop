@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "issue": 3080,
+  "base_ref": "origin/develop",
+  "base_sha": "2c54a69535af6b2807ef22d9b55c44c5df682378",
+  "head_sha": "2c54a69535af6b2807ef22d9b55c44c5df682378",
+  "claimed_at": "2026-12-05T02:52:57Z",
+  "node": "node-opencode-s36-p36-7e8c74"
+}

@@ -595,3 +595,38 @@
 - 2026-12-04: 分析批次完成：#2993 收敛（Rev 4 计划冻结 + 勘误：S2=#2995 承接端到端 ≤1.5s，本单只承诺代理指标；plan-cap 已 reset，needMore 已清）；Accepted Plans（仅出计划，未改代码）: #3018（`ui.md` 11 个 fence 首行路径收敛为「真实路径 or `doc-example: illustrative`」+ 新判据 `scripts/check-doc-paths-3018.sh`；另拆 #3021）、#3021（§7 覆盖率表逐行 as-built `依据` 列 + `scripts/check-coverage-table-3021.sh`；初核 6 行主张不成立）
 - 2026-12-04: 分析批次完成：队列已空（无 `status:todo`、无 `accepted + needMore`）；Accepted Plans（仅出计划，未改代码）: #3024（新增仓库侧 worktree post-create 钩子 `scripts/worktree-post-create.sh` + 清单 `scripts/worktree-deps.txt`：建树后把 JS 依赖目录软链到主树；7 案例 fixture 链路含「未 gitignore 不建链」「`ln` 失败只 WARN」「已有真实目录不覆盖」「断链重建/幂等」；静态口径禁字面绝对路径与 bash4/GNU 专有写法；说明文档 `docs/ops/worktree-deps.md`；Rev 1，size:S）。未进入队列：`status:analysis` 的 #2778 / #3007 属人工闸门，#3005 `status:ready` 属 /review，4 个 `[Ops-Followup]` 跟踪单只带 `readyForConfirm`（无 `status:*`，设计上不进入流水线）
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3022（#3024/#3005 审计 REJECT → 待 fixreview）
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2881
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2878
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2883 (bindmsg 称呼表 28 行 + 8 站点作用域收口；验收缺口另立 #3028)
+- 2026-12-04: 分析批次完成（仅出计划，未改代码）：#3028 Rev 2（bindmsg 称呼缺口：盘点分桶去重把 `category_id`/`technician_id`/`encrypted_data`/`iv` 误判为「仅类型错误面」，required 面未登记字段实测 **11** 而非 7 → 收口面扩为 11 条全局称呼 + 12 个 required 站点 + 类型错误面断言，红绿实证，size:M）；#2882 Rev 2（`api.md` S6 文档收口按 `/work` Packet 修正：M1 `HANDWRITTEN_BIND_SITES` 87 且恒等式 `OK+ALLOWLISTED==BIND_SITES` 不写死绝对值、M2 例外残留扫描收窄为产品文档、M3 示例「参数不合法：分类不能为空」依赖 #3028 登记 `category_id`、M4 baseline 用 `--write-baseline` 生成、M5 行号改内容锚定，size:M）；#3030（新 Follow-up，由 #3028 拆出：72 个「仅类型错误面」字段登记中文称呼 + 28 例 handler 采样 + 红绿，size:M）；#3024 Rev 2（worktree post-create 钩子计划缺口：`.gitignore` 目录型规则 `node_modules/` 不匹配「新建 worktree 内不存在路径」与软链 → 改为非目录型 + 新增 CASE8「本仓真实 ignore 规则」验收 + 文档「目录型 vs 非目录型」小节，size:S）。队列已空：无 `status:todo`、无 `accepted + needMore`；`status:analysis` 属人工闸门，4 个 `[Ops-Followup]` 跟踪单只带 `waitForConfirm`（设计上不进入流水线）
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3018 (ui.md fence 路径收敛：§3.3 真实路径 + 8 处 doc-example: illustrative 标记 + §4.1/文档头说明；新增 check-doc-paths-3018.sh r1–r3，修前 9 条未解析 → 修后 0)
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3028
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3031
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3030, #3024
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3005
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3037, #2882
+- 2026-12-04: 分析批次完成（仅出计划，未改代码）：#3042（gate-wave `TestFieldLabel3030` 夹具缺陷：类型错误面夹具解到 `map[string]int` → `UnmarshalTypeError.Field` 恒空 → 72 行恒落 `FallbackMessage`；改为 `reflect.StructOf` 结构体形（= 生产 gin 绑定形状）+ 新增 `FIELD_MATCH=72` 夹具自证与 `MAP_SHAPED_FALLBACK=1` 负例；`backend/bindmsg/bindmsg.go` 称呼表与 fallback 政策零改动；R2 在波次 commit `c1082193f` 上同码换夹具做红绿隔离（`OLD_TYPE_MSGS=0` → `NEW_TYPE_MSGS=72`）；R4 用 `OUT_DIR=tmp/` 重跑 #3030 R1 契约证明台账修复后可复现且不改他人台账；Rev 1，size:M）。队列已空：无 `status:todo`、无 `accepted + needMore`；8 个 `[Ops-Followup]` 仅带 `waitForConfirm`（设计上不进入流水线）；`status:analysis` 属人工闸门
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2993
+- 2026-12-04: 分析批次完成（仅出计划，未改代码）：#2995 拆分为 #3047（S2a 服务端价格排序 `sort=price_asc|price_desc` + 三段稳定序 + `archived/lost` 过滤 + 共享夹具 `backend/testdata/public_instruments_price_sort.json`，size:M）与 #3048（S2b 首页价格模式改服务端排序 + 50/页无限滚动 + 三份核心文档口径翻转，含 9 处既有测试断言翻转与缓存键含 mode，size:L），父任务 strict holdon（deps #3047,#3048）；#3046 合同 token 对账工具（`scripts/contract-tokens.sh` + `scripts/verify-lib.sh` + allowlist 只减不增 + AGENTS.md 新节，size:L）；#2839 Rev 2（403 文案保持旧串 + `CLIENT_FORBIDDEN_TEXT` 断言、`docs/spec/api/api.md` 扩入 Files、证据账本入库，size:M）；#3042 Rev 2（`fixture_mismatch` 升级：map 目标是否填 `UnmarshalTypeError.Field` 随工具链变化 → 平台钉 `GOTOOLCHAIN=go1.25.0` fail-closed，`MAP_SHAPED_FALLBACK` 改显式空 `Field` 使工具链无关，token 集不变）。队列已空：无 `status:todo`、无 `accepted + needMore`
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2839
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3046, #3047, #3042
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3056
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3059
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3061
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3065
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3072
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3073
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3071
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3048
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3080
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3081
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3091
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3093
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3090
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3087
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3089
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3007
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3103
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3105
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3108
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3109

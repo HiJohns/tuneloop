@@ -1,0 +1,8 @@
+docs/cases/h5-weapp-differences.md
+docs/spec/ui/ui.md
+docs/topics/frontpage.md
+frontend-mobile/scripts/page-smoke/home-default-category-3080.test.jsx
+frontend-mobile/scripts/page-smoke/home-sort.test.jsx
+frontend-mobile/src/pages-weapp/Home.jsx
+frontend-mobile/src/pages/Home.jsx
+scripts/verify-3080.sh

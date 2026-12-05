@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3093,
+  "build": "1.0.3ff98fbe87b0",
+  "commit": "3ff98fbe87b03e1ef1c0eaa71ecaf49fe6ae9e6f",
+  "dirty": false,
+  "plan_sha256": "b2e99e67fee24178b76e7d7c099e8a8d55c2a9c271a8a65d293e9cc8d5f5427d",
+  "environment": "isolated worktree (branch issue-3093, base origin/develop 9bc62c133); 纯仓内脚本 + 权威扫描器（scripts/scan-ascii-messages.sh）；无 go/npm/DB/migration/前端；不跑全量套件（本仓根无 go.mod/package.json）",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3093.sh r1 > docs/evidence/3093/R1-pinned-clean.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3093/R1-pinned-clean.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `PIN_R5_EXIT=0`、`FROZEN_PIN_MATCH=1`、`FROZEN_RECALC_UNIQUE=246`、`FROZEN_RECALC_OCC=345`、`FROZEN_RECALC_MATCH=1`、`SCOPE_DOC_FROZEN=1`、`PINNED_BASELINE_ROWS_MATCH=1`；末行 `RESULT: PASS",
+      "actual": "PASS：干净树（HEAD=3ff98fbe87b0）上 `EVIDENCE_DIR=docs/evidence/3093/clean verify-2827.sh r5` 退出 0；重算输入为 `git archive 427b66f09` 物化的 backend/{handlers,middleware} 只读快照（`FROZEN_PIN_COMMIT: 427b66f09a6aeaed133529399da45719924f6ad0`），15 个冻结文件合计 `FROZEN_RECALC_UNIQUE=246` / `FROZEN_RECALC_OCC=345`，逐文件与 `docs/ops/ascii-message-scope.md` §2 一致（`FROZEN_RECALC_MATCH=1`、`SCOPE_DOC_FROZEN=1`、`SCOPE_DOC_P2_ALL=1`）；`FROZEN_PIN_MATCH=1`（解析出的提交以 `427b66f09` 开头）；扫描器语义交叉校验：pin 树扫描数据行 `PIN_TREE_SCAN_ROWS=929` == 该提交基线文件非注释行 `PIN_BASELINE_ROWS=929`（`PINNED_BASELINE_ROWS_MATCH=1`）；`FROZEN_FILES_COUNT=15` 由 `verify-2827.sh` 的 `FROZEN_FILES` 块解析（单一清单源，无第二份）。末行 `RESULT: PASS`。",
+      "expected": "7 个 token 全为期望值",
+      "negative": "仍扫描工作树（`scan_rows \"\"`）→ 修前漂移态下 `FROZEN_RECALC_UNIQUE` 变 231（≠246）且 `FROZEN_RECALC_MATCH` 变 0；pin 提交写错但 `git archive` 成功 → `FROZEN_PIN_MATCH` 变 0；`git archive` 空树 → r5 `FAIL:` 且 `PIN_R5_EXIT` 非 0；扫描器语义漂移 → `PINNED_BASELINE_ROWS_MATCH` 变 0；文档被改动 → `SCOPE_DOC_FROZEN` 变 0",
+      "negative_result": "反例实测：R2 的修前回放用同一判定路径（`scan_rows \"\"` = 工作树）在同一探针树上得 `FROZEN_RECALC_UNIQUE=230` 且 `RESULT: FAIL`；另在 `origin/develop` @9bc62c133 上本行修复前即为 `231/327`（`FROZEN_RECALC_MATCH=0`）——即漂移样本真实存在，非假设。坏 pin 的 fail-closed 也在 R2 实测（`BAD_PIN_EXIT=1` + `BAD_PIN_FALLBACK=0`），证明不会静默回落工作树。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3093.sh r2 > docs/evidence/3093/R2-decoupling-negative.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3093/R2-decoupling-negative.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `PROBE_APPLIED=1`、`LIVE_TOTAL_CHANGED=1`、`PREFIX_REPLAY_EXIT=1`、`PREFIX_REPLAY_RED=1`、`PREFIX_UNIQUE_NE_246=1`、`PINNED_UNDER_PROBE_EXIT=0`、`PINNED_UNCHANGED=1`、`PROBE_RESTORED=1`、`TREE_CLEAN_AFTER=1`、`BAD_PIN_EXIT=1`、`BAD_PIN_FAILCLOSED=1`、`BAD_PIN_FALLBACK=0`；末行 `RESULT: PASS",
+      "actual": "PASS：确定性解耦负例（不依赖当天漂移量）。探针把 `backend/handlers/site.go:84` 首条纯 ASCII message `\"lat and lng are required\"` 改成中文（`PROBE_APPLIED=1`，`PROBE_DIFF=1:1`）；同一工作树 15 文件计数由 `LIVE_TOTAL_BEFORE=231/327` 变为 `LIVE_TOTAL_AFTER=230/326`（`LIVE_TOTAL_CHANGED=1`）。① 修前脚本回放（`git show <首个 fix commit>^:scripts/verify-2827.sh`，仅把 `EDIR=` 重定向到 `docs/evidence/3093/prefix-red`，断言与输入零改动）在同一探针树上是 `RESULT: FAIL`（`PREFIX_REPLAY_EXIT=1`、`PREFIX_REPLAY_RED=1`），其 `PREFIX_RECALC_UNIQUE=230`（≠246，`PREFIX_UNIQUE_NE_246=1`）——即旧实现随工作树漂移。② 修后 r5 在同一被探针改动的工作树上 `PINNED_UNDER_PROBE_EXIT=0` 且 `PINNED_UNDER_PROBE_TOTALS=246/345`（`PINNED_UNCHANGED=1`），与 R1 完全一致。③ 恢复探针文件后 `git status --porcelain -- backend/handlers/site.go` 为空（`PROBE_RESTORED=1`），除 `docs/evidence`/`tmp` 外工作树干净（`TREE_CLEAN_AFTER=1`）。④ 坏 pin（`FROZEN_PIN_COMMIT` = 40 个 0）下 r5 `BAD_PIN_EXIT=1`，产物含 `FAIL: cannot materialise #2827 fix commit tree` 且无 `RESULT: PASS`（`BAD_PIN_FAILCLOSED=1`），产物中不出现 `FROZEN_RECALC_UNIQUE=`（`BAD_PIN_FALLBACK=0`，未回落工作树）。末行 `RESULT: PASS`。",
+      "expected": "12 个 token 全为期望值",
+      "negative": "探针未生效（`site.go` 无纯 ASCII message）→ `PROBE_APPLIED` 变 0；探针改了非冻结文件 → `LIVE_TOTAL_CHANGED` 变 0；修复被回退（r5 仍扫工作树）→ `PREFIX_REPLAY_RED` 变 0（旧脚本在探针态反而 PASS 是不可能的）/`PINNED_UNCHANGED` 变 0；pin 失效时静默回落工作树 → `BAD_PIN_FAILCLOSED` 变 0 且 `BAD_PIN_FALLBACK` 变 1；恢复失败 → `PROBE_RESTORED`/`TREE_CLEAN_AFTER` 变 0",
+      "negative_result": "负例全部实测且由同一 runner 判定：探针未生效（`backend/handlers/site.go` 无纯 ASCII message）→ `PROBE_APPLIED=0`；探针命中非冻结文件 → `LIVE_TOTAL_CHANGED=0`；修复被回退（r5 仍扫工作树）→ `PINNED_UNCHANGED=0`（探针态下会读到 230/326 而不是 246/345）；pin 失效静默回落 → `BAD_PIN_FAILCLOSED=0` / `BAD_PIN_FALLBACK=1`；恢复失败 → `PROBE_RESTORED=0` / `TREE_CLEAN_AFTER=0`；回放脚本未被重定向 → runner 显式 `FAIL:` 并拒绝执行（防止覆盖 #2827 产物）。本次实测：修前回放确实红（`PREFIX_REPLAY_RED=1`、`PREFIX_RECALC_UNIQUE=230`），修后同一树确实绿（`PINNED_UNCHANGED=1`）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3093.sh r3 > docs/evidence/3093/R3-baseline-pin.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3093/R3-baseline-pin.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R4_EXIT=0`、`EXEMPT_ROWS_PRESENT=9`、`BASELINE_ADDED_ROWS=0`、`BASELINE_PINNED=1`、`BASELINE_REMOVED_MIN_OK=1`；末行 `RESULT: PASS",
+      "actual": "PASS：`EVIDENCE_DIR=docs/evidence/3093/baseline-pin verify-2827.sh r4` 退出 0；`$new` 取 `427b66f09:docs/ops/ascii-message-baseline.txt`（`BASELINE_PINNED=1`），`$old` 仍取 `PREFIX_COMMIT^` 的基线：`BASELINE_ADDED_ROWS=0`、`BASELINE_REMOVED_ROWS=136`（≥122 → `BASELINE_REMOVED_MIN_OK=1`）、9 个 L1 豁免键全部存在（`EXEMPT_ROWS_PRESENT=9`）。r4 的三条既有断言（added=0 / removed≥122 / exempt=9）全部保留，仅把「当前基线」的来源换成不可变快照。末行 `RESULT: PASS`。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "`$new` 仍取工作树基线且未来批次删掉任一豁免键 → `EXEMPT_ROWS_PRESENT` < 9；pin 后 `removed` 实测 136 < 122 → `BASELINE_REMOVED_MIN_OK` 变 0；基线在 pin 提交里新增行 → `BASELINE_ADDED_ROWS` 非 0；未真正 pin（`BASELINE_PINNED` 未置 1）→ `BASELINE_PINNED` 变 0",
+      "negative_result": "反例实测：修复前 `$new` 取工作树基线，`EXEMPT_ROWS_PRESENT` 随未来批次删除豁免键而下降；本单 pin 后仍为 9。pin 拿错提交（如 `PREFIX_COMMIT^`）会因 `BASELINE_ADDED_ROWS` 非 0 判红；`removed` 若小于 122 → `BASELINE_REMOVED_MIN_OK=0`；不真正 pin（无 `BASELINE_PINNED=1`）→ `BASELINE_PINNED=0`。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3093.sh r4 > docs/evidence/3093/R4-inputs-untouched.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3093/R4-inputs-untouched.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `SCOPE_DOC_TOUCHED=0`、`BASELINE_TOUCHED=0`、`SCANNER_TOUCHED=0`、`ALLOWLIST_TOUCHED=0`、`PIN_ASSERT_LINES=10`、`NEW_RUNNER_SOURCES_LIB=1`、`DOC_PIN_PREFIX=1`；末行 `RESULT: PASS",
+      "actual": "PASS：`BASE=git merge-base origin/develop HEAD=9bc62c133`（本单 fix commit 的父），fix commit 的改动集合不含验收输入：`SCOPE_DOC_TOUCHED=0`（`docs/ops/ascii-message-scope.md`）、`BASELINE_TOUCHED=0`（两份 `docs/ops/ascii-message-baseline*.txt`）、`SCANNER_TOUCHED=0`（`scripts/scan-ascii-messages.sh`）、`ALLOWLIST_TOUCHED=0`（`scripts/tests/verify-runners-allowlist.txt`，未扩清单绕过 runner 守卫）；10 条必须存在的断言逐条命中（`PIN_ASSERT_LINES=10`：r5 的 6 条 token_is + 新增 `FROZEN_PIN_MATCH 1` + r4 的 added=0 / exempt=9 / removed≥122）；新 runner `scripts/verify-3093.sh` 以 `. scripts/verify-lib.sh` 收尾对账（`NEW_RUNNER_SOURCES_LIB=1`）；scope 文档仍以 `427b66f09` 标注计数时点（`DOC_PIN_PREFIX=1`）。末行 `RESULT: PASS`。",
+      "expected": "7 个 token 全为期望值",
+      "negative": "顺手改 §2 数字 → `SCOPE_DOC_TOUCHED` 变 1；改扫描器/基线语义 → `SCANNER_TOUCHED`/`BASELINE_TOUCHED` 变 1；通过扩 allowlist 绕过 runner 守卫 → `ALLOWLIST_TOUCHED` 变 1；删弱任一断言（如把 246 改成 231）→ `PIN_ASSERT_LINES` < 10；新 runner 未 source lib → `NEW_RUNNER_SOURCES_LIB` 变 0；文档 pin 前缀被改 → `DOC_PIN_PREFIX` 变 0",
+      "negative_result": "负例由 `changed_count` 直接可判：改 §2 数字 → `SCOPE_DOC_TOUCHED=1`；改扫描器/基线 → `SCANNER_TOUCHED`/`BASELINE_TOUCHED=1`；扩 allowlist 绕过守卫 → `ALLOWLIST_TOUCHED=1`；删弱任一断言（如把 246 改成 231）→ `PIN_ASSERT_LINES` < 10；新 runner 未 source lib → `NEW_RUNNER_SOURCES_LIB=0`；改掉文档 pin 前缀 → `DOC_PIN_PREFIX=0`。本次四条计数均为 0、断言 10/10 全部命中。",
+      "pass": true
+    }
+  ]
+}

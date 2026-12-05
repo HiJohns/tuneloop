@@ -9,6 +9,10 @@
 #   r4 → docs/evidence/2827/R4-baseline.txt    基线只删不增 + 豁免键保留
 #   r5 → docs/evidence/2827/R5-scope-doc.txt   P2 范围文档（全集/冻结/零命中）
 #
+# #3093：r4 的「当前基线」与 r5 的重算输入都 pin 到 #2827 fix commit 快照
+# （FROZEN_PIN_COMMIT 可覆盖）；pin 不可解析即 FAIL，禁止回落工作树。
+# EVIDENCE_DIR 可重定向产物目录（默认 docs/evidence/2827 不变）。
+#
 # 产物首行 provenance：`# build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=false`
 # 重命令（go build/go test）经 ~/.config/opencode/scripts/heavy-run.sh（host 锁，#2651）。
 # 本机 /tmp 是 3.8G tmpfs：TMPDIR/GOCACHE 默认放 $HOME。
@@ -18,7 +22,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 
 ISSUE=2827
-EDIR="docs/evidence/$ISSUE"
+# #3093: let a caller redirect the evidence directory (default unchanged: docs/evidence/2827).
+EDIR="${EVIDENCE_DIR:-docs/evidence/$ISSUE}"
 TMP="$ROOT/tmp/evidence-$ISSUE"
 
 ROWS=()
@@ -65,6 +70,13 @@ FROZEN_FILES=(
   coupon_pricing.go discount.go membership_benefits.go role.go
 )
 
+# Frozen snapshot point (#3093): r4/r5 recount against the #2827 fix commit instead of
+# the live working tree, so later legitimate batches touching a frozen file cannot turn
+# this row red. Doc authority: docs/ops/ascii-message-scope.md §2
+# 「计数时点 = #2827 fix commit 427b66f09」.
+FROZEN_PIN_PREFIX="427b66f09"
+FROZEN_PIN_COMMIT="${FROZEN_PIN_COMMIT:-427b66f09a6aeaed133529399da45719924f6ad0}"
+
 COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
 [ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
 # R1 的「修前」快照取**首个** fix commit 的父提交（pre-#2827 树），与 provenance 用的
@@ -101,6 +113,18 @@ in_list() { local n="$1"; shift; local i; for i in "$@"; do [ "$i" = "$n" ] && r
 scan_rows() {
   ASCII_SCAN_ROOT="$1" ASCII_BASELINE="$2.raw" bash "$SCANNER" --update-baseline > /dev/null 2>&1 || return 1
   grep -v '^#' "$2.raw" > "$2"
+}
+
+# frozen_tree <dir> — materialise the read-only backend snapshot at $FROZEN_PIN_COMMIT.
+# fail-closed: any failure returns 1 so callers FAIL instead of silently scanning the
+# working tree (that silent fallback was the #3093 defect).
+frozen_tree() {
+  local dir="$1" pin
+  pin="$(git rev-parse --verify --quiet "${FROZEN_PIN_COMMIT}^{commit}" 2>/dev/null)" || return 1
+  rm -rf "$dir" && mkdir -p "$dir" || return 1
+  git archive "$pin" backend/handlers backend/middleware 2>/dev/null | tar -x -C "$dir" || return 1
+  [ -d "$dir/backend/handlers" ] || return 1
+  [ "$(find "$dir/backend/handlers" -maxdepth 1 -name '*.go' | wc -l)" -ge 400 ] || return 1
 }
 
 # batch_totals <rows> : 打印 "unique occ"（仅 12 个批内文件）
@@ -547,7 +571,12 @@ row_r4() {
   git show "$PREFIX_COMMIT^:$BASELINE" 2>/dev/null | grep -v '^#' > "$old" \
     || { echo "FAIL: cannot read pre-fix baseline" >> "$artifact"; return 1; }
   [ -s "$old" ] || { echo "FAIL: pre-fix baseline has no data rows" >> "$artifact"; return 1; }
-  grep -v '^#' "$BASELINE" > "$new"
+  # #3093: compare against the frozen snapshot baseline, not the live working tree, so a
+  # later batch deleting an exempt key cannot turn this historical assertion red.
+  # The live 「只删不增」 gate stays on `scan-ascii-messages.sh --check` (r1 SCAN_EXIT).
+  git show "$FROZEN_PIN_COMMIT:$BASELINE" 2>/dev/null | grep -v '^#' > "$new" \
+    || { echo "FAIL: cannot read baseline at FROZEN_PIN_COMMIT=$FROZEN_PIN_COMMIT" >> "$artifact"; return 1; }
+  [ -s "$new" ] || { echo "FAIL: pinned baseline has no data rows" >> "$artifact"; return 1; }
 
   # 键 = file<TAB>message（count 列不参与），与扫描器的基线语义一致。
   cut -f1-2 "$old" | sort -u > "$old.keys"
@@ -568,6 +597,7 @@ row_r4() {
     printf 'BASELINE_ADDED_ROWS=%s\n' "${added:-0}"
     printf 'BASELINE_REMOVED_ROWS=%s\n' "${removed:-0}"
     printf 'EXEMPT_ROWS_PRESENT=%s\n' "$present"
+    printf 'BASELINE_PINNED=1\n'
   } >> "$artifact"
 
   token_is "$artifact" BASELINE_ADDED_ROWS 0 || return 1
@@ -605,7 +635,18 @@ row_r5() {
 
   # Bug 2（review）：不再 grep 数字字符串，而是按 fix commit 重算 15 个冻结文件的
   # unique/occ 并与文档逐行比对（计数可复现，不靠「字符串存在」）。
-  scan_rows "" "$TMP/r5-rows.txt" || { echo "FAIL: r5 scan failed" >> "$artifact"; return 1; }
+  # #3093：重算输入 pin 到 #2827 fix commit 的只读快照 —— 若 pin 无法解析/物化则 FAIL，
+  # 禁止回落工作树（那会让行随合法批次漂移变红）。
+  local pin_resolved pin_match=0
+  frozen_tree "$TMP/frozen-tree" || {
+    echo "FAIL: cannot materialise #2827 fix commit tree (FROZEN_PIN_COMMIT=$FROZEN_PIN_COMMIT)" >> "$artifact"
+    return 1; }
+  scan_rows "$TMP/frozen-tree" "$TMP/r5-rows.txt" || {
+    echo "FAIL: r5 pinned scan failed" >> "$artifact"; return 1; }
+  pin_resolved="$(git rev-parse --verify --quiet "${FROZEN_PIN_COMMIT}^{commit}" 2>/dev/null || true)"
+  case "$pin_resolved" in
+    "$FROZEN_PIN_PREFIX"*) pin_match=1 ;;
+  esac
   local recalc_ok=1 total_u=0 total_o=0 f doc_u doc_o cur_u cur_o mismatches=""
   for f in "${FROZEN_FILES[@]}"; do
     doc_u="$(awk -F'|' -v p="backend/handlers/$f" 'index($0,p){gsub(/[^0-9]/,"",$3); print $3; exit}' "$SCOPE_DOC")"
@@ -637,6 +678,8 @@ row_r5() {
     printf 'FROZEN_RECALC_MATCH=%s\n' "$recalc_ok"
     printf 'FROZEN_RECALC_UNIQUE=%s\n' "$total_u"
     printf 'FROZEN_RECALC_OCC=%s\n' "$total_o"
+    printf 'FROZEN_PIN_COMMIT: %s\n' "${pin_resolved:-<unresolved>}"
+    printf 'FROZEN_PIN_MATCH=%s\n' "$pin_match"
     [ -n "$mismatches" ] && printf 'FROZEN_RECALC_MISMATCH=%s\n' "$mismatches"
     echo '--- 逐文件重算（fix commit 扫描 vs 文档）'
     for f in "${FROZEN_FILES[@]}"; do
@@ -651,6 +694,7 @@ row_r5() {
   token_is "$artifact" FROZEN_RECALC_MATCH 1 || return 1
   token_is "$artifact" FROZEN_RECALC_UNIQUE 246 || return 1
   token_is "$artifact" FROZEN_RECALC_OCC 345 || return 1
+  token_is "$artifact" FROZEN_PIN_MATCH 1 || return 1
   return 0
 }
 

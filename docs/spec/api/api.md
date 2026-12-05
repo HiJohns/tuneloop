@@ -40,7 +40,7 @@
 > 2. **内部诊断形态**（`pq:` / `sqlstate` / `rpc error` / `grpc:` / `dial tcp` / `connection refused` / `connection reset` / `no such host` / `i/o timeout` / `context deadline exceeded` / `context canceled` / `unexpected eof` / `invalid memory address` / `nil pointer` / `panic:` / `runtime error` / `unsupported protocol scheme` / `x509:` / `cannot unmarshal` / `record not found`，以及「中文前缀 + 冒号 + ASCII 尾串」形态）→ 一律由 `ERROR_CODE_MAP` 通用文案兜底（无映射则 L5 fallback），**绝不回显**；
 > 3. **后端契约约束**：5xx 的 `message` 必须是**固定字面量文案**，**禁止**拼接 `err.Error()`（诊断只能进日志）。后端侧的静态扫描为主保证（#2497 `CJK_ERR_CONCAT=0`），前端形态判定只是二次网；新增诊断形态需同步更新双端 marker 表与 fixture。
 
-> **请求体绑定失败（#2603）**：`c.ShouldBindJSON` 校验/解析失败时，`message` **必须**由唯一出口 `backend/bindmsg` 的 `bindmsg.Message(err)` 生成——中文点名「哪一项不能为空 / 格式不对 / 类型不正确」，或整体不可解析时给出「请求体格式不正确，请检查后重试」。**禁止**把 `err.Error()` 的 Go/JSON 原文（`invalid character '\x17' in string`、`invalid parameters: …`、`cannot unmarshal …`、`Field validation for …`）拼进 `message`：前端 L2 只透传含 CJK 的可读文案，英文技术串会被判「无具体原因」并降级为 L3/L5 通用兜底，用户因此看不到**哪个字段**错了。经 `backend/bindmsg` 统一出口的请求体绑定失败**一律** `400` + `code=40002`（**无例外**；#2769 已取消曾经的 `instrument` 状态更新分支例外）。**尚未迁移到 `bindmsg` 的手写绑定分支**（如 `POST /api/instruments` 的 `c.ShouldBindJSON` 分支，当前仍返回 `40001` + `err.Error()` 原文）是**已知存量例外**，其收敛归 #2863（本类分支不得新增，也不得自行发明第三种码）；`40001` 仅用于**非绑定**的业务校验，`40000` 为历史码（仅存量非绑定分支，新增代码禁用，见 §14.4）；不得改为其它 code 或 HTTP 200；`40002` 属业务可纠正冲突白名单（见 `frontend-pc/src/utils/formConflict.js`），可落表单内常驻提示（#2569 口径）。字段称呼表与文案模板的唯一 owner 为 `backend/bindmsg/bindmsg.go`，新增请求体字段须同步登记称呼（称呼不得含 ASCII 字母）。
+> **请求体绑定失败（#2603）**：`c.ShouldBindJSON` 校验/解析失败时，`message` **必须**由唯一出口 `backend/bindmsg` 的 `bindmsg.Message(err)` 生成——中文点名「哪一项不能为空 / 格式不对 / 类型不正确」，或整体不可解析时给出「请求体格式不正确，请检查后重试」。**禁止**把 `err.Error()` 的 Go/JSON 原文（`invalid character '\x17' in string`、`invalid parameters: …`、`cannot unmarshal …`、`Field validation for …`）拼进 `message`：前端 L2 只透传含 CJK 的可读文案，英文技术串会被判「无具体原因」并降级为 L3/L5 通用兜底，用户因此看不到**哪个字段**错了。经 `backend/bindmsg` 统一出口的请求体绑定失败**一律** `400` + `code=40002`（**无例外**；#2769 已取消曾经的 `instrument` 状态更新分支例外）。该族已由 #2863 收口：全仓手写绑定分支归零，由 `scripts/scan-bind-code.sh` 的 `HANDWRITTEN_OK` / `VIOLATION` 指标持续保证（新增手写分支即判红）；本类分支不得新增，也不得自行发明第三种码；`40001` 仅用于**非绑定**的业务校验，`40000` 为历史码（仅存量非绑定分支，新增代码禁用，见 §14.4）；不得改为其它 code 或 HTTP 200；`40002` 属业务可纠正冲突白名单（见 `frontend-pc/src/utils/formConflict.js`），可落表单内常驻提示（#2569 口径）。字段称呼表与文案模板的唯一 owner 为 `backend/bindmsg/bindmsg.go`，新增请求体字段须同步登记称呼（称呼不得含 ASCII 字母）。
 
 > **400 族服务校验文案（#2639）**：非绑定失败的 `400xx` 服务校验分支（`40001` / `40002` / `40003`）`message` **必须**是中文业务原因——例如「优惠码已过期」「推荐奖励比例必须在 0~1 之间」「推广类型必须是折扣、返利或租转售」「会员等级编号不正确」。**禁止**两种写法：① 英文常量（`invalid id`、`status required`、`could not determine scope from path`）；② 点名 JSON 字段的文案（`level_id 不能为负数`、`referral_ratio 必须在 0~1.0 之间`）——字段名属 API 词汇，不是用户词汇。原因同 #2603：前端 L2 只透传含 CJK 的文案，纯 ASCII 会被判「无具体原因」并降级为 L3 `code_map`（`40002` → 「信息不完整，请补充必填项」），把「优惠码已过期」「折扣未生效」这类**可纠正**的业务原因整体吞掉。需点名某项时唯一出口仍是 `backend/bindmsg`（`FieldLabel` / `Message`）；不点名字段的业务原因直接写中文，**不得**在 handler 内复制 bindmsg 模板或自建称呼表。HTTP 状态与 `code` 维持修前基线（400 + 原 `40001`/`40002`/`40003`），不得借文案收敛改码或改分支顺序。
 > **403/404 业务分支文案（#2771）**：用户可见的业务错误——无权限、资源不存在、业务前置不满足——`message` **必须**是中文可行动文案（如「当前账号无权执行此操作」「优惠码不存在，请检查后重新输入」），`code` 与 HTTP 状态（`40303`/`40305`/`40400` 等）维持修前基线，**不得**借文案收敛改码。同类禁令与 400 族一致：禁止英文常量直出，禁止拼接 `err.Error()`（原始错误只进日志，#2560）。两类**豁免**：① IAM 401 鉴权族机器码（`account_inactive` / `token_revoked` / `invalid token …`）保持英文——它们由前端 `ERROR_MESSAGE_MAP` 的 L1 精确键映射为用户文案，改词会打断映射；② 技术标识允许 ASCII（文件格式 `.csv` / `.zip`、`SN`、`URL`、邮箱、纯数字），判定规则为「含 CJK」且「ASCII 段 ⊆ 豁免集」。拒绝接入新的纯 ASCII 文案由类级闸 `scripts/scan-ascii-messages.sh` + `docs/ops/ascii-message-baseline.txt`（增量冻结，存量清理见 #2778）保证；**上游原文直出的表达式形态**（`"message": <expr>.Error()`、`"message": string(...)`、以及 `"message": "<CJK 前缀>" + err.Error()` 拼接，#2942）同样纳入同一类级闸，冻结于 `docs/ops/ascii-message-expr-baseline.txt`——新增键或同键计数增加即判红（#2866），存量 49 处只冻结、清理另计。ASCII 前缀拼接（`"message": "failed: " + err.Error()`）仍只由字面量基线冻结，**不**重复计入表达式基线（#2942 D2）。
@@ -536,11 +536,12 @@ Body：`{ "role": "site_admin" | "site_member" }`
 |------|----|------|
 | `POST /api/user/accept-invite` | `userOptionalAuth` | （**遗留**：#2216 起匿名邀请码已下线，无移动端入口，保留接口兼容）**本人**用码接受 `{code}` → IAM `BindUserToOrganization(本人 IAMSub, org, role)` + 本地 `site_members`；码一次性、限时 |
 | `POST /api/sites/:id/invites/send` | 管理员 | **#2052 邀请通知**：对既有用户（按 `identifier` 手机/邮箱定位）发起加入邀请，body `{identifier, role}` → 20100 `{invite_id, invitee_name, site_id, role}`；已是本网点成员 → `40900`；无此账户 → `40404`。同时写入 `staff_invite` 系统通知 |
-| `GET /api/user/invitations/pending` | `userOptionalAuth` | **#2216**：我的待接受**定向**邀请（匹配 `invitee_user_id = 我`，或未认领时 `invitee_identifier ∈ {我的手机, 我的邮箱}`）；**不含邀请码**；未登录返回空列表。**#2222**：响应新增 `merchant_name`——网点级邀请解析商户名（展示「商户名（网点名）· 角色」），商户/平台级等于 `name`（向后兼容，缺失回退网点名） |
+| `GET /api/user/invitations/pending` | `userOptionalAuth` | **#2216**：我的待接受**定向**邀请（匹配 `invitee_user_id = 我`，或未认领时 `invitee_identifier ∈ {我的手机, 我的邮箱}`）；**不含邀请码**；未登录返回空列表。**#2222**：响应新增 `merchant_name`——网点级邀请解析商户名（展示「商户名（网点名）· 角色」），商户/平台级等于 `name`（向后兼容，缺失回退网点名）。**#3087**：响应新增 `merchant_id`（`merchants.id`，未解析为空）、`group_key`（合并组键）、`group_count`（合并后条目数）、`group_invite_ids`（同组底层邀请 id，供 #3088 选择 sibling）、`data.count`（合并后条目总数）；同商户合并见下方「#3087 合并口径」 |
 | `POST /api/user/invitations/:id/accept` | `userOptionalAuth` | **#2052**：被邀请人本人接受 → 校验「处理人 = `invitee_user_id`」（#2216 起同时接受未认领的 `invitee_identifier` 匹配并在接受时**认领**，否则 `40300`）→ 复用绑定逻辑（IAM + `site_members`）；幂等 |
 | `POST /api/user/invitations/:id/reject` | `userOptionalAuth` | **#2052**：被邀请人本人拒绝 → `status=rejected` |
 
 - **#2216**：**只认定向邀请**——移动端「加入网点」入口仅在有 pending 定向邀请时显示，一键接受；匿名邀请码签发端点 `POST /api/sites/:id/invites` 已下线（`CreateSiteInvite` 已移除）
+- **#3087 合并口径**（Owner D1/D2）：同一商户只展示**真正发起邀请的岗位（网点级）**条目——①同商户存在网点级条目时抑制商户级 `merchant_member`（该 id 仍出现在同组 `group_invite_ids`）；②每个网点级邀请 = 一条岗位条目；③仅有商户级时保留 1 条「商户成员」；④商户无法唯一解析（0 行 / ≥2 行 / 名称为空 / 网点悬空）→ 不合并：`merchant_id=""`、`group_key="invite:<id>"`；⑤`data.count` 与 `group_count` 一律按**合并后的条目数**计，不按 `staff_invites` 行数；`merchant_staff` / `repair_technician` / `platform_staff` 承载各自角色授予，不抑制。
 - **#2230**：孤儿端点 `GET /api/sites/:id/invites`（`ListSiteInvites`，前端无调用）已删除；待接受邀请列表统一走 `GET /api/user/invitations/pending` / `GET /api/admin/invites`
 
 - **一人一号**：绑定对象恒为**调用者自己**的 IAMSub，无管理员代挂
@@ -1037,8 +1038,12 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
   "message": "success",
   "data": {
     "purged": 1,
-    "failed": [{ "user_id": "…", "error": "not an orphan (pending/org/age check failed)" }],
-    "notes": ["IAM purge 不会清理 user_task_queues …"]
+    "resolved_iam_not_found": 1,
+    "failed": [
+      { "user_id": "…", "error": "not an orphan (pending/org/age check failed)" },
+      { "user_id": "…", "error": "PurgeUserWithToken returned status 404: {\"error\":\"user not found\"}", "resolved": true }
+    ],
+    "notes": ["IAM purge 不会清理 user_task_queues …", "iam-not-found resolved: …"]
   }
 }
 ```
@@ -1047,9 +1052,11 @@ IAM 的 `GET /users?status=pending` 对非全局管理员**按活跃组织关系
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `purged` | number | IAM 删除成功的账号数（含台账行；台账行清理成功后置 `status=resolved`） |
+| `purged` | number | IAM 删除成功的账号数（含台账行；台账行清理成功后置 `status=resolved`）。**IAM 业务 404 收敛的台账行不计入** |
+| `resolved_iam_not_found` | number | IAM 明确回答「账号不存在」（业务 404）而收敛为 `resolved` 的台账行数（#2839） |
 | `failed` | array | 未清理项，每项含 `user_id` 与 `error`；台账行的失败项额外带 `reason`（`bind_failed`/`local_tx_failed`） |
-| `notes` | string[] | 后续动作提示（**字符串数组**，不是单个字符串） |
+| `failed[].resolved` | boolean | 仅当该条是「IAM 业务 404 → 台账行已收敛」时为 `true`；其余失败项无该字段（#2839） |
+| `notes` | string[] | 后续动作提示（**字符串数组**，不是单个字符串）；IAM 业务 404 收敛时追加 `iam-not-found resolved: <id>` |
 
 **语义（D5，List/Purge 同源）**：清理前用与 `List` **同一**候选来源（同一新端点、同一回退）
 实时复核；**台账 open 行**（#2773）与扫描命中行同为候选，台账行不要求满足四条判定（其形态是
@@ -1057,9 +1064,21 @@ active + 已带组织关系）。回退路径下对「不在旧列表」的 ID �
 本地 `users` 已存在该 `iam_sub` → 拒绝（`refuse to purge`）；既非台账行且不满足四条 → 进
 `failed` 的 `not an orphan`；`purged` 只统计 IAM 删除成功者。
 
-**台账行关闭语义（#2773 D5）**：仅当 IAM 删除成功才把该行置 `status=resolved`（写
+**台账行关闭语义（#2773 D5，#2839 修订）**：仅当 IAM 删除成功才把该行置 `status=resolved`（写
 `resolved_at`/`resolved_by`），**不删除行**（留审计）；IAM 拒绝时该行保持 `open` 并在
 `failed` 中返回原因——「看得见但清不掉」必须显式可见，不得假装成功。
+
+**D5 的显式例外（#2839）**：当 IAM 明确回答「账号不存在」（`DELETE /api/v1/users/{id}/purge`
+返回 404 且响应体是业务错误体 `{"error":"…"}`）时，台账行同样置 `status=resolved`，
+`resolved_by = iam-not-found:<actor>`（actor = 操作者 user id），行保留审计；
+响应 `data.failed[]` 该条带 `resolved=true`，`notes` 追加 `iam-not-found resolved: <id>`，
+并计入 `data.resolved_iam_not_found`（`purged` 不增加）。以下情况**不属于**该例外，
+台账行保持 `open`：
+
+- **403**（上游拒绝，如 `only namespace admin can purge users`）——权限问题不是「账号不存在」；
+- **5xx**（上游故障）——可重试；
+- **transport 404**（响应体为空 / 纯文本 `404 page not found` / HTML）——表示 IAM 构建缺少该路由，
+  不是账号不存在，误判会错误关闭仍存在的账号。
 
 复核调用失败与 `List` 走**同一出口**（#2733）：瞬时失败 `50200` + 固定中文、持久配置失败
 `50015`；响应 `message` 不包含上游原文（上游 JSON 只进日志）。
@@ -1705,6 +1724,7 @@ POST /api/confirmation-sessions/:id/reject
 | site_id | string | 网点 ID (可选) |
 | level_id | string | 级别 ID (可选) |
 | tenant | string | 租户 ID (可选, 不传则返回所有租户) |
+| sort | string | 服务端排序（可选）：`price_asc` / `price_desc`。大小写不敏感、两端去空格；缺省或未知值 → 保持 `created_at DESC`（#3047） |
 
 **响应**:
 ```json
@@ -1739,6 +1759,36 @@ POST /api/confirmation-sessions/:id/reject
 ```
 
 > **金额单位契约矩阵（#1750/#1755/#2047）**：`base_daily_rate`（分）、`daily_rate_cents`（分，权威展示字段）、`pricing` JSONB（元语义，历史写入可能为分——勿用于金额计算）、`pricing-v2`（**分**，#1755 迁移：base_daily_rate/tiers.daily_rate/deposit/shipping_fee 均为分）、`search` 的 `daily_rate_cents`（分）。**写请求（POST/PUT）输入均为元**：单条 `PUT /instruments/:id` 与批量 `PUT /instruments/batch-pricing` 的 `base_daily_rate` 均为**元**，后端 `ToCentsPtr` ×100 转分存库。前端展示价格一律消费分字段 `/100`。
+
+#### 5.1.1.1 服务端价格排序 `sort`（#3047）
+
+**接口**：`GET /api/public/instruments`（只新增查询参数 `sort`，**不新增端点、不改方法**，也不新增 `exclude_status` 等其它参数）。
+
+`sort=price_asc|price_desc` 把「首页价格排序」的排序 owner 从前端迁到 SQL，使价格模式一次请求即可拿到已排序的第一页（首屏 50 条 + 无限滚动）。
+
+**排序价（展示价）口径**——与前端 `frontend-mobile/src/utils/homeSort.js::getHomeDisplayPrice` 逐件一致，唯一期望来源是共享夹具 `backend/testdata/public_instruments_price_sort.json`：
+
+1. **展示价（元）** = `pricing.tiers[].daily_rate` 的**最小正值**（`daily_rate` 允许 JSON 数字或数字字符串）；
+2. 无有效档位 → 回退 `daily_rate_cents / 100`（该字段本身由 `base_daily_rate` 优先、其次 `pricing.daily_rent` 派生）；
+3. 两者皆无（或 ≤0）→ 判为「无价」；
+4. **排序价与卡片展示价是同一个值**：**十进制 half-up 保留 2 位**（PG `ROUND(numeric, 2)` 语义）；前端由 `frontend-mobile/src/utils/pricing.js::roundYuanHalfUpTwo` 实现同一口径，**不得**用 `Number(raw.toFixed(2))`——双精度舍入在 `1.005`/`2.675` 上给出 `1.00`/`2.67`，与 PG 的 `1.01`/`2.68` 分叉（#2355 红线：显示价 ≠ 排序价）。
+
+**三段分段（顺序固定，`price_desc` 只反转第 1 段）**：
+
+| 段 | 判定 | 排序键 |
+|----|------|--------|
+| 类 0 | `stock_status = 'available'` 且**有价** | 展示价（`price_asc` 升序 / `price_desc` 降序） |
+| 类 1 | `available` 且**无价** | 稳定序 |
+| 类 2 | **非** `available` | 稳定序，恒排于类 0/1 之后（`price_desc` 也不整体反转） |
+
+**稳定序**：`sn ASC, id ASC`（两列**元组**比较；`sn` 为 NULL/空串时按 `''` 处理）。同价/无价/非可租均使用它，同一查询重复调用顺序一致。**禁止**用 `「sn + id」` 拼接字符串比较——该写法在 `SN-1` / `SN-10` 这类前缀关系上会把 `SN-10` 排到 `SN-1` 之前，与服务端元组序相反（#3056）。
+
+> `sort_modes` 的期望序列由共享夹具 `backend/testdata/public_instruments_price_sort.json` 拥有；**双端都不许按实测输出回填**（否则负例注入不再转红，验收不成立）。
+
+**可见性**：`sort` 模式下服务端**排除** `stock_status IN ('archived','lost')`（与前端 `normalizeHomeInstrumentPages` 的丢弃语义一致，保证 `total` 与实际页长自洽）。本端点**不新增** `exclude_status` 参数。
+
+**缺省不回归**：`sort` 缺省或未知值 → `ORDER BY created_at DESC`，且**不过滤** `archived`/`lost`（与 #2451 契约一致）；`page` / `pageSize`（最大 100）/ `total` 语义不变，`sort` 只影响 `ORDER BY` 与归档/丢失过滤。
+
 
 ### 5.1.2 乐器详情
 
@@ -2013,7 +2063,7 @@ POST /api/confirmation-sessions/:id/reject
 
 **错误响应**:
 ```json
-{ "code": 40001, "message": "Key: 'CreateInstrumentRequest.CategoryID' Error:Field validation for 'CategoryID' failed on the 'required' tag" }  // 手写绑定分支，待 #2863 收敛为 40002 + bindmsg 文案
+{ "code": 40002, "message": "参数不合法：分类不能为空" }
 { "code": 40001, "message": "level_id is required" }  // 业务校验（ShouldBindJSON 成功后的必填判断），保持 40001
 { "code": 40005, "message": "invalid pricing format: ..." }
 { "code": 40901, "message": "识别码已存在" }
@@ -3105,7 +3155,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ```json
 {
   "code": 20000,
-  "message": "success",
+  "message": "下单成功",
   "data": {
     "order_id": "order-001",
     "amount": 2800,
@@ -3160,7 +3210,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ```json
 {
   "code": 20000,
-  "message": "success",
+  "message": "下单成功",
   "data": {
     "orders": [
       { "order_id": "order-001", "amount": 2800, "status": "reserved" },
@@ -5097,7 +5147,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 {
   "code": 20000,
   "data": { "available": false },
-  "message": "OCR service not configured"
+  "message": "证件识别服务未配置"
 }
 ```
 
@@ -8674,8 +8724,8 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 |--------|------|
 | 20000 | 成功 |
 | 40000 | 请求参数/上下文不满足（**历史码**：仅存量非绑定分支，新增代码禁用；#2769） |
-| 40001 | 通用错误（**非绑定**业务校验；经 `bindmsg` 出口的请求体绑定失败不得使用。未迁移到 `bindmsg` 的手写绑定分支现仍用本码，收敛归 #2863） |
-| 40002 | 参数错误（**含经 `backend/bindmsg` 出口的请求体绑定失败**：`c.ShouldBindJSON` 失败一律 `400` + `40002`，无例外；#2769。手写绑定分支的例外与收敛见 #2863） |
+| 40001 | 通用错误（**非绑定**业务校验；经 `bindmsg` 出口的请求体绑定失败不得使用） |
+| 40002 | 参数错误（**含经 `backend/bindmsg` 出口的请求体绑定失败**：`c.ShouldBindJSON` 失败一律 `400` + `40002`，无例外；#2769） |
 | 40100 | 认证失败（缺 Authorization） |
 | 40101 | Token 过期 / 签名校验失败 |
 | 40102 | Token issuer 不合法 |

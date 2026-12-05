@@ -1,0 +1,31 @@
+# build=1.0.1f2150951fad # commit=1f2150951fadee96e8e08c8887c463d47d9ecb25 # dirty=false
+GENERATED_AT_HEAD=1f2150951fadee96e8e08c8887c463d47d9ecb25
+FIX_REF=1f2150951fadee96e8e08c8887c463d47d9ecb25
+PRE_BASE=d0dfcd90d81641c17026461b324b13c0c1111382
+# 基线新增键（应为空）：
+# 基线删除键（应只有 order.go → instrument not found）：
+#   backend/handlers/order.go	instrument not found
+# 修后基线中 order.go 行：
+#   backend/handlers/order.go	order not found	4
+#   backend/handlers/order.go	order_id is required	3
+# L1[order not found] pc='未找到订单' mobile='未找到订单' literal_present=True
+# L1[order_id is required] pc='缺少订单信息' mobile='缺少订单信息' literal_present=True
+# L1[instrument not found] pc='未找到乐器' mobile='未找到乐器' literal_present=True
+# L1_KEYS_PC=3
+# L1_KEYS_MOBILE=3
+# L1_VALUES_MATCH_LITERALS=3
+BASELINE_ADDED_KEYS=0
+BASELINE_REMOVED_KEYS=1
+BASELINE_UNRELATED_ROWS_CHANGED=0
+BASELINE_ORDER_ROWS=2
+BASELINE_ORDER_NOT_FOUND=4
+BASELINE_ORDER_ID_REQUIRED=3
+L1_KEYS_PC=3
+L1_KEYS_MOBILE=3
+L1_VALUES_MATCH_LITERALS=3
+VERIFY_HIT=31
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

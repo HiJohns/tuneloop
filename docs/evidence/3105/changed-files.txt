@@ -1,0 +1,15 @@
+docs/evidence/3105/R1-h5-checkout.txt
+docs/evidence/3105/R2-weapp-checkout.txt
+docs/evidence/3105/R3-order-detail.txt
+docs/evidence/3105/R4-doc-lint.txt
+docs/evidence/3105/changed-files.txt
+docs/evidence/3105/evidence.json
+docs/evidence/3105/plan.md
+docs/evidence/3105/work-summary.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/verify-warning-bar-pending-3105.test.jsx
+frontend-mobile/src/components/VerifyWarningBar.jsx
+frontend-mobile/src/pages/OrderDetail.jsx
+frontend-mobile/src/pages-weapp/Checkout.jsx
+frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx
+scripts/verify-3105.sh

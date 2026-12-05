@@ -8,13 +8,31 @@ import { dialog, env, session, storage, eventBus } from '../platform'
 import { fetchWaiverEligibility, waiverReasonText, showWaiverIneligible, downloadLetterTemplate, uploadLetterPhoto } from '../utils/depositWaiver'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
+import { CHECKOUT_SNAPSHOT_KEY, resolveCheckoutItems } from '../utils/checkoutSelection.mjs'
 import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import { formatBeijingDate } from '../utils/format'
 import regions from '../data/regions.json'
 import IdPhotoUploader from '../components/IdPhotoUploader'
+import VerifyWarningBar from '../components/VerifyWarningBar'
 import { t } from '../i18n'
 import { isStaffRole } from '../utils/role'
+import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
+import { cachePendingOrder } from '../utils/pendingOrderCache'
+import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 
+
+
+// #3005 D1: 40310 时先暂存再询问——「订单已为您暂存」的文案必须与实际缓存结果一致。
+// 暂存动作的 owner 是 `utils/pendingOrderCache.js`（Rev 2 D11），本文件不再自带实现。
+
+
+// #3005: 40310 调用点收敛（同 H5 口径）；weapp 目标统一为完整
+// `/pages-weapp/<route>/index`，避免 Taro 兼容层把短路径拼成 /pages/* 而静默失败。
+async function handleIdentityGateWeapp(resp, body) {
+  const cached = await cachePendingOrder(body)
+  const confirmed = await dialog.confirm(identityGateMessage(resp?.message, cached) + '，是否前往完成实名认证？')
+  if (confirmed) Taro.navigateTo({ url: `/pages-weapp${identityGateTarget(resp?.data?.reasons)}/index` })
+}
 
 const IMG_BASE = env.apiBaseUrl.replace(/\/api$/, '')
 const fixImg = (url) => url && !url.startsWith('http') && !url.startsWith('data:') ? IMG_BASE + url : url
@@ -315,6 +333,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     }
 
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
@@ -339,7 +358,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         }
       }
 
-      const body = {
+      body = {
         instrument_id: id,
         start_date: startDate,
         end_date: returnDate,
@@ -368,23 +387,18 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         }
       } else {
         if (resp.code === 40310) {
-          // #2040/#2041: 缓存订单 → 引导实名（通知回跳继续提交）
-          const go = await dialog.confirm((resp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-          if (go) {
-            try {
-              await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-                method: 'POST',
-                body: JSON.stringify({ payload: body }),
-              })
-            } catch { /* 缓存失败不阻断引导 */ }
-            Taro.navigateTo({ url: '/pages-weapp/profile/edit/index' })
-          }
+          await handleIdentityGateWeapp(resp, body)
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(resp, '未知错误') }))
         }
       }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
+        await handleIdentityGateWeapp(err, body)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }
@@ -470,6 +484,8 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', paddingBottom: 176 }}>
       <View style={{ paddingLeft: 16, paddingRight: 16, paddingTop: 16, paddingBottom: 16 }}>
+        {/* #3105: 核身警告条（与 H5 `/checkout` 共用 `VerifyWarningBar`，不阻断提交） */}
+        <VerifyWarningBar status={user?.id_verify_status || ''} />
         <View style={{ backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', padding: 16, marginBottom: 12 }}>
           <Text style={{ fontWeight: '900', color: '#000', marginBottom: 8 }}>{t("租赁乐器")}</Text>
           <View style={{ display: 'flex' }}>
@@ -665,7 +681,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
             </View>
             <Text style={{ fontSize: 10, color: '#a1a1aa', textAlign: 'right' }}>{t("租金 ¥")}{formatCents(totalRent)} {t("+ 押金 ¥")}{formatCents((effectiveDeposit || 0))}</Text>
             {/* #1732: 物流费提醒——0 押金（含免押金）快递到付，已付押金从押金扣除 */}
-            <Text style={{ fontSize: 13, color: '#ef4444', fontWeight: 500, marginTop: 8, lineHeight: '18px', display: 'block' }}>
+            <Text style={NOTICE_WARNING}>
               {effectiveDeposit === 0
                 ? t('尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！')
                 : t('尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！')}
@@ -788,8 +804,8 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
           <Text style={{ fontSize: 14, color: '#a1a1aa' }}>{t("应付总额")}</Text>
           <Text style={{ fontSize: 20, fontWeight: '900', color: '#915F38' }}>¥{formatCents(totalAmount)}</Text>
         </View>
-        <View style={{ marginBottom: 8, paddingLeft: 4, paddingRight: 4 }}>
-          <Text style={{ display: 'block', textAlign: 'center', fontSize: 12, color: '#a1a1aa', lineHeight: 1.625 }}>
+        <View style={{ paddingLeft: 4, paddingRight: 4 }}>
+          <Text style={NOTICE_LEGAL}>
             {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
           </Text>
         </View>
@@ -845,8 +861,11 @@ function BatchCheckout({ nav }) {
       return
     }
     const loadData = async () => {
-      const data = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
-      setCartItems(data.items)
+      // #3108: 结算只包含本次勾选项。快照（cart_checkout）记录勾选意图 + 全量指纹，
+      // 这里回流到当前购物车行；无快照（登录回跳/深链）或指纹过期 → 整体退回全量。
+      const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
+      const snapshot = storage.getJSON(CHECKOUT_SNAPSHOT_KEY, null)
+      setCartItems(resolveCheckoutItems(cart.items, snapshot))
       try {
         const addrRes = await addressesApi.list()
         let addrList = []
@@ -1015,6 +1034,7 @@ function BatchCheckout({ nav }) {
     }
 
     setSubmitting(true)
+      let body = null
     try {
       let deliveryAddress = null
 
@@ -1045,7 +1065,7 @@ function BatchCheckout({ nav }) {
         end_date: dayjs().add((item.rent_qty || 30) - 1, 'day').format('YYYY-MM-DD'),
         rent_days: item.rent_qty || 30,
       }))
-      const body = { items }
+      body = { items }
       if (deliveryAddress) body.delivery_address = deliveryAddress
       // #2357: 购物车暂无差额拉杆（多件乐器差额配置可能不同）；全额/零押二选一
       body.deposit_tier = allZeroDeposit ? 'zero' : 'full'
@@ -1057,6 +1077,8 @@ function BatchCheckout({ nav }) {
           const ids = new Set(cartItems.map(item => item.instrument_id || item.id))
           const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
           storage.setJSON(getCartKey(), { items: cart.items.filter(item => !ids.has(item.instrument_id || item.id)) })
+          // #3108: 与 H5 对齐——批量下单成功后清掉结算快照，避免下次复用。
+          storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
           eventBus.emit('cartUpdated')
           // #2352 Rev.2 D1: 批量下单后同样先进信用评测页（按首单订单号）。
           Taro.redirectTo({ url: `/pages-weapp/credit-assessment/index?order_id=${orders[0].order_id}` })
@@ -1065,23 +1087,18 @@ function BatchCheckout({ nav }) {
         }
       } else {
         if (orderResp.code === 40310) {
-          // #2040/#2041: 缓存订单 → 引导实名（通知回跳继续提交）
-          const go = await dialog.confirm((orderResp.message || '请先完成实名认证') + '，订单已为您暂存，是否前往完成实名认证？')
-          if (go) {
-            try {
-              await apiFetch(`${env.apiBaseUrl}/user/pending-orders`, {
-                method: 'POST',
-                body: JSON.stringify({ payload: body }),
-              })
-            } catch { /* 缓存失败不阻断引导 */ }
-            Taro.navigateTo({ url: '/pages-weapp/profile/edit/index' })
-          }
+          await handleIdentityGateWeapp(orderResp, body)
         } else {
           dialog.alert(t("下单失败: {msg}", { msg: resolveErrorMessage(orderResp, '未知错误') }))
         }
       }
     } catch (err) {
-      dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      if (err?.code === 40310) {
+        // #3004: 40310 以结构化错误抛出（err.code/err.data），此处转成可关闭对话框。
+        await handleIdentityGateWeapp(err, body)
+      } else {
+        dialog.alert(t("下单失败: {msg}", { msg: err?.message || '网络错误' }))
+      }
     }
     setSubmitting(false)
   }
@@ -1125,6 +1142,10 @@ function BatchCheckout({ nav }) {
   return (
     <View style={{ height: '100vh', width: '100vw', backgroundColor: '#fafafa', overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <ScrollView style={{ width: '100%', flex: '1 1 0%', paddingBottom: 144 }} scrollY showScrollbar={false}>
+        {/* #3105: 核身警告条（批量结算，与 H5 `/checkout` 批量同文案同操作） */}
+        <View style={{ padding: '12px 16px 0' }}>
+          <VerifyWarningBar status={user?.id_verify_status || ''} />
+        </View>
         <View style={{ padding: 16, margin: 16, backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', border: '1px solid #f4f4f5', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <View style={{ textAlign: 'center' }}>
             <Text style={{ fontSize: 12, color: '#a1a1aa', fontWeight: '700' }}>{t('应付合计')}</Text>
@@ -1181,7 +1202,7 @@ function BatchCheckout({ nav }) {
           </View>
 
           {/* #2299: 批量结算 D1 物流费提醒（与单件同构，按合计有效押金判定） */}
-          <Text style={{ width: '100%', fontSize: 13, color: '#ef4444', fontWeight: 500, marginTop: 8, lineHeight: '18px', display: 'block' }}>
+          <Text style={{ ...NOTICE_WARNING, width: '100%' }}>
             {effectiveGrandDeposit === 0
               ? t('尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！')
               : t('尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！')}
@@ -1286,8 +1307,8 @@ function BatchCheckout({ nav }) {
       </ScrollView>
 
       <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: 16, paddingBottom: 24, borderTop: '1px solid #f4f4f5', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <View style={{ marginBottom: 8, paddingLeft: 8, paddingRight: 8 }}>
-          <Text style={{ display: 'block', textAlign: 'center', fontSize: 12, color: '#a1a1aa', lineHeight: 1.625 }}>
+        <View style={{ paddingLeft: 8, paddingRight: 8 }}>
+          <Text style={NOTICE_LEGAL}>
             {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
           </Text>
         </View>

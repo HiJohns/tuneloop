@@ -440,7 +440,7 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "用户信息同步失败，请重试"})
 		return
 	}
 
@@ -569,7 +569,7 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 				merchantConfigJSON = defaultTemplate.ConfigSchema
 			}
 		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query pricing config"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "价格配置读取失败，请重试"})
 			tx.Rollback()
 			return
 		}
@@ -1057,7 +1057,7 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "用户信息同步失败，请重试"})
 		return
 	}
 
@@ -1154,7 +1154,7 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 				merchantConfigJSON = defaultTemplate.ConfigSchema
 			}
 		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query pricing config"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "价格配置读取失败，请重试"})
 			return
 		}
 	} else {
@@ -1628,7 +1628,7 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 	var pricingConfig models.MerchantPricingConfig
 	if err := merchantConfigDB(ctx).Where("tenant_id = ?", instrument.TenantID).First(&pricingConfig).Error; err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query pricing config"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "价格配置读取失败，请重试"})
 			return
 		}
 		var defaultTemplate models.PricingTemplate

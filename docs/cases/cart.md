@@ -75,8 +75,11 @@ steps:
 - **下单后同步**：Checkout `batchCreate` 成功 → 从 storage 移除已下单项 → `eventBus.emit('cartUpdated')` → 首页角标更新；购物车页下次 `useDidShow` 读到最新数据
 - H5 每次进入重新 mount（useEffect 读 storage），行为等价
 
-### 已租出乐器（#1659）
-- 购物车挂载时逐个查询 `/public/instruments/:id` 的 `stock_status`，非 `available` → 卡片灰显「已被租出」+ 不可选中 + 从选中集合剔除
+### 已租出乐器（#1659 / #3109）
+- 购物车**挂载时与每次再次显示**（weapp `useDidShow` / H5 `visibilitychange`·`pageshow`）逐个查询 `GET /api/public/instruments/:id` 的 `stock_status`，非 `available` → 卡片灰显「已被租出」+ 不可选中 + 从选中集合剔除
+- **选中集合只含可租条目**：`stock_status === 'available'`（或尚未查询到 = 状态缺失）才可勾选；已租出条目不得进入选中集合，因此「勾选框显示」与「合计口径」一致，不会出现「空框但被计入」
+- **同口径聚合**：合计总额 / 网点小计 / 「删除所选(N)」都以该选中集合为唯一来源（再次显示后同样成立）；已租出条目的单行「删除」仍可用
+- 再次显示必须**重新查询**库存：用户离开购物车期间乐器被他人租走，返回后不得继续按旧 `available` 计入合计
 - 后端 CreateOrder 为硬边界（前端仅 UX）
 
 ### 登录合并（#1639）
@@ -86,6 +89,14 @@ steps:
 ### 去结算（跨端导航，来源 #1665 教训）
 - weapp 端跳转必须用完整路径 `/pages-weapp/checkout/index`（Taro shim 会把 `/checkout` 转成不存在的 `/pages/checkout/index`）
 - 未登录 → 来源 B 分流（见 account-select.md P-05）
+
+### 批量结算取数（#3108）
+- **结算页只包含勾选项**：购物车页写入快照 `cart_checkout`，内容为勾选意图 —— `selected_ids`（勾选的 `instrument_id`）+ 全量购物车指纹 `cart_sig`（键 + 租期）
+- **回流当前购物车行**：结算页按 `selected_ids` 从**当前购物车**还原条目，价格/租期取现值；快照内的条目副本不得直接当结算行（否则改租期/改价后仍按旧值结算）
+- **过期规则**：`cart_sig` 存在且与当前购物车不匹配 → **整体退回全量**，禁止「交集结算」
+- **无快照回退全量**：登录回跳（`post_auth_redirect=/checkout`）、深链、历史链接都没有快照 → 全量
+- **成功后清理**：批量下单成功（生成订单并跳评测页）后，H5 与 weapp 都删除 `cart_checkout`
+- **唯一判定**：`frontend-mobile/src/utils/checkoutSelection.mjs`（`itemKey` / `cartSignature` / `buildCheckoutSnapshot` / `resolveCheckoutItems`），H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 只 import 复用，禁止各自复制判定
 
 ### 条目点击与识别码全文（#2963）
 - **可点进详情**：封面图、识别码块（SN + 等级/类别）、阶梯价格块 → 该乐器详情页（H5 `/instrument?id=<instrument_id>`；weapp `/pages-weapp/detail/index?id=<instrument_id>`）
@@ -104,6 +115,9 @@ steps:
 - [ ] 下单成功后：首页角标消失 + 购物车页（返回/重进）不再显示已下单乐器
 - [ ] weapp 从 Checkout 返回购物车页数据为最新（useDidShow）
 - [ ] 已租出乐器灰显不可选，合计不包含
+- [ ] 取消勾选 / 再次显示（weapp 返回、H5 切回标签页、bfcache 返回）后：已租出乐器不在合计内，勾选框显示与合计口径一致（不会出现「空框但被计入」）
 - [ ] 游客/登录购物车合并后选中同步，去结算可用
+- [ ] 勾选 1 件 → 结算页只结算该 1 件（勾选 2 件 → 2 件；勾选 0 件 → 去结算 disabled）
+- [ ] 过期快照不被复用：勾选后购物车变过（`cart_sig` 不匹配）→ 结算回到全量
 
 ---

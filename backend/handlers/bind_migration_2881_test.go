@@ -448,12 +448,12 @@ func bind2881OptionalCases() []bind2881OptCase {
 		{
 			key: "ORDER_PAY", method: http.MethodPost, route: "/api/orders/:id/pay",
 			path: orderPath("/api/orders", "/pay"), actor: bind2881FixtureData.customer, handle: PayOrder,
-			eofStatus: http.StatusNotFound, eofCode: 40400, eofMessage: "order not found",
+			eofStatus: http.StatusNotFound, eofCode: 40400, eofMessage: "未找到订单",
 		},
 		{
 			key: "ORDER_RETURN", method: http.MethodPost, route: "/api/orders/:id/return",
 			path: orderPath("/api/orders", "/return"), actor: bind2881FixtureData.customer, handle: ReturnOrder,
-			eofStatus: http.StatusNotFound, eofCode: 40400, eofMessage: "order not found",
+			eofStatus: http.StatusNotFound, eofCode: 40400, eofMessage: "未找到订单",
 		},
 		{
 			key: "ORDER_STAFF_CANCEL", method: http.MethodPost, route: "/api/warehouse/orders/:id/staff-cancel",

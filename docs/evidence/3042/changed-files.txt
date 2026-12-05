@@ -1,0 +1,11 @@
+backend/bindmsg/bindmsg_3030_test.go
+scripts/verify-3042.sh
+docs/evidence/3042/plan.md
+docs/evidence/3042/R1-type-face.txt
+docs/evidence/3042/R2-red-green.txt
+docs/evidence/3042/R3-package-regression.txt
+docs/evidence/3042/R4-legacy-contract.txt
+docs/evidence/3042/evidence.json
+docs/evidence/3042/work-summary.md
+docs/evidence/3042/changed-files.txt
+docs/evidence/3042/pre-ready-3042.json

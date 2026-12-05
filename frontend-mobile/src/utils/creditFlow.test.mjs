@@ -11,6 +11,7 @@ import {
   buildAssessmentRoute,
   pollDelay,
   isCreditSettled,
+  shouldShowPaymentDeadlineHint,
 } from './creditFlow.mjs'
 
 test('档位映射（#2352）：full>0 只有 full/reduced，且都需评测通过', () => {
@@ -114,4 +115,63 @@ test('轮询退避与终态判定', () => {
   assert.equal(isCreditSettled('rejected'), true)
   assert.equal(isCreditSettled('pending'), false)
   assert.equal(isCreditSettled(''), false)
+})
+
+// #3072：评测页「支付截止」提示的可见性（10 条 fixture；approved 后不得再提示倒计时）。
+const ISO_DEADLINE = '2026-12-05T19:23:00+08:00'
+
+const HINT_CASES = [
+  // #  creditState      requiresAssessment  paymentDeadline  orderStatus   expected  说明
+  [1, CREDIT_STATE.PENDING, true, ISO_DEADLINE, 'reserved', true, '主正向：评测进行中'],
+  [2, '', true, ISO_DEADLINE, 'reserved', true, '未发起仍需提示'],
+  [3, undefined, true, ISO_DEADLINE, undefined, true, '缺省状态归一为 NONE + 缺省 order_status 按有效'],
+  [4, CREDIT_STATE.APPROVED, true, ISO_DEADLINE, 'reserved', false, '主缺陷（Issue 负例）：评测通过后不得提示'],
+  [5, CREDIT_STATE.REJECTED, true, ISO_DEADLINE, 'reserved', false, 'Issue 负例：驳回'],
+  [6, CREDIT_STATE.EXPIRED, true, ISO_DEADLINE, 'reserved', false, 'Issue 负例：过期'],
+  [7, CREDIT_STATE.APPROVED, true, ISO_DEADLINE, 'paid', false, '已支付'],
+  [8, CREDIT_STATE.PENDING, true, ISO_DEADLINE, 'cancelled', false, '已超时取消'],
+  [9, CREDIT_STATE.PENDING, true, null, 'reserved', false, '无截止时间'],
+  [10, '', false, ISO_DEADLINE, 'reserved', false, '历史「无需评测」单'],
+]
+
+function hintFor(row) {
+  const [, creditState, requiresAssessment, paymentDeadline, orderStatus] = row
+  return shouldShowPaymentDeadlineHint({
+    creditState, requiresAssessment, paymentDeadline, orderStatus,
+  })
+}
+
+test('#3072 截止提示可见性：10 条表驱动（3 显示 / 7 隐藏）', () => {
+  assert.equal(HINT_CASES.length, 10)
+  for (const row of HINT_CASES) {
+    const [, state, requires, deadline, orderStatus, expected, desc] = row
+    assert.equal(
+      hintFor(row), expected,
+      `row ${row[0]} (${desc}) state=${String(state)} requires=${requires} deadline=${String(deadline)} order=${String(orderStatus)}`,
+    )
+  }
+  // 脏数据 fail-closed：未知状态串不得误报倒计时
+  assert.equal(
+    shouldShowPaymentDeadlineHint({
+      creditState: 'weird', requiresAssessment: true, paymentDeadline: ISO_DEADLINE, orderStatus: 'reserved',
+    }),
+    false,
+  )
+})
+
+test('#3072 证据 token', () => {
+  const out = (line) => process.stdout.write(`${line}\n`)
+  const showRows = HINT_CASES.filter((r) => r[5] === true)
+  const hideRows = HINT_CASES.filter((r) => r[5] === false)
+  const showOk = showRows.length === 3 && showRows.every((r) => hintFor(r) === true)
+  const hideOk = hideRows.length === 7 && hideRows.every((r) => hintFor(r) === false)
+  // 旧条件（只看 payment_deadline）在 approved fixture 上为 true；新判定为 false → 断言对旧实现有鉴别力。
+  const approvedFixture = HINT_CASES.find((r) => r[0] === 4)
+  const oldCondition = Boolean(approvedFixture[3])
+  const oldConditionRed = oldCondition === true && hintFor(approvedFixture) === false
+
+  out(`HINT_FIXTURES=${HINT_CASES.length}`)
+  out(`HINT_SHOW_OK=${showOk ? 1 : 0}`)
+  out(`HINT_HIDE_OK=${hideOk ? 1 : 0}`)
+  out(`HINT_OLD_CONDITION_RED=${oldConditionRed ? 1 : 0}`)
 })

@@ -1,0 +1,13 @@
+# build=1.0.ce8c7be5135f # commit=ce8c7be5135fbae344d98e35cb083a15048e8428 # dirty=false
+GENERATED_AT_HEAD=ce8c7be5135fbae344d98e35cb083a15048e8428
+# docs/spec/ui/ui.md clause markers: 4/4
+# docs/cases/id-photos.md block-rule markers: 2/2
+UI_CARD_LINES_SPEC=1
+CASES_BLOCK_RULE_PRESENT=1
+DOCS_EXIT=0
+VERIFY_HIT=15
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

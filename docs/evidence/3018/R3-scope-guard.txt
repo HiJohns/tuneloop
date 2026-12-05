@@ -1,0 +1,19 @@
+# build=1.0.61d5aec33 # commit=61d5aec331b9abd9c62f8b960ee40238614d02fb # dirty=false
+# issue=3018 mode=r3 doc=docs/spec/ui/ui.md head=61d5aec33
+
+CHANGED=docs/evidence/3018/R1-ui-fences.txt
+CHANGED=docs/evidence/3018/R2-baseline-red.txt
+CHANGED=docs/evidence/3018/R3-scope-guard.txt
+CHANGED=docs/evidence/3018/changed-files.txt
+CHANGED=docs/evidence/3018/evidence.json
+CHANGED=docs/evidence/3018/plan.md
+CHANGED=docs/evidence/3018/pre-ready-3018.json
+CHANGED=docs/evidence/3018/work-summary.md
+CHANGED=docs/spec/ui/ui.md
+CHANGED=scripts/check-doc-paths-3018.sh
+SCOPE_PRODUCT_CODE=0
+SCOPE_FORBIDDEN_FILES=0
+SCOPE_3001_UNTOUCHED=1
+UI_PHANTOM_DIRS=0
+R3_OK=1
+# RESULT=PASS

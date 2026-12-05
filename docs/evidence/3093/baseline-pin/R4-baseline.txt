@@ -1,0 +1,10 @@
+# build=1.0.158b2f2 # commit=158b2f2ce227c400eeaba26e5d501dff67ffe37d # dirty=false
+--- git diff --stat docs/ops/ascii-message-baseline.txt
+TREE_COMMIT=3ff98fbe87b03e1ef1c0eaa71ecaf49fe6ae9e6f
+MERGED_UPSTREAM=9bc62c133b92c173f174f46f68b3fbe97fb9df90
+BASELINE_ADDED_ROWS=0
+BASELINE_REMOVED_ROWS=136
+EXEMPT_ROWS_PRESENT=9
+BASELINE_PINNED=1
+RESULT: PASS
+ROW=r4

@@ -1,0 +1,16 @@
+# build=1.0.770d0a1cd0e1 # commit=770d0a1cd0e1bcbfade921fee85762e73463cb33 # dirty=false
+GENERATED_AT_HEAD=770d0a1cd0e1bcbfade921fee85762e73463cb33
+# 标签码表 owner 文件：
+backend/handlers/staff_invite.go
+# backend/handlers/staff_invite.go: roleLabel 局部映射=0 英文码兜底=0
+# frontend-mobile/src/components/JoinSiteModal.jsx: 角色业务码出现次数=0
+LABEL_TABLE_OWNERS=1
+LOCAL_ROLELABEL_MAP=0
+FRONTEND_INLINE_ROLEMAP=0
+GUARD_OK=1
+VERIFY_HIT=19
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

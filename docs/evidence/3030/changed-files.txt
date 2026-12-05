@@ -1,0 +1,12 @@
+backend/bindmsg/bindmsg.go
+backend/bindmsg/bindmsg_3030_test.go
+backend/handlers/bind_labels_3030_test.go
+docs/evidence/3030/R1-label-table.txt
+docs/evidence/3030/R2-handler-sample.txt
+docs/evidence/3030/R3-red-green.txt
+docs/evidence/3030/changed-files.txt
+docs/evidence/3030/evidence.json
+docs/evidence/3030/plan.md
+docs/evidence/3030/pre-ready-3030.json
+docs/evidence/3030/work-summary.md
+scripts/verify-3030.sh
