@@ -1,16 +1,16 @@
 {
   "issue": 2992,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2992/tmp/pre-ready-2992.rO0Ct3/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-2992/tmp/pre-ready-2992.UOaLuf/plan.md",
   "plan_sha256": "05059596513376539413c7595d3857a9e4880addb325159ebd4ba206b8c21f27",
-  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "provenance": {
     "build": "1.0.e89699a",
     "commit": "e89699a9e1e64c4e1623981a8886c8dea3674baf",
     "dirty": false
   },
   "summary": "tmp/work-summary-2992.md",
-  "timestamp": "20261204-121715",
+  "timestamp": "20261205-145950",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
+      "detail": "tooling_commit matches the running scripts (0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f)"
     },
     {
       "id": "P15",
@@ -71,6 +71,11 @@
       "id": "P20",
       "status": "N/A",
       "detail": "independent issue: P5 owns the full gate"
+    },
+    {
+      "id": "P21",
+      "status": "WARN",
+      "detail": "WARN:P21_LEGACY: plan has no Checks-Index: v1 marker; checks_applied unverified"
     },
     {
       "id": "P5",
