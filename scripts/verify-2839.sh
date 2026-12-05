@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # verify-2839.sh — Evidence Contract 执行器（#2839 台账行 IAM 业务 404 收敛）。
 #
-# 用法：bash scripts/verify-2839.sh <r1|r2|r3|r4>
+# 用法：bash scripts/verify-2839.sh <r1|r2|r3|r4|selfcheck>
 #
 #   r1 → docs/evidence/2839/R1-client-typed-404.txt  （PurgeUserWithToken 类型化 404）
 #   r2 → docs/evidence/2839/R2-ledger-resolve.txt    （业务 404 → 台账 resolved）
@@ -9,11 +9,16 @@
 #   r4 → docs/evidence/2839/R4-doc-contract.txt      （运维文档 + 核心 API 规格，Rev 2 D8）
 #
 # 首行 provenance（build/commit/dirty），其余行为 KEY=VALUE，末行 RESULT: PASS|FAIL。
+# #3046/#3125：source scripts/verify-lib.sh；产物首行 verify_lib_provenance、末行 verify_lib_finish 对账；
+# selfcheck 只做接线自检（不触发工具链/重命令，不写产物）。
 # 重命令（go test）经 scripts/heavy-run.sh 持 host 锁（#2651）。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
+
+# shellcheck source=scripts/verify-lib.sh
+. "$ROOT/scripts/verify-lib.sh"
 
 ISSUE=2839
 EDIR="docs/evidence/$ISSUE"
@@ -21,12 +26,19 @@ SCRATCH="$ROOT/tmp/evidence-$ISSUE"
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4) ;;
+  r1|r2|r3|r4|selfcheck) ;;
   *)
-    echo "Usage: bash scripts/verify-2839.sh r1|r2|r3|r4" >&2
+    echo "Usage: bash scripts/verify-2839.sh r1|r2|r3|r4|selfcheck" >&2
     exit 2
     ;;
 esac
+
+# #3125：接线自检 —— 不执行重命令，只验证 verify-lib 接线（provenance + 合同对账）。
+if [ "${MODE:-}" = "selfcheck" ]; then
+  verify_lib_provenance "$ISSUE" || { echo "SELFCHECK: PROVENANCE_FAILED" >&2; exit 2; }
+  verify_lib_finish "$ISSUE"
+  exit $?
+fi
 
 if ! command -v go >/dev/null 2>&1; then
   echo "INFRA_MISSING:go" >&2
@@ -69,23 +81,25 @@ dirty_flag() {
   fi
 }
 
-header() { mkdir -p "$(dirname "$1")"; printf '# build=%s # commit=%s # dirty=%s\n' "$BUILD" "$COMMIT" "$(dirty_flag)" > "$1"; }
+header() { mkdir -p "$(dirname "$1")"; FIX_REF="$COMMIT" verify_lib_provenance "$ISSUE" > "$1"; }
 token_is() { grep -Fxq "$2=$3" "$1"; }
 assert_token() { local a="$1" t="$2" w="$3" f="${4:-0}"; if token_is "$a" "$t" "$w"; then echo "$f"; else echo $((f + 1)); fi; }
 
 collect_tokens() { grep -oE "$3" "$2" 2>/dev/null | sort -u >> "$1" || true; }
 
 finish() {
-  local artifact="$1" row="$2" fails="$3"
+  local artifact="$1" row="$2" fails="$3" rc
   if [ "$fails" = "0" ] && [ "$(dirty_flag)" = "false" ]; then
     printf '%s_OK=1\n' "$row" >> "$artifact"
-    printf '# RESULT=PASS\n' >> "$artifact"
+    verify_lib_finish "$ISSUE" | tee -a "$artifact"
+    rc=${PIPESTATUS[0]}
     echo "ARTIFACT:$artifact"
     sed -n '2,$p' "$artifact" | sed 's/^/  /'
-    echo "RESULT: PASS"
-    return 0
+    if [ "$rc" = "0" ]; then echo "RESULT: PASS"; else echo "RESULT: FAIL"; fi
+    return "$rc"
   fi
-  printf '# RESULT=FAIL (FAIL=%s dirty=%s)\n' "$fails" "$(dirty_flag)" >> "$artifact"
+  printf '# FAIL=%s dirty=%s\n' "$fails" "$(dirty_flag)" >> "$artifact"
+  verify_lib_result fail | tee -a "$artifact"
   echo "ARTIFACT:$artifact"
   sed -n '2,$p' "$artifact" | sed 's/^/  /'
   echo "RESULT: FAIL"

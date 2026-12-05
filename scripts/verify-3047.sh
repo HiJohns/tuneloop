@@ -3,7 +3,7 @@
 # scripts/verify-3047.sh — evidence runner for #3047
 #   `GET /api/public/instruments?sort=price_asc|price_desc` 服务端价格排序
 #
-# 用法：bash scripts/verify-3047.sh <r1|r2|r3>
+# 用法：bash scripts/verify-3047.sh <r1|r2|r3|selfcheck>
 #   r1  docs/evidence/3047/R1-sort-contract.txt
 #       排序契约（真实 PG 播种共享夹具 → 生产 handler）：
 #       FIXTURE_ROWS / FIXTURE_INTEGRITY / ASC_MATCH / DESC_MATCH / CLASS_SPLIT /
@@ -22,14 +22,16 @@
 #   * 只用一次性测试库（127.0.0.1:15433 / tuneloop_test_3047），不碰开发库。
 #   * 重命令（go test）经 scripts/heavy-run.sh（host 锁，只覆盖命令本身）。
 #   * 不回显裸全量套件（P20）：这里只跑本单用例 + 3 条 #2451 既有用例。
+#   * #3046/#3125：source scripts/verify-lib.sh；首行 verify_lib_provenance、末行
+#     verify_lib_finish 对账；selfcheck 只做接线自检（不触发工具链/重命令，不写产物）。
 # =============================================================================
 set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3) ;;
+  r1|r2|r3|selfcheck) ;;
   *)
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
     ;;
 esac
@@ -37,7 +39,17 @@ esac
 REPO="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "not a git repository" >&2; exit 2; }
 cd "$REPO" || exit 2
 
+# shellcheck source=scripts/verify-lib.sh
+. "$REPO/scripts/verify-lib.sh"
+
 ISSUE=3047
+
+# #3125：接线自检 —— 不执行重命令，只验证 verify-lib 接线（provenance + 合同对账）。
+if [ "${MODE:-}" = "selfcheck" ]; then
+  verify_lib_provenance "$ISSUE" || { echo "SELFCHECK: PROVENANCE_FAILED" >&2; exit 2; }
+  verify_lib_finish "$ISSUE"
+  exit $?
+fi
 OUT_DIR="$REPO/docs/evidence/$ISSUE"
 mkdir -p "$OUT_DIR"
 
@@ -68,7 +80,7 @@ git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" 2>/dev/null || {
 FIX_SHORT="$(git rev-parse --short "$FIX_SHA")"
 DIRTY=false
 [ -n "$(git status --porcelain --untracked-files=no -- . ":(exclude)docs/evidence/$ISSUE" 2>/dev/null)" ] && DIRTY=true
-PROV="# build=1.0.$FIX_SHORT # commit=$FIX_SHA # dirty=$DIRTY"
+prov() { FIX_REF="$FIX_SHA" verify_lib_provenance "$ISSUE"; }
 
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-${MODE}-XXXXXX")" || exit 2
 trap 'rm -rf "$WORK"' EXIT
@@ -153,12 +165,14 @@ PY
 }
 
 finish() { # artifact-name
-  local art="$OUT_DIR/$1"
-  if [ "$RC" = "0" ]; then note "RESULT: PASS"; else note "RESULT: FAIL"; fi
-  { printf '%s\n' "$PROV"; printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"; cat "$LOG"; } > "$art"
+  local art="$OUT_DIR/$1" lib_rc
+  { prov; printf 'GENERATED_AT_HEAD=%s\n' "$HEAD_SHA"; cat "$LOG"; } > "$art"
+  # #3046/#3125：末行 RESULT 由 verify-lib 的合同对账产出（不再手写 PASS/FAIL）。
+  verify_lib_finish "$ISSUE" | tee -a "$art"
+  lib_rc=${PIPESTATUS[0]}
   echo "ARTIFACT=$art"
-  if [ "$RC" != "0" ]; then
-    echo "RESULT: FAIL ($MODE)" >&2
+  if [ "$RC" != "0" ] || [ "$lib_rc" != "0" ]; then
+    echo "RESULT: FAIL ($MODE rc=$RC lib=$lib_rc)" >&2
     exit 1
   fi
   echo "RESULT: PASS ($MODE)"

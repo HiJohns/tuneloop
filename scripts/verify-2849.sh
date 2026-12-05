@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # verify-2849.sh — Evidence Contract 执行器（#2849 登录身份按组织域拆分 / 网点域技师下线）。
 #
-# 用法：bash scripts/verify-2849.sh <r1|r2|r3|r4|r5|r6|r7|r8>
+# 用法：bash scripts/verify-2849.sh <r1|r2|r3|r4|r5|r6|r7|r8|selfcheck>
 #
 #   r1 → docs/evidence/2849/R1-scope-predicate.txt     （技师域判定单点 8 例）
 #   r2 → docs/evidence/2849/R2-permission-surface.txt  （商户级技师报价/接管/受理权限面）
@@ -14,11 +14,16 @@
 #
 # 每份额产物首行：`# build=1.0.<fix 短码> # commit=<fix 完整 sha> # dirty=<true|false>`，第二行 `# tree=<HEAD sha>`
 # 其余行为可 grep 的 TOKEN=VALUE 断言行 + `# RESULT=PASS`；dirty=true 判失败。
+# #3046/#3125：source scripts/verify-lib.sh；产物首行 verify_lib_provenance、末行 verify_lib_finish 对账；
+# selfcheck 只做接线自检（不触发工具链/重命令，不写产物）。
 # 重命令（go test / vitest）经 host 锁（scripts/heavy-run.sh，#2651）。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
+
+# shellcheck source=scripts/verify-lib.sh
+. "$ROOT/scripts/verify-lib.sh"
 
 ISSUE=2849
 EDIR="docs/evidence/$ISSUE"
@@ -26,12 +31,19 @@ SCRATCH="$ROOT/tmp/evidence-$ISSUE"
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|r8) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|selfcheck) ;;
   *)
-    echo "Usage: bash scripts/verify-2849.sh r1|r2|r3|r4|r5|r6|r7|r8" >&2
+    echo "Usage: bash scripts/verify-2849.sh r1|r2|r3|r4|r5|r6|r7|r8|selfcheck" >&2
     exit 2
     ;;
 esac
+
+# #3125：接线自检 —— 不执行重命令，只验证 verify-lib 接线（provenance + 合同对账）。
+if [ "${MODE:-}" = "selfcheck" ]; then
+  verify_lib_provenance "$ISSUE" || { echo "SELFCHECK: PROVENANCE_FAILED" >&2; exit 2; }
+  verify_lib_finish "$ISSUE"
+  exit $?
+fi
 
 # 工具缺失 = INFRA_MISSING（不得打印 PASS）。
 if ! command -v go >/dev/null 2>&1; then
@@ -83,8 +95,8 @@ dirty_flag() {
 
 header() {
   mkdir -p "$(dirname "$1")"
-  # Plan §7：首行 provenance，随后 `# tree=<HEAD sha>`（生成时刻的实际树）。
-  printf '# build=%s # commit=%s # dirty=%s\n' "$BUILD" "$COMMIT" "$(dirty_flag)" > "$1"
+  # Plan §7：首行 provenance（#3046 lib），随后 `# tree=<HEAD sha>`（生成时刻的实际树）。
+  FIX_REF="$COMMIT" verify_lib_provenance "$ISSUE" > "$1"
   printf '# tree=%s\n' "$(git rev-parse HEAD)" >> "$1"
 }
 
@@ -100,16 +112,18 @@ collect_tokens() { # <artifact> <log> <prefix>
 }
 
 finish() {
-  local artifact="$1" row="$2" fails="$3"
+  local artifact="$1" row="$2" fails="$3" rc
   if [ "$fails" = "0" ] && [ "$(dirty_flag)" = "false" ]; then
     printf '%s_OK=1\n' "$row" >> "$artifact"
-    printf '# RESULT=PASS\n' >> "$artifact"
+    verify_lib_finish "$ISSUE" | tee -a "$artifact"
+    rc=${PIPESTATUS[0]}
     echo "ARTIFACT:$artifact"
     sed -n '2,$p' "$artifact" | sed 's/^/  /'
-    echo "RESULT: PASS"
-    return 0
+    if [ "$rc" = "0" ]; then echo "RESULT: PASS"; else echo "RESULT: FAIL"; fi
+    return "$rc"
   fi
-  printf '# RESULT=FAIL (FAIL=%s dirty=%s)\n' "$fails" "$(dirty_flag)" >> "$artifact"
+  printf '# FAIL=%s dirty=%s\n' "$fails" "$(dirty_flag)" >> "$artifact"
+  verify_lib_result fail | tee -a "$artifact"
   echo "ARTIFACT:$artifact"
   sed -n '2,$p' "$artifact" | sed 's/^/  /'
   echo "RESULT: FAIL"
