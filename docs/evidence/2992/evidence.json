@@ -6,7 +6,7 @@
   "dirty": false,
   "plan_sha256": "05059596513376539413c7595d3857a9e4880addb325159ebd4ba206b8c21f27",
   "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2992 (branch issue-2992; claim-time base = origin/develop 21fd2f231); one-off Postgres 127.0.0.1:15433 db tuneloop_test_local via testfixtures.SetupTestDB; Go /usr/local/go; Node 22 via nvm (Taro v4 weapp build); host heavy-lock through heavy-run.sh (scope host); round-2 audit fix: evidence regenerated at fix e89699a (R3/R4 emit the frozen contract token names verbatim next to the row-scoped aliases; R5/R6 gained computed R5_MISMATCH/R6_MISMATCH roll-ups); round-3 integration alignment (audit Bug 1): origin/develop merged into issue-2992 at merge commit 14d2fac (develop 09c99d879), all six artifacts re-run on the merged tree (BASE_REF now 09c99d87; contract rows/assertions unchanged)",
-  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "rows": [
     {
       "id": "R1",
