@@ -75,8 +75,11 @@ steps:
 - **下单后同步**：Checkout `batchCreate` 成功 → 从 storage 移除已下单项 → `eventBus.emit('cartUpdated')` → 首页角标更新；购物车页下次 `useDidShow` 读到最新数据
 - H5 每次进入重新 mount（useEffect 读 storage），行为等价
 
-### 已租出乐器（#1659）
-- 购物车挂载时逐个查询 `/public/instruments/:id` 的 `stock_status`，非 `available` → 卡片灰显「已被租出」+ 不可选中 + 从选中集合剔除
+### 已租出乐器（#1659 / #3109）
+- 购物车**挂载时与每次再次显示**（weapp `useDidShow` / H5 `visibilitychange`·`pageshow`）逐个查询 `GET /api/public/instruments/:id` 的 `stock_status`，非 `available` → 卡片灰显「已被租出」+ 不可选中 + 从选中集合剔除
+- **选中集合只含可租条目**：`stock_status === 'available'`（或尚未查询到 = 状态缺失）才可勾选；已租出条目不得进入选中集合，因此「勾选框显示」与「合计口径」一致，不会出现「空框但被计入」
+- **同口径聚合**：合计总额 / 网点小计 / 「删除所选(N)」都以该选中集合为唯一来源（再次显示后同样成立）；已租出条目的单行「删除」仍可用
+- 再次显示必须**重新查询**库存：用户离开购物车期间乐器被他人租走，返回后不得继续按旧 `available` 计入合计
 - 后端 CreateOrder 为硬边界（前端仅 UX）
 
 ### 登录合并（#1639）
@@ -104,6 +107,7 @@ steps:
 - [ ] 下单成功后：首页角标消失 + 购物车页（返回/重进）不再显示已下单乐器
 - [ ] weapp 从 Checkout 返回购物车页数据为最新（useDidShow）
 - [ ] 已租出乐器灰显不可选，合计不包含
+- [ ] 取消勾选 / 再次显示（weapp 返回、H5 切回标签页、bfcache 返回）后：已租出乐器不在合计内，勾选框显示与合计口径一致（不会出现「空框但被计入」）
 - [ ] 游客/登录购物车合并后选中同步，去结算可用
 
 ---
