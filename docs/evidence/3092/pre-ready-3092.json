@@ -1,16 +1,16 @@
 {
   "issue": 3092,
-  "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3092-gate/tmp/pre-ready-3092.E4caif/plan.md",
+  "overall": "FAIL",
+  "plan": "/tmp/opencode/tuneloop/wt-3092/tmp/pre-ready-3092.yL5Taj/plan.md",
   "plan_sha256": "44e499a6778f84a9df7ce652b6d9d9cfe44683f30ef187db61e4b78cc4ab115a",
-  "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
+  "config_sha": "f4c500527e9a4aefb8b3807d14a4c899463dbaba",
   "provenance": {
-    "build": "1.0.800371bbd821",
-    "commit": "800371bbd82101868406369f65366ba72f2fb70d",
+    "build": "1.0.e531a05c5d72",
+    "commit": "e531a05c5d72348ac9f78ffdb980c9274f8a2d1b",
     "dirty": false
   },
   "summary": "docs/evidence/3092/work-summary.md",
-  "timestamp": "20261205-090618",
+  "timestamp": "20261205-200322",
   "checks": [
     {
       "id": "P1",
@@ -29,13 +29,13 @@
     },
     {
       "id": "P4",
-      "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
     },
     {
       "id": "P12",
-      "status": "PASS",
-      "detail": "Evidence Contract complete: 5 row(s) match the plan and have durable artifacts"
+      "status": "FAIL",
+      "detail": "R1: pass must be true (got: false); R1: exit must be 0 (got: 1); R5: pass must be true (got: false); R5: exit must be 0 (got: 1)"
     },
     {
       "id": "P14",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=f4c500527e9a4aefb8b3807d14a4c899463dbaba"
     },
     {
       "id": "P15",
@@ -80,12 +80,12 @@
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "sub-task: full gate belongs to the parent/batch gate"
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21 static checks failed (static checks run first)"
     },
     {
       "id": "P6",
-      "status": "PASS",
-      "detail": "all changed files are declared in the Accepted Plan"
+      "status": "WARN",
+      "detail": "no changed files supplied or staged; scope check has nothing to verify"
     },
     {
       "id": "P7",
@@ -110,12 +110,12 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3092; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-3092-gate"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3092; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3092"
     },
     {
       "id": "P13",
-      "status": "PASS",
-      "detail": "fix commit and evidence artifacts are on origin/issue-3092"
+      "status": "FAIL",
+      "detail": "fix commit e531a05c5d72348ac9f78ffdb980c9274f8a2d1b is not on origin/issue-3092; push origin HEAD:issue-3092 first"
     }
   ]
 }

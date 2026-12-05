@@ -1,4 +1,6 @@
-# build=1.0.800371bbd821 # commit=800371bbd82101868406369f65366ba72f2fb70d # dirty=false
+# build=1.0.e531a05c5d72 # commit=e531a05c5d72348ac9f78ffdb980c9274f8a2d1b # dirty=false
+# R4_BASE_REF=88a77da8f01d12abd37978f9b3743969dc3a552c (trunk-aligned) BASE_REF=3ad3e2a61e526ec7352031289802500a49a9996d^ (legacy)
+# legacy BASE_REF baseline numstat(added/removed)=8/66
 # BASELINE_REMOVED_ROW=backend/handlers/site.go|failed to get site: 
 # BASELINE_REMOVED_ROW=backend/handlers/site.go|failed to query nearby sites: 
 # BASELINE_REMOVED_ROW=backend/handlers/site.go|lat and lng are required
@@ -21,4 +23,4 @@ L1_KEYS_KEPT=2
 L1_KEYS_ABSENT=6
 # FRONTEND_FILES_CHANGED=0
 FRONTEND_FILES_CHANGED=0
-RESULT: PASS
+RESULT: FAIL

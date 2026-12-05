@@ -1,4 +1,4 @@
-# build=1.0.800371bbd821 # commit=800371bbd82101868406369f65366ba72f2fb70d # dirty=false
+# build=1.0.e531a05c5d72 # commit=e531a05c5d72348ac9f78ffdb980c9274f8a2d1b # dirty=false
 # GOTEST === RUN   TestPublicMsgs3092
 # GOTEST === RUN   TestPublicMsgs3092/case1_nearby_missing_lat
 # GOTEST === RUN   TestPublicMsgs3092/case2_nearby_missing_lng
@@ -8,7 +8,7 @@
 # GOTEST === RUN   TestPublicMsgs3092/case6_technician_not_found
 # GOTEST === RUN   TestPublicMsgs3092/case7_public_setting_empty_key_unreachable
 # GOTEST === RUN   TestPublicMsgs3092/case8_no_legacy_ascii_across_cases
-# GOTEST --- PASS: TestPublicMsgs3092 (0.88s)
+# GOTEST --- PASS: TestPublicMsgs3092 (0.95s)
 # GOTEST     --- PASS: TestPublicMsgs3092/case1_nearby_missing_lat (0.00s)
 # GOTEST     --- PASS: TestPublicMsgs3092/case2_nearby_missing_lng (0.00s)
 # GOTEST     --- PASS: TestPublicMsgs3092/case3_site_detail_not_found (0.00s)
@@ -18,9 +18,9 @@
 # GOTEST     --- PASS: TestPublicMsgs3092/case7_public_setting_empty_key_unreachable (0.00s)
 # GOTEST     --- PASS: TestPublicMsgs3092/case8_no_legacy_ascii_across_cases (0.00s)
 # GOTEST PASS
-# GOTEST ok  	tuneloop-backend/handlers	1.449s
+# GOTEST ok  	tuneloop-backend/handlers	2.039s
 CASES_PASSED=8
 CASES_FAILED=0
 DB_UNAVAILABLE_SKIPS=0
 GO_TEST_EXIT=0
-RESULT: PASS
+RESULT: FAIL

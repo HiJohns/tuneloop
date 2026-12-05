@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3092,
-  "build": "1.0.800371bbd821",
-  "commit": "800371bbd82101868406369f65366ba72f2fb70d",
+  "build": "1.0.e531a05c5d72",
+  "commit": "e531a05c5d72348ac9f78ffdb980c9274f8a2d1b",
   "dirty": false,
   "plan_sha256": "44e499a6778f84a9df7ce652b6d9d9cfe44683f30ef187db61e4b78cc4ab115a",
   "checks_applied": [
@@ -16,16 +16,16 @@
     {
       "id": "R1",
       "command": "bash scripts/verify-3092.sh r1",
-      "exit": 0,
+      "exit": 1,
       "artifacts": [
         "docs/evidence/3092/R1-scan.txt"
       ],
       "assert": "exit 0；首行 provenance；含 BATCH_FILES=3、CUSTOMER_SITES_BEFORE=9、CUSTOMER_SITES_AFTER=0、BEFORE_TOTAL_ASCII=51、AFTER_TOTAL_ASCII=42、SETTINGS_ASCII_AFTER=3、SITE_ASCII_AFTER=17、TECH_ASCII_AFTER=22、OUT_OF_SCOPE_UNCHANGED=1、ASCII_NEW_KEY=0、EXPR_NEW_KEY=0、PARSE_ERROR_COUNT=0、SCAN_CHECK_EXIT=0、SELF_TEST_EXIT=0；末行 RESULT: PASS",
-      "actual": "BATCH_FILES=3; CUSTOMER_SITES_BEFORE=9; CUSTOMER_SITES_AFTER=0; BEFORE_TOTAL_ASCII=51; AFTER_TOTAL_ASCII=42; SETTINGS_ASCII_AFTER=3; SITE_ASCII_AFTER=17; TECH_ASCII_AFTER=22; OUT_OF_SCOPE_UNCHANGED=1; ASCII_NEW_KEY=0; EXPR_NEW_KEY=0; PARSE_ERROR_COUNT=0; SCAN_CHECK_EXIT=0; SELF_TEST_EXIT=0",
+      "actual": "BATCH_FILES=3; CUSTOMER_SITES_BEFORE=9; CUSTOMER_SITES_AFTER=0; BEFORE_TOTAL_ASCII=51; AFTER_TOTAL_ASCII=42; SETTINGS_ASCII_AFTER=3; SITE_ASCII_AFTER=17; TECH_ASCII_AFTER=22; OUT_OF_SCOPE_UNCHANGED=1; ASCII_NEW_KEY=3; EXPR_NEW_KEY=0; PARSE_ERROR_COUNT=0; SCAN_CHECK_EXIT=1; SELF_TEST_EXIT=0",
       "expected": "PASS（14 token 全为期望值）",
       "negative": "漏改任一站点 → CUSTOMER_SITES_AFTER 大于 0；改到 staff 分支 → OUT_OF_SCOPE_UNCHANGED 为 0；中文前缀拼接 → EXPR_NEW_KEY 大于 0；英文搬到 data → ASCII_NEW_KEY 大于 0",
-      "negative_result": "负例未触发：漏改任一顾客可达站点会令 CUSTOMER_SITES_AFTER>0（实测 0，修前 9）；顺手改 admin/staff 分支会令 OUT_OF_SCOPE_UNCHANGED=0（实测 1）；把 5xx 译成「中文前缀 + err.Error()」会令 EXPR_NEW_KEY>0（实测 0）；把英文挪到 data/变量形态会令 ASCII_NEW_KEY>0（实测 0）",
-      "pass": true
+      "negative_result": "阻塞（非本单引入）：13/14 token 达期望（CUSTOMER_SITES_AFTER=0、OUT_OF_SCOPE_UNCHANGED=1、BEFORE/AFTER=51/42、SELF_TEST_EXIT=0、PARSE_ERROR_COUNT=0、EXPR_NEW_KEY=0）；ASCII_NEW_KEY=3 / SCAN_CHECK_EXIT=1 来自 trunk 既有红：origin/develop@88a77da8f 的 backend/handlers/user_staff.go 有 3 条纯 ASCII message（`failed to derive target organization: `、`failed to resolve target organization domain`、`failed to resolve target organization domain: `），由 #2849（72cca8e61 / 4bf8ede2a，合入 2026-12-05T14:00Z）引入而基线未同步；在 origin/develop 干净导出树上 `scan-ascii-messages.sh --check` 同样 NEW=3 / exit 1。本单 D4 禁止向基线新增行（R4 要求 BASELINE_ADDED_ROWS=0），故不能在本单内消化。",
+      "pass": false
     },
     {
       "id": "R2",
@@ -72,16 +72,16 @@
     {
       "id": "R5",
       "command": "bash scripts/verify-3092.sh r5",
-      "exit": 0,
+      "exit": 1,
       "artifacts": [
         "docs/evidence/3092/R5-doc-consistency.txt"
       ],
       "assert": "exit 0；首行 provenance；含 SCOPE_DOC_FROZEN_ROWS=15、SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15、SCOPE_DOC_B4_SECTION=1、SCOPE_DOC_SITE_NOTE=1、SCOPE_DOC_TECH_NOTE=1、API_DOC_VIOLATIONS=0、DOC_PARITY_EXIT=0、FROZEN_UNIQUE_AT_PARENT=231、FROZEN_OCC_AT_PARENT=327、FROZEN_UNIQUE_AT_HEAD=226、FROZEN_OCC_AT_HEAD=319；末行 RESULT: PASS",
-      "actual": "SCOPE_DOC_FROZEN_ROWS=15; SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15; SCOPE_DOC_B4_SECTION=1; SCOPE_DOC_SITE_NOTE=1; SCOPE_DOC_TECH_NOTE=1; API_DOC_VIOLATIONS=0; DOC_PARITY_EXIT=0; FROZEN_UNIQUE_AT_PARENT=231; FROZEN_OCC_AT_PARENT=327; FROZEN_UNIQUE_AT_HEAD=226; FROZEN_OCC_AT_HEAD=319; SCOPE_DOC_B4_TOTAL_UNIQUE=31; SCOPE_DOC_B4_TOTAL_OCC=42; SCOPE_DOC_B4_SCANNER_UNIQUE=31; SCOPE_DOC_B4_SCANNER_OCC=42; SCOPE_DOC_B4_MATCH=1",
+      "actual": "SCOPE_DOC_FROZEN_ROWS=15; SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15; SCOPE_DOC_B4_SECTION=1; SCOPE_DOC_SITE_NOTE=1; SCOPE_DOC_TECH_NOTE=1; API_DOC_VIOLATIONS=0; DOC_PARITY_EXIT=0; FROZEN_UNIQUE_AT_PARENT=231; FROZEN_OCC_AT_PARENT=327; FROZEN_UNIQUE_AT_HEAD=222; FROZEN_OCC_AT_HEAD=314; SCOPE_DOC_B4_TOTAL_UNIQUE=31; SCOPE_DOC_B4_TOTAL_OCC=42; SCOPE_DOC_B4_SCANNER_UNIQUE=31; SCOPE_DOC_B4_SCANNER_OCC=42; SCOPE_DOC_B4_MATCH=1",
       "expected": "PASS（11 token 全为期望值）",
       "negative": "改 §2 数字 → SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED 小于 15；缺补充批次登记 → SCOPE_DOC_B4_SECTION 为 0；api.md 示例漂移 → API_DOC_VIOLATIONS 大于 0；扩大收口面 → FROZEN_UNIQUE_AT_HEAD 小于 226",
-      "negative_result": "负例未触发：改 §2 冻结表数字会令 SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED<15（实测 15）；缺补充批次登记会令 SCOPE_DOC_B4_SECTION=0（实测 1）；api.md 示例漂移会令 API_DOC_VIOLATIONS>0（实测 0）；扩大收口面会令 FROZEN_UNIQUE_AT_HEAD<226（实测 226）。扩展断言（本轮新增，计划合同已冻结故不写入合同行）：§4 的「合计 N unique / M occ」与逐文件 unique 必须等于扫描器 CURRENT_ROWS/CURRENT_TOTAL——把 §4 合计改回旧值 36 时实测 SCOPE_DOC_B4_MATCH=0 且该行 RESULT: FAIL（红），改回权威值 31 后 MATCH=1 / RESULT: PASS（绿）",
-      "pass": true
+      "negative_result": "阻塞（合同时间耦合）：9/11 token 达期望（§2 冻结表 15 行数字不变、§4 登记齐备、api.md 平价 PASS、SCOPE_DOC_B4_MATCH=1）；FROZEN_UNIQUE_AT_PARENT=231 / FROZEN_OCC_AT_PARENT=327 与合同一致，但 FROZEN_*_AT_HEAD 实测 222/314（合同 226/319）。缺口来自 trunk 侧兄弟批次在冻结集合文件内的合法收口（origin/develop 相对旧基点已是 227/322：api.go 24/26→17/18、user_staff.go 44/75→47/78），本单自身影响仍恰为 −5 unique / −8 occ（231→226 / 327→319 的原合同口径）。",
+      "pass": false
     }
   ]
 }
