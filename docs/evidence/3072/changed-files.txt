@@ -1,0 +1,16 @@
+docs/cases/lease.md
+docs/evidence/3072/R1-hint-helper.txt
+docs/evidence/3072/R2-render-pending.txt
+docs/evidence/3072/R3-render-settled.txt
+docs/evidence/3072/R4-docs.txt
+docs/evidence/3072/changed-files.txt
+docs/evidence/3072/evidence.json
+docs/evidence/3072/plan.md
+docs/evidence/3072/pre-ready-3072.json
+docs/evidence/3072/work-summary.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/credit-assessment-deadline-3072.test.jsx
+frontend-mobile/src/pages/CreditAssessment.jsx
+frontend-mobile/src/utils/creditFlow.mjs
+frontend-mobile/src/utils/creditFlow.test.mjs
+scripts/verify-3072.sh

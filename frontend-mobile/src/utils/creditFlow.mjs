@@ -26,6 +26,31 @@ export function isCreditSettled(state) {
   return SETTLED.includes(state || '')
 }
 
+// #3072：评测页「支付截止」提示的可见性（唯一判定，页面只消费，禁止第二份状态门槛）。
+//
+// 背景：credit-status 的 payment_deadline 在建单时写入，支付成功后并不清空，
+// 因此只看 payment_deadline 会把「已通过/已驳回/已过期」的订单继续提示成
+// 「请…前完成信用评测与支付，超时订单将自动取消」——对已通过的顾客是误导。
+export const DEADLINE_HINT_STATES = [CREDIT_STATE.NONE, CREDIT_STATE.PENDING]
+
+export function shouldShowPaymentDeadlineHint({
+  creditState,
+  requiresAssessment,
+  paymentDeadline,
+  orderStatus,
+} = {}) {
+  // 无截止时间就没有倒计时可提示。
+  if (!paymentDeadline) return false
+  // requires_assessment=false（历史非 payscore 零押金单）是终态可支付，不得再提示评测。
+  if (requiresAssessment === false) return false
+  // 未知状态串（脏数据）自然落 false：宁可不提示，不得误报倒计时（fail-closed）。
+  const state = creditState || CREDIT_STATE.NONE
+  if (!DEADLINE_HINT_STATES.includes(state)) return false
+  // 只在「支付窗口仍然有效」的订单上提示：老后端/老缓存缺 order_status 时按有效处理。
+  if (orderStatus && orderStatus !== 'reserved') return false
+  return true
+}
+
 // buildTierOptions 返回结算页可展示的档位（金额单位：元，与页面 pricing 同口径）。
 // requiresAssessment=false 仅用于全额档；zero（乐器本身零押金）也需要信用评测（#2352）。
 export function buildTierOptions(depositYuan, depositReducedYuan) {

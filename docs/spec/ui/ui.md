@@ -4041,6 +4041,7 @@ components/
 - **「无需评测」终态**（#2980，只可能出现在历史非 payscore 零押金单）：`requires_assessment=false` 时展示「本单无需信用评测，可直接支付」，主按钮为「返回继续支付」，且**不得**自动补建评测（后端必返回 `40002`）。
 - **失败出口**（#2980）：发起评测失败（`40002` / `502` / 状态拉取失败）时必须提供可点的「返回订单」出口，禁止只留 disabled 按钮。
 - `pending` 且未 `approved` 时**不得**展示「返回继续支付」（否则二次死路），该状态只允许拉起评测或返回订单。
+- **支付截止提示的可见性（#3072）**：仅「仍需评测且订单仍在支付窗口」（`credit_state` 为 `pending` 或未发起，且 `order_status=reserved`）时展示「请在 HH:MM（约 N 分钟）前完成信用评测与支付，超时订单将自动取消」；`credit_state=approved` / `rejected` / `expired` 与 `requires_assessment=false` 时**不得**再出现该倒计时（`approved` 只保留「评测通过」状态行 + 「返回继续支付」主按钮），因为 `payment_deadline` 在支付成功后并不清空。判定收敛在 `frontend-mobile/src/utils/creditFlow.mjs::shouldShowPaymentDeadlineHint`（页面禁止内联第二份状态门槛）。
 
 ### 8.4 H5 / weapp 差异
 
