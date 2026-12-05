@@ -404,6 +404,19 @@ POST /api/auth/register { username, name, phone, email, password }
 | 手机号未绑定任何 openid | 直接创建/绑定 | ❌ 不需要 |
 | 已注册用户，补充微信绑定 | 直接关联 | ❌ 不需要（同设备） |
 
+#### 7.5.1 合并后的会话主体不变量（#2992，⚠️ 安全红线）
+
+**不变量**：合并响应里的 `to_user_id` 就是合并目标（IAM user id = JWT `sub`）。**任何以「为合并目标设置凭据」为语义的操作，其执行主体必须等于该目标。**
+
+事故（预生产 v1.0.110）：手机残留前一账户（163）的 token → 员工码合并成功（目标账户 A 获得员工关系）→ 合并成功页「设置登录账号」把 A 的建议用户名与用户新密码 **写进了 163 账户**（`PUT /api/users/me` 用的是残留 token）。根因两层：客户端只判 `getToken()` 是否存在；服务端请求体无法表达目标身份。
+
+**强制约束**：
+
+1. 前端（`pages-weapp/credentials`）进入表单前比对 `?to_user_id=` 与当前 token 的 `sub`；不一致 → **不渲染表单**、清本地会话（token/token_expiry/refresh_token/login_contexts/login_context）、中文提示并引导重新微信登录。空 `to_user_id` 视为「无声明目标」，以会话主体为准。
+2. 写凭据时请求体必须带 `expect_iam_sub`（= 声明目标，缺省时等于会话 `sub`）；服务端不一致 → `403` + `40304`，不调 IAM、不写本地、落审计 `user.credentials_identity_mismatch`。契约见 `docs/spec/api/api.md` §2.4.1。
+3. 合并成功页跳转设置页时必须带 `to_user_id=<合并响应 to_user_id>`（不能只带 `username`）。
+4. **禁止**用「有 token 即视为同一账户」的假设实现任何凭据写入入口（代客设置、改密、合并后设置均适用）。
+
 ---
 
 ## 八、数据库设计
