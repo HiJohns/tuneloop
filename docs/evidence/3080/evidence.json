@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "issue": 3080,
-  "build": "1.0.0256212da21b",
-  "commit": "0256212da21b22cac802db05b73be31f5d1d537c",
-  "tree": "e7045997fa07dced0f6b482e16a65817461a8469",
+  "build": "1.0.2f2dd97b9c45",
+  "commit": "2f2dd97b9c4532911390ab4d51a93e28ad324de4",
+  "tree": "782d7dae11fd7589577285e98ff01c8f8e37e15e",
   "dirty": false,
   "plan_sha256": "d215dc690c722f52fd6d1e7dba0a0c1e5d43d764724f503ce506853ebfa293f2",
   "environment": "worktree /tmp/opencode/tuneloop/wt-3080 (branch issue-3080, base origin/develop); Node 22 + vitest (jsdom, taro-shim) for the page smoke tests, ESLint for static quality, static doc detectors for R1. No backend/DB/production calls; weapp real-device wxml probe and npm run build:weapp are deferred to Gate-Board #2450 per plan D11.",
@@ -37,10 +37,10 @@
         "docs/evidence/3080/R2-ui-default-category.txt"
       ],
       "assert": "exit 0；首行 provenance；含 `H5_NO_ALL_TAB=1`、`H5_FIRST_ITEM_DEFAULT=1`、`H5_DEFAULT_REQUEST_HAS_CATEGORY=1`、`H5_ONLY_ONE_LIST_REQUEST=1`、`H5_INSTRUMENTS_BEFORE_CATEGORIES=0`、`H5_SKELETON_BARS=4`、`H5_FAIL_FALLBACK_NO_CATEGORY=1`、`H5_FAIL_HINT=1`、`H5_FAIL_LIST_NONEMPTY=1`、`H5_EMPTY_CATEGORY_NO_REQUEST=1`、`H5_EMPTY_CATEGORY_TEXT=1`、`H5_EMPTY_CATEGORY_INSTRUMENTS_TEXT=1`、`H5_SUBMENU_ALL_KEPT=1`、`H5_URL_DEFAULT_EMPTY=1`、`H5_URL_CLICK_WRITTEN=1`、`H5_URL_DEEP_LINK=1`、`H5_INVALID_URL_FALLS_BACK=1`、`WEAPP_NO_ALL_TAB=1`、`WEAPP_FIRST_ITEM_DEFAULT=1`、`WEAPP_DEFAULT_REQUEST_HAS_CATEGORY=1`、`WEAPP_INSTRUMENTS_BEFORE_CATEGORIES=0`、`WEAPP_SKELETON_BARS=4`、`WEAPP_FAIL_FALLBACK_NO_CATEGORY=1`、`WEAPP_FAIL_HINT=1`、`WEAPP_EMPTY_CATEGORY_TEXT=1`、`WEAPP_EMPTY_CATEGORY_NO_REQUEST=1`、`WEAPP_SUBMENU_ALL_KEPT=1`、`PARITY_DIFFS=0`、`VITEST_EXIT=0`；末行 `RESULT: PASS`",
-      "actual": "PASS: H5_NO_ALL_TAB=1 / H5_FIRST_ITEM_DEFAULT=1 / H5_DEFAULT_REQUEST_HAS_CATEGORY=1 / H5_ONLY_ONE_LIST_REQUEST=1 / H5_INSTRUMENTS_BEFORE_CATEGORIES=0 / H5_SKELETON_BARS=4 / H5_FAIL_FALLBACK_NO_CATEGORY=1 / H5_FAIL_HINT=1 / H5_FAIL_LIST_NONEMPTY=1 / H5_EMPTY_CATEGORY_NO_REQUEST=1 / H5_EMPTY_CATEGORY_TEXT=1 / H5_EMPTY_CATEGORY_INSTRUMENTS_TEXT=1 / H5_SUBMENU_ALL_KEPT=1 / H5_URL_DEFAULT_EMPTY=1 / H5_URL_CLICK_WRITTEN=1 / H5_URL_DEEP_LINK=1 / H5_INVALID_URL_FALLS_BACK=1 / WEAPP_NO_ALL_TAB=1 / WEAPP_FIRST_ITEM_DEFAULT=1 / WEAPP_DEFAULT_REQUEST_HAS_CATEGORY=1 / WEAPP_INSTRUMENTS_BEFORE_CATEGORIES=0 / WEAPP_SKELETON_BARS=4 / WEAPP_FAIL_FALLBACK_NO_CATEGORY=1 / WEAPP_FAIL_HINT=1 / WEAPP_EMPTY_CATEGORY_TEXT=1 / WEAPP_EMPTY_CATEGORY_NO_REQUEST=1 / WEAPP_SUBMENU_ALL_KEPT=1 / PARITY_DIFFS=0 / VITEST_EXIT=0",
+      "actual": "PASS: H5_NO_ALL_TAB=1 / H5_FIRST_ITEM_DEFAULT=1 / H5_DEFAULT_REQUEST_HAS_CATEGORY=1 / H5_ONLY_ONE_LIST_REQUEST=1 / H5_INSTRUMENTS_BEFORE_CATEGORIES=0 / H5_SKELETON_BARS=4 / H5_FAIL_FALLBACK_NO_CATEGORY=1 / H5_FAIL_HINT=1 / H5_FAIL_LIST_NONEMPTY=1 / H5_EMPTY_CATEGORY_NO_REQUEST=1 / H5_EMPTY_CATEGORY_TEXT=1 / H5_EMPTY_CATEGORY_INSTRUMENTS_TEXT=1 / H5_SUBMENU_ALL_KEPT=1 / H5_URL_DEFAULT_EMPTY=1 / H5_URL_CLICK_WRITTEN=1 / H5_URL_DEEP_LINK=1 / H5_INVALID_URL_FALLS_BACK=1 / WEAPP_NO_ALL_TAB=1 / WEAPP_FIRST_ITEM_DEFAULT=1 / WEAPP_DEFAULT_REQUEST_HAS_CATEGORY=1 / WEAPP_INSTRUMENTS_BEFORE_CATEGORIES=0 / WEAPP_SKELETON_BARS=4 / WEAPP_FAIL_FALLBACK_NO_CATEGORY=1 / WEAPP_FAIL_HINT=1 / WEAPP_EMPTY_CATEGORY_TEXT=1 / WEAPP_EMPTY_CATEGORY_NO_REQUEST=1 / WEAPP_SUBMENU_ALL_KEPT=1 / PARITY_DIFFS=0 / VITEST_EXIT=0；VITEST_EXIT 覆盖两个文件（scripts/page-smoke/home-default-category-3080.test.jsx 11 个用例 + scripts/page-smoke/home-sort.test.jsx 19 个用例，同一 vitest 运行 30/30 绿）",
       "expected": "29 token 全为期望值",
       "negative": "分类行仍渲染「全部」→ `H5_NO_ALL_TAB` 非期望值；分类未就绪就发乐器请求 → `H5_INSTRUMENTS_BEFORE_CATEGORIES` 大于 0；默认解析引入第二个请求 → `H5_ONLY_ONE_LIST_REQUEST` 非期望值；失败回退仍带 `category_id` → `H5_FAIL_FALLBACK_NO_CATEGORY` 非期望值；空分类仍请求全库 → `H5_EMPTY_CATEGORY_NO_REQUEST` 非期望值；点分类未写 URL → `H5_URL_CLICK_WRITTEN` 非期望值；weapp 未同步 → 任一 `WEAPP_*` 非期望值或 `PARITY_DIFFS` 大于 0",
-      "negative_result": "四组负例在同一 vitest 运行内驱动：分类响应挂起期间断言 instrumentRequests.length === 0（门控回归即 >0）；分类返回空数组时断言 0 个列表请求；分类 5xx 时断言首个请求不含 category_id 且列表非空；非法 ?category_id=cat-gone 时断言落回 category_id=cat-guitar。PARITY_DIFFS 由两端同一场景逐字段比较派生（候选差异 non-zero 即红），全为 0",
+      "negative_result": "四组负例在同一 vitest 运行内驱动：分类响应挂起期间断言 instrumentRequests.length === 0（门控回归即 >0）；分类返回空数组时断言 0 个列表请求；分类 5xx 时断言首个请求不含 category_id 且列表非空；非法 ?category_id=cat-gone 时断言落回 category_id=cat-guitar。PARITY_DIFFS 由两端同一场景逐字段比较派生（候选差异 non-zero 即红），全为 0；审计 Bug 1 红绿实证：landing 场景在放行分类响应前先派发一次触底滚动（H5 .overflow-y-auto / weapp #home-scroll）；缺陷版（loadMore 无 categoryState 守卫）实测 H5/weapp 两端均失败（H5_INSTRUMENTS_BEFORE_CATEGORIES=1、H5_DEFAULT_REQUEST_HAS_CATEGORY=0、H5_ONLY_ONE_LIST_REQUEST=0），修复版为 0/1/1 → 同一 token 同时覆盖首屏 effect 与续页取数入口",
       "pass": true
     },
     {
@@ -58,5 +58,5 @@
       "pass": true
     }
   ],
-  "tooling_commit": "0a3f846e666536e1ab0a0cd58d57c7960523fa34"
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f"
 }
