@@ -1,0 +1,13 @@
+docs/evidence/3073/R1-render-center.txt
+docs/evidence/3073/R2-weapp-artifact.txt
+docs/evidence/3073/R3-docs.txt
+docs/evidence/3073/R4-cart-regression.txt
+docs/evidence/3073/changed-files.txt
+docs/evidence/3073/evidence.json
+docs/evidence/3073/plan.md
+docs/evidence/3073/pre-ready-3073.json
+docs/evidence/3073/work-summary.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/cart-empty-state-3073.test.jsx
+frontend-mobile/src/pages/Cart.jsx
+scripts/verify-3073.sh
