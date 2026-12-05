@@ -1,0 +1,20 @@
+# build=1.0.dc9bc084b4f3 # commit=dc9bc084b4f3a7c9089dd40155f3bbb730ba46be # dirty=false
+GENERATED_AT_HEAD=dc9bc084b4f3a7c9089dd40155f3bbb730ba46be
+FIX_REF=dc9bc084b4f3a7c9089dd40155f3bbb730ba46be
+REGRESSION_FILES_FOUND=6
+ Test Files  6 passed (6)
+      Tests  42 passed (42)
+CART_REGRESSION_EXIT=0
+CART_REGRESSION_FILES=6
+CHANGED_IN_FIX=docs/cases/cart.md
+CHANGED_IN_FIX=frontend-mobile/scripts/page-smoke/cart-didshow-rented-3109.test.jsx
+CHANGED_IN_FIX=frontend-mobile/scripts/page-smoke/cart-reshow-h5-3109.test.jsx
+CHANGED_IN_FIX=frontend-mobile/src/pages/Cart.jsx
+CHANGED_IN_FIX=scripts/verify-3109.sh
+CART_REGRESSION_UNCHANGED=1
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

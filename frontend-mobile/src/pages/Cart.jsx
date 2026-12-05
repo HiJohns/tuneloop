@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { formatCents } from '../utils/money'
 import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView } from '@tarojs/components'
@@ -76,12 +76,26 @@ function getItemPricing(item) {
   return { dailyRent, deposit, rent, tiers: bd.tiers }
 }
 
+// #3109: 条目身份与「可勾选」判定只有一个实现（模块作用域），挂载 / 登录合并 /
+// 再次显示三个选中集合派生点全部复用它，禁止各入口各写一份过滤。
+const getItemId = (item) => item.instrument_id || item.id
+
+// #1659: 已租出（或其它非 available）的乐器不可选中。`stock_status` 缺失表示
+// 「尚未查询到」——不能凭缺失禁用，由 refreshStockStatus() 细化；只有明确的
+// 非 available 值才算已租出。
+const isRentedOut = (item) => {
+  const st = item?.stock_status
+  return Boolean(st) && st !== 'available'
+}
+
+// 选中集合 = 仅可勾选的条目。合计 / 网点小计 / 「删除所选(N)」/ 勾选框都从
+// 这一个集合派生，因此「显示为空框却被计入」在结构上不可能出现。
+const selectableIds = (items) => new Set((items || []).filter((i) => !isRentedOut(i)).map(getItemId))
+
 export default function Cart() {
   const navigate = useNavigate()
   const [cartItems, setCartItems] = useState([])
   const [selected, setSelected] = useState(new Set())
-
-  const getItemId = (item) => item.instrument_id || item.id
 
   // Cross-end navigation. H5 uses react-router paths; weapp must use the
   // full /pages-weapp/... page paths — Taro's react-router shim converts
@@ -109,12 +123,6 @@ export default function Cart() {
     nav(`/instrument?id=${itemId}`)
   }
 
-  // #1659: instrument rented out (or otherwise unavailable) in the cart
-  const isRentedOut = (item) => {
-    const st = item.stock_status
-    return st && st !== 'available'
-  }
-
   // #1639 购物车合并去重：按 instrument_id + 租期（rent_qty/days）去重
   const mergeDedup = (accountItems, guestItems) => {
     const merged = accountItems.slice()
@@ -128,11 +136,65 @@ export default function Cart() {
     return merged
   }
 
+  // #1659/#3109: refresh stock_status of every cart item so rented-out instruments
+  // are shown as unavailable (grayscale + disabled checkbox). Frontend check
+  // is UX-only; the backend CreateOrder re-validates as the hard boundary.
+  //
+  // #3109: 提取为可重入的单飞函数——挂载 effect 与每次「再次显示」都要调用，
+  // 否则离开购物车期间被租走的乐器会继续按旧 available 计入合计。
+  const stockRefreshInFlight = useRef(false)
+  const refreshStockStatus = useCallback(async () => {
+    if (stockRefreshInFlight.current) return
+    stockRefreshInFlight.current = true
+    try {
+      const items = storage.getJSON(getCartKey(), { items: [] })?.items || []
+      if (!items.length) return
+      const stockMap = new Map()
+      await Promise.all(items.map(async (item) => {
+        if (!item.instrument_id) return
+        try {
+          const res = await apiFetch(`${env.apiBaseUrl}/public/instruments/${item.instrument_id}`)
+          const data = await res.json()
+          if (data.code === 20000 && data.data?.stock_status) {
+            stockMap.set(getItemId(item), data.data.stock_status)
+          }
+        } catch {}
+      }))
+      // Merge stock_status into the CURRENT state (not a stale storage read)
+      // so enrichMissingPricing's daily_rent/deposit completion is preserved.
+      setCartItems(prev => {
+        const updated = prev.map(item => {
+          const st = stockMap.get(getItemId(item))
+          return st !== undefined ? { ...item, stock_status: st } : item
+        })
+        storage.setJSON(getCartKey(), { items: updated })
+        return updated
+      })
+      // Drop rented-out items from the selection so they never count toward
+      // grandTotal / checkout (#1659). Same predicate as selectableIds().
+      setSelected(prev => {
+        const next = new Set(prev)
+        stockMap.forEach((st, id) => {
+          if (st !== 'available' && next.has(id)) next.delete(id)
+        })
+        return next
+      })
+    } finally {
+      stockRefreshInFlight.current = false
+    }
+  }, [])
+
+  // 挂载时查一次；再次显示由 useDidShow 触发第二次（单飞保证不并发重复请求）。
+  useEffect(() => {
+    refreshStockStatus()
+  }, [refreshStockStatus])
+
   useEffect(() => {
     const data = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
     setCartItems(data.items)
-    const sel = new Set(data.items.map(i => getItemId(i)))
-    setSelected(sel)
+    // #3109: 挂载即刻只选可勾选条目（不再「先全选、等异步库存检查剔除」），
+    // 否则首屏的合计 / 「删除所选(N)」会把已租出条目计入。
+    setSelected(selectableIds(data.items))
 
     const token = getToken()
     if (!token) return
@@ -146,7 +208,7 @@ export default function Cart() {
       // Sync selection after merge — the initial selection was derived from the
       // (empty) account cart, so without this the merged items are never
       // selected and grandTotal stays 0 (去结算 disabled).
-      setSelected(new Set(merged.map(i => getItemId(i))))
+      setSelected(selectableIds(merged))
       eventBus.emit('cartUpdated')
     }
   }, [])
@@ -154,10 +216,14 @@ export default function Cart() {
   // weapp 页面栈返回（如 Checkout→支付→返回）不会重新 mount——重新读
   // storage 保证与首页角标一致（下单后购物车项已移除，页面必须同步）。
   // H5 每次进入都重新 mount，此 hook 幂等无害（#1665 购物车 stale 教训）。
+  //
+  // #3109: 再次显示必须同时 (1) 只选可勾选条目，(2) 重查库存——用户离开购物车
+  // 期间乐器可能被他人租走，只重读 storage 会把旧 available 继续计入合计。
   useDidShow(() => {
     const data = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
     setCartItems(data.items)
-    setSelected(new Set(data.items.map(i => getItemId(i))))
+    setSelected(selectableIds(data.items))
+    refreshStockStatus()
   })
 
   useEffect(() => {
@@ -186,47 +252,6 @@ export default function Cart() {
     }
     if (cartItems.length > 0) enrichMissingPricing()
   }, [cartItems.length])
-
-  // #1659: refresh stock_status of every cart item so rented-out instruments
-  // are shown as unavailable (grayscale + disabled checkbox). Frontend check
-  // is UX-only; the backend CreateOrder re-validates as the hard boundary.
-  useEffect(() => {
-    const checkStockStatus = async () => {
-      const items = storage.getJSON(getCartKey(), { items: [] })?.items || []
-      if (!items.length) return
-      const stockMap = new Map()
-      await Promise.all(items.map(async (item) => {
-        if (!item.instrument_id) return
-        try {
-          const res = await apiFetch(`${env.apiBaseUrl}/public/instruments/${item.instrument_id}`)
-          const data = await res.json()
-          if (data.code === 20000 && data.data?.stock_status) {
-            stockMap.set(getItemId(item), data.data.stock_status)
-          }
-        } catch {}
-      }))
-      // Merge stock_status into the CURRENT state (not a stale storage read)
-      // so enrichMissingPricing's daily_rent/deposit completion is preserved.
-      setCartItems(prev => {
-        const updated = prev.map(item => {
-          const st = stockMap.get(getItemId(item))
-          return st !== undefined ? { ...item, stock_status: st } : item
-        })
-        storage.setJSON(getCartKey(), { items: updated })
-        return updated
-      })
-      // Drop rented-out items from the selection so they never count toward
-      // grandTotal / checkout (#1659).
-      setSelected(prev => {
-        const next = new Set(prev)
-        stockMap.forEach((st, id) => {
-          if (st !== 'available' && next.has(id)) next.delete(id)
-        })
-        return next
-      })
-    }
-    checkStockStatus()
-  }, [])
 
   const toggleSelect = (itemId) => {
     setSelected(prev => {
