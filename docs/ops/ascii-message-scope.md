@@ -121,8 +121,16 @@ P2 的范围按**路由族**定义（`/api/user/*`、`/api/orders/*`、`/api/pub
   按 `docs/spec/api/api.md` §1.3（5xx 文案必须是固定字面量，禁止拼接 `err.Error()`）改为
   固定中文文案 + `log.Printf` 记录原始错误；不采用「中文前缀 + `err.Error()`」形态，
   否则会新增表达式基线键（`NEW_EXPR>0`）。
-- **本批之后 3 个文件的计数**：`settings.go` 1 unique / 3 occ、`site.go` 15 / 17、
-  `technician_profile.go` 20 / 22 → 合计 36 unique / 42 occ（修前 36 / 51）。
+- **本批之后 3 个文件的计数**（权威口径：把 3 个文件落成快照后
+  `ASCII_SCAN_ROOT=<快照> bash scripts/scan-ascii-messages.sh --report` 取 `CURRENT_ROWS` /
+  `CURRENT_TOTAL`，并与逐文件 unique 交叉核对）：
+  `backend/handlers/settings.go` 1 unique / 3 occ、`backend/handlers/site.go` 12 / 17、
+  `backend/handlers/technician_profile.go` 18 / 22 → 合计 **31 unique / 42 occ**
+  （`CURRENT_ROWS=31`、`CURRENT_TOTAL=42`；修前 36 unique / 51 occ，差值 = 本批收口的
+  5 个唯一键 / 9 次出现）。
+  > 与下方冻结集合差值的口径区别：§2 的 15 文件集合**不含** `settings.go`，故其差值为
+  > `site.go`（−3 unique / −5 occ）+ `technician_profile.go`（−2 unique / −3 occ）
+  > = 5 unique / 8 occ；`settings.go` 的 −1 occ 只体现在本行的 3 文件合计里。
 - **前端零改动**：8 个旧串中仅 `setting key is required`、`site not found` 是两端
   `ERROR_MESSAGE_MAP` 的 L1 键，且本批之后仍有 admin/staff 分支发射 → **保留键**；
   其余 6 串本就未登记映射键，无键可删。新中文文案对 2 个 L1 键逐字等于映射值

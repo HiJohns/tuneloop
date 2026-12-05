@@ -6,7 +6,8 @@
 # 用法：bash scripts/verify-3092.sh <r1|r2|r3|r4|r5>
 #   r1  docs/evidence/3092/R1-scan.txt
 #       以 `scripts/scan-ascii-messages.sh` 同一口径（`"message": "<literal>"` 且整串不含
-#       CJK）逐函数归属，比较 FIX_REF^ 与工作树：9 个顾客可直连站点归零、批外站点逐行相等、
+#       CJK）逐函数归属，比较 BASE_REF（首个 fix 提交的父提交）与工作树：9 个顾客可直连
+#       站点归零、批外站点逐行相等、
 #       全仓 `--check` 不新增（NEW=0 / NEW_EXPR=0）、扫描器 `--self-test` 判绿。
 #       → BATCH_FILES / CUSTOMER_SITES_BEFORE / CUSTOMER_SITES_AFTER / BEFORE_TOTAL_ASCII
 #         / AFTER_TOTAL_ASCII / SETTINGS_ASCII_AFTER / SITE_ASCII_AFTER / TECH_ASCII_AFTER
@@ -28,11 +29,18 @@
 #         / L1_KEYS_ABSENT / FRONTEND_FILES_CHANGED
 #   r5  docs/evidence/3092/R5-doc-consistency.txt
 #       `docs/ops/ascii-message-scope.md` §2 冻结表 15 行数字一字不改 + §4 补充批次登记 +
-#       冻结集合重算（FIX_REF^ vs 工作树）+ api.md 平价闸未回归。
+#       冻结集合重算（BASE_REF vs 工作树）+ api.md 平价闸未回归 +
+#       §4「本批之后」计数 vs 扫描器复算（SCOPE_DOC_B4_*，扩展断言：文档计数必须等于
+#       `CURRENT_ROWS` / `CURRENT_TOTAL` 与逐文件 unique，否则该行 `RESULT: FAIL`）。
 #       → SCOPE_DOC_FROZEN_ROWS / SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED / SCOPE_DOC_B4_SECTION
 #         / SCOPE_DOC_SITE_NOTE / SCOPE_DOC_TECH_NOTE / API_DOC_VIOLATIONS / DOC_PARITY_EXIT
 #         / FROZEN_UNIQUE_AT_PARENT / FROZEN_OCC_AT_PARENT / FROZEN_UNIQUE_AT_HEAD
 #         / FROZEN_OCC_AT_HEAD
+#         （扩展断言 SCOPE_DOC_B4_TOTAL_UNIQUE / SCOPE_DOC_B4_TOTAL_OCC
+#          / SCOPE_DOC_B4_SCANNER_UNIQUE / SCOPE_DOC_B4_SCANNER_OCC / SCOPE_DOC_B4_MATCH）
+#
+# 「修前」基点：BASE_REF = 本单首个 `fix(issue-3092)` 提交的父提交；FIX_REF = 最新 fix
+#   提交（provenance 归属）。不得用 FIX_REF^ 做修前快照——新增 fix 提交会让它变成已修复态。
 #
 # 约定（#3046）：
 #   * 首行 provenance（verify_lib_provenance 3092），末行 `RESULT: PASS|FAIL`
@@ -52,7 +60,7 @@ MODE="${1:-}"
 case "$MODE" in
   r1|r2|r3|r4|r5) ;;
   *)
-    sed -n '2,51p' "$0" | sed 's/^# \{0,1\}//' >&2
+    awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0" >&2
     exit 2
     ;;
 esac
@@ -83,6 +91,23 @@ if [ -z "${FIX_REF:-}" ]; then
 fi
 export FIX_REF="${FIX_REF:-HEAD}"
 
+# BASE_REF — 「修前」快照的固定基点 = 本单**首个** fix 提交的父提交。
+# 不得改用 `FIX_REF^`：每新增一个 `fix(issue-N)` 提交，FIX_REF 前移一档，`FIX_REF^`
+# 随之变成「已修复」状态 → BEFORE_TOTAL_ASCII / CUSTOMER_SITES_BEFORE / 基线 diff /
+# 冻结集合 parent 读数全部失真（#3092 Round 1 审计点出的 FIX_REF 陷阱）。
+# FIX_REF 仍指**最新** fix 提交，供 provenance / P12 / P14 使用；BASE_REF 只用于「修前」。
+if [ -z "${BASE_REF:-}" ]; then
+  FIRST_FIX_REF="$(git log --reverse --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null | head -1 || true)"
+  if [ -n "$FIRST_FIX_REF" ]; then
+    BASE_REF="${FIRST_FIX_REF}^"
+  else
+    BASE_REF="$FIX_REF"
+  fi
+fi
+export BASE_REF
+
+MODE_FAIL=0
+
 # Go 链接器单次需要 >1GB 临时空间；容器内 /tmp 常是 tmpfs（余量不足时报
 # `No space left on device`，与代码无关）。统一落到主工作树的 tmp/（大磁盘），
 # 且符合“临时产物只写项目 tmp/”的项目约定。
@@ -90,13 +115,39 @@ GO_TMP="${GO_TMP:-$(dirname "$(git rev-parse --path-format=absolute --git-common
 mkdir -p "$GO_TMP" 2>/dev/null || true
 export TMPDIR="$GO_TMP"
 
-WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-${MODE}-XXXXXX")" || exit 2
+# 运行期 scratch 同源：worktree 若位于 tmpfs（/tmp 有 usrquota 上限），日志/快照会
+# 触发 `Disk quota exceeded`（与代码无关）。默认落到主工作树 tmp/（同一仓库的大磁盘），
+# 可用 WORK_BASE 覆盖。
+WORK_BASE="${WORK_BASE:-$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/tmp}"
+mkdir -p "$WORK_BASE" 2>/dev/null || true
+
+WORK="$(mktemp -d "$WORK_BASE/verify-$ISSUE-${MODE}-XXXXXX")" || exit 2
 trap 'rm -rf "$WORK"' EXIT
 
 BODY="$WORK/body.txt"
 : > "$BODY"
 PROVENANCE="$WORK/provenance.txt"
-if ! verify_lib_provenance "$ISSUE" > "$PROVENANCE"; then
+# provenance：沿用仓库既有证据 runner 约定（verify-2454 / verify-2466 / verify-2470 …）。
+# dirty 只统计**被跟踪的代码改动**，排除本单证据目录与 tmp/ —— 生成证据本身会重写
+# 这些已跟踪产物，若一并计入则计划要求的 `dirty=false` 永远无法满足（#2454 同一理由）。
+# 「工作树整体洁净（仅 tmp/ 豁免）」仍由 pre-ready P5 独立把关，语义没有被放宽。
+repo_dirty() {
+  local out
+  out="$(git status --porcelain --untracked-files=no -- . \
+    ":(exclude)docs/evidence/$ISSUE" ':(exclude)tmp' 2>/dev/null)"
+  if [ -n "$out" ]; then printf 'true\n'; else printf 'false\n'; fi
+}
+provenance_line() {
+  local sha short
+  sha="$(git rev-parse "${FIX_REF}^{commit}" 2>/dev/null)" || return 2
+  if [ "$FIX_REF" != "HEAD" ] && ! git merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then
+    echo "ERROR: FIX_REF=$FIX_REF is not an ancestor of HEAD (stale artifact reference)" >&2
+    return 2
+  fi
+  short="$(git rev-parse --short=12 "$sha")"
+  printf '# build=1.0.%s # commit=%s # dirty=%s\n' "$short" "$sha" "$(repo_dirty)"
+}
+if ! provenance_line > "$PROVENANCE"; then
   echo "ERROR: provenance failed (FIX_REF=$FIX_REF)" >&2
   exit 2
 fi
@@ -200,7 +251,7 @@ case "$MODE" in
     ARTIFACT="$OUT_DIR/R1-scan.txt"
     BEFORE_DIR="$WORK/before"
     AFTER_DIR="$WORK/after"
-    if ! snapshot_ref "${FIX_REF}^" "$BEFORE_DIR"; then
+    if ! snapshot_ref "${BASE_REF}" "$BEFORE_DIR"; then
       emit BATCH_FILES 0; emit CUSTOMER_SITES_BEFORE 0; emit CUSTOMER_SITES_AFTER 0
       emit BEFORE_TOTAL_ASCII 0; emit AFTER_TOTAL_ASCII 0
       emit SETTINGS_ASCII_AFTER 0; emit SITE_ASCII_AFTER 0; emit TECH_ASCII_AFTER 0
@@ -312,8 +363,8 @@ case "$MODE" in
     ) > "$WORK/gotest.log" 2>&1
     GO_TEST_EXIT=$?
     strip_ansi "$WORK/gotest.log" > "$WORK/gotest.clean.log"
-    grep -E '^(=== RUN|--- PASS|--- FAIL|--- SKIP|ok|FAIL|PASS)' "$WORK/gotest.clean.log" \
-      | sed 's/^/# GOTEST /' | tee -a "$BODY" | tail -30
+    grep -E '^[[:space:]]*(=== RUN|--- PASS|--- FAIL|--- SKIP)|^(ok|FAIL|PASS)' "$WORK/gotest.clean.log" \
+      | sed 's/^/# GOTEST /' | tee -a "$BODY" | tail -40
 
     CASES_PASSED="$(grep -cE '^[[:space:]]*--- PASS: TestPublicMsgs3092/' "$WORK/gotest.clean.log" || true)"
     CASES_FAILED="$(grep -cE '^[[:space:]]*--- FAIL: TestPublicMsgs3092/' "$WORK/gotest.clean.log" || true)"
@@ -360,8 +411,8 @@ case "$MODE" in
   r4)
     ARTIFACT="$OUT_DIR/R4-baseline-l1.txt"
     BASELINE="docs/ops/ascii-message-baseline.txt"
-    if ! git show "${FIX_REF}^:$BASELINE" > "$WORK/base.before" 2>/dev/null; then
-      echo "ERROR: cannot read ${FIX_REF}^:$BASELINE" >&2
+    if ! git show "${BASE_REF}:$BASELINE" > "$WORK/base.before" 2>/dev/null; then
+      echo "ERROR: cannot read ${BASE_REF}:$BASELINE" >&2
       for t in BASELINE_ADDED_ROWS BASELINE_REMOVED_ROWS BASELINE_COUNT_DECREMENTS \
                BASELINE_UNRELATED_ROWS_CHANGED L1_KEYS_KEPT L1_KEYS_ABSENT \
                FRONTEND_FILES_CHANGED BASELINE_SETTINGS_KEY_COUNT BASELINE_SITE_ID_COUNT \
@@ -467,7 +518,7 @@ PY
       emit L1_KEYS_KEPT "$L1_KEYS_KEPT"
       emit L1_KEYS_ABSENT "$L1_KEYS_ABSENT"
 
-      FRONTEND_CHANGED="$(git diff --name-only "${FIX_REF}^" "$FIX_REF" -- \
+      FRONTEND_CHANGED="$(git diff --name-only "${BASE_REF}" HEAD -- \
         frontend-pc/src frontend-mobile/src 2>/dev/null | grep -c . || true)"
       FRONTEND_CHANGED="${FRONTEND_CHANGED:-0}"
       info "FRONTEND_FILES_CHANGED=$FRONTEND_CHANGED"
@@ -478,8 +529,8 @@ PY
   r5)
     ARTIFACT="$OUT_DIR/R5-doc-consistency.txt"
     SCOPE_DOC="docs/ops/ascii-message-scope.md"
-    if ! git show "${FIX_REF}^:$SCOPE_DOC" > "$WORK/scope.before" 2>/dev/null; then
-      echo "ERROR: cannot read ${FIX_REF}^:$SCOPE_DOC" >&2
+    if ! git show "${BASE_REF}:$SCOPE_DOC" > "$WORK/scope.before" 2>/dev/null; then
+      echo "ERROR: cannot read ${BASE_REF}:$SCOPE_DOC" >&2
       for t in SCOPE_DOC_FROZEN_ROWS SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED SCOPE_DOC_B4_SECTION \
                SCOPE_DOC_SITE_NOTE SCOPE_DOC_TECH_NOTE API_DOC_VIOLATIONS DOC_PARITY_EXIT \
                FROZEN_UNIQUE_AT_PARENT FROZEN_OCC_AT_PARENT FROZEN_UNIQUE_AT_HEAD \
@@ -540,7 +591,7 @@ PY
       emit API_DOC_VIOLATIONS "$(log_token VIOLATION "$WORK/api-doc.log" -1)"
       emit DOC_PARITY_EXIT "$DOC_PARITY_EXIT"
 
-      # 冻结集合（§2 的 15 个文件）在 FIX_REF^ 与工作树上的重算
+      # 冻结集合（§2 的 15 个文件）在 BASE_REF 与工作树上的重算
       FROZEN_LIST=()
       while IFS= read -r f; do [ -n "$f" ] && FROZEN_LIST+=("$f"); done < <(cut -f1 "$WORK/frozen.after" | sed 's#^backend/handlers/##')
       info "冻结集合文件数=${#FROZEN_LIST[@]}"
@@ -550,7 +601,7 @@ PY
       mkdir -p "$FROZEN_BEFORE_DIR/backend/handlers" "$FROZEN_AFTER_DIR/backend/handlers"
       FROZEN_RELS=()
       for f in "${FROZEN_LIST[@]}"; do
-        git show "${FIX_REF}^:backend/handlers/$f" > "$FROZEN_BEFORE_DIR/backend/handlers/$f" 2>/dev/null || true
+        git show "${BASE_REF}:backend/handlers/$f" > "$FROZEN_BEFORE_DIR/backend/handlers/$f" 2>/dev/null || true
         cp "backend/handlers/$f" "$FROZEN_AFTER_DIR/backend/handlers/$f" 2>/dev/null || true
         FROZEN_RELS+=("backend/handlers/$f")
       done
@@ -560,17 +611,100 @@ PY
       FZ_BEFORE_O="$(awk -F'\t' '$1=="FILE_TOTAL"{s+=$3} END{print s+0}' "$WORK/frozen-before.count")"
       FZ_AFTER_U="$(awk -F'\t' '$1=="FILE_UNIQUE"{s+=$3} END{print s+0}' "$WORK/frozen-after.count")"
       FZ_AFTER_O="$(awk -F'\t' '$1=="FILE_TOTAL"{s+=$3} END{print s+0}' "$WORK/frozen-after.count")"
-      info "冻结集合重算（unique / occ）：FIX_REF^=$FZ_BEFORE_U/$FZ_BEFORE_O HEAD=$FZ_AFTER_U/$FZ_AFTER_O"
+      info "冻结集合重算（unique / occ）：BASE_REF=$FZ_BEFORE_U/$FZ_BEFORE_O HEAD=$FZ_AFTER_U/$FZ_AFTER_O"
       emit FROZEN_UNIQUE_AT_PARENT "$FZ_BEFORE_U"
       emit FROZEN_OCC_AT_PARENT "$FZ_BEFORE_O"
       emit FROZEN_UNIQUE_AT_HEAD "$FZ_AFTER_U"
       emit FROZEN_OCC_AT_HEAD "$FZ_AFTER_O"
+
+      # §4「本批之后」计数 vs 权威扫描器复算（Round 1 Bug 1 的复发闸）。
+      # 合同行未登记这些 token（计划已冻结，本轮不得改合同），但它们同样是机器断言：
+      # 文档写的合计 / 逐文件 unique 与 occ 必须等于扫描器 CURRENT_ROWS / CURRENT_TOTAL
+      # 与逐文件复算；任一不等则该行 RESULT: FAIL。
+      B4_DIR="$WORK/b4-after"
+      mkdir -p "$B4_DIR/backend/handlers"
+      B4_RELS=()
+      for f in "${BATCH_FILES_LIST[@]}"; do
+        cp "backend/handlers/$f.go" "$B4_DIR/backend/handlers/$f.go"
+        B4_RELS+=("backend/handlers/$f.go")
+      done
+      python3 "$WORK/ascii-count.py" "$B4_DIR" "${B4_RELS[@]}" > "$WORK/b4-after.count"
+      B4_OCC="$(awk -F'\t' '$1=="FILE_TOTAL"{s+=$3} END{print s+0}' "$WORK/b4-after.count")"
+      B4_UNIQUE_SUM="$(awk -F'\t' '$1=="FILE_UNIQUE"{s+=$3} END{print s+0}' "$WORK/b4-after.count")"
+      ASCII_SCAN_ROOT="$B4_DIR" bash scripts/scan-ascii-messages.sh --report > "$WORK/b4-scan.log" 2>&1
+      B4_SCAN_RC=$?
+      B4_SCAN_UNIQUE="$(log_token CURRENT_ROWS "$WORK/b4-scan.log" -1)"
+      B4_SCAN_OCC="$(log_token CURRENT_TOTAL "$WORK/b4-scan.log" -1)"
+      info "§4 复算：scan unique=$B4_SCAN_UNIQUE occ=$B4_SCAN_OCC（rc=$B4_SCAN_RC）；逐文件 unique 合计=$B4_UNIQUE_SUM occ=$B4_OCC"
+
+      # 文档侧：§4 的「合计 N unique / M occ」与逐文件 `... N unique / M occ`
+      doc_b4_counts() {
+        python3 - "$1" <<'PY'
+import re
+import sys
+
+text = open(sys.argv[1], encoding='utf-8').read()
+m = re.search(r'^## 4\. ', text, re.M)
+if not m:
+    sys.exit(0)
+rest = text[m.end():]
+nxt = re.search(r'^## ', rest, re.M)
+section = rest[:nxt.start()] if nxt else rest
+tm = re.search(r'合计[^0-9]{0,10}(\d+)\s*\**\s*unique\s*/\s*(\d+)\s*\**\s*occ', section)
+print('TOTAL\t%s\t%s' % (tm.group(1), tm.group(2)) if tm else 'TOTAL\t-1\t-1')
+for fm in re.finditer(r'`backend/handlers/([A-Za-z0-9_]+)\.go`\s*(\d+)\s*\**\s*unique\s*/\s*(\d+)\s*\**\s*occ', section):
+    print('FILE\t%s\t%s\t%s' % (fm.group(1), fm.group(2), fm.group(3)))
+PY
+      }
+      doc_b4_counts "$WORK/scope.after" > "$WORK/b4-doc.count"
+      DOC_B4_UNIQUE="$(awk -F'\t' '$1=="TOTAL"{print $2}' "$WORK/b4-doc.count")"
+      DOC_B4_OCC="$(awk -F'\t' '$1=="TOTAL"{print $3}' "$WORK/b4-doc.count")"
+      DOC_B4_UNIQUE="${DOC_B4_UNIQUE:--1}"
+      DOC_B4_OCC="${DOC_B4_OCC:--1}"
+      emit SCOPE_DOC_B4_TOTAL_UNIQUE "$DOC_B4_UNIQUE"
+      emit SCOPE_DOC_B4_TOTAL_OCC "$DOC_B4_OCC"
+      emit SCOPE_DOC_B4_SCANNER_UNIQUE "$B4_SCAN_UNIQUE"
+      emit SCOPE_DOC_B4_SCANNER_OCC "$B4_SCAN_OCC"
+
+      B4_MATCH=1
+      if [ "$B4_SCAN_RC" != "0" ] \
+        || [ "$DOC_B4_UNIQUE" != "$B4_SCAN_UNIQUE" ] \
+        || [ "$DOC_B4_OCC" != "$B4_SCAN_OCC" ] \
+        || [ "$B4_SCAN_UNIQUE" != "$B4_UNIQUE_SUM" ] \
+        || [ "$B4_SCAN_OCC" != "$B4_OCC" ]; then
+        info "B4_TOTAL_MISMATCH doc=$DOC_B4_UNIQUE/$DOC_B4_OCC scanner=$B4_SCAN_UNIQUE/$B4_SCAN_OCC counter=$B4_UNIQUE_SUM/$B4_OCC rc=$B4_SCAN_RC"
+        B4_MATCH=0
+      fi
+      while IFS=$'\t' read -r kind name d_u d_o; do
+        [ "$kind" = "FILE" ] || continue
+        a_u="$(awk -F'\t' -v f="backend/handlers/$name.go" '$1=="FILE_UNIQUE" && $2==f {print $3}' "$WORK/b4-after.count")"
+        a_o="$(awk -F'\t' -v f="backend/handlers/$name.go" '$1=="FILE_TOTAL" && $2==f {print $3}' "$WORK/b4-after.count")"
+        if [ "${a_u:-x}" != "$d_u" ] || [ "${a_o:-y}" != "$d_o" ]; then
+          info "B4_FILE_MISMATCH file=$name doc=$d_u/$d_o scanner=${a_u:-?}/${a_o:-?}"
+          B4_MATCH=0
+        fi
+      done < "$WORK/b4-doc.count"
+      emit SCOPE_DOC_B4_MATCH "$B4_MATCH"
+      if [ "$B4_MATCH" != "1" ]; then
+        echo "ERROR: §4 本批计数与权威扫描器不一致（doc=$DOC_B4_UNIQUE/$DOC_B4_OCC scanner=$B4_SCAN_UNIQUE/$B4_SCAN_OCC）" >&2
+        MODE_FAIL=1
+      fi
     fi
     ;;
 esac
 
 # --- 写 artifact：首行 provenance + 合同 token 行，末行由对账结果决定 ---
 mkdir -p "$OUT_DIR"
+if [ "${MODE_FAIL:-0}" = "1" ]; then
+  {
+    cat "$PROVENANCE"
+    cat "$BODY"
+    printf 'RESULT: FAIL\n'
+  } > "$ARTIFACT"
+  echo "ERROR: $MODE 的机器断言未通过（见上方 B4_* / MISMATCH 行）" >&2
+  printf 'ARTIFACT:%s\n' "$ARTIFACT"
+  exit 1
+fi
 {
   cat "$PROVENANCE"
   cat "$BODY"
