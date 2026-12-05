@@ -1,16 +1,16 @@
 {
   "issue": 3092,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3092/tmp/pre-ready-3092.tQ9vpO/plan.md",
-  "plan_sha256": "44e499a6778f84a9df7ce652b6d9d9cfe44683f30ef187db61e4b78cc4ab115a",
-  "config_sha": "f4c500527e9a4aefb8b3807d14a4c899463dbaba",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3092/tmp/pre-ready-3092.mguJz1/plan.md",
+  "plan_sha256": "9f67b41049cd49ff6f2bf89add71916ce6e557a9ed7e3a488bc33fcf17813e05",
+  "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "provenance": {
-    "build": "1.0.213c6a25c278",
-    "commit": "213c6a25c2781aa9068eae3942596c2419e16a09",
+    "build": "1.0.564386335842",
+    "commit": "564386335842dbebf9d54b45298fde76f9ca2015",
     "dirty": false
   },
   "summary": "docs/evidence/3092/work-summary.md",
-  "timestamp": "20261205-200747",
+  "timestamp": "20261205-212814",
   "checks": [
     {
       "id": "P1",
@@ -34,8 +34,8 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R1: pass must be true (got: false); R1: exit must be 0 (got: 1); R5: pass must be true (got: false); R5: exit must be 0 (got: 1)"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 5 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=f4c500527e9a4aefb8b3807d14a4c899463dbaba"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f"
     },
     {
       "id": "P15",
@@ -80,7 +80,7 @@
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21 static checks failed (static checks run first)"
+      "detail": "sub-task: full gate belongs to the parent/batch gate"
     },
     {
       "id": "P6",

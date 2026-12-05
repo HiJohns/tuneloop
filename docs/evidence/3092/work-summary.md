@@ -6,7 +6,7 @@
 - build: 1.0.564386335842
 - commit: 564386335842dbebf9d54b45298fde76f9ca2015
 - dirty: false
-- gate: FAIL (pre-ready-3092.json @ 20261205-200747)
+- gate: PASS (pre-ready-3092.json @ 20261205-212737)
 - evidence rows: 5/5 PASS
 
 ### Evidence Contract
@@ -42,8 +42,7 @@
 - commit: 564386335842dbebf9d54b45298fde76f9ca2015
 - dirty: false
 - plan_sha256: 9f67b41049cd49ff6f2bf89add71916ce6e557a9ed7e3a488bc33fcf17813e05
-- head: 564386335842dbebf9d54b45298fde76f9ca2015
-
+- head: 80acc28819fe9eff457519a358ab33567f1ca3d9
 ### Plan Source
 
 - Accepted Plan: Rev 2（`## Accepted Plan (Rev 2)`；`createdAt 2026-12-05T21:03:15Z`）
