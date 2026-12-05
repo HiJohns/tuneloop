@@ -1,16 +1,16 @@
 {
   "issue": 3092,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3092/tmp/pre-ready-3092.4ucoVP/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3092-gate/tmp/pre-ready-3092.E4caif/plan.md",
   "plan_sha256": "44e499a6778f84a9df7ce652b6d9d9cfe44683f30ef187db61e4b78cc4ab115a",
   "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "provenance": {
-    "build": "1.0.3ad3e2a61e52",
-    "commit": "3ad3e2a61e526ec7352031289802500a49a9996d",
+    "build": "1.0.800371bbd821",
+    "commit": "800371bbd82101868406369f65366ba72f2fb70d",
     "dirty": false
   },
   "summary": "docs/evidence/3092/work-summary.md",
-  "timestamp": "20261205-070253",
+  "timestamp": "20261205-090618",
   "checks": [
     {
       "id": "P1",
@@ -110,7 +110,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3092; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3092"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3092; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-3092-gate"
     },
     {
       "id": "P13",
