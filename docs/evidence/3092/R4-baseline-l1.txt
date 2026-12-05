@@ -1,4 +1,4 @@
-# build=1.0.213c6a25c278 # commit=213c6a25c2781aa9068eae3942596c2419e16a09 # dirty=false
+# build=1.0.564386335842 # commit=564386335842dbebf9d54b45298fde76f9ca2015 # dirty=false
 # R4_BASE_REF=88a77da8f01d12abd37978f9b3743969dc3a552c (trunk-aligned) BASE_REF=3ad3e2a61e526ec7352031289802500a49a9996d^ (legacy)
 # legacy BASE_REF baseline numstat(added/removed)=8/66
 # BASELINE_REMOVED_ROW=backend/handlers/site.go|failed to get site: 
@@ -23,4 +23,4 @@ L1_KEYS_KEPT=2
 L1_KEYS_ABSENT=6
 # FRONTEND_FILES_CHANGED=0
 FRONTEND_FILES_CHANGED=0
-RESULT: FAIL
+RESULT: PASS

@@ -1,4 +1,4 @@
-# build=1.0.213c6a25c278 # commit=213c6a25c2781aa9068eae3942596c2419e16a09 # dirty=false
+# build=1.0.564386335842 # commit=564386335842dbebf9d54b45298fde76f9ca2015 # dirty=false
 # GOTEST === RUN   TestPublicMsgs3092
 # GOTEST === RUN   TestPublicMsgs3092/case1_nearby_missing_lat
 # GOTEST === RUN   TestPublicMsgs3092/case2_nearby_missing_lng
@@ -8,7 +8,7 @@
 # GOTEST === RUN   TestPublicMsgs3092/case6_technician_not_found
 # GOTEST === RUN   TestPublicMsgs3092/case7_public_setting_empty_key_unreachable
 # GOTEST === RUN   TestPublicMsgs3092/case8_no_legacy_ascii_across_cases
-# GOTEST --- PASS: TestPublicMsgs3092 (1.09s)
+# GOTEST --- PASS: TestPublicMsgs3092 (1.46s)
 # GOTEST     --- PASS: TestPublicMsgs3092/case1_nearby_missing_lat (0.00s)
 # GOTEST     --- PASS: TestPublicMsgs3092/case2_nearby_missing_lng (0.00s)
 # GOTEST     --- PASS: TestPublicMsgs3092/case3_site_detail_not_found (0.01s)
@@ -16,11 +16,11 @@
 # GOTEST     --- PASS: TestPublicMsgs3092/case5_site_detail_empty_id_unreachable (0.00s)
 # GOTEST     --- PASS: TestPublicMsgs3092/case6_technician_not_found (0.00s)
 # GOTEST     --- PASS: TestPublicMsgs3092/case7_public_setting_empty_key_unreachable (0.00s)
-# GOTEST     --- PASS: TestPublicMsgs3092/case8_no_legacy_ascii_across_cases (0.00s)
+# GOTEST     --- PASS: TestPublicMsgs3092/case8_no_legacy_ascii_across_cases (0.01s)
 # GOTEST PASS
-# GOTEST ok  	tuneloop-backend/handlers	2.054s
+# GOTEST ok  	tuneloop-backend/handlers	2.392s
 CASES_PASSED=8
 CASES_FAILED=0
 DB_UNAVAILABLE_SKIPS=0
 GO_TEST_EXIT=0
-RESULT: FAIL
+RESULT: PASS

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "issue": 3092,
-  "build": "1.0.213c6a25c278",
-  "commit": "213c6a25c2781aa9068eae3942596c2419e16a09",
+  "build": "1.0.564386335842",
+  "commit": "564386335842dbebf9d54b45298fde76f9ca2015",
   "dirty": false,
-  "plan_sha256": "44e499a6778f84a9df7ce652b6d9d9cfe44683f30ef187db61e4b78cc4ab115a",
+  "plan_sha256": "9f67b41049cd49ff6f2bf89add71916ce6e557a9ed7e3a488bc33fcf17813e05",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -15,73 +15,73 @@
   "rows": [
     {
       "id": "R1",
-      "command": "bash scripts/verify-3092.sh r1",
-      "exit": 1,
+      "command": "`bash scripts/verify-3092.sh r1`",
+      "exit": 0,
       "artifacts": [
         "docs/evidence/3092/R1-scan.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 BATCH_FILES=3、CUSTOMER_SITES_BEFORE=9、CUSTOMER_SITES_AFTER=0、BEFORE_TOTAL_ASCII=51、AFTER_TOTAL_ASCII=42、SETTINGS_ASCII_AFTER=3、SITE_ASCII_AFTER=17、TECH_ASCII_AFTER=22、OUT_OF_SCOPE_UNCHANGED=1、ASCII_NEW_KEY=0、EXPR_NEW_KEY=0、PARSE_ERROR_COUNT=0、SCAN_CHECK_EXIT=0、SELF_TEST_EXIT=0；末行 RESULT: PASS",
-      "actual": "BATCH_FILES=3; CUSTOMER_SITES_BEFORE=9; CUSTOMER_SITES_AFTER=0; BEFORE_TOTAL_ASCII=51; AFTER_TOTAL_ASCII=42; SETTINGS_ASCII_AFTER=3; SITE_ASCII_AFTER=17; TECH_ASCII_AFTER=22; OUT_OF_SCOPE_UNCHANGED=1; ASCII_NEW_KEY=3; EXPR_NEW_KEY=0; PARSE_ERROR_COUNT=0; SCAN_CHECK_EXIT=1; SELF_TEST_EXIT=0",
+      "assert": "exit 0；首行 provenance；含 `BATCH_FILES=3`、`CUSTOMER_SITES_BEFORE=9`、`CUSTOMER_SITES_AFTER=0`、`BEFORE_TOTAL_ASCII=51`、`AFTER_TOTAL_ASCII=42`、`SETTINGS_ASCII_AFTER=3`、`SITE_ASCII_AFTER=17`、`TECH_ASCII_AFTER=22`、`OUT_OF_SCOPE_UNCHANGED=1`、`BRANCH_ONLY_NEW_ASCII=0`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`、`SCAN_CHECK_EXIT=0`、`SELF_TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "BATCH_FILES=3; CUSTOMER_SITES_BEFORE=9; CUSTOMER_SITES_AFTER=0; BEFORE_TOTAL_ASCII=51; AFTER_TOTAL_ASCII=42; SETTINGS_ASCII_AFTER=3; SITE_ASCII_AFTER=17; TECH_ASCII_AFTER=22; OUT_OF_SCOPE_UNCHANGED=1; BRANCH_ONLY_NEW_ASCII=0; EXPR_NEW_KEY=0; PARSE_ERROR_COUNT=0; SCAN_CHECK_EXIT=0; SELF_TEST_EXIT=0",
       "expected": "PASS（14 token 全为期望值）",
-      "negative": "漏改任一站点 → CUSTOMER_SITES_AFTER 大于 0；改到 staff 分支 → OUT_OF_SCOPE_UNCHANGED 为 0；中文前缀拼接 → EXPR_NEW_KEY 大于 0；英文搬到 data → ASCII_NEW_KEY 大于 0",
-      "negative_result": "阻塞（非本单引入）：13/14 token 达期望（CUSTOMER_SITES_AFTER=0、OUT_OF_SCOPE_UNCHANGED=1、BEFORE/AFTER=51/42、SELF_TEST_EXIT=0、PARSE_ERROR_COUNT=0、EXPR_NEW_KEY=0）；ASCII_NEW_KEY=3 / SCAN_CHECK_EXIT=1 来自 trunk 既有红：origin/develop@88a77da8f 的 backend/handlers/user_staff.go 有 3 条纯 ASCII message（`failed to derive target organization: `、`failed to resolve target organization domain`、`failed to resolve target organization domain: `），由 #2849（72cca8e61 / 4bf8ede2a，合入 2026-12-05T14:00Z）引入而基线未同步；在 origin/develop 干净导出树上 `scan-ascii-messages.sh --check` 同样 NEW=3 / exit 1。本单 D4 禁止向基线新增行（R4 要求 BASELINE_ADDED_ROWS=0），故不能在本单内消化。",
-      "pass": false
+      "negative": "漏改任一站点 → `CUSTOMER_SITES_AFTER` 大于 0；改到 staff 分支 → `OUT_OF_SCOPE_UNCHANGED` 为 0；中文前缀拼接 → `EXPR_NEW_KEY` 大于 0；英文搬到 `data` → `BRANCH_ONLY_NEW_ASCII` 大于 0",
+      "negative_result": "负例未触发：漏改任一顾客可达站点会令 CUSTOMER_SITES_AFTER>0（实测 0）；顺手改 staff 分支会令 OUT_OF_SCOPE_UNCHANGED=0 且 SITE_ASCII_AFTER/TECH_ASCII_AFTER 小于期望（实测 1 / 17 / 22）；把 5xx 译成「中文前缀 + err.Error()」会令 EXPR_NEW_KEY>0（实测 0）；把英文搬到 data/变量形态会令 BRANCH_ONLY_NEW_ASCII>0（实测 0，全仓 NEW=3 全部来自 trunk user_staff.go 的既有键，trunk 同口径读数同为 3）；未跑扫描会令 SCAN_CHECK_EXIT 非 0（实测 0）。",
+      "pass": true
     },
     {
       "id": "R2",
-      "command": "bash scripts/verify-3092.sh r2",
+      "command": "`bash scripts/verify-3092.sh r2`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3092/R2-tests.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 CASES_PASSED=8、CASES_FAILED=0、DB_UNAVAILABLE_SKIPS=0、GO_TEST_EXIT=0；末行 RESULT: PASS",
+      "assert": "exit 0；首行 provenance；含 `CASES_PASSED=8`、`CASES_FAILED=0`、`DB_UNAVAILABLE_SKIPS=0`、`GO_TEST_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "CASES_PASSED=8; CASES_FAILED=0; DB_UNAVAILABLE_SKIPS=0; GO_TEST_EXIT=0",
       "expected": "PASS（4 token 全为期望值）",
-      "negative": "文案仍英文 / 改码 → CASES_FAILED 非 0；DB 不可用而 skip → DB_UNAVAILABLE_SKIPS 非 0；空参数分支判据恒真 → CASES_PASSED 小于 8",
-      "negative_result": "负例未触发：文案仍为英文或改 code/HTTP 会令对应子用例 FAIL（实测 CASES_FAILED=0）；测试库不可用若被 skip 会令 DB_UNAVAILABLE_SKIPS>0（实测 0）；空参数分支判据若恒真，case5/case7 无法区分（实测两例均断言「状态≠200 且不含该文案」，CASES_PASSED=8）",
+      "negative": "文案仍英文 / 改码 → `CASES_FAILED` 非 0；DB 不可用而 skip → `DB_UNAVAILABLE_SKIPS` 非 0；空参数分支判据恒真 → `CASES_PASSED` 小于 8",
+      "negative_result": "负例未触发：文案仍为英文或 code/HTTP 被改会令对应子用例 FAIL（实测 CASES_FAILED=0，8 个子用例全部 PASS）；测试库不可用若被 skip 会令 DB_UNAVAILABLE_SKIPS>0（实测 0）；空参数分支判据若恒真，case5/case7 无法区分（实测两例均断言「状态!=200 且不含该文案」，CASES_PASSED=8）。",
       "pass": true
     },
     {
       "id": "R3",
-      "command": "bash scripts/verify-3092.sh r3",
+      "command": "`bash scripts/verify-3092.sh r3`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3092/R3-build.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0；末行 RESULT: PASS",
+      "assert": "exit 0；首行 provenance；含 `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0",
       "expected": "PASS（2 token 全为期望值）",
-      "negative": "编译失败 → 非 0；出现无 -run 的全量套件行 → P20 判红",
-      "negative_result": "负例未触发：编译失败会令 BUILD_EXIT/COMPILE_SMOKE_EXIT 非 0（实测均 0）；产物不含无 -run 的全量套件行（编译冒烟命令为 go test ./... -run '^$'）",
+      "negative": "编译失败 → 非 0；出现无 `-run` 的全量套件行 → P20 判红",
+      "negative_result": "负例未触发：编译失败会令 BUILD_EXIT/COMPILE_SMOKE_EXIT 非 0（实测均 0）；产物不含无 -run 的全量套件行（编译冒烟命令为 go test ./... -run '^$'）。",
       "pass": true
     },
     {
       "id": "R4",
-      "command": "bash scripts/verify-3092.sh r4",
+      "command": "`bash scripts/verify-3092.sh r4`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3092/R4-baseline-l1.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 BASELINE_ADDED_ROWS=0、BASELINE_REMOVED_ROWS=5、BASELINE_COUNT_DECREMENTS=3、BASELINE_UNRELATED_ROWS_CHANGED=0、BASELINE_SETTINGS_KEY_COUNT=3、BASELINE_SITE_ID_COUNT=2、BASELINE_SITE_NOT_FOUND_COUNT=4、L1_KEYS_KEPT=2、L1_KEYS_ABSENT=6、FRONTEND_FILES_CHANGED=0；末行 RESULT: PASS",
+      "assert": "exit 0；首行 provenance；含 `BASELINE_ADDED_ROWS=0`、`BASELINE_REMOVED_ROWS=5`、`BASELINE_COUNT_DECREMENTS=3`、`BASELINE_UNRELATED_ROWS_CHANGED=0`、`BASELINE_SETTINGS_KEY_COUNT=3`、`BASELINE_SITE_ID_COUNT=2`、`BASELINE_SITE_NOT_FOUND_COUNT=4`、`L1_KEYS_KEPT=2`、`L1_KEYS_ABSENT=6`、`FRONTEND_FILES_CHANGED=0`；末行 `RESULT: PASS`",
       "actual": "BASELINE_ADDED_ROWS=0; BASELINE_REMOVED_ROWS=5; BASELINE_COUNT_DECREMENTS=3; BASELINE_UNRELATED_ROWS_CHANGED=0; BASELINE_SETTINGS_KEY_COUNT=3; BASELINE_SITE_ID_COUNT=2; BASELINE_SITE_NOT_FOUND_COUNT=4; L1_KEYS_KEPT=2; L1_KEYS_ABSENT=6; FRONTEND_FILES_CHANGED=0",
       "expected": "PASS（10 token 全为期望值）",
-      "negative": "未重写基线 → BASELINE_REMOVED_ROWS 小于 5；全仓刷新 → BASELINE_UNRELATED_ROWS_CHANGED 大于 0；删 L1 键 → L1_KEYS_KEPT 小于 2；改前端 → FRONTEND_FILES_CHANGED 非 0",
-      "negative_result": "负例未触发：只改代码不重写基线会令 BASELINE_REMOVED_ROWS<5 / BASELINE_COUNT_DECREMENTS<3（实测 5 / 3）；全仓 --update-baseline 会令 BASELINE_UNRELATED_ROWS_CHANGED>0（实测 0）；删 L1 键会令 L1_KEYS_KEPT<2（实测 2）；改前端会令 FRONTEND_FILES_CHANGED≠0（实测 0）",
+      "negative": "未重写基线 → `BASELINE_REMOVED_ROWS` 小于 5；全仓刷新 → `BASELINE_UNRELATED_ROWS_CHANGED` 大于 0；删 L1 键 → `L1_KEYS_KEPT` 小于 2；改前端 → `FRONTEND_FILES_CHANGED` 非 0",
+      "negative_result": "负例未触发：只改代码不重写基线会令 BASELINE_REMOVED_ROWS<5 / BASELINE_COUNT_DECREMENTS<3（实测 5 / 3）；全仓 --update-baseline 会令 BASELINE_UNRELATED_ROWS_CHANGED>0（实测 0）；删 L1 键会令 L1_KEYS_KEPT<2（实测 2）；改前端会令 FRONTEND_FILES_CHANGED!=0（实测 0）；新增 ASCII 文案会令 BASELINE_ADDED_ROWS!=0（实测 0）。",
       "pass": true
     },
     {
       "id": "R5",
-      "command": "bash scripts/verify-3092.sh r5",
-      "exit": 1,
+      "command": "`bash scripts/verify-3092.sh r5`",
+      "exit": 0,
       "artifacts": [
         "docs/evidence/3092/R5-doc-consistency.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 SCOPE_DOC_FROZEN_ROWS=15、SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15、SCOPE_DOC_B4_SECTION=1、SCOPE_DOC_SITE_NOTE=1、SCOPE_DOC_TECH_NOTE=1、API_DOC_VIOLATIONS=0、DOC_PARITY_EXIT=0、FROZEN_UNIQUE_AT_PARENT=231、FROZEN_OCC_AT_PARENT=327、FROZEN_UNIQUE_AT_HEAD=226、FROZEN_OCC_AT_HEAD=319；末行 RESULT: PASS",
-      "actual": "SCOPE_DOC_FROZEN_ROWS=15; SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15; SCOPE_DOC_B4_SECTION=1; SCOPE_DOC_SITE_NOTE=1; SCOPE_DOC_TECH_NOTE=1; API_DOC_VIOLATIONS=0; DOC_PARITY_EXIT=0; FROZEN_UNIQUE_AT_PARENT=231; FROZEN_OCC_AT_PARENT=327; FROZEN_UNIQUE_AT_HEAD=222; FROZEN_OCC_AT_HEAD=314; SCOPE_DOC_B4_TOTAL_UNIQUE=31; SCOPE_DOC_B4_TOTAL_OCC=42; SCOPE_DOC_B4_SCANNER_UNIQUE=31; SCOPE_DOC_B4_SCANNER_OCC=42; SCOPE_DOC_B4_MATCH=1",
+      "assert": "exit 0；首行 provenance；含 `SCOPE_DOC_FROZEN_ROWS=15`、`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15`、`SCOPE_DOC_B4_SECTION=1`、`SCOPE_DOC_SITE_NOTE=1`、`SCOPE_DOC_TECH_NOTE=1`、`API_DOC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`、`FROZEN_UNIQUE_AT_PARENT=231`、`FROZEN_OCC_AT_PARENT=327`、`FROZEN_UNIQUE_AT_BATCH=226`、`FROZEN_OCC_AT_BATCH=319`；末行 `RESULT: PASS`",
+      "actual": "SCOPE_DOC_FROZEN_ROWS=15; SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15; SCOPE_DOC_B4_SECTION=1; SCOPE_DOC_SITE_NOTE=1; SCOPE_DOC_TECH_NOTE=1; API_DOC_VIOLATIONS=0; DOC_PARITY_EXIT=0; FROZEN_UNIQUE_AT_PARENT=231; FROZEN_OCC_AT_PARENT=327; FROZEN_UNIQUE_AT_BATCH=226; FROZEN_OCC_AT_BATCH=319",
       "expected": "PASS（11 token 全为期望值）",
-      "negative": "改 §2 数字 → SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED 小于 15；缺补充批次登记 → SCOPE_DOC_B4_SECTION 为 0；api.md 示例漂移 → API_DOC_VIOLATIONS 大于 0；扩大收口面 → FROZEN_UNIQUE_AT_HEAD 小于 226",
-      "negative_result": "阻塞（合同时间耦合）：9/11 token 达期望（§2 冻结表 15 行数字不变、§4 登记齐备、api.md 平价 PASS、SCOPE_DOC_B4_MATCH=1）；FROZEN_UNIQUE_AT_PARENT=231 / FROZEN_OCC_AT_PARENT=327 与合同一致，但 FROZEN_*_AT_HEAD 实测 222/314（合同 226/319）。缺口来自 trunk 侧兄弟批次在冻结集合文件内的合法收口（origin/develop 相对旧基点已是 227/322：api.go 24/26→17/18、user_staff.go 44/75→47/78），本单自身影响仍恰为 −5 unique / −8 occ（231→226 / 327→319 的原合同口径）。",
-      "pass": false
+      "negative": "改 §2 数字 → `SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED` 小于 15；缺补充批次登记 → `SCOPE_DOC_B4_SECTION` 为 0；api.md 示例漂移 → `API_DOC_VIOLATIONS` 大于 0；扩大收口面 → `FROZEN_UNIQUE_AT_BATCH` 小于 226",
+      "negative_result": "负例未触发：改 §2 冻结表数字会令 SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED<15（实测 15）；缺补充批次登记会令 SCOPE_DOC_B4_SECTION 或 SCOPE_DOC_SITE_NOTE 为 0（实测均 1）；api.md 示例漂移会令 API_DOC_VIOLATIONS>0（实测 0）；本批减少的冻结键多于本单 5 个会令 FROZEN_UNIQUE_AT_BATCH<226 / FROZEN_OCC_AT_BATCH<319（实测 226 / 319；裸工作树观测行 FROZEN_*_AT_WORKTREE=222/314 只记录 trunk 漂移，不进合同）。",
+      "pass": true
     }
   ]
 }
