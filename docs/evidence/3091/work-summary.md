@@ -69,7 +69,7 @@ fmt.Sprintf("文件过大，最大支持 %dMB", maxMB) 属扫描器盲区（表�
 - build: 1.0.70300bb36bb0
 - commit: 70300bb36bb03ce16af81084d71e60e48e8082fe
 - dirty: false
-- gate: not recorded (docs/evidence/3091/pre-ready-3091.json absent)
+- gate: PASS (pre-ready-3091.json @ 20261205-062711)
 - evidence rows: 5/5 PASS
 
 ### Evidence Contract
@@ -105,12 +105,16 @@ fmt.Sprintf("文件过大，最大支持 %dMB", maxMB) 属扫描器盲区（表�
 - commit: 70300bb36bb03ce16af81084d71e60e48e8082fe
 - dirty: false
 - plan_sha256: c9fab1ef8568f4fb7cffe7b92c605bbcaa1d52fd7f73fa10d35c9648862e9675
-- head: 70300bb36bb03ce16af81084d71e60e48e8082fe
+- head: 501aa8c418c0ef417f797ce99eb4a2bfe5aac788
 
 ### Conclusion
 
 - **结论**：本批 11 条顾客可见英文 message（backend/handlers/public.go 4 串 / 8 处 + backend/handlers/api.go 的 HandleUpload 7 串 / 8 处）已全部中文化，`code`/HTTP 零改动；两条 5xx 由「泄漏 err.Error()」改为固定文案 + 日志；基线只删不增，admin/staff 分支 17 行/18 次未动，4 个 L1 前端映射键因仍有其它发射方而保留。
 - **风险**：`--update-baseline` 是全局单文件操作，与 #3089/#3090/#3092 并发时需 rebase 后重跑 R4（计划 D7）；本单已还原被原子连带重写的表达式基线，避免越界改动。
 - **未决项**：父单 #2778 的 holdon `deps` 仍缺 #3089/#3090/#3091/#3092（`metadata_defect`，需 Owner 执行 `holdon.sh hold 2778` 系列命令），否则父单可能被提前恢复。
+
+### Pre-ready gate
+
+`bash ~/.config/opencode/scripts/pre-ready-check.sh 3091 ...` → `RESULT: PASS`（P1–P4、P6、P11、P12、P13、P14、P17、P19–P21 全 PASS；P5 = N/A「子任务：全量归父/批次 gate #2450」，P18 = WARN「legacy bundle 无 tooling_commit」非阻塞）。报告：`docs/evidence/3091/pre-ready-3091.json`。
 
 *Model: DeepSeek V4.1 Flash 1017*
