@@ -1,0 +1,41 @@
+# build=1.0.2cc2e03b2ced # commit=2cc2e03b2ced36f14c429ff6f9856ddfe765de60 # dirty=false
+GENERATED_AT_HEAD=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+FIX_REF=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+PRE_BASE=4e34076b2ef4f48d1585d6045232e9f16127d2ec
+# 产品文件：backend/handlers/user_onboarding.go backend/handlers/user_points.go backend/handlers/user_rental.go backend/handlers/user_settlement.go
+# 变更内容行（4e34076b2ef4f48d1585d6045232e9f16127d2ec..HEAD，产品文件）：
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
+#   -		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed"})
+#   +		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "用户信息同步失败，请重试"})
+#   -			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query pricing config"})
+#   +			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "价格配置读取失败，请重试"})
+#   -		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed"})
+#   +		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "用户信息同步失败，请重试"})
+#   -			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query pricing config"})
+#   +			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "价格配置读取失败，请重试"})
+#   -			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query pricing config"})
+#   +			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "价格配置读取失败，请重试"})
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+#   -		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed"})
+#   +		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "用户信息同步失败，请重试"})
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+PRODUCT_GO_FILES_CHANGED=4
+MESSAGE_LINES_CHANGED=26
+NON_MESSAGE_LINES_CHANGED=0
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
