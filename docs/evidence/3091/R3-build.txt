@@ -1,0 +1,20 @@
+# build=1.0.70300bb36bb0 # commit=70300bb36bb03ce16af81084d71e60e48e8082fe # dirty=false
+GENERATED_AT_HEAD=70300bb36bb03ce16af81084d71e60e48e8082fe
+FIX_REF=70300bb36bb03ce16af81084d71e60e48e8082fe
+# go build ./...(backend) 输出：
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=opencode-1337733 at_ms=1796450640754 wait_ms=290258
+# build: [heavy-lock] acquired scope=host slot=0 node=opencode-1337733 wait_ms=290258
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796450702421 hold_ms=61667
+# smoke: [heavy-lock] lock_acquired scope=host slot=0 node=opencode-1349029 at_ms=1796450703451 wait_ms=579
+# smoke: [heavy-lock] acquired scope=host slot=0 node=opencode-1349029 wait_ms=579
+# smoke: ok  	tuneloop-backend/handlers	5.694s [no tests to run]
+# smoke: ZERO_CASE_GUARD: exempt (compile-smoke)
+# smoke: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796450729888 hold_ms=26437
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
