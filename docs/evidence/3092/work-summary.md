@@ -56,7 +56,7 @@
 
 select-checks.sh --tags code:go,subtask,api-contract --files <plan Files> --list 实际读取 5 个模块：
 light-heavy、verification-matrix、plan-completeness、api-path-check、contract-check
-（模块文件位于配置仓库 ~/.config/opencode/prompts/checks/，不在本仓库内）。`evidence.json` 的 `checks_applied` 同源。
+（模块文件位于配置仓库 ~/.config/opencode/prompts/checks/，不在本仓库内）。docs/evidence/3092/evidence.json 的 `checks_applied` 同源。
 
 需登记的告警：
 
@@ -67,11 +67,11 @@ light-heavy、verification-matrix、plan-completeness、api-path-check、contrac
 
 - `grep -rn "ASCII_NEW_KEY\|AT_HEAD" scripts/verify-3092.sh` → 0 命中（token 更名/改口径后无残留旧名）。
 - `grep -rn "FROZEN_UNIQUE_AT_HEAD\|FROZEN_OCC_AT_HEAD" docs/ scripts/` → 0 命中（合同 Rev 2 已无 `AT_HEAD`）。
-- 其它 `verify-3xxx.sh` runner 未触碰：本单只改 `scripts/verify-3092.sh`（R1/R5 口径属本单合同，不外溢）。
+- 其它 verify-3xxx.sh runner 未触碰：本单只改 `scripts/verify-3092.sh`（R1/R5 口径属本单合同，不外溢）。
 
 ### Conclusion
 
-- 结论：R1/R5 已按 Rev 2 口径转绿——R1 `BRANCH_ONLY_NEW_ASCII=0`（全仓 NEW=3 全部来自 trunk `user_staff.go` 既有键，trunk 同口径读数同为 3，`SCAN_CHECK_EXIT=0`），R5 `FROZEN_UNIQUE_AT_BATCH=226` / `FROZEN_OCC_AT_BATCH=319`；R2/R3/R4 读数与上一轮一致。5/5 合同行 `pass=true`。
+- 结论：R1/R5 已按 Rev 2 口径转绿——R1 `BRANCH_ONLY_NEW_ASCII=0`（全仓 NEW=3 全部来自 trunk `backend/handlers/user_staff.go` 既有键，trunk 同口径读数同为 3，`SCAN_CHECK_EXIT=0`），R5 `FROZEN_UNIQUE_AT_BATCH=226` / `FROZEN_OCC_AT_BATCH=319`；R2/R3/R4 读数与上一轮一致。5/5 合同行 `pass=true`。
 - 实现零改动：本轮只改证据 runner 的度量口径（`scripts/verify-3092.sh`），3 个产品源文件、测试、基线、范围文档均保持上一轮已审计内容。
 - 风险：裸工作树冻结读数为 `FROZEN_UNIQUE_AT_WORKTREE=222` / `FROZEN_OCC_AT_WORKTREE=314`（与 AT_BATCH 差 4/5），差值来自 trunk 兄弟批次的合法收口，只作观测行、不进合同；trunk 侧 3 条缺基线行由 #3121 收口。
 - 未决项：无。前端零改动（`FRONTEND_FILES_CHANGED=0`）；`verify-2827.sh r5` 的时间耦合缺陷属验收工具改动，已另立 #3093，本单不修。
