@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3109,
+  "build": "1.0.dc9bc084b4f3",
+  "commit": "dc9bc084b4f3a7c9089dd40155f3bbb730ba46be",
+  "dirty": false,
+  "plan_sha256": "971f4e43bd72ce42b48bf775fb48ce16b4025e8f1b64781c969a3c8996807451",
+  "environment": "isolated worktree (branch issue-3109, base origin/develop cc1d6ef94); Node v22.22.3 + vitest 2.1.9 (jsdom, @tarojs/components → src/taro-shim.js, @tarojs/taro → scripts/page-smoke/taro-stub.js); R1 = weapp form (platform mock → src/platform/index.weapp, reshow driven by Taro.__fireDidShow, stock queries stubbed on Taro.request), R2 = H5 form (no platform mock → real src/platform/browser.js, visibilitychange + pageshow(persisted)), R3 = six existing cart smoke files in one vitest run + fix-commit diff check, R4 = docs/cases/cart.md wording + ESLint; no backend / no API / no DB / no migration; no full suite (full gate owned by Gate-Board #2450)",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3109.sh r1 > docs/evidence/3109/R1-weapp-didshow.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3109/R1-weapp-didshow.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R1_TOTAL_AFTER_SHOW_CENTS=35400`、`R1_GROUP_SUBTOTAL_AFTER_SHOW_CENTS=35400`、`R1_DELETE_SELECTED_COUNT=1`、`R1_RENTED_CHECKED=0`、`R1_STALE_FLIP_CENTS=35400`、`R1_STALE_FLIP_LABEL=1`、`R1_ALL_AVAILABLE_CENTS=70800`、`R1_ALL_AVAILABLE_SELECTED=2`、`R1_LEGACY_RESELECT_CENTS=70800`、`R1_RENDER_ERRORS=0`、`R1_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`frontend-mobile/scripts/page-smoke/cart-didshow-rented-3109.test.jsx`（platform mock 取 `index.weapp`，再次显示由 `taro-stub` 的 `Taro.__fireDidShow()` 驱动，库存查询打桩 `Taro.request`——weapp 端 `platformRequest` 就是 `index.weapp.request`，打 `global.fetch` 不会生效）在 jsdom 真实 `render(` 下断言用户面口径：再次显示后「合计总额」= ¥354.00（`R1_TOTAL_AFTER_SHOW_CENTS=35400`）、「网点小计」= ¥354.00（`R1_GROUP_SUBTOTAL_AFTER_SHOW_CENTS=35400`）、「删除所选(1)」（`R1_DELETE_SELECTED_COUNT=1`）、已租出行勾选框无 ✓ 且点击不可选中（`R1_RENTED_CHECKED=0`）；离开期间被租走的乐器在再次显示后合计降到 ¥354.00 并出现「已被租出」（`R1_STALE_FLIP_CENTS=35400`、`R1_STALE_FLIP_LABEL=1`）；两件全可租时合计 ¥708.00 且「删除所选(2)」（`R1_ALL_AVAILABLE_CENTS=70800`、`R1_ALL_AVAILABLE_SELECTED=2`），证明过滤没有误伤可租条目；修前规则（`new Set(items.map(getItemId))` 不过滤 `stock_status`）在同一夹具上得到 ¥708.00（`R1_LEGACY_RESELECT_CENTS=70800`），说明 35400 具备判别力而不是恒真；全文件渲染期错误计数 0（`R1_RENDER_ERRORS=0`，`afterAll` 汇总一次）；vitest 退出 0（`R1_VITEST_EXIT=0`）；末行 `RESULT: PASS`。",
+      "expected": "11 个 token 全为期望值",
+      "negative": "把 `useDidShow` 的选中集合退回「全量重选」→ 合计变 `70800` 分、删除所选变 `2`（`R1_TOTAL_AFTER_SHOW_CENTS` 与 `R1_DELETE_SELECTED_COUNT` 失配）；去掉再次显示的库存重查 → `R1_STALE_FLIP_CENTS` 变 `70800` 且 `R1_STALE_FLIP_LABEL` 变 `0`；过滤写成「误伤可租条目」→ `R1_ALL_AVAILABLE_CENTS` 不再为 `70800`；夹具失去判别力（两态同值）→ `R1_LEGACY_RESELECT_CENTS` 与正向 token 相等；渲染抛错 → `R1_RENDER_ERRORS` 大于 `0`；vitest 失败 → `R1_VITEST_EXIT` 非 `0`",
+      "negative_result": "红绿实证（真实执行）：把 `frontend-mobile/src/pages/Cart.jsx` 还原为修前版本（`git show HEAD^:frontend-mobile/src/pages/Cart.jsx`），同一 runner 重跑 `bash scripts/verify-3109.sh r1` → `Tests 2 failed | 2 passed`、`R1_VITEST_EXIT=1`，且 `R1_TOTAL_AFTER_SHOW_CENTS` / `R1_GROUP_SUBTOTAL_AFTER_SHOW_CENTS` / `R1_DELETE_SELECTED_COUNT` / `R1_STALE_FLIP_CENTS` / `R1_STALE_FLIP_LABEL` 全部落到 0（断言在 35400 处失败，渲染值为「合计总额 ¥708.00」「删除所选(2)」，失败信息里保留该 DOM 快照）；`R1_ALL_AVAILABLE_CENTS=70800`、`R1_ALL_AVAILABLE_SELECTED=2`、`R1_LEGACY_RESELECT_CENTS=70800` 在修前修后同值——它们是「不误伤可租条目」与「夹具判别力」的守卫行，不承担红绿。还原修复版后 11 个 token 全部回到期望值、用例 4/4 通过。红产物留在 `tmp/red-3109-r1.txt`（本地复核物，不作证据提交）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3109.sh r2 > docs/evidence/3109/R2-h5-reshow.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3109/R2-h5-reshow.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R2_TOTAL_AFTER_SHOW_CENTS=35400`、`R2_DELETE_SELECTED_COUNT=1`、`R2_RENTED_CHECKED=0`、`R2_H5_VISIBILITY_CALLBACKS=2`、`R2_H5_PAGESHOW_CALLBACKS=2`、`R2_BROWSER_LISTENS_VISIBILITY=1`、`R2_BROWSER_LISTENS_PAGESHOW=1`、`R2_WEAPP_HOOK_FROM_TARO=1`、`R2_RENDER_ERRORS=0`、`R2_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`frontend-mobile/scripts/page-smoke/cart-reshow-h5-3109.test.jsx` **不 mock platform**，走真实 `src/platform/index.js → browser.js` 的 `useDidShow`：`document` 派发 `visibilitychange`（`visibilityState==='visible'`）后「合计总额」= ¥354.00（`R2_TOTAL_AFTER_SHOW_CENTS=35400`）、「删除所选(1)」（`R2_DELETE_SELECTED_COUNT=1`）、已租出行无 ✓（`R2_RENTED_CHECKED=0`）；`window` 派发 `pageshow`（`persisted=true`，模拟 bfcache 返回）后，离开期间被租走的乐器退出合计并出现「已被租出」（R2-2 本地断言 35400 + 标签）；`renderHook` 直测真实钩子的触发次数：mount 1 次 → `visibilitychange` 后 2 次（`R2_H5_VISIBILITY_CALLBACKS=2`），另一实例 mount 1 次 → `pageshow(persisted=false)` **不触发** → `pageshow(persisted=true)` 后 2 次（`R2_H5_PAGESHOW_CALLBACKS=2`，证明计数不是靠放宽 persisted 守卫凑出来的）；静态接线：`browser.js` 同时注册/注销 `visibilitychange` 与 `pageshow` 且保留 `event?.persisted` 守卫（`R2_BROWSER_LISTENS_VISIBILITY=1`、`R2_BROWSER_LISTENS_PAGESHOW=1`）；weapp 侧仍复用 `Taro.useDidShow`（`R2_WEAPP_HOOK_FROM_TARO=1`）；全文件渲染期错误计数 0（`R2_RENDER_ERRORS=0`）；vitest 退出 0（`R2_VITEST_EXIT=0`）；末行 `RESULT: PASS`。",
+      "expected": "10 个 token 全为期望值",
+      "negative": "只在 weapp 侧修、H5 走不同判定 → `R2_TOTAL_AFTER_SHOW_CENTS` 与 `R2_DELETE_SELECTED_COUNT` 失配；`browser.js` 丢了 `visibilitychange` 或 `pageshow` 监听 → 对应 `R2_BROWSER_LISTENS_*` 变 `0` 且 `R2_H5_*_CALLBACKS` 不达 `2`；放宽 `persisted` 守卫 → `R2_H5_PAGESHOW_CALLBACKS` 变 `3`；weapp 钩子改为自带实现 → `R2_WEAPP_HOOK_FROM_TARO` 变 `0`；渲染抛错 → `R2_RENDER_ERRORS` 大于 `0`",
+      "negative_result": "红绿实证（真实执行）：同一修前树上 `bash scripts/verify-3109.sh r2` → `Tests 2 failed | 1 passed`、`R2_VITEST_EXIT=1`，`R2_TOTAL_AFTER_SHOW_CENTS` / `R2_DELETE_SELECTED_COUNT` 落到 0（断言在 35400 处失败，渲染值为 ¥708.00 / 删除所选(2)）；`R2_H5_VISIBILITY_CALLBACKS=2`、`R2_H5_PAGESHOW_CALLBACKS=2` 与三个静态 token 在修前修后同值——它们证明的是「两个触发器与 weapp 钩子复用」这一既有接线，不随本单修复变化，因此不承担红绿。还原修复版后 10 个 token 全部回到期望值、用例 3/3 通过。红产物留在 `tmp/red-3109-r2.txt`（本地复核物，不作证据提交）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3109.sh r3 > docs/evidence/3109/R3-cart-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3109/R3-cart-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CART_REGRESSION_FILES=6`、`CART_REGRESSION_EXIT=0`、`CART_REGRESSION_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：一次 vitest 跑完既有 6 个 cart 用例（`cart-checkbox-2616` / `cart-rented-out-label-2735` / `cart-header-2616` / `cart-item-nav-2963` / `cart-empty-state-3073` / `staff-cart-2962`），6 个文件全部存在并全部通过（`CART_REGRESSION_FILES=6`、42/42 用例、`CART_REGRESSION_EXIT=0`）；`git diff --name-only <fix>^ <fix>` 的变更集只有 `docs/cases/cart.md`、`frontend-mobile/src/pages/Cart.jsx`、两个新增用例与 `scripts/verify-3109.sh`，不含这 6 个既有用例（`CART_REGRESSION_UNCHANGED=1`）——验收规则没有随实现一起改；末行 `RESULT: PASS`。",
+      "expected": "3 个 token 全为期望值",
+      "negative": "任一既有用例失败 → `CART_REGRESSION_EXIT` 非 `0`；为适配本单改动这 6 个文件之一 → `CART_REGRESSION_UNCHANGED` 变 `0`（验收规则不得随实现一起改）；删掉某个用例文件 → `CART_REGRESSION_FILES` 小于 `6`",
+      "negative_result": "红绿实证（真实执行）：以曾改动既有用例的历史提交为 `FIX_REF` 重跑同一 runner（`FIX_REF=$(git log -1 --format=%H -- frontend-mobile/scripts/page-smoke/cart-item-nav-2963.test.jsx) bash scripts/verify-3109.sh r3`）→ `REGRESSION_FILE_MODIFIED_IN_FIX=scripts/page-smoke/cart-item-nav-2963.test.jsx`、`CART_REGRESSION_UNCHANGED=0`（`CART_REGRESSION_FILES=6`、`CART_REGRESSION_EXIT=0` 保持期望值），说明「验收规则不被实现一起改」这条断言会真的翻红。产物留在 `tmp/red-3109-r3.txt`（本地复核物，不作证据提交）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3109.sh r4 > docs/evidence/3109/R4-docs-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3109/R4-docs-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_RESHOW_INVARIANT=1`、`DOC_SELECTED_SCOPE=1`、`ESLINT_EXIT=0`、`LINT_NO_UNDEF=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/cases/cart.md` §已租出乐器（#1659 / #3109）按内容锚定截取后断言：写明「挂载时与每次再次显示（weapp `useDidShow` / H5 `visibilitychange`·`pageshow`）」且旧句「购物车挂载时逐个查询」已不存在（`DOC_RESHOW_INVARIANT=1`）；写明「选中集合只含可租条目」+ 合计/网点小计/「删除所选(N)」同口径（`DOC_SELECTED_SCOPE=1`）；3 个变更前端文件 ESLint 退出 0（`ESLINT_EXIT=0`）且 no-undef 命中 0（`LINT_NO_UNDEF=0`）；末行 `RESULT: PASS`。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "文档仍写「仅挂载时查询」→ `DOC_RESHOW_INVARIANT` 变 `0`；未写「选中集合只含可租条目 / 同口径」→ `DOC_SELECTED_SCOPE` 变 `0`；漏 import `useCallback` 或 `selectableIds` → `LINT_NO_UNDEF` 大于 `0` 且 `ESLINT_EXIT` 非 `0`",
+      "negative_result": "红绿实证（真实执行）：把同一组文档断言（python 片段逐字照抄 runner r4 的判定）作用在修前文档 `git show HEAD^:docs/cases/cart.md` 上 → `PRE_FIX_DOC_RESHOW_INVARIANT=0`、`PRE_FIX_DOC_SELECTED_SCOPE=0`（修前该节只有「购物车挂载时逐个查询…」一句，既没有再次显示口径也没有同口径声明）；ESLint 侧由 `LINT_NO_UNDEF` 承担（漏 `useCallback` / `selectableIds` import 时命中 >0）。",
+      "pass": true
+    }
+  ]
+}
