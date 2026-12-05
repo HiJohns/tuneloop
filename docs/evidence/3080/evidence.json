@@ -8,11 +8,11 @@
   "plan_sha256": "d215dc690c722f52fd6d1e7dba0a0c1e5d43d764724f503ce506853ebfa293f2",
   "environment": "worktree /tmp/opencode/tuneloop/wt-3080 (branch issue-3080, base origin/develop); Node 22 + vitest (jsdom, taro-shim) for the page smoke tests, ESLint for static quality, static doc detectors for R1. No backend/DB/production calls; weapp real-device wxml probe and npm run build:weapp are deferred to Gate-Board #2450 per plan D11.",
   "checks_applied": [
-    "light-heavy",
-    "verification-matrix",
-    "plan-completeness",
-    "diag-feasibility",
-    "fn-contract-check"
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
   ],
   "rows": [
     {
@@ -22,10 +22,10 @@
       "artifacts": [
         "docs/evidence/3080/R1-doc-contract.txt"
       ],
-      "assert": "exit 0; 首行 provenance; UI_DOC_CATEGORY_DEFAULT=1 FRONTPAGE_DOC_CATEGORY_DEFAULT=1 H5WEAPP_DOC_ROW=1 DOC_STALE_ALL_TAB=0 R1_NEGATIVE_PROBE=1; 末行 RESULT: PASS",
+      "assert": "exit 0；首行 provenance；含 `UI_DOC_CATEGORY_DEFAULT=1`、`FRONTPAGE_DOC_CATEGORY_DEFAULT=1`、`H5WEAPP_DOC_ROW=1`、`DOC_STALE_ALL_TAB=0`、`R1_NEGATIVE_PROBE=1`；末行 `RESULT: PASS`",
       "actual": "PASS: UI_DOC_CATEGORY_DEFAULT=1 / FRONTPAGE_DOC_CATEGORY_DEFAULT=1 / H5WEAPP_DOC_ROW=1 / DOC_STALE_ALL_TAB=0 / R1_NEGATIVE_PROBE=1",
       "expected": "5 token 全为期望值",
-      "negative": "任一份文档未写新口径 → 对应 token 判红；文档仍写「分类行首项为「全部」」→ DOC_STALE_ALL_TAB 判红；删掉新段落副本后检测器仍为 1 → R1_NEGATIVE_PROBE 判红",
+      "negative": "任一份文档未写新口径 → 对应 token 非期望值判红；文档仍写「分类栏首项为「全部」」→ `DOC_STALE_ALL_TAB` 非期望值判红；删掉新段落副本后检测器仍为 1 → `R1_NEGATIVE_PROBE` 非期望值判红",
       "negative_result": "负例探针实测：把 ui.md 的「首页分类行与默认分类（Home.jsx，#3080）」整段删到 tmp 副本后同一检测器返回 0（stripped=0），原文件返回 1 → R1_NEGATIVE_PROBE=1；DOC_STALE_ALL_TAB 扫描三份文档的 3 类旧口径写法命中 0",
       "pass": true
     },
@@ -36,10 +36,10 @@
       "artifacts": [
         "docs/evidence/3080/R2-ui-default-category.txt"
       ],
-      "assert": "exit 0; 首行 provenance; 29 token（H5 17 + WEAPP 10 + PARITY_DIFFS=0 + VITEST_EXIT=0）全为期望值; 末行 RESULT: PASS",
+      "assert": "exit 0；首行 provenance；含 `H5_NO_ALL_TAB=1`、`H5_FIRST_ITEM_DEFAULT=1`、`H5_DEFAULT_REQUEST_HAS_CATEGORY=1`、`H5_ONLY_ONE_LIST_REQUEST=1`、`H5_INSTRUMENTS_BEFORE_CATEGORIES=0`、`H5_SKELETON_BARS=4`、`H5_FAIL_FALLBACK_NO_CATEGORY=1`、`H5_FAIL_HINT=1`、`H5_FAIL_LIST_NONEMPTY=1`、`H5_EMPTY_CATEGORY_NO_REQUEST=1`、`H5_EMPTY_CATEGORY_TEXT=1`、`H5_EMPTY_CATEGORY_INSTRUMENTS_TEXT=1`、`H5_SUBMENU_ALL_KEPT=1`、`H5_URL_DEFAULT_EMPTY=1`、`H5_URL_CLICK_WRITTEN=1`、`H5_URL_DEEP_LINK=1`、`H5_INVALID_URL_FALLS_BACK=1`、`WEAPP_NO_ALL_TAB=1`、`WEAPP_FIRST_ITEM_DEFAULT=1`、`WEAPP_DEFAULT_REQUEST_HAS_CATEGORY=1`、`WEAPP_INSTRUMENTS_BEFORE_CATEGORIES=0`、`WEAPP_SKELETON_BARS=4`、`WEAPP_FAIL_FALLBACK_NO_CATEGORY=1`、`WEAPP_FAIL_HINT=1`、`WEAPP_EMPTY_CATEGORY_TEXT=1`、`WEAPP_EMPTY_CATEGORY_NO_REQUEST=1`、`WEAPP_SUBMENU_ALL_KEPT=1`、`PARITY_DIFFS=0`、`VITEST_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "PASS: H5_NO_ALL_TAB=1 / H5_FIRST_ITEM_DEFAULT=1 / H5_DEFAULT_REQUEST_HAS_CATEGORY=1 / H5_ONLY_ONE_LIST_REQUEST=1 / H5_INSTRUMENTS_BEFORE_CATEGORIES=0 / H5_SKELETON_BARS=4 / H5_FAIL_FALLBACK_NO_CATEGORY=1 / H5_FAIL_HINT=1 / H5_FAIL_LIST_NONEMPTY=1 / H5_EMPTY_CATEGORY_NO_REQUEST=1 / H5_EMPTY_CATEGORY_TEXT=1 / H5_EMPTY_CATEGORY_INSTRUMENTS_TEXT=1 / H5_SUBMENU_ALL_KEPT=1 / H5_URL_DEFAULT_EMPTY=1 / H5_URL_CLICK_WRITTEN=1 / H5_URL_DEEP_LINK=1 / H5_INVALID_URL_FALLS_BACK=1 / WEAPP_NO_ALL_TAB=1 / WEAPP_FIRST_ITEM_DEFAULT=1 / WEAPP_DEFAULT_REQUEST_HAS_CATEGORY=1 / WEAPP_INSTRUMENTS_BEFORE_CATEGORIES=0 / WEAPP_SKELETON_BARS=4 / WEAPP_FAIL_FALLBACK_NO_CATEGORY=1 / WEAPP_FAIL_HINT=1 / WEAPP_EMPTY_CATEGORY_TEXT=1 / WEAPP_EMPTY_CATEGORY_NO_REQUEST=1 / WEAPP_SUBMENU_ALL_KEPT=1 / PARITY_DIFFS=0 / VITEST_EXIT=0",
       "expected": "29 token 全为期望值",
-      "negative": "分类行仍渲染「全部」→ H5_NO_ALL_TAB/WEAPP_NO_ALL_TAB 判红；分类未就绪就发乐器请求 → H5_INSTRUMENTS_BEFORE_CATEGORIES 大于 0；默认解析引入第二个请求 → H5_ONLY_ONE_LIST_REQUEST 判红；失败回退仍带 category_id → H5_FAIL_FALLBACK_NO_CATEGORY 判红；空分类仍请求全库 → H5_EMPTY_CATEGORY_NO_REQUEST 判红；点分类未写 URL → H5_URL_CLICK_WRITTEN 判红；weapp 未同步 → 任一 WEAPP_* 判红或 PARITY_DIFFS 大于 0",
+      "negative": "分类行仍渲染「全部」→ `H5_NO_ALL_TAB` 非期望值；分类未就绪就发乐器请求 → `H5_INSTRUMENTS_BEFORE_CATEGORIES` 大于 0；默认解析引入第二个请求 → `H5_ONLY_ONE_LIST_REQUEST` 非期望值；失败回退仍带 `category_id` → `H5_FAIL_FALLBACK_NO_CATEGORY` 非期望值；空分类仍请求全库 → `H5_EMPTY_CATEGORY_NO_REQUEST` 非期望值；点分类未写 URL → `H5_URL_CLICK_WRITTEN` 非期望值；weapp 未同步 → 任一 `WEAPP_*` 非期望值或 `PARITY_DIFFS` 大于 0",
       "negative_result": "四组负例在同一 vitest 运行内驱动：分类响应挂起期间断言 instrumentRequests.length === 0（门控回归即 >0）；分类返回空数组时断言 0 个列表请求；分类 5xx 时断言首个请求不含 category_id 且列表非空；非法 ?category_id=cat-gone 时断言落回 category_id=cat-guitar。PARITY_DIFFS 由两端同一场景逐字段比较派生（候选差异 non-zero 即红），全为 0",
       "pass": true
     },
@@ -50,12 +50,13 @@
       "artifacts": [
         "docs/evidence/3080/R3-eslint.txt"
       ],
-      "assert": "exit 0; 首行 provenance; ESLINT_NO_UNDEF=0 ESLINT_EXIT=0; 末行 RESULT: PASS",
+      "assert": "exit 0；首行 provenance；含 `ESLINT_NO_UNDEF=0`、`ESLINT_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "PASS: ESLINT_NO_UNDEF=0 / ESLINT_EXIT=0（4 个目标文件：2 个页面 + 新测试 + 翻转后的既有测试）",
       "expected": "2 token 全为期望值",
-      "negative": "引入未定义标识符（如漏 import useMemo/useRef）→ ESLINT_NO_UNDEF 大于 0 判红；eslint 配置错误 → ESLINT_EXIT 非 0 判红",
+      "negative": "引入未定义标识符（如漏 import `useMemo`）→ `ESLINT_NO_UNDEF` 大于 0 判红；eslint 配置错误 → `ESLINT_EXIT` 非 0 判红",
       "negative_result": "ESLint 以 error 级别统计 no-undef；实测 0 errors（仅 i18n/no-hardcoded-ui-string 既有 warning 类别，与计划 §1 的「中文源串即 key」写法一致），任一 no-undef 出现即计数 >0 → exit 1",
       "pass": true
     }
-  ]
+  ],
+  "tooling_commit": "0a3f846e666536e1ab0a0cd58d57c7960523fa34"
 }
