@@ -25,6 +25,20 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
 
   const getToken = () => storage.getItem('token') || session.getItem('token')
 
+  // #3007: 选图失败必须显式（中文原因 + 可重试），不得空 catch 吞掉。
+  const notifyChooseFailure = (kind) => (err) => {
+    const raw = err && (err.errMsg || err.message) ? String(err.errMsg || err.message) : ''
+    if (/cancel/i.test(raw)) {
+      dialog.toast(t('已取消选择{kind}', { kind }))
+      return
+    }
+    if (/auth|deny|denied|permission/i.test(raw)) {
+      dialog.toast(t('未获得相册/相机权限，请在微信设置中允许后重试'))
+      return
+    }
+    dialog.toast(t('选择{kind}失败，请重试', { kind }))
+  }
+
   const pickImage = () => {
     if (env.isMiniProgram) {
       Taro.chooseMedia({ count: 1, mediaType: ['image'], sourceType: ['album', 'camera'] })
@@ -32,7 +46,7 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
           const f = res.tempFiles?.[0]
           if (f) { setImagePath(f.tempFilePath); setImagePreview(f.tempFilePath) }
         })
-        .catch(() => {})
+        .catch(notifyChooseFailure('自拍照片'))
     } else {
       imageInputRef.current?.click()
     }
@@ -49,7 +63,7 @@ const FaceCaptureUploader = ({ initialStatus = '', onSubmitSuccess }) => {
             setVideoPreview(f.thumbTempFilePath || f.tempFilePath)
           }
         })
-        .catch(() => {})
+        .catch(notifyChooseFailure('动态视频'))
     } else {
       videoInputRef.current?.click()
     }
