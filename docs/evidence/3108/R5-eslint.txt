@@ -1,48 +1,47 @@
 # build=1.0.362989f1402e # commit=362989f1402e29346b4a8180dd4436a4520e846e # dirty=false
-GENERATED_AT_HEAD=362989f1402e29346b4a8180dd4436a4520e846e
-LINT_FILE=src/utils/checkoutSelection.mjs
-LINT_FILE=src/pages/Cart.jsx
-LINT_FILE=src/pages/Checkout.jsx
-LINT_FILE=src/pages-weapp/Checkout.jsx
-LINT_FILE=scripts/page-smoke/checkout-selection-3108.test.jsx
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796478870833 wait_ms=20024
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=20024
+GENERATED_AT_HEAD=49722dd59efa19c5f4a6c27b6f23dbde60b97aea
+LINT_EXPECTED=src/utils/checkoutSelection.mjs
+LINT_EXPECTED=src/pages/Cart.jsx
+LINT_EXPECTED=src/pages/Checkout.jsx
+LINT_EXPECTED=src/pages-weapp/Checkout.jsx
+LINT_EXPECTED=scripts/page-smoke/checkout-selection-3108.test.jsx
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796480779521 wait_ms=97
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=97
 
-/home/coder/worktrees/clean/tuneloop/wt-3108/frontend-mobile/scripts/page-smoke/checkout-selection-3108.test.jsx
+/tmp/opencode/tuneloop/wt-3111/frontend-mobile/scripts/page-smoke/checkout-selection-3108.test.jsx
   0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
 
-/home/coder/worktrees/clean/tuneloop/wt-3108/frontend-mobile/src/pages-weapp/Checkout.jsx
+/tmp/opencode/tuneloop/wt-3111/frontend-mobile/src/pages-weapp/Checkout.jsx
   1340:96  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
   1341:79  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
   1346:10  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
 
-/home/coder/worktrees/clean/tuneloop/wt-3108/frontend-mobile/src/pages/Cart.jsx
-  152:6    warning  React Hook useEffect has a missing dependency: 'mergeDedup'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
-  188:6    warning  React Hook useEffect has a missing dependency: 'cartItems'. Either include it or remove the dependency array   react-hooks/exhaustive-deps
-  293:37   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  381:8    warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  395:98   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  396:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  401:12   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  416:10   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  439:14   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  450:16   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  476:99   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  534:100  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  538:120  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  564:94   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  579:46   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  579:82   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  582:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  583:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  584:83   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  594:50   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  595:71   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  599:78   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  614:51   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
-  624:10   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                               i18n/no-hardcoded-ui-string
+/tmp/opencode/tuneloop/wt-3111/frontend-mobile/src/pages/Cart.jsx
+  254:6    warning  React Hook useEffect has a missing dependency: 'cartItems'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  318:37   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  406:8    warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  420:98   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  421:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  426:12   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  441:10   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  464:14   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  475:16   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  501:99   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  559:100  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  563:120  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  589:94   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  604:46   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  604:82   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  607:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  608:69   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  609:83   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  619:50   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  620:71   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  624:78   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  639:51   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  649:10   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
 
-/home/coder/worktrees/clean/tuneloop/wt-3108/frontend-mobile/src/pages/Checkout.jsx
+/tmp/opencode/tuneloop/wt-3111/frontend-mobile/src/pages/Checkout.jsx
    204:6   warning  React Hook useEffect has a missing dependency: 'navigate'. Either include it or remove the dependency array. If 'navigate' changes too often, find the parent component that defines it and wrap that definition in useCallback  react-hooks/exhaustive-deps
    272:50  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
    970:6   warning  React Hook useMemo has unnecessary dependencies: 'canReduceAll' and 'depositWaived'. Either exclude them or remove the dependency array                                                                                          react-hooks/exhaustive-deps
@@ -51,14 +50,24 @@ LINT_FILE=scripts/page-smoke/checkout-selection-3108.test.jsx
   1340:79  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
   1345:10  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                                 i18n/no-hardcoded-ui-string
 
-✖ 35 problems (0 errors, 35 warnings)
+✖ 34 problems (0 errors, 34 warnings)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796478873312 hold_ms=2479
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796478873611 wait_ms=173
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=173
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796478874666 hold_ms=1055
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796480780876 hold_ms=1355
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796480781054 wait_ms=85
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=85
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796480781690 hold_ms=636
+LINT_COVERED=src/utils/checkoutSelection.mjs
+LINT_COVERED=src/pages/Cart.jsx
+LINT_COVERED=src/pages/Checkout.jsx
+LINT_COVERED=src/pages-weapp/Checkout.jsx
+LINT_COVERED=scripts/page-smoke/checkout-selection-3108.test.jsx
+LINT_FILES_EXPECTED=5
+LINT_FILES_COVERED=5
+LINT_FILES_MISSING=0
+MJS_CANARY_NO_UNDEF=1
 ESLINT_EXIT=0
 LINT_NO_UNDEF=0
+COVERAGE_ASSERT: PASS
 VERIFY_HIT=25
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
