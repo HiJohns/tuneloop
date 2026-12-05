@@ -6,7 +6,7 @@
 - build: 1.0.a23c3f954967
 - commit: a23c3f954967640b5592c062a6dc5a733a4efdaa
 - dirty: false
-- gate: pending (Round 2 gate re-run below)
+- gate: PASS (pre-ready-3081.json @ 20261205-040415；pass=14 warn=1 fail=0 na=6)
 - evidence rows: 5/5 PASS
 
 ### Evidence Contract
