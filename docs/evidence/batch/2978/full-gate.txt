@@ -1,0 +1,15 @@
+# build=1.0.051c28287 # commit=051c2828701164559d7fb882492a33cf0cfa4e9b # dirty=false
+GENERATED_AT_HEAD=051c2828701164559d7fb882492a33cf0cfa4e9b
+BATCH=2978
+COMMAND=cd backend && go build ./... && go test ./... -count=1 -timeout 40m -p 2
+FULL_SUITE_EXIT=1
+FAIL_COUNT=8
+PANIC_COUNT=0
+DURATION_SEC=82
+TIMEOUT=40m
+BASELINE=origin/develop
+BASELINE_FAIL_COUNT=8
+FULL_GATE_NEW_FAILURES=0
+NEW_PANIC_COUNT=0
+NEW_FAILURES=
+RUNNER=tmp/full-gate-2978.sh (batch-gate.sh equivalent: baseline worktree on disk, go on PATH)
