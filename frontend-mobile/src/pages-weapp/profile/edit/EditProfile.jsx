@@ -310,10 +310,11 @@ export default function EditProfile() {
           <Text style={{ fontSize: 14, color: '#6b7280', marginBottom: 10 }}>实名认证</Text>
           {faceVerified ? (
             <View style={{ padding: 12, backgroundColor: '#f0fdf4', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#bbf7d0' }}>
-              <Text style={{ fontSize: 13, color: '#16a34a', fontWeight: '600' }}>✅ 已认证</Text>
-              {realName && <Text style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>姓名：{realName}</Text>}
-              {idCardNo && <Text style={{ fontSize: 12, color: '#6b7280' }}>身份证：{maskIdCard(idCardNo)}</Text>}
-              {faceVerifiedAt && <Text style={{ fontSize: 12, color: '#9ca3af', marginTop: 4 }}>认证时间：{formatBeijingDateTimeShort(faceVerifiedAt)}</Text>}
+              {/* #3071: 四行逐行分列——每行 Text 显式 display:'block'（weapp <text> / H5 shim <span> 默认 inline，不块级化会并作一行；marginTop 对 inline 垂直无效） */}
+              <Text style={{ fontSize: 13, color: '#16a34a', fontWeight: '600', display: 'block' }}>✅ 已认证</Text>
+              {realName && <Text style={{ fontSize: 12, color: '#6b7280', marginTop: 4, display: 'block' }}>姓名：{realName}</Text>}
+              {idCardNo && <Text style={{ fontSize: 12, color: '#6b7280', marginTop: 4, display: 'block' }}>身份证：{maskIdCard(idCardNo)}</Text>}
+              {faceVerifiedAt && <Text style={{ fontSize: 12, color: '#9ca3af', marginTop: 4, display: 'block' }}>认证时间：{formatBeijingDateTimeShort(faceVerifiedAt)}</Text>}
             </View>
           ) : idVerifyStatus === 'pending_review' ? (
             <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
