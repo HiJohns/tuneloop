@@ -151,7 +151,7 @@ grep -rn --include='*.go' -F <旧串> backend/（排除测试文件）结果：
 | trunk | `origin/develop` @ `88a77da8f01d12abd37978f9b3743969dc3a552c` |
 | merge commit | `cc42711412321674e5ca93df655ed4c153e91fd8` |
 | 新 fix commit | `e531a05c5d72348ac9f78ffdb980c9274f8a2d1b` |
-| 冲突文件 | 唯一 `docs/ops/ascii-message-baseline.txt`（`ascii-message-scope.md` 自动合并） |
+| 冲突文件 | 唯一 `docs/ops/ascii-message-baseline.txt`（`docs/ops/ascii-message-scope.md` 自动合并） |
 
 ### 冲突解法（基线，5 删 + 3 降）
 
@@ -170,9 +170,9 @@ legacy 读数以 info 行并列记录（`3/95`，即含兄弟批次对基线的�
 |---|---|---|
 | R1 | **FAIL**（14 token 中 12 达期望） | `CUSTOMER_SITES_BEFORE=9→AFTER=0`、`BEFORE/AFTER_TOTAL_ASCII=51/42`、`SETTINGS/SITE/TECH=3/17/22`、`OUT_OF_SCOPE_UNCHANGED=1`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`、`SELF_TEST_EXIT=0`；**`ASCII_NEW_KEY=3`、`SCAN_CHECK_EXIT=1`** |
 | R2 | PASS（4/4） | `CASES_PASSED=8`、`CASES_FAILED=0`、`DB_UNAVAILABLE_SKIPS=0`、`GO_TEST_EXIT=0` |
-| R3 | PASS（2/2） | `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`（handlers `TestMain` 需 `backend/.env`，worktree 内以软链指向主树 `.env`） |
+| R3 | PASS（2/2） | `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`（handlers `TestMain` 需 `backend/.env`，worktree 内已软链到主工作树的同名文件） |
 | R4 | PASS（10/10） | `BASELINE_ADDED_ROWS=0 / REMOVED_ROWS=5 / COUNT_DECREMENTS=3 / UNRELATED_ROWS_CHANGED=0`、`3/2/4`、`L1_KEYS_KEPT=2 / ABSENT=6`、`FRONTEND_FILES_CHANGED=0` |
-| R5 | **FAIL**（11 token 中 9 达期望） | `SCOPE_DOC_FROZEN_ROWS=15`、`..._UNCHANGED=15`、`B4_SECTION/SITE_NOTE/TECH_NOTE=1`、`API_DOC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`、B4 计数 31/42 与扫描器一致；`FROZEN_UNIQUE_AT_PARENT=231`、`FROZEN_OCC_AT_PARENT=327`（与合同一致）；**`FROZEN_UNIQUE_AT_HEAD=222`、`FROZEN_OCC_AT_HEAD=314`**（合同 226/319） |
+| R5 | **FAIL**（11 token 中 9 达期望） | `SCOPE_DOC_FROZEN_ROWS=15`、`SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15`、`B4_SECTION/SITE_NOTE/TECH_NOTE=1`、`API_DOC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`、B4 计数 31/42 与扫描器一致；`FROZEN_UNIQUE_AT_PARENT=231`、`FROZEN_OCC_AT_PARENT=327`（与合同一致）；**`FROZEN_UNIQUE_AT_HEAD=222`、`FROZEN_OCC_AT_HEAD=314`**（合同 226/319） |
 
 ### 两项阻塞（均在本单权限之外，未自行消化）
 
@@ -186,7 +186,7 @@ legacy 读数以 info 行并列记录（`3/95`，即含兄弟批次对基线的�
    （R4 要求 `BASELINE_ADDED_ROWS=0`），且这 3 条不在本单 3 个产品文件内，故无法在本单内消化。
 2. **R5 `FROZEN_*_AT_HEAD` — 合同值与本单无关的时间耦合**
    冻结集合（§2 的 15 个文件）在 trunk 上被兄弟批次合法收口：`origin/develop` 相对旧基点
-   `9bc62c1` 已是 227 unique / 322 occ（`api.go` 24/26→17/18、`user_staff.go` 44/75→47/78 等），
+   `9bc62c1` 已是 227 unique / 322 occ（`backend/handlers/api.go` 24/26→17/18、`backend/handlers/user_staff.go` 44/75→47/78 等），
    叠加本单自身的 −5 unique / −8 occ（231→226、327→319 即原合同口径）后为 222/314。
    即：**本单影响口径未变，仅 trunk 基线移动**。合同期望值 226/319 需 Architect 按对齐后读数
    修订（或按 #3093 方式把冻结重算 pin 到固定提交）。
