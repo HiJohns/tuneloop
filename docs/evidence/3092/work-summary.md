@@ -8,8 +8,9 @@
 | 评论 createdAt / updatedAt | 2026-12-05T05:36:10Z / 无编辑（updatedAt 为 null） |
 | docs/evidence/3092/plan.md sha256 | 44e499a6778f84a9df7ce652b6d9d9cfe44683f30ef187db61e4b78cc4ab115a |
 | plan-source.sh --issue 3092 --fresh | PLAN_SOURCE: FRESH sha=44e499a6… |
-| fix commit | 3ad3e2a61e526ec7352031289802500a49a9996d（分支 issue-3092） |
-| evidence commit | 3f4e057d3e16337a7ee23ac6736e3ffd6b6868f0 |
+| fix commit | 800371bbd82101868406369f65366ba72f2fb70d（分支 issue-3092；Round 2 修复提交） |
+| 首个 fix commit（修前基点 BASE_REF^） | 3ad3e2a61e526ec7352031289802500a49a9996d → BASE_REF=9bc62c133b92c173f174f46f68b3fbe97fb9df90 |
+| evidence commit | 见 Issue 评论（与本文件同批提交） |
 
 ## Checks applied（selector 是唯一权威）
 
@@ -51,12 +52,12 @@ code / HTTP 状态 / 分支顺序 / 判定条件 / data / 路由注册零改动�
 | R2 定向运行时断言（8 子用例，含 2 个不可达分支行为断言 + 1 条 5xx 运行时） | PASS | docs/evidence/3092/R2-tests.txt | CASES_PASSED=8、CASES_FAILED=0、DB_UNAVAILABLE_SKIPS=0、GO_TEST_EXIT=0（8 条 `--- PASS: TestPublicMsgs3092/…`） |
 | R3 构建与编译冒烟 | PASS | docs/evidence/3092/R3-build.txt | BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0（go build ./... + go test ./... -run '^$'，重命令经 host 锁 wrapper） |
 | R4 基线只删不增 + 2 个 L1 键保留 + 前端零改动 | PASS | docs/evidence/3092/R4-baseline-l1.txt | BASELINE_ADDED_ROWS=0、BASELINE_REMOVED_ROWS=5、BASELINE_COUNT_DECREMENTS=3、BASELINE_UNRELATED_ROWS_CHANGED=0；SETTINGS_KEY_COUNT=3、SITE_ID_COUNT=2、SITE_NOT_FOUND_COUNT=4；L1_KEYS_KEPT=2、L1_KEYS_ABSENT=6；FRONTEND_FILES_CHANGED=0 |
-| R5 冻结清单文档口径 + api.md 平价未回归 + verify-2827 时间耦合事实登记 | PASS | docs/evidence/3092/R5-doc-consistency.txt | SCOPE_DOC_FROZEN_ROWS=15、SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15、SCOPE_DOC_B4_SECTION=1、SCOPE_DOC_SITE_NOTE=1、SCOPE_DOC_TECH_NOTE=1；API_DOC_VIOLATIONS=0、DOC_PARITY_EXIT=0；FROZEN_UNIQUE_AT_PARENT=231、FROZEN_OCC_AT_PARENT=327、FROZEN_UNIQUE_AT_HEAD=226、FROZEN_OCC_AT_HEAD=319 |
+| R5 冻结清单文档口径 + api.md 平价未回归 + verify-2827 时间耦合事实登记 | PASS | docs/evidence/3092/R5-doc-consistency.txt | SCOPE_DOC_FROZEN_ROWS=15、SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15、SCOPE_DOC_B4_SECTION=1、SCOPE_DOC_SITE_NOTE=1、SCOPE_DOC_TECH_NOTE=1；API_DOC_VIOLATIONS=0、DOC_PARITY_EXIT=0；FROZEN_UNIQUE_AT_PARENT=231、FROZEN_OCC_AT_PARENT=327、FROZEN_UNIQUE_AT_HEAD=226、FROZEN_OCC_AT_HEAD=319；扩展断言 SCOPE_DOC_B4_TOTAL_UNIQUE=31、SCOPE_DOC_B4_TOTAL_OCC=42、SCOPE_DOC_B4_SCANNER_UNIQUE=31、SCOPE_DOC_B4_SCANNER_OCC=42、SCOPE_DOC_B4_MATCH=1 |
 
 ## Evidence Contract（5/5 行 pass=true）
 
 docs/evidence/3092/evidence.json：schema_version=1、issue=3092、dirty=false、
-build=1.0.3ad3e2a61e52、commit=3ad3e2a61e526ec7352031289802500a49a9996d。
+build=1.0.800371bbd821、commit=800371bbd82101868406369f65366ba72f2fb70d。
 
 对账命令（均已在本地执行通过）：
 
@@ -80,6 +81,29 @@ build=1.0.3ad3e2a61e52、commit=3ad3e2a61e526ec7352031289802500a49a9996d。
 - R5：SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=15（§2 15 行数字一字未改）；FROZEN_UNIQUE_AT_HEAD=226 /
   FROZEN_OCC_AT_HEAD=319 固化「本批只减少本单 5 个唯一键 / 8 次出现」。
 
+## Round 2 修复（/fixreview ← Round 1 审计 REJECTED）
+
+审计项 → 修复 → 修复后证据：
+
+| 审计项（Round 1） | 修复 | 修复后证据（可复跑） |
+|---|---|---|
+| **Bug 1** `docs/ops/ascii-message-scope.md` §4 计数错误（写 36 unique / 42 occ；`site.go 15`、`technician_profile.go 20` 是修前 unique 残留），且与 R5 自身 `FROZEN_UNIQUE 231→226` 矛盾 | §4 改为权威读数：`settings.go` 1/3、`site.go` 12/17、`technician_profile.go` 18/22 → **合计 31 unique / 42 occ**（修前 36/51），并补写「§2 冻结集合不含 `settings.go`，故其差值为 5 unique / 8 occ」的口径区别 | `R5-doc-consistency.txt`：`SCOPE_DOC_B4_TOTAL_UNIQUE=31`、`SCOPE_DOC_B4_TOTAL_OCC=42`、`SCOPE_DOC_B4_SCANNER_UNIQUE=31`、`SCOPE_DOC_B4_SCANNER_OCC=42`、`SCOPE_DOC_B4_MATCH=1` |
+| Bug 1 复发闸（审计要求「文档计数 == 权威扫描器」进入机器判定） | `verify-3092.sh r5` 新增断言：解析 §4 的合计与逐文件 `unique / occ`，与 `ASCII_SCAN_ROOT` 快照上的 `scan-ascii-messages.sh --report`（`CURRENT_ROWS` / `CURRENT_TOTAL`）+ 逐文件复算交叉核对；任一不等 → `SCOPE_DOC_B4_MATCH=0` 且该行 `RESULT: FAIL` | 红绿：把 §4 合计改回 36 → `SCOPE_DOC_B4_MATCH=0`、`RESULT: FAIL`、exit 1；改回 31 → `MATCH=1`、`RESULT: PASS` |
+| **Bug 2** R2 产物缺 8 条 `--- PASS: TestPublicMsgs3092/case…`（展示 grep 只匹配行首，子用例行缩进被丢弃） | 过滤改为 `^[[:space:]]*(=== RUN|--- PASS|--- FAIL|--- SKIP)|^(ok|FAIL|PASS)` | `R2-tests.txt` 含 8 条 per-case `--- PASS:`（case1–case8），可与 `CASES_PASSED=8` 逐条对账（Round 1 产物实测 0 条） |
+| 审计「`FIX_REF` 陷阱」：新增 `fix(issue-3092)` 提交后 `FIX_REF^` 变成已修复态，`BEFORE_TOTAL_ASCII` / `CUSTOMER_SITES_BEFORE` / 基线 diff 失真 | 新增 **BASE_REF** = 本单**首个** `fix(issue-3092)` 提交的父提交（现为 `9bc62c133`），r1/r4/r5 的「修前」快照与冻结集合 parent 读数一律用 BASE_REF；FIX_REF 仍指最新 fix 提交（provenance / P12 / P14） | 两个 fix 提交在场（`3ad3e2a61` → `800371bbd`）时 `BEFORE_TOTAL_ASCII=51`、`CUSTOMER_SITES_BEFORE=9`、`FROZEN_*_AT_PARENT=231/327` 均保持不变 |
+
+**计划侧算术 slip 登记（计划已冻结，不回改）**：计划 §0.B 写的「修后 32 unique」是计划侧 off-by-one（36 − 5 = **31**）。
+本轮不回改 Accepted Plan / `plan.md`（Acceptance Freeze），以权威扫描器读数 **31** 为准，并已写入 §4 与本表。
+
+**证据 provenance 口径（沿用仓库既有 runner 约定，非本轮放宽）**：`dirty` 只统计被跟踪的**代码**改动，
+排除本单证据目录与 `tmp/`；否则「生成证据会重写已跟踪产物」使 `dirty=false` 永不成立
+（与 `verify-2454` / `verify-2466` / `verify-2470` 等一致）。工作树整体洁净仍由 pre-ready **P5** 独立把关。
+
+## Acceptance Gaps (split out)
+
+- none
+
+
 ## 同类路径对称扫描（同根修复的全局扫描义务）
 
 grep -rn --include='*.go' -F <旧串> backend/（排除测试文件）结果：
@@ -100,6 +124,9 @@ grep -rn --include='*.go' -F <旧串> backend/（排除测试文件）结果：
 - 未改 docs/spec/api/api.md（/api/common/* 不在平价闸前缀族；DOC_PARITY_EXIT=0、API_DOC_VIOLATIONS=0）。
 - 未改验收工具（扫描器、基线语义、scripts/verify-2827.sh）；其时间耦合缺陷按计划留在 #3093，
   本单只把「修前已红」与「本批只减少 5 个键」钉成 R5 事实行。
+- 本轮只改 `scripts/verify-3092.sh`（本单证据 runner）：BASE_REF 修前基点、R2 展示过滤、
+  r5 文档计数 vs 扫描器扩展断言、scratch 落大磁盘。未改 `scripts/scan-ascii-messages.sh` 语义、
+  基线语义、`scripts/verify-2827.sh`，也未改任何合同行的期望值（计划合同仍冻结）。
 - 无 migration、无 DB 结构变更、无前端改动、无跨仓依赖。
 
 ## Gate（本单）

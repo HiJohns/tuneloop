@@ -1,18 +1,18 @@
-# build=1.0.3ad3e2a61e52 # commit=3ad3e2a61e526ec7352031289802500a49a9996d # dirty=false
-# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-cf04cc69 at_ms=1796453494180 wait_ms=311
-# BUILD [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-cf04cc69 wait_ms=311
-# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796453520468 hold_ms=26288
-# SMOKE ok  	tuneloop-backend	0.070s [no tests to run]
-# SMOKE ok  	tuneloop-backend/bindmsg	0.020s [no tests to run]
-# SMOKE ok  	tuneloop-backend/database	0.017s [no tests to run]
-# SMOKE ok  	tuneloop-backend/handlers	0.721s [no tests to run]
-# SMOKE ok  	tuneloop-backend/middleware	0.050s [no tests to run]
-# SMOKE ok  	tuneloop-backend/models	0.029s [no tests to run]
+# build=1.0.800371bbd821 # commit=800371bbd82101868406369f65366ba72f2fb70d # dirty=false
+# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796460990442 wait_ms=258769
+# BUILD [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=258769
+# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796461005478 hold_ms=15036
+# SMOKE ok  	tuneloop-backend	0.092s [no tests to run]
+# SMOKE ok  	tuneloop-backend/bindmsg	0.088s [no tests to run]
+# SMOKE ok  	tuneloop-backend/database	0.019s [no tests to run]
+# SMOKE ok  	tuneloop-backend/handlers	0.524s [no tests to run]
+# SMOKE ok  	tuneloop-backend/middleware	0.077s [no tests to run]
+# SMOKE ok  	tuneloop-backend/models	0.025s [no tests to run]
 # SMOKE # github.com/mattn/go-sqlite3
-# SMOKE ok  	tuneloop-backend/service	0.043s [no tests to run]
-# SMOKE ok  	tuneloop-backend/services	0.036s [no tests to run]
-# SMOKE ok  	tuneloop-backend/services/tencentcloud	0.013s [no tests to run]
-# SMOKE ok  	tuneloop-backend/services/wechatpay	0.009s [no tests to run]
+# SMOKE ok  	tuneloop-backend/service	0.014s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services	0.023s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/tencentcloud	0.015s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/wechatpay	0.019s [no tests to run]
 BUILD_EXIT=0
 COMPILE_SMOKE_EXIT=0
 RESULT: PASS

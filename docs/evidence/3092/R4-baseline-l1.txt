@@ -1,4 +1,4 @@
-# build=1.0.3ad3e2a61e52 # commit=3ad3e2a61e526ec7352031289802500a49a9996d # dirty=false
+# build=1.0.800371bbd821 # commit=800371bbd82101868406369f65366ba72f2fb70d # dirty=false
 # BASELINE_REMOVED_ROW=backend/handlers/site.go|failed to get site: 
 # BASELINE_REMOVED_ROW=backend/handlers/site.go|failed to query nearby sites: 
 # BASELINE_REMOVED_ROW=backend/handlers/site.go|lat and lng are required
