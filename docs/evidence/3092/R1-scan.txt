@@ -1,4 +1,4 @@
-# build=1.0.e531a05c5d72 # commit=e531a05c5d72348ac9f78ffdb980c9274f8a2d1b # dirty=false
+# build=1.0.213c6a25c278 # commit=213c6a25c2781aa9068eae3942596c2419e16a09 # dirty=false
 BATCH_FILES=3
 BEFORE_TOTAL_ASCII=51
 AFTER_TOTAL_ASCII=42
@@ -27,6 +27,14 @@ ASCII_NEW_KEY=3
 EXPR_NEW_KEY=0
 PARSE_ERROR_COUNT=0
 SCAN_CHECK_EXIT=1
+# NEW_ASCII_KEY backend/handlers/user_staff.go|failed to derive target organization: 
+# NEW_ASCII_KEY backend/handlers/user_staff.go|failed to resolve target organization domain
+# NEW_ASCII_KEY backend/handlers/user_staff.go|failed to resolve target organization domain: 
+# TRUNK_REF=origin/develop TRUNK_NEW=3 TRUNK_NEW_ASCII=3 TRUNK_NEW_EXPR=0
+# TRUNK_NEW_ASCII_KEY backend/handlers/user_staff.go|failed to derive target organization: 
+# TRUNK_NEW_ASCII_KEY backend/handlers/user_staff.go|failed to resolve target organization domain
+# TRUNK_NEW_ASCII_KEY backend/handlers/user_staff.go|failed to resolve target organization domain: 
+# BRANCH_ONLY_NEW_ASCII=0（本单引入的非 trunk 既有 NEW 键数）
 # SELFTEST SELF_TEST_DETECTED=1
 # SELFTEST SELF_TEST_CLEAN=0
 # SELFTEST SELFTEST_EXIT=0

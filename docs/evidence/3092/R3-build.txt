@@ -1,17 +1,17 @@
-# build=1.0.e531a05c5d72 # commit=e531a05c5d72348ac9f78ffdb980c9274f8a2d1b # dirty=false
-# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=opencode-2682743 at_ms=1796500925093 wait_ms=70
-# BUILD [heavy-lock] acquired scope=host slot=0 node=opencode-2682743 wait_ms=70
-# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796500937706 hold_ms=12613
-# SMOKE ok  	tuneloop-backend	0.023s [no tests to run]
-# SMOKE ok  	tuneloop-backend/bindmsg	0.011s [no tests to run]
-# SMOKE ok  	tuneloop-backend/database	0.007s [no tests to run]
-# SMOKE ok  	tuneloop-backend/handlers	2.310s [no tests to run]
-# SMOKE ok  	tuneloop-backend/middleware	0.017s [no tests to run]
-# SMOKE ok  	tuneloop-backend/models	0.006s [no tests to run]
-# SMOKE ok  	tuneloop-backend/service	0.008s [no tests to run]
-# SMOKE ok  	tuneloop-backend/services	0.019s [no tests to run]
-# SMOKE ok  	tuneloop-backend/services/tencentcloud	0.004s [no tests to run]
-# SMOKE ok  	tuneloop-backend/services/wechatpay	0.005s [no tests to run]
+# build=1.0.213c6a25c278 # commit=213c6a25c2781aa9068eae3942596c2419e16a09 # dirty=false
+# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=opencode-2751431 at_ms=1796501183379 wait_ms=68
+# BUILD [heavy-lock] acquired scope=host slot=0 node=opencode-2751431 wait_ms=68
+# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796501201769 hold_ms=18390
+# SMOKE ok  	tuneloop-backend	0.032s [no tests to run]
+# SMOKE ok  	tuneloop-backend/bindmsg	0.013s [no tests to run]
+# SMOKE ok  	tuneloop-backend/database	0.010s [no tests to run]
+# SMOKE ok  	tuneloop-backend/handlers	1.164s [no tests to run]
+# SMOKE ok  	tuneloop-backend/middleware	0.013s [no tests to run]
+# SMOKE ok  	tuneloop-backend/models	0.007s [no tests to run]
+# SMOKE ok  	tuneloop-backend/service	0.012s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services	0.042s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/tencentcloud	0.008s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/wechatpay	0.015s [no tests to run]
 BUILD_EXIT=0
 COMPILE_SMOKE_EXIT=0
 RESULT: FAIL

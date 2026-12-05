@@ -1,16 +1,16 @@
 {
   "issue": 3092,
   "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3092/tmp/pre-ready-3092.AkWOCq/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3092/tmp/pre-ready-3092.X5hJNh/plan.md",
   "plan_sha256": "44e499a6778f84a9df7ce652b6d9d9cfe44683f30ef187db61e4b78cc4ab115a",
   "config_sha": "f4c500527e9a4aefb8b3807d14a4c899463dbaba",
   "provenance": {
-    "build": "1.0.e531a05c5d72",
-    "commit": "e531a05c5d72348ac9f78ffdb980c9274f8a2d1b",
+    "build": "1.0.213c6a25c278",
+    "commit": "213c6a25c2781aa9068eae3942596c2419e16a09",
     "dirty": false
   },
   "summary": "docs/evidence/3092/work-summary.md",
-  "timestamp": "20261205-200413",
+  "timestamp": "20261205-200732",
   "checks": [
     {
       "id": "P1",
@@ -114,8 +114,8 @@
     },
     {
       "id": "P13",
-      "status": "PASS",
-      "detail": "fix commit and evidence artifacts are on origin/issue-3092"
+      "status": "FAIL",
+      "detail": "fix commit 213c6a25c2781aa9068eae3942596c2419e16a09 is not on origin/issue-3092; push origin HEAD:issue-3092 first"
     }
   ]
 }

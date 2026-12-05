@@ -150,7 +150,7 @@ grep -rn --include='*.go' -F <旧串> backend/（排除测试文件）结果：
 |---|---|
 | trunk | `origin/develop` @ `88a77da8f01d12abd37978f9b3743969dc3a552c` |
 | merge commit | `cc42711412321674e5ca93df655ed4c153e91fd8` |
-| 新 fix commit | `e531a05c5d72348ac9f78ffdb980c9274f8a2d1b` |
+| 新 fix 提交（基线重算） | `e531a05c5d72348ac9f78ffdb980c9274f8a2d1b`；r1 trunk 归因行提交 `213c6a25c2781aa9068eae3942596c2419e16a09` |
 | 冲突文件 | 唯一 `docs/ops/ascii-message-baseline.txt`（`docs/ops/ascii-message-scope.md` 自动合并） |
 
 ### 冲突解法（基线，5 删 + 3 降）
@@ -168,7 +168,7 @@ legacy 读数以 info 行并列记录（`3/95`，即含兄弟批次对基线的�
 
 | 行 | 结果 | 关键读数 |
 |---|---|---|
-| R1 | **FAIL**（14 token 中 12 达期望） | `CUSTOMER_SITES_BEFORE=9→AFTER=0`、`BEFORE/AFTER_TOTAL_ASCII=51/42`、`SETTINGS/SITE/TECH=3/17/22`、`OUT_OF_SCOPE_UNCHANGED=1`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`、`SELF_TEST_EXIT=0`；**`ASCII_NEW_KEY=3`、`SCAN_CHECK_EXIT=1`** |
+| R1 | **FAIL**（14 token 中 12 达期望） | `CUSTOMER_SITES_BEFORE=9→AFTER=0`、`BEFORE/AFTER_TOTAL_ASCII=51/42`、`SETTINGS/SITE/TECH=3/17/22`、`OUT_OF_SCOPE_UNCHANGED=1`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`、`SELF_TEST_EXIT=0`；**`ASCII_NEW_KEY=3`、`SCAN_CHECK_EXIT=1`**；artifact 已内置归因：`# NEW_ASCII_KEY …user_staff.go|…` 三条、`# TRUNK_REF=origin/develop TRUNK_NEW=3`、`# BRANCH_ONLY_NEW_ASCII=0`（本单引入的非 trunk 既有 NEW 键数） |
 | R2 | PASS（4/4） | `CASES_PASSED=8`、`CASES_FAILED=0`、`DB_UNAVAILABLE_SKIPS=0`、`GO_TEST_EXIT=0` |
 | R3 | PASS（2/2） | `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`（handlers `TestMain` 需 `backend/.env`，worktree 内已软链到主工作树的同名文件） |
 | R4 | PASS（10/10） | `BASELINE_ADDED_ROWS=0 / REMOVED_ROWS=5 / COUNT_DECREMENTS=3 / UNRELATED_ROWS_CHANGED=0`、`3/2/4`、`L1_KEYS_KEPT=2 / ABSENT=6`、`FRONTEND_FILES_CHANGED=0` |
