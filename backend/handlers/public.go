@@ -98,7 +98,7 @@ const publicInstrumentDailyRentYuanSQL = `(CASE WHEN (` + publicInstrumentPricin
 
 // publicInstrumentDisplayPriceYuanSQL：展示价（元），与 getHomeDisplayPrice 一致：
 // 最小档位价优先 → base_daily_rate/100 → daily_rent；≤0 视为无价（NULL）；
-// 比较前统一 ROUND(x, 2)，对齐前端 Number(raw.toFixed(2))。
+// 展示价/排序价是同一个值：十进制 half-up 保留 2 位（PG ROUND(numeric, 2) 语义），与前端 pricing.js::roundYuanHalfUpTwo 同口径；禁止按双精度缩放/舍入（1.005 会得 1.00，与 PG 的 1.01 分叉）。
 const publicInstrumentDisplayPriceYuanSQL = `ROUND(CASE WHEN COALESCE(` +
 	publicInstrumentTierMinYuanSQL + `, ` + publicInstrumentBaseDailyRateYuanSQL + `, ` + publicInstrumentDailyRentYuanSQL + `) > 0 ` +
 	`THEN COALESCE(` + publicInstrumentTierMinYuanSQL + `, ` + publicInstrumentBaseDailyRateYuanSQL + `, ` + publicInstrumentDailyRentYuanSQL + `) END, 2)`
@@ -123,7 +123,7 @@ func normalizePublicInstrumentSort(raw string) string {
 // publicInstrumentPriceSortOrderSQL 构造价格排序 ORDER BY 片段。
 // 只有 cls = 0（可租有价）受方向影响；类 1/2 与同价并列恒按稳定序 sn,id，
 // 即 price_desc 不会把无价/非可租整体反转。
-// sn 为 NULL 时按空串参与比较（对齐前端 stableKey 的 ”）。
+// 稳定序 = (sn, id) 两列元组：sn 为 NULL/空串时按空字符串参与比较（与前端 homeSort.js::stableTuple 一致）；禁止「sn+id」拼接比较（SN-1/SN-10 会反序）。
 func publicInstrumentPriceSortOrderSQL(sortMode string) string {
 	direction := "ASC"
 	if sortMode == PublicInstrumentSortPriceDesc {

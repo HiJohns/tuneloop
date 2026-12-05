@@ -266,6 +266,7 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 
 - **入口**：weapp `FaceVerify` 页「微信自动核身（腾讯云）」区块（仅小程序端；H5 不显示，走人工通道）
 - **流程**：填 姓名+身份证号（已有实名信息自动预填）→ 点「发起微信核身」→ `POST /user/face-verify/token` 取 EidToken → `startEid`（**必须按钮点击**）跳「eID 数字身份」小程序（AppID `wx0e2cb0b052a91c92`）→ 完成回调 → `POST /user/face-verify/result` → `passed=true` → 状态即时「已认证」
+- **失败分支**（#3065）：平台拦截/跳转失败（如「由于小程序违规，该功能暂时无法使用」）→ 文案**区分取消与失败**（用户取消仍提示「已取消核身」）→ 页面展示「改走人工通道」→ 手动采集（自拍/视频 → `POST /api/user/face-capture`）+ 人工审核（1–2 个工作日）；默认仍仅显示自动通道，失败后才出现兜底入口
 - **失败/取消**：toast 提示，可重试；服务端未配置（40012）→ 隐藏自动区块，人工通道兜底
 - **前置**：微信后台 request 合法域名含 `eid.faceid.qq.com`；调试用微信开发者工具「预览」模式（勿用真机调试）
 - **后端环境**：`TENCENTCLOUD_SECRET_ID/KEY` + `EID_MERCHANT_ID` + `FACE_VERIFY_PROVIDER=eid`

@@ -58,6 +58,17 @@ function displayPriceMatches(row) {
 
 // 逐文件扫描源码，确认退役 helper 不再被调用/导入/导出。
 // 只匹配真实使用形态（调用括号、import/export 声明），不匹配「负例断言里的字符串」。
+//
+// 扫描范围 = 生产源码（含本单改动的 Home.jsx / homeListCache.js 等）；
+// `*.test.*` / `*.spec.*` 属于「探针」而非生产引用，跳过：
+//   #3056 的 `homeSort3056.test.mjs`（develop 已合入）以
+//   `typeof homeSort.sortHomeInstruments === 'function'` **带守卫**地探测该符号，
+//   并在其缺席时降级（`SORT_HELPER_PRESENT=0`）——这正是本单删除该 helper 后的预期形态，
+//   不得判为「死 helper 仍被引用」。若生产源码出现 import/调用，仍由本扫描判红。
+function isTestSource(entry) {
+  return /\.(test|spec)\.[cm]?[jt]sx?$/.test(entry)
+}
+
 function scanForDeadHelperRefs(dir, hits) {
   const patterns = DEAD_HELPERS.flatMap(helper => [
     { name: helper, re: new RegExp(`\\b${helper}\\s*\\(`) },
@@ -73,6 +84,7 @@ function scanForDeadHelperRefs(dir, hits) {
       continue
     }
     if (!/\.(js|jsx|mjs|ts|tsx)$/.test(entry)) continue
+    if (isTestSource(entry)) continue
     if (full === fileURLToPath(import.meta.url)) continue
     const source = readFileSync(full, 'utf8')
     for (const pattern of patterns) {
@@ -164,4 +176,34 @@ test('#3048 cache key carries the sort mode', () => {
   assert.equal(defaultKey, 't1|c1')
   assert.equal(ascKey, 't1|c1|price_asc')
   assert.equal(descKey, 't1|c1|price_desc')
+})
+
+// #3056（Owner 2026-12-05 裁定）：口径以 half-up 为准，本单用新夹具重生成产物达成
+// 「PRICE_MISMATCH=0」，不改合同。两条判别位行同时钉住「旧 toFixed 实现必红」：
+//   SN-015 1.005 → half-up 1.01（toFixed 1.00）  SN-016 2.675 → half-up 2.68（toFixed 2.67）
+test('#3048 price rounding is #3056 half-up (old toFixed implementation must go red)', () => {
+  const bySn = new Map(rows.filter(row => row.sn).map(row => [row.sn, row]))
+  const cases = [
+    ['SN-015', 1.01],
+    ['SN-016', 2.68],
+    ['SN-017', 1],
+    ['SN-011', 9.13],
+  ]
+  for (const [sn, want] of cases) {
+    const row = bySn.get(sn)
+    assert.ok(row, `fixture row ${sn} missing`)
+    const { value } = homeSort.getHomeDisplayPrice(row)
+    assert.equal(value, want, `${sn} display price`)
+  }
+  // 判别位自证：旧实现（Number(raw.toFixed(2))）在这两行上给出不同的值。
+  assert.equal(Number((1.005).toFixed(2)), 1)
+  assert.equal(homeSort.getHomeDisplayPrice(bySn.get('SN-015')).value, 1.01)
+  assert.equal(Number((2.675).toFixed(2)), 2.67)
+  assert.equal(homeSort.getHomeDisplayPrice(bySn.get('SN-016')).value, 2.68)
+})
+
+test('#3048 retired helpers are neither exported nor referenced by production source', () => {
+  assert.deepEqual(exportedDeadHelpers, [])
+  assert.deepEqual(referencedDeadHelpers, [])
+  assert.equal(tokens.DEAD_HELPERS, 0)
 })

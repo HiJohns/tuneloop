@@ -8,10 +8,13 @@ package handlers
 // 断言分四组（token 名与 Accepted Plan 的 Evidence Contract 一致）：
 //   FIXTURE_ROWS / FIXTURE_INTEGRITY  —— 夹具完整性（缺键/悬空 id/归档丢失仍在序列内 → 红）
 //   ASC_MATCH / DESC_MATCH            —— 两个 sort 模式的 id 序列逐字等于 sort_modes
-//   CLASS_SPLIT / STABLE_ORDER        —— 三段分段固定；同价与类 1/2 用稳定序 sn,id
-//   PRICE_MATCH                       —— 逐件展示价与「响应体再次派生」一致（round 2 位口径）
+//   CLASS_SPLIT / STABLE_ORDER        —— 三段分段固定；同价与类 1/2 用稳定序 (sn,id) 元组
+//   PRICE_MATCH                       —— 逐件展示价与「响应体再次派生」一致（十进制 half-up 2 位）
 //   BAD_PRICING_OK / EXCLUDED_OK      —— 坏 pricing 不 500；归档/丢失不出现在 sort 结果
 //   DEFAULT_ORDER_SAME / UNKNOWN_SORT_DEFAULT —— 缺省与未知 sort 仍是 created_at DESC
+//   FIXTURE_CASES_OK                  —— #3056 边界行齐备（SN-1/SN-10 前缀、1.004/1.005/2.675）
+//   PREFIX_TUPLE_OK                   —— 元组稳定序判别位（SN-1 先于 SN-10；拼接序相反）
+//   ROUND_HALF_UP_OK                  —— 十进制 half-up 判别位（1.005→1.01、2.675→2.68、1.004→1.00）
 //
 // 测试 token 以 `SORT3047_TOKEN <name>=<value>` 形式 t.Logf 输出，由
 // scripts/verify-3047.sh 逐项断言（缺 token 视为失败）。
@@ -175,6 +178,47 @@ func sort3047MinTierYuan(pricingRaw string) (float64, bool) {
 	return min, found
 }
 
+// sort3047RoundHalfUpTwo 镜像 #3056 D1 的十进制 half-up（= PG `ROUND(numeric, 2)`）。
+// 不能用 `math.Round(raw*100)/100`：`1.005*100 = 100.49999999999999` 会被舍成 1.00，
+// 而十进制 half-up（以及 PG numeric）给 1.01 —— 排序价与展示价必须同口径（#2355）。
+func sort3047RoundHalfUpTwo(value float64) float64 {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return value
+	}
+	negative := value < 0
+	abs := math.Abs(value)
+	text := strconv.FormatFloat(abs, 'g', -1, 64)
+	fallback := func() float64 {
+		rounded := math.Round(abs*100) / 100
+		if negative {
+			return -rounded
+		}
+		return rounded
+	}
+	if strings.ContainsAny(text, "eE") {
+		return fallback()
+	}
+	parts := strings.SplitN(text, ".", 2)
+	frac := "000"
+	if len(parts) == 2 {
+		frac = parts[1] + "000"
+	}
+	frac = frac[:3]
+	scale, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil {
+		return fallback()
+	}
+	scaled := scale*100 + int64(frac[0]-'0')*10 + int64(frac[1]-'0')
+	if frac[2] >= '5' {
+		scaled++
+	}
+	result := float64(scaled) / 100
+	if negative {
+		return -result
+	}
+	return result
+}
+
 // sort3047DisplayPrice 镜像 frontend-mobile/src/utils/homeSort.js::getHomeDisplayPrice，
 // 输入是**响应体**（pricing + daily_rate_cents），因此同时验证「服务端排序价 ==
 // 客户端用同一 payload 推导出的展示价」。
@@ -193,8 +237,8 @@ func sort3047DisplayPrice(item map[string]interface{}) (float64, bool) {
 	if raw <= 0 {
 		return 0, false
 	}
-	// Number(raw.toFixed(2))：两位小数的四舍五入
-	return math.Round(raw*100) / 100, true
+	// #3056 F1：十进制 half-up 2 位（PG ROUND(numeric,2)），不再用 math.Round(raw*100)。
+	return sort3047RoundHalfUpTwo(raw), true
 }
 
 // sort3047Class 镜像服务端三段分段（0 可租有价 / 1 可租无价 / 2 非可租）。
@@ -402,6 +446,114 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 		t.Errorf("逐件展示价与夹具不一致")
 	}
 
+	// ── #3056 边界判别位（FIXTURE_CASES_OK / PREFIX_TUPLE_OK / ROUND_HALF_UP_OK）──
+	const (
+		idPrefix64 = "00000000-0000-4000-8000-000000003064" // SN-1
+		idPrefix65 = "00000000-0000-4000-8000-000000003065" // SN-10
+		idHalfUp1  = "00000000-0000-4000-8000-000000003066" // 1.005 → 1.01
+		idHalfUp2  = "00000000-0000-4000-8000-000000003067" // 2.675 → 2.68
+		idHalfUp3  = "00000000-0000-4000-8000-000000003068" // 1.004 → 1.00
+	)
+
+	// 边界行必须齐备，且 class / display_price_yuan 与计划 §B3 一致。
+	fixtureCasesOK := true
+	expectCase := func(id string, wantSN string, wantClass int, wantPrice *float64) bool {
+		row, ok := rowByID[id]
+		if !ok {
+			t.Logf("FIXTURE_CASES_OK missing id=%s", id)
+			return false
+		}
+		if row.SN == nil || *row.SN != wantSN || row.Class != wantClass {
+			t.Logf("FIXTURE_CASES_OK mismatch id=%s sn=%v class=%d", id, row.SN, row.Class)
+			return false
+		}
+		if wantPrice == nil {
+			return row.DisplayPriceYuan == nil
+		}
+		if row.DisplayPriceYuan == nil || math.Abs(*row.DisplayPriceYuan-*wantPrice) > 1e-9 {
+			t.Logf("FIXTURE_CASES_OK mismatch id=%s price=%v", id, row.DisplayPriceYuan)
+			return false
+		}
+		return true
+	}
+	five, twoSixtyEight, one := 5.0, 2.68, 1.0
+	oneOhOne := 1.01
+	fixtureCasesOK = expectCase(idPrefix64, "SN-1", 0, &five) && fixtureCasesOK
+	fixtureCasesOK = expectCase(idPrefix65, "SN-10", 0, &five) && fixtureCasesOK
+	fixtureCasesOK = expectCase(idHalfUp1, "SN-015", 0, &oneOhOne) && fixtureCasesOK
+	fixtureCasesOK = expectCase(idHalfUp2, "SN-016", 0, &twoSixtyEight) && fixtureCasesOK
+	fixtureCasesOK = expectCase(idHalfUp3, "SN-017", 0, &one) && fixtureCasesOK
+	sort3047Emit(t, "FIXTURE_CASES_OK", sort3047Bool(fixtureCasesOK))
+	if !fixtureCasesOK {
+		t.Errorf("#3056 边界夹具行缺失或取值与计划 §B3 不一致")
+	}
+
+	// 元组稳定序判别位：sn 前缀关系下 `(sn, id)` 元组把 SN-1 排在 SN-10 之前；
+	// 「sn|id」拼接序会把 SN-10 排到 SN-1 之前（旧前端实现即此缺陷）。
+	posPrefix1 := -1
+	posPrefix10 := -1
+	for i, id := range ascIDs {
+		switch id {
+		case idPrefix64:
+			posPrefix1 = i
+		case idPrefix65:
+			posPrefix10 = i
+		}
+	}
+	concatOrder := ""
+	if rowA, okA := rowByID[idPrefix64]; okA {
+		if rowB, okB := rowByID[idPrefix65]; okB {
+			snA, snB := "", ""
+			if rowA.SN != nil {
+				snA = *rowA.SN
+			}
+			if rowB.SN != nil {
+				snB = *rowB.SN
+			}
+			// 拼接键必须真的反序，否则该判别位无区分力。
+			if (snB + "|" + idPrefix65) < (snA + "|" + idPrefix64) {
+				concatOrder = "reversed"
+			}
+		}
+	}
+	prefixTupleOK := posPrefix1 >= 0 && posPrefix10 == posPrefix1+1 && concatOrder == "reversed"
+	sort3047Emit(t, "PREFIX_TUPLE_OK", sort3047Bool(prefixTupleOK))
+	if !prefixTupleOK {
+		t.Errorf("元组稳定序未把 SN-1 紧随排在 SN-10 之前（pos1=%d pos10=%d concat=%q）",
+			posPrefix1, posPrefix10, concatOrder)
+	}
+
+	// 十进制 half-up 判别位：SQL 侧（PG numeric）与响应派生侧都必须给 half-up 值，
+	// 且 `math.Round(x*100)/100`（旧镜像/旧前端）在同一输入上给出不同值。
+	roundOK := true
+	for id, want := range map[string]float64{
+		idHalfUp1: 1.01,
+		idHalfUp2: 2.68,
+		idHalfUp3: 1.00,
+	} {
+		got := sqlPrice[id]
+		if got == nil || math.Abs(*got-want) > 1e-9 {
+			roundOK = false
+			t.Logf("ROUND_HALF_UP_OK sql id=%s want=%v got=%v", id, want, got)
+			continue
+		}
+	}
+	// 注意：`1.005*100` 若写成常量表达式会被 Go 用精确十进制折叠成 100.5（反而进位），
+	// 必须先落成 float64 变量，才能复现旧 `math.Round(raw*100)/100` 的双精度行为。
+	// 判别位取 1.005：double 下 `1.005*100 = 100.49999999999999` → 1.00 ≠ 1.01。
+	// （2.675 的 `*100` 在该 double 上恰好落到 267.5，会被舍成 2.68，与裁定值巧合相同，
+	// 因此它只能作为正向用例，不能作为旧实现的判别位。）
+	legacyOne := float64(1.005)
+	legacyDiscriminates := math.Abs(math.Round(legacyOne*100)/100-1.01) > 1e-9
+	derivedDiscriminates := math.Abs(sort3047RoundHalfUpTwo(1.005)-1.01) < 1e-9 &&
+		math.Abs(sort3047RoundHalfUpTwo(2.675)-2.68) < 1e-9
+	roundOK = roundOK && legacyDiscriminates && derivedDiscriminates
+	sort3047Emit(t, "ROUND_HALF_UP_OK", sort3047Bool(roundOK))
+	if !roundOK {
+		t.Errorf("十进制 half-up 口径未生效（或判别位失效：legacy=%v derived=%v）",
+			legacyDiscriminates, derivedDiscriminates)
+	}
+
 	// price_desc 只反转类 0：类 1/2 的片段必须与 price_asc 完全一致。
 	ascTail := sort3047ClassTail(ascIDs, rowByID)
 	descTail := sort3047ClassTail(descIDs, rowByID)
@@ -496,7 +648,7 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 	}
 }
 
-// sort3047SortKey 是稳定序的比较键（sn 空值按 ”，对齐前端 stableKey）。
+// sort3047SortKey 是稳定序的比较键：(sn, id) 两列元组，sn 空值按空串参与比较。
 func sort3047SortKey(item map[string]interface{}) string {
 	sn, _ := item["sn"].(string)
 	id, _ := item["id"].(string)

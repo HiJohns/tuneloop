@@ -609,3 +609,11 @@
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2993
 - 2026-12-04: 分析批次完成（仅出计划，未改代码）：#2995 拆分为 #3047（S2a 服务端价格排序 `sort=price_asc|price_desc` + 三段稳定序 + `archived/lost` 过滤 + 共享夹具 `backend/testdata/public_instruments_price_sort.json`，size:M）与 #3048（S2b 首页价格模式改服务端排序 + 50/页无限滚动 + 三份核心文档口径翻转，含 9 处既有测试断言翻转与缓存键含 mode，size:L），父任务 strict holdon（deps #3047,#3048）；#3046 合同 token 对账工具（`scripts/contract-tokens.sh` + `scripts/verify-lib.sh` + allowlist 只减不增 + AGENTS.md 新节，size:L）；#2839 Rev 2（403 文案保持旧串 + `CLIENT_FORBIDDEN_TEXT` 断言、`docs/spec/api/api.md` 扩入 Files、证据账本入库，size:M）；#3042 Rev 2（`fixture_mismatch` 升级：map 目标是否填 `UnmarshalTypeError.Field` 随工具链变化 → 平台钉 `GOTOOLCHAIN=go1.25.0` fail-closed，`MAP_SHAPED_FALLBACK` 改显式空 `Field` 使工具链无关，token 集不变）。队列已空：无 `status:todo`、无 `accepted + needMore`
 - 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #2839
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3046, #3047, #3042
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3056
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3059
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3061
+- 2026-12-04: 批量处理完成，包含任务: Resolved Issues: #3065
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3072
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3073
+- 2026-12-05: 批量处理完成，包含任务: Resolved Issues: #3071

@@ -1,6 +1,9 @@
-// #3048: explicit extension so `node --test` (ESM syntax detection) can import
-// this module from `homeSort3048.test.mjs`; Vite/Taro resolve it unchanged.
-import { getMinTierDailyRateYuan } from './pricing.js'
+// #3048 / #3056: explicit extension so `node --test` (ESM syntax detection) can
+// import this module from the #3048 / #3056 test entrypoints; Vite/Taro resolve it
+// unchanged.
+// `roundYuanHalfUpTwo` (#3056 D1) is the single pricing authority: card price ==
+// sort price == decimal half-up 2dp (= PG `ROUND(numeric, 2)`).
+import { getMinTierDailyRateYuan, roundYuanHalfUpTwo } from './pricing.js'
 
 export const SORT_MODE = Object.freeze({
   DEFAULT: 'default',
@@ -90,7 +93,8 @@ export function getHomeDisplayPrice(instrument) {
   const cents = Number(instrument && instrument.daily_rate_cents)
   const fallbackRate = Number.isFinite(cents) && cents > 0 ? cents / 100 : 0
   const raw = showFrom ? minTierRate : fallbackRate
-  const value = raw > 0 ? Number(raw.toFixed(2)) : null
+  // #3056（D1）：十进制 half-up（= PG ROUND(numeric,2)），不再用 toFixed。
+  const value = raw > 0 ? roundYuanHalfUpTwo(raw) : null
   return { value, showFrom: showFrom && value !== null }
 }
 

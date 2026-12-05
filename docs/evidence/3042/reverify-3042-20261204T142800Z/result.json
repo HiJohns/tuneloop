@@ -1,0 +1,97 @@
+{
+  "request_id": "3042-20261204T142800Z",
+  "fix_commit": "2ca8b4c8bf30a9af6ef544162f830af05cef7b35",
+  "ts": "2026-12-04T14:51:40Z",
+  "result": "PASS",
+  "provenance": "PROVENANCE: fix=2ca8b4c8bf30a9af6ef544162f830af05cef7b35 request=3042-20261204T142800Z ts=2026-12-04T14:51:40Z",
+  "toolchain": "go1.25.0",
+  "commands": [
+    {
+      "index": 1,
+      "row": "R1",
+      "command": "OUT_DIR=docs/evidence/3042/reverify-3042-20261204T142800Z bash scripts/verify-3042.sh r1",
+      "exit": 0,
+      "log": "command-1.log",
+      "artifact": "docs/evidence/3042/reverify-3042-20261204T142800Z/R1-type-face.txt",
+      "tokens": {
+        "GENERATED_AT_HEAD": "ce38450cee1e73f059acb84e9fda7c9e78088d1f",
+        "LABELS_3030": "72",
+        "LABEL_ASCII_LEAK": "0",
+        "TYPE_MSGS": "72",
+        "FIELD_MATCH": "72",
+        "DUAL_SPELLING_OK": "72",
+        "UNKNOWN_FALLBACK": "1",
+        "MAP_SHAPED_FALLBACK": "1",
+        "TEST_EXIT": "0"
+      },
+      "result": "PASS"
+    },
+    {
+      "index": 2,
+      "row": "R2",
+      "command": "OUT_DIR=docs/evidence/3042/reverify-3042-20261204T142800Z bash scripts/verify-3042.sh r2",
+      "exit": 0,
+      "log": "command-2.log",
+      "artifact": "docs/evidence/3042/reverify-3042-20261204T142800Z/R2-red-green.txt",
+      "tokens": {
+        "GENERATED_AT_HEAD": "ce38450cee1e73f059acb84e9fda7c9e78088d1f",
+        "WAVE_COMMIT": "c1082193",
+        "RED_TREE_HEAD": "c1082193f96b0de6c9198a50fcbb016bdfd6b7c3",
+        "OLD_FIXTURE_EXIT": "1",
+        "OLD_TYPE_MSGS": "0",
+        "OLD_FALLBACK_ROWS": "72",
+        "NEW_FIXTURE_EXIT": "0",
+        "NEW_TYPE_MSGS": "72",
+        "NEW_FIELD_MATCH": "72",
+        "ONLY_TEST_FILE_CHANGED": "1"
+      },
+      "result": "PASS"
+    },
+    {
+      "index": 3,
+      "row": "R3",
+      "command": "OUT_DIR=docs/evidence/3042/reverify-3042-20261204T142800Z bash scripts/verify-3042.sh r3",
+      "exit": 0,
+      "log": "command-3.log",
+      "artifact": "docs/evidence/3042/reverify-3042-20261204T142800Z/R3-package-regression.txt",
+      "tokens": {
+        "GENERATED_AT_HEAD": "ce38450cee1e73f059acb84e9fda7c9e78088d1f",
+        "PKG_TESTS_EXECUTED": "19",
+        "PKG_TESTS_PASSED": "19",
+        "PKG_TESTS_FAILED": "0",
+        "TEST_EXIT": "0"
+      },
+      "result": "PASS"
+    },
+    {
+      "index": 4,
+      "row": "R4",
+      "command": "OUT_DIR=docs/evidence/3042/reverify-3042-20261204T142800Z bash scripts/verify-3042.sh r4",
+      "exit": 0,
+      "log": "command-4.log",
+      "artifact": "docs/evidence/3042/reverify-3042-20261204T142800Z/R4-legacy-contract.txt",
+      "tokens": {
+        "GENERATED_AT_HEAD": "ce38450cee1e73f059acb84e9fda7c9e78088d1f",
+        "LEGACY_R1_RC": "0",
+        "LEGACY_TYPE_MSGS": "72",
+        "LEGACY_LABELS_3030": "72",
+        "LEGACY_ARTIFACT_UNTOUCHED": "1"
+      },
+      "result": "PASS"
+    }
+  ],
+  "extra_checks": [
+    {
+      "name": "gate-wave-5af9d83-premerge-red",
+      "note": "gate wave 在 origin/develop 5af9d83 上重报红：该 commit 不含 fix（2ca8b4c8b 非其祖先），夹具 blob 与波次 c1082193f 逐字相同（65830848bf06d11be7f2d0ae58c011702cdca7ff）",
+      "command": "git worktree add --detach tmp/wt-3042-wave 5af9d83 && cd backend && GOTOOLCHAIN=go1.25.0 go test ./bindmsg -run '^TestFieldLabel3030$' -count=1 -v",
+      "exit": 1,
+      "tokens": {
+        "LABELS_3030": "72",
+        "TYPE_MSGS": "0",
+        "OLD_FALLBACK_ROWS": "72"
+      },
+      "raw_log": "tmp/wave-5af9d83.log (worktree-local, key tokens inlined above and in the ## Verification Result comment)"
+    }
+  ]
+}
