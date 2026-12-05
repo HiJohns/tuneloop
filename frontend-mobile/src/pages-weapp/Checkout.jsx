@@ -8,6 +8,7 @@ import { dialog, env, session, storage, eventBus } from '../platform'
 import { fetchWaiverEligibility, waiverReasonText, showWaiverIneligible, downloadLetterTemplate, uploadLetterPhoto } from '../utils/depositWaiver'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
+import { CHECKOUT_SNAPSHOT_KEY, resolveCheckoutItems } from '../utils/checkoutSelection.mjs'
 import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import { formatBeijingDate } from '../utils/format'
 import regions from '../data/regions.json'
@@ -860,8 +861,11 @@ function BatchCheckout({ nav }) {
       return
     }
     const loadData = async () => {
-      const data = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
-      setCartItems(data.items)
+      // #3108: 结算只包含本次勾选项。快照（cart_checkout）记录勾选意图 + 全量指纹，
+      // 这里回流到当前购物车行；无快照（登录回跳/深链）或指纹过期 → 整体退回全量。
+      const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
+      const snapshot = storage.getJSON(CHECKOUT_SNAPSHOT_KEY, null)
+      setCartItems(resolveCheckoutItems(cart.items, snapshot))
       try {
         const addrRes = await addressesApi.list()
         let addrList = []
@@ -1073,6 +1077,8 @@ function BatchCheckout({ nav }) {
           const ids = new Set(cartItems.map(item => item.instrument_id || item.id))
           const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
           storage.setJSON(getCartKey(), { items: cart.items.filter(item => !ids.has(item.instrument_id || item.id)) })
+          // #3108: 与 H5 对齐——批量下单成功后清掉结算快照，避免下次复用。
+          storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
           eventBus.emit('cartUpdated')
           // #2352 Rev.2 D1: 批量下单后同样先进信用评测页（按首单订单号）。
           Taro.redirectTo({ url: `/pages-weapp/credit-assessment/index?order_id=${orders[0].order_id}` })
