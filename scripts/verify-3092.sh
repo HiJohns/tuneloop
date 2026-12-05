@@ -346,6 +346,36 @@ case "$MODE" in
       fi
       emit SCAN_CHECK_EXIT "$SCAN_CHECK_EXIT"
 
+      # 归因（机读事实，`#` info 行，不增删合同 token）：
+      # 逐条列出 NEW 键，并用 origin/develop 干净导出树（`git archive`）的同口径 `--check`
+      # 读数做对照——`NEW − TRUNK_NEW` 才是本单引入量。trunk 自身为红时（兄弟批次漏更基线），
+      # 该差值仍必须为 0，否则才判定本单把英文搬到了别处。
+      grep -E '^NEW_ASCII:' "$WORK/scan-check.log" | sed 's/^NEW_ASCII: /# NEW_ASCII_KEY /' | tee -a "$BODY"
+      if git rev-parse --verify -q origin/develop >/dev/null 2>&1; then
+        TRUNK_DIR="$WORK/trunk-tree"
+        rm -rf "$TRUNK_DIR"
+        mkdir -p "$TRUNK_DIR"
+        if git archive origin/develop | tar -x -C "$TRUNK_DIR" 2>/dev/null; then
+          ( cd "$TRUNK_DIR" && bash scripts/scan-ascii-messages.sh --check ) > "$WORK/trunk-check.log" 2>&1
+          TRUNK_NEW="$(log_token NEW "$WORK/trunk-check.log" -1)"
+          TRUNK_NEW_ASCII="$(log_token NEW_ASCII "$WORK/trunk-check.log" -1)"
+          TRUNK_EXPR="$(log_token NEW_EXPR "$WORK/trunk-check.log" -1)"
+          info "TRUNK_REF=origin/develop TRUNK_NEW=$TRUNK_NEW TRUNK_NEW_ASCII=$TRUNK_NEW_ASCII TRUNK_NEW_EXPR=$TRUNK_EXPR"
+          grep -E '^NEW_ASCII:' "$WORK/trunk-check.log" | sed 's/^NEW_ASCII: /# TRUNK_NEW_ASCII_KEY /' | tee -a "$BODY"
+          if [ "$TRUNK_NEW" = "-1" ]; then
+            info "TRUNK_ATTRIBUTION_AVAILABLE=0"
+          else
+            BRANCH_ONLY="$(comm -23 <(grep '^NEW_ASCII:' "$WORK/scan-check.log" | sed 's/^NEW_ASCII: //' | sort -u) \
+                                   <(grep '^NEW_ASCII:' "$WORK/trunk-check.log" | sed 's/^NEW_ASCII: //' | sort -u) | grep -c . || true)"
+            info "BRANCH_ONLY_NEW_ASCII=$BRANCH_ONLY（本单引入的非 trunk 既有 NEW 键数）"
+          fi
+        else
+          info "TRUNK_ATTRIBUTION_AVAILABLE=0"
+        fi
+      else
+        info "TRUNK_ATTRIBUTION_AVAILABLE=0"
+      fi
+
       bash scripts/scan-ascii-messages.sh --self-test > "$WORK/scan-selftest.log" 2>&1
       SELF_TEST_EXIT=$?
       grep -E '^(SELF_TEST_DETECTED|SELF_TEST_CLEAN|SELFTEST_EXIT)=' "$WORK/scan-selftest.log" \
