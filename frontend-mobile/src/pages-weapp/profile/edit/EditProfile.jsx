@@ -15,6 +15,9 @@ import { t } from '../../../i18n'
 
 const ID_TYPE_OPTIONS = ['学生证', '教职工证', '教师证', '工作证', '其他']
 
+// #3007: 证件照槽位中文名（保存门禁提示用）。
+const PHOTO_SIDE_LABELS = { front: '身份证正面', back: '身份证反面', other: '第二证件' }
+
 // #1924: 审核员指定的类型码 → 展示名（兼容存量中文值）。
 const SECOND_DOC_LABELS = { student: t('学生证'), teacher: t('教职工证'), work: t('工作证'), other: t('其他') }
 // #2057 裁定3: 第二证件类型由用户自报（student 必需介绍信）。
@@ -44,6 +47,9 @@ export default function EditProfile() {
   const [idVerifyStatus, setIdVerifyStatus] = useState('') // #1792 T4: 五态聚合
   const [saving, setSaving] = useState(false)
   const [bindingWx, setBindingWx] = useState(false)
+  // #3007: 证件照上传态（失败 / 上传中）——保存门禁据此阻断「保存成功」假象。
+  const [photoUploadFailures, setPhotoUploadFailures] = useState({})
+  const [photoUploading, setPhotoUploading] = useState({})
   const baseUrl = env.apiBaseUrl
   const navigate = useNavigate()
 
@@ -120,7 +126,35 @@ export default function EditProfile() {
     fetchUser()
   })
 
+  // #3007: 上传组件回传状态（uploading/done/failed）→ 记录每个槽位的失败/上传中。
+  // onChange 成功仍由各自 setter 处理；这里只维护保存门禁所需的聚合态。
+  const applyPhotoUploadState = (side, state, message) => {
+    const withoutSide = (obj) => {
+      if (!Object.prototype.hasOwnProperty.call(obj, side)) return obj
+      const next = { ...obj }
+      delete next[side]
+      return next
+    }
+    setPhotoUploading(prev => (state === 'uploading' ? { ...prev, [side]: true } : withoutSide(prev)))
+    setPhotoUploadFailures(prev => (
+      state === 'failed'
+        ? { ...prev, [side]: message || t('证件照上传失败，请重试') }
+        : withoutSide(prev)
+    ))
+  }
+
   const handleSave = async () => {
+    // #3007: 已选图但上传未成功时不得提示「保存成功」（否则 DB 无证件照 = 静默失败）。
+    const failedSides = Object.keys(photoUploadFailures)
+    if (failedSides.length > 0) {
+      const names = failedSides.map((s) => PHOTO_SIDE_LABELS[s] || s).join('、')
+      dialog.toast(t('证件照上传未成功（{names}），请重新上传后再保存', { names }))
+      return
+    }
+    if (Object.keys(photoUploading).length > 0) {
+      dialog.toast(t('证件照正在上传，请稍候再保存'))
+      return
+    }
     setSaving(true)
     try {
       const resp = await apiFetch(`${baseUrl}/users/me`, {
@@ -252,10 +286,12 @@ export default function EditProfile() {
           {/* #1807: 正反面一行（各 ~48%） */}
           <View style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
             <View style={{ width: '48%', display: 'flex', justifyContent: 'center' }}>
-              <IdPhotoUploader side="front" initialUrl={idPhotoFront} onChange={setIdPhotoFront} />
+              <IdPhotoUploader side="front" initialUrl={idPhotoFront} onChange={setIdPhotoFront}
+                onUploadStateChange={(state, msg) => applyPhotoUploadState('front', state, msg)} />
             </View>
             <View style={{ width: '48%', display: 'flex', justifyContent: 'center' }}>
-              <IdPhotoUploader side="back" initialUrl={idPhotoBack} onChange={setIdPhotoBack} />
+              <IdPhotoUploader side="back" initialUrl={idPhotoBack} onChange={setIdPhotoBack}
+                onUploadStateChange={(state, msg) => applyPhotoUploadState('back', state, msg)} />
             </View>
           </View>
           {/* #2057 裁定3: 第二证件可选；类型由用户自报（平台审核时可修正）；student 必传介绍信 */}
@@ -296,6 +332,7 @@ export default function EditProfile() {
             <IdPhotoUploader side="other" initialUrl={idPhotoOther}
               extraFields={{ second_doc_type: secondDocType, intro_letter_url: introLetterKey }}
               beforeUpload={gateSecondDoc}
+              onUploadStateChange={(state, msg) => applyPhotoUploadState('other', state, msg)}
               onChange={(u) => { setIdPhotoOther(u); if (u) setIdPhotoOtherVerified(false) }} leftAligned />
           </View>
           {/* #2039: 第二证件以身份证正反面为前提（后端强制；此处前置提示） */}

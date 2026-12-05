@@ -120,7 +120,7 @@ steps:
 
   # ── 核身状态消费场景（#1787 补充设计） ──
   - seq: 8
-    action: 顾客下单确认页检查核身状态（警告 + 跳转，不阻断提交）
+    action: 顾客下单确认页检查核身状态（警告/提示 + 跳转；页面不禁用提交按钮，提交由后端 40310 拦截）
     frontend:
       - platform: [weapp, h5]
         page: /checkout
@@ -132,7 +132,7 @@ steps:
         ops:
           - {type: api, method: GET, path: /users/me}
     api: {method: GET, path: /users/me, params: []}
-    rule: "仅警告不阻断：未认证仍可提交订单；状态派生：none/uploaded/verified（#1807：跳转目标为编辑资料提交自拍，非人脸核身）"
+    rule: "#3004/#3005/#3103：页面不禁用提交按钮（只给警告/提示），但未核身不能下单——提交后由后端 40310 need_identity 拦截（data.reasons ∈ {no_id_photo, not_verified}）；前端以可关闭对话框处理：先 POST /api/user/pending-orders 暂存本次表单，关闭后停留当前页、表单与暂存订单保留；pending_review 可浏览不可下单（下单/发货均须 verified）；状态五态：none / uploaded / rejected / pending_review / verified；#1807：跳转目标为编辑资料提交自拍，非人脸核身"
   - seq: 9
     action: 顾客订单详情页检查核身状态（警告 + 跳转）
     frontend:
@@ -285,6 +285,15 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 - 上传覆盖：新上传自动替换对应面（覆盖旧文件 + 更新列值）
 - 上传后立即持久化 URL 到对应 DB 列
 
+### 上传失败与重试口径（#3007）
+
+> 来源：#2978「证件照上传静默失败」——真机选图后网络层零请求、页面无任何提示，用户却看到「保存成功」。
+
+- **注册期真实链路（勿混端点）**：注册页证件照走 `POST /api/auth/registration-sessions/:id/id-photo`（**会话级匿名端点**，前端 `IdPhotoUploader` 的 `defer` + `uploadPending(sid)`），**不是** `/api/user/id-photo`；会话转正（注册完成）后才回填 `users.id_photo_front/back/other`。因此排查「没有请求」必须同时检索 `registration-sessions` / `id-photo` / `face-capture` 与 `GET /api/users/me`，只 grep `/api/user/id-photo` 会漏掉注册期上传。
+- **失败必须显式**：`chooseImage` / `chooseMedia` 失败（取消、权限拒绝、其他）→ 一律显示**中文原因** toast，禁止空 `catch` 静默吞掉；`uploadFile` 失败 → 显示中文原因（登录态失效 / 网络 / 服务端文案），**不得**把失败当成「未选图（skip）」。失败时不得调用 `onChange`（父组件状态不得记为已上传）。
+- **编辑资料保存门禁**：已选图但上传未成功时点「保存」→ **阻断保存**并提示「证件照上传未成功（身份证正面/反面/第二证件），请重新上传后再保存」，不得出现「保存成功」；上传进行中 → 提示「证件照正在上传，请稍候再保存」。避免「保存成功但 DB 无证件照」的假成功。
+- **成功可核验**：用户主动上传成功后 `users.id_photo_front/back/other` 非空；人脸素材提交成功后 `id_verify_status=pending_review`（注册期以「会话转正后回填」为准）。
+
 ### 查看规则
 - 顾客只能查看/替换/删除自己的身份证
 - 员工（site_admin/site_member/repair_technician）可查看所辖用户身份证（tenant 隔离）
@@ -380,7 +389,7 @@ none（未上传证件照）
 **订单接口买家核身状态边界**：`GET /orders/:id` / 员工订单列表仅返回买家 `id_verify_status`（聚合状态，角标/校验数据源）；**禁止返回** real_name/id_card_no/证件照/自拍素材——用户对商户不可见原则。
 
 **消费点规则**：
-1. **订单确认页（/checkout）**：`none/uploaded/rejected` → 警告条 + 跳转按钮，**不阻断提交**（核身不设支付门槛）；`pending_review/verified` 无警告
+1. **订单确认页（/checkout）**：`none/uploaded/rejected` → 警告条 + 「去核身」跳转按钮；`pending_review` → 审核中提示按 `docs/spec/ui/ui.md` §2.6.2b 呈现（「实名认证审核中」）。**页面不禁用提交按钮**（≠ 下单可成功）：未核身时提交被**后端 `40310 need_identity`** 拦截（`data.reasons ∈ {no_id_photo, not_verified}`），前端以**可关闭对话框**处理（原因 + 「去实名认证」+ 先 `POST /api/user/pending-orders` 暂存本次表单），关闭后停留当前页、表单与**暂存订单**保留（`docs/spec/ui/ui.md` §2.6.2a-1「下单/支付拦截口径」、`docs/spec/api/api.md` 40310）。`pending_review` **可浏览不可下单**，下单/发货均须 `verified`
 2. **订单详情页（/order/:id）**：订单未发货时同警告；已发货后不再展示（履约已开始）
 3. **员工发货（PUT /warehouse/orders/:id/shipping）**：**后端强制校验** `id_verify_status=verified` → 否则拒绝（错误码 40002，message=`user id verification required`，前端映射「用户未完成实名核身，请联系平台运营完成审核」）；前端按钮置灰仅为 UX，不能替代后端校验；**无豁免**（无存量真实用户，全量强制）
 4. **待发货列表**：非 verified 订单显示角标（未核身/审核中），便于员工识别
@@ -404,7 +413,7 @@ none（未上传证件照）
 | 7 | PC | `/orders/:id` | site_admin/member | 发货/收货时查看 | **缺失** |
 | 8 | H5 | `/repair-request` | staff | 操作时查看 | **缺失** |
 | 9 | weapp | `/repair-request` | staff | 操作时查看 | **缺失** |
-| 10 | weapp+h5 | `/checkout` | customer | 核身状态警告 + 跳转（不阻断） | **已实现**（#1787/#1807） |
+| 10 | weapp+h5 | `/checkout` | customer | 核身警告/提示 + 跳转；提交由后端 40310 拦截（可关闭对话框 + 暂存订单） | **已实现**（#1787/#1807） |
 | 11 | weapp+h5 | `/order/:id` | customer | 订单详情核身警告 + 跳转 | **已实现**（#1787/#1807） |
 | 12 | weapp+h5 | `/staff/shipping` | site_admin/member | 发货按钮置灰 + 后端强制校验 | **已实现**（#1787） |
 | 13 | PC | `/face-review` | 平台员工/系统管理员 | 审核队列：查看证件照+自拍 → **填写 real_name/id_card_no** → 通过/驳回 | **已实现**（#1793/#1807） |

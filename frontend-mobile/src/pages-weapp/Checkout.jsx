@@ -8,10 +8,12 @@ import { dialog, env, session, storage, eventBus } from '../platform'
 import { fetchWaiverEligibility, waiverReasonText, showWaiverIneligible, downloadLetterTemplate, uploadLetterPhoto } from '../utils/depositWaiver'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
+import { CHECKOUT_SNAPSHOT_KEY, resolveCheckoutItems } from '../utils/checkoutSelection.mjs'
 import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import { formatBeijingDate } from '../utils/format'
 import regions from '../data/regions.json'
 import IdPhotoUploader from '../components/IdPhotoUploader'
+import VerifyWarningBar from '../components/VerifyWarningBar'
 import { t } from '../i18n'
 import { isStaffRole } from '../utils/role'
 import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
@@ -482,6 +484,8 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   return (
     <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', paddingBottom: 176 }}>
       <View style={{ paddingLeft: 16, paddingRight: 16, paddingTop: 16, paddingBottom: 16 }}>
+        {/* #3105: 核身警告条（与 H5 `/checkout` 共用 `VerifyWarningBar`，不阻断提交） */}
+        <VerifyWarningBar status={user?.id_verify_status || ''} />
         <View style={{ backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', padding: 16, marginBottom: 12 }}>
           <Text style={{ fontWeight: '900', color: '#000', marginBottom: 8 }}>{t("租赁乐器")}</Text>
           <View style={{ display: 'flex' }}>
@@ -857,8 +861,11 @@ function BatchCheckout({ nav }) {
       return
     }
     const loadData = async () => {
-      const data = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
-      setCartItems(data.items)
+      // #3108: 结算只包含本次勾选项。快照（cart_checkout）记录勾选意图 + 全量指纹，
+      // 这里回流到当前购物车行；无快照（登录回跳/深链）或指纹过期 → 整体退回全量。
+      const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
+      const snapshot = storage.getJSON(CHECKOUT_SNAPSHOT_KEY, null)
+      setCartItems(resolveCheckoutItems(cart.items, snapshot))
       try {
         const addrRes = await addressesApi.list()
         let addrList = []
@@ -1070,6 +1077,8 @@ function BatchCheckout({ nav }) {
           const ids = new Set(cartItems.map(item => item.instrument_id || item.id))
           const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
           storage.setJSON(getCartKey(), { items: cart.items.filter(item => !ids.has(item.instrument_id || item.id)) })
+          // #3108: 与 H5 对齐——批量下单成功后清掉结算快照，避免下次复用。
+          storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
           eventBus.emit('cartUpdated')
           // #2352 Rev.2 D1: 批量下单后同样先进信用评测页（按首单订单号）。
           Taro.redirectTo({ url: `/pages-weapp/credit-assessment/index?order_id=${orders[0].order_id}` })
@@ -1133,6 +1142,10 @@ function BatchCheckout({ nav }) {
   return (
     <View style={{ height: '100vh', width: '100vw', backgroundColor: '#fafafa', overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <ScrollView style={{ width: '100%', flex: '1 1 0%', paddingBottom: 144 }} scrollY showScrollbar={false}>
+        {/* #3105: 核身警告条（批量结算，与 H5 `/checkout` 批量同文案同操作） */}
+        <View style={{ padding: '12px 16px 0' }}>
+          <VerifyWarningBar status={user?.id_verify_status || ''} />
+        </View>
         <View style={{ padding: 16, margin: 16, backgroundColor: '#fff', borderRadius: 16, boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', border: '1px solid #f4f4f5', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <View style={{ textAlign: 'center' }}>
             <Text style={{ fontSize: 12, color: '#a1a1aa', fontWeight: '700' }}>{t('应付合计')}</Text>

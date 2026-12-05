@@ -383,7 +383,7 @@ func GetOrder(c *gin.Context) {
 	if orderID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order_id is required",
+			"message": "缺少订单信息",
 		})
 		return
 	}
@@ -418,7 +418,7 @@ func GetOrder(c *gin.Context) {
 		if err.Error() == "record not found" {
 			c.JSON(http.StatusNotFound, gin.H{
 				"code":    40400,
-				"message": "order not found",
+				"message": "未找到订单",
 			})
 			return
 		}
@@ -756,7 +756,7 @@ func PayOrder(c *gin.Context) {
 	if orderID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order_id is required",
+			"message": "缺少订单信息",
 		})
 		return
 	}
@@ -796,7 +796,7 @@ func PayOrder(c *gin.Context) {
 	if err := query.First(&order).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
-			"message": "order not found",
+			"message": "未找到订单",
 		})
 		return
 	}
@@ -949,7 +949,7 @@ func ReturnOrder(c *gin.Context) {
 	if orderID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order_id is required",
+			"message": "缺少订单信息",
 		})
 		return
 	}
@@ -974,7 +974,7 @@ func ReturnOrder(c *gin.Context) {
 	if err := db.Where("id = ?", orderID).First(&order).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
-			"message": "order not found",
+			"message": "未找到订单",
 		})
 		return
 	}
@@ -1168,7 +1168,7 @@ func CancelOrder(c *gin.Context) {
 func CancelOrderByCustomer(c *gin.Context) {
 	orderID := c.Param("id")
 	if orderID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少订单信息"})
 		return
 	}
 
@@ -1177,7 +1177,7 @@ func CancelOrderByCustomer(c *gin.Context) {
 
 	var order models.Order
 	if err := db.Where("id = ?", orderID).First(&order).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 
@@ -1461,12 +1461,12 @@ func GetOrderByInstrumentSN(c *gin.Context) {
 	var instrument models.Instrument
 	if tenantID != "" {
 		if err := db.Where("sn = ? AND tenant_id = ?", sn, tenantID).First(&instrument).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到乐器"})
 			return
 		}
 	} else {
 		if err := db.Where("sn = ?", sn).First(&instrument).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到乐器"})
 			return
 		}
 	}
@@ -1504,7 +1504,7 @@ func GetOrderByInstrumentSN(c *gin.Context) {
 func GetOrderLogs(c *gin.Context) {
 	orderID := c.Param("id")
 	if orderID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少订单信息"})
 		return
 	}
 
@@ -1513,7 +1513,7 @@ func GetOrderLogs(c *gin.Context) {
 
 	var order models.Order
 	if err := db.Where("id = ?", orderID).First(&order).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 
@@ -1523,7 +1523,7 @@ func GetOrderLogs(c *gin.Context) {
 	role := middleware.GetRole(ctx)
 
 	if tenantID != "" && order.TenantID != tenantID {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 	// 匿名（无 tenant 且无 userID）不得读取订单日志（#1694 泄漏修复）。
@@ -1536,12 +1536,12 @@ func GetOrderLogs(c *gin.Context) {
 		// #2621 D1：身份/归属判定用身份句柄（users.tenant_id 是 IAM 关系缓存，可能 ≠ JWT tid）。
 		if err := database.GetDB().WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err == nil {
 			if order.UserID != localUser.ID {
-				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 				return
 			}
 		} else {
 			if order.UserID != userID {
-				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 				return
 			}
 		}

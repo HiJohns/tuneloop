@@ -15,7 +15,22 @@ import { resolveErrorMessage, resolveUploadError } from '../services/api'
 import { t } from '../i18n'
 
 
-const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload }, ref) {
+// #3007: 上传链路任何失败都必须显式可见（中文原因 + 可重试），且父组件必须能感知。
+// 失败原因优先级：服务端可读文案（resolveUploadError / resolveErrorMessage）→ 网络/选择兜底文案。
+const describeUploadError = (err, fallback) => {
+  const raw = err && err.message ? String(err.message) : ''
+  if (!raw || raw === 'upload failed') return fallback
+  return raw
+}
+
+const describeChooseError = (err) => {
+  const raw = err && (err.errMsg || err.message) ? String(err.errMsg || err.message) : ''
+  if (/cancel/i.test(raw)) return t('已取消选择图片')
+  if (/auth|deny|denied|permission/i.test(raw)) return t('未获得相册/相机权限，请在微信设置中允许后重试')
+  return t('选择图片失败，请重试')
+}
+
+const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, onUploadStateChange }, ref) {
   const [url, setUrl] = useState(initialUrl || '')
   const [uploading, setUploading] = useState(false)
   const [pendingFile, setPendingFile] = useState(null)
@@ -39,8 +54,22 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
     return base + u
   }
 
+  const notifyFailure = (message) => {
+    const msg = message || t('证件照上传失败，请重试')
+    if (env.isMiniProgram) {
+      dialog.toast(msg)
+    } else {
+      dialog.alert(msg)
+    }
+  }
+
+  const reportUploadState = (state, message) => {
+    if (onUploadStateChange) onUploadStateChange(state, message)
+  }
+
   const uploadToServer = async (fileOrPath) => {
     setUploading(true)
+    reportUploadState('uploading')
     try {
       const base = env.apiBaseUrl || '/api'
       // Determine upload endpoint: session-scoped (no auth) or user-scoped (with token)
@@ -61,18 +90,19 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
       if (json.code === 20000 && json.data?.url) {
         setUrl(json.data.url)
         if (onChange) onChange(json.data.url)
+        reportUploadState('done')
       } else if (json.code === 20000) {
         // Session upload returns no url (file stored server-side by key)
         if (onChange) onChange(side) // signal success with side name
+        reportUploadState('done')
       } else {
         throw new Error(resolveErrorMessage(json, 'upload failed'))
       }
     } catch (err) {
-      if (env.isMiniProgram) {
-        dialog.toast('证件照上传失败')
-      } else {
-        dialog.alert('证件照上传失败')
-      }
+      // #3007: 失败必须是显式分支——中文原因 + 通知父组件（不得静默当 skip）。
+      const reason = describeUploadError(err, t('证件照上传失败，请检查网络后重试'))
+      notifyFailure(reason)
+      reportUploadState('failed', reason)
     } finally {
       setUploading(false)
     }
@@ -110,6 +140,7 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
       // 'skip' = 该槽未选图（注册页勿判为失败——#1845：空槽误报上传失败）。
       if (!pendingFile) return 'skip'
       setUploading(true)
+      reportUploadState('uploading')
       try {
         const base = env.apiBaseUrl || '/api'
         const useSession = overrideSessionId || sessionUpload?.sessionId
@@ -129,15 +160,15 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
         if (authErr) throw new Error(authErr)
         if (json.code === 20000) {
           setPendingFile(null)
+          reportUploadState('done')
           return json.data?.url || side // session upload returns no url
         }
         throw new Error(resolveErrorMessage(json, 'upload failed'))
       } catch (err) {
-        if (env.isMiniProgram) {
-          dialog.toast('证件照上传失败')
-        } else {
-          dialog.alert('证件照上传失败')
-        }
+        // #3007: 失败显式可见（中文原因 + 父组件可感知），不静默返回 null。
+        const reason = describeUploadError(err, t('证件照上传失败，请检查网络后重试'))
+        notifyFailure(reason)
+        reportUploadState('failed', reason)
         return null
       } finally {
         setUploading(false)
@@ -149,9 +180,17 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
     Taro.chooseImage({ count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'] })
       .then(res => {
         const path = res.tempFilePaths?.[0]
-        if (path) handleSelect(path)
+        if (path) {
+          handleSelect(path)
+          return
+        }
+        // #3007: 选择返回空素材不得静默——显式中文提示可重试。
+        notifyFailure(t('未获取到图片，请重新选择'))
       })
-      .catch(() => {})
+      .catch((err) => {
+        // #3007: 空 catch 会把“选图失败/权限拒绝”吞成无事发生（H2 静默失败源）。
+        notifyFailure(describeChooseError(err))
+      })
   }
 
   const handleH5File = (e) => {

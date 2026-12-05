@@ -1,0 +1,35 @@
+# build=1.0.2cc2e03b2ced # commit=2cc2e03b2ced36f14c429ff6f9856ddfe765de60 # dirty=false
+GENERATED_AT_HEAD=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+FIX_REF=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+PRE_BASE=4e34076b2ef4f48d1585d6045232e9f16127d2ec
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796457919880 wait_ms=99
+# build: [heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=99
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796457933752 hold_ms=13872
+# smoke: [heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796457933958 wait_ms=104
+# smoke: [heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=104
+# smoke: ok  	tuneloop-backend/handlers	0.855s [no tests to run]
+# smoke: ZERO_CASE_GUARD: exempt (compile-smoke)
+# smoke: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796457942708 hold_ms=8750
+# test: --- PASS: TestUserMessages3089_BalanceUserNotFound (1.18s)
+# test: --- PASS: TestUserMessages3089_SettlementOrderNotFound (0.96s)
+# test: PASS
+# test: ok  	tuneloop-backend/handlers	3.078s
+# gtg: TESTS_EXECUTED=2
+# gtg: TESTS_PASSED=2
+# gtg: TESTS_SKIPPED=0
+# gtg: ZERO_CASE_GUARD=PASS
+# gtg: GUARD_LOG_MODE=verbose
+# neg-red: exit=1 failed=2（overlay 回退 backend/handlers/user_settlement.go + backend/handlers/user_points.go，期望 exit≠0 且 failed=2）
+# neg-red: --- FAIL: TestUserMessages3089_BalanceUserNotFound (1.09s)
+# neg-red: --- FAIL: TestUserMessages3089_SettlementOrderNotFound (0.88s)
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+GO_TEST_EXIT=0
+TEST_FAIL_LINES=0
+MESSAGE_SUBTESTS=2
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

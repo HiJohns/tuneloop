@@ -2078,7 +2078,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 
 | 修改类型 | 强制验证 | 命令 |
 |---------|---------|------|
-| JS/JSX (前端) | ESLint `no-undef` 零错误（`no-use-before-define` 为 warning，仅观察不阻塞） | `npx eslint "src/**/*.{js,jsx}"` |
+| JS/MJS (前端) | ESLint `no-undef` 零错误（`no-use-before-define` 为 warning，仅观察不阻塞） | `npx eslint "src/**/*.{js,jsx,mjs}"` |
 | 移动端页面 (frontend-mobile/src) | 页面渲染冒烟：构建通过 ≠ 页面可打开 | `cd frontend-mobile && npm run smoke` |
 | Go (后端) | 编译通过 | `go build ./...` |
 | Go 单 Issue 验收 | **定向测试**（受影响包/符号）+ 编译冒烟；**不再逐 Issue 跑全量** | `go test ./<pkg> -run '<affected>' -count=1` + `go test ./... -run '^$' -count=1`（≈2–3 分钟） |
@@ -2093,7 +2093,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 
 ### 验证原则
 
-- **JS 修改**：必须针对**修改涉及的文件**执行 ESLint，确认无 `no-undef` 错误。不要求无 warning（如 `no-unused-vars`），但必须 0 `no-undef`。
+- **JS/MJS 修改**（含 `frontend-mobile/src/**/*.mjs`，覆盖范围见 `frontend-mobile/eslint.config.mjs` 的 `files`）：必须针对**修改涉及的文件**执行 ESLint，确认无 `no-undef` 错误。不要求无 warning（如 `no-unused-vars`），但必须 0 `no-undef`。
 - **移动端页面修改**：除 ESLint 外必须运行 `cd frontend-mobile && npm run smoke`，捕获渲染期 `TypeError`/`ReferenceError`（规则见 `docs/ops/page-smoke.md`）。
 - **Go 修改**：必须执行 `go build .` 确认编译通过。
 - **预生产发布后**：必跑 `scripts/prerelease-smoke/`（API + 页面渲染）。判定只看 `RESULT: PASS` 与 `PASS=n FAIL=0`；`SKIP:playwright-missing` / `SKIP:chromium-missing`（exit 78）**不得**当作 PASS 或 FAIL。该冒烟 API 全 stub / 无账号，**不覆盖业务正确性**（下单金额、支付回调、库存扣减、weapp 真机仍需人工）。

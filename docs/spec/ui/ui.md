@@ -715,7 +715,7 @@ setInterval(() => {
 - **员工上下文**：姓名下一行显示 `{商户名} · {网点名} · {职位}`（分隔符固定为 ` · `）。
 - **数据源**：`GET /users/me` 的 `tenant_name`（后端按组织锚链解析 `merchants.name`，锚链与歧义口径见 `docs/spec/api/api.md` §2.4.1，#2734）与 `site_name`（JWT `oid` → `sites.name`，#2449）；前端不得自拼组织查询。
 - **回退**：缺任一组织段 → 只显示另一项；两者都缺 → 只显示职位；**禁止**渲染 `undefined`/`null`，也禁止出现前导/尾随 ` · `。
-- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；`site_admin` **隐含 `site_member`**，不并列展示「管理员 · 员工」（#2838）；无匹配角色 → 员工；非员工 → 顾客。
+- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；`site_admin` **隐含 `site_member`**，不并列展示「管理员 · 员工」（#2838）；无匹配角色 → 员工；非员工 → 顾客。**#2849**：职位 = `role` ∪ 网点角色 ∪ `functional_roles`（单一 owner：`utils/identity.js`）；**商户级技师**（relation `role=repair_technician`、`fn_roles` 为空）显示「维修师傅」，不得回退成「员工」。
 - **双端一致**：H5（`pages/Profile.jsx`）与 weapp（`pages-weapp/Profile.jsx`）同文案、同顺序，统一由 `frontend-mobile/src/utils/identity.js` 的 `identityBadgeText()` 产出（禁止页面各自拼口径）。weapp 多身份顾客的「顾客」徽标 H5 无（H5 无 `login_contexts`），登记为 `docs/cases/h5-weapp-differences.md` A23。
 - **可见性（#2502 D6）**：徽标仅在员工上下文显示——JWT `role` 非空且非 `USER`/`GUEST`（与 weapp `isStaff`、后端 `GetBusinessRole` 同口径，`isStaffBadgeVisible()`）。遗留 token 即使 `oid`/`tid` 非空但 `role=USER`，两端都不得显示商户/网点名。
 
@@ -959,12 +959,16 @@ API 来源：
 
 **顾客侧警告条**（`id_verify_status != verified` 且订单未发货时展示，**不阻断提交**）:
 
+**实现归属（#3105）**：两端共用同一组件 `frontend-mobile/src/components/VerifyWarningBar.jsx`，以 `surface` 入参区分形态（`'checkout'` 默认 / `'order'`）；H5 `/checkout` 与 weapp 结算页（`pages-weapp/checkout`，单件 + 批量）展示同文案同操作，不各写一份提示条。
+
 | 位置 | 触发状态 | 文案 | 操作 |
 |------|---------|------|------|
-| `/checkout`（确认订单页） | none/uploaded/rejected | 「请先完成实名核身，以免影响发货」 | 「去核身」→ 编辑资料页 |
-| `/checkout`（确认订单页） | pending_review | 「实名认证审核中，请等待审核通过后再下单」（**不阻断提交**，但下单/发货被 40310 拦截） | 「查看审核状态」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | none | 「请先完成实名认证与证件上传后才能下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | uploaded | 「实名认证审核中，审核通过后才能下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | rejected | 「实名核身审核未通过，请重新采集后下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | pending_review | 「实名认证审核中，请等待审核通过后再下单」（**不阻断提交**，但下单/发货被 40310 拦截；#3105 实现） | 「查看审核状态」→ 编辑资料页 |
 | `/order/:id`（订单详情，未发货） | none/uploaded/rejected | 同 checkout | 同上 |
-| `/order/:id`（订单详情，未发货） | pending_review | 「实名认证审核中」 | — |
+| `/order/:id`（订单详情，未发货） | pending_review | 「实名认证审核中」（#3105 实现） | — |
 | `/order/:id`（已发货） | 任意 | 不展示（履约已开始） | — |
 | verified | 任意 | 无警告 | — |
 
@@ -1061,7 +1065,7 @@ API 来源：
 | 🪪 证件照管理 | `!isGuest` / 全员 | `/pages-weapp/profile/edit/index?section=id-photo` / `/profile/edit?section=id-photo`（定位到证件照区块） |
 | ✉️ 系统通知 | `!isGuest` / 全员 | `/pages-weapp/messages/index` / `/messages` |
 | 🧾 申请发票 | `!isStaff && !isGuest` / 顾客 | `/pages-weapp/invoice/index` / `/content?key=invoice` |
-| 🤝 加入商户 | **仅存在对我的 pending 定向邀请**（`pendingInvites.length > 0`；请求失败一律隐藏，#2216） | 打开 `JoinSiteModal`（列待接受邀请 → 一键接受，无需输入码） |
+| 🤝 加入商户 | **仅存在对我的 pending 定向邀请**（`pendingInvites.length > 0`；请求失败一律隐藏，#2216）；**行尾显示合并后的条目数角标**（#3087） | 打开 `JoinSiteModal`（按合并条目展示待接受邀请 → 一键接受，无需输入码） |
 | 💼 商务合作 | 全员 | `/pages-weapp/content/index?key=cooperation` / `/content?key=cooperation` |
 | 📞 联系我们 | 全员 | `/pages-weapp/content/index?key=contact_us` / `/content?key=contact_us` |
 | ℹ️ 关于 | 全员 | `/pages-weapp/about/index` / `/about` |
@@ -1071,6 +1075,8 @@ API 来源：
 > **证件照上传直达（#2239）**：人脸识别页「去上传身份证」不再仅回退，而是跳转「编辑资料 → 证件照」区块（`?section=id-photo` 自动滚动定位）；个人中心新增「🪪 证件照管理」入口，解决现有用户无独立上传入口的问题。
 >
 > **「加入商户」文案与条目展示（#2222）**：受邀人收到的是**商户**的邀请（注明网点）——入口/弹窗标题为「加入商户」；**网点级受邀条目**展示「商户名（网点名）· 角色」（`merchant_name` 由 `GET /user/invitations/pending` 下发；缺失时回退网点名）。显隐门控、🤝 图标、一键接受机制不变（#2216）。
+>
+> **「加入商户」合并条目与数量角标（#3087）**：「加入商户」行尾显示**合并后的条目数**角标；弹窗按合并条目展示——同一商户有网点级邀请时，商户级 `merchant_member` 不单独占一条（1 条网点级 = 1 个岗位条目），计数与「我的」tab 角标同口径（见 §2.20）。仅商户级邀请时保留 1 条「商户成员」；商户无法唯一解析（歧义/悬空网点）时不合并，两条各自展示。
 
 > **设置登录账号（#2446）**：weapp-only 页面 `pages-weapp/credentials/index`，仅当 `/users/me` 返回 `needs_credentials=true` 时在个人中心显示；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。
 
@@ -1136,6 +1142,12 @@ API 来源：
 - **下单校验**：
   - 未登录 → 跳转登录页，登录后返回购物车
   - 已登录 → 选中乐器进入结算页，调用批量下单 API
+  - **批量结算取数（#3108，用户可见契约；判定唯一源 `frontend-mobile/src/utils/checkoutSelection.mjs`，H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 共用同一份判定，禁止各写一份）**：
+    - 结算页只包含勾选项：购物车页写入快照 `cart_checkout`（`selected_ids` + 全量购物车指纹 `cart_sig`），结算页把 `selected_ids` 回流到**当前购物车行**（价格/租期取现值，**不得**直接使用快照内的条目副本）
+    - `cart_sig` 存在且与当前购物车不匹配（勾选后购物车变过）→ **整体退回全量**，不得「交集结算」
+    - 无快照（登录回跳 `post_auth_redirect=/checkout`、深链、历史链接）→ 全量
+    - 旧格式快照（只有 `items`，无 `selected_ids` / `cart_sig`）与当前购物车无交集 → 整体退回全量（与指纹不匹配同口径；购物车本身为空时仍为空态）
+    - 批量下单成功后两副本都删除 `cart_checkout`（H5 / weapp 同语义）；勾选 0 件时「去结算」保持 disabled
 - **数据持久化**：用户隔离存储：
   - 游客：key `cart`
   - 已登录：key `cart_{user_id}`
@@ -1582,14 +1594,17 @@ API 来源：
 
 ---
 
-### 2.20 移动端个人中心未读角标
+### 2.20 移动端个人中心角标（「我的」tab）
 
-**组件**: `frontend-mobile/src/pages/Profile.jsx` + `frontend-mobile/src/components/BottomNav.jsx`
+**组件**: `frontend-mobile/src/pages/Profile.jsx` + `frontend-mobile/src/pages-weapp/Profile.jsx` + `frontend-mobile/src/utils/profileBadge.mjs` + `frontend-mobile/src/components/BottomNav.jsx`
 
 **功能**:
 - `BottomNav` 新增 `badges` prop: `{ tabKey: number }`
-- 有未读时在图标右上角显示红圈数字（>99 显示 `99+`）
-- Profile.jsx 在页面加载、每次页面显示（weapp `useDidShow`）、以及收到事件总线 `unreadSync` 时获取未读数，传给 BottomNav 的 profile Tab
+- 有数字时在图标右上角显示红圈数字（>99 显示 `99+`）
+- **「我的」tab 数字 = 个人中心页可见数字徽标之和**（#3087 D3，两端共用纯函数 `profileBadgeTotal`）：
+  `未读消息 + 待处理邀请（合并条目数） + 待报价（仅 isStaff && isTech） + （顾客）待支付 + 服务中`；
+  **员工同样计入**（不再恒 0 —— 旧口径 `isStaff ? 0 : unreadCount` 已废止），订单计数只在顾客分支计入
+- Profile 在页面加载、每次页面显示（weapp `useDidShow` / H5 `useDidShow`）、以及收到事件总线 `unreadSync` 时刷新未读数，与邀请/订单/待报价徽标共同参与求和
 - `markRead` / `markAllRead`（消息中心）与打开详情自动已读（MessageDetail）成功后经 `eventBus.emit('unreadSync')` 即时同步未读角标（H5/weapp 双端）
 - 跳转消息列表后未读清零
 
@@ -2811,10 +2826,10 @@ const handleSyncUsersFromIAM = async () => {
 **组件**: `frontend-pc/src/components/SiteMemberManagement.jsx`
 
 网点管理员在人员管理页面通过行内 `Select` 下拉为成员分配角色。下拉选项实时从 `GET /admin/roles` 获取：
-- 3 个标准角色（网点管理员/网点员工/维修工程师）
+- 2 个网点标准角色（网点管理员/网点员工）
 - 商户管理员创建的自定义角色（全商户可见）
 
-选择角色后调用 `PUT /sites/:id/members/:user_id`（body `{role}`）实时更新；角色下拉来源 `GET /admin/roles`（过滤 `site_admin`/`site_member`/`repair_technician`）。
+选择角色后调用 `PUT /sites/:id/members/:user_id`（body `{role}`）实时更新；角色下拉来源 `GET /admin/roles`（过滤 `site_admin`/`site_member`）。**#2849**：网点角色下拉**不再包含** `repair_technician`（维修师傅是商户级角色）；技师由「人员管理 → 创建成员 → 维修师傅」（`user_type=repair_technician`）创建，网点域写入技师一律 `400` + `40002`。
 
 ---
 

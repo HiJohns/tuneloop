@@ -14,6 +14,7 @@ import IdPhotoUploader from '../components/IdPhotoUploader'
 import VerifyWarningBar from '../components/VerifyWarningBar'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
+import { CHECKOUT_SNAPSHOT_KEY, resolveCheckoutItems } from '../utils/checkoutSelection.mjs'
 import { isStaffRole } from '../utils/role'
 import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
@@ -864,8 +865,11 @@ function BatchCheckout({ navigate }) {
       return
     }
     const loadData = async () => {
-      const data = storage.getJSON('cart_checkout', storage.getJSON(getCartKey(), { items: [] })) || { items: [] }
-      setCartItems(data.items)
+      // #3108: 结算只包含本次勾选项。快照（cart_checkout）记录勾选意图 + 全量指纹，
+      // 这里回流到当前购物车行；无快照（登录回跳/深链）或指纹过期 → 整体退回全量。
+      const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
+      const snapshot = storage.getJSON(CHECKOUT_SNAPSHOT_KEY, null)
+      setCartItems(resolveCheckoutItems(cart.items, snapshot))
       try {
         const addrRes = await addressesApi.list()
         let addrList = []
@@ -1092,7 +1096,7 @@ function BatchCheckout({ navigate }) {
             const ids = new Set(cartItems.map(item => item.instrument_id || item.id))
             const cart = storage.getJSON(getCartKey(), { items: [] }) || { items: [] }
             storage.setJSON(getCartKey(), { items: cart.items.filter(item => !ids.has(item.instrument_id || item.id)) })
-            storage.removeItem('cart_checkout')
+            storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
             eventBus.emit('cartUpdated')
             // Keep /checkout in history so payment back button returns here (#1629)
             navigate(`/credit-assessment?order_id=${orders[0].order_id}`)

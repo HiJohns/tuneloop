@@ -351,6 +351,16 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 			role = r
 		}
 
+		// #2849 D4/D7：网点域成员新增不得写入技师（主角色或 roles 集合）。
+		// 守卫放在 core 内 → 普通网点（site_member.go AddMember）与中转入入口都覆盖；
+		// 中转侧既有 40001 口径由调用方在进入 core 前拦截，不改写其文案/错误码。
+		if site.Type != "transit" && services.ContainsTechnicianRole(role, memberEntryRoles(userEntry)) {
+			return res, &addMemberFail{http.StatusBadRequest, gin.H{
+				"code":    40002,
+				"message": services.SiteScopeTechnicianMessage,
+			}}
+		}
+
 		var count int64
 		db.Model(&models.SiteMember{}).
 			Where("tenant_id = ? AND site_id = ? AND user_id = ?", tenantID, siteID, userID).
@@ -445,6 +455,30 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 	}
 
 	return res, nil
+}
+
+// memberEntryRoles 提取 `POST /api/sites/:id/members` 的 user_ids 条目里的角色集合
+// （#2849 D7）：请求既可给 `role`（主角色），也可给 `roles`（全集），两种形态都必须参与
+// 「网点域禁止技师」判定。兼容 []interface{} 与 []string 两种 JSON 解码结果。
+func memberEntryRoles(entry map[string]interface{}) []string {
+	raw, ok := entry["roles"]
+	if !ok || raw == nil {
+		return nil
+	}
+	switch v := raw.(type) {
+	case []string:
+		return v
+	case []interface{}:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	default:
+		return nil
+	}
 }
 
 // mergeSiteMemberRoles 计算改主角色后的角色全集（#2482）。

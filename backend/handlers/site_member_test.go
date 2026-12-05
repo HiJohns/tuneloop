@@ -70,14 +70,15 @@ func TestUpdateMemberRole_MultiRoleSaveReadBack(t *testing.T) {
 	db := database.GetDB()
 	router := newUpdateMemberRoleRouter(t, tenantID)
 
+	// #2849：网点域不再允许 repair_technician，多角色回读改用 site_admin 验证。
 	w := putMemberRole(t, router, siteID, userID,
-		`{"role":"site_member","roles":["site_member","repair_technician"]}`)
+		`{"role":"site_member","roles":["site_member","site_admin"]}`)
 	require.Equal(t, http.StatusOK, w.Code)
 
 	var m models.SiteMember
 	require.NoError(t, db.Where("site_id = ? AND user_id = ?", siteID, userID).First(&m).Error)
 	assert.Equal(t, "site_member", m.Role, "主角色")
-	assert.ElementsMatch(t, []string{"site_member", "repair_technician"}, m.Roles, "角色全集回读一致")
+	assert.ElementsMatch(t, []string{"site_member", "site_admin"}, m.Roles, "角色全集回读一致")
 }
 
 func TestUpdateMemberRole_NormalizesAndDedupes(t *testing.T) {
@@ -85,16 +86,16 @@ func TestUpdateMemberRole_NormalizesAndDedupes(t *testing.T) {
 	db := database.GetDB()
 	router := newUpdateMemberRoleRouter(t, tenantID)
 
-	// 乱序 + 重复：主角色置首，集合去重
+	// 乱序 + 重复：主角色置首，集合去重（#2849：第二角色改用 site_admin）
 	w := putMemberRole(t, router, siteID, userID,
-		`{"role":"repair_technician","roles":["site_member","repair_technician","site_member"]}`)
+		`{"role":"site_admin","roles":["site_member","site_admin","site_member"]}`)
 	require.Equal(t, http.StatusOK, w.Code)
 
 	var m models.SiteMember
 	require.NoError(t, db.Where("site_id = ? AND user_id = ?", siteID, userID).First(&m).Error)
-	assert.Equal(t, "repair_technician", m.Role, "role 为主角色")
+	assert.Equal(t, "site_admin", m.Role, "role 为主角色")
 	assert.Len(t, m.Roles, 2, "去重后 2 个角色")
-	assert.ElementsMatch(t, []string{"site_member", "repair_technician"}, m.Roles)
+	assert.ElementsMatch(t, []string{"site_member", "site_admin"}, m.Roles)
 }
 
 func TestUpdateMemberRole_LegacyRoleOnly(t *testing.T) {

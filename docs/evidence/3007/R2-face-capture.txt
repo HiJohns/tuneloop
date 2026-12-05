@@ -1,0 +1,18 @@
+# build=1.0.db961f04b # commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1 # dirty=false
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-3007/frontend-mobile
+
+stdout | scripts/page-smoke/id-photo-upload-3007.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+FACE_CHOOSE_TOAST=1
+FACE_SILENT_CATCH=0
+FACE_PICK_PREVIEW=1
+ ✓ scripts/page-smoke/id-photo-upload-3007.test.jsx (5 tests | 4 skipped) 128ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
+   Start at  05:11:49
+   Duration  2.46s (transform 445ms, setup 54ms, collect 801ms, tests 128ms, environment 727ms, prepare 206ms)
+

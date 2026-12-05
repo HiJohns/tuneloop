@@ -289,7 +289,7 @@ func TestUpdateSiteMemberRole2815_PendingSiteMemberMultiRole(t *testing.T) {
 
 	r := roleTestRouter2815(NewSiteMemberHandler().UpdateMemberRole, http.MethodPut, "/api/sites/:id/members/:uid", tenantID)
 	w := putJSON2815(t, r, "/api/sites/"+siteID+"/members/"+localUserID,
-		`{"role":"site_member","roles":["site_member","repair_technician"]}`)
+		`{"role":"site_member","roles":["site_member","site_admin"]}`)
 	require.Equal(t, http.StatusOK, w.Code, "pending 改角色不得失败：%s", w.Body.String())
 
 	roles := deferredOf(t, w.Body.Bytes(), "data", "deferred_roles")
@@ -307,7 +307,7 @@ func TestUpdateSiteMemberRole2815_PendingSiteMemberMultiRole(t *testing.T) {
 
 	var m models.SiteMember
 	require.NoError(t, database.GetDB().Where("site_id = ? AND user_id = ?", siteID, localUserID).First(&m).Error)
-	assert.ElementsMatch(t, []string{"site_member", "repair_technician"}, m.Roles)
+	assert.ElementsMatch(t, []string{"site_member", "site_admin"}, m.Roles)
 
 	t.Logf("SITE_MEMBER_HTTP=%d", w.Code)
 	t.Logf("SITE_MEMBER_DEFERRED=%d", len(roles))

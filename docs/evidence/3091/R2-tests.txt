@@ -1,0 +1,61 @@
+# build=1.0.70300bb36bb0 # commit=70300bb36bb03ce16af81084d71e60e48e8082fe # dirty=false
+GENERATED_AT_HEAD=70300bb36bb03ce16af81084d71e60e48e8082fe
+FIX_REF=70300bb36bb03ce16af81084d71e60e48e8082fe
+# test: === RUN   TestPublicMessages3091
+# test: --- PASS: TestPublicMessages3091 (0.95s)
+# test:     --- PASS: TestPublicMessages3091/lookup_sn_required (0.00s)
+# test:     --- PASS: TestPublicMessages3091/pricing_v2_not_found (0.00s)
+# test:     --- PASS: TestPublicMessages3091/media_not_found (0.00s)
+# test:     --- PASS: TestPublicMessages3091/display_media_not_found (0.00s)
+# test:     --- PASS: TestPublicMessages3091/upload_no_file (0.00s)
+# test:     --- PASS: TestPublicMessages3091/upload_bad_type (0.00s)
+# test:     --- PASS: TestPublicMessages3091/upload_too_large (0.02s)
+# test:     --- PASS: TestPublicMessages3091/no_legacy_ascii (0.00s)
+# test: ok  	tuneloop-backend/handlers	2.739s
+# gtg: TESTS_EXECUTED=9
+# gtg: TESTS_PASSED=9
+# gtg: TESTS_SKIPPED=0
+# gtg: ZERO_CASE_GUARD=PASS
+# gtg: GUARD_LOG_MODE=verbose
+# regression: [heavy-lock] lock_acquired scope=host slot=0 node=opencode-1376864 at_ms=1796450954254 wait_ms=113334
+# regression: [heavy-lock] acquired scope=host slot=0 node=opencode-1376864 wait_ms=113334
+# regression: ok  	tuneloop-backend/handlers	2.904s
+# regression: ZERO_CASE_GUARD_LOG=/tmp/opencode/tuneloop/wt-3091/tmp/gobuild/gtg/go-test.nytaNQ.log
+# regression: TESTS_EXECUTED=1
+# regression: TESTS_PASSED=1
+# regression: TESTS_SKIPPED=0
+# regression: NONVERBOSE_OK_LINES=1
+# regression: NONVERBOSE_NO_TESTS_TO_RUN=0
+# regression: NONVERBOSE_NO_TEST_FILES=0
+# regression: GUARD_LOG_MODE=non-verbose
+# regression: ZERO_CASE_GUARD=PASS
+# regression: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796450973076 hold_ms=18822
+# gtg: TESTS_EXECUTED=1
+# gtg: TESTS_PASSED=1
+# gtg: TESTS_SKIPPED=0
+# gtg: NONVERBOSE_OK_LINES=1
+# gtg: NONVERBOSE_NO_TESTS_TO_RUN=0
+# gtg: NONVERBOSE_NO_TEST_FILES=0
+# gtg: GUARD_LOG_MODE=non-verbose
+# gtg: ZERO_CASE_GUARD=PASS
+# neg-red:     --- FAIL: TestPublicMessages3091/lookup_sn_required (0.00s)
+# neg-red:     --- FAIL: TestPublicMessages3091/pricing_v2_not_found (0.00s)
+# neg-red:     --- FAIL: TestPublicMessages3091/media_not_found (0.00s)
+# neg-red:     --- FAIL: TestPublicMessages3091/display_media_not_found (0.00s)
+# neg-red:     --- FAIL: TestPublicMessages3091/upload_no_file (0.00s)
+# neg-red:     --- FAIL: TestPublicMessages3091/upload_bad_type (0.00s)
+# neg-red:     --- FAIL: TestPublicMessages3091/upload_too_large (0.02s)
+# neg-red:     --- FAIL: TestPublicMessages3091/no_legacy_ascii (0.00s)
+# 修前形态下的失败子用例数：8（应为 8；0 表示断言对旧英文文案不敏感）
+CASES_PASSED=8
+CASES_FAILED=0
+REGRESSION_EXIT=0
+GO_TEST_EXIT=0
+NEG_RED_EXIT=1
+NEG_RED_FAILED_CASES=8
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

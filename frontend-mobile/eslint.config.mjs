@@ -70,7 +70,7 @@ export default [
     ignores: ["dist/**", "dist-h5/**", "dist-weapp/**", "node_modules/**", "src/mp_ecard_sdk/**", "**/*.test.js", "**/*.test.jsx"],
   },
   {
-    files: ["**/*.{js,jsx}"],
+    files: ["**/*.{js,jsx,mjs}"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

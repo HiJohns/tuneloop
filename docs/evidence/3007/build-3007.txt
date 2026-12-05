@@ -1,0 +1,11 @@
+# build=1.0.051c28287 # commit=051c2828701164559d7fb882492a33cf0cfa4e9b # dirty=false
+NODE=v22.23.5
+H5_BUILD_EXIT=0
+dist/index.html                     0.56 kB │ gzip:   0.36 kB
+✓ built in 14.57s
+WEAPP_BUILD_EXIT=0
+  Compiled successfully in 41.54s
+WXML_NATIVE_TAG_HITS=0
+
+H5_DIST_INDEX=frontend-mobile/dist/index.html
+WEAPP_DIST_APP=frontend-mobile/dist-weapp/app.json

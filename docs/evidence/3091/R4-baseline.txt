@@ -1,0 +1,30 @@
+# build=1.0.70300bb36bb0 # commit=70300bb36bb03ce16af81084d71e60e48e8082fe # dirty=false
+GENERATED_AT_HEAD=70300bb36bb03ce16af81084d71e60e48e8082fe
+FIX_REF=70300bb36bb03ce16af81084d71e60e48e8082fe
+# 基线新增键（应为空）：
+# 本批 11 键中已从基线删除的数量：11
+# 本批键仍留在基线中的（应为空）：
+# 修后 public.go 残留 ASCII 行：0
+# 修后 api.go HandleUpload 残留 ASCII 行：0
+# api.go admin/staff 分支 ASCII 行数：修前=17 修后=17
+# api.go admin/staff 分支 ASCII 次数：修前=18 修后=18
+# L1 键 'instrument not found' 剩余发射方文件数：9
+# L1 键 'instrument id is required' 剩余发射方文件数：7
+# L1 键 'sn is required' 剩余发射方文件数：1
+# L1 键 'failed to query pricing config' 剩余发射方文件数：2
+# 前端映射文件中被删除的 L1 键数：0
+BASELINE_ADDED_ROWS=0
+BASELINE_REMOVED_ROWS=11
+PUBLIC_FILE_ASCII_ROWS=0
+UPLOAD_BLOCK_ASCII_ROWS=0
+ADMIN_API_ROWS_UNCHANGED=17
+ADMIN_API_OCC_UNCHANGED=18
+L1_KEYS_KEPT=4
+L1_KEYS_WITH_EMITTERS=4
+FRONTEND_KEYS_REMOVED=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

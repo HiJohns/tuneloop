@@ -536,11 +536,12 @@ Body：`{ "role": "site_admin" | "site_member" }`
 |------|----|------|
 | `POST /api/user/accept-invite` | `userOptionalAuth` | （**遗留**：#2216 起匿名邀请码已下线，无移动端入口，保留接口兼容）**本人**用码接受 `{code}` → IAM `BindUserToOrganization(本人 IAMSub, org, role)` + 本地 `site_members`；码一次性、限时 |
 | `POST /api/sites/:id/invites/send` | 管理员 | **#2052 邀请通知**：对既有用户（按 `identifier` 手机/邮箱定位）发起加入邀请，body `{identifier, role}` → 20100 `{invite_id, invitee_name, site_id, role}`；已是本网点成员 → `40900`；无此账户 → `40404`。同时写入 `staff_invite` 系统通知 |
-| `GET /api/user/invitations/pending` | `userOptionalAuth` | **#2216**：我的待接受**定向**邀请（匹配 `invitee_user_id = 我`，或未认领时 `invitee_identifier ∈ {我的手机, 我的邮箱}`）；**不含邀请码**；未登录返回空列表。**#2222**：响应新增 `merchant_name`——网点级邀请解析商户名（展示「商户名（网点名）· 角色」），商户/平台级等于 `name`（向后兼容，缺失回退网点名） |
+| `GET /api/user/invitations/pending` | `userOptionalAuth` | **#2216**：我的待接受**定向**邀请（匹配 `invitee_user_id = 我`，或未认领时 `invitee_identifier ∈ {我的手机, 我的邮箱}`）；**不含邀请码**；未登录返回空列表。**#2222**：响应新增 `merchant_name`——网点级邀请解析商户名（展示「商户名（网点名）· 角色」），商户/平台级等于 `name`（向后兼容，缺失回退网点名）。**#3087**：响应新增 `merchant_id`（`merchants.id`，未解析为空）、`group_key`（合并组键）、`group_count`（合并后条目数）、`group_invite_ids`（同组底层邀请 id，供 #3088 选择 sibling）、`data.count`（合并后条目总数）；同商户合并见下方「#3087 合并口径」 |
 | `POST /api/user/invitations/:id/accept` | `userOptionalAuth` | **#2052**：被邀请人本人接受 → 校验「处理人 = `invitee_user_id`」（#2216 起同时接受未认领的 `invitee_identifier` 匹配并在接受时**认领**，否则 `40300`）→ 复用绑定逻辑（IAM + `site_members`）；幂等 |
 | `POST /api/user/invitations/:id/reject` | `userOptionalAuth` | **#2052**：被邀请人本人拒绝 → `status=rejected` |
 
 - **#2216**：**只认定向邀请**——移动端「加入网点」入口仅在有 pending 定向邀请时显示，一键接受；匿名邀请码签发端点 `POST /api/sites/:id/invites` 已下线（`CreateSiteInvite` 已移除）
+- **#3087 合并口径**（Owner D1/D2）：同一商户只展示**真正发起邀请的岗位（网点级）**条目——①同商户存在网点级条目时抑制商户级 `merchant_member`（该 id 仍出现在同组 `group_invite_ids`）；②每个网点级邀请 = 一条岗位条目；③仅有商户级时保留 1 条「商户成员」；④商户无法唯一解析（0 行 / ≥2 行 / 名称为空 / 网点悬空）→ 不合并：`merchant_id=""`、`group_key="invite:<id>"`；⑤`data.count` 与 `group_count` 一律按**合并后的条目数**计，不按 `staff_invites` 行数；`merchant_staff` / `repair_technician` / `platform_staff` 承载各自角色授予，不抑制。
 - **#2230**：孤儿端点 `GET /api/sites/:id/invites`（`ListSiteInvites`，前端无调用）已删除；待接受邀请列表统一走 `GET /api/user/invitations/pending` / `GET /api/admin/invites`
 
 - **一人一号**：绑定对象恒为**调用者自己**的 IAMSub，无管理员代挂
@@ -716,9 +717,14 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | `password` | string | ≥8 位且含大写/小写/数字；IAM 更新后 bump `token_version`，响应 `data.relogin=true`，客户端必须重新登录 |
 | `name` / `nickname` / `phone` / `email` | string | 兼容既有资料更新；`email` 变更仍走 IAM 确认邮件 |
 | `id_photo_other_type` | string | 第二证件类型自报：`student` / `teacher` / `work` / `other`；仅在 `id_photo_other` 有值时接受；`id_photo_other_verified=true` 后用户不可覆盖 → `40900`（审核员仍可修正）；非法枚举 → `40002` |
+| `expect_iam_sub` | string | **目标身份声明（#2992）**：写入主体应等于该 IAM user id。仅当请求**写凭据**（`username` 或 `password` 非空）时校验；与会话 JWT `sub` 不一致 → `403` + `40304`（中文「当前登录的账号不是目标账号，请重新登录后再设置」），**不调用 IAM、不写本地**，只落 `audit_logs`（`action=user.credentials_identity_mismatch`）。省略该字段时按既有单会话语义执行（兼容旧客户端）；纯资料更新（姓名/昵称/证件等）不受该字段影响 |
 
 **响应**：`{code:20000, data:{status:"success", relogin?:true, username?:string, needs_credentials?:boolean}}`。
-**错误**：`40002` 用户名格式/密码规则；`40900` 用户名冲突；`40104` 未登录。
+**错误**：
+- `40002` 用户名格式/密码规则；
+- `40104` 未登录；
+- `40304` `expect_iam_sub` 与当前会话主体不一致（凭据写入被拒，需重新登录；不可重试）；
+- `40900` 凭据冲突，`message` 按字段中文化：`username` →「用户名已被占用，请换一个」、`email` →「邮箱已被占用，请换一个」、`phone` →「手机号已被占用，请换一个」、其它 409 →「资料与已有账号冲突，请检查用户名/邮箱/手机号」（不向前端透传 IAM 英文原文）。
 
 ### 2.5 影子用户同步
 
@@ -3154,7 +3160,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ```json
 {
   "code": 20000,
-  "message": "success",
+  "message": "下单成功",
   "data": {
     "order_id": "order-001",
     "amount": 2800,
@@ -3209,7 +3215,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ```json
 {
   "code": 20000,
-  "message": "success",
+  "message": "下单成功",
   "data": {
     "orders": [
       { "order_id": "order-001", "amount": 2800, "status": "reserved" },
@@ -5146,7 +5152,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 {
   "code": 20000,
   "data": { "available": false },
-  "message": "OCR service not configured"
+  "message": "证件识别服务未配置"
 }
 ```
 
@@ -7218,7 +7224,7 @@ GET /api/admin/dashboard/near-transfers
 | **bio** | string | 否 | **#2068/#2073**：简介（富文本 HTML）——**全类型**落 `users.bio`；`repair_technician` 另**双写** `technician_profiles.bio` |
 | position | string | 否 | 职位 |
 | site_id | string | 否 | 归属网点 ID |
-| role | string | 否 | 角色：site_member / site_admin / repair_technician |
+| role | string | 否 | 角色：site_member / site_admin（**网点域**，`#2849`）。技师为**商户级**角色：必须用 `user_type=repair_technician`（绑定商户根组织）；`site_staff` + `repair_technician` → `400 40002` |
 | password | string | 否 | 管理员设置的初始密码（8位+大写+小写+数字） |
 | auto_generate | bool | 否 | 自动生成密码（true时忽略 password 字段） |
 | force_password_change | bool | 否 | 首次登录强制修改密码 |
@@ -7230,6 +7236,8 @@ GET /api/admin/dashboard/near-transfers
 | `site_staff`（缺省，既有行为） | 网点（`site_id` 必填） | `site_members` |
 | `repair_technician` | **直属商户**（绑定商户根组织，忽略 `site_id`） | `technician_profiles`（含 `bio`；响应返回 `technician_profile_id` 供照片上传） |
 | `merchant_direct` | **直属商户** | `merchant_members` |
+
+**#2849 网点域禁止技师（修复目标口径）**: 技师是**商户级**角色（`D1/D4`）。网点域写入 `repair_technician`（`POST /users` 的 `site_staff`、`POST /sites/:id/members`、`PUT /sites/:id/members/:uid`、`POST /sites/:id/members/apply`、`POST /sites/:id/invites/send`、`POST /user/accept-invite`、`POST /user/invitations/:id/accept`，以及 IAM `user.activated` 回调命中网点级技师邀请）一律 `400` + `40002`（文案「维修师傅为商户级角色，请由商户管理员创建」），且**不调用 IAM、不写 `site_members`、邀请保持 `pending`**。商户级技师（`user_type=repair_technician` 或 `POST /admin/merchants/:id/invites` 的 `kind=repair_technician`，`site_id IS NULL`）保持放行。
 
 - 本地落库（users + 归属记录）**单事务**；失败回滚 IAM 侧（Unbind + DeleteUser），消除「建了用户但档案失败」半态
 - **唯一性冲突**（phone/email/username）：
@@ -7419,7 +7427,7 @@ username,name,email,phone,site,role
 zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ```
 
-**IAM 关系角色（#2540）**: `role` 列经 `services.ToIAMRole` 映射后写入 IAM 组织关系——`site_member`→`STAFF`、`site_admin`→`ADMIN`、`merchant_admin`→`OWNER`、`repair_technician`→`repair_technician`；**无法识别/空值回落 `STAFF`**（白名单 `NormalizeIAMRelationRole`）。业务角色字面量（`site_member` 的业务码 `user`、`organization_admin`、`tenant_admin`、小写 `staff`）**不得**写入 IAM 关系——beaconiam 侧对未知关系角色按「权限 None」处理。
+**IAM 关系角色（#2540）**: `role` 列经 `services.ToIAMRole` 映射后写入 IAM 组织关系——`site_member`→`STAFF`、`site_admin`→`ADMIN`、`merchant_admin`→`OWNER`、`repair_technician`→`repair_technician`；**无法识别/空值回落 `STAFF`**（白名单 `NormalizeIAMRelationRole`）。业务角色字面量（`site_member` 的业务码 `user`、`organization_admin`、`tenant_admin`、小写 `staff`）**不得**写入 IAM 关系——beaconiam 侧对未知关系角色按「权限 None」处理。**#2849**：`repair_technician` 只出现在**商户根组织**关系（网点域写入/邀请被 `400`+`40002` 拒绝）；导入侧同样不得借网点 `role` 制造网点级技师。
 
 **响应**:
 ```json

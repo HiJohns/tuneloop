@@ -21,16 +21,9 @@ backend/handlers/api.go	Failed to fetch categories	1
 backend/handlers/api.go	Failed to fetch category	1
 backend/handlers/api.go	Failed to fetch category children	1
 backend/handlers/api.go	Failed to fetch instruments	1
-backend/handlers/api.go	Failed to open uploaded file	1
-backend/handlers/api.go	Failed to save file: 	2
 backend/handlers/api.go	Failed to update category	1
 backend/handlers/api.go	Failed to update category sort	1
-backend/handlers/api.go	Invalid file type. Only JPEG, PNG, GIF, WebP, MP4, WebM, MOV, PDF allowed	1
-backend/handlers/api.go	No file uploaded	1
-backend/handlers/api.go	failed to decode image	1
-backend/handlers/api.go	failed to encode WebP	1
 backend/handlers/api.go	failed to fetch instrument: 	1
-backend/handlers/api.go	failed to read image	1
 backend/handlers/api.go	instrument id is required	1
 backend/handlers/api.go	instrument not found	1
 backend/handlers/appeal.go	appeal not found	2
@@ -38,8 +31,6 @@ backend/handlers/appeal.go	order not found	3
 backend/handlers/audit_log.go	audit log not found	1
 backend/handlers/audit_log.go	failed to export audit logs: 	1
 backend/handlers/audit_log.go	failed to query audit logs: 	1
-backend/handlers/audit_log.go	invalid request body	1
-backend/handlers/auth.go	invalid request body	1
 backend/handlers/billing.go	access denied	1
 backend/handlers/billing.go	failed to create settlement: 	1
 backend/handlers/billing.go	failed to query billing: 	1
@@ -54,7 +45,6 @@ backend/handlers/bulk_import.go	Only CSV files (.csv) are supported	2
 backend/handlers/bulk_import.go	Tenant ID is required	2
 backend/handlers/client_error.go	client error payload too large	1
 backend/handlers/client_error.go	failed to record client error	2
-backend/handlers/client_error.go	invalid client error payload	1
 backend/handlers/client_error.go	message is required	1
 backend/handlers/confirmation_session.go	Confirmed via IAM callback	1
 backend/handlers/confirmation_session.go	Rejected by user via IAM callback	1
@@ -80,11 +70,9 @@ backend/handlers/confirmation_session.go	session not found	1
 backend/handlers/confirmation_session.go	successfully confirmed and action executed	1
 backend/handlers/confirmation_session.go	successfully rejected	1
 backend/handlers/confirmation_session.go	tenant not authenticated	1
-backend/handlers/confirmation_session.go	token is required	1
 backend/handlers/confirmation_session.go	user not found	1
 backend/handlers/coupon_pricing.go	amount_cents must be >= 0	1
 backend/handlers/face_capture.go	user not found	2
-backend/handlers/face_review.go	action must be approve or reject	1
 backend/handlers/face_review.go	batch not found or already reviewed	1
 backend/handlers/face_review.go	failed to approve	1
 backend/handlers/face_review.go	failed to count history	1
@@ -108,7 +96,6 @@ backend/handlers/forwarding_session.go	failed to update status	5
 backend/handlers/forwarding_session.go	forwarding session not found	7
 backend/handlers/forwarding_session.go	last mile dispatched	1
 backend/handlers/forwarding_session.go	marked as lost	1
-backend/handlers/forwarding_session.go	missing tracking_company, tracking_number or logistics_fee	1
 backend/handlers/forwarding_session.go	ready	1
 backend/handlers/forwarding_session.go	received	1
 backend/handlers/forwarding_session.go	recovered	1
@@ -164,14 +151,13 @@ backend/handlers/iam_proxy.go	insufficient permissions	2
 backend/handlers/iam_proxy.go	q (search query) is required	1
 backend/handlers/iam_proxy.go	success	3
 backend/handlers/iam_proxy.go	sync completed	2
-backend/handlers/iam_proxy.go	tenant not authenticated	2
+backend/handlers/iam_proxy.go	tenant not authenticated	3
 backend/handlers/iam_proxy.go	user id is required	1
 backend/handlers/iam_proxy.go	user with same name, email, or phone already exists	1
 backend/handlers/iam_proxy.go	user_id and merchant_id are required	1
 backend/handlers/instrument.go	deposit_reduced cannot exceed deposit	2
 backend/handlers/instrument.go	deposit_reduced must be >= 0	3
 backend/handlers/instrument.go	deposit_reduced must be >= 0 when enabled	3
-backend/handlers/instrument.go	direction must be up or down	1
 backend/handlers/instrument.go	failed to check SN: 	1
 backend/handlers/instrument.go	failed to create instrument: 	1
 backend/handlers/instrument.go	failed to get instrument levels	1
@@ -187,7 +173,6 @@ backend/handlers/instrument.go	instrument is missing tenant_id	1
 backend/handlers/instrument.go	instrument not found	4
 backend/handlers/instrument.go	invalid category_id format: must be a valid UUID	1
 backend/handlers/instrument.go	invalid images format: 	2
-backend/handlers/instrument.go	invalid parameters: 	1
 backend/handlers/instrument.go	invalid pricing format: 	2
 backend/handlers/instrument.go	invalid specifications format: 	2
 backend/handlers/instrument.go	invalid stock_status. Valid values: available, reserved, shipping, rented, returning, maintenance, archived	1
@@ -207,7 +192,6 @@ backend/handlers/instrument_import.go	invalid fields: 	1
 backend/handlers/instrument_loss.go	access denied	2
 backend/handlers/instrument_loss.go	amounts must be >= 0	1
 backend/handlers/instrument_loss.go	an unresolved loss record exists	1
-backend/handlers/instrument_loss.go	description and responsible_party are required	1
 backend/handlers/instrument_loss.go	failed to count loss records	1
 backend/handlers/instrument_loss.go	failed to list loss records	1
 backend/handlers/instrument_loss.go	failed to record restore	1
@@ -215,7 +199,6 @@ backend/handlers/instrument_loss.go	failed to register loss	1
 backend/handlers/instrument_loss.go	failed to restore instrument	1
 backend/handlers/instrument_loss.go	instrument is already marked lost	1
 backend/handlers/instrument_loss.go	instrument not found or access denied	2
-backend/handlers/instrument_loss.go	invalid request	1
 backend/handlers/instrument_loss.go	loss record not found	1
 backend/handlers/instrument_loss.go	no open loss record	1
 backend/handlers/instrument_loss.go	paid rent record not found for refund	1
@@ -251,7 +234,6 @@ backend/handlers/instrument_media.go	instrument id and batch id are required	1
 backend/handlers/instrument_media.go	instrument id and storage_key are required	1
 backend/handlers/instrument_media.go	instrument id is required	4
 backend/handlers/instrument_media.go	instrument not found	3
-backend/handlers/instrument_media.go	invalid request	1
 backend/handlers/instrument_media.go	media not found	1
 backend/handlers/instrument_media.go	success	1
 backend/handlers/instrument_media.go	unsupported image format, use jpg/png/webp	1
@@ -302,7 +284,6 @@ backend/handlers/label.go	Failed to fetch source label names	1
 backend/handlers/label.go	Failed to fetch target label name	1
 backend/handlers/label.go	Failed to reject label	1
 backend/handlers/label.go	Failed to update source labels	1
-backend/handlers/label.go	Invalid request data	2
 backend/handlers/label.go	Label approved successfully	1
 backend/handlers/label.go	Label created successfully	1
 backend/handlers/label.go	Label rejected successfully	1
@@ -357,10 +338,8 @@ backend/handlers/notification.go	Failed to mark notification as read	1
 backend/handlers/notification.go	Failed to resolve user	5
 backend/handlers/notification.go	notification not found	2
 backend/handlers/notification.go	success	2
-backend/handlers/order.go	instrument not found	2
-backend/handlers/order.go	invalid request	1
-backend/handlers/order.go	order not found	12
-backend/handlers/order.go	order_id is required	8
+backend/handlers/order.go	order not found	4
+backend/handlers/order.go	order_id is required	3
 backend/handlers/order_terminate.go	order id is required	1
 backend/handlers/order_terminate.go	order not found	1
 backend/handlers/ownership.go	order id is required	3
@@ -424,14 +403,9 @@ backend/handlers/property.go	property not found	4
 backend/handlers/property.go	property_name (or property_id as property name) is required	2
 backend/handlers/property.go	source option not found	1
 backend/handlers/property.go	target value must be in confirmed status	1
-backend/handlers/public.go	failed to query pricing config	1
-backend/handlers/public.go	instrument id is required	3
-backend/handlers/public.go	instrument not found	3
-backend/handlers/public.go	sn is required	1
 backend/handlers/quote.go	failed to accept quote	1
 backend/handlers/quote.go	failed to create quote	1
 backend/handlers/quote.go	failed to update repair request	1
-backend/handlers/quote.go	invalid request	1
 backend/handlers/quote.go	only repair technicians may submit quotes	1
 backend/handlers/quote.go	only the reporter can accept a quote	1
 backend/handlers/quote.go	quote accepted	1
@@ -446,7 +420,6 @@ backend/handlers/registration_session.go	registration session expired, please re
 backend/handlers/registration_session.go	registration session not found or not pending	1
 backend/handlers/renewal.go	failed to create payment record	1
 backend/handlers/repair.go	at least one photo record is required before completing	1
-backend/handlers/repair.go	comment is required	1
 backend/handlers/repair.go	failed to accept repair	1
 backend/handlers/repair.go	failed to complete repair	1
 backend/handlers/repair.go	failed to create record	1
@@ -466,7 +439,6 @@ backend/handlers/repair.go	instrument is not repair_completed	2
 backend/handlers/repair.go	instrument must be in progress	1
 backend/handlers/repair.go	instrument must be pending or in progress	1
 backend/handlers/repair.go	instrument not found	8
-backend/handlers/repair.go	invalid request	1
 backend/handlers/repair.go	only site_admin can reassign	1
 backend/handlers/repair.go	only staff of this instrument's site can accept	1
 backend/handlers/repair.go	only staff of this instrument's site can reject	1
@@ -480,7 +452,6 @@ backend/handlers/repair.go	repair taken over	1
 backend/handlers/repair.go	the repair worker cannot accept their own repair	1
 backend/handlers/repair.go	the repair worker cannot reject their own repair	1
 backend/handlers/repair.go	worker is not a member of this instrument's site	1
-backend/handlers/repair.go	worker_id is required	1
 backend/handlers/repair.go	you do not belong to this instrument's site	1
 backend/handlers/repair_admin.go	appeal closed	1
 backend/handlers/repair_admin.go	appeal forwarded	1
@@ -488,21 +459,15 @@ backend/handlers/repair_admin.go	appeal is not in pending state	1
 backend/handlers/repair_admin.go	appeal is not under review	1
 backend/handlers/repair_admin.go	appeal not found	2
 backend/handlers/repair_admin.go	appeal under review	1
-backend/handlers/repair_admin.go	desensitized_description required	1
 backend/handlers/repair_admin.go	failed to create	1
-backend/handlers/repair_admin.go	forwarded_to required	1
 backend/handlers/repair_admin.go	id required	1
-backend/handlers/repair_admin.go	invalid request	1
 backend/handlers/repair_admin.go	not found	1
 backend/handlers/repair_config.go	check fee saved	1
-backend/handlers/repair_config.go	key and value required	1
 backend/handlers/repair_config.go	key is required	1
 backend/handlers/repair_config.go	merchant scope not found	5
 backend/handlers/repair_config.go	saved	2
 backend/handlers/repair_config.go	site id required	2
-backend/handlers/repair_config.go	value required	2
 backend/handlers/repair_request.go	accepted quote not found	2
-backend/handlers/repair_request.go	comment, photos, or video_url is required	1
 backend/handlers/repair_request.go	failed to complete repair	1
 backend/handlers/repair_request.go	failed to confirm receipt	1
 backend/handlers/repair_request.go	failed to create payment record	1
@@ -512,7 +477,6 @@ backend/handlers/repair_request.go	failed to create transit order	1
 backend/handlers/repair_request.go	failed to query	1
 backend/handlers/repair_request.go	id is required	1
 backend/handlers/repair_request.go	id required	1
-backend/handlers/repair_request.go	invalid request	4
 backend/handlers/repair_request.go	no accepted quote	1
 backend/handlers/repair_request.go	no accepted quote for rollback calculation	1
 backend/handlers/repair_request.go	no permission to add records to this request	1
@@ -539,10 +503,8 @@ backend/handlers/repair_request.go	repair completed	1
 backend/handlers/repair_request.go	repair request not found	1
 backend/handlers/repair_request.go	repair request received	1
 backend/handlers/repair_request.go	return shipping updated	1
-backend/handlers/repair_request.go	return_tracking_number required	1
 backend/handlers/repair_request.go	rollback settlement complete	1
 backend/handlers/repair_request.go	sn is required	1
-backend/handlers/repair_request.go	tracking_number required	1
 backend/handlers/repair_request.go	transit order not found	1
 backend/handlers/repair_request.go	transit process completed, repair request fanned out to controlled sites	1
 backend/handlers/repair_request.go	transit relay completed	1
@@ -550,7 +512,6 @@ backend/handlers/repair_request.go	updated	1
 backend/handlers/repair_request.go	you do not belong to the receiving site	1
 backend/handlers/repair_request.go	you do not belong to this repair site	2
 backend/handlers/repair_request.go	you do not belong to this transit site	2
-backend/handlers/repair_service.go	invalid request	2
 backend/handlers/role_manage.go	cannot assign permission you don't have: 	2
 backend/handlers/role_manage.go	cannot delete system role	1
 backend/handlers/role_manage.go	failed to create role in IAM: 	1
@@ -566,22 +527,24 @@ backend/handlers/role_manage.go	role deleted	1
 backend/handlers/role_manage.go	role is assigned to members, reassign them first	1
 backend/handlers/role_manage.go	role not found	2
 backend/handlers/role_manage.go	role updated	1
-backend/handlers/settings.go	invalid request body	2
-backend/handlers/settings.go	setting key is required	3
+backend/handlers/settings.go	setting key is required	4
 backend/handlers/setup.go	Failed to check system status: 	1
 backend/handlers/setup.go	Failed to create system admin: 	1
 backend/handlers/setup.go	System admin created. Redirecting to authentication...	1
 backend/handlers/setup.go	System already initialized	1
 backend/handlers/site.go	failed to check duplicate site name: 	1
 backend/handlers/site.go	failed to create site: 	1
+backend/handlers/site.go	failed to get site: 	1
 backend/handlers/site.go	failed to load site: 	2
+backend/handlers/site.go	failed to query nearby sites: 	1
 backend/handlers/site.go	failed to query sites: 	1
 backend/handlers/site.go	failed to update site: 	1
 backend/handlers/site.go	invalid manager_id format: 	1
 backend/handlers/site.go	invalid parent_id format: 	1
-backend/handlers/site.go	site id is required	2
+backend/handlers/site.go	lat and lng are required	1
+backend/handlers/site.go	site id is required	3
 backend/handlers/site.go	site name must not be empty	1
-backend/handlers/site.go	site not found	4
+backend/handlers/site.go	site not found	5
 backend/handlers/site.go	transit site not found or not a transit type	1
 backend/handlers/site.go	transit_site_id is required for controlled merchant	1
 backend/handlers/site_member.go	Failed to remove member: 	1
@@ -614,6 +577,7 @@ backend/handlers/technician_profile.go	authentication required	1
 backend/handlers/technician_profile.go	failed to count sessions	1
 backend/handlers/technician_profile.go	failed to create technician profile	1
 backend/handlers/technician_profile.go	failed to list technician profiles	1
+backend/handlers/technician_profile.go	failed to list technicians	1
 backend/handlers/technician_profile.go	failed to process image	1
 backend/handlers/technician_profile.go	failed to process thumbnail	1
 backend/handlers/technician_profile.go	failed to read file	1
@@ -623,18 +587,14 @@ backend/handlers/technician_profile.go	failed to update technician profile	1
 backend/handlers/technician_profile.go	failed to upload photo	1
 backend/handlers/technician_profile.go	failed to upload thumbnail	1
 backend/handlers/technician_profile.go	file required	1
-backend/handlers/technician_profile.go	invalid request	1
-backend/handlers/technician_profile.go	status must be active or inactive	1
+backend/handlers/technician_profile.go	technician not found	2
 backend/handlers/technician_profile.go	technician profile not found	3
 backend/handlers/technician_profile.go	updated	1
 backend/handlers/technician_profile.go	user is not in this merchant	1
 backend/handlers/technician_profile.go	user not found	1
-backend/handlers/technician_profile.go	user_id is required	1
-backend/handlers/transit_order.go	tracking number required	1
 backend/handlers/transit_route.go	deleted	1
 backend/handlers/transit_route.go	failed to create	1
 backend/handlers/transit_route.go	failed to delete	1
-backend/handlers/transit_route.go	invalid request	1
 backend/handlers/transit_site_admin.go	deactivated	1
 backend/handlers/transit_site_admin.go	failed to create transit site	1
 backend/handlers/transit_site_admin.go	failed to deactivate	1
@@ -645,12 +605,10 @@ backend/handlers/transit_site_admin.go	failed to load transit site	1
 backend/handlers/transit_site_admin.go	failed to remove member	1
 backend/handlers/transit_site_admin.go	failed to update member role	1
 backend/handlers/transit_site_admin.go	failed to update transit site	1
-backend/handlers/transit_site_admin.go	invalid request	1
 backend/handlers/transit_site_admin.go	member not found	2
 backend/handlers/transit_site_admin.go	removed	1
 backend/handlers/transit_site_admin.go	transit site not found	5
 backend/handlers/transit_site_admin.go	updated	2
-backend/handlers/user.go	invalid parameters	1
 backend/handlers/user_management.go	failed to grant points: 	1
 backend/handlers/user_management.go	failed to query users	2
 backend/handlers/user_management.go	failed to update user	1
@@ -662,12 +620,8 @@ backend/handlers/user_management_idcard.go	no fields provided	1
 backend/handlers/user_management_idcard.go	success	2
 backend/handlers/user_management_idcard.go	user not found	2
 backend/handlers/user_onboarding.go	invalid side, must be front or back	1
-backend/handlers/user_onboarding.go	user not found	7
-backend/handlers/user_points.go	user not found	2
-backend/handlers/user_rental.go	failed to query pricing config	3
-backend/handlers/user_rental.go	user sync failed	2
-backend/handlers/user_settlement.go	order not found	3
-backend/handlers/user_settlement.go	user sync failed	1
+backend/handlers/user_onboarding.go	user not found	4
+backend/handlers/user_settlement.go	order not found	1
 backend/handlers/user_staff.go	IAM assign role template failed: 	1
 backend/handlers/user_staff.go	IAM bind user to organization failed: 	1
 backend/handlers/user_staff.go	IAM set user permissions failed: 	1
@@ -692,7 +646,6 @@ backend/handlers/user_staff.go	failed to unbind user from organization: 	1
 backend/handlers/user_staff.go	failed to update user iam_sub: 	1
 backend/handlers/user_staff.go	failed to update user: 	1
 backend/handlers/user_staff.go	failed to update user: no row updated	1
-backend/handlers/user_staff.go	ids is required and must not be empty	1
 backend/handlers/user_staff.go	invalid id_card_no format, must be 18 digits (last may be X)	1
 backend/handlers/user_staff.go	invalid role, must be one of: site_member, site_admin, repair_technician, merchant_staff	1
 backend/handlers/user_staff.go	invalid user_type, must be one of: site_staff, repair_technician, merchant_direct	1
@@ -712,7 +665,6 @@ backend/handlers/user_staff.go	user ID is required	2
 backend/handlers/user_staff.go	user already activated	1
 backend/handlers/user_staff.go	user not found	7
 backend/handlers/user_staff.go	user token is required	1
-backend/handlers/user_staff.go	user_ids is required and must not be empty	1
 backend/handlers/user_staff.go	username is required	1
 backend/handlers/warehouse.go	can only assess damage for orders in returning status	1
 backend/handlers/warehouse.go	condition must be good or damaged	1
