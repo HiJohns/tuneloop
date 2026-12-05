@@ -5,7 +5,7 @@
   "commit": "72cca8e61295dde75a61dd4f9b66b87947e32f04",
   "dirty": false,
   "plan_sha256": "e0522324445ccbfec566636906d6c8ccfea630821fadcc15c32bea0cd5df4703",
-  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2849 (branch issue-2849, base origin/develop cbef1ae43); Go 定向测试连 Postgres 127.0.0.1:15433（handlers TestMain 自建 per-node 库；services 在事务内 AutoMigrate 并回滚）；R4/R5 为 vitest jsdom 真实 render / 纯函数表驱动 + R5 页面级 weapp Profile render（Node v22.23.5）；全部经 heavy-run 持 host 锁；无外部 IAM 依赖（httptest mock）；HEAD=72cca8e61295dde75a61dd4f9b66b87947e32f04（Round 2 审计返工 fix commit；前序 fix a987b5d69）",
   "rows": [
     {
