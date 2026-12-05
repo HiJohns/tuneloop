@@ -132,6 +132,13 @@ grep -rn --include='*.go' -F <旧串> backend/（排除测试文件）结果：
 ## Gate（本单）
 
 - Gate Scope: local；Gate-Board: #2450（全量 go test 由波次承担；本单只跑定向用例 + 编译冒烟）。
-- gate 报告写到 docs/evidence/3092/ 下的 pre-ready 报告文件，摘要由 gate-summary 输出到 Issue 评论。
+- Round 2 gate 命令（与 Round 1 同参数）：
+  `pre-ready-check.sh 3092 --summary-file docs/evidence/3092/work-summary.md
+  --changed-files docs/evidence/3092/changed-files.txt --evidence-file docs/evidence/3092/evidence.json
+  --affected-cmd "cd backend && go test ./handlers -run TestPublicMsgs3092 -count=1"
+  --report docs/evidence/3092/pre-ready-3092.json`
+- 结果：RESULT: PASS（pass=13 warn=1 fail=0 na=7）；P12 / P13 / P14 / P17 / P19 / P20 / P21 全 PASS；
+  残留 WARN 仅 P18（tooling_commit missing，legacy bundle，未写可选字段，与 Round 1 相同）。
+  报告：docs/evidence/3092/pre-ready-3092.json。
 
 *Model: DeepSeek V4.1 Flash 1017*
