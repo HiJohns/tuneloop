@@ -39,6 +39,10 @@ type addMemberUser struct {
 	Password            string `json:"password"`
 	AutoGenerate        bool   `json:"auto_generate"`
 	ForcePasswordChange bool   `json:"force_password_change"`
+	// #3122：网点管理员「添加成员」申请携带的员工信息（职位 / 富文本简介）。
+	// 仅落本地 users 缓存列（IAM 契约不变，bio 与 #2073 同口径）。
+	Position string `json:"position"`
+	Bio      string `json:"bio"`
 }
 
 type addMemberInput struct {
@@ -283,6 +287,15 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 				})
 			}
 
+			// #3122 R3：本地 users.role / roles 必须与 site_members.role 同源派生，
+			// 不再硬编码 "site_member"（否则申请「网点管理员」的成员在 users 侧
+			// 仍是 site_member，双源不一致）。
+			role := nu.Role
+			if role == "" {
+				role = "site_member"
+			}
+			derived := services.DeriveRoles(services.OrgLevelSite, services.ToIAMRole(normalizeRole(role)), []string{normalizeRole(role)})
+
 			localUser := models.User{
 				ID:       userResult.UserID,
 				IAMSub:   userResult.UserID,
@@ -295,16 +308,15 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 				Name:                createReq.Name,
 				Email:               createReq.Email,
 				Phone:               createReq.Phone,
-				Role:                "site_member",
+				Position:            strings.TrimSpace(nu.Position), // #3122：申请表单字段
+				Bio:                 nu.Bio,                         // #3122：富文本简介（本地列，#2073 口径）
+				Role:                derived.Primary,
+				Roles:               derived.All,
 				Status:              statusFromDirect(createReq.SkipActivation),
 				ForcePasswordChange: createReq.ForcePasswordChange,
 			}
 			if err := db.Create(&localUser).Error; err != nil {
 				log.Printf("[AddMember] Failed to create local user %s: %v", userResult.UserID, err)
-			}
-			role := nu.Role
-			if role == "" {
-				role = "site_member"
 			}
 			usersToProcess = append(usersToProcess, map[string]interface{}{
 				"user_id": userResult.UserID,

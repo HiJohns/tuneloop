@@ -72,8 +72,9 @@ func TestMemberInvite2114_ApplyCreatesPendingApprovalAndNotifies(t *testing.T) {
 	r, tid, siteID, _ := setupMemberInvite2114(t)
 	db := database.GetDB()
 
+	// #3122：申请体由 {identifier, role, note} 升级为结构化员工信息（不含密码）。
 	code, resp := doJSON(t, r, http.MethodPost, "/api/sites/"+siteID+"/members/apply",
-		`{"identifier":"p2@example.com","role":"site_member","note":"老员工"}`)
+		`{"name":"张三","username":"p2zhangsan","email":"p2@example.com","phone":"13800002114","position":"店员","role":"site_member","note":"老员工"}`)
 	require.Equal(t, http.StatusCreated, code, resp)
 	data := resp["data"].(map[string]interface{})
 	assert.Equal(t, "pending_approval", data["status"])
@@ -82,7 +83,9 @@ func TestMemberInvite2114_ApplyCreatesPendingApprovalAndNotifies(t *testing.T) {
 	require.NoError(t, db.Where("tenant_id = ? AND site_id = ?", tid, siteID).First(&inv).Error)
 	assert.Equal(t, "pending_approval", inv.Status)
 	assert.Equal(t, "site_member", inv.Kind)
-	assert.Equal(t, "p2@example.com", inv.InviteeIdentifier)
+	assert.Equal(t, "13800002114", inv.InviteeIdentifier, "#3122：邀请标识 = 手机号")
+	assert.Equal(t, "张三", inv.InviteeName)
+	assert.Contains(t, inv.RequestPayload, "p2zhangsan", "#3122：结构化字段落 request_payload")
 	assert.NotNil(t, inv.RequestedBy)
 
 	var notifCount int64
@@ -94,10 +97,11 @@ func TestMemberInvite2114_PendingCountApproveAndReject(t *testing.T) {
 	r, tid, siteID, _ := setupMemberInvite2114(t)
 	db := database.GetDB()
 
-	// 两笔申请
+	// 两笔申请（#3122：结构化「添加成员」申请）
 	for _, idf := range []string{"a@example.com", "b@example.com"} {
-		code, resp := doJSON(t, r, http.MethodPost, "/api/sites/"+siteID+"/members/apply",
-			`{"identifier":"`+idf+`","role":"site_member"}`)
+		body := `{"name":"成员","username":"u` + strings.ReplaceAll(idf, "@", "_") + `","phone":"138` +
+			strings.ReplaceAll(strings.ReplaceAll(idf, "@", ""), ".", "")[:6] + `","role":"site_member"}`
+		code, resp := doJSON(t, r, http.MethodPost, "/api/sites/"+siteID+"/members/apply", body)
 		require.Equal(t, http.StatusCreated, code, resp)
 	}
 
@@ -108,6 +112,11 @@ func TestMemberInvite2114_PendingCountApproveAndReject(t *testing.T) {
 	var invs []models.StaffInvite
 	require.NoError(t, db.Where("tenant_id = ?", tid).Order("created_at ASC").Find(&invs).Error)
 	require.Len(t, invs, 2)
+
+	// #3122 D5：本夹具不接 IAM，因此审批断言覆盖**存量申请**（request_payload 为空
+	// → 保持「审批 → 发邀请」旧语义）。结构化申请的「审批即建号」分支由
+	// member_invite_3122_test.go 的 R2（带 IAM 假服务器）覆盖。
+	require.NoError(t, db.Model(&models.StaffInvite{}).Where("id = ?", invs[0].ID).Update("request_payload", nil).Error)
 
 	// 同意 → pending
 	code, resp = doJSON(t, r, http.MethodPost, "/api/admin/invites/"+invs[0].ID+"/approve", `{}`)

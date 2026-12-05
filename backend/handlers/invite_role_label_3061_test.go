@@ -302,7 +302,9 @@ func TestInviteNotificationLabels3061(t *testing.T) {
 
 	// ── 申请通知（发给商户管理员）────────────────────────────────────────────
 	applyIdentifier := uuid.New().String()[:8] + "@apply.example.com"
-	applyBody := `{"identifier":"` + applyIdentifier + `","role":"site_member","note":"申请加入"}`
+	// #3122：申请体改为结构化员工信息（姓名 / 登录名 / 手机号必填，无密码字段）。
+	applyBody := `{"name":"申请成员3061","username":"apply3061` + uuid.New().String()[:8] +
+		`","email":"` + applyIdentifier + `","phone":"138` + uuid.New().String()[:8] + `","role":"site_member","note":"申请加入"}`
 	w := postJSON("/api/sites/"+siteID+"/members/apply", applyBody)
 	require.Equal(t, http.StatusCreated, w.Code, "apply body: %s", w.Body.String())
 

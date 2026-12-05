@@ -495,6 +495,9 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261128001, "users", "roles", "用户功能角色镜像列（#2626，派生自 IAM）"},
 	// #2773：IAM 孤儿台账（CreateUser 回滚 purge 失败：bind_failed/local_tx_failed）。
 	{20261202001, "iam_orphan_records", "", "IAM 孤儿台账表（#2773）"},
+	// #3122：网点管理员「添加成员」申请结构化字段 + 审批建号结果用户。
+	{20261205001, "staff_invites", "request_payload", "成员申请结构化字段列（#3122）"},
+	{20261205001, "staff_invites", "result_user_id", "审批建号结果用户列（#3122）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移

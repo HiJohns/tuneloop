@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -114,8 +115,36 @@ func hasPendingInvite(db *gorm.DB, tenantID, siteID, identifier string, inviteeU
 	return n > 0
 }
 
-// ApplySiteMembership POST /api/sites/:id/members/apply（#2114）
-// 网点管理员为**非本商户成员**（P2 已注册 / P3 未注册）提交加入申请，交商户管理员审批。
+// staffInviteApplyRoles 是网点域「添加成员」申请允许的角色（#3122 D4）。
+// 技师是商户级角色（#2849 已在更早分支拒绝），不进网点申请表单。
+var staffInviteApplyRoles = map[string]struct{}{
+	"site_member": {},
+	"site_admin":  {},
+}
+
+// staffInviteRequestMatches 判定存量/在途申请是否与本次申请指向同一人（#3122 去重）。
+//
+// 结构化申请按 request_payload 的 username / phone / email 比对；#3122 之前的存量
+// 申请只有 invitee_identifier（身份标识），按三字段逐字比对。
+func staffInviteRequestMatches(inv models.StaffInvite, username, phone, email string) bool {
+	norm := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+	same := func(a, b string) bool { return b != "" && norm(a) == norm(b) }
+
+	if payload := strings.TrimSpace(inv.RequestPayload); payload != "" {
+		var p models.StaffInviteRequestPayload
+		if err := json.Unmarshal([]byte(payload), &p); err == nil {
+			return same(p.Username, username) || same(p.Phone, phone) || same(p.Email, email)
+		}
+	}
+	return same(inv.InviteeIdentifier, username) || same(inv.InviteeIdentifier, phone) || same(inv.InviteeIdentifier, email)
+}
+
+// ApplySiteMembership POST /api/sites/:id/members/apply（#2114 / #3122）
+// 网点管理员为网点「添加成员」：填写完整员工信息提交申请，由商户管理员审批。
+//
+// #3122 语义变更：入参由 {identifier, role, note} 升级为完整员工信息
+// {name, username, email, phone, position, bio, role, note}，落 staff_invites.request_payload；
+// 审批通过（ApproveInvite）直接建号。**申请表不含密码**（D2）。
 func ApplySiteMembership(c *gin.Context) {
 	siteID := c.Param("id")
 	ctx := c.Request.Context()
@@ -127,7 +156,15 @@ func ApplySiteMembership(c *gin.Context) {
 	}
 
 	var req struct {
+		// Identifier 保留：bindmsg 的字段级类型报错（bind_scoped_2883）依赖它的存在。
+		// 新客户端不再提交该字段（改为结构化字段），旧客户端仍可提交。
 		Identifier string `json:"identifier"`
+		Name       string `json:"name"`
+		Username   string `json:"username"`
+		Email      string `json:"email"`
+		Phone      string `json:"phone"`
+		Position   string `json:"position"`
+		Bio        string `json:"bio"`
 		Role       string `json:"role"`
 		Note       string `json:"note"`
 	}
@@ -135,15 +172,51 @@ func ApplySiteMembership(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("member_invite", err)})
 		return
 	}
-	if strings.TrimSpace(req.Identifier) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写被邀请人的手机号或邮箱"})
+
+	// #2849 D4/D7：网点域加入申请不再接受技师角色（技师是商户级，由商户管理员创建）。
+	// 保持在必填校验之前：否则 technician_scope_2849 的负例会改判成「缺姓名」。
+	if services.ContainsTechnicianRole(normalizeRole(req.Role), nil) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
 		return
 	}
 
-	// #2849 D4/D7：网点域加入申请不再接受技师角色（技师是商户级，由商户管理员创建）。
-	// 在查重/落库/通知之前拒绝：不产生 staff_invites 行、不触达 IAM。
-	if services.ContainsTechnicianRole(normalizeRole(req.Role), nil) {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+	name := strings.TrimSpace(req.Name)
+	username := strings.TrimSpace(req.Username)
+	email := strings.TrimSpace(req.Email)
+	phone := strings.TrimSpace(req.Phone)
+	position := strings.TrimSpace(req.Position)
+	note := strings.TrimSpace(req.Note)
+	role := normalizeRole(strings.TrimSpace(req.Role))
+	if role == "" {
+		role = "site_member" // 与前端 DEFAULT_APPLY_ROLE 一致（未显式选择时按网点员工）
+	}
+
+	// 必填：姓名 / 登录名 / 手机号（#3122 Owner 决策）。逐字段文案，不静默丢弃字段。
+	switch {
+	case name == "":
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写成员姓名"})
+		return
+	case username == "":
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写登录名"})
+		return
+	case phone == "":
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写手机号"})
+		return
+	}
+	if len(username) > 255 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "登录名过长（最多 255 个字符）"})
+		return
+	}
+	if strings.ContainsAny(username, " \t\r\n") {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "登录名不能包含空白字符"})
+		return
+	}
+	if email != "" && !strings.Contains(email, "@") {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "邮箱格式不正确"})
+		return
+	}
+	if _, ok := staffInviteApplyRoles[role]; !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "角色只能选择网点员工或网点管理员"})
 		return
 	}
 
@@ -157,20 +230,62 @@ func ApplySiteMembership(c *gin.Context) {
 		return
 	}
 
-	invitee := findUserByIdentifier(db, req.Identifier)
-
-	// 去重：同网点 + 同标识 的待审批/待接受 唯一
-	var dup int64
-	dq := db.Model(&models.StaffInvite{}).
-		Where("tenant_id = ? AND site_id = ? AND status IN ?", tenantID, siteID, []string{"pending_approval", "pending"})
-	if invitee != nil {
-		dq = dq.Where("invitee_user_id = ? OR invitee_identifier = ?", invitee.ID, req.Identifier)
-	} else {
-		dq = dq.Where("invitee_identifier = ?", req.Identifier)
+	// 全站唯一预检（IAM 为最终权威，这里只为提前给 40900）：
+	// users 是全局账号缓存，**不加 tenant 过滤**（账号唯一性跨商户生效）。
+	globalDB := database.GetDB().WithContext(database.ExplicitTenantScopeOnly(ctx))
+	conflicts := make([]string, 0, 3)
+	userExists := func(query string, args ...interface{}) bool {
+		var n int64
+		if err := globalDB.Model(&models.User{}).Where(query, args...).Where("deleted_at IS NULL").Count(&n).Error; err != nil {
+			return false
+		}
+		return n > 0
 	}
-	dq.Count(&dup)
-	if dup > 0 {
-		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该用户已有待处理的邀请申请"})
+	if userExists("username = ?", username) {
+		conflicts = append(conflicts, "username")
+	}
+	if userExists("phone = ?", phone) {
+		conflicts = append(conflicts, "phone")
+	}
+	if email != "" && userExists("email = ?", email) {
+		conflicts = append(conflicts, "email")
+	}
+	if len(conflicts) > 0 {
+		c.JSON(http.StatusConflict, gin.H{
+			"code":    40900,
+			"message": "该登录名/手机号/邮箱已被使用，请让本人登录后自助加入或更换信息",
+			"data":    gin.H{"conflicts": conflicts},
+		})
+		return
+	}
+
+	// 去重：同网点 + 同一人（username / phone / email）的待审批/待接受申请唯一。
+	var pending []models.StaffInvite
+	if err := db.Where("tenant_id = ? AND site_id = ? AND status IN ?", tenantID, siteID,
+		[]string{"pending_approval", "pending"}).Find(&pending).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交申请失败"})
+		return
+	}
+	for _, p := range pending {
+		if staffInviteRequestMatches(p, username, phone, email) {
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该用户已有待处理的邀请申请"})
+			return
+		}
+	}
+
+	payload := models.StaffInviteRequestPayload{
+		Name:     name,
+		Username: username,
+		Email:    email,
+		Phone:    phone,
+		Position: position,
+		Bio:      strings.TrimSpace(req.Bio),
+		Role:     role,
+		Note:     note,
+	}
+	payloadJSON, err := json.Marshal(payload)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交申请失败"})
 		return
 	}
 
@@ -179,17 +294,22 @@ func ApplySiteMembership(c *gin.Context) {
 		OrgID:             site.OrgID,
 		SiteID:            &siteID,
 		Kind:              "site_member",
-		Role:              normalizeRole(req.Role),
+		Role:              role,
 		Status:            "pending_approval",
 		Code:              newInviteCode(),
 		ExpiresAt:         time.Now().Add(inviteTTL2114),
 		RequestedBy:       localUserIDOrNil(c, db),
-		RequestNote:       req.Note,
-		InviteeIdentifier: req.Identifier,
+		RequestNote:       note,
+		InviteeIdentifier: phone,
+		InviteeName:       name,
+		RequestPayload:    string(payloadJSON),
 	}
-	if invitee != nil {
+	if invitee := findUserByIdentifier(db, phone); invitee != nil {
 		inv.InviteeUserID = &invitee.ID
-		inv.InviteeName = invitee.Name
+	} else if email != "" {
+		if invitee := findUserByIdentifier(db, email); invitee != nil {
+			inv.InviteeUserID = &invitee.ID
+		}
 	}
 	if err := db.Create(&inv).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "提交申请失败"})
@@ -197,7 +317,8 @@ func ApplySiteMembership(c *gin.Context) {
 	}
 
 	// #3061：正文角色走中文标签出口（唯一实现 inviteRoleLabel），不得透出 site_member 业务码。
-	content := fmt.Sprintf("网点「%s」申请邀请 %s 加入（角色：%s）", site.Name, req.Identifier, inviteRoleLabel(inv.Kind, inv.Role))
+	content := fmt.Sprintf("网点「%s」申请添加成员 %s（登录名 %s，角色：%s）",
+		site.Name, name, username, inviteRoleLabel(inv.Kind, inv.Role))
 	actionData := fmt.Sprintf(`{"invite_id":%q}`, inv.ID)
 	services.NotifyMerchantAdmins(db, tenantID, "invite_application", "新的成员邀请申请",
 		content, inv.ID, "staff_invite", "invite_manage", &actionData)
@@ -218,6 +339,20 @@ func GetMyMerchant(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
 		"id": m.ID, "name": m.Name, "org_id": m.OrgID,
 	}})
+}
+
+// decodeStaffInvitePayload 把 staff_invites.request_payload（jsonb 文本）解码为
+// 结构化对象供前端审批弹窗只读展示（#3122）。空值/坏 JSON 返回 nil，不报错——
+// 列表接口不得因为一行存量数据坏掉（审批时会再校验一次）。
+func decodeStaffInvitePayload(raw string) interface{} {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var payload models.StaffInviteRequestPayload
+	if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+		return nil
+	}
+	return payload
 }
 
 // ListMerchantInvites GET /api/admin/invites（#2114）— 邀请管理列表（商户维度）。
@@ -269,6 +404,8 @@ func ListMerchantInvites(c *gin.Context) {
 			"role":               inv.Role,
 			"status":             inv.Status,
 			"request_note":       inv.RequestNote,
+			"request_payload":    decodeStaffInvitePayload(inv.RequestPayload),
+			"result_user_id":     inv.ResultUserID,
 			"reject_reason":      inv.RejectReason,
 			"created_at":         inv.CreatedAt,
 		})
@@ -292,7 +429,19 @@ func MerchantInvitesPendingCount(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"count": n}})
 }
 
-// ApproveInvite POST /api/admin/invites/:id/approve（#2114）— 商户管理员同意申请 → 发邀请。
+// approveInviteRollback 把「审批即建号」失败时抢占的申请回滚为待审批（#3122）。
+// 失败必须可恢复：商户管理员修正信息（如更换登录名）后应能重试，而不是卡在 approving。
+func approveInviteRollback(db *gorm.DB, inviteID, tenantID string) error {
+	return db.Model(&models.StaffInvite{}).
+		Where("id = ? AND tenant_id = ? AND status = ?", inviteID, tenantID, "approving").
+		Updates(map[string]interface{}{"status": "pending_approval", "approved_by": nil, "approved_at": nil}).Error
+}
+
+// ApproveInvite POST /api/admin/invites/:id/approve（#2114 / #3122）
+//
+// #3122：申请携带结构化字段（request_payload）时**审批即建号**——复用 addMembersCore
+// （单一建号实现：IAM CreateOrGetUser + 本地 users + site_members + 角色模板 + 初始密码）；
+// request_payload 为空的存量申请保持旧语义（pending_approval → pending，发邀请）。
 func ApproveInvite(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
@@ -309,26 +458,154 @@ func ApproveInvite(c *gin.Context) {
 		return
 	}
 
+	// ── 存量申请（#3122 之前提交，无结构化字段）→ 保持旧行为：发邀请 ──────────
+	if strings.TrimSpace(inv.RequestPayload) == "" {
+		now := time.Now()
+		updates := map[string]interface{}{
+			"status":      "pending",
+			"approved_by": localUserIDOrNil(c, db),
+			"approved_at": now,
+			"expires_at":  now.Add(inviteTTL2114),
+		}
+		if inv.Code == "" {
+			updates["code"] = newInviteCode()
+		}
+		if err := db.Model(&models.StaffInvite{}).Where("id = ?", inv.ID).Updates(updates).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审批失败"})
+			return
+		}
+
+		if inv.InviteeUserID != nil {
+			services.Notify(db, tenantID, *inv.InviteeUserID, "staff_invite", "加入邀请",
+				"你收到一个加入邀请，是否接受？", inv.ID, "staff_invite", "staff_invite")
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"status": "pending"}})
+		return
+	}
+
+	// ── 结构化申请（#3122）→ 审批即建号 ───────────────────────────────────
+	var payload models.StaffInviteRequestPayload
+	if err := json.Unmarshal([]byte(inv.RequestPayload), &payload); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "申请信息不完整，请让申请人重新提交"})
+		return
+	}
+
+	var req struct {
+		AutoGenerate        bool   `json:"auto_generate"`
+		Password            string `json:"password"`
+		ForcePasswordChange bool   `json:"force_password_change"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("member_invite", err)})
+		return
+	}
+	// #3122：审批即建号必须显式选择密码模式（自动生成 / 手动设置）。缺省时不得静默
+	// 降级为「发邀请」——那会让商户管理员以为已建号，实际员工未激活且拿不到密码。
+	if !req.AutoGenerate && strings.TrimSpace(req.Password) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择密码设置方式（自动生成或手动设置）"})
+		return
+	}
+
+	if inv.SiteID == nil || *inv.SiteID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "该申请缺少归属网点，无法创建成员"})
+		return
+	}
+	siteID := *inv.SiteID
+	var site models.Site
+	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "网点不存在"})
+		return
+	}
+
+	// 原子抢占：pending_approval → approving。并发双击/双节点窗口下只有一次成功。
 	now := time.Now()
-	updates := map[string]interface{}{
-		"status":      "pending",
-		"approved_by": localUserIDOrNil(c, db),
-		"approved_at": now,
-		"expires_at":  now.Add(inviteTTL2114),
+	claim := db.Model(&models.StaffInvite{}).
+		Where("id = ? AND tenant_id = ? AND status = ?", inv.ID, tenantID, "pending_approval").
+		Updates(map[string]interface{}{
+			"status":      "approving",
+			"approved_by": localUserIDOrNil(c, db),
+			"approved_at": now,
+		})
+	if claim.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审批失败"})
+		return
 	}
-	if inv.Code == "" {
-		updates["code"] = newInviteCode()
+	if claim.RowsAffected == 0 {
+		c.JSON(http.StatusConflict, gin.H{"code": 40910, "message": "该申请已被处理"})
+		return
 	}
-	if err := db.Model(&models.StaffInvite{}).Where("id = ?", inv.ID).Updates(updates).Error; err != nil {
+
+	input := addMemberInput{
+		NewUsers: []addMemberUser{{
+			Username:            payload.Username,
+			Name:                payload.Name,
+			Email:               payload.Email,
+			Phone:               payload.Phone,
+			Position:            payload.Position,
+			Bio:                 payload.Bio,
+			Role:                inv.Role,
+			Password:            req.Password,
+			AutoGenerate:        req.AutoGenerate,
+			ForcePasswordChange: req.ForcePasswordChange,
+		}},
+	}
+	res, fail := addMembersCore(c, db, site, tenantID, siteID, input)
+	if fail != nil {
+		if err := approveInviteRollback(db, inv.ID, tenantID); err != nil {
+			log.Printf("[ApproveInvite] WARN rollback failed invite=%s: %v", inv.ID, err)
+		}
+		c.JSON(fail.Status, fail.Body)
+		return
+	}
+	if len(res.DirectlyAdded) == 0 {
+		// 不得把「没有产出任何成员记录」当成成功（#3122 计划 §3.5）。
+		if err := approveInviteRollback(db, inv.ID, tenantID); err != nil {
+			log.Printf("[ApproveInvite] WARN rollback failed invite=%s: %v", inv.ID, err)
+		}
+		data := gin.H{}
+		if len(res.BindErrors) > 0 {
+			data["bind_errors"] = res.BindErrors
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50000,
+			"message": "创建员工失败，请稍后重试",
+			"data":    data,
+		})
+		return
+	}
+
+	resultUserID, _ := res.DirectlyAdded[0]["user_id"].(string)
+	if err := db.Model(&models.StaffInvite{}).Where("id = ? AND tenant_id = ?", inv.ID, tenantID).
+		Updates(map[string]interface{}{
+			"status":         "accepted",
+			"result_user_id": resultUserID,
+			"accepted_by":    localUserIDOrNil(c, db),
+			"accepted_at":    time.Now(),
+		}).Error; err != nil {
+		log.Printf("[ApproveInvite] WARN failed to mark invite accepted invite=%s: %v", inv.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审批失败"})
 		return
 	}
 
-	if inv.InviteeUserID != nil {
-		services.Notify(db, tenantID, *inv.InviteeUserID, "staff_invite", "加入邀请",
-			"你收到一个加入邀请，是否接受？", inv.ID, "staff_invite", "staff_invite")
+	data := gin.H{
+		"status":         "accepted",
+		"site_id":        siteID,
+		"user_id":        resultUserID,
+		"directly_added": res.DirectlyAdded,
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"status": "pending"}})
+	if len(res.InitialPasswords) > 0 {
+		data["initial_passwords"] = res.InitialPasswords
+	}
+	if len(res.BindErrors) > 0 {
+		data["bind_errors"] = res.BindErrors
+	}
+	if len(res.RoleErrors) > 0 {
+		data["role_errors"] = res.RoleErrors
+	}
+	if len(res.DeferredRoles) > 0 {
+		data["deferred_roles"] = res.DeferredRoles
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": data})
 }
 
 // RejectInvite POST /api/admin/invites/:id/reject（#2114）— 商户管理员拒绝申请。

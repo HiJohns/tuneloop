@@ -319,7 +319,8 @@ func bind2879BusinessCases() []bind2879BizCase {
 
 	return []bind2879BizCase{
 		// mixed: identifier missing (#8 / #10 / #11 / #12)
-		{key: "APPLY_MEMBER", name: "member_invite_2114.ApplySiteMembership", method: http.MethodPost, route: "/api/sites/:id/members/apply", path: "/api/sites/PLACEHOLDER/members/apply", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: admin, handle: ApplySiteMembership},
+		// #3122 翻转：结构化申请先校验必填字段，空 body 缺的是「姓名」。
+		{key: "APPLY_MEMBER", name: "member_invite_2114.ApplySiteMembership", method: http.MethodPost, route: "/api/sites/:id/members/apply", path: "/api/sites/PLACEHOLDER/members/apply", body: `{}`, wantCode: 40002, wantMsg: "请填写成员姓名", actor: admin, handle: ApplySiteMembership},
 		{key: "INVITE_MERCHANT", name: "member_invite_2114.InviteToMerchant", method: http.MethodPost, route: "/api/admin/merchants/:id/invites", path: "/api/admin/merchants/PLACEHOLDER/invites", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: admin, handle: InviteToMerchant},
 		{key: "INVITE_PLATFORM", name: "member_invite_2114.InvitePlatformStaff", method: http.MethodPost, route: "/api/admin/platform-staff/invites", path: "/api/admin/platform-staff/invites", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: bind2879FixtureData.systemAdmin, handle: InvitePlatformStaff},
 		// #2883: actor is merchant_admin — #2934 denies site_admin before binding.

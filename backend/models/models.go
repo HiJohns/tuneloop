@@ -1142,12 +1142,34 @@ type StaffInvite struct {
 	ApprovedBy   *string    `gorm:"type:uuid" json:"approved_by,omitempty"`
 	ApprovedAt   *time.Time `json:"approved_at,omitempty"`
 	RejectReason string     `gorm:"type:text" json:"reject_reason,omitempty"`
+	// RequestPayload 结构化成员申请快照（#3122）：{name, username, email, phone,
+	// position, bio, role, note}。空表示 #3122 之前提交的存量申请（仍走「审批 → 发邀请」）。
+	// 不含任何密码字段（#3122 D2：申请表不收集密码明文）。
+	RequestPayload string `gorm:"type:jsonb;default:null" json:"request_payload,omitempty"`
+	// ResultUserID 审批即建号成功后的本地 users.id（#3122，便于列表/追溯）。
+	ResultUserID *string    `gorm:"type:uuid;index" json:"result_user_id,omitempty"`
 	ExpiresAt    time.Time  `json:"expires_at"`
 	Status       string     `gorm:"type:varchar(20);default:'pending'" json:"status"`
 	AcceptedBy   *string    `gorm:"type:uuid" json:"accepted_by,omitempty"`
 	AcceptedAt   *time.Time `json:"accepted_at"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
+// StaffInviteRequestPayload 是网点管理员「添加成员」申请的结构化字段快照
+// （#3122）。落 `staff_invites.request_payload`（jsonb），审批通过时原样用于建号。
+//
+// **不含密码字段**（#3122 D2）：IAM 建号需要明文密码，bcrypt 不可逆无法回填，
+// 可逆存储属安全反模式；密码在审批阶段由商户管理员经 PasswordSettingFields 设置。
+type StaffInviteRequestPayload struct {
+	Name     string `json:"name"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Phone    string `json:"phone"`
+	Position string `json:"position,omitempty"`
+	Bio      string `json:"bio,omitempty"`
+	Role     string `json:"role"`
+	Note     string `json:"note,omitempty"`
 }
 
 // PendingOrder 缓存未实名用户被拦截时的下单表单，实名通过后可回跳继续提交
