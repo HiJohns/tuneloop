@@ -1,5 +1,5 @@
-# build=1.0.a987b5d # commit=a987b5d69332ac3de9c9899065fcb5861a8286e4 # dirty=false
-# tree=a987b5d69332ac3de9c9899065fcb5861a8286e4
+# build=1.0.72cca8e # commit=72cca8e61295dde75a61dd4f9b66b87947e32f04 # dirty=false
+# tree=72cca8e61295dde75a61dd4f9b66b87947e32f04
 BADGE_CASES=6
 BADGE_MISMATCH=0
 WEAPP_BADGE_FALLBACK_EMPLOYEE=0
