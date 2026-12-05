@@ -1,16 +1,16 @@
 {
   "issue": 3048,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3048/tmp/pre-ready-3048.xSIB52/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3048/tmp/pre-ready-3048.pYGshn/plan.md",
   "plan_sha256": "bea9e136dbdeb760bc481b3d60df5bb59ca76ef2c564f29a8a2497fdff35a728",
-  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "provenance": {
-    "build": "1.0.b0737213cf60",
-    "commit": "b0737213cf60e00d2d33b4e3b44a78599f7c1741",
+    "build": "1.0.02a80576347f",
+    "commit": "02a80576347f6bb91fd0ade9f0fee2182b939393",
     "dirty": false
   },
   "summary": "docs/evidence/3048/work-summary.md",
-  "timestamp": "20261204-154842",
+  "timestamp": "20261205-020556",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
+      "detail": "tooling_commit matches the running scripts (0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f)"
     },
     {
       "id": "P15",
@@ -71,6 +71,11 @@
       "id": "P20",
       "status": "PASS",
       "detail": "no local full-suite trace in the evidence artifacts"
+    },
+    {
+      "id": "P21",
+      "status": "WARN",
+      "detail": "WARN:P21_LEGACY: plan has no Checks-Index: v1 marker; checks_applied unverified"
     },
     {
       "id": "P5",
