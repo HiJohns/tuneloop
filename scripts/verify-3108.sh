@@ -29,7 +29,16 @@
 #         / CART_CHECKOUT_REGRESSION_UNCHANGED
 #   r5  docs/evidence/3108/R5-eslint.txt
 #       5 个变更源文件的 ESLint（no-undef 必须为 0；新增用例另跑 `--no-ignore`）
-#       → ESLINT_EXIT / LINT_NO_UNDEF
+#       → ESLINT_EXIT / LINT_NO_UNDEF / LINT_FILES_EXPECTED / LINT_FILES_COVERED
+#         / LINT_FILES_MISSING / MJS_CANARY_NO_UNDEF
+#       覆盖判定（#3111）：`LINT_EXPECTED=` 只是声明的期望清单，**实际覆盖**由
+#       `eslint --format json` 的结果集推导（`LINT_COVERED=`），规则是否真的对该
+#       扩展名生效由 `.mjs` 金丝雀 `no-undef` 条数判定（`MJS_CANARY_NO_UNDEF=1`），
+#       因为 flat config 下未被 `files` 匹配的文件照样出现在 JSON 里（msgs=0）。
+#       负例（可执行，会让本行判红）：删掉任一文件的 lint 结果 →
+#       `LINT_FILES_MISSING>0`；把 `mjs` 从 `frontend-mobile/eslint.config.mjs`
+#       的 `files` 移除 → `MJS_CANARY_NO_UNDEF=0`；两者都会打印
+#       `COVERAGE_ASSERT: FAIL` 并以 exit 1 收尾。
 #
 # 约定（#3046）：
 #   * 首行 provenance（verify_lib_provenance），末行 `RESULT: PASS|FAIL`
@@ -428,7 +437,7 @@ case "$MODE" in
       verify_lib_finish "$ISSUE"
       exit $?
     fi
-    printf 'LINT_FILE=%s\n' "${LINT_FILES[@]}"
+    printf 'LINT_EXPECTED=%s\n' "${LINT_FILES[@]}"
     (
       cd "$REPO/frontend-mobile" || exit 2
       node22_env >/dev/null
@@ -452,8 +461,60 @@ case "$MODE" in
     fi
     LINT_NO_UNDEF="$(grep -c "no-undef" "$WORK/eslint.clean.log" 2>/dev/null || true)"
     LINT_NO_UNDEF="${LINT_NO_UNDEF:-0}"
+
+    # --- 实际覆盖（#3111）：JSON 结果集 ⊇ 声明清单才算覆盖生效 -------------
+    (
+      cd "$REPO/frontend-mobile" || exit 2
+      node22_env >/dev/null
+      heavy ./node_modules/.bin/eslint --format json "${LINT_FILES[@]}" \
+        > "$WORK/eslint.json" 2> "$WORK/eslint-json.err"
+      heavy ./node_modules/.bin/eslint --no-ignore --format json \
+        scripts/page-smoke/checkout-selection-3108.test.jsx \
+        > "$WORK/eslint-noignore.json" 2> "$WORK/eslint-noignore.err"
+    )
+    : > "$WORK/covered.txt"
+    for j in "$WORK/eslint.json" "$WORK/eslint-noignore.json"; do
+      [ -s "$j" ] || continue
+      jq -r '.[].filePath' "$j" 2>/dev/null \
+        | sed -E 's#^.*/(src|scripts)/#/\1/#' >> "$WORK/covered.txt"
+    done
+    sort -u -o "$WORK/covered.txt" "$WORK/covered.txt"
+
+    LINT_FILES_EXPECTED=0
+    LINT_FILES_COVERED=0
+    for f in "${LINT_FILES[@]}"; do
+      LINT_FILES_EXPECTED=$((LINT_FILES_EXPECTED + 1))
+      if grep -qxF -- "/$f" "$WORK/covered.txt"; then
+        printf 'LINT_COVERED=%s\n' "$f"
+        LINT_FILES_COVERED=$((LINT_FILES_COVERED + 1))
+      fi
+    done
+    LINT_FILES_MISSING=$((LINT_FILES_EXPECTED - LINT_FILES_COVERED))
+
+    # --- 规则是否真的对 `.mjs` 生效：金丝雀 no-undef（唯一判定）-----------
+    printf 'export const __canary3108 = __canary3108UndefinedIdent;\n' \
+      | ( cd "$REPO/frontend-mobile" || exit 2; node22_env >/dev/null; \
+          heavy ./node_modules/.bin/eslint --stdin \
+            --stdin-filename src/utils/canary-3108.mjs --format json ) \
+        > "$WORK/canary.json" 2> "$WORK/canary.err"
+    MJS_CANARY_NO_UNDEF="$(jq '[.[] | .messages[] | select(.ruleId=="no-undef")] | length' \
+      "$WORK/canary.json" 2>/dev/null || true)"
+    MJS_CANARY_NO_UNDEF="${MJS_CANARY_NO_UNDEF:-0}"
+
+    emit LINT_FILES_EXPECTED "$LINT_FILES_EXPECTED"
+    emit LINT_FILES_COVERED "$LINT_FILES_COVERED"
+    emit LINT_FILES_MISSING "$LINT_FILES_MISSING"
+    emit MJS_CANARY_NO_UNDEF "$MJS_CANARY_NO_UNDEF"
     emit ESLINT_EXIT "$ESLINT_EXIT"
     emit LINT_NO_UNDEF "$LINT_NO_UNDEF"
+
+    # 硬判定：覆盖缺失或金丝雀抓不到 → 本行判红（不得只看「路径行出现了」）。
+    if [ "$LINT_FILES_MISSING" -ne 0 ] || [ "$MJS_CANARY_NO_UNDEF" -ne 1 ]; then
+      echo "COVERAGE_ASSERT: FAIL"
+      verify_lib_result fail
+      exit 1
+    fi
+    echo "COVERAGE_ASSERT: PASS"
     ;;
 esac
 
