@@ -1057,7 +1057,9 @@ steps:
 - 点「提交订单」时**订单已创建**（`status=reserved`，评测必须绑定 `out_order_no`），乐器随之锁定（`stock_status=rented`），`payment_deadline` 默认 +10 分钟（`merchant_settlement_configs.payment_timeout` → 系统设置 → 默认 10）。
 - 超时由 `ReservedOrderScheduler`（30s 扫描）将订单置 `cancelled`、乐器置回 `available`，并记录 `order_status_history.notes=支付超时自动取消`。
 - 用户放弃评测后可在两处继续：**乐器详情页**（本人 `reserved` 单显示「待支付 + 截止倒计时 + 继续评测/去支付」）与**我的租赁 → 未支付**（支付/取消）。
-- **评测页必须显示订单截止时间**（`GET /orders/:id/credit-status` 返回 `payment_deadline` / `order_status`），并提示「超时订单自动取消」。
+- **评测页在「仍需评测」时显示订单截止时间**（`GET /api/orders/:id/credit-status` 返回 `payment_deadline` / `order_status`），
+  并提示「超时订单自动取消」；`credit_state=approved` / `rejected` / `expired` 或 `requires_assessment=false` 时**不再显示该倒计时**
+  （`payment_deadline` 支付后不清空，继续显示会让顾客误以为还要评测且订单将取消，#3072）。
 - **服务单补建**：下单即落 `credit_state=pending`，但 `credit_service_order_no` 为空表示评测尚未真正创建；
   `POST /orders/:id/credit-assessment` 在「pending 且无服务单」时必须补建（否则页面误判「评测进行中」而永久轮询，评测标的金额恒为 0 → 显示「待微信返回」）。
 

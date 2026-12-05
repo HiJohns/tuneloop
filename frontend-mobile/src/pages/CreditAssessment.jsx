@@ -13,6 +13,7 @@ import {
   resolveCreditLaunch,
   pollDelay,
   decodeReturnPath,
+  shouldShowPaymentDeadlineHint,
 } from '../utils/creditFlow'
 
 // #2327 S4 / D8 / #2352 / #2333: 通用微信支付分信用评测页（H5 + weapp 共用）。
@@ -226,6 +227,14 @@ export default function CreditAssessment() {
   }
 
   const state = credit?.credit_state || CREDIT_STATE.NONE
+  // #3072：仅在「仍需评测且支付窗口有效」时提示截止时间（approved/rejected/expired
+  // 与 requires_assessment=false 一律不显示，避免误以为还要评测/订单将取消）。
+  const showDeadlineHint = shouldShowPaymentDeadlineHint({
+    creditState: state,
+    requiresAssessment: credit?.requires_assessment,
+    paymentDeadline: credit?.payment_deadline,
+    orderStatus: credit?.order_status,
+  })
   // #2980：`requires_assessment=false`（历史非 payscore 零押金单）是终态可支付，
   // 不再走「拉起评测」，也不需要「—」或灰按钮。
   const noAssessmentNeeded = gate.canPay && state !== CREDIT_STATE.APPROVED
@@ -241,8 +250,9 @@ export default function CreditAssessment() {
         </View>
       )}
 
-      {/* #2352 F1: 提交即建单（锁库存 10 分钟），这里必须明确告知截止时间。 */}
-      {credit?.payment_deadline && (
+      {/* #2352 F1: 提交即建单（锁库存 10 分钟），这里必须明确告知截止时间。
+          #3072：仅在仍需评测且支付窗口有效时提示（判定收敛在 creditFlow.mjs）。 */}
+      {showDeadlineHint && (
         <View className="bg-amber-50 border border-amber-100 mx-4 mt-4 rounded-2xl px-4 py-3">
           <Text className="block text-xs text-amber-700">
             {deadlineLabel || t('订单已创建，请在截止前完成评测与支付，超时订单将自动取消')}
