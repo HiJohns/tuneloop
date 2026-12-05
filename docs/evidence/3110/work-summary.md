@@ -43,7 +43,7 @@
 
 ### Conclusion
 
-- 结论：`resolveCheckoutItems` 补「空结果 → 整体退回全量」兜底后，旧格式快照（只有 `items`、与当前购物车无交集）在 H5 与 weapp 两端都结算 2 件（`¥608.00`），不再误渲染「购物车为空」；兜底落在唯一判定模块，两个页面一行未改（D1）。
+- 结论：`resolveCheckoutItems` 补「空结果 → 整体退回全量」兜底后，旧格式快照（只有 items、与当前购物车无交集）在 H5 与 weapp 两端都结算 2 件（合计 ¥608.00），不再误渲染「购物车为空」；兜底落在唯一判定模块，两个页面一行未改（D1）。
 - 红绿实证：把模块恢复到修前表达式后，同一夹具下 C8 两端断言失败（`expected +0 to be 2` / `expected [] to have a length of 2`），R2 第 1 项亦失败；恢复修复后全绿，`LEGACY_SNAPSHOT_PREFIX_ROWS=0` 与两端 `2` 行并存，证明夹具能区分红绿（非恒绿）。
 - 范围风险：旧格式快照**有交集**仍按交集结算（`RESOLVE_LEGACY_OVERLAP=1`），未按「无指纹即过期」一刀切；该口径扩张登记在计划 Out of Scope，需要时另立 Issue 由 Owner 裁定。
 - 未决项：真机「升级瞬间 localStorage 仍旧格式」的真机取证不在本机能力内（不写成已完成）；若 Owner 需要，由 `/review` 阶段按 `scripts/ops-followup.sh --origin 3110` 生成 `waitForConfirm` 跟踪单。
