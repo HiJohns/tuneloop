@@ -1,16 +1,16 @@
 {
   "issue": 3125,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3125/tmp/pre-ready-3125.oMdGir/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3125/tmp/pre-ready-3125.3n0VZz/plan.md",
   "plan_sha256": "822b260cafba864cc8b5a32d215eeba04692317afb227c2f7e9aac9f37c6e16f",
   "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "provenance": {
-    "build": "1.0.bad880b0ed1e",
-    "commit": "bad880b0ed1ec133e11bc0ab67568dff3a4c9e32",
+    "build": "1.0.e26082cfd204",
+    "commit": "e26082cfd204ba27729483cbfe35391e7e540f56",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3125.md",
-  "timestamp": "20261205-221719",
+  "summary": "tmp/fix-summary-3125.md",
+  "timestamp": "20261205-224355",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -64,8 +64,8 @@
     },
     {
       "id": "P19",
-      "status": "PASS",
-      "detail": "claim-time base ae80c20 is an ancestor of HEAD"
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
     },
     {
       "id": "P20",
