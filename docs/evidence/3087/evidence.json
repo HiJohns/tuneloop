@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "issue": 3087,
+  "build": "1.0.25a6797b7",
+  "commit": "25a6797b77813379538253b04ecacd822f1823f9",
+  "dirty": false,
+  "plan_sha256": "4ae7ea6df8e6d149e3cc89e584d87663443e122b17a40455ded982593eca0841",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3087.sh r1 > docs/evidence/3087/R1-merge.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3087/R1-merge.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 MERGE_CASES=8、MERGE_FAIL=0、MERGE_ROWS_SITE_AND_MERCHANT=1、MERGE_ROWS_MERCHANT_ONLY=1、MERGE_ROWS_DUP_MERCHANT=1、MERGE_ROWS_SAME_NAME=2、MERGE_ROWS_MERCHANT_STAFF=2、MERGE_ROWS_AMBIGUOUS=2、MERGE_ROWS_TWO_SITES=2、GROUP_COUNT_MATCH=1、SUPPRESSED_IN_GROUP_IDS=1、SUPPRESSED_NOT_IN_LIST=1、MERCHANT_ID_PRESENT=1、BUILD_EXIT=0、GO_TEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "BUILD_EXIT=0 GO_TEST_EXIT=0 MERGE_CASES=8 MERGE_FAIL=0 MERGE_ROWS_SITE_AND_MERCHANT=1 MERGE_ROWS_MERCHANT_ONLY=1 MERGE_ROWS_DUP_MERCHANT=1 MERGE_ROWS_SAME_NAME=2 MERGE_ROWS_MERCHANT_STAFF=2 MERGE_ROWS_AMBIGUOUS=2 MERGE_ROWS_TWO_SITES=2 GROUP_COUNT_MATCH=1 SUPPRESSED_IN_GROUP_IDS=1 SUPPRESSED_NOT_IN_LIST=1 MERCHANT_ID_PRESENT=1 VERIFY_HIT=62 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 | RESULT: PASS",
+      "expected": "15 个 token 全为期望值",
+      "negative": "按商户名分组 → MERGE_ROWS_SAME_NAME 变 1；抑制 merchant_staff → MERGE_ROWS_MERCHANT_STAFF 变 1；歧义时取任意行 → MERGE_ROWS_AMBIGUOUS 变 1；用底层行数计数 → GROUP_COUNT_MATCH 变 0；被抑制 id 未进 group_invite_ids → SUPPRESSED_IN_GROUP_IDS 变 0；被抑制条目仍在 list → SUPPRESSED_NOT_IN_LIST 变 0；merchant_id 为空 → MERCHANT_ID_PRESENT 变 0；编译失败 → BUILD_EXIT 非 0",
+      "negative_result": "负例方向已锁定：MERGE_FAIL=0；按商户名分组→MERGE_ROWS_SAME_NAME 失配(1)、抑制 merchant_staff→MERGE_ROWS_MERCHANT_STAFF 失配(1)、歧义取任意行→MERGE_ROWS_AMBIGUOUS 失配(1)、按 staff_invites 行数计数→GROUP_COUNT_MATCH=0；组①另断言被抑制 id 只出现在 group_invite_ids（SUPPRESSED_NOT_IN_LIST=1 / SUPPRESSED_IN_GROUP_IDS=1）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3087.sh r2 > docs/evidence/3087/R2-resolver.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3087/R2-resolver.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 RESOLVER_CASES=5、RESOLVER_FAIL=0、RESOLVER_ORG_WINS=1、RESOLVER_TENANT_FALLBACK=1、RESOLVER_SITE_ORG_FALLBACK=1、RESOLVER_AMBIGUOUS_EMPTY=1、RESOLVER_UNKNOWN_EMPTY=1、RESOLVER_MERCHANT_LEVEL=1、RESOLVER_NAME_SAME=1、GO_TEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "GO_TEST_EXIT=0 RESOLVER_CASES=5 RESOLVER_FAIL=0 RESOLVER_ORG_WINS=1 RESOLVER_TENANT_FALLBACK=1 RESOLVER_SITE_ORG_FALLBACK=1 RESOLVER_AMBIGUOUS_EMPTY=1 RESOLVER_UNKNOWN_EMPTY=1 RESOLVER_MERCHANT_LEVEL=1 RESOLVER_NAME_SAME=1 VERIFY_HIT=62 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 | RESULT: PASS",
+      "expected": "10 个 token 全为期望值",
+      "negative": "只按 tenant_id 命中 → RESOLVER_ORG_WINS 变 0；歧义取任意行 → RESOLVER_AMBIGUOUS_EMPTY 变 0；缺 org_id=siteOrg 回退 → RESOLVER_SITE_ORG_FALLBACK 变 0；商户级走错锚 → RESOLVER_MERCHANT_LEVEL 变 0；id 与 name 顺序不一致 → RESOLVER_NAME_SAME 变 0",
+      "negative_result": "负例方向已锁定：RESOLVER_FAIL=0 且 RESOLVER_AMBIGUOUS_EMPTY=1；只按 tenant_id 命中→RESOLVER_ORG_WINS=0、歧义取 Limit(1)→RESOLVER_AMBIGUOUS_EMPTY=0、缺 org_id=site.org 回退→RESOLVER_SITE_ORG_FALLBACK=0、商户级走 tenant 回退→RESOLVER_MERCHANT_LEVEL=0、id/name 不同源→RESOLVER_NAME_SAME=0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3087.sh r3 > docs/evidence/3087/R3-label-flip.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3087/R3-label-flip.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 PENDING_ROWS=4、PENDING_LABELS_OK=1、PENDING_RAW_LEAK=0、PENDING_MERCHANT_MEMBER_SUPPRESSED=1、PENDING_MERCHANT_ID_SET=1、GO_TEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "GO_TEST_EXIT=0 PENDING_ROWS=4 PENDING_LABELS_OK=1 PENDING_RAW_LEAK=0 PENDING_MERCHANT_MEMBER_SUPPRESSED=1 PENDING_MERCHANT_ID_SET=1 VERIFY_HIT=62 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 | RESULT: PASS",
+      "expected": "6 个 token 全为期望值",
+      "negative": "未合并 → PENDING_ROWS=5；标签回退英文 → PENDING_RAW_LEAK 大于 0；抑制了 merchant_staff → PENDING_LABELS_OK 变 0；网点条目缺 merchant_id → PENDING_MERCHANT_ID_SET 变 0",
+      "negative_result": "负例方向已锁定：未合并保留 5 条→PENDING_ROWS=5（当前 4）、抑制 merchant_staff→PENDING_LABELS_OK=0、标签回退英文→PENDING_RAW_LEAK>0、网点条目缺 merchant_id→PENDING_MERCHANT_ID_SET=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3087.sh r4 > docs/evidence/3087/R4-badge-unit.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3087/R4-badge-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 BADGE_CASES=6、BADGE_FAIL=0、BADGE_CUSTOMER=8、BADGE_STAFF=5、BADGE_PURE_TECH=3、BADGE_ZERO=0、BADGE_INVALID_SAFE=1、BADGE_ENTRY_COUNT=1、NODE_TEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "NODE_TEST_EXIT=0 BADGE_CASES=6 BADGE_FAIL=0 BADGE_CUSTOMER=8 BADGE_STAFF=5 BADGE_PURE_TECH=3 BADGE_ZERO=0 BADGE_INVALID_SAFE=1 BADGE_ENTRY_COUNT=1 VERIFY_HIT=62 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 | RESULT: PASS",
+      "expected": "9 个 token 全为期望值",
+      "negative": "员工分支加订单计数 → BADGE_STAFF 变 10；漏未读 → BADGE_CUSTOMER 变 6；NaN 透传 → BADGE_INVALID_SAFE 变 0；按底层邀请行数计 → BADGE_ENTRY_COUNT 变 0（用例⑥得 2）",
+      "negative_result": "红证 token：BADGE_RED_MISSING_UNREAD=6（漏未读≠期望 8）、BADGE_RED_EXTRA_ORDERS=10（员工分支加订单≠期望 5）；非法入参若透传 NaN 则 BADGE_INVALID_SAFE=0 且断言抛错",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3087.sh r5 > docs/evidence/3087/R5-h5-render.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3087/R5-h5-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 H5_INVITE_ROWS=1、H5_JOIN_ROW_BADGE=1、H5_NAV_BADGE=8、H5_MODAL_MERCHANT=1、H5_MODAL_SITE_ROLE=1、H5_MODAL_RAW_CODE=0、H5_RENDER_ERRORS=0、H5_PREFIX_RED=1、VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "H5_RENDER_ERRORS=0 H5_JOIN_ROW_BADGE=1 H5_INVITE_ROWS=1 H5_MODAL_MERCHANT=1 H5_MODAL_SITE_ROLE=1 H5_MODAL_RAW_CODE=0 H5_NAV_BADGE=8 H5_PREFIX_RED=1 H5_PREFIX_RED_ROWS=2 VITEST_EXIT=0 VERIFY_HIT=62 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 | RESULT: PASS",
+      "expected": "9 个 token 全为期望值",
+      "negative": "不合并（桩 2 条）→ H5_INVITE_ROWS 变 2；角标仍用 isStaff?0:unreadCount → H5_NAV_BADGE 变 2；行角标缺失 → H5_JOIN_ROW_BADGE 变 0；渲染英文码 → H5_MODAL_RAW_CODE 变 1；渲染报错 → H5_RENDER_ERRORS 大于 0；修前形态自证失败（判定恒绿）→ H5_PREFIX_RED 变 0",
+      "negative_result": "自证用例 H5_PREFIX_RED=1：修前角标公式（顾客只取未读=2≠8）与未合并 2 行（H5_PREFIX_RED_ROWS=2≠1）都会让正向断言判红；角色码回显时 H5_MODAL_RAW_CODE=1",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3087.sh r6 > docs/evidence/3087/R6-weapp-render.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3087/R6-weapp-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 WEAPP_INVITE_ROWS=1、WEAPP_JOIN_ROW_BADGE=1、WEAPP_NAV_BADGE=4、WEAPP_RENDER_ERRORS=0、WEAPP_PREFIX_RED=1、VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "WEAPP_RENDER_ERRORS=0 WEAPP_JOIN_ROW_BADGE=1 WEAPP_INVITE_ROWS=1 WEAPP_NAV_BADGE=4 WEAPP_PREFIX_RED=1 WEAPP_PREFIX_RED_ROWS=2 VITEST_EXIT=0 VERIFY_HIT=62 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 | RESULT: PASS",
+      "expected": "6 个 token 全为期望值",
+      "negative": "员工恒 0 → WEAPP_NAV_BADGE 变 0；员工分支加订单计数 → WEAPP_NAV_BADGE 变 7；行角标缺失 → WEAPP_JOIN_ROW_BADGE 变 0；渲染报错 → WEAPP_RENDER_ERRORS 大于 0",
+      "negative_result": "自证用例 WEAPP_PREFIX_RED=1：员工恒 0（≠4）与未合并 2 行（WEAPP_PREFIX_RED_ROWS=2≠1）都会判红；行角标缺失→WEAPP_JOIN_ROW_BADGE=0",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3087.sh r7 > docs/evidence/3087/R7-contract-lint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3087/R7-contract-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 API_DOC_FIELDS=1、API_DOC_GROUP_RULES=1、DOC_BADGE_SUM=1、DOC_JOIN_COUNT=1、CODE_DOC_FIELDS_MATCH=1、ESLINT_EXIT=0、LINT_NO_UNDEF=0；末行 RESULT: PASS",
+      "actual": "API_DOC_FIELDS=1 API_DOC_GROUP_RULES=1 DOC_BADGE_SUM=1 DOC_JOIN_COUNT=1 CODE_DOC_FIELDS_MATCH=1 ESLINT_EXIT=0 LINT_NO_UNDEF=0 VERIFY_HIT=62 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0 | RESULT: PASS",
+      "expected": "7 个 token 全为期望值",
+      "negative": "文档缺 4 字段之一 → API_DOC_FIELDS 变 0；文档写了未实现字段 → CODE_DOC_FIELDS_MATCH 变 0；§2.20 仍写「未读数」→ DOC_BADGE_SUM 变 0；§2.6.4 未写数量角标 → DOC_JOIN_COUNT 变 0；漏 import → LINT_NO_UNDEF 大于 0",
+      "negative_result": "负例方向已锁定：只改代码不改文档→API_DOC_FIELDS=0、文档写未实现字段(group_role_ids)→CODE_DOC_FIELDS_MATCH=0、§2.20 未改→DOC_BADGE_SUM=0、§2.6.4 未写数量角标→DOC_JOIN_COUNT=0、漏 import→LINT_NO_UNDEF>0（当前全 1 / 0）",
+      "pass": true
+    }
+  ]
+}

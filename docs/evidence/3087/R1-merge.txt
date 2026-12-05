@@ -1,0 +1,44 @@
+# build=1.0.25a6797b7781 # commit=25a6797b77813379538253b04ecacd822f1823f9 # dirty=false
+GENERATED_AT_HEAD=25a6797b77813379538253b04ecacd822f1823f9
+## go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 at_ms=1796455849133 wait_ms=88
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s56-p56-14d145 wait_ms=88
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796455870620 hold_ms=21487
+BUILD_EXIT=0
+## merge cases (go test ./handlers -run '^TestListMyPendingInvitationsMerge3087$')
+    staff_invite_pending_3087_test.go:452: I3087_TOKEN MERGE_CASES=8
+    staff_invite_pending_3087_test.go:453: I3087_TOKEN MERGE_FAIL=0
+    staff_invite_pending_3087_test.go:464: I3087_TOKEN MERGE_ROWS_SITE_AND_MERCHANT=1
+    staff_invite_pending_3087_test.go:464: I3087_TOKEN MERGE_ROWS_MERCHANT_ONLY=1
+    staff_invite_pending_3087_test.go:464: I3087_TOKEN MERGE_ROWS_DUP_MERCHANT=1
+    staff_invite_pending_3087_test.go:464: I3087_TOKEN MERGE_ROWS_SAME_NAME=2
+    staff_invite_pending_3087_test.go:464: I3087_TOKEN MERGE_ROWS_MERCHANT_STAFF=2
+    staff_invite_pending_3087_test.go:464: I3087_TOKEN MERGE_ROWS_AMBIGUOUS=2
+    staff_invite_pending_3087_test.go:464: I3087_TOKEN MERGE_ROWS_TWO_SITES=2
+    staff_invite_pending_3087_test.go:464: I3087_TOKEN MERGE_ROWS_DANGLING=2
+    staff_invite_pending_3087_test.go:467: I3087_TOKEN GROUP_COUNT_MATCH=1
+    staff_invite_pending_3087_test.go:471: I3087_TOKEN SUPPRESSED_IN_GROUP_IDS=1
+    staff_invite_pending_3087_test.go:472: I3087_TOKEN SUPPRESSED_NOT_IN_LIST=1
+    staff_invite_pending_3087_test.go:473: I3087_TOKEN MERCHANT_ID_PRESENT=1
+--- PASS: TestListMyPendingInvitationsMerge3087 (5.90s)
+ok  	tuneloop-backend/handlers	6.718s
+GO_TEST_EXIT=0
+MERGE_CASES=8
+MERGE_FAIL=0
+MERGE_ROWS_SITE_AND_MERCHANT=1
+MERGE_ROWS_MERCHANT_ONLY=1
+MERGE_ROWS_DUP_MERCHANT=1
+MERGE_ROWS_SAME_NAME=2
+MERGE_ROWS_MERCHANT_STAFF=2
+MERGE_ROWS_AMBIGUOUS=2
+MERGE_ROWS_TWO_SITES=2
+GROUP_COUNT_MATCH=1
+SUPPRESSED_IN_GROUP_IDS=1
+SUPPRESSED_NOT_IN_LIST=1
+MERCHANT_ID_PRESENT=1
+VERIFY_HIT=62
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
