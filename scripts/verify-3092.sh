@@ -1,0 +1,587 @@
+#!/usr/bin/env bash
+# =============================================================================
+# scripts/verify-3092.sh — evidence runner for #3092（P2-B4 顾客可见英文 message：
+#   public 家族残留 / settings + common sites + 维修师傅，9 处）
+#
+# 用法：bash scripts/verify-3092.sh <r1|r2|r3|r4|r5>
+#   r1  docs/evidence/3092/R1-scan.txt
+#       以 `scripts/scan-ascii-messages.sh` 同一口径（`"message": "<literal>"` 且整串不含
+#       CJK）逐函数归属，比较 FIX_REF^ 与工作树：9 个顾客可直连站点归零、批外站点逐行相等、
+#       全仓 `--check` 不新增（NEW=0 / NEW_EXPR=0）、扫描器 `--self-test` 判绿。
+#       → BATCH_FILES / CUSTOMER_SITES_BEFORE / CUSTOMER_SITES_AFTER / BEFORE_TOTAL_ASCII
+#         / AFTER_TOTAL_ASCII / SETTINGS_ASCII_AFTER / SITE_ASCII_AFTER / TECH_ASCII_AFTER
+#         / OUT_OF_SCOPE_UNCHANGED / ASCII_NEW_KEY / EXPR_NEW_KEY / PARSE_ERROR_COUNT
+#         / SCAN_CHECK_EXIT / SELF_TEST_EXIT
+#   r2  docs/evidence/3092/R2-tests.txt
+#       真实测试库上的 8 子用例定向运行（`go test ./handlers -run TestPublicMsgs3092`），
+#       每例断言 code + HTTP + 中文 message 三元组（含 2 个不可达空参数分支的行为断言）。
+#       → CASES_PASSED / CASES_FAILED / DB_UNAVAILABLE_SKIPS / GO_TEST_EXIT
+#   r3  docs/evidence/3092/R3-build.txt
+#       `go build ./...` + `go test ./... -run '^$'` 编译冒烟（重命令经 heavy-run.sh）。
+#       → BUILD_EXIT / COMPILE_SMOKE_EXIT
+#   r4  docs/evidence/3092/R4-baseline-l1.txt
+#       `docs/ops/ascii-message-baseline.txt` 行为级 scoped 编辑核对（只删不增）+ 两端
+#       `ERROR_MESSAGE_MAP` 的 2 个 L1 键保留 / 6 串无键 + 前端零改动。
+#       → BASELINE_ADDED_ROWS / BASELINE_REMOVED_ROWS / BASELINE_COUNT_DECREMENTS
+#         / BASELINE_UNRELATED_ROWS_CHANGED / BASELINE_SETTINGS_KEY_COUNT
+#         / BASELINE_SITE_ID_COUNT / BASELINE_SITE_NOT_FOUND_COUNT / L1_KEYS_KEPT
+#         / L1_KEYS_ABSENT / FRONTEND_FILES_CHANGED
+#   r5  docs/evidence/3092/R5-doc-consistency.txt
+#       `docs/ops/ascii-message-scope.md` §2 冻结表 15 行数字一字不改 + §4 补充批次登记 +
+#       冻结集合重算（FIX_REF^ vs 工作树）+ api.md 平价闸未回归。
+#       → SCOPE_DOC_FROZEN_ROWS / SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED / SCOPE_DOC_B4_SECTION
+#         / SCOPE_DOC_SITE_NOTE / SCOPE_DOC_TECH_NOTE / API_DOC_VIOLATIONS / DOC_PARITY_EXIT
+#         / FROZEN_UNIQUE_AT_PARENT / FROZEN_OCC_AT_PARENT / FROZEN_UNIQUE_AT_HEAD
+#         / FROZEN_OCC_AT_HEAD
+#
+# 约定（#3046）：
+#   * 首行 provenance（verify_lib_provenance 3092），末行 `RESULT: PASS|FAIL`
+#     （verify_lib_finish 对账；token 的唯一源是计划 `## Evidence Contract`）。
+#   * 每个模式只写自己的 artifact（其余行未落盘时对账必然 FAIL，属预期）。
+#   * 重命令（go build / go test）经 scripts/heavy-run.sh（host 锁只覆盖单条命令）。
+#   * 不跑全量 `go test ./...`（P20）：全量由 Gate-Board #2450 波次承担；r3 只做编译冒烟
+#     `go test ./... -run '^$'`。
+#
+# 产物生成顺序（重要）：`verify_lib_finish` 对账**全部**合同行，因此兄弟产物未落盘时
+# 本行末行必然 `RESULT: FAIL`（预期，不得据此跳过）。推荐首轮顺序：
+#   r1 → r3 → r5 → r4 → r2（此时五份产物齐备，r2 判绿）→ 再按同一顺序跑一遍（幂等，全绿）。
+# =============================================================================
+set -uo pipefail
+
+MODE="${1:-}"
+case "$MODE" in
+  r1|r2|r3|r4|r5) ;;
+  *)
+    sed -n '2,51p' "$0" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+    ;;
+esac
+
+REPO="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "ERROR: not a git repository" >&2; exit 2; }
+cd "$REPO" || exit 2
+
+ISSUE=3092
+OUT_DIR="docs/evidence/$ISSUE"
+mkdir -p "$OUT_DIR" tmp
+
+# shellcheck disable=SC1091
+. "$REPO/scripts/verify-lib.sh"
+
+HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
+HEAVY_TIMEOUT="${HEAVY_LOCK_TIMEOUT:-1800}"
+
+heavy() {
+  if [ -x "$HEAVY_RUN" ]; then
+    "$HEAVY_RUN" --scope host --timeout "$HEAVY_TIMEOUT" -- "$@"
+  else
+    "$@"
+  fi
+}
+
+if [ -z "${FIX_REF:-}" ]; then
+  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+fi
+export FIX_REF="${FIX_REF:-HEAD}"
+
+# Go 链接器单次需要 >1GB 临时空间；容器内 /tmp 常是 tmpfs（余量不足时报
+# `No space left on device`，与代码无关）。统一落到主工作树的 tmp/（大磁盘），
+# 且符合“临时产物只写项目 tmp/”的项目约定。
+GO_TMP="${GO_TMP:-$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/tmp/gotmp}"
+mkdir -p "$GO_TMP" 2>/dev/null || true
+export TMPDIR="$GO_TMP"
+
+WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-${MODE}-XXXXXX")" || exit 2
+trap 'rm -rf "$WORK"' EXIT
+
+BODY="$WORK/body.txt"
+: > "$BODY"
+PROVENANCE="$WORK/provenance.txt"
+if ! verify_lib_provenance "$ISSUE" > "$PROVENANCE"; then
+  echo "ERROR: provenance failed (FIX_REF=$FIX_REF)" >&2
+  exit 2
+fi
+
+# emit TOKEN VALUE — 合同 token（同时写 artifact body 与 stdout；值必须是整数）。
+emit() {
+  local entry="$1=$2" out
+  if ! out="$(verify_lib_emit "$entry")"; then
+    echo "EMIT_FAILED:$entry" >&2
+    return 1
+  fi
+  printf '%s\n' "$out" >> "$BODY"
+  printf '%s\n' "$out"
+}
+
+# info TEXT — artifact 内的解释行（`#` 注释，不参与 token 判定）。
+info() { printf '# %s\n' "$*" | tee -a "$BODY"; }
+
+strip_ansi() { sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g' "$1"; }
+
+# log_token NAME FILE [DEFAULT] — 取最后一次出现的 `NAME=<int>`。
+log_token() {
+  local name="$1" file="$2" fallback="${3:-0}" value
+  value="$(grep -oE "(^|[^A-Za-z0-9_])${name}=[0-9]+" "$file" 2>/dev/null \
+    | grep -oE "${name}=[0-9]+" | tail -n 1 | cut -d= -f2)"
+  printf '%s\n' "${value:-$fallback}"
+}
+
+BATCH_FILES_LIST=(settings site technician_profile)
+CUSTOMER_FUNCS="GetPublicSetting GetNearbySites GetSiteDetail PublicList PublicGet"
+
+# ---------------------------------------------------------------------------
+# ascii-count.py — 与 `scripts/scan-ascii-messages.sh` 的 `collect()` 同口径
+# （`"message": *"<literal>"`，整串不含 CJK），额外做 `^func ` 归属。
+# 输出：
+#   FILE_TOTAL<TAB>file<TAB>occ
+#   FILE_UNIQUE<TAB>file<TAB>unique
+#   SITE<TAB>func<TAB>message<TAB>occ      （ASCII_INCLUDE_FUNCS=1 时）
+# ---------------------------------------------------------------------------
+cat > "$WORK/ascii-count.py" <<'PY'
+import os
+import re
+import sys
+
+MSG_RE = re.compile(r'"message": *"([^"]*)"')
+FUNC_RE = re.compile(r'^func\s+(?:\([^)]*\)\s*)?([A-Za-z0-9_]+)\s*\(', re.M)
+CJK_RE = re.compile(r'[\u4e00-\u9fff]')
+
+root = sys.argv[1]
+files = sys.argv[2:]
+
+for rel in files:
+    path = os.path.join(root, rel)
+    if not os.path.exists(path):
+        continue
+    text = open(path, encoding='utf-8').read()
+    starts = [(m.start(), m.group(1)) for m in FUNC_RE.finditer(text)]
+
+    def owner(pos):
+        cur = '<file>'
+        for start, name in starts:
+            if start <= pos:
+                cur = name
+            else:
+                break
+        return cur
+
+    occ = 0
+    per_site = {}
+    uniques = set()
+    for m in MSG_RE.finditer(text):
+        msg = m.group(1)
+        if CJK_RE.search(msg):
+            continue
+        occ += 1
+        uniques.add(msg)
+        if 'ASCII_INCLUDE_FUNCS' in os.environ:
+            key = (owner(m.start()), msg)
+            per_site[key] = per_site.get(key, 0) + 1
+    print('FILE_TOTAL\t%s\t%d' % (rel, occ))
+    print('FILE_UNIQUE\t%s\t%d' % (rel, len(uniques)))
+    if 'ASCII_INCLUDE_FUNCS' in os.environ:
+        for (func, msg), count in sorted(per_site.items()):
+            print('SITE\t%s\t%s\t%d' % (func, msg, count))
+PY
+
+# snapshot_ref <ref> <dest> — 把 3 个批内文件落到 <dest>（失败 exit 2）。
+snapshot_ref() {
+  local ref="$1" dest="$2" f
+  mkdir -p "$dest/backend/handlers"
+  for f in "${BATCH_FILES_LIST[@]}"; do
+    if ! git show "$ref:backend/handlers/$f.go" > "$dest/backend/handlers/$f.go" 2>/dev/null; then
+      echo "ERROR: cannot read $ref:backend/handlers/$f.go" >&2
+      return 2
+    fi
+  done
+}
+
+case "$MODE" in
+  r1)
+    ARTIFACT="$OUT_DIR/R1-scan.txt"
+    BEFORE_DIR="$WORK/before"
+    AFTER_DIR="$WORK/after"
+    if ! snapshot_ref "${FIX_REF}^" "$BEFORE_DIR"; then
+      emit BATCH_FILES 0; emit CUSTOMER_SITES_BEFORE 0; emit CUSTOMER_SITES_AFTER 0
+      emit BEFORE_TOTAL_ASCII 0; emit AFTER_TOTAL_ASCII 0
+      emit SETTINGS_ASCII_AFTER 0; emit SITE_ASCII_AFTER 0; emit TECH_ASCII_AFTER 0
+      emit OUT_OF_SCOPE_UNCHANGED 0; emit ASCII_NEW_KEY 0; emit EXPR_NEW_KEY 0
+      emit PARSE_ERROR_COUNT 0; emit SCAN_CHECK_EXIT 2; emit SELF_TEST_EXIT 2
+    else
+      mkdir -p "$AFTER_DIR/backend/handlers"
+      for f in "${BATCH_FILES_LIST[@]}"; do
+        cp "backend/handlers/$f.go" "$AFTER_DIR/backend/handlers/$f.go"
+      done
+
+      emit BATCH_FILES "${#BATCH_FILES_LIST[@]}"
+
+      ASCII_INCLUDE_FUNCS=1 python3 "$WORK/ascii-count.py" "$BEFORE_DIR" \
+        backend/handlers/settings.go backend/handlers/site.go backend/handlers/technician_profile.go \
+        > "$WORK/before.count"
+      ASCII_INCLUDE_FUNCS=1 python3 "$WORK/ascii-count.py" "$AFTER_DIR" \
+        backend/handlers/settings.go backend/handlers/site.go backend/handlers/technician_profile.go \
+        > "$WORK/after.count"
+
+      BEFORE_TOTAL="$(awk -F'\t' '$1=="FILE_TOTAL"{s+=$3} END{print s+0}' "$WORK/before.count")"
+      AFTER_TOTAL="$(awk -F'\t' '$1=="FILE_TOTAL"{s+=$3} END{print s+0}' "$WORK/after.count")"
+      emit BEFORE_TOTAL_ASCII "$BEFORE_TOTAL"
+      emit AFTER_TOTAL_ASCII "$AFTER_TOTAL"
+
+      for f in "${BATCH_FILES_LIST[@]}"; do
+        cnt="$(awk -F'\t' -v f="backend/handlers/$f.go" '$1=="FILE_TOTAL" && $2==f {print $3}' "$WORK/after.count")"
+        case "$f" in
+          settings) emit SETTINGS_ASCII_AFTER "${cnt:-0}" ;;
+          site) emit SITE_ASCII_AFTER "${cnt:-0}" ;;
+          technician_profile) emit TECH_ASCII_AFTER "${cnt:-0}" ;;
+        esac
+      done
+
+      # 顾客可直连 5 个函数的 ASCII 站点计数（修前 / 修后）
+      customer_sites() {
+        awk -F'\t' -v funcs="$CUSTOMER_FUNCS" 'BEGIN{n=split(funcs,a," "); for(i=1;i<=n;i++) want[a[i]]=1}
+          $1=="SITE" && want[$2]==1 {s+=$4} END{print s+0}' "$1"
+      }
+      emit CUSTOMER_SITES_BEFORE "$(customer_sites "$WORK/before.count")"
+      emit CUSTOMER_SITES_AFTER "$(customer_sites "$WORK/after.count")"
+
+      # 批外站点（非本单 5 个函数）逐行相等 → OUT_OF_SCOPE_UNCHANGED=1
+      out_of_scope() {
+        awk -F'\t' -v funcs="$CUSTOMER_FUNCS" 'BEGIN{n=split(funcs,a," "); for(i=1;i<=n;i++) want[a[i]]=1}
+          $1=="SITE" && want[$2]!=1 {print $2"\t"$3"\t"$4}' "$1" | sort
+      }
+      out_of_scope "$WORK/before.count" > "$WORK/out.before"
+      out_of_scope "$WORK/after.count" > "$WORK/out.after"
+      OUT_OF_SCOPE_UNCHANGED=0
+      if diff -q "$WORK/out.before" "$WORK/out.after" >/dev/null 2>&1; then
+        OUT_OF_SCOPE_UNCHANGED=1
+      else
+        diff -u "$WORK/out.before" "$WORK/out.after" | sed 's/^/# DIFF /' | head -40
+      fi
+      info "批外站点（函数|文案|次数）修前后共 $(grep -c . "$WORK/out.after" || true) 行"
+      info "OUT_OF_SCOPE_UNCHANGED=$OUT_OF_SCOPE_UNCHANGED"
+      emit OUT_OF_SCOPE_UNCHANGED "$OUT_OF_SCOPE_UNCHANGED"
+
+      # 自校验：本计数器读数必须与权威扫描器（ASCII_SCAN_ROOT 前缀树）一致。
+      ASCII_SCAN_ROOT="$BEFORE_DIR" bash scripts/scan-ascii-messages.sh --report > "$WORK/scan-before.log" 2>&1
+      SCAN_BEFORE_RC=$?
+      ASCII_SCAN_ROOT="$AFTER_DIR" bash scripts/scan-ascii-messages.sh --report > "$WORK/scan-after.log" 2>&1
+      SCAN_AFTER_RC=$?
+      SCAN_BEFORE_TOTAL="$(log_token CURRENT_TOTAL "$WORK/scan-before.log" -1)"
+      SCAN_AFTER_TOTAL="$(log_token CURRENT_TOTAL "$WORK/scan-after.log" -1)"
+      info "权威扫描器 CURRENT_TOTAL: before=$SCAN_BEFORE_TOTAL after=$SCAN_AFTER_TOTAL（rc=$SCAN_BEFORE_RC/$SCAN_AFTER_RC）"
+      info "本计数器 FILE_TOTAL: before=$BEFORE_TOTAL after=$AFTER_TOTAL"
+      COUNTER_CONSISTENT=0
+      if [ "$SCAN_BEFORE_RC" = "0" ] && [ "$SCAN_AFTER_RC" = "0" ] \
+        && [ "$SCAN_BEFORE_TOTAL" = "$BEFORE_TOTAL" ] && [ "$SCAN_AFTER_TOTAL" = "$AFTER_TOTAL" ]; then
+        COUNTER_CONSISTENT=1
+      fi
+      info "COUNTER_CONSISTENT_WITH_SCANNER=$COUNTER_CONSISTENT"
+
+      # 全仓闸：--check 必须 NEW=0 / NEW_EXPR=0 / PARSE_ERROR=0
+      bash scripts/scan-ascii-messages.sh --check > "$WORK/scan-check.log" 2>&1
+      SCAN_CHECK_EXIT=$?
+      grep -E '^(CURRENT_TOTAL|CURRENT_ROWS|BASELINE_ROWS|NEW|REMOVED|EXPR_TOTAL|EXPR_KEYS|NEW_EXPR|NEW_ASCII|PARSE_ERROR)=' \
+        "$WORK/scan-check.log" | sed 's/^/# SCAN /' | tee -a "$BODY"
+      emit ASCII_NEW_KEY "$(log_token NEW "$WORK/scan-check.log" -1)"
+      emit EXPR_NEW_KEY "$(log_token NEW_EXPR "$WORK/scan-check.log" -1)"
+      emit PARSE_ERROR_COUNT "$(log_token PARSE_ERROR "$WORK/scan-check.log" -1)"
+      if [ "$COUNTER_CONSISTENT" != "1" ] && [ "$SCAN_CHECK_EXIT" = "0" ]; then
+        echo "ERROR: 自建计数器与权威扫描器读数不一致（before=$BEFORE_TOTAL/$SCAN_BEFORE_TOTAL after=$AFTER_TOTAL/$SCAN_AFTER_TOTAL）" >&2
+        SCAN_CHECK_EXIT=1
+      fi
+      emit SCAN_CHECK_EXIT "$SCAN_CHECK_EXIT"
+
+      bash scripts/scan-ascii-messages.sh --self-test > "$WORK/scan-selftest.log" 2>&1
+      SELF_TEST_EXIT=$?
+      grep -E '^(SELF_TEST_DETECTED|SELF_TEST_CLEAN|SELFTEST_EXIT)=' "$WORK/scan-selftest.log" \
+        | sed 's/^/# SELFTEST /' | tee -a "$BODY"
+      emit SELF_TEST_EXIT "$SELF_TEST_EXIT"
+    fi
+    ;;
+
+  r2)
+    ARTIFACT="$OUT_DIR/R2-tests.txt"
+    if [ ! -f backend/.env ]; then
+      MAIN_ROOT="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+      if [ -f "$MAIN_ROOT/backend/.env" ]; then
+        ln -sf "$MAIN_ROOT/backend/.env" backend/.env 2>/dev/null || true
+      fi
+    fi
+    (
+      cd "$REPO/backend" || exit 2
+      heavy go test ./handlers -run 'TestPublicMsgs3092' -count=1 -v
+    ) > "$WORK/gotest.log" 2>&1
+    GO_TEST_EXIT=$?
+    strip_ansi "$WORK/gotest.log" > "$WORK/gotest.clean.log"
+    grep -E '^(=== RUN|--- PASS|--- FAIL|--- SKIP|ok|FAIL|PASS)' "$WORK/gotest.clean.log" \
+      | sed 's/^/# GOTEST /' | tee -a "$BODY" | tail -30
+
+    CASES_PASSED="$(grep -cE '^[[:space:]]*--- PASS: TestPublicMsgs3092/' "$WORK/gotest.clean.log" || true)"
+    CASES_FAILED="$(grep -cE '^[[:space:]]*--- FAIL: TestPublicMsgs3092/' "$WORK/gotest.clean.log" || true)"
+    DB_UNAVAILABLE_SKIPS="$(grep -cE '^[[:space:]]*--- SKIP: TestPublicMsgs3092|test database unavailable' "$WORK/gotest.clean.log" || true)"
+    CASES_PASSED="${CASES_PASSED:-0}"
+    CASES_FAILED="${CASES_FAILED:-0}"
+    DB_UNAVAILABLE_SKIPS="${DB_UNAVAILABLE_SKIPS:-0}"
+    if [ "$GO_TEST_EXIT" -ne 0 ]; then
+      echo '--- go test output (tail) ---' >&2
+      tail -40 "$WORK/gotest.clean.log" >&2
+    fi
+    emit CASES_PASSED "$CASES_PASSED"
+    emit CASES_FAILED "$CASES_FAILED"
+    emit DB_UNAVAILABLE_SKIPS "$DB_UNAVAILABLE_SKIPS"
+    emit GO_TEST_EXIT "$GO_TEST_EXIT"
+    ;;
+
+  r3)
+    ARTIFACT="$OUT_DIR/R3-build.txt"
+    (
+      cd "$REPO/backend" || exit 2
+      heavy go build ./...
+    ) > "$WORK/build.log" 2>&1
+    BUILD_EXIT=$?
+    strip_ansi "$WORK/build.log" | tail -10 | sed 's/^/# BUILD /' | tee -a "$BODY"
+    if [ "$BUILD_EXIT" -ne 0 ]; then
+      echo '--- go build output (tail) ---' >&2
+      strip_ansi "$WORK/build.log" | tail -40 >&2
+    fi
+    (
+      cd "$REPO/backend" || exit 2
+      heavy go test ./... -run '^$' -count=1
+    ) > "$WORK/smoke.log" 2>&1
+    COMPILE_SMOKE_EXIT=$?
+    strip_ansi "$WORK/smoke.log" | grep -E '^(FAIL|ok|---|# )' | tail -15 | sed 's/^/# SMOKE /' | tee -a "$BODY"
+    if [ "$COMPILE_SMOKE_EXIT" -ne 0 ]; then
+      echo '--- compile smoke output (tail) ---' >&2
+      strip_ansi "$WORK/smoke.log" | tail -40 >&2
+    fi
+    emit BUILD_EXIT "$BUILD_EXIT"
+    emit COMPILE_SMOKE_EXIT "$COMPILE_SMOKE_EXIT"
+    ;;
+
+  r4)
+    ARTIFACT="$OUT_DIR/R4-baseline-l1.txt"
+    BASELINE="docs/ops/ascii-message-baseline.txt"
+    if ! git show "${FIX_REF}^:$BASELINE" > "$WORK/base.before" 2>/dev/null; then
+      echo "ERROR: cannot read ${FIX_REF}^:$BASELINE" >&2
+      for t in BASELINE_ADDED_ROWS BASELINE_REMOVED_ROWS BASELINE_COUNT_DECREMENTS \
+               BASELINE_UNRELATED_ROWS_CHANGED L1_KEYS_KEPT L1_KEYS_ABSENT \
+               FRONTEND_FILES_CHANGED BASELINE_SETTINGS_KEY_COUNT BASELINE_SITE_ID_COUNT \
+               BASELINE_SITE_NOT_FOUND_COUNT; do emit "$t" 0; done
+    else
+      cp "$BASELINE" "$WORK/base.after"
+
+      python3 - "$WORK/base.before" "$WORK/base.after" > "$WORK/diff.log" <<'PY'
+import sys
+
+BATCH = ('backend/handlers/settings.go', 'backend/handlers/site.go',
+         'backend/handlers/technician_profile.go')
+
+
+def rows(path):
+    out = {}
+    for ln in open(path, encoding='utf-8'):
+        if ln.startswith('#') or not ln.strip():
+            continue
+        parts = ln.rstrip('\n').split('\t')
+        if len(parts) != 3:
+            continue
+        out[(parts[0], parts[1])] = int(parts[2])
+    return out
+
+
+before = rows(sys.argv[1])
+after = rows(sys.argv[2])
+
+added = [k for k in after if k not in before]
+removed = [k for k in before if k not in after]
+decrements = [(k, before[k], after[k]) for k in before
+              if k in after and after[k] < before[k]]
+increments = [(k, before[k], after[k]) for k in before
+              if k in after and after[k] > before[k]]
+
+unrelated = []
+for k in set(before) | set(after):
+    if k[0] in BATCH:
+        continue
+    if before.get(k) != after.get(k):
+        unrelated.append((k, before.get(k), after.get(k)))
+
+for k in added:
+    print('# BASELINE_ADDED_ROW=%s|%s' % k)
+for k in removed:
+    print('# BASELINE_REMOVED_ROW=%s|%s' % k)
+for k, b, a in decrements:
+    print('# BASELINE_COUNT_DECREMENT=%s|%s|%d->%d' % (k[0], k[1], b, a))
+for k, b, a in increments:
+    print('# BASELINE_COUNT_INCREMENT=%s|%s|%d->%d' % (k[0], k[1], b, a))
+for k, b, a in unrelated:
+    print('# BASELINE_UNRELATED_CHANGED=%s|%s|%s->%s' % (k[0], k[1], b, a))
+
+print('BASELINE_ADDED_ROWS=%d' % len(added))
+print('BASELINE_REMOVED_ROWS=%d' % len(removed))
+print('BASELINE_COUNT_DECREMENTS=%d' % len(decrements))
+print('BASELINE_COUNT_INCREMENTS=%d' % len(increments))
+print('BASELINE_UNRELATED_ROWS_CHANGED=%d' % len(unrelated))
+
+for name, key in (('BASELINE_SETTINGS_KEY_COUNT',
+                   ('backend/handlers/settings.go', 'setting key is required')),
+                  ('BASELINE_SITE_ID_COUNT',
+                   ('backend/handlers/site.go', 'site id is required')),
+                  ('BASELINE_SITE_NOT_FOUND_COUNT',
+                   ('backend/handlers/site.go', 'site not found'))):
+    print('%s=%d' % (name, after.get(key, 0)))
+PY
+      grep '^#' "$WORK/diff.log" | tee -a "$BODY" | head -30
+      grep -E '^[A-Z_]+=[0-9]+$' "$WORK/diff.log" | sed 's/^/# /' | head -20
+
+      emit BASELINE_ADDED_ROWS "$(log_token BASELINE_ADDED_ROWS "$WORK/diff.log" -1)"
+      emit BASELINE_REMOVED_ROWS "$(log_token BASELINE_REMOVED_ROWS "$WORK/diff.log" -1)"
+      emit BASELINE_COUNT_DECREMENTS "$(log_token BASELINE_COUNT_DECREMENTS "$WORK/diff.log" -1)"
+      emit BASELINE_UNRELATED_ROWS_CHANGED "$(log_token BASELINE_UNRELATED_ROWS_CHANGED "$WORK/diff.log" -1)"
+      emit BASELINE_SETTINGS_KEY_COUNT "$(log_token BASELINE_SETTINGS_KEY_COUNT "$WORK/diff.log" -1)"
+      emit BASELINE_SITE_ID_COUNT "$(log_token BASELINE_SITE_ID_COUNT "$WORK/diff.log" -1)"
+      emit BASELINE_SITE_NOT_FOUND_COUNT "$(log_token BASELINE_SITE_NOT_FOUND_COUNT "$WORK/diff.log" -1)"
+
+      # 两端 ERROR_MESSAGE_MAP：2 个 L1 键保留、6 串无键。
+      PC="frontend-pc/src/services/errorMessages.js"
+      MOBILE="frontend-mobile/src/services/errorMessages.js"
+      KEPT_KEYS=("setting key is required" "site not found")
+      ABSENT_KEYS=("lat and lng are required" "failed to query nearby sites: "
+                   "site id is required" "failed to get site: "
+                   "failed to list technicians" "technician not found")
+      L1_KEYS_KEPT=0
+      for k in "${KEPT_KEYS[@]}"; do
+        if grep -Fq "'$k'" "$PC" 2>/dev/null && grep -Fq "'$k'" "$MOBILE" 2>/dev/null; then
+          L1_KEYS_KEPT=$((L1_KEYS_KEPT + 1))
+          info "L1_KEY_KEPT=$k"
+        fi
+      done
+      L1_KEYS_ABSENT=0
+      for k in "${ABSENT_KEYS[@]}"; do
+        if grep -Fq "'$k'" "$PC" 2>/dev/null || grep -Fq "'$k'" "$MOBILE" 2>/dev/null; then
+          info "L1_KEY_UNEXPECTED=$k"
+        else
+          L1_KEYS_ABSENT=$((L1_KEYS_ABSENT + 1))
+        fi
+      done
+      info "L1_KEYS_KEPT=$L1_KEYS_KEPT L1_KEYS_ABSENT=$L1_KEYS_ABSENT"
+      emit L1_KEYS_KEPT "$L1_KEYS_KEPT"
+      emit L1_KEYS_ABSENT "$L1_KEYS_ABSENT"
+
+      FRONTEND_CHANGED="$(git diff --name-only "${FIX_REF}^" "$FIX_REF" -- \
+        frontend-pc/src frontend-mobile/src 2>/dev/null | grep -c . || true)"
+      FRONTEND_CHANGED="${FRONTEND_CHANGED:-0}"
+      info "FRONTEND_FILES_CHANGED=$FRONTEND_CHANGED"
+      emit FRONTEND_FILES_CHANGED "$FRONTEND_CHANGED"
+    fi
+    ;;
+
+  r5)
+    ARTIFACT="$OUT_DIR/R5-doc-consistency.txt"
+    SCOPE_DOC="docs/ops/ascii-message-scope.md"
+    if ! git show "${FIX_REF}^:$SCOPE_DOC" > "$WORK/scope.before" 2>/dev/null; then
+      echo "ERROR: cannot read ${FIX_REF}^:$SCOPE_DOC" >&2
+      for t in SCOPE_DOC_FROZEN_ROWS SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED SCOPE_DOC_B4_SECTION \
+               SCOPE_DOC_SITE_NOTE SCOPE_DOC_TECH_NOTE API_DOC_VIOLATIONS DOC_PARITY_EXIT \
+               FROZEN_UNIQUE_AT_PARENT FROZEN_OCC_AT_PARENT FROZEN_UNIQUE_AT_HEAD \
+               FROZEN_OCC_AT_HEAD; do emit "$t" 0; done
+    else
+      cp "$SCOPE_DOC" "$WORK/scope.after"
+
+      # §2 冻结表：15 行 `| \`backend/handlers/X.go\` | unique | occ |`
+      frozen_rows() {
+        python3 - "$1" <<'PY'
+import re
+import sys
+
+text = open(sys.argv[1], encoding='utf-8').read()
+m = re.search(r'^## 2\. .*$', text, re.M)
+if not m:
+    sys.exit(0)
+rest = text[m.end():]
+nxt = re.search(r'^## ', rest, re.M)
+section = rest[:nxt.start()] if nxt else rest
+row = re.compile(r'^\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|')
+for ln in section.splitlines():
+    hm = row.match(ln)
+    if hm:
+        print('%s\t%s\t%s' % (hm.group(1), hm.group(2), hm.group(3)))
+PY
+      }
+      frozen_rows "$WORK/scope.before" > "$WORK/frozen.before"
+      frozen_rows "$WORK/scope.after" > "$WORK/frozen.after"
+      FROZEN_ROWS="$(grep -c . "$WORK/frozen.after" || true)"
+      FROZEN_ROWS="${FROZEN_ROWS:-0}"
+      FROZEN_UNCHANGED="$(comm -12 <(sort "$WORK/frozen.before") <(sort "$WORK/frozen.after") | grep -c . || true)"
+      FROZEN_UNCHANGED="${FROZEN_UNCHANGED:-0}"
+      info "SCOPE_DOC_FROZEN_ROWS=$FROZEN_ROWS SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED=$FROZEN_UNCHANGED"
+      emit SCOPE_DOC_FROZEN_ROWS "$FROZEN_ROWS"
+      emit SCOPE_DOC_FROZEN_NUMBERS_UNCHANGED "$FROZEN_UNCHANGED"
+
+      # §4 补充批次登记 + 两个文件的冻结口径注释
+      B4_SECTION=0
+      if grep -Fq '## 4. 补充批次（P2-B4 #3092）' "$WORK/scope.after"; then B4_SECTION=1; fi
+      SITE_NOTE=0
+      if grep -Fq 'backend/handlers/site.go`（`GET /api/common/sites/nearby`' "$WORK/scope.after"; then SITE_NOTE=1; fi
+      TECH_NOTE=0
+      if grep -Fq 'backend/handlers/technician_profile.go`' "$WORK/scope.after" \
+        && grep -Fq 'GET /api/common/repair-technicians` + `GET /api/common/repair-technicians/:id`' "$WORK/scope.after"; then
+        TECH_NOTE=1
+      fi
+      info "SCOPE_DOC_B4_SECTION=$B4_SECTION SCOPE_DOC_SITE_NOTE=$SITE_NOTE SCOPE_DOC_TECH_NOTE=$TECH_NOTE"
+      emit SCOPE_DOC_B4_SECTION "$B4_SECTION"
+      emit SCOPE_DOC_SITE_NOTE "$SITE_NOTE"
+      emit SCOPE_DOC_TECH_NOTE "$TECH_NOTE"
+
+      # api.md 平价闸（/api/common/* 不在默认前缀族，只确认未回归）
+      bash scripts/check-api-doc-messages.sh --prefix public > "$WORK/api-doc.log" 2>&1
+      DOC_PARITY_EXIT=$?
+      grep -E '^(DOC|SCOPE_ENDPOINTS|SCOPE_EXAMPLES|MATCH|SKIP_CJK|SKIP_UNRESOLVED|ASCII_EXAMPLES|ASCII_UNMATCHED|VIOLATION|RESULT)' \
+        "$WORK/api-doc.log" | sed 's/^/# APIDOC /' | tee -a "$BODY"
+      emit API_DOC_VIOLATIONS "$(log_token VIOLATION "$WORK/api-doc.log" -1)"
+      emit DOC_PARITY_EXIT "$DOC_PARITY_EXIT"
+
+      # 冻结集合（§2 的 15 个文件）在 FIX_REF^ 与工作树上的重算
+      FROZEN_LIST=()
+      while IFS= read -r f; do [ -n "$f" ] && FROZEN_LIST+=("$f"); done < <(cut -f1 "$WORK/frozen.after" | sed 's#^backend/handlers/##')
+      info "冻结集合文件数=${#FROZEN_LIST[@]}"
+
+      FROZEN_BEFORE_DIR="$WORK/frozen-before"
+      FROZEN_AFTER_DIR="$WORK/frozen-after"
+      mkdir -p "$FROZEN_BEFORE_DIR/backend/handlers" "$FROZEN_AFTER_DIR/backend/handlers"
+      FROZEN_RELS=()
+      for f in "${FROZEN_LIST[@]}"; do
+        git show "${FIX_REF}^:backend/handlers/$f" > "$FROZEN_BEFORE_DIR/backend/handlers/$f" 2>/dev/null || true
+        cp "backend/handlers/$f" "$FROZEN_AFTER_DIR/backend/handlers/$f" 2>/dev/null || true
+        FROZEN_RELS+=("backend/handlers/$f")
+      done
+      python3 "$WORK/ascii-count.py" "$FROZEN_BEFORE_DIR" "${FROZEN_RELS[@]}" > "$WORK/frozen-before.count"
+      python3 "$WORK/ascii-count.py" "$FROZEN_AFTER_DIR" "${FROZEN_RELS[@]}" > "$WORK/frozen-after.count"
+      FZ_BEFORE_U="$(awk -F'\t' '$1=="FILE_UNIQUE"{s+=$3} END{print s+0}' "$WORK/frozen-before.count")"
+      FZ_BEFORE_O="$(awk -F'\t' '$1=="FILE_TOTAL"{s+=$3} END{print s+0}' "$WORK/frozen-before.count")"
+      FZ_AFTER_U="$(awk -F'\t' '$1=="FILE_UNIQUE"{s+=$3} END{print s+0}' "$WORK/frozen-after.count")"
+      FZ_AFTER_O="$(awk -F'\t' '$1=="FILE_TOTAL"{s+=$3} END{print s+0}' "$WORK/frozen-after.count")"
+      info "冻结集合重算（unique / occ）：FIX_REF^=$FZ_BEFORE_U/$FZ_BEFORE_O HEAD=$FZ_AFTER_U/$FZ_AFTER_O"
+      emit FROZEN_UNIQUE_AT_PARENT "$FZ_BEFORE_U"
+      emit FROZEN_OCC_AT_PARENT "$FZ_BEFORE_O"
+      emit FROZEN_UNIQUE_AT_HEAD "$FZ_AFTER_U"
+      emit FROZEN_OCC_AT_HEAD "$FZ_AFTER_O"
+    fi
+    ;;
+esac
+
+# --- 写 artifact：首行 provenance + 合同 token 行，末行由对账结果决定 ---
+mkdir -p "$OUT_DIR"
+{
+  cat "$PROVENANCE"
+  cat "$BODY"
+} > "$ARTIFACT"
+
+FINISH_OUT="$(verify_lib_finish "$ISSUE" 2>&1)"
+FINISH_RC=$?
+
+RESULT_LINE="$(printf '%s\n' "$FINISH_OUT" | grep -E '^RESULT: (PASS|FAIL)$' | tail -1)"
+[ -n "$RESULT_LINE" ] || RESULT_LINE="RESULT: FAIL"
+printf '%s\n' "$RESULT_LINE" >> "$ARTIFACT"
+printf '%s\n' "$FINISH_OUT"
+printf 'ARTIFACT:%s\n' "$ARTIFACT"
+exit "$FINISH_RC"

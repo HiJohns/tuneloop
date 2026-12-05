@@ -81,7 +81,7 @@ func (h *SiteHandler) GetNearbySites(c *gin.Context) {
 	if latStr == "" || lngStr == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "lat and lng are required",
+			"message": "缺少位置信息",
 		})
 		return
 	}
@@ -99,9 +99,10 @@ func (h *SiteHandler) GetNearbySites(c *gin.Context) {
 	err := db.Raw("SELECT * FROM (?) AS sites_with_distance WHERE distance <= ? ORDER BY distance", subQuery, float64(radius)/1000).Find(&sites).Error
 
 	if err != nil {
+		log.Printf("[GetNearbySites] query failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to query nearby sites: " + err.Error(),
+			"message": "获取附近网点失败",
 		})
 		return
 	}
@@ -133,7 +134,7 @@ func (h *SiteHandler) GetSiteDetail(c *gin.Context) {
 	if siteID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "site id is required",
+			"message": "缺少网点信息",
 		})
 		return
 	}
@@ -145,13 +146,14 @@ func (h *SiteHandler) GetSiteDetail(c *gin.Context) {
 		if err == gorm.ErrRecordNotFound {
 			c.JSON(http.StatusNotFound, gin.H{
 				"code":    40400,
-				"message": "site not found",
+				"message": "未找到网点",
 			})
 			return
 		}
+		log.Printf("[GetSiteDetail] query failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to get site: " + err.Error(),
+			"message": "获取网点信息失败",
 		})
 		return
 	}

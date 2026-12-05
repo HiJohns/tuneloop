@@ -567,24 +567,21 @@ backend/handlers/role_manage.go	role is assigned to members, reassign them first
 backend/handlers/role_manage.go	role not found	2
 backend/handlers/role_manage.go	role updated	1
 backend/handlers/settings.go	invalid request body	2
-backend/handlers/settings.go	setting key is required	4
+backend/handlers/settings.go	setting key is required	3
 backend/handlers/setup.go	Failed to check system status: 	1
 backend/handlers/setup.go	Failed to create system admin: 	1
 backend/handlers/setup.go	System admin created. Redirecting to authentication...	1
 backend/handlers/setup.go	System already initialized	1
 backend/handlers/site.go	failed to check duplicate site name: 	1
 backend/handlers/site.go	failed to create site: 	1
-backend/handlers/site.go	failed to get site: 	1
 backend/handlers/site.go	failed to load site: 	2
-backend/handlers/site.go	failed to query nearby sites: 	1
 backend/handlers/site.go	failed to query sites: 	1
 backend/handlers/site.go	failed to update site: 	1
 backend/handlers/site.go	invalid manager_id format: 	1
 backend/handlers/site.go	invalid parent_id format: 	1
-backend/handlers/site.go	lat and lng are required	1
-backend/handlers/site.go	site id is required	3
+backend/handlers/site.go	site id is required	2
 backend/handlers/site.go	site name must not be empty	1
-backend/handlers/site.go	site not found	5
+backend/handlers/site.go	site not found	4
 backend/handlers/site.go	transit site not found or not a transit type	1
 backend/handlers/site.go	transit_site_id is required for controlled merchant	1
 backend/handlers/site_member.go	Failed to remove member: 	1
@@ -617,7 +614,6 @@ backend/handlers/technician_profile.go	authentication required	1
 backend/handlers/technician_profile.go	failed to count sessions	1
 backend/handlers/technician_profile.go	failed to create technician profile	1
 backend/handlers/technician_profile.go	failed to list technician profiles	1
-backend/handlers/technician_profile.go	failed to list technicians	1
 backend/handlers/technician_profile.go	failed to process image	1
 backend/handlers/technician_profile.go	failed to process thumbnail	1
 backend/handlers/technician_profile.go	failed to read file	1
@@ -629,7 +625,6 @@ backend/handlers/technician_profile.go	failed to upload thumbnail	1
 backend/handlers/technician_profile.go	file required	1
 backend/handlers/technician_profile.go	invalid request	1
 backend/handlers/technician_profile.go	status must be active or inactive	1
-backend/handlers/technician_profile.go	technician not found	2
 backend/handlers/technician_profile.go	technician profile not found	3
 backend/handlers/technician_profile.go	updated	1
 backend/handlers/technician_profile.go	user is not in this merchant	1

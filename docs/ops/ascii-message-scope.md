@@ -80,6 +80,16 @@ L1 映射豁免（保持英文，Decision Lock D1，共 9 个键，均在
 新增仍受 `scripts/scan-ascii-messages.sh --check` 的增量冻结约束（`NEW=0`），
 清理需 Owner 新决策后另立 Issue，不得随本族批次静默扩围。
 
+> **冻结口径注释（P2-B4 #3092，路由枚举补充批次）**：上表 15 行是 #2827 fix commit
+> `427b66f09` 的**时点快照**，本单不改其中任何数字（含合计行）。补充批次按 `backend/main.go`
+> 路由枚举收口了其中 2 个文件的**顾客可直连分支**：
+> `backend/handlers/site.go`（`GET /api/common/sites/nearby` + `GET /api/common/sites/:id`，
+> `GetNearbySites` / `GetSiteDetail` 共 5 处）与 `backend/handlers/technician_profile.go`
+> （`GET /api/common/repair-technicians` + `GET /api/common/repair-technicians/:id`，
+> `PublicList` / `PublicGet` 共 3 处）。**同文件其余 admin/staff 分支仍按本清单冻结**，
+> 不得因补充批次顺手扩面。`scripts/verify-2827.sh r5` 的冻结重算存在时间耦合缺陷
+> （`row_r5()` 扫 HEAD 而非固定提交），修复另立 **#3093**，本单不改验收工具。
+
 ## 3. 零命中登记（0 unique / 0 occ，不是「没扫到」）
 
 以下 7 个文件属三前缀可达范围，但其 `"message"` 字面量**全部为中文**，
@@ -90,3 +100,35 @@ L1 映射豁免（保持英文，Decision Lock D1，共 9 个键，均在
 
 复核方式：`grep -c '"message"' backend/handlers/<file>` 可确认这些文件确实有 `"message"` 字面量，
 只是整串含 CJK（例如 `"message": "无权访问该用户乐器"`），因此不属于 ASCII 收口对象。
+
+## 4. 补充批次（P2-B4 #3092）路由枚举扩围
+
+P2 的范围按**路由族**定义（`/api/user/*`、`/api/orders/*`、`/api/public/*`）。`/api/common/*`
+下顾客可直连的分支此前未被 §1 / §2 任何条目登记；若不在 §2 之外显式记录，就会成为「静默扩围」。
+本单按 `backend/main.go` 的注册行枚举，把下列 5 个顾客可直连函数收口（`publicGroup` +
+`userOptionalAuth` 两组），合计 **9 处 / 8 个唯一串 / 3 个文件**：
+
+| 文件 | 路由（`backend/main.go` 注册行） | 函数 | 本批收口 occ | 同文件其余分支 |
+|------|--------------------------------|------|------------:|----------------|
+| `backend/handlers/settings.go` | `GET /api/public/settings/:key` | `GetPublicSetting` | 1 | 冻结（`GetSetting`/`UpsertGlobalSetting`/`UpsertSetting`，3 occ） |
+| `backend/handlers/site.go` | `GET /api/common/sites/nearby` | `GetNearbySites` | 2 | 冻结（17 occ） |
+| `backend/handlers/site.go` | `GET /api/common/sites/:id` | `GetSiteDetail` | 3 | 同上 |
+| `backend/handlers/technician_profile.go` | `GET /api/common/repair-technicians` | `PublicList` | 1 | 冻结（22 occ） |
+| `backend/handlers/technician_profile.go` | `GET /api/common/repair-technicians/:id` | `PublicGet` | 2 | 同上 |
+
+- **两条 5xx 拼接改为「固定中文 + 日志」**：`site.go` 的 `GetNearbySites` / `GetSiteDetail` 原为
+  `"failed to query nearby sites: " + err.Error()` / `"failed to get site: " + err.Error()`，
+  按 `docs/spec/api/api.md` §1.3（5xx 文案必须是固定字面量，禁止拼接 `err.Error()`）改为
+  固定中文文案 + `log.Printf` 记录原始错误；不采用「中文前缀 + `err.Error()`」形态，
+  否则会新增表达式基线键（`NEW_EXPR>0`）。
+- **本批之后 3 个文件的计数**：`settings.go` 1 unique / 3 occ、`site.go` 15 / 17、
+  `technician_profile.go` 20 / 22 → 合计 36 unique / 42 occ（修前 36 / 51）。
+- **前端零改动**：8 个旧串中仅 `setting key is required`、`site not found` 是两端
+  `ERROR_MESSAGE_MAP` 的 L1 键，且本批之后仍有 admin/staff 分支发射 → **保留键**；
+  其余 6 串本就未登记映射键，无键可删。新中文文案对 2 个 L1 键逐字等于映射值
+  （`缺少配置项标识`、`未找到网点`），顾客可见文本零变化。
+- **基线**：`docs/ops/ascii-message-baseline.txt` 按行为级 scoped 编辑（删 5 行 + 改 3 行计数），
+  不做全仓 `--update-baseline`（会顺带删除历史 stale 键）。
+- **§2 冻结集合的事实读数**（同一扫描口径，15 文件）：`9bc62c133` 上 231 unique / 327 occ；
+  本批后 226 unique / 319 occ —— 差值是本批收口的 5 个唯一键 / 8 次出现，
+  不改变 §2 表格的时点快照数字。
