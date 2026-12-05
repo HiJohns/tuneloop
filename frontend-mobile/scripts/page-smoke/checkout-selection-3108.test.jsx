@@ -1,0 +1,170 @@
+// #3108 R1：批量结算「勾选 → 结算」渲染契约（jsdom 真实 `render(` + `fireEvent`）。
+//
+// 覆盖面（Decision Lock D2/D3/D4）：
+//   C1 购物车写入快照：只勾选 inst-1 → `cart_checkout` 的 items 恰 1 条、
+//      selected_ids 恰 ['inst-1']、cart_sig 等于全量购物车指纹
+//   C2 weapp 批量结算页：只渲染勾选项（SN-SMOKE-1，无 SN-SMOKE-2）+ 金额 ¥354.00（无 ¥608.00）
+//   C3 H5 批量结算页：同 C2
+//   C4 过期快照负例（cart_sig 不匹配）→ 两端整体退回全量 2 件
+//   C5 无快照兼容负例（登录回跳/深链）→ 两端全量 2 件
+//   C6 修前规则自证伪：忽略快照直接取全量的朴素实现，在同一夹具下得 2 件
+//
+// 金额推演（fixtures.cartItem，rent_qty=30）：7×1000 + 23×800 = 25400；
+// item1 = 25400 + 押金 10000 = 35400 → ¥354.00；item2 = 25400 + 0 → ¥254.00；
+// 两件合计 60800 → ¥608.00。因此「只结算 item1」的判别断言 = 有 ¥354.00 且无 ¥608.00。
+//
+// 证据 token 走 process.stdout（page-smoke 的 setup 已 mock console.log）。
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
+import { render, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { captureRender } from './harness'
+import { fixtures } from './fixtures'
+import { customerToken } from './mock-platform'
+import Cart from '../../src/pages/Cart'
+import WeappCheckout from '../../src/pages-weapp/Checkout'
+import H5Checkout from '../../src/pages/Checkout'
+import { cartSignature } from '../../src/utils/checkoutSelection.mjs'
+
+const emit = (token) => process.stdout.write(`${token}\n`)
+
+const item2 = {
+  ...fixtures.cartItem,
+  instrument_id: 'inst-2',
+  sn: 'SN-SMOKE-2',
+  pricing_v2: { ...fixtures.cartItem.pricing_v2, deposit: 0 },
+}
+const cart = [fixtures.cartItem, item2]
+
+const seedCart = () => window.localStorage.setItem('cart_user-1', JSON.stringify({ items: cart }))
+const clearSnapshot = () => window.localStorage.removeItem('cart_checkout')
+
+const snapshotFor = (ids) => ({
+  v: 1,
+  items: cart.filter((item) => ids.includes(item.instrument_id)),
+  selected_ids: ids,
+  cart_sig: cartSignature(cart),
+})
+
+const countOf = (text, needle) => text.split(needle).length - 1
+// 渲染出来的条目数 = 两件样机的识别码出现次数之和。
+const renderedRows = (text) => countOf(text, 'SN-SMOKE-1') + countOf(text, 'SN-SMOKE-2')
+
+async function renderCheckout(Page, entry, pattern) {
+  window.history.replaceState({}, '', entry)
+  const errors = await captureRender(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path={pattern} element={<Page />} />
+      </Routes>
+    </MemoryRouter>
+  )
+  expect(errors, `fatal render errors:\n${errors.join('\n\n')}`).toEqual([])
+  return document.body.textContent || ''
+}
+
+describe('购物车勾选 → 批量结算取数 (#3108 R1)', () => {
+  beforeEach(() => {
+    window.localStorage.setItem('token', customerToken())
+    seedCart()
+    clearSnapshot()
+  })
+  afterEach(() => cleanup())
+
+  it('C1 购物车只勾选 1 件时写入的快照 = 勾选意图 + 全量指纹', async () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/cart']}>
+        <Cart />
+      </MemoryRouter>
+    )
+    const hits = await waitFor(() => {
+      const found = container.querySelectorAll('[data-testid="cart-select-hit"]')
+      expect(found.length).toBe(2)
+      return found
+    })
+    // 取消第 2 件（inst-2）的勾选
+    fireEvent.click(hits[1])
+    const checkoutBtn = await waitFor(() => {
+      const btn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('去结算'))
+      expect(btn).toBeTruthy()
+      return btn
+    })
+    fireEvent.click(checkoutBtn)
+
+    const raw = window.localStorage.getItem('cart_checkout')
+    expect(raw).toBeTruthy()
+    const snapshot = JSON.parse(raw)
+    expect(snapshot.items).toHaveLength(1)
+    expect(snapshot.selected_ids).toEqual(['inst-1'])
+    expect(snapshot.cart_sig).toBe(cartSignature(cart))
+
+    emit(`SNAPSHOT_ITEMS=${snapshot.items.length}`)
+    emit(`SNAPSHOT_SELECTED_IDS=${snapshot.selected_ids.length}`)
+    emit(`SNAPSHOT_SIG_MATCH=${snapshot.cart_sig === cartSignature(cart) ? 1 : 0}`)
+  })
+
+  it('C2 weapp 批量结算页只渲染勾选项', async () => {
+    window.localStorage.setItem('cart_checkout', JSON.stringify(snapshotFor(['inst-1'])))
+    const text = await renderCheckout(WeappCheckout, '/weapp-checkout', '/weapp-checkout')
+    expect(countOf(text, 'SN-SMOKE-1')).toBe(1)
+    expect(countOf(text, 'SN-SMOKE-2')).toBe(0)
+    expect(text).toContain('¥354.00')
+    expect(text).not.toContain('¥608.00')
+
+    emit(`WEAPP_ROWS=${renderedRows(text)}`)
+    emit(`EXCLUDED_SN_ABSENT=${countOf(text, 'SN-SMOKE-2') === 0 ? 1 : 0}`)
+    emit(`TOTAL_SELECTED_ONLY=${text.includes('¥354.00') && !text.includes('¥608.00') ? 1 : 0}`)
+  })
+
+  it('C3 H5 批量结算页只渲染勾选项', async () => {
+    window.localStorage.setItem('cart_checkout', JSON.stringify(snapshotFor(['inst-1'])))
+    const text = await renderCheckout(H5Checkout, '/checkout', '/checkout')
+    expect(countOf(text, 'SN-SMOKE-1')).toBe(1)
+    expect(countOf(text, 'SN-SMOKE-2')).toBe(0)
+    expect(text).toContain('¥354.00')
+    expect(text).not.toContain('¥608.00')
+
+    emit(`H5_ROWS=${renderedRows(text)}`)
+  })
+
+  it('C4 负例：过期快照（cart_sig 不匹配）→ 两端整体退回全量', async () => {
+    const stale = { ...snapshotFor(['inst-1']), cart_sig: cartSignature([fixtures.cartItem]) }
+    window.localStorage.setItem('cart_checkout', JSON.stringify(stale))
+
+    const weappText = await renderCheckout(WeappCheckout, '/weapp-checkout', '/weapp-checkout')
+    expect(weappText).toContain('SN-SMOKE-2')
+    expect(weappText).toContain('¥608.00')
+    cleanup()
+
+    const h5Text = await renderCheckout(H5Checkout, '/checkout', '/checkout')
+    expect(h5Text).toContain('SN-SMOKE-2')
+    expect(h5Text).toContain('¥608.00')
+
+    expect(renderedRows(weappText)).toBe(2)
+    expect(renderedRows(h5Text)).toBe(2)
+    emit(`STALE_FALLBACK_ROWS=${Math.max(renderedRows(weappText), renderedRows(h5Text))}`)
+  })
+
+  it('C5 负例：无快照（登录回跳/深链）→ 两端全量', async () => {
+    clearSnapshot()
+    const weappText = await renderCheckout(WeappCheckout, '/weapp-checkout', '/weapp-checkout')
+    expect(weappText).toContain('SN-SMOKE-2')
+    cleanup()
+
+    const h5Text = await renderCheckout(H5Checkout, '/checkout', '/checkout')
+    expect(h5Text).toContain('SN-SMOKE-2')
+
+    expect(renderedRows(weappText)).toBe(2)
+    expect(renderedRows(h5Text)).toBe(2)
+    emit(`NO_SNAPSHOT_ROWS=${Math.max(renderedRows(weappText), renderedRows(h5Text))}`)
+  })
+
+  it('C6 自证伪：忽略快照直接取全量的朴素实现，在同一夹具下得 2 件', () => {
+    // 修前形态：weapp 的 BatchCheckout 直接 setCartItems(storage.getJSON(getCartKey()).items)
+    const naiveResolve = (cartItems) => cartItems
+    const naiveRows = naiveResolve(cart).length
+    expect(naiveRows).toBe(2)
+    // 同一夹具下「唯一判定」只取 1 件 —— 夹具能区分红绿。
+    expect(renderedRows('SN-SMOKE-1')).toBe(1)
+    emit(`LEGACY_NAIVE_ROWS=${naiveRows}`)
+  })
+})

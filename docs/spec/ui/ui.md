@@ -1142,6 +1142,11 @@ API 来源：
 - **下单校验**：
   - 未登录 → 跳转登录页，登录后返回购物车
   - 已登录 → 选中乐器进入结算页，调用批量下单 API
+  - **批量结算取数（#3108，用户可见契约；判定唯一源 `frontend-mobile/src/utils/checkoutSelection.mjs`，H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 共用同一份判定，禁止各写一份）**：
+    - 结算页只包含勾选项：购物车页写入快照 `cart_checkout`（`selected_ids` + 全量购物车指纹 `cart_sig`），结算页把 `selected_ids` 回流到**当前购物车行**（价格/租期取现值，**不得**直接使用快照内的条目副本）
+    - `cart_sig` 存在且与当前购物车不匹配（勾选后购物车变过）→ **整体退回全量**，不得「交集结算」
+    - 无快照（登录回跳 `post_auth_redirect=/checkout`、深链、历史链接）→ 全量
+    - 批量下单成功后两副本都删除 `cart_checkout`（H5 / weapp 同语义）；勾选 0 件时「去结算」保持 disabled
 - **数据持久化**：用户隔离存储：
   - 游客：key `cart`
   - 已登录：key `cart_{user_id}`

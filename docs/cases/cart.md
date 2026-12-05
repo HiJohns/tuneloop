@@ -87,6 +87,14 @@ steps:
 - weapp 端跳转必须用完整路径 `/pages-weapp/checkout/index`（Taro shim 会把 `/checkout` 转成不存在的 `/pages/checkout/index`）
 - 未登录 → 来源 B 分流（见 account-select.md P-05）
 
+### 批量结算取数（#3108）
+- **结算页只包含勾选项**：购物车页写入快照 `cart_checkout`，内容为勾选意图 —— `selected_ids`（勾选的 `instrument_id`）+ 全量购物车指纹 `cart_sig`（键 + 租期）
+- **回流当前购物车行**：结算页按 `selected_ids` 从**当前购物车**还原条目，价格/租期取现值；快照内的条目副本不得直接当结算行（否则改租期/改价后仍按旧值结算）
+- **过期规则**：`cart_sig` 存在且与当前购物车不匹配 → **整体退回全量**，禁止「交集结算」
+- **无快照回退全量**：登录回跳（`post_auth_redirect=/checkout`）、深链、历史链接都没有快照 → 全量
+- **成功后清理**：批量下单成功（生成订单并跳评测页）后，H5 与 weapp 都删除 `cart_checkout`
+- **唯一判定**：`frontend-mobile/src/utils/checkoutSelection.mjs`（`itemKey` / `cartSignature` / `buildCheckoutSnapshot` / `resolveCheckoutItems`），H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 只 import 复用，禁止各自复制判定
+
 ### 条目点击与识别码全文（#2963）
 - **可点进详情**：封面图、识别码块（SN + 等级/类别）、阶梯价格块 → 该乐器详情页（H5 `/instrument?id=<instrument_id>`；weapp `/pages-weapp/detail/index?id=<instrument_id>`）
 - **不导航**：勾选热区、租期 `+`/`−`、单项删除、头部动作（返回 / 批量删除）、「去结算」
@@ -105,5 +113,7 @@ steps:
 - [ ] weapp 从 Checkout 返回购物车页数据为最新（useDidShow）
 - [ ] 已租出乐器灰显不可选，合计不包含
 - [ ] 游客/登录购物车合并后选中同步，去结算可用
+- [ ] 勾选 1 件 → 结算页只结算该 1 件（勾选 2 件 → 2 件；勾选 0 件 → 去结算 disabled）
+- [ ] 过期快照不被复用：勾选后购物车变过（`cart_sig` 不匹配）→ 结算回到全量
 
 ---

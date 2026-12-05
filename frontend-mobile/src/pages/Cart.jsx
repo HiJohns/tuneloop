@@ -7,6 +7,8 @@ import dayjs from 'dayjs'
 import { dialog, storage, eventBus, env, session, useDidShow } from '../platform'
 import { apiFetch, getCartKey, getToken, redirectToLogin } from '../services/api'
 import { isStaffRole } from '../utils/role'
+// #3108: 批量结算快照的唯一写入方（判定逻辑见 utils/checkoutSelection.mjs）。
+import { CHECKOUT_SNAPSHOT_KEY, buildCheckoutSnapshot } from '../utils/checkoutSelection.mjs'
 
 const PLACEHOLDER_IMAGE = 'data:image/svg+xml,' + encodeURIComponent(`
   <svg xmlns="http://www.w3.org/2000/svg" width="200" height="160" viewBox="0 0 200 160">
@@ -319,7 +321,9 @@ export default function Cart() {
     }
     const selItems = cartItems.filter(item => selected.has(getItemId(item)) && !isRentedOut(item))
     if (selItems.length === 0) return
-    storage.setJSON('cart_checkout', { items: selItems })
+    // #3108: 快照只记录「勾选意图」（selected_ids + 全量购物车指纹），结算页据此
+    // 回流当前购物车行；不得存条目副本（价格/租期会过期）。
+    storage.setJSON(CHECKOUT_SNAPSHOT_KEY, buildCheckoutSnapshot(cartItems, [...selected]))
     nav('/checkout')
   }
 
