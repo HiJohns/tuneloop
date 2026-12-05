@@ -11,13 +11,15 @@
 //   C7 负例（Round 1 审计 Bug 1）：购物车含 1 件 available + 1 件已租出，
 //      且 `useDidShow` 重选把两者都放进 selected 时，写入的 selected_ids 仍须
 //      不含已租出条目，两端结算页只渲染 available 件（勾选意图 = 可结算项）
+//   C8 负例（#3110）：旧格式快照（只有 items，无 selected_ids / cart_sig）与当前
+//      购物车无交集 → 两端整体退回全量 2 件，不得渲染「购物车为空」
 //
 // 金额推演（fixtures.cartItem，rent_qty=30）：7×1000 + 23×800 = 25400；
 // item1 = 25400 + 押金 10000 = 35400 → ¥354.00；item2 = 25400 + 0 → ¥254.00；
 // 两件合计 60800 → ¥608.00。因此「只结算 item1」的判别断言 = 有 ¥354.00 且无 ¥608.00。
 //
 // 证据 token 走 process.stdout（page-smoke 的 setup 已 mock console.log）。
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { describe, it, expect, afterAll, afterEach, beforeEach, vi } from 'vitest'
 import { render, fireEvent, cleanup, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { captureRender } from './harness'
@@ -61,6 +63,10 @@ const countOf = (text, needle) => text.split(needle).length - 1
 // 渲染出来的条目数 = 两件样机的识别码出现次数之和。
 const renderedRows = (text) => countOf(text, 'SN-SMOKE-1') + countOf(text, 'SN-SMOKE-2')
 
+// #3110 R1：渲染期致命错误汇总（整个文件只 emit 一次，避免某个用例失败时被
+// 另一个用例的 token 掩盖）。
+let renderErrors = 0
+
 async function renderCheckout(Page, entry, pattern) {
   window.history.replaceState({}, '', entry)
   const errors = await captureRender(
@@ -70,6 +76,7 @@ async function renderCheckout(Page, entry, pattern) {
       </Routes>
     </MemoryRouter>
   )
+  renderErrors += errors.length
   expect(errors, `fatal render errors:\n${errors.join('\n\n')}`).toEqual([])
   return document.body.textContent || ''
 }
@@ -81,6 +88,12 @@ describe('购物车勾选 → 批量结算取数 (#3108 R1)', () => {
     clearSnapshot()
   })
   afterEach(() => cleanup())
+
+  // #3110 R1：渲染期错误汇总（整文件一次）。
+  afterAll(() => {
+    emit(`R1_RENDER_ERRORS=${renderErrors}`)
+    expect(renderErrors).toBe(0)
+  })
 
   it('C1 购物车只勾选 1 件时写入的快照 = 勾选意图 + 全量指纹', async () => {
     const { container } = render(
@@ -263,5 +276,34 @@ describe('购物车勾选 → 批量结算取数 (#3108 R1)', () => {
     } finally {
       vi.stubGlobal('fetch', baseFetch)
     }
+  })
+
+  it('C8 负例：旧格式快照（只有 items）与当前购物车无交集 → 两端整体退回全量', async () => {
+    // 升级瞬间 localStorage 里仍是修前版本写入的 {items:[…]}：无 selected_ids、
+    // 无 cart_sig，且其中条目已不在当前购物车。
+    const legacy = { items: [{ instrument_id: 'inst-3', sn: 'SN-SMOKE-3', rent_qty: 30 }] }
+    window.localStorage.setItem('cart_checkout', JSON.stringify(legacy))
+
+    const weappText = await renderCheckout(WeappCheckout, '/weapp-checkout', '/weapp-checkout')
+    expect(renderedRows(weappText)).toBe(2)
+    expect(weappText).toContain('SN-SMOKE-2')
+    expect(weappText).toContain('¥608.00')
+    expect(weappText).not.toContain('购物车为空')
+    cleanup()
+
+    const h5Text = await renderCheckout(H5Checkout, '/checkout', '/checkout')
+    expect(renderedRows(h5Text)).toBe(2)
+    expect(h5Text).toContain('SN-SMOKE-2')
+    expect(h5Text).toContain('¥608.00')
+    expect(h5Text).not.toContain('购物车为空')
+
+    emit(`LEGACY_SNAPSHOT_WEAPP_ROWS=${renderedRows(weappText)}`)
+    emit(`LEGACY_SNAPSHOT_H5_ROWS=${renderedRows(h5Text)}`)
+    emit(`LEGACY_SNAPSHOT_TOTAL=${h5Text.includes('¥608.00') && weappText.includes('¥608.00') ? 1 : 0}`)
+    emit(`LEGACY_SNAPSHOT_EMPTY_STATE=${(countOf(weappText, '购物车为空') + countOf(h5Text, '购物车为空')) === 0 ? 0 : 1}`)
+    // 修前规则自证伪：旧实现的 filter 无空结果兜底 → 同一夹具得 0 行。
+    emit(`LEGACY_SNAPSHOT_PREFIX_ROWS=${legacy.items
+      .map((item) => item.instrument_id)
+      .filter((key) => cart.some((entry) => entry.instrument_id === key)).length}`)
   })
 })

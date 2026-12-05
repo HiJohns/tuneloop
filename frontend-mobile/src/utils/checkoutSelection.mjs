@@ -9,6 +9,7 @@
 //     把选中的 id 回流到**当前购物车行**（价格/租期取现值），不得直接用快照内条目副本。
 //   * 指纹存在且不匹配（勾选后购物车变过）→ 整体退回全量，绝不部分结算。
 //   * 无快照（登录回跳 `post_auth_redirect=/checkout`、深链、历史链接）→ 全量。
+//   * 旧格式快照（只有 items）与当前购物车无交集 → 全量（#3110，与指纹不匹配同口径）。
 //
 // 纯函数、零依赖、无平台分支、无 storage 访问、无 Date / 随机量。
 
@@ -39,5 +40,10 @@ export function resolveCheckoutItems(cartItems, snapshot) {
   if (ids.length === 0) return cart
   if (snapshot.cart_sig && snapshot.cart_sig !== cartSignature(cart)) return cart
   const wanted = new Set(ids)
-  return cart.filter((item) => wanted.has(itemKey(item)))
+  const rows = cart.filter((item) => wanted.has(itemKey(item)))
+  // #3110：旧格式快照（只有 items，无 selected_ids / cart_sig）无法校验时效；
+  // 与当前购物车无交集即视为过期 —— 与 cart_sig 不匹配同口径，整体退回全量，
+  // 绝不把可结算的购物车渲染成「购物车为空」。购物车本身为空时 rows 与 cart
+  // 同为空，兜底不改变空态。
+  return rows.length > 0 ? rows : cart
 }
