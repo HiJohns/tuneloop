@@ -6,6 +6,7 @@
   "dirty": false,
   "plan_sha256": "43252242c53fddcdd23e7f9d755103aa1286c9a3e15dc79ec1f740538ebceee0",
   "environment": "isolated worktree (branch issue-3089, base origin/develop 4e34076b2); 一次性 PostgreSQL 127.0.0.1:15433 db=tuneloop_test_3089（TestMain 克隆模板库，不碰开发库/预生产库）；Go 工具链经 heavy-run.sh host 锁；无 npm / weapp 构建；不跑全量 go test ./...（P20），全量由 Gate-Board #2450 波次承担",
+  "tooling_commit": "7ed6fba990fe713de520d014ec3eabfec571e7b1",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -20,10 +21,10 @@
         "docs/evidence/3089/R1-scan.txt"
       ],
       "assert": "exit 0；首行 provenance；含 `BEFORE_BATCH_UNIQUE=7`、`BEFORE_BATCH_OCC=19`、`BEFORE_CUSTOMER_SITES=13`、`AFTER_BATCH_UNIQUE=3`、`AFTER_BATCH_OCC=6`、`AFTER_CUSTOMER_SITES=0`、`OUT_OF_SCOPE_SITES=6`、`NEW_ASCII=0`、`SCAN_CHECK_EXIT=0`；末行 `RESULT: PASS`",
-      "actual": "PASS：修前快照（首个 fix 提交的父提交，4 个 handler）按扫描器同口径（`\"message\": \"<literal>\"` 且整串不含 CJK）抽取 = 7 unique / 19 occ，其中顾客可达函数 13 个站点；修后工作树 = 3 unique / 6 occ（`user_onboarding.go` 2/5、`user_settlement.go` 1/1），顾客可达站点 0，批外 staff/admin 站点 6（GetUserIdPhotos 1 + AdminUploadIDPhoto 2 + AdminDeleteIdPhoto 2 + StaffRefundOrder 1）；扫描器 `--check` exit 0、`NEW_ASCII=0`。产物逐文件打印修前/修后计数与残留键。",
+      "actual": "PASS：修前快照（首个 fix 提交的父提交，4 个 handler）按扫描器同口径（`\"message\": \"<literal>\"` 且整串不含 CJK）抽取 = 7 unique / 19 occ，其中顾客可达函数 13 个站点；修后工作树 = 3 unique / 6 occ（`backend/handlers/user_onboarding.go` 2/5、`backend/handlers/user_settlement.go` 1/1），顾客可达站点 0，批外 staff/admin 站点 6（GetUserIdPhotos 1 + AdminUploadIDPhoto 2 + AdminDeleteIdPhoto 2 + StaffRefundOrder 1）；扫描器 `--check` exit 0、`NEW_ASCII=0`。产物逐文件打印修前/修后计数与残留键。",
       "expected": "PASS（9 token 全为期望值）",
       "negative": "任一顾客可达站点未译 → `AFTER_CUSTOMER_SITES` 大于 0；改到 staff/admin 分支 → `OUT_OF_SCOPE_SITES` 小于 6；新增英文或其他形态泄漏 → `NEW_ASCII` 大于 0",
-      "negative_result": "红样本取自真实修前源码而非构造样本：同一抽取口径在 `<first-fix>^` 上命中 7 unique / 19 occ、13 个顾客可达站点（产物 `# 修前 ...` 段逐条列出 `user_rental.go` 2/5、`user_onboarding.go` 2/8、`user_settlement.go` 2/4、`user_points.go` 1/2），即漏改任一站点 `AFTER_CUSTOMER_SITES` 必 > 0；若顺手中文化 staff 分支，`OUT_OF_SCOPE_SITES` 会从 6 递减（四个 staff 函数逐行计数已打印）。",
+      "negative_result": "红样本取自真实修前源码而非构造样本：同一抽取口径在 `<first-fix>^` 上命中 7 unique / 19 occ、13 个顾客可达站点（产物 `# 修前 ...` 段逐条列出 `backend/handlers/user_rental.go` 2/5、`backend/handlers/user_onboarding.go` 2/8、`backend/handlers/user_settlement.go` 2/4、`backend/handlers/user_points.go` 1/2），即漏改任一站点 `AFTER_CUSTOMER_SITES` 必 > 0；若顺手中文化 staff 分支，`OUT_OF_SCOPE_SITES` 会从 6 递减（四个 staff 函数逐行计数已打印）。",
       "pass": true
     },
     {
@@ -51,7 +52,7 @@
       "actual": "PASS：`cd backend && go build ./...` → 0；`go test ./handlers -run '^$'`（全包编译冒烟）→ 0；定向 2 条用例全 PASS（`TestUserMessages3089_BalanceUserNotFound` = 未找到用户、`TestUserMessages3089_SettlementOrderNotFound` = 未找到订单），零用例守卫 `TESTS_EXECUTED=2`；产物另含 overlay 红样本 `# neg-red: exit=1 failed=2`。",
       "expected": "PASS（5 token 全为期望值）",
       "negative": "未中文化（断言期望中文）→ `GO_TEST_EXIT` 非 0 且 `TEST_FAIL_LINES` 大于 0；编译失败 → `BUILD_EXIT` 非 0；零用例执行 → `MESSAGE_SUBTESTS` 小于 2",
-      "negative_result": "红样本真实执行：`go test -overlay` 把 `user_settlement.go` 与 `user_points.go` 换回 `<first-fix>^` 版本后跑同一组断言 → exit=1，两条用例均 FAIL（产物 `# neg-red:` 段逐条列出），证明断言对「仍是英文」敏感、非恒真；overlay 只作用于该子进程，工作树零改动。",
+      "negative_result": "红样本真实执行：`go test -overlay` 把 `backend/handlers/user_settlement.go` 与 `backend/handlers/user_points.go` 换回 `<first-fix>^` 版本后跑同一组断言 → exit=1，两条用例均 FAIL（产物 `# neg-red:` 段逐条列出），证明断言对「仍是英文」敏感、非恒真；overlay 只作用于该子进程，工作树零改动。",
       "pass": true
     },
     {
@@ -62,7 +63,7 @@
         "docs/evidence/3089/R4-baseline-map.txt"
       ],
       "assert": "exit 0；首行 provenance；含 `BASELINE_ROWS_BEFORE=711`、`BASELINE_ADDED_ROWS=0`、`BASELINE_REMOVED_ROWS=4`、`BASELINE_DECREMENTED_ROWS=2`、`BASELINE_UNRELATED_ROWS_CHANGED=0`、`BASELINE_ROWS_AFTER=707`、`SCAN_REMOVED=0`、`L1_KEYS_PC=4`、`L1_KEYS_MOBILE=4`、`L1_VALUES_MATCH_LITERALS=4`、`SCOPE_DOC_NOTE_ADDED=1`、`SCOPE_DOC_FROZEN_ROWS_CHANGED=0`；末行 `RESULT: PASS`",
-      "actual": "PASS：scoped 编辑后基线 vs `git show <first-fix>^:docs/ops/ascii-message-baseline.txt`：`BASELINE_ROWS_BEFORE=711` → `BASELINE_ROWS_AFTER=707`（删 4 行 = `user_rental.go` 2 + `user_points.go` 1 + `user_settlement.go → user sync failed` 1；改计数 2 行 = `user_onboarding.go → user not found` 7→4、`user_settlement.go → order not found` 3→1），新增 0、非本单 4 文件改动 0；扫描器 `--report` 的 `REMOVED=0`（基线 = 当前发射集合）；两端 L1 的 4 键仍在且中文值与新字面量逐字相等；范围文档只新增 1 段、冻结表零改动。",
+      "actual": "PASS：scoped 编辑后基线 vs `git show <first-fix>^:docs/ops/ascii-message-baseline.txt`：`BASELINE_ROWS_BEFORE=711` → `BASELINE_ROWS_AFTER=707`（删 4 行 = `backend/handlers/user_rental.go` 2 + `backend/handlers/user_points.go` 1 + `user_settlement.go → user sync failed` 1；改计数 2 行 = `user_onboarding.go → user not found` 7→4、`user_settlement.go → order not found` 3→1），新增 0、非本单 4 文件改动 0；扫描器 `--report` 的 `REMOVED=0`（基线 = 当前发射集合）；两端 L1 的 4 键仍在且中文值与新字面量逐字相等；范围文档只新增 1 段、冻结表零改动。",
       "expected": "PASS（12 token 全为期望值；`AFTER = BEFORE − REMOVED_ROWS` = 711 − 4 = 707）",
       "negative": "只删 3 行（保留本单自身 stale 行）→ `BASELINE_REMOVED_ROWS=3`、`BASELINE_ROWS_AFTER=708`、`SCAN_REMOVED=1`；全仓刷新基线 / 删他人行 → `BASELINE_UNRELATED_ROWS_CHANGED` 大于 0；删 L1 键 → `L1_KEYS_*` 小于 4；文案与 L1 值不一致 → `L1_VALUES_MATCH_LITERALS` 小于 4；改冻结数字 → `SCOPE_DOC_FROZEN_ROWS_CHANGED` 大于 0",
       "negative_result": "红→绿实测（计划 Rev 2 的负例被真实复现）：先按 Rev 1「只删 3 行」（保留本单自身 stale 行 `user_settlement.go → user sync failed`）时，r4 实测 `BASELINE_REMOVED_ROWS=3`、`BASELINE_ROWS_AFTER=708`、扫描器 `SCAN_REMOVED=1` → RESULT: FAIL；删除该行后转 `4` / `707` / `0`。此外非本单 4 文件行两侧 `sort` 后 `comm -3` 为空（`BASELINE_UNRELATED_ROWS_CHANGED=0`），若误跑全仓 `--update-baseline` 必 > 0；L1 三键缺失或文案与 L1 值不一致会分别压低 `L1_KEYS_*` / `L1_VALUES_MATCH_LITERALS`。",
