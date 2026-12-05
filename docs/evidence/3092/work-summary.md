@@ -87,13 +87,13 @@ build=1.0.800371bbd821、commit=800371bbd82101868406369f65366ba72f2fb70d。
 
 | 审计项（Round 1） | 修复 | 修复后证据（可复跑） |
 |---|---|---|
-| **Bug 1** `docs/ops/ascii-message-scope.md` §4 计数错误（写 36 unique / 42 occ；`site.go 15`、`technician_profile.go 20` 是修前 unique 残留），且与 R5 自身 `FROZEN_UNIQUE 231→226` 矛盾 | §4 改为权威读数：`settings.go` 1/3、`site.go` 12/17、`technician_profile.go` 18/22 → **合计 31 unique / 42 occ**（修前 36/51），并补写「§2 冻结集合不含 `settings.go`，故其差值为 5 unique / 8 occ」的口径区别 | `R5-doc-consistency.txt`：`SCOPE_DOC_B4_TOTAL_UNIQUE=31`、`SCOPE_DOC_B4_TOTAL_OCC=42`、`SCOPE_DOC_B4_SCANNER_UNIQUE=31`、`SCOPE_DOC_B4_SCANNER_OCC=42`、`SCOPE_DOC_B4_MATCH=1` |
+| **Bug 1** `docs/ops/ascii-message-scope.md` §4 计数错误（写 36 unique / 42 occ；`backend/handlers/site.go` 记 15、`backend/handlers/technician_profile.go` 记 20，都是修前 unique 残留），且与 R5 自身 `FROZEN_UNIQUE 231→226` 矛盾 | §4 改为权威读数：`backend/handlers/settings.go` 1/3、`backend/handlers/site.go` 12/17、`backend/handlers/technician_profile.go` 18/22 → **合计 31 unique / 42 occ**（修前 36/51），并补写「§2 冻结集合不含 `backend/handlers/settings.go`，故其差值为 5 unique / 8 occ」的口径区别 | `docs/evidence/3092/R5-doc-consistency.txt`：`SCOPE_DOC_B4_TOTAL_UNIQUE=31`、`SCOPE_DOC_B4_TOTAL_OCC=42`、`SCOPE_DOC_B4_SCANNER_UNIQUE=31`、`SCOPE_DOC_B4_SCANNER_OCC=42`、`SCOPE_DOC_B4_MATCH=1` |
 | Bug 1 复发闸（审计要求「文档计数 == 权威扫描器」进入机器判定） | `verify-3092.sh r5` 新增断言：解析 §4 的合计与逐文件 `unique / occ`，与 `ASCII_SCAN_ROOT` 快照上的 `scan-ascii-messages.sh --report`（`CURRENT_ROWS` / `CURRENT_TOTAL`）+ 逐文件复算交叉核对；任一不等 → `SCOPE_DOC_B4_MATCH=0` 且该行 `RESULT: FAIL` | 红绿：把 §4 合计改回 36 → `SCOPE_DOC_B4_MATCH=0`、`RESULT: FAIL`、exit 1；改回 31 → `MATCH=1`、`RESULT: PASS` |
-| **Bug 2** R2 产物缺 8 条 `--- PASS: TestPublicMsgs3092/case…`（展示 grep 只匹配行首，子用例行缩进被丢弃） | 过滤改为 `^[[:space:]]*(=== RUN|--- PASS|--- FAIL|--- SKIP)|^(ok|FAIL|PASS)` | `R2-tests.txt` 含 8 条 per-case `--- PASS:`（case1–case8），可与 `CASES_PASSED=8` 逐条对账（Round 1 产物实测 0 条） |
+| **Bug 2** R2 产物缺 8 条 `--- PASS: TestPublicMsgs3092/case…`（展示 grep 只匹配行首，子用例行缩进被丢弃） | 过滤改为 `^[[:space:]]*(=== RUN|--- PASS|--- FAIL|--- SKIP)|^(ok|FAIL|PASS)` | `docs/evidence/3092/R2-tests.txt` 含 8 条 per-case `--- PASS:`（case1–case8），可与 `CASES_PASSED=8` 逐条对账（Round 1 产物实测 0 条） |
 | 审计「`FIX_REF` 陷阱」：新增 `fix(issue-3092)` 提交后 `FIX_REF^` 变成已修复态，`BEFORE_TOTAL_ASCII` / `CUSTOMER_SITES_BEFORE` / 基线 diff 失真 | 新增 **BASE_REF** = 本单**首个** `fix(issue-3092)` 提交的父提交（现为 `9bc62c133`），r1/r4/r5 的「修前」快照与冻结集合 parent 读数一律用 BASE_REF；FIX_REF 仍指最新 fix 提交（provenance / P12 / P14） | 两个 fix 提交在场（`3ad3e2a61` → `800371bbd`）时 `BEFORE_TOTAL_ASCII=51`、`CUSTOMER_SITES_BEFORE=9`、`FROZEN_*_AT_PARENT=231/327` 均保持不变 |
 
 **计划侧算术 slip 登记（计划已冻结，不回改）**：计划 §0.B 写的「修后 32 unique」是计划侧 off-by-one（36 − 5 = **31**）。
-本轮不回改 Accepted Plan / `plan.md`（Acceptance Freeze），以权威扫描器读数 **31** 为准，并已写入 §4 与本表。
+本轮不回改 Accepted Plan / `docs/evidence/3092/plan.md`（Acceptance Freeze），以权威扫描器读数 **31** 为准，并已写入 §4 与本表。
 
 **证据 provenance 口径（沿用仓库既有 runner 约定，非本轮放宽）**：`dirty` 只统计被跟踪的**代码**改动，
 排除本单证据目录与 `tmp/`；否则「生成证据会重写已跟踪产物」使 `dirty=false` 永不成立
