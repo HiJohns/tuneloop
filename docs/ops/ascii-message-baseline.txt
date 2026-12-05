@@ -634,6 +634,7 @@ backend/handlers/user_staff.go	failed to commit site transfer: 	1
 backend/handlers/user_staff.go	failed to count users: 	1
 backend/handlers/user_staff.go	failed to create user: 	1
 backend/handlers/user_staff.go	failed to derive current organization: 	2
+backend/handlers/user_staff.go	failed to derive target organization: 	1
 backend/handlers/user_staff.go	failed to encode user roles: 	1
 backend/handlers/user_staff.go	failed to load current site: 	1
 backend/handlers/user_staff.go	failed to query site memberships: 	1
@@ -641,6 +642,8 @@ backend/handlers/user_staff.go	failed to query user: 	4
 backend/handlers/user_staff.go	failed to query users: 	3
 backend/handlers/user_staff.go	failed to resend confirmation email	1
 backend/handlers/user_staff.go	failed to reset password: 	1
+backend/handlers/user_staff.go	failed to resolve target organization domain	1
+backend/handlers/user_staff.go	failed to resolve target organization domain: 	1
 backend/handlers/user_staff.go	failed to resolve user attribution: 	1
 backend/handlers/user_staff.go	failed to unbind user from organization: 	1
 backend/handlers/user_staff.go	failed to update user iam_sub: 	1

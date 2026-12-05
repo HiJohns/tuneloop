@@ -1,0 +1,21 @@
+# build=1.0.80012ed05c8b # commit=80012ed05c8b029265e1725195c4ea125b331821 # dirty=false
+GENERATED_AT_HEAD=80012ed05c8b029265e1725195c4ea125b331821
+# --- git diff --numstat origin/develop -- docs/ops/ascii-message-baseline.txt ---
+3	0	docs/ops/ascii-message-baseline.txt
+RAW_ADDED_LINES=3
+RAW_REMOVED_LINES=0
+# --- added rows (git diff origin/develop -- docs/ops/ascii-message-baseline.txt) ---
+backend/handlers/user_staff.go^Ifailed to derive target organization: ^I1$
+backend/handlers/user_staff.go^Ifailed to resolve target organization domain^I1$
+backend/handlers/user_staff.go^Ifailed to resolve target organization domain: ^I1$
+BASELINE_ADDED_LINES=3
+BASELINE_REMOVED_LINES=0
+BASELINE_KEY_DERIVE=1
+BASELINE_KEY_RESOLVE_PLAIN=1
+BASELINE_KEY_RESOLVE_WITHERR=1
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

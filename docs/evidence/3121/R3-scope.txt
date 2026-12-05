@@ -1,0 +1,25 @@
+# build=1.0.80012ed05c8b # commit=80012ed05c8b029265e1725195c4ea125b331821 # dirty=false
+GENERATED_AT_HEAD=80012ed05c8b029265e1725195c4ea125b331821
+# --- changed paths vs origin/develop (tracked + untracked, tmp/ 由 .gitignore 排除) ---
+docs/evidence/3121/R1-scan-check.txt
+docs/evidence/3121/R2-baseline-diff.txt
+docs/evidence/3121/R3-scope.txt
+docs/evidence/3121/R4-idempotent.txt
+docs/evidence/3121/claim-base.json
+docs/evidence/3121/plan.md
+docs/ops/ascii-message-baseline.txt
+scripts/verify-3121.sh
+# --- 产品面变更（backend/ frontend-pc/ frontend-mobile/ docs/{ops,spec,cases}）---
+docs/ops/ascii-message-baseline.txt
+# --- backend/ 变更 ---
+# --- 禁止触达文件命中（backend/handlers/user_staff.go / scripts/scan-ascii-messages.sh）---
+PRODUCT_FILES_CHANGED=1
+BACKEND_FILES_CHANGED=0
+USER_STAFF_CHANGED_FILES=0
+SCANNER_TOOL_CHANGED_FILES=0
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
