@@ -4,6 +4,7 @@
   "build": "1.0.acfbcda1d98a",
   "commit": "acfbcda1d98a07bbb098252099cd0ec23925c39d",
   "dirty": false,
+  "plan_sha256": "a0493db90b960eadfd78466907762f340b79240c25683c6694a639805349745b",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
