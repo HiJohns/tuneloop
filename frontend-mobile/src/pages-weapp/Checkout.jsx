@@ -16,6 +16,7 @@ import { t } from '../i18n'
 import { isStaffRole } from '../utils/role'
 import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
+import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 
 
 
@@ -676,7 +677,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
             </View>
             <Text style={{ fontSize: 10, color: '#a1a1aa', textAlign: 'right' }}>{t("租金 ¥")}{formatCents(totalRent)} {t("+ 押金 ¥")}{formatCents((effectiveDeposit || 0))}</Text>
             {/* #1732: 物流费提醒——0 押金（含免押金）快递到付，已付押金从押金扣除 */}
-            <Text style={{ fontSize: 13, color: '#ef4444', fontWeight: 500, marginTop: 8, lineHeight: '18px', display: 'block' }}>
+            <Text style={NOTICE_WARNING}>
               {effectiveDeposit === 0
                 ? t('尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！')
                 : t('尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！')}
@@ -799,8 +800,8 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
           <Text style={{ fontSize: 14, color: '#a1a1aa' }}>{t("应付总额")}</Text>
           <Text style={{ fontSize: 20, fontWeight: '900', color: '#915F38' }}>¥{formatCents(totalAmount)}</Text>
         </View>
-        <View style={{ marginBottom: 8, paddingLeft: 4, paddingRight: 4 }}>
-          <Text style={{ display: 'block', textAlign: 'center', fontSize: 12, color: '#a1a1aa', lineHeight: 1.625 }}>
+        <View style={{ paddingLeft: 4, paddingRight: 4 }}>
+          <Text style={NOTICE_LEGAL}>
             {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
           </Text>
         </View>
@@ -1188,7 +1189,7 @@ function BatchCheckout({ nav }) {
           </View>
 
           {/* #2299: 批量结算 D1 物流费提醒（与单件同构，按合计有效押金判定） */}
-          <Text style={{ width: '100%', fontSize: 13, color: '#ef4444', fontWeight: 500, marginTop: 8, lineHeight: '18px', display: 'block' }}>
+          <Text style={{ ...NOTICE_WARNING, width: '100%' }}>
             {effectiveGrandDeposit === 0
               ? t('尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！')
               : t('尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！')}
@@ -1293,8 +1294,8 @@ function BatchCheckout({ nav }) {
       </ScrollView>
 
       <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: 16, paddingBottom: 24, borderTop: '1px solid #f4f4f5', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <View style={{ marginBottom: 8, paddingLeft: 8, paddingRight: 8 }}>
-          <Text style={{ display: 'block', textAlign: 'center', fontSize: 12, color: '#a1a1aa', lineHeight: 1.625 }}>
+        <View style={{ paddingLeft: 8, paddingRight: 8 }}>
+          <Text style={NOTICE_LEGAL}>
             {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
           </Text>
         </View>

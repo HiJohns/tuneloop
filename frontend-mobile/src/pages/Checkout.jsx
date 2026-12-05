@@ -17,6 +17,7 @@ import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressF
 import { isStaffRole } from '../utils/role'
 import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
+import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
 
 const CHECKOUT_DAYS_OPTIONS = { min: 1, max: 730, fallback: 1 }
 
@@ -700,10 +701,10 @@ function SingleCheckout({ id, navigate, resumePending }) {
             <Text className="text-zinc-400 text-right mt-1">{t("租金 ¥")}{formatCents(totalRent)} {t("+ 押金 ¥")}{formatCents((deposit || 0))}</Text>
             {effectiveDeposit === 0 ? (
               // #1732: 0 押金订单（乐器本身 0 押金或免押金）→ 快递到付文案
-              <Text className="block text-red-500 font-medium mt-2 leading-relaxed">{t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！")}</Text>
+              <Text style={NOTICE_WARNING}>{t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！")}</Text>
             ) : (
               // #1732: 已付押金订单 → 押金扣除文案
-              <Text className="block text-red-500 font-medium mt-2 leading-relaxed">{t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！")}</Text>
+              <Text style={NOTICE_WARNING}>{t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！")}</Text>
             )}
           </View>
         </View>
@@ -821,7 +822,7 @@ function SingleCheckout({ id, navigate, resumePending }) {
           <Text className="text-sm text-zinc-400">{t("应付总额")}</Text>
           <Text className="text-xl font-black" style={{ color: '#915F38' }}>¥{formatCents(totalAmount)}</Text>
         </View>
-        <Text className="block text-center text-xs text-zinc-400 leading-relaxed mb-2 px-1">
+        <Text style={{ ...NOTICE_LEGAL, padding: '0 4px' }}>
           {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
         </Text>
         {/* #2406：主 CTA 固定 48px 高（业界惯例 44~48），不再用上下 padding 撑高 */}
@@ -1194,7 +1195,7 @@ function BatchCheckout({ navigate }) {
           </View>
 
           {/* #2299: 批量结算 D1 物流费提醒（与单件同构，按合计有效押金判定） */}
-          <Text className="block text-red-500 font-medium mt-2 leading-relaxed">
+          <Text style={NOTICE_WARNING}>
             {effectiveGrandDeposit === 0
               ? t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时我们将选择顺丰快递到付且保价，请注意检查乐器状态后方可支付运费，谢谢您，祝您使用愉快！")
               : t("尊敬的顾客您好，乐器往返物流费需您承担，乐器寄出时的物流费届时将从您的押金中扣除，请注意查收并检验乐器状态，谢谢您，祝您使用愉快！")}
@@ -1302,7 +1303,7 @@ function BatchCheckout({ navigate }) {
       </ScrollView>
 
       <View className="absolute bottom-0 left-0 right-0 bg-white p-4 pb-6 border-t border-zinc-100 z-50 flex flex-col items-center">
-        <Text className="block text-center text-xs text-zinc-400 leading-relaxed mb-2 px-2">
+        <Text style={{ ...NOTICE_LEGAL, padding: '0 8px' }}>
           {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
         </Text>
          <Button
