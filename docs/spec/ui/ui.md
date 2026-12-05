@@ -1150,6 +1150,13 @@ API 来源：
   - **`stock_status` 不门控浏览**：已租出行（封面带「已被租出」覆盖条）同样可进详情——进详情是只读动作，`#1659` 只禁选中与提交，详情页自身按 `isRentable` 关闭租赁/加购
   - 脏条目（缺 `instrument_id`/`id`）不导航（不得拼出 `?id=undefined`）
 - **识别码全文**（#2963）：标题列识别码（SN）不得单行省略，允许换行（`whiteSpace: 'normal'` + `wordBreak: 'break-all'`），长码即便无可断点也折行展示全文
+- **空购物车视觉规范**（#3073，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
+  - **水平同轴居中**：图标块（🛒 + 🎸 角标）、主文案「购物车还是空的」、行动链接「去逛逛」三者必须在同一垂直轴上居中对齐
+  - **容器盒模型**：空态容器必须 `boxSizing: border-box`（weapp 样式入口无 Tailwind preflight/`@tailwind base`，`width:100%` + 横向 `padding` 按 content-box 计算会溢出 48px、整块相对视口右移 24px）
+  - **主文案为块级盒**：`display:block` + `width:100%` + `textAlign:center`；**不得**只依赖父容器 `items-center`（`Text` 是内联元素，weapp 上盒内文字按平台默认 `text-align:left` 贴左，表现为「文字偏左 / 与图标不对齐」）
+  - **行动链接**：外层为满宽居中块（`width:100%` + `textAlign:center`），链接自身 `inline-block`，使 `border-b` 下划线仍贴合文字而非横贯整行
+  - 文案「购物车还是空的」/「去逛逛」、图标结构与点击行为（`handleGoHome` → 首页）均不变
+  - H5 与 weapp 同源：两端共用同一 `.jsx`，本条目是两端共同契约，不新增跨端差异
 
 ### 2.8 乐器详情页加入购物车
 
