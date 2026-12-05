@@ -48,3 +48,11 @@
 - 范围风险：旧格式快照**有交集**仍按交集结算（`RESOLVE_LEGACY_OVERLAP=1`），未按「无指纹即过期」一刀切；该口径扩张登记在计划 Out of Scope，需要时另立 Issue 由 Owner 裁定。
 - 未决项：真机「升级瞬间 localStorage 仍旧格式」的真机取证不在本机能力内（不写成已完成）；若 Owner 需要，由 `/review` 阶段按 `scripts/ops-followup.sh --origin 3110` 生成 `waitForConfirm` 跟踪单。
 - 全量 `go test ./...` / `npm run smoke` 由 Gate-Board #2450 波次承担（本单 Gate Scope: local）。
+
+### Checks Index（selector 输出与读取记录）
+
+- checks_applied（写入 evidence.json，P21 已校验）：light-heavy.md、verification-matrix.md、plan-completeness.md、frontend-diag.md、diag-feasibility.md。
+- WARN:CHECK_UNKNOWN_TAG scope:mobile（既有非注册标签，不参与选择，显式登记不静默忽略）。
+- WARN:CHECK_CAP dropped=fn-contract-check.md, api-path-check.md, frontend-ui-interaction-check.md, i18n-scan.md, presentation-contract.md, render-smoke-check.md, rich-content-check.md, ux-walkthrough.md。
+- frontend-diag 与 diag-feasibility 已读取并判定不适用：本单无 Console 运行时错误（缺陷由唯一判定的静态分支 + 本机直调复现定位），且未新增任何 console 诊断语句。
+
