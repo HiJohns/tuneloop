@@ -620,12 +620,8 @@ backend/handlers/user_management_idcard.go	no fields provided	1
 backend/handlers/user_management_idcard.go	success	2
 backend/handlers/user_management_idcard.go	user not found	2
 backend/handlers/user_onboarding.go	invalid side, must be front or back	1
-backend/handlers/user_onboarding.go	user not found	7
-backend/handlers/user_points.go	user not found	2
-backend/handlers/user_rental.go	failed to query pricing config	3
-backend/handlers/user_rental.go	user sync failed	2
-backend/handlers/user_settlement.go	order not found	3
-backend/handlers/user_settlement.go	user sync failed	1
+backend/handlers/user_onboarding.go	user not found	4
+backend/handlers/user_settlement.go	order not found	1
 backend/handlers/user_staff.go	IAM assign role template failed: 	1
 backend/handlers/user_staff.go	IAM bind user to organization failed: 	1
 backend/handlers/user_staff.go	IAM set user permissions failed: 	1
