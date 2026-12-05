@@ -58,13 +58,13 @@
     },
     {
       "id": "R4",
-      "command": "{ printf '# build=1.0.db961f04b # commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1 # dirty=false\\n'; printf 'DOC_SESSION_ENDPOINT=%s\\n' \"$(awk '/registration-sessions/{n++} END{print (n>0?1:0)}' docs/cases/id-photos.md)\"; printf 'DOC_UPLOAD_FAILURE=%s\\n' \"$(awk '/上传失败与重试口径/{n++} END{print (n>0?1:0)}' docs/cases/id-photos.md)\"; } > docs/evidence/3007/R4-doc.txt",
+      "command": "{ printf '# build=1.0.<fix8> # commit=<sha40> # dirty=false\\n'; printf 'DOC_SESSION_ENDPOINT=%s\\n' \"$(awk '/registration-sessions/{n++} END{print (n>0?1:0)}' docs/cases/id-photos.md)\"; printf 'DOC_UPLOAD_FAILURE=%s\\n' \"$(awk '/上传失败与重试口径/{n++} END{print (n>0?1:0)}' docs/cases/id-photos.md)\"; } > docs/evidence/3007/R4-doc.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3007/R4-doc.txt"
       ],
       "assert": "首行 provenance 且含 DOC_SESSION_ENDPOINT=1 DOC_UPLOAD_FAILURE=1",
-      "actual": "PASS（Rev 2 重生成）：首行 provenance（build=1.0.db961f04b/commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1/dirty=false）+ 命令逐字执行 exit 0。DOC_SESSION_ENDPOINT=1：文档仍登记注册期会话端点 POST /auth/registration-sessions/:id/id-photo（守卫 token，保证会话端点口径不被删掉）；DOC_UPLOAD_FAILURE=1：文档含「### 上传失败与重试口径（#3007）」小节（判别 token，修前为 0）。两 token 由同一条命令的 awk 计数归一化写入同一产物，未在 evidence.json 手打。",
+      "actual": "PASS（Rev 2 重生成）：首行 provenance（build=1.0.db961f04b/commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1/dirty=false；合同命令单元格用 <fix8>/<sha40> 占位，执行时按 D10 逐字替换）+ 命令逐字执行 exit 0。DOC_SESSION_ENDPOINT=1：文档仍登记注册期会话端点 POST /auth/registration-sessions/:id/id-photo（守卫 token，保证会话端点口径不被删掉）；DOC_UPLOAD_FAILURE=1：文档含「### 上传失败与重试口径（#3007）」小节（判别 token，修前为 0）。两 token 由同一条命令的 awk 计数归一化写入同一产物，未在 evidence.json 手打。",
       "expected": "PASS",
       "negative": "修前文档同命令 → DOC_UPLOAD_FAILURE=0 → FAIL",
       "negative_result": "判别性实证（同一命令）：fix commit db961f04b 之前的 docs/cases/id-photos.md 无「上传失败与重试口径」小节 → DOC_UPLOAD_FAILURE=0 → R4 FAIL；本次提交后的文档 → DOC_UPLOAD_FAILURE=1 → PASS。另：删掉会话端点段落 → DOC_SESSION_ENDPOINT=0 → FAIL。",
@@ -72,13 +72,13 @@
     },
     {
       "id": "R5",
-      "command": "cd frontend-mobile && npx eslint src/components/IdPhotoUploader.jsx src/components/FaceCaptureUploader.jsx src/pages-weapp/profile/edit/EditProfile.jsx scripts/page-smoke/id-photo-upload-3007.test.jsx > ../tmp/eslint-3007.out 2>&1; rc=$?; { printf '# build=1.0.db961f04b # commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1 # dirty=false\\n'; cat ../tmp/eslint-3007.out; printf 'ESLINT_EXIT=%s\\n' \"$rc\"; printf 'NO_UNDEF=%s\\n' \"$(awk '/no-undef/{n++} END{print n+0}' ../tmp/eslint-3007.out)\"; } > ../docs/evidence/3007/eslint-3007.txt",
+      "command": "cd frontend-mobile && npx eslint src/components/IdPhotoUploader.jsx src/components/FaceCaptureUploader.jsx src/pages-weapp/profile/edit/EditProfile.jsx scripts/page-smoke/id-photo-upload-3007.test.jsx > ../tmp/eslint-3007.out 2>&1; rc=$?; { printf '# build=1.0.<fix8> # commit=<sha40> # dirty=false\\n'; cat ../tmp/eslint-3007.out; printf 'ESLINT_EXIT=%s\\n' \"$rc\"; printf 'NO_UNDEF=%s\\n' \"$(awk '/no-undef/{n++} END{print n+0}' ../tmp/eslint-3007.out)\"; } > ../docs/evidence/3007/eslint-3007.txt",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3007/eslint-3007.txt"
       ],
       "assert": "首行 provenance 且含 ESLINT_EXIT=0 NO_UNDEF=0",
-      "actual": "PASS（Rev 2 新增）：首行 provenance（build=1.0.db961f04b/commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1/dirty=false）+ 命令逐字执行（Node v22.22.3）；输出「✖ 49 problems (0 errors, 49 warnings)」→ ESLINT_EXIT=0（eslint 有 error 即非 0），no-undef 命中 0 → NO_UNDEF=0。49 条 warning 为既有规则（i18n/no-hardcoded-ui-string 等）告警，非本次新增错误。",
+      "actual": "PASS（Rev 2 新增）：首行 provenance（build=1.0.db961f04b/commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1/dirty=false；合同命令单元格用 <fix8>/<sha40> 占位，执行时按 D10 逐字替换）+ 命令逐字执行（Node v22.22.3）；输出「✖ 49 problems (0 errors, 49 warnings)」→ ESLINT_EXIT=0（eslint 有 error 即非 0），no-undef 命中 0 → NO_UNDEF=0。49 条 warning 为既有规则（i18n/no-hardcoded-ui-string 等）告警，非本次新增错误。",
       "expected": "PASS",
       "negative": "出现 no-undef / 任一 error → NO_UNDEF > 0 或 ESLINT_EXIT ≠ 0 → FAIL",
       "negative_result": "负例判定：把 IdPhotoUploader.jsx 中被引入的 dialog 改成未定义标识符 → eslint 报 no-undef（NO_UNDEF>0）且退出码非 0（ESLINT_EXIT≠0）→ R5 FAIL。命令原子性：exit 码与 no-undef 计数写入同一产物，无法只改一个 token 通过。",

@@ -3,7 +3,11 @@ docs/evidence/3007/R1-id-photo-upload.txt
 docs/evidence/3007/R2-face-capture.txt
 docs/evidence/3007/R3-edit-save.txt
 docs/evidence/3007/R4-doc.txt
+docs/evidence/3007/build-3007.txt
+docs/evidence/3007/eslint-3007.txt
+docs/evidence/3007/evidence.json
 docs/evidence/3007/pre-ready-3007.json
+docs/evidence/batch/2978/full-gate.txt
 frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx
 frontend-mobile/src/components/FaceCaptureUploader.jsx
 frontend-mobile/src/components/IdPhotoUploader.jsx
