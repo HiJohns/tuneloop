@@ -536,11 +536,12 @@ Body：`{ "role": "site_admin" | "site_member" }`
 |------|----|------|
 | `POST /api/user/accept-invite` | `userOptionalAuth` | （**遗留**：#2216 起匿名邀请码已下线，无移动端入口，保留接口兼容）**本人**用码接受 `{code}` → IAM `BindUserToOrganization(本人 IAMSub, org, role)` + 本地 `site_members`；码一次性、限时 |
 | `POST /api/sites/:id/invites/send` | 管理员 | **#2052 邀请通知**：对既有用户（按 `identifier` 手机/邮箱定位）发起加入邀请，body `{identifier, role}` → 20100 `{invite_id, invitee_name, site_id, role}`；已是本网点成员 → `40900`；无此账户 → `40404`。同时写入 `staff_invite` 系统通知 |
-| `GET /api/user/invitations/pending` | `userOptionalAuth` | **#2216**：我的待接受**定向**邀请（匹配 `invitee_user_id = 我`，或未认领时 `invitee_identifier ∈ {我的手机, 我的邮箱}`）；**不含邀请码**；未登录返回空列表。**#2222**：响应新增 `merchant_name`——网点级邀请解析商户名（展示「商户名（网点名）· 角色」），商户/平台级等于 `name`（向后兼容，缺失回退网点名） |
+| `GET /api/user/invitations/pending` | `userOptionalAuth` | **#2216**：我的待接受**定向**邀请（匹配 `invitee_user_id = 我`，或未认领时 `invitee_identifier ∈ {我的手机, 我的邮箱}`）；**不含邀请码**；未登录返回空列表。**#2222**：响应新增 `merchant_name`——网点级邀请解析商户名（展示「商户名（网点名）· 角色」），商户/平台级等于 `name`（向后兼容，缺失回退网点名）。**#3087**：响应新增 `merchant_id`（`merchants.id`，未解析为空）、`group_key`（合并组键）、`group_count`（合并后条目数）、`group_invite_ids`（同组底层邀请 id，供 #3088 选择 sibling）、`data.count`（合并后条目总数）；同商户合并见下方「#3087 合并口径」 |
 | `POST /api/user/invitations/:id/accept` | `userOptionalAuth` | **#2052**：被邀请人本人接受 → 校验「处理人 = `invitee_user_id`」（#2216 起同时接受未认领的 `invitee_identifier` 匹配并在接受时**认领**，否则 `40300`）→ 复用绑定逻辑（IAM + `site_members`）；幂等 |
 | `POST /api/user/invitations/:id/reject` | `userOptionalAuth` | **#2052**：被邀请人本人拒绝 → `status=rejected` |
 
 - **#2216**：**只认定向邀请**——移动端「加入网点」入口仅在有 pending 定向邀请时显示，一键接受；匿名邀请码签发端点 `POST /api/sites/:id/invites` 已下线（`CreateSiteInvite` 已移除）
+- **#3087 合并口径**（Owner D1/D2）：同一商户只展示**真正发起邀请的岗位（网点级）**条目——①同商户存在网点级条目时抑制商户级 `merchant_member`（该 id 仍出现在同组 `group_invite_ids`）；②每个网点级邀请 = 一条岗位条目；③仅有商户级时保留 1 条「商户成员」；④商户无法唯一解析（0 行 / ≥2 行 / 名称为空 / 网点悬空）→ 不合并：`merchant_id=""`、`group_key="invite:<id>"`；⑤`data.count` 与 `group_count` 一律按**合并后的条目数**计，不按 `staff_invites` 行数；`merchant_staff` / `repair_technician` / `platform_staff` 承载各自角色授予，不抑制。
 - **#2230**：孤儿端点 `GET /api/sites/:id/invites`（`ListSiteInvites`，前端无调用）已删除；待接受邀请列表统一走 `GET /api/user/invitations/pending` / `GET /api/admin/invites`
 
 - **一人一号**：绑定对象恒为**调用者自己**的 IAMSub，无管理员代挂
