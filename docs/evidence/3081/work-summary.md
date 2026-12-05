@@ -31,7 +31,7 @@
 
 - R1 提示样式契约（4 个协议站点 + 6 个物流费站点，jsdom 真实 render(，读渲染后内联 style） — PASS (docs/evidence/3081/R1-render-notice.txt)
 - R2 weapp 构建产物：共享常量签名存活、原生标签 0、新增禁区类 0 — PASS (docs/evidence/3081/R2-weapp-artifact.txt)
-- R3 规格口径：下单页协议提示与物流费提示共用同一 base，仅对齐/外边距不同；旧「12px 与 13px 区分」口径消失；归还页口径与实现一致（未纳入本单，非品牌红）— PASS (docs/evidence/3081/R3-docs.txt)
+- R3 规格口径：协议提示与物流费提示共用同一 base，仅对齐/外边距不同；旧「12px 与 13px 区分」口径消失（口径范围=下单页；归还页与本单无关，文档已按其实现写成 text-red-500/#ef4444） — PASS (docs/evidence/3081/R3-docs.txt)
 - R4 既有 checkout 冒烟回归（5 个文件全绿且未被本单改动） — PASS (docs/evidence/3081/R4-checkout-regression.txt)
 - R5 变更文件 ESLint 无 no-undef — PASS (docs/evidence/3081/R5-eslint.txt)
 - total: 5/5 rows PASS
@@ -50,4 +50,4 @@
 - weapp 协议提示的外边距归属收敛到 Text 自身（外层 View 只留左右 padding），避免 8+8=16px 与 H5 分叉。
 - 风险：jsdom 不做布局，折行行数（尤其 320 宽下物流费提示 +1 行）与真机观感不在本单证据内；底栏留白 176px 已覆盖 +20px 增量（Decision Lock D7）。
 - 未决项：无（全量 `go test ./...` / 全量 `npm run smoke` 由 Gate-Board #2450 承担）。
-- Round 1 返工收口：Bug 1（`ui.md` 把归还页写成品牌红）→ 主语分离 + R3 负例断言；Bug 2（同族 `#ef4444` 残留只在口头「另立 Issue」）→ 已建 Follow-up **#3084** 并在本单回链；Bug 3（`work-summary.md` 的 `head` 指向不存在 commit）→ 改为真实 fix commit。
+- Round 1 返工收口：Bug 1（`docs/spec/ui/ui.md` 把归还页写成品牌红）→ 主语分离 + R3 负例断言；Bug 2（同族 `#ef4444` 残留只在口头「另立 Issue」）→ 已建 Follow-up **#3084** 并在本单回链；Bug 3（`docs/evidence/3081/work-summary.md` 的 `head` 指向不存在 commit）→ 改为真实 fix commit。
