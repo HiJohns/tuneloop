@@ -195,28 +195,31 @@ if (ms !== menuScrollRef.current) { menuScrollRef.current = ms; setMenuScroll(ms
 
 **取数与分页**
 - 默认模式保持 §七 的 50 条/页无限滚动。
-- 价格模式只拉取当前 `tenant` + `category_id`，`pageSize=100`，按响应 `total` 翻页，最多 100 页；按 `id` 去重、过滤 `archived/lost`，请求序号防竞态。
-- 价格模式不分页加载（`loadMore` no-op）；全量拉取失败不提交部分结果，恢复切换前模式与原列表并 toast「排序失败，请重试」。
-- asc→desc 复用已拉取全量列表，不重复请求；desc→default 重新拉第 1 页 50 条。
+- 价格模式同样**50 条/页无限滚动**，但排序由服务端承担：请求带 `sort=price_asc|price_desc`（#3047 交付的 `GET /api/public/instruments` 契约），前端只按 `page/total` 翻页；按 `id` 去重、过滤 `archived/lost`，请求序号防竞态。
+- 价格模式 `loadMore` 与默认模式同一分页路径（首屏 1 个请求，滚动续页同样带当前 `sort`）。
+- 首屏取数失败不提交任何结果：恢复切换前模式与原列表，并 toast「排序失败，请重试」。
 
-**并发取数（#2993）**
-- 第 1 页仍串行（响应里的 `total` 决定还要几页），其余页按 `planPriceFetchPages` 一次性 `Promise.all` 并发拉取：221 件 = 3 请求、**2 轮**（原为 3 轮串行），最大并发 2。
-- 并发页任一失败 → 整体失败（不提交部分结果），沿用上面的回退与 toast；页数超上限（`total` 需要的页 > `MAX_SORT_PAGES`）抛 `too many pages`，不静默截断。
+**排序归属（#3048）**
+- 排序的**唯一 owner 是服务端**（三类分段：可租且有价 → 可租无价 → 非可租；稳定序 `sn,id`；缺省 `created_at DESC`）。
+- 前端不再持有第二套排序实现：`sortHomeInstruments` 与全量页计划 `planPriceFetchPages` 已删除，避免双份排序漂移（#2355 红线）。
+- 前端保留的职责只有「排序价展示」：`getHomeDisplayPrice`（阶梯最低日均价，缺失回退 `daily_rate_cents`）。
+- 排序期望序列的唯一夹具是 `backend/testdata/public_instruments_price_sort.json`（#3047 交付），前端只读不复制。
 
 **卡片载荷白名单（#2993）**
 - 全量结果入库前用 `trimHomeInstrument` 裁剪到 11 键白名单：`id/sn/name/category_name/level_name/cover_image/thumbnail/images/daily_rate_cents/pricing/stock_status`；`images` 归一为最多 1 张（卡片只用 `images[0]` 兜底）。
 - `pricing` / `daily_rate_cents` / `stock_status` **必须保留**，否则排序价会与卡片展示价脱钩（#2355 红线）。裁剪只降低 setData/内存与解析开销，不改变传输体积。
 
-**实例缓存与失效（#2993）**
-- 键 = `tenant|category_id`（**不含 mode**，排序是确定性纯函数）；TTL 60s、LRU 3 条，缓存放组件实例 `useRef`，命中后 **0 请求**。
+**实例缓存与失效（#2993 / #3048）**
+- 键 = `tenant|category_id|sort`（价格模式带 `asc|desc` 后缀，默认模式为空后缀即旧形态 `tenant|category_id`）；TTL 60s、LRU 3 条，缓存放组件实例 `useRef`，命中后 **0 请求**。
+- 键必须含 mode（#3048 D3）：服务端排序后 asc/desc 的首屏内容不同，键不含 mode 会让两种模式互相命中 → 显示错误顺序。
 - 失效：weapp 返回页面（`useDidShow` 非首次）先 `clear()` 再重取；H5 离开即卸载 → 重挂载天然失效；默认模式（50 条/页）每次成功取数后 `clear()`。数据新鲜度上界 = 60s。
 
 **计时点（#2993，默认关闭）**
 - `storage.home_perf = '1'` 时记录 `t0_sort_click` / `t1_pages_loaded` / `t2_sorted` / `t3_rendered` 并输出单条 `[home-perf]` 日志（真机 vConsole / Remote Debug 可读）；关闭时零日志、零副作用，不上报、不落 storage。
 
-**排序口径**
-- `stock_status === 'available'` 优先，非可租整体在后；可租组内按卡片展示价排序，无有效价在升序/降序都最后；同价按 SN/id 稳定排序。
-- 卡片与排序统一调用 `frontend-mobile/src/utils/homeSort.js` 的 `getHomeDisplayPrice`：优先阶梯最低日均价，缺失回退 `daily_rate_cents / 100`，round 2 位。
+**排序口径（服务端，前端只做展示）**
+- 分段与稳定序由服务端承担（#3047）：`stock_status === 'available'` 优先，非可租整体在后；可租组内按展示价排序，无有效价在升序/降序都最后；同价按 `sn, id` 元组稳定排序。
+- 前端**不再参与排序**：卡片展示调用 `frontend-mobile/src/utils/homeSort.js` 的 `getHomeDisplayPrice`（优先阶梯最低日均价，缺失回退 `daily_rate_cents / 100`，round 2 位），其取值必须与服务端排序键一致，否则展示价与顺序脱钩（#2355 红线）。
 - 排序状态仅保存在组件 state；跨一级/二级分类保留，页面重挂载恢复默认。每次成功切换后列表回顶（H5 `ScrollView` ref；weapp 顶部 spacer + `scrollIntoView`）。
 
 **尺寸**
@@ -286,12 +289,14 @@ frontend-mobile/src/pages/Home.jsx
 └── Home()              # 首页主组件
 
 frontend-mobile/src/utils/homeSort.js
-├── nextSortMode()      # 三态循环
+├── SORT_MODE / SORT_LABEL / SORT_QUERY  # 三态 ↔ 服务端 sort=price_asc|price_desc
+├── SORT_PAGE_SIZE / HOME_CARD_FIELDS
+├── nextSortMode()                       # 三态循环
 ├── computeMenuAvailWidth()
-├── getHomeDisplayPrice()  # 排序与卡片共用的展示价
+├── getHomeDisplayPrice()                # 卡片展示价（排序由服务端承担）
 ├── shouldFetchNextPage()
 ├── normalizeHomeInstrumentPages()
-└── sortHomeInstruments()
+└── trimHomeInstruments() / trimHomeInstrument()
 
 frontend-mobile/src/pages-weapp/Home.jsx
 ├── MenuContent()       # 菜单条子组件（支持触摸滑动）
@@ -304,7 +309,8 @@ frontend-mobile/src/pages-weapp/Home.jsx
 > `pricing.tiers[].daily_rate`（单位元）取 min）并以小字「起」后缀（`/日起`）；
 > `pricing` 缺失/解析失败时回退 `daily_rate_cents` 基准日租（不加「起」）。
 > H5（`pages/Home.jsx`）与 weapp（`pages-weapp/Home.jsx`）同一语义，改动需双端同步。
-> #2355 起两处卡片与价格排序统一调用 `utils/homeSort.js` 的 `getHomeDisplayPrice`。
+> #2355/#3048 起两处卡片统一调用 `utils/homeSort.js` 的 `getHomeDisplayPrice`；价格排序由
+> 服务端承担（`sort=price_asc|price_desc`），前端不再持有第二套排序实现。
 
 ---
 

@@ -1,0 +1,65 @@
+# build=1.0.02a80576347f # commit=02a80576347f6bb91fd0ade9f0fee2182b939393 # dirty=false
+GENERATED_AT_HEAD=02a80576347f6bb91fd0ade9f0fee2182b939393
+[heavy-lock] lock_acquired scope=host slot=0 node=opencode-3870256 at_ms=1796436300598 wait_ms=100
+[heavy-lock] acquired scope=host slot=0 node=opencode-3870256 wait_ms=100
+TAP version 13
+# FIXTURE_ROWS=22
+# FIXTURE_INTEGRITY=1
+# PRICE_MISMATCH=0
+# CACHE_KEY_MODE=1
+# DEAD_HELPERS=0
+# (node:3870364) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/utils/homeSort.js is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /tmp/opencode/tuneloop/wt-3048/frontend-mobile/package.json.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: \#3048 fixture is self-consistent (rows vs sort_modes id sets)
+ok 1 - \#3048 fixture is self-consistent (rows vs sort_modes id sets)
+  ---
+  duration_ms: 1.805299
+  type: 'test'
+  ...
+# Subtest: \#3048 card price equals the fixture display_price_yuan row by row
+ok 2 - \#3048 card price equals the fixture display_price_yuan row by row
+  ---
+  duration_ms: 0.503611
+  type: 'test'
+  ...
+# Subtest: \#3048 cache key carries the sort mode
+ok 3 - \#3048 cache key carries the sort mode
+  ---
+  duration_ms: 0.178324
+  type: 'test'
+  ...
+# Subtest: \#3048 price rounding is \#3056 half-up (old toFixed implementation must go red)
+ok 4 - \#3048 price rounding is \#3056 half-up (old toFixed implementation must go red)
+  ---
+  duration_ms: 0.302507
+  type: 'test'
+  ...
+# Subtest: \#3048 retired helpers are neither exported nor referenced by production source
+ok 5 - \#3048 retired helpers are neither exported nor referenced by production source
+  ---
+  duration_ms: 0.286656
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 346.777989
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796436301027 hold_ms=429
+FIXTURE_ROWS=22
+FIXTURE_INTEGRITY=1
+PRICE_MISMATCH=0
+CACHE_KEY_MODE=1
+DEAD_HELPERS=0
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

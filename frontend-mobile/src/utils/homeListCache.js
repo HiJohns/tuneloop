@@ -1,14 +1,17 @@
-// #2993: instance-scoped cache for the home price-sort full list.
-// Keys are `tenant|category_id` (D5: sort mode is NOT part of the key —
-// sorting is a deterministic pure function, duplicating per mode only
-// multiplies memory and invalidation surface).
+// #2993: instance-scoped cache for the home list.
+// #3048 D3 (flips #2993 D5): sorting is now owned by the server, so ascending
+// and descending first screens hold DIFFERENT rows. The key therefore carries
+// the sort mode — `tenant|category_id|sort` for price modes, and the historical
+// `tenant|category_id` form for the default mode (empty sort).
 export const HOME_LIST_CACHE_TTL_MS = 60000
 export const HOME_LIST_CACHE_MAX_ENTRIES = 3
 
-export function homeListCacheKey({ tenant, categoryId } = {}) {
+export function homeListCacheKey({ tenant, categoryId, sort } = {}) {
   const tenantPart = tenant === undefined || tenant === null ? '' : String(tenant)
   const categoryPart = categoryId === undefined || categoryId === null ? '' : String(categoryId)
-  return `${tenantPart}|${categoryPart}`
+  const base = `${tenantPart}|${categoryPart}`
+  const sortPart = sort === undefined || sort === null ? '' : String(sort)
+  return sortPart ? `${base}|${sortPart}` : base
 }
 
 // Pure factory with injectable clock so the TTL/LRU behaviour is testable.
