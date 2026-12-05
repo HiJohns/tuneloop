@@ -19,6 +19,9 @@
 #   r3  docs/evidence/3081/R3-docs.txt
 #       `docs/spec/ui/ui.md` 下单页协议提示与物流费样式两处口径（内容锚定）
 #       → DOCS_EXIT / UI_NOTICE_SPEC / UI_NOTICE_SHARED / UI_NOTICE_OLD_SPLIT_REMOVED
+#       → UI_NOTICE_RETURN_SEPARATED（负例：§2.22 提到「归还页」的句子不得写成
+#         品牌红 #C21838 —— 归还页 ReturnConfirm.jsx 仍是 text-red-500/#ef4444，
+#         本单明确不动它；把未收敛位点写成品牌红 = 文档 ↔ 实现新冲突）
 #   r4  docs/evidence/3081/R4-checkout-regression.txt
 #       既有 5 个 checkout 冒烟用例回归，且这 5 个文件未被本单改动
 #       → CHECKOUT_REGRESSION_FILES / CHECKOUT_REGRESSION_EXIT / CHECKOUT_REGRESSION_UNCHANGED
@@ -363,12 +366,54 @@ PY
       UI_NOTICE_OLD_SPLIT_REMOVED=0
     fi
 
+    # 归还页口径负例（Round 1 Bug 1）：§2.22 里凡提到「归还页」的句子都不得声称品牌红
+    # #C21838，且至少要有一句点明它仍是 text-red-500/#ef4444（未纳入本单，跟进 #3084）。
+    # 按句子判定，避免「同段里下单页=品牌红」被误伤。
+    python3 - "$UI_DOC" > "$WORK/return-page.txt" <<'PY'
+import re
+import sys
+
+text = open(sys.argv[1], encoding='utf-8').read()
+m = re.search(r'^### 2\.22[ \t].*$', text, re.M)
+if not m:
+    print('MISSING_SECTION_2_22')
+    print('RETURN_PAGE_RED=0')
+    print('RETURN_PAGE_BRAND=0')
+    sys.exit(0)
+rest = text[m.end():]
+nxt = re.search(r'^### ', rest, re.M)
+section = rest[:nxt.start()] if nxt else rest
+red = brand = 0
+for sent in re.split(r'[。\n]', section):
+    if '归还页' not in sent:
+        continue
+    hit_red = bool(re.search(r'#ef4444|text-red-500', sent, re.I))
+    hit_brand = bool(re.search(r'#C21838', sent, re.I))
+    if hit_red:
+        red += 1
+    if hit_brand:
+        brand += 1
+    print('RETURN_PAGE_SENTENCE=%s' % ' '.join(sent.split())[:160])
+print('RETURN_PAGE_RED=%d' % (1 if red else 0))
+print('RETURN_PAGE_BRAND=%d' % (1 if brand else 0))
+PY
+    cat "$WORK/return-page.txt"
+    RETURN_PAGE_RED="$(log_token RETURN_PAGE_RED "$WORK/return-page.txt" 0)"
+    RETURN_PAGE_BRAND="$(log_token RETURN_PAGE_BRAND "$WORK/return-page.txt" 0)"
+    UI_NOTICE_RETURN_SEPARATED=0
+    if [ "$RETURN_PAGE_RED" = "1" ] && [ "$RETURN_PAGE_BRAND" = "0" ]; then
+      UI_NOTICE_RETURN_SEPARATED=1
+    fi
+    echo "# $UI_DOC return-page markers: RED=$RETURN_PAGE_RED BRAND=$RETURN_PAGE_BRAND (want RED=1 BRAND=0)"
+
     emit UI_NOTICE_SPEC "$UI_NOTICE_SPEC"
     emit UI_NOTICE_SHARED "$UI_NOTICE_SHARED"
     emit UI_NOTICE_OLD_SPLIT_REMOVED "$UI_NOTICE_OLD_SPLIT_REMOVED"
+    emit UI_NOTICE_RETURN_SEPARATED "$UI_NOTICE_RETURN_SEPARATED"
 
     DOCS_EXIT=1
-    if [ "$UI_NOTICE_SPEC" = "1" ] && [ "$UI_NOTICE_SHARED" = "1" ] && [ "$UI_NOTICE_OLD_SPLIT_REMOVED" = "1" ]; then
+    if [ "$UI_NOTICE_SPEC" = "1" ] && [ "$UI_NOTICE_SHARED" = "1" ] \
+      && [ "$UI_NOTICE_OLD_SPLIT_REMOVED" = "1" ] && [ "$UI_NOTICE_RETURN_SEPARATED" = "1" ]; then
       DOCS_EXIT=0
     fi
     emit DOCS_EXIT "$DOCS_EXIT"
