@@ -23,6 +23,8 @@
 #   r4  docs/evidence/3092/R4-baseline-l1.txt
 #       `docs/ops/ascii-message-baseline.txt` 行为级 scoped 编辑核对（只删不增）+ 两端
 #       `ERROR_MESSAGE_MAP` 的 2 个 L1 键保留 / 6 串无键 + 前端零改动。
+#       修前基线 = trunk 对齐基（`R4_BASE_REF` = merge-base HEAD origin/develop），
+#       排除兄弟批次对基线的非本单改动；legacy `BASE_REF` 读数以 info 行并列记录。
 #       → BASELINE_ADDED_ROWS / BASELINE_REMOVED_ROWS / BASELINE_COUNT_DECREMENTS
 #         / BASELINE_UNRELATED_ROWS_CHANGED / BASELINE_SETTINGS_KEY_COUNT
 #         / BASELINE_SITE_ID_COUNT / BASELINE_SITE_NOT_FOUND_COUNT / L1_KEYS_KEPT
@@ -41,6 +43,9 @@
 #
 # 「修前」基点：BASE_REF = 本单首个 `fix(issue-3092)` 提交的父提交；FIX_REF = 最新 fix
 #   提交（provenance 归属）。不得用 FIX_REF^ 做修前快照——新增 fix 提交会让它变成已修复态。
+#   R4 例外：`R4_BASE_REF` = 已合并的 trunk（`merge-base HEAD origin/develop`，不可用时回退
+#   BASE_REF）。依据计划「## Files」注记「按 origin/develop 重新对齐后重跑 R4」——对齐后
+#   兄弟批次对基线的非本单改动不得计入 BASELINE_UNRELATED_ROWS_CHANGED。R1/R5 仍用 BASE_REF。
 #
 # 约定（#3046）：
 #   * 首行 provenance（verify_lib_provenance 3092），末行 `RESULT: PASS|FAIL`
@@ -411,8 +416,21 @@ case "$MODE" in
   r4)
     ARTIFACT="$OUT_DIR/R4-baseline-l1.txt"
     BASELINE="docs/ops/ascii-message-baseline.txt"
-    if ! git show "${BASE_REF}:$BASELINE" > "$WORK/base.before" 2>/dev/null; then
-      echo "ERROR: cannot read ${BASE_REF}:$BASELINE" >&2
+    # R4 对照基 = 已合并的 trunk（`merge-base HEAD origin/develop`）。
+    # 依据：计划「## Files」注记要求「若并行合入需按 origin/develop 重新对齐后重跑 R4」。
+    # 对齐后兄弟批次（#3090 / #3091 / #2849 …）对基线的**非本单**改动必须排除在
+    # BASELINE_UNRELATED_ROWS_CHANGED 之外，否则会被误算成本单的越界编辑。
+    # 本单 3 个产品源文件在 BASE_REF 与 trunk 上逐字节相同，故 R1 的修前读数不受影响。
+    # 不可用 origin/develop（离线/浅克隆）时回退 BASE_REF（首个 fix 提交的父提交）。
+    R4_BASE_REF="${R4_BASE_REF:-}"
+    if [ -z "$R4_BASE_REF" ]; then
+      R4_BASE_REF="$(git merge-base HEAD origin/develop 2>/dev/null || true)"
+    fi
+    [ -n "$R4_BASE_REF" ] || R4_BASE_REF="$BASE_REF"
+    info "R4_BASE_REF=$R4_BASE_REF (trunk-aligned) BASE_REF=$BASE_REF (legacy)"
+    info "legacy BASE_REF baseline numstat(added/removed)=$(git diff --numstat "${BASE_REF}" HEAD -- "$BASELINE" | awk '{print $1"/"$2}')"
+    if ! git show "${R4_BASE_REF}:$BASELINE" > "$WORK/base.before" 2>/dev/null; then
+      echo "ERROR: cannot read ${R4_BASE_REF}:$BASELINE" >&2
       for t in BASELINE_ADDED_ROWS BASELINE_REMOVED_ROWS BASELINE_COUNT_DECREMENTS \
                BASELINE_UNRELATED_ROWS_CHANGED L1_KEYS_KEPT L1_KEYS_ABSENT \
                FRONTEND_FILES_CHANGED BASELINE_SETTINGS_KEY_COUNT BASELINE_SITE_ID_COUNT \
@@ -518,7 +536,7 @@ PY
       emit L1_KEYS_KEPT "$L1_KEYS_KEPT"
       emit L1_KEYS_ABSENT "$L1_KEYS_ABSENT"
 
-      FRONTEND_CHANGED="$(git diff --name-only "${BASE_REF}" HEAD -- \
+      FRONTEND_CHANGED="$(git diff --name-only "${R4_BASE_REF}" HEAD -- \
         frontend-pc/src frontend-mobile/src 2>/dev/null | grep -c . || true)"
       FRONTEND_CHANGED="${FRONTEND_CHANGED:-0}"
       info "FRONTEND_FILES_CHANGED=$FRONTEND_CHANGED"
