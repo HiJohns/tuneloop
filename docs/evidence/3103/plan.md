@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3103 — [Sub-task of #2978] docs/cases/id-photos.md 门控口径同步「仅下单拦截」：清掉「未认证仍可提交订单 / 核身不设支付门槛」旧口径
 Checks-Index: v1
@@ -20,6 +20,43 @@ Read-only 事实（analyze 阶段实测，命令可复放）：
 | 规格已冻结 | `docs/spec/features.md:18`、`docs/spec/ui/ui.md` §2.6.2a-1 / §2.6.2b、`docs/spec/api/api.md:589-591` | 40310 + 可关闭对话框 + `pending_orders` 暂存 |
 | 后端 as-built | `backend/handlers/identity_gate.go:58` `requireIdentityForOrder` | `40310` + `data.reasons ∈ {no_id_photo, not_verified}` |
 | 前端 as-built | `frontend-mobile/src/pages/Checkout.jsx:451`、`frontend-mobile/src/pages-weapp/Checkout.jsx:394`、`frontend-mobile/src/utils/pendingOrderCache.js` | 结构化 40310 → 可关闭对话框 + 暂存 |
+
+### 0.1 Rev 2 修订（plan_gap → 矩阵行首与合同行 ID 对齐）
+
+> 来源：本 Issue 的 `## Plan Gap Escalation`（2026-12-05T09:54Z，`root_cause: plan_gap`）。
+
+**现象**：Rev 1 的实现与证据全部达标（`contract-tokens.sh --verify` → `VERIFY: PASS`；P12 / P13 / P14 / P19 / P20 / P21 全 PASS），唯一失败项是 `pre-ready-check.sh` 的 **P2**：
+
+```text
+P2 FAIL Work Summary does not cover the matrix:; row has no status cell: C1+C2 seq: 8 门控规则改写（含五态）; row has no status cell: C3 消费点规则 1（下单拦截口径）; row has no status cell: C2+C3+C5 pending_review 可浏览不可下单 + 五态枚举; row has no status cell: 四份文档 40310 口径一致（features / ui / api / cases）; row has no status cell: C4 概览表 /checkout 行同步
+```
+
+**根因（计划层，非实现层）**：`scripts/render-report.sh` 渲染 `### Matrix n/n` 时，把矩阵每行**首列的第一个 token** 当作 `evidence.json` 的行 ID（`row_status()`）。Rev 1 首列是 `C1+C2 …` / `C3 …` / `C2+C3+C5 …` / `四份文档 …` / `C4 …`，与合同行 ID `R1`–`R5` 不同名 → 摘要渲染成 `<key> — MISSING` → P2 判红。这是矩阵命名与合同行 ID 的结构性错位，与文档改写质量、证据完整性无关。
+
+**Rev 2 改动（仅计划层，零实现变更）**：
+
+| 改动 | 前（Rev 1） | 后（Rev 2） |
+|---|---|---|
+| `### 4. Verification Matrix` 首列 | `C1+C2 …` / `C3 …` / `C2+C3+C5 …` / `四份文档 …` / `C4 …` | 以合同行 ID 开头：`R1 …` / `R2 …` / `R3 …` / `R4 …` / `R5 …`（原 `C` 编号保留在同格文本内，便于与 `### 1.` 精确改动对照） |
+| 其余全部章节 | — | 逐字不变：`### 1.` 精确改动、`### 2.` Decision Lock、`### 3.` Input Truth、`### 5.` G0、`### 6.` Evidence Contract、`### 7.` Provenance、`### 8.` Files、`### 9.` Evidence Types、`### 10.` Out of Scope、`### Dependencies`、`### Workload` |
+
+**已达成、Rev 2 无需重做的部分**（Developer 回执 + analyze 只读复核）：
+
+| 项 | 证据 |
+|---|---|
+| 文档改写已落地 | fix commit `e5966f99c`（`docs/cases/id-photos.md` 4 行改为 as-built 口径），已在 `origin/issue-3103` |
+| 证据已冻结 | `docs/evidence/3103/R1-legacy-zero.txt` … `R5-overview-row.txt` + `evidence.json`（5/5 `pass=true`，`commit=e5966f99c…`、`dirty=false`） |
+| 红绿实证 | pre-fix（`HEAD~1` 同文件）→ R1=2 / R2=0 / R3=0,0 / R4=3 / R5=0；修后 → R1=0 / R2=1 / R3=1,1 / R4=4 / R5=1 |
+| 合同对账 | `bash scripts/contract-tokens.sh --plan docs/evidence/3103/plan.md --verify` → `VERIFY_MISS=0` / `VERIFY: PASS` |
+| 其余门禁 | P12 / P13 / P14 / P19 / P20 / P21 PASS；P5 = `N/A`（sub-task，全量 gate 归父/批次） |
+
+**/work 恢复动作**：Rev 2 落地后只需按新矩阵重新渲染 Work Summary（`bash ~/.config/opencode/scripts/render-report.sh --kind work --issue 3103`）并复跑 `pre-ready-check.sh`；**不重做文档改写、不重生成证据**（artifact provenance 仍指向 `e5966f99c`，与 `evidence.json` 逐字一致）。
+
+**P2 机械判定链（Rev 2 逐环可核）**：
+
+1. `matrix_parser.sh --mode rows` 输出 5 行，首列首 token = `R1`…`R5`；
+2. `render-report.sh` 以 `R1`…`R5` 调 `row_status()`，在 `evidence.json` 全部命中且 `pass=true` → 渲染 `- R1 … — PASS (docs/evidence/3103/R1-legacy-zero.txt)`；
+3. `pre-ready-check.sh` P2 用**同一个** `matrix_parser` 取行键，在摘要中按整行键文本命中，去掉键后恰好剩一个 `PASS`（artifact 路径不含 `PASS` / `N/A` / `RISK`）→ P2 PASS。
 
 ### 1. 精确改动（逐处，替换文本即验收对象）
 
@@ -85,11 +122,11 @@ Read-only 事实（analyze 阶段实测，命令可复放）：
 
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） |
 |---|---|---|---|---|---|---|
-| C1+C2 `seq: 8` 门控规则改写（含五态） | `docs/cases/id-photos.md` | 静态结构断言（`grep -c` 文本计数，非 UI 渲染） | 文件全量扫描 | 文档 | 旧口径短语 `未认证仍可提交订单` / `不设支付门槛` 命中数为 `0` | R1 |
-| C3 消费点规则 1（下单拦截口径） | `docs/cases/id-photos.md` | 静态结构断言（`awk` 同行共现，非 UI 渲染） | 单行同时含 40310 / 可关闭对话框 / pending-orders | 文档 | `GATE_LINE_40310_JOINED=1` | R2 |
-| C2+C3+C5 `pending_review` 可浏览不可下单 + 五态枚举 | `docs/cases/id-photos.md` | 静态结构断言（`awk` 同行共现，非 UI 渲染） | `pending_review` 行 + 状态五态行 | 文档 | `PENDING_REVIEW_BROWSE_ONLY=1`、`STATE_FIVE=1` | R3 |
-| 四份文档 40310 口径一致（features / ui / api / cases） | `docs/cases/id-photos.md` | 静态结构断言（`grep -q` 四文件计数，非 UI 渲染） | 四文件统一 | 文档 | `DOC_40310_FILES=4` | R4 |
-| C4 概览表 `/checkout` 行同步 | `docs/cases/id-photos.md` | 静态结构断言（`awk` 行匹配，非 UI 渲染） | 概览表 customer + `/checkout` 行 | 文档 | `OVERVIEW_CHECKOUT_GATED=1` | R5 |
+| R1 C1+C2 `seq: 8` 门控规则改写（含五态；旧口径短语清零） | `docs/cases/id-photos.md` | 静态结构断言（`grep -c` 文本计数，非 UI 渲染） | 文件全量扫描 | 文档 | 旧口径短语 `未认证仍可提交订单` / `不设支付门槛` 命中数为 `0` | R1 |
+| R2 C3 消费点规则 1（下单拦截口径） | `docs/cases/id-photos.md` | 静态结构断言（`awk` 同行共现，非 UI 渲染） | 单行同时含 40310 / 可关闭对话框 / pending-orders | 文档 | `GATE_LINE_40310_JOINED=1` | R2 |
+| R3 C2+C3+C5 `pending_review` 可浏览不可下单 + 五态枚举 | `docs/cases/id-photos.md` | 静态结构断言（`awk` 同行共现，非 UI 渲染） | `pending_review` 行 + 状态五态行 | 文档 | `PENDING_REVIEW_BROWSE_ONLY=1`、`STATE_FIVE=1` | R3 |
+| R4 四份文档 40310 口径一致（features / ui / api / cases） | `docs/cases/id-photos.md` | 静态结构断言（`grep -q` 四文件计数，非 UI 渲染） | 四文件统一 | 文档 | `DOC_40310_FILES=4` | R4 |
+| R5 C4 概览表 `/checkout` 行同步 | `docs/cases/id-photos.md` | 静态结构断言（`awk` 行匹配，非 UI 渲染） | 概览表 customer + `/checkout` 行 | 文档 | `OVERVIEW_CHECKOUT_GATED=1` | R5 |
 
 ### 5. G0 Golden Acceptance
 
@@ -106,6 +143,8 @@ Read-only 事实（analyze 阶段实测，命令可复放）：
 - headers / section order：`docs/cases/id-photos.md` 的既有小节与列表顺序不变（只替换 4 行 + 五态枚举），不得新增 `##`/`###` 标题。
 - row count：`## Verification Matrix` = 5 行数据、`### Evidence Contract` = 5 行数据（1:1，不增不减）。
 - ID set：`R1`–`R5` 各一次，禁止重复。
+- matrix↔contract key：`## Verification Matrix` 的**首列首 token 必须等于合同行 ID**（`R1` … `R5`），且整格行键文本能在 `render-report.sh` 渲染的摘要中原样出现；改名 / 换序 / 只写 `C1+C2` 这类非合同 ID → 摘要渲染 `MISSING` → P2 FAIL（Rev 2 修正项，见 §0.1）。
+- row mapping：矩阵第 1 行 ↔ 合同 `R1`，第 2 行 ↔ `R2`，依此类推；矩阵「证据」列与合同行 ID 必须同名（1:1，不交叉）。
 - language：中文正文 + ASCII token；断言值只能是 `0`/`1`/`4`。
 - derived values：`LEGACY_GATING_PHRASES=0`；`GATE_LINE_40310_JOINED=1`；`PENDING_REVIEW_BROWSE_ONLY=1`；`STATE_FIVE=1`；`DOC_40310_FILES=4`；`OVERVIEW_CHECKOUT_GATED=1`。
 - provenance：五个 artifact 首行 `# build=1.0.<9hex> # commit=<40hex> # dirty=false`，与 `docs/evidence/3103/evidence.json` 的 `build`/`commit`/`dirty` 逐字一致。
@@ -187,4 +226,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - Confidence: high
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 
