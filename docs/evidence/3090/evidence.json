@@ -5,6 +5,7 @@
   "commit": "1f2150951fadee96e8e08c8887c463d47d9ecb25",
   "dirty": false,
   "environment": "isolated worktree (branch issue-3090, base origin/develop d0dfcd90d); 一次性 PostgreSQL 127.0.0.1:15433 db=tuneloop_test_3090（TestMain 克隆模板库，不碰 jobmaster-postgres / 开发库）；Go 工具链经 heavy-run.sh host 锁；无 npm / weapp 构建；不跑全量 go test ./...（P20），全量由 Gate-Board #2450 波次承担",
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -18,10 +19,10 @@
       "artifacts": [
         "docs/evidence/3090/R1-scan.txt"
       ],
-      "assert": "exit 0；首行 provenance（dirty=false）；含 `BEFORE_ORDER_UNIQUE=3`、`BEFORE_ORDER_OCC=22`、`AFTER_ORDER_UNIQUE=2`、`AFTER_ORDER_OCC=7`、`AFTER_ORDER_NOT_FOUND=4`、`AFTER_ORDER_ID_REQUIRED=3`、`AFTER_ORDER_INSTRUMENT_NOT_FOUND=0`、`OUT_OF_SCOPE_SITES=7`、`ORDER_TERMINATE_UNIQUE=2`、`TRANSIT_ORDER_UNIQUE=0`、`NEW_ASCII=0`、`SCAN_CHECK_EXIT=0`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 `BEFORE_ORDER_UNIQUE=3`、`BEFORE_ORDER_OCC=22`、`AFTER_ORDER_UNIQUE=2`、`AFTER_ORDER_OCC=7`、`AFTER_ORDER_NOT_FOUND=4`、`AFTER_ORDER_ID_REQUIRED=3`、`AFTER_ORDER_INSTRUMENT_NOT_FOUND=0`、`OUT_OF_SCOPE_SITES=7`、`ORDER_TERMINATE_UNIQUE=2`、`TRANSIT_ORDER_UNIQUE=0`、`NEW_ASCII=0`、`SCAN_CHECK_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "PASS：按扫描器（`scripts/scan-ascii-messages.sh`，字面量口径 `\"message\": \"<literal>\"` 且整串不含 CJK）同口径抽取 —— 修前快照 `git show <first-fix>^:backend/handlers/order.go` = 3 unique / 22 occ（order not found 12、order_id is required 8、instrument not found 2）；修后工作树 = 2 unique / 7 occ（order not found 4、order_id is required 3，instrument not found 0）。批外 staff-only 站点按函数逐一派生：PickupOrder 2 + CancelOrder 2 + StaffCancelOrder 2 + AdminUpdateOrder 1 = 7（未被顺手中文化）。order_terminate.go 2 键、transit_order.go 0 键保持；扫描器 `--check` exit 0（NEW_ASCII=0、NEW_EXPR=0、PARSE_ERROR=0）。",
-      "expected": "12 个 token 全为期望值",
-      "negative": "仍有顾客可达 ASCII 站点 → `AFTER_ORDER_OCC` 大于 7；顺手改 staff 分支 → `OUT_OF_SCOPE_SITES` 小于 7 或 `AFTER_ORDER_NOT_FOUND` 小于 4；把英文挪到 `data`/变量形态 → `NEW_ASCII` 大于 0；未跑扫描 → `SCAN_CHECK_EXIT` 非 0",
+      "expected": "PASS（12 token 全为期望值）",
+      "negative": "任一顾客可达站点未译 → `AFTER_ORDER_OCC` 大于 7；改到 staff 分支 → `OUT_OF_SCOPE_SITES` 小于 7；新增英文或其他形态泄漏 → `NEW_ASCII` 大于 0",
       "negative_result": "红样本来自修前真实源码而非构造样本：同一抽取口径在 `git show <first-fix>^:backend/handlers/order.go` 上命中 3 unique / 22 occ（产物 `# 修前 order.go 命中键` 段逐条列出），即若漏改任一顾客可达站点，`AFTER_ORDER_OCC` 会 > 7、`AFTER_ORDER_UNIQUE` 会 > 2；staff 分支若被中文化，`OUT_OF_SCOPE_SITES` 会从 7 递减（四个函数各自计数已逐行打印在产物中）。",
       "pass": true
     },
@@ -32,11 +33,11 @@
       "artifacts": [
         "docs/evidence/3090/R2-diff.txt"
       ],
-      "assert": "exit 0；首行 provenance（dirty=false）；含 `PRODUCT_FILES_CHANGED=1`、`MESSAGE_LINES_CHANGED=30`、`NON_MESSAGE_LINES_CHANGED=0`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 `PRODUCT_FILES_CHANGED=1`、`MESSAGE_LINES_CHANGED=30`、`NON_MESSAGE_LINES_CHANGED=0`；末行 `RESULT: PASS`",
       "actual": "PASS：`<first-fix>^..HEAD` 变更集中产品文件只有 `backend/handlers/order.go`（证据/文档、`*_test.go` 与 `scripts/verify-3090.sh` 按口径排除）→ PRODUCT_FILES_CHANGED=1；该文件 union diff 共 30 个内容行（15 删 + 15 增），全部含 `\"message\":` → MESSAGE_LINES_CHANGED=30、NON_MESSAGE_LINES_CHANGED=0（`code` / HTTP 状态 / 分支顺序 / 判定条件 / `data` 字段零改动）。",
-      "expected": "3 个 token 全为期望值",
+      "expected": "PASS（3 token 全为期望值）",
       "negative": "改 `code`/HTTP/分支 → `NON_MESSAGE_LINES_CHANGED` 大于 0；多改一个产品文件 → `PRODUCT_FILES_CHANGED` 为 2；漏改站点 → `MESSAGE_LINES_CHANGED` 不等于 30",
-      "negative_result": "无注入式红样本，改用同口径反例实测：把同一计数器套到本单 `backend/handlers/bind_migration_2881_test.go` 的 diff 上（4 个内容行，均不含 `\"message\":`）→ `NON_MESSAGE_LINES_CHANGED=4`（非 0），可见该判据对「非 message 行变更」敏感；产品文件若误加 `order_terminate.go`，`PRODUCT_FILES_CHANGED` 会变 2。",
+      "negative_result": "无注入式红样本，改用同口径反例实测：把同一计数器套到本单 `backend/handlers/bind_migration_2881_test.go` 的 diff 上（4 个内容行，均不含 `\"message\":`）→ `NON_MESSAGE_LINES_CHANGED=4`（非 0），可见该判据对「非 message 行变更」敏感；产品文件若误加 `backend/handlers/order_terminate.go`，`PRODUCT_FILES_CHANGED` 会变 2。",
       "pass": true
     },
     {
@@ -46,10 +47,10 @@
       "artifacts": [
         "docs/evidence/3090/R3-tests-build.txt"
       ],
-      "assert": "exit 0；首行 provenance（dirty=false）；含 `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`GO_TEST_EXIT=0`、`TEST_FAIL_LINES=0`、`OPTIONAL_BODY_SUBTESTS=5`、`FLIPPED_E2E_ROWS=2`、`STAFF_ROW_ENGLISH=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`GO_TEST_EXIT=0`、`TEST_FAIL_LINES=0`、`OPTIONAL_BODY_SUBTESTS=5`、`FLIPPED_E2E_ROWS=2`、`STAFF_ROW_ENGLISH=1`；末行 `RESULT: PASS`",
       "actual": "PASS：`cd backend && go build ./...` → BUILD_EXIT=0；`go test ./handlers -run '^$'`（全包编译冒烟，零用例）→ COMPILE_SMOKE_EXIT=0；定向用例（`TestBindMigration2881_{OptionalBody,BusinessBranch,BindFailure}` + `TestReturnOrder_2062_Audit` + `TestGetOrder_FeeDetail_{Unsettled,Settled}`）→ GO_TEST_EXIT=0、TEST_FAIL_LINES=0，零用例守卫 ZERO_CASE_GUARD=PASS（TESTS_EXECUTED=47）；可选 body 契约 5 个子用例全 PASS（ORDER_PAY / ORDER_RETURN / ORDER_STAFF_CANCEL / AUTH_CALLBACK / SETTLEMENT_CONFIRM）；FLIPPED_E2E_ROWS=2（ORDER_PAY、ORDER_RETURN 的 `eofMessage` 已翻为 未找到订单）、STAFF_ROW_ENGLISH=1（ORDER_STAFF_CANCEL 仍为 `order not found`）。",
-      "expected": "7 个 token 全为期望值",
-      "negative": "翻转断言未同步 → `GO_TEST_EXIT` 非 0 且 `TEST_FAIL_LINES` 大于 0；把 staff 行也翻成中文 → `STAFF_ROW_ENGLISH` 归零；编译失败 → `BUILD_EXIT` 非 0；零用例执行 → `OPTIONAL_BODY_SUBTESTS` 小于 5",
+      "expected": "PASS（7 token 全为期望值）",
+      "negative": "翻转断言未同步 → `GO_TEST_EXIT` 非 0 且 `TEST_FAIL_LINES` 大于 0；staff 行被翻成中文 → `STAFF_ROW_ENGLISH` 归零；编译失败 → `BUILD_EXIT` 非 0",
       "negative_result": "红样本真实执行：`go test -overlay` 把 `backend/handlers/order.go` 换回 `<first-fix>^` 修前版本，跑同一可选 body 用例 → exit=1，`ORDER_PAY` / `ORDER_RETURN` 两例 FAIL（产物 `# neg-red: exit=1 flipped_rows_failed=2`），`ORDER_STAFF_CANCEL` 仍 PASS，证明翻转后的断言对「英文文案」敏感且 staff 行未被误翻；overlay 只作用于该次子进程，工作树零改动。",
       "pass": true
     },
@@ -60,9 +61,9 @@
       "artifacts": [
         "docs/evidence/3090/R4-baseline-map.txt"
       ],
-      "assert": "exit 0；首行 provenance（dirty=false）；含 `BASELINE_ADDED_KEYS=0`、`BASELINE_REMOVED_KEYS=1`、`BASELINE_UNRELATED_ROWS_CHANGED=0`、`BASELINE_ORDER_ROWS=2`、`BASELINE_ORDER_NOT_FOUND=4`、`BASELINE_ORDER_ID_REQUIRED=3`、`L1_KEYS_PC=3`、`L1_KEYS_MOBILE=3`、`L1_VALUES_MATCH_LITERALS=3`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 `BASELINE_ADDED_KEYS=0`、`BASELINE_REMOVED_KEYS=1`、`BASELINE_UNRELATED_ROWS_CHANGED=0`、`BASELINE_ORDER_ROWS=2`、`BASELINE_ORDER_NOT_FOUND=4`、`BASELINE_ORDER_ID_REQUIRED=3`、`L1_KEYS_PC=3`、`L1_KEYS_MOBILE=3`、`L1_VALUES_MATCH_LITERALS=3`；末行 `RESULT: PASS`",
       "actual": "PASS：scoped 编辑后基线 vs `git show <first-fix>^:docs/ops/ascii-message-baseline.txt` —— 新增键 0；删除键恰 1（`backend/handlers/order.go → instrument not found`）；`order.go` 余 2 行且计数为 `order not found 4` / `order_id is required 3`；非 order.go 行 `comm -3` = 0（`BASELINE_UNRELATED_ROWS_CHANGED=0`，未顺带刷新历史 stale 键）。L1 映射不动点：`order not found` / `order_id is required` / `instrument not found` 三键在 `frontend-pc` 与 `frontend-mobile` 的 `ERROR_MESSAGE_MAP` 均保留（各 3），且两端中文值与 `order.go` 中新字面量逐字相等（`L1_VALUES_MATCH_LITERALS=3`）。",
-      "expected": "9 个 token 全为期望值",
+      "expected": "PASS（9 token 全为期望值）",
       "negative": "全仓刷新基线 → `BASELINE_UNRELATED_ROWS_CHANGED` 大于 0；删 L1 键 → `L1_KEYS_*` 小于 3；文案与 L1 值不一致 → `L1_VALUES_MATCH_LITERALS` 小于 3",
       "negative_result": "结构性反例已由产物内可见口径钉死：① 非 order.go 行两侧 `sort` 后 `comm -3` 为空（=0），若误跑 `--update-baseline` 会带入本单无关的历史 stale 键删除 → 该 token 必 > 0；② L1 三键若被删，`L1_KEYS_PC` / `L1_KEYS_MOBILE` 会 < 3（脚本按两端映射逐键存在性计数）；③ 若把文案写成「订单不存在」等非 L1 值，`L1_VALUES_MATCH_LITERALS` 会 < 3（脚本要求 `pc[k] == mobile[k]` 且该值以 `\"message\": \"<值>\"` 出现于 order.go）。",
       "pass": true
