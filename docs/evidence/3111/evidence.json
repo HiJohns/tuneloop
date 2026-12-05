@@ -68,5 +68,6 @@
       "negative_result": "红绿实证：AGENTS_STALE_JSJSX_ONLY 用 grep 提取旧口径命令 src 通配的 js,jsx 花括号形式，修前该模式命中 1 次（AGENTS.md 第 2081 行的旧命令），修后为 0；把它改回 js,jsx 会让 AGENTS_LINT_CMD_MJS 变 0 且 AGENTS_STALE_JSJSX_ONLY 变 1 → 本行 FAIL。",
       "pass": true
     }
-  ]
+  ],
+  "tooling_commit": "7ed6fba990fe713de520d014ec3eabfec571e7b1"
 }
