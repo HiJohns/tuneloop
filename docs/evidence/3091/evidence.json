@@ -6,9 +6,9 @@
   "dirty": false,
   "environment": "isolated worktree (branch issue-3091, base origin/develop 9bc62c133); one-off PostgreSQL 127.0.0.1:15433 db=tuneloop_test_3091 (never touches jobmaster-postgres / dev DB); Go toolchain via heavy-run host lock; no weapp build, no full go test ./... (batch gate #2450 owns it)",
   "checks_applied": [
-    "light-heavy",
-    "verification-matrix",
-    "plan-completeness"
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
   ],
   "rows": [
     {
