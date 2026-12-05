@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # verify-2992.sh — Evidence Contract 执行器（#2992 合并后「设置登录账号」写错账户）。
 #
-# 用法：bash scripts/verify-2992.sh <r1|r2|r3|r4|r5|r6>
+# 用法：bash scripts/verify-2992.sh <r1|r2|r3|r4|r5|r6|selfcheck>
 #
 #   r1 → docs/evidence/2992/R1-expect-identity.txt    （服务端 expect_iam_sub 四形态 + 审计行 + 基线红样）
 #   r2 → docs/evidence/2992/R2-conflict-copy.txt      （IAM 409 冲突文案中文收敛）
@@ -12,19 +12,31 @@
 #
 # 每份产物首行：`# build=1.0.<fix 短码> # commit=<fix 完整 sha> # dirty=<true|false>`
 # 第二行：`# tree=<HEAD sha>`；正文只有 `KEY=VALUE` 行 + `# RESULT=PASS`。
+# #3046/#3125：source scripts/verify-lib.sh；产物首行 verify_lib_provenance、末行 verify_lib_finish 对账；
+# selfcheck 只做接线自检（不触发工具链/重命令，不写产物）。
+# #3125 R1（fixreview）：provenance 必须先算到变量再落盘（直接重定向进 tracked 产物会让
+# lib 的 dirty 判定看到刚被截断的已跟踪文件 → 恒 dirty=true）。
 # 重命令（go test、vitest、build:weapp）一律经 ~/.config/opencode/scripts/heavy-run.sh（host 锁）。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 
+# shellcheck source=scripts/verify-lib.sh
+. "$ROOT/scripts/verify-lib.sh"
+
 ISSUE=2992
 EDIR="docs/evidence/$ISSUE"
 SCRATCH="$ROOT/tmp/evidence-$ISSUE"
+
+# #3125：接线自检 —— 不执行重命令，只验证 verify-lib 接线（provenance + 合同对账）。
+if [ "${1:-}" = "selfcheck" ]; then
+  verify_lib_provenance "$ISSUE" || { echo "SELFCHECK: PROVENANCE_FAILED" >&2; exit 2; }
+  verify_lib_finish "$ISSUE"
+  exit $?
+fi
 COMMIT="${FIX_REF:-$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)}"
 [ -n "${COMMIT:-}" ] || COMMIT="$(git rev-parse HEAD)"
-SHORT="$(git rev-parse --short=7 "$COMMIT")"
-BUILD="1.0.$SHORT"
 BASE_REF="${BASE_REF:-$(git merge-base origin/develop HEAD 2>/dev/null || git rev-parse HEAD)}"
 
 mkdir -p "$EDIR" "$SCRATCH" "$HOME/.cache/ocbuild-$ISSUE/tmp" "$HOME/.cache/ocbuild-$ISSUE/gocache"
@@ -58,9 +70,12 @@ dirty_flag() {
 }
 
 header() { # <artifact>
+  # #3125 R1：先算 provenance（干净树口径），再截断/写入 tracked 产物。
+  local line
   mkdir -p "$(dirname "$1")"
+  line="$(FIX_REF="$COMMIT" verify_lib_provenance "$ISSUE")" || return 2
   {
-    printf '# build=%s # commit=%s # dirty=%s\n' "$BUILD" "$COMMIT" "$(dirty_flag)"
+    printf '%s\n' "$line"
     printf '# tree=%s\n' "$(git rev-parse HEAD)"
     printf 'BASE_REF=%s\n' "$BASE_REF"
   } > "$1"
@@ -82,12 +97,16 @@ contract_tokens() { # <token-file> <row-prefix> <contract-name...>
 }
 
 finish() { # <artifact> <row>
+  local rc
   printf '%s_OK=1\n' "$2" >> "$1"
-  printf '# RESULT=PASS\n' >> "$1"
+  verify_lib_finish "$ISSUE" | tee -a "$1"
+  rc=${PIPESTATUS[0]}
+  return "$rc"
 }
 
 fail() { # <artifact> <reason>
-  printf '# RESULT=FAIL %s\n' "$2" >> "$1"
+  printf 'NOTE=%s\n' "$2" >> "$1"
+  verify_lib_result fail | tee -a "$1"
   echo "$1: FAIL ($2)"
   return 1
 }
