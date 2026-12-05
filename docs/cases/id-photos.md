@@ -285,6 +285,15 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 - 上传覆盖：新上传自动替换对应面（覆盖旧文件 + 更新列值）
 - 上传后立即持久化 URL 到对应 DB 列
 
+### 上传失败与重试口径（#3007）
+
+> 来源：#2978「证件照上传静默失败」——真机选图后网络层零请求、页面无任何提示，用户却看到「保存成功」。
+
+- **注册期真实链路（勿混端点）**：注册页证件照走 `POST /api/auth/registration-sessions/:id/id-photo`（**会话级匿名端点**，前端 `IdPhotoUploader` 的 `defer` + `uploadPending(sid)`），**不是** `/api/user/id-photo`；会话转正（注册完成）后才回填 `users.id_photo_front/back/other`。因此排查「没有请求」必须同时检索 `registration-sessions` / `id-photo` / `face-capture` 与 `GET /api/users/me`，只 grep `/api/user/id-photo` 会漏掉注册期上传。
+- **失败必须显式**：`chooseImage` / `chooseMedia` 失败（取消、权限拒绝、其他）→ 一律显示**中文原因** toast，禁止空 `catch` 静默吞掉；`uploadFile` 失败 → 显示中文原因（登录态失效 / 网络 / 服务端文案），**不得**把失败当成「未选图（skip）」。失败时不得调用 `onChange`（父组件状态不得记为已上传）。
+- **编辑资料保存门禁**：已选图但上传未成功时点「保存」→ **阻断保存**并提示「证件照上传未成功（身份证正面/反面/第二证件），请重新上传后再保存」，不得出现「保存成功」；上传进行中 → 提示「证件照正在上传，请稍候再保存」。避免「保存成功但 DB 无证件照」的假成功。
+- **成功可核验**：用户主动上传成功后 `users.id_photo_front/back/other` 非空；人脸素材提交成功后 `id_verify_status=pending_review`（注册期以「会话转正后回填」为准）。
+
 ### 查看规则
 - 顾客只能查看/替换/删除自己的身份证
 - 员工（site_admin/site_member/repair_technician）可查看所辖用户身份证（tenant 隔离）
