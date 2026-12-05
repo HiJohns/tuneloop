@@ -1,5 +1,5 @@
-# build=1.0.d9a7d8e26a33 # commit=d9a7d8e26a33a2b88b3199e40bae076d72a1e077 # dirty=false
-GENERATED_AT_HEAD=d9a7d8e26a33a2b88b3199e40bae076d72a1e077
+# build=1.0.362989f1402e # commit=362989f1402e29346b4a8180dd4436a4520e846e # dirty=false
+GENERATED_AT_HEAD=362989f1402e29346b4a8180dd4436a4520e846e
 # --- docs/spec/ui/ui.md §2.7（结算取数契约）---
 52:  - **批量结算取数（#3108，用户可见契约；判定唯一源 `frontend-mobile/src/utils/checkoutSelection.mjs`，H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 共用同一份判定，禁止各写一份）**：
 53:    - 结算页只包含勾选项：购物车页写入快照 `cart_checkout`（`selected_ids` + 全量购物车指纹 `cart_sig`），结算页把 `selected_ids` 回流到**当前购物车行**（价格/租期取现值，**不得**直接使用快照内的条目副本）
