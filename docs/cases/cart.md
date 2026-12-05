@@ -95,6 +95,7 @@ steps:
 - **回流当前购物车行**：结算页按 `selected_ids` 从**当前购物车**还原条目，价格/租期取现值；快照内的条目副本不得直接当结算行（否则改租期/改价后仍按旧值结算）
 - **过期规则**：`cart_sig` 存在且与当前购物车不匹配 → **整体退回全量**，禁止「交集结算」
 - **无快照回退全量**：登录回跳（`post_auth_redirect=/checkout`）、深链、历史链接都没有快照 → 全量
+- **旧格式快照回退全量**：升级前的快照只有 items（无 selected_ids / cart_sig），与当前购物车无交集 → 视为过期，整体退回全量，不得渲染「购物车为空」
 - **成功后清理**：批量下单成功（生成订单并跳评测页）后，H5 与 weapp 都删除 `cart_checkout`
 - **唯一判定**：`frontend-mobile/src/utils/checkoutSelection.mjs`（`itemKey` / `cartSignature` / `buildCheckoutSnapshot` / `resolveCheckoutItems`），H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 只 import 复用，禁止各自复制判定
 
@@ -119,5 +120,6 @@ steps:
 - [ ] 游客/登录购物车合并后选中同步，去结算可用
 - [ ] 勾选 1 件 → 结算页只结算该 1 件（勾选 2 件 → 2 件；勾选 0 件 → 去结算 disabled）
 - [ ] 过期快照不被复用：勾选后购物车变过（`cart_sig` 不匹配）→ 结算回到全量
+- [ ] 旧格式快照（只有 items）与购物车无交集 → 结算页回落全量，不出现「购物车为空」
 
 ---
