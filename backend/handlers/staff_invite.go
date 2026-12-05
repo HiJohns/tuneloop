@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -308,6 +309,11 @@ func AcceptInvite(c *gin.Context) {
 		userToken: services.ExtractUserToken(c),
 	}); err != nil {
 		log.Printf("[AcceptInvite] bindInvitee failed user=%s org=%s: %v", user.ID, invite.OrgID, err)
+		// #2849 D7/R8：网点级技师邀请 = 400 + 40002（哨兵），其余依赖故障仍 500。
+		if errors.Is(err, services.ErrSiteScopeTechnician) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "加入失败，请稍后重试"})
 		return
 	}
@@ -406,6 +412,11 @@ func ensureMerchantInviteRows(db *gorm.DB, invite *models.StaffInvite, user *mod
 //     （原实现提前 return **不绑定任何关系**，与「接受即完成组织绑定」矛盾）；
 //   - 两个路径均补授职能角色模板，消除「能登录但无权限」半成品（#2032）。
 func bindInvitee(db *gorm.DB, invite *models.StaffInvite, user *models.User, opts inviteBindOpts) error {
+	// #2849 D7/R8：网点级技师邀请一律拒绝（哨兵错误，必须早于任何 IAM 调用）。
+	// 商户级技师邀请（SiteID == nil）保持合法 —— 那是 #2405 的正向目标。
+	if invite.SiteID != nil && services.ContainsTechnicianRole(invite.Role, nil) {
+		return services.ErrSiteScopeTechnician
+	}
 	if user.IAMSub == "" {
 		return fmt.Errorf("user %s has no iam_sub", user.ID)
 	}
@@ -566,6 +577,13 @@ func SendStaffInvite(c *gin.Context) {
 	}
 	role := normalizeRole(req.Role)
 
+	// #2849 D4/D7：网点级邀请不再创建技师邀请（技师是商户级角色）。
+	// 在查户/落库/通知之前拒绝：不产生 staff_invites 行、不触达 IAM。
+	if services.ContainsTechnicianRole(role, nil) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+		return
+	}
+
 	var site models.Site
 	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "网点不存在"})
@@ -671,6 +689,11 @@ func AcceptInvitation(c *gin.Context) {
 		userToken: bearerTokenOf(c),
 	}); err != nil {
 		log.Printf("[AcceptInvitation] bind failed user=%s site=%s: %v", user.ID, strOrEmpty(invite.SiteID), err)
+		// #2849 D7/R8：网点级技师邀请 = 400 + 40002（哨兵），其余依赖故障仍 500。
+		if errors.Is(err, services.ErrSiteScopeTechnician) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "加入失败，请稍后重试"})
 		return
 	}

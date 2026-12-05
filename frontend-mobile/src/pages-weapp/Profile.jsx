@@ -422,7 +422,9 @@ export default function Profile() {
                     backgroundColor: isStaff ? '#e0e7ff' : '#f4f4f5',
                   }}>
                     {isStaffBadgeVisible(claims.role)
-                      ? identityBadgeText({ tenantName: user?.tenant_name, siteName: user?.site_name, roles: myRoles, isStaff })
+                      // #2849 R5：职位 = JWT `role` ∪ 网点角色（商户级技师 fn_roles 为空，
+                      // 只传 `roles` 会因空数组 truthy 回退成「员工」，与 H5 不一致）。
+                      ? identityBadgeText({ tenantName: user?.tenant_name, siteName: user?.site_name, jwtRole: claims.role, siteRoles: myRoles, isStaff })
                       : roleBadgeText}
                   </Text>
                 )}

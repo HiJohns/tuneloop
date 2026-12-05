@@ -669,7 +669,8 @@ func (h *RepairRequestHandler) Receive(c *gin.Context) {
 	} else if req.ControlledSiteID != nil {
 		siteID = *req.ControlledSiteID
 	}
-	if siteID == "" || !hasSiteRole(memberships, siteID, "site_admin", "site_member") {
+	if siteID == "" || (!hasSiteRole(memberships, siteID, "site_admin", "site_member") &&
+		!merchantTechnicianCoversSite(ctx, db, siteID)) {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "you do not belong to the receiving site"})
 		return
 	}

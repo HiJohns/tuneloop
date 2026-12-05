@@ -381,6 +381,14 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		return
 	}
 
+	// #2849 D4/D7：网点域不得写入技师。site_staff 一律落网点组织，因此
+	// 「site_staff + repair_technician」必须在任何 IAM 调用之前拒绝（不产生 IAM 账号），
+	// 技师只能经 user_type=repair_technician 绑定商户根组织创建。
+	if userType == "site_staff" && services.ContainsTechnicianRole(resolvedRole, nil) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+		return
+	}
+
 	// #2626 D2：users.role = 派生主角色、users.roles = 多值镜像（功能角色 ∪ 主角色）。
 	// 角色码本身仍是功能角色（site_admin / merchant_staff …），但写入必须先经
 	// DeriveRoles 统一派生，避免各处再各自拼装 role 词汇（#2626 三写侧口径问题）。
@@ -1037,6 +1045,26 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 	}
 
 	primaryRole, roles := siteTransferRoles(primaryRow, user.Role)
+
+	// #2849 D4/D7：网点域不得接受 repair_technician —— performSiteTransfer 的派生行同样适用。
+	// 请求级守卫（UpdateUser）只看请求体里的 role，「仅改 site_id」时 role 为空会整段跳过，
+	// 于是商户级技师被落成网点级（IAM 绑定到网点 org + site_members 行）。这里按「派生主角色 +
+	// 派生 roles 集合 + 账号镜像」判定，且必须在任何 IAM / 本地写入之前拒绝（禁止半成品状态）。
+	hasTechRole := services.ContainsTechnicianRole(primaryRole, roles)
+	if !hasTechRole && user != nil {
+		hasTechRole = services.ContainsTechnicianRole(user.Role, user.Roles)
+	}
+	if hasTechRole {
+		isSiteDomain, siteDomainErr := services.IsSiteDomainOrg(db, targetOrg)
+		if siteDomainErr != nil {
+			log.Printf("[UserStaff] switch site: resolve target domain failed user=%s org=%s: %v", userID, targetOrg, siteDomainErr)
+			return http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve target organization domain"}
+		}
+		if isSiteDomain {
+			return http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage}
+		}
+	}
+
 	token := services.ExtractUserToken(c)
 	iam := services.NewIAMClient()
 	iamDone := false
@@ -1511,6 +1539,37 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 		allowed := map[string]bool{"site_member": true, "site_admin": true, "merchant_staff": true, "repair_technician": true}
 		if !allowed[newRole] {
 			c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "role not allowed: only site_member/site_admin/merchant_staff/repair_technician"})
+			return
+		}
+	}
+
+	// #2849 D4/D7：网点域归属的账号不得被改成技师（含 performSiteTransfer 派生行）。
+	// 目标组织 = 请求显式网点，或账号当前派生归属；判定复用 services.IsSiteDomainOrg（D7 谓词唯一）。
+	// 必须在任何 IAM / 本地写入之前拒绝：否则会先改用户/成员行再报错（半成品状态）。
+	if services.ContainsTechnicianRole(newRole, nil) {
+		targetOrgID := ""
+		if req.SiteID != nil && *req.SiteID != uuid.Nil {
+			var targetSite models.Site
+			if err := db.Where("id = ? AND tenant_id = ?", req.SiteID.String(), tenantID).First(&targetSite).Error; err == nil {
+				targetOrgID = targetSite.OrgID
+			}
+		} else {
+			derivedOrgID, orgErr := effectiveOrgID(db, ctx, existingUser)
+			if orgErr != nil {
+				log.Printf("[UpdateUser] ERROR: derive target org user=%s: %v", userID, orgErr)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to derive target organization: " + orgErr.Error()})
+				return
+			}
+			targetOrgID = derivedOrgID
+		}
+		isSiteDomain, siteErr := services.IsSiteDomainOrg(db, targetOrgID)
+		if siteErr != nil {
+			log.Printf("[UpdateUser] ERROR: site-domain check user=%s org=%s: %v", userID, targetOrgID, siteErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve target organization domain: " + siteErr.Error()})
+			return
+		}
+		if isSiteDomain {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
 			return
 		}
 	}
