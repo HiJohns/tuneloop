@@ -118,6 +118,16 @@ curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: applic
 - `user_ids` 为空 → 400 `40001`（不静默成功）。
 - **台账行**（#2773）：IAM 删除成功 → 台账置 `status=resolved`（记录 `resolved_at`/`resolved_by`），
   行保留供审计；IAM 拒绝 → 行保持 `open`，并在 `failed[]` 中返回 `reason`。
+- **台账行 + IAM 业务 404（#2839，D5 的显式修订）**：当 IAM 明确回答「账号不存在」
+  （`DELETE /api/v1/users/{id}/purge` 返回 404 且响应体是业务错误体 `{"error":"..."}`）时，
+  台账行同样置 `status=resolved`，`resolved_by = iam-not-found:<actor>`（actor = 操作者 user id），
+  行保留审计；响应 `data.failed[]` 该条带 `resolved=true`、`notes` 追加
+  `iam-not-found resolved: <id>`，并计入 `data.resolved_iam_not_found`（`purged` 不增加）。
+  **例外（台账行仍保持 `open`）**：
+  - **403**（上游拒绝，如 `only namespace admin can purge users`）——权限问题不是「账号不存在」；
+  - **5xx**（上游故障）——可重试；
+  - **transport 404**（响应体为空 / 纯文本 `404 page not found` / HTML）——表示 IAM 构建缺少该路由，
+    不是账号不存在，误判会错误关闭仍存在的账号。
 
 ### 4.3 台账行复查（#2773）
 

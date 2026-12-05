@@ -1,0 +1,22 @@
+# build=1.0.acfbcda1d98a # commit=acfbcda1d98a07bbb098252099cd0ec23925c39d # dirty=false
+GENERATED_AT_HEAD=49722dd59efa19c5f4a6c27b6f23dbde60b97aea
+POSTCSS_FIX_COMMIT=acfbcda1d98a07bbb098252099cd0ec23925c39d
+POSTCSS_PREFIX_REF=689e790729d85a67d172f7b0f1c3faf3ab61a0fa
+# --- 提取到的 selector replace 正则 ---
+OLD 14:    rule.selector = rule.selector.replace(/\\([!])/g, '')
+OLD 15:    rule.selector = rule.selector.replace(/\\([\[\]\(\)\.])/g, '$1')
+NEW 14:    rule.selector = rule.selector.replace(/\\([!])/g, '')
+NEW 15:    rule.selector = rule.selector.replace(/\\([[\]().])/g, '$1')
+POSTCSS_LINT_ERRORS=0
+POSTCSS_PREFIX_LINT_ERRORS=4
+OLD_SELECTOR_REGEXES=/\\([!])/g /\\([\[\]\(\)\.])/g
+NEW_SELECTOR_REGEXES=/\\([!])/g /\\([[\]().])/g
+POSTCSS_REGEX_CORPUS=20
+POSTCSS_REGEX_MISMATCH=0
+POSTCSS_REGEX_DETECTOR_MISMATCH=10
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

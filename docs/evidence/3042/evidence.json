@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 3042,
+  "build": "1.0.2ca8b4c8b",
+  "commit": "2ca8b4c8bf30a9af6ef544162f830af05cef7b35",
+  "dirty": false,
+  "plan_sha256": "405128a000458aa394ca721b9fa01277dddfac50bd4ed921e78ed1fc6ff535e2",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "issue worktree on branch issue-3042, base origin/develop cbe08e1ec; GOTOOLCHAIN=go1.25.0 (pinned; 与 backend/go.mod 的 go 1.25.0 一致) fail-closed；go test ./bindmsg 经 heavy-run.sh 持 host 锁；R2 红树为 tmp/wt-3042-red（git worktree add --detach c1082193f 后移除），R4 产物写 tmp/ledger-3042；artifacts 在 fix commit 之后生成，dirty=false",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3042.sh r1 > docs/evidence/3042/R1-type-face.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3042/R1-type-face.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 TEST_EXIT=0、LABELS_3030=72、TYPE_MSGS=72、FIELD_MATCH=72、DUAL_SPELLING_OK=72、LABEL_ASCII_LEAK=0、MAP_SHAPED_FALLBACK=1、UNKNOWN_FALLBACK=1、# bindmsg TESTS_PASSED=1；末行 RESULT: PASS",
+      "actual": "PASS：GOTOOLCHAIN=go1.25.0 真跑 go test ./bindmsg -run '^TestFieldLabel3030$' → TEST_EXIT=0；LABELS_3030=72、TYPE_MSGS=72、FIELD_MATCH=72、DUAL_SPELLING_OK=72、LABEL_ASCII_LEAK=0、UNKNOWN_FALLBACK=1、MAP_SHAPED_FALLBACK=1；守卫行 # bindmsg TESTS_PASSED=1。72 行夹具为 reflect.StructOf 单字段探针（生产形状），每行回传 Field 并与行字段名逐字相等。",
+      "expected": "9 token 全为期望值",
+      "negative": "夹具退回 map 形 → FIELD_MATCH=0 且 TYPE_MSGS=0 判红；删掉 72 行中任一行 → LABELS_3030<72 判红；回退政策被改成点名 → MAP_SHAPED_FALLBACK=0 判红",
+      "negative_result": "反证：把 bind3030TypeErr 退回 map[string]int（旧夹具）→ 在 go1.25.0 上 FIELD_MATCH 缺测、TYPE_MSGS=0（见 R2 红样）；删掉 72 行任一行 → LABELS_3030<72 触发 t.Fatalf；把空 Field 分支改成点名 → MAP_SHAPED_FALLBACK=0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3042.sh r2 > docs/evidence/3042/R2-red-green.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3042/R2-red-green.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 WAVE_COMMIT=c1082193、OLD_FIXTURE_EXIT=1、OLD_TYPE_MSGS=0、OLD_FALLBACK_ROWS=72、NEW_FIXTURE_EXIT=0、NEW_TYPE_MSGS=72、NEW_FIELD_MATCH=72、ONLY_TEST_FILE_CHANGED=1；末行 RESULT: PASS",
+      "actual": "PASS：波次 commit c1082193f 的提交态旧夹具（map 目标）在 go1.25.0 下 OLD_FIXTURE_EXIT=1、OLD_TYPE_MSGS=0、OLD_FALLBACK_ROWS=72（逐行 `参数不合法，请检查后重试`）；只把本单测试文件拷入同一棵树后NEW_FIXTURE_EXIT=0、NEW_TYPE_MSGS=72、NEW_FIELD_MATCH=72，且 git diff 只列该测试文件（ONLY_TEST_FILE_CHANGED=1）。同一 commit、同一选择器，红因只指向夹具。",
+      "expected": "8 token 全为期望值",
+      "negative": "旧夹具在新树上也绿 → OLD_FIXTURE_EXIT=0 判红（说明红因不在夹具）；红绿两次还改了别的文件 → ONLY_TEST_FILE_CHANGED=0 判红；新夹具在同码上仍红 → NEW_FIXTURE_EXIT=1 判红",
+      "negative_result": "反证：Rev 1 曾在宿主默认 go1.27.4 上做红样，旧夹具直接绿（OLD_FIXTURE_EXIT=0，说明红因不在夹具而是工具链）→ Rev 2 因此钉定 GOTOOLCHAIN=go1.25.0；若红绿两次改动的文件不止测试文件 → ONLY_TEST_FILE_CHANGED=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3042.sh r3 > docs/evidence/3042/R3-package-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3042/R3-package-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 PKG_TESTS_EXECUTED=19、PKG_TESTS_PASSED=19、PKG_TESTS_FAILED=0；末行 RESULT: PASS",
+      "actual": "PASS：go test ./bindmsg -run '^Test' 在 go1.25.0 下执行 19 个用例（含 #2603/#2604/#2605/#2608/#2883/#3028），PKG_TESTS_EXECUTED=19、PKG_TESTS_PASSED=19、PKG_TESTS_FAILED=0；计数来自 go-test-guard 的 === RUN / --- PASS 行。",
+      "expected": "3 token 全为期望值",
+      "negative": "包内其他用例被改坏 → PKG_TESTS_PASSED<19 或 PKG_TESTS_FAILED>0 判红；选择器零匹配 → 守卫 TESTS_EXECUTED=0 判红",
+      "negative_result": "反证：若夹具改动破坏共享 helper（snakeToCamel/hasASCIILetter）→ PKG_TESTS_FAILED>0；选择器写成死选择器 → 守卫 TESTS_EXECUTED=0 判红。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3042.sh r4 > docs/evidence/3042/R4-legacy-contract.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3042/R4-legacy-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 LEGACY_R1_RC=0、LEGACY_TYPE_MSGS=72、LEGACY_LABELS_3030=72、LEGACY_ARTIFACT_UNTOUCHED=1；末行 RESULT: PASS",
+      "actual": "PASS：OUT_DIR=tmp/ledger-3042 重跑 #3030 的 R1 生成器（断言未改），LEGACY_R1_RC=0、LEGACY_TYPE_MSGS=72、LEGACY_LABELS_3030=72；docs/evidence/3030 下文件 sha256 前后一致（LEGACY_ARTIFACT_UNTOUCHED=1），台账文件未被改写。",
+      "expected": "4 token 全为期望值",
+      "negative": "#3030 契约在修后仍红 → LEGACY_R1_RC≠0 判红；改了 #3030 台账文件 → LEGACY_ARTIFACT_UNTOUCHED=0 判红",
+      "negative_result": "反证：在修前树（map 夹具）跑同一生成器 → LEGACY_R1_RC=1；改写 docs/evidence/3030/* → LEGACY_ARTIFACT_UNTOUCHED=0。",
+      "pass": true
+    }
+  ]
+}

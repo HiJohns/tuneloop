@@ -1,0 +1,11 @@
+# build=1.0.3ea2a81df # commit=3ea2a81df0a477c1af1cffe34e37787ff2926fba # dirty=false
+# issue=3021 mode=r3 doc=docs/spec/ui/ui.md head=3ea2a81df
+
+R3_BASE=6f1700360
+R3_BASE_KIND=parent
+R3_BASE_ROWS=16
+R3_BASE_CLAIM_WITHOUT_EVIDENCE=16
+R3_HEAD_CLAIM_WITHOUT_EVIDENCE=0
+R3_RED_GREEN=1
+R3_OK=1
+# RESULT=PASS

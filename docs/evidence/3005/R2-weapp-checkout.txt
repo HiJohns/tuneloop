@@ -1,0 +1,9 @@
+# build=1.0.6ac7f6ef3 # commit=6ac7f6ef36f0dc7c14aa2f355c3a6c054b7bd8e5 # dirty=false
+# issue=3005 mode=r2 head=6ac7f6ef3
+
+WEAPP_CACHE_BEFORE_DIALOG=1
+WEAPP_CANCEL_NO_NAV=1
+WEAPP_TARGET_FACE=1
+WEAPP_TARGET_IDPHOTO=1
+R2_OK=1
+# RESULT=PASS

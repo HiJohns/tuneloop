@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "issue": 2881,
+  "build": "1.0.ad7b064",
+  "commit": "ad7b0642489ea89f8bc3f0994157a5ef6aa146d8",
+  "dirty": false,
+  "plan_sha256": "33ddfbbf262d2985704d7584f532e3f16e608f9de2f79ae053d7dbf8d6f3333f",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2881 (branch issue-2881, base origin/develop ca795bf68); Go handlers test DB Postgres 127.0.0.1:15433 db tuneloop_test_2881 via testfixtures.SetupTestDB; Go toolchain /usr/local/go; host heavy-lock via heavy-run.sh (scope host, timeout 3600); scratch TMPDIR/GOTMPDIR $HOME/.cache/gobuild-2881 outside the quota-bound /tmp tmpfs; no frontend involved",
+  "tooling_commit": "41b46fa1e0ffe00fa296355707d85a8b0f4fbe46",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2881.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2881/R1-bind-failures.txt"
+      ],
+      "assert": "exit 0 且含 BIND_CASES=28、BIND_400=28、BIND_40002=28、BIND_MSG_FROM_BINDMSG=28、BIND_ERRTEXT_LEAK=0、BIND_CJK=28、BIND_SUBTESTS_FAIL=0",
+      "actual": "PASS：28 处绑定支（20 纯绑定 + 8 混合的绑定支）全部 HTTP 400 + code 40002 + message 恰等于 '参数不合法：' + bindmsg.FieldLabel(<Go 字段名>) + tag 后缀（派生比较全等 28/28），err 原文特征串（invalid character/invalid request/cannot unmarshal/field validation/json:/is required…）泄漏计数 0，中文文案 28/28，子例全绿 28/28。子例：REPAIR_CREATE / REPAIR_SELECT_TECHNICIAN / REPAIR_REASSIGN / REPAIR_DECLINE_QUOTE / REPAIR_SHIP / REPAIR_DISPATCH / REPAIR_QUOTE / REPAIR_RECEIVE / REPAIR_ADD_LEG_FEE / REPAIR_ADJUST / REPAIR_REVIEW / ORDER_ADMIN_UPDATE / TRANSIT_RECEIVE / TRANSIT_REPACK / RENTAL_CREATE_ORDER / RENTAL_BATCH_CREATE_ORDER / RENTAL_CALCULATE / AUTH_WX_LOGIN / AUTH_WX_LOGIN_SELECT / AUTH_WX_PHONE / AUTH_WX_PHONE_CODE / AUTH_REFRESH / BIND_CONFIRM / BIND_MERGE / ASSESSMENT_SUBMIT / SETTINGS_GLOBAL / SETTINGS_TENANT / PUBLIC_HOME_MENU",
+      "expected": "PASS（7 token）",
+      "negative": "任一站仍 40001 / 自建文案 / err 原文泄漏 → FAIL",
+      "negative_result": "R5 的 pre-fix 段即实测负例：同一用例在 base 树 ca795bf68 上 28/28 子例全红（RED_FAIL_SUBTESTS=28），因为修前 20 处是英文自建文案、assessment 仍是 40001；把任一站改回 err.Error() 会让 BIND_ERRTEXT_LEAK 变正",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2881.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2881/R2-business-branches.txt"
+      ],
+      "assert": "exit 0 且含 BIZ_CASES=8、BIZ_BASELINE_CODE=8、BIZ_40001_KEPT=2、BIZ_BINDMSG_PREFIX=0、BIZ_CJK=8",
+      "actual": "PASS：8 处混合支的业务侧全部保持修前码与中文文案，且无一条以 '参数不合法：' 开头（BIZ_BINDMSG_PREFIX=0）：Quote 负金额→40002/报价金额不正确；Receive 空照片→40002/请先拍照留档；AddLegFee leg=-1→40002/上门费金额不正确；Adjust 负金额→40002/新报价与实际发生费用不能为空；Review rating=9→40002/评分必须在 1 到 5 之间；TransitOrderReceive 空照片→40001/请至少上传一张照片；TransitOrderRepack 空单号→40001/请填写物流单号（D5：业务支保持 40001）；CalculateRental days=-1→40002/请选择乐器并填写大于 0 的续租天数（BIZ_40001_KEPT=2、BIZ_CJK=8、子例 8/8 绿）",
+      "expected": "PASS（5 token）",
+      "negative": "业务支改码 / 仍英文 / 业务侧走 bindmsg → FAIL",
+      "negative_result": "实测负例：修前 TransitOrderRepack 业务支为英文 'tracking number required'（本单同时把它中文化），若把它并回绑定支则 BIZ_BINDMSG_PREFIX 变正且 BIZ_40001_KEPT 掉到 1；把 Quote/Receive 等业务支改成 bindmsg.Message(err) 会使 BIZ_BINDMSG_PREFIX>0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2881.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2881/R3-optional-body.txt"
+      ],
+      "assert": "exit 0 且含 OPT_CASES=5、OPT_EOF_DEFAULT=5、OPT_BAD_JSON_40002=5、OPT_BINDMSG_CJK=5",
+      "actual": "PASS：5 处可选 body —— 空 body（io.EOF）仍走修前默认语义（OPT_EOF_DEFAULT=5）：PayOrder/ReturnOrder/StaffCancelOrder → 404/40400/order not found（未被绑定拒绝）；Callback 无 body → 400/40002/缺少微信登录凭证，请重新授权（继续用 query）；ConfirmSettlement 无 body → 200/20000/结算已确认 且落库 settlements.refund_method='prepaid'（默认值由真实行断言）。坏 JSON 5/5 返回 400 + 40002 + bindmsg.SyntaxMessage，文案中文 5/5（OPT_BAD_JSON_40002=5、OPT_BINDMSG_CJK=5）",
+      "expected": "PASS（4 token）",
+      "negative": "空 body 被拒 / 坏 JSON 静默通过 → FAIL",
+      "negative_result": "修前 base 树 order.go 是 '_ = c.ShouldBindJSON' / 裸调用、auth.go 是 'if err == nil'、user_settlement.go 是 'err != nil → 设默认'：坏 JSON 在修前会被静默当「未传 body」继续走业务分支，OPT_BAD_JSON_40002 只会是 0；若把 io.EOF 也判失败，空 body 会得到 40002 而不是 40400/默认语义（OPT_EOF_DEFAULT=0）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2881.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2881/R4-gate-report.txt"
+      ],
+      "assert": "exit 0 且含 SCOPE_VIOLATION=0、SCOPE_ALLOWLISTED=0、UNRESOLVED=0、ANCHOR_MISS=0、DELTA_HANDWRITTEN_OK>=33、PRECONDITION_FAIL=0 且 SCOPE_OK=SCOPE_SITES",
+      "actual": "PASS：scripts/scan-bind-code.sh --report 在本单 10 个 handler 文件上给出 SCOPE_SITES=35、SCOPE_OK=35（含族内既有已迁移站点），SCOPE_VIOLATION=0、SCOPE_ALLOWLISTED=0、UNRESOLVED=0、ANCHOR_MISS=0；DELTA_HANDWRITTEN_OK=33 由 docs/ops/bind-handwritten-baseline.txt 的 33 条冻结锚点与本轮 OK 行逐条匹配得出（未写死）；PRECONDITION_FAIL=0",
+      "expected": "PASS（7 token）",
+      "negative": "站点未全 OK / 新增 allowlist / UNRESOLVED>0 / 指标缺失 → FAIL",
+      "negative_result": "实测负例：改造前同一闸门对本单 33 处报 HANDWRITTEN_VIOLATION=52（含本族 33），且 5 处可选 body 判 UNRESOLVED；若回退任一处改造，SCOPE_VIOLATION 立即变正、SCOPE_OK 低于 SCOPE_SITES；--report 缺 HANDWRITTEN_BIND_SITES= 时 PRECONDITION_FAIL=1 强制 FAIL（不自造指标）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2881.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2881/R5-red-green.txt"
+      ],
+      "assert": "exit 0 且含 RED_EXIT=1、RED_DECISIVE=1、GREEN_EXIT=0、SELF_TEST_HANDWRITTEN_RED=1、SELFTEST_EXIT=0",
+      "actual": "PASS：base 树（git archive ca795bf68，仅拷入 backend/handlers/bind_migration_2881_test.go）跑 TestBindMigration2881_BindFailure 退出 1 且 28/28 子例失败（RED_FAIL_SUBTESTS=28）；修后树同一用例 GREEN_EXIT=0；闸门自检 SELF_TEST_HANDWRITTEN_RED=1、SELF_TEST_MIXED_RED=1、SELF_TEST_UNHANDLED_RED=2、SELF_TEST_FALSE_ATTACH=0、SELFTEST_EXIT=0",
+      "expected": "PASS（5 token）",
+      "negative": "base 树也绿 / 修后树红 / 夹具判绿 → FAIL",
+      "negative_result": "RED_FAIL_SUBTESTS=28 与 BIND_CASES=28 相等，说明每条断言都真实命中修前差异而非恒真/恒假；若把断言放宽成「有 message 即可」，base 树也会绿（RED_DECISIVE=0）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2881.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2881/R6-regression-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、ASCII_NEW=0、UPSTREAM_VERIFY_OK=1、REGRESSION_EXIT=0、REGRESSION_CASES>=20",
+      "actual": "PASS：go build ./... 退出 0；scan-ascii-messages.sh --check NEW_ASCII=0；上游 verify 复核 verify-2797/2798/2799/2827.sh r1：2799/2827 PASS、2797/2798 的 AFTER_UNIQUE/AFTER_OCC 漂移（-2/-2、-1/-1）逐条登记为 UPSTREAM_REGISTERED_DRIFT=4 且 UPSTREAM_UNREGISTERED=0（漂移成因：本单删除了 transit_order.go 'tracking number required'、order.go 'invalid request'、auth.go 'invalid request body' 三个英文豁免串）；同族既有用例 40 例全绿（REGRESSION_FAILS=0）。TestCreateRentalOrder 因 #2964 员工上下文门控在 base 树上已红（REGRESSION_BASELINE_RED=1，本单只证明它属基线红、不是回归）",
+      "expected": "PASS（5 token）",
+      "negative": "编译失败 / ASCII 新增 / 上游断言漂移未登记 / 回归红 → FAIL",
+      "negative_result": "未登记的上游漂移（如把 verify-2797 的 AFTER_OCC 差 3）会让 UPSTREAM_UNREGISTERED>0 → UPSTREAM_VERIFY_OK=0；被排除的 TestCreateRentalOrder 若在 base 树转绿（即本单引入回归）则 REGRESSION_BASELINE_RED=0 → FAIL",
+      "pass": true
+    }
+  ]
+}

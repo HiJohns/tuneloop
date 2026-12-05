@@ -1,0 +1,53 @@
+# build=1.0.2cc2e03b2ced # commit=2cc2e03b2ced36f14c429ff6f9856ddfe765de60 # dirty=false
+GENERATED_AT_HEAD=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+FIX_REF=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+PRE_BASE=4e34076b2ef4f48d1585d6045232e9f16127d2ec
+# 修前 user_rental.go unique/occ = 2/5
+# 修前 user_onboarding.go unique/occ = 2/8
+# 修前 user_settlement.go unique/occ = 2/4
+# 修前 user_points.go unique/occ = 1/2
+# 修后 user_rental.go unique/occ = 0/0
+# 修后 user_onboarding.go unique/occ = 2/5
+# 修后 user_settlement.go unique/occ = 1/1
+# 修后 user_points.go unique/occ = 0/0
+# staff/admin（不得改动）逐函数 ASCII 站点数（合计应=6）：
+#   GetUserIdPhotos @ user_onboarding.go = 1
+#   AdminUploadIDPhoto @ user_onboarding.go = 2
+#   AdminDeleteIdPhoto @ user_onboarding.go = 2
+#   StaffRefundOrder @ user_settlement.go = 1
+# scan: CURRENT_TOTAL=973
+# scan: CURRENT_ROWS=707
+# scan: BASELINE_ROWS=707
+# scan: NEW=0
+# scan: REMOVED=0
+# scan: EXPR_TOTAL=47
+# scan: EXPR_KEYS=24
+# scan: EXPR_BASELINE_ROWS=25
+# scan: NEW_EXPR=0
+# scan: NEW_ASCII=0
+# scan: PARSE_ERROR=0
+# 修前 4 文件命中键（4e34076b2ef4f48d1585d6045232e9f16127d2ec）：
+#         3 failed to query pricing config
+#         1 invalid side, must be front or back
+#         3 order not found
+#         9 user not found
+#         3 user sync failed
+# 修后 4 文件残留键（应只剩 3 unique / 6 occ 的 staff 分支）：
+#         1 invalid side, must be front or back
+#         1 order not found
+#         4 user not found
+BEFORE_BATCH_UNIQUE=7
+BEFORE_BATCH_OCC=19
+BEFORE_CUSTOMER_SITES=13
+AFTER_BATCH_UNIQUE=3
+AFTER_BATCH_OCC=6
+AFTER_CUSTOMER_SITES=0
+OUT_OF_SCOPE_SITES=6
+NEW_ASCII=0
+SCAN_CHECK_EXIT=0
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

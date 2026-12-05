@@ -1,0 +1,41 @@
+# build=1.0.2cc2e03b2ced # commit=2cc2e03b2ced36f14c429ff6f9856ddfe765de60 # dirty=false
+GENERATED_AT_HEAD=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+FIX_REF=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+PRE_BASE=4e34076b2ef4f48d1585d6045232e9f16127d2ec
+# parity: DOC=/tmp/opencode/tuneloop/wt-3089/docs/spec/api/api.md
+# parity: SCOPE_ENDPOINTS=52
+# parity: SCOPE_EXAMPLES=13
+# parity: MATCH=10
+# parity: SKIP_CJK=2
+# parity: SKIP_UNRESOLVED=1
+# parity: ASCII_EXAMPLES=0
+# parity: ASCII_UNMATCHED=0
+# parity: VIOLATION=0
+# parity: OK 3157 POST /api/user/orders "下单成功" backend/handlers/user_rental.go:CreateOrder
+# parity: OK 3212 POST /api/user/orders/batch "下单成功" backend/handlers/user_rental.go:BatchCreateOrder
+# parity: SKIP 4569 GET /api/user/leases/:id/progress "🎁 距离永久拥有仅剩 4 个月" -
+# parity: SKIP 4790 POST /api/user/addresses "参数不合法：<字段称呼>不能为空" backend/handlers/user_address.go:CreateAddress
+# parity: OK 4800 POST /api/user/addresses "该收货地址已存在" backend/handlers/user_address.go:CreateAddress
+# parity: OK 4828 POST /api/user/addresses "操作成功" backend/handlers/user_address.go:CreateAddress
+# parity: OK 4862 PUT /api/user/addresses/:id "操作成功" backend/handlers/user_address.go:UpdateAddress
+# parity: OK 4876 PUT /api/user/addresses/:id/default "操作成功" backend/handlers/user_address.go:SetDefaultAddress
+# parity: OK 4890 DELETE /api/user/addresses/:id "操作成功" backend/handlers/user_address.go:DeleteAddress
+# parity: OK 5080 PUT /api/user/onboarding "实名认证已完成" backend/handlers/user_onboarding.go:CompleteOnboarding
+# parity: OK 5149 POST /api/user/idcard-ocr "证件识别服务未配置" backend/handlers/guarantor.go:OCRIDCard
+# parity: OK 7358 POST /api/user/change-password "密码修改成功" backend/handlers/user_change_password.go:ChangePasswordSelf
+# parity: SKIP 7380 POST /api/user/reset-password "密码重置邮件已发送至 z***@example.com，请查收" backend/handlers/user_reset_password.go:ResetPasswordSelf
+# parity: RESULT: PASS
+# api.md 新增内容行总数（含非 message 行）=3
+# doc+: +  "message": "下单成功",
+# doc+: +  "message": "下单成功",
+# doc+: +  "message": "证件识别服务未配置"
+DOC_PARITY_USER_EXIT=0
+DOC_PARITY_USER_VIOLATION=0
+DOC_PARITY_USER_MATCH=10
+DOC_EXAMPLE_LINES_CHANGED=3
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

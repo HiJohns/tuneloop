@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "issue": 3091,
+  "build": "1.0.70300bb36bb0",
+  "commit": "70300bb36bb03ce16af81084d71e60e48e8082fe",
+  "dirty": false,
+  "environment": "isolated worktree (branch issue-3091, base origin/develop 9bc62c133); one-off PostgreSQL 127.0.0.1:15433 db=tuneloop_test_3091 (never touches jobmaster-postgres / dev DB); Go toolchain via heavy-run host lock; no weapp build, no full go test ./... (batch gate #2450 owns it)",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3091.sh r1 > docs/evidence/3091/R1-scan.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3091/R1-scan.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BATCH_FILES=2`、`BEFORE_UNIQUE=11`、`BEFORE_OCC=16`、`AFTER_NON_EXEMPT_UNIQUE=0`、`AFTER_NON_EXEMPT_OCC=0`、`EXEMPT_UNIQUE=0`、`UPLOAD_TOO_LARGE_CJK=1`、`ASCII_NEW_KEY=0`、`EXPR_NEW_KEY=0`、`PARSE_ERROR_COUNT=0`、`SCAN_CHECK_EXIT=0`、`SELF_TEST_EXIT=0`；末行 `RESULT: PASS",
+      "actual": "PASS：按 `scripts/scan-ascii-messages.sh` 的字面量口径（`\"message\": \"<literal>\"` 且整串不含 CJK）对修前快照 `git show <fix>^:` 统计：BEFORE_UNIQUE=11 / BEFORE_OCC=16（public.go 4/8 + api.go HandleUpload 7/8）；修后工作树 AFTER_NON_EXEMPT_UNIQUE=0 / AFTER_NON_EXEMPT_OCC=0（EXEMPT_UNIQUE=0，本单不设任何豁免）；扫描器盲区的 `fmt.Sprintf` 形态由 UPLOAD_TOO_LARGE_CJK=1 单独证明已中文化；`--check` exit 0（ASCII_NEW_KEY=0、EXPR_NEW_KEY=0、PARSE_ERROR_COUNT=0），`--self-test` exit 0。",
+      "expected": "12 个 token 全为期望值",
+      "negative": "漏改任一条 → `AFTER_NON_EXEMPT_UNIQUE` 非 0；把未翻译项当豁免 → `EXEMPT_UNIQUE` 非 0；`fmt.Sprintf` 那条留英文 → `UPLOAD_TOO_LARGE_CJK` 变 0；中文前缀 + `err.Error()` → `EXPR_NEW_KEY` 非 0；扫描器自检恒绿 → `SELF_TEST_EXIT` 非 0",
+      "negative_result": "红样本来自修前真实源码而非构造样本：同一抽取函数在 `git show <fix>^:` 的 public.go / api.go 上命中 11 个唯一键 / 16 次（产物内 `# 修前 … 命中键` 段落逐条列出），因此漏改任一条都会让 AFTER_NON_EXEMPT_UNIQUE 从 0 变正；未额外做 overlay 注入。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3091.sh r2 > docs/evidence/3091/R2-tests.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3091/R2-tests.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CASES_PASSED=8`、`CASES_FAILED=0`、`REGRESSION_EXIT=0`、`GO_TEST_EXIT=0`；末行 `RESULT: PASS",
+      "actual": "PASS：一次性 PG（127.0.0.1:15433 / tuneloop_test_3091）上跑 `TestPublicMessages3091`（真实 gin 路由 → 生产 handler `GetPublicInstrumentPricingV2` / `GetPublicInstrumentMedia` / `GetPublicInstrumentDisplayMedia` / `LookupInstrumentBySN` / `HandleUpload`）：CASES_PASSED=8（lookup_sn_required、pricing_v2_not_found、media_not_found、display_media_not_found、upload_no_file、upload_bad_type、upload_too_large、no_legacy_ascii）、CASES_FAILED=0；零用例守卫 TESTS_EXECUTED=9 / TESTS_PASSED=9 / ZERO_CASE_GUARD=PASS；既有 public 回归（TestPublicInstrumentsPriceSort3047 + TestPublicInstruments_ResponseContract_2451）REGRESSION_EXIT=0；GO_TEST_EXIT=0。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "文案仍英文 / 改码 → 对应用例 FAIL，`CASES_FAILED` 非 0；DB 不可用而 skip → `CASES_PASSED` 小于 8；既有 public 回归失败 → `REGRESSION_EXIT` 非 0",
+      "negative_result": "红样本真实执行：`go test -overlay` 把 `backend/handlers/public.go` 与 `backend/handlers/api.go` 换回 `git show <fix>^:` 的修前版本，跑同一选择器 → NEG_RED_EXIT=1、NEG_RED_FAILED_CASES=8（8 个子用例全部转红），证明断言对「英文文案」敏感；overlay 只作用于该次子进程，工作树零改动，随后主运行 8/8 绿。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3091.sh r3 > docs/evidence/3091/R3-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3091/R3-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`；末行 `RESULT: PASS",
+      "actual": "PASS：`cd backend && go build ./...` → BUILD_EXIT=0；`cd backend && go test ./handlers -run '^$' -count=1`（全包编译冒烟，零用例执行）→ COMPILE_SMOKE_EXIT=0；两条命令均经 `heavy-run.sh --scope host` 单命令加锁执行，未跑任何全量套件。",
+      "expected": "2 个 token 全为期望值",
+      "negative": "编译失败 → 非 0；产物出现无 `-run` 的全量套件 → P20 判红",
+      "negative_result": "结构性负例（未注入）：语法/类型错误会让 `go build ./...` 返回非 0，BUILD_EXIT 随之非 0；若把编译冒烟写成无 `-run` 的全量套件，产物会出现无 `-run` 的 go test 行 → P20 判红。本产物不含任何全量套件行。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3091.sh r4 > docs/evidence/3091/R4-baseline.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3091/R4-baseline.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BASELINE_ADDED_ROWS=0`、`BASELINE_REMOVED_ROWS=11`、`PUBLIC_FILE_ASCII_ROWS=0`、`UPLOAD_BLOCK_ASCII_ROWS=0`、`ADMIN_API_ROWS_UNCHANGED=17`、`ADMIN_API_OCC_UNCHANGED=18`、`L1_KEYS_KEPT=4`、`L1_KEYS_WITH_EMITTERS=4`、`FRONTEND_KEYS_REMOVED=0`；末行 `RESULT: PASS",
+      "actual": "PASS：`--update-baseline` 后修后基线 vs `git show <fix>^:docs/ops/ascii-message-baseline.txt`：BASELINE_ADDED_ROWS=0（无新增键）、BASELINE_REMOVED_ROWS=11（本批 11 键全部消失）；修后 PUBLIC_FILE_ASCII_ROWS=0、UPLOAD_BLOCK_ASCII_ROWS=0；api.go 的 admin/staff 分支 ASCII 行/次 修前=修后=17/18；4 个 L1 键在两端 errorMessages.js 均保留（L1_KEYS_KEPT=4）且本批之后仍有其它发射方（L1_KEYS_WITH_EMITTERS=4，剩余发射方文件数 9/7/1/2）；FRONTEND_KEYS_REMOVED=0。同键计数修正 `backend/handlers/iam_proxy.go tenant not authenticated 2→3` 属修前既有漂移（base 提交代码里已是 3 次、基线记 2 次），不是新增行。",
+      "expected": "9 个 token 全为期望值",
+      "negative": "未跑 `--update-baseline` → `BASELINE_REMOVED_ROWS` 小于 11；顺手改 admin 分支 → `ADMIN_API_ROWS_UNCHANGED`/`ADMIN_API_OCC_UNCHANGED` 失配；删 L1 键 → `L1_KEYS_KEPT` 小于 4；改前端文件 → `FRONTEND_KEYS_REMOVED` 非 0；新增 ASCII 文案 → `BASELINE_ADDED_ROWS` 非 0",
+      "negative_result": "结构性负例（未注入）：不跑 `--update-baseline` → 11 键仍留在基线，BASELINE_REMOVED_ROWS<11；顺手翻译 admin 分支 → ADMIN_API_ROWS_UNCHANGED / ADMIN_API_OCC_UNCHANGED 与 17/18 失配（runner 输出 `-`）；删 L1 键 → L1_KEYS_KEPT<4 或 FRONTEND_KEYS_REMOVED 非 0；新增 ASCII 文案 → BASELINE_ADDED_ROWS 非 0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3091.sh r5 > docs/evidence/3091/R5-doc-parity.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3091/R5-doc-parity.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_PUBLIC_VIOLATIONS=0`、`DOC_PARITY_EXIT=0`；末行 `RESULT: PASS",
+      "actual": "PASS：`check-api-doc-messages.sh --prefix public` → SCOPE_ENDPOINTS=6、SCOPE_EXAMPLES=0、VIOLATION=0 → DOC_PUBLIC_VIOLATIONS=0、DOC_PARITY_EXIT=0。public 段没有逐字记录错误 message 示例，故本单无 Core Update，`docs/spec/api/api.md` 零改动。",
+      "expected": "2 个 token 全为期望值",
+      "negative": "文档示例写成实现不存在的英文串 → violation 非 0；把 api.md 公共段改成与实现不一致的中文示例 → violation 非 0",
+      "negative_result": "结构性负例（未注入）：把公共端点示例改成实现已不存在的英文串（或与实现不一致的中文）→ VIOLATION 非 0 → DOC_PUBLIC_VIOLATIONS>0、DOC_PARITY_EXIT 非 0。本单未改 `docs/spec/api/api.md`。",
+      "pass": true
+    }
+  ]
+}

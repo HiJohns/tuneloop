@@ -1,0 +1,37 @@
+# build=1.0.dc4a0bb99142 # commit=dc4a0bb991424b55b26567904e4dcee33e7d6a7d # dirty=false
+$ BASE=13a2fb3cfd5f975befec0782da7d722d917dfbf6 (BASE_REF=<merge-base origin/develop HEAD>)
+$ grep -cE 'toFixed' backend/handlers/public.go -> 0
+$ grep -cE 'stableKey' backend/handlers/public.go -> 0
+$ grep -cP '[\x{201C}\x{201D}]' backend/handlers/public.go -> 0
+$ git diff -U0 13a2fb3cfd5f975befec0782da7d722d917dfbf6 -- backend/handlers/public.go | grep -cE '^\+[[:space:]]*//' -> 2
+TOFIX_REFS=0
+STABLEKEY_REFS=0
+CURLY_QUOTE_REFS=0
+HALFUP_AUTHORITY=1
+TUPLE_AUTHORITY=1
+COMMENT_LINES_CHANGED=2
+BASE_TOFIX_REFS=1
+BASE_STABLEKEY_REFS=1
+BASE_CURLY_QUOTE_REFS=1
+BASE_AUTHORITY_HITS=0
+$ non-comment sha256 base=9223bc636efe1a06de7a483ec42841dc1235a9786a79aad08f8307c7dd54ba09 head=9223bc636efe1a06de7a483ec42841dc1235a9786a79aad08f8307c7dd54ba09 -> NONCOMMENT_IDENTICAL=1
+NONCOMMENT_IDENTICAL=1
+$ cd backend && go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796411825510 wait_ms=73
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=73
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796411844797 hold_ms=19287
+BUILD_EXIT=0
+$ cd backend && go test ./handlers -run '^$' -count=1
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796411844976 wait_ms=105
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=105
+ok  	tuneloop-backend/handlers	1.274s [no tests to run]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796411856209 hold_ms=11233
+HANDLERS_COMPILE_EXIT=0
+$ gofmt -l backend/handlers/public.go
+GOFMT_CLEAN=1
+VERIFY_HIT=14
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

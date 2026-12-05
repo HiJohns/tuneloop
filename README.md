@@ -414,50 +414,53 @@ major.minor.build
 
 ## 📁 项目结构
 
+> 以下为真实布局（每条路径都在本仓库中存在）。新增/删除目录时请同步本树；
+> `scripts/check-doc-paths-3001.sh r1` 会逐条校验路径存在性。
+
 ```
 tuneloop/
-├── backend/                          # Go后端
-│   ├── main.go                      # 入口文件
-│   ├── handlers/                    # HTTP请求处理器
-│   │   ├── api.go                   # 现有API
-│   │   ├── auth.go                  # 认证回调
-│   │   ├── brand.go                 # 品牌配置
-│   │   └── user.go                  # 用户同步
-│   ├── middleware/                  # 中间件
-│   │   └── iam.go                   # IAM JWT校验
-│   ├── services/                    # 业务服务
-│   │   └── iam.go                   # IAM交互服务
-│   ├── database/                    # 数据库
+├── backend/                          # Go 后端（REST API）
+│   ├── main.go                      # 入口文件 / 路由注册
+│   ├── handlers/                    # HTTP 处理器（按域拆分：api.go / auth.go / brand.go …）
+│   ├── middleware/                  # 中间件（iam.go：IAM JWT 校验）
+│   ├── services/                    # 业务服务（iam.go：IAM 交互）
+│   ├── database/                    # 数据库连接与迁移
 │   │   ├── db.go                    # 连接管理
-│   │   └── migrations/              # 迁移文件
-│   │       └── 001_initial_schema.up.sql
-│   └── models/                      # 数据模型
-│       └── models.go                # 所有模型定义
+│   │   └── migrations/              # SQL 迁移文件（001_initial_schema.up.sql …）
+│   └── models/                      # GORM 数据模型（models.go 等）
 │
-├── frontend-pc/                     # PC前端
+├── frontend-pc/                     # PC 管理后台（React + Vite + Ant Design）
 │   ├── src/
-│   │   ├── App.jsx                  # 根组件
-│   │   ├── components/
-│   │   │   └── BrandProvider/       # 白标化Provider
-│   │   ├── pages/
-│   │   │   ├── Login/               # 登录页
-│   │   │   ├── Dashboard/           # Dashboard
-│   │   │   └── ...
-│   │   └── layouts/
-│   │       └── MainLayout/          # 主布局
+│   │   ├── App.jsx                  # 根组件 / 菜单数组 / 权限过滤
+│   │   ├── main.jsx                 # 渲染入口
+│   │   ├── components/              # 共享组件
+│   │   ├── pages/                   # 页面组件（Dashboard.jsx 等）
+│   │   ├── config/                  # 配置（menuPermissions.js：菜单权限）
+│   │   ├── hooks/                   # 自定义 Hooks
+│   │   ├── services/                # API 客户端（api.js）
+│   │   └── utils/                   # 工具函数
 │   └── package.json
 │
-├── frontend-mobile/                 # 微信小程序
-│   ├── pages/                       # 页面目录
-│   ├── components/                  # 组件目录
-│   └── app.js
+├── frontend-mobile/                 # 移动端（Taro：微信小程序 + H5）
+│   ├── src/
+│   │   ├── app.config.ts            # Taro 页面注册
+│   │   ├── app.tsx                  # 小程序入口
+│   │   ├── App-H5.jsx               # H5 入口
+│   │   ├── pages/                   # 页面组件（两端共用 .jsx）
+│   │   ├── pages-weapp/             # 小程序独有页面
+│   │   ├── components/              # 共享组件
+│   │   ├── platform/                # 跨端适配层（browser.js / index.weapp.js）
+│   │   └── taro-shim.js             # H5 构建时的 Taro 组件垫片
+│   └── package.json
 │
-└── docs/                            # 文档
-    ├── features.md                  # 功能需求
-    ├── api.md                       # API文档(v2.0)
-    ├── ui.md                        # UI设计文档(v2.0)
-    ├── iam.md                       # IAM集成说明
-    └── prerelease-guide.md          # 预发布操作手册
+├── docs/                            # 文档
+│   ├── README.md                    # 文档索引
+│   ├── spec/                        # 规格（features.md / api/api.md / ui/ui.md）
+│   ├── cases/                       # 用例与跨端差异清单
+│   ├── topics/                      # 专题文档（iam/iam.md、wechat/、media/）
+│   └── ops/                         # 运维（release-checklist.md 等）
+│
+└── scripts/                         # 构建与 CI 辅助脚本
 ```
 
 ---

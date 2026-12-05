@@ -1,0 +1,10 @@
+docs/spec/ui/ui.md
+scripts/check-coverage-table-3021.sh
+docs/evidence/3021/R1-table-shape.txt
+docs/evidence/3021/R2-basis-paths.txt
+docs/evidence/3021/R3-baseline-red.txt
+docs/evidence/3021/pre-ready-3021.json
+docs/evidence/3021/evidence.json
+docs/evidence/3021/plan.md
+docs/evidence/3021/work-summary.md
+docs/evidence/3021/changed-files.txt

@@ -1,0 +1,45 @@
+# build=1.0.1f2150951fad # commit=1f2150951fadee96e8e08c8887c463d47d9ecb25 # dirty=false
+GENERATED_AT_HEAD=1f2150951fadee96e8e08c8887c463d47d9ecb25
+FIX_REF=1f2150951fadee96e8e08c8887c463d47d9ecb25
+PRE_BASE=d0dfcd90d81641c17026461b324b13c0c1111382
+# 产品文件：backend/handlers/order.go
+# 变更内容行（d0dfcd90d81641c17026461b324b13c0c1111382..HEAD，产品文件）：
+#   -			"message": "order_id is required",
+#   +			"message": "缺少订单信息",
+#   -				"message": "order not found",
+#   +				"message": "未找到订单",
+#   -			"message": "order_id is required",
+#   +			"message": "缺少订单信息",
+#   -			"message": "order not found",
+#   +			"message": "未找到订单",
+#   -			"message": "order_id is required",
+#   +			"message": "缺少订单信息",
+#   -			"message": "order not found",
+#   +			"message": "未找到订单",
+#   -		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order_id is required"})
+#   +		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少订单信息"})
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+#   -			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+#   +			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到乐器"})
+#   -			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+#   +			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到乐器"})
+#   -		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order_id is required"})
+#   +		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少订单信息"})
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+#   -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+#   +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+#   -				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+#   +				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+#   -				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+#   +				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+PRODUCT_FILES_CHANGED=1
+MESSAGE_LINES_CHANGED=30
+NON_MESSAGE_LINES_CHANGED=0
+VERIFY_HIT=31
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

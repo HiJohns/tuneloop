@@ -13,7 +13,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi, afterAll } from 'vitest'
 import { render, fireEvent, screen, waitFor, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { installFetchMock } from './mock-platform'
+import { installFetchMock, customerToken } from './mock-platform'
 import { dialog } from '../../src/platform'
 
 const emit = (line) => process.stdout.write(`${line}\n`)
@@ -113,6 +113,8 @@ const existingAddress = () => ({
 describe('#2774/#2979 H5 下单页地址必填、失败分流与重复地址', () => {
   // afterEach 会 unstubAllGlobals（连同 setup.js 的基线 mock），因此每个用例先重装基线再叠加本用例的拦截。
   beforeEach(() => {
+    // #2964：确认订单页属顾客域（默认 token 仍是员工），本用例显式顾客身份；四个场景断言不变。
+    window.localStorage.setItem('token', customerToken())
     installFetchMock()
     stubAlert()
   })

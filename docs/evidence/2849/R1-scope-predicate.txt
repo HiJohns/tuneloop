@@ -1,0 +1,7 @@
+# build=1.0.72cca8e # commit=72cca8e61295dde75a61dd4f9b66b87947e32f04 # dirty=false
+# tree=72cca8e61295dde75a61dd4f9b66b87947e32f04
+SCOPE_CASES=8
+SCOPE_MISMATCH=0
+BUILD_EXIT=0
+R1_OK=1
+# RESULT=PASS

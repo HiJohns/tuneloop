@@ -1101,7 +1101,7 @@ func HandleUpload(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
-			"message": "No file uploaded",
+			"message": "请选择要上传的文件",
 		})
 		return
 	}
@@ -1115,7 +1115,7 @@ func HandleUpload(c *gin.Context) {
 	if !isImage && !isVideo && !isPDF {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "Invalid file type. Only JPEG, PNG, GIF, WebP, MP4, WebM, MOV, PDF allowed",
+			"message": "文件格式不支持，请上传 JPEG、PNG、GIF、WebP、MP4、WebM、MOV 或 PDF 文件",
 		})
 		return
 	}
@@ -1161,7 +1161,7 @@ func HandleUpload(c *gin.Context) {
 		maxMB := maxSizeBytes / 1024 / 1024
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40003,
-			"message": fmt.Sprintf("File too large. Max size is %dMB", maxMB),
+			"message": fmt.Sprintf("文件过大，最大支持 %dMB", maxMB),
 		})
 		return
 	}
@@ -1175,7 +1175,7 @@ func HandleUpload(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50002,
-			"message": "Failed to open uploaded file",
+			"message": "打开上传文件失败，请稍后重试",
 		})
 		return
 	}
@@ -1186,13 +1186,13 @@ func HandleUpload(c *gin.Context) {
 	if isImage {
 		data, err := io.ReadAll(reader)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to read image"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "读取图片失败，请换一张图片重试"})
 			return
 		}
 
 		src, err := imaging.Decode(bytes.NewReader(data), imaging.AutoOrientation(true))
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to decode image"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "图片解析失败，请换一张图片重试"})
 			return
 		}
 
@@ -1216,15 +1216,16 @@ func HandleUpload(c *gin.Context) {
 
 		var buf bytes.Buffer
 		if err := webp.Encode(&buf, final, &webp.Options{Quality: 80}); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to encode WebP"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "图片处理失败，请稍后重试"})
 			return
 		}
 
 		webpFilename := strings.TrimSuffix(filename, ext) + ".webp"
 		if err := storage.Upload(c.Request.Context(), webpFilename, &buf, "image/webp"); err != nil {
+			log.Printf("[HandleUpload] save webp failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"code":    50003,
-				"message": "Failed to save file: " + err.Error(),
+				"message": "文件保存失败，请稍后重试",
 			})
 			return
 		}
@@ -1251,9 +1252,10 @@ func HandleUpload(c *gin.Context) {
 	}
 
 	if err := storage.Upload(c.Request.Context(), filename, reader, mimeType); err != nil {
+		log.Printf("[HandleUpload] save upload failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50003,
-			"message": "Failed to save file: " + err.Error(),
+			"message": "文件保存失败，请稍后重试",
 		})
 		return
 	}

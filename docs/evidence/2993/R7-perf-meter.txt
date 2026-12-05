@@ -1,0 +1,32 @@
+# build=1.0.eb37b65c0 # commit=eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6 # dirty=false
+GENERATED_AT_HEAD=eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6
+VITEST_EXIT_R7=0
+ ✓ scripts/page-smoke/home-sort.test.jsx (18 tests) 9399ms
+   ✓ H5 home price sort > toggles all three states, preserves mode across categories, and resets on remount 902ms
+   ✓ weapp home price sort > toggles all three states and keeps mode across categories 653ms
+   ✓ home price sort layout > keeps the 52px pill clear of the category viewport at 375 and 320 301ms
+   ✓ home price sort layout > keeps the 52px pill clear of the category viewport in weapp at 375 and 320 369ms
+   ✓ H5 home price sort fetching (#2993) > R1 fetches the remaining pages in parallel: 3 requests in 2 rounds, 2 in flight 1083ms
+   ✓ H5 home price sort fetching (#2993) > R2 rolls back the label and list when a parallel page fails 364ms
+   ✓ H5 home price sort fetching (#2993) > R4 serves a repeat category/sort switch from the instance cache on H5 and weapp 2958ms
+   ✓ H5 home price sort fetching (#2993) > R6 invalidates the cache when the page is shown again (weapp) or remounted (H5) 2030ms
+   ✓ H5 home price sort fetching (#2993) > R7 marks t3 after commit: at dump time the DOM already shows the new order 423ms
+ ✓ scripts/page-smoke/home-list-cache.test.jsx (2 tests) 22ms
+R7_CLOCK_INJECTABLE=1
+R7_DEBUG_DOM=1|IT-0000~IT-0001~IT-0002|IT-0000~IT-0001~IT-0002
+R7_DEBUG_H5=1/1/1/1/1
+R7_DEBUG_LOGS=1~[home-perf]~perf=null
+R7_DEBUG_WEAPP=1/1/1/1/1
+R7_DISABLED_LOGS=0
+R7_DOM_ORDER_SENSITIVE_NEG=1
+R7_ENABLED_MARKS=4
+R7_MARK_KEYS=4
+R7_OK=1
+R7_T3_AFTER_COMMIT=1
+R7_T3_GT_T2=1
+R7_T3_MISSING_NEG=1
+R7_T3_NOT_COMMITTED_NEG=1
+R7_T3_NOT_IN_SYNC_CLICK=1
+R7_T3_SAME_TICK_NEG=1
+ROW_CASE_R7=1
+# RESULT=PASS

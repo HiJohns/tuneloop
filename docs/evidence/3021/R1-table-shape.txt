@@ -1,0 +1,26 @@
+# build=1.0.3ea2a81df # commit=3ea2a81df0a477c1af1cffe34e37787ff2926fba # dirty=false
+# issue=3021 mode=r1 doc=docs/spec/ui/ui.md head=3ea2a81df
+
+ROW=1 MODULE=注册登录 BASIS=partial RATE=50% RESULT=ok
+ROW=2 MODULE=乐器租赁 BASIS=evidence RATE=100% RESULT=ok
+ROW=3 MODULE=订单支付 BASIS=evidence RATE=100% RESULT=ok
+ROW=4 MODULE=维保服务 BASIS=partial RATE=67% RESULT=ok
+ROW=5 MODULE=个人中心 BASIS=partial RATE=67% RESULT=ok
+ROW=6 MODULE=租转售 BASIS=missing RATE=0% RESULT=ok
+ROW=7 MODULE=商家管理 BASIS=partial RATE=67% RESULT=ok
+ROW=8 MODULE=租赁管理 BASIS=evidence RATE=100% RESULT=ok
+ROW=9 MODULE=维保调度 BASIS=evidence RATE=100% RESULT=ok
+ROW=10 MODULE=财务结算 BASIS=partial RATE=50% RESULT=ok
+ROW=11 MODULE=平台治理 BASIS=partial RATE=75% RESULT=ok
+ROW=12 MODULE=资产审计 BASIS=partial RATE=50% RESULT=ok
+ROW=13 MODULE=增强功能 BASIS=partial RATE=33% RESULT=ok
+ROW=14 MODULE=管理增强 BASIS=missing RATE=0% RESULT=ok
+ROW=15 MODULE=技术增强 BASIS=missing RATE=0% RESULT=ok
+ROW=16 MODULE=技术增强 BASIS=missing RATE=未实现（规划中） RESULT=ok
+COVERAGE_ROWS=16
+COVERAGE_ROWS_INVALID_BASIS=0
+COVERAGE_RATE_BASIS_MISMATCH=0
+COVERAGE_FOOTER_CONSISTENT=1
+COVERAGE_FOOTER=**总体覆盖率: evidence: 4 项 / partial: 8 项 / missing: 4 项 = 16 项（行 = 能力面，含替代实现；口径见本节开头）**
+R1_OK=1
+# RESULT=PASS

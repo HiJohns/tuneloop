@@ -208,13 +208,14 @@ func TestSiteMemberRolesExpr_Normalization_2475(t *testing.T) {
 func TestUpdateMemberRole_MultiRoleKept_2475(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	userID, siteID, tenantID := seedStaffRoles2475(t, db, "site_member", "")
-	// 多角色全集：主角色 site_member + repair_technician。
+	// 多角色全集：主角色 site_member + site_admin（#2849：网点域不再允许 repair_technician，
+	// 多角色回读语义改用仍合法的第二角色验证）。
 	require.NoError(t, db.Exec(
 		"UPDATE site_members SET roles = ?::jsonb WHERE site_id = ? AND user_id = ?",
-		`["site_member","repair_technician"]`, siteID, userID).Error)
+		`["site_member","site_admin"]`, siteID, userID).Error)
 
 	r := rolesRouter2475(tenantID, uuid.NewString())
-	body := `{"role":"site_member","roles":["site_member","repair_technician"]}`
+	body := `{"role":"site_member","roles":["site_member","site_admin"]}`
 	req := httptest.NewRequest(http.MethodPut, "/api/sites/"+siteID+"/members/"+userID, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -226,7 +227,7 @@ func TestUpdateMemberRole_MultiRoleKept_2475(t *testing.T) {
 
 	role, rolesJSON := readSiteMemberRoles2475(t, db, userID)
 	require.Equal(t, "site_member", role)
-	require.JSONEq(t, `["site_member","repair_technician"]`, rolesJSON)
+	require.JSONEq(t, `["site_member","site_admin"]`, rolesJSON)
 
 	rolesKept := 0
 	var parsed []string

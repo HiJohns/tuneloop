@@ -1,14 +1,18 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -146,7 +150,8 @@ func (h *RepairHandler) AcceptRepair(c *gin.Context) {
 		return
 	}
 	memberships := resolveOperatorSiteMemberships(db, userID)
-	if !hasSiteRole(memberships, siteID.String(), "site_admin", "site_member") {
+	if !hasSiteRole(memberships, siteID.String(), "site_admin", "site_member") &&
+		!merchantTechnicianCoversSite(ctx, db, siteID.String()) {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "only staff of this instrument's site can accept"})
 		return
 	}
@@ -179,8 +184,12 @@ func (h *RepairHandler) RejectRepair(c *gin.Context) {
 	var req struct {
 		Comment string `json:"comment"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.Comment == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "comment is required"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if req.Comment == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写记录内容"})
 		return
 	}
 
@@ -272,7 +281,8 @@ func (h *RepairHandler) TakeoverRepair(c *gin.Context) {
 		return
 	}
 	memberships := resolveOperatorSiteMemberships(db, userID)
-	if !hasSiteRole(memberships, siteID.String(), "site_admin", "site_member", "repair_technician") {
+	if !hasSiteRole(memberships, siteID.String(), "site_admin", "site_member", "repair_technician") &&
+		!merchantTechnicianCoversSite(ctx, db, siteID.String()) {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "you do not belong to this instrument's site"})
 		return
 	}
@@ -300,8 +310,12 @@ func (h *RepairHandler) ReassignRepair(c *gin.Context) {
 	var req struct {
 		WorkerID string `json:"worker_id"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.WorkerID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "worker_id is required"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if req.WorkerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请选择维修师傅"})
 		return
 	}
 
@@ -357,7 +371,7 @@ func (h *RepairHandler) AddRecord(c *gin.Context) {
 		Photos  []string `json:"photos"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -590,6 +604,31 @@ func resolveOperatorSiteMemberships(db *gorm.DB, userID string) []siteMembership
 		out = append(out, siteMembership{SiteID: m.SiteID, Role: m.Role, Roles: m.EffectiveRoles()})
 	}
 	return out
+}
+
+// merchantTechnicianCoversSite reports whether the caller is a merchant-level
+// technician (#2849 D6/R2) whose merchant owns siteID.
+//
+// 商户级技师没有 site_members 行（方案 A：绑定商户根组织），因此所有以
+// hasSiteRole 为门禁的网点动作都会把他们挡在外面。本谓词与 hasSiteRole 并列使用：
+//   - 存量网点技师 / 网点员工：hasSiteRole 命中，行为不变；
+//   - 商户级技师：仅当网点属于本商户（sites.tenant_id == JWT tid）时放行，
+//     跨商户一律拒绝（R2 负例）。
+//
+// 判定复用 services.IsMerchantLevelTechnician 单点（D7），此处不再比较角色字符串。
+func merchantTechnicianCoversSite(ctx context.Context, db *gorm.DB, siteID string) bool {
+	if !services.IsMerchantLevelTechnician(middleware.GetRole(ctx), middleware.GetOrgID(ctx), middleware.GetTenantID(ctx)) {
+		return false
+	}
+	siteID = strings.TrimSpace(siteID)
+	if siteID == "" {
+		return false
+	}
+	var site models.Site
+	if err := db.Where("id = ?", siteID).First(&site).Error; err != nil {
+		return false
+	}
+	return site.TenantID != "" && site.TenantID == middleware.GetTenantID(ctx)
 }
 
 // hasSiteRole reports whether the memberships grant one of roles at siteID.

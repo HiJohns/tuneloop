@@ -1,0 +1,23 @@
+# build=1.0.eb37b65c0 # commit=eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6 # dirty=false
+GENERATED_AT_HEAD=eb37b65c0a45d15b4a9e8d288a36dd14d1978ea6
+VITEST_EXIT_R4=0
+ ✓ scripts/page-smoke/home-sort.test.jsx (18 tests) 8816ms
+   ✓ H5 home price sort > toggles all three states, preserves mode across categories, and resets on remount 881ms
+   ✓ weapp home price sort > toggles all three states and keeps mode across categories 775ms
+   ✓ home price sort layout > keeps the 52px pill clear of the category viewport at 375 and 320 333ms
+   ✓ home price sort layout > keeps the 52px pill clear of the category viewport in weapp at 375 and 320 305ms
+   ✓ H5 home price sort fetching (#2993) > R1 fetches the remaining pages in parallel: 3 requests in 2 rounds, 2 in flight 768ms
+   ✓ H5 home price sort fetching (#2993) > R2 rolls back the label and list when a parallel page fails 445ms
+   ✓ H5 home price sort fetching (#2993) > R4 serves a repeat category/sort switch from the instance cache on H5 and weapp 2877ms
+   ✓ H5 home price sort fetching (#2993) > R6 invalidates the cache when the page is shown again (weapp) or remounted (H5) 1676ms
+   ✓ H5 home price sort fetching (#2993) > R7 marks t3 after commit: at dump time the DOM already shows the new order 428ms
+R4_H5_HIT_REQUESTS=0
+R4_H5_ORDER_SENSITIVE_NEG=1
+R4_H5_ORDER_STABLE=1
+R4_OK=1
+R4_ORDER_SENSITIVE_NEG=1
+R4_WEAPP_HIT_REQUESTS=0
+R4_WEAPP_ORDER_SENSITIVE_NEG=1
+R4_WEAPP_ORDER_STABLE=1
+ROW_CASE_R4=1
+# RESULT=PASS

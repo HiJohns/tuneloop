@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 3013,
+  "build": "1.0.2b7fffcd8",
+  "commit": "2b7fffcd8493867e80aa58ebc1d09d874e113c8f",
+  "dirty": false,
+  "plan_sha256": "58d2bad86edccfbcaebc384540b9dc39572c27bcdeb67a6606c3ca8d8b2dedfb",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "environment": "isolated worktree /home/coder/tmp/opencode-wt/tuneloop/wt-3013 (branch issue-3013, base origin/develop b97118ab4); go1.25.0; shared test PostgreSQL 127.0.0.1:15433 (user tuneloop_user, POSTGRES_PASSWORD=trust) with testfixtures template clone per run; TMPDIR on the root disk (/home/coder/tmp/gobuild-3013); heavy commands via scripts/heavy-run.sh (host heavy-lock); targeted go test only (handlers -run '^TestErrorLog3013_'), full suite left to the batch wave; HEAD=2b7fffcd8493867e80aa58ebc1d09d874e113c8f",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3013.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3013/R1-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；SITES_EXPECTED=23、SITES_WITH_LOG=23、LOG_WITH_ERR=22、LOG_WITH_ORDERTYPE=1、FROZEN_MESSAGE_SITES=18、ID_CONCAT_IN_MESSAGE=0、ENUM_TOKEN_IN_MESSAGE=0、R1_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：3 个 handler 的 23 个目标站点全部有紧贴响应之前的 log.Printf（22 条 err、1 条 orderType）；18 条 #2797 冻结文案逐字未改；500 终态文案不再拼接乐器 UUID、40002 不再拼接 order_type。token：SITES_EXPECTED=23 / SITES_WITH_LOG=23 / LOG_WITH_ERR=22 / LOG_WITH_ORDERTYPE=1 / FROZEN_MESSAGE_SITES=18 / ID_CONCAT_IN_MESSAGE=0 / ENUM_TOKEN_IN_MESSAGE=0 / R1_OK=1。",
+      "expected": "8 个 token 全为期望值",
+      "negative": "任一站点缺 log（SITES_WITH_LOG<23）、文案重回 UUID/枚举拼接（ID_CONCAT_IN_MESSAGE>0 或 ENUM_TOKEN_IN_MESSAGE>0）、18 条冻结文案被改（FROZEN_MESSAGE_SITES<18）→ FAIL",
+      "negative_result": "已实测（tmp/ 副本，工作树未改）：① 删除 A05 的 log.Printf → SITES_WITH_LOG=22、FROZEN_MESSAGE_SITES=17 → FAIL；② 把 B01 文案改回「创建订单失败，乐器 」+ item.InstrumentID → ID_CONCAT_IN_MESSAGE=1 → FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3013.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3013/R2-runtime.txt"
+      ],
+      "assert": "exit 0；CASES_TOTAL=23、CASES_PASS=23、CASES_FAIL=0、HTTP_500_CASES=22、HTTP_400_CASES=1、LOG_RAW_HIT=22、LOG_ORDERTYPE_HIT=1、RESP_RAW_LEAK=0、ID_TOKEN_IN_RESP=0、R2_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：23 例运行时双证据全绿——同一请求的失败响应为固定中文且不含注入原文/UUID 形态/内部枚举，服务端日志含原始上游错误（A10/A12 为真实 duplicate key 上游错误），C01 为 400/40002 且日志含 orderType=rent。token：CASES_TOTAL=23 / CASES_PASS=23 / CASES_FAIL=0 / HTTP_500_CASES=22 / HTTP_400_CASES=1 / LOG_RAW_HIT=22 / LOG_ORDERTYPE_HIT=1 / RESP_RAW_LEAK=0 / ID_TOKEN_IN_RESP=0 / R2_OK=1。",
+      "expected": "10 个 token 全为期望值",
+      "negative": "注入未生效（HTTP_500_CASES<22）、日志缺原文（LOG_RAW_HIT<22）、响应回显原文（RESP_RAW_LEAK>0）、响应含 UUID/枚举（ID_TOKEN_IN_RESP>0）→ FAIL",
+      "negative_result": "负例方向（用例逐例断言，任一偏离即红）：注入未生效返回 200 → HTTP_500_CASES<22；日志缺上游原文 → LOG_RAW_HIT<22；响应回显注入原文 → RESP_RAW_LEAK>0；响应含 UUID/枚举 → ID_TOKEN_IN_RESP>0。A10/A12 的上游错误是真实主键冲突（非注入哨兵），因此断言具体 upstream 文本 duplicate key。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3013.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3013/R3-build.txt"
+      ],
+      "assert": "exit 0；BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、R3_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：go build ./... exit 0；go test ./handlers -run '^$' -count=1 exit 0（全包编译冒烟）。token：BUILD_EXIT=0 / COMPILE_SMOKE_EXIT=0 / R3_OK=1。",
+      "expected": "2 个 token 均为 0",
+      "negative": "构建或编译冒烟非 0 → FAIL",
+      "negative_result": "负例方向：构建失败 → BUILD_EXIT≠0；编译冒烟失败 → COMPILE_SMOKE_EXIT≠0（两者都会让 r3 直接判负）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3013.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3013/R4-ascii.txt"
+      ],
+      "assert": "exit 0；SCAN_EXIT=0、NEW=0、NEW_EXPR=0、PARSE_ERROR=0、R4_OK=1；末行 # RESULT=PASS",
+      "actual": "PASS：scripts/scan-ascii-messages.sh --check/--report 未识别到新增纯 ASCII 文案或 err.Error() 直出表达式，基线未变。token：SCAN_EXIT=0 / NEW=0 / NEW_EXPR=0 / PARSE_ERROR=0 / R4_OK=1。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "新增纯 ASCII 文案或 err.Error() 直出表达式、或解析失败 → FAIL",
+      "negative_result": "负例方向：新增纯 ASCII 文案 → NEW>0；新增 err.Error() 直出表达式 → NEW_EXPR>0；扫描解析失败 → PARSE_ERROR>0。",
+      "pass": true
+    }
+  ]
+}

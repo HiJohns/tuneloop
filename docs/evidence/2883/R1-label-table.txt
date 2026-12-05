@@ -1,0 +1,41 @@
+# build=1.0.2f0aa72f8 # commit=2f0aa72f8024a873bc3f795ed48df973835547aa # dirty=false
+GENERATED_AT_HEAD=2f0aa72f8024a873bc3f795ed48df973835547aa
+# 28 行称呼表（23 全局 + 5 作用域）：无 ASCII 称呼、作用域优先、全局不漂移、未登记字段仍兜底
+bindmsg_2883_test.go:81: R1_ROW|sub||用户主体标识
+bindmsg_2883_test.go:81: R1_ROW|tenant_id||租户
+bindmsg_2883_test.go:81: R1_ROW|org_id||组织
+bindmsg_2883_test.go:81: R1_ROW|new_password||新密码
+bindmsg_2883_test.go:81: R1_ROW|to||收件邮箱
+bindmsg_2883_test.go:81: R1_ROW|experience||工作经历
+bindmsg_2883_test.go:81: R1_ROW|direction||方向
+bindmsg_2883_test.go:81: R1_ROW|worker_id||维修师傅
+bindmsg_2883_test.go:81: R1_ROW|video_url||视频地址
+bindmsg_2883_test.go:81: R1_ROW|desensitized_description||脱敏描述
+bindmsg_2883_test.go:81: R1_ROW|forwarded_to||转发对象
+bindmsg_2883_test.go:81: R1_ROW|key||键名
+bindmsg_2883_test.go:81: R1_ROW|property_resolutions||属性处理项
+bindmsg_2883_test.go:81: R1_ROW|sn||乐器序列号
+bindmsg_2883_test.go:81: R1_ROW|responsible_party||责任方
+bindmsg_2883_test.go:81: R1_ROW|controlled_site_id||受控网点
+bindmsg_2883_test.go:81: R1_ROW|tracking_company||物流公司
+bindmsg_2883_test.go:81: R1_ROW|order_ids||订单列表
+bindmsg_2883_test.go:81: R1_ROW|groups||分组
+bindmsg_2883_test.go:81: R1_ROW|source_label_ids||来源标签
+bindmsg_2883_test.go:81: R1_ROW|target_label_id||目标标签
+bindmsg_2883_test.go:81: R1_ROW|token||令牌
+bindmsg_2883_test.go:81: R1_ROW|action||操作
+bindmsg_2883_test.go:81: R1_ROW|level_id|instrument|乐器级别
+bindmsg_2883_test.go:81: R1_ROW|ids|user_batch|用户列表
+bindmsg_2883_test.go:81: R1_ROW|code|staff_invite|邀请码
+bindmsg_2883_test.go:81: R1_ROW|identifier|staff_invite|手机号或邮箱
+bindmsg_2883_test.go:81: R1_ROW|identifier|member_invite|手机号或邮箱
+bindmsg_2883_test.go:103: LABELS_CHECKED=28
+bindmsg_2883_test.go:104: LABELS_ASCII=0
+bindmsg_2883_test.go:105: UNRESOLVED=0
+bindmsg_2883_test.go:152: SCOPED_WINS=5
+bindmsg_2883_test.go:153: GLOBAL_UNCHANGED=4
+bindmsg_2883_test.go:154: UNKNOWN_SCOPE_FALLBACK=1
+bindmsg_2883_test.go:169: UNKNOWN_FALLBACK=1
+# TESTS_EXECUTED=3
+# TESTS_PASSED=3
+BINDMSG_UNIT_EXIT=0

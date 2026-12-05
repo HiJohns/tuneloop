@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "issue": 3059,
+  "build": "1.0.dc4a0bb99142",
+  "commit": "dc4a0bb991424b55b26567904e4dcee33e7d6a7d",
+  "dirty": false,
+  "plan_sha256": "63a748e33d6252e4462379ac01d24e0f0f6415c5a92d2b410d053d2d0254100d",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "isolated worktree (branch issue-3059, base origin/develop 13a2fb3, fix commit dc4a0bb99142); static + compile evidence only: go1.27.4, grep -cE/-cP and sha256sum on origin/develop blob vs worktree; handlers package TestMain needs the host-local (gitignored) backend/.env because the shared test template DB is owned by tuneloop_user; no full suite (Gate Scope local / Gate-Board #2450), no frontend or weapp build",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3059.sh all > docs/evidence/3059/R1-verification.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3059/R1-verification.txt"
+      ],
+      "assert": "exit 0；首行 provenance；静态段含 `TOFIX_REFS=0`、`STABLEKEY_REFS=0`、`CURLY_QUOTE_REFS=0`、`HALFUP_AUTHORITY=1`、`TUPLE_AUTHORITY=1`、`COMMENT_LINES_CHANGED=2`、`BASE_TOFIX_REFS=1`、`BASE_STABLEKEY_REFS=1`、`BASE_CURLY_QUOTE_REFS=1`、`BASE_AUTHORITY_HITS=0`；编译段含 `NONCOMMENT_IDENTICAL=1`、`BUILD_EXIT=0`、`HANDLERS_COMPILE_EXIT=0`、`GOFMT_CLEAN=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`bash scripts/verify-3059.sh all` 从 fix commit dc4a0bb991424b55b26567904e4dcee33e7d6a7d 的干净工作树生成 artifact，首行为 provenance（`# build=1.0.dc4a0bb99142 # commit=dc4a0bb991424b55b26567904e4dcee33e7d6a7d # dirty=false`）。静态段实测：TOFIX_REFS=0、STABLEKEY_REFS=0、CURLY_QUOTE_REFS=0（`grep -cP '[\\x{201C}\\x{201D}]' backend/handlers/public.go` = 0 行）、HALFUP_AUTHORITY=1（同一行同时含 `roundYuanHalfUpTwo` 与 `ROUND(numeric, 2)`）、TUPLE_AUTHORITY=1（同一行同时含 `(sn, id)` 与 `stableTuple`）、COMMENT_LINES_CHANGED=2（`git diff -U0 13a2fb3 -- backend/handlers/public.go | grep -cE '^\\+[[:space:]]*//'`）、修前基线自证 BASE_TOFIX_REFS=1 / BASE_STABLEKEY_REFS=1 / BASE_CURLY_QUOTE_REFS=1 / BASE_AUTHORITY_HITS=0。结构段：两侧非注释行 sha256 均为 9223bc636efe1a06de7a483ec42841dc1235a9786a79aad08f8307c7dd54ba09 → NONCOMMENT_IDENTICAL=1。编译段（经 scripts/heavy-run.sh host 锁）：BUILD_EXIT=0（`cd backend && go build ./...`）、HANDLERS_COMPILE_EXIT=0（`cd backend && go test ./handlers -run '^$' -count=1` → `ok tuneloop-backend/handlers [no tests to run]`）、GOFMT_CLEAN=1（`gofmt -l backend/handlers/public.go` 无输出）。verify_lib_finish 对账输出 VERIFY_HIT=14 / VERIFY_MISS=0 / VERIFY_MISMATCH=0，末行 RESULT: PASS。",
+      "expected": "14 token 全为期望值",
+      "negative": "未改注释（修前 blob）→ `TOFIX_REFS=1`/`STABLEKEY_REFS=1`/`CURLY_QUOTE_REFS=1`/`HALFUP_AUTHORITY=0`/`TUPLE_AUTHORITY=0` 判红；改写注释时顺带动了 SQL（如去掉 `ROUND`）→ `NONCOMMENT_IDENTICAL=0` 判红；新注释仍写 `toFixed`/`stableKey` 字面 → 对应 `*_REFS=1` 判红；新注释写回 ASCII `''`（gofmt 归一化为 `”`）→ `CURLY_QUOTE_REFS=1` 且 `GOFMT_CLEAN=0` 双红；顺带改相邻注释块 → `COMMENT_LINES_CHANGED≠2` 判红；代码被改坏 → `BUILD_EXIT≠0`",
+      "negative_result": "五条负例全部在本机实测（工作树先备份 `tmp/neg3059/head.go`，逐条完成后 `git checkout` 级还原并确认 `git status --porcelain --untracked-files=no` 为空）：① 修前 blob（`git show 13a2fb3:backend/handlers/public.go`，即未改注释）在同一检测式下 `grep -cE toFixed`=1、`grep -cE stableKey`=1、`grep -cP '[\\x{201C}\\x{201D}]'`=1、halfup_authority=0、tuple_authority=0 → 对应 TOFIX_REFS/STABLEKEY_REFS/CURLY_QUOTE_REFS/HALFUP_AUTHORITY/TUPLE_AUTHORITY 全部判红；② 把排序表达式的 `END, 2)` 改成 `END, 3)` → 非注释行 sha256 变为 cf935b3ff3903adff5369fd7021d1c541b43e4a19639941c96b93c39527a547f ≠ base 9223bc63… → NONCOMMENT_IDENTICAL=0；③ 在注释里追加一行含 `toFixed`/`stableKey` 的说明 → TOFIX_REFS=1、STABLEKEY_REFS=1；④ 把 B2 措辞改回 ASCII 空串字面 `''` → `gofmt -l` 命中该文件（GOFMT_CLEAN=0），且 `gofmt` 输出即把 `''` 归一化为弯引号 `”`（CURLY_QUOTE_REFS=1），复现本单历史缺陷形态；⑤ 只回退 `:101` 一行（B2 保持新措辞）→ `git diff -U0 13a2fb3 -- backend/handlers/public.go | grep -cE '^\\+[[:space:]]*//'`=1 ≠ 2 → COMMENT_LINES_CHANGED 判红。",
+      "pass": true
+    }
+  ]
+}

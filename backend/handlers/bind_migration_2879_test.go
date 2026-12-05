@@ -119,6 +119,16 @@ func (fx bind2879FixtureData) systemAdmin() testutil.TestActor {
 	return testutil.TestActor{TenantID: fx.tenantID, OrgID: fx.orgID, UserID: fx.adminUser, Role: "NAMESPACE_ADMIN"}
 }
 
+// merchantAdmin is the caller allowed to send staff invites directly. #2934
+// closed the site_admin path (`siteAdminDirectCreateDenied` answers 403/40301
+// before ShouldBindJSON), and GetBusinessRole derives merchant_admin only when
+// the caller's tenant and org are the same (#2687 whitelist: role OWNER/ADMIN).
+// Without this actor the two SEND_STAFF_INVITE cases never reach the binding
+// branch they assert on.
+func (fx bind2879FixtureData) merchantAdmin() testutil.TestActor {
+	return testutil.TestActor{TenantID: fx.tenantID, OrgID: fx.tenantID, UserID: fx.adminUser, Role: "ADMIN"}
+}
+
 // userActor is the logged-in account holder (accept-invite / change-password).
 func (fx bind2879FixtureData) userActor() testutil.TestActor {
 	return testutil.TestActor{TenantID: fx.tenantID, UserID: fx.iamSub, Role: "USER"}
@@ -160,6 +170,9 @@ type bind2879BindCase struct {
 	body   string
 	field  string // Go struct field name; "" when the failure is a syntax error
 	suffix string // bindmsg tag suffix used with `field`
+	// scope is the endpoint scope the handler passes to bindmsg.MessageScoped
+	// (#2883). Empty = the global 称呼 table owns the wording.
+	scope  string
 	actor  func(fx bind2879FixtureData) testutil.TestActor
 	handle gin.HandlerFunc
 }
@@ -167,6 +180,9 @@ type bind2879BindCase struct {
 func (c bind2879BindCase) want() string {
 	if c.field == "" {
 		return bindmsg.SyntaxMessage
+	}
+	if c.scope != "" {
+		return "参数不合法：" + bindmsg.FieldLabelScoped(c.scope, c.field) + c.suffix
 	}
 	return "参数不合法：" + bindmsg.FieldLabel(c.field) + c.suffix
 }
@@ -187,7 +203,7 @@ func bind2879BindCases() []bind2879BindCase {
 		{key: "SMTP_TEST", name: "smtp_config.TestSMTPConfig", method: http.MethodPost, route: "/api/admin/smtp-config/test", path: "/api/admin/smtp-config/test", body: `{}`, field: "To", suffix: "不能为空", actor: bind2879FixtureData.systemAdmin, handle: TestSMTPConfig},
 
 		// 5. staff_invite.go — AcceptInvite
-		{key: "ACCEPT_INVITE", name: "staff_invite.AcceptInvite", method: http.MethodPost, route: "/api/user/accept-invite", path: "/api/user/accept-invite", body: `{}`, field: "Code", suffix: "不能为空", actor: bind2879FixtureData.userActor, handle: AcceptInvite},
+		{key: "ACCEPT_INVITE", name: "staff_invite.AcceptInvite", method: http.MethodPost, route: "/api/user/accept-invite", path: "/api/user/accept-invite", body: `{}`, field: "Code", suffix: "不能为空", scope: "staff_invite", actor: bind2879FixtureData.userActor, handle: AcceptInvite},
 
 		// 6./7. technician_profile.go — pure binding
 		{key: "TECH_CREATE", name: "technician_profile.Create", method: http.MethodPost, route: "/api/technician-profiles", path: "/api/technician-profiles", body: `{}`, field: "UserID", suffix: "不能为空", actor: bind2879FixtureData.admin, handle: tech.Create},
@@ -202,10 +218,11 @@ func bind2879BindCases() []bind2879BindCase {
 		{key: "REJECT_INVITE_BAD_JSON", name: "member_invite_2114.RejectInvite", method: http.MethodPost, route: "/api/admin/invites/:id/reject", path: "/api/admin/invites/PLACEHOLDER/reject", body: bind2879SyntaxBody, actor: bind2879FixtureData.admin, handle: RejectInvite},
 
 		// 12. staff_invite.go — SendStaffInvite (mixed, binding side)
-		{key: "SEND_STAFF_INVITE", name: "staff_invite.SendStaffInvite", method: http.MethodPost, route: "/api/sites/:id/invites/send", path: "/api/sites/PLACEHOLDER/invites/send", body: bind2879SyntaxBody, actor: bind2879FixtureData.admin, handle: SendStaffInvite},
+		// #2883: actor is merchant_admin — #2934 denies site_admin before binding.
+		{key: "SEND_STAFF_INVITE", name: "staff_invite.SendStaffInvite", method: http.MethodPost, route: "/api/sites/:id/invites/send", path: "/api/sites/PLACEHOLDER/invites/send", body: bind2879SyntaxBody, actor: bind2879FixtureData.merchantAdmin, handle: SendStaffInvite},
 
 		// 13./14. user_staff.go — mixed, binding side
-		{key: "BATCH_DELETE", name: "user_staff.BatchDeleteUsers", method: http.MethodDelete, route: "/api/users/batch", path: "/api/users/batch", body: `{}`, field: "IDs", suffix: "不能为空", actor: bind2879FixtureData.admin, handle: userStaff.BatchDeleteUsers},
+		{key: "BATCH_DELETE", name: "user_staff.BatchDeleteUsers", method: http.MethodDelete, route: "/api/users/batch", path: "/api/users/batch", body: `{}`, field: "IDs", suffix: "不能为空", scope: "user_batch", actor: bind2879FixtureData.admin, handle: userStaff.BatchDeleteUsers},
 		{key: "RESET_PASSWORD", name: "user_staff.ResetPassword", method: http.MethodPost, route: "/api/users/reset-password", path: "/api/users/reset-password", body: `{}`, field: "UserIDs", suffix: "不能为空", actor: bind2879FixtureData.admin, handle: userStaff.ResetPassword},
 
 		// 15. technician_profile.go — SetStatus (mixed, binding side)
@@ -305,7 +322,8 @@ func bind2879BusinessCases() []bind2879BizCase {
 		{key: "APPLY_MEMBER", name: "member_invite_2114.ApplySiteMembership", method: http.MethodPost, route: "/api/sites/:id/members/apply", path: "/api/sites/PLACEHOLDER/members/apply", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: admin, handle: ApplySiteMembership},
 		{key: "INVITE_MERCHANT", name: "member_invite_2114.InviteToMerchant", method: http.MethodPost, route: "/api/admin/merchants/:id/invites", path: "/api/admin/merchants/PLACEHOLDER/invites", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: admin, handle: InviteToMerchant},
 		{key: "INVITE_PLATFORM", name: "member_invite_2114.InvitePlatformStaff", method: http.MethodPost, route: "/api/admin/platform-staff/invites", path: "/api/admin/platform-staff/invites", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: bind2879FixtureData.systemAdmin, handle: InvitePlatformStaff},
-		{key: "SEND_STAFF_INVITE", name: "staff_invite.SendStaffInvite", method: http.MethodPost, route: "/api/sites/:id/invites/send", path: "/api/sites/PLACEHOLDER/invites/send", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: admin, handle: SendStaffInvite},
+		// #2883: actor is merchant_admin — #2934 denies site_admin before binding.
+		{key: "SEND_STAFF_INVITE", name: "staff_invite.SendStaffInvite", method: http.MethodPost, route: "/api/sites/:id/invites/send", path: "/api/sites/PLACEHOLDER/invites/send", body: `{}`, wantCode: 40002, wantMsg: "请填写被邀请人的手机号或邮箱", actor: bind2879FixtureData.merchantAdmin, handle: SendStaffInvite},
 		// mixed: empty slice passes `required`, so the business branch owns it (#13 / #14)
 		{key: "BATCH_DELETE_EMPTY", name: "user_staff.BatchDeleteUsers", method: http.MethodDelete, route: "/api/users/batch", path: "/api/users/batch", body: `{"ids":[]}`, wantCode: 40001, wantMsg: "请至少选择一名用户", actor: admin, handle: userStaff.BatchDeleteUsers},
 		{key: "RESET_PASSWORD_EMPTY", name: "user_staff.ResetPassword", method: http.MethodPost, route: "/api/users/reset-password", path: "/api/users/reset-password", body: `{"user_ids":[]}`, wantCode: 40001, wantMsg: "请至少选择一名待重置密码的用户", actor: admin, handle: userStaff.ResetPassword},

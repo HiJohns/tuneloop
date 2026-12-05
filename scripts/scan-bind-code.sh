@@ -9,7 +9,14 @@
 #   bash scripts/scan-bind-code.sh --report        # 打印指标 + 逐条明细（不判红；缺失基线时自动落盘）
 #   bash scripts/scan-bind-code.sh --check         # 判红（红因只允许 §3 列出的几类）
 #   bash scripts/scan-bind-code.sh --write-baseline# 重新生成 docs/ops/bind-handwritten-baseline.txt
-#   bash scripts/scan-bind-code.sh --self-test     # 8 夹具自检（红绿 + 伪附回归）
+#                                                  #   首次冻结（尚无基线且 live_handwritten 非空）
+#                                                  #   终态快照（基线存在且 live_handwritten 为空）：
+#                                                  #   只改 class/code/line，行集合（锚点集）不变
+#   bash scripts/scan-bind-code.sh --write-baseline --rebuild-anchors
+#                                                  # 显式重建锚点集（仅在有漂移时生效：基线锚点消失
+#                                                  # / 新锚点未登记）。不传该参数 → 不写盘
+#                                                  # （BASELINE_WRITTEN=0），漂移保持可见（--check 判红）
+#   bash scripts/scan-bind-code.sh --self-test     # 11 夹具自检（红绿 + 伪附回归 + 终态/漂移/重建）
 #
 # 环境变量（夹具/漂移测试用）：
 #   BIND_SCAN_ROOT        扫描根（默认仓库根；只扫 <root>/backend/handlers/*.go）
@@ -66,12 +73,30 @@ BASELINE_BOOTSTRAP="${BIND_BASELINE_BOOTSTRAP:-1}"
 # 新增任意条目须 Architect 另立合同变更。
 BUSINESS_BRANCH_ALLOWLIST=()
 
-MODE="${1:---check}"
-case "$MODE" in
-  --check|--report|--self-test|--write-baseline) ;;
-  -h|--help) sed -n '2,60p' "${BASH_SOURCE[0]}"; exit 0 ;;
-  *) echo "usage: $0 [--check|--report|--self-test|--write-baseline]" >&2; exit 2 ;;
-esac
+MODE=""
+REBUILD_ANCHORS=0
+for arg in "$@"; do
+  case "$arg" in
+    --check|--report|--self-test|--write-baseline)
+      if [ -n "$MODE" ] && [ "$MODE" != "$arg" ]; then
+        echo "usage: $0 [--check|--report|--self-test|--write-baseline] [--rebuild-anchors]" >&2
+        exit 2
+      fi
+      MODE="$arg"
+      ;;
+    --rebuild-anchors) REBUILD_ANCHORS=1 ;;
+    -h|--help) sed -n '2,68p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    *)
+      echo "usage: $0 [--check|--report|--self-test|--write-baseline] [--rebuild-anchors]" >&2
+      exit 2
+      ;;
+  esac
+done
+[ -n "$MODE" ] || MODE="--check"
+if [ "$REBUILD_ANCHORS" = "1" ] && [ "$MODE" != "--write-baseline" ]; then
+  echo "ERROR: --rebuild-anchors 只能与 --write-baseline 组合使用（不改变 --check/--report 的判红口径）" >&2
+  exit 2
+fi
 
 scan() { # <mode: report|check> [bootstrap]
   local mode="$1" bootstrap="${2:-0}"
@@ -80,6 +105,7 @@ scan() { # <mode: report|check> [bootstrap]
   BIND_BASELINE_FILE="$BASELINE_FILE" \
   BIND_MODE="$mode" \
   BIND_BASELINE_BOOTSTRAP="$bootstrap" \
+  BIND_REBUILD_ANCHORS="$REBUILD_ANCHORS" \
   BIND_ALLOWLIST="$(IFS=,; echo "${BUSINESS_BRANCH_ALLOWLIST[*]:-}")" \
   BIND_BASELINE_REL="${BASELINE_FILE#"$ROOT"/}" \
   BIND_ANCHORS_REL="${ANCHORS_FILE#"$ROOT"/}" \
@@ -92,6 +118,7 @@ mode = os.environ['BIND_MODE']
 anchors_file = pathlib.Path(os.environ['BIND_ANCHORS_FILE'])
 baseline_file = pathlib.Path(os.environ['BIND_BASELINE_FILE'])
 bootstrap = os.environ.get('BIND_BASELINE_BOOTSTRAP', '0') == '1'
+rebuild_anchors = os.environ.get('BIND_REBUILD_ANCHORS', '0') == '1'
 baseline_rel = os.environ.get('BIND_BASELINE_REL') or str(baseline_file)
 anchors_rel = os.environ.get('BIND_ANCHORS_REL') or str(anchors_file)
 allowlist = set(x for x in os.environ.get('BIND_ALLOWLIST', '').split(',') if x)
@@ -406,14 +433,45 @@ if anchor_expected and anchor_covered != len(anchor_expected):
     if anchor_covered > len(anchor_expected):
         identity_errors.append('anchor-coverage-overflow')
 
-# ── 基线落盘（首次 --report）──────────────────────────────────────────────
+# ── 基线落盘（--write-baseline：首次冻结 / 终态快照 / 显式重建）──────────────
+# 三种写盘模式（其余情形一律不写，BASELINE_WRITTEN=0）：
+#   freeze   尚无基线且 live_handwritten 非空 —— 既有行为不变（--report 也允许自动落盘）
+#   terminal 基线存在且 live_handwritten 为空、无锚点漂移 —— 只按 baseline_order 重写
+#            class/code/line，行集合与顺序不变（#3037：终态再生成能力）
+#   rebuild  显式 --rebuild-anchors 且有漂移 —— 行集合 = live_handwritten（排序同 freeze）
+# 漂移（baseline_missing / handwritten_new）在未传 --rebuild-anchors 时绝不写盘，
+# 由 --check 继续判红（禁止默认吸收锚点漂移）。
 baseline_written = 0
-if mode != 'check' and bootstrap and not baseline_rows and live_handwritten:
+baseline_rebuilt = 0
+write_kind = ''
+if mode != 'check' and bootstrap:
+    if not baseline_rows and live_handwritten:
+        write_kind = 'freeze'
+    elif mode == 'write' and baseline_rows and not live_handwritten and not baseline_missing:
+        write_kind = 'terminal'
+    elif mode == 'write' and rebuild_anchors and (baseline_missing or handwritten_new):
+        write_kind = 'rebuild'
+
+write_rows = []
+if write_kind == 'freeze':
+    write_rows = sorted(live_handwritten, key=lambda s: (s['anchor'].split(':')[0], s['line']))
+elif write_kind == 'terminal':
+    write_rows = [by_anchor[a] for a in baseline_order if a in by_anchor]
+elif write_kind == 'rebuild':
+    write_rows = sorted(live_handwritten, key=lambda s: (s['anchor'].split(':')[0], s['line']))
+    baseline_rebuilt = 1
+
+if write_kind:
+    # 头注数字一律由本次写入派生（禁止写死绝对值；#2951 的 88/87 漂移由此根治）。
+    hdr_sites = len(write_rows)
+    hdr_ok = sum(1 for s in write_rows if s['cls'] == 'COMPLIANT_BINDMSG')
+    hdr_allow = sum(1 for s in write_rows if s['anchor'] in allowlist)
     lines = [
         '# bind-handwritten-baseline.txt — 手写绑定分支冻结基线（#2877 S1 / Rev.2）',
         '#',
-        '# 冻结基线（#2877 S1）；终态 HANDWRITTEN_OK=88；S2–S5 只允许把 class 迁移为',
-        '# COMPLIANT_BINDMSG（并同步 code/line 参考列），禁止改行集合（锚点集）。',
+        f'# 冻结基线（#2877 S1）；本次写入 HANDWRITTEN_BIND_SITES={hdr_sites} / HANDWRITTEN_OK={hdr_ok} / '
+        f'HANDWRITTEN_ALLOWLISTED={hdr_allow}；',
+        '# S2–S5 只允许把 class 迁移为 COMPLIANT_BINDMSG（并同步 code/line 参考列），禁止改行集合（锚点集）。',
         '#',
         '# 格式：<file:func>\t<class>\tcode=<n>\tline=<n>',
         '#   file  相对 backend/handlers 的文件名；func 为最近的前置 func 声明名',
@@ -428,8 +486,7 @@ if mode != 'check' and bootstrap and not baseline_rows and live_handwritten:
         '#   4. 只扫 backend/handlers（BIND_SCAN_ROOT 可覆盖）。',
         '#   5. 多行 condition 按 `{` 之前的完整条件文本判定 mixed。',
     ]
-    order = sorted(live_handwritten, key=lambda s: (s['anchor'].split(':')[0], s['line']))
-    for s in order:
+    for s in write_rows:
         lines.append(f"{s['anchor']}\t{s['cls']}\tcode={s['code'] or 0}\tline={s['line']}")
     baseline_file.parent.mkdir(parents=True, exist_ok=True)
     baseline_file.write_text('\n'.join(lines) + '\n')
@@ -484,6 +541,7 @@ print(f'BASELINE_DIFF={len(diff_rows)}')
 print(f'HANDWRITTEN_NEW={len(handwritten_new)}')
 print(f'ALLOWLIST_UNKNOWN={len(allowlist_unknown)}')
 print(f'BASELINE_WRITTEN={baseline_written}')
+print(f'BASELINE_REBUILT={baseline_rebuilt}')
 for err in identity_errors:
     print(f'IDENTITY_ERROR={err}')
 
@@ -506,6 +564,8 @@ for a, old, new in diff_rows:
     print(f'BASELINE_DIFF: {a} baseline={old} current={new}')
 if red_classes:
     print('RED: ' + ','.join(red_classes))
+if write_kind == 'rebuild' and not write_rows:
+    print('WARN:REBUILD_EMPTY')
 if baseline_rows:
     print(f'BASELINE_SOURCE={baseline_rel}')
 if anchor_rows:
@@ -516,7 +576,7 @@ PY
 }
 
 if [ "$MODE" = "--write-baseline" ]; then
-  BIND_BASELINE_BOOTSTRAP=1 scan report 1
+  BIND_BASELINE_BOOTSTRAP=1 scan write 1
   exit $?
 fi
 
@@ -530,7 +590,7 @@ if [ "$MODE" = "--self-test" ]; then
   fixture="$(mktemp -d "$ROOT/tmp/bind-selftest.XXXXXX")"
   trap 'rm -rf "$fixture"' EXIT
 
-  mkdir -p "$fixture"/{pure,clean,mixed,discard,reversed,falseattach,exitcode,allclean}/backend/handlers
+  mkdir -p "$fixture"/{pure,clean,mixed,discard,reversed,falseattach,exitcode,allclean,terminal,drift,rebuild}/backend/handlers
 
   # ① 纯手写 40001 + err.Error()（必须判 VIOLATION_PURE）
   cat > "$fixture/pure/backend/handlers/sample.go" <<'GO'
@@ -624,12 +684,63 @@ func NoBinding(c *gin.Context) {
 }
 GO
 
+  # ⑨ 终态重写（#3037）：clean handler + 旧基线行（class=VIOLATION_PURE）
+  #    --write-baseline 必须仍落盘（BASELINE_WRITTEN=1），只把 class/code/line 改成实测值
+  cat > "$fixture/terminal/backend/handlers/sample.go" <<'GO'
+package handlers
+
+func TerminalBind(c *gin.Context) {
+	var req struct{ Name string `json:"name"` }
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+}
+GO
+  printf '# fixture baseline\nsample.go:TerminalBind\tVIOLATION_PURE\tcode=40001\tline=1\n' \
+    > "$fixture/terminal/baseline.txt"
+
+  # ⑩ 锚点漂移：基线含一个已消失锚点 + 一个未登记的新手写站点
+  cat > "$fixture/drift/backend/handlers/sample.go" <<'GO'
+package handlers
+
+func DriftBind(c *gin.Context) {
+	var req struct{ Name string `json:"name"` }
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": err.Error()})
+		return
+	}
+}
+GO
+  printf '# fixture baseline\nsample.go:GoneHandler\tVIOLATION_PURE\tcode=40001\tline=1\n' \
+    > "$fixture/drift/baseline.txt"
+
+  # ⑪ 显式重建：同一 drift 夹具的副本，--rebuild-anchors 才允许重建锚点集
+  cp "$fixture/drift/backend/handlers/sample.go" "$fixture/rebuild/backend/handlers/sample.go"
+  cp "$fixture/drift/baseline.txt" "$fixture/rebuild/baseline.txt"
+
   run_fixture() { # <dir>
     BIND_SCAN_ROOT="$fixture/$1" \
     BIND_ANCHORS_FILE="$fixture/no-anchors.txt" \
     BIND_BASELINE_FILE="$fixture/no-baseline.txt" \
     BIND_BASELINE_BOOTSTRAP=0 \
       bash "${BASH_SOURCE[0]}" --report 2>&1
+  }
+  run_fixture_check() { # <dir> — 返回退出码，输出丢弃
+    local rc=0
+    BIND_SCAN_ROOT="$fixture/$1" \
+    BIND_ANCHORS_FILE="$fixture/no-anchors.txt" \
+    BIND_BASELINE_FILE="$fixture/$1/baseline.txt" \
+    BIND_BASELINE_BOOTSTRAP=0 \
+      bash "${BASH_SOURCE[0]}" --check >/dev/null 2>&1 || rc=$?
+    return "$rc"
+  }
+  run_fixture_write() { # <dir> [0|1 rebuild-anchors]
+    BIND_SCAN_ROOT="$fixture/$1" \
+    BIND_ANCHORS_FILE="$fixture/no-anchors.txt" \
+    BIND_BASELINE_FILE="$fixture/$1/baseline.txt" \
+    BIND_BASELINE_BOOTSTRAP=1 \
+      bash "${BASH_SOURCE[0]}" --write-baseline ${2:+--rebuild-anchors} 2>&1 || true
   }
   metric() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -1; }
 
@@ -667,6 +778,42 @@ GO
   clean_ok=0
   [ "$(metric "$clean_out" VIOLATION)" = "0" ] && [ "$(metric "$clean_out" BIND_SITES)" = "1" ] && clean_ok=1
 
+  # ⑨ 终态重写：BASELINE_WRITTEN=1 且写入行 class 迁移为实测 class
+  terminal_out="$(run_fixture_write terminal)"
+  terminal_write=0
+  if [ "$(metric "$terminal_out" BASELINE_WRITTEN)" = "1" ]; then
+    terminal_rows="$(awk -F'\t' '!/^#/ && NF {print $1"|"$2}' "$fixture/terminal/baseline.txt" 2>/dev/null | sort | paste -sd'|' -)"
+    [ "$terminal_rows" = "sample.go:TerminalBind|COMPLIANT_BINDMSG" ] && terminal_write=1
+  fi
+  terminal_check_rc=0
+  run_fixture_check terminal || terminal_check_rc=$?
+  # ⑩ 漂移默认不写盘（BASELINE_WRITTEN=0）且 --check 仍判红
+  drift_out="$(run_fixture_write drift)"
+  drift_no_write=0
+  [ "$(metric "$drift_out" BASELINE_WRITTEN)" = "0" ] && drift_no_write=1
+  drift_rc=0
+  run_fixture_check drift || drift_rc=$?
+  drift_red=0
+  [ "$drift_rc" = "1" ] && drift_red=1
+  # ⑪ 显式 --rebuild-anchors：BASELINE_REBUILT=1，重建行集合 == 实时手写锚点
+  rebuild_out="$(run_fixture_write rebuild 1)"
+  rebuild_ok=0
+  if [ "$(metric "$rebuild_out" BASELINE_REBUILT)" = "1" ] && \
+     [ "$(metric "$rebuild_out" BASELINE_WRITTEN)" = "1" ]; then
+    rebuild_rows="$(awk -F'\t' '!/^#/ && NF' "$fixture/rebuild/baseline.txt" 2>/dev/null | cut -f1 | sort | paste -sd'|' -)"
+    [ "$rebuild_rows" = "sample.go:DriftBind" ] && rebuild_ok=1
+  fi
+  # 头注不得写死绝对值：由本次写入派生（BIND_SITES=1 / OK=1），且不含历史硬编码 88
+  header_no_hardcode=0
+  header_block="$(sed -n '1,6p' "$fixture/terminal/baseline.txt" 2>/dev/null)"
+  if printf '%s\n' "$header_block" | grep -q 'HANDWRITTEN_BIND_SITES=1' && \
+     printf '%s\n' "$header_block" | grep -q 'HANDWRITTEN_OK=1' && \
+     ! printf '%s\n' "$header_block" | grep -q 'HANDWRITTEN_OK=88'; then
+    header_no_hardcode=1
+  fi
+  usage_flag=0
+  bash "${BASH_SOURCE[0]}" --help 2>/dev/null | grep -q -- '--rebuild-anchors' && usage_flag=1
+
   printf 'SELF_TEST_DETECTED=%d\n' "$detected"
   printf 'SELF_TEST_CLEAN=%d\n' "$allclean_rc"
   printf 'SELF_TEST_HANDWRITTEN_RED=%d\n' "$handed_red"
@@ -676,6 +823,13 @@ GO
   printf 'SELF_TEST_EXIT_VIOLATION=%d\n' "$exit_ok"
   printf 'SELF_TEST_BINDMSG_OK=%d\n' "$clean_ok"
   printf 'SELF_TEST_CLEAN_FIXTURE_EXIT=%d\n' "$clean_rc"
+  printf 'SELF_TEST_TERMINAL_WRITE=%d\n' "$terminal_write"
+  printf 'SELF_TEST_TERMINAL_CHECK=%d\n' "$terminal_check_rc"
+  printf 'SELF_TEST_DRIFT_NO_WRITE=%d\n' "$drift_no_write"
+  printf 'SELF_TEST_DRIFT_RED=%d\n' "$drift_red"
+  printf 'SELF_TEST_REBUILD=%d\n' "$rebuild_ok"
+  printf 'SELF_TEST_HEADER_NO_HARDCODE=%d\n' "$header_no_hardcode"
+  printf 'USAGE_FLAG=%d\n' "$usage_flag"
 
   status=0
   [ "$detected" = "1" ] || status=1
@@ -687,6 +841,13 @@ GO
   [ "$clean_ok" = "1" ] || status=1
   [ "$allclean_rc" = "0" ] || status=1
   [ "$clean_rc" = "0" ] || status=1
+  [ "$terminal_write" = "1" ] || status=1
+  [ "$terminal_check_rc" = "0" ] || status=1
+  [ "$drift_no_write" = "1" ] || status=1
+  [ "$drift_red" = "1" ] || status=1
+  [ "$rebuild_ok" = "1" ] || status=1
+  [ "$header_no_hardcode" = "1" ] || status=1
+  [ "$usage_flag" = "1" ] || status=1
   printf 'SELFTEST_EXIT=%d\n' "$status"
   exit "$status"
 fi

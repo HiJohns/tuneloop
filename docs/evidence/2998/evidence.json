@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "issue": 2998,
+  "build": "1.0.86e63f0",
+  "commit": "86e63f0a315aeef97d658572a4ee81cd6af0b50f",
+  "dirty": false,
+  "plan_sha256": "d030753ad8ad8cffcc824de314ca4b14d81b9a5dfc874fc01347b1619d97d9e3",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2998 (branch issue-2998, base origin/develop 7d6d05d88); Node v22.23.5 (nvm)；R1/R2/R3 为 node --test 纯函数与源码接线断言；R5 的 npx eslint + npm run build 经 ~/.config/opencode/scripts/heavy-run.sh 取 host 锁；无 Go/DB/外部服务依赖",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2998.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2998/R1-staff-role.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R1_TEST_EXIT=0`、`R1_STAFF_OID=1`、`R1_STAFF_TID=1`、`R1_STAFF_ROLE=1`、`R1_STAFF_OWNER=1`、`R1_CUSTOMER_USER=0`、`R1_NO_ROLE_NO_ORG=0`、`R1_GUEST=0`、`R1_MALFORMED=0`、`R1_NULL_TOKEN=0`、`R1_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：node --test 真值表全绿——oid/tid/STAFF/OWNER 四种员工形态判真，USER/无角色无组织/GUEST 判假，损坏 token（not-a-jwt、a.b.c、非法 base64）与 null/undefined/''/0/{} 均不抛异常且判假（fail-open 到后端门控）；R1_TEST_EXIT=0，10 项判据 token 全为期望值。",
+      "expected": "11 个 token 全为期望值",
+      "negative": "顾客 token 判成员工（`R1_CUSTOMER_USER` 非 0）或损坏 token 抛异常/判真（`R1_MALFORMED` 非 0、`R1_NULL_TOKEN` 非 0）→ 失败",
+      "negative_result": "反证：判据若误用 business_role 或把 GUEST 当员工，R1_GUEST/R1_CUSTOMER_USER 期望 0 会被打破；若对损坏 token 抛异常，node --test 的 assert.doesNotThrow 立即失败。修前基线（BASE_REF）无 utils/role.js，测试文件无法 import → 该行本身即修后新增能力。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2998.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2998/R2-wiring.txt"
+      ],
+      "assert": "exit 0；含 `R2_TEST_EXIT=0`、`R2_BASE_LACKS_STAFF_GATE=1`、`R2_BASE_LACKS_RESOLVER=1`、`R2_IMPORT_ROLE_UTIL=1`、`R2_TOKEN_SOURCE=1`、`R2_HINT_SOURCE_CODE_MAP=1`、`R2_BUTTON_DISABLED_BY_STAFF=1`、`R2_HINT_ELEMENT=1`、`R2_HANDLER_GUARD_BEFORE_POST=1`、`R2_CATCH_USES_RESOLVER=1`、`R2_BARE_GENERIC_GONE=1`、`R2_NAIVE_PREFIX_RED=1`、`R2_HINT_REMOVED_RED=1`、`R2_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：生产源码 8 项接线断言全真（import role util、token 来源 getToken、文案来源 ERROR_CODE_MAP[40312]、按钮 disabled 含 staffBlocked、data-testid=staff-order-blocked-hint 提示、if (staffBlocked) 索引先于 api.post('/user/orders')、catch 走 userFacingErrorMessage、无 message.error('创建订单失败') 直出）；BASE_REF=origin/develop 的修前页面 staffBlocked/isStaffRole 与 userFacingErrorMessage 命中均为 0 且被同一断言函数判红；两条注入片段（修前固定串版、删提示元素版）均判红。R2_TEST_EXIT=0，13 项判据 token 全为期望值。",
+      "expected": "14 个 token 全为期望值",
+      "negative": "任一接线缺失（守卫在 `POST` 之后、提示未渲染、`catch` 仍固定串）或两条注入片段未判红 → 失败",
+      "negative_result": "实测红样：① BASE_REF（修前页面）在同一断言函数下 evaluate().ok=false，R2_BASE_LACKS_STAFF_GATE/R2_BASE_LACKS_RESOLVER 均为 1；② 注入「固定串 + 无身份门控」片段 → R2_NAIVE_PREFIX_RED=1（ok=false，buttonDisabled/hintElement 均 0）；③ 注入「有守卫但删掉 Alert 提示」片段 → R2_HINT_REMOVED_RED=1（hintElement=0, ok=false）。三条负例覆盖「断言恒真」风险。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2998.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2998/R3-message.txt"
+      ],
+      "assert": "exit 0；含 `R3_TEST_EXIT=0`、`R3_403_IS_APIERROR=1`、`R3_MESSAGE_EQUALS_CODE_MAP=1`、`R3_MESSAGE_NOT_GENERIC=1`、`R3_PC_MOBILE_PARITY=1`、`R3_ASCII_NOT_LEAKED=1`、`R3_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：resolveHttpFailure(403, {code:40312}) 返回 kind=throw 且 error.name=ApiError、code=40312；userFacingErrorMessage(error,'创建订单失败') 返回 ERROR_CODE_MAP[40312]（≠ 兜底串），文案无 ASCII 技术串；后端已中文化的 message 形态经 L2 透传后结果一致；PC 与 mobile 源文件的 40312 字面量逐字相等。R3_TEST_EXIT=0，5 项判据 token 全为期望值。",
+      "expected": "7 个 token 全为期望值",
+      "negative": "403 不再抛 `ApiError`、文案回落「创建订单失败」、PC 与 mobile 字面量漂移、文案含 ASCII 技术串 → 失败",
+      "negative_result": "反证：若 403 不再抛 ApiError（传输层契约变更）→ R3_403_IS_APIERROR=0；若页面沿用固定串 → R3_MESSAGE_NOT_GENERIC=0；若任一端改文案 → R3_PC_MOBILE_PARITY=0；若透出 ASCII 技术串 → R3_ASCII_NOT_LEAKED=0。兜底边界另断言断网 TypeError 仍回落中文兜底串（不因透传改造把兜底也变成英文）。修前：页面 catch 直出固定串（R2_BASE_LACKS_RESOLVER=1），即本行断言的路径在修前不可达。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2998.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2998/R4-docs.txt"
+      ],
+      "assert": "exit 0；含 `R4_DOC_EXIT=0`、`R4_UI_SPEC_STAFF_GATE=1`、`R4_UI_SPEC_HINT_CODE=1`、`R4_UI_SPEC_NO_BARE_GENERIC=1`、`R4_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：docs/spec/ui/ui.md 新增 §3.30「PC 顾客域下单身份门控（#2964 / #2998）」——含身份判据（IsStaffContext 镜像、oid/tid、GUEST、禁 user_business_role）、ERROR_CODE_MAP[40312] 文案出口、以及「禁止回落固定串 + 必须经 userFacingErrorMessage」口径。三段断言均为 1，R4_DOC_EXIT=0。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "规格未写门控、未写 `ERROR_CODE_MAP[40312]` 出口、仍允许固定串兜底 → 失败",
+      "negative_result": "反证：删除 §3.30 标题/判据 → R4_UI_SPEC_STAFF_GATE=0；不写 ERROR_CODE_MAP[40312] → R4_UI_SPEC_HINT_CODE=0；只写「透传」而不写禁用固定串 → R4_UI_SPEC_NO_BARE_GENERIC=0。设计缺口正是本轮缺陷能在文档层隐身的原因。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2998.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2998/R5-lint-build.txt"
+      ],
+      "assert": "exit 0；含 `R5_ESLINT_ERRORS=0`、`R5_BUILD_EXIT=0`、`R5_BUILD_INDEX=1`、`R5_OK=1`；末行 `# RESULT=PASS`",
+      "actual": "PASS：三个改动文件 eslint 0 error（R5_ESLINT_ERRORS=0）；frontend-pc 生产构建 exit 0（R5_BUILD_EXIT=0，经 host 锁）并产出 frontend-pc/dist/index.html（R5_BUILD_INDEX=1）。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "eslint 出现 error（大于 0）或 `vite build` 非 0 / 未产出 `dist/index.html` → 失败",
+      "negative_result": "实测红样（本轮真实发生两次）：① 首版把 services/api.js 的 getToken 改成 export function 导致与文件末尾 export { getToken, ... } 重复 → eslint Parsing error「Duplicate export 'getToken'」、vite build 失败（Multiple exports with the same name），R5_ESLINT_ERRORS=1/R5_BUILD_EXIT=1/R5_BUILD_INDEX=0 → RESULT: FAIL；② 撤回该改动（getToken 早已导出）后重跑 → 0/0/1 → RESULT: PASS。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 2998 --summary-file docs/evidence/2998/work-summary.md --changed-files docs/evidence/2998/changed-files.txt --evidence-file docs/evidence/2998/evidence.json --report docs/evidence/2998/pre-ready-2998.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2998/pre-ready-2998.json"
+      ],
+      "assert": "`jq` 断言 `summary.result==\"PASS\"`、`summary.fail==0`、P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "actual": "PASS：pre-ready-check.sh 2998 全绿——P1/P2/P3/P6/P11/P12/P13/P14/P17/P19/P20 PASS，P5 由批次看板 #2450 覆盖；RESULT: PASS（exit 0），报告 docs/evidence/2998/pre-ready-2998.json。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行或 command/assert 漂移、P13 未 push、P14 provenance 失配、P5 `E_GATE_SCOPE_UNBOUND`）→ 失败",
+      "negative_result": "反证：若证据缺失/断言漂移 → P12 FAIL；未 push → P13 FAIL；产物 provenance 与 evidence.json 不一致 → P14 FAIL；plan 快照与 Accepted Plan 评论不一致 → P17 FAIL。本轮首跑确因 R6 自身产物尚未生成而 P12 报 artifact not found，生成报告后二次运行转 PASS（自引用行的两段式验证）。",
+      "pass": true
+    }
+  ]
+}

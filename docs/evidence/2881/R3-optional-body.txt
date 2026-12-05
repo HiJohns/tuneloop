@@ -1,0 +1,69 @@
+# build=1.0.ad7b064 # commit=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8 # dirty=false
+GENERATED_AT_HEAD=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+FIX_REF=ad7b0642489ea89f8bc3f0994157a5ef6aa146d8
+[heavy-lock] lock_acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 at_ms=1796378936390 wait_ms=66
+[heavy-lock] acquired scope=host slot=0 node=node-opencode-s36-p36-7e8c74 wait_ms=66
+[WARNING] No .env file found in common paths
+2026/12/04 10:09:01 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881 sslmode=disable
+2026/12/04 10:09:01 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881
+2026/12/04 10:09:02 [DB] Connected to database 'tuneloop_test_2881'
+=== RUN   TestBindMigration2881_OptionalBody
+2026/12/04 10:09:02 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881 sslmode=disable
+2026/12/04 10:09:02 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2881
+2026/12/04 10:09:02 [DB] Connected to database 'tuneloop_test_2881'
+
+2026/12/04 10:09:02 [32m/tmp/opencode/tuneloop/wt-2881/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[641.556ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "membership_levels", "coupons", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestBindMigration2881_OptionalBody/ORDER_PAY
+2026/12/04 10:09:03 [TenantScope][observe] auto-scope injected for table=orders (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/04 10:09:03 [31;1m/tmp/opencode/tuneloop/wt-2881/backend/handlers/order.go:796 [35;1mrecord not found
+[0m[33m[0.701ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = 'b3a9b7c1-9376-4903-a94d-fc70eee3bb4e' AND tenant_id = '915274f3-a2b8-438f-ac44-0a2eb4167e1f' AND user_id = '6e273981-e805-45b7-835e-f4d145ecbcf9' AND "orders"."tenant_id" = '915274f3-a2b8-438f-ac44-0a2eb4167e1f' ORDER BY "orders"."id" LIMIT 1
+=== RUN   TestBindMigration2881_OptionalBody/ORDER_RETURN
+
+2026/12/04 10:09:03 [31;1m/tmp/opencode/tuneloop/wt-2881/backend/handlers/order.go:974 [35;1mrecord not found
+[0m[33m[0.526ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = 'd5c38123-23d9-4afe-babf-bb609da0596b' AND "orders"."tenant_id" = '915274f3-a2b8-438f-ac44-0a2eb4167e1f' ORDER BY "orders"."id" LIMIT 1
+=== RUN   TestBindMigration2881_OptionalBody/ORDER_STAFF_CANCEL
+
+2026/12/04 10:09:03 [31;1m/tmp/opencode/tuneloop/wt-2881/backend/handlers/order.go:1338 [35;1mrecord not found
+[0m[33m[0.518ms] [34;1m[rows:0][0m SELECT * FROM "orders" WHERE id = 'be3804b0-1c6a-4a46-8435-007f076886db' AND "orders"."tenant_id" = '915274f3-a2b8-438f-ac44-0a2eb4167e1f' ORDER BY "orders"."id" LIMIT 1
+=== RUN   TestBindMigration2881_OptionalBody/AUTH_CALLBACK
+=== RUN   TestBindMigration2881_OptionalBody/SETTLEMENT_CONFIRM
+
+2026/12/04 10:09:03 [31;1m/tmp/opencode/tuneloop/wt-2881/backend/handlers/user_settlement.go:178 [35;1mrecord not found
+[0m[33m[0.710ms] [34;1m[rows:0][0m SELECT * FROM "settlements" WHERE order_id = '4bbd1186-e69f-4f06-b490-d41249005d5a' ORDER BY "settlements"."id" LIMIT 1
+2026/12/04 10:09:03 [TenantScope][observe] auto-scope injected for table=order_payment_records (add explicit scope, then set ExplicitTenantScopeOnly)
+2026/12/04 10:09:03 [TenantScope][observe] auto-scope injected for table=damage_reports (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/04 10:09:03 [31;1m/tmp/opencode/tuneloop/wt-2881/backend/handlers/user_settlement.go:873 [35;1mrecord not found
+[0m[33m[1.347ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = '4bbd1186-e69f-4f06-b490-d41249005d5a' AND "damage_reports"."tenant_id" = '915274f3-a2b8-438f-ac44-0a2eb4167e1f' ORDER BY created_at desc,"damage_reports"."id" LIMIT 1
+
+2026/12/04 10:09:03 [31;1m/tmp/opencode/tuneloop/wt-2881/backend/handlers/user_settlement.go:993 [35;1mrecord not found
+[0m[33m[0.444ms] [34;1m[rows:0][0m SELECT * FROM "damage_reports" WHERE lease_id = '4bbd1186-e69f-4f06-b490-d41249005d5a' AND "damage_reports"."tenant_id" = '915274f3-a2b8-438f-ac44-0a2eb4167e1f' ORDER BY "damage_reports"."id" LIMIT 1
+2026/12/04 10:09:03 [computeSettlement] order 4bbd1186-e69f-4f06-b490-d41249005d5a contract days unresolvable (lease_term=1, rent_days-derived=0) — segment model skipped, falling back to #1743
+2026/12/04 10:09:03 [TenantScope][observe] auto-scope injected for table=users (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/04 10:09:03 [31;1m/tmp/opencode/tuneloop/wt-2881/backend/services/membership_engine.go:143 [35;1mrecord not found
+[0m[33m[0.735ms] [34;1m[rows:0][0m SELECT * FROM "gift_policies" WHERE level_id = 0 AND is_active = true ORDER BY "gift_policies"."id" LIMIT 1
+=== NAME  TestBindMigration2881_OptionalBody
+    bind_migration_2881_test.go:538: OPT_CASES=5
+    bind_migration_2881_test.go:539: OPT_EOF_DEFAULT=5
+    bind_migration_2881_test.go:540: OPT_BAD_JSON_40002=5
+    bind_migration_2881_test.go:541: OPT_BINDMSG_CJK=5
+    bind_migration_2881_test.go:542: OPT_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2881_OptionalBody (0.93s)
+    --- PASS: TestBindMigration2881_OptionalBody/ORDER_PAY (0.00s)
+    --- PASS: TestBindMigration2881_OptionalBody/ORDER_RETURN (0.00s)
+    --- PASS: TestBindMigration2881_OptionalBody/ORDER_STAFF_CANCEL (0.00s)
+    --- PASS: TestBindMigration2881_OptionalBody/AUTH_CALLBACK (0.00s)
+    --- PASS: TestBindMigration2881_OptionalBody/SETTLEMENT_CONFIRM (0.03s)
+PASS
+ok  	tuneloop-backend/handlers	1.656s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796378943257 hold_ms=6867
+OPT_CASES=5
+OPT_EOF_DEFAULT=5
+OPT_BAD_JSON_40002=5
+OPT_BINDMSG_CJK=5
+OPT_SUBTESTS_FAIL=0
+GO_TEST_EXIT=0
+RESULT: PASS

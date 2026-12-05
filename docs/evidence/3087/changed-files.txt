@@ -1,0 +1,14 @@
+backend/handlers/invite_role_label_3061_test.go
+backend/handlers/merchant_name_resolve.go
+backend/handlers/staff_invite.go
+backend/handlers/staff_invite_pending_3087_test.go
+docs/spec/api/api.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/invite-merge-badge-3087.test.jsx
+frontend-mobile/scripts/page-smoke/weapp-profile-badge-3087.test.jsx
+frontend-mobile/src/components/JoinSiteModal.jsx
+frontend-mobile/src/pages-weapp/Profile.jsx
+frontend-mobile/src/pages/Profile.jsx
+frontend-mobile/src/utils/profileBadge.mjs
+frontend-mobile/src/utils/profileBadge.test.mjs
+scripts/verify-3087.sh

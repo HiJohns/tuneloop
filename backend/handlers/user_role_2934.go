@@ -26,7 +26,7 @@ import (
 // 以及未知角色一律放行（后端既有守卫继续兜底越界）。
 
 // siteAdminDirectCreateDenialMessage 是面向用户的固定中文文案，与
-// docs/spec/ui/ui.md §3.30 的 403 文案逐字一致。
+// docs/spec/ui/ui.md §3.31 的 403 文案逐字一致。
 const siteAdminDirectCreateDenialMessage = "仅商户管理员可创建/邀请，请提交申请"
 
 // siteAdminDirectCreateDenied 判定调用方是否为「只能申请、不能直建」的网点管理员。

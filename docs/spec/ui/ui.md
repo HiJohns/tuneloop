@@ -2,16 +2,18 @@
 
 > 版本: v2.4 (会员系统: 会员级别管理 + 返点配置 + 折扣政策 + 引导页 + 结算页 + 逾期告警)
 > 最后更新: 2026-09-11（§1.6 日期与时间显示规范·强制）
-> 覆盖度: 100% features.md
+> 覆盖度: 15/16 项（features.md）；未实现 1 项：白标化（后端 brand-config 契约已就绪，PC 渲染层未接入，#2956）
+> fence 示例代码首行若写文件路径，必须指向仓库中真实存在的文件；未实现的示例必须在首行标注 doc-example: illustrative 并写明原因（未实现/已废弃）与需求来源（scripts/check-doc-paths-3018.sh 校验）
 
 ---
 
 ## 一、设计原则
 
 ### 1.1 白标化适配 (White-labeling)
-- **BrandProvider**: 根据 `client_id` 动态加载品牌配置
-- **动态变量**: `--brand-primary`, `--brand-logo-url`
-- **覆盖范围**: 所有页面（小程序/PC）支持主题切换
+
+- **后端契约已就绪**：`GET /api/common/brand-config` 返回 `primary_color` / `logo_url` / `brand_name` / `support_phone`（契约见 `docs/spec/api/api.md` §3.1）。
+- **PC 渲染层当前未接入**：仓库内没有品牌配置 Provider 组件，也没有任何 `--brand-primary` / `--brand-logo-url` 的写入方；App 与页面均不读取该端点（原 `BrandProvider` + 未路由的 `pages/Login` 已删除：#2956）。
+- **接入渲染需先定义**：主题色 / Logo / 名称的落点（哪些页面）、品牌标识来源（`client_id` 或租户）、加载态与首屏阻塞策略——属产品/设计决策，定义后另立 Issue 实施。
 
 ### 1.2 状态色规范
 
@@ -386,8 +388,27 @@ setInterval(() => {
 | 分类宽度 | `windowWidth - 2*16 - 52`（375→291，320→236） |
 | 禁用 | 初始加载、排序加载中、空列表时禁用（灰显） |
 | 回顶 | 每次成功切换排序后列表回到顶部 |
-| 数据 | 价格模式全量 100/页按 `total` 翻页；默认模式 50/页无限滚动；失败回退原模式与原列表 |
+| 数据 | 价格模式带 `sort=price_asc\|price_desc` 服务端排序、50/页无限滚动；默认模式 50/页无限滚动；失败回退原模式与原列表 |
 | 跨分类 | 排序状态保留并按当前模式重载；页面重挂载恢复默认 |
+
+#### 首页分类行与默认分类（Home.jsx，#3080）
+
+吸顶分类行的首项与默认落点（H5 `pages/Home.jsx` 与 weapp `pages-weapp/Home.jsx` 同构）：
+
+| 项 | 规格 |
+|----|------|
+| 分类行首项 | 第一个一级分类（`parent_id` 为空、服务端 `sort` 升序的第一条）；**没有「全部」项** |
+| 默认落点 | 无 `category_id`（或该 id 已不在分类集合）进入 → 落到第一个一级分类，列表请求带 `category_id=<默认分类>` |
+| URL 语义（H5） | 默认分类**不写入** URL；主动点任一分类（含第一个）写 `?category_id=`；二级分类深链原样保留；失效 id 回落默认分类但不改写 URL |
+| 页面实例（weapp） | 无 URL，显式选择保存在页面实例 state：`switchTab` 返回保留，`reLaunch` 重新解析默认 |
+| 取数门控 | 分类请求未返回前**不发乐器请求**（含首屏与滚动触底的续页请求 `loadMore`，避免先拉全库再切分类的闪现）；分类行渲染 4 根 72×16 灰条占位，列表区复用既有骨架 |
+| 分类请求失败 | 回退全库（请求不带 `category_id`）+ 分类行右侧 `分类加载失败` 轻提示，列表照常可用 |
+| 分类集合为空 | 显示 `暂无分类`，**不发**乐器请求 |
+| 空态文案 | 分类内无乐器 → `该分类暂无可用乐器`；回退全库且为空 → `暂无乐器`（三分支不得合并） |
+| 二级菜单 | 保留 `← 返回 / 全部 / 子分类…`，点「全部」按父分类过滤（既有行为不变） |
+| 分页与排序 | 不变：默认 50/页无限滚动；价格模式 `sort=price_asc\|price_desc` 服务端排序 50/页 |
+
+> 取消「全部」= 用户不再有「浏览全库」入口（需求层变化，Owner 已确认）。
 
 #### 浮动购物车入口（Home.jsx，#2962）
 
@@ -694,7 +715,7 @@ setInterval(() => {
 - **员工上下文**：姓名下一行显示 `{商户名} · {网点名} · {职位}`（分隔符固定为 ` · `）。
 - **数据源**：`GET /users/me` 的 `tenant_name`（后端按组织锚链解析 `merchants.name`，锚链与歧义口径见 `docs/spec/api/api.md` §2.4.1，#2734）与 `site_name`（JWT `oid` → `sites.name`，#2449）；前端不得自拼组织查询。
 - **回退**：缺任一组织段 → 只显示另一项；两者都缺 → 只显示职位；**禁止**渲染 `undefined`/`null`，也禁止出现前导/尾随 ` · `。
-- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；`site_admin` **隐含 `site_member`**，不并列展示「管理员 · 员工」（#2838）；无匹配角色 → 员工；非员工 → 顾客。
+- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；`site_admin` **隐含 `site_member`**，不并列展示「管理员 · 员工」（#2838）；无匹配角色 → 员工；非员工 → 顾客。**#2849**：职位 = `role` ∪ 网点角色 ∪ `functional_roles`（单一 owner：`utils/identity.js`）；**商户级技师**（relation `role=repair_technician`、`fn_roles` 为空）显示「维修师傅」，不得回退成「员工」。
 - **双端一致**：H5（`pages/Profile.jsx`）与 weapp（`pages-weapp/Profile.jsx`）同文案、同顺序，统一由 `frontend-mobile/src/utils/identity.js` 的 `identityBadgeText()` 产出（禁止页面各自拼口径）。weapp 多身份顾客的「顾客」徽标 H5 无（H5 无 `login_contexts`），登记为 `docs/cases/h5-weapp-differences.md` A23。
 - **可见性（#2502 D6）**：徽标仅在员工上下文显示——JWT `role` 非空且非 `USER`/`GUEST`（与 weapp `isStaff`、后端 `GetBusinessRole` 同口径，`isStaffBadgeVisible()`）。遗留 token 即使 `oid`/`tid` 非空但 `role=USER`，两端都不得显示商户/网点名。
 
@@ -799,7 +820,7 @@ API 来源：
 1. 填写昵称/地址等 → 点击注册 → 创建 session 拿到 `session_id`；**实名证件前置校验**：身份证正/反面必填（#1924 取消学生证豁免）
 2. 已选图槽位通过 `uploadPending()` 上传到会话级匿名端点 `POST /auth/registration-sessions/:id/id-photo`（无 token）；**空槽返回 `skip` 不计失败**（#1845：修复「仅传身份证仍弹上传失败」误报）
 3. 真实上传失败 → 弹窗「{侧面}上传失败，可在注册后于『编辑资料』补传」[继续支付 / 重试]（**非静默**）
-4. 成功 → 跳转支付页；支付回调 `completeRegistrationFromSession` 将照片转入 `users` 表；支付完成后跳转核身页（**强制闭环**，见 §2.6.2a「注册后强制核身闭环」）
+4. 成功 → 跳转支付页；支付回调 `completeRegistrationFromSession` 将照片转入 `users` 表；支付完成后回首页并提示「可稍后完成实名认证」（不强制进入核身页，见 §2.6.2a-1）
 
 **按钮规范**: 提交按钮文本「注册并支付」（动词+宾语）；进行中「处理中...」（#1744 按钮规范）
 
@@ -832,6 +853,8 @@ API 来源：
 |------|------|------|
 | 已认证（`face_verified=true`） | ✅ 已认证（绿底）+ 姓名 + 身份证掩码（`110***********1234`）+ 认证方式 + 认证时间 | 无（信息变更需重新核身） |
 | 未认证 | 提示「实名信息将由平台审核后确认。请先上传身份证照片并提交自拍核身素材，平台员工审核通过后自动填写真实姓名与身份证号。」 | 无输入框、无人脸按钮（#1807：不再由顾客输入 real_name/id_card_no，不显示「发起人脸认证」） |
+
+**已认证卡片分行（#3071）**：`face_verified=true` 的四行（✅ 已认证 / 姓名 / 身份证掩码 / 认证时间）必须**逐行分列**——每行 `<Text>` 显式 `display:'block'`（weapp `<text>` 与 H5 Taro shim `<Text>`→`span` 默认都是 inline，不块级化会并作一行；且 `marginTop` 对 inline 元素垂直方向无效）；文案与顺序固定，**禁止**出现「已认证姓名：…身份证：…认证时间：…」连写。与 `docs/cases/id-photos.md`「编辑资料页实名提示（#2103 优化口径）」的「分行」条款同源，H5 与 weapp 共用同一 `.jsx`。
 
 **实名信息填写方**（#1807）：平台员工在 PC 实名审核队列根据身份证照核对填写 `real_name` + `id_card_no`（approve 时必填），落库后顾客端仅展示姓名 + 掩码身份证。
 
@@ -892,34 +915,60 @@ API 来源：
 - **H5 永远仅手动**（EID/FaceID 仅小程序）；
 - 能力未加载完成前显示 loading，不预渲染相机（避免无谓相机授权）。
 
-##### 2.6.2a-1 注册后强制核身闭环（#2202）
+**自动通道失败兜底（#3065）**：自动核身跳转失败（微信平台限制 / 目标小程序不可用 / 其他 fail）时，页面必须
+①把失败原因与「用户主动取消」区分开（取消仍提示「已取消核身」，其余不得表述为取消）；
+②展示失败卡片并提供「改走人工通道」按钮，点击后渲染既有手动采集通道（相机 + 自拍/视频 →
+`POST /api/user/face-capture` → 人工审核）；③两种状态都必须保留「返回」与「暂不实名认证？前往退出登录」出口（§2.6.2a-1）。
+默认（未失败）仍**仅显示自动核身**，不预先同时展示手动通道。
 
-支付完成后，用户必须提交人工核身材料（自拍+视频）才算完成注册闭环。未提交则账户受限。
+失败卡片文案（与实现逐字一致，不得拼接 `errMsg` 原文 / appid）：
+- 微信平台限制（`违规` / `not allowed` 等）→「微信提示该功能暂不可用，可改用人工通道完成实名认证」
+- 其他跳转失败（未知错误 / 目标小程序不可用）→「核身跳转失败，可重试或改用人工通道」
+- 按钮统一为「改走人工通道」
 
-**门控阈值**：
-- 拉回（强制）：`id_verify_status ∈ {none, uploaded, rejected}` → 全局拉回核身页
-- 放行：`{pending_review, verified}` → 不再拉回
+##### 2.6.2a-1 实名核身门控与退出（#2202 → #3006）
 
-**豁免规则**：
-- 仅纯顾客（`role==='USER' && !oid && !tid`）；员工/管理员豁免
-- 豁免页：`我的`(profile)、核身页(face-verify)、未登录/公开页
+**门控位置**：核身只在**履约入口**拦截——下单/支付命中 `40310` 时提示「请先完成实名认证」，并提供「去实名认证」与可关闭的退出路径（暂存结果如实告知，见下「下单/支付拦截口径」与 #3005）；`pending_review` 同样不可下单（必须 `verified`），但可自由浏览。
 
-**逃生通道**：核身页提供「暂不实名认证？前往退出登录」入口 → 跳「我的」页（weapp `switchTab`，H5 `navigate`），用户可登出。核身页保留系统返回（不禁用）。
+**下单/支付拦截口径（#3005）**：
 
-**下单/发货**：`pending_review` 只解除强制拉回，**不解除下单拦截**（必须 `verified`）。
+1. **先暂存，再询问**：命中 `40310` 时先 `POST /api/user/pending-orders` 暂存本次 payload，再弹**可关闭对话框**；
+2. **按 `data.reasons` 分流**：`no_id_photo` → 编辑资料；`not_verified` → 核身页；缺失或未知 → **编辑资料**（保守）；
+3. **文案必须与事实一致**：暂存失败时**不得声称「已为您暂存」**，提示「暂存失败，请稍后重试」；
+4. **取消不导航**：用户关闭对话框后停留当前页、表单与暂存订单保留；**会员费支付成功后**回首页并提示「可稍后完成实名认证」。
 
-**桌面微信**：阻断并提示「请用手机微信完成实名认证」（不降级）。
+**禁止条款**：**不得**因 `id_verify_status` 做全局 `redirect`（含关闭小程序重开后自动跳回核身页）；未实名用户可自由浏览、加购，只在履约入口被拦截。
+
+**核身页出口（#3006）**：核身页**任何状态都必须有可见出口**，无需先完成认证——5 类状态：
+
+| 状态类 | 覆盖分支 | 出口控件 |
+|---|---|---|
+| `loading` / 能力加载中 | 首次拉取状态、`/api/config` 能力未就绪 | 「返回」+「暂不实名认证？前往退出登录」 |
+| status-only（`verified` / 未上传证件照 / `pending_review`） | weapp 静态状态卡片 | 「返回」+「暂不实名认证？前往退出登录」 |
+| 自动核身表单（weapp `auto_enabled=true`） | 微信自动核身（E证通）表单 | 「返回」+「暂不实名认证？前往退出登录」 |
+| 桌面微信提示 | `platform ∈ {mac, windows}` | 「返回」+「暂不实名认证？前往退出登录」 |
+| 相机采集态 / 采集失败态 | idle→fail、摄像头错误 | 「返回」（采集态另有顶部逃生入口） |
+
+「返回」语义：栈内有上级 → `navigateBack`；无上级 → 回「我的」（**不得**无条件 `navigateBack`，#2238 框架错误）。
+
+**豁免规则（保留）**：仅纯顾客（`role==='USER' && !oid && !tid`）；员工/管理员豁免；桌面微信阻断相机采集并提示用手机微信（提示页须有出口）。
+
+**注册落地（#3006）**：注册/rebind 完成后**不**强制进入核身页——回首页并提示「可稍后完成实名认证」，用户可继续浏览。
 
 #### 2.6.2b 核身警告条（checkout / order-detail，#1787）
 
 **顾客侧警告条**（`id_verify_status != verified` 且订单未发货时展示，**不阻断提交**）:
 
+**实现归属（#3105）**：两端共用同一组件 `frontend-mobile/src/components/VerifyWarningBar.jsx`，以 `surface` 入参区分形态（`'checkout'` 默认 / `'order'`）；H5 `/checkout` 与 weapp 结算页（`pages-weapp/checkout`，单件 + 批量）展示同文案同操作，不各写一份提示条。
+
 | 位置 | 触发状态 | 文案 | 操作 |
 |------|---------|------|------|
-| `/checkout`（确认订单页） | none/uploaded/rejected | 「请先完成实名核身，以免影响发货」 | 「去核身」→ 编辑资料页 |
-| `/checkout`（确认订单页） | pending_review | 「实名认证审核中，请等待审核通过后再下单」（**不阻断提交**，但下单/发货被 40310 拦截） | 「查看审核状态」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | none | 「请先完成实名认证与证件上传后才能下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | uploaded | 「实名认证审核中，审核通过后才能下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | rejected | 「实名核身审核未通过，请重新采集后下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | pending_review | 「实名认证审核中，请等待审核通过后再下单」（**不阻断提交**，但下单/发货被 40310 拦截；#3105 实现） | 「查看审核状态」→ 编辑资料页 |
 | `/order/:id`（订单详情，未发货） | none/uploaded/rejected | 同 checkout | 同上 |
-| `/order/:id`（订单详情，未发货） | pending_review | 「实名认证审核中」 | — |
+| `/order/:id`（订单详情，未发货） | pending_review | 「实名认证审核中」（#3105 实现） | — |
 | `/order/:id`（已发货） | 任意 | 不展示（履约已开始） | — |
 | verified | 任意 | 无警告 | — |
 
@@ -1016,7 +1065,7 @@ API 来源：
 | 🪪 证件照管理 | `!isGuest` / 全员 | `/pages-weapp/profile/edit/index?section=id-photo` / `/profile/edit?section=id-photo`（定位到证件照区块） |
 | ✉️ 系统通知 | `!isGuest` / 全员 | `/pages-weapp/messages/index` / `/messages` |
 | 🧾 申请发票 | `!isStaff && !isGuest` / 顾客 | `/pages-weapp/invoice/index` / `/content?key=invoice` |
-| 🤝 加入商户 | **仅存在对我的 pending 定向邀请**（`pendingInvites.length > 0`；请求失败一律隐藏，#2216） | 打开 `JoinSiteModal`（列待接受邀请 → 一键接受，无需输入码） |
+| 🤝 加入商户 | **仅存在对我的 pending 定向邀请**（`pendingInvites.length > 0`；请求失败一律隐藏，#2216）；**行尾显示合并后的条目数角标**（#3087） | 打开 `JoinSiteModal`（按合并条目展示待接受邀请 → 一键接受，无需输入码） |
 | 💼 商务合作 | 全员 | `/pages-weapp/content/index?key=cooperation` / `/content?key=cooperation` |
 | 📞 联系我们 | 全员 | `/pages-weapp/content/index?key=contact_us` / `/content?key=contact_us` |
 | ℹ️ 关于 | 全员 | `/pages-weapp/about/index` / `/about` |
@@ -1026,6 +1075,8 @@ API 来源：
 > **证件照上传直达（#2239）**：人脸识别页「去上传身份证」不再仅回退，而是跳转「编辑资料 → 证件照」区块（`?section=id-photo` 自动滚动定位）；个人中心新增「🪪 证件照管理」入口，解决现有用户无独立上传入口的问题。
 >
 > **「加入商户」文案与条目展示（#2222）**：受邀人收到的是**商户**的邀请（注明网点）——入口/弹窗标题为「加入商户」；**网点级受邀条目**展示「商户名（网点名）· 角色」（`merchant_name` 由 `GET /user/invitations/pending` 下发；缺失时回退网点名）。显隐门控、🤝 图标、一键接受机制不变（#2216）。
+>
+> **「加入商户」合并条目与数量角标（#3087）**：「加入商户」行尾显示**合并后的条目数**角标；弹窗按合并条目展示——同一商户有网点级邀请时，商户级 `merchant_member` 不单独占一条（1 条网点级 = 1 个岗位条目），计数与「我的」tab 角标同口径（见 §2.20）。仅商户级邀请时保留 1 条「商户成员」；商户无法唯一解析（歧义/悬空网点）时不合并，两条各自展示。
 
 > **设置登录账号（#2446）**：weapp-only 页面 `pages-weapp/credentials/index`，仅当 `/users/me` 返回 `needs_credentials=true` 时在个人中心显示；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。
 
@@ -1091,6 +1142,12 @@ API 来源：
 - **下单校验**：
   - 未登录 → 跳转登录页，登录后返回购物车
   - 已登录 → 选中乐器进入结算页，调用批量下单 API
+  - **批量结算取数（#3108，用户可见契约；判定唯一源 `frontend-mobile/src/utils/checkoutSelection.mjs`，H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 共用同一份判定，禁止各写一份）**：
+    - 结算页只包含勾选项：购物车页写入快照 `cart_checkout`（`selected_ids` + 全量购物车指纹 `cart_sig`），结算页把 `selected_ids` 回流到**当前购物车行**（价格/租期取现值，**不得**直接使用快照内的条目副本）
+    - `cart_sig` 存在且与当前购物车不匹配（勾选后购物车变过）→ **整体退回全量**，不得「交集结算」
+    - 无快照（登录回跳 `post_auth_redirect=/checkout`、深链、历史链接）→ 全量
+    - 旧格式快照（只有 `items`，无 `selected_ids` / `cart_sig`）与当前购物车无交集 → 整体退回全量（与指纹不匹配同口径；购物车本身为空时仍为空态）
+    - 批量下单成功后两副本都删除 `cart_checkout`（H5 / weapp 同语义）；勾选 0 件时「去结算」保持 disabled
 - **数据持久化**：用户隔离存储：
   - 游客：key `cart`
   - 已登录：key `cart_{user_id}`
@@ -1118,6 +1175,7 @@ API 来源：
   - **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真）：只渲染**阻断视图**——保留页头「购物车」标题与返回，正文为「员工账户不支持购物车」+「请切换到顾客身份后使用」+「去首页」（标记 `data-testid="cart-staff-blocked"`）；**不渲染**条目、勾选框、「删除所选(N)」、「去结算」
   - **不清空**本地 `cart_{user_id}`：数据属同一自然人，切回顾客身份原样还在（隐藏 ≠ 删除）
   - **不自动跳转**：避免深链/登录回跳循环，阻断态即为稳定可断言页面
+  - **同一身份规则继续适用于 `/checkout` 与 `/payment`**（直链同样阻断，见 §2.14「身份可用范围（#2964）」与 §2.22「确认订单页身份可用范围（#2964）」）：入口隐藏不是安全边界，直链/历史链接/登录回跳必须落到同一阻断视图
 - **条目点击进详情**（#2963，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
   - 可点区域 = **封面图**、**识别码块**（SN + 等级/类别气泡）、**阶梯价格块**；点击进入该乐器的详情页
   - 跳转口径：H5 `navigate('/instrument?id=<instrument_id>')`；weapp `Taro.navigateTo({ url: '/pages-weapp/detail/index?id=<instrument_id>' })`（复用 `nav()` 映射，禁止第二套路径）
@@ -1125,6 +1183,13 @@ API 来源：
   - **`stock_status` 不门控浏览**：已租出行（封面带「已被租出」覆盖条）同样可进详情——进详情是只读动作，`#1659` 只禁选中与提交，详情页自身按 `isRentable` 关闭租赁/加购
   - 脏条目（缺 `instrument_id`/`id`）不导航（不得拼出 `?id=undefined`）
 - **识别码全文**（#2963）：标题列识别码（SN）不得单行省略，允许换行（`whiteSpace: 'normal'` + `wordBreak: 'break-all'`），长码即便无可断点也折行展示全文
+- **空购物车视觉规范**（#3073，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
+  - **水平同轴居中**：图标块（🛒 + 🎸 角标）、主文案「购物车还是空的」、行动链接「去逛逛」三者必须在同一垂直轴上居中对齐
+  - **容器盒模型**：空态容器必须 `boxSizing: border-box`（weapp 样式入口无 Tailwind preflight/`@tailwind base`，`width:100%` + 横向 `padding` 按 content-box 计算会溢出 48px、整块相对视口右移 24px）
+  - **主文案为块级盒**：`display:block` + `width:100%` + `textAlign:center`；**不得**只依赖父容器 `items-center`（`Text` 是内联元素，weapp 上盒内文字按平台默认 `text-align:left` 贴左，表现为「文字偏左 / 与图标不对齐」）
+  - **行动链接**：外层为满宽居中块（`width:100%` + `textAlign:center`），链接自身 `inline-block`，使 `border-b` 下划线仍贴合文字而非横贯整行
+  - 文案「购物车还是空的」/「去逛逛」、图标结构与点击行为（`handleGoHome` → 首页）均不变
+  - H5 与 weapp 同源：两端共用同一 `.jsx`，本条目是两端共同契约，不新增跨端差异
 
 ### 2.8 乐器详情页加入购物车
 
@@ -1141,6 +1206,12 @@ API 来源：
 - 点击加入 → 不弹窗、不跳转
 - 🛒 浮动图标执行 scale(1→1.25→1) 弹跳动画（300ms ease-in-out）
 - 图标仅顾客身份渲染（含角标数字）
+
+**信息卡展示（#2967）**（用户可见契约；H5 `pages/Detail.jsx` 与 weapp `pages-weapp/Detail.jsx` 各自实现、同口径）：
+- **标题** = `instrument.name || instrument.sn`，保持**单行省略**：H5 `truncate`、weapp `whiteSpace: 'nowrap'` + `textOverflow: 'ellipsis'`（#1842「标题与押金不交叠」契约不回退），测试锚点 `data-testid="detail-title"`
+- **「识别码」只读行**：信息卡内展示完整 `sn`（`data-testid="detail-sn"`），不得单行省略 → `whiteSpace: 'normal'` + `wordBreak: 'break-all'`；长码即便无可断点也必须折行展示全文
+- 公开详情接口 `GET /api/public/instruments/:id` **不返回 `name`** → 顾客端标题实际渲染 `sn`，因此该只读行是读全识别码的唯一路径
+- weapp 端该行使用**内联样式**（不依赖 Tailwind 任意值/变体类；`postcss wxsCompat` 会静默删除此类规则）
 
 ---
 
@@ -1394,6 +1465,15 @@ API 来源：
 
 **说明**: 完成支付后，乐器进入预订状态
 
+**身份可用范围（#2964，用户可见契约；H5 `frontend-mobile/src/pages/Payment.jsx` 与 weapp `frontend-mobile/src/pages-weapp/payment/Payment.jsx` 是两份独立实现，两端逐字一致）**:
+- **顾客 / 游客**：完整支付页（金额明细 / 优惠码 / 点数选择 / 支付按钮），既有行为不变
+- **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真，即 JWT `oid`/`tid` 非空或角色非 `USER`/`GUEST`）：
+  - 只渲染**阻断视图**：标题「员工账户不支持支付」+ 说明「请切换到顾客身份后使用」+ 动作「去首页」（`data-testid="payment-staff-blocked"` / `payment-staff-go-home`）
+  - **不渲染**支付按钮、金额明细、优惠码、点数选择
+  - 两个数据 effect 首行短路：员工态**不发** `/api/pay/calculate` 与 `/api/orders/:id/credit-status`
+  - **不自动跳转**（同 §2.7 口径）；weapp「去首页」用 `Taro.switchTab`（Home 是 tabBar 页）
+- 在途订单不受影响：**服务端支付链路不加身份门控**（同一自然人切回顾客身份可继续支付，见 `api.md` §6.2 说明与本页既有语义）
+
 
 ---
 
@@ -1514,14 +1594,17 @@ API 来源：
 
 ---
 
-### 2.20 移动端个人中心未读角标
+### 2.20 移动端个人中心角标（「我的」tab）
 
-**组件**: `frontend-mobile/src/pages/Profile.jsx` + `frontend-mobile/src/components/BottomNav.jsx`
+**组件**: `frontend-mobile/src/pages/Profile.jsx` + `frontend-mobile/src/pages-weapp/Profile.jsx` + `frontend-mobile/src/utils/profileBadge.mjs` + `frontend-mobile/src/components/BottomNav.jsx`
 
 **功能**:
 - `BottomNav` 新增 `badges` prop: `{ tabKey: number }`
-- 有未读时在图标右上角显示红圈数字（>99 显示 `99+`）
-- Profile.jsx 在页面加载、每次页面显示（weapp `useDidShow`）、以及收到事件总线 `unreadSync` 时获取未读数，传给 BottomNav 的 profile Tab
+- 有数字时在图标右上角显示红圈数字（>99 显示 `99+`）
+- **「我的」tab 数字 = 个人中心页可见数字徽标之和**（#3087 D3，两端共用纯函数 `profileBadgeTotal`）：
+  `未读消息 + 待处理邀请（合并条目数） + 待报价（仅 isStaff && isTech） + （顾客）待支付 + 服务中`；
+  **员工同样计入**（不再恒 0 —— 旧口径 `isStaff ? 0 : unreadCount` 已废止），订单计数只在顾客分支计入
+- Profile 在页面加载、每次页面显示（weapp `useDidShow` / H5 `useDidShow`）、以及收到事件总线 `unreadSync` 时刷新未读数，与邀请/订单/待报价徽标共同参与求和
 - `markRead` / `markAllRead`（消息中心）与打开详情自动已读（MessageDetail）成功后经 `eventBus.emit('unreadSync')` 即时同步未读角标（H5/weapp 双端）
 - 跳转消息列表后未读清零
 
@@ -1566,17 +1649,27 @@ API 来源：
 
 位置：单件在合计摘要行下方；批量在 TOTAL 卡内**分组明细之后、「暖心提示」之前**（同属合计摘要区域）。
 
+**确认订单页身份可用范围（#2964，用户可见契约；H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 是两份独立实现，两端逐字一致）**：
+
+- **顾客 / 游客**：完整确认订单页（地址表单 / 费用明细 / 提交订单），既有行为不变
+- **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真）：只渲染**阻断视图**——标题「员工账户不支持下单」+ 说明「请切换到顾客身份后使用」+ 动作「去首页」（`data-testid="checkout-staff-blocked"` / `checkout-staff-go-home`）；**不渲染**「提交订单」、地址表单、费用明细
+- 阻断在 `SingleCheckout` / `BatchCheckout` 挂载**之前**返回：员工态不发起地址/乐器/担保人请求
+- **不自动跳转**（同 §2.7 口径）；weapp「去首页」用 `Taro.switchTab`（Home 是 tabBar 页）
+- 服务端同规则：`POST /api/user/orders` 与 `/batch` 对员工上下文返回 `403` + `40312`（见 `docs/spec/api/api.md` §6.2 / §6.3）
+
 **归还页（ReturnConfirm.jsx，共享版即两端）**: 所有订单无条件显示：
 
 尊敬的顾客您好，感谢您选择云租吧的乐器，乐器寄回时请优先选择顺丰快递并保价，还原初始包装保护乐器，为保障您的权益，我们将第一时间查收并检验乐器状态，谢谢您，祝您生活愉快！
 
-**下单页协议提示（#2273）**: 单件/批量、H5 与 weapp 双副本的固定底栏「合计摘要与提交按钮之间」显示居中灰色纯文本（12px / `#a1a1aa` / `leading-relaxed` / 下外边距 8px）：
+**下单页协议提示（#2273）**: 单件/批量、H5 与 weapp 双副本的固定底栏「合计摘要与提交按钮之间」显示居中提示文本（13px / 字重 500 / 行高 20px / `#C21838` / 下外边距 8px），H5 与 weapp 同口径（共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的 `NOTICE_LEGAL`）：
 
 下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则
 
 为容纳该提示，内容区底部留白同步放大：单件 `pb-28 → pb-44`（weapp `112 → 176`）、批量 `pb-28 → pb-36`（weapp `112 → 144`）。
 
-**样式**: 红色（`text-red-500` / `#ef4444`）13px 中等字重，下单页在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前），归还页在订单信息卡之后。（#2273 协议提示为 12px 常规字重，与物流费提醒的 13px 中等字重区分）
+**样式**: 下单页物流费提示在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前），与协议提示共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同；H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 逐项一致（#3081 同时消除了 H5 原 16px 默认字号的漂移）。
+
+**归还页（未纳入 #3081）**: `ReturnConfirm.jsx` 的归还物流提醒在订单信息卡之后，仍为 `text-red-500`（`#ef4444`）中等字重、未显式设置字号（沿用默认），不随下单页口径变更；待同族辅助文案口径收口（#3084）后同步改写本行。
 
 **收货地址提交与保存（#2774）**: 下单页「使用新地址 + 勾选『设置为我的收货地址』」是核心下单流程里用户可见的承诺，必须**先校验、再保存、失败可见**（H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 两副本**同口径**，判断逻辑唯一实现在 `frontend-mobile/src/utils/addressFlow.mjs`）：
 
@@ -1618,7 +1711,7 @@ API 来源：
 
 > 三处交互（对应 R1/R3）：
 > 1. **证件上传页**（个人资料）：未上传身份证正反面时，第二证件上传入口禁用/提示「请先上传身份证正反面」
-> 2. **Checkout 下单被拦**：命中 `40310` → 确认弹窗「订单已为您暂存，完成实名认证后可继续提交」→ 写入待提交订单 → 跳 `/profile/edit`
+> 2. **Checkout 下单被拦**：命中 `40310` → **先暂存**（`POST /api/user/pending-orders`）→ 可关闭对话框（文案由真实暂存结果派生，暂存失败时不得声称「已为您暂存」）→ 用户确认后按 `data.reasons` 分流（`no_id_photo` → 编辑资料；`not_verified` → 核身页；缺失/未知 → 编辑资料），取消则零导航
 > 3. **系统消息 / 我的**：`id_verify`（实名通过/驳回）通知与其它类型一致，点击进入 `message-detail` 消息详情页（#2178 起）——`storage.open_pending_modal=1` 不再由消息置入；「待提交订单」弹层保留作为 Checkout 拦截（命中 40310 写入待提交订单）的续提入口，不再由消息点击自动触发。——**「我的」菜单中不再提供「待提交订单」菜单入口（#2174）**
 >    - **双端一致性（#2041 整改 / #2053 整改 / #2174 调整 / #2178）**：H5（`pages/Profile.jsx` 的 `PendingOrdersModal`）与 weapp（`pages-weapp/Profile.jsx` 独立实现）**均保留「待提交订单」弹层**（#2174 已移除「我的」菜单入口）。
 >    - 续提跳转：已实名 → `checkout?id=<instrument_id>&resume_pending=<pending_id>`（weapp 用 `/pages-weapp/checkout/index`）；未实名 → 个人资料编辑页。
@@ -1773,66 +1866,11 @@ API 来源：
 
 ---
 
-### 3.2 登录页 (`/login`)
+### 3.2 登录页（IAM OAuth 托管，#2956）
 
-**组件结构**:
-```tsx
-// pages/Login/index.tsx
-import { BrandProvider } from '@/components/BrandProvider';
-
-const LoginPage: React.FC = () => {
-  const { brandConfig, loading } = useBrandConfig();
-
-  if (loading) {
-    return (
-      <div className="redirect-transition">
-        <Spin size="large" />
-        <p>正在跳转至安全身份验证中心...</p>
-      </div>
-    );
-  }
-
-  return (
-    <BrandProvider config={brandConfig}>
-      <div className="login-container" style={{ '--brand-primary': brandConfig.primary_color }}>
-        <div className="login-box">
-          <img src={brandConfig.logo_url} className="brand-logo" alt="logo" />
-          <h1 className="brand-name">{brandConfig.brand_name}</h1>
-          <Button 
-            type="primary" 
-            size="large" 
-            onClick={redirectToIAM}
-            style={{ backgroundColor: 'var(--brand-primary)' }}
-          >
-            立即登录
-          </Button>
-        </div>
-      </div>
-    </BrandProvider>
-  );
-};
-```
-
-**BrandProvider 实现**:
-```tsx
-// components/BrandProvider/index.tsx
-import { ConfigProvider } from 'antd';
-
-const BrandProvider: React.FC<{ config: BrandConfig; children: React.ReactNode }> = ({ config, children }) => {
-  return (
-    <ConfigProvider
-      theme={{
-        token: {
-          colorPrimary: config.primary_color,
-          borderRadius: 6,
-        },
-      }}
-    >
-      {children}
-    </ConfigProvider>
-  );
-};
-```
+- **PC 无本地 `/login` 路由**：登录统一由 IAM OAuth 托管 —— `frontend-pc/src/App.jsx` 用 `buildIAMLoginURL()` 构造授权地址、`redirectToIAMLogin()` 跳转；会话超时同样重定向到 IAM。
+- **登录 UI 由 IAM（beaconiam）提供**：本仓不维护页面级登录组件。历史上存在的 `pages/Login/index.tsx` 与 `components/BrandProvider/index.tsx` 已删除（无路由、无挂载点、导入路径失效，属死代码）。
+- **品牌化（白标）**：后端 `GET /api/common/brand-config` 契约已就绪（`docs/spec/api/api.md` §3.1），但 PC 渲染层未接入。若产品需要品牌化登录入口，先按 §1.1 定义落点与加载态，再另立 Issue 实施。
 
 ---
 
@@ -1876,7 +1914,7 @@ const BrandProvider: React.FC<{ config: BrandConfig; children: React.ReactNode }
 
 **组件结构**:
 ```tsx
-// pages/Dashboard/index.tsx
+// frontend-pc/src/pages/Dashboard.jsx（示意片段：stats 为示例值，非逐行 as-built）
 import { Row, Col, Card, Statistic } from 'antd';
 import { useNavigate } from 'react-router-dom';
 
@@ -1969,9 +2007,11 @@ const Dashboard: React.FC = () => {
 
 ### 3.4 商家管理端 - 左侧边栏
 
+> 以下为菜单结构示意（条目与路由以 `frontend-pc/src/App.jsx` 为准）。
+
 **菜单结构**:
 ```tsx
-// layouts/MerchantLayout/menu.tsx
+// 菜单 owner：frontend-pc/src/App.jsx（菜单数组）+ frontend-pc/src/config/menuPermissions.js（权限判定）
 const merchantMenu = [
   {
     key: 'asset',
@@ -2058,9 +2098,11 @@ const merchantMenu = [
 
 ### 3.5 平台运营端 - 左侧边栏
 
+> 以下为菜单结构示意（条目与路由以 `frontend-pc/src/App.jsx` 为准）。
+
 **菜单结构**:
 ```tsx
-// layouts/AdminLayout/menu.tsx
+// 菜单 owner：frontend-pc/src/App.jsx（菜单数组）+ frontend-pc/src/config/menuPermissions.js（权限判定）
 const adminMenu = [
   {
     key: 'merchant',
@@ -2139,7 +2181,7 @@ const adminMenu = [
 
 **组件实现**:
 ```tsx
-// pages/PricingMatrix/index.tsx
+// doc-example: illustrative —— 未实现（仓库无 PricingMatrix 页面，/admin/pricing-matrix 未注册，现状为 /pricing/config 配置表单）；需求来源：features.md §三.2 全局计费规则「定价矩阵」
 import { Table } from 'antd';
 
 const PricingMatrix: React.FC = () => {
@@ -2282,7 +2324,7 @@ const EditableCell: React.FC = ({
 
 **组件实现**:
 ```tsx
-// pages/AssetTrail/index.tsx
+// doc-example: illustrative —— 已废弃（/admin/assets/:id/trail 未注册，能力由乐器详情页 ActivityLogTab 日志视图取代）；需求来源：features.md §三.5 资产全生命周期审计「流转轨迹」（能力已由日志视图交付，本页不实现）
 import { Timeline } from 'antd';
 import { ClockCircleOutlined, CheckCircleOutlined, ToolOutlined } from '@ant-design/icons';
 
@@ -2386,7 +2428,7 @@ const AssetTrail: React.FC = () => {
 
 **组件实现**:
 ```tsx
-// pages/AssetsMap/index.tsx
+// doc-example: illustrative —— 未实现（/admin/assets/map 未注册，仓库无地图组件/依赖）；需求来源：未立项（features.md 无对应功能行）
 import AMapLoader from '@amap/amap-jsapi-loader';
 
 const AssetsMap: React.FC = () => {
@@ -2505,7 +2547,7 @@ const markerStyle = `
 
 **组件实现**:
 ```tsx
-// components/ShadowUserBadge/index.tsx
+// doc-example: illustrative —— 未实现（前端无该组件，is_shadow 仅为后端字段）；需求来源：未立项（features.md 无对应功能行）
 import { Tooltip, Badge } from 'antd';
 
 interface ShadowUserBadgeProps {
@@ -2723,11 +2765,11 @@ const handleSyncUsersFromIAM = async () => {
 | business_role | 创建员工入口 | 创建类型 | 归属 | 条件字段 | 提交阻断 |
 |---------------|:---:|------|------|----------|----------|
 | `merchant_admin` / `system_admin` / `platform_staff` | ✅ | 商户直属员工（`merchant_direct`） | 商户根组织 | 职位 | — |
-| `site_admin` | ❌（**不提供创建入口**） | — | — | — | `blockedReason=role`；改为「网点成员管理」+「申请加入」（见 §3.30） |
+| `site_admin` | ❌（**不提供创建入口**） | — | — | — | `blockedReason=role`；改为「网点成员管理」+「申请加入」（见 §3.31） |
 | `site_member` | ❌ | — | — | — | `blockedReason=role`（fail-closed） |
 | 未知 / 空 `business_role` | ✅ | 商户直属员工（`merchant_direct`） | 商户根组织 | 职位 | —（后端角色守卫为权威，前端不劣化既有可用性） |
 
-  - **#2934（Owner 裁定，取代 #2766 的局部放宽）**：网点管理员**不得直接创建员工/账户**，只能「申请加入」→ 商户管理员审批并发邀请 → 用户接受 → 后台完成「绑定网点 + 分配角色」（`docs/cases/organization.md` O-06）。因此 `/staff` 对其**隐藏**「创建员工」「批量导入」，并**新增**「网点成员管理」「申请加入」两个入口（入口位置与弹窗字段见 §3.30）。
+  - **#2934（Owner 裁定，取代 #2766 的局部放宽）**：网点管理员**不得直接创建员工/账户**，只能「申请加入」→ 商户管理员审批并发邀请 → 用户接受 → 后台完成「绑定网点 + 分配角色」（`docs/cases/organization.md` O-06）。因此 `/staff` 对其**隐藏**「创建员工」「批量导入」，并**新增**「网点成员管理」「申请加入」两个入口（入口位置与弹窗字段见 §3.31）。
   - `site_admin` 无归属网点（`/users/me.site_id` 为空）：两个入口 `disabled`，页首 `warning` 提示「未找到您的归属网点，「网点成员管理」「申请加入」暂不可用。请让商户管理员在「网点管理 → 成员」中核对您的网点归属。」
   - 创建视图残留（直链/截图还原的 `viewMode='create'`）：无创建权限的角色进入即回落到列表，不留「能填但必被 403」的死表单；即使被强制打开，页首也提示 403 文案「仅商户管理员可创建/邀请，请提交申请」且提交禁用。
   - `site_admin` 不渲染「前往网点管理」提示与死链（无 `sys_perm bit10`，#2447）；该提示与跳转仅对 `merchant_direct` 路径且持有网点管理权限的角色显示
@@ -2784,10 +2826,10 @@ const handleSyncUsersFromIAM = async () => {
 **组件**: `frontend-pc/src/components/SiteMemberManagement.jsx`
 
 网点管理员在人员管理页面通过行内 `Select` 下拉为成员分配角色。下拉选项实时从 `GET /admin/roles` 获取：
-- 3 个标准角色（网点管理员/网点员工/维修工程师）
+- 2 个网点标准角色（网点管理员/网点员工）
 - 商户管理员创建的自定义角色（全商户可见）
 
-选择角色后调用 `PUT /sites/:id/members/:user_id`（body `{role}`）实时更新；角色下拉来源 `GET /admin/roles`（过滤 `site_admin`/`site_member`/`repair_technician`）。
+选择角色后调用 `PUT /sites/:id/members/:user_id`（body `{role}`）实时更新；角色下拉来源 `GET /admin/roles`（过滤 `site_admin`/`site_member`）。**#2849**：网点角色下拉**不再包含** `repair_technician`（维修师傅是商户级角色）；技师由「人员管理 → 创建成员 → 维修师傅」（`user_type=repair_technician`）创建，网点域写入技师一律 `400` + `40002`。
 
 ---
 
@@ -3599,11 +3641,12 @@ const handleSyncUsersFromIAM = async () => {
 |----------|------|----------|
 | `AssetCard` | 资产卡片展示 | 小程序/PC |
 | `OwnershipProgressBar` | 租转售进度条 | 小程序/PC |
-| `BrandProvider` | 白标化主题注入 | PC |
 | `ShadowUserBadge` | 影子用户标识 | PC |
 | `PricingMatrixGrid` | 定价矩阵网格 | PC |
 | `AssetTimeline` | 资产流转时间轴 | PC |
 | `AssetsMap` | 资产分布地图 | PC |
+
+> 上表 6 个原子组件为 v2.0 设计稿清单，当前仓库均未实现（§4.2 / §4.3 的示例已标注「示意」）。
 
 ---
 
@@ -3611,7 +3654,7 @@ const handleSyncUsersFromIAM = async () => {
 
 **小程序实现**:
 ```html
-<!-- components/AssetCard/index.wxml -->
+<!-- doc-example: illustrative —— 未实现（仓库无 AssetCard 组件目录）；需求来源：未立项（features.md 无对应功能行） -->
 <view class="asset-card {{className}}">
   <image class="card-cover" src="{{coverImage}}" mode="aspectFill" />
   <view class="card-info">
@@ -3630,7 +3673,7 @@ const handleSyncUsersFromIAM = async () => {
 
 **PC 端实现**:
 ```tsx
-// components/AssetCard/index.tsx
+// doc-example: illustrative —— 未实现（仓库无 AssetCard 组件目录）；需求来源：未立项（features.md 无对应功能行）
 import { Card } from 'antd';
 
 interface AssetCardProps {
@@ -3716,7 +3759,7 @@ const AssetCard: React.FC<AssetCardProps> = (props) => {
 
 **小程序实现**:
 ```html
-<!-- components/OwnershipProgressBar/index.wxml -->
+<!-- doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明） -->
 <view class="ownership-progress">
   <view class="progress-ring" style="--progress: {{progress}}%">
     <text class="progress-text">{{accumulated}}/{{total}} 个月</text>
@@ -3739,7 +3782,7 @@ const AssetCard: React.FC<AssetCardProps> = (props) => {
 
 **PC 端实现**:
 ```tsx
-// components/OwnershipProgressBar/index.tsx
+// doc-example: illustrative —— 未实现（仓库无 OwnershipProgressBar 组件目录，租转售进度条未实现）；需求来源：features.md §一.5 个人中心「租约管理」租转售进度条（电子证书见同节「资产所有权」电子所有权转移证明）
 import { Progress, Button } from 'antd';
 
 interface OwnershipProgressBarProps {
@@ -3792,25 +3835,29 @@ const OwnershipProgressBar: React.FC<OwnershipProgressBarProps> = (props) => {
 
 ## 五、Features.md 覆盖率验证
 
-| 功能模块 | 功能点 | 小程序 | PC端 | 覆盖率 |
-|----------|--------|--------|------|--------|
-| **注册登录** | 微信快捷登录 | ✅ | ✅ | 100% |
-| **乐器租赁** | 分类列表/详情/阶梯定价/租期折扣 | ✅ | ✅ | 100% |
-| **订单支付** | 免押金/首期汇总/协议签署 | ✅ | ✅ | 100% |
-| **维保服务** | 在线维修/工单追踪/服务包查询 | ✅ | ✅ | 100% |
-| **个人中心** | 租约管理/收藏/地址 | ✅ | - | 100% |
-| **租转售** | 进度条/电子证书 | ✅ | ✅ | 100% |
-| **商家管理** | 设备台账/库存监控/所有权监控 | - | ✅ | 100% |
-| **租赁管理** | 租约台账/逾期预警 | - | ✅ | 100% |
-| **维保调度** | 工单管理/报价中心 | - | ✅ | 100% |
-| **财务结算** | 佣金明细/流水报表 | - | ✅ | 100% |
-| **平台治理** | 商家准入/RBAC/定价矩阵/押金监管 | - | ✅ | 100% |
-| **资产审计** | 流转轨迹/统计大屏 | - | ✅ | 100% |
-| **增强功能** | LBS网点地图/服务包对比/免押开关 | ✅ | - | 100% |
-| **管理增强** | 调拨申请/全网资产地图/Timeline | - | ✅ | 100% |
-| **技术增强** | 白标化BrandProvider/影子用户标识 | ✅ | ✅ | 100% |
+> **口径（能力面）**：本表每一「行」= 一个能力面（允许替代实现，但必须在「依据」列写明替代路径）；「依据」取值只能是四类：`evidence:<path>`（已 as-built 交付且路径真实存在，页面类须已注册路由）、`partial:<path>`（仅部分交付或有替代实现，须在功能点列写明缺哪项）、`missing:#N` / `missing:unfiled`（未交付，且已有／尚无需求 Issue）。覆盖率必须与依据自洽：`evidence:` ⇔ `100%`、`partial:` ⇔ 非 `100%`、`missing:*` ⇔ `0%`／`未实现`。平台列：`✅` = 该端已交付该行能力、`⚠️` = 仅部分／替代实现、`-` = 无实现或不适用。
+> **与 `docs/spec/features.md` 的关系**：`features.md` 的 16 行是**功能清单**（需求口径）；本表 16 行是同一组能力的 **as-built 交付核对**（能力口径，允许替代实现）。两表口径不得混用。
 
-**总体覆盖率: 100%**
+| 功能模块 | 功能点 | 小程序 | PC端 | 覆盖率 | 依据 |
+|----------|--------|--------|------|--------|------|
+| **注册登录** | 微信快捷登录（PC 为 IAM OAuth 账号登录，无微信快捷登录） | ✅ | ⚠️ | 50% | partial:frontend-mobile/src/pages-weapp/login/Login.jsx |
+| **乐器租赁** | 分类列表/详情/阶梯定价/租期折扣 | ✅ | ✅ | 100% | evidence:frontend-mobile/src/pages/Home.jsx |
+| **订单支付** | 免押金/首期汇总/协议签署 | ✅ | ✅ | 100% | evidence:frontend-mobile/src/pages/Checkout.jsx |
+| **维保服务** | 在线维修/工单追踪/服务包查询（服务包仅 PC 财务配置项，移动端无查询入口） | ✅ | ⚠️ | 67% | partial:frontend-mobile/src/pages/MyRepairs.jsx |
+| **个人中心** | 租约管理/收藏（无实现）/地址 | ✅ | - | 67% | partial:frontend-mobile/src/pages/Profile.jsx |
+| **租转售** | 进度条/电子证书（均无实现） | - | - | 0% | missing:unfiled |
+| **商家管理** | 设备台账/库存监控/所有权监控（`AssetAuditDashboard.jsx` 未注册路由，不可达） | - | ⚠️ | 67% | partial:frontend-pc/src/pages/AssetAuditDashboard.jsx |
+| **租赁管理** | 租约台账/逾期预警 | - | ✅ | 100% | evidence:frontend-pc/src/pages/LeaseLedger.jsx |
+| **维保调度** | 工单管理/报价中心 | - | ✅ | 100% | evidence:frontend-pc/src/pages/admin/repair/MerchantRepairList.jsx |
+| **财务结算** | 佣金明细（无实现）/流水报表（`/admin/billing` 账单报表） | - | ⚠️ | 50% | partial:frontend-pc/src/pages/admin/billing/BillingDashboard.jsx |
+| **平台治理** | 商家准入/RBAC/定价矩阵（以配置表单实现，非矩阵视图）/押金监管（`DepositFlow.jsx` 未注册路由） | - | ⚠️ | 75% | partial:frontend-pc/src/pages/admin/pricing/MerchantPricingConfig.jsx |
+| **资产审计** | 流转轨迹（由乐器详情日志视图替代）/统计大屏（`AssetAuditDashboard.jsx` 未注册路由） | - | ⚠️ | 50% | partial:frontend-pc/src/pages/admin/instrument/Detail.jsx |
+| **增强功能** | LBS网点地图（无实现）/服务包对比（无实现）/免押开关 | ✅ | - | 33% | partial:frontend-mobile/src/utils/depositWaiver.js |
+| **管理增强** | 调拨申请/全网资产地图/Timeline（均无实现） | - | - | 0% | missing:unfiled |
+| **技术增强** | 影子用户标识（两端均无实现） | - | - | 0% | missing:unfiled |
+| **技术增强** | 白标化（后端 `brand-config` 契约已就绪，PC 渲染层未接入，#2956） | - | - | 未实现（规划中） | missing:#2956 |
+
+**总体覆盖率: evidence: 4 项 / partial: 8 项 / missing: 4 项 = 16 项（行 = 能力面，含替代实现；口径见本节开头）**
 
 ---
 
@@ -3818,63 +3865,18 @@ const OwnershipProgressBar: React.FC<OwnershipProgressBarProps> = (props) => {
 
 ### 6.1 Lin-IAM 白标化适配
 
-**前端实现**:
-```typescript
-// hooks/useBrandConfig.ts
-import { useEffect, useState } from 'react';
-import { getBrandConfig } from '@/api/common';
+**当前状态（真实口径，2026-12-03 核验；口径与 §1.1 / §3.2 一致，#2956）**:
 
-interface BrandConfig {
-  primary_color: string;
-  logo_url: string;
-  brand_name: string;
-  support_phone: string;
-}
-
-export const useBrandConfig = (clientId: string) => {
-  const [config, setConfig] = useState<BrandConfig | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadConfig = async () => {
-      try {
-        const { data } = await getBrandConfig(clientId);
-        setConfig(data);
-        // 注入CSS变量
-        document.documentElement.style.setProperty('--brand-primary', data.primary_color);
-      } catch (error) {
-        console.error('加载品牌配置失败:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadConfig();
-  }, [clientId]);
-
-  return { brandConfig: config, loading };
-};
-```
-
-**小程序实现**:
-```javascript
-// utils/brand.js
-export const loadBrandConfig = (clientId) => {
-  return new Promise((resolve, reject) => {
-    wx.request({
-      url: `${API_BASE}/api/common/brand-config`,
-      data: { client_id: clientId },
-      success: (res) => {
-        const config = res.data.data;
-        // 存储到全局
-        getApp().globalData.brandConfig = config;
-        resolve(config);
-      },
-      fail: reject,
-    });
-  });
-};
-```
+- **后端契约已就绪**：`GET /api/common/brand-config` 返回 `primary_color` / `logo_url` / `brand_name` / `support_phone`，契约见 `docs/spec/api/api.md` §3.1。该端点是公共接口，任何接入方可直接使用。
+- **前端渲染层未接入**：
+  - PC：仓库内**没有**品牌配置 Provider / Hook，也没有任何 `--brand-primary` / `--brand-logo-url` 的写入方（原 `components/BrandProvider` 已删除，#2956）；`App.jsx` 与各页面均不读取该端点。`text-brand-primary` / `bg-brand-primary` 等类名来自 `frontend-pc/tailwind.config.js` 的静态 `brand.*` 令牌，与品牌配置无关。
+  - 小程序 / H5：**没有**品牌配置加载器文件，也没有 `getApp().globalData.brandConfig` 之类的全局写入方。
+  - 已删除的历史文件：`frontend-pc/src/components/BrandProvider/index.tsx`、`frontend-pc/src/pages/Login/index.tsx`（无挂载点 / 无路由 / 导入路径失效）。
+- **接入前需先定义**（产品/设计决策，定义后另立 Issue 实施）：
+  1. 品牌标识来源：`client_id` 还是租户；
+  2. 注入范围：主题色 / Logo / 品牌名 / 客服电话分别落在哪些页面（PC / H5 / 小程序各自的范围）；
+  3. 加载态：是否阻塞首屏、请求失败时的兜底色（当前为 Tailwind 静态令牌）。
+- **本节约束**：本节只描述仓库内真实存在的能力，不得再给出「已实现」性质的代码示例；任何示例必须指向仓库内真实文件，否则删除。此前本节的两段虚构实现（PC Hook 注入 CSS 变量、小程序全局缓存）正是 #2956 返工的根因。
 
 ---
 
@@ -3892,8 +3894,6 @@ components/
 │   ├── index.tsx
 │   ├── index.wxml
 │   └── index.wxss
-├── BrandProvider/                # 白标化提供者
-│   └── index.tsx
 ├── ShadowUserBadge/              # 影子用户标识
 │   └── index.tsx
 ├── PricingMatrixGrid/            # 定价矩阵网格
@@ -4028,6 +4028,42 @@ components/
 - **数据源**：`GET /api/admin/repair-services`（**授权范围=商户组织**，网点账号后端返回空）
 - **交互**：状态筛选 + 起止时间（默认近 30 天，前端控制）+ 分页；列：编码/状态/顾客(脱敏)/维修师/报价合计/已付/待补缴/创建时间/更新时间/详情
 
+### 3.30 PC 顾客域下单身份门控（#2964 / #2998）
+
+**适用页面**：PC `/instruments/:id`（`frontend-pc/src/pages/InstrumentDetailUser.jsx`）——「立即租赁」属**顾客域下单**动作。
+
+**身份判据**（唯一 owner `frontend-pc/src/utils/role.js::isStaffRole`，镜像后端 `middleware.IsStaffContext`）：
+- **员工** = JWT `oid`/`tid` 非空，或 `role` 非空且非 `USER`/`GUEST`（含遗留 `USER + oid` 形态）
+- **顾客** = 其余（`role=USER` 且无 `oid`/`tid`）；`GUEST` 为匿名访客，按顾客处理
+- **禁止**用 `user_business_role`（#2686 业务角色口径；缓存缺失时回落 `site_member` 会把顾客误判为员工）
+- 判据 **fail-open**：token 缺失/过期 → 判顾客，最终由后端门控（403 + 40312）兜底
+
+**员工可见形态**：
+- 「立即租赁」按钮 **禁用**，并在按钮下方展示 `ERROR_CODE_MAP[40312]`（「员工账户不支持下单，请切换到顾客身份后使用」；文案唯一 owner = `services/errorMessages.js`，页面不得另写字面量）
+- `handleRent` 前置守卫必须**先于** `POST /api/user/orders`：即使按钮被绕过（Modal / 键盘 / 未来入口）也不发起请求
+
+**错误出口**：
+- `POST /api/user/orders` 的 403/40312 文案必须经 `userFacingErrorMessage(error, '创建订单失败')`（#2609）透传；**禁止**回落固定串「创建订单失败」——该串只用于非 `ApiError`（断网/跨域）场景
+
+### 3.31 人员创建/邀请与重置入口（#2448，#2934 落地）
+
+| 角色 | `/staff` 可见入口 |
+|---|---|
+| 商户管理员 | 创建员工、批量导入、邀请、直属成员管理 |
+| 网点管理员 | **仅**「网点成员管理」「申请加入」；不显示创建/批量导入/邀请/直属 |
+| 网点成员 | 无管理入口 |
+
+**入口落地（#2934，唯一实现）**
+
+- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
+- 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
+- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）→ 弹出「是否提出加入申请？」确认框（`40311` 走 HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定；`40911` 走 HTTP 409 结果对象的响应分支；两条路径详见 §3.28.4）。
+- 「申请加入」= `components/SiteMemberApplyModal.jsx`，字段 **手机号或邮箱（必填）/ 角色（默认网点员工，可选网点管理员）/ 备注（选填）**——**无姓名、无网点字段**（后端 `POST /api/sites/:id/members/apply` 的契约只有 `{identifier, role, note}`，网点取自路径参数，申请人 = 当前登录的网点管理员）。提交成功提示「已提交申请，等待商户管理员审批」；`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」（不用 3 秒 toast）；其它失败原样透出后端中文 `message`。
+- 网点管理员提交申请后状态为 `pending_approval`，由商户管理员在「邀请管理」审批（同意 → 发邀请 → 被邀请人接受 → 自动绑定网点 + 分配角色）。
+- 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
+- 无邮箱重置：行内与批量使用同一弹窗——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；不得出现「去补充邮箱」或假成功。
+- 403 文案（固定，逐字）：「仅商户管理员可创建/邀请，请提交申请」。触发面：`site_admin` 调 `POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`（见 `docs/spec/api/api.md` §10.18.1「业务角色门控」）。
+
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 
 ### 8.1 结算页三档
@@ -4050,28 +4086,10 @@ components/
 - **「无需评测」终态**（#2980，只可能出现在历史非 payscore 零押金单）：`requires_assessment=false` 时展示「本单无需信用评测，可直接支付」，主按钮为「返回继续支付」，且**不得**自动补建评测（后端必返回 `40002`）。
 - **失败出口**（#2980）：发起评测失败（`40002` / `502` / 状态拉取失败）时必须提供可点的「返回订单」出口，禁止只留 disabled 按钮。
 - `pending` 且未 `approved` 时**不得**展示「返回继续支付」（否则二次死路），该状态只允许拉起评测或返回订单。
+- **支付截止提示的可见性（#3072）**：仅「仍需评测且订单仍在支付窗口」（`credit_state` 为 `pending` 或未发起，且 `order_status=reserved`）时展示「请在 HH:MM（约 N 分钟）前完成信用评测与支付，超时订单将自动取消」；`credit_state=approved` / `rejected` / `expired` 与 `requires_assessment=false` 时**不得**再出现该倒计时（`approved` 只保留「评测通过」状态行 + 「返回继续支付」主按钮），因为 `payment_deadline` 在支付成功后并不清空。判定收敛在 `frontend-mobile/src/utils/creditFlow.mjs::shouldShowPaymentDeadlineHint`（页面禁止内联第二份状态门槛）。
 
 ### 8.4 H5 / weapp 差异
 
 - weapp：小程序内通过 `wx.openBusinessView` 拉起支付分服务单。
 - H5：`jweixin` + 微信 JSAPI 的支付分拉起**待 v2（D6）**，当前 H5 不展示支付分入口；微信外浏览器不支持时降级为普通支付并提示。
 - 两端差异登记见 `docs/cases/h5-weapp-differences.md`。
-
-### 3.30 人员创建/邀请与重置入口（#2448，#2934 落地）
-
-| 角色 | `/staff` 可见入口 |
-|---|---|
-| 商户管理员 | 创建员工、批量导入、邀请、直属成员管理 |
-| 网点管理员 | **仅**「网点成员管理」「申请加入」；不显示创建/批量导入/邀请/直属 |
-| 网点成员 | 无管理入口 |
-
-**入口落地（#2934，唯一实现）**
-
-- 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
-- 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
-- 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）→ 弹出「是否提出加入申请？」确认框（`40311` 走 HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定；`40911` 走 HTTP 409 结果对象的响应分支；两条路径详见 §3.28.4）。
-- 「申请加入」= `components/SiteMemberApplyModal.jsx`，字段 **手机号或邮箱（必填）/ 角色（默认网点员工，可选网点管理员）/ 备注（选填）**——**无姓名、无网点字段**（后端 `POST /api/sites/:id/members/apply` 的契约只有 `{identifier, role, note}`，网点取自路径参数，申请人 = 当前登录的网点管理员）。提交成功提示「已提交申请，等待商户管理员审批」；`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」（不用 3 秒 toast）；其它失败原样透出后端中文 `message`。
-- 网点管理员提交申请后状态为 `pending_approval`，由商户管理员在「邀请管理」审批（同意 → 发邀请 → 被邀请人接受 → 自动绑定网点 + 分配角色）。
-- 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
-- 无邮箱重置：行内与批量使用同一弹窗——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；不得出现「去补充邮箱」或假成功。
-- 403 文案（固定，逐字）：「仅商户管理员可创建/邀请，请提交申请」。触发面：`site_admin` 调 `POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`（见 `docs/spec/api/api.md` §10.18.1「业务角色门控」）。

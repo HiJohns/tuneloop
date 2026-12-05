@@ -1,0 +1,6 @@
+# build=1.0.86e63f0 # commit=86e63f0a315aeef97d658572a4ee81cd6af0b50f # dirty=false
+R5_ESLINT_ERRORS=0
+R5_BUILD_EXIT=0
+R5_BUILD_INDEX=1
+R5_OK=1
+# RESULT=PASS

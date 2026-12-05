@@ -1,0 +1,13 @@
+docs/spec/ui/ui.md
+docs/evidence/3071/R1-render-lines.txt
+docs/evidence/3071/R2-weapp-artifact.txt
+docs/evidence/3071/R3-docs.txt
+docs/evidence/3071/R4-editprofile-regression.txt
+docs/evidence/3071/changed-files.txt
+docs/evidence/3071/evidence.json
+docs/evidence/3071/plan.md
+docs/evidence/3071/work-summary.md
+docs/evidence/3071/pre-ready-3071.json
+frontend-mobile/scripts/page-smoke/identity-card-lines-3071.test.jsx
+frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx
+scripts/verify-3071.sh

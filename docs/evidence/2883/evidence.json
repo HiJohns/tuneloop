@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "issue": 2883,
+  "build": "1.0.2f0aa72f8",
+  "commit": "2f0aa72f8024a873bc3f795ed48df973835547aa",
+  "dirty": false,
+  "plan_sha256": "880070aa6676965269d00f00b92409eec91dbba8dffad3001646e1ab8a48b2c7",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2883 (branch issue-2883, base origin/develop 9ee342495)；bindmsg 单测无 DB；handlers 契约测试连一次性 Postgres 127.0.0.1:15433（TUNELOOP_TEST_DB=tuneloop_test_local），不碰 dev 库；全部重命令经 heavy-run 持 host 锁",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2883.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2883/R1-label-table.txt"
+      ],
+      "assert": "exit 0 且含 `LABELS_CHECKED=28`、`LABELS_ASCII=0`、`SCOPED_WINS=5`、`GLOBAL_UNCHANGED=4`、`UNRESOLVED=0`",
+      "actual": "PASS：28 行（23 全局 + 5 作用域）称呼与 Accepted Plan §0 逐行相等且全部纯中文；5 个作用域覆盖优先于全局（level_id→乐器级别、ids→用户列表、staff_invite.code→邀请码、staff_invite/member_invite.identifier→手机号或邮箱）；全局 code=优惠码 / ids=乐器列表 / level_id=会员等级 / identifier=登录账号 未被弯改（GLOBAL_UNCHANGED=4）；未登记字段仍兜底 JSON 名（UNKNOWN_FALLBACK=1）。",
+      "expected": "PASS（5 token）",
+      "negative": "称呼含 ASCII / 作用域失效 / 全局表被弯改 → FAIL",
+      "negative_result": "实测把全局 \"direction\":\"方向\" 改成 ASCII \"direction\" → LABELS_ASCII=1、BINDMSG_UNIT_EXIT=1、`RESULT: FAIL (r1)`（RED_RC=1）；删除任一 scoped 条目 → SCOPED_WINS<5；把全局 code 改成「邀请码」→ GLOBAL_UNCHANGED<4。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2883.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2883/R2-scoped-callsites.txt"
+      ],
+      "assert": "exit 0 且含 `SCOPED_CALLSITES=8`、`CASE_SCOPE_WORD_OK=8`、`CASE_CODE_UNCHANGED=8`",
+      "actual": "PASS：B3–B6 的 8 个站点（CreateInstrument / UpdateInstrument / BatchDeleteUsers / AcceptInvite / SendStaffInvite / ApplySiteMembership / InviteToMerchant / InvitePlatformStaff）均返回 HTTP 400 + code 40002（码位未动），文案逐字等于 FieldLabelScoped(scope, field) 派生值，且与同一字段的全局文案不同（作用域真的生效，不只改了表）。",
+      "expected": "PASS（3 token）",
+      "negative": "文案仍旧称呼 / 码被改动 / 调用方未改 → FAIL",
+      "negative_result": "实测把 CreateInstrument 站点改回 bindmsg.Message(err) → CASE_SCOPE_WORD_OK=7、CASE_SCOPE_WINS=7、CASE_SUBTESTS_FAIL>0、`RESULT: FAIL (r2)`（RED_RC=1）；若把测试期望写成全局称呼 → CASE_SCOPE_WINS=0；若把码改成 40001 → CASE_CODE_UNCHANGED<8。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2883.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2883/R3-downstream.txt"
+      ],
+      "assert": "exit 0 且含 `DOWNSTREAM_EXIT=0`、`FLIPPED_CASES=2`、`DOWNSTREAM_FAILS=0`",
+      "actual": "PASS：#2879 契约套件（BindFailure 14 例 / BusinessBranch 8 例 / RejectInviteOptionalBody）全部通过；期望构造只翻转 2 行（ACCEPT_INVITE→scope staff_invite、BATCH_DELETE→scope user_batch），用例结构、require.Len 计数与其余派生期望未动（F5：new_password/to/… 由全局表派生，补登记后仍绿）。",
+      "expected": "PASS（3 token）",
+      "negative": "下游用例红 / 翻转行数不为 2 → FAIL",
+      "negative_result": "实测去掉 ACCEPT_INVITE 的 scope 赋值 → FLIPPED_CASES=1、DOWNSTREAM_FAILS=2（约定文案「邀请码」vs 实际「优惠码」）、`RESULT: FAIL (r3)`（RED_RC=1）。另：本单接手时该套件在 develop HEAD 已红（#2934 在绑定分支前拦截 site_admin），修法是为两条 SEND_STAFF_INVITE 用例提供 merchant_admin actor，断言与码位未改。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2883.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2883/R4-gates.txt"
+      ],
+      "assert": "exit 0 且含 `ASCII_NEW=0`、`BIND_VIOLATION=0`、`BIND_UNRESOLVED=0`",
+      "actual": "PASS：ASCII 文案闸无新增（NEW=0、NEW_EXPR=0、PARSE_ERROR=0），bindmsg 出口闸 VIOLATION=0 / UNRESOLVED=0；两闸自检夹具仍能判红（ASCII SELFTEST_EXIT=0、BIND SELFTEST_EXIT=0），证明「0 新增」不是闸失效。本单未改这两个闸（S1 唯一 owner）。",
+      "expected": "PASS（3 token）",
+      "negative": "ASCII 新增 / 绑定闸回归 → FAIL",
+      "negative_result": "实测把 AcceptInvite 改回 `{\"code\":40001,\"message\":err.Error()}` → VIOLATION=1、SCAN_EXIT=1、HANDWRITTEN_VIOLATION=1、ASCII_SCAN_EXIT=1、`RESULT: FAIL (r4)`（RED_RC=1）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2883.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2883/R5-build-audit.txt",
+        "docs/evidence/2883/label-audit.txt"
+      ],
+      "assert": "exit 0 且含 `BUILD_EXIT=0`、`AUDIT_ROWS>=28`、`AUDIT_COVERS_R1=28`、`AUDIT_UNRESOLVED=0`",
+      "actual": "PASS：`go build ./...` 全包通过；称呼盘点 label-audit.txt 共 321 行，覆盖 §0 的 28 行（AUDIT_COVERS_R1=28，其中 25 行有活跃绑定站点；sub 无绑定站点、tenant_id/order_ids 仅嵌套出现在 invoiceSubmitRequest.groups 内 → R1_TABLE_ONLY）；未解析站点 0（services.* 跨包结构体已解析）。§0 之外仍有 88 个未登记字段（7 个带 binding 校验标记、81 个仅类型错误面），已在本单锁定范围外，登记为 follow-up 候选（见 Work Summary）。",
+      "expected": "PASS（4 token）",
+      "negative": "编译失败 / 盘点缺行或无处置 → FAIL",
+      "negative_result": "实测从 R1 夹具删掉一行（groups）→ AUDIT_COVERS_R1=27、AUDIT_EXIT=1、LABEL_TEST_EXIT=1（零用例/失败守卫）、`RESULT: FAIL (r5)`（RED_RC=1）；生成器在 `unresolved>0` 或 `len(r1_rows)!=28` 时 exit 1。",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+backend/handlers/invite_role_label_3061_test.go
+backend/handlers/member_invite_2114.go
+backend/handlers/staff_invite.go
+frontend-mobile/scripts/page-smoke/join-invite-role-label-3061.test.jsx
+scripts/verify-3061.sh
