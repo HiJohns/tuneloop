@@ -8,6 +8,7 @@ import { parseJWT } from '../platform/init'
 import BottomNav from '../components-weapp/BottomNav'
 import JoinSiteModal from '../components/JoinSiteModal'
 import ErrorBoundary from '../components-weapp/ErrorBoundary'
+import { profileBadgeTotal } from '../utils/profileBadge.mjs'
 
 function Badge({ count }) {
   return (
@@ -648,14 +649,20 @@ export default function Profile() {
               <Text style={{ fontSize: 14, color: '#d4d4d8' }}>❯</Text>
             </View>
           )}
-          {/* #2216 机制 / #2222 文案: 加入商户（定向邀请）——仅存在对我的 pending 邀请时显示；对齐 H5 */}
+          {/* #2216 机制 / #2222 文案: 加入商户（定向邀请）——仅存在对我的 pending 邀请时显示；对齐 H5
+              #3087：行尾显示合并后的条目数角标（1 条网点级 = 1，不按底层邀请行数） */}
           {pendingInvites.length > 0 && (
             <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 14, paddingBottom: 14, borderBottom: '1px solid #f4f4f5' }} onClick={() => setShowJoin(true)}>
               <View style={{ display: 'flex', alignItems: 'center' }}>
                 <Text style={{ fontSize: 18, marginRight: 8 }}>🤝</Text>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: '#27272a' }}>加入商户</Text>
               </View>
-              <Text style={{ fontSize: 14, color: '#d4d4d8' }}>❯</Text>
+              <View style={{ display: 'flex', alignItems: 'center' }}>
+                <View style={{ minWidth: 18, height: 18, borderRadius: 999, backgroundColor: '#FF2A55', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingLeft: 5, paddingRight: 5, marginRight: 6 }}>
+                  <Text style={{ fontSize: 11, color: '#fff', fontWeight: '700' }}>{pendingInvites.length}</Text>
+                </View>
+                <Text style={{ fontSize: 14, color: '#d4d4d8' }}>❯</Text>
+              </View>
             </View>
           )}
           {/* 6. 商务合作（全员） */}
@@ -725,8 +732,20 @@ export default function Profile() {
         </View>
       )}
 
-      {/* 5. 底部固定导航栏 */}
-      <BottomNav active="profile" badges={{ profile: isStaff ? 0 : unreadCount }} />
+      {/* 5. 底部固定导航栏 — #3087 D3：「我的」角标 = 个人中心可见数字徽标之和（两端共用 profileBadgeTotal） */}
+      <BottomNav
+        active="profile"
+        badges={{
+          profile: profileBadgeTotal({
+            isStaff,
+            isTech,
+            unreadCount,
+            pendingInviteCount: pendingInvites.length,
+            pendingQuoteCount,
+            orderCounts,
+          }),
+        }}
+      />
 
       <EditProfileModal
         visible={showEdit}

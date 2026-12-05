@@ -1061,7 +1061,7 @@ API 来源：
 | 🪪 证件照管理 | `!isGuest` / 全员 | `/pages-weapp/profile/edit/index?section=id-photo` / `/profile/edit?section=id-photo`（定位到证件照区块） |
 | ✉️ 系统通知 | `!isGuest` / 全员 | `/pages-weapp/messages/index` / `/messages` |
 | 🧾 申请发票 | `!isStaff && !isGuest` / 顾客 | `/pages-weapp/invoice/index` / `/content?key=invoice` |
-| 🤝 加入商户 | **仅存在对我的 pending 定向邀请**（`pendingInvites.length > 0`；请求失败一律隐藏，#2216） | 打开 `JoinSiteModal`（列待接受邀请 → 一键接受，无需输入码） |
+| 🤝 加入商户 | **仅存在对我的 pending 定向邀请**（`pendingInvites.length > 0`；请求失败一律隐藏，#2216）；**行尾显示合并后的条目数角标**（#3087） | 打开 `JoinSiteModal`（按合并条目展示待接受邀请 → 一键接受，无需输入码） |
 | 💼 商务合作 | 全员 | `/pages-weapp/content/index?key=cooperation` / `/content?key=cooperation` |
 | 📞 联系我们 | 全员 | `/pages-weapp/content/index?key=contact_us` / `/content?key=contact_us` |
 | ℹ️ 关于 | 全员 | `/pages-weapp/about/index` / `/about` |
@@ -1071,6 +1071,8 @@ API 来源：
 > **证件照上传直达（#2239）**：人脸识别页「去上传身份证」不再仅回退，而是跳转「编辑资料 → 证件照」区块（`?section=id-photo` 自动滚动定位）；个人中心新增「🪪 证件照管理」入口，解决现有用户无独立上传入口的问题。
 >
 > **「加入商户」文案与条目展示（#2222）**：受邀人收到的是**商户**的邀请（注明网点）——入口/弹窗标题为「加入商户」；**网点级受邀条目**展示「商户名（网点名）· 角色」（`merchant_name` 由 `GET /user/invitations/pending` 下发；缺失时回退网点名）。显隐门控、🤝 图标、一键接受机制不变（#2216）。
+>
+> **「加入商户」合并条目与数量角标（#3087）**：「加入商户」行尾显示**合并后的条目数**角标；弹窗按合并条目展示——同一商户有网点级邀请时，商户级 `merchant_member` 不单独占一条（1 条网点级 = 1 个岗位条目），计数与「我的」tab 角标同口径（见 §2.20）。仅商户级邀请时保留 1 条「商户成员」；商户无法唯一解析（歧义/悬空网点）时不合并，两条各自展示。
 
 > **设置登录账号（#2446）**：weapp-only 页面 `pages-weapp/credentials/index`，仅当 `/users/me` 返回 `needs_credentials=true` 时在个人中心显示；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。
 
@@ -1582,14 +1584,17 @@ API 来源：
 
 ---
 
-### 2.20 移动端个人中心未读角标
+### 2.20 移动端个人中心角标（「我的」tab）
 
-**组件**: `frontend-mobile/src/pages/Profile.jsx` + `frontend-mobile/src/components/BottomNav.jsx`
+**组件**: `frontend-mobile/src/pages/Profile.jsx` + `frontend-mobile/src/pages-weapp/Profile.jsx` + `frontend-mobile/src/utils/profileBadge.mjs` + `frontend-mobile/src/components/BottomNav.jsx`
 
 **功能**:
 - `BottomNav` 新增 `badges` prop: `{ tabKey: number }`
-- 有未读时在图标右上角显示红圈数字（>99 显示 `99+`）
-- Profile.jsx 在页面加载、每次页面显示（weapp `useDidShow`）、以及收到事件总线 `unreadSync` 时获取未读数，传给 BottomNav 的 profile Tab
+- 有数字时在图标右上角显示红圈数字（>99 显示 `99+`）
+- **「我的」tab 数字 = 个人中心页可见数字徽标之和**（#3087 D3，两端共用纯函数 `profileBadgeTotal`）：
+  `未读消息 + 待处理邀请（合并条目数） + 待报价（仅 isStaff && isTech） + （顾客）待支付 + 服务中`；
+  **员工同样计入**（不再恒 0 —— 旧口径 `isStaff ? 0 : unreadCount` 已废止），订单计数只在顾客分支计入
+- Profile 在页面加载、每次页面显示（weapp `useDidShow` / H5 `useDidShow`）、以及收到事件总线 `unreadSync` 时刷新未读数，与邀请/订单/待报价徽标共同参与求和
 - `markRead` / `markAllRead`（消息中心）与打开详情自动已读（MessageDetail）成功后经 `eventBus.emit('unreadSync')` 即时同步未读角标（H5/weapp 双端）
 - 跳转消息列表后未读清零
 

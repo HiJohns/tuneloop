@@ -81,7 +81,7 @@ func ListMyPendingInvitations(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 
-	emptyList := gin.H{"code": 20000, "data": gin.H{"list": []gin.H{}}}
+	emptyList := gin.H{"code": 20000, "data": gin.H{"list": []gin.H{}, "count": 0}}
 
 	if middleware.GetUserID(ctx) == "" {
 		c.JSON(http.StatusOK, emptyList)
@@ -133,48 +133,106 @@ func ListMyPendingInvitations(c *gin.Context) {
 		siteCache[id] = meta
 		return meta
 	}
-	merchantCache := map[string]string{}
-	merchantNameOf := func(orgID string) string {
-		if orgID == "" {
-			return ""
-		}
-		if n, ok := merchantCache[orgID]; ok {
-			return n
-		}
-		// #2734 D3：商户名解析统一走唯一实现（org 锚 + 歧义守卫），本文件不留第二份查询。
-		name := uniqueMerchantName(db, "org_id = ?", orgID)
-		merchantCache[orgID] = name
-		return name
+	// #3087：商户行解析缓存（含 miss）——同一网点/商户锚只查一次。
+	type merchantLookup struct {
+		row merchantRow
+		ok  bool
 	}
-	out := make([]gin.H, 0, len(invites))
+	merchantCache := map[string]merchantLookup{}
+	merchantOf := func(key string, resolve func() (merchantRow, bool)) (merchantRow, bool) {
+		if cached, hit := merchantCache[key]; hit {
+			return cached.row, cached.ok
+		}
+		row, ok := resolve()
+		merchantCache[key] = merchantLookup{row: row, ok: ok}
+		return row, ok
+	}
+
+	// #3087 D1/D3：逐邀请解析商户行 → 组键（merchant_id，未解析回落 invite:<id>）。
+	type pendingEntry struct {
+		inv          models.StaffInvite
+		name         string
+		merchantName string
+		merchantID   string
+		groupKey     string
+	}
+	entries := make([]pendingEntry, 0, len(invites))
 	for _, inv := range invites {
-		name := ""
-		merchantName := ""
+		e := pendingEntry{inv: inv}
 		if inv.SiteID != nil {
 			meta := siteMetaOf(*inv.SiteID)
-			name = meta.name
-			// #2222 D2：网点级邀请补商户名（前端展示「商户名（网点名）· 角色」）
-			merchantName = resolveMerchantNameForSite(db, meta.orgID, meta.tenantID)
+			e.name = meta.name
+			// #2222 D2 + #3087：#2734 的唯一实现（org 锚 + 歧义守卫）同时给出 id/org/name。
+			if row, ok := merchantOf("site:"+*inv.SiteID, func() (merchantRow, bool) {
+				return merchantForSite(db, meta.orgID, meta.tenantID)
+			}); ok {
+				e.merchantID, e.merchantName = row.ID, row.Name
+			}
 		} else {
-			// 商户/平台级（site_id 为 NULL）：按 OrgID 解析商户名。
-			merchantName = merchantNameOf(inv.OrgID)
-			name = merchantName
+			// 商户/平台级（site_id 为 NULL）：按邀请自身的 OrgID 锚解析商户。
+			if row, ok := merchantOf("anchor:"+inv.OrgID, func() (merchantRow, bool) {
+				return merchantForOrgAnchor(db, inv.OrgID)
+			}); ok {
+				e.merchantID, e.merchantName = row.ID, row.Name
+			}
+			e.name = e.merchantName
 		}
+		if e.merchantID != "" {
+			e.groupKey = e.merchantID
+		} else {
+			e.groupKey = "invite:" + inv.ID
+		}
+		entries = append(entries, e)
+	}
+
+	// #3087 D2/D4：同商户合并——存在网点级条目时抑制从属的 merchant_member；
+	// 仅商户级时同组只保留最新一条（查询已按 created_at DESC）。计数按**保留条目数**。
+	groupHasSite := map[string]bool{}
+	for _, e := range entries {
+		if e.inv.SiteID != nil {
+			groupHasSite[e.groupKey] = true
+		}
+	}
+	groupInviteIDs := map[string][]string{}
+	groupCount := map[string]int{}
+	subordinateKept := map[string]bool{}
+	kept := make([]pendingEntry, 0, len(entries))
+	for _, e := range entries {
+		groupInviteIDs[e.groupKey] = append(groupInviteIDs[e.groupKey], e.inv.ID)
+		if e.inv.SiteID == nil && IsSubordinateMerchantInvite(e.inv.Kind, e.inv.Role) {
+			if groupHasSite[e.groupKey] {
+				continue
+			}
+			if subordinateKept[e.groupKey] {
+				continue
+			}
+			subordinateKept[e.groupKey] = true
+		}
+		groupCount[e.groupKey]++
+		kept = append(kept, e)
+	}
+
+	out := make([]gin.H, 0, len(kept))
+	for _, e := range kept {
 		// #3061：标签只能经 inviteRoleLabel 解析，禁止回显业务码（英文 member 曾由此透给用户）。
-		label := inviteRoleLabel(inv.Kind, inv.Role)
 		out = append(out, gin.H{
-			"id":            inv.ID,
-			"kind":          inv.Kind,
-			"site_id":       inv.SiteID,
-			"name":          name,
-			"merchant_name": merchantName,
-			"role":          inv.Role,
-			"role_label":    label,
-			"created_at":    inv.CreatedAt,
+			"id":               e.inv.ID,
+			"kind":             e.inv.Kind,
+			"site_id":          e.inv.SiteID,
+			"name":             e.name,
+			"merchant_name":    e.merchantName,
+			"merchant_id":      e.merchantID,
+			"group_key":        e.groupKey,
+			"group_count":      groupCount[e.groupKey],
+			"group_invite_ids": groupInviteIDs[e.groupKey],
+			"role":             e.inv.Role,
+			"role_label":       inviteRoleLabel(e.inv.Kind, e.inv.Role),
+			"created_at":       e.inv.CreatedAt,
 		})
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": out}})
+	// #3087 D4：count = 合并后的展示条目数（不是 staff_invites 行数）。
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": out, "count": len(out)}})
 }
 
 // resolveMerchantNameForSite（#2222 D2）：网点 → 商户名解析（展示用，非授权）。
@@ -184,14 +242,12 @@ func ListMyPendingInvitations(c *gin.Context) {
 //
 // #2734：查询与歧义守卫统一委托 uniqueMerchantName（唯一实现），保留既有顺序语义；
 // 同一 tenant_id 挂多商户时返回 ""（不再取任意一行）。
+// #3087：改为 merchantForSite 的薄包装——id/name 必须与分组合并同源同序，禁止第二份查询。
 func resolveMerchantNameForSite(db *gorm.DB, siteOrgID, siteTenantID string) string {
-	if n := uniqueMerchantName(db, "org_id = ?", siteTenantID); n != "" {
-		return n
+	if row, ok := merchantForSite(db, siteOrgID, siteTenantID); ok {
+		return row.Name
 	}
-	if n := uniqueMerchantName(db, "tenant_id = ?", siteTenantID); n != "" {
-		return n
-	}
-	return uniqueMerchantName(db, "org_id = ?", siteOrgID)
+	return ""
 }
 
 // AcceptInvite POST /api/user/accept-invite — 本人用邀请码加入（userOptionalAuth）。

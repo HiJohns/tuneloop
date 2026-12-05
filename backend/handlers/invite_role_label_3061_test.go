@@ -123,9 +123,11 @@ func TestListMyPendingInvitations3061(t *testing.T) {
 
 	// 商户 + 网点：网点级条目要解析商户名（site.tenant_id = merchants.org_id）。
 	merchantOrg := uuid.New().String()
+	merchantID := uuid.New().String()
 	require.NoError(t, db.Create(&models.Merchant{
-		ID: uuid.New().String(), TenantID: uuid.New().String(), OrgID: merchantOrg,
-		Name: "卡丹萨", Address: "x", ContactName: "c", ContactPhone: "13800000000",
+		ID: merchantID, TenantID: uuid.New().String(), OrgID: merchantOrg,
+		Name: "卡丹萨", Code: uuid.New().String()[:12],
+		Address: "x", ContactName: "c", ContactPhone: "13800000000",
 		Status: "active", AdminUID: uuid.New().String(),
 	}).Error)
 	siteID := uuid.New().String()
@@ -189,8 +191,9 @@ func TestListMyPendingInvitations3061(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Equal(t, 20000, resp.Code)
 
+	// #3087：同商户 5 条可见邀请合并后只展示 4 条岗位条目——商户级 `merchant_member`
+	// 作为从属关系被抑制（Owner D1/D2），其 id 仍下发在网点条目的 `group_invite_ids`。
 	want := map[string]string{
-		invMerchant.ID: "商户成员",
 		invStaff.ID:    "商户员工",
 		invRepair.ID:   "维修师傅",
 		invPlatform.ID: "平台员工",
@@ -200,14 +203,28 @@ func TestListMyPendingInvitations3061(t *testing.T) {
 	labelsOK := 1
 	rawLeak := 0
 	seen := 0
+	ids := map[string]bool{}
+	groupIDs := map[string]bool{}
+	siteRow := map[string]interface{}(nil)
 	for _, it := range resp.Data.List {
 		id, _ := it["id"].(string)
 		label, _ := it["role_label"].(string)
 		role, _ := it["role"].(string)
+		ids[id] = true
+		if invIDs, ok := it["group_invite_ids"].([]interface{}); ok {
+			for _, gid := range invIDs {
+				if s, ok := gid.(string); ok {
+					groupIDs[s] = true
+				}
+			}
+		}
+		if id == invSite.ID {
+			siteRow = it
+		}
 
 		expected, tracked := want[id]
 		if !tracked {
-			t.Errorf("unexpected invite row %s (only the 5 visible invites may be returned)", id)
+			t.Errorf("unexpected invite row %s (only the 4 merged entries may be returned)", id)
 			labelsOK = 0
 			continue
 		}
@@ -226,14 +243,37 @@ func TestListMyPendingInvitations3061(t *testing.T) {
 		}
 		assert.NotContains(t, it, "code", "邀请码不得下发")
 	}
+	// #3087 F1：行数取实际下发条目数（未合并时必须是 5，才能判红）。
+	pendingRows := len(resp.Data.List)
 	if seen != len(want) {
 		labelsOK = 0
 		t.Errorf("visible invite rows: got %d want %d", seen, len(want))
 	}
 
-	i3061Emit(t, "PENDING_ROWS", seen)
+	suppressed := 0
+	if !ids[invMerchant.ID] && groupIDs[invMerchant.ID] {
+		suppressed = 1
+	}
+	if suppressed != 1 {
+		t.Errorf("merchant_member invite %s must be suppressed from list[].id but kept in group_invite_ids (ids=%v group=%v)",
+			invMerchant.ID, ids, groupIDs)
+	}
+	merchantIDSet := 0
+	if siteRow != nil {
+		if got, _ := siteRow["merchant_id"].(string); got == merchantID {
+			merchantIDSet = 1
+		} else {
+			t.Errorf("site invite merchant_id=%q want %q", got, merchantID)
+		}
+	} else {
+		t.Errorf("site invite %s missing from list", invSite.ID)
+	}
+
+	i3061Emit(t, "PENDING_ROWS", pendingRows)
 	i3061Emit(t, "PENDING_LABELS_OK", labelsOK)
 	i3061Emit(t, "PENDING_RAW_LEAK", rawLeak)
+	i3061Emit(t, "PENDING_MERCHANT_MEMBER_SUPPRESSED", suppressed)
+	i3061Emit(t, "PENDING_MERCHANT_ID_SET", merchantIDSet)
 	i3061Emit(t, "GO_TEST_DONE", 1)
 }
 
