@@ -543,6 +543,14 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 > pending 账号（邀请分支新建，或管理员挂接既有 pending 账号）在 IAM 侧 bind 只入队（`user_task_queues`），组织关系尚未建立；此时分配功能角色模板必然 `404 user not found in organization`。服务端因此**顺延**该用户的角色分配并记 `deferred_roles` + WARN 日志，`role_errors` 只保留真实失败（不得把账号状态造成的 404 报成「权限分配失败」）。
 
+#### 成员创建失败语义与网点跨租户闸门（#3139，与 #3136 商户路径同源）
+
+**失败语义（三个端点统一）**：`directly_added` 为空且 `bind_errors` 非空（IAM bind 全部失败）→ `502` + code `50000` + 「添加成员失败：身份服务暂时不可用，请稍后重试」，响应**不含** `data` 字段（尤其不得下发 `data.bind_errors` / `data.initial_passwords`，否则调用方会按「部分成功」处理）。部分成功（`directly_added >= 1`）保持各端点既有成功码 —— `POST /api/sites/:id/members` = `201/20100`、`POST /api/admin/transit-sites/:id/members` = `200/20000`、`POST /api/admin/merchants/:id/members` = `201/20100` —— 并照常携带 `data.bind_errors`。
+
+**跨租户闸门（网点入口）**：判定 = 锚点集合 `{JWT tenant, sites.tenant_id, merchants.org_id, merchants.tenant_id}`（商户由唯一实现 `merchantForSite` 从 `sites.tenant_id → merchants.org_id` 解析；解析歧义（共享租户 ≥2 商户）或 0 行时只保留 `{JWT tenant, sites.tenant_id}` 并 fail-closed）。命中集合放行；否则 `409/40911` + `data.need_invite=true`；`users.tenant_id` 为零/空的用户一律拦截。真正跨商户文案不变。
+
+**幂等（已是成员）**：网点/中转入口仍为 `400/40001` / `40002`，与商户路径的 `already_member` 不同（对称化另立 Issue）。
+
 #### 邀请制加入（#2031 → #2216 改**定向邀请制**，一人一号）
 
 | 端点 | 组 | 说明 |
