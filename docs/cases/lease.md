@@ -1047,7 +1047,7 @@ steps:
    - ~~确认页只展示全额、档位在支付页选~~（#2352 Rev.2 原方案，**#2357 已改判**：支付页选择位于页面最底部，决定过于重要不宜隐藏）。
 2. 点「提交订单」→ **建单**（携带所选档位与担保人，`deposit_credit_path=payscore`）→ 跳转**独立信用评测页**
    （H5：`/credit-assessment?order_id=…`；weapp：`pages-weapp/credit-assessment/index?order_id=…`）。
-   - **所有订单进入评测页**（产品流程，含全额押金顾客与全额押金为 0 的乐器）；支付闸门对「乐器本身零押金」（`orders.deposit = 0`）不强制 `approved`（见「评测状态与支付闸门」）。
+   - **所有订单进入评测页**（产品流程，含全额押金顾客与全额押金为 0 的乐器）；支付闸门对 `payscore` 新单（含 `zero`，含乐器原价 > 0 的零押金乐器）一律要求 `approved`（见「评测状态与支付闸门」）。
    - **评测标的金额 = 乐器原价**（固定值，不随押金档位/差额变化）。
    - 该评测页 URL 作为**微信支付分申请提交的页面地址**（S0 #2328 使用）。
 3. 评测完成后进入**支付页**：按订单已定档位直接展示应付金额（**不再二次选择档位**，避免与已提交的担保人/档位不一致）。
@@ -1057,9 +1057,11 @@ steps:
 - 点「提交订单」时**订单已创建**（`status=reserved`，评测必须绑定 `out_order_no`），乐器随之锁定（`stock_status=rented`），`payment_deadline` 默认 +10 分钟（`merchant_settlement_configs.payment_timeout` → 系统设置 → 默认 10）。
 - 超时由 `ReservedOrderScheduler`（30s 扫描）将订单置 `cancelled`、乐器置回 `available`，并记录 `order_status_history.notes=支付超时自动取消`。
 - 用户放弃评测后可在两处继续：**乐器详情页**（本人 `reserved` 单显示「待支付 + 截止倒计时 + 继续评测/去支付」）与**我的租赁 → 未支付**（支付/取消）。
-- **评测页必须显示订单截止时间**（`GET /orders/:id/credit-status` 返回 `payment_deadline` / `order_status`），并提示「超时订单自动取消」。
+- **评测页在「仍需评测」时显示订单截止时间**（`GET /api/orders/:id/credit-status` 返回 `payment_deadline` / `order_status`），
+  并提示「超时订单自动取消」；`credit_state=approved` / `rejected` / `expired` 或 `requires_assessment=false` 时**不再显示该倒计时**
+  （`payment_deadline` 支付后不清空，继续显示会让顾客误以为还要评测且订单将取消，#3072）。
 - **服务单补建**：下单即落 `credit_state=pending`，但 `credit_service_order_no` 为空表示评测尚未真正创建；
-  `POST /orders/:id/credit-assessment` 在「pending 且无服务单」时必须补建（否则页面误判「评测进行中」而永久轮询，评测标的金额恒为 0 → 显示「—」）。
+  `POST /orders/:id/credit-assessment` 在「pending 且无服务单」时必须补建（否则页面误判「评测进行中」而永久轮询，评测标的金额恒为 0 → 显示「待微信返回」）。
 
 ### 三场景（含小票形态）
 
@@ -1079,8 +1081,10 @@ steps:
 
 - 评测状态落库 `credit_state` ∈ `pending` / `approved` / `rejected` / `expired`（随订单记录）。
 - `PAYSCORE_ENFORCE=true` 时：**所有 payscore 新单**（含全额档）未 `approved` → 支付被拦截（403 / 业务码 40320）。
-- **三档一致（#2418）**：`full` / `reduced` / `zero` 在 `PAYSCORE_ENFORCE=true` 下**均**要求 `approved`（internal 路径不豁免）。
-  **唯一例外**是「乐器本身零押金」——判据为**订单押金为 0（`orders.deposit = 0`）**，**不是** `deposit_credit_path` 为空（新单一律 `path=payscore`，空路径仅存在于历史单）。
+- **三档一致（#2418 / #2980）**：`full` / `reduced` / `zero` 在 `PAYSCORE_ENFORCE=true` 下**均**要求 `approved`（internal 路径不豁免）。
+  payscore 新单（含 zero）不豁免评测——零押金**不**因 `orders.deposit = 0` 而免评测，评估标的 = 乐器原价（Owner 2026-12-04 裁定）。
+  - **豁免仅限历史非 payscore 零押金单**：`deposit_credit_path` 非 payscore（历史空路径）且 `orders.deposit = 0` 的旧订单继续放行；
+    判据**不是**单纯的「订单押金为 0」（新单一律 `path=payscore`，空路径仅存在于历史单）。
   - **Owner 裁定（2026-11-15）**：全额档**同样**要求评测通过——不存在「改用全额押金即可绕过」的出口；
     被微信判 `rejected` 的用户本单无法支付，需联系客服（`credit_rejected` 文案不得再引导改用全额）。
   - 相应前端：评测页被拒文案、支付页闸门提示均按此口径；`creditFlow.creditGate(rejected).action = 'blocked'`。

@@ -1,0 +1,17 @@
+backend/handlers/settings.go
+backend/handlers/site.go
+backend/handlers/technician_profile.go
+backend/handlers/public_msgs_3092_test.go
+docs/ops/ascii-message-baseline.txt
+docs/ops/ascii-message-scope.md
+scripts/verify-3092.sh
+docs/evidence/3092/plan.md
+docs/evidence/3092/R1-scan.txt
+docs/evidence/3092/R2-tests.txt
+docs/evidence/3092/R3-build.txt
+docs/evidence/3092/R4-baseline-l1.txt
+docs/evidence/3092/R5-doc-consistency.txt
+docs/evidence/3092/evidence.json
+docs/evidence/3092/work-summary.md
+docs/evidence/3092/changed-files.txt
+docs/evidence/3092/pre-ready-3092.json

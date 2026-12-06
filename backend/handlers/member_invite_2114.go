@@ -132,11 +132,18 @@ func ApplySiteMembership(c *gin.Context) {
 		Note       string `json:"note"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("member_invite", err)})
 		return
 	}
 	if strings.TrimSpace(req.Identifier) == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请填写被邀请人的手机号或邮箱"})
+		return
+	}
+
+	// #2849 D4/D7：网点域加入申请不再接受技师角色（技师是商户级，由商户管理员创建）。
+	// 在查重/落库/通知之前拒绝：不产生 staff_invites 行、不触达 IAM。
+	if services.ContainsTechnicianRole(normalizeRole(req.Role), nil) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
 		return
 	}
 
@@ -189,7 +196,8 @@ func ApplySiteMembership(c *gin.Context) {
 		return
 	}
 
-	content := fmt.Sprintf("网点「%s」申请邀请 %s 加入（角色：%s）", site.Name, req.Identifier, inv.Role)
+	// #3061：正文角色走中文标签出口（唯一实现 inviteRoleLabel），不得透出 site_member 业务码。
+	content := fmt.Sprintf("网点「%s」申请邀请 %s 加入（角色：%s）", site.Name, req.Identifier, inviteRoleLabel(inv.Kind, inv.Role))
 	actionData := fmt.Sprintf(`{"invite_id":%q}`, inv.ID)
 	services.NotifyMerchantAdmins(db, tenantID, "invite_application", "新的成员邀请申请",
 		content, inv.ID, "staff_invite", "invite_manage", &actionData)
@@ -381,7 +389,7 @@ func InviteToMerchant(c *gin.Context) {
 		Kind       string `json:"kind"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("member_invite", err)})
 		return
 	}
 	if strings.TrimSpace(req.Identifier) == "" {
@@ -483,7 +491,7 @@ func InvitePlatformStaff(c *gin.Context) {
 		Identifier string `json:"identifier"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("member_invite", err)})
 		return
 	}
 	if strings.TrimSpace(req.Identifier) == "" {

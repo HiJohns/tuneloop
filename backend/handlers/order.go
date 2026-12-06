@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -381,7 +383,7 @@ func GetOrder(c *gin.Context) {
 	if orderID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order_id is required",
+			"message": "缺少订单信息",
 		})
 		return
 	}
@@ -416,13 +418,14 @@ func GetOrder(c *gin.Context) {
 		if err.Error() == "record not found" {
 			c.JSON(http.StatusNotFound, gin.H{
 				"code":    40400,
-				"message": "order not found",
+				"message": "未找到订单",
 			})
 			return
 		}
+		log.Printf("[GetOrder] query order failed: orderID=%s err=%v", orderID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to fetch order: " + err.Error(),
+			"message": "查询订单失败，请稍后重试",
 		})
 		return
 	}
@@ -706,13 +709,13 @@ func GetOrder(c *gin.Context) {
 		if err := db.Table("transit_shipping_fees").Select("COALESCE(SUM(amount),0)").
 			Where("order_id = ? AND paid_by = ?", order.ID, "customer").Scan(&custFee).Error; err != nil {
 			log.Printf("[GetOrder] transit fee sum failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to aggregate transit fees"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "运费汇总失败，请稍后重试"})
 			return
 		}
 		if err := db.Table("transit_shipping_fees").Select("COALESCE(SUM(amount),0)").
 			Where("order_id = ? AND paid_by = ?", order.ID, "merchant").Scan(&merchFee).Error; err != nil {
 			log.Printf("[GetOrder] transit fee (merchant) sum failed: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to aggregate transit fees"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "运费汇总失败，请稍后重试"})
 			return
 		}
 		orderData["logistics_fee_total"] = custFee // 单一项加和（docs/cases/transit.md §3）
@@ -753,7 +756,7 @@ func PayOrder(c *gin.Context) {
 	if orderID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order_id is required",
+			"message": "缺少订单信息",
 		})
 		return
 	}
@@ -767,7 +770,12 @@ func PayOrder(c *gin.Context) {
 		DepositTier     string   `json:"deposit_tier"`  // #2352 Rev.2 D3: 支付页自选 full|reduced（zero 仅 0 押金乐器）
 		GuarantorIDs    []string `json:"guarantor_ids"` // reduced 必须 2 位
 	}
-	_ = c.ShouldBindJSON(&req)
+	// #2881：body 可选（weapp 支付可只带部分字段）。io.EOF = 未传 body，保持原默认语义；
+	// 其它绑定错误（坏 JSON / 字段类型错）必须拒绝，不得静默当作未传（禁止静默吞错）。
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
 
 	// Find order and check status
 	var order models.Order
@@ -788,7 +796,7 @@ func PayOrder(c *gin.Context) {
 	if err := query.First(&order).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
-			"message": "order not found",
+			"message": "未找到订单",
 		})
 		return
 	}
@@ -808,7 +816,7 @@ func PayOrder(c *gin.Context) {
 			"deposit_tier": order.DepositTier,
 			"deposit":      order.Deposit,
 		}).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update deposit tier"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新押金档位失败，请稍后重试"})
 			return
 		}
 	}
@@ -830,16 +838,17 @@ func PayOrder(c *gin.Context) {
 	if order.Status != models.OrderStatusReserved {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order can only be paid when status is reserved",
+			"message": "仅当订单状态为已预订时才能支付",
 		})
 		return
 	}
 
 	// Update order status to paid
 	if err := db.Model(&order).Update("status", models.OrderStatusPaid).Error; err != nil {
+		log.Printf("[PayOrder] update order status failed: orderID=%s err=%v", orderID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to update order status: " + err.Error(),
+			"message": "更新订单状态失败，请稍后重试",
 		})
 		return
 	}
@@ -847,9 +856,10 @@ func PayOrder(c *gin.Context) {
 	// Update delivery_address if provided（#2010 S2: 写入 orders.delivery_address）
 	if req.DeliveryAddress != "" {
 		if err := db.Model(&models.Order{}).Where("id = ?", orderID).Update("delivery_address", req.DeliveryAddress).Error; err != nil {
+			log.Printf("[PayOrder] update delivery address failed: orderID=%s err=%v", orderID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"code":    50000,
-				"message": "failed to update delivery address: " + err.Error(),
+				"message": "更新收货地址失败，请稍后重试",
 			})
 			return
 		}
@@ -907,16 +917,17 @@ func PickupOrder(c *gin.Context) {
 	if order.Status != models.OrderStatusPaid {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order can only be picked up when status is paid",
+			"message": "仅当订单状态为已支付时才能取货",
 		})
 		return
 	}
 
 	// Update order status to in_lease
 	if err := db.Model(&order).Update("status", models.OrderStatusInLease).Error; err != nil {
+		log.Printf("[PickupOrder] update order status failed: orderID=%s err=%v", orderID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to update order status: " + err.Error(),
+			"message": "更新订单状态失败，请稍后重试",
 		})
 		return
 	}
@@ -938,7 +949,7 @@ func ReturnOrder(c *gin.Context) {
 	if orderID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order_id is required",
+			"message": "缺少订单信息",
 		})
 		return
 	}
@@ -949,7 +960,11 @@ func ReturnOrder(c *gin.Context) {
 		Photos         []string `json:"photos"`
 	}
 	// Body is optional for weapp (will fill logistics later)
-	c.ShouldBindJSON(&req)
+	// #2881：io.EOF = 未传 body（weapp 稍后补物流）→ 保持可选；坏 JSON / 类型错 → 400/40002 + bindmsg
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
 
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
@@ -959,7 +974,7 @@ func ReturnOrder(c *gin.Context) {
 	if err := db.Where("id = ?", orderID).First(&order).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40400,
-			"message": "order not found",
+			"message": "未找到订单",
 		})
 		return
 	}
@@ -967,7 +982,7 @@ func ReturnOrder(c *gin.Context) {
 	if order.Status != models.OrderStatusInLease {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order can only be returned when status is in_lease",
+			"message": "仅当订单状态为租赁中时才能归还",
 		})
 		return
 	}
@@ -982,7 +997,7 @@ func ReturnOrder(c *gin.Context) {
 	if order.UserID != userID {
 		c.JSON(http.StatusForbidden, gin.H{
 			"code":    40300,
-			"message": "not your order",
+			"message": "无权操作该订单",
 		})
 		return
 	}
@@ -996,9 +1011,10 @@ func ReturnOrder(c *gin.Context) {
 			"tracking_number": req.TrackingNumber,
 			"returned_at":     now,
 		}).Error; err != nil {
+		log.Printf("[ReturnOrder] update order status failed: orderID=%s err=%v", orderID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to update order status: " + err.Error(),
+			"message": "更新订单状态失败，请稍后重试",
 		})
 		return
 	}
@@ -1041,9 +1057,10 @@ func ReturnOrder(c *gin.Context) {
 	// Instrument stays rented during return transit
 	if err := db.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).
 		Update("stock_status", models.StockStatusRented).Error; err != nil {
+		log.Printf("[ReturnOrder] update instrument stock failed: instrumentID=%s err=%v", order.InstrumentID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to update instrument status: " + err.Error(),
+			"message": "更新乐器状态失败，请稍后重试",
 		})
 		return
 	}
@@ -1064,9 +1081,10 @@ func ReturnOrder(c *gin.Context) {
 		ChangedAt:  now,
 	}
 	if err := db.Create(&history).Error; err != nil {
+		log.Printf("[ReturnOrder] write order status history failed: orderID=%s err=%v", orderID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to record status history: " + err.Error(),
+			"message": "记录订单状态变更失败，请稍后重试",
 		})
 		return
 	}
@@ -1112,7 +1130,7 @@ func CancelOrder(c *gin.Context) {
 	if order.Status != models.OrderStatusReserved && order.Status != models.OrderStatusPaid {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order can only be cancelled when status is reserved or paid",
+			"message": "仅当订单状态为已预订或已支付时才能取消订单",
 		})
 		return
 	}
@@ -1124,9 +1142,10 @@ func CancelOrder(c *gin.Context) {
 
 	// Update order status to cancelled
 	if err := db.Model(&order).Update("status", models.OrderStatusCancelled).Error; err != nil {
+		log.Printf("[CancelOrder] update order status failed: orderID=%s err=%v", orderID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
-			"message": "failed to update order status: " + err.Error(),
+			"message": "更新订单状态失败，请稍后重试",
 		})
 		return
 	}
@@ -1149,7 +1168,7 @@ func CancelOrder(c *gin.Context) {
 func CancelOrderByCustomer(c *gin.Context) {
 	orderID := c.Param("id")
 	if orderID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少订单信息"})
 		return
 	}
 
@@ -1158,7 +1177,7 @@ func CancelOrderByCustomer(c *gin.Context) {
 
 	var order models.Order
 	if err := db.Where("id = ?", orderID).First(&order).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 
@@ -1173,7 +1192,7 @@ func CancelOrderByCustomer(c *gin.Context) {
 		userID = localUser.ID
 	}
 	if order.UserID != userID {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "not your order"})
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该订单"})
 		return
 	}
 
@@ -1184,7 +1203,7 @@ func CancelOrderByCustomer(c *gin.Context) {
 	case models.OrderStatusReserved, models.OrderStatusPaid,
 		models.OrderStatusPendingShipment:
 	default:
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "cannot cancel order in current status"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "当前订单状态不允许取消"})
 		return
 	}
 
@@ -1195,7 +1214,7 @@ func CancelOrderByCustomer(c *gin.Context) {
 	db.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).Update("stock_status", models.StockStatusAvailable)
 
 	if err := db.Model(&order).Update("status", models.OrderStatusCancelled).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to cancel order"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
 		return
 	}
 
@@ -1305,7 +1324,12 @@ func StaffCancelOrder(c *gin.Context) {
 	var req struct {
 		Reason string `json:"reason"`
 	}
-	_ = c.ShouldBindJSON(&req)
+	// #2881：reason 可空（body 可选）。io.EOF = 未传 → 保持 reason 空；
+	// 坏 JSON / 类型错 → 400/40002 + bindmsg（禁止静默吞错）。
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
 
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
@@ -1317,7 +1341,7 @@ func StaffCancelOrder(c *gin.Context) {
 	}
 
 	if order.Status != models.OrderStatusPaid && order.Status != models.OrderStatusPendingShipment {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order can only be cancelled by staff when status is paid or pending_shipment"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "仅当订单状态为已支付或待发货时，员工才能取消订单"})
 		return
 	}
 
@@ -1327,7 +1351,7 @@ func StaffCancelOrder(c *gin.Context) {
 	db.Model(&models.Instrument{}).Where("id = ?", order.InstrumentID).Update("stock_status", models.StockStatusAvailable)
 
 	if err := db.Model(&order).Update("status", models.OrderStatusCancelled).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to cancel order"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "取消订单失败，请稍后重试"})
 		return
 	}
 
@@ -1428,7 +1452,7 @@ func GetOrderByInstrumentSN(c *gin.Context) {
 	sn := c.Query("sn")
 
 	if sn == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "sn parameter is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请提供乐器序列号"})
 		return
 	}
 
@@ -1437,12 +1461,12 @@ func GetOrderByInstrumentSN(c *gin.Context) {
 	var instrument models.Instrument
 	if tenantID != "" {
 		if err := db.Where("sn = ? AND tenant_id = ?", sn, tenantID).First(&instrument).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到乐器"})
 			return
 		}
 	} else {
 		if err := db.Where("sn = ?", sn).First(&instrument).Error; err != nil {
-			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到乐器"})
 			return
 		}
 	}
@@ -1480,7 +1504,7 @@ func GetOrderByInstrumentSN(c *gin.Context) {
 func GetOrderLogs(c *gin.Context) {
 	orderID := c.Param("id")
 	if orderID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order_id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少订单信息"})
 		return
 	}
 
@@ -1489,7 +1513,7 @@ func GetOrderLogs(c *gin.Context) {
 
 	var order models.Order
 	if err := db.Where("id = ?", orderID).First(&order).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 
@@ -1499,7 +1523,7 @@ func GetOrderLogs(c *gin.Context) {
 	role := middleware.GetRole(ctx)
 
 	if tenantID != "" && order.TenantID != tenantID {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 	// 匿名（无 tenant 且无 userID）不得读取订单日志（#1694 泄漏修复）。
@@ -1512,12 +1536,12 @@ func GetOrderLogs(c *gin.Context) {
 		// #2621 D1：身份/归属判定用身份句柄（users.tenant_id 是 IAM 关系缓存，可能 ≠ JWT tid）。
 		if err := database.GetDB().WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err == nil {
 			if order.UserID != localUser.ID {
-				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 				return
 			}
 		} else {
 			if order.UserID != userID {
-				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+				c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 				return
 			}
 		}
@@ -1713,7 +1737,7 @@ func GetOrderLogs(c *gin.Context) {
 func AdminUpdateOrder(c *gin.Context) {
 	orderID := c.Param("id")
 	if orderID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "order id required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请先选择订单"})
 		return
 	}
 
@@ -1725,7 +1749,8 @@ func AdminUpdateOrder(c *gin.Context) {
 		ReturnedAt  string `json:"returned_at"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "invalid request"})
+		// #2881：绑定失败统一走 bindmsg
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -1753,7 +1778,7 @@ func AdminUpdateOrder(c *gin.Context) {
 		updates["returned_at"] = gorm.Expr("NULL")
 	}
 	if len(updates) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "no fields to update"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "没有需要更新的内容"})
 		return
 	}
 
@@ -1761,14 +1786,15 @@ func AdminUpdateOrder(c *gin.Context) {
 	tenantID := middleware.GetTenantID(ctx)
 	res := db.Model(&models.Order{}).Where("id = ? AND tenant_id = ?", orderID, tenantID).Updates(updates)
 	if res.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "update failed: " + res.Error.Error()})
+		log.Printf("[AdminUpdateOrder] update order failed: orderID=%s tenantID=%s err=%v", orderID, tenantID, res.Error)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "更新订单失败，请稍后重试"})
 		return
 	}
 	if res.RowsAffected == 0 {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "updated"})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "更新成功"})
 }
 
 // refundOrderPoints returns prepaid and gift points used in an order to the user's wallet.
@@ -1794,7 +1820,7 @@ func GetOrdersByOutTradeNo(c *gin.Context) {
 	outTradeNo := c.Param("out_trade_no")
 
 	if outTradeNo == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "out_trade_no is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "缺少支付流水号，无法继续"})
 		return
 	}
 
@@ -1804,13 +1830,13 @@ func GetOrdersByOutTradeNo(c *gin.Context) {
 
 	var session models.PaymentSession
 	if err := db.Where("out_trade_no = ? AND tenant_id = ?", outTradeNo, tenantID).First(&session).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "payment session not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到支付会话，请重新发起支付"})
 		return
 	}
 
 	var links []models.SessionOrderLink
 	if err := db.Where("session_id = ?", session.ID).Find(&links).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query order links"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询订单关联信息失败，请稍后重试"})
 		return
 	}
 
@@ -1828,7 +1854,7 @@ func GetOrdersByOutTradeNo(c *gin.Context) {
 
 	var orders []models.Order
 	if err := db.Where("id IN ? AND tenant_id = ?", orderIDs, tenantID).Find(&orders).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query orders"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询订单列表失败，请稍后重试"})
 		return
 	}
 

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -147,8 +148,8 @@ func ExportAuditLogs(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
-			"message": "invalid request body",
+			"code":    40002,
+			"message": bindmsg.Message(err),
 		})
 		return
 	}

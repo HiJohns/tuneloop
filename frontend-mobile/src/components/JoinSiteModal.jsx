@@ -66,10 +66,11 @@ export default function JoinSiteModal({ visible, onClose, onAccepted }) {
           <Text style={{ fontSize: 14, color: '#a1a1aa', display: 'block', textAlign: 'center', padding: '16px 0' }}>暂无待接受的邀请</Text>
         ) : (
           invites.map(invite => (
-            <View key={invite.id} style={{ border: '1px solid #e4e4e7', borderRadius: 10, padding: 12, marginBottom: 10, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View key={invite.group_key || invite.id} style={{ border: '1px solid #e4e4e7', borderRadius: 10, padding: 12, marginBottom: 10, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: 15, fontWeight: '700', color: '#18181b', display: 'block' }}>{invite.site_id ? (invite.merchant_name || invite.name || '商户') : (invite.name || '商户')}</Text>
-                <Text style={{ fontSize: 12, color: '#71717a', display: 'block', marginTop: 2 }}>{invite.site_id ? `${invite.name ? invite.name + ' · ' : ''}${invite.role_label || invite.role}` : (invite.role_label || invite.role)}</Text>
+                {/* #3087 D8：旧响应缺 role_label 时回退中文「成员」，禁止回显英文业务码（#3061 同类缺陷）。 */}
+                <Text style={{ fontSize: 12, color: '#71717a', display: 'block', marginTop: 2 }}>{invite.site_id ? `${invite.name ? invite.name + ' · ' : ''}${invite.role_label || '成员'}` : (invite.role_label || '成员')}</Text>
               </View>
               <View
                 onClick={acceptingId ? undefined : () => accept(invite)}

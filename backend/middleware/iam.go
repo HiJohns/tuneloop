@@ -670,6 +670,23 @@ func GetBusinessRole(ctx context.Context) string {
 	return BusinessRoleSiteMember
 }
 
+// IsStaffContext reports whether the request carries a staff identity
+// context (#2964). It mirrors the mobile client's single source of truth
+// (frontend-mobile/src/utils/role.js: isStaffRole): staff = oid/tid present
+// OR a non-customer role (anything other than "" / USER / GUEST).
+//
+// Use it ONLY for identity gating on customer-domain endpoints (e.g. order
+// creation). Data-plane scoping keeps using GetBusinessRole (#2681/#2687):
+// a legacy "USER + oid/tid" token is still a customer for visibility rules,
+// but must not be able to create customer-domain orders.
+func IsStaffContext(ctx context.Context) bool {
+	role := GetRole(ctx)
+	if role != "" && role != "USER" && role != "GUEST" {
+		return true
+	}
+	return GetOrgID(ctx) != "" || GetTenantID(ctx) != ""
+}
+
 func GetVisibleOrgIDs(ctx context.Context) ([]string, error) {
 	businessRole := GetBusinessRole(ctx)
 	orgID := GetOrgID(ctx)
@@ -684,6 +701,13 @@ func GetVisibleOrgIDs(ctx context.Context) ([]string, error) {
 	case BusinessRolePlatformStaff: // #1795 T6 R2 C2: 平台员工全用户可见（无 org 过滤）
 		return nil, nil
 	case BusinessRoleSiteMember:
+		// #2849 D6/R7：商户级技师（relation role=repair_technician 且 oid==tid==商户根）
+		// 没有 site_members 行，业务角色仍是 site_member（判定不动），但可见范围必须
+		// 覆盖商户子树网点，否则「商户级技师」看不到任何网点。存量网点级技师
+		// （tid=商户、oid=网点）不满足该谓词，保持 [oid]（不扩面）。
+		if services.IsMerchantLevelTechnician(GetRole(ctx), orgID, GetTenantID(ctx)) {
+			return getOrgDescendants(ctx, orgID)
+		}
 		return []string{orgID}, nil
 	default:
 		return getOrgDescendants(ctx, orgID)

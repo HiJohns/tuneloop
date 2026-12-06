@@ -1,0 +1,46 @@
+# build=1.0.9cf300e # commit=9cf300e42d831a43baba48d8989fe1a624ee905f # dirty=false
+GENERATED_AT_HEAD=9cf300e42d831a43baba48d8989fe1a624ee905f
+FIX_REF=9cf300e42d831a43baba48d8989fe1a624ee905f
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 at_ms=1796336769637 wait_ms=232
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-7f099a28 wait_ms=232
+[WARNING] No .env file found in common paths
+2026/12/03 22:26:19 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880 sslmode=disable
+2026/12/03 22:26:20 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880
+2026/12/03 22:26:20 [DB] Connected to database 'tuneloop_test_2880'
+=== RUN   TestBindMigration2880_OptionalBody
+2026/12/03 22:26:20 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880 sslmode=disable
+2026/12/03 22:26:20 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2880
+2026/12/03 22:26:20 [DB] Connected to database 'tuneloop_test_2880'
+
+2026/12/03 22:26:21 [32m/home/coder/worktrees/tuneloop/wt-2880/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[780.270ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+=== RUN   TestBindMigration2880_OptionalBody/OPT_SHIP
+2026/12/03 22:26:21 [TenantScope][observe] auto-scope injected for table=forwarding_sessions (add explicit scope, then set ExplicitTenantScopeOnly)
+
+2026/12/03 22:26:21 [31;1m/home/coder/worktrees/tuneloop/wt-2880/backend/handlers/forwarding_session.go:178 [35;1mrecord not found
+[0m[33m[1.140ms] [34;1m[rows:0][0m SELECT * FROM "forwarding_sessions" WHERE (id = '06ebef5e-ca36-46df-9978-7b09dc83207d' AND tenant_id = '24961d99-a8d3-4797-9cc6-3def6660089e') AND "forwarding_sessions"."tenant_id" = '24961d99-a8d3-4797-9cc6-3def6660089e' ORDER BY "forwarding_sessions"."id" LIMIT 1
+=== RUN   TestBindMigration2880_OptionalBody/OPT_RECEIVE
+
+2026/12/03 22:26:21 [31;1m/home/coder/worktrees/tuneloop/wt-2880/backend/handlers/forwarding_session.go:223 [35;1mrecord not found
+[0m[33m[0.552ms] [34;1m[rows:0][0m SELECT * FROM "forwarding_sessions" WHERE (id = 'c13a1616-c103-4134-b83d-81fc97840817' AND tenant_id = '24961d99-a8d3-4797-9cc6-3def6660089e') AND "forwarding_sessions"."tenant_id" = '24961d99-a8d3-4797-9cc6-3def6660089e' ORDER BY "forwarding_sessions"."id" LIMIT 1
+=== NAME  TestBindMigration2880_OptionalBody
+    bind_migration_2880_test.go:442: OPT_CASES=2
+    bind_migration_2880_test.go:443: OPT_VARIANTS=4
+    bind_migration_2880_test.go:444: OPT_EOF_DEFAULT=2
+    bind_migration_2880_test.go:445: OPT_BAD_JSON_40002=2
+    bind_migration_2880_test.go:446: OPT_40400_KEPT=2
+    bind_migration_2880_test.go:447: OPT_SUBTESTS_FAIL=0
+--- PASS: TestBindMigration2880_OptionalBody (1.11s)
+    --- PASS: TestBindMigration2880_OptionalBody/OPT_SHIP (0.00s)
+    --- PASS: TestBindMigration2880_OptionalBody/OPT_RECEIVE (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	2.108s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796336781838 hold_ms=12201
+OPT_CASES=2
+OPT_VARIANTS=4
+OPT_EOF_DEFAULT=2
+OPT_BAD_JSON_40002=2
+OPT_40400_KEPT=2
+OPT_SUBTESTS_FAIL=0
+GO_TEST_EXIT=0
+RESULT: PASS

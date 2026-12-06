@@ -1,0 +1,36 @@
+# build=1.0.db961f04b # commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1 # dirty=false
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-3007/frontend-mobile
+
+stdout | scripts/page-smoke/id-photo-upload-3007.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/id-photo-upload-3007.test.jsx > EditProfile > blocks save with a readable reason when a selected id photo never uploaded
+Warning: validateDOMNesting(...): <div> cannot appear as a child of <select>.
+    at div
+    at select
+    at div
+    at div
+    at div
+    at div
+    at EditProfile (/tmp/opencode/tuneloop/wt-3007/frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx:37:49)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+SAVE_BLOCKED_ON_UPLOAD_FAIL=1
+FALSE_SUCCESS_TOAST=0
+stdout | scripts/page-smoke/id-photo-upload-3007.test.jsx > EditProfile > still saves normally when no id photo upload failed
+[API Debug] Making request to: /user/addresses
+[API Debug] Token found: true
+
+NORMAL_SAVE_OK=1
+ ✓ scripts/page-smoke/id-photo-upload-3007.test.jsx (5 tests | 3 skipped) 249ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 3 skipped (5)
+   Start at  05:11:53
+   Duration  3.28s (transform 502ms, setup 65ms, collect 860ms, tests 249ms, environment 1.33s, prepare 305ms)
+

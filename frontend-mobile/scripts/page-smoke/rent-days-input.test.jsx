@@ -1,8 +1,9 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import Checkout from '../../src/pages/Checkout'
 import Renewal from '../../src/pages/Renewal'
+import { customerToken } from './mock-platform'
 
 async function renderDaysInput(path, routePath, element, expectedValue = '30') {
   window.history.replaceState({}, '', path)
@@ -26,6 +27,10 @@ async function renderDaysInput(path, routePath, element, expectedValue = '30') {
 }
 
 describe('mobile rent days input direct editing (#2351)', () => {
+  // #2964：确认订单页属顾客域（默认 token 仍是员工），本用例显式顾客身份；断言不变。
+  beforeEach(() => {
+    window.localStorage.setItem('token', customerToken())
+  })
   afterEach(() => cleanup())
 
   it('H5 Checkout keeps the field empty while clearing and retyping', async () => {

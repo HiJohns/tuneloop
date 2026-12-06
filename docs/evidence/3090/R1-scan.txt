@@ -1,0 +1,44 @@
+# build=1.0.1f2150951fad # commit=1f2150951fadee96e8e08c8887c463d47d9ecb25 # dirty=false
+GENERATED_AT_HEAD=1f2150951fadee96e8e08c8887c463d47d9ecb25
+FIX_REF=1f2150951fadee96e8e08c8887c463d47d9ecb25
+PRE_BASE=d0dfcd90d81641c17026461b324b13c0c1111382
+# PickupOrder 的 ASCII 站点数：2
+# CancelOrder 的 ASCII 站点数：2
+# StaffCancelOrder 的 ASCII 站点数：2
+# AdminUpdateOrder 的 ASCII 站点数：1
+# scan: CURRENT_TOTAL=986
+# scan: CURRENT_ROWS=711
+# scan: BASELINE_ROWS=711
+# scan: NEW=0
+# scan: REMOVED=0
+# scan: EXPR_TOTAL=47
+# scan: EXPR_KEYS=24
+# scan: EXPR_BASELINE_ROWS=25
+# scan: NEW_EXPR=0
+# scan: NEW_ASCII=0
+# scan: PARSE_ERROR=0
+# 修前 order.go 命中键（d0dfcd90d81641c17026461b324b13c0c1111382）：
+#         2 instrument not found
+#        12 order not found
+#         8 order_id is required
+# 修后 order.go 残留键（应只剩 staff 分支的两个键）：
+#         4 order not found
+#         3 order_id is required
+BEFORE_ORDER_UNIQUE=3
+BEFORE_ORDER_OCC=22
+AFTER_ORDER_UNIQUE=2
+AFTER_ORDER_OCC=7
+AFTER_ORDER_NOT_FOUND=4
+AFTER_ORDER_ID_REQUIRED=3
+AFTER_ORDER_INSTRUMENT_NOT_FOUND=0
+OUT_OF_SCOPE_SITES=7
+ORDER_TERMINATE_UNIQUE=2
+TRANSIT_ORDER_UNIQUE=0
+NEW_ASCII=0
+SCAN_CHECK_EXIT=0
+VERIFY_HIT=31
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

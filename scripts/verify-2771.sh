@@ -15,16 +15,24 @@
 # 每份产物首行为 provenance：
 #   # build=1.0.<fix短码> # commit=<fix完整哈希> # dirty=false
 # 其后为可 grep 的 TOKEN=VALUE 行（P20 同口径：行级命令一律带 -run）。
+#
+# 环境变量（#3128）：
+#   EVIDENCE_ISSUE=<N>  证据归属 Issue，缺省为本脚本的 ISSUE（2771）。他单重放本脚本时
+#                       设为该单号，产物与 tmp 日志落 docs/evidence/<N>/、provenance 取
+#                       `fix(issue-<N>)` 提交，从而不覆盖 #2771 的冻结证据（D4）。
+#   DERIVE_SOURCE_FILE / DERIVE_ANCHOR
+#                       r2 派生 BATCH_MISSING_CODE 期望值的源文件与锚点文案（#3128）。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
 
 ISSUE=2771
+EVIDENCE_ISSUE="${EVIDENCE_ISSUE:-$ISSUE}"           # #3128：他单重放落自己的证据目录
 ROWS=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    -h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,/^set -uo pipefail/{/^set -uo pipefail/d;p}' "${BASH_SOURCE[0]}"; exit 0 ;;
     r[1-6]) ROWS+=("$1"); shift ;;
     *)
       echo "usage: $0 <r1|r2|r3|r4|r5|r6> [<row> ...]" >&2
@@ -36,8 +44,8 @@ if [ "${#ROWS[@]}" -eq 0 ]; then
   exit 2
 fi
 
-EDIR="docs/evidence/$ISSUE"
-COMMIT="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
+EDIR="docs/evidence/$EVIDENCE_ISSUE"
+COMMIT="$(git log --format=%H --grep="^fix(issue-$EVIDENCE_ISSUE)" -1 2>/dev/null || true)"
 [ -n "$COMMIT" ] || COMMIT="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short=7 "$COMMIT")"
 BUILD="1.0.$SHORT"
@@ -53,7 +61,7 @@ export TUNELOOP_DB_SIMPLE_PROTOCOL=1
 export IAM_NAMESPACE="${IAM_NAMESPACE:-test-ns}"
 export IAM_SECRET="${IAM_SECRET:-test-secret-1489}"
 export TMPDIR="${TMPDIR:-$ROOT/tmp/gobuild-$ISSUE}"
-mkdir -p "$EDIR" "$ROOT/tmp/evidence-$ISSUE" "$TMPDIR"
+mkdir -p "$EDIR" "$ROOT/tmp/evidence-$EVIDENCE_ISSUE" "$TMPDIR"
 
 HEAVY_RUN="$HOME/.config/opencode/scripts/heavy-run.sh"
 run_heavy() {
@@ -97,10 +105,29 @@ json_escape_ok() { # token values may contain no spaces
   case "$1" in *' '*) return 1 ;; *) return 0 ;; esac
 }
 
+# (#3128) 批量导入「缺 session_id」期望码的单一来源 = 被测断言
+# （backend/handlers/error_copy_2771_test.go，锚点文案前一条 `resp.Code` 断言）。
+# 规范口径 docs/spec/api/api.md:43 是散文，无法机器解析；此处从源码派生，
+# 码值再次漂移时派生值自动跟随。
+# 输出 "<行号>\t<code>"；解析不到输出空串（调用方必须显式判红，禁止回退字面量）。
+DERIVE_SOURCE_FILE="${DERIVE_SOURCE_FILE:-backend/handlers/error_copy_2771_test.go}"
+DERIVE_ANCHOR="${DERIVE_ANCHOR:-参数不合法：导入会话不能为空}"
+
+derive_batch_missing_code() { # <file>
+  awk -v anchor="$DERIVE_ANCHOR" '
+    index($0, anchor) { found=1 }
+    !found && /require\.Equal\(t, [0-9]+, resp\.Code\)/ { ln=NR; txt=$0 }
+    found && !done {
+      if (ln) { code=txt; sub(/.*require\.Equal\(t, /, "", code); sub(/,.*/, "", code); printf "%s\t%s\n", ln, code }
+      done=1
+    }
+  ' "$1"
+}
+
 # R1：优惠码端点文案（404 + 500）。
 row_r1() {
   local artifact="$EDIR/R1-discount-copy.txt"
-  local log="$ROOT/tmp/evidence-$ISSUE/r1.log"
+  local log="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/r1.log"
   header "$artifact"
   ( cd backend && run_heavy go test ./handlers -run '^TestErrorCopy2771_Discount$' -count=1 -v ) > "$log" 2>&1
   local rc=$?
@@ -126,7 +153,7 @@ row_r1() {
 # R2：批量导入端点族（400 全分支）。
 row_r2() {
   local artifact="$EDIR/R2-batch-copy.txt"
-  local log="$ROOT/tmp/evidence-$ISSUE/r2.log"
+  local log="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/r2.log"
   header "$artifact"
   ( cd backend && run_heavy go test ./handlers -run '^TestErrorCopy2771_BatchImport$' -count=1 -v ) > "$log" 2>&1
   local rc=$?
@@ -134,9 +161,34 @@ row_r2() {
   extract_tokens "$log" >> "$artifact"
   printf 'GO_TEST_EXIT=%d\n' "$rc" >> "$artifact"
 
+  # (#3128) 期望码从被测断言派生，并要求三条派生 token + 与实测 token 一致。
+  local derived ln expected selftest=0 selftest_value=missing match=0 probe
+  derived="$(derive_batch_missing_code "$DERIVE_SOURCE_FILE")"
+  ln="$(printf '%s' "$derived" | cut -f1)"
+  expected="$(printf '%s' "$derived" | cut -f2)"
+  [ -n "$expected" ] || expected=missing
+  printf 'BATCH_MISSING_CODE_EXPECTED=%s\n' "$expected" >> "$artifact"
+
+  # 自证：把该行断言改成 expected+1，派生值必须跟着变（防止“换个地方写死”）。
+  if [ "$expected" != "missing" ]; then
+    probe="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/derive-probe.go"
+    awk -v ln="$ln" -v mut="$((expected + 1))" 'NR==ln { sub(/require\.Equal\(t, [0-9]+, resp\.Code\)/, "require.Equal(t, " mut ", resp.Code)") } { print }' \
+      "$DERIVE_SOURCE_FILE" > "$probe"
+    selftest_value="$(derive_batch_missing_code "$probe" | cut -f2)"
+    [ -n "$selftest_value" ] && [ "$selftest_value" != "$expected" ] && selftest=1
+  fi
+  printf 'DERIVE_SELFTEST=%d\n' "$selftest" >> "$artifact"
+  printf 'DERIVE_SELFTEST_VALUE=%s\n' "${selftest_value:-missing}" >> "$artifact"
+  # 实测 token（由 go test 输出抽取）必须等于派生期望值。
+  grep -Fxq "BATCH_MISSING_CODE=$expected" "$artifact" && match=1
+  printf 'BATCH_MISSING_CODE_MATCH=%d\n' "$match" >> "$artifact"
+
   local ok=0
   if [ "$rc" = "0" ] \
-     && token_is "$artifact" BATCH_MISSING_CODE 40001 \
+     && [ "$expected" != "missing" ] \
+     && token_is "$artifact" BATCH_MISSING_CODE_EXPECTED "$expected" \
+     && token_is "$artifact" BATCH_MISSING_CODE_MATCH 1 \
+     && token_is "$artifact" DERIVE_SELFTEST 1 \
      && token_is "$artifact" BATCH_MISSING_MSG "参数不合法：导入会话不能为空" \
      && token_is "$artifact" BATCH_UNKNOWN_CODE 40002 \
      && token_is "$artifact" BATCH_EXPIRED_CODE 40003 \
@@ -155,7 +207,7 @@ row_r2() {
 # R3：403 权限族（40303 / 40305 + 兼容放行）。
 row_r3() {
   local artifact="$EDIR/R3-perm-copy.txt"
-  local log="$ROOT/tmp/evidence-$ISSUE/r3.log"
+  local log="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/r3.log"
   header "$artifact"
   ( cd backend && run_heavy go test ./middleware -run '^TestErrorCopy2771_Permission$' -count=1 -v ) > "$log" 2>&1
   local rc=$?
@@ -182,10 +234,10 @@ row_r3() {
 # R4：类级闸 —— 修前基线、修后对比、自检、幂等。
 row_r4() {
   local artifact="$EDIR/R4-ascii-gate.txt"
-  local log="$ROOT/tmp/evidence-$ISSUE/r4.log"
+  local log="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/r4.log"
   local prefix="$ROOT/tmp/prefix-$ISSUE"
-  local b1="$ROOT/tmp/evidence-$ISSUE/baseline-a.txt"
-  local b2="$ROOT/tmp/evidence-$ISSUE/baseline-b.txt"
+  local b1="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/baseline-a.txt"
+  local b2="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/baseline-b.txt"
   header "$artifact"
 
   rm -rf "$prefix"
@@ -244,9 +296,9 @@ row_r4() {
 # R5：编译 / gofmt / 编译冒烟。
 row_r5() {
   local artifact="$EDIR/R5-build.txt"
-  local buildlog="$ROOT/tmp/evidence-$ISSUE/r5-build.log"
-  local fmtlog="$ROOT/tmp/evidence-$ISSUE/r5-gofmt.log"
-  local smokelog="$ROOT/tmp/evidence-$ISSUE/r5-smoke.log"
+  local buildlog="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/r5-build.log"
+  local fmtlog="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/r5-gofmt.log"
+  local smokelog="$ROOT/tmp/evidence-$EVIDENCE_ISSUE/r5-smoke.log"
   header "$artifact"
 
   ( cd backend && run_heavy go build ./... ) > "$buildlog" 2>&1

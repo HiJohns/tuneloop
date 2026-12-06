@@ -12,7 +12,7 @@ const wxsCompat = {
       return
     }
     rule.selector = rule.selector.replace(/\\([!])/g, '')
-    rule.selector = rule.selector.replace(/\\([\[\]\(\)\.])/g, '$1')
+    rule.selector = rule.selector.replace(/\\([[\]().])/g, '$1')
     if (rule.selector.includes('\\')) {
       rule.remove()
       return

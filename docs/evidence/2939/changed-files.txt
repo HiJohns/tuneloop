@@ -1,0 +1,5 @@
+docs/spec/ui/ui.md
+frontend-pc/src/components/SiteMemberManagement.jsx
+frontend-pc/src/utils/siteMemberApply.js
+frontend-pc/tests/siteMemberApply-2939.test.mjs
+frontend-pc/tests/siteMemberApplyWiring-2939.test.mjs

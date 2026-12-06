@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "issue": 3073,
+  "build": "1.0.82624a099a36",
+  "commit": "82624a099a36ab2c5e93e63a317879b6c79f083f",
+  "dirty": false,
+  "plan_sha256": "655039177f217bcceb4b0b17e062d22dce198912e6bd1f9f9dced54a8a0fd4de",
+  "environment": "isolated worktree (branch issue-3073, base origin/develop 6ed434a57); Node v22.22.3 + vitest 2.1.9 (jsdom, @tarojs/components → taro-shim) for R1/R4; Node v22.22.3 + Taro `npm run build:weapp` 产物探针 for R2; 静态文档断言 for R3; 无后端 / 无 DB / 不跑全量套件（全量由 Gate-Board #2450 承担）",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3073.sh r1 > docs/evidence/3073/R1-render-center.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3073/R1-render-center.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `VITEST_EXIT=0`、`CART_EMPTY_PRESENT=1`、`CART_EMPTY_TITLE_BLOCK=1`、`CART_EMPTY_TITLE_CENTER=1`、`CART_EMPTY_BOX_SIZING=1`、`CART_EMPTY_ACTION_CENTER=1`、`CART_EMPTY_LINK_UNDERLINE=1`、`CART_EMPTY_GO_SHOP_NAV=1`、`CART_EMPTY_HIDDEN_WHEN_NONEMPTY=1`、`CART_EMPTY_NAIVE_RED=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：jsdom 真实 `render(` Cart（`MemoryRouter` `/cart`，顾客 token，`cart_user-1` 键被清空 = 空车）：空态容器 `[data-testid=\"cart-empty\"]` 存在且 `style.boxSizing === 'border-box'`；主文案叶子文本 = `购物车还是空的`，`display=block` / `width=100%` / `textAlign=center`（块级居中守卫判真）；行动链接外层 `width=100%` + `textAlign=center`，链接自身 `display=inline-block`、`borderBottomStyle=solid` + `borderBottomWidth=1px`（下划线仍贴合文字）；`fireEvent.click('去逛逛')` 后 `useLocation` 探针 pathname = `/`；对照夹具（`cart_user-1` = 1 件）下 `cart-empty` 节点数 = 0 且页面不含「购物车还是空的」；旧形态（父容器 `items-center` + 内联 `Text` 无 display/width/textAlign）经同一守卫判假。vitest 5 用例全绿（VITEST_EXIT=0）；末行 RESULT: PASS。",
+      "expected": "10 个 token 全为期望值",
+      "negative": "主文案只留 `items-center`（不给 `display`/`width`/`textAlign`）→ `CART_EMPTY_TITLE_BLOCK` / `CART_EMPTY_TITLE_CENTER` 变 0；容器去掉 `boxSizing` → `CART_EMPTY_BOX_SIZING` 变 0；链接删 `inline-block` 或删 `border-b` → `CART_EMPTY_LINK_UNDERLINE` 变 0；包一层容器后丢 `onClick` → `CART_EMPTY_GO_SHOP_NAV` 变 0；空态条件放宽 → `CART_EMPTY_HIDDEN_WHEN_NONEMPTY` 变 0；旧形态被误判为居中 → `CART_EMPTY_NAIVE_RED` 变 0；vitest 失败 → `VITEST_EXIT` 非 0",
+      "negative_result": "红绿实证（真实执行）：把 `frontend-mobile/src/pages/Cart.jsx` 临时还原为修前形态（保留 testid，去掉 `boxSizing` / 主文案块级三件套 / 行动链接外层容器）后重跑同一用例文件 → 3 failed | 2 passed，`CART_EMPTY_BOX_SIZING`、`CART_EMPTY_TITLE_BLOCK`、`CART_EMPTY_TITLE_CENTER`、`CART_EMPTY_ACTION_CENTER`、`CART_EMPTY_LINK_UNDERLINE`、`CART_EMPTY_GO_SHOP_NAV` 六个 token 全部缺席（按 0 计），仅两个负例 token 仍为 1（红线日志留在 tmp/red-green-old-form.log，属本地复核物，不作为证据）。还原修复版后 10 个 token 全为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3073.sh r2 > docs/evidence/3073/R2-weapp-artifact.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3073/R2-weapp-artifact.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_BUILD_EXIT=0`、`PRODUCT_EMPTY_TITLE_CENTER=1`、`PRODUCT_EMPTY_TITLE_BLOCK=1`、`PRODUCT_EMPTY_ACTION_CENTER=1`、`PRODUCT_EMPTY_BOX_SIZING=1`、`PROBE_SELFTEST_OLD_FORM=1`、`NATIVE_HTML_TAGS=0`、`FORBIDDEN_CLASS_ADDED=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`rm -rf frontend-mobile/dist-weapp` 后在 worktree 内用 Node v22.22.3 执行 `npm run build:weapp`（构建含宿主 host 锁），构建退出 0；对 `dist-weapp/pages-weapp/cart/index.js` 做锚点窗口探针（锚点 `\"data-testid\":\"cart-empty\"` / `cart-empty-title` / `cart-empty-action`，窗口到首个 `}` 截断）：容器窗口含 `boxSizing:\"border-box\"`，主文案窗口含 `display:\"block\"` + `width:\"100%\"` + `textAlign:\"center\"`，行动块窗口含 `textAlign:\"center\"`；文案以 `\\uXXXX` 转义形态存活；`.wxml` 原生 HTML 交互/媒体标签 0（base.wxml 除外）；fix commit 在 `Cart.jsx` 的新增行未引入任何 weapp 禁区类。探针自证伪：把同一组锚点的 style 裁回修前形态后，三处断言全部判 0（`PROBE_SELFTEST_OLD_FORM=1`）；同时对整文件 grep 的恒真性做登记（`PROBE_WHOLEFILE_TAUTOLOGY=1`，页头标题已含 `textAlign:\"center\"`）。末行 RESULT: PASS。",
+      "expected": "8 个 token 全为期望值",
+      "negative": "`build:weapp` 失败 → `WEAPP_BUILD_EXIT` 非 0；样式未进产物（例如写成 `#ifdef` 分支）→ 对应 `PRODUCT_*` 变 0；探针窗内旧形态也可命中 → `PROBE_SELFTEST_OLD_FORM` 变 0（探针不可证伪）；新增原生 `div`/`span` 等标签 → `NATIVE_HTML_TAGS` 大于 0；新增任意禁区类（`space-y` / `w-1/2` / `text-[10px]` / `hover:` / `bg-zinc-50/80` 等）→ `FORBIDDEN_CLASS_ADDED` 大于 0",
+      "negative_result": "红绿实证（真实执行）：构建产物探针在修复前后有明确差分——修前形态窗口 `OLD_FORM_EMPTY_TITLE_BLOCK=0`、`OLD_FORM_EMPTY_BOX_SIZING=0`，而修后产物 `PRODUCT_EMPTY_TITLE_BLOCK=1`、`PRODUCT_EMPTY_TITLE_CENTER=1`、`PRODUCT_EMPTY_ACTION_CENTER=1`、`PRODUCT_EMPTY_BOX_SIZING=1`；`PROBE_SELFTEST_OLD_FORM=1` 证明该探针对旧形态判红，不是恒真断言。另：本 runner 在修复前（旧产物）实际跑过一次，产物 token 为 0——即「删除 boxSizing / 块级居中即判红」。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3073.sh r3 > docs/evidence/3073/R3-docs.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3073/R3-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOCS_EXIT=0`、`UI_CART_EMPTY_SPEC=1`、`UI_CART_EMPTY_CENTER=1`、`UI_CART_EMPTY_PARITY=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：从 `docs/spec/ui/ui.md` 精确截取 §2.7 购物车页一节（`### 2.7` 至 `### 2.8` 之间），命中「空购物车视觉规范」+「（#3073」条目（UI_CART_EMPTY_SPEC=1）；同节命中「同轴居中」+ `display:block` + `width:100%` + `textAlign:center` + 「不得」只依赖 `items-center` 五处块级口径（UI_CART_EMPTY_CENTER=1）；命中「H5 与 weapp 同源」+ `border-box` + `inline-block` + 「点击行为」四处平台/行为口径（UI_CART_EMPTY_PARITY=1）。DOCS_EXIT=0，末行 RESULT: PASS。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "ui.md §2.7 未加空态条目 → `UI_CART_EMPTY_SPEC` 变 0；未写块级/doc 级居中口径（`display:block` + `textAlign:center`）→ `UI_CART_EMPTY_CENTER` 变 0；未写 H5/weapp 同源或未写 `boxSizing` → `UI_CART_EMPTY_PARITY` 变 0",
+      "negative_result": "红绿实证（真实执行，同一 runner）：本条目首次写入时用「空购物车视觉规范（#3073」作为单一 needle，因为文档里该词被 **加粗** 拆开（`- **空购物车视觉规范**（#3073，…`），runner 实测 `UI_CART_EMPTY_SPEC=0` / `DOCS_EXIT=1`（对真实文档判红）→ 改为「空购物车视觉规范」+「（#3073」双 needle 后为 1；同理删除居中条款或删除同源/border-box 表述时 `UI_CART_EMPTY_CENTER` / `UI_CART_EMPTY_PARITY` 会归 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3073.sh r4 > docs/evidence/3073/R4-cart-regression.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3073/R4-cart-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CART_REGRESSION_FILES=4`、`CART_REGRESSION_EXIT=0`、`CART_REGRESSION_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：同一 vitest 配置下运行既有 4 个 cart 冒烟用例（`cart-checkbox-2616` / `cart-header-2616` / `cart-item-nav-2963` / `cart-rented-out-label-2735`）：Test Files 4 passed，Tests 26 passed，退出码 0（CART_REGRESSION_EXIT=0）；4 个文件均存在于 `frontend-mobile/scripts/page-smoke/`（CART_REGRESSION_FILES=4）；`git diff --name-only <fix>^ <fix>` 不含这 4 个文件（CART_REGRESSION_UNCHANGED=1，验收规则未随实现一起改）。末行 RESULT: PASS。",
+      "expected": "3 个 token 全为期望值",
+      "negative": "任一带内用例失败 → `CART_REGRESSION_EXIT` 非 0；改了既有 4 个用例之一 → `CART_REGRESSION_UNCHANGED` 变 0；删掉某个用例文件 → `CART_REGRESSION_FILES` 小于 4",
+      "negative_result": "红绿实证（真实执行）：本 runner 的 `CART_REGRESSION_FILES` 起初按仓库根相对路径判定，实测 `0`（对真实路径判红）→ 改为 `frontend-mobile/<test>` 后为 4；若改动任一既有用例文件，`CART_REGRESSION_UNCHANGED` 会归 0（diff 命中即判红）。",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "7a4ae5c5708a6df2b52326ef39437492a095d191"
+}

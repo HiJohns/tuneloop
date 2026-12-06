@@ -13,6 +13,7 @@ import {
   resolveCreditLaunch,
   pollDelay,
   decodeReturnPath,
+  shouldShowPaymentDeadlineHint,
 } from '../utils/creditFlow'
 
 // #2327 S4 / D8 / #2352 / #2333: 通用微信支付分信用评测页（H5 + weapp 共用）。
@@ -138,9 +139,13 @@ export default function CreditAssessment() {
       const current = await fetchStatus()
       if (cancelled) return
       // #2352 F3: credit_state=pending 但服务单未创建（下单即落 pending）时也必须补建，
-      // 否则页面停在「评测进行中」、评估金额恒为 0（显示 —）。
+      // 否则页面停在「评测进行中」、评估金额恒为 0（显示「待微信返回」）。
+      //
+      // #2980：历史「无需评测」订单（`requires_assessment=false`，credit_path=""）不得自动补建
+      // —— 后端必然返回 40002，只会把页面变成错误态。
+      const requiresAssessment = current ? current.requires_assessment !== false : true
       const notStarted = !current || !current.service_order_no
-      if (notStarted || current.credit_state === CREDIT_STATE.NONE || current.credit_state === CREDIT_STATE.EXPIRED) {
+      if (requiresAssessment && (notStarted || current.credit_state === CREDIT_STATE.NONE || current.credit_state === CREDIT_STATE.EXPIRED)) {
         await startAssessment()
       }
       if (!cancelled) setLoading(false)
@@ -222,6 +227,17 @@ export default function CreditAssessment() {
   }
 
   const state = credit?.credit_state || CREDIT_STATE.NONE
+  // #3072：仅在「仍需评测且支付窗口有效」时提示截止时间（approved/rejected/expired
+  // 与 requires_assessment=false 一律不显示，避免误以为还要评测/订单将取消）。
+  const showDeadlineHint = shouldShowPaymentDeadlineHint({
+    creditState: state,
+    requiresAssessment: credit?.requires_assessment,
+    paymentDeadline: credit?.payment_deadline,
+    orderStatus: credit?.order_status,
+  })
+  // #2980：`requires_assessment=false`（历史非 payscore 零押金单）是终态可支付，
+  // 不再走「拉起评测」，也不需要「—」或灰按钮。
+  const noAssessmentNeeded = gate.canPay && state !== CREDIT_STATE.APPROVED
 
   return (
     <View className="min-h-screen" style={{ backgroundColor: '#FDFBF7', paddingBottom: 100 }}>
@@ -234,8 +250,9 @@ export default function CreditAssessment() {
         </View>
       )}
 
-      {/* #2352 F1: 提交即建单（锁库存 10 分钟），这里必须明确告知截止时间。 */}
-      {credit?.payment_deadline && (
+      {/* #2352 F1: 提交即建单（锁库存 10 分钟），这里必须明确告知截止时间。
+          #3072：仅在仍需评测且支付窗口有效时提示（判定收敛在 creditFlow.mjs）。 */}
+      {showDeadlineHint && (
         <View className="bg-amber-50 border border-amber-100 mx-4 mt-4 rounded-2xl px-4 py-3">
           <Text className="block text-xs text-amber-700">
             {deadlineLabel || t('订单已创建，请在截止前完成评测与支付，超时订单将自动取消')}
@@ -246,7 +263,7 @@ export default function CreditAssessment() {
       <View className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">
         <View className="flex items-center justify-between">
           <Text className="font-black text-black">{t('评估金额')}</Text>
-          <Text className="text-zinc-600">{riskAmountCents > 0 ? `¥${(riskAmountCents / 100).toFixed(2)}` : '—'}</Text>
+          <Text className="text-zinc-600">{riskAmountCents > 0 ? `¥${(riskAmountCents / 100).toFixed(2)}` : t('待微信返回')}</Text>
         </View>
         <Text className="block text-xs text-zinc-400 mt-1">{t('以本次订单信息为准')}</Text>
         <View className="flex items-center justify-between mt-2">
@@ -281,8 +298,31 @@ export default function CreditAssessment() {
         </View>
       )}
 
+      {noAssessmentNeeded && (
+        <View className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">
+          <Text className="text-sm text-zinc-600">{t('本单无需信用评测，可直接支付')}</Text>
+        </View>
+      )}
+
       <View className="fixed bottom-0 left-0 right-0 bg-white border-t border-zinc-100 p-4">
         {state === CREDIT_STATE.APPROVED ? (
+          <Button
+            style={{ width: '100%', margin: 0, padding: 0, height: 48, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}
+            onClick={() => nav(returnPath || -1)}
+          >
+            <Text style={{ color: '#fff', fontWeight: 700 }}>{t('返回继续支付')}</Text>
+          </Button>
+        ) : error !== '' ? (
+          // #2980：发起评测失败（40002/502/状态拉取失败）必须有可点出口，
+          // 否则页面只剩 disabled 按钮（现场死路）。
+          <Button
+            style={{ width: '100%', margin: 0, padding: 0, height: 48, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#B98E5F', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}
+            onClick={() => nav(-1)}
+          >
+            <Text style={{ color: '#fff', fontWeight: 700 }}>{t('返回订单')}</Text>
+          </Button>
+        ) : gate.canPay ? (
+          // #2980：历史「无需评测」订单（requires_assessment=false）→ 直接回支付。
           <Button
             style={{ width: '100%', margin: 0, padding: 0, height: 48, lineHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#16a34a', color: '#fff', fontWeight: 700, fontSize: 16, borderRadius: 16 }}
             onClick={() => nav(returnPath || -1)}

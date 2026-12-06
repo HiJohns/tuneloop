@@ -1,0 +1,12 @@
+# build=1.0.acfbcda1d98a # commit=acfbcda1d98a07bbb098252099cd0ec23925c39d # dirty=false
+GENERATED_AT_HEAD=49722dd59efa19c5f4a6c27b6f23dbde60b97aea
+# --- AGENTS.md 强制验证表 ESLint 行 ---
+2081:| JS/MJS (前端) | ESLint `no-undef` 零错误（`no-use-before-define` 为 warning，仅观察不阻塞） | `npx eslint "src/**/*.{js,jsx,mjs}"` |
+AGENTS_LINT_CMD_MJS=1
+AGENTS_STALE_JSJSX_ONLY=0
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

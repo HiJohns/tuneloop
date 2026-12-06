@@ -1,0 +1,22 @@
+# build=1.0.913ab93e1 # commit=913ab93e1c56aff7212411728401a0707d704d27 # dirty=false
+GENERATED_AT_HEAD=913ab93e1c56aff7212411728401a0707d704d27
+VITEST_H5_EXIT=0
+H5_40002_ALERT_CJK=1
+H5_40002_NO_ORDER=1
+H5_409_ALERT_CJK=1
+H5_409_ALERT_TEXT=1
+H5_409_BUTTON_RESTORED=1
+H5_409_NO_ORDER=1
+H5_409_SELECTED=1
+H5_CASES=4
+H5_NET_ALERT_AWAITED=1
+H5_PREVALIDATE_NO_ORDER=1
+H5_SAVE_UNCHECKED_NO_POST=1
+H5_SUBMIT_RECOVERED=1
+ ✓ scripts/page-smoke/checkout-address-save-2774.test.jsx (4 tests) 3345ms
+   ✓ #2774/#2979 H5 下单页地址必填、失败分流与重复地址 > 场景 1：未填省份 → 本地拦截；不勾选保存 → 不保存、直接下单 2092ms
+   ✓ #2774/#2979 H5 下单页地址必填、失败分流与重复地址 > 场景 2：保存返回 40002 → 中文提示、不下单、按钮恢复 367ms
+   ✓ #2774/#2979 H5 下单页地址必填、失败分流与重复地址 > 场景 3：保存返回 409/40900（重复地址）→ 提示已选中 + 自动选中 + 不建单 500ms
+   ✓ #2774/#2979 H5 下单页地址必填、失败分流与重复地址 > 场景 4：保存网络错误 → 弹窗未确认前不建单，确认后才继续（await 证明） 379ms
+R3_OK=1
+# RESULT=PASS

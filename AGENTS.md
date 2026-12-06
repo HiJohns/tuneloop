@@ -905,6 +905,16 @@ pending_ship → shipping → inspecting → quoted → pending_payment → pend
 - **提交前自检**：`git status` / `git diff --cached --stat` 若出现上述路径（或任何 `node_modules/`、ELF/EXE 二进制、`.env*` 本机文件）→ **停止**，加入 `.gitignore` 并用 `git rm --cached` 移出索引（保留本地文件）。
 - 反例（2026-09-19 #1970 合并）：main 的 Windows 版 `Makefile`（`NODE22_PATH` + `include frontend-mobile/.env.local` + `cmd //c`/sshfs 目标）与 Linux 构建服务器冲突；`frontend-pc/node_modules`（**36,845** 文件）、`backend/service/tuneloop`（36MB ELF）、`backend/migrate`（26MB ELF）被提交，跨平台/跨机构互相覆盖。
 
+**严禁**：在 Issue / 计划 / 评论正文中写入**本机专属状态**（多节点协作下其他节点无法复现，会被当作项目事实去执行，产生错误结论或错误动作）。
+
+- **只写项目级、可复现的事实**：仓库内文件路径与行号、`git ls-files` / `git log` / `git show` 的输出、代码符号、配置项、文档章节号。
+- **禁止写入**：家目录或绝对路径形式的个人布局（把 `~/git/xxx`、`/tmp/opencode/...` 当成「我的主树/worktree」）、某台机器的 `git status` 条目数（如「主树 12 项 `M`」）、本地未入库文件、只有某节点才有的实验分支/脚本/进程、单机实测耗时（除非同时给出可复现命令并标明环境）。
+- **需要记录本机观察时**：写成「在 #N 实施中观察到 X（命令：`...`）」，只保留可复现部分；不可复现的部分不写。确需保留时放进 Issue 评论并标明节点，不进正文。
+- **平台差异不算本机状态**：Windows（Git Bash）无符号链接权限、macOS 自带 bash 3.2 等属于受支持平台的既知差异，可以写；「我这台机器没有 X」不算。
+- 反例（#3024）：「不处理"主树 12 项 tracked 软链长期 `M`"的问题」——该计数只在跑过 `prepare.sh` 的某个节点上成立（`git show HEAD:<软链>` 的目标是另一台机器的家目录路径，本机工作树被改写为本机家目录下的同路径），其他节点读数不同或为 0。
+
+**严禁**：用「我这边是 `status:wip`」这类叙述代替实时查询。状态一律以 `gh issue view <N> --json labels` 的结果为准，不写进正文。
+
 ---
 
 ## 🖥️ 生产服务器访问 (Production Server Access)
@@ -2068,7 +2078,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 
 | 修改类型 | 强制验证 | 命令 |
 |---------|---------|------|
-| JS/JSX (前端) | ESLint `no-undef` 零错误（`no-use-before-define` 为 warning，仅观察不阻塞） | `npx eslint "src/**/*.{js,jsx}"` |
+| JS/MJS (前端) | ESLint `no-undef` 零错误（`no-use-before-define` 为 warning，仅观察不阻塞） | `npx eslint "src/**/*.{js,jsx,mjs}"` |
 | 移动端页面 (frontend-mobile/src) | 页面渲染冒烟：构建通过 ≠ 页面可打开 | `cd frontend-mobile && npm run smoke` |
 | Go (后端) | 编译通过 | `go build ./...` |
 | Go 单 Issue 验收 | **定向测试**（受影响包/符号）+ 编译冒烟；**不再逐 Issue 跑全量** | `go test ./<pkg> -run '<affected>' -count=1` + `go test ./... -run '^$' -count=1`（≈2–3 分钟） |
@@ -2083,12 +2093,48 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 
 ### 验证原则
 
-- **JS 修改**：必须针对**修改涉及的文件**执行 ESLint，确认无 `no-undef` 错误。不要求无 warning（如 `no-unused-vars`），但必须 0 `no-undef`。
+- **JS/MJS 修改**（含 `frontend-mobile/src/**/*.mjs`，覆盖范围见 `frontend-mobile/eslint.config.mjs` 的 `files`）：必须针对**修改涉及的文件**执行 ESLint，确认无 `no-undef` 错误。不要求无 warning（如 `no-unused-vars`），但必须 0 `no-undef`。
 - **移动端页面修改**：除 ESLint 外必须运行 `cd frontend-mobile && npm run smoke`，捕获渲染期 `TypeError`/`ReferenceError`（规则见 `docs/ops/page-smoke.md`）。
 - **Go 修改**：必须执行 `go build .` 确认编译通过。
 - **预生产发布后**：必跑 `scripts/prerelease-smoke/`（API + 页面渲染）。判定只看 `RESULT: PASS` 与 `PASS=n FAIL=0`；`SKIP:playwright-missing` / `SKIP:chromium-missing`（exit 78）**不得**当作 PASS 或 FAIL。该冒烟 API 全 stub / 无账号，**不覆盖业务正确性**（下单金额、支付回调、库存扣减、weapp 真机仍需人工）。
 - **Both**：同时涉及前后端的修改，两组验证都要做。
 - 验证结果必须写入 Work Summary Comment。
+
+---
+
+## 🧾 证据 runner 与合同 token（#3046，强制）
+
+> 来源：#2993 Round 1/2 的 4 个 FAIL 全部是同一类结构性缺陷——同一组验收 token 被**手写**在四处（计划合同、`scripts/verify-<N>.sh` 断言、测试里的 token 输出、`docs/evidence/<N>/evidence.json` 的 `assert`）。任一次改名/新增只落到其中一两处，就出现「`pass=true` 但产物里根本没有该 token」，而 `pre-ready-check.sh` P12 只比对字符串、不读产物，于是 gate 放行。
+
+**规则**：
+
+| # | 规则 | 违反后果 |
+|---|------|---------|
+| 1 | **计划合同是 token 的唯一源**：`## Evidence Contract` 表（`行 ID / 命令 / 产物 / 断言 / 期望值 / 负例 / 责任人`）定义了产物必须出现的 `NAME=VALUE` | 手打的 token 与合同漂移 → `MISS:` / `VALUE_MISMATCH:` |
+| 2 | 实现前先跑 `bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --checklist`，按输出照抄 token | 凭记忆写 token → 对账失败 |
+| 3 | 新增/修改的 `scripts/verify-<N>.sh` **必须** `source scripts/verify-lib.sh`，并用 `verify_lib_finish <N>` 收尾（自动对账 + 输出 `RESULT:` 行） | runner 未 source lib → `test_verify_runners_use_lib.sh` 判红 |
+| 4 | 产物首行 provenance（`verify_lib_provenance <N>`）、末行 `RESULT: PASS\|FAIL`；对账失败必须让该行 `RESULT: FAIL`，不得判绿 | 缺 provenance → `PROVENANCE_MISSING` |
+| 5 | 同一行 token 粒度一致：聚合 token 与分端 token（`T` 与 `T_<后缀>`）混用必须显式 `aggregate_of:` | 未声明 → `INCONSISTENT_GRANULARITY` |
+| 6 | 散文断言是唯一豁免通道，必须显式 `assert_type: prose`（列入人工判定行） | 散文断言无豁免 → `NO_TOKENS:<row>` |
+| 7 | 每行**恰好一个**仓库可见产物；`tmp/` 路径不作证据 | 多产物/`tmp/` → `BAD_ARTIFACT` |
+| 8 | `scripts/tests/verify-runners-allowlist.txt` 冻结存量 runner（`# baseline_count:` 头注），**只减不增** | 追加条目 → `ALLOWLIST_SHRINK_OK=0` |
+
+**工具与检查**（全部 repo-local，不依赖 `~/.config/opencode`）：
+
+```bash
+# 实现清单：每行 → 产物 / 必含 token / 合同命令
+bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --checklist
+# 对账：产物缺 token 或取值不同 → exit 1
+bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --verify
+# 计划改版：列出 token 增/删/改（含改名）
+bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --diff tmp/plan-<N>-old.md
+# 合同格式校验：列数 / 单产物 / tmp 拒绝 / 粒度一致性
+bash scripts/contract-tokens.sh --plan docs/evidence/<N>/plan.md --lint-plan
+```
+
+- 判定前缀固定：`MISS:` / `VALUE_MISMATCH:` / `BAD_ARTIFACT:` / `PROVENANCE_MISSING:` / `NO_TOKENS:` / `INCONSISTENT_GRANULARITY:`。
+- 退出码：`0` 通过 / `1` 判红 / `2` 用法或基础设施错误（不得当通过）。
+- 边界：只校验「token 存在且取值一致」，不校验业务语义（DOM 顺序等仍由 fixture 负责）；不解析散文语义。
 
 ---
 

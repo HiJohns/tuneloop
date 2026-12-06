@@ -14,6 +14,8 @@ import { setIdentityVerifyCache } from '../hooks/useIdentityGuard'
 // #2109: E证通小程序 SDK（weapp 自动核身；顶层无 wx 访问，H5 打包安全）
 import { startEid } from '../mp_ecard_sdk/main'
 import { t } from '../i18n'
+// #3065: 自动核身跳转失败的唯一分类/文案出口（D1：页面只消费，不内联第二份关键词表）
+import { classifyEidJumpFailure, EID_JUMP_CANCEL, EID_JUMP_BLOCKED, EID_JUMP_FAILED, EID_JUMP_TOAST } from '../utils/eidJumpFailure'
 
 
 const ACTION_PROMPTS = ['请眨眨眼', '请左右转头', '请张嘴', '请微笑']
@@ -32,6 +34,10 @@ export default function FaceVerify() {
   const [autoName, setAutoName] = useState('')
   const [autoIdCard, setAutoIdCard] = useState('')
   const [autoSubmitting, setAutoSubmitting] = useState(false)
+  // #3065: 自动通道失败分流——'' 无失败 / blocked 平台限制 / failed 其他失败；
+  // manualFallback=true 表示用户点了「改走人工通道」，渲染既有手动采集通道。
+  const [eidFailKind, setEidFailKind] = useState('')
+  const [manualFallback, setManualFallback] = useState(false)
   // #2272: 首帧同步用启动缓存；无缓存时先 loading，避免先渲染相机再切自动
   const cachedFace = getAppConfig()?.face_verify
   const [autoAvailable, setAutoAvailable] = useState(Boolean(env.isMiniProgram && cachedFace?.auto_enabled))
@@ -134,6 +140,27 @@ export default function FaceVerify() {
       navigate('/profile')
     }
   }
+
+  // #3006：weapp 静态状态统一出口——任何状态都能离开，无需先完成认证。
+  // 复用既有 goBack / goToProfile 语义（栈内无上级页时回「我的」，见 #2238/#2202）。
+  const renderExitControls = () => (
+    <View style={{ marginTop: 16, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <View
+        data-testid="face-verify-exit-back"
+        onClick={goBack}
+        style={{ paddingLeft: 24, paddingRight: 24, height: 40, borderRadius: 20, backgroundColor: '#915F38', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={{ fontSize: 14, color: '#fff' }}>返回</Text>
+      </View>
+      <Text
+        data-testid="face-verify-exit-profile"
+        onClick={goToProfile}
+        style={{ marginTop: 10, fontSize: 12, color: '#71717a' }}
+      >
+        暂不实名认证？前往退出登录
+      </Text>
+    </View>
+  )
 
   // Camera error handler
   const handleCameraError = (e) => {
@@ -312,7 +339,15 @@ export default function FaceVerify() {
             dialog.toast('结果查询失败，请稍后重试')
           }
         },
-        cancelCallback: () => dialog.toast('已取消核身'),
+        cancelCallback: (fail) => {
+          // #3065: 区分「用户主动取消」与「平台限制/其它失败」——不得把全部失败伪装成取消。
+          const kind = classifyEidJumpFailure(fail)
+          if (kind === EID_JUMP_CANCEL) { dialog.toast(t(EID_JUMP_TOAST.cancel)); return }
+          // D5：原始 errMsg / appid 只留痕在 console，不进用户可见文案。
+          console.log('[FaceVerify] EID 跳转失败', kind, fail)
+          setEidFailKind(kind === EID_JUMP_BLOCKED ? EID_JUMP_BLOCKED : EID_JUMP_FAILED)
+          dialog.toast(t(EID_JUMP_TOAST[kind] || EID_JUMP_TOAST.failed))
+        },
       })
     } catch (e) {
       dialog.toast(e.message || '发起核身失败')
@@ -552,6 +587,7 @@ export default function FaceVerify() {
           <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8 }}>实名认证</Text>
             {renderStatusBar()}
+            {renderExitControls()}
           </View>
         </View>
       )
@@ -565,13 +601,15 @@ export default function FaceVerify() {
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8, display: 'block' }}>实名认证</Text>
             {renderStatusBar()}
             <Text style={{ fontSize: 13, color: '#6b7280', marginTop: 12, display: 'block' }}>加载中…</Text>
+            {renderExitControls()}
           </View>
         </View>
       )
     }
 
-    // #2272：自动通道可用 → 仅渲染自动核身（不渲染相机/上传入口）
-    if (autoAvailable) {
+    // #2272：自动通道可用 → 默认仅渲染自动核身（不渲染相机/上传入口）
+    // #3065：跳转真的失败后才出现「改走人工通道」入口（默认不双通道并列，见 D3）
+    if (autoAvailable && !manualFallback) {
       return (
         <View style={{ minHeight: '100vh', backgroundColor: '#f4f4f5', padding: 16, boxSizing: 'border-box' }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
@@ -601,7 +639,25 @@ export default function FaceVerify() {
               >
                 {autoSubmitting ? '处理中...' : '发起微信核身'}
               </Button>
+              {/* #3065：自动通道失败（平台限制/其它 fail）→ 说明原因 + 人工通道兜底 */}
+              {eidFailKind ? (
+                <View data-testid="face-verify-eid-blocked" style={{ marginTop: 10, padding: 12, backgroundColor: '#fef2f2', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fecaca' }}>
+                  <Text style={{ fontSize: 12, color: '#b91c1c', display: 'block', lineHeight: '18px' }}>
+                    {eidFailKind === EID_JUMP_BLOCKED
+                      ? t('微信提示该功能暂不可用，可改用人工通道完成实名认证')
+                      : t('核身跳转失败，可重试或改用人工通道')}
+                  </Text>
+                  <Button
+                    data-testid="face-verify-eid-manual-cta"
+                    onClick={() => setManualFallback(true)}
+                    style={{ width: '100%', margin: 0, marginTop: 8, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#915F38', color: '#fff', borderRadius: 8, fontSize: 13, fontWeight: '700', boxSizing: 'border-box' }}
+                  >
+                    {t('改走人工通道')}
+                  </Button>
+                </View>
+              ) : null}
             </View>
+            {renderExitControls()}
           </View>
         </View>
       )
@@ -622,15 +678,13 @@ export default function FaceVerify() {
           <Text style={{ fontSize: 13, color: '#52525b', textAlign: 'center', lineHeight: '20px', marginBottom: 28 }}>
             实名认证需要录制动态视频（活体检测），电脑版微信不支持视频录制。请使用手机微信打开本小程序完成实名认证。
           </Text>
-          <View onClick={goBack} style={{ paddingLeft: 32, paddingRight: 32, height: 44, borderRadius: 22, backgroundColor: '#915F38', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 14, color: '#fff' }}>返回</Text>
-          </View>
+          {renderExitControls()}
         </View>
       )
     }
 
     return (
-      <View style={{ position: 'relative', width: '100vw', minHeight: '100vh', backgroundColor: '#0b0b0f', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 24, paddingBottom: 48, boxSizing: 'border-box' }}>
+      <View data-testid="face-verify-manual-channel" style={{ position: 'relative', width: '100vw', minHeight: '100vh', backgroundColor: '#0b0b0f', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 24, paddingBottom: 48, boxSizing: 'border-box' }}>
         {cameraErr ? (
           <View style={{ width: '100%', height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: 15, color: '#fff', marginBottom: 16, textAlign: 'center', paddingHorizontal: 32 }}>⚠️ {cameraErr}</Text>
@@ -643,8 +697,18 @@ export default function FaceVerify() {
             {/* Status bar (top) */}
             <View style={{ width: '100%', paddingLeft: 16, paddingRight: 16, zIndex: 10 }}>{renderStatusBar()}</View>
             {/* #2202: 逃生入口 */}
-            <View style={{ width: '100%', paddingLeft: 16, paddingRight: 16, paddingTop: 8, zIndex: 10 }}>
-              <Text onClick={goToProfile} style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}>暂不实名认证？前往退出登录</Text>
+            {/* #3065：手动采集态同样需要两条可见出口（R2 断言；#3006 只覆盖 7 个静态状态） */}
+            <View style={{ width: '100%', paddingLeft: 16, paddingRight: 16, paddingTop: 8, zIndex: 10, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+              <Text
+                data-testid="face-verify-exit-back"
+                onClick={goBack}
+                style={{ marginRight: 16, fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}
+              >{t('返回')}</Text>
+              <Text
+                data-testid="face-verify-exit-profile"
+                onClick={goToProfile}
+                style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center' }}
+              >{t('暂不实名认证？前往退出登录')}</Text>
             </View>
 
             {/* Compact camera stage (~1/4 screen area) */}

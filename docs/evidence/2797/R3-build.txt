@@ -1,0 +1,8 @@
+# build=1.0.adb7b983c # commit=adb7b983c70205fb1a3fcb009c68dbf48513de81 # dirty=false
+
+## R3 构建/编译（经 heavy-run host 锁）
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+ASSERT BUILD_EXIT=0 OK
+ASSERT COMPILE_SMOKE_EXIT=0 OK
+RESULT: PASS

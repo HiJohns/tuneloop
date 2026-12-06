@@ -201,12 +201,13 @@ func TestListControlledSitesExcludesTransit(t *testing.T) {
 func TestCreateAdminTransitSiteValidation(t *testing.T) {
 	router, _ := setup1935Test(t)
 
-	// 缺 address → 400
+	// 缺 address → 400（#2880 F7：绑定失败改走 bindmsg，文案随之一致化）
 	code, resp := post1935JSON(t, router, "/api/admin/transit-sites", map[string]interface{}{
 		"name": "中转站", "phone": "010-1",
 	})
 	assert.Equal(t, 400, code)
-	assert.Contains(t, resp["message"], "必填")
+	assert.EqualValues(t, 40002, resp["code"])
+	assert.Contains(t, resp["message"], "地址不能为空")
 
 	// 全量（含 contact_name）→ 200 + type=transit + contact_name 落库（audit Bug4）
 	code, resp = post1935JSON(t, router, "/api/admin/transit-sites", map[string]interface{}{

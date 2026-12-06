@@ -9,6 +9,8 @@ import InitialPasswordModal from './InitialPasswordModal';
 import { pendingActivationNotice } from '../utils/deferredRoles';
 import FormConflictAlert from './FormConflictAlert';
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
+import { userFacingErrorMessage } from '../services/apiError';
+import { isNeedApplyError, buildSiteApplyPayload } from '../utils/siteMemberApply';
 
 const ROLE_NAMES = {
   admin: '网点管理员',
@@ -212,7 +214,7 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
       if (formMode === 'existing') {
         // #2428 D3：跨租户账号禁止 direct bind，改为提交加入申请。
         if (existingUser.same_tenant === false) {
-          promptApply({ identifier: phone.trim() || email.trim() || username.trim(), role: selectedRole });
+          promptApply(buildSiteApplyPayload({ formMode: 'existing', phone, email, username, role: selectedRole }));
           setAdding(false);
           return;
         }
@@ -231,7 +233,7 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
           const deferredNotice = pendingActivationNotice(response.data);
           if (deferredNotice) message.info(deferredNotice);
         } else if (response.code === 40311 || response.code === 40911) {
-          promptApply({ identifier: phone.trim() || email.trim() || username.trim(), role: selectedRole });
+          promptApply(buildSiteApplyPayload({ formMode: 'existing', phone, email, username, role: selectedRole }));
         } else {
           // #2485 D1：POST /sites/:id/members（AddMember）只导出 40001/40911/40400/20000/20100，
           // 不含 40002/40004/40005/40900 —— 业务可纠正持久提示在此分支不可达，保持 toast。
@@ -296,7 +298,7 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
           }
         } else if (response.code === 40311 || response.code === 40911) {
           // #2114 P2/P3：无权限直接添加非本商户成员 → 提交加入申请
-          promptApply({ identifier: phone.trim() || email.trim(), role: selectedRole });
+          promptApply(buildSiteApplyPayload({ formMode: 'new', phone, email, role: selectedRole }));
         } else if (response.code === 40902) {
           // #2031：既有账户不允许管理员挂接（一人一号）→ 引导本人自助加入
           Modal.info({
@@ -308,7 +310,16 @@ const SiteMemberManagement = ({ siteId, onRefresh, membersBase = '/sites', roles
           message.error(response.message || '添加成员失败');
         }
       }
-    } catch { message.error('操作失败') }
+    } catch (error) {
+      // #2939：`40311` 由后端以 HTTP 403 返回 → 传输层 throw（#2563），响应分支不可达；
+      // 必须在这里判定后走「申请加入」引导，否则引导永远弹不出来（旧行为=通用「操作失败」）。
+      // 其它错误按 #2609 口径透出后端可读文案，ASCII 技术串回落中文兜底。
+      if (isNeedApplyError(error)) {
+        promptApply(buildSiteApplyPayload({ formMode, phone, email, username, role: selectedRole }));
+      } else {
+        message.error(userFacingErrorMessage(error, '操作失败'));
+      }
+    }
     setAdding(false);
   };
 

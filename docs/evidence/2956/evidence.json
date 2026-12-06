@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "issue": 2956,
+  "build": "1.0.9935d5d2e",
+  "commit": "9935d5d2eba313c80a4bd18b7a3529069542b391",
+  "dirty": false,
+  "plan_sha256": "e9a0b26146ebb3a0897c9bc2d3b79252b1b30b6c70a40dcd21971ead4931a014",
+  "environment": "isolated worktree /home/coder/worktrees/tuneloop/wt-2956 (branch issue-2956, base origin/develop aca240533); node v22.23.5 for Vite build + ESLint (frontend-pc node_modules copied from the main worktree, package.json identical); heavy commands via scripts/heavy-run.sh with scripts/lock-dir.sh resolution; HEAD=5676c120a153847caa5f3e498dd31751d928bc22",
+  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2956.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2956/R1-dead-code.txt"
+      ],
+      "assert": "exit 0 且含 GREEN_FILES_PRESENT=0、GREEN_REF_HITS=0、GREEN_BROKEN_IMPORT=0、RED_FILES_PRESENT=2、RED_REF_HITS_ATLEAST_2=1、RED_BROKEN_IMPORT=1",
+      "actual": "PASS：HEAD 上两个死文件均不存在（GREEN_FILES_PRESENT=0），frontend-pc/src 内 BrandProvider / pages/Login 引用 0 行（GREEN_REF_HITS=0），断链目标目录不存在且消费页已删除（GREEN_BROKEN_IMPORT=0）。红样取首个 fix(issue-2956) 提交的父提交（697dfa979^，即删除前基线）：两个文件都存在（RED_FILES_PRESENT=2），引用 4 行（RED_REF_HITS=4，≥2 断言 RED_REF_HITS_ATLEAST_2=1），消费页存在而其相对导入目标目录缺失（RED_BROKEN_IMPORT=1）——证明「0 命中」不是空转。返工提交（5676c120a）的父提交已删除死代码，故 R1 基线固定为 FIRST_FIX_SHA^。",
+      "expected": "PASS（7 行 token 全为期望值）",
+      "negative": "删除后仍有引用/文件仍在；父提交红样不成立 → FAIL",
+      "negative_result": "负例方向：删除后仍留引用 → GREEN_REF_HITS>0；文件仍在 → GREEN_FILES_PRESENT>0；父提交红样不成立（文件数≠2 / 引用<2 / 断链不成立）→ RED_* 断言 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2956.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2956/R2-build.txt"
+      ],
+      "assert": "exit 0 且含 BUILD_EXIT=0、DIST_INDEX=1",
+      "actual": "PASS：cd frontend-pc && npm run build（Vite 生产构建，经 heavy-run 锁）exit 0（BUILD_EXIT=0），产物 frontend-pc/dist/index.html 存在（DIST_INDEX=1）；删除后无 Module not found（无悬空 import）。",
+      "expected": "PASS（2 行 token 全为期望值）",
+      "negative": "npm run build 非 0（悬空 import）；DIST_INDEX=0 → FAIL",
+      "negative_result": "负例方向：悬空 import 或语法错误 → npm run build 非 0（BUILD_EXIT≠0，并追加父提交同命令的 BASE_BUILD_EXIT 分级）；构建空转（无 dist/index.html）→ DIST_INDEX=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2956.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2956/R3-eslint.txt"
+      ],
+      "assert": "exit 0 且含 NOUNDEF_ERRORS=0，并记录 ESLINT_ERRORS_TOTAL",
+      "actual": "PASS：cd frontend-pc && npx eslint \"src/**/*.{js,jsx}\" --format json → no-undef 计数 0（NOUNDEF_ERRORS=0），总 error 数 ESLINT_ERRORS_TOTAL=0（记录在案，D6 只把 no-undef 当硬门槛）。",
+      "expected": "PASS（NOUNDEF_ERRORS=0）",
+      "negative": "NOUNDEF_ERRORS>0 → FAIL",
+      "negative_result": "负例方向：删除后留下引用未定义符号 → no-undef>0（NOUNDEF_ERRORS>0）→ 直接 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2956.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2956/R4-docs.txt"
+      ],
+      "assert": "exit 0 且 11 行 token 顺序为 DOC_BRAND_CLAIM_HITS=0、DOC_BRAND_CODE_FENCE_HITS=0、DOC_COVERAGE_AUTHORITY_RUNNER_PRESENT=1、DOC_COVERAGE_AUTHORITY_R1_OK=1、DOC_COVERAGE_AUTHORITY_FOOTER_CONSISTENT=1、DOC_COVERAGE_AUTHORITY_OLD_FORM_R1_OK=0、DOC_COVERAGE_AUTHORITY_CORRUPT_FOOTER_CONSISTENT=0、DOC_COVERAGE_AUTHORITY_CORRUPT_R1_OK=0、DOC_BRAND_CLAIM_HITS_RED_ATLEAST_1=1、DOC_BRAND_CODE_FENCE_HITS_RED_ATLEAST_1=1、DOCS_EXIT=0",
+      "actual": "PASS（#3022 翻转）：§7 覆盖率主张不再由本执行器自研解析，改为委托 scripts/check-coverage-table-3021.sh r1（#3021 唯一权威）。工作树 §7 判绿（DOC_COVERAGE_AUTHORITY_R1_OK=1、COVERAGE_FOOTER_CONSISTENT=1）；红样 1 = 442d9c5c0 旧表形（无「依据」列）被权威判据判红（..._OLD_FORM_R1_OK=0）；红样 2 = 当前 §7 表尾 evidence 计数 +1 的副本被判红（..._CORRUPT_FOOTER_CONSISTENT=0、..._CORRUPT_R1_OK=0）；品牌 sweep 不变式逐字保留：散文层 0 命中、围栏层 0 命中，红样 697dfa979^ 两项 _RED_ATLEAST_1=1。provenance 改为运行提交 HEAD（#3022 D8），dirty 判定排除整个 docs/evidence/ 与 tmp/。",
+      "expected": "PASS（11 行 token 全为期望值）",
+      "negative": "权威判据脚本缺失（RUNNER_PRESENT=0）或产物缺 R1_OK / COVERAGE_FOOTER_CONSISTENT；旧表形红样锚不可解析（OLD_FORM_REF_MISSING 且该项 token 缺失）；表尾三类计数改错后权威仍判绿；品牌肯定式声明残留/围栏虚构实现残留/品牌红样不成立；执行器回退到自研 §7 解析（token 名回退为旧表形那一组）→ 全部 FAIL",
+      "negative_result": "负例方向：删掉 scripts/check-coverage-table-3021.sh → RUNNER_PRESENT=0 且 R1_OK 缺失 ⇒ FAIL；把表尾 evidence 计数改成与逐行不一致 → COVERAGE_FOOTER_CONSISTENT=0 / R1_OK=0 ⇒ 红样项不符 ⇒ FAIL；旧表形快照不再判红 → OLD_FORM_R1_OK≠0 ⇒ FAIL；品牌关键词 + 肯定式实现标记回到散文/围栏 → _HITS>0 ⇒ FAIL；红样 ref 不可解析 → 输出 missing-ref 并 FAIL（不得跳过红样）。",
+      "superseded_by": "#3022",
+      "pass": true
+    }
+  ]
+}

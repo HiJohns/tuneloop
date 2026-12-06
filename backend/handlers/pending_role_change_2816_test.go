@@ -248,7 +248,16 @@ func TestUpdateUserPendingDefersRole2816(t *testing.T) {
 	r := roleRouter2375(tenantID, uuid.NewString(), "ADMIN", func(r *gin.Engine, h *UserStaffHandler) {
 		r.PUT("/users/:id", h.UpdateUser)
 	})
-	w := putRole2816(t, r, "/users/"+localID, `{"role":"repair_technician"}`)
+	// #2849 D4：网点归属账号改派技师被拒绝（400 + 40002），且不触达 IAM。
+	wTech := putRole2816(t, r, "/users/"+localID, `{"role":"repair_technician"}`)
+	require.Equal(t, http.StatusBadRequest, wTech.Code, "网点域技师必须 400：%s", wTech.Body.String())
+	require.Contains(t, wTech.Body.String(), `"code":40002`)
+	mock.mu.Lock()
+	roleCallsAfterTech := mock.roleCalls
+	mock.mu.Unlock()
+	require.Equal(t, 0, roleCallsAfterTech, "拒绝路径不得调用 IAM update-role")
+
+	w := putRole2816(t, r, "/users/"+localID, `{"role":"site_admin"}`)
 	require.Equal(t, http.StatusOK, w.Code, "pending 改角色不得失败：%s", w.Body.String())
 
 	deferred := deferredList2816(t, w.Body.Bytes(), "data", "deferred_roles")
@@ -258,7 +267,7 @@ func TestUpdateUserPendingDefersRole2816(t *testing.T) {
 	var got models.User
 	require.NoError(t, database.GetDB().Where("id = ?", localID).First(&got).Error)
 	localRoleMatch := 0
-	if got.Role == "repair_technician" {
+	if got.Role == "site_admin" {
 		localRoleMatch = 1
 	}
 	reason := ""
@@ -268,7 +277,7 @@ func TestUpdateUserPendingDefersRole2816(t *testing.T) {
 			if uid, _ := e["user_id"].(string); uid != localID {
 				localRoleMatch = 0
 			}
-			if tc, _ := e["template_code"].(string); tc != "repair_technician" {
+			if tc, _ := e["template_code"].(string); tc != "site_admin" {
 				localRoleMatch = 0
 			}
 		}
@@ -343,7 +352,7 @@ func TestPendingRoleActivePaths2816(t *testing.T) {
 	r := roleRouter2375(tenantID, uuid.NewString(), "ADMIN", func(r *gin.Engine, h *UserStaffHandler) {
 		r.PUT("/users/:id", h.UpdateUser)
 	})
-	w := putRole2816(t, r, "/users/"+localID, `{"role":"repair_technician"}`)
+	w := putRole2816(t, r, "/users/"+localID, `{"role":"site_admin"}`)
 	require.Equal(t, http.StatusOK, w.Code, "active 改角色应成功：%s", w.Body.String())
 	editDeferred := countArr2816(t, w.Body.Bytes(), "data", "deferred_roles")
 	editRoleErrors := countArr2816(t, w.Body.Bytes(), "data", "role_errors")
@@ -390,7 +399,7 @@ func TestPendingRoleUnknownStatus2816(t *testing.T) {
 	r := roleRouter2375(tenantID, uuid.NewString(), "ADMIN", func(r *gin.Engine, h *UserStaffHandler) {
 		r.PUT("/users/:id", h.UpdateUser)
 	})
-	w := putRole2816(t, r, "/users/"+localID, `{"role":"repair_technician"}`)
+	w := putRole2816(t, r, "/users/"+localID, `{"role":"site_admin"}`)
 
 	setR := setRoleRouter2816(t, tenantID)
 	w2 := putRole2816(t, setR, "/admin/users/"+localID+"/roles", `{"role_code":"site_member"}`)

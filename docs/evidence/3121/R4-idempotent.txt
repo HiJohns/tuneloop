@@ -1,0 +1,51 @@
+# build=1.0.80012ed05c8b # commit=80012ed05c8b029265e1725195c4ea125b331821 # dirty=false
+GENERATED_AT_HEAD=80012ed05c8b029265e1725195c4ea125b331821
+# --- bash scripts/scan-ascii-messages.sh --update-baseline (ASCII_*_BASELINE -> tmp/, exit=0) ---
+BASELINE_ROWS=710
+CURRENT_TOTAL=976
+EXPR_BASELINE_ROWS=24
+EXPR_TOTAL=47
+# --- diff -u docs/ops/ascii-message-baseline.txt <regenerated>（空 = 幂等）---
+UPDATE_RERUN_DIFF_LINES=0
+# --- git diff --name-only origin/develop -- docs/ops/ascii-message-expr-baseline.txt ---
+EXPR_BASELINE_DIFF_FILES=0
+# --- diff -u docs/ops/ascii-message-expr-baseline.txt <regenerated>（负例对照：应非空）---
+--- docs/ops/ascii-message-expr-baseline.txt	2026-12-05 21:14:49.319187855 +0000
++++ /tmp/opencode/tuneloop/wt-3121/tmp/verify-3121-r4-uD4EoJ/regen/ascii-message-expr-baseline.txt	2026-12-05 21:22:11.874897232 +0000
+@@ -1,17 +1,24 @@
+-# docs/ops/ascii-message-expr-baseline.txt — #2866 类级闸表达式基线（勿手改，使用 --update-baseline）
++# docs/ops/ascii-message-expr-baseline.txt — #2866 / #2887 类级闸表达式基线（勿手改，使用 --update-baseline）
+ #
+ # 扫描口径：backend/handlers/*.go + backend/middleware/*.go（排除 *_test.go），
+-#           命中 `"message": <expr>` 且 expr 含 `.Error()` 或 `string(`
+-#           （即把 DB/驱动/上游英文原文直出给用户）。
++#           命中 `"message": <expr>` 且 code_view（字面量抹空）匹配
++#           `\.Error\b` / `string(` / `\berrs?\b`
++#           （即把 DB/驱动/上游英文原文直出给用户）；`bindmsg.Message*` 豁免。
++# 取值：#2887 起为分隔符感知（逗号只在顶层终止；字符串内/嵌套调用内的逗号不截断），
++#       不再是 `[^,}]*` 的「首个逗号截断」。
+ # 语义：增量冻结——**新增键**或**同键计数增加**即判红；删除/减少放行。
+-# 盲区：跨行 `"message":`（值在下一行）、变量形态 `"message": msg`（无法静态判定 CJK）。
++# 盲区：
++#   1. `code_view` 不做类型推导；`transferErr.Message` / `perr.Message` 等本地中文
++#      业务错误对象字段按设计不匹配（`\berrs?\b` 是整词匹配）。
++#   2. 整词 `err`/`errs` 之外的上游文本（如 `resp.Body`）不静态判定。
++#   3. 注释块内同形文本仍可能被计入（与 #2866 一致，不新增解析器）。
++#   4. 取值解析失败（字符串/括号不闭合）→ `PARSE_ERROR>0` 且 exit 2。
+ # 存量清理：本基线即债单（打包见本文件各行），按批次排期处理，不在闸门补盲单内清洗。
+ # 列：file<TAB>expr<TAB>count
+ backend/handlers/credit_gate.go	err.Error()	1
+ backend/handlers/discount.go	err.Error()	4
+ backend/handlers/gift_policies.go	err.Error()	7
+ backend/handlers/iam_proxy.go	string(body)	1
+-backend/handlers/instrument.go	err.Error()	2
+ backend/handlers/instrument_photo.go	err.Error()	1
+ backend/handlers/instrument_promo_override.go	err.Error()	3
+ backend/handlers/invoice.go	err.Error()	1
+EXPR_RERUN_CHURN_POSITIVE=1
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

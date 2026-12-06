@@ -1,0 +1,6 @@
+docs/cases/cart.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/checkout-selection-3108.test.jsx
+frontend-mobile/scripts/page-smoke/checkout-selection-resolve-3110.test.jsx
+frontend-mobile/src/utils/checkoutSelection.mjs
+scripts/verify-3110.sh

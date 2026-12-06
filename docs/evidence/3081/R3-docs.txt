@@ -1,0 +1,27 @@
+# build=1.0.a23c3f954967 # commit=a23c3f954967640b5592c062a6dc5a733a4efdaa # dirty=false
+GENERATED_AT_HEAD=a23c3f954967640b5592c062a6dc5a733a4efdaa
+**下单页协议提示（#2273）**: 单件/批量、H5 与 weapp 双副本的固定底栏「合计摘要与提交按钮之间」显示居中提示文本（13px / 字重 500 / 行高 20px / `#C21838` / 下外边距 8px），H5 与 weapp 同口径（共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的 `NOTICE_LEGAL`）：
+
+下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则
+
+为容纳该提示，内容区底部留白同步放大：单件 `pb-28 → pb-44`（weapp `112 → 176`）、批量 `pb-28 → pb-36`（weapp `112 → 144`）。
+
+**样式**: 下单页物流费提示在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前），与协议提示共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同；H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 逐项一致（#3081 同时消除了 H5 原 16px 默认字号的漂移）。
+# docs/spec/ui/ui.md protocol-notice markers: 5/5 (+noticeStyles.mjs)
+# docs/spec/ui/ui.md shared-base markers: 4/4
+RETURN_PAGE_SENTENCE=**归还页（ReturnConfirm.jsx，共享版即两端）**: 所有订单无条件显示：
+RETURN_PAGE_SENTENCE=**归还页（未纳入 #3081）**: `ReturnConfirm.jsx` 的归还物流提醒在订单信息卡之后，仍为 `text-red-500`（`#ef4444`）中等字重、未显式设置字号（沿用默认），不随下单页口径变更；待同族辅助文案口径收口（#3084）后同步改写本行
+RETURN_PAGE_RED=1
+RETURN_PAGE_BRAND=0
+# docs/spec/ui/ui.md return-page markers: RED=1 BRAND=0 (want RED=1 BRAND=0)
+UI_NOTICE_SPEC=1
+UI_NOTICE_SHARED=1
+UI_NOTICE_OLD_SPLIT_REMOVED=1
+UI_NOTICE_RETURN_SEPARATED=1
+DOCS_EXIT=0
+VERIFY_HIT=31
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

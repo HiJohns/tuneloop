@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "issue": 3024,
+  "build": "1.0.e117e473",
+  "commit": "e117e473ee1aec86f589178e8c18154097ce38e0",
+  "dirty": false,
+  "plan_sha256": "955755ed6022336a02f601873c953b5dce7433d0ab3576a9a13038b565e9f6d4",
+  "tooling_commit": "051b69f232a590f7c02eece43ffcfb967cce8df6",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3024 (branch issue-3024, merged origin/develop 3676032)；r1 的 8 个 fixture 是 tmp 下一次性的 git 仓库，经真实 scripts/worktree-create.sh（--no-fetch --min-free-gb 0 --registry <fixture>）触发仓库内钩子；r2/r3 为只读静态断言；不触碰全局 ~/.config/opencode 脚本",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/tests/test_worktree_post_create.sh r1 > docs/evidence/3024/R1-fixtures.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3024/R1-fixtures.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CASE1..CASE8_RESULT=PASS`、`R1_CASES=8`、`R1_FAIL=0`、`CASE1/2/3_LINK_COUNT=2`、`CASE1/2/3_STATUS_EMPTY=1`、`CASE1_RERUN_SILENT=1`、`CASE1_BROKEN_REPAIRED=1`、`CASE4_WARN_LINK_FAILED=1`、`CASE4_CREATED=1`、`CASE4_CREATE_RC=0`、`CASE5_HINT_MISSING=1`、`CASE5_LINK_COUNT=0`、`CASE6_SKIP_EXISTS=1`、`CASE6_LINK_COUNT=1`、`CASE6_PRESERVED=1`、`CASE7_WARN_NOT_IGNORED=1`、`CASE7_LINK_COUNT=0`、`CASE7_STATUS_EMPTY=1`、`CASE8_REAL_RULES=1`、`CASE8_LINK_COUNT=2`、`CASE8_MOBILE_LINK=1`、`CASE8_PC_LINK=1`、`CASE8_STATUS_EMPTY=1`、`R1_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/evidence/3024/R1-fixtures.txt` 八个 fixture 案例全 PASS（R1_CASES=8 / R1_FAIL=0 / R1_OK=1）。CASE1/2/3 两个包各建一条链且建树后 `git status` 为空（LINK_COUNT=2 / STATUS_EMPTY=1，含含空格路径）；CASE1 重跑静默、断链重建有效；CASE4 `ln` 失败只 WARN 且建树仍成功（CREATE_RC=0/CREATED=1）；CASE5 主树缺依赖只 HINT 不建链；CASE6 worktree 内真实目录被保留（SKIP+PRESERVED）；CASE7 未 gitignore 时 WARN 且不建链、树仍干净；**CASE8 复制本仓真实 `.gitignore` 后两个包都建链（PC_LINK=1）且树干净**。",
+      "expected": "35 个 token 全为期望值",
+      "negative": "(a) 把 `.gitignore` 两行改回目录型 → CASE8 出现 `WARN:DEPS_NOT_IGNORED:frontend-pc/node_modules`、`CASE8_PC_LINK=0`、`CASE8_LINK_COUNT=1` → 行红；(b) 去掉 `check-ignore` 闸 → CASE7 无 WARN 且 `CASE7_STATUS_EMPTY=0` → 行红；(c) 去掉软链静默/断链重建 → `CASE1_RERUN_SILENT=0` / `CASE1_BROKEN_REPAIRED=0` → 行红；(d) `ln` 失败当致命 → `CASE4_CREATE_RC≠0` → 行红",
+      "negative_result": "实测（fix e117e473e）：(a) 把 `.gitignore` 两条规则改回目录型（`node_modules/`）后重跑 r1 → `CASE8_REAL_RULES=0`、`CASE8_WARN_NOT_IGNORED=1`、`CASE8_LINK_COUNT=0`、`CASE8_MOBILE_LINK=0`、`CASE8_PC_LINK=0`、`R1_FAIL=1`、`RESULT: FAIL`；(b) 删掉钩子里的 `git check-ignore` 闸后重跑 → `CASE7_WARN_NOT_IGNORED=0`、`CASE7_LINK_COUNT=2`、`CASE7_STATUS_EMPTY=0`（工作树被脏化）、`RESULT: FAIL`。(c)(d) 去掉软链静默/断链重建 → `CASE1_RERUN_SILENT`/`CASE1_BROKEN_REPAIRED` 归 0；把 `ln` 失败当致命 → `CASE4_CREATE_RC≠0`（同一断言组）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/tests/test_worktree_post_create.sh r2 > docs/evidence/3024/R2-static.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3024/R2-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `HOOK_IS_REGULAR_FILE=1`、`HOOK_IS_NOT_SYMLINK=1`、`HOOK_EXECUTABLE=1`、`HOOK_BASH4_TOKENS=0`、`HOOK_ABS_PATH_TOKENS=0`、`DEPS_LIST_ENTRIES=1`、`DEPS_LIST_HAS_NODE_MODULES=1`、`WIRING_POST_CREATE_PATH=1`、`WIRING_ENV_REPO_ROOT=1`、`WIRING_ENV_WORKTREE_DIR=1`、`NO_ENV_SAFE=1`、`MISSING_LIST_WARN=1`、`DEPS_BAD_ENTRY_WARN=1`、`GITIGNORE_NONDIR_OK=1`、`DOC_HAS_ENV_CONTRACT=1`、`DOC_HAS_TOKEN_LIST=1`、`DOC_HAS_NO_INSTALL_RULE=1`、`DOC_HAS_MANUAL_RERUN=1`、`DOC_HAS_IGNORE_RULE_TYPES=1`、`DOC_HAS_NODE_SCOPE_LIMIT=1`、`R2_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：钩子仍是仓库内普通可执行文件、非软链；无 bash4-only 构造（HOOK_BASH4_TOKENS=0）与绝对路径（HOOK_ABS_PATH_TOKENS=0）；清单 1 条且含 node_modules；全局 worktree-create.sh 的三处接线（路径 + 两个注入变量）齐全；缺 env / 缺清单 / 非法条目三条失败路径均 fail-soft；`.gitignore` 已无目录型 node_modules 规则（GITIGNORE_NONDIR_OK=1）；文档含 env 契约、8 个 token、禁止 worktree 内 npm install、手工补跑，以及新增的「目录型 vs 非目录型」小节与适用范围限定。",
+      "expected": "21 个 token 全为期望值",
+      "negative": "(a) `.gitignore` 仍留任一 `node_modules/` 目录型行 → `GITIGNORE_NONDIR_OK=0` → 行红；(b) 钩子里写死 `~`/`$HOME`/`/tmp` → `HOOK_ABS_PATH_TOKENS>0` → 行红；(c) 用 `mapfile`/`declare -A`/`readlink -f`/`-maxdepth` → `HOOK_BASH4_TOKENS>0` → 行红；(d) 钩子被替换成软链 → `HOOK_IS_NOT_SYMLINK=0` → 行红；(e) 删掉文档「目录型 vs 非目录型」小节 → `DOC_HAS_IGNORE_RULE_TYPES=0` → 行红；(f) 恢复「works on every node」无限定表述 → `DOC_HAS_NODE_SCOPE_LIMIT=0` → 行红",
+      "negative_result": "实测：把 `.gitignore` 改回目录型 → `GITIGNORE_NONDIR_OK=MISMATCH(expected=1 actual=0)`（r2 判红）；删掉文档新增小节 → `DOC_HAS_IGNORE_RULE_TYPES=0`；删掉「只在 ignore 规则为非目录型的仓库上生效」限定 → `DOC_HAS_NODE_SCOPE_LIMIT=0`；钩子写死 `$HOME`/`~` 或使用 `mapfile`/`readlink -f` 会分别让 `HOOK_ABS_PATH_TOKENS`/`HOOK_BASH4_TOKENS` 变正。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/tests/test_worktree_post_create.sh r3 > docs/evidence/3024/R3-scope-guard.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3024/R3-scope-guard.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `SCOPE_VIOLATIONS=0`、`SCOPE_PRODUCT_CODE=0`、`SCOPE_TRACKED_NODE_MODULES=0`、`SCOPE_REAL_TREE_CLEAN=1`、`R3_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`git diff --name-only origin/develop...HEAD` 的变更集合全是本单允许文件（SCOPE_VIOLATIONS=0），无产品代码（SCOPE_PRODUCT_CODE=0）、无被跟踪的 node_modules（SCOPE_TRACKED_NODE_MODULES=0）、真实工作树除 docs/evidence/3024 与 tmp 外干净（SCOPE_REAL_TREE_CLEAN=1）。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "(a) diff 出现 `backend/**`、`frontend-pc/**`、`frontend-mobile/**` → `SCOPE_PRODUCT_CODE>0` → 行红；(b) `git add -f` 任何 `node_modules/**` → `SCOPE_TRACKED_NODE_MODULES>0` → 行红；(c) 改动 `scripts/worktree-create.sh`/`prepare.sh`/其它 runner → `SCOPE_VIOLATIONS>0` → 行红",
+      "negative_result": "实测：把 `.gitignore` 从 r3 允许集合移除 → `.gitignore` 计入 `SCOPE_VIOLATIONS`（>0）→ 判红；在 worktree 里留下未提交改动 → `SCOPE_REAL_TREE_CLEAN=0`；`git add -f` 任何 `node_modules/**` → `SCOPE_TRACKED_NODE_MODULES>0`。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3024 --summary-file docs/evidence/3024/work-summary.md --changed-files docs/evidence/3024/changed-files.txt --evidence-file docs/evidence/3024/evidence.json --report docs/evidence/3024/pre-ready-3024.json --affected-cmd \"bash scripts/tests/test_worktree_post_create.sh r1\"",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3024/pre-ready-3024.json"
+      ],
+      "assert": "`jq` 断言 `.summary.result==\"PASS\"`、`.summary.fail==0`、P4/P6/P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "actual": "PASS：pre-ready-check.sh 3024 在新 fix commit e117e473e 的干净树上运行，RESULT: PASS、0 FAIL；P4（affected-cmd = test_worktree_post_create.sh r1）/P6/P12/P13/P14/P17 均 PASS，P5 按 Gate Scope 走批次看板 #2450。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺合同行 / P13 未 push / P14 provenance 失配 / P6 改动超出 `### Files`）→ 行红",
+      "negative_result": "首跑（未 push 分支、`pre-ready-3024.json` 未落盘）即判红：P13 报 fix/artifacts 不在 origin/issue-3024、P12 报 artifact not found；push 后再跑转 PASS。P14 由 evidence.json 的 build/commit/dirty 与三份产物首行逐字比对兜底。",
+      "pass": true
+    }
+  ]
+}

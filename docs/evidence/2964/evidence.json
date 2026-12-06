@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "issue": 2964,
+  "build": "1.0.fe6006a1d",
+  "commit": "fe6006a1d6252c89e80a94d34cb328757988a5c0",
+  "dirty": false,
+  "plan_sha256": "86809848b0f277a70fc757ca46a3611d91350e9b46cc8054355e57fc74611a4b",
+  "environment": "worktree /home/coder/worktrees/tuneloop/wt-2964 (branch issue-2964; claim-time base = origin/develop 38917fe0e); one-off Postgres 127.0.0.1:15433 db tuneloop_test_local via testfixtures.SetupTestDB; Go /usr/local/go; Node 22 via nvm (Taro v4 weapp/H5 builds); host heavy-lock through heavy-run.sh (scope host)",
+  "tooling_commit": "8f41a0c4974ce90acd4bc2d590c8667e025d4066",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-2964.sh r1 > docs/evidence/2964/R1-checkout-h5.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2964/R1-checkout-h5.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 CHECKOUT_H5_STAFF_BLOCKED=1 CHECKOUT_H5_STAFF_SUBMIT=0 CHECKOUT_H5_CUSTOMER_SUBMIT=1 CHECKOUT_H5_CUSTOMER_BLOCKED=0 NAIVE_CHECKOUT_RED=1",
+      "actual": "PASS：staff-order-gate-2964.test.jsx 的 R1 组用 render() 真实渲染 H5 确认订单页 —— 员工 token 下 DOM 出现 checkout-staff-blocked 且无「提交订单」；顾客 token 下无阻断且「提交订单」可见；NaiveCheckout（修前形态：无条件渲染）被判「可提交」→ NAIVE_CHECKOUT_RED=1，证明断言非恒真。",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "员工确认页仍可提交、顾客被误阻断、可证伪负例未判红 → FAIL",
+      "negative_result": "缺陷版（28bca204d 之前）Checkout() 无身份门控：员工 token 直接渲染 SingleCheckout/BatchCheckout → 「提交订单」可见，CHECKOUT_H5_STAFF_BLOCKED=0 且 CHECKOUT_H5_STAFF_SUBMIT=1；若把 staff 判定写宽（误伤顾客）则 CHECKOUT_H5_CUSTOMER_BLOCKED=1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-2964.sh r2 > docs/evidence/2964/R2-checkout-weapp.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2964/R2-checkout-weapp.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 CHECKOUT_WEAPP_STAFF_BLOCKED=1 CHECKOUT_WEAPP_STAFF_SUBMIT=0 CHECKOUT_WEAPP_CUSTOMER_SUBMIT=1",
+      "actual": "PASS：同文件 R2 组渲染 weapp 确认订单薄壳（pages-weapp/checkout，经 taro-shim）—— 员工 token 出现 checkout-staff-blocked 且无「提交订单」；顾客 token 正常渲染「提交订单」。",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "weapp 确认页员工态仍渲染下单控件、顾客被误阻断 → FAIL",
+      "negative_result": "缺陷版 pages-weapp/Checkout.jsx 同样无门控 → CHECKOUT_WEAPP_STAFF_BLOCKED=0 / STAFF_SUBMIT=1；只改 H5 而不改 weapp 副本时本行即红（#1014 邻居检查）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-2964.sh r3 > docs/evidence/2964/R3-payment-h5.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2964/R3-payment-h5.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 PAYMENT_H5_STAFF_BLOCKED=1 PAYMENT_H5_STAFF_PAY_BTN=0 PAYMENT_H5_CUSTOMER_PAY_BTN=1 PAYMENT_H5_CUSTOMER_BLOCKED=0 NAIVE_PAYMENT_RED=1",
+      "actual": "PASS：同文件 R3 组渲染 H5 支付页（/pay/calculate 与 /credit-status 打桩）—— 员工 token 出现 payment-staff-blocked 且无支付按钮；顾客 token 支付按钮可见且无阻断；NaivePayment（修前形态）被判「可支付」→ NAIVE_PAYMENT_RED=1。",
+      "expected": "PASS（6 项 token 全为期望值）",
+      "negative": "员工支付页仍渲染支付控件、顾客被误阻断、可证伪负例未判红 → FAIL",
+      "negative_result": "缺陷版 Payment() 无门控：员工 token 渲染支付按钮并发出 /pay/calculate → PAYMENT_H5_STAFF_BLOCKED=0、PAYMENT_H5_STAFF_PAY_BTN=1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-2964.sh r4 > docs/evidence/2964/R4-payment-weapp.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2964/R4-payment-weapp.txt"
+      ],
+      "assert": "exit 0 且含 VITEST_EXIT=0 PAYMENT_WEAPP_STAFF_BLOCKED=1 PAYMENT_WEAPP_STAFF_PAY_BTN=0 PAYMENT_WEAPP_CUSTOMER_PAY_BTN=1",
+      "actual": "PASS：同文件 R4 组渲染 weapp 支付薄壳（pages-weapp/payment）—— 员工 token 出现 payment-staff-blocked 且无支付按钮；顾客 token 支付按钮可见。",
+      "expected": "PASS（4 项 token 全为期望值）",
+      "negative": "weapp 支付页员工态仍渲染支付控件、顾客被误阻断 → FAIL",
+      "negative_result": "缺陷版 pages-weapp/payment/Payment.jsx 无门控 → PAYMENT_WEAPP_STAFF_BLOCKED=0、PAYMENT_WEAPP_STAFF_PAY_BTN=1。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-2964.sh r5 > docs/evidence/2964/R5-server-gate.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2964/R5-server-gate.txt"
+      ],
+      "assert": "exit 0 且含 GO_TEST_EXIT=0 GO_BUILD_EXIT=0 STAFF_SINGLE_HTTP=403 STAFF_SINGLE_CODE=40312 STAFF_SINGLE_ORDERS=0 STAFF_BATCH_HTTP=403 STAFF_BATCH_CODE=40312 STAFF_BATCH_ORDERS=0 CUSTOMER_SINGLE_HTTP=201 CUSTOMER_SINGLE_CODE=20000 STAFF_CONTEXT_CASES=6 STAFF_CONTEXT_MISMATCH=0",
+      "actual": "PASS：go build ./... 退出 0；go test ./handlers ./middleware -run '^Test(CreateOrderStaffGate2964|IsStaffContext2964)$' 退出 0 —— 员工上下文单件下单 403/40312 且订单 0 条、批量同样 403/40312 且订单 0 条、顾客下单 201/20000（不受影响）；谓词表 6 例（STAFF+org / USER 无组织 / USER+oid/tid / 空 role+tid / GUEST 无组织 / 全空）全部符合，STAFF_CONTEXT_MISMATCH=0；红样：基线 user_rental.go 与 Checkout.jsx 无任何 staff 门控（BASE_STAFF_GATE_ABSENT=1）。",
+      "expected": "PASS（12 项 token 全为期望值）",
+      "negative": "员工下单 2xx 或落订单、批量漏改、顾客被误拒、谓词口径漂移 → FAIL",
+      "negative_result": "缺陷版 CreateOrder/BatchCreateOrder 首行即绑定 → 员工上下文得 201 并落订单（STAFF_SINGLE_HTTP=201、STAFF_SINGLE_ORDERS 大于 0）；只改单件不改批量则 STAFF_BATCH_HTTP=201；谓词写成 role-only 时 USER+oid/tid 用例不符 → STAFF_CONTEXT_MISMATCH 大于 0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-2964.sh r6 > docs/evidence/2964/R6-weapp-artifact.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2964/R6-weapp-artifact.txt"
+      ],
+      "assert": "exit 0 且含 WEAPP_BUILD_EXIT=0 WEAPP_CHECKOUT_JS=1 WEAPP_PAYMENT_JS=1 CHECKOUT_GUARD_IN_BUNDLE=1 PAYMENT_GUARD_IN_BUNDLE=1 PROBE_SELFTEST_STRIPPED=1 NATIVE_HTML_TAGS=0 FORBIDDEN_CLASS_ADDED=0",
+      "actual": "PASS：node 22 + npm run build:weapp 退出 0（构建前 rm -rf dist-weapp）；dist-weapp/pages-weapp/checkout/index.js 与 payment/index.js 均存在，产物内含门控 testid 与中文文案（明文字面量或 \\uXXXX 转义两种形态均接受）→ CHECKOUT_GUARD_IN_BUNDLE=1 / PAYMENT_GUARD_IN_BUNDLE=1；探针自证伪 PROBE_SELFTEST_STRIPPED=1；全量 wxml 原生 HTML 交互/媒体标签命中 0；本 Issue 全部提交对 4 个页面新增行未引入 weapp 禁区类（FORBIDDEN_CLASS_ADDED=0）。",
+      "expected": "PASS（8 项 token 全为期望值）",
+      "negative": "构建失败、页面产物缺失、门控字面量不在产物、原生 HTML 标签、新增禁区类 → FAIL",
+      "negative_result": "若 weapp 页面仍是旧实现，产物内无 checkout-staff-blocked / payment-staff-blocked 与中文文案 → *_GUARD_IN_BUNDLE=0；若新节点用原生 HTML 标签或新增禁区类 → NATIVE_HTML_TAGS / FORBIDDEN_CLASS_ADDED 非 0。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-2964.sh r7 > docs/evidence/2964/R7-smoke-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2964/R7-smoke-regression.txt"
+      ],
+      "assert": "exit 0 且含 SMOKE_EXIT=0 FLIPPED_FIXTURES=5 ROUTES_CUSTOMER=6 ROUTES_STAFF=4 SKIPPED_CASES=0 CART_2963_EXIT=0 CART_2963_FIXTURE_LINES=3",
+      "actual": "PASS：npm run smoke（node 22）全量 32 文件 / 188 用例全绿（SMOKE_EXIT=0、SKIPPED_CASES=0）；翻转夹具 5 处（routes.js 身份标签 + smoke.test.jsx / rent-days-input / checkout-address-save-2774 / checkout-batch-total-2436 显式 customerToken()），routes.js 顾客行 6 / 员工行 4；Rev 2 接管的 cart-item-nav-2963.test.jsx 三个 describe 均设顾客身份（CART_2963_FIXTURE_LINES=3）并单独复跑全绿（CART_2963_EXIT=0，12 用例）——该文件在 develop 基线为 11 failed，本单修复后转绿。",
+      "expected": "PASS（7 项 token 全为期望值）",
+      "negative": "既有用例退化为红（含 #2963 用例未修夹具）、夹具未翻转、路由行数不符、有用例被 skip、CART_2963_FIXTURE_LINES ≠ 3 → FAIL",
+      "negative_result": "未修 cart-item-nav-2963.test.jsx 身份夹具时全量 smoke = 1 failed / 11 failed（基线实测）→ SMOKE_EXIT=1；任一客户域用例未翻转 token 则其渲染命中阻断视图而变红；用例被 skip 过关 → SKIPPED_CASES 大于 0。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-2964.sh r8 > docs/evidence/2964/R8-h5-build.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2964/R8-h5-build.txt"
+      ],
+      "assert": "exit 0 且含 H5_BUILD_EXIT=0 H5_DIST_INDEX=1",
+      "actual": "PASS：node 22 + npm run build（H5 生产构建）退出 0，frontend-mobile/dist/index.html 存在。",
+      "expected": "PASS（2 项 token 全为期望值）",
+      "negative": "构建失败或产物缺失 → FAIL",
+      "negative_result": "H5 源码语法/导入错误时 npm run build 非 0 或 dist/index.html 缺失 → H5_BUILD_EXIT / H5_DIST_INDEX 判红。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-2964.sh r9 > docs/evidence/2964/R9-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/2964/R9-eslint.txt"
+      ],
+      "assert": "exit 0 且含 ESLINT_EXIT=0 NO_UNDEF=0",
+      "actual": "PASS：npx eslint 作用于 4 个改动页面 + 新增用例文件，退出 0，输出无 no-undef 记录（NO_UNDEF=0）。",
+      "expected": "PASS（2 项 token 全为期望值）",
+      "negative": "ESLint error 或出现 no-undef → FAIL",
+      "negative_result": "新增代码引用未定义标识符时 eslint 报 no-undef → NO_UNDEF 大于 0 或 ESLINT_EXIT 非 0。",
+      "pass": true
+    }
+  ]
+}

@@ -382,8 +382,8 @@ emit('API_PARAM_TABLE_PREFIX_STRUCT', pparam['rows'] == 12 and not pparam['headi
 emit('UI_SITE_ADMIN_NO_CREATE',
      '| `site_admin` | 网点员工（`site_staff`）' not in ui and '不提供创建入口' in ui)
 
-# §3.30：申请弹窗字段 = 手机号或邮箱 / 角色 / 备注，且没有「姓名」字段。
-section = ui.split('### 3.30', 1)
+# §3.31：申请弹窗字段 = 手机号或邮箱 / 角色 / 备注，且没有「姓名」字段。
+section = ui.split('### 3.31', 1)
 sec = section[1] if len(section) > 1 else ''
 verification = '手机号或邮箱（必填）' in sec and '备注（选填）' in sec
 # 旧口径「姓名/手机号或邮箱/角色/网点/备注」必须消失；新口径显式写明「无姓名、无网点字段」。

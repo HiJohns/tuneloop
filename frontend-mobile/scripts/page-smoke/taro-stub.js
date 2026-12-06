@@ -11,8 +11,18 @@ const params = () => {
 const noop = () => {}
 const asyncNoop = async () => ({})
 
+// #2993: keep a live registry so a test can simulate "user returned to the
+// page" (Taro.__fireDidShow()) — the first mount still runs the callback once,
+// identical to the previous behaviour.
+const didShowCallbacks = new Set()
+
 export const useDidShow = (callback) => {
-  useEffect(() => { callback?.() }, [])
+  useEffect(() => {
+    if (!callback) return undefined
+    didShowCallbacks.add(callback)
+    callback()
+    return () => { didShowCallbacks.delete(callback) }
+  }, [])
 }
 export const useLoad = (callback) => {
   useEffect(() => { callback?.(params()) }, [])
@@ -40,6 +50,12 @@ const Taro = {
   getMenuButtonBoundingClientRect: () => ({ top: 10, height: 32, right: 365, left: 300, width: 65 }),
   // #2434：默认空栈（扫码直达）；测试用 vi.spyOn 注入 1/2 页栈。
   getCurrentPages: () => [],
+  // #2993: explicit "page shown again" hook for smoke tests.
+  __fireDidShow: () => {
+    for (const callback of Array.from(didShowCallbacks)) {
+      try { callback() } catch { /* a page handler must not break the harness */ }
+    }
+  },
   getStorageSync: (key) => {
     try { return window.localStorage.getItem(key) || '' } catch { return '' }
   },

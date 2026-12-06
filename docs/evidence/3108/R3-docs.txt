@@ -1,0 +1,42 @@
+# build=1.0.362989f1402e # commit=362989f1402e29346b4a8180dd4436a4520e846e # dirty=false
+GENERATED_AT_HEAD=362989f1402e29346b4a8180dd4436a4520e846e
+# --- docs/spec/ui/ui.md §2.7（结算取数契约）---
+52:  - **批量结算取数（#3108，用户可见契约；判定唯一源 `frontend-mobile/src/utils/checkoutSelection.mjs`，H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 共用同一份判定，禁止各写一份）**：
+53:    - 结算页只包含勾选项：购物车页写入快照 `cart_checkout`（`selected_ids` + 全量购物车指纹 `cart_sig`），结算页把 `selected_ids` 回流到**当前购物车行**（价格/租期取现值，**不得**直接使用快照内的条目副本）
+54:    - `cart_sig` 存在且与当前购物车不匹配（勾选后购物车变过）→ **整体退回全量**，不得「交集结算」
+56:    - 批量下单成功后两副本都删除 `cart_checkout`（H5 / weapp 同语义）；勾选 0 件时「去结算」保持 disabled
+# --- docs/cases/cart.md 批量结算取数（#3108）---
+### 批量结算取数（#3108）
+- **结算页只包含勾选项**：购物车页写入快照 `cart_checkout`，内容为勾选意图 —— `selected_ids`（勾选的 `instrument_id`）+ 全量购物车指纹 `cart_sig`（键 + 租期）
+- **回流当前购物车行**：结算页按 `selected_ids` 从**当前购物车**还原条目，价格/租期取现值；快照内的条目副本不得直接当结算行（否则改租期/改价后仍按旧值结算）
+- **过期规则**：`cart_sig` 存在且与当前购物车不匹配 → **整体退回全量**，禁止「交集结算」
+- **无快照回退全量**：登录回跳（`post_auth_redirect=/checkout`）、深链、历史链接都没有快照 → 全量
+- **成功后清理**：批量下单成功（生成订单并跳评测页）后，H5 与 weapp 都删除 `cart_checkout`
+- **唯一判定**：`frontend-mobile/src/utils/checkoutSelection.mjs`（`itemKey` / `cartSignature` / `buildCheckoutSnapshot` / `resolveCheckoutItems`），H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 只 import 复用，禁止各自复制判定
+
+### 条目点击与识别码全文（#2963）
+- **可点进详情**：封面图、识别码块（SN + 等级/类别）、阶梯价格块 → 该乐器详情页（H5 `/instrument?id=<instrument_id>`；weapp `/pages-weapp/detail/index?id=<instrument_id>`）
+- **不导航**：勾选热区、租期 `+`/`−`、单项删除、头部动作（返回 / 批量删除）、「去结算」
+- **`stock_status` 不门控浏览**：已租出乐器（封面「已被租出」覆盖条）同样可进详情——`#1659` 只禁选中与提交，详情页自身按 `isRentable` 关闭租赁/加购
+- **识别码全文展示**：购物车标题列 SN 不得单行省略 → 去 `truncate`，`whiteSpace: 'normal'` + `wordBreak: 'break-all'`；长码即便无可断点也折行，全部字符可见（仅靠「可点击进详情」不能保证读全码）
+- **脏条目**：缺 `instrument_id`/`id` 的条目点击不导航（不得拼 `?id=undefined`）
+
+### 详情页识别码全文（#2967）
+- 详情页标题 = `name || sn`，保持**单行省略**（H5 `truncate`；weapp `nowrap` + `ellipsis`），#1842「标题与押金不交叠」不回退
+- 公开详情接口 `/api/public/instruments/:id` 不返回 `name` → 顾客端标题即识别码 → 读全码落在信息卡**只读「识别码」行**
+- 该行口径：`whiteSpace: 'normal'` + `wordBreak: 'break-all'`，长码即便无可断点也折行展示全文（`data-testid="detail-sn"`）
+- 同一用户语义（识别码可读性）跨页不同落点：购物车在标题列（#2963），详情页在信息卡只读行（#2967）
+
+# docs/spec/ui/ui.md selection-contract markers: 6/6
+# docs/cases/cart.md selection-contract markers: 6/6
+# docs/cases/cases.md '结算页只包含勾选项' hits: 2 (need >=2)
+UI_SELECTION_SPEC=1
+CASE_SELECTION_SPEC=1
+DOCS_CASE_CATALOG=1
+DOCS_EXIT=0
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

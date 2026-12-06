@@ -1,0 +1,49 @@
+# build=1.0.9608bad # commit=9608badb248484717b1a0a7645178e521b3028e9 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-90cae116 at_ms=1796527389459 wait_ms=6112
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-90cae116 wait_ms=6112
+[WARNING] No .env file found in common paths
+2026/12/06 03:23:17 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2771 sslmode=disable
+2026/12/06 03:23:17 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_2771
+2026/12/06 03:23:17 [DB] Connected to database 'tuneloop_test_2771'
+=== RUN   TestErrorCopy2771_BatchImport
+    error_copy_2771_test.go:313: BATCH_MISSING_CODE=40002
+    error_copy_2771_test.go:314: BATCH_MISSING_MSG=参数不合法：导入会话不能为空
+    error_copy_2771_test.go:315: BATCH_UNKNOWN_CODE=40002
+    error_copy_2771_test.go:316: BATCH_EXPIRED_CODE=40003
+    error_copy_2771_test.go:317: BATCH_CSV_CODE=40003
+    error_copy_2771_test.go:318: BATCH_ZIP_CODE=40003
+    error_copy_2771_test.go:319: BATCH_EMPTY_CODE=40005
+    error_copy_2771_test.go:320: BATCH_ASCII_LEAK=0
+    error_copy_2771_test.go:321: BATCH_RAW_LEAK=0
+--- PASS: TestErrorCopy2771_BatchImport (0.00s)
+PASS
+ok  	tuneloop-backend/handlers	0.703s
+ZERO_CASE_GUARD_LOG=/home/coder/worktrees/tuneloop/wt-3128/tmp/gobuild-2771/gtg/go-test.6kQ0Zc.log
+TESTS_EXECUTED=1
+TESTS_PASSED=1
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796527397758 hold_ms=8299
+BATCH_MISSING_CODE=40002
+BATCH_MISSING_MSG=参数不合法：导入会话不能为空
+BATCH_UNKNOWN_CODE=40002
+BATCH_EXPIRED_CODE=40003
+BATCH_CSV_CODE=40003
+BATCH_ZIP_CODE=40003
+BATCH_EMPTY_CODE=40005
+BATCH_ASCII_LEAK=0
+BATCH_RAW_LEAK=0
+ZERO_CASE_GUARD_LOG=/home/coder/worktrees/tuneloop/wt-3128/tmp/gobuild-2771/gtg/go-test.6kQ0Zc.log
+TESTS_EXECUTED=1
+TESTS_PASSED=1
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+GO_TEST_EXIT=0
+BATCH_MISSING_CODE_EXPECTED=40002
+DERIVE_SELFTEST=1
+DERIVE_SELFTEST_VALUE=40003
+BATCH_MISSING_CODE_MATCH=1
+R2_OK=1
+# RESULT=PASS

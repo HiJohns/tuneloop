@@ -2,10 +2,11 @@
 // 既有 4 条 smoke 路由都带 ?id= → SingleCheckout（合计标签「应付总额」）；
 // 本单修复的「应付合计」只存在于 BatchCheckout（无 id + 购物车非空）。
 // 因此单独渲染 BatchCheckout，断言 H5 / weapp 都出现「应付合计」，并补空购物车负例。
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { captureRender } from './harness'
+import { customerToken } from './mock-platform'
 
 const CART_KEYS = ['cart_checkout', 'cart_user-1', 'cart']
 
@@ -24,6 +25,10 @@ async function renderCheckout(entry, pattern, load) {
 }
 
 describe('BatchCheckout 合计标签 (#2436 Rev.4)', () => {
+  // #2964：确认订单页属顾客域（默认 token 仍是员工），本用例显式顾客身份；断言不变。
+  beforeEach(() => {
+    window.localStorage.setItem('token', customerToken())
+  })
   afterEach(() => cleanup())
 
   it('R3b: H5 无 id + 购物车非空 → 渲染「应付合计」，且无 TOTAL PAYABLE', async () => {

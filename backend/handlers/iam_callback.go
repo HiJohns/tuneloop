@@ -184,10 +184,18 @@ func handleUserActivated(payload map[string]interface{}, c *gin.Context) {
 	}
 
 	bound := 0
+	blocked := 0
 	for i := range invites {
 		inv := &invites[i]
 		if err := bindInvitee(db, inv, &u, inviteBindOpts{}); err != nil {
 			log.Printf("[IAMCallback] bind invite %s for user %s failed: %v", inv.ID, u.ID, err)
+			// #2849 D7/R8：网点级技师邀请 = 业务拒绝（400 + 40002，保持 pending、不写
+			// site_members、不调 IAM）。混合批次不因首个命中中断其余邀请的绑定，
+			// 全部处理完再按命中数返回（不静默吞错）。
+			if errors.Is(err, services.ErrSiteScopeTechnician) {
+				blocked++
+				continue
+			}
 			// 返回 500 触发 IAM 重试（全链路幂等）；错误如实返回，不静默
 			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "bind failed: " + err.Error()})
 			return
@@ -202,7 +210,11 @@ func handleUserActivated(payload map[string]interface{}, c *gin.Context) {
 		bound++
 	}
 
-	log.Printf("[IAMCallback] user.activated processed: iam_sub=%s local=%s bound_invites=%d", userID, u.ID, bound)
+	log.Printf("[IAMCallback] user.activated processed: iam_sub=%s local=%s bound_invites=%d blocked_site_tech=%d", userID, u.ID, bound, blocked)
+	if blocked > 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"user_id": u.ID, "bound_invites": bound}})
 }
 

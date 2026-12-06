@@ -1,0 +1,10 @@
+docs/evidence/3031/R1-target-green.txt
+docs/evidence/3031/R2-neighbors.txt
+docs/evidence/3031/R3-guard.txt
+docs/evidence/3031/changed-files.txt
+docs/evidence/3031/evidence.json
+docs/evidence/3031/plan.md
+docs/evidence/3031/pre-ready-3031.json
+docs/evidence/3031/work-summary.md
+frontend-mobile/scripts/page-smoke/checkout-duplicate-address-2979.test.jsx
+scripts/verify-3031.sh

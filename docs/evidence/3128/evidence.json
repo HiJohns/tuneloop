@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "issue": 3128,
+  "build": "1.0.9608bad",
+  "commit": "9608badb248484717b1a0a7645178e521b3028e9",
+  "dirty": false,
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R2",
+      "command": "EVIDENCE_ISSUE=3128 bash scripts/verify-2771.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3128/R2-batch-copy.txt"
+      ],
+      "assert": "exit 0 且含 `R2_OK=1`、`BATCH_MISSING_CODE=40002`、`BATCH_MISSING_CODE_EXPECTED=40002`、`BATCH_MISSING_CODE_MATCH=1`、`DERIVE_SELFTEST=1`、`DERIVE_SELFTEST_VALUE=40003`、`BATCH_MISSING_MSG=参数不合法：导入会话不能为空`、`BATCH_UNKNOWN_CODE=40002`、`BATCH_EXPIRED_CODE=40003`、`BATCH_CSV_CODE=40003`、`BATCH_ZIP_CODE=40003`、`BATCH_EMPTY_CODE=40005`、`BATCH_ASCII_LEAK=0`、`BATCH_RAW_LEAK=0`、`GO_TEST_EXIT=0`",
+      "actual": "exit=0; 首行 '# build=1.0.9608bad # commit=9608badb248484717b1a0a7645178e521b3028e9 # dirty=false'; R2_OK=1; BATCH_MISSING_CODE=40002; BATCH_MISSING_CODE_EXPECTED=40002; BATCH_MISSING_CODE_MATCH=1; DERIVE_SELFTEST=1; DERIVE_SELFTEST_VALUE=40003; BATCH_MISSING_MSG=参数不合法：导入会话不能为空; BATCH_UNKNOWN_CODE=40002; BATCH_EXPIRED_CODE=40003; BATCH_CSV_CODE=40003; BATCH_ZIP_CODE=40003; BATCH_EMPTY_CODE=40005; BATCH_ASCII_LEAK=0; BATCH_RAW_LEAK=0; GO_TEST_EXIT=0; 末行 '# RESULT=PASS'",
+      "expected": "13 项断言 token 全为期望值且 `R2_OK=1`",
+      "negative": "期望回写死成 40001 → `BATCH_MISSING_CODE_MATCH` 为 0；派生源缺锚点 → `BATCH_MISSING_CODE_EXPECTED` 变为 `missing`；派生回读自身 → `DERIVE_SELFTEST` 不为 1；`#3126` 未合并 → `GO_TEST_EXIT` 非 0；任一命中则 `R2_OK` 记为 0 判红",
+      "negative_result": "实测负例 A（DERIVE_ANCHOR 改为不存在的文案）：BATCH_MISSING_CODE_EXPECTED=missing、BATCH_MISSING_CODE_MATCH=0、DERIVE_SELFTEST=0、R2_OK=0、# RESULT=FAIL、exit=1；实测负例 B（DERIVE_SOURCE_FILE=docs/spec/api/api.md，不含锚点）：BATCH_MISSING_CODE_EXPECTED=missing、BATCH_MISSING_CODE_MATCH=0、R2_OK=0、# RESULT=FAIL、exit=1；红绿对齐：对同一产物执行旧断言 grep -Fxq 'BATCH_MISSING_CODE=40001' → rc=1（旧判据 R2_OK=0），新派生值 grep -Fxq 'BATCH_MISSING_CODE=40002' → rc=0（BATCH_MISSING_CODE_MATCH=1）。",
+      "pass": true
+    }
+  ]
+}

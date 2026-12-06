@@ -26,7 +26,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// roleGuardMessage2934 与 ui.md §3.30 的 403 文案逐字一致。
+// roleGuardMessage2934 与 ui.md §3.31 的 403 文案逐字一致。
 const roleGuardMessage2934 = "仅商户管理员可创建/邀请，请提交申请"
 
 // TestCreateUser2934_RoleGuardRedGreen 是 R1：修前 200 + 1 次 IAM 建号 → 修后 403 + 0 次。

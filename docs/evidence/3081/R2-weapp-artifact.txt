@@ -1,0 +1,22 @@
+# build=1.0.a23c3f954967 # commit=a23c3f954967640b5592c062a6dc5a733a4efdaa # dirty=false
+GENERATED_AT_HEAD=a23c3f954967640b5592c062a6dc5a733a4efdaa
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796443352446 hold_ms=74942
+WEAPP_BUILD_EXIT=0
+# scanned js files: 65
+PRODUCT_NOTICE_FILE=pages-weapp/checkout/index.js
+PRODUCT_NOTICE_BASE=1
+PROBE_SELFTEST=1
+PRODUCT_NOTICE_BASE=1
+PROBE_SELFTEST=1
+NATIVE_HTML_TAGS=0
+FORBIDDEN_CLASS_ADDED=0
+VERIFY_HIT=31
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

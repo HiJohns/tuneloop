@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3110,
+  "build": "1.0.c0677bb63160",
+  "commit": "c0677bb63160039fdf8c11bfd20187f366b691f8",
+  "dirty": false,
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3110.sh r1 > docs/evidence/3110/R1-render-legacy-snapshot.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3110/R1-render-legacy-snapshot.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 LEGACY_SNAPSHOT_WEAPP_ROWS=2、LEGACY_SNAPSHOT_H5_ROWS=2、LEGACY_SNAPSHOT_TOTAL=1、LEGACY_SNAPSHOT_EMPTY_STATE=0、LEGACY_SNAPSHOT_PREFIX_ROWS=0、WEAPP_ROWS=1、H5_ROWS=1、EXCLUDED_SN_ABSENT=1、TOTAL_SELECTED_ONLY=1、STALE_FALLBACK_ROWS=2、NO_SNAPSHOT_ROWS=2、R1_RENDER_ERRORS=0、R1_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; EXCLUDED_SN_ABSENT=1 H5_ROWS=1 LEGACY_SNAPSHOT_EMPTY_STATE=0 LEGACY_SNAPSHOT_H5_ROWS=2 LEGACY_SNAPSHOT_PREFIX_ROWS=0 LEGACY_SNAPSHOT_TOTAL=1 LEGACY_SNAPSHOT_WEAPP_ROWS=2 NO_SNAPSHOT_ROWS=2 R1_RENDER_ERRORS=0 R1_VITEST_EXIT=0 STALE_FALLBACK_ROWS=2 TOTAL_SELECTED_ONLY=1 VERIFY_HIT=32 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 WEAPP_ROWS=1",
+      "expected": "13 个 token 全为期望值",
+      "negative": "去掉兜底（恢复 return cart.filter(...)）→ LEGACY_SNAPSHOT_WEAPP_ROWS 与 LEGACY_SNAPSHOT_H5_ROWS 变 0 且 LEGACY_SNAPSHOT_EMPTY_STATE 变 1；兜底写成\"一律返回全量\"→ C2/C3 的渲染行数变 2 行、TOTAL_SELECTED_ONLY 变 0；只在 H5 页面加兜底 → LEGACY_SNAPSHOT_WEAPP_ROWS 仍 0；夹具失去判别力 → LEGACY_SNAPSHOT_PREFIX_ROWS 与非零正向 token 相等；渲染抛错 → R1_RENDER_ERRORS 大于 0",
+      "negative_result": "red run (module with the fix reverted, same fixture): C8 fails on both platforms with 'expected +0 to be 2' / 'expected [] to have a length of 2'; the fix is what turns LEGACY_SNAPSHOT_WEAPP_ROWS/H5_ROWS from 0 into 2 while LEGACY_SNAPSHOT_PREFIX_ROWS=0 proves the fixture still discriminates red from green. C2/C3 keep WEAPP_ROWS=1, H5_ROWS=1, TOTAL_SELECTED_ONLY=1 (the fallback is not applied to the legacy-intersection path).",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3110.sh r2 > docs/evidence/3110/R2-resolve-matrix.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3110/R2-resolve-matrix.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 RESOLVE_LEGACY_NO_INTERSECTION=2、RESOLVE_LEGACY_OVERLAP=1、RESOLVE_LEGACY_EMPTY_ITEMS=2、RESOLVE_EMPTY_CART=0、RESOLVE_NO_SNAPSHOT=2、RESOLVE_SIG_MISMATCH=2、RESOLVE_SIG_MATCH=1、RESOLVE_PREFIX_RULE_LEGACY=0、MODULE_HAS_EMPTY_FALLBACK=1、MODULE_FILTERS_CURRENT_CART=1、R2_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; MODULE_CART_FILTER_HITS=2 MODULE_FILTERS_CURRENT_CART=1 MODULE_HAS_EMPTY_FALLBACK=1 MODULE_ROWS_LENGTH_HITS=1 R2_VITEST_EXIT=0 RESOLVE_EMPTY_CART=0 RESOLVE_LEGACY_EMPTY_ITEMS=2 RESOLVE_LEGACY_NO_INTERSECTION=2 RESOLVE_LEGACY_OVERLAP=1 RESOLVE_NO_SNAPSHOT=2 RESOLVE_PREFIX_RULE_LEGACY=0 RESOLVE_SIG_MATCH=1 RESOLVE_SIG_MISMATCH=2 VERIFY_HIT=32 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "11 个 token 全为期望值",
+      "negative": "兜底让\"购物车真空\"也造假行 → RESOLVE_EMPTY_CART 大于 0；兜底顺带放大旧格式交集 → RESOLVE_LEGACY_OVERLAP 变 2；兜底覆盖 v1 指纹分支 → RESOLVE_SIG_MISMATCH/RESOLVE_SIG_MATCH 失配；兜底写在页面而非模块 → MODULE_HAS_EMPTY_FALLBACK 变 0；用快照内条目副本当结算行 → MODULE_FILTERS_CURRENT_CART 变 0；用例失败 → R2_VITEST_EXIT 非 0",
+      "negative_result": "RESOLVE_EMPTY_CART=0 (a fallback that fabricated rows for an empty cart would be > 0) and RESOLVE_LEGACY_OVERLAP=1 (a blanket 'legacy means full cart' implementation would be 2); MODULE_HAS_EMPTY_FALLBACK=1 comes from the module only (grep on pages finds nothing), so a page-level fallback would leave it 0.",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3110.sh r3 > docs/evidence/3110/R3-cart-checkout-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3110/R3-cart-checkout-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 REGRESSION_FILES=12、REGRESSION_EXIT=0、REGRESSION_UNCHANGED=1；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; REGRESSION_EXIT=0 REGRESSION_FILES=12 REGRESSION_FILES_FOUND=12 REGRESSION_UNCHANGED=1 VERIFY_HIT=32 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "3 个 token 全为期望值",
+      "negative": "任一既有用例失败 → REGRESSION_EXIT 非 0；为适配本单改动这 12 个文件之一 → REGRESSION_UNCHANGED 变 0（验收规则不得随实现一起改）；删掉某用例文件 → REGRESSION_FILES 小于 12",
+      "negative_result": "REGRESSION_UNCHANGED=1 with CHANGED_IN_FIX listing only the fix files (docs/blog.md, docs/en/blog.md are unrelated HEAD content) - none of the 12 regression test files appear, so the acceptance rules were not adapted to the implementation.",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3110.sh r4 > docs/evidence/3110/R4-docs-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3110/R4-docs-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 DOC_CART_LEGACY_FALLBACK=1、DOC_UI_LEGACY_FALLBACK=1、DOC_NO_EMPTY_STATE_PROMISE=1、ESLINT_EXIT=0、LINT_NO_UNDEF=0；末行 RESULT: PASS",
+      "actual": "RESULT: PASS; DOC_CART_LEGACY_FALLBACK=1 DOC_CART_SEC_HAS_LEGACY=1 DOC_LEGACY_LINES=2 DOC_NO_EMPTY_STATE_PROMISE=1 DOC_UI_LEGACY_FALLBACK=1 DOC_UI_SEC_HAS_LEGACY=1 ESLINT_EXIT=0 LINT_NO_UNDEF=0 VERIFY_HIT=32 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "5 个 token 全为期望值",
+      "negative": "文档仍只写两条回退 → DOC_CART_LEGACY_FALLBACK 或 DOC_UI_LEGACY_FALLBACK 变 0；文档写成\"旧格式一律全量\"（口径扩张）→ DOC_NO_EMPTY_STATE_PROMISE 变 0；漏 import 或改坏模块 → LINT_NO_UNDEF 大于 0 且 ESLINT_EXIT 非 0",
+      "negative_result": "DOC_NO_EMPTY_STATE_PROMISE=1 only while neither doc line contains the expansion wording '一律' nor promises 购物车为空 for the legacy snapshot (cart.md states it must not be rendered; ui.md states 购物车本身为空时仍为空态); ESLINT_EXIT=0 with LINT_NO_UNDEF=0.",
+      "pass": true
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"time"
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -30,7 +31,7 @@ func SubmitQuote(c *gin.Context) {
 		Comment      string  `json:"comment"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -59,6 +60,11 @@ func SubmitQuote(c *gin.Context) {
 			siteID = m.SiteID
 			break
 		}
+	}
+	// #2849 R2：商户级技师（无 site_members 行）可对本商户子树网点的维修请求报价，
+	// 报价归属该请求的网点；跨商户仍被 merchantTechnicianCoversSite 拒绝。
+	if siteID == "" && merchantTechnicianCoversSite(ctx, db, reqModel.SiteID) {
+		siteID = reqModel.SiteID
 	}
 	if siteID == "" {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "only repair technicians may submit quotes"})

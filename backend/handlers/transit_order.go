@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"path/filepath"
 	"time"
+
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
@@ -19,8 +21,14 @@ func TransitOrderReceive(c *gin.Context) {
 	var req struct {
 		Photos []string `json:"photos"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.Photos) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "photos required"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		// #2881：绑定失败统一走 40002 + bindmsg
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if len(req.Photos) == 0 {
+		// #2881：业务校验保持 40001 + 中文可行动文案（D5）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请至少上传一张照片"})
 		return
 	}
 
@@ -57,7 +65,7 @@ func TransitOrderReceive(c *gin.Context) {
 			db.Create(&media)
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "received"})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "已确认收货"})
 }
 
 // TransitOrderRepack records repack info and marks as repacked.
@@ -68,8 +76,14 @@ func TransitOrderRepack(c *gin.Context) {
 		Number  string   `json:"number"`
 		Photos  []string `json:"photos"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.Number == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "tracking number required"})
+	if err := c.ShouldBindJSON(&req); err != nil {
+		// #2881：绑定失败统一走 40002 + bindmsg
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+	if req.Number == "" {
+		// #2881：业务校验保持 40001 + 中文可行动文案（D5）
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请填写物流单号"})
 		return
 	}
 
@@ -108,7 +122,7 @@ func TransitOrderRepack(c *gin.Context) {
 			db.Create(&media)
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "repacked"})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "已重新打包"})
 }
 
 // TransitOrderShip marks as shipped (final transit).
@@ -121,7 +135,7 @@ func TransitOrderShip(c *gin.Context) {
 		"status":     models.TransitOrderShipped,
 		"updated_at": time.Now(),
 	})
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "shipped"})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "已确认发货"})
 }
 
 // ListTransitOrders lists transit orders for a site.

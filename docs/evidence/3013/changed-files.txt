@@ -1,0 +1,12 @@
+backend/handlers/order.go
+backend/handlers/user_rental.go
+backend/handlers/wechatpay_prepay.go
+backend/handlers/error_log_3013_test.go
+scripts/verify-3013.sh
+docs/evidence/3013/R1-static.txt
+docs/evidence/3013/R2-runtime.txt
+docs/evidence/3013/R3-build.txt
+docs/evidence/3013/R4-ascii.txt
+docs/evidence/3013/evidence.json
+docs/evidence/3013/plan.md
+docs/evidence/3013/pre-ready-3013.json

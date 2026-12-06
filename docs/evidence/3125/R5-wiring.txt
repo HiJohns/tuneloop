@@ -1,0 +1,54 @@
+# build=1.0.e26082cfd204 # commit=e26082cfd204ba27729483cbfe35391e7e540f56 # dirty=false
+GENERATED_AT_HEAD=e26082cfd204ba27729483cbfe35391e7e540f56
+# --- bash scripts/verify-2839.sh selfcheck (exit=0) ---
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
+WIRING_2839=1
+# --- bash scripts/verify-2849.sh selfcheck (exit=0) ---
+VERIFY_HIT=45
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
+WIRING_2849=1
+# --- bash scripts/verify-2992.sh selfcheck (exit=0) ---
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
+WIRING_2992=1
+# --- bash scripts/verify-3042.sh selfcheck (exit=0) ---
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
+WIRING_3042=1
+# --- bash scripts/verify-3047.sh selfcheck (exit=0) ---
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
+WIRING_3047=1
+# --- 负例：去掉 lib source 的 2839 副本 selfcheck（exit=2）---
+# NEG <work>/sim/tmp/selfcheck-neg-2839.sh: line 38: verify_lib_provenance: command not found
+# NEG SELFCHECK: PROVENANCE_FAILED
+WIRING_NEG=1
+WIRING_PROVENANCE=5
+WIRING_FAIL=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

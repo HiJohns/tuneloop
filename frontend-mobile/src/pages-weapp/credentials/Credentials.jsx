@@ -1,11 +1,36 @@
 import { useState, useEffect } from 'react'
 import Taro from '@tarojs/taro'
 import { View, Text, Input, Button } from '@tarojs/components'
-import { apiFetch, getToken, resolveErrorMessage } from '../../services/api'
+import { apiFetch, getToken, parseJWT, resolveErrorMessage, resolveLogin } from '../../services/api'
 import { env, dialog, getInputValue, storage, session } from '../../platform'
 import PageShell from '../../components/PageShell'
 
 const USERNAME_RE = /^[A-Za-z0-9_]{4,32}$/
+
+// #2992：合并成功后客户端可能残留**他人**的 token（事故现场：合并页直达本页，
+// 用户名/密码被写进第三个账户）。进入本页前必须确认「声明目标 == 会话主体」，
+// 服务端再用同一个值做 expect_iam_sub 强制校验。
+const IDENTITY_MISMATCH_TEXT = '当前登录的账号不是目标账号，请重新登录后再设置'
+
+// 身份键是 IAM user uuid（JWT `sub` == 合并响应 `to_user_id`）；十六进制大小写
+// 不敏感，比较前必须归一化。
+function sameIdentity(a, b) {
+  return String(a || '').toLowerCase() === String(b || '').toLowerCase()
+}
+
+function identitySubOf(claims) {
+  return claims?.sub || claims?.user_id || claims?.id || ''
+}
+
+// 与成功路径共用同一份清理清单（§11：本单不抽取跨页公共 helper）。
+function clearLocalSession() {
+  storage.removeItem('token')
+  storage.removeItem('token_expiry')
+  storage.removeItem('refresh_token')
+  storage.removeItem('login_contexts')
+  storage.removeItem('login_context')
+  session.removeItem('wx_accounts_prefetched')
+}
 
 const labelStyle = { fontSize: 13, color: '#52525b', marginBottom: 6, display: 'block' }
 const inputStyle = {
@@ -36,13 +61,29 @@ export default function Credentials() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [needLogin, setNeedLogin] = useState(false)
+  const [identityMismatch, setIdentityMismatch] = useState(false)
+  // 提交时随请求下发的目标身份（声明目标优先，无声明时等于会话主体）。
+  const [expectSub, setExpectSub] = useState('')
 
   useEffect(() => {
     const params = Taro.getCurrentInstance().router?.params || {}
     const queryUsername = params.username ? decodeURIComponent(params.username) : ''
-    if (!getToken()) {
+    const toUserId = params.to_user_id ? decodeURIComponent(params.to_user_id) : ''
+    const token = getToken()
+    if (!token) {
       setNeedLogin(true)
       setLoading(false)
+      return
+    }
+    const sessionSub = identitySubOf(parseJWT(token))
+    // 空 to_user_id = 「无声明目标」（深链/「我的」入口），以会话主体为准。
+    setExpectSub(toUserId || sessionSub)
+    if (toUserId && !sameIdentity(toUserId, sessionSub)) {
+      // 本页只能写「声明目标」的凭据：会话属于他人时先清会话，绝不放行表单。
+      clearLocalSession()
+      setIdentityMismatch(true)
+      setLoading(false)
+      dialog.alert(IDENTITY_MISMATCH_TEXT)
       return
     }
     const load = async () => {
@@ -71,6 +112,22 @@ export default function Credentials() {
     Taro.switchTab({ url: '/pages-weapp/profile/index' })
   }
 
+  // 身份不匹配时的唯一出口：重新微信登录，进入合并目标账户后再设置。
+  const goRelogin = async () => {
+    const ok = await resolveLogin('profile')
+    if (ok) {
+      Taro.reLaunch({ url: '/pages-weapp/profile/index' })
+      return
+    }
+    Taro.switchTab({ url: '/pages-weapp/profile/index' })
+  }
+
+  const targetSub = () => {
+    if (expectSub) return expectSub
+    const token = getToken()
+    return token ? identitySubOf(parseJWT(token)) : ''
+  }
+
   const submit = async () => {
     const name = username.trim()
     if (!USERNAME_RE.test(name)) {
@@ -94,18 +151,24 @@ export default function Credentials() {
 
     setSaving(true)
     try {
+      const payload = { username: name, password }
+      const expect = targetSub()
+      if (expect) payload.expect_iam_sub = expect
       const resp = await apiFetch(`${baseUrl}/users/me`, {
         method: 'PUT',
-        body: JSON.stringify({ username: name, password }),
+        body: JSON.stringify(payload),
       })
       const result = await resp.json()
+      if (result.code === 40304) {
+        // 服务端拒绝：会话主体不是声明目标。清会话 + 中文提示，不再重试。
+        clearLocalSession()
+        setIdentityMismatch(true)
+        setSaving(false)
+        dialog.alert(IDENTITY_MISMATCH_TEXT)
+        return
+      }
       if (result.code === 20000) {
-        storage.removeItem('token')
-        storage.removeItem('token_expiry')
-        storage.removeItem('refresh_token')
-        storage.removeItem('login_contexts')
-        storage.removeItem('login_context')
-        session.removeItem('wx_accounts_prefetched')
+        clearLocalSession()
         await dialog.alert('设置成功，请使用新用户名和密码重新登录。', { title: '设置成功' })
         Taro.reLaunch({ url: '/pages-weapp/profile/index' })
         return
@@ -125,7 +188,14 @@ export default function Credentials() {
           用于 PC 管理后台登录。设置后请使用新的用户名和密码重新登录。
         </Text>
 
-        {needLogin ? (
+        {identityMismatch ? (
+          <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 20 }}>
+            <Text style={{ display: 'block', fontSize: 14, color: '#52525b', marginBottom: 16 }}>
+              {IDENTITY_MISMATCH_TEXT}
+            </Text>
+            <Button onClick={goRelogin} style={primaryBtn}>重新登录</Button>
+          </View>
+        ) : needLogin ? (
           <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 20 }}>
             <Text style={{ display: 'block', fontSize: 14, color: '#52525b', marginBottom: 16 }}>请先登录后再设置登录账号。</Text>
             <Button onClick={goLogin} style={primaryBtn}>去登录</Button>

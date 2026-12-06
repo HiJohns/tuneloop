@@ -381,6 +381,14 @@ func (h *UserStaffHandler) CreateUser(c *gin.Context) {
 		return
 	}
 
+	// #2849 D4/D7：网点域不得写入技师。site_staff 一律落网点组织，因此
+	// 「site_staff + repair_technician」必须在任何 IAM 调用之前拒绝（不产生 IAM 账号），
+	// 技师只能经 user_type=repair_technician 绑定商户根组织创建。
+	if userType == "site_staff" && services.ContainsTechnicianRole(resolvedRole, nil) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+		return
+	}
+
 	// #2626 D2：users.role = 派生主角色、users.roles = 多值镜像（功能角色 ∪ 主角色）。
 	// 角色码本身仍是功能角色（site_admin / merchant_staff …），但写入必须先经
 	// DeriveRoles 统一派生，避免各处再各自拼装 role 词汇（#2626 三写侧口径问题）。
@@ -1037,6 +1045,26 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 	}
 
 	primaryRole, roles := siteTransferRoles(primaryRow, user.Role)
+
+	// #2849 D4/D7：网点域不得接受 repair_technician —— performSiteTransfer 的派生行同样适用。
+	// 请求级守卫（UpdateUser）只看请求体里的 role，「仅改 site_id」时 role 为空会整段跳过，
+	// 于是商户级技师被落成网点级（IAM 绑定到网点 org + site_members 行）。这里按「派生主角色 +
+	// 派生 roles 集合 + 账号镜像」判定，且必须在任何 IAM / 本地写入之前拒绝（禁止半成品状态）。
+	hasTechRole := services.ContainsTechnicianRole(primaryRole, roles)
+	if !hasTechRole && user != nil {
+		hasTechRole = services.ContainsTechnicianRole(user.Role, user.Roles)
+	}
+	if hasTechRole {
+		isSiteDomain, siteDomainErr := services.IsSiteDomainOrg(db, targetOrg)
+		if siteDomainErr != nil {
+			log.Printf("[UserStaff] switch site: resolve target domain failed user=%s org=%s: %v", userID, targetOrg, siteDomainErr)
+			return http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve target organization domain"}
+		}
+		if isSiteDomain {
+			return http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage}
+		}
+	}
+
 	token := services.ExtractUserToken(c)
 	iam := services.NewIAMClient()
 	iamDone := false
@@ -1511,6 +1539,37 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 		allowed := map[string]bool{"site_member": true, "site_admin": true, "merchant_staff": true, "repair_technician": true}
 		if !allowed[newRole] {
 			c.JSON(http.StatusForbidden, gin.H{"code": 40301, "message": "role not allowed: only site_member/site_admin/merchant_staff/repair_technician"})
+			return
+		}
+	}
+
+	// #2849 D4/D7：网点域归属的账号不得被改成技师（含 performSiteTransfer 派生行）。
+	// 目标组织 = 请求显式网点，或账号当前派生归属；判定复用 services.IsSiteDomainOrg（D7 谓词唯一）。
+	// 必须在任何 IAM / 本地写入之前拒绝：否则会先改用户/成员行再报错（半成品状态）。
+	if services.ContainsTechnicianRole(newRole, nil) {
+		targetOrgID := ""
+		if req.SiteID != nil && *req.SiteID != uuid.Nil {
+			var targetSite models.Site
+			if err := db.Where("id = ? AND tenant_id = ?", req.SiteID.String(), tenantID).First(&targetSite).Error; err == nil {
+				targetOrgID = targetSite.OrgID
+			}
+		} else {
+			derivedOrgID, orgErr := effectiveOrgID(db, ctx, existingUser)
+			if orgErr != nil {
+				log.Printf("[UpdateUser] ERROR: derive target org user=%s: %v", userID, orgErr)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to derive target organization: " + orgErr.Error()})
+				return
+			}
+			targetOrgID = derivedOrgID
+		}
+		isSiteDomain, siteErr := services.IsSiteDomainOrg(db, targetOrgID)
+		if siteErr != nil {
+			log.Printf("[UpdateUser] ERROR: site-domain check user=%s org=%s: %v", userID, targetOrgID, siteErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve target organization domain: " + siteErr.Error()})
+			return
+		}
+		if isSiteDomain {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
 			return
 		}
 	}
@@ -1996,9 +2055,50 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		IdPhotoOtherType *string `json:"id_photo_other_type"`
 		RealName         *string `json:"real_name"`
 		IdCardNo         *string `json:"id_card_no"`
+		// #2992：可选的目标身份声明。写凭据（username/password）时与会话
+		// sub 比对，不一致即拒绝；纯资料更新忽略该字段。
+		ExpectIAMSub string `json:"expect_iam_sub"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		return
+	}
+
+	// #2992：凭据写入必须声明目标身份。合并成功后客户端可能残留**他人**的
+	// token（事故：合并成功页「设置登录账号」把用户名/密码写进第三个账户）。
+	// 约束：expect_iam_sub 非空且与会话 sub 不一致 → 403/40304，不调 IAM、
+	// 不写本地，只落审计（Issue 期望 2「命中非目标账户应 403 且可观测」）。
+	// 无声明（空）保持既有单会话语义，仅改资料时不校验（D3）。
+	hasUsername := strings.TrimSpace(req.Username) != ""
+	hasPassword := req.Password != ""
+	expectSub := strings.TrimSpace(req.ExpectIAMSub)
+	if (hasUsername || hasPassword) && expectSub != "" && !strings.EqualFold(expectSub, userID) {
+		log.Printf("[UpdateCurrentUser] identity mismatch session_sub=%s expect_sub=%s has_username=%t has_password=%t",
+			userID, expectSub, hasUsername, hasPassword)
+		identityDB := database.GetDB().WithContext(database.IdentityCtx(ctx))
+		auditTenantID := strings.TrimSpace(tenantID)
+		if auditTenantID == "" {
+			// 顾客上下文无 tid：回退本地缓存行（同一 iam_sub 唯一）。
+			var row models.User
+			if err := identityDB.Select("tenant_id").Where("iam_sub = ?", userID).First(&row).Error; err == nil {
+				auditTenantID = strings.TrimSpace(row.TenantID)
+			}
+		}
+		if auditTenantID == "" {
+			// audit_logs.tenant_id 是 `uuid not null`：空串会 22P02 插入失败，
+			// 审计静默丢失 → 可观测性落空。零 UUID 兜底。
+			auditTenantID = uuid.Nil.String()
+		}
+		writeAuditLog(identityDB, auditTenantID, userID, "user.credentials_identity_mismatch", "user", userID,
+			map[string]interface{}{
+				"expect_iam_sub": expectSub,
+				"has_username":   hasUsername,
+				"has_password":   hasPassword,
+			})
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40304,
+			"message": "当前登录的账号不是目标账号，请重新登录后再设置",
+		})
 		return
 	}
 
@@ -2036,9 +2136,23 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 
 	if err := iamClient.UpdateUser(userID, iamReq); err != nil {
 		log.Printf("[UpdateCurrentUser] IAM UpdateUser failed for %s: %v", userID, err)
+		// #2992 D4：冲突文案统一走 iamConflictField（"check the neighbors"：
+		// 旧实现只把 username 冲突中文化，email/phone 会把 IAM 英文原文透传给用户）。
+		// 仅 409 归一到三类中文冲突提示；其它 IAM 失败保留原始错误，避免掩盖真实原因。
 		msg := err.Error()
-		if strings.Contains(strings.ToLower(msg), "username already exists") {
-			msg = "用户名已被占用，请换一个"
+		var httpErr *services.IAMClientHTTPError
+		isConflict := errors.As(err, &httpErr) && httpErr.Status == http.StatusConflict
+		if isConflict {
+			switch iamConflictField(err) {
+			case "username":
+				msg = "用户名已被占用，请换一个"
+			case "email":
+				msg = "邮箱已被占用，请换一个"
+			case "phone":
+				msg = "手机号已被占用，请换一个"
+			default:
+				msg = "资料与已有账号冲突，请检查用户名/邮箱/手机号"
+			}
 		}
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": msg})
 		return
@@ -2314,7 +2428,7 @@ func (h *UserStaffHandler) BatchDeleteUsers(c *gin.Context) {
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.MessageScoped("user_batch", err)})
 		return
 	}
 	if len(req.IDs) == 0 {

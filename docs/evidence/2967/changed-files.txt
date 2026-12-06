@@ -1,0 +1,6 @@
+docs/cases/cart.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/detail-sn-fulltext-2967.test.jsx
+frontend-mobile/src/pages-weapp/Detail.jsx
+frontend-mobile/src/pages/Detail.jsx
+scripts/verify-2967.sh

@@ -1,0 +1,53 @@
+# build=1.0.2cc2e03b2ced # commit=2cc2e03b2ced36f14c429ff6f9856ddfe765de60 # dirty=false
+GENERATED_AT_HEAD=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+FIX_REF=2cc2e03b2ced36f14c429ff6f9856ddfe765de60
+PRE_BASE=4e34076b2ef4f48d1585d6045232e9f16127d2ec
+# 基线新增行（应为空）：
+# 基线删除行（应为 4：rental×2 + points×1 + settlement「user sync failed」×1）：
+#   backend/handlers/user_points.go	user not found
+#   backend/handlers/user_rental.go	failed to query pricing config
+#   backend/handlers/user_rental.go	user sync failed
+#   backend/handlers/user_settlement.go	user sync failed
+#   计数下降：backend/handlers/user_onboarding.go → user not found：7 → 4
+#   计数下降：backend/handlers/user_settlement.go → order not found：3 → 1
+# scan: CURRENT_TOTAL=973
+# scan: CURRENT_ROWS=707
+# scan: BASELINE_ROWS=707
+# scan: NEW=0
+# scan: REMOVED=0
+# scan: EXPR_TOTAL=47
+# scan: EXPR_KEYS=24
+# scan: EXPR_BASELINE_ROWS=25
+# scan: NEW_EXPR=0
+# scan: NEW_ASCII=0
+# scan: PARSE_ERROR=0
+# scan --report 退出码 = 0
+# 修后基线中本单 4 文件的行：
+#   backend/handlers/user_onboarding.go	invalid side, must be front or back	1
+#   backend/handlers/user_onboarding.go	user not found	4
+#   backend/handlers/user_settlement.go	order not found	1
+# L1[user not found] pc='未找到用户' mobile='未找到用户' literal_present=True
+# L1[user sync failed] pc='用户信息同步失败，请重试' mobile='用户信息同步失败，请重试' literal_present=True
+# L1[failed to query pricing config] pc='价格配置读取失败，请重试' mobile='价格配置读取失败，请重试' literal_present=True
+# L1[order not found] pc='未找到订单' mobile='未找到订单' literal_present=True
+# L1_KEYS_PC=4
+# L1_KEYS_MOBILE=4
+# L1_VALUES_MATCH_LITERALS=4
+BASELINE_ROWS_BEFORE=711
+BASELINE_ADDED_ROWS=0
+BASELINE_REMOVED_ROWS=4
+BASELINE_DECREMENTED_ROWS=2
+BASELINE_UNRELATED_ROWS_CHANGED=0
+BASELINE_ROWS_AFTER=707
+SCAN_REMOVED=0
+L1_KEYS_PC=4
+L1_KEYS_MOBILE=4
+L1_VALUES_MATCH_LITERALS=4
+SCOPE_DOC_NOTE_ADDED=1
+SCOPE_DOC_FROZEN_ROWS_CHANGED=0
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,40 @@
+# build=1.0.fe6006a1d # commit=fe6006a1d6252c89e80a94d34cb328757988a5c0 # dirty=false
+# tree=fe6006a1d6252c89e80a94d34cb328757988a5c0 generated_at=2026-12-04T04:15:26Z
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd at_ms=1796357721692 wait_ms=8896
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-a1f03dbd wait_ms=8896
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/worktrees/tuneloop/wt-2964/frontend-mobile
+
+stderr | scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R4 weapp 支付页) > R4-1 员工：渲染阻断视图，无支付按钮
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+PAYMENT_WEAPP_STAFF_BLOCKED=1
+PAYMENT_WEAPP_STAFF_PAY_BTN=0
+stderr | scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R4 weapp 支付页) > R4-2 顾客：正常渲染支付按钮
+Warning: React does not recognize the `placeholderStyle` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `placeholderstyle` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at input
+    at div
+    at div
+    at div
+    at div
+    at Payment (/home/coder/worktrees/tuneloop/wt-2964/frontend-mobile/src/pages-weapp/payment/Payment.jsx:31:61)
+    at PageShell (/home/coder/worktrees/tuneloop/wt-2964/frontend-mobile/src/components/PageShell.jsx:7:22)
+    at PaymentWithGuard (/home/coder/worktrees/tuneloop/wt-2964/frontend-mobile/src/pages-weapp/payment/index.tsx:10:25)
+    at RenderedRoute (/home/coder/worktrees/tuneloop/wt-2964/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/coder/worktrees/tuneloop/wt-2964/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/coder/worktrees/tuneloop/wt-2964/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/worktrees/tuneloop/wt-2964/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+ ✓ scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R4 weapp 支付页) > R4-1 员工：渲染阻断视图，无支付按钮 559ms
+PAYMENT_WEAPP_CUSTOMER_PAY_BTN=1
+ ✓ scripts/page-smoke/staff-order-gate-2964.test.jsx > 员工身份不得走顾客域交易链路 (#2964 R4 weapp 支付页) > R4-2 顾客：正常渲染支付按钮
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 8 skipped (10)
+   Start at  04:15:22
+   Duration  3.04s (transform 512ms, setup 70ms, collect 337ms, tests 622ms, environment 793ms, prepare 464ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796357725478 hold_ms=3786
+VITEST_EXIT=0

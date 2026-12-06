@@ -1,0 +1,10 @@
+scripts/verify-2956.sh
+docs/evidence/2956/evidence.json
+docs/evidence/2956/R4-docs.txt
+docs/evidence/3022/R4-docs.txt
+docs/evidence/3022/R4-evidence.txt
+docs/evidence/3022/pre-ready-3022.json
+docs/evidence/3022/evidence.json
+docs/evidence/3022/plan.md
+docs/evidence/3022/work-summary.md
+docs/evidence/3022/changed-files.txt

@@ -1,0 +1,60 @@
+# build=1.0.02a80576347f # commit=02a80576347f6bb91fd0ade9f0fee2182b939393 # dirty=false
+GENERATED_AT_HEAD=02a80576347f6bb91fd0ade9f0fee2182b939393
+R2B_WEAPP_STALE_APPEND=1
+
+stdout | scripts/page-smoke/home-sort.test.jsx > #3048 R2b stale page append is dropped > R2b drops an in-flight page append when the category changes mid-flight
+R2B_H5_STALE_CATEGORY=1
+R2B_WEAPP_STALE_CATEGORY=1
+
+stderr | scripts/page-smoke/home-sort.test.jsx > #3048 R2c failed or dropped sort first page must not poison the list > R2c keeps paginating the visible list after the sort first page fails
+Error: Not implemented: window.alert
+    at module.exports (/home/coder/tuneloop/frontend-mobile/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /home/coder/tuneloop/frontend-mobile/node_modules/jsdom/lib/jsdom/browser/Window.js:962:7
+    at nativeAlert (/tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/platform/browser.js:121:10)
+    at Object.toast (/tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/platform/browser.js:144:5)
+    at /tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/pages/Home.jsx:357:14 undefined
+
+stderr | scripts/page-smoke/home-sort.test.jsx > #3048 R2c failed or dropped sort first page must not poison the list > R2c keeps paginating the visible list after the sort first page fails
+Error: Not implemented: window.alert
+    at module.exports (/home/coder/tuneloop/frontend-mobile/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /home/coder/tuneloop/frontend-mobile/node_modules/jsdom/lib/jsdom/browser/Window.js:962:7
+    at nativeAlert (/tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/platform/browser.js:121:10)
+    at Object.toast (/tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/platform/browser.js:144:5)
+    at /tmp/opencode/tuneloop/wt-3048/frontend-mobile/src/pages-weapp/Home.jsx:515:14 undefined
+
+ ✓ scripts/page-smoke/home-sort.test.jsx (19 tests) 7558ms
+   ✓ H5 home price sort (server-side ordering) > R1 switches to the server order in ONE paginated request (sort + 50/page) 519ms
+   ✓ H5 home price sort (server-side ordering) > R1 keeps the mode when switching category and resets on remount 457ms
+   ✓ weapp home price sort (server-side ordering) > uses the same one-request server-sorted contract as H5 350ms
+   ✓ #3048 cache key + invalidation + order provenance > R4 serves a repeated switch to an already loaded mode from the instance cache 961ms
+   ✓ #3048 cache key + invalidation + order provenance > R6 never serves return-to-page (weapp) or remount (H5) from the instance cache 801ms
+   ✓ #3048 cache key + invalidation + order provenance > R7 shows the order the server returned, not a client-side re-sort 514ms
+   ✓ #3048 R2b stale page append is dropped > R2b drops an in-flight page append when the sort mode changes mid-flight 840ms
+   ✓ #3048 R2b stale page append is dropped > R2b drops an in-flight page append when the category changes mid-flight 865ms
+   ✓ #3048 R2c failed or dropped sort first page must not poison the list > R2c keeps paginating the visible list after the sort first page fails 602ms
+   ✓ #3048 R2c failed or dropped sort first page must not poison the list > R2c does not commit the sort label when the sort response is dropped 865ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  02:05:02
+   Duration  10.72s (transform 573ms, setup 71ms, collect 1.07s, tests 7.56s, environment 1.08s, prepare 598ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796436313633 hold_ms=11616
+RENDER_CALLS=1 FIRE_EVENT_CALLS=2 SCREEN_CALLS=12
+R1_PRICE_REQUESTS=1
+R1_SORT_PARAM=1
+R1_PAGE_SIZE=50
+R2_ROLLBACK=1
+R4_CACHE_SAME_MODE=1
+R4_CACHE_OTHER_MODE=0
+R6_INVALIDATE=1
+R7_ORDER_FROM_SERVER=1
+WEAPP_PARITY=1
+RENDER_TOKENS=1
+VITEST_EXIT=0
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

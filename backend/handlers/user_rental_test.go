@@ -139,9 +139,13 @@ func TestCreateRentalOrder(t *testing.T) {
 	testutil.SeedVerifiedCustomer(t, db, tenantID, tenantID, userID)
 
 	// Create available instrument
+	// #3126: 顾客 actor 不再携带 tid/oid，订单归属由 handler 从 instrument 推导
+	// （resolveOrderOrgID），因此 fixture 必须给出 org_id，否则退化为 40002
+	// 「乐器归属信息不完整」。
 	instrument := models.Instrument{
 		ID:            instrumentID,
 		TenantID:      tenantID,
+		OrgID:         &tenantID,
 		StockStatus:   "available",
 		BaseDailyRate: models.ToCentsPtr(float64Ptr(10)),
 		Pricing:       `{"daily_rent": 10.0, "weekly_rent": 70.0, "monthly_rent": 240.0, "deposit": 500.0}`,
@@ -151,12 +155,9 @@ func TestCreateRentalOrder(t *testing.T) {
 	handler := NewUserRentalHandler()
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		ctx := c.Request.Context()
-		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, tenantID)
-		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, userID)
-		// #2339: orders.org_id 为 uuid，缺失会让 CreateOrder 报 22P02；网点=租户。
-		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, tenantID)
-		c.Request = c.Request.WithContext(ctx)
+		// #3126: 生产顾客身份（role=USER，无 tid/oid）；#2964 门控据此放行。
+		actor := testutil.MakeOrderingCustomer(userID)
+		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
 		c.Next()
 	})
 	router.POST("/api/user/orders", handler.CreateOrder)
@@ -186,7 +187,8 @@ func TestCreateRentalOrder(t *testing.T) {
 	err := json.Unmarshal(w.Body.Bytes(), &response)
 	require.NoError(t, err)
 	assert.Equal(t, 20000, response.Code)
-	assert.Equal(t, "success", response.Message)
+	// #2797: 顾客可见文案中文化后期望串同步（HTTP/code 断言不变）。
+	assert.Equal(t, "下单成功", response.Message)
 	assert.NotEmpty(t, response.Data["order_id"])
 	assert.NotEmpty(t, response.Data["lease_id"])
 	// #2339 D5：CalculateDays 含结束日（1/1–1/15 = 15 天）+ 押金 500 → 650。

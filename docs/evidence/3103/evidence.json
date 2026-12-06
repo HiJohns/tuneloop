@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3103,
+  "build": "1.0.e5966f99c",
+  "commit": "e5966f99c106818b3f0dcda7c908d609df96ba49",
+  "dirty": false,
+  "plan_sha256": "2fd58136fe67eb882f15d9dfd3be18e84fdfd9f6540333167b20dd16a7544918",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "core-doc-check.md",
+    "core-update-audit.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "{ printf '# build=1.0.%s # commit=%s # dirty=false\\n' \"$(git rev-parse --short=9 HEAD)\" \"$(git rev-parse HEAD)\"; printf 'LEGACY_GATING_PHRASES=%s\\n' \"$(grep -c -e '未认证仍可提交订单' -e '核身不设支付门槛' docs/cases/id-photos.md)\"; } > docs/evidence/3103/R1-legacy-zero.txt",
+      "artifacts": [
+        "docs/evidence/3103/R1-legacy-zero.txt"
+      ],
+      "assert": "exit 0 且首行 provenance，含 `LEGACY_GATING_PHRASES=0`",
+      "expected": "PASS",
+      "negative": "恢复旧 135 / 392 行文案后同命令 → `LEGACY_GATING_PHRASES` 为非 0 → FAIL",
+      "exit": 0,
+      "actual": "LEGACY_GATING_PHRASES=0",
+      "negative_result": "pre-fix HEAD~1 file -> LEGACY_GATING_PHRASES=2 (non-zero) => FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "{ printf '# build=1.0.%s # commit=%s # dirty=false\\n' \"$(git rev-parse --short=9 HEAD)\" \"$(git rev-parse HEAD)\"; awk '/40310/ && /可关闭对话框/ && /pending-orders/ {n++} END {printf \"GATE_LINE_40310_JOINED=%s\\n\", (n ? 1 : 0)}' docs/cases/id-photos.md; } > docs/evidence/3103/R2-gate-40310.txt",
+      "artifacts": [
+        "docs/evidence/3103/R2-gate-40310.txt"
+      ],
+      "assert": "exit 0 且首行 provenance，含 `GATE_LINE_40310_JOINED=1`",
+      "expected": "PASS",
+      "negative": "40310 与「可关闭对话框 / pending-orders」拆到不同行后同命令 → `0` → FAIL",
+      "exit": 0,
+      "actual": "GATE_LINE_40310_JOINED=1",
+      "negative_result": "pre-fix HEAD~1 file -> GATE_LINE_40310_JOINED=0 => FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "{ printf '# build=1.0.%s # commit=%s # dirty=false\\n' \"$(git rev-parse --short=9 HEAD)\" \"$(git rev-parse HEAD)\"; awk '/pending_review/ && /可浏览不可下单/ {n++} END {printf \"PENDING_REVIEW_BROWSE_ONLY=%s\\n\", (n ? 1 : 0)}' docs/cases/id-photos.md; awk '/状态五态/ && /none/ && /uploaded/ && /rejected/ && /pending_review/ && /verified/ {n++} END {printf \"STATE_FIVE=%s\\n\", (n ? 1 : 0)}' docs/cases/id-photos.md; } > docs/evidence/3103/R3-pending-review.txt",
+      "artifacts": [
+        "docs/evidence/3103/R3-pending-review.txt"
+      ],
+      "assert": "exit 0 且首行 provenance，含 `PENDING_REVIEW_BROWSE_ONLY=1` 与 `STATE_FIVE=1`",
+      "expected": "PASS",
+      "negative": "删掉「可浏览不可下单」或五态枚举漏 `rejected` 后同命令 → 对应 token 为 `0` → FAIL",
+      "exit": 0,
+      "actual": "PENDING_REVIEW_BROWSE_ONLY=1 STATE_FIVE=1",
+      "negative_result": "pre-fix HEAD~1 file -> PENDING_REVIEW_BROWSE_ONLY=0, STATE_FIVE=0 => FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "{ printf '# build=1.0.%s # commit=%s # dirty=false\\n' \"$(git rev-parse --short=9 HEAD)\" \"$(git rev-parse HEAD)\"; n=0; for f in docs/spec/features.md docs/spec/ui/ui.md docs/spec/api/api.md docs/cases/id-photos.md; do grep -q 40310 \"$f\" && n=$((n+1)); done; printf 'DOC_40310_FILES=%s\\n' \"$n\"; } > docs/evidence/3103/R4-doc-consistency.txt",
+      "artifacts": [
+        "docs/evidence/3103/R4-doc-consistency.txt"
+      ],
+      "assert": "exit 0 且首行 provenance，含 `DOC_40310_FILES=4`",
+      "expected": "PASS",
+      "negative": "任一文档删除 40310 后同命令 → `3` → FAIL",
+      "exit": 0,
+      "actual": "DOC_40310_FILES=4",
+      "negative_result": "pre-fix HEAD~1 cases file -> DOC_40310_FILES=3 => FAIL",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "{ printf '# build=1.0.%s # commit=%s # dirty=false\\n' \"$(git rev-parse --short=9 HEAD)\" \"$(git rev-parse HEAD)\"; awk '/\\/checkout/ && /customer/ && /40310/ && /暂存订单/ {n++} END {printf \"OVERVIEW_CHECKOUT_GATED=%s\\n\", (n ? 1 : 0)}' docs/cases/id-photos.md; } > docs/evidence/3103/R5-overview-row.txt",
+      "artifacts": [
+        "docs/evidence/3103/R5-overview-row.txt"
+      ],
+      "assert": "exit 0 且首行 provenance，含 `OVERVIEW_CHECKOUT_GATED=1`",
+      "expected": "PASS",
+      "negative": "概览表回退为「不阻断」旧行后同命令 → `0` → FAIL",
+      "exit": 0,
+      "actual": "OVERVIEW_CHECKOUT_GATED=1",
+      "negative_result": "pre-fix HEAD~1 file -> OVERVIEW_CHECKOUT_GATED=0 => FAIL",
+      "pass": true
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/middleware"
 
 	"github.com/gin-gonic/gin"
@@ -65,8 +66,8 @@ func (h *LabelHandler) CreateLabel(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
-			"message": "Invalid request data",
+			"code":    40002,
+			"message": bindmsg.Message(err),
 		})
 		return
 	}
@@ -146,8 +147,8 @@ func (h *LabelHandler) MergeLabels(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"code":    40001,
-			"message": "Invalid request data",
+			"code":    40002,
+			"message": bindmsg.Message(err),
 		})
 		return
 	}

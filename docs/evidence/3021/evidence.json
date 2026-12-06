@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "issue": 3021,
+  "build": "1.0.3ea2a81df",
+  "commit": "3ea2a81df0a477c1af1cffe34e37787ff2926fba",
+  "dirty": false,
+  "plan_sha256": "2fc800624e2a95d7426549ad8619a8e3c7e3466b3cdf7ac0a92711f0c2b8069a",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3021 (branch issue-3021, base origin/develop 6f1700360); doc + read-only checker change only (docs/spec/ui/ui.md §7 + scripts/check-coverage-table-3021.sh); no Go build / no npm build (Gate Scope: local, board #2450)",
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/check-coverage-table-3021.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3021/R1-table-shape.txt"
+      ],
+      "assert": "exit 0；产物首行 provenance；含 `COVERAGE_ROWS=16`、`COVERAGE_ROWS_INVALID_BASIS=0`、`COVERAGE_RATE_BASIS_MISMATCH=0`、`COVERAGE_FOOTER_CONSISTENT=1`、`R1_OK=1`；末行 `# RESULT=PASS",
+      "actual": "PASS：COVERAGE_ROWS=16、COVERAGE_ROWS_INVALID_BASIS=0、COVERAGE_RATE_BASIS_MISMATCH=0、COVERAGE_FOOTER_CONSISTENT=1、R1_OK=1；产物首行 '# build=1.0.3ea2a81df # commit=3ea2a81df0a477c1af1cffe34e37787ff2926fba # dirty=false'，末行 '# RESULT=PASS'。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "删行（行数 < 16）、依据写成其它文案（非法语法）、`evidence:` 却标非 100%、`missing:` 却标 100%、表尾计数与行统计不一致 → 失败",
+      "negative_result": "PASS（负例均判红）：删 1 行 → COVERAGE_ROWS=15、R1_OK=0；依据写 '待核' → COVERAGE_ROWS_INVALID_BASIS=1、R1_OK=0；evidence: 标 80% → COVERAGE_RATE_BASIS_MISMATCH=1、R1_OK=0；missing: 标 100% → COVERAGE_RATE_BASIS_MISMATCH=1、R1_OK=0；表尾改成 15/0/1 → COVERAGE_FOOTER_CONSISTENT=0、R1_OK=0；五例末行均为 '# RESULT=FAIL'。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/check-coverage-table-3021.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3021/R2-basis-paths.txt"
+      ],
+      "assert": "exit 0；含 `COVERAGE_EVIDENCE_PATHS_MISSING=0`、`COVERAGE_CLAIM_WITHOUT_EVIDENCE=0`、`COVERAGE_MISSING_WITHOUT_REF=0`、`COVERAGE_KNOWN_FALSE_CORRECTED=6`、`R2_OK=1`；末行 `# RESULT=PASS",
+      "actual": "PASS：COVERAGE_EVIDENCE_PATHS_MISSING=0、COVERAGE_CLAIM_WITHOUT_EVIDENCE=0、COVERAGE_MISSING_WITHOUT_REF=0、COVERAGE_KNOWN_FALSE_CORRECTED=6、R2_OK=1；末行 '# RESULT=PASS'。12 条 evidence:/partial: 依据路径全部 git cat-file 命中；PC 页面类依据 LeaseLedger / MerchantRepairList / BillingDashboard / MerchantPricingConfig / admin/instrument/Detail 均已在 App.jsx 注册路由，未注册的 AssetAuditDashboard 仅作 partial。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "依据路径不存在、某行仍 `✅/100%` 但依据为空或缺失、`missing:` 未写 `#N`/`unfiled`、6 条已知不成立行仍有任一行保留 100% → 失败",
+      "negative_result": "PASS（负例均判红）：依据路径改成 NoSuchPage.jsx → COVERAGE_EVIDENCE_PATHS_MISSING=1；依据留 '-' → COVERAGE_CLAIM_WITHOUT_EVIDENCE=1；missing: 缺 #N/unfiled → COVERAGE_MISSING_WITHOUT_REF=3；管理增强行改回 100% → COVERAGE_KNOWN_FALSE_CORRECTED=5；四例 R2_OK=0 且 '# RESULT=FAIL'。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/check-coverage-table-3021.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3021/R3-baseline-red.txt"
+      ],
+      "assert": "exit 0；含 `R3_BASE_KIND=parent`、`R3_BASE_CLAIM_WITHOUT_EVIDENCE=16`、`R3_HEAD_CLAIM_WITHOUT_EVIDENCE=0`、`R3_RED_GREEN=1`、`R3_OK=1`；末行 `# RESULT=PASS",
+      "actual": "PASS：R3_BASE_KIND=parent（红样取 fix 父提交 6f1700360，git show 读取，未复制进仓库）、R3_BASE_CLAIM_WITHOUT_EVIDENCE=16、R3_HEAD_CLAIM_WITHOUT_EVIDENCE=0、R3_RED_GREEN=1、R3_OK=1；末行 '# RESULT=PASS'。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "红样取自工作树/复制进仓库的副本、父提交解析行数 ≠ 16、修后仍 >0 → 失败",
+      "negative_result": "PASS（负例判红）：改传 --base HEAD → R3_BASE_KIND=explicit、R3_BASE_CLAIM_WITHOUT_EVIDENCE=0、R3_RED_GREEN=0、R3_OK=0、'# RESULT=FAIL'，证明红样必须来自 fix 父提交而非修后树。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3021 --summary-file docs/evidence/3021/work-summary.md --changed-files docs/evidence/3021/changed-files.txt --evidence-file docs/evidence/3021/evidence.json --report docs/evidence/3021/pre-ready-3021.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3021/pre-ready-3021.json"
+      ],
+      "assert": "jq` 断言 `summary.result==\"PASS\"`、`summary.fail==0`、P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "actual": "PASS：报告 overall=PASS（合同所称 summary.result）、0 FAIL（summary.fail=0）；P12/P13/P14/P17=PASS；P5=PASS（Gate Scope: local，Gate-Board #2450 为 OPEN + type:batch）。",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行 / P13 未 push / P14 provenance 失配 / P5 `E_GATE_SCOPE_UNBOUND`）→ 失败",
+      "negative_result": "PASS（判据可证伪）：报告未生成时 P12 报 'R4: artifact not found' 并判红；evidence commit 未 push 时 P13 报 fix commit 不在 origin/issue-3021；产物 provenance 与 evidence 不一致时 P14 判红；Gate-Board 未开或非 type:batch 时 P5 报 E_GATE_SCOPE_UNBOUND。",
+      "pass": true
+    }
+  ]
+}

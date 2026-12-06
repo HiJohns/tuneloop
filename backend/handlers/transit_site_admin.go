@@ -78,7 +78,7 @@ func CreateAdminTransitSite(c *gin.Context) {
 		ContactName string `json:"contact_name"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "name/address/phone 为必填"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 
@@ -209,7 +209,7 @@ func UpdateAdminTransitSite(c *gin.Context) {
 		ContactName *string `json:"contact_name"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 	if (req.Address != nil && *req.Address == "") || (req.Phone != nil && *req.Phone == "") {
@@ -492,7 +492,7 @@ func UpdateTransitSiteMemberRole(c *gin.Context) {
 		Role string `json:"role" binding:"required,oneof=site_admin site_member"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "role 为必填（site_admin|site_member）"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
 

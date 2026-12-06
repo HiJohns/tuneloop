@@ -1,0 +1,4 @@
+# build=1.0.0518ba1dea # commit=0518ba1deaf6745b427e16dedb6853926a8996bf # dirty=false
+3954:### 3.30 PC 顾客域下单身份门控（#2964 / #2998）
+2:# verify-2998.sh — Evidence Contract 执行器（#2998 PC 顾客域下单身份门控可达性）。
+173:  if grep -q '^### 3\.30 PC 顾客域下单身份门控' "$ui" \
