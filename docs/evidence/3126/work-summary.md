@@ -55,4 +55,10 @@
 
 ### Conclusion
 
-_Model: add 3-5 lines of conclusion / risk / open items here._
+- 结论：Round 1 审计的两个阻断项均已闭环。① 同类路径漏检：`backend/handlers/user_rental_1762_test.go` 的 3 个顾客域下单用例改用生产顾客身份（`MakeOrderingCustomer`：role=USER、无 tid/oid），instrument fixture 补 `OrgID`、两个单件用例补 tenant/site FK seed；R5（3 例红→绿）+ R6（族级 10/10 PASS）证明本族 trunk 红已清空。② 四源不可追溯：`evidence.json` 顶层落 `plan_sha256`，R7 断言 COMMENT/PLAN/GATE/EV 四个 sha256 全部相等。
+- 门控零改动（D2）：`backend/middleware/iam.go` 与 `backend/handlers/user_rental.go` 未动；R2 的 `TestCreateOrderStaffGate2964` 仍 PASS（员工拦截未放松），R3 夹具守卫钉住「顾客不是员工 / 员工仍是员工 / MakeCustomer 带 tid 会被拦」三条语义。断言零放宽：本单只改夹具身份与 seed，以及 `error_copy_2771_test.go:211,220` 的陈旧码值（40001→40002；非绑定分支 243/271 保持 40001）。
+- 实现细化（计划内，已披露）：r0/r5 的红样基准由隐式 `FIX_REF^` 改为显式 `RED_BASE_REF`（默认仍为 `$FIX_REF^`，本单传 `origin/develop`=`152e5ee54`）。原因：Rev 2 的 fix commit 之前已有 Rev 1 的 fix commit，`FIX_REF^` 已包含第一轮修复，用它取「修前形态」会让红样失真（实测 9 例全绿）；provenance 仍锚定 fix commit（P14 PASS），合同断言与 token 未变。
+- 风险/未决：`scripts/verify-2771.sh:139` 的 `BATCH_MISSING_CODE` 陈旧期望按 D5 不在本单修复，由 #3128 承接（`status:accepted`）；无代码侧未决项。gate 环境注记：全量 gate 用 `go test ./... -p 1` 串行化包（本机 database 与 handlers 共用测试库会并发争用），worktree 在 `/home/coder/worktrees/tuneloop/wt-3126`（本机 /tmp 为受限 tmpfs）。
+- 检查模块：`light-heavy` / `verification-matrix` / `plan-completeness`（selector 另返回 `frontend-diag` / `enum-validation`：本单无前端改动、无枚举新增 → N/A）。`WARN:CHECK_UNKNOWN_TAG test-fixture|trunk-red` 按 D8 记录，未静默忽略；`WARN:CHECK_CAP dropped=import-removal.md,reachability.md,silent-error-check.md,test-and-audit-card.md`。部署侧待办：none。
+
+*Model: deepseek/deepseek-flash*
