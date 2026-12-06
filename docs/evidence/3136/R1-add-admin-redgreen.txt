@@ -1,12 +1,12 @@
 # build=1.0.07001af86ce4 # commit=07001af86ce455ede4268458849e2c441d212c15 # dirty=false
 # PRE_REF=db9583d6c69336c2edc1ea7452cb16ba96d053ff FIX_REF=07001af86ce455ede4268458849e2c441d212c15
-# PRETEST --- FAIL: TestMerchantAddMemberAnchor3136 (1.13s)
+# PRETEST --- FAIL: TestMerchantAddMemberAnchor3136 (0.97s)
 # PRETEST FAIL
-# PRETEST FAIL	tuneloop-backend/handlers	1.913s
+# PRETEST FAIL	tuneloop-backend/handlers	1.774s
 # PRETEST FAIL
-# GREENTEST --- PASS: TestMerchantAddMemberAnchor3136 (1.63s)
+# GREENTEST --- PASS: TestMerchantAddMemberAnchor3136 (1.14s)
 # GREENTEST PASS
-# GREENTEST ok  	tuneloop-backend/handlers	2.818s
+# GREENTEST ok  	tuneloop-backend/handlers	2.037s
 # OK RED_ADD_STATUS=409
 # OK RED_ADD_CODE=40911
 # OK RED_MEMBERS=0

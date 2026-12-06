@@ -1,9 +1,9 @@
 # build=1.0.07001af86ce4 # commit=07001af86ce455ede4268458849e2c441d212c15 # dirty=false
-# GOTEST --- PASS: TestMerchantAddMemberScope3136 (0.81s)
-# GOTEST --- PASS: TestMerchantAddMemberResumeScope3136 (0.68s)
-# GOTEST --- PASS: TestMerchantAddMemberCorruptIAM3136 (0.64s)
+# GOTEST --- PASS: TestMerchantAddMemberScope3136 (1.16s)
+# GOTEST --- PASS: TestMerchantAddMemberResumeScope3136 (0.89s)
+# GOTEST --- PASS: TestMerchantAddMemberCorruptIAM3136 (0.89s)
 # GOTEST PASS
-# GOTEST ok  	tuneloop-backend/handlers	2.704s
+# GOTEST ok  	tuneloop-backend/handlers	4.076s
 # OK OTHER_MERCHANT_STATUS=409
 # OK OTHER_MERCHANT_CODE=40911
 # OK OTHER_MERCHANT_NEED_INVITE=1
