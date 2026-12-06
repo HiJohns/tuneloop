@@ -325,10 +325,19 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 					if existingLocal.Phone == "" {
 						updates["phone"] = createReq.Phone
 					}
-					if err := db.Model(&models.User{}).
-						Where("id = ? AND tenant_id = ?", existingLocal.ID, tenantID).
-						Updates(updates).Error; err != nil {
-						log.Printf("[MerchantAddMember] Failed to restore local user cache %s: %v", existingLocal.ID, err)
+					// #3149：本地缓存行的写锚是商户 org（#2274），JWT tenant 可能与之不同
+					// （新商户 org_id != tenant_id）。恢复写只按主键定位（与 #3136 续做分支同口径），
+					// 不得再叠 `tenant_id = <JWT tenant>` —— 对 org 锚行恒 0 行且 err == nil，
+					// 表现为「201 但缓存不刷新」的静默失败。
+					res := db.Model(&models.User{}).
+						Where("id = ?", existingLocal.ID).
+						Updates(updates)
+					if res.Error != nil {
+						log.Printf("[MerchantAddMember] Failed to restore local user cache %s: %v", existingLocal.ID, res.Error)
+					} else if res.RowsAffected == 0 {
+						// 观察项（计划 D3）：行在 First 与 Updates 之间被并发硬删。
+						// 不改响应语义，只保证不再静默。
+						log.Printf("[MerchantAddMember] WARN local user cache row vanished during restore %s", existingLocal.ID)
 					}
 				}
 
