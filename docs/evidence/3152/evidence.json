@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3152,
+  "build": "1.0.d82cb5d38520",
+  "commit": "d82cb5d38520bd8bbfef372169f4366649ad2088",
+  "dirty": false,
+  "plan_sha256": "9b5bd3fb8f50beb5685f04deb8c7ed8bb5bbc733faa6c71b18bea3eac3c2a749",
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3152.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3152/R1-site-idempotent-redgreen.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RED_SITE_STATUS=400`、`RED_SITE_CODE=40001`、`RED_SITE_ALREADY=0`、`GREEN_SITE_FIRST_STATUS=201`、`GREEN_SITE_FIRST_CODE=20100`、`GREEN_SITE_FIRST_ALREADY_FIELD=0`、`GREEN_SITE_STATUS=201`、`GREEN_SITE_CODE=20100`、`GREEN_SITE_ALREADY=1`、`GREEN_SITE_MSG_CJK=1`、`GREEN_SITE_MEMBER_ROWS=1`、`GREEN_SITE_BIND_CALLS=1`、`GREEN_SITE_ROLE_KEPT=1`、`GREEN_SITE_ROLE_DIFF_STATUS=201`、`GREEN_SITE_ROLE_DIFF_ALREADY=1`、`GREEN_SITE_ROLE_DIFF_ROLE_KEPT=1`、`R1_OK=1`；末行 `RESULT: PASS`",
+      "actual": "RED_SITE_STATUS=400; RED_SITE_CODE=40001; RED_SITE_ALREADY=0; GREEN_SITE_FIRST_STATUS=201; GREEN_SITE_FIRST_CODE=20100; GREEN_SITE_FIRST_ALREADY_FIELD=0; GREEN_SITE_STATUS=201; GREEN_SITE_CODE=20100; GREEN_SITE_ALREADY=1; GREEN_SITE_MSG_CJK=1; GREEN_SITE_MEMBER_ROWS=1; GREEN_SITE_BIND_CALLS=1; GREEN_SITE_ROLE_KEPT=1; GREEN_SITE_ROLE_DIFF_STATUS=201; GREEN_SITE_ROLE_DIFF_ALREADY=1; GREEN_SITE_ROLE_DIFF_ROLE_KEPT=1; R1_OK=1",
+      "expected": "17 个 token 全为期望值且 `R1_OK` 为 1",
+      "negative": "重试仍 400（`GREEN_SITE_STATUS` 取 400）或红样取到 201（`RED_SITE_STATUS` 不是 400）→ `R1_OK` 取 0；幂等分支写库/调 IAM（`GREEN_SITE_MEMBER_ROWS` 取 2 或 `GREEN_SITE_BIND_CALLS` 取 2）→ `R1_OK` 取 0；隐式改角色（`GREEN_SITE_ROLE_DIFF_ROLE_KEPT` 取 0）→ `R1_OK` 取 0",
+      "negative_result": "未触发：修前 core 实测 RED_SITE_STATUS=400 / RED_SITE_CODE=40001 / RED_SITE_ALREADY=0，说明红样确实复现了「重复添加 → 400/40001 且无 already_member」；修后 GREEN_SITE_STATUS=201 / GREEN_SITE_ALREADY=1 / GREEN_SITE_MEMBER_ROWS=1 / GREEN_SITE_BIND_CALLS=1 / GREEN_SITE_ROLE_DIFF_ROLE_KEPT=1，说明幂等分支不写库、不重复 bind、不隐式改角色；GREEN_SITE_FIRST_ALREADY_FIELD=0 说明首次添加条目形状未被污染。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3152.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3152/R2-transit-idempotent.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RED_TRANSIT_STATUS=400`、`RED_TRANSIT_CODE=40002`、`GREEN_TRANSIT_FIRST_STATUS=200`、`GREEN_TRANSIT_FIRST_CODE=20000`、`GREEN_TRANSIT_FIRST_ALREADY_FIELD=0`、`GREEN_TRANSIT_STATUS=200`、`GREEN_TRANSIT_CODE=20000`、`GREEN_TRANSIT_ALREADY=1`、`GREEN_TRANSIT_MSG_CJK=1`、`GREEN_TRANSIT_MEMBER_ROWS=1`、`GREEN_TRANSIT_BIND_CALLS=1`、`GREEN_TRANSIT_ROLE_KEPT=1`、`GREEN_TRANSIT_ROLE_DIFF_STATUS=200`、`GREEN_TRANSIT_ROLE_DIFF_ROLE_KEPT=1`、`R2_OK=1`；末行 `RESULT: PASS`",
+      "actual": "RED_TRANSIT_STATUS=400; RED_TRANSIT_CODE=40002; GREEN_TRANSIT_FIRST_STATUS=200; GREEN_TRANSIT_FIRST_CODE=20000; GREEN_TRANSIT_FIRST_ALREADY_FIELD=0; GREEN_TRANSIT_STATUS=200; GREEN_TRANSIT_CODE=20000; GREEN_TRANSIT_ALREADY=1; GREEN_TRANSIT_MSG_CJK=1; GREEN_TRANSIT_MEMBER_ROWS=1; GREEN_TRANSIT_BIND_CALLS=1; GREEN_TRANSIT_ROLE_KEPT=1; GREEN_TRANSIT_ROLE_DIFF_STATUS=200; GREEN_TRANSIT_ROLE_DIFF_ROLE_KEPT=1; R2_OK=1",
+      "expected": "14 个 token 全为期望值且 `R2_OK` 为 1",
+      "negative": "中转成功码被改（`GREEN_TRANSIT_FIRST_STATUS` 不是 200 或 `GREEN_TRANSIT_FIRST_CODE` 不是 20000）→ `R2_OK` 取 0；重试仍 400（`GREEN_TRANSIT_STATUS` 取 400）→ `R2_OK` 取 0；红样取到 200（`RED_TRANSIT_STATUS` 不是 400）→ `R2_OK` 取 0",
+      "negative_result": "未触发：修前 core 实测 RED_TRANSIT_STATUS=400 / RED_TRANSIT_CODE=40002（同源缺陷复现）；修后 GREEN_TRANSIT_FIRST_STATUS=200 / GREEN_TRANSIT_FIRST_CODE=20000 说明中转成功码未被改动，GREEN_TRANSIT_STATUS=200 / GREEN_TRANSIT_ALREADY=1 / GREEN_TRANSIT_MEMBER_ROWS=1 / GREEN_TRANSIT_BIND_CALLS=1 说明重试已幂等且无副作用；PARITY_ALREADY_CN_MSGS=3（R4）说明文案未串到普通网点串。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3152.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3152/R3-merchant-symmetry-invalid.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `MERCHANT_FIRST_STATUS=201`、`MERCHANT_FIRST_CODE=20100`、`MERCHANT_FIRST_ALREADY_FIELD=0`、`MERCHANT_RETRY_STATUS=201`、`MERCHANT_RETRY_CODE=20100`、`MERCHANT_ALREADY=1`、`MERCHANT_MSG_CJK=1`、`MERCHANT_MEMBER_ROWS=1`、`MERCHANT_ROLE_KEPT=1`、`INVALID_SITE_STATUS=400`、`INVALID_SITE_CODE=40001`、`INVALID_TRANSIT_STATUS=400`、`INVALID_TRANSIT_CODE=40002`、`R3_OK=1`；末行 `RESULT: PASS`",
+      "actual": "MERCHANT_FIRST_STATUS=201; MERCHANT_FIRST_CODE=20100; MERCHANT_FIRST_ALREADY_FIELD=0; MERCHANT_RETRY_STATUS=201; MERCHANT_RETRY_CODE=20100; MERCHANT_ALREADY=1; MERCHANT_MSG_CJK=1; MERCHANT_MEMBER_ROWS=1; MERCHANT_ROLE_KEPT=1; INVALID_SITE_STATUS=400; INVALID_SITE_CODE=40001; INVALID_TRANSIT_STATUS=400; INVALID_TRANSIT_CODE=40002; R3_OK=1",
+      "expected": "14 个 token 全为期望值且 `R3_OK` 为 1",
+      "negative": "空 `user_ids` 被吞成 2xx（`INVALID_SITE_STATUS` 或 `INVALID_TRANSIT_STATUS` 不是 400）→ `R3_OK` 取 0；商户条目缺中文提示（`MERCHANT_MSG_CJK` 取 0）→ `R3_OK` 取 0；商户重试状态被改（`MERCHANT_RETRY_STATUS` 不是 201）→ `R3_OK` 取 0",
+      "negative_result": "未触发：INVALID_SITE_STATUS=400 / INVALID_SITE_CODE=40001 / INVALID_TRANSIT_STATUS=400 / INVALID_TRANSIT_CODE=40002，说明「无可识别条目」仍按各端点既有 400 失败（未被幂等吞成 2xx，含 user_ids:[] 形态的 400 断言）；MERCHANT_MSG_CJK=1 说明商户条目已补中文提示；MERCHANT_RETRY_STATUS=201 / MERCHANT_RETRY_CODE=20100 说明商户成功码未被改成 200。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3152.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3152/R4-build-neighbors-parity.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`NEIGHBOR_TOTAL=6`、`NEIGHBOR_PASS=6`、`PARITY_ALREADY_CN_MSGS=3`、`R4_OK=1`；末行 `RESULT: PASS`",
+      "actual": "BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0; NEIGHBOR_TOTAL=6; NEIGHBOR_PASS=6; PARITY_ALREADY_CN_MSGS=3; R4_OK=1",
+      "expected": "6 个 token 全为期望值且 `R4_OK` 为 1",
+      "negative": "旧断言未翻转（`NEIGHBOR_PASS` 小于 6）→ `R4_OK` 取 0；三端点文案不一致（`PARITY_ALREADY_CN_MSGS` 不是 3）→ `R4_OK` 取 0；编译失败（`BUILD_EXIT`/`COMPILE_SMOKE_EXIT` 非 0）→ `R4_OK` 取 0",
+      "negative_result": "未触发：BUILD_EXIT=0 / COMPILE_SMOKE_EXIT=0 说明编译与冒烟全绿；NEIGHBOR_PASS=6=NEIGHBOR_TOTAL 说明翻转后的旧断言（TestTransitMemberScope2552_RepeatedAddKeepsSingleRow / TestTransitSiteMemberIAMSync 相邻用例族）与邻居用例全部通过，未遗留与新语义相反的断言；PARITY_ALREADY_CN_MSGS=3 说明三端点中文提示字面量齐全。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3152.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3152/R5-doc-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_UNIFIED_IDEMPOTENT=1`、`DOC_OLD_400_LINE_REMAINS=0`、`DOC_MERCHANT_DIRECT_ADDED_MSG=1`、`R5_OK=1`；末行 `RESULT: PASS`",
+      "actual": "DOC_UNIFIED_IDEMPOTENT=1; DOC_OLD_400_LINE_REMAINS=0; DOC_MERCHANT_DIRECT_ADDED_MSG=1; R5_OK=1",
+      "expected": "4 个 token 全为期望值且 `R5_OK` 为 1",
+      "negative": "旧口径串残留（`DOC_OLD_400_LINE_REMAINS` 取 1）→ `R5_OK` 取 0；商户条目行未补 `message`（`DOC_MERCHANT_DIRECT_ADDED_MSG` 取 0）→ `R5_OK` 取 0；幂等段缺 `already_member`（`DOC_UNIFIED_IDEMPOTENT` 取 0）→ `R5_OK` 取 0",
+      "negative_result": "未触发：DOC_OLD_400_LINE_REMAINS=0 说明旧口径串「网点/中转入口仍为」已从 docs/spec/api/api.md 清除；DOC_UNIFIED_IDEMPOTENT=1 说明幂等段同时含 already_member 与三端点路径；DOC_MERCHANT_DIRECT_ADDED_MSG=1 说明商户 directly_added 行已补 message。",
+      "pass": true
+    }
+  ]
+}
