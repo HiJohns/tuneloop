@@ -1,14 +1,14 @@
 # build=1.0.d05586b68dca # commit=d05586b68dca9a22588ff22c8c8313796d45be8c # dirty=false
 # BASE_REF=72dab6026ff3c0586705bbcb46cb2243143b147c FIX_REF=d05586b68dca9a22588ff22c8c8313796d45be8c
 # #3139 SD1：网点入口全部失败不得 2xx（红→绿），部分成功契约保持
-# PRETEST --- FAIL: TestSiteAddMemberAllFail3139 (0.84s)
+# PRETEST --- FAIL: TestSiteAddMemberAllFail3139 (0.82s)
 # PRETEST FAIL
-# PRETEST FAIL	tuneloop-backend/handlers	1.394s
+# PRETEST FAIL	tuneloop-backend/handlers	1.367s
 # PRETEST FAIL
 # RED run exit=1（红样允许非 0：require 必然失败）
-# GREENTEST --- PASS: TestSiteAddMemberAllFail3139 (0.86s)
+# GREENTEST --- PASS: TestSiteAddMemberAllFail3139 (0.82s)
 # GREENTEST PASS
-# GREENTEST ok  	tuneloop-backend/handlers	1.419s
+# GREENTEST ok  	tuneloop-backend/handlers	1.360s
 # OK RED_ALLFAIL_SITE_STATUS=201
 # OK RED_ALLFAIL_SITE_CODE=20100
 # OK RED_ALLFAIL_SITE_BIND_ERRORS=1

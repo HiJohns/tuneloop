@@ -1,17 +1,17 @@
 # build=1.0.d05586b68dca # commit=d05586b68dca9a22588ff22c8c8313796d45be8c # dirty=false
 # BASE_REF=72dab6026ff3c0586705bbcb46cb2243143b147c FIX_REF=d05586b68dca9a22588ff22c8c8313796d45be8c
 # #3139 SD2：中转入口全部失败不得 2xx（红→绿），网点部分成功契约保持
-# PRETEST --- FAIL: TestTransitAddMemberAllFail3139 (1.12s)
+# PRETEST --- FAIL: TestTransitAddMemberAllFail3139 (0.81s)
 # PRETEST FAIL
-# PRETEST FAIL	tuneloop-backend/handlers	1.828s
+# PRETEST FAIL	tuneloop-backend/handlers	1.347s
 # PRETEST FAIL
 # RED run exit=1（红样允许非 0：require 必然失败）
-# GREENTEST --- PASS: TestTransitAddMemberAllFail3139 (0.95s)
+# GREENTEST --- PASS: TestTransitAddMemberAllFail3139 (0.87s)
 # GREENTEST PASS
-# GREENTEST ok  	tuneloop-backend/handlers	1.523s
-# PARTIALTEST --- PASS: TestSiteAddMemberAllFail3139 (1.36s)
+# GREENTEST ok  	tuneloop-backend/handlers	1.454s
+# PARTIALTEST --- PASS: TestSiteAddMemberAllFail3139 (0.87s)
 # PARTIALTEST PASS
-# PARTIALTEST ok  	tuneloop-backend/handlers	2.046s
+# PARTIALTEST ok  	tuneloop-backend/handlers	1.476s
 # OK RED_ALLFAIL_TRANSIT_STATUS=200
 # OK RED_ALLFAIL_TRANSIT_CODE=20000
 # OK RED_ALLFAIL_TRANSIT_BIND_ERRORS=1

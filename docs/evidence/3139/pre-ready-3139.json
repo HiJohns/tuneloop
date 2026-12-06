@@ -1,16 +1,16 @@
 {
   "issue": 3139,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3139/tmp/pre-ready-3139.aVPfhA/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3139/tmp/pre-ready-3139.TQwmsE/plan.md",
   "plan_sha256": "4c9e4c51fab94f2b3a8fcdbd7979bd8f32ebc4a7de2161ebc00f52be530b33e2",
   "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "provenance": {
-    "build": "1.0.7817c10cf809",
-    "commit": "7817c10cf809f270ad80e48ebbd98d9eeaa46ee8",
+    "build": "1.0.d05586b68dca",
+    "commit": "d05586b68dca9a22588ff22c8c8313796d45be8c",
     "dirty": false
   },
   "summary": "tmp/work-summary-3139.md",
-  "timestamp": "20261206-202801",
+  "timestamp": "20261206-203827",
   "checks": [
     {
       "id": "P1",
@@ -39,8 +39,8 @@
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "provenance mismatch dirty: artifact=true evidence=false (docs/evidence/3139/R2-transit-allfail-partial.txt)"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (4 artifacts)"
     },
     {
       "id": "P18",
@@ -79,8 +79,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21 static checks failed (static checks run first)"
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope)"
     },
     {
       "id": "P6",
