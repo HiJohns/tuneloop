@@ -1,19 +1,19 @@
-# build=1.0.8f9bbc1743f9 # commit=8f9bbc1743f9b50ee39d67c80eab8edd30fcf493 # dirty=false
-# GOTEST --- PASS: TestMerchantAddMemberFailure3136 (0.82s)
+# build=1.0.07001af86ce4 # commit=07001af86ce455ede4268458849e2c441d212c15 # dirty=false
+# GOTEST --- PASS: TestMerchantAddMemberFailure3136 (1.19s)
 # GOTEST PASS
-# GOTEST ok  	tuneloop-backend/handlers	1.370s
-# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-b82a6bed at_ms=1796581343198 wait_ms=-17
-# BUILD [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-b82a6bed wait_ms=-17
-# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796581356240 hold_ms=13042
+# GOTEST ok  	tuneloop-backend/handlers	2.171s
+# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796583044423 wait_ms=-466
+# BUILD [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=-466
+# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796583064507 hold_ms=20084
 # SMOKE # github.com/mattn/go-sqlite3
-# SMOKE ok  	tuneloop-backend/handlers	0.620s [no tests to run]
-# SMOKE ok  	tuneloop-backend/services	0.017s [no tests to run]
-# NEIGHBOR --- PASS: TestMerchantMembers_ListAnchoredToMerchantOrg_2274 (0.80s)
-# NEIGHBOR --- PASS: TestMerchantMembers_AddAnchoredToMerchantOrg_2274 (0.67s)
-# NEIGHBOR --- PASS: TestMerchantAddMemberCrossTenantBlocked_2428 (0.65s)
-# NEIGHBOR --- PASS: TestSiteAddMemberCrossTenantBlocked_2428 (0.64s)
+# SMOKE ok  	tuneloop-backend/handlers	1.005s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services	0.037s [no tests to run]
+# NEIGHBOR --- PASS: TestMerchantMembers_ListAnchoredToMerchantOrg_2274 (1.04s)
+# NEIGHBOR --- PASS: TestMerchantMembers_AddAnchoredToMerchantOrg_2274 (0.79s)
+# NEIGHBOR --- PASS: TestMerchantAddMemberCrossTenantBlocked_2428 (0.83s)
+# NEIGHBOR --- PASS: TestSiteAddMemberCrossTenantBlocked_2428 (0.85s)
 # NEIGHBOR PASS
-# NEIGHBOR ok  	tuneloop-backend/handlers	3.309s
+# NEIGHBOR ok  	tuneloop-backend/handlers	4.304s
 # OK ALLFAIL_STATUS=502
 # OK ALLFAIL_CODE=50000
 # OK ALLFAIL_MSG_CJK=1
