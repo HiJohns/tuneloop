@@ -1,0 +1,16 @@
+backend/handlers/deposit_tiers_2321_test.go
+backend/handlers/deposit_waiver_1867_test.go
+backend/handlers/error_copy_2771_test.go
+backend/handlers/integration_test.go
+backend/handlers/payscore_path_2332_test.go
+backend/handlers/user_rental_test.go
+backend/testutil/role_factory.go
+backend/testutil/role_factory_test.go
+docs/evidence/3126/R0-baseline-red.txt
+docs/evidence/3126/R1-target-green.txt
+docs/evidence/3126/R2-neighbors.txt
+docs/evidence/3126/R3-fixture-guard.txt
+docs/evidence/3126/R4-build.txt
+docs/evidence/3126/evidence.json
+docs/evidence/3126/plan.md
+scripts/verify-3126.sh
