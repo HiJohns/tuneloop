@@ -125,3 +125,26 @@ select-checks.sh（tags: status:todo,size:S；files 为 4 个 handler + 基线�
 - 结果见下方追加行（RESULT: PASS 才置 status:ready）。
 
 *Model: DeepSeek V4.1 Flash 1017*
+
+### Gate 结果（追加）
+
+```text
+RESULT: PASS
+CHECK:P1 PASS plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope
+CHECK:P2 PASS Work Summary covers all 4 matrix rows with PASS/N/A
+CHECK:P3 PASS all referenced evidence paths exist and are durable
+CHECK:P4 PASS all 1 affected command(s) passed
+CHECK:P6 PASS all changed files are declared in the plan
+CHECK:P11 PASS isolated worktree
+CHECK:P12 PASS Evidence Contract complete: 4 row(s) match the plan and have durable artifacts
+CHECK:P13 PASS fix commit / evidence artifacts are on origin/issue-3132
+CHECK:P14 PASS artifact provenance matches evidence (4 artifacts)
+CHECK:P18 PASS tooling_commit matches the running scripts (0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f)
+CHECK:P19 PASS claim base is an ancestor
+CHECK:P20 PASS no local full-suite trace in the evidence artifacts
+CHECK:P21 PASS checks_applied lists known modules including the required baseline
+PLAN_SHA:66b7cd68ed74962ab36be3ee626400ef6ba58fa303c70ea2936503dd036c9784
+SUMMARY: pass=14 warn=0 fail=0 na=7
+```
+
+完整明细：docs/evidence/3132/pre-ready-3132.json

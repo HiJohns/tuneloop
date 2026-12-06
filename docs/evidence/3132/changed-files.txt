@@ -12,3 +12,4 @@ docs/evidence/3132/plan.md
 docs/evidence/3132/work-summary.md
 docs/ops/ascii-message-baseline.txt
 scripts/verify-3132.sh
+docs/evidence/3132/pre-ready-3132.json
