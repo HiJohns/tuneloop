@@ -6,11 +6,11 @@
   "dirty": false,
   "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "checks_applied": [
-    "light-heavy",
-    "verification-matrix",
-    "plan-completeness",
-    "contract-check",
-    "external-api-check"
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
   ],
   "rows": [
     {
