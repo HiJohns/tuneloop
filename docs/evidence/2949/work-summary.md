@@ -141,4 +141,22 @@ evidence bundle：`docs/evidence/2949/evidence.json`（schema v1；build=1.0.f9b
 
 - 无。本单全部验收项均可在本机完成，无可转交的部署侧待办。
 
+## Rev 4 / fixreview Round 2 增补（2026-12-06，Owner 裁定 A）
+
+- 新 fix commit：`d0a4d8f63c2e38ea7a392b6a77d414aebb93f772`（短码 `d0a4d8f63`，分支 `issue-2949`）
+- Accepted Plan：**Rev 4**（plan_sha256 = `2cba8cf78dbf99a767cdcaf042b928daa977f10f85cad4f3f0daf71a5e2dac37`）——只改 R8 红基线口径：
+  「父树」由 `merge-base(origin/develop, FIX_SHA)` 改为 **claim base `aca24053315949e86c9ee1096e6b86c6b7cf644d`**；
+  20 个 token 名称与期望值、R1–R7 全部 token、`### Files`、矩阵行数**零改动**。
+- 归因：F7 的「actor 换成商户管理员」修订已由 `#2883`（`24612fb36`→`2f0aa72f8`）在 trunk 落地。对齐 develop 后
+  `merge-base` 本身已含该修复 → 红段必绿（实测 `RED_EXIT=0` / `RED_BIND_FAILURE=PASS`），与 R8「父树红」前提相反。
+- 执行器作用域：`R8_BASE_SHA` 取 claim base（runner 从 `docs/evidence/2949/claim-base.json` 读 `base_sha`）；
+  R1–R4 的红段树与 R6/R7 的作用域 diff **仍用 merge-base**（该区间有 880 条非测试路径，全局切换会让 R6 当场失效）。
+- 对齐 develop：`behind=12 → 0`，merge 无冲突；边界自检 `git diff --stat origin/develop..HEAD` = 10 个测试文件 +
+  `scripts/verify-2949.sh` + `docs/evidence/**`。
+- 重采读数：R1–R6、R8 全 PASS（R8 `RED_EXIT=1` / `GREEN_EXIT=0` / 20 token 全达）；批次 gate
+  `FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 BASELINE_FAIL_COUNT=5 FLAKY_TESTS=(empty)`，`GENERATED_AT_HEAD=d0a4d8f63`。
+- 门禁环境：本轮批次 gate 与行级证据统一 `POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15433 POSTGRES_USER=tuneloop_user
+  POSTGRES_PASSWORD=trust TUNELOOP_DB=tuneloop_test_2949 TUNELOOP_TEST_DB=tuneloop_test_2949 KEEP_TEST_DB=1`
+  （默认 `localhost:5432` 下 role `tuneloop` 不是表 owner，会整批 `must be owner of table` 假红，不可用）。
+
 *Model: DeepSeek V4.1 Flash 1017*

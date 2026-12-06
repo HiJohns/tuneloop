@@ -1,16 +1,16 @@
 {
   "issue": 2949,
-  "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-2949/tmp/pre-ready-2949.NMePCt/plan.md",
-  "plan_sha256": "f7ef5d2b5d5a8209dd7540937be322439cdd15cb4abdbd171454abe852d9d931",
-  "config_sha": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
+  "overall": "FAIL",
+  "plan": "/tmp/opencode/tuneloop/wt-2949/tmp/pre-ready-2949.ZLrubY/plan.md",
+  "plan_sha256": "2cba8cf78dbf99a767cdcaf042b928daa977f10f85cad4f3f0daf71a5e2dac37",
+  "config_sha": "9868b04e41d8c305102312e45fa4860152c67694",
   "provenance": {
-    "build": "1.0.f9b6d1036",
-    "commit": "f9b6d1036890439041bdda5e79ba24e780c7cc66",
+    "build": "1.0.d0a4d8f63",
+    "commit": "d0a4d8f63c2e38ea7a392b6a77d414aebb93f772",
     "dirty": false
   },
   "summary": "docs/evidence/2949/work-summary.md",
-  "timestamp": "20261204-201217",
+  "timestamp": "20261206-153442",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "PASS",
-      "detail": "all referenced evidence paths exist and are durable"
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: _test.go"
     },
     {
       "id": "P4",
@@ -39,13 +39,13 @@
     },
     {
       "id": "P14",
-      "status": "PASS",
-      "detail": "artifact provenance matches evidence (9 artifacts)"
+      "status": "FAIL",
+      "detail": "invalid provenance header: docs/evidence/2949/R1-handlers-stale.txt"
     },
     {
       "id": "P18",
-      "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)"
+      "status": "WARN",
+      "detail": "tooling_commit mismatch: evidence=ddd308ed6eef2bc6895bbc1d711a21434be46e36 config_sha=9868b04e41d8c305102312e45fa4860152c67694"
     },
     {
       "id": "P15",
@@ -73,14 +73,24 @@
       "detail": "independent issue: P5 owns the full gate"
     },
     {
-      "id": "P5",
+      "id": "P21",
+      "status": "WARN",
+      "detail": "WARN:P21_LEGACY: plan has no Checks-Index: v1 marker; checks_applied unverified"
+    },
+    {
+      "id": "P22",
       "status": "PASS",
-      "detail": "covered by Batch Gate Reference (source_tree=f9b6d1036890439041bdda5e79ba24e780c7cc66)"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=aca24053315949e86c9ee1096e6b86c6b7cf644d trunk=origin/develop"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22 static checks failed (static checks run first)"
     },
     {
       "id": "P6",
-      "status": "PASS",
-      "detail": "all changed files are declared in the Accepted Plan"
+      "status": "FAIL",
+      "detail": "changed files not declared in the plan (Architect approval required): docs/evidence/2949/claim-base.json"
     },
     {
       "id": "P7",
@@ -109,8 +119,8 @@
     },
     {
       "id": "P13",
-      "status": "PASS",
-      "detail": "fix commit and evidence artifacts are on origin/issue-2949"
+      "status": "FAIL",
+      "detail": "fix commit d0a4d8f63c2e38ea7a392b6a77d414aebb93f772 is not on origin/issue-2949; push origin HEAD:issue-2949 first"
     }
   ]
 }

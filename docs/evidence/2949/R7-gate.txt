@@ -1,39 +1,4 @@
-# build=1.0.f9b6d1036 # commit=f9b6d1036890439041bdda5e79ba24e780c7cc66 # dirty=false
-GENERATED_AT_HEAD=f9b6d1036890439041bdda5e79ba24e780c7cc66
-BASE_TREE=aca24053315949e86c9ee1096e6b86c6b7cf644d
+# build=1.0.d0a4d8f63 # commit=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772 # dirty=false
+GENERATED_AT_HEAD=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772
 MODE=r7
-PLAN_SHA256=f7ef5d2b5d5a8209dd7540937be322439cdd15cb4abdbd171454abe852d9d931
-PRE_READY_EXIT=0
-PRE_READY_RESULT=PASS
-PRE_READY_FAIL=0
-P12=PASS
-P14=PASS
-P15=PASS
-P17=PASS
-P19=PASS
-PRE_READY_LOG_TAIL_BEGIN
-ID   STATUS DETAIL
-P1   PASS   plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope
-P2   PASS   Work Summary covers all 8 matrix rows with PASS/N/A
-P3   PASS   all referenced evidence paths exist and are durable
-P4   PASS   all 4 affected command(s) passed
-P12  PASS   Evidence Contract complete: 8 row(s) match the plan and have durable artifacts
-P14  PASS   artifact provenance matches evidence (9 artifacts)
-P18  PASS   tooling_commit matches the running scripts (ddd308ed6eef2bc6895bbc1d711a21434be46e36)
-P15  PASS   batch gate reference source/tree/ancestry/result/timeout verified
-P16  N/A    no UI render rows in the plan
-P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
-P19  PASS   claim-time base aca2405 is an ancestor of HEAD
-P20  N/A    independent issue: P5 owns the full gate
-P5   PASS   covered by Batch Gate Reference (source_tree=f9b6d1036890439041bdda5e79ba24e780c7cc66)
-P6   PASS   all changed files are declared in the Accepted Plan
-P7   N/A    no contract-affecting files changed
-P8   N/A    no panel/clarify files changed
-P9   N/A    no session/build_version/aiaudit/.rpt/.dat evidence referenced
-P10  N/A    no aiaudit reference
-P11  PASS   fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2949; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2949
-P13  PASS   fix commit and evidence artifacts are on origin/issue-2949
-REPORT: docs/evidence/2949/pre-ready-2949.json
-RESULT: PASS
-PRE_READY_LOG_TAIL_END
-# RESULT: PASS (r7)
+# PLACEHOLDER: 真实 r7 输出在 fix 提交 push 后的干净树上重采（本行仅占位 provenance）

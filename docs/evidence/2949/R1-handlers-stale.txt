@@ -1,6 +1,6 @@
-# build=1.0.f9b6d1036 # commit=f9b6d1036890439041bdda5e79ba24e780c7cc66 # dirty=false
-GENERATED_AT_HEAD=f9b6d1036890439041bdda5e79ba24e780c7cc66
-BASE_TREE=aca24053315949e86c9ee1096e6b86c6b7cf644d
+# build=1.0.d0a4d8f63 # commit=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772 # dirty=false
+GENERATED_AT_HEAD=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772
+BASE_TREE=b9b42d9f33e77df31e082e9055fdc5d8079dda61
 MODE=r1
 SELECTOR=^(TestAccountMergeSiteVariant_2794|TestComplete2116_ShippingDirectBlocked|TestReassignRepairService_2229_Validation)$
 RED_EXIT=1

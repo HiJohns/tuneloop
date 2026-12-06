@@ -14,7 +14,10 @@ Tags: bug, code:go, code:test
   **作用域限定**：R1–R4 的红段树与 R6/R7 的作用域 diff **仍用 `merge-base`**——若把全局
   `BASE_SHA` 一起切到 claim base，trunk 自 claim 以来的改动会整批计入 `NON_TEST_CHANGED`
   （实测该区间有 880 条非测试路径），R6 的 10 文件集断言立即失效。
-- **未改动**：R8 的 20 个 token 名称与期望值、R1–R7 全部 token、`### Files`、矩阵行数。
+- **未改动**：R8 的 20 个 token 名称与期望值、R1–R7 全部 token、实现文件集（10 个测试文件 + `scripts/verify-2949.sh`）、矩阵行数。
+- **附带（非合同，P6 必需）**：`### Files` 的**证据产物**清单补登 `docs/evidence/2949/claim-base.json`——该文件由 claim
+  工作流生成、在本分支已 tracked；本轮 fix 提交位于证据提交之后，未登记会让 pre-ready P6 报
+  「changed files not declared in the plan」。此项只登记既有产物，**不增删实现文件、不改任何 token/期望/负例**。
 - **归因记录（Decision Lock）**：F7 的「actor 换成商户管理员」修订**已由 `#2883` 在 trunk 落地**；
   本单在该文件只保留 3 行注释、两处 `t.Logf`（产出 `BIND_SEND_INVITE_*`）与
   `TestBindMigration2879_SiteAdminDoor` 反向守卫。R8 的红段因此只能在 claim base 上取证。
@@ -358,6 +361,7 @@ F7 **不改任何断言**：2879 的 14 条绑定分支仍要求「HTTP 400 + co
 - `docs/evidence/2949/work-summary.md`
 - `docs/evidence/2949/changed-files.txt`
 - `docs/evidence/2949/baseline-diff.md`
+- `docs/evidence/2949/claim-base.json`（claim 时由工作流生成；Rev 4 起同时是 R8 红基线的权威来源，见 D14）
 
 批次 gate 交付物（§6，非合同行）：
 

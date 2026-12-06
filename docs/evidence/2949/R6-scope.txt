@@ -1,6 +1,6 @@
-# build=1.0.f9b6d1036 # commit=f9b6d1036890439041bdda5e79ba24e780c7cc66 # dirty=false
-GENERATED_AT_HEAD=f9b6d1036890439041bdda5e79ba24e780c7cc66
-BASE_TREE=aca24053315949e86c9ee1096e6b86c6b7cf644d
+# build=1.0.d0a4d8f63 # commit=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772 # dirty=false
+GENERATED_AT_HEAD=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772
+BASE_TREE=b9b42d9f33e77df31e082e9055fdc5d8079dda61
 MODE=r6
 CHANGED_FILES_BEGIN
 FILE=backend/database/tenant_id_p4_batch1_2643_test.go
@@ -13,14 +13,29 @@ FILE=backend/services/bulk_import_accounts_2540_test.go
 FILE=backend/services/email_1898_test.go
 FILE=backend/services/testdb_2949_test.go
 FILE=backend/services/webhook_1909_test.go
+FILE=docs/evidence/2949/R1-handlers-stale.txt
+FILE=docs/evidence/2949/R2-handlers-scope.txt
+FILE=docs/evidence/2949/R3-services-db.txt
+FILE=docs/evidence/2949/R4-drill-db.txt
+FILE=docs/evidence/2949/R5-build.txt
+FILE=docs/evidence/2949/R6-scope.txt
+FILE=docs/evidence/2949/R7-gate.txt
+FILE=docs/evidence/2949/R8-bind-2879.txt
+FILE=docs/evidence/2949/baseline-diff.md
+FILE=docs/evidence/2949/changed-files.txt
+FILE=docs/evidence/2949/claim-base.json
+FILE=docs/evidence/2949/evidence.json
 FILE=docs/evidence/2949/plan.md
+FILE=docs/evidence/2949/pre-ready-2949.json
+FILE=docs/evidence/2949/work-summary.md
+FILE=docs/evidence/batch/2026-12-03-2949/full-gate.txt
 FILE=scripts/verify-2949.sh
 CHANGED_FILES_END
-CHANGED_TOTAL=12
+CHANGED_TOTAL=27
 NON_TEST_CHANGED=0
 TEST_GO_CHANGED=10
 SCRIPT_ADDED=1
-EVIDENCE_CHANGED=1
+EVIDENCE_CHANGED=16
 EXPECTED_TEST_FILES_MISSING=0
 UNEXPECTED_TEST_CHANGED=0
 # RESULT: PASS (r6)

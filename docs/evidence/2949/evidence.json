@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "issue": 2949,
-  "build": "1.0.f9b6d1036",
-  "commit": "f9b6d1036890439041bdda5e79ba24e780c7cc66",
+  "build": "1.0.d0a4d8f63",
+  "commit": "d0a4d8f63c2e38ea7a392b6a77d414aebb93f772",
   "dirty": false,
-  "plan_sha256": "f7ef5d2b5d5a8209dd7540937be322439cdd15cb4abdbd171454abe852d9d931",
-  "tooling_commit": "ddd308ed6eef2bc6895bbc1d711a21434be46e36",
-  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2949 (branch issue-2949, base origin/develop merge-base aca2405331); PostgreSQL 127.0.0.1:15433 (POSTGRES_USER=tuneloop_user, trust) with per-row dedicated databases tuneloop_test_2949_r* and retained drill fixture <base>_p4drill; TMPDIR=$HOME/tmp/gobuild (repo tmp is on tmpfs); Go toolchain /home/coder/bin/go (backend go.mod); every go build/test wrapped by heavy-run.sh host lock; batch gate 2026-12-03-2949: FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 BASELINE=origin/develop BASELINE_FAIL_COUNT=17 FULL_GATE_NEW_FAILURES=0 FLAKY_TESTS=(empty)",
+  "plan_sha256": "07792e1470417323e1c5bdca10cc9a8a086257febb8f22269168ebb74a0ccf0a",
+  "tooling_commit": "9868b04e41d8c305102312e45fa4860152c67694",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-2949 (branch issue-2949; Rev 4 红基线=claim base aca2405331，作用域 diff 基线=merge-base origin/develop b9b42d9f); PostgreSQL 127.0.0.1:15433 (POSTGRES_USER=tuneloop_user, trust) with per-row dedicated databases tuneloop_test_2949_r* and retained drill fixture <base>_p4drill; TMPDIR=$HOME/tmp/gobuild (repo tmp is on tmpfs); Go toolchain /home/coder/bin/go (backend go.mod); every go build/test wrapped by heavy-run.sh host lock; batch gate 2026-12-03-2949: FULL_SUITE_EXIT=0 FAIL_COUNT=0 PANIC_COUNT=0 BASELINE=origin/develop BASELINE_FAIL_COUNT=5 FULL_GATE_NEW_FAILURES=0 FLAKY_TESTS=(empty)",
   "rows": [
     {
       "id": "R1",
@@ -16,7 +16,7 @@
         "docs/evidence/2949/R1-handlers-stale.txt"
       ],
       "assert": "exit 0；产物含 `RED_2794=FAIL` `RED_2116=FAIL` `RED_2229=FAIL` `GREEN_2794=PASS` `GREEN_2116=PASS` `GREEN_2229=PASS` `GREEN_GRANTED_Y_ROLE=repair_technician` `GREEN_COMPLETE_MSG=当前状态无法完成维修` `GREEN_REASSIGN_MSG=请填写原因` `GREEN_MISSING_SITE_MERGE_ERR=1` `GREEN_MISSING_SITE_MIGRATED=0` `GREEN_MISSING_SITE_ROWS_KEPT=1` `GREEN_MISSING_SITE_MERCHANT_KEPT=1` `GREEN_MISSING_SITE_X_STATUS=active`",
-      "actual": "PASS：父树 aca2405331（merge-base origin/develop）同命令 exit=1，RED_2794/RED_2116/RED_2229 均 FAIL；HEAD f9b6d1036 exit=0，3 条均 PASS；语义 token 实测 GREEN_GRANTED_Y_ROLE=repair_technician、GREEN_COMPLETE_MSG=当前状态无法完成维修、GREEN_REASSIGN_MSG=请填写原因、GREEN_MISSING_SITE_MERGE_ERR=1、GREEN_MISSING_SITE_MIGRATED=0、GREEN_MISSING_SITE_ROWS_KEPT=1、GREEN_MISSING_SITE_MERCHANT_KEPT=1、GREEN_MISSING_SITE_X_STATUS=active（14 个 token 全部为期望值）",
+      "actual": "PASS：父树 b9b42d9f（merge-base origin/develop）同命令 exit=1，RED_2794/RED_2116/RED_2229 均 FAIL；HEAD d0a4d8f63 exit=0，3 条均 PASS；语义 token 实测 GREEN_GRANTED_Y_ROLE=repair_technician、GREEN_COMPLETE_MSG=当前状态无法完成维修、GREEN_REASSIGN_MSG=请填写原因、GREEN_MISSING_SITE_MERGE_ERR=1、GREEN_MISSING_SITE_MIGRATED=0、GREEN_MISSING_SITE_ROWS_KEPT=1、GREEN_MISSING_SITE_MERCHANT_KEPT=1、GREEN_MISSING_SITE_X_STATUS=active（14 个 token 全部为期望值）",
       "expected": "14 个 token 全部为期望值",
       "negative": "红段任一条非 FAIL（父树不红 → 前提失效）、绿段任一条非 PASS、`GREEN_GRANTED_Y_ROLE` 仍为 `site_member`、中文文案 token 缺失、`MISSING_SITE_ROWS_KEPT` 非 1、`MISSING_SITE_X_STATUS` 为 `obsolete`",
       "negative_result": "父树同命令 exit=1 且 RED_2794/RED_2116/RED_2229 均 --- FAIL（修复前必红，已实测）；GREEN_* 任一非 PASS、GRANTED_Y_ROLE 仍为 site_member、中文文案 token 缺失、MISSING_SITE_ROWS_KEPT != 1 或 X_STATUS 为 obsolete 时脚本 fail_assert → 判红",
@@ -30,7 +30,7 @@
         "docs/evidence/2949/R2-handlers-scope.txt"
       ],
       "assert": "exit 0；产物含 `RED_SCOPE_SYNCUSERS=FAIL` `GREEN_SCOPE_SYNCUSERS=PASS` `SCOPE_SYNCED=1` `SCOPE_SKIPPED=1` `SCOPE_SITE_MEMBERS=1`",
-      "actual": "PASS：父树红 / HEAD 绿；RED_SCOPE_SYNCUSERS=FAIL、GREEN_SCOPE_SYNCUSERS=PASS、SCOPE_SYNCED=1、SCOPE_SKIPPED=1、SCOPE_SITE_MEMBERS=1（5 个 token 全部为期望值）",
+      "actual": "PASS：父树 b9b42d9f（merge-base origin/develop）红 / HEAD d0a4d8f63 绿；RED_SCOPE_SYNCUSERS=FAIL、GREEN_SCOPE_SYNCUSERS=PASS、SCOPE_SYNCED=1、SCOPE_SKIPPED=1、SCOPE_SITE_MEMBERS=1（5 个 token 全部为期望值）",
       "expected": "5 个 token 全部为期望值",
       "negative": "绿段只放宽 `synced` 断言而未播 `sites`、`SCOPE_SITE_MEMBERS` 非 1、红段不红",
       "negative_result": "父树同命令 exit=1 且 RED_SCOPE_SYNCUSERS=FAIL（已实测）；若只放宽 synced 断言而不播 sites 行则 SCOPE_SYNCED=0、SCOPE_SITE_MEMBERS=0 → 脚本 fail_assert 判红",
@@ -86,7 +86,7 @@
         "docs/evidence/2949/R6-scope.txt"
       ],
       "assert": "exit 0；产物含 `NON_TEST_CHANGED=0` `TEST_GO_CHANGED=10` `EXPECTED_TEST_FILES_MISSING=0` `UNEXPECTED_TEST_CHANGED=0` `SCRIPT_ADDED=1`，并逐行列出变更路径",
-      "actual": "PASS：CHANGED_TOTAL=12、NON_TEST_CHANGED=0、TEST_GO_CHANGED=10、SCRIPT_ADDED=1、EVIDENCE_CHANGED=1、EXPECTED_TEST_FILES_MISSING=0、UNEXPECTED_TEST_CHANGED=0；逐行列出 10 个 _test.go + scripts/verify-2949.sh + docs/evidence/2949/plan.md（生产代码零改动）",
+      "actual": "PASS：CHANGED_TOTAL=27、NON_TEST_CHANGED=0、TEST_GO_CHANGED=10、SCRIPT_ADDED=1、EVIDENCE_CHANGED=16、EXPECTED_TEST_FILES_MISSING=0、UNEXPECTED_TEST_CHANGED=0；逐行列出 10 个 _test.go + scripts/verify-2949.sh + docs/evidence/2949/** + docs/evidence/batch/2026-12-03-2949/full-gate.txt（生产代码零改动）",
       "expected": "生产代码零改动，且测试文件集恰好是预期的 10 个",
       "negative": "`NON_TEST_CHANGED` 非 0（改了生产代码）、`TEST_GO_CHANGED` 非 10（多改/漏改）、`EXPECTED_TEST_FILES_MISSING` 非 0（预期文件未改）、`UNEXPECTED_TEST_CHANGED` 非 0（顺手改了别处）",
       "negative_result": "若改动任一生产文件（非 _test.go、非本单脚本、非 docs/evidence/**）→ NON_TEST_CHANGED>0；若多改/漏改测试 → EXPECTED_TEST_FILES_MISSING 或 UNEXPECTED_TEST_CHANGED 非 0 → 判红",
@@ -115,10 +115,10 @@
         "docs/evidence/2949/R8-bind-2879.txt"
       ],
       "assert": "exit 0；产物含 `RED_BIND_FAILURE=FAIL` `RED_BIND_BUSINESS=FAIL` `GREEN_BIND_FAILURE=PASS` `GREEN_BIND_BUSINESS=PASS` `GREEN_BIND_SA_DOOR=PASS` `BIND_CASES=14` `BIND_400=14` `BIND_40002=14` `BIND_MSG_FROM_BINDMSG=14` `BIND_ERRTEXT_LEAK=0` `BIND_SUBTESTS_FAIL=0` `BIND_SEND_INVITE_HTTP=400` `BIND_SEND_INVITE_CODE=40002` `BIZ_CASES=8` `BIZ_BASELINE_CODE=8` `BIZ_SUBTESTS_FAIL=0` `BIZ_SEND_INVITE_HTTP=400` `BIZ_SEND_INVITE_CODE=40002` `BIND_SEND_INVITE_SA_HTTP=403` `BIND_SEND_INVITE_SA_CODE=40301`",
-      "actual": "PASS：双树回放（per-row 库名）RED_EXIT=1 / GREEN_EXIT=0；RED_BIND_FAILURE=FAIL、RED_BIND_BUSINESS=FAIL、GREEN_BIND_FAILURE=PASS、GREEN_BIND_BUSINESS=PASS、GREEN_BIND_SA_DOOR=PASS、BIND_CASES=14、BIND_400=14、BIND_40002=14、BIND_MSG_FROM_BINDMSG=14、BIND_ERRTEXT_LEAK=0、BIND_SUBTESTS_FAIL=0、BIND_SEND_INVITE_HTTP=400、BIND_SEND_INVITE_CODE=40002、BIZ_CASES=8、BIZ_BASELINE_CODE=8、BIZ_SUBTESTS_FAIL=0、BIZ_SEND_INVITE_HTTP=400、BIZ_SEND_INVITE_CODE=40002、BIND_SEND_INVITE_SA_HTTP=403、BIND_SEND_INVITE_SA_CODE=40301（20 个 token 全部为期望值）",
+      "actual": "PASS：红段钉 claim base aca2405331 / 绿段 HEAD d0a4d8f63（per-row 库名）RED_EXIT=1 / GREEN_EXIT=0；RED_BIND_FAILURE=FAIL、RED_BIND_BUSINESS=FAIL、GREEN_BIND_FAILURE=PASS、GREEN_BIND_BUSINESS=PASS、GREEN_BIND_SA_DOOR=PASS、BIND_CASES=14、BIND_400=14、BIND_40002=14、BIND_MSG_FROM_BINDMSG=14、BIND_ERRTEXT_LEAK=0、BIND_SUBTESTS_FAIL=0、BIND_SEND_INVITE_HTTP=400、BIND_SEND_INVITE_CODE=40002、BIZ_CASES=8、BIZ_BASELINE_CODE=8、BIZ_SUBTESTS_FAIL=0、BIZ_SEND_INVITE_HTTP=400、BIZ_SEND_INVITE_CODE=40002、BIND_SEND_INVITE_SA_HTTP=403、BIND_SEND_INVITE_SA_CODE=40301（20 个 token 全部为期望值）",
       "expected": "20 个 token 全部为期望值",
       "negative": "绿段仍是 `403`/`40301`（actor 未换对）、`BIND_400`/`BIND_40002` 非 14、`BIZ_BASELINE_CODE` 非 8、`BIND_SEND_INVITE_SA_HTTP` 非 403（门控被移除）、红段不红",
-      "negative_result": "父树两条 SEND_STAFF_INVITE 实测 403/40301 即 RED_*=FAIL（已实测）；若 HEAD 仍 403（actor 未换对）或 BIND_400/BIND_40002 非 14、BIZ_BASELINE_CODE 非 8、BIND_SEND_INVITE_SA_HTTP 非 403（门控被移除）→ 判红",
+      "negative_result": "红段（claim base aca2405331 树）两条 SEND_STAFF_INVITE 实测 403/40301 即 RED_*=FAIL（已实测）；若 HEAD 仍 403（actor 未换对）或 BIND_400/BIND_40002 非 14、BIZ_BASELINE_CODE 非 8、BIND_SEND_INVITE_SA_HTTP 非 403（门控被移除）→ 判红",
       "pass": true
     }
   ]
