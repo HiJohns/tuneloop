@@ -1,0 +1,36 @@
+# build=1.0.d82cb5d38520 # commit=d82cb5d38520bd8bbfef372169f4366649ad2088 # dirty=false
+# FIX_REF=d82cb5d38520bd8bbfef372169f4366649ad2088
+# #3152 R4：编译 + 邻居回归 + 三端点「无需重复添加」文案一致性
+# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-7207c965 at_ms=1796593271127 wait_ms=193
+# BUILD [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-7207c965 wait_ms=193
+# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796593284746 hold_ms=13619
+# SMOKE ok  	tuneloop-backend/handlers	0.656s [no tests to run]
+# SMOKE ok  	tuneloop-backend/middleware	0.021s [no tests to run]
+# SMOKE ok  	tuneloop-backend/models	0.010s [no tests to run]
+# SMOKE ok  	tuneloop-backend/service	0.012s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services	0.037s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/tencentcloud	0.009s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/wechatpay	0.009s [no tests to run]
+# SMOKE ok  	tuneloop-backend/testutil	0.016s [no tests to run]
+# NEIGHBOR --- PASS: TestMerchantAddMemberRetry3136 (0.83s)
+# NEIGHBOR --- PASS: TestMerchantAddMemberFailure3136 (0.66s)
+# NEIGHBOR --- PASS: TestSiteAddMemberAllFail3139 (0.67s)
+# NEIGHBOR --- PASS: TestTransitAddMemberAllFail3139 (0.64s)
+# NEIGHBOR --- PASS: TestTransitMemberScope2552_RepeatedAddKeepsSingleRow (0.64s)
+# NEIGHBOR --- PASS: TestTransitMemberScope2552_NewUserTenantIsLocal (0.64s)
+# NEIGHBOR PASS
+# NEIGHBOR ok  	tuneloop-backend/handlers	4.667s
+# NEIGHBOR run exit=0
+# PARITY 无需重复添加 出现次数=3
+# OK BUILD_EXIT=0
+# OK COMPILE_SMOKE_EXIT=0
+# OK NEIGHBOR_TOTAL=6
+# OK NEIGHBOR_PASS=6
+# OK PARITY_ALREADY_CN_MSGS=3
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+NEIGHBOR_TOTAL=6
+NEIGHBOR_PASS=6
+PARITY_ALREADY_CN_MSGS=3
+R4_OK=1
+RESULT: PASS

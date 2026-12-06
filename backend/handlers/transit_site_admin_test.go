@@ -296,11 +296,16 @@ func TestTransitSiteMemberIAMSync(t *testing.T) {
 	require.Len(t, added, 1)
 	assert.Equal(t, "site_member", added[0].(map[string]interface{})["role"])
 
-	// 重复添加 → 400
+	// 重复添加 → 幂等成功（#3152：三端点统一 already_member 口径，不再 400）
 	code, resp = post1935JSON(t, router, "/api/admin/transit-sites/"+site.ID+"/members", map[string]interface{}{
 		"user_id": userID, "role": "site_member",
 	})
-	assert.Equal(t, 400, code)
+	require.Equal(t, 200, code, "repeat add must be idempotent: %v", resp)
+	assert.EqualValues(t, 20000, resp["code"])
+	repeatAdded := resp["data"].(map[string]interface{})["directly_added"].([]interface{})
+	require.Len(t, repeatAdded, 1, "repeat add must report the existing entry: %v", resp)
+	assert.Equal(t, true, repeatAdded[0].(map[string]interface{})["already_member"],
+		"repeat add must flag already_member (#3152)")
 
 	// 改角色（audit Bug5「改」）→ 200
 	code, resp = put1935JSON(t, router, "/api/admin/transit-sites/"+site.ID+"/members/"+userID, map[string]interface{}{
