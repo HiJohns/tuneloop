@@ -1,6 +1,23 @@
-## Accepted Plan (Rev 3) — #2949 收敛 `backend/{handlers,services,database}` 残留既有失败（批次 gate 恢复 0 FAIL）
+## Accepted Plan (Rev 4) — #2949 收敛 `backend/{handlers,services,database}` 残留既有失败（批次 gate 恢复 0 FAIL）
 
 Tags: bug, code:go, code:test
+
+### Rev 4 变更说明（2026-12-06，Owner 裁定 A）
+
+- **触发**：对齐 `origin/develop` 后 `merge-base` 已包含 `#2883`（fix 链 `24612fb36`→`2f0aa72f8`）对**同一夹具**
+  （`backend/handlers/bind_migration_2879_test.go` 的 `SEND_STAFF_INVITE` actor）的修复，红段必然为绿，
+  与 R8 的「父树红」前提相反（实测 `RED_EXIT=0` / `RED_BIND_FAILURE=PASS`）。
+- **变更**：R8 的「父树」由 `merge-base(origin/develop, FIX_SHA)` 统一为 **claim base
+  `aca24053315949e86c9ee1096e6b86c6b7cf644d`**（`docs/evidence/2949/claim-base.json` 的 `base_sha`，
+  与 §1 item 5/6 的前提核对同源）。runner 的 R8 红段基线默认改为：优先读 claim-base.json 的
+  `base_sha`（`R8_BASE_SHA`），缺失时回落 `merge-base`。
+  **作用域限定**：R1–R4 的红段树与 R6/R7 的作用域 diff **仍用 `merge-base`**——若把全局
+  `BASE_SHA` 一起切到 claim base，trunk 自 claim 以来的改动会整批计入 `NON_TEST_CHANGED`
+  （实测该区间有 880 条非测试路径），R6 的 10 文件集断言立即失效。
+- **未改动**：R8 的 20 个 token 名称与期望值、R1–R7 全部 token、`### Files`、矩阵行数。
+- **归因记录（Decision Lock）**：F7 的「actor 换成商户管理员」修订**已由 `#2883` 在 trunk 落地**；
+  本单在该文件只保留 3 行注释、两处 `t.Logf`（产出 `BIND_SEND_INVITE_*`）与
+  `TestBindMigration2879_SiteAdminDoor` 反向守卫。R8 的红段因此只能在 claim base 上取证。
 
 > **Rev 3 说明（回应第 2 份 `## Escalation Packet` 的 3 项请求 + 1 项新变更点的验收补齐）**
 >
@@ -177,7 +194,7 @@ F7 **不改任何断言**：2879 的 14 条绑定分支仍要求「HTTP 400 + co
 | R5 编译与编译冒烟 | `backend`（只读） | `bash scripts/verify-2949.sh r5` | 修后 HEAD | 后端 | `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0` | R5 |
 | R6 变更作用域（只改测试 + 本单脚本） | `scripts/verify-2949.sh` | `bash scripts/verify-2949.sh r6` | fix 提交（或 fix + 证据提交）vs `merge-base` | 仓库 | `NON_TEST_CHANGED=0`、`TEST_GO_CHANGED=10`、`EXPECTED_TEST_FILES_MISSING=0`、`UNEXPECTED_TEST_CHANGED=0`、`SCRIPT_ADDED=1` | R6 |
 | R7 pre-ready 门禁 | `docs/evidence/2949/pre-ready-2949.json` | `bash scripts/verify-2949.sh r7` | 修后 HEAD（干净树、已 push `origin/issue-2949`） | 仓库 + 门禁 | `PRE_READY_RESULT=PASS`、`PRE_READY_FAIL=0`、`P12=PASS`、`P14=PASS`、`P15=PASS`、`P17=PASS`、`P19=PASS` | R7 |
-| R8 2879 绑定分支门控夹具（F7，**Rev 3**） | `backend/handlers/bind_migration_2879_test.go` `scripts/verify-2949.sh` | `bash scripts/verify-2949.sh r8` | 父树（`merge-base`）= 红（`SEND_STAFF_INVITE` 得 403/40301）；HEAD = 绿（同两条得 400/40002） | 后端（`go test ./handlers -run`，`bind2879Fixture` 真实 DB 夹具） | `RED_BIND_FAILURE=FAIL`、`RED_BIND_BUSINESS=FAIL`、`GREEN_BIND_FAILURE=PASS`、`GREEN_BIND_BUSINESS=PASS`、`GREEN_BIND_SA_DOOR=PASS`、`BIND_CASES=14`、`BIND_400=14`、`BIND_40002=14`、`BIND_MSG_FROM_BINDMSG=14`、`BIND_ERRTEXT_LEAK=0`、`BIND_SUBTESTS_FAIL=0`、`BIND_SEND_INVITE_HTTP=400`、`BIND_SEND_INVITE_CODE=40002`、`BIZ_CASES=8`、`BIZ_BASELINE_CODE=8`、`BIZ_SUBTESTS_FAIL=0`、`BIZ_SEND_INVITE_HTTP=400`、`BIZ_SEND_INVITE_CODE=40002`、`BIND_SEND_INVITE_SA_HTTP=403`、`BIND_SEND_INVITE_SA_CODE=40301` | R8 |
+| R8 2879 绑定分支门控夹具（F7，**Rev 3**） | `backend/handlers/bind_migration_2879_test.go` `scripts/verify-2949.sh` | `bash scripts/verify-2949.sh r8` | 父树（claim base `aca2405331`，见 `docs/evidence/2949/claim-base.json`）= 红（`SEND_STAFF_INVITE` 得 403/40301）；HEAD = 绿（同两条得 400/40002） | 后端（`go test ./handlers -run`，`bind2879Fixture` 真实 DB 夹具） | `RED_BIND_FAILURE=FAIL`、`RED_BIND_BUSINESS=FAIL`、`GREEN_BIND_FAILURE=PASS`、`GREEN_BIND_BUSINESS=PASS`、`GREEN_BIND_SA_DOOR=PASS`、`BIND_CASES=14`、`BIND_400=14`、`BIND_40002=14`、`BIND_MSG_FROM_BINDMSG=14`、`BIND_ERRTEXT_LEAK=0`、`BIND_SUBTESTS_FAIL=0`、`BIND_SEND_INVITE_HTTP=400`、`BIND_SEND_INVITE_CODE=40002`、`BIZ_CASES=8`、`BIZ_BASELINE_CODE=8`、`BIZ_SUBTESTS_FAIL=0`、`BIZ_SEND_INVITE_HTTP=400`、`BIZ_SEND_INVITE_CODE=40002`、`BIND_SEND_INVITE_SA_HTTP=403`、`BIND_SEND_INVITE_SA_CODE=40301` | R8 |
 
 ## G0 Golden Acceptance
 
@@ -292,6 +309,7 @@ F7 **不改任何断言**：2879 的 14 条绑定分支仍要求「HTTP 400 + co
 | D11 | 本单文件集固定为 **10 个 `_test.go` + 1 个脚本**（R6 `TEST_GO_CHANGED=10`、`SCRIPT_ADDED=1`）；`backend/services/webhook_1909_test.go`（R3 的 `WEBHOOK_SENT` 唯一产出点）与 `backend/handlers/bind_migration_2879_test.go`（R8 的 F7 承载点）必须在内 | Rev 2 / Rev 3：R6 与 R3/R8 的自洽性 |
 | D12（**Rev 3**） | 2879 两条 `SEND_STAFF_INVITE` 的修法是**换 actor 到商户管理员口径**（`TenantID == OrgID` + `Role:"OWNER"` → `merchant_admin`，`#2687` 白名单），**不改任何断言**、**不改 `#2934` 门控**、**不把 403 当期望**。理由：2879 的验收面是「绑定失败走 `bindmsg` 40002」，site_admin 403 已由 `site_member_2934_test.go:274-281` 覆盖；把 403 写进 2879 会让 `SendStaffInvite` 的绑定分支在本仓失去覆盖（降覆盖换绿证）。反向守卫 `TestBindMigration2879_SiteAdminDoor` 钉住「门控仍在」，防止日后有人靠移除门控让测试变绿 | `handlers/user_role_2934.go:29-33`；`handlers/staff_invite.go:440-449`；`middleware/iam.go:655-670`（#2687）；`site_member_2934_test.go:274-281` |
 | D13（**Rev 3**） | R6 的 `NON_TEST_CHANGED` 只统计「非测试、非本单脚本、非 `docs/evidence/**`」的路径；并用预期文件集（`EXPECTED_TEST_FILES_MISSING=0` / `UNEXPECTED_TEST_CHANGED=0`）代替纯计数，使 r6 在「fix 提交」与「fix + 证据提交」两种 HEAD 上结论一致（消除「必须先跑 r6 再提交证据」的顺序陷阱） | 工具盲区第 9 条；Rev 3 实测教训（证据提交会被旧口径误判为生产代码变更） |
+| D14（**Rev 4**） | R8 的红基线一律取 **claim base `aca24053315949e86c9ee1096e6b86c6b7cf644d`**（`docs/evidence/2949/claim-base.json` 的 `base_sha`），不再取 `merge-base(origin/develop, FIX_SHA)`（**仅限 R8 红段树**：R1–R4 红段树与 R6/R7 的作用域 diff 仍取 merge-base，否则 trunk 改动会污染 `NON_TEST_CHANGED`）。归因：F7 的「actor 换成商户管理员」修订已由 `#2883`（fix 链 `24612fb36`→`2f0aa72f8`）在 trunk 落地，对齐 develop 后 `merge-base` 本身已含该修复，红段必然为绿（实测 `RED_EXIT=0` / `RED_BIND_FAILURE=PASS`），与本行「父树红」前提相反；claim base 是唯一仍然红、且与 §1 item 5/6 前提核对同源的口径。该口径统一**不放宽任何断言**：20 个 token 名称与期望值、负例语义零改动 | Owner 裁定 A（2026-12-06）；`docs/evidence/2949/claim-base.json`；r8 实测 `RED_EXIT=0`（merge-base）vs `exit=0 / 20 token 全达`（claim base） |
 
 ### 10. Out of Scope
 

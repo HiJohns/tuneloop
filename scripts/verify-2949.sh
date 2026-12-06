@@ -49,7 +49,13 @@ FIX_REF="${FIX_REF:-HEAD}"
 FIX_SHA="$(git rev-parse "$FIX_REF")" || { echo "cannot resolve FIX_REF=$FIX_REF" >&2; exit 2; }
 FIX_SHORT="$(git rev-parse --short=9 "$FIX_SHA")"
 BASE_REF="${BASE_REF:-origin/develop}"
+# Rev 4：红基线钉 claim base（#2883 已把同一处修复落进 trunk，merge-base 不再为红）
+CLAIM_BASE_SHA="$(jq -r '.base_sha // empty' docs/evidence/2949/claim-base.json 2>/dev/null || true)"
 BASE_SHA="${BASE_SHA:-$(git merge-base "$BASE_REF" "$FIX_SHA")}" || { echo "cannot resolve merge-base" >&2; exit 2; }
+# R8 的红段树用 claim base（缺失时回落 merge-base）；R1–R4 的红段树与 R6/R7 的作用域 diff
+# 仍用 merge-base —— 若全局改成 claim base，trunk 自 claim 以来的改动会全部落进
+# NON_TEST_CHANGED（实测 880 条非测试路径），R6 的 10 文件集断言会当场失效。
+R8_BASE_SHA="${R8_BASE_SHA:-${CLAIM_BASE_SHA:-$BASE_SHA}}"
 # 红段基线树：默认落在仓库 tmp/ 下；仓库位于 tmpfs（/tmp/opencode）时可覆盖到真实磁盘
 # （整棵树放不进 tmpfs）。
 BASE_WT="${VERIFY_2949_BASE_WT:-$CLEANUP_DIR/base}"
@@ -145,13 +151,14 @@ cleanup_base_worktree() {
 }
 
 ensure_base_worktree() {
+  local sha="${1:-$BASE_SHA}"
   cleanup_base_worktree
   if [ "$DRY" = "1" ]; then
-    say "DRY: git worktree add --detach $BASE_WT $BASE_SHA"
+    say "DRY: git worktree add --detach $BASE_WT $sha"
     return 0
   fi
-  git worktree add --detach "$BASE_WT" "$BASE_SHA" >/dev/null 2>&1 || {
-    fail_assert "cannot create base worktree at $BASE_SHA"
+  git worktree add --detach "$BASE_WT" "$sha" >/dev/null 2>&1 || {
+    fail_assert "cannot create base worktree at $sha"
     return 1
   }
 }
@@ -502,7 +509,8 @@ run_r8() {
   say "SELECTOR=$HANDLERS_SEL_R8"
   local red_log="$WORK/r8-red.log" green_log="$WORK/r8-green.log"
   local red_db="tuneloop_test_2949_r8red" green_db="tuneloop_test_2949_r8"
-  ensure_base_worktree || return 1
+  say "R8_BASE_TREE=$R8_BASE_SHA"
+  ensure_base_worktree "$R8_BASE_SHA" || return 1
   run_tree "$BASE_WT/backend" "$red_log" "$red_db" ./handlers "$HANDLERS_SEL_R8"; local red_rc=$?
   run_tree "$REPO/backend" "$green_log" "$green_db" ./handlers "$HANDLERS_SEL_R8"; local green_rc=$?
   drop_db "$red_db"; drop_db "$green_db"
