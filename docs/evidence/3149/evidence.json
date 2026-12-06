@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3149,
+  "build": "1.0.6d12639bc85d",
+  "commit": "6d12639bc85d46d10710a24880fb5ea6d47c72d5",
+  "dirty": false,
+  "plan_sha256": "c709035cf0b10bfdb2096deb3b8e8207ecd49b031a1b5c56cfc2d85b3ea95736",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3149.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3149/R1-conflict-cache-restore.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RED_ADD_STATUS=201`、`RED_USER_STATUS_ACTIVE=0`、`RED_USER_DELETED_NULL=0`、`RED_USER_NAME_OK=0`、`RED_USER_EMAIL_OK=0`、`RED_USER_PHONE_OK=0`、`GREEN_ADD_STATUS=201`、`GREEN_ADD_CODE=20100`、`GREEN_MEMBERS=1`、`GREEN_USER_STATUS_ACTIVE=1`、`GREEN_USER_DELETED_NULL=1`、`GREEN_USER_NAME_OK=1`、`GREEN_USER_EMAIL_OK=1`、`GREEN_USER_PHONE_OK=1`、`R1_OK=1`；末行 `RESULT: PASS`",
+      "actual": "RED_ADD_STATUS=201; RED_USER_STATUS_ACTIVE=0; RED_USER_DELETED_NULL=0; RED_USER_NAME_OK=0; RED_USER_EMAIL_OK=0; RED_USER_PHONE_OK=0; GREEN_ADD_STATUS=201; GREEN_ADD_CODE=20100; GREEN_MEMBERS=1; GREEN_USER_STATUS_ACTIVE=1; GREEN_USER_DELETED_NULL=1; GREEN_USER_NAME_OK=1; GREEN_USER_EMAIL_OK=1; GREEN_USER_PHONE_OK=1; R1_OK=1",
+      "expected": "15 个 token 全为期望值且 `R1_OK` 为 1",
+      "negative": "修前若也刷新了缓存（`RED_USER_STATUS_ACTIVE` 取 1）→ `R1_OK` 取 0；修后仍 0 行（`GREEN_USER_STATUS_ACTIVE` 取 0）→ `R1_OK` 取 0；谓词只换锚但漏改名/改邮箱（`GREEN_USER_NAME_OK`/`GREEN_USER_EMAIL_OK` 取 0）→ `R1_OK` 取 0",
+      "negative_result": "未触发：红样（`-overlay` 换回 PRE_REF=72dab6026 的 merchant_member.go）实测 `RED_ADD_STATUS=201` 与 `RED_ADD_CODE` 同为成功响应，但 5 个缓存观测值全为 0 —— 说明旧谓词确实命中 0 行且请求仍然 201（静默失败可复现）；绿样 5 个观测值全为 1，说明按主键定位后 name/email/phone/status/deleted_at 一并刷新。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3149.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3149/R2-no-bleed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ADD_STATUS=201`、`MEMBERS=1`、`USER_ROWS=1`、`IAM_CREATE_CALLS=0`、`DECOY_NAME_UNCHANGED=1`、`DECOY_STATUS_UNCHANGED=1`、`ANCHOR_UNCHANGED=1`、`R2_OK=1`；末行 `RESULT: PASS`",
+      "actual": "ADD_STATUS=201; MEMBERS=1; USER_ROWS=1; IAM_CREATE_CALLS=0; DECOY_NAME_UNCHANGED=1; DECOY_STATUS_UNCHANGED=1; ANCHOR_UNCHANGED=1; R2_OK=1",
+      "expected": "8 个 token 全为期望值且 `R2_OK` 为 1",
+      "negative": "恢复写放宽成「按 tenant 批量更新」→ `DECOY_NAME_UNCHANGED`/`DECOY_STATUS_UNCHANGED` 取 0；预检失效走创建分支 → `IAM_CREATE_CALLS` 取 1、`USER_ROWS` 可能 >1；顺手改写行锚 → `ANCHOR_UNCHANGED` 取 0；重复插成员 → `MEMBERS` 取 2",
+      "negative_result": "未触发：诱饵行（同 tenant `shared`、另一 org 域）在刷新后 `name` 仍为「别动我」、`status` 仍为 `active`，说明刷新没有扩散到同 tenant 其它行；`IAM_CREATE_CALLS=0` 说明仍走 Conflict 分支而非创建分支；`USER_ROWS=1` 说明没有重复建本地行；`ANCHOR_UNCHANGED=1` 说明 `tenant_id`/`org_id` 仍为 orgA。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3149.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3149/R3-build-neighbors.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`NEIGHBOR_TOTAL=6`、`NEIGHBOR_PASS=6`、`RESTORE_TENANT_FILTERS=0`、`R3_OK=1`；末行 `RESULT: PASS`",
+      "actual": "BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0; NEIGHBOR_TOTAL=6; NEIGHBOR_PASS=6; RESTORE_TENANT_FILTERS=0; R3_OK=1",
+      "expected": "6 个 token 全为期望值且 `R3_OK` 为 1",
+      "negative": "恢复谓词仍带 tenant 过滤（`RESTORE_TENANT_FILTERS` 取 1）→ `R3_OK` 取 0；编译失败（`BUILD_EXIT`/`COMPILE_SMOKE_EXIT` 非 0）→ `R3_OK` 取 0；邻居任一转红（`NEIGHBOR_PASS` 小于 6）→ `R3_OK` 取 0",
+      "negative_result": "未触发：`RESTORE_TENANT_FILTERS=0` 说明 `existingLocal.ID, tenantID` 这一写法在 merchant_member.go 中已消失（`RemoveMember` 的 `userID, anchor` 是正确锚过滤，不在统计口径内）；`NEIGHBOR_TOTAL=6`/`NEIGHBOR_PASS=6` 说明 #3136 四例与 #2274/#2428 各一例全部通过；`BUILD_EXIT=0` 与 `COMPILE_SMOKE_EXIT=0` 说明全仓编译与 handlers/services 编译冒烟均通过。",
+      "pass": true
+    }
+  ]
+}

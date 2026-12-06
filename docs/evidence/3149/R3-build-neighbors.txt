@@ -1,0 +1,24 @@
+# build=1.0.6d12639bc85d # commit=6d12639bc85d46d10710a24880fb5ea6d47c72d5 # dirty=false
+# SMOKE # github.com/mattn/go-sqlite3
+# SMOKE ok  	tuneloop-backend/handlers	0.814s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services	0.018s [no tests to run]
+# NEIGHBOR --- PASS: TestMerchantAddMemberAnchor3136 (0.88s)
+# NEIGHBOR --- PASS: TestMerchantAddMemberRetry3136 (0.72s)
+# NEIGHBOR --- PASS: TestMerchantAddMemberResumeScope3136 (0.69s)
+# NEIGHBOR --- PASS: TestMerchantAddMemberFailure3136 (0.74s)
+# NEIGHBOR --- PASS: TestMerchantMembers_AddAnchoredToMerchantOrg_2274 (0.80s)
+# NEIGHBOR --- PASS: TestMerchantAddMemberCrossTenantBlocked_2428 (0.77s)
+# NEIGHBOR PASS
+# NEIGHBOR ok  	tuneloop-backend/handlers	5.190s
+# OK BUILD_EXIT=0
+# OK COMPILE_SMOKE_EXIT=0
+# OK NEIGHBOR_TOTAL=6
+# OK NEIGHBOR_PASS=6
+# OK RESTORE_TENANT_FILTERS=0
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+NEIGHBOR_TOTAL=6
+NEIGHBOR_PASS=6
+RESTORE_TENANT_FILTERS=0
+R3_OK=1
+RESULT: PASS
