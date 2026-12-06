@@ -7954,6 +7954,36 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 **IAM 角色映射**: `merchant_admin → ADMIN`（#2546；所有权只能转让，不得追加第二个 OWNER）。
 
+**响应 `data` 字段**:
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| merchant_id | uuid | 目标商户 |
+| directly_added | array | 本次**有效**的成员条目 `{user_id, role}`；已是本商户成员时附 `already_member: true`（其余条目不带该键） |
+| bind_errors | array? | **仅部分成功时下发**：IAM bind 失败条目 `{user_id \| identifier, error}` |
+| initial_passwords | array? | 直接激活模式（`auto_generate` / `password` / `skip_activation`）一次性回显的初始密码 |
+| role_errors | array? | 角色模板分配失败条目 |
+| deferred_roles | array? | pending 账号的模板分配顺延条目（#2788 D4） |
+
+**成功语义（#3136）**:
+- 至少 1 条 `directly_added` → `201` / `20100`（部分成功时同时带 `bind_errors`）。
+- **幂等**：重复提交同一 identifier，或目标已是本商户成员 → 仍 `201` / `20100`，该条目 `already_member=true`；**不**重复插入 `merchant_members`、**不**重复调用 IAM 写接口。
+- **同商户范围的登录名冲突**（本地已有该账号缓存、写锚 = 本商户 org、但尚无成员行）→ 按「续做」处理：刷新本地缓存（`status=active`、`deleted_at=NULL`）后完成绑定，同样 `201` / `20100`。
+
+**失败语义（#3136，全失败不得 2xx）**:
+- 全部 bind 失败（`directly_added` 为空且 `bind_errors` 非空）→ `502` / `50000` + 固定中文文案；**不下发** `bind_errors`（避免调用方按部分成功处理）。上游英文原文只进日志（#2887/#2729 口径）。
+- 无可处理的用户（全部被跳过且无错误）→ `400` / `40001`。
+
+**归属判定（跨商户，`40911`）**:
+- 可信归属集合 = `{JWT tenant, merchants.tenant_id, merchants.org_id}`（#3136 D2）。目标用户 `users.tenant_id` ∈ 该集合 → 直接绑定；否则 `409` / `40911` + `data.need_invite=true`（提示走加入邀请）。
+- 零/空 tenant 归属维持既有拦截语义。
+
+**冲突（`40901` / `40900`）**:
+- 登录名命中**其他账号**（email/phone 与请求不一致）→ `409` / `40901` + `data.conflicts[]`（`same_merchant=false`）；冲突预检必须读取 IAM 用户列表**全部分页**（#3136 D5），不得只看第一页。
+- 登录名被占用但无法解析出既有账号 → `409` / `40900` + 固定中文「该登录名已被占用，请换一个登录名」。
+
+**所有权指针**: 添加成员**不**改写 `merchants.admin_uid`（#3136 D1）；所有人只能经创建商户或 `POST /api/merchants/:id/transfer-ownership` 变更。
+
 **错误码**:
 - `40002`: 显式请求 `role=OWNER/owner`（提示走转让所有权）
 
