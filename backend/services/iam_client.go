@@ -1026,24 +1026,55 @@ const iamUserMaxPages = 100
 // mocks) return: `{"users": [...]}`, `{"data": [...]}` and a bare `[...]`.
 // It also surfaces the server-declared page_size when present so pagination can
 // honour the server's own limit instead of guessing.
+//
+// #3136 R1 audit Bug 2: a well-formed JSON *object* that carries neither key
+// (e.g. `{"items": [...]}`, `{"list": [...]}`) used to unmarshal "successfully"
+// into an empty struct and was reported as an empty page — i.e. a corrupted
+// envelope was silently treated as "no conflicts". A missing key is now an
+// error so CreateOrGetUser logs its explicit WARN and keeps the typed-conflict
+// path; an empty array (`[]`) still means "no users on this page".
 func parseUserListResponse(respBody []byte) ([]User, int, error) {
 	var envelope struct {
-		Users    []User `json:"users"`
-		Data     []User `json:"data"`
-		PageSize int    `json:"page_size"`
+		Users    json.RawMessage `json:"users"`
+		Data     json.RawMessage `json:"data"`
+		PageSize int             `json:"page_size"`
 	}
 	if err := json.Unmarshal(respBody, &envelope); err == nil {
-		users := envelope.Users
-		if len(users) == 0 {
-			users = envelope.Data
+		if envelope.Users == nil && envelope.Data == nil {
+			return nil, 0, fmt.Errorf("user list response has neither 'users' nor 'data' key: %s", string(respBody))
 		}
-		return users, envelope.PageSize, nil
+		users, err := decodeUserListSlot(envelope.Users, "users", respBody)
+		if err != nil {
+			return nil, 0, err
+		}
+		data, err := decodeUserListSlot(envelope.Data, "data", respBody)
+		if err != nil {
+			return nil, 0, err
+		}
+		if len(users) > 0 {
+			return users, envelope.PageSize, nil
+		}
+		return data, envelope.PageSize, nil
 	}
 	var bare []User
 	if err := json.Unmarshal(respBody, &bare); err == nil {
 		return bare, 0, nil
 	}
 	return nil, 0, fmt.Errorf("failed to parse user list response: %s", string(respBody))
+}
+
+// decodeUserListSlot decodes one envelope slot of a user-list response. An
+// absent key or JSON null means "this envelope shape is not in use"; a JSON
+// value that is neither null nor a user array is a malformed response.
+func decodeUserListSlot(raw json.RawMessage, key string, respBody []byte) ([]User, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	var users []User
+	if err := json.Unmarshal(raw, &users); err != nil {
+		return nil, fmt.Errorf("failed to parse %q in user list response: %w (body: %s)", key, err, string(respBody))
+	}
+	return users, nil
 }
 
 // ListAllUsers pages through GET /api/v1/users until a short page is returned.

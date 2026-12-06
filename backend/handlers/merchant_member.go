@@ -206,6 +206,9 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 					// #3136 RC4：同商户范围的用户名冲突不是「别人的账号」。
 					// 本地已有该行（写锚 = 商户 org，见 §D7）且未建成员时按
 					// 「续做」继续，而不是 409；归属无法解析时给可行动的中文提示。
+					// R1 审计 Bug 1：续做只认商户 org 锚，不能用直绑闸门的
+					// 「JWT tenant」锚 —— 同租户里的网点员工缓存行正是 tenant 锚，
+					// 放行会把别人的账号静默代挂成本商户成员。
 					if conflictErr.UserID == "" {
 						log.Printf("[MerchantAddMember] unresolved username conflict identifier=%s", identifier)
 						c.JSON(http.StatusConflict, gin.H{
@@ -218,7 +221,7 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 					var localConflict models.User
 					if lookupErr := db.Where("id = ? OR iam_sub = ?", conflictErr.UserID, conflictErr.UserID).
 						First(&localConflict).Error; lookupErr == nil &&
-						merchantMemberScopeAllowed(localConflict, merchant, tenantID) {
+						merchantResumeScopeAllowed(localConflict, merchant) {
 						// 本地缓存刷新：org 锚行不得用 `tenant_id = <JWT tenant>`
 						// 过滤（恒 0 行），只按主键更新。
 						updates := map[string]interface{}{
@@ -1134,6 +1137,30 @@ func merchantMemberScopeAllowed(u models.User, merchant models.Merchant, tenantI
 		}
 	}
 	return false
+}
+
+// merchantResumeScopeAllowed reports whether an existing local row may be
+// silently resumed (cache refreshed + membership created) when the requested
+// login name already exists in IAM.
+//
+// #3136 R1 audit Bug 1: the direct-bind anchor set above deliberately includes
+// the JWT tenant, because the operator's own tenant proves the account is not
+// foreign. That is NOT enough for a silent resume: the namespace tenant is
+// shared by every org in it, and the local cache row of a site member is
+// anchored to the namespace tenant (`site_member_common.go`), so a same-name /
+// different-email account of *another* org would be attached to this merchant
+// under the requested role (possibly `merchant_admin`) with the requested
+// email silently dropped — the behaviour #2025/#2028 forbid ("admins must not
+// graft accounts from the conflict list; one person, one account").
+//
+// Only rows anchored to THIS merchant's org (the account created by the same
+// request, or a member still pending completion) may be resumed; everything
+// else keeps the 409/40901 conflict response.
+func merchantResumeScopeAllowed(u models.User, merchant models.Merchant) bool {
+	if merchant.OrgID == "" {
+		return false
+	}
+	return u.TenantID == merchant.OrgID || u.OrgID == merchant.OrgID
 }
 
 // hasMerchantAccess checks the merchant belongs to the requesting tenant.

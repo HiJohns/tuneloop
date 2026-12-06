@@ -14,6 +14,7 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -54,6 +55,10 @@ type iam3136 struct {
 	// createStatus != 0 makes POST /api/v1/users answer with that status and an
 	// IAM-shaped 409 body that carries no account id.
 	createStatus int
+	// unknownEnvelopeGets = number of leading GET /api/v1/users calls answered
+	// with a well-formed JSON object that carries neither `users` nor `data`
+	// (the corrupted envelope R1 audit Bug 2 is about).
+	unknownEnvelopeGets int
 	// bindOKBudget = number of binds served 200 before answering 500.
 	bindOKBudget int
 }
@@ -89,7 +94,17 @@ func newIAM3136(t *testing.T, bindOKBudget int, users ...services.User) *iam3136
 			stub.mu.Lock()
 			stub.listPages = append(stub.listPages, page)
 			all := append([]services.User{}, stub.users...)
+			corrupt := stub.unknownEnvelopeGets > 0
+			if corrupt {
+				stub.unknownEnvelopeGets--
+			}
 			stub.mu.Unlock()
+			if corrupt {
+				// Well-formed JSON object, but neither `users` nor `data` exists:
+				// the list reader must not read this as an empty page.
+				writeJSON3136(w, map[string]interface{}{"items": []services.User{}, "list": []services.User{}})
+				return
+			}
 			start := (page - 1) * size
 			if start > len(all) {
 				start = len(all)
@@ -197,6 +212,33 @@ func (s *iam3136) binds() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string{}, s.bindPaths...)
+}
+
+// setCorruptEnvelopes makes the next n list reads answer with an envelope that
+// has neither `users` nor `data`.
+func (s *iam3136) setCorruptEnvelopes(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.unknownEnvelopeGets = n
+}
+
+// setCreateStatus makes POST /api/v1/users answer with a bare status (IAM's
+// 409 carries no account id).
+func (s *iam3136) setCreateStatus(status int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.createStatus = status
+}
+
+// captureLog3136 redirects the standard logger into a buffer for the duration of
+// the test so the "corrupted list response" WARN can be asserted.
+func captureLog3136(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	buf := &bytes.Buffer{}
+	prev := log.Writer()
+	log.SetOutput(buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	return buf
 }
 
 // tok3136 prints one observed value in the shape the evidence runner greps.
@@ -518,6 +560,163 @@ func TestMerchantAddMemberScope3136(t *testing.T) {
 	assert.Equal(t, 20100, respResume.code, respResume.raw)
 	assert.EqualValues(t, 1, resumeMembers)
 	assert.Equal(t, 1, resumedActive, "续做必须刷新本地缓存 status=active")
+}
+
+// TestMerchantAddMemberResumeScope3136 covers R1 audit Bug 1: the silent-resume
+// branch must only accept rows anchored to THIS merchant's org. A same-tenant
+// account anchored to another org (the local cache row of a site member) is a
+// different person and must keep the 409/40901 conflict response.
+func TestMerchantAddMemberResumeScope3136(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	shared, orgA, orgB, nsOrg := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+
+	merchantID := uuid.NewString()
+	require.NoError(t, db.Create(&models.Merchant{
+		Code: testfixtures.UniqueCode("M"), ID: merchantID,
+		TenantID: shared, OrgID: orgA, Name: "QA-3136-ResumeScope",
+		Address: "x", ContactName: "c", ContactPhone: "1", Status: "active",
+		AdminUID: merchant3136NilUUID,
+	}).Error)
+	actor := testutil.TestActor{TenantID: shared, OrgID: nsOrg, UserID: uuid.NewString(), Role: "NAMESPACE_ADMIN", SysPerm: -1}
+
+	// 本地行锚在共享 tenant（同租户的网点员工形态）、org = 另一个 org，与请求
+	// 登录名相同但 email 不同 → 不得静默续做，必须回到 409/40901 +
+	// same_merchant=0，且不写成员/IAM、不动本地缓存。
+	peerID := uuid.NewString()
+	require.NoError(t, db.Create(&models.User{
+		ID: peerID, IAMSub: peerID, TenantID: shared, OrgID: orgB,
+		Username: "qa-3136-tenant-peer", Name: "同租户网点员工", Status: "pending",
+	}).Error)
+	stubPeer := newIAM3136(t, allBindsOK3136, services.User{
+		ID: peerID, Username: "qa-3136-tenant-peer", Name: "同租户网点员工",
+		Email: "peer@example.test", Status: "active",
+	})
+	respPeer := addMember3136(t, actor, merchantID,
+		`{"new_users":[{"username":"qa-3136-tenant-peer","name":"X","email":"qa-3136-tenant-peer-request@example.test","auto_generate":true,"role":"merchant_admin"}]}`)
+	peerSameMerchant := -1
+	if list := jsonList3136(t, respPeer.body, "data", "conflicts"); len(list) > 0 {
+		if entry, ok := list[0].(map[string]interface{}); ok {
+			switch v := entry["same_merchant"].(type) {
+			case bool:
+				if v {
+					peerSameMerchant = 1
+				} else {
+					peerSameMerchant = 0
+				}
+			case float64:
+				peerSameMerchant = int(v)
+			}
+		}
+	}
+	var peerAfter models.User
+	peerUntouched := 0
+	if err := db.Where("id = ?", peerID).First(&peerAfter).Error; err == nil && peerAfter.Status == "pending" {
+		peerUntouched = 1
+	}
+	var peerMembers int64
+	require.NoError(t, db.Model(&models.MerchantMember{}).
+		Where("merchant_id = ? AND user_id = ?", merchantID, peerID).Count(&peerMembers).Error)
+
+	tok3136(t, "TENANT_PEER_STATUS", respPeer.status)
+	tok3136(t, "TENANT_PEER_CODE", respPeer.code)
+	tok3136(t, "TENANT_PEER_SAME_MERCHANT", peerSameMerchant)
+	tok3136(t, "TENANT_PEER_MEMBERS", int(peerMembers))
+	tok3136(t, "TENANT_PEER_IAM_WRITES", stubPeer.writeCount())
+	tok3136(t, "TENANT_PEER_LOCAL_UNTOUCHED", peerUntouched)
+
+	require.Equal(t, http.StatusConflict, respPeer.status, respPeer.raw)
+	assert.Equal(t, 40901, respPeer.code, respPeer.raw)
+	assert.Equal(t, 0, peerSameMerchant, "同租户其它 org 的账号不得被静默续做为本商户成员")
+	assert.EqualValues(t, 0, peerMembers, "该账号不得被加进本商户成员表")
+	assert.Equal(t, 0, stubPeer.writeCount(), "拒绝路径不得写 IAM")
+	assert.Equal(t, 1, peerUntouched, "拒绝路径不得改写本地缓存状态")
+}
+
+// TestMerchantAddMemberCorruptIAM3136 covers the plan's corrupted-input rule
+// (R1 audit Bug 2 + the rescan coverage the audit asked for):
+//
+// (a) a list envelope with neither `users` nor `data` is NOT an empty page: the
+//
+//	pre-check must log its explicit WARN and fall back to creating the account;
+//
+// (b) a POST → /api/v1/users 409 without an id must be re-scanned into a typed
+//
+//	conflict (409/40901) instead of an opaque error string.
+func TestMerchantAddMemberCorruptIAM3136(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	shared, orgA, nsOrg := uuid.NewString(), uuid.NewString(), uuid.NewString()
+
+	newMerchant := func(name string) string {
+		id := uuid.NewString()
+		require.NoError(t, db.Create(&models.Merchant{
+			Code: testfixtures.UniqueCode("M"), ID: id,
+			TenantID: shared, OrgID: orgA, Name: name,
+			Address: "x", ContactName: "c", ContactPhone: "1", Status: "active",
+			AdminUID: merchant3136NilUUID,
+		}).Error)
+		return id
+	}
+	actor := testutil.TestActor{TenantID: shared, OrgID: nsOrg, UserID: uuid.NewString(), Role: "NAMESPACE_ADMIN", SysPerm: -1}
+
+	// (a) 损坏的列表信封 → 显式 WARN + 继续创建（禁止当成「无冲突」）
+	stubCorrupt := newIAM3136(t, allBindsOK3136)
+	stubCorrupt.setCorruptEnvelopes(1000)
+	logs := captureLog3136(t)
+	merchantA := newMerchant("QA-3136-Corrupt")
+	respCorrupt := addMember3136(t, actor, merchantA,
+		`{"new_users":[{"username":"qa-3136-corrupt","name":"损坏信封用户","auto_generate":true,"role":"merchant_staff"}]}`)
+	corruptWarn := 0
+	if strings.Contains(logs.String(), "ListAllUsers failed, falling back to create") {
+		corruptWarn = 1
+	}
+	tok3136(t, "CORRUPT_ENVELOPE_STATUS", respCorrupt.status)
+	tok3136(t, "CORRUPT_ENVELOPE_CODE", respCorrupt.code)
+	tok3136(t, "CORRUPT_ENVELOPE_WARN", corruptWarn)
+	tok3136(t, "CORRUPT_ENVELOPE_MEMBERS", int(memberCount3136(t, merchantA)))
+
+	// (b) POST → 409 且 body 无 id → 重扫列表解析为类型化冲突（409/40901）
+	existingID := uuid.NewString()
+	stubRescan := newIAM3136(t, allBindsOK3136, services.User{
+		ID: existingID, Username: "qa-3136-rescan", Name: "已存在账号",
+		Email: "rescan@example.test", Status: "active",
+	})
+	stubRescan.setCreateStatus(http.StatusConflict)
+	// 预检读到一个损坏信封（落到创建分支），重扫才是正常列表。
+	stubRescan.setCorruptEnvelopes(1)
+	merchantB := newMerchant("QA-3136-Rescan")
+	respRescan := addMember3136(t, actor, merchantB,
+		`{"new_users":[{"username":"qa-3136-rescan","name":"X","email":"qa-3136-rescan-new@example.test","auto_generate":true}]}`)
+	rescanSameMerchant := -1
+	if list := jsonList3136(t, respRescan.body, "data", "conflicts"); len(list) > 0 {
+		if entry, ok := list[0].(map[string]interface{}); ok {
+			switch v := entry["same_merchant"].(type) {
+			case bool:
+				if v {
+					rescanSameMerchant = 1
+				} else {
+					rescanSameMerchant = 0
+				}
+			case float64:
+				rescanSameMerchant = int(v)
+			}
+		}
+	}
+	tok3136(t, "RESCAN_STATUS", respRescan.status)
+	tok3136(t, "RESCAN_CODE", respRescan.code)
+	tok3136(t, "RESCAN_SAME_MERCHANT", rescanSameMerchant)
+	tok3136(t, "RESCAN_CREATE_CALLS", stubRescan.createCount())
+	tok3136(t, "RESCAN_MEMBERS", int(memberCount3136(t, merchantB)))
+
+	require.Equal(t, http.StatusCreated, respCorrupt.status, respCorrupt.raw)
+	assert.Equal(t, 20100, respCorrupt.code, respCorrupt.raw)
+	assert.Equal(t, 1, corruptWarn, "损坏信封必须走显式 WARN，不得静默当作无冲突")
+	assert.EqualValues(t, 1, memberCount3136(t, merchantA), "WARN 后必须继续创建账号并加成员")
+
+	require.Equal(t, http.StatusConflict, respRescan.status, respRescan.raw)
+	assert.Equal(t, 40901, respRescan.code, respRescan.raw)
+	assert.Equal(t, 0, rescanSameMerchant, "409 重扫命中的是别人的账号，same_merchant 必须为 0")
+	assert.Equal(t, 1, stubRescan.createCount(), "类型化冲突前只允许一次创建尝试")
+	assert.EqualValues(t, 0, memberCount3136(t, merchantB))
 }
 
 // TestMerchantAddMemberFailure3136 covers RC3: an all-failed batch must not

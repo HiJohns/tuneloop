@@ -20,15 +20,19 @@
 #       → FIRST_STATUS / FIRST_MEMBERS / RETRY_STATUS / RETRY_CODE / RETRY_ALREADY_MEMBER
 #         / RETRY_MEMBERS / RETRY_DUP_ROWS / RETRY_IAM_CREATE_CALLS / RETRY_LIST_PAGES / R2_OK
 #   r3  docs/evidence/3136/R3-scope-conflict-resume.txt
-#       三种归属夹具（同 tenant 另一商户锚 / 登录名属于其他账号 / 本地同锚行待续做）。
-#       → OTHER_MERCHANT_* / ACCOUNT_CONFLICT_* / RESUME_* / R3_OK
+#       三种归属夹具（同 tenant 另一商户锚 / 登录名属于其他账号 / 本地同锚行待续做）
+#       + 同租户其它 org 账号负例（不得静默续做）
+#       + 损坏列表信封（显式 WARN 后继续创建）与 POST 409 重扫（类型化冲突）。
+#       → OTHER_MERCHANT_* / ACCOUNT_CONFLICT_* / RESUME_* / TENANT_PEER_*
+#         / CORRUPT_ENVELOPE_* / RESCAN_* / R3_OK
 #   r4  docs/evidence/3136/R4-failure-semantics.txt
 #       全失败 → 502/50000 + 中文 + 无 bind_errors；部分成功 → 201 + directly_added 1
 #       + bind_errors 1；`go build ./...` + 编译冒烟 + 邻居 4 例。
 #       → ALLFAIL_* / PARTIAL_* / BUILD_EXIT / COMPILE_SMOKE_EXIT / NEIGHBOR_PASS / R4_OK
 #
-# 修前基点：PRE_REF = 本单最新 `fix(issue-3136)` 提交的父提交（无 fix 提交时取 HEAD，
-#   此时未提交的改动即修复本体）。FIX_REF = 最新 fix 提交（provenance 归属）。
+# 修前基点：PRE_REF = 本单**最早** `fix(issue-3136)` 提交的父提交（即 R1 审计时被
+#   打回的原始实现；后续轮次的修复提交不得改变这个红样基点，否则 r1 的红样会变成绿样）。
+#   FIX_REF = 最新 `fix(issue-3136)` 提交（provenance 归属）。
 #
 # 约定（#3046）：
 #   * 首行 provenance（`# build=… # commit=… # dirty=…`），末行 `RESULT: PASS|FAIL`
@@ -85,7 +89,10 @@ fi
 export FIX_REF="${FIX_REF:-HEAD}"
 
 if [ -z "${PRE_REF:-}" ]; then
-  if git rev-parse --verify "${FIX_REF}^" >/dev/null 2>&1; then
+  FIX_BASE="$(git log --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null | tail -n 1)"
+  if [ -n "${FIX_BASE:-}" ] && git rev-parse --verify "${FIX_BASE}^" >/dev/null 2>&1; then
+    PRE_REF="$(git rev-parse "${FIX_BASE}^")"
+  elif git rev-parse --verify "${FIX_REF}^" >/dev/null 2>&1; then
     PRE_REF="$(git rev-parse "${FIX_REF}^")"
   else
     PRE_REF="$FIX_REF"
@@ -295,7 +302,11 @@ case "$MODE" in
   r3)
     ARTIFACT="$OUT_DIR/R3-scope-conflict-resume.txt"
     test_db_env
-    run_go_test "GOTEST" '^TestMerchantAddMemberScope3136$' "$WORK/r3.log"; RC=$?
+    # R1 审计 Bug 1/Bug 2 的回归落在同一文件的三个用例上：
+    #   TestMerchantAddMemberScope3136      —— 归属/冲突/续做
+    #   TestMerchantAddMemberResumeScope3136 —— 同租户其它 org 账号不得静默续做（Bug 1）
+    #   TestMerchantAddMemberCorruptIAM3136 —— 损坏信封 WARN + 409 重扫类型化冲突（Bug 2）
+    run_go_test "GOTEST" '^(TestMerchantAddMemberScope3136|TestMerchantAddMemberResumeScope3136|TestMerchantAddMemberCorruptIAM3136)$' "$WORK/r3.log"; RC=$?
     OTHER_STATUS="$(pick OTHER_MERCHANT_STATUS "$WORK/r3.log.clean")"
     OTHER_CODE="$(pick OTHER_MERCHANT_CODE "$WORK/r3.log.clean")"
     OTHER_INVITE="$(pick OTHER_MERCHANT_NEED_INVITE "$WORK/r3.log.clean")"
@@ -309,6 +320,21 @@ case "$MODE" in
     RESUME_CODE="$(pick RESUME_CODE "$WORK/r3.log.clean")"
     RESUME_MEMBERS="$(pick RESUME_MEMBERS "$WORK/r3.log.clean")"
     RESUME_ACTIVE="$(pick RESUME_USER_ACTIVE "$WORK/r3.log.clean")"
+    PEER_STATUS="$(pick TENANT_PEER_STATUS "$WORK/r3.log.clean")"
+    PEER_CODE="$(pick TENANT_PEER_CODE "$WORK/r3.log.clean")"
+    PEER_SAME="$(pick TENANT_PEER_SAME_MERCHANT "$WORK/r3.log.clean")"
+    PEER_MEMBERS="$(pick TENANT_PEER_MEMBERS "$WORK/r3.log.clean")"
+    PEER_WRITES="$(pick TENANT_PEER_IAM_WRITES "$WORK/r3.log.clean")"
+    PEER_UNTOUCHED="$(pick TENANT_PEER_LOCAL_UNTOUCHED "$WORK/r3.log.clean")"
+    CORRUPT_STATUS="$(pick CORRUPT_ENVELOPE_STATUS "$WORK/r3.log.clean")"
+    CORRUPT_CODE="$(pick CORRUPT_ENVELOPE_CODE "$WORK/r3.log.clean")"
+    CORRUPT_WARN="$(pick CORRUPT_ENVELOPE_WARN "$WORK/r3.log.clean")"
+    CORRUPT_MEMBERS="$(pick CORRUPT_ENVELOPE_MEMBERS "$WORK/r3.log.clean")"
+    RESCAN_STATUS="$(pick RESCAN_STATUS "$WORK/r3.log.clean")"
+    RESCAN_CODE="$(pick RESCAN_CODE "$WORK/r3.log.clean")"
+    RESCAN_SAME="$(pick RESCAN_SAME_MERCHANT "$WORK/r3.log.clean")"
+    RESCAN_CREATES="$(pick RESCAN_CREATE_CALLS "$WORK/r3.log.clean")"
+    RESCAN_MEMBERS="$(pick RESCAN_MEMBERS "$WORK/r3.log.clean")"
 
     R3_OK=1
     check OTHER_MERCHANT_STATUS 409 "$OTHER_STATUS" || R3_OK=0
@@ -324,6 +350,21 @@ case "$MODE" in
     check RESUME_CODE 20100 "$RESUME_CODE" || R3_OK=0
     check RESUME_MEMBERS 1 "$RESUME_MEMBERS" || R3_OK=0
     check RESUME_USER_ACTIVE 1 "$RESUME_ACTIVE" || R3_OK=0
+    check TENANT_PEER_STATUS 409 "$PEER_STATUS" || R3_OK=0
+    check TENANT_PEER_CODE 40901 "$PEER_CODE" || R3_OK=0
+    check TENANT_PEER_SAME_MERCHANT 0 "$PEER_SAME" || R3_OK=0
+    check TENANT_PEER_MEMBERS 0 "$PEER_MEMBERS" || R3_OK=0
+    check TENANT_PEER_IAM_WRITES 0 "$PEER_WRITES" || R3_OK=0
+    check TENANT_PEER_LOCAL_UNTOUCHED 1 "$PEER_UNTOUCHED" || R3_OK=0
+    check CORRUPT_ENVELOPE_STATUS 201 "$CORRUPT_STATUS" || R3_OK=0
+    check CORRUPT_ENVELOPE_CODE 20100 "$CORRUPT_CODE" || R3_OK=0
+    check CORRUPT_ENVELOPE_WARN 1 "$CORRUPT_WARN" || R3_OK=0
+    check CORRUPT_ENVELOPE_MEMBERS 1 "$CORRUPT_MEMBERS" || R3_OK=0
+    check RESCAN_STATUS 409 "$RESCAN_STATUS" || R3_OK=0
+    check RESCAN_CODE 40901 "$RESCAN_CODE" || R3_OK=0
+    check RESCAN_SAME_MERCHANT 0 "$RESCAN_SAME" || R3_OK=0
+    check RESCAN_CREATE_CALLS 1 "$RESCAN_CREATES" || R3_OK=0
+    check RESCAN_MEMBERS 0 "$RESCAN_MEMBERS" || R3_OK=0
     [ "$RC" = "0" ] || { info "MISMATCH go test exit=$RC"; R3_OK=0; }
 
     emit OTHER_MERCHANT_STATUS "$OTHER_STATUS"
@@ -339,6 +380,21 @@ case "$MODE" in
     emit RESUME_CODE "$RESUME_CODE"
     emit RESUME_MEMBERS "$RESUME_MEMBERS"
     emit RESUME_USER_ACTIVE "$RESUME_ACTIVE"
+    emit TENANT_PEER_STATUS "$PEER_STATUS"
+    emit TENANT_PEER_CODE "$PEER_CODE"
+    emit TENANT_PEER_SAME_MERCHANT "$PEER_SAME"
+    emit TENANT_PEER_MEMBERS "$PEER_MEMBERS"
+    emit TENANT_PEER_IAM_WRITES "$PEER_WRITES"
+    emit TENANT_PEER_LOCAL_UNTOUCHED "$PEER_UNTOUCHED"
+    emit CORRUPT_ENVELOPE_STATUS "$CORRUPT_STATUS"
+    emit CORRUPT_ENVELOPE_CODE "$CORRUPT_CODE"
+    emit CORRUPT_ENVELOPE_WARN "$CORRUPT_WARN"
+    emit CORRUPT_ENVELOPE_MEMBERS "$CORRUPT_MEMBERS"
+    emit RESCAN_STATUS "$RESCAN_STATUS"
+    emit RESCAN_CODE "$RESCAN_CODE"
+    emit RESCAN_SAME_MERCHANT "$RESCAN_SAME"
+    emit RESCAN_CREATE_CALLS "$RESCAN_CREATES"
+    emit RESCAN_MEMBERS "$RESCAN_MEMBERS"
     emit R3_OK "$R3_OK"
     [ "$R3_OK" = "1" ] || MODE_FAIL=1
     ;;
