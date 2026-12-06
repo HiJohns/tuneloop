@@ -545,11 +545,11 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 #### 成员创建失败语义与网点跨租户闸门（#3139，与 #3136 商户路径同源）
 
-**失败语义（三个端点统一）**：`directly_added` 为空且 `bind_errors` 非空（IAM bind 全部失败）→ `502` + code `50000` + 「添加成员失败：身份服务暂时不可用，请稍后重试」，响应**不含** `data` 字段（尤其不得下发 `data.bind_errors` / `data.initial_passwords`，否则调用方会按「部分成功」处理）。部分成功（`directly_added >= 1`）保持各端点既有成功码 —— `POST /api/sites/:id/members` = `201/20100`、`POST /api/admin/transit-sites/:id/members` = `200/20000`、`POST /api/admin/merchants/:id/members` = `201/20100` —— 并照常携带 `data.bind_errors`。
+**失败语义（三个端点统一）**：`directly_added` 为空且 `bind_errors` 非空（IAM bind 全部失败）→ `502` + code `50000` + 「添加成员失败：身份服务暂时不可用，请稍后重试」，响应**不含** `data` 字段（尤其不得下发 `data.bind_errors` / `data.initial_passwords`，否则调用方会按「部分成功」处理）。部分成功（`directly_added >= 1`）保持各端点既有成功码 —— `POST /api/sites/:id/members` = `201/20100`、`POST /api/admin/transit-sites/:id/members` = `200/20000`、`POST /api/admin/merchants/:id/members` = `201/20100` —— 并照常携带 `data.bind_errors`。`directly_added` 为空且 `bind_errors` 也为空 = 请求里没有可识别/可添加的条目 → 各端点既有 `400`（site/merchant `40001`、transit `40002`）；「已是成员」自 #3152 起不再落入该分支。
 
 **跨租户闸门（网点入口）**：判定 = 锚点集合 `{JWT tenant, sites.tenant_id, merchants.org_id, merchants.tenant_id}`（商户由唯一实现 `merchantForSite` 从 `sites.tenant_id → merchants.org_id` 解析；解析歧义（共享租户 ≥2 商户）或 0 行时只保留 `{JWT tenant, sites.tenant_id}` 并 fail-closed）。命中集合放行；否则 `409/40911` + `data.need_invite=true`；`users.tenant_id` 为零/空的用户一律拦截。真正跨商户文案不变。
 
-**幂等（已是成员）**：网点/中转入口仍为 `400/40001` / `40002`，与商户路径的 `already_member` 不同（对称化另立 Issue）。
+**幂等（已是成员，三端点统一）**：`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、`POST /api/admin/merchants/:id/members` 命中「已存在成员行」时一律幂等成功——状态码与 code 保持各端点既有成功码（依次 `201/20100`、`200/20000`、`201/20100`），该条目为 `{user_id, role(=既有角色), already_member: true, message(=中文提示)}`；**不**新增成员行、**不**重复调用 IAM 写接口、**不**隐式改角色（改角色走各自 `PUT` 端点）。`directly_added` 与 `bind_errors` **同时为空**（请求无可识别/可添加条目）才保持 `400/40001`（site、merchant）/ `400/40002`（transit）。（#3152 收口 #3139 D8）
 
 #### 邀请制加入（#2031 → #2216 改**定向邀请制**，一人一号）
 
@@ -7967,7 +7967,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | merchant_id | uuid | 目标商户 |
-| directly_added | array | 本次**有效**的成员条目 `{user_id, role}`；已是本商户成员时附 `already_member: true`（其余条目不带该键） |
+| directly_added | array | 本次**有效**的成员条目 `{user_id, role}`；已是本商户成员时附 `already_member: true`（其余条目不带该键）与 `message`（中文提示，三端点同形，见 §12「成员创建失败语义与网点跨租户闸门」的「三端点统一幂等」） |
 | bind_errors | array? | **仅部分成功时下发**：IAM bind 失败条目 `{user_id \| identifier, error}` |
 | initial_passwords | array? | 直接激活模式（`auto_generate` / `password` / `skip_activation`）一次性回显的初始密码 |
 | role_errors | array? | 角色模板分配失败条目 |
@@ -7975,7 +7975,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 **成功语义（#3136）**:
 - 至少 1 条 `directly_added` → `201` / `20100`（部分成功时同时带 `bind_errors`）。
-- **幂等**：重复提交同一 identifier，或目标已是本商户成员 → 仍 `201` / `20100`，该条目 `already_member=true`；**不**重复插入 `merchant_members`、**不**重复调用 IAM 写接口。
+- **幂等**：重复提交同一 identifier，或目标已是本商户成员 → 仍 `201` / `20100`，该条目 `already_member=true`；**不**重复插入 `merchant_members`、**不**重复调用 IAM 写接口。该条目另带 `message`（中文提示）；网点/中转入口同形（#3152）。
 - **同商户范围的登录名冲突**（本地已有该账号缓存、写锚 = 本商户 org、但尚无成员行）→ 按「续做」处理：刷新本地缓存（`status=active`、`deleted_at=NULL`）后完成绑定，同样 `201` / `20100`。
 
 **失败语义（#3136，全失败不得 2xx）**:

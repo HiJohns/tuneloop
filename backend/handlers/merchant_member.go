@@ -429,6 +429,8 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 				"user_id":        userID,
 				"role":           existingMember.Role,
 				"already_member": true,
+				// #3152：与 site/transit 条目同形（已是成员时带中文提示）。
+				"message": "该用户已是本商户成员，无需重复添加",
 			})
 			continue
 		}
