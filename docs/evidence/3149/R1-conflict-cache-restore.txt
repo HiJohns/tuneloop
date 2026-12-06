@@ -1,12 +1,12 @@
 # build=1.0.6d12639bc85d # commit=6d12639bc85d46d10710a24880fb5ea6d47c72d5 # dirty=false
 # PRE_REF=72dab6026ff3c0586705bbcb46cb2243143b147c FIX_REF=6d12639bc85d46d10710a24880fb5ea6d47c72d5
-# PRETEST --- FAIL: TestMerchantAddMemberConflictCacheRestore3149 (0.82s)
+# PRETEST --- FAIL: TestMerchantAddMemberConflictCacheRestore3149 (0.93s)
 # PRETEST FAIL
-# PRETEST FAIL	tuneloop-backend/handlers	1.326s
+# PRETEST FAIL	tuneloop-backend/handlers	1.527s
 # PRETEST FAIL
-# GREENTEST --- PASS: TestMerchantAddMemberConflictCacheRestore3149 (0.76s)
+# GREENTEST --- PASS: TestMerchantAddMemberConflictCacheRestore3149 (0.83s)
 # GREENTEST PASS
-# GREENTEST ok  	tuneloop-backend/handlers	1.279s
+# GREENTEST ok  	tuneloop-backend/handlers	1.380s
 # OK RED_ADD_STATUS=201
 # OK RED_USER_STATUS_ACTIVE=0
 # OK RED_USER_DELETED_NULL=0
