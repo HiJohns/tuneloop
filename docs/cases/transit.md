@@ -63,6 +63,8 @@ status: design
 
 ### 4.1 成员管理用例（#1938：与网点成员管理体验一致）
 
+> **v2 提示（#3122）**：成员添加/邀请的 create/invite 判定、字段、密码模式以 [`member-invitation-v2.md`](./member-invitation-v2.md) 为准。中转网点属平台直属分支，无商户审批环节；本节的「新建用户/绑定现有用户」两分支保留，待按 v2 字段对齐。
+
 > 入口：中转中心「中转网点」表格行「成员」→ 弹「成员管理」弹窗（复用 `frontend-pc/src/components/SiteMemberManagement.jsx`）。
 
 **UC-1 查看/搜索成员**

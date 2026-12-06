@@ -88,25 +88,34 @@ sequenceDiagram
 
 ## 邀请加入与 P3 自注册建号（#2114）
 
+> **v2 口径（#3122）**：权威用例见 [`docs/cases/member-invitation-v2.md`](../cases/member-invitation-v2.md)。本节“P3 被邀请人接受时自注册建号”是旧口径；v2 改为未注册用户在**商户审批通过时**由 tuneloop 调 IAM 建号（优先 IAM 邀请邮件设密码 / 或密码模式），邀请模式只对已注册用户。
+
 > 各级管各级：网点管理员不能直接创建/挂接非本商户成员；须经商户管理员审批后由**被邀请人本人**接受时建号（一人一号，禁止管理员代挂）。领域契约见 [organization.md](../cases/organization.md) O-02/O-04/O-05。
 
-### 三条加入链路
+### 三条加入链路（v2）
 
-| 链路 | 场景 | 结果 |
-|------|------|------|
-| **P1** | 目标已是本商户成员 | 网点管理员直接 `bind(C, role)`（beaconiam#491 bind 改角色），本地 `site_members`，通知本人 |
-| **P2** | 已注册、非本商户成员 | 网点管理员提交申请（`40311 need_apply` → `POST /sites/:id/members/apply`）→ 商户管理员审批 → 发邀请 → 本人接受 |
-| **P3** | 未注册 | 同上；`invitee_identifier` 存手机/邮箱；**本人接受时自注册建号** |
+| 链路 | 场景 | v2 结果 |
+|------|------|---------|
+| **P1** | 目标已是本商户成员 | 网点管理员直接 `bind(C, role)`，本地 `site_members`，通知本人 |
+| **P2** | 已注册、非本商户成员 | 网点管理员 lookup → invite 申请；默认商户审批 → `pending` → 本人接受 → 绑定；有 `member:add` 可免审批 |
+| **P3** | 未注册 | create 申请；默认商户审批 → **审批通过时** tuneloop 调 IAM 建号（优先邀请邮件设密码 / 或密码模式）→ `pending_activation` → 用户激活；**不再接受时自注册** |
 
-### P3 接受时建号与关系建立
+### create（P3）审批通过后的建号
 
-1. 被邀请人在移动端「我的 → 系统消息」点接受（`POST /api/user/invitations/:id/accept`，`userOptionalAuth`）
-2. 若尚未注册：按邀请的 `invitee_identifier`（手机/邮箱）自注册建号（微信优先）→ IAM `users` + 根组织 `member` 关系（A:member）
-3. 建立商户关系 `bind(B, member)`（A 关系由级联保障）
-4. 建立网点关系 `bind(C, role)` + `AssignRoleTemplate`（防止 #2032「有绑定无职能角色」缺口）
-5. 置邀请 `accepted` + 通知网点管理员
+1. 商户管理员 `approve` → tuneloop 调 IAM `CreateUser`：
+   - 有邮箱且选择邀请邮件：无密码、`skip_activation=false`、`send_notification_email=true` → IAM 发 `/confirm` 链接；
+   - 密码模式：`skip_activation=true` + 初始密码 + `force_password_change`；
+2. 本地 `users`（`iam_sub`）+ 组织绑定（A:member / B:member / C:{role}）+ `site_members` 落库；
+3. 邀请邮件模式：用户点链接设置密码 → IAM `user.activated` 回调 → 状态 `accepted`；密码模式：建号完成即 `accepted`；
+4. 失败不标记完成；IAM 建号成功但本地失败 → 补偿/孤儿记录，禁止静默。
 
-### 完整性要求（P3 建号后须满足）
+### invite（P2）接受时只绑定
+
+1. 用户在移动端「我的 → 系统消息」接受（`POST /api/user/invitations/:id/accept`）；
+2. 不创建 IAM 用户；`BindUserToOrganization` + `AssignRoleTemplate`（必须用服务身份，见 #3066）+ 本地 `site_members`；
+3. 置邀请 `accepted` + 通知网点管理员；失败不标记完成，重试幂等。
+
+### 完整性要求
 
 - [ ] IAM `users` 有记录；`user_org_relations` 含 A:member / B:member / C:{role} 三段（member 为零权限枚举角色）
 - [ ] 本地 `users`（`iam_sub` 一致）+ `site_members`（网点关联）落库

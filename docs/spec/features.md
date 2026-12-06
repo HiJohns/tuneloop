@@ -96,7 +96,8 @@
 * **人员管理**：人员列表展示，支持按姓名和网点搜索，负责人可点击跳转至人员详情。
 
 ### 6. 用户与权限
-* **用户创建**：创建用户时校验邮箱/手机号唯一性，冲突时弹出选择对话框。支持指定角色（site_member / site_admin / worker），未指定时首成员默认 site_admin，后续默认 site_member。
+* **用户创建**：创建用户时校验邮箱/手机号/登录名唯一性，冲突时弹出选择对话框。支持指定角色（site_member / site_admin / worker），未指定时首成员默认 site_admin，后续默认 site_member。
+* **成员添加/邀请（v2 #3122）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../cases/member-invitation-v2.md)。lookup 分 create（未注册，审批后 IAM 建号，有邮箱默认邀请邮件设密码）与 invite（已注册，接受后绑定）；默认需商户审批，`member:add` 可授予网点管理员免审批；同商户邀请免审批；一人可属于多个商户；员工申请表单不含照片。
 * **用户编辑**：编辑用户信息，归属网点下拉框采用树状展示。
 * **冲突处理**：唯一性冲突时提供选择对话框，支持"继续创建"或"选择已有用户"。
 * **状态同步**：用户页面"从 IAM 同步"按钮同步 name、email、phone、role、status 到本地；新建用户默认 status=pending 与 IAM 一致。

@@ -559,23 +559,27 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 #### 邀请与成员申请（#2114，各级管各级）
 
+> **v2 口径（#3122）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。旧 `{identifier, role, note}` + “P3 接受时自注册”口径待迁移；以 v2 为准：lookup 分 create/invite，默认商户审批，`member:add` 可免审批，create 审批后建 IAM 用户（邀请邮件/密码），invite 接受后仅绑定。
+
 > **前置**：beaconiam#491（各级解绑 / customer 挂载 / bind 改角色 / 删用户收紧 / 登录上下文统一）。
 
 | 端点 | 组 | 说明 |
 |------|----|------|
-| `POST /api/sites/:id/members/apply` | `site_admin` | 网点管理员为**非本商户成员**（P2/P3）提交加入申请 `{identifier, role, note}` → 20100；已是本商户成员应改用直接添加。**#2934**：这是 `site_admin` 唯一的成员入口——`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send` 对其返回 `403/40301`（见 §10.18.1「业务角色门控」）；`POST /api/sites/:id/members` 的 `new_users` 分支返回 `40311/need_apply`、`user_ids`（P1）仍允许 |
+| `POST /api/sites/:id/members/lookup` | `site_admin`（或 `member:add`） | v2：按 `{identifier}` 返回 `{result: not_found|existing_outside_merchant|existing_same_merchant, user, requires_approval, can_add}`；多命中/手机号与邮箱命中不同用户 → `40900`；用于驱动 create/invite 表单 |
+| `POST /api/sites/:id/members/apply` | `site_admin`（或 `member:add`） | v2：`{identifier, mode, name, username, email, phone, position, bio, role, note, password_mode, password?, force_password_change?}` → 20100；`not_found` 为 create（审批后 IAM 建号/邀请邮件），已注册为 invite（接受后绑定）；默认 `pending_approval`，有 `member:add` 时免审批；已是本商户成员应改用邀请/直接添加；详见 v2 文档 |
 | `GET /api/admin/invites?status=&site_id=` | `member:invite` | 邀请管理列表（提交网点 / 对象 / 邮件 / 职位 / 时间 / 状态） |
 | `GET /api/admin/invites/pending-count` | `member:invite` | 待审批数（人员管理徽标） |
-| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意 → 发邀请（P3 在被邀请人接受时**自注册**建号） |
+| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意：create 模式调 IAM 建号（有邮箱默认 IAM 邀请邮件 `skip_activation=false`，无密码；否则密码模式），状态 `pending_activation`/`accepted`；invite 模式转 `pending` 并发邀请 |
+| `POST /api/admin/invites/:id/resend` | `member:invite` | 重发 IAM 邀请邮件/激活提醒（`pending_activation`）；失败显式，不改状态 |
 | `POST /api/admin/invites/:id/reject` | `member:invite` | 商户管理员拒绝（带原因）→ 通知申请人 |
 | `POST /api/admin/merchants/:id/invites` | `member:invite` | 直接邀请加入商户 / 商户直属员工 |
 | `POST /api/admin/platform-staff/invites` | `system_admin` | 平台直属成员邀请 |
 
-- **状态机**：`pending_approval →(商户同意) pending →(被邀请人接受) accepted`；`rejected`（商户或被邀请人）；`expired`（72h）；`cancelled`
-- **权限**：`member:invite`（cus_perm bit 30，商户管理员默认，可授予商户直属 staff）；申请提交为网点管理员
+- **状态机（v2）**：create `pending_approval →(同意) pending_activation →(用户设密码/激活) accepted` 或密码模式直接 `accepted`；invite `pending_approval →(同意) pending →(接受) accepted`；免审批时跳过 `pending_approval`；商户拒绝 → `abandoned`；用户拒绝 → `rejected`；超时（72h）→ `expired`；`cancelled`
+- **权限**：审批/邀请 `member:invite`（cus_perm bit 30，商户管理员默认）；免审批添加 `member:add`（新增 bit 31，默认关闭，可由商户管理员授予 `site_admin`）；申请提交为网点管理员
 - **各级管各级**：网点解绑仅解绑本级；商户「开除」= 解绑商户级并级联解绑其全部网点；删除用户仅系统管理员
-- **P3 未注册**：接受邀请时自注册建号，再建立 `A:member(+customer)` / `B:member` / `C:{role}`
-- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status` 增 `pending_approval/expired/cancelled`）
+- **新建模式（v2）**：审批通过时由 tuneloop 调 IAM 建号（邀请邮件/密码），再绑定 `A:member(+customer)` / `B:member` / `C:{role}`；不再“接受时自注册”
+- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status`；v2 增 `mode`、`request_payload`、`password_mode`、`password_ciphertext`、`force_password_change`、`iam_user_id`、`activated_at`，`status` 增 `pending_activation/abandoned`）
 
 #### 身份前置与待提交订单契约（#2037 / #2039 / #2040 / #2041）
 
@@ -7270,7 +7274,7 @@ GET /api/admin/dashboard/near-transfers
   - `user_ids`（P1：已是本商户成员）→ 允许直接绑定（`201`）；非本商户成员 → `40311`。
 - `merchant_admin` / `system_admin` / `platform_staff` / 未知角色不受本门控影响（既有 #2766 可见组织守卫继续作为纵深防御）。
 
-**网点管理员唯一的成员入口**：`POST /api/sites/:id/members/apply`（`{identifier, role, note}` → `20100`，`status=pending_approval`），由商户管理员经 `POST /api/admin/invites/:id/approve` 审批后发邀请。
+**网点管理员成员入口（v2）**：先 `POST /api/sites/:id/members/lookup`，再 `POST /api/sites/:id/members/apply`（create/invite 按 lookup 分流）；默认 `pending_approval`，由商户管理员经 `POST /api/admin/invites/:id/approve` 审批；授予 `member:add` 后可免审批直接 `pending_activation`/`pending`。
 
 **密码设置场景**:
 

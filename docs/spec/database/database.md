@@ -153,6 +153,44 @@
 - `idx_site_members_site` (site_id, user_id)
 - `idx_site_members_user` (user_id, site_id)
 
+### 2.3.1 staff_invites - 成员申请/邀请表（v2 #3122）
+
+**说明**: 网点管理员申请、商户管理员审批、用户接受/激活的统一记录；create（新建账号）与 invite（邀请已有账号）共用一张表，以 `mode` 区分。
+
+| 字段名 | 类型 | 约束 | 说明 |
+|--------|------|------|------|
+| id | UUID | PK | 主键 |
+| tenant_id | UUID | INDEX, NOT NULL | 商户/平台租户 org |
+| org_id | UUID | NOT NULL | 目标组织（商户根/网点 org） |
+| site_id | UUID | INDEX, NULL | 网点级邀请；商户/平台级为 NULL |
+| kind | VARCHAR(20) | NOT NULL | site_member / merchant_member / merchant_staff / platform_staff |
+| mode | VARCHAR(20) | NOT NULL, DEFAULT 'invite' | v2：create（新建账号）/ invite（邀请已有账号） |
+| invitee_user_id | UUID | INDEX, NULL | 已注册用户本地 ID；create 模式为 NULL |
+| invitee_identifier | VARCHAR(255) | | 手机号/邮箱 |
+| invitee_name | VARCHAR(255) | | 申请时姓名 |
+| role | VARCHAR(20) | NOT NULL | 主角色 |
+| status | VARCHAR(32) | NOT NULL, DEFAULT 'pending_approval' | `pending_approval` / `pending_activation` / `pending` / `accepted` / `abandoned` / `rejected` / `expired` / `cancelled` |
+| code | VARCHAR(32) | UNIQUE | 邀请码/接受凭证 |
+| requested_by | UUID | INDEX, NULL | 提交申请的网点管理员 |
+| approved_by / approved_at | UUID / TIMESTAMP | NULL | 商户审批留痕 |
+| reject_reason | TEXT | | 拒绝原因 |
+| request_payload | JSONB | | v2：create 字段（姓名/登录名/邮箱/手机/职位/简介等），**不含密码** |
+| password_mode | VARCHAR(20) | | `email_invite` / `auto` / `manual` |
+| password_ciphertext | TEXT | | `auto`/`manual` 时的加密密文；审批/激活后清除；禁止明文 |
+| force_password_change | BOOLEAN | DEFAULT false | 首次登录强制改密 |
+| iam_user_id | UUID | NULL | 审批通过后 IAM 用户 ID |
+| activated_at | TIMESTAMP | NULL | 邀请邮件激活/密码模式完成时间 |
+| expires_at | TIMESTAMP | NOT NULL | 邀请/激活有效期（默认 72h） |
+| accepted_by / accepted_at | UUID / TIMESTAMP | NULL | 邀请接受留痕 |
+| created_at / updated_at | TIMESTAMP | | 时间戳 |
+
+**索引/约束**:
+- `idx_staff_invites_tenant_status` (tenant_id, status)
+- `idx_staff_invites_site` (site_id)
+- `idx_staff_invites_invitee` (invitee_user_id)
+- 同网点 + 同 identifier + 活跃状态（pending_approval/pending_activation/pending）唯一（由 handler 去重 + 部分唯一索引兜底）
+- `password_ciphertext` 仅服务端可解密；日志/响应/证据禁止输出
+
 ### 2.4 categories - 乐器分类表
 
 | 字段名 | 类型 | 约束 | 说明 |
