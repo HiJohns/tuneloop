@@ -1,0 +1,44 @@
+# build=1.0.8f9bbc1743f9 # commit=8f9bbc1743f9b50ee39d67c80eab8edd30fcf493 # dirty=false
+# GOTEST --- PASS: TestMerchantAddMemberFailure3136 (0.82s)
+# GOTEST PASS
+# GOTEST ok  	tuneloop-backend/handlers	1.370s
+# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-b82a6bed at_ms=1796581343198 wait_ms=-17
+# BUILD [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-b82a6bed wait_ms=-17
+# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796581356240 hold_ms=13042
+# SMOKE # github.com/mattn/go-sqlite3
+# SMOKE ok  	tuneloop-backend/handlers	0.620s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services	0.017s [no tests to run]
+# NEIGHBOR --- PASS: TestMerchantMembers_ListAnchoredToMerchantOrg_2274 (0.80s)
+# NEIGHBOR --- PASS: TestMerchantMembers_AddAnchoredToMerchantOrg_2274 (0.67s)
+# NEIGHBOR --- PASS: TestMerchantAddMemberCrossTenantBlocked_2428 (0.65s)
+# NEIGHBOR --- PASS: TestSiteAddMemberCrossTenantBlocked_2428 (0.64s)
+# NEIGHBOR PASS
+# NEIGHBOR ok  	tuneloop-backend/handlers	3.309s
+# OK ALLFAIL_STATUS=502
+# OK ALLFAIL_CODE=50000
+# OK ALLFAIL_MSG_CJK=1
+# OK ALLFAIL_BIND_ERRORS_FIELD=0
+# OK ALLFAIL_MEMBERS=0
+# OK PARTIAL_STATUS=201
+# OK PARTIAL_CODE=20100
+# OK PARTIAL_DIRECT=1
+# OK PARTIAL_BIND_ERRORS=1
+# OK PARTIAL_MEMBERS=1
+# OK BUILD_EXIT=0
+# OK COMPILE_SMOKE_EXIT=0
+# OK NEIGHBOR_PASS=4
+ALLFAIL_STATUS=502
+ALLFAIL_CODE=50000
+ALLFAIL_MSG_CJK=1
+ALLFAIL_BIND_ERRORS_FIELD=0
+ALLFAIL_MEMBERS=0
+PARTIAL_STATUS=201
+PARTIAL_CODE=20100
+PARTIAL_DIRECT=1
+PARTIAL_BIND_ERRORS=1
+PARTIAL_MEMBERS=1
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+NEIGHBOR_PASS=4
+R4_OK=1
+RESULT: PASS

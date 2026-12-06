@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3136,
+  "build": "1.0.8f9bbc1743f9",
+  "commit": "8f9bbc1743f9b50ee39d67c80eab8edd30fcf493",
+  "dirty": false,
+  "plan_sha256": "49792f4bbe72d11868327e90aa1ef6f1e1153ffdc5263789b6f91979c453d755",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3136.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3136/R1-add-admin-redgreen.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RED_ADD_STATUS=409`、`RED_ADD_CODE=40911`、`RED_MEMBERS=0`、`GREEN_ADD_STATUS=201`、`GREEN_ADD_CODE=20100`、`GREEN_MEMBERS=1`、`GREEN_MEMBER_ANCHOR_OK=1`、`GREEN_USER_ANCHOR_OK=1`、`GREEN_ADMIN_UID_UNCHANGED=1`、`GREEN_IAM_BIND_ORG_OK=1`、`R1_OK=1`；末行 `RESULT: PASS`",
+      "actual": "RED_ADD_STATUS=409; RED_ADD_CODE=40911; RED_MEMBERS=0; GREEN_ADD_STATUS=201; GREEN_ADD_CODE=20100; GREEN_MEMBERS=1; GREEN_MEMBER_ANCHOR_OK=1; GREEN_USER_ANCHOR_OK=1; GREEN_ADMIN_UID_UNCHANGED=1; GREEN_IAM_BIND_ORG_OK=1; R1_OK=1",
+      "expected": "11 个 token 全为期望值且 `R1_OK` 为 1",
+      "negative": "红样不再是 409（`RED_ADD_STATUS` 取 201）或绿样仍 409 → `R1_OK` 取 0；`admin_uid` 被改写 → `GREEN_ADMIN_UID_UNCHANGED` 取 0",
+      "negative_result": "未触发：修前 handler 实测 RED_ADD_STATUS=409 / RED_ADD_CODE=40911 / RED_MEMBERS=0（红样确以 409 失败，非 201）；修后 GREEN_ADMIN_UID_UNCHANGED=1 说明 admin_uid 未被改写；GREEN_IAM_BIND_ORG_OK=1 说明 bind 打到商户 org 而非共享 tenant。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3136.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3136/R2-retry-idempotent.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FIRST_STATUS=201`、`FIRST_MEMBERS=1`、`RETRY_STATUS=201`、`RETRY_CODE=20100`、`RETRY_ALREADY_MEMBER=1`、`RETRY_MEMBERS=1`、`RETRY_DUP_ROWS=0`、`RETRY_IAM_CREATE_CALLS=1`、`RETRY_LIST_PAGES=2`、`R2_OK=1`；末行 `RESULT: PASS`",
+      "actual": "FIRST_STATUS=201; FIRST_MEMBERS=1; RETRY_STATUS=201; RETRY_CODE=20100; RETRY_ALREADY_MEMBER=1; RETRY_MEMBERS=1; RETRY_DUP_ROWS=0; RETRY_IAM_CREATE_CALLS=1; RETRY_LIST_PAGES=2; R2_OK=1",
+      "expected": "10 个 token 全为期望值且 `R2_OK` 为 1",
+      "negative": "列表只读 1 页（`RETRY_LIST_PAGES` 取 1）或第二次仍创建账号（`RETRY_IAM_CREATE_CALLS` 取 2）→ `R2_OK` 取 0；重复插入成员（`RETRY_DUP_ROWS` 取 1）→ `R2_OK` 取 0",
+      "negative_result": "未触发：RETRY_LIST_PAGES=2 说明预检确实翻到第 2 页；RETRY_IAM_CREATE_CALLS=1 说明第二次没有再建账号；RETRY_DUP_ROWS=0 且 RETRY_MEMBERS=1 说明没有重复插入；RETRY_STATUS=201 说明已是成员没有返回 400/409。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3136.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3136/R3-scope-conflict-resume.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `OTHER_MERCHANT_STATUS=409`、`OTHER_MERCHANT_CODE=40911`、`OTHER_MERCHANT_NEED_INVITE=1`、`OTHER_MERCHANT_MEMBERS=0`、`OTHER_MERCHANT_IAM_WRITES=0`、`ACCOUNT_CONFLICT_STATUS=409`、`ACCOUNT_CONFLICT_CODE=40901`、`ACCOUNT_CONFLICT_SAME_MERCHANT=0`、`ACCOUNT_CONFLICT_MEMBERS=0`、`RESUME_STATUS=201`、`RESUME_CODE=20100`、`RESUME_MEMBERS=1`、`RESUME_USER_ACTIVE=1`、`R3_OK=1`；末行 `RESULT: PASS`",
+      "actual": "OTHER_MERCHANT_STATUS=409; OTHER_MERCHANT_CODE=40911; OTHER_MERCHANT_NEED_INVITE=1; OTHER_MERCHANT_MEMBERS=0; OTHER_MERCHANT_IAM_WRITES=0; ACCOUNT_CONFLICT_STATUS=409; ACCOUNT_CONFLICT_CODE=40901; ACCOUNT_CONFLICT_SAME_MERCHANT=0; ACCOUNT_CONFLICT_MEMBERS=0; RESUME_STATUS=201; RESUME_CODE=20100; RESUME_MEMBERS=1; RESUME_USER_ACTIVE=1; R3_OK=1",
+      "expected": "14 个 token 全为期望值且 `R3_OK` 为 1",
+      "negative": "同 tenant 另一商户锚用户被放行（`OTHER_MERCHANT_STATUS` 取 201）→ `R3_OK` 取 0；真冲突被幂等化（`ACCOUNT_CONFLICT_STATUS` 取 201）→ `R3_OK` 取 0；续做未刷新缓存（`RESUME_USER_ACTIVE` 取 0）→ `R3_OK` 取 0",
+      "negative_result": "未触发：OTHER_MERCHANT_STATUS=409 + OTHER_MERCHANT_CODE=40911 说明谓词没有放宽成「同 tenant 一律放行」；OTHER_MERCHANT_IAM_WRITES=0 说明拒绝路径没有写 IAM；ACCOUNT_CONFLICT_STATUS=409 / ACCOUNT_CONFLICT_CODE=40901 说明真冲突没有被幂等化；RESUME_USER_ACTIVE=1 说明续做刷新了本地缓存。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3136.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3136/R4-failure-semantics.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ALLFAIL_STATUS=502`、`ALLFAIL_CODE=50000`、`ALLFAIL_MSG_CJK=1`、`ALLFAIL_BIND_ERRORS_FIELD=0`、`ALLFAIL_MEMBERS=0`、`PARTIAL_STATUS=201`、`PARTIAL_CODE=20100`、`PARTIAL_DIRECT=1`、`PARTIAL_BIND_ERRORS=1`、`PARTIAL_MEMBERS=1`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`NEIGHBOR_PASS=4`、`R4_OK=1`；末行 `RESULT: PASS`",
+      "actual": "ALLFAIL_STATUS=502; ALLFAIL_CODE=50000; ALLFAIL_MSG_CJK=1; ALLFAIL_BIND_ERRORS_FIELD=0; ALLFAIL_MEMBERS=0; PARTIAL_STATUS=201; PARTIAL_CODE=20100; PARTIAL_DIRECT=1; PARTIAL_BIND_ERRORS=1; PARTIAL_MEMBERS=1; BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0; NEIGHBOR_PASS=4; R4_OK=1",
+      "expected": "14 个 token 全为期望值且 `R4_OK` 为 1",
+      "negative": "全失败仍 2xx（`ALLFAIL_STATUS` 取 201）→ `R4_OK` 取 0；部分成功被改成非 2xx（`PARTIAL_STATUS` 取 502）→ `R4_OK` 取 0；编译或邻居失败（`BUILD_EXIT`/`COMPILE_SMOKE_EXIT` 非 0、`NEIGHBOR_PASS` 小于 4）→ `R4_OK` 取 0",
+      "negative_result": "未触发：ALLFAIL_STATUS=502 说明全失败不再是 2xx；PARTIAL_STATUS=201 说明部分成功仍是 2xx 契约；BUILD_EXIT=0 / COMPILE_SMOKE_EXIT=0 / NEIGHBOR_PASS=4 说明编译与邻居 4 例未转红。",
+      "pass": true
+    }
+  ]
+}
