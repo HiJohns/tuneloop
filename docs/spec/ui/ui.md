@@ -1667,9 +1667,13 @@ API 来源：
 
 为容纳该提示，内容区底部留白同步放大：单件 `pb-28 → pb-44`（weapp `112 → 176`）、批量 `pb-28 → pb-36`（weapp `112 → 144`）。
 
-**样式**: 下单页物流费提示在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前），与协议提示共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同；H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 逐项一致（#3081 同时消除了 H5 原 16px 默认字号的漂移）。
+**样式**: 三处辅助说明文案（下单页物流费提示、支付页物流费提示、归还页归还提醒）共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同：
 
-**归还页（未纳入 #3081）**: `ReturnConfirm.jsx` 的归还物流提醒在订单信息卡之后，仍为 `text-red-500`（`#ef4444`）中等字重、未显式设置字号（沿用默认），不随下单页口径变更；待同族辅助文案口径收口（#3084）后同步改写本行。
+- 下单页（`pages/Checkout.jsx` H5 与 `pages-weapp/Checkout.jsx` weapp）在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前）用 `NOTICE_WARNING`；协议提示用 `NOTICE_LEGAL`（居中）；H5 与 weapp 逐项一致（#3081 同时消除了 H5 原 16px 默认字号的漂移）；
+- 支付页（weapp `pages-weapp/payment/Payment.jsx` 租赁支付「费用明细」块内合计行之后）用 `NOTICE_WARNING`；
+- 归还页（`pages/ReturnConfirm.jsx`，共享实现即 H5 + weapp 两端，订单信息卡之后）用 `NOTICE_WARNING`，留白由所在卡片 `p-4` 提供，`marginTop` 置 0。
+
+历史形态（旧 Tailwind 红字类、旧十六进制红、未设字号的默认字号、`18px` 行高）已不再用于上述三处（#3081 / #3084）。
 
 **收货地址提交与保存（#2774）**: 下单页「使用新地址 + 勾选『设置为我的收货地址』」是核心下单流程里用户可见的承诺，必须**先校验、再保存、失败可见**（H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 两副本**同口径**，判断逻辑唯一实现在 `frontend-mobile/src/utils/addressFlow.mjs`）：
 
