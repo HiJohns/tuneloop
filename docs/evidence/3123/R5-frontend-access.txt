@@ -1,0 +1,41 @@
+# build=1.0.051901b7423c # commit=051901b7423c9c76e2ef1a2eb72817399493095c # dirty=false
+GENERATED_AT_HEAD=051901b7423c9c76e2ef1a2eb72817399493095c
+FIX_REF=051901b7423c9c76e2ef1a2eb72817399493095c
+# 位图来源（Go 侧真实注册表 + 真实角色模板）：
+CUSPERM_MAPPING_JSON={"appeal:create":10,"appeal:handle":12,"a
+# Subtest: site_member 不可见
+ok 3 - site_member 不可见
+  ---
+  duration_ms: 6.923896
+  ...
+# Subtest: merchant_admin 可见（正例，避免过度收紧）
+ok 4 - merchant_admin 可见（正例，避免过度收紧）
+  ---
+  duration_ms: 0.475945
+  ...
+# Subtest: App.jsx 的菜单项与路由守卫引用同一常量（接线计数 = 2）
+ok 5 - App.jsx 的菜单项与路由守卫引用同一常量（接线计数 = 2）
+  ---
+  duration_ms: 3.119358
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 826.211791
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796565094600 hold_ms=2161
+# （日志取值已打码；token 由 emit 统一输出）
+MENU_SITE_ADMIN_ALLOWED=0
+MENU_SITE_MEMBER_ALLOWED=0
+MENU_MERCHANT_ADMIN_ALLOWED=1
+PROTECTED_ROUTE_WIRED=2
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,48 @@
+# build=1.0.051901b7423c # commit=051901b7423c9c76e2ef1a2eb72817399493095c # dirty=false
+GENERATED_AT_HEAD=051901b7423c9c76e2ef1a2eb72817399493095c
+FIX_REF=051901b7423c9c76e2ef1a2eb72817399493095c
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-eaae57d4 at_ms=1796564964826 wait_ms=1083
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-eaae57d4 wait_ms=1083
+[WARNING] No .env file found in common paths
+=== RUN   TestTechnicianGuard3123_Bitmap
+    technician_guard_3123_test.go:111: MEMBER_INVITE_BIT=<emit>
+    technician_guard_3123_test.go:133: SITE_ADMIN_HAS_MEMBER_INVITE=<emit>
+    technician_guard_3123_test.go:134: SITE_MEMBER_HAS_MEMBER_INVITE=<emit>
+    technician_guard_3123_test.go:135: MERCHANT_ADMIN_HAS_MEMBER_INVITE=<emit>
+    technician_guard_3123_test.go:139: SITE_ADMIN_CUSPERM=<emit>
+    technician_guard_3123_test.go:140: SITE_MEMBER_CUSPERM=<emit>
+    technician_guard_3123_test.go:141: MERCHANT_ADMIN_CUSPERM=<emit>
+    technician_guard_3123_test.go:142: SITE_ADMIN_SYSPERM=<emit>
+    technician_guard_3123_test.go:143: SITE_MEMBER_SYSPERM=<emit>
+    technician_guard_3123_test.go:144: MERCHANT_ADMIN_SYSPERM=<emit>
+    technician_guard_3123_test.go:150: CUSPERM_MAPPING_JSON={"appeal:create":10,"appeal:handle":12,"appeal:read":11,"attribute:manage":19,"audit_log:read":13,"banner:manage":20,"category:manage":18,"instrument:create":0,"instrument:delete":3,"instrument:maintain":5,"instrument:media_delete":17,"instrument:media_display":16,"instrument:media_upload":15,"instrument:price":4,"instrument:price_config":14,"instrument:read":1,"instrument:update":2,"mall_image:manage":31,"member:invite":30,"membership:manage":25,"order:cancel":9,"order:create":6,"order:read":7,"order:update":8,"points:manage":24,"promo:manage":22,"promo:override":23,"rebate:manage":21,"repair:accept":29,"repair:complete":28,"repair:read":26,"repair:start":27}
+--- PASS: TestTechnicianGuard3123_Bitmap (0.00s)
+=== RUN   TestTechnicianGuard3123_Denied
+    technician_guard_3123_test.go:172: ARCHIVE_DENIED_40305=<emit>
+--- PASS: TestTechnicianGuard3123_Denied (0.00s)
+PASS
+ok  	tuneloop-backend/middleware	0.037s
+ZERO_CASE_GUARD_LOG=/home/coder/.cache/tuneloop-build/issue-3123/tmp/gtg/go-test.dW18Ml.log
+TESTS_EXECUTED=<emit>
+TESTS_PASSED=<emit>
+TESTS_SKIPPED=<emit>
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796564969157 hold_ms=4331
+TESTS_EXECUTED=<emit>
+TESTS_PASSED=<emit>
+TESTS_SKIPPED=<emit>
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+# （日志取值已打码；token 由 emit 统一输出）
+MEMBER_INVITE_BIT=30
+SITE_ADMIN_HAS_MEMBER_INVITE=0
+SITE_MEMBER_HAS_MEMBER_INVITE=0
+MERCHANT_ADMIN_HAS_MEMBER_INVITE=1
+ARCHIVE_DENIED_40305=2
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

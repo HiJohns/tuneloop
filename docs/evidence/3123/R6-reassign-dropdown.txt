@@ -1,0 +1,19 @@
+# build=1.0.051901b7423c # commit=051901b7423c9c76e2ef1a2eb72817399493095c # dirty=false
+GENERATED_AT_HEAD=051901b7423c9c76e2ef1a2eb72817399493095c
+FIX_REF=051901b7423c9c76e2ef1a2eb72817399493095c
+# 转派下拉数据源（frontend-pc/src/pages/admin/repair/MerchantRepairList.jsx）
+148:    technicianApi.options({ status: 'active' }).then(r => {
+351:          options={reassignTechs.map(t => ({ value: t.id, label: t.name || t.id }))}
+# api.js 选项端点声明（frontend-pc/src/services/api.js）
+537:  options: (params = {}) => api.get('/technician-options', { params }),
+# 选项端点调用数：1（期望 1）；档案端点残留：0（期望 0）
+# 下拉 value 取 id：1（期望 1）
+REASSIGN_OPTIONS_CALLS=1
+REASSIGN_ARCHIVE_CALLS=0
+REASSIGN_VALUE_FIELD_OK=1
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
