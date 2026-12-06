@@ -1,11 +1,11 @@
-# build=1.0.8f92af265 # commit=8f92af2656c64c4b964c19889e0a7a7f9170f213 # dirty=false
-GENERATED_AT_HEAD=8f92af2656c64c4b964c19889e0a7a7f9170f213
+# build=1.0.d0a4d8f63 # commit=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772 # dirty=false
+GENERATED_AT_HEAD=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772
 BATCH=2026-12-03-2949
 COMMAND=cd backend && go build ./... && go test ./... -count=1 -timeout 40m -p 1
 FULL_SUITE_EXIT=0
 FAIL_COUNT=0
 PANIC_COUNT=0
-DURATION_SEC=960
+DURATION_SEC=925
 TIMEOUT=45m
 BASELINE=origin/develop
 BASELINE_FAIL_COUNT=5
