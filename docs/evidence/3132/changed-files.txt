@@ -7,7 +7,6 @@ docs/evidence/3132/R2-tests.txt
 docs/evidence/3132/R3-build.txt
 docs/evidence/3132/R4-baseline.txt
 docs/evidence/3132/changed-files.txt
-docs/evidence/3132/claim-base.json
 docs/evidence/3132/evidence.json
 docs/evidence/3132/plan.md
 docs/evidence/3132/work-summary.md

@@ -23,8 +23,8 @@
       "assert": "exit 0；首行 provenance；含 `P2_SITES_TOTAL=8`、`P2_SITES_CJK=8`、`P2_SITES_ASCII=0`、`BEFORE_ASCII_OCC=9`、`AFTER_ASCII_OCC=1`、`OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII=1`、`SCAN_NEWKEYS=0`、`SCAN_NEW_ASCII=0`、`SCAN_NEW_EXPR=0`、`SCAN_PARSE_ERROR=0`、`SCAN_CHECK_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "P2_SITES_TOTAL=8; P2_SITES_CJK=8; P2_SITES_ASCII=0; BEFORE_ASCII_OCC=9; AFTER_ASCII_OCC=1; OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII=1; SCAN_NEWKEYS=0; SCAN_NEW_ASCII=0; SCAN_NEW_EXPR=0; SCAN_PARSE_ERROR=0; SCAN_CHECK_EXIT=0",
       "expected": "PASS（11 token 全为期望值）",
-      "negative": "漏译任一站点 → `P2_SITES_ASCII` 大于 0 且 `P2_SITES_CJK` 小于 8；顺手改 `ResolveAppeal` → `OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII` 归零且 `AFTER_ASCII_OCC` 小于 1；把英文搬到 `data`/变量形态 → `SCAN_NEW_ASCII` 大于 0；5xx 写成「中文 + err.Error()」→ `SCAN_NEW_EXPR` 大于 0；未跑扫描 → `SCAN_CHECK_EXIT` 非 0",
-      "negative_result": "负例未触发：漏译任一站点会令 P2_SITES_ASCII>0 / P2_SITES_CJK<8（实测 0 / 8）；顺手改冻结的 ResolveAppeal 会令 OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII=0 且 AFTER_ASCII_OCC<1（实测 1 / 1）；把英文搬到 data 或变量形态会令 SCAN_NEW_ASCII>0（实测 0）；5xx 写成「中文 + err.Error()」会令 SCAN_NEW_EXPR>0（实测 0）；未跑扫描会令 SCAN_CHECK_EXIT 非 0（实测 0，全仓 CURRENT_TOTAL=959 / NEW=0 / REMOVED=0）。",
+      "negative": "漏译任一站点 → `P2_SITES_ASCII` 大于 0；改到冻结的 `ResolveAppeal` → `OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII` 归零；新增英文或表达式外溢 → `SCAN_NEW_ASCII` 或 `SCAN_NEW_EXPR` 大于 0",
+      "negative_result": "负例未触发：漏译任一站点会令 P2_SITES_ASCII>0 且 P2_SITES_CJK<8（实测 0/8）；顺手改冻结的 ResolveAppeal 会令 OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII 归零且 AFTER_ASCII_OCC<1（实测 1/1）；把英文搬到 data 或变量形态会令 SCAN_NEW_ASCII>0（实测 0）；5xx 写成「中文 + err.Error()」会令 SCAN_NEW_EXPR>0（实测 0）；未跑扫描会令 SCAN_CHECK_EXIT 非 0（实测 0；全仓 CURRENT_TOTAL=959 / CURRENT_ROWS=702 / NEW=0 / REMOVED=0）。",
       "pass": true
     },
     {
@@ -37,8 +37,8 @@
       "assert": "exit 0；首行 provenance；含 `TARGET_TESTS_EXPECTED=28`、`TARGET_TESTS_PASSED=28`、`TARGET_FAILS=0`、`TARGET_SKIPS=0`、`GO_TEST_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`TEST_OLD_STRING_ASSERTIONS=0`；末行 `RESULT: PASS`",
       "actual": "TARGET_TESTS_EXPECTED=28; TARGET_TESTS_PASSED=28; TARGET_FAILS=0; TARGET_SKIPS=0; GO_TEST_EXIT=0; COMPILE_SMOKE_EXIT=0; TEST_OLD_STRING_ASSERTIONS=0",
       "expected": "PASS（7 token 全为期望值）",
-      "negative": "选择器零匹配（死选择器）→ `TARGET_TESTS_PASSED` 小于 28；DB 不可用而 skip → `TARGET_SKIPS` 大于 0；改动了 `code`/HTTP 导致既有用例红 → `TARGET_FAILS` 大于 0 且 `GO_TEST_EXIT` 非 0；新增/遗留旧串断言 → `TEST_OLD_STRING_ASSERTIONS` 大于 0；编译失败 → `COMPILE_SMOKE_EXIT` 非 0",
-      "negative_result": "负例未触发：选择器零匹配会令 TARGET_TESTS_EXPECTED/PASSED<28（实测 28/28，由 -list 独立复算）；测试库不可用若被 skip 会令 TARGET_SKIPS>0（实测 0，DB 不可达时 go test 直接非 0 而非 skip）；改 code/HTTP 会让既有用例族红（实测 TARGET_FAILS=0、GO_TEST_EXIT=0）；测试源遗留旧串断言会令 TEST_OLD_STRING_ASSERTIONS>0（实测 0）；编译失败会令 COMPILE_SMOKE_EXIT 非 0（实测 0）。",
+      "negative": "选择器零匹配 → `TARGET_TESTS_PASSED` 小于 28；DB 不可用被 skip → `TARGET_SKIPS` 大于 0；改码导致用例红 → `TARGET_FAILS` 大于 0；遗留旧串断言 → `TEST_OLD_STRING_ASSERTIONS` 大于 0",
+      "negative_result": "负例未触发：选择器零匹配（死选择器）会令 TARGET_TESTS_EXPECTED 与 TARGET_TESTS_PASSED 小于 28（实测 28/28，期望值由 go test -list 独立复算）；测试库不可用若被 skip 会令 TARGET_SKIPS>0（实测 0；本单 DB 不可达时 go test 直接非 0 而非 skip）；改 code/HTTP 会让既有用例族红并令 TARGET_FAILS>0 / GO_TEST_EXIT 非 0（实测 0/0）；测试源遗留旧串断言会令 TEST_OLD_STRING_ASSERTIONS>0（实测 0）；编译失败会令 COMPILE_SMOKE_EXIT 非 0（实测 0）。",
       "pass": true
     },
     {
@@ -51,8 +51,8 @@
       "assert": "exit 0；首行 provenance；含 `BUILD_EXIT=0`、`PRODUCT_FILES_CHANGED=4`、`MESSAGE_LINES_CHANGED=16`、`NON_MESSAGE_LINES_CHANGED=1`、`LOG_PRINTF_ADDED=1`；末行 `RESULT: PASS`",
       "actual": "BUILD_EXIT=0; PRODUCT_FILES_CHANGED=4; MESSAGE_LINES_CHANGED=16; NON_MESSAGE_LINES_CHANGED=1; LOG_PRINTF_ADDED=1",
       "expected": "PASS（5 token 全为期望值）",
-      "negative": "改 `code`/HTTP/分支 → `NON_MESSAGE_LINES_CHANGED` 大于 1；多改一个产品文件 → `PRODUCT_FILES_CHANGED` 不等于 4；漏改站点 → `MESSAGE_LINES_CHANGED` 小于 16；只改文案不补日志 → `LOG_PRINTF_ADDED` 归零；编译失败 → `BUILD_EXIT` 非 0",
-      "negative_result": "负例未触发：改 code/HTTP/分支会令 NON_MESSAGE_LINES_CHANGED>1（实测 1，唯一非 message 行是 renewal.go 的 log.Printf）；多改一个产品文件会令 PRODUCT_FILES_CHANGED!=4（实测 4）；漏改任一站点会令 MESSAGE_LINES_CHANGED<16（实测 16 = 8 删 + 8 增）；只改文案不补日志会令 LOG_PRINTF_ADDED=0（实测 1）；编译失败会令 BUILD_EXIT 非 0（实测 0）。",
+      "negative": "改 `code`/HTTP/分支 → `NON_MESSAGE_LINES_CHANGED` 大于 1；多改产品文件 → `PRODUCT_FILES_CHANGED` 不等于 4；漏改站点 → `MESSAGE_LINES_CHANGED` 小于 16；编译失败 → `BUILD_EXIT` 非 0",
+      "negative_result": "负例未触发：改 code/HTTP/分支会令 NON_MESSAGE_LINES_CHANGED>1（实测 1，唯一非 message 行是 renewal.go 新增的 log.Printf）；多改一个产品文件会令 PRODUCT_FILES_CHANGED 不等于 4（实测 4）；漏改任一站点会令 MESSAGE_LINES_CHANGED<16（实测 16 = 8 删 + 8 增）；只改文案不补日志会令 LOG_PRINTF_ADDED 归零（实测 1）；编译失败会令 BUILD_EXIT 非 0（实测 0）。",
       "pass": true
     },
     {
@@ -65,9 +65,10 @@
       "assert": "exit 0；首行 provenance；含 `BASELINE_ADDED_KEYS=0`、`BASELINE_REMOVED_KEYS=3`、`BASELINE_MODIFIED_ROWS=1`、`BASELINE_UNRELATED_ROWS_CHANGED=0`、`BASELINE_APPEAL_ORDER_NOT_FOUND=1`、`L1_KEYS_PC=4`、`L1_KEYS_MOBILE=4`、`L1_VALUES_MATCH_LITERALS=4`、`FRONTEND_FILES_CHANGED=0`；末行 `RESULT: PASS`",
       "actual": "BASELINE_ADDED_KEYS=0; BASELINE_REMOVED_KEYS=3; BASELINE_MODIFIED_ROWS=1; BASELINE_UNRELATED_ROWS_CHANGED=0; BASELINE_APPEAL_ORDER_NOT_FOUND=1; L1_KEYS_PC=4; L1_KEYS_MOBILE=4; L1_VALUES_MATCH_LITERALS=4; FRONTEND_FILES_CHANGED=0",
       "expected": "PASS（9 token 全为期望值）",
-      "negative": "全仓刷新基线（`--update-baseline`）→ `BASELINE_UNRELATED_ROWS_CHANGED` 大于 0 或 `BASELINE_REMOVED_KEYS` 远大于 3；删 L1 键 → `L1_KEYS_PC` 小于 4；文案与 L1 值不一致（如写成「订单不存在」）→ `L1_VALUES_MATCH_LITERALS` 小于 4；顺手改前端 → `FRONTEND_FILES_CHANGED` 大于 0",
-      "negative_result": "负例未触发：全仓 --update-baseline 会令 BASELINE_UNRELATED_ROWS_CHANGED>0 或 BASELINE_REMOVED_KEYS 远大于 3（实测 0 / 3，且 BASELINE_MODIFIED_ROWS=1 只作用于 appeal.go 的 order not found 3→1）；删 L1 键会令 L1_KEYS_PC/L1_KEYS_MOBILE<4（实测 4/4）；文案与 L1 值不一致会令 L1_VALUES_MATCH_LITERALS<4（实测 4）；顺手改前端会令 FRONTEND_FILES_CHANGED>0（实测 0）；新增 ASCII 文案会令 BASELINE_ADDED_KEYS!=0（实测 0）。",
+      "negative": "全仓刷新基线 → `BASELINE_UNRELATED_ROWS_CHANGED` 大于 0；删 L1 键 → `L1_KEYS_PC` 小于 4；文案与 L1 值不一致 → `L1_VALUES_MATCH_LITERALS` 小于 4；顺手改前端 → `FRONTEND_FILES_CHANGED` 大于 0",
+      "negative_result": "负例未触发：全仓 --update-baseline 会令 BASELINE_UNRELATED_ROWS_CHANGED>0 或 BASELINE_REMOVED_KEYS 远大于 3（实测 0 / 3，且 BASELINE_MODIFIED_ROWS=1 只作用于appeal.go 的 order not found 3→1）；删 L1 键会令 L1_KEYS_PC / L1_KEYS_MOBILE 小于 4（实测 4/4）；文案与 L1 值不一致会令 L1_VALUES_MATCH_LITERALS<4（实测 4）；顺手改前端会令 FRONTEND_FILES_CHANGED>0（实测 0）；新增 ASCII 文案会令 BASELINE_ADDED_KEYS 非 0（实测 0）。",
       "pass": true
     }
-  ]
+  ],
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f"
 }
