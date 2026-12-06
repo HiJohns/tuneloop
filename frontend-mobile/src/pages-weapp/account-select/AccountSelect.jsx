@@ -4,12 +4,10 @@ import { View, Text, Input } from '@tarojs/components'
 import {dialog, request, wxLogin as wxLoginCode, storage, session, env, eventBus, getInputValue, navigation } from '../../platform'
 import { resolveErrorMessage } from '../../services/api'
 import { parseJWT } from '../../platform/init'
-import { t } from '../../i18n'
+import { identityRoleText } from '../../utils/identity'
 import { decideAfterSelectFailure, isAccountPrefetchFresh } from '../../utils/accountSelect.mjs'
 
 
-
-const ROLE_LABELS = { site_member: t('员工'), site_admin: t('网点管理员'), repair_technician: t('维修师傅'), merchant_admin: t('商户管理员'), worker: t('员工'), OWNER: t('负责人'), ADMIN: t('管理员') }
 
 const TAB_PAGES = ['/pages-weapp/home/index', '/pages-weapp/mall/index', '/pages-weapp/profile/index']
 
@@ -45,6 +43,8 @@ export default function AccountSelect() {
       a.contexts.forEach((ct, i) => contextItems.push({
         key: `${a.user_id}-${ct.type}-${ct.org_id || i}`,
         functional_roles: ct.functional_roles || [],
+        // #2849 R4：JWT/IAM 关系角色是权威职位（商户级技师 fn_roles 可为空）。
+        role: ct.role || '',
         user_id: a.user_id,
         context: ct.type === 'customer' ? 'customer' : ct.org_id,
         type: ct.type,
@@ -54,6 +54,8 @@ export default function AccountSelect() {
     } else {
       contextItems.push({
         key: `${a.user_id}-legacy`,
+        role: a.role || '',
+        functional_roles: [],
         user_id: a.user_id,
         context: a.is_customer ? 'customer' : (a.org_id || ''),
         type: a.is_customer ? 'customer' : 'org',
@@ -243,7 +245,7 @@ export default function AccountSelect() {
               <Text style={{ fontSize: 12, color: '#a1a1aa', display: 'block', marginTop: 2 }}>
                 {item.type === 'customer'
                   ? '顾客身份'
-                  : ((item.functional_roles || []).map(r => ROLE_LABELS[r] || r).join('·') || '员工身份')}
+                  : identityRoleText({ role: item.role, functionalRoles: item.functional_roles })}
               </Text>
             </View>
           </View>

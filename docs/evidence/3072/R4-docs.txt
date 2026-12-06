@@ -1,0 +1,14 @@
+# build=1.0.f82576ca8246 # commit=f82576ca82462e4eff7ff715b0d5a7841bd9a4d1 # dirty=false
+GENERATED_AT_HEAD=f82576ca82462e4eff7ff715b0d5a7841bd9a4d1
+# docs/spec/ui/ui.md hint-condition markers: 3/3
+# docs/spec/ui/ui.md negative-line hits: 1
+# docs/cases/lease.md hint-state markers: 2/2
+DOC_UI_HINT_CONDITION=1
+DOC_UI_HINT_NEGATIVE=1
+DOC_CASES_HINT_STATE=1
+VERIFY_HIT=19
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

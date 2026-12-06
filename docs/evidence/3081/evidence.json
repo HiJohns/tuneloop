@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "issue": 3081,
+  "build": "1.0.a23c3f954967",
+  "commit": "a23c3f954967640b5592c062a6dc5a733a4efdaa",
+  "dirty": false,
+  "plan_sha256": "3559c29a0e2096190541bef098550c1a08ff37aa192a7e93d941e8c4ccfaf35f",
+  "environment": "isolated worktree (branch issue-3081, base origin/develop 6c986da08); Node v22.23.5 + vitest (jsdom, @tarojs/components → src/taro-shim.js) for R1/R4; Node v22.23.5 + Taro `npm run build:weapp` 产物签名窗口探针 for R2; 静态文档断言 for R3; ESLint（含 `--no-ignore` 覆盖被忽略的页冒烟用例）for R5; 无后端 / 无 API / 无 DB / 无 migration；不跑全量套件（全量由 Gate-Board #2450 承担）",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3081.sh r1 > docs/evidence/3081/R1-render-notice.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3081/R1-render-notice.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `LEGAL_SITES=4`、`WARN_SITES=6`、`LEGAL_FONT_13=1`、`LEGAL_LINE_20=1`、`LEGAL_COLOR_BRAND=1`、`LEGAL_ALIGN_CENTER=1`、`WARN_FONT_13=1`、`WARN_LINE_20=1`、`WARN_COLOR_BRAND=1`、`WARN_ALIGN_LEFT=1`、`BASE_WEIGHT_500=1`、`SHARED_BASE_SAME=1`、`LEGAL_GAP_ONCE=1`、`OLD_GRAY_SITES=0`、`OLD_RED_SITES=0`、`NAIVE_SELFTEST_RED=1`、`VITEST_EXIT=0`；末行 `RESULT: PASS",
+      "actual": "PASS：`scripts/page-smoke/checkout-notice-styles-3081.test.jsx` 在 jsdom 真实 `render(` 6 个渲染站点（H5 单件 `?id=inst-1`、H5 单件 `?id=inst-zero`、H5 批量 `/checkout`、weapp 单件 `?id=inst-1`、weapp 单件 `?id=inst-zero`、weapp 批量），逐站点读渲染后的内联 `style`（不读 className）：协议提示 4 个源码站点（H5 单件/H5 批量/weapp 单件/weapp 批量，单件两个押金分支渲染同一源码站点）、物流费提示 6 个渲染叶子；每个站点都各出现 1 个协议提示叶子。全部叶子 `fontSize=13px`、`fontWeight=500`、`lineHeight=20px`、颜色归一后 `C21838`；协议提示 `textAlign=center`、物流费 `textAlign=left`（均 `display=block`）；两组 base 逐项相等（`SHARED_BASE_SAME=1`）；weapp 协议提示垂直间距只有 Text 自身 `marginBottom=8px`、外层 View 无 marginBottom（`LEGAL_GAP_ONCE=1`）；旧灰色 12px 形态与 `#ef4444`/16px 形态残留均为 0。修前形态（12px / `#a1a1aa` / 1.625 + `#ef4444` / `18px`）被同一判定函数判假（`NAIVE_SELFTEST_RED=1`）。vitest 2 用例全绿（`VITEST_EXIT=0`）；末行 `RESULT: PASS`。",
+      "expected": "17 个 token 全为期望值",
+      "negative": "回退到修前形态（12px / `#a1a1aa` / 1.625）→ `LEGAL_FONT_13`、`LEGAL_LINE_20`、`LEGAL_COLOR_BRAND` 失配且 `OLD_GRAY_SITES` 大于 0；物流费保留 `#ef4444` → `WARN_COLOR_BRAND` 失配且 `OLD_RED_SITES` 大于 0；把 weapp 外层 `marginBottom` 留着 → `LEGAL_GAP_ONCE` 变 0；只给协议提示改色、物流费不动 → `SHARED_BASE_SAME` 变 0；把对齐统一掉 → `LEGAL_ALIGN_CENTER` 或 `WARN_ALIGN_LEFT` 失配；判定函数不可证伪（修前形态也判绿）→ `NAIVE_SELFTEST_RED` 变 0；vitest 失败 → `VITEST_EXIT` 非 0",
+      "negative_result": "红绿实证（真实执行）：把 `frontend-mobile/src/pages/Checkout.jsx` 与 `frontend-mobile/src/pages-weapp/Checkout.jsx` 临时还原为修前形态（`git show HEAD^:<file>`）后，同一 runner 产物变为 `LEGAL_SITES=0`、`WARN_SITES=0`、`LEGAL_FONT_13=0`、`LEGAL_LINE_20=0`、`LEGAL_COLOR_BRAND=0`、`LEGAL_ALIGN_CENTER=0`、`WARN_FONT_13=0`、`WARN_LINE_20=0`、`WARN_COLOR_BRAND=0`、`WARN_ALIGN_LEFT=0`、`BASE_WEIGHT_500=0`、`SHARED_BASE_SAME=0`、`LEGAL_GAP_ONCE=0`、`VITEST_EXIT=1`（只有 `NAIVE_SELFTEST_RED=1` 仍为 1，说明判定函数本身没有恒绿）；把该红产物喂给 `scripts/contract-tokens.sh --verify` 得 `VALUE_MISMATCH:R1:... 14 项` + `VERIFY: FAIL`（红产物与红判定日志留在 tmp/red-r1-artifact.txt / tmp/red-r1-verify.txt，属本地复核物，不作证据提交）。还原修复版后 17 个 token 全部回到期望值。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3081.sh r2 > docs/evidence/3081/R2-weapp-artifact.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3081/R2-weapp-artifact.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_BUILD_EXIT=0`、`PRODUCT_NOTICE_BASE=1`、`PROBE_SELFTEST=1`、`NATIVE_HTML_TAGS=0`、`FORBIDDEN_CLASS_ADDED=0`；末行 `RESULT: PASS",
+      "actual": "PASS：`rm -rf frontend-mobile/dist-weapp` 后在 worktree 内用 Node v22.23.5 执行 `npm run build:weapp`（构建含宿主 host 锁），构建退出 0；对 `dist-weapp` 全部 65 个 JS 产物做签名窗口探针（锚点 `#C21838`，前后各 240 字符窗口内必须同时出现 `fontSize:13`、`lineHeight:\"20px\"`、`fontWeight:500`）：命中 `pages-weapp/checkout/index.js`（`PRODUCT_NOTICE_BASE=1`），即共享常量确实被编译进 weapp 产物；`.wxml` 中原生 HTML 交互/媒体标签 0（base.wxml 除外）；fix commit 在 3 个变更源文件的新增行未引入任何 weapp 禁区类（`FORBIDDEN_CLASS_ADDED=0`）。探针自证伪：窗口内缺任一 token（换成 `#9CA3AF` / `fontSize:12` / `lineHeight:\"18px\"` / `fontWeight:400`）即不命中（`PROBE_SELFTEST=1`）。末行 `RESULT: PASS`。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "build:weapp` 失败 → `WEAPP_BUILD_EXIT` 非 0；共享常量未进产物（例如被平台分支裁掉）→ `PRODUCT_NOTICE_BASE` 变 0；探针窗口不放宽（单关键字窗口也判绿）→ `PROBE_SELFTEST` 变 0；新增原生 `div`/`span` 等交互/媒体标签 → `NATIVE_HTML_TAGS` 大于 0；新增任意禁区类（`space-y-3` / `w-1/2` / `text-[13px]` / `hover:` / `bg-zinc-50/80` 等）→ `FORBIDDEN_CLASS_ADDED` 大于 0",
+      "negative_result": "红绿实证（真实执行）：用修前源码（`HEAD^` 版 `pages-weapp/Checkout.jsx` + `pages/Checkout.jsx`）重建 weapp 产物后跑同一探针，得到 `PRODUCT_NOTICE_BASE=0`（此时产物里仍有 4 个文件含 `#C21838`，但都不满足四项共现签名——证明探针不是单关键字 grep、#2735 的单关键字恒真问题没有被引入）；还原修复版重建后 `PRODUCT_NOTICE_BASE=1`。红产物日志留在 tmp/red-r2-probe.txt / tmp/red-r2-build.log（本地复核物，不作证据提交）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3081.sh r3 > docs/evidence/3081/R3-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3081/R3-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOCS_EXIT=0`、`UI_NOTICE_SPEC=1`、`UI_NOTICE_SHARED=1`、`UI_NOTICE_OLD_SPLIT_REMOVED=1`；末行 `RESULT: PASS",
+      "actual": "PASS：按内容锚定截取 `docs/spec/ui/ui.md` 的「**下单页协议提示（#2273）**」段与其后的「**样式**」段（不引用行号，避免漂移）：协议提示段命中 `13px` / `字重 500` / `行高 20px` / `#C21838` / `下外边距 8px` 五处口径且指向 `noticeStyles.mjs`（5/5）；样式段命中 `noticeStyles.mjs` / `共用` / `仅对齐` / `13px / 500 / 20px / #C21838` 四处共享 base 表述（4/4）；全文不再出现旧的「12px 常规字重，与物流费提醒的 13px 中等字重区分」与「居中灰色纯文本」。**Round 1 Bug 1 追加的负例**：对 §2.22 全文按句子（`。` / 换行）切分，凡含「归还页」的句子不得出现 `#C21838`（`RETURN_PAGE_BRAND=0`），且至少一句点明归还页仍是 `#ef4444` / `text-red-500`（`RETURN_PAGE_RED=1`）→ `UI_NOTICE_RETURN_SEPARATED=1`；`DOCS_EXIT=0`，末行 `RESULT: PASS`。",
+      "expected": "4 个 token 全为期望值",
+      "negative": "未改协议提示口径（仍写 12px/`#a1a1aa`）→ `UI_NOTICE_SPEC` 变 0；未写「两处共用同一 base」→ `UI_NOTICE_SHARED` 变 0；仍保留「12px 常规字重…区分」→ `UI_NOTICE_OLD_SPLIT_REMOVED` 变 0",
+      "negative_result": "红绿实证（真实执行，同一 runner）：首次写入时把协议提示段与「样式」段分隔提取（只取到协议提示段），实测 `UI_NOTICE_SHARED=0` / `DOCS_EXIT=1`（对真实文档判红）；改为同时截取后续「**样式**」段后为 1。同理保留旧「12px 与 13px 区分」句子或「居中灰色纯文本」表述会让 `UI_NOTICE_OLD_SPLIT_REMOVED` 归 0（runner 显式检查这两个短语是否仍存在于文档全文）。**Round 1 Bug 1 的红绿实证（真实执行）**：把 `docs/spec/ui/ui.md` 还原为修前形态（`git show d73bf241c:docs/spec/ui/ui.md`，即审计点名的「归还页 = 品牌红 #C21838」形态）后在同一 artifact 路径重跑 `bash scripts/verify-3081.sh r3` → 退出码 1、`RETURN_PAGE_RED=0` / `RETURN_PAGE_BRAND=1` / `UI_NOTICE_RETURN_SEPARATED=0` / `DOCS_EXIT=1`、末行 `RESULT: FAIL`，对账输出 `VALUE_MISMATCH:R3:DOCS_EXIT expected=0 actual=1`（红产物与红对账留在 tmp/red-r3-return.txt，属本地复核物，不作证据提交）；换回主语分离的文档后 `RETURN_PAGE_RED=1` / `RETURN_PAGE_BRAND=0` / `UI_NOTICE_RETURN_SEPARATED=1` / `DOCS_EXIT=0` / `RESULT: PASS`。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3081.sh r4 > docs/evidence/3081/R4-checkout-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3081/R4-checkout-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CHECKOUT_REGRESSION_FILES=5`、`CHECKOUT_REGRESSION_EXIT=0`、`CHECKOUT_REGRESSION_UNCHANGED=1`；末行 `RESULT: PASS",
+      "actual": "PASS：对既有 5 个 checkout 冒烟文件（`checkout-batch-total-2436` / `checkout-address-save-2774` / `checkout-duplicate-address-2979` / `staff-order-gate-2964` / `rent-days-input`）逐文件回归，同一 vitest 配置下全部退出 0（`CHECKOUT_REGRESSION_EXIT=0`）；`git diff --name-only <fix>^ <fix>` 不含这 5 个文件（`CHECKOUT_REGRESSION_UNCHANGED=1`，验收规则未随实现一起改）；5 个文件均存在（`CHECKOUT_REGRESSION_FILES=5`）。末行 `RESULT: PASS`。",
+      "expected": "3 个 token 全为期望值",
+      "negative": "任一用例失败 → `CHECKOUT_REGRESSION_EXIT` 非 0；改动这 5 个既有用例之一以适配本单 → `CHECKOUT_REGRESSION_UNCHANGED` 变 0（验收规则不得随实现一起改）；删掉某个用例文件 → `CHECKOUT_REGRESSION_FILES` 小于 5",
+      "negative_result": "任一用例失败 → `CHECKOUT_REGRESSION_EXIT` 非 0（runner 直接透传 vitest 退出码并打印 tail）；改动这 5 个既有用例之一以适配本单 → `CHECKOUT_REGRESSION_UNCHANGED` 变 0（runner 用 fix commit 的改动集合逐文件 `grep -Fxq`）；删掉某个用例文件 → `CHECKOUT_REGRESSION_FILES` 小于 5。本单 fix commit 的改动集合里不含这 5 个文件（见 `git show --stat d73bf241c`）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3081.sh r5 > docs/evidence/3081/R5-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3081/R5-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ESLINT_EXIT=0`、`LINT_NO_UNDEF=0`；末行 `RESULT: PASS",
+      "actual": "PASS：对 4 个变更源文件执行 `eslint`：`src/utils/noticeStyles.mjs`、`src/pages/Checkout.jsx`、`src/pages-weapp/Checkout.jsx` 走项目配置（0 error，11 条既有基线 warning，均为 i18n/react-hooks 类，非本单引入）；页冒烟用例被项目配置 `**/*.test.jsx` 全局忽略（既有约定），故对新增用例再跑一次 `--no-ignore` 证明其自身 0 error。全量 `no-undef` 计数 0（`LINT_NO_UNDEF=0`），`ESLINT_EXIT=0`；产物列出 4 个文件路径。末行 `RESULT: PASS`。",
+      "expected": "2 个 token 全为期望值",
+      "negative": "引入未定义变量（如漏 import `NOTICE_LEGAL`）→ `LINT_NO_UNDEF` 大于 0 且 `ESLINT_EXIT` 非 0；只 lint 一个文件 → 产物缺少 4 个文件路径行（断言文件计数）",
+      "negative_result": "引入未定义变量（例如漏 `import { NOTICE_LEGAL }` 而在 JSX 里直接用）→ `no-undef` 为 error，`LINT_NO_UNDEF` 大于 0 且 `ESLINT_EXIT` 非 0（项目配置 `\"no-undef\": \"error\"`）；只 lint 一个文件 → 产物缺少 4 个 `LINT_FILE=` 路径行。",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f"
+}

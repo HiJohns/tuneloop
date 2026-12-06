@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "issue": 3071,
+  "build": "1.0.ce8c7be5135f",
+  "commit": "ce8c7be5135fbae344d98e35cb083a15048e8428",
+  "dirty": false,
+  "plan_sha256": "be5416696a11bfebc4e699306abf2f658387a553a68d9e402a89ffd05fffb3df",
+  "tooling_commit": "97ec9a6cd3904f6585eb7bef06032a14fdacd889",
+  "environment": "isolated worktree (branch issue-3071, base origin/develop e45507804); Node v22.23.5 + vitest 2.1.9 (jsdom, @tarojs/components → src/taro-shim.js, @tarojs/taro → scripts/page-smoke/taro-stub.js); weapp 产物由 `npm run build:weapp`（Taro v4 / webpack5）本地重建后由内容锚点探针读取；无 DB / 无后端 / 无全量套件",
+  "checks_applied": [
+    "light-heavy",
+    "verification-matrix",
+    "plan-completeness",
+    "frontend-diag",
+    "api-path-check"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3071.sh r1 > docs/evidence/3071/R1-render-lines.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3071/R1-render-lines.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `IDENTITY_CARD_LINES_WEAPP=4`、`IDENTITY_CARD_LINES_H5=4`、`IDENTITY_MERGE_ABSENT=1`、`IDENTITY_PRE_FIX_RED=1`、`IDENTITY_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`vitest run --config vitest.config.js scripts/page-smoke/identity-card-lines-3071.test.jsx`（3 用例）jsdom 真实 `render(` EditProfile（`/users/me` 桩返回 face_verified=true / real_name=林维训 / id_card_no=350*********3619 / face_verified_at=2026-12-05T03:57+08:00），`env.isMiniProgram` 真/假各渲染一轮：绿卡定位到 4 个直接子 span，文案按序为「✅ 已认证」/「姓名：林维训」/「身份证：350***********」（前 3 + 11×`*` + 后 4）/「认证时间：…」；每行 `style.display === 'block'`。IDENTITY_CARD_LINES_WEAPP=4、IDENTITY_CARD_LINES_H5=4（双形态同源，无平台分叉）；IDENTITY_MERGE_ABSENT=1（叶子文本单元无一同时含「姓名：」与「身份证：」）；IDENTITY_PRE_FIX_RED=1（修前形态 fixture 块级计数 0 < 4，被同一守卫判红；单 Text 合并 fixture 被连写守卫命中）；IDENTITY_VITEST_EXIT=0；末行 RESULT: PASS。",
+      "expected": "5 个 token 均为期望值",
+      "negative": "任一行去掉 `display:'block'` → 该形态行数变 0/3；保留四行但拼进同一 `Text` → `IDENTITY_MERGE_ABSENT` 变 0；把修前形态误判为已修复 → `IDENTITY_PRE_FIX_RED` 变 0；把 `face_verified=false` 也渲染绿卡 → 绿卡断言失败；vitest 失败 → `IDENTITY_VITEST_EXIT` 非 0",
+      "negative_result": "红绿实证（真实执行）：`cp` 备份后 `git checkout -- frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx`（还原为四个无 `display` 的 `<Text>`）重跑同一用例 → R1-1 失败，输出 `第 1 行必须显式块级（display:'block'）: expected '' to be 'block'`，`IDENTITY_CARD_LINES_WEAPP=0`、`IDENTITY_CARD_LINES_H5=0`（`Tests 1 failed | 2 passed`）；恢复修复版后复跑 → 3/3 通过且 4/4 块级。另两条负例在同一轮内自证伪：修前形态 fixture 块级计数 < 4（判红），单 Text 合并 fixture 被连写守卫命中（`mergedTextPresent() === true`）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3071.sh r2 > docs/evidence/3071/R2-weapp-artifact.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3071/R2-weapp-artifact.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_BUILD_EXIT=0`、`PRODUCT_LINES_BLOCK=4`、`PRODUCT_OLD_FORM_ABSENT=1`、`NATIVE_HTML_TAGS=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`rm -rf frontend-mobile/dist-weapp` 后 Node v22.23.5 `npm run build:weapp` 成功（WEAPP_BUILD_EXIT=0，`Compiled successfully in 53.54s`）。对 `dist-weapp/pages-weapp/profile/edit/index.js` 先解码 `\\uXXXX`，再对四个内容锚点（`children:\"✅ 已认证\"` / `children:[\"姓名：\",` / `children:[\"身份证：\",` / `children:[\"认证时间：\",`）各取前 200 字符窗口：四个窗口全部含 `display:\"block\"`（stderr 逐条 `ANCHOR_BLOCK:`）→ PRODUCT_LINES_BLOCK=4；内嵌的修前编译片段用同一窗口函数复算得 0 → PRODUCT_OLD_FORM_ABSENT=1（自证伪）；`dist-weapp/pages-weapp/profile/edit/index.wxml` 原生 HTML 交互/媒体标签行数 0 → NATIVE_HTML_TAGS=0。末行 RESULT: PASS。",
+      "expected": "4 个 token 均为期望值",
+      "negative": "`build:weapp` 失败 → `WEAPP_BUILD_EXIT` 非 0；样式未进 weapp 产物（例如仅写 H5 分支）→ `PRODUCT_LINES_BLOCK` 小于 4；探针窗口可被旧形态命中（不可证伪）→ `PRODUCT_OLD_FORM_ABSENT` 变 0；该页 wxml 出现原生 `div`/`span` 等标签 → `NATIVE_HTML_TAGS` 大于 0",
+      "negative_result": "探针敏感性经修前产物实测：用同一 python 窗口函数跑修改前的 `pages-weapp/profile/edit/index.js`（四个锚点均在、样式对象里无 `display`）→ 输出 `ANCHOR_INLINE:` ×4、`PRODUCT_LINES_BLOCK=0`、`PRODUCT_OLD_FORM_ABSENT=1`，即修复版与修前版在该探针下分别为 4 与 0，具备鉴别力；`NATIVE_HTML_TAGS` 为结构性 0（Taro v4 把页面标记收敛到共享 `base.wxml`，各页 `index.wxml` 只有 import/template，与 AGENTS.md 产物探针口径一致），行为证据由 R1 的 `render(` 承担（Decision Lock D8）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3071.sh r3 > docs/evidence/3071/R3-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3071/R3-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOCS_EXIT=0`、`UI_CARD_LINES_SPEC=1`、`CASES_BLOCK_RULE_PRESENT=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`docs/spec/ui/ui.md` §2.6.2 新增「已认证卡片分行（#3071）」条款，四要素齐全（逐行分列 + `display:'block'` + 「禁止」+ 与 `docs/cases/id-photos.md` 同源）且含连写反例字面「已认证姓名：」→ 4/4 标记，UI_CARD_LINES_SPEC=1；`docs/cases/id-photos.md`「编辑资料页实名提示（#2103 优化口径）」的「分行」条款仍在（「分行」+ `display:'block'` 2/2）→ CASES_BLOCK_RULE_PRESENT=1；DOCS_EXIT=0；末行 RESULT: PASS。",
+      "expected": "3 个 token 均为期望值",
+      "negative": "规格未加分行条款 → `UI_CARD_LINES_SPEC` 变 0；条款缺 `display:'block'` 或未写禁连写 → `UI_CARD_LINES_SPEC` 变 0；把 `docs/cases/id-photos.md` 的既有「分行」条款删改为「可分行」→ `CASES_BLOCK_RULE_PRESENT` 变 0",
+      "negative_result": "基线可复现：修改前 `docs/spec/ui/ui.md` 中 `grep -c '已认证卡片分行（#3071）'` = 0、无「已认证姓名：」字面，按本 runner 口径即为 `UI_CARD_LINES_SPEC=0`；修复后为 1。cases 侧以同一 runner 的 2/2 标记判定，条款被削弱（去掉「分行」或 `display:'block'`）即降为 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3071.sh r4 > docs/evidence/3071/R4-editprofile-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3071/R4-editprofile-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `EDITPROFILE_REGRESSION_FILES=1`、`EDITPROFILE_REGRESSION_EXIT=0`、`EDITPROFILE_REGRESSION_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：同一 vitest 配置跑既有同页渲染用例 `scripts/page-smoke/second-doc-type-fallback-2435.test.jsx`（本单未修改）→ 7 用例全部通过（`R3_STATE_1..4_OK`、`R4_BODY_WITH_TYPE_OK`、`R4_NO_TYPE_OMITTED_OK`、`R4_NO_PHOTO_OMITTED_OK`），EDITPROFILE_REGRESSION_EXIT=0；EDITPROFILE_REGRESSION_FILES=1；`git diff --name-only <merge-base HEAD origin/develop>..HEAD` 不含该用例文件 → EDITPROFILE_REGRESSION_UNCHANGED=1。末行 RESULT: PASS。",
+      "expected": "3 个 token 均为期望值",
+      "negative": "既有用例失败 → `EDITPROFILE_REGRESSION_EXIT` 非 0；改了该用例以适配本单 → `EDITPROFILE_REGRESSION_UNCHANGED` 变 0；删掉用例文件 → `EDITPROFILE_REGRESSION_FILES` 变 0",
+      "negative_result": "UNCHANGED 由 `git diff --name-only <merge-base>..HEAD` 的精确路径比对得出（验收规则不得随实现一起改，见 §3.23）；FILES 由文件存在性取样，删除用例文件即降为 0；EXIT 直接取 vitest 退出码（非零即判红）。",
+      "pass": true
+    }
+  ]
+}

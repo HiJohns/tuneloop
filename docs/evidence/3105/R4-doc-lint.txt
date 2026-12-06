@@ -1,0 +1,36 @@
+# build=1.0.4875a5fa192b # commit=4875a5fa192bd19e7ba9b39d5519427059b8dfea # dirty=false
+GENERATED_AT_HEAD=4875a5fa192bd19e7ba9b39d5519427059b8dfea
+DOC_SECTION=1
+DOC_CHECKOUT_PENDING_ROW=1
+DOC_PENDING_ACTION=1
+DOC_ORDER_PENDING_ROW=1
+DOC_THREE_STATES=1
+DOC_BOTH_PLATFORMS=1
+DOC_OLD_SENTENCE_REMOVED=1
+CHECKOUT_ROW=| `/checkout`（确认订单页，含 weapp 结算页） | pending_review | 「实名认证审核中，请等待审核通过后再下单」（**不阻断提交**，但下单/发货被 40310 拦截；#3105 实现） | 「查看审核状态」→ 编辑资料页 |
+ORDER_ROW=| `/order/:id`（订单详情，未发货） | pending_review | 「实名认证审核中」（#3105 实现） | — |
+SHIPPED_ROW=| `/order/:id`（已发货） | 任意 | 不展示（履约已开始） | — |
+# source/doc matched literals: 3/3
+SURFACE_ORDER=1
+✖ 248 problems (0 errors, 248 warnings)
+LINT_FILE=frontend-mobile/src/components/VerifyWarningBar.jsx
+LINT_FILE=frontend-mobile/src/pages/Checkout.jsx
+LINT_FILE=frontend-mobile/src/pages/OrderDetail.jsx
+LINT_FILE=frontend-mobile/src/pages-weapp/Checkout.jsx
+LINT_FILE=frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx
+SURFACE_ORDER=1
+DOC_CHECKOUT_PENDING_ROW=1
+DOC_PENDING_ACTION=1
+DOC_ORDER_PENDING_ROW=1
+DOC_THREE_STATES=1
+DOC_BOTH_PLATFORMS=1
+SRC_PENDING_TEXT_MATCH=1
+SRC_PENDING_NOT_NULL=1
+ESLINT_EXIT=0
+LINT_NO_UNDEF=0
+VERIFY_HIT=36
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

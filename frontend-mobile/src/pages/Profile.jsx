@@ -7,6 +7,7 @@ import { identityBadgeText, isStaffBadgeVisible } from '../utils/identity'
 import { env, storage, session, toWeappRoute, getInputValue, eventBus, useDidShow } from '../platform'
 import { getAppConfig, parseJWT } from '../platform/init'
 import { isStaffRole } from '../utils/role'
+import { profileBadgeTotal } from '../utils/profileBadge.mjs'
 import BottomNav from '../components/BottomNav'
 import JoinSiteModal from '../components/JoinSiteModal'
 
@@ -335,7 +336,7 @@ export default function Profile() {
               </View>
               {showStaffBadge && (
                 <Text className="text-xs text-zinc-400 mt-1">
-                  {identityBadgeText({ tenantName: user?.tenant_name, siteName: user?.site_name, roles: myRoles, isStaff: showStaffBadge })}
+                  {identityBadgeText({ tenantName: user?.tenant_name, siteName: user?.site_name, jwtRole: (parseJWT(token) || {}).role, siteRoles: myRoles, isStaff: showStaffBadge })}
                 </Text>
               )}
               {user?.membership_level_id && (
@@ -518,14 +519,18 @@ export default function Profile() {
             <Text className="text-sm text-zinc-300">❯</Text>
           </View>
           )}
-          {/* 5.5 加入商户（#2216 机制 / #2222 文案；仅定向受邀时显示，一键接受） */}
+          {/* 5.5 加入商户（#2216 机制 / #2222 文案；仅定向受邀时显示，一键接受）
+              #3087：行尾显示合并后的条目数角标（1 条网点级 = 1，不按底层邀请行数） */}
           {pendingInvites.length > 0 && (
           <View className="flex justify-between items-center py-3.5" onClick={() => setShowJoin(true)}>
             <View className="flex items-center gap-2">
               <Text className="text-lg">🤝</Text>
               <Text className="text-base font-bold text-zinc-800">加入商户</Text>
             </View>
-            <Text className="text-zinc-300 text-lg">›</Text>
+            <View className="flex items-center gap-1">
+              <Text className="text-xs font-bold" style={{ color: '#FF2A55' }}>{pendingInvites.length}</Text>
+              <Text className="text-zinc-300 text-lg">›</Text>
+            </View>
           </View>
           )}
 
@@ -560,8 +565,21 @@ export default function Profile() {
 
       </ScrollView>
 
-      {/* 5. 底部固定导航栏 */}
-      <BottomNav active="profile" badges={{ profile: isStaff ? 0 : unreadCount }} navigate={navigate} />
+      {/* 5. 底部固定导航栏 — #3087 D3：「我的」角标 = 个人中心可见数字徽标之和（两端共用 profileBadgeTotal） */}
+      <BottomNav
+        active="profile"
+        badges={{
+          profile: profileBadgeTotal({
+            isStaff,
+            isTech,
+            unreadCount,
+            pendingInviteCount: pendingInvites.length,
+            pendingQuoteCount,
+            orderCounts,
+          }),
+        }}
+        navigate={navigate}
+      />
 
       <JoinSiteModal visible={showJoin} onClose={() => setShowJoin(false)} onAccepted={() => { setShowJoin(false); fetchPendingInvites(); setRefreshKey(k => k + 1) }} />
       <PendingOrdersModal visible={showPending} onClose={() => setShowPending(false)} navigate={nav} user={user} />

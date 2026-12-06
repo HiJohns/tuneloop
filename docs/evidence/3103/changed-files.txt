@@ -1,0 +1,9 @@
+docs/cases/id-photos.md
+docs/evidence/3103/plan.md
+docs/evidence/3103/R1-legacy-zero.txt
+docs/evidence/3103/R2-gate-40310.txt
+docs/evidence/3103/R3-pending-review.txt
+docs/evidence/3103/R4-doc-consistency.txt
+docs/evidence/3103/R5-overview-row.txt
+docs/evidence/3103/evidence.json
+docs/evidence/3103/pre-ready-3103.json

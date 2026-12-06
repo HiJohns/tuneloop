@@ -1,5 +1,8 @@
-// #3056: explicit extension so `node --test` (ESM syntax detection) can import
-// this module from `homeSort3056.test.mjs`; Vite/Taro resolve it unchanged.
+// #3048 / #3056: explicit extension so `node --test` (ESM syntax detection) can
+// import this module from the #3048 / #3056 test entrypoints; Vite/Taro resolve it
+// unchanged.
+// `roundYuanHalfUpTwo` (#3056 D1) is the single pricing authority: card price ==
+// sort price == decimal half-up 2dp (= PG `ROUND(numeric, 2)`).
 import { getMinTierDailyRateYuan, roundYuanHalfUpTwo } from './pricing.js'
 
 export const SORT_MODE = Object.freeze({
@@ -16,8 +19,16 @@ export const SORT_LABEL = Object.freeze({
 
 export const MENU_SIDE_PADDING = 16
 export const SORT_PILL_WIDTH = 52
-export const SORT_PAGE_SIZE = 100
+// #3048 D4: every mode pages at 50 items (the server owns the ordering).
+export const SORT_PAGE_SIZE = 50
 export const MAX_SORT_PAGES = 100
+
+// #3048 D1: sorting moved to the server (`GET /api/public/instruments?sort=`).
+// This map is the ONLY place that translates a sort mode into the query value.
+export const SORT_QUERY = Object.freeze({
+  [SORT_MODE.ASC]: 'price_asc',
+  [SORT_MODE.DESC]: 'price_desc',
+})
 
 // #2993 D6: the home card only consumes these 11 fields
 // (Home.jsx / pages-weapp/Home.jsx InstrumentCard). `pricing`,
@@ -62,24 +73,6 @@ export function trimHomeInstrument(instrument) {
 
 export function trimHomeInstruments(list) {
   return (list || []).map(trimHomeInstrument)
-}
-
-// #2993 D2: the first page must stay serial (it carries `total`); every
-// remaining page can be fetched concurrently. Returns the page numbers to
-// request in parallel plus whether the list exceeds the page cap.
-export function planPriceFetchPages({ total, pageSize, firstPageCount, maxPages = MAX_SORT_PAGES }) {
-  const totalCount = Number(total) || 0
-  const size = Number(pageSize) || 0
-  const firstCount = Number(firstPageCount) || 0
-  const cap = Number(maxPages) || 0
-  if (!shouldFetchNextPage({ page: 1, pageSize: size, total: totalCount, received: firstCount })) {
-    return { pages: [], truncated: false }
-  }
-  const neededPages = Math.ceil(totalCount / size)
-  const lastPage = Math.min(neededPages, cap)
-  const pages = []
-  for (let page = 2; page <= lastPage; page += 1) pages.push(page)
-  return { pages, truncated: neededPages > cap }
 }
 
 export function nextSortMode(mode) {
@@ -134,50 +127,3 @@ export function normalizeHomeInstrumentPages(pages) {
   return normalized
 }
 
-// #3056（D2）：稳定序 = `(sn, id)` 两列元组（#3047 规范），sn 为 NULL/空按 ''。
-// 旧实现用 `「sn|id」` 拼接比较：'|'(0x7C) > '0'(0x30)，会把 SN-10 排到 SN-1 之前，
-// 与服务端 `COALESCE(sn,'') ASC, id ASC` 反序。
-function stableTuple(instrument) {
-  const sn = instrument && instrument.sn ? String(instrument.sn) : ''
-  const id = instrument && instrument.id !== undefined && instrument.id !== null ? String(instrument.id) : ''
-  return [sn, id]
-}
-
-function compareStable(a, b) {
-  const [snA, idA] = stableTuple(a)
-  const [snB, idB] = stableTuple(b)
-  if (snA < snB) return -1
-  if (snA > snB) return 1
-  if (idA < idB) return -1
-  if (idA > idB) return 1
-  return 0
-}
-
-export function sortHomeInstruments(list, mode) {
-  if (mode !== SORT_MODE.ASC && mode !== SORT_MODE.DESC) return [...(list || [])]
-
-  const available = []
-  const unavailable = []
-  for (const instrument of list || []) {
-    if (instrument && instrument.stock_status === 'available') available.push(instrument)
-    else unavailable.push(instrument)
-  }
-
-  const priced = []
-  const unpriced = []
-  for (const instrument of available) {
-    const { value } = getHomeDisplayPrice(instrument)
-    if (value === null) unpriced.push(instrument)
-    else priced.push({ instrument, value })
-  }
-
-  const direction = mode === SORT_MODE.ASC ? 1 : -1
-  priced.sort((a, b) => {
-    if (a.value !== b.value) return (a.value - b.value) * direction
-    return compareStable(a.instrument, b.instrument)
-  })
-  unpriced.sort(compareStable)
-  unavailable.sort(compareStable)
-
-  return [...priced.map(entry => entry.instrument), ...unpriced, ...unavailable]
-}

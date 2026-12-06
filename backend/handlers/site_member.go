@@ -208,6 +208,13 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 	}
 	primaryRole := allRoles[0]
 
+	// #2849 D4/D7：网点域不得写入技师（主角色或 roles 集合任一形态）。
+	// 在任何 IAM 调用之前拒绝：拒绝路径不得改本地行、不得调 IAM。
+	if services.ContainsTechnicianRole(primaryRole, allRoles) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+		return
+	}
+
 	// Update IAM binding to match new role
 	// #2461 D2：主角色同步失败 = fail-fast（502，本地不写）；模板分配失败 = role_errors 可见。
 	// #2815 D3：pending（未激活）成员在 IAM 侧没有 active 关系 —— 角色写入必然 404。

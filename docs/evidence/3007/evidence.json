@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3007,
+  "build": "1.0.db961f04b",
+  "commit": "db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1",
+  "dirty": false,
+  "plan_sha256": "349b3c614fde285f39a304eb3123c47ee62b4e6e08eca03312de84e5af745aa4",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3007 (branch issue-3007, base origin/develop 9bc62c1); Node v22.23.5 + vitest 2.1.9 (jsdom, @tarojs/components → taro-shim, @tarojs/taro → taro-stub)；R1-R3 为 render 级用例（其中 R1/R2 的 choose 分支显式切到 env.isMiniProgram=true 走 weapp 分支）；R4 为静态文档 grep；无后端 / 无 DB 变更；全量 gate 由父任务 #2978 批次承担（本单为子任务，只跑定向用例 + ESLint）。",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "cd frontend-mobile && npx vitest run --config vitest.config.js scripts/page-smoke/id-photo-upload-3007.test.jsx -t IdPhotoUploader > ../docs/evidence/3007/R1-id-photo-upload.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3007/R1-id-photo-upload.txt"
+      ],
+      "assert": "exit 0 且含 UPLOAD_CALLED=1 ONCHANGE_ON_FAIL=0 CHOOSE_FAIL_TOAST=1",
+      "actual": "PASS：首行 provenance（build=1.0.db961f04b/commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1/dirty=false）+ 命令逐字执行 exit 0；-t IdPhotoUploader 两个用例全绿（Tests 2 passed | 3 skipped）。UPLOAD_CALLED=1：jsdom 真实 render IdPhotoUploader 后 fireEvent.change 选中文件 → 网络层确实发出 POST /api/user/id-photo（uploadFile → fetch），即「选图后必然发起上传」；ONCHANGE_ON_FAIL=0：同一次上传返回 500 时不调用 onChange（父组件状态不会被记成已上传），并出现中文可读原因（FAILURE_REASON_ZH=1，文案含「证件照上传失败，请检查网络后重试」）；CHOOSE_FAIL_TOAST=1：weapp 分支 Taro.chooseImage reject（cancel）时 dialog.toast 被调用且为中文（「已取消选择图片」），空 catch 已消除。",
+      "expected": "PASS",
+      "negative": "choose 失败无 toast、失败仍 onChange → FAIL",
+      "negative_result": "红绿实证（真实执行）：把 IdPhotoUploader.jsx 还原为 fix commit 前形态（git checkout -- frontend-mobile/src/components/IdPhotoUploader.jsx）后重跑同一命令 → CHOOSE_FAIL_TOAST 相关用例 FAIL（空 catch 无 toast），整个文件 5 tests | 3 failed（日志留在 tmp/redgreen）；恢复修复版后 CHOOSE_FAIL_TOAST=1。负例判定：chooseImage reject 时无 toast → CHOOSE_FAIL_TOAST=0 → R1 FAIL；uploadFile reject 时仍调用 onChange → ONCHANGE_ON_FAIL=1 → R1 FAIL；选图后不调用上传 → UPLOAD_CALLED=0 → R1 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "cd frontend-mobile && npx vitest run --config vitest.config.js scripts/page-smoke/id-photo-upload-3007.test.jsx -t FaceCapture > ../docs/evidence/3007/R2-face-capture.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3007/R2-face-capture.txt"
+      ],
+      "assert": "exit 0 且含 FACE_CHOOSE_TOAST=1 FACE_SILENT_CATCH=0",
+      "actual": "PASS：首行 provenance + 命令逐字执行 exit 0；-t FaceCapture 用例全绿（Tests 1 passed | 4 skipped）。FACE_CHOOSE_TOAST=1：weapp 模式下连续两次 Taro.chooseMedia reject（照片 auth deny、视频 cancel）后出现 2 条中文 toast（权限拒绝 / 已取消选择）；FACE_SILENT_CATCH=0：静默失败计数 = 选择失败 2 次 − 可读提示 2 条 = 0（不再有空 catch 吞错）；FACE_PICK_PREVIEW=1：chooseMedia 成功返回 tempFilePath 时预览 <img src=\"/tmp/face-3007.png\"> 立即出现（选图不再「无反应」）。",
+      "expected": "PASS",
+      "negative": "chooseMedia reject 静默 → FAIL",
+      "negative_result": "红绿实证（真实执行）：还原 FaceCaptureUploader.jsx 为修前形态后同一命令 FAIL（chooseMedia reject 静默，无任何提示），恢复修复版后 FACE_CHOOSE_TOAST=1 / FACE_SILENT_CATCH=0。负例判定：chooseMedia reject 走空 catch 静默 → FACE_SILENT_CATCH=1 且 FACE_CHOOSE_TOAST=0 → R2 FAIL；选图成功但不设预览 → FACE_PICK_PREVIEW 缺失 → R2 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "cd frontend-mobile && npx vitest run --config vitest.config.js scripts/page-smoke/id-photo-upload-3007.test.jsx -t EditProfile > ../docs/evidence/3007/R3-edit-save.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3007/R3-edit-save.txt"
+      ],
+      "assert": "exit 0 且含 SAVE_BLOCKED_ON_UPLOAD_FAIL=1 FALSE_SUCCESS_TOAST=0",
+      "actual": "PASS：首行 provenance + 命令逐字执行 exit 0；-t EditProfile 两个用例全绿（Tests 2 passed | 3 skipped）。SAVE_BLOCKED_ON_UPLOAD_FAIL=1：真实 render EditProfile（MemoryRouter）→ 选中身份证正面文件 → 上传接口返回 500 → 点「保存」被阻断：未发出 PUT /api/users/me，且 toast 为中文「证件照上传未成功（身份证正面），请重新上传后再保存」；FALSE_SUCCESS_TOAST=0：被阻断路径上不出现「保存成功」；对照组（无失败上传）点「保存」仍正常保存并提示「保存成功」（NORMAL_SAVE_OK=1），证明门禁只拦失败态、不误伤正常保存。",
+      "expected": "PASS",
+      "negative": "上传失败仍提示保存成功 → FAIL",
+      "negative_result": "红绿实证（真实执行）：还原 EditProfile.jsx 为修前形态（无保存门禁）后同一命令 FAIL——选中文件上传 500 后点「保存」仍发出 PUT /api/users/me 并提示「保存成功」（正是 #2978 的假成功形态）；恢复修复版后 SAVE_BLOCKED_ON_UPLOAD_FAIL=1 / FALSE_SUCCESS_TOAST=0。负例判定：上传失败仍提示「保存成功」→ FALSE_SUCCESS_TOAST=1 → R3 FAIL；失败态未阻断保存 → SAVE_BLOCKED_ON_UPLOAD_FAIL=0 → R3 FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "{ printf '# build=1.0.<fix8> # commit=<sha40> # dirty=false\\n'; printf 'DOC_SESSION_ENDPOINT=%s\\n' \"$(awk '/registration-sessions/{n++} END{print (n>0?1:0)}' docs/cases/id-photos.md)\"; printf 'DOC_UPLOAD_FAILURE=%s\\n' \"$(awk '/上传失败与重试口径/{n++} END{print (n>0?1:0)}' docs/cases/id-photos.md)\"; } > docs/evidence/3007/R4-doc.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3007/R4-doc.txt"
+      ],
+      "assert": "首行 provenance 且含 DOC_SESSION_ENDPOINT=1 DOC_UPLOAD_FAILURE=1",
+      "actual": "PASS（Rev 2 重生成）：首行 provenance（build=1.0.db961f04b/commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1/dirty=false；合同命令单元格用 <fix8>/<sha40> 占位，执行时按 D10 逐字替换）+ 命令逐字执行 exit 0。DOC_SESSION_ENDPOINT=1：文档仍登记注册期会话端点 POST /auth/registration-sessions/:id/id-photo（守卫 token，保证会话端点口径不被删掉）；DOC_UPLOAD_FAILURE=1：文档含「### 上传失败与重试口径（#3007）」小节（判别 token，修前为 0）。两 token 由同一条命令的 awk 计数归一化写入同一产物，未在 evidence.json 手打。",
+      "expected": "PASS",
+      "negative": "修前文档同命令 → DOC_UPLOAD_FAILURE=0 → FAIL",
+      "negative_result": "判别性实证（同一命令）：fix commit db961f04b 之前的 docs/cases/id-photos.md 无「上传失败与重试口径」小节 → DOC_UPLOAD_FAILURE=0 → R4 FAIL；本次提交后的文档 → DOC_UPLOAD_FAILURE=1 → PASS。另：删掉会话端点段落 → DOC_SESSION_ENDPOINT=0 → FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "cd frontend-mobile && npx eslint src/components/IdPhotoUploader.jsx src/components/FaceCaptureUploader.jsx src/pages-weapp/profile/edit/EditProfile.jsx scripts/page-smoke/id-photo-upload-3007.test.jsx > ../tmp/eslint-3007.out 2>&1; rc=$?; { printf '# build=1.0.<fix8> # commit=<sha40> # dirty=false\\n'; cat ../tmp/eslint-3007.out; printf 'ESLINT_EXIT=%s\\n' \"$rc\"; printf 'NO_UNDEF=%s\\n' \"$(awk '/no-undef/{n++} END{print n+0}' ../tmp/eslint-3007.out)\"; } > ../docs/evidence/3007/eslint-3007.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3007/eslint-3007.txt"
+      ],
+      "assert": "首行 provenance 且含 ESLINT_EXIT=0 NO_UNDEF=0",
+      "actual": "PASS（Rev 2 新增）：首行 provenance（build=1.0.db961f04b/commit=db961f04bf354ebf7f8d9a98d8e7dc05e584e5b1/dirty=false；合同命令单元格用 <fix8>/<sha40> 占位，执行时按 D10 逐字替换）+ 命令逐字执行（Node v22.22.3）；输出「✖ 49 problems (0 errors, 49 warnings)」→ ESLINT_EXIT=0（eslint 有 error 即非 0），no-undef 命中 0 → NO_UNDEF=0。49 条 warning 为既有规则（i18n/no-hardcoded-ui-string 等）告警，非本次新增错误。",
+      "expected": "PASS",
+      "negative": "出现 no-undef / 任一 error → NO_UNDEF > 0 或 ESLINT_EXIT ≠ 0 → FAIL",
+      "negative_result": "负例判定：把 IdPhotoUploader.jsx 中被引入的 dialog 改成未定义标识符 → eslint 报 no-undef（NO_UNDEF>0）且退出码非 0（ESLINT_EXIT≠0）→ R5 FAIL。命令原子性：exit 码与 no-undef 计数写入同一产物，无法只改一个 token 通过。",
+      "pass": true
+    }
+  ]
+}

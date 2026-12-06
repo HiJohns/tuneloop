@@ -362,7 +362,7 @@ func (h *TechnicianProfileHandler) PublicList(c *gin.Context) {
 		Where("technician_profiles.status = ? AND users.status = ?", "active", "active").
 		Order("technician_profiles.created_at ASC").Find(&rows).Error; err != nil {
 		log.Printf("[TechnicianProfile.PublicList] query failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list technicians"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "加载维修师傅列表失败"})
 		return
 	}
 	// #2076: 批量取 users.avatar_url —— 档案照为空时回退头像（#2073 创建照片=头像），
@@ -410,11 +410,11 @@ func (h *TechnicianProfileHandler) PublicGet(c *gin.Context) {
 	// #2228（Q7）：未激活（init/pending）用户等同不可见 → 404
 	var cnt int64
 	if err := db.Model(&models.User{}).Where("id = ? AND status = ?", c.Param("id"), "active").Count(&cnt).Error; err != nil || cnt == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "technician not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到维修师傅"})
 		return
 	}
 	if err := db.Where("user_id = ? AND status = ?", c.Param("id"), "active").First(&p).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "technician not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到维修师傅"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{

@@ -575,7 +575,7 @@ func GetPublicInstrumentPricingV2(c *gin.Context) {
 	id := c.Param("id")
 
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "instrument id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "缺少乐器编号"})
 		return
 	}
 	if _, err := uuid.Parse(id); err != nil {
@@ -585,7 +585,7 @@ func GetPublicInstrumentPricingV2(c *gin.Context) {
 
 	var instrument models.Instrument
 	if err := db.First(&instrument, "id = ?", id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "乐器不存在"})
 		return
 	}
 
@@ -604,7 +604,7 @@ func GetPublicInstrumentPricingV2(c *gin.Context) {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			config.Config = `{"deposit_mode":"ratio","deposit_ratio":0.3,"deposit_multiplier":7,"tiers":[{"days_max":30,"discount_percent":0},{"days_max":365,"discount_percent":20},{"days_max":-1,"discount_percent":40}]}`
 		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query pricing config"})
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "价格配置读取失败，请稍后重试"})
 			return
 		}
 	}
@@ -625,13 +625,13 @@ func GetPublicInstrumentMedia(c *gin.Context) {
 	db := database.GetDB()
 	id := c.Param("id")
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "instrument id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "缺少乐器编号"})
 		return
 	}
 
 	var instrument models.Instrument
 	if err := db.First(&instrument, "id = ?", id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "乐器不存在"})
 		return
 	}
 
@@ -687,13 +687,13 @@ func GetPublicInstrumentDisplayMedia(c *gin.Context) {
 	db := database.GetDB()
 	id := c.Param("id")
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "instrument id is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "缺少乐器编号"})
 		return
 	}
 
 	var instrument models.Instrument
 	if err := db.First(&instrument, "id = ?", id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "instrument not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "乐器不存在"})
 		return
 	}
 
@@ -805,7 +805,7 @@ func ListPublicMerchants(c *gin.Context) {
 func LookupInstrumentBySN(c *gin.Context) {
 	sn := c.Query("sn")
 	if sn == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "sn is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "请填写乐器序列号"})
 		return
 	}
 

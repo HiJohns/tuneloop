@@ -89,9 +89,11 @@ func TestIAMCallback_UserActivated_2228(t *testing.T) {
 	}).Error)
 	siteID := uuid.New().String()
 	testfixtures.SeedSiteFK(t, db, siteID, tenantID) // #2443: site_members site FK
+	// #2849：网点级技师邀请已下线（400+40002），本用例改用网点级 site_member 邀请，
+	// 保留 #2228 的「激活 → 绑定 + 模板赋值 + 幂等重放」语义。
 	inv := models.StaffInvite{
 		ID: uuid.New().String(), TenantID: tenantID, OrgID: orgID,
-		SiteID: &siteID, Role: "repair_technician", Code: uuid.New().String()[:16],
+		SiteID: &siteID, Role: "site_member", Code: uuid.New().String()[:16],
 		Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
 		InviteeIdentifier: "13800002228",
 	}
@@ -184,9 +186,10 @@ func TestIAMCallback_FailedEvent_ReplayReprocessed_2228(t *testing.T) {
 	}).Error)
 	siteID := uuid.New().String()
 	testfixtures.SeedSiteFK(t, db, siteID, tenantID) // #2443: site_members site FK
+	// #2849：重试用例同样改为网点级 site_member（保留「依赖故障 → 500 → 重放 200」语义）。
 	inv := models.StaffInvite{
 		ID: uuid.New().String(), TenantID: tenantID, OrgID: orgID,
-		SiteID: &siteID, Role: "repair_technician", Code: uuid.New().String()[:16],
+		SiteID: &siteID, Role: "site_member", Code: uuid.New().String()[:16],
 		Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
 		InviteeIdentifier: "13800004228",
 	}
@@ -246,4 +249,74 @@ func TestIAMCallback_Activated_NoInvite_2228(t *testing.T) {
 	require.NoError(t, db.Where("iam_sub = ?", sub).First(&u).Error)
 	assert.Equal(t, "13800003228", u.Phone)
 	assert.Equal(t, "active", u.Status)
+}
+
+// TestIAMCallback_SiteTechnicianInviteRejected_2849（#2849 R8）：
+// 网点级技师邀请在 IAM user.activated 回调路径同样被拒绝——400 + 40002（不再是 500），
+// 邀请保持 pending、不写 site_members、不调用 IAM bind；依赖故障仍 500（#2228 语义保留，
+// 见 TestIAMCallback_FailedEvent_ReplayReprocessed_2228）。
+func TestIAMCallback_SiteTechnicianInviteRejected_2849(t *testing.T) {
+	cleanup := setupMockIAMAndDB(t)
+	defer cleanup()
+
+	// 统计 IAM 组织 bind 调用：哨兵必须在任何 IAM 调用之前返回 → 期望 0。
+	var orgCalls int32
+	srv := newMockIAMServer(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/organizations/") {
+			atomic.AddInt32(&orgCalls, 1)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{"code": 20000, "message": "success"})
+	}, nil)
+	defer srv.Close()
+	services.SetIAMInternalURLForTesting(srv.URL)
+	t.Cleanup(func() { services.SetIAMInternalURLForTesting("") })
+
+	require.NoError(t, os.Setenv("IAM_CALLBACK_SECRET", "test-callback-secret-2849"))
+	defer os.Unsetenv("IAM_CALLBACK_SECRET")
+
+	db := database.GetDB()
+	require.NoError(t, testfixtures.AutoMigrateMissingTables(db, []interface{}{&models.StaffInvite{}, &models.User{}, &models.SiteMember{}, &models.Site{}}))
+
+	sub := uuid.New().String()
+	localID := uuid.New().String()
+	tenantID := uuid.New().String()
+	orgID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
+	require.NoError(t, db.Create(&models.User{
+		ID: localID, IAMSub: sub, Phone: "13800002849", Name: "网点技师受邀人",
+		TenantID: tenantID, OrgID: orgID, Status: "active",
+	}).Error)
+	siteID := uuid.New().String()
+	testfixtures.SeedSiteFK(t, db, siteID, tenantID)
+	inv := models.StaffInvite{
+		ID: uuid.New().String(), TenantID: tenantID, OrgID: orgID,
+		SiteID: &siteID, Role: "repair_technician", Code: uuid.New().String()[:16],
+		Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
+		InviteeIdentifier: "13800002849",
+	}
+	require.NoError(t, db.Create(&inv).Error)
+
+	code, body := postIAMCallback2228(t, "test-callback-secret-2849", map[string]interface{}{
+		"action":  "user.activated",
+		"payload": map[string]interface{}{"user_id": sub},
+	})
+	require.Equal(t, http.StatusBadRequest, code, "网点级技师邀请必须 400：%s", body)
+	require.Contains(t, body, `"code":40002`)
+
+	var stored models.StaffInvite
+	require.NoError(t, db.Where("id = ?", inv.ID).First(&stored).Error)
+	assert.Equal(t, "pending", stored.Status, "技师邀请必须保持 pending（不得 accepted）")
+
+	var n int64
+	require.NoError(t, db.Model(&models.SiteMember{}).
+		Where("site_id = ? AND user_id = ?", siteID, localID).Count(&n).Error)
+	assert.Equal(t, int64(0), n, "拒绝路径不得写 site_members")
+
+	assert.Equal(t, int32(0), atomic.LoadInt32(&orgCalls), "拒绝路径不得调用 IAM bind")
+
+	t.Logf("CALLBACK_TECH_HTTP=%d", code)
+	t.Logf("CALLBACK_TECH_INVITE_STATUS=%s", stored.Status)
+	t.Logf("CALLBACK_TECH_SITE_MEMBERS=%d", n)
+	t.Logf("CALLBACK_TECH_IAM_BINDS=%d", atomic.LoadInt32(&orgCalls))
 }

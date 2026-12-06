@@ -63,7 +63,7 @@ func (h *UserSettlementHandler) CalculateSettlement(c *gin.Context) {
 	orderID := c.Param("id")
 	var order models.Order
 	if err := db.Where("id = ?", orderID).First(&order).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 
@@ -144,7 +144,7 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 
 	userID, err := middleware.EnsureLocalUser(ctx, db)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "user sync failed"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "用户信息同步失败，请重试"})
 		return
 	}
 
@@ -165,7 +165,7 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 
 	var order models.Order
 	if err := db.Where("id = ? AND user_id = ?", orderID, userID).First(&order).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 

@@ -1,0 +1,32 @@
+# build=1.0.82624a099a36 # commit=82624a099a36ab2c5e93e63a317879b6c79f083f # dirty=false
+GENERATED_AT_HEAD=82624a099a36ab2c5e93e63a317879b6c79f083f
+CART_EMPTY_PRESENT=1
+CART_EMPTY_BOX_SIZING=1
+CART_EMPTY_TITLE_BLOCK=1
+CART_EMPTY_TITLE_CENTER=1
+CART_EMPTY_ACTION_CENTER=1
+CART_EMPTY_LINK_UNDERLINE=1
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-1 空车：容器 border-box + 主文案为块级居中盒
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-2 行动链接：满宽居中容器 + inline-block 保留下划线
+CART_EMPTY_GO_SHOP_NAV=1
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-3 「去逛逛」点击仍跳首页（F4：包一层容器不丢事件）
+CART_EMPTY_HIDDEN_WHEN_NONEMPTY=1
+CART_EMPTY_NAIVE_RED=1
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-4 负例：非空购物车不渲染空态（F7）
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-5 负例：旧形态（只有 items-center 的内联 Text）必须被同一守卫判假
+CART_EMPTY_PRESENT=1
+CART_EMPTY_TITLE_BLOCK=1
+CART_EMPTY_TITLE_CENTER=1
+CART_EMPTY_BOX_SIZING=1
+CART_EMPTY_ACTION_CENTER=1
+CART_EMPTY_LINK_UNDERLINE=1
+CART_EMPTY_GO_SHOP_NAV=1
+CART_EMPTY_HIDDEN_WHEN_NONEMPTY=1
+CART_EMPTY_NAIVE_RED=1
+VITEST_EXIT=0
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

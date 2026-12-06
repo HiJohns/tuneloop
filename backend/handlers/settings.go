@@ -50,7 +50,7 @@ func GetSetting(c *gin.Context) {
 func GetPublicSetting(c *gin.Context) {
 	key := c.Param("key")
 	if key == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "setting key is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40001, "message": "缺少配置项标识"})
 		return
 	}
 

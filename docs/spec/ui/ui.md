@@ -388,8 +388,27 @@ setInterval(() => {
 | 分类宽度 | `windowWidth - 2*16 - 52`（375→291，320→236） |
 | 禁用 | 初始加载、排序加载中、空列表时禁用（灰显） |
 | 回顶 | 每次成功切换排序后列表回到顶部 |
-| 数据 | 价格模式全量 100/页按 `total` 翻页；默认模式 50/页无限滚动；失败回退原模式与原列表 |
+| 数据 | 价格模式带 `sort=price_asc\|price_desc` 服务端排序、50/页无限滚动；默认模式 50/页无限滚动；失败回退原模式与原列表 |
 | 跨分类 | 排序状态保留并按当前模式重载；页面重挂载恢复默认 |
+
+#### 首页分类行与默认分类（Home.jsx，#3080）
+
+吸顶分类行的首项与默认落点（H5 `pages/Home.jsx` 与 weapp `pages-weapp/Home.jsx` 同构）：
+
+| 项 | 规格 |
+|----|------|
+| 分类行首项 | 第一个一级分类（`parent_id` 为空、服务端 `sort` 升序的第一条）；**没有「全部」项** |
+| 默认落点 | 无 `category_id`（或该 id 已不在分类集合）进入 → 落到第一个一级分类，列表请求带 `category_id=<默认分类>` |
+| URL 语义（H5） | 默认分类**不写入** URL；主动点任一分类（含第一个）写 `?category_id=`；二级分类深链原样保留；失效 id 回落默认分类但不改写 URL |
+| 页面实例（weapp） | 无 URL，显式选择保存在页面实例 state：`switchTab` 返回保留，`reLaunch` 重新解析默认 |
+| 取数门控 | 分类请求未返回前**不发乐器请求**（含首屏与滚动触底的续页请求 `loadMore`，避免先拉全库再切分类的闪现）；分类行渲染 4 根 72×16 灰条占位，列表区复用既有骨架 |
+| 分类请求失败 | 回退全库（请求不带 `category_id`）+ 分类行右侧 `分类加载失败` 轻提示，列表照常可用 |
+| 分类集合为空 | 显示 `暂无分类`，**不发**乐器请求 |
+| 空态文案 | 分类内无乐器 → `该分类暂无可用乐器`；回退全库且为空 → `暂无乐器`（三分支不得合并） |
+| 二级菜单 | 保留 `← 返回 / 全部 / 子分类…`，点「全部」按父分类过滤（既有行为不变） |
+| 分页与排序 | 不变：默认 50/页无限滚动；价格模式 `sort=price_asc\|price_desc` 服务端排序 50/页 |
+
+> 取消「全部」= 用户不再有「浏览全库」入口（需求层变化，Owner 已确认）。
 
 #### 浮动购物车入口（Home.jsx，#2962）
 
@@ -696,7 +715,7 @@ setInterval(() => {
 - **员工上下文**：姓名下一行显示 `{商户名} · {网点名} · {职位}`（分隔符固定为 ` · `）。
 - **数据源**：`GET /users/me` 的 `tenant_name`（后端按组织锚链解析 `merchants.name`，锚链与歧义口径见 `docs/spec/api/api.md` §2.4.1，#2734）与 `site_name`（JWT `oid` → `sites.name`，#2449）；前端不得自拼组织查询。
 - **回退**：缺任一组织段 → 只显示另一项；两者都缺 → 只显示职位；**禁止**渲染 `undefined`/`null`，也禁止出现前导/尾随 ` · `。
-- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；`site_admin` **隐含 `site_member`**，不并列展示「管理员 · 员工」（#2838）；无匹配角色 → 员工；非员工 → 顾客。
+- **职位标签**：`site_admin` → 管理员、`site_member` → 员工、`repair_technician` → 维修师傅（多角色以 ` · ` 连接）；`site_admin` **隐含 `site_member`**，不并列展示「管理员 · 员工」（#2838）；无匹配角色 → 员工；非员工 → 顾客。**#2849**：职位 = `role` ∪ 网点角色 ∪ `functional_roles`（单一 owner：`utils/identity.js`）；**商户级技师**（relation `role=repair_technician`、`fn_roles` 为空）显示「维修师傅」，不得回退成「员工」。
 - **双端一致**：H5（`pages/Profile.jsx`）与 weapp（`pages-weapp/Profile.jsx`）同文案、同顺序，统一由 `frontend-mobile/src/utils/identity.js` 的 `identityBadgeText()` 产出（禁止页面各自拼口径）。weapp 多身份顾客的「顾客」徽标 H5 无（H5 无 `login_contexts`），登记为 `docs/cases/h5-weapp-differences.md` A23。
 - **可见性（#2502 D6）**：徽标仅在员工上下文显示——JWT `role` 非空且非 `USER`/`GUEST`（与 weapp `isStaff`、后端 `GetBusinessRole` 同口径，`isStaffBadgeVisible()`）。遗留 token 即使 `oid`/`tid` 非空但 `role=USER`，两端都不得显示商户/网点名。
 
@@ -835,6 +854,8 @@ API 来源：
 | 已认证（`face_verified=true`） | ✅ 已认证（绿底）+ 姓名 + 身份证掩码（`110***********1234`）+ 认证方式 + 认证时间 | 无（信息变更需重新核身） |
 | 未认证 | 提示「实名信息将由平台审核后确认。请先上传身份证照片并提交自拍核身素材，平台员工审核通过后自动填写真实姓名与身份证号。」 | 无输入框、无人脸按钮（#1807：不再由顾客输入 real_name/id_card_no，不显示「发起人脸认证」） |
 
+**已认证卡片分行（#3071）**：`face_verified=true` 的四行（✅ 已认证 / 姓名 / 身份证掩码 / 认证时间）必须**逐行分列**——每行 `<Text>` 显式 `display:'block'`（weapp `<text>` 与 H5 Taro shim `<Text>`→`span` 默认都是 inline，不块级化会并作一行；且 `marginTop` 对 inline 元素垂直方向无效）；文案与顺序固定，**禁止**出现「已认证姓名：…身份证：…认证时间：…」连写。与 `docs/cases/id-photos.md`「编辑资料页实名提示（#2103 优化口径）」的「分行」条款同源，H5 与 weapp 共用同一 `.jsx`。
+
 **实名信息填写方**（#1807）：平台员工在 PC 实名审核队列根据身份证照核对填写 `real_name` + `id_card_no`（approve 时必填），落库后顾客端仅展示姓名 + 掩码身份证。
 
 **已认证用户修改姓名/身份证号** → 由员工在审核流程维护；信息变更后后端重置 `face_verified=false`（需重新核身）
@@ -894,6 +915,17 @@ API 来源：
 - **H5 永远仅手动**（EID/FaceID 仅小程序）；
 - 能力未加载完成前显示 loading，不预渲染相机（避免无谓相机授权）。
 
+**自动通道失败兜底（#3065）**：自动核身跳转失败（微信平台限制 / 目标小程序不可用 / 其他 fail）时，页面必须
+①把失败原因与「用户主动取消」区分开（取消仍提示「已取消核身」，其余不得表述为取消）；
+②展示失败卡片并提供「改走人工通道」按钮，点击后渲染既有手动采集通道（相机 + 自拍/视频 →
+`POST /api/user/face-capture` → 人工审核）；③两种状态都必须保留「返回」与「暂不实名认证？前往退出登录」出口（§2.6.2a-1）。
+默认（未失败）仍**仅显示自动核身**，不预先同时展示手动通道。
+
+失败卡片文案（与实现逐字一致，不得拼接 `errMsg` 原文 / appid）：
+- 微信平台限制（`违规` / `not allowed` 等）→「微信提示该功能暂不可用，可改用人工通道完成实名认证」
+- 其他跳转失败（未知错误 / 目标小程序不可用）→「核身跳转失败，可重试或改用人工通道」
+- 按钮统一为「改走人工通道」
+
 ##### 2.6.2a-1 实名核身门控与退出（#2202 → #3006）
 
 **门控位置**：核身只在**履约入口**拦截——下单/支付命中 `40310` 时提示「请先完成实名认证」，并提供「去实名认证」与可关闭的退出路径（暂存结果如实告知，见下「下单/支付拦截口径」与 #3005）；`pending_review` 同样不可下单（必须 `verified`），但可自由浏览。
@@ -927,12 +959,16 @@ API 来源：
 
 **顾客侧警告条**（`id_verify_status != verified` 且订单未发货时展示，**不阻断提交**）:
 
+**实现归属（#3105）**：两端共用同一组件 `frontend-mobile/src/components/VerifyWarningBar.jsx`，以 `surface` 入参区分形态（`'checkout'` 默认 / `'order'`）；H5 `/checkout` 与 weapp 结算页（`pages-weapp/checkout`，单件 + 批量）展示同文案同操作，不各写一份提示条。
+
 | 位置 | 触发状态 | 文案 | 操作 |
 |------|---------|------|------|
-| `/checkout`（确认订单页） | none/uploaded/rejected | 「请先完成实名核身，以免影响发货」 | 「去核身」→ 编辑资料页 |
-| `/checkout`（确认订单页） | pending_review | 「实名认证审核中，请等待审核通过后再下单」（**不阻断提交**，但下单/发货被 40310 拦截） | 「查看审核状态」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | none | 「请先完成实名认证与证件上传后才能下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | uploaded | 「实名认证审核中，审核通过后才能下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | rejected | 「实名核身审核未通过，请重新采集后下单」 | 「去核身」→ 编辑资料页 |
+| `/checkout`（确认订单页，含 weapp 结算页） | pending_review | 「实名认证审核中，请等待审核通过后再下单」（**不阻断提交**，但下单/发货被 40310 拦截；#3105 实现） | 「查看审核状态」→ 编辑资料页 |
 | `/order/:id`（订单详情，未发货） | none/uploaded/rejected | 同 checkout | 同上 |
-| `/order/:id`（订单详情，未发货） | pending_review | 「实名认证审核中」 | — |
+| `/order/:id`（订单详情，未发货） | pending_review | 「实名认证审核中」（#3105 实现） | — |
 | `/order/:id`（已发货） | 任意 | 不展示（履约已开始） | — |
 | verified | 任意 | 无警告 | — |
 
@@ -1029,7 +1065,7 @@ API 来源：
 | 🪪 证件照管理 | `!isGuest` / 全员 | `/pages-weapp/profile/edit/index?section=id-photo` / `/profile/edit?section=id-photo`（定位到证件照区块） |
 | ✉️ 系统通知 | `!isGuest` / 全员 | `/pages-weapp/messages/index` / `/messages` |
 | 🧾 申请发票 | `!isStaff && !isGuest` / 顾客 | `/pages-weapp/invoice/index` / `/content?key=invoice` |
-| 🤝 加入商户 | **仅存在对我的 pending 定向邀请**（`pendingInvites.length > 0`；请求失败一律隐藏，#2216） | 打开 `JoinSiteModal`（列待接受邀请 → 一键接受，无需输入码） |
+| 🤝 加入商户 | **仅存在对我的 pending 定向邀请**（`pendingInvites.length > 0`；请求失败一律隐藏，#2216）；**行尾显示合并后的条目数角标**（#3087） | 打开 `JoinSiteModal`（按合并条目展示待接受邀请 → 一键接受，无需输入码） |
 | 💼 商务合作 | 全员 | `/pages-weapp/content/index?key=cooperation` / `/content?key=cooperation` |
 | 📞 联系我们 | 全员 | `/pages-weapp/content/index?key=contact_us` / `/content?key=contact_us` |
 | ℹ️ 关于 | 全员 | `/pages-weapp/about/index` / `/about` |
@@ -1039,6 +1075,8 @@ API 来源：
 > **证件照上传直达（#2239）**：人脸识别页「去上传身份证」不再仅回退，而是跳转「编辑资料 → 证件照」区块（`?section=id-photo` 自动滚动定位）；个人中心新增「🪪 证件照管理」入口，解决现有用户无独立上传入口的问题。
 >
 > **「加入商户」文案与条目展示（#2222）**：受邀人收到的是**商户**的邀请（注明网点）——入口/弹窗标题为「加入商户」；**网点级受邀条目**展示「商户名（网点名）· 角色」（`merchant_name` 由 `GET /user/invitations/pending` 下发；缺失时回退网点名）。显隐门控、🤝 图标、一键接受机制不变（#2216）。
+>
+> **「加入商户」合并条目与数量角标（#3087）**：「加入商户」行尾显示**合并后的条目数**角标；弹窗按合并条目展示——同一商户有网点级邀请时，商户级 `merchant_member` 不单独占一条（1 条网点级 = 1 个岗位条目），计数与「我的」tab 角标同口径（见 §2.20）。仅商户级邀请时保留 1 条「商户成员」；商户无法唯一解析（歧义/悬空网点）时不合并，两条各自展示。
 
 > **设置登录账号（#2446）**：weapp-only 页面 `pages-weapp/credentials/index`，仅当 `/users/me` 返回 `needs_credentials=true` 时在个人中心显示；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。
 
@@ -1104,6 +1142,12 @@ API 来源：
 - **下单校验**：
   - 未登录 → 跳转登录页，登录后返回购物车
   - 已登录 → 选中乐器进入结算页，调用批量下单 API
+  - **批量结算取数（#3108，用户可见契约；判定唯一源 `frontend-mobile/src/utils/checkoutSelection.mjs`，H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 共用同一份判定，禁止各写一份）**：
+    - 结算页只包含勾选项：购物车页写入快照 `cart_checkout`（`selected_ids` + 全量购物车指纹 `cart_sig`），结算页把 `selected_ids` 回流到**当前购物车行**（价格/租期取现值，**不得**直接使用快照内的条目副本）
+    - `cart_sig` 存在且与当前购物车不匹配（勾选后购物车变过）→ **整体退回全量**，不得「交集结算」
+    - 无快照（登录回跳 `post_auth_redirect=/checkout`、深链、历史链接）→ 全量
+    - 旧格式快照（只有 `items`，无 `selected_ids` / `cart_sig`）与当前购物车无交集 → 整体退回全量（与指纹不匹配同口径；购物车本身为空时仍为空态）
+    - 批量下单成功后两副本都删除 `cart_checkout`（H5 / weapp 同语义）；勾选 0 件时「去结算」保持 disabled
 - **数据持久化**：用户隔离存储：
   - 游客：key `cart`
   - 已登录：key `cart_{user_id}`
@@ -1139,6 +1183,13 @@ API 来源：
   - **`stock_status` 不门控浏览**：已租出行（封面带「已被租出」覆盖条）同样可进详情——进详情是只读动作，`#1659` 只禁选中与提交，详情页自身按 `isRentable` 关闭租赁/加购
   - 脏条目（缺 `instrument_id`/`id`）不导航（不得拼出 `?id=undefined`）
 - **识别码全文**（#2963）：标题列识别码（SN）不得单行省略，允许换行（`whiteSpace: 'normal'` + `wordBreak: 'break-all'`），长码即便无可断点也折行展示全文
+- **空购物车视觉规范**（#3073，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）：
+  - **水平同轴居中**：图标块（🛒 + 🎸 角标）、主文案「购物车还是空的」、行动链接「去逛逛」三者必须在同一垂直轴上居中对齐
+  - **容器盒模型**：空态容器必须 `boxSizing: border-box`（weapp 样式入口无 Tailwind preflight/`@tailwind base`，`width:100%` + 横向 `padding` 按 content-box 计算会溢出 48px、整块相对视口右移 24px）
+  - **主文案为块级盒**：`display:block` + `width:100%` + `textAlign:center`；**不得**只依赖父容器 `items-center`（`Text` 是内联元素，weapp 上盒内文字按平台默认 `text-align:left` 贴左，表现为「文字偏左 / 与图标不对齐」）
+  - **行动链接**：外层为满宽居中块（`width:100%` + `textAlign:center`），链接自身 `inline-block`，使 `border-b` 下划线仍贴合文字而非横贯整行
+  - 文案「购物车还是空的」/「去逛逛」、图标结构与点击行为（`handleGoHome` → 首页）均不变
+  - H5 与 weapp 同源：两端共用同一 `.jsx`，本条目是两端共同契约，不新增跨端差异
 
 ### 2.8 乐器详情页加入购物车
 
@@ -1543,14 +1594,17 @@ API 来源：
 
 ---
 
-### 2.20 移动端个人中心未读角标
+### 2.20 移动端个人中心角标（「我的」tab）
 
-**组件**: `frontend-mobile/src/pages/Profile.jsx` + `frontend-mobile/src/components/BottomNav.jsx`
+**组件**: `frontend-mobile/src/pages/Profile.jsx` + `frontend-mobile/src/pages-weapp/Profile.jsx` + `frontend-mobile/src/utils/profileBadge.mjs` + `frontend-mobile/src/components/BottomNav.jsx`
 
 **功能**:
 - `BottomNav` 新增 `badges` prop: `{ tabKey: number }`
-- 有未读时在图标右上角显示红圈数字（>99 显示 `99+`）
-- Profile.jsx 在页面加载、每次页面显示（weapp `useDidShow`）、以及收到事件总线 `unreadSync` 时获取未读数，传给 BottomNav 的 profile Tab
+- 有数字时在图标右上角显示红圈数字（>99 显示 `99+`）
+- **「我的」tab 数字 = 个人中心页可见数字徽标之和**（#3087 D3，两端共用纯函数 `profileBadgeTotal`）：
+  `未读消息 + 待处理邀请（合并条目数） + 待报价（仅 isStaff && isTech） + （顾客）待支付 + 服务中`；
+  **员工同样计入**（不再恒 0 —— 旧口径 `isStaff ? 0 : unreadCount` 已废止），订单计数只在顾客分支计入
+- Profile 在页面加载、每次页面显示（weapp `useDidShow` / H5 `useDidShow`）、以及收到事件总线 `unreadSync` 时刷新未读数，与邀请/订单/待报价徽标共同参与求和
 - `markRead` / `markAllRead`（消息中心）与打开详情自动已读（MessageDetail）成功后经 `eventBus.emit('unreadSync')` 即时同步未读角标（H5/weapp 双端）
 - 跳转消息列表后未读清零
 
@@ -1607,13 +1661,15 @@ API 来源：
 
 尊敬的顾客您好，感谢您选择云租吧的乐器，乐器寄回时请优先选择顺丰快递并保价，还原初始包装保护乐器，为保障您的权益，我们将第一时间查收并检验乐器状态，谢谢您，祝您生活愉快！
 
-**下单页协议提示（#2273）**: 单件/批量、H5 与 weapp 双副本的固定底栏「合计摘要与提交按钮之间」显示居中灰色纯文本（12px / `#a1a1aa` / `leading-relaxed` / 下外边距 8px）：
+**下单页协议提示（#2273）**: 单件/批量、H5 与 weapp 双副本的固定底栏「合计摘要与提交按钮之间」显示居中提示文本（13px / 字重 500 / 行高 20px / `#C21838` / 下外边距 8px），H5 与 weapp 同口径（共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的 `NOTICE_LEGAL`）：
 
 下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则
 
 为容纳该提示，内容区底部留白同步放大：单件 `pb-28 → pb-44`（weapp `112 → 176`）、批量 `pb-28 → pb-36`（weapp `112 → 144`）。
 
-**样式**: 红色（`text-red-500` / `#ef4444`）13px 中等字重，下单页在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前），归还页在订单信息卡之后。（#2273 协议提示为 12px 常规字重，与物流费提醒的 13px 中等字重区分）
+**样式**: 下单页物流费提示在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前），与协议提示共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同；H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 逐项一致（#3081 同时消除了 H5 原 16px 默认字号的漂移）。
+
+**归还页（未纳入 #3081）**: `ReturnConfirm.jsx` 的归还物流提醒在订单信息卡之后，仍为 `text-red-500`（`#ef4444`）中等字重、未显式设置字号（沿用默认），不随下单页口径变更；待同族辅助文案口径收口（#3084）后同步改写本行。
 
 **收货地址提交与保存（#2774）**: 下单页「使用新地址 + 勾选『设置为我的收货地址』」是核心下单流程里用户可见的承诺，必须**先校验、再保存、失败可见**（H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 两副本**同口径**，判断逻辑唯一实现在 `frontend-mobile/src/utils/addressFlow.mjs`）：
 
@@ -2770,10 +2826,10 @@ const handleSyncUsersFromIAM = async () => {
 **组件**: `frontend-pc/src/components/SiteMemberManagement.jsx`
 
 网点管理员在人员管理页面通过行内 `Select` 下拉为成员分配角色。下拉选项实时从 `GET /admin/roles` 获取：
-- 3 个标准角色（网点管理员/网点员工/维修工程师）
+- 2 个网点标准角色（网点管理员/网点员工）
 - 商户管理员创建的自定义角色（全商户可见）
 
-选择角色后调用 `PUT /sites/:id/members/:user_id`（body `{role}`）实时更新；角色下拉来源 `GET /admin/roles`（过滤 `site_admin`/`site_member`/`repair_technician`）。
+选择角色后调用 `PUT /sites/:id/members/:user_id`（body `{role}`）实时更新；角色下拉来源 `GET /admin/roles`（过滤 `site_admin`/`site_member`）。**#2849**：网点角色下拉**不再包含** `repair_technician`（维修师傅是商户级角色）；技师由「人员管理 → 创建成员 → 维修师傅」（`user_type=repair_technician`）创建，网点域写入技师一律 `400` + `40002`。
 
 ---
 
@@ -4030,6 +4086,7 @@ components/
 - **「无需评测」终态**（#2980，只可能出现在历史非 payscore 零押金单）：`requires_assessment=false` 时展示「本单无需信用评测，可直接支付」，主按钮为「返回继续支付」，且**不得**自动补建评测（后端必返回 `40002`）。
 - **失败出口**（#2980）：发起评测失败（`40002` / `502` / 状态拉取失败）时必须提供可点的「返回订单」出口，禁止只留 disabled 按钮。
 - `pending` 且未 `approved` 时**不得**展示「返回继续支付」（否则二次死路），该状态只允许拉起评测或返回订单。
+- **支付截止提示的可见性（#3072）**：仅「仍需评测且订单仍在支付窗口」（`credit_state` 为 `pending` 或未发起，且 `order_status=reserved`）时展示「请在 HH:MM（约 N 分钟）前完成信用评测与支付，超时订单将自动取消」；`credit_state=approved` / `rejected` / `expired` 与 `requires_assessment=false` 时**不得**再出现该倒计时（`approved` 只保留「评测通过」状态行 + 「返回继续支付」主按钮），因为 `payment_deadline` 在支付成功后并不清空。判定收敛在 `frontend-mobile/src/utils/creditFlow.mjs::shouldShowPaymentDeadlineHint`（页面禁止内联第二份状态门槛）。
 
 ### 8.4 H5 / weapp 差异
 

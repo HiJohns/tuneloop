@@ -8,23 +8,26 @@ import {
   SORT_MODE,
   SORT_LABEL,
   SORT_PAGE_SIZE,
+  SORT_QUERY,
   nextSortMode,
   computeMenuAvailWidth,
   getHomeDisplayPrice,
   normalizeHomeInstrumentPages,
-  planPriceFetchPages,
-  sortHomeInstruments,
   trimHomeInstruments,
 } from '../utils/homeSort'
 import { createHomeListCache, homeListCacheKey } from '../utils/homeListCache'
 import { createHomePerfMeter, isHomePerfEnabled } from '../utils/homePerf'
 import BottomNav from '../components/BottomNav'
 
-const PAGE_SIZE = 50
-
 const INSTRUMENT_PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect fill="#f0f0f0" width="96" height="96"/><text x="48" y="54" text-anchor="middle" fill="#ccc" font-size="24">🎸</text></svg>'
 )
+
+// #3048: page append shares the dedupe rule of normalizeHomeInstrumentPages.
+function mergeInstrumentPages(previous, next) {
+  const seen = new Set((previous || []).map(item => item.id))
+  return [...(previous || []), ...(next || []).filter(item => !seen.has(item.id))]
+}
 
 function parseImages(images) {
   if (!images) return []
@@ -87,6 +90,9 @@ export default function Home() {
   const categoryFromUrl = searchParams.get('category_id') || null
 
   const [categories, setCategories] = useState([])
+  // #3080 D2/D6: category lifecycle is a first-class state so the list request
+  // can be gated on it (loading/empty must not fall through to "全库").
+  const [categoryState, setCategoryState] = useState('loading')
   const [instruments, setInstruments] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -99,8 +105,12 @@ export default function Home() {
   const loadingMoreRef = useRef(false)
   const sortLoadingRef = useRef(false)
   const sortModeRef = useRef(SORT_MODE.DEFAULT)
-  const fullInstrumentsRef = useRef([])
+  const instrumentsRef = useRef([])
   const requestSeqRef = useRef(0)
+  // #3048 R2: identity of the list currently on screen (tenant|category|sort).
+  // A page append may only merge while the list it was requested for is still
+  // the active one.
+  const listKeyRef = useRef('')
   // #2993 D4: cache lives on the component instance (not module scope) so a
   // remount on H5 naturally drops it, while weapp's keep-alive tab page clears
   // it in `useDidShow` (return-to-page must never be served stale data).
@@ -124,6 +134,14 @@ export default function Home() {
     ...cat,
     sub_categories: categories.filter(c => c.parent_id === cat.id).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
   }))
+  // #3080 D1/D8: 默认分类 = 分类响应里第一个一级分类（服务端已按 sort 排序，
+  // 前端不重排）。URL 给的 id 在分类集合内（含二级）则直接用；不在集合内
+  // （已删除/非法）回落默认分类。
+  const defaultCategoryId = topCategories.length > 0 ? topCategories[0].id : null
+  const urlCategoryKnown = Boolean(selectedCategory) && categories.some(c => c.id === selectedCategory)
+  const activeCategoryId = categoryState === 'ready'
+    ? (urlCategoryKnown ? selectedCategory : defaultCategoryId)
+    : null
   const catTouchStartRef = useRef({ x: 0, offset: 0 })
   const bannerTouchStartXRef = useRef(0)
   const lastSwipeRef = useRef(0)
@@ -156,115 +174,98 @@ export default function Home() {
     try {
       const res = await apiFetch(`${baseUrl}/public/categories${tenant ? `?tenant=${tenant}` : ''}`)
       const result = await res.json()
-      if (result.code === 20000) {
-        setCategories(result.data?.list || [])
+      if (result.code !== 20000) {
+        // #3080 D6: 请求失败 → 回退全库 + 轻提示（不得当成空分类）。
+        setCategories([])
+        setCategoryState('failed')
+        return
       }
-    } catch {}
+      const list = result.data?.list
+      if (!Array.isArray(list)) {
+        setCategories([])
+        setCategoryState('failed')
+        return
+      }
+      setCategories(list)
+      // #3080 D6: 成功但没有一级分类 → 空态（不发乐器请求，不回退全库）。
+      setCategoryState(list.some(cat => cat && !cat.parent_id) ? 'ready' : 'empty')
+    } catch {
+      setCategories([])
+      setCategoryState('failed')
+    }
   }, [baseUrl, tenant])
 
-  const fetchDefaultPage = useCallback(async (pageNum = 1, append = false, throwOnError = false) => {
-    const seq = append ? requestSeqRef.current : ++requestSeqRef.current
-    try {
-      if (append) setLoadingMore(true)
-      let url = `${baseUrl}/public/instruments?page=${pageNum}&pageSize=${PAGE_SIZE}`
-      if (selectedCategory) url += `&category_id=${selectedCategory}`
-      if (tenant) url += `&tenant=${tenant}`
-      const res = await apiFetch(url)
-      const result = await res.json()
-      if (result.code !== 20000) throw new Error('list request failed')
-      if (seq !== requestSeqRef.current) return
-      // #2993 D7: a fresh default page means the price-mode snapshot may be
-      // stale (price/stock changed) → drop the instance cache.
-      listCacheRef.current.clear()
-      const list = (result.data?.list || []).filter(i => i.stock_status !== 'archived' && i.stock_status !== 'lost')
-      setInstruments(prev => {
-        if (!append) return list
-        const seen = new Set(prev.map(i => i.id))
-        return [...prev, ...list.filter(i => !seen.has(i.id))]
-      })
-      if (!append) fullInstrumentsRef.current = []
-      pageRef.current = pageNum
-      const total = result.data?.total || 0
-      const more = pageNum * PAGE_SIZE < total
-      hasMoreRef.current = more
-      setHasMore(more)
-    } catch (error) {
-      if (throwOnError) throw error
-    } finally {
-      if (append) setLoadingMore(false)
-    }
-  }, [baseUrl, tenant, selectedCategory])
+  // #3048 D1: the server owns the price ordering (`sort=price_asc|price_desc`),
+  // so the default mode and the price modes share ONE paginated read path.
+  // #3080 D1: the filter is the RESOLVED category (default when the URL has none).
+  const buildListUrl = useCallback((pageNum, mode) => {
+    let url = `${baseUrl}/public/instruments?page=${pageNum}&pageSize=${SORT_PAGE_SIZE}`
+    const sort = SORT_QUERY[mode]
+    if (sort) url += `&sort=${sort}`
+    if (activeCategoryId) url += `&category_id=${activeCategoryId}`
+    if (tenant) url += `&tenant=${tenant}`
+    return url
+  }, [baseUrl, tenant, activeCategoryId])
 
-  const fetchAllSorted = useCallback(async () => {
-    const seq = ++requestSeqRef.current
-    const cache = listCacheRef.current
-    const cacheKey = homeListCacheKey({ tenant, categoryId: selectedCategory })
-    // #2993 D5: cache hit = 0 requests (TTL 60s, LRU 3, key = tenant|category_id).
-    const cached = cache.get(cacheKey)
-    if (cached) return cached
 
-    const buildUrl = (page) => {
-      let url = `${baseUrl}/public/instruments?page=${page}&pageSize=${SORT_PAGE_SIZE}`
-      if (selectedCategory) url += `&category_id=${selectedCategory}`
-      if (tenant) url += `&tenant=${tenant}`
-      return url
-    }
-    const readPage = async (page) => {
-      const res = await apiFetch(buildUrl(page))
-      const result = await res.json()
-      if (result.code !== 20000) throw new Error('list request failed')
-      const list = Array.isArray(result.data?.list) ? result.data.list : []
-      return { list, total: Number(result.data?.total) || 0 }
-    }
-
-    // #2993 D2: page 1 stays serial (it carries `total`), the remaining pages
-    // are fetched concurrently → 3 serial rounds become 2.
-    const first = await readPage(1)
-    if (first.list.length === 0 && first.total > 0) throw new Error('incomplete list')
-    const { pages, truncated } = planPriceFetchPages({
-      total: first.total,
-      pageSize: SORT_PAGE_SIZE,
-      firstPageCount: first.list.length,
-    })
-    if (truncated) throw new Error('too many pages')
-
-    const rest = pages.length > 0 ? await Promise.all(pages.map(page => readPage(page))) : []
-    const allPages = [first.list, ...rest.map(entry => entry.list)]
-    const received = allPages.reduce((sum, list) => sum + list.length, 0)
-    if (received < first.total) throw new Error('incomplete list')
-    if (seq !== requestSeqRef.current) return null
-    // #2993 D6: trim to the card whitelist before it reaches state.
-    const trimmed = trimHomeInstruments(normalizeHomeInstrumentPages(allPages))
-    cache.set(cacheKey, trimmed)
-    return trimmed
-  }, [baseUrl, tenant, selectedCategory])
+  const readListPage = useCallback(async (pageNum, mode) => {
+    const res = await apiFetch(buildListUrl(pageNum, mode))
+    const result = await res.json()
+    if (result.code !== 20000) throw new Error('list request failed')
+    const list = Array.isArray(result.data?.list) ? result.data.list : []
+    return { list, total: Number(result.data?.total) || 0 }
+  }, [buildListUrl])
 
   const fetchInstruments = useCallback(async (pageNum = 1, append = false, options = {}) => {
     const mode = options.mode || sortModeRef.current
-    if (mode !== SORT_MODE.DEFAULT) {
-      if (append) return
-      try {
-        const all = await fetchAllSorted()
-        if (!all) return
-        fullInstrumentsRef.current = all
-        setInstruments(sortHomeInstruments(all, mode))
-        hasMoreRef.current = false
-        setHasMore(false)
-      } catch (error) {
-        if (options.throwOnError) throw error
-        dialog.toast('排序失败，请重试')
-      }
-      return
+    const seq = append ? requestSeqRef.current : ++requestSeqRef.current
+    const cache = listCacheRef.current
+    const cacheKey = homeListCacheKey({ tenant, categoryId: activeCategoryId, sort: SORT_QUERY[mode] || '' })
+    try {
+      if (append) setLoadingMore(true)
+      const { list, total } = await readListPage(pageNum, mode)
+      // #3048 R2: drop every stale response, append included. Letting an append
+      // from the previous mode/category merge into the new first page shows
+      // unsorted (or other-category) rows and poisons the instance cache.
+      if (seq !== requestSeqRef.current) return
+      if (append && listKeyRef.current !== cacheKey) return
+      // #3048 R2: only a page that is actually applied may claim the list
+      // identity. A failed or dropped first page must leave the identity of the
+      // list still on screen untouched, otherwise its pagination is silently
+      // discarded by the append guard above.
+      if (!append) listKeyRef.current = cacheKey
+      // #2993 D7: a fresh default page means cached payloads may be stale
+      // (price/stock changed) → drop every instance snapshot first.
+      if (!append && mode === SORT_MODE.DEFAULT) cache.clear()
+      // #2993 D6: trim to the card whitelist before it reaches state.
+      const pageItems = trimHomeInstruments(normalizeHomeInstrumentPages([list]))
+      const merged = append ? mergeInstrumentPages(instrumentsRef.current, pageItems) : pageItems
+      instrumentsRef.current = merged
+      setInstruments(merged)
+      pageRef.current = pageNum
+      const more = pageNum * SORT_PAGE_SIZE < total
+      hasMoreRef.current = more
+      setHasMore(more)
+      cache.set(cacheKey, { items: merged, page: pageNum, total, hasMore: more })
+    } catch (error) {
+      if (options.throwOnError) throw error
+    } finally {
+      if (append) setLoadingMore(false)
     }
-    await fetchDefaultPage(pageNum, append, options.throwOnError)
-  }, [fetchAllSorted, fetchDefaultPage])
+  }, [readListPage, tenant, activeCategoryId])
 
   const loadMore = useCallback(() => {
-    if (sortModeRef.current !== SORT_MODE.DEFAULT || sortLoadingRef.current) return
+    // #3080 D2: the scroll-to-bottom path is a second read entry point, so it
+    // must obey the same category gate as the first-page effect. While the
+    // category request is in flight (`loading`) `activeCategoryId` is null and an
+    // append would fetch page 2 of the WHOLE library; `empty` has no category at
+    // all. Only `ready` / `failed` (fallback) may paginate.
+    if (categoryState !== 'ready' && categoryState !== 'failed') return
+    if (sortLoadingRef.current) return
     if (!hasMoreRef.current || loadingMoreRef.current) return
     loadingMoreRef.current = true
     fetchInstruments(pageRef.current + 1, true).finally(() => { loadingMoreRef.current = false })
-  }, [fetchInstruments])
+  }, [categoryState, fetchInstruments])
 
   const fetchBanners = useCallback(async () => {
     try {
@@ -284,11 +285,32 @@ export default function Home() {
     }
   }, [baseUrl, imageBaseUrl])
 
+  // #3080 D9: categories and banners are fetched once per mount — the list effect
+  // below must not re-pull categories on every category switch.
   useEffect(() => {
     fetchCategories()
-    fetchInstruments().finally(() => setLoading(false))
     fetchBanners()
-  }, [fetchCategories, fetchInstruments, fetchBanners])
+  }, [fetchCategories, fetchBanners])
+
+  // #3080 D2: gate the list on the resolved category. While the category request
+  // is in flight (`loading`) we must not fetch the whole library, otherwise the
+  // default view flashes "全库 → 分类"; `empty` has no category to filter on.
+  useEffect(() => {
+    if (categoryState === 'loading') return
+    if (categoryState === 'empty') {
+      setLoading(false)
+      return
+    }
+    fetchInstruments().finally(() => setLoading(false))
+  }, [categoryState, activeCategoryId, fetchInstruments])
+
+  // #3080 D8: a category_id that is no longer in the collection falls back to the
+  // default category. The URL is intentionally left untouched (refresh stays
+  // idempotent), only the page state is cleared.
+  useEffect(() => {
+    if (categoryState !== 'ready') return
+    if (selectedCategory && !urlCategoryKnown) setSelectedCategory(null)
+  }, [categoryState, selectedCategory, urlCategoryKnown])
 
   useEffect(() => {
     if (!banners.length) return
@@ -346,32 +368,38 @@ export default function Home() {
     sortLoadingRef.current = true
     setSortLoading(true)
     try {
-      if (next === SORT_MODE.ASC) {
-        const all = await fetchAllSorted()
-        if (!all) return
-        perf.mark('t1_pages_loaded')
-        fullInstrumentsRef.current = all
-        setInstruments(sortHomeInstruments(all, SORT_MODE.ASC))
-        perf.mark('t2_sorted')
-        hasMoreRef.current = false
-        setHasMore(false)
-      } else if (next === SORT_MODE.DESC) {
-        let all = fullInstrumentsRef.current
-        if (!all.length) {
-          all = await fetchAllSorted()
-          if (!all) return
-          fullInstrumentsRef.current = all
-        }
-        perf.mark('t1_pages_loaded')
-        setInstruments(sortHomeInstruments(all, SORT_MODE.DESC))
-        perf.mark('t2_sorted')
-        hasMoreRef.current = false
-        setHasMore(false)
+      // #3048 D3: the cache key carries the sort mode, so asc/desc (and the
+      // default list) never serve each other's rows.
+      const sortValue = SORT_QUERY[next] || ''
+      const cached = listCacheRef.current.get(
+        homeListCacheKey({ tenant, categoryId: activeCategoryId, sort: sortValue })
+      )
+      if (cached && Array.isArray(cached.items)) {
+        // Cache hit → 0 requests, restore the cached page window as well.
+        // #3048 R2: the visible list changes without a request, so bump the
+        // sequence here too — an in-flight append from the previous mode must be
+        // dropped instead of merging into the cached rows.
+        requestSeqRef.current += 1
+        listKeyRef.current = homeListCacheKey({ tenant, categoryId: activeCategoryId, sort: sortValue })
+        instrumentsRef.current = cached.items
+        setInstruments(cached.items)
+        pageRef.current = Number(cached.page) || 1
+        const more = Boolean(cached.hasMore)
+        hasMoreRef.current = more
+        setHasMore(more)
       } else {
-        await fetchDefaultPage(1, false, true)
-        perf.mark('t1_pages_loaded')
-        perf.mark('t2_sorted')
+        await fetchInstruments(1, false, { mode: next, throwOnError: true })
+        // #3048 R2: the first page may have been dropped by the sequence guard
+        // (a category switch changed the visible list while it was in flight).
+        // Committing the label / scroll reset / perf marks then would advertise a
+        // sort state that never took effect → only commit when this list identity
+        // is the one actually applied.
+        if (listKeyRef.current !== homeListCacheKey({
+          tenant, categoryId: activeCategoryId, sort: sortValue
+        })) return
       }
+      perf.mark('t1_pages_loaded')
+      perf.mark('t2_sorted')
       sortModeRef.current = next
       setSortMode(next)
       if (listScrollRef.current) listScrollRef.current.scrollTop = 0
@@ -386,7 +414,7 @@ export default function Home() {
       sortLoadingRef.current = false
       setSortLoading(false)
     }
-  }, [loading, instruments.length, fetchAllSorted, fetchDefaultPage])
+  }, [loading, instruments.length, fetchInstruments, tenant, activeCategoryId])
 
   const navigateToCategory = (catId) => {
     const url = tenant ? `/instruments?category_id=${catId}&tenant=${tenant}` : `/instruments?category_id=${catId}`
@@ -515,7 +543,7 @@ export default function Home() {
           inline zIndex (Tailwind arbitrary z-[x] rules are not emitted) so it
           stays above the clip layer and is always clickable. */}
       <View className="fixed left-0 right-0 bg-transparent" style={{ top: `${242 - menuScroll}px`, zIndex: 10004 }}>
-        <MenuContent categories={topCategories} selectedCategory={selectedCategory} onCategoryChange={handleCategoryChange} catOffsetX={catOffsetX} setCatOffsetX={setCatOffsetX} scrolled={true} sortMode={sortMode} sortDisabled={loading || sortLoading || instruments.length === 0} onSortToggle={handleSortToggle} />
+        <MenuContent categories={topCategories} selectedCategory={activeCategoryId} categoryState={categoryState} onCategoryChange={handleCategoryChange} catOffsetX={catOffsetX} setCatOffsetX={setCatOffsetX} scrolled={true} sortMode={sortMode} sortDisabled={loading || sortLoading || instruments.length === 0} onSortToggle={handleSortToggle} />
       </View>
 
       {/* B: clip layer — wraps both ScrollView and BottomNav, overflow:hidden clips at edges */}
@@ -553,7 +581,11 @@ export default function Home() {
           ) : (
             <View className="text-center py-16" style={{ color: 'rgba(255,255,255,0.6)' }}>
               <Text className="text-5xl block mb-4">🎵</Text>
-              <Text className="text-lg">暂无乐器</Text>
+              <Text className="text-lg">
+                {categoryState === 'empty'
+                  ? '暂无分类'
+                  : activeCategoryId ? '该分类暂无可用乐器' : '暂无乐器'}
+              </Text>
             </View>
           )}
           </View>
@@ -590,8 +622,10 @@ export default function Home() {
   )
 }
 
-function MenuContent({ categories, selectedCategory, onCategoryChange, catOffsetX, setCatOffsetX, scrolled, sortMode = SORT_MODE.DEFAULT, sortDisabled, onSortToggle }) {
-  const items = [{ id: null, name: '全部', sub_categories: [] }, ...(categories || [])]
+function MenuContent({ categories, selectedCategory, categoryState = 'ready', onCategoryChange, catOffsetX, setCatOffsetX, scrolled, sortMode = SORT_MODE.DEFAULT, sortDisabled, onSortToggle }) {
+  // #3080 D5/D7: 顶部分类行不再有硬编码的「全部」，首项即第一个一级分类。
+  // 二级菜单里的「全部」（父分类）保留（D4）。
+  const items = categories || []
   const localTouchRef = useRef({ x: 0, offset: 0 })
   const [subMenuCat, setSubMenuCat] = useState(null)
 
@@ -652,12 +686,30 @@ function MenuContent({ categories, selectedCategory, onCategoryChange, catOffset
           }
         }}
       >
+        {categoryState === 'loading' ? (
+          // #3080 D2: 分类未就绪 → 4 根灰条占位（不发乐器请求）。容器高度/内边距
+          // 与外层 48px 都不变，避免内容高度突变导致回弹（#1540）。
+          <View data-testid="home-category-skeleton" style={{ display: 'flex', alignItems: 'center', gap: '12px', height: '100%' }}>
+            {Array(4).fill(0).map((_, i) => (
+              <View
+                key={i}
+                data-testid="home-category-skeleton-bar"
+                style={{ width: 72, height: 16, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.28)' }}
+              />
+            ))}
+          </View>
+        ) : categoryState === 'failed' ? (
+          // #3080 D6: 分类请求失败 → 回退全库 + 轻提示，列表照常可用。
+          <Text data-testid="home-category-failed" style={{ fontSize: 12, color: 'rgba(255,255,255,0.85)', textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>
+            分类加载失败
+          </Text>
+        ) : (
         <View className="inline-flex items-center"
           style={{ transform: `translateX(${catOffsetX}px)`, whiteSpace: 'nowrap', gap: '40px' }}
         >
           {displayItems.map(item => (
             <Text
-              key={item.id || 'all'}
+              key={item.id}
               className={`text-lg whitespace-nowrap ${selectedCategory === item.id ? `font-black border-b-2 pb-0.5 text-white border-white` : `font-bold`}`}
               style={{ textShadow: '0 1px 4px rgba(0,0,0,0.6)', ...(selectedCategory !== item.id ? { color: 'rgba(255,255,255,0.8)' } : {}) }}
               onClick={() => handleItemClick(item)}
@@ -666,6 +718,7 @@ function MenuContent({ categories, selectedCategory, onCategoryChange, catOffset
             </Text>
           ))}
         </View>
+        )}
       </View>
       <View
         onTouchStart={stopSortTouch}
