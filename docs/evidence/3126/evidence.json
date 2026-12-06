@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3126,
+  "build": "1.0.0592696ff130",
+  "commit": "0592696ff130cecd24fa57a88505292227284b24",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R0",
+      "command": "bash scripts/verify-3126.sh r0",
+      "exit": 0,
+      "artifacts": ["docs/evidence/3126/R0-baseline-red.txt"],
+      "assert": "exit 0；首行 provenance；含 `RED_GATE_40312_TESTS=8`、`RED_STALE_ASSERT_TESTS=1`、`RED_TOTAL_FAIL=9`、`RED_UNEXPECTED_PASS=0`；末行 `RESULT: PASS`",
+      "actual": "RED_GATE_40312_TESTS=8, RED_STALE_ASSERT_TESTS=1, RED_TOTAL_FAIL=9, RED_UNEXPECTED_PASS=0 (FIX_REF^ 6 个测试文件经 -overlay 换回；8 个门控类失败形态均为 HTTP 403，1 个陈旧断言为 expected 40001 / actual 40002)",
+      "expected": "4 个 token 全为期望值",
+      "negative": "修前用例意外通过（红样失真）或叠加改动导致失败原因不是 40312/40001 → 失败",
+      "negative_result": "RED_UNEXPECTED_PASS=0（9 个目标用例在修前形态下无一通过），SIGNATURE_MISS=0（无 403 之外的门控失败形态）",
+      "pass": true
+    },
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3126.sh r1",
+      "exit": 0,
+      "artifacts": ["docs/evidence/3126/R1-target-green.txt"],
+      "assert": "exit 0；含 `TARGET_TOP_PASS=9`、`TARGET_EXIT=0`、`GREEN_40312_HITS=0`；末行 `RESULT: PASS`",
+      "actual": "TARGET_TOP_PASS=9, TARGET_EXIT=0, GREEN_40312_HITS=0（真实 gin 路由 + handlers，一次性测试库 tuneloop_test_3126）",
+      "expected": "3 个 token 全为期望值",
+      "negative": "仍返回 40312、跳过/删除用例、放宽既有断言 → 失败",
+      "negative_result": "GREEN_40312_HITS=0（修后日志无 40312）+ gtg zero-case guard PASS（20 个 RUN，零用例/全 skip 均判失败）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3126.sh r2",
+      "exit": 0,
+      "artifacts": ["docs/evidence/3126/R2-neighbors.txt"],
+      "assert": "exit 0；含 `NEIGHBOR_EXIT=0`、`NEIGHBOR_FAILS=0`、`NEIGHBOR_STAFF_GATE_PASS=1`；末行 `RESULT: PASS`",
+      "actual": "NEIGHBOR_EXIT=0, NEIGHBOR_FAILS=0, NEIGHBOR_STAFF_GATE_PASS=1（7 个邻居用例：handlers 6 + middleware 1）",
+      "expected": "3 个 token 全为期望值",
+      "negative": "员工门控被放宽（`TestCreateOrderStaffGate2964` 不再 40312）或任一邻居用例失败 → 失败",
+      "negative_result": "NEIGHBOR_FAILS=0 且 TestCreateOrderStaffGate2964 PASS（员工仍被判 403/40312）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3126.sh r3",
+      "exit": 0,
+      "artifacts": ["docs/evidence/3126/R3-fixture-guard.txt"],
+      "assert": "exit 0；含 `GUARD_EXIT=0`、`GUARD_NOT_STAFF=1`、`GUARD_STAFF_TRUE=1`、`GUARD_LEGACY_TRAP=1`；末行 `RESULT: PASS`",
+      "actual": "GUARD_EXIT=0, GUARD_NOT_STAFF=1, GUARD_STAFF_TRUE=1, GUARD_LEGACY_TRAP=1（go test ./testutil，纯上下文断言）",
+      "expected": "4 个 token 全为期望值",
+      "negative": "新构造器被改成员工语义、或 `MakeCustomer` 陷阱断言被删 → 失败",
+      "negative_result": "GUARD_STAFF_TRUE=1（员工仍判员工）+ GUARD_LEGACY_TRAP=1（MakeCustomer 带 tid 即被门控拦）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3126.sh r4",
+      "exit": 0,
+      "artifacts": ["docs/evidence/3126/R4-build.txt"],
+      "assert": "exit 0；含 `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "BUILD_EXIT=0（go build ./...）, COMPILE_SMOKE_EXIT=0（go test ./handlers ./testutil ./middleware -run '^$'）",
+      "expected": "2 个 token 全为期望值",
+      "negative": "任一包编译失败（含未同步的调用点）→ 失败",
+      "negative_result": "两处 exit 均为 0；仓库内 10 个 newCustomerOrderRouter 调用点与新签名一致（编译覆盖）",
+      "pass": true
+    }
+  ]
+}
