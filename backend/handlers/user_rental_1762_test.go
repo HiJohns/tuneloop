@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tuneloop-backend/handlers/testfixtures"
-	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/testutil"
 )
@@ -30,11 +28,18 @@ func TestCreateOrder_RentDaysOverridesEndDate(t *testing.T) {
 	tenantID := uuid.New().String()
 	userID := uuid.New().String()
 	instrumentID := uuid.New().String()
+	// #2339/#2357: 严格 schema 下 tenants/sites 有 FK；#2040 下单要求已核身用户。
+	testfixtures.SeedTenantFK(t, db, tenantID)
+	testfixtures.SeedSiteFK(t, db, tenantID, tenantID)
 	testutil.SeedVerifiedCustomer(t, db, tenantID, tenantID, userID)
 
+	// #3126: 顾客 actor 不再携带 tid/oid，订单归属由 handler 从 instrument 推导
+	// （resolveOrderOrgID），因此 fixture 必须给出 org_id，否则退化为 40002
+	// 「乐器归属信息不完整」。
 	require.NoError(t, db.Create(&models.Instrument{
 		ID:          instrumentID,
 		TenantID:    tenantID,
+		OrgID:       &tenantID,
 		StockStatus: "available",
 		Pricing:     `[{"daily_rent": 10.0, "weekly_rent": 70.0, "monthly_rent": 240.0, "deposit": 500.0}]`,
 	}).Error)
@@ -42,11 +47,9 @@ func TestCreateOrder_RentDaysOverridesEndDate(t *testing.T) {
 	handler := NewUserRentalHandler()
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		ctx := c.Request.Context()
-		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, tenantID)
-		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, userID)
-		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, tenantID)
-		c.Request = c.Request.WithContext(ctx)
+		// #3126: 生产顾客身份（role=USER，无 tid/oid）；#2964 门控据此放行。
+		actor := testutil.MakeOrderingCustomer(userID)
+		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
 		c.Next()
 	})
 	router.POST("/api/user/orders", handler.CreateOrder)
@@ -90,11 +93,17 @@ func TestCreateOrder_NoRentDays_LegacyPath(t *testing.T) {
 	tenantID := uuid.New().String()
 	userID := uuid.New().String()
 	instrumentID := uuid.New().String()
+	// #2339/#2357: 严格 schema 下 tenants/sites 有 FK；#2040 下单要求已核身用户。
+	testfixtures.SeedTenantFK(t, db, tenantID)
+	testfixtures.SeedSiteFK(t, db, tenantID, tenantID)
 	testutil.SeedVerifiedCustomer(t, db, tenantID, tenantID, userID)
 
+	// #3126: 见 TestCreateOrder_RentDaysOverridesEndDate —— 顾客身份下归属靠
+	// instrument.org_id 推导，缺省会退化为 40002。
 	require.NoError(t, db.Create(&models.Instrument{
 		ID:          instrumentID,
 		TenantID:    tenantID,
+		OrgID:       &tenantID,
 		StockStatus: "available",
 		Pricing:     `[{"daily_rent": 10.0, "weekly_rent": 70.0, "monthly_rent": 240.0, "deposit": 500.0}]`,
 	}).Error)
@@ -102,11 +111,9 @@ func TestCreateOrder_NoRentDays_LegacyPath(t *testing.T) {
 	handler := NewUserRentalHandler()
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		ctx := c.Request.Context()
-		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, tenantID)
-		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, userID)
-		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, tenantID)
-		c.Request = c.Request.WithContext(ctx)
+		// #3126: 生产顾客身份（role=USER，无 tid/oid）；#2964 门控据此放行。
+		actor := testutil.MakeOrderingCustomer(userID)
+		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
 		c.Next()
 	})
 	router.POST("/api/user/orders", handler.CreateOrder)
@@ -157,12 +164,14 @@ func TestBatchCreateOrder_RentDaysOverridesEndDate(t *testing.T) {
 	require.NoError(t, db.Create(&models.Instrument{
 		ID:          instrumentID1,
 		TenantID:    tenantID,
+		OrgID:       &tenantID,
 		StockStatus: "available",
 		Pricing:     `[{"daily_rent": 10.0, "weekly_rent": 70.0, "monthly_rent": 240.0, "deposit": 500.0}]`,
 	}).Error)
 	require.NoError(t, db.Create(&models.Instrument{
 		ID:          instrumentID2,
 		TenantID:    tenantID,
+		OrgID:       &tenantID,
 		StockStatus: "available",
 		Pricing:     `[{"daily_rent": 12.0, "weekly_rent": 70.0, "monthly_rent": 240.0, "deposit": 500.0}]`,
 	}).Error)
@@ -170,11 +179,9 @@ func TestBatchCreateOrder_RentDaysOverridesEndDate(t *testing.T) {
 	handler := NewUserRentalHandler()
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		ctx := c.Request.Context()
-		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, tenantID)
-		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, userID)
-		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, tenantID)
-		c.Request = c.Request.WithContext(ctx)
+		// #3126: 生产顾客身份（role=USER，无 tid/oid）；#2964 门控据此放行。
+		actor := testutil.MakeOrderingCustomer(userID)
+		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
 		c.Next()
 	})
 	router.POST("/api/user/orders/batch", handler.BatchCreateOrder)
