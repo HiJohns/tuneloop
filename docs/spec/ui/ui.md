@@ -3982,8 +3982,10 @@ components/
 
 ### 3.28 PC 邀请与直属成员管理 + 消息中心（#2114）
 
+> **v2 口径（#3122）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。本节旧「申请加入 / P3 接受时自注册 / 仅 identifier 字段」口径待迁移；以 v2 为准：create（未注册，审批后 IAM 邀请邮件/密码建号）与 invite（已注册，接受后绑定）两条路径；默认需商户审批，`member:add` 可授予网点管理员免审批；同商户邀请免审批。
+>
 > 落地「各级管各级」成员管理模型（网点 / 商户 / 平台各管本级）。阶段 1 地基 beaconiam#491，阶段 2 业务层 #2114。
-> 领域契约见 [`docs/cases/organization.md`](../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
+> 领域契约见 [`docs/cases/organization.md`](../../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
 
 #### 3.28.1 人员管理入口（`/staff`）
 - 卡片右上新增两个入口（`isMerchantAdmin || businessRole === 'system_admin'` 时显示）：
@@ -3996,8 +3998,8 @@ components/
 #### 3.28.2 邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
 - **列表列**：提交网点（`site_name`，商户级显示「商户直属」，平台级显示「平台」）/ 对象（姓名 + 手机/邮箱）/ 类型·职位 / 时间 / 状态 / 操作
-- **状态**：`pending_approval` 待审批（橙）/ `pending` 等待中（蓝）/ `accepted` 已接受（绿）/ `rejected` 已拒绝（红）/ `expired` 已过期 / `cancelled` 已取消
-- **操作**：仅 `pending_approval` 行显示「同意 / 拒绝」；同意 → `POST /api/admin/invites/:id/approve`（转 `pending` 并发邀请通知）；拒绝 → 弹窗填写原因 → `POST /api/admin/invites/:id/reject`
+- **状态**：`pending_approval` 待审批（橙）/ `pending_activation` 待激活（新建模式，IAM 已建号/邀请邮件已发）/ `pending` 待接受（邀请模式，蓝）/ `accepted` 已完成（绿）/ `abandoned` 已放弃（商户拒绝）/ `rejected` 已拒绝（用户拒绝，红）/ `expired` 已过期 / `cancelled` 已取消
+- **操作**：`pending_approval` → 「同意 / 拒绝」；`pending_activation` → 「重发邀请邮件 / 查看激活状态」（新建模式无“接受”动作）；`pending` 等待对方接受。同意 → `POST /api/admin/invites/:id/approve`：create 模式调 IAM 建号（邀请邮件/密码），invite 模式转 `pending`；拒绝 → 弹窗填写原因 → `POST /api/admin/invites/:id/reject`
 - 顶部按状态筛选 + 刷新。
 
 #### 3.28.3 直属成员管理子页（`/staff/direct`，组件 `DirectMemberManagement.jsx`）
@@ -4006,14 +4008,15 @@ components/
 - **平台管理员**：展示「邀请平台员工」→ `POST /api/admin/platform-staff/invites {identifier}`
 - 邀请均需对方已注册（手机号/邮箱）；待对方在移动端「我的 → 系统消息」接受后生效。
 
-#### 3.28.4 网点成员管理 P2/P3 申请弹窗（`SiteMemberManagement.jsx`，#2114 / #2939）
-- 网点管理员在「添加成员」提交后，若后端判定目标「非本商户成员」（`data.need_apply=true`），弹出确认框：「您没有权限邀请该用户，需商户管理员同意。是否提出加入申请？」确认 → `POST /api/sites/:id/members/apply {identifier, role}` → 建 `pending_approval` 并通知商户管理员。
-- **两条错误形态都必须覆盖（#2939 运行时路径）**：
-  - `40311` 由后端以 **HTTP 403** 返回 → `frontend-pc/src/services/apiError.js::resolveHttpFailure`（#2563 契约）把它包成 `kind: 'throw'` 的 `ApiError`（`name='ApiError'`、`code=40311`）→ 因此**响应码分支不可达**，判定在 `handleSubmit` 的 `catch` 侧：`frontend-pc/src/utils/siteMemberApply.js::isNeedApplyError(error)` 为真 → `promptApply(buildSiteApplyPayload(...))`；
-  - `40911` 由后端以 **HTTP 409** 返回 → 传输层返回结果对象（`kind: 'result'`）→ 既有 `response.code === 40311 || response.code === 40911` 响应分支仍保留（两处：`existing` / `new_users`），改由同一 `buildSiteApplyPayload` 派生 payload。
-- **其它错误的处置**：非 need-apply 错误经 `userFacingErrorMessage(error, '操作失败')` 透出后端可读 `message`（禁止再一律弹「操作失败」；ASCII 技术串仍回落中文兜底，见 `docs/spec/api/api.md` §1.3）。
-- **payload 口径（D3）**：`identifier` 恒为 `{identifier, role}`——`existing` 取 手机号 → 邮箱 → 用户名，`new_users` 取 手机号 → 邮箱；统一 `trim`，不新增 `existingUser.*` 回退。
-- 覆盖 `existing`（P2 已注册，含 `same_tenant === false` 的前置引导）与 `new_users`（P3 未注册）两条业务分支。
+#### 3.28.4 网点成员管理「添加成员」弹窗（`SiteMemberApplyModal.jsx`，v2）
+- 入口/标题为「**添加成员**」（不再叫「申请加入」）；顶部提示「根据规定，您不能直接创建成员。请填写成员基本信息与角色，提交后由商户管理员审批。」（有 `member:add` 时提示免审批）。
+- 先按手机号/邮箱 lookup：
+  - 未注册 → **create** 表单：姓名/登录名/邮箱/手机号/职位/简介/角色/备注 + 密码模式（有邮箱默认 IAM 邀请邮件；否则自动/手动密码）；**不含照片**；
+  - 已注册非本商户 → **invite**（默认需审批，`member:add` 可免审批）；
+  - 已注册同商户 → **invite**（免审批）。
+- 提交 → `POST /api/sites/:id/members/apply`（create 带完整字段/password_mode，invite 只带 identifier/role/note）；状态见 §3.28.2。
+- 不再使用旧 `40311 need_apply` 二次确认文案；直接由 lookup 结果驱动表单。
+> **历史口径（#2939）**：v2 之前由后端 `40311/40911 need_apply` 触发「是否提出加入申请？」二次确认；v2 起改由 `members/lookup` 结果驱动 create/invite 表单，该二次确认路径删除（错误文案/透出规则仍适用）。
 
 #### 3.28.5 PC 消息中心（`NotificationCenter.jsx`，顶栏铃铛）
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
@@ -4045,12 +4048,14 @@ components/
 **错误出口**：
 - `POST /api/user/orders` 的 403/40312 文案必须经 `userFacingErrorMessage(error, '创建订单失败')`（#2609）透传；**禁止**回落固定串「创建订单失败」——该串只用于非 `ApiError`（断网/跨域）场景
 
-### 3.31 人员创建/邀请与重置入口（#2448，#2934 落地）
+### 3.31 人员创建/邀请与重置入口（#2448，#2934 落地，v2 #3122）
+
+> v2：网点管理员入口为「网点成员管理」「**添加成员**」（不再是「申请加入」）。权威用例见 [`member-invitation-v2.md`](../../cases/member-invitation-v2.md)。
 
 | 角色 | `/staff` 可见入口 |
 |---|---|
 | 商户管理员 | 创建员工、批量导入、邀请、直属成员管理 |
-| 网点管理员 | **仅**「网点成员管理」「申请加入」；不显示创建/批量导入/邀请/直属 |
+| 网点管理员 | **仅**「网点成员管理」「**添加成员**」；不显示创建/批量导入/邀请/直属 |
 | 网点成员 | 无管理入口 |
 
 **入口落地（#2934，唯一实现）**
@@ -4058,8 +4063,9 @@ components/
 - 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
 - 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
 - 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）→ 弹出「是否提出加入申请？」确认框（`40311` 走 HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定；`40911` 走 HTTP 409 结果对象的响应分支；两条路径详见 §3.28.4）。
-- 「申请加入」= `components/SiteMemberApplyModal.jsx`，字段 **手机号或邮箱（必填）/ 角色（默认网点员工，可选网点管理员）/ 备注（选填）**——**无姓名、无网点字段**（后端 `POST /api/sites/:id/members/apply` 的契约只有 `{identifier, role, note}`，网点取自路径参数，申请人 = 当前登录的网点管理员）。提交成功提示「已提交申请，等待商户管理员审批」；`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」（不用 3 秒 toast）；其它失败原样透出后端中文 `message`。
-- 网点管理员提交申请后状态为 `pending_approval`，由商户管理员在「邀请管理」审批（同意 → 发邀请 → 被邀请人接受 → 自动绑定网点 + 分配角色）。
+- 「添加成员」= `components/SiteMemberApplyModal.jsx`（v2）：先 `members/lookup`，再按 create/invite 展示字段。create 字段：姓名/登录名/邮箱/手机号/职位/简介/角色/备注 + 密码模式（有邮箱默认 IAM 邀请邮件；否则自动/手动密码）；**不含照片**。invite 仅 identifier/role/note。提交成功提示「已提交，等待商户管理员审批」，`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」；其它失败原样透出后端中文 `message`。
+- 默认 `pending_approval`；若商户管理员授予网点管理员 `member:add`，create/商户外邀请直接 `pending_activation`/`pending`，免审批；同商户成员邀请始终免审批。状态与 IAM 时序见 [`member-invitation-v2.md`](../../cases/member-invitation-v2.md)。
+- 新建模式审批通过后由 tuneloop 调 IAM 建号（有邮箱优先 IAM 邀请邮件设密码，tuneloop 不保存密码；无邮箱回退自动/手动密码并加密暂存）；邀请模式审批通过后 `pending`，用户接受后绑定网点 + 分配角色。
 - 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
 - 无邮箱重置：行内与批量使用同一弹窗——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；不得出现「去补充邮箱」或假成功。
 - 403 文案（固定，逐字）：「仅商户管理员可创建/邀请，请提交申请」。触发面：`site_admin` 调 `POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`（见 `docs/spec/api/api.md` §10.18.1「业务角色门控」）。

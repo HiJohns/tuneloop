@@ -15,6 +15,7 @@
 | `lease.md` | 租赁闭环 | L-01~L-08 | cases.md §2 |
 | `lease-repair.md` | 租赁乐器维修 | R-03 | cases.md §3 + #1888 |
 | `repair.md` | 客户维修工单 v3 | R-01~R-02 | cases.md §3 + docs/domains/repair.md |
+| `member-invitation-v2.md` | 成员添加/邀请 v2（单一权威） | MI-01~ | #3122 / #2934 / #2935 |
 | `organization.md` | 组织管理 | O-01~ | cases.md §4 |
 | `transit.md` | 中转工作流 | T-01~ | cases.md §5 |
 | `cart.md` | 购物车 | C-01~ | #1665 教训沉淀（数据刷新/下单移除/跨端导航） |

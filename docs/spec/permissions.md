@@ -118,6 +118,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 28 | `repair:complete` | 完成维修 | 维修 | 标记维修完成 |
 | 29 | `repair:accept` | 验收维修 | 维修 | 验收维修结果 |
 | 30 | `member:invite` | 邀请成员 | 成员 | 邀请非本商户成员加入商户 + 审批网点提交的邀请申请（#2114；商户管理员默认，可授予商户直属 staff） |
+| 31 | `member:add` | 免审批添加成员 | 成员 | 网点管理员直接新建成员/邀请商户外成员，跳过商户审批（#3122；默认关闭，由商户管理员按商户授予 `site_admin`，可撤销、审计留痕） |
 
 ### 3.2 旧码→新码迁移映射
 
@@ -190,7 +191,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 |------|------------|-------------|----------|
 | 命名空间管理员 | namespace_admin | 7 | category:manage, attribute:manage, banner:manage, rebate:manage, promo:manage, points:manage, membership:manage |
 | 商户管理员 | merchant_admin | 21 | 乐器 CRUD+price+price_config+maintain, 媒体 3, 订单 CRUD, 申诉 3, audit_log, promo:manage, points:manage, **member:invite（#2114）** |
-| 网点管理员 | site_admin | 18 | 乐器 CRUD+price+maintain, 媒体 3, 订单 3 (无 create), appeal:read/handle, audit_log, promo:override, points:manage |
+| 网点管理员 | site_admin | 18（+可选 `member:add`） | 乐器 CRUD+price+maintain, 媒体 3, 订单 3 (无 create), appeal:read/handle, audit_log, promo:override, points:manage；`member:add` 仅当商户管理员显式授予时启用 |
 | 网点员工 | site_member | 11 | 乐器 CRUD+maintain, 媒体 upload/delete, 订单 3 (无 cancel), audit_log |
 | 维修工程师 | repair_technician | 2 | instrument:read, instrument:maintain |
 | 顾客 | customer | 4 | order:create, order:read, order:cancel, appeal:create |

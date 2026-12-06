@@ -86,6 +86,8 @@ steps:
 - IAM namespace 已激活，OAuth app 已注册
 - beaconiam 侧已配置 `registration_redirect_url` 指向 tuneloop H5 注册页
 
+> **与员工建号的边界（v2 #3122）**：本页是**顾客自注册**（`POST /api/auth/register`）。员工账号不走这里——由网点管理员在 PC「添加成员」提交 create 申请，商户管理员审批通过后调 IAM 建号（有邮箱默认 **IAM 邀请邮件**，用户点链接在 IAM `/setup-password` 设密码），见 [`member-invitation-v2.md`](./member-invitation-v2.md)。同一手机号已注册为顾客时，员工侧走 invite 复用该账户，不新建。
+
 ## 流程
 1. IAM 登录页底部显示「没有账号？注册」链接 → 跳转 `/register`
 2. 用户填写注册信息（姓名、手机号必填；昵称 = 微信昵称可编辑，#1638 去用户名）→ 提交 `POST /api/auth/register`
