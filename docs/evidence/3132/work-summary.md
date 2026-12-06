@@ -117,7 +117,11 @@ select-checks.sh（tags: status:todo,size:S；files 为 4 个 handler + 基线�
 ## 12. Pre-ready Gate
 
 - 报告：docs/evidence/3132/pre-ready-3132.json
-- 命令：pre-ready-check.sh 3132 --summary-file docs/evidence/3132/work-summary.md --changed-files docs/evidence/3132/changed-files.txt --evidence-file docs/evidence/3132/evidence.json --affected-cmd "cd backend && go test ./handlers -run 受影响用例族 -count=1" --report docs/evidence/3132/pre-ready-3132.json
+- 命令：pre-ready-check.sh 3132 --summary-file docs/evidence/3132/work-summary.md --changed-files docs/evidence/3132/changed-files.txt --evidence-file docs/evidence/3132/evidence.json --report docs/evidence/3132/pre-ready-3132.json
+- 受影响命令（P4）：
+  GOTMP="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/tmp/gotmp"; mkdir -p "$GOTMP"; cd backend && TMPDIR="$GOTMP" go test ./handlers -run '^(TestAgreeDamage|TestSubmitAppeal|TestFaceCapture|TestRenewal|TestApplyRenewalSideEffects)' -count=1
+- 测试库与临时目录由 gate 进程的环境提供（与 R2 同一口径）：POSTGRES_HOST / POSTGRES_PORT / POSTGRES_USER / POSTGRES_PASSWORD / TUNELOOP_TEST_DB / TMPDIR。不写死任何主机或端口；DB 不可达时 go test 直接非 0。
+  （链接器单次需 >1GB 临时空间；容器内 /tmp 是 3.8G 的 tmpfs 且已用 78%，故 TMPDIR 指向仓库主工作树的 tmp/gotmp，不是代码问题）
 - 结果见下方追加行（RESULT: PASS 才置 status:ready）。
 
 *Model: DeepSeek V4.1 Flash 1017*
