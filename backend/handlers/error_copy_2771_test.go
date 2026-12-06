@@ -6,6 +6,11 @@ package handlers
 //   1. 文案：message 必须含 CJK，且 ASCII 段只能是 D3 豁免集（.csv/.zip/CSV/ZIP/SN/URL/数字）；
 //   2. 契约：HTTP 状态与业务 code 与修前基线逐字一致（文案收敛不得改码）；
 //   3. 泄漏：5xx / 失败分支不得回显原始错误串（pq:/sqlstate/连接串/Go decoder 原文）。
+//
+// #3126：绑定失败码自 #2878（e1f2b93b9）起统一为 40002（bindmsg.MessageScoped，
+// 口径 docs/spec/api/api.md:43），`ExecuteBatchImport` 的两条绑定分支断言本轮同步
+// 40001 → 40002；非绑定业务校验（缺商户上下文 / UploadBatchMedia 无 session_id）
+// 仍为 40001（api.md:45），不得一并翻转。
 
 import (
 	"bytes"
@@ -206,18 +211,21 @@ func TestErrorCopy2771_BatchImport(t *testing.T) {
 	asserted := make([]string, 0, 12)
 
 	// 1) 缺 session_id（字段缺失）→ bindmsg 作用域称呼「导入会话」
+	// #3126：绑定失败码自 #2878（e1f2b93b9）起统一为 40002（bindmsg.MessageScoped，
+	// instrument_batch_import.go:445；口径 docs/spec/api/api.md:43「绑定失败一律
+	// 400 + 40002，无例外」）——本轮同步陈旧断言，不回退 handler。
 	rec, resp := jsonHandler2771(t, ExecuteBatchImport, "/instruments/batch-import", `{}`, "tenant-2771")
 	require.Equal(t, http.StatusBadRequest, rec.Code)
-	require.Equal(t, 40001, resp.Code)
+	require.Equal(t, 40002, resp.Code)
 	require.Equal(t, "参数不合法：导入会话不能为空", resp.Message)
 	missing := resp
 	asserted = append(asserted, resp.Message)
 
 	// 1b) 语法错误体（G0 R2 声明的 fixture：{"probe":"\x17"}）→ 统一的语法错误文案，
-	//     不得回显 Go decoder 原文（#2771 Round 1 Bug 3）。
+	//     不得回显 Go decoder 原文（#2771 Round 1 Bug 3）。绑定失败同样是 40002（#3126）。
 	syntaxRec, syntaxResp := jsonHandler2771(t, ExecuteBatchImport, "/instruments/batch-import", "{\"probe\":\"\x17\"}", "tenant-2771")
 	require.Equal(t, http.StatusBadRequest, syntaxRec.Code)
-	require.Equal(t, 40001, syntaxResp.Code)
+	require.Equal(t, 40002, syntaxResp.Code)
 	require.Equal(t, "请求体格式不正确，请检查后重试", syntaxResp.Message)
 	require.True(t, hasCJK2771(syntaxResp.Message))
 	asserted = append(asserted, syntaxResp.Message)

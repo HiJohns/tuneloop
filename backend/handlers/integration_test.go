@@ -52,11 +52,20 @@ func TestIntegration_Scenario1_RentalClosedLoop(t *testing.T) {
 		c.Next()
 	})
 
+	// #3126: 下单入口注入生产顾客身份（role=USER，无 tid/oid，见 AGENTS.md
+	// 「customer (USER) 的 JWT oid/tid 为空」），订单归属由 handler 从 instrument
+	// 推导；浏览入口（ListInstruments 按 tenant_id 过滤）保留上面的租户上下文。
+	orderingCustomer := func(c *gin.Context) {
+		actor := testutil.MakeOrderingCustomer(userID)
+		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
+		c.Next()
+	}
+
 	userRentalHandler := NewUserRentalHandler()
 	warehouseHandler := NewWarehouseHandler()
 	router.GET("/api/user/instruments", userRentalHandler.ListInstruments)
 	router.GET("/api/user/instruments/:id", userRentalHandler.GetInstrument)
-	router.POST("/api/user/orders", userRentalHandler.CreateOrder)
+	router.POST("/api/user/orders", orderingCustomer, userRentalHandler.CreateOrder)
 	router.GET("/api/user/contracts/:id", userRentalHandler.GetContract)
 	router.GET("/api/warehouse/orders", warehouseHandler.ListOrders)
 
