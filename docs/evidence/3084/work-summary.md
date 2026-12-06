@@ -6,7 +6,7 @@
 - build: 1.0.70300e905820
 - commit: 70300e905820fcc563ac6e46f7bfc267eeb35936
 - dirty: false
-- gate: FAIL (pre-ready-3084.json @ 20261206-160659)
+- gate: PASS (pre-ready-3084.json @ 20261206-160748)
 - evidence rows: 5/5 PASS
 
 ### Evidence Contract
@@ -42,8 +42,12 @@
 - commit: 70300e905820fcc563ac6e46f7bfc267eeb35936
 - dirty: false
 - plan_sha256: c2799540ed4fc3bdeccdeaa943f2c52ad65b35d757643f12464f3851a6fbf161
-- head: bdeebf6039da59aa646522d067b30a63e304cc76
+- head: ce7ed737ef7ba21ec2f900bdf6bd60b13728c196
 
 ### Conclusion
 
-_Model: add 3-5 lines of conclusion / risk / open items here._
+- 结论：两处同族辅助说明文案（weapp 支付页租赁物流费提示、归还页共享实现提醒）已收敛到 `frontend-mobile/src/utils/noticeStyles.mjs` 的 `NOTICE_WARNING`（13px / 500 / `'20px'` / `#C21838`），两处文案、i18n 键、控件与跳转均未变，归还页显式 `marginTop: 0` 保留卡片 `p-4` 留白。
+- 证据：R1 jsdom 真实 `render(`（支付页押金扣除 / 快递到付两分支 + 归还页站点，读渲染后内联 style）与 R2 weapp 产物探针（`#C21838` + `fontSize:13` + `lineHeight:"20px"` + `fontWeight:500` 共现窗口、归还页旧 class 串消失、原生标签 0、新增禁区类 0）互为补充；R3 守护 `docs/spec/ui/ui.md` §2.22 的 #3081 子串不回归，R4 证明既有 2 份冒烟用例未回归且未被本单改动。
+- 文档：§2.22「样式」段已扩为三处收敛面（下单页 / 支付页 / 归还页）并记录历史形态不再使用。
+- 风险 / 未决：真机像素观感（红字深浅、320 档折行）无法在本单机器产生，按计划 Out of Scope 未写成已完成；如需真机回执，由 `/review` 阶段按 `scripts/ops-followup.sh --origin 3084` 生成 `waitForConfirm` 跟踪单。
+- 门禁：pre-ready-check RESULT: PASS（pass=13 warn=1 fail=0 na=8；warn 为 P18 legacy bundle 无 `tooling_commit`）；全量 `go test ./...` 与 `npm run smoke` 由 Gate-Board #2450 波次承担，本地已跑 `go build ./...` 编译冒烟（exit 0）。
