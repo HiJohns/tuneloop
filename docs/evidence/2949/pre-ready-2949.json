@@ -1,8 +1,8 @@
 {
   "issue": 2949,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-2949/tmp/pre-ready-2949.ZLrubY/plan.md",
-  "plan_sha256": "2cba8cf78dbf99a767cdcaf042b928daa977f10f85cad4f3f0daf71a5e2dac37",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-2949/tmp/pre-ready-2949.g6LhMQ/plan.md",
+  "plan_sha256": "07792e1470417323e1c5bdca10cc9a8a086257febb8f22269168ebb74a0ccf0a",
   "config_sha": "9868b04e41d8c305102312e45fa4860152c67694",
   "provenance": {
     "build": "1.0.d0a4d8f63",
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/2949/work-summary.md",
-  "timestamp": "20261206-153442",
+  "timestamp": "20261206-153731",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: _test.go"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -39,13 +39,13 @@
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "invalid provenance header: docs/evidence/2949/R1-handlers-stale.txt"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (9 artifacts)"
     },
     {
       "id": "P18",
-      "status": "WARN",
-      "detail": "tooling_commit mismatch: evidence=ddd308ed6eef2bc6895bbc1d711a21434be46e36 config_sha=9868b04e41d8c305102312e45fa4860152c67694"
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (9868b04e41d8c305102312e45fa4860152c67694)"
     },
     {
       "id": "P15",
@@ -84,13 +84,13 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22 static checks failed (static checks run first)"
+      "status": "PASS",
+      "detail": "covered by Batch Gate Reference (source_tree=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772)"
     },
     {
       "id": "P6",
-      "status": "FAIL",
-      "detail": "changed files not declared in the plan (Architect approval required): docs/evidence/2949/claim-base.json"
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
     },
     {
       "id": "P7",
@@ -119,8 +119,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "fix commit d0a4d8f63c2e38ea7a392b6a77d414aebb93f772 is not on origin/issue-2949; push origin HEAD:issue-2949 first"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-2949"
     }
   ]
 }
