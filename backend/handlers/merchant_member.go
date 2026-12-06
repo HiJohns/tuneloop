@@ -203,6 +203,50 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 			if err != nil {
 				var conflictErr *services.UsernameConflictError
 				if errors.As(err, &conflictErr) {
+					// #3136 RC4：同商户范围的用户名冲突不是「别人的账号」。
+					// 本地已有该行（写锚 = 商户 org，见 §D7）且未建成员时按
+					// 「续做」继续，而不是 409；归属无法解析时给可行动的中文提示。
+					if conflictErr.UserID == "" {
+						log.Printf("[MerchantAddMember] unresolved username conflict identifier=%s", identifier)
+						c.JSON(http.StatusConflict, gin.H{
+							"code":    40900,
+							"message": "该登录名已被占用，请换一个登录名",
+						})
+						return
+					}
+
+					var localConflict models.User
+					if lookupErr := db.Where("id = ? OR iam_sub = ?", conflictErr.UserID, conflictErr.UserID).
+						First(&localConflict).Error; lookupErr == nil &&
+						merchantMemberScopeAllowed(localConflict, merchant, tenantID) {
+						// 本地缓存刷新：org 锚行不得用 `tenant_id = <JWT tenant>`
+						// 过滤（恒 0 行），只按主键更新。
+						updates := map[string]interface{}{
+							"deleted_at": nil,
+							"status":     "active",
+						}
+						if strings.TrimSpace(localConflict.Email) == "" && conflictErr.Email != "" {
+							updates["email"] = conflictErr.Email
+						}
+						if strings.TrimSpace(localConflict.Name) == "" && conflictErr.Name != "" {
+							updates["name"] = conflictErr.Name
+						}
+						if err := db.Model(&models.User{}).
+							Where("id = ?", localConflict.ID).Updates(updates).Error; err != nil {
+							log.Printf("[MerchantAddMember] Failed to refresh local user cache %s: %v", localConflict.ID, err)
+						}
+						role := nu.Role
+						if role == "" {
+							role = services.RoleSiteMember
+						}
+						log.Printf("[MerchantAddMember] resuming same-merchant account username=%s user=%s", conflictErr.Username, localConflict.ID)
+						usersToProcess = append(usersToProcess, map[string]interface{}{
+							"user_id": localConflict.ID,
+							"role":    role,
+						})
+						continue
+					}
+
 					var memberCount int64
 					db.Model(&models.MerchantMember{}).
 						Where("user_id = ? AND tenant_id = ?", conflictErr.UserID, merchantAnchor).
@@ -363,17 +407,26 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 			return
 		}
 
-		var count int64
-		db.Model(&models.MerchantMember{}).
-			Where("merchant_id = ? AND user_id = ?", merchantID, userID).
-			Count(&count)
-		if count > 0 {
+		var existingMember models.MerchantMember
+		// #3136 RC4：「已是本商户成员」是幂等成功，不是「没有可添加的用户」。
+		// 重复提交（user_ids 重复点击 / new_users 原样重试）必须 201/20100 且
+		// 不重复插入、不重复调 IAM 写。
+		if err := db.Where("merchant_id = ? AND user_id = ?", merchantID, userID).
+			First(&existingMember).Error; err == nil {
+			directlyAdded = append(directlyAdded, gin.H{
+				"user_id":        userID,
+				"role":           existingMember.Role,
+				"already_member": true,
+			})
 			continue
 		}
 
 		// #2428 D3：跨租户禁止 direct bind；只能走加入邀请。
+		// #3136 RC1：可信归属 = {JWT tenant, merchants.tenant_id, merchants.org_id}，
+		// 否则新商户（org_id != tenant_id）会把同一请求刚建出来的自家人判成跨商户。
 		var targetUser models.User
-		if err := db.Where("id = ? AND deleted_at IS NULL", userID).First(&targetUser).Error; err == nil && targetUser.TenantID != tenantID {
+		if err := db.Where("id = ? AND deleted_at IS NULL", userID).First(&targetUser).Error; err == nil &&
+			!merchantMemberScopeAllowed(targetUser, merchant, tenantID) {
 			c.JSON(http.StatusConflict, gin.H{
 				"code":    40911,
 				"message": "该用户属于其他商户，请发送加入邀请，由本人确认加入",
@@ -455,7 +508,18 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 		})
 	}
 
-	if len(directlyAdded) == 0 && len(bindErrors) == 0 {
+	// #3136 RC3：全部失败不得伪装成功（directly_added 为空 + bind_errors 非空
+	// 旧实现仍返回 201/20100，调用方按成功处理，成员却没加上）。
+	// 上游英文原文只进日志；用户侧固定中文（#2887/#2729 口径）。
+	if len(directlyAdded) == 0 {
+		if len(bindErrors) > 0 {
+			log.Printf("[MerchantAddMember] all bind failed merchant=%s errors=%d", merchantID, len(bindErrors))
+			c.JSON(http.StatusBadGateway, gin.H{
+				"code":    50000,
+				"message": "添加成员失败：身份服务暂时不可用，请稍后重试",
+			})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
 			"message": "No valid users to add",
@@ -1044,6 +1108,32 @@ func (h *MerchantMemberHandler) TransferOwnership(c *gin.Context) {
 			"new_owner_id":      targetUserID,
 		},
 	})
+}
+
+// merchantMemberScopeAllowed reports whether a local user row may be attached
+// to this merchant without an invitation.
+//
+// #3136: merchant-direct members are cached locally with their write anchor set
+// to the merchant org (`TenantID: merchantAnchor`, #2274), while the gate used
+// to compare against the JWT tenant only (`users.tenant_id != tenantID`). For a
+// fresh merchant whose `org_id != tenant_id` that made the account created by
+// the *same request* look like it belonged to another merchant → guaranteed 409.
+//
+// The trusted anchor set is {JWT tenant, merchants.tenant_id, merchants.org_id}
+// (Decision Lock D2). A user anchored to any *other* org/tenant is still
+// rejected (40911 + need_invite), and zero/empty anchors keep the previous
+// blocking semantics.
+func merchantMemberScopeAllowed(u models.User, merchant models.Merchant, tenantID string) bool {
+	anchors := []string{tenantID, merchant.TenantID, merchant.OrgID}
+	for _, anchor := range anchors {
+		if anchor == "" {
+			continue
+		}
+		if u.TenantID == anchor {
+			return true
+		}
+	}
+	return false
 }
 
 // hasMerchantAccess checks the merchant belongs to the requesting tenant.
