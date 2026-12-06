@@ -119,6 +119,19 @@
 - **平台管理员创建限制**：`POST /users` 对 `site_staff` / `repair_technician` / `merchant_direct` 返回 `403 / 40310`（平台侧仅能通过创建商户产生商户负责人，#1718）。
 - **历史回填**：迁移 `20261020001` 将档案 `tenant_id` 按 `users.tenant_id → merchants.org_id` 规范化（执行需授权）。
 
+**端点门控（#3123）**：维修师档案属**商户级人员管理**，5 个档案端点统一由 `member:invite`（bit 30）门控，`site_admin` / `site_member` → `403 / 40305`；平台角色（`system_admin` / `platform_staff`）按 `RequireCusPerm` 的系统级旁路放行（#1964）。
+
+| 方法 + 路径 | 门控 |
+|---|---|
+| `GET /technician-profiles` / `POST /technician-profiles` / `PUT /technician-profiles/:id` / `PUT /technician-profiles/:id/status` / `POST /technician-profiles/:id/photo` | `member:invite` |
+
+**维修师选项端点（#3123，窄读）**：`GET /technician-options` —— 供 #2229 转派下拉使用，与档案管理权限解耦。
+
+- **守卫**：`repair:read`（`site_admin` 已有；`site_member` 无 → `403 / 40305`）。
+- **query**：`status` 缺省 `active`，仅接受 `active` / `inactive`（其它 → `400 / 40002`）。
+- **归属**：与 `GET /technician-profiles` 完全一致（§1.5.5 的商户 org 解析）。
+- **响应**：`{"code":20000,"data":{"list":[...],"total":N}}`，`list[]` 每行键集合**恰好**为 `{id,name}`——`id` = `users.id`（与档案列表 `user_id`、`/common/repair-technicians` 的 `technician_id` 同口径），不含 `bio` / `photo` / `experience` / `tenant_id` / `user_id`。
+
 #### 1.5.6 归属锚定总则（P3，#2255）
 
 > 全量隔离矩阵与批次证据见 [`docs/ops/tenant-id-audit.md`](../../ops/tenant-id-audit.md) §A5 / §A7；本节固化对外契约总则，端点细则见本节末尾索引。

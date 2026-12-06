@@ -81,16 +81,18 @@ func technicianThumbURL(photo string) string {
 	return photo[:dot] + "_thumb.jpg"
 }
 
-// List GET /api/technician-profiles（管理端，租户范围）
-func (h *TechnicianProfileHandler) List(c *gin.Context) {
+// technicianProfileScope #3123：档案读端点的归属范围解析（商户级）。
+// 与 List 的 #2247 / #2379 口径一致，抽成共享函数供 List 与 Options 复用：
+//   - tenant 为空 → (nil, false)，调用方回 40300；
+//   - 归属锚 = 商户 org（merchantConfigDB + resolveOperatorMerchant2247）；
+//   - 未解析到商户时回退 tenant 过滤。
+func technicianProfileScope(c *gin.Context) (*gorm.DB, bool) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 	tid := middleware.GetTenantID(ctx)
 	if tid == "" {
-		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
-		return
+		return nil, false
 	}
-	// #2247：归属锚 = 商户 org（tenant 仅在未被共享时兼容）
 	opOrg := middleware.GetOrgID(ctx)
 	// #2379（同 #2367）：org 分支不能被自动 tenant scope 追加恒假过滤；仅本次解析放宽。
 	merchant, hasMerchant := resolveOperatorMerchant2247(merchantConfigDB(ctx), opOrg, tid)
@@ -99,6 +101,18 @@ func (h *TechnicianProfileHandler) List(c *gin.Context) {
 		query = query.Where("tenant_id IN ?", merchantScopeIDs2247(db, merchant))
 	} else {
 		query = query.Where("tenant_id = ?", tid)
+	}
+	return query, true
+}
+
+// List GET /api/technician-profiles（管理端，租户范围）
+func (h *TechnicianProfileHandler) List(c *gin.Context) {
+	ctx := c.Request.Context()
+	db := database.GetDB().WithContext(ctx)
+	query, ok := technicianProfileScope(c)
+	if !ok {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		return
 	}
 	if st := c.Query("status"); st != "" {
 		query = query.Where("status = ?", st)
@@ -124,6 +138,43 @@ func (h *TechnicianProfileHandler) List(c *gin.Context) {
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": list, "total": total, "page": page, "page_size": pageSize}})
+}
+
+// Options GET /api/technician-options（#3123 窄读选项端点）
+//
+// 用途：#2229 网点管理员在「待报价」行转派维修单时的目标师傅下拉。转派是**维修操作**
+// （守卫 `repair:read`），不是「维修师档案管理」（`member:invite`），因此档案端点收紧后
+// 必须有一条只读窄字段的替代路径，否则下拉会变空（RS-15 回归）。
+//
+// 契约（docs/spec/api/api.md §1.5.5）：
+//   - query `status` 缺省 `active`，仅接受 `active`/`inactive`（其它 → 400/40002）；
+//   - 归属范围与 List 完全一致（technicianProfileScope）；
+//   - 每行投影**恰好** `{id, name}`：`id` = users.id（与 List 的 `user_id`、
+//     `PublicList.technician_id`、`repairServices.Reassign` 的 id 口径一致）；
+//     不得回吐 photo/bio/experience/tenant_id/user_id。
+func (h *TechnicianProfileHandler) Options(c *gin.Context) {
+	query, ok := technicianProfileScope(c)
+	if !ok {
+		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "access denied"})
+		return
+	}
+	status := c.DefaultQuery("status", "active")
+	if status != "active" && status != "inactive" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "状态只能设置为启用或停用"})
+		return
+	}
+	ctx := c.Request.Context()
+	db := database.GetDB().WithContext(ctx)
+	var rows []models.TechnicianProfile
+	if err := query.Where("status = ?", status).Order("created_at ASC").Find(&rows).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to list technician options"})
+		return
+	}
+	list := make([]gin.H, 0, len(rows))
+	for _, p := range rows {
+		list = append(list, gin.H{"id": p.UserID, "name": technicianNameByUserID(db, p.UserID)})
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": list, "total": len(list)}})
 }
 
 // Create POST /api/technician-profiles（管理端）

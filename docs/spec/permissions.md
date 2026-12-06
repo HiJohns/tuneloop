@@ -189,8 +189,8 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 角色 | 功能角色代码 | cus_perm 数量 | 分配的权限 |
 |------|------------|-------------|----------|
 | 命名空间管理员 | namespace_admin | 7 | category:manage, attribute:manage, banner:manage, rebate:manage, promo:manage, points:manage, membership:manage |
-| 商户管理员 | merchant_admin | 21 | 乐器 CRUD+price+price_config+maintain, 媒体 3, 订单 CRUD, 申诉 3, audit_log, promo:manage, points:manage, **member:invite（#2114）** |
-| 网点管理员 | site_admin | 18 | 乐器 CRUD+price+maintain, 媒体 3, 订单 3 (无 create), appeal:read/handle, audit_log, promo:override, points:manage |
+| 商户管理员 | merchant_admin | 21 | 乐器 CRUD+price+price_config+maintain, 媒体 3, 订单 CRUD, 申诉 3, audit_log, promo:manage, points:manage, **member:invite（#2114；#3123 起同时承载维修师档案菜单/路由与 5 个档案端点）** |
+| 网点管理员 | site_admin | 18 | 乐器 CRUD+price+maintain, 媒体 3, 订单 3 (无 create), appeal:read/handle, audit_log, promo:override, points:manage；**不含 `member:invite` → 维修师档案菜单/路由不可见（直接访问被拒）；转派下拉走 `repair:read` 的选项端点（#3123）** |
 | 网点员工 | site_member | 11 | 乐器 CRUD+maintain, 媒体 upload/delete, 订单 3 (无 cancel), audit_log |
 | 维修工程师 | repair_technician | 2 | instrument:read, instrument:maintain |
 | 顾客 | customer | 4 | order:create, order:read, order:cancel, appeal:create |
@@ -301,6 +301,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 维修管理 | 师傅管理 | /maintenance/workers | cusPerm: instrument:maintain |
 | 组织管理 | 网点管理 | /organization/sites | sysPerm: [10] AND cusPerm: [instrument:create, instrument:read] |
 | 组织管理 | 人员管理 | /staff | sysPerm: [15] AND cusPerm: [instrument:create, instrument:read] |
+| 组织管理 | 维修师档案 | /technician-profiles | cusPerm: member:invite（#3123：商户级人员管理；site_admin/site_member 不可见且直接访问被拒） |
 | 组织管理 | 申诉处理 | /appeals | cusPerm: appeal:read |
 | 组织管理 | 与 IAM 同步 | /organization/iam-sync | sysPerm: [10] AND cusPerm: [instrument:create, instrument:read] |
 | 系统管理 | 商户管理 | /merchants | sysPerm: [5] **OR** businessRole: merchant_admin（本商户，只读且列表收窄；创建/删除/编辑仍仅平台管理员） |
