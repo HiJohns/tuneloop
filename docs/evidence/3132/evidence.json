@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3132,
+  "build": "1.0.49d3c26ba325",
+  "commit": "49d3c26ba3256dbe10e25b9f70e90909053edf29",
+  "dirty": false,
+  "plan_sha256": "66b7cd68ed74962ab36be3ee626400ef6ba58fa303c70ea2936503dd036c9784",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "db-migration-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3132.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3132/R1-scan.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `P2_SITES_TOTAL=8`、`P2_SITES_CJK=8`、`P2_SITES_ASCII=0`、`BEFORE_ASCII_OCC=9`、`AFTER_ASCII_OCC=1`、`OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII=1`、`SCAN_NEWKEYS=0`、`SCAN_NEW_ASCII=0`、`SCAN_NEW_EXPR=0`、`SCAN_PARSE_ERROR=0`、`SCAN_CHECK_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "P2_SITES_TOTAL=8; P2_SITES_CJK=8; P2_SITES_ASCII=0; BEFORE_ASCII_OCC=9; AFTER_ASCII_OCC=1; OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII=1; SCAN_NEWKEYS=0; SCAN_NEW_ASCII=0; SCAN_NEW_EXPR=0; SCAN_PARSE_ERROR=0; SCAN_CHECK_EXIT=0",
+      "expected": "PASS（11 token 全为期望值）",
+      "negative": "漏译任一站点 → `P2_SITES_ASCII` 大于 0 且 `P2_SITES_CJK` 小于 8；顺手改 `ResolveAppeal` → `OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII` 归零且 `AFTER_ASCII_OCC` 小于 1；把英文搬到 `data`/变量形态 → `SCAN_NEW_ASCII` 大于 0；5xx 写成「中文 + err.Error()」→ `SCAN_NEW_EXPR` 大于 0；未跑扫描 → `SCAN_CHECK_EXIT` 非 0",
+      "negative_result": "负例未触发：漏译任一站点会令 P2_SITES_ASCII>0 / P2_SITES_CJK<8（实测 0 / 8）；顺手改冻结的 ResolveAppeal 会令 OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII=0 且 AFTER_ASCII_OCC<1（实测 1 / 1）；把英文搬到 data 或变量形态会令 SCAN_NEW_ASCII>0（实测 0）；5xx 写成「中文 + err.Error()」会令 SCAN_NEW_EXPR>0（实测 0）；未跑扫描会令 SCAN_CHECK_EXIT 非 0（实测 0，全仓 CURRENT_TOTAL=959 / NEW=0 / REMOVED=0）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3132.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3132/R2-tests.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `TARGET_TESTS_EXPECTED=28`、`TARGET_TESTS_PASSED=28`、`TARGET_FAILS=0`、`TARGET_SKIPS=0`、`GO_TEST_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`TEST_OLD_STRING_ASSERTIONS=0`；末行 `RESULT: PASS`",
+      "actual": "TARGET_TESTS_EXPECTED=28; TARGET_TESTS_PASSED=28; TARGET_FAILS=0; TARGET_SKIPS=0; GO_TEST_EXIT=0; COMPILE_SMOKE_EXIT=0; TEST_OLD_STRING_ASSERTIONS=0",
+      "expected": "PASS（7 token 全为期望值）",
+      "negative": "选择器零匹配（死选择器）→ `TARGET_TESTS_PASSED` 小于 28；DB 不可用而 skip → `TARGET_SKIPS` 大于 0；改动了 `code`/HTTP 导致既有用例红 → `TARGET_FAILS` 大于 0 且 `GO_TEST_EXIT` 非 0；新增/遗留旧串断言 → `TEST_OLD_STRING_ASSERTIONS` 大于 0；编译失败 → `COMPILE_SMOKE_EXIT` 非 0",
+      "negative_result": "负例未触发：选择器零匹配会令 TARGET_TESTS_EXPECTED/PASSED<28（实测 28/28，由 -list 独立复算）；测试库不可用若被 skip 会令 TARGET_SKIPS>0（实测 0，DB 不可达时 go test 直接非 0 而非 skip）；改 code/HTTP 会让既有用例族红（实测 TARGET_FAILS=0、GO_TEST_EXIT=0）；测试源遗留旧串断言会令 TEST_OLD_STRING_ASSERTIONS>0（实测 0）；编译失败会令 COMPILE_SMOKE_EXIT 非 0（实测 0）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3132.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3132/R3-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BUILD_EXIT=0`、`PRODUCT_FILES_CHANGED=4`、`MESSAGE_LINES_CHANGED=16`、`NON_MESSAGE_LINES_CHANGED=1`、`LOG_PRINTF_ADDED=1`；末行 `RESULT: PASS`",
+      "actual": "BUILD_EXIT=0; PRODUCT_FILES_CHANGED=4; MESSAGE_LINES_CHANGED=16; NON_MESSAGE_LINES_CHANGED=1; LOG_PRINTF_ADDED=1",
+      "expected": "PASS（5 token 全为期望值）",
+      "negative": "改 `code`/HTTP/分支 → `NON_MESSAGE_LINES_CHANGED` 大于 1；多改一个产品文件 → `PRODUCT_FILES_CHANGED` 不等于 4；漏改站点 → `MESSAGE_LINES_CHANGED` 小于 16；只改文案不补日志 → `LOG_PRINTF_ADDED` 归零；编译失败 → `BUILD_EXIT` 非 0",
+      "negative_result": "负例未触发：改 code/HTTP/分支会令 NON_MESSAGE_LINES_CHANGED>1（实测 1，唯一非 message 行是 renewal.go 的 log.Printf）；多改一个产品文件会令 PRODUCT_FILES_CHANGED!=4（实测 4）；漏改任一站点会令 MESSAGE_LINES_CHANGED<16（实测 16 = 8 删 + 8 增）；只改文案不补日志会令 LOG_PRINTF_ADDED=0（实测 1）；编译失败会令 BUILD_EXIT 非 0（实测 0）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3132.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3132/R4-baseline.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BASELINE_ADDED_KEYS=0`、`BASELINE_REMOVED_KEYS=3`、`BASELINE_MODIFIED_ROWS=1`、`BASELINE_UNRELATED_ROWS_CHANGED=0`、`BASELINE_APPEAL_ORDER_NOT_FOUND=1`、`L1_KEYS_PC=4`、`L1_KEYS_MOBILE=4`、`L1_VALUES_MATCH_LITERALS=4`、`FRONTEND_FILES_CHANGED=0`；末行 `RESULT: PASS`",
+      "actual": "BASELINE_ADDED_KEYS=0; BASELINE_REMOVED_KEYS=3; BASELINE_MODIFIED_ROWS=1; BASELINE_UNRELATED_ROWS_CHANGED=0; BASELINE_APPEAL_ORDER_NOT_FOUND=1; L1_KEYS_PC=4; L1_KEYS_MOBILE=4; L1_VALUES_MATCH_LITERALS=4; FRONTEND_FILES_CHANGED=0",
+      "expected": "PASS（9 token 全为期望值）",
+      "negative": "全仓刷新基线（`--update-baseline`）→ `BASELINE_UNRELATED_ROWS_CHANGED` 大于 0 或 `BASELINE_REMOVED_KEYS` 远大于 3；删 L1 键 → `L1_KEYS_PC` 小于 4；文案与 L1 值不一致（如写成「订单不存在」）→ `L1_VALUES_MATCH_LITERALS` 小于 4；顺手改前端 → `FRONTEND_FILES_CHANGED` 大于 0",
+      "negative_result": "负例未触发：全仓 --update-baseline 会令 BASELINE_UNRELATED_ROWS_CHANGED>0 或 BASELINE_REMOVED_KEYS 远大于 3（实测 0 / 3，且 BASELINE_MODIFIED_ROWS=1 只作用于 appeal.go 的 order not found 3→1）；删 L1 键会令 L1_KEYS_PC/L1_KEYS_MOBILE<4（实测 4/4）；文案与 L1 值不一致会令 L1_VALUES_MATCH_LITERALS<4（实测 4）；顺手改前端会令 FRONTEND_FILES_CHANGED>0（实测 0）；新增 ASCII 文案会令 BASELINE_ADDED_KEYS!=0（实测 0）。",
+      "pass": true
+    }
+  ]
+}

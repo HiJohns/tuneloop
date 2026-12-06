@@ -1,0 +1,54 @@
+# build=1.0.49d3c26ba325 # commit=49d3c26ba3256dbe10e25b9f70e90909053edf29 # dirty=false
+# POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15433 POSTGRES_USER=tuneloop_user TUNELOOP_TEST_DB=<node-isolated default>
+# TEST_SELECTOR=^(TestAgreeDamage|TestSubmitAppeal|TestFaceCapture|TestRenewal|TestApplyRenewalSideEffects)
+# GOTEST --- PASS: TestAgreeDamage_CustomerNoTenant (0.91s)
+# GOTEST --- PASS: TestAgreeDamage_ShortfallPositive (0.81s)
+# GOTEST --- PASS: TestAgreeDamage_IdempotentGuard (0.78s)
+# GOTEST --- PASS: TestSubmitAppeal_GuardPendingOnly (0.87s)
+# GOTEST --- PASS: TestFaceCapture_Submit_StoresBatchAndFile (0.78s)
+# GOTEST --- PASS: TestFaceCapture_Status (0.69s)
+# GOTEST --- PASS: TestFaceCapture_Resubmit_InvalidatesOldPending (0.71s)
+# GOTEST --- PASS: TestFaceCapture_AppendVideo_AfterImage (0.66s)
+# GOTEST --- PASS: TestFaceCapture_Append_InvalidBatch (0.64s)
+# GOTEST --- PASS: TestFaceCapture_VideoSaveFail_NotSilent_2105 (0.72s)
+# GOTEST --- PASS: TestSubmitAppeal_StaffNotification (0.74s)
+# GOTEST --- PASS: TestRenewal_Confirm_OpenIDBackfilled (0.92s)
+# GOTEST --- PASS: TestRenewal_Confirm_NoOpenID_40002 (0.85s)
+# GOTEST --- PASS: TestRenewal_TierStartsWithTier1_AndCentsPricing (0.78s)
+# GOTEST --- PASS: TestRenewal_MonthlyRentFallback_Cents (0.71s)
+# GOTEST --- PASS: TestRenewal_ZeroSnapshot_TierFallback (0.94s)
+# GOTEST --- PASS: TestRenewal_Confirm_AmountCents (0.77s)
+# GOTEST --- PASS: TestApplyRenewalSideEffects_DaysSurvivesCallbackOverwrite (1.09s)
+# GOTEST --- PASS: TestApplyRenewalSideEffects_DaysFallbackToRawResponseMeta (0.86s)
+# GOTEST --- PASS: TestApplyRenewalSideEffects_NoDaysRejected (0.84s)
+# GOTEST --- PASS: TestRenewal1997_Overdue_MinDaysNotOffByOne (0.74s)
+# GOTEST --- PASS: TestRenewal1997_Settlement_ChargesConsumedRenewalDays (0.75s)
+# GOTEST --- PASS: TestRenewal1997_Fallback_StaleTierSegmentsChargesRenewal (0.82s)
+# GOTEST --- PASS: TestRenewal_Overdue_MinDaysValidation (0.85s)
+# GOTEST --- PASS: TestRenewal_NotOverdue_NoMinDays (0.74s)
+# GOTEST --- PASS: TestRenewal_CouponSnapshot (0.74s)
+# GOTEST --- PASS: TestAgreeDamage_StockGuard_WithRepairPending (0.79s)
+# GOTEST --- PASS: TestAgreeDamage_StockGuard_NoRepairStatus (0.86s)
+# GOTEST PASS
+# GOTEST ok  	tuneloop-backend/handlers	23.376s
+# TARGET_TESTS_EXPECTED=28 TARGET_TESTS_PASSED=28
+TARGET_TESTS_EXPECTED=28
+TARGET_TESTS_PASSED=28
+TARGET_FAILS=0
+TARGET_SKIPS=0
+GO_TEST_EXIT=0
+# SMOKE ok  	tuneloop-backend	0.033s [no tests to run]
+# SMOKE ok  	tuneloop-backend/bindmsg	0.030s [no tests to run]
+# SMOKE ok  	tuneloop-backend/database	0.009s [no tests to run]
+# SMOKE ok  	tuneloop-backend/handlers	0.849s [no tests to run]
+# SMOKE ok  	tuneloop-backend/middleware	0.035s [no tests to run]
+# SMOKE ok  	tuneloop-backend/models	0.020s [no tests to run]
+# SMOKE # github.com/mattn/go-sqlite3
+# SMOKE ok  	tuneloop-backend/service	0.026s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services	0.062s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/tencentcloud	0.015s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/wechatpay	0.034s [no tests to run]
+# SMOKE ok  	tuneloop-backend/testutil	0.041s [no tests to run]
+COMPILE_SMOKE_EXIT=0
+TEST_OLD_STRING_ASSERTIONS=0
+RESULT: PASS
