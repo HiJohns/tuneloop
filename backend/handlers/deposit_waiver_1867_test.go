@@ -61,9 +61,13 @@ func seed1867Instrument(t *testing.T, db *gorm.DB, tenantID, orgID string) strin
 	return instID
 }
 
-func new1867Router(handler *UserRentalHandler, tenantID, orgID, iamSub string) *gin.Engine {
-	// Order creation persists orders.org_id — the actor must carry the org.
-	actor := testutil.TestActor{TenantID: tenantID, OrgID: orgID, UserID: iamSub, Role: "USER"}
+// newCustomerOrderRouter builds a customer-domain router with the PRODUCTION
+// customer identity (#3126): role=USER with no tid/oid. The order's org is
+// derived from the instrument by the handler (resolveOrderOrgID), so the actor
+// must not carry org/tenant — otherwise middleware.IsStaffContext (#2964)
+// rejects every request with 403/40312 before persistence.
+func newCustomerOrderRouter(handler *UserRentalHandler, iamSub string) *gin.Engine {
+	actor := testutil.MakeOrderingCustomer(iamSub)
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
 		ctx := actor.InjectContext(c.Request.Context())
@@ -142,7 +146,7 @@ func TestDepositWaiverEligibilityEndpoint(t *testing.T) {
 	sub := uuid.New().String()
 	seed1867User(t, db, tenantID, orgID, sub, true, strPtr1867("work"), true, 700)
 
-	router := new1867Router(NewUserRentalHandler(), tenantID, orgID, sub)
+	router := newCustomerOrderRouter(NewUserRentalHandler(), sub)
 	req := httptest.NewRequest(http.MethodGet, "/api/user/deposit-waiver/eligibility", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
@@ -161,7 +165,7 @@ func TestDepositWaiverEligibilityEndpoint(t *testing.T) {
 	assert.Contains(t, resp.Data.Reasons, "identity_not_student_or_teacher")
 
 	// Guest (no user id in context) → 401/40001
-	guestRouter := new1867Router(NewUserRentalHandler(), tenantID, orgID, "")
+	guestRouter := newCustomerOrderRouter(NewUserRentalHandler(), "")
 	req2 := httptest.NewRequest(http.MethodGet, "/api/user/deposit-waiver/eligibility", nil)
 	w2 := httptest.NewRecorder()
 	guestRouter.ServeHTTP(w2, req2)
@@ -179,7 +183,7 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 
 	// 3a: explicit reduced; new orders use payscore, invalid guarantors → 40002.
 	seed1867User(t, db, tenantID, orgID, iamSub, true, strPtr1867("work"), true, 700)
-	router := new1867Router(handler, tenantID, orgID, iamSub)
+	router := newCustomerOrderRouter(handler, iamSub)
 	httpCode, bizCode, _ := post1867JSON(t, router, "/api/user/orders", map[string]interface{}{
 		"instrument_id": instID, "start_date": "2026-09-15", "end_date": "2026-09-20",
 		"deposit_tier": "reduced", "guarantor_ids": []string{uuid.New().String(), uuid.New().String()},
@@ -207,7 +211,7 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 	require.NoError(t, db.Create(&models.Guarantor{ID: g1, UserID: userID, Name: "G1", Phone: "13800000001"}).Error)
 	require.NoError(t, db.Create(&models.Guarantor{ID: g2, UserID: userID, Name: "G2", Phone: "13800000002"}).Error)
 
-	router2 := new1867Router(handler, tenantID, orgID, sub2)
+	router2 := newCustomerOrderRouter(handler, sub2)
 	httpCode, bizCode, data := post1867JSON(t, router2, "/api/user/orders", map[string]interface{}{
 		"instrument_id": instID, "start_date": "2026-09-15", "end_date": "2026-09-20",
 		"deposit_tier": "reduced", "guarantor_ids": []string{g1, g2},
@@ -239,7 +243,7 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 	// 4a: ineligible → 403/40301
 	iamSub := uuid.New().String()
 	seed1867User(t, db, tenantID, orgID, iamSub, true, strPtr1867("other"), true, 900)
-	router := new1867Router(handler, tenantID, orgID, iamSub)
+	router := newCustomerOrderRouter(handler, iamSub)
 	httpCode, bizCode, _ := post1867JSON(t, router, "/api/user/orders/batch", map[string]interface{}{
 		"items": []map[string]interface{}{
 			{"instrument_id": instID, "start_date": "2026-09-15", "end_date": "2026-09-20"},
@@ -258,7 +262,7 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 	require.NoError(t, db.Create(&models.Guarantor{ID: g1, UserID: userID, Name: "G1", Phone: "13800000003"}).Error)
 	require.NoError(t, db.Create(&models.Guarantor{ID: g2, UserID: userID, Name: "G2", Phone: "13800000004"}).Error)
 
-	router2 := new1867Router(handler, tenantID, orgID, sub)
+	router2 := newCustomerOrderRouter(handler, sub)
 	httpCode, bizCode, _ = post1867JSON(t, router2, "/api/user/orders/batch", map[string]interface{}{
 		"items": []map[string]interface{}{
 			{"instrument_id": instID, "start_date": "2026-09-15", "end_date": "2026-09-20"},

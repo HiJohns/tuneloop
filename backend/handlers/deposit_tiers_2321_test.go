@@ -59,7 +59,7 @@ func TestDepositTiers_2321_Single(t *testing.T) {
 	sub := uuid.New().String()
 	userID := seed1867User(t, db, tenantID, orgID, sub, true, strPtr1867("student"), true, 700)
 	guarantors := seedEligibleGuarantors(t, db, userID)
-	router := new1867Router(handler, tenantID, orgID, sub)
+	router := newCustomerOrderRouter(handler, sub)
 
 	t.Run("full by default", func(t *testing.T) {
 		instID := seedTierInstrument(t, db, tenantID, orgID, 500, ptrFloat(200))
@@ -151,7 +151,7 @@ func TestDepositTiers_2321_BatchMixed(t *testing.T) {
 	sub := uuid.New().String()
 	userID := seed1867User(t, db, tenantID, orgID, sub, true, strPtr1867("student"), true, 700)
 	guarantors := seedEligibleGuarantors(t, db, userID)
-	router := new1867Router(handler, tenantID, orgID, sub)
+	router := newCustomerOrderRouter(handler, sub)
 
 	reducedInst := seedTierInstrument(t, db, tenantID, orgID, 500, ptrFloat(200))
 	zeroInst := seedTierInstrument(t, db, tenantID, orgID, 0, nil)
@@ -209,7 +209,7 @@ func TestDepositTiers_2321_OrderDetailExposesReducedFields(t *testing.T) {
 	userID := seed1867User(t, db, tenantID, orgID, sub, true, strPtr1867("student"), true, 700)
 	guarantors := seedEligibleGuarantors(t, db, userID)
 	instID := seedTierInstrument(t, db, tenantID, orgID, 500, ptrFloat(200))
-	createRouter := new1867Router(handler, tenantID, orgID, sub)
+	createRouter := newCustomerOrderRouter(handler, sub)
 	data := createTierOrder(t, createRouter, map[string]interface{}{
 		"instrument_id": instID, "start_date": "2026-09-15", "end_date": "2026-09-20",
 		"deposit_tier": "reduced", "guarantor_ids": guarantors, "recommendation_letter": "/uploads/detail.jpg",

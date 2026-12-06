@@ -23,7 +23,7 @@ func TestPayscorePath(t *testing.T) {
 	// 该用户未实名/无内部信用：internal 路径必然不通过，用于区分两条路径。
 	userID := seed1867User(t, db, tenantID, orgID, sub, true, nil, false, 0)
 	guarantors := seedEligibleGuarantors(t, db, userID)
-	router := new1867Router(handler, tenantID, orgID, sub)
+	router := newCustomerOrderRouter(handler, sub)
 
 	t.Run("payscore reduced 无推荐信可下单", func(t *testing.T) {
 		instID := seedTierInstrument(t, db, tenantID, orgID, 500, ptrFloat(200))

@@ -16,12 +16,31 @@ type TestActor struct {
 	CusPerm  int64
 }
 
+// MakeCustomer is the fixture for customer-domain READ endpoints (order detail,
+// eligibility lookup, ...). TenantID 非空 ⇒ middleware.IsStaffContext == true
+// (#2964)，**不得用于 CreateOrder / BatchCreateOrder 夹具**——下单域必须用
+// MakeOrderingCustomer，否则门控恒为真、用例恒返回 403/40312（#3126）。
 func MakeCustomer(tenantID, userID string) TestActor {
 	return TestActor{
 		TenantID: tenantID,
 		UserID:   userID,
 		OrgID:    "",
 		Role:     "USER",
+	}
+}
+
+// MakeOrderingCustomer is the production customer identity for order creation
+// (#3126): role=USER with NO tenant/org binding — AGENTS.md 「customer (USER) 的
+// JWT oid/tid 为空」. The order's tenant/org is derived from the instrument by
+// the handler (resolveOrderOrgID), so the fixture must not pre-fill them.
+//
+// middleware.IsStaffContext (#2964) treats a non-empty tid/oid as staff, so any
+// order-creation fixture built with MakeCustomer/MakeSiteMember would trip the
+// customer-domain gate before binding/IAM/persistence.
+func MakeOrderingCustomer(userID string) TestActor {
+	return TestActor{
+		UserID: userID,
+		Role:   "USER",
 	}
 }
 
