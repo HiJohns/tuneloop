@@ -1,24 +1,24 @@
 # build=1.0.17511240e77e # commit=17511240e77ec2e036b560624b83793e9308ddd8 # dirty=false
-GENERATED_AT_HEAD=a7391408c8165121b686a1d57b21d021c5fcba0f
+GENERATED_AT_HEAD=48a46f90a45e64dc2e51203e71ee51f40e5d4b92
 FIX_REF=17511240e77ec2e036b560624b83793e9308ddd8
 RED_BASE_REF=152e5ee544f029bfacc9c549bc4d2452f26b677d
-# neighbor: --- PASS: TestDepositTiers_2321_RejectsReducedAboveFull (0.88s)
+# neighbor: --- PASS: TestDepositTiers_2321_RejectsReducedAboveFull (0.90s)
 # neighbor: --- PASS: TestDepositWaiverEligibilityRules (0.63s)
 # neighbor:     --- PASS: TestDepositWaiverEligibilityRules/verified_student_passes (0.00s)
-# neighbor:     --- PASS: TestDepositWaiverEligibilityRules/verified_teacher_passes (0.01s)
+# neighbor:     --- PASS: TestDepositWaiverEligibilityRules/verified_teacher_passes (0.00s)
 # neighbor:     --- PASS: TestDepositWaiverEligibilityRules/unverified_rejected (0.00s)
 # neighbor:     --- PASS: TestDepositWaiverEligibilityRules/work_identity_rejected (0.00s)
 # neighbor:     --- PASS: TestDepositWaiverEligibilityRules/nil_identity_rejected (0.00s)
 # neighbor:     --- PASS: TestDepositWaiverEligibilityRules/low_credit_rejected (0.00s)
 # neighbor:     --- PASS: TestDepositWaiverEligibilityRules/unverified_second_doc_rejected (0.00s)
 # neighbor:     --- PASS: TestDepositWaiverEligibilityRules/unverified_second_doc_teacher_rejected (0.00s)
-# neighbor: --- PASS: TestOutboundSessionAutoCreatedOnCreateOrder (0.68s)
-# neighbor: --- PASS: TestGuestCreateOrder_TenantDerivedFromInstrument (0.72s)
-# neighbor: --- PASS: TestBatchCreateOrder2512_GuestOrgFromSiteAndReject (0.69s)
-# neighbor: --- PASS: TestCreateOrderStaffGate2964 (0.68s)
-# neighbor: ok  	tuneloop-backend/handlers	5.001s
+# neighbor: --- PASS: TestOutboundSessionAutoCreatedOnCreateOrder (0.66s)
+# neighbor: --- PASS: TestGuestCreateOrder_TenantDerivedFromInstrument (0.68s)
+# neighbor: --- PASS: TestBatchCreateOrder2512_GuestOrgFromSiteAndReject (0.67s)
+# neighbor: --- PASS: TestCreateOrderStaffGate2964 (0.65s)
+# neighbor: ok  	tuneloop-backend/handlers	4.922s
 # neighbor: --- PASS: TestIsStaffContext2964 (0.00s)
-# neighbor: ok  	tuneloop-backend/middleware	0.019s
+# neighbor: ok  	tuneloop-backend/middleware	0.018s
 # 邻居失败数：0（期望 0）
 # 员工门控仍拒绝（TestCreateOrderStaffGate2964 PASS）：1（期望 1）
 # gtg: TESTS_EXECUTED=15
@@ -29,12 +29,9 @@ RED_BASE_REF=152e5ee544f029bfacc9c549bc4d2452f26b677d
 NEIGHBOR_EXIT=0
 NEIGHBOR_FAILS=0
 NEIGHBOR_STAFF_GATE_PASS=1
-BAD_ARTIFACT:R5:docs/evidence/3126/R5-1762-order-fixtures.txt reason=missing
-BAD_ARTIFACT:R6:docs/evidence/3126/R6-family-sweep.txt reason=missing
-BAD_ARTIFACT:R7:docs/evidence/3126/R7-plan-source.txt reason=missing
-VERIFY_HIT=16
+VERIFY_HIT=23
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
-VERIFY: FAIL
-RESULT: FAIL
+VERIFY: PASS
+RESULT: PASS

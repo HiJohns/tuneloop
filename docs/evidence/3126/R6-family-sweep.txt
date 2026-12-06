@@ -1,18 +1,18 @@
 # build=1.0.17511240e77e # commit=17511240e77ec2e036b560624b83793e9308ddd8 # dirty=false
-GENERATED_AT_HEAD=a7391408c8165121b686a1d57b21d021c5fcba0f
+GENERATED_AT_HEAD=48a46f90a45e64dc2e51203e71ee51f40e5d4b92
 FIX_REF=17511240e77ec2e036b560624b83793e9308ddd8
 RED_BASE_REF=152e5ee544f029bfacc9c549bc4d2452f26b677d
-# family: --- PASS: TestCreateOrder_DepositWaiverGate (0.91s)
-# family: --- PASS: TestBatchCreateOrder_DepositWaiverGate (0.70s)
-# family: --- PASS: TestCreateOrder_RentDaysOverridesEndDate (0.71s)
-# family: --- PASS: TestCreateOrder_NoRentDays_LegacyPath (0.74s)
-# family: --- PASS: TestBatchCreateOrder_RentDaysOverridesEndDate (0.79s)
-# family: --- PASS: TestCreateOrder2512_GuestOrgFromSite (0.72s)
-# family: --- PASS: TestCreateOrder2512_GuestOrgFromCurrentSite (0.71s)
-# family: --- PASS: TestCreateOrder2512_UnresolvableRejected (0.71s)
-# family: --- PASS: TestBatchCreateOrder2512_GuestOrgFromSiteAndReject (0.69s)
-# family: --- PASS: TestCreateOrderStaffGate2964 (0.69s)
-# family: ok  	tuneloop-backend/handlers	8.096s
+# family: --- PASS: TestCreateOrder_DepositWaiverGate (0.90s)
+# family: --- PASS: TestBatchCreateOrder_DepositWaiverGate (0.68s)
+# family: --- PASS: TestCreateOrder_RentDaysOverridesEndDate (0.66s)
+# family: --- PASS: TestCreateOrder_NoRentDays_LegacyPath (0.67s)
+# family: --- PASS: TestBatchCreateOrder_RentDaysOverridesEndDate (0.69s)
+# family: --- PASS: TestCreateOrder2512_GuestOrgFromSite (0.67s)
+# family: --- PASS: TestCreateOrder2512_GuestOrgFromCurrentSite (0.63s)
+# family: --- PASS: TestCreateOrder2512_UnresolvableRejected (0.63s)
+# family: --- PASS: TestBatchCreateOrder2512_GuestOrgFromSiteAndReject (0.63s)
+# family: --- PASS: TestCreateOrderStaffGate2964 (0.64s)
+# family: ok  	tuneloop-backend/handlers	7.457s
 # 族级失败数：0（期望 0）
 # 族级执行用例数：10（期望 ≥ 1）
 # 族级通过用例数：10
@@ -24,12 +24,9 @@ RED_BASE_REF=152e5ee544f029bfacc9c549bc4d2452f26b677d
 # gtg: GUARD_LOG_MODE=verbose
 FAMILY_FAILS=0
 FAMILY_TESTS_EXECUTED=10
-BAD_ARTIFACT:R5:docs/evidence/3126/R5-1762-order-fixtures.txt reason=missing
-BAD_ARTIFACT:R6:docs/evidence/3126/R6-family-sweep.txt reason=missing
-BAD_ARTIFACT:R7:docs/evidence/3126/R7-plan-source.txt reason=missing
-VERIFY_HIT=16
+VERIFY_HIT=23
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
-VERIFY: FAIL
-RESULT: FAIL
+VERIFY: PASS
+RESULT: PASS

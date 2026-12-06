@@ -14,6 +14,7 @@ docs/evidence/3126/R3-fixture-guard.txt
 docs/evidence/3126/R4-build.txt
 docs/evidence/3126/R5-1762-order-fixtures.txt
 docs/evidence/3126/R6-family-sweep.txt
+docs/evidence/3126/R7-plan-source.txt
 docs/evidence/3126/evidence.json
 docs/evidence/3126/plan.md
 docs/evidence/3126/pre-ready-3126.json
