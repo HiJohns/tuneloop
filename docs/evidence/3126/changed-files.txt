@@ -3,6 +3,7 @@ backend/handlers/deposit_waiver_1867_test.go
 backend/handlers/error_copy_2771_test.go
 backend/handlers/integration_test.go
 backend/handlers/payscore_path_2332_test.go
+backend/handlers/user_rental_1762_test.go
 backend/handlers/user_rental_test.go
 backend/testutil/role_factory.go
 backend/testutil/role_factory_test.go
@@ -11,6 +12,10 @@ docs/evidence/3126/R1-target-green.txt
 docs/evidence/3126/R2-neighbors.txt
 docs/evidence/3126/R3-fixture-guard.txt
 docs/evidence/3126/R4-build.txt
+docs/evidence/3126/R5-1762-order-fixtures.txt
+docs/evidence/3126/R6-family-sweep.txt
 docs/evidence/3126/evidence.json
 docs/evidence/3126/plan.md
+docs/evidence/3126/pre-ready-3126.json
+docs/evidence/3126/work-summary.md
 scripts/verify-3126.sh

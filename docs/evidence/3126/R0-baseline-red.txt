@@ -1,29 +1,30 @@
-# build=1.0.0592696ff130 # commit=0592696ff130cecd24fa57a88505292227284b24 # dirty=false
-GENERATED_AT_HEAD=0592696ff130cecd24fa57a88505292227284b24
-FIX_REF=0592696ff130cecd24fa57a88505292227284b24
+# build=1.0.17511240e77e # commit=17511240e77ec2e036b560624b83793e9308ddd8 # dirty=false
+GENERATED_AT_HEAD=a7391408c8165121b686a1d57b21d021c5fcba0f
+FIX_REF=17511240e77ec2e036b560624b83793e9308ddd8
+RED_BASE_REF=152e5ee544f029bfacc9c549bc4d2452f26b677d
 # overlay（修前测试文件）：
 #   {"Replace": {
-#     "/tmp/opencode/tuneloop/wt-3126/backend/handlers/deposit_waiver_1867_test.go": "/tmp/opencode/tuneloop/wt-3126/tmp/verify-3126-r0-e98t3t/prefix/deposit_waiver_1867_test.go",
-#     "/tmp/opencode/tuneloop/wt-3126/backend/handlers/deposit_tiers_2321_test.go": "/tmp/opencode/tuneloop/wt-3126/tmp/verify-3126-r0-e98t3t/prefix/deposit_tiers_2321_test.go",
-#     "/tmp/opencode/tuneloop/wt-3126/backend/handlers/payscore_path_2332_test.go": "/tmp/opencode/tuneloop/wt-3126/tmp/verify-3126-r0-e98t3t/prefix/payscore_path_2332_test.go",
-#     "/tmp/opencode/tuneloop/wt-3126/backend/handlers/integration_test.go": "/tmp/opencode/tuneloop/wt-3126/tmp/verify-3126-r0-e98t3t/prefix/integration_test.go",
-#     "/tmp/opencode/tuneloop/wt-3126/backend/handlers/user_rental_test.go": "/tmp/opencode/tuneloop/wt-3126/tmp/verify-3126-r0-e98t3t/prefix/user_rental_test.go",
-#     "/tmp/opencode/tuneloop/wt-3126/backend/handlers/error_copy_2771_test.go": "/tmp/opencode/tuneloop/wt-3126/tmp/verify-3126-r0-e98t3t/prefix/error_copy_2771_test.go"
+#     "/home/coder/worktrees/tuneloop/wt-3126/backend/handlers/deposit_waiver_1867_test.go": "/home/coder/worktrees/tuneloop/wt-3126/tmp/verify-3126-r0-Ruvbpd/prefix/deposit_waiver_1867_test.go",
+#     "/home/coder/worktrees/tuneloop/wt-3126/backend/handlers/deposit_tiers_2321_test.go": "/home/coder/worktrees/tuneloop/wt-3126/tmp/verify-3126-r0-Ruvbpd/prefix/deposit_tiers_2321_test.go",
+#     "/home/coder/worktrees/tuneloop/wt-3126/backend/handlers/payscore_path_2332_test.go": "/home/coder/worktrees/tuneloop/wt-3126/tmp/verify-3126-r0-Ruvbpd/prefix/payscore_path_2332_test.go",
+#     "/home/coder/worktrees/tuneloop/wt-3126/backend/handlers/integration_test.go": "/home/coder/worktrees/tuneloop/wt-3126/tmp/verify-3126-r0-Ruvbpd/prefix/integration_test.go",
+#     "/home/coder/worktrees/tuneloop/wt-3126/backend/handlers/user_rental_test.go": "/home/coder/worktrees/tuneloop/wt-3126/tmp/verify-3126-r0-Ruvbpd/prefix/user_rental_test.go",
+#     "/home/coder/worktrees/tuneloop/wt-3126/backend/handlers/error_copy_2771_test.go": "/home/coder/worktrees/tuneloop/wt-3126/tmp/verify-3126-r0-Ruvbpd/prefix/error_copy_2771_test.go"
 #   }}
-# red: --- FAIL: TestDepositTiers_2321_Single (0.81s)
-# red:     --- FAIL: TestDepositTiers_2321_Single/full_by_default (0.01s)
+# red: --- FAIL: TestDepositTiers_2321_Single (1.17s)
+# red:     --- FAIL: TestDepositTiers_2321_Single/full_by_default (0.00s)
 # red:     --- FAIL: TestDepositTiers_2321_Single/reduced_with_eligible_user_and_guarantors (0.00s)
 # red:     --- FAIL: TestDepositTiers_2321_Single/reduced_amount_zero_keeps_reduced_requirements (0.00s)
 # red:     --- FAIL: TestDepositTiers_2321_Single/zero_deposit_instrument_ignores_requirements (0.00s)
 # red:     --- FAIL: TestDepositTiers_2321_Single/no_reduced_config_rejects_reduced_tier (0.00s)
 # red:     --- FAIL: TestDepositTiers_2321_Single/legacy_deposit_waived_defaults_to_full_(mapping_removed_by_Rev.5_D2) (0.00s)
-# red: --- FAIL: TestDepositTiers_2321_BatchMixed (0.73s)
-# red: --- FAIL: TestDepositTiers_2321_OrderDetailExposesReducedFields (0.86s)
-# red: --- FAIL: TestCreateOrder_DepositWaiverGate (0.66s)
-# red: --- FAIL: TestBatchCreateOrder_DepositWaiverGate (0.67s)
+# red: --- FAIL: TestDepositTiers_2321_BatchMixed (0.66s)
+# red: --- FAIL: TestDepositTiers_2321_OrderDetailExposesReducedFields (0.62s)
+# red: --- FAIL: TestCreateOrder_DepositWaiverGate (0.63s)
+# red: --- FAIL: TestBatchCreateOrder_DepositWaiverGate (0.62s)
 # red: --- FAIL: TestErrorCopy2771_BatchImport (0.00s)
-# red: --- FAIL: TestIntegration_Scenario1_RentalClosedLoop (0.70s)
-# red: --- FAIL: TestPayscorePath (0.66s)
+# red: --- FAIL: TestIntegration_Scenario1_RentalClosedLoop (0.63s)
+# red: --- FAIL: TestPayscorePath (0.63s)
 # red:     --- FAIL: TestPayscorePath/payscore_reduced_无推荐信可下单 (0.00s)
 # red:     --- FAIL: TestPayscorePath/payscore_reduced_缺担保人仍拒绝 (0.00s)
 # red:     --- FAIL: TestPayscorePath/internal_request_normalizes_to_payscore (0.00s)
@@ -46,9 +47,12 @@ RED_GATE_40312_TESTS=8
 RED_STALE_ASSERT_TESTS=1
 RED_TOTAL_FAIL=9
 RED_UNEXPECTED_PASS=0
+BAD_ARTIFACT:R5:docs/evidence/3126/R5-1762-order-fixtures.txt reason=missing
+BAD_ARTIFACT:R6:docs/evidence/3126/R6-family-sweep.txt reason=missing
+BAD_ARTIFACT:R7:docs/evidence/3126/R7-plan-source.txt reason=missing
 VERIFY_HIT=16
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
-VERIFY: PASS
-RESULT: PASS
+VERIFY: FAIL
+RESULT: FAIL

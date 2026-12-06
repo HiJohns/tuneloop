@@ -1,27 +1,28 @@
-# build=1.0.0592696ff130 # commit=0592696ff130cecd24fa57a88505292227284b24 # dirty=false
-GENERATED_AT_HEAD=0592696ff130cecd24fa57a88505292227284b24
-FIX_REF=0592696ff130cecd24fa57a88505292227284b24
-# green: --- PASS: TestDepositTiers_2321_Single (1.37s)
-# green:     --- PASS: TestDepositTiers_2321_Single/full_by_default (0.06s)
-# green:     --- PASS: TestDepositTiers_2321_Single/reduced_with_eligible_user_and_guarantors (0.07s)
-# green:     --- PASS: TestDepositTiers_2321_Single/reduced_amount_zero_keeps_reduced_requirements (0.03s)
-# green:     --- PASS: TestDepositTiers_2321_Single/zero_deposit_instrument_ignores_requirements (0.02s)
+# build=1.0.17511240e77e # commit=17511240e77ec2e036b560624b83793e9308ddd8 # dirty=false
+GENERATED_AT_HEAD=a7391408c8165121b686a1d57b21d021c5fcba0f
+FIX_REF=17511240e77ec2e036b560624b83793e9308ddd8
+RED_BASE_REF=152e5ee544f029bfacc9c549bc4d2452f26b677d
+# green: --- PASS: TestDepositTiers_2321_Single (0.89s)
+# green:     --- PASS: TestDepositTiers_2321_Single/full_by_default (0.03s)
+# green:     --- PASS: TestDepositTiers_2321_Single/reduced_with_eligible_user_and_guarantors (0.02s)
+# green:     --- PASS: TestDepositTiers_2321_Single/reduced_amount_zero_keeps_reduced_requirements (0.02s)
+# green:     --- PASS: TestDepositTiers_2321_Single/zero_deposit_instrument_ignores_requirements (0.01s)
 # green:     --- PASS: TestDepositTiers_2321_Single/no_reduced_config_rejects_reduced_tier (0.01s)
-# green:     --- PASS: TestDepositTiers_2321_Single/legacy_deposit_waived_defaults_to_full_(mapping_removed_by_Rev.5_D2) (0.02s)
-# green: --- PASS: TestDepositTiers_2321_BatchMixed (0.76s)
-# green: --- PASS: TestDepositTiers_2321_OrderDetailExposesReducedFields (0.74s)
-# green: --- PASS: TestCreateOrder_DepositWaiverGate (0.67s)
-# green: --- PASS: TestBatchCreateOrder_DepositWaiverGate (0.65s)
+# green:     --- PASS: TestDepositTiers_2321_Single/legacy_deposit_waived_defaults_to_full_(mapping_removed_by_Rev.5_D2) (0.01s)
+# green: --- PASS: TestDepositTiers_2321_BatchMixed (0.69s)
+# green: --- PASS: TestDepositTiers_2321_OrderDetailExposesReducedFields (0.70s)
+# green: --- PASS: TestCreateOrder_DepositWaiverGate (0.66s)
+# green: --- PASS: TestBatchCreateOrder_DepositWaiverGate (0.64s)
 # green: --- PASS: TestErrorCopy2771_BatchImport (0.00s)
-# green: --- PASS: TestIntegration_Scenario1_RentalClosedLoop (0.66s)
-# green: --- PASS: TestPayscorePath (0.69s)
+# green: --- PASS: TestIntegration_Scenario1_RentalClosedLoop (0.64s)
+# green: --- PASS: TestPayscorePath (0.67s)
 # green:     --- PASS: TestPayscorePath/payscore_reduced_无推荐信可下单 (0.02s)
 # green:     --- PASS: TestPayscorePath/payscore_reduced_缺担保人仍拒绝 (0.01s)
 # green:     --- PASS: TestPayscorePath/internal_request_normalizes_to_payscore (0.02s)
 # green:     --- PASS: TestPayscorePath/payscore_zero_rejected_when_instrument_has_deposit (0.01s)
 # green:     --- PASS: TestPayscorePath/非法_deposit_credit_path_拒绝 (0.00s)
-# green: --- PASS: TestCreateRentalOrder (0.67s)
-# green: ok  	tuneloop-backend/handlers	7.049s
+# green: --- PASS: TestCreateRentalOrder (0.64s)
+# green: ok  	tuneloop-backend/handlers	6.101s
 # 修后顶层 PASS 用例数：9（期望 9）
 # 修后日志中 40312 命中：0（期望 0）
 # 修后运行退出码：0（期望 0）
@@ -33,9 +34,12 @@ FIX_REF=0592696ff130cecd24fa57a88505292227284b24
 TARGET_TOP_PASS=9
 TARGET_EXIT=0
 GREEN_40312_HITS=0
+BAD_ARTIFACT:R5:docs/evidence/3126/R5-1762-order-fixtures.txt reason=missing
+BAD_ARTIFACT:R6:docs/evidence/3126/R6-family-sweep.txt reason=missing
+BAD_ARTIFACT:R7:docs/evidence/3126/R7-plan-source.txt reason=missing
 VERIFY_HIT=16
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
-VERIFY: PASS
-RESULT: PASS
+VERIFY: FAIL
+RESULT: FAIL

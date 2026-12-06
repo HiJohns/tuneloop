@@ -1,0 +1,45 @@
+# build=1.0.17511240e77e # commit=17511240e77ec2e036b560624b83793e9308ddd8 # dirty=false
+GENERATED_AT_HEAD=a7391408c8165121b686a1d57b21d021c5fcba0f
+FIX_REF=17511240e77ec2e036b560624b83793e9308ddd8
+RED_BASE_REF=152e5ee544f029bfacc9c549bc4d2452f26b677d
+# overlay（修前 backend/handlers/user_rental_1762_test.go）：
+#   {"Replace": {"/home/coder/worktrees/tuneloop/wt-3126/backend/handlers/user_rental_1762_test.go": "/home/coder/worktrees/tuneloop/wt-3126/tmp/verify-3126-r5-HTADkJ/prefix1762/user_rental_1762_test.go"}}
+# red1762: --- FAIL: TestCreateOrder_RentDaysOverridesEndDate (0.77s)
+# red1762: --- FAIL: TestCreateOrder_NoRentDays_LegacyPath (0.62s)
+# red1762: --- FAIL: TestBatchCreateOrder_RentDaysOverridesEndDate (0.63s)
+# 修前 403 红样用例数：3（期望 3）
+# 修前失败形态不匹配数：0（期望 0）
+# 修前意外通过的用例数：0（期望 0）
+# 修前 -overlay 运行退出码：1（期望非 0）
+# gtg: TESTS_EXECUTED=3
+# gtg: TESTS_PASSED=0
+# gtg: TESTS_SKIPPED=0
+# gtg: # RESULT: FAIL (issue-3126-r5-red: no passing test case in the run log)
+# gtg: ZERO_CASE_GUARD=FAIL
+# gtg: GUARD_LOG_MODE=verbose
+# 说明：红样守卫 FAIL 属预期（无通过用例）；用例数见顶部 gtg TESTS_EXECUTED。
+# green1762: --- PASS: TestCreateOrder_RentDaysOverridesEndDate (1.01s)
+# green1762: --- PASS: TestCreateOrder_NoRentDays_LegacyPath (0.91s)
+# green1762: --- PASS: TestBatchCreateOrder_RentDaysOverridesEndDate (0.85s)
+# green1762: ok  	tuneloop-backend/handlers	3.523s
+# 修后顶层 PASS 用例数：3（期望 3）
+# 修后日志中 40312 命中：0（期望 0）
+# 修后运行退出码：0（期望 0）
+# gtg: TESTS_EXECUTED=3
+# gtg: TESTS_PASSED=3
+# gtg: TESTS_SKIPPED=0
+# gtg: ZERO_CASE_GUARD=PASS
+# gtg: GUARD_LOG_MODE=verbose
+RED_1762_403_TESTS=3
+RED_1762_UNEXPECTED_PASS=0
+TARGET_1762_PASS=3
+GREEN_40312_HITS=0
+BAD_ARTIFACT:R5:docs/evidence/3126/R5-1762-order-fixtures.txt reason=missing
+BAD_ARTIFACT:R6:docs/evidence/3126/R6-family-sweep.txt reason=missing
+BAD_ARTIFACT:R7:docs/evidence/3126/R7-plan-source.txt reason=missing
+VERIFY_HIT=16
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: FAIL
+RESULT: FAIL

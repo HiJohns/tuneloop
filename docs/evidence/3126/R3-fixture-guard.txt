@@ -1,8 +1,9 @@
-# build=1.0.0592696ff130 # commit=0592696ff130cecd24fa57a88505292227284b24 # dirty=false
-GENERATED_AT_HEAD=0592696ff130cecd24fa57a88505292227284b24
-FIX_REF=0592696ff130cecd24fa57a88505292227284b24
-# guard: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-96314706 at_ms=1796515556271 wait_ms=164
-# guard: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-96314706 wait_ms=164
+# build=1.0.17511240e77e # commit=17511240e77ec2e036b560624b83793e9308ddd8 # dirty=false
+GENERATED_AT_HEAD=a7391408c8165121b686a1d57b21d021c5fcba0f
+FIX_REF=17511240e77ec2e036b560624b83793e9308ddd8
+RED_BASE_REF=152e5ee544f029bfacc9c549bc4d2452f26b677d
+# guard: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e3cc7fcf at_ms=1796522547329 wait_ms=171
+# guard: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e3cc7fcf wait_ms=171
 # guard: [WARNING] No .env file found in common paths
 # guard: === RUN   TestCustomerIdentityFixtures3126
 # guard:     role_factory_test.go:34: GUARD_NOT_STAFF=1
@@ -10,14 +11,14 @@ FIX_REF=0592696ff130cecd24fa57a88505292227284b24
 # guard:     role_factory_test.go:46: GUARD_LEGACY_TRAP=1
 # guard: --- PASS: TestCustomerIdentityFixtures3126 (0.00s)
 # guard: PASS
-# guard: ok  	tuneloop-backend/testutil	0.015s
-# guard: ZERO_CASE_GUARD_LOG=/home/coder/.cache/tuneloop-build/issue-3126/tmp/gtg/go-test.cRynLx.log
+# guard: ok  	tuneloop-backend/testutil	0.026s
+# guard: ZERO_CASE_GUARD_LOG=/home/coder/.cache/tuneloop-build/issue-3126/tmp/gtg/go-test.KDLKEZ.log
 # guard: TESTS_EXECUTED=1
 # guard: TESTS_PASSED=1
 # guard: TESTS_SKIPPED=0
 # guard: ZERO_CASE_GUARD=PASS
 # guard: GUARD_LOG_MODE=verbose
-# guard: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796515558580 hold_ms=2309
+# guard: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796522549675 hold_ms=2346
 # gtg: TESTS_EXECUTED=1
 # gtg: TESTS_PASSED=1
 # gtg: TESTS_SKIPPED=0
@@ -27,9 +28,12 @@ GUARD_EXIT=0
 GUARD_NOT_STAFF=1
 GUARD_STAFF_TRUE=1
 GUARD_LEGACY_TRAP=1
+BAD_ARTIFACT:R5:docs/evidence/3126/R5-1762-order-fixtures.txt reason=missing
+BAD_ARTIFACT:R6:docs/evidence/3126/R6-family-sweep.txt reason=missing
+BAD_ARTIFACT:R7:docs/evidence/3126/R7-plan-source.txt reason=missing
 VERIFY_HIT=16
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
-VERIFY: PASS
-RESULT: PASS
+VERIFY: FAIL
+RESULT: FAIL

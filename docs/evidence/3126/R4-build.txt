@@ -1,23 +1,27 @@
-# build=1.0.0592696ff130 # commit=0592696ff130cecd24fa57a88505292227284b24 # dirty=false
-GENERATED_AT_HEAD=0592696ff130cecd24fa57a88505292227284b24
-FIX_REF=0592696ff130cecd24fa57a88505292227284b24
+# build=1.0.17511240e77e # commit=17511240e77ec2e036b560624b83793e9308ddd8 # dirty=false
+GENERATED_AT_HEAD=a7391408c8165121b686a1d57b21d021c5fcba0f
+FIX_REF=17511240e77ec2e036b560624b83793e9308ddd8
+RED_BASE_REF=152e5ee544f029bfacc9c549bc4d2452f26b677d
 # go build ./...(backend) 尾部：
-# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-96314706 at_ms=1796515559643 wait_ms=165
-# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-96314706 wait_ms=165
-# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796515571798 hold_ms=12155
-# smoke: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-96314706 at_ms=1796515572169 wait_ms=249
-# smoke: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-96314706 wait_ms=249
-# smoke: ok  	tuneloop-backend/handlers	0.553s [no tests to run]
-# smoke: ok  	tuneloop-backend/testutil	0.018s [no tests to run]
-# smoke: ok  	tuneloop-backend/middleware	0.017s [no tests to run]
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e3cc7fcf at_ms=1796522553447 wait_ms=178
+# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e3cc7fcf wait_ms=178
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796522568892 hold_ms=15445
+# smoke: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-e3cc7fcf at_ms=1796522569255 wait_ms=73
+# smoke: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-e3cc7fcf wait_ms=73
+# smoke: ok  	tuneloop-backend/handlers	1.200s [no tests to run]
+# smoke: ok  	tuneloop-backend/testutil	0.028s [no tests to run]
+# smoke: ok  	tuneloop-backend/middleware	0.015s [no tests to run]
 # smoke: ZERO_CASE_GUARD: exempt (compile-smoke)
-# smoke: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796515579738 hold_ms=7569
+# smoke: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796522580453 hold_ms=11198
 # ZERO_CASE_GUARD: exempt (compile-smoke: -run '^$' only compiles packages)
 BUILD_EXIT=0
 COMPILE_SMOKE_EXIT=0
+BAD_ARTIFACT:R5:docs/evidence/3126/R5-1762-order-fixtures.txt reason=missing
+BAD_ARTIFACT:R6:docs/evidence/3126/R6-family-sweep.txt reason=missing
+BAD_ARTIFACT:R7:docs/evidence/3126/R7-plan-source.txt reason=missing
 VERIFY_HIT=16
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
-VERIFY: PASS
-RESULT: PASS
+VERIFY: FAIL
+RESULT: FAIL

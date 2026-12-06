@@ -1,16 +1,16 @@
 {
   "issue": 3126,
-  "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3126/tmp/pre-ready-3126.PhSF6Q/plan.md",
-  "plan_sha256": "49ba9289beb1e6bf3d0eed957ae9090d51ef9bb040b3c809c0c32bc1f44c59b2",
+  "overall": "FAIL",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3126/tmp/pre-ready-3126.UiC8HB/plan.md",
+  "plan_sha256": "0018d331165842bedf0afc6645dfa959ccb13a834137474851fbb6476229dacb",
   "config_sha": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
   "provenance": {
-    "build": "1.0.0592696ff130",
-    "commit": "0592696ff130cecd24fa57a88505292227284b24",
+    "build": "1.0.17511240e77e",
+    "commit": "17511240e77ec2e036b560624b83793e9308ddd8",
     "dirty": false
   },
-  "summary": "docs/evidence/3126/work-summary.md",
-  "timestamp": "20261206-010030",
+  "summary": "tmp/work-summary-3126.md",
+  "timestamp": "20261206-020401",
   "checks": [
     {
       "id": "P1",
@@ -19,8 +19,8 @@
     },
     {
       "id": "P2",
-      "status": "PASS",
-      "detail": "Work Summary covers all 5 matrix rows with PASS/N/A"
+      "status": "FAIL",
+      "detail": "Work Summary does not cover the matrix:; row has no status cell: R0 修前形态可复现红：8 个门控类用例 40312 + 1 个陈旧断言用例失败; row has no status cell: R1 9 个目标用例转绿（修后）; row has no status cell: R2 邻居不回归（门控正向 + 顾客推导 + 侧效应 + 门控单测）; row has no status cell: R3 夹具守卫钉住身份语义（防复发）; row has no status cell: R5 同类用例补齐（#1762 下单点）：修前 3 例恒 403、修后 3 例 201; row has no status cell: R6 下单族级清扫（堵 P5 subset 盲区）; row has no status cell: R7 四源一致（计划评论 / plan.md / gate / evidence 的 plan hash）"
     },
     {
       "id": "P3",
@@ -29,18 +29,18 @@
     },
     {
       "id": "P4",
-      "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
     },
     {
       "id": "P12",
-      "status": "PASS",
-      "detail": "Evidence Contract complete: 5 row(s) match the plan and have durable artifacts"
+      "status": "FAIL",
+      "detail": "R7: artifact not found: docs/evidence/3126/R7-plan-source.txt"
     },
     {
       "id": "P14",
-      "status": "PASS",
-      "detail": "artifact provenance matches evidence (5 artifacts)"
+      "status": "FAIL",
+      "detail": "artifact missing: docs/evidence/3126/R7-plan-source.txt"
     },
     {
       "id": "P18",
@@ -79,8 +79,8 @@
     },
     {
       "id": "P5",
-      "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run"
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21 static checks failed (static checks run first)"
     },
     {
       "id": "P6",
@@ -114,8 +114,8 @@
     },
     {
       "id": "P13",
-      "status": "PASS",
-      "detail": "fix commit and evidence artifacts are on origin/issue-3126"
+      "status": "FAIL",
+      "detail": "fix commit 17511240e77ec2e036b560624b83793e9308ddd8 is not on origin/issue-3126; push origin HEAD:issue-3126 first"
     }
   ]
 }
