@@ -77,6 +77,12 @@ function isNamespaceAdmin(roles) {
   return Array.isArray(roles) && (roles.includes('namespace_admin') || roles.includes('sys_admin'))
 }
 
+// #3123：维修师档案 = **商户级人员管理**（technician_profiles.tenant_id = 商户 org），
+// 权限码为人员域 `member:invite`（bit 30；商户管理员默认持有，site_admin/site_member 不含）。
+// 菜单项（App.jsx 的 menuConfig）与路由守卫（ProtectedRoute）**共用**该常量，
+// 禁止两处各写一份字面量（否则日后必然漂移：菜单隐藏了但 URL 直输仍能进）。
+const TECHNICIAN_PROFILES_PERMISSION = { cusPermCodes: ['member:invite'] }
+
 // #2008: 系统级角色判定（与后端 middleware.isSystemLevelRole 对齐）——
 // system_admin / platform_staff 对 cus_perm 门控路由全量放行。
 function isSystemLevelRole(userInfo) {
@@ -93,6 +99,7 @@ function getNamespaceAdminMenuKeys() {
 
 export {
   SysPermBits,
+  TECHNICIAN_PROFILES_PERMISSION,
   checkPermission,
   isNamespaceAdmin,
   isSystemLevelRole,
