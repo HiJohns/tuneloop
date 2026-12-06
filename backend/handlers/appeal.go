@@ -494,7 +494,7 @@ func (h *AppealHandler) SubmitAppeal(c *gin.Context) {
 	}
 	var submitOrder models.Order
 	if err := db.Where("id = ?", damageReport.LeaseID).First(&submitOrder).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 	tenantID = submitOrder.TenantID
@@ -639,7 +639,7 @@ func (h *AppealHandler) AgreeDamage(c *gin.Context) {
 	// Get associated order (DamageReport.LeaseID stores orderID)
 	var order models.Order
 	if err := db.Where("id = ?", damageReport.LeaseID).First(&order).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
 		return
 	}
 	tenantID = order.TenantID
