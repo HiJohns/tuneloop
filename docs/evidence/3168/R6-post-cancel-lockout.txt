@@ -1,0 +1,8 @@
+# build=1.0.34599304c393 # commit=34599304c3933d86a52446a313c5c464552826c6 # dirty=false
+# R6 --- PASS: TestEnforceSubjectValidity_UserDeletedStatus_Returns40106 (0.00s)
+# R6 PASS
+# R6 ok  	tuneloop-backend/middleware	0.020s
+R6_INACTIVE_40106=1
+R6_DELETED_40106=1
+R6_OK=1
+RESULT: PASS

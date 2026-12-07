@@ -1,0 +1,11 @@
+# build=1.0.34599304c393 # commit=34599304c3933d86a52446a313c5c464552826c6 # dirty=false
+# R8 --- PASS: TestAccountCancelIAMTerminalFailure3168 (2.10s)
+# R8 PASS
+# R8 ok  	tuneloop-backend/handlers	3.038s
+R8_HTTP=502
+R8_CODE=50000
+R8_LOCAL_UNCHANGED=1
+R8_LOCAL_WRITES=0
+R8_IAM_DELETE_CALLS=0
+R8_OK=1
+RESULT: PASS
