@@ -12,13 +12,8 @@ import { userFacingErrorMessage } from '../../../services/apiError';
 
 const { Text } = Typography
 
-// #1924: 审核员指定的第二证件类型
-const SECOND_DOC_OPTIONS = [
-  { value: 'student', label: '学生证' },
-  { value: 'teacher', label: '教职工证' },
-  { value: 'work', label: '工作证' },
-  { value: 'other', label: '其他' },
-]
+// #3162: 第二证件类型已退役 —— 历史值只读展示（码 → 中文）。
+const SECOND_DOC_LABELS = { student: '学生证', teacher: '教职工证', work: '工作证', other: '其他' }
 
 export default function FaceReviewPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -33,7 +28,6 @@ export default function FaceReviewPage() {
   // #1807/#1822: 通过弹窗两态——未采录时员工录入 5 项实名信息（根据证件照核对）；
   // 已采录（id_info_collected=true）时仅展示只读摘要做证/人核验，确认即通过。
   const [approving, setApproving] = useState(null) // 当前通过的 batch record
-  const [secondDocType, setSecondDocType] = useState('') // #1924: 第二证件类型
   const [previewVideo, setPreviewVideo] = useState(null) // #1921: 大窗播放的自拍视频 URL
   const [realName, setRealName] = useState('')
   const [idCardNo, setIdCardNo] = useState('')
@@ -103,9 +97,7 @@ export default function FaceReviewPage() {
   const handleApprove = async () => {
     const collected = !!(approving && approving.id_info_collected)
     const isSecondDoc = approving?.kind === 'second_doc'
-    // #2313: 注册核身批次只处理实名；第二证件类型仅由 second_doc 批次处理。
-    const needsSecondType = isSecondDoc
-    // #1924: 第二证件复审只指定类型；注册审核未采录时才需录入 5 项实名信息。
+    // #2313/#3162: 第二证件复审只置认证态（类型已退役）；注册审核未采录时才需录入 5 项实名信息。
     if (!collected && !isSecondDoc) {
       if (!realName.trim() || !idCardNo.trim() || !idCardExpire.trim() || !idCardAuthority.trim() || !idCardAddress.trim()) {
         message.warning('请填写完整实名信息（真实姓名、身份证号、有效期、签发机关、住址，根据证件照核对）')
@@ -115,15 +107,6 @@ export default function FaceReviewPage() {
         message.warning('身份证号格式不正确（18 位，末位可为 X）')
         return
       }
-    }
-    if (needsSecondType && !secondDocType) {
-      message.warning('请指定第二证件类型（学生证/教职工证/工作证/其他）')
-      return
-    }
-    // #2104/#2057 裁定3：学生证作为第二证件必须已有介绍信，否则引导驳回补传
-    if (needsSecondType && secondDocType === 'student' && !approving?.intro_letter_url) {
-      message.warning('学生证作为第二证件需介绍信，请驳回并要求补传')
-      return
     }
     setSubmitting(true)
     try {
@@ -135,14 +118,10 @@ export default function FaceReviewPage() {
         payload.id_card_authority = idCardAuthority.trim()
         payload.id_card_address = idCardAddress.trim()
       }
-      if (needsSecondType) {
-        payload.second_doc_type = secondDocType
-      }
       const resp = await faceReviewApi.review(approving.batch_id, payload)
       if (resp.code === 20000) {
         message.success('已通过')
         setApproving(null)
-        setSecondDocType('')
         setRealName('')
         setIdCardNo('')
         setIdCardExpire('')
@@ -268,7 +247,7 @@ export default function FaceReviewPage() {
             size="small"
             type="primary"
             icon={<CheckCircleOutlined />}
-            onClick={() => { setApproving(record); setSecondDocType(record.id_photo_other_type || ''); setRealName(''); setIdCardNo(''); setIdCardExpire(''); setIdCardAuthority(''); setIdCardAddress('') }}
+            onClick={() => { setApproving(record); setRealName(''); setIdCardNo(''); setIdCardExpire(''); setIdCardAuthority(''); setIdCardAddress('') }}
           >
             通过
           </Button>
@@ -423,14 +402,10 @@ export default function FaceReviewPage() {
         title="通过核身申请"
         open={!!approving}
         onOk={handleApprove}
-        onCancel={() => { setApproving(null); setSecondDocType('') }}
+        onCancel={() => setApproving(null)}
         okText="确认通过"
         cancelText="取消"
-        okButtonProps={{
-          loading: submitting,
-          // #2104：学生证缺介绍信时禁用「通过」（须走驳回补传），避免无效重试
-          disabled: secondDocType === 'student' && approving?.kind === 'second_doc' && !approving?.intro_letter_url,
-        }}
+        okButtonProps={{ loading: submitting }}
       >
         {approving && (approving.id_info_collected || approving.kind === 'second_doc') ? (
           // #1822: 已采录态——用户详情已维护实名信息，本弹窗只做证/人核验，
@@ -488,33 +463,25 @@ export default function FaceReviewPage() {
             />
           </div>
         )}
-        {/* #2313: 第二证件复审独立批次 → 才展示类型选择 */}
+        {/* #3162: 第二证件复审只置认证态 —— 历史类型/介绍信仅只读展示 */}
         {approving?.kind === 'second_doc' && (
           <div style={{ marginTop: 16 }}>
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-              第二证件类型（用户自报{approving?.id_photo_other_type ? `：${approving.id_photo_other_type}` : '：未选择'}；审核人可修正）
-              {approving.id_photo_other_verified ? '（当前已认证，可修改类型）' : '（当前未认证）'}
+              {approving?.id_photo_other_verified ? '该用户第二证件当前已认证；' : '该用户第二证件当前未认证；'}
+              确认证件照无误后通过即完成认证（第二证件类型已停止区分）。
             </Text>
-            <Select
-              value={secondDocType || undefined}
-              onChange={setSecondDocType}
-              options={SECOND_DOC_OPTIONS}
-              placeholder="选择第二证件类型"
-              style={{ width: 220 }}
-            />
-            {/* #2057 裁定3: 学生证介绍信（用户已传时展示，供审核核对） */}
+            {approving?.id_photo_other_type && (
+              <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                历史第二证件类型：{SECOND_DOC_LABELS[approving.id_photo_other_type] || approving.id_photo_other_type}
+              </Text>
+            )}
+            {/* 历史介绍信图片（只读，仅历史数据有值） */}
             {approving?.intro_letter_url && (
               <div style={{ marginTop: 12 }}>
-                <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>介绍信：</Text>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>历史介绍信：</Text>
                 <Image src={approving.intro_letter_url} width={80} height={80}
                   style={{ objectFit: 'cover', borderRadius: 4 }}
                   preview={{ src: approving.intro_letter_url }} />
-              </div>
-            )}
-            {/* #2104: 学生证缺介绍信 → 前置引导（禁用通过，请走驳回补传） */}
-            {secondDocType === 'student' && !approving?.intro_letter_url && (
-              <div style={{ marginTop: 12 }}>
-                <Text type="danger">学生证作为第二证件需介绍信，请驳回并要求补传</Text>
               </div>
             )}
           </div>

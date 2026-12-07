@@ -263,7 +263,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		IdCardExpire    string `json:"id_card_expire"`    // #1807: 有效期（YYYY-MM-DD 或「长期」）
 		IdCardAuthority string `json:"id_card_authority"` // #1807: 签发机关
 		IdCardAddress   string `json:"id_card_address"`   // #1807: 证件住址
-		SecondDocType   string `json:"second_doc_type"`   // #1924: 员工审核时指定第二证件类型（student/teacher/work/other）
+		SecondDocType   string `json:"second_doc_type"`   // #3162: retired, accepted but ignored
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
@@ -294,13 +294,9 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	collected := false
 	if req.Action == "approve" {
 		if batch.Kind == "second_doc" {
-			// 第二证件复审：身份证实名信息已认证，仅需指定类型。
+			// #3162: 第二证件复审只复核证件照并置认证态 —— 类型已退役，不再必填。
 			if !secondDocPresent {
 				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "user has no second document to review"})
-				return
-			}
-			if !validSecondDocType(req.SecondDocType) {
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc_type 必填且需为 student/teacher/work/other"})
 				return
 			}
 		} else {
@@ -313,18 +309,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		}
 	}
 
-	// #2057 裁定3: 员工指定 student 作为第二证件时，用户必须已提交介绍信，
-	// 否则不允许通过（应走既有 reject/通知链路要求补传）。
-	if req.Action == "approve" && batch.Kind == "second_doc" && req.SecondDocType == "student" {
-		if !(targetUserFound && targetUser.IntroLetterURL != nil && *targetUser.IntroLetterURL != "") {
-			c.JSON(http.StatusConflict, gin.H{
-				"code":    40912,
-				"message": "学生证作为第二证件需介绍信，请驳回并要求补传",
-				"data":    gin.H{"reasons": []string{"no_intro_letter"}},
-			})
-			return
-		}
-	}
+	// #3162: 介绍信门禁（40912）随类型退役一并删除。
 
 	// 操作人姓名（本地 users 缓存，audit 留痕用）。
 	operatorName := operatorID
@@ -345,8 +330,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		// - 未采录：员工填写 5 项实名信息一并落库
 		userUpdates := map[string]interface{}{}
 		if batch.Kind == "second_doc" {
-			// #1924: 第二证件复审只落类型与认证态，不触碰 face_verified。
-			userUpdates["id_photo_other_type"] = req.SecondDocType
+			// #3162: 第二证件复审只落认证态；类型为历史只读列（不回填）。
 			userUpdates["id_photo_other_verified"] = true
 			userUpdates["updated_at"] = now
 		} else {
@@ -442,9 +426,6 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	}
 	if req.Action == "approve" {
 		snapshot["result"] = "approved"
-		if req.SecondDocType != "" {
-			snapshot["second_doc_type"] = req.SecondDocType
-		}
 	} else {
 		snapshot["result"] = "rejected"
 		snapshot["reject_reason"] = req.Reason
@@ -487,14 +468,8 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	})
 }
 
-// #1924: reviewer-assigned second document type.
-func validSecondDocType(t string) bool {
-	switch t {
-	case "student", "teacher", "work", "other":
-		return true
-	}
-	return false
-}
+// #3162: 第二证件类型（原 #1924 审核员指定）已退役 —— 校核函数随写入路径一并删除，
+// 避免留下无调用方的死代码。
 
 // faceReviewHistoryItem（#2242）：实名审核历史行（含审批时留存快照）。
 type faceReviewHistoryItem struct {

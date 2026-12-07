@@ -286,10 +286,9 @@ func reducedSnapshot(instrument *models.Instrument) *models.Cents {
 	return &v
 }
 
+// #3162: 推荐信已退役 —— 请求字段仍接收（旧客户端兼容）但不再落库。
+// 历史订单的 orders.recommendation_letter 原样保留供只读展示。
 func recommendationLetter(needs bool, letter string) string {
-	if needs {
-		return letter
-	}
 	return ""
 }
 
@@ -298,22 +297,19 @@ func validDepositTier(tier string) bool {
 }
 
 // validateReducedDepositRequest enforces D1/D4 for the reduced tier:
-// existing waiver eligibility + recommendation letter + 2 owned guarantors.
+// existing waiver eligibility + 2 owned guarantors.
+// #3162: the recommendation letter is retired and no longer required.
 func validateReducedDepositRequest(c *gin.Context, db *gorm.DB, userID string, guarantorIDs []string, letter string) bool {
 	if bizCode, msg := checkDepositWaiverEligibility(db, userID); bizCode != 0 {
 		c.JSON(http.StatusForbidden, gin.H{"code": bizCode, "message": msg})
-		return false
-	}
-	if strings.TrimSpace(letter) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "差额押金订单需要推荐信"})
 		return false
 	}
 	return validateGuarantors(c, db, userID, guarantorIDs)
 }
 
 // validateCreditPathDepositRequest 按下单信用路径选择 reduced 档资格校验（#2327 D1/D3/D13）：
-//   - internal（默认）：沿用 #1867 内部免押资格 + 推荐信 + 2 担保人；
-//   - payscore：不要求内部资格/推荐信，但仍需 2 位本人担保人。
+//   - internal（默认）：沿用 #1867 内部免押资格 + 2 担保人（#3162：推荐信退役）；
+//   - payscore：不要求内部资格，但仍需 2 位本人担保人。
 func validateCreditPathDepositRequest(c *gin.Context, db *gorm.DB, userID string, guarantorIDs []string, letter, creditPath string) bool {
 	if creditPath == models.DepositCreditPathPayscore {
 		return validateGuarantors(c, db, userID, guarantorIDs)

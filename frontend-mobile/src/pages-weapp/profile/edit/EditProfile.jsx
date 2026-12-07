@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
-import { View, Text, Input, Button, Picker } from '@tarojs/components'
+import { View, Text, Input, Button } from '@tarojs/components'
 import { useNavigate } from 'react-router-dom'
 import { apiFetch, getToken, resolveErrorMessage } from '../../../services/api'
 import { env, dialog, getInputValue, wxLogin as wxLoginCode, storage, session } from '../../../platform'
@@ -8,7 +8,6 @@ import AddressManager from '../../../components/AddressManager'
 import { formatBeijingDateTimeShort } from '../../../utils/format'
 import { parseJWT } from '../../../platform/init'
 import IdPhotoUploader from '../../../components/IdPhotoUploader'
-import IntroLetterUploader from '../../../components/IntroLetterUploader'
 import { t } from '../../../i18n'
 
 
@@ -18,16 +17,6 @@ const ID_TYPE_OPTIONS = ['学生证', '教职工证', '教师证', '工作证', 
 // #3007: 证件照槽位中文名（保存门禁提示用）。
 const PHOTO_SIDE_LABELS = { front: '身份证正面', back: '身份证反面', other: '第二证件' }
 
-// #1924: 审核员指定的类型码 → 展示名（兼容存量中文值）。
-const SECOND_DOC_LABELS = { student: t('学生证'), teacher: t('教职工证'), work: t('工作证'), other: t('其他') }
-// #2057 裁定3: 第二证件类型由用户自报（student 必需介绍信）。
-const SECOND_DOC_OPTIONS = [
-  { code: 'student', label: '学生证' },
-  { code: 'teacher', label: '教职工证' },
-  { code: 'work', label: '工作证' },
-  { code: 'other', label: '其他' },
-]
-
 export default function EditProfile() {
   const [name, setName] = useState('')
   const [nickname, setNickname] = useState('')
@@ -36,10 +25,7 @@ export default function EditProfile() {
   const [idPhotoFront, setIdPhotoFront] = useState('')
   const [idPhotoBack, setIdPhotoBack] = useState('')
   const [idPhotoOther, setIdPhotoOther] = useState('')
-  const [idPhotoOtherType, setIdPhotoOtherType] = useState('') // #1924: 审核员指定（只读展示）
   const [idPhotoOtherVerified, setIdPhotoOtherVerified] = useState(false) // #1924: 第二证件审核态
-  const [secondDocType, setSecondDocType] = useState('') // #2057: 第二证件类型（自报）
-  const [introLetterKey, setIntroLetterKey] = useState('') // #2057: 介绍信存储键
   const [realName, setRealName] = useState('')
   const [idCardNo, setIdCardNo] = useState('')
   const [faceVerified, setFaceVerified] = useState(false)
@@ -92,10 +78,7 @@ export default function EditProfile() {
           setIdPhotoFront(result.data.id_photo_front || '')
           setIdPhotoBack(result.data.id_photo_back || '')
           setIdPhotoOther(result.data.id_photo_other || '')
-          setIdPhotoOtherType(result.data.id_photo_other_type || '') // #1924: 审核员指定（只读）
           setIdPhotoOtherVerified(result.data.id_photo_other_verified || false) // #1924
-          setSecondDocType(result.data.id_photo_other_type || '') // #2057: 预填已存类型
-          setIntroLetterKey(result.data.intro_letter_url || '') // #2057: 预填介绍信
           setRealName(result.data.real_name || '')
           setIdCardNo(result.data.id_card_no || '')
           setFaceVerified(result.data.face_verified || false)
@@ -166,8 +149,6 @@ export default function EditProfile() {
           ...(idPhotoFront ? { id_photo_front: idPhotoFront } : {}),
           ...(idPhotoBack ? { id_photo_back: idPhotoBack } : {}),
           ...(idPhotoOther ? { id_photo_other: idPhotoOther } : {}),
-          // #2435: 用户自报类型（审核员可在 second_doc 审核时修正）。
-          ...(idPhotoOther && secondDocType ? { id_photo_other_type: secondDocType } : {}),
           // #1807: real_name/id_card_no 不再由顾客提交——实名信息由员工在
           // 审核流程根据身份证照核对填写（face_review approve）。
         }),
@@ -247,10 +228,9 @@ export default function EditProfile() {
     setBindingWx(false)
   }
 
-  // #2057 裁定3: 第二证件上传前置——须先选类型；student 必传介绍信。
+  // #3162: 第二证件只剩「身份证正反面已上传」前置（类型/介绍信已退役）。
   const gateSecondDoc = () => {
-    if (!secondDocType) return '请先选择第二证件类型'
-    if (secondDocType === 'student' && !introLetterKey) return '学生证作为第二证件需先上传介绍信'
+    if (!idPhotoFront || !idPhotoBack) return '请先上传身份证正反面，再上传第二证件'
     return null
   }
 
@@ -294,43 +274,10 @@ export default function EditProfile() {
                 onUploadStateChange={(state, msg) => applyPhotoUploadState('back', state, msg)} />
             </View>
           </View>
-          {/* #2057 裁定3: 第二证件可选；类型由用户自报（平台审核时可修正）；student 必传介绍信 */}
-          <Text style={{ fontSize: 13, color: '#6b7280', marginBottom: 8 }}>第二证件照（可选，请选择证件类型）</Text>
-          <View style={{ marginBottom: 10 }}>
-            <Picker mode="selector" range={SECOND_DOC_OPTIONS.map(o => o.label)}
-              disabled={idPhotoOtherVerified}
-              value={Math.max(0, SECOND_DOC_OPTIONS.findIndex(o => o.code === secondDocType))}
-              onChange={e => setSecondDocType(SECOND_DOC_OPTIONS[e.detail.value]?.code || '')}>
-              <View style={{ border: '1px solid #d4d4d8', borderRadius: 8, height: 40, display: 'flex', alignItems: 'center', paddingLeft: 12, paddingRight: 12, boxSizing: 'border-box', fontSize: 14, color: secondDocType ? '#000' : '#9ca3af' }}>
-                {SECOND_DOC_LABELS[secondDocType] || '请选择证件类型'}
-              </View>
-            </Picker>
-          </View>
-          {secondDocType === 'student' && (
-            <View style={{ marginBottom: 10 }}>
-              <Text style={{ fontSize: 13, color: '#6b7280', marginBottom: 6, display: 'block' }}>
-                介绍信（学生证必传）
-              </Text>
-              <IntroLetterUploader initialKey={introLetterKey}
-                onChange={(k) => setIntroLetterKey(k)} leftAligned />
-            </View>
-          )}
-          {idPhotoOther ? (
-            <View style={{ marginBottom: 8 }}>
-              {/* #2435：类型未定时提示用户选择，不出现无解释空白 */}
-              <Text style={{ fontSize: 12, display: 'block', color: idPhotoOtherVerified ? '#16a34a' : '#a16207' }}>
-                第二证件类型：{idPhotoOtherVerified
-                  ? (SECOND_DOC_LABELS[idPhotoOtherType] || idPhotoOtherType || '已指定类型')
-                  : (secondDocType ? (SECOND_DOC_LABELS[secondDocType] || secondDocType) : '请选择第二证件类型')}
-              </Text>
-              <Text style={{ fontSize: 12, display: 'block', color: '#a1a1aa', marginTop: 2 }}>
-                {idPhotoOtherVerified ? '✅ 已认证（类型由平台核定，不可自行修改）' : '可自行选择后保存；审核员可在审核时修正'}
-              </Text>
-            </View>
-          ) : null}
+          {/* #3162: 第二证件只需上传证件照 —— 类型与介绍信已退役 */}
+          <Text style={{ fontSize: 13, color: '#6b7280', marginBottom: 8 }}>第二证件照（可选）</Text>
           <View>
             <IdPhotoUploader side="other" initialUrl={idPhotoOther}
-              extraFields={{ second_doc_type: secondDocType, intro_letter_url: introLetterKey }}
               beforeUpload={gateSecondDoc}
               onUploadStateChange={(state, msg) => applyPhotoUploadState('other', state, msg)}
               onChange={(u) => { setIdPhotoOther(u); if (u) setIdPhotoOtherVerified(false) }} leftAligned />

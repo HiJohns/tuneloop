@@ -38,14 +38,13 @@ steps:
         role: [guest]
         gate: ""
         reach: "注册页 → 身份证区域（可选）"
-        controls: [正面上传区域, 反面上传区域, 第三证件上传区域, 证件类型选择（学生证/教师证/工作证/其他）]
+        controls: [正面上传区域, 反面上传区域, 第二证件照上传区域]
         displays: [已选图片预览]
         ops:
           - {type: api, method: POST, path: /auth/registration-sessions/:id/id-photo}
     api:
       - {method: POST, path: /auth/registration-sessions/:id/id-photo, params: [file, side]}
-      - {method: POST, path: /auth/registration-sessions, params: [id_photo_other_type]}
-    rule: "#1807: 布局正反面一行 + 第三证件单独一行（含证件类型选择）；证件照延迟上传到注册 session（会话端点），注册完成回调时转移至用户记录；证件类型随 session form_data 一并转移（users.id_photo_other_type）"
+    rule: "#1807/#3162: 布局正反面一行 + 第二证件单独一行（**无证件类型选择、无介绍信**）；证件照延迟上传到注册 session（会话端点），注册完成回调时转移至用户记录（front/back/other）；类型/介绍信已退役，历史列只读不写"
 
   # ── 查看/替换入口（顾客自助） ──
   - seq: 4
@@ -56,7 +55,7 @@ steps:
         role: [customer]
         gate: ""
         reach: "个人中心 → 编辑资料 → 身份证区域"
-        controls: [当前正面预览, 当前反面预览, 第三证件预览, 证件类型选择, 替换按钮, 删除按钮]
+        controls: [当前正面预览, 当前反面预览, 第二证件预览, 替换按钮, 删除按钮]
         displays: [已上传的正面图, 已上传的反面图, 未上传时的占位]
         ops:
           - {type: api, method: GET, path: /user/id-photos}
@@ -66,7 +65,7 @@ steps:
       - {method: GET, path: /user/id-photos}
       - {method: POST, path: /user/id-photo, params: [file, side]}
       - {method: DELETE, path: /user/id-photo, params: [side]}
-    rule: "#1807: 布局正反面一行（各 ~48%）+ 第三证件单独一行（含证件类型选择 users.id_photo_other_type）；实名认证区块隐藏「姓名/身份证号输入框」——实名信息由员工在审核流程根据身份证照核对填写；「发起人脸识别」入口按 id_verify_status 状态显示（none 引导上传 / uploaded·rejected 进入人脸识别页，见 #1811）"
+    rule: "#1807/#3162: 布局正反面一行（各 ~48%）+ 第二证件单独一行（标题「第二证件照（可选）」；类型选择与介绍信已退役，保存不提交 id_photo_other_type）；实名认证区块隐藏「姓名/身份证号输入框」——实名信息由员工在审核流程根据身份证照核对填写；「发起人脸识别」入口按 id_verify_status 状态显示（none 引导上传 / uploaded·rejected 进入人脸识别页，见 #1811）"
 
   # ── 查看/替换入口（PC 管理员） ──
   - seq: 5
@@ -190,7 +189,7 @@ steps:
     api:
       - {method: GET, path: /admin/face-review/queue, params: []}
       - {method: POST, path: /admin/face-review/:batchId, params: [action], gate: "approve 必填 real_name+id_card_no+id_card_expire+id_card_authority+id_card_address（宽松校验：非空即可）；reject 必填 reason"}
-    rule: "#1807: 实名信息（真实姓名/身份证号/有效期/签发机关/住址 5 项）由员工根据身份证照核对填写，approve 时一并落库（face_verified=true, method=manual, id_card_expire 支持 YYYY-MM-DD 或「长期」）；字段边界：审核队列不返回身份证号明文，仅证件照供核对；驳回附原因顾客重新采集；**#2104 第二证件引导**：第二证件类型选「学生证」且用户无介绍信（intro_letter_url 空）→ 弹窗内联提示「学生证作为第二证件需介绍信，请驳回并要求补传」并**禁用通过**（服务端 40912 为兜底）；**错误信息全局透传**：未知 code 的后端 message 不得被通用 fallback（「数据冲突，请刷新后重试」）遮蔽"
+    rule: "#1807: 实名信息（真实姓名/身份证号/有效期/签发机关/住址 5 项）由员工根据身份证照核对填写，approve 时一并落库（face_verified=true, method=manual, id_card_expire 支持 YYYY-MM-DD 或「长期」）；字段边界：审核队列不返回身份证号明文，仅证件照供核对；驳回附原因顾客重新采集；**#3162 第二证件复审**：类型与介绍信已退役 —— 弹窗不再有类型选择、不再因缺介绍信禁用通过（40912 不再返回）；仅有历史值时只读展示「历史第二证件类型」。；**错误信息全局透传**：未知 code 的后端 message 不得被通用 fallback（「数据冲突，请刷新后重试」）遮蔽"
 ---
 
 # P-04 身份证照片全流程管理
@@ -218,7 +217,7 @@ steps:
 ALTER TABLE users ADD COLUMN id_photo_front  VARCHAR(500);
 ALTER TABLE users ADD COLUMN id_photo_back   VARCHAR(500);
 ALTER TABLE users ADD COLUMN id_photo_other  VARCHAR(500);  -- #1787 第三张照片
-ALTER TABLE users ADD COLUMN id_photo_other_type VARCHAR(50); -- #1807 第三证件类型（student/teacher/work/other）
+ALTER TABLE users ADD COLUMN id_photo_other_type VARCHAR(50); -- #1807 第三证件类型（#3162 起历史只读，不再写入）
 ALTER TABLE users ADD COLUMN real_name       VARCHAR(100);  -- #1787 实名姓名（#1807 起由员工审核填写）
 ALTER TABLE users ADD COLUMN id_card_no      VARCHAR(20);   -- #1787 身份证号（明文，#1807 起由员工审核填写）
 ALTER TABLE users ADD COLUMN id_card_expire  VARCHAR(20);   -- #1807 身份证有效期（YYYY-MM-DD 或「长期」，员工审核填写）
@@ -407,8 +406,8 @@ none（未上传证件照）
 | 1 | H5 | `/register` | guest | 注册时上传（3 张） | **已实现** |
 | 2 | H5 | `/onboarding` | customer | 登录后上传 | 上传可用但**不持久化** |
 | 3 | weapp | `/pages-weapp/profile-complete/index` | guest | 注册时上传（3 张 + 会话端点） | **已实现** |
-| 4 | H5 | `/profile/edit` | customer | 查看+替换+删除（3 张 + 证件类型）；实名信息员工审核填写 | **已实现** |
-| 5 | weapp | `/pages-weapp/profile/edit/index` | customer | 查看+替换+删除（3 张 + 证件类型）；实名信息员工审核填写 | **已实现** |
+| 4 | H5 | `/profile/edit` | customer | 查看+替换+删除（3 张；#3162 无类型选择）；实名信息员工审核填写 | **已实现** |
+| 5 | weapp | `/pages-weapp/profile/edit/index` | customer | 查看+替换+删除（3 张；#3162 无类型选择）；实名信息员工审核填写 | **已实现** |
 | 6 | PC | `/system/user-management` | namespace_admin | 查看+替换+删除 | **缺失**（P-02 已建页但无此区域） |
 | 7 | PC | `/orders/:id` | site_admin/member | 发货/收货时查看 | **缺失** |
 | 8 | H5 | `/repair-request` | staff | 操作时查看 | **缺失** |
