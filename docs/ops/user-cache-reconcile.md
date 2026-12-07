@@ -361,3 +361,81 @@ SQL 产物写失败 → `SQL_WRITE_FAILED=1`；以上一律 `DB_WRITES=0` + `exi
 4. 执行修复 SQL（单事务）；
 5. 再跑只读对账 → 三类计数应归零；若本次 `SKIPPED_DISABLED>0`，被跳过的 disabled 行仍会留在对应差异类别里（预期，需人工处理）；`ORPHAN_LOCAL` / `MISSING_LOCAL` / 角色类仍按原样跳过；
 6. 如需回退：执行 `--rollback-file`（同样单事务 + 反向审计）。
+
+## 10. 存量合并回溯（#3156）
+
+> 本节的命令只处理**已经完成的**账号合并。合并当下的同步（`syncMergedAccountLocal` →
+> `migrateMergedAccountLocal`）在 #2794 已落地；本节补的是「修复之前就合并掉、从未回溯」
+> 的存量账号（预生产实例：`linwx1978@163.com` 缺 `merchant_staff`）。
+
+### 10.1 两侧归属（不要在一侧修）
+
+| 层 | 权威/落点 | owner | 工具 |
+|---|---|---|---|
+| IAM `user_org_relations.role` / `functional_roles` | **IAM 引擎** | beaconiam | HiJohns/beaconiam#529 `cmd/iam-repair-merged-accounts --pairs-file … --dry-run/--apply` |
+| 本地缓存镜像（`users.role` / `users.roles` / 三张 staff 表） | tuneloop | 本仓 | `tuneloop --replay-account-merge`（本节） |
+
+IAM 的 relation role / functional-roles 写端点要求调用者是该 org 内的 OWNER/ADMIN 用户
+（CLIENT 服务身份必然 403，见 beaconiam#526），因此 **tuneloop 不做 IAM 写补偿**：本地重放
+以 IAM 权威为输入，IAM 没修好时重放读到的仍是旧关系，本地不会「自己变好」。
+
+### 10.2 合并台账导出（只读 SQL）
+
+回溯输入必须来自**合并台账**，不得靠推断或枚举账号（Decision Lock D3）。合并审计写入
+`audit_logs`（`action='ACCOUNT_MERGE'`，`details` 含 `from_iam_sub` / `to_iam_sub`）：
+
+```sql
+-- 只读：导出 (from_iam_sub, to_iam_sub) 对，供 beaconiam#529 --pairs-file 使用。
+-- legacy 行的 details.from_iam_sub 为空（#2567 Rev.3：审计保留「合并前」的历史值），
+-- 用 details.from_local → users.iam_sub 兜底；仍为空的对必须跳过并记 SKIP:NO_FROM_SUB。
+SELECT
+    COALESCE(NULLIF(a.details->>'from_iam_sub', ''), fu.iam_sub) AS from_iam_sub,
+    COALESCE(NULLIF(a.details->>'to_iam_sub', ''),   tu.iam_sub) AS to_iam_sub
+FROM audit_logs a
+LEFT JOIN users fu ON fu.id::text = a.details->>'from_local'
+LEFT JOIN users tu ON tu.id::text = a.details->>'to_local'
+WHERE a.action = 'ACCOUNT_MERGE'
+ORDER BY a.created_at;
+```
+
+- 只用 `SELECT`；**不得**在预生产/生产执行任何 `UPDATE`/`INSERT`/`DELETE`/DDL。
+- `from_iam_sub` 与 `to_iam_sub` 任一为空 → 该对跳过（记 `SKIP:NO_FROM_SUB`），禁止猜测。
+- 导出文件即 beaconiam#529 的 `--pairs-file` 输入（每行一对，`from<TAB>to` 或等价 CSV）。
+
+### 10.3 固定执行顺序
+
+执行顺序（固定）：**beaconiam#529 dry-run → beaconiam#529 apply → tuneloop replay dry-run →
+tuneloop replay apply → 只读复验**。顺序颠倒（先 replay 后修 IAM）时重放读到的仍是旧权威，
+命令会显示 `REPLAY_CHANGED=0` 却「看起来成功」，实际两边都没修好。
+
+```bash
+# 1) IAM 侧（beaconiam#529，Owner 授权后在预生产执行）
+./iam-repair-merged-accounts --pairs-file merged-pairs.tsv --dry-run
+./iam-repair-merged-accounts --pairs-file merged-pairs.tsv --apply
+
+# 2) tuneloop 侧：本地镜像重放（先 dry-run，确认 before/after 后再 apply）
+#    <X> = details.from_iam_sub（被并入方，已 obsolete）；<Y> = details.to_iam_sub（存活方）
+tuneloop --replay-account-merge --from-iam-sub <X> --to-iam-sub <Y> --dry-run
+tuneloop --replay-account-merge --from-iam-sub <X> --to-iam-sub <Y>
+
+# 3) 只读复验（两侧各一次）：IAM 关系为 STAFF + functional_roles 含 merchant_staff；
+#    本地 users.roles 含 merchant_staff，且重复 apply 输出 REPLAY_CHANGED=0（幂等）。
+tuneloop --replay-account-merge --from-iam-sub <X> --to-iam-sub <Y> --dry-run
+```
+
+`--replay-account-merge` 的输出是逐行 `KEY=VALUE`，关键字段：
+`REPLAY_DRY_RUN` / `REPLAY_CHANGED` / `REPLAY_AUDIT_ROWS` / `REPLAY_AUTHORITY_ORGS` /
+`REPLAY_MIGRATED_ROWS` / `REPLAY_SKIPPED_ROWS` / `REPLAY_BEFORE_*` / `REPLAY_AFTER_*` /
+`REPLAY_FROM_STATUS_*` / `REPLAY_STAFF_<TABLE>_{X,Y}_{BEFORE,AFTER}`。
+
+- `--dry-run` 在**同一事务**内跑完整迁移后整体回滚，库内保持 before。
+- `REPLAY_CHANGED=0` 时 apply 同样回滚（零写入、不写第二条 `ACCOUNT_MERGE`）。
+- X / Y 本地行缺失 → `E_REPLAY_NO_LOCAL_USER`（不建行）；IAM 读取失败 → `exit 1` 且零写入
+  （**禁止**把失败当成「无关系」，否则会被判成未授权并静默跳过迁移）。
+
+### 10.4 红线
+
+- **禁止手改生产 DB**：本地镜像只能用 `--replay-account-merge` 重放，禁止直接
+  `UPDATE users SET roles=…` 或手工搬 staff 表行。
+- **禁止 tuneloop 直连 IAM DB 写入**：IAM 关系的唯一写者是 beaconiam（#529 / #526 口径）。
+- 预生产/生产的写入一律需要 Owner 授权与回执（before/after），Agent 不执行生产写操作。

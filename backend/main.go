@@ -1022,6 +1022,13 @@ func main() {
 	setOrderDetailPath := flag.String("set-order-detail-path", "", "Set WeChat mini program order detail path (e.g. 'pages-weapp/order-detail/index?out_trade_no=${商品订单号}')")
 	siteNameDrift := flag.Bool("site-name-drift", false, "Report sites.name/merchants.name vs IAM organization name drift (read-only dry-run), then exit")
 	iamOrphanOrgs := flag.Bool("iam-orphan-orgs", false, "Report IAM organizations with no local site/merchant reference (read-only dry-run), then exit")
+	// #3156: replay the LOCAL cache sync of an already finished IAM account merge.
+	// The IAM side (user_org_relations.role / functional_roles) is repaired by
+	// beaconiam#529; this flag only re-runs the local mirror.
+	replayAccountMerge := flag.Bool("replay-account-merge", false,
+		"Replay the local cache sync of a finished IAM account merge (X→Y), then exit")
+	fromIAMSub := flag.String("from-iam-sub", "", "merged-away (obsolete) IAM subject for --replay-account-merge")
+	toIAMSub := flag.String("to-iam-sub", "", "surviving IAM subject for --replay-account-merge")
 	flag.Parse()
 
 	// Load environment file if specified
@@ -1066,6 +1073,16 @@ func main() {
 	if *iamOrphanOrgs {
 		// #2749: 退出码契约下沉到 services.RunIAMOrphanOrgCLI（文案/退出码/输出流逐字不变）。
 		if rc := services.RunIAMOrphanOrgCLI(db, os.Stdout); rc != 0 {
+			os.Exit(rc)
+		}
+		return
+	}
+
+	// #3156: 存量合并账户的本地镜像重放（IAM 权威 → 本地 users/staff/roles）。
+	// 前置：beaconiam#529 已在 IAM 侧回溯并 apply，否则重放读到的仍是旧权威，
+	// 本地不会被「修好」（顺序写死在 docs/ops/user-cache-reconcile.md）。
+	if *replayAccountMerge {
+		if rc := handlers.RunMergedAccountReplayCLI(db, os.Stdout, *dryRunFlag, *fromIAMSub, *toIAMSub); rc != 0 {
 			os.Exit(rc)
 		}
 		return
