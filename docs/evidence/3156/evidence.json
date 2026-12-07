@@ -38,7 +38,7 @@
       "actual": "APPLY1_CHANGED=1; APPLY1_AUDIT_ROWS=1; APPLY1_ROLE_MERCHANT_STAFF=1; APPLY1_ROLES_COUNT=4; APPLY1_X_OBSOLETE=1; APPLY1_MM_ON_Y=1; APPLY1_MM_ON_X=0; APPLY2_CHANGED=0; APPLY2_AUDIT_ROWS=1; APPLY2_UPDATED_AT_UNCHANGED=1; R2_OK=1",
       "expected": "11 个 token 全为期望值且 `R2_OK` 为 1",
       "negative": "第二次仍写库 → `APPLY2_UPDATED_AT_UNCHANGED` 取 0；重放写第二条审计 → `APPLY2_AUDIT_ROWS` 取 2；staff 行未迁移 → `APPLY1_MM_ON_X` 取 1",
-      "negative_result": "未触发：第二次 apply 的语义比较判为无变化并整体回滚，`users.updated_at` 与第一次逐字相同（APPLY2_UPDATED_AT_UNCHANGED=1）、`ACCOUNT_MERGE` 仍 1 条（APPLY2_AUDIT_ROWS=1）；第一次 apply 后 merchant_members 已归属 Y（1/0）。",
+      "negative_result": "未触发：第二次 apply 的语义比较判为无变化并整体回滚，users.updated_at 与第一次逐字相同（APPLY2_UPDATED_AT_UNCHANGED=1）、`ACCOUNT_MERGE` 仍 1 条（APPLY2_AUDIT_ROWS=1）；第一次 apply 后 merchant_members 已归属 Y（1/0）。",
       "pass": true
     },
     {
@@ -66,7 +66,7 @@
       "actual": "CLI_DRYRUN_EXIT=0; CLI_AUTHORITY_ORGS=3; CLI_DRYRUN_CHANGED=1; CLI_IAM500_EXIT=1; CLI_IAM500_WRITES=0; CLI_NOAUTH_SKIPPED=1; BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0; R4_OK=1",
       "expected": "9 个 token 全为期望值且 `R4_OK` 为 1",
       "negative": "IAM 失败降级为空 authority → `CLI_IAM500_EXIT` 取 0 或 `CLI_IAM500_WRITES` 取 1；`functional_roles` JSON 文本解析失败 → `CLI_AUTHORITY_ORGS` 取 0；编译失败 → `BUILD_EXIT` 非 0",
-      "negative_result": "未触发：CLI 走 `services.NewIAMClient().GetUserRelations` 读到 3 条关系（functional_roles 为 JSON 文本形态，CLI_AUTHORITY_ORGS=3）；fake IAM 500 时 exit 1 且库内零写入（CLI_IAM500_WRITES=0，未被降级成「无关系」）；200 但零关系时 exit 0 且 staff 未迁移（CLI_NOAUTH_SKIPPED=1）；`go build ./...` 与编译冒烟均 exit 0。",
+      "negative_result": "未触发：CLI 走 services.NewIAMClient().GetUserRelations 读到 3 条关系（functional_roles 为 JSON 文本形态，CLI_AUTHORITY_ORGS=3）；fake IAM 500 时 exit 1 且库内零写入（CLI_IAM500_WRITES=0，未被降级成「无关系」）；200 但零关系时 exit 0 且 staff 未迁移（CLI_NOAUTH_SKIPPED=1）；`go build ./...` 与编译冒烟均 exit 0。",
       "pass": true
     },
     {
