@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -72,6 +73,46 @@ func TestEnforceSubjectValidity_UserDeleted_Returns40105(t *testing.T) {
 
 	require.False(t, ok)
 	assertSemanticCode(t, w, 40105)
+}
+
+// #3168 R6: a self-cancelled account holds the terminal IAM status
+// `status="deleted"` (not `inactive`), so the lockout branch must reject it with
+// the same 40106 semantic code — with the existing `inactive` case as the control.
+func TestEnforceSubjectValidity_UserDeletedStatus_Returns40106(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	run := func(t *testing.T, status string) bool {
+		t.Helper()
+		client := newSubjectMockIAM(t, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"user": map[string]interface{}{"id": "u-1", "status": status, "token_version": 0},
+			})
+		})
+		c, w := subjectTestContext()
+		ok := enforceSubjectValidity(c, client, subjectClaims("u-1", "customer", time.Now()))
+		if ok {
+			return false
+		}
+		return w.Code == http.StatusUnauthorized && strings.Contains(w.Body.String(), "40106")
+	}
+
+	inactiveLocked := run(t, "inactive")
+	deletedLocked := run(t, "deleted")
+	t.Logf("#3168 INACTIVE_40106=%d", boolInt3168(inactiveLocked))
+	t.Logf("#3168 DELETED_40106=%d", boolInt3168(deletedLocked))
+	ok := inactiveLocked && deletedLocked
+	t.Logf("#3168 OK=%d", boolInt3168(ok))
+
+	require.True(t, inactiveLocked, "the existing inactive control must stay locked out")
+	require.True(t, deletedLocked, "a self-cancelled account must be rejected with 40106")
+}
+
+func boolInt3168(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
 }
 
 // Deactivated account → explicit account_inactive (40106).

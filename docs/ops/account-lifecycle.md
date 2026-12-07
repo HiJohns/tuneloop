@@ -86,6 +86,19 @@ sequenceDiagram
 - 不可恢复：`status=deleted`（404，走全新注册）；`inactive` 无留痕（403，管理员禁用）。
 - 运维含义：误标记删除可让用户重新登录自助回滚；如需彻底不可登录，应走禁用（非 mark-deleted）或 purge。
 
+## 自助注销（#3168 / S1）
+
+> 端点：`POST /api/user/account/cancel`（契约见 `docs/spec/api/api.md` §2.4.2）。前端入口与二次确认页由 S2 承担。
+
+- **状态语义（终态、不可恢复）**：注销后 IAM `status='deleted'`、本地 `users.deleted_at` 非空 + `users.status='deleted'`。与「标记删除（#2033 / `inactive` + `mark_deleted`）」不同，`deleted` **不会**被再次微信登录自动复活（`reactivateMarkedDeletedUser` 只认 `inactive + mark_deleted`），因此**没有冷静期、没有恢复入口**；数据保留（订单/乐器/审计）不动。
+- **旧 token 立即失效**：`middleware.enforceSubjectValidity` 每个请求向 IAM 取 `status`/`token_version`，非 `active` → `40106`（`account_inactive`），不依赖客户端登出。
+- **微信解绑**：IAM `UpdateUser(status=deleted, wx_openid="")` 清空 `wx_user_bindings` 全部绑定行（空 `wx_openid` 是文档化的解绑形态）。解绑而非改索引，是为了避免已注销账户出现在微信登录的「切换身份」列表里。
+- **核身批次作废**：该用户 `status='pending'` 的 `face_capture_batches` 置 `rejected` + `reject_reason='账号已注销'`（复用既有 rejected 语义，不新增枚举），同时释放 `uq_face_capture_batches_user_pending` 部分唯一索引；`approved` 行保持原样。
+- **IAM 清理 pending**：`DeleteUser`（停用 relation + `token_version` 自增 + 留痕）失败时**不静默**：响应 `data.iam_cleanup="pending"` 且落 `audit_logs.action='SELF_CANCEL_CLEANUP_FAILED'`。此时注销在业务上已生效（`status=deleted` 已拦登录），运维需按审计行补齐 relation 停用。
+- **重新注册前置**：tuneloop 侧不再把已注销账户当作可复用账户——`services.scanUserConflicts` 跳过 `inactive`/`deleted`（员工 create-or-get 会新建账号），`findLocalUserForSync` 只匹配存活行（同步不会把已注销的本地行「复活」）。端到端「同手机/邮箱/用户名重新注册成功」依赖 IAM `CreateUser` 唯一性收口（HiJohns/beaconiam#530）。
+- **阻断条件**：进行中订单（11 个状态，见 api.md §2.4.2）与未结清账单（欠款 `order_payment_records` + 待退 `settlements`）任一存在 → 409，且**零写入**。
+- **审计**：`audit_logs.action='SELF_CANCEL'`，`details` 含 `reason`/`has_credential`/`wx_openid_sha256`/`face_batches_rejected`/`iam_cleanup`（openid 只存 sha256，不存原文）。
+
 ## 邀请加入与 P3 自注册建号（#2114）
 
 > 各级管各级：网点管理员不能直接创建/挂接非本商户成员；须经商户管理员审批后由**被邀请人本人**接受时建号（一人一号，禁止管理员代挂）。领域契约见 [organization.md](../cases/organization.md) O-02/O-04/O-05。

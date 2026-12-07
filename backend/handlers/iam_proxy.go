@@ -1080,6 +1080,24 @@ func tenantIDForOrg(db *gorm.DB, orgID string) string {
 	return tenantID
 }
 
+// findLocalUserForSync locates the local `users` row that mirrors an IAM account
+// during a sync (#3168 B3).
+//
+// Only *live* rows are eligible: `deleted_at IS NULL` is applied outside the OR
+// group so a soft-deleted row (a self-cancelled customer) can never be revived by
+// rewriting its `iam_sub`; the explicit parentheses keep OR precedence from
+// re-introducing it. A miss returns gorm.ErrRecordNotFound, which the caller
+// already treats as "create the shadow row".
+func findLocalUserForSync(db *gorm.DB, iamSub, email string) (*models.User, error) {
+	var user models.User
+	if err := db.Where("deleted_at IS NULL").
+		Where(db.Where("iam_sub = ?", iamSub).Or("email = ?", email)).
+		First(&user).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
 // POST /api/iam/users/sync
 func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 	client := services.NewIAMClient()
@@ -1160,8 +1178,13 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 			details = append(details, gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "org_id": matchedOrgID, "result": "skipped_out_of_tenant"})
 			continue
 		}
-		var existingUser models.User
-		err := db.Where("iam_sub = ?", user.ID).Or("email = ?", user.Email).First(&existingUser).Error
+		// #3168：本地行匹配只认存活行（软删行不得被同步「复活」——注销后同邮箱的
+		// 活跃账户必须自建新行，而不是改写已注销行的 iam_sub）。
+		foundUser, err := findLocalUserForSync(db, user.ID, user.Email)
+		existingUser := models.User{}
+		if err == nil {
+			existingUser = *foundUser
+		}
 
 		// #2626 D1/D2：本地 role/roles 是 IAM 的派生镜像 —— 由关系角色 + 组织级别
 		// 经 DeriveRoles 统一派生。此前这里直接写 matchedRole（IAM 组织角色
