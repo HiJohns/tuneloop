@@ -132,7 +132,13 @@ func CreateAgreementTemplate(c *gin.Context) {
 	tokens, err := services.ExtractAgreementTokens(data)
 	if err != nil {
 		// 非 zip / 缺 word/document.xml —— 显式拒绝，不落库（禁止静默接受坏模板）。
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40003, "message": "模板文件无效：" + err.Error()})
+		// 注意：英文底层错误只作为 data.detail 透出，message 必须是中文可行动文案
+		// （#2866 ASCII 表达式闸：禁止把 err.Error() 直接拼进 message）。
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40003,
+			"message": "模板文件无效：必须是包含 word/document.xml 的 .docx 文件",
+			"data":    gin.H{"detail": err.Error()},
+		})
 		return
 	}
 	missing := missingAgreementTokens(tokens)
