@@ -11,15 +11,19 @@ import { useState, useRef, useEffect, useImperativeHandle, forwardRef } from 're
 import Taro from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
 import { dialog, uploadFile, env, storage, session } from '../platform'
-import { resolveErrorMessage, resolveUploadError } from '../services/api'
+import { resolveErrorMessage, resolveUploadError, resolveUploadFailureMessage } from '../services/api'
 import { t } from '../i18n'
 
 
 // #3007: 上传链路任何失败都必须显式可见（中文原因 + 可重试），且父组件必须能感知。
 // 失败原因优先级：服务端可读文案（resolveUploadError / resolveErrorMessage）→ 网络/选择兜底文案。
+// #3160: 只有 CJK 文案可直出——`Failed to fetch` / `NetworkError` 等 ASCII 原串不得抛给用户
+// （docs/cases/id-photos.md §上传失败与重试口径）。
+const CJK_RE = /[\u3400-\u4dbf\u4e00-\u9fff]/
 const describeUploadError = (err, fallback) => {
   const raw = err && err.message ? String(err.message) : ''
   if (!raw || raw === 'upload failed') return fallback
+  if (!CJK_RE.test(raw)) return fallback
   return raw
 }
 
@@ -29,6 +33,26 @@ const describeChooseError = (err) => {
   if (/auth|deny|denied|permission/i.test(raw)) return t('未获得相册/相机权限，请在微信设置中允许后重试')
   return t('选择图片失败，请重试')
 }
+
+// #3160: 上传/删除响应必须先解析再判定（weapp 的 resp.data 是字符串需 JSON.parse，
+// H5 是 Response 需 await json()）。解析失败/非对象一律回落空对象 → 调用方走中文兜底，
+// 绝不把 HTML/空 body 当作可读原因。
+const readUploadJson = async (resp) => {
+  try {
+    const parsed = env.isMiniProgram ? JSON.parse(resp?.data) : await resp?.json()
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+// #3160: weapp Taro.request 返回 {statusCode, data}，与 H5 Response 不同形——归一成
+// readUploadJson 可解析的形状（删除路径专用，上传路径由 platform.uploadFile 归一）。
+const normalizeDeleteResponse = (res) => ({
+  ok: res?.statusCode >= 200 && res?.statusCode < 300,
+  status: res?.statusCode || 0,
+  data: res?.data,
+})
 
 const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl = '', onChange, onSelect, onClear, defer = false, sessionUpload, leftAligned = false, extraFields = {}, beforeUpload, onUploadStateChange }, ref) {
   const [url, setUrl] = useState(initialUrl || '')
@@ -83,8 +107,12 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
         formData: { side, ...extraFields },
         auth: !useSession,
       })
-      if (!resp.ok) throw new Error('upload failed')
-      const json = env.isMiniProgram ? JSON.parse(resp.data) : await resp.json()
+      // #3160: 先解析响应体，再判定状态——旧的「先 throw 'upload failed'」会让
+      // 403/40902 等服务端中文原因永远到不了用户（只能看到通用「证件照上传失败」）。
+      const json = await readUploadJson(resp)
+      if (!resp.ok) {
+        throw new Error(resolveUploadFailureMessage(resp, json, t('证件照上传失败，请检查网络后重试')))
+      }
       const authErr = resolveUploadError(resp, json)
       if (authErr) throw new Error(authErr)
       if (json.code === 20000 && json.data?.url) {
@@ -154,8 +182,11 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
           formData: { side, ...extraFields, ...(overrideExtraFields || {}) },
           auth: !useSession,
         })
-        if (!resp.ok) throw new Error('upload failed')
-        const json = env.isMiniProgram ? JSON.parse(resp.data) : await resp.json()
+        // #3160: 与立即上传同一顺序——先解析响应体，再判定（延迟上传同样要展示服务端原文）。
+        const json = await readUploadJson(resp)
+        if (!resp.ok) {
+          throw new Error(resolveUploadFailureMessage(resp, json, t('证件照上传失败，请检查网络后重试')))
+        }
         const authErr = resolveUploadError(resp, json)
         if (authErr) throw new Error(authErr)
         if (json.code === 20000) {
@@ -200,22 +231,44 @@ const IdPhotoUploader = forwardRef(function IdPhotoUploader({ side, initialUrl =
   }
 
   const handleRemove = async () => {
-    // Best-effort server-side delete; keep the UI consistent even if it fails
+    // #3160: 删除会丢弃已审核通过的证件照 → 必须二次确认（文案 owner = ui.md §2.25）。
+    // 取消时零副作用：不发请求、不改本地状态。
+    const confirmed = await dialog.confirm(t('删除后需重新上传并重新审核，确定删除该证件照？'))
+    if (!confirmed) return
+
+    const base = env.apiBaseUrl || '/api'
+    const headers = { Authorization: 'Bearer ' + getToken() }
+    let resp
     try {
-      const base = env.apiBaseUrl || '/api'
-      const headers = { Authorization: 'Bearer ' + getToken() }
       if (env.isMiniProgram) {
-        await Taro.request({ url: `${base}/user/id-photo?side=${side}`, method: 'DELETE', header: headers })
+        resp = normalizeDeleteResponse(await Taro.request({
+          url: `${base}/user/id-photo?side=${side}`,
+          method: 'DELETE',
+          header: headers,
+        }))
       } else {
-        await fetch(`${base}/user/id-photo?side=${side}`, { method: 'DELETE', headers })
+        resp = await fetch(`${base}/user/id-photo?side=${side}`, { method: 'DELETE', headers })
       }
-    } catch { /* ignore */ }
+    } catch {
+      // #3160: 网络层失败同样不得清空本地预览（旧实现无条件 setUrl('') 造成 UI 与服务端分叉）。
+      notifyFailure(t('删除失败，请重试'))
+      return
+    }
+
+    const json = await readUploadJson(resp)
+    if (!resp.ok || json.code !== 20000) {
+      notifyFailure(resolveUploadFailureMessage(resp, json, t('删除失败，请重试')))
+      return
+    }
+
     setUrl('')
     setPendingFile(null)
     if (onChange) onChange('')
     // #1845 R1: 删图后同步撤销 onSelect 记录的父组件状态（如学生证豁免
     // otherPicked），否则父组件误判「已传证」而放行无证提交。
     if (onClear) onClear()
+    // #3160: 删除成功后清除该槽的历史上传失败态，否则保存门禁会一直拦住用户。
+    reportUploadState('done')
   }
 
   const labelMap = { front: '正面', back: '反面', other: '其他证件' }

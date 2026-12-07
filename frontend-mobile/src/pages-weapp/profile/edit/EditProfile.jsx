@@ -248,7 +248,10 @@ export default function EditProfile() {
   }
 
   // #2057 裁定3: 第二证件上传前置——须先选类型；student 必传介绍信。
+  // #3160: 身份证正反面是硬前置（后端 40902 `no_id_photo` 权威），必须**先于**类型分支拦截，
+  // 且不依赖 secondDocType（#3162 退役类型/介绍信分支后本判据仍成立）。命中即不发请求。
   const gateSecondDoc = () => {
+    if (!idPhotoFront || !idPhotoBack) return t('请先上传身份证正反面，再上传第二证件')
     if (!secondDocType) return '请先选择第二证件类型'
     if (secondDocType === 'student' && !introLetterKey) return '学生证作为第二证件需先上传介绍信'
     return null
