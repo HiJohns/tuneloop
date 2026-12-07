@@ -1,0 +1,20 @@
+# build=1.0.49d3c26ba325 # commit=49d3c26ba3256dbe10e25b9f70e90909053edf29 # dirty=false
+# BASELINE_REMOVED_ROW=backend/handlers/face_capture.go|user not found
+# BASELINE_REMOVED_ROW=backend/handlers/ownership.go|order id is required
+# BASELINE_REMOVED_ROW=backend/handlers/renewal.go|failed to create payment record
+# BASELINE_MODIFIED_ROW=backend/handlers/appeal.go|order not found|3->1
+BASELINE_ADDED_KEYS=0
+BASELINE_REMOVED_KEYS=3
+BASELINE_MODIFIED_ROWS=1
+BASELINE_UNRELATED_ROWS_CHANGED=0
+BASELINE_APPEAL_ORDER_NOT_FOUND=1
+# L1_KEY_OK=order not found=未找到订单
+# L1_KEY_OK=user not found=未找到用户
+# L1_KEY_OK=order id is required=缺少订单信息
+# L1_KEY_OK=failed to create payment record=支付创建失败，请重试
+L1_KEYS_PC=4
+L1_KEYS_MOBILE=4
+L1_VALUES_MATCH_LITERALS=4
+# FRONTEND_FILES_CHANGED=0
+FRONTEND_FILES_CHANGED=0
+RESULT: PASS

@@ -115,6 +115,9 @@ func (fx bind2879FixtureData) admin() testutil.TestActor {
 	return testutil.TestActor{TenantID: fx.tenantID, OrgID: fx.orgID, UserID: fx.adminUser, Role: "ADMIN"}
 }
 
+// The merchantAdmin actor is owned by #2883 (backend/handlers/bind_migration_2879_test.go);
+// this branch keeps only the TestBindMigration2879_SiteAdminDoor reverse guard
+// that protects the #2934 site_admin door from being removed for green tests.
 func (fx bind2879FixtureData) systemAdmin() testutil.TestActor {
 	return testutil.TestActor{TenantID: fx.tenantID, OrgID: fx.orgID, UserID: fx.adminUser, Role: "NAMESPACE_ADMIN"}
 }
@@ -280,6 +283,10 @@ func TestBindMigration2879_BindFailure(t *testing.T) {
 				t.Errorf("%s: message has no Chinese text: %q", tc.name, message)
 				ok = false
 			}
+			if tc.key == "SEND_STAFF_INVITE" {
+				t.Logf("BIND_SEND_INVITE_HTTP=%d", status)
+				t.Logf("BIND_SEND_INVITE_CODE=%d", code)
+			}
 			if !ok {
 				failed++
 			}
@@ -375,6 +382,10 @@ func TestBindMigration2879_BusinessBranch(t *testing.T) {
 				t.Errorf("%s: message has no Chinese text: %q", tc.name, message)
 				ok = false
 			}
+			if tc.key == "SEND_STAFF_INVITE" {
+				t.Logf("BIZ_SEND_INVITE_HTTP=%d", status)
+				t.Logf("BIZ_SEND_INVITE_CODE=%d", code)
+			}
 			if !ok {
 				failed++
 			}
@@ -386,6 +397,29 @@ func TestBindMigration2879_BusinessBranch(t *testing.T) {
 	t.Logf("BIZ_BINDMSG_PREFIX=%d", bindmsgPrefix)
 	t.Logf("BIZ_CJK=%d", cjk)
 	t.Logf("BIZ_SUBTESTS_FAIL=%d", failed)
+}
+
+// ---------------------------------------------------------------------------
+// R8 reverse guard (Rev 3 / F7): #2934's owner ruling (O-06) must stay in force.
+//
+// 2879's SEND_STAFF_INVITE cases use the merchant-admin actor so they reach the
+// binding branch; this test proves the *site_admin* shape is still rejected
+// before any binding work — switching the actor fixed a stale fixture, it did
+// not remove the gate (removing it would be the "green by weakening" failure
+// mode R8's negative column rejects).
+// ---------------------------------------------------------------------------
+
+func TestBindMigration2879_SiteAdminDoor(t *testing.T) {
+	fx := bind2879Fixture(t)
+
+	status, code, message := bind2879Call(t, fx.admin(), http.MethodPost,
+		"/api/sites/:id/invites/send", "/api/sites/"+fx.siteID+"/invites/send", SendStaffInvite, `{}`)
+	t.Logf("BIND_SEND_INVITE_SA_HTTP=%d", status)
+	t.Logf("BIND_SEND_INVITE_SA_CODE=%d", code)
+	if status != http.StatusForbidden || code != 40301 || message != siteAdminDirectCreateDenialMessage {
+		t.Errorf("site_admin must stay gated by #2934 (403/40301/%q), got HTTP %d code %d message=%q",
+			siteAdminDirectCreateDenialMessage, status, code, message)
+	}
 }
 
 // ---------------------------------------------------------------------------

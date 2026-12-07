@@ -1,0 +1,22 @@
+# build=1.0.051901b7423c # commit=051901b7423c9c76e2ef1a2eb72817399493095c # dirty=false
+GENERATED_AT_HEAD=051901b7423c9c76e2ef1a2eb72817399493095c
+FIX_REF=051901b7423c9c76e2ef1a2eb72817399493095c
+# 维修师端点注册行（backend/main.go）：
+465: authRequired.GET("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.List)
+466: authRequired.POST("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.Create)
+467: authRequired.PUT("/technician-profiles/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.Update)
+468: authRequired.PUT("/technician-profiles/:id/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.SetStatus)
+470: authRequired.POST("/technician-profiles/:id/photo", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.UploadPhoto)
+475: authRequired.GET("/technician-options", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("repair:read"), technicianProfileHandler.Options)
+# 档案端点 member:invite 守卫数：5（期望 5）
+# 档案端点残留 instrument:* 守卫数：0（期望 0）
+# 选项端点 repair:read 守卫数：1（期望 1）
+ARCHIVE_MEMBER_INVITE_GUARDED=5
+ARCHIVE_INSTRUMENT_GUARD_LEFT=0
+OPTIONS_REPAIR_READ_GUARDED=1
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

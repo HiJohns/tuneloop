@@ -1,0 +1,19 @@
+# build=1.0.051901b7423c # commit=051901b7423c9c76e2ef1a2eb72817399493095c # dirty=false
+GENERATED_AT_HEAD=051901b7423c9c76e2ef1a2eb72817399493095c
+FIX_REF=051901b7423c9c76e2ef1a2eb72817399493095c
+# ui.md 旧口径残留：0（期望 0）；新口径落字：1（期望 1）
+# permissions.md 菜单行：1（期望 1）；api.md 门控小节：1（期望 1）
+# RS-13 商户管理员口径：1（期望 1）；P-08 可见性口径：1（期望 1）
+3317:> - **菜单入口**：平台管理 → 维修师档案（人员管理下方）；面包屑「平台管理 / 维修师档案」；交易管理不再包含该入口。**维修师档案 = 商户级人员管理**：菜单与路由统一由 `member:invite`（bit 30）门控（商户管理员默认持有）；`site_admin`/`site_member` 不可见，直接访问 `/technician-profiles` 显示「权限不足」（#3123）。
+UI_DOC_OLD_CLAUSE=0
+UI_DOC_NEW_CLAUSE=1
+PERM_MENU_ROW=1
+API_GUARD_DOC=1
+RS13_MERCHANT_ONLY=1
+P08_VISIBILITY=1
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

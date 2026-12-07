@@ -459,12 +459,20 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		// #2615 记录详情（列表行点进来；越权/不存在统一 404/40400）
 		authRequired.GET("/instrument-loss/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), lossHandler.Get)
 		// #1974 T1 师傅档案维护（PC 管理端）
-		authRequired.GET("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), technicianProfileHandler.List)
-		authRequired.POST("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), technicianProfileHandler.Create)
-		authRequired.PUT("/technician-profiles/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), technicianProfileHandler.Update)
-		authRequired.PUT("/technician-profiles/:id/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), technicianProfileHandler.SetStatus)
+		// #3123：维修师档案属**商户级人员管理**（technician_profiles.tenant_id = 商户 org），
+		// 门控由乐器域 `instrument:read/update` 统一改为人员域 `member:invite`（bit 30）。
+		// site_admin / site_member 不含该位 → 403/40305；商户管理员与平台角色仍可用。
+		authRequired.GET("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.List)
+		authRequired.POST("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.Create)
+		authRequired.PUT("/technician-profiles/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.Update)
+		authRequired.PUT("/technician-profiles/:id/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.SetStatus)
 		// #2049 师傅照片（媒体管线：原图 WebP + _thumb.jpg 缩略图）
-		authRequired.POST("/technician-profiles/:id/photo", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), technicianProfileHandler.UploadPhoto)
+		authRequired.POST("/technician-profiles/:id/photo", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.UploadPhoto)
+		// #3123：维修师**选项**（窄读）端点——供 #2229「待报价」转派下拉使用。
+		// 守卫 `repair:read`（site_admin 已有）：转派是维修操作，只需 id/name 选项，
+		// 与档案管理（`member:invite`）解耦；响应只含 {id, name}，不含档案字段。口径见
+		// docs/spec/api/api.md §1.5.5。
+		authRequired.GET("/technician-options", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("repair:read"), technicianProfileHandler.Options)
 		authRequired.DELETE("/instruments/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:delete"), handlers.DeleteInstrument)
 		// #1798: batch delete (static path registered before :id param — httprouter static-first)
 		authRequired.DELETE("/instruments/batch", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:delete"), handlers.BatchDeleteInstruments)
@@ -1014,6 +1022,13 @@ func main() {
 	setOrderDetailPath := flag.String("set-order-detail-path", "", "Set WeChat mini program order detail path (e.g. 'pages-weapp/order-detail/index?out_trade_no=${商品订单号}')")
 	siteNameDrift := flag.Bool("site-name-drift", false, "Report sites.name/merchants.name vs IAM organization name drift (read-only dry-run), then exit")
 	iamOrphanOrgs := flag.Bool("iam-orphan-orgs", false, "Report IAM organizations with no local site/merchant reference (read-only dry-run), then exit")
+	// #3156: replay the LOCAL cache sync of an already finished IAM account merge.
+	// The IAM side (user_org_relations.role / functional_roles) is repaired by
+	// beaconiam#529; this flag only re-runs the local mirror.
+	replayAccountMerge := flag.Bool("replay-account-merge", false,
+		"Replay the local cache sync of a finished IAM account merge (X→Y), then exit")
+	fromIAMSub := flag.String("from-iam-sub", "", "merged-away (obsolete) IAM subject for --replay-account-merge")
+	toIAMSub := flag.String("to-iam-sub", "", "surviving IAM subject for --replay-account-merge")
 	flag.Parse()
 
 	// Load environment file if specified
@@ -1058,6 +1073,16 @@ func main() {
 	if *iamOrphanOrgs {
 		// #2749: 退出码契约下沉到 services.RunIAMOrphanOrgCLI（文案/退出码/输出流逐字不变）。
 		if rc := services.RunIAMOrphanOrgCLI(db, os.Stdout); rc != 0 {
+			os.Exit(rc)
+		}
+		return
+	}
+
+	// #3156: 存量合并账户的本地镜像重放（IAM 权威 → 本地 users/staff/roles）。
+	// 前置：beaconiam#529 已在 IAM 侧回溯并 apply，否则重放读到的仍是旧权威，
+	// 本地不会被「修好」（顺序写死在 docs/ops/user-cache-reconcile.md）。
+	if *replayAccountMerge {
+		if rc := handlers.RunMergedAccountReplayCLI(db, os.Stdout, *dryRunFlag, *fromIAMSub, *toIAMSub); rc != 0 {
 			os.Exit(rc)
 		}
 		return

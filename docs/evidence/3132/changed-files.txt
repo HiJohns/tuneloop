@@ -1,0 +1,15 @@
+backend/handlers/appeal.go
+backend/handlers/face_capture.go
+backend/handlers/ownership.go
+backend/handlers/renewal.go
+docs/evidence/3132/R1-scan.txt
+docs/evidence/3132/R2-tests.txt
+docs/evidence/3132/R3-build.txt
+docs/evidence/3132/R4-baseline.txt
+docs/evidence/3132/changed-files.txt
+docs/evidence/3132/evidence.json
+docs/evidence/3132/plan.md
+docs/evidence/3132/work-summary.md
+docs/ops/ascii-message-baseline.txt
+scripts/verify-3132.sh
+docs/evidence/3132/pre-ready-3132.json

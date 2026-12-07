@@ -17,10 +17,14 @@ package database
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -111,21 +115,304 @@ func p4DSN(schema, dbName string) string {
 
 func p4Strict() bool { return os.Getenv("TENANT_ID_DRILL_STRICT") == "1" }
 
-// p4OpenScratch 建立一次性 schema；strict 模式下连接失败即 Fatal（禁止 skip 出绿证）。
-func p4OpenScratch(t *testing.T) (*gorm.DB, string) {
-	t.Helper()
-	schema := "p4b1_" + strings.ReplaceAll(uuid.New().String()[:8], "-", "")
+// p4DrillDBSuffix marks the reusable drill database (#2949 F6 / D5). It is a
+// retained fixture like `tuneloop_test_template` (#2341), not a per-run DB.
+const p4DrillDBSuffix = "_p4drill"
 
-	admin, err := gorm.Open(gormPostgres.Open(p4DSN("", "")), &gorm.Config{})
+const (
+	// p4DrillPrecreateTables is the exhaustive list of shapes pre-created before
+	// replaying the chain (D5b). Printed as DRILL_PRECREATE_TABLES so a second
+	// ordering defect cannot be added silently.
+	p4DrillPrecreateTables = "appeals"
+	// p4AppealsMigration creates the pre-created shape further down the chain
+	// (#2342 ordering defect); its column list is the guard's source of truth.
+	p4AppealsMigration = "20260706002_add_appeals_table.up.sql"
+)
+
+var (
+	p4DrillOnce sync.Once
+	p4DrillName string
+	p4DrillErr  error
+
+	// Guard results (Rev 2 / D5b): both must be zero/one, otherwise the drill
+	// database is a half-chain impostor and every case below is meaningless.
+	p4DrillSchemaVersionMatches  int
+	p4DrillAppealsColumnsMissing int
+	// p4DrillDirtyReset records whether a poisoned (dirty) drill database had to be
+	// rebuilt — the drill DB is our own scratch fixture, so it must self-heal
+	// instead of failing every later run with "Dirty database version ...".
+	p4DrillDirtyReset int
+)
+
+// p4BaseDBName is the single source of the base database name (same precedence
+// as p4DSN: TUNELOOP_TEST_DB → TUNELOOP_DB → tuneloop).
+func p4BaseDBName() string {
+	return p4Env("TUNELOOP_TEST_DB", p4Env("TUNELOOP_DB", "tuneloop"))
+}
+
+// p4DrillDBName resolves `<base>_p4drill` and is the ONLY place this name is
+// built: lowercase [a-z0-9_], trimmed, truncated so the result stays within the
+// 63-byte identifier limit.
+func p4DrillDBName() string {
+	base := strings.ToLower(p4BaseDBName())
+	var b strings.Builder
+	for _, r := range base {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '_':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+	base = strings.Trim(b.String(), "_")
+	if base == "" {
+		base = "tuneloop"
+	}
+	if limit := 63 - len(p4DrillDBSuffix); len(base) > limit {
+		base = base[:limit]
+	}
+	return base + p4DrillDBSuffix
+}
+
+func p4QuoteIdent(s string) string {
+	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
+}
+
+// p4ResolveMigrationsDir finds the production migration chain (the drill DB must
+// be built by the same runner production uses, not by a copy of the ambient DB).
+func p4ResolveMigrationsDir(t *testing.T) string {
+	t.Helper()
+	for _, candidate := range []string{"./migrations", "../database/migrations", "database/migrations"} {
+		if st, err := os.Stat(candidate); err == nil && st.IsDir() {
+			abs, err := filepath.Abs(candidate)
+			require.NoError(t, err, "resolve migrations dir %s", candidate)
+			return abs
+		}
+	}
+	t.Fatalf("drill fixture: migrations dir not found (probed ./migrations, ../database/migrations, database/migrations)")
+	return ""
+}
+
+// p4EnsureDrillDB builds (once per process) the drill database `<base>_p4drill`
+// from the migration chain. This internalises the precondition #2643 documented
+// in scripts/verify-2643.sh:73-80 — the drill template must be migration-built —
+// instead of inheriting whatever shape the ambient database happens to have.
+//
+// The database is created when missing; the chain is replayed with
+// database.RunMigrations (the production runner). The connection failure path
+// keeps the strict contract: TENANT_ID_DRILL_STRICT=1 → Fatal, never skip.
+func p4EnsureDrillDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	p4DrillOnce.Do(func() {
+		p4DrillName = p4DrillDBName()
+		admin, err := gorm.Open(gormPostgres.Open(p4DSN("", "postgres")), &gorm.Config{})
+		if err != nil {
+			p4DrillErr = fmt.Errorf("drill database unavailable: %w", err)
+			return
+		}
+		var exists bool
+		if err := admin.Raw("SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname = ?)", p4DrillName).
+			Scan(&exists).Error; err != nil {
+			p4DrillErr = fmt.Errorf("drill database unavailable: %w", err)
+			return
+		}
+		if !exists {
+			if err := admin.Exec("CREATE DATABASE " + p4QuoteIdent(p4DrillName)).Error; err != nil {
+				p4DrillErr = fmt.Errorf("drill database unavailable: create %s: %w", p4DrillName, err)
+				return
+			}
+		}
+		if sqlDB, dbErr := admin.DB(); dbErr == nil {
+			_ = sqlDB.Close()
+		}
+
+		drill, err := gorm.Open(gormPostgres.Open(p4DSN("", p4DrillName)), &gorm.Config{})
+		if err != nil {
+			p4DrillErr = fmt.Errorf("drill database unavailable: connect %s: %w", p4DrillName, err)
+			return
+		}
+		migrationsDir := p4ResolveMigrationsDir(t)
+		if err := os.Setenv("MIGRATION_PATH", migrationsDir); err != nil {
+			p4DrillErr = fmt.Errorf("drill fixture: set MIGRATION_PATH: %w", err)
+			return
+		}
+		// A previous aborted replay leaves `schema_migrations.dirty=1`, which makes
+		// every later run fail on "Dirty database version ..." before any test runs.
+		// The drill database is our own scratch fixture, so rebuild it instead of
+		// inheriting the poison.
+		reset, err := p4ResetDirtyDrill(drill)
+		if err != nil {
+			p4DrillErr = fmt.Errorf("drill fixture: %w", err)
+			return
+		}
+		p4DrillDirtyReset = reset
+
+		// #2342 documents that the historical chain references `appeals` before the
+		// migration that creates it (20260630003 < 20260706002). Pre-seeding the
+		// model shape keeps the rest of the chain replayable; the later CREATE is
+		// already IF NOT EXISTS, so the two agree.
+		if err := drill.AutoMigrate(&models.Appeal{}); err != nil {
+			p4DrillErr = fmt.Errorf("drill fixture: pre-seed appeals: %w", err)
+			return
+		}
+		if err := RunMigrations(drill); err != nil {
+			// A replay failure is a fixture defect, never an environment skip.
+			p4DrillErr = fmt.Errorf("DRILL_DB_BUILD=FAIL: replay migration chain into %s: %w", p4DrillName, err)
+			return
+		}
+		// Guard 1 (D5b): the chain must be applied to its end. A truncated chain
+		// would let the drill validate a shape production never reaches.
+		maxDir, err := maxLocalMigrationVersion(migrationsDir)
+		if err != nil {
+			p4DrillErr = fmt.Errorf("drill fixture: %w", err)
+			return
+		}
+		var maxApplied uint
+		if err := drill.Raw(`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).
+			Scan(&maxApplied).Error; err != nil {
+			p4DrillErr = fmt.Errorf("drill fixture: read schema_migrations: %w", err)
+			return
+		}
+		if maxDir == 0 || maxApplied != maxDir {
+			p4DrillErr = fmt.Errorf(
+				"drill fixture: schema_migrations max version %d does not match migration dir max %d (half-applied chain)",
+				maxApplied, maxDir)
+			return
+		}
+		p4DrillSchemaVersionMatches = 1
+
+		// Guard 2 (D5b): the pre-created shape must not be narrower than the
+		// migration that finally declares it — otherwise the pre-seed would hide a
+		// missing column for the whole replay.
+		declared, err := p4AppealsColumnsFromMigration(migrationsDir)
+		if err != nil {
+			p4DrillErr = fmt.Errorf("drill fixture: %w", err)
+			return
+		}
+		missing, err := p4MissingColumns(drill, p4DrillPrecreateTables, declared)
+		if err != nil {
+			p4DrillErr = fmt.Errorf("drill fixture: inspect pre-created shape: %w", err)
+			return
+		}
+		p4DrillAppealsColumnsMissing = missing
+		if missing > 0 {
+			p4DrillErr = fmt.Errorf(
+				"drill fixture: pre-created %s shape is missing %d column(s) declared by %s",
+				p4DrillPrecreateTables, missing, p4AppealsMigration)
+			return
+		}
+		if sqlDB, dbErr := drill.DB(); dbErr == nil {
+			_ = sqlDB.Close()
+		}
+	})
+
+	if p4DrillErr != nil {
+		if p4Strict() {
+			t.Fatalf("%v (TENANT_ID_DRILL_STRICT=1)", p4DrillErr)
+		}
+		if strings.HasPrefix(p4DrillErr.Error(), "DRILL_DB_BUILD=FAIL") {
+			t.Fatalf("%v", p4DrillErr)
+		}
+		t.Skipf("%v", p4DrillErr)
+	}
+
+	db, err := gorm.Open(gormPostgres.Open(p4DSN("", p4DrillName)), &gorm.Config{})
 	if err != nil {
 		if p4Strict() {
 			t.Fatalf("drill database unavailable (TENANT_ID_DRILL_STRICT=1): %v", err)
 		}
 		t.Skipf("drill database unavailable: %v", err)
 	}
+	t.Logf("DRILL_DB=%s", p4DrillName)
+	t.Logf("DRILL_DB_SUFFIX=%s", p4DrillDBSuffix)
+	t.Logf("DRILL_MIGRATIONS_APPLIED=1")
+	t.Logf("DRILL_PRECREATE_TABLES=%s", p4DrillPrecreateTables)
+	t.Logf("DRILL_SCHEMA_VERSION_MATCHES_DIR=%d", p4DrillSchemaVersionMatches)
+	t.Logf("DRILL_APPEALS_COLUMNS_MISSING=%d", p4DrillAppealsColumnsMissing)
+	t.Logf("DRILL_DIRTY_RESET=%d", p4DrillDirtyReset)
+	return db
+}
+
+// p4ResetDirtyDrill clears a drill database that a previous aborted replay left in
+// the golang-migrate "dirty" state. It returns 1 when the public schema had to be
+// rebuilt, 0 when the database was clean or brand new.
+//
+// This is not a "make the red green" shortcut: the drill database is created by
+// this fixture (D9, retained scratch fixture), so a dirty flag can only come from
+// one of our own interrupted replays. Guessing a version is explicitly avoided —
+// the whole chain is replayed again below, and both guards still verify it.
+func p4ResetDirtyDrill(db *gorm.DB) (int, error) {
+	var version int64
+	var dirty bool
+	err := db.Raw(`SELECT version, dirty FROM schema_migrations LIMIT 1`).Row().Scan(&version, &dirty)
+	if err != nil {
+		// Fresh database (or a schema that never recorded a migration): nothing to
+		// reset. Anything else must surface instead of being swallowed.
+		if errors.Is(err, sql.ErrNoRows) || strings.Contains(err.Error(), "does not exist") {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("inspect drill migration state: %w", err)
+	}
+	if !dirty {
+		return 0, nil
+	}
+	if err := db.Exec(`DROP SCHEMA IF EXISTS public CASCADE`).Error; err != nil {
+		return 0, fmt.Errorf("drop dirty drill schema: %w", err)
+	}
+	if err := db.Exec(`CREATE SCHEMA public`).Error; err != nil {
+		return 0, fmt.Errorf("recreate drill schema: %w", err)
+	}
+	return 1, nil
+}
+
+// p4AppealsColumnsFromMigration parses the column names declared by the
+// pre-created table's CREATE TABLE migration, so the shape guard tracks the SQL
+// source instead of a hand-copied list that can drift.
+func p4AppealsColumnsFromMigration(migrationsDir string) ([]string, error) {
+	raw, err := os.ReadFile(filepath.Join(migrationsDir, p4AppealsMigration))
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", p4AppealsMigration, err)
+	}
+	colRe := regexp.MustCompile(`(?m)^\s{4}([a-z][a-z0-9_]*)\s+[A-Z]`)
+	var cols []string
+	for _, m := range colRe.FindAllStringSubmatch(string(raw), -1) {
+		cols = append(cols, m[1])
+	}
+	if len(cols) == 0 {
+		return nil, fmt.Errorf("%s declares no column lines", p4AppealsMigration)
+	}
+	return cols, nil
+}
+
+// p4MissingColumns counts how many of the declared columns the live table lacks.
+func p4MissingColumns(db *gorm.DB, table string, declared []string) (int, error) {
+	var have []string
+	if err := db.Raw(`SELECT column_name FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = ?`, table).Scan(&have).Error; err != nil {
+		return 0, err
+	}
+	present := make(map[string]struct{}, len(have))
+	for _, c := range have {
+		present[c] = struct{}{}
+	}
+	missing := 0
+	for _, c := range declared {
+		if _, ok := present[c]; !ok {
+			missing++
+		}
+	}
+	return missing, nil
+}
+
+// p4OpenScratch 建立一次性 schema；strict 模式下连接失败即 Fatal（禁止 skip 出绿证）。
+func p4OpenScratch(t *testing.T) (*gorm.DB, string) {
+	t.Helper()
+	admin := p4EnsureDrillDB(t)
+	schema := "p4b1_" + strings.ReplaceAll(uuid.New().String()[:8], "-", "")
+
 	require.NoError(t, admin.Exec("CREATE SCHEMA IF NOT EXISTS "+schema).Error)
 
-	db, err := gorm.Open(gormPostgres.Open(p4DSN(schema, "")), &gorm.Config{})
+	db, err := gorm.Open(gormPostgres.Open(p4DSN(schema, p4DrillName)), &gorm.Config{})
 	require.NoError(t, err)
 
 	t.Cleanup(func() { _ = admin.Exec("DROP SCHEMA IF EXISTS " + schema + " CASCADE").Error })
@@ -231,6 +518,8 @@ func p4SeedDrillFixture(t *testing.T, db *gorm.DB, schema string) {
 		require.True(t, p4ColumnExists(t, db, schema, table, p4ColLegacy),
 			"pre-migration fixture for %s must expose the legacy column", table)
 	}
+
+	t.Logf("DRILL_FIXTURE_TABLES=%d", len(p4Batch1DrillTables))
 
 	// R5 需要真实行：brand_configs 两行（两个租户），用于作用域红绿。
 	require.NoError(t, db.Exec(fmt.Sprintf(
@@ -462,7 +751,7 @@ func TestTenantIDP4Batch1TenantScope(t *testing.T) {
 	p4SeedDrillFixture(t, db, schema)
 	require.NoError(t, db.Exec(p4ReadMigration(t, ".up.sql")).Error, "up before scope test must succeed")
 
-	scoped, err := gorm.Open(gormPostgres.Open(p4DSN(schema, "")), &gorm.Config{})
+	scoped, err := gorm.Open(gormPostgres.Open(p4DSN(schema, p4DrillName)), &gorm.Config{})
 	require.NoError(t, err)
 	registerTenantCallbacks(scoped)
 

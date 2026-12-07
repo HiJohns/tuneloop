@@ -1,0 +1,46 @@
+# build=1.0.051901b7423c # commit=051901b7423c9c76e2ef1a2eb72817399493095c # dirty=false
+GENERATED_AT_HEAD=051901b7423c9c76e2ef1a2eb72817399493095c
+FIX_REF=051901b7423c9c76e2ef1a2eb72817399493095c
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-eaae57d4 at_ms=1796564984862 wait_ms=343
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-eaae57d4 wait_ms=343
+[WARNING] No .env file found in common paths
+2026/12/06 13:49:56 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3123 sslmode=disable
+2026/12/06 13:49:56 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3123
+2026/12/06 13:49:56 [DB] Connected to database 'tuneloop_test_3123'
+=== RUN   TestTechnicianOptions3123_Contract
+2026/12/06 13:49:57 [DB] Configuration loaded: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3123 sslmode=disable
+2026/12/06 13:49:57 [DB] Connecting: host=127.0.0.1 port=15433 user=tuneloop_user dbname=tuneloop_test_3123
+2026/12/06 13:49:57 [DB] Connected to database 'tuneloop_test_3123'
+
+2026/12/06 13:49:57 [32m/tmp/opencode/tuneloop/wt-3123/backend/handlers/testfixtures/db.go:240 [33mSLOW SQL >= 200ms
+[0m[31;1m[716.193ms] [33m[rows:0][35m TRUNCATE TABLE "instrument_levels", "coupons", "membership_levels", "schema_migrations", "gift_policies", "membership_gift_ratios", "merchant_pricing_configs", "pricing_templates", "properties", "rebate_config", "roles", "tenants", "membership_level_benefits", "_test_template_meta" RESTART IDENTITY CASCADE[0m
+    technician_options_3123_test.go:125: OPTIONS_STATUS=<emit>
+    technician_options_3123_test.go:160: OPTIONS_KEY_SET_OK=<emit>
+    technician_options_3123_test.go:180: OPTIONS_DEFAULT_ACTIVE_ONLY=<emit>
+    technician_options_3123_test.go:187: OPTIONS_SITE_MEMBER_STATUS=<emit>
+--- PASS: TestTechnicianOptions3123_Contract (0.96s)
+PASS
+ok  	tuneloop-backend/handlers	1.625s
+ZERO_CASE_GUARD_LOG=/home/coder/.cache/tuneloop-build/issue-3123/tmp/gtg/go-test.7HdFlE.log
+TESTS_EXECUTED=<emit>
+TESTS_PASSED=<emit>
+TESTS_SKIPPED=<emit>
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796564998500 hold_ms=13638
+TESTS_EXECUTED=<emit>
+TESTS_PASSED=<emit>
+TESTS_SKIPPED=<emit>
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+# （日志取值已打码；token 由 emit 统一输出）
+OPTIONS_STATUS=200
+OPTIONS_KEY_SET_OK=1
+OPTIONS_DEFAULT_ACTIVE_ONLY=1
+OPTIONS_SITE_MEMBER_STATUS=403
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

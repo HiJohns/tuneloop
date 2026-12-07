@@ -461,7 +461,17 @@ func AddTransitSiteMember(c *gin.Context) {
 		c.JSON(fail.Status, fail.Body)
 		return
 	}
-	if len(res.DirectlyAdded) == 0 && len(res.BindErrors) == 0 {
+	// #3139（与 #3136 D3 同口径）：全部失败不得伪装成成功；中转成功码仍是 200/20000，
+	// 失败统一 502/50000 + 中文（上游原文只进日志）。
+	if len(res.DirectlyAdded) == 0 {
+		if len(res.BindErrors) > 0 {
+			log.Printf("[TransitSiteAddMember] all bind failed site=%s errors=%d", siteID, len(res.BindErrors))
+			c.JSON(http.StatusBadGateway, gin.H{
+				"code":    50000,
+				"message": "添加成员失败：身份服务暂时不可用，请稍后重试",
+			})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "该用户已是本中转网点成员或无可添加用户"})
 		return
 	}

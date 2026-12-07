@@ -75,6 +75,16 @@ func deferredRoleEntry(userID, templateCode string) gin.H {
 	}
 }
 
+// alreadyMemberNotice 返回「已是成员」的中文提示（#3152）。
+// 普通网点与中转网点共用本 core，文案按站点类型区分；该文案是响应契约的一部分
+// （docs/spec/api/api.md §「成员创建失败语义与网点跨租户闸门」），不得随端点漂移。
+func alreadyMemberNotice(site models.Site) string {
+	if site.Type == "transit" {
+		return "该用户已是本中转网点成员，无需重复添加"
+	}
+	return "该用户已是本网点成员，无需重复添加"
+}
+
 // pendingActivationGuard 判定 IAM 主体是否仍是 pending（未激活）账号（#2815 D2/D2'）。
 //
 // 返回 true = IAM 明确 status=pending：调用方必须**顺延**角色写入（不发 assign、
@@ -361,12 +371,28 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 			}}
 		}
 
-		var count int64
-		db.Model(&models.SiteMember{}).
-			Where("tenant_id = ? AND site_id = ? AND user_id = ?", tenantID, siteID, userID).
-			Count(&count)
-		if count > 0 {
+		// #3152（与 #3136 RC4 同口径）：已是本网点成员 = 幂等成功，不是「没有可添加的用户」。
+		// 重复提交（表单双击 / 网关重放 / new_users 原样重放）必须 2xx，且不重复插行、
+		// 不重复调 IAM 写。判定谓词与唯一约束 (tenant_id, site_id, user_id) 完全一致
+		// （migration 026 idx_site_members_unique），不得只看 (site_id, user_id)。
+		var existing models.SiteMember
+		err := db.Where("tenant_id = ? AND site_id = ? AND user_id = ?", tenantID, siteID, userID).
+			First(&existing).Error
+		if err == nil {
+			res.DirectlyAdded = append(res.DirectlyAdded, gin.H{
+				"user_id":        userID,
+				"role":           existing.Role, // 既有角色为准：本端点不改角色（PUT 负责）
+				"already_member": true,
+				"message":        alreadyMemberNotice(site),
+			})
 			continue
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			log.Printf("[AddMember] member lookup failed site=%s user=%s err=%v", siteID, userID, err)
+			return res, &addMemberFail{http.StatusInternalServerError, gin.H{
+				"code":    50000,
+				"message": "无法校验成员关系，请重试",
+			}}
 		}
 
 		// #2114 P1：网点级角色只能直接添加「已是本商户成员」的用户（P2/P3 → 申请）。

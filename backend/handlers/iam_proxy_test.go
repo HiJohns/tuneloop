@@ -584,10 +584,35 @@ func TestSyncUsers_ScopeFilter(t *testing.T) {
 	var err error
 	testutil.SetDB(t, db)
 
+	// #2949 F4: the test owns its rows — clear leftovers from earlier runs on the
+	// shared test DB (site_members first: the strict schema has a FK to users) so
+	// the counting assertions stay deterministic.
+	seedEmails := []string{"inscope@test.com", "outscope@test.com"}
+	var staleUsers []models.User
+	require.NoError(t, db.Where("email IN ?", seedEmails).Find(&staleUsers).Error)
+	for _, stale := range staleUsers {
+		require.NoError(t, db.Where("user_id = ?", stale.ID).Delete(&models.SiteMember{}).Error)
+		require.NoError(t, db.Where("id = ?", stale.ID).Delete(&models.User{}).Error)
+	}
+
 	merchantOrgID := uuid.New().String()
 	childOrgID := uuid.New().String()
 	outsideOrgID := uuid.New().String()
 	nsOrgID := uuid.New().String()
+
+	// #2949 F4 / #2767 D1: tenantIDForOrg resolves a site org through
+	// sites.org_id → sites.tenant_id. Production always carries that row; the old
+	// fixture only built the IAM tree, so the site user derived its own org as the
+	// tenant and the whole row was skipped (fail-closed). Seed the production shape.
+	testfixtures.SeedTenantFK(t, db, merchantOrgID)
+	childSite := models.Site{
+		ID:       uuid.New().String(),
+		Name:     "child-site",
+		OrgID:    childOrgID,
+		TenantID: merchantOrgID,
+		Status:   "active",
+	}
+	require.NoError(t, db.Create(&childSite).Error)
 
 	mockIAM := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -674,6 +699,18 @@ func TestSyncUsers_ScopeFilter(t *testing.T) {
 	var outsideUser models.User
 	err = db.Where("email = ?", "outscope@test.com").First(&outsideUser).Error
 	require.Error(t, err, "out-of-scope user should NOT exist")
+
+	// #2949 F4: prove the in-scope row came through the site derivation (not
+	// "tenant happened to match"): exactly one site_members row, pointing at the
+	// seeded child site.
+	var members []models.SiteMember
+	require.NoError(t, db.Where("user_id = ?", localUser.ID).Find(&members).Error)
+	require.Len(t, members, 1, "in-scope user should have exactly one site_members row")
+	assert.Equal(t, childSite.ID, members[0].SiteID, "site_members.site_id should be the child site")
+
+	t.Logf("SCOPE_SYNCED=%d", resp.Data.Synced)
+	t.Logf("SCOPE_SKIPPED=%d", resp.Data.Skipped)
+	t.Logf("SCOPE_SITE_MEMBERS=%d", len(members))
 }
 
 func TestSyncUsers_SiteMember(t *testing.T) {

@@ -321,10 +321,21 @@ func TestTransitMemberScope2552_RepeatedAddKeepsSingleRow(t *testing.T) {
 		map[string]interface{}{"user_id": userID, "role": "site_member"})
 	require.Equal(t, http.StatusOK, status, "first add: %v", resp)
 
-	// 重复添加同一用户：幂等判定必须命中（旧行为会插入第二条行）。
+	// 重复添加同一用户：幂等判定必须命中（旧行为会插入第二条行），
+	// 且自 #3152 起是幂等成功（200/20000 + already_member），不再 400。
+	bindsBeforeRetry, _, _ := rec.snapshot()
 	status, resp = doTransitJSON2552(t, router, http.MethodPost, path, tenantID,
 		map[string]interface{}{"user_id": userID, "role": "site_member"})
-	require.Equal(t, http.StatusBadRequest, status, "second add should be a no-op: %v", resp)
+	require.Equal(t, http.StatusOK, status, "second add must be an idempotent success: %v", resp)
+	require.EqualValues(t, 20000, resp["code"], "second add keeps the transit success code: %v", resp)
+	repeatAdded, _ := resp["data"].(map[string]interface{})["directly_added"].([]interface{})
+	require.Len(t, repeatAdded, 1, "second add reports the existing entry: %v", resp)
+	if entry, ok := repeatAdded[0].(map[string]interface{}); ok {
+		require.Equal(t, true, entry["already_member"], "second add flags already_member (#3152)")
+	}
+	bindsAfterRetry, _, _ := rec.snapshot()
+	require.Equal(t, len(bindsBeforeRetry), len(bindsAfterRetry),
+		"second add must not call IAM bind again")
 
 	var members []models.SiteMember
 	require.NoError(t, db.Where("site_id = ? AND user_id = ?", site.ID, userID).Find(&members).Error)

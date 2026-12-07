@@ -27,7 +27,7 @@ backend/handlers/api.go	failed to fetch instrument: 	1
 backend/handlers/api.go	instrument id is required	1
 backend/handlers/api.go	instrument not found	1
 backend/handlers/appeal.go	appeal not found	2
-backend/handlers/appeal.go	order not found	3
+backend/handlers/appeal.go	order not found	1
 backend/handlers/audit_log.go	audit log not found	1
 backend/handlers/audit_log.go	failed to export audit logs: 	1
 backend/handlers/audit_log.go	failed to query audit logs: 	1
@@ -72,7 +72,6 @@ backend/handlers/confirmation_session.go	successfully rejected	1
 backend/handlers/confirmation_session.go	tenant not authenticated	1
 backend/handlers/confirmation_session.go	user not found	1
 backend/handlers/coupon_pricing.go	amount_cents must be >= 0	1
-backend/handlers/face_capture.go	user not found	2
 backend/handlers/face_review.go	batch not found or already reviewed	1
 backend/handlers/face_review.go	failed to approve	1
 backend/handlers/face_review.go	failed to count history	1
@@ -342,7 +341,6 @@ backend/handlers/order.go	order not found	4
 backend/handlers/order.go	order_id is required	3
 backend/handlers/order_terminate.go	order id is required	1
 backend/handlers/order_terminate.go	order not found	1
-backend/handlers/ownership.go	order id is required	3
 backend/handlers/permission_manage.go	cannot grant permission you don't have: 	1
 backend/handlers/permission_manage.go	failed to count users: 	1
 backend/handlers/permission_manage.go	failed to list users: 	1
@@ -418,7 +416,6 @@ backend/handlers/quote.go	repair_request_id required	2
 backend/handlers/referral.go	user not found	2
 backend/handlers/registration_session.go	registration session expired, please resubmit	1
 backend/handlers/registration_session.go	registration session not found or not pending	1
-backend/handlers/renewal.go	failed to create payment record	1
 backend/handlers/repair.go	at least one photo record is required before completing	1
 backend/handlers/repair.go	failed to accept repair	1
 backend/handlers/repair.go	failed to complete repair	1

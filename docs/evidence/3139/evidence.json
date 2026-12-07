@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "issue": 3139,
+  "build": "1.0.d05586b68dca",
+  "commit": "d05586b68dca9a22588ff22c8c8313796d45be8c",
+  "dirty": false,
+  "plan_sha256": "4c9e4c51fab94f2b3a8fcdbd7979bd8f32ebc4a7de2161ebc00f52be530b33e2",
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3139.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3139/R1-site-allfail-redgreen.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RED_ALLFAIL_SITE_STATUS=201`、`RED_ALLFAIL_SITE_CODE=20100`、`RED_ALLFAIL_SITE_BIND_ERRORS=1`、`RED_ALLFAIL_SITE_MEMBERS=0`、`GREEN_ALLFAIL_SITE_STATUS=502`、`GREEN_ALLFAIL_SITE_CODE=50000`、`GREEN_ALLFAIL_SITE_MSG_CJK=1`、`GREEN_ALLFAIL_SITE_BIND_ERRORS_FIELD=0`、`GREEN_ALLFAIL_SITE_MEMBERS=0`、`R1_OK=1`；末行 `RESULT: PASS`",
+      "actual": "RED_ALLFAIL_SITE_STATUS=201; RED_ALLFAIL_SITE_CODE=20100; RED_ALLFAIL_SITE_BIND_ERRORS=1; RED_ALLFAIL_SITE_MEMBERS=0; GREEN_ALLFAIL_SITE_STATUS=502; GREEN_ALLFAIL_SITE_CODE=50000; GREEN_ALLFAIL_SITE_MSG_CJK=1; GREEN_ALLFAIL_SITE_BIND_ERRORS_FIELD=0; GREEN_ALLFAIL_SITE_MEMBERS=0; R1_OK=1",
+      "expected": "10 个 token 全为期望值且 `R1_OK` 为 1",
+      "negative": "全失败仍 201（`GREEN_ALLFAIL_SITE_STATUS` 取 201）或红样取到 502（`RED_ALLFAIL_SITE_STATUS` 不是 201）→ `R1_OK` 取 0；全失败仍下发 `data.bind_errors`（`GREEN_ALLFAIL_SITE_BIND_ERRORS_FIELD` 取 1）→ `R1_OK` 取 0",
+      "negative_result": "未触发：修前 handler 实测 RED_ALLFAIL_SITE_STATUS=201 / RED_ALLFAIL_SITE_CODE=20100 / RED_ALLFAIL_SITE_BIND_ERRORS=1，说明红样确实复现了「全失败仍 2xx 且带 bind_errors」；修后 GREEN_ALLFAIL_SITE_STATUS=502 / GREEN_ALLFAIL_SITE_BIND_ERRORS_FIELD=0 / GREEN_ALLFAIL_SITE_MEMBERS=0 说明全失败已不被伪装成功且没有落库。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3139.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3139/R2-transit-allfail-partial.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RED_ALLFAIL_TRANSIT_STATUS=200`、`RED_ALLFAIL_TRANSIT_CODE=20000`、`RED_ALLFAIL_TRANSIT_BIND_ERRORS=1`、`GREEN_ALLFAIL_TRANSIT_STATUS=502`、`GREEN_ALLFAIL_TRANSIT_CODE=50000`、`GREEN_ALLFAIL_TRANSIT_MSG_CJK=1`、`GREEN_ALLFAIL_TRANSIT_DATA_FIELD=0`、`PARTIAL_SITE_STATUS=201`、`PARTIAL_SITE_DIRECT=1`、`PARTIAL_SITE_BIND_ERRORS=1`、`PARTIAL_SITE_MEMBERS=1`、`R2_OK=1`；末行 `RESULT: PASS`",
+      "actual": "RED_ALLFAIL_TRANSIT_STATUS=200; RED_ALLFAIL_TRANSIT_CODE=20000; RED_ALLFAIL_TRANSIT_BIND_ERRORS=1; GREEN_ALLFAIL_TRANSIT_STATUS=502; GREEN_ALLFAIL_TRANSIT_CODE=50000; GREEN_ALLFAIL_TRANSIT_MSG_CJK=1; GREEN_ALLFAIL_TRANSIT_DATA_FIELD=0; PARTIAL_SITE_STATUS=201; PARTIAL_SITE_DIRECT=1; PARTIAL_SITE_BIND_ERRORS=1; PARTIAL_SITE_MEMBERS=1; R2_OK=1",
+      "expected": "12 个 token 全为期望值且 `R2_OK` 为 1",
+      "negative": "部分成功被改成非 2xx（`PARTIAL_SITE_STATUS` 取 502）→ `R2_OK` 取 0；中转全失败仍 200（`GREEN_ALLFAIL_TRANSIT_STATUS` 取 200）→ `R2_OK` 取 0；红样取到 502（`RED_ALLFAIL_TRANSIT_STATUS` 不是 200）→ `R2_OK` 取 0",
+      "negative_result": "未触发：修前 RED_ALLFAIL_TRANSIT_STATUS=200 / RED_ALLFAIL_TRANSIT_CODE=20000 / RED_ALLFAIL_TRANSIT_BIND_ERRORS=1 复现了中转「全失败仍 200 且带 bind_errors」；修后 GREEN_ALLFAIL_TRANSIT_STATUS=502 / GREEN_ALLFAIL_TRANSIT_DATA_FIELD=0；PARTIAL_SITE_STATUS=201 / PARTIAL_SITE_DIRECT=1 / PARTIAL_SITE_BIND_ERRORS=1 说明部分成功契约未被顺手改坏。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3139.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3139/R3-scope-anchors.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `PLATFORM_USER_STATUS=201`、`PLATFORM_USER_CODE=20100`、`PLATFORM_USER_MEMBERS=1`、`LEGACY_SITE_STATUS=201`、`LEGACY_SITE_CODE=20100`、`LEGACY_SITE_MEMBERS=1`、`CROSS_MERCHANT_STATUS=409`、`CROSS_MERCHANT_CODE=40911`、`CROSS_MERCHANT_NEED_INVITE=1`、`CROSS_MERCHANT_MEMBERS=0`、`CROSS_MERCHANT_IAM_BINDS=0`、`EMPTY_TENANT_STATUS=409`、`EMPTY_TENANT_CODE=40911`、`AMBIGUOUS_TENANT_STATUS=409`、`RED_PLATFORM_USER_STATUS=409`、`RED_PLATFORM_USER_CODE=40911`、`R3_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PLATFORM_USER_STATUS=201; PLATFORM_USER_CODE=20100; PLATFORM_USER_MEMBERS=1; LEGACY_SITE_STATUS=201; LEGACY_SITE_CODE=20100; LEGACY_SITE_MEMBERS=1; CROSS_MERCHANT_STATUS=409; CROSS_MERCHANT_CODE=40911; CROSS_MERCHANT_NEED_INVITE=1; CROSS_MERCHANT_MEMBERS=0; CROSS_MERCHANT_IAM_BINDS=0; EMPTY_TENANT_STATUS=409; EMPTY_TENANT_CODE=40911; AMBIGUOUS_TENANT_STATUS=409; RED_PLATFORM_USER_STATUS=409; RED_PLATFORM_USER_CODE=40911; R3_OK=1",
+      "expected": "17 个 token 全为期望值且 `R3_OK` 为 1",
+      "negative": "另一商户 org 用户被放行（`CROSS_MERCHANT_STATUS` 取 201）→ `R3_OK` 取 0；空 tenant 被放行（`EMPTY_TENANT_STATUS` 取 201）→ `R3_OK` 取 0；歧义时误命中单一商户（`AMBIGUOUS_TENANT_STATUS` 取 201）→ `R3_OK` 取 0；红样取到 201（`RED_PLATFORM_USER_STATUS` 不是 409）→ `R3_OK` 取 0",
+      "negative_result": "未触发：CROSS_MERCHANT_STATUS=409 + CROSS_MERCHANT_IAM_BINDS=0 说明谓词没有放宽成「同 tenant/同域一律放行」，且拦截发生在 IAM bind 之前；EMPTY_TENANT_STATUS=409 说明零锚未被放行；AMBIGUOUS_TENANT_STATUS=409 说明商户解析歧义仍 fail-closed；RED_PLATFORM_USER_STATUS=409 / RED_PLATFORM_USER_CODE=40911 说明修前确实误判（红样有效）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3139.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3139/R4-build-neighbors-parity.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`NEIGHBOR_TOTAL=6`、`NEIGHBOR_PASS=6`、`PARITY_ALLFAIL_MSG_FILES=3`、`R4_OK=1`；末行 `RESULT: PASS`",
+      "actual": "BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0; NEIGHBOR_TOTAL=6; NEIGHBOR_PASS=6; PARITY_ALLFAIL_MSG_FILES=3; R4_OK=1",
+      "expected": "6 个 token 全为期望值且 `R4_OK` 为 1",
+      "negative": "site 与 transit 文案不一致（`PARITY_ALLFAIL_MSG_FILES` 取 2）→ `R4_OK` 取 0；编译失败（`BUILD_EXIT`/`COMPILE_SMOKE_EXIT` 非 0）→ `R4_OK` 取 0；邻居任一失败（`NEIGHBOR_PASS` 小于 6）→ `R4_OK` 取 0",
+      "negative_result": "未触发：BUILD_EXIT=0 / COMPILE_SMOKE_EXIT=0 说明 #3136 的谓词已可见且两侧 handler 编译通过；NEIGHBOR_TOTAL=6 / NEIGHBOR_PASS=6 说明既有 2428 / 2114 / 2934 / 2552 断言未被翻转；PARITY_ALLFAIL_MSG_FILES=3 说明 merchant / site / transit 三处全失败文案逐字一致。",
+      "pass": true
+    }
+  ]
+}

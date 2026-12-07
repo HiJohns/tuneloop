@@ -1,0 +1,41 @@
+# build=1.0.d0a4d8f63 # commit=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772 # dirty=false
+GENERATED_AT_HEAD=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772
+BASE_TREE=b9b42d9f33e77df31e082e9055fdc5d8079dda61
+MODE=r7
+PLAN_SHA256=07792e1470417323e1c5bdca10cc9a8a086257febb8f22269168ebb74a0ccf0a
+PRE_READY_EXIT=0
+PRE_READY_RESULT=PASS
+PRE_READY_FAIL=0
+P12=PASS
+P14=PASS
+P15=PASS
+P17=PASS
+P19=PASS
+PRE_READY_LOG_TAIL_BEGIN
+ID   STATUS DETAIL
+P1   PASS   plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope
+P2   PASS   Work Summary covers all 8 matrix rows with PASS/N/A
+P3   PASS   all referenced evidence paths exist and are durable
+P4   PASS   all 4 affected command(s) passed
+P12  PASS   Evidence Contract complete: 8 row(s) match the plan and have durable artifacts
+P14  PASS   artifact provenance matches evidence (9 artifacts)
+P18  PASS   tooling_commit matches the running scripts (9868b04e41d8c305102312e45fa4860152c67694)
+P15  PASS   batch gate reference source/tree/ancestry/result/timeout verified
+P16  N/A    no UI render rows in the plan
+P17  PASS   plan snapshot and Accepted Plan comment match the gated plan
+P19  PASS   claim-time base aca2405 is an ancestor of HEAD
+P20  N/A    independent issue: P5 owns the full gate
+P21  WARN   WARN:P21_LEGACY: plan has no Checks-Index: v1 marker; checks_applied unverified
+P22  PASS   BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=aca24053315949e86c9ee1096e6b86c6b7cf644d trunk=origin/develop
+P5   PASS   covered by Batch Gate Reference (source_tree=d0a4d8f63c2e38ea7a392b6a77d414aebb93f772)
+P6   PASS   all changed files are declared in the Accepted Plan
+P7   N/A    no contract-affecting files changed
+P8   N/A    no panel/clarify files changed
+P9   N/A    no session/build_version/aiaudit/.rpt/.dat evidence referenced
+P10  N/A    no aiaudit reference
+P11  PASS   fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-2949; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-2949
+P13  PASS   fix commit and evidence artifacts are on origin/issue-2949
+REPORT: docs/evidence/2949/pre-ready-2949.json
+RESULT: PASS
+PRE_READY_LOG_TAIL_END
+# RESULT: PASS (r7)

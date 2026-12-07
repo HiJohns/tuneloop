@@ -358,7 +358,8 @@ func ConfirmRenewal(c *gin.Context) {
 	}
 
 	if err := db.Create(&record).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create payment record"})
+		log.Printf("[ConfirmRenewal] create payment record failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "支付创建失败，请重试"})
 		return
 	}
 

@@ -119,6 +119,19 @@
 - **平台管理员创建限制**：`POST /users` 对 `site_staff` / `repair_technician` / `merchant_direct` 返回 `403 / 40310`（平台侧仅能通过创建商户产生商户负责人，#1718）。
 - **历史回填**：迁移 `20261020001` 将档案 `tenant_id` 按 `users.tenant_id → merchants.org_id` 规范化（执行需授权）。
 
+**端点门控（#3123）**：维修师档案属**商户级人员管理**，5 个档案端点统一由 `member:invite`（bit 30）门控，`site_admin` / `site_member` → `403 / 40305`；平台角色（`system_admin` / `platform_staff`）按 `RequireCusPerm` 的系统级旁路放行（#1964）。
+
+| 方法 + 路径 | 门控 |
+|---|---|
+| `GET /technician-profiles` / `POST /technician-profiles` / `PUT /technician-profiles/:id` / `PUT /technician-profiles/:id/status` / `POST /technician-profiles/:id/photo` | `member:invite` |
+
+**维修师选项端点（#3123，窄读）**：`GET /technician-options` —— 供 #2229 转派下拉使用，与档案管理权限解耦。
+
+- **守卫**：`repair:read`（`site_admin` 已有；`site_member` 无 → `403 / 40305`）。
+- **query**：`status` 缺省 `active`，仅接受 `active` / `inactive`（其它 → `400 / 40002`）。
+- **归属**：与 `GET /technician-profiles` 完全一致（§1.5.5 的商户 org 解析）。
+- **响应**：`{"code":20000,"data":{"list":[...],"total":N}}`，`list[]` 每行键集合**恰好**为 `{id,name}`——`id` = `users.id`（与档案列表 `user_id`、`/common/repair-technicians` 的 `technician_id` 同口径），不含 `bio` / `photo` / `experience` / `tenant_id` / `user_id`。
+
 #### 1.5.6 归属锚定总则（P3，#2255）
 
 > 全量隔离矩阵与批次证据见 [`docs/ops/tenant-id-audit.md`](../../ops/tenant-id-audit.md) §A5 / §A7；本节固化对外契约总则，端点细则见本节末尾索引。
@@ -529,6 +542,14 @@ Body：`{ "role": "site_admin" | "site_member" }`
 **响应 `data.deferred_roles[]`**（`{user_id, template_code, reason}`）：`reason` 恒为 `pending_activation`。
 
 > pending 账号（邀请分支新建，或管理员挂接既有 pending 账号）在 IAM 侧 bind 只入队（`user_task_queues`），组织关系尚未建立；此时分配功能角色模板必然 `404 user not found in organization`。服务端因此**顺延**该用户的角色分配并记 `deferred_roles` + WARN 日志，`role_errors` 只保留真实失败（不得把账号状态造成的 404 报成「权限分配失败」）。
+
+#### 成员创建失败语义与网点跨租户闸门（#3139，与 #3136 商户路径同源）
+
+**失败语义（三个端点统一）**：`directly_added` 为空且 `bind_errors` 非空（IAM bind 全部失败）→ `502` + code `50000` + 「添加成员失败：身份服务暂时不可用，请稍后重试」，响应**不含** `data` 字段（尤其不得下发 `data.bind_errors` / `data.initial_passwords`，否则调用方会按「部分成功」处理）。部分成功（`directly_added >= 1`）保持各端点既有成功码 —— `POST /api/sites/:id/members` = `201/20100`、`POST /api/admin/transit-sites/:id/members` = `200/20000`、`POST /api/admin/merchants/:id/members` = `201/20100` —— 并照常携带 `data.bind_errors`。`directly_added` 为空且 `bind_errors` 也为空 = 请求里没有可识别/可添加的条目 → 各端点既有 `400`（site/merchant `40001`、transit `40002`）；「已是成员」自 #3152 起不再落入该分支。
+
+**跨租户闸门（网点入口）**：判定 = 锚点集合 `{JWT tenant, sites.tenant_id, merchants.org_id, merchants.tenant_id}`（商户由唯一实现 `merchantForSite` 从 `sites.tenant_id → merchants.org_id` 解析；解析歧义（共享租户 ≥2 商户）或 0 行时只保留 `{JWT tenant, sites.tenant_id}` 并 fail-closed）。命中集合放行；否则 `409/40911` + `data.need_invite=true`；`users.tenant_id` 为零/空的用户一律拦截。真正跨商户文案不变。
+
+**幂等（已是成员，三端点统一）**：`POST /api/sites/:id/members`、`POST /api/admin/transit-sites/:id/members`、`POST /api/admin/merchants/:id/members` 命中「已存在成员行」时一律幂等成功——状态码与 code 保持各端点既有成功码（依次 `201/20100`、`200/20000`、`201/20100`），该条目为 `{user_id, role(=既有角色), already_member: true, message(=中文提示)}`；**不**新增成员行、**不**重复调用 IAM 写接口、**不**隐式改角色（改角色走各自 `PUT` 端点）。`directly_added` 与 `bind_errors` **同时为空**（请求无可识别/可添加条目）才保持 `400/40001`（site、merchant）/ `400/40002`（transit）。（#3152 收口 #3139 D8）
 
 #### 邀请制加入（#2031 → #2216 改**定向邀请制**，一人一号）
 
@@ -7940,6 +7961,36 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 **请求 Body**: `{ "user_id": "uuid", "role": "merchant_admin" }`（或 `user_ids` / `new_users` 批量形态）
 
 **IAM 角色映射**: `merchant_admin → ADMIN`（#2546；所有权只能转让，不得追加第二个 OWNER）。
+
+**响应 `data` 字段**:
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| merchant_id | uuid | 目标商户 |
+| directly_added | array | 本次**有效**的成员条目 `{user_id, role}`；已是本商户成员时附 `already_member: true`（其余条目不带该键）与 `message`（中文提示，三端点同形，见 §12「成员创建失败语义与网点跨租户闸门」的「三端点统一幂等」） |
+| bind_errors | array? | **仅部分成功时下发**：IAM bind 失败条目 `{user_id \| identifier, error}` |
+| initial_passwords | array? | 直接激活模式（`auto_generate` / `password` / `skip_activation`）一次性回显的初始密码 |
+| role_errors | array? | 角色模板分配失败条目 |
+| deferred_roles | array? | pending 账号的模板分配顺延条目（#2788 D4） |
+
+**成功语义（#3136）**:
+- 至少 1 条 `directly_added` → `201` / `20100`（部分成功时同时带 `bind_errors`）。
+- **幂等**：重复提交同一 identifier，或目标已是本商户成员 → 仍 `201` / `20100`，该条目 `already_member=true`；**不**重复插入 `merchant_members`、**不**重复调用 IAM 写接口。该条目另带 `message`（中文提示）；网点/中转入口同形（#3152）。
+- **同商户范围的登录名冲突**（本地已有该账号缓存、写锚 = 本商户 org、但尚无成员行）→ 按「续做」处理：刷新本地缓存（`status=active`、`deleted_at=NULL`）后完成绑定，同样 `201` / `20100`。
+
+**失败语义（#3136，全失败不得 2xx）**:
+- 全部 bind 失败（`directly_added` 为空且 `bind_errors` 非空）→ `502` / `50000` + 固定中文文案；**不下发** `bind_errors`（避免调用方按部分成功处理）。上游英文原文只进日志（#2887/#2729 口径）。
+- 无可处理的用户（全部被跳过且无错误）→ `400` / `40001`。
+
+**归属判定（跨商户，`40911`）**:
+- 可信归属集合 = `{JWT tenant, merchants.tenant_id, merchants.org_id}`（#3136 D2）。目标用户 `users.tenant_id` ∈ 该集合 → 直接绑定；否则 `409` / `40911` + `data.need_invite=true`（提示走加入邀请）。
+- 零/空 tenant 归属维持既有拦截语义。
+
+**冲突（`40901` / `40900`）**:
+- 登录名命中**其他账号**（email/phone 与请求不一致）→ `409` / `40901` + `data.conflicts[]`（`same_merchant=false`）；冲突预检必须读取 IAM 用户列表**全部分页**（#3136 D5），不得只看第一页。
+- 登录名被占用但无法解析出既有账号 → `409` / `40900` + 固定中文「该登录名已被占用，请换一个登录名」。
+
+**所有权指针**: 添加成员**不**改写 `merchants.admin_uid`（#3136 D1）；所有人只能经创建商户或 `POST /api/merchants/:id/transfer-ownership` 变更。
 
 **错误码**:
 - `40002`: 显式请求 `role=OWNER/owner`（提示走转让所有权）

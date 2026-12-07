@@ -121,8 +121,9 @@ func prevDB2540() (db *gorm.DB) {
 // fixture，也不留残留数据；结束后还原原有全局 DB 句柄，避免污染后续用例。
 func TestBulkImportIAMRole2540(t *testing.T) {
 	prev := prevDB2540()
-	base, err := database.InitDB(database.LoadConfig())
-	require.NoError(t, err, "测试 Postgres 不可用（#2540 R2：不得跳过，skip 视为 FAIL）")
+	// #2949 F5: bootstrap the run database instead of assuming one exists
+	// (`database "tuneloop_test_2940" does not exist` was the old red).
+	base := ensureServiceTestDB2949(t)
 	tx := base.Begin()
 	require.NoError(t, tx.Error)
 	database.SetDB(tx)
@@ -136,6 +137,12 @@ func TestBulkImportIAMRole2540(t *testing.T) {
 	})
 	// 默认测试库可能落后于模型（缺表/缺列）→ 事务内 AutoMigrate 补齐，随回滚撤销。
 	require.NoError(t, tx.AutoMigrate(&models.Tenant{}, &models.Site{}, &models.User{}))
+	// #2949 F5: `users.iam_sub` carries the `-:migration` tag, so AutoMigrate never
+	// creates it. On a freshly bootstrapped database the import then dies on
+	// `column "iam_sub" does not exist` — handlers/main_test.go patches the same
+	// column when it builds the template (#2342). Add it inside the transaction.
+	require.NoError(t, tx.Exec(
+		"ALTER TABLE users ADD COLUMN IF NOT EXISTS iam_sub VARCHAR(255) NOT NULL DEFAULT ''").Error)
 	// 导入路径用包级 GlobalPermissionRegistry 计算客户权限位；纯服务层测试没有 main
 	// 初始化，必须显式建立（否则 nil deref，不是业务缺陷）。
 	if GlobalPermissionRegistry == nil {
@@ -167,6 +174,8 @@ func TestBulkImportIAMRole2540(t *testing.T) {
 	roles := f.bindRoles()
 	require.Len(t, roles, 2, "每行一次 bind: %v", roles)
 	fmt.Printf("BIND_ROLES=%s\n", strings.Join(roles, ","))
+	// #2949 R3 evidence token: the derived relation roles, in bind order.
+	fmt.Printf("BULK_ROLES=%s\n", strings.Join(roles, ","))
 	assert.Equal(t, []string{IAMRoleStaff, IAMRoleAdmin}, roles, "site_member→STAFF、site_admin→ADMIN")
 
 	// 场景 2：legacy 空角色行 → 兜底 STAFF。

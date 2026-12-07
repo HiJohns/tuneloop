@@ -1,0 +1,31 @@
+# build=1.0.8f679f4f7895 # commit=8f679f4f7895d81f2ddcf8f59a8debd309a68aa0 # dirty=false
+# FIX_REF=8f679f4f7895d81f2ddcf8f59a8debd309a68aa0
+# #3156 R4：CLI 生产入口（读 IAM 权威 / 5xx 不降级 / 零关系不迁移）+ build + 编译冒烟
+# CLI --- PASS: TestReplayMergedAccountCLI3156 (2.48s)
+# CLI     --- PASS: TestReplayMergedAccountCLI3156/reads_iam_authority (0.91s)
+# CLI     --- PASS: TestReplayMergedAccountCLI3156/iam_failure_not_downgraded (0.78s)
+# CLI     --- PASS: TestReplayMergedAccountCLI3156/no_relations (0.79s)
+# CLI PASS
+# CLI ok  	tuneloop-backend/handlers	3.099s
+# go build ./... exit=0
+# build: [heavy-lock] reentrant scope=host holder_pid=885958 depth=0 node=node-ip-172-31-5--run-d67f0a41
+# compile smoke (go test ./... -run '^$') exit=0
+# smoke ok-packages: 20
+# OK CLI_DRYRUN_EXIT=0
+# OK CLI_AUTHORITY_ORGS=3
+# OK CLI_DRYRUN_CHANGED=1
+# OK CLI_IAM500_EXIT=1
+# OK CLI_IAM500_WRITES=0
+# OK CLI_NOAUTH_SKIPPED=1
+# OK BUILD_EXIT=0
+# OK COMPILE_SMOKE_EXIT=0
+CLI_DRYRUN_EXIT=0
+CLI_AUTHORITY_ORGS=3
+CLI_DRYRUN_CHANGED=1
+CLI_IAM500_EXIT=1
+CLI_IAM500_WRITES=0
+CLI_NOAUTH_SKIPPED=1
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+R4_OK=1
+RESULT: PASS

@@ -1,0 +1,27 @@
+# build=1.0.051901b7423c # commit=051901b7423c9c76e2ef1a2eb72817399493095c # dirty=false
+GENERATED_AT_HEAD=051901b7423c9c76e2ef1a2eb72817399493095c
+FIX_REF=051901b7423c9c76e2ef1a2eb72817399493095c
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-eaae57d4 at_ms=1796564911766 wait_ms=177
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-eaae57d4 wait_ms=177
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796564929804 hold_ms=18038
+# go build ./... 退出码：0（期望 0）
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+ok  	tuneloop-backend/handlers	2.527s [no tests to run]
+ok  	tuneloop-backend/services	0.127s [no tests to run]
+ok  	tuneloop-backend/middleware	0.050s [no tests to run]
+ZERO_CASE_GUARD: exempt (compile-smoke)
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796564954629 hold_ms=23817
+# ZERO_CASE_GUARD: exempt (compile-smoke: -run '^$' only compiles packages)
+# 受影响包编译冒烟（-run '^$'）退出码：0（期望 0）
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

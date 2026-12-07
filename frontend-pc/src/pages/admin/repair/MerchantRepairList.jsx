@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import dayjs from 'dayjs'
 import { formatCents } from '../../../utils/money'
 import { Card, Table, Tag, Spin, Select, Tabs, Modal, Descriptions, Image, Rate, Empty, DatePicker, Space, Input, message } from 'antd'
-import { api } from '../../../services/api'
+import { api, technicianApi } from '../../../services/api'
 import { formatBeijingDate, formatBeijingDateTimeShort } from '../../../utils/date'
 import { checkPermission, isSystemLevelRole } from '../../../config/menuPermissions'
 
@@ -142,8 +142,10 @@ function ServiceList() {
     setReassignRow(row)
     setReassignTechID('')
     setReassignReason('')
-    // 目标列表：本商户在册维修师（active 档案）
-    api.get('/technician-profiles', { params: { status: 'active', page: 1, page_size: 200 } }).then(r => {
+    // #3123：目标列表走**窄读选项**端点（`repair:read`，只返回 {id,name}）。
+    // 档案列表端点已收紧为商户级人员管理（`member:invite`），site_admin 无权调用 →
+    // 若继续复用它，网点管理员转派下拉会变空（RS-15 回归）。
+    technicianApi.options({ status: 'active' }).then(r => {
       if (r.code === 20000) setReassignTechs(r.data?.list || [])
     })
   }
@@ -346,7 +348,7 @@ function ServiceList() {
           onChange={setReassignTechID}
           placeholder="选择目标维修师（本商户在册）"
           style={{ width: '100%', marginBottom: 12 }}
-          options={reassignTechs.map(t => ({ value: t.user_id, label: t.name || t.user_id }))}
+          options={reassignTechs.map(t => ({ value: t.id, label: t.name || t.id }))}
         />
         <Input.TextArea
           value={reassignReason}
