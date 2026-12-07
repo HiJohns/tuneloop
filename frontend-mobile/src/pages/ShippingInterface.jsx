@@ -151,6 +151,9 @@ export default function ShippingInterface() {
         } else {
           navigate('/staff/orders')
         }
+      } else if (result.code === 40330) {
+        // #3164：担保协议门禁（顾客未签署/待审核/被驳回）——必须展示后端原因，不吞错。
+        dialog.alert(result.message || '顾客尚未完成担保协议签署，暂不能发货')
       } else {
         dialog.alert('发货失败: ' + resolveErrorMessage(result))
       }

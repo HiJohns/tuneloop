@@ -136,6 +136,11 @@ func (s *DualStorage) List(ctx context.Context, prefix string) ([]MediaObject, e
 	return s.primary.List(ctx, prefix)
 }
 
+// Read delegates to the primary (OSS) side; local is the cold backup only (#3164).
+func (s *DualStorage) Read(ctx context.Context, key string) ([]byte, error) {
+	return s.primary.Read(ctx, key)
+}
+
 func (s *DualStorage) Delete(ctx context.Context, key string) error {
 	return s.both(key, func(m MediaStorage) error { return m.Delete(ctx, key) })
 }

@@ -95,6 +95,9 @@ var allTables = []interface{}{
 	&models.Property{},                // #1902: instrument property flow tests
 	&models.PropertyOption{},          // #1902: instrument property flow tests
 	&models.InstrumentProperty{},      // #1902: instrument property flow tests
+	&models.AgreementTemplate{},       // #3164: 担保协议模板
+	&models.OrderAgreement{},          // #3164: 订单担保协议
+	&models.AgreementReviewLog{},      // #3164: 协议上传审核留痕
 }
 
 var (

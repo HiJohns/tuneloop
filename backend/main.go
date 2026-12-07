@@ -362,6 +362,16 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		mallImageAdmin.PUT("/admin/mall-images/:id", mallImageHandler.UpdateMallImage)
 		mallImageAdmin.DELETE("/admin/mall-images/:id", mallImageHandler.DeleteMallImage)
 
+		// 担保协议模板管理（#3164）——cus_perm 位 0–31 已满，复用平台配置位
+		// banner:manage（仅 namespace_admin/sys_admin 持有，D7）；新增独立位需 IAM 扩位。
+		agreementAdmin := authRequired.Group("")
+		agreementAdmin.Use(middleware.RequireCusPerm("banner:manage"))
+		agreementAdmin.GET("/admin/agreement-templates", handlers.ListAgreementTemplates)
+		agreementAdmin.POST("/admin/agreement-templates", handlers.CreateAgreementTemplate)
+		agreementAdmin.POST("/admin/agreement-templates/:id/enable", handlers.EnableAgreementTemplate)
+		agreementAdmin.POST("/admin/agreement-templates/:id/disable", handlers.DisableAgreementTemplate)
+		agreementAdmin.GET("/admin/agreement-templates/:id/file", handlers.DownloadAgreementTemplate)
+
 		// Membership management (system admin)
 		membershipAdmin := authRequired.Group("")
 		membershipAdmin.GET("/admin/membership-levels", handlers.ListMembershipLevels)
@@ -502,6 +512,9 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.GET("/orders/by-trade-no/:out_trade_no", middleware.ExplicitTenantScope(), handlers.GetOrdersByOutTradeNo)
 		authRequired.POST("/orders/:id/pickup", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:update"), handlers.PickupOrder)
 		authRequired.POST("/orders/:id/cancel", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:cancel"), handlers.CancelOrder)
+		// #3164: 担保协议审核（员工侧；队列 + 通过/驳回）
+		authRequired.GET("/agreements/pending-review", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:update"), handlers.ListPendingAgreementReviews)
+		authRequired.POST("/orders/:id/agreement/review", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:update"), handlers.ReviewAgreement)
 		authRequired.GET("/merchant/orders", handlers.ListMerchantOrders)
 
 		// Forwarding session routes
@@ -816,6 +829,10 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				userOptionalAuth.GET("/orders", handlers.GetOrders)
 				userOptionalAuth.GET("/orders/:id", handlers.GetOrder)
 				userOptionalAuth.GET("/orders/:id/logs", handlers.GetOrderLogs)
+				// #3164: 担保协议（状态 / 实例下载 / 承租人上传签署件）
+				userOptionalAuth.GET("/orders/:id/agreement", handlers.GetOrderAgreement)
+				userOptionalAuth.GET("/orders/:id/agreement/instance", handlers.GetAgreementInstance)
+				userOptionalAuth.POST("/orders/:id/agreement/signed", handlers.UploadSignedAgreement)
 				// #2327: 微信支付分信用评测（reduced/zero 档）
 				if payscoreHandler != nil && payScoreProvider != nil {
 					userOptionalAuth.POST("/orders/:id/credit-assessment", payscoreHandler.CreateAssessment)

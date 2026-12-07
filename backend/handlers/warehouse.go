@@ -202,6 +202,13 @@ func (h *WarehouseHandler) UpdateShipping(c *gin.Context) {
 		}
 	}
 
+	// #3164 D3: 担保协议门禁（40330）——未审核通过不得发货；先于任何状态写入，
+	// 与 PayOrder / PrepayOrder 共用 agreement_gate.go 的唯一判定源。
+	if bizCode, msg, data := AgreementGateError(db, orderID); bizCode != 0 {
+		failAgreementGate(c, bizCode, msg, data)
+		return
+	}
+
 	// #1934: 受控商户发货——订单主状态保持 shipped（设计 v1：状态在中转会话，
 	// 不新增主状态）；流转进度由 outbound 会话 in_transit 承载（见下方置位）。
 	_ = models.OrderStatusInTransit // 主状态语义保留约束（编译期引用）

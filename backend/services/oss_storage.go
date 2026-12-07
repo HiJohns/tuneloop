@@ -227,6 +227,20 @@ func (s *OSSStorage) Stat(ctx context.Context, key string) (int64, bool, error) 
 	return 0, false, nil
 }
 
+// Read streams the object bytes from the routed bucket (#3164).
+func (s *OSSStorage) Read(ctx context.Context, key string) ([]byte, error) {
+	rc, err := s.target(key).GetObject(key)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", key, err)
+	}
+	defer rc.Close()
+	data, err := io.ReadAll(rc)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", key, err)
+	}
+	return data, nil
+}
+
 // List enumerates objects under prefix on the routed bucket (#1914 P6).
 // Note: prefix routing mirrors target(); listing "" covers the public bucket
 // only (private face_captures/ material is GC-exempt by compliance).

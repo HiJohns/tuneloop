@@ -3,6 +3,7 @@ import { formatCents } from '../utils/money'
 import { computeDisplayedCashCents } from '../utils/paymentAmount.mjs'
 import { t } from '../i18n'
 import { useSearchParams, useNavigate } from 'react-router-dom'
+import Taro from '@tarojs/taro'
 import { apiFetch , resolveErrorMessage } from '../services/api'
 import { env, dialog } from '../platform'
 import { creditGate, buildAssessmentRoute } from '../utils/creditFlow.mjs'
@@ -37,6 +38,8 @@ export default function Payment() {
   // #2327 S4/D5: 支付分信用态（reduced/zero 未 approved 时禁用支付）
   const [credit, setCredit] = useState(null)
   const [creditBlocked, setCreditBlocked] = useState(false)
+  // #3164: 担保协议门禁（40330）——页内对话框（禁止全局跳转，#3004 口径）。
+  const [agreementBlocked, setAgreementBlocked] = useState(null)
   // #2357（Owner 2026-11-15 改判）：档位在「确认订单页」选定并随下单提交，
   // 支付页只按订单已定档位展示金额，不再二次选择（原位置在页面最底部，不易发现）。
 
@@ -357,6 +360,39 @@ export default function Payment() {
           onPaid={() => { setQrPay(null); dialog.alert(t("支付成功")); afterPaySuccess(pId) }}
         />
       )}
+      {/* #3164: 担保协议门禁（40330）——页内对话框（禁止全局跳转），文案只消费后端 message。 */}
+      {agreementBlocked && (
+        <div
+          data-testid="agreement-gate-dialog"
+          style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 50 }}
+        >
+          <div style={{ width: '100%', maxWidth: 320, backgroundColor: '#fff', borderRadius: 16, padding: 20 }}>
+            <div style={{ fontSize: 15, fontWeight: 900, color: '#18181b', marginBottom: 8 }}>{t('请先签署担保协议')}</div>
+            <div style={{ fontSize: 13, color: '#52525b', marginBottom: 16, lineHeight: '20px' }}>{agreementBlocked}</div>
+            <button
+              data-testid="agreement-gate-go-sign"
+              style={{ width: '100%', height: 44, borderRadius: 12, border: 'none', backgroundColor: '#B98E5F', color: '#fff', fontWeight: 900, fontSize: 14, marginBottom: 8 }}
+              onClick={() => {
+                setAgreementBlocked(null)
+                if (env.isMiniProgram) {
+                  Taro.navigateTo({ url: `/pages-weapp/agreement-sign/index?order_id=${pId}` })
+                } else {
+                  navigate(`/agreement-sign?order_id=${pId}`)
+                }
+              }}
+            >
+              {t('去签署')}
+            </button>
+            <button
+              data-testid="agreement-gate-cancel"
+              style={{ width: '100%', height: 44, borderRadius: 12, border: 'none', backgroundColor: '#f4f4f5', color: '#3f3f46', fontWeight: 900, fontSize: 14 }}
+              onClick={() => setAgreementBlocked(null)}
+            >
+              {t('取消')}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 
@@ -400,6 +436,13 @@ export default function Payment() {
     }
   }
 
+  // #3164: 40330 统一处理——返回 true 表示已按协议门禁处理（调用方不得再走通用失败提示）。
+  function handleAgreementGate(result) {
+    if (result?.code !== 40330) return false
+    setAgreementBlocked(result.message || t('请先完成担保协议签署后再支付'))
+    return true
+  }
+
   async function doPay(payAmount) {
     if (payAmount <= 0) {
       if (appliedCoupon) {
@@ -418,7 +461,7 @@ export default function Payment() {
           })
           const result = await resp.json()
           if (result.code === 20000) { dialog.alert(t("支付成功")); afterPaySuccess(pId) }
-          else {
+          else if (!handleAgreementGate(result)) {
             setAppliedCoupon(null)
             setCouponAmount(0)
             dialog.alert(t("支付失败: {msg}", { msg: resolveErrorMessage(result) }))
@@ -459,6 +502,8 @@ export default function Payment() {
         } else {
           dialog.alert(t("支付失败: {msg}", { msg: resolveErrorMessage(result) || '无法获取支付参数，请稍后重试' }))
         }
+      } else if (handleAgreementGate(result)) {
+        if (appliedCoupon) { setAppliedCoupon(null); setCouponAmount(0) }
       } else {
         if (appliedCoupon) { setAppliedCoupon(null); setCouponAmount(0) }
         dialog.alert(t("支付失败: {msg}", { msg: resolveErrorMessage(result) }))

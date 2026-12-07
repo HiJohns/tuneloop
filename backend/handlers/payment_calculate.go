@@ -106,6 +106,21 @@ func CalculatePayment(c *gin.Context) {
 		resp.Wallet.MaxGiftAmount = math.Floor(resp.Amount*resp.Wallet.MaxGiftRatio*100) / 100
 	}
 
+	// #3164：租金支付预览**不拦截**（拦了用户看不到金额），只回显协议状态供 UI 引导；
+	// 真正的门禁在 PayOrder / PrepayOrder（D3）。
+	if req.Type == "rent" && req.ID != "" {
+		var order models.Order
+		if err := db.Select("id", "status", "deposit_tier").Where("id = ?", req.ID).First(&order).Error; err == nil {
+			required, status := AgreementStatusFor(db, &order)
+			if resp.Details == nil {
+				resp.Details = map[string]interface{}{}
+			}
+			resp.Details["agreement_required"] = required
+			resp.Details["agreement_status"] = status
+			resp.Details["agreement_can_pay"] = !required || status == models.AgreementStatusApproved
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": resp})
 }
 

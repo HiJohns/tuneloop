@@ -91,6 +91,19 @@ func (f *fakeBackend) Stat(_ context.Context, key string) (int64, bool, error) {
 	return int64(len(b)), true, nil
 }
 
+// Read 满足 MediaStorage 的读取能力（#3164 新增；DualStorage 委托 primary）。
+func (f *fakeBackend) Read(_ context.Context, key string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.objects[key]
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	out := make([]byte, len(b))
+	copy(out, b)
+	return out, nil
+}
+
 func chdirTemp(t *testing.T) {
 	t.Helper()
 	old, err := os.Getwd()

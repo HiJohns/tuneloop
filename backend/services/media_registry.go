@@ -22,7 +22,18 @@ const (
 	SourceTypeInstrumentMedia = "instrument_media"
 	SourceTypeTechnician      = "technician"   // #2049 师傅档案照片（technician_profiles.photo）
 	SourceTypeFaceCapture     = "face_capture" // #1790 T2: 核身自拍素材（GC 豁免，生物特征合规数据）
+	// #3164：担保协议三类文件（模板 / 实例 / 签署件）属合规留存，GC 豁免。
+	SourceTypeAgreementTemplate = "agreement_template"
+	SourceTypeAgreementInstance = "agreement_instance"
+	SourceTypeAgreementSigned   = "agreement_signed"
 )
+
+// AgreementMediaSourceTypes 是需要 GC 豁免的协议类 source_type（合规留存）。
+var AgreementMediaSourceTypes = []string{
+	SourceTypeAgreementTemplate,
+	SourceTypeAgreementInstance,
+	SourceTypeAgreementSigned,
+}
 
 // mediaKeyPattern matches physical files under /uploads/media/ embedded in rich
 // text (e.g. <img src="/uploads/media/123_abcd.webp">).

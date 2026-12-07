@@ -830,6 +830,13 @@ func PayOrder(c *gin.Context) {
 		return
 	}
 
+	// #3164: 担保协议门禁（40330）——未审核通过（not_uploaded/pending_review/
+	// rejected）不得支付；必须排在**任何订单状态写入之前**（门禁先于状态变更）。
+	if bizCode, msg, data := AgreementGateError(db, order.ID); bizCode != 0 {
+		failAgreementGate(c, bizCode, msg, data)
+		return
+	}
+
 	// Guest (tid empty): derive tenant/org from order (which inherited from instrument)
 	if tenantID == "" {
 		tenantID = order.TenantID

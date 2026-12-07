@@ -155,6 +155,11 @@ func PrepayOrder(c *gin.Context) {
 			failCreditGate(c, err)
 			return
 		}
+		// #3164 D3: 担保协议门禁（40330）——与 PayOrder 同一判定源，先于建单/调微信。
+		if bizCode, msg, data := AgreementGateError(db, effectiveOrderID); bizCode != 0 {
+			failAgreementGate(c, bizCode, msg, data)
+			return
+		}
 	}
 
 	// Last-resort: never persist an empty string into a uuid column

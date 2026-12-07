@@ -18,7 +18,7 @@ import { userFacingErrorMessage } from './services/apiError'
 import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, describeOAuthErrorParam } from './services/authCallbackFailure'
 import { startActivityTracking } from './utils/pcSession'
 import { businessRoleLabel, readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
-import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION } from './config/menuPermissions'
+import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_TEMPLATE_PERMISSION, AGREEMENT_REVIEW_PERMISSION } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
 import WorkOrderList from './pages/WorkOrderList'
@@ -44,6 +44,8 @@ import TechnicianProfiles from './pages/System/TechnicianProfiles'
 import WarningManagement from './pages/admin/warnings/WarningManagement'
 import WarningSettings from './pages/admin/warnings/WarningSettings'
 import SmtpSettings from './pages/admin/warnings/SmtpSettings'
+import AgreementTemplates from './pages/admin/agreement/AgreementTemplates'
+import AgreementReview from './pages/admin/agreement/AgreementReview'
 import NotificationSettings from './pages/merchant/NotificationSettings'
 import MerchantProfile from './pages/merchant/MerchantProfile'
 import TransitCenter from './pages/admin/transit/TransitCenter'
@@ -416,6 +418,7 @@ function MainLayout() {
       { key: '/transit-center', label: '中转中心', permission: { sysPermBits: [5] } },
       { key: '/overdue-alerts', label: '逾期告警', permission: { cusPermCodes: ['instrument:read'] } },
       { key: '/merchant/invoices', label: '发票管理', permission: { cusPermCodes: ['order:read'] } },
+      { key: '/agreement/reviews', label: '担保协议审核', permission: AGREEMENT_REVIEW_PERMISSION },
     ]
   },
   {
@@ -430,6 +433,7 @@ function MainLayout() {
       { key: '/system/membership-levels', label: '会员级别管理', permission: { cusPermCodes: ['membership:manage'] } },
       { key: '/system/membership-handbook', label: '会员手册编辑', permission: { cusPermCodes: ['membership:manage'] } },
       { key: '/system/banners', label: '轮播图管理', permission: { cusPermCodes: ['banner:manage'] } },
+      { key: '/system/agreement-templates', label: '担保协议模板', permission: AGREEMENT_TEMPLATE_PERMISSION },
     ]
   },
   {
@@ -531,6 +535,8 @@ function onMenuClick(e) {
     '/transit-center': { title: '中转中心', parent: '交易管理' },
     '/overdue-alerts': { title: '逾期告警', parent: '交易管理' },
     '/merchant/invoices': { title: '发票管理', parent: '交易管理' },
+    '/agreement/reviews': { title: '担保协议审核', parent: '交易管理' },
+    '/system/agreement-templates': { title: '担保协议模板', parent: '策略配置' },
     '/organization/sites': { title: '网点管理', parent: '平台管理' },
     '/organization/sites/new': { title: '新建网点', parent: '网点管理' },
     '/staff': { title: '人员管理', parent: '平台管理' },
@@ -763,6 +769,9 @@ function onMenuClick(e) {
             <Route path="/system/warnings" element={<ProtectedRoute requiredPermission={{ sysPermBits: [5] }}><WarningManagement /></ProtectedRoute>} />
             <Route path="/system/warning-settings" element={<ProtectedRoute requiredPermission={{ sysPermBits: [5] }}><WarningSettings /></ProtectedRoute>} />
             <Route path="/system/smtp-settings" element={<ProtectedRoute requiredPermission={{ sysPermBits: [5] }}><SmtpSettings /></ProtectedRoute>} />
+            {/* #3164 担保协议：模板管理（平台级 banner:manage）+ 员工审核（order:update） */}
+            <Route path="/system/agreement-templates" element={<ProtectedRoute requiredPermission={AGREEMENT_TEMPLATE_PERMISSION}><AgreementTemplates /></ProtectedRoute>} />
+            <Route path="/agreement/reviews" element={<ProtectedRoute requiredPermission={AGREEMENT_REVIEW_PERMISSION}><AgreementReview /></ProtectedRoute>} />
             <Route path="/merchant/notification-settings" element={<ProtectedRoute requiredPermission={{ sysPermBits: [10] }}><NotificationSettings /></ProtectedRoute>} />
             <Route path="/merchant/profile" element={<ProtectedRoute requiredPermission={{ sysPermBits: [10] }}><MerchantProfile /></ProtectedRoute>} />
             <Route path="/transit-center" element={<ProtectedRoute requiredPermission={{ sysPermBits: [5] }}><TransitCenter /></ProtectedRoute>} />

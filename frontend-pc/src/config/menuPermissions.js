@@ -83,6 +83,12 @@ function isNamespaceAdmin(roles) {
 // 禁止两处各写一份字面量（否则日后必然漂移：菜单隐藏了但 URL 直输仍能进）。
 const TECHNICIAN_PROFILES_PERMISSION = { cusPermCodes: ['member:invite'] }
 
+// #3164：担保协议。模板是**平台级**配置（cus_perm 位 0–31 已满，复用平台配置位
+// banner:manage，D7）；审核是商户/网点经营动作（order:update + 后端 ExplicitTenantScope）。
+// 菜单与路由共用同一常量，禁止各写一份字面量。
+const AGREEMENT_TEMPLATE_PERMISSION = { cusPermCodes: ['banner:manage'] }
+const AGREEMENT_REVIEW_PERMISSION = { cusPermCodes: ['order:update'] }
+
 // #2008: 系统级角色判定（与后端 middleware.isSystemLevelRole 对齐）——
 // system_admin / platform_staff 对 cus_perm 门控路由全量放行。
 function isSystemLevelRole(userInfo) {
@@ -100,6 +106,8 @@ function getNamespaceAdminMenuKeys() {
 export {
   SysPermBits,
   TECHNICIAN_PROFILES_PERMISSION,
+  AGREEMENT_TEMPLATE_PERMISSION,
+  AGREEMENT_REVIEW_PERMISSION,
   checkPermission,
   isNamespaceAdmin,
   isSystemLevelRole,

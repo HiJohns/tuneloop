@@ -457,6 +457,20 @@ export const ordersApi = {
   getOverdue: () => api.get('/overdue-leases'),
 }
 
+// #3164: 担保协议（模板管理 + 员工审核）。模板上传/下载必须用 FormData/fetchBlob，
+// 不可用 api.post（JSON 序列化会让 FormData 变空对象）。
+export const agreementApi = {
+  listTemplates: () => api.get('/admin/agreement-templates'),
+  uploadTemplate: (formData) => api.uploadFile('/admin/agreement-templates', formData),
+  enableTemplate: (id) => api.post(`/admin/agreement-templates/${id}/enable`),
+  disableTemplate: (id) => api.post(`/admin/agreement-templates/${id}/disable`),
+  downloadTemplate: (id) => fetchBlob(`/admin/agreement-templates/${id}/file`),
+  listPending: (params = {}) => api.get('/agreements/pending-review', { params }),
+  review: (orderId, data) => api.post(`/orders/${orderId}/agreement/review`, data),
+  getOrderAgreement: (orderId) => api.get(`/orders/${orderId}/agreement`),
+  downloadInstance: (orderId) => fetchBlob(`/orders/${orderId}/agreement/instance`),
+}
+
 export const bannerApi = {
   list: () => api.get('/admin/banners'),
   create: (data) => api.post('/admin/banners', data),

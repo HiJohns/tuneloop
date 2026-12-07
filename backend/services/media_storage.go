@@ -27,6 +27,9 @@ type MediaStorage interface {
 	// List enumerates objects under prefix (empty = all), backend-agnostic
 	// (#1914 P6: gc-media orphan sweep over OSS).
 	List(ctx context.Context, prefix string) ([]MediaObject, error)
+	// Read returns the object bytes (#3164: 服务端回传协议实例/签署件，下载端点
+	// 必须以服务端字节为准，不能把存储 URL 直接透给客户端)。
+	Read(ctx context.Context, key string) ([]byte, error)
 }
 
 // MediaObject is a backend-agnostic listing entry (LocalStorage file or OSS object).
@@ -140,6 +143,15 @@ func (s *LocalStorage) Stat(ctx context.Context, key string) (int64, bool, error
 		return 0, false, fmt.Errorf("stat %s: %w", key, err)
 	}
 	return fi.Size(), true, nil
+}
+
+// Read returns the local file bytes for key (#3164).
+func (s *LocalStorage) Read(ctx context.Context, key string) ([]byte, error) {
+	data, err := os.ReadFile(s.fullPath(key))
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", key, err)
+	}
+	return data, nil
 }
 
 func (s *LocalStorage) Delete(ctx context.Context, key string) error {

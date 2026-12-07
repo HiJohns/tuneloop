@@ -495,6 +495,13 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261128001, "users", "roles", "用户功能角色镜像列（#2626，派生自 IAM）"},
 	// #2773：IAM 孤儿台账（CreateUser 回滚 purge 失败：bind_failed/local_tx_failed）。
 	{20261202001, "iam_orphan_records", "", "IAM 孤儿台账表（#2773）"},
+	// #3164：担保协议基座（模板 / 订单协议 / 审核留痕）。
+	{20261207001, "agreement_templates", "", "担保协议模板表（#3164）"},
+	{20261207001, "order_agreements", "", "订单担保协议表（#3164）"},
+	{20261207001, "agreement_review_logs", "", "协议上传审核留痕表（#3164）"},
+	// 订单协议状态机列（缺失会让门禁静默放行，属共线风险高的列）。
+	{20261207001, "order_agreements", "status", "协议审核状态列（#3164）"},
+	{20261207001, "order_agreements", "signed_sha256", "签署件哈希列（#3164）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
@@ -759,6 +766,10 @@ var modelsToValidate = []interface{}{
 
 	&models.PCSession{},       // #2456: PC 后台 idle timeout 会话（20261123001 migration）
 	&models.IAMOrphanRecord{}, // #2773: IAM 孤儿台账（20261202001 migration）
+
+	&models.AgreementTemplate{},  // #3164: 担保协议模板（20261207001 migration）
+	&models.OrderAgreement{},     // #3164: 订单担保协议（20261207001 migration）
+	&models.AgreementReviewLog{}, // #3164: 协议上传审核留痕（20261207001 migration）
 }
 
 // ModelsToValidateForTest 暴露启动校验清单（测试用，#2360 R4）。

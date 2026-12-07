@@ -75,6 +75,21 @@ const EVENT_LABELS = {
   transferred: t('已过户'),
 }
 
+// #3164: 担保协议状态（not_required 为派生值，不落库也无卡片）。
+const AGREEMENT_STATUS_LABELS = {
+  not_uploaded: t('待签署'),
+  pending_review: t('待审核'),
+  approved: t('已通过'),
+  rejected: t('已驳回'),
+}
+
+const AGREEMENT_STATUS_CLASS = {
+  not_uploaded: 'bg-orange-100 text-orange-700',
+  pending_review: 'bg-blue-100 text-blue-700',
+  approved: 'bg-green-100 text-green-700',
+  rejected: 'bg-red-100 text-red-700',
+}
+
 const STATUS_COLORS = {
   reserved: 'bg-blue-100 text-blue-700',
   paid: 'bg-orange-100 text-orange-700',
@@ -192,6 +207,57 @@ export default function OrderDetail() {
       })
       .catch(() => {})
   }, [order?.instrument_id])
+
+  // #3164: 担保协议状态（顾客/员工同一接口；不需要协议的订单 required=false → 不渲染卡片）。
+  const [agreement, setAgreement] = useState(null)
+  useEffect(() => {
+    if (!orderId) return
+    let cancelled = false
+    const loadAgreement = async () => {
+      try {
+        const resp = await apiFetch(`${baseUrl}/orders/${orderId}/agreement`)
+        const result = await resp.json()
+        if (!cancelled && result.code === 20000 && result.data?.required) setAgreement(result.data)
+      } catch { /* 协议状态为附加区块：失败不影响订单详情其余内容 */ }
+    }
+    loadAgreement()
+    return () => { cancelled = true }
+  }, [orderId, baseUrl])
+
+  // #3164: 下载服务端生成的协议实例（weapp = downloadFile + openDocument；H5 = blob 新窗口）。
+  const downloadAgreement = async () => {
+    if (!orderId) return
+    const url = `${baseUrl}/orders/${orderId}/agreement/instance`
+    if (env.isMiniProgram) {
+      try {
+        const res = await Taro.downloadFile({
+          url,
+          header: token ? { Authorization: `Bearer ${token}` } : {},
+        })
+        await Taro.openDocument({ filePath: res.tempFilePath, showMenu: true })
+      } catch (e) {
+        dialog.toast('协议下载失败，请稍后重试')
+      }
+      return
+    }
+    try {
+      const resp = await apiFetch(url)
+      if (!resp.ok) throw new Error('download failed')
+      const blob = await resp.blob()
+      window.open(URL.createObjectURL(blob), '_blank', 'noopener')
+    } catch (e) {
+      dialog.toast('协议下载失败，请稍后重试')
+    }
+  }
+
+  // #3164: 独立页面（H5 react-router / weapp 原生页面），禁止同路由内切步骤（#2217）。
+  const openAgreementSign = () => {
+    if (env.isMiniProgram) {
+      Taro.navigateTo({ url: `/pages-weapp/agreement-sign/index?order_id=${orderId}` })
+    } else {
+      navigate(`/agreement-sign?order_id=${orderId}`)
+    }
+  }
 
   const handlePay = () => {
     navigate(`/payment?type=rent&id=${orderId}`, { replace: true })
@@ -388,6 +454,9 @@ export default function OrderDetail() {
   const status = order.status || ''
   const statusLabel = STATUS_LABELS[status] || status
   const statusColor = STATUS_COLORS[status] || 'bg-gray-100'
+  // #3164: 担保协议状态徽标（not_required 不渲染卡片）
+  const agreementStatusLabel = AGREEMENT_STATUS_LABELS[agreement?.status] || ''
+  const agreementStatusClass = AGREEMENT_STATUS_CLASS[agreement?.status] || 'bg-gray-100 text-gray-600'
   // Shipping fee is filled by staff at dispatch (#1541); shown only from
   // shipped state onwards, hidden at order time — #1570.
   const pbShippingFee = Number(order.pricing_breakdown?.shipping_fee || 0)
@@ -545,6 +614,44 @@ export default function OrderDetail() {
         orderId={order.id}
         paidAt={order.paid_at}
       />
+
+      {/* 担保协议（#3164）：状态 + 下载实例 + 承租人上传签字件（员工只读，无上传入口） */}
+      {agreement && (
+        <View className="bg-white mx-4 mt-3 rounded-2xl shadow-sm p-4">
+          <View className="flex items-center justify-between mb-1">
+            <Text className="text-base font-black text-black">{t('担保协议')}</Text>
+            <Text className={`text-xs px-3 py-1 rounded-full font-black flex-shrink-0 ${agreementStatusClass}`}>
+              {agreementStatusLabel}
+            </Text>
+          </View>
+          <Text className="text-xs text-zinc-500" style={{ lineHeight: '18px' }}>
+            {agreement.message || t('请下载协议、由担保人签字后上传扫描件')}
+          </Text>
+          {agreement.status === 'rejected' && agreement.agreement?.reject_reason && (
+            <Text className="text-xs text-red-600 mt-1" style={{ lineHeight: '18px' }}>
+              {t('驳回原因：')}{agreement.agreement.reject_reason}
+            </Text>
+          )}
+          <View style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+            <Button
+              data-testid="agreement-download"
+              onClick={downloadAgreement}
+              style={{ width: '100%', margin: 0, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FDF4E7', color: '#915F38', fontWeight: 900, borderRadius: 12, border: 'none', fontSize: 14 }}
+            >
+              {t('下载协议')}
+            </Button>
+            {!isStaff && agreement.status !== 'approved' && (
+              <Button
+                data-testid="agreement-upload-entry"
+                onClick={openAgreementSign}
+                style={{ width: '100%', margin: 0, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#3f3f46', color: '#FFFFFF', fontWeight: 900, borderRadius: 12, border: 'none', fontSize: 14 }}
+              >
+                {t('上传签字件')}
+              </Button>
+            )}
+          </View>
+        </View>
+      )}
 
       {/* Fee Info */}
       <View className="bg-white mx-4 mt-3 rounded-2xl shadow-sm p-4">

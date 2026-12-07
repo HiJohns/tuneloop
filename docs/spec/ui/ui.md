@@ -1366,6 +1366,19 @@ API 来源：
 - 费用信息：日租金、租期天数、分级计价明细、押金、物流费、逾期费
 - 结算明细（已完成订单）：原始租金、实收租金、实际天数、可退现金、退款方式/状态
 - 订单日志：时间线视图（下单 → 付款 → 发货 → 租赁中 → 归还 → 结算确认）
+- **担保协议卡片（#3164）**：状态标签（待签署 / 待审核 / 已通过 / 已驳回）+ 「下载协议」+ 顾客侧「上传签字件」；驳回时展示驳回原因。`required=false` 的订单不渲染该卡片。
+
+**担保协议卡片（#3164，顾客与员工同源、控件按角色收口）**：
+
+| 角色 | 状态 | 展示 | 控件 |
+|------|------|------|------|
+| 顾客 | `not_uploaded` / `rejected` | 状态标签 + 后端 `message`（驳回含原因） | 下载协议、上传签字件 |
+| 顾客 | `pending_review` | 状态标签 + 「审核中」文案 | 下载协议、上传签字件（重新上传） |
+| 顾客 | `approved` | 状态标签 | 下载协议 |
+| 员工 | 任意 | 状态标签 | 下载协议（**无上传入口**） |
+
+- 上传入口跳转独立页（H5 `/agreement-sign?order_id=…`；weapp `pages-weapp/agreement-sign/index`），禁止在详情页内切步骤（#2217）。
+- 文案只消费后端 `message`（唯一 owner），页面不得自写门禁中文串。
 
 **状态按钮**:
 
@@ -1492,6 +1505,55 @@ API 来源：
 
 **生成时机**: 支付完成后自动生成
 
+> **与 §2.15a/2.15b 担保协议的区别（#3164）**：本节是支付后系统生成的电子合同/凭证（`ElectronicContract`，`contract_url` + `contract_number`，只读展示）；担保协议是**支付前**由担保人签字、员工审核的合规链路（模板 → 实例 → 扫描件 → 审核 → 门禁），两者数据模型与状态机互不复用。
+
+
+---
+
+### 2.15a 担保协议签署（顾客）
+
+**路由**: `/agreement-sign?order_id=…`（H5）/ `pages-weapp/agreement-sign/index?order_id=…`（weapp）
+**组件**: `frontend-mobile/src/pages/AgreementSign.jsx`（薄壳：`pages/agreement-sign/index.tsx`、`pages-weapp/agreement-sign/index.tsx`）
+
+**权限**: 需要登录；仅订单承租人可上传
+
+**入口**: 订单详情「担保协议」卡片 →「上传签字件」；支付/发货被 `40330` 拦截时的「去签署」
+
+**展示项**:
+- 协议状态（待签署 / 待审核 / 已通过 / 已驳回）与服务端提示文案
+- 驳回原因（`rejected` 时）
+- 已选择的签字件文件名
+
+**状态按钮**:
+
+| 操作 | 控件 | 行为 |
+|------|------|------|
+| 下载协议 | `下载协议` | `GET /orders/:id/agreement/instance`（weapp：`downloadFile` + `openDocument`；H5：blob 新窗口） |
+| 选择签字件 | `选择签字件` | weapp：`chooseMessageFile`（pdf/jpg/png）；H5：运行期隐式 `input[type=file]`（不上屏、不进 JSX） |
+| 提交签字件 | `提交签字件`（未选文件时置灰） | `POST /orders/:id/agreement/signed` → `pending_review` |
+
+---
+
+### 2.15b 担保协议审核（员工，PC）
+
+**路由**: `/agreement/reviews`
+**组件**: `frontend-pc/src/pages/admin/agreement/AgreementReview.jsx`
+**权限**: `order:update` + 租户作用域（后端 `ExplicitTenantScope`）
+
+**展示项**: 订单号、顾客、乐器 SN/类别、押金档、上传时间、上传次数、状态
+
+**操作**: 预览签字件（现有媒体静态路由）/ 下载协议实例（`fetchBlob`）/ 通过 / 驳回（`Input.TextArea` 原因**必填**，前端先校验、后端再复核 `400/40002`）
+
+**模板管理页**: `/system/agreement-templates`（`banner:manage`）——列表（版本/适用范围/启用态/上传人/时间）+ 上传 `.docx`（≤20MB，未启用草稿）+ 启用（同范围旧版自动停用）+ 停用 + 下载原模板。
+
+---
+
+### 2.15c 协议门禁交互（40330）
+
+- **触发点**：支付（`POST /orders/:id/pay`、`POST /pay/prepay`）与发货（`PUT /warehouse/orders/:id/shipping`）在协议未 `approved` 时返回 `403 / 40330`。
+- **顾客侧（支付页）**：`code === 40330` → **页内对话框**（标题「请先签署担保协议」+ 后端 `message` + 「去签署」/「取消」），**禁止全局跳转**（对齐 #3004 口径）；「去签署」为显式用户动作，跳 `/agreement-sign?order_id=…`。
+- **员工侧（发货页）**：`40330` → 对话框展示后端 message（顾客尚未完成签署），不得吞错或改写成通用「发货失败」。
+- **文案 owner**：全部中文文案由后端 `message` 提供，前端只展示。
 
 ---
 

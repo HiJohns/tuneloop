@@ -63,6 +63,19 @@ func (f *fakeMediaStorage) Stat(_ context.Context, key string) (int64, bool, err
 	return int64(len(b)), true, nil
 }
 
+// Read 满足 MediaStorage（#3164 新增读取能力）。
+func (f *fakeMediaStorage) Read(_ context.Context, key string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.objects[key]
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	out := make([]byte, len(b))
+	copy(out, b)
+	return out, nil
+}
+
 func (f *fakeMediaStorage) GetURL(_ context.Context, key string) (string, error) {
 	return "/fake/" + key, nil
 }

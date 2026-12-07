@@ -3826,6 +3826,80 @@ POST /api/warehouse/orders/:id/assess-damage
 
 **说明**: 提交后订单状态变为 inspecting，创建 damage_report 记录
 
+### 6.18 担保协议（#3164）
+
+> 与 §6.8「签署协议」（历史画押接口，未实现）以及 §2.15「电子合同」（支付后生成的
+> `ElectronicContract`）**不是同一业务**：本节是「模板 → 订单实例 → 担保人签字扫描件 →
+> 员工审核」的合规链路，数据落在 `agreement_templates` / `order_agreements` /
+> `agreement_review_logs` 三张表。
+
+#### 6.18.1 状态机
+
+`agreement_status` ∈ `not_required` | `not_uploaded` | `pending_review` | `approved` | `rejected`
+
+| 状态 | 含义 | 来源 |
+|------|------|------|
+| `not_required` | 该订单没有适用的启用模板（**派生值，不落库**） | 无 `is_enabled` 模板匹配 `deposit_tier` |
+| `not_uploaded` | 需要协议，承租人尚未上传签署件 | 无 `order_agreements` 行 |
+| `pending_review` | 已上传签署件，等待员工审核 | 上传 / 重新上传 |
+| `approved` | 审核通过（可支付、可发货） | 员工通过 |
+| `rejected` | 审核驳回（需按原因重新上传） | 员工驳回 |
+
+- **重复上传幂等**：同一订单恒一行（`order_agreements.order_id` 唯一）；每次上传
+  `upload_count++` 并写一条 `agreement_review_logs(action=upload)`；`approved` 后再上传回到
+  `pending_review`（原审核结论作废，留痕由日志承载）。
+- **模板版本冻结**：订单首次触达（下载实例 / 上传签署件）即冻结 `template_id` +
+  `template_version` + 快照；之后启用新版本不影响该订单。
+- **门禁（业务码 `40330`）**：`required && status != approved` 时禁止支付与发货。与
+  `40310`（下单身份）、`40320`（支付分档位）并列。取消/超时等非在途状态订单不要求协议。
+
+#### 6.18.2 端点
+
+| # | 方法与路径 | 权限 | 说明 |
+|---|-----------|------|------|
+| 1 | `GET /api/admin/agreement-templates` | `banner:manage` | 模板列表（含历史版本与启用态） |
+| 2 | `POST /api/admin/agreement-templates` | `banner:manage` | multipart（`file` + `scope_value` + `title`），落库为**未启用草稿**，版本自增 |
+| 3 | `POST /api/admin/agreement-templates/:id/enable` | `banner:manage` | 单事务停同范围旧版本 + 启用本版本 |
+| 4 | `POST /api/admin/agreement-templates/:id/disable` | `banner:manage` | 停用（历史只读，不删行） |
+| 5 | `GET /api/admin/agreement-templates/:id/file` | `banner:manage` | 下载原模板（留痕） |
+| 6 | `GET /api/orders/:id/agreement` | 登录（顾客本人 / 员工按租户） | 状态载荷：`required` / `status` / `message` / `can_pay` / 模板 / 协议行 |
+| 7 | `GET /api/orders/:id/agreement/instance` | 同上 | 下载**服务端生成的实例 docx**（首次生成即持久化 + 记 sha256） |
+| 8 | `POST /api/orders/:id/agreement/signed` | 同上（仅承租人） | multipart `file`：PDF/JPEG/PNG ≤10MB，回到 `pending_review` |
+| 9 | `GET /api/agreements/pending-review` | `order:update` + 租户作用域 | 员工待审队列（本租户） |
+| 10 | `POST /api/orders/:id/agreement/review` | `order:update` + 租户作用域 | `{decision: approve|reject, reason}`，驳回必填原因 |
+
+**模板上传校验（失败显式 400，禁止静默）**：
+
+- 扩展名必须 `.docx`（大小写不敏感）；`≤20MB`；zip 内必须含 `word/document.xml`；
+- 必须包含必需占位符 `{{order_no}}`、`{{customer_name}}`（缺失 → `400/40003` + `missing_tokens`）；
+- `.pdf` / `.doc` / `.exe` 一律拒绝并提示另存为 `.docx`。
+
+**签署件上传校验**：以 magic 字节判定类型（`http.DetectContentType`），只接受
+`application/pdf` / `image/jpeg` / `image/png`；`≤10MB`；页数不做服务端上限（无 PDF 解析依赖）。
+
+#### 6.18.3 占位符词表（模板 token）
+
+`{{order_no}}`、`{{customer_name}}`、`{{customer_phone}}`、`{{instrument_sn}}`、
+`{{instrument_category}}`、`{{lease_term}}`、`{{start_date}}`、`{{end_date}}`、
+`{{monthly_rent}}`、`{{deposit_amount}}`、`{{deposit_tier_label}}`、`{{guarantor_names}}`、
+`{{guarantor_phones}}`、`{{tenant_name}}`、`{{generated_at}}`。
+
+- 金额格式 `¥1,234.56`；日期 `YYYY-MM-DD`；无担保人时 `（无）`。
+- **未知占位符原样保留**（不静默删除），服务端日志记录未解析清单。
+- Word 常把占位符拆到多个 `<w:t>`（run 拆分），渲染按**段落级文本**拼接后替换，跨 run 同样生效。
+
+#### 6.18.4 错误码
+
+| HTTP | code | 场景 |
+|------|------|------|
+| 400 | `40002` | 参数缺失/非法（如审核结论非法、驳回未填原因） |
+| 400 | `40003` | 文件类型/大小/必需占位符/zip 结构不合法 |
+| 403 | `40330` | 协议未通过审核（`data.reason=agreement_not_approved`、`data.agreement_status`） |
+| 403 | `40300` | 无权审核（顾客调用审核接口）/ 非承租人上传 |
+| 404 | `40400` | 订单不存在、无权访问该订单、无待审协议 |
+
+---
+
 ## 七、维保服务模块
 
 > ⚠️ **遗留维保模块（废弃公告）**：§7.1-§7.7 与 §9.13-§9.15 为旧的维保工单（maintenance ticket/worker/session）体系，**已决定废弃（#1888 R6，清理见 #1886）**。以下契约与实现存在多处偏差（枚举大小写/字段名/响应层级，明细见 #1886），仅存档参考，勿用于新开发。租赁乐器维修见 §7.9-§7.11，客户维修工单 v3 见 §7.12-§7.14。
