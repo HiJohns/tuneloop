@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3156,
+  "build": "1.0.8f679f4f7895",
+  "commit": "8f679f4f7895d81f2ddcf8f59a8debd309a68aa0",
+  "dirty": false,
+  "plan_sha256": "820feab9b466aeb2b75b700cc89ecee93b862300cac1ca8022551c4ce07e8e36",
+  "tooling_commit": "0efb1daa4d7e8ba497d2eb6efdfa6c08bd94417f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3156.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3156/R1-replay-dryrun.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DRYRUN_AUTHORITY_ORGS=3`、`DRYRUN_BEFORE_ROLE_USER=1`、`DRYRUN_BEFORE_ROLES_COUNT=0`、`DRYRUN_CHANGED=1`、`DRYRUN_AFTER_ROLE_MERCHANT_STAFF=1`、`DRYRUN_AFTER_ROLES_COUNT=4`、`DRYRUN_AFTER_HAS_MERCHANT_STAFF=1`、`DRYRUN_AFTER_X_OBSOLETE=1`、`DRYRUN_PERSISTED=0`、`R1_OK=1`；末行 `RESULT: PASS`",
+      "actual": "DRYRUN_AUTHORITY_ORGS=3; DRYRUN_BEFORE_ROLE_USER=1; DRYRUN_BEFORE_ROLES_COUNT=0; DRYRUN_CHANGED=1; DRYRUN_AFTER_ROLE_MERCHANT_STAFF=1; DRYRUN_AFTER_ROLES_COUNT=4; DRYRUN_AFTER_HAS_MERCHANT_STAFF=1; DRYRUN_AFTER_X_OBSOLETE=1; DRYRUN_PERSISTED=0; R1_OK=1",
+      "expected": "10 个 token 全为期望值且 `R1_OK` 为 1",
+      "negative": "dry-run 落库 → `DRYRUN_PERSISTED` 取 1、`R1_OK` 取 0；镜像漏 `merchant_staff` → `DRYRUN_AFTER_HAS_MERCHANT_STAFF` 取 0；`member` 当授权 → `DRYRUN_AFTER_ROLES_COUNT` 取 5",
+      "negative_result": "未触发：dry-run 在同一事务内跑完迁移后整体回滚，重读库内 Y 仍为 `USER`、X 仍 `active`、staff 行仍在 X（DRYRUN_PERSISTED=0）；after 侧 `role=merchant_staff`、roles 4 项且含 `merchant_staff`（`customer` 已被 FilterKnownRoleCodes 丢弃，故不是 5），说明镜像来自 IAM 权威而不是 `member` 关系。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3156.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3156/R2-replay-apply-idempotent.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `APPLY1_CHANGED=1`、`APPLY1_AUDIT_ROWS=1`、`APPLY1_ROLE_MERCHANT_STAFF=1`、`APPLY1_ROLES_COUNT=4`、`APPLY1_X_OBSOLETE=1`、`APPLY1_MM_ON_Y=1`、`APPLY1_MM_ON_X=0`、`APPLY2_CHANGED=0`、`APPLY2_AUDIT_ROWS=1`、`APPLY2_UPDATED_AT_UNCHANGED=1`、`R2_OK=1`；末行 `RESULT: PASS`",
+      "actual": "APPLY1_CHANGED=1; APPLY1_AUDIT_ROWS=1; APPLY1_ROLE_MERCHANT_STAFF=1; APPLY1_ROLES_COUNT=4; APPLY1_X_OBSOLETE=1; APPLY1_MM_ON_Y=1; APPLY1_MM_ON_X=0; APPLY2_CHANGED=0; APPLY2_AUDIT_ROWS=1; APPLY2_UPDATED_AT_UNCHANGED=1; R2_OK=1",
+      "expected": "11 个 token 全为期望值且 `R2_OK` 为 1",
+      "negative": "第二次仍写库 → `APPLY2_UPDATED_AT_UNCHANGED` 取 0；重放写第二条审计 → `APPLY2_AUDIT_ROWS` 取 2；staff 行未迁移 → `APPLY1_MM_ON_X` 取 1",
+      "negative_result": "未触发：第二次 apply 的语义比较判为无变化并整体回滚，`users.updated_at` 与第一次逐字相同（APPLY2_UPDATED_AT_UNCHANGED=1）、`ACCOUNT_MERGE` 仍 1 条（APPLY2_AUDIT_ROWS=1）；第一次 apply 后 merchant_members 已归属 Y（1/0）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3156.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3156/R3-fail-closed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `NOGRANT_MM_ON_X=1`、`NOGRANT_MM_ON_Y=0`、`NOGRANT_SKIPPED=1`、`NOGRANT_MERCHANT_STAFF=0`、`MEMBER_ONLY_GRANT=0`、`SELF_REPLAY_EXIT=1`、`EMPTY_SUB_EXIT=1`、`R3_OK=1`；末行 `RESULT: PASS`",
+      "actual": "NOGRANT_MM_ON_X=1; NOGRANT_MM_ON_Y=0; NOGRANT_SKIPPED=1; NOGRANT_MERCHANT_STAFF=0; MEMBER_ONLY_GRANT=0; SELF_REPLAY_EXIT=1; EMPTY_SUB_EXIT=1; R3_OK=1",
+      "expected": "8 个 token 全为期望值且 `R3_OK` 为 1",
+      "negative": "`member` 当授权 → `MEMBER_ONLY_GRANT` 取 1；空 authority 仍迁移 → `NOGRANT_MM_ON_X` 取 0；`from==to` 被放行 → `SELF_REPLAY_EXIT` 取 0",
+      "negative_result": "未触发：空 authority 与 member-only 两种输入下 staff 行都留在退役的 X（NOGRANT_MM_ON_X=1 / MEMBER_ONLY_GRANT=0），`from==to` 与空 `--from-iam-sub` 均在参数校验阶段被拒（exit 1），X 本地行缺失返回 `E_REPLAY_NO_LOCAL_USER` 且不建行。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3156.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3156/R4-cli-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CLI_DRYRUN_EXIT=0`、`CLI_AUTHORITY_ORGS=3`、`CLI_DRYRUN_CHANGED=1`、`CLI_IAM500_EXIT=1`、`CLI_IAM500_WRITES=0`、`CLI_NOAUTH_SKIPPED=1`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`R4_OK=1`；末行 `RESULT: PASS`",
+      "actual": "CLI_DRYRUN_EXIT=0; CLI_AUTHORITY_ORGS=3; CLI_DRYRUN_CHANGED=1; CLI_IAM500_EXIT=1; CLI_IAM500_WRITES=0; CLI_NOAUTH_SKIPPED=1; BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0; R4_OK=1",
+      "expected": "9 个 token 全为期望值且 `R4_OK` 为 1",
+      "negative": "IAM 失败降级为空 authority → `CLI_IAM500_EXIT` 取 0 或 `CLI_IAM500_WRITES` 取 1；`functional_roles` JSON 文本解析失败 → `CLI_AUTHORITY_ORGS` 取 0；编译失败 → `BUILD_EXIT` 非 0",
+      "negative_result": "未触发：CLI 走 `services.NewIAMClient().GetUserRelations` 读到 3 条关系（functional_roles 为 JSON 文本形态，CLI_AUTHORITY_ORGS=3）；fake IAM 500 时 exit 1 且库内零写入（CLI_IAM500_WRITES=0，未被降级成「无关系」）；200 但零关系时 exit 0 且 staff 未迁移（CLI_NOAUTH_SKIPPED=1）；`go build ./...` 与编译冒烟均 exit 0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3156.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3156/R5-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_LEDGER_SQL=1`、`DOC_ORDER_BEACONIAM_FIRST=1`、`DOC_PROD_WRITE_BAN=1`、`DOC_REPLAY_CMD=1`、`R5_OK=1`；末行 `RESULT: PASS`",
+      "actual": "DOC_LEDGER_SQL=1; DOC_ORDER_BEACONIAM_FIRST=1; DOC_PROD_WRITE_BAN=1; DOC_REPLAY_CMD=1; R5_OK=1",
+      "expected": "5 个 token 全为期望值且 `R5_OK` 为 1",
+      "negative": "章节缺只读 SQL / 顺序 / 禁写红线 → 对应 token 取 0、`R5_OK` 取 0",
+      "negative_result": "未触发：`docs/ops/user-cache-reconcile.md` §10 含 `audit_logs` + `action = 'ACCOUNT_MERGE'` + `from_iam_sub`/`to_iam_sub` 的只读导出 SQL、固定顺序（beaconiam#529 dry-run/apply 先于 tuneloop replay apply）、两条禁写红线与 replay 命令示例。",
+      "pass": true
+    }
+  ]
+}
