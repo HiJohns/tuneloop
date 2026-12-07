@@ -4,6 +4,8 @@
   "build": "1.0.34599304c393",
   "commit": "34599304c3933d86a52446a313c5c464552826c6",
   "dirty": false,
+  "plan_sha256": "776aba17fc734f46435cb4fa05e36552273abe4f8de922ce45506cee5952d069",
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
