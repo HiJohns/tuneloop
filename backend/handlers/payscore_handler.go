@@ -53,7 +53,7 @@ func (h *PayscoreHandler) creditPayload(order *models.Order) gin.H {
 		"risk_amount_cents":   order.CreditRiskAmountCents,
 		"service_order_no":    order.CreditServiceOrderNo,
 		"mock":                h.provider.IsMock(),
-		"requires_assessment": services.RequiresCreditApprovalForOrder(order.DepositTier, order.DepositCreditPath, orderDepositCents(order)),
+		"requires_assessment": services.RequiresCreditAssessment(order.DepositTier, order.DepositCreditPath, orderDepositCents(order), wechatpay.CreditAssessmentEnabled()),
 		// #2327 D0: 前端 openBusinessView 需要的拉起凭证与过期时间。
 		"credit_package": order.CreditPackage,
 		// #2352 F1: 评测页需提示「订单已创建，请在截止前完成评测与支付」。
@@ -91,6 +91,13 @@ func (h *PayscoreHandler) CreateAssessment(c *gin.Context) {
 	}
 	if order.UserID != localUserID {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该订单"})
+		return
+	}
+	// #3170：评测停用时整条链路不参与（不建单、不调 provider、不写库）。
+	// 短路点放在归属校验之后、档位谓词之前：三档（full/reduced/zero）返回同一口径，
+	// 不因档位差异落到「该订单无需信用评估」；也不向他人订单泄漏状态。
+	if !wechatpay.CreditAssessmentEnabled() {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "信用评测已停用"})
 		return
 	}
 	if !services.RequiresCreditApprovalForOrder(order.DepositTier, order.DepositCreditPath, orderDepositCents(&order)) {
@@ -208,6 +215,11 @@ func (h *PayscoreHandler) GetCreditStatus(c *gin.Context) {
 // refreshCreditState 在 pending 态向 provider 查询并推进状态机（幂等）。
 func (h *PayscoreHandler) refreshCreditState(ctx context.Context, order *models.Order) {
 	if h == nil || h.provider == nil || h.db == nil {
+		return
+	}
+	// #3170：评测停用时不向 provider 查询（GetCreditStatus 是唯一调用方，
+	// 单点短路，禁止在调用点另写判断）。
+	if !wechatpay.CreditAssessmentEnabled() {
 		return
 	}
 	if order.CreditState != services.CreditStatePending || order.CreditServiceOrderNo == "" {

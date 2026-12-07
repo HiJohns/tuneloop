@@ -17,6 +17,7 @@ import (
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
+	"tuneloop-backend/services/wechatpay"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -777,6 +778,11 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 	orderDeliveryAddress := buildOrderDeliveryAddress(req.DeliveryAddress)
 	startDateStr := req.StartDate
 	endDateStr := req.EndDate
+	// #3170：评测停用时下单不落 pending（整条评测链路不参与）；启用期与 develop 一致。
+	creditState := ""
+	if wechatpay.CreditAssessmentEnabled() {
+		creditState = services.CreditStatePending
+	}
 	order := models.Order{
 		ID:                   uuid.New().String(),
 		TenantID:             effectiveTenantID,
@@ -789,7 +795,7 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 		Deposit:              models.FromYuan(deposit),
 		DepositTier:          depositTier,
 		DepositCreditPath:    creditPath,
-		CreditState:          services.CreditStatePending, // #2352 Rev.2 D1: 下单即进入评测流程
+		CreditState:          creditState, // #3170：启用期 pending（#2352 Rev.2 D1），停用期 ''
 		DepositFull:          centsPtr(fullDeposit),
 		DepositReduced:       reducedSnapshot(&lockedInstrument),
 		DepositWaived:        false,
@@ -979,8 +985,12 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 
 	// Build response
 	respData := gin.H{
-		"order_id":        order.ID,
-		"amount":          totalAmount,
+		"order_id": order.ID,
+		"amount":   totalAmount,
+		// #3170：下单响应下发评测需求位（停用恒 false），前端据此决定是否进入评测。
+		"requires_assessment": services.RequiresCreditAssessment(
+			order.DepositTier, order.DepositCreditPath, orderDepositCents(&order),
+			wechatpay.CreditAssessmentEnabled()),
 		"deposit":         deposit,
 		"deposit_tier":    depositTier,
 		"deposit_full":    fullDeposit,
@@ -1165,9 +1175,10 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 	tx := db.Begin()
 
 	type orderResult struct {
-		OrderID string  `json:"order_id"`
-		Amount  float64 `json:"amount"`
-		Status  string  `json:"status"`
+		OrderID            string  `json:"order_id"`
+		Amount             float64 `json:"amount"`
+		Status             string  `json:"status"`
+		RequiresAssessment bool    `json:"requires_assessment"` // #3170
 	}
 
 	var results []orderResult
@@ -1292,6 +1303,11 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 		startDateStr := item.StartDate
 		endDateStr := item.EndDate
 
+		// #3170：评测停用时不落 pending（两个下单入口同一口径）。
+		batchCreditState := ""
+		if wechatpay.CreditAssessmentEnabled() {
+			batchCreditState = services.CreditStatePending
+		}
 		order := models.Order{
 			ID:                   uuid.New().String(),
 			TenantID:             effectiveTenantID,
@@ -1304,7 +1320,7 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 			Deposit:              models.FromYuan(deposit),
 			DepositTier:          depositTier,
 			DepositCreditPath:    creditPath,
-			CreditState:          services.CreditStatePending, // #2352 Rev.2 D1
+			CreditState:          batchCreditState, // #3170：启用期 pending，停用期 ''
 			DepositFull:          centsPtr(fullDeposit),
 			DepositReduced:       reducedSnapshot(&lockedInstrument),
 			DepositWaived:        false,
@@ -1421,6 +1437,9 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 			OrderID: order.ID,
 			Amount:  orderAmount,
 			Status:  models.OrderStatusReserved,
+			RequiresAssessment: services.RequiresCreditAssessment(
+				order.DepositTier, order.DepositCreditPath, orderDepositCents(&order),
+				wechatpay.CreditAssessmentEnabled()),
 		})
 		totalAmount += orderAmount
 	}

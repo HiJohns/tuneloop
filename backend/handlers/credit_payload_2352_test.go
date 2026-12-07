@@ -17,6 +17,9 @@ import (
 )
 
 func TestCreditPayloadExposesPaymentDeadline_2352(t *testing.T) {
+	// #3170：requires_assessment 由「档位谓词 + 评测开关」共同决定；
+	// 本用例表达启用期语义（停用 → false 由 R3/R5 承接）。
+	t.Setenv("PAYSCORE_ENFORCE", "true")
 	deadline := time.Date(2026, 11, 15, 12, 36, 30, 0, time.UTC)
 	order := &models.Order{
 		ID:                "b1894517-3706-4e96-b79b-731170b6b351",
