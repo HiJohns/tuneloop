@@ -1,7 +1,7 @@
 {
   "issue": 3168,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3168/tmp/pre-ready-3168.nreZd4/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3168/tmp/pre-ready-3168.4xVLyP/plan.md",
   "plan_sha256": "776aba17fc734f46435cb4fa05e36552273abe4f8de922ce45506cee5952d069",
   "config_sha": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
   "provenance": {
@@ -9,8 +9,8 @@
     "commit": "34599304c3933d86a52446a313c5c464552826c6",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3168.md",
-  "timestamp": "20261207-205937",
+  "summary": "tmp/work-summary-final.md",
+  "timestamp": "20261207-211207",
   "checks": [
     {
       "id": "P1",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=0ff65b20ebe2a2eb29b08c44210eb47271648e05"
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (0ff65b20ebe2a2eb29b08c44210eb47271648e05)"
     },
     {
       "id": "P15",
