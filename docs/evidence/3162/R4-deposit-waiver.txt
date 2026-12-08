@@ -1,9 +1,9 @@
-# build=1.0.8898a21e0c96 # commit=8898a21e0c96a5f9161471cc92ca4e2ddb856be3 # dirty=false
-# FIX_REF=8898a21e0c96a5f9161471cc92ca4e2ddb856be3
+# build=1.0.f7b2d1de90b7 # commit=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e # dirty=false
+# FIX_REF=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e
 # #3162 R4：免押资格去掉学生/教师维度（保留实名 + 第二证件已审核）
-# WAIVER --- PASS: TestSecondDocRetire3162Waiver (1.50s)
+# WAIVER --- PASS: TestSecondDocRetire3162Waiver (1.72s)
 # WAIVER PASS
-# WAIVER ok  	tuneloop-backend/handlers	2.631s
+# WAIVER ok  	tuneloop-backend/handlers	4.013s
 # go test ./handlers -run '^TestSecondDocRetire3162Waiver$' exit=0
 # OK WAIVER_WORK_TYPE_ELIGIBLE=1
 WAIVER_WORK_TYPE_ELIGIBLE=1

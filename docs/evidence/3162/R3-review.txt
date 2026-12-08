@@ -1,9 +1,9 @@
-# build=1.0.8898a21e0c96 # commit=8898a21e0c96a5f9161471cc92ca4e2ddb856be3 # dirty=false
-# FIX_REF=8898a21e0c96a5f9161471cc92ca4e2ddb856be3
+# build=1.0.f7b2d1de90b7 # commit=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e # dirty=false
+# FIX_REF=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e
 # #3162 R3：second_doc approve 只置认证态，类型为历史只读
-# REVIEW --- PASS: TestSecondDocRetire3162Review (4.30s)
+# REVIEW --- PASS: TestSecondDocRetire3162Review (6.49s)
 # REVIEW PASS
-# REVIEW ok  	tuneloop-backend/handlers	5.643s
+# REVIEW ok  	tuneloop-backend/handlers	10.415s
 # go test ./handlers -run '^TestSecondDocRetire3162Review$' exit=0
 # OK REVIEW_APPROVE_NO_TYPE_CODE=20000
 REVIEW_APPROVE_NO_TYPE_CODE=20000

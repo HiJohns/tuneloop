@@ -1,5 +1,5 @@
-# build=1.0.8898a21e0c96 # commit=8898a21e0c96a5f9161471cc92ca4e2ddb856be3 # dirty=false
-# FIX_REF=8898a21e0c96a5f9161471cc92ca4e2ddb856be3
+# build=1.0.f7b2d1de90b7 # commit=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e # dirty=false
+# FIX_REF=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e
 # #3162 R8：文档与词典口径同步（退役表述 0 处残留）
 # OK DOC_FEATURES_RETIRED=1
 DOC_FEATURES_RETIRED=1
