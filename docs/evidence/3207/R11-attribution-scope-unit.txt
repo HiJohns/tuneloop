@@ -1,9 +1,9 @@
-# build=1.0.f4343a17e428 # commit=f4343a17e4287de14231d2a9fc35af2f6feb88dd # dirty=false
-# FIX_REF=f4343a17e4287de14231d2a9fc35af2f6feb88dd
+# build=1.0.8b481bb24c72 # commit=8b481bb24c727d00af20986034236e8df8c784f0 # dirty=false
+# FIX_REF=8b481bb24c727d00af20986034236e8df8c784f0
 # #3207 R11：归属判定单元语义（主行同序 / 作用域 / 影子行 / 空作用域 / 回退）
-# R11 --- PASS: TestSiteTransferAttribution3207R11 (0.17s)
+# R11 --- PASS: TestSiteTransferAttribution3207R11 (0.26s)
 # R11 PASS
-# R11 ok  	tuneloop-backend/handlers	0.975s
+# R11 ok  	tuneloop-backend/handlers	1.355s
 # go test ./handlers -run '^TestSiteTransferAttribution3207R11$' exit=0
 # OK R11_SITE_PRIMARY_ORDER=1
 R11_SITE_PRIMARY_ORDER=1

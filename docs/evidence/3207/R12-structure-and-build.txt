@@ -1,10 +1,12 @@
-# build=1.0.f4343a17e428 # commit=f4343a17e4287de14231d2a9fc35af2f6feb88dd # dirty=false
-# FIX_REF=f4343a17e4287de14231d2a9fc35af2f6feb88dd
+# build=1.0.8b481bb24c72 # commit=8b481bb24c727d00af20986034236e8df8c784f0 # dirty=false
+# FIX_REF=8b481bb24c727d00af20986034236e8df8c784f0
 # #3207 R12：结构断言（两处排序同序 / 两段作用域）+ go build + 编译冒烟
 # extracted membershipAttributionOrg body=47 lines
 # extracted primarySiteMemberForUser body=24 lines
-# site ORDER BY (normalized): created_at ASC, created_at ASC
-# primary ORDER BY (normalized): created_at ASC, created_at ASC
+# site ORDER BY (normalized): sites.created_at ASC, site_members.created_at ASC
+# primary ORDER BY (normalized): sites.created_at ASC, site_members.created_at ASC
+# site ORDER BY (swapped, normalized): site_members.created_at ASC, sites.created_at ASC
+# swap detection (swapped != primary): 1
 # go build ./... exit=0
 # go test ./handlers -run '^$' (compile smoke) exit=0
 # OK R12_STATIC_SITE_ORDER=1

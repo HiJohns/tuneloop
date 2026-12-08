@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3207,
-  "build": "1.0.f4343a17e428",
-  "commit": "f4343a17e4287de14231d2a9fc35af2f6feb88dd",
+  "build": "1.0.8b481bb24c72",
+  "commit": "8b481bb24c727d00af20986034236e8df8c784f0",
   "dirty": false,
   "checks_applied": [
     "light-heavy.md",
@@ -62,10 +62,10 @@
         "docs/evidence/3207/R12-structure-and-build.txt"
       ],
       "assert": "退出码 0 + token 对账 + 两条命令退出码相等；产物含 R12_STATIC_SITE_ORDER=1、R12_STATIC_PRIMARY_ORDER=1、R12_STATIC_SITE_SCOPE=1、R12_STATIC_MERCHANT_SCOPE=1、R12_BUILD_EXIT=0、R12_SMOKE_EXIT=0、R12_OK=1",
-      "actual": "R12_STATIC_SITE_ORDER=1 R12_STATIC_PRIMARY_ORDER=1 R12_STATIC_SITE_SCOPE=1 R12_STATIC_MERCHANT_SCOPE=1 R12_BUILD_EXIT=0 R12_SMOKE_EXIT=0 R12_OK=1; VERIFY: PASS",
+      "actual": "R12_STATIC_SITE_ORDER=1 R12_STATIC_PRIMARY_ORDER=1 R12_STATIC_SITE_SCOPE=1 R12_STATIC_MERCHANT_SCOPE=1 R12_BUILD_EXIT=0 R12_SMOKE_EXIT=0 R12_OK=1; normalized site=primary='sites.created_at ASC, site_members.created_at ASC'; swapped normalized='site_members.created_at ASC, sites.created_at ASC' (swap_detection=1); VERIFY: PASS",
       "expected": "R12_STATIC_SITE_ORDER=1、R12_STATIC_PRIMARY_ORDER=1、R12_STATIC_SITE_SCOPE=1、R12_STATIC_MERCHANT_SCOPE=1、R12_BUILD_EXIT=0、R12_SMOKE_EXIT=0、R12_OK=1",
       "negative": "两处排序字符串不一致、任一 SQL 缺作用域、编译或冒烟非 0 → FAIL",
-      "negative_result": "probe A rewrote only the site ORDER BY -> 归一化后两处表达式不同 -> R12_STATIC_SITE_ORDER=0（生成期首版 runner 也因归一化缺陷在 probes 前判红，已修正并在 fix commit 内重生成证据）",
+      "negative_result": "swapped the two ORDER BY keys in user_staff.go (s.created_at, sm.created_at -> sm.created_at, s.created_at) -> R12_STATIC_SITE_ORDER=0 R12_OK=0, runner exit 1 (round-2 red proof, source reverted, tmp/r12-redproof.log); probe A (rewrite only the site ORDER BY) also -> R12_STATIC_SITE_ORDER=0",
       "pass": true
     },
     {
@@ -82,5 +82,7 @@
       "negative_result": "n/a（既有用例组全绿；若有组非 0，对应 R13_<group>_EXIT != 0 且 R13_OK=0）",
       "pass": true
     }
-  ]
+  ],
+  "plan_sha256": "037642a19d29131fbfa708fbe51d46b30642be23d9164896eaefb831fe6acdbc",
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05"
 }
