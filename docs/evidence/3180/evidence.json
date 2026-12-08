@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "issue": 3180,
+  "build": "1.0.c2f09f6e1371",
+  "commit": "c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0",
+  "dirty": false,
+  "plan_sha256": "be94e368e3dc650dfcada33e6447a2bd68c1835789db14d468f52ccc2bd6a080",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3180.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3180/R1-attribution-missing.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + 定向用例 PASS；产物含 `R1_HTTP=400`、`R1_CODE=40002`、`R1_MSG=1`、`R1_IAM_WRITES=0`、`R1_LOCAL_UNCHANGED=1`、`R1_CRITICAL=0`、`R1_OK=1`",
+      "actual": "R1_HTTP=400; R1_CODE=40002; R1_MSG=1; R1_IAM_WRITES=0; R1_LOCAL_UNCHANGED=1; R1_CRITICAL=0; R1_OK=1",
+      "expected": "R1_HTTP=400; R1_CODE=40002; R1_MSG=1; R1_IAM_WRITES=0; R1_LOCAL_UNCHANGED=1; R1_CRITICAL=0; R1_OK=1",
+      "negative": "仍 500/`code=50000`，或 IAM 写调用 ≥1，或本地被改写，或出现 `[CRITICAL]` → FAIL",
+      "negative_result": "未触发：归属缺失账号（users.org_id=orgStale、site_members/merchant_members 皆 0 行、iam_sub 非空）改网点返回 400 code=40002，IAM bind/unbind/template 调用 0 次，users.org_id 与 site_members 均未变，日志无 [CRITICAL]。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3180.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3180/R2-membership-authority.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + 定向用例 PASS；产物含 `R2_HTTP=200`、`R2_SITE_MOVED=1`、`R2_UNBIND_ORG_MATCH=1`、`R2_UNBIND_STALE_ORG=0`、`R2_USERS_ORG=1`、`R2_OK=1`",
+      "actual": "R2_HTTP=200; R2_SITE_MOVED=1; R2_UNBIND_ORG_MATCH=1; R2_UNBIND_STALE_ORG=0; R2_USERS_ORG=1; R2_OK=1",
+      "expected": "R2_HTTP=200; R2_SITE_MOVED=1; R2_UNBIND_ORG_MATCH=1; R2_UNBIND_STALE_ORG=0; R2_USERS_ORG=1; R2_OK=1",
+      "negative": "unbind 发往漂移缓存组织、或本地未迁移 → FAIL",
+      "negative_result": "未触发：主成员行迁到 B；unbind 发往派生 orgA（缓存 orgStale 未出现在任何 IAM 调用）；bind 发往 orgB；users.org_id 更新为 orgB。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3180.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3180/R3-merchant-direct-staff.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + 定向用例 PASS；产物含 `R3_HTTP=200`、`R3_UNBIND_ORG_MERCHANT=1`、`R3_SITE_ROW=1`、`R3_OK=1`",
+      "actual": "R3_HTTP=200; R3_UNBIND_ORG_MERCHANT=1; R3_SITE_ROW=1; R3_OK=1",
+      "expected": "R3_HTTP=200; R3_UNBIND_ORG_MERCHANT=1; R3_SITE_ROW=1; R3_OK=1",
+      "negative": "合法直属员工设网点被 40002 拦截、或未建成员行 → FAIL",
+      "negative_result": "未触发：仅 merchant_members(merchant_staff) 的账号设网点返回 200；unbind 发往商户组织（= tenant）；目标网点新增 site_members 行。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3180.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3180/R4-not-activated-local.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + 定向用例 PASS；产物含 `R4_HTTP=200`、`R4_IAM_WRITES=0`、`R4_SITE_ROW=1`、`R4_USERS_ORG=1`、`R4_OK=1`",
+      "actual": "R4_HTTP=200; R4_IAM_WRITES=0; R4_SITE_ROW=1; R4_USERS_ORG=1; R4_OK=1",
+      "expected": "R4_HTTP=200; R4_IAM_WRITES=0; R4_SITE_ROW=1; R4_USERS_ORG=1; R4_OK=1",
+      "negative": "无 IAM 账号被 40002 阻断、或发起 IAM 调用 → FAIL",
+      "negative_result": "未触发：iam_sub 为空的未激活行返回 200，IAM 写调用 0 次，目标网点新增成员行，users.org_id 更新为 orgB。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3180.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3180/R5-attribution-unit.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + 定向用例 PASS；产物含 `R5_SITE_ORG=1`、`R5_MERCHANT_ORG=1`、`R5_SHADOW_IGNORED=1`、`R5_MISSING=1`、`R5_EFFECTIVE_MEMBERSHIP_FIRST=1`、`R5_EFFECTIVE_FALLBACK=1`、`R5_OK=1`",
+      "actual": "R5_SITE_ORG=1; R5_MERCHANT_ORG=1; R5_SHADOW_IGNORED=1; R5_MISSING=1; R5_EFFECTIVE_MEMBERSHIP_FIRST=1; R5_EFFECTIVE_FALLBACK=1; R5_OK=1",
+      "expected": "R5_SITE_ORG=1; R5_MERCHANT_ORG=1; R5_SHADOW_IGNORED=1; R5_MISSING=1; R5_EFFECTIVE_MEMBERSHIP_FIRST=1; R5_EFFECTIVE_FALLBACK=1; R5_OK=1",
+      "negative": "影子行被判归属、`effectiveOrgID` 仍缓存优先、缺失被判成有归属 → FAIL",
+      "negative_result": "未触发：site 成员命中 orgA；直属 merchant_staff 命中 tenant；仅影子行 site_member 判为无归属；无成员行时 found=false 且 effectiveOrgID 回退缓存值；nil UUID 归属下 effectiveOrgID 为空；有成员行时 effectiveOrgID 取成员派生值。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3180.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3180/R6-clear-site.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + 定向用例 PASS；产物含 `R6_HTTP=400`、`R6_CODE=40002`、`R6_IAM_WRITES=0`、`R6_DERIVED_UNBIND=1`、`R6_OK=1`",
+      "actual": "R6_HTTP=400; R6_CODE=40002; R6_IAM_WRITES=0; R6_DERIVED_UNBIND=1; R6_OK=1",
+      "expected": "R6_HTTP=400; R6_CODE=40002; R6_IAM_WRITES=0; R6_DERIVED_UNBIND=1; R6_OK=1",
+      "negative": "归属缺失仍 unbind 缓存组织、或清空用漂移组织 → FAIL",
+      "negative_result": "未触发：子例 1（归属缺失）返回 400 40002 且 IAM 0 写、users.org_id 不变；子例 2（成员行 orgA + 缓存 orgStale）返回 200，unbind 发往 orgA 而非 orgStale。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3180.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3180/R7-build-smoke.txt"
+      ],
+      "assert": "exit 0 + 两条命令退出码相等；产物含 `R7_BUILD_EXIT=0`、`R7_SMOKE_EXIT=0`、`R7_OK=1`",
+      "actual": "R7_BUILD_EXIT=0; R7_SMOKE_EXIT=0; R7_OK=1",
+      "expected": "R7_BUILD_EXIT=0; R7_SMOKE_EXIT=0; R7_OK=1",
+      "negative": "编译或编译冒烟非 0 → FAIL",
+      "negative_result": "未触发：go build ./... 与 go test ./handlers -run '^$' 退出码均为 0（经 host 锁）。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3180.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3180/R8-residual-scan.txt"
+      ],
+      "assert": "exit 0 + 三组命中计数相等；产物含 `R8_TRANSFER_LEGACY_CALLS=0`、`R8_TRANSFER_MEMBERSHIP_CALLS=1`、`R8_GUARD_TOKEN=1`、`R8_OK=1`",
+      "actual": "R8_TRANSFER_LEGACY_CALLS=0; R8_TRANSFER_MEMBERSHIP_CALLS=1; R8_GUARD_TOKEN=1; R8_OK=1",
+      "expected": "R8_TRANSFER_LEGACY_CALLS=0; R8_TRANSFER_MEMBERSHIP_CALLS=1; R8_GUARD_TOKEN=1; R8_OK=1",
+      "negative": "调动仍调用 `effectiveOrgID(`、或守卫文案缺失 → FAIL",
+      "negative_result": "未触发：performSiteTransfer 函数体内 effectiveOrgID( 命中 0、membershipAttributionOrg( 命中 1、守卫文案命中 1（函数体 >20 行，提取成功）。",
+      "pass": true
+    }
+  ]
+}
