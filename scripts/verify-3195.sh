@@ -78,6 +78,33 @@ UNTRACK11=(
 )
 ALLOWLIST=(backend/uploads_prerelease docs/topics/iam/iam.md)
 
+# D3 fail-closed precondition: the 12 entries removed by this Issue (11 untracked
+# prepare links + the deleted multitodo.py). They must have been symlinks
+# (mode 120000) immediately BEFORE the removal commit, otherwise `git rm
+# --cached` would have taken real file content out of the index.
+REMOVED12=("${UNTRACK11[@]}" scripts/multitodo.py)
+
+precondition_symlinks() { # D3: fail closed (no artifact may stay PASS)
+  local ref path mode
+  ref="${VERIFY_PRECONDITION_REF:-}"
+  if [ -z "$ref" ]; then
+    ref="$(git log --format=%H --grep="^fix(issue-$ISSUE)" --reverse 2>/dev/null | head -1)"
+    if [ -n "$ref" ]; then
+      ref="${ref}^"
+    else
+      ref="HEAD"
+    fi
+  fi
+  for path in "${REMOVED12[@]}"; do
+    mode="$(git ls-tree "$ref" -- "$path" 2>/dev/null | awk '{print $1}')"
+    if [ "$mode" != "120000" ]; then
+      printf 'PRECONDITION_NOT_SYMLINK:%s (ref=%s mode=%s)\n' "$path" "$ref" "${mode:-absent}"
+      return 1
+    fi
+  done
+  return 0
+}
+
 artifact_path() {
   case "$1" in
     r1) printf '%s/R1-fresh-clone-prepare.txt\n' "$OUT_DIR" ;;
@@ -90,6 +117,17 @@ artifact_path() {
   esac
 }
 ART="$(artifact_path "$MODE")"
+
+# D3 guard runs for every subcommand: a non-symlink pre-removal entry means the
+# `git rm --cached` step could have destroyed real content, so fail closed.
+if ! precondition_symlinks; then
+  {
+    verify_lib_provenance "$ISSUE"
+    printf 'PRECONDITION=FAIL\n'
+    verify_lib_result fail
+  } > "$ART"
+  exit 1
+fi
 
 finish_artifact() { # append reconciliation + RESULT line
   local out rc
