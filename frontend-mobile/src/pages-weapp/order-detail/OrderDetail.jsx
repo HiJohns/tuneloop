@@ -54,6 +54,22 @@ const EVENT_LABELS = {
   transferred: t('已过户'),
 }
 
+// #3164: 担保协议（状态标签 + 下载实例 + 承租人上传入口；员工只读无上传）。
+// not_required 为派生值（无适用启用模板），后端不下发 required=true → 不渲染卡片。
+const AGREEMENT_STATUS_LABELS = {
+  not_uploaded: t('待签署'),
+  pending_review: t('待审核'),
+  approved: t('已通过'),
+  rejected: t('已驳回'),
+}
+
+const AGREEMENT_STATUS_STYLES = {
+  not_uploaded: { backgroundColor: '#ffedd5', color: '#c2410c' },
+  pending_review: { backgroundColor: '#dbeafe', color: '#1d4ed8' },
+  approved: { backgroundColor: '#dcfce7', color: '#15803d' },
+  rejected: { backgroundColor: '#fee2e2', color: '#b91c1c' },
+}
+
 const baseUrl = env.apiBaseUrl
 
 export default function OrderDetail() {
@@ -68,6 +84,8 @@ export default function OrderDetail() {
   const [logHasMore, setLogHasMore] = useState(false)
   const [showContract, setShowContract] = useState(false)
   const [receivePhotos, setReceivePhotos] = useState([])
+  // #3164: 担保协议状态（顾客/员工同一接口）
+  const [agreement, setAgreement] = useState(null)
 
   const token = getToken()
   const isStaff = (() => {
@@ -130,6 +148,40 @@ export default function OrderDetail() {
   useEffect(() => {
     loadOrder()
   }, [loadOrder])
+
+  // #3164: 担保协议状态（订单不需要协议时 required=false → 不渲染卡片）。
+  useEffect(() => {
+    if (!id) return
+    let cancelled = false
+    const loadAgreement = async () => {
+      try {
+        const resp = await apiFetch(`${baseUrl}/orders/${id}/agreement`)
+        const result = await resp.json()
+        if (!cancelled && result.code === 20000 && result.data?.required) setAgreement(result.data)
+      } catch { /* 协议为附加区块：失败不影响订单详情其余内容 */ }
+    }
+    loadAgreement()
+    return () => { cancelled = true }
+  }, [id, baseUrl])
+
+  // #3164: 下载服务端生成的协议实例（weapp：downloadFile + openDocument）。
+  const downloadAgreement = async () => {
+    if (!id) return
+    try {
+      const res = await Taro.downloadFile({
+        url: `${baseUrl}/orders/${id}/agreement/instance`,
+        header: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      await Taro.openDocument({ filePath: res.tempFilePath, showMenu: true })
+    } catch (e) {
+      dialog.toast(t('协议下载失败，请稍后重试'))
+    }
+  }
+
+  // #3164: 独立页面（weapp 原生页），禁止同路由内切步骤（#2217）。
+  const openAgreementSign = () => {
+    Taro.navigateTo({ url: `/pages-weapp/agreement-sign/index?order_id=${id}` })
+  }
 
   // Page-stack return (发货/收货/退款等操作后 navigateBack) does NOT remount —
   // reload the order so status/buttons reflect the latest state (#1665 教训).
@@ -469,6 +521,44 @@ export default function OrderDetail() {
             </View>
           </View>
         </View>
+
+        {/* 担保协议（#3164）：状态 + 下载实例 + 承租人上传签字件（员工只读，无上传入口） */}
+        {agreement && (
+          <View style={{ backgroundColor: '#fff', margin: 16, borderRadius: 16, padding: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+            <View style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <Text style={{ fontSize: 16, fontWeight: '900', color: '#000' }}>{t('担保协议')}</Text>
+              <Text style={[{ fontSize: 12, fontWeight: '900', padding: '2px 12px', borderRadius: 999 }, AGREEMENT_STATUS_STYLES[agreement.status] || { backgroundColor: '#f4f4f5', color: '#52525b' }]}>
+                {AGREEMENT_STATUS_LABELS[agreement.status] || ''}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 12, color: '#71717a', lineHeight: '18px' }}>
+              {agreement.message || t('请下载协议、由担保人签字后上传扫描件')}
+            </Text>
+            {agreement.status === 'rejected' && agreement.agreement?.reject_reason && (
+              <Text style={{ fontSize: 12, color: '#dc2626', lineHeight: '18px', marginTop: 4 }}>
+                {t('驳回原因：')}{agreement.agreement.reject_reason}
+              </Text>
+            )}
+            <View style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+              <View
+                data-testid="agreement-download"
+                onClick={downloadAgreement}
+                style={{ width: '100%', height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FDF4E7', borderRadius: 12 }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '900', color: '#915F38' }}>{t('下载协议')}</Text>
+              </View>
+              {!isStaff && agreement.status !== 'approved' && (
+                <View
+                  data-testid="agreement-upload-entry"
+                  onClick={openAgreementSign}
+                  style={{ width: '100%', height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#3f3f46', borderRadius: 12 }}
+                >
+                  <Text style={{ fontSize: 14, fontWeight: '900', color: '#fff' }}>{t('上传签字件')}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
 
         {/* Delivery Info (#1766: 移除物流子块，仅保留下单人+地址) */}
         <View style={{ backgroundColor: '#fff', margin: 16, borderRadius: 16, padding: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>

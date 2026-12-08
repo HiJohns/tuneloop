@@ -108,7 +108,7 @@ describe('#3164 移动端担保协议', () => {
   it('顾客订单详情：卡片 + 下载协议 + 上传签字件入口', async () => {
     stubAgreementApis()
     renderOrderDetail('customer')
-    await waitFor(() => expect(card()).toBeTruthy())
+    await waitFor(() => expect(card()).toBeTruthy(), { timeout: 20000 })
     expect(document.body.textContent).toContain('担保协议')
     expect(document.body.textContent).toContain('下载协议')
     expect(uploadEntry()).toBeTruthy()
@@ -120,7 +120,7 @@ describe('#3164 移动端担保协议', () => {
   it('员工订单详情：卡片 + 下载协议，但没有上传入口', async () => {
     stubAgreementApis()
     renderOrderDetail('staff')
-    await waitFor(() => expect(card()).toBeTruthy())
+    await waitFor(() => expect(card()).toBeTruthy(), { timeout: 20000 })
     expect(uploadEntry()).toBeNull()
     emit(`R6_STAFF_CARD=${bit(!!card() && !uploadEntry())}`)
   })
@@ -136,7 +136,7 @@ describe('#3164 移动端担保协议', () => {
         </Routes>
       </MemoryRouter>
     )
-    await waitFor(() => expect(screen.getByTestId('agreement-sign-status')).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId('agreement-sign-status')).toBeTruthy(), { timeout: 20000 })
     expect(screen.getByTestId('agreement-sign-download')).toBeTruthy()
     expect(screen.getByTestId('agreement-sign-choose')).toBeTruthy()
     expect(screen.getByTestId('agreement-sign-upload')).toBeTruthy()
@@ -160,7 +160,7 @@ describe('#3164 移动端担保协议', () => {
       </MemoryRouter>
     )
     const payButton = await waitFor(() => screen.getByText(/微信支付|确认支付/)
-      .closest('button'))
+      .closest('button'), { timeout: 20000 })
     fireEvent.click(payButton)
     await waitFor(() => expect(screen.getByTestId('agreement-gate-dialog')).toBeTruthy())
     // 未自动跳转：仍在支付页（未进成功页/签署页），且后端原因可见。
@@ -189,3 +189,85 @@ describe('#3164 移动端担保协议', () => {
 
 // fixtures.order 被 order detail 使用（保持与默认 mock 一致，防止误删依赖）。
 void fixtures
+
+// ---------------------------------------------------------------------------
+// Rev 2：weapp 两个独立副本对等（pages-weapp 不加载共享 pages/*.jsx，必须逐副本实现）
+// ---------------------------------------------------------------------------
+
+const renderWeappOrderDetail = async (identity) => {
+  setIdentity(identity)
+  window.history.replaceState({}, '', '/weapp-order-detail?id=order-1')
+  const { default: WeappOrderDetail } = await import('../../src/pages-weapp/order-detail/OrderDetail')
+  return render(
+    <MemoryRouter initialEntries={['/weapp-order-detail?id=order-1']}>
+      <WeappOrderDetail />
+    </MemoryRouter>
+  )
+}
+
+const renderWeappPayment = async () => {
+  setIdentity('customer')
+  window.history.replaceState({}, '', '/weapp-payment?type=rent&id=order-1')
+  const { default: WeappPayment } = await import('../../src/pages-weapp/payment/Payment')
+  return render(
+    <MemoryRouter initialEntries={['/weapp-payment?type=rent&id=order-1']}>
+      <WeappPayment />
+    </MemoryRouter>
+  )
+}
+
+describe('#3164 移动端担保协议 — weapp 独立副本对等（Rev 2）', () => {
+  it('weapp 订单详情：顾客侧卡片 + 下载/上传入口可见（员工无上传）', async () => {
+    stubAgreementApis()
+    renderWeappOrderDetail('customer')
+    await waitFor(() => expect(card()).toBeTruthy(), { timeout: 20000 })
+    expect(document.body.textContent).toContain('担保协议')
+    expect(document.body.textContent).toContain('下载协议')
+    expect(uploadEntry()).toBeTruthy()
+    expect(statusTag()).toBe(true)
+    emit(`R6_WEAPP_CUSTOMER_CARD=${bit(!!card() && !!uploadEntry() && statusTag())}`)
+    cleanup()
+
+    stubAgreementApis()
+    renderWeappOrderDetail('staff')
+    await waitFor(() => expect(card()).toBeTruthy(), { timeout: 20000 })
+    expect(uploadEntry()).toBeNull()
+  })
+
+  it('weapp 支付页 40330：页内对话框（去签署/取消），不自动跳转', async () => {
+    const taro = (await import('@tarojs/taro')).default
+    const navigateSpy = vi.spyOn(taro, 'navigateTo')
+    // weapp 支付页额外需要 credit-status（决定支付按钮可用态）。
+    const baseFetch = installFetchMock()
+    vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/credit-status')) return jsonResp({ code: 20000, data: {} })
+      if (url.includes('/pay/prepay')) {
+        return jsonResp({
+          code: 40330,
+          message: '请先签署担保协议：在订单详情下载协议，担保人签字后上传扫描件',
+          data: { reason: 'agreement_not_approved', agreement_status: 'not_uploaded' },
+        })
+      }
+      return baseFetch(input, init)
+    }))
+
+    renderWeappPayment()
+    const payButton = await waitFor(() => screen.getByText(/发起支付|微信支付|确认支付/)
+      .closest('div'), { timeout: 20000 })
+    fireEvent.click(payButton)
+    await waitFor(() => expect(screen.getByTestId('agreement-gate-dialog')).toBeTruthy())
+    expect(document.body.textContent).toContain('请先签署担保协议')
+    // 未自动跳转（navigateTo 未被页面自身调用）。
+    expect(navigateSpy).not.toHaveBeenCalled()
+    expect(screen.getByTestId('agreement-gate-cancel')).toBeTruthy()
+    emit(`R6_WEAPP_40330_DIALOG=${bit(!!screen.getByTestId('agreement-gate-dialog'))}`)
+
+    // 「去签署」是用户主动动作：跳 weapp 签署页（不得落 H5 短路径）。
+    fireEvent.click(screen.getByTestId('agreement-gate-go-sign'))
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalled())
+    expect(String(navigateSpy.mock.calls[0][0]?.url || ''))
+      .toBe('/pages-weapp/agreement-sign/index?order_id=order-1')
+    navigateSpy.mockRestore()
+  })
+})

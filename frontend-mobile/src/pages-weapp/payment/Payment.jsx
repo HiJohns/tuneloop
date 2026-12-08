@@ -80,6 +80,8 @@ export default function Payment() {
   // #2327 S4/D5: 支付分信用态（reduced/zero 未 approved 时禁用支付）
   const [credit, setCredit] = useState(null)
   const [creditBlocked, setCreditBlocked] = useState(false)
+  // #3164: 担保协议门禁（40330）——页内对话框（禁止全局跳转，#3004 口径）。
+  const [agreementBlocked, setAgreementBlocked] = useState(null)
   // #2357（Owner 2026-11-15 改判）：档位在确认页选定并随下单提交，支付页只展示金额。
   // 优惠码预览（#1719 通用化）：所有支付页可用，最终金额服务端重算。
   const [couponCode, setCouponCode] = useState('')
@@ -523,6 +525,13 @@ export default function Payment() {
     })
   }
 
+  // #3164: 40330 统一处理——返回 true 表示已按协议门禁处理（调用方不得再走通用失败提示）。
+  const handleAgreementGate = (result) => {
+    if (result?.code !== 40330) return false
+    setAgreementBlocked(result.message || t('请先完成担保协议签署后再支付'))
+    return true
+  }
+
   const handlePay = async (payAmount) => {
     if (isPaying) return // 防抖：支付流程进行中忽略重复点击（QA #1819）
     if (payAmount <= 0) {
@@ -541,6 +550,10 @@ export default function Payment() {
               dialog.toast(t("支付成功"), { icon: 'success' })
               afterPaySuccess(pId)
             }
+          } else if (handleAgreementGate(result)) {
+            // #3164: 未签署担保协议（40330）——页内对话框，不弹通用「支付失败」。
+            setIsPaying(false)
+            if (appliedCoupon) { setAppliedCoupon(null); setCouponAmount(0) }
           } else {
             setIsPaying(false)
             setAppliedCoupon(null)
@@ -580,6 +593,10 @@ export default function Payment() {
           setIsPaying(false)
           dialog.alert(t('无法获取支付参数，请稍后重试'), { title: t('支付失败') })
         }
+      } else if (handleAgreementGate(result)) {
+        // #3164: 未签署担保协议（40330）——页内对话框，不弹通用「支付失败」。
+        setIsPaying(false)
+        if (appliedCoupon) { setAppliedCoupon(null); setCouponAmount(0) }
       } else {
         setIsPaying(false)
         setAppliedCoupon(null)
@@ -793,6 +810,36 @@ export default function Payment() {
           </View>
         )}
       </View>
+
+      {/* #3164: 担保协议门禁（40330）——页内对话框（禁止全局跳转），文案只消费后端 message。 */}
+      {agreementBlocked && (
+        <View
+          data-testid="agreement-gate-dialog"
+          style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 50 }}
+        >
+          <View style={{ width: '100%', backgroundColor: '#fff', borderRadius: 16, padding: 20 }}>
+            <Text style={{ fontSize: 15, fontWeight: '900', color: '#18181b', display: 'block', marginBottom: 8 }}>{t('请先签署担保协议')}</Text>
+            <Text style={{ fontSize: 13, color: '#52525b', lineHeight: '20px', display: 'block', marginBottom: 16 }}>{agreementBlocked}</Text>
+            <View
+              data-testid="agreement-gate-go-sign"
+              onClick={() => {
+                setAgreementBlocked(null)
+                Taro.navigateTo({ url: `/pages-weapp/agreement-sign/index?order_id=${pId}` })
+              }}
+              style={{ width: '100%', height: 44, borderRadius: 12, backgroundColor: '#B98E5F', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '900', color: '#fff' }}>{t('去签署')}</Text>
+            </View>
+            <View
+              data-testid="agreement-gate-cancel"
+              onClick={() => setAgreementBlocked(null)}
+              style={{ width: '100%', height: 44, borderRadius: 12, backgroundColor: '#f4f4f5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '900', color: '#3f3f46' }}>{t('取消')}</Text>
+            </View>
+          </View>
+        </View>
+      )}
     </View>
   )
 }
