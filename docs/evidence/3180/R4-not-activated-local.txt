@@ -1,0 +1,18 @@
+# build=1.0.c2f09f6e1371 # commit=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0 # dirty=false
+# FIX_REF=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0
+# #3180 R4：归属缺失但未激活 → 纯本地迁移，IAM 0 调用
+# R4 --- PASS: TestSiteTransferAttribution3180R4 (0.28s)
+# R4 PASS
+# R4 ok  	tuneloop-backend/handlers	1.954s
+# go test ./handlers -run '^TestSiteTransferAttribution3180R4$' exit=0
+# OK R4_HTTP=200
+R4_HTTP=200
+# OK R4_IAM_WRITES=0
+R4_IAM_WRITES=0
+# OK R4_SITE_ROW=1
+R4_SITE_ROW=1
+# OK R4_USERS_ORG=1
+R4_USERS_ORG=1
+# OK R4_OK=1
+R4_OK=1
+RESULT: PASS

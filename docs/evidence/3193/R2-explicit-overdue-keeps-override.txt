@@ -1,0 +1,16 @@
+# build=1.0.20fe5bb89f99 # commit=20fe5bb89f9998bb932bcb8bd374a52eed34833a # dirty=false
+# FIX_REF=20fe5bb89f9998bb932bcb8bd374a52eed34833a
+# #3193 R2：显式 overdue_daily_fee 仍写同名 override
+# EXPLICIT --- PASS: TestRentBatchExplicitOverdueKeepsOverride3193 (0.82s)
+# EXPLICIT PASS
+# EXPLICIT ok  	tuneloop-backend/handlers	1.363s
+# go test ./handlers -run '^TestRentBatchExplicitOverdueKeepsOverride3193$' exit=0
+# OK EX_UPDATED=1
+# OK EX_PRICING_OVERDUE=20
+# OK EX_OVERRIDE_OVERDUE=20
+# OK EX_OVERRIDE_PRESENT=1
+EX_UPDATED=1
+EX_PRICING_OVERDUE=20
+EX_OVERRIDE_OVERDUE=20
+EX_OVERRIDE_PRESENT=1
+RESULT: PASS

@@ -978,38 +978,87 @@ func compensateSiteTransfer(iam *services.IAMClient, sub, oldOrg, newOrg, oldPri
 	return nil
 }
 
-// effectiveOrgID 返回 IAM 调用应使用的组织 ID（#2527 D3）。
+// membershipAttributionOrg 返回归属权威组织（#2067/#2249：membership 是权威，
+// `users.org_id` 只是缓存；#2527 R6 / #3180：调动与清空归属必须先看这里）。
 //
-// 归属权威是 membership（#2067/#2249），`users.org_id` 只是缓存：归属缺失的存量行
-// 该列为 nil UUID，直接当组织发给 IAM 会让调动/改角色必然失败。这里只做参数层派生，
-// **不回写** users.org_id/tenant_id（回填需 Owner 授权，见 #2527 T3 / D4）。
+// 派生顺序：
+//  1. `site_members → sites.org_id`（#2508：sites.id ≠ sites.org_id），按 created_at
+//     取最早一条有 org 的 membership（与 #2527 D3 口径一致）；
+//  2. `merchant_members` 的**直属角色**行（services.DirectMerchantRoles，D7/#2747：
+//     影子行 `member`/`site_member`/`site_admin` 不算归属）→ `tenant_id`
+//     （#2067/#2405：商户组织即其 tenant）。
 //
-// 派生顺序：`site_members → sites.org_id`（#2508：sites.id ≠ sites.org_id），按
-// created_at 取最早一条有 org 的 membership；派不出来返回空串，由调用方显式拒绝。
-func effectiveOrgID(db *gorm.DB, ctx context.Context, user *models.User) (string, error) {
-	if user == nil {
-		return "", nil
-	}
-	if org := strings.TrimSpace(user.OrgID); !isNilAttribution(org) {
-		return org, nil
+// found=false 表示「无任何成员关系」= 归属缺失：调用方不得再用 `users.org_id`
+// 冒充组织（#3180 就是这种冒充绕过了 40002 守卫）。
+//
+// 查询错误必须上抛（调用方 500）：禁止把 DB 故障伪装成「归属缺失」的 40002。
+func membershipAttributionOrg(db *gorm.DB, ctx context.Context, userID string) (string, bool, error) {
+	if isNilAttribution(userID) {
+		return "", false, nil
 	}
 	type orgRow struct {
 		OrgID string
 	}
-	var rows []orgRow
+
+	var siteRows []orgRow
 	if err := db.WithContext(database.ExplicitTenantScopeOnly(ctx)).
 		Raw(`SELECT s.org_id AS org_id
 		     FROM site_members sm
 		     JOIN sites s ON s.id = sm.site_id
 		     WHERE sm.user_id = ?
 		       AND (sm.status = 'active' OR sm.status = '' OR sm.status IS NULL)
-		     ORDER BY sm.created_at ASC`, user.ID).Scan(&rows).Error; err != nil {
-		return "", fmt.Errorf("derive attribution org for user %s: %w", user.ID, err)
+		     ORDER BY sm.created_at ASC`, userID).Scan(&siteRows).Error; err != nil {
+		return "", false, fmt.Errorf("derive site attribution org for user %s: %w", userID, err)
 	}
-	for _, row := range rows {
+	for _, row := range siteRows {
 		if org := strings.TrimSpace(row.OrgID); !isNilAttribution(org) {
-			return org, nil
+			return org, true, nil
 		}
+	}
+
+	directRoles := services.DirectMerchantRoles()
+	for i := range directRoles {
+		directRoles[i] = strings.ToLower(strings.TrimSpace(directRoles[i]))
+	}
+	var merchantRows []orgRow
+	if err := db.WithContext(database.ExplicitTenantScopeOnly(ctx)).
+		Raw(`SELECT mm.tenant_id AS org_id
+		     FROM merchant_members mm
+		     WHERE mm.user_id = ?
+		       AND mm.status = 'active'
+		       AND LOWER(mm.role) IN ?
+		     ORDER BY mm.created_at ASC`, userID, directRoles).Scan(&merchantRows).Error; err != nil {
+		return "", false, fmt.Errorf("derive merchant attribution org for user %s: %w", userID, err)
+	}
+	for _, row := range merchantRows {
+		if org := strings.TrimSpace(row.OrgID); !isNilAttribution(org) {
+			return org, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+// effectiveOrgID 返回 IAM 调用应使用的组织 ID（#2527 D3 / #3180 D1）。
+//
+// 归属权威是 membership（#2067/#2249），`users.org_id` 只是缓存：归属缺失的存量行
+// 该列为 nil UUID，直接当组织发给 IAM 会让调动/改角色必然失败。这里只做参数层派生，
+// **不回写** users.org_id/tenant_id（回填需 Owner 授权，见 #2527 T3 / D4）。
+//
+// 顺序：membership 权威值（membershipAttributionOrg）→ `users.org_id` legacy 回退
+// （激活 / 角色同步 / 技师域守卫仍需接受存量账号的缓存值，见 #3180 D1）→ 空串。
+// 调动与清空归属网点**不**走这里的回退，它们直接用 membershipAttributionOrg 判定
+// （#3180 D2/D4）。
+func effectiveOrgID(db *gorm.DB, ctx context.Context, user *models.User) (string, error) {
+	if user == nil {
+		return "", nil
+	}
+	if org, found, err := membershipAttributionOrg(db, ctx, user.ID); err != nil {
+		return "", err
+	} else if found {
+		return org, nil
+	}
+	if org := strings.TrimSpace(user.OrgID); !isNilAttribution(org) {
+		return org, nil
 	}
 	return "", nil
 }
@@ -1021,20 +1070,6 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 	if targetOrg == "" {
 		targetOrg = tenantID
 	}
-	// #2527 R6/R7：oldOrg 必须来自归属权威（membership 派生），不能再直接消费
-	// users.org_id —— 归属缺失行的该列是 nil UUID，发给 IAM unbind 必然失败。
-	oldOrg, orgErr := effectiveOrgID(db, c.Request.Context(), user)
-	if orgErr != nil {
-		return http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to derive current organization: " + orgErr.Error()}
-	}
-	if oldOrg == "" {
-		// 无归属且确实需要 IAM 调用 → 显式拒绝（禁止把 nil UUID 当组织发出去）。
-		if user.IAMSub != "" {
-			return http.StatusBadRequest, gin.H{"code": 40002, "message": "账号归属缺失，请先补全成员关系"}
-		}
-		oldOrg = tenantID
-	}
-	orgChanged := targetOrg != oldOrg
 
 	primaryRow, primarySite, err := primarySiteMemberForUser(db, tenantID, userID)
 	if err != nil {
@@ -1064,6 +1099,31 @@ func performSiteTransfer(c *gin.Context, db *gorm.DB, tenantID, userID string, u
 			return http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage}
 		}
 	}
+
+	// #3180 D2：归属守卫必须以**成员关系**为唯一判据，不能用 `users.org_id` 是否为空
+	// 来判断（缓存列非空会让守卫永不触发 → 对无关系组织做 IAM 迁移 → 500 + CRITICAL）。
+	// 顺序固定：no-op（已返回）→ 技师域守卫（#2849 R7b 专有文案）→ 归属守卫。
+	// 任何 IAM 调用 / 本地写入之前拒绝。
+	derivedOrg, hasAttribution, orgErr := membershipAttributionOrg(db, c.Request.Context(), userID)
+	if orgErr != nil {
+		log.Printf("[UserStaff] switch site: derive attribution failed user=%s: %v", userID, orgErr)
+		return http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to derive current organization: " + orgErr.Error()}
+	}
+	oldOrg := ""
+	if hasAttribution {
+		oldOrg = derivedOrg
+		if user != nil {
+			if cachedOrg := strings.TrimSpace(user.OrgID); !isNilAttribution(cachedOrg) && cachedOrg != derivedOrg {
+				log.Printf("[UserStaff] WARN: attribution drift user=%s users_org=%s membership_org=%s (membership wins)", userID, cachedOrg, derivedOrg)
+			}
+		}
+	} else if user.IAMSub != "" {
+		return http.StatusBadRequest, gin.H{"code": 40002, "message": "账号归属缺失，请先补全成员关系"}
+	} else {
+		// 未激活邀请行（无 IAM 账号）：不产生 IAM 调用，保留纯本地迁移与审计语义。
+		oldOrg = tenantID
+	}
+	orgChanged := targetOrg != oldOrg
 
 	token := services.ExtractUserToken(c)
 	iam := services.NewIAMClient()
@@ -1598,22 +1658,26 @@ func (h *UserStaffHandler) UpdateUser(c *gin.Context) {
 			updates["org_id"] = nil
 
 			if existingUser.IAMSub != "" {
-				// #2527：解绑同样走归属派生，nil UUID 不得当组织发给 IAM。
-				oldOrgID, orgErr := effectiveOrgID(db, ctx, existingUser)
+				// #3180 D4：清空归属网点与调动同源——以 membership 为唯一权威。
+				// 归属缺失（无任何成员关系）时一律拒绝：缓存列可能仍有值，不能拿它去 unbind。
+				derivedOrg, hasAttribution, orgErr := membershipAttributionOrg(db, ctx, existingUser.ID)
 				if orgErr != nil {
 					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to derive current organization: " + orgErr.Error()})
 					return
 				}
-				if oldOrgID == "" {
-					// #2527 R9 / D6：清空归属网点必然要解绑 IAM 组织；派生为空时
+				if !hasAttribution {
+					// #2527 R9 / D6：清空归属网点必然要解绑 IAM 组织；归属缺失时
 					// 必须显式拒绝，禁止 200 静默跳过解绑（静默吞错是红线）。
-					log.Printf("[UpdateUser] WARN: clear site blocked user=%s actor=%s: attribution missing (no users.org_id, no active site membership)",
+					log.Printf("[UpdateUser] WARN: clear site blocked user=%s actor=%s: attribution missing (no active site/merchant membership)",
 						userID, middleware.GetUserID(ctx))
 					c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "账号归属缺失，请先补全成员关系后再清空归属网点"})
 					return
 				}
+				if cachedOrg := strings.TrimSpace(existingUser.OrgID); !isNilAttribution(cachedOrg) && cachedOrg != derivedOrg {
+					log.Printf("[UpdateUser] WARN: attribution drift user=%s users_org=%s membership_org=%s (membership wins)", userID, cachedOrg, derivedOrg)
+				}
 				iamClient := services.NewIAMClient()
-				if err := iamClient.UnbindUserFromOrganization(existingUser.IAMSub, oldOrgID, ""); err != nil {
+				if err := iamClient.UnbindUserFromOrganization(existingUser.IAMSub, derivedOrg, ""); err != nil {
 					c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to unbind user from organization: " + err.Error()})
 					return
 				}

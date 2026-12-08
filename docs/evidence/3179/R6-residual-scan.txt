@@ -1,0 +1,11 @@
+# build=1.0.d19c1d6d8ecf # commit=d19c1d6d8ecfdb42470166282a32996e74ed8f25 # dirty=false
+# FIX_REF=d19c1d6d8ecfdb42470166282a32996e74ed8f25
+# #3179 R6：源码静态扫描（错误 join 归零 / count+list 共用片段 / 返回 u.id）
+# bad_join_hits=0 (want 0) in backend/handlers/permission_manage.go
+# memberListFromSQL lines=4, concatenation uses=2 (want 2: count + list)
+# u.id AS user_id hits=1 (want 1)
+R6_BAD_JOIN_HITS=0
+R6_BASE_FRAGMENT_USES=2
+R6_USERID_SELECT=1
+R6_OK=1
+RESULT: PASS

@@ -1,0 +1,54 @@
+# build=1.0.1d0937990887 # commit=1d0937990887cd005b8b3446f90800e098402c87 # dirty=false
+# FIX_REF=1d0937990887cd005b8b3446f90800e098402c87
+# #3183 R8：受影响用例族 + go build ./... + 编译冒烟 + PC node 用例 + ESLint
+# SUITE --- PASS: TestBindErrorMessages2603 (0.81s)
+# SUITE --- PASS: TestBatchPricingReduced2711_Write (0.64s)
+# SUITE --- PASS: TestBatchPricingReduced2711_ZeroValue (0.68s)
+# SUITE --- PASS: TestBatchPricingReduced2711_Absent (0.66s)
+# SUITE --- PASS: TestBatchPricingReduced2711_DisabledShortCircuit (0.61s)
+# SUITE --- PASS: TestBatchPricingReduced2711_RequiresAmount (0.65s)
+# SUITE --- PASS: TestBatchPricingReduced2711_Negative (0.72s)
+# SUITE --- PASS: TestBatchPricingReduced2711_ExceedsRequestDeposit (0.67s)
+# SUITE --- PASS: TestBatchPricingReduced2711_PerItemExceed (0.64s)
+# SUITE --- PASS: TestBatchPricingReduced2711_DepositNull (0.63s)
+# SUITE --- PASS: TestBatchPricingReduced2711_ReducedOnly (0.73s)
+# SUITE --- PASS: TestRentSettingDepositParity_2444 (0.61s)
+# SUITE --- PASS: TestBatchUpdateRentOmittedDeposit_2444 (0.65s)
+# SUITE --- PASS: TestBatchUpdateRentLegacyRoundTrip_2444 (0.71s)
+# SUITE --- PASS: TestBatchUpdateRentExplicitZero_2444 (0.71s)
+# SUITE --- PASS: TestRentSettingBatchFailedVisible3183 (0.68s)
+# SUITE --- PASS: TestRentSettingBatchPreservesOverrides3183 (0.65s)
+# SUITE --- PASS: TestGetInventoryRentSetting (0.01s)
+# SUITE --- PASS: TestBatchUpdateRent (0.01s)
+# SUITE --- PASS: TestGetInventoryRentSetting_Filters (0.02s)
+# SUITE --- PASS: TestBatchPricingLegacyOverridesCompat3183 (0.67s)
+# SUITE --- PASS: TestBatchPricingExplicitNoLegacyWarn3183 (0.74s)
+# SUITE --- PASS: TestPricingWriteNoSilentSuccess3183 (0.79s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_DailyRate_2519 (0.74s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_ExplicitOverdue_2519 (0.62s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_Deposit_2519 (0.65s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_MultiFieldPartialFail_2519 (0.64s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_LegacyOverridesAccepted3183 (0.72s)
+# SUITE PASS
+# SUITE ok  	tuneloop-backend/handlers	17.962s
+# go test ./handlers -run '<受影响用例族>' exit=0
+# go build ./... exit=0
+# go test ./... -run '^$' (compile smoke) exit=0
+# node # pass 13
+# node # fail 0
+# eslint    65:5   warning  'loadPricingConfig' was used before it was defined                                                                                                                                                                                     no-use-before-define
+# eslint    75:38  warning  'loadData' was used before it was defined                                                                                                                                                                                              no-use-before-define
+# eslint    76:6   warning  React Hook useEffect has a missing dependency: 'loadData'. Either include it or remove the dependency array. Mutable values like 'pagination.current' aren't valid dependencies because mutating them doesn't re-render the component  react-hooks/exhaustive-deps
+# eslint   180:9   warning  'loadBatchInstruments' was used before it was defined                                                                                                                                                                                  no-use-before-define
+# eslint ✖ 4 problems (0 errors, 4 warnings)
+# OK REG_SUITE_EXIT=0
+# OK BUILD_EXIT=0
+# OK COMPILE_SMOKE_EXIT=0
+# OK NODE_TEST_EXIT=0
+# OK ESLINT_EXIT=0
+REG_SUITE_EXIT=0
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+NODE_TEST_EXIT=0
+ESLINT_EXIT=0
+RESULT: PASS

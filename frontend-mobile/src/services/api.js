@@ -361,6 +361,19 @@ export function resolveUploadError(resp, data) {
   return null
 }
 
+// #3160: 上传失败文案的单一出口。
+// 优先认证失效（保持 resolveUploadError 既有语义，12 个上传调用点行为不变），
+// 其余交给 resolveErrorMessage：服务端 CJK message 原样透传、已知 ASCII message 走码表、
+// 响应体缺失/非 JSON 回落调用点 fallback。
+// 禁止按码白名单硬映射固定文案——同一 40002/40902 承载多种语义（如「仅支持 JPEG/PNG/WebP」
+// 与「请先上传身份证正反面」），按码猜会把服务端原文覆盖成通用串。
+export function resolveUploadFailureMessage(resp, data, fallback) {
+  const authErr = resolveUploadError(resp, data)
+  if (authErr) return authErr
+  if (!data || typeof data !== 'object') return fallback
+  return resolveErrorMessage(data, fallback)
+}
+
 export function getCartKey() {
   const token = getToken()
   if (!token) return 'cart'

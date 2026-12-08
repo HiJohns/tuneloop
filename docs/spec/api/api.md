@@ -510,6 +510,14 @@ Body：`{ "role": "site_admin" | "site_member" }`
 - pending 账号（IAM `status=pending`）→ `200`，响应**顶层** `deferred_roles`（与同 handler 既有顶层 `role_errors` 同层，`data` 仍为 member 对象），条目 `{user_id(本地 id), template_code, reason=pending_activation}`；不调用 update-role / 模板分配。
 - 非 pending：IAM 主角色更新失败 → `502` + `50000`；模板分配失败 → `200` + 顶层 `role_errors`（#1935 红线不变）。
 
+#### 中转网点移除成员（#3177）
+
+**`DELETE /api/admin/transit-sites/:id/members/:user_id`**
+
+- **IAM 主体 = `users.iam_sub`**（与上面的改角色同口径）。本地 `users.id` ≠ `iam_sub` 的自注册 / pending / 历史账号，**不得**把本地 id 传给 beaconiam unbind（否则 IAM 判 `404 user or organization not found`，关系残留）；`iam_sub` 缺失时回退本地 id，并留 `local==iam` 日志。
+- **best-effort**：unbind 失败（含 `404` / `5xx` / 网络错误）只记带 `local` / `iam` 的 WARN 日志，**不阻塞**本地 `site_members` 删除，响应仍 `200` + `20000`（#1935 冻结口径；与网点/商户移除的「失败即 500」不同）。
+- 本地删除条件仍为「路径参数 `user_id` + 站点归属」，`site` 或 `member` 不存在分别 `404` + `40400`。
+
 #### 成员创建与角色变更：密码模式与 pending 角色顺延（#2366 / #2788 / #2800 / #2815）
 
 > **统一口径（创建 + 改角色四类端点共用）**：pending（未激活）账号在 IAM 侧只有排队的 bind，
@@ -1392,6 +1400,17 @@ POST /api/confirmation-sessions/:id/confirm?token=<token>
    - 回滚本身失败：以 `CRITICAL` 级别记录日志，且 `message` 同时携带两条原因（`(rollback unbind also failed: …)`）；
 3. 成功：会话 `status=confirmed`，客户权限位与 `merchant_admin` 暂存模板一致。
 
+**IAM 主体取值（#3176，强制）**：
+
+- 确认流执行 `merchant_admin` 动作时，IAM 主体**一律取 `users.iam_sub`**（单一解析入口
+  `resolveIAMSub`）；`bind`、客户权限位写入、失败回滚 `unbind` 三处必须是**同一个主体**。
+- 本地 `users.id` **不得**作为 IAM 主体传给 beaconiam：自注册 / `pending` / 历史账号的
+  `users.id != users.iam_sub`，用本地 id 会得到 `404 user or organization not found`，
+  表现为确认失败且回滚 `unbind` 也 404（半装配管理员）。
+- `users.iam_sub` 缺失（历史行）时回退本地 `users.id`（兼容语义，不报错）。
+- **本地写入仍用本地 `users.id`**：`users.status`（`pending → active`）、`site_members` 行、
+  会话的 `user_id` / `tenant_id` / `org_id` 与响应形状均不变；本约束只限定 **IAM 调用主体**。
+
 **约束**：
 
 - 执行失败**不得**返回 `200`/`code=20000`（AGENTS.md 红线：API 调用链禁止静默吞错）；
@@ -1829,7 +1848,7 @@ POST /api/confirmation-sessions/:id/reject
         "category_name": "分类名",
         "level_name": "级别名",
         "images": ["url1", "url2"],
-        "pricing": {},
+        "pricing": {},              // 读时计算产物（元语义，canonical 键集），不是 instruments.pricing 快照
         "stock_status": "available", // available/rented/maintenance/archived/lost
         "base_daily_rate": 10000,   // 分（P3 契约）
         "daily_rate_cents": 10000,  // #1750 日租金（分）——前端展示一律用此字段 /100，勿读 pricing.daily_rent（元/分历史混写）
@@ -1846,7 +1865,10 @@ POST /api/confirmation-sessions/:id/reject
 }
 ```
 
-> **金额单位契约矩阵（#1750/#1755/#2047）**：`base_daily_rate`（分）、`daily_rate_cents`（分，权威展示字段）、`pricing` JSONB（元语义，历史写入可能为分——勿用于金额计算）、`pricing-v2`（**分**，#1755 迁移：base_daily_rate/tiers.daily_rate/deposit/shipping_fee 均为分）、`search` 的 `daily_rate_cents`（分）。**写请求（POST/PUT）输入均为元**：单条 `PUT /instruments/:id` 与批量 `PUT /instruments/batch-pricing` 的 `base_daily_rate` 均为**元**，后端 `ToCentsPtr` ×100 转分存库。前端展示价格一律消费分字段 `/100`。
+> **金额单位契约矩阵（#1750/#1755/#2047/#3181）**：`base_daily_rate`（分）、`daily_rate_cents`（分，权威展示字段）、`pricing`（**元语义的读时计算产物**，见下）、`pricing-v2`（**分**，#1755 迁移：base_daily_rate/tiers.daily_rate/deposit/shipping_fee 均为分）、`search` 的 `daily_rate_cents`（分）。**写请求（POST/PUT）输入均为元**：单条 `PUT /instruments/:id` 与批量 `PUT /instruments/batch-pricing` 的 `base_daily_rate` 均为**元**，后端 `ToCentsPtr` ×100 转分存库。前端展示价格一律消费分字段 `/100`。
+
+> **`pricing` 读时计算（#3181）**：列表与详情的 `pricing` **不再透出 `instruments.pricing` 存量快照**，而是按「`base_daily_rate` 列（或 `pricing_overrides.daily_rent`）+ 当前商户定价配置」实时计算，因此列表最低档与详情档位表必然同源。canonical 键集（元语义，JSON 字符串）：`base_daily_rate`、`daily_rent`（= 生效 base）、`tiers[]{days_max,daily_rate}`、`deposit`、`deposit_mode`、`overdue_daily_fee`、`shipping_fee`（仅 >0）。储存在 `instruments.pricing` 的派生快照仅作排查用途，**不得**作为业务读源；手工值仍为权威：`instruments.deposit` 列（含显式 0）、`pricing_overrides`、`pricing.shipping_fee` 由 `services.CalculatePricing` 合并进结果。缺 `merchant_pricing_configs` 行 = 内置 0/20/40% 模板；配置 `tiers: []` = 无档位（卡片回退 `daily_rate_cents/100`，即生效 base）。
+
 
 #### 5.1.1.1 服务端价格排序 `sort`（#3047）
 
@@ -1856,10 +1878,12 @@ POST /api/confirmation-sessions/:id/reject
 
 **排序价（展示价）口径**——与前端 `frontend-mobile/src/utils/homeSort.js::getHomeDisplayPrice` 逐件一致，唯一期望来源是共享夹具 `backend/testdata/public_instruments_price_sort.json`：
 
-1. **展示价（元）** = `pricing.tiers[].daily_rate` 的**最小正值**（`daily_rate` 允许 JSON 数字或数字字符串）；
-2. 无有效档位 → 回退 `daily_rate_cents / 100`（该字段本身由 `base_daily_rate` 优先、其次 `pricing.daily_rent` 派生）；
-3. 两者皆无（或 ≤0）→ 判为「无价」；
+1. **生效 base（元）** = `pricing_overrides.daily_rent`（>0 的 JSON 数值）→ `base_daily_rate`（分，÷100）→ `pricing.daily_rent`（元）；对齐 `services.CalculatePricing` 的优先级；
+2. **展示价（元）** = `ROUND(生效 base × (100 - 当前商户配置最大档折扣) / 100, 2)`——与 `CalculatePricing` 逐档派生出的最小档价同一公式（#3181）；缺配置行 = 内置 0/20/40% 模板（折扣 40%），配置 `tiers: []` = 0%（展示价 = 生效 base）；
+3. 生效 base 缺失（或 ≤0）→ 判为「无价」，**不得**借 `instruments.pricing` 存量快照造出价格；
 4. **排序价与卡片展示价是同一个值**：**十进制 half-up 保留 2 位**（PG `ROUND(numeric, 2)` 语义）；前端由 `frontend-mobile/src/utils/pricing.js::roundYuanHalfUpTwo` 实现同一口径，**不得**用 `Number(raw.toFixed(2))`——双精度舍入在 `1.005`/`2.675` 上给出 `1.00`/`2.67`，与 PG 的 `1.01`/`2.68` 分叉（#2355 红线：显示价 ≠ 排序价）。
+5. **折扣只由 Go 解析**：服务端用 `services.MaxTierDiscountPercent`（与 `CalculatePricing` 同一 `defaults` 合并 + `int()` 截断 + `clamp 0..100`）算出每租户折扣，再以绑定参数注入 `ORDER BY`；SQL 内**不得**重复解析配置 JSON（双口径）。
+6. **快照不参与排序**：`instruments.pricing.tiers` 的历史值（如预生产 CB-117 的 135/114.75/101.25）不再影响排序位置或展示价。
 
 **三段分段（顺序固定，`price_desc` 只反转第 1 段）**：
 
@@ -1883,6 +1907,8 @@ POST /api/confirmation-sessions/:id/reject
 **接口**: `GET /api/public/instruments/:id`
 
 **响应**: 同上单条乐器数据, 包含 `tenant_id` 用于购物车按租户分组
+
+> **列表与详情同源（#3181）**：两个路由共用 `instrumentPricingView`，对同一乐器返回**逐字节相同**的 `pricing` 字符串（读时计算：`base_daily_rate` + 当前商户配置）。因此"列表最低档"与"详情档位表最低档"必然相等；商户配置改动对两者同时生效，已创建订单按 `pricing_breakdown` 冻结不受影响。
 
 ### 5.1.3 分类列表
 
@@ -2167,11 +2193,13 @@ POST /api/confirmation-sessions/:id/reject
 **权限**: `instrument:update`（main.go:371）
 
 **请求体**（`UpdateInstrumentRequest`，partial update）：**指针字段区分「未传（nil，不更新）」与「显式清空（空串/0，需谨慎）」**。字段同 `POST` 减去 `category_id` 必填约束。`pricing` / `base_daily_rate` / `total_price` / `deposit` 的处理：
-- `pricing`：传入即**无条件覆盖**整个 JSONB（instrument.go:671-674）——必须携带完整 pricing 对象，仅改部分键会导致其余键丢失。
-- `base_daily_rate` / `total_price`：传入且 `> 0` 时按 **元** `ToCentsPtr` 转分更新（instrument.go:677-681）。
-- `deposit`：传值（含 0）时更新 `instruments.deposit` 列（#2321；0=零押金乐器）。
+- `pricing`：传入即**无条件覆盖**整个 JSONB（instrument.go:671-674）——必须携带完整 pricing 对象，仅改部分键会导致其余键丢失。**写入权威位置即删除 `pricing_overrides` 的同名键**（与 §5.6.2「显式设置优先」同口径，#3198）：本次提交的 `pricing` 键在权威侧生效，历史同名 override 必须清除，否则读路径 override 优先会让「接口 200 + 已改」与「生效值不变」并存；未提及的 override 键（如 `deposit_reduced`、`shipping_fee`、历史未知键）**全部保留**。
+- `base_daily_rate` / `total_price`：传入且 `> 0` 时按 **元** `ToCentsPtr` 转分更新（instrument.go:677-681）。`base_daily_rate > 0` 在写列的同时**删除 `pricing_overrides.daily_rent`**（键映射 `base_daily_rate` → `daily_rent`，#3198）；`total_price` 无对应的 override 键，不参与清理。
+- `deposit`：传值（含 0）时更新 `instruments.deposit` 列（#2321；0=零押金乐器）。写列 + `pricing.deposit`（元）的同时**删除 `pricing_overrides.deposit`**（键映射 `deposit` → `deposit`，#3198）。
 - `deposit_reduced_enabled` + `deposit_reduced`：启用/关闭差额档；`deposit_reduced` 0 有效，必须 ≤ 全额。
 - `properties`：传入即删除重建乐器属性关联（instrument.go:733-743）。
+
+> **override 清理的键集合（#3198）**：只删除**本次请求实际写入权威位置**的键——`pricing` 的全部键 ∪ `deposit` ∪ `daily_rent`（`base_daily_rate > 0` 时）。不做「按历史 override 全键重建」，因此未提及的键不会被隐式删除；历史 `pricing_overrides` 为空 / `null` / `{}` 时不写该列。
 
 **成功响应**:
 ```json
@@ -2182,7 +2210,10 @@ POST /api/confirmation-sessions/:id/reject
 ```json
 { "code": 50001, "message": "instrument is missing tenant_id" }
 { "code": 50000, "message": "failed to update instrument: ..." }
+{ "code": 50000, "message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）" }
 ```
+
+> `pricing_overrides` 内容损坏（非合法 JSON 对象）且本次请求写入了价格键时，端点返回 `500 / 50000` 且**零写入**（fail-closed，#3198）：既不静默跳过清理（会复现「200 但生效值不变」），也不静默重建为空对象（会丢数据）。解析细节只写服务端日志，不出现在响应文案里（`scripts/scan-ascii-messages.sh` 表达式闸口径：用户可见文案不直出上游原文）。
 
 **⚠️ 乐器金额单位契约（#2045）**：**请求（POST/PUT）输入均为元**、后端 `ToCentsPtr` 转分存库；**GET 读取**（`GET /api/instruments/:id`）顶层 `base_daily_rate` / `total_price` 返回**分**（api.go:156-157），顶层**无 `deposit` 字段**（押金仅在 `pricing` JSONB 内，元语义）；`pricing` JSONB（L829 契约矩阵）为**元**语义。**前端展示/回填必须走共用函数 `toYuan` 分→元，禁止内联 `/100`**（frontend-pc/src/utils/money.js）。全链路：DB 分 ⇄ GET 分 → toYuan(元) → PUT 元 → ToCentsPtr(分)。
 
@@ -2277,8 +2308,26 @@ POST /api/confirmation-sessions/:id/reject
   - `deposit`（押金（全额），元，允许 0 = 显式零押金；写 `deposit` 列 + `pricing.deposit` 元值）
   - `deposit_reduced_enabled` / `deposit_reduced`（差额押金，元，允许 0 = 显式零差额；**只写 `deposit_reduced` 列**，无 JSONB 镜像、无 override 键）
 - **显式设置优先**：写入权威位置的同时删除 `pricing_overrides` 中的同名键，避免历史 override 屏蔽新值。
-- 旧的 `overrides` 入参**已废弃**：不消费；只传 `overrides` 的条目按 `no_fields` 进 `failed[]`。
+- 旧的 `overrides` 入参**已由兼容层接管（#3183）**：见下方「旧客户端 `overrides` 兼容层（#3183）」。只传 `overrides` 的条目按兼容层展开后落库（未识别键按键合并回 `pricing_overrides`）。
 - 详情页「价格设定 → 逾期日费」也走本端点（显式 `overdue_daily_fee`），不再使用 `overrides`（#2519 Rev.7）。
+
+#### 旧客户端 `overrides` 兼容层（#3183）
+
+**背景**：预生产事故——旧前端包把逾期日租金放在 `overrides` 里提交，新请求结构已无该字段，Gin 静默丢弃；但同批 `base_daily_rate` 仍写入成功，响应 `updated:1, failed:[]`，旧包只判 `code===20000` → 提示「价格已更新」而目标字段从未落库。为让「写价失败在任何客户端版本下都不可能静默」，`overrides` 重新被消费。
+
+**映射表**（显式字段优先：同一条里两者并存时用显式值，override 侧仍计入 WARN 键名）：
+
+| 旧客户端键 | 展开目标 | 写入位置 |
+|---|---|---|
+| `daily_rent` | `base_daily_rate` | `instruments.base_daily_rate`（分）+ `pricing.daily_rent`（元） |
+| `overdue_daily_fee` | `overdue_daily_fee` | `pricing.overdue_daily_fee`（元） |
+| `deposit` | `deposit` | `instruments.deposit`（分）+ `pricing.deposit`（元） |
+
+- `shipping_fee` 与其余未识别键：**按键合并**回 `pricing_overrides`（保留旧客户端效果，不清除其它键）。
+- 展开后的显式字段与新版一致地删除 `pricing_overrides` 同名键（避免遗留 override 屏蔽新值）。
+- 键值不是数字（字符串 / 对象 / 数组）→ 该键忽略（不 panic、不写脏值），仍计入 WARN 键名。
+- 可观测：`WARN:LEGACY_OVERRIDES instrument=<id> keys=<key1,key2>`（键名排序后逗号分隔），用于统计旧客户端占比。
+- **下线条件**：新版 PC 全量上线 **且** 连续 14 天无 `WARN:LEGACY_OVERRIDES` 日志 → 另立 Issue 删除兼容层（本端点保留显式字段契约）。
 
 **差额押金判定矩阵（#2711）**:
 
@@ -2349,6 +2398,61 @@ POST /api/confirmation-sessions/:id/reject
 - `failed[]` reason 全集（5 个，机器可读）：`invalid_status` / `not_found_or_forbidden` / `invalid_id` / `duplicate_id` / `update_failed`。
   - `invalid_id`：id 为空串；`duplicate_id`：同一请求内重复 id（只处理首次，其余显式上报）。
 - `ids` 为空或超过 500 → `400 40002`。
+
+---
+
+### 5.6.4 租金设定批量保存
+
+**接口**: `PUT /api/inventory/rent-setting/batch`
+
+**权限**: `authRequired`（登录态 + JWT 作用域；租户/组织范围由 `middleware.ApplyOrgScope` 限定，越界 id 按 `not_found_or_forbidden` 逐条上报，不泄漏存在性）
+
+**请求 Body**（金额单位**元**）:
+```json
+{
+  "items": [
+    { "id": "instr-001", "daily_rent": 150, "deposit": 800, "overdue_daily_fee": 20 },
+    { "id": "instr-002", "deposit_reduced_enabled": true, "deposit_reduced": 500 }
+  ]
+}
+```
+- `items`: **必填**（1–500 项），每项 `id` 必填（`{}` → `400 / 40002`）。
+- `daily_rent`（元）：`<= 0` 视为**未提供**（不写、不报错）。
+- `overdue_daily_fee`（元）：`> 0` 写入；`== 0` 回退为本次 `daily_rent`（历史语义，**保留**）；`< 0` → 该条 `failed[]{reason:"invalid_overdue_daily_fee"}`。
+  - **回退即清理（#3193 D1）**：回退生效时**同时删除** `pricing_overrides.overdue_daily_fee`。回退值写入 `pricing`（权威位置）后，若历史同名 override 仍保留，读路径（override 优先，见 `services.CalculatePricing`）会继续取旧值 → 接口 200 + `updated:1`、`pricing` 已改但**生效值不变**，且租金设定列表（只读 `pricing`）与结算金额互相矛盾。与 §5.6.2「显式设置优先：写入权威位置的同时删除 `pricing_overrides` 中的同名键」同口径。
+- `shipping_fee`（元）：`>= 0` 写入（0 = 免运费）；`< 0` → `failed[]{reason:"invalid_shipping_fee"}`。
+- `deposit`（元，可选）：显式提供才写（缺省不重算，#2444）；`< 0` → `failed[]{reason:"invalid_deposit"}`。
+- `deposit_reduced_enabled` / `deposit_reduced`（元）：`true` 时必须有非负金额，否则该条 `failed[]{reason:"invalid_deposit_reduced"}`（**逐条失败**，其余条目仍生效；此前为循环中途 `400` 整批返回）；`false` 清空该列。
+- **`pricing_overrides` 按键合并（#3183 / #3193）**：只更新本次实际写入的键（`daily_rent` / `deposit` / `shipping_fee` / `overdue_daily_fee`），**本次写入的同名键会被删除**（含逾期回退这种隐式写入的 `overdue_daily_fee`，见上）；**未提及的键（`deposit_reduced`、历史未知键）全部保留**，不做未提及键的删除。
+- **写侧三分判定表**（`overdue_daily_fee`）：
+
+  | 请求值 | 判定 | `pricing.overdue_daily_fee` | `pricing_overrides.overdue_daily_fee` |
+  |---|---|---|---|
+  | `> 0` | 显式写入 | 写入请求值 | 写入同名键（`set`） |
+  | `== 0` 且 `daily_rent > 0` | 回退日租 | 写入本次 `daily_rent` | **删除同名键**（`remove`） |
+  | `== 0` 且 `daily_rent <= 0` | 未提及 | 不写 | 不删（历史值原样保留） |
+
+**响应**:
+```json
+{
+  "code": 20000,
+  "message": "success",
+  "data": {
+    "updated": 1,
+    "failed": [
+      { "id": "instr-002", "reason": "invalid_overdue_daily_fee" }
+    ]
+  }
+}
+```
+- `failed` 恒为数组（无失败时为 `[]`，不返回 `null`）；**禁止静默跳过**失败条目。
+- `failed[]` reason 词表（机器可读）：
+  `not_found_or_forbidden` / `query_failed` / `marshal_failed` / `update_failed` /
+  `invalid_daily_rent` / `invalid_overdue_daily_fee` / `invalid_shipping_fee` /
+  `invalid_deposit` / `invalid_deposit_reduced`。
+  - `invalid_daily_rent` 为保留位：`daily_rent <= 0`（含负数）按「未提供」处理，不产生该 reason。
+- `pricing_overrides` 历史内容不是合法 JSON → 该条 `failed[]{reason:"marshal_failed"}`，**不得**静默重建为空对象（会丢数据）。
+- 前端唯一反馈实现为 `frontend-pc/src/utils/batchPricing.js` 的 `batchPricingFeedback` / `failedIds`；失败条目必须提示原因且保持可编辑，禁止显示纯成功提示。
 
 ---
 
@@ -6790,23 +6894,38 @@ PUT /api/merchant/appeals/:id/resolve
 
 **守卫**: `RequireSysPerm(26)` (permission:manage)
 
-**响应**:
+**Query 参数**: `page`（默认 1）、`page_size`（默认 20，上限 100）。
+
+**响应**（#2161 起为服务端分页形态；`total` 与 `list` 由同一 `FROM` 片段统计，口径一致）:
 ```json
 {
   "code": 20000,
-  "data": [
-    {
-      "user_id": "uuid",
-      "name": "张三",
-      "site_id": "site-uuid",
-      "site_name": "朝阳店",
-      "role_code": "admin",
-      "role_name": "网点管理员",
-      "cus_perm_codes": ["instrument:read", "instrument:update"]
-    }
-  ]
+  "data": {
+    "list": [
+      {
+        "user_id": "uuid",
+        "name": "张三",
+        "site_id": "site-uuid",
+        "site_name": "朝阳店",
+        "role_code": "admin",
+        "role_name": "网点管理员",
+        "cus_perm_codes": ["instrument:read", "instrument:update"]
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 20
+  }
 }
 ```
+
+**`user_id` 取值域（#3179，强制）**: `user_id` 是**本地 `users.id`**，**不是** IAM `sub`/`iam_sub`。`site_members.user_id` 同样是本地 `users.id`；服务端解析成员所属用户时以 `users.id` 优先匹配，仅当本地 id 未命中时才回退按 `users.iam_sub` 匹配历史行（一个成员行只解析出一个用户，不会重复）。
+
+因此 `user_id` 可直接作为下列端点的 `:id` 路径参数：
+- `PUT /api/admin/users/:id/permissions`（§10.5）
+- `PUT /api/admin/users/:id/roles`（§10.5.1）
+
+> 反例（#3179 缺陷）：早期实现以 `users.iam_sub = site_members.user_id::text` 连接，`users.id != users.iam_sub` 的成员（自注册 / 历史 / pending 账号）因此不出现在列表里，管理员无法在 PC 上为其配置数据权限。禁止在任何调用点把本地 id 当作 IAM sub 使用（对应 IAM 侧主体一律取 `users.iam_sub`）。
 
 ### 10.5 权限管理 — 设置个人权限
 
@@ -6822,6 +6941,8 @@ PUT /api/merchant/appeals/:id/resolve
 ```
 
 **验证规则**: 每个 code 必须 ⊆ 当前管理员的 cus_perm，不可授予自己没有的权限。
+
+**IAM 主体与组织（#3178）**: 写入 IAM 客户权限位时，**主体**取目标成员的 `users.iam_sub`（历史行路径参数已是 `iam_sub` 时原样使用），**组织**取该成员的归属/登录组织（`users.org_id`，缺失时按 `site_members → sites.org_id` 派生）。本地 `site_members.cus_perm_codes` 仍按本地 `users.id` 更新；归属无法解析时返回 `400/40002`，不得把调用者的组织或 nil UUID 发给 IAM（写到调用者组织或 `role=member` 影子关系上会 `404` 或静默无效）。
 
 **响应**:
 ```json
@@ -7623,14 +7744,17 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 任一分类非空时调用方必须向用户提示（PC 端 `resetPasswordSummary`），禁止以 `20000` 掩盖空操作。
 
-**IAM 归属推导（`PUT /api/users/:id`）**
+**IAM 归属推导（`PUT /api/users/:id`，#3180）**
 
-- IAM 组织参数取值：`users.org_id` 非空且非 nil UUID → 原样使用；否则按 membership 派生 `site_members → sites.org_id`（`status='active'`，按 `created_at` 取最早一条有 org 的行）
-- 派生结果**只用于 IAM 参数**，不回写 `users.org_id` / `users.tenant_id`（回填需 Owner 授权）
-- 派生为空时：
-  - 网点调动 / 清空归属网点 → `400 40002`「账号归属缺失，请先补全成员关系」并中止
-  - 角色变更 → 本地更新照常成功，错误写入 `data.role_errors`（`account attribution missing`，非阻断，#2375 D3）
-- 任何情况下不得把 nil UUID 当作组织 ID 发给 IAM
+- 归属权威是 **membership**：`site_members → sites.org_id`（`status='active'`，按 `created_at` 取最早一条有 org 的行）；其次 `merchant_members` 的**直属角色**行 → `tenant_id`（影子行 `member`/`site_member`/`site_admin` 不算归属）。`users.org_id` 只是缓存。
+- `effectiveOrgID`（激活 / 角色同步 / 技师域守卫使用）：membership 派生命中 → 派生值；否则回退 `users.org_id`（非空且非 nil UUID）；否则空串，由调用方显式处理。
+- 网点调动（`site_id` 非 nil UUID）与清空归属网点（`site_id` = nil UUID）**不使用缓存回退**，直接以 membership 判定：
+  - 无任何成员关系且账号已激活（`iam_sub` 非空）→ `400 40002`「账号归属缺失，请先补全成员关系」/「账号归属缺失，请先补全成员关系后再清空归属网点」，在**任何 IAM 调用之前**中止；
+  - 无任何成员关系且 `iam_sub` 为空（未激活邀请行）→ 允许纯本地迁移，不产生 IAM 调用；
+  - 有成员关系 → 用派生组织做 unbind/bind；`users.org_id` 与派生值不一致时记录 `attribution drift` WARN（membership wins）。
+- 派生/回退结果**只用于 IAM 参数**，不回写 `users.org_id` / `users.tenant_id`（回填需 Owner 授权）。
+- 角色变更：派生为空 → 本地更新照常成功，错误写入 `data.role_errors`（`account attribution missing`，非阻断，#2375 D3）。
+- 任何情况下不得把 nil UUID 当作组织 ID 发给 IAM。
 
 **pending 账号的角色顺延（`roleChanged` 分支，#2816）**
 
@@ -8976,12 +9100,15 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 - 错误码：`40300` 无权限；`40900` 重复申请；`40911` 跨租户冲突；`40404` 目标不存在。
 
 
-### `PUT /api/users/:id` 的 `site_id` 语义（#2466）
+### `PUT /api/users/:id` 的 `site_id` 语义（#2466 / #3180）
 
 - `site_id` 表示员工「归属网点」；保存时按 `site_members` 主行做迁移：
   已隶属目标 → 删除旧主行；未隶属 → 迁移旧主行；无行 → 插入。
+- 归属权威是 membership（`site_members → sites.org_id`，其次 `merchant_members` 直属行 → `tenant_id`），`users.org_id` 只作缓存：调动与清空归属都用派生组织与 IAM 交互，缓存值不发给 IAM。
 - **仅当目标网点所属组织（org）变化时**才重绑 IAM（unbind 旧 org → bind 新 org，角色由主行角色映射：`site_admin→ADMIN`、`site_member/merchant_staff→STAFF`），并按主行 `roles` 重建 `functional_roles`。
+- 主网点未变（no-op）不校验归属；技师域守卫（#2849）先于归属守卫，保留其专有文案。
 - 错误码：
   - `40001`：目标网点不存在/跨租户/非 active；
+  - `40002`（HTTP 400）：`账号归属缺失，请先补全成员关系` —— 无任何成员关系（`site_members` 与 `merchant_members` 直属行皆无）且账号已激活（`iam_sub` 非空）时，迁移在**任何 IAM 调用之前**中止；无 `iam_sub` 的未激活行仍允许纯本地迁移；
   - `50200`（HTTP 502，body `code=50000`）：IAM 重绑或模板同步失败，本地不变（含「切换网点失败」）；
   - `50000`（HTTP 500）：IAM 补偿失败，需人工核对组织关系。

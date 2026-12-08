@@ -1,0 +1,20 @@
+# build=1.0.7d86feec4f21 # commit=7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc # dirty=false
+# FIX_REF=7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc
+# #3198 R3：base_daily_rate（→daily_rent）与 deposit 写入同样清理同名键
+# BASEDEP --- PASS: TestUpdateInstrumentBaseRateAndDepositClearsOverride3198 (0.92s)
+# BASEDEP PASS
+# BASEDEP ok  	tuneloop-backend/handlers	1.512s
+# go test ./handlers -run '^TestUpdateInstrumentBaseRateAndDepositClearsOverride3198$' exit=0
+# OK BR_OVERRIDE_LEFT=0
+# OK BR_BASE_CENTS=15000
+# OK BR_KEEP_DEPOSIT_REDUCED=1
+# OK DEP_OVERRIDE_LEFT=0
+# OK DEP_KEEP_LEGACY=1
+# OK DEP_PRICING_DEPOSIT=500
+BR_OVERRIDE_LEFT=0
+BR_BASE_CENTS=15000
+BR_KEEP_DEPOSIT_REDUCED=1
+DEP_OVERRIDE_LEFT=0
+DEP_KEEP_LEGACY=1
+DEP_PRICING_DEPOSIT=500
+RESULT: PASS

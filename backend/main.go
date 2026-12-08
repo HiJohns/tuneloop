@@ -161,67 +161,9 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 	})
 
 	api.GET("/config", func(c *gin.Context) {
-		iamExternalURL := os.Getenv("BEACONIAM_EXTERNAL_URL")
-		if iamExternalURL == "" {
-			iamExternalURL = "http://localhost:5552"
-		}
-
-		faceProvider, faceAuto := handlers.FaceVerifyCapability()
-
-		// PC Web configuration — derived from IAM_NAMESPACE + "_web"
-		iamNamespace := os.Getenv("IAM_NAMESPACE")
-		iamPCClientID := ""
-		if iamNamespace != "" {
-			iamPCClientID = iamNamespace + "_web"
-		}
-		if iamPCClientID == "" {
-			iamPCClientID = os.Getenv("IAM_PC_CLIENT_ID")
-		}
-		if iamPCClientID == "" {
-			iamPCClientID = "tuneloop-pc"
-		}
-		iamPCRedirectURI := os.Getenv("EXTERNAL_WEB_URL")
-		if iamPCRedirectURI == "" {
-			iamPCRedirectURI = "http://localhost:5554"
-		}
-		iamPCRedirectURI += "/callback"
-
-		// WeChat Mini Program configuration — derived from IAM_NAMESPACE + "_wechat"
-		iamWXClientID := ""
-		if iamNamespace != "" {
-			iamWXClientID = iamNamespace + "_wechat"
-		}
-		if iamWXClientID == "" {
-			iamWXClientID = os.Getenv("IAM_WX_CLIENT_ID")
-		}
-		if iamWXClientID == "" {
-			iamWXClientID = "tuneloop-wx"
-		}
-		iamWXRedirectURI := os.Getenv("EXTERNAL_MOBILE_URL")
-		if iamWXRedirectURI == "" {
-			iamWXRedirectURI = "http://localhost:5553"
-		}
-		iamWXRedirectURI += "/callback"
-
 		c.JSON(http.StatusOK, gin.H{
 			"code": 20000,
-			"data": gin.H{
-				"face_verify": gin.H{"provider": faceProvider, "auto_enabled": faceAuto},
-				"pc": gin.H{
-					"iamExternalUrl": iamExternalURL,
-					"iamClientId":    iamPCClientID,
-					"iamRedirectUri": iamPCRedirectURI,
-				},
-				"wx": gin.H{
-					"iamExternalUrl": iamExternalURL,
-					"iamClientId":    iamWXClientID,
-					"iamRedirectUri": iamWXRedirectURI,
-				},
-				"appName":    "TuneLoop",
-				"version":    Version,
-				"build":      Build, // git 短码（make release 注入；dev 为 "dev"）
-				"debug_mode": os.Getenv("DEBUG_MODE") == "true",
-			},
+			"data": appConfigPayload(),
 		})
 	})
 
@@ -989,6 +931,72 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 			authRequired.POST("/merchant/deposits", depositHandler.CreateDeposit)
 			authRequired.PUT("/merchant/deposits/:id", depositHandler.UpdateDeposit)
 		}
+	}
+}
+
+// appConfigPayload 是 GET /api/config 的唯一 payload 源（#3170 抽出包级函数，
+// 便于测试直接断言能力位；注册点与响应外层 {"code":20000,"data":...} 不变）。
+func appConfigPayload() gin.H {
+	iamExternalURL := os.Getenv("BEACONIAM_EXTERNAL_URL")
+	if iamExternalURL == "" {
+		iamExternalURL = "http://localhost:5552"
+	}
+
+	faceProvider, faceAuto := handlers.FaceVerifyCapability()
+
+	// PC Web configuration — derived from IAM_NAMESPACE + "_web"
+	iamNamespace := os.Getenv("IAM_NAMESPACE")
+	iamPCClientID := ""
+	if iamNamespace != "" {
+		iamPCClientID = iamNamespace + "_web"
+	}
+	if iamPCClientID == "" {
+		iamPCClientID = os.Getenv("IAM_PC_CLIENT_ID")
+	}
+	if iamPCClientID == "" {
+		iamPCClientID = "tuneloop-pc"
+	}
+	iamPCRedirectURI := os.Getenv("EXTERNAL_WEB_URL")
+	if iamPCRedirectURI == "" {
+		iamPCRedirectURI = "http://localhost:5554"
+	}
+	iamPCRedirectURI += "/callback"
+
+	// WeChat Mini Program configuration — derived from IAM_NAMESPACE + "_wechat"
+	iamWXClientID := ""
+	if iamNamespace != "" {
+		iamWXClientID = iamNamespace + "_wechat"
+	}
+	if iamWXClientID == "" {
+		iamWXClientID = os.Getenv("IAM_WX_CLIENT_ID")
+	}
+	if iamWXClientID == "" {
+		iamWXClientID = "tuneloop-wx"
+	}
+	iamWXRedirectURI := os.Getenv("EXTERNAL_MOBILE_URL")
+	if iamWXRedirectURI == "" {
+		iamWXRedirectURI = "http://localhost:5553"
+	}
+	iamWXRedirectURI += "/callback"
+
+	return gin.H{
+		"face_verify": gin.H{"provider": faceProvider, "auto_enabled": faceAuto},
+		// #3170：信用评测能力位（与 face_verify 同层）。停用时前端据此隐藏评测入口。
+		"credit_assessment": gin.H{"enabled": wechatpay.CreditAssessmentEnabled()},
+		"pc": gin.H{
+			"iamExternalUrl": iamExternalURL,
+			"iamClientId":    iamPCClientID,
+			"iamRedirectUri": iamPCRedirectURI,
+		},
+		"wx": gin.H{
+			"iamExternalUrl": iamExternalURL,
+			"iamClientId":    iamWXClientID,
+			"iamRedirectUri": iamWXRedirectURI,
+		},
+		"appName":    "TuneLoop",
+		"version":    Version,
+		"build":      Build, // git 短码（make release 注入；dev 为 "dev"）
+		"debug_mode": os.Getenv("DEBUG_MODE") == "true",
 	}
 }
 

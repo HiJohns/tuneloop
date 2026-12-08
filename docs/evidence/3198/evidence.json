@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "issue": 3198,
+  "build": "1.0.7d86feec4f21",
+  "commit": "7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc",
+  "dirty": false,
+  "plan_sha256": "8a303d3f585663596d9db42e6be91f36d61916bd57dc6d4466d307ab0fbac4a1",
+  "gate": {
+    "plan_sha256": "8a303d3f585663596d9db42e6be91f36d61916bd57dc6d4466d307ab0fbac4a1",
+    "report": "docs/evidence/3198/pre-ready-3198.json"
+  },
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3198.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3198/R1-pricing-key-clears-override.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）+ 定向用例 PASS",
+      "actual": "SH_HTTP=200; SH_OVERRIDE_BEFORE=33; SH_OVERRIDE_LEFT=0; SH_PRICING_OVERDUE=150; SH_KEEP_DEPOSIT_REDUCED=1; SH_KEEP_LEGACY=1",
+      "expected": "`SH_HTTP=200`、`SH_OVERRIDE_BEFORE=33`、`SH_OVERRIDE_LEFT=0`、`SH_PRICING_OVERDUE=150`、`SH_KEEP_DEPOSIT_REDUCED=1`、`SH_KEEP_LEGACY=1`",
+      "negative": "写后同名 override 仍存在，或未提及键被连带删除 → FAIL",
+      "negative_result": "negative did not occur (SH_OVERRIDE_LEFT=0 + SH_KEEP_DEPOSIT_REDUCED=1 + SH_KEEP_LEGACY=1)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3198.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3198/R2-unmentioned-override-kept.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例 PASS",
+      "actual": "UNM_OVERRIDE_OVERDUE=33; UNM_OVERRIDE_SHIPPING=20; UNM_PRICING_OVERDUE_ABSENT=1",
+      "expected": "`UNM_OVERRIDE_OVERDUE=33`、`UNM_OVERRIDE_SHIPPING=20`、`UNM_PRICING_OVERDUE_ABSENT=1`",
+      "negative": "未提及键被隐式删除，或 `pricing` 被改成按键合并 → FAIL",
+      "negative_result": "negative did not occur (overrides kept at 33/20, pricing still full-overwrite)",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3198.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3198/R3-base-and-deposit-clears-override.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例 PASS",
+      "actual": "BR_OVERRIDE_LEFT=0; BR_BASE_CENTS=15000; BR_KEEP_DEPOSIT_REDUCED=1; DEP_OVERRIDE_LEFT=0; DEP_KEEP_LEGACY=1; DEP_PRICING_DEPOSIT=500",
+      "expected": "`BR_OVERRIDE_LEFT=0`、`BR_BASE_CENTS=15000`、`BR_KEEP_DEPOSIT_REDUCED=1`、`DEP_OVERRIDE_LEFT=0`、`DEP_KEEP_LEGACY=1`、`DEP_PRICING_DEPOSIT=500`",
+      "negative": "`base_daily_rate` / `deposit` 写入后同名 override 仍在，或未提及键被删 → FAIL",
+      "negative_result": "negative did not occur (both override keys removed, deposit_reduced/legacy_key kept)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3198.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3198/R4-read-path-parity.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例 PASS（写前/写后两次真实读入口）",
+      "actual": "READ_BEFORE_CENTS=3300; READ_AFTER_CENTS=15000; STALE_AFTER=0",
+      "expected": "`READ_BEFORE_CENTS=3300`、`READ_AFTER_CENTS=15000`、`STALE_AFTER=0`",
+      "negative": "写后读入口仍返回旧 override 值（3300 分）或写前后读数相同 → FAIL",
+      "negative_result": "negative did not occur (read path moved 3300 → 15000, STALE_AFTER=0)",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3198.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3198/R5-docs.txt"
+      ],
+      "assert": "exit 0 + token 值相等（文档 grep 命中数）",
+      "actual": "DOC_WRITE_CLEARS_SAME_NAME=1; DOC_SINGLE_PATH_KEYS=1; DOC_ERROR_ROW=1; DOC_CONTRADICTION=0",
+      "expected": "`DOC_WRITE_CLEARS_SAME_NAME=1`、`DOC_SINGLE_PATH_KEYS=1`、`DOC_ERROR_ROW=1`、`DOC_CONTRADICTION=0`",
+      "negative": "文档缺失规则行，或出现与实现相反的「不清理同名键」表述 → FAIL",
+      "negative_result": "negative did not occur (rule + key mapping + error row present, 0 contradictory phrases)",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3198.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3198/R6-regression.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例族 PASS + 构建 + 编译冒烟",
+      "actual": "REG_SUITE_EXIT=0; BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0",
+      "expected": "`REG_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`",
+      "negative": "受影响用例族非 0（押金 / 批量设价 / 租金回退语义被破坏）→ FAIL",
+      "negative_result": "negative did not occur (single-update / deposit / batch-pricing / rent-setting families all green)",
+      "pass": true
+    }
+  ]
+}

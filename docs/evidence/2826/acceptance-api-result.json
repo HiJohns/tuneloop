@@ -1,0 +1,41 @@
+{
+  "issue": 2826,
+  "env": "preprod",
+  "generated_at": "2026-12-08T01:25:03.794920+00:00",
+  "app_base": "https://preweb.cadenzayueqi.com",
+  "iam_base": "https://preiam.cadenzayueqi.com",
+  "results": [
+    {
+      "id": "role-site_admin",
+      "status": "PASS",
+      "http": 200,
+      "problems": [],
+      "response": {
+        "code": 20000,
+        "message": "role updated, will take effect on next login"
+      }
+    },
+    {
+      "id": "restore-site_member",
+      "status": "PASS",
+      "http": 200,
+      "problems": [],
+      "response": {
+        "code": 20000,
+        "message": "role updated, will take effect on next login"
+      }
+    },
+    {
+      "id": "site_members-restored",
+      "status": "PASS",
+      "value": "2"
+    },
+    {
+      "id": "iam-subject-is-iam_sub",
+      "status": "PASS",
+      "matches": "2"
+    }
+  ],
+  "failures": 0,
+  "result": "PASS"
+}

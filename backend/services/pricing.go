@@ -171,12 +171,21 @@ func (f InstrumentPricingFields) ToCents() (dailyRent, deposit, shippingFee, ove
 		models.FromYuan(f.OverdueDailyFee)
 }
 
-// CalculatePricing computes instrument pricing from base rate and merchant config
-func CalculatePricing(baseDailyRate float64, totalPrice float64, configJSON string, overridesJSON string, instrumentPricingJSON ...string) *InstrumentPricing {
+// decodeMerchantPricingConfig parses a merchant pricing config JSON and merges
+// the schema-style `defaults` object into the root level (root wins).
+//
+// Single implementation for every consumer that needs the effective tier list:
+// CalculatePricing (detail / pricing-v2 / list pricing JSON) and
+// MaxTierDiscountPercent (#3181 sort price). A second copy would let the list
+// sort price drift from the tier table it is supposed to mirror.
+//
+// Invalid JSON yields a nil map: every read below is a safe zero value.
+func decodeMerchantPricingConfig(configJSON string) map[string]interface{} {
 	var config map[string]interface{}
 	json.Unmarshal([]byte(configJSON), &config)
-
-	// Merge defaults into root level for schema-style templates
+	if config == nil {
+		return nil
+	}
 	if defaults, ok := config["defaults"].(map[string]interface{}); ok {
 		for k, v := range defaults {
 			if _, exists := config[k]; !exists {
@@ -184,6 +193,48 @@ func CalculatePricing(baseDailyRate float64, totalPrice float64, configJSON stri
 			}
 		}
 	}
+	return config
+}
+
+// MaxTierDiscountPercent returns the largest tier discount of a merchant
+// pricing config, clamped to 0..100 (#3181 D3).
+//
+// It mirrors CalculatePricing exactly: same `defaults` merge, same
+// `int(getFloat(...))` truncation, same "non-array tiers means no tiers".
+// The value is the single input for the list sort expression, so display price
+// (min tier) and sort price stay the same number.
+func MaxTierDiscountPercent(configJSON string) int {
+	config := decodeMerchantPricingConfig(configJSON)
+	if config == nil {
+		return 0
+	}
+	tiersRaw, ok := config["tiers"].([]interface{})
+	if !ok {
+		return 0
+	}
+	max := 0
+	for _, tRaw := range tiersRaw {
+		t, ok := tRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		discount := int(getFloat(t, "discount_percent"))
+		if discount < 0 {
+			discount = 0
+		}
+		if discount > 100 {
+			discount = 100
+		}
+		if discount > max {
+			max = discount
+		}
+	}
+	return max
+}
+
+// CalculatePricing computes instrument pricing from base rate and merchant config
+func CalculatePricing(baseDailyRate float64, totalPrice float64, configJSON string, overridesJSON string, instrumentPricingJSON ...string) *InstrumentPricing {
+	config := decodeMerchantPricingConfig(configJSON)
 
 	result := &InstrumentPricing{
 		BaseDailyRate: baseDailyRate,
