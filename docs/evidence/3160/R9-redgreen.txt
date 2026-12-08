@@ -1,0 +1,14 @@
+# build=1.0.67cbebadf749 # commit=67cbebadf749514f66dabbcfe7abb11d847a524d # dirty=false
+# FIX_REF=67cbebadf749514f66dabbcfe7abb11d847a524d
+# #3160 R9：红绿对照——修前副本只出现通用串，修后源码含服务端原文
+# PREFIX_COPY=94d93eebabb0:frontend-mobile/src/components/IdPhotoUploader.jsx
+# VITEST_EXIT=0
+# OK PREFIX_GENERIC_ONLY=1
+PREFIX_GENERIC_ONLY=1
+# OK PREFIX_SPEC_RAN=1
+PREFIX_SPEC_RAN=1
+# OK POSTFIX_SERVER_MSG=1
+POSTFIX_SERVER_MSG=1
+# OK REDGREEN_DIFFERS=1
+REDGREEN_DIFFERS=1
+RESULT: PASS

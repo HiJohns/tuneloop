@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "issue": 3160,
+  "build": "1.0.67cbebadf749",
+  "commit": "67cbebadf749514f66dabbcfe7abb11d847a524d",
+  "dirty": false,
+  "plan_sha256": "1eb36ad30feb8bd5b45082bb60eeb581f0a49ab3c9c290d174ff3f5ce2927f29",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3160.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R1-upload-error.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）+ jsdom `@testing-library render(` 断言",
+      "actual": "UPLOAD_SERVER_MSG_PRESENT=1; UPLOAD_GENERIC_ONLY=0; UPLOAD_ASCII_LEAK=0; UPLOAD_ONCHANGE_CALLS=0",
+      "expected": "`UPLOAD_SERVER_MSG_PRESENT=1`、`UPLOAD_GENERIC_ONLY=0`、`UPLOAD_ASCII_LEAK=0`、`UPLOAD_ONCHANGE_CALLS=0`",
+      "negative": "仍先 `throw 'upload failed'` 再解析：`UPLOAD_SERVER_MSG_PRESENT` 变 0、`UPLOAD_GENERIC_ONLY` 变 1 → 本行 FAIL",
+      "negative_result": "未触发：IdPhotoUploader 先 readUploadJson 再判 !resp.ok，403/40902 走 resolveUploadFailureMessage → describeUploadError 只放行 CJK 原文，故服务端原文出现、通用串与 ASCII 均未出现、onChange 零调用。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3160.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R2-defer-upload-error.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + jsdom `@testing-library render(` 断言",
+      "actual": "DEFER_SERVER_MSG_PRESENT=1; DEFER_GENERIC_ONLY=0; DEFER_RETURN_NULL=1",
+      "expected": "`DEFER_SERVER_MSG_PRESENT=1`、`DEFER_GENERIC_ONLY=0`、`DEFER_RETURN_NULL=1`",
+      "negative": "只修立即上传分支：`DEFER_SERVER_MSG_PRESENT` 变 0 → 本行 FAIL",
+      "negative_result": "未触发：uploadPending 与 uploadToServer 共用同一解析顺序与 resolveUploadFailureMessage，catch 分支返回 null；会话端点 403/40902 原文可见，通用兜底未出现。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3160.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R3-second-doc-gate.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + jsdom `@testing-library render(` 断言",
+      "actual": "GATE_OTHER_REQUESTS=0; GATE_HINT_PRESENT=1; GATE_READY_REQUESTS=1",
+      "expected": "`GATE_OTHER_REQUESTS=0`、`GATE_HINT_PRESENT=1`、`GATE_READY_REQUESTS=1`",
+      "negative": "门禁写成永久拦截：`GATE_READY_REQUESTS` 变 0 → 本行 FAIL；门禁缺失：`GATE_OTHER_REQUESTS` 变 1 → 本行 FAIL",
+      "negative_result": "未触发：gateSecondDoc 首行判 !idPhotoFront || !idPhotoBack 并返回中文文案（handleSelect 经 dialog 中断，不发请求）；两图齐备时同一入口放行并发出 1 次 side=other POST。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3160.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R4-delete-confirm-cancel.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + jsdom `@testing-library render(` + `fireEvent` 断言",
+      "actual": "CONFIRM_SHOWN=1; CANCEL_DELETE_REQUESTS=0; CANCEL_PHOTO_KEPT=1",
+      "expected": "`CONFIRM_SHOWN=1`、`CANCEL_DELETE_REQUESTS=0`、`CANCEL_PHOTO_KEPT=1`",
+      "negative": "无确认直接删除：`CONFIRM_SHOWN` 变 0、`CANCEL_DELETE_REQUESTS` 变 1 → 本行 FAIL",
+      "negative_result": "未触发：handleRemove 首步 await dialog.confirm('删除后需重新上传并重新审核，确定删除该证件照？')，未确认即 return；请求计数为 0、预览仍在。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3160.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R5-delete-failure.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + jsdom `@testing-library render(` 断言",
+      "actual": "FAIL_DELETE_PHOTO_KEPT=1; FAIL_DELETE_MSG_ZH=1; FAIL_DELETE_STATE_UNCHANGED=1",
+      "expected": "`FAIL_DELETE_PHOTO_KEPT=1`、`FAIL_DELETE_MSG_ZH=1`、`FAIL_DELETE_STATE_UNCHANGED=1`",
+      "negative": "沿用 `catch {}` 后无条件清空：`FAIL_DELETE_PHOTO_KEPT` 变 0 → 本行 FAIL",
+      "negative_result": "未触发：失败分支只 notifyFailure(resolveUploadFailureMessage(..., '删除失败，请重试')) 后 return，setUrl/onChange/onClear/reportUploadState 均未执行；文案为中文。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3160.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R6-delete-success-state.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + jsdom `@testing-library render(` 断言",
+      "actual": "OK_DELETE_REQUESTS=1; OK_DELETE_CLEARS_FAILURE=1; OK_DELETE_SAVE_NOT_BLOCKED=1",
+      "expected": "`OK_DELETE_REQUESTS=1`、`OK_DELETE_CLEARS_FAILURE=1`、`OK_DELETE_SAVE_NOT_BLOCKED=1`",
+      "negative": "删除成功不 `reportUploadState('done')`：`OK_DELETE_CLEARS_FAILURE` 变 0、`OK_DELETE_SAVE_NOT_BLOCKED` 变 0 → 本行 FAIL",
+      "negative_result": "未触发：code===20000 分支清空 url/pendingFile 并调用 onClear 与 reportUploadState('done')，EditProfile 的失败态聚合随之清空，保存门禁不再命中。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3160.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R7-faceverify-weapp-error.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + jsdom `@testing-library render(` 断言（platform mock）",
+      "actual": "WEAPP_FAIL_MSG_PRESENT=1; WEAPP_FAKE_HINT=0; WEAPP_RETRY_ENTRY=1; WEAPP_EXIT_CONTROLS=2; WEAPP_CAMERA_RENDERED=0; WEAPP_RENDER_FATAL=0",
+      "expected": "`WEAPP_FAIL_MSG_PRESENT=1`、`WEAPP_FAKE_HINT=0`、`WEAPP_RETRY_ENTRY=1`、`WEAPP_EXIT_CONTROLS=2`、`WEAPP_CAMERA_RENDERED=0`、`WEAPP_RENDER_FATAL=0`",
+      "negative": "`hasIdPhoto` 仍是布尔：`WEAPP_FAKE_HINT` 变 1、`WEAPP_FAIL_MSG_PRESENT` 变 0 → 本行 FAIL",
+      "negative_result": "未触发：idPhotoState 三态，unknown 命中独立分支（含 data-testid=face-verify-retry），weapp 相机条件改为 idPhotoState !== 'yes' 才走静态卡片，renderExitControls 两个出口保持。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3160.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R8-faceverify-h5-error.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + jsdom `@testing-library render(` 断言（真实 browser 平台层）",
+      "actual": "H5_FAIL_MSG_PRESENT=1; H5_FAKE_HINT=0; H5_RETRY_RECOVERS=1; H5_CAPTURE_RENDERED=0; H5_RENDER_FATAL=0",
+      "expected": "`H5_FAIL_MSG_PRESENT=1`、`H5_FAKE_HINT=0`、`H5_RETRY_RECOVERS=1`、`H5_CAPTURE_RENDERED=0`、`H5_RENDER_FATAL=0`",
+      "negative": "重试按钮只 toast 不重取：`H5_RETRY_RECOVERS` 变 0 → 本行 FAIL",
+      "negative_result": "未触发：retryFetchStatus 先 setLoading(true) 再 fetchStatus()，成功后 idPhotoState=yes 使 H5 采集分支条件成立；失败态未命中假提示，也未渲染采集组件。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3160.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R9-redgreen.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 修前副本 `@testing-library render(` 红 / 修后绿",
+      "actual": "PREFIX_GENERIC_ONLY=1; PREFIX_SPEC_RAN=1; POSTFIX_SERVER_MSG=1; REDGREEN_DIFFERS=1",
+      "expected": "`PREFIX_GENERIC_ONLY=1`、`PREFIX_SPEC_RAN=1`、`POSTFIX_SERVER_MSG=1`、`REDGREEN_DIFFERS=1`",
+      "negative": "修前副本也变绿（副本没真正加载旧码）：`PREFIX_GENERIC_ONLY` 变 0 → 本行 FAIL；实例化失败仍判绿：`PREFIX_SPEC_RAN` 变 0 → 本行 FAIL",
+      "negative_result": "未触发：副本由 git show <fix>^:IdPhotoUploader.jsx 生成并由 vitest.prefix3160.config.js 单独 include，修前分支先 throw 'upload failed' 故只出现通用串；修后分支展示服务端原文，两侧取值相反。",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "`bash scripts/verify-3160.sh r10`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R10-docs.txt"
+      ],
+      "assert": "exit 0 + token 值相等（文档 `grep` 命中数）",
+      "actual": "DOC_UI_PHOTO_DELETE_CONFIRM=1; DOC_UI_KERNEL_ERROR_STATE=1; DOC_UI_UPLOAD_ERROR_SOURCE=1; DOC_UI_SECOND_DOC_GATE=1; DOC_CASES_UPLOAD_ERROR_SOURCE=1; DOC_CASES_DELETE_RULES=1",
+      "expected": "`DOC_UI_PHOTO_DELETE_CONFIRM=1`、`DOC_UI_KERNEL_ERROR_STATE=1`、`DOC_UI_UPLOAD_ERROR_SOURCE=1`、`DOC_UI_SECOND_DOC_GATE=1`、`DOC_CASES_UPLOAD_ERROR_SOURCE=1`、`DOC_CASES_DELETE_RULES=1`",
+      "negative": "只改代码不改文档：任一 `DOC_*` 变 0 → 本行 FAIL",
+      "negative_result": "未触发：ui.md §2.6.2 / §2.25 / §2.6.2a 与 cases/id-photos.md §上传失败与重试口径 / §查看规则 / §前置规则 均按 Core Update 表逐条写入，6 个 token 全部命中。",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "`bash scripts/verify-3160.sh r11`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R11-eslint.txt"
+      ],
+      "assert": "exit 0 + token 值相等（`no-undef` 计数）",
+      "actual": "ESLINT_NO_UNDEF=0; ESLINT_EXIT=0",
+      "expected": "`ESLINT_NO_UNDEF=0`、`ESLINT_EXIT=0`",
+      "negative": "新增未定义标识符：`ESLINT_NO_UNDEF` 大于 0 → 本行 FAIL",
+      "negative_result": "未触发：定向 ESLint（Node 22）在变更文件上 exit 0 且无 no-undef 行；既有 warning 不计入判定。",
+      "pass": true
+    },
+    {
+      "id": "R12",
+      "command": "`bash scripts/verify-3160.sh r12`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3160/R12-flip-3007.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 既有用例 `@testing-library render(` 断言（生产组件树，夹具不变）",
+      "actual": "UPLOAD_MAPPED_MSG=1; UPLOAD_GENERIC_FALLBACK=0; ONCHANGE_ON_FAIL=0",
+      "expected": "`UPLOAD_MAPPED_MSG=1`、`UPLOAD_GENERIC_FALLBACK=0`、`ONCHANGE_ON_FAIL=0`",
+      "negative": "保留 `50015` 夹具却跳过 L3 码表（退回上传兜底串，等价 Option B）：`UPLOAD_MAPPED_MSG` 变 0、`UPLOAD_GENERIC_FALLBACK` 变 1 → 本行 FAIL；改成让修前修后同绿的夹具（Option A1）：`UPLOAD_MAPPED_MSG` 变 0 → 本行 FAIL",
+      "negative_result": "未触发：resolveUploadFailureMessage → resolveErrorMessage 的 L3 命中 ERROR_CODE_MAP[50015]，弹层为「身份服务配置异常，请联系平台管理员处理」；通用兜底串与 onChange 调用均为 0。修前源码在同一夹具下两值相反（通用串=1、码表文案=0），即 F1 的旧期望正是缺陷产物。",
+      "pass": true
+    }
+  ]
+}
