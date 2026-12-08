@@ -107,11 +107,17 @@ func CalculatePayment(c *gin.Context) {
 	}
 
 	// #3164：租金支付预览**不拦截**（拦了用户看不到金额），只回显协议状态供 UI 引导；
-	// 真正的门禁在 PayOrder / PrepayOrder（D3）。
+	// 真正的门禁在 PayOrder / PrepayOrder（D3）。Rev 3（Bug 4）：判定失败（DB 错误）
+	// 不得回显猜测态（会把「查询失败」显示成可支付）→ 显式 500。
 	if req.Type == "rent" && req.ID != "" {
 		var order models.Order
 		if err := db.Select("id", "status", "deposit_tier").Where("id = ?", req.ID).First(&order).Error; err == nil {
-			required, status := AgreementStatusFor(db, &order)
+			required, status, agErr := AgreementStatusFor(db, &order)
+			if agErr != nil {
+				log.Printf("[Agreement] calculate payment agreement status failed: order=%s err=%v", req.ID, agErr)
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": agreementStateErrorMsg})
+				return
+			}
 			if resp.Details == nil {
 				resp.Details = map[string]interface{}{}
 			}

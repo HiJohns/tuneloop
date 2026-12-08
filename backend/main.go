@@ -776,6 +776,7 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				// #3164: 担保协议（状态 / 实例下载 / 承租人上传签署件）
 				userOptionalAuth.GET("/orders/:id/agreement", handlers.GetOrderAgreement)
 				userOptionalAuth.GET("/orders/:id/agreement/instance", handlers.GetAgreementInstance)
+				userOptionalAuth.GET("/orders/:id/agreement/signed", handlers.GetSignedAgreement)
 				userOptionalAuth.POST("/orders/:id/agreement/signed", handlers.UploadSignedAgreement)
 				// #2327: 微信支付分信用评测（reduced/zero 档）
 				if payscoreHandler != nil && payScoreProvider != nil {

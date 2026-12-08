@@ -3,25 +3,32 @@
 # scripts/verify-3164.sh — evidence runner for #3164
 #   担保协议基座：模板管理 + 订单下载 + 签署件上传 + 审核 + 未签禁止支付/发货
 #
-# 用法：bash scripts/verify-3164.sh <r1|r2|r3|r4|r5|r6|r7>
+# 用法：bash scripts/verify-3164.sh <r1|r2|r3|r4|r5|r6|r7|r9>
 #   r1  docs/evidence/3164/R1-template-lifecycle.txt
 #       模板生命周期与校验：草稿未启用 → 启用 → 同 scope 旧版自动停用；
 #       .pdf / .exe / 超 20MB / 缺 {{order_no}} 四种坏输入全部 400 且不落库。
 #   r2  docs/evidence/3164/R2-instance-render.txt
 #       实例渲染确定性：占位符替换（含跨 <w:t> run 拆分）、未知 token 保留、
-#       两次渲染 sha256 一致、首次下载即持久化并冻结模板版本。
+#       两次渲染 sha256 一致、首次下载即持久化并冻结模板版本；Rev 3：必需真值
+#       （承租人/乐器/租户）缺失必须显式失败，不得静默渲染成空串。
 #   r3  docs/evidence/3164/R3-upload-review.txt
 #       上传/审核状态机与幂等：重复上传恒 1 行、驳回原因落库、通过后再传回
 #       pending_review；越权/坏文件/超大全部显式拒绝。
 #   r4  docs/evidence/3164/R4-gate.txt
 #       三入口门禁：PayOrder / PrepayOrder / UpdateShipping 在未 approved 时
-#       403/40330（含机器码 + 中文原因）；无模板单与取消单不拦；approved 放行。
+#       403/40330（含机器码 + 中文原因）；无模板单与取消单不拦；approved 放行；
+#       Rev 3：DB 错误必须 fail-closed（三入口均非 200）。
 #   r5  docs/evidence/3164/R5-pc-admin.txt
-#       PC 后台接线（node --test 源码接线断言 + 注入负例）+ eslint + vite build。
+#       PC 后台接线（node --test 源码接线断言 + 注入负例）+ eslint + vite build；
+#       Rev 3：签字件预览必须走鉴权下载端点，且不得出现公开直链。
 #   r6  docs/evidence/3164/R6-mobile.txt
-#       page-smoke render（订单详情卡片 / 签署页 / 40330 对话框）+ weapp 原生标签探针。
+#       page-smoke render（订单详情卡片 / 签署页 / 40330 对话框）+ weapp 原生标签探针；
+#       Rev 3：weapp 取图来源（相册 + 拍照）与移动端 ESLint。
 #   r7  docs/evidence/3164/R7-docs.txt
-#       端点登记（api-endpoint-check）+ 四份核心文档断言。
+#       端点登记（11 条）+ 四份核心文档断言。
+#   r9  docs/evidence/3164/R9-signed-download.txt
+#       签署件鉴权下载（第 11 个端点）：承租人 200 且响应头正确；他人顾客 /
+#       他租户员工 / 无签署件 404；匿名 401；载荷无公开直链。
 #
 # 约定（#3046）：
 #   * 首行 provenance（`# build=… # commit=… # dirty=…`），末行 `RESULT: PASS|FAIL`
@@ -41,7 +48,7 @@ set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7) ;;
+  r1|r2|r3|r4|r5|r6|r7|r9) ;;
   *)
     awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0" >&2
     exit 2
@@ -241,6 +248,7 @@ case "$MODE" in
     SHA_STABLE="$(pick R2_SHA_STABLE "$L")"
     INSTANCE_PERSISTED="$(pick R2_INSTANCE_PERSISTED "$L")"
     FROZEN="$(pick R2_FROZEN_TEMPLATE "$L")"
+    MISSING_TRUTH="$(pick R2_MISSING_TRUTH_ERRORS "$L")"
     [ "$URC" = "0" ] || { info "MISMATCH render unit exit=$URC"; MODE_FAIL=1; }
     [ "$RC" = "0" ] || { info "MISMATCH instance exit=$RC"; MODE_FAIL=1; }
 
@@ -253,6 +261,7 @@ case "$MODE" in
     check R2_SHA_STABLE 1 "$SHA_STABLE" || R2_OK=0
     check R2_INSTANCE_PERSISTED 1 "$INSTANCE_PERSISTED" || R2_OK=0
     check R2_FROZEN_TEMPLATE 1 "$FROZEN" || R2_OK=0
+    check R2_MISSING_TRUTH_ERRORS 1 "$MISSING_TRUTH" || R2_OK=0
 
     emit R2_SUBST_ORDER_NO "$SUBST_ORDER_NO"
     emit R2_SUBST_CUSTOMER "$SUBST_CUSTOMER"
@@ -262,6 +271,7 @@ case "$MODE" in
     emit R2_SHA_STABLE "$SHA_STABLE"
     emit R2_INSTANCE_PERSISTED "$INSTANCE_PERSISTED"
     emit R2_FROZEN_TEMPLATE "$FROZEN"
+    emit R2_MISSING_TRUTH_ERRORS "$MISSING_TRUTH"
     emit R2_OK "$R2_OK"
     [ "$R2_OK" = "1" ] || MODE_FAIL=1
     ;;
@@ -333,6 +343,7 @@ case "$MODE" in
     APPROVED_SHIP="$(pick R4_APPROVED_SHIP "$L")"
     CANCELLED="$(pick R4_CANCELLED_REQUIRED "$L")"
     REASONS="$(pick R4_GATE_REASONS "$L")"
+    DB_FAIL_CLOSED="$(pick R4_DB_ERROR_FAIL_CLOSED "$L")"
     [ "$RC" = "0" ] || { info "MISMATCH go test exit=$RC"; MODE_FAIL=1; }
 
     R4_OK=1
@@ -344,6 +355,7 @@ case "$MODE" in
     check R4_APPROVED_SHIP 200 "$APPROVED_SHIP" || R4_OK=0
     check R4_CANCELLED_REQUIRED 0 "$CANCELLED" || R4_OK=0
     check R4_GATE_REASONS 1 "$REASONS" || R4_OK=0
+    check R4_DB_ERROR_FAIL_CLOSED 1 "$DB_FAIL_CLOSED" || R4_OK=0
 
     emit R4_NO_TEMPLATE_PAY "$NO_TEMPLATE"
     emit R4_PAY_NOT_UPLOADED "$PAY_NOT_UPLOADED"
@@ -353,6 +365,7 @@ case "$MODE" in
     emit R4_APPROVED_SHIP "$APPROVED_SHIP"
     emit R4_CANCELLED_REQUIRED "$CANCELLED"
     emit R4_GATE_REASONS "$REASONS"
+    emit R4_DB_ERROR_FAIL_CLOSED "$DB_FAIL_CLOSED"
     emit R4_OK "$R4_OK"
     [ "$R4_OK" = "1" ] || MODE_FAIL=1
     ;;
@@ -384,6 +397,8 @@ case "$MODE" in
     M_ITEMS="$(pick R5_MENU_ITEMS "$L")"
     M_ROUTES="$(pick R5_ROUTES "$L")"
     NAIVE_RED="$(pick R5_NAIVE_RED "$L")"
+    SIGNED_VIA_API="$(pick R5_SIGNED_VIA_API "$L")"
+    SIGNED_PUBLIC_URL="$(pick R5_SIGNED_PUBLIC_URL "$L" -1)"
 
     (
       cd "$REPO/frontend-pc" || exit 2
@@ -417,6 +432,8 @@ case "$MODE" in
     check R5_REVIEW_PAGE_WIRED 1 "$REVIEW_WIRED" || R5_OK=0
     check R5_MENU_PERM_WIRED 1 "$MENU_WIRED" || R5_OK=0
     check R5_NAIVE_RED 1 "$NAIVE_RED" || R5_OK=0
+    check R5_SIGNED_VIA_API 1 "$SIGNED_VIA_API" || R5_OK=0
+    check R5_SIGNED_PUBLIC_URL 0 "$SIGNED_PUBLIC_URL" || R5_OK=0
     check R5_ESLINT_ERRORS 0 "$ESLINT_ERRORS" || R5_OK=0
     check R5_BUILD_EXIT 0 "$BUILD_EXIT" || R5_OK=0
 
@@ -425,6 +442,8 @@ case "$MODE" in
     emit R5_REVIEW_PAGE_WIRED "$REVIEW_WIRED"
     emit R5_MENU_PERM_WIRED "$MENU_WIRED"
     emit R5_NAIVE_RED "$NAIVE_RED"
+    emit R5_SIGNED_VIA_API "$SIGNED_VIA_API"
+    emit R5_SIGNED_PUBLIC_URL "$SIGNED_PUBLIC_URL"
     emit R5_ESLINT_ERRORS "$ESLINT_ERRORS"
     emit R5_BUILD_EXIT "$BUILD_EXIT"
     emit R5_OK "$R5_OK"
@@ -435,10 +454,10 @@ case "$MODE" in
     ARTIFACT="$OUT_DIR/R6-mobile.txt"
     node_env >/dev/null
     info "FIX_REF=$(git rev-parse "$FIX_REF")"
-    info "#3164 R6：page-smoke render（订单详情卡片 / 签署页 / 40330 页内对话框）+ weapp 原生标签探针"
+    info "#3164 R6：page-smoke render（订单详情卡片 / 签署页 / 40330 页内对话框）+ weapp 原生标签探针 + weapp 取图来源"
     (
       cd "$REPO/frontend-mobile" || exit 2
-      npx vitest run scripts/page-smoke/agreement-3164.test.jsx
+      npx vitest run scripts/page-smoke/agreement-3164.test.jsx scripts/page-smoke/agreement-picker-3164.test.jsx
     ) > "$WORK/r6-test.log" 2>&1
     TEST_EXIT=$?
     strip_ansi "$WORK/r6-test.log" > "$WORK/r6-test.log.clean"
@@ -468,6 +487,23 @@ case "$MODE" in
     WEAPP_CUSTOMER_CARD="$(pick R6_WEAPP_CUSTOMER_CARD "$L")"
     WEAPP_40330_DIALOG="$(pick R6_WEAPP_40330_DIALOG "$L")"
     NAIVE_RED="$(pick R6_NAIVE_RED "$L")"
+    PICKER_ALBUM="$(pick R6_WEAPP_PICKER_ALBUM "$L")"
+    PICKER_CAMERA="$(pick R6_WEAPP_PICKER_CAMERA "$L")"
+
+    # 移动端 ESLint：只有 error 计数进契约（warning 不阻断，见 AGENTS.md）。
+    (
+      cd "$REPO/frontend-mobile" || exit 2
+      heavy npx eslint "src/**/*.{js,jsx,mjs}"
+    ) > "$WORK/r6-eslint.log" 2>&1
+    ESLINT_RC=$?
+    ESLINT_TOTAL="$(grep -oE '[0-9]+ errors?' "$WORK/r6-eslint.log" | tail -n 1 | grep -oE '[0-9]+' || true)"
+    [ -n "$ESLINT_TOTAL" ] || ESLINT_TOTAL=0
+    ESLINT_UNDEF="$(grep -cE 'no-undef' "$WORK/r6-eslint.log" || true)"
+    [ -n "$ESLINT_UNDEF" ] || ESLINT_UNDEF=0
+    ESLINT_ERRORS="$ESLINT_TOTAL"
+    if [ "$ESLINT_UNDEF" -gt "$ESLINT_ERRORS" ]; then ESLINT_ERRORS="$ESLINT_UNDEF"; fi
+    if [ "$ESLINT_RC" != "0" ] && [ "$ESLINT_ERRORS" = "0" ]; then ESLINT_ERRORS=1; fi
+    info "eslint exit=$ESLINT_RC errors=$ESLINT_ERRORS no-undef=$ESLINT_UNDEF"
 
     R6_OK=1
     check R6_TEST_EXIT 0 "$TEST_EXIT" || R6_OK=0
@@ -479,6 +515,9 @@ case "$MODE" in
     check R6_WEAPP_40330_DIALOG 1 "$WEAPP_40330_DIALOG" || R6_OK=0
     check R6_NAIVE_RED 1 "$NAIVE_RED" || R6_OK=0
     check R6_WEAPP_RAW_HTML 0 "$RAW_HTML" || R6_OK=0
+    check R6_WEAPP_PICKER_ALBUM 1 "$PICKER_ALBUM" || R6_OK=0
+    check R6_WEAPP_PICKER_CAMERA 1 "$PICKER_CAMERA" || R6_OK=0
+    check R6_ESLINT_ERRORS 0 "$ESLINT_ERRORS" || R6_OK=0
 
     emit R6_TEST_EXIT "$TEST_EXIT"
     emit R6_CUSTOMER_CARD "$CUSTOMER_CARD"
@@ -489,6 +528,9 @@ case "$MODE" in
     emit R6_WEAPP_40330_DIALOG "$WEAPP_40330_DIALOG"
     emit R6_NAIVE_RED "$NAIVE_RED"
     emit R6_WEAPP_RAW_HTML "$RAW_HTML"
+    emit R6_WEAPP_PICKER_ALBUM "$PICKER_ALBUM"
+    emit R6_WEAPP_PICKER_CAMERA "$PICKER_CAMERA"
+    emit R6_ESLINT_ERRORS "$ESLINT_ERRORS"
     emit R6_OK "$R6_OK"
     [ "$R6_OK" = "1" ] || MODE_FAIL=1
     ;;
@@ -496,7 +538,7 @@ case "$MODE" in
   r7)
     ARTIFACT="$OUT_DIR/R7-docs.txt"
     info "FIX_REF=$(git rev-parse "$FIX_REF")"
-    info "#3164 R7：端点登记（10 条）+ 四份核心文档断言"
+    info "#3164 R7：端点登记（11 条）+ 四份核心文档断言"
 
     bash "$REPO/scripts/api-endpoint-check.sh" --check "$OUT_DIR/api-endpoints.txt" > "$WORK/r7-api.log" 2>&1
     API_RC=$?
@@ -534,7 +576,7 @@ case "$MODE" in
 
     R7_OK=1
     check R7_API_UNKNOWN 0 "$API_UNKNOWN" || R7_OK=0
-    check R7_API_TOTAL 10 "$API_TOTAL" || R7_OK=0
+    check R7_API_TOTAL 11 "$API_TOTAL" || R7_OK=0
     check R7_UI_ENTRY 1 "$UI_ENTRY" || R7_OK=0
     check R7_UI_STATES 1 "$UI_STATES" || R7_OK=0
     check R7_UI_GATE_COPY 1 "$UI_GATE" || R7_OK=0
@@ -552,6 +594,42 @@ case "$MODE" in
     emit R7_CASES_STEPS "$CASES_STEPS"
     emit R7_OK "$R7_OK"
     [ "$R7_OK" = "1" ] || MODE_FAIL=1
+    ;;
+
+  r9)
+    ARTIFACT="$OUT_DIR/R9-signed-download.txt"
+    test_db_env
+    info "FIX_REF=$(git rev-parse "$FIX_REF")"
+    info "#3164 R9：签署件鉴权下载（第 11 个端点）——承租人 200 / 他人 404 / 他租户员工 404 / 匿名 401 / 无件 404；载荷无公开直链"
+    run_go_test "TEST" ./handlers '^TestAgreementSignedDownload3164$' "$WORK/r9.log"; RC=$?
+    L="$WORK/r9.log.clean"
+    OWNER="$(pick R9_SIGNED_OWNER "$L")"
+    OTHER_USER="$(pick R9_SIGNED_OTHER_USER "$L")"
+    CROSS_TENANT="$(pick R9_SIGNED_CROSS_TENANT_STAFF "$L")"
+    ANON="$(pick R9_SIGNED_ANON "$L")"
+    EMPTY="$(pick R9_SIGNED_EMPTY "$L")"
+    CONTENT_TYPE="$(pick R9_SIGNED_CONTENT_TYPE "$L")"
+    NO_PUBLIC_URL="$(pick R9_PAYLOAD_NO_PUBLIC_URL "$L")"
+    [ "$RC" = "0" ] || { info "MISMATCH go test exit=$RC"; MODE_FAIL=1; }
+
+    R9_OK=1
+    check R9_SIGNED_OWNER 200 "$OWNER" || R9_OK=0
+    check R9_SIGNED_OTHER_USER 404 "$OTHER_USER" || R9_OK=0
+    check R9_SIGNED_CROSS_TENANT_STAFF 404 "$CROSS_TENANT" || R9_OK=0
+    check R9_SIGNED_ANON 401 "$ANON" || R9_OK=0
+    check R9_SIGNED_EMPTY 404 "$EMPTY" || R9_OK=0
+    check R9_SIGNED_CONTENT_TYPE 1 "$CONTENT_TYPE" || R9_OK=0
+    check R9_PAYLOAD_NO_PUBLIC_URL 1 "$NO_PUBLIC_URL" || R9_OK=0
+
+    emit R9_SIGNED_OWNER "$OWNER"
+    emit R9_SIGNED_OTHER_USER "$OTHER_USER"
+    emit R9_SIGNED_CROSS_TENANT_STAFF "$CROSS_TENANT"
+    emit R9_SIGNED_ANON "$ANON"
+    emit R9_SIGNED_EMPTY "$EMPTY"
+    emit R9_SIGNED_CONTENT_TYPE "$CONTENT_TYPE"
+    emit R9_PAYLOAD_NO_PUBLIC_URL "$NO_PUBLIC_URL"
+    emit R9_OK "$R9_OK"
+    [ "$R9_OK" = "1" ] || MODE_FAIL=1
     ;;
 esac
 

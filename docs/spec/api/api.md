@@ -4077,6 +4077,7 @@ POST /api/warehouse/orders/:id/assess-damage
 | 8 | `POST /api/orders/:id/agreement/signed` | 同上（仅承租人） | multipart `file`：PDF/JPEG/PNG ≤10MB，回到 `pending_review` |
 | 9 | `GET /api/agreements/pending-review` | `order:update` + 租户作用域 | 员工待审队列（本租户） |
 | 10 | `POST /api/orders/:id/agreement/review` | `order:update` + 租户作用域 | `{decision: approve|reject, reason}`，驳回必填原因 |
+| 11 | `GET /api/orders/:id/agreement/signed` | 登录（顾客本人 / 员工按租户） | 下载已上传的签字扫描件（**鉴权读取字节**，`Content-Type` = 上传时魔数类型）；未上传 → `404` |
 
 **模板上传校验（失败显式 400，禁止静默）**：
 
@@ -4086,6 +4087,11 @@ POST /api/warehouse/orders/:id/assess-damage
 
 **签署件上传校验**：以 magic 字节判定类型（`http.DetectContentType`），只接受
 `application/pdf` / `image/jpeg` / `image/png`；`≤10MB`；页数不做服务端上限（无 PDF 解析依赖）。
+
+**签署件读取口径（#3164 Rev 3）**：签字扫描件属合规材料，**只能经端点 11 鉴权读取**
+（服务端 `MediaStorage.Read` 回字节）。顾客协议载荷与员工待审队列**不下发任何存储路径**
+（字段为 `has_signed_file` / `signed_file_name` / `signed_sha256`，不含公开直链）；
+`/uploads` 静态路由无鉴权中间件，禁止用于签署件。
 
 #### 6.18.3 占位符词表（模板 token）
 

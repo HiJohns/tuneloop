@@ -156,7 +156,12 @@ func PrepayOrder(c *gin.Context) {
 			return
 		}
 		// #3164 D3: 担保协议门禁（40330）——与 PayOrder 同一判定源，先于建单/调微信。
-		if bizCode, msg, data := AgreementGateError(db, effectiveOrderID); bizCode != 0 {
+		// Rev 3（Bug 4）：判定失败（DB 错误）必须 fail-closed，不得放行。
+		if bizCode, msg, data, gateErr := AgreementGateError(db, effectiveOrderID); gateErr != nil {
+			log.Printf("[Agreement] gate eval failed: order=%s err=%v", effectiveOrderID, gateErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": agreementStateErrorMsg})
+			return
+		} else if bizCode != 0 {
 			failAgreementGate(c, bizCode, msg, data)
 			return
 		}

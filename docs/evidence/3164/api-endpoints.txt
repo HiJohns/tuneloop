@@ -5,6 +5,7 @@ POST /api/admin/agreement-templates/:id/disable
 GET /api/admin/agreement-templates/:id/file
 GET /api/orders/:id/agreement
 GET /api/orders/:id/agreement/instance
+GET /api/orders/:id/agreement/signed
 POST /api/orders/:id/agreement/signed
 GET /api/agreements/pending-review
 POST /api/orders/:id/agreement/review

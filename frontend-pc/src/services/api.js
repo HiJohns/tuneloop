@@ -469,6 +469,9 @@ export const agreementApi = {
   review: (orderId, data) => api.post(`/orders/${orderId}/agreement/review`, data),
   getOrderAgreement: (orderId) => api.get(`/orders/${orderId}/agreement`),
   downloadInstance: (orderId) => fetchBlob(`/orders/${orderId}/agreement/instance`),
+  // Rev 3（Bug 1）：签字件是合规材料，只能经鉴权端点读取（`MediaStorage.Read` 回字节），
+  // 禁止拼公开静态路径（该路由无鉴权中间件）。
+  downloadSigned: (orderId) => fetchBlob(`/orders/${orderId}/agreement/signed`),
 }
 
 export const bannerApi = {

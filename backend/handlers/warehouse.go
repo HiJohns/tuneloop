@@ -204,7 +204,12 @@ func (h *WarehouseHandler) UpdateShipping(c *gin.Context) {
 
 	// #3164 D3: 担保协议门禁（40330）——未审核通过不得发货；先于任何状态写入，
 	// 与 PayOrder / PrepayOrder 共用 agreement_gate.go 的唯一判定源。
-	if bizCode, msg, data := AgreementGateError(db, orderID); bizCode != 0 {
+	// Rev 3（Bug 4）：判定失败（DB 错误）必须 fail-closed —— 500 且不写状态。
+	if bizCode, msg, data, gateErr := AgreementGateError(db, orderID); gateErr != nil {
+		log.Printf("[Agreement] gate eval failed: order=%s err=%v", orderID, gateErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": agreementStateErrorMsg})
+		return
+	} else if bizCode != 0 {
 		failAgreementGate(c, bizCode, msg, data)
 		return
 	}

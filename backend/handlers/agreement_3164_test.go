@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"mime/multipart"
@@ -17,8 +18,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
+	"tuneloop-backend/database"
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
@@ -173,9 +177,15 @@ func (f *ag3164Fixture) foreignStaff() testutil.TestActor {
 
 func (f *ag3164Fixture) order(t *testing.T, status, tier, userID string) models.Order {
 	t.Helper()
+	return f.orderWithInstrument(t, status, tier, userID, f.instrument)
+}
+
+// orderWithInstrument 允许指定乐器（R2 的必需真值负例需要跨租户乐器）。
+func (f *ag3164Fixture) orderWithInstrument(t *testing.T, status, tier, userID, instrumentID string) models.Order {
+	t.Helper()
 	order := models.Order{
 		ID: uuid.New().String(), TenantID: f.tenantID, OrgID: f.orgID,
-		UserID: userID, InstrumentID: f.instrument, Level: "standard",
+		UserID: userID, InstrumentID: instrumentID, Level: "standard",
 		LeaseTerm: 12, Status: status, DepositTier: tier,
 		OrderNo:     "YL20261207-" + strings.ToUpper(uuid.New().String()[:4]),
 		MonthlyRent: models.FromYuan(500), Deposit: models.FromYuan(1000),
@@ -442,12 +452,38 @@ func TestAgreementInstanceRender3164(t *testing.T) {
 		sha256Hex(rec3.Body.Bytes()) == sha256Hex(rec1.Body.Bytes())
 	t.Logf("#3164 R2_FROZEN_TEMPLATE=%d", ag3164BoolInt(frozen))
 
-	if frozen {
+	// Rev 3（Bug 3）：必需真值（承租人/乐器/租户）缺失不得静默渲染成空串。
+	// 订单 C 的乐器属于**另一租户**（FK 只要求行存在，允许跨租户引用），因此按租户
+	// 作用域查乐器真值时查不到 → agreementValuesForOrder 必须报错（500），且不得落
+	// instance_storage_key / instance_sha256。
+	foreignInstrument := uuid.New().String()
+	require.NoError(t, f.db.Create(&models.Instrument{
+		ID: foreignInstrument, TenantID: f.otherTid, SN: "AG3164-SN-FOREIGN",
+		CategoryName: "吉他", StockStatus: "available",
+	}).Error)
+	missingOrder := f.orderWithInstrument(t, models.OrderStatusReserved, "reduced", f.customerID, foreignInstrument)
+	missingRec := func() *httptest.ResponseRecorder {
+		r := f.router(f.staff(), func(r *gin.Engine) {
+			r.GET("/api/orders/:id/agreement/instance", GetAgreementInstance)
+		})
+		req := httptest.NewRequest(http.MethodGet, "/api/orders/"+missingOrder.ID+"/agreement/instance", nil)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}()
+	var missingRow models.OrderAgreement
+	missingRowErr := f.db.Where("order_id = ?", missingOrder.ID).First(&missingRow).Error
+	missingTruthOK := missingRec.Code != http.StatusOK &&
+		(missingRowErr != nil || (missingRow.InstanceStorageKey == "" && missingRow.InstanceSHA256 == ""))
+	t.Logf("#3164 R2_MISSING_TRUTH_ERRORS=%d", ag3164BoolInt(missingTruthOK))
+
+	if frozen && missingTruthOK {
 		t.Logf("#3164 R2_OK=1")
 	} else {
 		t.Logf("#3164 R2_OK=0")
 	}
 	require.True(t, frozen, "frozen template version assertion failed")
+	require.True(t, missingTruthOK, "missing required truth must fail instead of rendering empty strings")
 }
 
 // ===== R3：上传 / 审核状态机与幂等 =====
@@ -631,7 +667,9 @@ func TestAgreementGate3164(t *testing.T) {
 
 	// 6. cancelled 订单不需要协议。
 	cancelled := f.order(t, models.OrderStatusCancelled, "reduced", f.customerID)
-	required, _ := AgreementStatusFor(f.db, &cancelled)
+	required, cancelledStatus, cancelErr := AgreementStatusFor(f.db, &cancelled)
+	require.NoError(t, cancelErr)
+	require.Equal(t, models.AgreementStatusNotRequired, cancelledStatus)
 	t.Logf("#3164 R4_CANCELLED_REQUIRED=%d", ag3164BoolInt(required))
 
 	// 7. 机器码 + 中文原因同时存在（三处拒绝形态）。
@@ -648,6 +686,57 @@ func TestAgreementGate3164(t *testing.T) {
 		t.Logf("#3164 R4_OK=0")
 	}
 	require.True(t, ok, "agreement gate assertions failed")
+
+	// 8. Rev 3（Bug 4）：判定本身失败（DB 错误）必须 fail-closed —— 三入口均非 200，
+	// 且订单状态与 updated_at 未被写入。用「连接不可达」的 DB 注入真实查询错误
+	// （不关闭共享测试池，避免污染同包其余用例）。
+	brokenPay := f.order(t, models.OrderStatusReserved, "reduced", f.customerID)
+	brokenShip := f.order(t, models.OrderStatusPaid, "reduced", f.customerID)
+	seedAgreement(brokenPay, models.AgreementStatusApproved)
+	seedAgreement(brokenShip, models.AgreementStatusApproved)
+	// 以「库内真值」为对照（GORM 写入时结构体时间戳精度高于 PG，不能直接比内存值）。
+	var beforePay, beforeShip models.Order
+	require.NoError(t, f.db.Where("id = ?", brokenPay.ID).First(&beforePay).Error)
+	require.NoError(t, f.db.Where("id = ?", brokenShip.ID).First(&beforeShip).Error)
+
+	prevDB := database.GetDB()
+	database.SetDB(ag3164BrokenDB(t))
+	payCode := pay(brokenPay.ID).Code
+	prepayBodyBroken, _ := json.Marshal(map[string]string{"order_id": brokenPay.ID, "order_type": "rent"})
+	prepayReqBroken := httptest.NewRequest(http.MethodPost, "/api/pay/prepay", bytes.NewReader(prepayBodyBroken))
+	prepayReqBroken.Header.Set("Content-Type", "application/json")
+	prepayRecBroken := httptest.NewRecorder()
+	prepayRouter.ServeHTTP(prepayRecBroken, prepayReqBroken)
+	prepayCode := prepayRecBroken.Code
+	shipCode := ship(brokenShip.ID).Code
+	database.SetDB(prevDB)
+	t.Logf("#3164 R4_DB_ERROR_CODES pay=%d prepay=%d ship=%d", payCode, prepayCode, shipCode)
+
+	var afterPay, afterShip models.Order
+	require.NoError(t, f.db.Where("id = ?", brokenPay.ID).First(&afterPay).Error)
+	require.NoError(t, f.db.Where("id = ?", brokenShip.ID).First(&afterShip).Error)
+	failClosed := payCode != http.StatusOK && prepayCode != http.StatusOK && shipCode != http.StatusOK &&
+		afterPay.Status == beforePay.Status && afterPay.UpdatedAt.Equal(beforePay.UpdatedAt) &&
+		afterShip.Status == beforeShip.Status && afterShip.UpdatedAt.Equal(beforeShip.UpdatedAt)
+	t.Logf("#3164 R4_DB_ERROR_FAIL_CLOSED=%d", ag3164BoolInt(failClosed))
+	require.True(t, failClosed, "agreement gate must fail closed on DB errors")
+}
+
+// ag3164BrokenDB 返回一个「连接不可达」的 *gorm.DB：所有查询都会返回真实 DB 错误。
+//
+// 用于门禁 fail-closed 取证（R4_DB_ERROR_FAIL_CLOSED）。不关闭共享测试连接池，
+// 因此不影响同包其他用例。
+func ag3164BrokenDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	sqlDB, err := sql.Open("postgres", "host=127.0.0.1 port=1 user=broken dbname=broken sslmode=disable connect_timeout=2")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	broken, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{
+		DisableAutomaticPing: true,
+		Logger:               logger.Default.LogMode(logger.Silent),
+	})
+	require.NoError(t, err)
+	return broken
 }
 
 func ag3164Code(payload map[string]interface{}) int {
@@ -670,4 +759,96 @@ func ag3164GateReasonOK(payload map[string]interface{}) bool {
 	status, _ := data["agreement_status"].(string)
 	return reason == "agreement_not_approved" && status != "" &&
 		strings.Contains(msg, "协议") && strings.Contains(msg, "担保")
+}
+
+// ===== R9：签署件鉴权下载（第 11 个端点）+ 载荷无公开直链 =====
+
+func TestAgreementSignedDownload3164(t *testing.T) {
+	f := ag3164Setup(t)
+
+	_, created := f.createTemplate(t, "reduced", ag3164Docx(t, ag3164Document))
+	templateID := ag3164Data(t, created)["id"].(string)
+	f.uploaded = append(f.uploaded, "agreement_template_"+templateID+".docx")
+	f.enable(t, templateID)
+
+	// 订单 A：承租人 U1（fixture customer），已上传 PDF 签署件。
+	orderA := f.order(t, models.OrderStatusReserved, "reduced", f.customerID)
+	f.track(fmt.Sprintf("agreement_signed_%s_1.pdf", orderA.ID))
+	up := f.uploadSigned(t, f.customer(), orderA.ID, "signed.pdf", ag3164PDF(t, "r9"))
+	require.Equal(t, http.StatusOK, up.Code, up.Body.String())
+
+	// 订单 B：另一位承租人 U2（同租户），无签署件行。
+	otherUserID := uuid.New().String()
+	otherSub := uuid.New().String()
+	require.NoError(t, f.db.Create(&models.User{
+		ID: otherUserID, IAMSub: otherSub, TenantID: f.tenantID, OrgID: f.orgID,
+		Username: "agreement-r9-other", Name: "李四", Status: "active",
+	}).Error)
+	orderB := f.order(t, models.OrderStatusReserved, "reduced", otherUserID)
+
+	signed := func(actor testutil.TestActor, orderID string) *httptest.ResponseRecorder {
+		r := f.router(actor, func(r *gin.Engine) {
+			r.GET("/api/orders/:id/agreement/signed", GetSignedAgreement)
+		})
+		req := httptest.NewRequest(http.MethodGet, "/api/orders/"+orderID+"/agreement/signed", nil)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+
+	ownerRec := signed(f.customer(), orderA.ID)
+	t.Logf("#3164 R9_SIGNED_OWNER=%d", ownerRec.Code)
+	t.Logf("#3164 R9_SIGNED_OTHER_USER=%d",
+		signed(testutil.TestActor{TenantID: f.tenantID, UserID: otherSub, Role: "USER"}, orderA.ID).Code)
+	t.Logf("#3164 R9_SIGNED_CROSS_TENANT_STAFF=%d", signed(f.foreignStaff(), orderA.ID).Code)
+	t.Logf("#3164 R9_SIGNED_ANON=%d", signed(testutil.TestActor{}, orderA.ID).Code)
+	t.Logf("#3164 R9_SIGNED_EMPTY=%d", signed(f.customer(), orderB.ID).Code)
+
+	contentType := ownerRec.Header().Get("Content-Type")
+	disposition := ownerRec.Header().Get("Content-Disposition")
+	contentOK := contentType == "application/pdf" &&
+		strings.Contains(disposition, "agreement_signed_"+orderA.ID+"_1.pdf") &&
+		bytes.Contains(ownerRec.Body.Bytes(), []byte("%PDF-1.4"))
+	t.Logf("#3164 R9_SIGNED_CONTENT_TYPE=%d", ag3164BoolInt(contentOK))
+
+	// 载荷不得下发任何存储路径/公开直链（顾客载荷 + 待审队列两处）。
+	customerPayload := func() string {
+		r := f.router(f.customer(), func(r *gin.Engine) {
+			r.GET("/api/orders/:id/agreement", GetOrderAgreement)
+		})
+		req := httptest.NewRequest(http.MethodGet, "/api/orders/"+orderA.ID+"/agreement", nil)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		return rec.Body.String()
+	}()
+	queuePayload := func() string {
+		r := f.router(f.staff(), func(r *gin.Engine) {
+			r.GET("/api/agreements/pending-review", ListPendingAgreementReviews)
+		})
+		req := httptest.NewRequest(http.MethodGet, "/api/agreements/pending-review", nil)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		return rec.Body.String()
+	}()
+	noPublicURL := !strings.Contains(customerPayload, "signed_file_url") &&
+		!strings.Contains(customerPayload, "/uploads/") &&
+		!strings.Contains(queuePayload, "signed_file_url") &&
+		!strings.Contains(queuePayload, "/uploads/") &&
+		strings.Contains(customerPayload, "has_signed_file")
+	t.Logf("#3164 R9_PAYLOAD_NO_PUBLIC_URL=%d", ag3164BoolInt(noPublicURL))
+
+	ok := ownerRec.Code == http.StatusOK &&
+		signed(testutil.TestActor{TenantID: f.tenantID, UserID: otherSub, Role: "USER"}, orderA.ID).Code == http.StatusNotFound &&
+		signed(f.foreignStaff(), orderA.ID).Code == http.StatusNotFound &&
+		signed(testutil.TestActor{}, orderA.ID).Code == http.StatusUnauthorized &&
+		signed(f.customer(), orderB.ID).Code == http.StatusNotFound &&
+		contentOK && noPublicURL
+	if ok {
+		t.Logf("#3164 R9_OK=1")
+	} else {
+		t.Logf("#3164 R9_OK=0")
+	}
+	require.True(t, ok, "signed download authorization assertions failed")
 }

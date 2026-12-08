@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Card, Table, Tag, Button, Space, Modal, Input, message } from 'antd'
 import { FileSearchOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons'
-import { agreementApi, fetchBlob, getToken } from '../../../services/api'
+import { agreementApi } from '../../../services/api'
 import { userFacingErrorMessage } from '../../../services/apiError'
 
 // #3164：担保协议审核（员工侧）。
@@ -43,19 +43,17 @@ export default function AgreementReview() {
 
   useEffect(() => { fetchList() }, [page, pageSize])
 
-  // 签字件预览：签字扫描件经现有媒体静态路由提供（fetch 带 token，不落公共缓存）。
+  // 签字件预览（Rev 3 / Bug 1）：经鉴权端点 `GET /api/orders/:id/agreement/signed`
+  // 取字节（`fetchBlob` 自带 Authorization）。**禁止**使用公开静态路径拼接——
+  // 该静态路由无鉴权中间件，合规材料会被裸读。
   const previewSigned = async (row) => {
-    if (!row.signed_file_url) {
+    if (!row.has_signed_file) {
       message.warning('该订单暂无签字件')
       return
     }
     try {
-      const token = getToken()
-      const resp = await fetch(row.signed_file_url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-      if (!resp.ok) throw new Error('预览失败')
-      openBlob(await resp.blob())
+      const blob = await agreementApi.downloadSigned(row.order_id)
+      openBlob(blob)
     } catch (e) {
       message.error(userFacingErrorMessage(e, '签字件预览失败'))
     }

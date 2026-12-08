@@ -832,7 +832,12 @@ func PayOrder(c *gin.Context) {
 
 	// #3164: 担保协议门禁（40330）——未审核通过（not_uploaded/pending_review/
 	// rejected）不得支付；必须排在**任何订单状态写入之前**（门禁先于状态变更）。
-	if bizCode, msg, data := AgreementGateError(db, order.ID); bizCode != 0 {
+	// Rev 3（Bug 4）：判定本身失败（DB 错误）必须 fail-closed —— 500 且不写状态。
+	if bizCode, msg, data, gateErr := AgreementGateError(db, order.ID); gateErr != nil {
+		log.Printf("[Agreement] gate eval failed: order=%s err=%v", order.ID, gateErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": agreementStateErrorMsg})
+		return
+	} else if bizCode != 0 {
 		failAgreementGate(c, bizCode, msg, data)
 		return
 	}

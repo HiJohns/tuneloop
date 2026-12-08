@@ -36,6 +36,7 @@ import (
 //   GET    /api/admin/agreement-templates/:id/file
 //   GET    /api/orders/:id/agreement
 //   GET    /api/orders/:id/agreement/instance
+//   GET    /api/orders/:id/agreement/signed
 //   POST   /api/orders/:id/agreement/signed
 //   GET    /api/agreements/pending-review
 //   POST   /api/orders/:id/agreement/review
@@ -285,7 +286,12 @@ func GetOrderAgreement(c *gin.Context) {
 	if !ok {
 		return
 	}
-	required, status := AgreementStatusFor(db, order)
+	required, status, statusErr := AgreementStatusFor(db, order)
+	if statusErr != nil {
+		log.Printf("[Agreement] load status failed: order=%s err=%v", order.ID, statusErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": agreementStateErrorMsg})
+		return
+	}
 	payload := gin.H{
 		"order_id":           order.ID,
 		"order_no":           order.OrderNo,
@@ -303,7 +309,13 @@ func GetOrderAgreement(c *gin.Context) {
 	}
 
 	if required {
-		if template, ok := AgreementRequirementFor(db, order); ok {
+		template, ok, tplErr := AgreementRequirementFor(db, order)
+		if tplErr != nil {
+			log.Printf("[Agreement] load template failed: order=%s err=%v", order.ID, tplErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": agreementStateErrorMsg})
+			return
+		}
+		if ok {
 			payload["template"] = gin.H{
 				"id":          template.ID,
 				"version":     template.Version,
@@ -347,6 +359,43 @@ func GetAgreementInstance(c *gin.Context) {
 	writeAgreementDownload(c, data, agreementDocxMIME, name)
 }
 
+// GetSignedAgreement GET /api/orders/:id/agreement/signed
+//
+// Rev 3（Bug 1）：签署件是合规材料，**只能经鉴权端点回字节**（`MediaStorage.Read`），
+// 不得走 `/uploads` 静态路由（`backend/main.go` 的 `Static("/uploads", ...)` 无鉴权中间件）。
+// 归属：承租人本人 / 本租户员工（复用 `loadAgreementOrder` 的同款规则）；匿名 401。
+func GetSignedAgreement(c *gin.Context) {
+	ctx := c.Request.Context()
+	db := database.GetDB().WithContext(ctx)
+
+	order, ok := loadAgreementOrder(c, db, c.Param("id"))
+	if !ok {
+		return
+	}
+	var agreement models.OrderAgreement
+	if err := db.Where("order_id = ?", order.ID).First(&agreement).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "该订单尚无签字件"})
+		return
+	}
+	if agreement.SignedStorageKey == "" {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "该订单尚未上传签字件"})
+		return
+	}
+	data, err := services.NewMediaStorage().Read(ctx, agreement.SignedStorageKey)
+	if err != nil {
+		// 禁止静默吞错：读取失败必须显式 500 并留日志（不得回空体 200）。
+		log.Printf("[Agreement] read signed file failed: order=%s key=%s err=%v",
+			order.ID, agreement.SignedStorageKey, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "签字件读取失败，请稍后重试"})
+		return
+	}
+	contentType := agreement.SignedMIME
+	if contentType == "" {
+		contentType = http.DetectContentType(data)
+	}
+	writeAgreementDownload(c, data, contentType, agreementSignedDisplayName(&agreement))
+}
+
 // UploadSignedAgreement POST /api/orders/:id/agreement/signed
 //
 // 承租人上传签字后的扫描件（PDF/JPEG/PNG，≤10MB，magic 字节判定）。
@@ -359,7 +408,12 @@ func UploadSignedAgreement(c *gin.Context) {
 	if !ok {
 		return
 	}
-	template, required := AgreementRequirementFor(db, order)
+	template, required, reqErr := AgreementRequirementFor(db, order)
+	if reqErr != nil {
+		log.Printf("[Agreement] requirement eval failed: order=%s err=%v", order.ID, reqErr)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": agreementStateErrorMsg})
+		return
+	}
 	if !required {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": agreementNoTemplateMsg})
 		return
@@ -550,7 +604,7 @@ func ListPendingAgreementReviews(c *gin.Context) {
 			"uploaded_at":         row.UploadedAt,
 			"upload_count":        row.UploadCount,
 			"signed_file_name":    agreementSignedDisplayName(row),
-			"signed_file_url":     agreementSignedURL(row),
+			"has_signed_file":     row.SignedStorageKey != "",
 		}
 		list = append(list, item)
 	}
@@ -694,7 +748,10 @@ func ensureAgreementRow(db *gorm.DB, order *models.Order, template *models.Agree
 		return nil, err
 	}
 	if template == nil {
-		tpl, ok := AgreementRequirementFor(db, order)
+		tpl, ok, reqErr := AgreementRequirementFor(db, order)
+		if reqErr != nil {
+			return nil, reqErr
+		}
 		if !ok {
 			return nil, agreementError{Status: http.StatusBadRequest, Code: 40002, Message: agreementNoTemplateMsg}
 		}
@@ -753,7 +810,10 @@ func ensureAgreementInstance(ctx context.Context, db *gorm.DB, order *models.Ord
 		}
 	}
 	if template == nil {
-		tpl, ok := AgreementRequirementFor(db, order)
+		tpl, ok, reqErr := AgreementRequirementFor(db, order)
+		if reqErr != nil {
+			return nil, nil, reqErr
+		}
 		if !ok {
 			return nil, nil, agreementError{Status: http.StatusBadRequest, Code: 40002, Message: agreementNoTemplateMsg}
 		}
@@ -806,22 +866,36 @@ func ensureAgreementInstance(ctx context.Context, db *gorm.DB, order *models.Ord
 }
 
 // agreementValuesForOrder 组装渲染占位符值（只读快照，不回写订单）。
+//
+// Rev 3（Bug 3）：承租人 / 乐器 / 租户是**必需真值** —— 查询失败必须返回 error
+// （调用方 500、不落库、不写 instance_sha256），禁止静默渲染成空串；
+// 担保人是可选真值：查询失败显式记日志后按空集合渲染 `（无）`。
 func agreementValuesForOrder(db *gorm.DB, order *models.Order) (map[string]string, error) {
 	var customer models.User
-	db.Where("id = ?", order.UserID).First(&customer)
+	if err := db.Where("id = ?", order.UserID).First(&customer).Error; err != nil {
+		return nil, fmt.Errorf("load agreement customer (order=%s user=%s): %w", order.ID, order.UserID, err)
+	}
 
 	var instrument models.Instrument
-	db.Where("id = ?", order.InstrumentID).First(&instrument)
+	if err := db.Where("id = ?", order.InstrumentID).First(&instrument).Error; err != nil {
+		return nil, fmt.Errorf("load agreement instrument (order=%s instrument=%s): %w", order.ID, order.InstrumentID, err)
+	}
 
 	var tenant models.Tenant
-	db.Where("id = ?", order.TenantID).First(&tenant)
+	if err := db.Where("id = ?", order.TenantID).First(&tenant).Error; err != nil {
+		return nil, fmt.Errorf("load agreement tenant (order=%s tenant=%s): %w", order.ID, order.TenantID, err)
+	}
 
 	var guarantors []models.Guarantor
-	db.Table("guarantors").
+	if err := db.Table("guarantors").
 		Joins("JOIN order_guarantors ON order_guarantors.guarantor_id = guarantors.id").
 		Where("order_guarantors.order_id = ?", order.ID).
 		Select("guarantors.*").
-		Find(&guarantors)
+		Find(&guarantors).Error; err != nil {
+		// 可选真值：不阻断实例生成，但必须显式留痕（禁止静默吞错）。
+		log.Printf("[Agreement] load guarantors failed, rendering empty set: order=%s err=%v", order.ID, err)
+		guarantors = nil
+	}
 
 	names := make([]string, 0, len(guarantors))
 	phones := make([]string, 0, len(guarantors))
@@ -943,7 +1017,10 @@ func agreementTemplatePayload(t *models.AgreementTemplate) gin.H {
 	return payload
 }
 
-// agreementStatePayload 是订单协议行对外表示（含审核信息与签署件 URL）。
+// agreementStatePayload 是订单协议行对外表示（含审核信息）。
+//
+// Rev 3（Bug 1）：**不下发任何存储路径**（`signed_file_url` 已删除）——签署件是合规
+// 材料，读取必须经鉴权端点 `GET /api/orders/:id/agreement/signed`（`R9_PAYLOAD_NO_PUBLIC_URL`）。
 func agreementStatePayload(a *models.OrderAgreement) gin.H {
 	return gin.H{
 		"id":                a.ID,
@@ -953,8 +1030,8 @@ func agreementStatePayload(a *models.OrderAgreement) gin.H {
 		"template_snapshot": a.TemplateSnapshot,
 		"instance_sha256":   a.InstanceSHA256,
 		"generated_at":      a.InstanceGeneratedAt,
+		"has_signed_file":   a.SignedStorageKey != "",
 		"signed_file_name":  agreementSignedDisplayName(a),
-		"signed_file_url":   agreementSignedURL(a),
 		"signed_sha256":     a.SignedSHA256,
 		"signed_size":       a.SignedSize,
 		"uploaded_at":       a.UploadedAt,
@@ -963,14 +1040,6 @@ func agreementStatePayload(a *models.OrderAgreement) gin.H {
 		"reviewed_at":       a.ReviewedAt,
 		"reject_reason":     a.RejectReason,
 	}
-}
-
-// agreementSignedURL 返回签署件的读取地址（沿用现有 /uploads 媒体静态路由）。
-func agreementSignedURL(a *models.OrderAgreement) string {
-	if a == nil || a.SignedStorageKey == "" {
-		return ""
-	}
-	return "/uploads/media/" + a.SignedStorageKey
 }
 
 func agreementSignedDisplayName(a *models.OrderAgreement) string {

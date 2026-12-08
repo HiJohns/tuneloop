@@ -96,21 +96,53 @@ export default function AgreementSign() {
     input.click()
   })
 
+  // weapp 取图入口（Rev 3 / Bug 2）：相册 + 拍照都必须可达。
+  // `chooseMessageFile` 只能选**会话文件**（不能拍照、不能进相册），因此图像走
+  // `Taro.chooseImage(sourceType: ['album','camera'])`，PDF 才走 `chooseMessageFile`。
+  const applyPickedFile = (file) => {
+    if (!file) return false
+    if (file.size > MAX_SIGNED_BYTES) {
+      setError(t('扫描件超过 10MB 上限，请压缩后重试'))
+      return false
+    }
+    setPickedFile({
+      path: file.path || file.tempFilePath,
+      name: file.name || t('签字件图片'),
+      size: file.size,
+    })
+    return true
+  }
+
+  const chooseImageWeapp = async () => {
+    try {
+      const res = await Taro.chooseImage({
+        count: 1,
+        sizeType: ['compressed', 'original'],
+        sourceType: ['album', 'camera'],
+      })
+      const file = res?.tempFiles?.[0]
+      if (!file) return
+      applyPickedFile(file)
+    } catch (e) {
+      // 用户取消选择 → 不提示错误
+    }
+  }
+
+  const choosePdfWeapp = async () => {
+    try {
+      const res = await Taro.chooseMessageFile({ count: 1, type: 'file', extension: ['pdf'] })
+      const file = res?.tempFiles?.[0]
+      if (!file) return
+      applyPickedFile(file)
+    } catch (e) {
+      // 用户取消选择 → 不提示错误
+    }
+  }
+
   const chooseFile = async () => {
     setError('')
     if (env.isMiniProgram) {
-      try {
-        const res = await Taro.chooseMessageFile({ count: 1, type: 'file', extension: ['pdf', 'jpg', 'jpeg', 'png'] })
-        const file = res?.tempFiles?.[0]
-        if (!file) return
-        if (file.size > MAX_SIGNED_BYTES) {
-          setError(t('扫描件超过 10MB 上限，请压缩后重试'))
-          return
-        }
-        setPickedFile({ path: file.path, name: file.name, size: file.size })
-      } catch (e) {
-        // 用户取消选择 → 不提示错误
-      }
+      await chooseImageWeapp()
       return
     }
     const file = await pickFileH5()
@@ -191,8 +223,17 @@ export default function AgreementSign() {
             onClick={chooseFile}
             style={{ width: '100%', margin: 0, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', color: '#3f3f46', fontWeight: 900, borderRadius: 12, border: '1px solid #e4e4e7', fontSize: 14 }}
           >
-            {pickedFile ? t('重新选择签字件') : t('选择签字件')}
+            {pickedFile ? t('重新拍照/选图') : t('拍照或从相册选择')}
           </Button>
+          {env.isMiniProgram && (
+            <Button
+              data-testid="agreement-sign-choose-pdf"
+              onClick={choosePdfWeapp}
+              style={{ width: '100%', margin: 0, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', color: '#3f3f46', fontWeight: 900, borderRadius: 12, border: '1px solid #e4e4e7', fontSize: 14 }}
+            >
+              {t('选择 PDF 签字件')}
+            </Button>
+          )}
           {pickedFile && (
             <Text className="text-xs text-zinc-500" style={{ lineHeight: '18px' }}>
               {t('已选择：')}{pickedFile.name || t('签字件')}
