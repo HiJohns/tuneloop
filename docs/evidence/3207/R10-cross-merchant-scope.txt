@@ -1,0 +1,20 @@
+# build=1.0.8b481bb24c72 # commit=8b481bb24c727d00af20986034236e8df8c784f0 # dirty=false
+# FIX_REF=8b481bb24c727d00af20986034236e8df8c784f0
+# #3207 R10：跨商户成员（他商户 T2 更早）→ unbind 只发本商户组织
+# R10 --- PASS: TestSiteTransferAttribution3207R10 (0.07s)
+# R10 PASS
+# R10 ok  	tuneloop-backend/handlers	0.703s
+# go test ./handlers -run '^TestSiteTransferAttribution3207R10$' exit=0
+# OK R10_HTTP=200
+R10_HTTP=200
+# OK R10_CODE=20000
+R10_CODE=20000
+# OK R10_UNBIND_SCOPE_ORG=1
+R10_UNBIND_SCOPE_ORG=1
+# OK R10_UNBIND_FOREIGN_ORG=0
+R10_UNBIND_FOREIGN_ORG=0
+# OK R10_BIND_TARGET_ORG=1
+R10_BIND_TARGET_ORG=1
+# OK R10_OK=1
+R10_OK=1
+RESULT: PASS
