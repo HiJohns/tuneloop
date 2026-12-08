@@ -34,6 +34,12 @@ from urllib.parse import urlparse, parse_qs
 import os
 import socket
 import subprocess
+from pathlib import Path
+
+# Resolve the repository root from this file's own location (no hardcoded home
+# directory, no dependency on $HOME or git): scripts/<this file> -> parents[1].
+REPO_ROOT = Path(__file__).resolve().parents[1]
+REPORT_PATH = REPO_ROOT / "scripts" / "auth_debug_report.md"
 
 # Configuration
 # Architecture Note: Frontend :5554 proxies API calls to Backend :5557
@@ -359,7 +365,7 @@ def generate_debug_report():
     report["recommendations"] = recommendations
     
     # Save report to file
-    report_file = "/home/coder/tuneloop/scripts/auth_debug_report.md"
+    report_file = str(REPORT_PATH)
     with open(report_file, 'w') as f:
         f.write(f"# IAM Authentication Debug Report\n\n")
         f.write(f"**Generated:** {report['timestamp']}\n\n")
@@ -427,6 +433,12 @@ def run_basic_flow_test():
 
 def main():
     """Main execution function"""
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print("Usage: python3 scripts/verify_auth_issue.py [--full]")
+        print(f"Report path: {REPORT_PATH}")
+        print(f"Repository root: {REPO_ROOT}")
+        return
+
     print("="*80)
     print("  IAM Authentication Issue Verification Script")
     print("  Issue #266: Login redirect loop after successful authentication")

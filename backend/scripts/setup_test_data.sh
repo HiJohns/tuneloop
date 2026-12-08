@@ -5,6 +5,32 @@
 
 set -e
 
+# Resolve the repository root from this script's own location (no hardcoded
+# home directory, no dependency on $HOME or git): backend/scripts/<this file>.
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" >/dev/null 2>&1 && pwd -P)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." >/dev/null 2>&1 && pwd -P)"
+
+usage() {
+  cat <<EOF
+Usage: bash backend/scripts/setup_test_data.sh [--help]
+
+Creates maintenance-workflow test data on the dev backend, then prints the
+manual SQL alternative. Optional input: TEST_JWT_TOKEN (Bearer token used by
+the site-creation call).
+
+Referenced files (resolved from this script's own location, no hardcoded home):
+  $REPO_ROOT/backend/scripts/init_test_data.sql
+  $REPO_ROOT/backend/scripts/init_test_data.go
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  "") ;;
+  *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
+esac
+
 echo "🔄 Setting up test data for maintenance workflow..."
 echo ""
 
@@ -115,7 +141,7 @@ echo ""
 echo "⚠️  Note: tenant_id should be replaced with your actual test tenant UUID"
 echo ""
 echo "📂 Test data files created:"
-echo "   - /home/coder/tuneloop/backend/scripts/init_test_data.sql"
-echo "   - /home/coder/tuneloop/backend/scripts/init_test_data.go"
+echo "   - $REPO_ROOT/backend/scripts/init_test_data.sql"
+echo "   - $REPO_ROOT/backend/scripts/init_test_data.go"
 echo ""
 echo "✅ Setup complete!"
