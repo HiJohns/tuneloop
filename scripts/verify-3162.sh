@@ -385,6 +385,15 @@ row_r7() {
   info "go test ./handlers -run '^TestSecondDocRetire3162Letter\$' exit=$rc"
   [ "$rc" = "0" ] || MODE_FAIL=1
 
+  # #3162 Round 1 Bug 1：同包邻居 `deposit_tiers_2321_test.go` 曾仍断言推荐信落库，
+  # 与本单「推荐信不再落库」矛盾。该套件不在合同 token 内（合同冻结），但必须在
+  # 本行执行并以 rc 判定，避免「实现改了、邻居断言没翻」再次逃过 gate。
+  local tier_rc
+  run_go_test "TIERS" '^TestDepositTiers_2321' "$WORK/r7-tiers.log"
+  tier_rc=$?
+  info "go test ./handlers -run '^TestDepositTiers_2321' exit=$tier_rc"
+  [ "$tier_rc" = "0" ] || MODE_FAIL=1
+
   local log="$WORK/r7.log.clean" v
   for spec in \
     ORDER_REDUCED_NO_LETTER_CODE:20000 \
