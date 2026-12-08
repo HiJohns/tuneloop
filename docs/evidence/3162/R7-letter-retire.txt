@@ -1,9 +1,9 @@
-# build=1.0.ebe9850d1b5a # commit=ebe9850d1b5ac74295a5c09cae540f2452a4731b # dirty=false
-# FIX_REF=ebe9850d1b5ac74295a5c09cae540f2452a4731b
+# build=1.0.8898a21e0c96 # commit=8898a21e0c96a5f9161471cc92ca4e2ddb856be3 # dirty=false
+# FIX_REF=8898a21e0c96a5f9161471cc92ca4e2ddb856be3
 # #3162 R7：推荐信退役（下单不再要求/落库；前端残留与模板删除）
-# LETTER --- PASS: TestSecondDocRetire3162Letter (1.01s)
+# LETTER --- PASS: TestSecondDocRetire3162Letter (75.26s)
 # LETTER PASS
-# LETTER ok  	tuneloop-backend/handlers	3.581s
+# LETTER ok  	tuneloop-backend/handlers	91.298s
 # go test ./handlers -run '^TestSecondDocRetire3162Letter$' exit=0
 # OK ORDER_REDUCED_NO_LETTER_CODE=20000
 ORDER_REDUCED_NO_LETTER_CODE=20000

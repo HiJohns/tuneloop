@@ -1,12 +1,12 @@
-# build=1.0.ebe9850d1b5a # commit=ebe9850d1b5ac74295a5c09cae540f2452a4731b # dirty=false
-# FIX_REF=ebe9850d1b5ac74295a5c09cae540f2452a4731b
+# build=1.0.8898a21e0c96 # commit=8898a21e0c96a5f9161471cc92ca4e2ddb856be3 # dirty=false
+# FIX_REF=8898a21e0c96a5f9161471cc92ca4e2ddb856be3
 # #3162 R2：注册会话/上传/完成都不写类型与介绍信
-# SESSION --- PASS: TestSecondDocRetire3162RegistrationSession (1.27s)
+# SESSION --- PASS: TestSecondDocRetire3162RegistrationSession (1.35s)
 # SESSION PASS
-# SESSION ok  	tuneloop-backend/handlers	3.075s
-# DONE --- PASS: TestSecondDocRetire3162RegistrationDone (1.18s)
+# SESSION ok  	tuneloop-backend/handlers	10.442s
+# DONE --- PASS: TestSecondDocRetire3162RegistrationDone (1.49s)
 # DONE PASS
-# DONE ok  	tuneloop-backend/handlers	2.070s
+# DONE ok  	tuneloop-backend/handlers	2.521s
 # go test ./handlers -run '^TestSecondDocRetire3162RegistrationSession$' exit=0
 # go test ./handlers -run '^TestSecondDocRetire3162RegistrationDone$' exit=0
 # OK SESSION_CREATE_IGNORES_TYPE=20000
