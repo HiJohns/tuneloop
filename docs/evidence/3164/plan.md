@@ -1,9 +1,39 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3164 — [Task] 协议能力基座：模板管理 + 订单下载 + 担保人签署件上传 + 审核 + 未签禁止支付/发货
 Checks-Index: v1
 
 Tags: feature, code:go, code:js, db-migration, api-contract, doc, role-multi
+
+### Rev 2 变更（补计划，来源：Investigation Packet 2026-12-07T22:16Z，root_cause: plan_gap）
+
+本 Rev 只补计划缺口，不改设计口径；实现主体已在 `origin/issue-3164`（fix commit `e6dc6e4d26235ee171220dde705e5a5108b53a34`）。
+
+| # | 变更 | 依据 |
+|---|------|------|
+| 1 | `### Files` 补登 Packet 列出的 9 个路径（`backend/handlers/payment_calculate.go`、`backend/services/media_storage.go`、`oss_storage.go`、`dual_storage.go`、`dual_storage_test.go`、`backend/handlers/media_oss_backfill_test.go`、`frontend-pc/src/services/api.js`、`frontend-mobile/src/pages-weapp/agreement-sign/index.config.ts`、`docs/evidence/3164/claim-base.json`），逐条给出「为何是验收必需 + 对应矩阵行」 | pre-ready P6 changed files not declared；本 Rev §2 逐条核对 |
+| 2 | Packet D1 取 **方案 A（本单补齐 weapp 对等）**，并把对等面从「支付页」扩大到 **两个 weapp 独立副本**：`pages-weapp/order-detail/OrderDetail.jsx`（协议卡片/下载/上传入口）与 `pages-weapp/payment/Payment.jsx`（`40330` 页内对话框）；两者进 `### Files`，R6 增 weapp 用例与 token | 见新增现状事实 15/16：weapp 订单详情与支付页都是**独立副本**，`pages/OrderDetail.jsx` 的协议卡片与 `pages/Payment.jsx` 的 `40330` 对话框在 weapp 端**不可达**；`docs/cases/lease.md:1038` 要求 weapp 独立副本与共享版行为一致；AGENTS.md「核心流程可达性审计」：支付流程任一应做操作在目标端无可见可点控件 → REJECT |
+| 3 | 方案 A 不产生新的 H5↔weapp 差异，故**不新增** `docs/cases/h5-weapp-differences.md` 条目（该文档登记的是「可接受差异」；本单走完全对等） | 见 Out of Scope 末条 |
+| 4 | R6 合同 token 由 8 个扩为 10 个（新增 `R6_WEAPP_CUSTOMER_CARD`、`R6_WEAPP_40330_DIALOG`），并同步 G0 负例 | 合同 token 唯一源仍为本计划 `### Evidence Contract`（#3046） |
+| 5 | Workload Basis 重算（新增 11 个路径：Packet 9 个 + weapp 双副本 2 个），Size 仍为 `L` | 见 `### Workload` |
+
+> 本 Rev 变更会让 `docs/evidence/3164/plan.md` 快照 hash 变化 → `/work` 必须按 `plan-source.sh --fresh` 的 `REFRESH:` 提示刷新快照，并**重新生成全部证据**（R1–R8），禁止沿用旧证据。
+
+#### Rev 2 补登文件逐条理由（为什么是验收必需 + 对应矩阵行）
+
+| # | 文件 | 为什么是验收必需 | 对应行 |
+|---|------|------------------|--------|
+| 1 | `backend/handlers/payment_calculate.go` | B5 要求 `CalculatePayment` 响应回显 `agreement_required`/`agreement_status`/`agreement_can_pay`（`payment_calculate.go:118-120`）；不改则支付页引导字段不存在 | R4、R6 |
+| 2 | `backend/services/media_storage.go` | `MediaStorage` 原无读取能力，新增 `Read`（接口 + `LocalStorage`），否则下载端点只能暴露存储 URL | R2、R6 |
+| 3 | `backend/services/oss_storage.go` | `STORAGE_MODE=oss/dual` 下 `Read` 必须走 `GetObject`，否则该模式下载 500 | R2 |
+| 4 | `backend/services/dual_storage.go` | `DualStorage.Read` 委托 primary（OSS），保持双写/双读语义一致 | R2 |
+| 5 | `backend/services/dual_storage_test.go` | 接口新增方法后 `fakeBackend` 必须实现 `Read`，否则 `go vet ./...` / 包测试编译失败 | R2（编译） |
+| 6 | `backend/handlers/media_oss_backfill_test.go` | 同上：`fakeMediaStorage` 必须实现 `Read` | R2、R4（编译） |
+| 7 | `frontend-pc/src/services/api.js` | B6 两页通过 `agreementApi` 调用 9 个端点（`api.js:462-472`），仓库约定端点集中在 services 层（`fetchBlob` 自带鉴权） | R5 |
+| 8 | `frontend-mobile/src/pages-weapp/agreement-sign/index.config.ts` | Taro 页面标题必须在 `pages-weapp/<page>/index.config.ts` 声明（#1511），缺则继承全局标题「TuneLoop」 | R6 |
+| 9 | `docs/evidence/3164/claim-base.json` | `scripts/claim-base.sh record` 产物，P22 取 `base_sha`；既有 Issue 均随证据入库 | R8 |
+| 10 | `frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx` | **Rev 2 新增**：weapp 订单详情独立副本，协议卡片/下载/上传入口在此才可达（现状事实 15） | R6 |
+| 11 | `frontend-mobile/src/pages-weapp/payment/Payment.jsx` | **Rev 2 新增**：weapp 支付页独立副本，`40330` 页内对话框（现状事实 16）；否则 weapp 顾客被门禁拦住却无「去签署」入口 | R6 |
 
 ### 0. 范围裁定（Architect）
 
@@ -13,7 +43,7 @@ Issue 正文已把本单定义为**基座**（差额档整合另立 Issue 依赖
 |------|--------|-----------|----------|
 | P1 后端基座 | 模型/迁移/渲染/接口/门禁 | R1–R4 | 一次性 PG 测试库上 4 条合同行 PASS |
 | P2 PC 后台 | 模板管理 + 审核 | R5 | `node --test` 接线断言 + eslint + `vite build` |
-| P3 移动端 | 订单下载 + 上传 + 40330 引导 | R6 | page-smoke（render）PASS + weapp 原生标签探针 0 命中 |
+| P3 移动端 | 订单下载 + 上传 + 40330 引导（H5 共享页 **+ 两个 weapp 独立副本对等**） | R6 | page-smoke（render）PASS（H5 与 weapp 各一组）+ weapp 原生标签探针 0 命中 |
 | P4 文档 | api.md / ui.md / features.md / cases/lease.md | R7 | 端点登记核对 `UNKNOWN=0`、四份文档断言 |
 
 **若 Owner 要求拆分**：按 P1 / P2+P3 / P4 拆三单时，本单降级为父任务并要求 `holdon.sh hold --self-block --require-done --deps <子单>`；本计划的矩阵行与合同行可整行下沉（不重写）。此为审批期可改判项（见 Decision Lock D9），默认按上表四阶段单 Issue 交付。
@@ -36,6 +66,13 @@ Issue 正文已把本单定义为**基座**（差额档整合另立 Issue 依赖
 | 12 | weapp 打开文件范式：`Taro.downloadFile` + `Taro.openDocument` | `frontend-mobile/src/pages/MessageDetail.jsx:211-223` |
 | 13 | 新增模型/迁移必须同时登记：AutoMigrate 清单、`modelsToValidate`、`defaultMigrationArtifacts`、测试库 `allTables` | `backend/database/db.go:419`、`:675`、`:700-760`、`backend/handlers/testfixtures/db.go:20` |
 | 14 | `cus_perm` 位 0–31 **已分配满**（新位需 IAM 侧扩位，跨仓）→ 模板管理复用平台配置位 `banner:manage`（仅 `namespace_admin`/`sys_admin` 持有） | `backend/services/permission_registry.go:92-124`、`backend/services/role_templates.go:19`、`:25` |
+| 15 | **weapp 订单详情是独立副本**：`pages-weapp/order-detail/index.tsx` 引 `./OrderDetail`（1136 行），与共享 `pages/OrderDetail.jsx`（1216 行）并行分叉；协议卡片只落在共享版 → weapp 顾客看不到「下载协议/上传签字件」，员工看不到下载入口（Rev 1 计划缺口） | `frontend-mobile/src/pages-weapp/order-detail/index.tsx:2`、`docs/topics/h5-weapp-parity.md:68`、`docs/cases/lease.md:1038` |
+| 16 | **weapp 支付页同为独立副本**（`pages-weapp/payment/Payment.jsx` 972 行，`pages/Payment.jsx` 653 行），且 `40320` 已有页内 gate 范式（`creditBlocked`）可对齐；`grep -n 40330 pages-weapp/payment/Payment.jsx` 无命中 → weapp 未签协议时只弹通用「支付失败」，无「去签署」入口 | `frontend-mobile/src/pages-weapp/payment/Payment.jsx:82`、`:139`、`:187`、`:221`、`:743` |
+| 17 | `MediaStorage` 原接口只有 Upload/GetURL/Stat/List，**无读取能力**；实例/签署件下载必须经 `Read`（LocalStorage 读盘、OSS `GetObject`、Dual 委托 primary），否则只能暴露存储 URL | `backend/services/media_storage.go:32`、`:149`；`backend/services/oss_storage.go:231`；`backend/services/dual_storage.go:140` |
+| 18 | 门禁回显字段落在 `payment_calculate.go` 的 `resp.Details`（`agreement_required`/`agreement_status`/`agreement_can_pay`），支付页引导读取它在 `pages/Payment.jsx` / `pages-weapp/payment/Payment.jsx` 两端 | `backend/handlers/payment_calculate.go:118-120` |
+| 19 | 仓库既有约定：PC 端点集中在 `frontend-pc/src/services/api.js` 以模块暴露（`agreementApi` 9 个方法覆盖 10 个端点中的 9 个，签署件上传在移动端）；页面内直写 `fetch` 会破坏 `fetchBlob` 鉴权与跨页复用 | `frontend-pc/src/services/api.js:462-472` |
+| 20 | Taro 页面标题必须在 `pages-weapp/<page>/index.config.ts` 声明（`pages/` 下的配置不影响 weapp，#1511），缺它新页面继承全局标题「TuneLoop」 | `frontend-mobile/src/pages-weapp/agreement-sign/index.config.ts` |
+| 21 | `claim-base.json` 是 `scripts/claim-base.sh record` 的产物，P22 取 `base_sha` 用；本仓既有 Issue 均把 `docs/evidence/<N>/claim-base.json` 随证据入库 | `docs/evidence/*/claim-base.json`（既有大量存量） |
 
 ### 2. 变更点
 
@@ -143,14 +180,30 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 - `frontend-pc/src/App.jsx`：两条 `ProtectedRoute` 路由 + 菜单项；`frontend-pc/src/config/menuPermissions.js`：菜单权限键（`cusPermCodes: ['banner:manage']` / `['order:update']`）。
 - 审核失败/门禁文案**只消费后端 message**（禁止页面自写 40330 中文串）。
 
-#### B7 移动端（P3）
+#### B7 移动端（P3）——H5 共享页 + **两个 weapp 独立副本对等**（Rev 2）
+
+> 结构事实（现状 15/16）：`pages-weapp/order-detail/index.tsx` 引 `./OrderDetail`（weapp 独立副本），`pages-weapp/payment/index.tsx` 引 `./Payment`（weapp 独立副本）。**weapp 端不加载 `src/pages/OrderDetail.jsx` 与 `src/pages/Payment.jsx`**，因此 H5 侧的协议卡片与 `40330` 对话框在 weapp 端不可达，必须逐副本对等实现（`docs/cases/lease.md:1038`）。
+
+**H5（共享页，已实现，Rev 2 保持）**
 
 - `frontend-mobile/src/pages/OrderDetail.jsx`：新增「担保协议」卡片——顾客：状态标签 + `下载协议` + `上传签字件`（跳转）；员工：状态标签 + `下载协议`（无上传入口）。
+- `frontend-mobile/src/pages/Payment.jsx`：`code === 40330` → 页内 `agreementBlocked` 对话框（testid `agreement-gate-dialog`，「去签署」跳 `/agreement-sign?order_id=…` / 「取消」），**禁止全局跳转**（#3004 口径）。
+- `frontend-mobile/src/pages/ShippingInterface.jsx`（weapp 薄壳引用共享页，无副本）：`40330` → 对话框展示后端 message（顾客未签协议），不吞错。
+
+**weapp 独立副本（Rev 2 新增交付）**
+
+- `frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx`：与共享版**同一卡片语义**（状态标签 + `下载协议` + 顾客 `上传签字件`；员工无上传入口）。差异只允许在平台能力层：
+  - 下载：`Taro.downloadFile({ url, header: { Authorization } })` + `Taro.openDocument`（对齐 `pages/OrderDetail.jsx` 的 `env.isMiniProgram` 分支；该分支在 H5 页内是死代码，weapp 副本才是真正执行路径）；
+  - 上传入口跳转：`Taro.navigateTo({ url: '/pages-weapp/agreement-sign/index?order_id=' + orderId })`（**不是** `navigate('/agreement-sign')`，避免 Taro 兼容层拼成 `pages/agreement-sign`，#1665）；
+  - 只用 Taro 组件（`View/Text/Button/Image`），**禁止原生 HTML 交互/媒体标签**。
+- `frontend-mobile/src/pages-weapp/payment/Payment.jsx`：`prepay` 返回 `40330` → 页内对话框（与 H5 同 testid `agreement-gate-dialog`，「去签署」→ `/pages-weapp/agreement-sign/index?order_id=<pId>`；「取消」关闭），**不得**落到既有通用 `dialog.alert(resolveErrorMessage(...), {title:'支付失败'})`，也不得 `redirectTo`/`reLaunch` 全局跳转；`40320` 的 `creditBlocked` 分支保持原样（两个码互不吞并）。
+- `frontend-mobile/src/pages-weapp/agreement-sign/index.config.ts`：`navigationBarTitleText: '签署担保协议'`（weapp 页面标题只认 `pages-weapp/<page>/index.config.ts`，#1511）。
+
+**签署页（两端共用一套业务逻辑）**
+
 - `frontend-mobile/src/pages/AgreementSign.jsx`（新）+ `frontend-mobile/src/pages/agreement-sign/index.tsx`（H5 薄壳）+ `frontend-mobile/src/pages-weapp/agreement-sign/index.tsx`（weapp 薄壳）+ `frontend-mobile/src/app.config.ts` 双端注册。
   - 全 Taro 组件（`View/Text/Button/Image`），**禁止原生 HTML 交互标签**；文件选择走 `platform.uploadFile`。
   - 下载：`env.isMiniProgram ? Taro.downloadFile({url, header:{Authorization}})+Taro.openDocument : fetch→blob→open`（对齐 `frontend-mobile/src/pages/MessageDetail.jsx:211-223`）。
-- `frontend-mobile/src/pages/Payment.jsx`：`code === 40330` → 页内 `agreementBlocked` 对话框（「去签署」跳 `/agreement-sign?order_id=…` / 「取消」），**禁止全局跳转**（#3004 口径）。
-- `frontend-mobile/src/pages/ShippingInterface.jsx`：`40330` → 对话框展示后端 message（顾客未签协议），不吞错。
 
 #### B8 核心文档（P4，Core Update Required）
 
@@ -178,7 +231,7 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 | R3 上传/审核状态机与幂等：上传 → `pending_review`；重复上传只一行；审核通过/驳回；通过后再传回 `pending_review`；越权/坏文件被拒 | `backend/handlers/agreement.go`、`backend/models/agreement.go` | `bash scripts/verify-3164.sh r3` | 同一订单上传两次；审核驳回（带原因）再通过；他人上传；他租户员工审核；`.exe`/超大上传 | 后端 | `order_agreements` 恒 1 行、`UPLOAD_COUNT=2`、`agreement_review_logs` 3 行；驳回原因落库；通过后再传回 `pending_review`（`R3_REUPLOAD_REPENDING=1`）；坏输入 `400`；越权 `404`/`403` | `bash scripts/verify-3164.sh r3` → `docs/evidence/3164/R3-upload-review.txt` |
 | R4 门禁：未 approved 禁止支付（`PayOrder`/`PrepayOrder`）与发货（`UpdateShipping`），均 `403/40330`；无适用模板/取消订单不拦；approved 后放行 | `backend/handlers/agreement_gate.go`、`backend/handlers/order.go`、`backend/handlers/wechatpay_prepay.go`、`backend/handlers/warehouse.go` | `bash scripts/verify-3164.sh r4` | 同租户六张订单：无适用模板（full 单，无 full 模板）/ `not_uploaded` / `pending_review` / `rejected` / `approved`（均 reduced）/ `cancelled` | 后端（一次性测试库 + handler 直调） | 未签三态 `R4_PAY_NOT_UPLOADED=40330`、`R4_PREPAY_PENDING=40330`、`R4_SHIP_REJECTED=40330` 且响应含机器码与中文原因；无模板订单 `R4_NO_TEMPLATE_PAY=200`、`cancelled` 订单 `R4_CANCELLED_REQUIRED=0`；`approved` 后 `R4_APPROVED_PAY=200`、`R4_APPROVED_SHIP=200` | `bash scripts/verify-3164.sh r4` → `docs/evidence/3164/R4-gate.txt` |
 | R5 PC 后台接线：模板管理页（上传/启用/停用/下载）、审核页（队列/通过/驳回原因）、路由与菜单权限；注入「无权限键」「未渲染驳回原因」朴素片段判红；eslint 零 error + `vite build` 通过 | `frontend-pc/src/pages/admin/agreement/AgreementTemplates.jsx`、`frontend-pc/src/pages/admin/agreement/AgreementReview.jsx`、`frontend-pc/src/App.jsx`、`frontend-pc/src/config/menuPermissions.js`、`frontend-pc/tests/agreementAdminWiring-3164.test.mjs` | `bash scripts/verify-3164.sh r5` | Node 22 工作树；`node --test` 源码接线断言（PC 无渲染运行器，见 Decision Lock D6） | PC | `R5_TEST_EXIT=0`、模板页调用 5 个模板端点、审核页调用队列+审核端点且驳回原因必填、两条路由与菜单权限键齐全；两条注入片段判红；`R5_ESLINT_ERRORS=0`、`R5_BUILD_EXIT=0` | `bash scripts/verify-3164.sh r5` → `docs/evidence/3164/R5-pc-admin.txt` |
-| R6 移动端 render：顾客/员工订单详情「担保协议」卡片、上传页控件、40330 页内对话框（禁全局跳转）；weapp 产物无原生 HTML 交互标签 | `frontend-mobile/src/pages/OrderDetail.jsx`、`frontend-mobile/src/pages/AgreementSign.jsx`、`frontend-mobile/src/pages/Payment.jsx`、`frontend-mobile/src/pages/ShippingInterface.jsx`、`frontend-mobile/src/app.config.ts`、`frontend-mobile/scripts/page-smoke/agreement-3164.test.jsx` | `bash scripts/verify-3164.sh r6` | vitest+jsdom per page-smoke（`render`/`screen`/`fireEvent`）；40330 响应注入；`build:weapp` 后跑原生标签探针 | 移动端（H5 + weapp） | 顾客卡片出现「下载协议」「上传签字件」；员工卡片无上传入口；上传页 `Button` 可选文件并提交；40330 触发对话框且 `navigation` 未被调用；注入「删掉状态标签」片段判红；探针输出为空 | `bash scripts/verify-3164.sh r6` → `docs/evidence/3164/R6-mobile.txt` |
+| R6 移动端 render（H5 + weapp 各一组）：顾客/员工订单详情「担保协议」卡片、上传页控件、40330 页内对话框（禁全局跳转）；weapp 两个独立副本对等；weapp 产物无原生 HTML 交互标签 | `frontend-mobile/src/pages/OrderDetail.jsx`、`frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx`、`frontend-mobile/src/pages/AgreementSign.jsx`、`frontend-mobile/src/pages/Payment.jsx`、`frontend-mobile/src/pages-weapp/payment/Payment.jsx`、`frontend-mobile/src/pages/ShippingInterface.jsx`、`frontend-mobile/src/app.config.ts`、`frontend-mobile/scripts/page-smoke/agreement-3164.test.jsx` | `bash scripts/verify-3164.sh r6` | vitest+jsdom per page-smoke（`render`/`screen`/`fireEvent`）：H5 `/order/order-1`、`/agreement-sign?order_id=order-1`、`/payment?type=rent&id=order-1`；weapp `pages-weapp/order-detail`（`?id=order-1`）与 `pages-weapp/payment`（`?type=rent&id=order-1`）；40330 响应注入；`build:weapp` 后跑原生标签探针 | 移动端（H5 + weapp） | H5：顾客卡片出现「下载协议」「上传签字件」，员工卡片无上传入口，上传页 `Button` 可选文件并提交，40330 触发 `agreement-gate-dialog` 且路由未跳转；**weapp：订单详情副本同样出现卡片与两个入口（顾客）/仅下载（员工），支付页 40330 触发同一 testid 对话框且 `Taro.navigateTo` 未被自动调用**；注入「删掉状态标签」片段判红；探针输出为空 | `bash scripts/verify-3164.sh r6` → `docs/evidence/3164/R6-mobile.txt` |
 | R7 文档与端点登记：api.md 记录 10 个新端点与 `40330`；ui.md 入口/状态/门禁文案；features.md 材料清单；cases/lease.md 步骤 | `docs/spec/api/api.md`、`docs/spec/ui/ui.md`、`docs/spec/features.md`、`docs/cases/lease.md`、`docs/evidence/3164/api-endpoints.txt` | `bash scripts/verify-3164.sh r7` | 修后文档 + 端点清单；`scripts/api-endpoint-check.sh --check docs/evidence/3164/api-endpoints.txt` | 文档 | `UNKNOWN=0` 且 `TOTAL=10`；四份文档分别命中入口/状态机/门禁文案/材料清单/流程步骤断言 | `bash scripts/verify-3164.sh r7` → `docs/evidence/3164/R7-docs.txt` |
 | R8 pre-ready 门禁（静态 + 证据 + P13 远端 + P20 无全量痕迹 + P5 批次绑定） | `docs/evidence/3164/pre-ready-3164.json` | `bash ~/.config/opencode/scripts/pre-ready-check.sh 3164 --summary-file tmp/pre-ready-3164-summary.md --changed-files tmp/pre-ready-3164-changed.txt --evidence-file docs/evidence/3164/evidence.json --report docs/evidence/3164/pre-ready-3164.json` | 修后 HEAD、干净树、已 push `origin/issue-3164`；全量归 #2450 波次 | 仓库 + 门禁 | `summary.result=PASS`、`fail=0`、P12/P13/P17/P20 PASS、P5 走批次看板 | `docs/evidence/3164/pre-ready-3164.json` |
 
@@ -191,7 +244,7 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 | R3 | 一次性 PG：`approved` 模板 v1 + 订单 A（承租人 U1、租户 T1）；U1 上传 PDF 两次（第二次换文件）；员工 S1（T1，`order:update`）驳回→原因「签字不清」→再上传→通过→再上传；U2 上传 A；S2（T2）审核 A；`.exe` 与 11MB PDF 上传 | `UploadSignedAgreement` / `ReviewAgreement`（handler 直调） | `docs/evidence/3164/R3-upload-review.txt` | 首行 provenance；`R3_UPLOAD_PENDING_REVIEW=1`、`R3_ROW_COUNT=1`、`R3_UPLOAD_COUNT=2`、`R3_LOG_ROWS=3`、`R3_APPROVE_APPROVED=1`、`R3_REJECT_REASON_SAVED=1`、`R3_REUPLOAD_REPENDING=1`、`R3_REJECT_EXE=400`、`R3_REJECT_OVERSIZE=400`、`R3_OTHER_USER_UPLOAD=404`、`R3_CUSTOMER_REVIEW=403`、`R3_CROSS_TENANT_REVIEW=404`、`R3_OK=1`；末行 `RESULT: PASS` | 重复上传插第二行 → `R3_ROW_COUNT` 取 2；通过后再传仍 `approved` → `R3_REUPLOAD_REPENDING` 取 `approved`；驳回原因未落库 → `R3_REJECT_REASON_SAVED` 取 0；他租户员工能审核 → `R3_CROSS_TENANT_REVIEW` 取 200 |
 | R4 | 一次性 PG：模板 `scope_value=reduced` 启用；5 张订单（无模板 full 单 / `not_uploaded` / `pending_review` / `rejected` / `approved`，均 `reduced`）+ 1 张 `cancelled`；`PAYSCORE_ENFORCE=false` 保持既有行为 | `PayOrder` / `PrepayOrder` / `UpdateShipping`（handler 直调，生产同函数） | `docs/evidence/3164/R4-gate.txt` | 首行 provenance；`R4_NO_TEMPLATE_PAY=200`、`R4_PAY_NOT_UPLOADED=40330`、`R4_PREPAY_PENDING=40330`、`R4_SHIP_REJECTED=40330`、`R4_APPROVED_PAY=200`、`R4_APPROVED_SHIP=200`、`R4_CANCELLED_REQUIRED=0`、`R4_GATE_REASONS=1`、`R4_OK=1`；末行 `RESULT: PASS` | 只在 Pay 拦、Prepay 漏拦 → `R4_PREPAY_PENDING` 取 200；发货漏拦 → `R4_SHIP_REJECTED` 取 200；取消单仍要求协议 → `R4_CANCELLED_REQUIRED` 取 1；只返回中文无机器码 → `R4_GATE_REASONS` 取 0 |
 | R5 | Node 22 + `frontend-pc` 已装依赖；注入两条朴素片段（(a) 审核页删除驳回原因必填、(b) 模板页删除启用/停用调用）；`BASE_REF=origin/develop` 修前锚点 | `node --test`（源码接线断言）+ `npx eslint` + `npx vite build` | `docs/evidence/3164/R5-pc-admin.txt` | 首行 provenance；`R5_TEST_EXIT=0`、`R5_TEMPLATE_PAGE_WIRED=1`、`R5_REVIEW_PAGE_WIRED=1`、`R5_MENU_PERM_WIRED=1`、`R5_NAIVE_RED=1`、`R5_ESLINT_ERRORS=0`、`R5_BUILD_EXIT=0`、`R5_OK=1`；末行 `RESULT: PASS` | 审核页无原因必填 → `R5_REVIEW_PAGE_WIRED` 取 0；菜单权限键缺失 → `R5_MENU_PERM_WIRED` 取 0；注入片段未判红 → `R5_NAIVE_RED` 取 0；build 失败 → `R5_BUILD_EXIT` 非 0 |
-| R6 | page-smoke fixtures：订单 A（顾客视角，`reduced`，`not_uploaded`）、同 A（员工视角）、上传页；支付/发货响应注入 `40330`；`npm run build:weapp` 产物 | `render()`（vitest+jsdom，H5 与 weapp 各一例）+ `npm run build:weapp` + wxml 探针 | `docs/evidence/3164/R6-mobile.txt` | 首行 provenance；`R6_TEST_EXIT=0`、`R6_CUSTOMER_CARD=1`、`R6_STAFF_CARD=1`、`R6_UPLOAD_ENTRY=1`、`R6_40330_DIALOG=1`、`R6_NAIVE_RED=1`、`R6_WEAPP_RAW_HTML=0`、`R6_OK=1`；末行 `RESULT: PASS` | 员工也出现上传入口 → `R6_STAFF_CARD` 取 0；40330 走全局跳转 → `R6_40330_DIALOG` 取 0；weapp 可达路径用原生 HTML 控件 → `R6_WEAPP_RAW_HTML` 非 0 |
+| R6 | page-smoke fixtures：H5 侧订单 A（顾客视角，`reduced`，`not_uploaded`）、同 A（员工视角）、上传页、支付页；weapp 侧 `pages-weapp/order-detail`（`?id=order-1`，顾客/员工两份）与 `pages-weapp/payment`（`?type=rent&id=order-1`）；支付/发货响应注入 `40330`；`npm run build:weapp` 产物 | `render()`（vitest+jsdom，H5 与 weapp 各一组）+ `npm run build:weapp` + wxml 探针 | `docs/evidence/3164/R6-mobile.txt` | 首行 provenance；`R6_TEST_EXIT=0`、`R6_CUSTOMER_CARD=1`、`R6_STAFF_CARD=1`、`R6_UPLOAD_ENTRY=1`、`R6_40330_DIALOG=1`、`R6_WEAPP_CUSTOMER_CARD=1`、`R6_WEAPP_40330_DIALOG=1`、`R6_NAIVE_RED=1`、`R6_WEAPP_RAW_HTML=0`、`R6_OK=1`；末行 `RESULT: PASS` | 员工也出现上传入口 → `R6_STAFF_CARD` 取 0；40330 走全局跳转 → `R6_40330_DIALOG` 取 0；漏改 weapp 订单详情副本（无卡片/无入口）→ `R6_WEAPP_CUSTOMER_CARD` 取 0；weapp 支付页 40330 仍落通用「支付失败」→ `R6_WEAPP_40330_DIALOG` 取 0；weapp 可达路径用原生 HTML 控件 → `R6_WEAPP_RAW_HTML` 非 0 |
 | R7 | 修后工作树；`docs/evidence/3164/api-endpoints.txt` 内 10 行端点 | `scripts/api-endpoint-check.sh --check`（对端点清单）+ 文档断言 | `docs/evidence/3164/R7-docs.txt` | 首行 provenance；`R7_API_UNKNOWN=0`、`R7_API_TOTAL=10`、`R7_UI_ENTRY=1`、`R7_UI_STATES=1`、`R7_UI_GATE_COPY=1`、`R7_FEATURES_MATERIAL=1`、`R7_CASES_STEPS=1`、`R7_OK=1`；末行 `RESULT: PASS` | 端点未在 `main.go` 注册 → `R7_API_UNKNOWN` 非 0；文档未写 40330 门禁文案 → `R7_UI_GATE_COPY` 取 0；cases 缺流程步骤 → `R7_CASES_STEPS` 取 0 |
 | R8 | 修后 HEAD、干净树、`origin/issue-3164` 已 push；`docs/evidence/3164/evidence.json` 完整 | `~/.config/opencode/scripts/pre-ready-check.sh` | `docs/evidence/3164/pre-ready-3164.json` | `summary.result=PASS`；`fail=0`；P12/P13/P17/P20 均 PASS；P5 指向批次看板 #2450 | 未 push 即 ready → P13 FAIL；证据期含全量套件痕迹 → P20 FAIL；矩阵行有 `RISK` → P2 FAIL |
 
@@ -212,7 +265,7 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 | R3 | `bash scripts/verify-3164.sh r3` | `docs/evidence/3164/R3-upload-review.txt` | exit 0；首行 provenance；含 `R3_UPLOAD_PENDING_REVIEW=1`、`R3_ROW_COUNT=1`、`R3_UPLOAD_COUNT=2`、`R3_LOG_ROWS=3`、`R3_APPROVE_APPROVED=1`、`R3_REJECT_REASON_SAVED=1`、`R3_REUPLOAD_REPENDING=1`、`R3_REJECT_EXE=400`、`R3_REJECT_OVERSIZE=400`、`R3_OTHER_USER_UPLOAD=404`、`R3_CUSTOMER_REVIEW=403`、`R3_CROSS_TENANT_REVIEW=404`、`R3_OK=1`；末行 `RESULT: PASS` | 13 个 token 全为期望值且 `R3_OK` 为 1 | 重复上传插第二行 → `R3_ROW_COUNT` 取 2；通过后再传仍 approved → `R3_REUPLOAD_REPENDING` 取 approved；跨租户审核放行 → `R3_CROSS_TENANT_REVIEW` 取 200 | dev |
 | R4 | `bash scripts/verify-3164.sh r4` | `docs/evidence/3164/R4-gate.txt` | exit 0；首行 provenance；含 `R4_NO_TEMPLATE_PAY=200`、`R4_PAY_NOT_UPLOADED=40330`、`R4_PREPAY_PENDING=40330`、`R4_SHIP_REJECTED=40330`、`R4_APPROVED_PAY=200`、`R4_APPROVED_SHIP=200`、`R4_CANCELLED_REQUIRED=0`、`R4_GATE_REASONS=1`、`R4_OK=1`；末行 `RESULT: PASS` | 9 个 token 全为期望值且 `R4_OK` 为 1 | 预支付漏拦 → `R4_PREPAY_PENDING` 取 200；发货漏拦 → `R4_SHIP_REJECTED` 取 200；无模板订单被拦 → `R4_NO_TEMPLATE_PAY` 取 40330 | dev |
 | R5 | `bash scripts/verify-3164.sh r5` | `docs/evidence/3164/R5-pc-admin.txt` | exit 0；首行 provenance；含 `R5_TEST_EXIT=0`、`R5_TEMPLATE_PAGE_WIRED=1`、`R5_REVIEW_PAGE_WIRED=1`、`R5_MENU_PERM_WIRED=1`、`R5_NAIVE_RED=1`、`R5_ESLINT_ERRORS=0`、`R5_BUILD_EXIT=0`、`R5_OK=1`；末行 `RESULT: PASS` | 8 个 token 全为期望值且 `R5_OK` 为 1 | 审核页无驳回原因必填 → `R5_REVIEW_PAGE_WIRED` 取 0；菜单权限键缺失 → `R5_MENU_PERM_WIRED` 取 0；eslint 有 error → `R5_ESLINT_ERRORS` 非 0 | dev |
-| R6 | `bash scripts/verify-3164.sh r6` | `docs/evidence/3164/R6-mobile.txt` | exit 0；首行 provenance；含 `R6_TEST_EXIT=0`、`R6_CUSTOMER_CARD=1`、`R6_STAFF_CARD=1`、`R6_UPLOAD_ENTRY=1`、`R6_40330_DIALOG=1`、`R6_NAIVE_RED=1`、`R6_WEAPP_RAW_HTML=0`、`R6_OK=1`；末行 `RESULT: PASS` | 8 个 token 全为期望值且 `R6_OK` 为 1 | 员工页出现上传入口 → `R6_STAFF_CARD` 取 0；40330 走全局跳转 → `R6_40330_DIALOG` 取 0；weapp 产物含原生 HTML 控件 → `R6_WEAPP_RAW_HTML` 非 0 | dev |
+| R6 | `bash scripts/verify-3164.sh r6` | `docs/evidence/3164/R6-mobile.txt` | exit 0；首行 provenance；含 `R6_TEST_EXIT=0`、`R6_CUSTOMER_CARD=1`、`R6_STAFF_CARD=1`、`R6_UPLOAD_ENTRY=1`、`R6_40330_DIALOG=1`、`R6_WEAPP_CUSTOMER_CARD=1`、`R6_WEAPP_40330_DIALOG=1`、`R6_NAIVE_RED=1`、`R6_WEAPP_RAW_HTML=0`、`R6_OK=1`；末行 `RESULT: PASS` | 10 个 token 全为期望值且 `R6_OK` 为 1 | 员工页出现上传入口 → `R6_STAFF_CARD` 取 0；40330 走全局跳转 → `R6_40330_DIALOG` 取 0；漏改 weapp 订单详情副本 → `R6_WEAPP_CUSTOMER_CARD` 取 0；weapp 支付页 40330 落通用失败提示 → `R6_WEAPP_40330_DIALOG` 取 0；weapp 产物含原生 HTML 控件 → `R6_WEAPP_RAW_HTML` 非 0 | dev |
 | R7 | `bash scripts/verify-3164.sh r7` | `docs/evidence/3164/R7-docs.txt` | exit 0；首行 provenance；含 `R7_API_UNKNOWN=0`、`R7_API_TOTAL=10`、`R7_UI_ENTRY=1`、`R7_UI_STATES=1`、`R7_UI_GATE_COPY=1`、`R7_FEATURES_MATERIAL=1`、`R7_CASES_STEPS=1`、`R7_OK=1`；末行 `RESULT: PASS` | 8 个 token 全为期望值且 `R7_OK` 为 1 | 端点未注册 → `R7_API_UNKNOWN` 非 0；ui.md 缺门禁文案 → `R7_UI_GATE_COPY` 取 0；cases 缺步骤 → `R7_CASES_STEPS` 取 0 | dev |
 | R8 | `bash ~/.config/opencode/scripts/pre-ready-check.sh 3164 --summary-file tmp/pre-ready-3164-summary.md --changed-files tmp/pre-ready-3164-changed.txt --evidence-file docs/evidence/3164/evidence.json --report docs/evidence/3164/pre-ready-3164.json` | `docs/evidence/3164/pre-ready-3164.json` | assert_type: prose（gate 报告为 JSON，断言按 `jq` 字段语义判定，不产生行内 NAME=VALUE token）；exit 0；`summary.result` 为 `PASS` 且 `summary.fail` 为 `0`；`P12`、`P13`、`P17`、`P20` 均为 `PASS`；`P5` 绑定批次看板 #2450 | gate 报告 `summary.result` 为 PASS 且 0 FAIL | 未 push 远端 → P13 FAIL；证据含全量套件痕迹 → P20 FAIL；矩阵行含 `RISK` → P2 FAIL | dev |
 
@@ -225,7 +278,7 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 | R3 | runtime | 上传/审核状态机 + 库内行数与日志条数直读 |
 | R4 | runtime | 支付/预支付/发货三入口门禁（`40330` 与放行两组） |
 | R5 | static | PC 无渲染测试运行器：`node --test` 源码接线断言 + eslint + build（Decision Lock D6） |
-| R6 | runtime+render | vitest+jsdom `render()`（H5 与 weapp）+ `build:weapp` 原生标签探针 |
+| R6 | runtime+render | vitest+jsdom `render()`（H5 与 weapp 各一组，weapp 直接 import 独立副本）+ `build:weapp` 原生标签探针 |
 | R7 | static | 文档与端点清单静态核验（`api-endpoint-check.sh --check`） |
 | R8 | gate | `pre-ready-check.sh` 报告（P12/P13/P17/P20） |
 
@@ -258,9 +311,15 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 - `backend/services/agreement_docx_test.go`
 - `backend/services/media_registry.go`
 - `backend/services/media_cleanup.go`
+- `backend/services/media_storage.go`
+- `backend/services/oss_storage.go`
+- `backend/services/dual_storage.go`
+- `backend/services/dual_storage_test.go`
 - `backend/handlers/agreement.go`
 - `backend/handlers/agreement_gate.go`
 - `backend/handlers/agreement_3164_test.go`
+- `backend/handlers/payment_calculate.go`
+- `backend/handlers/media_oss_backfill_test.go`
 - `backend/handlers/order.go`
 - `backend/handlers/wechatpay_prepay.go`
 - `backend/handlers/warehouse.go`
@@ -271,19 +330,29 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 
 - `frontend-pc/src/pages/admin/agreement/AgreementTemplates.jsx`
 - `frontend-pc/src/pages/admin/agreement/AgreementReview.jsx`
+- `frontend-pc/src/services/api.js`
 - `frontend-pc/src/App.jsx`
 - `frontend-pc/src/config/menuPermissions.js`
 - `frontend-pc/tests/agreementAdminWiring-3164.test.mjs`
 
-**移动端**
+**移动端（H5 共享页）**
 
 - `frontend-mobile/src/pages/OrderDetail.jsx`
 - `frontend-mobile/src/pages/AgreementSign.jsx`
 - `frontend-mobile/src/pages/agreement-sign/index.tsx`
-- `frontend-mobile/src/pages-weapp/agreement-sign/index.tsx`
-- `frontend-mobile/src/app.config.ts`
 - `frontend-mobile/src/pages/Payment.jsx`
 - `frontend-mobile/src/pages/ShippingInterface.jsx`
+- `frontend-mobile/src/app.config.ts`
+
+**移动端（weapp 独立副本，Rev 2 对等）**
+
+- `frontend-mobile/src/pages-weapp/order-detail/OrderDetail.jsx`
+- `frontend-mobile/src/pages-weapp/payment/Payment.jsx`
+- `frontend-mobile/src/pages-weapp/agreement-sign/index.tsx`
+- `frontend-mobile/src/pages-weapp/agreement-sign/index.config.ts`
+
+**移动端测试**
+
 - `frontend-mobile/scripts/page-smoke/agreement-3164.test.jsx`
 
 **核心文档**
@@ -299,6 +368,7 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 - `docs/evidence/3164/plan.md`
 - `docs/evidence/3164/evidence.json`
 - `docs/evidence/3164/pre-ready-3164.json`
+- `docs/evidence/3164/claim-base.json`
 - `docs/evidence/3164/api-endpoints.txt`
 - `docs/evidence/3164/R1-template-lifecycle.txt`
 - `docs/evidence/3164/R2-instance-render.txt`
@@ -311,8 +381,8 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 ### Workload
 
 - Size: L
-- Basis: 16 个后端文件（3 新增模型/服务/handler + 2 迁移 + 6 接线 + 2 测试类）+ 5 个 PC 文件 + 8 个移动端文件 + 4 份核心文档 + 1 个证据 runner；1 个迁移（3 表）、10 个新端点、3 个门禁接线点、8 条证据行；无跨仓依赖
-- Confidence: medium（docx run 拆分替换与 weapp 文件打开链路是主要实现风险；R2/R6 的 fixture 已把这两点前移成可判红的断言）
+- Basis: 22 个后端文件（3 新增模型/服务/handler + 2 迁移 + 1 存储读取链 4 文件 + 6 接线 + 2 测试类 + `payment_calculate.go` + `media_oss_backfill_test.go`）+ 6 个 PC 文件 + 6 个 H5 共享移动端文件 + 4 个 weapp 独立副本文件 + 1 个 page-smoke 测试 + 4 份核心文档 + 1 个证据 runner；1 个迁移（3 表）、10 个新端点、3 个门禁接线点、8 条证据行（R6 覆盖 H5 + weapp 两组 render）；无跨仓依赖（Rev 2：补登 Packet 9 路径 + weapp 双副本 2 路径，共 11 个新增登记文件）
+- Confidence: medium（docx run 拆分替换、weapp 双副本对等与 weapp 文件打开链路是主要实现风险；R2/R6 的 fixture 已把这三点前移成可判红的断言）
 
 ## Input Truth & Tool Preflight
 
@@ -321,6 +391,8 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 - **损坏输入拒绝规则**：模板非 `.docx` / 非 zip / 缺 `word/document.xml` / 缺必需 token / 超 20MB → `400+40003`（不落库）；签署件 magic 字节非 PDF/JPEG/PNG（改扩展名冒充）/ 超 10MB → `400+40003`；未知订单/越权 → `404/403`；审核缺 reason（驳回）→ `400+40002`。
 - **工具预检（docx）**：只处理 `word/document.xml` 与 `word/header*.xml`/`word/footer*.xml`；**盲区**＝文本框（`w:txbxContent` 内仍是 `w:t`，可覆盖）、域代码 `w:instrText`、内容控件 `w:sdt` 嵌套（同样落在 `w:t`，按同一拼接算法覆盖）、图片内文字（不覆盖，需模板作者避免）。runner 的 R2 先输出 `replaced`/`unresolved` 清单再断言，保证「替换了什么」可读。
 - **工具预检（weapp）**：`npm run build:weapp` 产物探针（`grep -rlE '<(div|span|img|button|input|textarea|p|select|a)\b' dist-weapp --include='*.wxml'`，排除 `base.wxml`）必须为空；页面级 render 证据用 page-smoke，不用「构建通过 + 字符串存在」代替。
+- **双副本识别（Rev 2）**：`pages-weapp/<page>/index.tsx` 若 `import X from './X'` 则存在 weapp 独立副本（本单涉及 `order-detail` 与 `payment`），只改 `src/pages/*.jsx` 不会进入 weapp 产物；验收必须逐副本核对，`scripts/h5-weapp-parity.sh` 的机械快照仅作差异观测，不作为行为等价证据。
+- **工具预检（页面分工）**：page-smoke 已覆盖 `pages-weapp/order-detail` 与 `pages-weapp/payment`（`docs/ops/page-smoke.md:16-27`）；R6 的 weapp 用例直接 `import` 副本组件（参照 `scripts/page-smoke/verify-warning-bar-pending-3105.test.jsx` 的 weapp 渲染方式），不用 H5 路由冒充 weapp。
 
 ## Decision Lock
 
@@ -336,6 +408,7 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 | D8 协议件合规留存：`agreement_template` / `agreement_instance` / `agreement_signed` 三个 `media_assets.source_type` **豁免媒体 GC**（对齐 `face_capture` 豁免） | Architect | 本计划接受即锁定 | 不豁免时，重复上传后的旧签署件与停用模板文件会在 grace 期后被删，违反「会计/合规保留」→ 拒收 |
 | D9 交付形态 = 单 Issue 四阶段（P1 后端 → P2 PC → P3 移动端 → P4 文档），不拆子 Issue | Architect | 本计划接受即锁定 | 若 Owner 要求拆为子 Issue，按 `## 0. 范围裁定` 的 P1 / P2+P3 / P4 三单拆分并 `holdon.sh hold --self-block --require-done`；矩阵行与合同行整行下沉，不重写 |
 | D10 存量订单不追溯：仅新触达（有适用启用模板且处于 `reserved`/`paid`/`pending_shipment`）的订单要求协议 | Architect | 本计划接受即锁定 | 若要求历史订单补签，需要独立回填任务（含通知与豁免口径）→ 另立 |
+| D11 weapp **双独立副本对等**（`pages-weapp/order-detail/OrderDetail.jsx` 协议卡片、`pages-weapp/payment/Payment.jsx` `40330` 页内对话框）纳入本单，Packets D1 取方案 A；不新登记 `docs/cases/h5-weapp-differences.md` | Architect | 本计划接受即锁定 | 若不纳入：weapp（主客户端）顾客既看不到下载/上传入口，也未签协议被 `40330` 拦住且无「去签署」入口 → 支付核心流程在 weapp 端**走不通**（AGENTS.md 核心流程可达性 → REJECT）；若走方案 B（Out of Scope + 差异登记），必须在同一 Issue 内把 `docs/cases/h5-weapp-differences.md` 加进 Files 并建收敛 Follow-up，本 Rev 不采用 |
 
 ## Out of Scope
 
@@ -347,6 +420,8 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 - 担保人独立账号体系与担保人自助上传（D5）。
 - `frontend-pc` 引入渲染测试运行器（D6 的工具链变更）。
 - 预生产/生产的任何写操作与部署回执（由 Owner 授权的部署侧跟踪单承担）。
+- **不新增** `docs/cases/h5-weapp-differences.md` 条目：本单 D11 取「完全对等」，weapp 与 H5 的协议能力无行为差异；若后续实现发现无法对等（例如 weapp 无法 `openDocument` 某 docx），必须先回 Architect 改判为方案 B（登记差异 + Follow-up），不得静默留差异。
+- weapp 侧「协议」以外既有差异（支付 Native/JSAPI 等，见 `docs/cases/h5-weapp-differences.md` A2/C1）不在本单处理。
 
 ## Core Update
 
@@ -377,6 +452,8 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 - 受影响命令（pre-ready 的 P4 affected-commands）：`bash scripts/verify-3164.sh r1`、`r2`、`r3`、`r4`、`r5`、`r6`、`r7`。
 - 行级 Go 只跑定向测试：`cd backend && go test ./handlers -run 'Agreement' -count=1` 与 `cd backend && go test ./services -run 'AgreementDocx' -count=1`；编译冒烟 `cd backend && go test ./... -run '^$' -count=1` + `go build ./...`。
 - 全量 `go test ./...` 由 develop 波次看板 #2450 承担；本单不本地跑全量（P20：产物不得含全量痕迹）。
+- **Work Summary 必含章节**（gate 直接读取 summary，不是 plan）：`### 契约三向核对`（P7：Plan/API ↔ docs ↔ handler/frontend）、矩阵逐行状态（`PASS`/`N/A`，禁 `RISK`）、`### Evidence Contract`（P12）、`### Checks Applied`（P21，本次实际读取的 checks 模块）、`### ASCII 基线归属`（P22，说明 `NEW_ASCII`/`NEW_EXPR` 是否本单引入）。Rev 2 新增 weapp 对等后，摘要还需说明「weapp 两个独立副本的改动点」以便 P6 与矩阵行对齐。
+- **迁移复核（P17）**：`20261207001_lease_agreements.up/down` 成对 + `schema_migrations` 版本 + `defaultMigrationArtifacts` 三表登记（B2）。
 
 ## 既有断言影响
 
@@ -387,4 +464,5 @@ type AgreementReviewLog struct {       // append-only：upload / approve / rejec
 - 不翻转任何既有测试断言；新增测试文件独立命名（`agreement_3164_test.go`、`agreement_docx_test.go`、`agreementAdminWiring-3164.test.mjs`、`agreement-3164.test.jsx`）。
 
 *Model: deepseek/deepseek-flash*
+
 

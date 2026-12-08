@@ -1,5 +1,5 @@
-# build=1.0.3aa1e7d92661 # commit=3aa1e7d926611ea13bf5376f5c618bd93089c028 # dirty=false
-# FIX_REF=3aa1e7d926611ea13bf5376f5c618bd93089c028
+# build=1.0.df2b39963a13 # commit=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a # dirty=false
+# FIX_REF=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a
 # #3164 R7：端点登记（10 条）+ 四份核心文档断言
 # API OK: POST /api/orders/:id/agreement/review
 # API OK=10 UNKNOWN=0 TOTAL=10

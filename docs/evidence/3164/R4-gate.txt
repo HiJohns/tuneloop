@@ -1,9 +1,9 @@
-# build=1.0.3aa1e7d92661 # commit=3aa1e7d926611ea13bf5376f5c618bd93089c028 # dirty=false
-# FIX_REF=3aa1e7d926611ea13bf5376f5c618bd93089c028
+# build=1.0.df2b39963a13 # commit=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a # dirty=false
+# FIX_REF=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a
 # #3164 R4：PayOrder / PrepayOrder / UpdateShipping 三入口门禁（403/40330）+ 放行与免拦截对照
-# TEST --- PASS: TestAgreementGate3164 (1.07s)
+# TEST --- PASS: TestAgreementGate3164 (0.79s)
 # TEST PASS
-# TEST ok  	tuneloop-backend/handlers	1.685s
+# TEST ok  	tuneloop-backend/handlers	1.408s
 # OK R4_NO_TEMPLATE_PAY=200
 # OK R4_PAY_NOT_UPLOADED=40330
 # OK R4_PREPAY_PENDING=40330

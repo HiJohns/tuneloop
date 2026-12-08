@@ -1,9 +1,9 @@
-# build=1.0.3aa1e7d92661 # commit=3aa1e7d926611ea13bf5376f5c618bd93089c028 # dirty=false
-# FIX_REF=3aa1e7d926611ea13bf5376f5c618bd93089c028
+# build=1.0.df2b39963a13 # commit=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a # dirty=false
+# FIX_REF=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a
 # #3164 R1：模板草稿/启用/停旧 + 四类坏输入显式拒绝且不落库
-# TEST --- PASS: TestAgreementTemplateLifecycle3164 (0.96s)
+# TEST --- PASS: TestAgreementTemplateLifecycle3164 (0.85s)
 # TEST PASS
-# TEST ok  	tuneloop-backend/handlers	1.513s
+# TEST ok  	tuneloop-backend/handlers	1.467s
 # OK R1_DRAFT_DISABLED=1
 # OK R1_ENABLE_VERSION=1
 # OK R1_ENABLE_DISABLES_PREV=1

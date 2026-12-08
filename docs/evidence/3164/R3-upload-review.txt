@@ -1,10 +1,10 @@
-# build=1.0.3aa1e7d92661 # commit=3aa1e7d926611ea13bf5376f5c618bd93089c028 # dirty=false
-# FIX_REF=3aa1e7d926611ea13bf5376f5c618bd93089c028
+# build=1.0.df2b39963a13 # commit=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a # dirty=false
+# FIX_REF=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a
 # #3164 R3：上传 → pending_review；重复上传恒 1 行；驳回/通过/再传状态机；越权与坏文件拒绝
 # 注：ROW_COUNT / UPLOAD_COUNT / LOG_ROWS 三个 token 在「驳回后」检查点采集（此时恰为 1 行 / 2 次上传 / 3 条日志）
-# TEST --- PASS: TestAgreementUploadReview3164 (0.99s)
+# TEST --- PASS: TestAgreementUploadReview3164 (0.91s)
 # TEST PASS
-# TEST ok  	tuneloop-backend/handlers	1.555s
+# TEST ok  	tuneloop-backend/handlers	1.625s
 # OK R3_UPLOAD_PENDING_REVIEW=1
 # OK R3_ROW_COUNT=1
 # OK R3_UPLOAD_COUNT=2

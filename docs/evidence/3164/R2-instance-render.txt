@@ -1,5 +1,5 @@
-# build=1.0.3aa1e7d92661 # commit=3aa1e7d926611ea13bf5376f5c618bd93089c028 # dirty=false
-# FIX_REF=3aa1e7d926611ea13bf5376f5c618bd93089c028
+# build=1.0.df2b39963a13 # commit=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a # dirty=false
+# FIX_REF=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a
 # #3164 R2：实例渲染（跨 run token / 未知 token / sha256 稳定 / 冻结版本）
 # RENDERUNIT --- PASS: TestRenderAgreementDocx_SubstitutionsAndSplitRuns (0.00s)
 # RENDERUNIT --- PASS: TestRenderAgreementDocx_Deterministic (0.00s)
@@ -9,10 +9,10 @@
 # RENDERUNIT --- PASS: TestFormatAgreementMoney (0.00s)
 # RENDERUNIT --- PASS: TestAgreementDepositTierLabel (0.00s)
 # RENDERUNIT PASS
-# RENDERUNIT ok  	tuneloop-backend/services	0.049s
-# INSTANCE --- PASS: TestAgreementInstanceRender3164 (1.11s)
+# RENDERUNIT ok  	tuneloop-backend/services	0.044s
+# INSTANCE --- PASS: TestAgreementInstanceRender3164 (0.96s)
 # INSTANCE PASS
-# INSTANCE ok  	tuneloop-backend/handlers	1.809s
+# INSTANCE ok  	tuneloop-backend/handlers	1.658s
 # OK R2_SUBST_ORDER_NO=1
 # OK R2_SUBST_CUSTOMER=1
 # OK R2_SUBST_GUARANTORS=1

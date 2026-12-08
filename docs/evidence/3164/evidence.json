@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "issue": 3164,
-  "build": "1.0.3aa1e7d92661",
-  "commit": "3aa1e7d926611ea13bf5376f5c618bd93089c028",
+  "build": "1.0.df2b39963a13",
+  "commit": "df2b39963a13aa0dd681dc915f88a8c88d2b2a8a",
   "dirty": false,
-  "plan_sha256": "7b2067253a384d4e41a6e70335ab368d79b29a03c88a5fbed99376663f8b0b7e",
+  "plan_sha256": "65548adf432d7b9bed71664e59ff82fae461442f0187faabf69ea1aa07dea656",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -90,11 +90,11 @@
       "artifacts": [
         "docs/evidence/3164/R6-mobile.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R6_TEST_EXIT=0`、`R6_CUSTOMER_CARD=1`、`R6_STAFF_CARD=1`、`R6_UPLOAD_ENTRY=1`、`R6_40330_DIALOG=1`、`R6_NAIVE_RED=1`、`R6_WEAPP_RAW_HTML=0`、`R6_OK=1`；末行 `RESULT: PASS`",
-      "actual": "R6_TEST_EXIT=0; R6_CUSTOMER_CARD=1; R6_STAFF_CARD=1; R6_UPLOAD_ENTRY=1; R6_40330_DIALOG=1; R6_NAIVE_RED=1; R6_WEAPP_RAW_HTML=0; R6_OK=1",
-      "expected": "8 个 token 全为期望值且 `R6_OK` 为 1",
-      "negative": "员工页出现上传入口 → `R6_STAFF_CARD` 取 0；40330 走全局跳转 → `R6_40330_DIALOG` 取 0；weapp 产物含原生 HTML 控件 → `R6_WEAPP_RAW_HTML` 非 0",
-      "negative_result": "未触发：page-smoke 5 个 render 用例全绿（顾客卡片含上传入口、员工卡片无上传入口、签署页控件、40330 页内对话框未自动跳转、朴素片段判红）；`npm run build:weapp` exit 0 且 wxml 原生标签探针 0 命中。",
+      "assert": "exit 0；首行 provenance；含 `R6_TEST_EXIT=0`、`R6_CUSTOMER_CARD=1`、`R6_STAFF_CARD=1`、`R6_UPLOAD_ENTRY=1`、`R6_40330_DIALOG=1`、`R6_WEAPP_CUSTOMER_CARD=1`、`R6_WEAPP_40330_DIALOG=1`、`R6_NAIVE_RED=1`、`R6_WEAPP_RAW_HTML=0`、`R6_OK=1`；末行 `RESULT: PASS`",
+      "actual": "R6_TEST_EXIT=0; R6_CUSTOMER_CARD=1; R6_STAFF_CARD=1; R6_UPLOAD_ENTRY=1; R6_40330_DIALOG=1; R6_WEAPP_CUSTOMER_CARD=1; R6_WEAPP_40330_DIALOG=1; R6_NAIVE_RED=1; R6_WEAPP_RAW_HTML=0; R6_OK=1",
+      "expected": "10 个 token 全为期望值且 `R6_OK` 为 1",
+      "negative": "员工页出现上传入口 → `R6_STAFF_CARD` 取 0；40330 走全局跳转 → `R6_40330_DIALOG` 取 0；漏改 weapp 订单详情副本 → `R6_WEAPP_CUSTOMER_CARD` 取 0；weapp 支付页 40330 落通用失败提示 → `R6_WEAPP_40330_DIALOG` 取 0；weapp 产物含原生 HTML 控件 → `R6_WEAPP_RAW_HTML` 非 0",
+      "negative_result": "未触发：page-smoke 7 个 render 用例全绿（H5 顾客卡片含上传入口、员工卡片无上传入口、签署页控件、H5 40330 页内对话框未自动跳转、朴素片段判红；weapp 订单详情副本同样出卡片与两个入口且员工无上传、weapp 支付页 40330 出同一 testid 对话框且未自动 navigateTo，点「去签署」才跳 `/pages-weapp/agreement-sign/index?order_id=order-1`）；`npm run build:weapp` exit 0 且 wxml 原生标签探针 0 命中。",
       "pass": true
     },
     {
