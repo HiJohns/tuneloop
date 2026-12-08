@@ -6875,6 +6875,8 @@ PUT /api/merchant/appeals/:id/resolve
 
 **验证规则**: 每个 code 必须 ⊆ 当前管理员的 cus_perm，不可授予自己没有的权限。
 
+**IAM 主体与组织（#3178）**: 写入 IAM 客户权限位时，**主体**取目标成员的 `users.iam_sub`（历史行路径参数已是 `iam_sub` 时原样使用），**组织**取该成员的归属/登录组织（`users.org_id`，缺失时按 `site_members → sites.org_id` 派生）。本地 `site_members.cus_perm_codes` 仍按本地 `users.id` 更新；归属无法解析时返回 `400/40002`，不得把调用者的组织或 nil UUID 发给 IAM（写到调用者组织或 `role=member` 影子关系上会 `404` 或静默无效）。
+
 **响应**:
 ```json
 {
