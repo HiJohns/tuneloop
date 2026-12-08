@@ -113,5 +113,6 @@
       "negative_result": "未触发：go build ./... 与 go test ./... -run '^$' 编译冒烟退出码均为 0（R7_BUILD_EXIT=0、R7_SMOKE_EXIT=0）。",
       "pass": true
     }
-  ]
+  ],
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05"
 }
