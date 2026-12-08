@@ -2131,11 +2131,13 @@ POST /api/confirmation-sessions/:id/reject
 **权限**: `instrument:update`（main.go:371）
 
 **请求体**（`UpdateInstrumentRequest`，partial update）：**指针字段区分「未传（nil，不更新）」与「显式清空（空串/0，需谨慎）」**。字段同 `POST` 减去 `category_id` 必填约束。`pricing` / `base_daily_rate` / `total_price` / `deposit` 的处理：
-- `pricing`：传入即**无条件覆盖**整个 JSONB（instrument.go:671-674）——必须携带完整 pricing 对象，仅改部分键会导致其余键丢失。
-- `base_daily_rate` / `total_price`：传入且 `> 0` 时按 **元** `ToCentsPtr` 转分更新（instrument.go:677-681）。
-- `deposit`：传值（含 0）时更新 `instruments.deposit` 列（#2321；0=零押金乐器）。
+- `pricing`：传入即**无条件覆盖**整个 JSONB（instrument.go:671-674）——必须携带完整 pricing 对象，仅改部分键会导致其余键丢失。**写入权威位置即删除 `pricing_overrides` 的同名键**（与 §5.6.2「显式设置优先」同口径，#3198）：本次提交的 `pricing` 键在权威侧生效，历史同名 override 必须清除，否则读路径 override 优先会让「接口 200 + 已改」与「生效值不变」并存；未提及的 override 键（如 `deposit_reduced`、`shipping_fee`、历史未知键）**全部保留**。
+- `base_daily_rate` / `total_price`：传入且 `> 0` 时按 **元** `ToCentsPtr` 转分更新（instrument.go:677-681）。`base_daily_rate > 0` 在写列的同时**删除 `pricing_overrides.daily_rent`**（键映射 `base_daily_rate` → `daily_rent`，#3198）；`total_price` 无对应的 override 键，不参与清理。
+- `deposit`：传值（含 0）时更新 `instruments.deposit` 列（#2321；0=零押金乐器）。写列 + `pricing.deposit`（元）的同时**删除 `pricing_overrides.deposit`**（键映射 `deposit` → `deposit`，#3198）。
 - `deposit_reduced_enabled` + `deposit_reduced`：启用/关闭差额档；`deposit_reduced` 0 有效，必须 ≤ 全额。
 - `properties`：传入即删除重建乐器属性关联（instrument.go:733-743）。
+
+> **override 清理的键集合（#3198）**：只删除**本次请求实际写入权威位置**的键——`pricing` 的全部键 ∪ `deposit` ∪ `daily_rent`（`base_daily_rate > 0` 时）。不做「按历史 override 全键重建」，因此未提及的键不会被隐式删除；历史 `pricing_overrides` 为空 / `null` / `{}` 时不写该列。
 
 **成功响应**:
 ```json
@@ -2146,7 +2148,10 @@ POST /api/confirmation-sessions/:id/reject
 ```json
 { "code": 50001, "message": "instrument is missing tenant_id" }
 { "code": 50000, "message": "failed to update instrument: ..." }
+{ "code": 50000, "message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）：..." }
 ```
+
+> `pricing_overrides` 内容损坏（非合法 JSON 对象）且本次请求写入了价格键时，端点返回 `500 / 50000` 且**零写入**（fail-closed，#3198）：既不静默跳过清理（会复现「200 但生效值不变」），也不静默重建为空对象（会丢数据）。
 
 **⚠️ 乐器金额单位契约（#2045）**：**请求（POST/PUT）输入均为元**、后端 `ToCentsPtr` 转分存库；**GET 读取**（`GET /api/instruments/:id`）顶层 `base_daily_rate` / `total_price` 返回**分**（api.go:156-157），顶层**无 `deposit` 字段**（押金仅在 `pricing` JSONB 内，元语义）；`pricing` JSONB（L829 契约矩阵）为**元**语义。**前端展示/回填必须走共用函数 `toYuan` 分→元，禁止内联 `/100`**（frontend-pc/src/utils/money.js）。全链路：DB 分 ⇄ GET 分 → toYuan(元) → PUT 元 → ToCentsPtr(分)。
 

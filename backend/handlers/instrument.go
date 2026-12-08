@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 	"log"
 	"net/http"
+	"sort"
 	"strings"
 
 	"tuneloop-backend/bindmsg"
@@ -774,6 +775,41 @@ func UpdateInstrument(c *gin.Context) {
 	if req.TotalPrice != nil && *req.TotalPrice > 0 {
 		// #1987: request is yuan, stored as cents — mirror Create handler.
 		updates["total_price"] = models.ToCentsPtr(req.TotalPrice)
+	}
+
+	// #3198：写入权威位置即删除 pricing_overrides 的同名键（api.md §5.6.2 同口径）。
+	// 读路径 override 优先（services.CalculatePricing）：同名键保留时本端点返回 200
+	// 且 pricing 已改，但生效值仍是旧 override（#3193 同族缺陷）。
+	written := map[string]struct{}{}
+	if req.Pricing != nil {
+		for key := range req.Pricing {
+			written[key] = struct{}{}
+		}
+	}
+	if req.Deposit != nil {
+		written["deposit"] = struct{}{}
+	}
+	if req.BaseDailyRate != nil && *req.BaseDailyRate > 0 {
+		written["daily_rent"] = struct{}{}
+	}
+	if len(written) > 0 {
+		keys := make([]string, 0, len(written))
+		for key := range written {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		current := strings.TrimSpace(instrument.PricingOverrides)
+		if current != "" && current != "null" && current != "{}" {
+			merged, err := mergePricingOverrides(instrument.PricingOverrides, nil, keys)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"code":    50000,
+					"message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）：" + err.Error(),
+				})
+				return
+			}
+			updates["pricing_overrides"] = merged
+		}
 	}
 
 	// Step 3: 确保 tenant_id 不为空
