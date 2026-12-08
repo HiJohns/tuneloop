@@ -21,6 +21,9 @@ import (
 
 // #2327 D5/package：信用评估端点 → 状态轮询 → approved 的完整链路（mock provider）。
 func TestCreditAssessmentFlow(t *testing.T) {
+	// #3170：评测启用与支付闸门共用 PAYSCORE_ENFORCE；本用例表达「启用期与 develop 一致」，
+	// 必须显式开启开关（默认停用下评测端点返回 400/40002，见 R4）。
+	t.Setenv("PAYSCORE_ENFORCE", "true")
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
 
