@@ -35,6 +35,30 @@ type MemberPermissionResp struct {
 	CusPermCodes []string `json:"cus_perm_codes"`
 }
 
+// memberListFromSQL is the single FROM/JOIN clause shared by the member-list
+// count and page queries (#3179 D4): the two statements used to carry a copy of
+// the same join each, so fixing one left `total` drifting from `list`.
+//
+// The resolved user is the LOCAL users.id (#3179 D1/D2):
+//   - every writer of site_members.user_id stores users.id (AddMember,
+//     staff-invite accept, account merge);
+//   - the sibling site_members → users joins in this package use users.id too;
+//   - the API returns user_id as the path parameter of
+//     PUT /admin/users/:id/permissions and /roles, which are local ids.
+//
+// A local-id match wins; the iam_sub subquery is only a fallback for historical
+// rows that stored the IAM subject in user_id. Each site_members row resolves to
+// exactly one user (users.iam_sub is unique), so a row whose user_id happens to
+// equal another user's iam_sub is never duplicated (D2/D3).
+const memberListFromSQL = `
+		FROM site_members sm
+		JOIN users u ON u.id = COALESCE(
+			(SELECT x.id FROM users x WHERE x.id = sm.user_id),
+			(SELECT x.id FROM users x WHERE x.iam_sub = sm.user_id::text)
+		)
+		JOIN sites s ON s.id = sm.site_id
+		WHERE s.tenant_id = ?`
+
 func (h *PermissionManageHandler) ListUsers(c *gin.Context) {
 	tenantID := middleware.GetTenantID(c.Request.Context())
 	if tenantID == "" {
@@ -57,23 +81,15 @@ func (h *PermissionManageHandler) ListUsers(c *gin.Context) {
 
 	var total int64
 	if err := h.db.Raw(`
-		SELECT COUNT(*)
-		FROM site_members sm
-		JOIN users u ON u.iam_sub = sm.user_id::text
-		JOIN sites s ON s.id = sm.site_id
-		WHERE s.tenant_id = ?
-	`, tenantID).Scan(&total).Error; err != nil {
+		SELECT COUNT(*)`+memberListFromSQL, tenantID).Scan(&total).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to count users: " + err.Error()})
 		return
 	}
 
 	var rows []MemberRow
 	err := h.db.Raw(`
-		SELECT sm.user_id, u.name, sm.site_id, s.name as site_name, sm.role, sm.cus_perm_codes
-		FROM site_members sm
-		JOIN users u ON u.iam_sub = sm.user_id::text
-		JOIN sites s ON s.id = sm.site_id
-		WHERE s.tenant_id = ?
+		SELECT u.id AS user_id, u.name, sm.site_id, s.name as site_name, sm.role, sm.cus_perm_codes`+
+		memberListFromSQL+`
 		ORDER BY s.name, u.name
 		LIMIT ? OFFSET ?
 	`, tenantID, pageSize, (page-1)*pageSize).Scan(&rows).Error
