@@ -802,9 +802,12 @@ func UpdateInstrument(c *gin.Context) {
 		if current != "" && current != "null" && current != "{}" {
 			merged, err := mergePricingOverrides(instrument.PricingOverrides, nil, keys)
 			if err != nil {
+				// 原始解析错误只进日志：用户可见文案保持中文前缀（不把驱动原文直出，
+				// scripts/scan-ascii-messages.sh 表达式闸口径），也不静默跳过清理。
+				log.Printf("[InstrumentUpdate] merge pricing_overrides %s failed: %v", instrument.ID, err)
 				c.JSON(http.StatusInternalServerError, gin.H{
 					"code":    50000,
-					"message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）：" + err.Error(),
+					"message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）",
 				})
 				return
 			}

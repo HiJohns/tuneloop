@@ -2148,10 +2148,10 @@ POST /api/confirmation-sessions/:id/reject
 ```json
 { "code": 50001, "message": "instrument is missing tenant_id" }
 { "code": 50000, "message": "failed to update instrument: ..." }
-{ "code": 50000, "message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）：..." }
+{ "code": 50000, "message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）" }
 ```
 
-> `pricing_overrides` 内容损坏（非合法 JSON 对象）且本次请求写入了价格键时，端点返回 `500 / 50000` 且**零写入**（fail-closed，#3198）：既不静默跳过清理（会复现「200 但生效值不变」），也不静默重建为空对象（会丢数据）。
+> `pricing_overrides` 内容损坏（非合法 JSON 对象）且本次请求写入了价格键时，端点返回 `500 / 50000` 且**零写入**（fail-closed，#3198）：既不静默跳过清理（会复现「200 但生效值不变」），也不静默重建为空对象（会丢数据）。解析细节只写服务端日志，不出现在响应文案里（`scripts/scan-ascii-messages.sh` 表达式闸口径：用户可见文案不直出上游原文）。
 
 **⚠️ 乐器金额单位契约（#2045）**：**请求（POST/PUT）输入均为元**、后端 `ToCentsPtr` 转分存库；**GET 读取**（`GET /api/instruments/:id`）顶层 `base_daily_rate` / `total_price` 返回**分**（api.go:156-157），顶层**无 `deposit` 字段**（押金仅在 `pricing` JSONB 内，元语义）；`pricing` JSONB（L829 契约矩阵）为**元**语义。**前端展示/回填必须走共用函数 `toYuan` 分→元，禁止内联 `/100`**（frontend-pc/src/utils/money.js）。全链路：DB 分 ⇄ GET 分 → toYuan(元) → PUT 元 → ToCentsPtr(分)。
 
