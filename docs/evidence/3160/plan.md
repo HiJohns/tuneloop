@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3160 — [Task] Fix ID-photo upload error surfacing and preconditions
 
@@ -10,6 +10,12 @@ Tags: code:frontend
 > `[Core Update Required]`：本单把 `docs/spec/ui/ui.md`（核心文档：删除二次确认文案、证件照上传失败文案来源、核身页新增「状态加载失败」出口类）写成硬规则，必须同单同步（见 `## Core Update`）。`docs/cases/id-photos.md` 同批同步（非核心文档）。
 > `WARN:CHECK_UNKNOWN_TAG status:todo`：选择器把状态标签当未知 tag 报告；未选中模块按 `SKIP:CHECK_NOT_SELECTED <module>` 处理，不额外读取。
 > 类型说明：Issue 以 `[Task]` 注册、无 `bug` 标签，故不套用 Bug Reflection Matrix；但本单仍有红绿实证行（R9），见 `## Decision Lock` D7。
+
+> **Rev 2 增量（本版唯一变化）**：`/work` 在执行中报 `root_cause: plan_gap`（评论「计划未登记『被翻转的既有断言』」）——Rev 1 引入的 D2 语义（已知 ASCII message 走 L1/L3 码表）使既有用例 `frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx:82` 的旧期望变红。本版按 AGENTS.md「语义变更：必须翻转旧断言」补齐三件事，**除下列增量外与 Rev 1 逐字一致**（唯一随动项：D9 的行范围由 `r1..r11` 更新为 `r1..r12`）：
+> 1. `### Files` 登记该既有测试文件（否则 pre-ready P6 会以「changed files not declared in the plan」判红）；
+> 2. 新增 `## 被翻转的既有断言（语义变更，强制）`，逐条给出「文件:行 / 旧期望 → 新期望 / 理由 / 红绿」，并记录**被否决的两个替代做法**（改夹具让它修前修后同绿；放宽正则让通用串重新判绿）；
+> 3. 新增验收行 **R12**（该用例定向回放 + 修后新期望的 token 化证据），矩阵 / G0 / 合同 / Provenance / Files / Workload 同步。
+> Rev 2 选择器复核（含新增的既有用例文件）：`bash ~/.config/opencode/scripts/select-checks.sh --tags "code:frontend,status:accepted,size:M" --files "frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx,frontend-mobile/src/components/IdPhotoUploader.jsx,scripts/verify-3160.sh,docs/spec/ui/ui.md" --list` → `light-heavy` / `verification-matrix` / `plan-completeness` / `api-path-check` / `contract-check`；本版新增行按 `verification-matrix.md` §2.1 硬规则（固定 7 列表头、单产物、可判定断言 + 负例）落地，未新增任何端点或合约面（`POST`/`DELETE /api/user/id-photo` 与 `GET /api/users/me` 均沿用 Rev 1 `## Input Truth` 的 `api-endpoint-check.sh --extract` 结论）。
 
 ## 背景与缺口（本轮实测，可复现）
 
@@ -67,7 +73,35 @@ Tags: code:frontend
   - `FaceVerify`：weapp 形态（`vi.mock('../../src/platform')` 取 `index.weapp` + `env.isMiniProgram` getter，沿用 `face-verify-exit-3006.test.jsx` 写法）/ H5 形态（真实 `browser.js`）各一组（R7/R8）。
 - `frontend-mobile/scripts/page-smoke/id-photo-prefix-3160.spec.jsx`（新增，`.spec.jsx` 不进 `npm run smoke`，沿用 `checkout-defect.spec.jsx` 隔离约定）：import 由 `scripts/verify-3160.sh r9` 从 `git show <fix_commit>^:frontend-mobile/src/components/IdPhotoUploader.jsx` 生成的 `frontend-mobile/src/components/IdPhotoUploaderPrefix.jsx` 副本，断言「修前行为 = 只出现通用串」（R9 红）。
 - `frontend-mobile/vitest.prefix3160.config.js`（新增）：仅 include 上述 `.spec.jsx`（与 `vitest.defect.config.js` 同构）。
-- `scripts/verify-3160.sh`（新增，r1–r11；`source scripts/verify-lib.sh`、首行 `verify_lib_provenance 3160`、末行 `verify_lib_finish 3160`）：vitest/ESLint 经 `~/.config/opencode/scripts/heavy-run.sh`（host 锁只覆盖单条命令）；`.spec.jsx` 的副本文件在 r9 结束时删除。
+- `frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx`（**既有用例，同单翻转一条断言**，明细见 `## 被翻转的既有断言` F1）：该文件首个用例的失败夹具 `jsonFailure()`（`500` + `code=50015` + `message='internal error'`）在新语义下命中 L3 码表 → 提示改为「身份服务配置异常，请联系平台管理员处理」。改动范围**仅限**该用例第 82 行的期望（改为断言码表文案 + 断言**不是**通用兜底串），并新增 `UPLOAD_MAPPED_MSG` / `UPLOAD_GENERIC_FALLBACK` 两个 token 供 R12 对账；同文件其余断言（`UPLOAD_CALLED`、`FAILURE_REASON_ZH`、`ONCHANGE_ON_FAIL`、FaceCapture 两例、EditProfile 两例）与夹具一律不动。
+- `scripts/verify-3160.sh`（新增，r1–r12；`source scripts/verify-lib.sh`、首行 `verify_lib_provenance 3160`、末行 `verify_lib_finish 3160`）：vitest/ESLint 经 `~/.config/opencode/scripts/heavy-run.sh`（host 锁只覆盖单条命令）；`.spec.jsx` 的副本文件在 r9 结束时删除；`r12` 用 `vitest run --config vitest.config.js scripts/page-smoke/id-photo-upload-3007.test.jsx -t "never reports success on failure"` 定向回放被翻转的用例，token 正则 `^((UPLOAD_MAPPED_MSG|UPLOAD_GENERIC_FALLBACK|ONCHANGE_ON_FAIL)=[0-9]+)$`。
+
+## 被翻转的既有断言（语义变更，强制）
+
+> 依据：AGENTS.md「语义变更：必须翻转旧断言」+ 本轮 `/work` 的 `root_cause: plan_gap` 评论。Rev 1 的 D2 让上传失败文案统一走 `resolveErrorMessage`（L1 message → L2 CJK → L3 code 家族 → L5 fallback），`#3007` 的一条既有断言编码的是**修前缺陷行为**（一律通用兜底），必须同批翻转并留下红绿。
+
+| # | 文件:行 | 旧期望（修前口径） | 新期望（修后口径，本单执行） | 理由 | 红绿实证 |
+|---|---------|--------------------|------------------------------|------|----------|
+| F1 | `frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx:82` | `expect(reason).toMatch(/证件照\|上传\|网络\|重试/)`；夹具 `jsonFailure()` = `{ok:false,status:500,code:50015,message:'internal error'}`，修前提示「证件照上传失败，请检查网络后重试」 | 夹具不变；改为 `expect(reason).toContain('身份服务配置异常')` + `expect(reason).not.toBe('证件照上传失败，请检查网络后重试')`；并 emit `UPLOAD_MAPPED_MSG` / `UPLOAD_GENERIC_FALLBACK` | `50015` 在 `ERROR_CODE_MAP`（`services/errorMessages.js`）映射「身份服务配置异常，请联系平台管理员处理」。旧断言唯一能命中的就是**修前缺陷产物**（通用兜底串），保留它等于把「服务端原因到不了用户」写成期望；新期望同时钉住「码表文案出现」与「通用兜底不再出现」 | 修前源码：`reason` = 通用兜底串 → `toContain('身份服务配置异常')` **FAIL（红）**；修后：码表文案 → **PASS（绿）**。R12 断言 `UPLOAD_MAPPED_MSG=1` / `UPLOAD_GENERIC_FALLBACK=0` |
+
+**夹具保留 ASCII `message` 的理由（预答 reviewer 疑问）**
+
+- 真实后端 `50015` 的 message 固定为 `身份服务配置异常，请联系平台管理员处理`（`backend/handlers/iam_failure.go:33` 的 `iamConfigErrorMessage`，CJK）→ 真实响应走 L2 原样透传；此时用户看到的最终文案**同样是**「身份服务配置异常，请联系平台管理员处理」，F1 的断言目标与真实一致。
+- 夹具保留 `message='internal error'`（ASCII）是为了让用例**实际穿过 L3 code 家族层**：网关/中间件拒绝、上游代理改写 body 时正是「已知码 + ASCII/空 message」的形态。若把夹具改成 CJK message，L3 层在这条链路上就再无覆盖，`resolveUploadFailureMessage` 的 L3 分支等于只靠 R1（CJK）与 R9（红绿）间接证明。
+- 因此**不改夹具**（与 Rev 1 保持一致），只翻转期望。
+
+**为什么必须翻转而不是绕开（被否决的替代做法，含负例）**
+
+| 替代做法 | 否决理由 | 必须仍成立的负例 |
+|----------|----------|------------------|
+| A1 把夹具 `code` 改成码表未登记的值（如 `50999`），断言逐字保留 | 新期望仍是通用兜底串，该用例**修前修后都绿** → 无法证明语义已翻转，「旧行为不再发生」无证据（正是本单要防的绿灯缺陷） | 若回落到 A1：`UPLOAD_MAPPED_MSG` 变为 0 且 `UPLOAD_GENERIC_FALLBACK` 变为 1 → R12 FAIL |
+| A2 保留 `50015`，把期望放宽为 `/证件照\|上传\|网络\|重试\|服务/` | 码表里 `50000`「服务器开小差了」等文案也含「服务」，鉴别力不足；更关键的是通用兜底串仍能命中 → 缺陷回归时保持绿灯 | 若回落到 A2：修前源码也判绿 → R9/R12 的红绿对照失效，R12 FAIL |
+| B 改 D2（上传链路跳过 L3 码表，只用认证 → CJK → 兜底） | 与仓库「错误码表是唯一出口」口径分叉；`40303`「access denied」等已知码会退回「请检查网络后重试」，诱导用户无效重试——正是 #3160 事件（用户连试 10 分钟）的形态；且 `resolveUploadError` 之外的 12 个上传调用点语义会被间接改动 | 若实现成「任何非 2xx 一律兜底串」：R1 的 `UPLOAD_SERVER_MSG_PRESENT` 变 0 → R1 FAIL |
+
+**不改变的断言（显式声明「保持」）**
+
+- `id-photo-upload-3007.test.jsx` 其余断言：`UPLOAD_CALLED=1`、`FAILURE_REASON_ZH=1`、`ONCHANGE_ON_FAIL=0`、FaceCapture 两例（`FACE_CHOOSE_TOAST`/`FACE_SILENT_CATCH`/`FACE_PICK_PREVIEW`）、EditProfile 两例（`SAVE_BLOCKED_ON_UPLOAD_FAIL`/`FALSE_SUCCESS_TOAST`/`NORMAL_SAVE_OK`）——新语义不改变它们的期望，保持原样。
+- 本单 R1–R11 的断言与期望值不变；R1（403+`40902` 中文原文透传）是本次翻转的**反向对照**（CJK 文案不得被码表覆盖），翻转 F1 未触碰其鉴别力。
 
 ## Core Update
 
@@ -127,6 +161,7 @@ Tags: code:frontend
 | R9 红绿负例：修前「只显示通用串」不得复现 | `frontend-mobile/scripts/page-smoke/id-photo-prefix-3160.spec.jsx`、`frontend-mobile/src/components/IdPhotoUploader.jsx` | `bash scripts/verify-3160.sh r9` | 修后；fixture：同一 403+40902 响应分别打给 `git show <fix_commit>^` 的副本与修后源码 | H5（jsdom `render(`） | 修前副本：只出现通用串（=1）；修后源码：含服务端原文（=1）；两者结论不同（=1）；副本测试确实执行（=1） | `bash scripts/verify-3160.sh r9` 产出 `docs/evidence/3160/R9-redgreen.txt` |
 | R10 文档口径同步（static） | `docs/spec/ui/ui.md`、`docs/cases/id-photos.md` | `bash scripts/verify-3160.sh r10` | 修后 | 文档 | ui.md 含删除二次确认文案、「加载失败，请重试」第六类状态、上传失败服务端原文规则、第二证件阻止上传规则；cases 含解析顺序与删除成功/失败口径 | `bash scripts/verify-3160.sh r10` 产出 `docs/evidence/3160/R10-docs.txt` |
 | R11 变更文件 ESLint `no-undef` 归零（static） | `frontend-mobile/src/components/IdPhotoUploader.jsx`、`frontend-mobile/src/services/api.js`、`frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx`、`frontend-mobile/src/pages/FaceVerify.jsx`、`frontend-mobile/scripts/page-smoke/id-photo-flow-3160.test.jsx` | `bash scripts/verify-3160.sh r11` | 修后（Node 22） | 源码 | 定向 ESLint `no-undef` 错误数 0 且 exit 0（warning 不阻塞） | `bash scripts/verify-3160.sh r11` 产出 `docs/evidence/3160/R11-eslint.txt` |
+| R12 既有断言翻转（`#3007` 定向回放，F1） | `frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx` | `bash scripts/verify-3160.sh r12` | 修后；fixture：`jsonFailure()` = `500` + `code=50015` + `message='internal error'`（ASCII 非 CJK，命中 L3 码表） | H5（jsdom `@testing-library` `render(` 真 `IdPhotoUploader`） | 弹层文案含「身份服务配置异常」（码表文案）；**不等于**通用兜底「证件照上传失败，请检查网络后重试」；失败不调用 `onChange` | `bash scripts/verify-3160.sh r12` 产出 `docs/evidence/3160/R12-flip-3007.txt` |
 
 ## G0 Golden Acceptance
 
@@ -143,12 +178,13 @@ Tags: code:frontend
 | R9 | `git show <fix_commit>^:frontend-mobile/src/components/IdPhotoUploader.jsx` → `src/components/IdPhotoUploaderPrefix.jsx`；同一 403/40902 夹具分别打给副本与现源码 | 两份组件的 `uploadToServer` | `docs/evidence/3160/R9-redgreen.txt` |
 | R10 | 两份文档当前文本 | `grep -n` 契约断言（`scripts/verify-3160.sh r10`） | `docs/evidence/3160/R10-docs.txt` |
 | R11 | 5 个变更文件 | `node_modules/.bin/eslint`（Node 22） | `docs/evidence/3160/R11-eslint.txt` |
+| R12 | `jsonFailure()`（`{ok:false,status:500,code:50015,message:'internal error'}`）+ `<IdPhotoUploader side="front" onChange={spy}/>` + `fireEvent.change(input[type=file])` | `IdPhotoUploader.uploadToServer` → `resolveUploadFailureMessage` → `resolveErrorMessage` 的 L3 码表（`ERROR_CODE_MAP[50015]`） | `docs/evidence/3160/R12-flip-3007.txt`（逐行 `NAME=VALUE`） |
 
 ### Assertions
 
 - headers：每个产物首行 `# build=1.0.<fix 短码> # commit=<40 位 sha> # dirty=false`；末行 `RESULT: PASS`。
-- row count：R1=4 tokens、R2=3、R3=3、R4=3、R5=3、R6=3、R7=6、R8=5、R9=4、R10=6、R11=2（逐行 `NAME=VALUE`，取值见合同「期望值」列）。
-- ID set：`UPLOAD_SERVER_MSG_PRESENT`、`UPLOAD_GENERIC_ONLY`、`UPLOAD_ASCII_LEAK`、`UPLOAD_ONCHANGE_CALLS`；`DEFER_SERVER_MSG_PRESENT`、`DEFER_GENERIC_ONLY`、`DEFER_RETURN_NULL`；`GATE_OTHER_REQUESTS`、`GATE_HINT_PRESENT`、`GATE_READY_REQUESTS`；`CONFIRM_SHOWN`、`CANCEL_DELETE_REQUESTS`、`CANCEL_PHOTO_KEPT`；`FAIL_DELETE_PHOTO_KEPT`、`FAIL_DELETE_MSG_ZH`、`FAIL_DELETE_STATE_UNCHANGED`；`OK_DELETE_REQUESTS`、`OK_DELETE_CLEARS_FAILURE`、`OK_DELETE_SAVE_NOT_BLOCKED`；`WEAPP_FAIL_MSG_PRESENT`、`WEAPP_FAKE_HINT`、`WEAPP_RETRY_ENTRY`、`WEAPP_EXIT_CONTROLS`、`WEAPP_CAMERA_RENDERED`、`WEAPP_RENDER_FATAL`；`H5_FAIL_MSG_PRESENT`、`H5_FAKE_HINT`、`H5_RETRY_RECOVERS`、`H5_CAPTURE_RENDERED`、`H5_RENDER_FATAL`；`PREFIX_GENERIC_ONLY`、`PREFIX_SPEC_RAN`、`POSTFIX_SERVER_MSG`、`REDGREEN_DIFFERS`；`DOC_UI_PHOTO_DELETE_CONFIRM`、`DOC_UI_KERNEL_ERROR_STATE`、`DOC_UI_UPLOAD_ERROR_SOURCE`、`DOC_UI_SECOND_DOC_GATE`、`DOC_CASES_UPLOAD_ERROR_SOURCE`、`DOC_CASES_DELETE_RULES`；`ESLINT_NO_UNDEF`、`ESLINT_EXIT`。
+- row count：R1=4 tokens、R2=3、R3=3、R4=3、R5=3、R6=3、R7=6、R8=5、R9=4、R10=6、R11=2、R12=3（逐行 `NAME=VALUE`，取值见合同「期望值」列）。
+- ID set：`UPLOAD_SERVER_MSG_PRESENT`、`UPLOAD_GENERIC_ONLY`、`UPLOAD_ASCII_LEAK`、`UPLOAD_ONCHANGE_CALLS`；`DEFER_SERVER_MSG_PRESENT`、`DEFER_GENERIC_ONLY`、`DEFER_RETURN_NULL`；`GATE_OTHER_REQUESTS`、`GATE_HINT_PRESENT`、`GATE_READY_REQUESTS`；`CONFIRM_SHOWN`、`CANCEL_DELETE_REQUESTS`、`CANCEL_PHOTO_KEPT`；`FAIL_DELETE_PHOTO_KEPT`、`FAIL_DELETE_MSG_ZH`、`FAIL_DELETE_STATE_UNCHANGED`；`OK_DELETE_REQUESTS`、`OK_DELETE_CLEARS_FAILURE`、`OK_DELETE_SAVE_NOT_BLOCKED`；`WEAPP_FAIL_MSG_PRESENT`、`WEAPP_FAKE_HINT`、`WEAPP_RETRY_ENTRY`、`WEAPP_EXIT_CONTROLS`、`WEAPP_CAMERA_RENDERED`、`WEAPP_RENDER_FATAL`；`H5_FAIL_MSG_PRESENT`、`H5_FAKE_HINT`、`H5_RETRY_RECOVERS`、`H5_CAPTURE_RENDERED`、`H5_RENDER_FATAL`；`PREFIX_GENERIC_ONLY`、`PREFIX_SPEC_RAN`、`POSTFIX_SERVER_MSG`、`REDGREEN_DIFFERS`；`DOC_UI_PHOTO_DELETE_CONFIRM`、`DOC_UI_KERNEL_ERROR_STATE`、`DOC_UI_UPLOAD_ERROR_SOURCE`、`DOC_UI_SECOND_DOC_GATE`、`DOC_CASES_UPLOAD_ERROR_SOURCE`、`DOC_CASES_DELETE_RULES`；`ESLINT_NO_UNDEF`、`ESLINT_EXIT`；`UPLOAD_MAPPED_MSG`、`UPLOAD_GENERIC_FALLBACK`、`ONCHANGE_ON_FAIL`。
 - language：代码/注释英文；用户可见文案中文（新增文案经 `t()` 或经 `dialog` 出口，与既有页面一致）。
 - derived values：`UPLOAD_GENERIC_ONLY = 弹层文案是否仅为通用兜底串（1/0）`；`GATE_OTHER_REQUESTS = 带 side=other 的 POST 次数`；`WEAPP_EXIT_CONTROLS = 同时存在的出口控件数（期望 2）`；`ESLINT_NO_UNDEF = no-undef 错误行数`；`DOC_*` = 目标表述命中数。
 - provenance：`# commit=` 取本单 `fix(issue-3160)` 提交；`dirty=false`（未跟踪的 evidence 产物不计）。
@@ -162,6 +198,7 @@ Tags: code:frontend
   - `WEAPP_FAKE_HINT=0`、`WEAPP_CAMERA_RENDERED=0`、`WEAPP_RENDER_FATAL=0`、`WEAPP_EXIT_CONTROLS=2` —— 假提示/相机/渲染崩溃/出口缺失四类回归都不得出现；
   - `H5_FAKE_HINT=0`、`H5_CAPTURE_RENDERED=0`、`H5_RENDER_FATAL=0`；
   - `PREFIX_GENERIC_ONLY=1` 与 `POSTFIX_SERVER_MSG=1` 同时成立（`REDGREEN_DIFFERS=1`）—— 修前行为必须可复现为红，修后为绿；
+  - `UPLOAD_MAPPED_MSG=1` 且 `UPLOAD_GENERIC_FALLBACK=0` —— 既有用例 F1 翻转后，已知 ASCII 码必须给码表文案，通用兜底串不得复现（修前源码打同一夹具时这两值必然相反 → R12 FAIL）；
   - `ESLINT_NO_UNDEF=0`、`ESLINT_EXIT=0`。
 
 ## Evidence Contract
@@ -179,6 +216,7 @@ Tags: code:frontend
 | R9 | `bash scripts/verify-3160.sh r9` | `docs/evidence/3160/R9-redgreen.txt` | exit 0 + token 值相等 + 修前副本 `@testing-library render(` 红 / 修后绿 | `PREFIX_GENERIC_ONLY=1`、`PREFIX_SPEC_RAN=1`、`POSTFIX_SERVER_MSG=1`、`REDGREEN_DIFFERS=1` | 修前副本也变绿（副本没真正加载旧码）：`PREFIX_GENERIC_ONLY` 变 0 → 本行 FAIL；实例化失败仍判绿：`PREFIX_SPEC_RAN` 变 0 → 本行 FAIL | dev |
 | R10 | `bash scripts/verify-3160.sh r10` | `docs/evidence/3160/R10-docs.txt` | exit 0 + token 值相等（文档 `grep` 命中数） | `DOC_UI_PHOTO_DELETE_CONFIRM=1`、`DOC_UI_KERNEL_ERROR_STATE=1`、`DOC_UI_UPLOAD_ERROR_SOURCE=1`、`DOC_UI_SECOND_DOC_GATE=1`、`DOC_CASES_UPLOAD_ERROR_SOURCE=1`、`DOC_CASES_DELETE_RULES=1` | 只改代码不改文档：任一 `DOC_*` 变 0 → 本行 FAIL | dev |
 | R11 | `bash scripts/verify-3160.sh r11` | `docs/evidence/3160/R11-eslint.txt` | exit 0 + token 值相等（`no-undef` 计数） | `ESLINT_NO_UNDEF=0`、`ESLINT_EXIT=0` | 新增未定义标识符：`ESLINT_NO_UNDEF` 大于 0 → 本行 FAIL | dev |
+| R12 | `bash scripts/verify-3160.sh r12` | `docs/evidence/3160/R12-flip-3007.txt` | exit 0 + token 值相等 + 既有用例 `@testing-library render(` 断言（生产组件树，夹具不变） | `UPLOAD_MAPPED_MSG=1`、`UPLOAD_GENERIC_FALLBACK=0`、`ONCHANGE_ON_FAIL=0` | 保留 `50015` 夹具却跳过 L3 码表（退回上传兜底串，等价 Option B）：`UPLOAD_MAPPED_MSG` 变 0、`UPLOAD_GENERIC_FALLBACK` 变 1 → 本行 FAIL；改成让修前修后同绿的夹具（Option A1）：`UPLOAD_MAPPED_MSG` 变 0 → 本行 FAIL | dev |
 
 ### Evidence Types
 
@@ -195,6 +233,7 @@ Tags: code:frontend
 | R9 | render | 修前源码副本 vs 修后源码的同夹具对比（红绿隔离） |
 | R10 | static | 文档契约 `grep` 断言（无交互行为）；Owner 已在本计划 `## Core Update` 授权文档口径 |
 | R11 | static | 定向 ESLint（`no-undef` 计数，无交互行为） |
+| R12 | render | 既有用例 F1：jsdom + `@testing-library/react` `render(` `IdPhotoUploader` 真组件树（H5 分支），夹具不变、期望翻转为 L3 码表文案 |
 
 ## Artifact Provenance
 
@@ -211,6 +250,7 @@ Tags: code:frontend
 | `docs/evidence/3160/R9-redgreen.txt` | `# build=1.0.<fix 短码> # commit=<fix sha> # dirty=false` |
 | `docs/evidence/3160/R10-docs.txt` | `# build=1.0.<fix 短码> # commit=<fix sha> # dirty=false` |
 | `docs/evidence/3160/R11-eslint.txt` | `# build=1.0.<fix 短码> # commit=<fix sha> # dirty=false` |
+| `docs/evidence/3160/R12-flip-3007.txt` | `# build=1.0.<fix 短码> # commit=<fix sha> # dirty=false` |
 
 - 首行由 `verify_lib_provenance 3160` 写入（模板 `# build=1.0.<short> # commit=<sha> # dirty=false`），末行 `RESULT: PASS|FAIL` 由 `verify_lib_finish 3160` 写出；对账失败即 `RESULT: FAIL`，不得手改产物冒充 PASS。
 - 产物清单与 `## Evidence Contract` 一一对应，全部落在 `docs/evidence/3160/`；`tmp/` 仅作运行期中转。
@@ -230,9 +270,10 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | D6 门禁判据顺序 | Architect | `gateSecondDoc` 正反面前置**先于**类型/介绍信分支，且不依赖 `secondDocType` | 已锁定（`#3162` 退役类型后判据仍成立） |
 | D7 红绿实证 | Architect | 即使 Issue 未标 `bug`，本单仍以 R9（修前副本 vs 修后源码同夹具）提供红绿；不套 Bug Reflection Matrix | 已锁定 |
 | D8 与同批 Issue 的文件边界 | Architect | 本单**不**删除类型 Picker / 介绍信控件（归 `#3162`）、**不**改后端与资格门禁（归 `#3161`）；重叠文件只改本计划列出的 hunk | 若发现必须改对方范围 → `root_cause: plan_gap` 走 escalation，不自行扩张 |
-| D9 不跑全量 | Architect | 行级只跑 `scripts/verify-3160.sh r1..r11` + 定向 ESLint；全量 `npm run smoke` 与 `npm run build:weapp` 由 Gate-Board #2450 波次承担（`Gate Scope: local` + `Gate-Board: #2450`，已核对 OPEN + `type:batch`） | 看板关闭/换波时 `/work` 需重新绑定，否则 `E_GATE_SCOPE_UNBOUND` |
+| D9 不跑全量 | Architect | 行级只跑 `scripts/verify-3160.sh r1..r12` + 定向 ESLint；全量 `npm run smoke` 与 `npm run build:weapp` 由 Gate-Board #2450 波次承担（`Gate Scope: local` + `Gate-Board: #2450`，已核对 OPEN + `type:batch`） | 看板关闭/换波时 `/work` 需重新绑定，否则 `E_GATE_SCOPE_UNBOUND` |
 | D10 i18n | Architect | 不新增 `zh-CN.json` 键：新文案经 `t()` 以中文源串为 key（沿用 #2214），或经 `dialog` 出口统一 `t()` | 已锁定 |
 | D11 证据形态 | Architect | 交互行必须 jsdom `render(`；禁止用源码 `grep` 代替渲染（R10/R11 为 `static` 行，仅文档与 lint） | 已锁定 |
+| D12 既有断言翻转（Rev 2） | Architect | 只翻转 `frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx:82`（F1）：夹具 `50015` 不变，期望改为 `toContain('身份服务配置异常')` + `not.toBe(通用兜底串)`，并补 `UPLOAD_MAPPED_MSG`/`UPLOAD_GENERIC_FALLBACK` token；该文件其余断言与夹具一律保持 | 未锁定时实现阶段会以「changed files not declared / 未登记翻转」判红；**禁止**用 Option A1（改夹具致修前修后同绿）或 A2（放宽正则致通用串重新判绿）代替 |
 
 ## Out of Scope
 
@@ -242,6 +283,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - 全量 `npm run smoke`、`npm run build:weapp`、weapp 真机（体验版）观感复核：由 Gate-Board #2450 波次与 `[Ops-Followup]` 跟进项承担，本单不重复执行、不写成「已验证」。
 - 「同一张图」判定、图片压缩/裁剪、上传进度条改造：不做。
 - `IdPhotoUploader` 之外的 11 个上传调用点行为变化：不做（`resolveUploadError` 语义保持）。
+- `frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx` 中**F1 以外**的断言与夹具（FaceCapture 两例、EditProfile 两例、`UPLOAD_CALLED`/`FAILURE_REASON_ZH`/`ONCHANGE_ON_FAIL`）：不放宽、不改写。
+- `frontend-mobile/src/services/errorMessages.js` 的 `ERROR_CODE_MAP` / `ERROR_MESSAGE_MAP` 条目：不改（码表 owner 是跨包统一码表，新增/改文案需另立 Issue）。
 - `docs/ops/i18n-inventory.md` 等生成型巡检快照：不手改。
 
 ### Gate Scope
@@ -266,16 +309,17 @@ Gate-Board: #2450
 ### Workload
 
 - Size: M
-- Basis: 4 个实现文件（2 个组件逻辑 + 1 个服务出口 + 1 个页面三态）+ 2 个新增测试文件 + 1 个测试配置 + 1 个证据 runner + 2 份文档；验收 11 行（9 行 jsdom 渲染 / 2 行 static）；无后端改动、无迁移、无新端点。
-- Confidence: high（缺陷与行号已逐条实测；三条渲染路径均有既有 page-smoke 夹具可复用；证据形态与 `#3109`/`#3162` 同类）
+- Basis: 4 个实现文件（2 个组件逻辑 + 1 个服务出口 + 1 个页面三态）+ 2 个新增测试文件 + 1 个**既有测试文件**（仅翻转 F1 一条断言 + 2 个 token）+ 1 个测试配置 + 1 个证据 runner（r1–r12）+ 2 份文档；验收 12 行（10 行 jsdom 渲染 / 2 行 static）；无后端改动、无迁移、无新端点。
+- Confidence: high（缺陷与行号已逐条实测；三条渲染路径均有既有 page-smoke 夹具可复用；Rev 2 的唯一增量是被翻转断言的登记与 R12 回放，Rev 1 实现已在 `issue-3160` 跑通 R1–R11）
 
 ### Files（变更文件清单）
 
 - 实现：`frontend-mobile/src/components/IdPhotoUploader.jsx`、`frontend-mobile/src/services/api.js`、`frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx`、`frontend-mobile/src/pages/FaceVerify.jsx`
-- 测试：`frontend-mobile/scripts/page-smoke/id-photo-flow-3160.test.jsx`、`frontend-mobile/scripts/page-smoke/id-photo-prefix-3160.spec.jsx`、`frontend-mobile/vitest.prefix3160.config.js`
+- 测试：`frontend-mobile/scripts/page-smoke/id-photo-flow-3160.test.jsx`、`frontend-mobile/scripts/page-smoke/id-photo-prefix-3160.spec.jsx`、`frontend-mobile/vitest.prefix3160.config.js`、`frontend-mobile/scripts/page-smoke/id-photo-upload-3007.test.jsx`（既有用例，仅翻转 F1 + 2 个 token）
 - 证据脚本：`scripts/verify-3160.sh`
 - 文档：`docs/spec/ui/ui.md`、`docs/cases/id-photos.md`
-- 证据产物：`docs/evidence/3160/plan.md`、`docs/evidence/3160/R1-upload-error.txt`、`docs/evidence/3160/R2-defer-upload-error.txt`、`docs/evidence/3160/R3-second-doc-gate.txt`、`docs/evidence/3160/R4-delete-confirm-cancel.txt`、`docs/evidence/3160/R5-delete-failure.txt`、`docs/evidence/3160/R6-delete-success-state.txt`、`docs/evidence/3160/R7-faceverify-weapp-error.txt`、`docs/evidence/3160/R8-faceverify-h5-error.txt`、`docs/evidence/3160/R9-redgreen.txt`、`docs/evidence/3160/R10-docs.txt`、`docs/evidence/3160/R11-eslint.txt`、`docs/evidence/3160/evidence.json`、`docs/evidence/3160/pre-ready-3160.json`
+- 证据产物：`docs/evidence/3160/plan.md`、`docs/evidence/3160/R1-upload-error.txt`、`docs/evidence/3160/R2-defer-upload-error.txt`、`docs/evidence/3160/R3-second-doc-gate.txt`、`docs/evidence/3160/R4-delete-confirm-cancel.txt`、`docs/evidence/3160/R5-delete-failure.txt`、`docs/evidence/3160/R6-delete-success-state.txt`、`docs/evidence/3160/R7-faceverify-weapp-error.txt`、`docs/evidence/3160/R8-faceverify-h5-error.txt`、`docs/evidence/3160/R9-redgreen.txt`、`docs/evidence/3160/R10-docs.txt`、`docs/evidence/3160/R11-eslint.txt`、`docs/evidence/3160/R12-flip-3007.txt`、`docs/evidence/3160/evidence.json`、`docs/evidence/3160/pre-ready-3160.json`
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 

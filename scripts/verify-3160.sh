@@ -15,6 +15,7 @@
 #   r9  docs/evidence/3160/R9-redgreen.txt               修前副本（通用串）vs 修后（服务端原文）
 #   r10 docs/evidence/3160/R10-docs.txt                  文档口径同步（ui.md / cases）
 #   r11 docs/evidence/3160/R11-eslint.txt                变更文件定向 ESLint no-undef=0
+#   r12 docs/evidence/3160/R12-flip-3007.txt             既有用例 F1 翻转（#3007 定向回放，L3 码表文案）
 #
 # 约定（#3046）：
 #   * 首行 provenance（`# build=… # commit=… # dirty=…`），末行 `RESULT: PASS|FAIL`
@@ -22,7 +23,7 @@
 #   * `dirty` 只统计产品代码改动（排除本单 `docs/evidence/3160` 与 `tmp/`）——与
 #     #3139/#3152/#3156 同口径：重新生成证据本身会重写已提交的 artifact。
 #   * 每个模式只写自己的 artifact。兄弟行 artifact 未落盘时对账必然 FAIL（预期）：
-#     生成证据时按 r1→r11 全量跑一遍，再跑一遍即可全绿。
+#     生成证据时按 r1→r12 全量跑一遍，再跑一遍即可全绿。
 #   * 重命令（vitest / eslint）经 ~/.config/opencode/scripts/heavy-run.sh（host 锁只覆盖单条命令）。
 #   * 不跑全量 `npm run smoke` / `npm run build:weapp`（Decision Lock D9 / Gate-Board #2450）。
 # =============================================================================
@@ -35,15 +36,15 @@ while [ $# -gt 0 ]; do
       awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"
       exit 0
       ;;
-    r[1-9]|r1[01]) ROWS+=("$1"); shift ;;
+    r[1-9]|r1[0-2]) ROWS+=("$1"); shift ;;
     *)
-      echo "usage: bash scripts/verify-3160.sh <r1..r11> [<row> ...]" >&2
+      echo "usage: bash scripts/verify-3160.sh <r1..r12> [<row> ...]" >&2
       exit 2
       ;;
   esac
 done
 if [ "${#ROWS[@]}" -eq 0 ]; then
-  echo "usage: bash scripts/verify-3160.sh <r1..r11> [<row> ...]" >&2
+  echo "usage: bash scripts/verify-3160.sh <r1..r12> [<row> ...]" >&2
   exit 2
 fi
 
@@ -323,6 +324,13 @@ row_r11() {
 
   emit ESLINT_NO_UNDEF "$no_undef" || MODE_FAIL=1
   emit ESLINT_EXIT "$rc" || MODE_FAIL=1
+}
+
+row_r12() {
+  row_begin R12-flip-3007.txt r12 "#3160 R12：既有断言翻转（#3007 F1）——50015+ASCII message 必须给码表文案，通用兜底串不得复现"
+  run_vitest vitest.config.js scripts/page-smoke/id-photo-upload-3007.test.jsx \
+    "never reports success on failure" '^((UPLOAD_MAPPED_MSG|UPLOAD_GENERIC_FALLBACK|ONCHANGE_ON_FAIL)=[0-9]+)$'
+  verify_rows "UPLOAD_MAPPED_MSG=1 UPLOAD_GENERIC_FALLBACK=0 ONCHANGE_ON_FAIL=0"
 }
 
 # --- 逐行执行 -----------------------------------------------------------------
