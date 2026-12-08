@@ -215,8 +215,10 @@ func mergePricingFields(raw string, fields map[string]interface{}) string {
 // mergePricingOverrides 按键合并 pricing_overrides（#3183 D2）：
 // 先删除 `remove` 中的键，再写入 `set`，其余键原样保留。
 //
-// 两个写价接口（batch-pricing / rent-setting/batch）共用本函数，禁止各自实现
-// 「整体重建」（历史缺陷：未提及的键被清除，例如 deposit_reduced）。
+// 三个写价接口（batch-pricing / rent-setting/batch / 单条 `PUT /api/instruments/:id`
+// 的 #3198 清理）共用本函数，禁止各自实现「整体重建」（历史缺陷：未提及的键被清除，
+// 例如 deposit_reduced）。单条 PUT 只用到 `remove`（本次写入权威位置的键集合），
+// 语义与 §5.6.2「显式设置优先」一致。
 //
 // 语义：空串 = 尚未写过 override（等价空对象）；非空且不是合法 JSON 时返回 error，
 // 由调用方按逐条失败上报 —— 绝不静默重建为空对象并丢数据。
