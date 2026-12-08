@@ -5,7 +5,7 @@
   "commit": "a84858945c525e6a6a79857f0f96530e141cbc42",
   "dirty": false,
   "plan_sha256": "95017fe5a82bd6ed2e5bab9c9f492a8d784ccf05f246092fc758a28949389de5",
-  "tooling_commit": "a84858945c525e6a6a79857f0f96530e141cbc42",
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
