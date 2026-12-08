@@ -1,5 +1,5 @@
-# build=1.0.df2b39963a13 # commit=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a # dirty=false
-# FIX_REF=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a
+# build=1.0.d8054bd4db68 # commit=d8054bd4db6817a592cf674a6def1f75ba1c5fcf # dirty=false
+# FIX_REF=d8054bd4db6817a592cf674a6def1f75ba1c5fcf
 # #3164 R5：PC 后台接线（node --test 源码接线断言 + 注入负例）+ eslint + vite build
 # TEST \#3164 R5_TEMPLATE_LIST=1
 # TEST \#3164 R5_TEMPLATE_UPLOAD=1
@@ -11,21 +11,25 @@
 # TEST \#3164 R5_REJECT_REASON_REQUIRED=1
 # TEST \#3164 R5_REVIEW_PREVIEW=1
 # TEST \#3164 R5_REVIEW_MESSAGE=1
+# TEST \#3164 R5_SIGNED_VIA_API=1
+# TEST \#3164 R5_SIGNED_PUBLIC_URL=0
 # TEST \#3164 R5_MENU_PERM_WIRED=1
 # TEST \#3164 R5_MENU_ITEMS=1
 # TEST \#3164 R5_ROUTES=1
 # TEST \#3164 R5_NAIVE_RED=1
-# TEST pass 4
+# TEST pass 5
 # TEST fail 0
 # eslint exit=0 errors=0
 # BUILD - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-# BUILD ✓ built in 37.53s
-# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796691038139 hold_ms=38613
+# BUILD ✓ built in 44.23s
+# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796761119901 hold_ms=45275
 # OK R5_TEST_EXIT=0
 # OK R5_TEMPLATE_PAGE_WIRED=1
 # OK R5_REVIEW_PAGE_WIRED=1
 # OK R5_MENU_PERM_WIRED=1
 # OK R5_NAIVE_RED=1
+# OK R5_SIGNED_VIA_API=1
+# OK R5_SIGNED_PUBLIC_URL=0
 # OK R5_ESLINT_ERRORS=0
 # OK R5_BUILD_EXIT=0
 R5_TEST_EXIT=0
@@ -33,6 +37,8 @@ R5_TEMPLATE_PAGE_WIRED=1
 R5_REVIEW_PAGE_WIRED=1
 R5_MENU_PERM_WIRED=1
 R5_NAIVE_RED=1
+R5_SIGNED_VIA_API=1
+R5_SIGNED_PUBLIC_URL=0
 R5_ESLINT_ERRORS=0
 R5_BUILD_EXIT=0
 R5_OK=1

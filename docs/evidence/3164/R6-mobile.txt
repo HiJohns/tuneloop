@@ -1,15 +1,18 @@
-# build=1.0.df2b39963a13 # commit=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a # dirty=false
-# FIX_REF=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a
-# #3164 R6：page-smoke render（订单详情卡片 / 签署页 / 40330 页内对话框）+ weapp 原生标签探针
+# build=1.0.d8054bd4db68 # commit=d8054bd4db6817a592cf674a6def1f75ba1c5fcf # dirty=false
+# FIX_REF=d8054bd4db6817a592cf674a6def1f75ba1c5fcf
+# #3164 R6：page-smoke render（订单详情卡片 / 签署页 / 40330 页内对话框）+ weapp 原生标签探针 + weapp 取图来源
 # TEST R6_CUSTOMER_CARD=1
 # TEST R6_UPLOAD_ENTRY=1
 # TEST R6_STAFF_CARD=1
 # TEST R6_SIGN_PAGE=1
 # TEST R6_NAIVE_RED=1
 # TEST R6_WEAPP_CUSTOMER_CARD=1
-# TEST       Tests  7 passed (7)
+# TEST R6_WEAPP_PICKER_ALBUM=1
+# TEST R6_WEAPP_PICKER_CAMERA=1
+# TEST       Tests  8 passed (8)
 # build:weapp exit=0
 # weapp 原生 HTML 标签命中文件数=0
+# eslint exit=0 errors=0 no-undef=0
 # OK R6_TEST_EXIT=0
 # OK R6_CUSTOMER_CARD=1
 # OK R6_STAFF_CARD=1
@@ -19,6 +22,9 @@
 # OK R6_WEAPP_40330_DIALOG=1
 # OK R6_NAIVE_RED=1
 # OK R6_WEAPP_RAW_HTML=0
+# OK R6_WEAPP_PICKER_ALBUM=1
+# OK R6_WEAPP_PICKER_CAMERA=1
+# OK R6_ESLINT_ERRORS=0
 R6_TEST_EXIT=0
 R6_CUSTOMER_CARD=1
 R6_STAFF_CARD=1
@@ -28,5 +34,8 @@ R6_WEAPP_CUSTOMER_CARD=1
 R6_WEAPP_40330_DIALOG=1
 R6_NAIVE_RED=1
 R6_WEAPP_RAW_HTML=0
+R6_WEAPP_PICKER_ALBUM=1
+R6_WEAPP_PICKER_CAMERA=1
+R6_ESLINT_ERRORS=0
 R6_OK=1
 RESULT: PASS

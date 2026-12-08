@@ -1,18 +1,18 @@
-# build=1.0.df2b39963a13 # commit=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a # dirty=false
-# FIX_REF=df2b39963a13aa0dd681dc915f88a8c88d2b2a8a
-# #3164 R7：端点登记（10 条）+ 四份核心文档断言
+# build=1.0.d8054bd4db68 # commit=d8054bd4db6817a592cf674a6def1f75ba1c5fcf # dirty=false
+# FIX_REF=d8054bd4db6817a592cf674a6def1f75ba1c5fcf
+# #3164 R7：端点登记（11 条）+ 四份核心文档断言
 # API OK: POST /api/orders/:id/agreement/review
-# API OK=10 UNKNOWN=0 TOTAL=10
+# API OK=11 UNKNOWN=0 TOTAL=11
 # api.md 端点章节登记=1
 # OK R7_API_UNKNOWN=0
-# OK R7_API_TOTAL=10
+# OK R7_API_TOTAL=11
 # OK R7_UI_ENTRY=1
 # OK R7_UI_STATES=1
 # OK R7_UI_GATE_COPY=1
 # OK R7_FEATURES_MATERIAL=1
 # OK R7_CASES_STEPS=1
 R7_API_UNKNOWN=0
-R7_API_TOTAL=10
+R7_API_TOTAL=11
 R7_UI_ENTRY=1
 R7_UI_STATES=1
 R7_UI_GATE_COPY=1
