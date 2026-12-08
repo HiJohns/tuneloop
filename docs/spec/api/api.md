@@ -3274,7 +3274,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **接口**: `GET /api/user/deposit-waiver/eligibility`
 
-> 免押金资格由服务端权威判定：已实名核验 + 第三证件类型为 `student`/`teacher` + 内部信用分达标（`DEPOSIT_WAIVER_MIN_CREDIT`，默认 600）。未登录返回 `40001`。
+> 免押金资格由服务端权威判定：已实名核验 + 第二证件已审核（`id_photo_other_verified=true`）+ 内部信用分达标（`DEPOSIT_WAIVER_MIN_CREDIT`，默认 600）。**#3162：不再区分学生/教师**（`id_photo_other_type` 仅作历史只读回显）。未登录返回 `40001`。
 
 **响应**:
 ```json

@@ -453,7 +453,13 @@ row_r8() {
   v=0; [ "$pay_old" = "0" ] && v=1
   check DOC_PAYSCORE_ROW 1 "$v" || true; emit DOC_PAYSCORE_ROW "$v"
 
-  v="$(grep -hoE '需上传介绍信|学生证作为第二证件时需介绍信|需完成学生/教师身份认证|需要推荐信' $docs 2>/dev/null | wc -l | tr -d ' ')"
+  # 旧硬口径只能以「已退役（保留追溯）」形式出现：`#3162`/`已退役`/`~~`/`不再返回`
+  # 等标记行不计入；任何把退役规则写成现行口径的行都算残留（#3162 Round 1 Bug 2）。
+  local old_rule_re retired_re
+  old_rule_re='`?second_doc_type`?[^|]{0,8}必填|未传介绍信|请选择第二证件类型|用户自报|审核员仍可修正|审核员可修正|第三证件类型为|介绍信仅在第二证件|学生证作为第二证件|需完成学生/教师身份认证|需要推荐信|需上传介绍信|40912'
+  retired_re='#3162|已退役|已废止|不再返回|~~|已删除|不再要求|历史只读'
+  v="$(grep -rnE "$old_rule_re" $docs 2>/dev/null | grep -vE "$retired_re" | wc -l | tr -d ' ')"
+  [ -n "$v" ] || v=0
   check DOC_OLD_HARD_REQUIREMENT 0 "$v" || true; emit DOC_OLD_HARD_REQUIREMENT "$v"
 
   v="$(grep -c '学生证/教职工证/工作证等；类型由平台审核时指定' frontend-mobile/src/i18n/locales/zh-CN.json 2>/dev/null || true)"; [ -n "$v" ] || v=0

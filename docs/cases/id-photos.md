@@ -275,11 +275,11 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 - 单张 ≤ 5MB
 - **前置规则（#2037/R1）**：`other`（第二证件）的提交以 `front`/`back` **均已上传**为前提；未提供身份证照时**不得提交第二证件**（后端拒绝 + 前端引导）
 - **一致性规则（#2037/R2）**：第二证件照须与身份证照**对照一致**——列为员工审核（实名队列 / 第二证件复审）的**评审项**；自动校验暂缺（长期目标，本期人工）
-- **介绍信口径（#2037/R3，实现于 #2057）**：介绍信**仅在第二证件=学生证时必需**（教职工证/教师证/工作证/其他不需要）
-  - 类型前移：用户在提交第二证件时**自报类型**（`second_doc_type`，写入 `users.id_photo_other_type`），审核端保留修正权（指定 student 覆盖）
-  - 提交校验：`student` 且未传介绍信 → `40902` + `data.reasons=["no_intro_letter"]`（后端权威，前后端双重拦截）
-  - 审核校验：员工指定 `student` 而用户无介绍信 → `40912`（应驳回要求补传）
-  - 存储：介绍信经 `POST /api/upload`（content_image）取得存储键，落 `users.intro_letter_url`；审核队列返回可访问 URL
+- **第二证件类型与介绍信（#2037/R3 / #2057；#3162 已退役）**：第二证件只需上传证件照 —— 用户**不再选择类型、不再上传介绍信**
+  - 写入：任何入口都不再写 `users.id_photo_other_type` / `users.intro_letter_url`（两列为历史只读，历史值原样保留）；提交/替换第二证件只重置认证态
+  - 校验：不再校验类型、不再因缺介绍信拒绝（`40902 no_intro_letter` 与 `40912` 均已下线，不再返回）
+  - 旧客户端兼容：请求仍带 `second_doc_type` / `intro_letter_url` 一律**接受并忽略**，不得返回 4xx
+  - 已退役表述（保留追溯）：~~`student` 且未传介绍信 → `40902` + `data.reasons=["no_intro_letter"]`~~、~~员工指定 `student` 而用户无介绍信 → `40912`~~、~~介绍信经 `POST /api/upload` 落 `users.intro_letter_url`~~
 - front/back 可独立上传（须同时具备才允许 other）
 - 上传覆盖：新上传自动替换对应面（覆盖旧文件 + 更新列值）
 - 上传后立即持久化 URL 到对应 DB 列
@@ -448,25 +448,33 @@ none（未上传证件照）
 1. 用户注册时提交第二证件（session form_data.id_photos.other 非空）。
 2. 注册完成（支付回调/legacy register）→ 服务端幂等创建 `kind=second_doc`、`status=pending` 批次；重复回调/重试不产生重复批次。
 3. 注册核身批次 approve：只写 `face_verified`/`face_verify_method=manual` 与实名 5 项；不要求 `second_doc_type`，不写 `id_photo_other_verified`。
-4. 独立 second_doc 批次 approve：`second_doc_type` 必填（student/teacher/work/other），只写 `id_photo_other_type` + `id_photo_other_verified=true`。
+4. 独立 second_doc 批次 approve（#3162）：**无类型要求** —— `second_doc_type` 不再必填（带了也接受并忽略），只写 `id_photo_other_verified=true`；历史 `id_photo_other_type` 只读可查。
 5. 删除第二证件（`side=other`）：清空 `id_photo_other`、`id_photo_other_type`、`id_photo_other_verified`、`intro_letter_url`；pending second_doc 批次置 `rejected`。
 6. 断言：实名通过后第二证件仍可为未认证；第二证件通过/驳回不影响 `face_verified`。
 
-## 第二证件类型的权威与展示（#2435）
+## 第二证件类型（原 #2435，已退役 → #3162）
 
-**权威口径（Owner 2026-11-20 裁定）**：`users.id_photo_other_type` 由**用户自报 + 审核员修正**，两条路径写同一字段，不存在第二真值。
+> **#3162（Owner 2026-12-07 决策）**：第二证件不再区分类型。`users.id_photo_other_type` 与 `users.intro_letter_url` 均为**历史只读列**——任何入口都不再写入，历史值原样保留供追溯。
 
-- 自报入口：注册会话（`id_photo_other_type`）、`ProfileComplete`、编辑资料页（`PUT /api/users/me`）。
-- 注册会话必须**持久化**用户自报的类型（`registration_session.form_data` → `users.id_photo_other_type`）；#1924/#2311 的「注册阶段忽略类型、只由审核员指定」例外**废止**。
-- 审核员在 `kind=second_doc` 批次 approve 时仍可修正类型，同时写 `id_photo_other_verified=true`。
-- 已认证（`id_photo_other_verified=true`）后用户不可覆盖类型（`PUT /api/users/me` 返回 `409`），审核员仍可修正。
-- 枚举固定为 `student | teacher | work | other`；非法值 `400`，不猜测、不静默清空。
+**现行口径（target_semantics）**：
 
-**展示四态**（编辑资料页 / 个人中心 / PC 用户详情）：
+- 写入：用户自报（注册会话 / `ProfileComplete` / 编辑资料页 `PUT /api/users/me`）与审核员修正两条路径**均已退役**；入参 `second_doc_type` / `id_photo_other_type` 一律**接受并忽略**（不校验枚举、不返回 400/409、不落库）。
+- 读取：`GET /api/users/me`、审核队列/详情/历史仍只读返回历史值（可能为空）；前端仅在**历史值有值**时以只读标签展示（historical_baseline）。
+- 展示：有照片即展示「第二证件照（可选）」+ 认证态（已认证 / 审核中）；类型不再是用户可选/可改项。
 
-| 状态 | 条件 | 展示 |
+**已退役口径（#2435，保留追溯）**：
+
+- ~~`users.id_photo_other_type` 由用户自报 + 审核员修正，两条路径写同一字段，不存在第二真值~~
+- ~~注册会话必须持久化用户自报类型（`registration_session.form_data` → `users.id_photo_other_type`）~~
+- ~~审核员在 `kind=second_doc` 批次 approve 时修正类型，同时写 `id_photo_other_verified=true`~~
+- ~~已认证后 `PUT /api/users/me` 返回 `409`，审核员仍可修正~~
+- ~~枚举固定为 `student | teacher | work | other`；非法值 `400`~~
+
+**展示四态（#2435，已退役）**：
+
+| 状态 | 条件 | 原展示 / 现行 |
 |---|---|---|
-| 有类型 | `id_photo_other` 有值且 `id_photo_other_type` 非空 | 只读显示中文类型（学生证 / 教职工证 / 工作证 / 其他） |
-| 空类型 | `id_photo_other` 有值且 `id_photo_other_type` 为空 | 小程序：「请选择第二证件类型」+ 可保存（自报）；PC：「待审核（用户可自报，审核员可修正）」 |
-| 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口 |
-| 已认证 | `id_photo_other_verified=true` | 「已认证」+ 中文类型（用户不可改） |
+| 有类型 | `id_photo_other` 有值且 `id_photo_other_type` 非空 | ~~只读显示中文类型（学生证 / 教职工证 / 工作证 / 其他）~~；#3162 仅历史只读标签 |
+| 空类型 | `id_photo_other` 有值且类型为空 | ~~小程序「请选择第二证件类型」+ 可保存；PC「待审核（用户可自报，审核员可修正）」~~；#3162 不再展示类型状态 |
+| 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口（不变） |
+| 已认证 | `id_photo_other_verified=true` | 「已认证」（#3162：不再附类型） |
