@@ -164,6 +164,17 @@ export function batchPricingFeedback(res, requested) {
   }
 }
 
+// failedIds(res) → 后端 `failed[]` 中的 id 列表（#3183 D4）。
+//
+// 失败行必须保持可编辑以便重试，因此页面在提示后把 `editedIds` 重置为这批 id；
+// 禁止各页自行解析 `failed[]`（唯一实现 = 本模块 + `batchPricingFeedback`）。
+export function failedIds(res) {
+  const failed = Array.isArray(res?.data?.failed) ? res.data.failed : []
+  return failed
+    .map((item) => item?.id)
+    .filter((id) => typeof id === 'string' && id !== '')
+}
+
 // batchStatusFeedback(res) → { level, text }（批量上架/下架，#2519）
 export function batchStatusFeedback(res) {
   const rawUpdated = Number(res?.data?.updated)

@@ -3137,6 +3137,7 @@ const handleSyncUsersFromIAM = async () => {
 - 筛选：品牌、型号、类别、级别、网点
   - **#2316**：品牌/型号为文本包含匹配（后端 `instrument_properties` 的 `品牌`/`型号`，ILIKE）；类别/级别为下拉选择真实 ID（`/categories`、`/instruments/levels`）。
 - 在线编辑各字段，保存后批量更新（`PUT /api/inventory/rent-setting/batch`）
+- **保存结果逐条可见（#3183）**：存在失败条目时提示「已修改 N 个，失败 M 个（reason×k）」，**不得**显示纯成功提示；失败行保持可编辑以便重试。两处保存（编辑定价 / 批量设价）统一走 `frontend-pc/src/utils/batchPricing.js` 的 `batchPricingFeedback`，禁止页面自写 `failed[]` 解析或文案拼接。
 
 
 ---
