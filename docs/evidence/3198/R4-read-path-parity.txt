@@ -1,0 +1,14 @@
+# build=1.0.b665d355a714 # commit=b665d355a7141e2b11487b02b89bb0ebaca6a77b # dirty=false
+# FIX_REF=b665d355a7141e2b11487b02b89bb0ebaca6a77b
+# #3198 R4：写前/写后 pricing-v2 生效值对照（写入值 = 生效值）
+# PARITY --- PASS: TestUpdateInstrumentPricingReadPathParity3198 (1.05s)
+# PARITY PASS
+# PARITY ok  	tuneloop-backend/handlers	1.840s
+# go test ./handlers -run '^TestUpdateInstrumentPricingReadPathParity3198$' exit=0
+# OK READ_BEFORE_CENTS=3300
+# OK READ_AFTER_CENTS=15000
+# OK STALE_AFTER=0
+READ_BEFORE_CENTS=3300
+READ_AFTER_CENTS=15000
+STALE_AFTER=0
+RESULT: PASS

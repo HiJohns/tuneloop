@@ -1,0 +1,14 @@
+# build=1.0.b665d355a714 # commit=b665d355a7141e2b11487b02b89bb0ebaca6a77b # dirty=false
+# FIX_REF=b665d355a7141e2b11487b02b89bb0ebaca6a77b
+# #3198 R2：未提及的 override 键不删除（无隐式删除）
+# UNMENTIONED --- PASS: TestUpdateInstrumentUnmentionedOverrideKept3198 (1.85s)
+# UNMENTIONED PASS
+# UNMENTIONED ok  	tuneloop-backend/handlers	2.708s
+# go test ./handlers -run '^TestUpdateInstrumentUnmentionedOverrideKept3198$' exit=0
+# OK UNM_OVERRIDE_OVERDUE=33
+# OK UNM_OVERRIDE_SHIPPING=20
+# OK UNM_PRICING_OVERDUE_ABSENT=1
+UNM_OVERRIDE_OVERDUE=33
+UNM_OVERRIDE_SHIPPING=20
+UNM_PRICING_OVERDUE_ABSENT=1
+RESULT: PASS
