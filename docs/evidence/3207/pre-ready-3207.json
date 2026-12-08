@@ -1,16 +1,16 @@
 {
   "issue": 3207,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3207/tmp/pre-ready-3207.kAgTN3/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3207/tmp/pre-ready-3207.wne4ge/plan.md",
   "plan_sha256": "037642a19d29131fbfa708fbe51d46b30642be23d9164896eaefb831fe6acdbc",
   "config_sha": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
   "provenance": {
-    "build": "1.0.f4343a17e428",
-    "commit": "f4343a17e4287de14231d2a9fc35af2f6feb88dd",
+    "build": "1.0.8b481bb24c72",
+    "commit": "8b481bb24c727d00af20986034236e8df8c784f0",
     "dirty": false
   },
-  "summary": "tmp/work-summary-final-3207.md",
-  "timestamp": "20261208-192435",
+  "summary": "tmp/fix-summary-3207.md",
+  "timestamp": "20261208-213426",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "detail": "all 5 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=0ff65b20ebe2a2eb29b08c44210eb47271648e05"
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (0ff65b20ebe2a2eb29b08c44210eb47271648e05)"
     },
     {
       "id": "P15",
