@@ -1,10 +1,10 @@
-# build=1.0.c6ec840e446c # commit=c6ec840e446c34651539949e97f42b1ba3e176b6 # dirty=false
-# FIX_REF=c6ec840e446c34651539949e97f42b1ba3e176b6
+# build=1.0.c667a2f876a2 # commit=c667a2f876a2ce0f445e1063437fb8bf1b69f592 # dirty=false
+# FIX_REF=c667a2f876a2ce0f445e1063437fb8bf1b69f592
 # GOTOOLCHAIN=go1.25.0
 # #3178 R1：本地 id ≠ iam_sub → IAM 主体 = iam_sub、组织 = 成员归属组织，本地缓存同时更新
-# R1 --- PASS: TestSetUserPermissions3178IAMSubjectAndOrg (0.79s)
+# R1 --- PASS: TestSetUserPermissions3178IAMSubjectAndOrg (1.39s)
 # R1 PASS
-# R1 ok  	tuneloop-backend/handlers	1.341s
+# R1 ok  	tuneloop-backend/handlers	2.524s
 # R1 guard: TESTS_EXECUTED=1
 # R1 guard: TESTS_PASSED=1
 # R1 guard: TESTS_SKIPPED=0

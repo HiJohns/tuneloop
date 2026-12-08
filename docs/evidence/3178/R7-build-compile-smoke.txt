@@ -1,15 +1,15 @@
-# build=1.0.c6ec840e446c # commit=c6ec840e446c34651539949e97f42b1ba3e176b6 # dirty=false
-# FIX_REF=c6ec840e446c34651539949e97f42b1ba3e176b6
+# build=1.0.c667a2f876a2 # commit=c667a2f876a2ce0f445e1063437fb8bf1b69f592 # dirty=false
+# FIX_REF=c667a2f876a2ce0f445e1063437fb8bf1b69f592
 # GOTOOLCHAIN=go1.25.0
 # #3178 R7：编译（go build ./...）+ 编译冒烟（go test ./... -run '^$'）
-# build [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-478b8332 at_ms=1796713071535 wait_ms=716
-# build [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-478b8332 wait_ms=716
-# build [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796713089401 hold_ms=17866
-# smoke ok  	tuneloop-backend/service	0.056s [no tests to run]
-# smoke ok  	tuneloop-backend/services	0.041s [no tests to run]
-# smoke ok  	tuneloop-backend/services/tencentcloud	0.013s [no tests to run]
-# smoke ok  	tuneloop-backend/services/wechatpay	0.033s [no tests to run]
-# smoke ok  	tuneloop-backend/testutil	0.031s [no tests to run]
+# build [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 at_ms=1796739594118 wait_ms=183
+# build [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s249-p249-ee0461 wait_ms=183
+# build [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796739610992 hold_ms=16874
+# smoke ok  	tuneloop-backend/service	0.037s [no tests to run]
+# smoke ok  	tuneloop-backend/services	0.049s [no tests to run]
+# smoke ok  	tuneloop-backend/services/tencentcloud	0.007s [no tests to run]
+# smoke ok  	tuneloop-backend/services/wechatpay	0.011s [no tests to run]
+# smoke ok  	tuneloop-backend/testutil	0.025s [no tests to run]
 # OK R7_BUILD_EXIT=0
 # OK R7_SMOKE_EXIT=0
 R7_BUILD_EXIT=0

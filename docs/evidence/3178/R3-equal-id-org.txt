@@ -1,10 +1,10 @@
-# build=1.0.c6ec840e446c # commit=c6ec840e446c34651539949e97f42b1ba3e176b6 # dirty=false
-# FIX_REF=c6ec840e446c34651539949e97f42b1ba3e176b6
+# build=1.0.c667a2f876a2 # commit=c667a2f876a2ce0f445e1063437fb8bf1b69f592 # dirty=false
+# FIX_REF=c667a2f876a2ce0f445e1063437fb8bf1b69f592
 # GOTOOLCHAIN=go1.25.0
 # #3178 R3：回归 — users.id == users.iam_sub 且组织可解析的既有账号行为不变
-# R3 --- PASS: TestSetUserPermissions3178EqualIDOrgRegression (0.97s)
+# R3 --- PASS: TestSetUserPermissions3178EqualIDOrgRegression (0.83s)
 # R3 PASS
-# R3 ok  	tuneloop-backend/handlers	1.708s
+# R3 ok  	tuneloop-backend/handlers	1.636s
 # R3 guard: TESTS_EXECUTED=1
 # R3 guard: TESTS_PASSED=1
 # R3 guard: TESTS_SKIPPED=0

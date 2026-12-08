@@ -1,10 +1,10 @@
-# build=1.0.c6ec840e446c # commit=c6ec840e446c34651539949e97f42b1ba3e176b6 # dirty=false
-# FIX_REF=c6ec840e446c34651539949e97f42b1ba3e176b6
+# build=1.0.c667a2f876a2 # commit=c667a2f876a2ce0f445e1063437fb8bf1b69f592 # dirty=false
+# FIX_REF=c667a2f876a2ce0f445e1063437fb8bf1b69f592
 # GOTOOLCHAIN=go1.25.0
 # #3178 R2：IAM 404 → 500/50000 + 原文透传，本地 cus_perm_codes 不得被写
-# R2 --- PASS: TestSetUserPermissions3178IAMFailureKeepsLocal (0.81s)
+# R2 --- PASS: TestSetUserPermissions3178IAMFailureKeepsLocal (1.01s)
 # R2 PASS
-# R2 ok  	tuneloop-backend/handlers	1.356s
+# R2 ok  	tuneloop-backend/handlers	2.082s
 # R2 guard: TESTS_EXECUTED=1
 # R2 guard: TESTS_PASSED=1
 # R2 guard: TESTS_SKIPPED=0
