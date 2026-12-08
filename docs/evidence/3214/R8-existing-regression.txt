@@ -1,0 +1,22 @@
+# build=1.0.c87f0440606a # commit=c87f0440606aec04297209a106bb93e7a6f5cf22 # dirty=false
+# R8-cancel --- PASS: TestAccountCancelSuccess3168 (1.54s)
+# R8-cancel --- PASS: TestAccountCancelActiveOrdersBlock3168 (1.37s)
+# R8-cancel --- PASS: TestAccountCancelUnsettledBillsBlock3168 (1.45s)
+# R8-cancel --- PASS: TestAccountCancelConfirmAndPassword3168 (1.43s)
+# R8-cancel --- PASS: TestAccountCancelWxBoundNoPassword3168 (1.34s)
+# R8-cancel --- PASS: TestAccountCancelIAMTerminalFailure3168 (1.59s)
+# R8-cancel --- PASS: TestAccountCancelIAMForbidden3168 (1.41s)
+# R8-cancel --- PASS: TestAccountCancelLocalWriteFailure3168 (1.38s)
+# R8-cancel --- PASS: TestAccountCancelReregisterPrecondition3168 (1.16s)
+# R8-cancel PASS
+# R8-cancel ok  	tuneloop-backend/handlers	13.974s
+R8_EXISTING_CANCEL=1
+# R8-login --- PASS: TestBindErrorMessages2604 (0.83s)
+# R8-login --- PASS: TestPCIdleR12_WeappLoginUnaffected (0.70s)
+# R8-login PASS
+# R8-login ok  	tuneloop-backend/handlers	2.349s
+R8_EXISTING_LOGIN=1
+# compile smoke: go build ./... + go test ./... -run ^$ (cwd=backend) rc=0
+R8_COMPILE_SMOKE=1
+R8_OK=1
+RESULT: PASS
