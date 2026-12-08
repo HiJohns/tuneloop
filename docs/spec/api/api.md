@@ -6739,23 +6739,38 @@ PUT /api/merchant/appeals/:id/resolve
 
 **守卫**: `RequireSysPerm(26)` (permission:manage)
 
-**响应**:
+**Query 参数**: `page`（默认 1）、`page_size`（默认 20，上限 100）。
+
+**响应**（#2161 起为服务端分页形态；`total` 与 `list` 由同一 `FROM` 片段统计，口径一致）:
 ```json
 {
   "code": 20000,
-  "data": [
-    {
-      "user_id": "uuid",
-      "name": "张三",
-      "site_id": "site-uuid",
-      "site_name": "朝阳店",
-      "role_code": "admin",
-      "role_name": "网点管理员",
-      "cus_perm_codes": ["instrument:read", "instrument:update"]
-    }
-  ]
+  "data": {
+    "list": [
+      {
+        "user_id": "uuid",
+        "name": "张三",
+        "site_id": "site-uuid",
+        "site_name": "朝阳店",
+        "role_code": "admin",
+        "role_name": "网点管理员",
+        "cus_perm_codes": ["instrument:read", "instrument:update"]
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 20
+  }
 }
 ```
+
+**`user_id` 取值域（#3179，强制）**: `user_id` 是**本地 `users.id`**，**不是** IAM `sub`/`iam_sub`。`site_members.user_id` 同样是本地 `users.id`；服务端解析成员所属用户时以 `users.id` 优先匹配，仅当本地 id 未命中时才回退按 `users.iam_sub` 匹配历史行（一个成员行只解析出一个用户，不会重复）。
+
+因此 `user_id` 可直接作为下列端点的 `:id` 路径参数：
+- `PUT /api/admin/users/:id/permissions`（§10.5）
+- `PUT /api/admin/users/:id/roles`（§10.5.1）
+
+> 反例（#3179 缺陷）：早期实现以 `users.iam_sub = site_members.user_id::text` 连接，`users.id != users.iam_sub` 的成员（自注册 / 历史 / pending 账号）因此不出现在列表里，管理员无法在 PC 上为其配置数据权限。禁止在任何调用点把本地 id 当作 IAM sub 使用（对应 IAM 侧主体一律取 `users.iam_sub`）。
 
 ### 10.5 权限管理 — 设置个人权限
 
