@@ -1,7 +1,7 @@
 {
   "issue": 3198,
   "overall": "PASS",
-  "plan": "docs/evidence/3198/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3198/tmp/pre-ready-3198.PHHnn4/plan.md",
   "plan_sha256": "8a303d3f585663596d9db42e6be91f36d61916bd57dc6d4466d307ab0fbac4a1",
   "config_sha": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
   "provenance": {
@@ -9,8 +9,8 @@
     "commit": "7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3198.md",
-  "timestamp": "20261208-153053",
+  "summary": "tmp/fix-summary-3198.md",
+  "timestamp": "20261208-161106",
   "checks": [
     {
       "id": "P1",
