@@ -510,6 +510,14 @@ Body：`{ "role": "site_admin" | "site_member" }`
 - pending 账号（IAM `status=pending`）→ `200`，响应**顶层** `deferred_roles`（与同 handler 既有顶层 `role_errors` 同层，`data` 仍为 member 对象），条目 `{user_id(本地 id), template_code, reason=pending_activation}`；不调用 update-role / 模板分配。
 - 非 pending：IAM 主角色更新失败 → `502` + `50000`；模板分配失败 → `200` + 顶层 `role_errors`（#1935 红线不变）。
 
+#### 中转网点移除成员（#3177）
+
+**`DELETE /api/admin/transit-sites/:id/members/:user_id`**
+
+- **IAM 主体 = `users.iam_sub`**（与上面的改角色同口径）。本地 `users.id` ≠ `iam_sub` 的自注册 / pending / 历史账号，**不得**把本地 id 传给 beaconiam unbind（否则 IAM 判 `404 user or organization not found`，关系残留）；`iam_sub` 缺失时回退本地 id，并留 `local==iam` 日志。
+- **best-effort**：unbind 失败（含 `404` / `5xx` / 网络错误）只记带 `local` / `iam` 的 WARN 日志，**不阻塞**本地 `site_members` 删除，响应仍 `200` + `20000`（#1935 冻结口径；与网点/商户移除的「失败即 500」不同）。
+- 本地删除条件仍为「路径参数 `user_id` + 站点归属」，`site` 或 `member` 不存在分别 `404` + `40400`。
+
 #### 成员创建与角色变更：密码模式与 pending 角色顺延（#2366 / #2788 / #2800 / #2815）
 
 > **统一口径（创建 + 改角色四类端点共用）**：pending（未激活）账号在 IAM 侧只有排队的 bind，

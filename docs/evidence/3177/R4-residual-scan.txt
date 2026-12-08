@@ -1,0 +1,12 @@
+# build=1.0.79da6508a919 # commit=79da6508a919adb9a79e3e6aca884e5228bce0e5 # dirty=false
+# FIX_REF=79da6508a919adb9a79e3e6aca884e5228bce0e5
+# GOTOOLCHAIN=go1.25.0
+# #3177 R4：静态残留扫描 — 移除路径不再以本地 users.id 作 unbind 主体
+# scan: grep -Fc '<pattern>' backend/handlers/transit_site_admin.go
+# OK RESIDUAL_LOCAL_UNBIND=0
+# OK UNBIND_USE_SUBJECT=1
+# OK RESOLVER_CALL=1
+RESIDUAL_LOCAL_UNBIND=0
+UNBIND_USE_SUBJECT=1
+RESOLVER_CALL=1
+RESULT: PASS

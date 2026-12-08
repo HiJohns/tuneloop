@@ -1,0 +1,19 @@
+# build=1.0.79da6508a919 # commit=79da6508a919adb9a79e3e6aca884e5228bce0e5 # dirty=false
+# FIX_REF=79da6508a919adb9a79e3e6aca884e5228bce0e5
+# GOTOOLCHAIN=go1.25.0
+# #3177 R3：既有中转用例族回归（改角色 / 移除 unbind org / 模板失败透出）
+# R3 --- PASS: TestTransitMemberOrgPaths2552_RoleAndUnbind (0.83s)
+# R3 --- PASS: TestTransitSiteMemberIAMSync (0.72s)
+# R3 --- PASS: TestTransitSiteMemberRoleTemplateErrorReported (1.07s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/handlers	3.455s
+# R3 guard: TESTS_EXECUTED=3
+# R3 guard: TESTS_PASSED=3
+# R3 guard: TESTS_SKIPPED=0
+# R3 guard: ZERO_CASE_GUARD=PASS
+# R3 guard: GUARD_LOG_MODE=verbose
+# OK REG_ROLE_EXIT=0
+# OK REG_ROLE_PASS=3
+REG_ROLE_EXIT=0
+REG_ROLE_PASS=3
+RESULT: PASS

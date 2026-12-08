@@ -65,6 +65,9 @@ type transitIAMRecorder struct {
 	// primaries 决定 ListOrganizations 返回几条 is_primary（0/1/2）。
 	primaries int
 	createSeq int
+	// unbindStatus 非 0 时让 `action=unbind` 的 bind 端点返回该 HTTP 状态码（#3177 R2
+	// best-effort 覆盖）。默认 0 = 现状 200，既有用例行为不变。
+	unbindStatus int
 }
 
 func (f *transitIAMRecorder) handler() http.Handler {
@@ -124,7 +127,15 @@ func (f *transitIAMRecorder) handler() http.Handler {
 			if kind == "bind" {
 				f.binds = append(f.binds, org)
 			}
+			unbindStatus := f.unbindStatus
 			f.mu.Unlock()
+			// #3177 R2：仅当 unbindStatus 非 0 时让 action=unbind 返回该状态码；
+			// 默认 0 表示沿用既有 200，不改变任何既有用例行为。
+			if action == "unbind" && unbindStatus != 0 {
+				w.WriteHeader(unbindStatus)
+				_, _ = w.Write([]byte(`{"code":40400,"message":"user or organization not found"}`))
+				return
+			}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 20000, "message": "success"})
