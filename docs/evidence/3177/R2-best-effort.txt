@@ -2,9 +2,9 @@
 # FIX_REF=79da6508a919adb9a79e3e6aca884e5228bce0e5
 # GOTOOLCHAIN=go1.25.0
 # #3177 R2：IAM unbind 404 → 移除仍 200/20000（best-effort），本地行删除，失败日志带双 id
-# R2 --- PASS: TestRemoveTransitMemberUnbind3177BestEffort (0.84s)
+# R2 --- PASS: TestRemoveTransitMemberUnbind3177BestEffort (0.95s)
 # R2 PASS
-# R2 ok  	tuneloop-backend/handlers	1.694s
+# R2 ok  	tuneloop-backend/handlers	1.648s
 # R2 guard: TESTS_EXECUTED=1
 # R2 guard: TESTS_PASSED=1
 # R2 guard: TESTS_SKIPPED=0

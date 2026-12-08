@@ -4,7 +4,7 @@
 # #3177 R1：移除成员（本地 id ≠ iam_sub）→ unbind 主体 = iam_sub，本地行删除
 # R1 --- PASS: TestRemoveTransitMemberUnbind3177UsesIAMSub (0.81s)
 # R1 PASS
-# R1 ok  	tuneloop-backend/handlers	1.552s
+# R1 ok  	tuneloop-backend/handlers	1.346s
 # R1 guard: TESTS_EXECUTED=1
 # R1 guard: TESTS_PASSED=1
 # R1 guard: TESTS_SKIPPED=0
