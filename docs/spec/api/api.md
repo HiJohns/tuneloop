@@ -2241,8 +2241,26 @@ POST /api/confirmation-sessions/:id/reject
   - `deposit`（押金（全额），元，允许 0 = 显式零押金；写 `deposit` 列 + `pricing.deposit` 元值）
   - `deposit_reduced_enabled` / `deposit_reduced`（差额押金，元，允许 0 = 显式零差额；**只写 `deposit_reduced` 列**，无 JSONB 镜像、无 override 键）
 - **显式设置优先**：写入权威位置的同时删除 `pricing_overrides` 中的同名键，避免历史 override 屏蔽新值。
-- 旧的 `overrides` 入参**已废弃**：不消费；只传 `overrides` 的条目按 `no_fields` 进 `failed[]`。
+- 旧的 `overrides` 入参**已由兼容层接管（#3183）**：见下方「旧客户端 `overrides` 兼容层（#3183）」。只传 `overrides` 的条目按兼容层展开后落库（未识别键按键合并回 `pricing_overrides`）。
 - 详情页「价格设定 → 逾期日费」也走本端点（显式 `overdue_daily_fee`），不再使用 `overrides`（#2519 Rev.7）。
+
+#### 旧客户端 `overrides` 兼容层（#3183）
+
+**背景**：预生产事故——旧前端包把逾期日租金放在 `overrides` 里提交，新请求结构已无该字段，Gin 静默丢弃；但同批 `base_daily_rate` 仍写入成功，响应 `updated:1, failed:[]`，旧包只判 `code===20000` → 提示「价格已更新」而目标字段从未落库。为让「写价失败在任何客户端版本下都不可能静默」，`overrides` 重新被消费。
+
+**映射表**（显式字段优先：同一条里两者并存时用显式值，override 侧仍计入 WARN 键名）：
+
+| 旧客户端键 | 展开目标 | 写入位置 |
+|---|---|---|
+| `daily_rent` | `base_daily_rate` | `instruments.base_daily_rate`（分）+ `pricing.daily_rent`（元） |
+| `overdue_daily_fee` | `overdue_daily_fee` | `pricing.overdue_daily_fee`（元） |
+| `deposit` | `deposit` | `instruments.deposit`（分）+ `pricing.deposit`（元） |
+
+- `shipping_fee` 与其余未识别键：**按键合并**回 `pricing_overrides`（保留旧客户端效果，不清除其它键）。
+- 展开后的显式字段与新版一致地删除 `pricing_overrides` 同名键（避免遗留 override 屏蔽新值）。
+- 键值不是数字（字符串 / 对象 / 数组）→ 该键忽略（不 panic、不写脏值），仍计入 WARN 键名。
+- 可观测：`WARN:LEGACY_OVERRIDES instrument=<id> keys=<key1,key2>`（键名排序后逗号分隔），用于统计旧客户端占比。
+- **下线条件**：新版 PC 全量上线 **且** 连续 14 天无 `WARN:LEGACY_OVERRIDES` 日志 → 另立 Issue 删除兼容层（本端点保留显式字段契约）。
 
 **差额押金判定矩阵（#2711）**:
 
@@ -2313,6 +2331,61 @@ POST /api/confirmation-sessions/:id/reject
 - `failed[]` reason 全集（5 个，机器可读）：`invalid_status` / `not_found_or_forbidden` / `invalid_id` / `duplicate_id` / `update_failed`。
   - `invalid_id`：id 为空串；`duplicate_id`：同一请求内重复 id（只处理首次，其余显式上报）。
 - `ids` 为空或超过 500 → `400 40002`。
+
+---
+
+### 5.6.4 租金设定批量保存
+
+**接口**: `PUT /api/inventory/rent-setting/batch`
+
+**权限**: `authRequired`（登录态 + JWT 作用域；租户/组织范围由 `middleware.ApplyOrgScope` 限定，越界 id 按 `not_found_or_forbidden` 逐条上报，不泄漏存在性）
+
+**请求 Body**（金额单位**元**）:
+```json
+{
+  "items": [
+    { "id": "instr-001", "daily_rent": 150, "deposit": 800, "overdue_daily_fee": 20 },
+    { "id": "instr-002", "deposit_reduced_enabled": true, "deposit_reduced": 500 }
+  ]
+}
+```
+- `items`: **必填**（1–500 项），每项 `id` 必填（`{}` → `400 / 40002`）。
+- `daily_rent`（元）：`<= 0` 视为**未提供**（不写、不报错）。
+- `overdue_daily_fee`（元）：`> 0` 写入；`== 0` 回退为本次 `daily_rent`（历史语义，**保留**）；`< 0` → 该条 `failed[]{reason:"invalid_overdue_daily_fee"}`。
+  - **回退即清理（#3193 D1）**：回退生效时**同时删除** `pricing_overrides.overdue_daily_fee`。回退值写入 `pricing`（权威位置）后，若历史同名 override 仍保留，读路径（override 优先，见 `services.CalculatePricing`）会继续取旧值 → 接口 200 + `updated:1`、`pricing` 已改但**生效值不变**，且租金设定列表（只读 `pricing`）与结算金额互相矛盾。与 §5.6.2「显式设置优先：写入权威位置的同时删除 `pricing_overrides` 中的同名键」同口径。
+- `shipping_fee`（元）：`>= 0` 写入（0 = 免运费）；`< 0` → `failed[]{reason:"invalid_shipping_fee"}`。
+- `deposit`（元，可选）：显式提供才写（缺省不重算，#2444）；`< 0` → `failed[]{reason:"invalid_deposit"}`。
+- `deposit_reduced_enabled` / `deposit_reduced`（元）：`true` 时必须有非负金额，否则该条 `failed[]{reason:"invalid_deposit_reduced"}`（**逐条失败**，其余条目仍生效；此前为循环中途 `400` 整批返回）；`false` 清空该列。
+- **`pricing_overrides` 按键合并（#3183 / #3193）**：只更新本次实际写入的键（`daily_rent` / `deposit` / `shipping_fee` / `overdue_daily_fee`），**本次写入的同名键会被删除**（含逾期回退这种隐式写入的 `overdue_daily_fee`，见上）；**未提及的键（`deposit_reduced`、历史未知键）全部保留**，不做未提及键的删除。
+- **写侧三分判定表**（`overdue_daily_fee`）：
+
+  | 请求值 | 判定 | `pricing.overdue_daily_fee` | `pricing_overrides.overdue_daily_fee` |
+  |---|---|---|---|
+  | `> 0` | 显式写入 | 写入请求值 | 写入同名键（`set`） |
+  | `== 0` 且 `daily_rent > 0` | 回退日租 | 写入本次 `daily_rent` | **删除同名键**（`remove`） |
+  | `== 0` 且 `daily_rent <= 0` | 未提及 | 不写 | 不删（历史值原样保留） |
+
+**响应**:
+```json
+{
+  "code": 20000,
+  "message": "success",
+  "data": {
+    "updated": 1,
+    "failed": [
+      { "id": "instr-002", "reason": "invalid_overdue_daily_fee" }
+    ]
+  }
+}
+```
+- `failed` 恒为数组（无失败时为 `[]`，不返回 `null`）；**禁止静默跳过**失败条目。
+- `failed[]` reason 词表（机器可读）：
+  `not_found_or_forbidden` / `query_failed` / `marshal_failed` / `update_failed` /
+  `invalid_daily_rent` / `invalid_overdue_daily_fee` / `invalid_shipping_fee` /
+  `invalid_deposit` / `invalid_deposit_reduced`。
+  - `invalid_daily_rent` 为保留位：`daily_rent <= 0`（含负数）按「未提供」处理，不产生该 reason。
+- `pricing_overrides` 历史内容不是合法 JSON → 该条 `failed[]{reason:"marshal_failed"}`，**不得**静默重建为空对象（会丢数据）。
+- 前端唯一反馈实现为 `frontend-pc/src/utils/batchPricing.js` 的 `batchPricingFeedback` / `failedIds`；失败条目必须提示原因且保持可编辑，禁止显示纯成功提示。
 
 ---
 

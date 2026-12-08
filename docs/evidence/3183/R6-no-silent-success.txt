@@ -1,0 +1,16 @@
+# build=1.0.1d0937990887 # commit=1d0937990887cd005b8b3446f90800e098402c87 # dirty=false
+# FIX_REF=1d0937990887cd005b8b3446f90800e098402c87
+# #3183 R6：写价路径负例总括（响应成功 ⇒ 目标字段落库）
+# MATRIX --- PASS: TestPricingWriteNoSilentSuccess3183 (0.87s)
+# MATRIX PASS
+# MATRIX ok  	tuneloop-backend/handlers	1.509s
+# go test ./handlers -run '^TestPricingWriteNoSilentSuccess3183$' exit=0
+# OK MATRIX_CASES=5
+# OK SILENT_SUCCESS=0
+# OK NEG_FAILED_REPORTED=1
+# OK NEG_COLUMN_UNCHANGED=1
+MATRIX_CASES=5
+SILENT_SUCCESS=0
+NEG_FAILED_REPORTED=1
+NEG_COLUMN_UNCHANGED=1
+RESULT: PASS

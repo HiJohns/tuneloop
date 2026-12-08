@@ -1,0 +1,22 @@
+# build=1.0.20fe5bb89f99 # commit=20fe5bb89f9998bb932bcb8bd374a52eed34833a # dirty=false
+# FIX_REF=20fe5bb89f9998bb932bcb8bd374a52eed34833a
+# #3193 R1：逾期回退即清理同名 override（未提及键保留）
+# FALLBACK --- PASS: TestRentBatchFallbackClearsOverride3193 (0.82s)
+# FALLBACK PASS
+# FALLBACK ok  	tuneloop-backend/handlers	1.362s
+# go test ./handlers -run '^TestRentBatchFallbackClearsOverride3193$' exit=0
+# OK FB_UPDATED=1
+# OK FB_FAILED=0
+# OK FB_OVERRIDE_BEFORE=33
+# OK FB_OVERRIDE_LEFT=0
+# OK FB_PRICING_OVERDUE=150
+# OK FB_KEEP_DEPOSIT_REDUCED=1
+# OK FB_KEEP_LEGACY_KEY=1
+FB_UPDATED=1
+FB_FAILED=0
+FB_OVERRIDE_BEFORE=33
+FB_OVERRIDE_LEFT=0
+FB_PRICING_OVERDUE=150
+FB_KEEP_DEPOSIT_REDUCED=1
+FB_KEEP_LEGACY_KEY=1
+RESULT: PASS

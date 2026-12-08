@@ -8,6 +8,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"sort"
 	"strings"
 
 	"tuneloop-backend/bindmsg"
@@ -211,6 +212,75 @@ func mergePricingFields(raw string, fields map[string]interface{}) string {
 	return string(b)
 }
 
+// mergePricingOverrides 按键合并 pricing_overrides（#3183 D2）：
+// 先删除 `remove` 中的键，再写入 `set`，其余键原样保留。
+//
+// 两个写价接口（batch-pricing / rent-setting/batch）共用本函数，禁止各自实现
+// 「整体重建」（历史缺陷：未提及的键被清除，例如 deposit_reduced）。
+//
+// 语义：空串 = 尚未写过 override（等价空对象）；非空且不是合法 JSON 时返回 error，
+// 由调用方按逐条失败上报 —— 绝不静默重建为空对象并丢数据。
+func mergePricingOverrides(current string, set map[string]interface{}, remove []string) (string, error) {
+	overrides := map[string]interface{}{}
+	trimmed := strings.TrimSpace(current)
+	if trimmed != "" && trimmed != "null" {
+		if err := json.Unmarshal([]byte(trimmed), &overrides); err != nil {
+			return "", err
+		}
+		if overrides == nil {
+			overrides = map[string]interface{}{}
+		}
+	}
+	for _, key := range remove {
+		delete(overrides, key)
+	}
+	for key, value := range set {
+		overrides[key] = value
+	}
+	b, err := json.Marshal(overrides)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// legacyOverrideFieldAliases 是旧客户端 `overrides` 键 → 显式字段的映射（#3183 D1）。
+//
+// 旧前端包（#2519 Rev.5 之前）把金额放在 `overrides` 里提交；新请求结构没有该字段时
+// Gin 会静默丢弃 → 运营改价「提示成功但数值不变」。本映射把这三类键展开为对应显式
+// 字段，保证旧包继续生效并留下 `WARN:LEGACY_OVERRIDES` 便于统计旧客户端占比。
+// 未列出的键（如 shipping_fee）按键合并回 pricing_overrides，保留旧客户端效果。
+//
+// 下线条件（D2）：新版 PC 全量上线 + 连续 14 天无 `WARN:LEGACY_OVERRIDES` 日志。
+// 满足后另立 Issue 删除本映射与 mergePricingOverrides 的兼容分支。
+var legacyOverrideFieldAliases = map[string]string{
+	"daily_rent":        "base_daily_rate",
+	"overdue_daily_fee": "overdue_daily_fee",
+	"deposit":           "deposit",
+}
+
+// legacyOverrideNumber 只接受 JSON 数字（#3183「损坏输入拒绝」）：
+// 字符串 / 对象 / 数组一律忽略（不 panic、不写脏值），但仍计入 WARN 键名。
+func legacyOverrideNumber(raw interface{}) (float64, bool) {
+	switch value := raw.(type) {
+	case float64:
+		return value, true
+	case float32:
+		return float64(value), true
+	case int:
+		return float64(value), true
+	case int64:
+		return float64(value), true
+	case json.Number:
+		parsed, err := value.Float64()
+		if err != nil {
+			return 0, false
+		}
+		return parsed, true
+	}
+	return 0, false
+}
+
 // maxBatchPricingItems bounds one batch-pricing request (#2519).
 const maxBatchPricingItems = 500
 
@@ -227,8 +297,15 @@ const (
 // PUT /api/instruments/batch-pricing - Batch set instrument pricing fields
 //
 // #2519 Rev.5：入参为「三个显式字段 + 逐项开关」——base_daily_rate / overdue_daily_fee /
-// deposit，单位元；每项至少一个字段，否则该条进 failed[]（reason=no_fields）。旧的
-// `overrides` 入参已废弃（D11）：不再消费，只传 overrides 的条目即 no_fields。
+// deposit，单位元；每项至少一个字段，否则该条进 failed[]（reason=no_fields）。
+//
+// #3183 D1（翻转 #2519 D11）：旧客户端把金额放在 `overrides` 里提交。为保证「写价失败在
+// 任何客户端版本下都不可能静默」，`overrides` 重新被消费：
+//   - `daily_rent` / `overdue_daily_fee` / `deposit` 展开为同名显式字段（显式字段优先）；
+//   - `shipping_fee` 与未识别键按键合并回 `pricing_overrides`（保留旧客户端效果）；
+//   - 命中兼容层时记录 `WARN:LEGACY_OVERRIDES instrument=<id> keys=<排序后的键名>`。
+//
+// 只传 `overrides` 且含可识别/可合并键的条目不再返回 no_fields。
 //
 // #2711：新增 deposit_reduced_enabled / deposit_reduced（元）。语义与单条 PUT 刻意不同
 // （D2）：显式 `false` 是「不改」（单条是「清空」）；缺省同样不改。上界基准解析顺序见
@@ -249,6 +326,8 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 			Deposit               *float64 `json:"deposit"`
 			DepositReducedEnabled *bool    `json:"deposit_reduced_enabled"`
 			DepositReduced        *float64 `json:"deposit_reduced"`
+			// #3183 D1：旧客户端兼容入参（见函数注释）。未提供时为 nil。
+			Overrides *map[string]interface{} `json:"overrides"`
 		} `json:"items" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -318,35 +397,78 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 			continue
 		}
 
+		// #3183 D1 兼容层：把旧客户端的 overrides 展开为显式字段 / 残余键。
+		// 显式字段优先：同一条里两者并存时用显式值，override 侧只计入 WARN 键名。
+		legacyBase, legacyOverdue, legacyDeposit := (*float64)(nil), (*float64)(nil), (*float64)(nil)
+		legacyResidual := map[string]interface{}{}
+		legacyKeys := make([]string, 0, 4)
+		if item.Overrides != nil {
+			for key, raw := range *item.Overrides {
+				legacyKeys = append(legacyKeys, key)
+				value, ok := legacyOverrideNumber(raw)
+				if !ok {
+					continue // 损坏输入：忽略该键（计入 WARN），不写脏值
+				}
+				switch legacyOverrideFieldAliases[key] {
+				case "base_daily_rate":
+					legacyBase = &value
+				case "overdue_daily_fee":
+					legacyOverdue = &value
+				case "deposit":
+					legacyDeposit = &value
+				default:
+					// shipping_fee 及未识别键：按键合并回 pricing_overrides。
+					legacyResidual[key] = value
+				}
+			}
+			if len(legacyKeys) > 0 {
+				sort.Strings(legacyKeys)
+				log.Printf("WARN:LEGACY_OVERRIDES instrument=%s keys=%s", item.ID, strings.Join(legacyKeys, ","))
+			}
+		}
+
+		baseDailyRate := item.BaseDailyRate
+		if baseDailyRate == nil {
+			baseDailyRate = legacyBase
+		}
+		overdueDailyFee := item.OverdueDailyFee
+		if overdueDailyFee == nil {
+			overdueDailyFee = legacyOverdue
+		}
+		deposit := item.Deposit
+		if deposit == nil {
+			deposit = legacyDeposit
+		}
+
 		updates := map[string]interface{}{}
 		pricingFields := map[string]interface{}{}
 		overrideKeys := make([]string, 0, 3)
 		reason := ""
 
-		if item.BaseDailyRate != nil {
-			if *item.BaseDailyRate <= 0 {
+		if baseDailyRate != nil {
+			if *baseDailyRate <= 0 {
 				reason = "invalid_base_daily_rate"
 			} else {
-				updates["base_daily_rate"] = models.ToCentsPtr(item.BaseDailyRate)
-				pricingFields["daily_rent"] = *item.BaseDailyRate
+				updates["base_daily_rate"] = models.ToCentsPtr(baseDailyRate)
+				pricingFields["daily_rent"] = *baseDailyRate
 				overrideKeys = append(overrideKeys, "daily_rent")
 			}
 		}
-		if reason == "" && item.OverdueDailyFee != nil {
-			if *item.OverdueDailyFee <= 0 {
+		if reason == "" && overdueDailyFee != nil {
+			if *overdueDailyFee <= 0 {
 				reason = "invalid_overdue_daily_fee"
 			} else {
-				pricingFields["overdue_daily_fee"] = *item.OverdueDailyFee
+				pricingFields["overdue_daily_fee"] = *overdueDailyFee
 				overrideKeys = append(overrideKeys, "overdue_daily_fee")
 			}
 		}
-		if reason == "" && item.Deposit != nil {
-			if *item.Deposit < 0 {
+		if reason == "" && deposit != nil {
+			if *deposit < 0 {
 				reason = "invalid_deposit"
 			} else {
 				// D6：列（分）+ JSONB（元）双写，与单条编辑同语义；0 是显式零押金。
-				updates["deposit"] = models.ToCentsPtr(item.Deposit)
-				pricingFields["deposit"] = *item.Deposit
+				updates["deposit"] = models.ToCentsPtr(deposit)
+				pricingFields["deposit"] = *deposit
 				overrideKeys = append(overrideKeys, "deposit")
 			}
 		}
@@ -356,8 +478,8 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 		} else if reason == "" && item.DepositReduced != nil {
 			// D3 上界基准：请求内 deposit（已在请求级校验）→ 库内 instruments.deposit → NULL。
 			base := instrument.Deposit
-			if item.Deposit != nil {
-				base = models.ToCentsPtr(item.Deposit)
+			if deposit != nil {
+				base = models.ToCentsPtr(deposit)
 			}
 			switch {
 			case base == nil:
@@ -369,8 +491,9 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 				updates["deposit_reduced"] = models.ToCentsPtr(item.DepositReduced)
 			}
 		}
-		// 差额押金只有列字段（无 JSONB 镜像、无 override），故守卫必须同时看两个集合（#2711 B1）。
-		if reason == "" && len(updates) == 0 && len(pricingFields) == 0 {
+		// 差额押金只有列字段（无 JSONB 镜像、无 override），故守卫必须同时看三个集合
+		// （#2711 B1 + #3183 兼容层残余键）。
+		if reason == "" && len(updates) == 0 && len(pricingFields) == 0 && len(legacyResidual) == 0 {
 			reason = "no_fields"
 		}
 		if reason != "" {
@@ -378,17 +501,19 @@ func BatchSetInstrumentPricing(c *gin.Context) {
 			continue
 		}
 
-		// #2711 B3：reduced-only 的条目不再产生空 pricing 重写与 `- ARRAY[]::text[]`。
+		// #2711 B3：reduced-only 的条目不再产生空 pricing 重写。
 		if len(pricingFields) > 0 {
 			updates["pricing"] = mergePricingFields(instrument.Pricing, pricingFields)
 		}
-		if len(overrideKeys) > 0 {
-			// 键名来自本函数的常量集合，不含调用方输入 → 直接内联为 text[] 字面量。
-			quoted := make([]string, 0, len(overrideKeys))
-			for _, key := range overrideKeys {
-				quoted = append(quoted, "'"+key+"'")
+		if len(overrideKeys) > 0 || len(legacyResidual) > 0 {
+			// #3183 D2：按键合并（删除显式字段同名键 + 写入残余键），不再整体重建。
+			merged, err := mergePricingOverrides(instrument.PricingOverrides, legacyResidual, overrideKeys)
+			if err != nil {
+				log.Printf("[BatchSetPricing] merge pricing_overrides %s failed: %v", item.ID, err)
+				failed = append(failed, gin.H{"id": item.ID, "reason": "update_failed"})
+				continue
 			}
-			updates["pricing_overrides"] = gorm.Expr("COALESCE(pricing_overrides, '{}'::jsonb) - ARRAY[" + strings.Join(quoted, ",") + "]::text[]")
+			updates["pricing_overrides"] = merged
 		}
 
 		result := db.Model(&models.Instrument{}).
