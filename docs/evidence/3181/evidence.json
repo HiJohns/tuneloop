@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "issue": 3181,
+  "build": "1.0.62d9d5cdc77c",
+  "commit": "62d9d5cdc77c151f0bf647db7ff998b14613a2af",
+  "dirty": false,
+  "plan_sha256": "ad1a22ee605920045ae90e236e74f4ec2ae471ed8f1361d63da2b60f552412c9",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3181.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R1-list-computed.txt"
+      ],
+      "assert": "退出码 0 + verify_lib_finish 对账（token 值相等）+ 定向用例 PASS",
+      "actual": "BASE_TIERS_MIN_YUAN=1200; BASE_TIERS_FULL=2000,1600,1200; CB71_TIERS_FULL=2000,1600,1200; SNAPSHOT_TIER_LEAK=0; TEST_EXIT=0",
+      "expected": "BASE_TIERS_MIN_YUAN=1200、BASE_TIERS_FULL=2000,1600,1200、CB71_TIERS_FULL=2000,1600,1200、SNAPSHOT_TIER_LEAK=0",
+      "negative": "响应残留快照档位（101.25/135/205）→ FAIL",
+      "negative_result": "未触发：R1 断言 SNAPSHOT_TIER_LEAK=0，响应内不含 101.25/114.75/135/205 任一快照值；用例对「快照 tiers 泄漏」有显式计数断言。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3181.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R2-detail-same-source.txt"
+      ],
+      "assert": "退出码 0 + token 值相等 + 两路由 pricing 字符串逐字节相等",
+      "actual": "DETAIL_LIST_PRICING_EQUAL=1; DETAIL_DEPOSIT_YUAN=300; LIST_DEPOSIT_YUAN=300; TEST_EXIT=0",
+      "expected": "DETAIL_LIST_PRICING_EQUAL=1、DETAIL_DEPOSIT_YUAN=300、LIST_DEPOSIT_YUAN=300",
+      "negative": "详情与列表 pricing 字符串不一致 → FAIL",
+      "negative_result": "未触发：DETAIL_LIST_PRICING_EQUAL=1（两路由返回的 pricing 字符串完全相等），且两侧 deposit 均为 300 元。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3181.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R3-no-snapshot-tiers.txt"
+      ],
+      "assert": "退出码 0 + token 值相等（无快照 tiers 也派生档位；tiers:[] 才回退 base）",
+      "actual": "NO_TIER_SNAPSHOT_COMPUTED=1; NO_TIER_SNAPSHOT_MIN=60; EMPTY_TIERS_FALLBACK_BASE=1; EMPTY_TIERS_MIN=100; TEST_EXIT=0",
+      "expected": "NO_TIER_SNAPSHOT_COMPUTED=1、NO_TIER_SNAPSHOT_MIN=60、EMPTY_TIERS_FALLBACK_BASE=1、EMPTY_TIERS_MIN=100",
+      "negative": "无快照 tiers 仍展示 base（旧语义复活），或 tiers:[] 被造出档位 → FAIL",
+      "negative_result": "未触发：A 形态（无快照 tiers）最低档 60 元（= 默认模板 base 100 × 60%），B 形态（配置显式 tiers:[]）最低档 100 元（回退 base），两形态互不混同。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3181.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R4-config-hot.txt"
+      ],
+      "assert": "退出码 0 + token 值相等 + 乐器行列值前后快照对比",
+      "actual": "CONFIG_HOT_BEFORE=1200; CONFIG_HOT_EFFECT=1400; INSTRUMENT_ROW_TOUCHED=0; TEST_EXIT=0",
+      "expected": "CONFIG_HOT_BEFORE=1200、CONFIG_HOT_EFFECT=1400、INSTRUMENT_ROW_TOUCHED=0",
+      "negative": "配置改动对列表价不生效，或乐器行被写入 → FAIL",
+      "negative_result": "未触发：改长期档 40%→30% 后列表最低档由 1200 变 1400；INSTRUMENT_ROW_TOUCHED=0（base_daily_rate/pricing/updated_at 三列逐字节相同）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3181.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R5-manual-authority.txt"
+      ],
+      "assert": "退出码 0 + token 值相等 + 与 /pricing-v2 三值一致",
+      "actual": "MANUAL_DEPOSIT=0; MANUAL_OVERDUE=33; MANUAL_SHIPPING=9; PV2_MATCH=1; TEST_EXIT=0",
+      "expected": "MANUAL_DEPOSIT=0、MANUAL_OVERDUE=33、MANUAL_SHIPPING=9、PV2_MATCH=1",
+      "negative": "手工值被派生值覆盖 → FAIL",
+      "negative_result": "未触发：显式零押金保持 0、override 逾期费 33 元优先于 pricing JSONB 的 7、运费 9 元保留；三值与 /pricing-v2 一致（PV2_MATCH=1）。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3181.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R6-order-frozen.txt"
+      ],
+      "assert": "退出码 0 + token 值相等 + 订单 pricing_breakdown 前后 JSON 相等",
+      "actual": "ORDER_SNAPSHOT_UNCHANGED=1; ORDERS_WRITTEN_BY_READ_PATH=0; TEST_EXIT=0",
+      "expected": "ORDER_SNAPSHOT_UNCHANGED=1、ORDERS_WRITTEN_BY_READ_PATH=0",
+      "negative": "读列表写回订单快照 → FAIL",
+      "negative_result": "未触发：配置变更 + 读列表前后订单 pricing_breakdown 逐字节相同，ORDERS_WRITTEN_BY_READ_PATH=0。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3181.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R7-negative-no-snapshot.txt"
+      ],
+      "assert": "退出码 0 + token 值相等 + 响应体 grep 负例",
+      "actual": "SNAPSHOT_TIER_LEAK=0; FABRICATED_PRICE=0; NO_BASE_PRICING_EMPTY=1; TEST_EXIT=0",
+      "expected": "SNAPSHOT_TIER_LEAK=0、FABRICATED_PRICE=0、NO_BASE_PRICING_EMPTY=1",
+      "negative": "借快照造价（无 base 却因 tiers 出现价格）或回吐快照档位 → FAIL",
+      "negative_result": "未触发：SNAPSHOT_TIER_LEAK=0、FABRICATED_PRICE=0；无 base 的乐器 pricing 为 {}、daily_rate_cents=0，未借旧 tiers 造出 7 元。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3181.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R8-sort-same-source.txt"
+      ],
+      "assert": "退出码 0 + token 值相等 + 夹具序列逐字匹配 + 负例变异复现",
+      "actual": "PRICE_MATCH=1; SNAPSHOT_SORT_LEAK=0; CLASS_SPLIT=1; STABLE_ORDER=1; ASC_MATCH=1; DESC_MATCH=1; FIXTURE_TENANTS=4; FIXTURE_INTEGRITY=1; TEST_EXIT=0",
+      "expected": "PRICE_MATCH=1、SNAPSHOT_SORT_LEAK=0、CLASS_SPLIT=1、STABLE_ORDER=1、ASC_MATCH=1、DESC_MATCH=1、FIXTURE_TENANTS=4",
+      "negative": "排序价仍由快照 tiers 决定 → FAIL",
+      "negative_result": "未触发：ASC_MATCH=1、DESC_MATCH=1、SNAPSHOT_SORT_LEAK=0；负例变异（把租户折扣强制为 0）已复现转红（NEGATIVE_ignore_discount=reproduced）。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3181.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R9-docs.txt"
+      ],
+      "assert": "退出码 0 + token 值相等（文档契约点 grep）",
+      "actual": "DOC_READ_TIME=1; DOC_CANONICAL_KEYS=1; DOC_SORT_FORMULA=1; DOC_FRONTPAGE_HOT=1; DOC_UI_SAME_SOURCE=1; DOC_UI_HINT=1; DOC_STALE_CLAIM=0",
+      "expected": "DOC_READ_TIME=1、DOC_CANONICAL_KEYS=1、DOC_SORT_FORMULA=1、DOC_FRONTPAGE_HOT=1、DOC_UI_SAME_SOURCE=1、DOC_UI_HINT=1、DOC_STALE_CLAIM=0",
+      "negative": "文档仍把「pricing.tiers 最小正值」当唯一取价口径且不提读时计算 → FAIL",
+      "negative_result": "未触发：DOC_STALE_CLAIM=0（旧「历史写入可能为分——勿用于金额计算」口径已不再作为展示口径），读时计算/canonical 键集/排序公式/首页即时生效/UI 同源/配置页提示六项均为 1。",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "`bash scripts/verify-3181.sh r10`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R10-pc-hint.txt"
+      ],
+      "assert": "退出码 0 + token 值相等 + PC 构建/ESLint 退出码 0",
+      "actual": "PC_HINT=1; PC_HOT_EFFECT=1; PC_ORDER_FROZEN=1; PC_BUILD_EXIT=0; PC_ESLINT_EXIT=0",
+      "expected": "PC_HINT=1、PC_HOT_EFFECT=1、PC_ORDER_FROZEN=1、PC_BUILD_EXIT=0、PC_ESLINT_EXIT=0",
+      "negative": "提示缺失（缺「已创建订单不受影响」）或页面新增自写价格计算 → FAIL",
+      "negative_result": "未触发：三要素齐备（在售 / 立即影响 / 已创建订单）；自写价格计算负例守卫 PC_SELF_CALC=0。",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "`bash scripts/verify-3181.sh r11`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3181/R11-regression.txt"
+      ],
+      "assert": "退出码 0 + token 值相等 + 用例族/构建/冒烟/lint 退出码 0",
+      "actual": "REG_SUITE_EXIT=0; BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0; ESLINT_EXIT=0; JS_ROUND_PARITY=1",
+      "expected": "REG_SUITE_EXIT=0、BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0、ESLINT_EXIT=0、JS_ROUND_PARITY=1",
+      "negative": "既有 #2451 键锁 / #1750 分契约 / #2579 导出金额回归 → FAIL",
+      "negative_result": "未触发：受影响用例族、go build ./...、编译冒烟、ESLint 退出码均为 0；JS_ROUND_PARITY=1（前端 roundYuanHalfUpTwo 与 SQL ROUND(...,2) 在夹具边界行一致）。",
+      "pass": true
+    }
+  ]
+}
