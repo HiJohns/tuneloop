@@ -241,6 +241,46 @@ func (f *permFixture3178) seedMember(t *testing.T, memberUserID string) {
 	}).Error)
 }
 
+// seedOtherTenantMember3178 seeds a second merchant tenant with its own site,
+// organization and active member. The R1 negative case addresses this member
+// from the first tenant's administrator: the org must never be derived from it
+// (cross-tenant customer-permission write, audit Bug 1).
+func (f *permFixture3178) seedOtherTenantMember3178(t *testing.T) (orgID, localID, iamSub string) {
+	t.Helper()
+	otherTenantID := uuid.NewString()
+	otherSiteID := uuid.NewString()
+	orgID = uuid.NewString()
+	localID = uuid.NewString()
+	iamSub = testfixtures.UniqueIAMSub("p3178x")
+
+	testfixtures.SeedTenantFK(t, f.db, otherTenantID)
+	require.NoError(t, f.db.Create(&models.Site{
+		ID: otherSiteID, TenantID: otherTenantID, OrgID: orgID,
+		Name: "S3178other", Type: "direct", Status: "active",
+	}).Error)
+	require.NoError(t, f.db.Create(&models.User{
+		ID:       localID,
+		IAMSub:   iamSub,
+		TenantID: otherTenantID,
+		OrgID:    orgID,
+		Username: "o3178-" + uuid.NewString()[:8],
+		Name:     "Other Tenant 3178",
+		Email:    "o3178-" + uuid.NewString()[:8] + "@example.com",
+		Role:     "site_member",
+		Status:   "active",
+	}).Error)
+	require.NoError(t, f.db.Create(&models.SiteMember{
+		ID:       uuid.NewString(),
+		TenantID: otherTenantID,
+		SiteID:   otherSiteID,
+		UserID:   localID,
+		Role:     "site_member",
+		Roles:    []string{"site_member"},
+		Status:   "active",
+	}).Error)
+	return orgID, localID, iamSub
+}
+
 // seedSoftDeletedUser3178 seeds a principal row that satisfies the
 // site_members.user_id foreign key while staying invisible to lookups that filter
 // `deleted_at IS NULL`. Its iam_sub is left empty so the shared resolver
@@ -378,13 +418,46 @@ func TestSetUserPermissions3178IAMSubjectAndOrg(t *testing.T) {
 		ok = 0
 	}
 
+	// 审计 Bug 1 负例（同一用例内，不改合同 token、不新增矩阵行）：路径参数指向
+	// **他租户**的 users 行时，不得用他租户成员的组织覆盖 IAM 写目标。组织必须仍是
+	// 调用者 org（修前行为），由 IAM 对「本租户 org + 未知主体」报 404 → 500/50000。
+	// 修前红：org 命中他租户组织（跨租户客户权限写）。
+	// 合同 token 取自本负例之前的计数（负例会向调用者 org 追加一次请求）。
+	subIAMSubHits := iam.countSubject(iamSub)
+	subLocalHits := iam.countSubject(localID)
+	orgUserHits := iam.countOrg(f.siteOrg)
+	orgAdminHits := iam.countOrg(callerOrg)
+
+	otherOrg, otherLocalID, _ := f.seedOtherTenantMember3178(t)
+	iam.setCusPermStatus(http.StatusNotFound)
+	crossW := putPerm3178(t, r, otherLocalID)
+	crossResp := decodePerm3178(t, crossW)
+
+	crossTenantOK := 1
+	if !assert.Equal(t, http.StatusInternalServerError, crossW.Code, crossW.Body.String()) {
+		crossTenantOK = 0
+	}
+	if !assert.Equal(t, 50000, crossResp.Code) {
+		crossTenantOK = 0
+	}
+	if !assert.Equal(t, 1, iam.countOrg(callerOrg), "cross-tenant path id must keep the caller org") {
+		crossTenantOK = 0
+	}
+	if !assert.Equal(t, 0, iam.countOrg(otherOrg), "org must never be derived from another tenant's member") {
+		crossTenantOK = 0
+	}
+	if crossTenantOK == 0 {
+		ok = 0
+	}
+
 	fmt.Printf("R1_STATUS=%d\n", w.Code)
 	fmt.Printf("R1_CODE=%d\n", resp.Code)
-	fmt.Printf("R1_SUBJECT_IS_IAMSUB=%d\n", iam.countSubject(iamSub))
-	fmt.Printf("R1_SUBJECT_IS_LOCAL=%d\n", iam.countSubject(localID))
-	fmt.Printf("R1_ORG_IS_USER=%d\n", iam.countOrg(f.siteOrg))
-	fmt.Printf("R1_ORG_IS_ADMIN=%d\n", iam.countOrg(callerOrg))
+	fmt.Printf("R1_SUBJECT_IS_IAMSUB=%d\n", subIAMSubHits)
+	fmt.Printf("R1_SUBJECT_IS_LOCAL=%d\n", subLocalHits)
+	fmt.Printf("R1_ORG_IS_USER=%d\n", orgUserHits)
+	fmt.Printf("R1_ORG_IS_ADMIN=%d\n", orgAdminHits)
 	fmt.Printf("R1_LOCAL_UPDATED=%d\n", localUpdated)
+	fmt.Printf("R1_CROSS_TENANT_OK=%d\n", crossTenantOK)
 	fmt.Printf("R1_OK=%d\n", ok)
 }
 
@@ -498,6 +571,12 @@ func TestSetUserPermissions3178LegacyIAMSubPath(t *testing.T) {
 	w := putPerm3178(t, r, iamSub)
 	resp := decodePerm3178(t, w)
 
+	// Capture the contract values before the second (audit Risk 1) scenario, which
+	// also writes to the same site org; the R4 tokens must stay 1/1/200.
+	status := w.Code
+	subjectHits := iam.countSubject(iamSub)
+	orgHits := iam.countOrg(f.siteOrg)
+
 	ok := 1
 	if !assert.Equal(t, http.StatusOK, w.Code, w.Body.String()) {
 		ok = 0
@@ -505,21 +584,59 @@ func TestSetUserPermissions3178LegacyIAMSubPath(t *testing.T) {
 	if !assert.Equal(t, 20000, resp.Code) {
 		ok = 0
 	}
-	if !assert.Equal(t, 1, iam.countSubject(iamSub), "legacy iam_sub path is the IAM subject as-is") {
+	if !assert.Equal(t, 1, subjectHits, "legacy iam_sub path is the IAM subject as-is") {
 		ok = 0
 	}
 	if !assert.Equal(t, 0, iam.countSubject(otherLocalID), "must not rewrite the subject to a local id") {
 		ok = 0
 	}
-	if !assert.Equal(t, 1, iam.countOrg(f.siteOrg), "org must be derived from the row matched by iam_sub") {
+	if !assert.Equal(t, 1, orgHits, "org must be derived from the row matched by iam_sub") {
 		ok = 0
 	}
 	if !assert.Equal(t, 0, iam.countOrg(callerOrg)) {
 		ok = 0
 	}
 
-	fmt.Printf("R4_STATUS=%d\n", w.Code)
-	fmt.Printf("R4_SUBJECT_IS_INPUT=%d\n", iam.countSubject(iamSub))
-	fmt.Printf("R4_ORG_IS_USER=%d\n", iam.countOrg(f.siteOrg))
+	// 审计 Risk 1（同一用例内）：历史形态 + users.org_id 缺失（nil UUID）时，
+	// effectiveOrgID 的 membership 回退按 users.id 查不到 iam_sub 键的成员行；
+	// 必须用路径参数（= iam_sub）补一次派生，否则会假阴性报 40002 账号归属缺失。
+	// 重新初始化夹具（truncate）以免与上一个占位行的空 iam_sub 触发唯一约束。
+	f2 := setupPerm3178(t)
+	nilOrgLocalID := uuid.NewString()
+	nilOrgSub := uuid.NewString()
+	f2.seedUser(t, nilOrgLocalID, nilOrgSub, nilUUIDLiteral)
+	f2.seedSoftDeletedUser3178(t, nilOrgSub)
+	f2.seedMember(t, nilOrgSub)
+
+	callerOrg2 := uuid.NewString()
+	require.NotEqual(t, callerOrg2, f2.siteOrg)
+	r2 := newPermRouter3178(t, f2.db, f2.tenantID, callerOrg2, permAdminBits3178())
+	w2 := putPerm3178(t, r2, nilOrgSub)
+	resp2 := decodePerm3178(t, w2)
+
+	legacyNilOrgOK := 1
+	if !assert.Equal(t, http.StatusOK, w2.Code, w2.Body.String()) {
+		legacyNilOrgOK = 0
+	}
+	if !assert.Equal(t, 20000, resp2.Code) {
+		legacyNilOrgOK = 0
+	}
+	if !assert.Equal(t, 1, iam.countSubject(nilOrgSub), "legacy iam_sub subject must be used as-is") {
+		legacyNilOrgOK = 0
+	}
+	if !assert.Equal(t, 1, iam.countOrg(f2.siteOrg), "org must be derived from the iam_sub membership row") {
+		legacyNilOrgOK = 0
+	}
+	if !assert.Equal(t, 0, iam.countOrg(callerOrg2), "org must not fall back to the caller's org") {
+		legacyNilOrgOK = 0
+	}
+	if legacyNilOrgOK == 0 {
+		ok = 0
+	}
+
+	fmt.Printf("R4_STATUS=%d\n", status)
+	fmt.Printf("R4_SUBJECT_IS_INPUT=%d\n", subjectHits)
+	fmt.Printf("R4_ORG_IS_USER=%d\n", orgHits)
+	fmt.Printf("R4_LEGACY_NIL_ORG_OK=%d\n", legacyNilOrgOK)
 	fmt.Printf("R4_OK=%d\n", ok)
 }

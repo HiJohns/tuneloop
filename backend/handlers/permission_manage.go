@@ -112,6 +112,7 @@ type setUserPermReq struct {
 
 func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 	userID := c.Param("id")
+	tenantID := middleware.GetTenantID(c.Request.Context())
 	orgID := middleware.GetOrgID(c.Request.Context())
 	adminCusPerm := middleware.GetCusPerm(c.Request.Context())
 
@@ -142,8 +143,17 @@ func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 	// 唯一能调用本端点的 merchant_admin 的 oid 是商户根组织，而成员的登录组织是
 	// 网点组织：写到调用者组织会 404，或落在 role=member 影子关系上静默无效。
 	orgSrc := "admin"
-	if target := h.permissionTargetUser(userID); target.ID != "" {
+	if target, matchedByIAMSub := h.permissionTargetUser(tenantID, userID); target.ID != "" {
 		resolvedOrg, orgErr := effectiveOrgID(h.db, c.Request.Context(), &target)
+		if orgErr == nil && resolvedOrg == "" && matchedByIAMSub {
+			// 审计 Risk 1：历史形态的成员行以 iam_sub 为键
+			// （site_members.user_id = iam_sub），effectiveOrgID 的 membership
+			// 回退按 user.ID 查不到它；把路径参数（= iam_sub）一并当作成员键
+			// 补一次派生，避免「有 membership 却报归属缺失」的假阴性。
+			legacyTarget := target
+			legacyTarget.ID = userID
+			resolvedOrg, orgErr = effectiveOrgID(h.db, c.Request.Context(), &legacyTarget)
+		}
 		if orgErr != nil {
 			log.Printf("[SetUserPermissions] ERROR: resolve org for user=%s: %v", userID, orgErr)
 			// 文案沿用既有 50000 前缀（#2771：用户可见 message 不得新增纯 ASCII 文案）。
@@ -167,7 +177,6 @@ func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 		return
 	}
 
-	tenantID := middleware.GetTenantID(c.Request.Context())
 	if err := h.db.Exec("UPDATE site_members SET cus_perm_codes = ? FROM sites WHERE site_members.site_id = sites.id AND sites.tenant_id = ? AND site_members.user_id = ?", pq.Array(req.CusPermCodes), tenantID, userID).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update local cache: " + err.Error()})
 		return
@@ -176,21 +185,42 @@ func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "permissions updated, will take effect on next login"})
 }
 
-// permissionTargetUser 按路径参数取目标成员行（#3178 D5）。
+// permissionTargetUser 按路径参数取**调用者租户内**的目标成员行（#3178 D5）。
 //
 // 路径参数既可能是本地 users.id，也可能是历史数据里的 iam_sub（列表 join 按
 // iam_sub 命中的那批）：两种形态都要能定位到目标行，才能派生该成员的归属组织。
-// 未知 id 返回零值，调用方保持既有行为（组织仍取调用者 org，由 IAM 报错）。
-func (h *PermissionManageHandler) permissionTargetUser(userID string) models.User {
+//
+// 必须先限定在调用者租户内（与 ListUsers / 本地 site_members 写入同一谓词：
+// 该用户在本租户有 active membership + sites.tenant_id = 调用者）：h.db 是启动期
+// 全局单例，tenantID 为空时自动租户作用域不会注入，未限定会命中**他租户**的
+// users 行，并用它派生出的组织覆盖 IAM 写目标 —— IAM 服务令牌按 org 直写成功，
+// 形成跨租户客户权限写，且本地写入被站点租户过滤而无痕迹。
+// 不在本租户或未知 id 返回零值，调用方保持既有行为（组织仍取调用者 org，由 IAM 报错）。
+//
+// matchedByIAMSub 表示命中来自 iam_sub 反查（历史键形态）：调用方据此把 iam_sub
+// 一并作为 membership 回退键（历史 site_members.user_id 存的是 iam_sub）。
+func (h *PermissionManageHandler) permissionTargetUser(tenantID, userID string) (models.User, bool) {
+	if tenantID == "" {
+		return models.User{}, false
+	}
+	inCallerTenant := func(tx *gorm.DB) *gorm.DB {
+		return tx.Where(`EXISTS (
+			SELECT 1 FROM site_members sm
+			JOIN sites s ON s.id = sm.site_id
+			WHERE s.tenant_id = ?
+			  AND (sm.user_id = users.id OR (users.iam_sub <> '' AND sm.user_id::text = users.iam_sub))
+			  AND (sm.status = 'active' OR sm.status = '' OR sm.status IS NULL)
+		)`, tenantID)
+	}
 	var target models.User
-	if err := h.db.Where("id = ? AND deleted_at IS NULL", userID).First(&target).Error; err == nil {
-		return target
+	if err := inCallerTenant(h.db.Where("id = ? AND deleted_at IS NULL", userID)).First(&target).Error; err == nil {
+		return target, false
 	}
 	var byIAMSub models.User
-	if err := h.db.Where("iam_sub = ? AND deleted_at IS NULL", userID).First(&byIAMSub).Error; err == nil {
-		return byIAMSub
+	if err := inCallerTenant(h.db.Where("iam_sub = ? AND deleted_at IS NULL", userID)).First(&byIAMSub).Error; err == nil {
+		return byIAMSub, true
 	}
-	return models.User{}
+	return models.User{}, false
 }
 
 type setUserRoleReq struct {
