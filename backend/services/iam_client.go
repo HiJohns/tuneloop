@@ -807,6 +807,20 @@ type CreateUserResult struct {
 	ExistingUsers []ExistingUserInfo `json:"existing_users,omitempty"`
 }
 
+// isReusableIAMUserStatus reports whether an IAM account may be returned as the
+// existing account of a create-or-get (#3168 B4). `inactive` (IAM DeleteUser with
+// mark_deleted) and `deleted` (self-cancel terminal state) are tombstones: the
+// identity must be re-created, not reused — matching the local conflict scan in
+// handlers/user_staff.go, which already skips both.
+func isReusableIAMUserStatus(status string) bool {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "inactive", "deleted":
+		return false
+	default:
+		return true
+	}
+}
+
 // scanUserConflicts matches a CreateUserRequest against the full IAM account
 // list. It is shared by the pre-create conflict check and the post-409 re-parse
 // so the two paths can never drift (#3136 D5).
@@ -825,6 +839,12 @@ func scanUserConflicts(allUsers []User, req *CreateUserRequest) (*CreateUserResu
 	phoneToUser := make(map[string]*User)
 	for i := range allUsers {
 		u := &allUsers[i]
+		// #3168 B4: cancelled / deactivated accounts are tombstones, never a
+		// reusable identity. Returning them made "re-register after self-cancel"
+		// resolve to the dead account (same口径 as user_staff.go's conflict scan).
+		if !isReusableIAMUserStatus(u.Status) {
+			continue
+		}
 		if u.Email != "" {
 			emailToUser[u.Email] = u
 		}
@@ -861,6 +881,9 @@ func scanUserConflicts(allUsers []User, req *CreateUserRequest) (*CreateUserResu
 	if req.Username != "" {
 		for i := range allUsers {
 			u := &allUsers[i]
+			if !isReusableIAMUserStatus(u.Status) {
+				continue
+			}
 			if u.Username == req.Username {
 				addConflict(u, "username")
 				break

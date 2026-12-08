@@ -1,0 +1,14 @@
+# build=1.0.20fe5bb89f99 # commit=20fe5bb89f9998bb932bcb8bd374a52eed34833a # dirty=false
+# FIX_REF=20fe5bb89f9998bb932bcb8bd374a52eed34833a
+# #3193 R3：未提及 overdue 不写不删（无隐式删除）
+# UNMENTIONED --- PASS: TestRentBatchUnmentionedOverdueKept3193 (0.83s)
+# UNMENTIONED PASS
+# UNMENTIONED ok  	tuneloop-backend/handlers	1.369s
+# go test ./handlers -run '^TestRentBatchUnmentionedOverdueKept3193$' exit=0
+# OK UNM_UPDATED=1
+# OK UNM_OVERRIDE_OVERDUE=33
+# OK UNM_PRICING_OVERDUE_ABSENT=1
+UNM_UPDATED=1
+UNM_OVERRIDE_OVERDUE=33
+UNM_PRICING_OVERDUE_ABSENT=1
+RESULT: PASS

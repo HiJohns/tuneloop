@@ -1,17 +1,17 @@
 package handlers
 
-// #2315 / #2519：批量设价的显式字段语义。
+// #2315 / #2519 / #3183：批量设价的字段语义。
 //
-// #2315 原用例锁定「`overrides.overdue_daily_fee` 生效」，但 #2519 Rev.5 明确**废弃**
-// `overrides` 入参（D11）：批量设价只认 base_daily_rate / overdue_daily_fee / deposit
-// 三个显式字段，其余（含 legacy overrides）→ failed[] reason=no_fields。
+// #2315 原用例锁定「`overrides.overdue_daily_fee` 生效」；#2519 Rev.5 改为三个显式
+// 字段并**废弃** `overrides`（D11）；#3183 又因预生产「改价提示成功但数值不变」事故
+// **翻转**回兼容语义：`overrides` 重新被消费（展开为显式字段 + `WARN:LEGACY_OVERRIDES`）。
 //
-// 因此本文件保留 #2315 的业务意图（逾期日租金仍可设置），断言从 legacy overrides 改为
-// 显式字段，并新增「legacy overrides 被拒绝」的负例（R13）。
+// 因此本文件保留 #2315 的业务意图（逾期日租金仍可设置），主体断言使用显式字段；
+// R13 由「legacy overrides 被拒绝」翻转为「legacy overrides 被接受并落库」。
 //
 // Evidence rows: R5（日租金）、R6（逾期）、R7（押金含显式 0）、R8（三字段 + 部分失败）、
-// R13（legacy overrides 拒绝）。金额口径：入参/`pricing` JSONB 为元，列为分；
-// pricing-v2 返回分（日租/押金断言用分，逾期按 plan 语义断言元）。
+// R13（legacy overrides 兼容，翻转后）。金额口径：入参/`pricing` JSONB 为元，列为分；
+// pricing-v2 返回分。
 
 import (
 	"bytes"
@@ -254,31 +254,39 @@ func TestBatchSetInstrumentPricing_MultiFieldPartialFail_2519(t *testing.T) {
 	require.Empty(t, overrides, "all three overrides must be cleared")
 }
 
-// R13：legacy `overrides` 入参已废弃 —— 只传 overrides → no_fields，定价不变。
-func TestBatchSetInstrumentPricing_LegacyOverridesRejected_2519(t *testing.T) {
+// R13（#3183 翻转）：legacy `overrides` 入参重新被消费 —— 只传 overrides 也会落库。
+//
+// #2519 D11 曾断言「只传 overrides → no_fields、不落库」，而 #3183 事故的成因正是这条
+// 语义：旧前端包只提交 overrides，新后端静默丢弃后仍返回 `updated:1`（当 payload 里
+// 同时有显式字段时）或 `no_fields`（只有 overrides 时）。Issue 决策锁定 1 因此保留
+// overrides 兼容层（`overrides.daily_rent/overdue_daily_fee/deposit` → 显式字段），
+// 由 `pricing_legacy_overrides_3183_test.go` 的 R1/R2/R6 与本节共同锁定。
+func TestBatchSetInstrumentPricing_LegacyOverridesAccepted3183(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	testutil.SetDB(t, db)
 	tenantID := uuid.NewString()
 	id := seedPricedInstrument2519(t, db, tenantID, "PRC-2519-LEGACY", `{"daily_rent":100}`, `{}`)
 	r := pricingRouter2519(tenantID)
 
+	warnLog := captureWarnLog3183(t)
+
 	resp := putBatchPricing2519(t, r, []map[string]interface{}{
 		{"id": id, "overrides": map[string]interface{}{"overdue_daily_fee": 15}},
 	})
 	require.EqualValues(t, 20000, resp.Code)
 
+	pricing := pricingJSON2519(t, db, id)
 	overrides := overrideKeys2519(t, db, id)
 	v2 := pricingV2_2519(t, r, id)
-	reason := ""
-	if len(resp.Data.Failed) == 1 {
-		reason = resp.Data.Failed[0].Reason
-	}
+	warnLines := len(legacyWarnLines3183(warnLog))
 
-	fmt.Printf("R13 STATUS=%d UPDATED=%d FAILED=%d FAILED_REASON=%s OVERRIDES_STORED=%d PRICING_V2_OVERDUE=%.0f\n",
-		resp.Code, resp.Data.Updated, len(resp.Data.Failed), reason, len(overrides), v2["overdue_daily_fee"])
-	assert.Equal(t, 0, resp.Data.Updated)
-	require.Equal(t, 1, len(resp.Data.Failed))
-	assert.Equal(t, "no_fields", reason)
-	assert.Empty(t, overrides, "legacy overrides must not be stored")
-	assert.EqualValues(t, 0, v2["overdue_daily_fee"])
+	fmt.Printf("R13 STATUS=%d UPDATED=%d FAILED=%d OVERRIDES_STORED=%d PRICING_OVERDUE=%.0f PRICING_V2_OVERDUE=%.0f LEGACY_WARN=%d\n",
+		resp.Code, resp.Data.Updated, len(resp.Data.Failed), len(overrides), pricing["overdue_daily_fee"],
+		v2["overdue_daily_fee"], warnLines)
+	assert.Equal(t, 1, resp.Data.Updated, "legacy overrides must be expanded, not rejected")
+	require.Empty(t, resp.Data.Failed)
+	assert.EqualValues(t, 15, pricing["overdue_daily_fee"])
+	assert.Empty(t, overrides, "expanded keys must not linger in pricing_overrides")
+	assert.EqualValues(t, 1500, v2["overdue_daily_fee"], "pricing-v2 returns cents")
+	assert.Equal(t, 1, warnLines, "compat layer must be observable")
 }

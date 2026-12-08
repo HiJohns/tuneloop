@@ -1,0 +1,22 @@
+# build=1.0.d19c1d6d8ecf # commit=d19c1d6d8ecfdb42470166282a32996e74ed8f25 # dirty=false
+# FIX_REF=d19c1d6d8ecfdb42470166282a32996e74ed8f25
+# #3179 R3：历史 iam_sub 形态行不丢失、不重复（返回本地 users.id，夹具自证 legacy_only=1）
+# LIST --- PASS: TestPermissionListMembers3179 (1.06s)
+# LIST     --- PASS: TestPermissionListMembers3179/R3_legacy_iamsub_row (1.06s)
+# LIST PASS
+# LIST ok  	tuneloop-backend/handlers	1.821s
+# go test ./handlers -run 'TestPermissionListMembers3179/R3_legacy_iamsub_row' exit=0
+# OK R3_STATUS=200
+# OK R3_LEGACY_ONLY_ROWS=1
+# OK R3_TOTAL=1
+# OK R3_LIST_LEN=1
+# OK R3_USER_ID_IS_LOCAL=1
+# OK R3_USER_ID_IS_IAMSUB=0
+R3_STATUS=200
+R3_LEGACY_ONLY_ROWS=1
+R3_TOTAL=1
+R3_LIST_LEN=1
+R3_USER_ID_IS_LOCAL=1
+R3_USER_ID_IS_IAMSUB=0
+R3_OK=1
+RESULT: PASS

@@ -1,0 +1,23 @@
+# build=1.0.00293d15a01d # commit=00293d15a01d2d1f488015bd052457f89290e3a8 # dirty=false
+# FIX_REF=00293d15a01d2d1f488015bd052457f89290e3a8
+# GOTOOLCHAIN=go1.25.0
+# #3176 R4：边界（iam_sub == 本地 id / iam_sub 为空回退本地 id）
+# R4 --- PASS: TestConfirm3176SubjectFallback (1.49s)
+# R4     --- PASS: TestConfirm3176SubjectFallback/equal_id_and_iam_sub (0.79s)
+# R4     --- PASS: TestConfirm3176SubjectFallback/empty_iam_sub_falls_back (0.70s)
+# R4 PASS
+# R4 ok  	tuneloop-backend/handlers	2.272s
+# R4 guard: TESTS_EXECUTED=3
+# R4 guard: TESTS_PASSED=3
+# R4 guard: TESTS_SKIPPED=0
+# R4 guard: ZERO_CASE_GUARD=PASS
+# R4 guard: GUARD_LOG_MODE=verbose
+# OK R4_EQUAL_STATUS=200
+# OK R4_EQUAL_SUBJECT_IS_EXPECTED=1
+# OK R4_EMPTY_STATUS=200
+# OK R4_EMPTY_FALLBACK_LOCAL=1
+R4_EQUAL_STATUS=200
+R4_EQUAL_SUBJECT_IS_EXPECTED=1
+R4_EMPTY_STATUS=200
+R4_EMPTY_FALLBACK_LOCAL=1
+RESULT: PASS

@@ -560,6 +560,8 @@ func UpdateTransitSiteMemberRole(c *gin.Context) {
 // RemoveTransitSiteMember removes a member from a transit site.
 // #1935 audit Bug2: 删除条件必须限定站点归属（此前仅按 member_id 全表删除，
 // 可越站删除任意网点成员）；unbind 失败按 site_member.go 同构策略 log 后继续。
+// #3177：IAM 主体取 users.iam_sub（与同文件改角色同口径）；本地 id ≠ iam_sub 时
+// 旧实现把本地 UUID 当 IAM 主体 → IAM 404 → 静默残留组织关系。
 func RemoveTransitSiteMember(c *gin.Context) {
 	siteID := c.Param("id")
 	userID := c.Param("user_id")
@@ -580,8 +582,12 @@ func RemoveTransitSiteMember(c *gin.Context) {
 		iamClient := services.NewIAMClient()
 		memberToken := services.ExtractUserToken(c)
 		operatorID := middleware.GetUserID(c.Request.Context())
-		if err := iamClient.UnbindUserFromOrganizationWithToken(memberToken, member.UserID, site.OrgID, operatorID); err != nil {
-			log.Printf("[RemoveTransitSiteMember] IAM UnbindUser failed for user %s from org %s: %v", member.UserID, site.OrgID, err)
+		// #3177 D2：unbind 主体必须是 IAM sub（本地删除条件仍用路径参数 user_id）。
+		iamSubject := resolveIAMSub(db, member.UserID)
+		log.Printf("[RemoveTransitSiteMember] IAM unbind: local=%s iam=%s org=%s", member.UserID, iamSubject, site.OrgID)
+		if err := iamClient.UnbindUserFromOrganizationWithToken(memberToken, iamSubject, site.OrgID, operatorID); err != nil {
+			// #3177 D3：best-effort 保持（#1935 口径），但日志必须带解析前后两个 id。
+			log.Printf("[RemoveTransitSiteMember] IAM UnbindUser failed: local=%s iam=%s org=%s: %v", member.UserID, iamSubject, site.OrgID, err)
 		}
 	}
 

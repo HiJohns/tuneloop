@@ -1,0 +1,20 @@
+# build=1.0.d19c1d6d8ecf # commit=d19c1d6d8ecfdb42470166282a32996e74ed8f25 # dirty=false
+# FIX_REF=d19c1d6d8ecfdb42470166282a32996e74ed8f25
+# #3179 R2：本地 id == iam_sub 的既有账号仍被列出且只出现一次（回归）
+# LIST --- PASS: TestPermissionListMembers3179 (0.87s)
+# LIST     --- PASS: TestPermissionListMembers3179/R2_equal_id_regression (0.87s)
+# LIST PASS
+# LIST ok  	tuneloop-backend/handlers	1.436s
+# go test ./handlers -run 'TestPermissionListMembers3179/R2_equal_id_regression' exit=0
+# OK R2_STATUS=200
+# OK R2_CODE=20000
+# OK R2_TOTAL=1
+# OK R2_LIST_LEN=1
+# OK R2_USER_ID_MATCHES=1
+R2_STATUS=200
+R2_CODE=20000
+R2_TOTAL=1
+R2_LIST_LEN=1
+R2_USER_ID_MATCHES=1
+R2_OK=1
+RESULT: PASS

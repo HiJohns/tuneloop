@@ -22,7 +22,9 @@ const ACTION_PROMPTS = ['请眨眨眼', '请左右转头', '请张嘴', '请微�
 
 export default function FaceVerify() {
   const [status, setStatus] = useState('')
-  const [hasIdPhoto, setHasIdPhoto] = useState(false)
+  // #3160: 证件照状态三态——'unknown'（取数失败/未返回）不得折叠为 'no'，
+  // 否则取数失败会伪装成「没上传证件照」，把用户引去做与真实状态无关的操作。
+  const [idPhotoState, setIdPhotoState] = useState('unknown')
   const [loading, setLoading] = useState(true)
   const [cameraErr, setCameraErr] = useState('')
   // Phase: idle → photo_done → recording → blink → uploading → fail(保留素材可重试)
@@ -89,16 +91,27 @@ export default function FaceVerify() {
       const r = await resp.json()
       if (r.code === 20000) {
         setStatus(r.data.id_verify_status || '')
-        setHasIdPhoto(!!(r.data.id_photo_front || r.data.id_photo_back || r.data.id_photo_other))
+        // #3160: 三态——取到数据才判定「有/无」，不得让失败态落进 'no'。
+        setIdPhotoState((r.data.id_photo_front || r.data.id_photo_back || r.data.id_photo_other) ? 'yes' : 'no')
         // #2109: 预填自动核身姓名/证号（已有则带出，可修改）
         if (r.data.real_name) setAutoName(prev => prev || r.data.real_name)
         if (r.data.id_card_no) setAutoIdCard(prev => prev || r.data.id_card_no)
+      } else {
+        setIdPhotoState('unknown')
       }
     } catch {
+      // #3160: 取数失败 → 'unknown'（独立于 'no'），页面给「加载失败，请重试」+ 重试入口。
+      setIdPhotoState('unknown')
       dialog.toast('加载失败，请重试')
     } finally {
       setLoading(false)
     }
+  }
+
+  // #3160: 状态加载失败的重试入口——重取 /users/me 后按真实状态恢复核心流程。
+  const retryFetchStatus = () => {
+    setLoading(true)
+    fetchStatus()
   }
 
   useEffect(() => { fetchStatus() }, [])
@@ -549,7 +562,24 @@ export default function FaceVerify() {
         </View>
       )
     }
-    if (!hasIdPhoto) {
+    if (idPhotoState === 'unknown') {
+      // #3160: 取数失败 ≠ 没上传证件照。必须显式说明「加载失败」并给重试入口，
+      // 绝不渲染「请先上传身份证」（那会把用户引去做与真实状态无关的操作）。
+      return (
+        <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
+          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600' }}>加载失败，请重试</Text>
+          <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>暂时无法获取实名与证件照状态，请检查网络后重试。</Text>
+          <View
+            data-testid="face-verify-retry"
+            onClick={retryFetchStatus}
+            style={{ marginTop: 8 }}
+          >
+            <Text style={{ fontSize: 13, color: '#d97706', fontWeight: '600', textDecorationLine: 'underline' }}>重试 ›</Text>
+          </View>
+        </View>
+      )
+    }
+    if (idPhotoState === 'no') {
       return (
         <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
           <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600' }}>⚠️ 请先上传身份证或学生证照片</Text>
@@ -581,7 +611,8 @@ export default function FaceVerify() {
   // ---- weapp: full-screen camera mode ----
   if (env.isMiniProgram) {
     // Status-only modes: don't show camera
-    if (loading || status === 'verified' || !hasIdPhoto || status === 'pending_review') {
+    // #3160: unknown（取数失败）也走静态卡片——没有确定状态就不得渲染相机。
+    if (loading || status === 'verified' || idPhotoState !== 'yes' || status === 'pending_review') {
       return (
         <View style={{ minHeight: '100vh', backgroundColor: '#f4f4f5' }}>
           <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
@@ -864,7 +895,7 @@ export default function FaceVerify() {
         <View onClick={goToProfile} style={{ padding: 12, backgroundColor: '#f4f4f5', borderRadius: 8, marginBottom: 12, display: 'flex', alignItems: 'center' }}>
           <Text style={{ fontSize: 12, color: '#71717a' }}>暂不实名认证？前往退出登录</Text>
         </View>
-        {!loading && status !== 'verified' && hasIdPhoto && status !== 'pending_review' && (
+        {!loading && status !== 'verified' && idPhotoState === 'yes' && status !== 'pending_review' && (
           <View>
             <View style={{ padding: 12, backgroundColor: '#f4f4f5', borderRadius: 8, marginBottom: 12 }}>
               <Text style={{ fontSize: 12, color: '#6b7280' }}>

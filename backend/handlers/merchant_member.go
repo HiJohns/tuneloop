@@ -463,9 +463,11 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 		}
 		// #2788 D2：bind 被排队（pending 账号）时 IAM 未建关系，模板分配必然 404
 		// → 顺延为 deferred_roles + WARN，不计入 role_errors。
-		queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, userID, bindOrg, iamRole, operatorID)
+		// #3175：IAM 主体取 users.iam_sub（本地 id ≠ IAM id 的账号直接传本地 id 会 502）。
+		iamUserID := resolveIAMSub(db, userID)
+		queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, iamUserID, bindOrg, iamRole, operatorID)
 		if err != nil {
-			log.Printf("[MerchantAddMember] IAM BindUser failed for user %s to org %s: %v", userID, bindOrg, err)
+			log.Printf("[MerchantAddMember] IAM BindUser failed for local=%s iam=%s to org %s: %v", userID, iamUserID, bindOrg, err)
 			bindErrors = append(bindErrors, gin.H{
 				"user_id": userID,
 				"error":   err.Error(),

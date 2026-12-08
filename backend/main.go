@@ -754,6 +754,8 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				userOptionalAuth.POST("/user/orders", userRentalHandler.CreateOrder)
 				// #2031 A: 本人自助获得顾客身份（禁止管理员代挂；无组织创建）
 				userOptionalAuth.POST("/user/register-as-customer", handlers.RegisterAsCustomer)
+				// #3168 S1: 顾客自助注销（软删 + IAM 终态 + 微信解绑 + 核身批次作废）
+				userOptionalAuth.POST("/user/account/cancel", handlers.NewAccountCancelHandler().CancelAccount)
 				// #2031 邀请制自助加入：本人用邀请码把员工身份加到自己的账户
 				userOptionalAuth.POST("/user/accept-invite", handlers.AcceptInvite)
 				userOptionalAuth.GET("/user/invitations/pending", handlers.ListMyPendingInvitations)

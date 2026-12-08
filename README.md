@@ -145,6 +145,27 @@ frontend-mobile:
 - PostgreSQL 14+
 - 微信开发者工具（用于 weapp 预览和调试）
 
+### 环境初始化（新克隆第一步）
+
+克隆仓库后**先**执行（注意是全局仓的绝对路径——首次初始化前，仓库内的 `scripts/prepare.sh` 并不存在）：
+
+```bash
+bash ~/.config/opencode/scripts/prepare.sh
+```
+
+它会重建三类**本机运行时软链**（目标指向本机 `~/.config/opencode/**`）：
+
+- 工作流脚本：`scripts/*.sh`（如 `find_issue.sh`、`opencode_gh.sh`、`prepare.sh`、`worktree-create.sh`、`worktree-guard.sh`、`cleanup-*.sh`）
+- 角色与指令文档：`prompts/instructions*.md`、`prompts/task-profiles.md`
+- 会话入口：`start.sh`
+
+这些软链**不随仓库分发**（已被 `.gitignore` 忽略，仓库只跟踪 2 个业务/跨仓软链）。因此：
+
+- `git pull` 后若发现上述工作流脚本「消失」或指向不存在路径，即为**未跑 prepare**；
+- 新增 prepare 软链时须同步 `.gitignore`，禁止 `git add -f` 把本机状态提交回仓库。
+
+前置条件：`~/.config/opencode` 已存在且包含 `scripts/` 与 `prompts/`（即已安装本工作流仓库）。
+
 ### WeChat Pay 配置
 
 **运行时一律为真实微信支付**（#1719 起模拟支付已移除，`WECHAT_PAY_MOCK_MODE` 不再生效）。支付页支持优惠码（OREZ 全免 / ENO 1%），金额由后端服务端重算。

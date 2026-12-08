@@ -89,3 +89,38 @@ cloud-mp-ecard-sdk-*.zip
 
 # 本机测试账号密码表（禁止入库）
 credentials.csv
+
+# prepare.sh 生成的本地运行时软链（#3195）
+# 这些路径是「每台机器跑 prepare.sh 后产生的本机状态」，目标指向本机 <家目录>/.config/opencode/**，
+# 不得提交；新克隆第一步执行 bash ~/.config/opencode/scripts/prepare.sh 重建。
+# 规则必须写成非目录型（#3024）：目录型规则既不匹配软链，也不匹配尚不存在的路径。
+# 口径来源：commit 3aa928746（chore: stop tracking local prepare.sh symlinks）。
+prompts/instructions.md
+prompts/task-profiles.md
+prompts/instructions.core.md
+prompts/instructions.work.md
+prompts/instructions.analyze.md
+prompts/instructions.review.md
+prompts/instructions.fixreview.md
+prompts/instructions.probe.md
+start.sh
+scripts/opencode_gh.sh
+scripts/prepare.sh
+scripts/find_issue.sh
+scripts/escalation_router.sh
+scripts/escalation_causes.sh
+scripts/worktree-create.sh
+scripts/worktree-guard.sh
+scripts/cleanup-worktrees.sh
+scripts/cleanup-all-worktrees.sh
+scripts/holdon.sh
+scripts/work_deps.sh
+scripts/node_id.sh
+scripts/need_more.sh
+scripts/dep_graph.sh
+scripts/parent_children.sh
+scripts/non_pipeline.sh
+scripts/check_unlabeled.sh
+scripts/check_agent_labels.sh
+scripts/prune_agent_labels.sh
+scripts/escalate_analysis.sh

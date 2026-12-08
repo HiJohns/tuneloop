@@ -233,6 +233,10 @@ export default function MerchantPricingConfig() {
           <p className="text-gray-500 text-sm mb-3">
             定义租赁天数区间和对应的折扣率。最后一行默认为"不限"，自动覆盖所有剩余天数。
           </p>
+          <p className="text-orange-600 text-sm mb-3">
+            提示：保存后立即影响本商户在售乐器的展示价（列表与详情同源，按当前配置实时重算），
+            无需逐件修改乐器价格；已创建订单的价格按创建时的快照冻结，不受本次配置改动影响。
+          </p>
           <Table
             columns={columns}
             dataSource={tiers}
