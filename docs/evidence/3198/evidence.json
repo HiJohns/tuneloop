@@ -4,6 +4,11 @@
   "build": "1.0.7d86feec4f21",
   "commit": "7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc",
   "dirty": false,
+  "plan_sha256": "8a303d3f585663596d9db42e6be91f36d61916bd57dc6d4466d307ab0fbac4a1",
+  "gate": {
+    "plan_sha256": "8a303d3f585663596d9db42e6be91f36d61916bd57dc6d4466d307ab0fbac4a1",
+    "report": "docs/evidence/3198/pre-ready-3198.json"
+  },
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
