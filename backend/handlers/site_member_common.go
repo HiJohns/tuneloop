@@ -419,9 +419,12 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 		if site.OrgID != "" {
 			// #2788 D2：bind 被排队（pending 账号）时 IAM 尚未建关系，
 			// 此时分配功能角色模板必然 404，改为顺延并记 WARN。
-			queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, userID, site.OrgID, iamRole, operatorID)
+			// #3175：IAM 主体必须取 users.iam_sub（本地 id 与 IAM id 不同的账号，
+			// 直接传本地 id 会 502 user or organization not found）。
+			iamUserID := resolveIAMSub(db, userID)
+			queued, err := iamClient.BindUserToOrganizationWithTokenDetailed(userToken, iamUserID, site.OrgID, iamRole, operatorID)
 			if err != nil {
-				log.Printf("[AddMember] IAM BindUser failed for user %s to org %s: %v", userID, site.OrgID, err)
+				log.Printf("[AddMember] IAM BindUser failed for local=%s iam=%s to org %s: %v", userID, iamUserID, site.OrgID, err)
 				res.BindErrors = append(res.BindErrors, gin.H{
 					"user_id": userID,
 					"error":   err.Error(),
