@@ -1,16 +1,16 @@
 {
   "issue": 3164,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3164/tmp/pre-ready-3164.6R8PJg/plan.md",
-  "plan_sha256": "7b2067253a384d4e41a6e70335ab368d79b29a03c88a5fbed99376663f8b0b7e",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3164/tmp/pre-ready-3164.UIVVKt/plan.md",
+  "plan_sha256": "65548adf432d7b9bed71664e59ff82fae461442f0187faabf69ea1aa07dea656",
   "config_sha": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
   "provenance": {
-    "build": "1.0.3aa1e7d92661",
-    "commit": "3aa1e7d926611ea13bf5376f5c618bd93089c028",
+    "build": "1.0.df2b39963a13",
+    "commit": "df2b39963a13aa0dd681dc915f88a8c88d2b2a8a",
     "dirty": false
   },
   "summary": "tmp/pre-ready-3164-summary.md",
-  "timestamp": "20261207-221202",
+  "timestamp": "20261208-015647",
   "checks": [
     {
       "id": "P1",
@@ -19,28 +19,28 @@
     },
     {
       "id": "P2",
-      "status": "FAIL",
-      "detail": "Work Summary does not cover the matrix:; row has no status cell: R1 模板生命周期与校验：草稿未启用 → 启用 → 同 scope 旧版自动停用；非 docx/超大/缺必需 token 全部显式 400; row has no status cell: R2 实例渲染确定性：占位符替换（含跨 run 拆分）、未知 token 保留、两次渲染 sha256 一致、首次生成即冻结模板版本与持久化; row has no status cell: R3 上传/审核状态机与幂等：上传 → pending_review；重复上传只一行；审核通过/驳回；通过后再传回 pending_review；越权/坏文件被拒; row has no status cell: R4 门禁：未 approved 禁止支付（PayOrder/PrepayOrder）与发货（UpdateShipping），均 403/40330；无适用模板/取消订单不拦；approved 后放行; row has no status cell: R5 PC 后台接线：模板管理页（上传/启用/停用/下载）、审核页（队列/通过/驳回原因）、路由与菜单权限；注入「无权限键」「未渲染驳回原因」朴素片段判红；eslint 零 error + vite build 通过; row has no status cell: R6 移动端 render：顾客/员工订单详情「担保协议」卡片、上传页控件、40330 页内对话框（禁全局跳转）；weapp 产物无原生 HTML 交互标签; row has no status cell: R7 文档与端点登记：api.md 记录 10 个新端点与 40330；ui.md 入口/状态/门禁文案；features.md 材料清单；cases/lease.md 步骤; row has no status cell: R8 pre-ready 门禁（静态 + 证据 + P13 远端 + P20 无全量痕迹 + P5 批次绑定）"
+      "status": "PASS",
+      "detail": "Work Summary covers all 8 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: api-path-check.md contract-check.md docs/evidence/3164/pre-ready-3164.json light-heavy.md plan-completeness.md verification-matrix.md"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
-      "status": "WARN",
-      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "commit must equal the latest fix commit 9f0736a2f11ef938d6cdad66f5b4f7ed5ce51744 (got: 3aa1e7d926611ea13bf5376f5c618bd93089c028); R8: assert does not match the plan contract; R8: artifact not found: docs/evidence/3164/pre-ready-3164.json"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 8 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "artifact missing: docs/evidence/3164/pre-ready-3164.json"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (8 artifacts)"
     },
     {
       "id": "P18",
@@ -65,7 +65,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 94d93ee is an ancestor of HEAD"
+      "detail": "claim-time base 7587f86 is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -79,23 +79,23 @@
     },
     {
       "id": "P22",
-      "status": "FAIL",
-      "detail": "E_ASCII_BASELINE_ATTRIBUTION branch_only_new_expr=1; BRANCH_ONLY_NEW_ASCII=0 NEW_EXPR=1 TRUNK_NEW_ASCII=1 PARSE_ERROR=0 base=94d93eebabb06e219812189ee36ccdb2f25a0a9f trunk=origin/develop"
+      "status": "PASS",
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=7587f8613255d4f4b9c564698c8f9432020dbf4e trunk=origin/develop"
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22 static checks failed (static checks run first)"
+      "status": "PASS",
+      "detail": "covered by gate wave board #2450 (local scope)"
     },
     {
       "id": "P6",
-      "status": "FAIL",
-      "detail": "changed files not declared in the plan (Architect approval required): backend/handlers/media_oss_backfill_test.go backend/handlers/payment_calculate.go backend/services/dual_storage.go backend/services/dual_storage_test.go backend/services/media_storage.go backend/services/oss_storage.go docs/evidence/3164/claim-base.json frontend-mobile/src/pages-weapp/agreement-sign/index.config.ts frontend-pc/src/services/api.js"
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
     },
     {
       "id": "P7",
-      "status": "FAIL",
-      "detail": "contract-affecting change requires '### 契约三向核对' (Plan/API, docs, handler/frontend)"
+      "status": "PASS",
+      "detail": "contract three-way section present"
     },
     {
       "id": "P8",
@@ -119,8 +119,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-3164: docs/evidence/3164/pre-ready-3164.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3164"
     }
   ]
 }

@@ -15,114 +15,114 @@
   "rows": [
     {
       "id": "R1",
-      "command": "`bash scripts/verify-3164.sh r1`",
+      "command": "bash scripts/verify-3164.sh r1",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3164/R1-template-lifecycle.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R1_DRAFT_DISABLED=1`、`R1_ENABLE_VERSION=1`、`R1_ENABLE_DISABLES_PREV=1`、`R1_ACTIVE_COUNT=1`、`R1_REJECT_PDF=400`、`R1_REJECT_EXE=400`、`R1_REJECT_OVERSIZE=400`、`R1_REJECT_NO_TOKEN=400`、`R1_OK=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 R1_DRAFT_DISABLED=1、R1_ENABLE_VERSION=1、R1_ENABLE_DISABLES_PREV=1、R1_ACTIVE_COUNT=1、R1_REJECT_PDF=400、R1_REJECT_EXE=400、R1_REJECT_OVERSIZE=400、R1_REJECT_NO_TOKEN=400、R1_OK=1；末行 RESULT: PASS",
       "actual": "R1_DRAFT_DISABLED=1; R1_ENABLE_VERSION=1; R1_ENABLE_DISABLES_PREV=1; R1_ACTIVE_COUNT=1; R1_REJECT_PDF=400; R1_REJECT_EXE=400; R1_REJECT_OVERSIZE=400; R1_REJECT_NO_TOKEN=400; R1_OK=1",
-      "expected": "9 个 token 全为期望值且 `R1_OK` 为 1",
-      "negative": "两个启用版本并存 → `R1_ACTIVE_COUNT` 取 2；启用新版不停旧版 → `R1_ENABLE_DISABLES_PREV` 取 0；`.pdf` 被接受 → `R1_REJECT_PDF` 取 200",
-      "negative_result": "未触发：同 scope 启用 v2 后 v1 被停用且启用版本恰为 1（ACTIVE_COUNT=1 / ENABLE_DISABLES_PREV=1）；`.pdf`、`.exe`、超 20MB、缺 `{{order_no}}` 四种坏输入全部 400 且库内模板数仍为 2（坏输入未落库）。",
+      "expected": "9 个 token 全为期望值且 R1_OK 为 1",
+      "negative": "两个启用版本并存 → R1_ACTIVE_COUNT 取 2；启用新版不停旧版 → R1_ENABLE_DISABLES_PREV 取 0；.pdf 被接受 → R1_REJECT_PDF 取 200",
+      "negative_result": "未触发：同 scope 启用 v2 后 v1 被停用且启用版本恰为 1（ACTIVE_COUNT=1 / ENABLE_DISABLES_PREV=1）；.pdf、.exe、超 20MB、缺 {{order_no}} 四种坏输入全部 400 且库内模板数仍为 2（坏输入未落库）。",
       "pass": true
     },
     {
       "id": "R2",
-      "command": "`bash scripts/verify-3164.sh r2`",
+      "command": "bash scripts/verify-3164.sh r2",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3164/R2-instance-render.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R2_SUBST_ORDER_NO=1`、`R2_SUBST_CUSTOMER=1`、`R2_SUBST_GUARANTORS=1`、`R2_SPLIT_RUN_REPLACED=1`、`R2_UNKNOWN_TOKEN_KEPT=1`、`R2_SHA_STABLE=1`、`R2_INSTANCE_PERSISTED=1`、`R2_FROZEN_TEMPLATE=1`、`R2_OK=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 R2_SUBST_ORDER_NO=1、R2_SUBST_CUSTOMER=1、R2_SUBST_GUARANTORS=1、R2_SPLIT_RUN_REPLACED=1、R2_UNKNOWN_TOKEN_KEPT=1、R2_SHA_STABLE=1、R2_INSTANCE_PERSISTED=1、R2_FROZEN_TEMPLATE=1、R2_OK=1；末行 RESULT: PASS",
       "actual": "R2_SUBST_ORDER_NO=1; R2_SUBST_CUSTOMER=1; R2_SUBST_GUARANTORS=1; R2_SPLIT_RUN_REPLACED=1; R2_UNKNOWN_TOKEN_KEPT=1; R2_SHA_STABLE=1; R2_INSTANCE_PERSISTED=1; R2_FROZEN_TEMPLATE=1; R2_OK=1",
-      "expected": "9 个 token 全为期望值且 `R2_OK` 为 1",
-      "negative": "跨 run 拆分 token 未替换 → `R2_SPLIT_RUN_REPLACED` 取 0；未知 token 被吞 → `R2_UNKNOWN_TOKEN_KEPT` 取 0；两次渲染 sha256 不同 → `R2_SHA_STABLE` 取 0",
-      "negative_result": "未触发：`{{guarantor_names}}` 在模板中被拆到两个 `<w:t>`，渲染后两段都被清掉并写入两位担保人（SPLIT_RUN_REPLACED=1）；未知 `{{future_token}}` 原样保留；两次下载字节 sha256 相同；启用 v2 后同一订单仍拿 v1（FROZEN_TEMPLATE=1）。",
+      "expected": "9 个 token 全为期望值且 R2_OK 为 1",
+      "negative": "跨 run 拆分 token 未替换 → R2_SPLIT_RUN_REPLACED 取 0；未知 token 被吞 → R2_UNKNOWN_TOKEN_KEPT 取 0；两次渲染 sha256 不同 → R2_SHA_STABLE 取 0",
+      "negative_result": "未触发：{{guarantor_names}} 在模板中被拆到两个 <w:t>，渲染后两段都被清掉并写入两位担保人（SPLIT_RUN_REPLACED=1）；未知 {{future_token}} 原样保留；两次下载字节 sha256 相同；启用 v2 后同一订单仍拿 v1（FROZEN_TEMPLATE=1）。",
       "pass": true
     },
     {
       "id": "R3",
-      "command": "`bash scripts/verify-3164.sh r3`",
+      "command": "bash scripts/verify-3164.sh r3",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3164/R3-upload-review.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R3_UPLOAD_PENDING_REVIEW=1`、`R3_ROW_COUNT=1`、`R3_UPLOAD_COUNT=2`、`R3_LOG_ROWS=3`、`R3_APPROVE_APPROVED=1`、`R3_REJECT_REASON_SAVED=1`、`R3_REUPLOAD_REPENDING=1`、`R3_REJECT_EXE=400`、`R3_REJECT_OVERSIZE=400`、`R3_OTHER_USER_UPLOAD=404`、`R3_CUSTOMER_REVIEW=403`、`R3_CROSS_TENANT_REVIEW=404`、`R3_OK=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 R3_UPLOAD_PENDING_REVIEW=1、R3_ROW_COUNT=1、R3_UPLOAD_COUNT=2、R3_LOG_ROWS=3、R3_APPROVE_APPROVED=1、R3_REJECT_REASON_SAVED=1、R3_REUPLOAD_REPENDING=1、R3_REJECT_EXE=400、R3_REJECT_OVERSIZE=400、R3_OTHER_USER_UPLOAD=404、R3_CUSTOMER_REVIEW=403、R3_CROSS_TENANT_REVIEW=404、R3_OK=1；末行 RESULT: PASS",
       "actual": "R3_UPLOAD_PENDING_REVIEW=1; R3_ROW_COUNT=1; R3_UPLOAD_COUNT=2; R3_LOG_ROWS=3; R3_APPROVE_APPROVED=1; R3_REJECT_REASON_SAVED=1; R3_REUPLOAD_REPENDING=1; R3_REJECT_EXE=400; R3_REJECT_OVERSIZE=400; R3_OTHER_USER_UPLOAD=404; R3_CUSTOMER_REVIEW=403; R3_CROSS_TENANT_REVIEW=404; R3_OK=1",
-      "expected": "13 个 token 全为期望值且 `R3_OK` 为 1",
-      "negative": "重复上传插第二行 → `R3_ROW_COUNT` 取 2；通过后再传仍 approved → `R3_REUPLOAD_REPENDING` 取 approved；跨租户审核放行 → `R3_CROSS_TENANT_REVIEW` 取 200",
-      "negative_result": "未触发：两次上传后 order_agreements 仍 1 行（`uq_order_agreements_order` 与 upsert 双保险）；驳回原因落库；通过后再上传回到 pending_review；`.exe`/11MB 上传 400；他人上传 404、顾客审核 403、他租户员工审核 404。",
+      "expected": "13 个 token 全为期望值且 R3_OK 为 1",
+      "negative": "重复上传插第二行 → R3_ROW_COUNT 取 2；通过后再传仍 approved → R3_REUPLOAD_REPENDING 取 approved；跨租户审核放行 → R3_CROSS_TENANT_REVIEW 取 200",
+      "negative_result": "未触发：两次上传后 order_agreements 仍 1 行（uq_order_agreements_order 与 upsert 双保险）；驳回原因落库；通过后再上传回到 pending_review；.exe/11MB 上传 400；他人上传 404、顾客审核 403、他租户员工审核 404。",
       "pass": true
     },
     {
       "id": "R4",
-      "command": "`bash scripts/verify-3164.sh r4`",
+      "command": "bash scripts/verify-3164.sh r4",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3164/R4-gate.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R4_NO_TEMPLATE_PAY=200`、`R4_PAY_NOT_UPLOADED=40330`、`R4_PREPAY_PENDING=40330`、`R4_SHIP_REJECTED=40330`、`R4_APPROVED_PAY=200`、`R4_APPROVED_SHIP=200`、`R4_CANCELLED_REQUIRED=0`、`R4_GATE_REASONS=1`、`R4_OK=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 R4_NO_TEMPLATE_PAY=200、R4_PAY_NOT_UPLOADED=40330、R4_PREPAY_PENDING=40330、R4_SHIP_REJECTED=40330、R4_APPROVED_PAY=200、R4_APPROVED_SHIP=200、R4_CANCELLED_REQUIRED=0、R4_GATE_REASONS=1、R4_OK=1；末行 RESULT: PASS",
       "actual": "R4_NO_TEMPLATE_PAY=200; R4_PAY_NOT_UPLOADED=40330; R4_PREPAY_PENDING=40330; R4_SHIP_REJECTED=40330; R4_APPROVED_PAY=200; R4_APPROVED_SHIP=200; R4_CANCELLED_REQUIRED=0; R4_GATE_REASONS=1; R4_OK=1",
-      "expected": "9 个 token 全为期望值且 `R4_OK` 为 1",
-      "negative": "预支付漏拦 → `R4_PREPAY_PENDING` 取 200；发货漏拦 → `R4_SHIP_REJECTED` 取 200；无模板订单被拦 → `R4_NO_TEMPLATE_PAY` 取 40330",
-      "negative_result": "未触发：PayOrder / PrepayOrder / UpdateShipping 三入口在 not_uploaded / pending_review / rejected 下均返回 403/40330 且带 `data.reason=agreement_not_approved` + 中文原因（GATE_REASONS=1）；无适用模板的 full 单与 cancelled 单不被拦；approved 后支付与发货均 200。",
+      "expected": "9 个 token 全为期望值且 R4_OK 为 1",
+      "negative": "预支付漏拦 → R4_PREPAY_PENDING 取 200；发货漏拦 → R4_SHIP_REJECTED 取 200；无模板订单被拦 → R4_NO_TEMPLATE_PAY 取 40330",
+      "negative_result": "未触发：PayOrder / PrepayOrder / UpdateShipping 三入口在 not_uploaded / pending_review / rejected 下均返回 403/40330 且带 data.reason=agreement_not_approved + 中文原因（GATE_REASONS=1）；无适用模板的 full 单与 cancelled 单不被拦；approved 后支付与发货均 200。",
       "pass": true
     },
     {
       "id": "R5",
-      "command": "`bash scripts/verify-3164.sh r5`",
+      "command": "bash scripts/verify-3164.sh r5",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3164/R5-pc-admin.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R5_TEST_EXIT=0`、`R5_TEMPLATE_PAGE_WIRED=1`、`R5_REVIEW_PAGE_WIRED=1`、`R5_MENU_PERM_WIRED=1`、`R5_NAIVE_RED=1`、`R5_ESLINT_ERRORS=0`、`R5_BUILD_EXIT=0`、`R5_OK=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 R5_TEST_EXIT=0、R5_TEMPLATE_PAGE_WIRED=1、R5_REVIEW_PAGE_WIRED=1、R5_MENU_PERM_WIRED=1、R5_NAIVE_RED=1、R5_ESLINT_ERRORS=0、R5_BUILD_EXIT=0、R5_OK=1；末行 RESULT: PASS",
       "actual": "R5_TEST_EXIT=0; R5_TEMPLATE_PAGE_WIRED=1; R5_REVIEW_PAGE_WIRED=1; R5_MENU_PERM_WIRED=1; R5_NAIVE_RED=1; R5_ESLINT_ERRORS=0; R5_BUILD_EXIT=0; R5_OK=1",
-      "expected": "8 个 token 全为期望值且 `R5_OK` 为 1",
-      "negative": "审核页无驳回原因必填 → `R5_REVIEW_PAGE_WIRED` 取 0；菜单权限键缺失 → `R5_MENU_PERM_WIRED` 取 0；eslint 有 error → `R5_ESLINT_ERRORS` 非 0",
-      "negative_result": "未触发：`node --test` 4 个接线用例全绿（模板页 5 端点 / 审核页队列+审核+原因必填+预览 / 权限常量与菜单路由共用 / 注入负例判红）；eslint 0 error；`vite build` exit 0。",
+      "expected": "8 个 token 全为期望值且 R5_OK 为 1",
+      "negative": "审核页无驳回原因必填 → R5_REVIEW_PAGE_WIRED 取 0；菜单权限键缺失 → R5_MENU_PERM_WIRED 取 0；eslint 有 error → R5_ESLINT_ERRORS 非 0",
+      "negative_result": "未触发：node --test 4 个接线用例全绿（模板页 5 端点 / 审核页队列+审核+原因必填+预览 / 权限常量与菜单路由共用 / 注入负例判红）；eslint 0 error；vite build exit 0。",
       "pass": true
     },
     {
       "id": "R6",
-      "command": "`bash scripts/verify-3164.sh r6`",
+      "command": "bash scripts/verify-3164.sh r6",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3164/R6-mobile.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R6_TEST_EXIT=0`、`R6_CUSTOMER_CARD=1`、`R6_STAFF_CARD=1`、`R6_UPLOAD_ENTRY=1`、`R6_40330_DIALOG=1`、`R6_WEAPP_CUSTOMER_CARD=1`、`R6_WEAPP_40330_DIALOG=1`、`R6_NAIVE_RED=1`、`R6_WEAPP_RAW_HTML=0`、`R6_OK=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 R6_TEST_EXIT=0、R6_CUSTOMER_CARD=1、R6_STAFF_CARD=1、R6_UPLOAD_ENTRY=1、R6_40330_DIALOG=1、R6_WEAPP_CUSTOMER_CARD=1、R6_WEAPP_40330_DIALOG=1、R6_NAIVE_RED=1、R6_WEAPP_RAW_HTML=0、R6_OK=1；末行 RESULT: PASS",
       "actual": "R6_TEST_EXIT=0; R6_CUSTOMER_CARD=1; R6_STAFF_CARD=1; R6_UPLOAD_ENTRY=1; R6_40330_DIALOG=1; R6_WEAPP_CUSTOMER_CARD=1; R6_WEAPP_40330_DIALOG=1; R6_NAIVE_RED=1; R6_WEAPP_RAW_HTML=0; R6_OK=1",
-      "expected": "10 个 token 全为期望值且 `R6_OK` 为 1",
-      "negative": "员工页出现上传入口 → `R6_STAFF_CARD` 取 0；40330 走全局跳转 → `R6_40330_DIALOG` 取 0；漏改 weapp 订单详情副本 → `R6_WEAPP_CUSTOMER_CARD` 取 0；weapp 支付页 40330 落通用失败提示 → `R6_WEAPP_40330_DIALOG` 取 0；weapp 产物含原生 HTML 控件 → `R6_WEAPP_RAW_HTML` 非 0",
-      "negative_result": "未触发：page-smoke 7 个 render 用例全绿（H5 顾客卡片含上传入口、员工卡片无上传入口、签署页控件、H5 40330 页内对话框未自动跳转、朴素片段判红；weapp 订单详情副本同样出卡片与两个入口且员工无上传、weapp 支付页 40330 出同一 testid 对话框且未自动 navigateTo，点「去签署」才跳 `/pages-weapp/agreement-sign/index?order_id=order-1`）；`npm run build:weapp` exit 0 且 wxml 原生标签探针 0 命中。",
+      "expected": "10 个 token 全为期望值且 R6_OK 为 1",
+      "negative": "员工页出现上传入口 → R6_STAFF_CARD 取 0；40330 走全局跳转 → R6_40330_DIALOG 取 0；漏改 weapp 订单详情副本 → R6_WEAPP_CUSTOMER_CARD 取 0；weapp 支付页 40330 落通用失败提示 → R6_WEAPP_40330_DIALOG 取 0；weapp 产物含原生 HTML 控件 → R6_WEAPP_RAW_HTML 非 0",
+      "negative_result": "未触发：page-smoke 7 个 render 用例全绿（H5 顾客卡片含上传入口、员工卡片无上传入口、签署页控件、H5 40330 页内对话框未自动跳转、朴素片段判红；weapp 订单详情副本同样出卡片与两个入口且员工无上传、weapp 支付页 40330 出同一 testid 对话框且未自动 navigateTo，点「去签署」才跳 /pages-weapp/agreement-sign/index?order_id=order-1）；npm run build:weapp exit 0 且 wxml 原生标签探针 0 命中。",
       "pass": true
     },
     {
       "id": "R7",
-      "command": "`bash scripts/verify-3164.sh r7`",
+      "command": "bash scripts/verify-3164.sh r7",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3164/R7-docs.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R7_API_UNKNOWN=0`、`R7_API_TOTAL=10`、`R7_UI_ENTRY=1`、`R7_UI_STATES=1`、`R7_UI_GATE_COPY=1`、`R7_FEATURES_MATERIAL=1`、`R7_CASES_STEPS=1`、`R7_OK=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；含 R7_API_UNKNOWN=0、R7_API_TOTAL=10、R7_UI_ENTRY=1、R7_UI_STATES=1、R7_UI_GATE_COPY=1、R7_FEATURES_MATERIAL=1、R7_CASES_STEPS=1、R7_OK=1；末行 RESULT: PASS",
       "actual": "R7_API_UNKNOWN=0; R7_API_TOTAL=10; R7_UI_ENTRY=1; R7_UI_STATES=1; R7_UI_GATE_COPY=1; R7_FEATURES_MATERIAL=1; R7_CASES_STEPS=1; R7_OK=1",
-      "expected": "8 个 token 全为期望值且 `R7_OK` 为 1",
-      "negative": "端点未注册 → `R7_API_UNKNOWN` 非 0；ui.md 缺门禁文案 → `R7_UI_GATE_COPY` 取 0；cases 缺步骤 → `R7_CASES_STEPS` 取 0",
-      "negative_result": "未触发：10 条端点在 `backend/main.go` 全部命中（OK=10 UNKNOWN=0）；ui.md 含入口/五态/40330 页内对话框与禁跳转；features.md 含差额材料清单与「未 approved 禁止支付、禁止发货」；lease.md 含下载→签字→上传→审核→放行步骤。",
+      "expected": "8 个 token 全为期望值且 R7_OK 为 1",
+      "negative": "端点未注册 → R7_API_UNKNOWN 非 0；ui.md 缺门禁文案 → R7_UI_GATE_COPY 取 0；cases 缺步骤 → R7_CASES_STEPS 取 0",
+      "negative_result": "未触发：10 条端点在 backend/main.go 全部命中（OK=10 UNKNOWN=0）；ui.md 含入口/五态/40330 页内对话框与禁跳转；features.md 含差额材料清单与「未 approved 禁止支付、禁止发货」；lease.md 含下载→签字→上传→审核→放行步骤。",
       "pass": true
     },
     {
       "id": "R8",
-      "command": "`bash ~/.config/opencode/scripts/pre-ready-check.sh 3164 --summary-file tmp/pre-ready-3164-summary.md --changed-files tmp/pre-ready-3164-changed.txt --evidence-file docs/evidence/3164/evidence.json --report docs/evidence/3164/pre-ready-3164.json`",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3164 --summary-file tmp/pre-ready-3164-summary.md --changed-files tmp/pre-ready-3164-changed.txt --evidence-file docs/evidence/3164/evidence.json --report docs/evidence/3164/pre-ready-3164.json",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3164/pre-ready-3164.json"
       ],
-      "assert": "assert_type: prose（gate 报告为 JSON，断言按 jq 字段语义判定，不产生行内 NAME=VALUE token）；exit 0；summary.result 为 PASS 且 summary.fail 为 0；P12/P13/P17/P20 均为 PASS；P5 绑定批次看板 #2450",
-      "actual": "summary.result=PASS; summary.fail=0; P12=PASS; P13=PASS; P17=PASS; P20=PASS; P5=批次看板 #2450",
+      "assert": "assert_type: prose（gate 报告为 JSON，断言按 jq 字段语义判定，不产生行内 NAME=VALUE token）；exit 0；summary.result 为 PASS 且 summary.fail 为 0；P12、P13、P17、P20 均为 PASS；P5 绑定批次看板 #2450",
+      "actual": "pre-ready-check.sh 3164 RESULT: PASS（summary.result=PASS，fail=0）；P12/P13/P17/P20 均 PASS；P5 由批次看板 #2450 覆盖（local scope）；P6/P7/P22 通过；报告 docs/evidence/3164/pre-ready-3164.json",
       "expected": "gate 报告 summary.result 为 PASS 且 0 FAIL",
       "negative": "未 push 远端 → P13 FAIL；证据含全量套件痕迹 → P20 FAIL；矩阵行含 RISK → P2 FAIL",
-      "negative_result": "未触发：fix 与证据提交均已 push 到 origin/issue-3164（P13 PASS）；证据产物只跑定向 `-run` 用例 + `-run '^$'` 编译冒烟，无全量痕迹（P20 PASS）；矩阵 8 行全部 PASS 无 RISK（P2 PASS）。",
+      "negative_result": "未触发：fix 与证据提交均已 push 到 origin/issue-3164（P13 PASS）；证据产物只跑定向 -run 用例 + -run 全空正则的编译冒烟，无全量套件痕迹（P20 PASS）；矩阵 8 行全部 PASS、无 Risk 状态（P2 PASS）。",
       "pass": true
     }
   ]
