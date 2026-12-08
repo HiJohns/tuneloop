@@ -1,0 +1,31 @@
+# build=1.0.20fe5bb89f99 # commit=20fe5bb89f9998bb932bcb8bd374a52eed34833a # dirty=false
+# FIX_REF=20fe5bb89f9998bb932bcb8bd374a52eed34833a
+# #3193 R6：受影响用例族 + go build ./... + 编译冒烟
+# SUITE --- PASS: TestRentSettingDepositParity_2444 (0.86s)
+# SUITE --- PASS: TestBatchUpdateRentOmittedDeposit_2444 (0.66s)
+# SUITE --- PASS: TestBatchUpdateRentLegacyRoundTrip_2444 (0.68s)
+# SUITE --- PASS: TestBatchUpdateRentExplicitZero_2444 (0.70s)
+# SUITE --- PASS: TestRentSettingBatchFailedVisible3183 (0.69s)
+# SUITE --- PASS: TestRentSettingBatchPreservesOverrides3183 (0.65s)
+# SUITE --- PASS: TestRentBatchFallbackClearsOverride3193 (0.66s)
+# SUITE --- PASS: TestRentBatchExplicitOverdueKeepsOverride3193 (0.66s)
+# SUITE --- PASS: TestRentBatchUnmentionedOverdueKept3193 (0.66s)
+# SUITE --- PASS: TestRentBatchFallbackReadPathParity3193 (0.76s)
+# SUITE --- PASS: TestBatchUpdateRent (0.01s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_DailyRate_2519 (0.76s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_ExplicitOverdue_2519 (0.72s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_Deposit_2519 (0.76s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_MultiFieldPartialFail_2519 (0.77s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_LegacyOverridesAccepted3183 (0.75s)
+# SUITE PASS
+# SUITE ok  	tuneloop-backend/handlers	11.552s
+# go test ./handlers -run '<rent-setting / batch-pricing 用例族>' exit=0
+# go build ./... exit=0
+# go test ./... -run '^$' (compile smoke) exit=0
+# OK REG_SUITE_EXIT=0
+# OK BUILD_EXIT=0
+# OK COMPILE_SMOKE_EXIT=0
+REG_SUITE_EXIT=0
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+RESULT: PASS
