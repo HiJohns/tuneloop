@@ -1,12 +1,12 @@
-# build=1.0.ee8ea6249536 # commit=ee8ea6249536a290c8c58fba13581e84bd01add1 # dirty=false
-# FIX_REF=ee8ea6249536a290c8c58fba13581e84bd01add1
+# build=1.0.c6ec840e446c # commit=c6ec840e446c34651539949e97f42b1ba3e176b6 # dirty=false
+# FIX_REF=c6ec840e446c34651539949e97f42b1ba3e176b6
 # GOTOOLCHAIN=go1.25.0
 # #3178 R5：既有用例族回归（#2604 绑定文案 / #2461 角色 fail-fast / #2816 pending 顺延）
-# R5 --- PASS: TestBindErrorMessages2604 (0.87s)
+# R5 --- PASS: TestBindErrorMessages2604 (0.91s)
 # R5 --- PASS: TestSetUserRolePendingDefers2816 (0.68s)
-# R5 --- PASS: TestPermissionManageSetUserRoleFailFast_2461 (0.64s)
+# R5 --- PASS: TestPermissionManageSetUserRoleFailFast_2461 (0.70s)
 # R5 PASS
-# R5 ok  	tuneloop-backend/handlers	3.004s
+# R5 ok  	tuneloop-backend/handlers	2.901s
 # R5 guard: TESTS_EXECUTED=3
 # R5 guard: TESTS_PASSED=3
 # R5 guard: TESTS_SKIPPED=0

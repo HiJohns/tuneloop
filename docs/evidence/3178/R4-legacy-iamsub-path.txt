@@ -1,10 +1,10 @@
-# build=1.0.ee8ea6249536 # commit=ee8ea6249536a290c8c58fba13581e84bd01add1 # dirty=false
-# FIX_REF=ee8ea6249536a290c8c58fba13581e84bd01add1
+# build=1.0.c6ec840e446c # commit=c6ec840e446c34651539949e97f42b1ba3e176b6 # dirty=false
+# FIX_REF=c6ec840e446c34651539949e97f42b1ba3e176b6
 # GOTOOLCHAIN=go1.25.0
 # #3178 R4：历史形态（路径参数已是 iam_sub）→ 主体原样，组织按 iam_sub 反查目标行派生
-# R4 --- PASS: TestSetUserPermissions3178LegacyIAMSubPath (0.86s)
+# R4 --- PASS: TestSetUserPermissions3178LegacyIAMSubPath (0.93s)
 # R4 PASS
-# R4 ok  	tuneloop-backend/handlers	1.693s
+# R4 ok  	tuneloop-backend/handlers	1.559s
 # R4 guard: TESTS_EXECUTED=1
 # R4 guard: TESTS_PASSED=1
 # R4 guard: TESTS_SKIPPED=0

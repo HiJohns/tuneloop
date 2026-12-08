@@ -1,5 +1,5 @@
-# build=1.0.ee8ea6249536 # commit=ee8ea6249536a290c8c58fba13581e84bd01add1 # dirty=false
-# FIX_REF=ee8ea6249536a290c8c58fba13581e84bd01add1
+# build=1.0.c6ec840e446c # commit=c6ec840e446c34651539949e97f42b1ba3e176b6 # dirty=false
+# FIX_REF=c6ec840e446c34651539949e97f42b1ba3e176b6
 # GOTOOLCHAIN=go1.25.0
 # #3178 R6：静态残留扫描 — handler 内不再把本地 id 当 IAM 主体；本地写入仍用本地 id
 # scan: grep -Fc 'SetUserCustomerPermissions(orgID, userID' backend/handlers/permission_manage.go

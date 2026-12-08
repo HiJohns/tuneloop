@@ -1,11 +1,12 @@
 {
   "schema_version": 1,
   "issue": 3178,
-  "build": "1.0.ee8ea6249536",
-  "commit": "ee8ea6249536a290c8c58fba13581e84bd01add1",
+  "build": "1.0.c6ec840e446c",
+  "commit": "c6ec840e446c34651539949e97f42b1ba3e176b6",
   "dirty": false,
   "plan_sha256": "ea5a0c1db98c91ddfb1e66641de7e3812fa8e04f55fda21a50f47b9dffe34acf",
   "fix_commits": [
+    "c6ec840e446c34651539949e97f42b1ba3e176b6",
     "ee8ea6249536a290c8c58fba13581e84bd01add1"
   ],
   "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
@@ -22,11 +23,11 @@
       "artifacts": [
         "docs/evidence/3178/R1-subject-org.txt"
       ],
-      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）+ 定向用例 PASS",
+      "assert": "退出码 0 + `verify_lib_finish` 对账 + 定向用例 PASS",
       "actual": "R1_STATUS=200; R1_CODE=20000; R1_SUBJECT_IS_IAMSUB=1; R1_SUBJECT_IS_LOCAL=0; R1_ORG_IS_USER=1; R1_ORG_IS_ADMIN=0; R1_LOCAL_UPDATED=1; R1_OK=1",
       "expected": "`R1_STATUS=200`、`R1_CODE=20000`、`R1_SUBJECT_IS_IAMSUB=1`、`R1_SUBJECT_IS_LOCAL=0`、`R1_ORG_IS_USER=1`、`R1_ORG_IS_ADMIN=0`、`R1_LOCAL_UPDATED=1`、`R1_OK=1`",
       "negative": "主体出现本地 id，或组织出现管理员 org，或本地缓存未写入 → FAIL",
-      "negative_result": "未触发：本地 id ≠ iam_sub 的成员配权成功（R1_STATUS=200 / R1_CODE=20000），IAM 主体命中 iam_sub（R1_SUBJECT_IS_IAMSUB=1）且本地 id 命中 0（R1_SUBJECT_IS_LOCAL=0），组织命中成员归属组织（R1_ORG_IS_USER=1）、调用者 org 命中 0（R1_ORG_IS_ADMIN=0），本地 cus_perm_codes 已写入（R1_LOCAL_UPDATED=1）。修前同一用例红：R1_SUBJECT_IS_IAMSUB=0、R1_SUBJECT_IS_LOCAL=1、R1_ORG_IS_ADMIN=1（tmp/3178-red.log）。",
+      "negative_result": "未触发：本地 id ≠ iam_sub 的成员配权成功（R1_STATUS=200 / R1_CODE=20000），IAM 主体命中 iam_sub（R1_SUBJECT_IS_IAMSUB=1）且本地 id 命中 0（R1_SUBJECT_IS_LOCAL=0），组织命中成员归属组织（R1_ORG_IS_USER=1）、调用者 org 命中 0（R1_ORG_IS_ADMIN=0），本地 cus_perm_codes 已写入（R1_LOCAL_UPDATED=1）。修前红样本（同一用例在未修的工作树上执行）：R1_SUBJECT_IS_IAMSUB=0 / R1_SUBJECT_IS_LOCAL=1 / R1_ORG_IS_ADMIN=1，与缺陷现象一致。",
       "pass": true
     },
     {
@@ -36,11 +37,11 @@
       "artifacts": [
         "docs/evidence/3178/R2-iam-failure.txt"
       ],
-      "assert": "exit 0 + token 对账 + 定向用例 PASS",
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
       "actual": "R2_STATUS=500; R2_CODE=50000; R2_SUBJECT_IS_IAMSUB=1; R2_LOCAL_UNCHANGED=1; R2_OK=1",
       "expected": "`R2_STATUS=500`、`R2_CODE=50000`、`R2_SUBJECT_IS_IAMSUB=1`、`R2_LOCAL_UNCHANGED=1`、`R2_OK=1`",
       "negative": "返回 2xx，或本地缓存被写，或错误原文被吞 → FAIL",
-      "negative_result": "未触发：IAM 404 时返回 500/50000（R2_STATUS=500 / R2_CODE=50000），message 保留 IAM 原文 `user-org relation not found`（用例断言 assert.Contains），本地 cus_perm_codes 未被写（R2_LOCAL_UNCHANGED=1），主体仍为 iam_sub（R2_SUBJECT_IS_IAMSUB=1）。",
+      "negative_result": "未触发：IAM 404 时返回 500/50000（R2_STATUS=500 / R2_CODE=50000），message 保留 IAM 原文 user-org relation not found（用例断言 assert.Contains），本地 cus_perm_codes 未被写（R2_LOCAL_UNCHANGED=1），主体仍为 iam_sub（R2_SUBJECT_IS_IAMSUB=1）。",
       "pass": true
     },
     {
@@ -50,11 +51,11 @@
       "artifacts": [
         "docs/evidence/3178/R3-equal-id-org.txt"
       ],
-      "assert": "exit 0 + token 对账 + 定向用例 PASS",
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
       "actual": "R3_STATUS=200; R3_CODE=20000; R3_SUBJECT_IS_EXPECTED=1; R3_ORG_IS_EXPECTED=1; R3_OK=1",
       "expected": "`R3_STATUS=200`、`R3_CODE=20000`、`R3_SUBJECT_IS_EXPECTED=1`、`R3_ORG_IS_EXPECTED=1`、`R3_OK=1`",
       "negative": "主体或组织与既有账号归属不一致 → FAIL",
-      "negative_result": "未触发：users.id == users.iam_sub 的既有账号行为不变（R3_STATUS=200 / R3_CODE=20000），主体命中该 id（R3_SUBJECT_IS_EXPECTED=1），组织命中其归属组织（R3_ORG_IS_EXPECTED=1）。",
+      "negative_result": "未触发：users.id 与 users.iam_sub 相等的既有账号行为不变（R3_STATUS=200 / R3_CODE=20000），主体命中该 id（R3_SUBJECT_IS_EXPECTED=1），组织命中其归属组织（R3_ORG_IS_EXPECTED=1）。",
       "pass": true
     },
     {
@@ -64,7 +65,7 @@
       "artifacts": [
         "docs/evidence/3178/R4-legacy-iamsub-path.txt"
       ],
-      "assert": "exit 0 + token 对账 + 定向用例 PASS",
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
       "actual": "R4_STATUS=200; R4_SUBJECT_IS_INPUT=1; R4_ORG_IS_USER=1; R4_OK=1",
       "expected": "`R4_STATUS=200`、`R4_SUBJECT_IS_INPUT=1`、`R4_ORG_IS_USER=1`、`R4_OK=1`",
       "negative": "主体被改写，或组织退回管理员 org → FAIL",
@@ -78,7 +79,7 @@
       "artifacts": [
         "docs/evidence/3178/R5-existing-suite.txt"
       ],
-      "assert": "exit 0 + 用例族 PASS 计数",
+      "assert": "退出码 0 + 用例族 PASS 计数",
       "actual": "R5_EXIT=0; R5_PASS_COUNT=3; R5_OK=1",
       "expected": "`R5_EXIT=0`、`R5_PASS_COUNT=3`、`R5_OK=1`",
       "negative": "既有用例被打断（非 0 或 PASS < 3）→ FAIL",
@@ -92,11 +93,11 @@
       "artifacts": [
         "docs/evidence/3178/R6-residual-scan.txt"
       ],
-      "assert": "exit 0 + 三组命中计数相等",
+      "assert": "退出码 0 + 三组命中计数相等",
       "actual": "R6_LOCAL_SUBJECT_HITS=0; R6_RESOLVER_CALLS=1; R6_LOCAL_WRITE_HITS=1; R6_OK=1",
       "expected": "`R6_LOCAL_SUBJECT_HITS=0`、`R6_RESOLVER_CALLS=1`、`R6_LOCAL_WRITE_HITS=1`、`R6_OK=1`",
       "negative": "任一命中数不符（仍直传本地 id / 本地写入被改）→ FAIL",
-      "negative_result": "未触发：`SetUserCustomerPermissions(orgID, userID` 命中 0（R6_LOCAL_SUBJECT_HITS=0），`resolveIAMSub(h.db, userID)` 命中 1（R6_RESOLVER_CALLS=1），本地写入 `UPDATE site_members SET cus_perm_codes` 命中 1（R6_LOCAL_WRITE_HITS=1）。",
+      "negative_result": "未触发：SetUserCustomerPermissions(orgID, userID 命中 0（R6_LOCAL_SUBJECT_HITS=0），resolveIAMSub(h.db, userID) 命中 1（R6_RESOLVER_CALLS=1），本地写入 UPDATE site_members SET cus_perm_codes 命中 1（R6_LOCAL_WRITE_HITS=1）。",
       "pass": true
     },
     {
@@ -106,11 +107,11 @@
       "artifacts": [
         "docs/evidence/3178/R7-build-compile-smoke.txt"
       ],
-      "assert": "exit 0 + 两条命令退出码相等",
+      "assert": "退出码 0 + 两条命令退出码相等",
       "actual": "R7_BUILD_EXIT=0; R7_SMOKE_EXIT=0; R7_OK=1",
       "expected": "`R7_BUILD_EXIT=0`、`R7_SMOKE_EXIT=0`、`R7_OK=1`",
       "negative": "编译或编译冒烟非 0 → FAIL",
-      "negative_result": "未触发：`go build ./...` 与 `go test ./... -run '^$'` 编译冒烟退出码均为 0（R7_BUILD_EXIT=0 / R7_SMOKE_EXIT=0）。",
+      "negative_result": "未触发：go build ./... 与 go test ./... -run '^$' 编译冒烟退出码均为 0（R7_BUILD_EXIT=0 / R7_SMOKE_EXIT=0）。",
       "pass": true
     }
   ]
