@@ -1,5 +1,5 @@
-# build=1.0.67cbebadf749 # commit=67cbebadf749514f66dabbcfe7abb11d847a524d # dirty=false
-# FIX_REF=67cbebadf749514f66dabbcfe7abb11d847a524d
+# build=1.0.e9fa92f090f9 # commit=e9fa92f090f9ed791a29894bd232b484ddcc2593 # dirty=false
+# FIX_REF=e9fa92f090f9ed791a29894bd232b484ddcc2593
 # #3160 R10：文档口径同步（ui.md §2.6.2/§2.25/§2.6.2a + cases/id-photos.md）
 # OK DOC_UI_PHOTO_DELETE_CONFIRM=1
 DOC_UI_PHOTO_DELETE_CONFIRM=1
