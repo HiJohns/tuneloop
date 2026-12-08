@@ -1,9 +1,23 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3181 — [Task] Compute instrument pricing from base rate and merchant config at read time
 Checks-Index: v1
 Tags: code:go, api-contract, doc, data-replay
 [Core Update Required]
+
+> **Rev 2 变更（needMore 补计划，root_cause: plan_gap）**：仅改 Evidence Contract 的 token 命名，**不改语义、不改期望值、不改矩阵行集合**。
+> 原因：`scripts/contract-tokens.sh::granularity_conflict` 把「某 token 名是另一 token 名的前缀」判为聚合/分端混用，
+> Rev 1 的 R4 / R10 命名撞前缀 → `INCONSISTENT_GRANULARITY`，`--lint-plan` / `--verify` 恒 FAIL（值本身全部正确：`VERIFY_MISS=0`/`VERIFY_MISMATCH=0`）。
+>
+> | 行 | Rev 1 名称 | Rev 2 名称 | 值（不变） |
+> |---|---|---|---|
+> | R4 | `CONFIG_HOT_EFFECT_BEFORE` | `CONFIG_HOT_BEFORE` | 1200 |
+> | R10 | `PC_HINT_HOT` | `PC_HOT_EFFECT` | 1 |
+> | R10 | `PC_HINT_ORDER_FROZEN` | `PC_ORDER_FROZEN` | 1 |
+>
+> 改名后各行 token 集合内无前缀关系（R4：`CONFIG_HOT_BEFORE` / `CONFIG_HOT_EFFECT` / `INSTRUMENT_ROW_TOUCHED`；
+> R10：`PC_HINT` / `PC_HOT_EFFECT` / `PC_ORDER_FROZEN` / `PC_BUILD_EXIT` / `PC_ESLINT_EXIT`），`--lint-plan` 与 `--verify` 均可通过。
+> `/work` 侧需同步改 `scripts/verify-3181.sh` r10 与 `backend/handlers/public_instruments_pricing_3181_test.go` 的 3 处 token 名并重跑 r1–r11；实现代码（backend / docs / PC）无需改动。
 
 > **Analyze 上下文**（本轮 selector 输出）：
 > `bash ~/.config/opencode/scripts/select-checks.sh --tags "code:go,api-contract,doc,data-replay" --files "<本单 Files>" --list`
@@ -144,7 +158,7 @@ Issue 验收建议 R3 写「施坦威（无 tiers 数据）列表价仍等于 ba
   负例：两路由 `pricing` 字符串不相等 → 判红。
 - R3：`NO_TIER_SNAPSHOT_COMPUTED=1`、`NO_TIER_SNAPSHOT_MIN=60`、`EMPTY_TIERS_FALLBACK_BASE=1`、`EMPTY_TIERS_MIN=100`。
   负例：无快照 tiers 的乐器仍展示 base（100）→ 判红（旧语义复活）；`tiers:[]` 租户被强行造出档位 → 判红。
-- R4：`CONFIG_HOT_EFFECT=1400`、`CONFIG_HOT_EFFECT_BEFORE=1200`、`INSTRUMENT_ROW_TOUCHED=0`。
+- R4：`CONFIG_HOT_EFFECT=1400`、`CONFIG_HOT_BEFORE=1200`、`INSTRUMENT_ROW_TOUCHED=0`。
   负例：改配置后列表价不变 → 判红；乐器行三列任一变化 → 判红（违反决策 4「不做数据修复」）。
 - R5：`MANUAL_DEPOSIT=0`、`MANUAL_OVERDUE=33`、`MANUAL_SHIPPING=9`、`PV2_MATCH=1`。
   负例：显式零押金被派生值覆盖成正数 → 判红；override 逾期被 `pricing` JSONB（7）压过 → 判红。
@@ -156,7 +170,7 @@ Issue 验收建议 R3 写「施坦威（无 tiers 数据）列表价仍等于 ba
   负例：任一行的排序位置等于「快照 tiers 最小价」推导的位置（而非计算价）→ 判红；`price_desc` 反转了类 1/2 → 判红。
 - R9：`DOC_READ_TIME=1`、`DOC_CANONICAL_KEYS=1`、`DOC_SORT_FORMULA=1`、`DOC_FRONTPAGE_HOT=1`、`DOC_UI_SAME_SOURCE=1`、`DOC_UI_HINT=1`、`DOC_STALE_CLAIM=0`。
   负例：文档仍写「展示价 = `pricing.tiers` 最小正值」而未说明 tiers 为读时计算 → 判红。
-- R10：`PC_HINT=1`、`PC_HINT_HOT=1`、`PC_HINT_ORDER_FROZEN=1`、`PC_BUILD_EXIT=0`、`PC_ESLINT_EXIT=0`。
+- R10：`PC_HINT=1`、`PC_HOT_EFFECT=1`、`PC_ORDER_FROZEN=1`、`PC_BUILD_EXIT=0`、`PC_ESLINT_EXIT=0`。
   负例：提示文案缺「已创建订单不受影响」→ 判红；页面新增自写价格计算（`Math.round`/`tiers` 拼接）→ 判红。
 - R11：`REG_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`ESLINT_EXIT=0`、`JS_ROUND_PARITY=1`。
   负例：任一既有用例族非 0（含 #2451 的 21 键锁、#2579 导出金额、#1750 分契约）→ 判红。
@@ -170,13 +184,13 @@ Issue 验收建议 R3 写「施坦威（无 tiers 数据）列表价仍等于 ba
 | R1 | `bash scripts/verify-3181.sh r1` | `docs/evidence/3181/R1-list-computed.txt` | exit 0 + `verify_lib_finish` 对账（token 值相等） | `BASE_TIERS_MIN_YUAN=1200`、`BASE_TIERS_FULL=2000,1600,1200`、`CB71_TIERS_FULL=2000,1600,1200`、`SNAPSHOT_TIER_LEAK=0` | 响应残留快照档位（101.25/135/205）→ FAIL | dev |
 | R2 | `bash scripts/verify-3181.sh r2` | `docs/evidence/3181/R2-detail-same-source.txt` | exit 0 + token 值相等 + 两路由 `pricing` 字符串相等 | `DETAIL_LIST_PRICING_EQUAL=1`、`DETAIL_DEPOSIT_YUAN=300`、`LIST_DEPOSIT_YUAN=300` | 详情与列表 `pricing` 不一致 → FAIL | dev |
 | R3 | `bash scripts/verify-3181.sh r3` | `docs/evidence/3181/R3-no-snapshot-tiers.txt` | exit 0 + token 值相等 | `NO_TIER_SNAPSHOT_COMPUTED=1`、`NO_TIER_SNAPSHOT_MIN=60`、`EMPTY_TIERS_FALLBACK_BASE=1`、`EMPTY_TIERS_MIN=100` | 无快照 tiers 仍展示 base，或 `tiers:[]` 被造出档位 → FAIL | dev |
-| R4 | `bash scripts/verify-3181.sh r4` | `docs/evidence/3181/R4-config-hot.txt` | exit 0 + token 值相等 + 乐器行列值前后快照对比 | `CONFIG_HOT_EFFECT_BEFORE=1200`、`CONFIG_HOT_EFFECT=1400`、`INSTRUMENT_ROW_TOUCHED=0` | 配置改动对列表价不生效，或乐器行被写入 → FAIL | dev |
+| R4 | `bash scripts/verify-3181.sh r4` | `docs/evidence/3181/R4-config-hot.txt` | exit 0 + token 值相等 + 乐器行列值前后快照对比 | `CONFIG_HOT_BEFORE=1200`、`CONFIG_HOT_EFFECT=1400`、`INSTRUMENT_ROW_TOUCHED=0` | 配置改动对列表价不生效，或乐器行被写入 → FAIL | dev |
 | R5 | `bash scripts/verify-3181.sh r5` | `docs/evidence/3181/R5-manual-authority.txt` | exit 0 + token 值相等 + 与 `/pricing-v2` 三值一致 | `MANUAL_DEPOSIT=0`、`MANUAL_OVERDUE=33`、`MANUAL_SHIPPING=9`、`PV2_MATCH=1` | 手工值被派生值覆盖 → FAIL | dev |
 | R6 | `bash scripts/verify-3181.sh r6` | `docs/evidence/3181/R6-order-frozen.txt` | exit 0 + token 值相等 + 订单 `pricing_breakdown` 前后 JSON 相等 | `ORDER_SNAPSHOT_UNCHANGED=1`、`ORDERS_WRITTEN_BY_READ_PATH=0` | 读列表写回订单快照 → FAIL | dev |
 | R7 | `bash scripts/verify-3181.sh r7` | `docs/evidence/3181/R7-negative-no-snapshot.txt` | exit 0 + token 值相等 + 响应体 grep 负例 | `SNAPSHOT_TIER_LEAK=0`、`FABRICATED_PRICE=0`、`NO_BASE_PRICING_EMPTY=1` | 借快照造价或回吐快照档位 → FAIL | dev |
 | R8 | `bash scripts/verify-3181.sh r8` | `docs/evidence/3181/R8-sort-same-source.txt` | exit 0 + token 值相等 + 夹具序列逐字匹配 | `PRICE_MATCH=1`、`SNAPSHOT_SORT_LEAK=0`、`CLASS_SPLIT=1`、`STABLE_ORDER=1`、`ASC_MATCH=1`、`DESC_MATCH=1`、`FIXTURE_TENANTS=4` | 排序价仍由快照 tiers 决定 → FAIL | dev |
 | R9 | `bash scripts/verify-3181.sh r9` | `docs/evidence/3181/R9-docs.txt` | exit 0 + token 值相等（文档 grep 命中数） | `DOC_READ_TIME=1`、`DOC_CANONICAL_KEYS=1`、`DOC_SORT_FORMULA=1`、`DOC_FRONTPAGE_HOT=1`、`DOC_UI_SAME_SOURCE=1`、`DOC_UI_HINT=1`、`DOC_STALE_CLAIM=0` | 文档仍把「`pricing.tiers` 最小正值」当唯一取价口径且不提读时计算 → FAIL | dev |
-| R10 | `bash scripts/verify-3181.sh r10` | `docs/evidence/3181/R10-pc-hint.txt` | exit 0 + token 值相等 + PC 构建/ESLint 退出码 0 | `PC_HINT=1`、`PC_HINT_HOT=1`、`PC_HINT_ORDER_FROZEN=1`、`PC_BUILD_EXIT=0`、`PC_ESLINT_EXIT=0` | 提示缺失或 PC 构建/ESLint 非 0 → FAIL | dev |
+| R10 | `bash scripts/verify-3181.sh r10` | `docs/evidence/3181/R10-pc-hint.txt` | exit 0 + token 值相等 + PC 构建/ESLint 退出码 0 | `PC_HINT=1`、`PC_HOT_EFFECT=1`、`PC_ORDER_FROZEN=1`、`PC_BUILD_EXIT=0`、`PC_ESLINT_EXIT=0` | 提示缺失或 PC 构建/ESLint 非 0 → FAIL | dev |
 | R11 | `bash scripts/verify-3181.sh r11` | `docs/evidence/3181/R11-regression.txt` | exit 0 + token 值相等 + 用例族/构建/冒烟/lint 退出码 0 | `REG_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`ESLINT_EXIT=0`、`JS_ROUND_PARITY=1` | 既有 #2451 键锁 / #1750 分契约 / #2579 导出金额回归 → FAIL | dev |
 
 ### Evidence Types

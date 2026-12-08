@@ -448,7 +448,7 @@ func TestPublicInstrumentsPricingR4_3181(t *testing.T) {
 	touched := before != after
 	require.False(t, touched, "读路径不得写入乐器行")
 
-	pricing3181Emit(t, "CONFIG_HOT_EFFECT_BEFORE", strconv.FormatFloat(cardBefore, 'f', 0, 64))
+	pricing3181Emit(t, "CONFIG_HOT_BEFORE", strconv.FormatFloat(cardBefore, 'f', 0, 64))
 	pricing3181Emit(t, "CONFIG_HOT_EFFECT", strconv.FormatFloat(cardAfter, 'f', 0, 64))
 	pricing3181Emit(t, "INSTRUMENT_ROW_TOUCHED", pricing3181Bool(touched))
 }

@@ -14,7 +14,7 @@
 #       NO_TIER_SNAPSHOT_COMPUTED / NO_TIER_SNAPSHOT_MIN /
 #       EMPTY_TIERS_FALLBACK_BASE / EMPTY_TIERS_MIN
 #   r4  docs/evidence/3181/R4-config-hot.txt
-#       CONFIG_HOT_EFFECT_BEFORE / CONFIG_HOT_EFFECT / INSTRUMENT_ROW_TOUCHED
+#       CONFIG_HOT_BEFORE / CONFIG_HOT_EFFECT / INSTRUMENT_ROW_TOUCHED
 #   r5  docs/evidence/3181/R5-manual-authority.txt
 #       MANUAL_DEPOSIT / MANUAL_OVERDUE / MANUAL_SHIPPING / PV2_MATCH
 #   r6  docs/evidence/3181/R6-order-frozen.txt
@@ -28,7 +28,7 @@
 #       DOC_READ_TIME / DOC_CANONICAL_KEYS / DOC_SORT_FORMULA / DOC_FRONTPAGE_HOT /
 #       DOC_UI_SAME_SOURCE / DOC_UI_HINT / DOC_STALE_CLAIM
 #   r10 docs/evidence/3181/R10-pc-hint.txt
-#       PC_HINT / PC_HINT_HOT / PC_HINT_ORDER_FROZEN / PC_BUILD_EXIT / PC_ESLINT_EXIT
+#       PC_HINT / PC_HOT_EFFECT / PC_ORDER_FROZEN / PC_BUILD_EXIT / PC_ESLINT_EXIT
 #   r11 docs/evidence/3181/R11-regression.txt
 #       REG_SUITE_EXIT / BUILD_EXIT / COMPILE_SMOKE_EXIT / ESLINT_EXIT / JS_ROUND_PARITY
 #
@@ -299,8 +299,8 @@ r10)
   grep -qF '已创建订单' "$PC_FILE" && frozen=1
   if grep -qF '在售' "$PC_FILE" && [ "$hot" = "1" ] && [ "$frozen" = "1" ]; then hint=1; fi
   note "PC_HINT=$hint"
-  note "PC_HINT_HOT=$hot"
-  note "PC_HINT_ORDER_FROZEN=$frozen"
+  note "PC_HOT_EFFECT=$hot"
+  note "PC_ORDER_FROZEN=$frozen"
 
   # 负例：页面不得新增自写价格计算（读 daily_rate / 自己 round / 拼 tiers）。
   self_calc=0
@@ -319,8 +319,8 @@ r10)
   [ "$PC_ESLINT" = "0" ] || { fail "PC ESLint 失败"; tail -20 "$WORK/pc-eslint.log" >> "$LOG"; }
 
   expect_token PC_HINT 1
-  expect_token PC_HINT_HOT 1
-  expect_token PC_HINT_ORDER_FROZEN 1
+  expect_token PC_HOT_EFFECT 1
+  expect_token PC_ORDER_FROZEN 1
   expect_token PC_BUILD_EXIT 0
   expect_token PC_ESLINT_EXIT 0
   finish "R10-pc-hint.txt"
