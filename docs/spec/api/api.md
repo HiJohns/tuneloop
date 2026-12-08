@@ -2345,10 +2345,18 @@ POST /api/confirmation-sessions/:id/reject
 - `items`: **必填**（1–500 项），每项 `id` 必填（`{}` → `400 / 40002`）。
 - `daily_rent`（元）：`<= 0` 视为**未提供**（不写、不报错）。
 - `overdue_daily_fee`（元）：`> 0` 写入；`== 0` 回退为本次 `daily_rent`（历史语义，**保留**）；`< 0` → 该条 `failed[]{reason:"invalid_overdue_daily_fee"}`。
+  - **回退即清理（#3193 D1）**：回退生效时**同时删除** `pricing_overrides.overdue_daily_fee`。回退值写入 `pricing`（权威位置）后，若历史同名 override 仍保留，读路径（override 优先，见 `services.CalculatePricing`）会继续取旧值 → 接口 200 + `updated:1`、`pricing` 已改但**生效值不变**，且租金设定列表（只读 `pricing`）与结算金额互相矛盾。与 §5.6.2「显式设置优先：写入权威位置的同时删除 `pricing_overrides` 中的同名键」同口径。
 - `shipping_fee`（元）：`>= 0` 写入（0 = 免运费）；`< 0` → `failed[]{reason:"invalid_shipping_fee"}`。
 - `deposit`（元，可选）：显式提供才写（缺省不重算，#2444）；`< 0` → `failed[]{reason:"invalid_deposit"}`。
 - `deposit_reduced_enabled` / `deposit_reduced`（元）：`true` 时必须有非负金额，否则该条 `failed[]{reason:"invalid_deposit_reduced"}`（**逐条失败**，其余条目仍生效；此前为循环中途 `400` 整批返回）；`false` 清空该列。
-- **`pricing_overrides` 按键合并（#3183）**：只更新本次涉及的键（`daily_rent` / `deposit` / `shipping_fee` / `overdue_daily_fee`），**未提及的键全部保留**（例如 `deposit_reduced`、历史未知键）；本接口不引入隐式删除。
+- **`pricing_overrides` 按键合并（#3183 / #3193）**：只更新本次实际写入的键（`daily_rent` / `deposit` / `shipping_fee` / `overdue_daily_fee`），**本次写入的同名键会被删除**（含逾期回退这种隐式写入的 `overdue_daily_fee`，见上）；**未提及的键（`deposit_reduced`、历史未知键）全部保留**，不做未提及键的删除。
+- **写侧三分判定表**（`overdue_daily_fee`）：
+
+  | 请求值 | 判定 | `pricing.overdue_daily_fee` | `pricing_overrides.overdue_daily_fee` |
+  |---|---|---|---|
+  | `> 0` | 显式写入 | 写入请求值 | 写入同名键（`set`） |
+  | `== 0` 且 `daily_rent > 0` | 回退日租 | 写入本次 `daily_rent` | **删除同名键**（`remove`） |
+  | `== 0` 且 `daily_rent <= 0` | 未提及 | 不写 | 不删（历史值原样保留） |
 
 **响应**:
 ```json
