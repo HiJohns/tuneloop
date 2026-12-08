@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "issue": 3202,
+  "build": "1.0.ffd3ce49eab2",
+  "commit": "ffd3ce49eab23e3cc554db51d43f1601bca5cd58",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy",
+    "verification-matrix",
+    "plan-completeness",
+    "api-path-check",
+    "contract-check"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3202.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3202/R1-list-computed.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）",
+      "actual": "artifact RESULT: PASS + token 值逐项相等（见 artifacts）",
+      "expected": "`LIST_CB117_DAILY=1200`、`LIST_CB71_DAILY=1200`、`LIST_TIER_MIN=1200`、`LIST_TIER_MID=1600`、`LIST_TIER_MAX=2000`、`LIST_SNAPSHOT_LEAK=0`",
+      "negative": "响应残留快照档位（135/114.75/101.25/205）或 `daily_rent` 等于生效 base → FAIL",
+      "negative_result": "响应体未出现快照档位 135/114.75/101.25/205（LIST_SNAPSHOT_LEAK=0）；若 daily_rent 取生效 base 2000 而非最低档 1200，LIST_CB117_DAILY 断言判红",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3202.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3202/R2-same-source.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 四路由 `pricing` 字符串相等",
+      "actual": "artifact RESULT: PASS + token 值逐项相等（见 artifacts）",
+      "expected": "`DETAIL_LIST_PRICING_EQUAL=1`、`USER_PUBLIC_PRICING_EQUAL=1`、`USER_DAILY_EQ_PUBLIC_MIN=1`、`PUBLIC_MIN_TIER=1200`",
+      "negative": "顾客端与公共路由 `pricing` 不一致 → FAIL",
+      "negative_result": "四路由 pricing 字符串不一致即判红；实测顾客端列表==顾客端详情==公共列表==公共详情（USER_PUBLIC_PRICING_EQUAL=1）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3202.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3202/R3-sort-same-source.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 位置序断言",
+      "actual": "artifact RESULT: PASS + token 值逐项相等（见 artifacts）",
+      "expected": "`SORT_POS_A=0`、`SORT_POS_B=1`、`SORT_POS_N=2`、`SNAPSHOT_SORT_LEAK=0`、`NO_PRICE_LAST=1`",
+      "negative": "顺序由快照 `daily_rent` 决定（`SORT_POS_B` 变 0）或无价行不在末位 → FAIL",
+      "negative_result": "若顺序由快照 daily_rent（205→900）决定，sort-b 会在位置 0（SNAPSHOT_SORT_LEAK=1）；实测 0，且无价行在末位",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3202.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3202/R4-config-hot.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 乐器行列值前后对比",
+      "actual": "artifact RESULT: PASS + token 值逐项相等（见 artifacts）",
+      "expected": "`CONFIG_HOT_BEFORE=1200`、`CONFIG_HOT_AFTER=1400`、`INSTRUMENT_ROW_TOUCHED=0`",
+      "negative": "配置改动对顾客端价不生效或乐器行被写入 → FAIL",
+      "negative_result": "配置改动不生效或乐器行被写入即判红；实测 1200→1400（列表与详情同变）、INSTRUMENT_ROW_TOUCHED=0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3202.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3202/R5-manual-tier.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 源码无硬编码折扣",
+      "actual": "artifact RESULT: PASS + token 值逐项相等（见 artifacts）",
+      "expected": "`MANUAL_DEPOSIT=0`、`MANUAL_OVERDUE=33`、`MANUAL_SHIPPING=9`、`TIER_WEEKLY=14000`、`TIER_MONTHLY=60000`、`RAW_RATIO_LEFTOVER=0`",
+      "negative": "手工值被派生值覆盖，或周/月租仍用 0.9/0.8 常数 → FAIL",
+      "negative_result": "显式零押金被覆盖 / overdue 取快照 7 而非 33 / weekly 仍为 12600、monthly 48000 即判红；实测 0/33/9/14000/60000 且源码无 0.9/0.8 残留",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3202.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3202/R6-order-frozen.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 订单行前后 JSON 相等",
+      "actual": "artifact RESULT: PASS + token 值逐项相等（见 artifacts）",
+      "expected": "`ORDER_SNAPSHOT_UNCHANGED=1`、`ORDERS_WRITTEN=0`",
+      "negative": "读路由改写订单 `pricing_breakdown` 或新增订单行 → FAIL",
+      "negative_result": "读路径改写订单 pricing_breakdown 或新增订单行即判红；实测前后逐字节相同、订单行数不变",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3202.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3202/R7-negative-no-snapshot.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 响应体 grep 负例",
+      "actual": "artifact RESULT: PASS + token 值逐项相等（见 artifacts）",
+      "expected": "`NO_BASE_DAILY=0`、`NO_BASE_PRICING_EMPTY=1`、`SNAPSHOT_PRICE_LEAK=0`",
+      "negative": "无 base 仍造出价格或回吐快照值 → FAIL",
+      "negative_result": "无 base 乐器造出 7 元日租或响应回吐快照 tiers 即判红；实测 daily_rent=0、pricing={}",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3202.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3202/R8-regression.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 三个退出码 0",
+      "actual": "artifact RESULT: PASS + token 值逐项相等（见 artifacts）",
+      "expected": "`REG_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`",
+      "negative": "既有用例族（含 U4 翻转）非 0 或构建失败 → FAIL",
+      "negative_result": "任一套件/构建/编译冒烟非 0 即判红（含 U4 翻转后仍断言 12.5 的情形）；实测三者均为 0",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-3202.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3202/R9-docs.txt"
+      ],
+      "assert": "exit 0 + token 值相等（文档 grep 命中数）",
+      "actual": "artifact RESULT: PASS + token 值逐项相等（见 artifacts）",
+      "expected": "`DOC_USER_READ_TIME=1`、`DOC_DAILY_IS_DISPLAY=1`、`DOC_TIER_WEEKLY=1`、`DOC_SORT_FORMULA=1`、`DOC_STALE_CLAIM=0`",
+      "negative": "文档缺失或仍把快照当读源 → FAIL",
+      "negative_result": "文档仍宣称 pricing 即存量快照（DOC_STALE_CLAIM=1）或缺失读时计算/最低档展示价/档位派生即判红；实测全部命中且 DOC_STALE_CLAIM=0",
+      "pass": true
+    }
+  ]
+}

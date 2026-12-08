@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "issue": 3202,
+  "base_ref": "origin/develop",
+  "base_sha": "a336199bfd377b71ce85040c1a5cf9dac54e0ebc",
+  "head_sha": "a336199bfd377b71ce85040c1a5cf9dac54e0ebc",
+  "claimed_at": "2026-12-08T17:56:16Z",
+  "node": "node-ip-172-31-5--run-a7664a37"
+}
