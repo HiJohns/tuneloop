@@ -226,14 +226,18 @@ extract_func_body() {
   awk -v fn="$fn" '$0 ~ "^func " fn "\\(" {f=1} f{print} f && /^}$/ {exit}' "$src" > "$out"
 }
 
-# normalize_order <string> — 只保留排序表达式并去掉表名/别名前缀、折叠空白，
-# 用于「站点段与主行判定逐字同序」的语义比对。
+# normalize_order <string> — 只保留排序表达式并把别名映射为表名（`s.`→`sites.`、
+# `sm.`→`site_members.`）、折叠空白，用于「站点段与主行判定逐字同序」的语义比对。
+# 必须保留键名与键序：把表名/别名整体删掉后，`s.created_at, sm.created_at` 与互换后的
+# `sm.created_at, s.created_at` 会归一化成同一个字符串，D2 最可能的漂移形态
+# （排序键互换）就检不出来（#3207 Round 1 Bug 2）。
 normalize_order() {
   printf '%s\n' "$1" \
     | sed -E 's/[`"]//g' \
     | sed -E 's/^.*ORDER BY //' \
     | sed -E 's/^Order\(//' \
-    | sed -E 's/\b(sm|s|site_members|sites)\.//g' \
+    | sed -E 's/\bsm\./site_members./g' \
+    | sed -E 's/\bs\./sites./g' \
     | tr -s ' ' | sed -E 's/^ | $//g'
 }
 
@@ -291,6 +295,19 @@ row_r12() {
   info "site ORDER BY (normalized): ${site_order:-<none>}"
   info "primary ORDER BY (normalized): ${primary_order:-<none>}"
 
+  # 自我校验：归一化后仍必须能区分「两个排序键互换」（D2 最可能的漂移形态）。
+  # 若互换后的归一化串与主行相同，说明归一化把键序信息抹平了 → 本条断言无效。
+  local site_order_swapped="" swap_detected=0
+  if printf '%s\n' "$site_order_raw" | grep -qE '^ORDER BY [^,]+, +[^,]+$'; then
+    site_order_swapped="$(normalize_order "$(printf '%s\n' "$site_order_raw" \
+      | sed -E 's/^ORDER BY ([^,]+), *(.*)$/ORDER BY \2, \1/')")"
+  fi
+  if [ -n "$site_order_swapped" ] && [ "$site_order_swapped" != "$primary_order" ]; then
+    swap_detected=1
+  fi
+  info "site ORDER BY (swapped, normalized): ${site_order_swapped:-<none>}"
+  info "swap detection (swapped != primary): $swap_detected"
+
   local site_order_hits primary_order_hits
   # 命中计数用**原始**字符串（归一化后的表达式只用于语义比对）。
   site_order_hits="$(grep -Fc "$site_order_raw" "$attr_body" 2>/dev/null || true)"
@@ -298,7 +315,7 @@ row_r12() {
 
   local static_site_order=0 static_primary_order=0
   if [ -n "$site_order" ] && [ "$site_order" = "$primary_order" ] &&
-    [ "${site_order_hits:-0}" = "1" ]; then
+    [ "${site_order_hits:-0}" = "1" ] && [ "$swap_detected" = "1" ]; then
     static_site_order=1
   fi
   if [ -n "$primary_order" ] && [ "${primary_order_hits:-0}" = "1" ]; then
