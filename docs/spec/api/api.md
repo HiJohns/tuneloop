@@ -1330,6 +1330,17 @@ POST /api/confirmation-sessions/:id/confirm?token=<token>
    - 回滚本身失败：以 `CRITICAL` 级别记录日志，且 `message` 同时携带两条原因（`(rollback unbind also failed: …)`）；
 3. 成功：会话 `status=confirmed`，客户权限位与 `merchant_admin` 暂存模板一致。
 
+**IAM 主体取值（#3176，强制）**：
+
+- 确认流执行 `merchant_admin` 动作时，IAM 主体**一律取 `users.iam_sub`**（单一解析入口
+  `resolveIAMSub`）；`bind`、客户权限位写入、失败回滚 `unbind` 三处必须是**同一个主体**。
+- 本地 `users.id` **不得**作为 IAM 主体传给 beaconiam：自注册 / `pending` / 历史账号的
+  `users.id != users.iam_sub`，用本地 id 会得到 `404 user or organization not found`，
+  表现为确认失败且回滚 `unbind` 也 404（半装配管理员）。
+- `users.iam_sub` 缺失（历史行）时回退本地 `users.id`（兼容语义，不报错）。
+- **本地写入仍用本地 `users.id`**：`users.status`（`pending → active`）、`site_members` 行、
+  会话的 `user_id` / `tenant_id` / `org_id` 与响应形状均不变；本约束只限定 **IAM 调用主体**。
+
 **约束**：
 
 - 执行失败**不得**返回 `200`/`code=20000`（AGENTS.md 红线：API 调用链禁止静默吞错）；
