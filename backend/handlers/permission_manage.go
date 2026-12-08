@@ -133,8 +133,35 @@ func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 		}
 	}
 
+	// #3178 D1：IAM 主体是 users.iam_sub（本地 users.id 只用于本地写入）。
+	// 路径参数既可能是本地 users.id（新行），也可能是历史行里的 iam_sub；
+	// resolveIAMSub 命中 users.id 即返回 iam_sub，未命中回退原值 → 两种形态都正确。
+	iamUserID := resolveIAMSub(h.db, userID)
+
+	// #3178 D2/D5：IAM 组织取**目标成员**的归属/登录组织，不用调用者 JWT 的 oid。
+	// 唯一能调用本端点的 merchant_admin 的 oid 是商户根组织，而成员的登录组织是
+	// 网点组织：写到调用者组织会 404，或落在 role=member 影子关系上静默无效。
+	orgSrc := "admin"
+	if target := h.permissionTargetUser(userID); target.ID != "" {
+		resolvedOrg, orgErr := effectiveOrgID(h.db, c.Request.Context(), &target)
+		if orgErr != nil {
+			log.Printf("[SetUserPermissions] ERROR: resolve org for user=%s: %v", userID, orgErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve user organization: " + orgErr.Error()})
+			return
+		}
+		if resolvedOrg == "" {
+			// #3178 D3：归属缺失不得退回调用者组织（影子关系上写成功但登录永不生效）。
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "账号归属缺失，请先补全成员关系"})
+			return
+		}
+		orgID = resolvedOrg
+		orgSrc = "target"
+	}
+	log.Printf("[SetUserPermissions] local=%s iam=%s org=%s org_src=%s", userID, iamUserID, orgID, orgSrc)
+
 	cusPerm, cusPermExt := services.ComputeCusPermBitmapExt(req.CusPermCodes, h.permRegistry.GetCusPermBit)
-	if err := h.iamClient.SetUserCustomerPermissions(orgID, userID, cusPerm, cusPermExt); err != nil {
+	if err := h.iamClient.SetUserCustomerPermissions(orgID, iamUserID, cusPerm, cusPermExt); err != nil {
+		log.Printf("[SetUserPermissions] SetUserCustomerPermissions failed: local=%s iam=%s org=%s err=%v", userID, iamUserID, orgID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to set permissions: " + err.Error()})
 		return
 	}
@@ -146,6 +173,23 @@ func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "permissions updated, will take effect on next login"})
+}
+
+// permissionTargetUser 按路径参数取目标成员行（#3178 D5）。
+//
+// 路径参数既可能是本地 users.id，也可能是历史数据里的 iam_sub（列表 join 按
+// iam_sub 命中的那批）：两种形态都要能定位到目标行，才能派生该成员的归属组织。
+// 未知 id 返回零值，调用方保持既有行为（组织仍取调用者 org，由 IAM 报错）。
+func (h *PermissionManageHandler) permissionTargetUser(userID string) models.User {
+	var target models.User
+	if err := h.db.Where("id = ? AND deleted_at IS NULL", userID).First(&target).Error; err == nil {
+		return target
+	}
+	var byIAMSub models.User
+	if err := h.db.Where("iam_sub = ? AND deleted_at IS NULL", userID).First(&byIAMSub).Error; err == nil {
+		return byIAMSub
+	}
+	return models.User{}
 }
 
 type setUserRoleReq struct {
