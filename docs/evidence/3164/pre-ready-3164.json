@@ -1,16 +1,16 @@
 {
   "issue": 3164,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3164/tmp/pre-ready-3164.L1rA4x/plan.md",
-  "plan_sha256": "65548adf432d7b9bed71664e59ff82fae461442f0187faabf69ea1aa07dea656",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3164/tmp/pre-ready-3164.EL6AWD/plan.md",
+  "plan_sha256": "e7d736a1b695ea1ae7ab73434e23eb189d3d3388b08084cbaa7ecc50b729c052",
   "config_sha": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
   "provenance": {
-    "build": "1.0.df2b39963a13",
-    "commit": "df2b39963a13aa0dd681dc915f88a8c88d2b2a8a",
+    "build": "1.0.d8054bd4db68",
+    "commit": "d8054bd4db6817a592cf674a6def1f75ba1c5fcf",
     "dirty": false
   },
   "summary": "tmp/pre-ready-3164-summary.md",
-  "timestamp": "20261208-020604",
+  "timestamp": "20261208-203946",
   "checks": [
     {
       "id": "P1",
@@ -20,7 +20,7 @@
     {
       "id": "P2",
       "status": "PASS",
-      "detail": "Work Summary covers all 8 matrix rows with PASS/N/A"
+      "detail": "Work Summary covers all 9 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -30,17 +30,17 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "detail": "all 8 affected command(s) passed"
     },
     {
       "id": "P12",
       "status": "PASS",
-      "detail": "Evidence Contract complete: 8 row(s) match the plan and have durable artifacts"
+      "detail": "Evidence Contract complete: 9 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
       "status": "PASS",
-      "detail": "artifact provenance matches evidence (8 artifacts)"
+      "detail": "artifact provenance matches evidence (9 artifacts)"
     },
     {
       "id": "P18",
@@ -65,7 +65,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 7587f86 is an ancestor of HEAD"
+      "detail": "claim-time base 776e7c5 is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -80,7 +80,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=7587f8613255d4f4b9c564698c8f9432020dbf4e trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=776e7c53e5fe870b1cedeaa42552a86d57255363 trunk=origin/develop"
     },
     {
       "id": "P5",
@@ -115,7 +115,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3164; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3164"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3164; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-3164"
     },
     {
       "id": "P13",
