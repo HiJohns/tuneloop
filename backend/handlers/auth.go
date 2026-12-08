@@ -358,6 +358,18 @@ func (h *AuthHandler) PostLogin(c *gin.Context) {
 		return
 	}
 
+	// #3214: credential-attempt throttle (account + IP). The gate sits after body
+	// parsing (so the 40002 binding contract is unchanged) and before IAM, so a
+	// blocked attempt issues zero IAM calls.
+	accountKey := passwordAttemptAccountKey(req.Identifier)
+	clientIP := c.ClientIP()
+	if decision := authPasswordThrottle.check(accountKey, clientIP); !decision.Allowed {
+		log.Printf("[AuthThrottle] login blocked dimension=%s account=%s ip=%s retry_after=%s",
+			decision.Dimension, authThrottleAccountLabel(accountKey), clientIP, decision.RetryAfter)
+		writeAuthAttemptThrottleResponse(c, decision)
+		return
+	}
+
 	tokenResp, err := h.iamService.IAMLogin(req.Identifier, req.Password)
 	if err != nil {
 		// #2080: distinguish credential/account failures from real parameter
@@ -368,6 +380,9 @@ func (h *AuthHandler) PostLogin(c *gin.Context) {
 			log.Printf("[Login] IAM login failed identifier=%q status=%d code=%q", req.Identifier, loginErr.Status, loginErr.Code)
 			switch loginErr.Status {
 			case http.StatusUnauthorized:
+				// #3214 D5: only "password rejected by IAM" counts; 403/410 and
+				// transport failures never do.
+				authPasswordThrottle.recordFailure(accountKey, clientIP)
 				c.JSON(http.StatusUnauthorized, gin.H{"code": 40006, "message": "用户名或密码错误"})
 			case http.StatusForbidden:
 				c.JSON(http.StatusForbidden, gin.H{"code": 40007, "message": "账号未激活，请联系管理员"})
@@ -385,6 +400,10 @@ func (h *AuthHandler) PostLogin(c *gin.Context) {
 
 	// #2181: 账密登录同样设置会话 cookie（与 OAuth 回调一致）
 	setAuthCookies(c, tokenResp)
+
+	// #3214 D6: a successful login clears the account bucket (the IP bucket is
+	// deliberately kept).
+	authPasswordThrottle.recordSuccess(accountKey)
 
 	// #2456 v2 D2: 账密登录**不是** PC 入口——`/auth/login` 的唯一调用方是小程序
 	// （pages-weapp/login、account-select）。若在此登记 pc_sessions，小程序令牌会被
