@@ -1786,7 +1786,7 @@ POST /api/confirmation-sessions/:id/reject
         "category_name": "分类名",
         "level_name": "级别名",
         "images": ["url1", "url2"],
-        "pricing": {},
+        "pricing": {},              // 读时计算产物（元语义，canonical 键集），不是 instruments.pricing 快照
         "stock_status": "available", // available/rented/maintenance/archived/lost
         "base_daily_rate": 10000,   // 分（P3 契约）
         "daily_rate_cents": 10000,  // #1750 日租金（分）——前端展示一律用此字段 /100，勿读 pricing.daily_rent（元/分历史混写）
@@ -1803,7 +1803,10 @@ POST /api/confirmation-sessions/:id/reject
 }
 ```
 
-> **金额单位契约矩阵（#1750/#1755/#2047）**：`base_daily_rate`（分）、`daily_rate_cents`（分，权威展示字段）、`pricing` JSONB（元语义，历史写入可能为分——勿用于金额计算）、`pricing-v2`（**分**，#1755 迁移：base_daily_rate/tiers.daily_rate/deposit/shipping_fee 均为分）、`search` 的 `daily_rate_cents`（分）。**写请求（POST/PUT）输入均为元**：单条 `PUT /instruments/:id` 与批量 `PUT /instruments/batch-pricing` 的 `base_daily_rate` 均为**元**，后端 `ToCentsPtr` ×100 转分存库。前端展示价格一律消费分字段 `/100`。
+> **金额单位契约矩阵（#1750/#1755/#2047/#3181）**：`base_daily_rate`（分）、`daily_rate_cents`（分，权威展示字段）、`pricing`（**元语义的读时计算产物**，见下）、`pricing-v2`（**分**，#1755 迁移：base_daily_rate/tiers.daily_rate/deposit/shipping_fee 均为分）、`search` 的 `daily_rate_cents`（分）。**写请求（POST/PUT）输入均为元**：单条 `PUT /instruments/:id` 与批量 `PUT /instruments/batch-pricing` 的 `base_daily_rate` 均为**元**，后端 `ToCentsPtr` ×100 转分存库。前端展示价格一律消费分字段 `/100`。
+
+> **`pricing` 读时计算（#3181）**：列表与详情的 `pricing` **不再透出 `instruments.pricing` 存量快照**，而是按「`base_daily_rate` 列（或 `pricing_overrides.daily_rent`）+ 当前商户定价配置」实时计算，因此列表最低档与详情档位表必然同源。canonical 键集（元语义，JSON 字符串）：`base_daily_rate`、`daily_rent`（= 生效 base）、`tiers[]{days_max,daily_rate}`、`deposit`、`deposit_mode`、`overdue_daily_fee`、`shipping_fee`（仅 >0）。储存在 `instruments.pricing` 的派生快照仅作排查用途，**不得**作为业务读源；手工值仍为权威：`instruments.deposit` 列（含显式 0）、`pricing_overrides`、`pricing.shipping_fee` 由 `services.CalculatePricing` 合并进结果。缺 `merchant_pricing_configs` 行 = 内置 0/20/40% 模板；配置 `tiers: []` = 无档位（卡片回退 `daily_rate_cents/100`，即生效 base）。
+
 
 #### 5.1.1.1 服务端价格排序 `sort`（#3047）
 
@@ -1813,10 +1816,12 @@ POST /api/confirmation-sessions/:id/reject
 
 **排序价（展示价）口径**——与前端 `frontend-mobile/src/utils/homeSort.js::getHomeDisplayPrice` 逐件一致，唯一期望来源是共享夹具 `backend/testdata/public_instruments_price_sort.json`：
 
-1. **展示价（元）** = `pricing.tiers[].daily_rate` 的**最小正值**（`daily_rate` 允许 JSON 数字或数字字符串）；
-2. 无有效档位 → 回退 `daily_rate_cents / 100`（该字段本身由 `base_daily_rate` 优先、其次 `pricing.daily_rent` 派生）；
-3. 两者皆无（或 ≤0）→ 判为「无价」；
+1. **生效 base（元）** = `pricing_overrides.daily_rent`（>0 的 JSON 数值）→ `base_daily_rate`（分，÷100）→ `pricing.daily_rent`（元）；对齐 `services.CalculatePricing` 的优先级；
+2. **展示价（元）** = `ROUND(生效 base × (100 - 当前商户配置最大档折扣) / 100, 2)`——与 `CalculatePricing` 逐档派生出的最小档价同一公式（#3181）；缺配置行 = 内置 0/20/40% 模板（折扣 40%），配置 `tiers: []` = 0%（展示价 = 生效 base）；
+3. 生效 base 缺失（或 ≤0）→ 判为「无价」，**不得**借 `instruments.pricing` 存量快照造出价格；
 4. **排序价与卡片展示价是同一个值**：**十进制 half-up 保留 2 位**（PG `ROUND(numeric, 2)` 语义）；前端由 `frontend-mobile/src/utils/pricing.js::roundYuanHalfUpTwo` 实现同一口径，**不得**用 `Number(raw.toFixed(2))`——双精度舍入在 `1.005`/`2.675` 上给出 `1.00`/`2.67`，与 PG 的 `1.01`/`2.68` 分叉（#2355 红线：显示价 ≠ 排序价）。
+5. **折扣只由 Go 解析**：服务端用 `services.MaxTierDiscountPercent`（与 `CalculatePricing` 同一 `defaults` 合并 + `int()` 截断 + `clamp 0..100`）算出每租户折扣，再以绑定参数注入 `ORDER BY`；SQL 内**不得**重复解析配置 JSON（双口径）。
+6. **快照不参与排序**：`instruments.pricing.tiers` 的历史值（如预生产 CB-117 的 135/114.75/101.25）不再影响排序位置或展示价。
 
 **三段分段（顺序固定，`price_desc` 只反转第 1 段）**：
 
@@ -1840,6 +1845,8 @@ POST /api/confirmation-sessions/:id/reject
 **接口**: `GET /api/public/instruments/:id`
 
 **响应**: 同上单条乐器数据, 包含 `tenant_id` 用于购物车按租户分组
+
+> **列表与详情同源（#3181）**：两个路由共用 `instrumentPricingView`，对同一乐器返回**逐字节相同**的 `pricing` 字符串（读时计算：`base_daily_rate` + 当前商户配置）。因此"列表最低档"与"详情档位表最低档"必然相等；商户配置改动对两者同时生效，已创建订单按 `pricing_breakdown` 冻结不受影响。
 
 ### 5.1.3 分类列表
 
@@ -6867,6 +6874,8 @@ PUT /api/merchant/appeals/:id/resolve
 ```
 
 **验证规则**: 每个 code 必须 ⊆ 当前管理员的 cus_perm，不可授予自己没有的权限。
+
+**IAM 主体与组织（#3178）**: 写入 IAM 客户权限位时，**主体**取目标成员的 `users.iam_sub`（历史行路径参数已是 `iam_sub` 时原样使用），**组织**取该成员的归属/登录组织（`users.org_id`，缺失时按 `site_members → sites.org_id` 派生）。本地 `site_members.cus_perm_codes` 仍按本地 `users.id` 更新；归属无法解析时返回 `400/40002`，不得把调用者的组织或 nil UUID 发给 IAM（写到调用者组织或 `role=member` 影子关系上会 `404` 或静默无效）。
 
 **响应**:
 ```json

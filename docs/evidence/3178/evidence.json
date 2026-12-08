@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "issue": 3178,
+  "build": "1.0.c667a2f876a2",
+  "commit": "c667a2f876a2ce0f445e1063437fb8bf1b69f592",
+  "dirty": false,
+  "plan_sha256": "ea5a0c1db98c91ddfb1e66641de7e3812fa8e04f55fda21a50f47b9dffe34acf",
+  "fix_commits": [
+    "c667a2f876a2ce0f445e1063437fb8bf1b69f592",
+    "c6ec840e446c34651539949e97f42b1ba3e176b6",
+    "ee8ea6249536a290c8c58fba13581e84bd01add1"
+  ],
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3178.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3178/R1-subject-org.txt"
+      ],
+      "assert": "退出码 0 + `verify_lib_finish` 对账 + 定向用例 PASS",
+      "actual": "R1_STATUS=200; R1_CODE=20000; R1_SUBJECT_IS_IAMSUB=1; R1_SUBJECT_IS_LOCAL=0; R1_ORG_IS_USER=1; R1_ORG_IS_ADMIN=0; R1_LOCAL_UPDATED=1; R1_OK=1（并含跨租户负例 R1_CROSS_TENANT_OK=1）",
+      "expected": "`R1_STATUS=200`、`R1_CODE=20000`、`R1_SUBJECT_IS_IAMSUB=1`、`R1_SUBJECT_IS_LOCAL=0`、`R1_ORG_IS_USER=1`、`R1_ORG_IS_ADMIN=0`、`R1_LOCAL_UPDATED=1`、`R1_OK=1`",
+      "negative": "主体出现本地 id，或组织出现管理员 org，或本地缓存未写入 → FAIL",
+      "negative_result": "未触发：本地 id ≠ iam_sub 的成员配权成功（R1_STATUS=200 / R1_CODE=20000），IAM 主体命中 iam_sub（R1_SUBJECT_IS_IAMSUB=1）且本地 id 命中 0（R1_SUBJECT_IS_LOCAL=0），组织命中成员归属组织（R1_ORG_IS_USER=1）、调用者 org 命中 0（R1_ORG_IS_ADMIN=0），本地 cus_perm_codes 已写入（R1_LOCAL_UPDATED=1）。同一用例内追加审计 Bug 1 的跨租户负例：路径参数指向**他租户** users 行时，组织仍是调用者 org（调用者 org 命中 1）且他租户组织命中 0，状态 500/50000（IAM 404 透传），R1_CROSS_TENANT_OK=1；修前红 R1_CROSS_TENANT_OK=0（调用者 org 命中 0、他租户组织命中 1 → 跨租户客户权限写）。修前红样本（主体/组织主断言，同一用例在未修的工作树上执行）：R1_SUBJECT_IS_IAMSUB=0 / R1_SUBJECT_IS_LOCAL=1 / R1_ORG_IS_ADMIN=1，与缺陷现象一致。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3178.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3178/R2-iam-failure.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
+      "actual": "R2_STATUS=500; R2_CODE=50000; R2_SUBJECT_IS_IAMSUB=1; R2_LOCAL_UNCHANGED=1; R2_OK=1",
+      "expected": "`R2_STATUS=500`、`R2_CODE=50000`、`R2_SUBJECT_IS_IAMSUB=1`、`R2_LOCAL_UNCHANGED=1`、`R2_OK=1`",
+      "negative": "返回 2xx，或本地缓存被写，或错误原文被吞 → FAIL",
+      "negative_result": "未触发：IAM 404 时返回 500/50000（R2_STATUS=500 / R2_CODE=50000），message 保留 IAM 原文 user-org relation not found（用例断言 assert.Contains），本地 cus_perm_codes 未被写（R2_LOCAL_UNCHANGED=1），主体仍为 iam_sub（R2_SUBJECT_IS_IAMSUB=1）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3178.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3178/R3-equal-id-org.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
+      "actual": "R3_STATUS=200; R3_CODE=20000; R3_SUBJECT_IS_EXPECTED=1; R3_ORG_IS_EXPECTED=1; R3_OK=1",
+      "expected": "`R3_STATUS=200`、`R3_CODE=20000`、`R3_SUBJECT_IS_EXPECTED=1`、`R3_ORG_IS_EXPECTED=1`、`R3_OK=1`",
+      "negative": "主体或组织与既有账号归属不一致 → FAIL",
+      "negative_result": "未触发：users.id 与 users.iam_sub 相等的既有账号行为不变（R3_STATUS=200 / R3_CODE=20000），主体命中该 id（R3_SUBJECT_IS_EXPECTED=1），组织命中其归属组织（R3_ORG_IS_EXPECTED=1）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3178.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3178/R4-legacy-iamsub-path.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
+      "actual": "R4_STATUS=200; R4_SUBJECT_IS_INPUT=1; R4_ORG_IS_USER=1; R4_OK=1（并含 Risk 1 负例 R4_LEGACY_NIL_ORG_OK=1）",
+      "expected": "`R4_STATUS=200`、`R4_SUBJECT_IS_INPUT=1`、`R4_ORG_IS_USER=1`、`R4_OK=1`",
+      "negative": "主体被改写，或组织退回管理员 org → FAIL",
+      "negative_result": "未触发：路径参数已是 iam_sub 的历史形态返回 200（R4_STATUS=200），主体原样命中输入值（R4_SUBJECT_IS_INPUT=1），组织按 iam_sub 反查目标行派生为成员组织（R4_ORG_IS_USER=1），未退回管理员 org。同一用例内覆盖审计 Risk 1：历史 iam_sub 键 + users.org_id 为 nil UUID 时返回 200/20000，组织由 iam_sub 键的 membership 行派生（R4_LEGACY_NIL_ORG_OK=1）；修前红 R4_LEGACY_NIL_ORG_OK=0（400/40002 账号归属缺失假阴性）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3178.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3178/R5-existing-suite.txt"
+      ],
+      "assert": "退出码 0 + 用例族 PASS 计数",
+      "actual": "R5_EXIT=0; R5_PASS_COUNT=3; R5_OK=1",
+      "expected": "`R5_EXIT=0`、`R5_PASS_COUNT=3`、`R5_OK=1`",
+      "negative": "既有用例被打断（非 0 或 PASS < 3）→ FAIL",
+      "negative_result": "未触发：#2604 绑定文案、#2461 角色 fail-fast、#2816 pending 顺延三条既有用例全部 PASS（R5_EXIT=0 / R5_PASS_COUNT=3），无既有断言需要翻转。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3178.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3178/R6-residual-scan.txt"
+      ],
+      "assert": "退出码 0 + 三组命中计数相等",
+      "actual": "R6_LOCAL_SUBJECT_HITS=0; R6_RESOLVER_CALLS=1; R6_LOCAL_WRITE_HITS=1; R6_OK=1",
+      "expected": "`R6_LOCAL_SUBJECT_HITS=0`、`R6_RESOLVER_CALLS=1`、`R6_LOCAL_WRITE_HITS=1`、`R6_OK=1`",
+      "negative": "任一命中数不符（仍直传本地 id / 本地写入被改）→ FAIL",
+      "negative_result": "未触发：SetUserCustomerPermissions(orgID, userID 命中 0（R6_LOCAL_SUBJECT_HITS=0），resolveIAMSub(h.db, userID) 命中 1（R6_RESOLVER_CALLS=1），本地写入 UPDATE site_members SET cus_perm_codes 命中 1（R6_LOCAL_WRITE_HITS=1）。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3178.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3178/R7-build-compile-smoke.txt"
+      ],
+      "assert": "退出码 0 + 两条命令退出码相等",
+      "actual": "R7_BUILD_EXIT=0; R7_SMOKE_EXIT=0; R7_OK=1",
+      "expected": "`R7_BUILD_EXIT=0`、`R7_SMOKE_EXIT=0`、`R7_OK=1`",
+      "negative": "编译或编译冒烟非 0 → FAIL",
+      "negative_result": "未触发：go build ./... 与 go test ./... -run '^$' 编译冒烟退出码均为 0（R7_BUILD_EXIT=0 / R7_SMOKE_EXIT=0）。",
+      "pass": true
+    }
+  ]
+}
