@@ -7677,14 +7677,17 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 任一分类非空时调用方必须向用户提示（PC 端 `resetPasswordSummary`），禁止以 `20000` 掩盖空操作。
 
-**IAM 归属推导（`PUT /api/users/:id`）**
+**IAM 归属推导（`PUT /api/users/:id`，#3180）**
 
-- IAM 组织参数取值：`users.org_id` 非空且非 nil UUID → 原样使用；否则按 membership 派生 `site_members → sites.org_id`（`status='active'`，按 `created_at` 取最早一条有 org 的行）
-- 派生结果**只用于 IAM 参数**，不回写 `users.org_id` / `users.tenant_id`（回填需 Owner 授权）
-- 派生为空时：
-  - 网点调动 / 清空归属网点 → `400 40002`「账号归属缺失，请先补全成员关系」并中止
-  - 角色变更 → 本地更新照常成功，错误写入 `data.role_errors`（`account attribution missing`，非阻断，#2375 D3）
-- 任何情况下不得把 nil UUID 当作组织 ID 发给 IAM
+- 归属权威是 **membership**：`site_members → sites.org_id`（`status='active'`，按 `created_at` 取最早一条有 org 的行）；其次 `merchant_members` 的**直属角色**行 → `tenant_id`（影子行 `member`/`site_member`/`site_admin` 不算归属）。`users.org_id` 只是缓存。
+- `effectiveOrgID`（激活 / 角色同步 / 技师域守卫使用）：membership 派生命中 → 派生值；否则回退 `users.org_id`（非空且非 nil UUID）；否则空串，由调用方显式处理。
+- 网点调动（`site_id` 非 nil UUID）与清空归属网点（`site_id` = nil UUID）**不使用缓存回退**，直接以 membership 判定：
+  - 无任何成员关系且账号已激活（`iam_sub` 非空）→ `400 40002`「账号归属缺失，请先补全成员关系」/「账号归属缺失，请先补全成员关系后再清空归属网点」，在**任何 IAM 调用之前**中止；
+  - 无任何成员关系且 `iam_sub` 为空（未激活邀请行）→ 允许纯本地迁移，不产生 IAM 调用；
+  - 有成员关系 → 用派生组织做 unbind/bind；`users.org_id` 与派生值不一致时记录 `attribution drift` WARN（membership wins）。
+- 派生/回退结果**只用于 IAM 参数**，不回写 `users.org_id` / `users.tenant_id`（回填需 Owner 授权）。
+- 角色变更：派生为空 → 本地更新照常成功，错误写入 `data.role_errors`（`account attribution missing`，非阻断，#2375 D3）。
+- 任何情况下不得把 nil UUID 当作组织 ID 发给 IAM。
 
 **pending 账号的角色顺延（`roleChanged` 分支，#2816）**
 
@@ -9030,12 +9033,15 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 - 错误码：`40300` 无权限；`40900` 重复申请；`40911` 跨租户冲突；`40404` 目标不存在。
 
 
-### `PUT /api/users/:id` 的 `site_id` 语义（#2466）
+### `PUT /api/users/:id` 的 `site_id` 语义（#2466 / #3180）
 
 - `site_id` 表示员工「归属网点」；保存时按 `site_members` 主行做迁移：
   已隶属目标 → 删除旧主行；未隶属 → 迁移旧主行；无行 → 插入。
+- 归属权威是 membership（`site_members → sites.org_id`，其次 `merchant_members` 直属行 → `tenant_id`），`users.org_id` 只作缓存：调动与清空归属都用派生组织与 IAM 交互，缓存值不发给 IAM。
 - **仅当目标网点所属组织（org）变化时**才重绑 IAM（unbind 旧 org → bind 新 org，角色由主行角色映射：`site_admin→ADMIN`、`site_member/merchant_staff→STAFF`），并按主行 `roles` 重建 `functional_roles`。
+- 主网点未变（no-op）不校验归属；技师域守卫（#2849）先于归属守卫，保留其专有文案。
 - 错误码：
   - `40001`：目标网点不存在/跨租户/非 active；
+  - `40002`（HTTP 400）：`账号归属缺失，请先补全成员关系` —— 无任何成员关系（`site_members` 与 `merchant_members` 直属行皆无）且账号已激活（`iam_sub` 非空）时，迁移在**任何 IAM 调用之前**中止；无 `iam_sub` 的未激活行仍允许纯本地迁移；
   - `50200`（HTTP 502，body `code=50000`）：IAM 重绑或模板同步失败，本地不变（含「切换网点失败」）；
   - `50000`（HTTP 500）：IAM 补偿失败，需人工核对组织关系。

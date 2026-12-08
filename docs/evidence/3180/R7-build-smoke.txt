@@ -1,0 +1,12 @@
+# build=1.0.c2f09f6e1371 # commit=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0 # dirty=false
+# FIX_REF=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0
+# #3180 R7：go build ./... + 包级编译冒烟（-run '^\$'）
+# go build ./... exit=0
+# go test ./handlers -run '^$' (compile smoke) exit=0
+# OK R7_BUILD_EXIT=0
+# OK R7_SMOKE_EXIT=0
+R7_BUILD_EXIT=0
+R7_SMOKE_EXIT=0
+# OK R7_OK=1
+R7_OK=1
+RESULT: PASS
