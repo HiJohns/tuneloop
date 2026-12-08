@@ -7788,11 +7788,13 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 任一分类非空时调用方必须向用户提示（PC 端 `resetPasswordSummary`），禁止以 `20000` 掩盖空操作。
 
-**IAM 归属推导（`PUT /api/users/:id`，#3180）**
+**IAM 归属推导（`PUT /api/users/:id`，#3180 / #3207）**
 
-- 归属权威是 **membership**：`site_members → sites.org_id`（`status='active'`，按 `created_at` 取最早一条有 org 的行）；其次 `merchant_members` 的**直属角色**行 → `tenant_id`（影子行 `member`/`site_member`/`site_admin` 不算归属）。`users.org_id` 只是缓存。
-- `effectiveOrgID`（激活 / 角色同步 / 技师域守卫使用）：membership 派生命中 → 派生值；否则回退 `users.org_id`（非空且非 nil UUID）；否则空串，由调用方显式处理。
-- 网点调动（`site_id` 非 nil UUID）与清空归属网点（`site_id` = nil UUID）**不使用缓存回退**，直接以 membership 判定：
+- 归属权威是 **membership**：`site_members → sites.org_id`（`status='active'`，排序 `sites.created_at ASC, site_members.created_at ASC`——与调动主行 `primarySiteMemberForUser` **逐字同序**，#3207 D2）；其次 `merchant_members` 的**直属角色**行 → `tenant_id`（影子行 `member`/`site_member`/`site_admin` 不算归属），同样按 `created_at` 取最早一条。`users.org_id` 只是缓存。
+- **作用域（#3207 D1）**：两段查询都以**当前请求租户**（`middleware.GetTenantID(ctx)`，即商户 org）为作用域——`site_members.tenant_id = <tid>`、`merchant_members.tenant_id = <tid>`。`ExplicitTenantScopeOnly` 只关闭自动作用域、不追加条件，因此过滤必须显式写。同一 user 可以是多个商户的成员（#2405 F1），**跨租户/跨商户的成员行不参与派生**，否则 unbind 会摘掉用户仍应保留的 IAM 组织关系（`user_org_relations` 是 N:N，不会自动清理）。
+- **作用域缺失**（空串 / nil UUID）→ 直接「无归属」（`found=false`），**不得**退化成跨租户查询（fail-closed）。
+- `effectiveOrgID`（激活 / 角色同步 / 技师域守卫使用）：作用域解析顺序 = 请求租户 `middleware.GetTenantID(ctx)` → `users.tenant_id` → 空串（**作用域只在这一处解析**，#3207 D3）；membership 派生命中 → 派生值；否则回退 `users.org_id`（非空且非 nil UUID）；否则空串，由调用方显式处理。
+- 网点调动（`site_id` 非 nil UUID）与清空归属网点（`site_id` = nil UUID）**不使用缓存回退**，直接以 membership 判定（作用域 = handler 的请求租户）：
   - 无任何成员关系且账号已激活（`iam_sub` 非空）→ `400 40002`「账号归属缺失，请先补全成员关系」/「账号归属缺失，请先补全成员关系后再清空归属网点」，在**任何 IAM 调用之前**中止；
   - 无任何成员关系且 `iam_sub` 为空（未激活邀请行）→ 允许纯本地迁移，不产生 IAM 调用；
   - 有成员关系 → 用派生组织做 unbind/bind；`users.org_id` 与派生值不一致时记录 `attribution drift` WARN（membership wins）。

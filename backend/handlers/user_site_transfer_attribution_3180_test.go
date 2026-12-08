@@ -344,7 +344,7 @@ func TestSiteTransferAttribution3180R5(t *testing.T) {
 	// ① site_members 命中
 	fxSite := seedAttributionFixture3180(t)
 	fxSite.addSiteMembership(t, fxSite.siteA, "site_member")
-	org, found, err := membershipAttributionOrg(db, ctx, fxSite.userID)
+	org, found, err := membershipAttributionOrg(db, ctx, fxSite.userID, fxSite.tenantID)
 	require.NoError(t, err)
 	siteOrg := 0
 	if found && org == fxSite.orgA {
@@ -354,7 +354,7 @@ func TestSiteTransferAttribution3180R5(t *testing.T) {
 	// ② merchant_members 直属角色命中 → tenant
 	fxMerchant := seedAttributionFixture3180(t)
 	fxMerchant.addMerchantMembership(t, "merchant_staff")
-	org, found, err = membershipAttributionOrg(db, ctx, fxMerchant.userID)
+	org, found, err = membershipAttributionOrg(db, ctx, fxMerchant.userID, fxMerchant.tenantID)
 	require.NoError(t, err)
 	merchantOrg := 0
 	if found && org == fxMerchant.tenantID {
@@ -364,7 +364,7 @@ func TestSiteTransferAttribution3180R5(t *testing.T) {
 	// ③ 只有影子行（site_member）→ 不算归属
 	fxShadow := seedAttributionFixture3180(t)
 	fxShadow.addMerchantMembership(t, "site_member")
-	_, found, err = membershipAttributionOrg(db, ctx, fxShadow.userID)
+	_, found, err = membershipAttributionOrg(db, ctx, fxShadow.userID, fxShadow.tenantID)
 	require.NoError(t, err)
 	shadowIgnored := 0
 	if !found {
@@ -373,7 +373,7 @@ func TestSiteTransferAttribution3180R5(t *testing.T) {
 
 	// ④ 仅 users.org_id（无任何成员关系）→ found=false，但 effectiveOrgID 回退
 	fxCached := seedAttributionFixture3180(t)
-	_, found, err = membershipAttributionOrg(db, ctx, fxCached.userID)
+	_, found, err = membershipAttributionOrg(db, ctx, fxCached.userID, fxCached.tenantID)
 	require.NoError(t, err)
 	missing := 0
 	if !found {
