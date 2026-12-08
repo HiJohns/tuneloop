@@ -1,0 +1,10 @@
+# build=1.0.a84858945c52 # commit=a84858945c525e6a6a79857f0f96530e141cbc42 # dirty=false
+# R7 --- PASS: TestAccountCancelReregisterPrecondition3168 (0.84s)
+# R7 PASS
+# R7 ok  	tuneloop-backend/handlers	1.526s
+R7_REUSED_DELETED=0
+R7_REUSED_ACTIVE=1
+R7_SYNC_MATCHES_DELETED=0
+R7_SYNC_MATCHES_ACTIVE=1
+R7_OK=1
+RESULT: PASS

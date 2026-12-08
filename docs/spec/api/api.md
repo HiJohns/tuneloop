@@ -755,6 +755,73 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 - `40304` `expect_iam_sub` 与当前会话主体不一致（凭据写入被拒，需重新登录；不可重试）；
 - `40900` 凭据冲突，`message` 按字段中文化：`username` →「用户名已被占用，请换一个」、`email` →「邮箱已被占用，请换一个」、`phone` →「手机号已被占用，请换一个」、其它 409 →「资料与已有账号冲突，请检查用户名/邮箱/手机号」（不向前端透传 IAM 英文原文）。
 
+#### 2.4.2 顾客自助注销（`POST /api/user/account/cancel`，#3168）
+
+**接口**: `POST /api/user/account/cancel`（登记在 `userOptionalAuth` 组：顾客无 `tid`/`oid` 也可调用）
+
+**语义**：立即生效、不可恢复。服务端依次执行「只读前置校验（订单 → 账单 → 确认文本 → 密码）→ **唯一一次** IAM 写与终态复核 → 本地事务（软删 `users.deleted_at` + `users.status='deleted'` + 作废 `pending` 核身批次 + 审计）」，任一前置失败**零写入**。
+
+那一次 IAM 写是 `PUT /api/v1/users/:id`，同时完成三件事：终态 `status=deleted`、解绑全部微信绑定（空 `wx_openid`）、`token_version` 自增（随机密码触发 `SetPassword` → `BumpTokenVersion`，使旧 access/refresh token 立即失效）。**不使用** `DELETE /api/v1/users/:id`——该接口会写 `inactive + mark_deleted`（可被下次微信登录复活）并覆盖终态。
+
+**请求 Body**:
+```json
+{ "confirm_text": "注销账号", "password": "<可选：无微信绑定的账户必填>" }
+```
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `confirm_text` | string | 必须逐字等于「注销账号」（二次确认文本） |
+| `password` | string | 账号**无**微信绑定时必填（IAM 密码登录校验）；有微信绑定时可省略（微信身份即凭据） |
+
+**成功响应（HTTP 200）**:
+```json
+{
+  "code": 20000,
+  "data": {
+    "user_id": "uuid-user-id",
+    "cancelled_at": "2026-12-07T12:34:56Z",
+    "wx_unbound": true,
+    "face_batches_rejected": 1,
+    "token_revoked": true
+  }
+}
+```
+
+`token_revoked` 恒为 `true`：终态写携带随机密码，IAM 因此自增 `token_version`，旧 access token 在下一个请求即被 `40107`/`40106` 拒绝。响应中**没有**任何「清理状态」字段——注销只有一次终态写，不存在后续清理步骤，保留恒为 pending 的清理字段即是假成功。
+
+**错误码**:
+
+| 场景 | HTTP | code | data |
+|---|---|---|---|
+| 未登录 | 401 | `40104` | `{message}` |
+| 员工上下文（`IsStaffContext`） | 403 | `40303` | `{message:"员工账户不支持自助注销，请联系管理员处理"}` |
+| 请求体不可解析 / `confirm_text` 缺失或不等于「注销账号」 | 400 | `40002` | `{message}`（中文契约文案，如「请输入「注销账号」以确认」） |
+| 无微信绑定的账户缺 `password` | 400 | `40002` | `{message:"请输入登录密码以确认注销"}` |
+| 存在进行中订单 | 409 | `40921` | `{reason:"active_orders", count, orders:[{id, order_no, status}]}` |
+| 存在未结清账单 | 409 | `40922` | `{reason:"unsettled_bills", count, items:[{type, order_id, amount, status}]}` |
+| 二次确认失败（密码不正确） | 409 | `40923` | `{message:"注销确认失败，请重新输入密码"}` |
+| IAM 拒绝终止（`403` 无活跃组织关系 / `404`，**不可重试**） | 409 | `40924` | `{reason:"iam_forbidden", message:"注销需要人工协助，请联系客服处理"}` |
+| IAM 终态写入失败或写后复核未达终态（本地零变更，可重试） | 502 | `50000` | `{message:"注销失败，请稍后再试"}` |
+| IAM 终态成功但本地提交失败（含 `RowsAffected != 1`） | 500 | `50000` | `{message:"注销未完成，请联系客服处理"}` |
+
+员工上下文统一为 `403` + `40303` + `{message:"员工账户不支持自助注销，请联系管理员处理"}`（员工注销仍走 PC 管理后台批量删除）。
+
+**`40921` 进行中订单状态集**（11 个，与 `models.OrderStatus*` 逐字对应）：
+`reserved`、`paid`、`pending_shipment`、`in_transit`、`shipped`、`in_lease`、`returning`、`returned`、`deposit_refunding`、`damage_appealing`、`pending_damage_response`。
+终态 `completed` / `cancelled` / `expired` / `transferred` **不阻塞**。
+
+**`40922` 未结清账单来源**（不设时限，两源合并计数）：
+- `order_payment_records`：`user_id` = 本人 且 `status='pending'` 且 `order_type IN ('payment_shortfall','renewal')` → `items[].type="payment_shortfall"`（`amount` 为记录金额，单位分）；
+- `settlements`：本人订单且 `refund_status='pending'` → `items[].type="settlement_refund"`（`amount` = `cash_refundable`，单位分）。
+
+`count = len(items)`。
+
+**注销后行为**：旧 token 在下一个请求被中间件拦为 `40106`（IAM `status=deleted`）；微信绑定已清零，重新登录按全新用户注册处理（端到端「同手机/邮箱/用户名重新注册成功」依赖 IAM 侧 `CreateUser` 唯一性收口，见 HiJohns/beaconiam#530）。
+
+**已知限制**：IAM `user_org_relations.is_active` 仍为 `true`（成员列表展示侧残留，不构成登录或复活通道），收敛单 HiJohns/beaconiam#531；没有任何组织关系的账户在当前 IAM 下会因 `403 user not in scope` 返回 `40924`，需人工处置。
+
+---
+
 ### 2.5 影子用户同步
 
 **接口**: `POST /api/auth/sync-user`
