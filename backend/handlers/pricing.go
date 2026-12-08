@@ -617,17 +617,32 @@ func pricingConfigForTenant(configs map[string]string, tenantID string) string {
 	return defaultMerchantPricingConfigJSON
 }
 
-// instrumentPricingView is the single read-time pricing implementation for the
-// public instrument list and detail routes (#3181).
+// instrumentPricingParts is the complete product of the read-time pricing chain:
+// the canonical `pricing` JSON plus every derived value a customer-facing read
+// route needs. It is the single implementation shared by the public routes
+// (#3181) and the customer instrument routes (#3202), so no route can grow a
+// second pricing formula.
+type instrumentPricingParts struct {
+	JSON               string // canonical pricing JSON (yuan semantics, wire type of the column)
+	EffectiveBaseCents int64  // effective base daily rate in cents
+	BaseDailyRate      float64
+	Tiers              []services.TierPrice
+	Deposit            float64
+	DepositMode        string
+	OverdueDailyFee    float64
+	ShippingFee        float64
+}
+
+// buildInstrumentPricingParts is the single read-time pricing implementation for
+// the customer-facing instrument reads (public list/detail #3181, customer
+// list/detail #3202).
 //
-// It returns the canonical `pricing` JSON (yuan semantics — the wire type of the
-// instruments.pricing column) plus the effective base daily rate in cents.
 // Nothing is read from the stored instruments.pricing snapshot except the manual
 // fallbacks CalculatePricing already owns (deposit / shipping_fee /
 // overdue_daily_fee); the derived tiers always come from the base rate column and
 // the *current* merchant config.
 //
-// Behaviour (fixed order, see plan U1):
+// Behaviour (fixed order, see #3202 plan U1):
 //  1. rate := resolveDailyRateCents(inst) — base_daily_rate column first, then
 //     pricing.daily_rent (yuan). Same function the detail page uses.
 //  2. rate <= 0 → "{}" and 0: never fabricate a price from a stale snapshot.
@@ -635,9 +650,9 @@ func pricingConfigForTenant(configs map[string]string, tenantID string) string {
 //  4. instruments.deposit non-nil is authoritative (explicit 0 included, #2437).
 //  5. canonical key set: base_daily_rate / daily_rent / tiers /
 //     deposit / deposit_mode / overdue_daily_fee / shipping_fee (>0 only).
-func instrumentPricingView(inst *models.Instrument, configJSON string) (string, int64) {
+func buildInstrumentPricingParts(inst *models.Instrument, configJSON string) instrumentPricingParts {
 	if inst == nil {
-		return "{}", 0
+		return instrumentPricingParts{JSON: "{}"}
 	}
 	rate := resolveDailyRateCents(*inst)
 	if strings.TrimSpace(configJSON) == "" {
@@ -657,7 +672,7 @@ func instrumentPricingView(inst *models.Instrument, configJSON string) (string, 
 	if result.BaseDailyRate <= 0 {
 		// No base rate anywhere (column / override / pricing.daily_rent) → no price.
 		// Never fabricate one from the stale snapshot's tiers.
-		return "{}", 0
+		return instrumentPricingParts{JSON: "{}"}
 	}
 
 	tiers := make([]map[string]interface{}, 0, len(result.Tiers))
@@ -684,12 +699,100 @@ func instrumentPricingView(inst *models.Instrument, configJSON string) (string, 
 		view["shipping_fee"] = result.ShippingFee
 	}
 
+	parts := instrumentPricingParts{
+		EffectiveBaseCents: int64(math.Round(result.BaseDailyRate * 100)),
+		BaseDailyRate:      result.BaseDailyRate,
+		Tiers:              result.Tiers,
+		Deposit:            deposit,
+		DepositMode:        result.DepositMode,
+		OverdueDailyFee:    result.OverdueDailyFee,
+		ShippingFee:        result.ShippingFee,
+	}
+
 	encoded, err := json.Marshal(view)
 	if err != nil {
 		log.Printf("[PricingView] WARN: cannot encode pricing view instrument=%s: %v", inst.ID, err)
-		return "{}", 0
+		return instrumentPricingParts{JSON: "{}"}
 	}
-	return string(encoded), int64(math.Round(result.BaseDailyRate * 100))
+	parts.JSON = string(encoded)
+	return parts
+}
+
+// instrumentPricingView keeps the #3181 public-route signature; it is a thin
+// wrapper over the shared parts builder so both route families emit byte-identical
+// `pricing` JSON.
+func instrumentPricingView(inst *models.Instrument, configJSON string) (string, int64) {
+	parts := buildInstrumentPricingParts(inst, configJSON)
+	return parts.JSON, parts.EffectiveBaseCents
+}
+
+// round2Money rounds a yuan amount half-up to two decimals. Same semantics as
+// SQL ROUND(numeric, 2), so a Go-derived display value and the SQL sort key stay
+// the same number (#2355 / #3202 D3).
+func round2Money(v float64) float64 {
+	return math.Round(v*100) / 100
+}
+
+// instrumentTierDailyRate returns the per-day tier rate (yuan) that applies to a
+// rental of `days` days:
+//   - the tier with the smallest `days_max >= days` wins;
+//   - `days_max < 0` is the unbounded catch-all, used only when no bounded tier
+//     covers the duration;
+//   - no tier at all (config `tiers: []`) falls back to the effective base rate.
+//
+// #3202 D2: this replaces the hardcoded 0.9 / 0.8 ratios, so weekly/monthly rent
+// derive from the same tier table the order pricing uses.
+func instrumentTierDailyRate(tiers []services.TierPrice, effectiveBase float64, days int) float64 {
+	best := 0.0
+	bestDaysMax := 0
+	found := false
+	unbounded := 0.0
+	hasUnbounded := false
+	for _, tier := range tiers {
+		if tier.DaysMax < 0 {
+			if !hasUnbounded {
+				unbounded = tier.DailyRate
+				hasUnbounded = true
+			}
+			continue
+		}
+		if tier.DaysMax < days {
+			continue
+		}
+		if !found || tier.DaysMax < bestDaysMax {
+			best = tier.DailyRate
+			bestDaysMax = tier.DaysMax
+			found = true
+		}
+	}
+	if found {
+		return best
+	}
+	if hasUnbounded {
+		return unbounded
+	}
+	return effectiveBase
+}
+
+// instrumentDisplayDailyRate is the "starting from" price shown on a card and
+// used as the `sort=price` key: the cheapest positive tier rate, falling back to
+// the effective base when the merchant config has no tiers (#3202 D1).
+func instrumentDisplayDailyRate(tiers []services.TierPrice, effectiveBase float64) float64 {
+	best := 0.0
+	found := false
+	for _, tier := range tiers {
+		if tier.DailyRate <= 0 {
+			continue
+		}
+		if !found || tier.DailyRate < best {
+			best = tier.DailyRate
+			found = true
+		}
+	}
+	if !found {
+		return round2Money(effectiveBase)
+	}
+	return round2Money(best)
 }
 
 // instrumentListPricing holds the additive price fields returned by the
