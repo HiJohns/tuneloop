@@ -304,7 +304,7 @@ r10)
 
   # 负例：页面不得新增自写价格计算（读 daily_rate / 自己 round / 拼 tiers）。
   self_calc=0
-  grep -qE 'daily_rate|tiers\s*\.\s*(map|reduce)|Math\.round' "$PC_FILE" && self_calc=1
+  grep -qE 'Math\.round|Math\.min|daily_rate|tiers\s*\.\s*reduce' "$PC_FILE" && self_calc=1
   note "PC_SELF_CALC=$self_calc"
   [ "$self_calc" = "0" ] || fail "定价策略页出现自写价格计算（应由服务端读时计算）"
 

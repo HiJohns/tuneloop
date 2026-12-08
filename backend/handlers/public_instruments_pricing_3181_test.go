@@ -338,7 +338,8 @@ func TestPublicInstrumentsPricingR1_3181(t *testing.T) {
 	pricing3181Emit(t, "BASE_TIERS_MIN_YUAN", strconv.FormatFloat(card, 'f', 0, 64))
 	pricing3181Emit(t, "BASE_TIERS_FULL", pricing3181FormatRates(cb117Rates))
 	pricing3181Emit(t, "CB71_TIERS_FULL", pricing3181FormatRates(cb71Rates))
-	pricing3181Emit(t, "SNAPSHOT_TIER_LEAK", pricing3181Bool(leaked == ""))
+	// SNAPSHOT_TIER_LEAK 是「泄漏计数」语义（0 = 无泄漏），与合同口径一致。
+	pricing3181Emit(t, "SNAPSHOT_TIER_LEAK", pricing3181Bool(leaked != ""))
 	require.Empty(t, leaked, "响应体回吐了存量快照档位：%s", leaked)
 }
 
@@ -601,8 +602,9 @@ func TestPublicInstrumentsPricingR7_3181(t *testing.T) {
 	leaked := containsJSONToken(body, "101.25") || containsJSONToken(body, "114.75") || containsJSONToken(body, `"daily_rate":135`)
 	fabricated := containsJSONToken(body, `"tiers":[{"daily_rate":7}]`)
 
-	pricing3181Emit(t, "SNAPSHOT_TIER_LEAK", pricing3181Bool(!leaked))
-	pricing3181Emit(t, "FABRICATED_PRICE", pricing3181Bool(!fabricated))
+	// 两个 token 都是「缺陷计数」语义（0 = 缺陷未发生），与合同口径一致。
+	pricing3181Emit(t, "SNAPSHOT_TIER_LEAK", pricing3181Bool(leaked))
+	pricing3181Emit(t, "FABRICATED_PRICE", pricing3181Bool(fabricated))
 	pricing3181Emit(t, "NO_BASE_PRICING_EMPTY", pricing3181Bool(len(noBasePricing) == 0))
 	require.False(t, leaked, "响应体回吐了存量快照档位")
 	require.False(t, fabricated, "无 base 乐器回吐了快照 tiers")
