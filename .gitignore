@@ -86,3 +86,6 @@ ocr.zip
 
 # E证通 SDK 源包（提交解压后的 src/mp_ecard_sdk/**，不提交 zip）
 cloud-mp-ecard-sdk-*.zip
+
+# 本机测试账号密码表（禁止入库）
+credentials.csv
