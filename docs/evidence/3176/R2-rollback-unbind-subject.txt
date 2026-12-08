@@ -1,0 +1,25 @@
+# build=1.0.00293d15a01d # commit=00293d15a01d2d1f488015bd052457f89290e3a8 # dirty=false
+# FIX_REF=00293d15a01d2d1f488015bd052457f89290e3a8
+# GOTOOLCHAIN=go1.25.0
+# #3176 R2：权限位失败 → 回滚 unbind 主体 = iam_sub（本地 id 0 次），不 purge，会话 failed
+# R2 --- PASS: TestConfirm3176RollbackUnbindUsesIAMSub (0.86s)
+# R2 PASS
+# R2 ok  	tuneloop-backend/handlers	1.424s
+# R2 guard: TESTS_EXECUTED=1
+# R2 guard: TESTS_PASSED=1
+# R2 guard: TESTS_SKIPPED=0
+# R2 guard: ZERO_CASE_GUARD=PASS
+# R2 guard: GUARD_LOG_MODE=verbose
+# OK R2_STATUS=500
+# OK R2_CODE=50000
+# OK R2_UNBIND_SUB=1
+# OK R2_UNBIND_LOCAL=0
+# OK R2_PURGE=0
+# OK R2_SESSION_FAILED=1
+R2_STATUS=500
+R2_CODE=50000
+R2_UNBIND_SUB=1
+R2_UNBIND_LOCAL=0
+R2_PURGE=0
+R2_SESSION_FAILED=1
+RESULT: PASS
