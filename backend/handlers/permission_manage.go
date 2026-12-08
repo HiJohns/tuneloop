@@ -146,7 +146,8 @@ func (h *PermissionManageHandler) SetUserPermissions(c *gin.Context) {
 		resolvedOrg, orgErr := effectiveOrgID(h.db, c.Request.Context(), &target)
 		if orgErr != nil {
 			log.Printf("[SetUserPermissions] ERROR: resolve org for user=%s: %v", userID, orgErr)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to resolve user organization: " + orgErr.Error()})
+			// 文案沿用既有 50000 前缀（#2771：用户可见 message 不得新增纯 ASCII 文案）。
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to set permissions: " + orgErr.Error()})
 			return
 		}
 		if resolvedOrg == "" {
