@@ -3,10 +3,10 @@
 ### Build & Gate
 
 - evidence: `docs/evidence/3195/evidence.json`
-- build: 1.0.00a79cc126a7
-- commit: 00a79cc126a79ca90b81dfb550931c47d610f0e1
+- build: 1.0.34bcf066e343
+- commit: 34bcf066e343218e35022c6238947d31be2d22c0
 - dirty: false
-- gate: not recorded (docs/evidence/3195/pre-ready-3195.json absent)
+- gate: FAIL (pre-ready-3195.json @ 20261208-231148)
 - evidence rows: 7/7 PASS
 
 ### Evidence Contract
@@ -44,17 +44,17 @@
 
 ### Provenance
 
-- build: 1.0.00a79cc126a7
-- commit: 00a79cc126a79ca90b81dfb550931c47d610f0e1
+- build: 1.0.34bcf066e343
+- commit: 34bcf066e343218e35022c6238947d31be2d22c0
 - dirty: false
 - plan_sha256: f53a51a7ccfbe68f7a84eca3b76654c2b94cb0302b40985ec185d43379f3de77
-- head: 00a79cc126a79ca90b81dfb550931c47d610f0e1
+- head: b9b5532d2b52570b0cefd57119bcc8e1ca680cc8
 
 ### Conclusion
 
-- **审计修复（Round 1 / D3）**：`scripts/verify-3195.sh` 新增 fail-closed 前置守卫 `precondition_symlinks`，每个子命令（r1–r7）执行前先校验 D1 的 12 项（11 条 untrack + `scripts/multitodo.py`）在「首个 `fix(issue-3195)` 提交的父提交」处均为模式 `120000`；任一不满足即打印 `PRECONDITION_NOT_SYMLINK:<path> (ref=… mode=…)`、写入 `RESULT: FAIL` 并 `exit 1`，不再产出 PASS 外观的 artifact。ref 可由 `VERIFY_PRECONDITION_REF` 覆盖（仅用于红绿夹具），默认自动推导、不硬编码 commit。
-- **D3 红绿实证**：夹具 clone @ `34bcf066e`，把 `prompts/instructions.md` 换成普通文件并提交 → `VERIFY_PRECONDITION_REF=HEAD bash scripts/verify-3195.sh r3` → `PRECONDITION_NOT_SYMLINK:prompts/instructions.md (ref=HEAD mode=100644)`，artifact 末行 `RESULT: FAIL`，exit 1；回到默认 ref（`8520d6d79`，12 项全 `120000`）→ r1–r7 全部 `RESULT: PASS`。
-- **证据按本轮 HEAD 重生成**：`build=1.0.00a79cc126a7`、`commit=00a79cc126a7`、`dirty=false`（HEAD 为分支上已有的 `develop` 合并提交 `00a79cc12`，不影响本单改动面）；矩阵/合同/期望值（7 行 / 26 token）与冻结合同逐字一致，未新增行、文件或改口径。
-- **风险与未决项不变**：跨仓 `opencode#402` 未修复前矩阵行键保持 plain；`ken-localize` 钩子退役（B 阶段）待合并后由本机处理；`backend/uploads_prerelease` 与 `docs/topics/iam/iam.md` 按 D8 保持原状。
+- **审计修复（Round 1 / D3）**：`scripts/verify-3195.sh` 新增 fail-closed 前置守卫 `precondition_symlinks`，每个子命令（r1–r7）执行前先校验 D1 的 12 项（11 条 untrack + 已删除的 multitodo 脚本）在「首个 fix(issue-3195) 提交的父提交」处均为模式 120000；任一不满足即打印 PRECONDITION_NOT_SYMLINK:<path>、写入 RESULT: FAIL 并 exit 1，不再产出 PASS 外观的 artifact。ref 可由 VERIFY_PRECONDITION_REF 覆盖（仅用于红绿夹具），默认自动推导、不硬编码 commit。
+- **D3 红绿实证**：夹具 clone @ 34bcf066e，把 prompts/instructions.md 换成普通文件并提交 → 以 VERIFY_PRECONDITION_REF=HEAD 运行 r3 → 输出 PRECONDITION_NOT_SYMLINK:prompts/instructions.md（mode=100644），artifact 末行 RESULT: FAIL，exit 1；回到默认 ref（8520d6d79，12 项全 120000）→ r1–r7 全部 RESULT: PASS。
+- **证据按本轮 fix commit 重生成**：build 为 1.0.34bcf066e343、commit 为 34bcf066e343、dirty=false（分支 HEAD 另含一处已有的 develop 合并提交，不改变本单改动面）；矩阵/合同/期望值（7 行 / 26 token）与冻结合同逐字一致，未新增行、文件或改口径。
+- **风险与未决项不变**：跨仓 opencode#402 未修复前矩阵行键保持 plain；ken-localize 钩子退役（B 阶段）待合并后由本机处理；backend/uploads_prerelease 与 docs/topics/iam/iam.md 按 D8 保持原状。
 
 *Model: opencode-go/deepseek-v4.1-flash*
