@@ -333,13 +333,20 @@ frontend-mobile/src/pages-weapp/Home.jsx
 └── Home()              # 首页主组件
 ```
 
-> **卡片价格语义（#1842）**：`InstrumentCard` 价格优先取阶梯最低日均价
+> **卡片价格语义（#1842 / #3181）**：`InstrumentCard` 价格优先取阶梯最低日均价
 > （`utils/pricing.js` `getMinTierDailyRateYuan`：解析 `/public/instruments` 返回的
 > `pricing.tiers[].daily_rate`（单位元）取 min）并以小字「起」后缀（`/日起`）；
-> `pricing` 缺失/解析失败时回退 `daily_rate_cents` 基准日租（不加「起」）。
+> `pricing` 无档位/解析失败时回退 `daily_rate_cents` 基准日租（不加「起」）。
 > H5（`pages/Home.jsx`）与 weapp（`pages-weapp/Home.jsx`）同一语义，改动需双端同步。
 > #2355/#3048 起两处卡片统一调用 `utils/homeSort.js` 的 `getHomeDisplayPrice`；价格排序由
 > 服务端承担（`sort=price_asc|price_desc`），前端不再持有第二套排序实现。
+>
+> **tiers 的来源（#3181）**：`pricing` 是服务端**读时计算**的产物——`tiers` 由
+> `base_daily_rate` 列（或 `pricing_overrides.daily_rent`）+ **当前**商户定价配置
+> 派生，缺配置行按内置 0/20/40% 模板。因此**配置变更即时生效**（无需逐件修改乐器），
+> 且 `instruments.pricing` 里的历史快照（如旧 base 冻结下来的 135/114.75/101.25）
+> **不参与**展示与排序。卡片最低档 = 详情档位表最低档（同源），排序价与卡片价同值。
+
 
 ---
 

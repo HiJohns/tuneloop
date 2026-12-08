@@ -457,6 +457,114 @@ func loadMerchantPricingConfigJSON(ctx context.Context, tenantID string) (string
 	return config.Config, nil
 }
 
+// allMerchantPricingConfigs loads every merchant pricing config in one query
+// (#3181 D4): tenant_id → config JSON.
+//
+// The sort expression needs the per-tenant tier discount *before* the page query
+// runs, so a page-local batch is not enough. The table holds one row per merchant
+// (unique tenant_id), so the scan is bounded by the merchant count, not the
+// instrument count. Tenants without a row are simply absent from the map and
+// fall back to the built-in template at the call site.
+func allMerchantPricingConfigs(ctx context.Context) (map[string]string, error) {
+	var rows []models.MerchantPricingConfig
+	if err := merchantConfigDB(ctx).Select("tenant_id", "config").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("failed to query pricing configs: %w", err)
+	}
+	out := make(map[string]string, len(rows))
+	for _, row := range rows {
+		out[row.TenantID] = row.Config
+	}
+	return out, nil
+}
+
+// pricingConfigForTenant resolves a tenant's config from a preloaded map,
+// falling back to the built-in template when the merchant has no row yet
+// (#2528 D6 / #3181 D2). Shared by the list join and the detail route so both
+// routes derive from the exact same string.
+func pricingConfigForTenant(configs map[string]string, tenantID string) string {
+	if configs != nil {
+		if cfg, ok := configs[tenantID]; ok && strings.TrimSpace(cfg) != "" {
+			return cfg
+		}
+	}
+	return defaultMerchantPricingConfigJSON
+}
+
+// instrumentPricingView is the single read-time pricing implementation for the
+// public instrument list and detail routes (#3181).
+//
+// It returns the canonical `pricing` JSON (yuan semantics — the wire type of the
+// instruments.pricing column) plus the effective base daily rate in cents.
+// Nothing is read from the stored instruments.pricing snapshot except the manual
+// fallbacks CalculatePricing already owns (deposit / shipping_fee /
+// overdue_daily_fee); the derived tiers always come from the base rate column and
+// the *current* merchant config.
+//
+// Behaviour (fixed order, see plan U1):
+//  1. rate := resolveDailyRateCents(inst) — base_daily_rate column first, then
+//     pricing.daily_rent (yuan). Same function the detail page uses.
+//  2. rate <= 0 → "{}" and 0: never fabricate a price from a stale snapshot.
+//  3. services.CalculatePricing(ToYuan(rate), totalPrice, config, overrides, pricing)
+//  4. instruments.deposit non-nil is authoritative (explicit 0 included, #2437).
+//  5. canonical key set: base_daily_rate / daily_rent / tiers /
+//     deposit / deposit_mode / overdue_daily_fee / shipping_fee (>0 only).
+func instrumentPricingView(inst *models.Instrument, configJSON string) (string, int64) {
+	if inst == nil {
+		return "{}", 0
+	}
+	rate := resolveDailyRateCents(*inst)
+	if strings.TrimSpace(configJSON) == "" {
+		configJSON = defaultMerchantPricingConfigJSON
+	}
+
+	totalPrice := 0.0
+	if inst.TotalPrice != nil {
+		totalPrice = inst.TotalPrice.ToYuan()
+	}
+	// Mirror pricing-v2: the resolved rate is the base, and
+	// pricing_overrides.daily_rent still takes effect inside CalculatePricing.
+	// The effective base is read back from the result (not from `rate`) so an
+	// instrument that only has an override is priced exactly like the sort key
+	// derived by publicInstrumentEffectiveBaseYuanSQL.
+	result := services.CalculatePricing(float64(rate)/100, totalPrice, configJSON, inst.PricingOverrides, inst.Pricing)
+	if result.BaseDailyRate <= 0 {
+		// No base rate anywhere (column / override / pricing.daily_rent) → no price.
+		// Never fabricate one from the stale snapshot's tiers.
+		return "{}", 0
+	}
+
+	tiers := make([]map[string]interface{}, 0, len(result.Tiers))
+	for _, tier := range result.Tiers {
+		tiers = append(tiers, map[string]interface{}{
+			"days_max":   tier.DaysMax,
+			"daily_rate": tier.DailyRate,
+		})
+	}
+	deposit := result.Deposit
+	if instrumentDepositExplicit(inst) {
+		deposit = inst.Deposit.ToYuan()
+	}
+
+	view := map[string]interface{}{
+		"base_daily_rate":   result.BaseDailyRate,
+		"daily_rent":        result.BaseDailyRate,
+		"tiers":             tiers,
+		"deposit":           deposit,
+		"deposit_mode":      result.DepositMode,
+		"overdue_daily_fee": result.OverdueDailyFee,
+	}
+	if result.ShippingFee > 0 {
+		view["shipping_fee"] = result.ShippingFee
+	}
+
+	encoded, err := json.Marshal(view)
+	if err != nil {
+		log.Printf("[PricingView] WARN: cannot encode pricing view instrument=%s: %v", inst.ID, err)
+		return "{}", 0
+	}
+	return string(encoded), int64(math.Round(result.BaseDailyRate * 100))
+}
+
 // instrumentListPricing holds the additive price fields returned by the
 // instrument list (#2528). All money values are **cents**; nil means "unknown /
 // not configured" so the PC layer can render `-` instead of a fake ¥0.00.
