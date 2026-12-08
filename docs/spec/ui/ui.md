@@ -808,7 +808,7 @@ API 来源：
 
 **路由**: weapp `pages-weapp/profile-complete/index`（薄壳）→ `ProfileComplete.jsx`；H5 `/register` → `Register.jsx`
 
-**布局**（weapp 正反面一行 + 第三证件单独一行）:
+**布局**（weapp 正反面一行 + 第二证件照单独一行；#3162 无证件类型选择）:
 
 | 槽位 | side | 组件 | 说明 |
 |------|------|------|------|
