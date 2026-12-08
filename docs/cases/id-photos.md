@@ -274,7 +274,7 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 ### 上传规则
 - 仅接受 JPEG、PNG、WebP
 - 单张 ≤ 5MB
-- **前置规则（#2037/R1）**：`other`（第二证件）的提交以 `front`/`back` **均已上传**为前提；未提供身份证照时**不得提交第二证件**（后端拒绝 + 前端引导）
+- **前置规则（#2037/R1，前端拦截见 #3160）**：`other`（第二证件）的提交以 `front`/`back` **均已上传**为前提；未提供身份证照时**不得提交第二证件**（后端拒绝 + 前端引导）。前端在编辑资料页 `gateSecondDoc` **先行拦截，不发请求**（提示「请先上传身份证正反面，再上传第二证件」），判据先于证件类型/介绍信分支；后端 `40902` 仍是权威。
 - **一致性规则（#2037/R2）**：第二证件照须与身份证照**对照一致**——列为员工审核（实名队列 / 第二证件复审）的**评审项**；自动校验暂缺（长期目标，本期人工）
 - **介绍信口径（#2037/R3，实现于 #2057）**：介绍信**仅在第二证件=学生证时必需**（教职工证/教师证/工作证/其他不需要）
   - 类型前移：用户在提交第二证件时**自报类型**（`second_doc_type`，写入 `users.id_photo_other_type`），审核端保留修正权（指定 student 覆盖）
@@ -291,6 +291,7 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 
 - **注册期真实链路（勿混端点）**：注册页证件照走 `POST /api/auth/registration-sessions/:id/id-photo`（**会话级匿名端点**，前端 `IdPhotoUploader` 的 `defer` + `uploadPending(sid)`），**不是** `/api/user/id-photo`；会话转正（注册完成）后才回填 `users.id_photo_front/back/other`。因此排查「没有请求」必须同时检索 `registration-sessions` / `id-photo` / `face-capture` 与 `GET /api/users/me`，只 grep `/api/user/id-photo` 会漏掉注册期上传。
 - **失败必须显式**：`chooseImage` / `chooseMedia` 失败（取消、权限拒绝、其他）→ 一律显示**中文原因** toast，禁止空 `catch` 静默吞掉；`uploadFile` 失败 → 显示中文原因（登录态失效 / 网络 / 服务端文案），**不得**把失败当成「未选图（skip）」。失败时不得调用 `onChange`（父组件状态不得记为已上传）。
+- **文案优先级的执行顺序（#3160）**：非 2xx 响应必须**先解析响应体**（weapp `JSON.parse(resp.data)`、H5 `await resp.json()`），再判定失败；服务端 CJK `message` **原样展示**（如「请先上传身份证正反面，再提交第二证件」），已知 ASCII message 走 `errorMessages` 码表，只有响应体缺失/非 JSON 或网络层失败才用通用中文兜底。**ASCII 原始错误**（`Failed to fetch` / `NetworkError` / 裸 `upload failed`）**不得外溢**给用户。禁止按错误码白名单硬映射固定文案（同一 `40002`/`40902` 承载多种语义）。
 - **编辑资料保存门禁**：已选图但上传未成功时点「保存」→ **阻断保存**并提示「证件照上传未成功（身份证正面/反面/第二证件），请重新上传后再保存」，不得出现「保存成功」；上传进行中 → 提示「证件照正在上传，请稍候再保存」。避免「保存成功但 DB 无证件照」的假成功。
 - **成功可核验**：用户主动上传成功后 `users.id_photo_front/back/other` 非空；人脸素材提交成功后 `id_verify_status=pending_review`（注册期以「会话转正后回填」为准）。
 
@@ -299,6 +300,7 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 - 员工（site_admin/site_member/repair_technician）可查看所辖用户身份证（tenant 隔离）
 - PC 管理员（namespace_admin）可查看和替换任意用户身份证
 - 无身份证时显示「未上传」占位，不显示空白或错误
+- **删除规则（#3160）**：删除证件照必须**二次确认**（文案 owner = `docs/spec/ui/ui.md` §2.25「删除后需重新上传并重新审核，确定删除该证件照？」）；取消时零副作用（不发 `DELETE`）。**删除失败**（非 `20000` 或网络错误）时照片**不得消失**、`onChange`/`onClear`/上传态均不变，并给出中文原因；仅 `code === 20000` 才清空预览，且清空后必须清除该槽的上传失败态（否则保存门禁永久阻断）。
 
 ### 人脸识别核身规则（#1787，#1807 修订）
 
