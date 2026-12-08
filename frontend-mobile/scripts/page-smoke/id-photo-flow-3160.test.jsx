@@ -9,6 +9,9 @@
 //   R4 删除需二次确认；取消 → 零 DELETE 请求 + 照片仍在。
 //   R5 删除失败 → 照片仍在、提示为中文、onChange/onClear/上传态都不变。
 //   R6 删除成功 → 清除该槽失败态，保存不再被误阻断。
+//   R4/R5/R6 各有一例 weapp 形态回放（`Taro.request` 的 `data` 是对象，不同于上传路径的
+//   字符串）——Round 1 审计 Bug 1 的回归保护：删除成功不得被判失败（`readUploadJson`）。
+//   为遵守 Acceptance Freeze，这些回放复用同一 describe 的既有 token，不新增合同行。
 //   R7 weapp 取数失败 → 「加载失败，请重试」+ 重试入口 + 两个出口控件，不渲染相机，
 //      且不得出现「请先上传身份证」假提示。
 //   R8 H5 取数失败同上且不渲染采集组件；点重试并成功后采集组件出现（核心流程可继续）。
@@ -286,6 +289,30 @@ describe('R4 delete confirmation cancel keeps photo', () => {
     expect(photoKept).toBe(1)
     expect(onChange).not.toHaveBeenCalled()
   })
+
+  // Round 1 审计 Bug 1 回归：删除路径在 weapp 走 Taro.request，`data` 是**已解析对象**
+  // （wx.request dataType=json），与上传路径的字符串形态不同。取消语义必须两端一致。
+  it('weapp: cancelling the confirmation sends no DELETE request and keeps the photo', async () => {
+    platformMock.__envState.miniProgram = true
+    const requestSpy = vi.spyOn(Taro, 'request')
+    const confirmSpy = vi.spyOn(dialog, 'confirm').mockResolvedValue(false)
+    const onChange = vi.fn()
+
+    const { container, getByText } = render(
+      <IdPhotoUploader side="front" initialUrl="/uploads/media/front.jpg" onChange={onChange} />,
+    )
+    fireEvent.click(getByText('✕'))
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalled())
+
+    const deleteRequests = requestSpy.mock.calls.filter(
+      ([opts]) => opts && String(opts.method || '').toUpperCase() === 'DELETE',
+    ).length
+
+    expect(confirmSpy.mock.calls.length).toBeGreaterThan(0)
+    expect(deleteRequests).toBe(0)
+    expect(container.querySelector('img')).not.toBeNull()
+    expect(onChange).not.toHaveBeenCalled()
+  })
 })
 
 describe('R5 delete failure keeps photo and state', () => {
@@ -334,6 +361,39 @@ describe('R5 delete failure keeps photo and state', () => {
     expect(photoKept).toBe(1)
     expect(msgZh).toBe(1)
     expect(stateUnchanged).toBe(1)
+  })
+
+  // Round 1 审计 Bug 1：weapp 删除失败的 `data` 是对象——必须仍保留照片、且透出服务端中文原因。
+  it('weapp: an object-shaped failure keeps the photo and surfaces the server reason', async () => {
+    platformMock.__envState.miniProgram = true
+    vi.spyOn(Taro, 'request').mockResolvedValue({
+      statusCode: 500,
+      data: { code: 50000, message: DELETE_FAILURE_MESSAGE },
+    })
+    vi.spyOn(dialog, 'confirm').mockResolvedValue(true)
+
+    const onChange = vi.fn()
+    const onClear = vi.fn()
+    const onUploadStateChange = vi.fn()
+
+    const { container, getByText } = render(
+      <IdPhotoUploader
+        side="front"
+        initialUrl="/uploads/media/front.jpg"
+        onChange={onChange}
+        onClear={onClear}
+        onUploadStateChange={onUploadStateChange}
+      />,
+    )
+    fireEvent.click(getByText('✕'))
+    await waitFor(() => expect(toastSpy).toHaveBeenCalled())
+
+    const message = String(toastSpy.mock.calls.at(-1)[0] || '')
+    expect(message).toContain(DELETE_FAILURE_MESSAGE)
+    expect(container.querySelector('img')).not.toBeNull()
+    expect(onChange).not.toHaveBeenCalled()
+    expect(onClear).not.toHaveBeenCalled()
+    expect(onUploadStateChange.mock.calls.some(([state]) => state === 'done')).toBe(false)
   })
 })
 
@@ -394,6 +454,40 @@ describe('R6 delete success clears the upload failure state', () => {
     expect(deleteRequests).toBe(1)
     expect(clearsFailure).toBe(1)
     expect(saveNotBlocked).toBe(1)
+  })
+
+  // Round 1 审计 Bug 1 的核心回归：weapp 的 Taro.request 成功响应 `data` 是对象，
+  // 修前 `JSON.parse(<object>)` 抛错 → 恒判失败（照片永不消失）。此处必须清空并报 done。
+  it('weapp: a successful object-shaped DELETE clears the photo and reports done', async () => {
+    platformMock.__envState.miniProgram = true
+    const requestSpy = vi.spyOn(Taro, 'request').mockResolvedValue({
+      statusCode: 200,
+      data: { code: 20000, message: 'success' },
+    })
+    vi.spyOn(dialog, 'confirm').mockResolvedValue(true)
+
+    const onChange = vi.fn()
+    const onClear = vi.fn()
+    const onUploadStateChange = vi.fn()
+
+    const { container, getByText } = render(
+      <IdPhotoUploader
+        side="front"
+        initialUrl="/uploads/media/front.jpg"
+        onChange={onChange}
+        onClear={onClear}
+        onUploadStateChange={onUploadStateChange}
+      />,
+    )
+    fireEvent.click(getByText('✕'))
+
+    await waitFor(() => expect(requestSpy).toHaveBeenCalled())
+    await waitFor(() => expect(container.querySelector('img')).toBeNull())
+
+    expect(toastSpy).not.toHaveBeenCalled()
+    expect(onChange).toHaveBeenCalledWith('')
+    expect(onClear).toHaveBeenCalledTimes(1)
+    expect(onUploadStateChange.mock.calls.at(-1)[0]).toBe('done')
   })
 })
 

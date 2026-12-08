@@ -34,12 +34,18 @@ const describeChooseError = (err) => {
   return t('选择图片失败，请重试')
 }
 
-// #3160: 上传/删除响应必须先解析再判定（weapp 的 resp.data 是字符串需 JSON.parse，
-// H5 是 Response 需 await json()）。解析失败/非对象一律回落空对象 → 调用方走中文兜底，
-// 绝不把 HTML/空 body 当作可读原因。
+// #3160: 上传/删除响应必须先解析再判定。weapp 两条链路给的 `data` 形状不同：
+//   * 上传走 platform.uploadFile（wx.uploadFile）→ `data` 是**字符串**，需 JSON.parse；
+//   * 删除走 Taro.request（dataType=json）→ `data` 已是**对象**，再 parse 必抛 SyntaxError
+//     （Round 1 审计 Bug 1：删除成功也会被判成失败）。
+// H5 是 Response，需 await json()。两者都兼容；解析失败/非对象一律回落空对象 →
+// 调用方走中文兜底，绝不把 HTML/空 body 当作可读原因。
 const readUploadJson = async (resp) => {
   try {
-    const parsed = env.isMiniProgram ? JSON.parse(resp?.data) : await resp?.json()
+    const raw = env.isMiniProgram ? resp?.data : await resp?.json()
+    if (raw && typeof raw === 'object') return raw
+    if (typeof raw !== 'string' || !raw.trim()) return {}
+    const parsed = JSON.parse(raw)
     return parsed && typeof parsed === 'object' ? parsed : {}
   } catch {
     return {}

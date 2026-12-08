@@ -247,13 +247,19 @@ row_r8() {
 
 row_r9() {
   row_begin R9-redgreen.txt r9 "#3160 R9：红绿对照——修前副本只出现通用串，修后源码含服务端原文"
-  local fix_sha
-  fix_sha="$(git rev-parse "$FIX_REF")"
+  # 修前基线 = 本单**第一个** `fix(issue-3160)` 的父提交（与 scripts/verify-3093.sh 同口径）。
+  # 取「最后一个 fix 提交的父提交」会让 fixreview 轮次把自己上一轮的修复当基线，
+  # 红绿对照随之失效（PREFIX_GENERIC_ONLY 恒 0）；合同 R9 的 `<fix_commit>^`
+  # 指的就是该单的 fix 提交，不是后续复审提交。
+  local first_fix fix_sha
+  first_fix="$(git log --format=%H --reverse --grep="^fix(issue-$ISSUE)" 2>/dev/null | head -n 1)"
+  fix_sha="$(git rev-parse "${first_fix:-$FIX_REF}")"
   if ! git show "${fix_sha}^:frontend-mobile/src/components/IdPhotoUploader.jsx" > "$PREFIX_COPY" 2>"$WORK/r9.prefix.log"; then
     info "PREFIX_COPY_FAILED: git show ${fix_sha}^:frontend-mobile/src/components/IdPhotoUploader.jsx"
     tail -3 "$WORK/r9.prefix.log" | sed 's/^/# prefix: /' >> "$BODY"
     MODE_FAIL=1
   else
+    info "FIX_LINE_FIRST=${fix_sha}"
     info "PREFIX_COPY=$(git rev-parse --short=12 "${fix_sha}^"):frontend-mobile/src/components/IdPhotoUploader.jsx"
     run_vitest vitest.prefix3160.config.js scripts/page-smoke/id-photo-prefix-3160.spec.jsx \
       "R9 red-green" '^((PREFIX_[A-Z_]+|POSTFIX_[A-Z_]+|REDGREEN_[A-Z_]+)=[0-9]+)$'
