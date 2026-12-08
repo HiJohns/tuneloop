@@ -1,0 +1,26 @@
+# build=1.0.f4343a17e428 # commit=f4343a17e4287de14231d2a9fc35af2f6feb88dd # dirty=false
+# FIX_REF=f4343a17e4287de14231d2a9fc35af2f6feb88dd
+# #3207 R9：多网点成员（网点 A 更早、成员行 B 更早）→ unbind 主行组织 orgA
+# R9 --- PASS: TestSiteTransferAttribution3207R9 (0.07s)
+# R9 PASS
+# R9 ok  	tuneloop-backend/handlers	0.796s
+# go test ./handlers -run '^TestSiteTransferAttribution3207R9$' exit=0
+# OK R9_HTTP=200
+R9_HTTP=200
+# OK R9_CODE=20000
+R9_CODE=20000
+# OK R9_UNBIND_PRIMARY_ORG=1
+R9_UNBIND_PRIMARY_ORG=1
+# OK R9_UNBIND_OTHER_ORG=0
+R9_UNBIND_OTHER_ORG=0
+# OK R9_BIND_TARGET_ORG=1
+R9_BIND_TARGET_ORG=1
+# OK R9_PRIMARY_ROW_MOVED=1
+R9_PRIMARY_ROW_MOVED=1
+# OK R9_SECONDARY_ROW_KEPT=1
+R9_SECONDARY_ROW_KEPT=1
+# OK R9_USERS_ORG=1
+R9_USERS_ORG=1
+# OK R9_OK=1
+R9_OK=1
+RESULT: PASS

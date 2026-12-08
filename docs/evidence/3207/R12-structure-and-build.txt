@@ -1,0 +1,24 @@
+# build=1.0.f4343a17e428 # commit=f4343a17e4287de14231d2a9fc35af2f6feb88dd # dirty=false
+# FIX_REF=f4343a17e4287de14231d2a9fc35af2f6feb88dd
+# #3207 R12：结构断言（两处排序同序 / 两段作用域）+ go build + 编译冒烟
+# extracted membershipAttributionOrg body=47 lines
+# extracted primarySiteMemberForUser body=24 lines
+# site ORDER BY (normalized): created_at ASC, created_at ASC
+# primary ORDER BY (normalized): created_at ASC, created_at ASC
+# go build ./... exit=0
+# go test ./handlers -run '^$' (compile smoke) exit=0
+# OK R12_STATIC_SITE_ORDER=1
+# OK R12_STATIC_PRIMARY_ORDER=1
+# OK R12_STATIC_SITE_SCOPE=1
+# OK R12_STATIC_MERCHANT_SCOPE=1
+# OK R12_BUILD_EXIT=0
+# OK R12_SMOKE_EXIT=0
+R12_STATIC_SITE_ORDER=1
+R12_STATIC_PRIMARY_ORDER=1
+R12_STATIC_SITE_SCOPE=1
+R12_STATIC_MERCHANT_SCOPE=1
+R12_BUILD_EXIT=0
+R12_SMOKE_EXIT=0
+# OK R12_OK=1
+R12_OK=1
+RESULT: PASS

@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "issue": 3207,
+  "build": "1.0.f4343a17e428",
+  "commit": "f4343a17e4287de14231d2a9fc35af2f6feb88dd",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-3207.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3207/R9-multi-membership-order.txt"
+      ],
+      "assert": "退出码 0 + verify_lib_finish 对账 + 定向用例 PASS；产物含 R9_HTTP=200、R9_CODE=20000、R9_UNBIND_PRIMARY_ORG=1、R9_UNBIND_OTHER_ORG=0、R9_BIND_TARGET_ORG=1、R9_PRIMARY_ROW_MOVED=1、R9_SECONDARY_ROW_KEPT=1、R9_USERS_ORG=1、R9_OK=1",
+      "actual": "R9_HTTP=200 R9_CODE=20000 R9_UNBIND_PRIMARY_ORG=1 R9_UNBIND_OTHER_ORG=0 R9_BIND_TARGET_ORG=1 R9_PRIMARY_ROW_MOVED=1 R9_SECONDARY_ROW_KEPT=1 R9_USERS_ORG=1 R9_OK=1; VERIFY: PASS (HIT=36 MISS=0 MISMATCH=0)",
+      "expected": "R9_HTTP=200、R9_CODE=20000、R9_UNBIND_PRIMARY_ORG=1、R9_UNBIND_OTHER_ORG=0、R9_BIND_TARGET_ORG=1、R9_PRIMARY_ROW_MOVED=1、R9_SECONDARY_ROW_KEPT=1、R9_USERS_ORG=1、R9_OK=1",
+      "negative": "unbind 发往 orgB、或主行未迁移、或 B 行被删 → FAIL",
+      "negative_result": "reverted D2 (site ORDER BY sm.created_at only) -> R9_UNBIND_PRIMARY_ORG=0 R9_UNBIND_OTHER_ORG=1 R9_OK=0, go test --- FAIL (probe A, tmp/redgreen-3207.sh, never committed)",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "bash scripts/verify-3207.sh r10",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3207/R10-cross-merchant-scope.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS；产物含 R10_HTTP=200、R10_CODE=20000、R10_UNBIND_SCOPE_ORG=1、R10_UNBIND_FOREIGN_ORG=0、R10_BIND_TARGET_ORG=1、R10_OK=1",
+      "actual": "R10_HTTP=200 R10_CODE=20000 R10_UNBIND_SCOPE_ORG=1 R10_UNBIND_FOREIGN_ORG=0 R10_BIND_TARGET_ORG=1 R10_OK=1; VERIFY: PASS",
+      "expected": "R10_HTTP=200、R10_CODE=20000、R10_UNBIND_SCOPE_ORG=1、R10_UNBIND_FOREIGN_ORG=0、R10_BIND_TARGET_ORG=1、R10_OK=1",
+      "negative": "unbind 发往他商户 T2、或本商户组织未参与 → FAIL",
+      "negative_result": "neutralized merchant scope (mm.tenant_id = ? OR TRUE) -> R10_UNBIND_SCOPE_ORG=0 R10_UNBIND_FOREIGN_ORG=1 R10_OK=0, go test --- FAIL (probe B)",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "bash scripts/verify-3207.sh r11",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3207/R11-attribution-scope-unit.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS；产物含 R11_SITE_PRIMARY_ORDER=1、R11_FOREIGN_SITE_IGNORED=1、R11_MERCHANT_SCOPE=1、R11_MERCHANT_FOREIGN_IGNORED=1、R11_SHADOW_IGNORED=1、R11_SCOPE_MISSING=1、R11_EFFECTIVE_FALLBACK=1、R11_OK=1",
+      "actual": "R11_SITE_PRIMARY_ORDER=1 R11_FOREIGN_SITE_IGNORED=1 R11_MERCHANT_SCOPE=1 R11_MERCHANT_FOREIGN_IGNORED=1 R11_SHADOW_IGNORED=1 R11_SCOPE_MISSING=1 R11_EFFECTIVE_FALLBACK=1 R11_OK=1; VERIFY: PASS",
+      "expected": "R11_SITE_PRIMARY_ORDER=1、R11_FOREIGN_SITE_IGNORED=1、R11_MERCHANT_SCOPE=1、R11_MERCHANT_FOREIGN_IGNORED=1、R11_SHADOW_IGNORED=1、R11_SCOPE_MISSING=1、R11_EFFECTIVE_FALLBACK=1、R11_OK=1",
+      "negative": "他租户行被当归属、影子行被计入、空作用域跨租户查询、effectiveOrgID 返回他租户组织 → FAIL",
+      "negative_result": "probe A -> R11_SITE_PRIMARY_ORDER=0; probe B -> R11_MERCHANT_SCOPE=0 R11_MERCHANT_FOREIGN_IGNORED=0; probe C (sm.tenant_id = ? OR TRUE) -> R11_FOREIGN_SITE_IGNORED=0; all R11_OK=0 (probes never committed)",
+      "pass": true
+    },
+    {
+      "id": "R12",
+      "command": "bash scripts/verify-3207.sh r12",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3207/R12-structure-and-build.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 两条命令退出码相等；产物含 R12_STATIC_SITE_ORDER=1、R12_STATIC_PRIMARY_ORDER=1、R12_STATIC_SITE_SCOPE=1、R12_STATIC_MERCHANT_SCOPE=1、R12_BUILD_EXIT=0、R12_SMOKE_EXIT=0、R12_OK=1",
+      "actual": "R12_STATIC_SITE_ORDER=1 R12_STATIC_PRIMARY_ORDER=1 R12_STATIC_SITE_SCOPE=1 R12_STATIC_MERCHANT_SCOPE=1 R12_BUILD_EXIT=0 R12_SMOKE_EXIT=0 R12_OK=1; VERIFY: PASS",
+      "expected": "R12_STATIC_SITE_ORDER=1、R12_STATIC_PRIMARY_ORDER=1、R12_STATIC_SITE_SCOPE=1、R12_STATIC_MERCHANT_SCOPE=1、R12_BUILD_EXIT=0、R12_SMOKE_EXIT=0、R12_OK=1",
+      "negative": "两处排序字符串不一致、任一 SQL 缺作用域、编译或冒烟非 0 → FAIL",
+      "negative_result": "probe A rewrote only the site ORDER BY -> 归一化后两处表达式不同 -> R12_STATIC_SITE_ORDER=0（生成期首版 runner 也因归一化缺陷在 probes 前判红，已修正并在 fix commit 内重生成证据）",
+      "pass": true
+    },
+    {
+      "id": "R13",
+      "command": "bash scripts/verify-3207.sh r13",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3207/R13-existing-regression.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 五组定向命令退出码记录；产物含 R13_2466_EXIT=0、R13_3180_EXIT=0、R13_2849_EXIT=0、R13_2375_EXIT=0、R13_2527_EXIT=0、R13_OK=1",
+      "actual": "R13_2466_EXIT=0 R13_3180_EXIT=0 R13_2849_EXIT=0 R13_2375_EXIT=0 R13_2527_EXIT=0 R13_OK=1; VERIFY: PASS",
+      "expected": "R13_2466_EXIT=0、R13_3180_EXIT=0、R13_2849_EXIT=0、R13_2375_EXIT=0、R13_2527_EXIT=0、R13_OK=1",
+      "negative": "任一既有用例组非 0 → FAIL",
+      "negative_result": "n/a（既有用例组全绿；若有组非 0，对应 R13_<group>_EXIT != 0 且 R13_OK=0）",
+      "pass": true
+    }
+  ]
+}
