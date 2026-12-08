@@ -1,34 +1,34 @@
-# build=1.0.b665d355a714 # commit=b665d355a7141e2b11487b02b89bb0ebaca6a77b # dirty=false
-# FIX_REF=b665d355a7141e2b11487b02b89bb0ebaca6a77b
+# build=1.0.7d86feec4f21 # commit=7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc # dirty=false
+# FIX_REF=7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc
 # #3198 R6：受影响用例族 + go build ./... + 编译冒烟
-# SUITE --- PASS: TestUpdateInstrumentStatusRoute_2519 (0.97s)
-# SUITE --- PASS: TestUpdateInstrumentExplicitZeroDeposit_2444 (0.76s)
-# SUITE --- PASS: TestUpdateInstrumentPricingClearsOverride3198 (0.90s)
-# SUITE --- PASS: TestUpdateInstrumentUnmentionedOverrideKept3198 (0.91s)
-# SUITE --- PASS: TestUpdateInstrumentBaseRateAndDepositClearsOverride3198 (0.94s)
-# SUITE --- PASS: TestUpdateInstrumentPricingReadPathParity3198 (0.80s)
-# SUITE --- PASS: TestUpdateInstrument (0.76s)
+# SUITE --- PASS: TestUpdateInstrumentStatusRoute_2519 (0.96s)
+# SUITE --- PASS: TestUpdateInstrumentExplicitZeroDeposit_2444 (0.75s)
+# SUITE --- PASS: TestUpdateInstrumentPricingClearsOverride3198 (1.21s)
+# SUITE --- PASS: TestUpdateInstrumentUnmentionedOverrideKept3198 (1.11s)
+# SUITE --- PASS: TestUpdateInstrumentBaseRateAndDepositClearsOverride3198 (1.07s)
+# SUITE --- PASS: TestUpdateInstrumentPricingReadPathParity3198 (0.91s)
+# SUITE --- PASS: TestUpdateInstrument (1.29s)
 # SUITE     --- PASS: TestUpdateInstrument/instrument_not_found (0.00s)
 # SUITE     --- PASS: TestUpdateInstrument/only_description_updates_and_leaves_other_fields_untouched (0.01s)
-# SUITE     --- PASS: TestUpdateInstrument/only_level_id_updates_level_and_leaves_other_fields_untouched (0.01s)
-# SUITE     --- PASS: TestUpdateInstrument/only_category_id_updates_category_and_leaves_other_fields_untouched (0.01s)
+# SUITE     --- PASS: TestUpdateInstrument/only_level_id_updates_level_and_leaves_other_fields_untouched (0.02s)
+# SUITE     --- PASS: TestUpdateInstrument/only_category_id_updates_category_and_leaves_other_fields_untouched (0.11s)
 # SUITE     --- PASS: TestUpdateInstrument/invalid_category_id_format_returns_400 (0.00s)
-# SUITE --- PASS: TestUpdateInstrumentPricingField (0.00s)
-# SUITE --- PASS: TestBatchUpdateRentOmittedDeposit_2444 (0.72s)
-# SUITE --- PASS: TestBatchUpdateRentLegacyRoundTrip_2444 (0.70s)
-# SUITE --- PASS: TestBatchUpdateRentExplicitZero_2444 (0.77s)
-# SUITE --- PASS: TestRentBatchFallbackClearsOverride3193 (0.68s)
-# SUITE --- PASS: TestRentBatchExplicitOverdueKeepsOverride3193 (0.68s)
-# SUITE --- PASS: TestRentBatchUnmentionedOverdueKept3193 (0.76s)
-# SUITE --- PASS: TestRentBatchFallbackReadPathParity3193 (0.70s)
+# SUITE --- PASS: TestUpdateInstrumentPricingField (0.01s)
+# SUITE --- PASS: TestBatchUpdateRentOmittedDeposit_2444 (1.09s)
+# SUITE --- PASS: TestBatchUpdateRentLegacyRoundTrip_2444 (1.04s)
+# SUITE --- PASS: TestBatchUpdateRentExplicitZero_2444 (1.05s)
+# SUITE --- PASS: TestRentBatchFallbackClearsOverride3193 (0.92s)
+# SUITE --- PASS: TestRentBatchExplicitOverdueKeepsOverride3193 (0.99s)
+# SUITE --- PASS: TestRentBatchUnmentionedOverdueKept3193 (1.03s)
+# SUITE --- PASS: TestRentBatchFallbackReadPathParity3193 (0.96s)
 # SUITE --- PASS: TestBatchUpdateRent (0.01s)
-# SUITE --- PASS: TestBatchSetInstrumentPricing_DailyRate_2519 (0.73s)
-# SUITE --- PASS: TestBatchSetInstrumentPricing_ExplicitOverdue_2519 (0.69s)
-# SUITE --- PASS: TestBatchSetInstrumentPricing_Deposit_2519 (0.70s)
-# SUITE --- PASS: TestBatchSetInstrumentPricing_MultiFieldPartialFail_2519 (0.67s)
-# SUITE --- PASS: TestBatchSetInstrumentPricing_LegacyOverridesAccepted3183 (0.69s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_DailyRate_2519 (0.90s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_ExplicitOverdue_2519 (0.80s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_Deposit_2519 (0.86s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_MultiFieldPartialFail_2519 (0.92s)
+# SUITE --- PASS: TestBatchSetInstrumentPricing_LegacyOverridesAccepted3183 (1.20s)
 # SUITE PASS
-# SUITE ok  	tuneloop-backend/handlers	15.559s
+# SUITE ok  	tuneloop-backend/handlers	20.401s
 # go test ./handlers -run '<单条更新 / 押金 / 批量设价 / 租金设定 + 本单四例>' exit=0
 # go build ./... exit=0
 # go test ./... -run '^$' (compile smoke) exit=0

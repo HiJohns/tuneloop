@@ -1,9 +1,9 @@
-# build=1.0.b665d355a714 # commit=b665d355a7141e2b11487b02b89bb0ebaca6a77b # dirty=false
-# FIX_REF=b665d355a7141e2b11487b02b89bb0ebaca6a77b
+# build=1.0.7d86feec4f21 # commit=7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc # dirty=false
+# FIX_REF=7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc
 # #3198 R1：单条 PUT 写 pricing.overdue_daily_fee 即清理同名 override
-# PRICING --- PASS: TestUpdateInstrumentPricingClearsOverride3198 (1.33s)
+# PRICING --- PASS: TestUpdateInstrumentPricingClearsOverride3198 (0.82s)
 # PRICING PASS
-# PRICING ok  	tuneloop-backend/handlers	2.400s
+# PRICING ok  	tuneloop-backend/handlers	1.353s
 # go test ./handlers -run '^TestUpdateInstrumentPricingClearsOverride3198$' exit=0
 # OK SH_HTTP=200
 # OK SH_OVERRIDE_BEFORE=33
