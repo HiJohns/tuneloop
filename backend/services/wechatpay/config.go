@@ -42,6 +42,15 @@ func PayscoreEnforceEnabled() bool {
 	return truthyEnv(os.Getenv("PAYSCORE_ENFORCE"))
 }
 
+// CreditAssessmentEnabled 报告信用评测是否启用（#3170）。
+//
+// 与支付闸门共用同一个开关 PAYSCORE_ENFORCE：停用时整条评测链路不参与
+// 下单/支付（不落 pending、不建评测单、不轮询 provider），而不是「评测失败才放行」。
+// 所有评测相关路径只经此函数，禁止在 handler 内联 os.Getenv("PAYSCORE_ENFORCE")。
+func CreditAssessmentEnabled() bool {
+	return PayscoreEnforceEnabled()
+}
+
 // DefaultPayScorePackageTTL 是拉起凭证 package 的默认有效期。
 // 微信创建接口不返回过期时间，由本服务按配置保守估算（PAYSCORE_PACKAGE_TTL_MINUTES）。
 const DefaultPayScorePackageTTL = 30 * time.Minute

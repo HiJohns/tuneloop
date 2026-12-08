@@ -1,0 +1,21 @@
+# build=1.0.46fb748a7724 # commit=46fb748a77243ed73adaec51c034391c0dc14027 # dirty=false
+# FIX_REF=46fb748a77243ed73adaec51c034391c0dc14027
+# GOTOOLCHAIN=go1.25.0
+# #3170 R6：启用回归（下单 pending + requires_assessment=true；评测端点可发起）
+# R6 --- PASS: TestCreditAssessmentEnabledRegression3163 (0.90s)
+# R6 PASS
+# R6 ok  	tuneloop-backend/handlers	1.461s
+# R6 guard: TESTS_EXECUTED=1
+# R6 guard: TESTS_PASSED=1
+# R6 guard: TESTS_SKIPPED=0
+# R6 guard: ZERO_CASE_GUARD=PASS
+# R6 guard: GUARD_LOG_MODE=verbose
+# OK R6_ORDER_STATE_PENDING=1
+# OK R6_ORDER_REQUIRES_TRUE=1
+# OK R6_ASSESS_HTTP=200
+# OK R6_ASSESS_SERVICE_NO=1
+R6_ORDER_STATE_PENDING=1
+R6_ORDER_REQUIRES_TRUE=1
+R6_ASSESS_HTTP=200
+R6_ASSESS_SERVICE_NO=1
+RESULT: PASS

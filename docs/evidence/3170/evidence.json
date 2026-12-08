@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "issue": 3170,
+  "build": "1.0.46fb748a7724",
+  "commit": "46fb748a77243ed73adaec51c034391c0dc14027",
+  "dirty": false,
+  "plan_sha256": "3f8a33493863dbf8ee2a20937e0012039620d90440154fd016992116ce1fff4b",
+  "fix_commits": [
+    "46fb748a77243ed73adaec51c034391c0dc14027"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "db-migration-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3170.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3170/R1-order-disabled.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）",
+      "actual": "R1_ORDER_HTTP=201; R1_ORDER_CREDIT_STATE_EMPTY=1; R1_ORDER_REQUIRES_FALSE=1",
+      "expected": "R1_ORDER_HTTP=201`、`R1_ORDER_CREDIT_STATE_EMPTY=1`、`R1_ORDER_REQUIRES_FALSE=1",
+      "negative": "任一 token 缺失/不等，或 `credit_state` 断言改成「非空」→ FAIL",
+      "negative_result": "未触发：停用下单后读库 credit_state 为空串（R1_ORDER_CREDIT_STATE_EMPTY=1），响应顶层 requires_assessment 存在且为 false；若仍落 pending 该 token 会取 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3170.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3170/R2-batch-disabled.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "R2_BATCH_HTTP=201; R2_BATCH_REQUIRES_FALSE=2; R2_BATCH_STATES_EMPTY=2",
+      "expected": "R2_BATCH_HTTP=201`、`R2_BATCH_REQUIRES_FALSE=2`、`R2_BATCH_STATES_EMPTY=2",
+      "negative": "批量任一单为 `pending` 或 `requires_assessment` 缺失 → FAIL",
+      "negative_result": "未触发：两件乐器批量下单后两条订单 credit_state 均为空（R2_BATCH_STATES_EMPTY=2），data.orders 每项都带 requires_assessment=false（R2_BATCH_REQUIRES_FALSE=2）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3170.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3170/R3-status-disabled.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "R3_STATUS_HTTP=200; R3_STATUS_REQUIRES_FALSE=1; R3_PROVIDER_QUERY_CALLS=0",
+      "expected": "R3_STATUS_HTTP=200`、`R3_STATUS_REQUIRES_FALSE=1`、`R3_PROVIDER_QUERY_CALLS=0",
+      "negative": "spy provider 被调用或载荷要求评测 → FAIL",
+      "negative_result": "未触发：停用轮询 credit-status 时 spy provider QueryOrder 调用计数为 0（R3_PROVIDER_QUERY_CALLS=0），DB credit_state 仍停在 pending，证明 refreshCreditState 在停用分支直接返回。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3170.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3170/R4-assessment-disabled.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "R4_FULL_HTTP=400; R4_FULL_CODE=40002; R4_REDUCED_HTTP=400; R4_REDUCED_CODE=40002; R4_ZERO_HTTP=400; R4_ZERO_CODE=40002; R4_PROVIDER_CREATE_CALLS=0; R4_SERVICE_NO_EMPTY=3",
+      "expected": "R4_FULL_HTTP=400`、`R4_FULL_CODE=40002`、`R4_REDUCED_HTTP=400`、`R4_REDUCED_CODE=40002`、`R4_ZERO_HTTP=400`、`R4_ZERO_CODE=40002`、`R4_PROVIDER_CREATE_CALLS=0`、`R4_SERVICE_NO_EMPTY=3",
+      "negative": "任一档 200 或 404，或 provider 被调用、服务单号非空 → FAIL",
+      "negative_result": "未触发：full/reduced/zero 三档分别返回 400/40002 且文案逐字「信用评测已停用」，spy CreateOrder 计数 0、三单 credit_service_order_no 全为空（R4_SERVICE_NO_EMPTY=3），未出现 200 或 404。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3170.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3170/R5-config-capability.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "R5_DISABLED_FALSE=1; R5_ENABLED_TRUE=1; R5_FACE_VERIFY_PRESENT=1",
+      "expected": "R5_DISABLED_FALSE=1`、`R5_ENABLED_TRUE=1`、`R5_FACE_VERIFY_PRESENT=1",
+      "negative": "两环境取值相同（恒真）或缺 `face_verify` → FAIL",
+      "negative_result": "未触发：停用与启用两个环境下 appConfigPayload() 取值分别为 false / true（非恒真），face_verify 键仍在（R5_FACE_VERIFY_PRESENT=1）。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3170.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3170/R6-enabled-regression.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "R6_ORDER_STATE_PENDING=1; R6_ORDER_REQUIRES_TRUE=1; R6_ASSESS_HTTP=200; R6_ASSESS_SERVICE_NO=1",
+      "expected": "R6_ORDER_STATE_PENDING=1`、`R6_ORDER_REQUIRES_TRUE=1`、`R6_ASSESS_HTTP=200`、`R6_ASSESS_SERVICE_NO=1",
+      "negative": "启用期行为与 develop 不一致（空状态 / 400）→ FAIL",
+      "negative_result": "未触发：启用期下单仍落 pending 且 requires_assessment=true，评测端点返回 200 并写入服务单号（R6_ASSESS_SERVICE_NO=1），与 develop 语义一致。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3170.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3170/R7-pay-gate-disabled.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "R7_PAY_FULL_CODE=20000; R7_PAY_REDUCED_CODE=20000; R7_PAY_ZERO_CODE=20000; R7_CONTROL_CODE=40320",
+      "expected": "R7_PAY_FULL_CODE=20000`、`R7_PAY_REDUCED_CODE=20000`、`R7_PAY_ZERO_CODE=20000`、`R7_CONTROL_CODE=40320",
+      "negative": "停用档位仍被 40320 拦截，或启用对照未拦截 → FAIL",
+      "negative_result": "未触发：停用时 full/reduced/zero 三档支付全部 20000（无 40320），启用对照 full+pending 返回 40320，证明停用放行断言不是恒真。",
+      "pass": true
+    }
+  ]
+}

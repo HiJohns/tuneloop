@@ -1,0 +1,19 @@
+# build=1.0.46fb748a7724 # commit=46fb748a77243ed73adaec51c034391c0dc14027 # dirty=false
+# FIX_REF=46fb748a77243ed73adaec51c034391c0dc14027
+# GOTOOLCHAIN=go1.25.0
+# #3170 R2：停用批量下单 → data.orders[i].requires_assessment=false + 两条 credit_state=''
+# R2 --- PASS: TestCreditAssessmentDisabledBatch3163 (1.05s)
+# R2 PASS
+# R2 ok  	tuneloop-backend/handlers	1.712s
+# R2 guard: TESTS_EXECUTED=1
+# R2 guard: TESTS_PASSED=1
+# R2 guard: TESTS_SKIPPED=0
+# R2 guard: ZERO_CASE_GUARD=PASS
+# R2 guard: GUARD_LOG_MODE=verbose
+# OK R2_BATCH_HTTP=201
+# OK R2_BATCH_REQUIRES_FALSE=2
+# OK R2_BATCH_STATES_EMPTY=2
+R2_BATCH_HTTP=201
+R2_BATCH_REQUIRES_FALSE=2
+R2_BATCH_STATES_EMPTY=2
+RESULT: PASS

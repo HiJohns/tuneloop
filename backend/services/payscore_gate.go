@@ -38,6 +38,21 @@ func RequiresCreditApprovalForOrder(tier, creditPath string, depositCents int64)
 	}
 }
 
+// RequiresCreditAssessment 是「是否需要发起信用评测」的唯一谓词（#3170）。
+//
+// 组合既有档位/押金规则（RequiresCreditApprovalForOrder，支付闸门共用），
+// 结果再与评测启用开关（wechatpay.CreditAssessmentEnabled）合取：
+//   - 停用（PAYSCORE_ENFORCE 未设置/false）→ 一律 false，整条评测链路不参与；
+//   - 启用 → 与 develop 历史语义一致。
+//
+// 禁止在 handler 里内联组合这两层判定。
+func RequiresCreditAssessment(tier, creditPath string, depositCents int64, assessmentEnabled bool) bool {
+	if !assessmentEnabled {
+		return false
+	}
+	return RequiresCreditApprovalForOrder(tier, creditPath, depositCents)
+}
+
 // AssertOrderPayable 订单级支付闸门：按档位 + 下单时的信用路径 + 订单押金判定。
 func AssertOrderPayable(tier, creditPath, creditState string, depositCents int64) error {
 	if !RequiresCreditApprovalForOrder(tier, creditPath, depositCents) {

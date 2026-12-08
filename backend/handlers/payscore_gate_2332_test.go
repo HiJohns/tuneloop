@@ -188,6 +188,8 @@ func TestPrepayGate(t *testing.T) {
 // TestCreditPayloadPackage 覆盖 package 契约（R3）：真实 provider 的 package
 // 必须透出；mock 模式 package 为空但必须带 mock=true（前端不得当真实凭证拉起）。
 func TestCreditPayloadPackage(t *testing.T) {
+	// #3170：三档 requires_assessment 期望表达启用期语义，默认（停用）下全部为 false。
+	t.Setenv("PAYSCORE_ENFORCE", "true")
 	expire := time.Now().Add(30 * time.Minute).Truncate(time.Second)
 	mockHandler := NewPayscoreHandler(nil, wechatpay.NewMockPayscoreProvider(), &wechatpay.Config{})
 	order := &models.Order{
