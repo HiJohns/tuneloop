@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -1198,7 +1199,9 @@ func (h *IAMProxyHandler) SyncUsers(c *gin.Context) {
 			mirror = services.DeriveRoles(orgLevels[matchedOrgID], matchedRole, existingUser.Roles)
 		}
 
-		if err == gorm.ErrRecordNotFound {
+		// #3168 (审计 Bug 5): 用 errors.Is 而非哨兵恒等——helper 一旦包一层
+		// fmt.Errorf，`err == gorm.ErrRecordNotFound` 会静默落到「更新既有用户」分支。
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// Create new shadow user
 			newUser := models.User{
 				ID:       uuid.New().String(),

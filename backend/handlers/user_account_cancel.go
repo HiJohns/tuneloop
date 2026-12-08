@@ -1,20 +1,26 @@
 package handlers
 
-// #3168 — 顾客自助注销端点（S1 服务端）。
+// #3168 — 顾客自助注销端点（S1 服务端，Accepted Plan Rev 2）。
 //
-// 语义（Accepted Plan §3 / Decision Lock D1–D10）：
+// 语义（§3 / Decision Lock D1–D13）：
 //   * 注销 = 立即生效、不可恢复；
-//   * IAM 是账户权威：先置终态（`status='deleted'`）并解绑全部微信绑定，
-//     再由 `DeleteUser` 补齐 relation 停用 / TokenVersion 自增 / 留痕；
-//   * 本地 `users` 是其缓存镜像：软删（`deleted_at` + `status='deleted'`）；
+//   * IAM 是账户权威：只写**一次** `PUT /api/v1/users/:id`，同时完成
+//     终态（`status='deleted'`）+ 解绑全部微信绑定（空 `wx_openid`）+
+//     `token_version` 自增（随机密码触发 `SetPassword` → `BumpTokenVersion`）；
+//   * 不再调用 `DELETE /api/v1/users/:id`：该 handler（`DeactivateUser`）恒 403
+//     （client token 无 functional roles）且会把终态覆盖回 `inactive + mark_deleted`
+//     （可被 `reactivateMarkedDeletedUser` 复活），见计划 §1 第 4 行；
+//   * 本地 `users` 是缓存镜像：软删（`deleted_at` + `status='deleted'`，
+//     校验 `RowsAffected == 1`）；
 //   * 核身批次复用既有 `rejected` 语义（`reject_reason='账号已注销'`），不新增枚举；
-//   * 任一前置校验失败 → 零写入；IAM 终态失败 → 502 且本地零变更；
-//     IAM 清理失败不得静默（审计 + `iam_cleanup="pending"`）。
+//   * 任一前置校验失败 → 零写入；IAM 拒绝终止（403/404）→ 409/40924；
+//     其他 IAM 失败 → 502；本地提交失败 → 500 且不静默（事务外审计）。
 //
 // 执行顺序固定为：鉴权 → 员工守卫 → 请求体 → confirm_text → 载入本地行 →
-// 进行中订单 → 未结清账单 → 二次确认 → IAM 终态 → 本地事务 → IAM 清理。
+// 进行中订单 → 未结清账单 → 二次确认 → 唯一一次 IAM 写 + 终态复核 → 本地事务。
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -40,16 +46,16 @@ const (
 	accountCancelConfirmText = "注销账号"
 	// accountCancelRejectReason is stored on invalidated face-capture batches.
 	accountCancelRejectReason = "账号已注销"
-	// accountCancelIAMCleanupDone / Pending are the response values of
-	// `data.iam_cleanup` (Decision Lock D7).
-	accountCancelIAMCleanupDone    = "done"
-	accountCancelIAMCleanupPending = "pending"
+	// accountCancelTerminalStatus is the IAM terminal status written by the single
+	// PUT (Decision Lock D10: same spelling as the local `users.status`).
+	accountCancelTerminalStatus = "deleted"
 
-	// Audit actions. SELF_CANCEL is written inside the local transaction; the two
+	// Audit actions. SELF_CANCEL is written inside the local transaction; the three
 	// failure actions are written after it so they survive a rollback (#3168 D7).
-	auditActionSelfCancel              = "SELF_CANCEL"
-	auditActionSelfCancelCleanupFailed = "SELF_CANCEL_CLEANUP_FAILED"
-	auditActionSelfCancelWriteFailed   = "SELF_CANCEL_LOCAL_WRITE_FAILED"
+	auditActionSelfCancel            = "SELF_CANCEL"
+	auditActionSelfCancelIAMFailed   = "SELF_CANCEL_IAM_FAILED"
+	auditActionSelfCancelForbidden   = "SELF_CANCEL_IAM_FORBIDDEN"
+	auditActionSelfCancelWriteFailed = "SELF_CANCEL_LOCAL_WRITE_FAILED"
 )
 
 // accountCancelActiveOrderStatuses is the 40921 set — the 11 in-flight statuses
@@ -79,12 +85,21 @@ var accountCancelArrearsOrderTypes = []string{"payment_shortfall", "renewal"}
 // a pass.
 var errAccountCancelBadPassword = errors.New("account cancel: iam rejected the password")
 
+// errAccountCancelNoLocalRows guards the local soft-delete against a silent
+// no-op: `RowsAffected != 1` means the mirror row was concurrently changed or
+// already gone, so the request must NOT answer 200 (#3168 Bug 3 / R11).
+var errAccountCancelNoLocalRows = errors.New("account cancel: local user row not updated")
+
 // AccountCancelIAM is the IAM dependency surface of the cancellation endpoint —
-// exactly four calls, so tests can assert the call sequence (Decision Lock D3).
+// exactly four calls. There is deliberately no DeleteUser: the terminal state is
+// the single PUT, and a second IAM write would be able to overwrite it.
 type AccountCancelIAM interface {
 	ResolveUserOpenid(identifier string) (string, error)
 	UpdateUser(userID string, req *services.UpdateUserRequest) error
-	DeleteUser(userID string) error
+	// GetUserStatus reads the authoritative status back after the write. It must
+	// hit IAM directly (GetUser), never the process-local auth cache, which would
+	// still report the pre-write `active`.
+	GetUserStatus(userID string) (string, error)
 	VerifyPassword(identifier, password string) error
 }
 
@@ -99,8 +114,12 @@ func (defaultAccountCancelIAM) UpdateUser(userID string, req *services.UpdateUse
 	return services.NewIAMClient().UpdateUser(userID, req)
 }
 
-func (defaultAccountCancelIAM) DeleteUser(userID string) error {
-	return services.NewIAMClient().DeleteUser(userID)
+func (defaultAccountCancelIAM) GetUserStatus(userID string) (string, error) {
+	user, err := services.NewIAMClient().GetUser(userID)
+	if err != nil {
+		return "", err
+	}
+	return user.Status, nil
 }
 
 // VerifyPassword performs the second factor: a password-grant login against IAM.
@@ -280,17 +299,74 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		hasCredential = true
 	}
 
-	// 9. IAM terminal state: status=deleted + unbind every WeChat binding
-	// (empty wx_openid is the documented unbind form). Failure here means the
-	// account is untouched locally — the user can retry (502/50000).
-	emptyOpenid := ""
-	if err := iam.UpdateUser(iamSub, &services.UpdateUserRequest{
-		Status:   "deleted",
-		WxOpenid: &emptyOpenid,
-	}); err != nil {
-		log.Printf("[AccountCancel] IAM terminal update failed iam_sub=%s: %v", iamSub, err)
-		c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "注销失败，请稍后再试"})
+	// 9. The single IAM write (D3): terminal status + unbind + token revocation.
+	//
+	// The random password is only ever used for this one call — it is never
+	// logged, never audited and never returned (D13). Its only purpose is to make
+	// IAM run SetPassword + BumpTokenVersion, which revokes every existing access
+	// and refresh token. It is generated before the write so a CSPRNG failure
+	// aborts while the account is still untouched.
+	revokePassword, err := accountCancelRandomPassword()
+	if err != nil {
+		log.Printf("[AccountCancel] csprng failure iam_sub=%s: %v", iamSub, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "注销失败，请稍后再试"})
 		return
+	}
+	emptyOpenid := ""
+	writeErr := iam.UpdateUser(iamSub, &services.UpdateUserRequest{
+		Status:   accountCancelTerminalStatus,
+		WxOpenid: &emptyOpenid,
+		Password: revokePassword,
+	})
+	// Read the authoritative state back: the acceptance criterion is "IAM ends up
+	// deleted", not "we called UpdateUser before something else".
+	verifiedStatus, verifyErr := iam.GetUserStatus(iamSub)
+	if !(verifyErr == nil && verifiedStatus == accountCancelTerminalStatus) {
+		if isIAMTerminalForbidden(writeErr) {
+			writeAuditLog(db, user.TenantID, user.ID, auditActionSelfCancelForbidden, "user", user.ID, map[string]interface{}{
+				"reason":  "self_service",
+				"iam_sub": iamSub,
+				"error":   writeErr.Error(),
+			})
+			log.Printf("[AccountCancel] IAM refused terminal write iam_sub=%s: %v", iamSub, writeErr)
+			c.JSON(http.StatusConflict, gin.H{
+				"code":    40924,
+				"message": "注销需要人工协助，请联系客服处理",
+				"data": gin.H{
+					"reason":  "iam_forbidden",
+					"message": "注销需要人工协助，请联系客服处理",
+				},
+			})
+			return
+		}
+		if writeErr != nil || verifyErr == nil {
+			// Either IAM rejected the write or it reports a non-terminal status
+			// afterwards. Both are "not terminated": fail closed with zero local
+			// change so the user can retry.
+			reason := "iam_not_terminal"
+			if writeErr != nil {
+				reason = "iam_write_failed"
+			}
+			details := map[string]interface{}{"reason": reason, "iam_sub": iamSub}
+			if writeErr != nil {
+				details["error"] = writeErr.Error()
+			}
+			if verifyErr != nil {
+				details["verify_error"] = verifyErr.Error()
+			} else {
+				details["verified_status"] = verifiedStatus
+			}
+			writeAuditLog(db, user.TenantID, user.ID, auditActionSelfCancelIAMFailed, "user", user.ID, details)
+			log.Printf("[AccountCancel] IAM terminal write failed iam_sub=%s reason=%s write_err=%v verify_err=%v status=%q",
+				iamSub, reason, writeErr, verifyErr, verifiedStatus)
+			c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "注销失败，请稍后再试"})
+			return
+		}
+		// IAM accepted the write (2xx) but the read-back is unavailable. Trusting
+		// the 2xx is deliberate: refusing here would leave the account terminated
+		// in IAM while the local mirror stays live, and `enforceSubjectValidity`
+		// would then block the retry (40106) — a hanging state the plan forbids.
+		log.Printf("[AccountCancel] IAM write succeeded but status read-back unavailable iam_sub=%s: %v", iamSub, verifyErr)
 	}
 
 	// 10. Local transaction: soft-delete + invalidate pending face batches + audit.
@@ -302,24 +378,31 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		"wx_openid_sha256":       accountCancelOpenidDigest(openid),
 		"active_orders_released": 0,
 		"face_batches_rejected":  faceBatchesRejected,
-		"iam_cleanup":            accountCancelIAMCleanupPending,
+		"token_revoked":          true,
+		"iam_final_status":       accountCancelTerminalStatus,
 	}
 	txErr := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.User{}).
+		res := tx.Model(&models.User{}).
 			Where("id = ? AND deleted_at IS NULL", user.ID).
-			Updates(map[string]interface{}{"deleted_at": cancelledAt, "status": "deleted"}).Error; err != nil {
-			return err
-		}
-		res := tx.Model(&models.FaceCaptureBatch{}).
-			Where("user_id = ? AND status = ?", user.ID, "pending").
-			Updates(map[string]interface{}{"status": "rejected", "reject_reason": accountCancelRejectReason})
+			Updates(map[string]interface{}{
+				"deleted_at": cancelledAt,
+				"status":     accountCancelTerminalStatus,
+			})
 		if res.Error != nil {
 			return res.Error
 		}
-		faceBatchesRejected = int(res.RowsAffected)
-		// The in-transaction audit records the cancel itself; `iam_cleanup` is
-		// still pending at this point — the cleanup outcome is either the
-		// SELF_CANCEL_CLEANUP_FAILED row (failure) or the response field (success).
+		// RowsAffected == 0 means the row was concurrently soft-deleted or gone:
+		// answering 200 would claim a change that never happened (R11).
+		if res.RowsAffected != 1 {
+			return errAccountCancelNoLocalRows
+		}
+		faceRes := tx.Model(&models.FaceCaptureBatch{}).
+			Where("user_id = ? AND status = ?", user.ID, "pending").
+			Updates(map[string]interface{}{"status": "rejected", "reject_reason": accountCancelRejectReason})
+		if faceRes.Error != nil {
+			return faceRes.Error
+		}
+		faceBatchesRejected = int(faceRes.RowsAffected)
 		details["face_batches_rejected"] = faceBatchesRejected
 		writeAuditLog(tx, user.TenantID, user.ID, auditActionSelfCancel, "user", user.ID, details)
 		return nil
@@ -328,25 +411,15 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		// IAM is already terminal, so the account can no longer log in
 		// (enforceSubjectValidity → 40106); the local write must not fail silently.
 		log.Printf("[AccountCancel] local transaction failed iam_sub=%s: %v", iamSub, txErr)
-		writeAuditLog(db, user.TenantID, user.ID, auditActionSelfCancelWriteFailed, "user", user.ID, map[string]interface{}{
-			"reason": "self_service",
-			"error":  txErr.Error(),
-		})
+		failDetails := map[string]interface{}{
+			"reason":           "self_service",
+			"iam_sub":          iamSub,
+			"error":            txErr.Error(),
+			"iam_final_status": accountCancelTerminalStatus,
+		}
+		writeAuditLog(db, user.TenantID, user.ID, auditActionSelfCancelWriteFailed, "user", user.ID, failDetails)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "注销未完成，请联系客服处理"})
 		return
-	}
-
-	// 11. IAM cleanup (relations + token_version bump + trace). A failure here is
-	// NOT silent: it is audited and surfaced as `iam_cleanup="pending"`, while the
-	// cancellation itself stands because IAM already holds the terminal status.
-	iamCleanup := accountCancelIAMCleanupDone
-	if err := iam.DeleteUser(iamSub); err != nil {
-		iamCleanup = accountCancelIAMCleanupPending
-		log.Printf("[AccountCancel] IAM cleanup failed iam_sub=%s: %v", iamSub, err)
-		writeAuditLog(db, user.TenantID, user.ID, auditActionSelfCancelCleanupFailed, "user", user.ID, map[string]interface{}{
-			"iam_sub": iamSub,
-			"error":   err.Error(),
-		})
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -357,7 +430,7 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 			"cancelled_at":          cancelledAt.Format(time.RFC3339),
 			"wx_unbound":            openid != "",
 			"face_batches_rejected": faceBatchesRejected,
-			"iam_cleanup":           iamCleanup,
+			"token_revoked":         true,
 		},
 	})
 }
@@ -408,6 +481,33 @@ func loadAccountCancelUnsettledBills(db *gorm.DB, localUserID string) ([]account
 	}
 
 	return items, nil
+}
+
+// isIAMTerminalForbidden reports whether the IAM terminal write was rejected by
+// authorization/scope (403) or because the subject is unknown (404). Such a
+// rejection is not retryable: the account has no active org relation for the
+// client token's namespace scope (`403 user not in scope`), which tuneloop
+// cannot fix without granting a role just to delete it (Decision Lock D12).
+func isIAMTerminalForbidden(err error) bool {
+	if err == nil {
+		return false
+	}
+	var httpErr *services.IAMClientHTTPError
+	if !errors.As(err, &httpErr) {
+		return false
+	}
+	return httpErr.Status == http.StatusForbidden || httpErr.Status == http.StatusNotFound
+}
+
+// accountCancelRandomPassword returns 32 CSPRNG bytes as hex. It is used only as
+// the throw-away password of the terminal IAM write (D13) so that IAM bumps
+// `token_version`; it is never logged, audited or returned.
+func accountCancelRandomPassword() (string, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buf), nil
 }
 
 // accountCancelLoginIdentifier picks the identifier for the password grant: IAM

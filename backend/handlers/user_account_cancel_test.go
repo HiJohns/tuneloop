@@ -1,14 +1,17 @@
 package handlers
 
-// #3168 — 顾客自助注销（S1 服务端）回归夹具。
+// #3168 — 顾客自助注销（S1 服务端）回归夹具（Accepted Plan Rev 2）。
 //
-// 每个用例都走**真实生产路由** `POST /api/user/account/cancel`
-// + `testfixtures.SetupTestDB` 一次性测试库 + 可注入 `AccountCancelIAM`
-// 假实现（调用序列可断言）。R7 复用真实 `services.IAMClient` 打桩 HTTP
-// IAM，验证「不再复用已删账户 / 同步不复活软删行」。
+// Rev 2 的核心改动：假 IAM **有状态**——`UpdateUser` 按 beaconiam 的写语义落
+// 状态（`Status` / `Password` → `tokenVersion` / 空 `WxOpenid` → 解绑），
+// `GetUserStatus` 读回该状态。断言的是「最终有效状态」，而不是调用顺序
+// （Round 1 的盲区正是「顺序对但终态被覆盖」）。
 //
-// 每个观测值先用 `#3168 NAME=<int>` 输出（证据 runner 抓取），再 require；
-// 这样修前红样也能产出旧行为 token。
+// 每个用例都走**真实生产路由** `POST /api/user/account/cancel` +
+// `testfixtures.SetupTestDB` 一次性测试库。R7 复用真实 `services.IAMClient`
+// 打桩 HTTP IAM。
+//
+// 每个观测值先用 `#3168 NAME=<int>` 输出（证据 runner 抓取），再 require。
 
 import (
 	"bytes"
@@ -18,6 +21,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -41,6 +45,13 @@ func tok3168(t *testing.T, name string, value int) {
 	t.Logf("#3168 %s=%d", name, value)
 }
 
+// raw3168 prints a string observation verbatim (the contract has string-valued
+// tokens such as `R1_IAM_FINAL_STATUS=deleted` that a 0/1 flag cannot express).
+func raw3168(t *testing.T, name, value string) {
+	t.Helper()
+	t.Logf("#3168 %s=%s", name, value)
+}
+
 // flag3168 renders a boolean observation as the 0/1 the contract expects.
 func flag3168(v bool) int {
 	if v {
@@ -49,22 +60,33 @@ func flag3168(v bool) int {
 	return 0
 }
 
-// fakeCancelIAM3168 is the injectable AccountCancelIAM double. It records the
-// write-call sequence so the "IAM terminal state first, cleanup second" order
-// (Decision Lock D3) is machine-checkable.
+// fakeCancelIAM3168 is a *stateful* IAM double: it applies the documented write
+// semantics of beaconiam's `UpdateUser` so tests can assert the resulting
+// effective account state (status / token version / binding count) instead of a
+// call sequence. `deleteCalls` can never be incremented — the interface has no
+// DeleteUser, which is exactly what `R*_NO_DELETE_CALL` asserts.
 type fakeCancelIAM3168 struct {
 	mu sync.Mutex
 
-	openid     string
+	status       string // effective IAM status, initialised to "active"
+	tokenVersion int64
+	bindings     int
+
+	writes      int // UpdateUser invocations
+	applied     int // invocations that actually changed the stored state
+	deleteCalls int // always 0: the dependency surface has no DeleteUser
+
+	openid     string // ResolveUserOpenid result
 	resolveErr error
 	verifyErr  error
-	updateErr  error
-	deleteErr  error
 
-	calls       []string
-	lastUpdate  *services.UpdateUserRequest
-	deleteCalls int
-	verifiedIDs []string
+	updateErr         error // returned after applying the state (simulates 5xx)
+	updateSkipped     bool  // true → do not apply the state before returning updateErr
+	verifyUnavailable bool  // true → GetUserStatus returns a transport error
+}
+
+func newFakeCancelIAM3168() *fakeCancelIAM3168 {
+	return &fakeCancelIAM3168{status: "active"}
 }
 
 func (f *fakeCancelIAM3168) ResolveUserOpenid(identifier string) (string, error) {
@@ -79,49 +101,55 @@ func (f *fakeCancelIAM3168) ResolveUserOpenid(identifier string) (string, error)
 func (f *fakeCancelIAM3168) VerifyPassword(identifier, password string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.verifiedIDs = append(f.verifiedIDs, identifier)
 	return f.verifyErr
 }
 
+// UpdateUser mirrors beaconiam UserHandler.UpdateUser:
+//   - `Status` is written verbatim (no enum validation upstream);
+//   - a non-empty `Password` triggers SetPassword + BumpTokenVersion;
+//   - an explicitly empty `WxOpenid` deletes every binding row.
 func (f *fakeCancelIAM3168) UpdateUser(userID string, req *services.UpdateUserRequest) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, "UpdateUser")
-	cp := *req
-	f.lastUpdate = &cp
+	f.writes++
+	if req == nil {
+		return errors.New("nil update request")
+	}
+	if !f.updateSkipped {
+		f.applied++
+		if req.Status != "" {
+			f.status = req.Status
+		}
+		if strings.TrimSpace(req.Password) != "" {
+			f.tokenVersion++
+		}
+		if req.WxOpenid != nil && *req.WxOpenid == "" {
+			f.bindings = 0
+		}
+	}
 	return f.updateErr
 }
 
-func (f *fakeCancelIAM3168) DeleteUser(userID string) error {
+func (f *fakeCancelIAM3168) GetUserStatus(userID string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, "DeleteUser")
-	f.deleteCalls++
-	return f.deleteErr
-}
-
-func (f *fakeCancelIAM3168) writeCalls() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	n := 0
-	for _, c := range f.calls {
-		if c == "UpdateUser" || c == "DeleteUser" {
-			n++
-		}
+	if f.verifyUnavailable {
+		return "", errors.New("iam read-back unavailable")
 	}
-	return n
+	return f.status, nil
 }
 
-func (f *fakeCancelIAM3168) callSequence() []string {
+func (f *fakeCancelIAM3168) snapshot() (status string, tokenVersion int64, bindings, writes, deleteCalls int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]string{}, f.calls...)
+	return f.status, f.tokenVersion, f.bindings, f.writes, f.deleteCalls
 }
 
-func (f *fakeCancelIAM3168) updateRequest() *services.UpdateUserRequest {
+// appliedCount reports how many UpdateUser calls actually changed the state.
+func (f *fakeCancelIAM3168) appliedCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.lastUpdate
+	return f.applied
 }
 
 type cancelResponse3168 struct {
@@ -131,31 +159,41 @@ type cancelResponse3168 struct {
 	raw    string
 }
 
-func (r cancelResponse3168) dataString(t *testing.T, key string) string {
+func (r cancelResponse3168) dataObject(t *testing.T) map[string]interface{} {
 	t.Helper()
 	data, ok := r.body["data"].(map[string]interface{})
 	require.True(t, ok, "response has no data object: %s", r.raw)
-	v, ok := data[key].(string)
+	return data
+}
+
+func (r cancelResponse3168) dataString(t *testing.T, key string) string {
+	t.Helper()
+	v, ok := r.dataObject(t)[key].(string)
 	require.True(t, ok, "response data.%s is not a string: %s", key, r.raw)
 	return v
 }
 
 func (r cancelResponse3168) dataInt(t *testing.T, key string) int {
 	t.Helper()
-	data, ok := r.body["data"].(map[string]interface{})
-	require.True(t, ok, "response has no data object: %s", r.raw)
-	v, ok := data[key].(float64)
+	v, ok := r.dataObject(t)[key].(float64)
 	require.True(t, ok, "response data.%s is not a number: %s", key, r.raw)
 	return int(v)
 }
 
 func (r cancelResponse3168) dataBool(t *testing.T, key string) bool {
 	t.Helper()
-	data, ok := r.body["data"].(map[string]interface{})
-	require.True(t, ok, "response has no data object: %s", r.raw)
-	v, ok := data[key].(bool)
+	v, ok := r.dataObject(t)[key].(bool)
 	require.True(t, ok, "response data.%s is not a bool: %s", key, r.raw)
 	return v
+}
+
+func (r cancelResponse3168) hasDataKey(key string) bool {
+	data, ok := r.body["data"].(map[string]interface{})
+	if !ok {
+		return false
+	}
+	_, exists := data[key]
+	return exists
 }
 
 // cancel3168 issues the request through the production handler + gin route.
@@ -209,12 +247,13 @@ func customerActor3168(f fixture3168) testutil.TestActor {
 	return testutil.MakeOrderingCustomer(f.iamSub)
 }
 
-// snapshot3168 captures the local write state used by the "zero change" rows.
+// snapshot3168 captures the local *business* state used by the "zero change"
+// rows. Audit rows are deliberately excluded: a failure path must still leave an
+// audit trail (D7), and that write is asserted separately by the AUDIT_* tokens.
 type snapshot3168 struct {
 	deleted      bool
 	status       string
 	pendingFaces int
-	auditRows    int
 	userRows     int
 }
 
@@ -225,22 +264,37 @@ func readSnapshot3168(t *testing.T, db *gorm.DB, localID string) snapshot3168 {
 	var pending int64
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND status = ?", localID, "pending").Count(&pending).Error)
-	var audits int64
-	require.NoError(t, db.Model(&models.AuditLog{}).Where("user_id = ?", localID).Count(&audits).Error)
 	var rows int64
 	require.NoError(t, db.Model(&models.User{}).Where("deleted_at IS NULL").Count(&rows).Error)
 	return snapshot3168{
 		deleted:      user.DeletedAt != nil,
 		status:       user.Status,
 		pendingFaces: int(pending),
-		auditRows:    int(audits),
 		userRows:     int(rows),
 	}
 }
 
 func (s snapshot3168) equals(o snapshot3168) bool {
 	return s.deleted == o.deleted && s.status == o.status &&
-		s.pendingFaces == o.pendingFaces && s.auditRows == o.auditRows && s.userRows == o.userRows
+		s.pendingFaces == o.pendingFaces && s.userRows == o.userRows
+}
+
+// changes counts the business-row mutations between two snapshots.
+func (s snapshot3168) changes(o snapshot3168) int {
+	n := 0
+	if s.deleted != o.deleted {
+		n++
+	}
+	if s.status != o.status {
+		n++
+	}
+	if s.pendingFaces != o.pendingFaces {
+		n++
+	}
+	if s.userRows != o.userRows {
+		n++
+	}
+	return n
 }
 
 // seedPendingFaceBatches3168 seeds one pending + one approved batch (R1).
@@ -278,14 +332,16 @@ func countAudit3168(t *testing.T, db *gorm.DB, localID, action string) int {
 	return int(n)
 }
 
-// TestAccountCancelSuccess3168 is R1: the happy path deletes locally, terminates
-// the IAM account, unbinds WeChat, invalidates pending face batches and audits.
+// TestAccountCancelSuccess3168 is R1: the happy path must leave IAM in the
+// terminal `deleted` state after exactly ONE write (terminal + unbind + token
+// revocation all in that single call), soft-delete locally, invalidate pending
+// face batches only, and audit the cancel.
 func TestAccountCancelSuccess3168(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	f := seedUser3168(t, "active")
 	pendingID, approvedID := seedPendingFaceBatches3168(t, db, f.localID)
 
-	iam := &fakeCancelIAM3168{openid: ""}
+	iam := newFakeCancelIAM3168()
 	resp := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号","password":"s3cret"}`)
 
 	var user models.User
@@ -294,11 +350,9 @@ func TestAccountCancelSuccess3168(t *testing.T) {
 	require.NoError(t, db.Where("id = ?", pendingID).First(&pendingBatch).Error)
 	require.NoError(t, db.Where("id = ?", approvedID).First(&approvedBatch).Error)
 
-	calls := iam.callSequence()
-	updateReq := iam.updateRequest()
-
-	unbound := updateReq != nil && updateReq.WxOpenid != nil && *updateReq.WxOpenid == "" && updateReq.Status == "deleted"
+	iamStatus, tokenVersion, bindings, writes, deleteCalls := iam.snapshot()
 	rejectReasonOK := pendingBatch.RejectReason != nil && *pendingBatch.RejectReason == "账号已注销"
+	respTokenRevoked := resp.dataBool(t, "token_revoked")
 
 	tok3168(t, "HTTP", resp.status)
 	tok3168(t, "CODE", resp.code)
@@ -308,25 +362,31 @@ func TestAccountCancelSuccess3168(t *testing.T) {
 	tok3168(t, "FACE_REJECT_REASON", flag3168(rejectReasonOK))
 	tok3168(t, "FACE_APPROVED_UNTOUCHED", flag3168(approvedBatch.Status == "approved" && approvedBatch.RejectReason == nil))
 	tok3168(t, "AUDIT_SELF_CANCEL", countAudit3168(t, db, f.localID, auditActionSelfCancel))
-	tok3168(t, "IAM_UPDATE_FIRST", flag3168(len(calls) == 2 && calls[0] == "UpdateUser"))
-	tok3168(t, "IAM_DELETE_SECOND", flag3168(len(calls) == 2 && calls[1] == "DeleteUser"))
-	tok3168(t, "IAM_UNBIND", flag3168(unbound))
-	tok3168(t, "IAM_CLEANUP_DONE", flag3168(resp.dataString(t, "iam_cleanup") == accountCancelIAMCleanupDone))
+	tok3168(t, "IAM_WRITE_COUNT", writes)
+	tok3168(t, "IAM_FINAL_STATUS", flag3168(iamStatus == accountCancelTerminalStatus))
+	raw3168(t, "IAM_STATUS_RAW", iamStatus)
+	tok3168(t, "IAM_TOKEN_REVOKED", flag3168(tokenVersion > 0))
+	tok3168(t, "IAM_UNBIND", flag3168(bindings == 0))
+	tok3168(t, "NO_DELETE_CALL", flag3168(deleteCalls == 0))
+	tok3168(t, "RESP_TOKEN_REVOKED", flag3168(respTokenRevoked))
 
 	okResp := resp.status == http.StatusOK && resp.code == 20000
 	okLocal := user.DeletedAt != nil && user.Status == "deleted"
 	okFaces := pendingBatch.Status == "rejected" && rejectReasonOK && approvedBatch.Status == "approved"
 	okAudit := countAudit3168(t, db, f.localID, auditActionSelfCancel) == 1
-	okIAM := len(calls) == 2 && calls[0] == "UpdateUser" && calls[1] == "DeleteUser" && unbound
-	okResp2 := resp.dataString(t, "iam_cleanup") == accountCancelIAMCleanupDone &&
-		resp.dataInt(t, "face_batches_rejected") == 1 && resp.dataString(t, "user_id") == f.localID
-	tok3168(t, "OK", flag3168(okResp && okLocal && okFaces && okAudit && okIAM && okResp2))
+	okIAM := writes == 1 && iamStatus == accountCancelTerminalStatus && tokenVersion > 0 &&
+		bindings == 0 && deleteCalls == 0
+	okBody := respTokenRevoked && resp.dataInt(t, "face_batches_rejected") == 1 &&
+		resp.dataString(t, "user_id") == f.localID && !resp.hasDataKey("iam_cleanup")
+	tok3168(t, "OK", flag3168(okResp && okLocal && okFaces && okAudit && okIAM && okBody))
 
 	require.True(t, okResp, "R1 must answer 200/20000: %s", resp.raw)
 	require.True(t, okLocal, "R1 local row must be soft-deleted with terminal status")
 	require.True(t, okFaces, "R1 must invalidate pending face batches only")
 	require.True(t, okAudit, "R1 must write exactly one SELF_CANCEL audit row")
-	require.True(t, okIAM, "R1 must set status=deleted + empty wx_openid before deleting")
+	require.True(t, okIAM, "R1 must end with IAM deleted after exactly one write (revoked+unbound), got status=%q token=%d bindings=%d writes=%d",
+		iamStatus, tokenVersion, bindings, writes)
+	require.True(t, okBody, "R1 response must carry token_revoked and no iam_cleanup: %s", resp.raw)
 }
 
 // TestAccountCancelActiveOrdersBlock3168 is R2: in-flight orders block with 40921
@@ -343,7 +403,7 @@ func TestAccountCancelActiveOrdersBlock3168(t *testing.T) {
 	seedOrder3168(t, db, f, models.OrderStatusCompleted)
 
 	before := readSnapshot3168(t, db, f.localID)
-	iam := &fakeCancelIAM3168{}
+	iam := newFakeCancelIAM3168()
 	resp := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号","password":"s3cret"}`)
 	after := readSnapshot3168(t, db, f.localID)
 
@@ -353,17 +413,18 @@ func TestAccountCancelActiveOrdersBlock3168(t *testing.T) {
 			count = int(v)
 		}
 	}
+	_, _, _, writes, _ := iam.snapshot()
 
 	tok3168(t, "HTTP", resp.status)
 	tok3168(t, "CODE", resp.code)
 	tok3168(t, "COUNT", count)
 	tok3168(t, "LOCAL_UNCHANGED", flag3168(before.equals(after)))
 	tok3168(t, "AUDIT_ROWS", countAudit3168(t, db, f.localID, auditActionSelfCancel))
-	tok3168(t, "IAM_WRITES", iam.writeCalls())
+	tok3168(t, "IAM_WRITES", writes)
 
 	ok := resp.status == http.StatusConflict && resp.code == 40921 && count == 2 &&
 		before.equals(after) && countAudit3168(t, db, f.localID, auditActionSelfCancel) == 0 &&
-		iam.writeCalls() == 0
+		writes == 0
 	tok3168(t, "OK", flag3168(ok))
 
 	require.True(t, ok, "R2 must block with 409/40921 count=2 and zero writes: %s", resp.raw)
@@ -386,7 +447,7 @@ func TestAccountCancelUnsettledBillsBlock3168(t *testing.T) {
 	}).Error)
 
 	before := readSnapshot3168(t, db, f.localID)
-	iam := &fakeCancelIAM3168{}
+	iam := newFakeCancelIAM3168()
 	resp := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号","password":"s3cret"}`)
 	after := readSnapshot3168(t, db, f.localID)
 
@@ -407,6 +468,7 @@ func TestAccountCancelUnsettledBillsBlock3168(t *testing.T) {
 			}
 		}
 	}
+	_, _, _, writes, _ := iam.snapshot()
 
 	tok3168(t, "HTTP", resp.status)
 	tok3168(t, "CODE", resp.code)
@@ -414,10 +476,10 @@ func TestAccountCancelUnsettledBillsBlock3168(t *testing.T) {
 	tok3168(t, "SHORTFALL_ITEM", shortfallItems)
 	tok3168(t, "REFUND_ITEM", refundItems)
 	tok3168(t, "LOCAL_UNCHANGED", flag3168(before.equals(after)))
-	tok3168(t, "IAM_WRITES", iam.writeCalls())
+	tok3168(t, "IAM_WRITES", writes)
 
 	ok := resp.status == http.StatusConflict && resp.code == 40922 && count == 2 &&
-		shortfallItems == 1 && refundItems == 1 && before.equals(after) && iam.writeCalls() == 0
+		shortfallItems == 1 && refundItems == 1 && before.equals(after) && writes == 0
 	tok3168(t, "OK", flag3168(ok))
 
 	require.True(t, ok, "R3 must block with 409/40922 count=2 covering both sources: %s", resp.raw)
@@ -431,15 +493,17 @@ func TestAccountCancelConfirmAndPassword3168(t *testing.T) {
 	seedPendingFaceBatches3168(t, db, f.localID)
 	before := readSnapshot3168(t, db, f.localID)
 
-	iam := &fakeCancelIAM3168{}
+	iam := newFakeCancelIAM3168()
 	missing := cancel3168(t, iam, customerActor3168(f), `{}`)
 	mismatch := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销"}`)
 	noPassword := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号"}`)
 
 	iam.verifyErr = errAccountCancelBadPassword
 	wrongPassword := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号","password":"wrong"}`)
+	iam.verifyErr = nil
 
 	after := readSnapshot3168(t, db, f.localID)
+	_, _, _, writes, _ := iam.snapshot()
 
 	tok3168(t, "CONFIRM_MISSING_HTTP", missing.status)
 	tok3168(t, "CONFIRM_MISSING_CODE", missing.code)
@@ -450,13 +514,13 @@ func TestAccountCancelConfirmAndPassword3168(t *testing.T) {
 	tok3168(t, "WRONG_PASSWORD_HTTP", wrongPassword.status)
 	tok3168(t, "WRONG_PASSWORD_CODE", wrongPassword.code)
 	tok3168(t, "LOCAL_UNCHANGED", flag3168(before.equals(after)))
-	tok3168(t, "IAM_WRITES", iam.writeCalls())
+	tok3168(t, "IAM_WRITES", writes)
 
 	ok := missing.status == http.StatusBadRequest && missing.code == 40002 &&
 		mismatch.status == http.StatusBadRequest && mismatch.code == 40002 &&
 		noPassword.status == http.StatusBadRequest && noPassword.code == 40002 &&
 		wrongPassword.status == http.StatusConflict && wrongPassword.code == 40923 &&
-		before.equals(after) && iam.writeCalls() == 0
+		before.equals(after) && writes == 0
 	tok3168(t, "OK", flag3168(ok))
 
 	require.True(t, ok, "R4 all four negatives must be 4xx with zero writes: %s | %s | %s | %s",
@@ -469,7 +533,9 @@ func TestAccountCancelWxBoundNoPassword3168(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	f := seedUser3168(t, "active")
 
-	iam := &fakeCancelIAM3168{openid: "wx-openid-3168"}
+	iam := newFakeCancelIAM3168()
+	iam.openid = "wx-openid-3168"
+	iam.bindings = 1
 	resp := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号"}`)
 
 	var audit models.AuditLog
@@ -482,62 +548,147 @@ func TestAccountCancelWxBoundNoPassword3168(t *testing.T) {
 			hasCredential = v
 		}
 	}
-	updateReq := iam.updateRequest()
-	unbound := updateReq != nil && updateReq.WxOpenid != nil && *updateReq.WxOpenid == ""
+	iamStatus, _, bindings, _, _ := iam.snapshot()
 
 	tok3168(t, "HTTP", resp.status)
 	tok3168(t, "CODE", resp.code)
 	tok3168(t, "WX_UNBOUND", flag3168(resp.status == http.StatusOK && resp.dataBool(t, "wx_unbound")))
 	tok3168(t, "AUDIT_HAS_CREDENTIAL", flag3168(hasCredential))
-	tok3168(t, "IAM_UNBIND", flag3168(unbound))
+	tok3168(t, "IAM_UNBIND", flag3168(bindings == 0))
+	tok3168(t, "IAM_FINAL_STATUS", flag3168(iamStatus == accountCancelTerminalStatus))
+	raw3168(t, "IAM_STATUS_RAW", iamStatus)
 
 	ok := resp.status == http.StatusOK && resp.code == 20000 && resp.dataBool(t, "wx_unbound") &&
-		!hasCredential && unbound
+		!hasCredential && bindings == 0 && iamStatus == accountCancelTerminalStatus
 	tok3168(t, "OK", flag3168(ok))
 
 	require.True(t, ok, "R5 must accept a wx-bound account without a password: %s", resp.raw)
 }
 
 // TestAccountCancelIAMTerminalFailure3168 is R8: a failed IAM terminal write is
-// 502/50000 with zero local changes and no cleanup call.
+// 502/50000 with zero local changes, one SELF_CANCEL_IAM_FAILED audit row and no
+// second IAM write.
 func TestAccountCancelIAMTerminalFailure3168(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	f := seedUser3168(t, "active")
 	seedPendingFaceBatches3168(t, db, f.localID)
 	before := readSnapshot3168(t, db, f.localID)
 
-	iam := &fakeCancelIAM3168{updateErr: errors.New("iam 500")}
+	iam := newFakeCancelIAM3168()
+	iam.updateErr = &services.IAMClientHTTPError{Op: "UpdateUser", Status: http.StatusInternalServerError, Body: "boom"}
+	iam.updateSkipped = true // the write never landed
 	resp := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号","password":"s3cret"}`)
 	after := readSnapshot3168(t, db, f.localID)
+
+	writes := before.changes(after)
+	_, _, _, iamWrites, deleteCalls := iam.snapshot()
 
 	tok3168(t, "HTTP", resp.status)
 	tok3168(t, "CODE", resp.code)
 	tok3168(t, "LOCAL_UNCHANGED", flag3168(before.equals(after)))
-	writes := (after.auditRows - before.auditRows) + (after.pendingFaces - before.pendingFaces)
-	if after.deleted != before.deleted {
-		writes++
-	}
-	if after.status != before.status {
-		writes++
-	}
 	tok3168(t, "LOCAL_WRITES", writes)
-	tok3168(t, "IAM_DELETE_CALLS", iam.deleteCalls)
+	tok3168(t, "AUDIT_IAM_FAILED", countAudit3168(t, db, f.localID, auditActionSelfCancelIAMFailed))
+	tok3168(t, "NO_DELETE_CALL", flag3168(deleteCalls == 0))
 
 	ok := resp.status == http.StatusBadGateway && resp.code == 50000 && before.equals(after) &&
-		after.auditRows == 0 && iam.deleteCalls == 0
+		countAudit3168(t, db, f.localID, auditActionSelfCancel) == 0 &&
+		countAudit3168(t, db, f.localID, auditActionSelfCancelIAMFailed) == 1 &&
+		iamWrites == 1 && deleteCalls == 0
 	tok3168(t, "OK", flag3168(ok))
 
 	require.True(t, ok, "R8 must fail closed with 502/50000 and zero local writes: %s", resp.raw)
 }
 
-// TestAccountCancelIAMCleanupFailure3168 is R9: a failed IAM cleanup is never
-// silent — it is audited and reported as iam_cleanup=pending while the local row
-// stays cancelled.
-func TestAccountCancelIAMCleanupFailure3168(t *testing.T) {
+// TestAccountCancelIAMForbidden3168 is R9: IAM refusing the terminal write
+// (403 without an active org relation / 404) is NOT retryable — it maps to
+// 409/40924 with an audit row and zero local change.
+func TestAccountCancelIAMForbidden3168(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	f := seedUser3168(t, "active")
+	seedPendingFaceBatches3168(t, db, f.localID)
+	before := readSnapshot3168(t, db, f.localID)
 
-	iam := &fakeCancelIAM3168{deleteErr: errors.New("iam 500")}
+	iam := newFakeCancelIAM3168()
+	iam.updateErr = &services.IAMClientHTTPError{Op: "UpdateUser", Status: http.StatusForbidden, Body: "user not in scope"}
+	iam.updateSkipped = true
+	forbidden := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号","password":"s3cret"}`)
+	// Snapshot the audit after the 403 request only: the row must exist exactly once
+	// for this user (the 404 case below adds a second row for its own reason).
+	auditForbidden := countAudit3168(t, db, f.localID, auditActionSelfCancelForbidden)
+	applied := iam.appliedCount()
+
+	iam404 := newFakeCancelIAM3168()
+	iam404.updateErr = &services.IAMClientHTTPError{Op: "UpdateUser", Status: http.StatusNotFound, Body: "user not found"}
+	iam404.updateSkipped = true
+	notFound := cancel3168(t, iam404, customerActor3168(f), `{"confirm_text":"注销账号","password":"s3cret"}`)
+
+	after := readSnapshot3168(t, db, f.localID)
+
+	reason := ""
+	if data, ok := forbidden.body["data"].(map[string]interface{}); ok {
+		if v, ok := data["reason"].(string); ok {
+			reason = v
+		}
+	}
+
+	tok3168(t, "HTTP", forbidden.status)
+	tok3168(t, "CODE", forbidden.code)
+	tok3168(t, "REASON", flag3168(reason == "iam_forbidden"))
+	raw3168(t, "REASON_RAW", reason)
+	tok3168(t, "404_CODE", notFound.code)
+	tok3168(t, "LOCAL_UNCHANGED", flag3168(before.equals(after)))
+	tok3168(t, "AUDIT_IAM_FORBIDDEN", auditForbidden)
+	// IAM 侧「生效写」次数：403/404 被拒绝时状态未变更，必须为 0。
+	tok3168(t, "IAM_WRITES", applied)
+
+	ok := forbidden.status == http.StatusConflict && forbidden.code == 40924 && reason == "iam_forbidden" &&
+		notFound.code == 40924 && before.equals(after) && auditForbidden == 1 && applied == 0
+	tok3168(t, "OK", flag3168(ok))
+
+	require.True(t, ok, "R9 403/404 must be 409/40924 with zero local change: %s | %s",
+		forbidden.raw, notFound.raw)
+}
+
+// failUserUpdate3168 is the package-level switch consumed by the injected GORM
+// callback in R11 (only the target user's update fails).
+var failUserUpdate3168 atomic.Value
+
+const failUserUpdateCallback3168 = "test:fail_user_update_3168"
+
+// TestAccountCancelLocalWriteFailure3168 is R11: a failing local write must not
+// answer 200. GORM's Before-Update callback injects the error, the transaction
+// rolls back, and the failure is audited OUTSIDE the transaction.
+func TestAccountCancelLocalWriteFailure3168(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	f := seedUser3168(t, "active")
+	seedPendingFaceBatches3168(t, db, f.localID)
+
+	failUserUpdate3168.Store(f.localID)
+	require.NoError(t, db.Callback().Update().Before("gorm:update").
+		Register(failUserUpdateCallback3168, func(tx *gorm.DB) {
+			target, _ := failUserUpdate3168.Load().(string)
+			if target == "" || tx.Statement == nil || tx.Statement.Schema == nil {
+				return
+			}
+			if tx.Statement.Schema.Name != "User" {
+				return
+			}
+			// Only the soft-delete of the fixture row is rejected.
+			if v, ok := tx.Statement.Dest.(map[string]interface{}); ok {
+				if _, isSoftDelete := v["deleted_at"]; !isSoftDelete {
+					return
+				}
+			} else {
+				return
+			}
+			_ = tx.AddError(errors.New("injected users update failure (R11)"))
+		}))
+	t.Cleanup(func() {
+		failUserUpdate3168.Store("")
+		_ = db.Callback().Update().Remove(failUserUpdateCallback3168)
+	})
+
+	iam := newFakeCancelIAM3168()
 	resp := cancel3168(t, iam, customerActor3168(f), `{"confirm_text":"注销账号","password":"s3cret"}`)
 
 	var user models.User
@@ -545,19 +696,16 @@ func TestAccountCancelIAMCleanupFailure3168(t *testing.T) {
 
 	tok3168(t, "HTTP", resp.status)
 	tok3168(t, "CODE", resp.code)
-	tok3168(t, "CLEANUP_PENDING", flag3168(resp.dataString(t, "iam_cleanup") == accountCancelIAMCleanupPending))
-	tok3168(t, "AUDIT_SELF_CANCEL", countAudit3168(t, db, f.localID, auditActionSelfCancel))
-	tok3168(t, "AUDIT_CLEANUP_FAILED", countAudit3168(t, db, f.localID, auditActionSelfCancelCleanupFailed))
-	tok3168(t, "LOCAL_DELETED", flag3168(user.DeletedAt != nil))
+	tok3168(t, "LOCAL_ROWS_LIVE", flag3168(user.DeletedAt == nil && user.Status == "active"))
+	tok3168(t, "AUDIT_LOCAL_WRITE_FAILED", countAudit3168(t, db, f.localID, auditActionSelfCancelWriteFailed))
 
-	ok := resp.status == http.StatusOK && resp.code == 20000 &&
-		resp.dataString(t, "iam_cleanup") == accountCancelIAMCleanupPending &&
-		countAudit3168(t, db, f.localID, auditActionSelfCancel) == 1 &&
-		countAudit3168(t, db, f.localID, auditActionSelfCancelCleanupFailed) == 1 &&
-		user.DeletedAt != nil
+	ok := resp.status == http.StatusInternalServerError && resp.code == 50000 &&
+		user.DeletedAt == nil && user.Status == "active" &&
+		countAudit3168(t, db, f.localID, auditActionSelfCancelWriteFailed) == 1 &&
+		countAudit3168(t, db, f.localID, auditActionSelfCancel) == 0
 	tok3168(t, "OK", flag3168(ok))
 
-	require.True(t, ok, "R9 must not swallow the cleanup failure: %s", resp.raw)
+	require.True(t, ok, "R11 must answer 500/50000 and keep the local row live: %s", resp.raw)
 }
 
 // newReregisterStub3168 serves the IAM endpoints used by CreateOrGetUser: a

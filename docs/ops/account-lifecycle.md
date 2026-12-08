@@ -91,13 +91,19 @@ sequenceDiagram
 > 端点：`POST /api/user/account/cancel`（契约见 `docs/spec/api/api.md` §2.4.2）。前端入口与二次确认页由 S2 承担。
 
 - **状态语义（终态、不可恢复）**：注销后 IAM `status='deleted'`、本地 `users.deleted_at` 非空 + `users.status='deleted'`。与「标记删除（#2033 / `inactive` + `mark_deleted`）」不同，`deleted` **不会**被再次微信登录自动复活（`reactivateMarkedDeletedUser` 只认 `inactive + mark_deleted`），因此**没有冷静期、没有恢复入口**；数据保留（订单/乐器/审计）不动。
-- **旧 token 立即失效**：`middleware.enforceSubjectValidity` 每个请求向 IAM 取 `status`/`token_version`，非 `active` → `40106`（`account_inactive`），不依赖客户端登出。
-- **微信解绑**：IAM `UpdateUser(status=deleted, wx_openid="")` 清空 `wx_user_bindings` 全部绑定行（空 `wx_openid` 是文档化的解绑形态）。解绑而非改索引，是为了避免已注销账户出现在微信登录的「切换身份」列表里。
+- **IAM 侧只有一次写**：`PUT /api/v1/users/:id` 同时写入终态、解绑微信绑定（空 `wx_openid`）、轮换密码（触发 `token_version` 自增）。**不使用** `DELETE /api/v1/users/:id`：该 handler（`DeactivateUser`）会把状态覆盖成 `inactive + mark_deleted`（即 `reactivateMarkedDeletedUser` 的复活组合），且 tuneloop 的 client token 无 functional roles，调用恒 403。写后必须 `GET /api/v1/users/:id` 复核 `status='deleted'`。
+- **旧 token 立即失效**：随机密码轮换使 IAM `token_version` 自增 → 旧 access token 变 `40107`、refresh 变 `token revoked`；同时 `middleware.enforceSubjectValidity` 每个请求向 IAM 取 `status`/`token_version`，非 `active` → `40106`。随机密码只用于这一次调用，**不落日志、不入审计、不进响应**。
+- **微信解绑**：空 `wx_openid` 是文档化的解绑形态，清空 `wx_user_bindings` 全部绑定行。解绑而非改索引，是为了避免已注销账户出现在微信登录的「切换身份」列表里。
 - **核身批次作废**：该用户 `status='pending'` 的 `face_capture_batches` 置 `rejected` + `reject_reason='账号已注销'`（复用既有 rejected 语义，不新增枚举），同时释放 `uq_face_capture_batches_user_pending` 部分唯一索引；`approved` 行保持原样。
-- **IAM 清理 pending**：`DeleteUser`（停用 relation + `token_version` 自增 + 留痕）失败时**不静默**：响应 `data.iam_cleanup="pending"` 且落 `audit_logs.action='SELF_CANCEL_CLEANUP_FAILED'`。此时注销在业务上已生效（`status=deleted` 已拦登录），运维需按审计行补齐 relation 停用。
+- **失败语义（不静默）**：IAM 拒绝终止（`403`/`404`，如账户没有任何活跃组织关系）→ `409` + `40924` + `audit_logs.action='SELF_CANCEL_IAM_FORBIDDEN'`，本地零变更（不可重试，需人工）；其他 IAM 失败或写后复核未达终态 → `502` + `SELF_CANCEL_IAM_FAILED`，本地零变更（可重试）；IAM 已终止但本地事务失败（含 `RowsAffected != 1`）→ `500` + 事务外 `SELF_CANCEL_LOCAL_WRITE_FAILED`。
 - **重新注册前置**：tuneloop 侧不再把已注销账户当作可复用账户——`services.scanUserConflicts` 跳过 `inactive`/`deleted`（员工 create-or-get 会新建账号），`findLocalUserForSync` 只匹配存活行（同步不会把已注销的本地行「复活」）。端到端「同手机/邮箱/用户名重新注册成功」依赖 IAM `CreateUser` 唯一性收口（HiJohns/beaconiam#530）。
 - **阻断条件**：进行中订单（11 个状态，见 api.md §2.4.2）与未结清账单（欠款 `order_payment_records` + 待退 `settlements`）任一存在 → 409，且**零写入**。
-- **审计**：`audit_logs.action='SELF_CANCEL'`，`details` 含 `reason`/`has_credential`/`wx_openid_sha256`/`face_batches_rejected`/`iam_cleanup`（openid 只存 sha256，不存原文）。
+- **审计**：`audit_logs.action='SELF_CANCEL'`（事务内），`details` 含 `reason`/`has_credential`/`wx_openid_sha256`/`face_batches_rejected`/`token_revoked`/`iam_final_status`（openid 只存 sha256，不存原文）；三类失败审计在事务外独立写入，不随回滚消失。
+
+**已知限制（运维需知）**
+
+- **IAM 组织关系未停用**：`user_org_relations.is_active` 仍为 `true`，只影响 IAM 侧成员列表展示，不构成登录或复活通道（登录判定读 `users.status`）。「一次性终止（终态 + relation 停用 + token 吊销）」的原子能力由 HiJohns/beaconiam#531 承接。
+- **无组织关系的账户**：当前 IAM 的 `UpdateUser` 对非本人调用要求目标用户至少 1 条活跃 relation，因此没有 relation 行的账户会返回 `40924`，需人工处置（`GrantCustomerRole` 需要 `namespace_id`，tuneloop 只持有 namespace 名，不为「注销而授予角色」）。
 
 ## 邀请加入与 P3 自注册建号（#2114）
 

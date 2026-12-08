@@ -759,7 +759,9 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 **接口**: `POST /api/user/account/cancel`（登记在 `userOptionalAuth` 组：顾客无 `tid`/`oid` 也可调用）
 
-**语义**：立即生效、不可恢复。服务端依次执行「只读前置校验（订单 → 账单 → 确认文本 → 密码）→ IAM 终态（`status=deleted` + 解绑全部微信绑定）→ 本地事务（软删 `users.deleted_at` + `users.status='deleted'` + 作废 `pending` 核身批次 + 审计）→ IAM 清理（停用 relation / `token_version` 自增）」，任一前置失败**零写入**。
+**语义**：立即生效、不可恢复。服务端依次执行「只读前置校验（订单 → 账单 → 确认文本 → 密码）→ **唯一一次** IAM 写与终态复核 → 本地事务（软删 `users.deleted_at` + `users.status='deleted'` + 作废 `pending` 核身批次 + 审计）」，任一前置失败**零写入**。
+
+那一次 IAM 写是 `PUT /api/v1/users/:id`，同时完成三件事：终态 `status=deleted`、解绑全部微信绑定（空 `wx_openid`）、`token_version` 自增（随机密码触发 `SetPassword` → `BumpTokenVersion`，使旧 access/refresh token 立即失效）。**不使用** `DELETE /api/v1/users/:id`——该接口会写 `inactive + mark_deleted`（可被下次微信登录复活）并覆盖终态。
 
 **请求 Body**:
 ```json
@@ -780,12 +782,12 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
     "cancelled_at": "2026-12-07T12:34:56Z",
     "wx_unbound": true,
     "face_batches_rejected": 1,
-    "iam_cleanup": "done"
+    "token_revoked": true
   }
 }
 ```
 
-`iam_cleanup` = `done`（IAM 清理完成）| `pending`（清理失败但注销已生效：账号已因 `status=deleted` 被拦为 `40106`，后续由运维补齐）。
+`token_revoked` 恒为 `true`：终态写携带随机密码，IAM 因此自增 `token_version`，旧 access token 在下一个请求即被 `40107`/`40106` 拒绝。响应中**没有**任何「清理状态」字段——注销只有一次终态写，不存在后续清理步骤，保留恒为 pending 的清理字段即是假成功。
 
 **错误码**:
 
@@ -798,8 +800,9 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | 存在进行中订单 | 409 | `40921` | `{reason:"active_orders", count, orders:[{id, order_no, status}]}` |
 | 存在未结清账单 | 409 | `40922` | `{reason:"unsettled_bills", count, items:[{type, order_id, amount, status}]}` |
 | 二次确认失败（密码不正确） | 409 | `40923` | `{message:"注销确认失败，请重新输入密码"}` |
-| IAM 终态写入失败（本地零变更，可重试） | 502 | `50000` | `{message:"注销失败，请稍后再试"}` |
-| IAM 终态成功但本地提交失败 | 500 | `50000` | `{message:"注销未完成，请联系客服处理"}` |
+| IAM 拒绝终止（`403` 无活跃组织关系 / `404`，**不可重试**） | 409 | `40924` | `{reason:"iam_forbidden", message:"注销需要人工协助，请联系客服处理"}` |
+| IAM 终态写入失败或写后复核未达终态（本地零变更，可重试） | 502 | `50000` | `{message:"注销失败，请稍后再试"}` |
+| IAM 终态成功但本地提交失败（含 `RowsAffected != 1`） | 500 | `50000` | `{message:"注销未完成，请联系客服处理"}` |
 
 员工上下文统一为 `403` + `40303` + `{message:"员工账户不支持自助注销，请联系管理员处理"}`（员工注销仍走 PC 管理后台批量删除）。
 
@@ -814,6 +817,8 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 `count = len(items)`。
 
 **注销后行为**：旧 token 在下一个请求被中间件拦为 `40106`（IAM `status=deleted`）；微信绑定已清零，重新登录按全新用户注册处理（端到端「同手机/邮箱/用户名重新注册成功」依赖 IAM 侧 `CreateUser` 唯一性收口，见 HiJohns/beaconiam#530）。
+
+**已知限制**：IAM `user_org_relations.is_active` 仍为 `true`（成员列表展示侧残留，不构成登录或复活通道），收敛单 HiJohns/beaconiam#531；没有任何组织关系的账户在当前 IAM 下会因 `403 user not in scope` 返回 `40924`，需人工处置。
 
 ---
 

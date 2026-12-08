@@ -3,11 +3,11 @@
 # scripts/verify-3168.sh — evidence runner for #3168
 #   顾客自助注销端点（软删 + IAM 终态 + 微信解绑 + 核身批次作废 + 重新注册前置收口）
 #
-# 用法：bash scripts/verify-3168.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10>
+# 用法：bash scripts/verify-3168.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11>
 #   r1  docs/evidence/3168/R1-account-cancel-success.txt
 #       正向注销：200/20000；本地软删 + status=deleted；pending 核身批次 → rejected
-#       + reject_reason；approved 批次不动；SELF_CANCEL 审计；IAM 顺序
-#       UpdateUser(解绑) → DeleteUser；iam_cleanup=done。
+#       + reject_reason；approved 批次不动；SELF_CANCEL 审计；**唯一一次** IAM 写
+#       （终态 + 解绑 + token 吊销），断言最终有效状态而非调用顺序。
 #   r2  docs/evidence/3168/R2-active-orders-block.txt
 #       2 条进行中订单（in_lease / deposit_refunding）+ 1 条终态订单 → 409/40921
 #       count=2，本地/审计/批次零变更，IAM 写 0 次。
@@ -27,15 +27,20 @@
 #       不命中软删行、命中存活行。
 #   r8  docs/evidence/3168/R8-iam-terminal-failure.txt
 #       IAM 终态写失败 → 502/50000，本地零写入，DeleteUser 0 次。
-#   r9  docs/evidence/3168/R9-iam-cleanup-failure.txt
-#       IAM 清理失败 → 200/20000 + iam_cleanup=pending + 两条审计，本地已软删。
+#   r9  docs/evidence/3168/R9-iam-forbidden.txt
+#       IAM 拒绝终止（403 无 relation / 404）→ 409/40924 + 审计，零本地变更。
 #   r10 docs/evidence/3168/R10-docs-and-route.txt
 #       路由进入注册表 + 三份文档静态核验。
+#   r11 docs/evidence/3168/R11-local-write-failure.txt
+#       本地写入失败（RowsAffected/事务）→ 500/50000 + 事务外审计，行仍存活。
 #
 # 约定（#3046）：
 #   * 首行 provenance（`# build=… # commit=… # dirty=…`），末行 `RESULT: PASS|FAIL`
 #     （verify_lib_finish 对账；token 的唯一源是计划 `## Evidence Contract`）。
 #   * 每个模式只写自己的 artifact（其余行未落盘时对账必然 FAIL，属预期）。
+#   * 整数 token 经 verify_lib_emit；计划中的字符串 token（`IAM_FINAL_STATUS=deleted`
+#     之类）由 text_from 原样写入——verify_lib_emit 只接受整数取值，字符串取值的
+#     真实性由用例的 require 断言保证（contract-tokens 只机判整数 token）。
 #   * 重命令（go test）经 scripts/heavy-run.sh（host 锁只覆盖单条命令）。
 #   * 不跑全量 `go test ./...`（P20）：只跑 `-run` 定向用例。
 #
@@ -44,13 +49,13 @@
 #   `go test` 直接非 0（禁 skip），不静默判绿。
 #
 # 产物生成顺序：`verify_lib_finish` 对账**全部**合同行，兄弟产物未落盘时本行末行
-#   必然 `RESULT: FAIL`（预期）。推荐顺序 r1 → … → r10，然后再跑一遍（幂等）。
+#   必然 `RESULT: FAIL`（预期）。推荐顺序 r1 → … → r11，然后再跑一遍（幂等）。
 # =============================================================================
 set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|r8|r9|r10) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|r11) ;;
   *)
     awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0" >&2
     exit 2
@@ -128,9 +133,12 @@ provenance_line() {
   printf '# build=1.0.%s # commit=%s # dirty=%s\n' "$short" "$sha" "$(repo_dirty)"
 }
 
-# provenance 由 verify-lib 生成（FIX_REF 归属），首行逐字写入 artifact。
+# provenance 首行逐字写入 artifact。dirty 只统计**产品代码**改动：
+# verify_lib_provenance 会把 docs/evidence/<N>/* 的自我重写也算进去，导致
+# 「同一棵树、先跑的产物 dirty=false、后跑的 dirty=true」——用本脚本声明的
+# repo_dirty（排除 docs/evidence 与 tmp）口径，产物之间才自洽。
 PROVENANCE="$WORK/provenance.txt"
-if ! verify_lib_provenance "$ISSUE" > "$PROVENANCE"; then
+if ! provenance_line > "$PROVENANCE"; then
   echo "ERROR: provenance failed (FIX_REF=$FIX_REF)" >&2
   exit 2
 fi
@@ -173,6 +181,38 @@ run_go_test() { # <label> <package> <run-regex> <logfile>
   return $rc
 }
 
+# compile_smoke — 编译冒烟：跑到每个包但不执行任何用例（`-run '^$'`）。
+# 只在 r1 执行一次（其余模式是定向运行时行；全包编译 ≈150s，11 次重复无收益，
+# 模块级 build 由 pre-ready P1 承担）。日志行必须同时含 `go test` 与 `-run`，
+# 否则 P20 会把它当作本地全量套件痕迹。
+compile_smoke() {
+  local log="$1"
+  (
+    cd "$REPO/backend" || exit 2
+    heavy go test ./... -run '^$' -count=1
+  ) > "$log" 2>&1
+  local rc=$?
+  if [ "$rc" -eq 0 ]; then
+    info "compile smoke: go test ./... -run ^$ (cwd=backend) rc=0"
+  else
+    info "compile smoke: go test ./... -run ^$ (cwd=backend) rc=$rc"
+    tail -n 20 "$log" | sed 's/^/# /' | tee -a "$BODY"
+  fi
+  return $rc
+}
+
+# text_from <prefix> <logfile> <TOKEN> <LOGNAME>
+# 写入字符串取值 token（如 `R1_IAM_FINAL_STATUS=deleted`）：值取自用例原样打印的
+# `#3168 <LOGNAME>=<value>`，不做整数格式校验（verify_lib_emit 只接受整数）。
+text_from() {
+  local prefix="$1" log="$2" token="$3" name="$4" value
+  value="$(grep -oE "#3168 ${name}=[A-Za-z0-9_.:-]+" "$log" 2>/dev/null | tail -n 1 | cut -d= -f2-)"
+  case "$value" in
+    ""|*" "*) value="MISSING" ;;
+  esac
+  printf '%s_%s=%s\n' "$prefix" "$token" "$value" | tee -a "$BODY"
+}
+
 # tokens_from <prefix> <logfile> <NAME> [<NAME> ...]
 tokens_from() {
   local prefix="$1" log="$2"
@@ -213,10 +253,13 @@ case "$MODE" in
   r1)
     ARTIFACT="$OUT_DIR/R1-account-cancel-success.txt"
     test_db_env
+    compile_smoke "$WORK/r1-compile.log" || MODE_FAIL=1
     run_go_test "R1" ./handlers '^TestAccountCancelSuccess3168$' "$WORK/r1.log" || MODE_FAIL=1
     tokens_from R1 "$WORK/r1.log" HTTP CODE LOCAL_DELETED LOCAL_STATUS_DELETED \
       FACE_PENDING_REJECTED FACE_REJECT_REASON FACE_APPROVED_UNTOUCHED \
-      AUDIT_SELF_CANCEL IAM_UPDATE_FIRST IAM_DELETE_SECOND IAM_UNBIND IAM_CLEANUP_DONE OK
+      AUDIT_SELF_CANCEL IAM_WRITE_COUNT IAM_TOKEN_REVOKED IAM_UNBIND NO_DELETE_CALL \
+      RESP_TOKEN_REVOKED OK
+    text_from R1 "$WORK/r1.log" IAM_FINAL_STATUS IAM_STATUS_RAW
     finish_artifact "$ARTIFACT"
     ;;
   r2)
@@ -247,6 +290,7 @@ case "$MODE" in
     test_db_env
     run_go_test "R5" ./handlers '^TestAccountCancelWxBoundNoPassword3168$' "$WORK/r5.log" || MODE_FAIL=1
     tokens_from R5 "$WORK/r5.log" HTTP CODE WX_UNBOUND AUDIT_HAS_CREDENTIAL IAM_UNBIND OK
+    text_from R5 "$WORK/r5.log" IAM_FINAL_STATUS IAM_STATUS_RAW
     finish_artifact "$ARTIFACT"
     ;;
   r6)
@@ -267,14 +311,15 @@ case "$MODE" in
     ARTIFACT="$OUT_DIR/R8-iam-terminal-failure.txt"
     test_db_env
     run_go_test "R8" ./handlers '^TestAccountCancelIAMTerminalFailure3168$' "$WORK/r8.log" || MODE_FAIL=1
-    tokens_from R8 "$WORK/r8.log" HTTP CODE LOCAL_UNCHANGED LOCAL_WRITES IAM_DELETE_CALLS OK
+    tokens_from R8 "$WORK/r8.log" HTTP CODE LOCAL_UNCHANGED LOCAL_WRITES AUDIT_IAM_FAILED NO_DELETE_CALL OK
     finish_artifact "$ARTIFACT"
     ;;
   r9)
-    ARTIFACT="$OUT_DIR/R9-iam-cleanup-failure.txt"
+    ARTIFACT="$OUT_DIR/R9-iam-forbidden.txt"
     test_db_env
-    run_go_test "R9" ./handlers '^TestAccountCancelIAMCleanupFailure3168$' "$WORK/r9.log" || MODE_FAIL=1
-    tokens_from R9 "$WORK/r9.log" HTTP CODE CLEANUP_PENDING AUDIT_SELF_CANCEL AUDIT_CLEANUP_FAILED LOCAL_DELETED OK
+    run_go_test "R9" ./handlers '^TestAccountCancelIAMForbidden3168$' "$WORK/r9.log" || MODE_FAIL=1
+    tokens_from R9 "$WORK/r9.log" HTTP CODE 404_CODE LOCAL_UNCHANGED AUDIT_IAM_FORBIDDEN IAM_WRITES OK
+    text_from R9 "$WORK/r9.log" REASON REASON_RAW
     finish_artifact "$ARTIFACT"
     ;;
   r10)
@@ -297,12 +342,21 @@ case "$MODE" in
     emit R10_API_DOC_ENDPOINT "$doc_endpoint"
 
     doc_codes=0
-    if grep -qF '40921' docs/spec/api/api.md && grep -qF '40922' docs/spec/api/api.md \
-      && grep -qF '40923' docs/spec/api/api.md; then doc_codes=1; fi
+    if grep -qF '40002' docs/spec/api/api.md && grep -qF '40303' docs/spec/api/api.md \
+      && grep -qF '40921' docs/spec/api/api.md && grep -qF '40922' docs/spec/api/api.md \
+      && grep -qF '40923' docs/spec/api/api.md && grep -qF '40924' docs/spec/api/api.md \
+      && grep -qF 'token_revoked' docs/spec/api/api.md; then doc_codes=1; fi
     emit R10_API_DOC_CODES "$doc_codes"
 
+    # Rev 2：清理语义已删除——apidoc 不得再声明 iam_cleanup 字段。
+    doc_no_cleanup=1
+    if grep -qF 'iam_cleanup' docs/spec/api/api.md; then doc_no_cleanup=0; fi
+    emit R10_DOC_NO_IAM_CLEANUP "$doc_no_cleanup"
+
     lifecycle_section=0
-    if grep -qF '## 自助注销' docs/ops/account-lifecycle.md; then lifecycle_section=1; fi
+    if grep -qF '## 自助注销' docs/ops/account-lifecycle.md \
+      && grep -qF '已知限制' docs/ops/account-lifecycle.md \
+      && grep -qF 'beaconiam#531' docs/ops/account-lifecycle.md; then lifecycle_section=1; fi
     emit R10_LIFECYCLE_SECTION "$lifecycle_section"
 
     features_row=0
@@ -310,9 +364,17 @@ case "$MODE" in
     emit R10_FEATURES_ROW "$features_row"
 
     ok=$([ "$route_hit" = 1 ] && [ "$doc_endpoint" = 1 ] && [ "$doc_codes" = 1 ] \
-      && [ "$lifecycle_section" = 1 ] && [ "$features_row" = 1 ] && echo 1 || echo 0)
+      && [ "$doc_no_cleanup" = 1 ] && [ "$lifecycle_section" = 1 ] \
+      && [ "$features_row" = 1 ] && echo 1 || echo 0)
     emit R10_OK "$ok"
     [ "$ok" = "1" ] || MODE_FAIL=1
+    finish_artifact "$ARTIFACT"
+    ;;
+  r11)
+    ARTIFACT="$OUT_DIR/R11-local-write-failure.txt"
+    test_db_env
+    run_go_test "R11" ./handlers '^TestAccountCancelLocalWriteFailure3168$' "$WORK/r11.log" || MODE_FAIL=1
+    tokens_from R11 "$WORK/r11.log" HTTP CODE LOCAL_ROWS_LIVE AUDIT_LOCAL_WRITE_FAILED OK
     finish_artifact "$ARTIFACT"
     ;;
 esac
