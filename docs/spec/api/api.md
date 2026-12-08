@@ -3368,6 +3368,37 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 ## 六、订单模块
 
+### 6.0 顾客端乐器浏览（#3204）
+
+**接口**: `GET /api/user/instruments`
+
+**鉴权/作用域**: `authRequired` 组（需要租户上下文）。结果恒按 `tenant_id = <当前租户> AND stock_status = 'available'` 收窄，任何筛选参数都只在**该作用域内**叠加（OR 条件必须整体加括号，禁止把租户/状态作用域短路）。
+
+**Query 参数**:
+
+| 参数 | 类型 | 必填 | 语义 |
+|------|------|:---:|------|
+| `level_id` | UUID | 否 | 乐器级别筛选（**主用**，PC 顾客端列表发送的参数）。与 `level` 同时给出时以 `level_id` 为准 |
+| `level` | UUID | 否 | 历史参数（兼容保留），语义同 `level_id` |
+| `search` | string | 否 | 关键词包含匹配，命中 `instruments.sn`、`instrument_properties.property_name='品牌'`、`instrument_properties.property_name='型号'` 三处（大小写不敏感、`%`/`_` 按字面通配符处理）。`strings.TrimSpace` 后为空 = 未筛选 |
+| `category_id` | UUID | 否 | 分类筛选（本单不改校验口径） |
+| `site_id` | UUID | 否 | 网点筛选（本单不改校验口径） |
+| `status` | string | 否 | `instruments.status` 精确匹配 |
+| `sort` | string | 否 | `price`（默认，展示价与排序键同源）/ `distance` / `rating` |
+| `page` | int | 否 | 默认 1 |
+| `pageSize` | int | 否 | 默认 20（服务端钳制上限） |
+
+**错误码**:
+
+| 场景 | HTTP | code | 说明 |
+|------|:---:|:---:|------|
+| `level_id` / `level` 不是合法 UUID | 400 | `40002` | 消息固定「级别筛选参数不合法」；**fail-closed**，禁止静默忽略筛选后返回全量 |
+| 其他参数非法（`site_id` / `category_id`） | — | — | 不在本接口契约内（统一参数校验另立 Issue） |
+
+**响应金额口径**: `daily_rent` / `weekly_rent` / `monthly_rent` / `deposit` 均为**读时计算**结果（#3202 口径），不是 `instruments.pricing` 快照；详情页「确认租赁」的金额唯一来源是 §8.12 `POST /api/rental/calculate`（分字段经前端 `formatCents` 展示），页面不得自造「日租 × 天数」公式。
+
+**下单天数口径（#1762）**: 前端提交 `rent_days`，服务端权威重算 `end_date = start_date + (rent_days − 1)`，即「弹窗写 N 天 = 实收 N 天」。
+
 ### 6.1 预计算首期费用
 
 **接口**: `POST /api/orders/preview`

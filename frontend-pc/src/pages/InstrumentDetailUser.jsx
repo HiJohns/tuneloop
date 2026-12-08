@@ -6,6 +6,7 @@ import { api, getToken } from '../services/api'
 import { ERROR_CODE_MAP } from '../services/errorMessages'
 import { userFacingErrorMessage } from '../services/apiError'
 import { isStaffRole } from '../utils/role'
+import { formatCents } from '../utils/money'
 
 export default function InstrumentDetailUser() {
   const { id } = useParams()
@@ -20,10 +21,34 @@ export default function InstrumentDetailUser() {
   const [selectedImage, setSelectedImage] = useState(0)
   const [orderModalVisible, setOrderModalVisible] = useState(false)
   const [rentalDays, setRentalDays] = useState(7)
+  // #3204 D4: 确认框金额唯一来源 = 后端 POST /api/rental/calculate（§8.12）。
+  // 页面禁止自造「日租 × 天数」公式；失败不回落本地金额，而是阻塞提交（L6）。
+  const [quote, setQuote] = useState({ status: 'idle', data: null })
+  const [quoteNonce, setQuoteNonce] = useState(0)
 
   useEffect(() => {
     fetchInstrumentDetail()
   }, [id])
+
+  useEffect(() => {
+    if (!orderModalVisible || !id) return undefined
+    let cancelled = false
+    setQuote({ status: 'loading', data: null })
+    api
+      .post('/rental/calculate', { instrument_id: id, days: rentalDays })
+      .then((resp) => {
+        if (cancelled) return
+        setQuote({ status: 'ready', data: resp?.data ?? null })
+      })
+      .catch((error) => {
+        if (cancelled) return
+        console.error('Failed to calculate rent:', error)
+        setQuote({ status: 'error', data: null })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [orderModalVisible, rentalDays, id, quoteNonce])
 
   const fetchInstrumentDetail = async () => {
     setLoading(true)
@@ -44,16 +69,24 @@ export default function InstrumentDetailUser() {
       message.warning(staffBlockedHint)
       return
     }
+    // #3204：报价未就绪（加载中/失败）不得提交——否则用户看到的金额与实收无关。
+    if (quote.status !== 'ready') {
+      message.warning('价格尚未计算完成，请稍后重试')
+      return
+    }
     try {
       // Calculate dates
       const startDate = new Date()
       const endDate = new Date()
-      endDate.setDate(startDate.getDate() + rentalDays)
-      
+      // #3204 D3：提交 rent_days，服务端权威重算 end_date = start + (rent_days − 1)
+      // (#1762)；这里按同一口径给出 end_date，避免「弹窗 N 天 = 实收 N+1 天」。
+      endDate.setDate(startDate.getDate() + (rentalDays - 1))
+
       const orderData = {
         instrument_id: id,
         start_date: startDate.toISOString().split('T')[0],
         end_date: endDate.toISOString().split('T')[0],
+        rent_days: rentalDays,
       }
 
       if (instrument.transit_info) {
@@ -239,6 +272,7 @@ export default function InstrumentDetailUser() {
         onOk={handleRent}
         okText="确认订单"
         cancelText="取消"
+        okButtonProps={{ disabled: quote.status !== 'ready' }}
       >
         <div className="space-y-4">
           <div className="text-center">
@@ -249,19 +283,45 @@ export default function InstrumentDetailUser() {
               租赁 {rentalDays} 天
             </div>
           </div>
-          
-          <div className="bg-gray-50 p-4 rounded">
-            <div className="flex justify-between mb-2">
-              <span>日租金:</span>
-              <span>¥{instrument.daily_rent} × {rentalDays}天</span>
-            </div>
-            <div className="flex justify-between font-bold text-lg">
-              <span>总计:</span>
-              <span className="text-blue-600">¥{(instrument.daily_rent * rentalDays).toFixed(2)}</span>
-            </div>
-            <div className="text-sm text-gray-500 mt-2">
-              * 押金: ¥{instrument.deposit} (还琴后退还)
-            </div>
+
+          <div className="bg-gray-50 p-4 rounded" data-testid="rental-quote">
+            {quote.status === 'loading' && (
+              <div className="text-gray-500" data-testid="rental-quote-loading">计算中...</div>
+            )}
+
+            {quote.status === 'error' && (
+              <div className="text-red-500" data-testid="rental-quote-error">
+                <div className="mb-2">价格计算失败，请重试</div>
+                <Button size="small" onClick={() => setQuoteNonce((n) => n + 1)}>重试</Button>
+              </div>
+            )}
+
+            {quote.status === 'ready' && quote.data && (
+              <>
+                <div data-testid="rental-quote-tiers">
+                  {(quote.data.tiers || []).map((tier, idx) => (
+                    <div key={idx} className="flex justify-between mb-1">
+                      <span>
+                        {tier.days_in_tier} 天 × ¥{Number(tier.effective_rate || 0).toFixed(2)}/天
+                      </span>
+                      <span>¥{formatCents(tier.subtotal)}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-between font-bold text-lg" data-testid="rental-quote-total">
+                  <span>总计:</span>
+                  <span className="text-blue-600">
+                    ¥{formatCents((quote.data.total_rent || 0) + (quote.data.deposit || 0))}
+                  </span>
+                </div>
+                <div className="text-sm text-gray-500 mt-2">
+                  租金 ¥{formatCents(quote.data.total_rent)} + 押金 ¥{formatCents(quote.data.deposit)}（还琴后退还）
+                </div>
+                <div className="text-sm text-gray-500 mt-1">
+                  * 物流费在归还验收时结算
+                </div>
+              </>
+            )}
           </div>
         </div>
       </Modal>
