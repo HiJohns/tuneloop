@@ -1924,6 +1924,45 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `GET /api/public/sites`
 
+### 5.1.5 顾客端乐器浏览（PC 顾客域，#3202）
+
+**接口**: `GET /api/user/instruments`（列表）、`GET /api/user/instruments/:id`（详情）
+**认证**: `authRequired`（租户来自 JWT `tid`；顾客只能看到本租户乐器）
+
+**查询参数（列表）**:
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| page | int | 页码（默认 1） |
+| pageSize | int | 每页数量（默认 20，最大 100） |
+| category_id | string | 分类 ID（可选） |
+| site_id | string | 网点 ID（可选） |
+| level | string | 级别 ID（可选，按 `level_id` 过滤） |
+| status | string | 乐器状态（可选） |
+| sort | string | `price`（默认）/ `distance` / `rating`。**`price` 为读时计算价升序**，`distance` / `rating` 目前不排序 |
+
+**响应字段（列表 `data.list[]` / 详情 `data`）**:
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `pricing` | string(JSON) | **读时计算产物**（元语义，canonical 键集同 §5.1.1），不是 `instruments.pricing` 快照 |
+| `daily_rent` | number | **最低档展示价（元）**——即卡片起价，与 `GET /api/public/instruments` 卡片最低档、`sort=price` 排序键同值 |
+| `weekly_rent` | number | 7 天档日租 × 7（元） |
+| `monthly_rent` | number | 30 天档日租 × 30（元） |
+| `deposit` | number | 押金（元）；`instruments.deposit` 列非 NULL 即权威（含显式 0） |
+| `base_daily_rate` | number | 生效基准日租（**分**，列原值） |
+
+> **读时计算（#3202）**：顾客端列表 / 详情与公共列表 / 详情共用同一个 `instrumentPricingView` 计算体——「`base_daily_rate` 列（或 `pricing_overrides.daily_rent`）+ **当前商户配置**」实时派生，四个路由对同一乐器返回**逐字节相同**的 `pricing` 字符串。`instruments.pricing` 存量派生快照仅作排查用途，**不得**作为读源；也不得借快照 tiers 为无 base 的乐器造出价格（无 base → `pricing` 为 `{}`、`daily_rent = 0`）。
+
+> **展示价与排序价同源**：`daily_rent` = `CalculatePricing` 逐档派生的最小档价，数值等于 `ROUND(生效 base × (100 − 当前商户配置最大档折扣) / 100, 2)`（十进制 half-up 两位，见 §5.1.1.1 口径）；`sort=price` 复用的正是该排序表达式，因此「页面展示价」与「排序键」不可能分叉（#2355 红线）。
+
+> **周/月租按档位派生（#3202）**：`weekly_rent` / `monthly_rent` 由档位表派生——取「`days_max >= 租期` 的最小 `days_max` 档」的日租乘以 7 / 30；`days_max < 0` 为无上限兜底档；配置 `tiers: []` 时回退生效 base。历史实现里的硬编码系数（日租 × 7 × 0.9 / × 30 × 0.8）已删除，与下单档位计价同源。
+
+> **配置与冻结**：缺 `merchant_pricing_configs` 行 = 内置 0/20/40% 模板；配置读取失败按「回退默认模板 + WARN 日志」处理（不 500、不伪造价格）；商户配置变更即时生效，且不改写任何乐器行。**已创建订单**按订单自身的 `pricing_breakdown` 冻结，读路径不改写订单。
+
+> **字段集合不变**：本端点不新增、不删除响应字段（不新增 `daily_rate_cents`），PC 前端 `frontend-pc/src/pages/InstrumentListUser.jsx` / `InstrumentDetailUser.jsx` 零改动，只消费上述四个价格字段。
+
+
 ---
 
 
