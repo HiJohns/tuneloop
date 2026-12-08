@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3185,
+  "build": "1.0.58c57f3f7",
+  "commit": "58c57f3f761b331b0b4abedb6050a4b9953b856c",
+  "dirty": false,
+  "plan_sha256": "c0ebd9c33c294ab282677359813e7d1b20d4860675dc8e09ca9605a89669a1ce",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/tests/test_migrate_3184.sh --case g1 --out docs/evidence/3185/R1-multi-primary.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3185/R1-multi-primary.txt"
+      ],
+      "assert": "`VERIFY` 脚本内部逐键比对；gate 侧 `grep -qx` 断言 `G1_EXIT=1`、`G1_PRIMARY_ORG_MULTIPLE=1`、`G1_PRIMARY_ORG_COUNT=2`、`G1_CANDIDATE_COUNT=2`、`G1_USERS_REQUEST=0`、`G1_DB_WRITES=0`、末行 `RESULT: PASS`",
+      "actual": "CASE=g1; G1_EXIT=1; G1_PRIMARY_ORG_MULTIPLE=1; G1_PRIMARY_ORG_COUNT=2; G1_CANDIDATE_COUNT=2; G1_USERS_REQUEST=0; G1_DB_WRITES=0; G1_ACTION_UPDATE_LINES=0",
+      "expected": "`G1_EXIT=1 G1_PRIMARY_ORG_MULTIPLE=1 G1_PRIMARY_ORG_COUNT=2 G1_CANDIDATE_COUNT=2 G1_USERS_REQUEST=0 G1_DB_WRITES=0 RESULT: PASS`",
+      "negative": "`G1_USERS_REQUEST` 非 0 或 `G1_EXIT` 非 1 即判定失败（猜测路径复活）",
+      "negative_result": "未触发：两个 is_primary 组织（org-a / org-b）下脚本以 exit 1 结束，输出 PRIMARY_ORG_MULTIPLE=1、PRIMARY_ORG_COUNT=2 与两行 CANDIDATE_ORG，调用日志中没有 organizations/<id>/users 请求，DB_WRITES=0，且不含任何 ACTION=UPDATE 行（猜测路径未复活）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/tests/test_migrate_3184.sh --case g2 --out docs/evidence/3185/R2-pagination.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3185/R2-pagination.txt"
+      ],
+      "assert": "gate 侧 `grep -qx` 断言 `G2_SUCCESS_EXIT=0`、`G2_SUCCESS_ORG_PAGES=3`、`G2_SUCCESS_ORG_TOTAL=250`、`G2_SUCCESS_ORG_FETCHED=250`、`G2_SUCCESS_PRIMARY_ORG_ID=org-primary-201`、`G2_SUCCESS_PLAN_UPDATES=1`、`G2_TRUNC_EXIT=1`、`G2_TRUNC_ORG_LIST_TRUNCATED=1`、`G2_ABORT_EXIT=1`、`G2_ABORT_ORG_PAGINATION_ABORTED=1`、末行 `RESULT: PASS`",
+      "actual": "CASE=g2; G2_SUCCESS_EXIT=0; G2_SUCCESS_ORG_PAGES=3; G2_SUCCESS_ORG_TOTAL=250; G2_SUCCESS_ORG_FETCHED=250; G2_SUCCESS_PRIMARY_ORG_ID=org-primary-201; G2_SUCCESS_PLAN_UPDATES=1; G2_SUCCESS_NS_ID_USERS_REQUEST=0; G2_TRUNC_EXIT=1; G2_TRUNC_ORG_LIST_TRUNCATED=1; G2_ABORT_EXIT=1; G2_ABORT_ORG_PAGINATION_ABORTED=1",
+      "expected": "`G2_SUCCESS_ORG_PAGES=3 G2_SUCCESS_ORG_FETCHED=250 G2_TRUNC_ORG_LIST_TRUNCATED=1 G2_ABORT_ORG_PAGINATION_ABORTED=1 RESULT: PASS`",
+      "negative": "出现 `G2_SUCCESS_NS_ID_USERS_REQUEST=1` 或缺失 `ORG_LIST_TRUNCATED` 键即失败（静默截断）",
+      "negative_result": "未触发：成功子夹具未出现 ORG_LIST_TRUNCATED=1，也未以 namespace id 请求组织用户列表（G2_SUCCESS_NS_ID_USERS_REQUEST=0）；截断子夹具显式输出 ORG_LIST_TRUNCATED=1，超页数子夹具显式输出 ORG_PAGINATION_ABORTED=1，二者均非静默截断。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/tests/test_migrate_3184.sh --case g3 --out docs/evidence/3185/R3-no-primary.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3185/R3-no-primary.txt"
+      ],
+      "assert": "gate 侧 `grep -qx` 断言 `G3_EXIT=1`、`G3_PRIMARY_ORG_NONE=1`、`G3_PRIMARY_ORG_COUNT=0`、`G3_CANDIDATE_COUNT=1`、`G3_USERS_REQUEST=0`、`G3_DB_WRITES=0`、末行 `RESULT: PASS`",
+      "actual": "CASE=g3; G3_EXIT=1; G3_PRIMARY_ORG_NONE=1; G3_PRIMARY_ORG_COUNT=0; G3_CANDIDATE_COUNT=1; G3_USERS_REQUEST=0; G3_DB_WRITES=0",
+      "expected": "`G3_EXIT=1 G3_PRIMARY_ORG_NONE=1 G3_PRIMARY_ORG_COUNT=0 G3_CANDIDATE_COUNT=1 G3_USERS_REQUEST=0 G3_DB_WRITES=0 RESULT: PASS`",
+      "negative": "`G3_EXIT` 非 1（回退单组织）或 `G3_USERS_REQUEST` 非 0 即失败",
+      "negative_result": "未触发：唯一组织 org-001 非 primary 时脚本以 exit 1 结束（未回退单组织），输出 PRIMARY_ORG_NONE=1、PRIMARY_ORG_COUNT=0 与 1 行 CANDIDATE_ORG，无组织用户列表请求、DB_WRITES=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/tests/test_migrate_3184.sh --case redgreen --out docs/evidence/3185/R4-redgreen.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3185/R4-redgreen.txt"
+      ],
+      "assert": "gate 侧 `grep -qx` 断言 `RED_PRE_3184_EXIT=1`、`RED_PRE_3184_NS_ID_USERS_REQUEST=1`、`RED_PRE_3185_G1_EXIT=0`、`RED_PRE_3185_G2_EXIT=1`、`GREEN_ALL=1`、末行 `RESULT: PASS`",
+      "actual": "CASE=redgreen; RED_REF_UNAVAILABLE=0; RED_PRE_3184_EXIT=1; RED_PRE_3184_NS_ID_USERS_REQUEST=1; RED_PRE_3185_G1_EXIT=0; RED_PRE_3185_G2_EXIT=1; GREEN_FAIL_COUNT=0; GREEN_ALL=1",
+      "expected": "`RED_PRE_3184_EXIT=1 RED_PRE_3185_G1_EXIT=0 RED_PRE_3185_G2_EXIT=1 GREEN_ALL=1 RESULT: PASS`",
+      "negative": "出现 `RED_REF_UNAVAILABLE=1` 或 `GREEN_ALL` 非 1 即失败（红绿不成立或静默跳过）",
+      "negative_result": "未触发：RED_REF_UNAVAILABLE=0（两个 git 引用均可解析），GREEN_ALL=1；6a9e96e4b^ 版本把 namespace id 当 org id 请求用户列表（RED_PRE_3184_NS_ID_USERS_REQUEST=1）后 exit 1，6a9e96e4b 版本在多 primary 夹具下 exit 0、在分页夹具下 exit 1（G1/G2 缺陷可复现）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/tests/test_migrate_3184.sh --case suite2490 --out docs/evidence/3185/R5-migrate-2490.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3185/R5-migrate-2490.txt"
+      ],
+      "assert": "gate 侧 `grep -qx` 断言 `MIGRATE_2490_EXIT=0`、`MIGRATE_2490_FAIL_COUNT=0`、末行 `RESULT: PASS`",
+      "actual": "CASE=suite2490; MIGRATE_2490_EXIT=0; MIGRATE_2490_FAIL_COUNT=0; MIGRATE_2490_SUMMARY=SUMMARY pass=46 fail=0",
+      "expected": "`MIGRATE_2490_EXIT=0 MIGRATE_2490_FAIL_COUNT=0 RESULT: PASS`",
+      "negative": "出现 `MIGRATE_2490_FAIL_COUNT` 非 0 或 `FAIL:` 行即失败（#2490 闸门回归）",
+      "negative_result": "未触发：MIGRATE_2490_SUMMARY=SUMMARY pass=46 fail=0，exit 0，产物中无 FAIL: 行（#2490 的 --confirm-rows 严格相等、畸形行 exit 3、空 email 列位均未回归）。",
+      "pass": true
+    }
+  ]
+}
