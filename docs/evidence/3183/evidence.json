@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "issue": 3183,
+  "build": "1.0.1d0937990887",
+  "commit": "1d0937990887cd005b8b3446f90800e098402c87",
+  "dirty": false,
+  "plan_sha256": "f41d79f1c595e26717cd70247f8a97d1e646bc2da733343bcadd18c362c768bd",
+  "tooling_commit": "fd84392177680ed211d38dabcb17b580bd772805",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3183.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3183/R1-legacy-overrides.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `LEGACY_UPDATED=1`、`LEGACY_FAILED=0`、`LEGACY_BASE_CENTS=12000`、`LEGACY_OVERDUE_CENTS=3300`、`LEGACY_WARN_ID=1`、`LEGACY_WARN_KEY=1`、`LEGACY_OVERRIDE_KEY_LEFT=0`；末行 `RESULT: PASS`",
+      "actual": "LEGACY_UPDATED=1; LEGACY_FAILED=0; LEGACY_BASE_CENTS=12000; LEGACY_OVERDUE_CENTS=3300; LEGACY_WARN_ID=1; LEGACY_WARN_KEY=1; LEGACY_OVERRIDE_KEY_LEFT=0",
+      "expected": "7 个 token 全为期望值（逾期值真的落库且可被 pricing-v2 读到）",
+      "negative": "兼容层未生效 → `LEGACY_OVERDUE_CENTS` 取 0；同名 override 残留 → `LEGACY_OVERRIDE_KEY_LEFT` 取 1；无日志 → `LEGACY_WARN_KEY` 取 0",
+      "negative_result": "未触发：旧载荷 `{base_daily_rate:120, overrides:{overdue_daily_fee:33}}` 展开后 `pricing.overdue_daily_fee=33` 元、pricing-v2 回读 3300 分（兼容层生效），`pricing_overrides` 无同名键（0），日志 `WARN:LEGACY_OVERRIDES instrument=<id> keys=overdue_daily_fee` 同时命中 id 与键名。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3183.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3183/R2-explicit-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `EXPLICIT_UPDATED=1`、`EXPLICIT_OVERDUE_CENTS=4500`、`EXPLICIT_WARN_LINES=0`、`EXPLICIT_OVERRIDE_LEFT=0`；末行 `RESULT: PASS`",
+      "actual": "EXPLICIT_UPDATED=1; EXPLICIT_OVERDUE_CENTS=4500; EXPLICIT_WARN_LINES=0; EXPLICIT_OVERRIDE_LEFT=0",
+      "expected": "4 个 token 全为期望值（显式字段行为不变且不误命中兼容层）",
+      "negative": "显式请求产出 WARN → `EXPLICIT_WARN_LINES` 非 0；同名 override 残留 → `EXPLICIT_OVERRIDE_LEFT` 取 1",
+      "negative_result": "未触发：纯显式 `{overdue_daily_fee:45}` 写入 45 元 / 4500 分，日志中 `WARN:LEGACY_OVERRIDES` 行数为 0，`pricing_overrides` 无同名键。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3183.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3183/R3-rent-batch-failed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RENT_UPDATED=1`、`RENT_FAILED_COUNT=2`、`RENT_REASON_INVALID_OVERDUE=1`、`RENT_REASON_NOT_FOUND=1`、`RENT_VALID_ROW_WRITTEN=1`、`RENT_INVALID_ROW_UNTOUCHED=1`；末行 `RESULT: PASS`",
+      "actual": "RENT_UPDATED=1; RENT_FAILED_COUNT=2; RENT_REASON_INVALID_OVERDUE=1; RENT_REASON_NOT_FOUND=1; RENT_VALID_ROW_WRITTEN=1; RENT_INVALID_ROW_UNTOUCHED=1",
+      "expected": "6 个 token 全为期望值（合法条目落库、非法/不存在条目逐条上报且零写入）",
+      "negative": "非法条目仍被写入 → `RENT_INVALID_ROW_UNTOUCHED` 取 0；`failed` 缺失 → `RENT_FAILED_COUNT` 取 0；reason 词表漂移 → 两个 reason token 取 0",
+      "negative_result": "未触发：三条载荷中 A（daily_rent=150）落库，B（overdue=-5）与 C（不存在 id）进 `failed[]`，reason 分别为 `invalid_overdue_daily_fee` / `not_found_or_forbidden`；B 的 pricing 与 pricing_overrides 逐键不变。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3183.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3183/R4-overrides-merge.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `KEEP_DEPOSIT_REDUCED=1`、`KEEP_DAILY_RENT=1`、`KEEP_UNKNOWN_KEY=1`、`SET_OVERDUE=1`、`LOST_KEYS=0`；末行 `RESULT: PASS`",
+      "actual": "KEEP_DEPOSIT_REDUCED=1; KEEP_DAILY_RENT=1; KEEP_UNKNOWN_KEY=1; SET_OVERDUE=1; LOST_KEYS=0",
+      "expected": "5 个 token 全为期望值（按键合并：未提及键全部保留、本次键写入）",
+      "negative": "整体重建 → `LOST_KEYS` > 0、`KEEP_DEPOSIT_REDUCED`/`KEEP_UNKNOWN_KEY` 取 0",
+      "negative_result": "未触发：种子 `pricing_overrides={deposit_reduced:123,daily_rent:150,legacy_key:7}` 只提交 `overdue_daily_fee=20` 后，四个键同时存在（含新写入的 overdue=20），`LOST_KEYS=0`。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3183.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3183/R5-pc-feedback.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `FB_WARN_LEVEL=1`、`FB_WARN_TEXT_FAILED=1`、`FB_SUCCESS_LEVEL=1`、`FB_FAILED_IDS=2`、`RENT_PAGE_FEEDBACK_CALLS=2`、`RENT_PAGE_RAW_SUCCESS=0`、`NODE_TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "FB_WARN_LEVEL=1; FB_WARN_TEXT_FAILED=1; FB_SUCCESS_LEVEL=1; FB_FAILED_IDS=2; RENT_PAGE_FEEDBACK_CALLS=2; RENT_PAGE_RAW_SUCCESS=0; NODE_TEST_EXIT=0",
+      "expected": "7 个 token 全为期望值（反馈语义 + 页面接线 + node 用例通过）",
+      "negative": "`failed` 非空仍判成功 → `FB_WARN_LEVEL` 取 0；页面 handler 仍裸 `message.success` → `RENT_PAGE_RAW_SUCCESS` > 0；只接一处 → `RENT_PAGE_FEEDBACK_CALLS` < 2",
+      "negative_result": "未触发：`batchPricingFeedback({updated:1,failed:[2 条]},3)` 返回 warning 且文本含「失败 2 个」，无失败时返回 success，`failedIds` 返回 2 个 id；页面两处保存均调用 `batchPricingFeedback`，两个 handler 体内 `message.success` 计数为 0；`node --test tests/rentSettingFeedback.test.mjs` 5/5 PASS。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3183.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3183/R6-no-silent-success.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `MATRIX_CASES=5`、`SILENT_SUCCESS=0`、`NEG_FAILED_REPORTED=1`、`NEG_COLUMN_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "MATRIX_CASES=5; SILENT_SUCCESS=0; NEG_FAILED_REPORTED=1; NEG_COLUMN_UNCHANGED=1",
+      "expected": "4 个 token 全为期望值（5 种载荷下「响应成功 ⇒ 目标字段落库」）",
+      "negative": "任一形态「响应成功但读路径值不匹配」→ `SILENT_SUCCESS` > 0；非法条目未上报或仍写库 → 两个负例 token 取 0",
+      "negative_result": "未触发：仅 overrides / overrides+显式 / 纯显式 / 仅未识别键（shipping_fee→900 分生效）四种成功载荷全部在读路径命中精确值，非法 `base_daily_rate=-1` 进 `failed[]{invalid_base_daily_rate}` 且列值仍为 10000 分（SILENT_SUCCESS=0）。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3183.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3183/R7-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_COMPAT_MAPPING_ROWS=3`、`DOC_WARN_TOKEN=1`、`DOC_DOWNLINE=1`、`DOC_RENT_SECTION=1`、`DOC_RENT_FAILED=1`、`DOC_UI_FEEDBACK=1`、`DOC_STALE_DEPRECATED_CLAIM=0`；末行 `RESULT: PASS`",
+      "actual": "DOC_COMPAT_MAPPING_ROWS=3; DOC_WARN_TOKEN=1; DOC_DOWNLINE=1; DOC_RENT_SECTION=1; DOC_RENT_FAILED=1; DOC_UI_FEEDBACK=1; DOC_STALE_DEPRECATED_CLAIM=0",
+      "expected": "7 个 token 全为期望值（契约与 UI 规格同步，旧「不消费」口径消失）",
+      "negative": "文档仍写「overrides 废弃不消费」→ `DOC_STALE_DEPRECATED_CLAIM` > 0；缺 rent-setting 小节或 UI 反馈 → 对应 token 取 0",
+      "negative_result": "未触发：api.md §5.6.2 含 3 行映射表 + `WARN:LEGACY_OVERRIDES` + 「连续 14 天无」下线条件，§5.6.4 含 `PUT /api/inventory/rent-setting/batch` 与 `invalid_deposit_reduced` 词表；ui.md §3.19 含 `batchPricingFeedback` 反馈口径；旧「已废弃**：不消费」出现 0 次。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3183.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3183/R8-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `REG_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`NODE_TEST_EXIT=0`、`ESLINT_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "REG_SUITE_EXIT=0; BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0; NODE_TEST_EXIT=0; ESLINT_EXIT=0",
+      "expected": "5 个 token 全为 0（受影响用例族 + 构建 + 编译冒烟 + PC node 用例 + ESLint 均通过）",
+      "negative": "#2444「省略 deposit 不重算」或翻转后的 R13 语义被破坏 → `REG_SUITE_EXIT` 非 0；编译失败 → `BUILD_EXIT`/`COMPILE_SMOKE_EXIT` 非 0",
+      "negative_result": "未触发：`go test ./handlers -run 'TestBatchSetInstrumentPricing|TestBatchUpdateRent|TestRentSetting|TestBatchPricing|TestPricingWriteNoSilentSuccess3183|TestGetInventoryRentSetting|TestBindErrorMessages2603'` 全绿（含翻转后的 `TestBatchSetInstrumentPricing_LegacyOverridesAccepted3183` 与 #2444 三例）、`go build ./...`=0、`go test ./... -run '^$'`=0、`node --test` 13/13 PASS、ESLint 0 error（4 warning 均为既有 `no-use-before-define`/hooks 提示）。",
+      "pass": true
+    }
+  ]
+}
