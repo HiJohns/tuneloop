@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "issue": 3168,
-  "build": "1.0.34599304c393",
-  "commit": "34599304c3933d86a52446a313c5c464552826c6",
+  "build": "1.0.a84858945c52",
+  "commit": "a84858945c525e6a6a79857f0f96530e141cbc42",
   "dirty": false,
-  "plan_sha256": "776aba17fc734f46435cb4fa05e36552273abe4f8de922ce45506cee5952d069",
-  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
+  "plan_sha256": "95017fe5a82bd6ed2e5bab9c9f492a8d784ccf05f246092fc758a28949389de5",
+  "tooling_commit": "a84858945c525e6a6a79857f0f96530e141cbc42",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -21,11 +21,11 @@
       "artifacts": [
         "docs/evidence/3168/R1-account-cancel-success.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R1_HTTP=200`、`R1_CODE=20000`、`R1_LOCAL_DELETED=1`、`R1_LOCAL_STATUS_DELETED=1`、`R1_FACE_PENDING_REJECTED=1`、`R1_FACE_REJECT_REASON=1`、`R1_FACE_APPROVED_UNTOUCHED=1`、`R1_AUDIT_SELF_CANCEL=1`、`R1_IAM_UPDATE_FIRST=1`、`R1_IAM_DELETE_SECOND=1`、`R1_IAM_UNBIND=1`、`R1_IAM_CLEANUP_DONE=1`、`R1_OK=1`；末行 `RESULT: PASS`",
-      "actual": "R1_HTTP=200 R1_CODE=20000 R1_LOCAL_DELETED=1 R1_LOCAL_STATUS_DELETED=1 R1_FACE_PENDING_REJECTED=1 R1_FACE_REJECT_REASON=1 R1_FACE_APPROVED_UNTOUCHED=1 R1_AUDIT_SELF_CANCEL=1 R1_IAM_UPDATE_FIRST=1 R1_IAM_DELETE_SECOND=1 R1_IAM_UNBIND=1 R1_IAM_CLEANUP_DONE=1 R1_OK=1",
-      "expected": "13 个 token 全为期望值且 `R1_OK=1`",
-      "negative": "未下发空 `wx_openid` → `R1_IAM_UNBIND` 取 0；pending 批次未改 → `R1_FACE_PENDING_REJECTED` 取 0；先 `DeleteUser` 后 `UpdateUser` → `R1_IAM_UPDATE_FIRST` 取 0",
-      "negative_result": "not_triggered: 未下发空 `wx_openid` → `R1_IAM_UNBIND` 取 0",
+      "assert": "exit 0；首行 provenance；含 `R1_HTTP=200`、`R1_CODE=20000`、`R1_LOCAL_DELETED=1`、`R1_LOCAL_STATUS_DELETED=1`、`R1_FACE_PENDING_REJECTED=1`、`R1_FACE_REJECT_REASON=1`、`R1_FACE_APPROVED_UNTOUCHED=1`、`R1_AUDIT_SELF_CANCEL=1`、`R1_IAM_WRITE_COUNT=1`、`R1_IAM_FINAL_STATUS=deleted`、`R1_IAM_TOKEN_REVOKED=1`、`R1_IAM_UNBIND=1`、`R1_NO_DELETE_CALL=1`、`R1_RESP_TOKEN_REVOKED=1`、`R1_OK=1`；末行 `RESULT: PASS`",
+      "actual": "R1_HTTP=200 R1_CODE=20000 R1_LOCAL_DELETED=1 R1_LOCAL_STATUS_DELETED=1 R1_FACE_PENDING_REJECTED=1 R1_FACE_REJECT_REASON=1 R1_FACE_APPROVED_UNTOUCHED=1 R1_AUDIT_SELF_CANCEL=1 R1_IAM_WRITE_COUNT=1 R1_IAM_FINAL_STATUS=deleted R1_IAM_TOKEN_REVOKED=1 R1_IAM_UNBIND=1 R1_NO_DELETE_CALL=1 R1_RESP_TOKEN_REVOKED=1 R1_OK=1",
+      "expected": "15 个 token 全为期望值且 `R1_OK=1`",
+      "negative": "未解绑（`WxOpenid` 未下发）→ `R1_IAM_UNBIND` 取 0；未带随机 password → `R1_IAM_TOKEN_REVOKED` 取 0；出现第二次 IAM 写 → `R1_IAM_WRITE_COUNT` 不为 1",
+      "negative_result": "not_triggered: 未解绑（`WxOpenid` 未下发）→ `R1_IAM_UNBIND` 取 0",
       "pass": true
     },
     {
@@ -38,7 +38,7 @@
       "assert": "exit 0；首行 provenance；含 `R2_HTTP=409`、`R2_CODE=40921`、`R2_COUNT=2`、`R2_LOCAL_UNCHANGED=1`、`R2_AUDIT_ROWS=0`、`R2_IAM_WRITES=0`、`R2_OK=1`；末行 `RESULT: PASS`",
       "actual": "R2_HTTP=409 R2_CODE=40921 R2_COUNT=2 R2_LOCAL_UNCHANGED=1 R2_AUDIT_ROWS=0 R2_IAM_WRITES=0 R2_OK=1",
       "expected": "7 个 token 全为期望值且 `R2_OK=1`",
-      "negative": "终态订单被算成进行中 → `R2_COUNT` 不匹配；先写 IAM → `R2_IAM_WRITES` 非 0；请求后库内 `deleted_at` 被写 → `R2_LOCAL_UNCHANGED` 取 0",
+      "negative": "终态订单被算成进行中 → `R2_COUNT` 不匹配；先写 IAM → `R2_IAM_WRITES` 非 0；本地被写 → `R2_LOCAL_UNCHANGED` 取 0",
       "negative_result": "not_triggered: 终态订单被算成进行中 → `R2_COUNT` 不匹配",
       "pass": true
     },
@@ -77,10 +77,10 @@
       "artifacts": [
         "docs/evidence/3168/R5-wxbound-no-password.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R5_HTTP=200`、`R5_CODE=20000`、`R5_WX_UNBOUND=1`、`R5_AUDIT_HAS_CREDENTIAL=0`、`R5_IAM_UNBIND=1`、`R5_OK=1`；末行 `RESULT: PASS`",
-      "actual": "R5_HTTP=200 R5_CODE=20000 R5_WX_UNBOUND=1 R5_AUDIT_HAS_CREDENTIAL=0 R5_IAM_UNBIND=1 R5_OK=1",
-      "expected": "6 个 token 全为期望值且 `R5_OK=1`",
-      "negative": "微信账户被强制要密码 → `R5_HTTP` 取 400；`wx_unbound` 为假 → `R5_WX_UNBOUND` 取 0；审计 has_credential 为真 → `R5_AUDIT_HAS_CREDENTIAL` 取 1",
+      "assert": "exit 0；首行 provenance；含 `R5_HTTP=200`、`R5_CODE=20000`、`R5_WX_UNBOUND=1`、`R5_AUDIT_HAS_CREDENTIAL=0`、`R5_IAM_UNBIND=1`、`R5_IAM_FINAL_STATUS=deleted`、`R5_OK=1`；末行 `RESULT: PASS`",
+      "actual": "R5_HTTP=200 R5_CODE=20000 R5_WX_UNBOUND=1 R5_AUDIT_HAS_CREDENTIAL=0 R5_IAM_UNBIND=1 R5_IAM_FINAL_STATUS=deleted R5_OK=1",
+      "expected": "7 个 token 全为期望值且 `R5_OK=1`",
+      "negative": "微信账户被强制要密码 → `R5_HTTP` 取 400；`wx_unbound` 为假 → `R5_WX_UNBOUND` 取 0；审计 `has_credential` 为真 → `R5_AUDIT_HAS_CREDENTIAL` 取 1",
       "negative_result": "not_triggered: 微信账户被强制要密码 → `R5_HTTP` 取 400",
       "pass": true
     },
@@ -119,10 +119,10 @@
       "artifacts": [
         "docs/evidence/3168/R8-iam-terminal-failure.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R8_HTTP=502`、`R8_CODE=50000`、`R8_LOCAL_UNCHANGED=1`、`R8_LOCAL_WRITES=0`、`R8_IAM_DELETE_CALLS=0`、`R8_OK=1`；末行 `RESULT: PASS`",
-      "actual": "R8_HTTP=502 R8_CODE=50000 R8_LOCAL_UNCHANGED=1 R8_LOCAL_WRITES=0 R8_IAM_DELETE_CALLS=0 R8_OK=1",
-      "expected": "6 个 token 全为期望值且 `R8_OK=1`",
-      "negative": "IAM 失败仍写本地 → `R8_LOCAL_WRITES` 非 0；失败后继续清理 → `R8_IAM_DELETE_CALLS` 非 0；把失败当成功（HTTP 200）→ `R8_HTTP` 不匹配",
+      "assert": "exit 0；首行 provenance；含 `R8_HTTP=502`、`R8_CODE=50000`、`R8_LOCAL_UNCHANGED=1`、`R8_LOCAL_WRITES=0`、`R8_AUDIT_IAM_FAILED=1`、`R8_NO_DELETE_CALL=1`、`R8_OK=1`；末行 `RESULT: PASS`",
+      "actual": "R8_HTTP=502 R8_CODE=50000 R8_LOCAL_UNCHANGED=1 R8_LOCAL_WRITES=0 R8_AUDIT_IAM_FAILED=1 R8_NO_DELETE_CALL=1 R8_OK=1",
+      "expected": "7 个 token 全为期望值且 `R8_OK=1`",
+      "negative": "IAM 失败仍写本地 → `R8_LOCAL_WRITES` 非 0；失败后仍调 Delete → `R8_NO_DELETE_CALL` 取 0；把失败当成功 → `R8_HTTP` 不匹配",
       "negative_result": "not_triggered: IAM 失败仍写本地 → `R8_LOCAL_WRITES` 非 0",
       "pass": true
     },
@@ -131,13 +131,13 @@
       "command": "bash scripts/verify-3168.sh r9",
       "exit": 0,
       "artifacts": [
-        "docs/evidence/3168/R9-iam-cleanup-failure.txt"
+        "docs/evidence/3168/R9-iam-forbidden.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R9_HTTP=200`、`R9_CODE=20000`、`R9_CLEANUP_PENDING=1`、`R9_AUDIT_SELF_CANCEL=1`、`R9_AUDIT_CLEANUP_FAILED=1`、`R9_LOCAL_DELETED=1`、`R9_OK=1`；末行 `RESULT: PASS`",
-      "actual": "R9_HTTP=200 R9_CODE=20000 R9_CLEANUP_PENDING=1 R9_AUDIT_SELF_CANCEL=1 R9_AUDIT_CLEANUP_FAILED=1 R9_LOCAL_DELETED=1 R9_OK=1",
-      "expected": "7 个 token 全为期望值且 `R9_OK=1`",
-      "negative": "清理失败被静默吞掉 → `R9_AUDIT_CLEANUP_FAILED` 取 0 或 `R9_CLEANUP_PENDING` 取 0；本地未软删 → `R9_LOCAL_DELETED` 取 0",
-      "negative_result": "not_triggered: 清理失败被静默吞掉 → `R9_AUDIT_CLEANUP_FAILED` 取 0 或 `R9_CLEANUP_PENDING` 取 0",
+      "assert": "exit 0；首行 provenance；含 `R9_HTTP=409`、`R9_CODE=40924`、`R9_REASON=iam_forbidden`、`R9_404_CODE=40924`、`R9_LOCAL_UNCHANGED=1`、`R9_AUDIT_IAM_FORBIDDEN=1`、`R9_IAM_WRITES=0`、`R9_OK=1`；末行 `RESULT: PASS`",
+      "actual": "R9_HTTP=409 R9_CODE=40924 R9_REASON=iam_forbidden R9_404_CODE=40924 R9_LOCAL_UNCHANGED=1 R9_AUDIT_IAM_FORBIDDEN=1 R9_IAM_WRITES=0 R9_OK=1",
+      "expected": "8 个 token 全为期望值且 `R9_OK=1`",
+      "negative": "403 降级成 502 → `R9_CODE` 不匹配；403 仍软删本地 → `R9_LOCAL_UNCHANGED` 取 0；403 无审计 → `R9_AUDIT_IAM_FORBIDDEN` 取 0",
+      "negative_result": "not_triggered: 403 降级成 502 → `R9_CODE` 不匹配",
       "pass": true
     },
     {
@@ -147,11 +147,25 @@
       "artifacts": [
         "docs/evidence/3168/R10-docs-and-route.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `R10_ROUTE_IN_REGISTRY=1`、`R10_API_DOC_ENDPOINT=1`、`R10_API_DOC_CODES=1`、`R10_LIFECYCLE_SECTION=1`、`R10_FEATURES_ROW=1`、`R10_OK=1`；末行 `RESULT: PASS`",
-      "actual": "R10_ROUTE_IN_REGISTRY=1 R10_API_DOC_ENDPOINT=1 R10_API_DOC_CODES=1 R10_LIFECYCLE_SECTION=1 R10_FEATURES_ROW=1 R10_OK=1",
-      "expected": "6 个 token 全为期望值且 `R10_OK=1`",
-      "negative": "api.md 漏 40923 → `R10_API_DOC_CODES` 取 0；lifecycle 缺小节 → `R10_LIFECYCLE_SECTION` 取 0；路由未注册 → `R10_ROUTE_IN_REGISTRY` 取 0",
-      "negative_result": "not_triggered: api.md 漏 40923 → `R10_API_DOC_CODES` 取 0",
+      "assert": "exit 0；首行 provenance；含 `R10_ROUTE_IN_REGISTRY=1`、`R10_API_DOC_ENDPOINT=1`、`R10_API_DOC_CODES=1`、`R10_DOC_NO_IAM_CLEANUP=1`、`R10_LIFECYCLE_SECTION=1`、`R10_FEATURES_ROW=1`、`R10_OK=1`；末行 `RESULT: PASS`",
+      "actual": "R10_ROUTE_IN_REGISTRY=1 R10_API_DOC_ENDPOINT=1 R10_API_DOC_CODES=1 R10_DOC_NO_IAM_CLEANUP=1 R10_LIFECYCLE_SECTION=1 R10_FEATURES_ROW=1 R10_OK=1",
+      "expected": "7 个 token 全为期望值且 `R10_OK=1`",
+      "negative": "文档仍写 `iam_cleanup` → `R10_DOC_NO_IAM_CLEANUP` 取 0；漏 40924 → `R10_API_DOC_CODES` 取 0；路由未注册 → `R10_ROUTE_IN_REGISTRY` 取 0",
+      "negative_result": "not_triggered: 文档仍写 `iam_cleanup` → `R10_DOC_NO_IAM_CLEANUP` 取 0",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "bash scripts/verify-3168.sh r11",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3168/R11-local-write-failure.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R11_HTTP=500`、`R11_CODE=50000`、`R11_LOCAL_ROWS_LIVE=1`、`R11_AUDIT_LOCAL_WRITE_FAILED=1`、`R11_OK=1`；末行 `RESULT: PASS`",
+      "actual": "R11_HTTP=500 R11_CODE=50000 R11_LOCAL_ROWS_LIVE=1 R11_AUDIT_LOCAL_WRITE_FAILED=1 R11_OK=1",
+      "expected": "5 个 token 全为期望值且 `R11_OK=1`",
+      "negative": "本地失败仍 200 → `R11_HTTP` 不匹配；失败无审计 → `R11_AUDIT_LOCAL_WRITE_FAILED` 取 0；RowsAffected=0 当成功 → `R11_LOCAL_ROWS_LIVE` 取 0",
+      "negative_result": "not_triggered: 本地失败仍 200 → `R11_HTTP` 不匹配",
       "pass": true
     }
   ]

@@ -1,0 +1,10 @@
+# build=1.0.a84858945c52 # commit=a84858945c525e6a6a79857f0f96530e141cbc42 # dirty=false
+# R11 --- PASS: TestAccountCancelLocalWriteFailure3168 (2.35s)
+# R11 PASS
+# R11 ok  	tuneloop-backend/handlers	3.343s
+R11_HTTP=500
+R11_CODE=50000
+R11_LOCAL_ROWS_LIVE=1
+R11_AUDIT_LOCAL_WRITE_FAILED=1
+R11_OK=1
+RESULT: PASS
