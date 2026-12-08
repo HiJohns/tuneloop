@@ -162,14 +162,47 @@ else
     exit 1
   }
 
-  NS_ORG_ID=$(echo "$NS_RESP" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('id','') or d.get('data',{}).get('id',''))" 2>/dev/null)
-  if [[ -z "$NS_ORG_ID" ]]; then
-    echo "ERROR: Could not extract namespace org ID"
+  NS_ID=$(echo "$NS_RESP" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('id','') or d.get('data',{}).get('id',''))" 2>/dev/null)
+  if [[ -z "$NS_ID" ]]; then
+    echo "ERROR: Could not extract namespace ID"
     echo "  Response: $NS_RESP"
     echo "RESULT: FAIL"
     exit 1
   fi
-  echo "  Namespace org ID: $NS_ORG_ID"
+  echo "  Namespace ID: $NS_ID"
+
+  # #3184：namespace.id 不是组织 ID（beaconiam 中 namespaces / organizations 分表）。
+  # 必须解析该命名空间的「主组织」（is_primary=true），否则
+  # GET /organizations/<namespace_id>/users 必然 404。
+  ORGS_RESP=$(curl -sf "$IAM_URL/api/v1/organizations?namespace_id=$NS_ID&page_size=100" \
+    -H "Authorization: Bearer $TOKEN" 2>&1) || {
+    echo "ERROR: Failed to list namespace organizations"
+    echo "  Response: $ORGS_RESP"
+    echo "RESULT: FAIL"
+    exit 1
+  }
+  NS_ORG_ID=$(echo "$ORGS_RESP" | python3 -c "
+import sys, json
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print(''); raise SystemExit
+orgs = d.get('organizations') or d.get('data', {}).get('organizations') or []
+primary = [o for o in orgs if o.get('is_primary')]
+if primary:
+    print(primary[0].get('id', ''))
+elif len(orgs) == 1:
+    print(orgs[0].get('id', ''))
+else:
+    print('')
+" 2>/dev/null)
+  if [[ -z "$NS_ORG_ID" ]]; then
+    echo "ERROR: Could not resolve namespace primary organization (namespace=$NS_ID)"
+    echo "  Candidates: $(echo "$ORGS_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(', '.join(f\"{o.get('name')}:{o.get('id')}\" for o in (d.get('organizations') or [])))" 2>/dev/null)"
+    echo "RESULT: FAIL"
+    exit 1
+  fi
+  echo "  Namespace org ID: $NS_ORG_ID (primary)"
 
   # Step 3: List users in the namespace org and find admins
   echo ""
