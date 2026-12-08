@@ -1,8 +1,8 @@
 # build=1.0.a84858945c52 # commit=a84858945c525e6a6a79857f0f96530e141cbc42 # dirty=false
 # compile smoke: go test ./... -run ^$ (cwd=backend) rc=0
-# R1 --- PASS: TestAccountCancelSuccess3168 (2.40s)
+# R1 --- PASS: TestAccountCancelSuccess3168 (2.03s)
 # R1 PASS
-# R1 ok  	tuneloop-backend/handlers	3.703s
+# R1 ok  	tuneloop-backend/handlers	2.949s
 R1_HTTP=200
 R1_CODE=20000
 R1_LOCAL_DELETED=1
