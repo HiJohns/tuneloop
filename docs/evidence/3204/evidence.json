@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "issue": 3204,
+  "build": "1.0.387207350538",
+  "commit": "3872073505386d3225e39a729df875b36152766a",
+  "dirty": false,
+  "plan_sha256": "9ef3acc5d683cd9b83e5447bf3c2a7795cdfdc38e7d89520ac51580c994b40b5",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3204.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/R1-level-filter.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `L1_TEST_EXIT=0`、`L1_UNFILTERED_TOTAL=3`、`L1_LEVEL_ID_TOTAL=2`、`L1_LEVEL_COMPAT_TOTAL=2`、`L1_LEVEL_COMPAT_SAME_SET=1`、`L1_BAD_LEVEL_HTTP=400`、`L1_BAD_LEVEL_CODE=40002`、`L1_INVALID_LEVEL_SILENT_FILTER=0`、`L1_OK=1`；末行 `RESULT: PASS`",
+      "actual": "L1_BAD_LEVEL_CODE=40002 L1_BAD_LEVEL_HTTP=400 L1_INVALID_LEVEL_SILENT_FILTER=0 L1_LEVEL_COMPAT_SAME_SET=1 L1_LEVEL_COMPAT_TOTAL=2 L1_LEVEL_ID_TOTAL=2 L1_OK=1 L1_UNFILTERED_TOTAL=3 L1_TEST_EXIT=0",
+      "expected": "9 个 token 全为期望值",
+      "negative": "非法级别被静默忽略（`L1_INVALID_LEVEL_SILENT_FILTER` 非 0）或 `level_id` 仍返回全量（`L1_LEVEL_ID_TOTAL` ≠ 2）→ 失败",
+      "negative_result": "both branches asserted: 非法值返回 400/40002 且 `L1_INVALID_LEVEL_SILENT_FILTER=0`；`level_id=not-a-uuid` 未退化为全量",
+      "provenance": "# build=1.0.387207350538 # commit=3872073505386d3225e39a729df875b36152766a # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3204.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/R2-search.txt"
+      ],
+      "assert": "exit 0；含 `L2_TEST_EXIT=0`、`L2_SN_TOTAL=1`、`L2_BRAND_TOTAL=1`、`L2_MODEL_TOTAL=1`、`L2_NOMATCH_TOTAL=0`、`L2_BLANK_TOTAL=6`、`L2_CROSS_TENANT_HITS=0`、`L2_COMBINED_TOTAL=1`、`L2_OK=1`；末行 `RESULT: PASS`",
+      "actual": "L2_BLANK_TOTAL=6 L2_BRAND_TOTAL=1 L2_COMBINED_TOTAL=1 L2_CROSS_TENANT_HITS=0 L2_MODEL_TOTAL=1 L2_NOMATCH_TOTAL=0 L2_OK=1 L2_SN_TOTAL=1 L2_TEST_EXIT=0",
+      "expected": "9 个 token 全为期望值",
+      "negative": "OR 未分组导致跨租户命中（`L2_CROSS_TENANT_HITS` 非 0）或空白串退化为全表不筛选以外行为（`L2_BLANK_TOTAL` ≠ 6）→ 失败",
+      "negative_result": "not_triggered: 他租户 `SN-ALPHA-999` 存在时 `L2_CROSS_TENANT_HITS=0`（作用域仍包住 OR）",
+      "provenance": "# build=1.0.387207350538 # commit=3872073505386d3225e39a729df875b36152766a # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3204.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/R3-pricing-invariance.txt"
+      ],
+      "assert": "exit 0；含 `L3_TEST_EXIT=0`、`L3_FIELDS_COMPARED=3`、`L3_PRICE_DIFFS=0`、`L3_ORDER_WRITES=0`、`L3_OK=1`；末行 `RESULT: PASS`",
+      "actual": "L3_FIELDS_COMPARED=3 L3_OK=1 L3_ORDER_WRITES=0 L3_PRICE_DIFFS=0 L3_TEST_EXIT=0",
+      "expected": "5 个 token 全为期望值",
+      "negative": "任一筛选组合改变 `daily_rent`/`weekly_rent`/`deposit`（差异非 0）或 GET 写库（`L3_ORDER_WRITES` 非 0）→ 失败",
+      "negative_result": "not_triggered: 三种取法 `L3_PRICE_DIFFS=0`，GET 期间 `L3_ORDER_WRITES=0`",
+      "provenance": "# build=1.0.387207350538 # commit=3872073505386d3225e39a729df875b36152766a # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3204.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/R4-quote-tiers.txt"
+      ],
+      "assert": "exit 0；含 `L4_TEST_EXIT=0`、`L4_TIER_ROWS=2`、`L4_RENT_DAYS=30`、`L4_TOTAL_RENT=255000`、`L4_TIER1_SUBTOTAL=150000`、`L4_TIER2_SUBTOTAL=105000`、`L4_DEPOSIT=100000`、`L4_SUM_MATCH=1`、`L4_CASH_INVARIANT=1`、`L4_OK=1`；末行 `RESULT: PASS`",
+      "actual": "L4_CASH_INVARIANT=1 L4_DEPOSIT=100000 L4_OK=1 L4_RENT_DAYS=30 L4_SUM_MATCH=1 L4_TIER1_SUBTOTAL=150000 L4_TIER2_SUBTOTAL=105000 L4_TIER_ROWS=2 L4_TOTAL_RENT=255000 L4_TEST_EXIT=0",
+      "expected": "10 个 token 全为期望值",
+      "negative": "档位折扣未生效（`L4_TIER2_SUBTOTAL` ≠ 105000）或 `sum(subtotal)≠total_rent`（`L4_SUM_MATCH` 非 1）→ 失败",
+      "negative_result": "not_triggered: 30 天在 [{15,0%},{-1,30%}] 切成 15+15（`L4_TIER1_SUBTOTAL=150000`/`L4_TIER2_SUBTOTAL=105000`，`L4_SUM_MATCH=1`）",
+      "provenance": "# build=1.0.387207350538 # commit=3872073505386d3225e39a729df875b36152766a # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3204.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/R5-quote-matches-charge.txt"
+      ],
+      "assert": "exit 0；含 `L5_TEST_EXIT=0`、`L5_QUOTE_RENT_YUAN=2550`、`L5_QUOTE_DEPOSIT_YUAN=1000`、`L5_ORDER_AMOUNT=3550`、`L5_CHARGE_EQUALS_QUOTE=1`、`L5_ORDER_DAYS=30`、`L5_ORDER_END_DATE_MATCH=1`、`L5_OK=1`；末行 `RESULT: PASS`",
+      "actual": "L5_CHARGE_EQUALS_QUOTE=1 L5_OK=1 L5_ORDER_AMOUNT=3550 L5_ORDER_DAYS=30 L5_ORDER_END_DATE_MATCH=1 L5_QUOTE_DEPOSIT_YUAN=1000 L5_QUOTE_RENT_YUAN=2550 L5_TEST_EXIT=0",
+      "expected": "8 个 token 全为期望值",
+      "negative": "下单金额 ≠ 报价合计（`L5_CHARGE_EQUALS_QUOTE` 非 1）或天数错位（实收 31 天 → `L5_ORDER_END_DATE_MATCH` 非 1）→ 失败",
+      "negative_result": "not_triggered: 客户端提交 31 天 end_date 被 `rent_days=30` 覆盖为 2024-03-30（`L5_ORDER_DAYS=30`，`L5_ORDER_END_DATE_MATCH=1`）",
+      "provenance": "# build=1.0.387207350538 # commit=3872073505386d3225e39a729df875b36152766a # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3204.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/R6-pc-wiring.txt"
+      ],
+      "assert": "exit 0；含 `L6_TEST_EXIT=0`、`L6_QUOTE_CALL_SITES=1`、`L6_OLD_FORMULA_HITS=0`、`L6_SENDS_RENT_DAYS=1`、`L6_RENDERS_TIER_ROWS=1`、`L6_RENDERS_TOTAL=1`、`L6_DISABLES_ON_ERROR=1`、`L6_NEG_OLD_FORMULA_RED=1`、`L6_NEG_NO_RENT_DAYS_RED=1`、`L6_OK=1`；末行 `RESULT: PASS`",
+      "actual": "L6_DISABLES_ON_ERROR=1 L6_NEG_NO_RENT_DAYS_RED=1 L6_NEG_OLD_FORMULA_RED=1 L6_OK=1 L6_OLD_FORMULA_HITS=0 L6_QUOTE_CALL_SITES=1 L6_RENDERS_TIER_ROWS=1 L6_RENDERS_TOTAL=1 L6_SENDS_RENT_DAYS=1 L6_TEST_EXIT=0",
+      "expected": "10 个 token 全为期望值",
+      "negative": "存在第二个报价调用点（`L6_QUOTE_CALL_SITES` ≠ 1）、旧公式残留（`L6_OLD_FORMULA_HITS` 非 0）、或两条注入负例未判红 → 失败",
+      "negative_result": "triggered_negative_fixtures: 注入旧公式 → `L6_NEG_OLD_FORMULA_RED=1`；删除 `rent_days` → `L6_NEG_NO_RENT_DAYS_RED=1`",
+      "provenance": "# build=1.0.387207350538 # commit=3872073505386d3225e39a729df875b36152766a # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3204.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/R7-docs-api.txt"
+      ],
+      "assert": "exit 0；含 `L7_DOC_EXIT=0`、`L7_DOC_LEVEL_ID=1`、`L7_DOC_LEVEL_COMPAT=1`、`L7_DOC_SEARCH_FIELDS=1`、`L7_DOC_BAD_LEVEL_CODE=1`、`L7_DOC_RENT_DAYS_REF=1`、`L7_DOC_QUOTE_SOURCE=1`、`L7_OK=1`；末行 `RESULT: PASS`",
+      "actual": "L7_DOC_LEVEL_ID=1 L7_DOC_LEVEL_COMPAT=1 L7_DOC_SEARCH_FIELDS=1 L7_DOC_BAD_LEVEL_CODE=1 L7_DOC_RENT_DAYS_REF=1 L7_DOC_QUOTE_SOURCE=1 L7_DOC_EXIT=0 L7_OK=1",
+      "expected": "8 个 token 全为期望值",
+      "negative": "缺 `level_id`/`search` 参数行、缺 `40002` 说明、或未交叉引用 §8.12 → 失败",
+      "negative_result": "not_triggered: 修后 api.md §6.0 六项断言逐条命中（`L7_OK=1`）",
+      "provenance": "# build=1.0.387207350538 # commit=3872073505386d3225e39a729df875b36152766a # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3204.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/R8-docs-ui.txt"
+      ],
+      "assert": "exit 0；含 `L8_DOC_EXIT=0`、`L8_UI_QUOTE_FROM_API=1`、`L8_UI_NO_LOCAL_FORMULA=1`、`L8_UI_TOTAL_RENT_PLUS_DEPOSIT=1`、`L8_UI_ERROR_NO_FALLBACK=1`、`L8_OK=1`；末行 `RESULT: PASS`",
+      "actual": "L8_UI_QUOTE_FROM_API=1 L8_UI_NO_LOCAL_FORMULA=1 L8_UI_TOTAL_RENT_PLUS_DEPOSIT=1 L8_UI_ERROR_NO_FALLBACK=1 L8_DOC_EXIT=0 L8_OK=1",
+      "expected": "6 个 token 全为期望值",
+      "negative": "规格仍允许页面自造公式或失败时展示金额 → 失败",
+      "negative_result": "not_triggered: 修后 ui.md §3.32 明确「禁止日租 × 天数」「失败不得回落」（`L8_OK=1`）",
+      "provenance": "# build=1.0.387207350538 # commit=3872073505386d3225e39a729df875b36152766a # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-3204.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/R9-lint-build.txt"
+      ],
+      "assert": "exit 0；含 `L9_ESLINT_ERRORS=0`、`L9_BUILD_EXIT=0`、`L9_BUILD_INDEX=1`、`L9_OK=1`；末行 `RESULT: PASS`",
+      "actual": "L9_ESLINT_ERRORS=0 L9_BUILD_EXIT=0 L9_BUILD_INDEX=1 L9_OK=1",
+      "expected": "4 个 token 全为期望值",
+      "negative": "eslint error 数 > 0 或 `vite build` 非 0 / 未产出 `frontend-pc/dist/index.html` → 失败",
+      "negative_result": "not_triggered: 改动文件 eslint 0 error，vite build exit 0 且产出 dist/index.html",
+      "provenance": "# build=1.0.387207350538 # commit=3872073505386d3225e39a729df875b36152766a # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3204 --summary-file docs/evidence/3204/work-summary.md --changed-files docs/evidence/3204/changed-files.txt --evidence-file docs/evidence/3204/evidence.json --report docs/evidence/3204/pre-ready-3204.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3204/pre-ready-3204.json"
+      ],
+      "assert_type": "prose",
+      "assert": "assert_type: prose — 人工判定行：`jq` 断言 `summary.result==\"PASS\"`、`summary.fail==0`、P12/P13/P14/P17 为 PASS、P5 非 FAIL",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P17 计划来源不一致）→ 失败",
+      "actual": "见 docs/evidence/3204/pre-ready-3204.json（summary.result / fail / 各 P 明细）",
+      "negative_result": "not_triggered: gate 报告 summary.result=PASS、fail=0",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05"
+}
