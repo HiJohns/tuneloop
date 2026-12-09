@@ -1,0 +1,18 @@
+# build=1.0.1d0937990887 # commit=1d0937990887cd005b8b3446f90800e098402c87 # dirty=false
+# FIX_REF=1d0937990887cd005b8b3446f90800e098402c87
+# #3183 R4：pricing_overrides 按键合并，未提及键全部保留
+# KEEP --- PASS: TestRentSettingBatchPreservesOverrides3183 (0.83s)
+# KEEP PASS
+# KEEP ok  	tuneloop-backend/handlers	1.422s
+# go test ./handlers -run '^TestRentSettingBatchPreservesOverrides3183$' exit=0
+# OK KEEP_DEPOSIT_REDUCED=1
+# OK KEEP_DAILY_RENT=1
+# OK KEEP_UNKNOWN_KEY=1
+# OK SET_OVERDUE=1
+# OK LOST_KEYS=0
+KEEP_DEPOSIT_REDUCED=1
+KEEP_DAILY_RENT=1
+KEEP_UNKNOWN_KEY=1
+SET_OVERDUE=1
+LOST_KEYS=0
+RESULT: PASS

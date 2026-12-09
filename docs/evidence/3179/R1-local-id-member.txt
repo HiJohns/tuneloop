@@ -1,0 +1,22 @@
+# build=1.0.d19c1d6d8ecf # commit=d19c1d6d8ecfdb42470166282a32996e74ed8f25 # dirty=false
+# FIX_REF=d19c1d6d8ecfdb42470166282a32996e74ed8f25
+# #3179 R1：本地 id ≠ iam_sub 的成员出现在列表（user_id = 本地 users.id）
+# LIST --- PASS: TestPermissionListMembers3179 (0.80s)
+# LIST     --- PASS: TestPermissionListMembers3179/R1_local_id_member (0.80s)
+# LIST PASS
+# LIST ok  	tuneloop-backend/handlers	1.339s
+# go test ./handlers -run 'TestPermissionListMembers3179/R1_local_id_member' exit=0
+# OK R1_STATUS=200
+# OK R1_CODE=20000
+# OK R1_TOTAL=1
+# OK R1_LIST_LEN=1
+# OK R1_USER_ID_IS_LOCAL=1
+# OK R1_USER_ID_IS_IAMSUB=0
+R1_STATUS=200
+R1_CODE=20000
+R1_TOTAL=1
+R1_LIST_LEN=1
+R1_USER_ID_IS_LOCAL=1
+R1_USER_ID_IS_IAMSUB=0
+R1_OK=1
+RESULT: PASS

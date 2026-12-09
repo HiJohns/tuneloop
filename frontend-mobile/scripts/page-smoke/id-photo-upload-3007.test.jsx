@@ -79,7 +79,14 @@ describe('IdPhotoUploader', () => {
     await waitFor(() => expect(alertSpy).toHaveBeenCalled())
     const reason = String(alertSpy.mock.calls.at(-1)[0] || '')
     emit(`FAILURE_REASON_ZH=${/[\u4e00-\u9fa5]/.test(reason) ? 1 : 0}`)
-    expect(reason).toMatch(/证件照|上传|网络|重试/)
+    // #3160 F1（语义变更，翻转旧断言）：夹具 `50015` + ASCII message 命中 `ERROR_CODE_MAP`
+    // → 必须给码表文案「身份服务配置异常…」；修前的通用兜底串不得再复现（旧断言编码的
+    // 正是修前缺陷产物「任何失败都只提示证件照上传失败」）。
+    const genericFallback = reason === '证件照上传失败，请检查网络后重试'
+    emit(`UPLOAD_MAPPED_MSG=${reason.includes('身份服务配置异常') ? 1 : 0}`)
+    emit(`UPLOAD_GENERIC_FALLBACK=${genericFallback ? 1 : 0}`)
+    expect(reason).toContain('身份服务配置异常')
+    expect(reason).not.toBe('证件照上传失败，请检查网络后重试')
 
     const onChangeOnFail = onChange.mock.calls.length > 0 ? 1 : 0
     emit(`ONCHANGE_ON_FAIL=${onChangeOnFail}`)

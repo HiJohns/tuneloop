@@ -1,0 +1,18 @@
+# build=1.0.c2f09f6e1371 # commit=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0 # dirty=false
+# FIX_REF=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0
+# #3180 R6：清空归属网点——归属缺失 40002；有成员关系 unbind 派生组织
+# R6 --- PASS: TestSiteTransferAttribution3180R6 (0.09s)
+# R6 PASS
+# R6 ok  	tuneloop-backend/handlers	0.897s
+# go test ./handlers -run '^TestSiteTransferAttribution3180R6$' exit=0
+# OK R6_HTTP=400
+R6_HTTP=400
+# OK R6_CODE=40002
+R6_CODE=40002
+# OK R6_IAM_WRITES=0
+R6_IAM_WRITES=0
+# OK R6_DERIVED_UNBIND=1
+R6_DERIVED_UNBIND=1
+# OK R6_OK=1
+R6_OK=1
+RESULT: PASS

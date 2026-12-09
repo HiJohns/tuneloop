@@ -1,23 +1,17 @@
 package handlers
 
-// #3047：`GET /api/public/instruments?sort=price_asc|price_desc` 服务端价格排序契约测试。
+// #3047 / #3181：`GET /api/public/instruments?sort=price_asc|price_desc` 服务端价格排序契约测试。
 //
-// 期望来源唯一：backend/testdata/public_instruments_price_sort.json（与下游 S2b
-// 的 JS 测试共享同一份夹具，双端逐件比对）。本文件不复制夹具数据，只读消费。
+// #3181 起排序价与展示价都来自「读时计算」：生效 base（override → base_daily_rate 列
+// → pricing.daily_rent）× 当前商户配置最大档折扣。存量 instruments.pricing 快照不再
+// 参与排序或取价，夹具因此从 v1（快照 tiers 取最小）升级到 v2（4 租户配置形态）。
 //
-// 断言分四组（token 名与 Accepted Plan 的 Evidence Contract 一致）：
-//   FIXTURE_ROWS / FIXTURE_INTEGRITY  —— 夹具完整性（缺键/悬空 id/归档丢失仍在序列内 → 红）
-//   ASC_MATCH / DESC_MATCH            —— 两个 sort 模式的 id 序列逐字等于 sort_modes
-//   CLASS_SPLIT / STABLE_ORDER        —— 三段分段固定；同价与类 1/2 用稳定序 (sn,id) 元组
-//   PRICE_MATCH                       —— 逐件展示价与「响应体再次派生」一致（十进制 half-up 2 位）
-//   BAD_PRICING_OK / EXCLUDED_OK      —— 坏 pricing 不 500；归档/丢失不出现在 sort 结果
-//   DEFAULT_ORDER_SAME / UNKNOWN_SORT_DEFAULT —— 缺省与未知 sort 仍是 created_at DESC
-//   FIXTURE_CASES_OK                  —— #3056 边界行齐备（SN-1/SN-10 前缀、1.004/1.005/2.675）
-//   PREFIX_TUPLE_OK                   —— 元组稳定序判别位（SN-1 先于 SN-10；拼接序相反）
-//   ROUND_HALF_UP_OK                  —— 十进制 half-up 判别位（1.005→1.01、2.675→2.68、1.004→1.00）
+// 期望来源唯一：backend/testdata/public_instruments_price_sort.json（与前端 helper 共享
+// 同一份夹具，双端逐件比对）。本文件不复制夹具数据，只读消费；`sort_modes` 由公式独立
+// 推导（禁止按实测回填），测试里再用同一公式反向校验，二者不一致即夹具自相矛盾。
 //
-// 测试 token 以 `SORT3047_TOKEN <name>=<value>` 形式 t.Logf 输出，由
-// scripts/verify-3047.sh 逐项断言（缺 token 视为失败）。
+// 断言 token 以 `SORT3181_TOKEN <name>=<value>` 形式 t.Logf 输出，由
+// scripts/verify-3181.sh r8 逐项断言（缺 token 视为失败）。
 
 import (
 	"encoding/json"
@@ -32,36 +26,53 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services"
 	"tuneloop-backend/testutil"
 )
 
 const (
 	sort3047FixturePath = "../testdata/public_instruments_price_sort.json"
-	sort3047TokenPrefix = "SORT3047_TOKEN "
+	sort3047TokenPrefix = "SORT3181_TOKEN "
 )
 
+// sort3047Tenant 描述一个夹具租户的定价配置形态。
+type sort3047Tenant struct {
+	Name               string `json:"name"`
+	Config             string `json:"config"`
+	MaxDiscountPercent int    `json:"max_discount_percent"`
+	Note               string `json:"note"`
+}
+
 type sort3047Row struct {
-	ID               string   `json:"id"`
-	SN               *string  `json:"sn"`
-	StockStatus      string   `json:"stock_status"`
-	DailyRateCents   int64    `json:"daily_rate_cents"`
-	Pricing          string   `json:"pricing"`
-	Class            int      `json:"class"`
-	DisplayPriceYuan *float64 `json:"display_price_yuan"`
-	CreatedAt        string   `json:"created_at"`
-	Note             string   `json:"note"`
+	ID                 string   `json:"id"`
+	SN                 *string  `json:"sn"`
+	Tenant             string   `json:"tenant"`
+	StockStatus        string   `json:"stock_status"`
+	BaseDailyRateCents *int64   `json:"base_daily_rate"`
+	DailyRateCents     int64    `json:"daily_rate_cents"`
+	Pricing            string   `json:"pricing"`
+	SnapshotPricing    string   `json:"snapshot_pricing"`
+	PricingOverrides   string   `json:"pricing_overrides"`
+	Class              int      `json:"class"`
+	DisplayPriceYuan   *float64 `json:"display_price_yuan"`
+	CreatedAt          string   `json:"created_at"`
+	Note               string   `json:"note"`
 }
 
 type sort3047Fixture struct {
-	FixtureVersion       int                 `json:"fixture_version"`
-	OrderContractVersion int                 `json:"order_contract_version"`
-	SortModes            map[string][]string `json:"sort_modes"`
-	Rows                 []sort3047Row       `json:"rows"`
-	Excluded             []string            `json:"excluded"`
+	FixtureVersion         int                       `json:"fixture_version"`
+	OrderContractVersion   int                       `json:"order_contract_version"`
+	Semantics              string                    `json:"semantics"`
+	DefaultDiscountPercent int                       `json:"default_discount_percent"`
+	Tenants                map[string]sort3047Tenant `json:"tenants"`
+	SortModes              map[string][]string       `json:"sort_modes"`
+	Rows                   []sort3047Row             `json:"rows"`
+	Excluded               []string                  `json:"excluded"`
 }
 
 type sort3047Response struct {
@@ -72,6 +83,14 @@ type sort3047Response struct {
 		Page     int                      `json:"page"`
 		PageSize int                      `json:"pageSize"`
 	} `json:"data"`
+}
+
+// sort3181TenantIDs 是夹具租户键 → instruments.tenant_id 的固定映射（可复现）。
+var sort3181TenantIDs = map[string]string{
+	"TA": "00000000-0000-4000-8000-0000000000aa",
+	"TB": "00000000-0000-4000-8000-0000000000bb",
+	"TC": "00000000-0000-4000-8000-0000000000cc",
+	"TD": "00000000-0000-4000-8000-0000000000dd",
 }
 
 func loadSort3047Fixture(t *testing.T) sort3047Fixture {
@@ -253,6 +272,131 @@ func sort3047Class(item map[string]interface{}) int {
 	return 0
 }
 
+// sort3181Discounts 把夹具租户配置换算成 tenant_id → 最大档折扣（用生产解析器，
+// 同时证明夹具声明的 max_discount_percent 与 services.MaxTierDiscountPercent 同源）。
+func sort3181Discounts(t *testing.T, fx sort3047Fixture) map[string]int {
+	t.Helper()
+	discounts := make(map[string]int, len(fx.Tenants))
+	for key, tenant := range fx.Tenants {
+		tenantID, ok := sort3181TenantIDs[key]
+		require.True(t, ok, "夹具租户 %s 没有固定 tenant_id 映射", key)
+		configJSON := tenant.Config
+		if strings.TrimSpace(configJSON) == "" {
+			configJSON = defaultMerchantPricingConfigJSON
+		}
+		got := services.MaxTierDiscountPercent(configJSON)
+		require.Equal(t, tenant.MaxDiscountPercent, got,
+			"夹具租户 %s 声明的 max_discount_percent 与生产解析器不一致", key)
+		discounts[tenantID] = got
+	}
+	return discounts
+}
+
+// sort3181EffectiveBase 是读时计算的生效 base（元）：override → base 列 → pricing.daily_rent。
+func sort3181EffectiveBase(row sort3047Row) (float64, bool) {
+	var overrides map[string]interface{}
+	if strings.TrimSpace(row.PricingOverrides) != "" {
+		_ = json.Unmarshal([]byte(row.PricingOverrides), &overrides)
+	}
+	if v, ok := overrides["daily_rent"].(float64); ok && v > 0 {
+		return v, true
+	}
+	if row.BaseDailyRateCents != nil && *row.BaseDailyRateCents > 0 {
+		return float64(*row.BaseDailyRateCents) / 100, true
+	}
+	var pricing map[string]interface{}
+	if strings.TrimSpace(row.SnapshotPricing) != "" {
+		_ = json.Unmarshal([]byte(row.SnapshotPricing), &pricing)
+	}
+	if v, ok := pricing["daily_rent"].(float64); ok && v > 0 {
+		return v, true
+	}
+	return 0, false
+}
+
+// sort3181ExpectedPrice 独立推导期望展示价：ROUND(生效base × (100-折扣) / 100, 2)。
+func sort3181ExpectedPrice(row sort3047Row, discount int) (float64, bool) {
+	base, ok := sort3181EffectiveBase(row)
+	if !ok || base <= 0 {
+		return 0, false
+	}
+	return sort3047RoundHalfUpTwo(base * float64(100-discount) / 100), true
+}
+
+// sort3181LegacyPrice 复现 #3047 之前的排序价口径（快照 tiers 最小 → base → daily_rent），
+// 用于证明「快照仍然决定排序」的缺陷不会再出现（SNAPSHOT_SORT_LEAK）。
+func sort3181LegacyPrice(row sort3047Row) (float64, bool) {
+	if min, ok := sort3047MinTierYuan(row.SnapshotPricing); ok && min > 0 {
+		return sort3047RoundHalfUpTwo(min), true
+	}
+	if row.BaseDailyRateCents != nil && *row.BaseDailyRateCents > 0 {
+		return sort3047RoundHalfUpTwo(float64(*row.BaseDailyRateCents) / 100), true
+	}
+	var pricing map[string]interface{}
+	if strings.TrimSpace(row.SnapshotPricing) != "" {
+		_ = json.Unmarshal([]byte(row.SnapshotPricing), &pricing)
+	}
+	if v, ok := pricing["daily_rent"].(float64); ok && v > 0 {
+		return sort3047RoundHalfUpTwo(v), true
+	}
+	return 0, false
+}
+
+// sort3181Order 按给定价格函数生成期望 id 序列（class ASC → 价格 ASC/DESC → (sn,id)）。
+func sort3181Order(fx sort3047Fixture, price func(sort3047Row) (float64, bool), direction string) []string {
+	type entry struct {
+		id    string
+		sn    string
+		class int
+		price float64
+	}
+	excludedSN := make(map[string]struct{}, len(fx.Excluded))
+	for _, sn := range fx.Excluded {
+		excludedSN[sn] = struct{}{}
+	}
+	entries := make([]entry, 0, len(fx.Rows))
+	for _, row := range fx.Rows {
+		sn := ""
+		if row.SN != nil {
+			sn = *row.SN
+		}
+		if _, skip := excludedSN[sn]; skip {
+			continue
+		}
+		class := 2
+		if row.StockStatus == "available" {
+			class = 1
+			if _, ok := price(row); ok {
+				class = 0
+			}
+		}
+		value, _ := price(row)
+		entries = append(entries, entry{id: row.ID, sn: sn, class: class, price: value})
+	}
+	desc := direction == PublicInstrumentSortPriceDesc
+	sort.SliceStable(entries, func(i, j int) bool {
+		a, b := entries[i], entries[j]
+		if a.class != b.class {
+			return a.class < b.class
+		}
+		if a.class == 0 && a.price != b.price {
+			if desc {
+				return a.price > b.price
+			}
+			return a.price < b.price
+		}
+		if a.sn != b.sn {
+			return a.sn < b.sn
+		}
+		return a.id < b.id
+	})
+	ids := make([]string, 0, len(entries))
+	for _, e := range entries {
+		ids = append(ids, e.id)
+	}
+	return ids
+}
+
 func sort3047Setup(t *testing.T) (*gin.Engine, sort3047Fixture) {
 	t.Helper()
 	db := testfixtures.SetupTestDB(t)
@@ -260,8 +404,28 @@ func sort3047Setup(t *testing.T) (*gin.Engine, sort3047Fixture) {
 
 	fx := loadSort3047Fixture(t)
 
-	tenantID := "00000000-0000-4000-8000-0000000030ff"
-	require.NoError(t, db.Create(&models.Tenant{ID: tenantID, Name: "sort3047", Status: "active"}).Error)
+	// merchant_pricing_configs.template_id 有 FK：先建一条模板行。
+	templateID := "00000000-0000-4000-8000-0000000000ee"
+	require.NoError(t, db.Create(&models.PricingTemplate{
+		ID: templateID, Code: "fixture-3181", Name: "fixture-3181",
+	}).Error)
+
+	for key, tenant := range fx.Tenants {
+		tenantID, ok := sort3181TenantIDs[key]
+		require.True(t, ok, "夹具租户 %s 没有固定 tenant_id 映射", key)
+		require.NoError(t, db.Create(&models.Tenant{ID: tenantID, Name: tenant.Name, Status: "active"}).Error)
+		if strings.TrimSpace(tenant.Config) == "" {
+			// 无配置行：走内置模板（D2），不得写空 config 行。
+			continue
+		}
+		require.NoError(t, db.Create(&models.MerchantPricingConfig{
+			ID:         uuid.New().String(),
+			TenantID:   tenantID,
+			TemplateID: templateID,
+			Config:     tenant.Config,
+			UpdatedAt:  time.Now(),
+		}).Error, "播种租户配置失败：%s", key)
+	}
 
 	for _, row := range fx.Rows {
 		createdAt, err := time.Parse(time.RFC3339, row.CreatedAt)
@@ -270,20 +434,27 @@ func sort3047Setup(t *testing.T) (*gin.Engine, sort3047Fixture) {
 		if row.SN != nil {
 			sn = *row.SN
 		}
-		inst := models.Instrument{
-			ID:             row.ID,
-			TenantID:       tenantID,
-			SN:             sn,
-			StockStatus:    row.StockStatus,
-			Images:         "[]",
-			Pricing:        row.Pricing,
-			Specifications: "{}",
-			Properties:     "{}",
-			CreatedAt:      createdAt,
-			UpdatedAt:      createdAt,
+		tenantID, ok := sort3181TenantIDs[row.Tenant]
+		require.True(t, ok, "夹具行 %s 的 tenant 未知：%s", row.ID, row.Tenant)
+		overrides := row.PricingOverrides
+		if strings.TrimSpace(overrides) == "" {
+			overrides = "{}"
 		}
-		if row.DailyRateCents > 0 {
-			cents := models.Cents(row.DailyRateCents)
+		inst := models.Instrument{
+			ID:               row.ID,
+			TenantID:         tenantID,
+			SN:               sn,
+			StockStatus:      row.StockStatus,
+			Images:           "[]",
+			Pricing:          row.SnapshotPricing,
+			PricingOverrides: overrides,
+			Specifications:   "{}",
+			Properties:       "{}",
+			CreatedAt:        createdAt,
+			UpdatedAt:        createdAt,
+		}
+		if row.BaseDailyRateCents != nil && *row.BaseDailyRateCents > 0 {
+			cents := models.Cents(*row.BaseDailyRateCents)
 			inst.BaseDailyRate = &cents
 		}
 		require.NoError(t, db.Create(&inst).Error, "播种夹具行失败：%s", row.ID)
@@ -294,8 +465,9 @@ func sort3047Setup(t *testing.T) (*gin.Engine, sort3047Fixture) {
 func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 	router, fx := sort3047Setup(t)
 
-	// ── 夹具完整性（FIXTURE_ROWS / FIXTURE_INTEGRITY）──────────────────────
+	// ── 夹具完整性（FIXTURE_ROWS / FIXTURE_INTEGRITY / FIXTURE_TENANTS）──────
 	sort3047Emit(t, "FIXTURE_ROWS", strconv.Itoa(len(fx.Rows)))
+	sort3047Emit(t, "FIXTURE_TENANTS", strconv.Itoa(len(fx.Tenants)))
 
 	rowByID := make(map[string]sort3047Row, len(fx.Rows))
 	for _, row := range fx.Rows {
@@ -307,8 +479,8 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 		excludedSN[sn] = struct{}{}
 	}
 
-	integrity := fx.FixtureVersion == 1 && fx.OrderContractVersion == 1 && len(fx.Rows) >= 11
-	integrity = integrity && len(fx.Excluded) == 2
+	integrity := fx.FixtureVersion >= 2 && fx.OrderContractVersion >= 2 && len(fx.Rows) >= 20
+	integrity = integrity && len(fx.Tenants) == 4 && len(fx.Excluded) == 2
 	for _, mode := range []string{PublicInstrumentSortPriceAsc, PublicInstrumentSortPriceDesc} {
 		seq, ok := fx.SortModes[mode]
 		integrity = integrity && ok
@@ -336,6 +508,73 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 	sort3047Emit(t, "FIXTURE_INTEGRITY", sort3047Bool(integrity))
 	require.True(t, integrity, "共享排序夹具自相矛盾（缺键/悬空 id/重复 id/归档丢失出现在期望序列内/序列长度不符）")
 
+	// 夹具声明值必须与「公式独立推导」一致（禁止按实测回填）。
+	discounts := sort3181Discounts(t, fx)
+	derivedOK := true
+	for _, row := range fx.Rows {
+		discount := 0
+		if tenantID, ok := sort3181TenantIDs[row.Tenant]; ok {
+			discount = discounts[tenantID]
+		} else {
+			derivedOK = false
+			continue
+		}
+		got, priced := sort3181ExpectedPrice(row, discount)
+		if row.DisplayPriceYuan == nil {
+			if priced {
+				derivedOK = false
+				t.Logf("FIXTURE_DERIVED id=%s want=unpriced got=%v", row.ID, got)
+			}
+			continue
+		}
+		if !priced || math.Abs(got-*row.DisplayPriceYuan) > 1e-9 {
+			derivedOK = false
+			t.Logf("FIXTURE_DERIVED id=%s want=%v got=%v(priced=%v)", row.ID, *row.DisplayPriceYuan, got, priced)
+		}
+	}
+	expectPrice := func(row sort3047Row) (float64, bool) {
+		tenantID, ok := sort3181TenantIDs[row.Tenant]
+		if !ok {
+			return 0, false
+		}
+		return sort3181ExpectedPrice(row, discounts[tenantID])
+	}
+	require.True(t, derivedOK, "夹具 display_price_yuan 与公式推导不一致（疑似实测回填）")
+
+	// 夹具 `pricing` 是 API 返回的读时计算 payload（前端 helper 的唯一输入），
+	// 其最低档 / 回退值必须与 display_price_yuan 一致 —— 否则双端断言会各说各话。
+	payloadOK := true
+	for _, row := range fx.Rows {
+		var payload map[string]interface{}
+		if strings.TrimSpace(row.Pricing) != "" {
+			require.NoError(t, json.Unmarshal([]byte(row.Pricing), &payload), "夹具 %s 的 pricing 不是合法 JSON", row.ID)
+		}
+		minTier, hasTier := sort3047MinTierYuan(row.Pricing)
+		got := 0.0
+		priced := false
+		if hasTier && minTier > 0 {
+			got, priced = sort3047RoundHalfUpTwo(minTier), true
+		} else if row.DailyRateCents > 0 {
+			got, priced = sort3047RoundHalfUpTwo(float64(row.DailyRateCents)/100), true
+		}
+		if row.DisplayPriceYuan == nil {
+			if priced {
+				payloadOK = false
+				t.Logf("PAYLOAD_MATCH id=%s want=unpriced got=%v", row.ID, got)
+			}
+			continue
+		}
+		if !priced || math.Abs(got-*row.DisplayPriceYuan) > 1e-9 {
+			payloadOK = false
+			t.Logf("PAYLOAD_MATCH id=%s want=%v got=%v(priced=%v)", row.ID, *row.DisplayPriceYuan, got, priced)
+		}
+	}
+	require.True(t, payloadOK, "夹具 pricing payload 的卡片价与 display_price_yuan 不一致")
+	expectAsc := sort3181Order(fx, expectPrice, PublicInstrumentSortPriceAsc)
+	expectDesc := sort3181Order(fx, expectPrice, PublicInstrumentSortPriceDesc)
+	require.Equal(t, expectAsc, fx.SortModes[PublicInstrumentSortPriceAsc], "夹具 price_asc 与公式推导不一致")
+	require.Equal(t, expectDesc, fx.SortModes[PublicInstrumentSortPriceDesc], "夹具 price_desc 与公式推导不一致")
+
 	// ── 两个 sort 模式的完整 id 序列 ───────────────────────────────────────
 	responses := make(map[string]sort3047Response, 2)
 	for _, mode := range []string{PublicInstrumentSortPriceAsc, PublicInstrumentSortPriceDesc} {
@@ -354,12 +593,22 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 		t.Errorf("price_desc 序列不符\n got=%v\nwant=%v", descIDs, fx.SortModes[PublicInstrumentSortPriceDesc])
 	}
 
+	// ── 快照不得再决定排序（SNAPSHOT_SORT_LEAK）─────────────────────────────
+	legacyIDs := sort3181Order(fx, sort3181LegacyPrice, PublicInstrumentSortPriceAsc)
+	snapshotDrivesOrder := equalStringSlices(ascIDs, legacyIDs)
+	sort3047Emit(t, "SNAPSHOT_SORT_LEAK", sort3047Bool(snapshotDrivesOrder))
+	if snapshotDrivesOrder {
+		t.Errorf("排序价仍与存量快照 tiers 同序（快照仍在决定排序）legacy=%v", legacyIDs)
+	}
+
 	// ── 三段分段 + 稳定序 + 逐件展示价 ────────────────────────────────────
 	db := testfixtures.GetTestDB(t)
+	sqlPriceSQL, sqlPriceVars := publicInstrumentDisplayPriceYuanSQLWith(discounts)
 	sqlPrice := make(map[string]*float64, len(fx.Rows))
 	for _, row := range fx.Rows {
 		var val *float64
-		require.NoError(t, db.Raw("SELECT ("+publicInstrumentDisplayPriceYuanSQL+")::float8 FROM instruments WHERE id = ?", row.ID).
+		args := append(append([]interface{}{}, sqlPriceVars...), row.ID)
+		require.NoError(t, db.Raw("SELECT ("+sqlPriceSQL+")::float8 FROM instruments WHERE id = ?", args...).
 			Scan(&val).Error, "排序价表达式无法在行 %s 上求值", row.ID)
 		sqlPrice[row.ID] = val
 	}
@@ -434,7 +683,9 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 		}
 	}
 
-	sort3047Emit(t, "CLASS_SPLIT", strconv.Itoa(len(classes)))
+	// CLASS_SPLIT 是布尔断言（三段 0/1/2 是否齐备），CLASS_COUNT 记录段数。
+	sort3047Emit(t, "CLASS_SPLIT", sort3047Bool(len(classes) == 3))
+	sort3047Emit(t, "CLASS_COUNT", strconv.Itoa(len(classes)))
 	sort3047Emit(t, "PRICE_MATCH", sort3047Bool(priceMatch))
 	if len(classes) != 3 {
 		t.Errorf("三段分段必须同时出现 0/1/2，实测 %d 段", len(classes))
@@ -451,11 +702,11 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 		idPrefix64 = "00000000-0000-4000-8000-000000003064" // SN-1
 		idPrefix65 = "00000000-0000-4000-8000-000000003065" // SN-10
 		idHalfUp1  = "00000000-0000-4000-8000-000000003066" // 1.005 → 1.01
-		idHalfUp2  = "00000000-0000-4000-8000-000000003067" // 2.675 → 2.68
+		idHalfUp2  = "00000000-0000-4000-8000-000000003067" // 1.725 × 60% = 1.035 → 1.04
 		idHalfUp3  = "00000000-0000-4000-8000-000000003068" // 1.004 → 1.00
 	)
 
-	// 边界行必须齐备，且 class / display_price_yuan 与计划 §B3 一致。
+	// 边界行必须齐备，且 class / display_price_yuan 与夹具一致。
 	fixtureCasesOK := true
 	expectCase := func(id string, wantSN string, wantClass int, wantPrice *float64) bool {
 		row, ok := rowByID[id]
@@ -476,16 +727,16 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 		}
 		return true
 	}
-	five, twoSixtyEight, one := 5.0, 2.68, 1.0
+	fourFive, oneOhFour, one := 4.5, 1.04, 1.0
 	oneOhOne := 1.01
-	fixtureCasesOK = expectCase(idPrefix64, "SN-1", 0, &five) && fixtureCasesOK
-	fixtureCasesOK = expectCase(idPrefix65, "SN-10", 0, &five) && fixtureCasesOK
+	fixtureCasesOK = expectCase(idPrefix64, "SN-1", 0, &fourFive) && fixtureCasesOK
+	fixtureCasesOK = expectCase(idPrefix65, "SN-10", 0, &fourFive) && fixtureCasesOK
 	fixtureCasesOK = expectCase(idHalfUp1, "SN-015", 0, &oneOhOne) && fixtureCasesOK
-	fixtureCasesOK = expectCase(idHalfUp2, "SN-016", 0, &twoSixtyEight) && fixtureCasesOK
+	fixtureCasesOK = expectCase(idHalfUp2, "SN-016", 0, &oneOhFour) && fixtureCasesOK
 	fixtureCasesOK = expectCase(idHalfUp3, "SN-017", 0, &one) && fixtureCasesOK
 	sort3047Emit(t, "FIXTURE_CASES_OK", sort3047Bool(fixtureCasesOK))
 	if !fixtureCasesOK {
-		t.Errorf("#3056 边界夹具行缺失或取值与计划 §B3 不一致")
+		t.Errorf("#3056 边界夹具行缺失或取值与计划不一致")
 	}
 
 	// 元组稳定序判别位：sn 前缀关系下 `(sn, id)` 元组把 SN-1 排在 SN-10 之前；
@@ -528,7 +779,7 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 	roundOK := true
 	for id, want := range map[string]float64{
 		idHalfUp1: 1.01,
-		idHalfUp2: 2.68,
+		idHalfUp2: 1.04,
 		idHalfUp3: 1.00,
 	} {
 		got := sqlPrice[id]
@@ -581,7 +832,7 @@ func TestPublicInstrumentsPriceSort3047(t *testing.T) {
 			excludedOK = false
 		}
 	}
-	// 分页：pageSize=5 逐页取回，拼接后必须与首屏 50 条口径一致（不重不漏）。
+	// 分页：pageSize=5 逐页取回，拼接后必须与首屏口径一致（不重不漏）。
 	paged := make([]string, 0, len(ascIDs))
 	for page := 1; ; page++ {
 		resp := sort3047Get(t, router, "sort="+PublicInstrumentSortPriceAsc+

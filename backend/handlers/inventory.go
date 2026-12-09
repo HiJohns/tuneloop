@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -395,6 +396,22 @@ func (h *InventoryHandler) GetRentSetting(c *gin.Context) {
 }
 
 // PUT /api/inventory/rent-setting/batch - Batch update rent settings
+//
+// #3183 D3：响应扩展为 `{updated, failed:[{id, reason}]}`，逐条失败原因机器可读；
+// 循环内禁止请求级 `return`（历史缺陷：差额押金非法时中途 400，此前条目已落库且
+// 无法告知是哪一条）。
+//
+// #3183 D2：`pricing_overrides` 改为按键合并（`mergePricingOverrides`），只更新本次
+// 涉及的键；未提及的键（`deposit_reduced`、历史未知键）全部保留。
+//
+// #3193 D1：删除同名键只发生在「本次实际写入」的键上——显式 `overdue_daily_fee > 0`
+// 仍在 override 写同名键，回退（`overdue == 0 && daily_rent > 0`）写入 `pricing` 后
+// 删除同名 override；`daily_rent <= 0` 的「未提及」既不写也不删。显式清空差额押金
+// 仍走 `deposit_reduced_enabled=false` 的列字段语义。
+//
+// 校验判定本身不变（Issue 非目标 5）：`daily_rent <= 0` 视为「未提供」、
+// `overdue_daily_fee == 0` 回退日租、`deposit` 缺省不重算；只有负数金额从「静默写入
+// 脏值」改为「该条 failed[] + 零写入」。
 func (h *InventoryHandler) BatchUpdateRent(c *gin.Context) {
 	var req struct {
 		Items []struct {
@@ -419,6 +436,7 @@ func (h *InventoryHandler) BatchUpdateRent(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
 	updatedCount := 0
+	failed := make([]gin.H, 0)
 
 	for _, item := range req.Items {
 		query := db.WithContext(ctx).Model(&models.Instrument{}).
@@ -428,7 +446,32 @@ func (h *InventoryHandler) BatchUpdateRent(c *gin.Context) {
 		}
 		var instrument models.Instrument
 		if err := query.First(&instrument).Error; err != nil {
-			log.Printf("[WARN] Failed to find instrument %s: %v", item.ID, err)
+			reason := "not_found_or_forbidden"
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				log.Printf("[WARN] Failed to find instrument %s: %v", item.ID, err)
+				reason = "query_failed"
+			}
+			failed = append(failed, gin.H{"id": item.ID, "reason": reason})
+			continue
+		}
+
+		// #3183 D3：金额边界在写入前统一判定，失败该条零写入。
+		// `daily_rent <= 0` 仍视为「未提供」（float64 无法区分 0 与负数，历史语义不变），
+		// 因此不会产生 invalid_daily_rent；其余字段的负数一律拒绝。
+		reason := ""
+		switch {
+		case item.OverdueDailyFee < 0:
+			reason = "invalid_overdue_daily_fee"
+		case item.ShippingFee < 0:
+			reason = "invalid_shipping_fee"
+		case item.Deposit != nil && *item.Deposit < 0:
+			reason = "invalid_deposit"
+		case item.DepositReducedEnabled != nil && *item.DepositReducedEnabled &&
+			(item.DepositReduced == nil || *item.DepositReduced < 0):
+			reason = "invalid_deposit_reduced"
+		}
+		if reason != "" {
+			failed = append(failed, gin.H{"id": item.ID, "reason": reason})
 			continue
 		}
 
@@ -467,10 +510,7 @@ func (h *InventoryHandler) BatchUpdateRent(c *gin.Context) {
 		}
 		if item.DepositReducedEnabled != nil {
 			if *item.DepositReducedEnabled {
-				if item.DepositReduced == nil || *item.DepositReduced < 0 {
-					c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "deposit_reduced must be >= 0 when enabled"})
-					return
-				}
+				// 合法性已在上方判定（invalid_deposit_reduced → 逐条失败）。
 				instrument.DepositReduced = models.ToCentsPtr(item.DepositReduced)
 			} else {
 				instrument.DepositReduced = nil
@@ -487,22 +527,40 @@ func (h *InventoryHandler) BatchUpdateRent(c *gin.Context) {
 		updatedPricing, err := json.Marshal(pricing)
 		if err != nil {
 			log.Printf("[WARN] Failed to marshal pricing for instrument %s: %v", item.ID, err)
+			failed = append(failed, gin.H{"id": item.ID, "reason": "marshal_failed"})
 			continue
 		}
 
-		// Build pricing_overrides so CalculatePricing picks up manual values
-		overrides := map[string]interface{}{}
+		// Build pricing_overrides so CalculatePricing picks up manual values.
+		// #3183 D2：按键合并（本次涉及的键写入，其余键原样保留），不再整体重建；
+		// 历史 override 内容损坏 → 逐条 marshal_failed，绝不静默重建为空对象。
+		//
+		// #3193 D1：回退分支（`overdue == 0 && daily_rent > 0`）把回退值写入
+		// `pricing.overdue_daily_fee`（权威口径），必须同时删除 `pricing_overrides`
+		// 的同名键——读路径 override 优先（`services.CalculatePricing`），否则接口
+		// 返回成功但生效值仍是旧 override，且列表（只读 pricing）与结算互相矛盾。
+		// 与 api.md §5.6.2「写入权威位置即删除同名键」同口径；未提及的键仍全部保留。
+		overrideSet := map[string]interface{}{}
+		overrideRemove := make([]string, 0, 1)
 		if item.DailyRent > 0 {
-			overrides["daily_rent"] = item.DailyRent
+			overrideSet["daily_rent"] = item.DailyRent
 		}
 		if writeDeposit {
-			overrides["deposit"] = pricing["deposit"]
+			overrideSet["deposit"] = pricing["deposit"]
 		}
-		overrides["shipping_fee"] = item.ShippingFee
+		overrideSet["shipping_fee"] = item.ShippingFee
 		if item.OverdueDailyFee > 0 {
-			overrides["overdue_daily_fee"] = item.OverdueDailyFee
+			overrideSet["overdue_daily_fee"] = item.OverdueDailyFee
+		} else if item.DailyRent > 0 {
+			// 回退：显式清理同名 override（`daily_rent <= 0` 的「未提及」既不 set 也不 remove）。
+			overrideRemove = append(overrideRemove, "overdue_daily_fee")
 		}
-		overridesJSON, _ := json.Marshal(overrides)
+		mergedOverrides, mergeErr := mergePricingOverrides(instrument.PricingOverrides, overrideSet, overrideRemove)
+		if mergeErr != nil {
+			log.Printf("[WARN] Failed to merge pricing_overrides for instrument %s: %v", item.ID, mergeErr)
+			failed = append(failed, gin.H{"id": item.ID, "reason": "marshal_failed"})
+			continue
+		}
 
 		// Update database, scoped to user's org
 		updateQuery := db.WithContext(ctx).Model(&models.Instrument{}).
@@ -512,7 +570,7 @@ func (h *InventoryHandler) BatchUpdateRent(c *gin.Context) {
 		}
 		updateFields := map[string]interface{}{
 			"pricing":           string(updatedPricing),
-			"pricing_overrides": string(overridesJSON),
+			"pricing_overrides": mergedOverrides,
 		}
 		if writeDeposit {
 			updateFields["deposit"] = models.ToCentsPtr(item.Deposit)
@@ -522,6 +580,7 @@ func (h *InventoryHandler) BatchUpdateRent(c *gin.Context) {
 		}
 		if err := updateQuery.Updates(updateFields).Error; err != nil {
 			log.Printf("[WARN] Failed to update pricing for instrument %s: %v", item.ID, err)
+			failed = append(failed, gin.H{"id": item.ID, "reason": "update_failed"})
 			continue
 		}
 
@@ -533,6 +592,7 @@ func (h *InventoryHandler) BatchUpdateRent(c *gin.Context) {
 		"message": "success",
 		"data": gin.H{
 			"updated": updatedCount,
+			"failed":  failed,
 		},
 	})
 }

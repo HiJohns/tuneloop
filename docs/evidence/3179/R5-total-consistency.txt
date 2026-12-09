@@ -1,0 +1,20 @@
+# build=1.0.d19c1d6d8ecf # commit=d19c1d6d8ecfdb42470166282a32996e74ed8f25 # dirty=false
+# FIX_REF=d19c1d6d8ecfdb42470166282a32996e74ed8f25
+# #3179 R5：total 与列表同口径（分页）+ 跨租户排除
+# LIST --- PASS: TestPermissionListMembers3179 (1.01s)
+# LIST     --- PASS: TestPermissionListMembers3179/R5_total_consistency (1.01s)
+# LIST PASS
+# LIST ok  	tuneloop-backend/handlers	1.752s
+# go test ./handlers -run 'TestPermissionListMembers3179/R5_total_consistency' exit=0
+# OK R5_TOTAL_P1=3
+# OK R5_LIST_LEN_P1=3
+# OK R5_TOTAL_P2=3
+# OK R5_LIST_LEN_P2=1
+# OK R5_OTHER_TENANT_ROWS=0
+R5_TOTAL_P1=3
+R5_LIST_LEN_P1=3
+R5_TOTAL_P2=3
+R5_LIST_LEN_P2=1
+R5_OTHER_TENANT_ROWS=0
+R5_OK=1
+RESULT: PASS

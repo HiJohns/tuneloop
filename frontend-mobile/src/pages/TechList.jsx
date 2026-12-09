@@ -6,13 +6,17 @@ import { View, Text, Image, ScrollView, Button } from '@tarojs/components'
 import { apiFetch, getToken } from '../services/api'
 import { dialog, env, toWeappRoute } from '../platform'
 import { isStaffRole } from '../utils/role'
-import { htmlToPlainText } from '../utils/content'
+import { summarizePlainText } from '../utils/content'
 import BottomNav from '../components/BottomNav'
 import BottomNavWeapp from '../components-weapp/BottomNav'
 
 // #1976 T2 维修 Tab 首屏 = 师傅列表（样式参照乐器列表）
 // 右上角『我的维修』→ /my-repairs?tab=service（顾客的维修服务单）
 // #2050 角色互斥：本页仅顾客可见（员工进入则跳 /my-repairs）；已移除「维修工单」入口（内部维修工单仅员工）
+
+// #3227 列表卡片：右栏 craft 固定 3 行槽位；简介按句截断至 4 行（56 字留边）。
+const TECH_CRAFT_SLOTS = 3
+const TECH_BIO_MAX_CHARS = 56
 
 function parseExperience(v) {
   if (!v) return []
@@ -89,34 +93,77 @@ export default function TechList() {
           ) : techs.length === 0 ? (
             <Text style={{ fontSize: 13, color: '#A1A1AA' }}>暂无维修师</Text>
           ) : techs.map(t => {
-            const exp = parseExperience(t.experience)
-            const summary = exp.slice(0, 2).map(e => `${e.craft} ${e.years} 年`).join(' · ')
-            const bioText = htmlToPlainText(t.bio) // #2049 bio 为富文本 → 列表取纯文本摘要
+            // #3227 固定 3 行 craft 槽位：数据条数不足时留空槽，卡片高度不得塌陷
+            const exp = parseExperience(t.experience).slice(0, TECH_CRAFT_SLOTS)
+            const craftLines = Array.from({ length: TECH_CRAFT_SLOTS }, (_, i) => (
+              exp[i] ? `${exp[i].craft} ${exp[i].years} 年` : ''
+            ))
+            // #3227 bio 为富文本 → 按句截断纯文本（helper 在 utils/content.js）
+            const bioText = summarizePlainText(t.bio, TECH_BIO_MAX_CHARS)
             const avatar = t.avatar_thumb || t.avatar // #2049 列表用缩略图，无则回退原图
             return (
               <View
                 key={t.technician_id}
-                onClick={() => nav(`/tech-detail?technician_id=${t.technician_id}`)}
+                data-testid="tech-card"
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 12,
-                  backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, marginBottom: 10,
+                  display: 'flex', flexDirection: 'column', gap: 16,
+                  backgroundColor: '#FFFFFF', borderRadius: 12, padding: 16, marginBottom: 10,
                 }}
               >
-                {avatar ? (
-                  <Image src={photoSrc(avatar)} mode="aspectFill" style={{ width: 64, height: 64, borderRadius: 32 }} />
-                ) : (
-                  <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#F4F4F5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontSize: 20, color: '#A1A1AA' }}>师</Text>
+                {/* 上层两栏定高 140（108 头像 + 10 间距 + 22 姓名行）：右栏数据不得撑高卡片 */}
+                <View style={{ display: 'flex', gap: 16, height: 140 }}>
+                  {/* 左：108px 圆形头像 + 姓名 */}
+                  <View style={{ width: 116, flex: '0 0 116px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                    {avatar ? (
+                      <Image
+                        data-testid="tech-avatar-img"
+                        src={photoSrc(avatar)}
+                        mode="aspectFill"
+                        style={{ width: 108, height: 108, borderRadius: 54 }}
+                      />
+                    ) : (
+                      <View
+                        data-testid="tech-avatar-placeholder"
+                        style={{ width: 108, height: 108, borderRadius: 54, backgroundColor: '#F4F4F5', border: '1px solid #D4D4D8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <Text style={{ fontSize: 36, fontWeight: 'bold', color: '#915F38' }}>师</Text>
+                      </View>
+                    )}
+                    <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#18181B', textAlign: 'center', lineHeight: '22px', maxWidth: 116, wordBreak: 'break-all' }}>
+                      {t.name || '维修师'}
+                    </Text>
                   </View>
-                )}
-                <View style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#18181B' }}>{t.name || '维修师'}</Text>
-                  {summary ? <Text style={{ fontSize: 12, color: '#71717A' }}>{summary}</Text> : null}
-                  {bioText ? (
-                    <Text style={{ fontSize: 11, color: '#A1A1AA' }} numberOfLines={1}>{bioText}</Text>
-                  ) : null}
+                  {/* 右：3 行 craft 固定槽位 + 简介（最多 4 行） */}
+                  <View style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                    {craftLines.map((line, i) => (line ? (
+                      <Text
+                        key={`craft-${i}`}
+                        data-testid="tech-craft-slot"
+                        style={{ height: 20, lineHeight: '20px', fontSize: 12, color: '#71717A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                      >{line}</Text>
+                    ) : (
+                      <View key={`craft-${i}`} data-testid="tech-craft-slot-empty" style={{ height: 20 }} />
+                    )))}
+                    {bioText ? (
+                      <Text
+                        data-testid="tech-bio"
+                        style={{ marginTop: 4, maxHeight: 72, fontSize: 11, lineHeight: '18px', color: '#A1A1AA', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical' }}
+                      >{bioText}</Text>
+                    ) : null}
+                  </View>
                 </View>
-                <Text style={{ fontSize: 18, color: '#D4D4D8' }}>›</Text>
+                {/* 唯一可点入口：底部通栏按钮；整卡不可点（#3227 规格 #1 / #6） */}
+                <Button
+                  data-testid="tech-detail-cta"
+                  onClick={() => nav(`/tech-detail?technician_id=${t.technician_id}`)}
+                  style={{
+                    width: '100%', margin: 0, padding: 0, height: 48, lineHeight: '48px', borderRadius: 12,
+                    border: 'none', outline: 'none', backgroundColor: '#915F38',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: 'bold', letterSpacing: '0.5px' }}>维修师详情</Text>
+                </Button>
               </View>
             )
           })}

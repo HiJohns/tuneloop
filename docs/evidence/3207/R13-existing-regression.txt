@@ -1,0 +1,51 @@
+# build=1.0.8b481bb24c72 # commit=8b481bb24c727d00af20986034236e8df8c784f0 # dirty=false
+# FIX_REF=8b481bb24c727d00af20986034236e8df8c784f0
+# #3207 R13：既有用例定向回归（2466 / 3180 / 2849 / 2375 / 2527）
+# 2466 --- PASS: TestSiteTransfer_SameOrg_LocalOnly_2466 (0.09s)
+# 2466 --- PASS: TestSiteTransfer_CrossOrg_Staff_2466 (0.08s)
+# 2466 --- PASS: TestSiteTransfer_CrossOrg_Admin_2466 (0.03s)
+# 2466 --- PASS: TestSiteTransfer_TargetAlreadyMember_2466 (0.09s)
+# 2466 --- PASS: TestSiteTransfer_NewTarget_2466 (0.05s)
+# 2466 --- PASS: TestSiteTransfer_IAMBindFail_NoHalfState_2466 (0.07s)
+# 2466 --- PASS: TestSiteTransfer_TemplateFail_Explicit_2466 (0.03s)
+# 2466 --- PASS: TestSiteTransfer_Readback_2466 (0.04s)
+# 2466 PASS
+# 2466 ok  	tuneloop-backend/handlers	1.412s
+# 2466 regex=TestSiteTransfer_ exit=0
+# 3180 --- PASS: TestSiteTransferAttribution3180R1 (0.03s)
+# 3180 --- PASS: TestSiteTransferAttribution3180R2 (0.03s)
+# 3180 --- PASS: TestSiteTransferAttribution3180R3 (0.03s)
+# 3180 --- PASS: TestSiteTransferAttribution3180R4 (0.03s)
+# 3180 --- PASS: TestSiteTransferAttribution3180R5 (0.09s)
+# 3180 --- PASS: TestSiteTransferAttribution3180R6 (0.03s)
+# 3180 PASS
+# 3180 ok  	tuneloop-backend/handlers	0.937s
+# 3180 regex=TestSiteTransferAttribution3180 exit=0
+# 2849 --- PASS: TestTechnicianScope2849Handlers (1.85s)
+# 2849 --- PASS: TestTechnicianWritePath2849 (1.40s)
+# 2849 PASS
+# 2849 ok  	tuneloop-backend/handlers	4.640s
+# 2849 regex=TestTechnicianScope2849Handlers|TestTechnicianWritePath2849 exit=0
+# 2375 --- PASS: TestUpdateUserRole_2375 (1.65s)
+# 2375 --- PASS: TestUpdateUserRoleForbidden_2375 (1.44s)
+# 2375 --- PASS: TestUpdateUserRoleIAMPayload_2375 (1.09s)
+# 2375 PASS
+# 2375 ok  	tuneloop-backend/handlers	5.580s
+# 2375 regex=TestUpdateUserRoleIAMPayload_2375|TestUpdateUserRole_2375|TestUpdateUserRoleForbidden_2375 exit=0
+# 2527 --- PASS: TestSiteTransferUsesDerivedOrg_2527 (1.31s)
+# 2527 PASS
+# 2527 ok  	tuneloop-backend/handlers	2.368s
+# 2527 regex=TestSiteTransferUsesDerivedOrg_2527 exit=0
+# OK R13_2466_EXIT=0
+# OK R13_3180_EXIT=0
+# OK R13_2849_EXIT=0
+# OK R13_2375_EXIT=0
+# OK R13_2527_EXIT=0
+R13_2466_EXIT=0
+R13_3180_EXIT=0
+R13_2849_EXIT=0
+R13_2375_EXIT=0
+R13_2527_EXIT=0
+# OK R13_OK=1
+R13_OK=1
+RESULT: PASS

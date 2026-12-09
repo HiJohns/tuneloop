@@ -1,0 +1,15 @@
+# build=1.0.2b4b05ef9b82 # commit=2b4b05ef9b8224a96ee6c7595941302fd86b4996 # dirty=false
+first line: <!-- 视觉参考，非产品路由；禁止被源码 import；实现以 Issue 规格表与 docs/spec/ui/ui.md 为准 -->
+archive exists: 1 / header ok: 1
+runtime refs: 0 / plant negative: 1 / home paths: 0
+R8_ARCHIVE_EXISTS=1
+R8_ARCHIVE_HEADER_OK=1
+R8_RUNTIME_REFS=0
+R8_PLANT_NEGATIVE=1
+R8_HOME_PATHS=0
+VERIFY_HIT=44
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

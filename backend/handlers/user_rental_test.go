@@ -121,7 +121,11 @@ func TestGetUserInstrumentDetail(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 20000, response.Code)
 	assert.Equal(t, instrumentID, response.Data["id"])
-	assert.Equal(t, 12.5, response.Data["daily_rent"])
+	// #3202：daily_rent 语义从「存量快照价」翻转为「读时计算的最低档展示价」。
+	// 该夹具无 base_daily_rate，resolveDailyRateCents 回退 pricing.daily_rent=12.5，
+	// 内置 0/20/40% 模板 → 档位 12.5 / 10 / 7.5 → 最低档 7.5。
+	assert.Equal(t, 7.5, response.Data["daily_rent"])
+	// instruments.deposit 为 NULL → CalculatePricing 回退 pricing.deposit=600（手工值权威）。
 	assert.Equal(t, 600.0, response.Data["deposit"])
 }
 

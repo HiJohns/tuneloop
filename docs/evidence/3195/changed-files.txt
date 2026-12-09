@@ -1,0 +1,16 @@
+.gitignore
+AGENTS.md
+README.md
+scripts/multitodo.py
+scripts/verify-3195.sh
+docs/evidence/3195/R1-fresh-clone-prepare.txt
+docs/evidence/3195/R2-fresh-clone-pristine.txt
+docs/evidence/3195/R3-worktree-status.txt
+docs/evidence/3195/R4-readd-resistance.txt
+docs/evidence/3195/R5-symlink-drift.txt
+docs/evidence/3195/R6-multitodo-removed.txt
+docs/evidence/3195/R7-docs.txt
+docs/evidence/3195/changed-files.txt
+docs/evidence/3195/evidence.json
+docs/evidence/3195/plan.md
+docs/evidence/3195/work-summary.md

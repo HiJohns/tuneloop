@@ -1,0 +1,12 @@
+# build=1.0.00293d15a01d # commit=00293d15a01d2d1f488015bd052457f89290e3a8 # dirty=false
+# FIX_REF=00293d15a01d2d1f488015bd052457f89290e3a8
+# GOTOOLCHAIN=go1.25.0
+# #3176 R6：静态残留扫描 — executeAction 内不再把本地 users.id 传给 IAM
+# scan: grep -Fc '<call>(session.UserID' backend/handlers/confirmation_session.go
+# OK R6_BIND_HITS=0
+# OK R6_PERM_HITS=0
+# OK R6_UNBIND_HITS=0
+R6_BIND_HITS=0
+R6_PERM_HITS=0
+R6_UNBIND_HITS=0
+RESULT: PASS

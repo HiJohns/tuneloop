@@ -1,0 +1,19 @@
+# build=1.0.46fb748a7724 # commit=46fb748a77243ed73adaec51c034391c0dc14027 # dirty=false
+# FIX_REF=46fb748a77243ed73adaec51c034391c0dc14027
+# GOTOOLCHAIN=go1.25.0
+# #3170 R5：GET /api/config 能力位 credit_assessment.enabled（停用 false / 启用 true）
+# R5 --- PASS: TestAppConfigCreditAssessment3163 (0.00s)
+# R5 PASS
+# R5 ok  	tuneloop-backend	0.029s
+# R5 guard: TESTS_EXECUTED=1
+# R5 guard: TESTS_PASSED=1
+# R5 guard: TESTS_SKIPPED=0
+# R5 guard: ZERO_CASE_GUARD=PASS
+# R5 guard: GUARD_LOG_MODE=verbose
+# OK R5_DISABLED_FALSE=1
+# OK R5_ENABLED_TRUE=1
+# OK R5_FACE_VERIFY_PRESENT=1
+R5_DISABLED_FALSE=1
+R5_ENABLED_TRUE=1
+R5_FACE_VERIFY_PRESENT=1
+RESULT: PASS

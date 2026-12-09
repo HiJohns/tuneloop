@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3219,
+  "build": "1.0.bc9ef530428a",
+  "commit": "bc9ef530428a9aef5fc02e1270d773a584501f03",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3219.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3219/R1-pair.txt"
+      ],
+      "assert": "`R1_PAIR_PASS_COUNT=2`、`R1_23505_COUNT=0`、`R1_PAIR_OK=1`",
+      "actual": "R1_PAIR_PASS_COUNT=2 R1_23505_COUNT=0 R1_PAIR_OK=1；`--- PASS: TestSiteTransferUsesDerivedOrg_2527` + `--- PASS: TestSiteTransferAttribution3180R4`；VERIFY: PASS (HIT=3 MISS=0 MISMATCH=0)",
+      "expected": "`2` / `0` / `1`（两条顶层用例 PASS，唯一约束冲突 0 次）",
+      "negative": "把 3180 R4 改回直接 `Updates({\"iam_sub\": \"\"})` 后同命令复现 SQLSTATE 23505 → `R1_PAIR_PASS_COUNT` 降为 1、`R1_23505_COUNT` 变为 >=1、`R1_PAIR_OK` 变 0，`RESULT: FAIL`",
+      "negative_result": "fix 前（origin/develop 夹具）同命令实测：`--- FAIL: TestSiteTransferAttribution3180R4`，`user_site_transfer_attribution_3180_test.go:304 ERROR: duplicate key value violates unique constraint \"users_iam_sub_key\" (SQLSTATE 23505)`（2026-12-09 实施中观察，probe 日志未入库）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3219.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3219/R2-helper.txt"
+      ],
+      "assert": "`R2_DIRECT_SECOND_BLANK_CONFLICTS=1`、`R2_SLOT_PARKED=1`、`R2_SLOT_RESTORED=1`、`R2_UNIQUE_INDEX_INTACT=1`、`R2_HELPER_OK=1`",
+      "actual": "R2_DIRECT_SECOND_BLANK_CONFLICTS=1 R2_SLOT_PARKED=1 R2_SLOT_RESTORED=1 R2_UNIQUE_INDEX_INTACT=1 R2_HELPER_OK=1；VERIFY: PASS (HIT=8 MISS=0 MISMATCH=0)",
+      "expected": "全 1（约束真实、停放生效、归还生效、索引未弱化）",
+      "negative": "去掉停放步骤（只置空目标行）→ `R2_SLOT_PARKED` 变 0 且用例在 23505 处失败；把 `users_iam_sub_key` 改成部分索引 → `R2_UNIQUE_INDEX_INTACT` 变 0",
+      "negative_result": "probe（注释掉停放循环后跑 TestEmptyIAMSubSlot3219）实测：`empty_iam_sub_3219_test.go:86: #3219 claim empty iam_sub: claim slot for <uuid>: ERROR: duplicate key value violates unique constraint \"users_iam_sub_key\" (SQLSTATE 23505)`，`--- FAIL: TestEmptyIAMSubSlot3219`（probe 已还原，未入库）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3219.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3219/R3-window.txt"
+      ],
+      "assert": "`R3_TOP_LEVEL_PASS=4`、`R3_23505_COUNT=0`、`R3_WINDOW_OK=1`",
+      "actual": "R3_TOP_LEVEL_PASS=4 R3_23505_COUNT=0 R3_WINDOW_OK=1；2527 R6 / 2527 R10 / 2540 角色映射（6 子用例）/ 3180 R4 全部 PASS；VERIFY: PASS (HIT=11 MISS=0 MISMATCH=0)",
+      "expected": "`4` / `0` / `1`（2527 R10 + 2540 六子用例 + 3180 R4 全部 PASS）",
+      "negative": "2527 R10 改回夹具直接 `IAMSub: \"\"`（永久占槽）→ 2540 第二次空 sub 创建出现 23505，`R3_TOP_LEVEL_PASS` 降为 3、`R3_WINDOW_OK` 变 0",
+      "negative_result": "probe（2527 夹具改回空串 + 移除 UseEmptyIAMSub 调用）实测：`--- FAIL: TestActivateUser2540_RoleMapping`，`user_activate_role_2540_test.go:169 ERROR: duplicate key value violates unique constraint \"users_iam_sub_key\" (SQLSTATE 23505)` ×6（probe 已还原，未入库）",
+      "pass": true
+    }
+  ],
+  "plan_sha256": "0c4e50abb6458e485ad322648ebb3a8f6a99c9a954c1739254d2a05e634da648"
+}

@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "issue": 3176,
+  "build": "1.0.00293d15a01d",
+  "commit": "00293d15a01d2d1f488015bd052457f89290e3a8",
+  "dirty": false,
+  "plan_sha256": "51baf1be0dd5630a0a44885031528860a3ee6e7f852424e6b4d7319092f5f30c",
+  "fix_commits": [
+    "00293d15a01d2d1f488015bd052457f89290e3a8"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3176.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3176/R1-confirm-bind-subject.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）+ 定向用例 PASS",
+      "actual": "R1_STATUS=200; R1_CODE=20000; R1_BIND_SUB=1; R1_BIND_LOCAL=0; R1_PERM_SUB=1; R1_PERM_LOCAL=0; R1_UNBIND=0; R1_SESSION_CONFIRMED=1; R1_USER_ACTIVE=1",
+      "expected": "`R1_STATUS=200`、`R1_CODE=20000`、`R1_BIND_SUB=1`、`R1_BIND_LOCAL=0`、`R1_PERM_SUB=1`、`R1_PERM_LOCAL=0`、`R1_UNBIND=0`、`R1_SESSION_CONFIRMED=1`、`R1_USER_ACTIVE=1`",
+      "negative": "bind/权限位主体出现本地 id，或出现 unbind 调用，或会话未 confirmed → FAIL",
+      "negative_result": "未触发：本地 id ≠ iam_sub 的账号确认成功，bind / customer-permissions 路径主体均为 iam_sub（R1_BIND_SUB=1、R1_PERM_SUB=1），本地 id 计数为 0（R1_BIND_LOCAL=0、R1_PERM_LOCAL=0），成功路径无 unbind（R1_UNBIND=0）。修前同一用例红：R1_BIND_SUB=0、R1_BIND_LOCAL=1（tmp/red-3176-R1.log）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3176.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3176/R2-rollback-unbind-subject.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例 PASS",
+      "actual": "R2_STATUS=500; R2_CODE=50000; R2_UNBIND_SUB=1; R2_UNBIND_LOCAL=0; R2_PURGE=0; R2_SESSION_FAILED=1",
+      "expected": "`R2_STATUS=500`、`R2_CODE=50000`、`R2_UNBIND_SUB=1`、`R2_UNBIND_LOCAL=0`、`R2_PURGE=0`、`R2_SESSION_FAILED=1`",
+      "negative": "回滚 unbind 主体 = 本地 id，或发生 purge，或返回 200 → FAIL",
+      "negative_result": "未触发：权限位 500 触发的回滚 unbind 主体 = iam_sub（R2_UNBIND_SUB=1），本地 id 0 次（R2_UNBIND_LOCAL=0），无 purge/DELETE（R2_PURGE=0），且未返回 200（R2_STATUS=500 / R2_CODE=50000）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3176.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3176/R3-iam-callback-subject.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 定向用例 PASS",
+      "actual": "R3_REDIRECT_FAILED=0; R3_BIND_SUB=1; R3_PERM_SUB=1; R3_SESSION_CONFIRMED=1",
+      "expected": "`R3_REDIRECT_FAILED=0`、`R3_BIND_SUB=1`、`R3_PERM_SUB=1`、`R3_SESSION_CONFIRMED=1`",
+      "negative": "回调入口主体仍为本地 id，或重定向带 `status=failed` → FAIL",
+      "negative_result": "未触发：IAM 回调入口（result=accept）重定向不含 status=failed（R3_REDIRECT_FAILED=0），bind / customer-permissions 主体均为 iam_sub（R3_BIND_SUB=1、R3_PERM_SUB=1）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3176.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3176/R4-equal-and-empty-fallback.txt"
+      ],
+      "assert": "exit 0 + token 值相等 + 两个子例 PASS",
+      "actual": "R4_EQUAL_STATUS=200; R4_EQUAL_SUBJECT_IS_EXPECTED=1; R4_EMPTY_STATUS=200; R4_EMPTY_FALLBACK_LOCAL=1",
+      "expected": "`R4_EQUAL_STATUS=200`、`R4_EQUAL_SUBJECT_IS_EXPECTED=1`、`R4_EMPTY_STATUS=200`、`R4_EMPTY_FALLBACK_LOCAL=1`",
+      "negative": "相等子例主体取值异常，或空 `iam_sub` 子例失败/主体为空 → FAIL",
+      "negative_result": "未触发：相等子例只 bind 共享 id 一次（R4_EQUAL_SUBJECT_IS_EXPECTED=1），空 iam_sub 子例回退本地 id 且成功（R4_EMPTY_STATUS=200、R4_EMPTY_FALLBACK_LOCAL=1），无空串主体。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3176.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3176/R5-regression-existing-suite.txt"
+      ],
+      "assert": "exit 0 + 用例族 PASS",
+      "actual": "R5_EXIT=0",
+      "expected": "`R5_EXIT=0`",
+      "negative": "既有确认流用例被新逻辑打断（非 0）→ FAIL",
+      "negative_result": "未触发：既有确认流 10 个用例（#2540 / #2542 ×4 / #2575 ×2 / #2576 ×2 / 基础 Confirm）全部 PASS，退出码 0（R5_EXIT=0）。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3176.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3176/R6-residual-scan.txt"
+      ],
+      "assert": "exit 0 + 三组命中计数相等",
+      "actual": "R6_BIND_HITS=0; R6_PERM_HITS=0; R6_UNBIND_HITS=0",
+      "expected": "`R6_BIND_HITS=0`、`R6_PERM_HITS=0`、`R6_UNBIND_HITS=0`",
+      "negative": "任一命中 > 0（仍直传本地 id）→ FAIL",
+      "negative_result": "未触发：confirmation_session.go 中三处直传本地 id 的调用式命中数为 0（R6_BIND_HITS=0、R6_PERM_HITS=0、R6_UNBIND_HITS=0）。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3176.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3176/R7-build-compile-smoke.txt"
+      ],
+      "assert": "exit 0 + 两条命令退出码相等",
+      "actual": "R7_BUILD_EXIT=0; R7_SMOKE_EXIT=0",
+      "expected": "`R7_BUILD_EXIT=0`、`R7_SMOKE_EXIT=0`",
+      "negative": "编译或编译冒烟非 0 → FAIL",
+      "negative_result": "未触发：go build ./... 与 go test ./... -run '^$' 编译冒烟退出码均为 0（R7_BUILD_EXIT=0、R7_SMOKE_EXIT=0）。",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05"
+}

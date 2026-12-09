@@ -12,6 +12,7 @@
 #   r6  docs/evidence/2949/R6-scope.txt           变更作用域（只改测试 + 本单脚本）
 #   r7  docs/evidence/2949/R7-gate.txt            pre-ready 门禁
 #   r8  docs/evidence/2949/R8-bind-2879.txt       2879 SEND_STAFF_INVITE 门控夹具（Rev 3 / F7）
+#   selfcheck   只做接线自检（provenance + 合同对账），不跑 go / PG
 #   --dry-run  只打印将执行的命令与环境（不跑测试、不写证据）
 #
 # 口径（Accepted Plan Rev.2）：
@@ -25,12 +26,14 @@
 #   - 重命令（go build/go test）一律经 `~/.config/opencode/scripts/heavy-run.sh` 取 host 锁。
 #   - Provenance（P14/§7）：首行 `# build=1.0.<fix 短码> # commit=<sha> # dirty=<bool>`，
 #     次行 `GENERATED_AT_HEAD=<sha>`；`FIX_REF` 可覆盖（默认 HEAD = 本单 fix commit）。
+#   - #3046/#3212：source scripts/verify-lib.sh；首行 verify_lib_provenance、末行
+#     verify_lib_finish 对账；`selfcheck` 只做接线自检（provenance + 合同对账），不跑 go / PG。
 # =============================================================================
 set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|r8|--dry-run) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|selfcheck|--dry-run) ;;
   *)
     sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
@@ -41,6 +44,15 @@ REPO="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "not a git reposit
 cd "$REPO" || exit 2
 
 ISSUE=2949
+# shellcheck source=scripts/verify-lib.sh
+. "$REPO/scripts/verify-lib.sh"
+
+if [ "$MODE" = "selfcheck" ]; then
+  verify_lib_provenance "$ISSUE" || { echo "SELFCHECK: PROVENANCE_FAILED" >&2; exit 2; }
+  verify_lib_finish "$ISSUE"
+  exit $?
+fi
+
 EVIDENCE_DIR="docs/evidence/$ISSUE"
 CLEANUP_DIR="tmp/verify-$ISSUE"
 mkdir -p "$EVIDENCE_DIR" "$CLEANUP_DIR"
@@ -97,15 +109,7 @@ fail_assert() { printf 'ASSERT_FAIL: %s\n' "$*"; RESULT_FAILED=1; }
 RESULT_FAILED=0
 
 provenance_head() {
-  local dirty=0
-  if [ -n "$(git status --porcelain 2>/dev/null | grep -vE '^\?\?' | head -1)" ]; then
-    dirty=1
-  fi
-  if [ "$dirty" = "1" ]; then
-    printf '# build=1.0.%s # commit=%s # dirty=true\n' "$FIX_SHORT" "$FIX_SHA"
-  else
-    printf '# build=1.0.%s # commit=%s # dirty=false\n' "$FIX_SHORT" "$FIX_SHA"
-  fi
+  FIX_REF="$FIX_SHA" verify_lib_provenance "$ISSUE" || return 2
   printf 'GENERATED_AT_HEAD=%s\n' "$FIX_SHA"
   printf 'BASE_TREE=%s\n' "$BASE_SHA"
   printf 'MODE=%s\n' "$MODE"
@@ -645,8 +649,8 @@ case "$MODE" in
 esac
 
 if [ "$RESULT_FAILED" = "0" ]; then
-  printf '# RESULT: PASS (%s)\n' "$MODE"
-  exit 0
+  verify_lib_finish "$ISSUE"
+  exit $?
 fi
-printf '# RESULT: FAIL (%s)\n' "$MODE"
+verify_lib_result fail
 exit 1

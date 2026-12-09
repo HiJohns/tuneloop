@@ -1,0 +1,21 @@
+# build=1.0.00293d15a01d # commit=00293d15a01d2d1f488015bd052457f89290e3a8 # dirty=false
+# FIX_REF=00293d15a01d2d1f488015bd052457f89290e3a8
+# GOTOOLCHAIN=go1.25.0
+# #3176 R3：IAM 回调入口（result=accept）共用执行层 → 主体 = iam_sub，回执非 failed
+# R3 --- PASS: TestIAMCallback3176BindsIAMSub (0.79s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/handlers	1.462s
+# R3 guard: TESTS_EXECUTED=1
+# R3 guard: TESTS_PASSED=1
+# R3 guard: TESTS_SKIPPED=0
+# R3 guard: ZERO_CASE_GUARD=PASS
+# R3 guard: GUARD_LOG_MODE=verbose
+# OK R3_REDIRECT_FAILED=0
+# OK R3_BIND_SUB=1
+# OK R3_PERM_SUB=1
+# OK R3_SESSION_CONFIRMED=1
+R3_REDIRECT_FAILED=0
+R3_BIND_SUB=1
+R3_PERM_SUB=1
+R3_SESSION_CONFIRMED=1
+RESULT: PASS

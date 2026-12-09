@@ -1,0 +1,16 @@
+# build=1.0.c2f09f6e1371 # commit=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0 # dirty=false
+# FIX_REF=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0
+# #3180 R3：商户直属员工（无 site_members）设网点仍成功
+# R3 --- PASS: TestSiteTransferAttribution3180R3 (0.17s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/handlers	1.537s
+# go test ./handlers -run '^TestSiteTransferAttribution3180R3$' exit=0
+# OK R3_HTTP=200
+R3_HTTP=200
+# OK R3_UNBIND_ORG_MERCHANT=1
+R3_UNBIND_ORG_MERCHANT=1
+# OK R3_SITE_ROW=1
+R3_SITE_ROW=1
+# OK R3_OK=1
+R3_OK=1
+RESULT: PASS
