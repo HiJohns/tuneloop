@@ -225,9 +225,11 @@ func setup2527(t *testing.T) fixture2527 {
 
 	// R10：可见（tenant 命中）但归属缺失且从未激活（iam_sub 为空）——激活必须先拒绝，
 	// 不得创建绑不上组织的 IAM 用户。
+	// #3219：空 iam_sub 是全局唯一槽位，夹具不再永久占用（用可辨识非空 sub），
+	// 由用例内 testfixtures.UseEmptyIAMSub 显式取槽并在结束时归还。
 	f.activatable = uuid.New().String()
 	require.NoError(t, db.Create(&models.User{
-		ID: f.activatable, IAMSub: "", TenantID: f.tid, OrgID: nilUUIDLiteral,
+		ID: f.activatable, IAMSub: testfixtures.UniqueIAMSub("act2527"), TenantID: f.tid, OrgID: nilUUIDLiteral,
 		Username: "act2527", Name: "待激活无归属成员", Email: "act2527@example.com",
 		Role: "merchant_staff", Status: "pending",
 	}).Error)
@@ -538,6 +540,9 @@ func TestNeighborPathsNoNilUUID_2527(t *testing.T) {
 	batchUnbinds := fake.unbindCalls()
 	skipped := ids2527(t, delResp.data, "skipped_no_attribution")
 	batchNil := fake.nilUUIDOrgCalls()
+
+	// #3219：空 sub 槽位在用例内显式取用（先停放同包其它遗留行），用例结束自动归还。
+	testfixtures.UseEmptyIAMSub(t, database.GetDB(), f.activatable)
 
 	activateResp := serve2527(t, r, http.MethodPost, "/users/"+f.activatable+"/activate", nil)
 	activateCalls := 0
