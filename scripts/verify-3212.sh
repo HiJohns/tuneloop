@@ -18,10 +18,13 @@
 #           → SELFCHECK_NEG_NONZERO
 #   r3  docs/evidence/3212/R3-contract-2949.txt
 #       #2949 原合同仍可对账（不重跑 r1–r8 业务模式）：
-#         * VERIFY_HIT / VERIFY_MISS / VERIFY_MISMATCH（contract-tokens --verify）
+#         * CONTRACT2949_HIT / CONTRACT2949_MISS / CONTRACT2949_MISMATCH
+#           （contract-tokens --verify；Rev 2 改名，避免与 lib 摘要保留名撞名）
 #         * EXISTING_PROV / EXISTING_RESULT（8 份既有产物首行 provenance / 末行 RESULT）
+#         * RESERVED_TOKEN_CLASH（本单合同段不得取用 lib 摘要保留名）
 #         * 负例（真实执行）：docs/evidence/2949 的 tmp/ 副本删掉一条合同 token 后
-#           对账必须转红 → DRIFT_DETECTED
+#           对账必须转红 → DRIFT_DETECTED；合同段注入保留名后
+#           RESERVED_TOKEN_CLASH_NEG=1（证明该不变量不是恒定 0）
 #   r4  docs/evidence/3212/R4-negative.txt
 #       守卫负例（红→绿）：临时删掉 tracked 文件里的 verify-lib.sh 行 → 守卫必须判红
 #       并点名该文件；`trap` + `git checkout --` 恢复后守卫必须回绿
@@ -207,9 +210,11 @@ run_r3() {
   bash "$CONTRACT_TOKENS" --plan "$PLAN_2949" --issue 2949 --verify > "$WORK/verify.txt" 2>&1 || rc=$?
   cat "$WORK/verify.txt"
   printf 'VERIFY_EXIT=%s\n' "$rc"
-  emit VERIFY_HIT "$(tok VERIFY_HIT "$WORK/verify.txt")"
-  emit VERIFY_MISS "$(tok VERIFY_MISS "$WORK/verify.txt")"
-  emit VERIFY_MISMATCH "$(tok VERIFY_MISMATCH "$WORK/verify.txt")"
+  # Rev 2：三条测量改名，避免与本 runner 自己的 lib 摘要（VERIFY_HIT/MISS/...）撞名。
+  # token 的唯一源仍是 #2949 计划对账输出，不在此处硬编码取值。
+  emit CONTRACT2949_HIT "$(tok VERIFY_HIT "$WORK/verify.txt")"
+  emit CONTRACT2949_MISS "$(tok VERIFY_MISS "$WORK/verify.txt")"
+  emit CONTRACT2949_MISMATCH "$(tok VERIFY_MISMATCH "$WORK/verify.txt")"
 
   local f prov=0 res=0
   printf '# --- existing artifacts: first/last line shape ---\n'
@@ -227,6 +232,25 @@ run_r3() {
   done
   emit EXISTING_PROV "$prov"
   emit EXISTING_RESULT "$res"
+
+  # Rev 2 静态不变量：本单合同段不得取用 lib 摘要保留名
+  # （verify_lib_finish 无条件打印 VERIFY_HIT/MISS/MISMATCH/MANUAL，
+  #  contract-tokens 会把同名 token 的全部取值并集判等 → 必须换限定名）。
+  local reserve_re='VERIFY_(HIT|MISS|MISMATCH|MANUAL)=[0-9]+'
+  local contract_sec="$WORK/contract-section.txt" clash=0
+  awk '/^###[[:space:]]+Evidence Contract/{f=1;next} f&&/^###?[[:space:]]/{exit} f' \
+    docs/evidence/3212/plan.md > "$contract_sec"
+  clash="$(grep -oE "$reserve_re" "$contract_sec" 2>/dev/null | wc -l | tr -d ' ')"
+  emit RESERVED_TOKEN_CLASH "${clash:-0}"
+
+  # 负例：同一扫描对「合同段注入保留名」的副本必须给出 1（证明不是恒定 0）。
+  local negplan="$WORK/plan-reserved-neg.md" negsec="$WORK/contract-section-neg.txt" clash_neg=0
+  awk '{print} /^###[[:space:]]+Evidence Contract/{print "VERIFY_HIT=38"}' \
+    docs/evidence/3212/plan.md > "$negplan"
+  awk '/^###[[:space:]]+Evidence Contract/{f=1;next} f&&/^###?[[:space:]]/{exit} f' \
+    "$negplan" > "$negsec"
+  clash_neg="$(grep -oE "$reserve_re" "$negsec" 2>/dev/null | wc -l | tr -d ' ')"
+  printf 'RESERVED_TOKEN_CLASH_NEG=%s\n' "${clash_neg:-0}"
 
   # 负例（真实执行）：tmp 副本删掉一条合同 token → 对账必须转红。
   # 被删的 token 从 #2949 计划的 R1 合同行里取（token 的唯一源是计划，禁止在 runner
