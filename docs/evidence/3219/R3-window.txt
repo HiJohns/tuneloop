@@ -1,0 +1,22 @@
+# build=1.0.bc9ef530428a # commit=bc9ef530428a9aef5fc02e1270d773a584501f03 # dirty=false
+# FIX_REF=bc9ef530428a9aef5fc02e1270d773a584501f03
+# #3219 R3：更宽顺序窗口（2527 R6/R10 → 2540 六子用例 → 3180 R4）空槽不跨用例泄漏
+# WINDOW --- PASS: TestSiteTransferUsesDerivedOrg_2527 (1.91s)
+# WINDOW --- PASS: TestNeighborPathsNoNilUUID_2527 (1.51s)
+# WINDOW --- PASS: TestActivateUser2540_RoleMapping (0.19s)
+# WINDOW     --- PASS: TestActivateUser2540_RoleMapping/site_member (0.06s)
+# WINDOW     --- PASS: TestActivateUser2540_RoleMapping/site_admin (0.04s)
+# WINDOW     --- PASS: TestActivateUser2540_RoleMapping/legacy_empty (0.03s)
+# WINDOW     --- PASS: TestActivateUser2540_RoleMapping/customer (0.03s)
+# WINDOW     --- PASS: TestActivateUser2540_RoleMapping/unknown (0.01s)
+# WINDOW     --- PASS: TestActivateUser2540_RoleMapping/platform_namespace_admin (0.01s)
+# WINDOW --- PASS: TestSiteTransferAttribution3180R4 (0.04s)
+# WINDOW PASS
+# WINDOW ok  	tuneloop-backend/handlers	5.015s
+# go test ./handlers -run 'TestSiteTransferUsesDerivedOrg_2527|TestNeighborPathsNoNilUUID_2527|TestActivateUser2540_RoleMapping|TestSiteTransferAttribution3180R4' exit=0
+# OK R3_TOP_LEVEL_PASS=4
+# OK R3_23505_COUNT=0
+R3_TOP_LEVEL_PASS=4
+R3_23505_COUNT=0
+R3_WINDOW_OK=1
+RESULT: PASS

@@ -1,0 +1,14 @@
+# build=1.0.bc9ef530428a # commit=bc9ef530428a9aef5fc02e1270d773a584501f03 # dirty=false
+# FIX_REF=bc9ef530428a9aef5fc02e1270d773a584501f03
+# #3219 R1：Issue 最小复现顺序（2527 先 → 3180 R4 后）不再出现 23505
+# PAIR --- PASS: TestSiteTransferUsesDerivedOrg_2527 (0.90s)
+# PAIR --- PASS: TestSiteTransferAttribution3180R4 (0.03s)
+# PAIR PASS
+# PAIR ok  	tuneloop-backend/handlers	1.856s
+# go test ./handlers -run 'TestSiteTransferUsesDerivedOrg_2527|TestSiteTransferAttribution3180R4' exit=0
+# OK R1_PAIR_PASS_COUNT=2
+# OK R1_23505_COUNT=0
+R1_PAIR_PASS_COUNT=2
+R1_23505_COUNT=0
+R1_PAIR_OK=1
+RESULT: PASS
