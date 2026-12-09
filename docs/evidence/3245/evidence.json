@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "issue": 3245,
+  "build": "1.0.c872ee853537",
+  "commit": "c872ee8535375dc58b72747e2046ae6ba506f133",
+  "dirty": false,
+  "plan_sha256": "eb16711986acd80a5a9bf57def39be9f62aa1289eae2d6491d88fd12747f4641",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3245.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3245/R1-protocol-proof.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `EXT3245_UNTYPED_FAILS=1`、`EXT3245_CAST_OK=1`、`SIMPLE3245_UNTYPED_OK=1`、`EXT3245_TEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "EXT3245_CAST_OK=1 EXT3245_PG_MODE=cache_statement EXT3245_TEST_EXIT=0 EXT3245_UNTYPED_FAILS=1 GENERATED_AT_HEAD=c872ee8535375dc58b72747e2046ae6ba506f133 SIMPLE3245_UNTYPED_OK=1 VERIFY_HIT=12 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "`EXT3245_UNTYPED_FAILS=1` 与 `SIMPLE3245_UNTYPED_OK=1` 同时成立（成对断言）",
+      "negative": "把 helper 换成全局 simple 池 → `EXT3245_UNTYPED_FAILS` 变 `0`",
+      "negative_result": "红证明成立：扩展协议连接上同一未类型化值槽报 `failed to encode args[2]: unable to encode 0 into text format for text (OID 25)`（EXT3245_UNTYPED_FAILS=1），而 TestMain 的 simple 档全局池上同一 SQL 成功（SIMPLE3245_UNTYPED_OK=1）；helper 若退回 simple 池，前者立刻变 0。",
+      "provenance": "# build=1.0.c872ee853537 # commit=c872ee8535375dc58b72747e2046ae6ba506f133 # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3245.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3245/R2-existing-suites.txt"
+      ],
+      "assert": "exit 0；token `SIMPLE3047_TEST_EXIT=0`、`EXT3244_TEST_EXIT=0`、`EXT3244_PG_MODE_CACHE_STATEMENT=1`；末行 `RESULT: PASS`",
+      "actual": "EXT3244_PG_MODE_CACHE_STATEMENT=1 EXT3244_TEST_EXIT=0 EXT_EMPTY_OK=1 EXT_NONEMPTY_OK=1 EXT_UNTYPED_FAILS=1 GENERATED_AT_HEAD=c872ee8535375dc58b72747e2046ae6ba506f133 HANDLER_ASC_OK=1 HANDLER_DESC_OK=1 HANDLER_UNTYPED_FAILS=1 HANDLER_USER_OK=1 HANDLER_USER_TOTAL=14 SIMPLE3047_TEST_EXIT=0 SQL_CAST_OK=1 SQL_EMPTY_OK=1 TEST_PG_MODE=cache_statement VERIFY_HIT=12 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "`SIMPLE3047_TEST_EXIT=0` 与 `EXT3244_TEST_EXIT=0`",
+      "negative": "收敛时改坏 #3244 断言 → `EXT3244_TEST_EXIT` 非 `0`",
+      "negative_result": "未触发：helper 收敛后 #3244 的三个扩展档用例全部通过（EXT3244_TEST_EXIT=0），并仍输出 `TEST_PG_MODE=cache_statement`（档位未被降级）与 `EXT_UNTYPED_FAILS=1`（红证明仍有效）；#3047 在 simple 档仍通过。",
+      "provenance": "# build=1.0.c872ee853537 # commit=c872ee8535375dc58b72747e2046ae6ba506f133 # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3245.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3245/R3-helper-contract.txt"
+      ],
+      "assert": "exit 0；token `HELPER_FATAL_ON_CONNECT_FAIL=1`、`HELPER_SKIP_COUNT=0`、`HELPER_SHARED_BY_3244=1`",
+      "actual": "GENERATED_AT_HEAD=c872ee8535375dc58b72747e2046ae6ba506f133 HELPER_DSN_DUP_SITES=0 HELPER_FATAL_ON_CONNECT_FAIL=1 HELPER_SHARED_BY_3244=1 HELPER_SKIP_COUNT=0 VERIFY_HIT=12 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "`HELPER_SKIP_COUNT=0`",
+      "negative": "helper 改为 `t.Skip` → `HELPER_SKIP_COUNT` 非 `0`",
+      "negative_result": "静态反向可判定：把 `t.Fatalf` 换成 `t.Skip`（去掉注释后仍有调用）会使 HELPER_SKIP_COUNT 变 1、HELPER_FATAL_ON_CONNECT_FAIL 变 0；测试文件若重新自拼 DSN，HELPER_DSN_DUP_SITES 会大于 0 使 HELPER_SHARED_BY_3244 变 0。",
+      "provenance": "# build=1.0.c872ee853537 # commit=c872ee8535375dc58b72747e2046ae6ba506f133 # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3245.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3245/R4-doc.txt"
+      ],
+      "assert": "exit 0；token `DOC_EXTENDED_MODE_MENTION=1`、`DOC_ILLEGAL_LITERAL_NOTE=1`",
+      "actual": "DOC_EXTENDED_MODE_MENTION=1 DOC_ILLEGAL_LITERAL_NOTE=1 GENERATED_AT_HEAD=c872ee8535375dc58b72747e2046ae6ba506f133 VERIFY_HIT=12 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "`DOC_ILLEGAL_LITERAL_NOTE=1`",
+      "negative": "文档只写 `extended` 不写合法值 → `DOC_EXTENDED_MODE_MENTION` 变 `0`",
+      "negative_result": "反向可判定：删除 `default_query_exec_mode=cache_statement` 段落会使 DOC_EXTENDED_MODE_MENTION 变 0；删除「`extended` 不是合法字面值」反例行会使 DOC_ILLEGAL_LITERAL_NOTE 变 0。",
+      "provenance": "# build=1.0.c872ee853537 # commit=c872ee8535375dc58b72747e2046ae6ba506f133 # dirty=false",
+      "pass": true
+    }
+  ]
+}
