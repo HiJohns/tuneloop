@@ -37,7 +37,8 @@ DAEMON="$REPO/scripts/wait-confirm-daemon.sh"
 [ -f "$DAEMON" ] || { echo "ERROR:daemon not found: $DAEMON" >&2; exit 2; }
 [ -n "$INTERVAL" ] || usage
 
-LINE="$INTERVAL . \$HOME/.local/state/opencode/watchers.env 2>/dev/null; cd $REPO && WAIT_CONFIRM_STATE_DIR=$STATE_DIR bash scripts/wait-confirm-daemon.sh --apply >> $STATE_DIR/daemon.log 2>&1 $MARKER"
+CRON_PATH="/home/coder/.nvm/versions/node/v22.23.5/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin"
+LINE="$INTERVAL . \$HOME/.local/state/opencode/watchers.env 2>/dev/null; PATH=$CRON_PATH:\$PATH; cd $REPO && WAIT_CONFIRM_STATE_DIR=$STATE_DIR bash scripts/wait-confirm-daemon.sh --apply >> $STATE_DIR/daemon.log 2>&1 $MARKER"
 
 case "$MODE" in
   print)
