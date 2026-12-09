@@ -17,7 +17,8 @@ package handlers
 //     其他 IAM 失败 → 502；本地提交失败 → 500 且不静默（事务外审计）。
 //
 // 执行顺序固定为：鉴权 → 员工守卫 → 请求体 → confirm_text → 载入本地行 →
-// 进行中订单 → 未结清账单 → 二次确认 → 唯一一次 IAM 写 + 终态复核 → 本地事务。
+// 进行中订单 → 未结清账单 → 凭据频控（#3214）→ 二次确认 → 唯一一次 IAM 写 +
+// 终态复核 → 本地事务。
 
 import (
 	"crypto/rand"
@@ -270,7 +271,22 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 
 	iam := h.iamDeps()
 
-	// 8. Second factor (D2): a WeChat binding is itself a credential; accounts
+	// 8. Credential-attempt throttle (#3214). The gate sits after the business
+	// blockers (40921/40922 keep their priority, D9) and only when the request
+	// actually carries a password: the WeChat-bound path spends no attempt.
+	password := strings.TrimSpace(req.Password)
+	accountKey := passwordAttemptAccountKey(accountCancelLoginIdentifier(user))
+	clientIP := c.ClientIP()
+	if password != "" {
+		if decision := authPasswordThrottle.check(accountKey, clientIP); !decision.Allowed {
+			log.Printf("[AuthThrottle] account cancel blocked dimension=%s account=%s ip=%s retry_after=%s",
+				decision.Dimension, authThrottleAccountLabel(accountKey), clientIP, decision.RetryAfter)
+			writeAuthAttemptThrottleResponse(c, decision)
+			return
+		}
+	}
+
+	// 9. Second factor (D2): a WeChat binding is itself a credential; accounts
 	// without one must prove knowledge of the password.
 	openid, err := iam.ResolveUserOpenid(iamSub)
 	if err != nil {
@@ -280,7 +296,6 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		c.JSON(http.StatusBadGateway, gin.H{"code": 50000, "message": "注销失败，请稍后再试"})
 		return
 	}
-	password := strings.TrimSpace(req.Password)
 	if password == "" && openid == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "请输入登录密码以确认注销"})
 		return
@@ -289,6 +304,8 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 	if password != "" {
 		if err := iam.VerifyPassword(accountCancelLoginIdentifier(user), password); err != nil {
 			if errors.Is(err, errAccountCancelBadPassword) {
+				// #3214 D5: only "IAM rejected the password" counts.
+				authPasswordThrottle.recordFailure(accountKey, clientIP)
 				c.JSON(http.StatusConflict, gin.H{"code": 40923, "message": "注销确认失败，请重新输入密码"})
 				return
 			}
@@ -297,9 +314,11 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 			return
 		}
 		hasCredential = true
+		// #3214 D6: a verified password clears the account bucket.
+		authPasswordThrottle.recordSuccess(accountKey)
 	}
 
-	// 9. The single IAM write (D3): terminal status + unbind + token revocation.
+	// 10. The single IAM write (D3): terminal status + unbind + token revocation.
 	//
 	// The random password is only ever used for this one call — it is never
 	// logged, never audited and never returned (D13). Its only purpose is to make
@@ -369,7 +388,7 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 		log.Printf("[AccountCancel] IAM write succeeded but status read-back unavailable iam_sub=%s: %v", iamSub, verifyErr)
 	}
 
-	// 10. Local transaction: soft-delete + invalidate pending face batches + audit.
+	// 11. Local transaction: soft-delete + invalidate pending face batches + audit.
 	faceBatchesRejected := 0
 	cancelledAt := time.Now()
 	details := map[string]interface{}{

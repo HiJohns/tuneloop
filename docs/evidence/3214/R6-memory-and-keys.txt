@@ -1,0 +1,12 @@
+# build=1.0.c87f0440606a # commit=c87f0440606aec04297209a106bb93e7a6f5cf22 # dirty=false
+# R6 --- PASS: TestAuthThrottleMemoryBoundAndKeyNormalization3214 (0.00s)
+# R6 PASS
+# R6 ok  	tuneloop-backend/handlers	0.655s
+R6_MAX_ENTRIES=3
+R6_LEN_AFTER_FIVE=3
+R6_LEN_AFTER_EXPIRY=1
+R6_EXPIRED_PURGED=1
+R6_KEY_NORMALIZED=1
+R6_EMPTY_KEY_DISTINCT=1
+R6_OK=1
+RESULT: PASS

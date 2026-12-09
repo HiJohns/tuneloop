@@ -799,6 +799,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | 无微信绑定的账户缺 `password` | 400 | `40002` | `{message:"请输入登录密码以确认注销"}` |
 | 存在进行中订单 | 409 | `40921` | `{reason:"active_orders", count, orders:[{id, order_no, status}]}` |
 | 存在未结清账单 | 409 | `40922` | `{reason:"unsettled_bills", count, items:[{type, order_id, amount, status}]}` |
+| 密码连续失败达阈值（凭据频控，见 §2.4.3） | 429 | `42900` | `{reason:"too_many_attempts", dimension:"account"\|"ip", retry_after_seconds}`，并发 `Retry-After` 头 |
 | 二次确认失败（密码不正确） | 409 | `40923` | `{message:"注销确认失败，请重新输入密码"}` |
 | IAM 拒绝终止（`403` 无活跃组织关系 / `404`，**不可重试**） | 409 | `40924` | `{reason:"iam_forbidden", message:"注销需要人工协助，请联系客服处理"}` |
 | IAM 终态写入失败或写后复核未达终态（本地零变更，可重试） | 502 | `50000` | `{message:"注销失败，请稍后再试"}` |
@@ -819,6 +820,48 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 **注销后行为**：旧 token 在下一个请求被中间件拦为 `40106`（IAM `status=deleted`）；微信绑定已清零，重新登录按全新用户注册处理（端到端「同手机/邮箱/用户名重新注册成功」依赖 IAM 侧 `CreateUser` 唯一性收口，见 HiJohns/beaconiam#530）。
 
 **已知限制**：IAM `user_org_relations.is_active` 仍为 `true`（成员列表展示侧残留，不构成登录或复活通道），收敛单 HiJohns/beaconiam#531；没有任何组织关系的账户在当前 IAM 下会因 `403 user not in scope` 返回 `40924`，需人工处置。
+
+#### 2.4.3 凭据尝试频控（`POST /api/auth/login` 与注销二次确认共用口径，#3214）
+
+全仓只有两个入口用 password grant 校验用户密码：`POST /api/auth/login`（账密登录）与本节注销端点的密码二次确认。二者共用同一套**进程内**失败计数，避免攻击者在一个端点免费试错后再打另一个端点。
+
+**响应**（被限流时；两个端点一致）：
+
+```
+HTTP/1.1 429 Too Many Requests
+Retry-After: <整数秒>
+
+{"code":42900,"message":"操作过于频繁，请稍后再试",
+ "data":{"reason":"too_many_attempts","dimension":"account"|"ip","retry_after_seconds":<整数秒，>=1>}}
+```
+
+- `dimension` 是**首先**触发的维度（先判账号，再判 IP）。
+- 被限流时**不调用 IAM**（登录不发密码授权请求、注销不调 `VerifyPassword`），本地 DB 写 0 次、审计 0 行。
+- 不复用 `40923`：`40923` 的语义是「密码不正确，可立即重试」，与「必须等待」互斥。
+- 注销端点的位置：`confirm_text` 校验与 `40921`/`40922` 业务阻断**之后**（业务阻断保持优先），且**仅当请求带 `password`** 时判定——微信绑定免密码路径不消耗额度。
+
+**计数口径**：
+
+| 维度 | 键 | 计数时机 | 清零 |
+|---|---|---|---|
+| 账号 | `acct:sha256(lower(trim(identifier)))`，identifier = 实际送进 IAM 密码授权的字符串（登录 = `identifier`；注销 = username → phone → email → `iam_sub`） | 仅 IAM 判「密码无效」（HTTP 401 / 注销 `40923`）；403 未激活、410 命名空间停用、传输错误、502 **不计** | 登录成功 / 注销二次确认成功 → 清该账号桶 |
+| IP | `ip:<c.ClientIP()>` | 同上 | **成功不清 IP 桶**（防止用已知正确凭据重置 IP 预算） |
+
+达到 `AUTH_THROTTLE_ACCOUNT_MAX`（或 `AUTH_THROTTLE_IP_MAX`）后，下一次请求即被拒绝并写入冷却截止时间；冷却到期自动清零重新计数。键只存 sha256 摘要，不存明文 identifier / 邮箱 / 手机号。
+
+**配置项与默认值**（启动时读取一次，改配置需重启；非法值回落默认并打 `WARN` 日志）：
+
+| 变量 | 默认值 | 语义 |
+|---|---|---|
+| `AUTH_THROTTLE_ACCOUNT_MAX` | `5` | 单账号窗口内允许的失败次数 |
+| `AUTH_THROTTLE_ACCOUNT_COOLDOWN_SECONDS` | `900` | 账号维度冷却（秒） |
+| `AUTH_THROTTLE_IP_MAX` | `30` | 单 IP 窗口内允许的失败次数 |
+| `AUTH_THROTTLE_IP_COOLDOWN_SECONDS` | `300` | IP 维度冷却（秒） |
+| `AUTH_THROTTLE_WINDOW_SECONDS` | `900` | 计数窗口（秒） |
+| `AUTH_THROTTLE_MAX_ENTRIES` | `20000` | 内存条目上限（超出先删过期项，仍超则淘汰最旧） |
+| `AUTH_THROTTLE_DISABLED` | `false` | `true` = 全部放行（运维回退开关） |
+
+**已知限制**：状态是**进程内内存**——重启清零、多实例不共享、不跨服务；权威的跨服务账号锁定由 HiJohns/beaconiam#532 承担。IP 维度沿用 gin 默认信任全部代理，`X-Forwarded-For` 可被伪造，因此**账号维度是主控制，IP 维度是尽力而为**。前端（S2 = #3169）需按 429 渲染「操作过于频繁，请稍后再试」与剩余秒数。
 
 ---
 
@@ -3324,6 +3367,37 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ---
 
 ## 六、订单模块
+
+### 6.0 顾客端乐器浏览（#3204）
+
+**接口**: `GET /api/user/instruments`
+
+**鉴权/作用域**: `authRequired` 组（需要租户上下文）。结果恒按 `tenant_id = <当前租户> AND stock_status = 'available'` 收窄，任何筛选参数都只在**该作用域内**叠加（OR 条件必须整体加括号，禁止把租户/状态作用域短路）。
+
+**Query 参数**:
+
+| 参数 | 类型 | 必填 | 语义 |
+|------|------|:---:|------|
+| `level_id` | UUID | 否 | 乐器级别筛选（**主用**，PC 顾客端列表发送的参数）。与 `level` 同时给出时以 `level_id` 为准 |
+| `level` | UUID | 否 | 历史参数（兼容保留），语义同 `level_id` |
+| `search` | string | 否 | 关键词包含匹配，命中 `instruments.sn`、`instrument_properties.property_name='品牌'`、`instrument_properties.property_name='型号'` 三处（大小写不敏感、`%`/`_` 按字面通配符处理）。`strings.TrimSpace` 后为空 = 未筛选 |
+| `category_id` | UUID | 否 | 分类筛选（本单不改校验口径） |
+| `site_id` | UUID | 否 | 网点筛选（本单不改校验口径） |
+| `status` | string | 否 | `instruments.status` 精确匹配 |
+| `sort` | string | 否 | `price`（默认，展示价与排序键同源）/ `distance` / `rating` |
+| `page` | int | 否 | 默认 1 |
+| `pageSize` | int | 否 | 默认 20（服务端钳制上限） |
+
+**错误码**:
+
+| 场景 | HTTP | code | 说明 |
+|------|:---:|:---:|------|
+| `level_id` / `level` 不是合法 UUID | 400 | `40002` | 消息固定「级别筛选参数不合法」；**fail-closed**，禁止静默忽略筛选后返回全量 |
+| 其他参数非法（`site_id` / `category_id`） | — | — | 不在本接口契约内（统一参数校验另立 Issue） |
+
+**响应金额口径**: `daily_rent` / `weekly_rent` / `monthly_rent` / `deposit` 均为**读时计算**结果（#3202 口径），不是 `instruments.pricing` 快照；详情页「确认租赁」的金额唯一来源是 §8.12 `POST /api/rental/calculate`（分字段经前端 `formatCents` 展示），页面不得自造「日租 × 天数」公式。
+
+**下单天数口径（#1762）**: 前端提交 `rent_days`，服务端权威重算 `end_date = start_date + (rent_days − 1)`，即「弹窗写 N 天 = 实收 N 天」。
 
 ### 6.1 预计算首期费用
 

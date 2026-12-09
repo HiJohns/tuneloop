@@ -1,0 +1,11 @@
+# build=1.0.c87f0440606a # commit=c87f0440606aec04297209a106bb93e7a6f5cf22 # dirty=false
+# R3 --- PASS: TestAuthThrottleIPDimension3214 (1.29s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/handlers	3.087s
+R3_BLOCKED_HTTP=429
+R3_BLOCKED_CODE=42900
+R3_VERIFY_CALLS=2
+R3_ACCOUNT_BUCKET_CLEAR=1
+R3_OK=1
+R3_BLOCKED_DIMENSION=ip
+RESULT: PASS

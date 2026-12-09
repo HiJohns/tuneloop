@@ -154,7 +154,15 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 
 	categoryID := c.Query("category_id")
 	siteID := c.Query("site_id")
-	level := c.Query("level")
+	// #3204: the PC user-facing list sends `level_id`; `level` stays accepted for
+	// backward compatibility. When both are present `level_id` wins (docs/spec/api
+	// §6.0). A non-UUID value fails closed instead of silently returning the whole
+	// catalogue — a silent ignore is what hid the parameter drift this Issue fixes.
+	levelParam := c.Query("level_id")
+	if levelParam == "" {
+		levelParam = c.Query("level")
+	}
+	search := strings.TrimSpace(c.Query("search"))
 	status := c.Query("status")
 	sort := c.DefaultQuery("sort", "price")
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
@@ -171,8 +179,27 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 	if siteID != "" {
 		query = query.Where("site_id = ?", siteID)
 	}
-	if level != "" {
-		query = query.Where("level_id = ?", level)
+	if levelParam != "" {
+		if _, err := uuid.Parse(levelParam); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "级别筛选参数不合法"})
+			return
+		}
+		query = query.Where("level_id = ?", levelParam)
+	}
+	// #3204: `search` matches instruments.sn plus the 品牌 / 型号 dynamic
+	// properties (instruments.brand / instruments.model were removed from the
+	// model — see models.go). The whole OR group is wrapped in one pair of
+	// parentheses: an ungrouped OR would short-circuit the tenant/stock-status
+	// scope above into a cross-tenant leak (#688). Same SQL shape as
+	// inventory.go (#2316).
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where(`(sn ILIKE ?
+			OR EXISTS (SELECT 1 FROM instrument_properties ip
+				WHERE ip.instrument_id = instruments.id AND ip.property_name = ? AND ip.value ILIKE ?)
+			OR EXISTS (SELECT 1 FROM instrument_properties ip
+				WHERE ip.instrument_id = instruments.id AND ip.property_name = ? AND ip.value ILIKE ?))`,
+			like, "品牌", like, "型号", like)
 	}
 	if status != "" {
 		query = query.Where("status = ?", status)
