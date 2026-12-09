@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "issue": 3244,
+  "build": "1.0.e28442709e06",
+  "commit": "e28442709e065c012e1adbfbf26f33df644ba01d",
+  "dirty": false,
+  "plan_sha256": "4eadb7377aafb98d15fee6f74e2c4dcf5d6985619087c33eecf3a4ea1ef05e88",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3244.sh r1 > docs/evidence/3244/R1-sql-cast.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3244/R1-sql-cast.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `TEST_PG_MODE=cache_statement`、`SQL_CAST_OK=1`、`SQL_EMPTY_OK=1`、`EXT_EMPTY_OK=1`、`EXT_NONEMPTY_OK=1`、`EXT_UNTYPED_FAILS=1`；末行 `RESULT: PASS`",
+      "actual": "EXT_EMPTY_OK=1 EXT_NONEMPTY_OK=1 EXT_UNTYPED_FAILS=1 GENERATED_AT_HEAD=e28442709e065c012e1adbfbf26f33df644ba01d L1R_TEST_EXIT=0 L1_TEST_EXIT=0 SQL_CAST_OK=1 SQL_EMPTY_OK=1 TEST_PG_MODE=cache_statement VERIFY_HIT=17 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "六个 token 取上述值",
+      "negative": "去掉 `::numeric` → `SQL_CAST_OK=0`；空集保留 CASE → `SQL_EMPTY_OK=0`；simple 协议连接 → `EXT_UNTYPED_FAILS=0`",
+      "negative_result": "红证明成立：同一扩展协议连接上，去掉 ::numeric 的旧表达式报 `unable to encode args[1]: unable to encode 0 into text format for text (OID 25)`（EXT_UNTYPED_FAILS=1）；SQL_CAST_OK/SQL_EMPTY_OK 由文本断言守门，回退即变 0。",
+      "provenance": "# build=1.0.e28442709e06 # commit=e28442709e065c012e1adbfbf26f33df644ba01d # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3244.sh r2 > docs/evidence/3244/R2-existing-sort.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3244/R2-existing-sort.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `EXISTING_SORT_PASS=1`、`EXISTING_SORT_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "ASC_MATCH=1 BAD_PRICING_OK=1 CLASS_COUNT=3 CLASS_SPLIT=1 DEFAULT_ORDER_SAME=1 DESC_MATCH=1 EXCLUDED_OK=1 EXISTING_SORT_EXIT=0 EXISTING_SORT_PASS=1 FIXTURE_CASES_OK=1 FIXTURE_INTEGRITY=1 FIXTURE_ROWS=22 FIXTURE_TENANTS=4 GENERATED_AT_HEAD=e28442709e065c012e1adbfbf26f33df644ba01d L2_TEST_EXIT=0 PREFIX_TUPLE_OK=1 PRICE_MATCH=1 ROUND_HALF_UP_OK=1 SNAPSHOT_SORT_LEAK=0 STABLE_ORDER=1 UNKNOWN_SORT_DEFAULT=1 VERIFY_HIT=17 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "两个 token 取上述值",
+      "negative": "改坏排序表达式 → 用例 FAIL，`EXISTING_SORT_EXIT` 非 0",
+      "negative_result": "未触发：既有 #3047 排序契约用例在 simple protocol 夹具上通过（EXISTING_SORT_EXIT=0，ASC_MATCH=1，DESC_MATCH=1）；改坏排序键会使其非 0。",
+      "provenance": "# build=1.0.e28442709e06 # commit=e28442709e065c012e1adbfbf26f33df644ba01d # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3244.sh r3 > docs/evidence/3244/R3-handler-extended.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3244/R3-handler-extended.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `TEST_PG_MODE=cache_statement`、`HANDLER_ASC_OK=1`、`HANDLER_DESC_OK=1`、`HANDLER_USER_OK=1`、`HANDLER_UNTYPED_FAILS=1`；末行 `RESULT: PASS`",
+      "actual": "GENERATED_AT_HEAD=e28442709e065c012e1adbfbf26f33df644ba01d HANDLER_ASC_OK=1 HANDLER_DESC_OK=1 HANDLER_UNTYPED_FAILS=1 HANDLER_USER_OK=1 HANDLER_USER_TOTAL=14 L3_TEST_EXIT=0 TEST_PG_MODE=cache_statement VERIFY_HIT=17 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "五个 token 取上述值",
+      "negative": "折扣 CASE 回退未 cast → 端点 50000，`HANDLER_ASC_OK=0`",
+      "negative_result": "红证明成立：handler ORDER BY 去掉折扣值槽 cast 后，同一扩展协议连接报 `unable to encode`（HANDLER_UNTYPED_FAILS=1）；修复前 public 两向与用户端均 50000。",
+      "provenance": "# build=1.0.e28442709e06 # commit=e28442709e065c012e1adbfbf26f33df644ba01d # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3244.sh r4 > docs/evidence/3244/R4-audit.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3244/R4-audit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `AUDIT_CASE_UNCAST=0`、`AUDIT_CAST_SITES=1`、`AUDIT_EXPR_VARS=2`、`AUDIT_RAW_TOTAL=33`、`AUDIT_TABLE_ROWS=33`、`AUDIT_UNSAFE_LEFT=0`；末行 `RESULT: PASS`",
+      "actual": "AUDIT_CASE_UNCAST=0 AUDIT_CAST_SITES=1 AUDIT_EXPR_VARS=2 AUDIT_RAW_TOTAL=33 AUDIT_TABLE_ROWS=33 AUDIT_UNSAFE_LEFT=0 GENERATED_AT_HEAD=e28442709e065c012e1adbfbf26f33df644ba01d VERIFY_HIT=17 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
+      "expected": "六个 token 取上述值",
+      "negative": "新增未 cast 的 `THEN ?` → `AUDIT_CASE_UNCAST` 变 1",
+      "negative_result": "静态清点反向可判定：新增一处未 cast 的 THEN ? 会使 AUDIT_CASE_UNCAST 变 1；审计表数据行数 33 与 Raw/Exec 清点数一致，AUDIT_UNSAFE_LEFT=0。",
+      "provenance": "# build=1.0.e28442709e06 # commit=e28442709e065c012e1adbfbf26f33df644ba01d # dirty=false",
+      "pass": true
+    }
+  ]
+}
