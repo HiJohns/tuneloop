@@ -117,7 +117,7 @@ const publicInstrumentPriceClassSQL = `(CASE WHEN COALESCE(stock_status, '') <> 
 	`WHEN ` + publicInstrumentEffectiveBaseYuanSQL + ` IS NULL THEN 1 ELSE 0 END)`
 
 // publicInstrumentDiscountCaseSQL builds the per-tenant tier-discount bind list
-// (`CASE instruments.tenant_id WHEN ? THEN ? ... ELSE ? END`).
+// (`CASE instruments.tenant_id WHEN ?::uuid THEN ?::numeric ... ELSE ?::numeric END`).
 //
 // #3181 D3: the discount is parsed in Go (services.MaxTierDiscountPercent, the
 // same parser CalculatePricing uses) and injected as bind parameters — the SQL
@@ -125,8 +125,23 @@ const publicInstrumentPriceClassSQL = `(CASE WHEN COALESCE(stock_status, '') <> 
 // with an unreadable config, fall into the ELSE branch = the built-in template's
 // discount.
 //
+// #3244: every value parameter carries an explicit cast. Under pgx extended
+// protocol the THEN / ELSE value slots have no type context, so the driver
+// infers `text` (OID 25) and fails to encode an `int` discount
+// (`unable to encode 0 into text format for text`). The casts are part of the
+// fix, not cosmetics — see the 3244 regression test.
+//
+// An empty discount set returns a bare `(?::numeric)`: a `CASE` without a
+// `WHEN` branch is invalid SQL, and an unreadable config map is exactly the
+// path that reaches it (`GetPublicInstruments` degrades to `map[string]int{}`).
+//
 // Tenants are sorted so the generated SQL text and bind order are deterministic.
 func publicInstrumentDiscountCaseSQL(discounts map[string]int) (string, []interface{}) {
+	defaultDiscount := services.MaxTierDiscountPercent(defaultMerchantPricingConfigJSON)
+	if len(discounts) == 0 {
+		return "(?::numeric)", []interface{}{defaultDiscount}
+	}
+
 	tenants := make([]string, 0, len(discounts))
 	for tenant := range discounts {
 		tenants = append(tenants, tenant)
@@ -137,11 +152,11 @@ func publicInstrumentDiscountCaseSQL(discounts map[string]int) (string, []interf
 	vars := make([]interface{}, 0, len(tenants)*2+1)
 	b.WriteString("(CASE instruments.tenant_id")
 	for _, tenant := range tenants {
-		b.WriteString(" WHEN ? THEN ?")
+		b.WriteString(" WHEN ?::uuid THEN ?::numeric")
 		vars = append(vars, tenant, discounts[tenant])
 	}
-	b.WriteString(" ELSE ? END)::numeric")
-	vars = append(vars, services.MaxTierDiscountPercent(defaultMerchantPricingConfigJSON))
+	b.WriteString(" ELSE ?::numeric END)::numeric")
+	vars = append(vars, defaultDiscount)
 	return b.String(), vars
 }
 
