@@ -755,6 +755,116 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 - `40304` `expect_iam_sub` 与当前会话主体不一致（凭据写入被拒，需重新登录；不可重试）；
 - `40900` 凭据冲突，`message` 按字段中文化：`username` →「用户名已被占用，请换一个」、`email` →「邮箱已被占用，请换一个」、`phone` →「手机号已被占用，请换一个」、其它 409 →「资料与已有账号冲突，请检查用户名/邮箱/手机号」（不向前端透传 IAM 英文原文）。
 
+#### 2.4.2 顾客自助注销（`POST /api/user/account/cancel`，#3168）
+
+**接口**: `POST /api/user/account/cancel`（登记在 `userOptionalAuth` 组：顾客无 `tid`/`oid` 也可调用）
+
+**语义**：立即生效、不可恢复。服务端依次执行「只读前置校验（订单 → 账单 → 确认文本 → 密码）→ **唯一一次** IAM 写与终态复核 → 本地事务（软删 `users.deleted_at` + `users.status='deleted'` + 作废 `pending` 核身批次 + 审计）」，任一前置失败**零写入**。
+
+那一次 IAM 写是 `PUT /api/v1/users/:id`，同时完成三件事：终态 `status=deleted`、解绑全部微信绑定（空 `wx_openid`）、`token_version` 自增（随机密码触发 `SetPassword` → `BumpTokenVersion`，使旧 access/refresh token 立即失效）。**不使用** `DELETE /api/v1/users/:id`——该接口会写 `inactive + mark_deleted`（可被下次微信登录复活）并覆盖终态。
+
+**请求 Body**:
+```json
+{ "confirm_text": "注销账号", "password": "<可选：无微信绑定的账户必填>" }
+```
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `confirm_text` | string | 必须逐字等于「注销账号」（二次确认文本） |
+| `password` | string | 账号**无**微信绑定时必填（IAM 密码登录校验）；有微信绑定时可省略（微信身份即凭据） |
+
+**成功响应（HTTP 200）**:
+```json
+{
+  "code": 20000,
+  "data": {
+    "user_id": "uuid-user-id",
+    "cancelled_at": "2026-12-07T12:34:56Z",
+    "wx_unbound": true,
+    "face_batches_rejected": 1,
+    "token_revoked": true
+  }
+}
+```
+
+`token_revoked` 恒为 `true`：终态写携带随机密码，IAM 因此自增 `token_version`，旧 access token 在下一个请求即被 `40107`/`40106` 拒绝。响应中**没有**任何「清理状态」字段——注销只有一次终态写，不存在后续清理步骤，保留恒为 pending 的清理字段即是假成功。
+
+**错误码**:
+
+| 场景 | HTTP | code | data |
+|---|---|---|---|
+| 未登录 | 401 | `40104` | `{message}` |
+| 员工上下文（`IsStaffContext`） | 403 | `40303` | `{message:"员工账户不支持自助注销，请联系管理员处理"}` |
+| 请求体不可解析 / `confirm_text` 缺失或不等于「注销账号」 | 400 | `40002` | `{message}`（中文契约文案，如「请输入「注销账号」以确认」） |
+| 无微信绑定的账户缺 `password` | 400 | `40002` | `{message:"请输入登录密码以确认注销"}` |
+| 存在进行中订单 | 409 | `40921` | `{reason:"active_orders", count, orders:[{id, order_no, status}]}` |
+| 存在未结清账单 | 409 | `40922` | `{reason:"unsettled_bills", count, items:[{type, order_id, amount, status}]}` |
+| 密码连续失败达阈值（凭据频控，见 §2.4.3） | 429 | `42900` | `{reason:"too_many_attempts", dimension:"account"\|"ip", retry_after_seconds}`，并发 `Retry-After` 头 |
+| 二次确认失败（密码不正确） | 409 | `40923` | `{message:"注销确认失败，请重新输入密码"}` |
+| IAM 拒绝终止（`403` 无活跃组织关系 / `404`，**不可重试**） | 409 | `40924` | `{reason:"iam_forbidden", message:"注销需要人工协助，请联系客服处理"}` |
+| IAM 终态写入失败或写后复核未达终态（本地零变更，可重试） | 502 | `50000` | `{message:"注销失败，请稍后再试"}` |
+| IAM 终态成功但本地提交失败（含 `RowsAffected != 1`） | 500 | `50000` | `{message:"注销未完成，请联系客服处理"}` |
+
+员工上下文统一为 `403` + `40303` + `{message:"员工账户不支持自助注销，请联系管理员处理"}`（员工注销仍走 PC 管理后台批量删除）。
+
+**`40921` 进行中订单状态集**（11 个，与 `models.OrderStatus*` 逐字对应）：
+`reserved`、`paid`、`pending_shipment`、`in_transit`、`shipped`、`in_lease`、`returning`、`returned`、`deposit_refunding`、`damage_appealing`、`pending_damage_response`。
+终态 `completed` / `cancelled` / `expired` / `transferred` **不阻塞**。
+
+**`40922` 未结清账单来源**（不设时限，两源合并计数）：
+- `order_payment_records`：`user_id` = 本人 且 `status='pending'` 且 `order_type IN ('payment_shortfall','renewal')` → `items[].type="payment_shortfall"`（`amount` 为记录金额，单位分）；
+- `settlements`：本人订单且 `refund_status='pending'` → `items[].type="settlement_refund"`（`amount` = `cash_refundable`，单位分）。
+
+`count = len(items)`。
+
+**注销后行为**：旧 token 在下一个请求被中间件拦为 `40106`（IAM `status=deleted`）；微信绑定已清零，重新登录按全新用户注册处理（端到端「同手机/邮箱/用户名重新注册成功」依赖 IAM 侧 `CreateUser` 唯一性收口，见 HiJohns/beaconiam#530）。
+
+**已知限制**：IAM `user_org_relations.is_active` 仍为 `true`（成员列表展示侧残留，不构成登录或复活通道），收敛单 HiJohns/beaconiam#531；没有任何组织关系的账户在当前 IAM 下会因 `403 user not in scope` 返回 `40924`，需人工处置。
+
+#### 2.4.3 凭据尝试频控（`POST /api/auth/login` 与注销二次确认共用口径，#3214）
+
+全仓只有两个入口用 password grant 校验用户密码：`POST /api/auth/login`（账密登录）与本节注销端点的密码二次确认。二者共用同一套**进程内**失败计数，避免攻击者在一个端点免费试错后再打另一个端点。
+
+**响应**（被限流时；两个端点一致）：
+
+```
+HTTP/1.1 429 Too Many Requests
+Retry-After: <整数秒>
+
+{"code":42900,"message":"操作过于频繁，请稍后再试",
+ "data":{"reason":"too_many_attempts","dimension":"account"|"ip","retry_after_seconds":<整数秒，>=1>}}
+```
+
+- `dimension` 是**首先**触发的维度（先判账号，再判 IP）。
+- 被限流时**不调用 IAM**（登录不发密码授权请求、注销不调 `VerifyPassword`），本地 DB 写 0 次、审计 0 行。
+- 不复用 `40923`：`40923` 的语义是「密码不正确，可立即重试」，与「必须等待」互斥。
+- 注销端点的位置：`confirm_text` 校验与 `40921`/`40922` 业务阻断**之后**（业务阻断保持优先），且**仅当请求带 `password`** 时判定——微信绑定免密码路径不消耗额度。
+
+**计数口径**：
+
+| 维度 | 键 | 计数时机 | 清零 |
+|---|---|---|---|
+| 账号 | `acct:sha256(lower(trim(identifier)))`，identifier = 实际送进 IAM 密码授权的字符串（登录 = `identifier`；注销 = username → phone → email → `iam_sub`） | 仅 IAM 判「密码无效」（HTTP 401 / 注销 `40923`）；403 未激活、410 命名空间停用、传输错误、502 **不计** | 登录成功 / 注销二次确认成功 → 清该账号桶 |
+| IP | `ip:<c.ClientIP()>` | 同上 | **成功不清 IP 桶**（防止用已知正确凭据重置 IP 预算） |
+
+达到 `AUTH_THROTTLE_ACCOUNT_MAX`（或 `AUTH_THROTTLE_IP_MAX`）后，下一次请求即被拒绝并写入冷却截止时间；冷却到期自动清零重新计数。键只存 sha256 摘要，不存明文 identifier / 邮箱 / 手机号。
+
+**配置项与默认值**（启动时读取一次，改配置需重启；非法值回落默认并打 `WARN` 日志）：
+
+| 变量 | 默认值 | 语义 |
+|---|---|---|
+| `AUTH_THROTTLE_ACCOUNT_MAX` | `5` | 单账号窗口内允许的失败次数 |
+| `AUTH_THROTTLE_ACCOUNT_COOLDOWN_SECONDS` | `900` | 账号维度冷却（秒） |
+| `AUTH_THROTTLE_IP_MAX` | `30` | 单 IP 窗口内允许的失败次数 |
+| `AUTH_THROTTLE_IP_COOLDOWN_SECONDS` | `300` | IP 维度冷却（秒） |
+| `AUTH_THROTTLE_WINDOW_SECONDS` | `900` | 计数窗口（秒） |
+| `AUTH_THROTTLE_MAX_ENTRIES` | `20000` | 内存条目上限（超出先删过期项，仍超则淘汰最旧） |
+| `AUTH_THROTTLE_DISABLED` | `false` | `true` = 全部放行（运维回退开关） |
+
+**已知限制**：状态是**进程内内存**——重启清零、多实例不共享、不跨服务；权威的跨服务账号锁定由 HiJohns/beaconiam#532 承担。IP 维度沿用 gin 默认信任全部代理，`X-Forwarded-For` 可被伪造，因此**账号维度是主控制，IP 维度是尽力而为**。前端（S2 = #3169）需按 429 渲染「操作过于频繁，请稍后再试」与剩余秒数。
+
+---
+
 ### 2.5 影子用户同步
 
 **接口**: `POST /api/auth/sync-user`
@@ -1857,6 +1967,45 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `GET /api/public/sites`
 
+### 5.1.5 顾客端乐器浏览（PC 顾客域，#3202）
+
+**接口**: `GET /api/user/instruments`（列表）、`GET /api/user/instruments/:id`（详情）
+**认证**: `authRequired`（租户来自 JWT `tid`；顾客只能看到本租户乐器）
+
+**查询参数（列表）**:
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| page | int | 页码（默认 1） |
+| pageSize | int | 每页数量（默认 20，最大 100） |
+| category_id | string | 分类 ID（可选） |
+| site_id | string | 网点 ID（可选） |
+| level | string | 级别 ID（可选，按 `level_id` 过滤） |
+| status | string | 乐器状态（可选） |
+| sort | string | `price`（默认）/ `distance` / `rating`。**`price` 为读时计算价升序**，`distance` / `rating` 目前不排序 |
+
+**响应字段（列表 `data.list[]` / 详情 `data`）**:
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `pricing` | string(JSON) | **读时计算产物**（元语义，canonical 键集同 §5.1.1），不是 `instruments.pricing` 快照 |
+| `daily_rent` | number | **最低档展示价（元）**——即卡片起价，与 `GET /api/public/instruments` 卡片最低档、`sort=price` 排序键同值 |
+| `weekly_rent` | number | 7 天档日租 × 7（元） |
+| `monthly_rent` | number | 30 天档日租 × 30（元） |
+| `deposit` | number | 押金（元）；`instruments.deposit` 列非 NULL 即权威（含显式 0） |
+| `base_daily_rate` | number | 生效基准日租（**分**，列原值） |
+
+> **读时计算（#3202）**：顾客端列表 / 详情与公共列表 / 详情共用同一个 `instrumentPricingView` 计算体——「`base_daily_rate` 列（或 `pricing_overrides.daily_rent`）+ **当前商户配置**」实时派生，四个路由对同一乐器返回**逐字节相同**的 `pricing` 字符串。`instruments.pricing` 存量派生快照仅作排查用途，**不得**作为读源；也不得借快照 tiers 为无 base 的乐器造出价格（无 base → `pricing` 为 `{}`、`daily_rent = 0`）。
+
+> **展示价与排序价同源**：`daily_rent` = `CalculatePricing` 逐档派生的最小档价，数值等于 `ROUND(生效 base × (100 − 当前商户配置最大档折扣) / 100, 2)`（十进制 half-up 两位，见 §5.1.1.1 口径）；`sort=price` 复用的正是该排序表达式，因此「页面展示价」与「排序键」不可能分叉（#2355 红线）。
+
+> **周/月租按档位派生（#3202）**：`weekly_rent` / `monthly_rent` 由档位表派生——取「`days_max >= 租期` 的最小 `days_max` 档」的日租乘以 7 / 30；`days_max < 0` 为无上限兜底档；配置 `tiers: []` 时回退生效 base。历史实现里的硬编码系数（日租 × 7 × 0.9 / × 30 × 0.8）已删除，与下单档位计价同源。
+
+> **配置与冻结**：缺 `merchant_pricing_configs` 行 = 内置 0/20/40% 模板；配置读取失败按「回退默认模板 + WARN 日志」处理（不 500、不伪造价格）；商户配置变更即时生效，且不改写任何乐器行。**已创建订单**按订单自身的 `pricing_breakdown` 冻结，读路径不改写订单。
+
+> **字段集合不变**：本端点不新增、不删除响应字段（不新增 `daily_rate_cents`），PC 前端 `frontend-pc/src/pages/InstrumentListUser.jsx` / `InstrumentDetailUser.jsx` 零改动，只消费上述四个价格字段。
+
+
 ---
 
 
@@ -2131,11 +2280,13 @@ POST /api/confirmation-sessions/:id/reject
 **权限**: `instrument:update`（main.go:371）
 
 **请求体**（`UpdateInstrumentRequest`，partial update）：**指针字段区分「未传（nil，不更新）」与「显式清空（空串/0，需谨慎）」**。字段同 `POST` 减去 `category_id` 必填约束。`pricing` / `base_daily_rate` / `total_price` / `deposit` 的处理：
-- `pricing`：传入即**无条件覆盖**整个 JSONB（instrument.go:671-674）——必须携带完整 pricing 对象，仅改部分键会导致其余键丢失。
-- `base_daily_rate` / `total_price`：传入且 `> 0` 时按 **元** `ToCentsPtr` 转分更新（instrument.go:677-681）。
-- `deposit`：传值（含 0）时更新 `instruments.deposit` 列（#2321；0=零押金乐器）。
+- `pricing`：传入即**无条件覆盖**整个 JSONB（instrument.go:671-674）——必须携带完整 pricing 对象，仅改部分键会导致其余键丢失。**写入权威位置即删除 `pricing_overrides` 的同名键**（与 §5.6.2「显式设置优先」同口径，#3198）：本次提交的 `pricing` 键在权威侧生效，历史同名 override 必须清除，否则读路径 override 优先会让「接口 200 + 已改」与「生效值不变」并存；未提及的 override 键（如 `deposit_reduced`、`shipping_fee`、历史未知键）**全部保留**。
+- `base_daily_rate` / `total_price`：传入且 `> 0` 时按 **元** `ToCentsPtr` 转分更新（instrument.go:677-681）。`base_daily_rate > 0` 在写列的同时**删除 `pricing_overrides.daily_rent`**（键映射 `base_daily_rate` → `daily_rent`，#3198）；`total_price` 无对应的 override 键，不参与清理。
+- `deposit`：传值（含 0）时更新 `instruments.deposit` 列（#2321；0=零押金乐器）。写列 + `pricing.deposit`（元）的同时**删除 `pricing_overrides.deposit`**（键映射 `deposit` → `deposit`，#3198）。
 - `deposit_reduced_enabled` + `deposit_reduced`：启用/关闭差额档；`deposit_reduced` 0 有效，必须 ≤ 全额。
 - `properties`：传入即删除重建乐器属性关联（instrument.go:733-743）。
+
+> **override 清理的键集合（#3198）**：只删除**本次请求实际写入权威位置**的键——`pricing` 的全部键 ∪ `deposit` ∪ `daily_rent`（`base_daily_rate > 0` 时）。不做「按历史 override 全键重建」，因此未提及的键不会被隐式删除；历史 `pricing_overrides` 为空 / `null` / `{}` 时不写该列。
 
 **成功响应**:
 ```json
@@ -2146,7 +2297,10 @@ POST /api/confirmation-sessions/:id/reject
 ```json
 { "code": 50001, "message": "instrument is missing tenant_id" }
 { "code": 50000, "message": "failed to update instrument: ..." }
+{ "code": 50000, "message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）" }
 ```
+
+> `pricing_overrides` 内容损坏（非合法 JSON 对象）且本次请求写入了价格键时，端点返回 `500 / 50000` 且**零写入**（fail-closed，#3198）：既不静默跳过清理（会复现「200 但生效值不变」），也不静默重建为空对象（会丢数据）。解析细节只写服务端日志，不出现在响应文案里（`scripts/scan-ascii-messages.sh` 表达式闸口径：用户可见文案不直出上游原文）。
 
 **⚠️ 乐器金额单位契约（#2045）**：**请求（POST/PUT）输入均为元**、后端 `ToCentsPtr` 转分存库；**GET 读取**（`GET /api/instruments/:id`）顶层 `base_daily_rate` / `total_price` 返回**分**（api.go:156-157），顶层**无 `deposit` 字段**（押金仅在 `pricing` JSONB 内，元语义）；`pricing` JSONB（L829 契约矩阵）为**元**语义。**前端展示/回填必须走共用函数 `toYuan` 分→元，禁止内联 `/100`**（frontend-pc/src/utils/money.js）。全链路：DB 分 ⇄ GET 分 → toYuan(元) → PUT 元 → ToCentsPtr(分)。
 
@@ -3213,6 +3367,37 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 ---
 
 ## 六、订单模块
+
+### 6.0 顾客端乐器浏览（#3204）
+
+**接口**: `GET /api/user/instruments`
+
+**鉴权/作用域**: `authRequired` 组（需要租户上下文）。结果恒按 `tenant_id = <当前租户> AND stock_status = 'available'` 收窄，任何筛选参数都只在**该作用域内**叠加（OR 条件必须整体加括号，禁止把租户/状态作用域短路）。
+
+**Query 参数**:
+
+| 参数 | 类型 | 必填 | 语义 |
+|------|------|:---:|------|
+| `level_id` | UUID | 否 | 乐器级别筛选（**主用**，PC 顾客端列表发送的参数）。与 `level` 同时给出时以 `level_id` 为准 |
+| `level` | UUID | 否 | 历史参数（兼容保留），语义同 `level_id` |
+| `search` | string | 否 | 关键词包含匹配，命中 `instruments.sn`、`instrument_properties.property_name='品牌'`、`instrument_properties.property_name='型号'` 三处（大小写不敏感、`%`/`_` 按字面通配符处理）。`strings.TrimSpace` 后为空 = 未筛选 |
+| `category_id` | UUID | 否 | 分类筛选（本单不改校验口径） |
+| `site_id` | UUID | 否 | 网点筛选（本单不改校验口径） |
+| `status` | string | 否 | `instruments.status` 精确匹配 |
+| `sort` | string | 否 | `price`（默认，展示价与排序键同源）/ `distance` / `rating` |
+| `page` | int | 否 | 默认 1 |
+| `pageSize` | int | 否 | 默认 20（服务端钳制上限） |
+
+**错误码**:
+
+| 场景 | HTTP | code | 说明 |
+|------|:---:|:---:|------|
+| `level_id` / `level` 不是合法 UUID | 400 | `40002` | 消息固定「级别筛选参数不合法」；**fail-closed**，禁止静默忽略筛选后返回全量 |
+| 其他参数非法（`site_id` / `category_id`） | — | — | 不在本接口契约内（统一参数校验另立 Issue） |
+
+**响应金额口径**: `daily_rent` / `weekly_rent` / `monthly_rent` / `deposit` 均为**读时计算**结果（#3202 口径），不是 `instruments.pricing` 快照；详情页「确认租赁」的金额唯一来源是 §8.12 `POST /api/rental/calculate`（分字段经前端 `formatCents` 展示），页面不得自造「日租 × 天数」公式。
+
+**下单天数口径（#1762）**: 前端提交 `rent_days`，服务端权威重算 `end_date = start_date + (rent_days − 1)`，即「弹窗写 N 天 = 实收 N 天」。
 
 ### 6.1 预计算首期费用
 
@@ -7677,11 +7862,13 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 
 任一分类非空时调用方必须向用户提示（PC 端 `resetPasswordSummary`），禁止以 `20000` 掩盖空操作。
 
-**IAM 归属推导（`PUT /api/users/:id`，#3180）**
+**IAM 归属推导（`PUT /api/users/:id`，#3180 / #3207）**
 
-- 归属权威是 **membership**：`site_members → sites.org_id`（`status='active'`，按 `created_at` 取最早一条有 org 的行）；其次 `merchant_members` 的**直属角色**行 → `tenant_id`（影子行 `member`/`site_member`/`site_admin` 不算归属）。`users.org_id` 只是缓存。
-- `effectiveOrgID`（激活 / 角色同步 / 技师域守卫使用）：membership 派生命中 → 派生值；否则回退 `users.org_id`（非空且非 nil UUID）；否则空串，由调用方显式处理。
-- 网点调动（`site_id` 非 nil UUID）与清空归属网点（`site_id` = nil UUID）**不使用缓存回退**，直接以 membership 判定：
+- 归属权威是 **membership**：`site_members → sites.org_id`（`status='active'`，排序 `sites.created_at ASC, site_members.created_at ASC`——与调动主行 `primarySiteMemberForUser` **逐字同序**，#3207 D2）；其次 `merchant_members` 的**直属角色**行 → `tenant_id`（影子行 `member`/`site_member`/`site_admin` 不算归属），同样按 `created_at` 取最早一条。`users.org_id` 只是缓存。
+- **作用域（#3207 D1）**：两段查询都以**当前请求租户**（`middleware.GetTenantID(ctx)`，即商户 org）为作用域——`site_members.tenant_id = <tid>`、`merchant_members.tenant_id = <tid>`。`ExplicitTenantScopeOnly` 只关闭自动作用域、不追加条件，因此过滤必须显式写。同一 user 可以是多个商户的成员（#2405 F1），**跨租户/跨商户的成员行不参与派生**，否则 unbind 会摘掉用户仍应保留的 IAM 组织关系（`user_org_relations` 是 N:N，不会自动清理）。
+- **作用域缺失**（空串 / nil UUID）→ 直接「无归属」（`found=false`），**不得**退化成跨租户查询（fail-closed）。
+- `effectiveOrgID`（激活 / 角色同步 / 技师域守卫使用）：作用域解析顺序 = 请求租户 `middleware.GetTenantID(ctx)` → `users.tenant_id` → 空串（**作用域只在这一处解析**，#3207 D3）；membership 派生命中 → 派生值；否则回退 `users.org_id`（非空且非 nil UUID）；否则空串，由调用方显式处理。
+- 网点调动（`site_id` 非 nil UUID）与清空归属网点（`site_id` = nil UUID）**不使用缓存回退**，直接以 membership 判定（作用域 = handler 的请求租户）：
   - 无任何成员关系且账号已激活（`iam_sub` 非空）→ `400 40002`「账号归属缺失，请先补全成员关系」/「账号归属缺失，请先补全成员关系后再清空归属网点」，在**任何 IAM 调用之前**中止；
   - 无任何成员关系且 `iam_sub` 为空（未激活邀请行）→ 允许纯本地迁移，不产生 IAM 调用；
   - 有成员关系 → 用派生组织做 unbind/bind；`users.org_id` 与派生值不一致时记录 `attribution drift` WARN（membership wins）。

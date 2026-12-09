@@ -154,7 +154,15 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 
 	categoryID := c.Query("category_id")
 	siteID := c.Query("site_id")
-	level := c.Query("level")
+	// #3204: the PC user-facing list sends `level_id`; `level` stays accepted for
+	// backward compatibility. When both are present `level_id` wins (docs/spec/api
+	// §6.0). A non-UUID value fails closed instead of silently returning the whole
+	// catalogue — a silent ignore is what hid the parameter drift this Issue fixes.
+	levelParam := c.Query("level_id")
+	if levelParam == "" {
+		levelParam = c.Query("level")
+	}
+	search := strings.TrimSpace(c.Query("search"))
 	status := c.Query("status")
 	sort := c.DefaultQuery("sort", "price")
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
@@ -171,25 +179,65 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 	if siteID != "" {
 		query = query.Where("site_id = ?", siteID)
 	}
-	if level != "" {
-		query = query.Where("level_id = ?", level)
+	if levelParam != "" {
+		if _, err := uuid.Parse(levelParam); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "级别筛选参数不合法"})
+			return
+		}
+		query = query.Where("level_id = ?", levelParam)
+	}
+	// #3204: `search` matches instruments.sn plus the 品牌 / 型号 dynamic
+	// properties (instruments.brand / instruments.model were removed from the
+	// model — see models.go). The whole OR group is wrapped in one pair of
+	// parentheses: an ungrouped OR would short-circuit the tenant/stock-status
+	// scope above into a cross-tenant leak (#688). Same SQL shape as
+	// inventory.go (#2316).
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where(`(sn ILIKE ?
+			OR EXISTS (SELECT 1 FROM instrument_properties ip
+				WHERE ip.instrument_id = instruments.id AND ip.property_name = ? AND ip.value ILIKE ?)
+			OR EXISTS (SELECT 1 FROM instrument_properties ip
+				WHERE ip.instrument_id = instruments.id AND ip.property_name = ? AND ip.value ILIKE ?))`,
+			like, "品牌", like, "型号", like)
 	}
 	if status != "" {
 		query = query.Where("status = ?", status)
 	}
 
-	// Sorting
+	// #3202: the merchant pricing config drives every derived price. A read
+	// failure degrades to the built-in template (logged) instead of failing the
+	// list — same contract as the public routes (#3181 D7). One query per
+	// request, never one per row.
+	configJSON, configErr := loadMerchantPricingConfigJSON(ctx, tenantID)
+	if configErr != nil {
+		log.Printf("[UserInstruments] WARN: pricing config unavailable tenant=%s: %v; using built-in template", tenantID, configErr)
+		configJSON = defaultMerchantPricingConfigJSON
+	}
+
+	// Sorting (#3202 D3): price mode reuses the #3181 ORDER BY expression, so the
+	// sort key and the displayed daily_rent are the same number. distance/rating
+	// keep their historical no-op behaviour.
+	var priceOrder *clause.OrderBy
 	switch sort {
 	case "price":
-		query = query.Order("pricing->>'daily_rent' ASC")
+		discounts := map[string]int{tenantID: services.MaxTierDiscountPercent(configJSON)}
+		orderSQL, orderVars := publicInstrumentPriceSortOrderSQLWith(discounts, PublicInstrumentSortPriceAsc)
+		priceOrder = &clause.OrderBy{Expression: clause.Expr{SQL: orderSQL, Vars: orderVars}}
 	case "distance":
 		// TODO: Implement distance-based sorting if location provided
 	case "rating":
 		// TODO: Implement rating-based sorting
 	}
 
+	// Count on a session without the bound ORDER BY (aggregate queries must not
+	// carry price bindings).
 	var total int64
-	query.Count(&total)
+	query.Session(&gorm.Session{}).Count(&total)
+
+	if priceOrder != nil {
+		query = query.Clauses(*priceOrder)
+	}
 
 	offset := (page - 1) * pageSize
 	var instruments []models.Instrument
@@ -205,20 +253,24 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 	}
 
 	var response []InstrumentResponse
-	for _, inst := range instruments {
-		// Parse pricing for calculations (object format, #1487; #1743 统一解析器)
-		pf := services.ParseInstrumentPricing(inst.Pricing)
-		dailyRent := pf.DailyRent
-		deposit := pf.Deposit
+	for i := range instruments {
+		inst := &instruments[i]
+		// #3202: `pricing` is a read-time calculation (base_daily_rate column +
+		// current merchant config), never the stored snapshot. Only the response
+		// copy is overwritten — the DB row and the embedded model stay untouched.
+		parts := buildInstrumentPricingParts(inst, configJSON)
+		view := *inst
+		view.Pricing = parts.JSON
 
-		resp := InstrumentResponse{
-			Instrument:  inst,
-			DailyRent:   dailyRent,
-			WeeklyRent:  dailyRent * 7 * 0.9,
-			MonthlyRent: dailyRent * 30 * 0.8,
-			Deposit:     deposit,
-		}
-		response = append(response, resp)
+		response = append(response, InstrumentResponse{
+			Instrument: view,
+			// daily_rent = cheapest tier = card price = sort=price key (D1).
+			DailyRent: instrumentDisplayDailyRate(parts.Tiers, parts.BaseDailyRate),
+			// Weekly/monthly derive from the tier table (D2), not from ratios.
+			WeeklyRent:  round2Money(instrumentTierDailyRate(parts.Tiers, parts.BaseDailyRate, 7) * 7),
+			MonthlyRent: round2Money(instrumentTierDailyRate(parts.Tiers, parts.BaseDailyRate, 30) * 30),
+			Deposit:     parts.Deposit,
+		})
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -246,7 +298,6 @@ func (h *UserRentalHandler) GetInstrument(c *gin.Context) {
 		return
 	}
 
-	// Parse pricing
 	type InstrumentDetail struct {
 		models.Instrument
 		DailyRent   float64 `json:"daily_rent"`
@@ -255,17 +306,26 @@ func (h *UserRentalHandler) GetInstrument(c *gin.Context) {
 		Deposit     float64 `json:"deposit"`
 	}
 
-	// #1743 统一解析器（元语义）
-	pf := services.ParseInstrumentPricing(instrument.Pricing)
-	dailyRent := pf.DailyRent
-	deposit := pf.Deposit
+	// #3202: same read-time chain as the list route — base_daily_rate column +
+	// current merchant config. Config failure falls back to the built-in template
+	// (WARN), matching the list route (D7).
+	configJSON, configErr := loadMerchantPricingConfigJSON(ctx, tenantID)
+	if configErr != nil {
+		log.Printf("[UserInstrument] WARN: pricing config unavailable tenant=%s: %v; using built-in template", tenantID, configErr)
+		configJSON = defaultMerchantPricingConfigJSON
+	}
+
+	// #3202: derived prices come from the shared parts builder, so the detail and
+	// the list route emit byte-identical `pricing` JSON for the same instrument.
+	parts := buildInstrumentPricingParts(&instrument, configJSON)
+	instrument.Pricing = parts.JSON
 
 	response := InstrumentDetail{
 		Instrument:  instrument,
-		DailyRent:   dailyRent,
-		WeeklyRent:  dailyRent * 7 * 0.9,
-		MonthlyRent: dailyRent * 30 * 0.8,
-		Deposit:     deposit,
+		DailyRent:   instrumentDisplayDailyRate(parts.Tiers, parts.BaseDailyRate),
+		WeeklyRent:  round2Money(instrumentTierDailyRate(parts.Tiers, parts.BaseDailyRate, 7) * 7),
+		MonthlyRent: round2Money(instrumentTierDailyRate(parts.Tiers, parts.BaseDailyRate, 30) * 30),
+		Deposit:     parts.Deposit,
 	}
 
 	c.JSON(http.StatusOK, gin.H{
