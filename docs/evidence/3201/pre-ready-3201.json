@@ -1,16 +1,16 @@
 {
   "issue": 3201,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3201/tmp/pre-ready-3201.57XSC9/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3201/tmp/pre-ready-3201.gIrPNc/plan.md",
   "plan_sha256": "cf0792bda903e2879da224a9323e212488e15a9e5f20f8ac0002f8bcf2215143",
   "config_sha": "080c00a1bf8ffa3e00324ff469ca2c1fd071ed35",
   "provenance": {
-    "build": "1.0.1347c0975cf2",
-    "commit": "1347c0975cf200166a212c49d29ced95b9e0b066",
+    "build": "1.0.cba560fac649",
+    "commit": "cba560fac649964662d25564262237a8c867120e",
     "dirty": false
   },
   "summary": "tmp/work-summary-3201.md",
-  "timestamp": "20261209-092741",
+  "timestamp": "20261209-104658",
   "checks": [
     {
       "id": "P1",
@@ -85,7 +85,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (94d93eebabb06e219812189ee36ccdb2f25a0a9f); source head=cache baseline=cache"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (94d93eebabb06e219812189ee36ccdb2f25a0a9f); source head=run baseline=cache"
     },
     {
       "id": "P6",
