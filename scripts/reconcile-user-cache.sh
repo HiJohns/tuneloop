@@ -20,7 +20,8 @@
 #   两库可同名不同 host —— 分别配置，绝不假设同一连接。
 #
 # fixture 输入（TSV，# 注释行与空行忽略）：
-#   iam.tsv   6 列：user_id  org_id  role  functional_roles(逗号分隔或空)  is_active(0|1)  org_parent_id(空=根)
+#   iam.tsv   6/7 列：user_id  org_id  role  functional_roles(逗号分隔或空)  is_active(0|1)  org_parent_id(空=根)
+#             [org_is_primary(0|1|t|f|空=0)]   ← #3259 第 7 列可省略（旧 6 列 fixture 仍然可用）
 #   local.tsv 6 列：iam_sub  user_id  tenant_id  org_id  role  status
 #
 # 退出码：0 = 比对完成（有差异也算 0）；2 = 参数/连接/env 错误；3 = 输入损坏。
@@ -133,6 +134,7 @@ psql_select() { # host port user password db sql -> rows on stdout (tab separate
 # --------------------------------------------------------------- parsing input
 declare -A ORG_PARENT=()
 declare -A ORG_PARENT_CONFLICT=()
+declare -A ORG_PRIMARY=()
 declare -A REL_BY_USER=()
 declare -A IAM_USER=()
 declare -A LOCAL_BY_SUB=()
@@ -155,12 +157,16 @@ load_org_parent() { # org_id parent_id
 load_iam_line() { # line source_label
   # 逐字段用 cut -f（分隔符语义），不能用 IFS=<TAB> read：
   # TAB 属 IFS 空白，空字段会被折叠导致字段左移（#2484 同类陷阱）。
-  local line="$1" label="$2" user org role froles active parent fields
+  local line="$1" label="$2" user org role froles active parent primary fields
   fields="$(printf '%s' "$line" | awk -F'\t' '{print NF}')"
-  if [ "$fields" != "6" ]; then
-    echo "ROW_FIELDS=$fields"
-    bad_input "malformed $label row: expected 6 tab-separated fields, got $fields"
-  fi
+  case "$fields" in
+    6) primary="" ;;
+    7) primary="$(printf '%s' "$line" | cut -f7)" ;;
+    *)
+      echo "ROW_FIELDS=$fields"
+      bad_input "malformed $label row: expected 6 or 7 tab-separated fields, got $fields"
+      ;;
+  esac
   user="$(printf '%s' "$line" | cut -f1)"
   org="$(printf '%s' "$line" | cut -f2)"
   role="$(printf '%s' "$line" | cut -f3)"
@@ -174,13 +180,25 @@ load_iam_line() { # line source_label
     0|1) ;;
     *) bad_input "malformed $label row: is_active must be 0|1 (got '$active')" ;;
   esac
+  # #3259 D1：第 7 列是 organizations.is_primary（真实库输出为 t/f，fixture 用 0|1）。
+  case "$primary" in
+    ''|0|f|false|FALSE) primary=0 ;;
+    1|t|true|TRUE) primary=1 ;;
+    *) bad_input "malformed $label row: org_is_primary must be 0|1|t|f (got '$primary')" ;;
+  esac
   if ! printf '%s' "$role" | grep -qE '^[A-Za-z][A-Za-z0-9_]*$'; then
     bad_input "malformed $label row: role must be a non-empty identifier (got '$role')"
   fi
   [ "$active" = "1" ] || return 0
+  # #3259 D3：beaconiam 侧角色判定大小写不敏感（internal/middleware/permission.go 用
+  # strings.ToUpper），历史数据存在小写 `staff`；统一归一后再进映射，只在读取处做一次。
+  role="$(printf '%s' "$role" | tr '[:lower:]' '[:upper:]')"
   IAM_USER["$user"]=1
   REL_BY_USER["$user"]="${REL_BY_USER[$user]:-}${org}|${role}|${froles}"$'\n'
   load_org_parent "$org" "$parent"
+  if [ "$primary" = "1" ]; then
+    ORG_PRIMARY["$org"]=1
+  fi
 }
 
 load_local_line() { # line source_label
@@ -253,7 +271,7 @@ else
   IAM_REL_SQL="SELECT r.user_id::text, r.org_id::text, r.role,
        COALESCE((SELECT string_agg(v, ',' ORDER BY v)
                  FROM jsonb_array_elements_text(r.functional_roles) AS t(v)), ''),
-       '1', COALESCE(o.parent_id::text, '')
+       '1', COALESCE(o.parent_id::text, ''), COALESCE(o.is_primary, false)
   FROM user_org_relations r
   LEFT JOIN organizations o ON o.id = r.org_id
   WHERE r.is_active = true
@@ -354,27 +372,66 @@ resolve_root_org() { # org -> prints root org ("" when unresolved)
 # ToIAMRole 的正向原像（backend/services/role_templates.go:129-156，只读引用）：
 #   merchant_admin→OWNER、site_admin→ADMIN、site_member→STAFF、
 #   merchant_staff→STAFF、repair_technician→repair_technician
-iam_role_of_template() { # template code -> IAM relation role ("" when not mapped)
+#
+# #3259 D5：这里只回答「这个码是不是已知的功能角色码」，不再把
+# repair_technician 当作可映射的**关系角色**——维修师是功能角色（customer role），
+# 关系角色只可能是 OWNER/ADMIN/STAFF/member。旧实现把 fn 的技师码映射成关系角色
+# 语义，导致对账口径与身份模型脱节。
+known_functional_role() { # template code -> 0 when it is a known functional role code
   case "$1" in
-    merchant_admin) printf 'OWNER' ;;
-    site_admin) printf 'ADMIN' ;;
-    site_member|merchant_staff) printf 'STAFF' ;;
-    repair_technician) printf 'repair_technician' ;;
-    *) printf '' ;;
+    merchant_admin|site_admin|site_member|merchant_staff|repair_technician) return 0 ;;
+    *) return 1 ;;
   esac
 }
 
-allowed_local_roles() { # iam_role froles -> space separated allowlist
-  # #2747：允许集合 = map(iam_role) ∪ functional_roles 中属于已知功能角色码的项。
-  # 旧口径要求「正向映射 == 关系角色」才并入，导致 STAFF + fn[site_member,site_admin]
-  # 这类多角色用户被误报 ROLE_MISMATCH（真实功能角色含 site_admin 却不被承认）。
-  # 未知关系角色 + 空 fn 仍返回空串 → 调用方判 ROLE_UNVERIFIED（不静默放行）。
-  local role="$1" froles="$2" allowed="" code item
-  case "$role" in
-    OWNER) allowed="merchant_admin" ;;
-    ADMIN) allowed="site_admin merchant_admin" ;;
-    STAFF) allowed="site_member merchant_staff" ;;
-    repair_technician) allowed="repair_technician" ;;
+# #3259 D2：按 IAM 组织层级分类。beaconiam 侧 merchant = parent_id 为空的根组织，
+# 网点 = 挂在商户下的子组织，平台组织 = organizations.is_primary（#3232 身份模型）。
+# 冲突/缺失一律判 unknown（fail-closed，不因新逻辑放行）。
+org_level() { # org_id -> platform|merchant|site|unknown
+  local org="$1" parent=""
+  if [ -z "$org" ]; then
+    printf 'unknown'
+    return 0
+  fi
+  if [ "${ORG_PRIMARY[$org]:-0}" = "1" ]; then
+    printf 'platform'
+    return 0
+  fi
+  if [ -n "${ORG_PARENT_CONFLICT[$org]+set}" ]; then
+    printf 'unknown'
+    return 0
+  fi
+  if [ -z "${ORG_PARENT[$org]+set}" ]; then
+    printf 'unknown'
+    return 0
+  fi
+  parent="${ORG_PARENT[$org]}"
+  if [ -z "$parent" ]; then
+    printf 'merchant'
+  else
+    printf 'site'
+  fi
+}
+
+allowed_local_roles() { # level iam_role froles -> space separated allowlist
+  # #3259 D4：按组织层级给基础集合；#2747 的 fn 并集保留（只认已知功能角色码）。
+  #
+  # level:role → 基础允许本地角色
+  #   merchant:STAFF        → merchant_staff
+  #   merchant:OWNER|ADMIN  → merchant_admin
+  #   site:STAFF            → site_member
+  #   site:ADMIN            → site_admin merchant_admin
+  #   其它（含 platform）    → 空串（platform 由调用方跳过后不会走到这里）
+  #
+  # #3259 D5：repair_technician 不写进基础集合，只由 fn 并集并入 —— 即
+  # 「allow 命中 ∧ fn 含技师」双条件；本地写 repair_technician 但 IAM 无技师 fn
+  # 时集合里没有它 → 仍报 ROLE_MISMATCH（负例，不得放行）。
+  local level="$1" role="$2" froles="$3" allowed="" code item
+  case "$level:$role" in
+    merchant:STAFF) allowed="merchant_staff" ;;
+    merchant:OWNER|merchant:ADMIN) allowed="merchant_admin" ;;
+    site:STAFF) allowed="site_member" ;;
+    site:ADMIN) allowed="site_admin merchant_admin" ;;
     *) allowed="" ;;
   esac
   local IFS=','
@@ -382,7 +439,7 @@ allowed_local_roles() { # iam_role froles -> space separated allowlist
     code="$(printf '%s' "$item" | tr -d ' ')"
     [ -n "$code" ] || continue
     # 只接受 ToIAMRole 有正向原像的已知功能角色码；映射到哪个关系角色不再限制。
-    [ -n "$(iam_role_of_template "$code")" ] || continue
+    known_functional_role "$code" || continue
     case " $allowed " in
       *" $code "*) ;;
       *) allowed="${allowed:+$allowed }$code" ;;
@@ -395,6 +452,7 @@ declare -A COUNT=(
   [TENANT_MISMATCH]=0 [ORG_MISMATCH]=0 [NIL_UUID]=0 [MISSING_LOCAL]=0
   [ORPHAN_LOCAL]=0 [ROLE_MISMATCH]=0 [ROLE_UNVERIFIED]=0
   [CONTEXT_AMBIGUOUS]=0 [MEMBER_ONLY]=0 [IAM_MISSING]=0 [ORG_UNRESOLVED]=0
+  [PLATFORM_ADMIN]=0
 )
 DETAILS=()
 # #2624：可修复行（只含 TENANT_MISMATCH / ORG_MISMATCH / NIL_UUID）
@@ -415,13 +473,17 @@ add_detail() { # category sub local_desc iam_desc
 classify_subject() { # sub
   local sub="$1" rels org role froles loginable=0 rel_org="" rel_role="" rel_froles=""
   local local_row="" local_uid="" local_tenant="" local_org="" local_role="" local_status="" local_email=""
-  local expect_org="" expect_tenant="" allowed=""
+  local expect_org="" expect_tenant="" allowed="" level="" member_froles="" member_codes="" item code
   rels="${REL_BY_USER[$sub]:-}"
   while IFS='|' read -r org role froles; do
     [ -n "$org" ] || continue
-    if [ "$role" != "member" ]; then
+    if [ "$role" != "MEMBER" ]; then
       loginable=$((loginable + 1))
       rel_org="$org"; rel_role="$role"; rel_froles="$froles"
+    else
+      # #3259 D-4：零权限 member 行跳过比对，但**带 fn 的 member 行仍参与比对**——
+      # 否则越权（member 关系挂功能角色）会被静默放行。这里先收集证据码。
+      member_froles="${member_froles}${member_froles:+,}${froles}"
     fi
   done <<< "$rels"
 
@@ -485,11 +547,26 @@ classify_subject() { # sub
       fi
       return 0
     fi
-    allowed="$(allowed_local_roles "$rel_role" "$rel_froles")"
+    level="$(org_level "$expect_org")"
+    if [ "$level" = "platform" ]; then
+      # #3259 D-1 / D4：平台组织（organizations.is_primary）上的 OWNER/ADMIN 是平台管理员，
+      # 本地 namespace_admin 不是「商户角色」，不参与商户角色比对；只计数，不报差异。
+      COUNT[PLATFORM_ADMIN]=$((COUNT[PLATFORM_ADMIN] + 1))
+      return 0
+    fi
+    if [ "$level" = "unknown" ]; then
+      # #3259 D2：层级无法判定 → fail-closed：计 ORG_UNRESOLVED，且不因未知层级放行角色
+      # （allow 保持空 → 下面走 ROLE_UNVERIFIED，可见但不误判为一致）。
+      COUNT[ORG_UNRESOLVED]=$((COUNT[ORG_UNRESOLVED] + 1))
+      allowed=""
+    else
+      # #3259 D-4：带 fn 的 member 行把它的功能角色码并入允许集合（仍须 fn 证据才放行）。
+      allowed="$(allowed_local_roles "$level" "$rel_role" "${rel_froles}${member_froles:+,$member_froles}")"
+    fi
     if [ -z "$allowed" ] || [ -z "$local_role" ]; then
       COUNT[ROLE_UNVERIFIED]=$((COUNT[ROLE_UNVERIFIED] + 1))
       add_detail ROLE_UNVERIFIED "$sub" "role=${local_role:-<empty>}" \
-        "iam_role=$rel_role（白名单外/无法唯一确定）"
+        "iam_role=$rel_role level=$level（白名单外/无法唯一确定）"
       return 0
     fi
     case " $allowed " in
@@ -497,7 +574,7 @@ classify_subject() { # sub
       *)
         COUNT[ROLE_MISMATCH]=$((COUNT[ROLE_MISMATCH] + 1))
         add_detail ROLE_MISMATCH "$sub" "role=$local_role" \
-          "iam_role=$rel_role allow={${allowed# }}"
+          "iam_role=$rel_role level=$level allow={${allowed# }}"
         return 0
         ;;
     esac
@@ -505,6 +582,31 @@ classify_subject() { # sub
 
   # loginable == 0
   if [ -n "$rels" ]; then
+    # #3259 D-4：零权限 member 行跳过比对；带 fn 的 member 行仍须比对本地角色
+    # （否则「member 关系挂功能角色 + 本地越权」会被静默放行）。
+    member_codes=""
+    local IFS=','
+    for item in $member_froles; do
+      code="$(printf '%s' "$item" | tr -d ' ')"
+      [ -n "$code" ] || continue
+      known_functional_role "$code" || continue
+      case " $member_codes " in
+        *" $code "*) ;;
+        *) member_codes="${member_codes:+$member_codes }$code" ;;
+      esac
+    done
+    unset IFS
+    if [ -n "$member_codes" ] && [ -n "$local_role" ]; then
+      case " $member_codes " in
+        *" $local_role "*) ;;
+        *)
+          COUNT[ROLE_MISMATCH]=$((COUNT[ROLE_MISMATCH] + 1))
+          add_detail ROLE_MISMATCH "$sub" "role=$local_role" \
+            "iam_role=MEMBER member_fn={${member_codes}}（member 行带功能角色，必须按 fn 证据比对）"
+          return 0
+          ;;
+      esac
+    fi
     COUNT[MEMBER_ONLY]=$((COUNT[MEMBER_ONLY] + 1))
     add_detail MEMBER_ONLY "$sub" "tenant=${local_tenant:-<none>} org=${local_org:-<none>}" \
       "仅 member 影子关系（与 resolveUserOrg 回退语义一致，不判差异）"
@@ -758,6 +860,7 @@ TOKEN_ORDER=(
   RECONCILE_DATE RECONCILE_SOURCE USERS_LOCAL USERS_IAM_ACTIVE
   TENANT_MISMATCH ORG_MISMATCH NIL_UUID MISSING_LOCAL ORPHAN_LOCAL
   ROLE_MISMATCH ROLE_UNVERIFIED CONTEXT_AMBIGUOUS MEMBER_ONLY
+  PLATFORM_ADMIN
   IAM_MISSING ORG_UNRESOLVED ROLE_REPAIR_SUPPORTED DB_WRITES
 )
 

@@ -1,0 +1,14 @@
+# #3259 fixture — IAM 权威侧（user_org_relations 活跃关系 + organizations 层级/主组织标记）
+# 7 列：user_id <TAB> org_id <TAB> role <TAB> functional_roles(逗号分隔或空) <TAB> is_active(0|1) <TAB> org_parent_id(空=根) <TAB> org_is_primary(0|1；省略=0)
+#
+# 组织：platform-root(is_primary=1, 根) / merchant-root(根, merchant) ← site-a(子, 网点)
+#
+# 角色：平台 root OWNER；site 的 `staff` 为小写（历史数据，beaconiam 侧大小写不敏感）；
+#       维修师是功能角色（fn），不是关系角色。
+u-platform-owner	99999999-9999-9999-9999-999999999999	OWNER	namespace_admin	1		1
+u-lower-staff	22222222-2222-2222-2222-222222222222	staff	site_member	1	11111111-1111-1111-1111-111111111111	0
+u-merchant-tech	11111111-1111-1111-1111-111111111111	STAFF	repair_technician	1		0
+u-merchant-tech-nofn	11111111-1111-1111-1111-111111111111	STAFF		1		0
+u-site-role-neg	22222222-2222-2222-2222-222222222222	STAFF	site_member	1	11111111-1111-1111-1111-111111111111	0
+u-member-zero	22222222-2222-2222-2222-222222222222	member		1	11111111-1111-1111-1111-111111111111	0
+u-member-fn	22222222-2222-2222-2222-222222222222	member	site_admin	1	11111111-1111-1111-1111-111111111111	0
