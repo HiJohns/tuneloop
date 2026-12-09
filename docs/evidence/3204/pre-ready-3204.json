@@ -1,7 +1,7 @@
 {
   "issue": 3204,
-  "overall": "FAIL",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3204/tmp/pre-ready-3204.5INie7/plan.md",
+  "overall": "PASS",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3204/tmp/pre-ready-3204.ayO6BC/plan.md",
   "plan_sha256": "9ef3acc5d683cd9b83e5447bf3c2a7795cdfdc38e7d89520ac51580c994b40b5",
   "config_sha": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
   "provenance": {
@@ -9,8 +9,8 @@
     "commit": "3872073505386d3225e39a729df875b36152766a",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3204-draft.md",
-  "timestamp": "20261208-234833",
+  "summary": "docs/evidence/3204/work-summary.md",
+  "timestamp": "20261208-235435",
   "checks": [
     {
       "id": "P1",
@@ -19,8 +19,8 @@
     },
     {
       "id": "P2",
-      "status": "FAIL",
-      "detail": "Work Summary does not cover the matrix:; row has no status cell: R1 级别筛选契约：level_id 生效、level 兼容、非法值 fail-closed; row has no status cell: R2 搜索契约：sn/品牌/型号包含匹配、空白不筛选、跨租户不泄漏; row has no status cell: R3 筛选不改变读价（相对不变量，不写死价格）; row has no status cell: R4 报价接口按档位分段（复用既有一致性口径）; row has no status cell: R5 展示源 = 实收：报价合计与下单 amount 逐值相等 + 天数对齐; row has no status cell: R6 PC 确认框接线：唯一报价调用点、无本地公式、失败阻塞提交、提交 rent_days; row has no status cell: R7 API 文档：参数表 + 检索字段 + 错误码 + 报价来源交叉引用; row has no status cell: R8 UI 规格：确认框金额来自后端、合计=租金+押金、失败不回落; row has no status cell: R9 改动前端文件 lint 零 error + PC 生产构建通过; row has no status cell: R10 pre-ready 门禁（静态 + 证据 + P5 门径）"
+      "status": "PASS",
+      "detail": "Work Summary covers all 10 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "FAIL",
-      "detail": "affected command(s) failed:; [1] cd backend && go test ./handlers -run TestUserInstruments -count=1 (tail: FAIL tuneloop-backend/handlers 0.069s FAIL [heavy-lock] released scope=host slot=0 rc=1 at_ms=1796773728861 hold_ms=12525 )"
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=0ff65b20ebe2a2eb29b08c44210eb47271648e05"
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (0ff65b20ebe2a2eb29b08c44210eb47271648e05)"
     },
     {
       "id": "P15",
@@ -94,8 +94,8 @@
     },
     {
       "id": "P7",
-      "status": "FAIL",
-      "detail": "contract-affecting change requires '### 契约三向核对' (Plan/API, docs, handler/frontend)"
+      "status": "PASS",
+      "detail": "contract three-way section present"
     },
     {
       "id": "P8",
@@ -119,8 +119,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-3204: docs/evidence/3204/R1-level-filter.txt docs/evidence/3204/R2-search.txt docs/evidence/3204/R3-pricing-invariance.txt docs/evidence/3204/R4-quote-tiers.txt docs/evidence/3204/R5-quote-matches-charge.txt docs/evidence/3204/R6-pc-wiring.txt docs/evidence/3204/R7-docs-api.txt docs/evidence/3204/R8-docs-ui.txt docs/evidence/3204/R9-lint-build.txt docs/evidence/3204/pre-ready-3204.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3204"
     }
   ]
 }

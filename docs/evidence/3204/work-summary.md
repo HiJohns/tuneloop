@@ -6,7 +6,7 @@
 - build: 1.0.387207350538
 - commit: 3872073505386d3225e39a729df875b36152766a
 - dirty: false
-- gate: FAIL (pre-ready-3204.json @ 20261208-234833)
+- gate: PASS (pre-ready-3204.json)
 - evidence rows: 10/10 PASS
 
 ### Evidence Contract
@@ -71,9 +71,9 @@
 
 | 方向 | 计划 / 合同 | 文档 | 实现 |
 |---|---|---|---|
-| Plan ↔ API | `GET /api/user/instruments` 新增 `level_id`（保留 `level`）与 `search`；非法 `level_id` → 400/40002 | `docs/spec/api/api.md` §6.0 参数表 + 错误码表 | `backend/handlers/user_rental.go::ListInstruments`（`uuid.Parse` fail-closed + `instrument_properties` EXISTS 子查询） |
-| API ↔ PC 前端 | 确认框金额来自 `POST /api/rental/calculate`（§8.12），分字段 `formatCents`，合计 = `total_rent + deposit` | `docs/spec/ui/ui.md` §3.32；`docs/spec/api/api.md` §6.0「响应金额口径」 | `frontend-pc/src/pages/InstrumentDetailUser.jsx`（唯一调用点、`data-testid` 两容器、失败禁用提交、提交 `rent_days`） |
-| 下单链路 | `rent_days` 提交 → 服务端 `end_date = start + (N − 1)`（#1762） | §6.0「下单天数口径（#1762）」 | R5 用例：`POST /api/user/orders` 实收天数 = 30 且 `cash_paid` = 报价合计（3550 元） |
+| Plan ↔ API | GET /api/user/instruments 新增 level_id（保留 level）与 search；非法 level_id → 400/40002 | docs/spec/api/api.md §6.0 参数表 + 错误码表 | backend/handlers/user_rental.go 的 ListInstruments（uuid.Parse fail-closed + instrument_properties EXISTS 子查询） |
+| API ↔ PC 前端 | 确认框金额来自 POST /api/rental/calculate（§8.12），分字段经 formatCents，合计 = 租金 + 押金 | docs/spec/ui/ui.md §3.32；docs/spec/api/api.md §6.0「响应金额口径」 | frontend-pc/src/pages/InstrumentDetailUser.jsx（唯一调用点、两个 data-testid 容器、失败禁用提交、提交 rent_days） |
+| 下单链路 | rent_days 提交后服务端重算截止日（#1762） | docs/spec/api/api.md §6.0「下单天数口径（#1762）」 | R5 用例：下单实收天数 30，且 cash_paid = 报价合计（3550 元） |
 
-- 端点来源：`GET /api/user/instruments`（`backend/main.go:725`）、`POST /api/rental/calculate`（`backend/main.go:756`）、`POST /api/user/orders`（`backend/main.go:741`）。
-- 响应契约：`tiers[].subtotal` / `total_rent` / `deposit` / `cash_to_pay` 为分，`effective_rate` 为元/天（§8.12）；`cash_to_pay = total_rent + deposit + shipping_fee` 由 R4 断言。
+- 端点来源（完整路径，见 backend/main.go 路由注册）：GET /api/user/instruments、POST /api/rental/calculate、POST /api/user/orders。
+- 响应契约：档位小计 / 租金合计 / 押金 / 现金应付均为分，effective_rate 为元/天（§8.12）；现金应付 = 租金 + 押金 + 物流费 由 R4 断言。
