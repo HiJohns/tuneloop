@@ -1,0 +1,42 @@
+# build=1.0.92e47737cf0e # commit=92e47737cf0e08ba01a921009f7a7187f8360aed # dirty=false
+GENERATED_AT_HEAD=92e47737cf0e08ba01a921009f7a7187f8360aed
+# --- bash scripts/contract-tokens.sh --plan docs/evidence/2949/plan.md --issue 2949 --verify ---
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+VERIFY_EXIT=0
+CONTRACT2949_HIT=38
+CONTRACT2949_MISS=0
+CONTRACT2949_MISMATCH=0
+# --- existing artifacts: first/last line shape ---
+docs/evidence/2949/R1-handlers-stale.txt	PROV=OK	LAST=# RESULT: PASS (r1)
+docs/evidence/2949/R2-handlers-scope.txt	PROV=OK	LAST=# RESULT: PASS (r2)
+docs/evidence/2949/R3-services-db.txt	PROV=OK	LAST=# RESULT: PASS (r3)
+docs/evidence/2949/R4-drill-db.txt	PROV=OK	LAST=# RESULT: PASS (r4)
+docs/evidence/2949/R5-build.txt	PROV=OK	LAST=# RESULT: PASS (r5)
+docs/evidence/2949/R6-scope.txt	PROV=OK	LAST=# RESULT: PASS (r6)
+docs/evidence/2949/R7-gate.txt	PROV=OK	LAST=# RESULT: PASS (r7)
+docs/evidence/2949/R8-bind-2879.txt	PROV=OK	LAST=# RESULT: PASS (r8)
+EXISTING_PROV=8
+EXISTING_RESULT=8
+RESERVED_TOKEN_CLASH=0
+RESERVED_TOKEN_CLASH_NEG=1
+# --- negative: tmp copy of docs/evidence/2949 with one contract token removed ---
+NEG_TOKEN=GREEN_MISSING_SITE_MERGE_ERR
+MISS:R1:GREEN_MISSING_SITE_MERGE_ERR
+NEG_VERIFY_HIT=37
+NEG_VERIFY_MISS=1
+NEG_VERIFY_MISMATCH=0
+NEG_VERIFY_MANUAL=0
+VERIFY: FAIL
+NEG_VERIFY_EXIT=1
+NEG_CONTRACT_MISS=1
+DRIFT_DETECTED=1
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
