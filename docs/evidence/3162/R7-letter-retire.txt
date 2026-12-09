@@ -1,22 +1,22 @@
-# build=1.0.f7b2d1de90b7 # commit=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e # dirty=false
-# FIX_REF=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e
+# build=1.0.cbaee4de7be4 # commit=cbaee4de7be4e1975a0c3a3ee45565e7be5438c8 # dirty=false
+# FIX_REF=cbaee4de7be4e1975a0c3a3ee45565e7be5438c8
 # #3162 R7：推荐信退役（下单不再要求/落库；前端残留与模板删除）
-# LETTER --- PASS: TestSecondDocRetire3162Letter (1.35s)
+# LETTER --- PASS: TestSecondDocRetire3162Letter (1.12s)
 # LETTER PASS
-# LETTER ok  	tuneloop-backend/handlers	2.817s
+# LETTER ok  	tuneloop-backend/handlers	2.006s
 # go test ./handlers -run '^TestSecondDocRetire3162Letter$' exit=0
-# TIERS --- PASS: TestDepositTiers_2321_Single (1.54s)
-# TIERS     --- PASS: TestDepositTiers_2321_Single/full_by_default (0.07s)
-# TIERS     --- PASS: TestDepositTiers_2321_Single/reduced_with_eligible_user_and_guarantors (0.07s)
-# TIERS     --- PASS: TestDepositTiers_2321_Single/reduced_amount_zero_keeps_reduced_requirements (0.05s)
-# TIERS     --- PASS: TestDepositTiers_2321_Single/zero_deposit_instrument_ignores_requirements (0.04s)
+# TIERS --- PASS: TestDepositTiers_2321_Single (1.50s)
+# TIERS     --- PASS: TestDepositTiers_2321_Single/full_by_default (0.05s)
+# TIERS     --- PASS: TestDepositTiers_2321_Single/reduced_with_eligible_user_and_guarantors (0.05s)
+# TIERS     --- PASS: TestDepositTiers_2321_Single/reduced_amount_zero_keeps_reduced_requirements (0.02s)
+# TIERS     --- PASS: TestDepositTiers_2321_Single/zero_deposit_instrument_ignores_requirements (0.02s)
 # TIERS     --- PASS: TestDepositTiers_2321_Single/no_reduced_config_rejects_reduced_tier (0.01s)
-# TIERS     --- PASS: TestDepositTiers_2321_Single/legacy_deposit_waived_defaults_to_full_(mapping_removed_by_Rev.5_D2) (0.03s)
-# TIERS --- PASS: TestDepositTiers_2321_BatchMixed (1.02s)
-# TIERS --- PASS: TestDepositTiers_2321_RejectsReducedAboveFull (1.01s)
-# TIERS --- PASS: TestDepositTiers_2321_OrderDetailExposesReducedFields (1.00s)
+# TIERS     --- PASS: TestDepositTiers_2321_Single/legacy_deposit_waived_defaults_to_full_(mapping_removed_by_Rev.5_D2) (0.02s)
+# TIERS --- PASS: TestDepositTiers_2321_BatchMixed (1.04s)
+# TIERS --- PASS: TestDepositTiers_2321_RejectsReducedAboveFull (0.83s)
+# TIERS --- PASS: TestDepositTiers_2321_OrderDetailExposesReducedFields (0.78s)
 # TIERS PASS
-# TIERS ok  	tuneloop-backend/handlers	5.864s
+# TIERS ok  	tuneloop-backend/handlers	4.903s
 # go test ./handlers -run '^TestDepositTiers_2321' exit=0
 # OK ORDER_REDUCED_NO_LETTER_CODE=20000
 ORDER_REDUCED_NO_LETTER_CODE=20000

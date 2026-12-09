@@ -1,7 +1,7 @@
-# build=1.0.f7b2d1de90b7 # commit=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e # dirty=false
-# FIX_REF=f7b2d1de90b7d502595fa02de14f5d88a7bf0e2e
+# build=1.0.cbaee4de7be4 # commit=cbaee4de7be4e1975a0c3a3ee45565e7be5438c8 # dirty=false
+# FIX_REF=cbaee4de7be4e1975a0c3a3ee45565e7be5438c8
 # #3162 R5：三处入口真 render —— 无类型/介绍信控件，PUT 不带类型
-# VITEST  ✓ scripts/page-smoke/second-doc-retired-3162.test.jsx (5 tests) 2919ms
+# VITEST  ✓ scripts/page-smoke/second-doc-retired-3162.test.jsx (5 tests) 2713ms
 # VITEST  Test Files  1 passed (1)
 # VITEST       Tests  5 passed (5)
 # npx vitest run scripts/page-smoke/second-doc-retired-3162.test.jsx exit=0
