@@ -102,6 +102,8 @@ fi
 trigger=0
 [ "$count" -gt "$MIN_COUNT" ] && trigger=1
 [ "$count" -ge 1 ] && [ "$age_min" -ge "$MAX_WAIT_MIN" ] && trigger=1
+# 无等待项且未触发时不写日志，避免每分钟刷屏；有等待项或触发时留痕。
+if [ "$trigger" -eq 0 ] && [ "$count" -eq 0 ]; then exit 0; fi
 log "count=$count oldest_age_min=$age_min trigger=$trigger mode=$MODE"
 [ "$trigger" -eq 1 ] || exit 0
 
