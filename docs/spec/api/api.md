@@ -2277,7 +2277,7 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `PUT /api/instruments/:id`
 
-**权限**: `instrument:update`（main.go:371）
+**权限**: `instrument:update`（main.go:371）+ **数据范围**（#3241）：网点域员工（`site_admin` / `site_member`）限**本网点**（多网点员工为其全部 `site_members` 网点），商户域（`merchant_admin` 及直属员工）限**本商户子树**；`system_admin` / `platform_staff` 不限。乐器存在于本租户但超出可见范围 → `403 / 40300` 且**零写库**；跨租户仍为 `404 / 40401`（不泄露存在性）。范围判定复用列表侧唯一谓词（`resolveInstrumentScope`，见「查看列表」同口径）。
 
 **请求体**（`UpdateInstrumentRequest`，partial update）：**指针字段区分「未传（nil，不更新）」与「显式清空（空串/0，需谨慎）」**。字段同 `POST` 减去 `category_id` 必填约束。`pricing` / `base_daily_rate` / `total_price` / `deposit` 的处理：
 - `pricing`：传入即**无条件覆盖**整个 JSONB（instrument.go:671-674）——必须携带完整 pricing 对象，仅改部分键会导致其余键丢失。**写入权威位置即删除 `pricing_overrides` 的同名键**（与 §5.6.2「显式设置优先」同口径，#3198）：本次提交的 `pricing` 键在权威侧生效，历史同名 override 必须清除，否则读路径 override 优先会让「接口 200 + 已改」与「生效值不变」并存；未提及的 override 键（如 `deposit_reduced`、`shipping_fee`、历史未知键）**全部保留**。
@@ -2295,10 +2295,13 @@ POST /api/confirmation-sessions/:id/reject
 
 **错误响应**:
 ```json
+{ "code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围" }
 { "code": 50001, "message": "instrument is missing tenant_id" }
 { "code": 50000, "message": "failed to update instrument: ..." }
 { "code": 50000, "message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）" }
 ```
+
+> `403 / 40300`（#3241）：乐器在该租户内存在，但不在调用者的可见范围内（其他网点 / 其他组织子树）。此时响应体与写库均为零副作用；跨租户一律 `404 / 40401`。
 
 > `pricing_overrides` 内容损坏（非合法 JSON 对象）且本次请求写入了价格键时，端点返回 `500 / 50000` 且**零写入**（fail-closed，#3198）：既不静默跳过清理（会复现「200 但生效值不变」），也不静默重建为空对象（会丢数据）。解析细节只写服务端日志，不出现在响应文案里（`scripts/scan-ascii-messages.sh` 表达式闸口径：用户可见文案不直出上游原文）。
 
@@ -2604,6 +2607,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **说明**: 删除单个乐器。乐器有关联订单或正在使用时拒绝删除。
 
+**数据范围**（#3241）：网点域员工（`site_admin` / `site_member`）限**本网点**（多网点员工为其全部 `site_members` 网点），商户域（`merchant_admin` 及直属员工）限**本商户子树**；`system_admin` / `platform_staff` 不限。乐器存在于本租户但超出可见范围 → `403 / 40300` 且**零删库**；跨租户仍为 `404 / 40400`（不泄露存在性）。
+
 **响应（成功）**:
 ```json
 { "code": 20000, "message": "乐器已删除" }
@@ -2613,10 +2618,13 @@ POST /api/confirmation-sessions/:id/reject
 
 | code | message | 前端显示 |
 |------|---------|---------|
+| 40300 | `无权操作该乐器：超出当前账号的数据范围` | 暂无权限执行此操作（`ERROR_CODE_MAP[40300]`） |
 | 40400 | `instrument not found` | 乐器不存在 |
 | 40900 | `instrument in use` | 乐器正在使用中，无法删除 |
 | 40901 | `instrument has linked orders` | 乐器存在关联订单（历史交易），无法删除 |
 | 50000 | `delete instrument failed` | 删除乐器失败，请重试 |
+
+> `40300` 行（#3241）是中文文案（`scripts/scan-ascii-messages.sh` 禁新增纯 ASCII `message` 字面量），前端 L2 原样透传。
 
 ---
 
@@ -2625,6 +2633,8 @@ POST /api/confirmation-sessions/:id/reject
 **接口**: `DELETE /api/instruments/batch`
 
 **说明**: 批量删除乐器，部分成功语义——逐个 ID 独立校验。
+
+**数据范围**（#3241）：与单条删除同一判定（`deleteInstrumentWithChecks` → 可见性谓词），超出可见范围的行不删除、不入 `deleted`，以 `failed[].reason = access denied` 返回；其余 reason 与单条删除一致。跨租户 ID 仍按 `instrument not found` 处理（不泄露存在性）。
 
 **请求 Body**:
 ```json
@@ -2649,6 +2659,7 @@ POST /api/confirmation-sessions/:id/reject
 |------|------|
 | `deleted` | 成功删除的 ID 列表 |
 | `failed` | 删除失败的列表，每项含 `id` + `reason`（machine-readable English，前端按 L1 映射） |
+| `failed[].reason = access denied` | **#3241**：该乐器在本租户内可见范围之外（其他网点 / 其他组织子树），未删除 |
 
 ---
 

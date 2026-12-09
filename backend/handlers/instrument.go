@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -532,8 +533,24 @@ func UpdateInstrument(c *gin.Context) {
 		return
 	}
 
-	var instrument models.Instrument
-	if err := db.Where("id = ? AND tenant_id = ?", instrumentID, tenantID).First(&instrument).Error; err != nil {
+	instrument, scope := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scope {
+	case writeScopeForbidden:
+		// #3241: the instrument exists in this tenant but sits outside the
+		// operator's visible range (another site / org subtree).
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40300,
+			"message": "无权操作该乐器：超出当前账号的数据范围",
+		})
+		return
+	case writeScopeNotFound:
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    40401,
+			"message": "instrument not found",
+		})
+		return
+	}
+	if instrument == nil {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40401,
 			"message": "instrument not found",
@@ -541,7 +558,7 @@ func UpdateInstrument(c *gin.Context) {
 		return
 	}
 
-	oldInstrument := instrument
+	oldInstrument := *instrument
 
 	var req UpdateInstrumentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -854,7 +871,7 @@ func UpdateInstrument(c *gin.Context) {
 
 	// 只有当有字段需要更新时才执行更新
 	if len(updates) > 0 {
-		if err := db.Model(&instrument).Where("id = ? AND tenant_id = ?", instrument.ID, instrument.TenantID).Updates(updates).Error; err != nil {
+		if err := db.Model(instrument).Where("id = ? AND tenant_id = ?", instrument.ID, instrument.TenantID).Updates(updates).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"code":    50000,
 				"message": "failed to update instrument: " + err.Error(),
@@ -1155,12 +1172,77 @@ func GetInstrumentLevels(c *gin.Context) {
 	})
 }
 
+// Write-scope outcomes for loadInstrumentForWrite (#3241 D2).
+const (
+	writeScopeOK = iota
+	writeScopeNotFound
+	writeScopeForbidden
+)
+
+// loadInstrumentForWrite is the single by-ID authorization point for
+// instrument write paths (#3241). It loads the row *within* the operator's
+// resolved visibility range, so an employee can no longer touch an instrument
+// of another site in the same tenant.
+//
+// Error surface (D2):
+//   - tenant/id missing          → writeScopeNotFound (unchanged 404)
+//   - staff domain, no range     → writeScopeForbidden (fail closed, D4)
+//   - row inside the range       → writeScopeOK
+//   - row exists in the tenant but outside the range → writeScopeForbidden (403)
+//   - row does not exist in the tenant → writeScopeNotFound (404)
+//
+// The existence probe is tenant-scoped only, so another tenant's instrument
+// never leaks its existence (it stays 404, R3).
+func loadInstrumentForWrite(db *gorm.DB, ctx context.Context, tenantID, id string) (*models.Instrument, int) {
+	if tenantID == "" || id == "" {
+		return nil, writeScopeNotFound
+	}
+
+	scope := resolveInstrumentScope(db, ctx)
+	if scope.Deny {
+		// Anomalous staff token without any resolvable range: deny without
+		// probing existence (nothing to compare against).
+		return nil, writeScopeForbidden
+	}
+
+	var instrument models.Instrument
+	err := scope.apply(db.Where("id = ? AND tenant_id = ?", id, tenantID)).First(&instrument).Error
+	if err == nil {
+		return &instrument, writeScopeOK
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		// Keep the historical 404 surface instead of leaking driver errors.
+		return nil, writeScopeNotFound
+	}
+
+	var exists int64
+	if err := db.Model(&models.Instrument{}).
+		Where("id = ? AND tenant_id = ?", id, tenantID).
+		Count(&exists).Error; err != nil {
+		return nil, writeScopeNotFound
+	}
+	if exists > 0 {
+		return nil, writeScopeForbidden
+	}
+	return nil, writeScopeNotFound
+}
+
 // deleteInstrumentWithChecks validates deletion eligibility and performs delete.
 // Returns a machine-readable reason code if deletion is blocked, empty string on success.
 // Used by both single and batch delete to avoid logic duplication (#1798).
-func deleteInstrumentWithChecks(db *gorm.DB, tenantID, instrumentID string) (reason string) {
-	var instrument models.Instrument
-	if err := db.Where("id = ? AND tenant_id = ?", instrumentID, tenantID).First(&instrument).Error; err != nil {
+//
+// Since #3241 the row must also fall inside the caller's visibility range
+// (resolveInstrumentScope); an in-tenant row outside that range answers
+// "access denied" (403) instead of "instrument not found".
+func deleteInstrumentWithChecks(db *gorm.DB, ctx context.Context, tenantID, instrumentID string) (reason string) {
+	instrument, scope := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scope {
+	case writeScopeForbidden:
+		return "access denied"
+	case writeScopeNotFound:
+		return "instrument not found"
+	}
+	if instrument == nil {
 		return "instrument not found"
 	}
 
@@ -1174,7 +1256,7 @@ func deleteInstrumentWithChecks(db *gorm.DB, tenantID, instrumentID string) (rea
 		return "instrument has linked orders"
 	}
 
-	if err := db.Delete(&instrument).Error; err != nil {
+	if err := db.Delete(instrument).Error; err != nil {
 		return "delete instrument failed"
 	}
 	return ""
@@ -1187,9 +1269,12 @@ func DeleteInstrument(c *gin.Context) {
 	tenantID := middleware.GetTenantID(ctx)
 	instrumentID := c.Param("id")
 
-	reason := deleteInstrumentWithChecks(db, tenantID, instrumentID)
+	reason := deleteInstrumentWithChecks(db, ctx, tenantID, instrumentID)
 	if reason != "" {
 		switch reason {
+		case "access denied":
+			// #3241: same-tenant row outside the operator's visible range.
+			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
 		case "instrument not found":
 			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": reason})
 		case "instrument in use":
@@ -1227,7 +1312,7 @@ func BatchDeleteInstruments(c *gin.Context) {
 	var deleted []string
 	var failed []map[string]string
 	for _, id := range req.IDs {
-		reason := deleteInstrumentWithChecks(db, tenantID, id)
+		reason := deleteInstrumentWithChecks(db, ctx, tenantID, id)
 		if reason == "" {
 			deleted = append(deleted, id)
 		} else {

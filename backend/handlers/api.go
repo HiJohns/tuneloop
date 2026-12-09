@@ -348,12 +348,47 @@ func resolveUserNamesByIAMSub(db *gorm.DB, iamSubs []string) map[string]string {
 	return names
 }
 
-// applyInstrumentListScope (#1911): site-level staff and repair technicians
-// (classified as SiteMember) see instruments of ALL their site memberships;
-// operators without site membership rows and admin roles keep the existing
-// org scope.
-func applyInstrumentListScope(db *gorm.DB, ctx context.Context, query *gorm.DB) *gorm.DB {
+// instrumentScope is the single visibility predicate for instrument rows
+// (#3241). It is resolved once per request and consumed by both the list paths
+// (applyInstrumentListScope) and the by-ID write paths
+// (loadInstrumentForWrite) — handlers must never grow a second predicate.
+type instrumentScope struct {
+	// SiteIDs is non-nil when the operator is site-domain with at least one
+	// site membership row: rows are then filtered by site_id IN (...).
+	SiteIDs []string
+	// OrgIDs is non-nil when the operator is scoped by organization: rows are
+	// filtered by org_id IN (...).
+	OrgIDs []string
+	// Deny marks a staff-domain operator whose visible range cannot be
+	// resolved (no site membership and no org). List paths keep their
+	// historical fail-open behaviour and ignore it; the by-ID write paths
+	// fail closed (#3241 D4).
+	Deny bool
+}
+
+// apply narrows query to the resolved visibility range. A nil range means "no
+// filter" (system_admin / platform_staff / customer domain).
+func (s instrumentScope) apply(query *gorm.DB) *gorm.DB {
+	if s.SiteIDs != nil {
+		return query.Where("site_id IN ?", s.SiteIDs)
+	}
+	if s.OrgIDs != nil {
+		return query.Where("org_id IN ?", s.OrgIDs)
+	}
+	return query
+}
+
+// resolveInstrumentScope (#3241 D1) extracts the list predicate introduced by
+// #1911 so write paths can reuse it verbatim: site-level staff and repair
+// technicians (classified as SiteMember) see instruments of ALL their site
+// memberships; operators without site membership rows and admin roles keep the
+// existing org scope.
+func resolveInstrumentScope(db *gorm.DB, ctx context.Context) instrumentScope {
 	role := middleware.GetBusinessRole(ctx)
+	staffDomain := role == middleware.BusinessRoleSiteAdmin ||
+		role == middleware.BusinessRoleSiteMember ||
+		role == middleware.BusinessRoleMerchantAdmin
+
 	if role == middleware.BusinessRoleSiteAdmin || role == middleware.BusinessRoleSiteMember {
 		memberships := resolveOperatorSiteMemberships(db, middleware.GetUserID(ctx))
 		if len(memberships) > 0 {
@@ -361,13 +396,29 @@ func applyInstrumentListScope(db *gorm.DB, ctx context.Context, query *gorm.DB) 
 			for _, m := range memberships {
 				siteIDs = append(siteIDs, m.SiteID)
 			}
-			return query.Where("site_id IN ?", siteIDs)
+			return instrumentScope{SiteIDs: siteIDs}
 		}
 	}
-	if scopedDB, err := middleware.ApplyOrgScope(query, ctx); err == nil {
-		return scopedDB
+
+	orgIDs, err := middleware.GetVisibleOrgIDs(ctx)
+	if err != nil {
+		// Fail closed for writes; list paths ignore Deny and keep the
+		// historical fail-open behaviour.
+		return instrumentScope{Deny: true}
 	}
-	return query
+	if orgIDs == nil {
+		// Staff-domain operator with no resolvable range is an anomalous
+		// token: writes must be denied instead of matching the whole tenant.
+		return instrumentScope{Deny: staffDomain}
+	}
+	return instrumentScope{OrgIDs: orgIDs}
+}
+
+// applyInstrumentListScope (#1911): visibility predicate for instrument list,
+// export, loss ledger and sort paths. Zero behaviour change from #3241 — it now
+// delegates to the shared resolver.
+func applyInstrumentListScope(db *gorm.DB, ctx context.Context, query *gorm.DB) *gorm.DB {
+	return resolveInstrumentScope(db, ctx).apply(query)
 }
 
 func GetInstruments(c *gin.Context) {

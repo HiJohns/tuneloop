@@ -70,8 +70,12 @@ func bindScoped2883Instrument(t *testing.T, fx bind2879FixtureData) string {
 	instrumentID := uuid.NewString()
 	siteUUID, err := uuid.Parse(fx.siteID)
 	require.NoError(t, err)
+	// #3241 D9: production CreateInstrument always writes org_id, so the
+	// fixture must too — otherwise the by-ID write scope predicate
+	// (org_id IN ...) cannot see this row and the case would answer 403
+	// instead of reaching the binding branch it asserts on.
 	require.NoError(t, db.Create(&models.Instrument{
-		ID: instrumentID, TenantID: fx.tenantID, SN: "SN2883" + uuid.NewString()[:6],
+		ID: instrumentID, TenantID: fx.tenantID, OrgID: &fx.orgID, SN: "SN2883" + uuid.NewString()[:6],
 		CurrentSiteID: &siteUUID, StockStatus: "in_stock", RepairStatus: "repair_in_progress",
 	}).Error)
 	return instrumentID
