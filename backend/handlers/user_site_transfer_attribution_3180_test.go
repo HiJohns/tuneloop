@@ -300,8 +300,9 @@ func TestSiteTransferAttribution3180R4(t *testing.T) {
 	f := installFakeIAM2466(t)
 	fx := seedAttributionFixture3180(t)
 	db := database.GetDB()
-	require.NoError(t, db.Model(&models.User{}).Where("id = ?", fx.userID).
-		Updates(map[string]interface{}{"iam_sub": ""}).Error)
+	// #3219：空 iam_sub 是全局唯一槽位，经 helper 先停放其余空 sub 行再取槽，
+	// 用例结束自动归还（禁止直接 Updates({"iam_sub": ""})）。
+	testfixtures.UseEmptyIAMSub(t, db, fx.userID)
 	handler := &UserStaffHandler{}
 
 	w := putSiteTransfer(t, handler, fx.tenantID, fx.userID, fx.siteB)
