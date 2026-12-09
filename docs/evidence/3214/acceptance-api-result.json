@@ -1,0 +1,27 @@
+{
+  "issue": 3214,
+  "target": "preprod",
+  "generated_at": "2026-12-10T04:07Z",
+  "fixtures": {
+    "disposable_customers": ["13900003214", "13900003215", "13900003216"],
+    "cleanup": "IAM purge + local row delete (all 3)"
+  },
+  "checks": {
+    "wrong_password_attempts": [
+      "409/40923", "409/40923", "409/40923", "409/40923", "409/40923"
+    ],
+    "blocked_attempt": {
+      "http": 429,
+      "code": 42900,
+      "dimension": "account",
+      "retry_after_seconds": 900
+    },
+    "positive_cancel_with_correct_password": {
+      "http": 200,
+      "code": 20000,
+      "token_revoked": true
+    },
+    "blocked_attempt_zero_write": "local user still active, deleted_at=null; cancel fields untouched"
+  },
+  "result": "PASS"
+}
