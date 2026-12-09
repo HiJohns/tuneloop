@@ -460,11 +460,14 @@ func TestRentalCalculateTiers3204(t *testing.T) {
 	}
 	token3204(t, "L4_SUM_MATCH", sumMatch, 1)
 
+	// #3222：应付 = 本单实收（租金 + 押金）；物流费只披露、不进 cash_to_pay。
 	cashInvariant := 0
-	if cash == totalRent+deposit+shipping {
+	if cash == totalRent+deposit {
 		cashInvariant = 1
 	}
 	token3204(t, "L4_CASH_INVARIANT", cashInvariant, 1)
+	// 负例：把 shipping 加回去必须不等（防止断言退化为恒真）。
+	assert.NotEqual(t, totalRent+deposit+shipping, cash, "shipping_fee must stay out of cash_to_pay")
 	token3204(t, "L4_OK", 1, 1)
 }
 

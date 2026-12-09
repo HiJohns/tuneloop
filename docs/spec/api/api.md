@@ -3381,8 +3381,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 | `level_id` | UUID | 否 | 乐器级别筛选（**主用**，PC 顾客端列表发送的参数）。与 `level` 同时给出时以 `level_id` 为准 |
 | `level` | UUID | 否 | 历史参数（兼容保留），语义同 `level_id` |
 | `search` | string | 否 | 关键词包含匹配，命中 `instruments.sn`、`instrument_properties.property_name='品牌'`、`instrument_properties.property_name='型号'` 三处（大小写不敏感、`%`/`_` 按字面通配符处理）。`strings.TrimSpace` 后为空 = 未筛选 |
-| `category_id` | UUID | 否 | 分类筛选（本单不改校验口径） |
-| `site_id` | UUID | 否 | 网点筛选（本单不改校验口径） |
+| `category_id` | UUID | 否 | 分类筛选。非法 UUID → `400`/`40002` fail-closed（#3222） |
+| `site_id` | UUID | 否 | 网点筛选。非法 UUID → `400`/`40002` fail-closed（#3222） |
 | `status` | string | 否 | `instruments.status` 精确匹配 |
 | `sort` | string | 否 | `price`（默认，展示价与排序键同源）/ `distance` / `rating` |
 | `page` | int | 否 | 默认 1 |
@@ -3393,7 +3393,11 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 | 场景 | HTTP | code | 说明 |
 |------|:---:|:---:|------|
 | `level_id` / `level` 不是合法 UUID | 400 | `40002` | 消息固定「级别筛选参数不合法」；**fail-closed**，禁止静默忽略筛选后返回全量 |
-| 其他参数非法（`site_id` / `category_id`） | — | — | 不在本接口契约内（统一参数校验另立 Issue） |
+| `category_id` 不是合法 UUID | 400 | `40002` | 消息固定「分类筛选参数不合法」；**fail-closed**（#3222），禁止退化为 `200 + 空列表 + total=0` |
+| `site_id` 不是合法 UUID | 400 | `40002` | 消息固定「网点筛选参数不合法」；**fail-closed**（#3222），禁止退化为 `200 + 空列表 + total=0` |
+| 除上述四个 UUID 参数外的其它参数 | — | — | 不校验：`status` / `sort` / `page` / `pageSize` 保持既有行为 |
+
+> **UUID 规范化（#3222）**：四个 UUID 参数（`level_id` / `level` / `category_id` / `site_id`）一律经 `uuid.Parse` 解析后，用**规范串**（`parsed.String()`）进入 SQL。`{uuid}` 与 `urn:uuid:uuid` 能通过 `uuid.Parse`，但直接入 SQL 会让 PG `uuid` 列报 22P02，并与非法串一样退化为空列表。
 
 **响应金额口径**: `daily_rent` / `weekly_rent` / `monthly_rent` / `deposit` 均为**读时计算**结果（#3202 口径），不是 `instruments.pricing` 快照；详情页「确认租赁」的金额唯一来源是 §8.12 `POST /api/rental/calculate`（分字段经前端 `formatCents` 展示），页面不得自造「日租 × 天数」公式。
 
@@ -5878,14 +5882,18 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
     "shipping_fee": 50,
     "gift_points_max": 100,
     "gift_points_used": 0,
-    "cash_to_pay": 8850
+    "cash_to_pay": 8800
   }
 }
 ```
 
-> 赠点上限 = `min(用户赠点余额, 总支付额 × PointsPolicy.MaxPayRatio)`。现金 = 总支付额 − 赠点。**`gift_points_max` 返回元（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。**
+> **字段语义（#3222）**：`tiers[].discount_percent` 是该段**实际生效折扣百分比**（`round((1 − 该段折扣因子) × 100)`；无促销/优惠码时等于商户档位配置的 `discount_percent`），**不再恒为 0**。`tiers[].effective_rate` 与它同源（`基准日租 × (1 − discount_percent/100)`，四舍五入的近似值）。
 >
-> **不变量（#2414 D5）**：`cash_to_pay == total_rent + deposit + shipping_fee`；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
+> 赠点上限 = `min(用户赠点余额, 总支付额 × PointsPolicy.MaxPayRatio)`，其中 `gift_points_max` 返回元（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。现金 = 总支付额 − 赠点。
+>
+> **不变量（#3222 修订 #2414 D5）**：`cash_to_pay == total_rent + deposit`（**本单实收**，与 `POST /api/user/orders` 的 `amount` 同源）；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
+>
+> `shipping_fee` 是**预计**物流费，只披露、不计入 `cash_to_pay`（下单不收取，归还验收时结算，#1621）。`gift_points_max` 的基数仍为 `total_rent + deposit + shipping_fee`（赠点上限口径，与应付不同）。
 
 ---
 

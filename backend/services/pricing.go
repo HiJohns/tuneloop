@@ -21,6 +21,13 @@ type MerchantPricingConfig struct {
 type TierPrice struct {
 	DaysMax   int     `json:"days_max"`
 	DailyRate float64 `json:"daily_rate"`
+	// DiscountPercent is the tier discount exactly as configured, from the same
+	// `discount_percent` read that produced DailyRate (#3222). Callers that turn
+	// tiers into rent segments need both numbers: carrying only the discounted
+	// rate forces them to report a 0% discount next to a discounted rate.
+	// FormatPricingResult uses a whitelist, so this field never leaks into the
+	// public `pricing` JSON.
+	DiscountPercent int `json:"discount_percent"`
 }
 
 type InstrumentPricing struct {
@@ -266,8 +273,9 @@ func CalculatePricing(baseDailyRate float64, totalPrice float64, configJSON stri
 					rate = effectiveBaseRate * (1 - float64(discount)/100)
 				}
 				result.Tiers = append(result.Tiers, TierPrice{
-					DaysMax:   daysMax,
-					DailyRate: rate,
+					DaysMax:         daysMax,
+					DailyRate:       rate,
+					DiscountPercent: discount,
 				})
 			}
 		}
