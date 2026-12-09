@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "issue": 3212,
+  "build": "1.0.92e47737cf0e",
+  "commit": "92e47737cf0e08ba01a921009f7a7187f8360aed",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3212.sh r1 > docs/evidence/3212/R1-guard.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3212/R1-guard.txt"
+      ],
+      "assert": "exit 0 且含 `GUARD_EXIT=0` `RUNNERS_NONCOMPLIANT=0` `ALLOWLIST_BASELINE=252` `ALLOWLIST_COUNT=252` `ALLOWLIST_SHRINK_OK=1` `UNLISTED_FAIL=1` `SELFTEST_EXIT=0`",
+      "actual": "RUNNERS_NONCOMPLIANT=0; ALLOWLIST_BASELINE=252; ALLOWLIST_COUNT=252; ALLOWLIST_SHRINK_OK=1; UNLISTED_FAIL=1; SELFTEST_EXIT=0; GUARD_EXIT=0; VERIFY_HIT=29; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "7 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "任一 runner 未 source lib → RUNNERS_NONCOMPLIANT>=1 且 RESULT: FAIL（R4 即该负例的真实执行）；把 runner 追加进 allowlist → ALLOWLIST_COUNT>252、ALLOWLIST_SHRINK_OK=0",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3212.sh r2 > docs/evidence/3212/R2-runner-shape.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3212/R2-runner-shape.txt"
+      ],
+      "assert": "exit 0 且含 `SOURCES_LIB=1` `PROVENANCE_LIB=1` `FINISH_LIB=1` `SELFCHECK_MODE=1` `SHAPE_CHECKS=4` `SHAPE_BAD=0` `SELFCHECK_EXIT=0` `WIRING_PROVENANCE=1` `WIRING_RESULT=1` `SELFCHECK_NEG_NONZERO=1`",
+      "actual": "SOURCES_LIB=1; PROVENANCE_LIB=1; FINISH_LIB=1; SELFCHECK_MODE=1; SHAPE_CHECKS=4; SHAPE_BAD=0; VERIFY_HIT=29; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; SELFCHECK_EXIT=0; WIRING_PROVENANCE=1; WIRING_RESULT=1; NEG_SELFCHECK_RC=2; SELFCHECK_NEG_NONZERO=1",
+      "expected": "10 个 token 全为期望值",
+      "negative": "删掉 verify-2949.sh 的 lib source 行（tmp/ 副本）→ 该副本 selfcheck 非 0（SELFCHECK_NEG_NONZERO=1）；只 grep 调用存在而未执行 selfcheck → SELFCHECK_EXIT 缺失",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3212.sh r3 > docs/evidence/3212/R3-contract-2949.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3212/R3-contract-2949.txt"
+      ],
+      "assert": "exit 0 且含 `CONTRACT2949_HIT=38` `CONTRACT2949_MISS=0` `CONTRACT2949_MISMATCH=0` `EXISTING_PROV=8` `EXISTING_RESULT=8` `DRIFT_DETECTED=1` `RESERVED_TOKEN_CLASH=0`",
+      "actual": "VERIFY_HIT=29; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0; VERIFY_EXIT=0; CONTRACT2949_HIT=38; CONTRACT2949_MISS=0; CONTRACT2949_MISMATCH=0; EXISTING_PROV=8; EXISTING_RESULT=8; RESERVED_TOKEN_CLASH=0; RESERVED_TOKEN_CLASH_NEG=1; NEG_VERIFY_HIT=37; NEG_VERIFY_MISS=1; NEG_VERIFY_MISMATCH=0; NEG_VERIFY_MANUAL=0; NEG_VERIFY_EXIT=1; NEG_CONTRACT_MISS=1; DRIFT_DETECTED=1",
+      "expected": "7 个 token 全为期望值",
+      "negative": "在 tmp/ 产物副本里删掉一条 #2949 合同 token → CONTRACT2949_MISS>=1（DRIFT_DETECTED=1），证明对账非恒绿；任一既有产物首行不是 provenance → EXISTING_PROV<8；把 tmp/ 的 plan 副本合同段注入保留名 → RESERVED_TOKEN_CLASH_NEG=1（证明扫描非恒定），真 plan 命中即 RESERVED_TOKEN_CLASH>=1 判红",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3212.sh r4 > docs/evidence/3212/R4-negative.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3212/R4-negative.txt"
+      ],
+      "assert": "exit 0 且含 `NEG_GUARD_RC=1` `NEG_NONCOMPLIANT=1` `NEG_LISTED=1` `CLEAN_GUARD_RC=0` `CLEAN_NONCOMPLIANT=0`",
+      "actual": "RUNNERS_NONCOMPLIANT=0; ALLOWLIST_BASELINE=252; NEG_GUARD_RC=1; NEG_NONCOMPLIANT=1; NEG_LISTED=1; RESTORED=1; ALLOWLIST_COUNT=252; CLEAN_GUARD_RC=0; CLEAN_NONCOMPLIANT=0; VERIFY_HIT=29; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "5 个 token 全为期望值",
+      "negative": "若守卫只靠「删扫描面变绿」（不点名该文件）→ NEG_LISTED=0；若恢复失败（文件仍缺 lib 行）→ CLEAN_GUARD_RC!=0，本行判红",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    }
+  ]
+}
