@@ -144,7 +144,7 @@ if [ "$need_release" -eq 1 ]; then
     if printf '%s\n' "$dirty" | grep -vqE '^.. (docs/evidence/|tmp/)'; then
       die "tracked changes outside docs/evidence|tmp; refuse auto-release: $(printf '%s' "$dirty" | head -3 | tr '\n' ';')"
     fi
-    git stash push -q -m "wait-confirm-daemon autostash $(date -u +%FT%TZ)" -- docs/evidence tmp \
+    git stash push -q -m "wait-confirm-daemon autostash $(date -u +%FT%TZ)" -- docs/evidence \
       || die "autostash failed"
     stashed=1
     log "autostashed evidence/tmp changes"
