@@ -228,6 +228,17 @@ reason="auto wait-confirm daemon: preprod version=${released_version:-$target_sh
   || die "ready-for-confirm failed"
 log "ready: done"
 
+# 6.5) 编入测试计划（约定见 docs/ops/testplan-convention.md；幂等）
+if [ "${WAIT_CONFIRM_TESTPLAN:-1}" = "1" ]; then
+  ATTACH="${WAIT_CONFIRM_TESTPLAN_BIN:-$REPO_ROOT/scripts/testplan_attach.py}"
+  if [ -f "$ATTACH" ]; then
+    python3 "$ATTACH" --repo "$REPO_ROOT" --apply >>"$LOG" 2>&1 \
+      || log "WARN:testplan attach failed (see log); issues stay ungrouped"
+  else
+    log "WARN:testplan_attach.py missing; skip grouping"
+  fi
+fi
+
 # ---- 8) 状态 ----
 jq -n --argjson at "$(date +%s)" --arg ver "$released_version" --arg build "${released_build:-$target_sha}" \
   --arg weapp "$weapp_archive" --argjson cnt "$count" \
