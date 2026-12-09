@@ -1,0 +1,25 @@
+# build=1.0.2b4b05ef9b82 # commit=2b4b05ef9b8224a96ee6c7595941302fd86b4996 # dirty=false
+FOUND: 108px 圆形头像
+R7_AVATAR_108=1
+FOUND: 3 行 craft 固定槽位
+R7_CRAFT_SLOTS_3=1
+FOUND: 按句截断
+R7_BIO_SENTENCE_CLAMP=1
+FOUND: 维修师详情
+R7_CTA_DETAIL=1
+FOUND: 整卡不可点击
+R7_CARD_NOT_CLICKABLE=1
+FOUND: 无新增路由，路由沿用既有
+R7_NO_NEW_ROUTE=1
+FOUND: summarizePlainText(bio
+R7_SUMMARY_HELPER=1
+legacy "`experience` 前 2 条" hits: 0
+R7_OLD_TWO_ENTRIES_GONE=1
+legacy "点项 → `/tech-detail" hits: 0
+R7_OLD_TAP_ITEM_GONE=1
+VERIFY_HIT=44
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
