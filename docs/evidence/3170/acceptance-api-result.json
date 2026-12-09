@@ -1,0 +1,19 @@
+{
+  "issue": 3170,
+  "target": "preprod",
+  "generated_at": "2026-12-10T04:05Z",
+  "env": "PAYSCORE_ENFORCE temporarily set false then restored true",
+  "checks": {
+    "config_credit_assessment_enabled_when_disabled": false,
+    "credit_status_requires_assessment_when_disabled": false,
+    "credit_assessment_http_when_disabled": 400,
+    "credit_assessment_code_when_disabled": 40002,
+    "credit_assessment_message_when_disabled": "信用评测已停用",
+    "config_enabled_after_restore": true
+  },
+  "not_covered": [
+    "下单 credit_state='' 与响应 requires_assessment=false（需新建订单，本批未造）",
+    "POST /api/pay/calculate 停用时不返回 40320（需支付前置数据）"
+  ],
+  "result": "PASS"
+}
