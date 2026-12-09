@@ -1,0 +1,19 @@
+# build=1.0.46fb748a7724 # commit=46fb748a77243ed73adaec51c034391c0dc14027 # dirty=false
+# FIX_REF=46fb748a77243ed73adaec51c034391c0dc14027
+# GOTOOLCHAIN=go1.25.0
+# #3170 R3：停用 credit-status → requires_assessment=false 且 provider QueryOrder 0 次
+# R3 --- PASS: TestCreditAssessmentDisabledStatus3163 (1.00s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/handlers	2.017s
+# R3 guard: TESTS_EXECUTED=1
+# R3 guard: TESTS_PASSED=1
+# R3 guard: TESTS_SKIPPED=0
+# R3 guard: ZERO_CASE_GUARD=PASS
+# R3 guard: GUARD_LOG_MODE=verbose
+# OK R3_STATUS_HTTP=200
+# OK R3_STATUS_REQUIRES_FALSE=1
+# OK R3_PROVIDER_QUERY_CALLS=0
+R3_STATUS_HTTP=200
+R3_STATUS_REQUIRES_FALSE=1
+R3_PROVIDER_QUERY_CALLS=0
+RESULT: PASS

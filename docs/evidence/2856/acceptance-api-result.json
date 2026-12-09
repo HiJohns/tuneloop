@@ -1,0 +1,61 @@
+{
+  "issue": 2856,
+  "env": "preprod",
+  "generated_at": "2026-12-08T01:24:53.757215+00:00",
+  "app_base": "https://preweb.cadenzayueqi.com",
+  "iam_base": "https://preiam.cadenzayueqi.com",
+  "results": [
+    {
+      "id": "deferred-site_admin",
+      "status": "PASS",
+      "http": 200,
+      "problems": [],
+      "response": {
+        "code": 20000,
+        "data": {
+          "deferred_roles": [
+            {
+              "reason": "pending_activation",
+              "template_code": "site_admin",
+              "user_id": "8daa2aa9-abe6-408b-ba7c-c768382de80b"
+            }
+          ],
+          "role_code": "site_admin"
+        },
+        "message": "role updated, will take effect on next login"
+      }
+    },
+    {
+      "id": "restore-merchant_staff",
+      "status": "PASS",
+      "http": 200,
+      "problems": [],
+      "response": {
+        "code": 20000,
+        "data": {
+          "deferred_roles": [
+            {
+              "reason": "pending_activation",
+              "template_code": "merchant_staff",
+              "user_id": "8daa2aa9-abe6-408b-ba7c-c768382de80b"
+            }
+          ],
+          "role_code": "merchant_staff"
+        },
+        "message": "role updated, will take effect on next login"
+      }
+    },
+    {
+      "id": "pending-has-no-site-member",
+      "status": "PASS",
+      "value": "0"
+    },
+    {
+      "id": "deferred-logged",
+      "status": "PASS",
+      "matches": "4"
+    }
+  ],
+  "failures": 0,
+  "result": "PASS"
+}

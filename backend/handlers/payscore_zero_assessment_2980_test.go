@@ -123,6 +123,8 @@ func b2i2980(v bool) int {
 // TestZeroDepositAssessment2980：zero + payscore + 订单押金 0 → 评测必须能创建成功，
 // 标的 = 乐器原价，服务单号落库，页面载荷 requires_assessment=true（修复前 400/40002）。
 func TestZeroDepositAssessment2980(t *testing.T) {
+	// #3170：本用例表达「启用期零押金 payscore 可发起评测」，必须显式开启评测开关。
+	t.Setenv("PAYSCORE_ENFORCE", "true")
 	db, fx := setupZeroDepositFixture(t)
 
 	orderID := seedZeroDepositOrder(t, db, fx, zeroDepositOrderSpec{
@@ -155,6 +157,8 @@ func TestZeroDepositAssessment2980(t *testing.T) {
 // TestZeroDepositAssessmentLegacyEmptyPath2980：历史空路径（credit_path=""）零押金单继续豁免
 // —— 这是 #2418 R3 的兼容边界，不得因为本单改成「所有零押金都放行」而消失。
 func TestZeroDepositAssessmentLegacyEmptyPath2980(t *testing.T) {
+	// #3170：钉住开关=启用，保证本用例继续测「历史空路径豁免」而不是被停用短路顺带满足。
+	t.Setenv("PAYSCORE_ENFORCE", "true")
 	db, fx := setupZeroDepositFixture(t)
 
 	orderID := seedZeroDepositOrder(t, db, fx, zeroDepositOrderSpec{
@@ -172,6 +176,8 @@ func TestZeroDepositAssessmentLegacyEmptyPath2980(t *testing.T) {
 
 // TestZeroDepositAssessmentPriceZero2980：乐器原价 0 → 仍拒绝，不得伪造成功（#2327 D0）。
 func TestZeroDepositAssessmentPriceZero2980(t *testing.T) {
+	// #3170：同上，钉住开关=启用（否则绿灯来自停用短路，同码不同因）。
+	t.Setenv("PAYSCORE_ENFORCE", "true")
 	db, fx := setupZeroDepositFixture(t)
 
 	orderID := seedZeroDepositOrder(t, db, fx, zeroDepositOrderSpec{

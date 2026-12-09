@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "issue": 3179,
+  "build": "1.0.d19c1d6d8ecf",
+  "commit": "d19c1d6d8ecfdb42470166282a32996e74ed8f25",
+  "dirty": false,
+  "plan_sha256": "a74598b0b0fe76a0a152d540df05847b326f7b7e257b1846bdef8602e30fde7a",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3179.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3179/R1-local-id-member.txt"
+      ],
+      "assert": "退出码 0 + verify_lib_finish 对账 + 定向用例 PASS",
+      "actual": "R1_STATUS=200; R1_CODE=20000; R1_TOTAL=1; R1_LIST_LEN=1; R1_USER_ID_IS_LOCAL=1; R1_USER_ID_IS_IAMSUB=0; R1_OK=1",
+      "expected": "R1_STATUS=200、R1_CODE=20000、R1_TOTAL=1、R1_LIST_LEN=1、R1_USER_ID_IS_LOCAL=1、R1_USER_ID_IS_IAMSUB=0、R1_OK=1",
+      "negative": "列表缺该成员（total 变 0）或 user_id 等于 IAM sub → FAIL",
+      "negative_result": "未触发：修前（旧做法把本地 uuid 当 IAM sub 连接 users）实测 R1_TOTAL=0、R1_LIST_LEN=0、R1_USER_ID_IS_LOCAL=0（成员完全缺失），修后为 1/1/1 且 R1_USER_ID_IS_IAMSUB=0，说明列表既包含该成员又返回本地 id。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3179.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3179/R2-equal-id-regression.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
+      "actual": "R2_STATUS=200; R2_CODE=20000; R2_TOTAL=1; R2_LIST_LEN=1; R2_USER_ID_MATCHES=1; R2_OK=1",
+      "expected": "R2_STATUS=200、R2_CODE=20000、R2_TOTAL=1、R2_LIST_LEN=1、R2_USER_ID_MATCHES=1、R2_OK=1",
+      "negative": "id == iam_sub 账号重复或漏行 → FAIL",
+      "negative_result": "未触发：R2_LIST_LEN=1 且 R2_TOTAL=1，本地 id 与 IAM sub 相同的账号没有因为「id 优先 + IAM sub 兜底」两条路径同时命中而重复，也没有漏行。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3179.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3179/R3-legacy-iamsub-row.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
+      "actual": "R3_STATUS=200; R3_LEGACY_ONLY_ROWS=1; R3_TOTAL=1; R3_LIST_LEN=1; R3_USER_ID_IS_LOCAL=1; R3_USER_ID_IS_IAMSUB=0; R3_OK=1",
+      "expected": "R3_STATUS=200、R3_LEGACY_ONLY_ROWS=1、R3_TOTAL=1、R3_LIST_LEN=1、R3_USER_ID_IS_LOCAL=1、R3_USER_ID_IS_IAMSUB=0、R3_OK=1",
+      "negative": "夹具非 legacy 形态（自证计数变 0）或行丢失 → FAIL",
+      "negative_result": "未触发：夹具自证 R3_LEGACY_ONLY_ROWS=1（该行只能按 users 的 iam_sub 命中，确为历史形态）；修前实测 R3_USER_ID_IS_IAMSUB=1、R3_USER_ID_IS_LOCAL=0（回显 IAM sub，PUT 路径不可用），修后为 0/1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3179.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3179/R4-collision-dedup.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
+      "actual": "R4_STATUS=200; R4_TOTAL=1; R4_LIST_LEN=1; R4_USER_ID_IS_A=1; R4_USER_ID_IS_B=0; R4_OK=1",
+      "expected": "R4_STATUS=200、R4_TOTAL=1、R4_LIST_LEN=1、R4_USER_ID_IS_A=1、R4_USER_ID_IS_B=0、R4_OK=1",
+      "negative": "冲突行产出 2 条或解析成 B → FAIL",
+      "negative_result": "未触发：R4_TOTAL=1、R4_LIST_LEN=1，同一成员行没有因为 A 的本地 id 与 B 的 IAM sub 双重命中而产出 2 条；R4_USER_ID_IS_A=1、R4_USER_ID_IS_B=0 说明本地 id 优先。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3179.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3179/R5-total-consistency.txt"
+      ],
+      "assert": "退出码 0 + token 对账 + 定向用例 PASS",
+      "actual": "R5_TOTAL_P1=3; R5_LIST_LEN_P1=3; R5_TOTAL_P2=3; R5_LIST_LEN_P2=1; R5_OTHER_TENANT_ROWS=0; R5_OK=1",
+      "expected": "R5_TOTAL_P1=3、R5_LIST_LEN_P1=3、R5_TOTAL_P2=3、R5_LIST_LEN_P2=1、R5_OTHER_TENANT_ROWS=0、R5_OK=1",
+      "negative": "total 与列表条数不一致或跨租户泄漏 → FAIL",
+      "negative_result": "未触发：total 两页均为 3 且与列表同口径（R5_LIST_LEN_P1=3、R5_LIST_LEN_P2=1）；R5_OTHER_TENANT_ROWS=0 说明租户 T2 的成员没有泄漏。修前（仅按 IAM sub 连接）实测 R5_TOTAL_P1=1、R5_LIST_LEN_P1=0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3179.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3179/R6-residual-scan.txt"
+      ],
+      "assert": "退出码 0 + 三组命中计数相等",
+      "actual": "R6_BAD_JOIN_HITS=0; R6_BASE_FRAGMENT_USES=2; R6_USERID_SELECT=1; R6_OK=1",
+      "expected": "R6_BAD_JOIN_HITS=0、R6_BASE_FRAGMENT_USES=2、R6_USERID_SELECT=1、R6_OK=1",
+      "negative": "错误 join 仍在，或片段只被引用一次（count/list 各写一份），或仍回显 sm.user_id → FAIL",
+      "negative_result": "未触发：R6_BAD_JOIN_HITS=0（旧的 join 写法在 backend/handlers/permission_manage.go 已消失）、R6_BASE_FRAGMENT_USES=2（count 与 list 各引用一次同一片段）、R6_USERID_SELECT=1（返回解析后的本地 id）。注意兜底子查询里按 IAM sub 比较的分支是 D2 要求保留的，不在缺陷统计口径内。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3179.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3179/R7-build-compile-smoke.txt"
+      ],
+      "assert": "退出码 0 + 两条命令退出码相等",
+      "actual": "R7_BUILD_EXIT=0; R7_SMOKE_EXIT=0; R7_OK=1",
+      "expected": "R7_BUILD_EXIT=0、R7_SMOKE_EXIT=0、R7_OK=1",
+      "negative": "编译或编译冒烟非 0 → FAIL",
+      "negative_result": "未触发：go build 全包与 handlers 包级编译冒烟退出码均为 0。",
+      "pass": true
+    }
+  ]
+}

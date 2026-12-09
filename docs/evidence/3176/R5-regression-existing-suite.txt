@@ -1,0 +1,50 @@
+# build=1.0.00293d15a01d # commit=00293d15a01d2d1f488015bd052457f89290e3a8 # dirty=false
+# FIX_REF=00293d15a01d2d1f488015bd052457f89290e3a8
+# GOTOOLCHAIN=go1.25.0
+# #3176 R5：既有确认流用例族回归（#2540 / #2542 / #2575 / #2576 / 基础 Confirm）
+# R5 --- PASS: TestConfirmationSession2542_CusPermFailureRollsBack (0.79s)
+# R5 --- PASS: TestConfirmationSession2542_SuccessWritesCusPerm (0.71s)
+# R5 --- PASS: TestConfirmationSession2542_CompensationFailureExplicit (0.72s)
+# R5 --- PASS: TestConfirmationSession2542_IAMCallbackFailureReceipt (0.74s)
+# R5 --- PASS: TestConfirmSessionStatusGuard2576 (0.09s)
+# R5     --- PASS: TestConfirmSessionStatusGuard2576/Confirm2576_Waiting (0.01s)
+# R5     --- PASS: TestConfirmSessionStatusGuard2576/Confirm2576_FailedRetry (0.01s)
+# R5     --- PASS: TestConfirmSessionStatusGuard2576/Confirm2576_ConfirmedIdempotent (0.01s)
+# R5     --- PASS: TestConfirmSessionStatusGuard2576/Confirm2576_Rejected (0.01s)
+# R5     --- PASS: TestConfirmSessionStatusGuard2576/Confirm2576_ExpiredFlag (0.01s)
+# R5     --- PASS: TestConfirmSessionStatusGuard2576/Confirm2576_UnknownStatus (0.01s)
+# R5     --- PASS: TestConfirmSessionStatusGuard2576/Confirm2576_PastExpiry (0.01s)
+# R5     --- PASS: TestConfirmSessionStatusGuard2576/Confirm2576_BadToken (0.01s)
+# R5 --- PASS: TestConfirmSessionCallback2576 (0.06s)
+# R5     --- PASS: TestConfirmSessionCallback2576/Callback2576_Waiting (0.01s)
+# R5     --- PASS: TestConfirmSessionCallback2576/Callback2576_Failed (0.01s)
+# R5     --- PASS: TestConfirmSessionCallback2576/Callback2576_ConfirmedNoDup (0.01s)
+# R5     --- PASS: TestConfirmSessionCallback2576/Callback2576_Rejected (0.01s)
+# R5     --- PASS: TestConfirmSessionCallback2576/Callback2576_ExpiredFlag (0.01s)
+# R5 --- PASS: TestRejectConfirmationSession_2575 (0.05s)
+# R5     --- PASS: TestRejectConfirmationSession_2575/waiting_stays_rejectable (0.01s)
+# R5     --- PASS: TestRejectConfirmationSession_2575/confirmed_is_not_rejectable (0.01s)
+# R5     --- PASS: TestRejectConfirmationSession_2575/expired_is_rejected_with_40002 (0.01s)
+# R5     --- PASS: TestRejectConfirmationSession_2575/rejected_is_idempotent (0.01s)
+# R5     --- PASS: TestRejectConfirmationSession_2575/failed_is_not_rejectable (0.01s)
+# R5     --- PASS: TestRejectConfirmationSession_2575/wrong_token_is_404 (0.00s)
+# R5     --- PASS: TestRejectConfirmationSession_2575/no_action_executed_for_guarded_sessions (0.00s)
+# R5 --- PASS: TestIAMCallbackReject_2575 (0.03s)
+# R5     --- PASS: TestIAMCallbackReject_2575/confirmed_session_is_not_flipped (0.01s)
+# R5     --- PASS: TestIAMCallbackReject_2575/waiting_session_is_rejected (0.01s)
+# R5     --- PASS: TestIAMCallbackReject_2575/failed_session_is_not_rejectable (0.01s)
+# R5 --- PASS: TestConfirmationSessionHandler_Confirm (0.03s)
+# R5     --- PASS: TestConfirmationSessionHandler_Confirm/ConfirmConfirmationSession_Success (0.01s)
+# R5     --- PASS: TestConfirmationSessionHandler_Confirm/ConfirmConfirmationSession_InvalidToken (0.00s)
+# R5     --- PASS: TestConfirmationSessionHandler_Confirm/ConfirmConfirmationSession_Expired (0.00s)
+# R5 --- PASS: TestMerchantAdminConfirmBindsOwner2540 (0.01s)
+# R5 PASS
+# R5 ok  	tuneloop-backend/handlers	3.840s
+# R5 guard: TESTS_EXECUTED=36
+# R5 guard: TESTS_PASSED=36
+# R5 guard: TESTS_SKIPPED=0
+# R5 guard: ZERO_CASE_GUARD=PASS
+# R5 guard: GUARD_LOG_MODE=verbose
+# OK R5_EXIT=0
+R5_EXIT=0
+RESULT: PASS

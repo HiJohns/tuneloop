@@ -1,0 +1,20 @@
+# build=1.0.c2f09f6e1371 # commit=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0 # dirty=false
+# FIX_REF=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0
+# #3180 R2：有成员关系 + 缓存漂移 → 调动成功，IAM 组织取派生值
+# R2 --- PASS: TestSiteTransferAttribution3180R2 (0.07s)
+# R2 PASS
+# R2 ok  	tuneloop-backend/handlers	1.059s
+# go test ./handlers -run '^TestSiteTransferAttribution3180R2$' exit=0
+# OK R2_HTTP=200
+R2_HTTP=200
+# OK R2_SITE_MOVED=1
+R2_SITE_MOVED=1
+# OK R2_UNBIND_ORG_MATCH=1
+R2_UNBIND_ORG_MATCH=1
+# OK R2_UNBIND_STALE_ORG=0
+R2_UNBIND_STALE_ORG=0
+# OK R2_USERS_ORG=1
+R2_USERS_ORG=1
+# OK R2_OK=1
+R2_OK=1
+RESULT: PASS

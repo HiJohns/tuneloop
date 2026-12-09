@@ -1,0 +1,20 @@
+# build=1.0.d19c1d6d8ecf # commit=d19c1d6d8ecfdb42470166282a32996e74ed8f25 # dirty=false
+# FIX_REF=d19c1d6d8ecfdb42470166282a32996e74ed8f25
+# #3179 R4：user_id 同时命中 A.id 与 B.iam_sub 时本地 id 胜出、不重复
+# LIST --- PASS: TestPermissionListMembers3179 (0.99s)
+# LIST     --- PASS: TestPermissionListMembers3179/R4_collision_dedup (0.99s)
+# LIST PASS
+# LIST ok  	tuneloop-backend/handlers	1.792s
+# go test ./handlers -run 'TestPermissionListMembers3179/R4_collision_dedup' exit=0
+# OK R4_STATUS=200
+# OK R4_TOTAL=1
+# OK R4_LIST_LEN=1
+# OK R4_USER_ID_IS_A=1
+# OK R4_USER_ID_IS_B=0
+R4_STATUS=200
+R4_TOTAL=1
+R4_LIST_LEN=1
+R4_USER_ID_IS_A=1
+R4_USER_ID_IS_B=0
+R4_OK=1
+RESULT: PASS

@@ -1,0 +1,22 @@
+# build=1.0.c2f09f6e1371 # commit=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0 # dirty=false
+# FIX_REF=c2f09f6e1371bc6f56250b7e2de0ddd87ca889c0
+# #3180 R1：归属缺失（缓存 org_id 非空 + 无成员关系 + 有 iam_sub）→ 400 40002，IAM 0 写
+# R1 --- PASS: TestSiteTransferAttribution3180R1 (0.09s)
+# R1 PASS
+# R1 ok  	tuneloop-backend/handlers	2.067s
+# go test ./handlers -run '^TestSiteTransferAttribution3180R1$' exit=0
+# OK R1_HTTP=400
+R1_HTTP=400
+# OK R1_CODE=40002
+R1_CODE=40002
+# OK R1_MSG=1
+R1_MSG=1
+# OK R1_IAM_WRITES=0
+R1_IAM_WRITES=0
+# OK R1_LOCAL_UNCHANGED=1
+R1_LOCAL_UNCHANGED=1
+# OK R1_CRITICAL=0
+R1_CRITICAL=0
+# OK R1_OK=1
+R1_OK=1
+RESULT: PASS

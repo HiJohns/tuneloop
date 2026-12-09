@@ -228,9 +228,10 @@ export default function EditProfile() {
     setBindingWx(false)
   }
 
-  // #3162: 第二证件只剩「身份证正反面已上传」前置（类型/介绍信已退役）。
+  // #3160: 身份证正反面是硬前置（后端 40902 `no_id_photo` 权威），必须**先于**其它判断拦截；
+  // #3162 退役类型/介绍信分支后本判据仍是唯一前置。命中即不发请求。
   const gateSecondDoc = () => {
-    if (!idPhotoFront || !idPhotoBack) return '请先上传身份证正反面，再上传第二证件'
+    if (!idPhotoFront || !idPhotoBack) return t('请先上传身份证正反面，再上传第二证件')
     return null
   }
 
