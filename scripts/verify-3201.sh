@@ -361,17 +361,31 @@ body_r5() { # > row body
   if [ "$head_set" = "$guard_set" ]; then guard_match=1; else guard_match=0; fi
   new_head="$(count_not_in "$head_set" "$base_set")"
 
-  # Mutant: drop the adoption line from this Issue's runner; the new-entry
-  # count must become 1, proving the criterion cannot self-exempt.
+  # Mutant: drop the adoption line from this Issue's runner; the mutant copy
+  # must actually PARTICIPATE in the criterion (audit Finding 1). If the
+  # criterion wrongly treats the mutant as compliant, the set is left unchanged
+  # and MUTANT_NEW_RUNNERS drops to 0 (red); otherwise the non-compliant mutant
+  # replaces this Issue's entry and the new-entry count is 1.
   sed -E '/^[[:space:]]*(\.[[:space:]]|source[[:space:]])[^#]*verify-lib\.sh/d' \
     scripts/verify-3201.sh > "$WORK/mutant-verify-3201.sh"
-  mutant_set="$(printf '%s\n%s\n' "$head_set" "scripts/verify-3201.sh" | grep -v '^$' | sort -u)"
+  [ -s "$WORK/mutant-verify-3201.sh" ] || {
+    echo "ERROR: mutant copy is empty (sed produced no output)" >&2
+    exit 2
+  }
+  mutant_compliant=0
+  if content_is_compliant "$WORK/mutant-verify-3201.sh"; then
+    mutant_compliant=1
+    mutant_set="$head_set"
+  else
+    mutant_set="$(printf '%s\n%s\n' "$head_set" "scripts/verify-3201.sh" | grep -v '^$' | sort -u)"
+  fi
   new_mutant="$(count_not_in "$mutant_set" "$base_set")"
 
   echo "\$ bash -n $SHELL_FILE -> $bash_syntax"
   echo "\$ python3 -c 'compile(...)' $PY_FILE -> $py_compile"
   echo "\$ bash scripts/tests/test_verify_runners_use_lib.sh -> $runner_exit (informational)"
   echo "RUNNER_ADOPTION_EXIT=$runner_exit (info, not in contract)"
+  echo "MUTANT_COMPLIANT=$mutant_compliant (info; 1 means the criterion is broken)"
   echo "BASE=$BASE"
   echo "HEAD_NONCOMPLIANT_SET=$(printf '%s' "$head_set" | tr '\n' ' ')"
   echo "BASE_NONCOMPLIANT_SET=$(printf '%s' "$base_set" | tr '\n' ' ')"
