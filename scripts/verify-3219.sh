@@ -178,7 +178,10 @@ run_go_test() { # <label> <run-regex> <logfile>
   ) > "$log" 2>&1
   local rc=$?
   strip_ansi "$log" > "$log.clean"
+  # 计时/耗时是非确定性的：去掉 ` (0.90s)` 与 `\t2.010s` 后缀，让重跑产物逐字一致
+  # （否则 pre-ready P4 重跑 affected-cmd 后工作树必然 dirty，P5 无法通过）。
   grep -E '^[[:space:]]*--- (PASS|FAIL|SKIP)|^(ok|FAIL|PASS)|^FATAL|#3219 ' "$log.clean" \
+    | sed -E 's/ \([0-9]+\.[0-9]+s\)$//; s/[[:space:]]+[0-9]+\.[0-9]+s$//' \
     | sed "s/^/# $label /" | tee -a "$BODY" | tail -20
   return $rc
 }
