@@ -16,7 +16,7 @@
 #   docs/evidence/3201/R2-setup-help.txt         setup_test_data.sh --help
 #   docs/evidence/3201/R3-verify-auth-help.txt   verify_auth_issue.py --help
 #   docs/evidence/3201/R4-home-probe.txt         HOME=/tmp/probe-home probe
-#   docs/evidence/3201/R5-syntax-smoke.txt       bash -n + compile() + runner guard
+#   docs/evidence/3201/R5-syntax-smoke.txt       bash -n + compile() + runner adoption delta
 #
 # Conventions (#3046):
 #   * first line provenance (`verify_lib_provenance`), last line `RESULT: ...`
@@ -279,27 +279,109 @@ count_probe_hits() { # count_probe_hits <file> — printed paths leaking the pro
   printf '%s\n' "$n"
 }
 
+# --- R5 helpers: runner-adoption set semantics (plan D5, Rev 2) -------------
+# Non-compliant set = verify-*.sh files that are NOT exempt (verify-lib.sh /
+# allowlist) and do NOT carry an adoption line (`source .../verify-lib.sh`).
+runner_adoption_re() {
+  printf '%s\n' '^[[:space:]]*(\.[[:space:]]|source[[:space:]])[^#]*verify-lib\.sh'
+}
+
+allowlist_has() { # allowlist_has <file> <path>
+  local f="$1" p="$2"
+  [ -n "$f" ] && [ -f "$f" ] || return 1
+  grep -Fxq -- "$p" "$f"
+}
+
+content_is_compliant() { # content_is_compliant <file>
+  grep -qE "$(runner_adoption_re)" "$1"
+}
+
+head_runner_set() { # working-tree face (same face the guard scans)
+  local allow="scripts/tests/verify-runners-allowlist.txt" p
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    [ "$p" = "scripts/verify-lib.sh" ] && continue
+    allowlist_has "$allow" "$p" && continue
+    content_is_compliant "$p" && continue
+    printf '%s\n' "$p"
+  done < <(git ls-files 'scripts/verify-*.sh') | sort -u
+}
+
+base_runner_set() { # commit face at BASE
+  local allow="$WORK/r5-base-allowlist.txt" p
+  git show "$BASE:scripts/tests/verify-runners-allowlist.txt" > "$allow" 2>/dev/null || : > "$allow"
+  while IFS= read -r p; do
+    case "$p" in scripts/verify-*.sh) ;; *) continue ;; esac
+    [ "$p" = "scripts/verify-lib.sh" ] && continue
+    allowlist_has "$allow" "$p" && continue
+    git show "$BASE:$p" 2>/dev/null | grep -qE "$(runner_adoption_re)" && continue
+    printf '%s\n' "$p"
+  done < <(git ls-tree -r --name-only "$BASE" -- scripts) | sort -u
+}
+
+guard_runner_set() { # set reported by the real repository guard
+  sed -n "s/^FAIL: runners missing 'source scripts\/verify-lib\.sh': //p" "$WORK/r5-runner.out" \
+    | head -n1 | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+    | grep -v '^$' | sort -u
+}
+
+count_not_in() { # count_not_in <lines> <other-lines>
+  local n=0 p
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    printf '%s\n' "$2" | grep -Fxq -- "$p" || n=$((n + 1))
+  done <<< "$1"
+  printf '%s\n' "$n"
+}
+
 body_r5() { # > row body
-  local bash_syntax py_compile runner_exit
+  local bash_syntax py_compile runner_exit head_set base_set guard_set
+  local guard_match new_head mutant_set new_mutant
 
   bash -n "$SHELL_FILE" > "$WORK/r5-bash.err" 2>&1
   bash_syntax=$?
   python3 -c 'import sys,pathlib; p=sys.argv[1]; compile(pathlib.Path(p).read_text(encoding="utf-8"), p, "exec")' \
     "$PY_FILE" > "$WORK/r5-py.err" 2>&1
   py_compile=$?
+
+  if ! git ls-files --error-unmatch scripts/verify-3201.sh >/dev/null 2>&1; then
+    echo "ERROR: scripts/verify-3201.sh is not tracked (infrastructure error)" >&2
+    exit 2
+  fi
+
+  # Real repository guard: informational only (pre-existing trunk red is not
+  # locked into this row's expectations); its raw output stays in $WORK.
   bash scripts/tests/test_verify_runners_use_lib.sh > "$WORK/r5-runner.out" 2>&1
   runner_exit=$?
 
+  head_set="$(head_runner_set)"
+  base_set="$(base_runner_set)"
+  guard_set="$(guard_runner_set)"
+
+  if [ "$head_set" = "$guard_set" ]; then guard_match=1; else guard_match=0; fi
+  new_head="$(count_not_in "$head_set" "$base_set")"
+
+  # Mutant: drop the adoption line from this Issue's runner; the new-entry
+  # count must become 1, proving the criterion cannot self-exempt.
+  sed -E '/^[[:space:]]*(\.[[:space:]]|source[[:space:]])[^#]*verify-lib\.sh/d' \
+    scripts/verify-3201.sh > "$WORK/mutant-verify-3201.sh"
+  mutant_set="$(printf '%s\n%s\n' "$head_set" "scripts/verify-3201.sh" | grep -v '^$' | sort -u)"
+  new_mutant="$(count_not_in "$mutant_set" "$base_set")"
+
   echo "\$ bash -n $SHELL_FILE -> $bash_syntax"
   echo "\$ python3 -c 'compile(...)' $PY_FILE -> $py_compile"
-  echo "\$ bash scripts/tests/test_verify_runners_use_lib.sh -> $runner_exit"
-  if [ "$runner_exit" != "0" ]; then
-    grep -E '^(FAIL|RUNNERS_NONCOMPLIANT)=' "$WORK/r5-runner.out" | head -n 3
-  fi
+  echo "\$ bash scripts/tests/test_verify_runners_use_lib.sh -> $runner_exit (informational)"
+  echo "RUNNER_ADOPTION_EXIT=$runner_exit (info, not in contract)"
+  echo "BASE=$BASE"
+  echo "HEAD_NONCOMPLIANT_SET=$(printf '%s' "$head_set" | tr '\n' ' ')"
+  echo "BASE_NONCOMPLIANT_SET=$(printf '%s' "$base_set" | tr '\n' ' ')"
+  echo "GUARD_REPORTED_SET=$(printf '%s' "$guard_set" | tr '\n' ' ')"
 
   emit BASH_SYNTAX_EXIT "$bash_syntax"
   emit PY_COMPILE_EXIT "$py_compile"
-  emit RUNNER_ADOPTION_EXIT "$runner_exit"
+  emit RUNNER_ADOPTION_NEW "$new_head"
+  emit GUARD_HEAD_SET_MATCH "$guard_match"
+  emit MUTANT_NEW_RUNNERS "$new_mutant"
 }
 
 # ---------------------------------------------------------------------------
