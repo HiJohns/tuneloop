@@ -1,0 +1,21 @@
+# build=1.0.cba560fac649 # commit=cba560fac649964662d25564262237a8c867120e # dirty=false
+$ bash -n backend/scripts/setup_test_data.sh -> 0
+$ python3 -c 'compile(...)' scripts/verify_auth_issue.py -> 0
+$ bash scripts/tests/test_verify_runners_use_lib.sh -> 1 (informational)
+RUNNER_ADOPTION_EXIT=1 (info, not in contract)
+MUTANT_COMPLIANT=0 (info; 1 means the criterion is broken)
+BASE=dfe41cb7cd38b1c22b71a4cffd42bec119d2fa5e
+HEAD_NONCOMPLIANT_SET=scripts/verify-2949.sh
+BASE_NONCOMPLIANT_SET=scripts/verify-2949.sh
+GUARD_REPORTED_SET=scripts/verify-2949.sh
+BASH_SYNTAX_EXIT=0
+PY_COMPILE_EXIT=0
+RUNNER_ADOPTION_NEW=0
+GUARD_HEAD_SET_MATCH=1
+MUTANT_NEW_RUNNERS=1
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
