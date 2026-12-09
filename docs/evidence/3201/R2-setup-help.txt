@@ -1,0 +1,26 @@
+# build=1.0.1347c0975cf2 # commit=1347c0975cf200166a212c49d29ced95b9e0b066 # dirty=false
+$ bash backend/scripts/setup_test_data.sh --help (exit 0)
+Usage: bash backend/scripts/setup_test_data.sh [--help]
+
+Creates maintenance-workflow test data on the dev backend, then prints the
+manual SQL alternative. Optional input: TEST_JWT_TOKEN (Bearer token used by
+the site-creation call).
+
+Referenced files (resolved from this script's own location, no hardcoded home):
+  /tmp/opencode/gen-3201/backend/scripts/init_test_data.sql
+  /tmp/opencode/gen-3201/backend/scripts/init_test_data.go
+$ bash backend/scripts/setup_test_data.sh --definitely-not-an-argument -> exit 2
+BASE_HELP_BRANCH=0
+HELP_EXIT=0
+HELP_SQL_PATH_IN_REPO=1
+HELP_GO_PATH_IN_REPO=1
+HELP_HARDCODED_HOME=0
+HELP_NO_SIDE_EFFECT=1
+BASE_HELP_BRANCH=0
+UNKNOWN_ARG_EXIT=2
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

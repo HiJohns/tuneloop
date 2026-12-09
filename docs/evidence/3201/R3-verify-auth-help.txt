@@ -1,0 +1,19 @@
+# build=1.0.1347c0975cf2 # commit=1347c0975cf200166a212c49d29ced95b9e0b066 # dirty=false
+$ python3 scripts/verify_auth_issue.py --help (exit 0)
+Usage: python3 scripts/verify_auth_issue.py [--full]
+Report path: /tmp/opencode/gen-3201/scripts/auth_debug_report.md
+Repository root: /tmp/opencode/gen-3201
+PY_HELP_BRANCH=1
+BASE_PY_HELP_BRANCH=0
+PY_HELP_EXIT=0
+PY_REPORT_PATH_IN_REPO=1
+PY_REPORT_PATH_SUFFIX=1
+PY_HELP_HARDCODED_HOME=0
+PY_HELP_BRANCH=1
+BASE_PY_HELP_BRANCH=0
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

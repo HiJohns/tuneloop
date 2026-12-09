@@ -1,0 +1,24 @@
+# build=1.0.1347c0975cf2 # commit=1347c0975cf200166a212c49d29ced95b9e0b066 # dirty=false
+$ scan files: backend/scripts/setup_test_data.sh scripts/verify_auth_issue.py
+$ grep -o '/home/' (worktree) -> 0
+$ git show HEAD:<file> | grep -o '/home/' -> 0
+$ grep -cE '^[[:space:]]*echo .*\$REPO_ROOT/backend/scripts/init_test_data\.(sql|go)' backend/scripts/setup_test_data.sh -> 2
+$ BASE=dfe41cb7cd38b1c22b71a4cffd42bec119d2fa5e (BASE_REF=<merge-base origin/develop HEAD>)
+BASE_HOME_LITERAL_HITS=3
+BASE_REPO_ROOT_PATH_REFS=0
+MUTANT_HOME_HITS=1
+SCAN_FILES=2
+HOME_LITERAL_HITS=0
+HEAD_BLOB_HITS=0
+REPO_ROOT_PATH_REFS=2
+SQL_FILE_EXISTS=1
+GO_FILE_EXISTS=1
+BASE_HOME_LITERAL_HITS=3
+BASE_REPO_ROOT_PATH_REFS=0
+MUTANT_FLAGGED=1
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
