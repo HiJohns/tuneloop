@@ -3325,15 +3325,25 @@ const handleSyncUsersFromIAM = async () => {
 > - 判定统一走 `frontend-mobile/src/utils/role.js` 的 `isStaffRole()`（员工 = `oid`/`tid` 非空 **或** 员工角色非 `USER`/非 `GUEST`；顾客 = 其余。顾客组织方案已废弃，故 `oid/tid` 非空即员工；`/tech-list`、`/my-repairs` 等入口均以此为准）
 >
 > **#2051 首屏与下单路径**：
-> - **首屏 = 维修师列表**（`/tech-list`）：每项 = 照片（无 → 人像占位符「师」）+ 姓名 + 简介摘要（`bio`）+ 专长/年限（`experience` 前 2 条）；点项 → `/tech-detail?technician_id=…`
+> - **首屏 = 维修师列表**（`/tech-list`）：每张卡片 = 左侧 **108px 圆形头像**（无图 → 人像占位符「师」，`#F4F4F5` 底 + `#D4D4D8` 描边）+ 姓名（头像下方居中）；右栏 = **3 行 craft 固定槽位**（`experience` 前 3 条，不足留空槽、卡片不得塌陷）+ 简介（纯文本**按句截断，最多 4 行**）；卡片底部**通栏按钮「维修师详情」**→ `/tech-detail?technician_id=…`；**整卡不可点击**（无 onClick / 无右侧箭头）（#3227）
 > - 维修师详情「创建维修订单」→ `repair-service-create?technician_id=…`
 > - **创建页（`repair-service-create`）**：`technician_id` 存在 → **锁定卡**（照片 + `维修师：{name || '未选定'}` + 「已锁定，无需选择商户/网点」）；**缺失** → **维修师选择器**（同列表接口，选中即锁定）。提交无维修师 → `请选择维修师` 停留本页
 > - 创建成功页主按钮 = 「查看维修单」（不再出现「下一步：选择维修师」绕路）
 >
+> **#3227 维修师列表卡片布局**（`TechList.jsx`，H5 与 weapp 共用同一业务文件）：
+> - 卡片：白底圆角卡片；**整卡不可点击**（无 `onClick`、无导航）；唯一入口是底部通栏按钮
+> - 头像：108px 圆形（半径 54），位于卡片左侧；无图时显示占位（占位底/描边用页面既有色值），占位字符仍为「师」
+> - 姓名：与头像同列（头像下方），17px bold 居中
+> - 右栏：**3 行 craft 固定槽位**——无论 `experience` 条数多少都占位 3 行（`experience` 前 3 条；空槽留白不塌陷，卡片高度恒定）
+> - 简介：纯文本**按句截断**（不是按字符硬切、不出现半个词），最多 4 行，超出以省略号收尾
+> - 底部：卡片底部**通栏按钮「维修师详情」**→ `/tech-detail?technician_id=<id>`；**无新增路由，路由沿用既有**（`/tech-list` → `/tech-detail?technician_id=`）
+> - 间距/颜色：行高一律 px 字符串（禁 `lineHeight: <数字>` 倍数陷阱）；颜色全部沿用页面/仓库既有色值
+> - 双端：交互控件只用跨端组件（`View/Text/Image/Button`），禁止原生 `div/img/button`
+>
 > **#2049 维修师档案（PC `System/TechnicianProfiles.jsx`）**：
 > - **菜单入口**：平台管理 → 维修师档案（人员管理下方）；面包屑「平台管理 / 维修师档案」；交易管理不再包含该入口。**维修师档案 = 商户级人员管理**：菜单与路由统一由 `member:invite`（bit 30）门控（商户管理员默认持有）；`site_admin`/`site_member` 不可见，直接访问 `/technician-profiles` 显示「权限不足」（#3123）。
 > - **照片**：本地选择后预览，保存时经 `POST /technician-profiles/:id/photo` 走媒体管线（原图 WebP + `_thumb.jpg`）；列表列用 `photo_thumb`（48px），无照片显示 `-`/占位符
-> - **简介 `bio`**：`react-quill` 富文本编辑器（HTML 存储）；移动端 `TechDetail` 用共享 `<RichContent html={bio} />` 渲染（#1907 红线，禁裸 `RichText`），`TechList` 列表摘要用 `htmlToPlainText(bio)`
+> - **简介 `bio`**：`react-quill` 富文本编辑器（HTML 存储）；移动端 `TechDetail` 用共享 `<RichContent html={bio} />` 渲染（#1907 红线，禁裸 `RichText`），`TechList` 列表摘要用 `summarizePlainText(bio, …)`（按句截断，helper 在 `frontend-mobile/src/utils/content.js`，#3227）
 > - 维修师列表/详情：无照片 → 人像占位符「师」（列表优先 `avatar_thumb`，详情用 `avatar` 原图）
 
 
