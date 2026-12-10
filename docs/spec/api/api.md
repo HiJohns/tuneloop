@@ -800,6 +800,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | 存在进行中订单 | 409 | `40921` | `{reason:"active_orders", count, orders:[{id, order_no, status}]}` |
 | 存在未结清账单 | 409 | `40922` | `{reason:"unsettled_bills", count, items:[{type, order_id, amount, status}]}` |
 | 密码连续失败达阈值（凭据频控，见 §2.4.3） | 429 | `42900` | `{reason:"too_many_attempts", dimension:"account"\|"ip", retry_after_seconds}`，并发 `Retry-After` 头 |
+| 账号在 IAM 侧处于锁定窗口（密码授权返回 423，见 §2.4.4） | 423 | `42300` | `{reason:"account_locked", retry_after_seconds}`，并发 `Retry-After` 头 |
 | 二次确认失败（密码不正确） | 409 | `40923` | `{message:"注销确认失败，请重新输入密码"}` |
 | IAM 拒绝终止（`403` 无活跃组织关系 / `404`，**不可重试**） | 409 | `40924` | `{reason:"iam_forbidden", message:"注销需要人工协助，请联系客服处理"}` |
 | IAM 终态写入失败或写后复核未达终态（本地零变更，可重试） | 502 | `50000` | `{message:"注销失败，请稍后再试"}` |
@@ -861,7 +862,33 @@ Retry-After: <整数秒>
 | `AUTH_THROTTLE_MAX_ENTRIES` | `20000` | 内存条目上限（超出先删过期项，仍超则淘汰最旧） |
 | `AUTH_THROTTLE_DISABLED` | `false` | `true` = 全部放行（运维回退开关） |
 
-**已知限制**：状态是**进程内内存**——重启清零、多实例不共享、不跨服务；权威的跨服务账号锁定由 HiJohns/beaconiam#532 承担。IP 维度沿用 gin 默认信任全部代理，`X-Forwarded-For` 可被伪造，因此**账号维度是主控制，IP 维度是尽力而为**。前端（S2 = #3169）需按 429 渲染「操作过于频繁，请稍后再试」与剩余秒数。
+**已知限制**：状态是**进程内内存**——重启清零、多实例不共享、不跨服务；权威的跨服务账号锁定由 HiJohns/beaconiam#532 承担，**消费侧映射**见 §2.4.4（423 / 42300）。IP 维度沿用 gin 默认信任全部代理，`X-Forwarded-For` 可被伪造，因此**账号维度是主控制，IP 维度是尽力而为**。前端（S2 = #3169）需按 429 渲染「操作过于频繁，请稍后再试」与剩余秒数。
+
+#### 2.4.4 IAM 权威账号锁定（423 / 42300，#3270）
+
+beaconiam 的 password grant（`POST` → `/api/v1/auth/token`）在账号处于**持久锁定窗口**时返回 HTTP 423：body `{"error":"account locked","remaining_seconds":N}` + `Retry-After: N`，且锁定期间**不比较密码**（达到阈值的那一次仍返回 401）。tuneloop 的两个密码校验入口映射为同形契约，由 `backend/handlers/auth.go` 的 `writeIAMAccountLockedResponse` 单点写入。
+
+**响应**（两个入口一致）：
+
+```http
+HTTP/1.1 423 Locked
+Retry-After: 1800
+Content-Type: application/json
+
+{"code":42300,"message":"账号已锁定，请在 1800 秒后重试",
+ "data":{"reason":"account_locked","retry_after_seconds":1800}}
+```
+
+| 入口 | 触发点 | 响应 |
+|---|---|---|
+| `POST /api/auth/login` | `PostLogin`：IAM 密码授权返回 423 | 423 / `42300` + `Retry-After` + `data.retry_after_seconds` |
+| `POST /api/user/account/cancel`（密码二次确认） | `VerifyPassword`：IAM 密码授权返回 423 | 423 / `42300`（同形契约）；IAM 写 0 次、本地零变更、频控不计 |
+
+- **退化值**：上游缺 `remaining_seconds`（或 ≤0）时，`message` 为「账号已锁定，请稍后重试」（**不带**秒数），`retry_after_seconds` 与 `Retry-After` 取 `1`；不编造秒数。
+- **与 `42900` 互斥**：`42900` 是本进程失败计数触发的冷却（重启清零、多实例不共享），423 是 IAM 的权威跨服务窗口；两者不互换、不叠加。
+- **与 `40923` 互斥**：`40923` 的语义是「密码不正确，可立即重试」；被锁定时密码根本没有被比较。
+- **不计入本地凭据频控**（§2.4.3）：本地计数的语义是「IAM 判密码无效（401）」，对 423 计数会让本地冷却覆盖上游秒数，给出错误的等待时间。
+- 注销端点中，423 晚于业务阻断（`40921` 进行中订单 / `40922` 未结清账单）与频控判定，出现在密码二次确认阶段。
 
 ---
 
@@ -1711,6 +1738,15 @@ POST /api/confirmation-sessions/:id/reject
 > - **直营店**：`manager_user_id` 可省略（允许零成员）；IAM 建 `parent_id = 商户 org_id` 的**分支组织**（`kind=branch`，无 OWNER），`sites.org_id` 为该子组织。
 > - **加盟店**：**必须**传 `owner_user_id`（否则 `40002`）；IAM 在命名空间下建**独立组织**（`parent_id = null`，`kind=franchise`）并把该用户绑为 **OWNER**，随后建 `org_link(kind=franchise)` 关联当前商户；`sites.org_id` 为该独立组织。
 > - 角色模板：直营店继承所属商户 OWNER 定义的模板；加盟店按 `org_link` 继承（默认开）。
+
+> **注（#3256 / #3260）—— 临时口径：只开放直营建店**
+> - 本端点 `type` 白名单 = `direct`（缺省 / 空串 / `direct`）；落库前归一，IAM 与本地写同一个值。
+> - `franchise`（加盟店）在建店流程开放前一律 **`400/40002`**：`加盟店建店暂未开放（待 IAM 组织独立性模型就绪）`；带不带 `owner_user_id` 都一样。
+> - `transit`/`partner`/`直营店`/`加盟店` 等中文旧值/其他任意值 → **`400/40002`**：`不支持的网点类型`。
+> - `owner_user_id` 在本端点当前一律 **`400/40002`**：`直营店不允许指定负责人`（直营店的负责人仍是 `manager_id`，允许省略）。
+> - 所有拒绝发生在 IAM `CreateOrganization` 之前，不产生 IAM 组织、不写本地行（#2455/#2581 口径不倒退）。
+> - 编辑端点 `PUT /api/merchant/sites/:id`：`type` 缺省 / 空串 → 保留库中原值；显式值只接受 `direct`；存量 `franchise`/`transit` 不可降级为 `direct`（`400/40002`，`该网点类型不支持变更`）。
+> - 临时口径引用父单 #3256 与上游设计单 `HiJohns/beaconiam#509`；`org_link` / 独立组织就绪后由父单翻转本行。
 
 > **注（#2581）**: 同一商户（`sites.tenant_id` = 商户 `org_id`）内已存在同名网点 / IAM 组织名冲突 → **`409/40900`**，
 > `message` 为**中文具体原因**：`该商户下已存在同名网点「<name>」，请换一个名称`（与 §4.5.2 改名口径一致）。
@@ -4042,11 +4078,17 @@ PUT /api/warehouse/orders/:id/delivery
 **请求体**:
 ```json
 {
-  "delivered_at": "2024-01-16T15:00:00Z"
+  "delivered_at": "2024-01-16T15:00:00Z",
+  "photos": ["https://example.com/uploads/delivery/20240116/a.webp"]
 }
 ```
 
-**说明**: 确认收货后订单状态变为 in_lease，以物流到达时间点为起租点
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|:---:|------|
+| `delivered_at` | ISO8601 | ✅ | 送达时间，即租赁起租点 |
+| `photos` | string[] | ✅ | 收货照片 URL 列表，来源 `POST /api/upload` 的 `data.url`。**字段缺省 → 400** `参数不合法：照片不能为空`；空数组 `[]` 可通过（服务端只拦「没传」，不拦「没照片」） |
+
+**说明**: 确认收货后订单状态变为 in_lease，以物流到达时间点为起租点。PC 库管工作台与移动端一致：先逐张 `POST /api/upload`，再把返回的 URL 打进本请求；`photos` 落 `instrument_media.storage_key`（batch_type=`delivery`）。
 
 ### 6.16 归还验收
 ```
@@ -4075,6 +4117,10 @@ PUT /api/warehouse/orders/:id/return-inspect
 | `overdue_fee` | float | ❌ | 逾期未缴租金（元）。员工手填覆盖自动计算值，未填时用自动值 |
 | `additional_shipping_fee` | float | ❌ | 追加物流费（元）。入结算 shipping 合计 |
 | `condition` | string | ❌ | 向后兼容字段。现由 `damage_amount` 推导，无需前端显式传递 |
+
+> `photos` 与 §6.15 同口径：字段**缺省**（未传）→ 400 `参数不合法：照片不能为空`；空数组 `[]` 可通过。
+> `condition` 不再接受前端显式传递：服务端由 `damage_amount` 推导（`>0` → `damaged`，`=0` → `good`）。
+> 因此「拒绝」路径必须提交 `damage_amount > 0`，否则订单会按 `good` 完成并自动退款。
 
 **响应**:
 ```json

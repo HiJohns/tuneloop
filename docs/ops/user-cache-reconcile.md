@@ -31,9 +31,12 @@
 fixture 格式（TSV，`#` 注释行与空行忽略）：
 
 ```
-iam.tsv    6 列：user_id  org_id  role  functional_roles(逗号分隔或空)  is_active(0|1)  org_parent_id(空=根)
+iam.tsv    6/7 列：user_id  org_id  role  functional_roles(逗号分隔或空)  is_active(0|1)  org_parent_id(空=根)  [org_is_primary(0|1|t|f|空=0)]
 local.tsv  6 列：iam_sub  user_id  tenant_id  org_id  role  status
 ```
+
+`org_is_primary` 是第 7 列（#3259）：真实库模式由 `organizations.is_primary` 提供（Postgres 布尔输出
+`t`/`f`），fixture 用 `0|1`；**省略即为 `0`**，旧 6 列 fixture 保持可用。
 
 ## 3. 判定口径（唯一谓词）
 
@@ -64,7 +67,7 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 | 3 | 本地 `org_id` ≠ `expect_org` | `ORG_MISMATCH` |
 | 4 | 否则 | 一致（不计差异） |
 
-### 3.2 角色（只做集合判定）
+### 3.2 角色（按组织层级做集合判定）
 
 > **口径更新（#3257）**：IAM 关系角色（`user_org_relations.role`）只允许
 > `OWNER` / `ADMIN` / `STAFF` / `member` 四个值。`repair_technician` / `staff` /
@@ -78,26 +81,58 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 | `merchant_admin` | `OWNER` |
 | `site_admin` | `ADMIN` |
 | `site_member` / `merchant_staff` | `STAFF` |
-| `repair_technician` | `STAFF`（技师身份只写 `functional_roles=repair_technician`） |
+| `repair_technician` | `STAFF`（技师身份只写 `functional_roles=repair_technician`；#3257 D-2） |
 | `member` / `merchant_member` / `user` / 空串 | `STAFF`（成员级默认邀请） |
 | 其它未知码 | 空串（写侧拒绝，不猜默认值） |
 
-逆推**不唯一**（`STAFF` 可能是 `site_member` / `merchant_staff` / `repair_technician` / 成员级邀请；
-`ADMIN` 可能是 `site_admin`，也可能是以 `ADMIN` 绑定的 `merchant_admin`）。因此本工具只判**集合归属**：
+逆推不唯一，且同一关系角色在**不同组织层级**含义不同，因此允许集合按层级给出（#3259）：
 
-| IAM 角色 | 允许的本地 `users.role` |
-|---|---|
-| `OWNER` | `{merchant_admin}` |
-| `ADMIN` | `{site_admin, merchant_admin}` |
-| `STAFF` | `{site_member, merchant_staff, repair_technician, …}` |
-| `member` | 不可判定（零权限影子只计数，见 §4） |
-| `repair_technician` / `staff` 等 | **非法关系角色**（存量行，巡检见 §3.3；不属于任何允许集合） |
+| 组织层级 | IAM 关系角色 | 允许的本地 `users.role`（基础集合，可被 fn 并集扩展） |
+|---|---|---|
+| `merchant`（`parent_id` 为空的根组织） | `STAFF` | `{merchant_staff}` |
+| `merchant`（`parent_id` 为空的根组织） | `OWNER` / `ADMIN` | `{merchant_admin}` |
+| `site`（商户下的子组织） | `STAFF` | `{site_member}` |
+| `site`（商户下的子组织） | `ADMIN` | `{site_admin, merchant_admin}` |
+| `platform`（`organizations.is_primary=true`） | `OWNER` / `ADMIN` | **跳过角色比对**（计 `PLATFORM_ADMIN`，不报 `ROLE_MISMATCH`） |
+| `platform`（`organizations.is_primary=true`） | 其它（如 `STAFF`） | **不跳过**（fail-closed）→ `ROLE_UNVERIFIED` + 明细行（`level=platform`） |
+| 任意 | `member` 且 fn 为空（零权限影子关系） | **跳过角色比对**（计 `MEMBER_ONLY`） |
+| 任意 | `member` 且 fn 非空 | 本地角色必须 ∈ fn 功能角色码，否则 `ROLE_MISMATCH` |
+| `unknown`（父链冲突/缺失） | 任意 | `ROLE_UNVERIFIED`（fail-closed，同时计 `ORG_UNRESOLVED`） |
 
-- **允许集合 = `map(iam_role)` ∪ `functional_roles` 中属于已知功能角色码的项**（#2747）：只要 fn 码是
+- **非法关系角色**（#3257）：`repair_technician` / `staff` / `merchant_staff` / `site_member` 等
+  customer role 不属于任何允许集合——它们不是关系角色，出现即计 `ILLEGAL_RELATION_ROLES`
+  （巡检见 §3.3），关系角色列只允许 `OWNER` / `ADMIN` / `STAFF` / `member`。
+- **技师是 `STAFF` + fn**（#3257 D-11/D-12）：存量技师的**关系角色目标态为 `STAFF`**（禁止 `member`，
+  否则失去登录上下文），技师能力只经 `functional_roles` 承载；判定入口
+  `IsMerchantLevelTechnician` 看 fn 而非关系角色，因此迁移前后权限面一致。
+>>>>>>> origin/develop
+
+- **平台组织排除**（#3259 D-1）：`organizations.is_primary=true` 是命名空间主组织（beaconiam 登录上下文
+  标注「平台总部」）。平台组织上的 `OWNER`/`ADMIN` 是**平台管理员**，本地 `namespace_admin` 不是
+  「商户角色」，因此不参与商户角色比对——只计 `PLATFORM_ADMIN`，不产生 `ROLE_MISMATCH`。
+  判定只认 `is_primary`，**不按组织名/是否根节点猜测**（否则会误排除商户根）。
+  **跳过范围只限 `OWNER`/`ADMIN`**：平台组织上的其它关系角色（如 `STAFF`）不在授权范围内 →
+  fail-closed，走 `ROLE_UNVERIFIED` 并保留明细行（`level=platform`），不得静默计入
+  `PLATFORM_ADMIN` 丢掉明细（否则可疑数据被当成「已排除的平台管理员」）。
+- `PLATFORM_ADMIN` **调度报表已并入**（#3263）：`scripts/reconcile-user-cache-cron.sh` 的
+  `REQUIRED_TOKENS` 与告警正文（夜报归档 `.txt`、差异单正文）都包含该 token，报表行序与工具
+  `TOKEN_ORDER` 一致（`MEMBER_ONLY` → `PLATFORM_ADMIN` → `IAM_MISSING`）。缺失语义见下条。
+- **`PLATFORM_ADMIN` 缺失时显式降级**（#3263）：旧工具（未与运行器同批覆盖 `scripts/`）不输出该 token 时，
+  报表行记 `PLATFORM_ADMIN=unknown`、运行器输出 `PLATFORM_ADMIN_MISSING=1`，差异单正文追加升级提示
+  （要求工具与运行器同批覆盖）。**禁止**写 `0`——`0` 会被读成「已排除的平台管理员=0」，与「工具没给」混淆。
+  该降级**只对 `PLATFORM_ADMIN` 生效**：`MEMBER_ONLY` / `ROLE_MISMATCH` 等其余必需 token 缺失仍
+  fail-closed（`missing token <t>` → 失败单 → exit 2）。
+- **关系角色大小写归一**（#3259 D3）：读取后统一 `tr '[:lower:]' '[:upper:]'` 再判定。beaconiam 侧角色
+  比较是大小写不敏感（`internal/middleware/permission.go` 用 `strings.ToUpper`），历史数据里存在小写
+  `staff`；未归一会把正确缓存误报成 `ROLE_UNVERIFIED`。
+- **允许集合 = 层级基础集合 ∪ `functional_roles` 中属于已知功能角色码的项**（#2747）：只要 fn 码是
   `merchant_admin` / `site_admin` / `site_member` / `merchant_staff` / `repair_technician`（即 `ToIAMRole`
   有正向原像），就**无条件并入**，不再要求「其正向映射等于关系角色」。旧口径会把
   `STAFF` + fn `[site_member, site_admin]` 这类**多角色用户**误报成 `ROLE_MISMATCH`（本地 `site_admin`
   其实正确）；并集不得退化成放行一切——fn 只含 `site_member` 的 `STAFF` 用户若本地写 `site_admin` 仍须报；
+- **维修师是功能角色（#3259 D5）**：`repair_technician` 不再作为关系角色参与映射，只能经 fn 并入允许集合。
+  即「allow 命中 ∧ fn 含技师」双条件：商户/网点级 `STAFF` + 本地 `repair_technician` 且 fn 含技师 → 一致；
+  fn **不含**技师 → 仍报 `ROLE_MISMATCH`（不得放行）。
 - 影子码（`member` / `site_member` / `site_admin`）出现在 **`merchant_members.role`** 上时**不算员工**
   （统计归属，见 #2747）：它们既不是直属身份，也不得被回填进 `users.roles` 镜像；
 - 本地 `role` ∉ 允许集合 → `ROLE_MISMATCH`；集合内 → 一致（即使无法确定具体是哪一个）；
@@ -123,8 +158,11 @@ bash scripts/check-iam-relation-roles.sh --expect-none
 ```
 
 输出 token（逐字）：`ACTIVE_RELATION_ROWS` / `ILLEGAL_RELATION_ROLES` / `ILLEGAL_ROLE_KINDS` /
-`INACTIVE_IGNORED` / `DB_WRITES` / `DETAIL role=<..> count=<n>` / `RESULT: PASS`。
+`TECH_MEMBER_RELATIONS` / `INACTIVE_IGNORED` / `DB_WRITES` / `DETAIL role=<..> count=<n>` / `RESULT: PASS`。
 判定是**大小写敏感**的逐字比较：`staff` 计非法、`STAFF` 计合法；`is_active=0` 的行永不计数。
+`TECH_MEMBER_RELATIONS` 统计「`is_active=1` 且关系角色逐字 `member` 且 `functional_roles` 含
+`repair_technician`」的行数——技师关系角色必须是 `STAFF`（`member` 不产生登录上下文），
+该指标同样受 `--expect-none` 约束。
 
 存量迁移表（预生产实测 5 行；**必须走 API，禁止裸 `UPDATE`**——角色模板分配会连带写
 `cus_perm`/功能关系，裸 SQL 会漏关联）：
@@ -139,7 +177,7 @@ bash scripts/check-iam-relation-roles.sh --expect-none
 
 迁移后判据：
 
-1. `bash scripts/check-iam-relation-roles.sh --expect-none` → `ILLEGAL_RELATION_ROLES=0`、`RESULT: PASS`；
+1. `bash scripts/check-iam-relation-roles.sh --expect-none` → `ILLEGAL_RELATION_ROLES=0`、`TECH_MEMBER_RELATIONS=0`、`RESULT: PASS`；
 2. 5 行的 `functional_roles` 与 `cus_perm` 与迁移前一致（`UpdateUserRoleInOrg` 只改 `role`）；
 3. 每个技师账号仍能执行「接手 / 开始 / 完成维修」（`cus_perm` 含 `repair:*` 且 JWT 带 `tid`）。
 
@@ -174,6 +212,7 @@ ROLE_MISMATCH=<n>
 ROLE_UNVERIFIED=<n>
 CONTEXT_AMBIGUOUS=<n>
 MEMBER_ONLY=<n>
+PLATFORM_ADMIN=<n>
 IAM_MISSING=<n>
 ORG_UNRESOLVED=<n>
 ROLE_REPAIR_SUPPORTED=0
@@ -182,6 +221,13 @@ DETAIL_COUNT=<n>
 DETAIL iam_sub=<..> category=<..> local[..] iam[..]     # 按 iam_sub 升序
 RESULT: PASS
 ```
+
+`PLATFORM_ADMIN`（#3259）是**只计数**类别：平台组织（`is_primary=true`）上的管理员关系，
+不产生明细行、不报 `ROLE_MISMATCH`，因此不参与上面的计数恒等式。
+
+夜报归档（`<date>.txt`）与差异单正文沿用**同一个 token 集**（`reconcile-user-cache-cron.sh` 的
+`TEXT_REPORT`），因此同样逐字含 `PLATFORM_ADMIN=<n>`；工具缺该 token 时按上文降级为
+`PLATFORM_ADMIN=unknown` 并输出 `PLATFORM_ADMIN_MISSING=1`。
 
 `--json` 输出 `{"tokens":{…},"rows":[{"iam_sub","email","category","local","iam"}]}`，
 `rows` 按 `iam_sub` 升序，`--limit N` 截断（默认 20；`--limit 0` 全量）。
@@ -405,6 +451,7 @@ SQL 产物写失败 → `SQL_WRITE_FAILED=1`；以上一律 `DB_WRITES=0` + `exi
 ### 9.5 运维执行顺序（真实库）
 
 0. **前置（#3257）**：`bash scripts/check-iam-relation-roles.sh --expect-none` 必须 `ILLEGAL_RELATION_ROLES=0`
+   且 `TECH_MEMBER_RELATIONS=0`
    —— 关系角色列（`user_org_relations.role`）只允许 `OWNER`/`ADMIN`/`STAFF`/`member`。有非法行时先按
    §3.3 的 5 行迁移表修完（走 API，不裸 `UPDATE`），再进入下面的对账修复，避免把脏角色当基准；
 1. 只读跑一次拿到 `REPAIR_ROWS` 与明细；

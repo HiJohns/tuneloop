@@ -70,6 +70,9 @@ ESCALATE_BASELINE_DAYS="unknown"
 ESCALATE_BASELINE_GAP="1"
 ESCALATE_SKIPPED="none"
 ESCALATE_MARKER="none"
+# #3263：调度报表的 `PLATFORM_ADMIN` 计数与其缺失降级标记（缺省 unknown/未降级）。
+PLATFORM_ADMIN=""
+PLATFORM_ADMIN_MISSING=0
 
 # 凭据由 EnvironmentFile 提供（unit 只写路径）；此处只在存在时加载，随后校验必需项。
 if [ -f "$ENV_FILE" ]; then
@@ -213,6 +216,9 @@ emit_tokens() { # result
   echo "FAILURE_ISSUE_SOURCE=$FAILURE_ISSUE_SOURCE"
   echo "FAILURE_ISSUE_CREATE_FAILED=$FAILURE_ISSUE_CREATE_FAILED"
   echo "GH_LIST_FAILED=$GH_LIST_FAILED"
+  # #3263：报表可见的平台管理员计数（缺失时为 unknown）与降级标记。
+  echo "PLATFORM_ADMIN=${PLATFORM_ADMIN:-unknown}"
+  echo "PLATFORM_ADMIN_MISSING=$PLATFORM_ADMIN_MISSING"
   echo "ARCHIVE=$ARCHIVE_JSON"
   echo "LAST_SUMMARY=$LAST_SUMMARY"
   echo "DRY_RUN=$DRY_RUN"
@@ -306,12 +312,21 @@ if ! jq -e '.tokens | type == "object"' "$RAWS_OUT" >/dev/null 2>&1; then
   handle_failure "reconcile output is not valid JSON with tokens"
 fi
 
-REQUIRED_TOKENS="USERS_LOCAL USERS_IAM_ACTIVE TENANT_MISMATCH ORG_MISMATCH NIL_UUID MISSING_LOCAL ORPHAN_LOCAL ROLE_MISMATCH ROLE_UNVERIFIED CONTEXT_AMBIGUOUS MEMBER_ONLY"
+# #3263 D-1/D-2：`PLATFORM_ADMIN` 并入必需集（与工具 TOKEN_ORDER 对齐），但它是**可降级**项：
+# 缺失时报表记 `unknown` + `PLATFORM_ADMIN_MISSING=1` 并显式提示，不硬失败、不冒充 `0`
+# （旧工具未与运行器同批覆盖 `scripts/` 时，夜报既不能静默也不能伪造「已排除 0 个」）。
+REQUIRED_TOKENS="USERS_LOCAL USERS_IAM_ACTIVE TENANT_MISMATCH ORG_MISMATCH NIL_UUID MISSING_LOCAL ORPHAN_LOCAL ROLE_MISMATCH ROLE_UNVERIFIED CONTEXT_AMBIGUOUS MEMBER_ONLY PLATFORM_ADMIN"
+DEGRADABLE_TOKENS="PLATFORM_ADMIN"
 for t in $REQUIRED_TOKENS; do
+  case " $DEGRADABLE_TOKENS " in *" $t "*) continue ;; esac
   if [ -z "$(jq -r --arg k "$t" '.tokens[$k] // ""' "$RAWS_OUT")" ]; then
     handle_failure "reconcile output missing token $t"
   fi
 done
+
+PLATFORM_ADMIN="$(jq -r '.tokens.PLATFORM_ADMIN // "unknown"' "$RAWS_OUT" 2>/dev/null)"
+[ -n "$PLATFORM_ADMIN" ] || PLATFORM_ADMIN="unknown"
+[ "$PLATFORM_ADMIN" = "unknown" ] && PLATFORM_ADMIN_MISSING=1
 
 DIFFS=$(( $(jq -r '.tokens.TENANT_MISMATCH // "0"' "$RAWS_OUT") \
         + $(jq -r '.tokens.ORG_MISMATCH // "0"' "$RAWS_OUT") \
@@ -323,7 +338,11 @@ DIFFS=$(( $(jq -r '.tokens.TENANT_MISMATCH // "0"' "$RAWS_OUT") \
 TEXT_REPORT="$(
   for t in RECONCILE_DATE RECONCILE_SOURCE USERS_LOCAL USERS_IAM_ACTIVE TENANT_MISMATCH ORG_MISMATCH \
            NIL_UUID MISSING_LOCAL ORPHAN_LOCAL ROLE_MISMATCH ROLE_UNVERIFIED CONTEXT_AMBIGUOUS \
-           MEMBER_ONLY IAM_MISSING ORG_UNRESOLVED ROLE_REPAIR_SUPPORTED DB_WRITES; do
+           MEMBER_ONLY PLATFORM_ADMIN IAM_MISSING ORG_UNRESOLVED ROLE_REPAIR_SUPPORTED DB_WRITES; do
+    if [ "$t" = "PLATFORM_ADMIN" ]; then
+      printf '%s=%s\n' "$t" "$PLATFORM_ADMIN"
+      continue
+    fi
     printf '%s=%s\n' "$t" "$(jq -r --arg k "$t" '.tokens[$k] // ""' "$RAWS_OUT")"
   done
 )"
@@ -352,6 +371,10 @@ BODY_FILE="$(mktemp "${TMPDIR:-/tmp}/reconcile-diff.XXXXXX")" || exit 2
   printf '%s\n' "$TEXT_REPORT"
   echo '```'
   echo ""
+  if [ "$PLATFORM_ADMIN_MISSING" = "1" ]; then
+    echo '> **升级提示**：本次对账工具未输出 `PLATFORM_ADMIN`（旧版工具），报表已降级为 `PLATFORM_ADMIN=unknown`（不冒充 0）；请将 `scripts/`（含 `reconcile-user-cache.sh`）与运行器同批覆盖到目标机后复核。'
+    echo ""
+  fi
   echo "### 差异明细（最多 20 条，按 iam_sub 升序）"
   echo ""
   jq -r '.rows[]? | "- iam_sub=\(.iam_sub) category=\(.category) local[\(.local)] iam[\(.iam)]"' "$RAWS_OUT" 2>/dev/null | head -n 20

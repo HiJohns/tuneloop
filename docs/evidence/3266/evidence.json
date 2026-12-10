@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3266,
+  "build": "1.0.5b7060382f5c",
+  "commit": "5b7060382f5cf14362d089dd4dc5a77d5a49112d",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3266.sh r1",
+      "artifacts": [
+        "docs/evidence/3266/R1-dom-render.txt"
+      ],
+      "assert": "`R1_CHROME_EXIT=0`、`R1_TITLE=1`、`R1_FIELDS=3`、`R1_LABELS=3`、`R1_SUBMIT=1`、`R1_CANCEL=1`、`R1_FEE_HINT=1`、`R1_ERROR_ALERT=1`、`R1_GENERIC_FALLBACK=0`",
+      "actual": "R1_CHROME_EXIT=0 R1_TITLE=1 R1_FIELDS=3 R1_LABELS=3 R1_SUBMIT=1 R1_CANCEL=1 R1_FEE_HINT=1 R1_ERROR_ALERT=1 R1_GENERIC_FALLBACK=0 (headless Chromium 真实 DOM)",
+      "expected": "`R1_FIELDS=3`、`R1_ERROR_ALERT=1`、`R1_GENERIC_FALLBACK=0`",
+      "negative": "删除 Alert 节点 → 该行断言取 0 判红；回退 prompt 链 → 字段数为 0 判红",
+      "negative_result": "实际执行：植入「Alert 节点被删」的组件副本 → 夹具 B 的核身文案不再出现在 DOM，R1_PLANT_ALERT=1（同一判据判红）；前缀锚点 origin/main 无 ShippingModal（R3_PREFIX_MODAL=0）",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3266.sh r2",
+      "artifacts": [
+        "docs/evidence/3266/R2-dom-interaction.txt"
+      ],
+      "assert": "`R2_RENDER_ERRORS=0`、`R2_EMPTY_ERRORS=2`、`R2_EMPTY_CALLS=0`、`R2_VALID_CALLS=1`、`R2_TRIM=1`、`R2_FEE_ZERO=1`、`R2_SHIPPED_AT=1`、`R2_CANCEL_CALLS=0`、`R2_PLANT_GATE=1`",
+      "actual": "R2_RENDER_ERRORS=0 R2_EMPTY_ERRORS=2 R2_EMPTY_CALLS=0 R2_VALID_CALLS=1 R2_TRIM=1 R2_FEE_ZERO=1 R2_SHIPPED_AT=1 R2_CANCEL_CALLS=0（payload 单号 341253123341234 / 顺丰 / shipping_fee=0 / shipped_at 可解析）",
+      "expected": "`R2_EMPTY_CALLS=0`、`R2_VALID_CALLS=1`、`R2_FEE_ZERO=1`",
+      "negative": "删掉校验门 → 空提交调用数变 1 判红；费用留空传 NaN → 费用非 0 判红",
+      "negative_result": "实际执行：植入「删掉 onOk 校验门」的组件副本 → 空提交变成 1 次请求且 0 条就地错误，R2_PLANT_GATE=1；费用非法形态（空串/负数/非数字/三位小数）由 shippingForm 单元用例钉住",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3266.sh r3",
+      "artifacts": [
+        "docs/evidence/3266/R3-wiring.txt"
+      ],
+      "assert": "`R3_PROMPT_SHIP=0`、`R3_PROMPT_TOTAL=2`、`R3_WIRING_OK=1`、`R3_PREFIX_PROMPT=3`、`R3_PREFIX_MODAL=0`、`R3_NEG_PROMPT=1`、`R3_NEG_ERRPASS=1`",
+      "actual": "R3_PROMPT_SHIP=0 R3_PROMPT_TOTAL=2 R3_WIRING_OK=1 R3_PREFIX_PROMPT=3 R3_PREFIX_MODAL=0 （node --test 5/5 通过：接线判据 + 两条注入负例）",
+      "expected": "`R3_PROMPT_SHIP=0`、`R3_WIRING_OK=1`、`R3_NEG_PROMPT=1`",
+      "negative": "发货分支重插 prompt → 发货分支 prompt 数变 1 判红；catch 只弹通用串 → 接线判定变 0 判红",
+      "negative_result": "实际执行：发货分支重新插入 prompt → R3_NEG_PROMPT=1（发货 prompt 计数变 1 且接线判 0）；catch 改为 message.error('操作失败') → R3_NEG_ERRPASS=1",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3266.sh r4",
+      "artifacts": [
+        "docs/evidence/3266/R4-build-lint.txt"
+      ],
+      "assert": "`R4_BUILD_EXIT=0`、`R4_ESLINT_UNDEF=0`、`R4_ESLINT_FILES=3`、`R4_PLANT_UNDEF=1`",
+      "actual": "R4_BUILD_EXIT=0 R4_ESLINT_UNDEF=0 R4_ESLINT_FILES=3 R4_PLANT_UNDEF=1（vite build 0 error，eslint 3 文件 0 error / 13 warning）",
+      "expected": "`R4_BUILD_EXIT=0`、`R4_ESLINT_UNDEF=0`",
+      "negative": "三文件任一未定义标识符 → no-undef 计数非 0 判红；负例文件未报错 → 负例判定取 0 判红",
+      "negative_result": "实际执行：植入 frontend-pc/src/utils/__plant_3266.js（未定义标识符）→ eslint 报 no-undef，R4_PLANT_UNDEF=1（运行后删除该文件）",
+      "exit": 0,
+      "pass": true
+    }
+  ]
+}
