@@ -24,12 +24,17 @@
 #   ACTIVE_RELATION_ROWS=<n>       is_active=1 的关系行数
 #   ILLEGAL_RELATION_ROLES=<n>     其中 role 不属于 4 值集合的行数
 #   ILLEGAL_ROLE_KINDS=<n>         非法取值的**种类数**
+#   TECH_MEMBER_RELATIONS=<n>      role 逐字 `member` 且 functional_roles 含
+#                                  repair_technician 的 active 行数（#3257 D-11：
+#                                  技师关系角色必须是 STAFF；member 不产生登录上下文）
 #   INACTIVE_IGNORED=<n>           is_active=0 的行数（永不计数为非法）
 #   DB_WRITES=0
 #   DETAIL role=<role> count=<n>   每个非法取值一行（按 role 升序）
-#   RESULT: PASS                   巡检完成（判定是否通过看 ILLEGAL_RELATION_ROLES / 退出码）
+#   RESULT: PASS                   巡检完成（判定是否通过看 ILLEGAL_RELATION_ROLES /
+#                                  TECH_MEMBER_RELATIONS / 退出码）
 #
-# 退出码：0 正常；1 `--expect-none` 命中非法行；2 参数/env/连接错误；3 fixture 损坏
+# 退出码：0 正常；1 `--expect-none` 命中非法行或技师 member 关系；2 参数/env/连接错误；
+#         3 fixture 损坏
 # =============================================================================
 set -uo pipefail
 
@@ -38,7 +43,7 @@ READONLY_GUARD="SET default_transaction_read_only = on;"
 LEGAL_ROLES=("OWNER" "ADMIN" "STAFF" "member")
 
 usage() {
-  sed -n '3,38p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,40p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -137,7 +142,19 @@ awk -F'\t' -v kinds_out="$WORK_DIR/kinds.tsv" '
 function trim(s) { gsub(/^[ \r]+/, "", s); gsub(/[ \r]+$/, "", s); return s }
 BEGIN {
   legal["OWNER"] = 1; legal["ADMIN"] = 1; legal["STAFF"] = 1; legal["member"] = 1
-  active = 0; illegal = 0; inactive = 0; kinds = 0
+  active = 0; illegal = 0; inactive = 0; kinds = 0; tech_member = 0
+}
+# has_tech(froles)：functional_roles 是逗号分隔串，逐项逐字比较（大小写敏感，
+# 与关系角色判定同口径）。
+function has_tech(froles,   n, i, items, code, t) {
+  t = trim(froles)
+  if (t == "") return 0
+  n = split(t, items, ",")
+  for (i = 1; i <= n; i++) {
+    code = trim(items[i])
+    if (code == "repair_technician") return 1
+  }
+  return 0
 }
 /^[ \t]*#/ { next }
 /^[ \t]*$/ { next }
@@ -152,6 +169,8 @@ BEGIN {
     illegal++
     count[role]++
   }
+  # #3257 D-11：技师关系角色必须是 STAFF（member 不产生登录上下文 → 技师失去商户子树）。
+  if (role == "member" && has_tech($4)) tech_member++
 }
 END {
   if (invalid) exit 3
@@ -159,6 +178,7 @@ END {
   printf "ILLEGAL_RELATION_ROLES=%d\n", illegal + 0
   for (k in count) kinds++
   printf "ILLEGAL_ROLE_KINDS=%d\n", kinds + 0
+  printf "TECH_MEMBER_RELATIONS=%d\n", tech_member + 0
   printf "INACTIVE_IGNORED=%d\n", inactive + 0
   for (k in count) printf "%s\t%d\n", k, count[k] > kinds_out
 }' "$WORK_DIR/input.tsv" > "$WORK_DIR/tokens.txt"
@@ -184,8 +204,11 @@ printf 'DB_WRITES=0\n'
 
 ILLEGAL_TOTAL="$(sed -n 's/^ILLEGAL_RELATION_ROLES=//p' "$WORK_DIR/tokens.txt")"
 ILLEGAL_TOTAL="${ILLEGAL_TOTAL:-0}"
+TECH_MEMBER_TOTAL="$(sed -n 's/^TECH_MEMBER_RELATIONS=//p' "$WORK_DIR/tokens.txt")"
+TECH_MEMBER_TOTAL="${TECH_MEMBER_TOTAL:-0}"
 
-if [ "$EXPECT_NONE" = "1" ] && [ "$ILLEGAL_TOTAL" != "0" ]; then
+# #3257 D-11：--expect-none 同时约束「非法关系角色」与「技师 member 关系」。
+if [ "$EXPECT_NONE" = "1" ] && { [ "$ILLEGAL_TOTAL" != "0" ] || [ "$TECH_MEMBER_TOTAL" != "0" ]; }; then
   printf 'EXPECT_NONE=violated\n'
   echo "RESULT: PASS"
   exit 1

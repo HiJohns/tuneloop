@@ -5,13 +5,17 @@
 #   客户角色（`repair_technician` / `staff` / `merchant_staff` / `site_member` …）禁止写入，
 #   写侧 fail-closed（不再静默降级），存量 5 行走 runbook 迁移（归 Ops Follow-up）。
 #
-# 用法：bash scripts/verify-3257.sh <r1..r6|selfcheck>
+# 用法：bash scripts/verify-3257.sh <r1..r10|selfcheck>
 #   r1  docs/evidence/3257/R1-role-model.txt      白名单 4 值 / ToIAMRole 表 / Resolve 正负例
 #   r2  docs/evidence/3257/R2-write-failclosed.txt 4 个写入口 fail-closed（非法零 HTTP）
-#   r3  docs/evidence/3257/R3-callsite.txt         调用点收口（技师邀请 / 技师激活 / 中转回填）
-#   r4  docs/evidence/3257/R4-scan.txt             只读巡检脚本（fixture 正负例）
+#   r3  docs/evidence/3257/R3-callsite.txt         调用点收口（邀请 / 激活 / 改角色 / CSV / 回填）
+#   r4  docs/evidence/3257/R4-scan.txt             只读巡检脚本（fixture 正负例 + 技师 member 指标）
 #   r5  docs/evidence/3257/R5-docs-static.txt      文档口径同步 + 静态审计
 #   r6  docs/evidence/3257/R6-build.txt            编译冒烟
+#   r7  docs/evidence/3257/R7-predicate-fn.txt     技师判定入口按功能角色（D-12）
+#   r8  docs/evidence/3257/R8-post-migration-scope.txt 迁移后可见范围 / 接管受理不回退
+#   r9  docs/evidence/3257/R9-migration-idempotency.txt 迁移 API 幂等（D-15）
+#   r10 docs/evidence/3257/R10-reconcile-regression.txt 对账回归（迁移后形态）
 #
 # 约定（#3046 / #3257 D7）：
 #   * 首行 `# build=1.0.<fix短码> # commit=<sha> # dirty=<bool>`，末行 `RESULT: PASS|FAIL`；
@@ -20,13 +24,13 @@
 #   * 测试库默认一次性实例 127.0.0.1:15433 / tuneloop_test_3257（不碰开发库）。
 #   * 重命令经 ~/.config/opencode/scripts/heavy-run.sh（host 锁只包命令本身）。
 #   * 回显全量套件被禁止（P20）：只跑 `-run` 定向用例。
-#   * 合同对账是全套（r1..r6 产物齐备）后才全绿：首遍生成全部产物，第二遍全绿。
+#   * 合同对账是全套（r1..r10 产物齐备）后才全绿：首遍生成全部产物，第二遍全绿。
 # =============================================================================
 set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|selfcheck) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|r9|r10|selfcheck) ;;
   *)
     sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
@@ -59,8 +63,10 @@ export POSTGRES_PORT="${POSTGRES_PORT:-15433}"
 export POSTGRES_USER="${POSTGRES_USER:-tuneloop_user}"
 export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
 export TUNELOOP_TEST_DB="${TUNELOOP_TEST_DB:-tuneloop_test_3257}"
-export IAM_NAMESPACE="${IAM_NAMESPACE:-test-ns}"
-export IAM_SECRET="${IAM_SECRET:-test-secret-3257}"
+# 注意：**不导出** IAM_NAMESPACE / IAM_SECRET。`services.NewIAMClientWithCredentials`
+# 的 namespace 取自 `IAM_NAMESPACE` 环境变量（不是入参），导出后会改写可见范围用例的
+# 假 IAM 路径（/api/v1/namespaces/test-ns → 404），使历史 #2849 证据口径失真。
+# handlers / services 包各自的 TestMain 或 t.Setenv 负责提供凭据。
 # 构建缓存放用户家目录：部分机器 /tmp 是带配额的 tmpfs，Go 链接期会写爆。
 export TMPDIR="${TMPDIR:-$HOME/.cache/tuneloop-test-3257}"
 export GOCACHE="${GOCACHE:-$HOME/.cache/go-build}"
@@ -220,6 +226,37 @@ r3)
   fi
   note "CALLSITE_LEGAL_PAYLOADS=$legal"
   note "CALLSITE_ILLEGAL_PAYLOADS=$illegal"
+
+  # ④ 管理员改角色（PUT /users/:id，2375 R6）：repair_technician → STAFF（D-2 断言翻转）。
+  raw_assign="$WORK/r3-assign.log"
+  go_case ./handlers 'TestUpdateUserRoleIAMPayload_2375$' "$raw_assign"
+  assign_rc=$?
+  note "ROLE_ASSIGN_EXIT=$assign_rc"
+  grep -E '^ROLE_ASSIGN_[A-Z_]*=(-|[A-Za-z0-9_]+)$' "$raw_assign" >> "$LOG" || true
+  [ "$assign_rc" = "0" ] || { fail "管理员改角色用例未通过（见 ROLE_ASSIGN_EXIT）"; tail -40 "$raw_assign" >> "$LOG"; }
+  expect_token ROLE_ASSIGN_EXIT 0
+  expect_token ROLE_ASSIGN_TECH_ROLE_IS_STAFF 1
+
+  # ⑤ CSV 批量导入（2540）：bind payload 只允许 4 值规范关系角色；legacy 空角色 → STAFF。
+  raw_bulk="$WORK/r3-bulk.log"
+  go_case ./services 'TestBulkImportIAMRole2540$' "$raw_bulk"
+  bulk_rc=$?
+  note "BULK_IMPORT_EXIT=$bulk_rc"
+  bulk_illegal="$(sed -n 's/^BUSINESS_ROLE_AS_IAM=//p' "$raw_bulk" | tail -1)"
+  bulk_legacy="$(sed -n 's/^LEGACY_BIND_ROLE=//p' "$raw_bulk" | tail -1)"
+  if [ -z "$bulk_illegal" ]; then
+    fail "CSV 导入未产出 BUSINESS_ROLE_AS_IAM token"
+    bulk_illegal="<missing>"
+  fi
+  legacy_is_staff=0
+  [ "$bulk_legacy" = "STAFF" ] && legacy_is_staff=1
+  note "BULK_IMPORT_BUSINESS_ROLE_AS_IAM=$bulk_illegal"
+  note "BULK_IMPORT_LEGACY_IS_STAFF=$legacy_is_staff"
+  [ "$bulk_rc" = "0" ] || { fail "CSV 导入用例未通过（见 BULK_IMPORT_EXIT）"; tail -40 "$raw_bulk" >> "$LOG"; }
+  expect_token BULK_IMPORT_EXIT 0
+  expect_token BULK_IMPORT_BUSINESS_ROLE_AS_IAM 0
+  expect_token BULK_IMPORT_LEGACY_IS_STAFF 1
+
   expect_token TRANSIT_BACKFILL_LEGAL 4
   expect_token TRANSIT_BACKFILL_SKIPPED 1
   expect_token CALLSITE_LEGAL_PAYLOADS 2
@@ -254,6 +291,16 @@ r4)
   cat "$clean_out" >> "$LOG"
   note "CLEAN_EXPECT_RC=$clean_expect_rc"
 
+  # #3257 D-11：技师关系角色必须是 STAFF；「member + fn 技师」必须被 --expect-none 拦下。
+  tech_member_fixture="$FIXTURE_DIR/iam-tech-member.tsv"
+  [ -r "$tech_member_fixture" ] || fail "fixture 缺失：$tech_member_fixture"
+  techmember_out="$WORK/r4-techmember.log"
+  bash "$scan" --iam-fixture "$tech_member_fixture" --expect-none > "$techmember_out" 2>&1
+  techmember_expect_rc=$?
+  # 不整段拼接：该 fixture 没有 inactive 行，拼接会覆盖 INACTIVE_IGNORED 的期望值
+  # （合同 token 要求全文唯一取值）。只落本行派生 token。
+  note "TECHMEMBER_EXPECT_RC=$techmember_expect_rc"
+
   dirty_active="$(sed -n 's/^ACTIVE_RELATION_ROWS=//p' "$dirty_out" | tail -1)"
   dirty_illegal="$(sed -n 's/^ILLEGAL_RELATION_ROLES=//p' "$dirty_out" | tail -1)"
   dirty_kinds="$(sed -n 's/^ILLEGAL_ROLE_KINDS=//p' "$dirty_out" | tail -1)"
@@ -262,13 +309,20 @@ r4)
   clean_illegal="$(sed -n 's/^ILLEGAL_RELATION_ROLES=//p' "$clean_out" | tail -1)"
   clean_writes="$(sed -n 's/^DB_WRITES=//p' "$clean_out" | tail -1)"
 
+  dirty_tech_member="$(sed -n 's/^TECH_MEMBER_RELATIONS=//p' "$dirty_out" | tail -1)"
+  clean_tech_member="$(sed -n 's/^TECH_MEMBER_RELATIONS=//p' "$clean_out" | tail -1)"
+  techmember_tech_member="$(sed -n 's/^TECH_MEMBER_RELATIONS=//p' "$techmember_out" | tail -1)"
+
   note "DIRTY_ACTIVE_RELATION_ROWS=${dirty_active:-<missing>}"
   note "DIRTY_ILLEGAL_RELATION_ROLES=${dirty_illegal:-<missing>}"
   note "DIRTY_ROLE_KINDS=${dirty_kinds:-<missing>}"
+  note "DIRTY_TECH_MEMBER=${dirty_tech_member:-<missing>}"
   note "INACTIVE_IGNORED=${dirty_inactive:-<missing>}"
   note "DIRTY_EXPECT_RC=${dirty_expect_rc}"
   note "CLEAN_ILLEGAL_RELATION_ROLES=${clean_illegal:-<missing>}"
+  note "CLEAN_TECH_MEMBER=${clean_tech_member:-<missing>}"
   note "CLEAN_EXPECT_RC=${clean_expect_rc}"
+  note "TECHMEMBER_TECH_MEMBER=${techmember_tech_member:-<missing>}"
   note "DB_WRITES=${dirty_writes:-<missing>}"
 
   [ "$dirty_rc" = "0" ] || fail "dirty fixture 正常模式应 exit 0（实际 $dirty_rc）"
@@ -276,10 +330,14 @@ r4)
   expect_token DIRTY_ACTIVE_RELATION_ROWS 9
   expect_token DIRTY_ILLEGAL_RELATION_ROLES 5
   expect_token DIRTY_ROLE_KINDS 2
+  expect_token DIRTY_TECH_MEMBER 0
   expect_token INACTIVE_IGNORED 1
   expect_token DIRTY_EXPECT_RC 1
   expect_token CLEAN_ILLEGAL_RELATION_ROLES 0
+  expect_token CLEAN_TECH_MEMBER 0
   expect_token CLEAN_EXPECT_RC 0
+  expect_token TECHMEMBER_TECH_MEMBER 1
+  expect_token TECHMEMBER_EXPECT_RC 1
   expect_token DB_WRITES 0
   finish "R4-scan.txt" || exit 1
   ;;
@@ -336,14 +394,46 @@ r5)
     fail "文档缺失：$DOC"
     runbook_rows=0
   fi
+  note "=== 静态清点 5：注释里的已删除函数引用（必须为 0）==="
+  stale_comment_refs="$(grep -rn 'NormalizeIAMRelationRole' backend --include='*.go' 2>/dev/null \
+    | grep -v '_test\.go' || true)"
+  if [ -n "$stale_comment_refs" ]; then
+    printf '%s\n' "$stale_comment_refs" >> "$LOG"
+    stale_comment_count="$(printf '%s\n' "$stale_comment_refs" | wc -l | tr -d ' ')"
+  else
+    stale_comment_count=0
+  fi
+  note "SCAN_STALE_COMMENT_REFS=$stale_comment_count"
+
+  note "=== 静态清点 6：技师判定注释仍写关系角色（必须为 0）==="
+  # D-12：technician_scope.go / middleware/iam.go 的谓词注释必须写 fn，不得再写
+  # 「role=repair_technician」这类关系角色口径。
+  stale_predicate="$(grep -n 'role=repair_technician\|relation role=repair_technician' \
+    backend/services/technician_scope.go backend/middleware/iam.go 2>/dev/null || true)"
+  if [ -n "$stale_predicate" ]; then
+    printf '%s\n' "$stale_predicate" >> "$LOG"
+    stale_predicate_count="$(printf '%s\n' "$stale_predicate" | wc -l | tr -d ' ')"
+  else
+    stale_predicate_count=0
+  fi
+  note "SCAN_STALE_PREDICATE_COMMENT=$stale_predicate_count"
+
+  doc_target=0
+  if [ -r "$DOC" ] && grep -q '技师是 `STAFF` + fn' "$DOC"; then
+    doc_target=1
+  fi
+  note "DOC_TECH_STAFF_TARGET=$doc_target"
   note "DOC_CALIBER_FILES=$doc_ok"
   note "DOC_RUNBOOK_ROWS=$runbook_rows"
 
   expect_token SCAN_NORMALIZE_LEFT 0
+  expect_token SCAN_STALE_COMMENT_REFS 0
+  expect_token SCAN_STALE_PREDICATE_COMMENT 0
   expect_token SCAN_LEGACY_READ_REFS 1
   expect_token SCAN_WHITELIST_TECH 0
   expect_token DOC_CALIBER_FILES 1
   expect_token DOC_RUNBOOK_ROWS 5
+  expect_token DOC_TECH_STAFF_TARGET 1
   finish "R5-docs-static.txt" || exit 1
   ;;
 
@@ -356,6 +446,113 @@ r6)
   note "BUILD_RC=$build_rc"
   expect_token BUILD_RC 0
   finish "R6-build.txt" || exit 1
+  ;;
+
+r7)
+  # D-12：技师判定入口只看功能角色（关系角色已迁移为 STAFF）。
+  raw="$WORK/r7.log"
+  go_case ./services '^(TestTechnicianScope2849|TestTechnicianScopeFn3257)$' "$raw"
+  test_rc=$?
+  grep -E '^(FN_[A-Z0-9_]*|SCOPE_CASES|SCOPE_MISMATCH)=(-|[0-9]+)$' "$raw" >> "$LOG" || true
+  note "R7_TEST_EXIT=$test_rc"
+  [ "$test_rc" = "0" ] || { fail "技师 fn 谓词用例未通过（见 R7_TEST_EXIT）"; tail -40 "$raw" >> "$LOG"; }
+  expect_token R7_TEST_EXIT 0
+  expect_token FN_TECH_CASES 4
+  expect_token FN_TECH_MISMATCH 0
+  expect_token FN_MERCHANT_TECH_TRUE 1
+  expect_token FN_RELATION_ONLY_FALSE 1
+  expect_token FN_SITE_TECH_FALSE 1
+  expect_token FN_EMPTY_FN_FALSE 1
+  # 回归：既有 8 例矩阵不变（D-16：token 值保持）
+  expect_token SCOPE_CASES 8
+  expect_token SCOPE_MISMATCH 0
+  finish "R7-predicate-fn.txt" || exit 1
+  ;;
+
+r8)
+  # 迁移后形态：关系 STAFF + fn 技师仍覆盖商户子树、仍可跨网点接管/受理。
+  vis_raw="$WORK/r8-vis.log"
+  go_case ./middleware '^(TestVisibleOrgIDsTechnicianFn3257|TestVisibleOrgIDs2849)$' "$vis_raw"
+  vis_rc=$?
+  grep -E '^(FN_VIS_[A-Z0-9_]*|VIS_MISMATCH)=(-|[0-9]+)$' "$vis_raw" >> "$LOG" || true
+  note "R8_VIS_EXIT=$vis_rc"
+  [ "$vis_rc" = "0" ] || { fail "迁移后可见范围用例未通过（见 R8_VIS_EXIT）"; tail -40 "$vis_raw" >> "$LOG"; }
+  expect_token R8_VIS_EXIT 0
+  expect_token FN_VIS_MERCHANT_TECH_ORGS 4
+  expect_token FN_VIS_CROSS_MERCHANT 0
+  expect_token FN_VIS_BUSINESS_ROLE_IS_SITE_MEMBER 1
+  expect_token FN_VIS_MISMATCH 0
+
+  handler_raw="$WORK/r8-handler.log"
+  go_case ./handlers '^TestMerchantTechnicianFn3257$' "$handler_raw"
+  handler_rc=$?
+  grep -E '^FN_TECH_[A-Z0-9_]*=(-|[0-9]+)$' "$handler_raw" >> "$LOG" || true
+  note "R8_HANDLER_EXIT=$handler_rc"
+  [ "$handler_rc" = "0" ] || { fail "迁移后接管/受理用例未通过（见 R8_HANDLER_EXIT）"; tail -40 "$handler_raw" >> "$LOG"; }
+  expect_token R8_HANDLER_EXIT 0
+  expect_token FN_TECH_TAKEOVER_SAME_MERCHANT_ALLOW 1
+  expect_token FN_TECH_TAKEOVER_CROSS_MERCHANT_DENY 1
+  expect_token FN_TECH_ACCEPT_CROSS_MERCHANT_DENY 1
+  expect_token FN_TECH_LEGACY_SITE_ALLOW 1
+  expect_token FN_TECH_MISMATCH 0
+  finish "R8-post-migration-scope.txt" || exit 1
+  ;;
+
+r9)
+  raw="$WORK/r9.log"
+  go_case ./handlers '^TestSetUserRoleMigrationIdempotent3257$' "$raw"
+  test_rc=$?
+  grep -E '^MIGRATION_[A-Z0-9_]*=(-|[0-9]+)$' "$raw" >> "$LOG" || true
+  note "R9_TEST_EXIT=$test_rc"
+  [ "$test_rc" = "0" ] || { fail "迁移 API 幂等用例未通过（见 R9_TEST_EXIT）"; tail -40 "$raw" >> "$LOG"; }
+  expect_token R9_TEST_EXIT 0
+  expect_token MIGRATION_IDEMPOTENT_PUTS 2
+  expect_token MIGRATION_FINAL_RELATION_ROLE_IS_STAFF 1
+  expect_token MIGRATION_DUPLICATE_RELATIONS 0
+  expect_token MIGRATION_FAILED_CALLS 0
+  expect_token MIGRATION_MISMATCH 0
+  finish "R9-migration-idempotency.txt" || exit 1
+  ;;
+
+r10)
+  # 迁移后形态对账：关系 STAFF + fn 技师的本地 repair_technician 不报差异；负例必须报。
+  clean_iam="$FIXTURE_DIR/iam-clean.tsv"
+  local_tsv="$FIXTURE_DIR/post-migration-local.tsv"
+  for f in "$clean_iam" "$local_tsv"; do
+    [ -r "$f" ] || fail "fixture 缺失：$f"
+  done
+
+  pos_out="$WORK/r10-positive.log"
+  bash ./scripts/reconcile-user-cache.sh --iam-fixture "$clean_iam" --local-fixture "$local_tsv" > "$pos_out" 2>&1
+  pos_rc=$?
+  cat "$pos_out" >> "$LOG"
+  note "RECONCILE_EXIT=$pos_rc"
+
+  tok_of() { sed -n "s/^$1=//p" "$2" | tail -1; }
+  note "RECONCILE_TENANT_MISMATCH=$(tok_of TENANT_MISMATCH "$pos_out")"
+  note "RECONCILE_ORG_MISMATCH=$(tok_of ORG_MISMATCH "$pos_out")"
+  note "RECONCILE_NIL_UUID=$(tok_of NIL_UUID "$pos_out")"
+  note "RECONCILE_ROLE_MISMATCH=$(tok_of ROLE_MISMATCH "$pos_out")"
+  note "RECONCILE_ROLE_UNVERIFIED=$(tok_of ROLE_UNVERIFIED "$pos_out")"
+  note "RECONCILE_DB_WRITES=$(tok_of DB_WRITES "$pos_out")"
+
+  # 负例：把本地 u-owner-0001 的角色改成 site_admin（merchant:OWNER 允许集只有 merchant_admin）。
+  neg_local="$WORK/r10-neg-local.tsv"
+  awk 'BEGIN{FS=OFS="\t"} $1=="u-owner-0001" {$5="site_admin"} {print}' "$local_tsv" > "$neg_local"
+  neg_out="$WORK/r10-negative.log"
+  bash ./scripts/reconcile-user-cache.sh --iam-fixture "$clean_iam" --local-fixture "$neg_local" > "$neg_out" 2>&1
+  note "RECONCILE_NEG_ROLE_MISMATCH=$(tok_of ROLE_MISMATCH "$neg_out")"
+
+  [ "$pos_rc" = "0" ] || fail "对账正例应 exit 0（实际 $pos_rc）"
+  expect_token RECONCILE_EXIT 0
+  expect_token RECONCILE_ROLE_MISMATCH 0
+  expect_token RECONCILE_TENANT_MISMATCH 0
+  expect_token RECONCILE_ORG_MISMATCH 0
+  expect_token RECONCILE_NIL_UUID 0
+  expect_token RECONCILE_ROLE_UNVERIFIED 0
+  expect_token RECONCILE_DB_WRITES 0
+  expect_token RECONCILE_NEG_ROLE_MISMATCH 1
+  finish "R10-reconcile-regression.txt" || exit 1
   ;;
 
 esac

@@ -14,6 +14,10 @@ type TestActor struct {
 	Role     string
 	SysPerm  int64
 	CusPerm  int64
+	// FunctionalRoles 对应用户 JWT 的 `fn_roles` claim（生产中间件写入
+	// ContextKeyFunctionalRoles，见 middleware/iam.go）。#3257 D-12：技师能力只由
+	// 功能角色承载，因此夹具必须能表达「关系角色 STAFF + fn repair_technician」。
+	FunctionalRoles []string
 }
 
 // MakeCustomer is the fixture for customer-domain READ endpoints (order detail,
@@ -82,6 +86,9 @@ func (a TestActor) InjectContext(ctx context.Context) context.Context {
 	ctx = context.WithValue(ctx, middleware.ContextKeyUserID, a.UserID)
 	ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, a.OrgID)
 	ctx = context.WithValue(ctx, middleware.ContextKeyRole, a.Role)
+	// #3257 D-12：镜像生产 JWT 的 fn_roles claim（未设置时为 nil 切片，与
+	// "无功能角色" 等价）。
+	ctx = context.WithValue(ctx, middleware.ContextKeyFunctionalRoles, a.FunctionalRoles)
 	ctx = context.WithValue(ctx, middleware.ContextKeyGid, a.TenantID)
 	if a.SysPerm != 0 {
 		ctx = context.WithValue(ctx, middleware.ContextKeySysPerm, a.SysPerm)

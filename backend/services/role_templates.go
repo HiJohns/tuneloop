@@ -176,7 +176,7 @@ var ErrInvalidIAMRelationRole = errors.New("invalid iam relation role")
 
 // ResolveIAMRelationRole 校验并返回规范 IAM 关系角色（写侧唯一判定，fail-closed）。
 //
-// 与旧 `NormalizeIAMRelationRole` 的差别（#3257）：白名单外的输入**不再**静默降级成
+// 与已删除的旧「归一化」helper 的差别（#3257）：白名单外的输入**不再**静默降级成
 // STAFF——静默降级会把客户角色（`staff` / `repair_technician` / `site_member` …）当作
 // 关系角色写进 `user_org_relations.role`，让该列的语义不可判定（#3054 存量 5 行）。
 // 现在只接受规范形式（trim 后**逐字**匹配 OWNER / ADMIN / STAFF / member），大小写敏感；
