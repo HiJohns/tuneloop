@@ -4069,11 +4069,17 @@ PUT /api/warehouse/orders/:id/delivery
 **请求体**:
 ```json
 {
-  "delivered_at": "2024-01-16T15:00:00Z"
+  "delivered_at": "2024-01-16T15:00:00Z",
+  "photos": ["https://example.com/uploads/delivery/20240116/a.webp"]
 }
 ```
 
-**说明**: 确认收货后订单状态变为 in_lease，以物流到达时间点为起租点
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|:---:|------|
+| `delivered_at` | ISO8601 | ✅ | 送达时间，即租赁起租点 |
+| `photos` | string[] | ✅ | 收货照片 URL 列表，来源 `POST /api/upload` 的 `data.url`。**字段缺省 → 400** `参数不合法：照片不能为空`；空数组 `[]` 可通过（服务端只拦「没传」，不拦「没照片」） |
+
+**说明**: 确认收货后订单状态变为 in_lease，以物流到达时间点为起租点。PC 库管工作台与移动端一致：先逐张 `POST /api/upload`，再把返回的 URL 打进本请求；`photos` 落 `instrument_media.storage_key`（batch_type=`delivery`）。
 
 ### 6.16 归还验收
 ```
@@ -4102,6 +4108,10 @@ PUT /api/warehouse/orders/:id/return-inspect
 | `overdue_fee` | float | ❌ | 逾期未缴租金（元）。员工手填覆盖自动计算值，未填时用自动值 |
 | `additional_shipping_fee` | float | ❌ | 追加物流费（元）。入结算 shipping 合计 |
 | `condition` | string | ❌ | 向后兼容字段。现由 `damage_amount` 推导，无需前端显式传递 |
+
+> `photos` 与 §6.15 同口径：字段**缺省**（未传）→ 400 `参数不合法：照片不能为空`；空数组 `[]` 可通过。
+> `condition` 不再接受前端显式传递：服务端由 `damage_amount` 推导（`>0` → `damaged`，`=0` → `good`）。
+> 因此「拒绝」路径必须提交 `damage_amount > 0`，否则订单会按 `good` 完成并自动退款。
 
 **响应**:
 ```json
