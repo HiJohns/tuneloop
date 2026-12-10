@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "issue": 3291,
+  "build": "1.0.9e9220477a8f",
+  "commit": "9e9220477a8f0e590807ef24ca8916c13fc6c124",
+  "dirty": false,
+  "plan_sha256": "74802b90e524dfb34782f10eff084f63d4fdc40f8a44e6014a8c261032141ef4",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3291.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3291/R1-services-dispute.txt"
+      ],
+      "assert": "合法输入返回 total−disputed；负数/越界报错（不 clamp）；T24 计算器 fixture 守恒通过",
+      "actual": "SPLIT_OK=1; SPLIT_NEG_REJECT=1; SPLIT_OVER_REJECT=1; CALC_DISPUTED=30000; CALC_UNDISPUTED=10000; CALC_DEPOSIT_REFUND=40000; CALC_NET_CASH=40000",
+      "expected": "`SPLIT_OK=1`、`SPLIT_NEG_REJECT=1`、`SPLIT_OVER_REJECT=1`、`CALC_DISPUTED=30000`、`CALC_UNDISPUTED=10000`、`CALC_DEPOSIT_REFUND=40000`、`CALC_NET_CASH=40000`",
+      "negative": "`SPLIT_OVER_REJECT` 为 0（越界被静默 clamp）或 `CALC_UNDISPUTED` 为 40000（计算器未隔离）即 FAIL",
+      "negative_result": "未触发：越界输入返回 ErrSettlementInvalidInput（`SPLIT_OVER_REJECT=1`），计算器隔离生效（`CALC_UNDISPUTED=10000`）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3291.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3291/R2-compute-dispute.txt"
+      ],
+      "assert": "生产 computeSettlement 在 damage_appealing + pending appeal 下只扣未争议，争议金额挂起",
+      "actual": "PROD_DAMAGE_FEE=30000; PROD_DISPUTED=30000; PROD_UNDISPUTED=10000; PROD_DAMAGE_DEDUCTED=0; PROD_REMAINING_DEPOSIT=40000; PROD_NET_CASH=40000; PROD_HOLD_FLAG=1; PROD_STATUS_PENDING=1; PROD_REF_PRESENT=1",
+      "expected": "`PROD_DAMAGE_FEE=30000`、`PROD_DISPUTED=30000`、`PROD_UNDISPUTED=10000`、`PROD_DAMAGE_DEDUCTED=0`、`PROD_REMAINING_DEPOSIT=40000`、`PROD_NET_CASH=40000`、`PROD_HOLD_FLAG=1`、`PROD_STATUS_PENDING=1`、`PROD_REF_PRESENT=1`",
+      "negative": "`PROD_DISPUTED` 为 0（handler 未接线）或 `PROD_UNDISPUTED` 为 40000（仍全额扣）或 `PROD_DAMAGE_DEDUCTED` 非 0（争议金额仍被扣）或 `PROD_HOLD_FLAG` 为 0（未挂起）即 FAIL",
+      "negative_result": "未触发：争议 30000 被隔离（`PROD_DAMAGE_DEDUCTED=0`、`PROD_UNDISPUTED=10000`），挂起标记为 1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3291.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3291/R3-exec-guard.txt"
+      ],
+      "assert": "executeRefund 拒绝争议期资金动作且零落库；ConfirmSettlement 409/40900；无申诉控制组仍 400/40002",
+      "actual": "GUARD_REFUND_BLOCKED=1; GUARD_SETTLEMENT_ROWS=0; GUARD_REFUND_RECORDS=0; GUARD_CONFIRM_HTTP=409; GUARD_CONFIRM_CODE=40900; GUARD_WHITELIST_HTTP=400; GUARD_WHITELIST_CODE=40002",
+      "expected": "`GUARD_REFUND_BLOCKED=1`、`GUARD_SETTLEMENT_ROWS=0`、`GUARD_REFUND_RECORDS=0`、`GUARD_CONFIRM_HTTP=409`、`GUARD_CONFIRM_CODE=40900`、`GUARD_WHITELIST_HTTP=400`、`GUARD_WHITELIST_CODE=40002`",
+      "negative": "`GUARD_SETTLEMENT_ROWS` 或 `GUARD_REFUND_RECORDS` 非 0（挂起仍落库/退款）、`GUARD_CONFIRM_HTTP` 非 409（静默成功）、`GUARD_WHITELIST_HTTP` 非 400（guard 遮蔽无申诉路径）任一即 FAIL",
+      "negative_result": "未触发：争议期 0 行 settlement / 0 条退款流水，409/40900 生效，无申诉控制组仍 400/40002。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3291.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3291/R4-supplement.txt"
+      ],
+      "assert": "ResolveAppeal(no_damage) 后 order→deposit_refunding、争议清零、恰好 1 行 settlement",
+      "actual": "SUPP_ORDER_STATUS_REFUNDING=1; SUPP_DISPUTED_AFTER=0; SUPP_SETTLEMENT_ROWS=1; SUPP_NET_CASH=40000; SUPP_CASH_REFUNDABLE_CENTS=40000",
+      "expected": "`SUPP_ORDER_STATUS_REFUNDING=1`、`SUPP_DISPUTED_AFTER=0`、`SUPP_SETTLEMENT_ROWS=1`、`SUPP_NET_CASH=40000`、`SUPP_CASH_REFUNDABLE_CENTS=40000`",
+      "negative": "`SUPP_DISPUTED_AFTER` 非 0（结案后仍挂起）或 `SUPP_SETTLEMENT_ROWS` 不等于 1（无法补结算或重复结算）即 FAIL",
+      "negative_result": "未触发：结案后争议为 0，结算恰好 1 行，净现金 40000。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3291.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3291/R5-no-dispute-regression.txt"
+      ],
+      "assert": "无申诉的 pending_damage_response 不被误挂起，仍按全额定损扣款（#1852 B2 口径不变）",
+      "actual": "NODISP_DISPUTED=0; NODISP_DAMAGE_DEDUCTED=30000; NODISP_NET_CASH=10000",
+      "expected": "`NODISP_DISPUTED=0`、`NODISP_DAMAGE_DEDUCTED=30000`、`NODISP_NET_CASH=10000`",
+      "negative": "`NODISP_DISPUTED` 非 0（无申诉被误挂起）或 `NODISP_DAMAGE_DEDUCTED` 非 30000（回归为少扣）即 FAIL",
+      "negative_result": "未触发：无申诉订单仍全额扣 30000，未误挂起。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3291.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3291/R6-damage-panel.txt"
+      ],
+      "assert": "客户定损面板两态对照：申诉期按未争议预览，两态差额 == 争议金额",
+      "actual": "PANEL_REFUND=50000; PANEL_DISPUTED=30000; PANEL_PENDING_REFUND=20000; PANEL_PENDING_DISPUTED=0; PANEL_STATE_DIFF=30000",
+      "expected": "`PANEL_REFUND=50000`、`PANEL_DISPUTED=30000`、`PANEL_PENDING_REFUND=20000`、`PANEL_PENDING_DISPUTED=0`、`PANEL_STATE_DIFF=30000`",
+      "negative": "`PANEL_PENDING_REFUND` 非 20000（两态混同）或 `PANEL_REFUND` 非 50000（面板未隔离）或 `PANEL_STATE_DIFF` 非 30000（差额 ≠ 争议金额）即 FAIL",
+      "negative_result": "未触发：两态差额 30000 = 争议金额，面板只把 damage 项换成未争议部分。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3291.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3291/R7-docs.txt"
+      ],
+      "assert": "api.md 含 8 个争议键（distinct）；cases.md 与 spec 各含 #3291",
+      "actual": "DOC_API_DISPUTE_KEYS=8; DOC_CASES_3291=1; DOC_SPEC_3291=1",
+      "expected": "`DOC_API_DISPUTE_KEYS=8`、`DOC_CASES_3291=1`、`DOC_SPEC_3291=1`",
+      "negative": "任一为 0（文档未同步，Core Update 未落地）或 `DOC_API_DISPUTE_KEYS` 小于 8（字段说明缺项）即 FAIL",
+      "negative_result": "未触发：8 个键全部登记，两份 cases 文档均已标注 #3291。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3291.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3291/R8-build.txt"
+      ],
+      "assert": "后端全仓编译 exit 0",
+      "actual": "BUILD_OK=1",
+      "expected": "`BUILD_OK=1`",
+      "negative": "`go build ./...` 非 0 即 FAIL",
+      "negative_result": "未触发：`go build ./...` exit 0。",
+      "pass": true
+    }
+  ]
+}

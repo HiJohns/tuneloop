@@ -1,0 +1,10 @@
+# build=1.0.9e9220477a8f # commit=9e9220477a8f0e590807ef24ca8916c13fc6c124 # dirty=false
+# R4 --- PASS: TestAppealResolved_SupplementarySettlement_3291 (0.83s)
+# R4 PASS
+# R4 ok  	tuneloop-backend/handlers	1.623s
+SUPP_ORDER_STATUS_REFUNDING=1
+SUPP_DISPUTED_AFTER=0
+SUPP_SETTLEMENT_ROWS=1
+SUPP_NET_CASH=40000
+SUPP_CASH_REFUNDABLE_CENTS=40000
+RESULT: PASS

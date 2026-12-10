@@ -1,0 +1,8 @@
+# build=1.0.9e9220477a8f # commit=9e9220477a8f0e590807ef24ca8916c13fc6c124 # dirty=false
+# R5 --- PASS: TestComputeSettlement_NoAppealFullDeduction_3291 (0.78s)
+# R5 PASS
+# R5 ok  	tuneloop-backend/handlers	1.310s
+NODISP_DISPUTED=0
+NODISP_DAMAGE_DEDUCTED=30000
+NODISP_NET_CASH=10000
+RESULT: PASS
