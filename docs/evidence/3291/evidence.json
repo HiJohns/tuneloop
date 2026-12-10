@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3291,
-  "build": "1.0.9e9220477a8f",
-  "commit": "9e9220477a8f0e590807ef24ca8916c13fc6c124",
+  "build": "1.0.83da92718c9f",
+  "commit": "83da92718c9f7c300ad62b027efafa8bf9292491",
   "dirty": false,
   "plan_sha256": "74802b90e524dfb34782f10eff084f63d4fdc40f8a44e6014a8c261032141ef4",
   "checks_applied": [
@@ -38,7 +38,7 @@
       "actual": "PROD_DAMAGE_FEE=30000; PROD_DISPUTED=30000; PROD_UNDISPUTED=10000; PROD_DAMAGE_DEDUCTED=0; PROD_REMAINING_DEPOSIT=40000; PROD_NET_CASH=40000; PROD_HOLD_FLAG=1; PROD_STATUS_PENDING=1; PROD_REF_PRESENT=1",
       "expected": "同左",
       "negative": "`PROD_DISPUTED` 为 0（handler 未接线）或 `PROD_UNDISPUTED` 为 40000（仍全额扣）或 `PROD_DAMAGE_DEDUCTED` 非 0（争议金额仍被扣）或 `PROD_HOLD_FLAG` 为 0（未挂起）即 FAIL",
-      "negative_result": "未触发：争议 30000 被隔离（`PROD_DAMAGE_DEDUCTED=0`、`PROD_UNDISPUTED=10000`），挂起标记为 1。",
+      "negative_result": "未触发：争议 30000 被隔离（`PROD_DAMAGE_DEDUCTED=0`、`PROD_UNDISPUTED=10000`），挂起标记为 1；另覆盖 B1 未裁决状态集（reviewing/forwarded/open/appealing 均 disputed=30000、hold=true、执行侧拒绝）与 B4 边界（damage_amount NULL → disputed=0 但 hold=true）。",
       "pass": true
     },
     {

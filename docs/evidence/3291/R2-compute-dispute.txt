@@ -1,7 +1,16 @@
-# build=1.0.9e9220477a8f # commit=9e9220477a8f0e590807ef24ca8916c13fc6c124 # dirty=false
-# R2 --- PASS: TestComputeSettlement_DisputeIsolation_3291 (1.03s)
+# build=1.0.83da92718c9f # commit=83da92718c9f7c300ad62b027efafa8bf9292491 # dirty=false
+# R2 --- PASS: TestComputeSettlement_DisputeIsolation_3291 (0.85s)
+# R2 --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291 (0.86s)
+# R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/reviewing (0.04s)
+# R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/forwarded (0.03s)
+# R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/open (0.03s)
+# R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/appealing (0.03s)
+# R2 --- PASS: TestComputeSettlement_NullDamageAmountHold_3291 (0.75s)
+# R2 --- PASS: TestComputeSettlement_ResolvedAppealNoHold_3291 (0.76s)
+# R2     --- PASS: TestComputeSettlement_ResolvedAppealNoHold_3291/resolved (0.03s)
+# R2     --- PASS: TestComputeSettlement_ResolvedAppealNoHold_3291/closed (0.03s)
 # R2 PASS
-# R2 ok  	tuneloop-backend/handlers	2.043s
+# R2 ok  	tuneloop-backend/handlers	4.137s
 PROD_DAMAGE_FEE=30000
 PROD_DISPUTED=30000
 PROD_UNDISPUTED=10000
