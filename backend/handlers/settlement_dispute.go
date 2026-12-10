@@ -35,10 +35,20 @@ type orderDispute struct {
 // Pending 表示争议尚未裁决（含查询失败 fail-closed）。
 func (d orderDispute) Pending() bool { return d.Status != "" }
 
+// appealStatusResolved / appealStatusClosed 是 appeals.status 的终态。除此之外的
+// 任何取值都视为「尚未裁决」——包括 pending/appealing/reviewing/forwarded/open
+// 以及未来新增的未知状态（fail-closed）。
+//
+// #3291 R1 审计 B1：旧实现用白名单 `IN ('pending','appealing')`，而
+// ReviewAppeal/ForwardAppeal（repair_admin.go）把申诉推进到 reviewing/forwarded、
+// CreateAppeal 写 open，三条路由都不校验 category/object_type，定损申诉因此可以
+// 离开白名单 -> 争议被当成「无争议」-> 申诉期全额预扣静默复发。
+var appealUnresolvedExclusion = []string{"resolved", "closed"}
+
 // loadOrderDispute 读取该订单**待裁决**的定损申诉；无争议返回零值且不报错。
 //
 // 只认 category='damage'（维修申诉 object_type=repair_request 不参与租赁结算）。
-// 多条 pending 时金额求和后由调用方按定损全额 cap。
+// 多条待裁决申诉时金额求和后由调用方按定损全额 cap。
 func loadOrderDispute(db *gorm.DB, orderID string) (orderDispute, error) {
 	if db == nil || orderID == "" {
 		return orderDispute{}, nil
@@ -58,8 +68,8 @@ func loadOrderDispute(db *gorm.DB, orderID string) (orderDispute, error) {
 		  ON dr.lease_id = ?
 		 AND (a.damage_report_id = dr.id
 		      OR (a.damage_report_id IS NULL AND a.object_id = dr.id))
-		WHERE a.category = 'damage' AND a.status IN ('pending', 'appealing')
-		ORDER BY a.submitted_at ASC`, orderID).Scan(&rows).Error
+		WHERE a.category = 'damage' AND a.status NOT IN ?
+		ORDER BY a.submitted_at ASC`, orderID, appealUnresolvedExclusion).Scan(&rows).Error
 	if err != nil {
 		return orderDispute{}, fmt.Errorf("load order dispute for %s: %w", orderID, err)
 	}
@@ -81,13 +91,15 @@ func loadOrderDispute(db *gorm.DB, orderID string) (orderDispute, error) {
 }
 
 // disputeStatusOf 归一化申诉状态到对外可见的争议状态。
+//
+// 对外口径（docs/spec/api/api.md §8.13）只有 pending / lookup_error 两个值：
+// 所有未裁决状态（pending/appealing/reviewing/forwarded/open/未知新值）统一报
+// pending，避免把内部流程状态泄漏成第三套枚举。
 func disputeStatusOf(appealStatus string) string {
-	switch appealStatus {
-	case "pending", "appealing":
-		return services.DisputeStatusPending
-	default:
-		return appealStatus
+	if appealStatus == "" {
+		return ""
 	}
+	return services.DisputeStatusPending
 }
 
 // settlementHoldReason 把挂起状态映射为对外可读原因（无挂起时为空串）。

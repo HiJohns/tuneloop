@@ -1028,7 +1028,7 @@ flowchart TD
   - 创建 `settlements` + `points_transactions`，`deposit_refunded=true`
   - 触发路径：`InspectReturn`(good)、`ResolveAppeal`/`AgreeDamage`(completed)、damage 支付回调
   - `ConfirmSettlement`（手动）与自动结算**统一走同一引擎**，避免双轨分歧
-  - **争议隔离（#3291）**：`computeSettlement` 对 `appeals(category=damage, status=pending|appealing)` 的订单做隔离——只扣 `undisputed = 全额扣款 − 争议金额`，争议部分挂起；争议未裁决时 `executeRefund` / `ConfirmSettlement` / `StaffRefundOrder` 一律拒绝（409/40900），申诉结案后一次结算
+  - **争议隔离（#3291）**：`computeSettlement` 对 `appeals(category=damage)` 且**未裁决**（`status NOT IN ('resolved','closed')`，覆盖 pending/appealing/reviewing/forwarded/open）的订单做隔离——只扣 `undisputed = 全额扣款 − 争议金额`，争议部分挂起；争议未裁决时 `executeRefund` / `ConfirmSettlement` / `StaffRefundOrder` 一律拒绝（409/40900），申诉结案后一次结算
 
 #### 示例
 

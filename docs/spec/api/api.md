@@ -3740,9 +3740,9 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
       // #3291 定损争议隔离（P6/§8）：申诉中的定损金额挂起，不进入本期扣款/退款。
       "disputed_amount": 30000,        // 分；待裁决申诉金额（cap 到 damage_amount；无申诉为 0）
       "undisputed_damage_amount": 0,   // 分；= damage_amount - disputed_amount（本期实际扣款口径）
-      "dispute_status": "pending",     // ""=无争议 / pending=申诉待裁决 / lookup_error=查询失败（fail-closed 全额挂起）
+      "dispute_status": "pending",     // ""=无争议 / pending=申诉待裁决（所有未裁决状态，含 pending/appealing/reviewing/forwarded/open）/ lookup_error=查询失败（fail-closed 全额挂起）
       "dispute_reference_id": "uuid",  // 申诉行 id；无争议为空串
-      "settlement_hold": true          // 争议未裁决 → 本期不可结算
+      "settlement_hold": true          // 由争议状态推导（有未裁决定损申诉即为 true，与争议金额是否为 0 无关）→ 本期不可结算
     },
     "payment_history": [
       {
@@ -5978,9 +5978,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
       "disputed_amount_cents": 30000,        // 待裁决申诉金额（cap 到定损全额；无申诉为 0）
       "undisputed_deductions_cents": 10000,  // 本期实际扣款 = 全额合计 − 争议金额（含逾期）
       "damage_deducted": 0,                  // 实际扣款的定损额（damage_fee_cents − disputed_amount_cents）
-      "dispute_status": "pending",           // 空串=无争议 / pending / lookup_error（查询失败按全额挂起）
+      "dispute_status": "pending",           // 空串=无争议 / pending（所有未裁决状态：pending/appealing/reviewing/forwarded/open）/ lookup_error（查询失败按全额挂起）
       "dispute_reference_id": "uuid",        // 申诉行 id；无争议为空串
-      "settlement_hold": true,               // true = 争议未裁决，本期不可结算
+      "settlement_hold": true,               // true = 有未裁决定损申诉（由争议状态推导，不依赖争议金额是否 > 0），本期不可结算
       "settlement_hold_reason": "dispute_pending" // dispute_pending | dispute_lookup_error | 空串
     },
     "fee_items": [               // #1764 逐项方向化（amount 分）

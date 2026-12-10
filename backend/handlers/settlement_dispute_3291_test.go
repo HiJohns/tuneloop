@@ -396,3 +396,92 @@ func TestAppealResolved_SupplementarySettlement_3291(t *testing.T) {
 	require.EqualValues(t, 1, settlementRows, "恰好 1 行 settlement")
 	require.InDelta(t, 40000, int64(refunded.NetCash*100), 1)
 }
+
+// seedDispute3291AppealStatus 在 §1.8 夹具基础上改写申诉状态。
+// 用于覆盖「未裁决状态不止 pending/appealing」的回归面（B1）。
+func seedDispute3291AppealStatus(t *testing.T, db *gorm.DB, orderStatus, appealStatus string) disputeFixture3291 {
+	t.Helper()
+	fx := seedDispute3291(t, db, orderStatus, true)
+	require.NoError(t, db.Model(&models.Appeal{}).Where("id = ?", fx.AppealID).
+		Update("status", appealStatus).Error)
+	return fx
+}
+
+// B1（R1 审计）：reviewing / forwarded / open 等未裁决状态必须与 pending 同口径挂起。
+//
+// 旧实现白名单 IN ('pending','appealing') 会把这些状态当成「无争议」，导致申诉期
+// 全额预扣静默复发（disputed=0 / damage_deducted=30000 / hold=false）。
+func TestComputeSettlement_UnadjudicatedStatuses_3291(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+
+	for _, status := range []string{"reviewing", "forwarded", "open", "appealing"} {
+		status := status
+		t.Run(status, func(t *testing.T) {
+			fx := seedDispute3291AppealStatus(t, db, models.OrderStatusDamageAppealing, status)
+			result := computeSettlement(fx.Order, db)
+			b := result.Breakdown
+
+			require.EqualValues(t, 30000, centsOf3291(b["disputed_amount_cents"]),
+				"%s 申诉仍须隔离 30000（B1 fail-open 回归）", status)
+			require.EqualValues(t, 0, centsOf3291(b["damage_deducted"]),
+				"%s 申诉期不得全额预扣", status)
+			require.Equal(t, services.DisputeStatusPending, b["dispute_status"],
+				"对外争议状态统一为 pending（api.md §8.13）")
+			hold, _ := b["settlement_hold"].(bool)
+			require.True(t, hold, "%s 申诉必须挂起结算", status)
+			require.True(t, result.SettlementHold)
+
+			// 执行侧与预览同口径：holdForDispute / executeRefund 都必须拒绝。
+			require.ErrorIs(t, holdForDispute(db, fx.OrderID), ErrSettlementDisputePending,
+				"%s 申诉执行侧必须拒绝", status)
+			_, err := executeRefund(db, fx.Order)
+			require.ErrorIs(t, err, ErrSettlementDisputePending,
+				"%s 申诉不得执行退款", status)
+		})
+	}
+}
+
+// B4（R1 审计）：damage_amount 为 NULL 时争议金额为 0，但申诉未裁决仍须挂起。
+//
+// 旧实现 settlementHold := disputedYuan > 0 会在此边界给出 hold=false，而执行侧
+// holdForDispute 仍返回 409 —— 预览与执行口径冲突。
+func TestComputeSettlement_NullDamageAmountHold_3291(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	fx := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
+	require.NoError(t, db.Exec(`UPDATE damage_reports SET damage_amount = NULL WHERE id = ?`, fx.ReportID).Error)
+
+	result := computeSettlement(fx.Order, db)
+	b := result.Breakdown
+
+	require.EqualValues(t, 0, centsOf3291(b["disputed_amount_cents"]), "NULL 定损 → 争议金额 0")
+	require.Equal(t, services.DisputeStatusPending, b["dispute_status"], "申诉状态仍为待裁决")
+	hold, _ := b["settlement_hold"].(bool)
+	require.True(t, hold, "争议未裁决 → settlement_hold 必须为 true（B4）")
+	require.True(t, result.SettlementHold)
+	require.Equal(t, "dispute_pending", b["settlement_hold_reason"])
+
+	// 预览与执行同口径：执行侧同样拒绝。
+	require.ErrorIs(t, holdForDispute(db, fx.OrderID), ErrSettlementDisputePending)
+}
+
+// B1 负例控制：终态申诉（resolved/closed）不得再触发挂起。
+//
+// 把「未裁决集合」写成 NOT IN (resolved, closed) 后，必须确认终态不会被误判。
+func TestComputeSettlement_ResolvedAppealNoHold_3291(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+
+	for _, status := range []string{"resolved", "closed"} {
+		status := status
+		t.Run(status, func(t *testing.T) {
+			fx := seedDispute3291AppealStatus(t, db, models.OrderStatusDamageAppealing, status)
+			result := computeSettlement(fx.Order, db)
+			b := result.Breakdown
+
+			require.EqualValues(t, 0, centsOf3291(b["disputed_amount_cents"]), "%s 终态无争议", status)
+			hold, _ := b["settlement_hold"].(bool)
+			require.False(t, hold, "%s 终态不得挂起", status)
+			require.False(t, result.SettlementHold)
+			require.NoError(t, holdForDispute(db, fx.OrderID), "%s 终态执行侧放行", status)
+		})
+	}
+}

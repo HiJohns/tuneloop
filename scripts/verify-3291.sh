@@ -9,6 +9,8 @@
 #        + 计算器 T24 夹具（§1.8）守恒：disputed/undisputed/押金退额/净现金。
 #   r2   docs/evidence/3291/R2-compute-dispute.txt
 #        生产 computeSettlement：申诉中只扣未争议（damage_deducted=0、settlement_hold）。
+#        + 未裁决状态全集（reviewing/forwarded/open）不得 fail-open 全额预扣；
+#        + damage_amount 为 NULL 时争议金额 0 但 settlement_hold 仍为 true；
 #   r3   docs/evidence/3291/R3-exec-guard.txt
 #        executeRefund 拒绝 + ConfirmSettlement 409/40900（guard 在白名单之前）
 #        + 无申诉控制组仍 400/40002（白名单未被遮蔽）。
@@ -200,7 +202,10 @@ run_mode() {
 
     r2)
       LOG="$WORK/r2.log"
-      run_go_test "R2" ./handlers 'TestComputeSettlement_DisputeIsolation_3291' "$LOG" || MODE_FAIL=1
+      # #3291 R1 审计 B1/B4：未裁决状态集合（reviewing/forwarded/open）与
+      # damage_amount NULL 边界同属 M2 争议隔离语义，并入 R2 证据（token 不变）。
+      run_go_test "R2" ./handlers \
+        'TestComputeSettlement_DisputeIsolation_3291|TestComputeSettlement_UnadjudicatedStatuses_3291|TestComputeSettlement_NullDamageAmountHold_3291|TestComputeSettlement_ResolvedAppealNoHold_3291' "$LOG" || MODE_FAIL=1
       emit_tokens "$LOG" PROD_DAMAGE_FEE PROD_DISPUTED PROD_UNDISPUTED PROD_DAMAGE_DEDUCTED \
         PROD_REMAINING_DEPOSIT PROD_NET_CASH PROD_HOLD_FLAG PROD_STATUS_PENDING PROD_REF_PRESENT
       finish_artifact "$OUT_DIR/R2-compute-dispute.txt"

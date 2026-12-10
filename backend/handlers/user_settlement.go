@@ -703,8 +703,7 @@ type settlementResult struct {
 	ActualDays            int
 	// #3291：定损争议隔离（P6/§8）。DamageDeducted 收窄为「本期实际扣款的定损额」
 	// （= undisputedDamage），是 buildRefundReceipt / loadShortfallPayment / 前端
-	// 「损坏扣款」行的唯一来源；全额记录在 DamageFeeCents 与 breakdown。
-	DamageFeeCents            float64
+	// 「损坏扣款」行的唯一来源；定损全额只在 breakdown 的 `damage_fee_cents` 暴露。
 	DeductionsTotalCents      int64
 	DisputedAmountCents       int64
 	UndisputedDeductionsCents int64
@@ -1065,7 +1064,10 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		disputedYuan = damageDeducted
 		undisputedCents = 0
 	}
-	settlementHold := disputedYuan > 0
+	// #3291 B4：挂起由「争议状态非空」推导，而不是「争议金额 > 0」。定损金额为
+	// NULL/0 时 disputedYuan 为 0，但申诉仍待裁决，执行侧 holdForDispute 同样拒绝
+	// ——预览与执行必须同口径，不能出现 settlement_hold=false 却 409 的矛盾。
+	settlementHold := dispute.Pending()
 	disputedCents := int64(math.Round(disputedYuan * 100))
 	// 扣款侧统一使用「本期实际扣款的定损额」（元）。
 	undisputedDamage := float64(undisputedCents) / 100
@@ -1666,7 +1668,6 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		RemainingDeposit:          remainingDeposit,
 		DepositDeductedOverdue:    overdueFee,
 		DamageDeducted:            undisputedDamage, // #3291：实际扣款额（争议部分不入）
-		DamageFeeCents:            damageDeducted,   // #3291：定损全额（信息展示）
 		DeductionsTotalCents:      int64(math.Round((overdueFee + damageDeducted + shippingFee) * 100)),
 		DisputedAmountCents:       disputedCents,
 		UndisputedDeductionsCents: int64(math.Round((overdueFee + undisputedDamage + shippingFee) * 100)),
