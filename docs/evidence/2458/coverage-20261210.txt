@@ -1,0 +1,41 @@
+# #2458 12 场景覆盖度只读检查（2026-12-10，预生产 tuneloop_pre_snapshot）
+# 目的：在不写库的前提下，盘点现有订单/结算能否支撑 Owner 的 12 场景回执。
+
+## 阻断项
+1. `scripts/verify-2363-settlement.sh` **不存在**（#2458/#2363 要求的命令无法运行）。
+2. 数据缺口：逾期 / 乐币少用 / 乐币超用 / 续费 / 历史少收 / 争议 无现成样本；
+   构造这些数据属预生产写库（issue 明确禁止，需 Owner 单独授权）。
+
+## 现有数据盘点
+settlements：21 行（completed 14 / pending 6 / failed 1；cash_withdrawal 1）
+orders：completed 18 / cancelled 92 / returning 3 / expired 2 / paid 1 / shipped 1
+deposit：zero 4 / full 25；deposit_reduced 非空 18；deposit_waived 15；credit_path 34
+券：coupon_code 非空 16；gift_points_used>0 = 0；prepaid_points_used>0 = 0
+定损：settlements 中 deposit_deducted_damage>0 = 5
+逾期：settlements 中 overdue_days>0 = 0
+部分失败：refund_status=failed = 1；pending = 6
+争议：appeals = 0
+历史少收：无 legacy_* 列 / 表（未落地）
+续费：无 renewal 表/列
+
+## 场景矩阵（现有数据）
+| 场景 | 证据样本 | 结论 |
+|---|---|---|
+| 足额 | completed settlements 14（6 笔 refund>0） | 有样本，待逐单核对 |
+| 历史少收 | 无 legacy 标记 | **缺样本** |
+| 零押金 | orders deposit_tier=zero 4 | 有样本，待核对 |
+| 差额 | deposit_reduced 18 | 有样本，待核对 |
+| 续费 | 无 renewal 表/列 | **缺样本** |
+| 逾期 | overdue_days>0 = 0 | **缺样本** |
+| 定损 | damage>0 = 5 | 有样本，待核对 |
+| 券 | coupon 16 | 有样本，待核对 |
+| 乐币少用 | gift_points_used>0 = 0 | **缺样本** |
+| 乐币超用 | prepaid_points_used>0 = 0 | **缺样本** |
+| 争议 | appeals=0 | **缺样本** |
+| 部分失败 | refund_status=failed=1 / pending=6 | 有样本，待核对 |
+
+## 结论
+#2458 仍为 **Owner/ops + 写库授权** 项：
+- 需补齐 `scripts/verify-2363-settlement.sh`（或明确替代口径）；
+- 需 Owner 授权构造缺失场景（或明确用本地 fixture 等价替代并声明不覆盖项）；
+- 回执签署与 `docs/evidence/2363/R2-owner-receipt.md` 由 Owner/ops 产出。
