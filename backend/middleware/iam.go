@@ -701,11 +701,12 @@ func GetVisibleOrgIDs(ctx context.Context) ([]string, error) {
 	case BusinessRolePlatformStaff: // #1795 T6 R2 C2: 平台员工全用户可见（无 org 过滤）
 		return nil, nil
 	case BusinessRoleSiteMember:
-		// #2849 D6/R7：商户级技师（relation role=repair_technician 且 oid==tid==商户根）
-		// 没有 site_members 行，业务角色仍是 site_member（判定不动），但可见范围必须
-		// 覆盖商户子树网点，否则「商户级技师」看不到任何网点。存量网点级技师
-		// （tid=商户、oid=网点）不满足该谓词，保持 [oid]（不扩面）。
-		if services.IsMerchantLevelTechnician(GetRole(ctx), orgID, GetTenantID(ctx)) {
+		// #2849 D6/R7 + #3257 D-12：商户级技师 = fn 含 repair_technician 且
+		// oid==tid==商户根（关系角色迁移为 STAFF 后仍成立）。他们没有 site_members 行，
+		// 业务角色仍是 site_member（判定不动），但可见范围必须覆盖商户子树网点，
+		// 否则「商户级技师」看不到任何网点。存量网点级技师（tid=商户、oid=网点）
+		// 不满足该谓词，保持 [oid]（不扩面）。
+		if services.IsMerchantLevelTechnician(GetFunctionalRoles(ctx), orgID, GetTenantID(ctx)) {
 			return getOrgDescendants(ctx, orgID)
 		}
 		return []string{orgID}, nil

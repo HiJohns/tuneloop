@@ -3,7 +3,8 @@ package middleware
 // #2849 R7：商户级技师的可见范围（D6 锁定 business_role 不动，只扩可见组织）。
 //
 // 判定要求（Accepted Plan §3/§5）：
-//   - 商户级技师（role=repair_technician、tid==oid==商户根）→ 商户根 + 商户子树网点；
+//   - 商户级技师（fn 含 repair_technician、tid==oid==商户根）→ 商户根 + 商户子树网点；
+//     #3257 D-12：判定改看功能角色；关系角色已是 STAFF（原位补 fn，token 不变）。
 //   - 存量网点技师（tid=商户、oid=网点）→ 保持 [oid]（不扩面）；
 //   - 网点员工 → [oid]；商户管理员 → 子树（回归不变）；顾客（空 oid）→ nil；
 //   - GetBusinessRole 不得被顺手改成新角色值（TECH_BUSINESS_ROLE=site_member）。
@@ -80,12 +81,13 @@ func newVisibleOrgIAM2849(t *testing.T) *services.IAMClient {
 }
 
 type visibleOrgCase2849 struct {
-	name    string
-	tenant  string
-	org     string
-	role    string
-	wantN   int
-	wantOID bool // true = 期望集合包含 oid 本身
+	name      string
+	tenant    string
+	org       string
+	role      string
+	funcRoles []string
+	wantN     int
+	wantOID   bool // true = 期望集合包含 oid 本身
 }
 
 func ctxVisible2849(c visibleOrgCase2849, client *services.IAMClient) context.Context {
@@ -93,7 +95,7 @@ func ctxVisible2849(c visibleOrgCase2849, client *services.IAMClient) context.Co
 	ctx = context.WithValue(ctx, ContextKeyTenantID, c.tenant)
 	ctx = context.WithValue(ctx, ContextKeyOrgID, c.org)
 	ctx = context.WithValue(ctx, ContextKeyRole, c.role)
-	ctx = context.WithValue(ctx, ContextKeyFunctionalRoles, []string(nil))
+	ctx = context.WithValue(ctx, ContextKeyFunctionalRoles, c.funcRoles)
 	return context.WithValue(ctx, ContextKeyIAMClient, client)
 }
 
@@ -109,7 +111,7 @@ func TestVisibleOrgIDs2849(t *testing.T) {
 	client := newVisibleOrgIAM2849(t)
 
 	cases := []visibleOrgCase2849{
-		{name: "MERCHANT_TECH", tenant: visMerchantOrg2849, org: visMerchantOrg2849, role: "repair_technician", wantN: 4, wantOID: true},
+		{name: "MERCHANT_TECH", tenant: visMerchantOrg2849, org: visMerchantOrg2849, role: "repair_technician", funcRoles: []string{"repair_technician"}, wantN: 4, wantOID: true},
 		{name: "SITE_TECH", tenant: visMerchantOrg2849, org: visSite1Org2849, role: "repair_technician", wantN: 1, wantOID: true},
 		{name: "SITE_STAFF", tenant: visMerchantOrg2849, org: visSite1Org2849, role: "STAFF", wantN: 1, wantOID: true},
 		{name: "MERCHANT_ADMIN", tenant: visMerchantOrg2849, org: visMerchantOrg2849, role: "ADMIN", wantN: 4, wantOID: true},

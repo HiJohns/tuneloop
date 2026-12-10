@@ -1864,11 +1864,15 @@ type BindUserRequest struct {
 }
 
 func (c *IAMClient) BindUserToOrganization(userID, orgID, role, operatorID string) error {
+	// #3257 D3：写入口 fail-closed —— 非法关系角色在 doRequest 之前拒绝（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return fmt.Errorf("BindUser invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
-		Action: "bind",
-		// #2690 D1：写入口唯一收口——调用方传什么码都必须在白名单内，未知码回落 STAFF。
-		Role:       NormalizeIAMRelationRole(role),
+		Action:     "bind",
+		Role:       resolvedRole,
 		OperatorID: operatorID,
 	}
 	respBody, statusCode, err := c.doRequest("PUT", path, req)
@@ -1942,11 +1946,15 @@ func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, 
 // treat that as an active relationship — a role-template assignment for such a
 // user is answered with 404 `user not found in organization` (#2788 symptom ②).
 func (c *IAMClient) BindUserToOrganizationWithTokenDetailed(token, userID, orgID, role, operatorID string) (bool, error) {
+	// #3257 D3：同 BindUserToOrganization，写入口 fail-closed（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return false, fmt.Errorf("BindUser invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
-		Action: "bind",
-		// #2690 D1：同 BindUserToOrganization，写入口唯一收口。
-		Role:       NormalizeIAMRelationRole(role),
+		Action:     "bind",
+		Role:       resolvedRole,
 		OperatorID: operatorID,
 	}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
@@ -2020,8 +2028,13 @@ type UpdateUserRoleRequest struct {
 }
 
 func (c *IAMClient) UpdateUserRoleInOrg(orgID, userID, role string) error {
+	// #3257 D3：写入口 fail-closed（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return fmt.Errorf("UpdateUserRole invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/role", orgID, userID)
-	req := &UpdateUserRoleRequest{Role: NormalizeIAMRelationRole(role)}
+	req := &UpdateUserRoleRequest{Role: resolvedRole}
 	respBody, statusCode, err := c.doRequest("PUT", path, req)
 	if err != nil {
 		return fmt.Errorf("UpdateUserRole request failed: %w", err)
@@ -2241,8 +2254,13 @@ func (c *IAMClient) UnbindUserFromOrganizationWithToken(token, userID, orgID, op
 }
 
 func (c *IAMClient) UpdateUserRoleInOrgWithToken(token, orgID, userID, role string) error {
+	// #3257 D3：写入口 fail-closed（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return fmt.Errorf("UpdateUserRole invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/role", orgID, userID)
-	req := &UpdateUserRoleRequest{Role: NormalizeIAMRelationRole(role)}
+	req := &UpdateUserRoleRequest{Role: resolvedRole}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
 	if err != nil {
 		return fmt.Errorf("UpdateUserRoleWithToken request failed: %w", err)

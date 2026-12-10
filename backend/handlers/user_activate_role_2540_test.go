@@ -260,6 +260,9 @@ func TestActivateUser2540_RoleMapping(t *testing.T) {
 		{"unknown", "tenant_admin", services.IAMRoleStaff, "site_member", "UNKNOWN_BIND_ROLE=STAFF", "UNKNOWN_ROLE_TEMPLATE"},
 		// Rev.3 D2：平台级模板不得进入员工激活（否则平台模板与员工关系角色语义混搭）。
 		{"platform_namespace_admin", "namespace_admin", services.IAMRoleStaff, "site_member", "PLATFORM_BIND_ROLE=STAFF", "PLATFORM_ROLE_TEMPLATE"},
+		// #3257 D2：技师激活保留 functional_roles 模板 repair_technician，
+		// 但关系角色必须取 STAFF（`member` 会归零 cus_perm → 维修链路 404）。
+		{"repair_technician", "repair_technician", services.IAMRoleStaff, "repair_technician", "TECH_BIND_ROLE=STAFF", "TECH_ROLE_TEMPLATE"},
 	}
 
 	for _, tc := range cases {
@@ -297,16 +300,17 @@ func TestActivateUser2540_RoleMapping(t *testing.T) {
 	}
 
 	// 汇总断言：payload 里不得出现业务角色字面量。
+	// #3257：白名单 4 值（OWNER / ADMIN / STAFF / member），`repair_technician` 已移出。
 	illegal := 0
 	for _, role := range f.bindRoles() {
 		switch role {
-		case services.IAMRoleOwner, services.IAMRoleAdmin, services.IAMRoleStaff, services.IAMRoleRepairTechnician:
+		case services.IAMRoleOwner, services.IAMRoleAdmin, services.IAMRoleStaff, services.IAMRoleMember:
 		default:
 			illegal++
 		}
 	}
 	fmt.Printf("ILLEGAL_ROLE_COUNT=%d\n", illegal)
-	assert.Zero(t, illegal, "bind payload 只能出现 OWNER/ADMIN/STAFF/repair_technician")
+	assert.Zero(t, illegal, "bind payload 只能出现 OWNER/ADMIN/STAFF/member")
 
 	// 模板分配的模板码同样不得出现业务角色以外的 IAM 角色字面量。
 	illegalTemplate := 0
@@ -329,10 +333,10 @@ func TestActivateUser2540_RoleMapping(t *testing.T) {
 	fmt.Printf("PERM_TEMPLATE=site_member\n")
 	fmt.Printf("CUS_PERM_MATCH=1\n")
 
-	// 模板分配与权限位逐条同源（顺序：site_member、site_admin、legacy、customer、unknown、platform）。
+	// 模板分配与权限位逐条同源（顺序：site_member、site_admin、legacy、customer、unknown、platform、technician）。
 	assigns := f.assignCalls()
-	require.Len(t, assigns, 6)
-	wantTemplates := []string{"site_member", "site_admin", "site_member", "site_member", "site_member", "site_member"}
+	require.Len(t, assigns, 7)
+	wantTemplates := []string{"site_member", "site_admin", "site_member", "site_member", "site_member", "site_member", "repair_technician"}
 	mismatch := 0
 	for i, wantCode := range wantTemplates {
 		if assigns[i].TemplateCode != wantCode {

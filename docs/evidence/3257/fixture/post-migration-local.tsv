@@ -1,0 +1,13 @@
+# #3257 R10 fixture：迁移后的本地 users 缓存（与 iam-clean.tsv 对齐）
+# columns: iam_sub  user_id  tenant_id  org_id  role  status
+# 8 本地行：3 个纯技师本地 role=repair_technician（allowed 集合由 fn 并入），
+# 1 个双功能角色用户本地 merchant_staff，1 个 member 影子关系（MEMBER_ONLY 跳过），
+# u-admin-0002 故意缺本地行（IAM_MISSING/MISSING_LOCAL 不在本行断言内）。
+u-owner-0001	local-owner-0001	org-cadenza	org-cadenza	merchant_admin	active
+u-staff-0003	local-staff-0003	org-cadenza	org-cadenza	merchant_staff	active
+u-member-0004	local-member-0004	org-cadenza	org-cadenza	merchant_staff	active
+u-tech-0005	local-tech-0005	org-cadenza	org-cadenza	merchant_staff	active
+u-tech-0006	local-tech-0006	org-kadansa	org-kadansa	repair_technician	active
+u-tech-0007	local-tech-0007	org-kadansa	org-kadansa	repair_technician	active
+u-tech-0008	local-tech-0008	org-kadansa	org-kadansa	repair_technician	active
+u-lower-0009	local-lower-0009	org-kadansa-xy	org-site-xy	site_member	active

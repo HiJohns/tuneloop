@@ -69,6 +69,11 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 
 ### 3.2 角色（按组织层级做集合判定）
 
+> **口径更新（#3257）**：IAM 关系角色（`user_org_relations.role`）只允许
+> `OWNER` / `ADMIN` / `STAFF` / `member` 四个值。`repair_technician` / `staff` /
+> `merchant_staff` / `site_member` 是**客户角色**（customer role，落 `functional_roles`），
+> 不得出现在关系角色列；写侧由 `ResolveIAMRelationRole` fail-closed 拒绝，不再静默兜底。
+
 `ToIAMRole`（`backend/services/role_templates.go`）是**多对一**：
 
 | 正向映射 | IAM 关系角色 |
@@ -76,7 +81,9 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 | `merchant_admin` | `OWNER` |
 | `site_admin` | `ADMIN` |
 | `site_member` / `merchant_staff` | `STAFF` |
-| `repair_technician` | `repair_technician`（功能角色；**不是**关系角色，#3259 D5） |
+| `repair_technician` | `STAFF`（技师身份只写 `functional_roles=repair_technician`；#3257 D-2） |
+| `member` / `merchant_member` / `user` / 空串 | `STAFF`（成员级默认邀请） |
+| 其它未知码 | 空串（写侧拒绝，不猜默认值） |
 
 逆推不唯一，且同一关系角色在**不同组织层级**含义不同，因此允许集合按层级给出（#3259）：
 
@@ -91,6 +98,13 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 | 任意 | `member` 且 fn 为空（零权限影子关系） | **跳过角色比对**（计 `MEMBER_ONLY`） |
 | 任意 | `member` 且 fn 非空 | 本地角色必须 ∈ fn 功能角色码，否则 `ROLE_MISMATCH` |
 | `unknown`（父链冲突/缺失） | 任意 | `ROLE_UNVERIFIED`（fail-closed，同时计 `ORG_UNRESOLVED`） |
+
+- **非法关系角色**（#3257）：`repair_technician` / `staff` / `merchant_staff` / `site_member` 等
+  customer role 不属于任何允许集合——它们不是关系角色，出现即计 `ILLEGAL_RELATION_ROLES`
+  （巡检见 §3.3），关系角色列只允许 `OWNER` / `ADMIN` / `STAFF` / `member`。
+- **技师是 `STAFF` + fn**（#3257 D-11/D-12）：存量技师的**关系角色目标态为 `STAFF`**（禁止 `member`，
+  否则失去登录上下文），技师能力只经 `functional_roles` 承载；判定入口
+  `IsMerchantLevelTechnician` 看 fn 而非关系角色，因此迁移前后权限面一致。
 
 - **平台组织排除**（#3259 D-1）：`organizations.is_primary=true` 是命名空间主组织（beaconiam 登录上下文
   标注「平台总部」）。平台组织上的 `OWNER`/`ADMIN` 是**平台管理员**，本地 `namespace_admin` 不是
@@ -123,6 +137,51 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 - 本地 `role` ∉ 允许集合 → `ROLE_MISMATCH`；集合内 → 一致（即使无法确定具体是哪一个）；
 - IAM 角色在白名单外**且** fn 无可识别功能角色码，或本地 `role` 为空 → `ROLE_UNVERIFIED`（只计数）；
 - **本工具不产出修复目标值** → `ROLE_REPAIR_SUPPORTED=0`（多对一不可逆，猜具体值就是伪造权威）。
+- **脚本口径暂未改造**：`scripts/reconcile-user-cache.sh:355-392` 仍按 legacy 关系角色集合
+  （含 `repair_technician`）判定存量行，本节的 4 值口径改造归 **#3259**；在此之前以 §3.3 的
+  巡检脚本作为「非法关系角色」的唯一判定。
+
+### 3.3 非法关系角色巡检与存量迁移（#3257）
+
+`scripts/check-iam-relation-roles.sh` 是关系角色**写侧口径**的唯一只读巡检：
+
+```bash
+# 真实库（连接后立即 SET default_transaction_read_only = on；源码无写入语句）
+bash scripts/check-iam-relation-roles.sh
+
+# 离线复跑（TSV fixture，6 列：user_id org_id role functional_roles is_active org_parent_id）
+bash scripts/check-iam-relation-roles.sh --iam-fixture docs/evidence/3257/fixture/iam.tsv
+
+# 例行对账前置检查（有非法行 → exit 1）
+bash scripts/check-iam-relation-roles.sh --expect-none
+```
+
+输出 token（逐字）：`ACTIVE_RELATION_ROWS` / `ILLEGAL_RELATION_ROLES` / `ILLEGAL_ROLE_KINDS` /
+`TECH_MEMBER_RELATIONS` / `INACTIVE_IGNORED` / `DB_WRITES` / `DETAIL role=<..> count=<n>` / `RESULT: PASS`。
+判定是**大小写敏感**的逐字比较：`staff` 计非法、`STAFF` 计合法；`is_active=0` 的行永不计数。
+`TECH_MEMBER_RELATIONS` 统计「`is_active=1` 且关系角色逐字 `member` 且 `functional_roles` 含
+`repair_technician`」的行数——技师关系角色必须是 `STAFF`（`member` 不产生登录上下文），
+该指标同样受 `--expect-none` 约束。
+
+存量迁移表（预生产实测 5 行；**必须走 API，禁止裸 `UPDATE`**——角色模板分配会连带写
+`cus_perm`/功能关系，裸 SQL 会漏关联）：
+
+| # | user_id（前缀） | 现关系角色 | 目标关系角色 | API 动作 |
+|---|---|---|---|---|
+| 1 | `ff38af5e` | 商户级 `repair_technician`，fn `[merchant_staff, repair_technician]` | 商户级 `STAFF`，fn 不变 | `PUT /api/admin/users/:id/roles {"role_code":"merchant_staff"}` |
+| 2 | `b4786cbb` | 商户级 `repair_technician`，fn `[repair_technician]` | 商户级 `STAFF`，fn 不变 | `PUT /api/admin/users/:id/roles {"role_code":"merchant_staff"}` |
+| 3 | `52218b9b` | 同上 | 同上 | 同上 |
+| 4 | `067ba4cb` | 同上 | 同上 | 同上 |
+| 5 | `8278bc17` | 网点级 `staff`（小写），fn `[]` | 解除网点关系 + 商户级 `STAFF` | `DELETE /api/sites/:id/members/:uid` → `PUT /api/admin/users/:id/roles {"role_code":"merchant_staff"}` |
+
+迁移后判据：
+
+1. `bash scripts/check-iam-relation-roles.sh --expect-none` → `ILLEGAL_RELATION_ROLES=0`、`TECH_MEMBER_RELATIONS=0`、`RESULT: PASS`；
+2. 5 行的 `functional_roles` 与 `cus_perm` 与迁移前一致（`UpdateUserRoleInOrg` 只改 `role`）；
+3. 每个技师账号仍能执行「接手 / 开始 / 完成维修」（`cus_perm` 含 `repair:*` 且 JWT 带 `tid`）。
+
+> 若实测分布与本表不符（行数 ≠ 5 / 出现新的非法值），**停止执行并回架构师**，不在执行期改口径。
+
 
 ## 4. 为什么多上下文与 `member` 只计数、不判差异
 
@@ -390,6 +449,10 @@ SQL 产物写失败 → `SQL_WRITE_FAILED=1`；以上一律 `DB_WRITES=0` + `exi
 
 ### 9.5 运维执行顺序（真实库）
 
+0. **前置（#3257）**：`bash scripts/check-iam-relation-roles.sh --expect-none` 必须 `ILLEGAL_RELATION_ROLES=0`
+   且 `TECH_MEMBER_RELATIONS=0`
+   —— 关系角色列（`user_org_relations.role`）只允许 `OWNER`/`ADMIN`/`STAFF`/`member`。有非法行时先按
+   §3.3 的 5 行迁移表修完（走 API，不裸 `UPDATE`），再进入下面的对账修复，避免把脏角色当基准；
 1. 只读跑一次拿到 `REPAIR_ROWS` 与明细；
 2. Owner 授权（`OWNER_APPROVED_USER_CACHE_RECONCILE=1`）；
 3. `--sql-only` 生成 SQL → DBA 复核 `--sql-out`；

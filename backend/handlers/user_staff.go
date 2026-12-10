@@ -797,7 +797,8 @@ func (h *UserStaffHandler) ActivateUser(c *gin.Context) {
 	// 旧写法固定 GetBusinessRole("site_member") → IAM 关系角色被写成业务码 "user"
 	// （beaconiam 不识别 → 权限 None），且权限模板硬编码 site_member，激活 site_admin 会实质降权。
 	roleTemplate := resolveActivationRoleTemplate(user.Role)
-	iamRole := services.NormalizeIAMRelationRole(toIAMRole(roleTemplate))
+	// #3257 D4：关系角色只经 ToIAMRole 映射（技师 → STAFF），校验由写入口统一执行。
+	iamRole := toIAMRole(roleTemplate)
 	if err := iamClient.BindUserToOrganization(iamResp.UserID, orgID, iamRole, ""); err != nil {
 		if purgeErr := iamClient.PurgeUser(iamResp.UserID); purgeErr != nil {
 			log.Printf("[ActivateUser] rollback purge failed for %s: %v", iamResp.UserID, purgeErr)

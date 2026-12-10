@@ -616,8 +616,9 @@ func resolveOperatorSiteMemberships(db *gorm.DB, userID string) []siteMembership
 //     跨商户一律拒绝（R2 负例）。
 //
 // 判定复用 services.IsMerchantLevelTechnician 单点（D7），此处不再比较角色字符串。
+// #3257 D-12：该谓词按**功能角色**（fn 含 repair_technician）判定，关系角色已是 STAFF。
 func merchantTechnicianCoversSite(ctx context.Context, db *gorm.DB, siteID string) bool {
-	if !services.IsMerchantLevelTechnician(middleware.GetRole(ctx), middleware.GetOrgID(ctx), middleware.GetTenantID(ctx)) {
+	if !services.IsMerchantLevelTechnician(middleware.GetFunctionalRoles(ctx), middleware.GetOrgID(ctx), middleware.GetTenantID(ctx)) {
 		return false
 	}
 	siteID = strings.TrimSpace(siteID)
