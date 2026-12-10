@@ -1,16 +1,16 @@
 {
   "issue": 3259,
   "overall": "PASS",
-  "plan": "docs/evidence/3259/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3259/tmp/pre-ready-3259.XSTtaE/plan.md",
   "plan_sha256": "677281d12519b0ddee0e6c20d461f5dc41ec59efcd28998b05b0d3ebb1383e7c",
   "config_sha": "22755c52d4a763045b55145db29a153249d8af33",
   "provenance": {
-    "build": "1.0.2480f7c18492",
-    "commit": "2480f7c18492f9d7e0542200fe7f92bbcdac921b",
+    "build": "1.0.3a8b43a430bc",
+    "commit": "3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3259.md",
-  "timestamp": "20261209-233857",
+  "summary": "tmp/fix-summary-3259.md",
+  "timestamp": "20261210-002417",
   "checks": [
     {
       "id": "P1",
@@ -64,8 +64,8 @@
     },
     {
       "id": "P19",
-      "status": "PASS",
-      "detail": "claim-time base 812a39b is an ancestor of HEAD"
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
     },
     {
       "id": "P20",
