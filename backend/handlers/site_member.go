@@ -231,6 +231,17 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 		return
 	}
 
+	// #3255 D2：目标侧 owner 守卫（owner ⊃ admin）。必须在任何 IAM 写调用之前：
+	// 命中 → 403/40303 + 固定中文，0 次 IAM 写、0 次本地写。
+	var site models.Site
+	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "Site not found"})
+		return
+	}
+	if !guardSiteOwnerTarget(c, db, site, userID) {
+		return
+	}
+
 	// Update IAM binding to match new role
 	// #2461 D2：主角色同步失败 = fail-fast（502，本地不写）；模板分配失败 = role_errors 可见。
 	// #2815 D3：pending（未激活）成员在 IAM 侧没有 active 关系 —— 角色写入必然 404。
@@ -238,8 +249,7 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 	//   两者命中 → 顺延（deferred_roles + WARN），不写 IAM、不产生 role_errors。
 	var roleErrors []gin.H
 	var deferredRoles []gin.H
-	var site models.Site
-	if err := db.Where("id = ?", siteID).First(&site).Error; err == nil && site.OrgID != "" {
+	if strings.TrimSpace(site.OrgID) != "" {
 		iamClient := services.NewIAMClient()
 		userToken := services.ExtractUserToken(c)
 		var iamUser models.User
@@ -360,11 +370,21 @@ func (h *SiteMemberHandler) RemoveMember(c *gin.Context) {
 		return
 	}
 
+	// #3255 D2：目标侧 owner 守卫（owner ⊃ admin）。排在 IAM 解绑之前：
+	// 命中 → 403/40303 + 固定中文，0 次 IAM 写、0 次本地写。
+	var site models.Site
+	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "Site not found"})
+		return
+	}
+	if !guardSiteOwnerTarget(c, db, site, userID) {
+		return
+	}
+
 	// Protection: Cannot remove the last Manager
 	// Removed per #633 — sites can have 0 admins
 
-	var site models.Site
-	if err := db.Where("id = ?", siteID).First(&site).Error; err == nil && site.OrgID != "" {
+	if strings.TrimSpace(site.OrgID) != "" {
 		iamClient := services.NewIAMClient()
 		operatorID := middleware.GetUserID(c.Request.Context())
 		memberToken := services.ExtractUserToken(c)
