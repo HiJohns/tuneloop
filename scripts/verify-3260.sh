@@ -3,14 +3,16 @@
 # scripts/verify-3260.sh — evidence runner for #3260
 #   sites.type 枚举规范化（direct/franchise/transit）+ 直营建店口径 + 合作店拒绝
 #
-# 用法：bash scripts/verify-3260.sh <r1|r2|r3|r4|r5|r6|r7|selfcheck> [<row> ...]
-#   r1  docs/evidence/3260/R1-create.txt      POST /api/merchant/sites 白名单/拒绝
-#   r2  docs/evidence/3260/R2-update.txt      PUT /api/merchant/sites/:id 保留原值/禁止降级
-#   r3  docs/evidence/3260/R3-import.txt      批量导入行级归一/拒绝/模板样例
-#   r4  docs/evidence/3260/R4-iam-sync.txt    IAM 组织同步新建站点 type=direct
-#   r5  docs/evidence/3260/R5-migration.txt   迁移 20261209001 up/down/幂等/fail-fast
-#   r6  docs/evidence/3260/R6-inventory.txt   只读清点脚本（fixture 模式，不触库）
-#   r7  docs/evidence/3260/R7-docs.txt        docs/spec/api/api.md 临时口径
+# 用法：bash scripts/verify-3260.sh <r1..r9|selfcheck> [<row> ...]
+#   r1  docs/evidence/3260/R1-create.txt          POST /api/merchant/sites 白名单/拒绝
+#   r2  docs/evidence/3260/R2-update.txt          PUT /api/merchant/sites/:id 保留原值/禁止降级
+#   r3  docs/evidence/3260/R3-import.txt          批量导入归一/拒绝/模板 + dry-run 同结论
+#   r4  docs/evidence/3260/R4-iam-sync.txt        IAM 端点同步新建站点 type=direct
+#   r5  docs/evidence/3260/R5-migration.txt       迁移 20261209001 up/down/幂等/fail-fast
+#   r6  docs/evidence/3260/R6-inventory.txt       只读清点脚本（fixture 模式，不触库）
+#   r7  docs/evidence/3260/R7-docs.txt            docs/spec/api/api.md 临时口径
+#   r8  docs/evidence/3260/R8-bootstrap-sync.txt  启动期 IAM 同步建站 type=direct（审计 Bug 1）
+#   r9  docs/evidence/3260/R9-dev-seed.txt        dev 种子脚本（Go + SQL）写 direct
 #
 # 约定（#3046）：
 #   * 首行 provenance（`# build=… # commit=… # dirty=…`），末行 `RESULT: PASS|FAIL`
@@ -29,15 +31,15 @@ while [ $# -gt 0 ]; do
       awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"
       exit 0
       ;;
-    r[1-7]|selfcheck) ROWS+=("$1"); shift ;;
+    r[1-9]|selfcheck) ROWS+=("$1"); shift ;;
     *)
-      echo "usage: bash scripts/verify-3260.sh <r1|r2|r3|r4|r5|r6|r7|selfcheck> [<row> ...]" >&2
+      echo "usage: bash scripts/verify-3260.sh <r1..r9|selfcheck> [<row> ...]" >&2
       exit 2
       ;;
   esac
 done
 if [ "${#ROWS[@]}" -eq 0 ]; then
-  echo "usage: bash scripts/verify-3260.sh <r1|r2|r3|r4|r5|r6|r7|selfcheck> [<row> ...]" >&2
+  echo "usage: bash scripts/verify-3260.sh <r1..r9|selfcheck> [<row> ...]" >&2
   exit 2
 fi
 
@@ -196,6 +198,37 @@ row_r7() {
   verify_lib_finish "$ISSUE"
 }
 
+row_r8() {
+  verify_lib_provenance "$ISSUE" || return 2
+  run_go_row r8 services TestSyncIAMOrganizations_SiteType_3260 BOOTSTRAP_
+}
+
+row_r9() {
+  verify_lib_provenance "$ISSUE" || return 2
+  local gofile="$REPO/backend/scripts/init_test_data.go"
+  local sqlfile="$REPO/backend/scripts/init_test_data.sql"
+  local raw="$WORK/r9.log" rc compiles=0 go_direct=0 sql_direct=0
+  # 显式列文件时 //go:build ignore 被忽略，因此这条命令真的编译该脚本。
+  ( cd "$REPO/backend" && heavy go build -o /dev/null ./scripts/init_test_data.go ) >"$raw" 2>&1
+  rc=$?
+  echo "--- r9: go build -o /dev/null ./scripts/init_test_data.go exit=$rc ---"
+  [ "$rc" = "0" ] && compiles=1
+  grep -q 'SiteTypeDirect' "$gofile" && go_direct=1
+  local block
+  block="$(sed -n '/INSERT INTO sites/,/^)/p' "$sqlfile")"
+  if printf '%s\n' "$block" | head -1 | grep -q 'type' && printf '%s\n' "$block" | grep -q "'direct'"; then
+    sql_direct=1
+  fi
+  echo "--- r9: seed go_direct=$go_direct sql_direct=$sql_direct ---"
+  if [ "$rc" != "0" ]; then
+    tail -n 20 "$raw" | grep -vE 'go build' || true
+  fi
+  verify_lib_emit "SEED_GO_COMPILES=$compiles"
+  verify_lib_emit "SEED_GO_TYPE_DIRECT=$go_direct"
+  verify_lib_emit "SEED_SQL_TYPE_DIRECT=$sql_direct"
+  verify_lib_finish "$ISSUE"
+}
+
 FAILED=0
 for row in "${ROWS[@]}"; do
   case "$row" in
@@ -206,6 +239,8 @@ for row in "${ROWS[@]}"; do
     r5) row_r5 || FAILED=1 ;;
     r6) row_r6 || FAILED=1 ;;
     r7) row_r7 || FAILED=1 ;;
+    r8) row_r8 || FAILED=1 ;;
+    r9) row_r9 || FAILED=1 ;;
     selfcheck) ;;
   esac
 done

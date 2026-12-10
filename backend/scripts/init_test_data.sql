@@ -6,11 +6,14 @@
 -- For testing purposes, we'll use a placeholder UUID
 
 -- Insert test site (service center)
-INSERT INTO sites (tenant_id, org_id, name, address, phone, business_hours, latitude, longitude, status)
+-- #3260: sites.type 枚举契约（direct 为默认）；dev 种子脚本必须在源头写默认值，
+-- 否则每次手工造数都会产生非枚举空串，R6 只读清点每次都要人工裁决同一批值。
+INSERT INTO sites (tenant_id, org_id, name, type, address, phone, business_hours, latitude, longitude, status)
 VALUES (
     '00000000-0000-0000-0000-000000000000',  -- tenant_id (placeholder)
     NULL,                                      -- org_id (optional)
     '中央维修中心',                            -- name
+    'direct',                                  -- type (#3260)
     '北京市朝阳区音乐街88号',                  -- address
     '010-12345678',                            -- phone
     '09:00-18:00',                            -- business_hours

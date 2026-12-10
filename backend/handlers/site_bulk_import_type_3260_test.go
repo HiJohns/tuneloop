@@ -87,11 +87,45 @@ func TestSiteTypeBulkImport_3260(t *testing.T) {
 	}).Error)
 
 	iam := services.NewIAMClient()
+
+	// #3260 D-15 / R3：dry-run 与实跑必须给出同一个行级结论。同一份 CSV 先预览再实跑，
+	// 类型降级判定是单一判定点（位于 `if dryRun` 之前），预览也报 failed。
+	dryResult, err := services.ImportOrganizationsCSV(
+		context.Background(), strings.NewReader(importCSV3260), tenantID, iam, true, false, "zh-CN",
+	)
+	require.NoError(t, err)
+	require.NotNil(t, dryResult)
+	dryActions := map[string]string{}
+	for _, d := range dryResult.Details {
+		dryActions[d.Key] = d.Action
+	}
+	dryRunDowngradeFailed := 0
+	if d, ok := dryActions["存量加盟-3260"]; ok && d == "failed" {
+		for _, det := range dryResult.Details {
+			if det.Key == "存量加盟-3260" && det.Reason == services.MsgSiteTypeImmutable {
+				dryRunDowngradeFailed = 1
+			}
+		}
+	}
+	var dryRunSiteCount int64
+	require.NoError(t, db.Model(&models.Site{}).Where("tenant_id = ?", tenantID).Count(&dryRunSiteCount).Error)
+	require.EqualValues(t, 1, dryRunSiteCount, "dry-run 不得写库（只有种子里的存量加盟网点）")
+
 	result, err := services.ImportOrganizationsCSV(
 		context.Background(), strings.NewReader(importCSV3260), tenantID, iam, false, false, "zh-CN",
 	)
 	require.NoError(t, err)
 	require.NotNil(t, result)
+
+	dryRunMatchesRun := 1
+	if len(dryActions) != len(result.Details) {
+		dryRunMatchesRun = 0
+	}
+	for _, d := range result.Details {
+		if dryActions[d.Key] != d.Action {
+			dryRunMatchesRun = 0
+		}
+	}
 
 	detailByKey := map[string]services.BulkImportDetail{}
 	for _, d := range result.Details {
@@ -163,5 +197,7 @@ func TestSiteTypeBulkImport_3260(t *testing.T) {
 	fmt.Printf("IMPORT_REJECT_DB_ROWS=%d\n", rejectDBRows)
 	fmt.Printf("IMPORT_REJECT_REASON_OK=%d\n", rejectReasonOK)
 	fmt.Printf("IMPORT_NO_DOWNGRADE_FAILED=%d\n", noDowngrade)
+	fmt.Printf("IMPORT_DRYRUN_DOWNGRADE_FAILED=%d\n", dryRunDowngradeFailed)
+	fmt.Printf("IMPORT_DRYRUN_MATCHES_RUN=%d\n", dryRunMatchesRun)
 	fmt.Printf("TEMPLATE_TYPE_DIRECT_ONLY=%d\n", templateDirectOnly)
 }
