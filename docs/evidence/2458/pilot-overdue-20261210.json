@@ -1,0 +1,18 @@
+{
+  "scenario": "逾期",
+  "source": "preprod synthetic fixture (cloned completed order 841cdc61, new order ea99b762)",
+  "request": {"overdue_days": 6, "overdue_daily_rate": 9, "overdue_fee": 54, "status": "completed"},
+  "settlement": {
+    "actual_rent_days": 30,
+    "actual_rent_amount_cents": 27000,
+    "original_rent_amount_cents": 27000,
+    "overdue_charges_total_cents": 5400,
+    "cash_refundable_cents": 594500,
+    "refund_status": "failed",
+    "breakdown": {
+      "rent": 0, "deposit_refund": 594600, "shipping_fee": -100,
+      "overdue_fee": -5400, "net_cash": 594500
+    }
+  },
+  "limitation": "synthetic payment record has a fake out_trade_no -> WeChat refund returns failed; calculation/accounting is real, refund execution is not."
+}
