@@ -12,6 +12,9 @@
 #   对账失败    → 归档失败原因 + 建 `[Ops] 用户缓存对账失败 <date>`，本脚本 exit 2
 #   参数/环境缺失 → exit 2 并打印 MISSING_ENV=<name>（禁止静默成功）
 #
+# 凭据（D1/#3254）：运行器自行加载并**导出** $HOME/.config/tuneloop/reconcile.env
+#   （cron 兜底路径没有 EnvironmentFile，未导出时子进程读不到库名）。
+#
 # 升级基准口径（#2631 H2）：基准 = 「最近一份更早的**有效**归档」（跳过 failed:true 与损坏归档）。
 #   基准日期 = 昨日 → `连续 2 天未下降`（ESCALATE_BASELINE_GAP=0）；基准非昨日 →
 #   `较上次归档未下降`（GAP=1，不冒充连续）；无任何有效基准 → 不升级。
@@ -29,22 +32,20 @@ STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/tuneloop"
 ARCHIVE_DIR="$STATE_ROOT/reconcile"
 ENV_FILE="$HOME/.config/tuneloop/reconcile.env"
 
-RECONCILE_DATE="$(date +%F)"
-DRY_RUN=0
+# #3254 D3：控制变量先落参数，env 加载后再求默认日期（env 文件里的 TZ 必须同时
+# 作用于运行器日期与子进程 token 日期，否则归档名与 token 日期会分裂）。
+DRY_RUN_ARG=0
+ARG_DATE_SET=0
+ARG_DATE=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --date) RECONCILE_DATE="${2:-}"; shift 2 ;;
-    --dry-run) DRY_RUN=1; shift ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    --date) ARG_DATE="${2:-}"; ARG_DATE_SET=1; shift 2 ;;
+    --dry-run) DRY_RUN_ARG=1; shift ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "MISSING_ENV=argument"; echo "RESULT: FAIL (unknown argument: $1)"; exit 2 ;;
   esac
 done
-if ! printf '%s' "$RECONCILE_DATE" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
-  echo "MISSING_ENV=date"
-  echo "RESULT: FAIL (--date must be YYYY-MM-DD)"
-  exit 2
-fi
 
 FILES_WRITTEN=0
 ISSUE="none"
@@ -74,10 +75,31 @@ ESCALATE_MARKER="none"
 PLATFORM_ADMIN=""
 PLATFORM_ADMIN_MISSING=0
 
-# 凭据由 EnvironmentFile 提供（unit 只写路径）；此处只在存在时加载，随后校验必需项。
+# 凭据：运行器自行加载并**导出** env（cron 兜底路径没有 EnvironmentFile）。
+# #3254 D1：`set -a` 让 env 文件里的键进入子进程环境；`set +a` 立即复位，避免后续
+# 运行器内部变量被意外导出。加载失败不再完全静默（仍由 missing_env 显式 exit 2）。
 if [ -f "$ENV_FILE" ]; then
+  set -a
   # shellcheck disable=SC1090
-  . "$ENV_FILE" >/dev/null 2>&1 || true
+  if ! . "$ENV_FILE" >/dev/null 2>&1; then
+    echo "WARN:ENV_FILE_LOAD_FAILED=$ENV_FILE"
+  fi
+  set +a
+fi
+
+# #3254 D3：env 加载之后再求日期/控制变量，env 文件里的 TZ 才能同时作用于运行器
+# 日期与子进程 token 日期；D2：DRY_RUN 由命令行唯一决定，env 文件不得覆盖（否则
+# 夜间任务可能被误置为 dry-run 长期空转）。
+if [ "$ARG_DATE_SET" = "1" ]; then
+  RECONCILE_DATE="$ARG_DATE"
+else
+  RECONCILE_DATE="$(date +%F)"
+fi
+DRY_RUN="$DRY_RUN_ARG"
+if ! printf '%s' "$RECONCILE_DATE" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
+  echo "MISSING_ENV=date"
+  echo "RESULT: FAIL (--date must be YYYY-MM-DD)"
+  exit 2
 fi
 
 missing_env() { # name
