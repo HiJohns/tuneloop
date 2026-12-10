@@ -18,7 +18,9 @@
 #     任一断言失败 → RESULT: FAIL 且 exit 1。
 #   * source scripts/verify-lib.sh；首行 verify_lib_provenance、末行 verify_lib_finish 对账。
 #   * 每个 rN 在**同一 artifact** 内含两段：绿色段（fix 提交）+ 缺陷版段
-#     （docs/evidence/3255/negatives/R<n>.patch 应用到 tmp/wt-3255-neg-<n> 后实测）；
+#     （R1/R2/R3/R5/R6 用 docs/evidence/3255/negatives/R<n>.patch 应用到
+#     tmp/wt-3255-neg-<n> 后实测；R4 的缺陷版由 `git log --reverse` 取首个引入
+#     巡检脚本的提交、`git show` 出 legacy 脚本后实测，D-13）；
 #     缺陷版 token 统一 `NEG_` 前缀（R4 的 legacy 段用 `NEG_LEGACY_`）。
 #   * r4 的绿色段走**真实只读 DB**（$OWNER_AUDIT_DSN 优先，否则 --prerelease 经
 #     ssh ${OWNER_AUDIT_SSH_HOST:-cadenza}）；两条通道都不可用 → exit 2（不产出 PASS）。
@@ -309,9 +311,16 @@ r4)
     expect_token FIXTURE_NON_COMPLIANT_LISTED 1
     expect_token FIXTURE_DETAIL_LINES 1
 
-    note "=== 缺陷版 R4.patch（Rev 1 legacy 脚本）在 DB 同形输入上的实测 ==="
-    neg_worktree 4
-    legacy="$NEG_WT/scripts/owner-compliance-report.sh"
+    note "=== 缺陷版 R4（Rev 1 legacy 脚本，由 git 历史取得；D-13）==="
+    legacy_commit="$(git log --reverse --format=%H -- scripts/owner-compliance-report.sh | head -1)"
+    [ -n "$legacy_commit" ] || {
+        echo "FATAL: cannot locate the commit that introduced scripts/owner-compliance-report.sh" >&2
+        exit 2
+    }
+    note "NEG_LEGACY_SOURCE_COMMIT=${legacy_commit}"
+    legacy="$WORK/legacy-owner-compliance-report.sh"
+    git show "${legacy_commit}:scripts/owner-compliance-report.sh" > "$legacy" || exit 2
+    chmod +x "$legacy"
     # 输入形态 1：organizations.type 为空 → 中间列空（legacy IFS 折叠读取会错位）。
     printf 'cadenza\t\t11111111-1111-4111-8111-000000003251\tOWNER\t["merchant_admin"]\n' \
         > "$WORK/legacy-empty-level.tsv"
