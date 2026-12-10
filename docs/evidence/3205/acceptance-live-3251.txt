@@ -37,3 +37,9 @@ IAM override 仍为 cus_perm=2：
 ## 结论
 主体（iam_sub）与组织（成员登录组织）均正确，本地缓存同步；**PASS（功能）**，
 清理项：beaconiam override 行（`user_id=8278bc17…, org_id=a5eb38d4…`）待删除。
+
+## 5. 清理（2026-12-10，Owner 授权）
+DELETE FROM user_permission_overrides
+ WHERE user_id='8278bc17-3153-4466-814e-934db3cce3ab'
+   AND org_id='a5eb38d4-5da4-4fbb-bcaa-a5523eac45cb';
+-> DELETE 1；复查 count=0。本地 site_members.cus_perm_codes={} 保持不变。
