@@ -339,7 +339,7 @@ func (h *TechnicianProfileHandler) SetStatus(c *gin.Context) {
 	// 可能已无 membership 归属（tenant/org 归零），带自动 tenant scope 的查询会查不到行，
 	// 导致「停用一次后无法再启用」。profile 行本身已在上面按租户范围校验过。
 	if err := db.WithContext(database.IdentityCtx(ctx)).Where("id = ?", p.UserID).First(&targetUser).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to load technician account"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "加载维修师账号失败，请稍后重试"})
 		return
 	}
 	if targetUser.IAMSub == "" {

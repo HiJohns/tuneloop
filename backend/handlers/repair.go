@@ -523,7 +523,7 @@ func (h *RepairHandler) ListPendingRepairs(c *gin.Context) {
 	var tenantSiteIDs []string
 	if err := db.Model(&models.Site{}).Where("tenant_id = ?", middleware.GetTenantID(ctx)).
 		Pluck("id", &tenantSiteIDs).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query sites"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询网点失败，请稍后重试"})
 		return
 	}
 	for _, sid := range tenantSiteIDs {
