@@ -1,0 +1,18 @@
+diff --git a/backend/handlers/merchant_member.go b/backend/handlers/merchant_member.go
+index 7734239b0..b1fbfe971 100644
+--- a/backend/handlers/merchant_member.go
++++ b/backend/handlers/merchant_member.go
+@@ -1064,11 +1064,9 @@ func transferMerchantOwnership(c *gin.Context, db *gorm.DB, merchant models.Merc
+ 		promote := tx.Model(&models.MerchantMember{}).
+ 			Where("tenant_id = ? AND merchant_id = ? AND user_id = ?", merchant.OrgID, merchant.ID, targetUserID).
+ 			Update("role", "merchant_admin")
++		// 缺陷版（R6.patch）：吞掉 promote 错误 → 事务提交半同步状态。
+ 		if promote.Error != nil {
+-			return fmt.Errorf("目标成员业务角色提升失败: %w", promote.Error)
+-		}
+-		if promote.RowsAffected != 1 {
+-			return fmt.Errorf("目标成员业务角色未提升（rows=%d）", promote.RowsAffected)
++			log.Printf("[MerchantTransferOwnership] promote failed (ignored): %v", promote.Error)
+ 		}
+ 		return nil
+ 	})

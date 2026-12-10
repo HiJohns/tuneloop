@@ -2714,8 +2714,10 @@ const handleSyncUsersFromIAM = async () => {
 | 类型 | 表单表现 | IAM 组织 |
 |---|---|---|
 | 直营店（默认） | 管理员**可选**（允许零成员） | `parent_id = 商户 org_id`（branch，无 OWNER） |
-| 加盟店 | **所有人（OWNER）必填** + 管理员可选 | 命名空间下独立组织（franchise，有 OWNER）+ `org_link` 关联当前商户 |
+| 加盟店 | **暂未开放**：选项 `disabled`（文案「加盟店（暂未开放）」），待 `HiJohns/beaconiam#509`（IAM 独立组织模型）就绪后开放；开放后为**所有人（OWNER）必填** + 管理员可选 | 命名空间下独立组织（franchise，有 OWNER）+ `org_link` 关联当前商户 |
 | 合作店 | **不提供**（暂不做） | — |
+
+**当前阶段（父单 #3256 未收口前）**：创建网点表单只提供「直营店」可选（默认值，提交 `type=direct`）；「加盟店」保留但 `disabled`，文案「加盟店（暂未开放）」；「合作店」不提供。编辑存量网点时类型字段只读，提交 payload 不含 `type`（保留后端原值）。解锁条件：`HiJohns/beaconiam#509`。
 
 - 角色模板定义权归**组织 OWNER**（直营店 = 商户 OWNER；加盟店 = 自身 OWNER），网点管理员只能分配。
 - 中转网点（平台直属直营）在系统管理端创建，`parent_id = 命名空间组织`，无 OWNER（见 `docs/cases/transit.md`）。
@@ -3009,6 +3011,18 @@ const handleSyncUsersFromIAM = async () => {
   4. **备注说明** — 文字输入，选填
 - 有无损坏由「损坏维修赔偿」金额自动判断，员工无需选择
 - 提交按钮 disabled 条件：照片未上传（无 toggle 前置条件）
+
+#### PC 库管工作台（`/warehouse`）收货 / 验收拍照存档（#3267）
+
+**组件**: `frontend-pc/src/pages/WarehouseManagement.jsx` + `frontend-pc/src/components/OrderAcceptanceModal.jsx`
+**校验/载荷**: `frontend-pc/src/utils/warehouseAcceptance.js`（纯函数，唯一判定）
+
+- **照片必填 ≥1 张**：未选照片时提交按钮禁用，并显示「请先至少上传 1 张照片」；上限 10 张（与移动端一致）。
+- **提交链路**：先逐张 `POST /api/upload` 取 `data.url`，再把 URL 列表随 `PUT /api/warehouse/orders/:id/delivery`（确认收货）或 `PUT /api/warehouse/orders/:id/return-inspect`（归还验收）提交；任一张上传失败则不发送业务请求。
+- **照片采集**：PC 用原生文件选择器（`<input type="file" accept="image/*" multiple>`）拍照/选文件，不再使用 `getUserMedia` + `ImageCapture`（非标准 API，桌面常无摄像头）。
+- **归还验收-拒绝**：必须填写「赔偿金额」（`damage_amount > 0`，最多两位小数），否则无法提交——只传 `condition=damaged` 会被服务端按 `damage_amount=0` 改写为 `good`（订单完成 + 自动退款）。「损坏描述」选填，随 `notes` 提交。
+- **失败文案**：后端中文 `message` 原样显示在对话框内的错误 Alert（如「参数不合法：照片不能为空」），不再折叠成「确认失败」「操作失败」。
+- **按钮文案**：`确认收货` / `确认验收通过` / `提交定损`；进行中统一 `处理中...`；取消不发请求。
 
 ---
 

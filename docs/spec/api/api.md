@@ -499,6 +499,7 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
   - 提到 `site_admin` 的分支以 bind 的 `queued` 信号判定；其余分支以 IAM 用户详情 `status=pending` 判定；
   - 命中 → `200` + `data.deferred_roles[{user_id, template_code, reason=pending_activation}]`（**每个请求角色一条**，`user_id` = 本地 `users.id`），**不调用** update-role / 模板分配，**不写** `role_errors`；本地 `site_members.role/roles` 照常更新；
   - IAM 无法判定（详情查询失败）→ 打 WARN 后**沿用既有写路径**（不得把「未知」当 pending 顺延，也不得当作新的失败）。
+- **负责人保护（#3255）**：目标成员若是本组织 OWNER → `403` + code `40303` + 「该成员是本组织负责人，请先完成负责人移交」，且**不调用** IAM 写接口、**不写**本地行。守卫按 `owner ⇒ admin` 短路：目标本地角色不是 `site_admin` 时直接放行（零 IAM 关系查询）；IAM 关系查询失败 → `502` + code `50200`（fail-closed）。`DELETE /api/sites/:id/members/:uid` 同口径。
 
 #### 中转网点成员改角色（#2815）
 
@@ -800,6 +801,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | 存在进行中订单 | 409 | `40921` | `{reason:"active_orders", count, orders:[{id, order_no, status}]}` |
 | 存在未结清账单 | 409 | `40922` | `{reason:"unsettled_bills", count, items:[{type, order_id, amount, status}]}` |
 | 密码连续失败达阈值（凭据频控，见 §2.4.3） | 429 | `42900` | `{reason:"too_many_attempts", dimension:"account"\|"ip", retry_after_seconds}`，并发 `Retry-After` 头 |
+| 账号在 IAM 侧处于锁定窗口（密码授权返回 423，见 §2.4.4） | 423 | `42300` | `{reason:"account_locked", retry_after_seconds}`，并发 `Retry-After` 头 |
 | 二次确认失败（密码不正确） | 409 | `40923` | `{message:"注销确认失败，请重新输入密码"}` |
 | IAM 拒绝终止（`403` 无活跃组织关系 / `404`，**不可重试**） | 409 | `40924` | `{reason:"iam_forbidden", message:"注销需要人工协助，请联系客服处理"}` |
 | IAM 终态写入失败或写后复核未达终态（本地零变更，可重试） | 502 | `50000` | `{message:"注销失败，请稍后再试"}` |
@@ -861,7 +863,33 @@ Retry-After: <整数秒>
 | `AUTH_THROTTLE_MAX_ENTRIES` | `20000` | 内存条目上限（超出先删过期项，仍超则淘汰最旧） |
 | `AUTH_THROTTLE_DISABLED` | `false` | `true` = 全部放行（运维回退开关） |
 
-**已知限制**：状态是**进程内内存**——重启清零、多实例不共享、不跨服务；权威的跨服务账号锁定由 HiJohns/beaconiam#532 承担。IP 维度沿用 gin 默认信任全部代理，`X-Forwarded-For` 可被伪造，因此**账号维度是主控制，IP 维度是尽力而为**。前端（S2 = #3169）需按 429 渲染「操作过于频繁，请稍后再试」与剩余秒数。
+**已知限制**：状态是**进程内内存**——重启清零、多实例不共享、不跨服务；权威的跨服务账号锁定由 HiJohns/beaconiam#532 承担，**消费侧映射**见 §2.4.4（423 / 42300）。IP 维度沿用 gin 默认信任全部代理，`X-Forwarded-For` 可被伪造，因此**账号维度是主控制，IP 维度是尽力而为**。前端（S2 = #3169）需按 429 渲染「操作过于频繁，请稍后再试」与剩余秒数。
+
+#### 2.4.4 IAM 权威账号锁定（423 / 42300，#3270）
+
+beaconiam 的 password grant（`POST` → `/api/v1/auth/token`）在账号处于**持久锁定窗口**时返回 HTTP 423：body `{"error":"account locked","remaining_seconds":N}` + `Retry-After: N`，且锁定期间**不比较密码**（达到阈值的那一次仍返回 401）。tuneloop 的两个密码校验入口映射为同形契约，由 `backend/handlers/auth.go` 的 `writeIAMAccountLockedResponse` 单点写入。
+
+**响应**（两个入口一致）：
+
+```http
+HTTP/1.1 423 Locked
+Retry-After: 1800
+Content-Type: application/json
+
+{"code":42300,"message":"账号已锁定，请在 1800 秒后重试",
+ "data":{"reason":"account_locked","retry_after_seconds":1800}}
+```
+
+| 入口 | 触发点 | 响应 |
+|---|---|---|
+| `POST /api/auth/login` | `PostLogin`：IAM 密码授权返回 423 | 423 / `42300` + `Retry-After` + `data.retry_after_seconds` |
+| `POST /api/user/account/cancel`（密码二次确认） | `VerifyPassword`：IAM 密码授权返回 423 | 423 / `42300`（同形契约）；IAM 写 0 次、本地零变更、频控不计 |
+
+- **退化值**：上游缺 `remaining_seconds`（或 ≤0）时，`message` 为「账号已锁定，请稍后重试」（**不带**秒数），`retry_after_seconds` 与 `Retry-After` 取 `1`；不编造秒数。
+- **与 `42900` 互斥**：`42900` 是本进程失败计数触发的冷却（重启清零、多实例不共享），423 是 IAM 的权威跨服务窗口；两者不互换、不叠加。
+- **与 `40923` 互斥**：`40923` 的语义是「密码不正确，可立即重试」；被锁定时密码根本没有被比较。
+- **不计入本地凭据频控**（§2.4.3）：本地计数的语义是「IAM 判密码无效（401）」，对 423 计数会让本地冷却覆盖上游秒数，给出错误的等待时间。
+- 注销端点中，423 晚于业务阻断（`40921` 进行中订单 / `40922` 未结清账单）与频控判定，出现在密码二次确认阶段。
 
 ---
 
@@ -1711,6 +1739,15 @@ POST /api/confirmation-sessions/:id/reject
 > - **直营店**：`manager_user_id` 可省略（允许零成员）；IAM 建 `parent_id = 商户 org_id` 的**分支组织**（`kind=branch`，无 OWNER），`sites.org_id` 为该子组织。
 > - **加盟店**：**必须**传 `owner_user_id`（否则 `40002`）；IAM 在命名空间下建**独立组织**（`parent_id = null`，`kind=franchise`）并把该用户绑为 **OWNER**，随后建 `org_link(kind=franchise)` 关联当前商户；`sites.org_id` 为该独立组织。
 > - 角色模板：直营店继承所属商户 OWNER 定义的模板；加盟店按 `org_link` 继承（默认开）。
+
+> **注（#3256 / #3260）—— 临时口径：只开放直营建店**
+> - 本端点 `type` 白名单 = `direct`（缺省 / 空串 / `direct`）；落库前归一，IAM 与本地写同一个值。
+> - `franchise`（加盟店）在建店流程开放前一律 **`400/40002`**：`加盟店建店暂未开放（待 IAM 组织独立性模型就绪）`；带不带 `owner_user_id` 都一样。
+> - `transit`/`partner`/`直营店`/`加盟店` 等中文旧值/其他任意值 → **`400/40002`**：`不支持的网点类型`。
+> - `owner_user_id` 在本端点当前一律 **`400/40002`**：`直营店不允许指定负责人`（直营店的负责人仍是 `manager_id`，允许省略）。
+> - 所有拒绝发生在 IAM `CreateOrganization` 之前，不产生 IAM 组织、不写本地行（#2455/#2581 口径不倒退）。
+> - 编辑端点 `PUT /api/merchant/sites/:id`：`type` 缺省 / 空串 → 保留库中原值；显式值只接受 `direct`；存量 `franchise`/`transit` 不可降级为 `direct`（`400/40002`，`该网点类型不支持变更`）。
+> - 临时口径引用父单 #3256 与上游设计单 `HiJohns/beaconiam#509`；`org_link` / 独立组织就绪后由父单翻转本行。
 
 > **注（#2581）**: 同一商户（`sites.tenant_id` = 商户 `org_id`）内已存在同名网点 / IAM 组织名冲突 → **`409/40900`**，
 > `message` 为**中文具体原因**：`该商户下已存在同名网点「<name>」，请换一个名称`（与 §4.5.2 改名口径一致）。
@@ -4042,11 +4079,17 @@ PUT /api/warehouse/orders/:id/delivery
 **请求体**:
 ```json
 {
-  "delivered_at": "2024-01-16T15:00:00Z"
+  "delivered_at": "2024-01-16T15:00:00Z",
+  "photos": ["https://example.com/uploads/delivery/20240116/a.webp"]
 }
 ```
 
-**说明**: 确认收货后订单状态变为 in_lease，以物流到达时间点为起租点
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|:---:|------|
+| `delivered_at` | ISO8601 | ✅ | 送达时间，即租赁起租点 |
+| `photos` | string[] | ✅ | 收货照片 URL 列表，来源 `POST /api/upload` 的 `data.url`。**字段缺省 → 400** `参数不合法：照片不能为空`；空数组 `[]` 可通过（服务端只拦「没传」，不拦「没照片」） |
+
+**说明**: 确认收货后订单状态变为 in_lease，以物流到达时间点为起租点。PC 库管工作台与移动端一致：先逐张 `POST /api/upload`，再把返回的 URL 打进本请求；`photos` 落 `instrument_media.storage_key`（batch_type=`delivery`）。
 
 ### 6.16 归还验收
 ```
@@ -4075,6 +4118,10 @@ PUT /api/warehouse/orders/:id/return-inspect
 | `overdue_fee` | float | ❌ | 逾期未缴租金（元）。员工手填覆盖自动计算值，未填时用自动值 |
 | `additional_shipping_fee` | float | ❌ | 追加物流费（元）。入结算 shipping 合计 |
 | `condition` | string | ❌ | 向后兼容字段。现由 `damage_amount` 推导，无需前端显式传递 |
+
+> `photos` 与 §6.15 同口径：字段**缺省**（未传）→ 400 `参数不合法：照片不能为空`；空数组 `[]` 可通过。
+> `condition` 不再接受前端显式传递：服务端由 `damage_amount` 推导（`>0` → `damaged`，`=0` → `good`）。
+> 因此「拒绝」路径必须提交 `damage_amount > 0`，否则订单会按 `good` 完成并自动退款。
 
 **响应**:
 ```json
@@ -7749,7 +7796,7 @@ username,name,email,phone,site,role
 zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ```
 
-**IAM 关系角色（#2540）**: `role` 列经 `services.ToIAMRole` 映射后写入 IAM 组织关系——`site_member`→`STAFF`、`site_admin`→`ADMIN`、`merchant_admin`→`OWNER`、`repair_technician`→`repair_technician`；**无法识别/空值回落 `STAFF`**（白名单 `NormalizeIAMRelationRole`）。业务角色字面量（`site_member` 的业务码 `user`、`organization_admin`、`tenant_admin`、小写 `staff`）**不得**写入 IAM 关系——beaconiam 侧对未知关系角色按「权限 None」处理。**#2849**：`repair_technician` 只出现在**商户根组织**关系（网点域写入/邀请被 `400`+`40002` 拒绝）；导入侧同样不得借网点 `role` 制造网点级技师。
+**IAM 关系角色（#2540 / #3257）**: `role` 列先经 `services.ToIAMRole` 映射、再由写入口 `services.ResolveIAMRelationRole` 做**唯一** fail-closed 校验后写入 IAM 组织关系。写侧白名单**恰好 4 个**值：`OWNER` / `ADMIN` / `STAFF` / `member`。映射口径：`merchant_admin`→`OWNER`、`site_admin`→`ADMIN`、`site_member`/`merchant_staff`→`STAFF`；**技师身份只写 `functional_roles` 的 `repair_technician`，关系角色取 `STAFF`**（`member` 会归零 `cus_perm` 并跳过登录上下文，维修链路因此 404）；`repair_technician`/`member`/`merchant_member`/`user`/空值等成员级业务码同样映射为 `STAFF`。**非白名单值不再静默回落 `STAFF`**：映射层对未知码（`tenant_admin`、`organization_admin`、小写 `staff` 等）返回空串，写入口返回 `ErrInvalidIAMRelationRole`，该行导入失败并记录 `Reason: IAM bind failed: invalid iam relation role: "<role>"`，同时回滚已建 IAM 用户。存量 `user_org_relations.role` 为技师取值的历史行仅作**读兼容**（`role_derive` 仍识别），写侧不再产生。**#2849**：技师的关系行只出现在**商户根组织**（网点域写入/邀请被 `400`+`40002` 拒绝）；导入侧同样不得借网点 `role` 制造网点级技师。
 
 **响应**:
 ```json
@@ -7816,7 +7863,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 项 | 取值 |
 |---|---|
 | 业务角色模板 | 取自 `users.role`，须命中**员工级**白名单 `site_admin`/`site_member`/`merchant_staff`/`repair_technician`；平台级（`namespace_admin`/`sys_admin`）、`merchant_admin`、`customer`、空值、未知码 → legacy 兜底 `site_member`（Rev.3 D2：平台模板 + 员工关系角色属语义混搭） |
-| IAM 关系角色 | `iamRole = NormalizeIAMRelationRole(ToIAMRole(roleTemplate))`，即 `site_member`→`STAFF`、`site_admin`→`ADMIN`、`merchant_admin`→`OWNER`、`repair_technician`→`repair_technician`；无法识别 → `STAFF` |
+| IAM 关系角色 | `iamRole = services.ToIAMRole(roleTemplate)`（技师 → `STAFF`；`merchant_staff` 与成员级业务码 → `STAFF`；未知码返回空串），写入前由 `services.ResolveIAMRelationRole` 做**唯一** fail-closed 校验——写侧白名单**恰好 4 个**值 `OWNER` / `ADMIN` / `STAFF` / `member`，非规范值返回 `ErrInvalidIAMRelationRole` 且**不下发 IAM 请求**（不再静默回落 `STAFF`，调用点也不再自行兜底）。**技师身份只写 `functional_roles` 的 `repair_technician`，关系角色取 `STAFF`**——`member` 会归零 `cus_perm` 并跳过登录上下文，导致「接手/开始/完成维修」返回 404 |
 | 客户权限位 | 与关系角色**同一个** `roleTemplate` 的 `CusPermCodes` 计算（`ComputeCusPermBitmapExt`）——不得硬编码 `site_member` |
 | 功能角色模板 | 同样来自**同一个** `roleTemplate`：`AssignRoleTemplateToUserWithToken`（`role_ids=[roleTemplate]`，`org_id` = 绑定组织，namespace 取 JWT）。只写关系角色/权限位而不分配模板会使 `RoleTemplate.SysPermBits` 不落库、JWT `fn_roles` 为空 |
 
@@ -8335,7 +8382,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ```
 
 **服务端动作**（顺序固定，失败不落本地）:
-1. 本地前置校验：目标必须是本商户 active `merchant_members` 行（否则 `40400`，**不调 IAM**）、不得等于当前所有人（`40002`）、必须有 `users.iam_sub`（`40002`）；
+1. 本地前置校验：目标必须是本商户 active `merchant_members` 行（否则 `40400`，**不调 IAM**）、不得等于当前所有人（`40002`）、**必须已是 `merchant_admin`**（`owner ⇒ admin` 不变量 #3255，否则 `40002`「目标用户必须已是商户管理员」，**不调 IAM**）、必须有 `users.iam_sub`（`40002`）；
 2. IAM `POST /api/v1/organizations/:org_id/transfer-ownership {user_id: <iam_sub>}`（单事务：旧 OWNER→ADMIN、目标→OWNER、audit、perm_version 递增）；
 3. 本地同步（**单事务**）：`merchants.admin_uid = 目标本地 id`、`admin_pending=false`，并把目标 `merchant_members.role` 提升为 `merchant_admin`；任一 `RowsAffected != 1` 或报错 → **整体回滚** 并返回 `500/50000`「IAM 已转让，但本地同步失败…请联系平台人工核对」（禁止 log-only 半同步 + 200）；
 4. 审计由 `auditRouteMap` 表项（`TRANSFER_OWNERSHIP` / `merchant` / `CRITICAL`）自动落 `audit_logs`，handler 不手写审计。
@@ -8356,7 +8403,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | HTTP | code | 场景 |
 |------|------|------|
 | 400 | 40001 | `user_id` 缺失或非 UUID |
-| 400 | 40002 | 目标已是当前所有人 / 目标缺少 IAM 账号 / IAM 400（如 `user is already the owner`，文案透传） |
+| 400 | 40002 | 目标已是当前所有人 / **目标不是 `merchant_admin`（`owner ⇒ admin`，#3255）** / 目标缺少 IAM 账号 / IAM 400（如 `user is already the owner`，文案透传） |
 | 403 | 40303 | IAM 403「仅当前所有人可转让所有权」 |
 | 404 | 40400 | 本地未命中：目标不是本商户成员；或 **IAM 结构化业务 404**（`{"error":…}` 信封，如 `target user is not an active member of this organization`，上游原因透传） |
 | 500 | 50015 | **IAM 端点缺失**（上游版本未部署该路由：404 且响应无 `{"error":…}` 信封，判据 `services.IAMEndpointMissing`）；文案固定「身份服务配置异常，请联系平台管理员处理」，**不可重试**、响应不含上游串；处理方式为升级 IAM（#2706） |

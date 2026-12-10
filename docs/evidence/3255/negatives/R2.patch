@@ -1,0 +1,13 @@
+diff --git a/backend/handlers/owner_guard.go b/backend/handlers/owner_guard.go
+index 009c673a4..4be16208a 100644
+--- a/backend/handlers/owner_guard.go
++++ b/backend/handlers/owner_guard.go
+@@ -103,6 +103,8 @@ func orgRelationIsOwner(db *gorm.DB, localUserID, orgID string) (bool, error) {
+ // writes). Order: local member row → non-admin short circuit (D-7, zero IAM
+ // lookups) → IAM relation → 403 when OWNER.
+ func guardSiteOwnerTarget(c *gin.Context, db *gorm.DB, site models.Site, userID string) bool {
++	// 缺陷版（R2.patch）：守卫恒 true（不再拦 OWNER 目标）。
++	return true
+ 	if strings.TrimSpace(userID) == "" {
+ 		return true
+ 	}

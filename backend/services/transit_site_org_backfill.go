@@ -196,11 +196,12 @@ func ApplyTransitSiteOrgBackfill(db *gorm.DB, iam *IAMClient, opts TransitSiteBa
 					row.SiteID, row.OrgID, row.TenantID)
 				continue
 			}
-			rebound, err := RebindTransitSiteMembers(db, iam, row, opts)
+			rebound, skipped, err := RebindTransitSiteMembers(db, iam, row, opts)
 			if err != nil {
 				return result, err
 			}
 			result.MembersRebind += rebound
+			result.Skipped += skipped
 		}
 	}
 	return result, nil
@@ -210,40 +211,53 @@ func ApplyTransitSiteOrgBackfill(db *gorm.DB, iam *IAMClient, opts TransitSiteBa
 //
 // 只在 `--phase=members` 时调用。IAM 绑定失败必须显式返回错误（不得静默部分成功）；
 // 解绑旧组织失败只记录（绑定已成功，解绑是收敛动作）。
-func RebindTransitSiteMembers(db *gorm.DB, iam *IAMClient, row TransitSiteBackfillRow, opts TransitSiteBackfillOptions) (int, error) {
+//
+// 返回值：(rebound, skipped, error)。`skipped` 是本轮因「本地角色无法映射为合法 IAM
+// 关系角色」而跳过的成员数（#3257 D4，显式计数，不静默、不透传）。
+func RebindTransitSiteMembers(db *gorm.DB, iam *IAMClient, row TransitSiteBackfillRow, opts TransitSiteBackfillOptions) (int, int, error) {
 	if iam == nil {
-		return 0, fmt.Errorf("RebindTransitSiteMembers: nil IAM client")
+		return 0, 0, fmt.Errorf("RebindTransitSiteMembers: nil IAM client")
 	}
 
 	var site models.Site
 	if err := db.Where("id = ?", row.SiteID).First(&site).Error; err != nil {
-		return 0, fmt.Errorf("RebindTransitSiteMembers: load site %s: %w", row.SiteID, err)
+		return 0, 0, fmt.Errorf("RebindTransitSiteMembers: load site %s: %w", row.SiteID, err)
 	}
 	targetOrg := strings.TrimSpace(site.OrgID)
 	if targetOrg == "" || transitOrgNeedsBackfill(site.OrgID, site.TenantID) {
-		return 0, fmt.Errorf("RebindTransitSiteMembers: site %s has no usable org_id (org=%q tenant=%q)",
+		return 0, 0, fmt.Errorf("RebindTransitSiteMembers: site %s has no usable org_id (org=%q tenant=%q)",
 			row.SiteID, site.OrgID, site.TenantID)
 	}
 
 	var members []models.SiteMember
 	if err := db.Where("site_id = ? AND status = 'active'", row.SiteID).
 		Find(&members).Error; err != nil {
-		return 0, fmt.Errorf("RebindTransitSiteMembers: list members site=%s: %w", row.SiteID, err)
+		return 0, 0, fmt.Errorf("RebindTransitSiteMembers: list members site=%s: %w", row.SiteID, err)
 	}
 
-	rebound := 0
+	rebound, skipped := 0, 0
 	for _, member := range members {
 		var user models.User
 		if err := db.Where("id = ?", member.UserID).First(&user).Error; err != nil {
-			return rebound, fmt.Errorf("RebindTransitSiteMembers: load user %s: %w", member.UserID, err)
+			return rebound, skipped, fmt.Errorf("RebindTransitSiteMembers: load user %s: %w", member.UserID, err)
 		}
 		sub := strings.TrimSpace(user.IAMSub)
 		if sub == "" {
-			return rebound, fmt.Errorf("RebindTransitSiteMembers: user %s has no iam_sub, cannot rebind", member.UserID)
+			return rebound, skipped, fmt.Errorf("RebindTransitSiteMembers: user %s has no iam_sub, cannot rebind", member.UserID)
 		}
 
-		if err := iam.BindUserToOrganization(sub, targetOrg, transitBackfillIAMRole(member.Role), opts.OperatorID); err != nil {
-			return rebound, fmt.Errorf("RebindTransitSiteMembers: bind user %s to org %s: %w", member.UserID, targetOrg, err)
+		iamRole := transitBackfillIAMRole(member.Role)
+		if iamRole == "" {
+			// #3257 D4：无法映射的本地角色**不得**透传为 IAM 关系角色（旧实现把 `staff`
+			// 等客户角色原样写入 user_org_relations.role）。跳过该行并显式计数。
+			skipped++
+			log.Printf("[TransitBackfill] WARN: skip member with unmappable role user=%s site=%s role=%q",
+				member.UserID, row.SiteID, member.Role)
+			continue
+		}
+
+		if err := iam.BindUserToOrganization(sub, targetOrg, iamRole, opts.OperatorID); err != nil {
+			return rebound, skipped, fmt.Errorf("RebindTransitSiteMembers: bind user %s to org %s: %w", member.UserID, targetOrg, err)
 		}
 		rebound++
 
@@ -254,18 +268,21 @@ func RebindTransitSiteMembers(db *gorm.DB, iam *IAMClient, row TransitSiteBackfi
 			}
 		}
 	}
-	return rebound, nil
+	return rebound, skipped, nil
 }
 
-// transitBackfillIAMRole 把中转网点角色映射为 IAM 组织角色。
-// 与 handlers.toIAMRole 同口径（services 不能依赖 handlers 包）。
+// transitBackfillIAMRole 把中转网点角色映射为 IAM 关系角色。
+// 与 handlers.toIAMRole 同口径（services 不能依赖 handlers 包），但**不**透传未知码：
+// 无法映射时返回空串，由调用点显式跳过并计数（#3257 D4，fail-closed）。
 func transitBackfillIAMRole(role string) string {
 	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "merchant_admin":
+		return IAMRoleOwner
 	case "site_admin":
-		return "ADMIN"
-	case "site_member":
-		return "STAFF"
+		return IAMRoleAdmin
+	case "site_member", "merchant_staff":
+		return IAMRoleStaff
 	default:
-		return strings.TrimSpace(role)
+		return ""
 	}
 }

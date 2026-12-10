@@ -1,0 +1,11 @@
+# build=1.0.bd6e66c9713a # commit=bd6e66c9713a0f8bff7c17fbf0847d04cdbf4bc3 # dirty=false
+# R1 --- PASS: TestLoginLockout3270 (0.81s)
+# R1 PASS
+# R1 ok  	tuneloop-backend/handlers	1.344s
+R1_LOCK_HTTP=423
+R1_LOCK_CODE=42300
+R1_LOCK_RETRY_AFTER=1800
+R1_LOCK_DATA_RETRY=1800
+R1_LOCK_MSG_SECONDS=1
+R1_LOCK_MSG_FORBIDDEN=0
+RESULT: PASS
