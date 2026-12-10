@@ -125,6 +125,13 @@
 |---|---|
 | `GET /technician-profiles` / `POST /technician-profiles` / `PUT /technician-profiles/:id` / `PUT /technician-profiles/:id/status` / `POST /technician-profiles/:id/photo` | `member:invite` |
 
+**回收副作用（#3275）**：三条停用/移除入口 —— `PUT /technician-profiles/:id/status`（`inactive`）、
+`DELETE /api/admin/merchants/:id/members/:uid`、`POST /api/admin/user-management/:id/mark-deleted` ——
+在改状态/解绑/停用之前先回收 IAM 功能角色 `repair_technician`（**只删该码**，`merchant_staff` 等保留）；
+回收失败 → `500` / `50000`「解除维修师能力失败，请稍后重试」且**零本地变更**（档案仍 `active`、成员行保留、
+账号不停用）。实现单点 `backend/handlers/technician_capability.go::revokeTechnicianCapability`；
+运维口径与只读巡检见 `docs/ops/technician-capability.md`。
+
 **维修师选项端点（#3123，窄读）**：`GET /technician-options` —— 供 #2229 转派下拉使用，与档案管理权限解耦。
 
 - **守卫**：`repair:read`（`site_admin` 已有；`site_member` 无 → `403 / 40305`）。
@@ -5857,6 +5864,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **说明**: **解除全部关联 + 标记**（用户记录保留、可重新加回）。IAM 为权威——tuneloop 转发 beaconiam `DELETE /api/v1/users/:id`（`DeactivateUser`：`status→inactive` + **停用全部 `user_org_relations`** + 吊销 token），随后同步本地缓存（`users.status=inactive`，清除 `site_members`/`merchant_members`）。
 
+**回收前置（#3275）**：调用 `DeactivateUser` **之前**先回收该用户全部租户的 `repair_technician` 功能角色
+（业务开关 `technician_profiles.status` 同事务置 `inactive` 并重算 `users.role`/`users.roles` 镜像）。
+回收失败 → `500` / `50000`「解除维修师能力失败，请稍后重试」，**不调用** `DeactivateUser`、`users.status`
+保持原值（失败方向落在「能力已撤、账号仍活」）。
+
 **权限**: `sys_perm.tenant_update`
 
 **响应**: `{ "code": 20000, "data": { "user_id": "...", "status": "inactive" } }`
@@ -8364,6 +8376,10 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ##### 12.3.5.4 移除商户成员
 
 **接口**: `DELETE /api/admin/merchants/:id/members/:uid`
+
+**回收副作用（#3275）**：解绑商户关系**之前**先回收该用户在本商户 org 的 `repair_technician` 功能角色
+（业务开关 `technician_profiles.status` 置 `inactive`，`merchant_staff` 等其它能力保留）；回收失败 →
+`500` / `50000`「解除维修师能力失败，请稍后重试」且**未解绑、成员行保留**（零本地变更）。
 
 **错误码**:
 - `40303`: 目标是当前所有人（`所有人不能移除，只能转让所有权`，不调 IAM）
