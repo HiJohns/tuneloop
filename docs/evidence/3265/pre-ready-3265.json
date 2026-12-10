@@ -1,16 +1,16 @@
 {
   "issue": 3265,
   "overall": "PASS",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3265/tmp/pre-ready-3265.uCr84c/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3265/tmp/pre-ready-3265.9Jnsd9/plan.md",
   "plan_sha256": "eb1c9ea9507a9b5feb0b5685d43acf57aeae673101527acce69a06a7b783a22e",
   "config_sha": "22755c52d4a763045b55145db29a153249d8af33",
   "provenance": {
-    "build": "1.0.ea3c9f66301d",
-    "commit": "ea3c9f66301d1a6f966769aee35913715be8664f",
+    "build": "1.0.44f91c62ca82",
+    "commit": "44f91c62ca8296a678a68ce271c301f3c1d2e36c",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3265.md",
-  "timestamp": "20261210-153558",
+  "summary": "tmp/fix-summary-3265.md",
+  "timestamp": "20261210-164954",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "detail": "all 3 affected command(s) passed"
     },
     {
       "id": "P12",
