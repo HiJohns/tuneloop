@@ -99,9 +99,14 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
   **跳过范围只限 `OWNER`/`ADMIN`**：平台组织上的其它关系角色（如 `STAFF`）不在授权范围内 →
   fail-closed，走 `ROLE_UNVERIFIED` 并保留明细行（`level=platform`），不得静默计入
   `PLATFORM_ADMIN` 丢掉明细（否则可疑数据被当成「已排除的平台管理员」）。
-- `PLATFORM_ADMIN` 目前只出现在**工具输出**（`--json` 的 `tokens` / 文本报告的计数行）；调度报表
-  （`scripts/reconcile-user-cache-cron.sh` 的 `REQUIRED_TOKENS` / 告警正文）尚未并入该 token，
-  夜间 Ops 单上暂时看不到「被排除的平台管理员」数量（跟进项另立 Issue）。
+- `PLATFORM_ADMIN` **调度报表已并入**（#3263）：`scripts/reconcile-user-cache-cron.sh` 的
+  `REQUIRED_TOKENS` 与告警正文（夜报归档 `.txt`、差异单正文）都包含该 token，报表行序与工具
+  `TOKEN_ORDER` 一致（`MEMBER_ONLY` → `PLATFORM_ADMIN` → `IAM_MISSING`）。缺失语义见下条。
+- **`PLATFORM_ADMIN` 缺失时显式降级**（#3263）：旧工具（未与运行器同批覆盖 `scripts/`）不输出该 token 时，
+  报表行记 `PLATFORM_ADMIN=unknown`、运行器输出 `PLATFORM_ADMIN_MISSING=1`，差异单正文追加升级提示
+  （要求工具与运行器同批覆盖）。**禁止**写 `0`——`0` 会被读成「已排除的平台管理员=0」，与「工具没给」混淆。
+  该降级**只对 `PLATFORM_ADMIN` 生效**：`MEMBER_ONLY` / `ROLE_MISMATCH` 等其余必需 token 缺失仍
+  fail-closed（`missing token <t>` → 失败单 → exit 2）。
 - **关系角色大小写归一**（#3259 D3）：读取后统一 `tr '[:lower:]' '[:upper:]'` 再判定。beaconiam 侧角色
   比较是大小写不敏感（`internal/middleware/permission.go` 用 `strings.ToUpper`），历史数据里存在小写
   `staff`；未归一会把正确缓存误报成 `ROLE_UNVERIFIED`。
@@ -159,6 +164,10 @@ RESULT: PASS
 
 `PLATFORM_ADMIN`（#3259）是**只计数**类别：平台组织（`is_primary=true`）上的管理员关系，
 不产生明细行、不报 `ROLE_MISMATCH`，因此不参与上面的计数恒等式。
+
+夜报归档（`<date>.txt`）与差异单正文沿用**同一个 token 集**（`reconcile-user-cache-cron.sh` 的
+`TEXT_REPORT`），因此同样逐字含 `PLATFORM_ADMIN=<n>`；工具缺该 token 时按上文降级为
+`PLATFORM_ADMIN=unknown` 并输出 `PLATFORM_ADMIN_MISSING=1`。
 
 `--json` 输出 `{"tokens":{…},"rows":[{"iam_sub","email","category","local","iam"}]}`，
 `rows` 按 `iam_sub` 升序，`--limit N` 截断（默认 20；`--limit 0` 全量）。
