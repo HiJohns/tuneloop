@@ -800,6 +800,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | 存在进行中订单 | 409 | `40921` | `{reason:"active_orders", count, orders:[{id, order_no, status}]}` |
 | 存在未结清账单 | 409 | `40922` | `{reason:"unsettled_bills", count, items:[{type, order_id, amount, status}]}` |
 | 密码连续失败达阈值（凭据频控，见 §2.4.3） | 429 | `42900` | `{reason:"too_many_attempts", dimension:"account"\|"ip", retry_after_seconds}`，并发 `Retry-After` 头 |
+| 账号在 IAM 侧处于锁定窗口（密码授权返回 423，见 §2.4.4） | 423 | `42300` | `{reason:"account_locked", retry_after_seconds}`，并发 `Retry-After` 头 |
 | 二次确认失败（密码不正确） | 409 | `40923` | `{message:"注销确认失败，请重新输入密码"}` |
 | IAM 拒绝终止（`403` 无活跃组织关系 / `404`，**不可重试**） | 409 | `40924` | `{reason:"iam_forbidden", message:"注销需要人工协助，请联系客服处理"}` |
 | IAM 终态写入失败或写后复核未达终态（本地零变更，可重试） | 502 | `50000` | `{message:"注销失败，请稍后再试"}` |
@@ -861,7 +862,33 @@ Retry-After: <整数秒>
 | `AUTH_THROTTLE_MAX_ENTRIES` | `20000` | 内存条目上限（超出先删过期项，仍超则淘汰最旧） |
 | `AUTH_THROTTLE_DISABLED` | `false` | `true` = 全部放行（运维回退开关） |
 
-**已知限制**：状态是**进程内内存**——重启清零、多实例不共享、不跨服务；权威的跨服务账号锁定由 HiJohns/beaconiam#532 承担。IP 维度沿用 gin 默认信任全部代理，`X-Forwarded-For` 可被伪造，因此**账号维度是主控制，IP 维度是尽力而为**。前端（S2 = #3169）需按 429 渲染「操作过于频繁，请稍后再试」与剩余秒数。
+**已知限制**：状态是**进程内内存**——重启清零、多实例不共享、不跨服务；权威的跨服务账号锁定由 HiJohns/beaconiam#532 承担，**消费侧映射**见 §2.4.4（423 / 42300）。IP 维度沿用 gin 默认信任全部代理，`X-Forwarded-For` 可被伪造，因此**账号维度是主控制，IP 维度是尽力而为**。前端（S2 = #3169）需按 429 渲染「操作过于频繁，请稍后再试」与剩余秒数。
+
+#### 2.4.4 IAM 权威账号锁定（423 / 42300，#3270）
+
+beaconiam 的 password grant（`POST` → `/api/v1/auth/token`）在账号处于**持久锁定窗口**时返回 HTTP 423：body `{"error":"account locked","remaining_seconds":N}` + `Retry-After: N`，且锁定期间**不比较密码**（达到阈值的那一次仍返回 401）。tuneloop 的两个密码校验入口映射为同形契约，由 `backend/handlers/auth.go` 的 `writeIAMAccountLockedResponse` 单点写入。
+
+**响应**（两个入口一致）：
+
+```http
+HTTP/1.1 423 Locked
+Retry-After: 1800
+Content-Type: application/json
+
+{"code":42300,"message":"账号已锁定，请在 1800 秒后重试",
+ "data":{"reason":"account_locked","retry_after_seconds":1800}}
+```
+
+| 入口 | 触发点 | 响应 |
+|---|---|---|
+| `POST /api/auth/login` | `PostLogin`：IAM 密码授权返回 423 | 423 / `42300` + `Retry-After` + `data.retry_after_seconds` |
+| `POST /api/user/account/cancel`（密码二次确认） | `VerifyPassword`：IAM 密码授权返回 423 | 423 / `42300`（同形契约）；IAM 写 0 次、本地零变更、频控不计 |
+
+- **退化值**：上游缺 `remaining_seconds`（或 ≤0）时，`message` 为「账号已锁定，请稍后重试」（**不带**秒数），`retry_after_seconds` 与 `Retry-After` 取 `1`；不编造秒数。
+- **与 `42900` 互斥**：`42900` 是本进程失败计数触发的冷却（重启清零、多实例不共享），423 是 IAM 的权威跨服务窗口；两者不互换、不叠加。
+- **与 `40923` 互斥**：`40923` 的语义是「密码不正确，可立即重试」；被锁定时密码根本没有被比较。
+- **不计入本地凭据频控**（§2.4.3）：本地计数的语义是「IAM 判密码无效（401）」，对 423 计数会让本地冷却覆盖上游秒数，给出错误的等待时间。
+- 注销端点中，423 晚于业务阻断（`40921` 进行中订单 / `40922` 未结清账单）与频控判定，出现在密码二次确认阶段。
 
 ---
 
