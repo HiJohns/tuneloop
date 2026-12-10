@@ -1,13 +1,15 @@
-# build=1.0.1a3f61b7dedb # commit=1a3f61b7dedbf861c8f343778158f4f6f99c1fcf # dirty=false
-# ./services        |         ^
-# ./services ok  	tuneloop-backend/services	0.022s
-# ./services [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796917827155 hold_ms=2578
-# ./handlers [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s307-p307-1b36a6 wait_ms=206
-# ./handlers ok  	tuneloop-backend/handlers	6.603s
-# ./handlers [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796917839869 hold_ms=12519
-# ./middleware [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s307-p307-1b36a6 wait_ms=-118
+# build=1.0.d79d39ba93f4 # commit=d79d39ba93f4a1101ea06ccc018f6a0f1c624321 # dirty=false
+# ./services PASS
+# ./services ok  	tuneloop-backend/services	0.031s
+# ./services [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796932284338 hold_ms=3755
+# ./handlers PASS
+# ./handlers ok  	tuneloop-backend/handlers	14.397s
+# ./handlers [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796932307966 hold_ms=23257
+# ./middleware PASS
 # ./middleware ok  	tuneloop-backend/middleware	0.017s [no tests to run]
-# ./middleware [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796917841957 hold_ms=1772
+# ./middleware [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796932310225 hold_ms=2387
+# r10 selectors: services=TestFunctionalRole(Client|ReadBoundaries)3258 handlers=3258|_2405 middleware=^$
+# r10 _2405 executed and passed: 6
 BUILD_RC=0
 TEST_RC=0
 TEST_PKGS=3

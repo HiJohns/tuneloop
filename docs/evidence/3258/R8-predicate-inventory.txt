@@ -1,7 +1,8 @@
-# build=1.0.1a3f61b7dedb # commit=1a3f61b7dedbf861c8f343778158f4f6f99c1fcf # dirty=false
+# build=1.0.d79d39ba93f4 # commit=d79d39ba93f4a1101ea06ccc018f6a0f1c624321 # dirty=false
 # R8 --- PASS: TestMerchantTechnicianPredicateEntries3258 (0.92s)
 # R8 PASS
-# R8 ok  	tuneloop-backend/handlers	1.466s
+# R8 ok  	tuneloop-backend/handlers	1.531s
+# r8 includes TakeoverRepair assertions: merchant-level 200 / cross-merchant 403
 REQ_COMPLETE_MERCHANT_TECH_STATUS=200
 REQ_REQUOTE_MERCHANT_TECH_STATUS=200
 REQ_VIEW_MERCHANT_TECH=1
