@@ -32,12 +32,15 @@
 | 5 | `POST /api/admin/merchants/:id/invites`（`kind=merchant_staff`） | fn `merchant_staff` | 调用者 token / 服务身份 | `merchant_members(merchant_staff)` |
 
 实现单点：`backend/services/functional_roles.go`（`AssignFunctionalRoles` /
-`AssignFunctionalRolesWithToken` / `RemoveFunctionalRole` / `RemoveFunctionalRoleWithToken`）。
-handler 不得自拼 IAM `users/{id}/roles`（beaconiam 端点，非本仓路由）的 payload；非法输入（空 org、空 codes、
-非规范功能角色码）在发出 HTTP **之前** fail-closed。
+`AssignFunctionalRolesWithToken` / `RemoveFunctionalRole` / `RemoveFunctionalRoleWithToken`，
+以及只读的 `HasFunctionalRole`）。`AssignRoleTemplateToUserWithToken` 保留历史签名，但**委托**
+同一个请求构造点，不再自带 payload。handler 不得自拼 IAM `users/{id}/roles`（beaconiam 端点，
+非本仓路由）的 payload；非法输入（空 org、空 codes、非规范功能角色码）在发出 HTTP **之前** fail-closed。
 
 失败语义（三条链路一致）：**先 IAM、后本地**；IAM 失败 → 本地不写并返回 500；
-本地写失败 → 反向补偿已写入的能力并返回 500。禁止「有档案无能力 / 有能力无档案」的半态。
+本地写失败 → 反向补偿**本次新增**的能力并返回 500（写入前用 `HasFunctionalRole` 判定边界，
+用户此前已具备则不做回收）。禁止「有档案无能力 / 有能力无档案」的半态。
+回收是**幂等**的：beaconiam 对「本来就没分配」返回 404 `role not assigned`，按成功处理。
 
 ## 判定入口
 

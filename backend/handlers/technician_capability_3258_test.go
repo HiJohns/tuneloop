@@ -148,10 +148,18 @@ func (f *fakeTechIAM3258) handle(w http.ResponseWriter, r *http.Request) {
 			f.removeCalls++
 			f.writeCalls++
 			fail := f.failRemove
+			present := f.roles[userID][code]
 			f.mu.Unlock()
 			if fail {
 				w.WriteHeader(http.StatusForbidden)
 				_, _ = w.Write([]byte(`{"code":40300,"message":"forbidden"}`))
+				return
+			}
+			// 与 beaconiam RemoveRole 保持一致：能力本来就没分配 → 404 role not assigned。
+			// （旧 fake 恒 200，正是「停用不可幂等」缺陷未被证据发现的原因 —— audit R1 Bug 2。）
+			if !present {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"error":"role not assigned to user"}`))
 				return
 			}
 			f.mu.Lock()
@@ -180,6 +188,15 @@ func (f *fakeTechIAM3258) has(iamSub, code string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.roles[iamSub][strings.ToLower(code)]
+}
+
+// revoke 直接移除某能力（模拟「IAM 侧本来就没有该 fn」的存量账号，见 R3 幂等断言）。
+func (f *fakeTechIAM3258) revoke(iamSub, code string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.roles[iamSub] != nil {
+		delete(f.roles[iamSub], strings.ToLower(code))
+	}
 }
 
 func (f *fakeTechIAM3258) roleSet(iamSub string) []string {
@@ -417,6 +434,12 @@ func TestTechnicianStatusSync3258(t *testing.T) {
 	require.Equal(t, http.StatusOK, wActive.Code, "body=%s", wActive.Body.String())
 	assignAfterActive, _ := fx.iam.counts()
 	activeAssignCalls := assignAfterActive
+	// audit R1：旧断言只断言「停用后 role != repair_technician」，而 seed 的 role 本就是
+	// STAFF —— 恒真。先断言启用后镜像**确实**变成技师，停用断言才有意义。
+	var userAfterActive models.User
+	require.NoError(t, fx.db.Where("id = ?", user.ID).First(&userAfterActive).Error)
+	require.Equal(t, services.RoleRepairTechnician, userAfterActive.Role,
+		"启用后 users.role 镜像必须派生为技师")
 
 	// IAM 失败 → 本地 status 不变（先停用再注入失败，断言仍是 active）。
 	fx.iam.mu.Lock()
@@ -432,6 +455,21 @@ func TestTechnicianStatusSync3258(t *testing.T) {
 	if wFail.Code == http.StatusInternalServerError && afterFail.Status == "active" {
 		iamFailLocalUnchanged = 1
 	}
+
+	// audit R1 Bug 2：能力本就缺失时停用必须**幂等成功**（beaconiam RemoveRole 返回
+	// 404 `role not assigned` = 目标态已达成）。否则「测试1 / 鸿波」这类 fn 缺失账号
+	// 按存量纠偏 runbook 停用恒 500，纠偏交付物不可执行。
+	fx.iam.revoke(user.IAMSub, services.RoleRepairTechnician)
+	wIdempotent := setStatus(profile.ID, "inactive")
+	require.Equal(t, http.StatusOK, wIdempotent.Code,
+		"fn 已缺失时停用必须幂等成功，body=%s", wIdempotent.Body.String())
+	require.Equal(t, 20000, responseCode3258(t, wIdempotent))
+	var afterIdempotent models.TechnicianProfile
+	require.NoError(t, fx.db.Where("id = ?", profile.ID).First(&afterIdempotent).Error)
+	require.Equal(t, "inactive", afterIdempotent.Status, "幂等停用后本地 status 必须更新")
+	var userAfterIdempotent models.User
+	require.NoError(t, fx.db.Where("id = ?", user.ID).First(&userAfterIdempotent).Error)
+	require.NotEqual(t, services.RoleRepairTechnician, userAfterIdempotent.Role)
 
 	t.Logf("#3258 TECH_STATUS_INACTIVE_REMOVE_CALLS=%d", removeCalls)
 	t.Logf("#3258 TECH_STATUS_INACTIVE_FN_AFTER=%d", fnAfterInactive)

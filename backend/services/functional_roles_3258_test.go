@@ -46,6 +46,9 @@ type fakeRoleIAM3258 struct {
 	mu     sync.Mutex
 	server *httptest.Server
 	calls  []roleRequest3258
+	// deleteStatus/deleteBody 覆盖 DELETE 的响应（默认 0 → 200）。
+	deleteStatus int
+	deleteBody   string
 }
 
 func newFakeRoleIAM3258(t *testing.T) *fakeRoleIAM3258 {
@@ -97,8 +100,14 @@ func (f *fakeRoleIAM3258) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	f.mu.Lock()
 	f.calls = append(f.calls, rec)
+	deleteStatus, deleteBody := f.deleteStatus, f.deleteBody
 	f.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method == http.MethodDelete && deleteStatus != 0 {
+		w.WriteHeader(deleteStatus)
+		_, _ = w.Write([]byte(deleteBody))
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"code":20000}`))
 }
@@ -221,4 +230,21 @@ func TestFunctionalRoleClient3258(t *testing.T) {
 	assert.Equal(t, 1, bodyOrgID)
 	assert.Equal(t, 0, after-before)
 	assert.Equal(t, 1, removePathOK)
+
+	// 5) 回收幂等（audit R1 Bug 2）：beaconiam 对「本来就没分配」返回
+	//    404 `role not assigned to user` —— 目标态已达成，必须视为成功；
+	//    其它非 2xx 仍 fail-closed。
+	f.mu.Lock()
+	f.deleteStatus = http.StatusNotFound
+	f.deleteBody = `{"error":"role not assigned to user"}`
+	f.mu.Unlock()
+	require.NoError(t, RemoveFunctionalRole("user-svc-3258", functionalRoleOrg3258, RoleRepairTechnician),
+		"404 role not assigned 必须幂等成功")
+
+	f.mu.Lock()
+	f.deleteStatus = http.StatusForbidden
+	f.deleteBody = `{"error":"forbidden"}`
+	f.mu.Unlock()
+	require.Error(t, RemoveFunctionalRole("user-svc-3258", functionalRoleOrg3258, RoleRepairTechnician),
+		"其它非 2xx 必须 fail-closed")
 }

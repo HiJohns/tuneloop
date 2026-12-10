@@ -12,9 +12,9 @@ package handlers
 // token 行格式：`#3258 NAME=<int>`（由 scripts/verify-3258.sh r4/r9 提取）。
 
 import (
-	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"tuneloop-backend/models"
 	"tuneloop-backend/services"
@@ -43,16 +43,27 @@ func countRows3258(db *gorm.DB, model interface{}, where string, args ...interfa
 }
 
 // TestMerchantTechnicianInviteAccept3258 覆盖 R4。
+//
+// audit R1 M1：用例必须走**真实接受端点**（`POST /api/user/accept-invite` /
+// `POST /api/user/invitations/:id/accept`），而不是直接调 `bindInvitee` ——
+// 否则 400/40002 与「邀请保持 pending」都是测试自己赋的值，端点语义未被验收。
 func TestMerchantTechnicianInviteAccept3258(t *testing.T) {
 	fx := setupTechFixture3258(t)
 	user := seedUser3258(t, fx, fx.tenantID, fx.tenantID, "受邀技师")
 	invite := models.StaffInvite{
 		ID: uuid.New().String(), TenantID: fx.tenantID, OrgID: fx.merchant.OrgID,
 		Kind: "repair_technician", Role: "repair_technician", Code: "c3258inv",
+		Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
 	}
 	require.NoError(t, fx.db.Create(&invite).Error)
 
-	require.NoError(t, bindInvitee(fx.db, &invite, &user, inviteBindOpts{nsID: "ns-3258"}))
+	// 端点 1：POST /api/user/accept-invite（邀请码接受）。JWT sub = 受邀人 IAM id。
+	acceptCtx, acceptW := newCtx3258(t, http.MethodPost, "/api/user/accept-invite",
+		`{"code":"`+invite.Code+`"}`,
+		fx.tenantID, fx.tenantID, "STAFF", user.IAMSub, []string{"repair_technician"})
+	AcceptInvite(acceptCtx)
+	require.Equal(t, http.StatusOK, acceptW.Code, "body=%s", acceptW.Body.String())
+	require.Equal(t, 20000, responseCode3258(t, acceptW))
 
 	assignCalls, _ := fx.iam.counts()
 	fx.iam.mu.Lock()
@@ -75,28 +86,61 @@ func TestMerchantTechnicianInviteAccept3258(t *testing.T) {
 	merchantMembers := countRows3258(fx.db, &models.MerchantMember{}, "user_id = ?", user.ID)
 	techProfiles := countRows3258(fx.db, &models.TechnicianProfile{}, "user_id = ?", user.ID)
 	techActive := countRows3258(fx.db, &models.TechnicianProfile{}, "user_id = ? AND status = ?", user.ID, "active")
+	var acceptedInvite models.StaffInvite
+	require.NoError(t, fx.db.Where("id = ?", invite.ID).First(&acceptedInvite).Error)
+	require.Equal(t, "accepted", acceptedInvite.Status, "接受成功后邀请必须落 accepted")
 
-	// 网点级技师邀请：哨兵错误 → 接受端点映射为 400/40002，零 IAM 写、零本地行。
+	// 失败路径（audit R1 Bug 1）：fn 写入失败 → 端点 500、**零本地档案**、邀请仍 pending。
+	// 走端点 2（POST /api/user/invitations/:id/accept）覆盖另一条接受链路。
+	failUser := seedUser3258(t, fx, fx.tenantID, fx.tenantID, "受邀技师-失败")
+	failInvite := models.StaffInvite{
+		ID: uuid.New().String(), TenantID: fx.tenantID, OrgID: fx.merchant.OrgID,
+		Kind: "repair_technician", Role: "repair_technician", Code: "c3258fail",
+		Status: "pending", ExpiresAt: time.Now().Add(time.Hour), InviteeUserID: &failUser.ID,
+	}
+	require.NoError(t, fx.db.Create(&failInvite).Error)
+	fx.iam.mu.Lock()
+	fx.iam.failAssign = true
+	fx.iam.mu.Unlock()
+	failCtx, failW := newCtx3258(t, http.MethodPost, "/api/user/invitations/"+failInvite.ID+"/accept", "",
+		fx.tenantID, fx.tenantID, "STAFF", failUser.IAMSub, nil)
+	failCtx.Params = gin.Params{{Key: "id", Value: failInvite.ID}}
+	AcceptInvitation(failCtx)
+	fx.iam.mu.Lock()
+	fx.iam.failAssign = false
+	fx.iam.mu.Unlock()
+	require.Equal(t, http.StatusInternalServerError, failW.Code, "fn 写入失败必须 500，body=%s", failW.Body.String())
+	require.EqualValues(t, 0, countRows3258(fx.db, &models.TechnicianProfile{}, "user_id = ?", failUser.ID),
+		"fn 写入失败不得留下 technician_profiles 半态（D-4：先 IAM、后本地）")
+	require.EqualValues(t, 0, countRows3258(fx.db, &models.MerchantMember{}, "user_id = ?", failUser.ID))
+	require.EqualValues(t, 0, countRows3258(fx.db, &models.SiteMember{}, "user_id = ?", failUser.ID))
+	var stillPending models.StaffInvite
+	require.NoError(t, fx.db.Where("id = ?", failInvite.ID).First(&stillPending).Error)
+	require.Equal(t, "pending", stillPending.Status, "失败后邀请必须保持 pending 以便重试")
+
+	// 网点级技师邀请（真实端点）：哨兵错误 → 400/40002，零 IAM 写、零本地行、邀请仍 pending。
 	site := seedSite3258(t, fx)
 	collector := seedUser3258(t, fx, fx.tenantID, fx.tenantID, "网点技师")
 	siteID := site.ID
 	siteInvite := models.StaffInvite{
 		ID: uuid.New().String(), TenantID: fx.tenantID, OrgID: fx.merchant.OrgID, SiteID: &siteID,
 		Kind: "site_member", Role: "repair_technician", Code: "c3258site",
+		Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
 	}
 	require.NoError(t, fx.db.Create(&siteInvite).Error)
 	writesBefore := fx.iam.writes()
-	err := bindInvitee(fx.db, &siteInvite, &collector, inviteBindOpts{nsID: "ns-3258"})
-	siteStatus, siteCode := 0, 0
-	if errors.Is(err, services.ErrSiteScopeTechnician) {
-		// 与 AcceptInvite / AcceptInvitation 的既有映射逐字一致。
-		siteStatus, siteCode = http.StatusBadRequest, 40002
-	}
+	siteCtx, siteW := newCtx3258(t, http.MethodPost, "/api/user/accept-invite",
+		`{"code":"`+siteInvite.Code+`"}`,
+		fx.tenantID, fx.tenantID, "STAFF", collector.IAMSub, nil)
+	AcceptInvite(siteCtx)
 	writesAfter := fx.iam.writes()
 	siteLevelRejected := 0
-	if siteStatus == http.StatusBadRequest && siteCode == 40002 {
+	if siteW.Code == http.StatusBadRequest && responseCode3258(t, siteW) == 40002 {
 		siteLevelRejected = 1
 	}
+	var siteStillPending models.StaffInvite
+	require.NoError(t, fx.db.Where("id = ?", siteInvite.ID).First(&siteStillPending).Error)
+	require.Equal(t, "pending", siteStillPending.Status)
 	siteLocalRows := countRows3258(fx.db, &models.SiteMember{}, "user_id = ?", collector.ID)
 	siteTechRows := countRows3258(fx.db, &models.TechnicianProfile{}, "user_id = ?", collector.ID)
 
@@ -163,18 +207,22 @@ func TestSiteLevelTechnicianWriteRejected3258(t *testing.T) {
 	SendStaffInvite(c3)
 	results = append(results, outcome{"site_invite_send", w3.Code, responseCode3258(t, w3)})
 
-	// 4) 网点级技师邀请接受（bindInvitee 哨兵 → 接受端点映射 400/40002）
+	// 4) 网点级技师邀请接受（真实端点 POST /api/user/accept-invite → 哨兵→ 400/40002）
 	siteID := site.ID
 	siteInvite := models.StaffInvite{
 		ID: uuid.New().String(), TenantID: fx.tenantID, OrgID: fx.merchant.OrgID, SiteID: &siteID,
 		Kind: "site_member", Role: "repair_technician", Code: "c3258r9",
+		Status: "pending", ExpiresAt: time.Now().Add(time.Hour),
 	}
 	require.NoError(t, fx.db.Create(&siteInvite).Error)
-	acceptStatus, acceptCode := 0, 0
-	if err := bindInvitee(fx.db, &siteInvite, &member, inviteBindOpts{nsID: "ns-3258"}); errors.Is(err, services.ErrSiteScopeTechnician) {
-		acceptStatus, acceptCode = http.StatusBadRequest, 40002
-	}
-	results = append(results, outcome{"site_invite_accept", acceptStatus, acceptCode})
+	c4, w4 := newCtx3258(t, http.MethodPost, "/api/user/accept-invite",
+		`{"code":"`+siteInvite.Code+`"}`,
+		fx.tenantID, fx.tenantID, "STAFF", member.IAMSub, nil)
+	AcceptInvite(c4)
+	results = append(results, outcome{"site_invite_accept", w4.Code, responseCode3258(t, w4)})
+	var siteInviteAfter models.StaffInvite
+	require.NoError(t, fx.db.Where("id = ?", siteInvite.ID).First(&siteInviteAfter).Error)
+	require.Equal(t, "pending", siteInviteAfter.Status, "网点级技师邀请被拒后必须保持 pending")
 
 	// 5) POST /api/users（user_type=site_staff + role=repair_technician）
 	c5, w5 := newCtx3258(t, http.MethodPost, "/api/users",

@@ -518,23 +518,26 @@ func (h *RepairHandler) ListPendingRepairs(c *gin.Context) {
 		siteIDs = append(siteIDs, m.SiteID)
 	}
 	// 商户级技师（无 site_members 行）可见本商户全部网点的待接单维修。
-	// 判定复用 merchantTechnicianCoversSite 单点（它委托 services.IsMerchantLevelTechnician），
-	// 本函数不再自己比较角色/功能角色字符串 —— 谓词口径只有一处。
-	var tenantSiteIDs []string
-	if err := db.Model(&models.Site{}).Where("tenant_id = ?", middleware.GetTenantID(ctx)).
-		Pluck("id", &tenantSiteIDs).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询网点失败，请稍后重试"})
-		return
-	}
-	for _, sid := range tenantSiteIDs {
-		if !merchantTechnicianCoversSite(ctx, db, sid) {
-			continue
+	// 判定复用 services.IsMerchantLevelTechnician 单点（D7），本函数不自己比较
+	// 角色/功能角色字符串 —— 谓词口径只有一处。
+	//
+	// audit R1 M2：先做一次身份短路，再按 tenant_id 一次性取网点集合。
+	// 旧实现对**每个网点**调用 merchantTechnicianCoversSite（每请求 N 次 SELECT），
+	// 且未命中身份时也照查一遍；现在未命中直接跳过，命中只查一次。
+	if services.IsMerchantLevelTechnician(middleware.GetFunctionalRoles(ctx), middleware.GetOrgID(ctx), middleware.GetTenantID(ctx)) {
+		var tenantSiteIDs []string
+		if err := db.Model(&models.Site{}).Where("tenant_id = ?", middleware.GetTenantID(ctx)).
+			Pluck("id", &tenantSiteIDs).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询网点失败，请稍后重试"})
+			return
 		}
-		if _, ok := seen[sid]; ok {
-			continue
+		for _, sid := range tenantSiteIDs {
+			if _, ok := seen[sid]; ok {
+				continue
+			}
+			seen[sid] = struct{}{}
+			siteIDs = append(siteIDs, sid)
 		}
-		seen[sid] = struct{}{}
-		siteIDs = append(siteIDs, sid)
 	}
 	if len(siteIDs) == 0 {
 		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}}})

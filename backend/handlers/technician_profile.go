@@ -177,6 +177,35 @@ func (h *TechnicianProfileHandler) Options(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": list, "total": len(list)}})
 }
 
+// grantTechnicianCapabilityByToken 追加技师能力，并返回「本次是否新增」。
+//
+// 先读后写：`added` 是**失败补偿的边界**（#3258 audit R1 L1）——只有本次真正新增的
+// 能力才可以在本地落库失败时被回收；用户此前已具备该能力（跨路径预置）时回收会
+// 误删。读失败 → fail-closed 返回错误，不开始写入（否则无法判断补偿边界）。
+func grantTechnicianCapabilityByToken(token, iamSub, orgID string) (bool, error) {
+	had, err := services.HasFunctionalRole(iamSub, orgID, services.RoleRepairTechnician)
+	if err != nil {
+		return false, err
+	}
+	if err := services.AssignFunctionalRolesWithToken(token, iamSub, orgID, []string{services.RoleRepairTechnician}); err != nil {
+		return false, err
+	}
+	return !had, nil
+}
+
+// grantTechnicianCapabilityByService 同 grantTechnicianCapabilityByToken，但走服务身份
+// （邀请接受链路：受邀人本人 token 无 AssignRoles 权限，见 beaconiam#526）。
+func grantTechnicianCapabilityByService(iamSub, orgID string) (bool, error) {
+	had, err := services.HasFunctionalRole(iamSub, orgID, services.RoleRepairTechnician)
+	if err != nil {
+		return false, err
+	}
+	if err := services.AssignFunctionalRoles(iamSub, orgID, []string{services.RoleRepairTechnician}); err != nil {
+		return false, err
+	}
+	return !had, nil
+}
+
 // Create POST /api/technician-profiles（管理端）
 func (h *TechnicianProfileHandler) Create(c *gin.Context) {
 	var body struct {
@@ -229,9 +258,10 @@ func (h *TechnicianProfileHandler) Create(c *gin.Context) {
 	// #3258 D-2：先写 IAM 功能角色（调用者是持 member:invite 的商户管理员，token 满足
 	// beaconiam AssignRoles 的 OWNER/ADMIN 要求），再落本地档案 —— 顺序不可交换：
 	// 先落本地会出现「本地有档案、IAM 无能力」的半态（技师工作台/跨网点接手不生效）。
-	// 本地写失败 → 反向补偿已写入的能力，不留半态。
+	// 本地写失败 → 反向补偿**本次新增**的能力，不留半态（audit R1 L1：已具备则不回收）。
 	callerToken := services.ExtractUserToken(c)
-	if err := services.AssignFunctionalRolesWithToken(callerToken, u.IAMSub, profileTenant, []string{services.RoleRepairTechnician}); err != nil {
+	addedCapability, err := grantTechnicianCapabilityByToken(callerToken, u.IAMSub, profileTenant)
+	if err != nil {
 		log.Printf("[TechnicianProfile.Create] assign functional role failed user=%s org=%s: %v", u.IAMSub, profileTenant, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "授予维修师权限失败，请稍后重试"})
 		return
@@ -243,8 +273,10 @@ func (h *TechnicianProfileHandler) Create(c *gin.Context) {
 	}
 	if err := db.Create(&p).Error; err != nil {
 		log.Printf("[TechnicianProfile.Create] failed: %v", err)
-		if rbErr := services.RemoveFunctionalRoleWithToken(callerToken, u.IAMSub, profileTenant, services.RoleRepairTechnician); rbErr != nil {
-			log.Printf("[TechnicianProfile.Create] rollback functional role failed user=%s: %v", u.IAMSub, rbErr)
+		if addedCapability {
+			if rbErr := services.RemoveFunctionalRoleWithToken(callerToken, u.IAMSub, profileTenant, services.RoleRepairTechnician); rbErr != nil {
+				log.Printf("[TechnicianProfile.Create] rollback functional role failed user=%s: %v", u.IAMSub, rbErr)
+			}
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create technician profile"})
 		return

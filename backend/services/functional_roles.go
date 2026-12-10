@@ -15,10 +15,13 @@ package services
 //	POST   /api/v1/users/{id}/roles            body {"role_ids":[…],"org_id":"…"}
 //	DELETE /api/v1/users/{id}/roles/{code}?org_id=…
 //
-// handler 不得自拼 payload：所有写入口复用本文件的四个函数。
+// handler 不得自拼 payload：所有写入口复用本文件的函数。
 //
 // fail-closed：orgID 为空、codes 为空、任一 code 不是规范功能角色码
 // （KnownRoleCode）→ 返回错误且**零 HTTP**（不发请求）。
+//
+// 幂等：回收时 beaconiam 的 404 `role not assigned` 视为成功（目标态已达成）；
+// 读取侧 `HasFunctionalRole` 提供「本次写入是否新增能力」的判定（失败补偿边界）。
 
 import (
 	"fmt"
@@ -113,6 +116,47 @@ func RemoveFunctionalRoleWithToken(token, userID, orgID, code string) error {
 	return NewIAMClient().removeFunctionalRole(token, userID, orgID, code)
 }
 
+// FunctionalRolesOf 返回用户在 orgID 关系上的**功能角色集合**（服务身份只读）。
+//
+// 用途：写入/补偿的边界判定（#3258 audit R1 L1 / Bug 1）。调用方必须先知道
+// 「目标能力此前是否已存在」，否则失败补偿会误删跨路径预置的能力。
+// 关系不存在（用户不在该 org）→ 返回空集合，不是错误。
+func FunctionalRolesOf(userID, orgID string) ([]string, error) {
+	userID = strings.TrimSpace(userID)
+	orgID = strings.TrimSpace(orgID)
+	if userID == "" || orgID == "" {
+		return nil, fmt.Errorf("functional role read: user id and org id are required")
+	}
+	relations, err := NewIAMClient().GetUserRelations(userID)
+	if err != nil {
+		return nil, fmt.Errorf("functional role read: %w", err)
+	}
+	for _, rel := range relations {
+		if strings.TrimSpace(rel.OrgID) == orgID {
+			return rel.FunctionalRoles, nil
+		}
+	}
+	return nil, nil
+}
+
+// HasFunctionalRole 报告用户在 orgID 关系上是否已具备 code。
+//
+// 读失败返回 error（调用方 fail-closed：无法判定补偿边界时不得开始写入，
+// 否则可能删掉用户本来就有的能力）。不存在的组织/关系视为「未具备」。
+func HasFunctionalRole(userID, orgID, code string) (bool, error) {
+	roles, err := FunctionalRolesOf(userID, orgID)
+	if err != nil {
+		return false, err
+	}
+	code = strings.TrimSpace(code)
+	for _, r := range roles {
+		if strings.EqualFold(strings.TrimSpace(r), code) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // assignFunctionalRoles 是 POST /users/{id}/roles 的唯一请求构造点。
 // token 为空 → 服务身份通道；否则用调用者身份通道。
 func (c *IAMClient) assignFunctionalRoles(token, userID, orgID string, codes []string) error {
@@ -141,6 +185,8 @@ func (c *IAMClient) assignFunctionalRoles(token, userID, orgID string, codes []s
 }
 
 // removeFunctionalRole 是 DELETE /users/{id}/roles/{code}?org_id=… 的唯一构造点。
+// 幂等：beaconiam 对「本来就没有该能力」返回 404 `role not assigned to user`，
+// 与「已删除」等价，按成功处理（见 functions 头注释）。
 func (c *IAMClient) removeFunctionalRole(token, userID, orgID, code string) error {
 	path := functionalRoleCodePath(userID, orgID, code)
 	var (
@@ -155,6 +201,14 @@ func (c *IAMClient) removeFunctionalRole(token, userID, orgID, code string) erro
 	}
 	if err != nil {
 		return fmt.Errorf("RemoveFunctionalRole request failed: %w", err)
+	}
+	// beaconiam RemoveRole 在「该能力本来就没分配」时返回 404 `role not assigned to user`
+	// （permission_handler.go RemoveRole）。回收的语义是「确保能力不存在」，因此该响应
+	// 视为**成功**——否则停用操作不可幂等（重复停用恒 500），存量纠偏 runbook 里
+	// 「fn 已缺失的账号」也永远停不掉（#3258 audit R1 Bug 2）。
+	// 其它非 2xx 仍 fail-closed。
+	if statusCode == http.StatusNotFound && strings.Contains(strings.ToLower(string(respBody)), "role not assigned") {
+		return nil
 	}
 	if statusCode != http.StatusOK && statusCode != http.StatusNoContent {
 		return fmt.Errorf("RemoveFunctionalRole returned status %d: %s", statusCode, string(respBody))

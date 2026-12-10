@@ -433,18 +433,33 @@ func bindInvitee(db *gorm.DB, invite *models.StaffInvite, user *models.User, opt
 				return fmt.Errorf("iam bind (merchant): %w", err)
 			}
 		}
-		// #2405：商户级邀请接受后必须落本地成员/档案（此前只做 IAM bind）。
-		if err := ensureMerchantInviteRows(db, invite, user); err != nil {
-			return err
-		}
 		// #3258 D-4：技师邀请的能力由**服务身份**写 fn repair_technician（受邀人本人
-		// token 无 AssignRoles 权限；beaconiam#526 放开本命名空间的 CLIENT）。写入失败
-		// 必须返回错误 → 接受端点 500、邀请保持 pending，不产生「有档案无能力」半态。
+		// token 无 AssignRoles 权限；beaconiam#526 放开本命名空间的 CLIENT）。
+		//
+		// audit R1 Bug 1：顺序必须是**先 IAM 能力、后本地档案**（与 D-2 同构）。
+		// 旧顺序先建 `technician_profiles(active)` 再写 fn，fn 失败时留下
+		// 「有档案无能力」半态：人员列表显示技师、镜像派生 users.role=repair_technician，
+		// 而 IAM 无任何技师能力（用户是技师但什么都做不了），且邀请仍 pending。
+		// 写入失败必须返回错误 → 接受端点 500、邀请保持 pending。
 		if services.ContainsTechnicianRole(normalizeRole(invite.Role), nil) {
-			if err := services.AssignFunctionalRoles(user.IAMSub, invite.OrgID, []string{services.RoleRepairTechnician}); err != nil {
-				return fmt.Errorf("assign technician functional role: %w", err)
+			added, gerr := grantTechnicianCapabilityByService(user.IAMSub, invite.OrgID)
+			if gerr != nil {
+				return fmt.Errorf("assign technician functional role: %w", gerr)
+			}
+			if err := ensureMerchantInviteRows(db, invite, user); err != nil {
+				// 本地落行失败 → 反向回收**本次**写入的能力，不留「有能力无档案」半态。
+				// added=false（此前已具备）时不回收，避免误删跨路径预置能力（audit R1 L1）。
+				if added {
+					if rerr := services.RemoveFunctionalRole(user.IAMSub, invite.OrgID, services.RoleRepairTechnician); rerr != nil {
+						log.Printf("[bindInvitee] technician capability rollback failed user=%s org=%s: %v", user.IAMSub, invite.OrgID, rerr)
+					}
+				}
+				return err
 			}
 			return nil
+		}
+		if err := ensureMerchantInviteRows(db, invite, user); err != nil {
+			return err
 		}
 		return assignInviteRoleTemplate(iamClient, invite, user, opts)
 	}
