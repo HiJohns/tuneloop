@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3254 — fix(reconcile): cron 兜底路径未导出 env，夜间对账恒失败（MISSING_ENV → exit 2）
 Checks-Index: v1
@@ -9,6 +9,32 @@ Checks-Index: v1
 > - `contract-check`：本单不改 API / 模型 / 枚举 / 迁移 / 后端代码，只改运行器 env 加载与文档，按内联最小步骤核对（Decision Lock D-6）。
 > - `external-api-check`：不新增外部 API；运行器仍只调用 `gh`（已有）与只读对账脚本（已有），子进程 env 变更只影响既有调用，见 D-2。
 > - light 边界：只读 `gh issue view` / `git show|log|status` / `grep` / `sed` / `ls`；未跑测试、未跑全量 pre-ready、未创建 worktree。证据由 `/work` 在 heavy worker 生成。
+
+## Rev 2 变更（相对 Rev 1）
+
+- **唯一验收变更**：`## Verification Matrix` 的「变更点」列首 token 由 `D1` / `D3` / `D1/D3` / `D6` / 无编号 改为与 `### Evidence Contract` 行 ID 一致的 `R1`…`R7`；行文描述逐字保留。
+- **原因（plan gap，Issue 评论 #2）**：`matrix_parser.sh --mode rows` 以首列首个 token 作为矩阵行键；`render-report.sh` 的 `normalize_row_id` 同样取 `awk '{print $1}'`，再用该键到 `evidence.json` 的 `rows[].id` 查状态。Rev 1 的 `D1` / `D3` / `D1/D3` / `D6` / 无编号行都查不到 → Work Summary 的 `### Matrix n/n` 逐行渲染 `MISSING` → `pre-ready-check.sh` **P2** 判 `row has no status cell`。这是**验收映射缺陷**，不是实现缺陷。
+- Rev 1 首列键不唯一：`D1` 出现 **3 次**（`D1 cron 路径 env 导出`、`D1 红态对照`、`D1 负例`），另有 `D3`、`D1/D3`、`D6`、无编号行。本次 7 行分别落 `R1`–`R7`，与合同行 1:1，键唯一。
+- 除首列键名与本 Rev 2 小节外，`现状核对` / `变更设计` / `语义变更` / `Bug Reflection Matrix` / `G0 Golden Acceptance` / `Evidence Contract` / `Artifact Provenance` / `Input Truth` / `Decision Lock` / `Out of Scope` / `Files` / `Workload` / `Dependencies` **逐字不变**（含 Rev 1 的历史基线 `origin/main` = `e45753bd2`；`## 变更设计` 内 `D1`…`D6` 是设计决策编号，与 Decision Lock 的 `D-1`…`D-8` 对应，不参与矩阵/合同行键）。
+- `evidence.json` 的 `rows[].id` 本就是 `R1`…`R7` 且 7 行全 `pass=true`；7 个证据产物（`docs/evidence/3254/R1..R7-*.txt`）**无需重做**，实现代码（`scripts/reconcile-user-cache-cron.sh`、`scripts/tests/test_reconcile_user_cache_cron_3254.sh`、`docs/ops/user-cache-reconcile.md`）**无需再改**。
+
+### Rev 2 计划缺口核对（只读，2026-12-11）
+
+| 事实 | 位置 | 本轮复核 |
+|---|---|---|
+| 矩阵行键取首列首个 token | `~/.config/opencode/scripts/matrix_parser.sh`（`--mode rows`） | 对 Rev 1 快照实跑输出 7 行，首行 = `D1 cron 路径 env 导出（dry-run 与实跑）`（无 `R` 前缀），与评论 #2 一致 |
+| 渲染器按同一键查 `evidence.json` | `~/.config/opencode/scripts/render-report.sh:129-148`（`row_status` / `normalize_row_id`） | `normalize_row_id` = `awk '{print $1}'` → `D1` 命中 3 行、`D3`/`D1/D3`/`D6` 各 1 行、最后一行为中文首字；`D1`–`D6` 在 `rows[].id` 中均不存在 → `MISSING` |
+| 合同行 ID 为 `R1`…`R7` | `origin/issue-3254:docs/evidence/3254/evidence.json` | `rows[].id` = `R1`…`R7`，全部 `pass=true`；`plan_sha256` = `ba550369…`（= `sha256(Rev 1 plan.md)`） |
+| P2 只认 `PASS`/`N/A`/`RISK` | `~/.config/opencode/scripts/pre-ready-check.sh:502-606` | `MISSING` 落 `missing="row has no status cell"` → `fail P2`（与评论 #2 的 gate 结果一致） |
+| 矩阵 ↔ 合同当前已 1:1 | Rev 1 `## Verification Matrix`（7 行） vs `### Evidence Contract`（7 行） | 7:7，仅行键命名不一致；改键不改行数、不改证据 |
+
+### /work 续做清单（本轮只需这些，不重做实现与产物）
+
+1. `bash ~/.config/opencode/scripts/plan-source.sh --issue 3254 --fresh` → 预期 `E_PLAN_STALE`；按 `REFRESH:` 用**本评论**覆盖 `docs/evidence/3254/plan.md`（评论正文即快照，逐字写入）。
+2. 把 `docs/evidence/3254/evidence.json` 的 `plan_sha256` 更新为刷新后 `plan.md` 的 `sha256`（`pre-ready` P12 的 `plan_sha256 mismatch` 与 `plan-source.sh` 四源一致都以此为准）；`rows` / `assert` / `expected` / `artifacts` / `negative_result` / `build` / `commit` 一律不动。
+3. 用 `render-report.sh` 重渲染 Work Summary：矩阵行键变为 `R1`…`R7` → 全部 `PASS`（禁止手写 `### Matrix n/n`）。
+4. 重跑 gate 产出 `docs/evidence/3254/pre-ready-3254.json`：其 `plan_sha256` 必须等于刷新后的 `plan.md` sha；`gate-reuse.sh` 对本单判 `PLAN_CHANGED`（不可复用旧报告）。
+5. 证据产物与实现文件**不改**；若 `pre-ready` P20/P12 提示证据须重生成，才按 `### Evidence Contract` 原命令重跑对应行。
 
 ## 现状核对（只读）
 
@@ -116,13 +142,13 @@ fi
 
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） |
 |---|---|---|---|---|---|---|
-| D1 cron 路径 env 导出（dry-run 与实跑） | `scripts/reconcile-user-cache-cron.sh`、`scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `bash scripts/tests/test_reconcile_user_cache_cron_3254.sh r1` | 沙箱 `HOME` 有完整 `reconcile.env`，父进程不导出库名 | linux bash | dry-run 与实跑均 `RESULT: PASS`、`GH_CALLS=0`；子进程 probe 含 env 文件值且文件值覆盖继承值 | R1 |
-| D1 红态对照（修复前版本必须失败） | `scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `..._3254.sh r2` | 同一场景跑 `git show <BASE_REF>` 取出的修复前运行器 | linux bash | `exit 2`、`RESULT: FAIL`、子进程 probe 不存在 | R2 |
-| D1 负例（不得静默放行） | `scripts/reconcile-user-cache-cron.sh` | `..._3254.sh r3` | ① 无 env 文件 ② 只有 IAM 库名 ③ 子进程失败（模拟库不可达） ④ `--date ""` ⑤ env 文件 `DRY_RUN=1` | linux bash | ①② 仍 `MISSING_ENV=<name>` + exit 2；③ 建失败单 `FAILURE_ISSUE=777` + `RESULT: FAIL` + exit 2；④ `MISSING_ENV=date` + exit 2；⑤ 仍实跑（`DRY_RUN=0` 并落归档） | R3 |
-| D3 env 先于默认日期求值 | `scripts/reconcile-user-cache-cron.sh`、`scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `..._3254.sh r4` | 父进程 `env -u TZ`，env 文件 `TZ=UTC`，fake `date` 按 TZ 返回不同日期 | linux bash | `RECONCILE_DATE=2030-01-01`（env `TZ` 生效）、子进程 `TZ=UTC`、`RESULT: PASS` | R4 |
-| D1/D3 调度契约不变 | `scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `..._3254.sh r5`（内部对安装器 `--print --backend systemd` 与 `--print --backend cron` 做静态断言，不写文件） | 安装器 `--print` 两种后端 | linux bash | unit 仍只有 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`、无密钥字面量；cron 行仍无内联 env 与 `set -a`；`ExecStart` 不含 `--apply` | R5 |
-| D6 文档口径 | `docs/ops/user-cache-reconcile.md` | `..._3254.sh r6` | 静态断言 | 文档 | 含「运行器自行加载并导出」；手工复跑不再要求 `set -a`（旧口径 0 处）；unit `EnvironmentFile=` 与 `TZ` 口径仍在 | R6 |
-| 无回归（#2625 / #2631 既有 harness） | `scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `..._3254.sh r7`（内部调用既有 #2625 r2 与 #2631 h1，两份文件逐字未改） | 既有 harness 复跑 | linux bash | `r2` 与 `h1` 均 `TEST_EXIT=0`；`H1_RUN1_ESCALATED=1` 且同日重跑 0 评论 | R7 |
+| R1 cron 路径 env 导出（dry-run 与实跑） | `scripts/reconcile-user-cache-cron.sh`、`scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `bash scripts/tests/test_reconcile_user_cache_cron_3254.sh r1` | 沙箱 `HOME` 有完整 `reconcile.env`，父进程不导出库名 | linux bash | dry-run 与实跑均 `RESULT: PASS`、`GH_CALLS=0`；子进程 probe 含 env 文件值且文件值覆盖继承值 | R1 |
+| R2 红态对照（修复前版本必须失败） | `scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `..._3254.sh r2` | 同一场景跑 `git show <BASE_REF>` 取出的修复前运行器 | linux bash | `exit 2`、`RESULT: FAIL`、子进程 probe 不存在 | R2 |
+| R3 负例（不得静默放行） | `scripts/reconcile-user-cache-cron.sh` | `..._3254.sh r3` | ① 无 env 文件 ② 只有 IAM 库名 ③ 子进程失败（模拟库不可达） ④ `--date ""` ⑤ env 文件 `DRY_RUN=1` | linux bash | ①② 仍 `MISSING_ENV=<name>` + exit 2；③ 建失败单 `FAILURE_ISSUE=777` + `RESULT: FAIL` + exit 2；④ `MISSING_ENV=date` + exit 2；⑤ 仍实跑（`DRY_RUN=0` 并落归档） | R3 |
+| R4 env 先于默认日期求值 | `scripts/reconcile-user-cache-cron.sh`、`scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `..._3254.sh r4` | 父进程 `env -u TZ`，env 文件 `TZ=UTC`，fake `date` 按 TZ 返回不同日期 | linux bash | `RECONCILE_DATE=2030-01-01`（env `TZ` 生效）、子进程 `TZ=UTC`、`RESULT: PASS` | R4 |
+| R5 调度契约不变 | `scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `..._3254.sh r5`（内部对安装器 `--print --backend systemd` 与 `--print --backend cron` 做静态断言，不写文件） | 安装器 `--print` 两种后端 | linux bash | unit 仍只有 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`、无密钥字面量；cron 行仍无内联 env 与 `set -a`；`ExecStart` 不含 `--apply` | R5 |
+| R6 文档口径 | `docs/ops/user-cache-reconcile.md` | `..._3254.sh r6` | 静态断言 | 文档 | 含「运行器自行加载并导出」；手工复跑不再要求 `set -a`（旧口径 0 处）；unit `EnvironmentFile=` 与 `TZ` 口径仍在 | R6 |
+| R7 无回归（#2625 / #2631 既有 harness） | `scripts/tests/test_reconcile_user_cache_cron_3254.sh` | `..._3254.sh r7`（内部调用既有 #2625 r2 与 #2631 h1，两份文件逐字未改） | 既有 harness 复跑 | linux bash | `r2` 与 `h1` 均 `TEST_EXIT=0`；`H1_RUN1_ESCALATED=1` 且同日重跑 0 评论 | R7 |
 
 ## G0 Golden Acceptance
 
@@ -246,4 +272,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - none
 
 *Model: deepseek/flash*
+
 
