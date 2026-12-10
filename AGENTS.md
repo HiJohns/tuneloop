@@ -954,6 +954,7 @@ ssh cadenza
 - 本地 Windows 开发机不参与部署链路（无 SSH 通道、无 Linux 构建环境）
 - 构建服务器（SSH 别名 `opencode`）是唯一可执行 `make release` 的环境
 - `/opt/tuneloop/apps/tuneloop/` 内的 `service`/`www`/`mobile`/`database` 为指向版本快照的软链接
+- **⚠️ deployment 脚本的主机副本需手动同步**：cadenza 实际执行的是 host-local 副本 `/opt/flow/deploy.sh`（预生产 `download.sh` 与生产 `release.sh` 共用同一份），repo 里 `scripts/cadenza/deploy.sh` 的改动**不会自动生效**，必须 `scp` 覆盖并核对两侧 `md5sum` + `wc -l`（#3288 实测主机副本 176 行，缺 #2105 属主块 → 修复静默失效）。运行期目录属主契约（`$TARGET_DIR` / `tmp` / `debug` = `deploy:deploy 755`）与主机纠偏命令见 `docs/ops/cadenza-deploy-runtime-dirs.md`。
 - **严禁**直接在生产服修改代码或运行 `go build`。所有变更必须先通过 Git → 构建打包 → 生产部署流程。
 - **⚠️ 结构变化必须伴随迁移逻辑**（教训：#483 wx_user_bindings 新增表未迁移旧 `users.wx_openid` → 生产所有旧绑定用户微信登录 `wx_user_not_found`）。判断标准：合并前 `git diff` 涉及任何表/字段（含 AutoMigrate 模型、SQL 迁移、结构相关 DDL）时，必须同时提供迁移/回填方案，并在预生产执行 + 幂等重启验证。完整发布检查见 `docs/release-checklist.md`。
 - **⚠️ 模型变更必须配 migration + 启动校验兜底**（#1716/#1715 教训）：新增/修改 `backend/models/*.go` 的持久化模型时，必须同步提供对应 migration SQL（up/down）；启动时 `validateDatabaseSchema` 会校验**全部持久化模型表存在**（缺失即 FATAL 拒绝启动），模型表必须加入 `modelsToValidate` 清单（非豁免模型）。豁免模型（无表/废弃）仅限 `confirmation_sessions` / `labels` / `damage_assessments`。对齐 opencode `/review` 的 `db-migration-check`（M1 迁移存在 / M2 启动执行 fail-fast / M3 校验覆盖 / M4 预生产验证）。
