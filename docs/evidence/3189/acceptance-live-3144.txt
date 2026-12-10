@@ -1,0 +1,22 @@
+# #3189 预生产 live 验收（2026-12-10，testPlan #3144）
+# 夹具：一次性账号 QA3189（phone 13900003219，local=5894bb3e…，iam_sub=4f7f2e07…）
+# 中转网点：c0577bef-f7b6-437c-99ed-047c474b2839（org 5ea40091…）
+
+## 1. 添加成员（fixture）
+POST /api/admin/transit-sites/c0577bef…/members
+{"user_id":"5894bb3e…","role":"site_member"}
+-> HTTP 200/20000；site_members 行存在；IAM user_org_relations(4f7f2e07…, 5ea40091…) = STAFF active
+
+## 2. 移除成员（被测路径）
+DELETE /api/admin/transit-sites/c0577bef…/members/5894bb3e…
+-> HTTP 200 {"code":20000,"message":"removed"}
+
+本地 site_members: 0 rows
+IAM user_org_relations(4f7f2e07…, 5ea40091…): is_active=false（不再 active）
+日志：
+[RemoveTransitSiteMember] IAM unbind: local=5894bb3e-29fc-41c5-8643-d7aca56b9e31 \
+  iam=4f7f2e07-6e76-49ae-8244-ffe05a0bfbb0 org=5ea40091-abbd-4470-8b50-4a38c948b3d3
+
+## 3. 清理
+账号注销 200/20000（token_revoked=true）；IAM purge 成功；本地行 status=deleted。
+RESULT: PASS

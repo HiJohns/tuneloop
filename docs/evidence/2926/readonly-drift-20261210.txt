@@ -1,0 +1,23 @@
+# #2926 只读核对（2026-12-10，预生产 tuneloop_pre_snapshot）
+# 原验收口径（issue 描述）：merchant_members.role ∈ {site_member,site_admin}
+#   且 users.role='merchant_staff' 的「商户影子行」实测 3 行。
+
+## 原口径复跑
+select count(*) ... -> 0 rows
+（该形态在当前快照已不存在；可能已被 #2927 apply 或快照重建清理）
+
+## 当前实际漂移（merchant_members.role=site_member 且 users.role <> 'site_member'）
+user_id | merchant_id | mm_role | user_role | iam_sub | status | id==iam_sub
+7f8085be-3829-4c36-8970-6a6a35670c2f | 060bb8cf-8794-4eb3-af92-1416d5453f92 | site_member | repair_technician | 8278bc17-3153-4466-814e-934db3cce3ab | active | f
+873c13d9-ee7b-4ac8-9bf6-979fe846bd6a | 060bb8cf-8794-4eb3-af92-1416d5453f92 | site_member | repair_technician | 6025663a-1cfb-4363-8a36-52ebbe2b6534 | deleted | f
+8e880033-0359-4f78-9b7c-f0aea54bae60 | 3911392b-fdb9-4658-a1b0-8b41293718e3 | site_member | site_admin | f42c8130-3788-4295-8e52-650011a8641c | active | f
+df016bf8-35bd-4e07-8f82-6d1f2e8c74e5 | 3911392b-fdb9-4658-a1b0-8b41293718e3 | site_member | site_admin | 98d1fbe0-155b-4940-b0fe-a01af4914e37 | active | f
+
+其他分布（merchant_members × users.role）：
+site_member|site_admin=2 / site_member|repair_technician=2 / site_member|site_member=1
+merchant_members 总量：merchant_staff 6 / merchant_admin 5 / site_member 5 / repair_technician 1
+=> 原「3 行 merchant_staff」形态已不可复现；当前漂移形态为 4 条 active（另 1 条 deleted）。
+
+## 待 Owner 裁定
+1) 是否回填（将 users.role 与 merchant_members.role 对齐），或按影子行处理不回填；
+2) 若回填，执行语句与回执另附（当前未执行任何写操作）。

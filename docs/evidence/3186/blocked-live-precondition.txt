@@ -1,0 +1,28 @@
+# #3186 live 验收：前置条件不可满足（2026-12-10，预生产）
+
+## 目标
+用 users.id != iam_sub 的账号完成一次 `action_type=merchant_admin` 确认，
+验证 bind / customer-permissions / 回滚 unbind 全部落在 iam_sub。
+
+## 前置探测
+1. 现有 merchant 根组织均有 1 个 active OWNER：
+   - bd6bfa4b（卡丹萨）owners=1
+   - bfce6c6d（cadenza）owners=1
+   - 3cfa99da（tuneloop）owners=1
+2. `toIAMRole("merchant_admin")` = OWNER（#2540 D4）；beaconiam 对已有 OWNER 的组织
+   拒绝第二个 OWNER：`organization already has an owner; use POST /organizations/:id/transfer-ownership`
+   （`internal/handler/org_handler.go` ensureSingleOwner）。
+3. 自注册账号 tenant 全零；`POST /sites/:id/members` 直接绑定被 40911 跨商户守卫拒绝；
+   经站点 `new_users` 创建的账号 id==iam_sub（不满足本单条件）。
+4. 站点 `ApplySiteMembership` / 邀请接受会把账号绑定到商户，但随后 confirm 仍会撞上
+   「已有 OWNER」→ 无法在不转移所有权/不新建商户的前提下完成 merchant_admin 确认。
+
+## 结论
+**BLOCKED（live 前置不可满足）**。代码路径已由 #3176 的离线证据覆盖：
+- R1：确认流 bind/perm 主体 SUB=1 / LOCAL=0；
+- R2：失败回滚 unbind SUB=1 / LOCAL=0；
+- R4：id==iam_sub 与 iam_sub 为空回退均回归。
+
+## 可选解法（需 Owner 决定）
+A. 授权新建一个一次性 merchant（新 org 无 OWNER）+ 一次性账号，确认后清理（org/merchant/user 全删）；
+B. 接受 #3176 离线证据，将本 ops-followup 关闭（标注 live 前置不可满足）。
