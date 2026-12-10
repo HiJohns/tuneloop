@@ -132,12 +132,12 @@ type siteOwnerFixture3255 struct {
 	mainSiteID  string // 有 IAM org：owner 目标与普通目标
 	plainSiteID string // 无 IAM org：普通成员改/删回归
 
-	ownerUserID   string
-	ownerSub      string
-	plainUserID   string
-	plainSub      string
-	lookupUserID  string
-	lookupSub     string
+	ownerUserID  string
+	ownerSub     string
+	plainUserID  string
+	plainSub     string
+	lookupUserID string
+	lookupSub    string
 }
 
 func seedSiteOwnerFixture3255(t *testing.T) siteOwnerFixture3255 {
@@ -283,6 +283,22 @@ func TestSiteOwnerGuard3255(t *testing.T) {
 	removeRowErr := database.GetDB().
 		Where("site_id = ? AND user_id = ?", f.mainSiteID, f.ownerUserID).First(&ownerRowAfter).Error
 
+	var ownerRowFinal models.SiteMember
+	finalRowErr := database.GetDB().
+		Where("site_id = ? AND user_id = ?", f.mainSiteID, f.ownerUserID).First(&ownerRowFinal).Error
+
+	// 先 log token、后断言（#3255 D7）：缺陷版（R2.patch 守卫恒 true）运行时
+	// 仍会产出 NEG_ 前缀的实测 token。
+	t.Logf("SITE_UPDATE_OWNER_STATUS=%d", wUpdateOwner.Code)
+	t.Logf("SITE_UPDATE_OWNER_CODE=%d", respUpdateOwner.Code)
+	t.Logf("SITE_UPDATE_OWNER_MSG_OK=%d", tokenBool3255(respUpdateOwner.Message == siteOwnerGuardMessage))
+	t.Logf("SITE_UPDATE_OWNER_IAM_WRITES=%d", writesAfterOwnerUpdate-writesAtStart)
+	t.Logf("SITE_UPDATE_OWNER_LOCAL_UNCHANGED=%d", tokenBool3255(finalRowErr == nil && ownerRowFinal.Role == "site_admin"))
+	t.Logf("SITE_REMOVE_OWNER_STATUS=%d", wRemoveOwner.Code)
+	t.Logf("SITE_REMOVE_OWNER_IAM_UNBIND=%d", unbindAfterRemove-unbindBeforeRemove)
+	t.Logf("SITE_REMOVE_OWNER_LOCAL_UNCHANGED=%d", tokenBool3255(removeRowErr == nil))
+	t.Logf("SITE_OWNER_LOOKUP_SKIPPED_FOR_NON_ADMIN=%d", tokenBool3255(lookupCount == 0))
+
 	require.Equal(t, http.StatusForbidden, wUpdateOwner.Code, wUpdateOwner.Body.String())
 	assert.Equal(t, 40303, respUpdateOwner.Code)
 	assert.Equal(t, siteOwnerGuardMessage, respUpdateOwner.Message)
@@ -295,21 +311,8 @@ func TestSiteOwnerGuard3255(t *testing.T) {
 	assert.Equal(t, siteOwnerGuardMessage, respRemoveOwner.Message)
 	assert.Equal(t, writesBeforeRemove, writesAfterRemove, "OWNER 删除不得产生 IAM 写")
 	require.NoError(t, removeRowErr, "OWNER 本地行不得被删")
-
-	var ownerRowFinal models.SiteMember
-	require.NoError(t, database.GetDB().
-		Where("site_id = ? AND user_id = ?", f.mainSiteID, f.ownerUserID).First(&ownerRowFinal).Error)
+	require.NoError(t, finalRowErr, "OWNER 本地行必须仍可读")
 	assert.Equal(t, "site_admin", ownerRowFinal.Role)
-
-	t.Logf("SITE_UPDATE_OWNER_STATUS=%d", wUpdateOwner.Code)
-	t.Logf("SITE_UPDATE_OWNER_CODE=%d", respUpdateOwner.Code)
-	t.Logf("SITE_UPDATE_OWNER_MSG_OK=%d", tokenBool3255(respUpdateOwner.Message == siteOwnerGuardMessage))
-	t.Logf("SITE_UPDATE_OWNER_IAM_WRITES=%d", writesAfterOwnerUpdate-writesAtStart)
-	t.Logf("SITE_UPDATE_OWNER_LOCAL_UNCHANGED=%d", tokenBool3255(ownerRowFinal.Role == "site_admin"))
-	t.Logf("SITE_REMOVE_OWNER_STATUS=%d", wRemoveOwner.Code)
-	t.Logf("SITE_REMOVE_OWNER_IAM_UNBIND=%d", unbindAfterRemove-unbindBeforeRemove)
-	t.Logf("SITE_REMOVE_OWNER_LOCAL_UNCHANGED=%d", tokenBool3255(removeRowErr == nil))
-	t.Logf("SITE_OWNER_LOOKUP_SKIPPED_FOR_NON_ADMIN=%d", tokenBool3255(lookupCount == 0))
 }
 
 func TestSitePlainMemberUnaffected3255(t *testing.T) {

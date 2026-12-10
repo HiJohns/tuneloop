@@ -18,6 +18,11 @@ func TestDeriveRolesOwnerByLevel3255(t *testing.T) {
 	franchise := DeriveRoles(OrgLevelFranchise, IAMRoleOwner, nil)
 	merchant := DeriveRoles(OrgLevelMerchant, IAMRoleOwner, nil)
 
+	// 先 log token、后断言（#3255 D7）：缺陷版（R3.patch）也必须产出 NEG_ token。
+	fmt.Printf("DERIVE_OWNER_SITE_SITE_ADMIN=%d\n", tokenBool3255(site.Primary == RoleSiteAdmin))
+	fmt.Printf("DERIVE_OWNER_FRANCHISE_SITE_ADMIN=%d\n", tokenBool3255(franchise.Primary == RoleSiteAdmin))
+	fmt.Printf("DERIVE_OWNER_MERCHANT_MERCHANT_ADMIN=%d\n", tokenBool3255(merchant.Primary == RoleMerchantAdmin))
+
 	cases := []struct {
 		name string
 		got  string
@@ -37,10 +42,6 @@ func TestDeriveRolesOwnerByLevel3255(t *testing.T) {
 	if site.Primary == RoleMerchantAdmin || franchise.Primary == RoleMerchantAdmin {
 		t.Fatalf("网点/加盟级 OWNER 不得派生为 merchant_admin（越权面）")
 	}
-
-	fmt.Printf("DERIVE_OWNER_SITE_SITE_ADMIN=%d\n", tokenBool3255(site.Primary == RoleSiteAdmin))
-	fmt.Printf("DERIVE_OWNER_FRANCHISE_SITE_ADMIN=%d\n", tokenBool3255(franchise.Primary == RoleSiteAdmin))
-	fmt.Printf("DERIVE_OWNER_MERCHANT_MERCHANT_ADMIN=%d\n", tokenBool3255(merchant.Primary == RoleMerchantAdmin))
 }
 
 func tokenBool3255(v bool) int {

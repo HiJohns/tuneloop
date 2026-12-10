@@ -59,6 +59,20 @@ func TestTransferOwnershipTargetMustBeAdmin3255(t *testing.T) {
 	require.NoError(t, database.GetDB().Where("id = ?", f.merchantID).First(&merchant).Error)
 	ownerMoved := merchant.AdminUID == f.adminID
 
+	// 先 log token、后断言（#3255 D7）：缺陷版（R1.patch 去掉前置校验）运行时
+	// 仍需产出 NEG_ 前缀的实测 token。
+	t.Logf("TRANSFER_TARGET_NOT_ADMIN_STATUS=%d", wNonAdmin.Code)
+	t.Logf("TRANSFER_TARGET_NOT_ADMIN_CODE=%d", respNonAdmin.Code)
+	t.Logf("TRANSFER_TARGET_NOT_ADMIN_IAM=%d", iamAfterNonAdmin)
+	t.Logf("TRANSFER_TARGET_NOT_ADMIN_LOCAL_UNCHANGED=%d", tokenBool3255(localUnchanged))
+	t.Logf("TRANSFER_TARGET_ADMIN_STATUS=%d", wAdmin.Code)
+	t.Logf("TRANSFER_TARGET_ADMIN_OWNER_MOVED=%d", tokenBool3255(ownerMoved))
+
+	require.Equal(t, http.StatusBadRequest, wNonAdmin.Code, wNonAdmin.Body.String())
+	assert.Equal(t, 40002, respNonAdmin.Code)
+	assert.Equal(t, merchantTransferTargetNotAdminMessage, respNonAdmin.Message)
+	assert.Equal(t, 0, iamAfterNonAdmin, "不变量的拒绝路径不得调用 IAM")
+
 	require.Equal(t, http.StatusOK, wAdmin.Code, wAdmin.Body.String())
 	assert.Equal(t, 20000, respAdmin.Code)
 	assert.Equal(t, 1, iamAfterAdmin, "放行路径只调用一次 IAM 转让")
@@ -66,13 +80,6 @@ func TestTransferOwnershipTargetMustBeAdmin3255(t *testing.T) {
 
 	assert.Equal(t, 1, tokenBool3255(localUnchanged))
 	assert.Equal(t, 1, tokenBool3255(ownerMoved))
-
-	t.Logf("TRANSFER_TARGET_NOT_ADMIN_STATUS=%d", wNonAdmin.Code)
-	t.Logf("TRANSFER_TARGET_NOT_ADMIN_CODE=%d", respNonAdmin.Code)
-	t.Logf("TRANSFER_TARGET_NOT_ADMIN_IAM=%d", iamAfterNonAdmin)
-	t.Logf("TRANSFER_TARGET_NOT_ADMIN_LOCAL_UNCHANGED=%d", tokenBool3255(localUnchanged))
-	t.Logf("TRANSFER_TARGET_ADMIN_STATUS=%d", wAdmin.Code)
-	t.Logf("TRANSFER_TARGET_ADMIN_OWNER_MOVED=%d", tokenBool3255(ownerMoved))
 }
 
 func TestMerchantOwnerGuardRegression3255(t *testing.T) {

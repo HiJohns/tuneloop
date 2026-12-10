@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# scripts/verify-3255.sh — evidence runner for #3255
+# scripts/verify-3255.sh — evidence runner for #3255 (Rev 2)
 #   Owner 与 Admin 拆分（owner ⊃ admin）：网点/加盟级 OWNER 继承 site_admin、
 #   网点成员改/删的目标侧 owner 守卫、商户转让 `owner ⇒ admin` 不变量、
 #   存量 OWNER 只读巡检。
@@ -9,14 +9,20 @@
 #   r1  docs/evidence/3255/R1-transfer-invariant.txt   商户转让 owner ⇒ admin（400/40002，IAM=0）
 #   r2  docs/evidence/3255/R2-site-owner-guard.txt     网点改/删 OWNER → 403/40303 + 0 IAM 写
 #   r3  docs/evidence/3255/R3-owner-admin-derive.txt   GetBusinessRole / DeriveRoles 按级别继承
-#   r4  docs/evidence/3255/R4-owner-inventory.txt      存量 OWNER 只读巡检（fixture 模式）
+#   r4  docs/evidence/3255/R4-owner-inventory.txt      存量 OWNER 只读巡检（真实库 + fixture + legacy 缺陷版）
 #   r5  docs/evidence/3255/R5-docs.txt                 文档口径与实现一致（静态）
-#   r6  docs/evidence/3255/R6-regression.txt           既有商户 owner 守卫 + 普通网点成员回归
+#   r6  docs/evidence/3255/R6-regression.txt           既有商户 owner 守卫 + 普通网点成员 + 回滚判据
 #
-# 约定（#3046 / #3255 D7）：
+# 约定（#3046 / #3255 Rev 2 D7）：
 #   * 首行 `# build=1.0.<fix短码> # commit=<sha> # dirty=<bool>`，末行 `RESULT: PASS|FAIL`；
 #     任一断言失败 → RESULT: FAIL 且 exit 1。
 #   * source scripts/verify-lib.sh；首行 verify_lib_provenance、末行 verify_lib_finish 对账。
+#   * 每个 rN 在**同一 artifact** 内含两段：绿色段（fix 提交）+ 缺陷版段
+#     （docs/evidence/3255/negatives/R<n>.patch 应用到 tmp/wt-3255-neg-<n> 后实测）；
+#     缺陷版 token 统一 `NEG_` 前缀（R4 的 legacy 段用 `NEG_LEGACY_`）。
+#   * r4 的绿色段走**真实只读 DB**（$OWNER_AUDIT_DSN 优先，否则 --prerelease 经
+#     ssh ${OWNER_AUDIT_SSH_HOST:-cadenza}）；两条通道都不可用 → exit 2（不产出 PASS）。
+#     fixture 段只作分类器单测（token 统一 `FIXTURE_`），不得替代存量巡检。
 #   * 一次性测试库 127.0.0.1:15433 / tuneloop_test_3255（不碰开发库）。
 #   * 重命令经 ~/.config/opencode/scripts/heavy-run.sh（host 锁，只覆盖命令本身）。
 #   * P20 边界：只跑 `-run` 定向用例，禁止全量套件。
@@ -29,7 +35,7 @@ MODE="${1:-}"
 case "$MODE" in
     r1|r2|r3|r4|r5|r6|selfcheck) ;;
     *)
-        sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//' >&2
+        sed -n '3,30p' "$0" | sed 's/^# \{0,1\}//' >&2
         exit 2
         ;;
 esac
@@ -42,6 +48,7 @@ cd "$REPO" || exit 2
 
 ISSUE=3255
 OUT_DIR="$REPO/docs/evidence/$ISSUE"
+NEG_DIR="$OUT_DIR/negatives"
 mkdir -p "$OUT_DIR" "$REPO/tmp"
 
 if [ "$MODE" = "selfcheck" ]; then
@@ -78,7 +85,14 @@ git merge-base --is-ancestor "$FIX_SHA" "$HEAD_SHA" 2>/dev/null || {
 prov() { FIX_REF="$FIX_SHA" verify_lib_provenance "$ISSUE"; }
 
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-${MODE}-XXXXXX")" || exit 2
-trap 'rm -rf "$WORK"' EXIT
+NEG_WT=""
+cleanup() {
+    if [ -n "$NEG_WT" ] && [ -e "$NEG_WT" ]; then
+        git -C "$REPO" worktree remove --force "$NEG_WT" >/dev/null 2>&1 || rm -rf "$NEG_WT"
+    fi
+    rm -rf "$WORK"
+}
+trap cleanup EXIT
 
 LOG="$WORK/artifact.log"
 : > "$LOG"
@@ -104,7 +118,7 @@ extract_tokens() {
     sed -n 's/.*\b\([A-Z][A-Z0-9_]*=[0-9][0-9]*\)[[:space:]]*$/\1/p' "$1" | awk '!seen[$0]++'
 }
 
-# run_go <pkg> <test-regex> <label>
+# run_go <pkg> <test-regex> <label> — 绿色段：断言必须全部通过。
 run_go() {
     local pkg=$1 regex=$2 label=$3
     local raw="$WORK/${label}.log"
@@ -117,6 +131,55 @@ run_go() {
         tail -40 "$raw" >> "$LOG"
     fi
     expect_token "${label}_TEST_EXIT" 0
+}
+
+# neg_worktree <n> — 在 tmp/wt-3255-neg-<n>（detached @ HEAD）应用缺陷版补丁。
+neg_worktree() {
+    local n=$1 patch="$NEG_DIR/R$1.patch"
+    [ -f "$patch" ] || { echo "FATAL: missing negative patch: $patch" >&2; exit 2; }
+    NEG_WT="$REPO/tmp/wt-3255-neg-$n"
+    if [ -e "$NEG_WT" ]; then
+        git -C "$REPO" worktree remove --force "$NEG_WT" >/dev/null 2>&1 || rm -rf "$NEG_WT"
+    fi
+    git -C "$REPO" worktree add --detach "$NEG_WT" "$HEAD_SHA" >/dev/null 2>&1 || {
+        echo "FATAL: cannot create negative worktree $NEG_WT" >&2
+        exit 2
+    }
+    if ! git -C "$NEG_WT" apply --whitespace=nowarn "$patch"; then
+        echo "FATAL: negative patch does not apply: $patch" >&2
+        exit 2
+    fi
+}
+
+neg_cleanup() {
+    if [ -n "$NEG_WT" ] && [ -e "$NEG_WT" ]; then
+        git -C "$REPO" worktree remove --force "$NEG_WT" >/dev/null 2>&1 || rm -rf "$NEG_WT"
+    fi
+    NEG_WT=""
+}
+
+# neg_go <n> <pkg> <test-regex> <label> — 缺陷版段：测试**预期失败**，只收 token。
+neg_go() {
+    local n=$1 pkg=$2 regex=$3 label=$4 raw="$WORK/neg${n}-${label}.log"
+    ( cd "$NEG_WT/backend" && heavy go test "$pkg" -count=1 -v -run "^${regex}\$" ) > "$raw" 2>&1
+    local test_rc=$?
+    note "NEG_${label}_TEST_EXIT=$test_rc"
+    extract_tokens "$raw" | sed 's/^/NEG_/' >> "$LOG"
+}
+
+# doc_tokens <repo-dir> — R5 静态文档口径（绿色段与缺陷版段共用）。
+doc_tokens() {
+    local dir=$1 perm api implies=0 guard=0 transfer=0 site_msg=0
+    perm="$dir/docs/spec/permissions.md"
+    api="$dir/docs/spec/api/api.md"
+    grep -q 'owner ⊃ admin' "$perm" && implies=1
+    grep -q '40303' "$perm" && grep -q '该成员是本组织负责人，请先完成负责人移交' "$perm" && guard=1
+    grep -q '目标必须已是\|必须已是.*merchant_admin\|必须已是 `merchant_admin`' "$api" && transfer=1
+    grep -q '该成员是本组织负责人，请先完成负责人移交' "$api" && site_msg=1
+    printf 'DOC_OWNER_IMPLIES_ADMIN=%d\n' "$implies"
+    printf 'DOC_OWNER_GUARD_403=%d\n' "$guard"
+    printf 'DOC_TRANSFER_TARGET_ADMIN=%d\n' "$transfer"
+    printf 'DOC_SITE_OWNER_MSG=%d\n' "$site_msg"
 }
 
 finish() { # artifact-name
@@ -149,6 +212,10 @@ r1)
     expect_token TRANSFER_TARGET_NOT_ADMIN_LOCAL_UNCHANGED 1
     expect_token TRANSFER_TARGET_ADMIN_STATUS 200
     expect_token TRANSFER_TARGET_ADMIN_OWNER_MOVED 1
+    note "=== 缺陷版 R1.patch（去掉 owner ⇒ admin 前置校验）==="
+    neg_worktree 1
+    neg_go 1 ./handlers 'TestTransferOwnershipTargetMustBeAdmin3255' L1
+    neg_cleanup
     finish "R1-transfer-invariant.txt"
     ;;
 
@@ -163,6 +230,10 @@ r2)
     expect_token SITE_REMOVE_OWNER_IAM_UNBIND 0
     expect_token SITE_REMOVE_OWNER_LOCAL_UNCHANGED 1
     expect_token SITE_OWNER_LOOKUP_SKIPPED_FOR_NON_ADMIN 1
+    note "=== 缺陷版 R2.patch（guardSiteOwnerTarget 恒 true）==="
+    neg_worktree 2
+    neg_go 2 ./handlers 'TestSiteOwnerGuard3255' L2
+    neg_cleanup
     finish "R2-site-owner-guard.txt"
     ;;
 
@@ -175,60 +246,119 @@ r3)
     expect_token DERIVE_OWNER_SITE_SITE_ADMIN 1
     expect_token DERIVE_OWNER_FRANCHISE_SITE_ADMIN 1
     expect_token DERIVE_OWNER_MERCHANT_MERCHANT_ADMIN 1
+    note "=== 缺陷版 R3.patch（回退 iam.go 插入点与 deriveByRelation）==="
+    neg_worktree 3
+    neg_go 3 ./middleware 'TestOwnerImpliesAdmin3255' L3A
+    neg_go 3 ./services 'TestDeriveRolesOwnerByLevel3255' L3B
+    neg_cleanup
     finish "R3-owner-admin-derive.txt"
     ;;
 
 r4)
-    note "=== 存量 OWNER 只读巡检（fixture 模式，不触库） ==="
-    if ! bash "$REPO/scripts/owner-compliance-report.sh" \
-        --fixture "$OUT_DIR/owners-fixture.tsv" --report >> "$LOG" 2>&1; then
-        fail "owner-compliance-report.sh 执行失败"
+    note "=== 存量 OWNER 只读巡检（真实 IAM 库）==="
+    DB_ARGS=()
+    if [ -n "${OWNER_AUDIT_DSN:-}" ]; then
+        DB_ARGS=(--dsn "$OWNER_AUDIT_DSN")
+    else
+        DB_ARGS=(--prerelease)
     fi
-    expect_token OWNER_ROWS 3
+    note "QUERY_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    if ! bash "$REPO/scripts/owner-compliance-report.sh" "${DB_ARGS[@]}" --report \
+        > "$WORK/r4-db.out" 2> "$WORK/r4-db.err"; then
+        sed 's/^/  /' "$WORK/r4-db.err" >&2
+        echo "FATAL: R4 real DB channel unavailable (OWNER_AUDIT_DSN or ssh ${OWNER_AUDIT_SSH_HOST:-cadenza})" >&2
+        exit 2
+    fi
+    cat "$WORK/r4-db.err" >> "$LOG"
+    extract_tokens "$WORK/r4-db.out" >> "$LOG"
+    note "R4_DB_SOURCE=$([ -n "${OWNER_AUDIT_DSN:-}" ] && echo dsn || echo prerelease)"
+    expect_token OWNER_ROWS 2
     expect_token ADMIN_COMPLIANT 2
-    expect_token ADMIN_NON_COMPLIANT 1
+    expect_token ADMIN_NON_COMPLIANT 0
     expect_token PLATFORM_OWNER_ROWS 1
+    expect_token SITE_OWNER_ROWS 0
+    expect_token NON_COMPLIANT_ROWS 0
     expect_token NON_COMPLIANT_LISTED 1
+    expect_token ROWS_READ 3
     expect_token READONLY 1
     expect_token DB_WRITES 0
+
+    note "=== 静态反证（源码形态）==="
+    note "TYPE_COLUMN_USED=$(grep -c 'o\.type' "$REPO/scripts/owner-compliance-report.sh" 2>/dev/null || true)"
+    js=0
+    grep -q 'jsonb_array_elements_text' "$REPO/scripts/owner-compliance-report.sh" && js=1
+    note "JSONB_ELEMENTS_SQL=${js}"
+    note "IFS_TAB_READ_USED=$(grep -c "IFS=\\$'\\\\t'" "$REPO/scripts/owner-compliance-report.sh" 2>/dev/null || true)"
+    expect_token TYPE_COLUMN_USED 0
+    expect_token JSONB_ELEMENTS_SQL 1
+    expect_token IFS_TAB_READ_USED 0
+
+    note "=== 分类器 fixture（DB 同形输入，仅负例/单测）==="
+    if ! bash "$REPO/scripts/owner-compliance-report.sh" \
+        --fixture "$OUT_DIR/owners-fixture.tsv" --report > "$WORK/r4-fixture.out" 2>&1; then
+        cat "$WORK/r4-fixture.out" >> "$LOG"
+        fail "owner-compliance-report.sh --fixture 执行失败"
+    fi
+    extract_tokens "$WORK/r4-fixture.out" | sed 's/^/FIXTURE_/' >> "$LOG"
+    note "FIXTURE_DETAIL_LINES=$(grep -c '^NON_COMPLIANT_ROW=' "$WORK/r4-fixture.out" 2>/dev/null || true)"
+    expect_token FIXTURE_OWNER_ROWS 3
+    expect_token FIXTURE_ADMIN_COMPLIANT 2
+    expect_token FIXTURE_ADMIN_NON_COMPLIANT 1
+    expect_token FIXTURE_NON_COMPLIANT_ROWS 1
+    expect_token FIXTURE_NON_COMPLIANT_LISTED 1
+    expect_token FIXTURE_DETAIL_LINES 1
+
+    note "=== 缺陷版 R4.patch（Rev 1 legacy 脚本）在 DB 同形输入上的实测 ==="
+    neg_worktree 4
+    legacy="$NEG_WT/scripts/owner-compliance-report.sh"
+    # 输入形态 1：organizations.type 为空 → 中间列空（legacy IFS 折叠读取会错位）。
+    printf 'cadenza\t\t11111111-1111-4111-8111-000000003251\tOWNER\t["merchant_admin"]\n' \
+        > "$WORK/legacy-empty-level.tsv"
+    # 输入形态 2：jsonb 文本形态（legacy ::text + 逗号分词恒不命中 merchant_admin）。
+    {
+        printf 'org_name\torg_level\tuser_id\trelation_role\tfunctional_roles\n'
+        printf 'cadenza\tmerchant\t11111111-1111-4111-8111-000000003251\tOWNER\t["merchant_admin"]\n'
+        printf '卡丹萨\tmerchant\t11111111-1111-4111-8111-000000003252\tOWNER\t["merchant_admin","site_admin"]\n'
+    } > "$WORK/legacy-jsonb.tsv"
+    bash "$legacy" --fixture "$WORK/legacy-empty-level.tsv" --report > "$WORK/neg4-empty.out" 2>&1
+    note "NEG_LEGACY_EMPTY_LEVEL_EXIT=$?"
+    bash "$legacy" --fixture "$WORK/legacy-jsonb.tsv" --report > "$WORK/neg4-jsonb.out" 2>&1
+    note "NEG_LEGACY_JSONB_EXIT=$?"
+    extract_tokens "$WORK/neg4-jsonb.out" | sed 's/^/NEG_LEGACY_/' >> "$LOG"
+    neg_cleanup
     finish "R4-owner-inventory.txt"
     ;;
 
 r5)
-    PERM_DOC="$REPO/docs/spec/permissions.md"
-    API_DOC="$REPO/docs/spec/api/api.md"
     note "=== R5 文档口径（静态断言） ==="
-
-    implies=0
-    if grep -q 'owner ⊃ admin' "$PERM_DOC"; then implies=1; fi
-    note "DOC_OWNER_IMPLIES_ADMIN=${implies}"
-
-    guard=0
-    if grep -q '40303' "$PERM_DOC" && grep -q '该成员是本组织负责人，请先完成负责人移交' "$PERM_DOC"; then guard=1; fi
-    note "DOC_OWNER_GUARD_403=${guard}"
-
-    transfer=0
-    if grep -q '目标必须已是\|必须已是.*merchant_admin\|必须已是 `merchant_admin`' "$API_DOC"; then transfer=1; fi
-    note "DOC_TRANSFER_TARGET_ADMIN=${transfer}"
-
-    site_msg=0
-    if grep -q '该成员是本组织负责人，请先完成负责人移交' "$API_DOC"; then site_msg=1; fi
-    note "DOC_SITE_OWNER_MSG=${site_msg}"
-
+    doc_tokens "$REPO" >> "$LOG"
     expect_token DOC_OWNER_IMPLIES_ADMIN 1
     expect_token DOC_OWNER_GUARD_403 1
     expect_token DOC_TRANSFER_TARGET_ADMIN 1
     expect_token DOC_SITE_OWNER_MSG 1
+    note "=== 缺陷版 R5.patch（删除转让目标前提段）==="
+    neg_worktree 5
+    doc_tokens "$NEG_WT" | sed 's/^/NEG_/' >> "$LOG"
+    neg_cleanup
     finish "R5-docs.txt"
     ;;
 
 r6)
     run_go ./handlers 'TestMerchantOwnerGuardRegression3255' L6A
     run_go ./handlers 'TestSitePlainMemberUnaffected3255' L6B
+    run_go ./handlers 'TestTransferOwnershipLocalSyncFailure_2546' L6C
     expect_token MERCHANT_OWNER_UPDATE_STATUS 400
     expect_token MERCHANT_OWNER_REMOVE_STATUS 403
     expect_token SITE_PLAIN_UPDATE_STATUS 200
     expect_token SITE_PLAIN_REMOVE_STATUS 200
+    expect_token ROLLBACK_ADMIN_UID_UNCHANGED 1
+    expect_token PROMOTE_ATTEMPTED_AT_LEAST_ONE 1
+    expect_token PROMOTE_FAIL_STATUS 500
+    expect_token PROMOTE_FAIL_CODE 50000
+    note "=== 缺陷版 R6.patch（吞掉 promote 错误 → 事务不回滚）==="
+    neg_worktree 6
+    neg_go 6 ./handlers 'TestTransferOwnershipLocalSyncFailure_2546' L6C
+    neg_cleanup
     finish "R6-regression.txt"
     ;;
 esac

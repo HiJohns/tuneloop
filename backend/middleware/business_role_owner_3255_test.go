@@ -37,24 +37,26 @@ func TestOwnerImpliesAdmin3255(t *testing.T) {
 	siteOwner := businessRoleForOwner3255(ownerMerchantOrg3255, ownerSiteOrg3255, "OWNER")
 	merchantOwner := businessRoleForOwner3255(ownerMerchantOrg3255, ownerMerchantOrg3255, "OWNER")
 
+	subset := 0
+	if isAdminBusinessRole3255(siteOwner) && isAdminBusinessRole3255(merchantOwner) {
+		subset = 1
+	}
+
+	// 先 log token、后断言（#3255 D7）：缺陷版（R3.patch）运行到失败分支时
+	// 仍必须产出 NEG_ 前缀的对账 token。
+	fmt.Printf("OWNER_SITE_BUSINESS_ROLE_SITE_ADMIN=%d\n", boolToken3255(siteOwner == BusinessRoleSiteAdmin))
+	fmt.Printf("OWNER_MERCHANT_BUSINESS_ROLE_MERCHANT_ADMIN=%d\n", boolToken3255(merchantOwner == BusinessRoleMerchantAdmin))
+	fmt.Printf("OWNER_IS_ADMIN_SUBSET=%d\n", subset)
+
 	if siteOwner != BusinessRoleSiteAdmin {
 		t.Fatalf("网点级 OWNER business role = %q, want %q", siteOwner, BusinessRoleSiteAdmin)
 	}
 	if merchantOwner != BusinessRoleMerchantAdmin {
 		t.Fatalf("商户级 OWNER business role = %q, want %q", merchantOwner, BusinessRoleMerchantAdmin)
 	}
-
-	subset := 0
-	if isAdminBusinessRole3255(siteOwner) && isAdminBusinessRole3255(merchantOwner) {
-		subset = 1
-	}
 	if subset != 1 {
 		t.Fatalf("owner ⇒ admin 不成立：site=%q merchant=%q", siteOwner, merchantOwner)
 	}
-
-	fmt.Printf("OWNER_SITE_BUSINESS_ROLE_SITE_ADMIN=%d\n", boolToken3255(siteOwner == BusinessRoleSiteAdmin))
-	fmt.Printf("OWNER_MERCHANT_BUSINESS_ROLE_MERCHANT_ADMIN=%d\n", boolToken3255(merchantOwner == BusinessRoleMerchantAdmin))
-	fmt.Printf("OWNER_IS_ADMIN_SUBSET=%d\n", subset)
 }
 
 func boolToken3255(v bool) int {
