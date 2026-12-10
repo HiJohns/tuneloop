@@ -1,0 +1,121 @@
+# build=1.0.5b7060382f5c # commit=5b7060382f5cf14362d089dd4dc5a77d5a49112d # dirty=false
+GENERATED_AT_HEAD=5b7060382f5cf14362d089dd4dc5a77d5a49112d
+# --- node --test frontend-pc/tests/shippingWiring-3266.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s306-p306-ed75f6 at_ms=1796877085275 wait_ms=175
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s306-p306-ed75f6 wait_ms=175
+TAP version 13
+# Subtest: 空表单：单号与快递公司各一条就地错误，且不产生 payload
+ok 1 - 空表单：单号与快递公司各一条就地错误，且不产生 payload
+  ---
+  duration_ms: 1.953681
+  type: 'test'
+  ...
+# Subtest: 纯空白等同空值（trim 后判空）
+ok 2 - 纯空白等同空值（trim 后判空）
+  ---
+  duration_ms: 0.264218
+  type: 'test'
+  ...
+# Subtest: 合法输入：去空白 + 物流费留空 = 0
+ok 3 - 合法输入：去空白 + 物流费留空 = 0
+  ---
+  duration_ms: 2.627233
+  type: 'test'
+  ...
+# Subtest: 物流费两位小数内可表示的值原样透传（元，不换算）
+ok 4 - 物流费两位小数内可表示的值原样透传（元，不换算）
+  ---
+  duration_ms: 0.351212
+  type: 'test'
+  ...
+# Subtest: 物流费非法值（负数 / 非数字）就地拒绝
+ok 5 - 物流费非法值（负数 / 非数字）就地拒绝
+  ---
+  duration_ms: 0.426524
+  type: 'test'
+  ...
+# Subtest: 物流费超过两位小数就地拒绝
+ok 6 - 物流费超过两位小数就地拒绝
+  ---
+  duration_ms: 0.247458
+  type: 'test'
+  ...
+# Subtest: 字段长度对齐 orders.varchar(100)：恰好 100 通过，101 拒绝
+ok 7 - 字段长度对齐 orders.varchar(100)：恰好 100 通过，101 拒绝
+  ---
+  duration_ms: 0.498805
+  type: 'test'
+  ...
+# Subtest: 损坏入参（null / 字符串）安全降级为「全部必填」，不抛异常
+ok 8 - 损坏入参（null / 字符串）安全降级为「全部必填」，不抛异常
+  ---
+  duration_ms: 0.274899
+  type: 'test'
+  ...
+# R3_PROMPT_SHIP=0
+# R3_PROMPT_TOTAL=2
+# R3_PREFIX_PROMPT=3
+# R3_PREFIX_MODAL=0
+# R3_WIRING_OK=1
+# R3_NEG_PROMPT=1
+# R3_NEG_ERRPASS=1
+# Subtest: 发货分支零 prompt，同页恰好保留两处序列号 prompt（Out of scope 清单）
+ok 9 - 发货分支零 prompt，同页恰好保留两处序列号 prompt（Out of scope 清单）
+  ---
+  duration_ms: 4.565803
+  type: 'test'
+  ...
+# Subtest: 前缀锚点：origin/main 上发货分支 3 次 prompt、无 ShippingModal（红样本可复现）
+ok 10 - 前缀锚点：origin/main 上发货分支 3 次 prompt、无 ShippingModal（红样本可复现）
+  ---
+  duration_ms: 11.002475
+  type: 'test'
+  ...
+# Subtest: 接线判据全绿：取消不发请求、错误文案回对话框、仅 code=20000 才关闭+刷新
+ok 11 - 接线判据全绿：取消不发请求、错误文案回对话框、仅 code=20000 才关闭+刷新
+  ---
+  duration_ms: 2.419965
+  type: 'test'
+  ...
+# Subtest: 负例 1：发货分支重新插入 prompt → 判据必须判红
+ok 12 - 负例 1：发货分支重新插入 prompt → 判据必须判红
+  ---
+  duration_ms: 0.766234
+  type: 'test'
+  ...
+# Subtest: 负例 2：catch 只弹通用「操作失败」→ 判据必须判红
+ok 13 - 负例 2：catch 只弹通用「操作失败」→ 判据必须判红
+  ---
+  duration_ms: 0.890548
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 254.14755
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796877085659 hold_ms=384
+R3_PROMPT_SHIP=0
+R3_PROMPT_TOTAL=2
+R3_WIRING_OK=1
+R3_PREFIX_PROMPT=3
+R3_PREFIX_MODAL=0
+R3_NEG_PROMPT=1
+R3_NEG_ERRPASS=1
+EXPECT:R3_PROMPT_SHIP=0 OK
+EXPECT:R3_PROMPT_TOTAL=2 OK
+EXPECT:R3_WIRING_OK=1 OK
+EXPECT:R3_PREFIX_PROMPT=3 OK
+EXPECT:R3_PREFIX_MODAL=0 OK
+EXPECT:R3_NEG_PROMPT=1 OK
+EXPECT:R3_NEG_ERRPASS=1 OK
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
