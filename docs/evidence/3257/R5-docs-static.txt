@@ -1,5 +1,5 @@
-# build=1.0.0bf35dbdc89f # commit=0bf35dbdc89f3eab804578d4a022a9687f86da2d # dirty=false
-GENERATED_AT_HEAD=0bf35dbdc89f3eab804578d4a022a9687f86da2d
+# build=1.0.b594c3f0d0b0 # commit=b594c3f0d0b074c8097c8fd2310b24c51f793e2b # dirty=false
+GENERATED_AT_HEAD=b594c3f0d0b074c8097c8fd2310b24c51f793e2b
 === 静态清点 1：旧兜底函数调用点（非测试源码）===
 SCAN_NORMALIZE_LEFT=0
 === 静态清点 2：legacy 关系角色只读引用（定义文件除外）===
@@ -15,6 +15,8 @@ DOC_OLD_MAPPING_LEFT=0
 SCAN_STALE_COMMENT_REFS=0
 === 静态清点 6：技师判定注释仍写关系角色（必须为 0）===
 SCAN_STALE_PREDICATE_COMMENT=0
+=== 静态清点 7：仓库内 VCS 冲突标记（必须为 0）===
+SCAN_CONFLICT_MARKERS=0
 DOC_TECH_STAFF_TARGET=1
 DOC_CALIBER_FILES=1
 DOC_RUNBOOK_ROWS=5
