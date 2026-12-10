@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3258,
-  "build": "1.0.f8c3630d2f45",
-  "commit": "f8c3630d2f4539578210b9cd421c530f25d99751",
+  "build": "1.0.11ea21c6a3d7",
+  "commit": "11ea21c6a3d7793ba3ae4111208ed53512ece273",
   "dirty": false,
   "plan_sha256": "f1e28752fdf9649634b4773212e884cee71eee307c8304af244fa9c40e65c243",
   "checks_applied": [
@@ -23,7 +23,7 @@
       "assert": "runner exit 0；服务身份/人类身份各 1 次请求；路径与方法正确；body 含 `role_ids` 与 `org_id`；非法输入零 HTTP；删除能力路径正确",
       "actual": "ASSIGN_RC=0; ASSIGN_SERVICE_TOKEN_CALLS=1; ASSIGN_USER_TOKEN_CALLS=1; ASSIGN_PATH_OK=1; ASSIGN_BODY_ROLE_IDS=1; ASSIGN_BODY_ORG_ID=1; ASSIGN_EMPTY_ORG_HTTP_CALLS=0; ASSIGN_UNKNOWN_CODE_HTTP_CALLS=0; REMOVE_RC=0; REMOVE_PATH_OK=1",
       "expected": "`ASSIGN_RC=0`、`ASSIGN_SERVICE_TOKEN_CALLS=1`、`ASSIGN_USER_TOKEN_CALLS=1`、`ASSIGN_PATH_OK=1`、`ASSIGN_BODY_ROLE_IDS=1`、`ASSIGN_BODY_ORG_ID=1`、`ASSIGN_EMPTY_ORG_HTTP_CALLS=0`、`ASSIGN_UNKNOWN_CODE_HTTP_CALLS=0`、`REMOVE_RC=0`、`REMOVE_PATH_OK=1`",
-      "negative": "空 org / 未知码必须零 HTTP；出现 `role_template_id` 即失败",
+      "negative": "空 org / 未知码必须零 HTTP；出现 role_template_id 即失败",
       "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
       "pass": true
     },
@@ -51,7 +51,7 @@
       "assert": "inactive 删能力、active 加能力；`merchant_staff` 保留；IAM 失败本地不变；镜像收敛",
       "actual": "TECH_STATUS_INACTIVE_REMOVE_CALLS=1; TECH_STATUS_INACTIVE_FN_AFTER=0; TECH_STATUS_STAFF_KEPT=1; TECH_STATUS_ACTIVE_ASSIGN_CALLS=1; TECH_STATUS_IAM_FAIL_LOCAL_UNCHANGED=1; TECH_STATUS_MIRROR_RECONCILED=1",
       "expected": "`TECH_STATUS_INACTIVE_REMOVE_CALLS=1`、`TECH_STATUS_INACTIVE_FN_AFTER=0`、`TECH_STATUS_STAFF_KEPT=1`、`TECH_STATUS_ACTIVE_ASSIGN_CALLS=1`、`TECH_STATUS_IAM_FAIL_LOCAL_UNCHANGED=1`、`TECH_STATUS_MIRROR_RECONCILED=1`",
-      "negative": "注入 IAM 403 → 本地 `status` 必须仍是旧值",
+      "negative": "注入 IAM 403 → 本地 status 必须仍是旧值",
       "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
       "pass": true
     },
@@ -65,7 +65,7 @@
       "assert": "bind 关系=`STAFF`@商户 org；fn 1 次；不写网点关系/员工行；profile active；网点级拒绝零 IAM",
       "actual": "INVITE_BIND_ROLE_IS_STAFF=1; INVITE_BIND_ORG_IS_MERCHANT=1; INVITE_FN_CALLS=1; INVITE_FN_CODE_OK=1; INVITE_SITE_MEMBERS=0; INVITE_MERCHANT_MEMBERS=0; INVITE_TECH_PROFILE_ACTIVE=1; INVITE_TECH_PROFILE_ROWS=1; INVITE_SITE_LEVEL_REJECTED=1; INVITE_SITE_LEVEL_IAM_CALLS=0",
       "expected": "`INVITE_BIND_ROLE_IS_STAFF=1`、`INVITE_BIND_ORG_IS_MERCHANT=1`、`INVITE_FN_CALLS=1`、`INVITE_FN_CODE_OK=1`、`INVITE_SITE_MEMBERS=0`、`INVITE_MERCHANT_MEMBERS=0`、`INVITE_TECH_PROFILE_ACTIVE=1`、`INVITE_TECH_PROFILE_ROWS=1`、`INVITE_SITE_LEVEL_REJECTED=1`、`INVITE_SITE_LEVEL_IAM_CALLS=0`",
-      "negative": "网点级技师邀请 → 400 + `40002` 且零 IAM；技师邀请不得产生 `merchant_members` 行",
+      "negative": "网点级技师邀请 → 400 + 40002 且零 IAM；技师邀请不得产生 merchant_members 行",
       "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
       "pass": true
     },
@@ -79,7 +79,7 @@
       "assert": "最终 fn 集合恰 2 项；覆盖次数 0",
       "actual": "DUAL_FN_FINAL_COUNT=2; DUAL_HAS_MERCHANT_STAFF=1; DUAL_HAS_REPAIR_TECH=1; DUAL_OVERWRITE=0",
       "expected": "`DUAL_FN_FINAL_COUNT=2`、`DUAL_HAS_MERCHANT_STAFF=1`、`DUAL_HAS_REPAIR_TECH=1`、`DUAL_OVERWRITE=0`",
-      "negative": "追加技师后 `merchant_staff` 必须仍在（覆盖即失败）",
+      "negative": "追加技师后 merchant_staff 必须仍在（覆盖即失败）",
       "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
       "pass": true
     },
@@ -93,7 +93,7 @@
       "assert": "active 产出候选、inactive 不产出；回填一致",
       "actual": "CACHE_ACTIVE_CANDIDATE_TECH=1; CACHE_INACTIVE_CANDIDATE_TECH=0; CACHE_INACTIVE_PRIMARY_TECH=0; BACKFILL_INACTIVE_TECH_ROWS=0; BACKFILL_ACTIVE_TECH_ROWS=1",
       "expected": "`CACHE_ACTIVE_CANDIDATE_TECH=1`、`CACHE_INACTIVE_CANDIDATE_TECH=0`、`CACHE_INACTIVE_PRIMARY_TECH=0`、`BACKFILL_INACTIVE_TECH_ROWS=0`、`BACKFILL_ACTIVE_TECH_ROWS=1`",
-      "negative": "inactive 档案不得让 `users.role` 变成 `repair_technician`",
+      "negative": "inactive 档案不得让 users.role 变成 repair_technician",
       "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
       "pass": true
     },
@@ -107,7 +107,7 @@
       "assert": "列表只含 active 技师；inactive 缺席",
       "actual": "PERSONNEL_ACTIVE_TECH_ROWS=1; PERSONNEL_INACTIVE_TECH_ROWS=0; PERSONNEL_ACTIVE_IS_TECHNICIAN=1; PERSONNEL_INACTIVE_IS_TECHNICIAN=0",
       "expected": "`PERSONNEL_ACTIVE_TECH_ROWS=1`、`PERSONNEL_INACTIVE_TECH_ROWS=0`、`PERSONNEL_ACTIVE_IS_TECHNICIAN=1`、`PERSONNEL_INACTIVE_IS_TECHNICIAN=0`",
-      "negative": "inactive 技师必须 `is_technician=false` 且不在列表",
+      "negative": "inactive 技师必须 is_technician=false 且不在列表",
       "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
       "pass": true
     },
@@ -163,7 +163,7 @@
       "assert": "文档四节齐备；写路径表 5 行；坏契约/内联写入归零",
       "actual": "DOC_TECH_IDENTITY_SECTIONS=4; DOC_WRITE_PATH_ROWS=5; SCAN_BROKEN_TEMPLATE_API=0; SCAN_HANDLER_INLINE_TECH_WRITE=0",
       "expected": "`DOC_TECH_IDENTITY_SECTIONS=4`、`DOC_WRITE_PATH_ROWS=5`、`SCAN_BROKEN_TEMPLATE_API=0`、`SCAN_HANDLER_INLINE_TECH_WRITE=0`",
-      "negative": "残留 `role_template_id` 或 handler 直接拼 fn payload → 非 0 即失败",
+      "negative": "残留 role_template_id 或 handler 直接拼 fn payload → 非 0 即失败",
       "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
       "pass": true
     }
