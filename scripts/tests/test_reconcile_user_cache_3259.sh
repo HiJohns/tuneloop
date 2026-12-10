@@ -68,6 +68,13 @@ run_tool() { # outfile args...
   printf '%s' "$?"
 }
 
+run_tool_at() { # tool_path outfile args...
+  # 缺陷注入副本用：同一 fixture、同一参数，只换被测工具文件。
+  local tool="$1" out="$2"; shift 2
+  bash "$tool" "$@" > "$out" 2>&1
+  printf '%s' "$?"
+}
+
 row_categories() { # json_file iam_sub -> space separated categories
   local file="$1" sub="$2"
   jq -r --arg s "$sub" '[.rows[] | select(.iam_sub == $s) | .category] | join(" ")' "$file" 2>/dev/null
@@ -137,30 +144,77 @@ r1)
   NEG_PLATFORM_MISMATCH=0
   [ "$(flag_reason "$NEG_OUT" u-platform-owner)" = "ROLE_MISMATCH" ] && NEG_PLATFORM_MISMATCH=1
   expect NEG_PLATFORM_MISMATCH 1 "$NEG_PLATFORM_MISMATCH"
+
+  # 反例 2（D-1/D4 授权范围）：平台组织排除**只授权 OWNER/ADMIN**。平台组织上的 `STAFF`
+  # 属于可疑数据，必须可见（ROLE_UNVERIFIED + 明细行），不得静默计入 PLATFORM_ADMIN。
+  STAFF_OUT="$TMP/r1-platform-staff.json"
+  STAFF_RC="$(run_subset "$STAFF_OUT" u-platform-staff)"
+  expect PLATFORM_STAFF_TOOL_EXIT 0 "$STAFF_RC"
+  expect PLATFORM_STAFF_COUNTED 0 "$(jq -r '.tokens.PLATFORM_ADMIN // ""' "$STAFF_OUT")"
+  expect PLATFORM_STAFF_UNVERIFIED 1 "$(jq -r '.tokens.ROLE_UNVERIFIED // ""' "$STAFF_OUT")"
+  PLATFORM_STAFF_VISIBLE=0
+  if [ "$(flag_reason "$STAFF_OUT" u-platform-staff)" = "ROLE_UNVERIFIED" ] && \
+     [ "$(jq -r '.tokens.ROLE_MISMATCH // "0"' "$STAFF_OUT")" = "0" ] && \
+     [ "$(jq -r '.rows | length' "$STAFF_OUT")" = "1" ] && \
+     jq -r '.rows[] | select(.iam_sub == "u-platform-staff") | .iam' "$STAFF_OUT" | grep -q 'level=platform'; then
+    PLATFORM_STAFF_VISIBLE=1
+  fi
+  expect PLATFORM_STAFF_VISIBLE 1 "$PLATFORM_STAFF_VISIBLE"
   finish r1
   ;;
 
 r2)
   # 关系角色 `staff`（小写）必须归一为 STAFF 后判定，不得落 ROLE_UNVERIFIED。
+  #
+  # 判别行：`u-lower-staff-nofn`（小写 `staff` + **无** functional_roles）。带 fn 的同名行
+  # 会被 #2747 的 fn 并集救回，删掉归一也仍然 PASS ——回归 #3259 R1 审计 Bug 1（空转假绿）。
+  # 因此一致性断言、大小写等价断言、缺陷注入红证明都以无 fn 行为准。
   OUT="$TMP/r2.json"
-  RC="$(run_subset "$OUT" u-lower-staff)"
+  RC="$(run_subset "$OUT" u-lower-staff u-lower-staff-nofn)"
   expect TOOL_EXIT 0 "$RC"
   expect ROLE_UNVERIFIED 0 "$(jq -r '.tokens.ROLE_UNVERIFIED // ""' "$OUT")"
   expect ROLE_MISMATCH 0 "$(jq -r '.tokens.ROLE_MISMATCH // ""' "$OUT")"
   expect LOWERCASE_ROW_CHECKED 1 "$([ -z "$(flag_reason "$OUT" u-lower-staff)" ] && echo 1 || echo 0)"
+  expect LOWERCASE_NOFN_CHECKED 1 "$([ -z "$(flag_reason "$OUT" u-lower-staff-nofn)" ] && echo 1 || echo 0)"
 
   UPPER_IAM="$TMP/iam-upper.tsv"
-  awk -F'\t' -v OFS='\t' '/^u-lower-staff\t/ { $3 = "STAFF" } { print }' "$TMP/sub-iam.tsv" > "$UPPER_IAM"
+  awk -F'\t' -v OFS='\t' '$1 == "u-lower-staff" || $1 == "u-lower-staff-nofn" { $3 = "STAFF" } { print }' \
+    "$TMP/sub-iam.tsv" > "$UPPER_IAM"
   UPPER_OUT="$TMP/r2-upper.json"
   UPPER_RC="$(run_tool "$UPPER_OUT" --iam-fixture "$UPPER_IAM" --local-fixture "$TMP/sub-local.tsv" --json --limit 0)"
   expect UPPER_TOOL_EXIT 0 "$UPPER_RC"
   LOWERCASE_NORMALIZED=0
   if [ "$(jq -r '.tokens.ROLE_UNVERIFIED // "0"' "$OUT")" = "0" ] && \
+     [ "$(jq -r '.tokens.ROLE_UNVERIFIED // "0"' "$UPPER_OUT")" = "0" ] && \
      [ "$(jq -S '.tokens' "$OUT")" = "$(jq -S '.tokens' "$UPPER_OUT")" ] && \
      [ "$(jq -S '.rows' "$OUT")" = "$(jq -S '.rows' "$UPPER_OUT")" ]; then
     LOWERCASE_NORMALIZED=1
   fi
   expect LOWERCASE_NORMALIZED 1 "$LOWERCASE_NORMALIZED"
+
+  # 红证明（缺陷注入）：删掉 `load_iam_line` 里唯一一处 `tr '[:lower:]' '[:upper:]'`，
+  # 用同一 fixture 重跑 → 无 fn 的小写行必须落 ROLE_UNVERIFIED（明细里 iam_role=staff）。
+  # 缺少这一步时 R2 无法自证「归一是必要的」，只能证明「两份输出相同」。
+  DEFECT_COPY=0
+  NORM_HITS="$(grep -cF "tr '[:lower:]' '[:upper:]'" "$TOOL" 2>/dev/null || true)"
+  NORM_LINE="$(grep -nF "tr '[:lower:]' '[:upper:]'" "$TOOL" 2>/dev/null | head -n 1 | cut -d: -f1)"
+  if [ "$NORM_HITS" = "1" ] && [ -n "$NORM_LINE" ]; then
+    DEFECT="$TMP/reconcile-no-normalize.sh"
+    sed "${NORM_LINE}s/.*/  : # ToUpper removed (red proof: case normalization disabled)/" "$TOOL" > "$DEFECT"
+    if ! cmp -s "$TOOL" "$DEFECT"; then
+      DEF_OUT="$TMP/r2-defect.json"
+      DEF_RC="$(run_tool_at "$DEFECT" "$DEF_OUT" --iam-fixture "$TMP/sub-iam.tsv" --local-fixture "$TMP/sub-local.tsv" --json --limit 0)"
+      if [ "$DEF_RC" = "0" ]; then
+        DEFECT_COPY=1
+        expect NEG_NORMALIZE_UNVERIFIED 1 "$(jq -r '.tokens.ROLE_UNVERIFIED // ""' "$DEF_OUT")"
+        expect NEG_NORMALIZE_NOFN_ROW 1 \
+          "$([ "$(flag_reason "$DEF_OUT" u-lower-staff-nofn)" = "ROLE_UNVERIFIED" ] && echo 1 || echo 0)"
+        expect NEG_NORMALIZE_IAM_ROLE 1 \
+          "$(jq -r '.rows[] | select(.iam_sub == "u-lower-staff-nofn") | .iam' "$DEF_OUT" | grep -c 'iam_role=staff')"
+      fi
+    fi
+  fi
+  expect DEFECT_COPY 1 "$DEFECT_COPY"
 
   # 反例：同一小写 `staff` 关系，本地写成 site_admin → 必须报 ROLE_MISMATCH
   # （证明归一后真的进入集合比对，而不是被整行跳过）。

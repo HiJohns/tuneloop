@@ -551,12 +551,22 @@ classify_subject() { # sub
     if [ "$level" = "platform" ]; then
       # #3259 D-1 / D4：平台组织（organizations.is_primary）上的 OWNER/ADMIN 是平台管理员，
       # 本地 namespace_admin 不是「商户角色」，不参与商户角色比对；只计数，不报差异。
-      COUNT[PLATFORM_ADMIN]=$((COUNT[PLATFORM_ADMIN] + 1))
-      return 0
-    fi
-    if [ "$level" = "unknown" ]; then
+      #
+      # 跳过范围**只限 OWNER/ADMIN**：平台组织上的其它关系角色（如 STAFF）不在 D-1 的授权
+      # 范围内 → fail-closed（allowed 保持空，下面走 ROLE_UNVERIFIED 并留明细行），不得
+      # 静默计入 PLATFORM_ADMIN 丢掉明细。
+      case "$rel_role" in
+        OWNER|ADMIN)
+          COUNT[PLATFORM_ADMIN]=$((COUNT[PLATFORM_ADMIN] + 1))
+          return 0
+          ;;
+        *) allowed="" ;;
+      esac
+    elif [ "$level" = "unknown" ]; then
       # #3259 D2：层级无法判定 → fail-closed：计 ORG_UNRESOLVED，且不因未知层级放行角色
       # （allow 保持空 → 下面走 ROLE_UNVERIFIED，可见但不误判为一致）。
+      # 防御性分支：`resolve_root_org` 成功之后当前不可达（父链冲突/缺失已提前返回），
+      # 保留单次计数语义，供后续新增层级来源时继续 fail-closed。
       COUNT[ORG_UNRESOLVED]=$((COUNT[ORG_UNRESOLVED] + 1))
       allowed=""
     else

@@ -86,7 +86,8 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 | `merchant`（`parent_id` 为空的根组织） | `OWNER` / `ADMIN` | `{merchant_admin}` |
 | `site`（商户下的子组织） | `STAFF` | `{site_member}` |
 | `site`（商户下的子组织） | `ADMIN` | `{site_admin, merchant_admin}` |
-| `platform`（`organizations.is_primary=true`） | 任意 | **跳过角色比对**（计 `PLATFORM_ADMIN`，不报 `ROLE_MISMATCH`） |
+| `platform`（`organizations.is_primary=true`） | `OWNER` / `ADMIN` | **跳过角色比对**（计 `PLATFORM_ADMIN`，不报 `ROLE_MISMATCH`） |
+| `platform`（`organizations.is_primary=true`） | 其它（如 `STAFF`） | **不跳过**（fail-closed）→ `ROLE_UNVERIFIED` + 明细行（`level=platform`） |
 | 任意 | `member` 且 fn 为空（零权限影子关系） | **跳过角色比对**（计 `MEMBER_ONLY`） |
 | 任意 | `member` 且 fn 非空 | 本地角色必须 ∈ fn 功能角色码，否则 `ROLE_MISMATCH` |
 | `unknown`（父链冲突/缺失） | 任意 | `ROLE_UNVERIFIED`（fail-closed，同时计 `ORG_UNRESOLVED`） |
@@ -95,6 +96,12 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
   标注「平台总部」）。平台组织上的 `OWNER`/`ADMIN` 是**平台管理员**，本地 `namespace_admin` 不是
   「商户角色」，因此不参与商户角色比对——只计 `PLATFORM_ADMIN`，不产生 `ROLE_MISMATCH`。
   判定只认 `is_primary`，**不按组织名/是否根节点猜测**（否则会误排除商户根）。
+  **跳过范围只限 `OWNER`/`ADMIN`**：平台组织上的其它关系角色（如 `STAFF`）不在授权范围内 →
+  fail-closed，走 `ROLE_UNVERIFIED` 并保留明细行（`level=platform`），不得静默计入
+  `PLATFORM_ADMIN` 丢掉明细（否则可疑数据被当成「已排除的平台管理员」）。
+- `PLATFORM_ADMIN` 目前只出现在**工具输出**（`--json` 的 `tokens` / 文本报告的计数行）；调度报表
+  （`scripts/reconcile-user-cache-cron.sh` 的 `REQUIRED_TOKENS` / 告警正文）尚未并入该 token，
+  夜间 Ops 单上暂时看不到「被排除的平台管理员」数量（跟进项另立 Issue）。
 - **关系角色大小写归一**（#3259 D3）：读取后统一 `tr '[:lower:]' '[:upper:]'` 再判定。beaconiam 侧角色
   比较是大小写不敏感（`internal/middleware/permission.go` 用 `strings.ToUpper`），历史数据里存在小写
   `staff`；未归一会把正确缓存误报成 `ROLE_UNVERIFIED`。
