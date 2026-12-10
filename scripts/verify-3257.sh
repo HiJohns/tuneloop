@@ -10,7 +10,7 @@
 #   r2  docs/evidence/3257/R2-write-failclosed.txt 4 个写入口 fail-closed（非法零 HTTP）
 #   r3  docs/evidence/3257/R3-callsite.txt         调用点收口（邀请 / 激活 / 改角色 / CSV / 回填）
 #   r4  docs/evidence/3257/R4-scan.txt             只读巡检脚本（fixture 正负例 + 技师 member 指标）
-#   r5  docs/evidence/3257/R5-docs-static.txt      文档口径同步 + 静态审计
+#   r5  docs/evidence/3257/R5-docs-static.txt      文档口径同步 + 静态审计（含 VCS 冲突标记=0）
 #   r6  docs/evidence/3257/R6-build.txt            编译冒烟
 #   r7  docs/evidence/3257/R7-predicate-fn.txt     技师判定入口按功能角色（D-12）
 #   r8  docs/evidence/3257/R8-post-migration-scope.txt 迁移后可见范围 / 接管受理不回退
@@ -418,6 +418,18 @@ r5)
   fi
   note "SCAN_STALE_PREDICATE_COMMENT=$stale_predicate_count"
 
+  note "=== 静态清点 7：仓库内 VCS 冲突标记（必须为 0）==="
+  # 审计 Round 1 Bug 1：merge 6a508e369 在 §3.2 残留 `>>>>>>> origin/develop`，而清点 1-6
+  # 只判内容关键字 → 证据全绿但交付文档已脏。冲突标记命中即判红。
+  conflict_markers="$(git grep -nE '^(<<<<<<< |=======$|>>>>>>> )' -- docs scripts backend 2>/dev/null || true)"
+  if [ -n "$conflict_markers" ]; then
+    printf '%s\n' "$conflict_markers" >> "$LOG"
+    conflict_marker_count="$(printf '%s\n' "$conflict_markers" | wc -l | tr -d ' ')"
+  else
+    conflict_marker_count=0
+  fi
+  note "SCAN_CONFLICT_MARKERS=$conflict_marker_count"
+
   doc_target=0
   if [ -r "$DOC" ] && grep -q '技师是 `STAFF` + fn' "$DOC"; then
     doc_target=1
@@ -429,6 +441,7 @@ r5)
   expect_token SCAN_NORMALIZE_LEFT 0
   expect_token SCAN_STALE_COMMENT_REFS 0
   expect_token SCAN_STALE_PREDICATE_COMMENT 0
+  expect_token SCAN_CONFLICT_MARKERS 0
   expect_token SCAN_LEGACY_READ_REFS 1
   expect_token SCAN_WHITELIST_TECH 0
   expect_token DOC_CALIBER_FILES 1

@@ -105,7 +105,6 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 - **技师是 `STAFF` + fn**（#3257 D-11/D-12）：存量技师的**关系角色目标态为 `STAFF`**（禁止 `member`，
   否则失去登录上下文），技师能力只经 `functional_roles` 承载；判定入口
   `IsMerchantLevelTechnician` 看 fn 而非关系角色，因此迁移前后权限面一致。
->>>>>>> origin/develop
 
 - **平台组织排除**（#3259 D-1）：`organizations.is_primary=true` 是命名空间主组织（beaconiam 登录上下文
   标注「平台总部」）。平台组织上的 `OWNER`/`ADMIN` 是**平台管理员**，本地 `namespace_admin` 不是
