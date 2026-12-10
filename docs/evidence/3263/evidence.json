@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "issue": 3263,
+  "build": "1.0.f73dbcbe",
+  "commit": "f73dbcbef978bf47122bb81c1d5897bdb29cec0f",
+  "dirty": false,
+  "plan_sha256": "cdbba792c0acd99b1fbb84065df2aefe4d8d29fbb43aba502a312ea47d55cb11",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3263.sh r1 > docs/evidence/3263/R1-report-token.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3263/R1-report-token.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`PLATFORM_ADMIN=1`；`R1_RUNNER_EXIT=0`；`R1_ALERT_BODY_ADMIN=1`；`R1_ARCHIVE_ADMIN=1`；`R1_ADMIN_MISSING=0`；`R1_BODY_ORDER_OK=1`",
+      "actual": "GENERATED_AT_HEAD=f73dbcbef978bf47122bb81c1d5897bdb29cec0f R1_ADMIN_MISSING=0 R1_ADMIN_TOKEN=1 R1_ALERT_BODY_ADMIN=1 R1_ALERT_BODY_PRESENT=1 R1_ARCHIVE_ADMIN=1 R1_BODY_ADMIN_EXACTLY_ONCE=1 R1_BODY_ORDER_OK=1 R1_ISSUE_CREATED=1 R1_RUNNER_EXIT=0 TEST_EXIT=0",
+      "expected": "报表与差异单正文各恰一处该计数（值 1），且行序在 `MEMBER_ONLY` 之后、`IAM_MISSING` 之前",
+      "negative": "报表 token 集不插入 `PLATFORM_ADMIN` → 正文与归档计数变 0",
+      "negative_result": "红证明成立：从 TEXT_REPORT 移除 PLATFORM_ADMIN → R1_ALERT_BODY_ADMIN=MISMATCH(expected=1 actual=0)、R1_ARCHIVE_ADMIN=MISMATCH(expected=1 actual=0)、R1_BODY_ORDER_OK=0（member=16 admin=none iam=17）。恢复后复跑 R1 绿。",
+      "provenance": "# build=1.0.f73dbcbe # commit=f73dbcbef978bf47122bb81c1d5897bdb29cec0f # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3263.sh r2 > docs/evidence/3263/R2-legacy-degrade.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3263/R2-legacy-degrade.txt"
+      ],
+      "assert": "exit 0；`PLATFORM_ADMIN_MISSING=1`；`R2_RUNNER_EXIT=0`；`R2_VALUE_UNKNOWN=1`；`R2_BODY_UNKNOWN=1`；`R2_MISSING_FLAG=1`；`R2_NOT_ZERO=1`",
+      "actual": "GENERATED_AT_HEAD=f73dbcbef978bf47122bb81c1d5897bdb29cec0f R2_ARCHIVE_UNKNOWN=1 R2_BODY_HINT=1 R2_BODY_PRESENT=1 R2_BODY_UNKNOWN=1 R2_MISSING_FLAG=1 R2_NOT_ZERO=1 R2_RUNNER_EXIT=0 R2_VALUE_UNKNOWN=1 TEST_EXIT=0",
+      "expected": "缺 token 时不失败，报表行取值 unknown（非数字），并显式标记缺失",
+      "negative": "缺 token 时硬失败 → 退出码变 2；未知填成零值 → `R2_NOT_ZERO` 取 0",
+      "negative_result": "红证明成立：缺失取值改为默认 0（jq 默认 \"0\" 且不再置 MISSING）→ R2_VALUE_UNKNOWN / R2_MISSING_FLAG / R2_BODY_UNKNOWN / R2_ARCHIVE_UNKNOWN / R2_NOT_ZERO 全为 MISMATCH(actual=0)。恢复后复跑 R2 绿。",
+      "provenance": "# build=1.0.f73dbcbe # commit=f73dbcbef978bf47122bb81c1d5897bdb29cec0f # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3263.sh r3 > docs/evidence/3263/R3-required-token-control.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3263/R3-required-token-control.txt"
+      ],
+      "assert": "退出码 2；输出含 `missing token MEMBER_ONLY`；`R3_RUNNER_EXIT=2`；`R3_REASON_MEMBER_ONLY=1`；`R3_FAILURE_ISSUE=1`；`R3_DIFF_ISSUE_CREATED=0`",
+      "actual": "GENERATED_AT_HEAD=f73dbcbef978bf47122bb81c1d5897bdb29cec0f R3_DIFF_ISSUE_CREATED=0 R3_FAILURE_ISSUE=1 R3_NO_PASS=0 R3_REASON_MEMBER_ONLY=1 R3_RUNNER_EXIT=2 TEST_EXIT=0",
+      "expected": "缺既有必需 token 仍 fail-closed：建失败单、不建差异单、退出码 2",
+      "negative": "闸门改成 permissive → 退出码取 0 且不再建失败单",
+      "negative_result": "红证明成立：把闸门改成 permissive（DEGRADABLE_TOKENS=\"$REQUIRED_TOKENS\"）→ R3_RUNNER_EXIT=0（期望 2）、R3_REASON_MEMBER_ONLY=0、R3_FAILURE_ISSUE=0，且错误地建了差异单 R3_DIFF_ISSUE_CREATED=1。恢复后复跑 R3 绿。",
+      "provenance": "# build=1.0.f73dbcbe # commit=f73dbcbef978bf47122bb81c1d5897bdb29cec0f # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3263.sh r4 > docs/evidence/3263/R4-zero-diff-report.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3263/R4-zero-diff-report.txt"
+      ],
+      "assert": "exit 0；`PLATFORM_ADMIN=2`；`R4_RUNNER_EXIT=0`；`R4_GH_CALLS=0`；`R4_ARCHIVE_ADMIN=2`；`R4_ARCHIVE_JSON_ADMIN=2`",
+      "actual": "GENERATED_AT_HEAD=f73dbcbef978bf47122bb81c1d5897bdb29cec0f R4_ARCHIVE_ADMIN=2 R4_ARCHIVE_JSON_ADMIN=2 R4_GH_CALLS=0 R4_RUNNER_EXIT=0 TEST_EXIT=0",
+      "expected": "零差异夜报归档文本与 JSON 都带该计数（值 2），且零 GH 调用",
+      "negative": "只在差异路径插入该行 → 归档文本计数变 0（夜报无该数）",
+      "negative_result": "红证明成立：零差异分支过滤掉该行（模拟「只在差异路径插入」）→ R4_ARCHIVE_ADMIN=MISMATCH(expected=2 actual=)（夜报文本无该计数），R4_ARCHIVE_JSON_ADMIN=2 仍正确 → 证明断言只认归档文本行。恢复后复跑 R4 绿。",
+      "provenance": "# build=1.0.f73dbcbe # commit=f73dbcbef978bf47122bb81c1d5897bdb29cec0f # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3263.sh r5 > docs/evidence/3263/R5-docs.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3263/R5-docs.txt"
+      ],
+      "assert": "`R5_DOC_CRON_TOKEN=1`；`R5_DOC_STALE_GAP_GONE=1`；`R5_DOC_DEGRADE=1`",
+      "actual": "GENERATED_AT_HEAD=f73dbcbef978bf47122bb81c1d5897bdb29cec0f R5_DOC_CRON_TOKEN=1 R5_DOC_DEGRADE=1 R5_DOC_STALE_GAP_GONE=1 TEST_EXIT=0",
+      "expected": "文档含「调度报表已并入」与降级 token 说明；旧「尚未并入该 token」表述 0 处",
+      "negative": "文档保留旧缺口表述 → `R5_DOC_STALE_GAP_GONE` 取 0",
+      "negative_result": "红证明成立：文档重新加入旧表述「尚未并入该 token」→ R5_DOC_STALE_GAP_GONE=MISMATCH(expected=1 actual=0)。恢复后复跑 R5 绿。",
+      "provenance": "# build=1.0.f73dbcbe # commit=f73dbcbef978bf47122bb81c1d5897bdb29cec0f # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3263.sh r6 > docs/evidence/3263/R6-regress-2625.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3263/R6-regress-2625.txt"
+      ],
+      "assert": "既有 #2625 夹具 r2 复跑绿（夹具逐字未改）；`R6_2625_R2_EXIT=0`；`R6_2625_RESULT_PASS=1`",
+      "actual": "GENERATED_AT_HEAD=f73dbcbef978bf47122bb81c1d5897bdb29cec0f R6_2625_R2_EXIT=0 R6_2625_RESULT_PASS=1 TEST_EXIT=0",
+      "expected": "既有 2625 差异分支夹具全绿，断言未放宽",
+      "negative": "改坏 2625 夹具或其断言 → 复跑退出码非 0",
+      "negative_result": "红证明成立：给既有 #2625 夹具 r2 追加一条必然失败的断言（夹具被改坏）→ R6_2625_R2_EXIT=MISMATCH(expected=0 actual=1)、R6_2625_RESULT_PASS=MISMATCH(expected=1 actual=0)。git status 确认夹具已恢复（无改动）后复跑 R6 绿。",
+      "provenance": "# build=1.0.f73dbcbe # commit=f73dbcbef978bf47122bb81c1d5897bdb29cec0f # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3263.sh r7 > docs/evidence/3263/R7-regress-2631.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3263/R7-regress-2631.txt"
+      ],
+      "assert": "既有 #2631 夹具 h1 复跑绿（同日去重仍成立）；`R7_2631_H1_EXIT=0`；`R7_2631_RUN1_ESCALATED=1`；`R7_2631_RUN2_COMMENTS=0`",
+      "actual": "GENERATED_AT_HEAD=f73dbcbef978bf47122bb81c1d5897bdb29cec0f R7_2631_H1_EXIT=0 R7_2631_RUN1_ESCALATED=1 R7_2631_RUN2_COMMENTS=0 TEST_EXIT=0",
+      "expected": "首次升级 1 条、同日重跑 0 条评论",
+      "negative": "破坏同日去重 → `R7_2631_RUN2_COMMENTS` 取 1",
+      "negative_result": "红证明成立：把当日升级 marker 判定改为 if false（同日去重失效）→ R7_2631_H1_EXIT=MISMATCH(expected=0 actual=1)、R7_2631_RUN2_COMMENTS=MISMATCH(expected=0 actual=1)。git status 确认运行器已恢复后复跑 R7 绿。",
+      "provenance": "# build=1.0.f73dbcbe # commit=f73dbcbef978bf47122bb81c1d5897bdb29cec0f # dirty=false",
+      "pass": true
+    }
+  ]
+}
