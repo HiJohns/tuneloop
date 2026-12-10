@@ -498,6 +498,10 @@ func (h *RepairHandler) ListMyRepairs(c *gin.Context) {
 
 // ListPendingRepairs returns repair_pending instruments at the operator's
 // sites (#1882: site-scoped, no tenant-wide leak).
+//
+// #3258 D-7/E10：商户级技师（能力由 fn repair_technician 承载、且 oid==tid==商户根）
+// 没有 site_members 行，但按商户范围可见本商户全部网点的待接单维修；普通网点成员
+// 保持原有 site_members 语义（不得因商户级分支放大范围）。
 func (h *RepairHandler) ListPendingRepairs(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
@@ -505,8 +509,32 @@ func (h *RepairHandler) ListPendingRepairs(c *gin.Context) {
 
 	memberships := resolveOperatorSiteMemberships(db, userID)
 	siteIDs := make([]string, 0, len(memberships))
+	seen := make(map[string]struct{}, len(memberships)+4)
 	for _, m := range memberships {
+		if _, ok := seen[m.SiteID]; ok {
+			continue
+		}
+		seen[m.SiteID] = struct{}{}
 		siteIDs = append(siteIDs, m.SiteID)
+	}
+	// 商户级技师（无 site_members 行）可见本商户全部网点的待接单维修。
+	// 判定复用 merchantTechnicianCoversSite 单点（它委托 services.IsMerchantLevelTechnician），
+	// 本函数不再自己比较角色/功能角色字符串 —— 谓词口径只有一处。
+	var tenantSiteIDs []string
+	if err := db.Model(&models.Site{}).Where("tenant_id = ?", middleware.GetTenantID(ctx)).
+		Pluck("id", &tenantSiteIDs).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to query sites"})
+		return
+	}
+	for _, sid := range tenantSiteIDs {
+		if !merchantTechnicianCoversSite(ctx, db, sid) {
+			continue
+		}
+		if _, ok := seen[sid]; ok {
+			continue
+		}
+		seen[sid] = struct{}{}
+		siteIDs = append(siteIDs, sid)
 	}
 	if len(siteIDs) == 0 {
 		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}}})

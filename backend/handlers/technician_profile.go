@@ -226,6 +226,16 @@ func (h *TechnicianProfileHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "该员工已是本商户的维修师，请选择其他人"})
 		return
 	}
+	// #3258 D-2：先写 IAM 功能角色（调用者是持 member:invite 的商户管理员，token 满足
+	// beaconiam AssignRoles 的 OWNER/ADMIN 要求），再落本地档案 —— 顺序不可交换：
+	// 先落本地会出现「本地有档案、IAM 无能力」的半态（技师工作台/跨网点接手不生效）。
+	// 本地写失败 → 反向补偿已写入的能力，不留半态。
+	callerToken := services.ExtractUserToken(c)
+	if err := services.AssignFunctionalRolesWithToken(callerToken, u.IAMSub, profileTenant, []string{services.RoleRepairTechnician}); err != nil {
+		log.Printf("[TechnicianProfile.Create] assign functional role failed user=%s org=%s: %v", u.IAMSub, profileTenant, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "授予维修师权限失败，请稍后重试"})
+		return
+	}
 	p := models.TechnicianProfile{
 		ID: uuid.New().String(), UserID: body.UserID, TenantID: profileTenant,
 		Photo: body.Photo, Bio: body.Bio,
@@ -233,6 +243,9 @@ func (h *TechnicianProfileHandler) Create(c *gin.Context) {
 	}
 	if err := db.Create(&p).Error; err != nil {
 		log.Printf("[TechnicianProfile.Create] failed: %v", err)
+		if rbErr := services.RemoveFunctionalRoleWithToken(callerToken, u.IAMSub, profileTenant, services.RoleRepairTechnician); rbErr != nil {
+			log.Printf("[TechnicianProfile.Create] rollback functional role failed user=%s: %v", u.IAMSub, rbErr)
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create technician profile"})
 		return
 	}
@@ -316,8 +329,47 @@ func (h *TechnicianProfileHandler) SetStatus(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "technician profile not found"})
 		return
 	}
-	if err := db.Model(&models.TechnicianProfile{}).Where("id = ?", p.ID).
-		Updates(map[string]interface{}{"status": body.Status, "updated_at": db.NowFunc()}).Error; err != nil {
+	// #3258 D-3：停用/启用必须与 IAM 能力双向同步，且**先 IAM、后本地**：
+	//   - inactive → 回收 repair_technician（保留 merchant_staff 等其它能力）；
+	//   - active   → 追加 repair_technician（合并语义，不覆盖既有能力）；
+	//   - IAM 失败 → 本地 status 不更新（fail-closed），否则会出现「本地停用、IAM 仍有能力」
+	//     或「本地启用、IAM 无能力」的半态。
+	var targetUser models.User
+	// #3258 D-3：按 id 载入目标账号必须走身份句柄 —— 停用技师在镜像收敛后
+	// 可能已无 membership 归属（tenant/org 归零），带自动 tenant scope 的查询会查不到行，
+	// 导致「停用一次后无法再启用」。profile 行本身已在上面按租户范围校验过。
+	if err := db.WithContext(database.IdentityCtx(ctx)).Where("id = ?", p.UserID).First(&targetUser).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to load technician account"})
+		return
+	}
+	if targetUser.IAMSub == "" {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "维修师账号尚未同步到 IAM，请稍后重试"})
+		return
+	}
+	callerToken := services.ExtractUserToken(c)
+	if body.Status == "inactive" {
+		if err := services.RemoveFunctionalRoleWithToken(callerToken, targetUser.IAMSub, p.TenantID, services.RoleRepairTechnician); err != nil {
+			log.Printf("[TechnicianProfile.SetStatus] remove functional role failed user=%s org=%s: %v", targetUser.IAMSub, p.TenantID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "停用维修师失败，请稍后重试"})
+			return
+		}
+	} else {
+		if err := services.AssignFunctionalRolesWithToken(callerToken, targetUser.IAMSub, p.TenantID, []string{services.RoleRepairTechnician}); err != nil {
+			log.Printf("[TechnicianProfile.SetStatus] assign functional role failed user=%s org=%s: %v", targetUser.IAMSub, p.TenantID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "启用维修师失败，请稍后重试"})
+			return
+		}
+	}
+	// #3258 D-6：本地状态与 users.role/roles 镜像在同一事务内收敛，避免
+	// 「档案停用但仍派生为技师」的窗口（停用技师不得再被派单）。
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.TechnicianProfile{}).Where("id = ?", p.ID).
+			Updates(map[string]interface{}{"status": body.Status, "updated_at": tx.NowFunc()}).Error; err != nil {
+			return err
+		}
+		return reconcileUserCache(tx, p.UserID)
+	}); err != nil {
+		log.Printf("[TechnicianProfile.SetStatus] local update failed profile=%s: %v", p.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update status"})
 		return
 	}

@@ -187,9 +187,10 @@ func personnelMerchantView(db *gorm.DB, tid, keyword, siteFilter string, directO
 		}
 	}
 	// 3) 维修师傅（直属商户）；指定网点时排除（不属网点）
+	// #3258 D-7：只列**启用**档案 —— 停用技师不得出现在人员列表（否则仍可被派单）。
 	var techIDs []string
 	if siteFilter == "" {
-		if err := db.Model(&models.TechnicianProfile{}).Where("tenant_id = ?", tid).
+		if err := db.Model(&models.TechnicianProfile{}).Where("tenant_id = ? AND status = ?", tid, "active").
 			Pluck("user_id", &techIDs).Error; err != nil {
 			return nil, fmt.Errorf("technician_profiles query failed: %w", err)
 		}
