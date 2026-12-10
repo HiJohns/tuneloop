@@ -1,0 +1,5 @@
+org_name	org_level	user_id	relation_role	functional_roles
+cadenza	merchant	11111111-1111-4111-8111-000000003251	OWNER	merchant_admin
+卡丹萨	merchant	11111111-1111-4111-8111-000000003252	OWNER	merchant_admin,site_admin
+tuneloop-pilot	merchant	11111111-1111-4111-8111-000000003253	OWNER	site_admin
+tuneloop	namespace	11111111-1111-4111-8111-000000003254	OWNER	namespace_admin

@@ -825,9 +825,11 @@ func TestTransferOwnershipLocalSyncFailure_2546(t *testing.T) {
 	defer func() { _ = db.Callback().Update().Remove(cbName) }()
 
 	r := ownershipRouter2546(t, f.orgID, f.orgID)
-	// 目标是直属员工（merchant_staff）：提升失败才可观测（role 变化）。
+	// #3255：转让目标必须已是 merchant_admin（owner ⇒ admin）。用管理员做目标，
+	// 才能在「IAM 已转让、本地事务回滚」路径上观察到 role 断言（staff 目标会被
+	// 新不变量提前拒成 400/40002，连 IAM 都不会调用）。
 	w := doOwnershipRequest2546(t, r, http.MethodPost, "/merchants/"+f.merchantID+"/transfer-ownership",
-		`{"user_id":"`+f.staffID+`"}`)
+		`{"user_id":"`+f.adminID+`"}`)
 	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
 	resp := decodeOwnership2546(t, w)
 	assert.Equal(t, 50000, resp.Code, "PROMOTE_FAIL_CODE=50000")
@@ -842,8 +844,8 @@ func TestTransferOwnershipLocalSyncFailure_2546(t *testing.T) {
 	assert.Equal(t, f.ownerID, merchant.AdminUID, "ADMIN_UID_UNCHANGED=1")
 
 	var staff models.MerchantMember
-	require.NoError(t, db.Where("merchant_id = ? AND user_id = ?", f.merchantID, f.staffID).First(&staff).Error)
-	assert.Equal(t, "merchant_staff", staff.Role, "ROLE_UNCHANGED=1")
+	require.NoError(t, db.Where("merchant_id = ? AND user_id = ?", f.merchantID, f.adminID).First(&staff).Error)
+	assert.Equal(t, "merchant_admin", staff.Role, "ROLE_UNCHANGED=1")
 
 	t.Logf("PROMOTE_FAIL_STATUS=%d PROMOTE_FAIL_CODE=%d ADMIN_UID_UNCHANGED=1 ROLE_UNCHANGED=1 MSG_FIXED_LITERAL=1 UUID_LEAK=0",
 		w.Code, resp.Code)
