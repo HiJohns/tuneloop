@@ -1,0 +1,35 @@
+# #2926 Owner 裁定：对齐 users.role（2026-12-10，预生产 tuneloop_pre_snapshot）
+# 执行：psql（cadenza，tuneloop_user@tuneloop_pre_snapshot）
+# 事务：BEGIN → UPDATE 3 → 验证 → COMMIT
+
+## before
+user_id | merchant_id | before_role | target_role(=users.role)
+7f8085be-3829-4c36-8970-6a6a35670c2f | 060bb8cf-8794-4eb3-af92-1416d5453f92 | site_member | repair_technician
+8e880033-0359-4f78-9b7c-f0aea54bae60 | 3911392b-fdb9-4658-a1b0-8b41293718e3 | site_member | site_admin
+df016bf8-35bd-4e07-8f82-6d1f2e8c74e5 | 3911392b-fdb9-4658-a1b0-8b41293718e3 | site_member | site_admin
+
+## statement
+UPDATE merchant_members mm SET role = u.role, updated_at = now()
+FROM users u
+WHERE mm.user_id = u.id
+  AND mm.user_id IN ('7f8085be…','8e880033…','df016bf8…')
+  AND mm.status = 'active'
+  AND mm.role <> u.role;
+-- UPDATE 3
+
+## after
+7f8085be… | repair_technician | repair_technician
+8e880033… | site_admin        | site_admin
+df016bf8… | site_admin        | site_admin
+
+## 残留
+873c13d9-ee7b-4ac8-9bf6-979fe846bd6a | mm.role=site_member | users.role=repair_technician
+（该用户 users.status=deleted；本次未改，属惰性行）
+
+## rollback
+UPDATE merchant_members SET role='site_member', updated_at=now()
+WHERE user_id IN ('7f8085be-3829-4c36-8970-6a6a35670c2f',
+                  '8e880033-0359-4f78-9b7c-f0aea54bae60',
+                  'df016bf8-35bd-4e07-8f82-6d1f2e8c74e5')
+  AND merchant_id IN ('060bb8cf-8794-4eb3-af92-1416d5453f92',
+                      '3911392b-fdb9-4658-a1b0-8b41293718e3');

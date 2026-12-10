@@ -1,0 +1,37 @@
+# #2927 IAM 角色模型核对 + 真差异修复（2026-12-10）
+
+## IAM 侧事实（beaconiam）
+1. 默认关系角色 = `member`：
+   - `internal/handler/confirmation_handler.go:174,283`（`role := "member"`，注释 #2030）
+   - `internal/handler/user_handler.go:806,944`（默认 member）
+2. 权限判定只认 OWNER/ADMIN（+ NAMESPACE_ADMIN/CLIENT）：
+   - `internal/middleware/permission.go:53-66`
+   - `OWNER -> PermissionOwner`、`ADMIN -> PermissionAdmin`，其余（member/STAFF/repair_technician）→ `PermissionNone`
+3. 关系角色分布（预生产 active）：
+   `member 67 / STAFF 11 / ADMIN 7 / repair_technician 4 / OWNER 3 / staff 1`
+4. `functional_roles`（业务角色）分布：
+   `customer 40 / site_member 7 / merchant_admin 6 / repair_technician 5 / merchant_staff 5 / site_admin 5 / namespace_admin 1`
+
+## tuneloop 的映射（backend/services/role_templates.go:141-156）
+`merchant_admin→OWNER`、`site_admin→ADMIN`、`site_member→STAFF`、`merchant_staff→STAFF`、`repair_technician→repair_technician`。
+→ 即当前实现把 STAFF / repair_technician 写入 IAM `role`（IAM 只把它们当无权限标签），业务码同时写入 `functional_roles`。
+
+## ROLE_MISMATCH 5 例与结论
+| # | 账号 | local | IAM | 结论 |
+|---|---|---|---|---|
+| 1 | admin@tuneloop.com | namespace_admin | OWNER allow={merchant_admin} | 平台管理员，预期 |
+| 2 | 20261125@qq.com | repair_technician | STAFF allow={site_member,merchant_staff} | IAM 无权限标签，预期 |
+| 3 | （空） | repair_technician | STAFF | 同上 |
+| 4 | 1207管理员 | merchant_staff | ADMIN + fr merchant_admin | **真差异（本地缓存过期）** |
+| 5 | （空） | repair_technician | STAFF | 同上 |
+
+## 本次修复（#4）
+```sql
+UPDATE users SET role='merchant_admin', roles='["merchant_admin"]'::jsonb, updated_at=now()
+WHERE id='a29f043a-d669-4dd2-b508-6ff675a8bc02';
+-- UPDATE 1
+```
+回滚：`role='merchant_staff', roles='["merchant_staff"]'`。
+
+## 复跑
+`ROLE_MISMATCH: 5 → 4`（其余 4 例按现口径为预期/误报），`DB_WRITES=0`（脚本只读）。
