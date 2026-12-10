@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3259,
-  "build": "1.0.2480f7c18492",
-  "commit": "2480f7c18492f9d7e0542200fe7f92bbcdac921b",
+  "build": "1.0.3a8b43a430bc",
+  "commit": "3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2",
   "dirty": false,
   "plan_sha256": "677281d12519b0ddee0e6c20d461f5dc41ec59efcd28998b05b0d3ebb1383e7c",
   "checks_applied": [
@@ -21,11 +21,11 @@
         "docs/evidence/3259/R1-platform.txt"
       ],
       "assert": "exit 0；首行 provenance；`PLATFORM_EXCLUDED=1`；`ROLE_MISMATCH=0`",
-      "actual": "DETAIL_ROWS=0 GENERATED_AT_HEAD=2480f7c18492f9d7e0542200fe7f92bbcdac921b NEG_PLATFORM_ADMIN=0 NEG_PLATFORM_MISMATCH=1 NEG_ROLE_MISMATCH=1 NEG_TOOL_EXIT=0 PLATFORM_ADMIN=1 PLATFORM_EXCLUDED=1 ROLE_MISMATCH=0 ROLE_UNVERIFIED=0 TEST_EXIT=0 TOOL_EXIT=0",
+      "actual": "DETAIL_ROWS=0 GENERATED_AT_HEAD=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 NEG_PLATFORM_ADMIN=0 NEG_PLATFORM_MISMATCH=1 NEG_ROLE_MISMATCH=1 NEG_TOOL_EXIT=0 PLATFORM_ADMIN=1 PLATFORM_EXCLUDED=1 PLATFORM_STAFF_COUNTED=0 PLATFORM_STAFF_TOOL_EXIT=0 PLATFORM_STAFF_UNVERIFIED=1 PLATFORM_STAFF_VISIBLE=1 ROLE_MISMATCH=0 ROLE_UNVERIFIED=0 TEST_EXIT=0 TOOL_EXIT=0",
       "expected": "PLATFORM_EXCLUDED=1",
-      "negative": "平台判定改为按根节点 → `ROLE_MISMATCH` 变 1",
-      "negative_result": "红证明成立：同一 fixture 把第 7 列 is_primary 置 0（退化为商户根）→ `NEG_ROLE_MISMATCH=1`、`NEG_PLATFORM_ADMIN=0`、`NEG_PLATFORM_MISMATCH=1`（放行来自 is_primary 判定而非无条件跳过）。",
-      "provenance": "# build=1.0.2480f7c18492 # commit=2480f7c18492f9d7e0542200fe7f92bbcdac921b # dirty=false",
+      "negative": "平台判定改为按根节点 → `ROLE_MISMATCH` 变 1；平台组织上的非 OWNER/ADMIN 必须可见",
+      "negative_result": "红证明成立：把平台行第 7 列 `is_primary` 置 0（退化为商户根）→ `NEG_ROLE_MISMATCH=1`、`NEG_PLATFORM_ADMIN=0`、`NEG_PLATFORM_MISMATCH=1`（放行来自 `is_primary` 判定而非无条件跳过）；平台组织上的 `STAFF` → `PLATFORM_STAFF_COUNTED=0`、`PLATFORM_STAFF_UNVERIFIED=1`、`PLATFORM_STAFF_VISIBLE=1`（跳过范围收窄到 OWNER/ADMIN 后可疑行仍可见，`OWNER` 正例不受影响）。",
+      "provenance": "# build=1.0.3a8b43a430bc # commit=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 # dirty=false",
       "pass": true
     },
     {
@@ -36,11 +36,11 @@
         "docs/evidence/3259/R2-lowercase.txt"
       ],
       "assert": "exit 0；`LOWERCASE_NORMALIZED=1`；`ROLE_UNVERIFIED=0`",
-      "actual": "GENERATED_AT_HEAD=2480f7c18492f9d7e0542200fe7f92bbcdac921b LOWERCASE_NORMALIZED=1 LOWERCASE_ROW_CHECKED=1 NEG_LOWERCASE_MISMATCH=1 NEG_TOOL_EXIT=0 ROLE_MISMATCH=0 ROLE_UNVERIFIED=0 TEST_EXIT=0 TOOL_EXIT=0 UPPER_TOOL_EXIT=0",
+      "actual": "DEFECT_COPY=1 GENERATED_AT_HEAD=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 LOWERCASE_NOFN_CHECKED=1 LOWERCASE_NORMALIZED=1 LOWERCASE_ROW_CHECKED=1 NEG_LOWERCASE_MISMATCH=1 NEG_NORMALIZE_IAM_ROLE=1 NEG_NORMALIZE_NOFN_ROW=1 NEG_NORMALIZE_UNVERIFIED=1 NEG_TOOL_EXIT=0 ROLE_MISMATCH=0 ROLE_UNVERIFIED=0 TEST_EXIT=0 TOOL_EXIT=0 UPPER_TOOL_EXIT=0",
       "expected": "两个 token 符合",
-      "negative": "去掉归一 → `ROLE_UNVERIFIED` 变 1",
-      "negative_result": "红证明成立：小写 `staff` 关系 + 本地 site_admin → `NEG_LOWERCASE_MISMATCH=1`（归一后进入集合比对，不是整行跳过）；小写与大写 STAFF 输出的 tokens/rows 逐字相同（`LOWERCASE_NORMALIZED=1`）。",
-      "provenance": "# build=1.0.2480f7c18492 # commit=2480f7c18492f9d7e0542200fe7f92bbcdac921b # dirty=false",
+      "negative": "去掉归一 → 无 fn 的小写行 `ROLE_UNVERIFIED` 变 1（测试内缺陷注入复跑）",
+      "negative_result": "红证明成立（缺陷注入）：把 `load_iam_line` 里唯一的 `tr [:lower:] [:upper:]` 删除后，用同一 fixture 重跑 → `NEG_NORMALIZE_UNVERIFIED=1`、`NEG_NORMALIZE_NOFN_ROW=1`、`NEG_NORMALIZE_IAM_ROLE=1`（无 fn 的小写行落 `ROLE_UNVERIFIED`、明细 `iam_role=staff`）；修复版同行一致（`LOWERCASE_NOFN_CHECKED=1`），小写与大写 STAFF 的 tokens/rows 逐字相同（`LOWERCASE_NORMALIZED=1`）。",
+      "provenance": "# build=1.0.3a8b43a430bc # commit=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 # dirty=false",
       "pass": true
     },
     {
@@ -51,11 +51,11 @@
         "docs/evidence/3259/R3-merchant-tech.txt"
       ],
       "assert": "exit 0；`MERCHANT_TECH_CONSISTENT=1`",
-      "actual": "GENERATED_AT_HEAD=2480f7c18492f9d7e0542200fe7f92bbcdac921b MERCHANT_TECH_COMPARED=1 MERCHANT_TECH_CONSISTENT=1 NEG_TOOL_EXIT=0 ROLE_MISMATCH=0 TEST_EXIT=0 TOOL_EXIT=0",
+      "actual": "GENERATED_AT_HEAD=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 MERCHANT_TECH_COMPARED=1 MERCHANT_TECH_CONSISTENT=1 NEG_TOOL_EXIT=0 ROLE_MISMATCH=0 TEST_EXIT=0 TOOL_EXIT=0",
       "expected": "MERCHANT_TECH_CONSISTENT=1",
       "negative": "allow 缺 repair_technician → 变 0",
       "negative_result": "红证明成立：同一条商户 STAFF 行把本地角色改成 site_admin → `MERCHANT_TECH_COMPARED=1`（ROLE_MISMATCH），证明一致性来自集合比对而非跳过；r4 的 no-fn 同名负例给出技师双条件的另一面。",
-      "provenance": "# build=1.0.2480f7c18492 # commit=2480f7c18492f9d7e0542200fe7f92bbcdac921b # dirty=false",
+      "provenance": "# build=1.0.3a8b43a430bc # commit=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 # dirty=false",
       "pass": true
     },
     {
@@ -66,11 +66,11 @@
         "docs/evidence/3259/R4-negative.txt"
       ],
       "assert": "exit 0；`NEG_TECH_MISMATCH=1`；`NEG_SITE_ROLE_MISMATCH=1`",
-      "actual": "COUNT_SUM_MATCHES_ROWS=4 DETAIL_ROWS=4 GENERATED_AT_HEAD=2480f7c18492f9d7e0542200fe7f92bbcdac921b MEMBER_FN_MISMATCH=1 MEMBER_ONLY=1 MEMBER_ZERO_SKIPPED=1 NEG_SITE_ROLE_MISMATCH=1 NEG_TECH_MISMATCH=1 ROLE_MISMATCH=3 TEST_EXIT=0 TOOL_EXIT=0",
+      "actual": "COUNT_SUM_MATCHES_ROWS=4 DETAIL_ROWS=4 GENERATED_AT_HEAD=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 MEMBER_FN_MISMATCH=1 MEMBER_ONLY=1 MEMBER_ZERO_SKIPPED=1 NEG_SITE_ROLE_MISMATCH=1 NEG_TECH_MISMATCH=1 ROLE_MISMATCH=3 TEST_EXIT=0 TOOL_EXIT=0",
       "expected": "两个 token 均为 1",
       "negative": "放宽 allow/跳过 member 校验 → 负例变 0",
       "negative_result": "红证明成立：`NEG_TECH_MISMATCH=1`（商户 STAFF + 本地 repair_technician 但 fn 无技师）、`NEG_SITE_ROLE_MISMATCH=1`（本地 site_admin vs IAM STAFF/site_member）、`MEMBER_FN_MISMATCH=1`（member 行带 fn 仍比对）、`MEMBER_ZERO_SKIPPED=1`（零权限 member 不判差异）。",
-      "provenance": "# build=1.0.2480f7c18492 # commit=2480f7c18492f9d7e0542200fe7f92bbcdac921b # dirty=false",
+      "provenance": "# build=1.0.3a8b43a430bc # commit=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 # dirty=false",
       "pass": true
     },
     {
@@ -81,11 +81,11 @@
         "docs/evidence/3259/R5-docs.txt"
       ],
       "assert": "exit 0；`DOC_LEVEL_ALLOW=1`、`DOC_PLATFORM=1`、`DOC_CASE=1`",
-      "actual": "DOC_CASE=1 DOC_LEVEL_ALLOW=1 DOC_MEMBER=1 DOC_PLATFORM=1 GENERATED_AT_HEAD=2480f7c18492f9d7e0542200fe7f92bbcdac921b TEST_EXIT=0",
+      "actual": "DOC_CASE=1 DOC_LEVEL_ALLOW=1 DOC_MEMBER=1 DOC_PLATFORM=1 GENERATED_AT_HEAD=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 TEST_EXIT=0",
       "expected": "三个 token 均为 1",
       "negative": "文档缺章节 → 对应 token 变 0",
       "negative_result": "文档回退即变 0：§3.2 缺层级 allow 表 → DOC_LEVEL_ALLOW=0；缺 is_primary/PLATFORM_ADMIN → DOC_PLATFORM=0；缺大小写归一/ToUpper → DOC_CASE=0。",
-      "provenance": "# build=1.0.2480f7c18492 # commit=2480f7c18492f9d7e0542200fe7f92bbcdac921b # dirty=false",
+      "provenance": "# build=1.0.3a8b43a430bc # commit=3a8b43a430bc5689edd4b9a1a9ad0c4189bfecd2 # dirty=false",
       "pass": true
     }
   ]
