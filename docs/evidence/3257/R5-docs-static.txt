@@ -1,0 +1,26 @@
+# build=1.0.0bf35dbdc89f # commit=0bf35dbdc89f3eab804578d4a022a9687f86da2d # dirty=false
+GENERATED_AT_HEAD=0bf35dbdc89f3eab804578d4a022a9687f86da2d
+=== 静态清点 1：旧兜底函数调用点（非测试源码）===
+SCAN_NORMALIZE_LEFT=0
+=== 静态清点 2：legacy 关系角色只读引用（定义文件除外）===
+backend/services/role_derive.go:242:	case IAMRoleRepairTechnician:
+SCAN_LEGACY_READ_REFS=1
+=== 静态清点 3：写侧白名单内的技师常量（必须为 0）===
+SCAN_WHITELIST_TECH=0
+=== 静态清点 4：文档口径（§3.2 四值 + §3.3 runbook）===
+DOC_WHITELIST_OK=1
+DOC_TECH_STAFF_OK=1
+DOC_OLD_MAPPING_LEFT=0
+=== 静态清点 5：注释里的已删除函数引用（必须为 0）===
+SCAN_STALE_COMMENT_REFS=0
+=== 静态清点 6：技师判定注释仍写关系角色（必须为 0）===
+SCAN_STALE_PREDICATE_COMMENT=0
+DOC_TECH_STAFF_TARGET=1
+DOC_CALIBER_FILES=1
+DOC_RUNBOOK_ROWS=5
+VERIFY_HIT=79
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
