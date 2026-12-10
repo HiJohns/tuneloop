@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "issue": 3275,
+  "build": "1.0.01dd2a454511",
+  "commit": "01dd2a45451114e8876ef41246726478b32a2621",
+  "dirty": false,
+  "plan_sha256": "cf606f14cd61e39e15125a3be89a536c4b68d967236d06e59666fe4a4cf01a16",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3275.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3275/R1-member-remove.txt"
+      ],
+      "assert": "成员移除：IAM 逐码移除恰 1 次且 code=repair_technician、org=商户 org；档案 inactive；merchant_staff 未被移除；审计 1 行；IAM 403 → 500 且档案仍 active、解绑 0 次、成员行保留",
+      "actual": "MEMBER_REMOVE_FN_REMOVE_CALLS=1; MEMBER_REMOVE_CODE_OK=1; MEMBER_REMOVE_STAFF_PRESERVED=1; MEMBER_REMOVE_PROFILE_INACTIVE=1; MEMBER_REMOVE_AUDIT_ROWS=1; MEMBER_REMOVE_IAM_FAIL_HTTP=500; MEMBER_REMOVE_IAM_FAIL_PROFILE_ACTIVE=1; MEMBER_REMOVE_IAM_FAIL_UNBIND_CALLS=0",
+      "expected": "`MEMBER_REMOVE_FN_REMOVE_CALLS=1`、`MEMBER_REMOVE_CODE_OK=1`、`MEMBER_REMOVE_STAFF_PRESERVED=1`、`MEMBER_REMOVE_PROFILE_INACTIVE=1`、`MEMBER_REMOVE_AUDIT_ROWS=1`、`MEMBER_REMOVE_IAM_FAIL_HTTP=500`、`MEMBER_REMOVE_IAM_FAIL_PROFILE_ACTIVE=1`、`MEMBER_REMOVE_IAM_FAIL_UNBIND_CALLS=0`",
+      "negative": "请求里出现 merchant_staff 移除、或 IAM 403 时档案变 inactive（解绑/删行先发生）→ 判红",
+      "negative_result": "命中：IAM 403 变体返回 500，档案保持 active、解绑 0 次、成员行保留（MEMBER_REMOVE_IAM_FAIL_PROFILE_ACTIVE=1 / MEMBER_REMOVE_IAM_FAIL_UNBIND_CALLS=0）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3275.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3275/R2-account-disable.txt"
+      ],
+      "assert": "账号停用：回收调用 1 次且先于 DeleteUser；档案 inactive；IAM 403 → 500、DeleteUser 0 次、档案仍 active",
+      "actual": "DISABLE_FN_REMOVE_CALLS=1; DISABLE_REVOKE_BEFORE_DELETE=1; DISABLE_PROFILE_INACTIVE=1; DISABLE_IAM_FAIL_HTTP=500; DISABLE_IAM_FAIL_DELETE_USER_CALLS=0; DISABLE_IAM_FAIL_PROFILE_ACTIVE=1",
+      "expected": "`DISABLE_FN_REMOVE_CALLS=1`、`DISABLE_REVOKE_BEFORE_DELETE=1`、`DISABLE_PROFILE_INACTIVE=1`、`DISABLE_IAM_FAIL_HTTP=500`、`DISABLE_IAM_FAIL_DELETE_USER_CALLS=0`、`DISABLE_IAM_FAIL_PROFILE_ACTIVE=1`",
+      "negative": "先 DeleteUser 后回收、或失败时档案被置 inactive → 判红",
+      "negative_result": "命中：IAM 403 变体返回 500 且 DeleteUser 调用 0 次、档案保持 active（DISABLE_IAM_FAIL_DELETE_USER_CALLS=0 / DISABLE_IAM_FAIL_PROFILE_ACTIVE=1）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3275.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3275/R3-idempotent.txt"
+      ],
+      "assert": "无 active 档案 → 零 IAM 回收；成员移除仍成功（解绑 1 次）；回收审计不新增",
+      "actual": "IDEMPOTENT_FN_REMOVE_CALLS=0; IDEMPOTENT_UNBIND_CALLS=1; IDEMPOTENT_AUDIT_ROWS=0; IDEMPOTENT_HTTP=200",
+      "expected": "`IDEMPOTENT_FN_REMOVE_CALLS=0`、`IDEMPOTENT_UNBIND_CALLS=1`、`IDEMPOTENT_AUDIT_ROWS=0`、`IDEMPOTENT_HTTP=200`",
+      "negative": "无档案仍调用 IAM（浪费/误删风险）、或成员移除失败 → 判红",
+      "negative_result": "未触发：inactive 档案场景零 IAM 回收、零新增审计，成员移除仍 200。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3275.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3275/R4-build.txt"
+      ],
+      "assert": "`go build ./...` exit 0；`go test ./handlers -run TestTechCapability3275` exit 0；5 个用例全 PASS（无 skip）",
+      "actual": "BUILD_RC=0; TEST_RC=0; TEST_CASES=5",
+      "expected": "`BUILD_RC=0`、`TEST_RC=0`、`TEST_CASES=5`",
+      "negative": "任一用例失败或被跳过（0 例通过）→ 判红",
+      "negative_result": "未触发：5 个用例全部 --- PASS，无 skip。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3275.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3275/R5-spec-docs.txt"
+      ],
+      "assert": "`permissions.md` 含「能力回收」节（fail-closed 口径）；`api.md` 的 mark-deleted 与商户成员删除两节各含回收副作用句",
+      "actual": "PERM_HAS_REVOKE_SECTION=1; PERM_HAS_FAIL_CLOSED=1; API_HAS_MEMBER_REVOKE=1; API_HAS_DISABLE_REVOKE=1",
+      "expected": "`PERM_HAS_REVOKE_SECTION=1`、`PERM_HAS_FAIL_CLOSED=1`、`API_HAS_MEMBER_REVOKE=1`、`API_HAS_DISABLE_REVOKE=1`",
+      "negative": "任一文档缺该口径 → 判红",
+      "negative_result": "未触发：两文档均含回收口径（permissions §4.2.1 + api.md 两处端点）。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3275.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3275/R6-ops-runbook.txt"
+      ],
+      "assert": "runbook 四节齐备（适用范围/三路径/只读巡检/残留回收）、禁删硬规则 1 条、只读巡检 SQL 2 段、零写语句",
+      "actual": "OPS_SECTIONS=4; OPS_HAS_FORBID_DELETE=1; OPS_HAS_READONLY_SQL=2; OPS_WRITE_STATEMENTS=0",
+      "expected": "`OPS_SECTIONS=4`、`OPS_HAS_FORBID_DELETE=1`、`OPS_HAS_READONLY_SQL=2`、`OPS_WRITE_STATEMENTS=0`",
+      "negative": "出现 INSERT INTO / DELETE FROM / UPDATE ... SET 写语句 → 判红",
+      "negative_result": "未触发：两段巡检均只读 SELECT，写语句计数 0。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3275.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3275/R7-site-negative.txt"
+      ],
+      "assert": "网点级成员移除零回收（fn 未被移除）、档案仍 active、网点成员行已删",
+      "actual": "SITE_REMOVE_FN_REMOVE_CALLS=0; SITE_REMOVE_PROFILE_ACTIVE=1; SITE_REMOVE_MEMBER_ROWS=0",
+      "expected": "`SITE_REMOVE_FN_REMOVE_CALLS=0`、`SITE_REMOVE_PROFILE_ACTIVE=1`、`SITE_REMOVE_MEMBER_ROWS=0`",
+      "negative": "网点移除触发回收（误撤商户级技师能力）→ 判红",
+      "negative_result": "未触发：网点移除仅解绑网点关系，零 IAM 逐码回收、档案保持 active。",
+      "pass": true
+    }
+  ]
+}

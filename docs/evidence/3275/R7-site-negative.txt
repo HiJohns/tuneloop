@@ -1,0 +1,8 @@
+# build=1.0.01dd2a454511 # commit=01dd2a45451114e8876ef41246726478b32a2621 # dirty=false
+# R7 --- PASS: TestTechCapability3275SiteRemoveNegative (0.80s)
+# R7 PASS
+# R7 ok  	tuneloop-backend/handlers	1.325s
+SITE_REMOVE_FN_REMOVE_CALLS=0
+SITE_REMOVE_PROFILE_ACTIVE=1
+SITE_REMOVE_MEMBER_ROWS=0
+RESULT: PASS

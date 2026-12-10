@@ -1,0 +1,7 @@
+# build=1.0.01dd2a454511 # commit=01dd2a45451114e8876ef41246726478b32a2621 # dirty=false
+# ops_doc=docs/ops/technician-capability.md sections=4 forbid_delete=1 readonly_sql=2 write_statements=0
+OPS_SECTIONS=4
+OPS_HAS_FORBID_DELETE=1
+OPS_HAS_READONLY_SQL=2
+OPS_WRITE_STATEMENTS=0
+RESULT: PASS
