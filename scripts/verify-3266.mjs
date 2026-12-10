@@ -246,6 +246,21 @@ async function runRender() {
   const a = runChromium(pageA);
   const b = runChromium(pageB);
 
+  // R1 负例（真实执行）：删掉错误 Alert 节点（植入副本）后，同一断言必须判红——
+  // 即夹具 B 的核身文案不再出现在 DOM 中。
+  const original = readFileSync(resolve(PC, 'src/components/ShippingModal.jsx'), 'utf8');
+  const alertBlock = /[ \t]*\{errorMessage \? \(\n[\s\S]*?data-testid="shipping-error"[\s\S]*?\) : null\}\n/;
+  if (!alertBlock.test(original)) {
+    throw new Error('PLANT_ANCHOR_MISSING: Alert 节点定位失败，无法构造 R1 负例');
+  }
+  writeFileSync(PLANT_ABS, original.replace(alertBlock, ''));
+  const plantBundle = resolve(OUT_DIR, 'bundle-plant-r1.js');
+  await bundle(entrySource('../frontend-pc/src/components/__plant_3266_modal', RENDER_BODY), plantBundle);
+  const plantPage = writePage('fixture-plant', './bundle-plant-r1.js', 'b');
+  const plant = runChromium(plantPage);
+  const plantHtml = plant.html || '';
+  const plantDetected = !plantHtml.includes(ID_VERIFY_MESSAGE) && !plantHtml.includes('data-testid="shipping-error"');
+
   const htmlA = a.html || '';
   const htmlB = b.html || '';
   if (process.env.VERIFY_DEBUG) {
@@ -274,6 +289,7 @@ async function runRender() {
       R1_FEE_HINT: htmlA.includes('无运费可留空') ? 1 : 0,
       R1_ERROR_ALERT: alertText === ID_VERIFY_MESSAGE ? 1 : 0,
       R1_GENERIC_FALLBACK: occurrence(htmlA + htmlB, '操作失败') === 0 ? 0 : 1,
+      R1_PLANT_ALERT: plantDetected ? 1 : 0,
     },
     details: {
       titleText,
@@ -281,6 +297,7 @@ async function runRender() {
       renderErrorsA: a.errors || [],
       renderErrorsB: b.errors || [],
       snapshotABytes: htmlA.length,
+      plantAlertVisible: plantHtml.includes(ID_VERIFY_MESSAGE),
     },
   };
 }

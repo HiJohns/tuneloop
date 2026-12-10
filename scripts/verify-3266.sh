@@ -167,6 +167,8 @@ run_harness_row() { # <render|interact> <token...>
     expect R1_FEE_HINT "$(measure "$measure_file" R1_FEE_HINT)" 1 || failed=1
     expect R1_ERROR_ALERT "$(measure "$measure_file" R1_ERROR_ALERT)" 1 || failed=1
     expect R1_GENERIC_FALLBACK "$(measure "$measure_file" R1_GENERIC_FALLBACK)" 0 || failed=1
+    emit R1_PLANT_ALERT "$(measure "$measure_file" R1_PLANT_ALERT)"
+    expect R1_PLANT_ALERT "$(measure "$measure_file" R1_PLANT_ALERT)" 1 || failed=1
   else
     expect R2_RENDER_ERRORS "$(measure "$measure_file" R2_RENDER_ERRORS)" 0 || failed=1
     expect R2_EMPTY_ERRORS "$(measure "$measure_file" R2_EMPTY_ERRORS)" 2 || failed=1
