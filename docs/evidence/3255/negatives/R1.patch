@@ -1,0 +1,22 @@
+diff --git a/backend/handlers/merchant_member.go b/backend/handlers/merchant_member.go
+index 7734239b0..65e9e173a 100644
+--- a/backend/handlers/merchant_member.go
++++ b/backend/handlers/merchant_member.go
+@@ -1003,17 +1003,6 @@ func transferMerchantOwnership(c *gin.Context, db *gorm.DB, merchant models.Merc
+ 		}
+ 	}
+ 
+-	// #3255 D3：`owner ⇒ admin` 不变量。OWNER 在 IAM 权限位上包含 ADMIN，
+-	// 因此被提升为 OWNER 的目标必须**已经**是商户管理员；否则拒绝且不调 IAM
+-	// （0 次 IAM 调用、本地 admin_uid 不变），避免把 merchant_staff 直接升格为 OWNER。
+-	if !merchantMemberIsAdmin(target) {
+-		return previousOwnerID, &ownershipTransferError{
+-			Status:  http.StatusBadRequest,
+-			Code:    40002,
+-			Message: merchantTransferTargetNotAdminMessage,
+-		}
+-	}
+-
+ 	var targetUser models.User
+ 	if err := db.Where("id = ?", targetUserID).First(&targetUser).Error; err != nil || targetUser.IAMSub == "" {
+ 		return previousOwnerID, &ownershipTransferError{
