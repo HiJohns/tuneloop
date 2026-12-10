@@ -2714,8 +2714,10 @@ const handleSyncUsersFromIAM = async () => {
 | 类型 | 表单表现 | IAM 组织 |
 |---|---|---|
 | 直营店（默认） | 管理员**可选**（允许零成员） | `parent_id = 商户 org_id`（branch，无 OWNER） |
-| 加盟店 | **所有人（OWNER）必填** + 管理员可选 | 命名空间下独立组织（franchise，有 OWNER）+ `org_link` 关联当前商户 |
+| 加盟店 | **暂未开放**：选项 `disabled`（文案「加盟店（暂未开放）」），待 `HiJohns/beaconiam#509`（IAM 独立组织模型）就绪后开放；开放后为**所有人（OWNER）必填** + 管理员可选 | 命名空间下独立组织（franchise，有 OWNER）+ `org_link` 关联当前商户 |
 | 合作店 | **不提供**（暂不做） | — |
+
+**当前阶段（父单 #3256 未收口前）**：创建网点表单只提供「直营店」可选（默认值，提交 `type=direct`）；「加盟店」保留但 `disabled`，文案「加盟店（暂未开放）」；「合作店」不提供。编辑存量网点时类型字段只读，提交 payload 不含 `type`（保留后端原值）。解锁条件：`HiJohns/beaconiam#509`。
 
 - 角色模板定义权归**组织 OWNER**（直营店 = 商户 OWNER；加盟店 = 自身 OWNER），网点管理员只能分配。
 - 中转网点（平台直属直营）在系统管理端创建，`parent_id = 命名空间组织`，无 OWNER（见 `docs/cases/transit.md`）。
