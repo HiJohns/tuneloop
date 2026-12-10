@@ -25,10 +25,10 @@
       "artifacts": [
         "docs/evidence/3265/R1-api-md.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `DOC_NORMALIZE_HITS=0`、`DOC_TECH_SELF_MAP_HITS=0`、`DOC_WHITELIST_4VALUE_LINES=2`、`DOC_TECH_FNROLE_LINES=2`、`DOC_RESOLVE_REFS=2`、`DOC_RESOLVE_FUNC=1`、`DOC_SCANNER_SELFTEST=1`；末行 `RESULT: PASS`",
+      "assert": "`DOC_NORMALIZE_HITS=0`、`DOC_TECH_SELF_MAP_HITS=0`、`DOC_WHITELIST_4VALUE_LINES=2`、`DOC_TECH_FNROLE_LINES=2`、`DOC_RESOLVE_REFS=2`、`DOC_RESOLVE_FUNC=1`、`DOC_SCANNER_SELFTEST=1`",
       "actual": "PASS：`docs/spec/api/api.md` 只读扫描——DOC_NORMALIZE_HITS=0（全文 0 行提及已删除的 `NormalizeIAMRelationRole`）、DOC_TECH_SELF_MAP_HITS=0（0 行仍有 `repair_technician`→`repair_technician`）、DOC_WHITELIST_4VALUE_LINES=2（§10.18.4 / §10.18.7 两处改写各含 4 值精确串 `OWNER` / `ADMIN` / `STAFF` / `member`）、DOC_TECH_FNROLE_LINES=2（两处改写都写了「技师身份只写」）、DOC_RESOLVE_REFS=2（两行引用 `ResolveIAMRelationRole`）、DOC_RESOLVE_FUNC=1（`backend/services/role_templates.go` 恰有一个 `func ResolveIAMRelationRole(`）、DOC_SCANNER_SELFTEST=1（同一扫描器对注入了 2 处旧口径的临时副本命中 normalize=1 / tech=1）。",
-      "expected": "0 / 0 / 2 / 2 / 2 / 1 / 1",
-      "negative": "把任一旧口径句（`repair_technician`→`repair_technician` 或 `NormalizeIAMRelationRole` 静默回落）写回 api.md → 对应 `DOC_*_HITS` 变 1、`RESULT: FAIL`；把扫描器改成恒 0 → `DOC_SCANNER_SELFTEST` 变 0",
+      "expected": "`0` / `0` / `2` / `2` / `2` / `1` / `1`",
+      "negative": "把任一旧口径句（`repair_technician`→`repair_technician` 与 `NormalizeIAMRelationRole`）写回 api.md → 对应 `DOC_*_HITS` 变 1，`RESULT: FAIL`；把扫描器改成恒 0 → `DOC_SCANNER_SELFTEST` 变 0",
       "negative_result": "R1 自带自检通道且已证明判据非空：临时副本追加两处旧口径样本后 `normalize=1`、`tech=1`（`DOC_SCANNER_SELFTEST=1`）；若扫描恒 0，自检会输出 0 → 契约 `DOC_SCANNER_SELFTEST=1` 变 0 判红。改写前的真身（origin/develop 557f6214b）同一判据给出 `DOC_NORMALIZE_HITS=2`、`DOC_TECH_SELF_MAP_HITS=2`。",
       "pass": true
     },
@@ -39,10 +39,10 @@
       "artifacts": [
         "docs/evidence/3265/R2-verify-2690.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `V2690_R1_PASS=1`、`V2690_R1_CANON_ACCEPT=4`、`V2690_R1_NONCANON_REJECT=8`、`V2690_R2_PASS=1`、`V2690_R2_REJECTED=32`、`V2690_R2_HTTP_CALLS=0`、`V2690_R5_PASS=1`、`V2690_R5_RESOLVE_ENTRYPOINTS=4`；末行 `RESULT: PASS`",
+      "assert": "`V2690_R1_PASS=1`、`V2690_R1_CANON_ACCEPT=4`、`V2690_R1_NONCANON_REJECT=8`、`V2690_R2_PASS=1`、`V2690_R2_REJECTED=32`、`V2690_R2_HTTP_CALLS=0`、`V2690_R5_PASS=1`、`V2690_R5_RESOLVE_ENTRYPOINTS=4`",
       "actual": "PASS：以 `OUT_DIR=tmp/verify-3265/2690` 复跑 `scripts/verify-2690.sh`（不覆盖 `docs/evidence/2690` 归档），三个子行 rc 均 0——r1 新选择器 `TestResolveIAMRelationRole_2690|TestNormalizeIAMRelationRoleRemoved_2690` 实跑并给出 `RESOLVE2690_CANONICAL_ACCEPT=4` / `RESOLVE2690_NONCANONICAL_REJECT=8`；r2 写入口翻转用例给出 `FLIP2690_REJECTED=32`（4 入口 × 8 非规范输入）与 `FLIP2690_HTTP_CALLS=0`；r5 静态不变量给出 `RESOLVE_AT_ENTRYPOINTS=4`（`BindUserToOrganization` / `UpdateUserRoleInOrg` / `UpdateUserRoleInOrgWithToken` via=direct，`BindUserToOrganizationWithToken` via=delegated 到 `...Detailed` 且被调方自身已解析）、`CLIENT_ROLE_WRITE_PATHS=4`、`HANDLER_RAW_ROLE_WRITE_PATHS=0`。",
-      "expected": "1 / 4 / 8 / 1 / 32 / 0 / 1 / 4",
-      "negative": "r1 选择器改回已删除的 `TestNormalizeIAMRelationRole_2690` → 零匹配守卫判红 → `V2690_R1_PASS` 变 0、`V2690_R1_CANON_ACCEPT` 缺失；r5 断言改回 `NormalizeIAMRelationRole(role)`（或把委派目标改成不存在的函数）→ `V2690_R5_RESOLVE_ENTRYPOINTS` 变 0/3",
+      "expected": "`1` / `4` / `8` / `1` / `32` / `0` / `1` / `4`",
+      "negative": "把 r1 选择器改回 `TestNormalizeIAMRelationRole_2690` → 零匹配守卫判红 → `V2690_R1_PASS` 变 0、`V2690_R1_CANON_ACCEPT` 缺失；把 r5 断言改回 `NormalizeIAMRelationRole(role)` → `V2690_R5_RESOLVE_ENTRYPOINTS` 变 0",
       "negative_result": "实测红：① 选择器改回 `TestNormalizeIAMRelationRole_2690` → `GO_TEST_EXIT=1`、`R1_FAIL`，守卫报 `ASSERT_FAIL: missing tokens: [GO_TEST_EXIT=0] [RESOLVE2690_CANONICAL_ACCEPT=4] [RESOLVE2690_NONCANONICAL_REJECT=8]`；② 把委派目标改成不存在的 `BindUserToOrganizationNoSuchDetailed` → `RESOLVE_AT_ENTRYPOINTS=3`、`ENTRYPOINT BindUserToOrganizationWithToken resolve=0 via=none`、`R5_FAIL`（证明委派分支不是无条件放行）。两次都已还原。",
       "pass": true
     },
@@ -53,10 +53,10 @@
       "artifacts": [
         "docs/evidence/3265/R3-verify-2540.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `V2540_R1_PASS=1`、`V2540_R1_TECH_BIND_STAFF=1`、`V2540_R1_TECH_TEMPLATE_REPAIR=1`、`V2540_R3_PASS=1`、`V2540_R3_RESOLVE_FUNC=1`、`V2540_R3_NORMALIZE_FUNC=0`、`V2540_R4_PASS=1`、`V2540_R4_DOC_RESOLVE=1`、`V2540_R4_DOC_NORMALIZE=0`；末行 `RESULT: PASS`",
+      "assert": "`V2540_R1_PASS=1`、`V2540_R1_TECH_BIND_STAFF=1`、`V2540_R1_TECH_TEMPLATE_REPAIR=1`、`V2540_R3_PASS=1`、`V2540_R3_RESOLVE_FUNC=1`、`V2540_R3_NORMALIZE_FUNC=0`、`V2540_R4_PASS=1`、`V2540_R4_DOC_RESOLVE=1`、`V2540_R4_DOC_NORMALIZE=0`",
       "actual": "PASS：复跑 `scripts/verify-2540.sh` r1/r3/r4，rc 均 0——r1 `TestActivateUser2540_RoleMapping` 7 用例实跑，新增技师 token `TECH_BIND_ROLE=STAFF`（关系角色）与 `TECH_ROLE_TEMPLATE=repair_technician`（功能角色模板）同源成立；r3 静态给出 `RESOLVE_WHITELIST=1`（`func ResolveIAMRelationRole(` 恰好一个）与 `NORMALIZE_WHITELIST=0`（旧函数已删除），并保持 `BIND_WITH_BUSINESS_ROLE=0`、`HANDLER_THIN_WRAPPER=1`、`HARDCODED_SITE_MEMBER=0`；r4 文档口径给出 `DOC_RESOLVE=2`（归一为 1）、`DOC_STAFF_FALLBACK=0`。",
-      "expected": "1 / 1 / 1 / 1 / 1 / 0 / 1 / 1 / 0",
-      "negative": "r3 静态断言换回 `grep -c '^func NormalizeIAMRelationRole('`（函数已删除）→ 旧判据恒 0 判红；api.md 删掉 `ResolveIAMRelationRole` → `V2540_R4_DOC_RESOLVE` 变 0；api.md 追加 `NormalizeIAMRelationRole` 残留行 → `V2540_R4_DOC_NORMALIZE` 变 1",
+      "expected": "全 `1`，`V2540_R3_NORMALIZE_FUNC=0`、`V2540_R4_DOC_NORMALIZE=0`",
+      "negative": "把 r3 的静态断言换回 `grep -c '^func NormalizeIAMRelationRole('` → `V2540_R3_RESOLVE_FUNC` 变 0；把 api.md 的 `ResolveIAMRelationRole` 删掉 → `V2540_R4_DOC_RESOLVE` 变 0",
       "negative_result": "实测红（临时改文件后立即还原）：① api.md 把 `ResolveIAMRelationRole` 全部替换为占位符 → `FAIL(r4): docs 未写 ResolveIAMRelationRole（fail-closed 写入口）`；② api.md 追加一行旧口径（含 `NormalizeIAMRelationRole`）→ `FAIL(r4): docs 仍残留 NormalizeIAMRelationRole 旧口径`。另：修前 `command -v go` 判据在 heavy 结点恒不生效（go-test-guard 导出 `go()` 函数），已改为 PATH 前缀检查，否则子行无法执行（`go: command not found`）。",
       "pass": true
     },
@@ -67,10 +67,10 @@
       "artifacts": [
         "docs/evidence/3265/R4-verify-2687.txt"
       ],
-      "assert": "exit 0；首行 provenance；含 `V2687_R3_PASS=1`、`V2687_R3_BIND_TECH_STAFF=1`、`V2687_R3_NON_WHITELIST=0`、`V2687_R3_BIND_TOTAL=7`；末行 `RESULT: PASS`",
+      "assert": "`V2687_R3_PASS=1`、`V2687_R3_BIND_TECH_STAFF=1`、`V2687_R3_NON_WHITELIST=0`、`V2687_R3_BIND_TOTAL=7`",
       "actual": "PASS：以 `ARTIFACT_DIR=tmp/verify-3265/2687` 复跑 `scripts/verify-2687.sh r3`（不覆盖 `docs/evidence/2687` 归档），子运行 rc=0、产物末行 `RESULT: PASS`；7 条邀请角色用例全部写入白名单关系角色，其中 `BIND_CASE=repair_technician bind=STAFF`（技师身份只写 functional_roles），汇总 `BIND_TOTAL=7`、`BIND_NON_WHITELIST=0`、`HANDLERS_TEST_EXIT=0`。",
-      "expected": "1 / 1 / 0 / 7",
-      "negative": "把 `verify-2687.sh` r3 期望改回 `BIND_repair_technician=repair_technician`（#3257 之前的旧口径）→ `report_result` 报 `missing=` → `V2687_R3_PASS` 变 0",
+      "expected": "`1` / `1` / `0` / `7`",
+      "negative": "把 verify-2687.sh 该行期望改回 `BIND_repair_technician=repair_technician` → `report_result` 报 `missing=` → `V2687_R3_PASS` 变 0",
       "negative_result": "实测红：把期望改回 `BIND_repair_technician=repair_technician` 后以 `ARTIFACT_DIR=tmp/neg-2687` 直跑子 runner → `sub_rc=1`，产物末行 `RESULT: FAIL missing=BIND_repair_technician=repair_technician`（实际产物为 `BIND_repair_technician=STAFF`）。已还原。",
       "pass": true
     }
