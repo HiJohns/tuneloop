@@ -1,7 +1,7 @@
 {
   "issue": 3266,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3266/tmp/pre-ready-3266.wnALI6/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3266/tmp/pre-ready-3266.MiRYAg/plan.md",
   "plan_sha256": "a126da35350d2851a4910ae46f045e30a097565d631002ad3f1a2d8f128c084a",
   "config_sha": "22755c52d4a763045b55145db29a153249d8af33",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "tmp/work-summary-3266.md",
-  "timestamp": "20261210-043333",
+  "timestamp": "20261210-043425",
   "checks": [
     {
       "id": "P1",
