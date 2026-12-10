@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3263 — [Follow-up] 调度报表未并入 PLATFORM_ADMIN token
 Checks-Index: v1
@@ -9,6 +9,13 @@ Checks-Index: v1
 > - `contract-check`：本单无 API / 模型 / 枚举 / 迁移变更，只改运行器报表口径与文档，按内联最小步骤核对（见 Decision Lock D-6）。
 > - `external-api-check`：本单不新增任何外部 API / DB 调用；运行器仍只调用 `gh`（已有）与只读对账脚本。
 > - light 边界：只读 `gh issue view` / `git show|log|status` / `grep` / `sed` / `jq`；未跑测试、未跑全量 pre-ready、未创建 worktree。证据由 `/work` 在 heavy worker 生成。
+
+## Rev 2 变更（相对 Rev 1）
+
+- **唯一变更**：`## Verification Matrix` 的「变更点」列首 token 由 `D1` / `D2` / `D3` / `D5` / 无编号 改为与 `### Evidence Contract` 行 ID 一致的 `R1`…`R7`；行文描述逐字保留。
+- **原因（plan gap，Issue 评论 #2）**：`matrix_parser.sh --mode rows` 以首列首个 token 作为 row key，`render-report.sh:129-148` 用它到 `evidence.json` 的 `rows[].id` 查状态；Rev 1 的 `D1`/`D2`/… 查不到 → Work Summary 的 `### Matrix n/n` 一律渲染为 `MISSING`，`pre-ready-check.sh` **P2** 判 `row has no status cell`。
+- Rev 1 中 `D1` 出现两次（报表可见行 + 零差异夜报行），本次分别为 `R1` / `R4`，首列键不再重复。
+- 除首列键名外，Verification Matrix 行文、G0、Evidence Contract、Files、实现口径**逐字不变**；`evidence.json` 的 `rows[].id` 本就是 `R1`…`R7`，证据产物无需重做。
 
 ## 现状核对（只读）
 
@@ -78,13 +85,13 @@ Checks-Index: v1
 
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） |
 |---|---|---|---|---|---|---|
-| D1 报表可见 `PLATFORM_ADMIN` | `scripts/reconcile-user-cache-cron.sh` | `scripts/tests/test_reconcile_user_cache_cron_3263.sh r1`（fake 工具 `PLATFORM_ADMIN=1` + 1 条 `TENANT_MISMATCH`） | 有差异实跑 | linux bash | 差异单正文与归档 `.txt` 各恰一处 `PLATFORM_ADMIN=1`；位于 `MEMBER_ONLY` 之后、`IAM_MISSING` 之前；`PLATFORM_ADMIN_MISSING=0`；退出码 0 | R1 |
-| D2 旧工具缺失显式降级 | `scripts/reconcile-user-cache-cron.sh` | `..._3263.sh r2`（fake 工具无 `PLATFORM_ADMIN` 键 + 1 条差异） | 有差异实跑 | linux bash | 退出码 0（不硬失败）；报表行 `PLATFORM_ADMIN=unknown`；`PLATFORM_ADMIN_MISSING=1`；正文含升级提示；正文**不含** `PLATFORM_ADMIN=0` | R2 |
-| D3 其余 token 仍 fail-closed | `scripts/reconcile-user-cache-cron.sh` | `..._3263.sh r3`（fake 工具缺 `MEMBER_ONLY`） | 有差异实跑 | linux bash | 退出码 2；输出含 `missing token MEMBER_ONLY`；建 `[Ops] 用户缓存对账失败` 单；**未**建差异单 | R3 |
-| D1 零差异夜报归档含该计数 | `scripts/reconcile-user-cache-cron.sh` | `..._3263.sh r4`（fake 工具零差异 + `PLATFORM_ADMIN=2`） | 无差异实跑 | linux bash | 退出码 0；`GH_CALLS=0`；归档 `.txt` 含 `PLATFORM_ADMIN=2`；归档 `.json` 的 `tokens.PLATFORM_ADMIN=2` | R4 |
-| D5 文档口径同步 | `docs/ops/user-cache-reconcile.md` | `..._3263.sh r5`（静态断言） | 静态文本 | 文档 | 含「调度报表已并入」与 `PLATFORM_ADMIN_MISSING`/`unknown`；旧「尚未并入该 token」表述 0 处；§5 说明夜报沿用同一 token 集 | R5 |
-| 无回归（#2625 运行器） | `scripts/tests/test_reconcile_user_cache_cron_3263.sh` | `..._3263.sh r6`（内部调用既有 #2625 夹具 r2，既有文件不改） | 有差异实跑 | linux bash | 既有 #2625 `r2` 仍 `TEST_EXIT=0` 且 `RESULT: PASS`（夹具未改、断言未放宽） | R6 |
-| 无回归（#2631 升级去重） | `scripts/tests/test_reconcile_user_cache_cron_3263.sh` | `..._3263.sh r7`（内部调用既有 #2631 夹具 h1，既有文件不改） | 同日两次有差异实跑 | linux bash | 既有 #2631 `h1` 仍 `TEST_EXIT=0`；`H1_RUN1_ESCALATED=1`、`H1_RUN2_ESCALATE_COMMENTS=0` | R7 |
+| R1 报表可见 `PLATFORM_ADMIN` | `scripts/reconcile-user-cache-cron.sh` | `scripts/tests/test_reconcile_user_cache_cron_3263.sh r1`（fake 工具 `PLATFORM_ADMIN=1` + 1 条 `TENANT_MISMATCH`） | 有差异实跑 | linux bash | 差异单正文与归档 `.txt` 各恰一处 `PLATFORM_ADMIN=1`；位于 `MEMBER_ONLY` 之后、`IAM_MISSING` 之前；`PLATFORM_ADMIN_MISSING=0`；退出码 0 | R1 |
+| R2 旧工具缺失显式降级 | `scripts/reconcile-user-cache-cron.sh` | `..._3263.sh r2`（fake 工具无 `PLATFORM_ADMIN` 键 + 1 条差异） | 有差异实跑 | linux bash | 退出码 0（不硬失败）；报表行 `PLATFORM_ADMIN=unknown`；`PLATFORM_ADMIN_MISSING=1`；正文含升级提示；正文**不含** `PLATFORM_ADMIN=0` | R2 |
+| R3 其余 token 仍 fail-closed | `scripts/reconcile-user-cache-cron.sh` | `..._3263.sh r3`（fake 工具缺 `MEMBER_ONLY`） | 有差异实跑 | linux bash | 退出码 2；输出含 `missing token MEMBER_ONLY`；建 `[Ops] 用户缓存对账失败` 单；**未**建差异单 | R3 |
+| R4 零差异夜报归档含该计数 | `scripts/reconcile-user-cache-cron.sh` | `..._3263.sh r4`（fake 工具零差异 + `PLATFORM_ADMIN=2`） | 无差异实跑 | linux bash | 退出码 0；`GH_CALLS=0`；归档 `.txt` 含 `PLATFORM_ADMIN=2`；归档 `.json` 的 `tokens.PLATFORM_ADMIN=2` | R4 |
+| R5 文档口径同步 | `docs/ops/user-cache-reconcile.md` | `..._3263.sh r5`（静态断言） | 静态文本 | 文档 | 含「调度报表已并入」与 `PLATFORM_ADMIN_MISSING`/`unknown`；旧「尚未并入该 token」表述 0 处；§5 说明夜报沿用同一 token 集 | R5 |
+| R6 无回归（#2625 运行器） | `scripts/tests/test_reconcile_user_cache_cron_3263.sh` | `..._3263.sh r6`（内部调用既有 #2625 夹具 r2，既有文件不改） | 有差异实跑 | linux bash | 既有 #2625 `r2` 仍 `TEST_EXIT=0` 且 `RESULT: PASS`（夹具未改、断言未放宽） | R6 |
+| R7 无回归（#2631 升级去重） | `scripts/tests/test_reconcile_user_cache_cron_3263.sh` | `..._3263.sh r7`（内部调用既有 #2631 夹具 h1，既有文件不改） | 同日两次有差异实跑 | linux bash | 既有 #2631 `h1` 仍 `TEST_EXIT=0`；`H1_RUN1_ESCALATED=1`、`H1_RUN2_ESCALATE_COMMENTS=0` | R7 |
 
 ## G0 Golden Acceptance
 
@@ -207,5 +214,16 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - 约束：#2631 的冻结守卫（`docs/evidence/2631/plan.md` R6）决定本单不得改既有夹具；如需硬失败，另立 Issue。
 - 部署侧：#2630（宿主落位）——覆盖 `/root/tuneloop-tools/scripts/` 时运行器与工具必须同批升级。
 
+## Rev 2 落地步骤（/work 起点）
+
+计划修订后仅需机械刷新，不需重做实现与证据：
+
+1. `bash ~/.config/opencode/scripts/plan-source.sh --issue 3263 --fresh` → `E_PLAN_STALE` 属预期，按 `REFRESH:` 提示把最新 Accepted Plan 评论逐字落到 `docs/evidence/3263/plan.md`。
+2. 同步 `docs/evidence/3263/evidence.json` 的 `plan_sha256` 为新 `plan.md` 的 sha256（`pre-ready` P12 会比对；`rows` / `build` / `commit` 保持不变，fix commit 仍是 `f73dbcbef`）。
+3. 用 `render-report.sh` 重新生成 Work Summary（`### Matrix n/n` 行键随 Rev 2 变为 `R1`…`R7`）。
+4. 重跑 gate 产出 `docs/evidence/3263/pre-ready-3263.json`，`RESULT: PASS` 后统一提交 `plan.md` + `evidence.json` + gate 报告，再进 `status:ready`。
+5. r1–r7 的断言与红证明（负例）已随 `3d2e1b983` 入库，本轮不需要重跑；若 gate 要求复跑，命令与期望值以 `### Evidence Contract` 为准。
+
 *Model: deepseek/deepseek-flash*
+
 
