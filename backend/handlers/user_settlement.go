@@ -169,6 +169,19 @@ func (h *UserSettlementHandler) ConfirmSettlement(c *gin.Context) {
 		return
 	}
 
+	// #3291：定损申诉未裁决 → 争议金额挂起，不得结算（fail-closed）。
+	// 必须放在状态白名单**之前**：pending 申诉只产生于 damage_appealing，而该状态
+	// 不在白名单内；放在之后会得到不可达 guard（Rev 2 D-8）。无申诉时行为完全不变。
+	if err := holdForDispute(db, orderID); err != nil {
+		if errors.Is(err, ErrSettlementDisputePending) {
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "定损申诉处理中，争议金额已挂起，申诉结案后可结算"})
+			return
+		}
+		log.Printf("[ConfirmSettlement] #3291 dispute lookup failed for %s: %v", orderID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算争议状态查询失败，请稍后重试"})
+		return
+	}
+
 	if order.Status != models.OrderStatusInLease && order.Status != models.OrderStatusReturning && order.Status != models.OrderStatusDepositRefunding {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "订单不在可结算状态"})
 		return
@@ -377,6 +390,12 @@ func couponCountsAsPaid(db *gorm.DB, order models.Order) bool {
 }
 
 func executeRefund(tx *gorm.DB, order models.Order) (*settlementResult, error) {
+	// #3291：争议未裁决不得执行资金动作——不建 settlements、不退款、不写
+	// order_refund_records；错误向上抛（调用方已 log.Printf，不静默）。
+	if err := holdForDispute(tx, order.ID); err != nil {
+		return nil, err
+	}
+
 	var existing models.Settlement
 	existingFound := tx.Where("order_id = ?", order.ID).First(&existing).Error == nil
 	if existingFound && existing.RefundStatus != "failed" {
@@ -682,10 +701,20 @@ type settlementResult struct {
 	GiftPointsRefunded    float64
 	OverdueChargesTotal   float64
 	ActualDays            int
-	CashBasis             float64 // C1: cash actually paid for rent (R1 − A1), spending/rebate basis
-	DiscountedRent        float64 // #1836: 段级折后租金应收（元）
-	DiscountedDue         float64 // #1836: 段级折后应收（元，含物流原价）
-	SegmentModel          bool    // #1836: 净额是否由段级模型判定（false=#1743 兜底）
+	// #3291：定损争议隔离（P6/§8）。DamageDeducted 收窄为「本期实际扣款的定损额」
+	// （= undisputedDamage），是 buildRefundReceipt / loadShortfallPayment / 前端
+	// 「损坏扣款」行的唯一来源；全额记录在 DamageFeeCents 与 breakdown。
+	DamageFeeCents            float64
+	DeductionsTotalCents      int64
+	DisputedAmountCents       int64
+	UndisputedDeductionsCents int64
+	DisputeStatus             string
+	DisputeReferenceID        string
+	SettlementHold            bool
+	CashBasis                 float64 // C1: cash actually paid for rent (R1 − A1), spending/rebate basis
+	DiscountedRent            float64 // #1836: 段级折后租金应收（元）
+	DiscountedDue             float64 // #1836: 段级折后应收（元，含物流原价）
+	SegmentModel              bool    // #1836: 净额是否由段级模型判定（false=#1743 兜底）
 	// #2327 S3b/D14: 支付分收口动作（complete/cancel），空=未走支付分。
 	// 现金退款与支付分担保是两条独立通道，本字段只决定支付分侧动作。
 	PayscoreAction      string
@@ -1003,6 +1032,44 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 			damageDeducted = report.DepositDeducted.ToYuan()
 		}
 	}
+	if damageDeducted < 0 {
+		damageDeducted = 0
+	}
+
+	// #3291：P6/§8 争议金额隔离——申诉中的定损金额挂起，不进入本期扣款与退款。
+	// 判定依据是 appeals 行（不是 order.status）：pending_damage_response 且无申诉
+	// 的订单仍按全额扣款（#1852 B2 口径不变，R5 负例守护）。
+	dispute, disputeErr := loadOrderDispute(db, order.ID)
+	disputeStatus := ""
+	disputeRef := ""
+	disputedYuan := 0.0
+	if disputeErr != nil {
+		// fail-closed（D-4）：查询失败按「定损全额挂起」，绝不当作无争议放行。
+		log.Printf("[computeSettlement] #3291 dispute lookup failed for order %s: %v — holding full damage fee", order.ID, disputeErr)
+		dispute = orderDispute{Status: services.DisputeStatusLookupError, DisputedCents: int64(math.Round(damageDeducted * 100))}
+	}
+	if dispute.Pending() {
+		disputeStatus = dispute.Status
+		disputeRef = dispute.AppealID
+		disputedYuan = float64(dispute.DisputedCents) / 100
+		if disputedYuan > damageDeducted {
+			// 多条申诉求和后的封顶：争议额不可能超过定损全额。
+			disputedYuan = damageDeducted
+		}
+	}
+	undisputedCents, splitErr := services.SplitDisputedDeductions(
+		int64(math.Round(damageDeducted*100)), int64(math.Round(disputedYuan*100)))
+	if splitErr != nil {
+		// 上面已 cap，理论上不可达；仍显式处理（退回全额挂起），禁止静默。
+		log.Printf("[computeSettlement] #3291 dispute split failed for order %s: %v — holding full damage fee", order.ID, splitErr)
+		disputedYuan = damageDeducted
+		undisputedCents = 0
+	}
+	settlementHold := disputedYuan > 0
+	disputedCents := int64(math.Round(disputedYuan * 100))
+	// 扣款侧统一使用「本期实际扣款的定损额」（元）。
+	undisputedDamage := float64(undisputedCents) / 100
+
 	// Deposit deduction: overdue fee (charged once at return, #1493) +
 	// damage deduction + logistics fee (filled by staff at SHIPPING page,
 	// #1541/#1621 — design moved fee entry to dispatch, not inspection) +
@@ -1013,7 +1080,8 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	if shippingFee < 0 {
 		shippingFee = 0
 	}
-	totalDepositDeducted := overdueFee + damageDeducted + shippingFee
+	// #3291：只扣「未争议」部分；争议金额挂起（不进本期扣款/退款）。
+	totalDepositDeducted := overdueFee + undisputedDamage + shippingFee
 	remainingDeposit := order.Deposit.ToYuan() - totalDepositDeducted
 	if remainingDeposit < 0 {
 		remainingDeposit = 0
@@ -1160,7 +1228,7 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	couponRatioForSpec := 1.0
 	if useDiscounted {
 		// 折后应收（分）已含物流；逾期/定损按原价追加（不打折）。
-		netYuan := (discountedDue + overdueFee + damageDeducted) - paidTotal
+		netYuan := (discountedDue + overdueFee + undisputedDamage) - paidTotal
 		// #1902: 优惠码未折入段折扣的抵扣额仅抵扣补缴方向（不产生退款）。
 		if couponRemainderYuan > 0 && netYuan > 0 {
 			netYuan -= math.Min(couponRemainderYuan, netYuan)
@@ -1178,7 +1246,7 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 			couponRatio = paidTotal / originalTotal
 		}
 		couponRatioForSpec = couponRatio
-		dueTotal := rentPayable + overdueFee + damageDeducted + shippingFee
+		dueTotal := rentPayable + overdueFee + undisputedDamage + shippingFee
 		refundOriginal := originalTotal - dueTotal
 		totalRefund = refundOriginal * couponRatio
 		if totalRefund < 0 {
@@ -1286,7 +1354,7 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		DepositCents:        int64(order.Deposit),
 		ContractListCents:   contractListCents,
 		GiftPointsUsedCents: int64(order.GiftPointsUsed),
-		OtherFeeYuan:        overdueFee + damageDeducted + shippingFee,
+		OtherFeeYuan:        overdueFee + undisputedDamage + shippingFee,
 		SupplementPaidYuan:  supplementPaid,
 		CouponRemainderYuan: couponRemainderYuan,
 		PayRatio:            payRatio,
@@ -1342,10 +1410,10 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	}
 	feeItems := []map[string]interface{}{
 		feeItem("rent", rentFee),
-		feeItem("deposit", order.Deposit.ToYuan()-(overdueFee+damageDeducted)),
+		feeItem("deposit", order.Deposit.ToYuan()-(overdueFee+undisputedDamage)),
 		feeItem("shipping_fee", -shippingFee),
 		feeItem("overdue_fee", -overdueFee),
-		feeItem("damage", -damageDeducted),
+		feeItem("damage", -undisputedDamage),
 	}
 
 	// #1803 T2: 三段统一费用明细（实付段/应付段/净额段）——单一数据源。
@@ -1509,28 +1577,38 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 		"total_rent_paid":           c(totalRentPaid),
 		"deposit":                   int64(order.Deposit),
 		"deposit_deducted_overdue":  c(overdueFee),
-		"deposit_deducted_damage":   c(damageDeducted),
+		"deposit_deducted_damage":   c(undisputedDamage),
 		"deposit_deducted_shipping": c(shippingFee),
 		"remaining_deposit":         c(remainingDeposit),
-		"damage_deducted":           c(damageDeducted),
-		"overdue_fee":               c(overdueFee),
-		"overdue_days":              reportOverdue.OverdueDays,
-		"cover_days":                coverDays, // #1743: C = ΣC0..Cn 总覆盖天数（P=Period(C) 的输入）
-		"early_return_rebate":       c(earlyReturnRebate),
-		"rent_payable":              c(rentPayable),
-		"actual_rent_amount":        c(rentPayable), // backward-compatible alias
-		"actual_rent_days":          actualDays,
-		"final_daily_rent":          c(finalDailyRent),
-		"total_refund":              c(totalRefund),
-		"cash_refundable":           c(cashRefundable),
-		"payable_shortfall":         c(payableShortfall), // #1743: 补缴金额（应付 > 已付）
-		"gift_points_used":          int64(order.GiftPointsUsed),
-		"gift_cap":                  giftCapForBreakdown(a1, spec, specErr),
-		"gift_points_refunded":      c(giftPointsRefunded),
-		"cash_paid":                 int64(order.CashPaid),
-		"pay_ratio":                 payRatio,
-		"tier_segments":             tierSegsCents,
-		"fee_items":                 feeItems,
+		"damage_deducted":           c(undisputedDamage), // #3291：实际扣款的定损额（争议部分不入）
+		// #3291：争议隔离对外字段（P6/§8）。damage_fee_cents 是定损全额（信息展示），
+		// deductions_total_cents 是全额合计，undisputed_deductions_cents 是本期实际扣款。
+		"damage_fee_cents":            c(damageDeducted),
+		"deductions_total_cents":      c(overdueFee + damageDeducted + shippingFee),
+		"disputed_amount_cents":       disputedCents,
+		"undisputed_deductions_cents": c(overdueFee + undisputedDamage + shippingFee),
+		"dispute_status":              disputeStatus,
+		"dispute_reference_id":        disputeRef,
+		"settlement_hold":             settlementHold,
+		"settlement_hold_reason":      settlementHoldReason(settlementHold, disputeStatus),
+		"overdue_fee":                 c(overdueFee),
+		"overdue_days":                reportOverdue.OverdueDays,
+		"cover_days":                  coverDays, // #1743: C = ΣC0..Cn 总覆盖天数（P=Period(C) 的输入）
+		"early_return_rebate":         c(earlyReturnRebate),
+		"rent_payable":                c(rentPayable),
+		"actual_rent_amount":          c(rentPayable), // backward-compatible alias
+		"actual_rent_days":            actualDays,
+		"final_daily_rent":            c(finalDailyRent),
+		"total_refund":                c(totalRefund),
+		"cash_refundable":             c(cashRefundable),
+		"payable_shortfall":           c(payableShortfall), // #1743: 补缴金额（应付 > 已付）
+		"gift_points_used":            int64(order.GiftPointsUsed),
+		"gift_cap":                    giftCapForBreakdown(a1, spec, specErr),
+		"gift_points_refunded":        c(giftPointsRefunded),
+		"cash_paid":                   int64(order.CashPaid),
+		"pay_ratio":                   payRatio,
+		"tier_segments":               tierSegsCents,
+		"fee_items":                   feeItems,
 		// #2424 Phase A：spec v2.3 分账户预览（旧键语义不变）。
 		"net_cash":                c(netCash),
 		"cash_refundable_gross":   c(cashRefundableGross),
@@ -1583,27 +1661,34 @@ func computeSettlement(order models.Order, db *gorm.DB) settlementResult {
 	breakdown["payscore_deduct_cents"] = payAction.PayscoreDeductCents
 
 	return settlementResult{
-		RentPayable:            rentPayable,
-		TotalRentPaid:          totalRentPaid,
-		RemainingDeposit:       remainingDeposit,
-		DepositDeductedOverdue: overdueFee,
-		DamageDeducted:         damageDeducted,
-		TotalRefund:            totalRefund,
-		CashRefundable:         cashRefundable,
-		PayableShortfall:       payableShortfall,
-		NetCash:                netCash,
-		CashRefundableGross:    cashRefundableGross,
-		PayableShortfallGross:  payableShortfallGross,
-		GiftPointsRefunded:     giftPointsRefunded,
-		OverdueChargesTotal:    overdueFee,
-		ActualDays:             actualDays,
-		CashBasis:              cashBasis,
-		DiscountedRent:         discountedRent,
-		DiscountedDue:          discountedDue,
-		SegmentModel:           useDiscounted,
-		PayscoreAction:         payAction.PayscoreAction,
-		PayscoreDeductCents:    payAction.PayscoreDeductCents,
-		Breakdown:              breakdown,
+		RentPayable:               rentPayable,
+		TotalRentPaid:             totalRentPaid,
+		RemainingDeposit:          remainingDeposit,
+		DepositDeductedOverdue:    overdueFee,
+		DamageDeducted:            undisputedDamage, // #3291：实际扣款额（争议部分不入）
+		DamageFeeCents:            damageDeducted,   // #3291：定损全额（信息展示）
+		DeductionsTotalCents:      int64(math.Round((overdueFee + damageDeducted + shippingFee) * 100)),
+		DisputedAmountCents:       disputedCents,
+		UndisputedDeductionsCents: int64(math.Round((overdueFee + undisputedDamage + shippingFee) * 100)),
+		DisputeStatus:             disputeStatus,
+		DisputeReferenceID:        disputeRef,
+		SettlementHold:            settlementHold,
+		TotalRefund:               totalRefund,
+		CashRefundable:            cashRefundable,
+		PayableShortfall:          payableShortfall,
+		NetCash:                   netCash,
+		CashRefundableGross:       cashRefundableGross,
+		PayableShortfallGross:     payableShortfallGross,
+		GiftPointsRefunded:        giftPointsRefunded,
+		OverdueChargesTotal:       overdueFee,
+		ActualDays:                actualDays,
+		CashBasis:                 cashBasis,
+		DiscountedRent:            discountedRent,
+		DiscountedDue:             discountedDue,
+		SegmentModel:              useDiscounted,
+		PayscoreAction:            payAction.PayscoreAction,
+		PayscoreDeductCents:       payAction.PayscoreDeductCents,
+		Breakdown:                 breakdown,
 	}
 }
 
@@ -1880,6 +1965,19 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 		}
 	}
 
+	// #3291：定损申诉未裁决 → 争议金额挂起，不得发起退款（fail-closed）。
+	// 与 ConfirmSettlement 同序：guard 在状态白名单**之前**（Rev 2 D-8），
+	// 无申诉时行为完全不变（仍 409/40900「订单不在退款中状态」）。
+	if err := holdForDispute(db, orderID); err != nil {
+		if errors.Is(err, ErrSettlementDisputePending) {
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "定损申诉处理中，争议金额已挂起，申诉结案后可结算"})
+			return
+		}
+		log.Printf("[StaffRefundOrder] #3291 dispute lookup failed for %s: %v", orderID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "结算争议状态查询失败，请稍后重试"})
+		return
+	}
+
 	if order.Status != models.OrderStatusDepositRefunding {
 		c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "订单不在退款中状态"})
 		return
@@ -1887,6 +1985,12 @@ func (h *UserSettlementHandler) StaffRefundOrder(c *gin.Context) {
 
 	result, err := executeRefund(db, order)
 	if err != nil {
+		// #3291：争议挂起是**可行动**的业务分支，不是系统错误——必须 409/40900，
+		// 不能被下方通用 500 掩盖（executeRefund 首行也有同一 guard，防并发窗口）。
+		if errors.Is(err, ErrSettlementDisputePending) {
+			c.JSON(http.StatusConflict, gin.H{"code": 40900, "message": "定损申诉处理中，争议金额已挂起，申诉结案后可结算"})
+			return
+		}
 		log.Printf("[StaffRefundOrder] executeRefund failed for %s: %v", orderID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "退款失败，请稍后重试"})
 		return

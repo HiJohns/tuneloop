@@ -917,6 +917,8 @@ flowchart TD
 - 输入说明
 - 点击『确定』，乐器进入维修状态。若押金扣除赔款后>0则系统会自动生成退还押金事务。
 
+**争议期金额挂起（#3291）**：顾客提交申诉后，该笔定损金额在本期结算中**挂起**（不进入扣款与退款预览），结算结果为 `settlement_hold=true`、`disputed_amount_cents` = 申诉金额、`damage_deducted` = 0；网点经理裁决（`ResolveAppeal`）结案后再次结算，按裁决结果一次扣款/退款。争议期调用「确认结算」或员工退款入口返回 409/40900（不建结算单、不发起退款）。
+
 ### 2.5 逾期扣款生命周期
 
 #### 状态转移
@@ -1026,6 +1028,7 @@ flowchart TD
   - 创建 `settlements` + `points_transactions`，`deposit_refunded=true`
   - 触发路径：`InspectReturn`(good)、`ResolveAppeal`/`AgreeDamage`(completed)、damage 支付回调
   - `ConfirmSettlement`（手动）与自动结算**统一走同一引擎**，避免双轨分歧
+  - **争议隔离（#3291）**：`computeSettlement` 对 `appeals(category=damage, status=pending|appealing)` 的订单做隔离——只扣 `undisputed = 全额扣款 − 争议金额`，争议部分挂起；争议未裁决时 `executeRefund` / `ConfirmSettlement` / `StaffRefundOrder` 一律拒绝（409/40900），申诉结案后一次结算
 
 #### 示例
 

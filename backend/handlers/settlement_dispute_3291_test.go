@@ -1,0 +1,398 @@
+package handlers
+
+// #3291：生产结算路径的定损争议隔离（P6/§8）——handler 级验收用例。
+//
+// 夹具形状见 docs/evidence/3291/plan.md §1.8（T24 生产化）：
+//
+//	order: damage_appealing，同日归还（actualDays=1），deposit=50000 分，
+//	       cash_paid=60000 分，shipping=0，coupon=0
+//	paid : 1 条 order_type=rent,type=payment,status=paid,amount=60000
+//	damage_report: damage_amount=30000，overdue_fee=10000，status=appealed
+//	appeal: category=damage, object_type=damage_report, status=pending
+//
+// 每个用例把可判定的 `TOKEN=VALUE` 打到 stdout 行首，供 scripts/verify-3291.sh
+// 采集（沿用 transit_site_name_2674_test.go 风格）。
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"tuneloop-backend/handlers/testfixtures"
+	"tuneloop-backend/middleware"
+	"tuneloop-backend/models"
+	"tuneloop-backend/services"
+)
+
+type disputeFixture3291 struct {
+	TenantID string
+	OrgID    string
+	UserID   string
+	InstID   string
+	OrderID  string
+	Order    models.Order
+	ReportID string
+	AppealID string
+}
+
+// seedDispute3291 构造 §1.8 夹具；withAppeal=false 时删掉申诉行（R5 负例）。
+func seedDispute3291(t *testing.T, db *gorm.DB, orderStatus string, withAppeal bool) disputeFixture3291 {
+	t.Helper()
+
+	tenantID := uuid.New().String()
+	orgID := tenantID
+	userID := uuid.New().String()
+	instID := uuid.New().String()
+
+	testfixtures.SeedTenantFK(t, db, tenantID)
+	testfixtures.SeedUserFK(t, db, userID, tenantID, orgID)
+	testfixtures.SeedInstrumentFK(t, db, instID, tenantID, orgID)
+
+	delivered := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	returned := time.Date(2026, 12, 1, 16, 0, 0, 0, time.UTC)
+	startDate := "2026-12-01"
+	endDate := "2026-12-01"
+	order := models.Order{
+		ID:           uuid.New().String(),
+		TenantID:     tenantID,
+		OrgID:        orgID,
+		UserID:       userID,
+		InstrumentID: instID,
+		Status:       orderStatus,
+		StartDate:    &startDate,
+		EndDate:      &endDate,
+		LeaseTerm:    1,
+		DeliveredAt:  &delivered,
+		ReturnedAt:   &returned,
+		Deposit:      models.Cents(50000),
+		CashPaid:     models.Cents(60000),
+		ShippingFee:  0,
+		PricingBreakdown: strRef3291(`{"base_daily_rent":10000,"rent_days":1,"deposit":50000,` +
+			`"total_amount":60000,` +
+			`"pricing_tiers":[{"days_max":30,"daily_rate":10000,"discount_percent":0}],` +
+			`"tier_segments":[{"tier":1,"days":1,"rate":10000,"discount":1,"subtotal":10000}]}`),
+	}
+	testfixtures.SeedOrderParents(t, db, &order)
+	require.NoError(t, db.Create(&order).Error)
+
+	orderID := order.ID
+	require.NoError(t, db.Create(&models.OrderPaymentRecord{
+		TenantID:  tenantID,
+		UserID:    userID,
+		OrderID:   &orderID,
+		OrderType: "rent",
+		Type:      "payment",
+		Status:    "paid",
+		Amount:    models.Cents(60000),
+		CreatedAt: delivered,
+	}).Error)
+
+	damageAmount := models.Cents(30000)
+	report := models.DamageReport{
+		ID:                uuid.New().String(),
+		TenantID:          tenantID,
+		OrgID:             orgID,
+		LeaseID:           order.ID,
+		InstrumentID:      instID,
+		UserID:            userID,
+		DamageAmount:      &damageAmount,
+		DamageDescription: "琴面划痕",
+		OverdueFee:        models.Cents(10000),
+		Status:            "appealed",
+	}
+	require.NoError(t, db.Create(&report).Error)
+
+	fx := disputeFixture3291{
+		TenantID: tenantID, OrgID: orgID, UserID: userID, InstID: instID,
+		OrderID: order.ID, Order: order, ReportID: report.ID,
+	}
+
+	if withAppeal {
+		appeal := models.Appeal{
+			ID:             uuid.New().String(),
+			TenantID:       tenantID,
+			OrgID:          orgID,
+			SiteID:         uuid.Nil.String(),
+			Category:       "damage",
+			ObjectType:     "damage_report",
+			ObjectID:       report.ID,
+			AppellantID:    userID,
+			DamageReportID: &report.ID,
+			UserID:         &userID,
+			Status:         "pending",
+			SubmittedAt:    time.Now(),
+		}
+		require.NoError(t, db.Create(&appeal).Error)
+		fx.AppealID = appeal.ID
+	}
+	return fx
+}
+
+func strRef3291(s string) *string { return &s }
+
+func centsOf3291(v interface{}) int64 {
+	switch n := v.(type) {
+	case int64:
+		return n
+	case int:
+		return int64(n)
+	case float64:
+		return int64(n)
+	default:
+		return -1
+	}
+}
+
+// R2：申诉中只扣未争议部分（生产 computeSettlement 路径）。
+func TestComputeSettlement_DisputeIsolation_3291(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	fx := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
+
+	result := computeSettlement(fx.Order, db)
+	b := result.Breakdown
+
+	damageFee := centsOf3291(b["damage_fee_cents"])
+	disputed := centsOf3291(b["disputed_amount_cents"])
+	undisputed := centsOf3291(b["undisputed_deductions_cents"])
+	damageDeducted := centsOf3291(b["damage_deducted"])
+	remaining := centsOf3291(b["remaining_deposit"])
+	netCash := centsOf3291(b["net_cash"])
+	holdFlag := 0
+	if v, ok := b["settlement_hold"].(bool); ok && v {
+		holdFlag = 1
+	}
+	statusPending := 0
+	if s, _ := b["dispute_status"].(string); s == services.DisputeStatusPending {
+		statusPending = 1
+	}
+	refPresent := 0
+	if s, _ := b["dispute_reference_id"].(string); s != "" {
+		refPresent = 1
+	}
+
+	fmt.Printf("PROD_DAMAGE_FEE=%d\n", damageFee)
+	fmt.Printf("PROD_DISPUTED=%d\n", disputed)
+	fmt.Printf("PROD_UNDISPUTED=%d\n", undisputed)
+	fmt.Printf("PROD_DAMAGE_DEDUCTED=%d\n", damageDeducted)
+	fmt.Printf("PROD_REMAINING_DEPOSIT=%d\n", remaining)
+	fmt.Printf("PROD_NET_CASH=%d\n", netCash)
+	fmt.Printf("PROD_HOLD_FLAG=%d\n", holdFlag)
+	fmt.Printf("PROD_STATUS_PENDING=%d\n", statusPending)
+	fmt.Printf("PROD_REF_PRESENT=%d\n", refPresent)
+
+	require.EqualValues(t, 30000, damageFee, "damage_fee_cents = 定损全额")
+	require.EqualValues(t, 30000, disputed, "disputed_amount_cents = 申诉金额")
+	require.EqualValues(t, 10000, undisputed, "undisputed = 40000 - 30000")
+	require.EqualValues(t, 0, damageDeducted, "damage_deducted = 定损实际扣款（30000 - 30000）")
+	require.EqualValues(t, 40000, remaining, "remaining_deposit = 50000 - 10000")
+	require.EqualValues(t, 40000, netCash)
+	require.Equal(t, 1, holdFlag)
+	require.Equal(t, 1, statusPending)
+	require.Equal(t, 1, refPresent)
+	require.EqualValues(t, 0, result.DamageDeducted)
+	require.True(t, result.SettlementHold)
+}
+
+// R5：无申诉的 pending_damage_response 不放松扣款（#1852 B2 口径不变）。
+func TestComputeSettlement_NoAppealFullDeduction_3291(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	fx := seedDispute3291(t, db, models.OrderStatusPendingDamageResponse, false)
+
+	result := computeSettlement(fx.Order, db)
+	b := result.Breakdown
+
+	disputed := centsOf3291(b["disputed_amount_cents"])
+	damageDeducted := centsOf3291(b["damage_deducted"])
+	netCash := centsOf3291(b["net_cash"])
+
+	fmt.Printf("NODISP_DISPUTED=%d\n", disputed)
+	fmt.Printf("NODISP_DAMAGE_DEDUCTED=%d\n", damageDeducted)
+	fmt.Printf("NODISP_NET_CASH=%d\n", netCash)
+
+	require.EqualValues(t, 0, disputed, "无申诉 → 争议额 0")
+	require.EqualValues(t, 30000, damageDeducted, "无申诉仍按全额扣款")
+	require.EqualValues(t, 10000, netCash, "50000 - 10000(逾期) - 30000(定损)")
+}
+
+// R6：客户定损面板两态对照（appealing 有申诉 / pending 无申诉）。
+func TestDamagePanel_DisputeIsolation_3291(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+
+	// 状态 A：申诉中（有 pending 申诉）。
+	fxA := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
+	var reportA models.DamageReport
+	require.NoError(t, db.Where("id = ?", fxA.ReportID).First(&reportA).Error)
+	panelA := buildDamagePanelData(db, &fxA.Order, &reportA, nil, nil)
+
+	// 状态 B：待回应（无申诉）。
+	fxB := seedDispute3291(t, db, models.OrderStatusPendingDamageResponse, false)
+	var reportB models.DamageReport
+	require.NoError(t, db.Where("id = ?", fxB.ReportID).First(&reportB).Error)
+	panelB := buildDamagePanelData(db, &fxB.Order, &reportB, nil, nil)
+
+	refundA := centsOf3291(panelA["refund"])
+	disputedA := centsOf3291(panelA["disputed_amount"])
+	refundB := centsOf3291(panelB["refund"])
+	disputedB := centsOf3291(panelB["disputed_amount"])
+
+	fmt.Printf("PANEL_REFUND=%d\n", refundA)
+	fmt.Printf("PANEL_DISPUTED=%d\n", disputedA)
+	fmt.Printf("PANEL_PENDING_REFUND=%d\n", refundB)
+	fmt.Printf("PANEL_PENDING_DISPUTED=%d\n", disputedB)
+	fmt.Printf("PANEL_STATE_DIFF=%d\n", refundA-refundB)
+
+	// 面板公式（order.go）不含逾期：paid_total(60000) − 未争议定损(0) − 实际租金(10000)
+	// = 50000；待回应期按全额定损 30000 → 20000。差额恰为争议金额 30000。
+	require.EqualValues(t, 50000, refundA, "申诉期退款预览（不扣逾期、只扣未争议定损）")
+	require.EqualValues(t, 30000, disputedA)
+	require.EqualValues(t, 20000, refundB, "待回应期退款预览（全额定损）")
+	require.EqualValues(t, 0, disputedB)
+	require.EqualValues(t, 30000, refundA-refundB, "两态差额 = 争议金额")
+}
+
+// R3：争议未裁决时执行侧拒绝资金动作（executeRefund / ConfirmSettlement）。
+func TestExecuteRefund_DisputePendingBlocked_3291(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	fx := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
+
+	blocked := 0
+	if _, err := executeRefund(db, fx.Order); err != nil {
+		if errors.Is(err, ErrSettlementDisputePending) {
+			blocked = 1
+		}
+	}
+
+	var settlementRows, refundRows int64
+	require.NoError(t, db.Model(&models.Settlement{}).Where("order_id = ?", fx.OrderID).Count(&settlementRows).Error)
+	require.NoError(t, db.Model(&models.OrderRefundRecord{}).Where("order_id = ?", fx.OrderID).Count(&refundRows).Error)
+
+	// ConfirmSettlement：同一夹具（damage_appealing + pending 申诉）→ 409/40900。
+	router := gin.New()
+	gin.SetMode(gin.TestMode)
+	router.Use(func(c *gin.Context) {
+		ctx := c.Request.Context()
+		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, fx.TenantID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, fx.OrgID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, fx.UserID)
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	router.POST("/api/user/settlements/:id", (&UserSettlementHandler{}).ConfirmSettlement)
+
+	req := httptest.NewRequest("POST", "/api/user/settlements/"+fx.OrderID, bytes.NewBufferString(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	var resp struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+
+	// 控制组：同一状态但**删掉申诉行** → guard 不得遮蔽状态白名单（仍 400/40002）。
+	fxC := seedDispute3291(t, db, models.OrderStatusDamageAppealing, false)
+	reqC := httptest.NewRequest("POST", "/api/user/settlements/"+fxC.OrderID, bytes.NewBufferString(`{}`))
+	reqC.Header.Set("Content-Type", "application/json")
+	// 控制组换了 user_id，需要重建中间件上下文（EnsureLocalUser 按 user 查订单）。
+	routerC := gin.New()
+	routerC.Use(func(c *gin.Context) {
+		ctx := c.Request.Context()
+		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, fxC.TenantID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, fxC.OrgID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, fxC.UserID)
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	routerC.POST("/api/user/settlements/:id", (&UserSettlementHandler{}).ConfirmSettlement)
+	wC := httptest.NewRecorder()
+	routerC.ServeHTTP(wC, reqC)
+
+	var respC struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(wC.Body.Bytes(), &respC)
+
+	fmt.Printf("GUARD_REFUND_BLOCKED=%d\n", blocked)
+	fmt.Printf("GUARD_SETTLEMENT_ROWS=%d\n", settlementRows)
+	fmt.Printf("GUARD_REFUND_RECORDS=%d\n", refundRows)
+	fmt.Printf("GUARD_CONFIRM_HTTP=%d\n", w.Code)
+	fmt.Printf("GUARD_CONFIRM_CODE=%d\n", resp.Code)
+	fmt.Printf("GUARD_WHITELIST_HTTP=%d\n", wC.Code)
+	fmt.Printf("GUARD_WHITELIST_CODE=%d\n", respC.Code)
+
+	require.Equal(t, 1, blocked, "executeRefund 必须返回 ErrSettlementDisputePending")
+	require.EqualValues(t, 0, settlementRows, "争议期不得落 settlement 行")
+	require.EqualValues(t, 0, refundRows, "争议期不得写退款流水")
+	require.Equal(t, http.StatusConflict, w.Code, "ConfirmSettlement 必须 409")
+	require.Equal(t, 40900, resp.Code)
+	require.Equal(t, http.StatusBadRequest, wC.Code, "无申诉时白名单未被 guard 遮蔽（仍 400）")
+	require.Equal(t, 40002, respC.Code)
+}
+
+// R4：申诉结案后一次性结算（补结算语义）。
+func TestAppealResolved_SupplementarySettlement_3291(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	fx := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
+
+	// 真实 ResolveAppeal(no_damage)：appeal→resolved、damage_report→cancelled、order→deposit_refunding。
+	router := gin.New()
+	gin.SetMode(gin.TestMode)
+	router.Use(func(c *gin.Context) {
+		ctx := c.Request.Context()
+		ctx = context.WithValue(ctx, middleware.ContextKeyTenantID, fx.TenantID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyOrgID, fx.OrgID)
+		ctx = context.WithValue(ctx, middleware.ContextKeyUserID, uuid.New().String())
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	})
+	router.PUT("/api/merchant/appeals/:id/resolve", NewAppealHandler().ResolveAppeal)
+
+	body, _ := json.Marshal(map[string]interface{}{"decision": "no_damage", "comment": "无损坏"})
+	req := httptest.NewRequest("PUT", "/api/merchant/appeals/"+fx.AppealID+"/resolve", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, "resolve appeal: %s", w.Body.String())
+
+	var resolved models.Order
+	require.NoError(t, db.Where("id = ?", fx.OrderID).First(&resolved).Error)
+	statusRefunding := 0
+	if resolved.Status == models.OrderStatusDepositRefunding {
+		statusRefunding = 1
+	}
+
+	refunded, err := executeRefund(db, resolved)
+	require.NoError(t, err, "结案后应可结算")
+	require.NotNil(t, refunded)
+
+	dispute, derr := loadOrderDispute(db, fx.OrderID)
+	require.NoError(t, derr)
+	disputedAfter := dispute.DisputedCents
+
+	var settlementRows int64
+	require.NoError(t, db.Model(&models.Settlement{}).Where("order_id = ?", fx.OrderID).Count(&settlementRows).Error)
+
+	fmt.Printf("SUPP_ORDER_STATUS_REFUNDING=%d\n", statusRefunding)
+	fmt.Printf("SUPP_DISPUTED_AFTER=%d\n", disputedAfter)
+	fmt.Printf("SUPP_SETTLEMENT_ROWS=%d\n", settlementRows)
+	fmt.Printf("SUPP_NET_CASH=%d\n", int64(refunded.NetCash*100))
+	fmt.Printf("SUPP_CASH_REFUNDABLE_CENTS=%d\n", int64(refunded.CashRefundable*100))
+
+	require.Equal(t, 1, statusRefunding, "结案后订单进入 deposit_refunding")
+	require.EqualValues(t, 0, disputedAfter, "结案后无待裁决争议")
+	require.EqualValues(t, 1, settlementRows, "恰好 1 行 settlement")
+	require.InDelta(t, 40000, int64(refunded.NetCash*100), 1)
+}
