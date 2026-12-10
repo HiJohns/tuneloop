@@ -326,6 +326,8 @@ r4)
     bash "$legacy" --fixture "$WORK/legacy-jsonb.tsv" --report > "$WORK/neg4-jsonb.out" 2>&1
     note "NEG_LEGACY_JSONB_EXIT=$?"
     extract_tokens "$WORK/neg4-jsonb.out" | sed 's/^/NEG_LEGACY_/' >> "$LOG"
+    legacy_jsonb_compliant="$(grep -E '^ADMIN_COMPLIANT=' "$WORK/neg4-jsonb.out" | tail -1 | cut -d= -f2-)"
+    note "NEG_LEGACY_JSONB_ADMIN_COMPLIANT=${legacy_jsonb_compliant:-missing}"
     neg_cleanup
     finish "R4-owner-inventory.txt"
     ;;
