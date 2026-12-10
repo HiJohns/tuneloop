@@ -323,6 +323,7 @@ steps:
 | A（保留方） | 继承 `merchant_members` / `site_members` / `technician_profiles`；`users.role/tenant_id/org_id` 经 `reconcileUserCache` 镜像为组织身份（→ 人员管理可见） |
 | 密码步骤 | 合并成功后，**A 无登录密码** → 进入「设置登录密码 + 确认密码」（`/pages-weapp/credentials`，复用 #2446 表单）；**A 已有密码** → 直接成功页 |
 | 审计 | `audit_logs` 写 `ACCOUNT_MERGE`（from/to `iam_sub`、组织、来源 `qr_bind`），事务内写入失败即回滚 |
+| 姓名（#3297） | A 的 `users.name` 改为 **C（管理员创建员工账号时设定）的姓名**，并在事务提交后镜像到 IAM 账户名（否则下一次 `/users/me` 的 shadow 同步会用 IAM 旧名覆盖回去）；`nickname` **不动**（移动端展示 `nickname \|\| name`，顾客侧展示不变）。触发条件 = C 的 staff 行**真的**跟随合并（IAM 授权该组织）；纯顾客合并 / IAM 未授权不改名，审计 `details.name_transfer=none` |
 
 - 合并完成后重新登录 → 身份选择页 → 个人中心「切换身份」进入员工身份。
 

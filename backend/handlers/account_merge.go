@@ -66,6 +66,23 @@ func (r *staffMigrationResult) merge(other staffMigrationResult) {
 	r.Orgs = append(r.Orgs, other.Orgs...)
 }
 
+// mergeLocalOutcome (#3297) reports what the local merge actually changed, so
+// syncMergedAccountLocal can mirror the same fact into IAM (users.name is the
+// local cache of the IAM account name).
+type mergeLocalOutcome struct {
+	// StaffName is the admin-assigned staff name that followed the merge
+	// ("" = nothing to mirror).
+	StaffName string
+}
+
+// nameTransferVerdict collapses the outcome into the audited value.
+func (o mergeLocalOutcome) nameTransferVerdict() string {
+	if strings.TrimSpace(o.StaffName) != "" {
+		return "migrated"
+	}
+	return "none"
+}
+
 // syncMergedAccountLocal (#2794 B3) reads the IAM authority of the surviving
 // account and mirrors the merge into the local cache.
 //
@@ -75,11 +92,27 @@ func (r *staffMigrationResult) merge(other staffMigrationResult) {
 // after #2445/#2567. A failed read is returned to the caller — never downgraded
 // to "no relations", which would silently drop a real IAM grant.
 func syncMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string) error {
-	authority, err := services.NewIAMClient().GetUserRelations(toIAMSub)
+	iamClient := services.NewIAMClient()
+	authority, err := iamClient.GetUserRelations(toIAMSub)
 	if err != nil {
 		return fmt.Errorf("read IAM relations for merged account %s: %w", toIAMSub, err)
 	}
-	return migrateMergedAccountLocal(db, fromIAMSub, toIAMSub, authority)
+	outcome, err := migrateMergedAccountLocalOutcome(db, fromIAMSub, toIAMSub, authority)
+	if err != nil {
+		return err
+	}
+	if outcome.StaffName == "" {
+		return nil
+	}
+	// #3297: mirror the name into IAM after the local transaction committed —
+	// users.name is a cache of the IAM account name, so a local-only write is
+	// overwritten by the next /users/me shadow sync. A mirror failure is
+	// returned (never logged and dropped): the caller reports local_sync=false
+	// and the user.account_merged callback replays, which retries the mirror.
+	if err := iamClient.UpdateUser(toIAMSub, &services.UpdateUserRequest{Name: outcome.StaffName}); err != nil {
+		return fmt.Errorf("mirror admin-assigned staff name to IAM user %s: %w", toIAMSub, err)
+	}
+	return nil
 }
 
 // migrateMergedAccountLocal moves staff rows from X's local user to Y's local
@@ -94,16 +127,25 @@ func syncMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string) error {
 // Idempotent: a second run finds no rows for X, re-asserts the cache/mirror and
 // records no second ACCOUNT_MERGE audit (status CAS, #2794 B2.5).
 func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string, authority []services.UserOrgRelation) error {
+	_, err := migrateMergedAccountLocalOutcome(db, fromIAMSub, toIAMSub, authority)
+	return err
+}
+
+// migrateMergedAccountLocalOutcome is migrateMergedAccountLocal plus the
+// post-merge facts the caller must mirror outside the transaction (#3297: the
+// admin-assigned staff name that moved with the staff identity).
+func migrateMergedAccountLocalOutcome(db *gorm.DB, fromIAMSub, toIAMSub string, authority []services.UserOrgRelation) (mergeLocalOutcome, error) {
+	var outcome mergeLocalOutcome
 	fromIAMSub = strings.TrimSpace(fromIAMSub)
 	toIAMSub = strings.TrimSpace(toIAMSub)
 	if fromIAMSub == "" || toIAMSub == "" {
-		return fmt.Errorf("migrateMergedAccountLocal: empty iam_sub (from=%q to=%q)", fromIAMSub, toIAMSub)
+		return outcome, fmt.Errorf("migrateMergedAccountLocal: empty iam_sub (from=%q to=%q)", fromIAMSub, toIAMSub)
 	}
 	if fromIAMSub == toIAMSub {
-		return fmt.Errorf("migrateMergedAccountLocal: cannot merge %s into itself", fromIAMSub)
+		return outcome, fmt.Errorf("migrateMergedAccountLocal: cannot merge %s into itself", fromIAMSub)
 	}
 
-	return db.Transaction(func(tx *gorm.DB) error {
+	err := db.Transaction(func(tx *gorm.DB) error {
 		fromUser, err := findLocalUserByIAMSub(tx, fromIAMSub)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// Nothing cached locally for X — still ensure Y exists? No local
@@ -184,6 +226,24 @@ func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string, authori
 		}
 		result.merge(techRes)
 
+		// #3297: the name the admin entered when creating the staff account
+		// follows the staff identity. Trigger = the staff rows ACTUALLY followed
+		// the merge (IAM grants the org → result.Migrated > 0): a pure customer
+		// merge and an ungranted merge never rename anyone (fail-closed, same
+		// predicate as #2794 D3 — no second grant decision is written here).
+		adminName := strings.TrimSpace(fromUser.Name)
+		if adminName != "" && result.Migrated > 0 {
+			outcome.StaffName = adminName
+			if toUser.Name != adminName {
+				if err := tx.Model(&models.User{}).Where("id = ?", toUser.ID).
+					Update("name", adminName).Error; err != nil {
+					return fmt.Errorf("transfer admin-assigned staff name to %s: %w", toUser.ID, err)
+				}
+				log.Printf("[AccountMerge] #3297 admin-assigned staff name transferred: from=%s to=%s name=%q",
+					fromUser.ID, toUser.ID, adminName)
+			}
+		}
+
 		// Local cache mirrors IAM authority: X obsolete, Y active.
 		//
 		// #2794 B2.5: the transition is a status CAS rather than an
@@ -249,13 +309,20 @@ func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string, authori
 			return fmt.Errorf("reload surviving user %s: %w", toUser.ID, err)
 		}
 
+		// #3297: a replay (result.Migrated == 0, no rows left on X) recognizes
+		// "already transferred last round" so the IAM mirror stays retryable —
+		// the user.account_merged callback is the retry safety net.
+		if outcome.StaffName == "" && adminName != "" && toAfter.Name == adminName {
+			outcome.StaffName = adminName
+		}
+
 		if firstRun {
 			if err := writeAccountMergeAudit(tx, &fromAfter, &toAfter, legacyFromIAMSub, invites, sessions,
 				mergeStaffSummary{
 					Migrated:      result.Migrated,
 					Skipped:       result.Skipped,
 					AuthorityOrgs: len(authority),
-				}); err != nil {
+				}, outcome.nameTransferVerdict()); err != nil {
 				return err
 			}
 		}
@@ -264,6 +331,7 @@ func migrateMergedAccountLocal(db *gorm.DB, fromIAMSub, toIAMSub string, authori
 			fromUser.ID, fromIAMSub, toUser.ID, toIAMSub, result.Migrated, result.Skipped, len(authority), invites, sessions)
 		return nil
 	})
+	return outcome, err
 }
 
 // closeMergedAccountLocalTodo closes X's *local* pending work when X becomes
@@ -330,7 +398,7 @@ func (s mergeStaffSummary) transfer() string {
 // iam_sub (empty for legacy rows) so the audit records history instead of the
 // backfilled value. staff carries the #2794 counters; the caller only reaches
 // this function on the status-CAS winner, so the row is written exactly once.
-func writeAccountMergeAudit(tx *gorm.DB, fromUser, toUser *models.User, legacyFromIAMSub string, invites, sessions int64, staff mergeStaffSummary) error {
+func writeAccountMergeAudit(tx *gorm.DB, fromUser, toUser *models.User, legacyFromIAMSub string, invites, sessions int64, staff mergeStaffSummary, nameTransfer string) error {
 	// X's iam_sub as it was before the merge backfill: empty for legacy rows is
 	// the historical truth and must not be replaced by the backfilled value
 	// (traceability is preserved through from_local, which is always recorded).
@@ -350,6 +418,8 @@ func writeAccountMergeAudit(tx *gorm.DB, fromUser, toUser *models.User, legacyFr
 		"staff_transfer":     staff.transfer(),
 		"staff_rows_skipped": staff.Skipped,
 		"iam_authority_orgs": staff.AuthorityOrgs,
+		// #3297：管理员设定的员工姓名是否随合并转移（migrated / none）。
+		"name_transfer": nameTransfer,
 	}
 	b, err := json.Marshal(details)
 	if err != nil {

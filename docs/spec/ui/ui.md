@@ -2829,6 +2829,8 @@ const handleSyncUsersFromIAM = async () => {
 
 职位列取 `position`（缺失时回退 role 映射；师傅显示「维修师傅」）。
 
+**姓名列（#3297）**：列表「姓名」列取后端 `name`（= `users.name`，单一来源）。扫码绑定合并（管理员预建员工账号的二维码）完成后，该列为**管理员创建员工账号时设定的姓名**，以便管理员核对身份；员工编辑页的「姓名」改同一字段（改名即改列表展示名），`name` 搜索同列。顾客端展示不受影响——移动端取 `nickname || name`，而合并只转移 `name`、不动 `nickname`。详见 `docs/cases/account-select.md` 的合并语义表「姓名（#3297）」行。
+
 **#2526 归属缺失标记**：`attribution_missing=true` 的行（本地 `users.tenant_id`/`org_id` 为空或 nil UUID 的存量数据）在「所属网点」列网点名后追加 `归属缺失`（`Tag color="gold"`，`title` 说明为本地归属缺失、数据按成员关系展示、不影响编辑）。判定抽为纯函数 `frontend-pc/src/utils/personnelQuery.js` 的 `attributionMissingBadge(record)`（接受 `true` 与字符串 `'true'`），三视图一致；商户/网点/系统行均由后端同一来源填充。
 
 **#2462 角色列与编辑页预填口径**：

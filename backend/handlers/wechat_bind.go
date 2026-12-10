@@ -404,7 +404,7 @@ func (h *WechatBindHandler) MergeBind(c *gin.Context) {
 	}
 	if localSyncErr != nil {
 		data["local_sync"] = false
-		data["warning"] = "员工身份本地数据同步失败，系统将自动重试；如员工身份未生效请联系管理员"
+		data["warning"] = "员工身份同步未完成，系统将自动重试；如员工身份未生效请联系管理员"
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "message": "账号合并成功", "data": data})
 }
