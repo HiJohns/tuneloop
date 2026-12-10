@@ -1,4 +1,4 @@
-# build=1.0.ea3c9f66301d # commit=ea3c9f66301d1a6f966769aee35913715be8664f # dirty=false
+# build=1.0.44f91c62ca82 # commit=44f91c62ca8296a678a68ce271c301f3c1d2e36c # dirty=false
 # api.md 旧口径残留清零 + #3257 fail-closed 新口径落地
 # 扫描口径: NORMALIZE=含 NormalizeIAMRelationRole 的行; TECH=repair_technician→repair_technician;
 #           WHITELIST=含 4 值精确串 OWNER / ADMIN / STAFF / member 的行;

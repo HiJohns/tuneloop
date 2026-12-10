@@ -1,15 +1,16 @@
 {
   "schema_version": 1,
   "issue": 3265,
-  "build": "1.0.ea3c9f66301d",
-  "commit": "ea3c9f66301d1a6f966769aee35913715be8664f",
+  "build": "1.0.44f91c62ca82",
+  "commit": "44f91c62ca8296a678a68ce271c301f3c1d2e36c",
   "dirty": false,
   "plan_sha256": "eb1c9ea9507a9b5feb0b5685d43acf57aeae673101527acce69a06a7b783a22e",
   "tooling_commit": "22755c52d4a763045b55145db29a153249d8af33",
   "fix_commits": [
-    "ea3c9f66301d1a6f966769aee35913715be8664f"
+    "ea3c9f66301d1a6f966769aee35913715be8664f",
+    "44f91c62ca8296a678a68ce271c301f3c1d2e36c"
   ],
-  "environment": "isolated worktree (branch issue-3265, base origin/develop 557f6214b); sub-runners replay into tmp/ via OUT_DIR (2690) / ARTIFACT_DIR (2687) so docs/evidence/2690|2540|2687 archives stay untouched; one-off test PostgreSQL 127.0.0.1:15433 (db=tuneloop_test_2687, never touches jobmaster-postgres / dev DB); no full go test suite here (independent Issue => P5 owns it)",
+  "environment": "isolated worktree (branch issue-3265, base origin/develop 557f6214b); sub-runners replay into tmp/ via OUT_DIR (2690) / ARTIFACT_DIR (2687) so docs/evidence/2690|2540|2687 archives stay untouched; one-off test PostgreSQL 127.0.0.1:15433 (db=tuneloop_test_2687, never touches jobmaster-postgres / dev DB); P5 (full go test ./...) 未适用：本单 diff 无 Go 源文件，且仓库根无 go.mod（模块在 backend/），pre-ready 自动探测落空 → P5=N/A；R2/R3/R4 的定向 go test 已在上表行内执行；R1-R4 产物先写 tmp/art/ 再安装到 docs/evidence/3265/（tracked 产物若被重定向直接截断，provenance 会恒 dirty=true），安装后用 scripts/contract-tokens.sh --verify 复核 28 个 token（VERIFY: PASS）",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",

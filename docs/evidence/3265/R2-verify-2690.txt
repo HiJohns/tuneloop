@@ -1,4 +1,4 @@
-# build=1.0.ea3c9f66301d # commit=ea3c9f66301d1a6f966769aee35913715be8664f # dirty=false
+# build=1.0.44f91c62ca82 # commit=44f91c62ca8296a678a68ce271c301f3c1d2e36c # dirty=false
 # 复跑 scripts/verify-2690.sh r1/r2/r5（OUT_DIR=tmp/verify-3265/2690，不覆盖 docs/evidence/2690 归档）
 # sub rc: r1=0 r2=0 r5=0
 # r1 选择器: TestResolveIAMRelationRole_2690|TestNormalizeIAMRelationRoleRemoved_2690

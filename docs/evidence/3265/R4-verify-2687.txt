@@ -1,4 +1,4 @@
-# build=1.0.ea3c9f66301d # commit=ea3c9f66301d1a6f966769aee35913715be8664f # dirty=false
+# build=1.0.44f91c62ca82 # commit=44f91c62ca8296a678a68ce271c301f3c1d2e36c # dirty=false
 # 复跑 scripts/verify-2687.sh r3（ARTIFACT_DIR=tmp/verify-3265/2687，不覆盖 docs/evidence/2687 归档）
 # sub rc: r3=0
 # 用例: TestBindInvitee_NormalizesIAMRelationRole_2687（7 条邀请角色；repair_technician → STAFF）
