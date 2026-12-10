@@ -97,4 +97,9 @@ ORDER BY p.tenant_id, p.user_id;
 
 - 禁止对 `technician_profiles` 执行行删除，也禁止直连数据库执行 `DELETE` —— 行删除会留下「fn 有、本地无 active 档案」的残留，且没有端点可恢复。
 - 禁止直接改 IAM 库的 `user_org_relations`（`#3258` 存量纠偏同一纪律）：能力写入/回收只能经 API。
-- 回收失败（`500`）时本地未变，直接重试即可（幂等）；不要用「先删本地行」的方式绕过。
+- 回收失败（`500`）时本地未变，按下面的分类处置，不要用「先删本地行」的方式绕过：
+  - beaconiam 返回 **404 `role not assigned to user`**（该能力本来就没分配）＝**回收已完成**，客户端按成功处理，
+    不是故障；重复回收幂等（`#3258` D-3 修复的语义）。
+  - **403**（`HiJohns/beaconiam#526` 未部署，CLIENT / 结构 ADMIN 无 `role:write`）→ 先部署 #526，
+    再重试同一入口；期间账上「能力仍在、档案仍 active」，不得改本地状态绕过。
+  - 其它 5xx / 超时 → 本地零变更（fail-closed），复核 IAM 可用性后重试。

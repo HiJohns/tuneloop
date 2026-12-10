@@ -266,7 +266,10 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
   2. 平台账号停用 `POST /api/admin/user-management/:id/mark-deleted` → 回收该用户**全部租户**的 active 档案；
   3. 档案停用 `PUT /api/technician-profiles/:id/status`（`inactive`）→ 回收该单条档案（#3258 D-3）。
 - **顺序 fail-closed**：先 IAM 逐码移除 `repair_technician`，全部成功后才在**单事务**内把档案置 `inactive`、
-  重算 `users.role` / `users.roles` 镜像并写审计；IAM 失败 → **本地零变更** + `500`（禁止 log 后继续返回 200）。
+  重算 `users.role` 派生并写审计；IAM 失败 → **本地零变更** + `500`（禁止 log 后继续返回 200）。
+  IAM 返回 404 `role not assigned to user`（本来就没分配）= 回收完成（幂等），不判失败。
+- **镜像口径**：本链路只重算 `users.role`（`reconcileUserCache`）。`users.roles` 的唯一 owner 是
+  `services.DeriveRoles`，回收**不写**该列，它在下一次派生（登录/角色变更）时才收敛（#2647/#2657）。
 - **只移除 `repair_technician`**：`merchant_staff` / `site_member` / `customer` 一律保留（员工 + 技师的 fn 并集不得被覆盖）。
 - **网点级移除不回收**（`DELETE /api/sites/:id/members/:uid`）：技师是**商户级**身份，网点解绑不得误撤商户能力。
 - **审计动作**：`revoke_technician_capability`（`resource_type=technician_profile`，`details` 恒含

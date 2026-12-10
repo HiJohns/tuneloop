@@ -49,9 +49,14 @@ type fakeCapIAM3275 struct {
 	unbindCalls     int
 	deleteUserCalls int
 	failRemove      bool
-	removeAt        int // 逐码回收在 events 中的序号（-1 = 未发生）
-	deleteUserAt    int // 停用用户在 events 中的序号（-1 = 未发生）
-	events          []string
+	// removeNotFound 模拟 beaconiam 的「该能力本来就没分配」响应：
+	// 404 `{"code":40404,"message":"role not assigned to user"}`（Round 1 audit Bug 2）。
+	// 回收语义是「确保能力不存在」，因此客户端（#3258 services.removeFunctionalRole）
+	// 必须把它当成功；假 IAM 不能恒回 200，否则测试无法暴露非幂等缺陷。
+	removeNotFound bool
+	removeAt       int // 逐码回收在 events 中的序号（-1 = 未发生）
+	deleteUserAt   int // 停用用户在 events 中的序号（-1 = 未发生）
+	events         []string
 }
 
 func newFakeCapIAM3275(t *testing.T) *fakeCapIAM3275 {
@@ -101,6 +106,7 @@ func (f *fakeCapIAM3275) handle(w http.ResponseWriter, r *http.Request) {
 			code := strings.ToLower(parts[5])
 			f.mu.Lock()
 			fail := f.failRemove
+			notFound := f.removeNotFound
 			f.mu.Unlock()
 			if fail {
 				w.WriteHeader(http.StatusForbidden)
@@ -116,6 +122,12 @@ func (f *fakeCapIAM3275) handle(w http.ResponseWriter, r *http.Request) {
 			}
 			f.events = append(f.events, "remove_role:"+code)
 			f.mu.Unlock()
+			if notFound {
+				// beaconiam permission_handler.RemoveRole：关系在、fn 未分配 → 404。
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"code":40404,"message":"role not assigned to user"}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{"code":20000}`))
 			return
 		}
@@ -127,6 +139,13 @@ func (f *fakeCapIAM3275) setFailRemove(fail bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.failRemove = fail
+}
+
+// setRemoveNotFound 切换「该能力本来就没分配」的 404 响应（幂等回收变体）。
+func (f *fakeCapIAM3275) setRemoveNotFound(notFound bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removeNotFound = notFound
 }
 
 func (f *fakeCapIAM3275) snapshot() (remove int, codes []string, orgs []string, unbind, deleted int) {
@@ -328,6 +347,25 @@ func TestTechCapability3275MemberRemove(t *testing.T) {
 		Where("merchant_id = ? AND user_id = ?", fx.merchant.ID, failing.ID).Count(&memberRowsAfterFail)
 	failUnbindCalls := unbindAfterFail - unbindBeforeFail
 
+	// 变体（Round 1 audit Bug 2）：目标 org 本来就没有 fn（beaconiam 404
+	// `role not assigned to user`）→ 回收必须**幂等成功**：成员移除仍 200、
+	// 档案转 inactive、不得出现 500（存量残差/重试路径）。
+	missing := seedCapUser3275(t, fx, "能力已缺失账号")
+	seedCapMember3275(t, fx, missing.ID, "merchant_staff")
+	missingProfile := seedCapProfile3275(t, fx, missing.ID, "active")
+	fx.iam.setFailRemove(false)
+	fx.iam.setRemoveNotFound(true)
+	wMissing := callMerchantRemove3275(t, fx, fx.merchant.ID, missing.ID)
+	fx.iam.setRemoveNotFound(false)
+	missingHTTP := wMissing.Code
+	missingProfileInactive := 0
+	if profileStatus3275(t, fx.db, missingProfile.ID) == "inactive" {
+		missingProfileInactive = 1
+	}
+	var missingMemberRows int64
+	fx.db.Session(&gorm.Session{NewDB: true}).Model(&models.MerchantMember{}).
+		Where("merchant_id = ? AND user_id = ?", fx.merchant.ID, missing.ID).Count(&missingMemberRows)
+
 	t.Logf("#3275 MEMBER_REMOVE_FN_REMOVE_CALLS=%d", removeCalls)
 	t.Logf("#3275 MEMBER_REMOVE_CODE_OK=%d", codeOK)
 	t.Logf("#3275 MEMBER_REMOVE_STAFF_PRESERVED=%d", staffPreserved)
@@ -341,6 +379,9 @@ func TestTechCapability3275MemberRemove(t *testing.T) {
 	t.Logf("#3275 MEMBER_REMOVE_IAM_FAIL_PROFILE_ACTIVE=%d", profileActiveAfterFail)
 	t.Logf("#3275 MEMBER_REMOVE_IAM_FAIL_UNBIND_CALLS=%d", failUnbindCalls)
 	t.Logf("#3275 MEMBER_REMOVE_IAM_FAIL_MEMBER_ROWS=%d", memberRowsAfterFail)
+	t.Logf("#3275 MEMBER_REMOVE_FN_MISSING_HTTP=%d", missingHTTP)
+	t.Logf("#3275 MEMBER_REMOVE_FN_MISSING_PROFILE_INACTIVE=%d", missingProfileInactive)
+	t.Logf("#3275 MEMBER_REMOVE_FN_MISSING_MEMBER_ROWS=%d", missingMemberRows)
 
 	assert.Equal(t, 1, removeCalls, "只回收一条能力")
 	assert.Equal(t, 1, codeOK, "回收的码必须是 repair_technician 且锚定本商户 org")
@@ -355,6 +396,10 @@ func TestTechCapability3275MemberRemove(t *testing.T) {
 	assert.Equal(t, 1, profileActiveAfterFail, "IAM 失败时档案必须保持 active（零本地变更）")
 	assert.Equal(t, 0, failUnbindCalls, "IAM 失败时不得解绑")
 	assert.EqualValues(t, 1, memberRowsAfterFail, "IAM 失败时成员行必须保留")
+	// 幂等变体：fn 已缺失（404 role not assigned）不得把成员移除卡成 500。
+	assert.Equal(t, http.StatusOK, missingHTTP, "fn 已缺失时必须成功（404 视为回收完成）")
+	assert.Equal(t, 1, missingProfileInactive, "fn 已缺失时档案仍必须转 inactive")
+	assert.EqualValues(t, 0, missingMemberRows, "fn 已缺失时成员行仍应删除")
 }
 
 // TestTechCapability3275AccountDisable 覆盖 R2（成功 + IAM 失败两个方向）。
@@ -407,6 +452,26 @@ func TestTechCapability3275AccountDisable(t *testing.T) {
 		failUserStillActive = 1
 	}
 
+	// 变体（Round 1 audit Bug 2）：该 org 已无 fn（beaconiam 404 role not assigned）
+	// → 停用必须成功（幂等），不得把账号停用永久卡成 500。
+	missing := seedCapUser3275(t, fx, "停用且能力已缺失账号")
+	missingProfile := seedCapProfile3275(t, fx, missing.ID, "active")
+	fx.iam.setFailRemove(false)
+	fx.iam.setRemoveNotFound(true)
+	wMissing := callMarkDeleted3275(t, fx, missing.ID)
+	fx.iam.setRemoveNotFound(false)
+	missingHTTP := wMissing.Code
+	missingProfileInactive := 0
+	if profileStatus3275(t, fx.db, missingProfile.ID) == "inactive" {
+		missingProfileInactive = 1
+	}
+	var missingUser models.User
+	require.NoError(t, fx.db.Session(&gorm.Session{NewDB: true}).Where("id = ?", missing.ID).First(&missingUser).Error)
+	missingUserDisabled := 0
+	if missingUser.Status == "inactive" {
+		missingUserDisabled = 1
+	}
+
 	t.Logf("#3275 DISABLE_FN_REMOVE_CALLS=%d", removeCalls)
 	t.Logf("#3275 DISABLE_CODE_OK=%d", codeOK)
 	t.Logf("#3275 DISABLE_REVOKE_BEFORE_DELETE=%d", revokeBefore)
@@ -418,6 +483,9 @@ func TestTechCapability3275AccountDisable(t *testing.T) {
 	t.Logf("#3275 DISABLE_IAM_FAIL_DELETE_USER_CALLS=%d", deleteUserCalls)
 	t.Logf("#3275 DISABLE_IAM_FAIL_PROFILE_ACTIVE=%d", profileActiveAfterFail)
 	t.Logf("#3275 DISABLE_IAM_FAIL_USER_ACTIVE=%d", failUserStillActive)
+	t.Logf("#3275 DISABLE_FN_MISSING_HTTP=%d", missingHTTP)
+	t.Logf("#3275 DISABLE_FN_MISSING_PROFILE_INACTIVE=%d", missingProfileInactive)
+	t.Logf("#3275 DISABLE_FN_MISSING_USER_STATUS_INACTIVE=%d", missingUserDisabled)
 
 	assert.Equal(t, 1, removeCalls)
 	assert.Equal(t, 1, codeOK)
@@ -430,6 +498,10 @@ func TestTechCapability3275AccountDisable(t *testing.T) {
 	assert.Equal(t, 0, deleteUserCalls, "回收失败时不得调用 DeleteUser")
 	assert.Equal(t, 1, profileActiveAfterFail, "回收失败时档案必须保持 active")
 	assert.Equal(t, 1, failUserStillActive, "回收失败时账号必须保持 active")
+	// 幂等变体：fn 已缺失时停用必须成功，且本地照常收敛。
+	assert.Equal(t, http.StatusOK, missingHTTP, "fn 已缺失时必须成功（404 视为回收完成）")
+	assert.Equal(t, 1, missingProfileInactive, "fn 已缺失时档案仍必须转 inactive")
+	assert.Equal(t, 1, missingUserDisabled, "fn 已缺失时账号仍必须停用")
 }
 
 // TestTechCapability3275Idempotent 覆盖 R3：无 active 档案 → 零 IAM 回收。

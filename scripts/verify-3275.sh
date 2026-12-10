@@ -7,10 +7,12 @@
 #   r1   docs/evidence/3275/R1-member-remove.txt
 #        DELETE /api/admin/merchants/:id/members/:uid：先 IAM 逐码回收（只删
 #        repair_technician）、后解绑；档案 inactive、users 镜像收敛、审计 1 行；
-#        IAM 失败 → 500 且档案仍 active、解绑 0 次、成员行保留。
+#        IAM 失败 → 500 且档案仍 active、解绑 0 次、成员行保留；
+#        fn 已缺失（beaconiam 404 role not assigned）→ 幂等成功（#3275 R1 audit Bug 2）。
 #   r2   docs/evidence/3275/R2-account-disable.txt
 #        POST /api/admin/user-management/:id/mark-deleted：全部租户档案回收，
-#        回收先于 DeleteUser；IAM 失败 → 500、DeleteUser 0 次、档案仍 active。
+#        回收先于 DeleteUser；IAM 失败 → 500、DeleteUser 0 次、档案仍 active；
+#        org 已无 fn → 停用仍成功（幂等）。
 #   r3   docs/evidence/3275/R3-idempotent.txt
 #        无 active 档案 → 零 IAM 回收、成员移除仍成功、审计不新增。
 #   r4   docs/evidence/3275/R4-build.txt
@@ -201,7 +203,8 @@ run_mode() {
       emit_tokens "$LOG" MEMBER_REMOVE_FN_REMOVE_CALLS MEMBER_REMOVE_CODE_OK \
         MEMBER_REMOVE_STAFF_PRESERVED MEMBER_REMOVE_PROFILE_INACTIVE MEMBER_REMOVE_AUDIT_ROWS \
         MEMBER_REMOVE_IAM_FAIL_HTTP MEMBER_REMOVE_IAM_FAIL_PROFILE_ACTIVE \
-        MEMBER_REMOVE_IAM_FAIL_UNBIND_CALLS
+        MEMBER_REMOVE_IAM_FAIL_UNBIND_CALLS \
+        MEMBER_REMOVE_FN_MISSING_HTTP MEMBER_REMOVE_FN_MISSING_PROFILE_INACTIVE
       finish_artifact "$OUT_DIR/R1-member-remove.txt"
       ;;
 
@@ -210,7 +213,8 @@ run_mode() {
       run_go_test "R2" ./handlers 'TestTechCapability3275AccountDisable' "$LOG" || MODE_FAIL=1
       emit_tokens "$LOG" DISABLE_FN_REMOVE_CALLS DISABLE_REVOKE_BEFORE_DELETE \
         DISABLE_PROFILE_INACTIVE DISABLE_IAM_FAIL_HTTP DISABLE_IAM_FAIL_DELETE_USER_CALLS \
-        DISABLE_IAM_FAIL_PROFILE_ACTIVE
+        DISABLE_IAM_FAIL_PROFILE_ACTIVE \
+        DISABLE_FN_MISSING_HTTP DISABLE_FN_MISSING_PROFILE_INACTIVE
       finish_artifact "$OUT_DIR/R2-account-disable.txt"
       ;;
 
