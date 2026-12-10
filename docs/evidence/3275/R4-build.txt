@@ -1,11 +1,11 @@
-# build=1.0.01dd2a454511 # commit=01dd2a45451114e8876ef41246726478b32a2621 # dirty=false
-# R4 --- PASS: TestTechCapability3275MemberRemove (0.89s)
+# build=1.0.2f820a458c58 # commit=2f820a458c58fdec8c0d91423602036a48b32b81 # dirty=true
+# R4 --- PASS: TestTechCapability3275MemberRemove (0.85s)
 # R4 --- PASS: TestTechCapability3275AccountDisable (0.77s)
-# R4 --- PASS: TestTechCapability3275Idempotent (0.79s)
-# R4 --- PASS: TestTechCapability3275SiteRemoveNegative (0.75s)
-# R4 --- PASS: TestTechCapability3275RevokeHelperGuards (1.06s)
+# R4 --- PASS: TestTechCapability3275Idempotent (0.73s)
+# R4 --- PASS: TestTechCapability3275SiteRemoveNegative (0.72s)
+# R4 --- PASS: TestTechCapability3275RevokeHelperGuards (0.71s)
 # R4 PASS
-# R4 ok  	tuneloop-backend/handlers	4.910s
+# R4 ok  	tuneloop-backend/handlers	4.401s
 BUILD_RC=0
 TEST_RC=0
 TEST_CASES=5

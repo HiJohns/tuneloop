@@ -1,5 +1,5 @@
-# build=1.0.01dd2a454511 # commit=01dd2a45451114e8876ef41246726478b32a2621 # dirty=false
-# permissions_revoke_section=1 fail_closed=1 member_revoke_lines=1 disable_revoke_lines=1
+# build=1.0.2f820a458c58 # commit=2f820a458c58fdec8c0d91423602036a48b32b81 # dirty=false
+# permissions_revoke_section=1 fail_closed=1 member_revoke_lines=1 disable_revoke_lines=2
 PERM_HAS_REVOKE_SECTION=1
 PERM_HAS_FAIL_CLOSED=1
 API_HAS_MEMBER_REVOKE=1
