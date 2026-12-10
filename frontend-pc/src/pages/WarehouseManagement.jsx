@@ -1,12 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
 import { Table, Tag, Button, Card, Typography, Space, Modal, Descriptions, Steps, message, Select, Upload, Input, Tooltip, DatePicker, Alert } from 'antd';
-import { TruckOutlined, CheckCircleOutlined, EyeOutlined, CameraOutlined, QrcodeOutlined, DownloadOutlined } from '@ant-design/icons';
+import { TruckOutlined, CheckCircleOutlined, EyeOutlined, QrcodeOutlined, DownloadOutlined } from '@ant-design/icons';
 import { api, fetchBlob } from '../services/api';
 import { formatBeijingDateTimeShort } from '../utils/date';
+import { formatCents } from '../utils/money';
 import { userFacingErrorMessage } from '../services/apiError';
 import { resolveErrorMessage } from '../services/errorMessages';
 import { resolveScanCandidates, SCAN_CANDIDATE_LIMIT } from '../utils/scanResolve';
+import { uploadToApi } from '../utils/upload';
+import { buildDeliveryBody, buildReturnInspectBody, collectPhotoUrls } from '../utils/warehouseAcceptance';
 import ShippingModal from '../components/ShippingModal';
+import OrderAcceptanceModal from '../components/OrderAcceptanceModal';
 
 const { Title } = Typography;
 const { RangePicker } = DatePicker;
@@ -75,7 +79,6 @@ export default function WarehouseManagement() {
     }
   };
   const [scanModalVisible, setScanModalVisible] = useState(false);
-  const [photoModalVisible, setPhotoModalVisible] = useState(false);
   // #2634：扫码验收 = 手动录入 + 相机辅助（零新依赖；自动识别另立评估）。
   const [scanCode, setScanCode] = useState('');
   const [scanCameraError, setScanCameraError] = useState('');
@@ -209,26 +212,6 @@ export default function WarehouseManagement() {
     }
   };
 
-  const handleTakePhoto = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      const track = stream.getVideoTracks()[0];
-      const imageCapture = new ImageCapture(track);
-      const blob = await imageCapture.takePhoto();
-      const timestamp = new Date().toISOString();
-      const photoData = {
-        url: URL.createObjectURL(blob),
-        timestamp,
-        name: "inspection_" + timestamp + ".jpg"
-      };
-      setPhotos([...photos, photoData]);
-      message.success("照片已上传");
-      stream.getTracks().forEach(t => t.stop());
-    } catch (error) {
-      message.error(userFacingErrorMessage(error, '拍照失败'));
-    }
-  };
-
   const handleDamageAssessment = async (orderId) => {
     try {
       await api.put(`/warehouse/orders/${orderId}/damage`, damageAssessment);
@@ -240,7 +223,6 @@ export default function WarehouseManagement() {
     }
   };
 
-  const [photos, setPhotos] = useState([]);
   const [damageModalVisible, setDamageModalVisible] = useState(false);
   const [damageAssessment, setDamageAssessment] = useState({ damage_amount: 0, damage_description: '', notes: "" });
   const videoRef = useRef(null);
@@ -286,38 +268,116 @@ export default function WarehouseManagement() {
     setShipError('');
   };
 
-  const handleConfirmDelivery = async (orderId, instrumentSn) => {
-    try {
-      await api.put(`/warehouse/orders/${orderId}/delivery`, {
-        delivered_at: new Date().toISOString(),
-        instrument_sn: instrumentSn,
-        scan_time: new Date().toISOString(),
-      });
-      message.success('收货确认成功');
-      fetchOrders();
-      return true;
-    } catch (error) {
-      message.error('确认失败');
-      return false;
-    }
+  // #3267：确认收货 / 归还验收 = 单一录入弹窗（照片必填）+ 唯一提交出口。
+  // `acceptance` 非空即弹窗打开；`closeScanOnSuccess` 保留「扫码弹窗成功后再关闭」语义。
+  const [acceptance, setAcceptance] = useState(null);
+  const [acceptanceError, setAcceptanceError] = useState('');
+  const [acceptanceSubmitting, setAcceptanceSubmitting] = useState(false);
+
+  const openAcceptance = (payload) => {
+    setAcceptance(payload);
+    setAcceptanceError('');
   };
 
-  const handleInspectReturn = async (orderId, passed, instrumentSn) => {
+  const closeAcceptance = () => {
+    setAcceptance(null);
+    setAcceptanceError('');
+  };
+
+  // 序列号收集保持原有形态（本单 Out of Scope：不新增、不删除 prompt 改用对话框）。
+  const startDelivery = (record) => {
+    const instrumentSn = prompt('请输入乐器序列号:');
+    if (!instrumentSn) return;
+    openAcceptance({
+      order: record,
+      mode: 'delivery',
+      decision: 'pass',
+      instrumentSn,
+      closeScanOnSuccess: false,
+    });
+  };
+
+  const startInspect = (record, decision, instrumentSn, closeScanOnSuccess) => {
     // #2634：扫码验收弹窗已定位 SN 时直接传入，不再二次 prompt（列表行调用点不传第三参）。
     const sn = (instrumentSn || '').trim() || prompt('请输入乐器序列号:');
     if (!sn) return false;
+    openAcceptance({
+      order: record,
+      mode: 'inspect',
+      decision,
+      instrumentSn: sn,
+      closeScanOnSuccess: !!closeScanOnSuccess,
+    });
+    return true;
+  };
+
+  const submitAcceptance = async (files, damageAmountYuan, notes) => {
+    const current = acceptance;
+    if (!current || !current.order || !current.order.id) {
+      setAcceptanceError('未找到订单，请刷新后重试');
+      return false;
+    }
+    setAcceptanceSubmitting(true);
+    setAcceptanceError('');
     try {
-      await api.put(`/warehouse/orders/${orderId}/return-inspect`, {
-        instrument_sn: sn,
-        scan_time: new Date().toISOString(),
-        condition: passed ? 'good' : 'damaged',
-      });
-      message.success(passed ? '验收通过' : '验收失败');
+      // 先逐张上传；任一张失败即中止，绝不发出「部分照片 + 业务请求」的中间态。
+      const uploadedUrls = [];
+      for (const file of files) {
+        const uploaded = await uploadToApi(file);
+        uploadedUrls.push(uploaded && uploaded.url);
+      }
+      const photoUrls = collectPhotoUrls(uploadedUrls);
+      if (photoUrls.length === 0) {
+        setAcceptanceError('照片上传失败，请重试');
+        return false;
+      }
+
+      const isDelivery = current.mode === 'delivery';
+      const body = isDelivery
+        ? buildDeliveryBody({ deliveredAtIso: new Date().toISOString(), photoUrls })
+        : buildReturnInspectBody({
+          instrumentSn: current.instrumentSn,
+          scanTimeIso: new Date().toISOString(),
+          decision: current.decision,
+          photoUrls,
+          damageAmountYuan,
+          notes,
+        });
+      const path = isDelivery ? 'delivery' : 'return-inspect';
+      const resp = await api.put(`/warehouse/orders/${current.order.id}/${path}`, body);
+      // #2563/#3266：404/409 由传输层返回对象（不抛），只有 code=20000 才是真成功。
+      // #3267 D6：失败文案必须回传后端中文 message，不得折叠成通用串。
+      if (!resp || resp.code !== 20000) {
+        setAcceptanceError(resolveErrorMessage(
+          { code: resp && resp.code, message: resp && resp.message },
+          '操作失败，请重试',
+        ));
+        return false;
+      }
+
+      let successText = '操作成功';
+      if (isDelivery) {
+        successText = '收货确认成功';
+      } else if (current.decision === 'pass') {
+        successText = '验收通过';
+        const shortfall = resp.data && resp.data.shortfall_amount;
+        if (typeof shortfall === 'number' && shortfall > 0) {
+          successText += `，待顾客补缴 ¥${formatCents(shortfall)}，补缴完成后订单自动完成`;
+        }
+      } else {
+        successText = '已提交定损，等待顾客确认';
+      }
+      message.success(successText);
+      setAcceptanceError('');
+      setAcceptance(null);
       fetchOrders();
+      if (current.closeScanOnSuccess) handleCloseScan();
       return true;
     } catch (error) {
-      message.error('操作失败');
+      setAcceptanceError(userFacingErrorMessage(error, '操作失败，请重试'));
       return false;
+    } finally {
+      setAcceptanceSubmitting(false);
     }
   };
 
@@ -442,12 +502,7 @@ export default function WarehouseManagement() {
               <Button 
                 size="small"
                 icon={<CheckCircleOutlined />}
-                onClick={() => {
-                  const instrumentSn = prompt('请输入乐器序列号:');
-                  if (instrumentSn) {
-                    handleConfirmDelivery(record.id, instrumentSn);
-                  }
-                }}
+                onClick={() => startDelivery(record)}
               >
                 确认收货
               </Button>
@@ -457,14 +512,14 @@ export default function WarehouseManagement() {
               <Button 
                 size="small" 
                 type="primary"
-                onClick={() => handleInspectReturn(record.id, true)}
+                onClick={() => startInspect(record, 'pass')}
               >
                 通过
               </Button>
               <Button 
                 size="small" 
                 danger
-                onClick={() => handleInspectReturn(record.id, false)}
+                onClick={() => startInspect(record, 'reject')}
               >
                 拒绝
               </Button>
@@ -675,10 +730,14 @@ export default function WarehouseManagement() {
                       <Button
                         type="primary"
                         disabled={!hasSn}
-                        onClick={async () => {
-                          const ok = await handleConfirmDelivery(scanOrder.id, scanSn);
-                          // 只在动作成功后关闭，接口失败时保留弹窗与候选（Round 1 观察项）。
-                          if (ok) handleCloseScan();
+                        onClick={() => {
+                          openAcceptance({
+                            order: scanOrder,
+                            mode: 'delivery',
+                            decision: 'pass',
+                            instrumentSn: scanSn,
+                            closeScanOnSuccess: true,
+                          });
                         }}
                       >
                         确认收货
@@ -691,10 +750,7 @@ export default function WarehouseManagement() {
                         <Button
                           type="primary"
                           disabled={!hasSn}
-                          onClick={async () => {
-                            const ok = await handleInspectReturn(scanOrder.id, true, scanSn);
-                            if (ok) handleCloseScan();
-                          }}
+                          onClick={() => startInspect(scanOrder, 'pass', scanSn, true)}
                         >
                           通过
                         </Button>
@@ -703,10 +759,7 @@ export default function WarehouseManagement() {
                         <Button
                           danger
                           disabled={!hasSn}
-                          onClick={async () => {
-                            const ok = await handleInspectReturn(scanOrder.id, false, scanSn);
-                            if (ok) handleCloseScan();
-                          }}
+                          onClick={() => startInspect(scanOrder, 'reject', scanSn, true)}
                         >
                           拒绝
                         </Button>
@@ -743,44 +796,17 @@ export default function WarehouseManagement() {
         onCancel={closeShipping}
       />
 
-      {/* Photo Upload Modal */}
-      <Modal
-        title="拍照上传"
-        open={photoModalVisible}
-        onCancel={() => setPhotoModalVisible(false)}
-        footer={[
-          <Button key="close" onClick={() => setPhotoModalVisible(false)}>
-            关闭
-          </Button>
-        ]}
-        width={700}
-      >
-        <div className="space-y-4">
-          <Button 
-            type="primary" 
-            block
-            icon={<CameraOutlined />}
-            onClick={handleTakePhoto}
-          >
-            拍照
-          </Button>
-          
-          <div className="grid grid-cols-2 gap-4 max-h-96 overflow-y-auto">
-            {photos.map((photo, idx) => (
-              <div key={idx} className="relative">
-                <img 
-                  src={photo.url} 
-                  alt={photo.name}
-                  className="w-full h-32 object-cover rounded"
-                />
-                <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-xs p-1">
-                  {photo.timestamp}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Modal>
+      {/* 收货 / 归还验收（#3267：照片必填 → 上传 → 提交；拒绝必须填赔偿金额） */}
+      <OrderAcceptanceModal
+        open={!!acceptance}
+        mode={acceptance ? acceptance.mode : 'delivery'}
+        decision={acceptance ? acceptance.decision : 'pass'}
+        orderNo={acceptance && acceptance.order ? (acceptance.order.order_no || acceptance.order.id || '') : ''}
+        submitting={acceptanceSubmitting}
+        errorMessage={acceptanceError}
+        onSubmit={submitAcceptance}
+        onCancel={closeAcceptance}
+      />
 
       {/* Damage Assessment Modal */}
       <Modal

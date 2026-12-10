@@ -3010,6 +3010,18 @@ const handleSyncUsersFromIAM = async () => {
 - 有无损坏由「损坏维修赔偿」金额自动判断，员工无需选择
 - 提交按钮 disabled 条件：照片未上传（无 toggle 前置条件）
 
+#### PC 库管工作台（`/warehouse`）收货 / 验收拍照存档（#3267）
+
+**组件**: `frontend-pc/src/pages/WarehouseManagement.jsx` + `frontend-pc/src/components/OrderAcceptanceModal.jsx`
+**校验/载荷**: `frontend-pc/src/utils/warehouseAcceptance.js`（纯函数，唯一判定）
+
+- **照片必填 ≥1 张**：未选照片时提交按钮禁用，并显示「请先至少上传 1 张照片」；上限 10 张（与移动端一致）。
+- **提交链路**：先逐张 `POST /api/upload` 取 `data.url`，再把 URL 列表随 `PUT /api/warehouse/orders/:id/delivery`（确认收货）或 `PUT /api/warehouse/orders/:id/return-inspect`（归还验收）提交；任一张上传失败则不发送业务请求。
+- **照片采集**：PC 用原生文件选择器（`<input type="file" accept="image/*" multiple>`）拍照/选文件，不再使用 `getUserMedia` + `ImageCapture`（非标准 API，桌面常无摄像头）。
+- **归还验收-拒绝**：必须填写「赔偿金额」（`damage_amount > 0`，最多两位小数），否则无法提交——只传 `condition=damaged` 会被服务端按 `damage_amount=0` 改写为 `good`（订单完成 + 自动退款）。「损坏描述」选填，随 `notes` 提交。
+- **失败文案**：后端中文 `message` 原样显示在对话框内的错误 Alert（如「参数不合法：照片不能为空」），不再折叠成「确认失败」「操作失败」。
+- **按钮文案**：`确认收货` / `确认验收通过` / `提交定损`；进行中统一 `处理中...`；取消不发请求。
+
 ---
 
 
