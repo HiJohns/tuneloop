@@ -41,14 +41,15 @@ func strPtr3258(v string) *string { return &v }
 func seedRepairRequest3258(t *testing.T, db *gorm.DB, tenantID, siteID, status string) models.RepairRequest {
 	t.Helper()
 	req := models.RepairRequest{
-		ID:           uuid.New().String(),
-		TenantID:     tenantID,
-		SiteID:       siteID,
-		UserID:       uuid.New().String(),
-		Status:       status,
-		Type:         "service",
-		Description:  "r8",
-		MerchantType: "full",
+		ID:               uuid.New().String(),
+		TenantID:         tenantID,
+		SiteID:           siteID,
+		UserID:           uuid.New().String(),
+		UserInstrumentID: uuid.New().String(), // uuid 列不接受空串（seed 必须给值）
+		Status:           status,
+		Type:             "service",
+		Description:      "r8",
+		MerchantType:     "full",
 	}
 	require.NoError(t, db.Create(&req).Error)
 	return req

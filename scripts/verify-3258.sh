@@ -290,7 +290,7 @@ run_mode() {
           heavy go test "$pkg" -run "$selector" -count=1
         ) > "$log" 2>&1
         local rc=$?
-        strip_ansi "$log" | tail -3 | sed "s/^/# $pkg /" | tee -a "$BODY"
+        strip_ansi "$log" | tail -3 | sed "s|^|# $pkg |" | tee -a "$BODY"
         if [ "$rc" -eq 0 ]; then
           pkgs_ok=$((pkgs_ok + 1))
         else
