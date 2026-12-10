@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "issue": 3297,
+  "build": "1.0.4c8089a5a04d",
+  "commit": "4c8089a5a04d775d39a1654a854bde037e9a292c",
+  "dirty": false,
+  "plan_sha256": "b2556be95204ed26dd838a2002b819a1d01ec4a1f4920b9acf9319d7f73c4a7e",
+  "fix_commits": [
+    "4c8089a5a04d775d39a1654a854bde037e9a292c"
+  ],
+  "environment": "隔离 worktree（分支 issue-3297，base origin/develop 63141e2d5）。R1–R3 为真实 PostgreSQL 集成用例：TUNELOOP_TEST_DB=tuneloop_test_3297、POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15433 POSTGRES_USER=tuneloop_user、TUNELOOP_DB_SIMPLE_PROTOCOL=1，go 临时目录改到 $HOME/.cache/tuneloop-build-3297（本机 /tmp 为受限 tmpfs，写入约 40MB 即 EDQUOT）。重命令经 heavy-run.sh --scope host 取 host 锁。R3 的 IAM 为 httptest 假服务（/api/v1/auth/token + GET 关系 + PUT 更新，services.SetIAMInternalURLForTesting），不触达真实 IAM。R4 为纯静态 grep（无网络/无 DB）。checks 选择器：select-checks.sh --tags code:go,migration,doc 返回 light-heavy / verification-matrix / plan-completeness / enum-validation / import-removal，其中 enum-validation 与 import-removal 经内容判定 NOT_APPLICABLE（本单不新增枚举值、无文件移动/import 删除），未读取，故 checks_applied 只登记实际阅读的 3 个 baseline 模块。",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3297.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3297/R1-name-transfer.txt"
+      ],
+      "assert": "exit 0；首行 provenance；2 个顶层用例均 PASS（go-test-guard 非零用例、非全 skip）；姓名转移/审计/重放/未授权负例 token",
+      "actual": "`R1_SURVIVOR_NAME_IS_ADMIN=1`（Y.name=原员工C）、`R1_RETIRED_NAME_UNCHANGED=1`（X.name 仍为原员工C）、`R1_RETIRED_OBSOLETE=1`、`R1_SURVIVOR_ACTIVE=1`、`R1_AUDIT_NAME_TRANSFER_MIGRATED=1`（details.name_transfer=migrated）、`R1_AUDIT_COUNT=1`、`R1_REPLAY_NAME_STABLE=1`（重放后姓名不变且审计仍 1 条）、`R1_SKIP_NO_GRANT_NAME_UNCHANGED=1`（authority=nil → Y.name 仍为顾客A）、`R1_SKIP_NO_GRANT_AUDIT_NONE=1`、`R1_CASES_PASSED=2`，`RESULT: PASS`",
+      "expected": "全 `1`；`R1_AUDIT_COUNT=1`、`R1_CASES_PASSED=2`",
+      "negative": "去掉 `result.Migrated > 0` 门（无条件改名）→ `R1_SKIP_NO_GRANT_NAME_UNCHANGED` 变 0；去掉 `name_transfer` 键 → `R1_AUDIT_NAME_TRANSFER_MIGRATED` 变 0；重放再写审计 → `R1_AUDIT_COUNT` 变 2",
+      "negative_result": "实测红样本（改后已还原原文件，git diff 为空）：把门控改成 `if adminName != \"\" {`（删除 `result.Migrated > 0`）→ 产物 `R1_SKIP_NO_GRANT_NAME_UNCHANGED=0`（`R1_SURVIVOR_NAME_IS_ADMIN` 仍 1，证明判据不是恒 0）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3297.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3297/R2-personnel-list.txt"
+      ],
+      "assert": "exit 0；首行 provenance；1 个顶层用例 PASS；生产入口 GET /api/admin/personnel 的列表/搜索/改名三态",
+      "actual": "`R2_LIST_ROW_COUNT=1`（合并后只剩存活账户一行）、`R2_LIST_NAME_IS_ADMIN=1`、`R2_LIST_ROW_IS_SURVIVOR=1`（user_id=Y，obsolete 的 X 不出现）、`R2_SEARCH_ADMIN_NAME_HITS=1`、`R2_SEARCH_PERSONAL_NAME_HITS=0`、`R2_RENAME_REFLECTED=1`（把 users.name 改为「改名后」后列表随之变化）、`R2_CASES_PASSED=1`，`RESULT: PASS`",
+      "expected": "`R2_LIST_ROW_COUNT=1`、`R2_LIST_NAME_IS_ADMIN=1`、`R2_LIST_ROW_IS_SURVIVOR=1`、`R2_SEARCH_ADMIN_NAME_HITS=1`、`R2_SEARCH_PERSONAL_NAME_HITS=0`、`R2_RENAME_REFLECTED=1`、`R2_CASES_PASSED=1`",
+      "negative": "列表改为读已废止 X 行的姓名 → `R2_RENAME_REFLECTED` 变 0；姓名未转移 → `R2_LIST_NAME_IS_ADMIN` 与 `R2_SEARCH_ADMIN_NAME_HITS` 变 0、`R2_SEARCH_PERSONAL_NAME_HITS` 变 1",
+      "negative_result": "实测红样本（改后已还原原文件，git diff 为空）：把门控改成永不成立的 `result.Migrated > 100`（姓名不转移）→ `R2_LIST_NAME_IS_ADMIN=0`、`R2_SEARCH_ADMIN_NAME_HITS=0`、`R2_SEARCH_PERSONAL_NAME_HITS=1`（`R2_RENAME_REFLECTED` 仍 1，因为列表确实读 users.name）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3297.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3297/R3-iam-mirror.txt"
+      ],
+      "assert": "exit 0；首行 provenance；1 个顶层用例 PASS；假 IAM 200/500/200 三态 + 重放；两处中性文案静态核对",
+      "actual": "`R3_IAM_PUT_COUNT=1`（首次同步只 PUT 一次）、`R3_IAM_PUT_NAME_IS_ADMIN=1`（body.name=原员工C）、`R3_MIRROR_ERROR_RETURNED=1`（PUT 500 时函数返回 error）、`R3_LOCAL_NAME_KEPT_ON_MIRROR_FAIL=1`（本地姓名未被回滚/丢失）、`R3_REPLAY_MIRROR_RETRIED=1`（恢复 200 后重放再发一次 PUT）、`R3_WARNING_TEXT_NEUTRAL=2`（两处「员工身份同步未完成」，旧文案「员工身份本地数据同步失败」命中 0）、`R3_CASES_PASSED=1`，`RESULT: PASS`",
+      "expected": "`R3_IAM_PUT_COUNT=1`、`R3_IAM_PUT_NAME_IS_ADMIN=1`、`R3_MIRROR_ERROR_RETURNED=1`、`R3_LOCAL_NAME_KEPT_ON_MIRROR_FAIL=1`、`R3_REPLAY_MIRROR_RETRIED=1`、`R3_WARNING_TEXT_NEUTRAL=2`、`R3_CASES_PASSED=1`",
+      "negative": "镜像失败改为只 log 不返回 → `R3_MIRROR_ERROR_RETURNED` 变 0；去掉重放识别 → `R3_REPLAY_MIRROR_RETRIED` 变 0；文案改回「本地」→ `R3_WARNING_TEXT_NEUTRAL` 变 0",
+      "negative_result": "实测红样本（改后已还原原文件，git diff 为空）：把 UpdateUser 失败分支改成 `log.Printf` 后继续（静默吞错）→ `R3_MIRROR_ERROR_RETURNED=0`，且用例在 `require.Error` 处失败、`R3_LOCAL_NAME_KEPT_ON_MIRROR_FAIL` 取不到值（`-`），runner 判红。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3297.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3297/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；四处文档锚点各命中恰 1 次，且 api.md 的 #3297 段位于合并行为 `#2794 多值镜像` 之后、人员管理姓名来源段位于 `### 10.18 人员管理` 之后",
+      "actual": "`R4_API_MERGE_NAME=1`（api.md 合并行为第 5 步「#3297 姓名承继」，行号 406 > `#2794 多值镜像` 行号 405）、`R4_API_PERSONNEL_NAME=1`（人员管理「姓名来源（#3297）」段）、`R4_UI_PERSONNEL_NAME=1`（ui.md「姓名列（#3297）」）、`R4_CASE_ACCOUNT_SELECT_NAME=1`（cases/account-select.md #2567 合并语义表「姓名（#3297）」行），`RESULT: PASS`",
+      "expected": "全 `1`",
+      "negative": "删任何一处文档锚点 → 对应 token 变 0；api.md 只写字段名不写来源 → `R4_API_PERSONNEL_NAME` 变 0",
+      "negative_result": "判据是精确固定串计数 + 段序行号比较（`grep -cF` 必须恰 1、锚点行号必须大于参照锚点），删段/挪段都会让对应 token 归 0；同族判据已在 R4 用「`#3297 姓名承继` 行号 > `#2794 多值镜像` 行号」实测：实现前 api.md 无该串（count=0 → token 0）。",
+      "pass": true
+    }
+  ]
+}

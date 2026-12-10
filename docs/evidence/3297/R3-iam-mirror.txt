@@ -1,0 +1,18 @@
+# build=1.0.4c8089a5a04d # commit=4c8089a5a04d775d39a1654a854bde037e9a292c # dirty=false
+# #3297 R3 — 本地事务后镜像 IAM 账户名（PUT /api/v1/users/:id）；失败显式返回 + 重放重试
+# 用例: TestMergedNameMirrorsToIAM_3297（假 IAM 200 → 500 → 200 三态 + 重放）
+# 静态: 中性文案「员工身份同步未完成」命中 2 处；旧文案「员工身份本地数据同步失败」命中 0 处（必须 0）
+# go-test-guard=PASS 顶层 --- PASS: 1
+R3_IAM_PUT_COUNT=1
+R3_IAM_PUT_NAME_IS_ADMIN=1
+R3_MIRROR_ERROR_RETURNED=1
+R3_LOCAL_NAME_KEPT_ON_MIRROR_FAIL=1
+R3_REPLAY_MIRROR_RETRIED=1
+R3_WARNING_TEXT_NEUTRAL=2
+R3_CASES_PASSED=1
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

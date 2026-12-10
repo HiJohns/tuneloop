@@ -1,0 +1,21 @@
+# build=1.0.4c8089a5a04d # commit=4c8089a5a04d775d39a1654a854bde037e9a292c # dirty=false
+# #3297 R1 — 合并后 Y.name = 管理员设定姓名（X.name 不变）、审计 name_transfer、重放幂等
+# 用例: TestAccountMergeTransfersAdminAssignedName_3297（授权态）+ TestAccountMergeNameSkippedWithoutIAMGrant_3297（负例）
+# 夹具: seedMergeEnv2567（X=原员工C/merchant_staff、Y=顾客A/USER，均为既有本地行）
+# go-test-guard=PASS 顶层 --- PASS: 2
+R1_SURVIVOR_NAME_IS_ADMIN=1
+R1_RETIRED_NAME_UNCHANGED=1
+R1_RETIRED_OBSOLETE=1
+R1_SURVIVOR_ACTIVE=1
+R1_AUDIT_NAME_TRANSFER_MIGRATED=1
+R1_AUDIT_COUNT=1
+R1_REPLAY_NAME_STABLE=1
+R1_SKIP_NO_GRANT_NAME_UNCHANGED=1
+R1_SKIP_NO_GRANT_AUDIT_NONE=1
+R1_CASES_PASSED=2
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
