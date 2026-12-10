@@ -1,6 +1,7 @@
 package services
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -115,29 +116,42 @@ var BusinessRoleMapping = map[string]string{
 	"repair_technician": "repair_technician",
 }
 
-// IAM 关系角色（organization relation role）。这是 beaconiam 侧真正识别的取值集合，
-// 由 backend 侧 roleToPermission 判定（OWNER/ADMIN/NAMESPACE_ADMIN/CLIENT），
-// repair_technician 由本系统自带语义（#2466/#2526）。
+// IAM 关系角色（organization relation role）。
+//
+// beaconiam 只识别 OWNER / ADMIN / STAFF（`roleToPermission` 映射到权限位）与 `member`
+// （零权限影子：`resolveUserOrg` 跳过它、`permission_calc` 归零 cus_perm）。
+// `staff` / `repair_technician` / `merchant_staff` / `site_member` 等属于**客户角色**
+// （customer role / functional_roles），不得写入 `user_org_relations.role`（#3257）。
 const (
-	IAMRoleOwner            = "OWNER"
-	IAMRoleAdmin            = "ADMIN"
-	IAMRoleStaff            = "STAFF"
+	IAMRoleOwner = "OWNER"
+	IAMRoleAdmin = "ADMIN"
+	IAMRoleStaff = "STAFF"
+	// IAMRoleMember 是合法的零权限影子关系角色（#3257 D1）：显式登记「在组织内、
+	// 不产生组织权限、不可作为登录上下文」，因此也不承载技师等业务身份。
+	IAMRoleMember = "member"
+	// IAMRoleRepairTechnician 仅保留**存量读兼容**：历史数据里存在
+	// `user_org_relations.role = 'repair_technician'` 的行，`role_derive.go` 仍需识别。
+	// 它**不是**关系角色，禁止写入（写侧白名单已移除，#3257）。
 	IAMRoleRepairTechnician = "repair_technician"
 )
 
-// IAMRelationRoles 是合法的 IAM 关系角色白名单（D3）。写入 IAM 前必须落在集合内。
+// IAMRelationRoles 是合法的 IAM 关系角色白名单——写侧唯一合法集合，恰好 4 个值。
+// 写入 IAM 前必须落在集合内；判定唯一实现是 `ResolveIAMRelationRole`。
 var IAMRelationRoles = map[string]struct{}{
-	IAMRoleOwner:            {},
-	IAMRoleAdmin:            {},
-	IAMRoleStaff:            {},
-	IAMRoleRepairTechnician: {},
+	IAMRoleOwner:  {},
+	IAMRoleAdmin:  {},
+	IAMRoleStaff:  {},
+	IAMRoleMember: {},
 }
 
-// ToIAMRole 把 tuneloop 的业务角色/角色模板码映射为 IAM 关系角色（#2467/#2466）。
+// ToIAMRole 把 tuneloop 的业务角色/角色模板码映射为 IAM 关系角色（#2467/#2466/#3257）。
 //
-// 注意：这是**映射**而非**校验**——未知码原样返回，因此调用方在写入 IAM 前
-// 必须再经过 NormalizeIAMRelationRole 兜底，否则会把业务角色当 IAM 角色写入
-// （#2467 根因，`site_member` → `"user"`）。
+// 注意：这是**映射**而非**校验**——未知码返回空串（fail-closed），由写入口
+// `ResolveIAMRelationRole` 统一拒绝，因此调用点不要自行兜底默认值。
+//
+// #3257 D2：技师身份只写 `functional_roles`（`repair_technician`），关系角色取 `STAFF`
+// ——技师链路依赖 JWT `tid`/`oid` 与 `cus_perm`，`member` 会跳过登录上下文并归零 cus_perm，
+// 导致「接手/开始/完成维修」直接 404。
 func ToIAMRole(tuneloopCode string) string {
 	switch tuneloopCode {
 	case "merchant_admin":
@@ -146,39 +160,33 @@ func ToIAMRole(tuneloopCode string) string {
 		return IAMRoleAdmin
 	case "site_member":
 		return IAMRoleStaff
-	case "repair_technician":
-		return IAMRoleRepairTechnician
 	case "merchant_staff":
 		return IAMRoleStaff // #2129：商户直属员工 → 商户组织 STAFF 关系
+	// 技师与各类「成员级」业务码（含商户默认邀请码 `member`/`merchant_member`/`user`
+	// 与历史空值）只承载 STAFF 关系；业务身份由功能角色模板表达（#3257 D2）。
+	case "repair_technician", "member", "merchant_member", "user", "":
+		return IAMRoleStaff
 	default:
-		return tuneloopCode
+		return ""
 	}
 }
 
-// NormalizeIAMRelationRole 把任意角色码收敛到 IAM 关系角色白名单，无法识别时回落 STAFF。
+// ErrInvalidIAMRelationRole 表示调用方给出的关系角色不在写侧白名单内（#3257 D3）。
+var ErrInvalidIAMRelationRole = errors.New("invalid iam relation role")
+
+// ResolveIAMRelationRole 校验并返回规范 IAM 关系角色（写侧唯一判定，fail-closed）。
 //
-// #2690 加固：
-//   - IAM 关系角色**大小写不敏感**（beaconiam `roleToPermission` 用 strings.ToUpper 判定），
-//     规范码统一为大写 OWNER/ADMIN/STAFF；`repair_technician` 为小写规范形式；
-//   - 空值、业务码（`user`/`merchant_admin`/`tenant_admin`/`site_admin`/`member`）与其它
-//     未知码一律回落 `STAFF`（最小权限）。**不做**业务码 → 管理员映射：那是 `ToIAMRole`
-//     在调用点的职责，避免在兜底处意外升权（#2690 D2）。
-func NormalizeIAMRelationRole(role string) string {
+// 与旧 `NormalizeIAMRelationRole` 的差别（#3257）：白名单外的输入**不再**静默降级成
+// STAFF——静默降级会把客户角色（`staff` / `repair_technician` / `site_member` …）当作
+// 关系角色写进 `user_org_relations.role`，让该列的语义不可判定（#3054 存量 5 行）。
+// 现在只接受规范形式（trim 后**逐字**匹配 OWNER / ADMIN / STAFF / member），大小写敏感；
+// 其余（含空串、业务码）返回 `ErrInvalidIAMRelationRole`。
+func ResolveIAMRelationRole(role string) (string, error) {
 	code := strings.TrimSpace(role)
 	if _, ok := IAMRelationRoles[code]; ok {
-		return code
+		return code, nil
 	}
-	switch {
-	case strings.EqualFold(code, IAMRoleOwner):
-		return IAMRoleOwner
-	case strings.EqualFold(code, IAMRoleAdmin):
-		return IAMRoleAdmin
-	case strings.EqualFold(code, IAMRoleStaff):
-		return IAMRoleStaff
-	case strings.EqualFold(code, IAMRoleRepairTechnician):
-		return IAMRoleRepairTechnician
-	}
-	return IAMRoleStaff
+	return "", fmt.Errorf("%w: %q", ErrInvalidIAMRelationRole, role)
 }
 
 func GetBusinessRole(roleTemplate string) string {

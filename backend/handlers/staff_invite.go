@@ -421,11 +421,9 @@ func bindInvitee(db *gorm.DB, invite *models.StaffInvite, user *models.User, opt
 		return fmt.Errorf("user %s has no iam_sub", user.ID)
 	}
 	iamClient := services.NewIAMClient()
-	// #2687：写入 IAM 的关系角色必须在白名单内（OWNER/ADMIN/STAFF/repair_technician）。
-	// toIAMRole 只是业务码 → 关系角色的**映射**，未知码原样返回（如默认邀请的
-	// `member`、`user`），直接写入会污染 user_org_relations 并让判定面失效；
-	// 商户级与网点级两条 bind 路径共用本变量，故归一在此处一次到位。
-	iamRole := services.NormalizeIAMRelationRole(toIAMRole(invite.Role))
+	// #3257 D4：关系角色只由 ToIAMRole 映射（技师等客户角色 → STAFF，身份写 functional_roles），
+	// 非法码由写入口 ResolveIAMRelationRole 拒绝。商户级与网点级两条 bind 路径共用本变量。
+	iamRole := toIAMRole(invite.Role)
 
 	if invite.SiteID == nil {
 		// 商户/平台级：接受即绑定到邀请组织（幂等由 IAM 侧 bind 语义保证）
