@@ -5,7 +5,7 @@ import {dialog, request, wxLogin as wxLoginCode, storage, session, env, eventBus
 import { resolveErrorMessage } from '../../services/api'
 import { parseJWT } from '../../platform/init'
 import { identityRoleText } from '../../utils/identity'
-import { decideAfterSelectFailure, isAccountPrefetchFresh } from '../../utils/accountSelect.mjs'
+import { decideAfterSelectFailure, isAccountPrefetchFresh, currentIdentityKey, isCurrentIdentity } from '../../utils/accountSelect.mjs'
 
 
 
@@ -30,13 +30,16 @@ export default function AccountSelect() {
   const [password, setPassword] = useState('')
   const [loggingIn, setLoggingIn] = useState('')
   const [pwdLoggingIn, setPwdLoggingIn] = useState(false)
+  // #3243 D3：当前身份（登录成功时落盘的 login_context）。读取失败 → 空 key，
+  // 页面不显示徽标，行为与今天一致。
+  const [currentKey, setCurrentKey] = useState('')
 
   const hasCustomer = accounts.some(a => a.is_customer)
 
   // #2027 S1 (B1): flatten to loginable contexts (org + customer). Legacy IAM
   // responses without contexts fall back to one context per account.
-  // #2455 R7：label 一律由服务端组合（「商户名 · 网点名」），前端不再自拼 sites.name，
-  // 否则跨商户同名网点在选择页无法区分。
+  // #2455 R7 / #3243 D1：label 一律由服务端组合（基名 = IAM 组织名，冲突才加商户
+  // 前缀），前端不再自拼 sites.name 或 `商户名 · 网点名`，否则会出现第二套口径。
   const contextItems = []
   accounts.forEach(a => {
     if (Array.isArray(a.contexts) && a.contexts.length > 0) {
@@ -48,7 +51,7 @@ export default function AccountSelect() {
         user_id: a.user_id,
         context: ct.type === 'customer' ? 'customer' : ct.org_id,
         type: ct.type,
-        label: ct.label || (ct.type === 'customer' ? '顾客' : ([ct.merchant_name, ct.site_name || ct.org_name].filter(Boolean).join(' · ') || a.name || '员工账户')),
+        label: ct.label || ct.org_name || (ct.type === 'customer' ? '顾客' : (a.name || '员工账户')),
         account: a,
       }))
     } else {
@@ -59,7 +62,7 @@ export default function AccountSelect() {
         user_id: a.user_id,
         context: a.is_customer ? 'customer' : (a.org_id || ''),
         type: a.is_customer ? 'customer' : 'org',
-        label: a.is_customer ? '顾客' : (a.label || ([a.merchant_name, a.site_name].filter(Boolean).join(' · ') || a.nickname || a.name || '员工账户')),
+        label: a.is_customer ? '顾客' : (a.label || a.name || a.nickname || '员工账户'),
         account: a,
       })
     }
@@ -70,6 +73,15 @@ export default function AccountSelect() {
   // legacy 分支（无 contexts）的 type 已被映射为 'org'，同样被覆盖。
   const hasStaff = contextItems.some(it => it.type !== 'customer') || accounts.some(a => !a.is_customer)
   const greetingName = accounts[0]?.name || accounts[0]?.nickname || ''
+
+  useEffect(() => {
+    try {
+      const raw = storage.getItem('login_context')
+      setCurrentKey(raw ? currentIdentityKey(JSON.parse(raw)) : '')
+    } catch {
+      setCurrentKey('')
+    }
+  }, [])
 
   useEffect(() => {
     const load = async () => {
@@ -233,27 +245,36 @@ export default function AccountSelect() {
       <Text style={{ fontSize: 20, fontWeight: '900', color: '#000', display: 'block', marginBottom: 4 }}>{greetingName ? `欢迎 ${greetingName}` : '选择登录身份'}</Text>
       <Text style={{ fontSize: 13, color: '#a1a1aa', display: 'block', marginBottom: 20 }}>该微信关联了 {contextItems.length} 个身份</Text>
 
-      {contextItems.map(item => (
-        <View key={item.key} onClick={() => !loggingIn && handleContextLogin(item)}
-          style={{ backgroundColor: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-          <View style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-            <View style={{ width: 36, height: 36, borderRadius: 999, backgroundColor: item.type === 'customer' ? '#FDEBD0' : '#E3EAF3', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 12, flexShrink: 0 }}>
-              <Text style={{ fontSize: 16 }}>{item.type === 'customer' ? '👤' : '💼'}</Text>
+      {contextItems.map(item => {
+        const isCurrent = isCurrentIdentity(item, currentKey)
+        return (
+          <View key={item.key} onClick={() => { if (!loggingIn && !isCurrent) handleContextLogin(item) }}
+            style={{ backgroundColor: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+            <View style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 999, backgroundColor: item.type === 'customer' ? '#FDEBD0' : '#E3EAF3', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 12, flexShrink: 0 }}>
+                <Text style={{ fontSize: 16 }}>{item.type === 'customer' ? '👤' : '💼'}</Text>
+              </View>
+              <View style={{ minWidth: 0 }}>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: '#18181b', display: 'block' }} numberOfLines={1}>{item.label}</Text>
+                <View style={{ display: 'flex', alignItems: 'center', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#a1a1aa', display: 'block' }}>
+                    {item.type === 'customer'
+                      ? '顾客身份'
+                      : identityRoleText({ role: item.role, functionalRoles: item.functional_roles })}
+                  </Text>
+                  {/* #3243 D3：当前登录身份徽标（login_context 命中行），无记录时不显示 */}
+                  {isCurrent && (
+                    <Text style={{ fontSize: 10, color: '#915F38', backgroundColor: '#F5E9DE', borderRadius: 6, padding: '1px 6px', marginLeft: 6 }}>当前身份</Text>
+                  )}
+                </View>
+              </View>
             </View>
-            <View style={{ minWidth: 0 }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: '#18181b', display: 'block' }} numberOfLines={1}>{item.label}</Text>
-              <Text style={{ fontSize: 12, color: '#a1a1aa', display: 'block', marginTop: 2 }}>
-                {item.type === 'customer'
-                  ? '顾客身份'
-                  : identityRoleText({ role: item.role, functionalRoles: item.functional_roles })}
-              </Text>
+            <View style={{ backgroundColor: isCurrent ? '#E4E4E7' : '#915F38', borderRadius: 999, padding: '6px 14px', flexShrink: 0 }}>
+              <Text style={{ color: isCurrent ? '#71717a' : '#fff', fontSize: 13, fontWeight: '700' }}>{loggingIn === item.key ? '登录中...' : (isCurrent ? '当前' : '登录')}</Text>
             </View>
           </View>
-          <View style={{ backgroundColor: '#915F38', borderRadius: 999, padding: '6px 14px', flexShrink: 0 }}>
-            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{loggingIn === item.key ? '登录中...' : '登录'}</Text>
-          </View>
-        </View>
-      ))}
+        )
+      })}
 
       {!hasCustomer && (
         <View onClick={goRegister}

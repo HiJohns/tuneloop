@@ -973,7 +973,8 @@ func (h *AuthHandler) WxAccounts(c *gin.Context) {
 			acc["site_name"] = siteName
 			// #2455 D4：legacy（无 contexts）分支同样只消费服务端 label，
 			// 避免前端各自拼装出「商户名-网点名」两套口径。
-			acc["label"] = wxIdentityLabel2455(merchantName, siteName, "")
+			// #3243 D1：legacy 没有 IAM org_name，基名按 D1 回退到 site_name。
+			acc["label"] = wxIdentityLabelBase("", siteName, merchantName, a.OrgID)
 		}
 		accounts = append(accounts, acc)
 	}
@@ -1028,67 +1029,71 @@ func merchantAndSiteName2455(db *gorm.DB, orgID, fallbackTenantID string) (merch
 	return merchantName, siteName
 }
 
-// wxIdentityLabel2455 is the single label contract for selectable identities:
-// 「商户名 · 网点名」, degrading to one of them, then to the IAM org name, then
-// to the raw org id — never an empty or duplicated string.
-func wxIdentityLabel2455(merchantName, siteName, orgName string) string {
-	switch {
-	case merchantName != "" && siteName != "":
-		return merchantName + " · " + siteName
-	case siteName != "":
-		return siteName
-	case merchantName != "" && orgName != "":
-		return merchantName + " · " + orgName
-	case orgName != "":
-		return orgName
-	case merchantName != "":
-		return merchantName
-	default:
-		return ""
-	}
-}
+// #3243：旧的 wxIdentityLabel2455（「商户名 · 网点名」固定组合）已由
+// wx_identity_display.go 的 wxIdentityLabelBase + disambiguateWxIdentityLabels
+// 取代——label 组成只允许有一个 owner（基名 = IAM 组织名，冲突才升级）。
 
 // enrichWxContexts2455 attaches merchant/site display names and a composed
 // label to every login context (#2455 R6). IAM supplies org_id/org_name; the
 // local mirror supplies the site + merchant names. Customer contexts keep the
 // IAM label untouched.
+//
+// #3243 D1/D2：label 组成（基名 = IAM 组织名 + 冲突消歧）与排序（员工 →
+// 维修师 → 顾客）都在 wx_identity_display.go 里唯一实现，前端按服务端顺序渲染。
 func enrichWxContexts2455(db *gorm.DB, a services.WxAccount) []map[string]interface{} {
 	if len(a.Contexts) == 0 {
 		return []map[string]interface{}{}
 	}
-	out := make([]map[string]interface{}, 0, len(a.Contexts))
+	entries := make([]wxIdentityEntry, 0, len(a.Contexts))
 	for _, ct := range a.Contexts {
-		item := map[string]interface{}{
-			"type":             ct.Type,
-			"org_id":           ct.OrgID,
-			"org_name":         ct.OrgName,
-			"role":             ct.Role,
-			"functional_roles": ct.FunctionalRoles,
-			"label":            ct.Label,
+		e := wxIdentityEntry{
+			Type:            ct.Type,
+			OrgID:           ct.OrgID,
+			OrgName:         ct.OrgName,
+			Role:            ct.Role,
+			FunctionalRoles: ct.FunctionalRoles,
+			Label:           ct.Label,
 		}
 		if ct.Type == "customer" || ct.OrgID == "" {
-			if label, _ := item["label"].(string); label == "" {
-				item["label"] = "顾客"
+			if e.Label == "" {
+				e.Label = "顾客"
 			}
-			out = append(out, item)
+			entries = append(entries, e)
 			continue
 		}
 		// #2455 Bug 4 / D4：商户名只允许由**该 context 自身**（org → sites → tenant）解析。
 		// account 级 a.TenantID 只属于其中一个 context；用它兜底会把**别的商户**名拼进
 		// 本 context 的 label（甚至让两条 label 变成相同）。解析不到时保持空，
-		// 由 wxIdentityLabel2455 回退 ct.OrgName（D4 规定的顺序）。
-		merchantName, siteName := merchantAndSiteName2455(db, ct.OrgID, "")
-		label := wxIdentityLabel2455(merchantName, siteName, ct.OrgName)
-		if label == "" {
-			label = ct.OrgID
+		// 由 wxIdentityLabelBase 回退该 context 自己的 IAM org_name（D1 规定的顺序）。
+		e.MerchantName, e.SiteName = merchantAndSiteName2455(db, ct.OrgID, "")
+		entries = append(entries, e)
+	}
+	disambiguateWxIdentityLabels(entries)
+	sortWxIdentityContexts(entries)
+
+	out := make([]map[string]interface{}, 0, len(entries))
+	for _, e := range entries {
+		item := map[string]interface{}{
+			"type":             e.Type,
+			"org_id":           e.OrgID,
+			"org_name":         e.OrgName,
+			"role":             e.Role,
+			"functional_roles": e.FunctionalRoles,
+			"label":            e.Label,
 		}
-		item["merchant_name"] = merchantName
-		item["site_name"] = siteName
-		if ct.OrgName == "" {
+		if e.Type == "customer" || e.OrgID == "" {
+			out = append(out, item)
+			continue
+		}
+		item["merchant_name"] = e.MerchantName
+		item["site_name"] = e.SiteName
+		if e.OrgName == "" {
 			// Keep org_name populated for the UI even on older IAM builds.
-			item["org_name"] = siteName
+			item["org_name"] = e.SiteName
 		}
-		item["label"] = label
+		if label, _ := item["label"].(string); label == "" {
+			item["label"] = e.OrgID
+		}
 		out = append(out, item)
 	}
 	return out

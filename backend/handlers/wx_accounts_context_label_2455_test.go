@@ -6,8 +6,13 @@ package handlers
 // 旧实现只把 IAM 的 org_name/label 透传（或前端只显示 sites.name），
 // 两处上下文都显示「卡丹萨乐器」，用户无法辨认。
 //
-// 证据 token：LABEL_A=cadenza · 卡丹萨乐器 / LABEL_B=卡丹萨 · 卡丹萨乐器 /
-//            ORG_NAME_B=卡丹萨西铁营 / DISTINCT=1 / LEGACY_LABEL=… / CUSTOMER_LABEL=顾客
+// #3243 D1 语义翻转：label 基名改为 **IAM 组织名**（与 PC 选择组织页同源），
+// 只有同响应内基名冲突时才升级为「商户名 · 基名」。本用例的两个 org_name
+// 本来就不同（海淀店 / 卡丹萨西铁营），因此不再需要商户前缀；跨商户同名
+// 网点的可辨识性改由 wx_identity_display_3243_test.go 的冲突用例覆盖。
+//
+// 证据 token：LABEL_A=海淀店 / LABEL_B=卡丹萨西铁营 /
+//            ORG_NAME_B=卡丹萨西铁营 / DISTINCT=1 / LEGACY_LABEL=卡丹萨乐器 / CUSTOMER_LABEL=顾客
 
 import (
 	"encoding/json"
@@ -23,6 +28,35 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
+
+// wxContextByOrgID2455 按 org_id 取上下文：#3243 D2 起 contexts 由服务端排序
+// （员工 → 维修师 → 顾客 + 组内 label 字节序），位置索引不再稳定。
+func wxContextByOrgID2455(t *testing.T, contexts []interface{}, orgID string) map[string]interface{} {
+	t.Helper()
+	for _, raw := range contexts {
+		item, ok := raw.(map[string]interface{})
+		require.True(t, ok, "context 必须是对象: %v", raw)
+		if got, _ := item["org_id"].(string); got == orgID {
+			return item
+		}
+	}
+	require.FailNow(t, "context not found", "org_id=%s contexts=%v", orgID, contexts)
+	return nil
+}
+
+// wxCustomerContext2455 取顾客上下文（type=customer）。
+func wxCustomerContext2455(t *testing.T, contexts []interface{}) map[string]interface{} {
+	t.Helper()
+	for _, raw := range contexts {
+		item, ok := raw.(map[string]interface{})
+		require.True(t, ok, "context 必须是对象: %v", raw)
+		if itemType, _ := item["type"].(string); itemType == "customer" {
+			return item
+		}
+	}
+	require.FailNow(t, "customer context not found", "contexts=%v", contexts)
+	return nil
+}
 
 func TestWxAccounts_ContextLabelDisambiguatesSameNamedSites_2455(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
@@ -103,15 +137,16 @@ func TestWxAccounts_ContextLabelDisambiguatesSameNamedSites_2455(t *testing.T) {
 	require.True(t, ok, "contexts 必须是数组: %v", resp.Data.Accounts[0]["contexts"])
 	require.Len(t, contexts, 3)
 
-	ctxA := contexts[0].(map[string]interface{})
-	ctxB := contexts[1].(map[string]interface{})
-	ctxCustomer := contexts[2].(map[string]interface{})
+	ctxA := wxContextByOrgID2455(t, contexts, orgHaidian)
+	ctxB := wxContextByOrgID2455(t, contexts, orgXitieying)
+	ctxCustomer := wxCustomerContext2455(t, contexts)
 
 	labelA, _ := ctxA["label"].(string)
 	labelB, _ := ctxB["label"].(string)
-	require.Equal(t, "cadenza · 卡丹萨乐器", labelA, "LABEL_A")
-	require.Equal(t, "卡丹萨 · 卡丹萨乐器", labelB, "LABEL_B")
-	require.NotEqual(t, labelA, labelB, "DISTINCT：跨商户同名网点的 label 必须互不相同")
+	// #3243 D1：基名 = IAM 组织名（两条 org_name 本就不同）→ 无需商户前缀。
+	require.Equal(t, "海淀店", labelA, "LABEL_A")
+	require.Equal(t, "卡丹萨西铁营", labelB, "LABEL_B")
+	require.NotEqual(t, labelA, labelB, "DISTINCT：同名网点必须可区分")
 
 	orgNameB, _ := ctxB["org_name"].(string)
 	require.Equal(t, "卡丹萨西铁营", orgNameB, "ORG_NAME_B：org_name 仍取 IAM 组织名")
@@ -122,8 +157,9 @@ func TestWxAccounts_ContextLabelDisambiguatesSameNamedSites_2455(t *testing.T) {
 	require.Equal(t, "顾客", customerLabel, "CUSTOMER_LABEL：顾客上下文保持 IAM/默认 label")
 
 	// legacy 分支：account 级 label 同样由服务端组合（前端不再自拼）。
+	// #3243 D1：legacy 无 org_name → 基名回退到 site_name。
 	legacyLabel, _ := resp.Data.Accounts[1]["label"].(string)
-	require.Equal(t, "卡丹萨 · 卡丹萨乐器", legacyLabel, "LEGACY_LABEL")
+	require.Equal(t, "卡丹萨乐器", legacyLabel, "LEGACY_LABEL")
 	require.Equal(t, "卡丹萨乐器", resp.Data.Accounts[1]["site_name"])
 	require.Equal(t, "卡丹萨", resp.Data.Accounts[1]["merchant_name"])
 
@@ -201,13 +237,14 @@ func TestWxAccounts_ContextLabelNoCrossMerchantBorrow_2455(t *testing.T) {
 	require.True(t, ok, "contexts 必须是数组: %v", resp.Data.Accounts[0]["contexts"])
 	require.Len(t, contexts, 2)
 
-	ctxSynced := contexts[0].(map[string]interface{})
-	ctxUnsynced := contexts[1].(map[string]interface{})
+	ctxSynced := wxContextByOrgID2455(t, contexts, orgHaidian)
+	ctxUnsynced := wxContextByOrgID2455(t, contexts, orgUnsynced)
 
-	// 有 sites 行的 context：仍按 org → sites → tenant 解析。
+	// 有 sites 行的 context：仍按 org → sites → tenant 解析，但 #3243 D1 的
+	// label 基名取该 context 自己的 IAM org_name。
 	require.Equal(t, "cadenza", ctxSynced["merchant_name"], "SYNCED_MERCHANT")
 	require.Equal(t, "卡丹萨乐器", ctxSynced["site_name"], "SYNCED_SITE")
-	require.Equal(t, "cadenza · 卡丹萨乐器", ctxSynced["label"], "SYNCED_LABEL")
+	require.Equal(t, "海淀店", ctxSynced["label"], "SYNCED_LABEL")
 
 	// 缺失 sites 行的 context：不得借用另一上下文的商户名。
 	borrowed, _ := ctxUnsynced["merchant_name"].(string)
