@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "issue": 3254,
+  "build": "1.0.559e4c61",
+  "commit": "559e4c61026b48a78c899169a83ec920c914c4d1",
+  "dirty": false,
+  "plan_sha256": "ba550369a085add006f996f8fc8c250c2c814f18b46c07588bbd7b588018cceb",
+  "checks_applied": [
+    "light-heavy",
+    "verification-matrix",
+    "plan-completeness",
+    "contract-check",
+    "external-api-check"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3254.sh r1 > docs/evidence/3254/R1-cron-env-export.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3254/R1-cron-env-export.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_EXIT=0`；`R1_DRYRUN_RESULT_PASS=1`；`R1_DRYRUN_GH_CALLS=0`；`R1_DRYRUN_FILES_WRITTEN=0`；`R1_REAL_RESULT_PASS=1`；`R1_REAL_GH_CALLS=0`；`R1_CHILD_SAW_NAME=1`；`R1_CHILD_SAW_PASSWORD=1`；`R1_CHILD_PRECEDENCE_FILE=1`",
+      "actual": "R1_EXIT=0 R1_DRYRUN_RESULT_PASS=1 R1_DRYRUN_GH_CALLS=0 R1_DRYRUN_FILES_WRITTEN=0 R1_REAL_RESULT_PASS=1 R1_REAL_GH_CALLS=0 R1_CHILD_SAW_NAME=1 R1_CHILD_SAW_PASSWORD=1 R1_CHILD_PRECEDENCE_FILE=1 TEST_EXIT=0 RESULT: PASS",
+      "expected": "上述 token 全部取期望值",
+      "negative": "去掉 `set -a` 后子进程 probe 缺值，`R1_CHILD_SAW_NAME` 与 `R1_DRYRUN_RESULT_PASS` 变 0",
+      "negative_result": "r2 以修复前版本（无 set -a）跑同一场景：exit 2 + RESULT: FAIL + 子进程 probe 不存在（R2_PREFIX_CHILD_PROBE_ABSENT=1），证明缺失的正是 env 导出。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3254.sh r2 > docs/evidence/3254/R2-prefix-red.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3254/R2-prefix-red.txt"
+      ],
+      "assert": "exit 0；`R2_PREFIX_EXIT=2`；`R2_PREFIX_RESULT_FAIL=1`；`R2_PREFIX_CHILD_PROBE_ABSENT=1`",
+      "actual": "R2_PREFIX_EXIT=2 R2_PREFIX_RESULT_FAIL=1 R2_PREFIX_CHILD_PROBE_ABSENT=1 TEST_EXIT=0 RESULT: PASS",
+      "expected": "修复前版本必须失败且未写出 probe",
+      "negative": "修复前版本意外成功 → `R2_PREFIX_EXIT` 变 0（红态对照失效）",
+      "negative_result": "修复前版本意外成功时 R2_PREFIX_EXIT 会变 0 且出现 probe；本轮实测 R2_PREFIX_EXIT=2、R2_PREFIX_CHILD_PROBE_ABSENT=1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3254.sh r3 > docs/evidence/3254/R3-negative.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3254/R3-negative.txt"
+      ],
+      "assert": "exit 0；`R3_NO_ENVFILE_EXIT=2`；`R3_NO_ENVFILE_MISSING_IS_NAME=1`；`R3_PARTIAL_EXIT=2`；`R3_PARTIAL_MISSING_IS_NAME=1`；`R3_CHILD_FAIL_EXIT=2`；`R3_CHILD_FAIL_RESULT_FAIL=1`；`R3_CHILD_FAIL_ISSUE=777`；`R3_EMPTY_DATE_EXIT=2`；`R3_EMPTY_DATE_MISSING_IS_DATE=1`；`R3_ENV_DRYRUN_IGNORED=1`",
+      "actual": "R3_NO_ENVFILE_EXIT=2 R3_NO_ENVFILE_MISSING_IS_NAME=1 R3_PARTIAL_EXIT=2 R3_PARTIAL_MISSING_IS_NAME=1 R3_CHILD_FAIL_EXIT=2 R3_CHILD_FAIL_RESULT_FAIL=1 R3_CHILD_FAIL_ISSUE=777 R3_EMPTY_DATE_EXIT=2 R3_EMPTY_DATE_MISSING_IS_DATE=1 R3_ENV_DRYRUN_IGNORED=1 TEST_EXIT=0 RESULT: PASS",
+      "expected": "五个负例全部按上表取值",
+      "negative": "缺字段放行 → `R3_PARTIAL_EXIT` 取 0；子进程失败被吞 → `R3_CHILD_FAIL_RESULT_FAIL` 取 0；env 文件强制 dry-run → `R3_ENV_DRYRUN_IGNORED` 取 0",
+      "negative_result": "缺字段被放行会使 R3_PARTIAL_EXIT 变 0；子进程失败被吞会使 R3_CHILD_FAIL_RESULT_FAIL 变 0；env 文件强制 dry-run 会使 R3_ENV_DRYRUN_IGNORED 变 0。本轮三者均按期望取值。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3254.sh r4 > docs/evidence/3254/R4-date-tz.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3254/R4-date-tz.txt"
+      ],
+      "assert": "exit 0；`R4_EXIT=0`；`R4_DATE_FROM_ENV_TZ=1`；`R4_CHILD_TZ_UTC=1`；`R4_RESULT_PASS=1`",
+      "actual": "R4_EXIT=0 R4_DATE_FROM_ENV_TZ=1 R4_CHILD_TZ_UTC=1 R4_RESULT_PASS=1 TEST_EXIT=0 RESULT: PASS",
+      "expected": "运行器日期与子进程 `TZ` 同源（`2030-01-01`）",
+      "negative": "日期求值留在 env 加载前 → `R4_DATE_FROM_ENV_TZ` 取 0",
+      "negative_result": "日期求值留在 env 加载之前会使 RECONCILE_DATE 变 2030-01-09、R4_DATE_FROM_ENV_TZ 变 0；本轮为 2030-01-01。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3254.sh r5 > docs/evidence/3254/R5-scheduling.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3254/R5-scheduling.txt"
+      ],
+      "assert": "exit 0；`R5_UNIT_ENVFILE=1`；`R5_UNIT_SECRET_LINES=0`；`R5_CRON_NO_INLINE_ENV=1`；`R5_CRON_MARKER=1`；`R5_EXECSTART_NO_APPLY=1`",
+      "actual": "R5_UNIT_ENVFILE=1 R5_UNIT_SECRET_LINES=0 R5_CRON_NO_INLINE_ENV=1 R5_CRON_MARKER=1 R5_EXECSTART_NO_APPLY=1 TEST_EXIT=0 RESULT: PASS",
+      "expected": "systemd 与 cron 调度契约逐项不变",
+      "negative": "凭据进 unit → `R5_UNIT_SECRET_LINES` 非 0；cron 行内联 env → `R5_CRON_NO_INLINE_ENV` 取 0",
+      "negative_result": "凭据写入 unit 会使 R5_UNIT_SECRET_LINES 非 0；cron 行内联 env/set -a 会使 R5_CRON_NO_INLINE_ENV 变 0；本轮均为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3254.sh r6 > docs/evidence/3254/R6-docs.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3254/R6-docs.txt"
+      ],
+      "assert": "exit 0；`R6_DOC_SELF_LOAD=1`；`R6_DOC_NO_MANUAL_EXPORT=0`；`R6_DOC_UNIT_ENVFILE=1`；`R6_DOC_TZ_ORDER=1`",
+      "actual": "R6_DOC_SELF_LOAD=1 R6_DOC_NO_MANUAL_EXPORT=0 R6_DOC_UNIT_ENVFILE=1 R6_DOC_TZ_ORDER=1 TEST_EXIT=0 RESULT: PASS",
+      "expected": "文档写新口径且旧「必须 set -a」为 0 处",
+      "negative": "文档保留手工导出要求 → `R6_DOC_NO_MANUAL_EXPORT` 取 1",
+      "negative_result": "文档保留「必须 set -a」会使 R6_DOC_NO_MANUAL_EXPORT 变 1；本轮为 0（旧口径 0 处）。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3254.sh r7 > docs/evidence/3254/R7-regress.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3254/R7-regress.txt"
+      ],
+      "assert": "exit 0；`R7_2625_R2_EXIT=0`；`R7_2625_R2_PASS=1`；`R7_2631_H1_EXIT=0`；`R7_2631_H1_ESCALATED=1`",
+      "actual": "R7_2625_R2_EXIT=0 R7_2625_R2_PASS=1 R7_2631_H1_EXIT=0 R7_2631_H1_ESCALATED=1 TEST_EXIT=0 RESULT: PASS",
+      "expected": "既有 harness 逐字未改且全绿",
+      "negative": "改动既有夹具 → 复跑退出码非 0",
+      "negative_result": "改动既有夹具或断言会使复跑退出码非 0（#2631 HARNESS_DIFF_NON_DATE_LINES 同时变红）；本轮 R7_2625_R2_EXIT=0、R7_2631_H1_EXIT=0。",
+      "pass": true
+    }
+  ]
+}
