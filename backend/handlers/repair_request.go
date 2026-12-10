@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -252,7 +253,7 @@ func (h *RepairRequestHandler) Get(c *gin.Context) {
 
 	// #1880: visibility — reporter or a member of the request's sites; others 404
 	callerSub := middleware.GetUserID(ctx)
-	if !canViewRepairRequest(db, req, callerSub) {
+	if !canViewRepairRequest(ctx, db, req, callerSub) {
 		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "not found"})
 		return
 	}
@@ -457,7 +458,7 @@ func (h *RepairRequestHandler) AddRecord(c *gin.Context) {
 	}
 
 	// #1880/#1881: reporter or a member of the request's sites may add records
-	if !canViewRepairRequest(db, req, middleware.GetUserID(ctx)) {
+	if !canViewRepairRequest(ctx, db, req, middleware.GetUserID(ctx)) {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "no permission to add records to this request"})
 		return
 	}
@@ -813,7 +814,10 @@ func (h *RepairRequestHandler) CompleteRepairRequest(c *gin.Context) {
 	}
 
 	// #1881: only staff of the request's site (repair site) may complete
-	if !hasSiteRole(resolveOperatorSiteMemberships(db, middleware.GetUserID(ctx)), req.SiteID, "site_admin", "site_member", "repair_technician") {
+	// #3258 D-7/E7：商户级技师（无 site_members 行）走 merchantTechnicianCoversSite 兜底；
+	// 跨商户仍被拒（该谓词要求网点同属 JWT 商户）。
+	if !hasSiteRole(resolveOperatorSiteMemberships(db, middleware.GetUserID(ctx)), req.SiteID, "site_admin", "site_member", "repair_technician") &&
+		!merchantTechnicianCoversSite(ctx, db, req.SiteID) {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "you do not belong to this repair site"})
 		return
 	}
@@ -1046,6 +1050,10 @@ func (h *RepairRequestHandler) Requote(c *gin.Context) {
 			break
 		}
 	}
+	// #3258 D-7/E8：商户级技师没有 site_members 行；网点属于本商户即可重新报价。
+	if !requoteAllowed {
+		requoteAllowed = merchantTechnicianCoversSite(ctx, db, requoteSiteID)
+	}
 	if !requoteAllowed {
 		c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "only this site's repair technician may requote"})
 		return
@@ -1090,6 +1098,11 @@ func (h *RepairRequestHandler) Requote(c *gin.Context) {
 		if len(members) > 0 {
 			siteID = members[0].SiteID
 		}
+	}
+	// #3258 D-7/E8：去网点化的技师没有 site_members 行 → 报价归属**工单网点**
+	// （req.SiteID / ControlledSiteID），与 quote.go 的商户级兜底口径一致。
+	if siteID == "" {
+		siteID = requoteSiteID
 	}
 
 	quoteNo := "RQ" + uuid.New().String()[:8]
@@ -1312,13 +1325,19 @@ func repairRequestSiteIDs(req models.RepairRequest) []string {
 // canViewRepairRequest reports whether callerSub may view the request: the
 // reporter themselves, or a staff member/technician of one of its sites
 // (#1880 visibility + #1881 site scoping).
-func canViewRepairRequest(db *gorm.DB, req models.RepairRequest, callerSub string) bool {
+//
+// #3258 D-7/E9：site_members 未命中时，商户级技师（无 site_members 行，能力由 fn
+// repair_technician 承载）按「网点属于本商户」放行；跨商户仍不可见。
+func canViewRepairRequest(ctx context.Context, db *gorm.DB, req models.RepairRequest, callerSub string) bool {
 	if isRepairRequestOwner(req, callerSub) {
 		return true
 	}
 	memberships := resolveOperatorSiteMemberships(db, callerSub)
 	for _, sid := range repairRequestSiteIDs(req) {
 		if hasSiteRole(memberships, sid, "site_admin", "site_member", "repair_technician") {
+			return true
+		}
+		if merchantTechnicianCoversSite(ctx, db, sid) {
 			return true
 		}
 	}

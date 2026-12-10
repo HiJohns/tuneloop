@@ -2631,31 +2631,15 @@ func (c *IAMClient) CreateRoleTemplate(namespaceID, code, name string, cusPerm i
 	return result.ID, nil
 }
 
-// AssignRoleTemplateToUser assigns a functional role template to a user in IAM.
-func (c *IAMClient) AssignRoleTemplateToUser(userID, templateID string) error {
-	path := fmt.Sprintf("/api/v1/users/%s/roles", userID)
-	req := map[string]string{"role_template_id": templateID}
-	respBody, statusCode, err := c.doRequest("POST", path, req)
-	if err != nil {
-		return fmt.Errorf("AssignRoleTemplateToUser request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return fmt.Errorf("AssignRoleTemplateToUser returned status %d: %s", statusCode, string(respBody))
-	}
-	log.Printf("[IAMClient] Assigned role template %s to user %s", templateID, userID)
-	return nil
-}
-
 // AssignRoleTemplateToUserWithToken assigns a functional role template using the caller's token.
+//
+// #3258：旧的 `AssignRoleTemplateToUser`（body `role_template_id`、无 org）与 beaconiam
+// 的 `POST /users/{id}/roles` 契约不符（该端点要求 `{role_ids, org_id}`），已整函数删除。
+// 本入口保留历史签名，但**委托** functional_roles.go 的唯一请求构造点，
+// 不再自己拼 payload（audit R1 L2：同一端点不得有两份实现）。
 func (c *IAMClient) AssignRoleTemplateToUserWithToken(token, userID, orgID, roleCode string) error {
-	path := fmt.Sprintf("/api/v1/users/%s/roles", userID)
-	req := map[string]interface{}{"role_ids": []string{roleCode}, "org_id": orgID}
-	respBody, statusCode, err := c.doRequestWithToken("POST", path, token, req)
-	if err != nil {
-		return fmt.Errorf("AssignRoleTemplateToUserWithToken request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return fmt.Errorf("AssignRoleTemplateToUserWithToken returned status %d: %s", statusCode, string(respBody))
+	if err := c.assignFunctionalRoles(token, userID, orgID, []string{roleCode}); err != nil {
+		return fmt.Errorf("AssignRoleTemplateToUserWithToken: %w", err)
 	}
 	log.Printf("[IAMClient] Assigned role template %s to user %s (via user token)", roleCode, userID)
 	return nil
