@@ -1,0 +1,126 @@
+{
+  "issue": 3270,
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3270/tmp/pre-ready-3270.ONKyHL/plan.md",
+  "plan_sha256": "4ef0dfd57ae4a261de1a06ef137f21974bca8d9fc11ea550656904acf9718029",
+  "config_sha": "22755c52d4a763045b55145db29a153249d8af33",
+  "provenance": {
+    "build": "1.0.bd6e66c9713a",
+    "commit": "bd6e66c9713a0f8bff7c17fbf0847d04cdbf4bc3",
+    "dirty": false
+  },
+  "summary": "tmp/work-summary-3270.md",
+  "timestamp": "20261210-055636",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "Work Summary covers all 5 matrix rows with PASS/N/A"
+    },
+    {
+      "id": "P3",
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
+    },
+    {
+      "id": "P12",
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 5 row(s) match the plan and have durable artifacts"
+    },
+    {
+      "id": "P14",
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (5 artifacts)"
+    },
+    {
+      "id": "P18",
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (22755c52d4a763045b55145db29a153249d8af33)"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base 4383abc is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "N/A",
+      "detail": "independent issue: P5 owns the full gate"
+    },
+    {
+      "id": "P21",
+      "status": "PASS",
+      "detail": "checks_applied lists known modules including the required baseline"
+    },
+    {
+      "id": "P22",
+      "status": "PASS",
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=4383abc7a9bc66e2205a59b8f1912ad36265243f trunk=origin/develop"
+    },
+    {
+      "id": "P5",
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (41ccb22d88631f766631a196c8a1075d1d721bb5); source head=run baseline=run"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "PASS",
+      "detail": "contract three-way section present"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3270; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3270"
+    },
+    {
+      "id": "P13",
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3270"
+    }
+  ]
+}
