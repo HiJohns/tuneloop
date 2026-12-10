@@ -69,7 +69,7 @@
       "assert": "ops 文档含纠偏命令/主机副本同步/属主契约且 5 节齐备；AGENTS.md 有指针",
       "actual": "`R4_DOC_SECTIONS=5`（`## 1. 契约` / `## 2. 为什么` / `## 3. 修复已有主机` / `## 4. 主机副本同步` / `## 5. 验证`）、`R4_DOC_REPAIR_CMD=1`（含 `--runtime-dirs-only`）、`R4_DOC_HOST_SYNC=1`（含 `/opt/flow/deploy.sh`）、`R4_DOC_OWNER_CONTRACT=1`（含 `deploy:deploy`）、`R4_AGENTS_POINTER=1`（`AGENTS.md` 的 `### 发布策略` 引用 `cadenza-deploy-runtime-dirs.md`）。",
       "expected": "`R4_DOC_SECTIONS=5`、`R4_DOC_REPAIR_CMD=1`、`R4_DOC_HOST_SYNC=1`、`R4_DOC_OWNER_CONTRACT=1`、`R4_AGENTS_POINTER=1`",
-      "negative": "文档缺 `/opt/flow/deploy.sh` 同步说明、或 `AGENTS.md` 无指针、或节数 ≠5 → 判红",
+      "negative": "文档缺 /opt/flow/deploy.sh 同步说明、或 `AGENTS.md` 无指针、或节数 ≠5 → 判红",
       "negative_result": "实测红样本（改后还原）：在 ops 文档末尾追加一个 `## 6. red sample` 标题后重跑 r4 → `R4_DOC_SECTIONS=6` + `VALUE_MISMATCH:R4:R4_DOC_SECTIONS expected=5 actual=6`，末行 `RESULT: FAIL`（exit 1）。指针/命令/属主三个判据为 `grep -c` 计数，删除对应句子即从 1 变 0 → 判红。",
       "pass": true
     }
