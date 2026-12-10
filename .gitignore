@@ -124,3 +124,10 @@ scripts/check_unlabeled.sh
 scripts/check_agent_labels.sh
 scripts/prune_agent_labels.sh
 scripts/escalate_analysis.sh
+
+# prepare.sh 生成的博客「最近更新」窗口（#345 / #362）
+# 派生自 docs/blog.md + docs/en/blog.md，每次 prepare 重新渲染；普通项目按
+# 「未跟踪/忽略」处理：opencode_gh.sh 仅在 tracked 时把窗口纳入 final-submit，
+# 并在渲染失败时 fail-closed（本仓当前 zh/en 条目数不一致，tracked 会直接挡住提交）。
+docs/blog.recent.md
+docs/en/blog.recent.md
