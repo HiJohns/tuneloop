@@ -1739,6 +1739,15 @@ POST /api/confirmation-sessions/:id/reject
 > - **加盟店**：**必须**传 `owner_user_id`（否则 `40002`）；IAM 在命名空间下建**独立组织**（`parent_id = null`，`kind=franchise`）并把该用户绑为 **OWNER**，随后建 `org_link(kind=franchise)` 关联当前商户；`sites.org_id` 为该独立组织。
 > - 角色模板：直营店继承所属商户 OWNER 定义的模板；加盟店按 `org_link` 继承（默认开）。
 
+> **注（#3256 / #3260）—— 临时口径：只开放直营建店**
+> - 本端点 `type` 白名单 = `direct`（缺省 / 空串 / `direct`）；落库前归一，IAM 与本地写同一个值。
+> - `franchise`（加盟店）在建店流程开放前一律 **`400/40002`**：`加盟店建店暂未开放（待 IAM 组织独立性模型就绪）`；带不带 `owner_user_id` 都一样。
+> - `transit`/`partner`/`直营店`/`加盟店` 等中文旧值/其他任意值 → **`400/40002`**：`不支持的网点类型`。
+> - `owner_user_id` 在本端点当前一律 **`400/40002`**：`直营店不允许指定负责人`（直营店的负责人仍是 `manager_id`，允许省略）。
+> - 所有拒绝发生在 IAM `CreateOrganization` 之前，不产生 IAM 组织、不写本地行（#2455/#2581 口径不倒退）。
+> - 编辑端点 `PUT /api/merchant/sites/:id`：`type` 缺省 / 空串 → 保留库中原值；显式值只接受 `direct`；存量 `franchise`/`transit` 不可降级为 `direct`（`400/40002`，`该网点类型不支持变更`）。
+> - 临时口径引用父单 #3256 与上游设计单 `HiJohns/beaconiam#509`；`org_link` / 独立组织就绪后由父单翻转本行。
+
 > **注（#2581）**: 同一商户（`sites.tenant_id` = 商户 `org_id`）内已存在同名网点 / IAM 组织名冲突 → **`409/40900`**，
 > `message` 为**中文具体原因**：`该商户下已存在同名网点「<name>」，请换一个名称`（与 §4.5.2 改名口径一致）。
 > - 判据：IAM 返回 409 → 哨兵 `services.ErrOrganizationNameConflict`（`errors.Is`，见 #2552），保留字符串匹配兼容历史 message；
