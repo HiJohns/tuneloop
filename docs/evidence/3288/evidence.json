@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "issue": 3288,
+  "build": "1.0.1b4945aca223",
+  "commit": "1b4945aca223c9a7c1803784a17f440d6031d2d3",
+  "dirty": false,
+  "plan_sha256": "54ffbb909c7f75b211babd554142af01f7534d2c6bfcb392b0e730f48acc3c14",
+  "fix_commits": [
+    "1b4945aca223c9a7c1803784a17f440d6031d2d3"
+  ],
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3288 (branch issue-3288, base origin/develop d80cc563a). 全部证据为无 root 沙箱：scripts/tests/test_cadenza_deploy_runtime_dirs.sh 在仓库 tmp/ 下建临时 apps 树，并用 PATH 前置的 install shim 记录原始 -o deploy -g deploy 参数后把属主替换为当前用户执行，因此不写任何主机目录、不接触 cadenza。R1/R4 为静态断言（bash -n + grep/awk），R2/R3 来自沙箱测试的 #3288 行。P5（全量 go test ./...）不适用：本单 diff 无 Go 源文件（仅部署 shell 脚本 + 文档 + 测试/runner）。红绿实证：移除主流程 ensure_runtime_dirs 调用 → R1_CALL_BEFORE_START=0 → VALUE_MISMATCH → RESULT: FAIL；文档多一节 → R4_DOC_SECTIONS=6 → RESULT: FAIL；沙箱内删除 debug install → S1_DEBUG_MODE=MISSING → RESULT: FAIL；把 install 的 -o deploy 去掉 → S1_OWNER_ALL=0 → RESULT: FAIL。",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3288.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3288/R1-script-static.txt"
+      ],
+      "assert": "runner exit 0；`bash -n` 退出码；函数/调用位置/分支归属/递归 chown 计数/属主字面量",
+      "actual": "`R1_SYNTAX_RC=0`（`bash -n scripts/cadenza/deploy.sh` 通过）、`R1_FN_PRESENT=1`（`ensure_runtime_dirs()` 定义存在）、`R1_CALL_BEFORE_START=1`（主流程调用在第 197 行，`sudo systemctl start` 在第 207 行）、`R1_DEBUG_UNDER_BEACONIAM=1`（`$target/debug` 的 install 位于 `beaconiam|beaconiam-pre)` 分支）、`R1_RECURSIVE_TARGET_CHOWN=0`（无 `chown -R … $TARGET_DIR`/`$target`）、`R1_OWNER_LITERAL_DEPLOY=1`（`install -d -o deploy -g deploy` 命中 3 处）。",
+      "expected": "`R1_SYNTAX_RC=0`、`R1_FN_PRESENT=1`、`R1_CALL_BEFORE_START=1`、`R1_DEBUG_UNDER_BEACONIAM=1`、`R1_RECURSIVE_TARGET_CHOWN=0`、`R1_OWNER_LITERAL_DEPLOY=1`",
+      "negative": "出现 `chown -R … $TARGET_DIR`、或 `debug` 的 install 跑到 beaconiam case 之外、或主流程未调用 `ensure_runtime_dirs` → 判红",
+      "negative_result": "实测两种红样本（改后还原）：① 把主流程调用 `ensure_runtime_dirs \"$TARGET_DIR\" \"$SERVICE\"` 注释掉 → 产物 `R1_CALL_BEFORE_START=0` + `VALUE_MISMATCH:R1:R1_CALL_BEFORE_START expected=1 actual=0`，末行 `RESULT: FAIL`（exit 1）；② 在沙箱 deploy.sh 副本上把 debug 的 `install` 移出 beaconiam 分支、以及把 `-o deploy -g deploy` 去掉（见 R2 行 negative_result）时，对应宿主的 R2 行判红。若把判据改成恒绿（如 grep 恒命中），`R1_FN_PRESENT`/`R1_OWNER_LITERAL_DEPLOY` 会对缺失函数/缺失字面量的负样本给出 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3288.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3288/R2-sandbox-beaconiam.txt"
+      ],
+      "assert": "沙箱执行真实 `--runtime-dirs-only` 入口：install 调用次数与参数原文、三目录模式、symlink 与 release 快照不变",
+      "actual": "`R2_RC=0`（生产入口 `bash scripts/cadenza/deploy.sh --runtime-dirs-only <tmp>/apps/beaconiam beaconiam` 退出 0）、`R2_INSTALL_CALLS=3`（tmp / target / debug 各一次）、`R2_INSTALL_OWNER_DEPLOY=1`（三次调用的 shim 原始参数均含 `-o deploy -g deploy`）、`R2_TARGET_DIR_OWNER_OK=1`（应用目录本体属主 = shim 替换后的沙箱用户，证明 `install` 对本体生效）、`R2_TMP_DIR_MODE=755`、`R2_DEBUG_DIR_MODE=755`、`R2_SYMLINK_INTACT=1`（`service` symlink 的 `readlink` 与调用前逐字相同）、`R2_RELEASE_OWNER_UNCHANGED=1`（release 快照目录 `%U:%G %a` 调用前后一致）。",
+      "expected": "`R2_RC=0`、`R2_INSTALL_CALLS=3`、`R2_INSTALL_OWNER_DEPLOY=1`、`R2_TARGET_DIR_OWNER_OK=1`、`R2_TMP_DIR_MODE=755`、`R2_DEBUG_DIR_MODE=755`、`R2_SYMLINK_INTACT=1`、`R2_RELEASE_OWNER_UNCHANGED=1`",
+      "negative": "`install` 参数里出现 `-o root`/缺 `-o`、release 快照属主或模式变化、symlink 被替换 → 判红",
+      "negative_result": "实测两种红样本（改后还原，`bash scripts/tests/test_cadenza_deploy_runtime_dirs.sh` 直接判红）：① 删掉 `$target/debug` 的 install → `S1_DEBUG_MODE=MISSING` → `RESULT: FAIL`；② 把 `$target/tmp` 的 install 改成不带属主（`install -d -m 755 --`）→ `S1_OWNER_ALL=0`（`expected=1 actual=0`）→ `RESULT: FAIL`。symlink/release 断言的负例判据同源：若脚本改为 `chown -R` 或跟随 symlink，`S1_SYMLINK_INTACT`/`S1_RELEASE_UNCHANGED` 变 0（`s4` 已用 symlink 目标验证 fail-closed：`S4_RELEASE_UNCHANGED=1`、`S4_RELEASE_DEBUG_CREATED=0`）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3288.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3288/R3-negative-idempotent.txt"
+      ],
+      "assert": "负例与幂等：tuneloop 无 debug、目标缺失/symlink/缺参均 exit 1、二次运行与含空格路径 exit 0",
+      "actual": "`R3_TUNELOOP_DEBUG_DIRS=0`（`service=tuneloop` 时 fixture 树内 `find -type d -name debug` 命中 0，且 install 调用仅 1 次 = 只建 tmp）、`R3_MISSING_TARGET_RC=1`、`R3_SYMLINK_TARGET_RC=1`、`R3_USAGE_RC=1`、`R3_RERUN_RC=0`（连跑两次第二次仍 0，累计 6 次 install 且全部含 deploy 属主、模式仍 755）、`R3_SPACE_PATH_RC=0`（`tmp/…/s6 with space/apps/beaconiam`）。",
+      "expected": "`R3_TUNELOOP_DEBUG_DIRS=0`、`R3_MISSING_TARGET_RC=1`、`R3_SYMLINK_TARGET_RC=1`、`R3_USAGE_RC=1`、`R3_RERUN_RC=0`、`R3_SPACE_PATH_RC=0`",
+      "negative": "tuneloop 分支建出 `debug`、或 symlink 目标被跟随修改、或缺失 target 被静默创建 → 判红",
+      "negative_result": "三个负例由 fail-closed 分支实测：目标缺失时 `S3_RC=1` 且 `S3_CREATED=0` + `S3_INSTALL_CALLS=0`（没有静默 `mkdir`）；目标是 symlink 时 `S4_RC=1`、`S4_LINK_STILL_SYMLINK=1`、`S4_RELEASE_UNCHANGED=1`、`S4_RELEASE_DEBUG_CREATED=0`（未跟随写到真实目录）；缺参时 `S7_USAGE_RC=1`、`S7_USAGE_NOARGS_RC=1`、`S7_INSTALL_CALLS=0`。越界正例判据：若 `debug` 被加到 tuneloop 分支，`S2_DEBUG_DIRS` 会从 0 变 1 → `R3_TUNELOOP_DEBUG_DIRS` 判红。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3288.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3288/R4-docs-and-sync.txt"
+      ],
+      "assert": "ops 文档含纠偏命令/主机副本同步/属主契约且 5 节齐备；AGENTS.md 有指针",
+      "actual": "`R4_DOC_SECTIONS=5`（`## 1. 契约` / `## 2. 为什么` / `## 3. 修复已有主机` / `## 4. 主机副本同步` / `## 5. 验证`）、`R4_DOC_REPAIR_CMD=1`（含 `--runtime-dirs-only`）、`R4_DOC_HOST_SYNC=1`（含 `/opt/flow/deploy.sh`）、`R4_DOC_OWNER_CONTRACT=1`（含 `deploy:deploy`）、`R4_AGENTS_POINTER=1`（`AGENTS.md` 的 `### 发布策略` 引用 `cadenza-deploy-runtime-dirs.md`）。",
+      "expected": "`R4_DOC_SECTIONS=5`、`R4_DOC_REPAIR_CMD=1`、`R4_DOC_HOST_SYNC=1`、`R4_DOC_OWNER_CONTRACT=1`、`R4_AGENTS_POINTER=1`",
+      "negative": "文档缺 /opt/flow/deploy.sh 同步说明、或 `AGENTS.md` 无指针、或节数 ≠5 → 判红",
+      "negative_result": "实测红样本（改后还原）：在 ops 文档末尾追加一个 `## 6. red sample` 标题后重跑 r4 → `R4_DOC_SECTIONS=6` + `VALUE_MISMATCH:R4:R4_DOC_SECTIONS expected=5 actual=6`，末行 `RESULT: FAIL`（exit 1）。指针/命令/属主三个判据为 `grep -c` 计数，删除对应句子即从 1 变 0 → 判红。",
+      "pass": true
+    }
+  ]
+}

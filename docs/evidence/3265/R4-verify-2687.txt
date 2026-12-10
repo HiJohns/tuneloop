@@ -1,0 +1,14 @@
+# build=1.0.44f91c62ca82 # commit=44f91c62ca8296a678a68ce271c301f3c1d2e36c # dirty=false
+# 复跑 scripts/verify-2687.sh r3（ARTIFACT_DIR=tmp/verify-3265/2687，不覆盖 docs/evidence/2687 归档）
+# sub rc: r3=0
+# 用例: TestBindInvitee_NormalizesIAMRelationRole_2687（7 条邀请角色；repair_technician → STAFF）
+V2687_R3_PASS=1
+V2687_R3_BIND_TECH_STAFF=1
+V2687_R3_NON_WHITELIST=0
+V2687_R3_BIND_TOTAL=7
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -225,6 +225,11 @@ func deriveByRelation(orgLevel, relationRole string) string {
 	level := NormalizeOrgLevel(orgLevel)
 	switch strings.ToUpper(strings.TrimSpace(relationRole)) {
 	case IAMRoleOwner:
+		// #3255 D5：OWNER 镜像按组织级别派生（owner ⊃ admin）——网点/加盟级
+		// OWNER 不得被派生为 merchant_admin（越权面）；商户/平台保持现状。
+		if level == OrgLevelSite || level == OrgLevelFranchise {
+			return RoleSiteAdmin
+		}
 		return RoleMerchantAdmin
 	case IAMRoleAdmin:
 		if level == OrgLevelSite || level == OrgLevelFranchise {

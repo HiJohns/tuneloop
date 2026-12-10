@@ -300,6 +300,8 @@ bash scripts/install-user-cache-reconcile-timer.sh --uninstall
 - unit 名称 `opencode-user-cache-reconcile.{service,timer}`，位于 `~/.config/systemd/user/`；
   cron 兜底使用 marker `# opencode-user-cache-reconcile`（一行，幂等，不重复追加）。
 - `ExecStart` 指向 `scripts/reconcile-user-cache-cron.sh`，**不含** `--apply`（自动化只读）。
+- 手工复跑（只读）：直接 `bash scripts/reconcile-user-cache-cron.sh --dry-run`，**无需**手工导出 env
+  —— 运行器自行加载并导出 `reconcile.env`（§8.2）；cron 兜底路径没有 `EnvironmentFile=`，因此这一步是硬性的。
 - `--apply` 结束打印 `TIMER_ENABLED=<0|1>`：`systemctl --user enable --now` 失败时 `TIMER_ENABLED=0`，
   `--backend systemd` 显式请求 → `RESULT: FAIL` + `exit 2`（unit 写盘 ≠ 定时生效）；
   `--backend auto` → 删除未启用的 unit 并回退 cron（不保留两份调度）。
@@ -316,6 +318,15 @@ bash scripts/install-user-cache-reconcile-timer.sh --uninstall
 
 unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得**出现
 `PASSWORD`/`SECRET`/`TOKEN` 字面量。
+
+运行器与 env 文件的口径（#3254）：
+
+1. 运行器用 `set -a` 加载并**导出** env 文件，派生的子进程（`reconcile-user-cache.sh`、`gh`、`jq`、`date`）都能看到其中的键；
+   systemd 路径靠 `EnvironmentFile=` 导出，cron 兜底路径靠运行器自己导出，两条路径的子进程环境一致。
+2. env 文件值**覆盖**调用方继承值（与 systemd `EnvironmentFile=` 的语义一致）；`GH_BIN` / `RECONCILE_BIN` 也可由 env 文件指定。
+3. `TZ` 在导出后**同时**作用于运行器日期与子进程 token 日期：日期默认值在 env 加载之后求值，
+   因此归档名 `<date>.json` 与子进程输出的 `RECONCILE_DATE` 同口径。`DRY_RUN` 是运行器控制变量，
+   只由命令行决定，env 文件不得覆盖（避免夜间任务被误置成长期空转）。
 
 ### 8.3 运行器分支（`scripts/reconcile-user-cache-cron.sh`）
 
@@ -338,7 +349,7 @@ unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得
 | **升级评论送达失败**（`gh issue comment` 失败） | `ESCALATE_FAILED=1`（**不**置 `ESCALATED=1`/`ESCALATE_COMMENTS=1`）+ `RESULT: FAIL` + `exit 2` |
 | **失败单自身建不成**（`gh issue create` 失败） | 仍 `exit 2`，额外 `FAILURE_ISSUE=none` + `FAILURE_ISSUE_CREATE_FAILED=1`，用于区分「已建失败单」与「告警也没送出」 |
 | **`gh issue list` 失败**（去重查询失败） | `GH_LIST_FAILED=1`，**继续建单**（宁可重复也不丢告警），退出码按建单结果；去重降级但告警不静默 |
-| 缺 `gh` / 缺 env / 归档目录不可写 | `exit 2` + 打印 `MISSING_ENV=<name>` |
+| 缺 `gh` / 缺 env / 归档目录不可写 | `exit 2` + 打印 `MISSING_ENV=<name>`；运行器自行加载并导出 `reconcile.env`，**文件缺失或字段缺失**仍按此 fail-closed（不得因导出而放行） |
 
 > **告警送达失败一律按失败处理**（`RESULT: FAIL` + `exit 2`）：systemd `oneshot` 会显示 failed，
 > 运维能从 unit 状态/日志发现「对账有差异但告警没送达」。`exit 0` 只代表**告警已送达或确认无需告警**。

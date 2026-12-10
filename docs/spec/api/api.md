@@ -499,6 +499,7 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
   - 提到 `site_admin` 的分支以 bind 的 `queued` 信号判定；其余分支以 IAM 用户详情 `status=pending` 判定；
   - 命中 → `200` + `data.deferred_roles[{user_id, template_code, reason=pending_activation}]`（**每个请求角色一条**，`user_id` = 本地 `users.id`），**不调用** update-role / 模板分配，**不写** `role_errors`；本地 `site_members.role/roles` 照常更新；
   - IAM 无法判定（详情查询失败）→ 打 WARN 后**沿用既有写路径**（不得把「未知」当 pending 顺延，也不得当作新的失败）。
+- **负责人保护（#3255）**：目标成员若是本组织 OWNER → `403` + code `40303` + 「该成员是本组织负责人，请先完成负责人移交」，且**不调用** IAM 写接口、**不写**本地行。守卫按 `owner ⇒ admin` 短路：目标本地角色不是 `site_admin` 时直接放行（零 IAM 关系查询）；IAM 关系查询失败 → `502` + code `50200`（fail-closed）。`DELETE /api/sites/:id/members/:uid` 同口径。
 
 #### 中转网点成员改角色（#2815）
 
@@ -7795,7 +7796,7 @@ username,name,email,phone,site,role
 zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ```
 
-**IAM 关系角色（#2540）**: `role` 列经 `services.ToIAMRole` 映射后写入 IAM 组织关系——`site_member`→`STAFF`、`site_admin`→`ADMIN`、`merchant_admin`→`OWNER`、`repair_technician`→`repair_technician`；**无法识别/空值回落 `STAFF`**（白名单 `NormalizeIAMRelationRole`）。业务角色字面量（`site_member` 的业务码 `user`、`organization_admin`、`tenant_admin`、小写 `staff`）**不得**写入 IAM 关系——beaconiam 侧对未知关系角色按「权限 None」处理。**#2849**：`repair_technician` 只出现在**商户根组织**关系（网点域写入/邀请被 `400`+`40002` 拒绝）；导入侧同样不得借网点 `role` 制造网点级技师。
+**IAM 关系角色（#2540 / #3257）**: `role` 列先经 `services.ToIAMRole` 映射、再由写入口 `services.ResolveIAMRelationRole` 做**唯一** fail-closed 校验后写入 IAM 组织关系。写侧白名单**恰好 4 个**值：`OWNER` / `ADMIN` / `STAFF` / `member`。映射口径：`merchant_admin`→`OWNER`、`site_admin`→`ADMIN`、`site_member`/`merchant_staff`→`STAFF`；**技师身份只写 `functional_roles` 的 `repair_technician`，关系角色取 `STAFF`**（`member` 会归零 `cus_perm` 并跳过登录上下文，维修链路因此 404）；`repair_technician`/`member`/`merchant_member`/`user`/空值等成员级业务码同样映射为 `STAFF`。**非白名单值不再静默回落 `STAFF`**：映射层对未知码（`tenant_admin`、`organization_admin`、小写 `staff` 等）返回空串，写入口返回 `ErrInvalidIAMRelationRole`，该行导入失败并记录 `Reason: IAM bind failed: invalid iam relation role: "<role>"`，同时回滚已建 IAM 用户。存量 `user_org_relations.role` 为技师取值的历史行仅作**读兼容**（`role_derive` 仍识别），写侧不再产生。**#2849**：技师的关系行只出现在**商户根组织**（网点域写入/邀请被 `400`+`40002` 拒绝）；导入侧同样不得借网点 `role` 制造网点级技师。
 
 **响应**:
 ```json
@@ -7862,7 +7863,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 项 | 取值 |
 |---|---|
 | 业务角色模板 | 取自 `users.role`，须命中**员工级**白名单 `site_admin`/`site_member`/`merchant_staff`/`repair_technician`；平台级（`namespace_admin`/`sys_admin`）、`merchant_admin`、`customer`、空值、未知码 → legacy 兜底 `site_member`（Rev.3 D2：平台模板 + 员工关系角色属语义混搭） |
-| IAM 关系角色 | `iamRole = NormalizeIAMRelationRole(ToIAMRole(roleTemplate))`，即 `site_member`→`STAFF`、`site_admin`→`ADMIN`、`merchant_admin`→`OWNER`、`repair_technician`→`repair_technician`；无法识别 → `STAFF` |
+| IAM 关系角色 | `iamRole = services.ToIAMRole(roleTemplate)`（技师 → `STAFF`；`merchant_staff` 与成员级业务码 → `STAFF`；未知码返回空串），写入前由 `services.ResolveIAMRelationRole` 做**唯一** fail-closed 校验——写侧白名单**恰好 4 个**值 `OWNER` / `ADMIN` / `STAFF` / `member`，非规范值返回 `ErrInvalidIAMRelationRole` 且**不下发 IAM 请求**（不再静默回落 `STAFF`，调用点也不再自行兜底）。**技师身份只写 `functional_roles` 的 `repair_technician`，关系角色取 `STAFF`**——`member` 会归零 `cus_perm` 并跳过登录上下文，导致「接手/开始/完成维修」返回 404 |
 | 客户权限位 | 与关系角色**同一个** `roleTemplate` 的 `CusPermCodes` 计算（`ComputeCusPermBitmapExt`）——不得硬编码 `site_member` |
 | 功能角色模板 | 同样来自**同一个** `roleTemplate`：`AssignRoleTemplateToUserWithToken`（`role_ids=[roleTemplate]`，`org_id` = 绑定组织，namespace 取 JWT）。只写关系角色/权限位而不分配模板会使 `RoleTemplate.SysPermBits` 不落库、JWT `fn_roles` 为空 |
 
@@ -8381,7 +8382,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ```
 
 **服务端动作**（顺序固定，失败不落本地）:
-1. 本地前置校验：目标必须是本商户 active `merchant_members` 行（否则 `40400`，**不调 IAM**）、不得等于当前所有人（`40002`）、必须有 `users.iam_sub`（`40002`）；
+1. 本地前置校验：目标必须是本商户 active `merchant_members` 行（否则 `40400`，**不调 IAM**）、不得等于当前所有人（`40002`）、**必须已是 `merchant_admin`**（`owner ⇒ admin` 不变量 #3255，否则 `40002`「目标用户必须已是商户管理员」，**不调 IAM**）、必须有 `users.iam_sub`（`40002`）；
 2. IAM `POST /api/v1/organizations/:org_id/transfer-ownership {user_id: <iam_sub>}`（单事务：旧 OWNER→ADMIN、目标→OWNER、audit、perm_version 递增）；
 3. 本地同步（**单事务**）：`merchants.admin_uid = 目标本地 id`、`admin_pending=false`，并把目标 `merchant_members.role` 提升为 `merchant_admin`；任一 `RowsAffected != 1` 或报错 → **整体回滚** 并返回 `500/50000`「IAM 已转让，但本地同步失败…请联系平台人工核对」（禁止 log-only 半同步 + 200）；
 4. 审计由 `auditRouteMap` 表项（`TRANSFER_OWNERSHIP` / `merchant` / `CRITICAL`）自动落 `audit_logs`，handler 不手写审计。
@@ -8402,7 +8403,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | HTTP | code | 场景 |
 |------|------|------|
 | 400 | 40001 | `user_id` 缺失或非 UUID |
-| 400 | 40002 | 目标已是当前所有人 / 目标缺少 IAM 账号 / IAM 400（如 `user is already the owner`，文案透传） |
+| 400 | 40002 | 目标已是当前所有人 / **目标不是 `merchant_admin`（`owner ⇒ admin`，#3255）** / 目标缺少 IAM 账号 / IAM 400（如 `user is already the owner`，文案透传） |
 | 403 | 40303 | IAM 403「仅当前所有人可转让所有权」 |
 | 404 | 40400 | 本地未命中：目标不是本商户成员；或 **IAM 结构化业务 404**（`{"error":…}` 信封，如 `target user is not an active member of this organization`，上游原因透传） |
 | 500 | 50015 | **IAM 端点缺失**（上游版本未部署该路由：404 且响应无 `{"error":…}` 信封，判据 `services.IAMEndpointMissing`）；文案固定「身份服务配置异常，请联系平台管理员处理」，**不可重试**、响应不含上游串；处理方式为升级 IAM（#2706） |

@@ -1,0 +1,33 @@
+diff --git a/backend/middleware/iam.go b/backend/middleware/iam.go
+index 0084b84a6..27272997e 100644
+--- a/backend/middleware/iam.go
++++ b/backend/middleware/iam.go
+@@ -663,12 +663,6 @@ func GetBusinessRole(ctx context.Context) string {
+ 		return BusinessRoleMerchantAdmin
+ 	}
+ 
+-	// #3255 D4：网点/加盟级 OWNER 是 admin 的超集（owner ⊃ admin），不得落到
+-	// site_member。商户级 OWNER 已由上一分支接管；此处只覆盖 tid != oid 的网点维度。
+-	if role == "OWNER" {
+-		return BusinessRoleSiteAdmin
+-	}
+-
+ 	if role == "ADMIN" {
+ 		return BusinessRoleSiteAdmin
+ 	}
+diff --git a/backend/services/role_derive.go b/backend/services/role_derive.go
+index ccce1a24b..53f5bf5fe 100644
+--- a/backend/services/role_derive.go
++++ b/backend/services/role_derive.go
+@@ -225,11 +225,6 @@ func deriveByRelation(orgLevel, relationRole string) string {
+ 	level := NormalizeOrgLevel(orgLevel)
+ 	switch strings.ToUpper(strings.TrimSpace(relationRole)) {
+ 	case IAMRoleOwner:
+-		// #3255 D5：OWNER 镜像按组织级别派生（owner ⊃ admin）——网点/加盟级
+-		// OWNER 不得被派生为 merchant_admin（越权面）；商户/平台保持现状。
+-		if level == OrgLevelSite || level == OrgLevelFranchise {
+-			return RoleSiteAdmin
+-		}
+ 		return RoleMerchantAdmin
+ 	case IAMRoleAdmin:
+ 		if level == OrgLevelSite || level == OrgLevelFranchise {
