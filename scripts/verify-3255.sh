@@ -160,7 +160,8 @@ neg_cleanup() {
 
 # neg_go <n> <pkg> <test-regex> <label> — 缺陷版段：测试**预期失败**，只收 token。
 neg_go() {
-    local n=$1 pkg=$2 regex=$3 label=$4 raw="$WORK/neg${n}-${label}.log"
+    local n=$1 pkg=$2 regex=$3 label=$4
+    local raw="$WORK/neg${n}-${label}.log"
     ( cd "$NEG_WT/backend" && heavy go test "$pkg" -count=1 -v -run "^${regex}\$" ) > "$raw" 2>&1
     local test_rc=$?
     note "NEG_${label}_TEST_EXIT=$test_rc"
