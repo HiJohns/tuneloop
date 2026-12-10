@@ -138,7 +138,7 @@ func TestIAMIntegration_SiteCreate(t *testing.T) {
 	siteReq := map[string]interface{}{
 		"name":           "Test Site IAM",
 		"address":        "Test Site Address",
-		"type":           "store",
+		"type":           "direct",
 		"latitude":       39.9042,
 		"longitude":      116.4074,
 		"phone":          "13800138001",

@@ -127,6 +127,19 @@ func ImportOrganizationsCSV(ctx context.Context, r io.Reader, tenantID string, i
 			continue
 		}
 
+		// #3260：行级 type 归一（与建店端点同口径）。拒绝行不写库、不建 IAM 组织。
+		rowType, typeReject := NormalizeSiteTypeImport(org.Type)
+		if typeReject != "" {
+			result.Summary.Failed++
+			result.Details = append(result.Details, BulkImportDetail{
+				Row:    org.RowNum,
+				Key:    org.Name,
+				Action: "failed",
+				Reason: typeReject,
+			})
+			continue
+		}
+
 		existingSite, exists := existingByName[org.Name]
 		if !exists {
 			lower := strings.ToLower(org.Name)
@@ -187,9 +200,21 @@ func ImportOrganizationsCSV(ctx context.Context, r io.Reader, tenantID string, i
 				continue
 			}
 
+			// #3260 D-5：禁止把存量 franchise/transit 网点降级为 direct（与编辑端点 D-4 同口径）。
+			if SiteTypeImportDowngradeRejected(existingSite.Type, rowType) {
+				result.Summary.Failed++
+				result.Details = append(result.Details, BulkImportDetail{
+					Row:    org.RowNum,
+					Key:    org.Name,
+					Action: "failed",
+					Reason: MsgSiteTypeImmutable,
+				})
+				continue
+			}
+
 			// Update existing site
 			updates := map[string]interface{}{
-				"type":    org.Type,
+				"type":    rowType,
 				"address": org.Address,
 				"phone":   org.Phone,
 			}
@@ -231,7 +256,7 @@ func ImportOrganizationsCSV(ctx context.Context, r io.Reader, tenantID string, i
 				TenantID: tenantID,
 				OrgID:    orgID,
 				Name:     org.Name,
-				Type:     org.Type,
+				Type:     rowType,
 				Address:  org.Address,
 				Phone:    org.Phone,
 				Status:   "active",
