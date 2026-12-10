@@ -1,0 +1,16 @@
+# #2986 空名称乐器盘点（2026-12-10，预生产 tuneloop_pre_snapshot）
+- `select count(*) ... where btrim(coalesce(name,''))=''` -> **221**
+- 其中被订单引用的 distinct orders -> **117**
+- 非 available（rented/lost 等）-> **5**
+- 全部属于 tenant `bd6bfa4b…`（卡丹萨），site `96c2ec80…`
+- `GET /api/public/instruments?pageSize=100&page=1` -> 100/100 条 name 为空（用户可见）
+
+## 建议方案（需 Owner 授权）
+A. 回填 `name = sn`（221 行，可逆）：
+   UPDATE instruments SET name = sn, updated_at = now()
+   WHERE btrim(coalesce(name,'')) = '';
+   -- 回滚：按导出的 221 个 id 置回 ''（执行前导出 id 清单）
+B. 仅清理原始指认的测试行 `1cf19d13…`（rented，total_price=100000）
+C. 保留现状（public 列表继续显示空名称）
+
+注：原 issue 只点名 1 行，实际范围 221 行；建议先 A 再抽查 public 列表。

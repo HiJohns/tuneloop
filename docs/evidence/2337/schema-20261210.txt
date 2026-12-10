@@ -1,0 +1,7 @@
+# #2337 payscore_credit 迁移核对（2026-12-10，预生产 tuneloop_pre_snapshot）
+- orders 列存在：credit_state / credit_risk_amount_cents / credit_service_order_no / credit_assessed_at
+- 索引存在：idx_orders_credit_state
+- bootstrap 日志：`✓ Database schema validation passed`（2026-12-10 03:33:58 / 04:07:18 / 04:07:25）
+- schema_migrations：**仅 1 行** `20261202001|f`（快照库版本行被裁剪，缺 20261112001 记录）
+  → 列/索引已生效，但版本行不完整；建议另立运维项核查（#1986 同类风险），不影响本单验收项。
+- 服务：tuneloop-pre active，NRestarts=0
