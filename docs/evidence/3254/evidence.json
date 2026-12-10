@@ -6,11 +6,11 @@
   "dirty": false,
   "plan_sha256": "ba550369a085add006f996f8fc8c250c2c814f18b46c07588bbd7b588018cceb",
   "checks_applied": [
-    "light-heavy",
-    "verification-matrix",
-    "plan-completeness",
-    "contract-check",
-    "external-api-check"
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
   ],
   "rows": [
     {
