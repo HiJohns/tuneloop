@@ -1,0 +1,29 @@
+# build=1.0.255c32b82287 # commit=255c32b82287513f607c167dca65e44572054f86 # dirty=false
+--- r6: read-only inventory (fixture mode) exit=0 ---
+INV_ROWS_TOTAL=6
+INV_ENUM_DIRECT=2
+INV_ENUM_FRANCHISE=0
+INV_ENUM_TRANSIT=0
+INV_NON_ENUM_ROWS=4
+INV_NON_ENUM_LISTED_ID=1
+INV_READONLY_MODE=1
+INV_DB_WRITES=0
+INV_RESULT: OK
+NON_ENUM: id=st-zh-direct tenant_id=tenant-3260 name=中文直营 type=直营店
+NON_ENUM: id=st-empty tenant_id=tenant-3260 name=空类型 type=(empty)
+NON_ENUM: id=st-partner tenant_id=tenant-3260 name=合作店 type=partner
+NON_ENUM: id=st-store tenant_id=tenant-3260 name=历史值 type=store
+INV_DB_WRITES=0
+INV_ENUM_DIRECT=2
+INV_ENUM_FRANCHISE=0
+INV_ENUM_TRANSIT=0
+INV_NON_ENUM_LISTED_ID=1
+INV_NON_ENUM_ROWS=4
+INV_READONLY_MODE=1
+INV_ROWS_TOTAL=6
+VERIFY_HIT=52
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
