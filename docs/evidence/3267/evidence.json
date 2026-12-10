@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3267,
+  "build": "1.0.c45efa1a8cf7",
+  "commit": "c45efa1a8cf72c63feaf0f9f4f30bcebda1180fd",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy",
+    "verification-matrix",
+    "plan-completeness",
+    "frontend-diag",
+    "api-path-check"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3267.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3267/R1-dom-render.txt"
+      ],
+      "assert": "`R1_CHROME_EXIT=0`、`R1_TITLE=1`、`R1_PHOTO_INPUT=1`、`R1_PHOTO_HINT=1`、`R1_SUBMIT_DISABLED=1`、`R1_DISABLED_REASON=1`、`R1_ERROR_ALERT=1`、`R1_GENERIC_FALLBACK=0`、`R1_PLANT_ALERT=1`",
+      "actual": "R1_TITLE=1 R1_PHOTO_INPUT=1 R1_PHOTO_HINT=1 R1_SUBMIT_DISABLED=1 R1_DISABLED_REASON=1 R1_ERROR_ALERT=1 R1_GENERIC_FALLBACK=0 R1_PLANT_ALERT=1 R1_CHROME_EXIT=0",
+      "expected": "`R1_SUBMIT_DISABLED=1`、`R1_ERROR_ALERT=1`、`R1_GENERIC_FALLBACK=0`",
+      "negative": "删除错误 Alert 节点 → `R1_ERROR_ALERT` 取 0 判红；删除「必填，至少 1 张」与 disabled 门 → `R1_SUBMIT_DISABLED` 取 0 判红",
+      "negative_result": "R1_PLANT_ALERT=1：删除 Alert 节点（植入副本）后 R1_ERROR_ALERT 判红，R1_PLANT_ALERT 取 1（判据可假）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3267.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3267/R2-dom-interaction.txt"
+      ],
+      "assert": "`R2_RENDER_ERRORS=0`、`R2_NOPHOTO_CALLS=0`、`R2_NOPHOTO_DISABLED=1`、`R2_WITH_PHOTO_CALLS=1`、`R2_WITH_PHOTO_FILES=1`、`R2_DELIVERY_AMOUNT=0`、`R2_REJECT_NOAMT_DISABLED=1`、`R2_REJECT_WITH_AMOUNT_CALLS=2`、`R2_REJECT_AMOUNT=500`、`R2_CANCEL_CALLS=0`、`R2_PLANT_GATE=1`",
+      "actual": "R2_RENDER_ERRORS=0 R2_NOPHOTO_CALLS=0 R2_NOPHOTO_DISABLED=1 R2_WITH_PHOTO_CALLS=1 R2_WITH_PHOTO_FILES=1 R2_DELIVERY_AMOUNT=0 R2_REJECT_NOAMT_DISABLED=1 R2_REJECT_WITH_AMOUNT_CALLS=2 R2_REJECT_AMOUNT=500 R2_CANCEL_CALLS=0 R2_PLANT_GATE=1",
+      "expected": "`R2_NOPHOTO_CALLS=0`、`R2_REJECT_AMOUNT=500`、`R2_PLANT_GATE=1`",
+      "negative": "删除 disabled 门 → 无照片提交计数变 1 判红；拒绝分支允许 0 金额 → `R2_REJECT_NOAMT_DISABLED` 取 0 判红",
+      "negative_result": "R2_PLANT_GATE=1：删除提交门与禁用门（植入副本）后无照片提交计数由 0 变 1，负例被判红",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3267.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3267/R3-wiring.txt"
+      ],
+      "assert": "`R3_PHOTOS_WIRED=2`、`R3_UPLOAD_ENTRY=1`、`R3_DEAD_MODAL=0`、`R3_GENERIC_FALLBACK=0`、`R3_PROMPT_TOTAL=2`、`R3_PREFIX_PHOTOS=0`、`R3_NEG_PHOTOS=1`、`R3_NEG_FALLBACK=1`",
+      "actual": "R3_PHOTOS_WIRED=2 R3_UPLOAD_ENTRY=1 R3_DEAD_MODAL=0 R3_GENERIC_FALLBACK=0 R3_PROMPT_TOTAL=2 R3_PREFIX_PHOTOS=0 R3_NEG_PHOTOS=1 R3_NEG_FALLBACK=1",
+      "expected": "`R3_PHOTOS_WIRED=2`、`R3_GENERIC_FALLBACK=0`、`R3_PREFIX_PHOTOS=0`",
+      "negative": "去掉 delivery 载荷的 photos → `R3_PHOTOS_WIRED` 取 1 判红；恢复通用兜底串 → `R3_GENERIC_FALLBACK` 取 1 判红",
+      "negative_result": "R3_NEG_PHOTOS=1、R3_NEG_FALLBACK=1：去掉 delivery 载荷 photos → R3_PHOTOS_WIRED 取 1；恢复「操作失败」兜底串 → R3_GENERIC_FALLBACK 取 1",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3267.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3267/R4-build-lint.txt"
+      ],
+      "assert": "`R4_BUILD_EXIT=0`、`R4_ESLINT_UNDEF=0`、`R4_ESLINT_FILES=3`、`R4_PLANT_UNDEF=1`",
+      "actual": "R4_BUILD_EXIT=0 R4_ESLINT_UNDEF=0 R4_ESLINT_FILES=3 R4_PLANT_UNDEF=1",
+      "expected": "`R4_BUILD_EXIT=0`、`R4_ESLINT_UNDEF=0`、`R4_PLANT_UNDEF=1`",
+      "negative": "三文件任一未定义标识符 → `R4_ESLINT_UNDEF` 非 0 判红；负例文件未报错 → `R4_PLANT_UNDEF` 取 0 判红",
+      "negative_result": "R4_PLANT_UNDEF=1：植入未定义标识符的临时文件被 ESLint 报 no-undef（exit≠0），lint 判据可假",
+      "pass": true
+    }
+  ]
+}
