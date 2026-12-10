@@ -28,7 +28,8 @@
 #   r9   docs/evidence/3258/R9-site-reject.txt
 #        5 条网点域入口携带技师码全部 400/40002，零 IAM 写、零本地行。
 #   r10  docs/evidence/3258/R10-build.txt
-#        `go build ./...` + services/handlers/middleware 三包定向用例。
+#        `go build ./...` + services/handlers/middleware 三包定向用例
+#        （handlers selector 覆盖 `3258|_2405`：被翻转语义的旧用例必须实际执行）。
 #   r11  docs/evidence/3258/R11-docs-static.txt
 #        文档四节齐备 + 写路径表 5 行 + 坏契约/内联 payload 归零。
 #   all  依次跑 r1..r11 两遍（第一遍落全部 artifact，第二遍做合同对账）。
@@ -194,7 +195,7 @@ run_mode() {
   case "$MODE" in
     r1)
       LOG="$WORK/r1.log"
-      run_go_test "R1" ./services 'TestFunctionalRoleClient3258' "$LOG" || MODE_FAIL=1
+      run_go_test "R1" ./services 'TestFunctionalRole(Client|ReadBoundaries)3258' "$LOG" || MODE_FAIL=1
       emit_tokens "$LOG" ASSIGN_RC ASSIGN_SERVICE_TOKEN_CALLS ASSIGN_USER_TOKEN_CALLS \
         ASSIGN_PATH_OK ASSIGN_BODY_ROLE_IDS ASSIGN_BODY_ORG_ID \
         ASSIGN_EMPTY_ORG_HTTP_CALLS ASSIGN_UNKNOWN_CODE_HTTP_CALLS REMOVE_RC REMOVE_PATH_OK
@@ -255,6 +256,8 @@ run_mode() {
     r8)
       LOG="$WORK/r8.log"
       run_go_test "R8" ./handlers 'TestMerchantTechnicianPredicateEntries3258' "$LOG" || MODE_FAIL=1
+      # audit Round 2 N3：E5（仪器接手）在 R8 用例内的运行断言（不新增合同 token）。
+      info "r8 includes TakeoverRepair assertions: merchant-level 200 / cross-merchant 403"
       emit_tokens "$LOG" REQ_COMPLETE_MERCHANT_TECH_STATUS REQ_REQUOTE_MERCHANT_TECH_STATUS \
         REQ_VIEW_MERCHANT_TECH REQ_PENDING_LIST_HAS_SITE \
         REQ_CROSS_MERCHANT_COMPLETE_STATUS REQ_CROSS_MERCHANT_REQUOTE_STATUS \
@@ -283,11 +286,15 @@ run_mode() {
       test_rc=0
       pkgs_ok=0
       # 三包定向用例：services / handlers 跑 #3258 用例，middleware 跑编译冒烟（-run '^$'）。
+      # audit Round 2 N1：handlers 的 selector 必须同时覆盖被翻转语义的 `_2405` 用例
+      # （旧 selector 只有 `3258`，`staff_invite_2405_test.go` 从未被执行过）。
+      SERVICES_SEL='TestFunctionalRole(Client|ReadBoundaries)3258'
+      HANDLERS_SEL='3258|_2405'
       run_pkg() {
         local pkg="$1" selector="$2" log="$3"
         (
           cd "$REPO/backend" || exit 2
-          heavy go test "$pkg" -run "$selector" -count=1
+          heavy go test "$pkg" -run "$selector" -count=1 -v
         ) > "$log" 2>&1
         local rc=$?
         strip_ansi "$log" | tail -3 | sed "s|^|# $pkg |" | tee -a "$BODY"
@@ -297,9 +304,17 @@ run_mode() {
           test_rc=1
         fi
       }
-      run_pkg ./services 'TestFunctionalRoleClient3258' "$WORK/r10-services.log"
-      run_pkg ./handlers '3258' "$WORK/r10-handlers.log"
+      run_pkg ./services "$SERVICES_SEL" "$WORK/r10-services.log"
+      run_pkg ./handlers "$HANDLERS_SEL" "$WORK/r10-handlers.log"
       run_pkg ./middleware '^$' "$WORK/r10-middleware.log"
+
+      # `_2405` 的 4 个被翻转用例（merchant_staff / technician / idempotent / site regression）
+      # 必须有**实际执行**的 PASS 证据，不能只靠编译覆盖。
+      legacy_2405="$(grep -cE '^--- PASS: Test[A-Za-z]*_2405' "$WORK/r10-handlers.log" 2>/dev/null || true)"
+      legacy_2405="${legacy_2405:-0}"
+      info "r10 selectors: services=$SERVICES_SEL handlers=$HANDLERS_SEL middleware=^$"
+      info "r10 _2405 executed and passed: $legacy_2405"
+      [ "$legacy_2405" -ge 4 ] || MODE_FAIL=1
 
       emit BUILD_RC "$build_rc" || MODE_FAIL=1
       emit TEST_RC "$test_rc" || MODE_FAIL=1
