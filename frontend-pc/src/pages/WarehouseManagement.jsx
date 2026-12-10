@@ -6,6 +6,7 @@ import { formatBeijingDateTimeShort } from '../utils/date';
 import { userFacingErrorMessage } from '../services/apiError';
 import { resolveErrorMessage } from '../services/errorMessages';
 import { resolveScanCandidates, SCAN_CANDIDATE_LIMIT } from '../utils/scanResolve';
+import ShippingModal from '../components/ShippingModal';
 
 const { Title } = Typography;
 const { RangePicker } = DatePicker;
@@ -19,6 +20,11 @@ export default function WarehouseManagement() {
   const [total, setTotal] = useState(0);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
+  // #3266：发货表单对话框（单号 / 快递公司 / 物流费 三字段同屏）
+  const [shipModalVisible, setShipModalVisible] = useState(false);
+  const [shipOrder, setShipOrder] = useState(null);
+  const [shipError, setShipError] = useState('');
+  const [shippingSubmitting, setShippingSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
   const [keyword, setKeyword] = useState('');
   // #2004: 导出全部订单（对账用）——日期范围，留空则导出全部。
@@ -240,16 +246,44 @@ export default function WarehouseManagement() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
-  const handleUpdateShipping = async (orderId, values) => {
-    try {
-      await api.put(`/warehouse/orders/${orderId}/shipping`, values);
-      message.success('物流信息已更新');
-      fetchOrders();
-    } catch (error) {
-      // #1793 T5: 非静默——展示后端错误（40002 核身拒绝 → resolveErrorMessage
-      // 已翻译为「用户未完成实名核身…」）
-      message.error(userFacingErrorMessage(error, '更新失败'));
+  const handleUpdateShipping = async (payload) => {
+    const orderId = shipOrder && shipOrder.id;
+    if (!orderId) {
+      setShipError('未找到订单，请刷新后重试');
+      return false;
     }
+    setShippingSubmitting(true);
+    setShipError('');
+    try {
+      const resp = await api.put(`/warehouse/orders/${orderId}/shipping`, payload);
+      // #2563/#3266：404/409 由传输层返回对象（不抛），因此不能只看「没有异常」——
+      // 只有 code=20000 才是真成功，否则把后端 message 留在对话框内并保持打开。
+      if (!resp || resp.code !== 20000) {
+        setShipError(resolveErrorMessage({ code: resp && resp.code, message: resp && resp.message }, '发货失败，请重试'));
+        return false;
+      }
+      message.success('发货成功');
+      setShipModalVisible(false);
+      fetchOrders();
+      return true;
+    } catch (error) {
+      // #1793 T5 / #3266：非静默——后端中文 message（含 40002 核身拒绝）回传到对话框。
+      setShipError(userFacingErrorMessage(error, '发货失败，请重试'));
+      return false;
+    } finally {
+      setShippingSubmitting(false);
+    }
+  };
+
+  const openShipping = (record) => {
+    setShipOrder(record);
+    setShipError('');
+    setShipModalVisible(true);
+  };
+
+  const closeShipping = () => {
+    setShipModalVisible(false);
+    setShipError('');
   };
 
   const handleConfirmDelivery = async (orderId, instrumentSn) => {
@@ -398,16 +432,7 @@ export default function WarehouseManagement() {
                 size="small" 
                 icon={<TruckOutlined />}
                 disabled={!!(record.user_id_verify_status && record.user_id_verify_status !== 'verified')}
-                onClick={() => {
-                  const tracking = prompt('请输入物流单号:');
-                  const company = prompt('请输入快递公司:');
-                  if (tracking && company) {
-                    // #1936 audit Bug5: 受控发货分段①（受控→中转）需录入物流费
-                    const feeRaw = prompt('请输入物流费（元，无运费可留空）:');
-                    const fee = feeRaw ? Number(feeRaw) : 0;
-                    handleUpdateShipping(record.id, { tracking_number: tracking, company, shipping_fee: isNaN(fee) ? 0 : fee, shipped_at: new Date().toISOString() });
-                  }
-                }}
+                onClick={() => openShipping(record)}
               >
                 发货
               </Button>
@@ -707,6 +732,16 @@ export default function WarehouseManagement() {
           })()}
         </Space>
       </Modal>
+
+      {/* 发货表单（#3266：取代连弹 3 次原生 prompt） */}
+      <ShippingModal
+        open={shipModalVisible}
+        order={shipOrder}
+        submitting={shippingSubmitting}
+        errorMessage={shipError}
+        onSubmit={handleUpdateShipping}
+        onCancel={closeShipping}
+      />
 
       {/* Photo Upload Modal */}
       <Modal
