@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "issue": 3257,
+  "build": "1.0.b594c3f0d0b0",
+  "commit": "b594c3f0d0b074c8097c8fd2310b24c51f793e2b",
+  "dirty": false,
+  "plan_sha256": "8f9e932716163fb90ea2e6f738f46281351b5444df82cfd34341dcf63d58a2b4",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3257.sh r1 > docs/evidence/3257/R1-role-model.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R1-role-model.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `WHITELIST_SIZE`、`WHITELIST_TECH_WRITE_LEGAL`、`WHITELIST_MEMBER_WRITE_LEGAL`、`TO_IAM_ROLE_TECH_LEGAL`、`TO_IAM_ROLE_TECH_STAFF`、`TO_IAM_ROLE_TABLE_LEGAL`、`TO_IAM_ROLE_UNKNOWN_EMPTY`、`RESOLVE_CANONICAL_ACCEPT`、`RESOLVE_ILLEGAL_REJECT`；末行 `RESULT: PASS`",
+      "actual": "WHITELIST_SIZE=4; WHITELIST_TECH_WRITE_LEGAL=0; WHITELIST_MEMBER_WRITE_LEGAL=1; TO_IAM_ROLE_TECH_LEGAL=1; TO_IAM_ROLE_TECH_STAFF=1; TO_IAM_ROLE_TABLE_LEGAL=9; TO_IAM_ROLE_UNKNOWN_EMPTY=1; RESOLVE_CANONICAL_ACCEPT=4; RESOLVE_ILLEGAL_REJECT=9",
+      "expected": "`WHITELIST_SIZE=4`、`WHITELIST_TECH_WRITE_LEGAL=0`、`WHITELIST_MEMBER_WRITE_LEGAL=1`、`TO_IAM_ROLE_TECH_LEGAL=1`、`TO_IAM_ROLE_TECH_STAFF=1`、`TO_IAM_ROLE_TABLE_LEGAL=9`、`TO_IAM_ROLE_UNKNOWN_EMPTY=1`、`RESOLVE_CANONICAL_ACCEPT=4`、`RESOLVE_ILLEGAL_REJECT=9`",
+      "negative": "白名单加回 `repair_technician` → `WHITELIST_TECH_WRITE_LEGAL=1`；`Resolve(\"\")` 回落 STAFF → `RESOLVE_ILLEGAL_REJECT=8`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3257.sh r2 > docs/evidence/3257/R2-write-failclosed.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R2-write-failclosed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `ENTRYPOINTS`、`LEGAL_ACCEPTED`、`LEGAL_PAYLOAD_CANONICAL`、`ILLEGAL_REJECTED`、`ILLEGAL_HTTP_CALLS`；末行 `RESULT: PASS`",
+      "actual": "ENTRYPOINTS=4; LEGAL_ACCEPTED=16; LEGAL_PAYLOAD_CANONICAL=16; ILLEGAL_REJECTED=36; ILLEGAL_HTTP_CALLS=0",
+      "expected": "`ENTRYPOINTS=4`、`LEGAL_ACCEPTED=16`、`LEGAL_PAYLOAD_CANONICAL=16`、`ILLEGAL_REJECTED=36`、`ILLEGAL_HTTP_CALLS=0`",
+      "negative": "写入口去掉校验 → `ILLEGAL_REJECTED=0`、`ILLEGAL_HTTP_CALLS=36`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3257.sh r3 > docs/evidence/3257/R3-callsite.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R3-callsite.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `R3_INVITE_EXIT`、`BIND_NON_WHITELIST`、`R3_ACTIVATE_EXIT`、`ILLEGAL_ROLE_COUNT`、`R3_TRANSIT_EXIT`、`TRANSIT_BACKFILL_LEGAL`、`TRANSIT_BACKFILL_SKIPPED`、`CALLSITE_LEGAL_PAYLOADS`、`CALLSITE_ILLEGAL_PAYLOADS`、`ROLE_ASSIGN_EXIT`、`ROLE_ASSIGN_TECH_ROLE_IS_STAFF`、`BULK_IMPORT_EXIT`、`BULK_IMPORT_BUSINESS_ROLE_AS_IAM`、`BULK_IMPORT_LEGACY_IS_STAFF`；末行 `RESULT: PASS`",
+      "actual": "R3_INVITE_EXIT=0; BIND_NON_WHITELIST=0; R3_ACTIVATE_EXIT=0; ILLEGAL_ROLE_COUNT=0; R3_TRANSIT_EXIT=0; TRANSIT_BACKFILL_LEGAL=4; TRANSIT_BACKFILL_SKIPPED=1; CALLSITE_LEGAL_PAYLOADS=2; CALLSITE_ILLEGAL_PAYLOADS=0; ROLE_ASSIGN_EXIT=0; ROLE_ASSIGN_TECH_ROLE_IS_STAFF=1; BULK_IMPORT_EXIT=0; BULK_IMPORT_BUSINESS_ROLE_AS_IAM=0; BULK_IMPORT_LEGACY_IS_STAFF=1",
+      "expected": "`R3_INVITE_EXIT=0`、`BIND_NON_WHITELIST=0`、`R3_ACTIVATE_EXIT=0`、`ILLEGAL_ROLE_COUNT=0`、`R3_TRANSIT_EXIT=0`、`TRANSIT_BACKFILL_LEGAL=4`、`TRANSIT_BACKFILL_SKIPPED=1`、`CALLSITE_LEGAL_PAYLOADS=2`、`CALLSITE_ILLEGAL_PAYLOADS=0`、`ROLE_ASSIGN_EXIT=0`、`ROLE_ASSIGN_TECH_ROLE_IS_STAFF=1`、`BULK_IMPORT_EXIT=0`、`BULK_IMPORT_BUSINESS_ROLE_AS_IAM=0`、`BULK_IMPORT_LEGACY_IS_STAFF=1`",
+      "negative": "回填保留原样透传 → `TRANSIT_BACKFILL_SKIPPED=0`；2375 断言不翻转 → `ROLE_ASSIGN_EXIT` 非 0 且 `ROLE_ASSIGN_TECH_ROLE_IS_STAFF=0`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3257.sh r4 > docs/evidence/3257/R4-scan.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R4-scan.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `DIRTY_ACTIVE_RELATION_ROWS`、`DIRTY_ILLEGAL_RELATION_ROLES`、`DIRTY_ROLE_KINDS`、`INACTIVE_IGNORED`、`DIRTY_TECH_MEMBER`、`DIRTY_EXPECT_RC`、`CLEAN_ILLEGAL_RELATION_ROLES`、`CLEAN_TECH_MEMBER`、`CLEAN_EXPECT_RC`、`TECHMEMBER_TECH_MEMBER`、`TECHMEMBER_EXPECT_RC`、`DB_WRITES`；末行 `RESULT: PASS`",
+      "actual": "DIRTY_ACTIVE_RELATION_ROWS=9; DIRTY_ILLEGAL_RELATION_ROLES=5; DIRTY_ROLE_KINDS=2; INACTIVE_IGNORED=1; DIRTY_TECH_MEMBER=0; DIRTY_EXPECT_RC=1; CLEAN_ILLEGAL_RELATION_ROLES=0; CLEAN_TECH_MEMBER=0; CLEAN_EXPECT_RC=0; TECHMEMBER_TECH_MEMBER=1; TECHMEMBER_EXPECT_RC=1; DB_WRITES=0",
+      "expected": "`DIRTY_ACTIVE_RELATION_ROWS=9`、`DIRTY_ILLEGAL_RELATION_ROLES=5`、`DIRTY_ROLE_KINDS=2`、`INACTIVE_IGNORED=1`、`DIRTY_TECH_MEMBER=0`、`DIRTY_EXPECT_RC=1`、`CLEAN_ILLEGAL_RELATION_ROLES=0`、`CLEAN_TECH_MEMBER=0`、`CLEAN_EXPECT_RC=0`、`TECHMEMBER_TECH_MEMBER=1`、`TECHMEMBER_EXPECT_RC=1`、`DB_WRITES=0`",
+      "negative": "判定改大小写不敏感 → `DIRTY_ILLEGAL_RELATION_ROLES=4`；inactive 计入 → `INACTIVE_IGNORED=0`；`TECH_MEMBER_RELATIONS` 不参与 `--expect-none` → `TECHMEMBER_EXPECT_RC=0`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3257.sh r5 > docs/evidence/3257/R5-docs-static.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R5-docs-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `SCAN_NORMALIZE_LEFT`、`SCAN_STALE_COMMENT_REFS`、`SCAN_STALE_PREDICATE_COMMENT`、`SCAN_LEGACY_READ_REFS`、`SCAN_WHITELIST_TECH`、`DOC_CALIBER_FILES`、`DOC_RUNBOOK_ROWS`、`DOC_TECH_STAFF_TARGET`；末行 `RESULT: PASS`",
+      "actual": "SCAN_NORMALIZE_LEFT=0; SCAN_STALE_COMMENT_REFS=0; SCAN_STALE_PREDICATE_COMMENT=0; SCAN_LEGACY_READ_REFS=1; SCAN_WHITELIST_TECH=0; DOC_CALIBER_FILES=1; DOC_RUNBOOK_ROWS=5; DOC_TECH_STAFF_TARGET=1; SCAN_CONFLICT_MARKERS=0",
+      "expected": "`SCAN_NORMALIZE_LEFT=0`、`SCAN_STALE_COMMENT_REFS=0`、`SCAN_STALE_PREDICATE_COMMENT=0`、`SCAN_LEGACY_READ_REFS=1`、`SCAN_WHITELIST_TECH=0`、`DOC_CALIBER_FILES=1`、`DOC_RUNBOOK_ROWS=5`、`DOC_TECH_STAFF_TARGET=1`",
+      "negative": "文档未同步 → `DOC_CALIBER_FILES=0`；注释保留 `NormalizeIAMRelationRole` → `SCAN_STALE_COMMENT_REFS=1`；注释仍写 `role=repair_technician` → `SCAN_STALE_PREDICATE_COMMENT` 非 0",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3257.sh r6 > docs/evidence/3257/R6-build.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R6-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `BUILD_RC`；末行 `RESULT: PASS`",
+      "actual": "BUILD_RC=0",
+      "expected": "`BUILD_RC=0`",
+      "negative": "制造编译错误 → `BUILD_RC` 非 0",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3257.sh r7 > docs/evidence/3257/R7-predicate-fn.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R7-predicate-fn.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `FN_TECH_CASES`、`FN_TECH_MISMATCH`、`FN_MERCHANT_TECH_TRUE`、`FN_RELATION_ONLY_FALSE`、`FN_SITE_TECH_FALSE`、`FN_EMPTY_FN_FALSE`；末行 `RESULT: PASS`",
+      "actual": "FN_TECH_CASES=4; FN_TECH_MISMATCH=0; FN_MERCHANT_TECH_TRUE=1; FN_RELATION_ONLY_FALSE=1; FN_SITE_TECH_FALSE=1; FN_EMPTY_FN_FALSE=1",
+      "expected": "`FN_TECH_CASES=4`、`FN_TECH_MISMATCH=0`、`FN_MERCHANT_TECH_TRUE=1`、`FN_RELATION_ONLY_FALSE=1`、`FN_SITE_TECH_FALSE=1`、`FN_EMPTY_FN_FALSE=1`",
+      "negative": "谓词回退成关系角色判定 → `FN_RELATION_ONLY_FALSE=0`；忽略 oid!=tid → `FN_SITE_TECH_FALSE=0`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3257.sh r8 > docs/evidence/3257/R8-post-migration-scope.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R8-post-migration-scope.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `R8_VIS_EXIT`、`FN_VIS_MERCHANT_TECH_ORGS`、`FN_VIS_CROSS_MERCHANT`、`FN_VIS_BUSINESS_ROLE_IS_SITE_MEMBER`、`FN_VIS_MISMATCH`、`R8_HANDLER_EXIT`、`FN_TECH_TAKEOVER_SAME_MERCHANT_ALLOW`、`FN_TECH_TAKEOVER_CROSS_MERCHANT_DENY`、`FN_TECH_ACCEPT_CROSS_MERCHANT_DENY`、`FN_TECH_LEGACY_SITE_ALLOW`、`FN_TECH_MISMATCH`；末行 `RESULT: PASS`",
+      "actual": "R8_VIS_EXIT=0; FN_VIS_MERCHANT_TECH_ORGS=4; FN_VIS_CROSS_MERCHANT=0; FN_VIS_BUSINESS_ROLE_IS_SITE_MEMBER=1; FN_VIS_MISMATCH=0; R8_HANDLER_EXIT=0; FN_TECH_TAKEOVER_SAME_MERCHANT_ALLOW=1; FN_TECH_TAKEOVER_CROSS_MERCHANT_DENY=1; FN_TECH_ACCEPT_CROSS_MERCHANT_DENY=1; FN_TECH_LEGACY_SITE_ALLOW=1; FN_TECH_MISMATCH=0",
+      "expected": "`R8_VIS_EXIT=0`、`FN_VIS_MERCHANT_TECH_ORGS=4`、`FN_VIS_CROSS_MERCHANT=0`、`FN_VIS_BUSINESS_ROLE_IS_SITE_MEMBER=1`、`FN_VIS_MISMATCH=0`、`R8_HANDLER_EXIT=0`、`FN_TECH_TAKEOVER_SAME_MERCHANT_ALLOW=1`、`FN_TECH_TAKEOVER_CROSS_MERCHANT_DENY=1`、`FN_TECH_ACCEPT_CROSS_MERCHANT_DENY=1`、`FN_TECH_LEGACY_SITE_ALLOW=1`、`FN_TECH_MISMATCH=0`",
+      "negative": "谓词仍按关系角色 → `FN_VIS_MERCHANT_TECH_ORGS=1`、`FN_TECH_TAKEOVER_SAME_MERCHANT_ALLOW=0`；可见范围扩到他商户 → `FN_VIS_CROSS_MERCHANT=1`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3257.sh r9 > docs/evidence/3257/R9-migration-idempotency.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R9-migration-idempotency.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `MIGRATION_IDEMPOTENT_PUTS`、`MIGRATION_FINAL_RELATION_ROLE_IS_STAFF`、`MIGRATION_DUPLICATE_RELATIONS`、`MIGRATION_FAILED_CALLS`、`MIGRATION_MISMATCH`；末行 `RESULT: PASS`",
+      "actual": "MIGRATION_IDEMPOTENT_PUTS=2; MIGRATION_FINAL_RELATION_ROLE_IS_STAFF=1; MIGRATION_DUPLICATE_RELATIONS=0; MIGRATION_FAILED_CALLS=0; MIGRATION_MISMATCH=0",
+      "expected": "`MIGRATION_IDEMPOTENT_PUTS=2`、`MIGRATION_FINAL_RELATION_ROLE_IS_STAFF=1`、`MIGRATION_DUPLICATE_RELATIONS=0`、`MIGRATION_FAILED_CALLS=0`、`MIGRATION_MISMATCH=0`",
+      "negative": "第二次 `PUT` 新建关系 → `MIGRATION_DUPLICATE_RELATIONS=1`；映射回退 → `MIGRATION_FINAL_RELATION_ROLE_IS_STAFF=0`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "`bash scripts/verify-3257.sh r10 > docs/evidence/3257/R10-reconcile-regression.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3257/R10-reconcile-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；token `RECONCILE_EXIT`、`RECONCILE_ROLE_MISMATCH`、`RECONCILE_TENANT_MISMATCH`、`RECONCILE_ORG_MISMATCH`、`RECONCILE_NIL_UUID`、`RECONCILE_ROLE_UNVERIFIED`、`RECONCILE_DB_WRITES`、`RECONCILE_NEG_ROLE_MISMATCH`；末行 `RESULT: PASS`",
+      "actual": "RECONCILE_EXIT=0; RECONCILE_ROLE_MISMATCH=0; RECONCILE_TENANT_MISMATCH=0; RECONCILE_ORG_MISMATCH=0; RECONCILE_NIL_UUID=0; RECONCILE_ROLE_UNVERIFIED=0; RECONCILE_DB_WRITES=0; RECONCILE_NEG_ROLE_MISMATCH=1",
+      "expected": "`RECONCILE_EXIT=0`、`RECONCILE_ROLE_MISMATCH=0`、`RECONCILE_TENANT_MISMATCH=0`、`RECONCILE_ORG_MISMATCH=0`、`RECONCILE_NIL_UUID=0`、`RECONCILE_ROLE_UNVERIFIED=0`、`RECONCILE_DB_WRITES=0`、`RECONCILE_NEG_ROLE_MISMATCH=1`",
+      "negative": "允许集合去掉 fn 并集 → `RECONCILE_ROLE_MISMATCH` 非 0；本地 `tenant_id` 写错根组织 → `RECONCILE_TENANT_MISMATCH=1`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    }
+  ]
+}
