@@ -145,6 +145,23 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 ```
 依赖 beaconiam #323（SetUserCustomerPermissions 入队支持）。
 
+## 邀请邮件建号（成员添加 v2，#3122）
+
+成员管理 v2 的 create 模式（网点管理员为**未注册**用户新建成员）在**商户管理员审批通过时**由 tuneloop 调 IAM 建号，优先使用 IAM 自带的邀请邮件能力，tuneloop **不保存密码**：
+
+```
+POST /api/admin/invites/:id/approve（create + password_mode=email_invite）
+  → IAM CreateUser{ username, name, email, phone, password: "", skip_activation: false, send_notification_email: true }
+  → IAM 建 pending 用户 + 发 /confirm 邀请邮件
+  → 用户点链接设置密码（IAM /setup-password）
+  → IAM 回调 / 首次登录 → tuneloop 状态 pending_activation → accepted
+```
+
+- 无邮箱或管理员显式选择密码模式时，走 `skip_activation: true` + 初始密码（`force_password_change` 可选）；密码在申请阶段**加密暂存**（`staff_invites.password_ciphertext`），审批建号后清除。
+- 申请/审批阶段**不得**提前建 IAM 用户（避免「用户还没接受就有账号」与孤儿）；invite 模式（已注册用户）全程不建号，只 `BindUserToOrganization` + `AssignRoleTemplate`。
+- 落地页暂用 IAM `/setup-password`；如需品牌化到 tuneloop 页面另立 Issue。
+- 权威用例：`docs/cases/member-invitation-v2.md`（MI-01）。
+
 ## JWT 主体校验与会话吊销（#1735，配合 beaconiam#487）
 
 > 2026-08-21 起，tuneloop 在 JWT 签名校验通过后增加一层**主体有效性校验**，以 beaconiam 为权威（本地 `users` 仅是缓存）。解决「删号/禁用/改密后旧 token 静默回落路人」问题。
