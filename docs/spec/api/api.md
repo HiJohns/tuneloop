@@ -5686,8 +5686,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```
 
 **字段说明**:
-- `id_verify_status`: none/uploaded/pending_review/verified/rejected（派生函数输出，见 #1789 T1）
+- `id_verify_status`: none/uploaded/pending_review/verified/rejected（派生函数输出，见 #1789 T1）。**只由「人脸/自拍批次」派生**：`kind = second_doc` 的第二证件复审批次不参与五态（#3314），第二证件状态另由 `users.id_photo_other_verified` 承载
 - `face_verify_method`: tencent/manual/null
+- `latest_batch`: 仅当存在**人脸/自拍批次**时返回（只取 `kind != second_doc` 的最新一条）；只有第二证件复审批次时该字段缺省（#3314）
 
 ---
 

@@ -358,6 +358,8 @@ none（未上传证件照）
 | `verified` | 审核/比对通过 | 无警告 | 正常发货 |
 | `rejected` | 审核驳回 | 编辑资料页黄字「审核未通过，请重新发起人脸识别」+ 链接「发起人脸识别」 | 角标「未核身」+ 发货按钮置灰 |
 
+**批次 kind 与五态的关系（#3314）**：`face_capture_batches.kind` 有两类——`registration`（人脸/自拍批次）与 `second_doc`（第二证件复审批次，注册时上传第二证件后由 `ensureSecondDocBatch` 自动创建）。**`second_doc` 批次不参与本表派生**：五态只由「最新人脸批次」决定；第二证件状态另由 `users.id_photo_other_verified` 承载（审批通过不写 `face_verified`）。因此「只上传了证件照（含第二证件）、从未做人脸采集」的用户必须是 `uploaded`，不得因第二证件待审被派生为 `pending_review`。同理，下单门槛的「实名认证审核中，请等待审核通过后再下单」（`40310`）只由**人脸**批次的 `pending` 触发；`GET /api/user/face-capture/status` 的 `latest_batch` 也只返回人脸批次（详见 `docs/spec/api/api.md`）。
+
 **审核角色**：平台员工 + 系统管理员（SysPerm user 类权限，如 `SysPermUserUpdate`）——商户侧员工无权审核（用户对商户不可见，架构约束）。平台员工由 `PLATFORM_ROOT_ORG_ID`（env）标识，`GetBusinessRole` 在 merchant_admin 判定前分支识别。
 
 **核身来源标记**：`face_verified=true` 时同时记录 `face_verify_method`（`tencent`=自动比对 / `manual`=人工审核）与 `face_verified_at`；信息变更（real_name/id_card_no）重置验证并清除来源标记，**同时作废该用户所有 pending 批次**（rejected, reason="身份信息已变更，请重新采集"）——防止审核基于旧身份信息提交的批次。

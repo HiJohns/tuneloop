@@ -45,10 +45,12 @@ func CheckIdentityForOrder(db *gorm.DB, userID string) (int, string, []string) {
 }
 
 // hasPendingFaceBatch checks if user has a pending FaceCaptureBatch (#2202).
+// #3314: 只看**人脸**批次的 pending——second_doc 第二证件复审批次待审不代表
+// 实名核身审核中，不得用于「实名认证审核中」文案判定。
 func hasPendingFaceBatch(db *gorm.DB, userID string) bool {
 	var count int64
 	db.Model(&models.FaceCaptureBatch{}).
-		Where("user_id = ? AND status = ?", userID, "pending").
+		Where("user_id = ? AND status = ? AND "+faceBatchKindPredicate, userID, "pending", faceCaptureKindSecondDoc).
 		Count(&count)
 	return count > 0
 }
