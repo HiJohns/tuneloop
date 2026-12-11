@@ -100,6 +100,8 @@ data_changes:
     data_version: 1
     type: data
     legacy_schema_dml: true
+    applied_evidence: schema_embedded
+    migration_version: 2
     migration_file: backend/database/migrations/003_data.up.sql
     artifact:
       path: backend/database/migrations/003_data.up.sql
@@ -177,6 +179,8 @@ data_changes:
     data_version: 1
     type: data
     legacy_schema_dml: true
+    applied_evidence: schema_embedded
+    migration_version: 2
     migration_file: backend/database/migrations/003_data.up.sql
     artifact:
       path: backend/database/migrations/003_data.up.sql

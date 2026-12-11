@@ -87,20 +87,22 @@ CREATE TABLE IF NOT EXISTS data_migration_definitions (
     name            VARCHAR(200) PRIMARY KEY,
     data_version    BIGINT NOT NULL,
     checksum        VARCHAR(128) NOT NULL,
-    required        BOOLEAN NOT NULL DEFAULT TRUE,
     depends_on      JSONB NOT NULL DEFAULT '[]'::jsonb,
     artifact_path   TEXT,
+    artifact_sha256 VARCHAR(128),
     registered_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- 注：是否「当前版本必需」由应用 Required Set 决定；这里不再保留 required 字段，
+-- 避免与 YAML/应用声明形成第二个权威来源。已登记定义的 checksum/artifact 不可静默修改。
 
 -- runs 是一次执行，不是定义；name 不是主键，保留每次失败/重试历史。
 CREATE TABLE IF NOT EXISTS data_migration_runs (
     execution_id        UUID PRIMARY KEY,
-    name                VARCHAR(200) NOT NULL,
+    name                VARCHAR(200) NOT NULL REFERENCES data_migration_definitions(name),
     data_version        BIGINT NOT NULL,
     checksum            VARCHAR(128) NOT NULL,
-    status              VARCHAR(20) NOT NULL, -- pending/running/applied/verified/failed
-    verification_status VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending/passed/failed
+    status              VARCHAR(20) NOT NULL, -- pending/running/applied/failed
+    verification_status VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending/running/passed/failed
     started_at          TIMESTAMPTZ NOT NULL,
     completed_at        TIMESTAMPTZ,
     rows_scanned        BIGINT,
@@ -110,13 +112,17 @@ CREATE TABLE IF NOT EXISTS data_migration_runs (
     executor_version    VARCHAR(100),
     git_commit          VARCHAR(64),
     initiated_by        VARCHAR(200),
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT data_migration_runs_status_chk
+        CHECK (status IN ('pending','running','applied','failed')),
+    CONSTRAINT data_migration_runs_verification_chk
+        CHECK (verification_status IN ('pending','running','passed','failed'))
 );
 CREATE INDEX IF NOT EXISTS idx_data_migration_runs_name ON data_migration_runs(name);
 
 -- Phase 2：大批量步骤断点；Phase 1 可建表但不用。
 CREATE TABLE IF NOT EXISTS data_migration_batches (
-    execution_id      UUID NOT NULL,
+    execution_id      UUID NOT NULL REFERENCES data_migration_runs(execution_id),
     batch_no          INTEGER NOT NULL,
     last_processed_key TEXT,
     rows_scanned      BIGINT,
@@ -131,21 +137,53 @@ CREATE TABLE IF NOT EXISTS data_migration_batches (
 ### 2.3 完成判定（Required Set）
 
 ```text
-Required Migration Set  ⊆  Successfully Applied Migration Set
-且每个步骤 checksum 与 definition 一致
+Required Migration Set  ⊆  Applied Evidence
+其中 Applied Evidence = schema_embedded（schema_migrations + 工件身份）
+                      ∪ independent（data_migration_runs applied + checksum）
 ```
 
 `data_version` 只用于展示水位与排序；最大版本号不等于所有步骤成功。
 
-### 2.4 Applied ≠ Verified
+### 2.4 Applied Evidence（P0，统一两条执行路径）
+
+Required Set 校验不能只查 `data_migration_runs`，必须查统一的逻辑证据集合：
+
+| 执行模式 | 执行责任 | 完成证据 |
+|---|---|---|
+| `schema_embedded` | `m.Up()` | `schema_migrations` 对应版本成功完成，且发布合同中的工件身份（artifact sha256 / 不可变 migration 文件）匹配 |
+| `single` | `migrate-data` | `data_migration_runs` 对应定义的 `status=applied`，checksum 匹配 |
+| `batch` | Phase 2 执行器 | `data_migration_runs` + 全部批次完成 |
 
 ```text
-pending → running → applied → verifying → verified
+Applied Evidence
+    ├── schema_embedded → schema_migrations（版本 + 工件身份）
+    └── independent     → data_migration_runs（applied + checksum）
 ```
 
-- SQL 执行成功但业务验证失败：`status=applied`、`verification_status=failed`；
-- 不要因为验证失败就重跑已经成功的 SQL；
-- Phase 1 可以不实现完整状态机，但账本字段从第一天保留。
+特别说明：**`schema_migrations` 的版本号本身不能证明执行的是哪份 SQL**。对存量迁移必须：
+
+- 保证已执行的 migration 文件不可变；
+- 或由可信发布记录/包内 artifact sha256 证明其与合同一致。
+
+首个试点按此调整：`site_type_enum_3256` 走 `schema_embedded`，验证 schema migration 执行证据 + 业务验证，**不要**要求它产生独立 `data_migration_runs.execution_id`；独立执行器另选一个新 `single` 迁移试点。
+
+### 2.5 双状态模型（P1）
+
+```text
+execution status:    pending → running → applied | failed
+verification status: pending → running → passed | failed
+```
+
+| Execution | Verification | 含义 |
+|---|---|---|
+| applied | passed | 执行与业务验证均成功 |
+| applied | failed | 执行成功，业务结果不合格 |
+| applied | pending | 执行成功，尚未验证 |
+| failed | pending | 执行失败，尚未验证 |
+
+- **不要**因为 verification failed 把 execution 改成 failed；
+- 不要因为验证失败重跑已经成功的 SQL；
+- Phase 1 可不实现完整状态机，但账本字段从第一天保留。
 
 ---
 
@@ -185,6 +223,8 @@ data_changes:
     data_version: 1
     type: data
     legacy_schema_dml: true       # 位于 backend/database/migrations，由 m.Up() 执行
+    applied_evidence: schema_embedded
+    migration_version: 20261209001
     migration_file: backend/database/migrations/20261209001_site_type_enum_3256.up.sql
     execution:
       mode: schema_embedded       # schema_embedded | single | batch(Phase 2)
@@ -258,13 +298,40 @@ disaster_recovery:
 
 ## 5. 执行与规模限制
 
-- `schema_embedded`：随 `m.Up()` 执行；只用于 legacy 轻量 DML；
-- `single`：独立 `migrate-data` 单事务；必须声明行数/耗时/锁/语句超时；超限停止，不继续；
-- `batch`（Phase 2）：keyset pagination + 批次断点；checkpoint 与数据同事务；
-- 执行器获取 advisory lock + `execution_id`；失败写 `failed`，人工修复后新 `execution_id` 重试；
-- 服务启动只做 Required Set 校验，不执行重数据步骤。
+### 5.1 发布顺序与 Required Set（P1）
 
-`rows_scanned / rows_affected / rows_skipped` 必须分别记录，不能用 `rows_affected` 代替扫描范围。
+Required Set 校验必须与发布顺序协调。明确两种发布路径：
+
+**路径 A：迁移先于新版本应用**
+
+```text
+旧应用运行 → Schema Expand → Data Migration → Business Verification
+→ 部署声明新 Required Set 的应用 → Cutover
+```
+
+**路径 B：兼容版本过渡**
+
+```text
+Schema Expand → 部署兼容版本（暂不要求新 Data Step）
+→ Data Migration → Business Verification
+→ 部署正式要求新 Data Step 的版本 → Cutover
+```
+
+fail-closed 的含义是：**不满足 Required Set 时，应用不得进入可服务状态**。可以退出进程，也可以进程运行但 readiness 不通过；由部署环境决定，不要把「启动失败」与「业务不可用」强行绑定。
+
+### 5.2 执行与限制
+
+- `schema_embedded`：随 `m.Up()` 执行；只用于 legacy 轻量 DML；完成证据见 §2.4；
+- `single`：独立 `migrate-data` 单事务；
+  - `max_expected_rows` 是业务规模预期，不是数据库硬限制；
+  - `rows_scanned / rows_affected / rows_skipped` 独立统计；
+  - `max_duration_seconds` 是整个执行过程总时限；
+  - `statement_timeout_seconds` 是单条语句的数据库保护；
+  - 超出限制必须在提交前中止；无法可靠中止的工件不得使用 `single`；
+  - 必须明确是否支持多语句，以及是否强制单事务执行。
+- `batch`（Phase 2）：keyset pagination + 批次断点；checkpoint 与数据同事务；
+- 执行器获取 advisory lock + `execution_id`；失败写 `failed`，人工修复后新 `execution_id` 重试；客户端断连/提交结果未知时先读账本确认，不得盲目重试；
+- 服务启动只做 Required Set 校验，不执行重数据步骤。
 
 ---
 
@@ -342,14 +409,23 @@ data_changes: 0
 recalc_changes: 0
 ```
 
+### 9.4 Phase 1A 证据边界（评审 7.1–7.3）
+
+当前提交只证明「治理定义 + 静态脚本」；不代表：
+
+- **尚未接入 `make release`/CI**：附录中的命令是文档要求，不是发布系统强制执行。接入前不能称「发布门禁已生效」。
+- **生产 `--warn-only` 尚未机器拒绝**：当前只写在 checklist；正式启用门禁前，发布入口必须拒绝生产使用 `--warn-only`。
+- **main 历史债**：`1.0.130` 的 `site_type_enum_3256` 缺 manifest/contract，main 基线门禁会 FAIL。启用门禁前必须补历史清单（优先）或建立限定具体 migration 的 baseline allowlist，禁止永久跳过。
+- **测试缺口**：checksum 不一致、同名重复定义、依赖循环、`schema_embedded` 与 Required Set 交叉校验、生产 `--warn-only` 拒绝，需在 Phase 1A/1B 补齐；不引入完整 SQL Parser。
+
 ---
 
 ## 10. Phase 1A / 1B / 2 / 3
 
 | 阶段 | 范围 | 验收 |
 |---|---|---|
-| **Phase 1A（当前）** | YAML 合同、Markdown 模板、静态门禁、发布清单、inventory | 所有数据入口可登记；明显漏登记被阻止 |
-| **Phase 1B** | `definitions/runs` DDL、YAML 注册、`migrate-data`、`execution_id`、advisory lock、Required Set 运行时校验、执行/验证记录 | 测试库完整执行一次；失败重试/checksum 不一致/历史保留可验证 |
+| **Phase 1A（当前）** | YAML 合同、Markdown 模板、静态门禁、发布清单、inventory | 合同结构/边界确定；静态门禁测试通过；历史基线处理方案确定；发布入口接入方案确定；明确不具备运行时治理能力 |
+| **Phase 1B** | `definitions/runs` DDL、YAML 注册、`migrate-data`、`execution_id`、advisory lock、统一 Applied Evidence、Required Set 运行时校验、执行/验证记录 | 两个试点：① `site_type_enum_3256` 的 schema_embedded Applied Evidence 映射；② 一个新 `single` 迁移的执行器/失败重试/checksum 拒绝/断连/Required Set |
 | **Phase 2** | batch checkpoint、自动恢复、限速、指标、PITR 演练、兼容自动检查 | 大规模回填可控 |
 | **Phase 3** | Recalc 自动审计、Release Coordinator、跨库 Saga、业务不变量自动验证 | 跨系统数据演进 |
 
@@ -359,16 +435,22 @@ recalc_changes: 0
 
 ## 11. 首个试点：site_type_enum_3256
 
-验收项：
+走 `schema_embedded`，验收项：
 
 1. 静态发现：门禁识别该 DML；
-2. 合同登记：YAML + Markdown 完整；
+2. 合同登记：YAML + Markdown 完整（`legacy_schema_dml: true`）；
 3. 预演：生产快照副本成功；
-4. 账本：唯一 `execution_id` + applied；
-5. 幂等：重复请求不重复改数据；
-6. 业务验证：未知类型 0，分类计数符合预期；
-7. 故障：连接断开不产生错误 applied；
-8. 失败重试：第一次 failed、修复后第二次 applied，两条记录都保留。
+4. Applied Evidence：`schema_migrations` 对应版本成功 + 工件身份匹配（**不要求** `data_migration_runs.execution_id`）；
+5. 幂等：重复执行 `m.Up()` 不重复改数据；
+6. 业务验证：
+   - 未知类型 0（必须包含 NULL）：
+     `SELECT COUNT(*) FROM sites WHERE type IS NULL OR type NOT IN ('direct','franchise','transit');`
+   - 分类计数守恒（同一快照）：
+     `迁移前总数 = 迁移后 direct+franchise+transit 之和`；
+7. 故障：连接断开不产生错误的 schema version / dirty 状态；
+8. 历史债务：`1.0.130` 补 manifest/contract 后，main 基线门禁转 PASS。
+
+独立的 `single` 执行器试点另选一个新数据迁移，验证 `execution_id`、失败重试、checksum 拒绝、连接中断与 Required Set；两条路径分别验收，不能混为同一条。
 
 ---
 

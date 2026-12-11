@@ -13,6 +13,8 @@ data_changes: []
 #    data_version: 1
 #    type: data                  # schema | data | recalc
 #    legacy_schema_dml: false    # true = DML lives in backend/database/migrations (m.Up)
+#    applied_evidence: data_migration_runs  # schema_embedded | data_migration_runs
+#    migration_version: 0        # required for schema_embedded (schema_migrations version)
 #    migration_file: scripts/data-migrations/step_name.sql
 #    execution:
 #      mode: single              # schema_embedded | single | batch (Phase 2)

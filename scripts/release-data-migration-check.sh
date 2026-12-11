@@ -291,11 +291,17 @@ if dml_files:
                     errors.append(f"E_DATA_CONTRACT_LEGACY_MODE_INVALID:{name}")
                 if not migration_file.startswith("backend/database/migrations/"):
                     errors.append(f"E_DATA_CONTRACT_LEGACY_PATH_INVALID:{name}")
+                if c.get("applied_evidence") != "schema_embedded":
+                    errors.append(f"E_DATA_CONTRACT_APPLIED_EVIDENCE_INVALID:{name}")
+                if not isinstance(c.get("migration_version"), int):
+                    errors.append(f"E_DATA_CONTRACT_MIGRATION_VERSION_MISSING:{name}")
             else:
                 if mode == "schema_embedded":
                     errors.append(f"E_DATA_CONTRACT_LEGACY_MODE_CONFLICT:{name}")
                 if artifact_path.startswith("backend/database/migrations/"):
                     errors.append(f"E_DATA_CONTRACT_DATA_MIGRATION_IN_SCHEMA_DIR:{name}")
+                if c.get("applied_evidence") != "data_migration_runs":
+                    errors.append(f"E_DATA_CONTRACT_APPLIED_EVIDENCE_INVALID:{name}")
 
             if mode == "single":
                 for field in ("max_expected_rows", "max_duration_seconds",

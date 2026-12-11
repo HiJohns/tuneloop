@@ -140,7 +140,11 @@ readlink /opt/tuneloop/apps/tuneloop/uploads           # → /opt/uploads
 - [ ] 执行边界已声明：`backend/database/migrations` 内的 DML 必须 `legacy_schema_dml: true`（由 `m.Up()` 执行，不得再由 `migrate-data` 执行）；独立数据变更必须放在 `scripts/data-migrations/` 并走 `migrate-data`
 - [ ] `single` 模式已声明 `max_expected_rows / max_duration_seconds / lock_timeout_seconds / statement_timeout_seconds`；超限必须停止
 - [ ] `verification` 为结构化 assertion（id/severity/type/query/expected）；`recovery` 与 `disaster_recovery` 分离
-- [ ] `--warn-only` 仅用于非生产试运行；正式生产发布不得使用
+- [ ] Applied Evidence 已核对：`schema_embedded` 走 `schema_migrations` + 工件身份；独立步骤走 `data_migration_runs(status=applied)`；Required Set 按两者并集校验
+- [ ] 发布顺序已选：A（迁移先于新应用）或 B（兼容版本过渡）；fail-closed 表示不进入可服务状态（退出或 readiness 不通过）
+- [ ] `status`/`verification_status` 分离：执行成功但验证失败时 `status=applied`、`verification_status=failed`，不得重跑已成功 SQL
+- [ ] `--warn-only` 仅用于非生产试运行；正式生产发布不得使用（发布入口需机器拒绝）
+- [ ] 启用门禁前已处理 main 历史债（补清单优先；allowlist 必须限定具体 migration）
 - [ ] 清单已填写「目标数据版本 / 当前数据版本 / 步进表」（每步 `data_version`、验证、回滚）
 - [ ] 链外 backfill（`--migrate-*` / `scripts/migrate.sh` / `reconcile-user-cache.sh --apply` 等）已在合同/清单列出，
       并计划写 `data_migration_runs`（Phase 1）与 `data_migration_batches`（Phase 2）
