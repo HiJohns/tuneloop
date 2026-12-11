@@ -19,7 +19,7 @@
 #        `go build ./...` + `go test ./handlers -run TestTechCapability3275`；
 #        用例数下限 5。
 #   r5   docs/evidence/3275/R5-spec-docs.txt
-#        permissions.md §4.2.1 回收节（fail-closed）+ api.md 两个端点的回收副作用。
+#        permissions.md §4.2.1 回收节（fail-closed + D8 命名空间档案归属）+ api.md 两个端点的回收副作用。
 #   r6   docs/evidence/3275/R6-ops-runbook.txt
 #        ops runbook 四节齐备、两段只读巡检 SQL、零写语句、禁删硬规则。
 #   r7   docs/evidence/3275/R7-site-negative.txt
@@ -269,21 +269,27 @@ run_mode() {
         revoke_section=1
       fi
       fail_closed=0
+      ns_scope=0
       if [ "$revoke_section" = "1" ]; then
         fc="$(section_grep "$PERM" '^### 4\.2\.1 ' '^### ' 'fail-closed')"
         [ "${fc:-0}" -ge 1 ] && fail_closed=1
+        # D8：命名空间管理员创建的档案不属于商户成员能力域（Rev 2 归属裁决）。
+        nsc="$(section_grep "$PERM" '^### 4\.2\.1 ' '^### ' '命名空间管理员创建的档案.*不属于商户成员能力域')"
+        [ "${nsc:-0}" -ge 1 ] && ns_scope=1
       fi
       member_revoke="$(section_grep "$API" '^##### 12\.3\.5\.4 ' '^##### |^---' 'repair_technician')"
       disable_revoke="$(section_grep "$API" '^### 8\.11\.4a ' '^### ' 'repair_technician')"
 
-      info "permissions_revoke_section=$revoke_section fail_closed=$fail_closed member_revoke_lines=$member_revoke disable_revoke_lines=$disable_revoke"
+      info "permissions_revoke_section=$revoke_section fail_closed=$fail_closed ns_scope=$ns_scope member_revoke_lines=$member_revoke disable_revoke_lines=$disable_revoke"
       emit PERM_HAS_REVOKE_SECTION "$revoke_section" || MODE_FAIL=1
       emit PERM_HAS_FAIL_CLOSED "$fail_closed" || MODE_FAIL=1
+      emit PERM_HAS_NS_SCOPE "$ns_scope" || MODE_FAIL=1
       emit API_HAS_MEMBER_REVOKE "$([ "${member_revoke:-0}" -ge 1 ] && echo 1 || echo 0)" || MODE_FAIL=1
       emit API_HAS_DISABLE_REVOKE "$([ "${disable_revoke:-0}" -ge 1 ] && echo 1 || echo 0)" || MODE_FAIL=1
 
       [ "$revoke_section" = "1" ] || MODE_FAIL=1
       [ "$fail_closed" = "1" ] || MODE_FAIL=1
+      [ "$ns_scope" = "1" ] || MODE_FAIL=1
       [ "${member_revoke:-0}" -ge 1 ] || MODE_FAIL=1
       [ "${disable_revoke:-0}" -ge 1 ] || MODE_FAIL=1
       finish_artifact "$OUT_DIR/R5-spec-docs.txt"

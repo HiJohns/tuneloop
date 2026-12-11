@@ -287,6 +287,11 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
   `services.DeriveRoles`，回收**不写**该列，它在下一次派生（登录/角色变更）时才收敛（#2647/#2657）。
 - **只移除 `repair_technician`**：`merchant_staff` / `site_member` / `customer` 一律保留（员工 + 技师的 fn 并集不得被覆盖）。
 - **网点级移除不回收**（`DELETE /api/sites/:id/members/:uid`）：技师是**商户级**身份，网点解绑不得误撤商户能力。
+- **命名空间管理员创建的档案不属于商户成员能力域**（D8）：此类档案的 `tenant_id` = 命名空间租户
+  （`backend/handlers/technician_profile.go` 在操作者无商户上下文时取 `middleware.GetTenantID`），
+  能力落在命名空间 org，不满足 `IsMerchantLevelTechnician` 的 `oid == tid == 商户 org`，因此
+  商户成员移除只按 `tenant_id = merchant.OrgID` 收窄、不命中属**预期**；其回收走
+  `PUT /api/technician-profiles/:id/status`（`inactive`），账号停用路径（`tenant=""`，全租户）同样覆盖。
 - **审计动作**：`revoke_technician_capability`（`resource_type=technician_profile`，`details` 恒含
   `source = member_remove | account_disable`、`org_id`、`code=repair_technician`）。
 - **禁止直接删档案行**：撤销只有 `status=inactive` 一条路；人工行删除留下的 fn 残留与回收 runbook 见
