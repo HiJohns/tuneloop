@@ -85,6 +85,27 @@ fail-closed：Required Set（`site_type_enum_3256`）未 applied 或业务验证
 | `sites.type` 分布 | direct 7 / franchise 0 / transit 2 | 三者之和必须等于总行数 |
 | 未知类型（`type IS NULL` 或非枚举） | 0 | 必须为 0 |
 
+- 复现命令（只读，可重复执行）：
+
+  ```bash
+  # 库名与容器
+  ssh cadenza "docker ps --format '{{.Names}}' | grep -i postgres"
+  # Applied Evidence + 业务验证（同一快照、单条 SQL）
+  ssh cadenza "docker exec <postgres-container> psql -U tuneloop_user -d tuneloop_pre_snapshot -At -F '|' -c \"
+    SELECT current_database(),
+           (SELECT COUNT(*) FROM schema_migrations),
+           (SELECT COUNT(*) FROM schema_migrations WHERE version >= 20261209001 AND NOT dirty),
+           (SELECT COUNT(*) FROM schema_migrations WHERE version >= 20261209001 AND dirty),
+           (SELECT COUNT(*) FROM sites),
+           (SELECT COUNT(*) FROM sites WHERE type = 'direct'),
+           (SELECT COUNT(*) FROM sites WHERE type = 'franchise'),
+           (SELECT COUNT(*) FROM sites WHERE type = 'transit'),
+           (SELECT COUNT(*) FROM sites WHERE type IS NULL OR btrim(type) = '' OR type NOT IN ('direct','franchise','transit'));
+  \""
+  # 工件身份（与合同 artifact.sha256 比对）
+  sha256sum backend/database/migrations/20261209001_site_type_enum_3256.up.sql
+  ```
+
 - 覆盖缺口（不掩盖）：该快照没有 `franchise` 行，`加盟店 → franchise` 映射分支未被真实数据覆盖；未单独重放 `up/down`。缺口由 #3311（受控隔离副本重放）承担。
 - 不记录未观测的耗时 / 锁等待 / affected 数值；这些数值发布后由 #3311 与发布记录回填。
 
