@@ -351,10 +351,12 @@ func TestSecondDocRetire3162Review(t *testing.T) {
 	emit3162(t, "REVIEW_NO_40912", no40912)
 
 	// 注册批次行为不变（只处理实名）。
+	// #3298：注册核身 approve 必须显式确认姓名一致（与本次 #3162 合并后的基线一致）。
 	regUserID, regBatchID, regDB := setupSecondDocFixture(t, "registration", false)
 	w = postReview(t, router, regBatchID, map[string]interface{}{
 		"action": "approve", "real_name": "张三", "id_card_no": "110101199001011234",
 		"id_card_expire": "2035-12-31", "id_card_authority": "北京市公安局", "id_card_address": "北京市",
+		"name_matches_id_card": true,
 	})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	regUser := reloadUser3162(t, regDB, regUserID)

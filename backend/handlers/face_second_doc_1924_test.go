@@ -98,6 +98,7 @@ func TestFaceReview_Registration_ApprovesWithoutSecondDocType(t *testing.T) {
 	idFields := map[string]interface{}{
 		"action": "approve", "real_name": "张三", "id_card_no": "110101199001011234",
 		"id_card_expire": "2035-12-31", "id_card_authority": "北京市公安局", "id_card_address": "北京市",
+		"name_matches_id_card": true, // #3298: 注册核身 approve 必须确认姓名一致
 	}
 	w := postReview(t, router, batchID, idFields)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -119,7 +120,7 @@ func TestFaceReview_Registration_StudentTypeDoesNotRequireIntroLetter(t *testing
 	body := map[string]interface{}{
 		"action": "approve", "real_name": "张三", "id_card_no": "110101199001011234",
 		"id_card_expire": "2035-12-31", "id_card_authority": "北京市公安局", "id_card_address": "北京市",
-		"second_doc_type": "student",
+		"second_doc_type": "student", "name_matches_id_card": true, // #3298
 	}
 	w := postReview(t, router, batchID, body)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

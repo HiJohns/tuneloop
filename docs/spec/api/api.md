@@ -5766,6 +5766,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```json
 {
   "action": "approve",
+  "name_matches_id_card": true,
   "reason": "与证件一致"
 }
 ```
@@ -5773,6 +5774,15 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 |------|------|:---:|------|
 | `action` | string | ✅ | `approve` / `reject` |
 | `reason` | string | ❌ | 驳回原因（reject 时必填） |
+| `name_matches_id_card` | bool | ✅（approve，注册核身批次） | 员工已核对「证件照上的姓名 == 待确认姓名」；缺失或 `false` → `40002`（`name_matches_id_card must be true (reviewer must confirm real_name matches the ID card)`）。`kind=second_doc` 复审批次不要求（该批次无姓名录入对象） |
+| `reject_code` | string | ✅（reject） | 结构化驳回类型：`name_mismatch` / `id_photo_unclear` / `selfie_mismatch` / `id_expired` / `other`；缺失或非法 → `40002`（`reject_code is required for reject and must be one of name_mismatch/id_photo_unclear/selfie_mismatch/id_expired/other`） |
+
+**姓名一致性确认（#3298，强制）**:
+
+- **已采录 / 未采录两条分支都必须确认**：`approve` 请求必须带 `name_matches_id_card: true`，缺失与显式 `false` 同为 `40002`。
+- **校验顺序（锁定）**：`reason`（reject）→ `reject_code`（reject）→ 批次存在性（404）→（`second_doc` 只复核证件照；#3162：类型/介绍信门禁已退役，不再有该分支校验）→ 未采录 5 项实名 → `name_matches_id_card`。前序错误文案不变（前端/既有集成依赖）。
+- **姓名不一致只能驳回**：员工选择 `reject_code=name_mismatch`，不得以 approve 放行；服务端无「同名覆盖」豁免。
+- **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 
 **逻辑**:
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
@@ -5783,6 +5793,20 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```json
 { "code": 20000, "data": { "status": "approved" } }
 ```
+
+**历史字段（#3298，可追溯）**:
+
+`GET /api/admin/face-review/history` 的每行新增（旧审批记录无留痕 → `name_checked=false`、`reject_code` 空，UI 显示「未记录」，**不得**推断为已确认）：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `name_checked` | bool | 审核时员工是否已确认姓名与身份证一致 |
+| `name_checked_at` | string | 确认时间（RFC3339） |
+| `name_consistency` | string | 一致性结论（`matched`） |
+| `reject_code` | string | 结构化驳回类型（仅 reject） |
+
+支持按 `reject_code` 过滤（`?reject_code=name_mismatch`）；过滤粒度为**被驳回的批次**（同一用户驳回后重新提交会产生多个批次，其他批次不得被该过滤命中）；非法过滤值 → `40002`（不静默返回空列表）。
+驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`，审核备注非空时追加 `（审核备注：<reason>）`。
 
 **订单接口买家核身状态（#1791 T3）**:
 - `GET /api/orders/:id` → `data.user_id_verify_status`（五态聚合状态）
