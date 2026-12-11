@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3328,
-  "build": "1.0.1f9bec2a932b",
-  "commit": "1f9bec2a932b9b21c6881f395d0b908fb3b59385",
+  "build": "1.0.01ef1f5a79d8",
+  "commit": "01ef1f5a79d8810811897a167cd95ae274609736",
   "dirty": false,
   "plan_sha256": "2fd002bd2a869ca32722a42e273ddf214131c2d8ba974cc6e63d20d1998160a9",
   "checks_applied": [
@@ -79,7 +79,7 @@
       "actual": "R5_ENSURE_COEXISTS=1; R5_ENSURE_IDEMPOTENT=1; R5_REQUEUE_CREATED=1; R5_REQUEUE_OPEN_SKIPPED=1",
       "expected": "同左",
       "negative": "`R5_ENSURE_COEXISTS=0`（helper 仍被全局 pending 阻塞）或 `R5_REQUEUE_OPEN_SKIPPED=0`（重复造批）即 FAIL",
-      "negative_result": "已触发（红样本，源码已还原）：把 registration_helpers.go 与 second_doc_requeue_1921.go 还原为修复前版本（保留全局 pending 检查）→ `R5_ENSURE_COEXISTS=0`、`R5_ENSURE_IDEMPOTENT=0`、`R5_REQUEUE_CREATED=0`，`--- FAIL: TestSecondDocBatchCoexistsWithFacePending3328`。翻转后的既有断言同批覆盖：`TestRequeueSecondDocBatches`（Case C 计数 3→4、blockedPending 0→1）与 `TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435`（pendingReg 0→1）。",
+      "negative_result": "已触发（红样本，源码已还原）：把 registration_helpers.go 与 second_doc_requeue_1921.go 还原为修复前版本（保留全局 pending 检查）→ `R5_ENSURE_COEXISTS=0`、`R5_ENSURE_IDEMPOTENT=0`、`R5_REQUEUE_CREATED=0`，`--- FAIL: TestSecondDocBatchCoexistsWithFacePending3328`。Round 1 审计 Bug 2 补齐：同一 artifact 内现在同时落盘被本单翻转的两个既有用例的运行结果——`--- PASS: TestRequeueSecondDocBatches`（Case C 计数 3→4、blockedPending 0→1）与 `--- PASS: TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435`（pendingReg 0→1），runner 的 `R5-REGRESS` 断言 exit=0；若任一用例失败则同一 artifact 写 `RESULT: FAIL`。",
       "pass": true
     },
     {
@@ -107,7 +107,7 @@
       "actual": "R7_API_DOC=1; R7_CASES_DOC=1; R7_ACCOUNT_DOC=1",
       "expected": "同左",
       "negative": "任一为 0（Core Update 未落地 / 旧索引名残留）即 FAIL",
-      "negative_result": "已触发（红样本，文档已用 git checkout 还原）：把三份文档临时还原为修复前内容后同一 runner → `R7_API_DOC=0`、`R7_CASES_DOC=0`、`R7_ACCOUNT_DOC=0`（account-lifecycle.md 仍含旧索引名、api.md/id-photos.md 无 #3328 口径）。",
+      "negative_result": "已触发（红样本，文档已用 git checkout 还原）：把三份文档临时还原为修复前内容后同一 runner → `R7_API_DOC=0`、`R7_CASES_DOC=0`、`R7_ACCOUNT_DOC=0`（account-lifecycle.md 仍含旧索引名、api.md/id-photos.md 无 #3328 口径）。Round 1 审计 Bug 1 防复发：本轮又把 account-lifecycle.md 该行临时改回「注销是**唯一**仍有『全部 kind 一并作废』语义的入口」→ `unique-claim=1`、`R7_ACCOUNT_DOC=0`（负样本已实测），恢复后 `unique-claim=0`、`various-kind-entries=1`、`R7_ACCOUNT_DOC=1`。",
       "pass": true
     },
     {

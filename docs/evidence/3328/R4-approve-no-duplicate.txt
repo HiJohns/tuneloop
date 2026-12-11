@@ -1,9 +1,9 @@
-# build=1.0.1f9bec2a932b # commit=1f9bec2a932b9b21c6881f395d0b908fb3b59385 # dirty=false
-# FIX_REF=1f9bec2a932b9b21c6881f395d0b908fb3b59385
+# build=1.0.01ef1f5a79d8 # commit=01ef1f5a79d8810811897a167cd95ae274609736 # dirty=false
+# FIX_REF=01ef1f5a79d8810811897a167cd95ae274609736
 # #3328 R4：人脸 approve 后不重复造 second_doc 批次
-# R4 --- PASS: TestFaceApproveNoDuplicateSecondDoc3328 (0.77s)
+# R4 --- PASS: TestFaceApproveNoDuplicateSecondDoc3328 (0.13s)
 # R4 PASS
-# R4 ok  	tuneloop-backend/handlers	1.295s
+# R4 ok  	tuneloop-backend/handlers	0.407s
 # go test ./handlers -run '^TestFaceApproveNoDuplicateSecondDoc3328$' exit=0
 # OK R4_APPROVE_HTTP=200
 R4_APPROVE_HTTP=200

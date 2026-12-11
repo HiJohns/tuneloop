@@ -1,9 +1,9 @@
-# build=1.0.1f9bec2a932b # commit=1f9bec2a932b9b21c6881f395d0b908fb3b59385 # dirty=false
-# FIX_REF=1f9bec2a932b9b21c6881f395d0b908fb3b59385
+# build=1.0.01ef1f5a79d8 # commit=01ef1f5a79d8810811897a167cd95ae274609736 # dirty=false
+# FIX_REF=01ef1f5a79d8810811897a167cd95ae274609736
 # #3328 R6：人脸待审时上传第二证件不再 500（存量唯一键冲突回归）
-# R6 --- PASS: TestUploadSecondDocWhileFacePending3328 (0.81s)
+# R6 --- PASS: TestUploadSecondDocWhileFacePending3328 (0.13s)
 # R6 PASS
-# R6 ok  	tuneloop-backend/handlers	1.344s
+# R6 ok  	tuneloop-backend/handlers	0.423s
 # go test ./handlers -run '^TestUploadSecondDocWhileFacePending3328$' exit=0
 # OK R6_UPLOAD_HTTP=200
 R6_UPLOAD_HTTP=200

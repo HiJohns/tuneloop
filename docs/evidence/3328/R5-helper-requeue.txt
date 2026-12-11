@@ -1,9 +1,9 @@
-# build=1.0.1f9bec2a932b # commit=1f9bec2a932b9b21c6881f395d0b908fb3b59385 # dirty=false
-# FIX_REF=1f9bec2a932b9b21c6881f395d0b908fb3b59385
+# build=1.0.01ef1f5a79d8 # commit=01ef1f5a79d8810811897a167cd95ae274609736 # dirty=false
+# FIX_REF=01ef1f5a79d8810811897a167cd95ae274609736
 # #3328 R5：ensureSecondDocBatch / RequeueSecondDocBatches 按 kind 判定
-# R5 --- PASS: TestSecondDocBatchCoexistsWithFacePending3328 (0.78s)
+# R5 --- PASS: TestSecondDocBatchCoexistsWithFacePending3328 (0.13s)
 # R5 PASS
-# R5 ok  	tuneloop-backend/handlers	1.287s
+# R5 ok  	tuneloop-backend/handlers	0.411s
 # go test ./handlers -run '^TestSecondDocBatchCoexistsWithFacePending3328$' exit=0
 # OK R5_ENSURE_COEXISTS=1
 R5_ENSURE_COEXISTS=1
@@ -13,4 +13,9 @@ R5_ENSURE_IDEMPOTENT=1
 R5_REQUEUE_CREATED=1
 # OK R5_REQUEUE_OPEN_SKIPPED=1
 R5_REQUEUE_OPEN_SKIPPED=1
+# R5-REGRESS --- PASS: TestRequeueSecondDocBatches (0.16s)
+# R5-REGRESS --- PASS: TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435 (0.10s)
+# R5-REGRESS PASS
+# R5-REGRESS ok  	tuneloop-backend/handlers	0.544s
+# go test ./handlers -run '^(TestRequeueSecondDocBatches|TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435)$' exit=0
 RESULT: PASS

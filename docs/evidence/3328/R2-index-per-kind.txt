@@ -1,9 +1,9 @@
-# build=1.0.1f9bec2a932b # commit=1f9bec2a932b9b21c6881f395d0b908fb3b59385 # dirty=false
-# FIX_REF=1f9bec2a932b9b21c6881f395d0b908fb3b59385
+# build=1.0.01ef1f5a79d8 # commit=01ef1f5a79d8810811897a167cd95ae274609736 # dirty=false
+# FIX_REF=01ef1f5a79d8810811897a167cd95ae274609736
 # #3328 R2：唯一索引改为 (user_id, kind) WHERE status='pending'（up/down 安全）
-# R2 --- PASS: TestFaceCapturePendingIndexPerKind3328 (0.78s)
+# R2 --- PASS: TestFaceCapturePendingIndexPerKind3328 (0.13s)
 # R2 PASS
-# R2 ok  	tuneloop-backend/handlers	1.291s
+# R2 ok  	tuneloop-backend/handlers	0.423s
 # go test ./handlers -run '^TestFaceCapturePendingIndexPerKind3328$' exit=0
 # OK R2_INDEX_FOUND=1
 R2_INDEX_FOUND=1
