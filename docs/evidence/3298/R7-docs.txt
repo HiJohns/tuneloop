@@ -1,6 +1,6 @@
-# build=1.0.8bcbede73dea # commit=8bcbede73dea066f8a56d9e0a4aaa98b95ab0056 # dirty=false
-GENERATED_AT_HEAD=8bcbede73dea066f8a56d9e0a4aaa98b95ab0056
-# api.md lines: approve_row=5768 confirm=5773 history=5790 ordering=1
+# build=1.0.0c7e33f48c8c # commit=0c7e33f48c8c419521086228aa4f6e29f67368c1 # dirty=false
+GENERATED_AT_HEAD=0c7e33f48c8c419521086228aa4f6e29f67368c1
+# api.md lines: approve_row=5775 confirm=5780 history=5797 ordering=1
 R7_API_CONFIRM_FIELD=1
 EXPECT:R7_API_CONFIRM_FIELD=1 OK
 # api.md reject_code anchors=5/5
