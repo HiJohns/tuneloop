@@ -11,7 +11,7 @@ import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons'
 import { faceReviewApi } from '../../../services/api'
 import { formatBeijingDateTimeShort } from '../../../utils/date'
 import { userFacingErrorMessage } from '../../../services/apiError';
-import { REJECT_CODE_OPTIONS, nameConsistencyLabel, rejectCodeLabel } from '../../../utils/faceReviewCheck'
+import { REJECT_CODE_OPTIONS, SECOND_DOC_TYPE_LABELS, nameConsistencyLabel, rejectCodeLabel } from '../../../utils/faceReviewCheck'
 import { FaceReviewApproveModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
 
 const { Text } = Typography
@@ -92,6 +92,7 @@ export default function FaceReviewPage() {
   }, [activeTab, fetchHistory])
 
   // #3298: 载荷由 FaceReviewApproveModal 经 util 生成，页面只负责提交与刷新。
+  // #1822: 已采录用户不带身份证字段（防覆盖已存实名）；#3162: 第二证件复审只置认证态。
   const handleApprove = async (payload) => {
     if (!approving?.batch_id) return
     setSubmitting(true)
@@ -456,7 +457,8 @@ export default function FaceReviewPage() {
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>确认时间</Text><Text>{historyDetail.name_checked_at ? formatBeijingDateTimeShort(historyDetail.name_checked_at) : '-'}</Text></Space>
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>驳回类型</Text><Text>{historyDetail.reject_code ? rejectCodeLabel(historyDetail.reject_code) : '-'}</Text></Space>
             {historyDetail.second_doc_type && (
-              <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>第二证件</Text><Text>{historyDetail.second_doc_type}</Text></Space>
+              /* #3162: 第二证件类型已退役 —— 历史快照值只读展示 */
+              <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>第二证件（历史）</Text><Text>{SECOND_DOC_TYPE_LABELS[historyDetail.second_doc_type] || historyDetail.second_doc_type}</Text></Space>
             )}
             {historyDetail.reject_reason && (
               <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>驳回原因</Text><Text>{historyDetail.reject_reason}</Text></Space>

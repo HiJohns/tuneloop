@@ -5780,7 +5780,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **姓名一致性确认（#3298，强制）**:
 
 - **已采录 / 未采录两条分支都必须确认**：`approve` 请求必须带 `name_matches_id_card: true`，缺失与显式 `false` 同为 `40002`。
-- **校验顺序（锁定）**：`reason`（reject）→ `reject_code`（reject）→ 批次存在性（404）→ `second_doc` 类型/介绍信 → 未采录 5 项实名 → `name_matches_id_card`。前序错误文案不变（前端/既有集成依赖）。
+- **校验顺序（锁定）**：`reason`（reject）→ `reject_code`（reject）→ 批次存在性（404）→（`second_doc` 只复核证件照；#3162：类型/介绍信门禁已退役，不再有该分支校验）→ 未采录 5 项实名 → `name_matches_id_card`。前序错误文案不变（前端/既有集成依赖）。
 - **姓名不一致只能驳回**：员工选择 `reject_code=name_mismatch`，不得以 approve 放行；服务端无「同名覆盖」豁免。
 - **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 

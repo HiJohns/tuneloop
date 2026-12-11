@@ -54,10 +54,11 @@ const FIXTURES = {
     id_photos: ['/uploads/media/front.jpg', '/uploads/media/back.jpg'],
   },
   c: {
+    // #3162：second_doc 复审批次只复核第二证件照（类型/介绍信已退役，历史值只读）。
     batch_id: 'b-second-3298',
     kind: 'second_doc',
     id_photo_other_type: 'work',
-    id_photos: [],
+    id_photos: ['/uploads/media/other.jpg'],
   },
 };
 
@@ -192,7 +193,7 @@ async function main() {
   }
 
   if (mode === 'c') {
-    // second_doc：类型由 record 预置 → 直接提交，载荷不应带确认字段。
+    // second_doc：无需类型/确认 → 直接提交，载荷只有 { action: 'approve' }。
     if (submit) submit.click();
     await wait(400);
     publish({ state: state, submissions: SUBMISSIONS.length, payload: SUBMISSIONS[0] || null, errors: ERRORS });

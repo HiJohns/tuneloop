@@ -6,6 +6,9 @@
 //
 // 姓名一致性确认（name_matches_id_card）只能来自员工勾选：canSubmitApprove 与
 // buildApprovePayload 都不读取任何预填/OCR 字段，预填无法把确认态置为 true。
+//
+// #3162：第二证件复审批次只复核证件照 —— 无类型选择（second_doc_type 已退役、
+// 后端接受并忽略）、无介绍信门禁，也不要求姓名确认（D1）。
 
 // 结构化驳回类型（5 值，与后端 validRejectCode 同序同值）。
 export const REJECT_CODE_OPTIONS = [
@@ -23,13 +26,15 @@ export const REJECT_CODE_LABELS = REJECT_CODE_OPTIONS.reduce((acc, option) => {
   return acc
 }, {})
 
-// 第二证件类型（#1924，审核员指定）。
-export const SECOND_DOC_OPTIONS = [
-  { value: 'student', label: '学生证' },
-  { value: 'teacher', label: '教职工证' },
-  { value: 'work', label: '工作证' },
-  { value: 'other', label: '其他' },
-]
+// 第二证件类型（#1924）已于 #3162 退役：审核端不再选择类型、不再提交
+// `second_doc_type`（后端接受并忽略）。这里只保留「历史值 → 中文」的只读映射，
+// 供历史快照/详情的只读展示使用。
+export const SECOND_DOC_TYPE_LABELS = {
+  student: '学生证',
+  teacher: '教职工证',
+  work: '工作证',
+  other: '其他',
+}
 
 export const ID_CARD_PATTERN = /^\d{17}[\dX]$/
 
@@ -57,20 +62,14 @@ export function validateApproveForm({
   idCardExpire,
   idCardAuthority,
   idCardAddress,
-  secondDocType,
 } = {}) {
   if (!record) {
     return { ok: false, errors: { record: '缺少审核批次' }, message: '缺少审核批次' }
   }
   const errors = {}
+  // #3162：second_doc 复审批次无类型/介绍信门槛，只需复核证件照（D1：也不要求姓名确认）。
   if (record.kind === 'second_doc') {
-    if (!trimmed(secondDocType)) {
-      errors.second_doc_type = '请选择第二证件类型'
-    } else if (!SECOND_DOC_OPTIONS.some((option) => option.value === secondDocType)) {
-      errors.second_doc_type = '第二证件类型无效'
-    } else if (secondDocType === 'student' && !record.intro_letter_url) {
-      errors.second_doc_type = '学生证作为第二证件需介绍信，请驳回并要求补传'
-    }
+    // no-op：仅复核证件照
   } else if (!record.id_info_collected) {
     if (!trimmed(realName)) errors.real_name = '请填写真实姓名'
     if (!trimmed(idCardNo)) {
@@ -90,7 +89,6 @@ export function validateApproveForm({
 export function canSubmitApprove({
   record,
   nameConfirmed,
-  secondDocType,
   realName,
   idCardNo,
   idCardExpire,
@@ -104,7 +102,6 @@ export function canSubmitApprove({
     idCardExpire,
     idCardAuthority,
     idCardAddress,
-    secondDocType,
   })
   const needsConfirm = isNameConfirmRequired(record)
   const confirmed = nameConfirmed === true
@@ -120,7 +117,6 @@ export function canSubmitApprove({
 export function buildApprovePayload({
   record,
   nameConfirmed,
-  secondDocType,
   realName,
   idCardNo,
   idCardExpire,
@@ -128,8 +124,8 @@ export function buildApprovePayload({
   idCardAddress,
 } = {}) {
   const payload = { action: 'approve' }
+  // #3162：第二证件复审只置认证态 —— 不带 second_doc_type，也不带姓名确认（D1）。
   if (record && record.kind === 'second_doc') {
-    payload.second_doc_type = secondDocType
     return payload
   }
   if (!record || !record.id_info_collected) {

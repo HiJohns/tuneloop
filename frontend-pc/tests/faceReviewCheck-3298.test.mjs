@@ -100,23 +100,18 @@ test('通过门控：未采录分支 5 项必填 + 18 位证号 + 确认门', ()
   assert.equal(upperX.ok, true)
 })
 
-test('通过门控：second_doc 批次不要求姓名确认（D1）', () => {
-  const noType = util.canSubmitApprove({ record: SECOND_DOC })
-  assert.equal(noType.ok, false)
-  assert.equal(noType.needsConfirm, false)
+test('通过门控：second_doc 批次不要求姓名确认，且类型/介绍信已退役（#3162 + D1）', () => {
+  // #3162 基线：无类型选择、无介绍信门禁 → 直接可提交。
+  const gate = util.canSubmitApprove({ record: SECOND_DOC })
+  assert.equal(gate.ok, true)
+  assert.equal(gate.needsConfirm, false)
 
-  const withType = util.canSubmitApprove({ record: SECOND_DOC, secondDocType: 'work' })
-  assert.equal(withType.ok, true)
+  // 旧客户端仍传类型（含「学生证」）：接受并忽略，不再因缺介绍信判红。
+  const legacyStudent = util.canSubmitApprove({ record: SECOND_DOC, secondDocType: 'student' })
+  assert.equal(legacyStudent.ok, true, '学生证不再要求介绍信（#3162 退役）')
 
-  const studentNoLetter = util.canSubmitApprove({ record: SECOND_DOC, secondDocType: 'student' })
-  assert.equal(studentNoLetter.ok, false)
-  assert.match(studentNoLetter.message, /介绍信/)
-
-  const studentWithLetter = util.canSubmitApprove({
-    record: { ...SECOND_DOC, intro_letter_url: 'id_photos/intro.jpg' },
-    secondDocType: 'student',
-  })
-  assert.equal(studentWithLetter.ok, true)
+  // 负例：若有人把「必须选类型」重新加回门控，同一断言会判红。
+  assert.deepEqual(Object.keys(util.SECOND_DOC_TYPE_LABELS).sort(), ['other', 'student', 'teacher', 'work'])
 })
 
 test('通过载荷键集合：注册核身必带确认字段，second_doc 不带', () => {
@@ -130,8 +125,11 @@ test('通过载荷键集合：注册核身必带确认字段，second_doc 不带
   assert.equal(uncollected.name_matches_id_card, true)
   assert.equal(uncollected.real_name, '赵六')
 
+  // #3162：second_doc 既不带类型（已退役），也不带姓名确认（D1）。
   const secondDoc = util.buildApprovePayload({ record: SECOND_DOC, secondDocType: 'work', nameConfirmed: true })
-  assert.deepEqual(secondDoc, { action: 'approve', second_doc_type: 'work' })
+  assert.deepEqual(secondDoc, { action: 'approve' })
+  assert.equal(Object.prototype.hasOwnProperty.call(secondDoc, 'second_doc_type'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(secondDoc, 'name_matches_id_card'), false)
 })
 
 test('驳回：类型与原因都必填，载荷为 {action, reject_code, reason}', () => {

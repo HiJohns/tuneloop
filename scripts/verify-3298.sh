@@ -5,13 +5,15 @@
 #
 # 用法：bash scripts/verify-3298.sh <r1|r2|r3|r4|r5|r6|r7>
 #   r1  docs/evidence/3298/R1-approve-confirm.txt
-#       approve 确认门（已采录/未采录/缺/false/true）+ 审计结论/时间 + second_doc 不变
+#       approve 确认门（已采录/未采录/缺/false/true）+ 审计结论/时间
+#       + second_doc 不变（#3162 基线：类型已退役，该批次仍可在不带姓名确认下通过）
 #   r2  docs/evidence/3298/R2-reject-code.txt
 #       reject 结构化类型（缺/非法 → 400）+ 生成文案 + 通知 + 审计码
 #   r3  docs/evidence/3298/R3-history.txt
 #       历史字段（name_checked/name_checked_at/name_consistency/reject_code）+ 过滤 + 旧记录
 #   r4  docs/evidence/3298/R4-approve-modal.txt
-#       通过弹窗真实 DOM（证件照对照 / 默认未勾选 / 未勾选禁用 / 载荷确认字段）+ 植入负例
+#       通过弹窗真实 DOM（证件照对照 / 默认未勾选 / 未勾选禁用 / 载荷确认字段
+#       / second_doc 只复核证件照且无确认勾选）+ 植入负例
 #   r5  docs/evidence/3298/R5-reject-modal.txt
 #       驳回弹窗真实 DOM（5 类选项 / 缺类型或缺原因禁用 / 载荷）+ 植入负例
 #   r6  docs/evidence/3298/R6-wiring.txt

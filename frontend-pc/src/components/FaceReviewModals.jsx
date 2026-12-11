@@ -1,9 +1,10 @@
 // #3298：PC 实名审核的通过/驳回对话框（受控组件，表单状态内聚）。
 //
-// 通过弹窗强制「姓名与身份证一致」的显式确认：
+// 通过弹窗强制「姓名与身份证一致」的显式确认（注册核身批次）：
 //   * 证件照对照：正面/反面以 antd `Image` 展示（点击可放大预览）；
 //   * 待确认姓名：未采录 = 5 项输入；已采录 = 只读摘要；
 //   * 勾选框默认不勾选，未勾选时「确认通过」禁用（后端 400 双保险）。
+// #3162：第二证件复审批次只复核第二证件照（无类型选择、无介绍信、不要求姓名确认）。
 // 驳回弹窗要求结构化类型（5 类）+ 原因，提交载荷 `{reject_code, reason}`。
 //
 // 运行时行为（渲染/点击/载荷）由 scripts/verify-3298.mjs 的真实 DOM 证据承担（R4/R5）。
@@ -13,7 +14,7 @@ import {
   NAME_CONFIRM_HINT,
   NAME_CONFIRM_LABEL,
   REJECT_CODE_OPTIONS,
-  SECOND_DOC_OPTIONS,
+  SECOND_DOC_TYPE_LABELS,
   buildApprovePayload,
   buildRejectPayload,
   canSubmitApprove,
@@ -24,9 +25,11 @@ const { Text } = Typography
 
 const labelStyle = { width: 90, display: 'inline-block' }
 
-function IDPhotoCompare({ photos }) {
+// 证件照对照：#3162 起 second_doc 复审批次只展示第二证件照（无类型/介绍信）。
+function IDPhotoCompare({ photos, variant }) {
+  const isSecondDoc = variant === 'second_doc'
   if (!photos || photos.length === 0) {
-    return <Text type="secondary">该批次未上传证件照</Text>
+    return <Text type="secondary">{isSecondDoc ? '该批次未返回第二证件照' : '该批次未上传证件照'}</Text>
   }
   return (
     <Space size={12} data-testid="id-photo-compare">
@@ -40,7 +43,9 @@ function IDPhotoCompare({ photos }) {
             preview={{ src: url }}
           />
           <Text type="secondary" style={{ fontSize: 12 }}>
-            {index === 0 ? '证件照正面' : index === 1 ? '证件照反面' : `证件照（${index + 1}）`}
+            {isSecondDoc
+              ? `第二证件照${photos.length > 1 ? `（${index + 1}）` : ''}`
+              : index === 0 ? '证件照正面' : index === 1 ? '证件照反面' : `证件照（${index + 1}）`}
           </Text>
         </Space>
       ))}
@@ -52,7 +57,6 @@ function IDPhotoCompare({ photos }) {
 export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onCancel }) {
   const [session, setSession] = useState(null)
   const [nameConfirmed, setNameConfirmed] = useState(false)
-  const [secondDocType, setSecondDocType] = useState('')
   const [realName, setRealName] = useState('')
   const [idCardNo, setIdCardNo] = useState('')
   const [idCardExpire, setIdCardExpire] = useState('')
@@ -65,7 +69,6 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
   if (sessionKey !== session) {
     setSession(sessionKey)
     setNameConfirmed(false)
-    setSecondDocType((record && record.id_photo_other_type) || '')
     setRealName('')
     setIdCardNo('')
     setIdCardExpire('')
@@ -77,7 +80,6 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
   const gate = canSubmitApprove({
     record,
     nameConfirmed,
-    secondDocType,
     realName,
     idCardNo,
     idCardExpire,
@@ -94,7 +96,6 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
       buildApprovePayload({
         record,
         nameConfirmed,
-        secondDocType,
         realName,
         idCardNo,
         idCardExpire,
@@ -214,23 +215,20 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
         )}
         {isSecondDoc && (
           <div>
+            {/* #3162：第二证件类型/介绍信已退役 —— 只复核证件照，不再选类型。
+                D1：该批次无姓名录入对象，不要求姓名一致性确认。 */}
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-              第二证件复审：请核对第二证件内容并指定类型（该批次不涉及姓名录入核对）。
+              第二证件复审：请核对第二证件照内容（类型与介绍信已停止区分，不涉及姓名录入核对）。确认无误后通过即完成认证。
             </Text>
-            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }} data-testid="second-doc-reported">
-              第二证件类型（用户自报{record && record.id_photo_other_type ? `：${record.id_photo_other_type}` : '：未选择'}；审核人可修正）
-              {record && record.id_photo_other_verified ? '（当前已认证，可修改类型）' : '（当前未认证）'}
-            </Text>
-            <Select
-              value={secondDocType || undefined}
-              onChange={setSecondDocType}
-              options={SECOND_DOC_OPTIONS}
-              placeholder="选择第二证件类型"
-              style={{ width: 220 }}
-            />
+            <IDPhotoCompare photos={record && record.id_photos} variant="second_doc" />
+            {record && record.id_photo_other_type && (
+              <Text type="secondary" style={{ display: 'block', marginTop: 12 }} data-testid="second-doc-history-type">
+                历史第二证件类型：{SECOND_DOC_TYPE_LABELS[record.id_photo_other_type] || record.id_photo_other_type}（只读）
+              </Text>
+            )}
             {record && record.intro_letter_url && (
               <div style={{ marginTop: 12 }}>
-                <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>介绍信：</Text>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>历史介绍信（只读）：</Text>
                 <Image
                   src={record.intro_letter_url}
                   width={80}
@@ -238,11 +236,6 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
                   style={{ objectFit: 'cover', borderRadius: 4 }}
                   preview={{ src: record.intro_letter_url }}
                 />
-              </div>
-            )}
-            {secondDocType === 'student' && record && !record.intro_letter_url && (
-              <div style={{ marginTop: 12 }}>
-                <Text type="danger">学生证作为第二证件需介绍信，请驳回并要求补传</Text>
               </div>
             )}
           </div>
