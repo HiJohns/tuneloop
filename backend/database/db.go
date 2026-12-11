@@ -495,6 +495,8 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261128001, "users", "roles", "用户功能角色镜像列（#2626，派生自 IAM）"},
 	// #2773：IAM 孤儿台账（CreateUser 回滚 purge 失败：bind_failed/local_tx_failed）。
 	{20261202001, "iam_orphan_records", "", "IAM 孤儿台账表（#2773）"},
+	// #3299：组织昵称（用户 × 租户）表。
+	{20261211001, "tenant_user_profiles", "", "组织昵称表（#3299）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
@@ -759,6 +761,8 @@ var modelsToValidate = []interface{}{
 
 	&models.PCSession{},       // #2456: PC 后台 idle timeout 会话（20261123001 migration）
 	&models.IAMOrphanRecord{}, // #2773: IAM 孤儿台账（20261202001 migration）
+
+	&models.TenantUserProfile{}, // #3299: 组织昵称（20261211001 migration）
 }
 
 // ModelsToValidateForTest 暴露启动校验清单（测试用，#2360 R4）。
