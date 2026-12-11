@@ -24,7 +24,7 @@
       "actual": "UNIT_TRIM_MATCH=1; UNIT_CASE_INSENSITIVE=1; UNIT_NOT_FOUND=1; UNIT_NULL_SAFE=1; UNIT_AMBIGUOUS_5XX=1; UNIT_CREATED_NOTICE=1; UNIT_UNKNOWN_NOTICE=1; UNIT_FALLBACK_TEXT=1; UNIT_CASES=9; VERIFY_HIT=25; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
       "expected": "`UNIT_CASES=9`、`UNIT_NULL_SAFE=1`、`UNIT_CREATED_NOTICE=1`、`UNIT_UNKNOWN_NOTICE=1`",
       "negative": "把 `findCreatedMerchant` 改成子串匹配或去掉 `trim` → `UNIT_TRIM_MATCH` 变 0；把 `createFailureNotice` 的已知判定改成「found 也返回失败文案」→ `UNIT_CREATED_NOTICE` 变 0；把 `isAmbiguousCreateFailure` 对所有 4xx 返回 true → `UNIT_AMBIGUOUS_5XX` 仍 1 但 4xx 用例变红",
-      "negative_result": "已触发（红绿实证）：把 normalizeMerchantName 改为不做 trim（value.toLowerCase()）后重跑同一用例 → exit=1、`not ok 2 - findCreatedMerchant: trims surrounding whitespace`，UNIT_TRIM_MATCH 不再输出（见 tmp/red-r1.log，源码已还原）。4xx 用例断言 isAmbiguousCreateFailure({name:ApiError,status:400|403})===false，故 UNIT_AMBIGUOUS_5XX=1 只由 500/503 支撑。",
+      "negative_result": "已触发（红绿实证）：把 normalizeMerchantName 改为不做 trim（value.toLowerCase()）后重跑同一用例 → exit=1、`not ok 2 - findCreatedMerchant: trims surrounding whitespace`，UNIT_TRIM_MATCH 不再输出（红样本执行记录保存在本轮临时目录、未入库；源码已还原）。4xx 用例断言 isAmbiguousCreateFailure({name:ApiError,status:400|403})===false，故 UNIT_AMBIGUOUS_5XX=1 只由 500/503 支撑。",
       "pass": true
     },
     {
@@ -52,7 +52,7 @@
       "actual": "BUILD_EXIT=0; ESLINT_NO_UNDEF=0; ESLINT_FILES=2; VERIFY_HIT=25; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
       "expected": "`BUILD_EXIT=0`、`ESLINT_NO_UNDEF=0`",
       "negative": "任一文件引入未定义标识符 → `ESLINT_NO_UNDEF` 非 0；`vite build` 失败 → `BUILD_EXIT` 非 0",
-      "negative_result": "已触发（红样本）：植入 `frontend-pc/src/utils/__plant_3319.js`（引用未定义标识符 missingIdentifier3319）后同一 ESLint 配置 exit=1、NO_UNDEF_HITS=1（临时文件已删除）；修后树两个目标文件 no-undef=0。vite build 失败会直接抬高 BUILD_EXIT（本轮为 0）。",
+      "negative_result": "已触发（红样本）：临时植入一个引用未定义标识符 missingIdentifier3319 的源文件后，同一 ESLint 配置 exit=1、NO_UNDEF_HITS=1（临时文件已删除）；修后树两个目标文件 no-undef=0。vite build 失败会直接抬高 BUILD_EXIT（本轮为 0）。",
       "pass": true
     }
   ]
