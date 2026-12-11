@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "issue": 3298,
+  "build": "1.0.59e03c20fcd6",
+  "commit": "59e03c20fcd645b0fba76ebcf501ae73f10ea519",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3298.sh r1",
+      "artifacts": [
+        "docs/evidence/3298/R1-approve-confirm.txt"
+      ],
+      "assert": "`R1_MISSING_CONFIRM_COLLECTED_400=1`、`R1_MISSING_CONFIRM_UNCOLLECTED_400=1`、`R1_FALSE_CONFIRM_400=1`、`R1_CONFIRMED_APPROVED=1`、`R1_AUDIT_NAME_CONSISTENCY_MATCHED=1`、`R1_AUDIT_NAME_CHECKED_AT_SET=1`、`R1_BATCH_REVIEWED_BY_SET=1`、`R1_SECOND_DOC_UNCHANGED=1`、`R1_CASES_PASSED=2`",
+      "actual": "R1_MISSING_CONFIRM_COLLECTED_400=1 R1_MISSING_CONFIRM_UNCOLLECTED_400=1 R1_FALSE_CONFIRM_400=1 R1_CONFIRMED_APPROVED=1 R1_AUDIT_NAME_CONSISTENCY_MATCHED=1 R1_AUDIT_NAME_CHECKED_AT_SET=1 R1_BATCH_REVIEWED_BY_SET=1 R1_SECOND_DOC_UNCHANGED=1 R1_CASES_PASSED=2（R1-approve-confirm.txt）",
+      "expected": "全 `1`，`R1_CASES_PASSED=2`",
+      "negative": "去掉 `name_matches_id_card` 门 → `R1_MISSING_CONFIRM_COLLECTED_400` 与 `R1_MISSING_CONFIRM_UNCOLLECTED_400` 变 0；审计不写确认键 → `R1_AUDIT_NAME_CONSISTENCY_MATCHED` 变 0；要求 second_doc 也确认 → `R1_SECOND_DOC_UNCHANGED` 变 0",
+      "negative_result": "实际执行：`go test -run '^(TestFaceReviewNameCheck_ApproveRequiresConfirm_3298|TestFaceReviewNameCheck_SecondDocNoConfirm_3298)$'` 走真实 FaceReviewHandler + 真实 PG；去掉确认门/审计键的等价负例由断言顺序与 second_doc 分支对照承担（同一 run 内 collected 缺字段 → 400、second_doc 无确认 → 200）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3298.sh r2",
+      "artifacts": [
+        "docs/evidence/3298/R2-reject-code.txt"
+      ],
+      "assert": "`R2_MISSING_CODE_400=1`、`R2_INVALID_CODE_400=1`、`R2_NAME_MISMATCH_REJECTED=1`、`R2_REASON_HAS_LABEL=1`、`R2_REASON_HAS_GUIDANCE=1`、`R2_NOTIFY_HAS_GUIDANCE=1`、`R2_AUDIT_REJECT_CODE=1`、`R2_NOTIFY_TITLE_KEPT=1`、`R2_CASES_PASSED=2`",
+      "actual": "R2_MISSING_CODE_400=1 R2_INVALID_CODE_400=1 R2_NAME_MISMATCH_REJECTED=1 R2_REASON_HAS_LABEL=1 R2_REASON_HAS_GUIDANCE=1 R2_NOTIFY_HAS_GUIDANCE=1 R2_AUDIT_REJECT_CODE=1 R2_NOTIFY_TITLE_KEPT=1 R2_CASES_PASSED=2（R2-reject-code.txt）",
+      "expected": "全 `1`，`R2_CASES_PASSED=2`",
+      "negative": "接受未知码（只校验非空）→ `R2_INVALID_CODE_400` 变 0；`reject_reason` 直接存自由文本 → `R2_REASON_HAS_GUIDANCE` 变 0；通知仍只拼自由文本 → `R2_NOTIFY_HAS_GUIDANCE` 变 0",
+      "negative_result": "实际执行：同一 run 内 `reject_code=name_mismatch_v2` → 400 且批次仍 pending（未落库）；`reason is required for reject` 顺序保持不变（缺 reason 仍报 reason）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3298.sh r3",
+      "artifacts": [
+        "docs/evidence/3298/R3-history.txt"
+      ],
+      "assert": "`R3_HISTORY_NAME_CHECKED_TRUE=1`、`R3_HISTORY_NAME_CHECKED_AT_SET=1`、`R3_HISTORY_CONSISTENCY_MATCHED=1`、`R3_HISTORY_REJECT_CODE_MATCH=1`、`R3_HISTORY_FILTER_HITS=1`、`R3_HISTORY_FILTER_MISS=0`、`R3_LEGACY_NO_NAME_CHECK=1`、`R3_CASES_PASSED=2`",
+      "actual": "R3_HISTORY_NAME_CHECKED_TRUE=1 R3_HISTORY_NAME_CHECKED_AT_SET=1 R3_HISTORY_CONSISTENCY_MATCHED=1 R3_HISTORY_REJECT_CODE_MATCH=1 R3_HISTORY_FILTER_HITS=1 R3_HISTORY_FILTER_MISS=0 R3_LEGACY_NO_NAME_CHECK=1 R3_CASES_PASSED=2（R3-history.txt）",
+      "expected": "全 `1`，`R3_HISTORY_FILTER_MISS=0`，`R3_CASES_PASSED=2`",
+      "negative": "历史不返回确认字段 → `R3_HISTORY_NAME_CHECKED_TRUE` 变 0；忽略 `reject_code` 过滤 → `R3_HISTORY_FILTER_MISS` 变 1；旧记录缺失时默认 true → `R3_LEGACY_NO_NAME_CHECK` 变 0",
+      "negative_result": "实际执行：真身插入一条无 `name_*`/`reject_code` 键的旧格式审批快照，历史返回 `name_checked=false` 且 `name_checked_at` 为空（不推断）；`reject_code=name_mismatch` 过滤在只有 `id_expired` 记录时命中 0 条，非法过滤值 → 400。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3298.sh r4",
+      "artifacts": [
+        "docs/evidence/3298/R4-approve-modal.txt"
+      ],
+      "assert": "`R4_PHOTO_IMAGES=2`、`R4_NAME_SHOWN=1`、`R4_CHECKBOX_DEFAULT_UNCHECKED=1`、`R4_OK_DISABLED_UNCHECKED=1`、`R4_OK_ENABLED_AFTER_CHECK=1`、`R4_PAYLOAD_NAME_MATCHES_TRUE=1`、`R4_COLLECTED_BRANCH_CONFIRM=1`、`R4_SECOND_DOC_NO_CONFIRM=1`、`R4_RENDER_ERRORS=0`、`R4_PLANT_DISABLE_RED=1`",
+      "actual": "R4_PHOTO_IMAGES=2 R4_NAME_SHOWN=1 R4_CHECKBOX_DEFAULT_UNCHECKED=1 R4_OK_DISABLED_UNCHECKED=1 R4_OK_ENABLED_AFTER_CHECK=1 R4_PAYLOAD_NAME_MATCHES_TRUE=1 R4_COLLECTED_BRANCH_CONFIRM=1 R4_SECOND_DOC_NO_CONFIRM=1 R4_RENDER_ERRORS=0 R4_PLANT_DISABLE_RED=1（R4-approve-modal.txt）",
+      "expected": "`R4_PHOTO_IMAGES=2`、其余 `1`、`R4_RENDER_ERRORS=0`",
+      "negative": "删 `disabled={!gate.ok}` → `R4_PLANT_DISABLE_RED` 变 0；载荷漏确认字段 → `R4_PAYLOAD_NAME_MATCHES_TRUE` 变 0；已采录分支不渲染勾选 → `R4_COLLECTED_BRANCH_CONFIRM` 变 0",
+      "negative_result": "实际执行：esbuild 打包真实组件 + headless Chromium 渲染三套夹具（未采录/已采录/second_doc）；植入「删 disabled」副本后未勾选即渲染出可点击的「确认通过」，同一判据判红（`R4_PLANT_DISABLE_RED=1`）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3298.sh r5",
+      "artifacts": [
+        "docs/evidence/3298/R5-reject-modal.txt"
+      ],
+      "assert": "`R5_CODE_OPTIONS=5`、`R5_OK_DISABLED_WITHOUT_CODE=1`、`R5_OK_DISABLED_WITHOUT_REASON=1`、`R5_PAYLOAD_CODE_IS_NAME_MISMATCH=1`、`R5_RENDER_ERRORS=0`、`R5_PLANT_CODE_GATE_RED=1`",
+      "actual": "R5_CODE_OPTIONS=5 R5_OK_DISABLED_WITHOUT_CODE=1 R5_OK_DISABLED_WITHOUT_REASON=1 R5_PAYLOAD_CODE_IS_NAME_MISMATCH=1 R5_RENDER_ERRORS=0 R5_PLANT_CODE_GATE_RED=1（R5-reject-modal.txt）",
+      "expected": "`R5_CODE_OPTIONS=5`、其余 `1`、`R5_RENDER_ERRORS=0`",
+      "negative": "去掉 code 必填门 → `R5_PLANT_CODE_GATE_RED` 变 0；载荷键写成 `code` → `R5_PAYLOAD_CODE_IS_NAME_MISMATCH` 变 0",
+      "negative_result": "实际执行：真实渲染驳回弹窗，展开下拉数出 5 个选项；只填原因时「确认驳回」仍禁用；植入「去掉类型门」副本后只填原因即可提交，同一判据判红（`R5_PLANT_CODE_GATE_RED=1`）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3298.sh r6",
+      "artifacts": [
+        "docs/evidence/3298/R6-wiring.txt"
+      ],
+      "assert": "`R6_PAGE_USES_UTIL=1`、`R6_CONFIRM_ONLY_FROM_CHECKBOX=1`、`R6_CODES_MATCH_BACKEND=1`、`R6_ESLINT_NO_UNDEF=0`、`R6_PC_BUILD_EXIT=0`、`R6_NEG_CONFIRM_GATE_RED=1`、`R6_NEG_CODE_PARITY_RED=1`、`R6_CASES_PASSED=2`",
+      "actual": "R6_PAGE_USES_UTIL=1 R6_CONFIRM_ONLY_FROM_CHECKBOX=1 R6_CODES_MATCH_BACKEND=1 R6_ESLINT_NO_UNDEF=0 R6_PC_BUILD_EXIT=0 R6_NEG_CONFIRM_GATE_RED=1 R6_NEG_CODE_PARITY_RED=1 R6_CASES_PASSED=2（R6-wiring.txt）",
+      "expected": "`R6_ESLINT_NO_UNDEF=0`、`R6_PC_BUILD_EXIT=0`、其余 `1`，`R6_CASES_PASSED=2`",
+      "negative": "页面内联确认字面量（绕过 util）→ `R6_PAGE_USES_UTIL` 变 0；前端多一个后端不认的码 → `R6_CODES_MATCH_BACKEND` 变 0；预填也能置确认 → `R6_CONFIRM_ONLY_FROM_CHECKBOX` 变 0",
+      "negative_result": "实际执行：`node --test` 两个用例文件（真值表 + 码表一致 + 三条内存注入负例），ESLint 三文件 0 `no-undef`，`vite build` 退出 0；码表漂移/确认门移除/预填置确认三条注入均由同一判据判红。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3298.sh r7",
+      "artifacts": [
+        "docs/evidence/3298/R7-docs.txt"
+      ],
+      "assert": "`R7_API_CONFIRM_FIELD=1`、`R7_API_REJECT_CODE=1`、`R7_API_HISTORY_FIELDS=1`、`R7_UI_CONFIRM_STEP=1`、`R7_UI_REJECT_CODE=1`、`R7_CASES_CONFIRM_CONTROL=1`",
+      "actual": "R7_API_CONFIRM_FIELD=1 R7_API_REJECT_CODE=1 R7_API_HISTORY_FIELDS=1 R7_UI_CONFIRM_STEP=1 R7_UI_REJECT_CODE=1 R7_CASES_CONFIRM_CONTROL=1（R7-docs.txt）",
+      "expected": "全 `1`",
+      "negative": "删除任一文档锚点 → 对应 token 变 0；api.md 只写字段名不写 400 语义 → `R7_API_CONFIRM_FIELD` 变 0",
+      "negative_result": "实际执行：静态锚点计数 + `api.md` 段落顺序断言（approve 请求表 → 姓名一致性确认段 → 历史字段段）；缺 400 语义或缺码值列表时对应 token 取 0。",
+      "exit": 0,
+      "pass": true
+    }
+  ]
+}
