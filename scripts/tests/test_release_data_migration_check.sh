@@ -35,7 +35,8 @@ git add . && git commit -qm base
 BASE="$(git rev-parse HEAD)"
 
 run_check() { # args...
-  bash "$CHECK" --repo "$REPO" --base "$BASE" --head HEAD --manifest "$WORK/manifest.md" "$@" 2>&1
+  bash "$CHECK" --repo "$REPO" --base "$BASE" --head HEAD \
+    --manifest "$WORK/manifest.md" --contract "$WORK/contract.yaml" "$@" 2>&1
 }
 
 # --- schema-only, no manifest -> PASS + WARN
@@ -89,6 +90,25 @@ backup
 ## 验证
 select 1
 MD
+cat > "$WORK/contract.yaml" <<'YAML'
+release: "test"
+schema_version: 2
+required_data_migrations: ["003_data"]
+data_changes:
+  - name: "003_data"
+    data_version: 1
+    checksum: "abc123"
+    type: data
+    migration_file: backend/database/migrations/003_data.up.sql
+    depends_on: []
+    execution:
+      mode: single
+      consistency_strategy: maintenance_window
+    verification: ["count matching"]
+    recovery:
+      strategy: forward_fix
+recalc_changes: []
+YAML
 out="$(run_check)"; rc=$?
 [ "$rc" = "1" ] && ok "manifest missing DML file FAIL" || bad "manifest missing file rc=$rc: $out"
 printf '%s\n' "$out" | grep -q 'E_DATA_MIGRATION_FILE_UNLISTED' && ok "reports unlisted file" || bad "missing E_DATA_MIGRATION_FILE_UNLISTED: $out"
@@ -122,6 +142,30 @@ pg_dump before；updated_at 快照
 ## 验证
 SELECT count(*) FROM base;
 MD
+rm -f "$WORK/contract.yaml"
+out="$(run_check)"; rc=$?
+[ "$rc" = "1" ] && ok "contract missing FAIL" || bad "contract missing rc=$rc: $out"
+printf '%s\n' "$out" | grep -q 'E_DATA_CONTRACT_MISSING' && ok "reports missing contract" || bad "missing E_DATA_CONTRACT_MISSING: $out"
+
+cat > "$WORK/contract.yaml" <<'YAML'
+release: "test"
+schema_version: 2
+required_data_migrations: ["003_data"]
+data_changes:
+  - name: "003_data"
+    data_version: 1
+    checksum: "abc123"
+    type: data
+    migration_file: backend/database/migrations/003_data.up.sql
+    depends_on: []
+    execution:
+      mode: single
+      consistency_strategy: maintenance_window
+    verification: ["count matching"]
+    recovery:
+      strategy: forward_fix
+recalc_changes: []
+YAML
 out="$(run_check)"; rc=$?
 [ "$rc" = "0" ] && ok "complete manifest PASS" || bad "complete manifest rc=$rc: $out"
 printf '%s\n' "$out" | grep -q 'RESULT: PASS' && ok "complete manifest RESULT PASS" || bad "complete manifest RESULT: $out"

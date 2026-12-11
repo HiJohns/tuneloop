@@ -10,26 +10,28 @@
 #
 # Usage:
 #   bash scripts/release-data-migration-check.sh [--base origin/main] [--head HEAD]
-#                                                [--manifest FILE] [--repo DIR]
-#                                                [--strict-schema] [--warn-only] [--json]
+#                                                [--manifest FILE] [--contract FILE]
+#                                                [--repo DIR] [--strict-schema]
+#                                                [--warn-only] [--json]
 #
 # Defaults:
 #   --base      origin/main
 #   --head      HEAD
 #   --manifest  docs/ops/releases/<VERSION>/data-migration.md (if VERSION exists)
+#   --contract  docs/ops/releases/<VERSION>/data-migrations.yaml (if VERSION exists)
 #
 # Rules:
 #   * no changed migrations                         -> PASS
 #   * schema-only changes, no manifest              -> PASS + WARN:SCHEMA_ONLY_NO_MANIFEST
 #     (``--strict-schema`` turns that warning into a failure)
-#   * any changed migration with DML                -> manifest REQUIRED; every DML
-#     file must be listed; required sections and the data-migration table must
-#     mention 影响行数 / 幂等 / 回滚 / 验证; ## 数据版本与步进 must record
-#     the target/current data version and stepwise plan
-#   * manifest exists but sections/files are missing -> FAIL
+#   * any changed migration with DML                -> YAML contract + Markdown
+#     manifest REQUIRED; every DML file must be listed; contract must carry
+#     required_data_migrations/data_changes (checksum/verification/recovery);
+#     manifest must carry 影响行数 / 幂等 / 回滚 / 验证 and ## 数据版本与步进
+#   * contract/manifest exists but keys/files are missing -> FAIL
 #
 # Output tokens: BASE / HEAD / VERSION / MIGRATION_FILES / SCHEMA_FILES /
-#                DML_FILES / MANIFEST / RESULT: PASS|WARN|FAIL
+#                DML_FILES / MANIFEST / CONTRACT / RESULT: PASS|WARN|FAIL
 # Exit codes: 0 pass (WARN also 0), 1 fail, 2 usage/infra error.
 # =============================================================================
 set -uo pipefail
@@ -41,6 +43,7 @@ cd "$REPO_ROOT" || { echo "ERROR: cannot enter repo root: $REPO_ROOT" >&2; exit 
 BASE="origin/main"
 HEAD_REF="HEAD"
 MANIFEST=""
+CONTRACT=""
 REPO_DIR=""
 STRICT_SCHEMA=0
 WARN_ONLY=0
@@ -56,6 +59,7 @@ while [ $# -gt 0 ]; do
     --base) BASE="${2:-}"; shift 2 || usage ;;
     --head) HEAD_REF="${2:-}"; shift 2 || usage ;;
     --manifest) MANIFEST="${2:-}"; shift 2 || usage ;;
+    --contract) CONTRACT="${2:-}"; shift 2 || usage ;;
     --repo) REPO_DIR="${2:-}"; shift 2 || usage ;;
     --strict-schema) STRICT_SCHEMA=1; shift ;;
     --warn-only) WARN_ONLY=1; shift ;;
@@ -85,6 +89,13 @@ if [ -z "$MANIFEST" ]; then
     MANIFEST="docs/ops/releases/_template/data-migration.md"
   fi
 fi
+if [ -z "$CONTRACT" ]; then
+  if [ -n "$VERSION" ]; then
+    CONTRACT="docs/ops/releases/$VERSION/data-migrations.yaml"
+  else
+    CONTRACT="docs/ops/releases/_template/data-migrations.yaml"
+  fi
+fi
 
 if ! git rev-parse --verify -q "$BASE^{commit}" >/dev/null; then
   echo "ERROR: base ref not found: $BASE (run git fetch first)" >&2
@@ -96,7 +107,7 @@ if ! git rev-parse --verify -q "$HEAD_REF^{commit}" >/dev/null; then
 fi
 
 export RDM_BASE="$BASE" RDM_HEAD="$HEAD_REF" RDM_MANIFEST="$MANIFEST" \
-  RDM_VERSION="$VERSION" RDM_STRICT_SCHEMA="$STRICT_SCHEMA" \
+  RDM_CONTRACT="$CONTRACT" RDM_VERSION="$VERSION" RDM_STRICT_SCHEMA="$STRICT_SCHEMA" \
   RDM_WARN_ONLY="$WARN_ONLY" RDM_JSON="$JSON"
 
 python3 - <<'PY'
@@ -106,9 +117,16 @@ import re
 import subprocess
 import sys
 
+try:
+    import yaml
+except ImportError:
+    print("ERROR: PyYAML is required for the data-migration contract (pip install pyyaml)", file=sys.stderr)
+    sys.exit(2)
+
 base = os.environ["RDM_BASE"]
 head = os.environ["RDM_HEAD"]
 manifest = os.environ["RDM_MANIFEST"]
+contract = os.environ["RDM_CONTRACT"]
 version = os.environ.get("RDM_VERSION", "")
 strict_schema = os.environ.get("RDM_STRICT_SCHEMA") == "1"
 warn_only = os.environ.get("RDM_WARN_ONLY") == "1"
@@ -160,6 +178,18 @@ manifest_text = ""
 if manifest_exists:
     manifest_text = open(manifest, encoding="utf-8").read()
 
+contract_exists = bool(contract) and os.path.isfile(contract)
+contract_data = None
+if contract_exists:
+    try:
+        contract_data = yaml.safe_load(open(contract, encoding="utf-8")) or {}
+        if not isinstance(contract_data, dict):
+            errors.append(f"E_DATA_CONTRACT_INVALID:{contract}:not-a-mapping")
+            contract_data = None
+    except Exception as exc:  # noqa: BLE001 - surface parser detail
+        errors.append(f"E_DATA_CONTRACT_INVALID:{contract}:{exc}")
+        contract_data = None
+
 REQUIRED_SECTIONS = ["## 变更清单", "## 数据版本与步进", "## 数据迁移", "## 重算", "## 预演", "## 回滚", "## 验证"]
 
 
@@ -198,6 +228,45 @@ if dml_files:
         for s in ("## 预演", "## 回滚", "## 验证"):
             if not nonempty(section(manifest_text, s)):
                 errors.append(f"E_DATA_MIGRATION_SECTION_EMPTY:{s}")
+
+    if not contract_exists:
+        errors.append(f"E_DATA_CONTRACT_MISSING:{contract}")
+    elif contract_data is not None:
+        for key in ("release", "schema_version", "required_data_migrations",
+                    "data_changes", "recalc_changes"):
+            if key not in contract_data:
+                errors.append(f"E_DATA_CONTRACT_KEY_MISSING:{key}")
+        required = contract_data.get("required_data_migrations") or []
+        changes = contract_data.get("data_changes") or []
+        if not isinstance(required, list) or not required:
+            errors.append("E_DATA_CONTRACT_REQUIRED_SET_EMPTY")
+        if not isinstance(changes, list) or not changes:
+            errors.append("E_DATA_CONTRACT_DATA_CHANGES_EMPTY")
+        valid_changes = [c for c in changes if isinstance(c, dict)]
+        change_names = {c.get("name") for c in valid_changes if c.get("name")}
+        for name in required:
+            if name not in change_names:
+                errors.append(f"E_DATA_CONTRACT_REQUIRED_NOT_DEFINED:{name}")
+        listed_files = {c.get("migration_file") for c in valid_changes if c.get("migration_file")}
+        for f in dml_files:
+            if f not in listed_files and os.path.basename(f) not in listed_files:
+                errors.append(f"E_DATA_CONTRACT_FILE_UNLISTED:{f}")
+        for c in valid_changes:
+            name = c.get("name") or "<unnamed>"
+            checksum = str(c.get("checksum") or "").strip()
+            if not checksum or checksum.startswith("<"):
+                errors.append(f"E_DATA_CONTRACT_CHECKSUM_MISSING:{name}")
+            if not isinstance(c.get("data_version"), int):
+                errors.append(f"E_DATA_CONTRACT_DATA_VERSION_MISSING:{name}")
+            verification = c.get("verification")
+            if not isinstance(verification, list) or not verification:
+                errors.append(f"E_DATA_CONTRACT_VERIFICATION_MISSING:{name}")
+            recovery = c.get("recovery") or {}
+            if not isinstance(recovery, dict) or not recovery.get("strategy"):
+                errors.append(f"E_DATA_CONTRACT_RECOVERY_MISSING:{name}")
+            execution = c.get("execution") or {}
+            if not isinstance(execution, dict) or not execution.get("consistency_strategy"):
+                errors.append(f"E_DATA_CONTRACT_CONSISTENCY_MISSING:{name}")
 else:
     if schema_files and not manifest_exists:
         msg = f"WARN:SCHEMA_ONLY_NO_MANIFEST:{manifest}"
@@ -226,6 +295,7 @@ payload = {
     "schema_files": schema_files,
     "dml_files": dml_files,
     "manifest": manifest if manifest_exists else None,
+    "contract": contract if contract_exists else None,
     "errors": errors,
     "warnings": warnings,
     "result": result,
@@ -241,6 +311,7 @@ else:
     print(f"SCHEMA_FILES={len(schema_files)}")
     print(f"DML_FILES={len(dml_files)}")
     print(f"MANIFEST={manifest if manifest_exists else 'missing'}")
+    print(f"CONTRACT={contract if contract_exists else 'missing'}")
     for msg in warnings:
         print(msg)
     for msg in errors:

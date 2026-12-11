@@ -107,8 +107,9 @@ docker exec <postgres> psql -U tuneloop_user -d tuneloop -c "SELECT version, dir
 journalctl -u beaconiam --since "5 min ago" --no-pager | grep MIGRATION
 # 明确无未执行迁移（如 tuneloop 的 --migrate-* flag 迁移要在 WorkingDirectory 下执行 + 重启服务）
 
-# 数据迁移静态门禁（有 DML 时必须有 docs/ops/releases/<VERSION>/data-migration.md）
-bash scripts/release-data-migration-check.sh --base origin/main --head HEAD
+# 数据迁移静态门禁（有 DML 时必须有 YAML 合同 + Markdown 清单）
+bash scripts/release-data-migration-check.sh --base origin/main --head HEAD \
+  --contract docs/ops/releases/$(cat VERSION)/data-migrations.yaml
 ```
 
 ### 3.5 上传目录隔离（预生产/生产不得互指）
@@ -128,17 +129,19 @@ readlink /opt/tuneloop/apps/tuneloop/uploads           # → /opt/uploads
 
 ### 4.0 数据迁移清单（强制）
 
-- [ ] 本次 diff 含 `backend/database/migrations/*.up.sql` 的 DML（`INSERT/UPDATE/DELETE/TRUNCATE/MERGE`）→ 已填写
-      `docs/ops/releases/<VERSION>/data-migration.md`（模板：`docs/ops/releases/_template/data-migration.md`，
-      规则：`docs/ops/release-data-migration.md`）
+- [ ] 本次 diff 含 `backend/database/migrations/*.up.sql` 的 DML（`INSERT/UPDATE/DELETE/TRUNCATE/MERGE`）或登记了 `data_changes` → 已填写
+      `docs/ops/releases/<VERSION>/data-migration.md`（人工说明）与
+      `data-migrations.yaml`（机器合同）（模板：`docs/ops/releases/_template/`，规则：`docs/ops/release-data-migration.md`）
 - [ ] 静态门禁 PASS：
-      `bash scripts/release-data-migration-check.sh --base origin/main --head HEAD`
+      `bash scripts/release-data-migration-check.sh --base origin/main --head HEAD --contract docs/ops/releases/$(cat VERSION)/data-migrations.yaml`
       （`RESULT: PASS`；`WARN` 需在发布记录说明）
+- [ ] 合同已登记 Required Set / `data_changes`（含 checksum、`data_version`、verification、recovery、`consistency_strategy`）
 - [ ] 清单已填写「目标数据版本 / 当前数据版本 / 步进表」（每步 `data_version`、验证、回滚）
-- [ ] 链外 backfill（`--migrate-*` / `scripts/migrate.sh` / `reconcile-user-cache.sh --apply` 等）已在清单列出，
-      并计划写 `data_migration_runs`（或等价 marker）
-- [ ] 迁移前已做 `pg_dump`/快照；生产快照副本预演已记录耗时/锁/行数
-- [ ] 发布后核对 `data_migration_runs`（应跑 = 已跑）且 `data_version` 达到目标值；服务启动校验通过
+- [ ] 链外 backfill（`--migrate-*` / `scripts/migrate.sh` / `reconcile-user-cache.sh --apply` 等）已在合同/清单列出，
+      并计划写 `data_migration_runs`（Phase 1）与 `data_migration_batches`（Phase 2）
+- [ ] 迁移前已做 `pg_dump`/快照；生产快照副本预演已记录耗时/锁/行数；PITR/RPO/RTO 已确认
+- [ ] 发布后核对 Required Set ⊆ Applied Set（checksum 一致）、`data_migration_runs` 与 `data_version` 水位；服务启动校验通过
+- [ ] 即使无数据迁移，也已生成本次 inventory（`schema_changes/data_changes=0/recalc_changes=0`）
 
 > 每次发版若含结构变化，复制本卡填入本次变更内容，预生产执行后粘贴结果到发布记录。
 

@@ -1,0 +1,38 @@
+# Release data-migration contract (machine-readable).
+# Copy to docs/ops/releases/<VERSION>/data-migrations.yaml and fill.
+# Markdown companion: data-migration.md (human review/evidence).
+release: "<VERSION>"
+release_id: "release-<VERSION>"
+schema_version: 0            # 发版包内最新 migration 编号
+
+# Required Set: 发布后必须全部 applied 的步骤（顺序仅展示，执行按 depends_on 拓扑序）
+required_data_migrations: []
+#  - step_name
+
+data_changes: []
+#  - name: step_name
+#    data_version: 1
+#    checksum: "<sha256: definition + executable artifact + params + build>"
+#    type: data              # schema | data | recalc
+#    migration_file: backend/database/migrations/XXXXXXXXXXX_xxx.up.sql
+#    depends_on: []
+#    execution:
+#      mode: single          # single | batch (batch Phase 2)
+#      consistency_strategy: maintenance_window
+#    compatibility:
+#      min_app_version: "<VERSION>"
+#      old_app_supported: false
+#    verification:
+#      - "<business invariant / row-count assertion>"
+#    recovery:
+#      strategy: forward_fix # forward_fix | reverse_sql | pitr
+#      compensation_required: true
+
+recalc_changes: []
+#  - name: settlement_recalc
+#    algorithm_version: "v2"
+#    policy_version: "<policy>"
+#    input_revision: "<snapshot/version>"
+#    calculation_run_id: "<run id>"
+#    strategy: read_time | backfill | legacy_marker
+#    correction_records: true|false

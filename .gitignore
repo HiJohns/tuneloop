@@ -63,6 +63,8 @@ releases/
 !docs/ops/releases/
 !docs/ops/releases/**/
 !docs/ops/releases/**/*.md
+!docs/ops/releases/**/*.yaml
+!docs/ops/releases/**/*.yml
 
 # Local git worktree checkouts (dev scratch)
 .worktree-*/
