@@ -5798,7 +5798,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | `name_consistency` | string | 一致性结论（`matched`） |
 | `reject_code` | string | 结构化驳回类型（仅 reject） |
 
-支持按 `reject_code` 过滤（`?reject_code=name_mismatch`）；非法过滤值 → `40002`（不静默返回空列表）。
+支持按 `reject_code` 过滤（`?reject_code=name_mismatch`）；过滤粒度为**被驳回的批次**（同一用户驳回后重新提交会产生多个批次，其他批次不得被该过滤命中）；非法过滤值 → `40002`（不静默返回空列表）。
 驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`，审核备注非空时追加 `（审核备注：<reason>）`。
 
 **订单接口买家核身状态（#1791 T3）**:

@@ -628,10 +628,16 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": rejectCodeRequiredMessage})
 			return
 		}
-		codeSub := db.Table("audit_logs").Select("resource_id::uuid").
+		// #3298 审计修复（Bug 1）：过滤必须精确到「被驳回的那一批次」。同一用户
+		// 可能有多批核身（驳回后重新提交），按用户（resource_id）过滤会把该用户
+		// 后续已通过批次 / 其他驳回类型的批次一并返回 → 历史结果错误。
+		// 快照 details.batch_id 即被驳回批次的 id；正则约束避免历史脏值触发
+		// uuid 转换错误（22P02），缺失 batch_id 的旧记录自然不命中。
+		codeSub := db.Table("audit_logs").Select("(details->>'batch_id')::uuid").
 			Where("resource_type = ? AND action = ?", "user", "face_review_reject").
-			Where("details->>'reject_code' = ?", rc)
-		q = q.Where("user_id IN (?)", codeSub)
+			Where("details->>'reject_code' = ?", rc).
+			Where("details->>'batch_id' ~ ?", "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+		q = q.Where("id IN (?)", codeSub)
 	}
 
 	var total int64

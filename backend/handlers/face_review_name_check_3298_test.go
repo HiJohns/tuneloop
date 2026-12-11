@@ -279,6 +279,11 @@ func TestFaceReviewNameCheck_HistoryFields_3298(t *testing.T) {
 
 // TestFaceReviewNameCheck_HistoryRejectCodeFilter_3298: reject_code 过滤命中/未命中；
 // 非法过滤值 → 400（不静默返回空）。
+//
+// #3298 审计 Bug 1 回归：过滤必须精确到「被驳回的那一批次」。同一用户可能有多批
+// 核身（驳回后重新提交），按用户过滤会把该用户后续已通过批次 / 其他驳回类型一并
+// 返回。这里构造同用户混合夹具：batchR 驳回 id_expired、batchR2 通过、batchR3
+// 驳回 selfie_mismatch —— 按用户过滤时 id_expired 命中 3 条（红），按批次过滤命中 1 条。
 func TestFaceReviewNameCheck_HistoryRejectCodeFilter_3298(t *testing.T) {
 	env, _ := newFrhEnv(t)
 
@@ -287,12 +292,34 @@ func TestFaceReviewNameCheck_HistoryRejectCodeFilter_3298(t *testing.T) {
 	})
 	require.Equal(t, http.StatusOK, code, body)
 
+	// 同一用户的第二批：重新提交后审核通过（history 也包含 approved 批次）。
+	conn := getTestDB(t)
+	batchApproved := uuid.NewString()
+	require.NoError(t, conn.Create(&models.FaceCaptureBatch{
+		ID: batchApproved, UserID: env.userR, Status: "pending", Kind: "registration", SubmittedAt: time.Now(),
+	}).Error)
+	code, body = frhCall(t, env.router, http.MethodPost, "/admin/face-review/"+batchApproved, map[string]interface{}{
+		"action": "approve", "name_matches_id_card": true,
+	})
+	require.Equal(t, http.StatusOK, code, body)
+
+	// 同一用户的第三批：另一种驳回类型（不得被 id_expired 过滤命中）。
+	batchOtherCode := uuid.NewString()
+	require.NoError(t, conn.Create(&models.FaceCaptureBatch{
+		ID: batchOtherCode, UserID: env.userR, Status: "pending", Kind: "registration", SubmittedAt: time.Now(),
+	}).Error)
+	code, body = frhCall(t, env.router, http.MethodPost, "/admin/face-review/"+batchOtherCode, map[string]interface{}{
+		"action": "reject", "reason": "自拍不符", "reject_code": "selfie_mismatch",
+	})
+	require.Equal(t, http.StatusOK, code, body)
+
 	var hit historyResp3298
 	code, body = frhCall(t, env.router, http.MethodGet, "/admin/face-review/history?reject_code=id_expired", nil)
 	require.Equal(t, http.StatusOK, code, body)
 	require.NoError(t, json.Unmarshal([]byte(body), &hit))
 	t.Logf("R3_HISTORY_FILTER_HITS=%d", len(hit.Data.List))
-	assert.Equal(t, 1, len(hit.Data.List))
+	assert.Equal(t, 1, len(hit.Data.List), "只返回被驳回的那一批次，不得包含同用户的已通过/其他驳回类型批次")
+	assert.Equal(t, 1, hit.Data.Total)
 	assert.Equal(t, env.batchR, hit.Data.List[0].BatchID)
 
 	var miss historyResp3298
@@ -301,6 +328,7 @@ func TestFaceReviewNameCheck_HistoryRejectCodeFilter_3298(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(body), &miss))
 	t.Logf("R3_HISTORY_FILTER_MISS=%d", len(miss.Data.List))
 	assert.Equal(t, 0, len(miss.Data.List))
+	assert.Equal(t, 0, miss.Data.Total)
 
 	code, body = frhCall(t, env.router, http.MethodGet, "/admin/face-review/history?reject_code=not_a_code", nil)
 	assert.Equal(t, http.StatusBadRequest, code, body)

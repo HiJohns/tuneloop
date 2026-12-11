@@ -217,6 +217,10 @@ export function FaceReviewApproveModal({ open, record, submitting, onSubmit, onC
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
               第二证件复审：请核对第二证件内容并指定类型（该批次不涉及姓名录入核对）。
             </Text>
+            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }} data-testid="second-doc-reported">
+              第二证件类型（用户自报{record && record.id_photo_other_type ? `：${record.id_photo_other_type}` : '：未选择'}；审核人可修正）
+              {record && record.id_photo_other_verified ? '（当前已认证，可修改类型）' : '（当前未认证）'}
+            </Text>
             <Select
               value={secondDocType || undefined}
               onChange={setSecondDocType}
