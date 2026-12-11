@@ -8140,6 +8140,14 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 - `40001`: 请求参数错误
 - `40900`: IAM 组织名称冲突
 
+**失败原子性（#3318）**：
+
+- 任何非 2xx（含 `50000`）都保证本次请求**没有**写入 `merchants` 行 —— 客户端不需要（也不应该）在 5xx 后假设"可能已创建"。
+- 本地写单元 = `users` 管理员镜像（`org_id`/`tenant_id`/`role`/`roles`/`status`）+ `merchants` 插入，同一事务提交：任一失败整体回滚，不会出现"商户行已落库 + 报失败"或"镜像已改 + 商户行不存在"。
+- IAM 侧（建组织 / bind / 角色模板分配）**不可回滚**（外部系统）：本地回滚后 IAM 可能已有同名组织、已入队 bind，重试依赖 IAM `name conflict` 补偿复用同名 `iam_org_id`。因此"首次失败 + 重试成功"是**受支持路径**（重试不会撞 `40002 商户名已存在`）。
+- 非错误出口保持原语义：`tenants` upsert 失败与 `initSystemRoles` 失败仍只 WARN，不改变响应码，也不回滚 `merchants` 行。
+- 前端在非 2xx 后应核对实际结果（列表/详情）再决定是否重试，不得把 5xx 直接当成"未创建"或"已创建"（#3319）。
+
 **IAM 关系角色（#2540 D4，Owner 2026-11-26 裁定）**: 商户管理员绑定商户组织的 **`OWNER`**（唯一权威映射 `toIAMRole("merchant_admin")`，见 10.18.7）。审批确认路径（`ConfirmationSession`，`action_type=merchant_admin`）同样绑定 `OWNER`，不得使用字面量 `"admin"`/`"ADMIN"`：beaconiam 的 `POST /organizations`（建网点）、角色模板定义、命名空间操作用均要求 `PermissionOwner`，绑定 `ADMIN` 会使商户创建者**无法再创建网点**。
 
 #### 12.3.2 商户列表
