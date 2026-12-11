@@ -1,4 +1,4 @@
-# build=1.0.24e9973526ce # commit=24e9973526ce43bb3f62a627147125d19666614d # dirty=false
+# build=1.0.aa73b960edfe # commit=aa73b960edfe637e9a3b645c4dbf32781c6ef889 # dirty=false
 R1_PRINT_P1=1
 R1_PRINT_NO_BUDGET=1
 R1_STREAM_RAW=1
@@ -9,6 +9,7 @@ R1_BUDGET_OK=1
 R1_STREAM_LOG=tmp/r1-stream.log
 R1_SLOWEST_PKG=tuneloop-backend/handlers
 R1_NONSTREAM_RAW=0
+R1_SUBSEC_SLOWEST=1
 R1_TIGHT_OK=0
 R1_TIGHT_WARN=1
 R1_BAD_TIMEOUT_EXIT=2

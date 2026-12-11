@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3338,
-  "build": "1.0.24e9973526ce",
-  "commit": "24e9973526ce43bb3f62a627147125d19666614d",
+  "build": "1.0.aa73b960edfe",
+  "commit": "aa73b960edfe637e9a3b645c4dbf32781c6ef889",
   "dirty": false,
   "plan_sha256": "77488e811307d50fac18469296819024e89e6d927828553d21f685cc48c10db1",
   "checks_applied": [
@@ -21,10 +21,10 @@
         "docs/evidence/3338/R1-gate-budget.txt"
       ],
       "assert": "exit 0；首行 provenance；桩 `go` 下真实 `scripts/gate.sh` 的 `--print` / `--stream` / 非 `--stream` 三种调用的 stdout 与退出码；预算 token 取自桩汇总行；紧预算告警；非法 `GATE_TIMEOUT` 的 fail-closed；末行 `RESULT: PASS`",
-      "actual": "R1_PRINT_P1=1; R1_PRINT_NO_BUDGET=1; R1_STREAM_RAW=1; R1_NONSTREAM_RAW=0; R1_EXIT_PROPAGATED=1; R1_SLOWEST_SEC=755; R1_MARGIN_PCT=41; R1_BUDGET_OK=1; R1_TIGHT_OK=0; R1_TIGHT_WARN=1; R1_BAD_TIMEOUT_EXIT=2; R1_SYNTAX=0",
+      "actual": "R1_PRINT_P1=1; R1_PRINT_NO_BUDGET=1; R1_STREAM_RAW=1; R1_NONSTREAM_RAW=0; R1_EXIT_PROPAGATED=1; R1_SLOWEST_SEC=755; R1_MARGIN_PCT=41; R1_BUDGET_OK=1; R1_TIGHT_OK=0; R1_TIGHT_WARN=1; R1_BAD_TIMEOUT_EXIT=2; R1_SYNTAX=0; R1_SUBSEC_SLOWEST=1",
       "expected": "`R1_PRINT_P1=1`、`R1_PRINT_NO_BUDGET=1`、`R1_STREAM_RAW=1`、`R1_NONSTREAM_RAW=0`、`R1_EXIT_PROPAGATED=1`、`R1_SLOWEST_SEC=755`、`R1_MARGIN_PCT=41`、`R1_BUDGET_OK=1`、`R1_TIGHT_OK=0`、`R1_TIGHT_WARN=1`、`R1_BAD_TIMEOUT_EXIT=2`、`R1_SYNTAX=0`",
       "negative": "去掉 `tee` → `R1_STREAM_RAW` 变 `0`；阈值放宽到 100 → `R1_TIGHT_OK` 变 `1`；非法 `GATE_TIMEOUT` 放行 → `R1_BAD_TIMEOUT_EXIT` 变 `0`；告警路径写成 `exit 1` → `R1_EXIT_PROPAGATED` 变 `0` 或紧用例退出码偏离桩值",
-      "negative_result": "已实测两条：在临时工作树把 `--stream` 的 `tee` 去掉后 `R1_STREAM_RAW=0`（runner 输出 `RESULT: FAIL`）；移除 `GATE_TIMEOUT` 折算校验后 `R1_BAD_TIMEOUT_EXIT=0`。两处临时改动均已 `git checkout` 还原，最终产物在 clean tree 上重新生成（`dirty=false`）。",
+      "negative_result": "已实测三条：在临时工作树把 `--stream` 的 `tee` 去掉后 `R1_STREAM_RAW=0`；移除 `GATE_TIMEOUT` 折算校验后 `R1_BAD_TIMEOUT_EXIT=0`；把桩耗时改成 0.9s 时旧实现输出 `SLOWEST_PKG=none`，修复后 `R1_SUBSEC_SLOWEST=1`（`SLOWEST_PKG=tuneloop-backend/handlers`、`SEC=0`）。临时改动均已 `git checkout` 还原，最终产物在 clean tree 上生成（`dirty=false`）。",
       "pass": true
     },
     {
