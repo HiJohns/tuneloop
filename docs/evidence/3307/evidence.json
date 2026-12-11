@@ -20,10 +20,10 @@
       "artifacts": [
         "docs/evidence/3307/R1-suite-green.txt"
       ],
-      "assert": "RDM_ASSERTIONS_FAILED=0 RDM_SUITE_RESULT=1 RDM_ASSERTIONS_PASSED=55",
-      "actual": "RDM_ASSERTIONS_PASSED=55; RDM_ASSERTIONS_FAILED=0; RDM_SUITE_RESULT=1 (17 legacy assertions + 38 boundary assertions = 55)",
-      "expected": "RDM_ASSERTIONS_PASSED=55 RDM_ASSERTIONS_FAILED=0 RDM_SUITE_RESULT=1",
-      "negative": "删除门禁的同名重复判定后，E1/E2 打印 FAIL 且 RDM_ASSERTIONS_FAILED 非 0（由 R2 的 DUPNAME 变异体实证：suite_rc=1）",
+      "assert": "exit 0；首行 provenance；RDM_ASSERTIONS_FAILED=0、RDM_SUITE_RESULT=1、RDM_ASSERTIONS_PASSED=<n>；末行 RESULT: PASS",
+      "actual": "RDM_ASSERTIONS_PASSED=55; RDM_ASSERTIONS_FAILED=0; RDM_SUITE_RESULT=1（17 条既有断言 + 38 条边界断言 = 55；末行 RESULT: PASS）",
+      "expected": "上述 token 取所列值（<n> 为本轮实际断言数，≥55）",
+      "negative": "删除门禁的同名重复判定后 E1/E2 打印 FAIL: 且 RDM_ASSERTIONS_FAILED 非 0（变异体实证见 R2）",
       "negative_result": "未触发：正向套件 55/55 PASS。反证见 R2——仅移除同名重复判定（DUPNAME 变异体）即令 RDM_ASSERTIONS_FAILED 从 0 变 2、套件 rc 从 0 变 1。",
       "pass": true,
       "owner": "dev"
@@ -35,10 +35,11 @@
       "artifacts": [
         "docs/evidence/3307/R2-mutation-red.txt"
       ],
-      "assert": "RDM_MUTANTS_EDITED=7 RDM_MUTANTS_DETECTED=7 RDM_MUT_DUPNAME_DETECTED=1 RDM_MUT_APPLIED_DETECTED=1 RDM_MUT_MIGVER_DETECTED=1 RDM_MUT_LIMITS_DETECTED=1 RDM_MUT_CYCLE_DETECTED=1 RDM_MUT_VERIF_FIELDS_DETECTED=1 RDM_MUT_VERIF_ASSERT_DETECTED=1",
-      "actual": "RDM_MUTANTS_EDITED=7; RDM_MUTANTS_DETECTED=7; 7 条 RDM_MUT_*_DETECTED 全为 1（变异体只落 tmp/verify-3307，未改仓库门禁；每个变异体的替换命中次数必须为 1，否则判 EDITED=0）",
-      "expected": "RDM_MUTANTS_EDITED=7 RDM_MUTANTS_DETECTED=7 RDM_MUT_DUPNAME_DETECTED=1 RDM_MUT_APPLIED_DETECTED=1 RDM_MUT_MIGVER_DETECTED=1 RDM_MUT_LIMITS_DETECTED=1 RDM_MUT_CYCLE_DETECTED=1 RDM_MUT_VERIF_FIELDS_DETECTED=1 RDM_MUT_VERIF_ASSERT_DETECTED=1",
-      "negative": "从套件删掉 dup-name-identical 用例 → RDM_MUT_DUPNAME_DETECTED 变 0、RDM_MUTANTS_DETECTED 小于 7",
+      "assert": "exit 0；首行 provenance；RDM_MUTANTS_EDITED=7、RDM_MUTANTS_DETECTED=7、RDM_MUT_DUPNAME_DETECTED=1、RDM_MUT_APPLIED_DETECTED=1、RDM_MUT_MIGVER_DETECTED=1、RDM_MUT_LIMITS_DETECTED=1、RDM_MUT_CYCLE_DETECTED=1、RDM_MUT_VERIF_FIELDS_DETECTED=1、RDM_MUT_VERIF_ASSERT_DETECTED=1；末行 RESULT: PASS",
+      "actual": "RDM_MUTANTS_EDITED=7; RDM_MUTANTS_DETECTED=7; 7 条 RDM_MUT_*_DETECTED 全为 1（变异体只在临时目录生成，未修改仓库门禁；每个变异体的原文替换命中次数必须为 1，否则判 EDITED=0）",
+      "expected": "上述 token 取所列值",
+      "negative": "从套件删掉 dup-name-identical 用例 → RDM_MUT_DUPNAME_DETECTED 变 0、RDM_MUTANTS_DETECTED < 7"
+      ,
       "negative_result": "未触发：DUPNAME 变异体下套件 rc=1（E1/E2 判红）。反证设计上，若套件缺该用例，变异体不会被捕到，DUPNAME_DETECTED 即为 0——检测值来自套件真实 rc，不是常量为 1 的字面量。",
       "pass": true,
       "owner": "dev"
@@ -50,9 +51,9 @@
       "artifacts": [
         "docs/evidence/3307/R3-go-shell-boundary.txt"
       ],
-      "assert": "RDM_BOUNDARY_GO_SHELL_DML_FILES=0 RDM_BOUNDARY_GO_SHELL_PASS=1 RDM_BOUNDARY_SQL_DML_FILES=1 RDM_BOUNDARY_SQL_FAIL=1 RDM_DOC_GUARANTEE_SCOPE=1 RDM_DOC_GO_SHELL_POLICY=1",
+      "assert": "exit 0；首行 provenance；RDM_BOUNDARY_GO_SHELL_DML_FILES=0、RDM_BOUNDARY_GO_SHELL_PASS=1、RDM_BOUNDARY_SQL_DML_FILES=1、RDM_BOUNDARY_SQL_FAIL=1、RDM_DOC_GUARANTEE_SCOPE=1、RDM_DOC_GO_SHELL_POLICY=1；末行 RESULT: PASS",
       "actual": "RDM_BOUNDARY_GO_SHELL_DML_FILES=0; RDM_BOUNDARY_GO_SHELL_PASS=1; RDM_BOUNDARY_SQL_DML_FILES=1; RDM_BOUNDARY_SQL_FAIL=1; RDM_DOC_GUARANTEE_SCOPE=1; RDM_DOC_GO_SHELL_POLICY=1（两个临时 git 仓库：仅 Go/Shell 改动 → DML_FILES=0 且 PASS；再追加 DML *.up.sql → DML_FILES=1 且 FAIL）",
-      "expected": "RDM_BOUNDARY_GO_SHELL_DML_FILES=0 RDM_BOUNDARY_GO_SHELL_PASS=1 RDM_BOUNDARY_SQL_DML_FILES=1 RDM_BOUNDARY_SQL_FAIL=1 RDM_DOC_GUARANTEE_SCOPE=1 RDM_DOC_GO_SHELL_POLICY=1",
+      "expected": "上述 token 取所列值",
       "negative": "仓库 A 追加一个 DML *.up.sql → RDM_BOUNDARY_GO_SHELL_DML_FILES 变 1（边界断言能分辨 SQL 与非 SQL）",
       "negative_result": "未触发：仓库 A 的 head 只有 backend/tools/backfill.go 与 scripts/backfill.sh（均含 UPDATE/DELETE 文本），门禁仍报 DML_FILES=0；同一场景追加 DML SQL 后立即变为 1 且 FAIL，说明 0 不是恒真读数。",
       "pass": true,
@@ -65,9 +66,9 @@
       "artifacts": [
         "docs/evidence/3307/R4-doc-sync.txt"
       ],
-      "assert": "RDM_DOC_94_CHECKED=7 RDM_DOC_94_DEFERRED=3 RDM_DOC_92_DUPLICATE_RULE=1 RDM_DOC_94_TEST_REF=1 RDM_DOC_94_SELFTEST=1",
+      "assert": "exit 0；首行 provenance；RDM_DOC_94_CHECKED=7、RDM_DOC_94_DEFERRED=3、RDM_DOC_92_DUPLICATE_RULE=1、RDM_DOC_94_TEST_REF=1、RDM_DOC_94_SELFTEST=1；末行 RESULT: PASS",
       "actual": "RDM_DOC_94_CHECKED=7; RDM_DOC_94_DEFERRED=3; RDM_DOC_92_DUPLICATE_RULE=1; RDM_DOC_94_TEST_REF=1; RDM_DOC_94_SELFTEST=1（副本删一个 [x] 后 §9.4 checked=6）",
-      "expected": "RDM_DOC_94_CHECKED=7 RDM_DOC_94_DEFERRED=3 RDM_DOC_92_DUPLICATE_RULE=1 RDM_DOC_94_TEST_REF=1 RDM_DOC_94_SELFTEST=1",
+      "expected": "上述 token 取所列值",
       "negative": "副本删一个 [x] 项 → 计数 6（selftest 记录的实测值），说明计数断言非恒真",
       "negative_result": "未触发：selftest 副本删掉一个已覆盖项后计数由 7 降为 6，断言按 6 判定，证明 §9.4 的计数来自真实文档结构而非常量。",
       "pass": true,
