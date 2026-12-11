@@ -5587,6 +5587,18 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 }
 ```
 
+**收货地址落库（#3313）**: 请求体里的 `address`（`province` / `city` / `district` / `detail` / `postal_code`）随表单存进 `registration_sessions.form_data`，并在**支付回调建户**（或 `rebind` 恢复）的同一事务内写入 `user_addresses`（`completeRegistrationFromSession`）。口径：
+
+| 维度 | 规则 |
+|------|------|
+| 取值 | `recipient_name` = 表单 `name`（空则回退本地用户 `name`）；`phone` = 表单 `phone`（空则回退本地用户 `phone`）；其余字段来自 `address` 子对象原值 |
+| 必填 | 与 `POST /api/user/addresses` 同一谓词（`addressRequiredFields`）：`province` / `city` / `detail` 缺失即**不建行**、不报错（`district` 可空；选填项） |
+| 去重 | `user_id + recipient_name + phone + detail`（与 `CreateAddress` 的 40900 判定一致），命中即跳过；回调重放不产生重复行 |
+| 默认 | `is_default = true` 当且仅当该用户当前没有任何地址；已有地址时新行非默认，且不改写既有行 |
+| 失败 | 地址写库失败**不得**阻断已支付建户：`SAVEPOINT` 隔离后回滚，会话仍置 `completed`；失败写入审计 `audit_logs.action = registration_address_persist_failed`（禁止静默吞错） |
+
+> H5 旧注册页仍走 `POST /api/auth/register` 成功后的独立 `POST /api/user/addresses`（保存失败会弹窗提示，不再静默）；两条路径的差异登记在 `docs/cases/h5-weapp-differences.md`。
+
 ---
 
 **接口**: `POST /api/auth/registration-sessions/:id/id-photo`
