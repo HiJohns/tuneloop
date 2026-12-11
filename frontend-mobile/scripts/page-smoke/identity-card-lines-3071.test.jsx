@@ -58,7 +58,6 @@ vi.mock('../../src/platform/init', () => ({
 }))
 
 vi.mock('../../src/components/AddressManager', () => ({ default: () => null }))
-vi.mock('../../src/components/IntroLetterUploader', () => ({ default: () => null }))
 vi.mock('../../src/components/IdPhotoUploader', () => ({
   default: (props) => <div data-testid={`uploader-${props.side}`} />,
 }))

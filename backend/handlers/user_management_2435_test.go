@@ -1,6 +1,7 @@
 package handlers
 
-// #2435: PC user-management "has second-doc photo but type unset" filter.
+// #3162 翻转（原 #2435）：`?second_doc_type=unset` 筛选随类型退役删除 ——
+// 参数被忽略，列表按其它条件返回全部匹配行。
 
 import (
 	"encoding/json"
@@ -54,9 +55,10 @@ func TestUserManagement_SecondDocUnsetFilter_2435(t *testing.T) {
 			ids = append(ids, id)
 		}
 	}
+	// 参数无效果：三类账号都返回（不再按「有照片无类型」过滤）。
 	assert.Contains(t, ids, photoNoType)
-	assert.NotContains(t, ids, photoWithType)
-	assert.NotContains(t, ids, noPhoto)
+	assert.Contains(t, ids, photoWithType)
+	assert.Contains(t, ids, noPhoto)
 }
 
 func strPtr2435(s string) *string { return &s }
