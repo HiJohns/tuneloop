@@ -741,9 +741,15 @@ run_r5() {
   # 只读查询：一条 SQL 返回全部核对项（不写任何数据）
   ssh -o ConnectTimeout=20 -o BatchMode=yes "$ssh_target" 'bash -s' > "$live_log" 2>"$WORK/r5-live.err" <<REMOTE
 set -uo pipefail
-container="\$(docker ps --format '{{.Names}}' | grep -i postgres | head -1)"
+container=""
+for candidate in \$(docker ps --format '{{.Names}}' | grep -i postgres); do
+  if docker exec "\$candidate" psql -U tuneloop_user -d ${PREPROD_DB} -Atc 'SELECT 1' >/dev/null 2>&1; then
+    container="\$candidate"
+    break
+  fi
+done
 if [ -z "\$container" ]; then
-  echo "ERROR: postgres container not found"
+  echo "ERROR: postgres container serving ${PREPROD_DB} not found"
   exit 3
 fi
 echo "CONTAINER=\$container"
