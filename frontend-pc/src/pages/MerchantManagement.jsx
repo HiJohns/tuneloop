@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { Card, Table, Button, Form, Input, Select, Switch, message, Space, Popconfirm, Tag, InputNumber, Tabs, Descriptions, Empty } from 'antd';
+import { Alert, Card, Table, Button, Form, Input, Select, Switch, message, Space, Popconfirm, Tag, InputNumber, Tabs, Descriptions, Empty } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import api from '../services/api';
 import { formatBeijingDate } from '../utils/date';
@@ -10,6 +10,14 @@ import FormConflictAlert from '../components/FormConflictAlert';
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
 import { isBusinessSuccess } from '../utils/responseCodes';
 import { pendingActivationNotice } from '../utils/deferredRoles';
+// #3319：创建失败 ≠ 未创建。失败后先 best-effort 核对服务端结果，命中同名则给
+// 「已创建 + 查看该商户」，核对失败且原失败为传输层/5xx 则给「结果未知 + 刷新列表核对」。
+import {
+  findCreatedMerchant,
+  createFailureNotice,
+  isAmbiguousCreateFailure,
+  MERCHANT_PAGE_SIZE,
+} from '../utils/createOutcome';
 
 // #2489 Rev.9 D9：列表视图（删除这类无输入可改的动作）不做常驻提示，
 // 用停留 30 秒的 toast 呈现；表单/弹窗仍用 FormConflictAlert 常驻。
@@ -42,6 +50,9 @@ const MerchantManagement = () => {
   // 409 语义由后端（#2459 IAM 优先 + namespace 唯一）决定，本页只消费共享判定，不自写 code 白名单。
   const [formConflict, setFormConflict] = useState('');
   const [settlementConflict, setSettlementConflict] = useState('');
+  // #3319：创建失败后的结果核对结论（null | { status, text, merchantId }）。
+  // 页面级持久提示，跨 viewMode 常驻（表单视图会接管列表区，用户原本看不到列表）。
+  const [createOutcome, setCreateOutcome] = useState(null);
 
   useEffect(() => {
     fetchMerchants();
@@ -77,18 +88,99 @@ const MerchantManagement = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, location.pathname, location.search]);
 
-  const fetchMerchants = async () => {
+  const fetchMerchants = async (opts = {}) => {
+    // #3319 D5：opts.page / opts.pageSize 显式覆盖当前分页（结果核对固定 page=1）；
+    // 既有 useEffect([page, pageSize]) 调用点行为不变。返回 list 供核对/恢复入口复用，
+    // 失败返回 null（不抛错）。
+    const targetPage = opts.page ?? page;
+    const targetPageSize = opts.pageSize ?? pageSize;
     setLoading(true);
     try {
-      const response = await api.get('/merchants', { params: { page, pageSize } });
-      setMerchants(response.data.list || []);
-      setTotal(response.data.total || 0); // #2154
+      const response = await api.get('/merchants', { params: { page: targetPage, pageSize: targetPageSize } });
+      const list = response?.data?.list || [];
+      setMerchants(list);
+      setTotal(response?.data?.total || 0); // #2154
+      return list;
     } catch (error) {
       message.error('获取商户列表失败');
       console.error('Fetch error:', error);
+      return null;
     } finally {
       setLoading(false);
     }
+  };
+
+  // #3319：best-effort 核对「上一次提交是否其实已创建」。永不抛错。
+  const reconcileCreatedMerchant = async (submittedName) => {
+    try {
+      const response = await api.get('/merchants', { params: { page: 1, pageSize: MERCHANT_PAGE_SIZE } });
+      if (!isBusinessSuccess(response)) return { found: null, reconcileFailed: true };
+      return { found: findCreatedMerchant(response?.data?.list, submittedName), reconcileFailed: false };
+    } catch (error) {
+      // 红线：核对失败不得静默吞错——留痕后降级为「核对失败」，由调用方决定提示形态。
+      console.error('Reconcile error:', error);
+      return { found: null, reconcileFailed: true };
+    }
+  };
+
+  // #3319：失败处理的唯一入口（编辑路径零行为变化，创建路径先核对再提示）。
+  const reportSubmitFailure = async ({ values, failureText, ambiguous, error, asConflict }) => {
+    // 与 handleSubmit 选 POST/PUT 的谓词同一口径：只有「编辑模式且有目标商户」才算编辑。
+    const isEditMode = formMode === 'edit' && Boolean(editingMerchant);
+    if (isEditMode) {
+      if (asConflict) setFormConflict(failureText);
+      else message.error(failureText);
+      return;
+    }
+
+    const { found, reconcileFailed } = await reconcileCreatedMerchant(values?.name);
+    if (found) {
+      await fetchMerchants({ page: 1 });
+    }
+
+    const notice = createFailureNotice({
+      found,
+      reconcileFailed,
+      ambiguous,
+      error,
+      fallback: failureText,
+      failureText,
+    });
+    if (notice.status === 'failed') {
+      if (asConflict) setFormConflict(notice.text);
+      else message.error(notice.text);
+      return;
+    }
+    // 结果已判定（created / unknown）：撤掉「商户名已存在」这类旧文案，改挂页面级持久提示。
+    setFormConflict('');
+    setCreateOutcome(notice);
+  };
+
+  // #3319 D8：恢复入口不做自动跳转——命中后刷新列表并进入该商户详情，由用户点击触发。
+  const openCreatedMerchant = async () => {
+    const outcome = createOutcome;
+    setCreateOutcome(null);
+    const list = await fetchMerchants({ page: 1 });
+    setPage(1);
+    const target = outcome?.merchantId && Array.isArray(list)
+      ? list.find((item) => String(item?.id) === outcome.merchantId)
+      : null;
+    if (target) {
+      setSelectedMerchant(target);
+      setViewMode('detail');
+      navigate('/merchants/' + target.id);
+      return;
+    }
+    setViewMode('detail');
+    navigate('/merchants');
+  };
+
+  const openMerchantListForCheck = async () => {
+    setCreateOutcome(null);
+    await fetchMerchants({ page: 1 });
+    setPage(1);
+    setViewMode('detail');
+    navigate('/merchants');
   };
 
   const handleCreate = () => {
@@ -183,20 +275,24 @@ const MerchantManagement = () => {
   const handleSubmit = async (values) => {
     setSaving(true);
     setFormConflict(''); // #2489 D8：提交开始即清空陈旧冲突提示
+    setCreateOutcome(null); // #3319：新一轮提交清空上一轮的结果核对结论
     try {
       // #2489 R6 CODE_FIRST：传输层（#2563 services/apiError.js）对 409 返回对象，
       // 不判 code 会直接落到下方 message.success —— 即「假成功」。
-      const resp = formMode === 'edit' && editingMerchant
+      // #3319：编辑判定与 reportSubmitFailure 早退共用同一谓词。
+      const isEditMode = formMode === 'edit' && Boolean(editingMerchant);
+      const resp = isEditMode
         ? await api.put(`/merchants/${editingMerchant.id}`, values)
         : await api.post('/merchants', values);
       // #2841 D2：成功码判定收敛到单一谓词（创建类端点返回 20100，查询/更新 20000）。
       if (!isBusinessSuccess(resp)) {
-        if (isBusinessCorrectableConflict(resp)) {
-          // #2489：商户重名等 409 业务冲突改为表单内持久提示（语义以 #2459 为准）。
-          setFormConflict(conflictText(resp, '操作失败，请调整后重试'))
-        } else {
-          message.error(resp?.message || '操作失败')
-        }
+        // #3319：服务端已应答（非成功码）——结果确定，但仍需核对是否已落库
+        // （40002 重名可能是上一次提交实际成功所致）。
+        const asConflict = isBusinessCorrectableConflict(resp);
+        const failureText = asConflict
+          ? conflictText(resp, '操作失败，请调整后重试')
+          : (resp?.message || '操作失败');
+        await reportSubmitFailure({ values, failureText, ambiguous: false, error: null, asConflict });
         return;
       }
       message.success(formMode === 'edit' && editingMerchant ? '商户更新成功' : '商户创建成功');
@@ -209,12 +305,19 @@ const MerchantManagement = () => {
       navigate('/merchants');
     } catch (error) {
       // #2489 Round 9：400/403/5xx 为抛出的 ApiError（code/message/data 挂在 error 上，无 response）。
-      if (isBusinessCorrectableConflict(error)) {
-        // #2489：商户重名等 409 业务冲突改为表单内持久提示（语义以 #2459 为准）。
-        setFormConflict(conflictText(error, '操作失败，请调整后重试'))
-      } else {
-        message.error(userFacingErrorMessage(error, '操作失败'))
-      }
+      // #3319：传输层失败（断网/中断/响应丢失）不等于未创建——ambiguous 形态由
+      // isAmbiguousCreateFailure 判定，先核对服务端结果再决定提示。
+      const correctable = isBusinessCorrectableConflict(error);
+      const failureText = correctable
+        ? conflictText(error, '操作失败，请调整后重试')
+        : userFacingErrorMessage(error, '操作失败');
+      await reportSubmitFailure({
+        values,
+        failureText,
+        ambiguous: isAmbiguousCreateFailure(error),
+        error,
+        asConflict: correctable,
+      });
     } finally {
       setSaving(false);
     }
@@ -461,6 +564,20 @@ const MerchantManagement = () => {
 
   return (
     <div style={{ padding: 24 }}>
+      {/* #3319：页面级持久提示（跨 viewMode 常驻）。表单视图会接管列表区，
+          失败后用户原本既看不到列表，也无从判断是否已创建。 */}
+      {createOutcome && (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="merchant-create-outcome"
+          style={{ marginBottom: 16 }}
+          message={createOutcome.text}
+          action={createOutcome.status === 'created'
+            ? <Button size="small" onClick={openCreatedMerchant}>查看该商户</Button>
+            : <Button size="small" onClick={openMerchantListForCheck}>刷新列表核对</Button>}
+        />
+      )}
       <Card
         title="商户管理"
         extra={

@@ -3445,6 +3445,12 @@ const handleSyncUsersFromIAM = async () => {
       - `data.deferred_roles` 非空（pending 管理员角色顺延）→ `message.info`「已添加，激活后自动分配权限」（`pendingActivationNotice` 单一来源，不得用 warning/error，页面不得自解析 `deferred_roles`）；
       - `409`/`40900`（商户名重名等）→ 表单内 `FormConflictAlert` 持久提示（`setFormConflict`），不得变成成功提示；
       - 同页 `handleDelete`（DELETE）与 `saveSettlement`（PUT）成功码恒 `20000`，不使用该谓词（#2841 D5）。
+      - **失败后结果核对（#3319）**：创建失败 ≠ 未创建（响应可能在传输中断丢失，或 5xx 在落库后发生）——
+        - 失败（非成功码 / `catch`）后先 best-effort 核对 `GET /api/merchants?page=1&pageSize=20`（新行按 `created_at DESC` 落在第 1 页顶部）；
+        - 命中同名（`trim` + 大小写不敏感 + **完全**匹配，唯一 owner `frontend-pc/src/utils/createOutcome.js` 的 `findCreatedMerchant`）→ 页面级持久提示「系统内已存在同名商户（上次提交已生效），请勿重复提交」+ 按钮「查看该商户」（刷新第 1 页并进入该商户详情）；
+        - 核对失败且原失败为传输层/5xx（`isAmbiguousCreateFailure`）→ 持久提示「提交结果未知（请求中断），请刷新列表确认是否已创建，避免重复提交」+ 按钮「刷新列表核对」（刷新第 1 页并回到列表视图）；
+        - 未命中 / 明确 4xx / 编辑路径 → 既有 `userFacingErrorMessage` / `conflictText` 口径不变；编辑路径**不**核对，保持 #2700 catch 语义；
+        - 判定优先级 `created > unknown > 既有文案` 的单一出口是 `createFailureNotice`，页面不得自写优先级；持久提示节点跨 `viewMode` 常驻（表单视图接管列表区，否则用户看不到结果）。
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
   - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）
