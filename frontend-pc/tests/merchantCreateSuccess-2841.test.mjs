@@ -8,6 +8,8 @@
 // 输出 token（供 scripts/verify-2841.sh r2 断言）：
 //   WIRING_SUCCESS_GUARD=1 WIRING_INFO_NOTICE=1 WIRING_CONFLICT_KEPT=1
 //   WIRING_SINGLE_SOURCE=1 WIRING_NAIVE_OLD_FORM_RED=1
+// #3319 Rev 2 追加负例 token：WIRING_DELEGATE_NO_FORM_CONFLICT_RED=1
+// （conflictKept 判据随 #3319 翻转：锚点从 handleSubmit 字面量下沉到 reportSubmitFailure）
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -18,6 +20,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const PAGE = readFileSync(join(here, '../src/pages/MerchantManagement.jsx'), 'utf8')
 
 const SUBMIT_ANCHOR = 'const handleSubmit = async (values) => {'
+const REPORT_ANCHOR = 'const reportSubmitFailure = async ({'
 const OLD_JUDGE = 'resp.code !== 20000'
 
 // handleSubmitSubmit：截取 handleSubmit 函数体（到下一个顶层 `};` 为止）。
@@ -29,6 +32,15 @@ function sliceHandleSubmit(src) {
   return src.slice(start, end)
 }
 
+// sliceReport：#3319 起创建失败处理收敛到 reportSubmitFailure（唯一入口）。
+// 该函数不存在 → 返回空串，冲突落点判据随之判红（可证伪）。
+function sliceReport(src) {
+  const start = src.indexOf(REPORT_ANCHOR)
+  if (start === -1) return ''
+  const end = src.indexOf('\n  };', start)
+  return end === -1 ? '' : src.slice(start, end)
+}
+
 // evaluateWiring：对任意源码求值同一组接线条件（真实页面与旧形态共用）。
 export function evaluateWiring(src) {
   const submit = sliceHandleSubmit(src)
@@ -38,9 +50,17 @@ export function evaluateWiring(src) {
   const infoAt = noticeAt === -1 ? -1 : submit.indexOf('message.info(', noticeAt)
   const infoNotice = noticeAt !== -1 && infoAt !== -1 && infoAt - noticeAt <= 200
 
+  // #3319（Rev 2 / A1 翻转）：40002/409 的持久冲突提示落点由 handleSubmit 的
+  // 字面量 `setFormConflict(conflictText(` 下沉到 reportSubmitFailure：
+  //   1) `!isBusinessSuccess(resp)` 之后必须委托 reportSubmitFailure（唯一入口）；
+  //   2) 该函数内「编辑早退」与「failed 分支」仍必须写表单内持久提示。
   const conflictAnchor = submit.indexOf('!isBusinessSuccess(resp)')
-  const conflictKept = conflictAnchor !== -1 &&
-    submit.slice(conflictAnchor).includes('setFormConflict(conflictText(')
+  const delegated = conflictAnchor !== -1 &&
+    submit.slice(conflictAnchor).includes('await reportSubmitFailure(')
+  const report = sliceReport(src)
+  const conflictKept = delegated &&
+    report.includes('setFormConflict(failureText)') &&
+    report.includes('setFormConflict(notice.text)')
 
   const singleSource = !src.includes('deferred_roles')
 
@@ -51,7 +71,7 @@ test('real page wiring: all guards green', () => {
   const wiring = evaluateWiring(PAGE)
   assert.equal(wiring.successGuard, true, 'handleSubmit 必须用 isBusinessSuccess(resp) 且不得残留 code !== 20000')
   assert.equal(wiring.infoNotice, true, '成功路径必须消费 pendingActivationNotice → message.info')
-  assert.equal(wiring.conflictKept, true, '409 分支必须保留 setFormConflict(conflictText(')
+  assert.equal(wiring.conflictKept, true, '409/40002 分支必须委托 reportSubmitFailure，且 failed/编辑早退仍写表单内持久提示')
   assert.equal(wiring.singleSource, true, '页面不得出现 deferred_roles 字面量（#2801 D2 单源）')
 
   console.log('WIRING_SUCCESS_GUARD=1')
@@ -77,6 +97,39 @@ test('synthetic old form (code !== 20000, no info notice) is rejected by the sam
   assert.equal(wiring.infoNotice, false, '旧形态必须被判红（infoNotice）')
   assert.equal(wiring.conflictKept, false, '旧形态必须被判红（conflictKept：不在 !isBusinessSuccess 分支内）')
   console.log('WIRING_NAIVE_OLD_FORM_RED=1')
+})
+
+test('delegated but no in-form conflict notice is rejected (Rev 2 / A2)', () => {
+  // 负例 D：已经委托 reportSubmitFailure，但 failed / 编辑早退分支只弹 toast、
+  // 不写 setFormConflict → 40002/409 不再有表单内持久提示，必须判红。
+  const delegatedNoConflict = `
+  const reportSubmitFailure = async ({ values, failureText, asConflict }) => {
+    const isEditMode = formMode === 'edit' && Boolean(editingMerchant);
+    if (isEditMode) {
+      message.error(failureText);
+      return;
+    }
+    const { found, reconcileFailed } = await reconcileCreatedMerchant(values?.name);
+    const notice = createFailureNotice({ found, reconcileFailed, failureText });
+    if (notice.status === 'failed') {
+      message.error(notice.text);
+      return;
+    }
+    setCreateOutcome(notice);
+  };
+
+  const handleSubmit = async (values) => {
+    const resp = await api.post('/merchants', values);
+    if (!isBusinessSuccess(resp)) {
+      await reportSubmitFailure({ values, failureText: resp?.message || '操作失败' });
+      return;
+    }
+    message.success('商户创建成功');
+  };
+`
+  const wiring = evaluateWiring(delegatedNoConflict)
+  assert.equal(wiring.conflictKept, false, '委托了但没有表单内冲突提示必须判红（conflictKept）')
+  console.log('WIRING_DELEGATE_NO_FORM_CONFLICT_RED=1')
 })
 
 test('page keeps the delete/settlement success predicates untouched (D5)', () => {
