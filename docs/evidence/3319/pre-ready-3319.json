@@ -1,16 +1,16 @@
 {
   "issue": 3319,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3319/tmp/pre-ready-3319.2AAqmU/plan.md",
-  "plan_sha256": "1ece7fd8f9048507fa7fbf87e6916c97efb235c6de54e63cb964a30511797470",
-  "config_sha": "48ea79f9650f29bc8ae5a71aebdbfebda5a25114",
+  "plan": "docs/evidence/3319/plan.md",
+  "plan_sha256": "e8b6ae2f5bdf1539b32dad4ac9360ea28cabd91dd86c3e23bb02f4d5c16254d2",
+  "config_sha": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
   "provenance": {
-    "build": "1.0.b8112093076e",
-    "commit": "b8112093076e260969744f507a998a9fa8e6a819",
+    "build": "1.0.ddb9273489c6",
+    "commit": "ddb9273489c6a7b24aa5dc56e3da52ea935501f7",
     "dirty": false
   },
   "summary": "tmp/work-summary-3319.md",
-  "timestamp": "20261211-203808",
+  "timestamp": "20261211-142828",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 2 affected command(s) passed"
+      "detail": "all 3 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=48ea79f9650f29bc8ae5a71aebdbfebda5a25114"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac"
     },
     {
       "id": "P15",
@@ -65,7 +65,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 015faba is an ancestor of HEAD"
+      "detail": "claim-time base f9dc6ca is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -115,7 +115,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3319; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3319"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3319; worktree guard: PASS isolated worktree=/home/coder/tmp/opencode/tuneloop/wt-3319"
     },
     {
       "id": "P13",
