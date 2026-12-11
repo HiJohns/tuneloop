@@ -103,6 +103,24 @@ trap cleanup EXIT
 
 emit() { verify_lib_emit "$1=$2" || echo "EMIT_FAILED:$1" >&2; }
 
+# 证据产物自身（docs/evidence/<issue>/）不计入 dirty：它们由本脚本生成/覆盖，
+# 其余 tracked 改动才算「树不干净」（与 scripts/verify-3042.sh 同口径）。
+dirty_flag() {
+  if [ -z "$(git status --porcelain --untracked-files=no -- . ":(exclude)docs/evidence/$ISSUE" 2>/dev/null)" ]; then
+    printf 'false\n'
+  else
+    printf 'true\n'
+  fi
+}
+
+# prov — 首行 provenance（build/commit/dirty），commit 固定为 FIX_REF。
+prov() {
+  local sha short
+  sha="$(git rev-parse "${FIX_REF:-HEAD}")" || return 2
+  short="$(git rev-parse --short=12 "$sha")"
+  printf '# build=1.0.%s # commit=%s # dirty=%s\n' "$short" "$sha" "$(dirty_flag)"
+}
+
 # token_of <log> <NAME> [default] — 从日志取 NAME=<int>（取最后一条）
 token_of() {
   local log="$1" name="$2" def="${3:--}" val
@@ -412,7 +430,7 @@ run_r7() {
 # main：先落盘 artifact 本体（含 provenance），再按合同对账追加 RESULT 行。
 # ---------------------------------------------------------------------------
 run_body() {
-  if ! verify_lib_provenance "$ISSUE"; then
+  if ! prov; then
     echo "ERROR: provenance failed (FIX_REF=$FIX_REF)" >&2
     printf 'ERROR=provenance_failed\n'
     verify_lib_result fail
