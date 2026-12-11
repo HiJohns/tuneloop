@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "issue": 3320,
+  "build": "1.0.fde576c81d59",
+  "commit": "fde576c81d59113a606c7f847f536cd17cfad169",
+  "dirty": false,
+  "plan_sha256": "1b1adc8b56441634366e00c7ed44e7fc904582812793f3bd245fad0beeb237fa",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3320.sh r1 > docs/evidence/3320/R1-inventory.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3320/R1-inventory.txt"
+      ],
+      "assert": "exit 0 且 token 全为期望值",
+      "actual": "INV_CANDIDATE_SESSIONS=4; INV_CANDIDATE_USERS=3; INV_COLLAPSED=1; INV_SKIPPED_HAS_ADDRESS=1; INV_SKIPPED_NO_ADDRESS=1; INV_SKIPPED_INCOMPLETE_ADDRESS=1; INV_SKIPPED_INCOMPLETE_CONTACT=1; INV_SKIPPED_NO_LOCAL_USER=1; INV_NOT_COMPLETED=1; INV_DB_WRITES=0; INV_RAW_PHONE_LEAK=0; INV_SAMPLE_ROWS=3; fixture: 5 users / 10 sessions; damaged-input control (jsonb string / array address / numeric province) degrades to skip buckets with candidates unchanged (4 sessions / 3 users)",
+      "expected": "INV_CANDIDATE_SESSIONS=4 INV_CANDIDATE_USERS=3 INV_COLLAPSED=1 INV_SKIPPED_HAS_ADDRESS=1 INV_SKIPPED_NO_ADDRESS=1 INV_SKIPPED_INCOMPLETE_ADDRESS=1 INV_SKIPPED_INCOMPLETE_CONTACT=1 INV_SKIPPED_NO_LOCAL_USER=1 INV_NOT_COMPLETED=1 INV_DB_WRITES=0 INV_RAW_PHONE_LEAK=0 INV_SAMPLE_ROWS=3",
+      "negative": "把已有地址用户计入候选、把悬空用户当候选、样本输出完整手机号 → 对应 token 变为 0 或 1 等非期望值",
+      "negative_result": "未触发：9 类 fixture 各自只落一个桶（候选 4 会话/3 用户、塌缩 1、五类跳过各 1、未完成 1），把已有地址用户计入候选会让 INV_CANDIDATE_USERS 变 4、把悬空用户当候选会让 INV_SKIPPED_NO_LOCAL_USER 变 0；样本 phone 全部为前 3 位 + `****`，11 位连续数字计数为 0；损坏 form_data 的三条用例只增加跳过计数，候选数保持 4/3（不会崩库、不会误修）。",
+      "pass": true,
+      "owner": "dev"
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3320.sh r2 > docs/evidence/3320/R2-apply.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3320/R2-apply.txt"
+      ],
+      "assert": "exit 0 且 token 全为期望值",
+      "actual": "APPLY_INSERTED=3; APPLY_DEFAULT_TRUE=3; APPLY_FIELDS_MATCH=3; APPLY_EXISTING_UNCHANGED=1; APPLY_AUDIT_ROWS=3; APPLY_BATCH_ID_PRESENT=1; APPLY_DB_WRITES=3; total address rows 4; the pre-existing row of the skipped user keeps id/name/phone/district/is_default",
+      "expected": "APPLY_INSERTED=3 APPLY_DEFAULT_TRUE=3 APPLY_FIELDS_MATCH=3 APPLY_EXISTING_UNCHANGED=1 APPLY_AUDIT_ROWS=3 APPLY_BATCH_ID_PRESENT=1 APPLY_DB_WRITES=3",
+      "negative": "`is_default` 恒 false → APPLY_DEFAULT_TRUE=0；未按会话最新一条收敛 → APPLY_INSERTED 变 4；不写审计 → APPLY_AUDIT_ROWS=0",
+      "negative_result": "未触发：字段比对由会话重新推导（含 users 缓存回退），若 is_default 恒 false 则 APPLY_DEFAULT_TRUE 变 0；若未按「每用户最新一条」收敛则 APPLY_INSERTED 变 4；若未写审计则 APPLY_AUDIT_ROWS 变 0；实测 3 行全部字段一致、默认标记 3、审计 3 行、既有行 id/name/phone/district/is_default 不变。",
+      "pass": true,
+      "owner": "dev"
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3320.sh r3 > docs/evidence/3320/R3-idempotent.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3320/R3-idempotent.txt"
+      ],
+      "assert": "exit 0 且 token 全为期望值",
+      "actual": "RERUN_INSERTED=0; RERUN_TOTAL_ADDR_ROWS=4; RERUN_DEFAULT_COUNT=3; RERUN_AUDIT_ROWS=3; RERUN_DB_WRITES=0 (second --apply with --confirm-candidates 0 on the same database)",
+      "expected": "RERUN_INSERTED=0 RERUN_TOTAL_ADDR_ROWS=4 RERUN_DEFAULT_COUNT=3 RERUN_AUDIT_ROWS=3 RERUN_DB_WRITES=0",
+      "negative": "去掉去重 `NOT EXISTS` → RERUN_INSERTED=3；重跑改写既有行 → RERUN_TOTAL_ADDR_ROWS 变 7",
+      "negative_result": "未触发：去掉去重 NOT EXISTS 会让 RERUN_INSERTED 变 3；重跑改写既有行会让 RERUN_TOTAL_ADDR_ROWS 变 7；实测第二次 --apply 新增 0 行、总行数 4、默认 3、审计仍 3。",
+      "pass": true,
+      "owner": "dev"
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3320.sh r4 > docs/evidence/3320/R4-gates.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3320/R4-gates.txt"
+      ],
+      "assert": "exit 0 且 token 全为期望值",
+      "actual": "GATE_UNAUTHORIZED_APPLY=1; GATE_CONFIRM_MISMATCH=1; GATE_PRODUCTION_REQUIRES_ALLOW=1; GATE_ASSERT_ZERO_FAILS=1; READONLY_SQL=1; SQL_HAS_ROLLBACK=1; GATE_DB_WRITES=0; each refusal exits 3 with no new address row; an INSERT appended to the read-only inventory session is rejected by PostgreSQL",
+      "expected": "GATE_UNAUTHORIZED_APPLY=1 GATE_CONFIRM_MISMATCH=1 GATE_PRODUCTION_REQUIRES_ALLOW=1 GATE_ASSERT_ZERO_FAILS=1 READONLY_SQL=1 SQL_HAS_ROLLBACK=1 GATE_DB_WRITES=0",
+      "negative": "闸门缺失 → 未授权仍写入（GATE_DB_WRITES>0）；只读 SQL 含 `INSERT INTO` → READONLY_SQL=0",
+      "negative_result": "未触发：三闸门各自命中一次（未授权 / confirm=2≠实测 3 / production 无 --allow-production），均 exit 3 且 DB_WRITES=0、地址表零新增；只读会话被追加 INSERT 时 PostgreSQL 报 `cannot execute INSERT in a read-only transaction`（READONLY_SQL 非空断言）；回滚 SQL 只按 details->>'batch_id' 定位，不含无条件 DELETE。",
+      "pass": true,
+      "owner": "dev"
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3320.sh r5 > docs/evidence/3320/R5-parity-doc.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3320/R5-parity-doc.txt"
+      ],
+      "assert": "exit 0 且 token 全为期望值",
+      "actual": "PARITY_REQUIRED_SET=1; PARITY_DEDUPE_KEY=1; PARITY_DEFAULT_RULE=1; OPS_DOC_TOKENS=6; both sides resolve to [recipient_name,phone,province,city,detail] and [user_id,recipient_name,phone,detail]; apply SQL default rule = NOT EXISTS(existing rows) with no UPDATE of existing rows",
+      "expected": "PARITY_REQUIRED_SET=1 PARITY_DEDUPE_KEY=1 PARITY_DEFAULT_RULE=1 OPS_DOC_TOKENS=6",
+      "negative": "脚本必填集含 `district` 或缺 `province` → PARITY_REQUIRED_SET=0；去重键少 `phone` → PARITY_DEDUPE_KEY=0；runbook 缺 Owner 授权/回滚/三环境命令 → OPS_DOC_TOKENS 小于 6",
+      "negative_result": "未触发：Go 侧 addressRequiredFields 与 SQL 头 `required_fields` 完全相同（district 不在必填集），去重键两侧同为 user_id+recipient_name+phone+detail；任一侧漂移（缺 province、多 district、去重键少 phone）会把对应 token 变 0；runbook 6 个操作标记齐全。",
+      "pass": true,
+      "owner": "dev"
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/backfill-registration-address.sh --inventory --env dev > docs/evidence/3320/R6-inventory-dev.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3320/R6-inventory-dev.txt"
+      ],
+      "assert": "exit 0 且 token 全为期望值",
+      "actual": "ENV=dev; DB=tuneloop_debug; INV_CANDIDATE_SESSIONS=0; INV_CANDIDATE_USERS=0; DB_WRITES=0; RAW_PHONE_LEAK=0; READONLY_SQL=1; transport for this run: --psql-cmd over ssh to the dev docker postgres",
+      "expected": "ENV=dev DB_WRITES=0 RAW_PHONE_LEAK=0",
+      "negative": "盘点路径有写语句 → DB_WRITES>0；样本未脱敏 → RAW_PHONE_LEAK=1",
+      "negative_result": "未触发：dev 盘点走只读会话，DB_WRITES=0；样本为空（无候选）故无脱敏风险；若盘点路径出现写语句，只读 pin 会直接报错并使 DB_WRITES 非 0。",
+      "pass": true,
+      "owner": "ops"
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/backfill-registration-address.sh --inventory --env prerelease > docs/evidence/3320/R7-inventory-prerelease.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3320/R7-inventory-prerelease.txt"
+      ],
+      "assert": "exit 0 且 token 全为期望值",
+      "actual": "ENV=prerelease; DB=tuneloop_pre_snapshot; INV_CANDIDATE_SESSIONS=1; INV_CANDIDATE_USERS=1; INV_SKIPPED_HAS_ADDRESS=5; INV_SKIPPED_NO_LOCAL_USER=5; DB_WRITES=0; RAW_PHONE_LEAK=0; READONLY_SQL=1",
+      "expected": "ENV=prerelease DB_WRITES=0 RAW_PHONE_LEAK=0",
+      "negative": "连到 `tuneloop_pre`（废弃库）→ ENV 正确但计数与 `tuneloop_pre_snapshot` 不一致；写入 → DB_WRITES>0",
+      "negative_result": "未触发：预生产盘点只读，DB_WRITES=0、RAW_PHONE_LEAK=0。观察偏差（不影响本单判定）：计划输入表记 「local_user/iam_user 都解析不到」6 条、已有地址 4 条；实测 11 条含地址会话中悬空 5 条、已有地址 5 条（另有 1 条 local_user_id 悬空但 iam_sub 可解析且已有地址）。两类都只跳过、不写入，故 D5/D9（不建影子用户）与零写入结论不变。",
+      "pass": true,
+      "owner": "ops"
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/backfill-registration-address.sh --inventory --assert-zero --env production > docs/evidence/3320/R8-inventory-production.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3320/R8-inventory-production.txt"
+      ],
+      "assert": "exit 0 且 token 全为期望值",
+      "actual": "ENV=production; DB=tuneloop; INV_CANDIDATE_USERS=0; ZERO_CANDIDATES=1; DB_WRITES=0; RAW_PHONE_LEAK=0; READONLY_SQL=1",
+      "expected": "ENV=production DB_WRITES=0 ZERO_CANDIDATES=1 RAW_PHONE_LEAK=0",
+      "negative": "生产出现可回填候选（数据变化）→ `--assert-zero` exit 3、ZERO_CANDIDATES=0；写入 → DB_WRITES>0",
+      "negative_result": "未触发：生产盘点候选为 0，--assert-zero 通过（ZERO_CANDIDATES=1）；若出现候选则该行 exit 3 且 ZERO_CANDIDATES=0；盘点全程只读，DB_WRITES=0。",
+      "pass": true,
+      "owner": "ops"
+    }
+  ]
+}
