@@ -1,0 +1,34 @@
+# build=1.0.aa0fb3f18a51 # commit=aa0fb3f18a517afefbbed186e460aff571f97a1e # dirty=false
+--- red run (tail) ---
+VIOLATION:conn:handlers/planted_conn_test.go
+VIOLATION:ddl:handlers/planted_ddl_test.go
+VIOLATION:truncate:handlers/planted_truncate_test.go
+SCANNED=6
+CONN=1
+DDL=1
+TRUNCATE=1
+VIOLATIONS=3
+RESULT: FAIL
+--- green run (tail) ---
+SCANNED=6
+CONN=0
+DDL=0
+TRUNCATE=0
+VIOLATIONS=0
+RESULT: PASS
+allowed_marker_hits=0 clean_or_setup_hits=0
+R1_RED_EXIT=1
+R1_RED_VIOLATIONS=3
+R1_RED_CONN=1
+R1_RED_DDL=1
+R1_RED_TRUNCATE=1
+R1_ALLOWED_EXEMPT=1
+R1_CLEAN_HITS=0
+R1_GREEN_EXIT=0
+R1_GREEN_VIOLATIONS=0
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

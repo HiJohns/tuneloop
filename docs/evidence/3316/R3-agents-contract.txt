@@ -1,0 +1,21 @@
+# build=1.0.aa0fb3f18a51 # commit=aa0fb3f18a517afefbbed186e460aff571f97a1e # dirty=false
+--- AGENTS 契约段（摘录） ---
+## 🧪 测试夹具契约（新增/修改测试，强制）
+
+> 来源：#3316 / #2271 / #2264。目的：所有测试经**统一入口**访问测试库，禁止自建连接与局部 DDL，避免测试顺序耦合，以及将来改测试库生命周期（分片 / 并行 / 隔离）时的例外点。
+
+**契约（对新增/修改的 `backend/handlers/*_test.go` 生效）**
+
+rules=4 run_cmd=1 allow_marker=1 gf_table=1 no_new=1 scope=1
+R3_DOC_RULES=4
+R3_DOC_RUN_CMD=1
+R3_DOC_ALLOW_MARKER=1
+R3_DOC_GRANDFATHER_TABLE=1
+R3_DOC_NO_NEW_GRANDFATHER=1
+R3_DOC_SCOPE=1
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

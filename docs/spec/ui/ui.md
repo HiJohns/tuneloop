@@ -808,13 +808,13 @@ API 来源：
 
 **路由**: weapp `pages-weapp/profile-complete/index`（薄壳）→ `ProfileComplete.jsx`；H5 `/register` → `Register.jsx`
 
-**布局**（weapp 正反面一行 + 第三证件单独一行）:
+**布局**（weapp 正反面一行 + 第二证件照单独一行；#3162 无证件类型选择）:
 
 | 槽位 | side | 组件 | 说明 |
 |------|------|------|------|
-| 身份证正面 | `front` | `<IdPhotoUploader defer sessionUpload={{sessionId}}>` | 30% 宽，defer 模式（选图本地预览）；**默认必填**，选「学生证」类型并上传学生证后可豁免（#1845） |
+| 身份证正面 | `front` | `<IdPhotoUploader defer sessionUpload={{sessionId}}>` | 30% 宽，defer 模式（选图本地预览）；**必填**（#3162：不再有「学生证可豁免」分支） |
 | 身份证反面 | `back` | 同上 | 30% 宽；同上 |
-| 其他证件 | `other` | 同上 | 选填；标题「学生证、教职工等其他证件」+ 绿色通道说明行（#1845） |
+| 第二证件照 | `other` | 同上 | 选填；标题「第二证件照（可选）」；**无类型选择、无介绍信**（#3162） |
 
 **流程**（weapp 两阶段注册）:
 1. 填写昵称/地址等 → 点击注册 → 创建 session 拿到 `session_id`；**实名证件前置校验**：身份证正/反面必填（#1924 取消学生证豁免）
@@ -828,31 +828,36 @@ API 来源：
 
 **路由**: weapp `pages-weapp/profile/edit/index`（薄壳）→ `EditProfile.jsx`（共享 .jsx）
 
-**身份证照片区**（#1807 布局调整：正反面一行 + 第三证件单独一行 + 证件类型）:
+**身份证照片区**（#1807 布局调整：正反面一行 + 第二证件单独一行；#3162 无证件类型选择）:
 
 | 槽位 | side | 初始值 | 布局 | 行为 |
 |------|------|--------|------|------|
 | 正面 | `front` | `GET /users/me → id_photo_front` | 一行（~48%） | 即时上传/替换/删除（删除需二次确认，见下「上传/删除硬规则」） |
 | 反面 | `back` | `id_photo_back` | 一行（~48%） | 同上 |
-| 其他证件 | `other` | `id_photo_other` | 单独一行（下方） | 即时上传/替换/删除；**身份证正反面任一为空时阻止上传**（不止提示） |
-| 证件类型 | `id_photo_other_type` | `GET /users/me → id_photo_other_type` | 第三证件上方 | Picker 选择：学生证/教职工证/工作证/其他（用户自报，审核端可修正） |
+| 第二证件照 | `other` | `id_photo_other` | 单独一行（下方） | 即时上传/替换/删除；标题「第二证件照（可选）」；**身份证正反面任一为空时阻止上传**（不止提示，见下「上传/删除硬规则」） |
 
 **上传/删除硬规则（#3160）**：
 
 1. **上传失败文案来源**：非 2xx 响应必须**先解析响应体**再判定失败，并展示服务端 `message` 原文（如「请先上传身份证正反面，再提交第二证件」）；**禁止只显示通用**「证件照上传失败」类兜底串。响应体缺失/非 JSON（网关 502 HTML、空 body）或网络层错误才允许中文兜底，且 ASCII 原始错误（`Failed to fetch` / `NetworkError`）不得外溢给用户。
 2. **删除二次确认**：删除任一证件照必须二次确认，文案见 §2.25；取消时零副作用（不发 `DELETE`、不改本地预览）。
 3. **删除失败不清空**：`DELETE /api/user/id-photo` 非 `20000` 或网络失败时，照片预览与上传态**不得**变化（仅 `code === 20000` 才清空），并给出中文原因；删除成功后必须清除该槽的上传失败态，否则保存门禁会永久阻断。
-4. **第二证件前置**：`id_photo_front`/`id_photo_back` 任一为空时，第二证件上传入口**阻止上传**（不发请求）并提示「请先上传身份证正反面，再上传第二证件」；该判据先于证件类型/介绍信分支。后端 `40902` 仍是权威（前端只做前置拦截，不改变错误码语义）。
+4. **第二证件前置**：`id_photo_front`/`id_photo_back` 任一为空时，第二证件上传入口**阻止上传**（不发请求）并提示「请先上传身份证正反面，再上传第二证件」；该判据是**唯一**前置（#3162 已退役证件类型/介绍信分支）。后端 `40902` 仍是权威（前端只做前置拦截，不改变错误码语义）。
 
-**证件类型四态（#2435）**：
+**第二证件区（#3162）**：**无类型选择控件、无介绍信上传控件、无「第二证件类型」展示段**（`id_photo_other_type` / `intro_letter_url` 仅为历史只读列，`GET /users/me` 仍返回但页面不展示、保存不提交）。
+- **上传前置**：`gateSecondDoc` 只保留「身份证正反面未上传则不发请求」（提示「请先上传身份证正反面，再上传第二证件」）。
+- **四态渲染（原 #2435）已按要求退役**：类型不再参与任何展示或校验；`id_photo_other_verified` 只影响后端资格判定。
 
-| 状态 | 条件 | 展示/行为 |
+**证件类型四态（#2435，已退役）**：
+
+> 以下四态与介绍信行自 #3162 起不再实现（保留行文供追溯）。
+
+| 状态 | 条件 | 原展示/行为（已退役） |
 |---|---|---|
-| 有类型 | 有照片且类型非空 | 只读显示中文类型；已认证后不可改 |
-| 空类型 | 有照片且类型为空 | 显示「请选择第二证件类型」+ 保存时随 `PUT /users/me` 提交 `id_photo_other_type` |
-| 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口 |
-| 已认证 | `id_photo_other_verified=true` | 显示「已认证」+ 中文类型；用户不可覆盖（409），审核员可修正 |
-| 介绍信 | `intro_letter_url` | `GET /users/me → intro_letter_url` | 类型=学生证时显示（第三证件上方） | `IntroLetterUploader`（`POST /upload` content_image）；**学生证必传**，未传时阻止第二证件上传（提示「学生证作为第二证件需先上传介绍信」） |
+| 有类型 | 有照片且类型非空 | ~~只读显示中文类型~~ |
+| 空类型 | 有照片且类型为空 | ~~显示「请选择第二证件类型」并提交类型~~ |
+| 无照片 | `id_photo_other` 为空 | ~~隐藏类型状态行~~ |
+| 已认证 | `id_photo_other_verified=true` | ~~显示「已认证」+ 中文类型~~ |
+| 介绍信 | `intro_letter_url` | ~~学生证必传介绍信~~（组件 `IntroLetterUploader` 已删除） |
 
 **实名认证区块**（#1787/#1807：实名信息由员工审核填写）:
 
@@ -905,7 +910,7 @@ API 来源：
 
 | 状态 | 展示 | 操作 |
 |------|------|------|
-| `none`（未上传证件照） | 提示「请先上传身份证照片」 | 跳转证件照上传区（正反面 + 第三证件 + 证件类型） |
+| `none`（未上传证件照） | 提示「请先上传身份证照片」 | 跳转证件照上传区（正面 + 反面 + 第二证件照；#3162 无类型选择） |
 | `uploaded`（已上传照片未采集） | 「提交自拍核身素材」按钮（#1807：不再提示人脸认证） | 拉起自拍采集（weapp 相机 / H5 上传）→ `POST /user/face-capture` |
 | `pending_review` | 「审核中」状态（灰底 + 时钟图标） | 无（等待人工审核，可重新采集覆盖） |
 | `verified` | ✅ 已认证（绿底）+ 姓名 + 掩码身份证 + 方法（腾讯云/人工） | 无 |
@@ -992,7 +997,7 @@ API 来源：
   - **证件照对照**：身份证正面/反面以 180×120 缩略图展示，点击可放大预览（`Image` preview）；
   - **待确认姓名**：未采录分支 = 员工按证件照录入 5 项实名（真实姓名/身份证号/有效期/签发机关/住址）；已采录分支 = 只读摘要（姓名 + 掩码证号 + 有效期 + 签发机关 + 住址）；
   - **强制确认**：勾选框「我已核对：身份证上的姓名与上方姓名一致」，**默认不勾选**；未勾选时「确认通过」按钮**禁用**（后端 `40002` 双保险，见 `api.md` §face-review approve）；
-  - 已采录 / 未采录两条分支**都要求确认**；第二证件复审批次（`kind=second_doc`）只选类型、不要求姓名确认，但对话框仍展示「用户自报类型 + 当前已认证/未认证」供核对。
+  - 已采录 / 未采录两条分支**都要求确认**；第二证件复审批次（`kind=second_doc`）只复核第二证件照、不要求姓名确认（#3162：无类型选择、无介绍信，仅历史值只读展示）。
 - 操作：「通过」/「驳回」
 - **驳回操作**（#3298）：驳回对话框必须选「驳回类型」（5 类：姓名与身份证不一致 / 身份证照片不清晰或不完整 / 自拍与本人或证件照不符 / 身份证已过期 / 其他）并填写原因；两者齐备前「确认驳回」禁用。**姓名与身份证不一致时只能驳回**，不得通过。顾客侧收到「类型标签 + 处理指引」文案（如「姓名与身份证不一致：请重新上传本人身份证照片…」）。
 - 通过 → `verified`(method=manual) + `real_name/id_card_no` 一并落库 + 列表移除；驳回 → `rejected` + 结构化文案，顾客端显示重新采集
@@ -1000,7 +1005,7 @@ API 来源：
 - **历史留存（#2242 / #3298）**: 页面分「待审核 / 审核历史」两个 Tab——
   - 历史列：审核时间 / 实名姓名（含用户）/ 批次类型 / 结果 / 姓名一致性 / 确认时间 / 驳回类型 / 驳回原因 / 审核人 / 查看详情
   - 支持**按实名姓名搜索**（服务端 `real_name`）+ 结果筛选（通过/驳回）+ **驳回类型筛选**（`reject_code`）+ 服务端分页
-  - 「查看详情」弹窗展示**审批时快照**（实名姓名 / 证件号掩码 / 有效期 / 签发机关 / 住址 / 姓名一致性 / 确认时间 / 驳回类型 / 第二证件类型 / 驳回原因 / 审核时间 / 审核人）
+  - 「查看详情」弹窗展示**审批时快照**（实名姓名 / 证件号掩码 / 有效期 / 签发机关 / 住址 / 姓名一致性 / 确认时间 / 驳回类型 / 第二证件类型（#3162：历史快照只读，新快照不再写入）/ 驳回原因 / 审核时间 / 审核人）
   - 快照为审核当刻留存值，后续用户资料变更不影响历史记录；响应**禁止返回证件号明文**（仅后四位掩码）
   - 修复前的旧审批无确认留痕 → 一致性列显示「未记录」（不推断为已确认）
 
@@ -1735,20 +1740,19 @@ API 来源：
 >    - **双端一致性（#2041 整改 / #2053 整改 / #2174 调整 / #2178）**：H5（`pages/Profile.jsx` 的 `PendingOrdersModal`）与 weapp（`pages-weapp/Profile.jsx` 独立实现）**均保留「待提交订单」弹层**（#2174 已移除「我的」菜单入口）。
 >    - 续提跳转：已实名 → `checkout?id=<instrument_id>&resume_pending=<pending_id>`（weapp 用 `/pages-weapp/checkout/index`）；未实名 → 个人资料编辑页。
 
-### 2.22.2 注册页第二证件类型与介绍信（#2314）
+### 2.22.2 注册页第二证件（#2314，口径由 #3162 取代）
 
 > 注册页（H5 `Register.jsx` / weapp `ProfileComplete.jsx`）第二证件区：
 > - 先上传身份证正/反面，第二证件槽才可用；否则提示「请先上传身份证正反面，再上传第二证件」。
-> - 第二证件类型由用户选择：学生证 / 教职工证 / 工作证 / 其他（`id_photo_other_type`）。
-> - 选择学生证时必须先上传介绍信（`IntroLetterUploader`，会话级 `side=intro`）；未上传时阻止第二证件上传。
-> - 类型/介绍信随注册 session form_data 落地，审核端可修正。
-> - **#2435**：注册会话必须**持久化**用户自报的类型到 `users.id_photo_other_type`；#1924/#2311 的「注册阶段忽略类型」例外废止。已认证后用户不可覆盖类型（`PUT /users/me` 返回 409），审核员仍可修正。
+> - **#3162：第二证件只需上传证件照** —— 不再有类型选择（`id_photo_other_type`）、不再有介绍信上传（`IntroLetterUploader` 组件已删除）。
+> - 旧客户端字段 `second_doc_type` / `intro_letter_url` 由后端接受并忽略；注册完成不写 `users.id_photo_other_type` / `users.intro_letter_url`（#2435 的「注册完成必须持久化类型」随 #3162 废止）。
+> - 历史类型的展示只在审核端（PC）只读呈现。
 
 ### 2.21.2 PC 审核页：注册核身与第二证件复审分离（#2313）
 
 > PC「实名审核队列」按 `kind` 分开展示与操作：
 > - `kind=registration`：只展示/提交实名 5 项与通过/驳回；**不展示第二证件类型选择**，不再要求 `second_doc_type`。
-> - `kind=second_doc`：独立条目，展示第二证件照片/类型选择/介绍信；approve 只写 `id_photo_other_type` + `id_photo_other_verified=true`。
+> - `kind=second_doc`：独立条目，展示第二证件照片；**类型选择已删除（#3162）**——仅有历史值时只读展示「历史第二证件类型：{中文}」，历史介绍信图片仍只读展示；approve 只写 `id_photo_other_verified=true`（不回填类型、无「需介绍信」门禁）。
 > - 两批次的通过/驳回互不影响；删除第二证件后待审 second_doc 批次自动 rejected（后端 #2311）。
 
 ### 2.22.1 注册页证件审核提示（#2044）
@@ -1862,8 +1866,8 @@ API 来源：
 ### 2.99 押金三态（#2321）
 
 - **全额**：默认；PC 乐器配置「押金」字段（0=零押金乐器）。
-- **差额**：PC Form/Detail/RentSetting 增加「差额押金」开关+金额（空=未配置，0=差额 0）；必须 ≤ 全额。结算页仅在该乐器配置差额且用户满足 D1/D4（实名/学生教师/信用分 + 2 担保人 + 推荐信）时显示「差额押金（减免）」开关；实付差额。无差额配置时不显示折扣。
-- **零押金**：乐器全额押金=0；结算页显示「¥0（零押金）」，不要求担保人/推荐信。
+- **差额**：PC Form/Detail/RentSetting 增加「差额押金」开关+金额（空=未配置，0=差额 0）；必须 ≤ 全额。结算页仅在该乐器配置差额且用户满足 D1/D4（#3162：实名 + 第二证件已审核 + 信用分 + 2 担保人；**不再要求学生/教师，推荐信已退役**）时显示「差额押金（减免）」开关；实付差额。无差额配置时不显示折扣。
+- **零押金**：乐器全额押金=0；结算页显示「¥0（零押金）」，不要求担保人。
 - **批量**：仅当所有选中乐器均为零押金或配置差额时显示减免开关；否则提示「部分乐器未配置差额押金，按全额/零押金结算」。
 - **历史**：旧 `deposit_waived` 订单不追溯；后端旧字段仅兼容为 reduced。
 
@@ -4030,8 +4034,10 @@ components/
 
 ### 3.28 PC 邀请与直属成员管理 + 消息中心（#2114）
 
+> **v2 口径（#3122）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。本节旧「申请加入 / P3 接受时自注册 / 仅 identifier 字段」口径待迁移；以 v2 为准：create（未注册，审批后 IAM 邀请邮件/密码建号）与 invite（已注册，接受后绑定）两条路径；默认需商户审批，`member:add` 可授予网点管理员免审批；同商户邀请免审批。
+>
 > 落地「各级管各级」成员管理模型（网点 / 商户 / 平台各管本级）。阶段 1 地基 beaconiam#491，阶段 2 业务层 #2114。
-> 领域契约见 [`docs/cases/organization.md`](../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
+> 领域契约见 [`docs/cases/organization.md`](../../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
 
 #### 3.28.1 人员管理入口（`/staff`）
 - 卡片右上新增两个入口（`isMerchantAdmin || businessRole === 'system_admin'` 时显示）：
@@ -4044,8 +4050,8 @@ components/
 #### 3.28.2 邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
 - **列表列**：提交网点（`site_name`，商户级显示「商户直属」，平台级显示「平台」）/ 对象（姓名 + 手机/邮箱）/ 类型·职位 / 时间 / 状态 / 操作
-- **状态**：`pending_approval` 待审批（橙）/ `pending` 等待中（蓝）/ `accepted` 已接受（绿）/ `rejected` 已拒绝（红）/ `expired` 已过期 / `cancelled` 已取消
-- **操作**：仅 `pending_approval` 行显示「同意 / 拒绝」；同意 → `POST /api/admin/invites/:id/approve`（转 `pending` 并发邀请通知）；拒绝 → 弹窗填写原因 → `POST /api/admin/invites/:id/reject`
+- **状态**：`pending_approval` 待审批（橙）/ `pending_activation` 待激活（新建模式，IAM 已建号/邀请邮件已发）/ `pending` 待接受（邀请模式，蓝）/ `accepted` 已完成（绿）/ `abandoned` 已放弃（商户拒绝）/ `rejected` 已拒绝（用户拒绝，红）/ `expired` 已过期 / `cancelled` 已取消
+- **操作**：`pending_approval` → 「同意 / 拒绝」；`pending_activation` → 「重发邀请邮件 / 查看激活状态」（新建模式无“接受”动作）；`pending` 等待对方接受。同意 → `POST /api/admin/invites/:id/approve`：create 模式调 IAM 建号（邀请邮件/密码），invite 模式转 `pending`；拒绝 → 弹窗填写原因 → `POST /api/admin/invites/:id/reject`
 - 顶部按状态筛选 + 刷新。
 
 #### 3.28.3 直属成员管理子页（`/staff/direct`，组件 `DirectMemberManagement.jsx`）
@@ -4054,14 +4060,15 @@ components/
 - **平台管理员**：展示「邀请平台员工」→ `POST /api/admin/platform-staff/invites {identifier}`
 - 邀请均需对方已注册（手机号/邮箱）；待对方在移动端「我的 → 系统消息」接受后生效。
 
-#### 3.28.4 网点成员管理 P2/P3 申请弹窗（`SiteMemberManagement.jsx`，#2114 / #2939）
-- 网点管理员在「添加成员」提交后，若后端判定目标「非本商户成员」（`data.need_apply=true`），弹出确认框：「您没有权限邀请该用户，需商户管理员同意。是否提出加入申请？」确认 → `POST /api/sites/:id/members/apply {identifier, role}` → 建 `pending_approval` 并通知商户管理员。
-- **两条错误形态都必须覆盖（#2939 运行时路径）**：
-  - `40311` 由后端以 **HTTP 403** 返回 → `frontend-pc/src/services/apiError.js::resolveHttpFailure`（#2563 契约）把它包成 `kind: 'throw'` 的 `ApiError`（`name='ApiError'`、`code=40311`）→ 因此**响应码分支不可达**，判定在 `handleSubmit` 的 `catch` 侧：`frontend-pc/src/utils/siteMemberApply.js::isNeedApplyError(error)` 为真 → `promptApply(buildSiteApplyPayload(...))`；
-  - `40911` 由后端以 **HTTP 409** 返回 → 传输层返回结果对象（`kind: 'result'`）→ 既有 `response.code === 40311 || response.code === 40911` 响应分支仍保留（两处：`existing` / `new_users`），改由同一 `buildSiteApplyPayload` 派生 payload。
-- **其它错误的处置**：非 need-apply 错误经 `userFacingErrorMessage(error, '操作失败')` 透出后端可读 `message`（禁止再一律弹「操作失败」；ASCII 技术串仍回落中文兜底，见 `docs/spec/api/api.md` §1.3）。
-- **payload 口径（D3）**：`identifier` 恒为 `{identifier, role}`——`existing` 取 手机号 → 邮箱 → 用户名，`new_users` 取 手机号 → 邮箱；统一 `trim`，不新增 `existingUser.*` 回退。
-- 覆盖 `existing`（P2 已注册，含 `same_tenant === false` 的前置引导）与 `new_users`（P3 未注册）两条业务分支。
+#### 3.28.4 网点成员管理「添加成员」弹窗（`SiteMemberApplyModal.jsx`，v2）
+- 入口/标题为「**添加成员**」（不再叫「申请加入」）；顶部提示「根据规定，您不能直接创建成员。请填写成员基本信息与角色，提交后由商户管理员审批。」（有 `member:add` 时提示免审批）。
+- 先按手机号/邮箱 lookup：
+  - 未注册 → **create** 表单：姓名/登录名/邮箱/手机号/职位/简介/角色/备注 + 密码模式（有邮箱默认 IAM 邀请邮件；否则自动/手动密码）；**不含照片**；
+  - 已注册非本商户 → **invite**（默认需审批，`member:add` 可免审批）；
+  - 已注册同商户 → **invite**（免审批）。
+- 提交 → `POST /api/sites/:id/members/apply`（create 带完整字段/password_mode，invite 只带 identifier/role/note）；状态见 §3.28.2。
+- 不再使用旧 `40311 need_apply` 二次确认文案；直接由 lookup 结果驱动表单。
+> **历史口径（#2939）**：v2 之前由后端 `40311/40911 need_apply` 触发「是否提出加入申请？」二次确认；v2 起改由 `members/lookup` 结果驱动 create/invite 表单，该二次确认路径删除（错误文案/透出规则仍适用）。
 
 #### 3.28.5 PC 消息中心（`NotificationCenter.jsx`，顶栏铃铛）
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
@@ -4093,12 +4100,14 @@ components/
 **错误出口**：
 - `POST /api/user/orders` 的 403/40312 文案必须经 `userFacingErrorMessage(error, '创建订单失败')`（#2609）透传；**禁止**回落固定串「创建订单失败」——该串只用于非 `ApiError`（断网/跨域）场景
 
-### 3.31 人员创建/邀请与重置入口（#2448，#2934 落地）
+### 3.31 人员创建/邀请与重置入口（#2448，#2934 落地，v2 #3122）
+
+> v2：网点管理员入口为「网点成员管理」「**添加成员**」（不再是「申请加入」）。权威用例见 [`member-invitation-v2.md`](../../cases/member-invitation-v2.md)。
 
 | 角色 | `/staff` 可见入口 |
 |---|---|
 | 商户管理员 | 创建员工、批量导入、邀请、直属成员管理 |
-| 网点管理员 | **仅**「网点成员管理」「申请加入」；不显示创建/批量导入/邀请/直属 |
+| 网点管理员 | **仅**「网点成员管理」「**添加成员**」；不显示创建/批量导入/邀请/直属 |
 | 网点成员 | 无管理入口 |
 
 **入口落地（#2934，唯一实现）**
@@ -4106,8 +4115,9 @@ components/
 - 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
 - 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
 - 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）→ 弹出「是否提出加入申请？」确认框（`40311` 走 HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定；`40911` 走 HTTP 409 结果对象的响应分支；两条路径详见 §3.28.4）。
-- 「申请加入」= `components/SiteMemberApplyModal.jsx`，字段 **手机号或邮箱（必填）/ 角色（默认网点员工，可选网点管理员）/ 备注（选填）**——**无姓名、无网点字段**（后端 `POST /api/sites/:id/members/apply` 的契约只有 `{identifier, role, note}`，网点取自路径参数，申请人 = 当前登录的网点管理员）。提交成功提示「已提交申请，等待商户管理员审批」；`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」（不用 3 秒 toast）；其它失败原样透出后端中文 `message`。
-- 网点管理员提交申请后状态为 `pending_approval`，由商户管理员在「邀请管理」审批（同意 → 发邀请 → 被邀请人接受 → 自动绑定网点 + 分配角色）。
+- 「添加成员」= `components/SiteMemberApplyModal.jsx`（v2）：先 `members/lookup`，再按 create/invite 展示字段。create 字段：姓名/登录名/邮箱/手机号/职位/简介/角色/备注 + 密码模式（有邮箱默认 IAM 邀请邮件；否则自动/手动密码）；**不含照片**。invite 仅 identifier/role/note。提交成功提示「已提交，等待商户管理员审批」，`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」；其它失败原样透出后端中文 `message`。
+- 默认 `pending_approval`；若商户管理员授予网点管理员 `member:add`，create/商户外邀请直接 `pending_activation`/`pending`，免审批；同商户成员邀请始终免审批。状态与 IAM 时序见 [`member-invitation-v2.md`](../../cases/member-invitation-v2.md)。
+- 新建模式审批通过后由 tuneloop 调 IAM 建号（有邮箱优先 IAM 邀请邮件设密码，tuneloop 不保存密码；无邮箱回退自动/手动密码并加密暂存）；邀请模式审批通过后 `pending`，用户接受后绑定网点 + 分配角色。
 - 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
 - 无邮箱重置：行内与批量使用同一弹窗——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；不得出现「去补充邮箱」或假成功。
 - 403 文案（固定，逐字）：「仅商户管理员可创建/邀请，请提交申请」。触发面：`site_admin` 调 `POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`（见 `docs/spec/api/api.md` §10.18.1「业务角色门控」）。

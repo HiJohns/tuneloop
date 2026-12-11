@@ -114,23 +114,26 @@ func TestFaceReviewNameCheck_ApproveRequiresConfirm_3298(t *testing.T) {
 }
 
 // TestFaceReviewNameCheck_SecondDocNoConfirm_3298: second_doc 复审批次无姓名录入对象（D1），
-// 不要求 name_matches_id_card；其 approve 语义保持 #1924/#2057 不变。
+// 不要求 name_matches_id_card；#3162 合并后基线 = 类型/介绍信已退役，
+// 该批次只复核证件照 → approve 只置认证态，不写类型、不写姓名确认。
+//
+// R1_SECOND_DOC_UNCHANGED 的语义因此收敛为：**在类型退役基线下，second_doc 仍可在
+// 不携带任何姓名确认的情况下通过**（若强行要求确认，token 会变 0 = 判红）。
 func TestFaceReviewNameCheck_SecondDocNoConfirm_3298(t *testing.T) {
 	userID, batchID, db := setupSecondDocFixture(t, "second_doc", true)
 	router := faceReviewRouter(t, uuid.New().String())
 	w := postReview(t, router, batchID, map[string]interface{}{
-		"action": "approve", "second_doc_type": "work",
+		"action": "approve", "second_doc_type": "work", // 旧客户端字段：#3162 接受并忽略
 	})
 	t.Logf("R1_SECOND_DOC_UNCHANGED=%d", tokenBool(w.Code == http.StatusOK))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var user models.User
 	require.NoError(t, db.First(&user, "id = ?", userID).Error)
-	assert.True(t, user.IdPhotoOtherVerified)
-	require.NotNil(t, user.IdPhotoOtherType)
-	assert.Equal(t, "work", *user.IdPhotoOtherType)
+	assert.True(t, user.IdPhotoOtherVerified, "second_doc 通过只置认证态")
+	assert.Nil(t, user.IdPhotoOtherType, "#3162: 类型已退役，审核请求不得回填历史列")
 
-	// 审计不写 name_* 键（该批次无姓名核对对象）。
+	// 审计不写 name_* 键（该批次无姓名核对对象），也不写 second_doc_type（类型退役）。
 	var audit models.AuditLog
 	require.NoError(t, db.Where("action = ? AND resource_id = ?", "face_review_approve", userID).
 		First(&audit).Error)
@@ -139,6 +142,8 @@ func TestFaceReviewNameCheck_SecondDocNoConfirm_3298(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(*audit.Details), &snap))
 	_, hasChecked := snap["name_checked"]
 	assert.False(t, hasChecked, "second_doc 审批不写 name_checked")
+	_, hasType := snap["second_doc_type"]
+	assert.False(t, hasType, "#3162: 类型不再进入 audit 快照")
 }
 
 // TestFaceReviewNameCheck_RejectCodeRequired_3298: reject 必须带 5 值之一的结构化类型；

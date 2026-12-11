@@ -26,8 +26,8 @@ type registerForm struct {
 	Ref              string                 `json:"ref"`
 	Address          map[string]interface{} `json:"address"`
 	IDPhotos         map[string]string      `json:"id_photos"`
-	IdPhotoOtherType string                 `json:"id_photo_other_type"` // #1807: 第三证件类型
-	IntroLetterURL   string                 `json:"intro_letter_url"`    // #2057 裁定3: 学生证介绍信
+	IdPhotoOtherType string                 `json:"id_photo_other_type"` // #3162: historical field, accepted but ignored
+	IntroLetterURL   string                 `json:"intro_letter_url"`    // #3162: retired, accepted but ignored
 }
 
 // createIAMUserWithBind creates the IAM user and binds the WeChat identity
@@ -125,10 +125,6 @@ func syncLocalUserAndRewards(db *gorm.DB, iamUserID, tenantID, orgID, openid str
 		Status:              "active",
 		IsProfileCompleted:  true,
 		OnboardingCompleted: true,
-	}
-	if form.IntroLetterURL != "" {
-		il := form.IntroLetterURL
-		newUser.IntroLetterURL = &il
 	}
 	if err := db.Create(&newUser).Error; err != nil {
 		log.Printf("[register helper] failed to create local user for iam_sub %s: %v", iamUserID, err)
@@ -255,10 +251,7 @@ func activateReservedLocalUser(db *gorm.DB, session *models.RegistrationSession,
 		"onboarding_completed": true,
 		"updated_at":           time.Now(),
 	}
-	// #2057 裁定3: 介绍信（学生证第二证件）随注册落地
-	if form.IntroLetterURL != "" {
-		updates["intro_letter_url"] = form.IntroLetterURL
-	}
+	// #3162: 介绍信/第二证件类型已退役 —— 注册完成不再写 intro_letter_url。
 	db.Model(&user).Updates(updates)
 	grantRegistrationRewards(db, &user, form)
 	return &user
@@ -348,7 +341,7 @@ func completeRegistrationFromSession(tx *gorm.DB, record *models.OrderPaymentRec
 		// Transfer ID photos from session form_data to the user record (#1787).
 		// The form_data.id_photos is a map of side→storage_key populated by
 		// the session-scoped upload endpoint (POST /auth/registration-sessions/:id/id-photo).
-		if len(form.IDPhotos) > 0 || form.IdPhotoOtherType != "" {
+		if len(form.IDPhotos) > 0 {
 			photoUpdates := map[string]interface{}{}
 			for side, key := range form.IDPhotos {
 				switch side {
@@ -359,10 +352,6 @@ func completeRegistrationFromSession(tx *gorm.DB, record *models.OrderPaymentRec
 				case "other":
 					photoUpdates["id_photo_other"] = key
 				}
-			}
-			// #2435: 注册阶段自报的第二证件类型必须持久化；审核员后续可修正。
-			if form.IdPhotoOtherType != "" && validSecondDocType(form.IdPhotoOtherType) {
-				photoUpdates["id_photo_other_type"] = form.IdPhotoOtherType
 			}
 			if len(photoUpdates) > 0 {
 				tx.Model(&models.User{}).Where("id = ?", localUser.ID).Updates(photoUpdates)
