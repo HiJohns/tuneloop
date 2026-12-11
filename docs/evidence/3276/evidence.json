@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3276,
-  "build": "1.0.e9a43461c079",
-  "commit": "e9a43461c07947eb7213d790c7a77c7da29b0670",
+  "build": "1.0.a88b4bc6cff5",
+  "commit": "a88b4bc6cff5b2cb1dc0858661806eee52dcdb41",
   "dirty": false,
   "plan_sha256": "4811ff7dabbae8ec80e2cbe918420112bc9f6bf1718371283c28b863bf3502fd",
   "gate": {
@@ -126,7 +126,7 @@
       "actual": "DOCS_EXIT=0 UI_INVITE_KIND_ROW=1 UI_TECH_COLLISION_HINT=1 UI_SITE_ROLE_BOUNDARY=1 API_PC_ENTRY_LINE=1 API_KIND_WHITELIST=1（R8-docs.txt，RESULT: PASS）",
       "expected": "DOCS_EXIT=0 UI_INVITE_KIND_ROW=1 UI_TECH_COLLISION_HINT=1 UI_SITE_ROLE_BOUNDARY=1 API_PC_ENTRY_LINE=1 API_KIND_WHITELIST=1",
       "negative": "文档漏写网点角色边界或写成「在商户邀请弹窗选网点角色」→ UI_SITE_ROLE_BOUNDARY 须为 0；api.md 未写 PC 入口或白名单 → API_PC_ENTRY_LINE/API_KIND_WHITELIST 须为 0",
-      "negative_result": "实际执行（red/green）：把 ui.md 的「**网点角色边界（#3276 D2，非静默丢弃）**」锚点改写后重跑 r8 → exit 1，`UI_SITE_ROLE_BOUNDARY=0`，产物 `RESULT: FAIL`（tmp/neg-3276/r8.log）；还原后 `UI_SITE_ROLE_BOUNDARY=1`。`UI_TECH_COLLISION_HINT` 同时反向检查旧口径「自动发送「加入邀请通知」」已不再出现。",
+      "negative_result": "实际执行（red/green）：把 ui.md 的「**网点角色边界（#3276 D2，非静默丢弃）**」锚点改写后重跑 r8 → exit 1，`UI_SITE_ROLE_BOUNDARY=0`，产物 `RESULT: FAIL`（tmp/neg-3276/r8.log）；还原后 `UI_SITE_ROLE_BOUNDARY=1`。`UI_TECH_COLLISION_HINT` 同时反向检查旧口径「自动发送「加入邀请通知」」已不再出现。本轮（Round 2 Bug 1）新增真值断言：把 ui.md 维修师傅行的「接受邀请后落库」列改回 `merchant_members(role=merchant_staff) + technician_profiles(active)`、api.md 改回「接受侧仍按 `kind` 落 `merchant_members` + `technician_profiles(active)`」后重跑 r8 → exit 1，`UI_INVITE_KIND_ROW=0`、`API_KIND_WHITELIST=0`，产物 `RESULT: FAIL`（tmp/neg-3276/r8-truth-red.log）；按 `staff_invite.go::ensureMerchantInviteRows`（#3258 D-3）修正两处文档后同一命令 → 6 条 token 全绿、`RESULT: PASS`（tmp/neg-3276/r8-truth-green.log）。",
       "exit": 0,
       "pass": true
     }
