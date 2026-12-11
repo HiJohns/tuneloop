@@ -56,19 +56,24 @@ func loadOrderDispute(db *gorm.DB, orderID string) (orderDispute, error) {
 
 	type row struct {
 		ID           string
-		Status       string
 		DamageAmount *int64
 	}
 	var rows []row
 	// damage_report_id 优先，兼容历史上只写 object_id 的申诉行。
+	//
+	// B2（R2 审计）：`appeals.status` 可空（migration 未加 NOT NULL），SQL 三值
+	// 逻辑下 `status NOT IN (...)` 对 NULL 结果为 NULL（非 TRUE）→ 该行被过滤，
+	// 未裁决申诉被当成「无争议」。显式 `status IS NULL OR status NOT IN ?`
+	// 让 NULL 行同样命中，与注释承诺的 fail-closed 一致。
 	err := db.Raw(`
-		SELECT a.id AS id, a.status AS status, dr.damage_amount AS damage_amount
+		SELECT a.id AS id, dr.damage_amount AS damage_amount
 		FROM appeals a
 		JOIN damage_reports dr
 		  ON dr.lease_id = ?
 		 AND (a.damage_report_id = dr.id
 		      OR (a.damage_report_id IS NULL AND a.object_id = dr.id))
-		WHERE a.category = 'damage' AND a.status NOT IN ?
+		WHERE a.category = 'damage'
+		  AND (a.status IS NULL OR a.status NOT IN ?)
 		ORDER BY a.submitted_at ASC`, orderID, appealUnresolvedExclusion).Scan(&rows).Error
 	if err != nil {
 		return orderDispute{}, fmt.Errorf("load order dispute for %s: %w", orderID, err)
@@ -84,22 +89,13 @@ func loadOrderDispute(db *gorm.DB, orderID string) (orderDispute, error) {
 		}
 	}
 	return orderDispute{
-		AppealID:      rows[0].ID,
-		Status:        disputeStatusOf(rows[0].Status),
+		AppealID: rows[0].ID,
+		// 行存在即「未裁决」：SQL 已排除终态（resolved/closed），任何命中行
+		// （含 status 为空串或未来新增状态）都必须挂起。旧实现把空串归一化为
+		// 「无争议」（fail-open），这里不再按 status 取值二次判定。
+		Status:        services.DisputeStatusPending,
 		DisputedCents: disputed,
 	}, nil
-}
-
-// disputeStatusOf 归一化申诉状态到对外可见的争议状态。
-//
-// 对外口径（docs/spec/api/api.md §8.13）只有 pending / lookup_error 两个值：
-// 所有未裁决状态（pending/appealing/reviewing/forwarded/open/未知新值）统一报
-// pending，避免把内部流程状态泄漏成第三套枚举。
-func disputeStatusOf(appealStatus string) string {
-	if appealStatus == "" {
-		return ""
-	}
-	return services.DisputeStatusPending
 }
 
 // settlementHoldReason 把挂起状态映射为对外可读原因（无挂起时为空串）。

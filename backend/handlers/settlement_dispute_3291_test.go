@@ -245,6 +245,8 @@ func TestDamagePanel_DisputeIsolation_3291(t *testing.T) {
 	disputedA := centsOf3291(panelA["disputed_amount"])
 	refundB := centsOf3291(panelB["refund"])
 	disputedB := centsOf3291(panelB["disputed_amount"])
+	holdA, _ := panelA["settlement_hold"].(bool)
+	holdB, _ := panelB["settlement_hold"].(bool)
 
 	fmt.Printf("PANEL_REFUND=%d\n", refundA)
 	fmt.Printf("PANEL_DISPUTED=%d\n", disputedA)
@@ -259,6 +261,23 @@ func TestDamagePanel_DisputeIsolation_3291(t *testing.T) {
 	require.EqualValues(t, 20000, refundB, "待回应期退款预览（全额定损）")
 	require.EqualValues(t, 0, disputedB)
 	require.EqualValues(t, 30000, refundA-refundB, "两态差额 = 争议金额")
+
+	// #3291 R2 审计 Bug 1（B4 同类函数残留）：面板 settlement_hold 必须由争议
+	// 状态推导，与争议金额是否为 0 无关——否则同一响应体里 dispute_status=pending
+	// 却 settlement_hold=false，而执行侧 holdForDispute 返回 409。
+	require.True(t, holdA, "申诉期 settlement_hold 必须为 true（由争议状态推导）")
+	require.False(t, holdB, "待回应期（无申诉）settlement_hold 必须为 false")
+
+	// 争议金额为 0 的边界：damage_amount=NULL 但申诉未裁决 → 仍须挂起。
+	require.NoError(t, db.Exec(`UPDATE damage_reports SET damage_amount = NULL WHERE id = ?`, fxA.ReportID).Error)
+	var reportANull models.DamageReport
+	require.NoError(t, db.Where("id = ?", fxA.ReportID).First(&reportANull).Error)
+	panelANull := buildDamagePanelData(db, &fxA.Order, &reportANull, nil, nil)
+	require.EqualValues(t, 0, centsOf3291(panelANull["disputed_amount"]), "NULL 定损 → 争议金额 0")
+	holdANull, _ := panelANull["settlement_hold"].(bool)
+	require.True(t, holdANull, "争议金额 0 但申诉未裁决 → settlement_hold 仍为 true")
+	require.Equal(t, services.DisputeStatusPending, panelANull["dispute_status"],
+		"申诉未裁决 → 对外争议状态 pending（与 computeSettlement 同口径）")
 }
 
 // R3：争议未裁决时执行侧拒绝资金动作（executeRefund / ConfirmSettlement）。
@@ -437,6 +456,39 @@ func TestComputeSettlement_UnadjudicatedStatuses_3291(t *testing.T) {
 			_, err := executeRefund(db, fx.Order)
 			require.ErrorIs(t, err, ErrSettlementDisputePending,
 				"%s 申诉不得执行退款", status)
+		})
+	}
+
+	// B2（R2 审计 Low）：fail-closed 谓词的两个缝隙。
+	//   * appeals.status 可空（migration 未加 NOT NULL）：status IS NULL 时
+	//     `NOT IN ('resolved','closed')` 结果为 NULL（非 TRUE）→ 旧查询漏掉该行；
+	//   * 空串 status 会被 `NOT IN` 命中，但旧 disputeStatusOf("") 归一化为
+	//     「无争议」→ 命中行被当成可结算。
+	// 修法：SQL 显式 `status IS NULL OR status NOT IN ?`，且「行存在即未裁决」。
+	for _, tc := range []struct{ name, sql string }{
+		{"null_status", `UPDATE appeals SET status = NULL WHERE id = ?`},
+		{"empty_status", `UPDATE appeals SET status = '' WHERE id = ?`},
+	} {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			fx := seedDispute3291(t, db, models.OrderStatusDamageAppealing, true)
+			require.NoError(t, db.Exec(tc.sql, fx.AppealID).Error)
+
+			result := computeSettlement(fx.Order, db)
+			b := result.Breakdown
+
+			require.EqualValues(t, 30000, centsOf3291(b["disputed_amount_cents"]),
+				"%s 申诉仍须隔离 30000（fail-closed 边界）", tc.name)
+			require.EqualValues(t, 0, centsOf3291(b["damage_deducted"]),
+				"%s 申诉期不得全额预扣", tc.name)
+			require.Equal(t, services.DisputeStatusPending, b["dispute_status"],
+				"%s 行存在即未裁决 → 对外状态 pending", tc.name)
+			hold, _ := b["settlement_hold"].(bool)
+			require.True(t, hold, "%s 申诉必须挂起结算", tc.name)
+			require.True(t, result.SettlementHold)
+
+			require.ErrorIs(t, holdForDispute(db, fx.OrderID), ErrSettlementDisputePending,
+				"%s 申诉执行侧必须拒绝", tc.name)
 		})
 	}
 }

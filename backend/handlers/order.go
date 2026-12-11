@@ -357,7 +357,10 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 		"undisputed_damage_amount": settledDamageCents,
 		"dispute_status":           disputeStatusOfOrDefault(dispute),
 		"dispute_reference_id":     dispute.AppealID,
-		"settlement_hold":          disputedAmount > 0,
+		// #3291 R2 审计 Bug 1：挂起由争议状态推导（与 computeSettlement / 执行侧
+		// holdForDispute / api.md 同口径）。定损金额为 NULL/0 时 disputedAmount 为 0，
+		// 但申诉仍待裁决——不能在这里给出 settlement_hold=false 而执行侧 409。
+		"settlement_hold": dispute.Pending(),
 	}
 }
 
