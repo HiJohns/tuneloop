@@ -2084,7 +2084,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 | 移动端页面 (frontend-mobile/src) | 页面渲染冒烟：构建通过 ≠ 页面可打开 | `cd frontend-mobile && npm run smoke` |
 | Go (后端) | 编译通过 | `go build ./...` |
 | Go 单 Issue 验收 | **定向测试**（受影响包/符号）+ 编译冒烟；**不再逐 Issue 跑全量** | `go test ./<pkg> -run '<affected>' -count=1` + `go test ./... -run '^$' -count=1`（≈2–3 分钟） |
-| 批次验收（每个批次一次） | **全量** `go build ./... && go test ./...`，产物供各 Issue 计划引用 | `bash scripts/batch-gate.sh --batch <id>` |
+| 批次验收（每个批次一次） | **全量**（唯一入口 `scripts/gate.sh`，固定包串行 `-p 1`），产物供各 Issue 计划引用 | `bash scripts/batch-gate.sh --batch <id>`（默认委托 `bash scripts/gate.sh`） |
 | **预生产发布后（每次 `make release` / 部署）** | 发布冒烟：版本/路由/鉴权/页面渲染 | `ssh cadenza "bash -s" < scripts/prerelease-smoke/api-smoke.sh`；`node scripts/prerelease-smoke/smoke.mjs`（详规见 `scripts/prerelease-smoke/README.md`） |
 
 > **#2651 吞吐规则（Owner 2026-11-26）**：逐 Issue 跑全量（且 `pre-ready` P5 还要跑 baseline 第二遍）实测 10–30 分钟/单，是吞吐瓶颈。改为：
@@ -2092,6 +2092,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 > 2. 一批合并到集成分支后跑一次 `bash scripts/batch-gate.sh`，产出 `docs/evidence/batch/<id>/full-gate.txt`；
 > 3. 计划里用 `### Batch Gate Reference`（`source/source_tree/result/timeout/marker: BATCH_GATE_REF_OK`）引用它，`pre-ready` 的 P15 校验该引用、**P5 直接采信不再重跑**；
 > 4. 批次 gate 失败 → 该批次所有 Issue 暂停 ready/合并，失败修复后重跑。
+> 5. **全量命令只有一处定义**：`scripts/gate.sh`（`go build ./...` + `go test ./... -count=1 -timeout 30m -p 1`）。并行度固定包串行（handlers DROP 自己的 run 库、services/database 连同一库名，包级并行会互相 FORCE 断开 / 清表，见 #3315）；禁止在计划或脚本里另写一份 `-p`；`pre-ready` 的 P5 以 `--full-gate-cmd 'bash scripts/gate.sh'` 调用。
 
 ### 验证原则
 
