@@ -499,7 +499,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	}).Error; err != nil {
 		tx.Rollback()
 		log.Printf("[FaceReview] audit log write failed: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to record review audit"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核结果保存失败，请刷新后重试"})
 		return
 	}
 
