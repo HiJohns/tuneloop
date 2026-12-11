@@ -6,7 +6,8 @@
 #   bash scripts/verify-3315.sh r1   # 并行度单一来源 + 委托 + 判据红绿（静态）
 #   bash scripts/verify-3315.sh r2   # rerun_flaky 定义顺序 + 夹具红绿
 #   bash scripts/verify-3315.sh r3   # AGENTS.md 口径
-#   bash scripts/verify-3315.sh r4   # 两轮全量实测（heavy，共享测试库）
+#   bash scripts/verify-3315.sh r4   # 两轮 HEAD 全量 + 一轮基线全量（heavy，共享测试库，基线差分）
+#   bash scripts/verify-3315.sh r4 --baseline <ref>   # 显式指定基线（默认 claim-base.json 的 base_sha）
 #   bash scripts/verify-3315.sh r1 r2 r3 r4
 #
 # 产物写入标准输出（由计划合同重定向到 docs/evidence/3315/<ROW>.txt）。
@@ -46,11 +47,13 @@ ROWS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     r[1-4]) ROWS+=("$1"); shift ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
-    *) echo "usage: $0 <r1|r2|r3|r4>..." >&2; exit 2 ;;
+    --baseline) [ $# -ge 2 ] || { echo "ERROR:--baseline requires a ref" >&2; exit 2; }; BASELINE_REF_OPT="$2"; shift 2 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    *) echo "usage: $0 <r1|r2|r3|r4> [--baseline <ref>]..." >&2; exit 2 ;;
   esac
 done
-[ "${#ROWS[@]}" -gt 0 ] || { echo "usage: $0 <r1|r2|r3|r4>..." >&2; exit 2; }
+BASELINE_REF_OPT="${BASELINE_REF_OPT:-${VERIFY_3315_BASELINE:-}}"
+[ "${#ROWS[@]}" -gt 0 ] || { echo "usage: $0 <r1|r2|r3|r4> [--baseline <ref>]..." >&2; exit 2; }
 
 # ---------------------------------------------------------------------------
 # 判据（单一实现，真实树与植入副本共用）
@@ -306,6 +309,53 @@ r4_record() { # commit -> "COMMIT=.. RUN=.. EXIT=.. FAIL=.. PANIC=.. SQLSTATE=..
   awk -v c="$1" 'index($0, "COMMIT=" c " ") == 1' "$ACC"
 }
 
+# 失败集形状与 batch-gate.sh 一致：TEST:<name> / PKG:<pkg> / PANIC:<line>
+r4_fail_set() { # logfile -> sorted tokens
+  {
+    grep -E '^--- FAIL:' "$1" 2>/dev/null | sed -E 's/^--- FAIL: ([^ ]+).*/TEST:\1/'
+    grep -E '^FAIL[[:space:]]' "$1" 2>/dev/null | sed -E 's/^FAIL[[:space:]]+([^[:space:]]+).*/PKG:\1/'
+    grep -E '^panic:' "$1" 2>/dev/null | sed 's/^/PANIC:/'
+  } | sort -u
+}
+
+# 解析基线 ref：--baseline / VERIFY_3315_BASELINE > claim-base.json base_sha > merge-base origin/develop
+r4_baseline_ref() {
+  local ref="$BASELINE_REF_OPT"
+  if [ -z "$ref" ] && [ -f "$OUT_DIR/claim-base.json" ]; then
+    ref="$(sed -n 's/.*"base_sha"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$OUT_DIR/claim-base.json" | head -1)"
+  fi
+  [ -n "$ref" ] || ref="$(git -C "$REPO_ROOT" merge-base HEAD origin/develop 2>/dev/null || true)"
+  printf '%s\n' "$ref"
+}
+
+# 跑一轮基线全量（基线树可能没有 scripts/gate.sh，故用同一命令行字面量），按 commit 缓存
+r4_ensure_baseline() { # ref -> 0 ok; 2 cannot resolve/run
+  local ref="$1" sha wt log marker fails
+  [ -n "$ref" ] || return 2
+  if ! sha="$(git -C "$REPO_ROOT" rev-parse "$ref^{commit}" 2>/dev/null)"; then return 2; fi
+  marker="$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline-commit.txt"
+  fails="$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline-fails.txt"
+  if [ -f "$marker" ] && [ "$(cat "$marker")" = "$sha" ] && [ -f "$fails" ]; then
+    printf 'BASELINE_CACHED=%s\n' "$sha"
+    return 0
+  fi
+  wt="$REPO_ROOT/tmp/verify-$ISSUE-baseline-wt"
+  log="$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline.log"
+  rm -rf "$wt"
+  if ! git -C "$REPO_ROOT" worktree add --detach "$wt" "$sha" >/dev/null 2>&1; then
+    echo "ERROR:cannot create baseline worktree at $sha" >&2
+    return 2
+  fi
+  local rc=0
+  ( cd "$wt/backend" && heavy go build ./... && heavy go test ./... -count=1 -timeout 30m -p 1 ) >"$log" 2>&1 || rc=$?
+  printf '%s\n' "$rc" > "$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline-exit.txt"
+  r4_fail_set "$log" > "$fails"
+  printf '%s\n' "$sha" > "$marker"
+  git -C "$REPO_ROOT" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+  printf 'BASELINE_COMMIT=%s BASELINE_EXIT=%s\n' "$sha" "$rc"
+  return 0
+}
+
 row_r4() {
   verify_lib_provenance "$ISSUE" || return 2
 
@@ -322,20 +372,32 @@ row_r4() {
   mkdir -p "$REPO_ROOT/tmp/gobuild" "$REPO_ROOT/tmp/gocache" 2>/dev/null || true
   export TMPDIR="${TMPDIR:-$REPO_ROOT/tmp/gobuild}"
   export GOCACHE="${GOCACHE:-$REPO_ROOT/tmp/gocache}"
+  mkdir -p "$REPO_ROOT/tmp"
 
   # 换 commit / 换测试库即重置累积（避免把旧提交的结果算进本轮）
-  mkdir -p "$REPO_ROOT/tmp"
-  if [ -f "$ACC" ] && ! grep -qxF "COMMIT=$commit" "$ACC"; then rm -f "$ACC"; fi
+  if [ -f "$ACC" ] && ! grep -qF "COMMIT=$commit RUN=" "$ACC"; then rm -f "$ACC"; fi
 
-  local runs_before=0
+  # 基线轮（每个 baseline commit 只跑一次）
+  local baseline_ref baseline_runs=0 baseline_fail=0 baseline_sql=0 baseline_panic=0
+  baseline_ref="$(r4_baseline_ref)"
+  if r4_ensure_baseline "$baseline_ref"; then
+    baseline_runs=1
+    baseline_fail="$(grep -c . "$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline-fails.txt" 2>/dev/null || true)"
+    baseline_sql="$(grep -c 'SQLSTATE 57P01' "$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline.log" 2>/dev/null || true)"
+    baseline_panic="$(grep -c '^panic:' "$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline.log" 2>/dev/null || true)"
+    [ -n "$baseline_fail" ] || baseline_fail=0
+    [ -n "$baseline_sql" ] || baseline_sql=0
+    [ -n "$baseline_panic" ] || baseline_panic=0
+  fi
+
+  local runs_before run_no log out rc exit_tok fail panic sql dur fails_file
   runs_before="$(r4_record "$commit" | wc -l | tr -d ' ')"
-  local run_no=$((runs_before + 1))
-  local log="tmp/verify-$ISSUE-r4-run$run_no.log"
+  run_no=$((runs_before + 1))
+  log="tmp/verify-$ISSUE-r4-run$run_no.log"
+  fails_file="$REPO_ROOT/tmp/verify-$ISSUE-r4-fails-run$run_no.txt"
 
-  local out rc
   out="$(heavy bash "$GATE" --log "$log" 2>&1)"
   rc=$?
-  local exit_tok fail panic sql dur
   exit_tok="$(printf '%s\n' "$out" | sed -n 's/^FULL_SUITE_EXIT=//p' | head -1)"
   dur="$(printf '%s\n' "$out" | sed -n 's/^DURATION_SEC=//p' | head -1)"
   [ -n "$exit_tok" ] || exit_tok="$rc"
@@ -345,6 +407,7 @@ row_r4() {
   [ -n "$fail" ] || fail=0
   [ -n "$panic" ] || panic=0
   [ -n "$sql" ] || sql=0
+  r4_fail_set "$REPO_ROOT/$log" > "$fails_file"
 
   {
     echo "COMMIT=$commit RUN=$run_no EXIT=$exit_tok FAIL=$fail PANIC=$panic SQLSTATE=$sql DUR=${dur:-0}"
@@ -372,27 +435,50 @@ row_r4() {
   [ -n "$d1" ] || d1=0
   [ -n "$d2" ] || d2=0
 
-  # 失败集稳定性：两轮失败用例集合的对称差（仅记录，不参与合同）
+  # 两轮 HEAD 失败集对称差（稳定性信息项）
   local set1 set2 unstable
-  set1="$(grep -E '^--- FAIL:' "$REPO_ROOT/tmp/verify-$ISSUE-r4-run1.log" 2>/dev/null | sort -u || true)"
-  set2="$(grep -E '^--- FAIL:' "$REPO_ROOT/tmp/verify-$ISSUE-r4-run2.log" 2>/dev/null | sort -u || true)"
-  unstable="$( { printf '%s\n' "$set1"; printf '%s\n' "$set2"; } | sort | uniq -u | wc -l | tr -d ' ')"
+  set1="$REPO_ROOT/tmp/verify-$ISSUE-r4-fails-run1.txt"
+  set2="$REPO_ROOT/tmp/verify-$ISSUE-r4-fails-run2.txt"
+  unstable="$( { cat "$set1" 2>/dev/null; cat "$set2" 2>/dev/null; } | sort | uniq -u | wc -l | tr -d ' ')"
+
+  # 新增失败 = HEAD 两轮的并集 - 基线失败集；基线拿不到时不可判定（记 -，并判红）
+  local new_fail="-"
+  if [ "$baseline_runs" = "1" ] && [ -f "$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline-fails.txt" ]; then
+    new_fail="$(
+      { cat "$REPO_ROOT/tmp/verify-$ISSUE-r4-fails-run1.txt" 2>/dev/null
+        cat "$REPO_ROOT/tmp/verify-$ISSUE-r4-fails-run2.txt" 2>/dev/null; } | sort -u \
+        | comm -23 - "$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline-fails.txt" | wc -l | tr -d ' '
+    )"
+  fi
 
   local shared=0
   case "$TUNELOOP_TEST_DB" in tuneloop_test*) shared=1 ;; esac
 
   echo "gate_run=$run_no total_runs=$runs"
+  echo "baseline_ref=${baseline_ref:-none} baseline_runs=$baseline_runs baseline_fail=$baseline_fail"
   echo "test_db_target=$TUNELOOP_TEST_DB tuneloop_db=$TUNELOOP_DB"
   printf '%s\n' "$out" | sed -n '1,8p'
   echo "run1: $run1"
   echo "run2: $run2"
+  if [ -f "$REPO_ROOT/tmp/verify-$ISSUE-r4-fails-run1.txt" ]; then
+    echo "--- head failures (run1) ---"
+    head -n 15 "$REPO_ROOT/tmp/verify-$ISSUE-r4-fails-run1.txt" || true
+  fi
+  if [ -f "$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline-fails.txt" ]; then
+    echo "--- baseline failures ---"
+    head -n 15 "$REPO_ROOT/tmp/verify-$ISSUE-r4-baseline-fails.txt" || true
+  fi
 
   verify_lib_emit "GATE_RUNS=$runs"
+  verify_lib_emit "BASELINE_RUNS=$baseline_runs"
+  verify_lib_emit "FULL_GATE_NEW_FAILURES=$new_fail"
+  verify_lib_emit "PANIC_COUNT=$total_panic"
+  verify_lib_emit "SQLSTATE_57P01=$((total_sql + baseline_sql))"
+  verify_lib_emit "TEST_DB_SHARED=$shared"
+  verify_lib_emit "BASELINE_FAIL_COUNT=$baseline_fail"
+  verify_lib_emit "BASELINE_PANIC_COUNT=$baseline_panic"
   verify_lib_emit "FULL_SUITE_EXIT=$first_exit"
   verify_lib_emit "FAIL_COUNT=$first_fail"
-  verify_lib_emit "PANIC_COUNT=$total_panic"
-  verify_lib_emit "SQLSTATE_57P01=$total_sql"
-  verify_lib_emit "TEST_DB_SHARED=$shared"
   verify_lib_emit "RUN2_EXIT=$r2_exit"
   verify_lib_emit "FAIL_COUNT_RUN2=$r2_fail"
   verify_lib_emit "DURATION_SEC_RUN1=$d1"
