@@ -11,6 +11,9 @@ package handlers
 // → ` · #<org_id 前 6 位>` 逐级升级，保证 label 互不相同（#2455 可辨识性）。
 // D2 排序：员工 0 → 维修师 1 → 顾客 2，组内按 label 字节序升序，幂等。
 //
+// 消歧与排序的作用域是**整次响应**（`finalizeWxIdentityResponse`）：移动端把全部
+// 账户的 contexts 平铺成同一个列表，按账户各算一次会让页面出现重名与乱序。
+//
 // PC「选择组织页」由 IAM 渲染（beaconiam#534），本文件只覆盖 tuneloop 的
 // `/auth/wx-accounts` 响应；两端 label 同源的关键是 PC 主文本也取 IAM 组织名。
 
@@ -179,15 +182,50 @@ func wxIdentityRank(ctxType, role string, functionalRoles []string) int {
 	return 0
 }
 
+// wxIdentityLess 是 D2 的唯一全序谓词：rank 升序 → label 字节序升序。
+// 全序比较（不依赖输入顺序）保证排序幂等。
+func wxIdentityLess(a, b wxIdentityEntry) bool {
+	ra := wxIdentityRank(a.Type, a.Role, a.FunctionalRoles)
+	rb := wxIdentityRank(b.Type, b.Role, b.FunctionalRoles)
+	if ra != rb {
+		return ra < rb
+	}
+	return strings.Compare(a.Label, b.Label) < 0
+}
+
 // sortWxIdentityContexts 按 D2 排序：rank 升序，组内 label 字节序升序。
 // 使用 SliceStable + 全序比较，保证同一输入两次排序结果一致（幂等）。
 func sortWxIdentityContexts(entries []wxIdentityEntry) {
-	sort.SliceStable(entries, func(i, j int) bool {
-		ri := wxIdentityRank(entries[i].Type, entries[i].Role, entries[i].FunctionalRoles)
-		rj := wxIdentityRank(entries[j].Type, entries[j].Role, entries[j].FunctionalRoles)
-		if ri != rj {
-			return ri < rj
-		}
-		return strings.Compare(entries[i].Label, entries[j].Label) < 0
-	})
+	sort.SliceStable(entries, func(i, j int) bool { return wxIdentityLess(entries[i], entries[j]) })
+}
+
+// wxIdentityAccountEntry 把一个身份条目绑定到它在响应 `accounts[]` 中的归属账户。
+type wxIdentityAccountEntry struct {
+	Account int
+	Entry   wxIdentityEntry
+}
+
+// finalizeWxIdentityResponse 对**整次响应**做一次消歧 + 排序（D1.2 / D2 的唯一
+// 作用域），并按全局顺序返回带归属账户的条目。
+//
+// 作用域必须是「响应」而不是「账户」：移动端身份选择页把所有账户的 contexts 平铺
+// 成同一个列表（`AccountSelect.jsx` 的 `contextItems`），用户看到的是平铺后的
+// 序列，所以只有响应级消歧才能保证页面不出现两条相同 label、只有响应级排序才能
+// 保证 rank 序列成立（#3243 Round 1 审计 Bug 1）。
+//
+// legacy 账户（无 contexts，只有 account 级 label）同样必须纳入同一集合参与消歧
+// ——它的那一行和 contexts 的每一行在页面上是同级条目。
+func finalizeWxIdentityResponse(items []wxIdentityAccountEntry) []wxIdentityAccountEntry {
+	entries := make([]wxIdentityEntry, len(items))
+	for i := range items {
+		entries[i] = items[i].Entry
+	}
+	disambiguateWxIdentityLabels(entries)
+
+	out := make([]wxIdentityAccountEntry, len(items))
+	for i := range items {
+		out[i] = wxIdentityAccountEntry{Account: items[i].Account, Entry: entries[i]}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return wxIdentityLess(out[i].Entry, out[j].Entry) })
+	return out
 }

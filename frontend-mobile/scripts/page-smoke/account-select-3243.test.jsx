@@ -1,8 +1,12 @@
 // #3243 R4：身份选择页真实 render（jsdom + DOM 断言）。
 //
-// 服务端已按 D2 排好序（员工 → 维修师 → 顾客），页面必须**按服务端顺序渲染**，
+// 页面必须**按服务端给的顺序渲染**（D2：排序是服务端的唯一职责，前端不得重排），
 // 命中 `login_context` 的行显示「当前身份」徽标 + 按钮「当前」（不可再点），
 // 维修师仍为独立一行（不得并成「员工兼技师」）。
+//
+// fixture 的 contexts 顺序**故意不是 rank 顺序**（顾客排第一）：任何前端重排
+// （按 rank 稳定排序 / 按 rank+label 排序）都会得到与 RENDER_ORDER 不同的序列，
+// 因此「前端不得重排」这条断言是可失败的（#3243 Round 1 审计 Bug 2）。
 //
 // 机器可判定 token（scripts/verify-3243.sh r4）：
 //
@@ -12,7 +16,7 @@
 //	CURRENT_BUTTON=当前
 //	TECH_ITEM=1
 //	MERGED_ITEM=0
-//	RENDER_ORDER=海淀店>卡丹萨西铁营>卡丹萨>顾客
+//	RENDER_ORDER=顾客>卡丹萨>海淀店>卡丹萨西铁营
 import { describe, it, expect } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import AccountSelect from '../../src/pages-weapp/account-select/AccountSelect'
@@ -24,11 +28,12 @@ const accounts = [
     user_id: 'user-1',
     name: '员工甲',
     is_customer: false,
+    // 故意打乱：顾客在前、维修师在员工前 → 前端一旦重排，渲染顺序立刻与 RENDER_ORDER 不符。
     contexts: [
+      { type: 'customer', label: '顾客' },
+      { type: 'org', org_id: 'org-3', org_name: '卡丹萨', role: 'repair_technician', functional_roles: [], label: '卡丹萨' },
       { type: 'org', org_id: 'org-1', org_name: '海淀店', role: 'site_admin', functional_roles: ['site_admin'], label: '海淀店' },
       { type: 'org', org_id: 'org-2', org_name: '卡丹萨西铁营', role: 'site_member', functional_roles: ['site_member'], label: '卡丹萨西铁营' },
-      { type: 'org', org_id: 'org-3', org_name: '卡丹萨', role: 'repair_technician', functional_roles: [], label: '卡丹萨' },
-      { type: 'customer', label: '顾客' },
     ],
   },
 ]
@@ -97,8 +102,8 @@ describe('身份选择页展示口径 (#3243 R4)', () => {
     expect(currentRowLabel).toBe('卡丹萨西铁营')
     expect(techItem).toBe(1)
     expect(merged).toBe(0)
-    // 页面渲染顺序 = 服务端顺序（不得前端重排）。
-    expect(order).toBe('海淀店>卡丹萨西铁营>卡丹萨>顾客')
+    // 页面渲染顺序 = 服务端给的顺序（不得前端重排）。
+    expect(order).toBe('顾客>卡丹萨>海淀店>卡丹萨西铁营')
   })
 
   it('TestAccountSelectWithoutLoginContext3243', async () => {

@@ -151,13 +151,16 @@ row_r1() {
   header "$artifact"
   rc="$(go_row "$artifact" "$log" ./handlers '^TestWxIdentityLabel3243$')"
   [ "$rc" = "0" ] || fails=$((fails + 1))
-  collect_log_tokens "$artifact" "$log" 'LABEL_[A-Z_0-9]+=.*'
+  collect_log_tokens "$artifact" "$log" '(LABEL_[A-Z_0-9]+|RESPONSE_LABEL_UNIQUE|PER_ACCOUNT_DUPLICATE|GLOBAL_RANKS|GLOBAL_ACCOUNT_SEQ)=.*'
   fails="$(assert_token "$artifact" BUILD_EXIT 0 "$fails")"
   fails="$(assert_token "$artifact" 'LABEL_BASE' '海淀店' "$fails")"
   fails="$(assert_token "$artifact" 'LABEL_COLLIDE_A' 'cadenza · 卡丹萨乐器' "$fails")"
   fails="$(assert_token "$artifact" 'LABEL_COLLIDE_B' '卡丹萨 · 卡丹萨乐器' "$fails")"
   fails="$(assert_token "$artifact" 'LABEL_FALLBACK' 'org12345' "$fails")"
   fails="$(assert_token "$artifact" LABEL_UNIQUE 1 "$fails")"
+  fails="$(assert_token "$artifact" PER_ACCOUNT_DUPLICATE 1 "$fails")"
+  fails="$(assert_token "$artifact" RESPONSE_LABEL_UNIQUE 1 "$fails")"
+  fails="$(assert_token "$artifact" GLOBAL_RANKS '0,0,1,2' "$fails")"
   finish "$artifact" R1 "$fails"
 }
 
@@ -180,10 +183,12 @@ row_r3() {
   header "$artifact"
   rc="$(go_row "$artifact" "$log" ./handlers '^TestWxAccountsIdentityPayload3243$')"
   [ "$rc" = "0" ] || fails=$((fails + 1))
-  collect_log_tokens "$artifact" "$log" '(CONTEXT_COUNT|CONTEXT_RANKS|LABEL_FROM_ORG_NAME|FIELDS_KEPT)=.*'
+  collect_log_tokens "$artifact" "$log" '(CONTEXT_COUNT|CONTEXT_RANKS|GLOBAL_RANKS|RESPONSE_LABEL_UNIQUE|LABEL_FROM_ORG_NAME|FIELDS_KEPT)=.*'
   fails="$(assert_token "$artifact" BUILD_EXIT 0 "$fails")"
   fails="$(assert_token "$artifact" CONTEXT_COUNT 4 "$fails")"
   fails="$(assert_token "$artifact" CONTEXT_RANKS '0,0,1,2' "$fails")"
+  fails="$(assert_token "$artifact" GLOBAL_RANKS '0,0,1,2' "$fails")"
+  fails="$(assert_token "$artifact" RESPONSE_LABEL_UNIQUE 1 "$fails")"
   fails="$(assert_token "$artifact" LABEL_FROM_ORG_NAME 1 "$fails")"
   fails="$(assert_token "$artifact" FIELDS_KEPT 1 "$fails")"
   finish "$artifact" R3 "$fails"
@@ -205,7 +210,7 @@ row_r4() {
   fails="$(assert_token "$artifact" 'CURRENT_BUTTON' '当前' "$fails")"
   fails="$(assert_token "$artifact" TECH_ITEM 1 "$fails")"
   fails="$(assert_token "$artifact" MERGED_ITEM 0 "$fails")"
-  fails="$(assert_token "$artifact" 'RENDER_ORDER' '海淀店>卡丹萨西铁营>卡丹萨>顾客' "$fails")"
+  fails="$(assert_token "$artifact" 'RENDER_ORDER' '顾客>卡丹萨>海淀店>卡丹萨西铁营' "$fails")"
   fails="$(assert_token "$artifact" NO_LOGIN_CURRENT_BADGE 0 "$fails")"
   finish "$artifact" R4 "$fails"
 }
@@ -261,6 +266,7 @@ row_r7() {
   header "$artifact"
 
   local ui_label=0 ui_order=0 ui_current=0 api_label=0 api_order=0 case_doc=0 pc_followup=0
+  local ui_scope=0 api_scope=0
   grep -q '基名 = IAM 组织名' "$uidoc" && ui_label=1
   grep -q '员工 → 维修师 → 顾客' "$uidoc" && ui_order=1
   grep -q '当前身份' "$uidoc" && ui_current=1
@@ -268,6 +274,8 @@ row_r7() {
   grep -q '员工 0 / 维修师 1 / 顾客 2' "$apidoc" && api_order=1
   grep -q '当前身份' "$casedoc" && grep -q '员工 → 维修师 → 顾客' "$casedoc" && case_doc=1
   grep -q 'beaconiam#534' "$uidoc" && pc_followup=1
+  grep -q '消歧与排序的作用域是整次响应' "$uidoc" && ui_scope=1
+  grep -q '消歧与排序的作用域是整次响应' "$apidoc" && api_scope=1
 
   printf 'DOC_UI_LABEL_RULE=%s\n' "$ui_label" >> "$artifact"
   printf 'DOC_UI_ORDER_RULE=%s\n' "$ui_order" >> "$artifact"
@@ -276,9 +284,12 @@ row_r7() {
   printf 'DOC_API_ORDER_RULE=%s\n' "$api_order" >> "$artifact"
   printf 'DOC_CASE_UPDATED=%s\n' "$case_doc" >> "$artifact"
   printf 'DOC_PC_FOLLOWUP=%s\n' "$pc_followup" >> "$artifact"
+  printf 'DOC_UI_SCOPE_RULE=%s\n' "$ui_scope" >> "$artifact"
+  printf 'DOC_API_SCOPE_RULE=%s\n' "$api_scope" >> "$artifact"
 
   for pair in DOC_UI_LABEL_RULE=1 DOC_UI_ORDER_RULE=1 DOC_UI_CURRENT_BADGE=1 \
-              DOC_API_LABEL_RULE=1 DOC_API_ORDER_RULE=1 DOC_CASE_UPDATED=1 DOC_PC_FOLLOWUP=1; do
+              DOC_API_LABEL_RULE=1 DOC_API_ORDER_RULE=1 DOC_CASE_UPDATED=1 DOC_PC_FOLLOWUP=1 \
+              DOC_UI_SCOPE_RULE=1 DOC_API_SCOPE_RULE=1; do
     fails="$(assert_token "$artifact" "${pair%%=*}" "${pair#*=}" "$fails")"
   done
   finish "$artifact" R7 "$fails"

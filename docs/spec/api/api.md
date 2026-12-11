@@ -357,6 +357,7 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
     - 消歧与输入顺序无关且幂等；顾客上下文固定「顾客」
   - 无 `contexts` 的 legacy 账户同样返回 account 级 `merchant_name`/`site_name`/`label`（基名按 D1 回退），前端不得自行拼接 `sites.name`
   - **排序契约（#3243 D2）**：`contexts[]` 按 `rank`：员工 0 / 维修师 1 / 顾客 2 升序，组内按 `label` 字节序升序；排序幂等。前端按服务端顺序渲染，不得重排
+    - **消歧与排序的作用域是整次响应**：多账户时先合并全部 `accounts[].contexts[]`（含 legacy 账户级 `label`）统一消歧 + 排序，再按账户回填；`accounts[]` 元素顺序沿用 IAM 返回序
     - rank 判定：`type=customer` → 2；`role` ∪ `functional_roles` 归一后含 `site_admin|site_member|merchant_admin|merchant_staff` → 0（JWT 码 `ADMIN/OWNER/STAFF/WORKER` 先归一）；否则含 `repair_technician` → 1；其余未知员工上下文 → 0
     - 维修师是独立一条上下文（一个 context 一行），不合并成「员工兼技师」
 - **PC 扫码绑定（#2409/#2410）**：Bind 页从本接口读取 `openid` 与 `exchange_token`；`POST /api/wechat-bind/confirm` 以 `exchange_token` 为**唯一绑定权威**（`wx_openid` 仅兼容展示，不转发给 IAM）。
