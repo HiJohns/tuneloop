@@ -498,6 +498,10 @@ func (h *RepairHandler) ListMyRepairs(c *gin.Context) {
 
 // ListPendingRepairs returns repair_pending instruments at the operator's
 // sites (#1882: site-scoped, no tenant-wide leak).
+//
+// #3258 D-7/E10：商户级技师（能力由 fn repair_technician 承载、且 oid==tid==商户根）
+// 没有 site_members 行，但按商户范围可见本商户全部网点的待接单维修；普通网点成员
+// 保持原有 site_members 语义（不得因商户级分支放大范围）。
 func (h *RepairHandler) ListPendingRepairs(c *gin.Context) {
 	ctx := c.Request.Context()
 	db := database.GetDB().WithContext(ctx)
@@ -505,8 +509,35 @@ func (h *RepairHandler) ListPendingRepairs(c *gin.Context) {
 
 	memberships := resolveOperatorSiteMemberships(db, userID)
 	siteIDs := make([]string, 0, len(memberships))
+	seen := make(map[string]struct{}, len(memberships)+4)
 	for _, m := range memberships {
+		if _, ok := seen[m.SiteID]; ok {
+			continue
+		}
+		seen[m.SiteID] = struct{}{}
 		siteIDs = append(siteIDs, m.SiteID)
+	}
+	// 商户级技师（无 site_members 行）可见本商户全部网点的待接单维修。
+	// 判定复用 services.IsMerchantLevelTechnician 单点（D7），本函数不自己比较
+	// 角色/功能角色字符串 —— 谓词口径只有一处。
+	//
+	// audit R1 M2：先做一次身份短路，再按 tenant_id 一次性取网点集合。
+	// 旧实现对**每个网点**调用 merchantTechnicianCoversSite（每请求 N 次 SELECT），
+	// 且未命中身份时也照查一遍；现在未命中直接跳过，命中只查一次。
+	if services.IsMerchantLevelTechnician(middleware.GetFunctionalRoles(ctx), middleware.GetOrgID(ctx), middleware.GetTenantID(ctx)) {
+		var tenantSiteIDs []string
+		if err := db.Model(&models.Site{}).Where("tenant_id = ?", middleware.GetTenantID(ctx)).
+			Pluck("id", &tenantSiteIDs).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询网点失败，请稍后重试"})
+			return
+		}
+		for _, sid := range tenantSiteIDs {
+			if _, ok := seen[sid]; ok {
+				continue
+			}
+			seen[sid] = struct{}{}
+			siteIDs = append(siteIDs, sid)
+		}
 	}
 	if len(siteIDs) == 0 {
 		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"list": []interface{}{}}})
@@ -616,8 +647,9 @@ func resolveOperatorSiteMemberships(db *gorm.DB, userID string) []siteMembership
 //     跨商户一律拒绝（R2 负例）。
 //
 // 判定复用 services.IsMerchantLevelTechnician 单点（D7），此处不再比较角色字符串。
+// #3257 D-12：该谓词按**功能角色**（fn 含 repair_technician）判定，关系角色已是 STAFF。
 func merchantTechnicianCoversSite(ctx context.Context, db *gorm.DB, siteID string) bool {
-	if !services.IsMerchantLevelTechnician(middleware.GetRole(ctx), middleware.GetOrgID(ctx), middleware.GetTenantID(ctx)) {
+	if !services.IsMerchantLevelTechnician(middleware.GetFunctionalRoles(ctx), middleware.GetOrgID(ctx), middleware.GetTenantID(ctx)) {
 		return false
 	}
 	siteID = strings.TrimSpace(siteID)

@@ -1,0 +1,9 @@
+CARDS=2
+AVATAR_BOX={"x":36,"y":78,"width":108,"height":108}
+CRAFT_SLOTS=6
+BIO="第一句话介绍服务范围。第二句话介绍从业年限。第三句话介绍擅长品牌。第四句话介绍服务承诺。第五句话介绍预约方式。…"
+BIO_TRUNCATED=true LINE_CLAMP=4
+CTA="维修师详情"
+CARD_CLICK_NAV=false
+CTA_URL=https://prewx.cadenzayueqi.com/tech-detail?technician_id=t1
+RESULT: PASS

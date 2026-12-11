@@ -1,0 +1,27 @@
+# build=1.0.8f679f4f7895 # commit=8f679f4f7895d81f2ddcf8f59a8debd309a68aa0 # dirty=false
+# FIX_REF=8f679f4f7895d81f2ddcf8f59a8debd309a68aa0
+# #3156 R3：fail-closed（空 authority / 仅 member / from==to / 空 sub / 本地行缺失）
+# FAILCLOSED --- PASS: TestReplayMergedAccountFailClosed3156 (3.76s)
+# FAILCLOSED     --- PASS: TestReplayMergedAccountFailClosed3156/no_grant (0.86s)
+# FAILCLOSED     --- PASS: TestReplayMergedAccountFailClosed3156/member_only (0.76s)
+# FAILCLOSED     --- PASS: TestReplayMergedAccountFailClosed3156/self_replay (0.74s)
+# FAILCLOSED     --- PASS: TestReplayMergedAccountFailClosed3156/empty_sub (0.69s)
+# FAILCLOSED     --- PASS: TestReplayMergedAccountFailClosed3156/missing_local_user (0.70s)
+# FAILCLOSED PASS
+# FAILCLOSED ok  	tuneloop-backend/handlers	4.298s
+# OK NOGRANT_MM_ON_X=1
+# OK NOGRANT_MM_ON_Y=0
+# OK NOGRANT_SKIPPED=1
+# OK NOGRANT_MERCHANT_STAFF=0
+# OK MEMBER_ONLY_GRANT=0
+# OK SELF_REPLAY_EXIT=1
+# OK EMPTY_SUB_EXIT=1
+NOGRANT_MM_ON_X=1
+NOGRANT_MM_ON_Y=0
+NOGRANT_SKIPPED=1
+NOGRANT_MERCHANT_STAFF=0
+MEMBER_ONLY_GRANT=0
+SELF_REPLAY_EXIT=1
+EMPTY_SUB_EXIT=1
+R3_OK=1
+RESULT: PASS

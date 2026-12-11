@@ -2,12 +2,12 @@
 # #2918: 零用例守卫 — go test 选择器零匹配/全 skip/无 test 文件时显式判红（共享判据 scripts/go-test-guard.sh）。
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/go-test-guard.sh"
 # =============================================================================
-# scripts/verify-2690.sh — 证据生成器（#2690 IAM 关系角色写入侧归一）
+# scripts/verify-2690.sh — 证据生成器（#2690 IAM 关系角色写入侧归一；#3257 起口径为 fail-closed）
 #
 # 用法：bash scripts/verify-2690.sh <r1..r5>
 #
-#   r1 docs/evidence/2690/R1-normalize-table.txt        NormalizeIAMRelationRole 表驱动（15 字面量 + 7 命名 token）
-#   r2 docs/evidence/2690/R2-iam-entrypoints.txt        4 个角色写入口 × 8 输入 → fake IAM payload 全在白名单
+#   r1 docs/evidence/2690/R1-normalize-table.txt        ResolveIAMRelationRole 表驱动（4 规范值通过 / 8 非规范值拒绝）
+#   r2 docs/evidence/2690/R2-iam-entrypoints.txt        4 个角色写入口 × 8 非规范输入 → 全部拒绝且零 IAM 请求（fail-closed）
 #   r3 docs/evidence/2690/R3-handler-reachability.txt   生产入口 PUT /api/sites/:id/members/:uid（role=member）
 #   r4 docs/evidence/2690/R4-build-test.txt             go build / vet / 定向测试 / 编译冒烟
 #   r5 docs/evidence/2690/R5-write-path-invariant.txt   角色写路径结构不变量（services 唯一收口）
@@ -17,6 +17,12 @@
 #   第 2 行 `# issue=2690`
 #
 # 重命令一律经 heavy-run.sh 取 host 锁（AGENTS #2651）。
+#
+# 复跑（#3265）：默认产物目录是已关闭 Issue 的归档 `docs/evidence/2690/`，
+# 复跑会覆盖证据快照。复跑请显式指定临时目录，例如：
+#   OUT_DIR=tmp/verify-2690 bash scripts/verify-2690.sh r1
+# 断言口径已随 #3257 翻转为 fail-closed（`ResolveIAMRelationRole`），
+# 旧口径 `NormalizeIAMRelationRole` 的断言已删除。
 # =============================================================================
 set -uo pipefail
 
@@ -117,32 +123,30 @@ RC=0
 case "$MODE" in
   r1)
     NAME="R1-normalize-table.txt"
-    go_test_2690 'TestNormalizeIAMRelationRole_2690' "$WORK/r1.log"; TEST_RC=$?
+    go_test_2690 'TestResolveIAMRelationRole_2690|TestNormalizeIAMRelationRoleRemoved_2690' "$WORK/r1.log"; TEST_RC=$?
     {
-      echo "# services.NormalizeIAMRelationRole 表驱动（15 字面量；业务码/未知码/空值 → STAFF）"
+      echo "# services.ResolveIAMRelationRole 表驱动（4 规范值通过 / 8 非规范值 ErrInvalidIAMRelationRole 拒绝）"
       printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
-      grep -E '^NORMALIZE_[A-Za-z0-9_]*=' "$WORK/r1.log" | sed 's/^[[:space:]]*//' || true
+      grep -E '^RESOLVE2690_[A-Za-z0-9_]*=' "$WORK/r1.log" | sed 's/^[[:space:]]*//' || true
       [ "$TEST_RC" = "0" ] && echo "R1_OK" || echo "R1_FAIL"
     } > "$WORK/body.txt" 2>&1
     grep -q '^R1_OK$' "$WORK/body.txt" || RC=1
-    require_tokens "$WORK/body.txt" 'GO_TEST_EXIT=0' 'NORMALIZE_FAIL=0' \
-      'NORMALIZE_OWNER=OWNER' 'NORMALIZE_lower_owner=OWNER' 'NORMALIZE_ADMIN=ADMIN' \
-      'NORMALIZE_STAFF_TRIMMED=STAFF' 'NORMALIZE_REPAIR_UPPER=repair_technician' \
-      'NORMALIZE_MERCHANT_ADMIN_CODE=STAFF' 'NORMALIZE_EMPTY=STAFF' || RC=1
+    require_tokens "$WORK/body.txt" 'GO_TEST_EXIT=0' \
+      'RESOLVE2690_CANONICAL_ACCEPT=4' 'RESOLVE2690_NONCANONICAL_REJECT=8' || RC=1
     ;;
   r2)
     NAME="R2-iam-entrypoints.txt"
     go_test_2690 'TestIAMRoleWriteEntrypoints_2690' "$WORK/r2.log"; TEST_RC=$?
     {
-      echo "# IAMClient 4 个角色写入口 × 8 输入 → fake IAM 捕获 PUT …/bind | PUT …/role 的 payload.role"
+      echo "# IAMClient 4 个角色写入口 × 8 非规范输入 → 全部返回错误且不下发 IAM 请求（fail-closed）"
       printf 'GO_TEST_EXIT=%s\n' "$TEST_RC"
-      grep -E '^ENTRYPOINT[A-Z_]*=|^PAYLOAD_ROWS=|^BIND_NON_WHITELIST=|^RAW_UNKNOWN_PAYLOAD=' "$WORK/r2.log" \
+      grep -E '^FLIP2690_[A-Za-z0-9_]*=' "$WORK/r2.log" \
         | sed 's/^[[:space:]]*//' || true
       [ "$TEST_RC" = "0" ] && echo "R2_OK" || echo "R2_FAIL"
     } > "$WORK/body.txt" 2>&1
     grep -q '^R2_OK$' "$WORK/body.txt" || RC=1
-    require_tokens "$WORK/body.txt" 'GO_TEST_EXIT=0' 'ENTRYPOINTS=4' 'PAYLOAD_ROWS=32' \
-      'BIND_NON_WHITELIST=0' 'RAW_UNKNOWN_PAYLOAD=0' || RC=1
+    require_tokens "$WORK/body.txt" 'GO_TEST_EXIT=0' 'FLIP2690_REJECTED=32' \
+      'FLIP2690_HTTP_CALLS=0' || RC=1
     ;;
   r3)
     NAME="R3-handler-reachability.txt"
@@ -185,11 +189,11 @@ STEPS
       printf 'COMPILE_SMOKE_EXIT=%s\n' "${SMOKE_EXIT:-missing}"
       printf 'HANDLERS_TARGETED_EXIT=%s\n' "${HANDLERS_EXIT:-missing}"
       echo "--- test tokens ---"
-      grep -E '^(NORMALIZE_FAIL|ENTRYPOINTS|PAYLOAD_ROWS|BIND_NON_WHITELIST|RAW_UNKNOWN_PAYLOAD|IAM_ROLE_PAYLOAD|LOCAL_SITE_MEMBER_ROLE)=' "$WORK/r4.log" \
+      grep -E '^(RESOLVE2690_|FLIP2690_|IAM_ROLE_PAYLOAD|LOCAL_SITE_MEMBER_ROLE)=' "$WORK/r4.log" \
         | sed 's/^[[:space:]]*//' || true
       echo "--- diagnostics (non-token lines) ---"
       grep -vE '^STEP_[A-Z_]+_RC=' "$WORK/r4.log" \
-        | grep -vE '^(NORMALIZE_|ENTRYPOINT|PAYLOAD_ROWS|BIND_NON_WHITELIST|RAW_UNKNOWN_PAYLOAD|IAM_ROLE_|LOCAL_SITE_MEMBER_ROLE)' \
+        | grep -vE '^(RESOLVE2690_|FLIP2690_|IAM_ROLE_|LOCAL_SITE_MEMBER_ROLE)' \
         | grep -vE '^(=== RUN|--- PASS|--- FAIL|PASS|FAIL|ok )' | grep -v '^$' | tail -20 || true
       if [ "$BUILD_EXIT" = "0" ] && [ "$VET_EXIT" = "0" ] && [ "$SERVICES_EXIT" = "0" ] && \
          [ "$SMOKE_EXIT" = "0" ] && [ "$HANDLERS_EXIT" = "0" ]; then
@@ -207,20 +211,40 @@ STEPS
     # 4 个「调用方给角色」的写入口（CheckMembership / BindUserToOrg 用字面量 OWNER，
     # UnbindUserFromOrganization* 不带 role，故不计入分母）。
     ENTRYPOINTS_2690=(BindUserToOrganization BindUserToOrganizationWithToken UpdateUserRoleInOrg UpdateUserRoleInOrgWithToken)
+    # #3265：`BindUserToOrganizationWithToken` 是 #2788 引入的**委派薄封装**——它不构造
+    # role payload，真正写入点是 `...Detailed`。因此判定按「该入口的角色写路径是否解析
+    # 关系角色」：函数体直接调用 `ResolveIAMRelationRole(role)`（direct），或仅委派到
+    # 已解析的被调方（delegated）。委派目标必须**同时**存在且自身已解析，否则计入 PENDING
+    # ——薄封装若改为自行写 payload，这里会立刻判红（不是放宽断言）。
+    DECLARED_DELEGATES_2690=(BindUserToOrganizationWithToken:BindUserToOrganizationWithTokenDetailed)
+    fn_body() { awk -v f="func (c *IAMClient) $1(" 'index($0, f) > 0 {p=1} p {print} p && /^}/ {exit}' "$IAM_CLIENT"; }
+    body_resolves() { grep -Fq 'ResolveIAMRelationRole(role)' <<<"$1"; }
     CLIENT_ROLE_WRITE_PATHS=0
-    NORMALIZE_AT_ENTRYPOINTS=0
+    RESOLVE_AT_ENTRYPOINTS=0
     PENDING=""
     for fn in "${ENTRYPOINTS_2690[@]}"; do
-      body="$(awk -v f="func (c *IAMClient) $fn(" 'index($0, f) > 0 {p=1} p {print} p && /^}/ {exit}' "$IAM_CLIENT")"
-      if [ -n "$body" ]; then
-        CLIENT_ROLE_WRITE_PATHS=$((CLIENT_ROLE_WRITE_PATHS + 1))
-        if grep -Fq 'NormalizeIAMRelationRole(role)' <<<"$body"; then
-          NORMALIZE_AT_ENTRYPOINTS=$((NORMALIZE_AT_ENTRYPOINTS + 1))
-        else
-          PENDING="$PENDING $fn"
-        fi
-      else
+      body="$(fn_body "$fn")"
+      if [ -z "$body" ]; then
         PENDING="$PENDING ${fn}(missing)"
+        continue
+      fi
+      CLIENT_ROLE_WRITE_PATHS=$((CLIENT_ROLE_WRITE_PATHS + 1))
+      mode="none"
+      if body_resolves "$body"; then
+        mode="direct"
+      else
+        for pair in "${DECLARED_DELEGATES_2690[@]}"; do
+          src="${pair%%:*}"; dst="${pair#*:}"
+          [ "$fn" = "$src" ] || continue
+          if grep -Fq "${dst}(" <<<"$body" && body_resolves "$(fn_body "$dst")"; then
+            mode="delegated"
+          fi
+        done
+      fi
+      if [ "$mode" = "none" ]; then
+        PENDING="$PENDING $fn"
+      else
+        RESOLVE_AT_ENTRYPOINTS=$((RESOLVE_AT_ENTRYPOINTS + 1))
       fi
     done
     HANDLER_RAW_ROLE_WRITE_PATHS="$(git grep -n -E 'users/%s/(bind|role)' -- 'backend/handlers/*.go' ':(exclude)backend/handlers/*_test.go' 2>/dev/null | wc -l | tr -d ' ')"
@@ -228,20 +252,32 @@ STEPS
       echo "# 角色写 HTTP 路径只允许出现在 backend/services/iam_client.go（handler 禁止自建写路径）"
       printf 'CLIENT_ROLE_WRITE_PATHS=%s\n' "$CLIENT_ROLE_WRITE_PATHS"
       printf 'HANDLER_RAW_ROLE_WRITE_PATHS=%s\n' "$HANDLER_RAW_ROLE_WRITE_PATHS"
-      printf 'NORMALIZE_AT_ENTRYPOINTS=%s\n' "$NORMALIZE_AT_ENTRYPOINTS"
+      printf 'RESOLVE_AT_ENTRYPOINTS=%s\n' "$RESOLVE_AT_ENTRYPOINTS"
       echo "--- entrypoints ---"
       for fn in "${ENTRYPOINTS_2690[@]}"; do
-        body="$(awk -v f="func (c *IAMClient) $fn(" 'index($0, f) > 0 {p=1} p {print} p && /^}/ {exit}' "$IAM_CLIENT")"
-        if grep -Fq 'NormalizeIAMRelationRole(role)' <<<"$body"; then
-          printf 'ENTRYPOINT %s normalize=1\n' "$fn"
+        body="$(fn_body "$fn")"
+        mode="none"
+        if [ -n "$body" ] && body_resolves "$body"; then
+          mode="direct"
+        elif [ -n "$body" ]; then
+          for pair in "${DECLARED_DELEGATES_2690[@]}"; do
+            src="${pair%%:*}"; dst="${pair#*:}"
+            [ "$fn" = "$src" ] || continue
+            if grep -Fq "${dst}(" <<<"$body" && body_resolves "$(fn_body "$dst")"; then
+              mode="delegated"
+            fi
+          done
+        fi
+        if [ "$mode" = "none" ]; then
+          printf 'ENTRYPOINT %s resolve=0 via=none\n' "$fn"
         else
-          printf 'ENTRYPOINT %s normalize=0\n' "$fn"
+          printf 'ENTRYPOINT %s resolve=1 via=%s\n' "$fn" "$mode"
         fi
       done
       echo "--- handler role-write path scan (must be empty) ---"
       git grep -n -E 'users/%s/(bind|role)' -- 'backend/handlers/*.go' ':(exclude)backend/handlers/*_test.go' 2>/dev/null || true
       if [ -z "$PENDING" ] && [ "$CLIENT_ROLE_WRITE_PATHS" = "4" ] && \
-         [ "$NORMALIZE_AT_ENTRYPOINTS" = "4" ] && [ "$HANDLER_RAW_ROLE_WRITE_PATHS" = "0" ]; then
+         [ "$RESOLVE_AT_ENTRYPOINTS" = "4" ] && [ "$HANDLER_RAW_ROLE_WRITE_PATHS" = "0" ]; then
         echo "R5_OK"
       else
         echo "ENTRYPOINT_PENDING:${PENDING:- none}"
@@ -249,7 +285,7 @@ STEPS
       fi
     } > "$WORK/body.txt" 2>&1
     require_tokens "$WORK/body.txt" 'CLIENT_ROLE_WRITE_PATHS=4' 'HANDLER_RAW_ROLE_WRITE_PATHS=0' \
-      'NORMALIZE_AT_ENTRYPOINTS=4' 'R5_OK' || RC=1
+      'RESOLVE_AT_ENTRYPOINTS=4' 'R5_OK' || RC=1
     ;;
 esac
 

@@ -1,0 +1,34 @@
+# build=1.0.d05586b68dca # commit=d05586b68dca9a22588ff22c8c8313796d45be8c # dirty=false
+# FIX_REF=d05586b68dca9a22588ff22c8c8313796d45be8c
+# #3139 R4：编译 + 邻居回归 + 三端点全失败文案一致性
+# BUILD [heavy-lock] reentrant scope=host holder_pid=2524053 depth=0 node=node-ip-172-31-5--run-377fc04d
+# SMOKE ok  	tuneloop-backend/handlers	0.606s [no tests to run]
+# SMOKE ok  	tuneloop-backend/middleware	0.034s [no tests to run]
+# SMOKE ok  	tuneloop-backend/models	0.021s [no tests to run]
+# SMOKE ok  	tuneloop-backend/service	0.015s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services	0.029s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/tencentcloud	0.010s [no tests to run]
+# SMOKE ok  	tuneloop-backend/services/wechatpay	0.010s [no tests to run]
+# SMOKE ok  	tuneloop-backend/testutil	0.029s [no tests to run]
+# NEIGHBOR --- PASS: TestP1Gate2114_MemberViaMerchantRoot_DirectAdd (0.87s)
+# NEIGHBOR --- PASS: TestP1Gate2114_UnrelatedOrg_NeedsApply (0.66s)
+# NEIGHBOR --- PASS: TestSiteMember2934_AddMemberGates (0.66s)
+# NEIGHBOR --- PASS: TestTransitMemberScope2552_RepeatedAddKeepsSingleRow (0.68s)
+# NEIGHBOR --- PASS: TestTransitMemberScope2552_NewUserTenantIsLocal (0.66s)
+# NEIGHBOR --- PASS: TestSiteAddMemberCrossTenantBlocked_2428 (0.69s)
+# NEIGHBOR PASS
+# NEIGHBOR ok  	tuneloop-backend/handlers	4.951s
+# NEIGHBOR run exit=0
+# PARITY literal="添加成员失败：身份服务暂时不可用，请稍后重试"
+# OK BUILD_EXIT=0
+# OK COMPILE_SMOKE_EXIT=0
+# OK NEIGHBOR_TOTAL=6
+# OK NEIGHBOR_PASS=6
+# OK PARITY_ALLFAIL_MSG_FILES=3
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+NEIGHBOR_TOTAL=6
+NEIGHBOR_PASS=6
+PARITY_ALLFAIL_MSG_FILES=3
+R4_OK=1
+RESULT: PASS

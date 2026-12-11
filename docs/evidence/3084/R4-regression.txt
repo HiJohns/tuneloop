@@ -1,0 +1,13 @@
+# build=1.0.70300e905820 # commit=70300e905820fcc563ac6e46f7bfc267eeb35936 # dirty=false
+GENERATED_AT_HEAD=70300e905820fcc563ac6e46f7bfc267eeb35936
+# scripts/page-smoke/smoke.test.jsx exit=0
+# scripts/page-smoke/checkout-notice-styles-3081.test.jsx exit=0
+REGRESSION_FILES=2
+REGRESSION_EXIT=0
+REGRESSION_UNCHANGED=1
+VERIFY_HIT=35
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

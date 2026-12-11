@@ -1,0 +1,56 @@
+# #3176 验收复跑（2026-12-10，testPlan #3247）
+# preprod build: 1.0.115 / 56e7baf63（全部 fix 已是其祖先）
+# 复跑节点: heavy（hostname ip-172-31-5-179），集成树 origin/main ef7e84ab8
+# 命令: bash scripts/verify-3176.sh r1 r2 r3 r4 r5 r6 r7
+# 测试库: 127.0.0.1:15433 tuneloop_test_3176（真实 PG；IAM 为 fake 客户端）
+# 结果: 全部合同行 VERIFY_HIT/MISS/MISMATCH 对账通过，RESULT: PASS
+
+## R1-confirm-bind-subject.txt
+R1_STATUS=200
+R1_CODE=20000
+R1_BIND_SUB=1
+R1_BIND_LOCAL=0
+R1_PERM_SUB=1
+R1_PERM_LOCAL=0
+R1_UNBIND=0
+R1_SESSION_CONFIRMED=1
+R1_USER_ACTIVE=1
+RESULT: PASS
+
+## R2-rollback-unbind-subject.txt
+R2_STATUS=500
+R2_CODE=50000
+R2_UNBIND_SUB=1
+R2_UNBIND_LOCAL=0
+R2_PURGE=0
+R2_SESSION_FAILED=1
+RESULT: PASS
+
+## R3-iam-callback-subject.txt
+R3_REDIRECT_FAILED=0
+R3_BIND_SUB=1
+R3_PERM_SUB=1
+R3_SESSION_CONFIRMED=1
+RESULT: PASS
+
+## R4-equal-and-empty-fallback.txt
+R4_EQUAL_STATUS=200
+R4_EQUAL_SUBJECT_IS_EXPECTED=1
+R4_EMPTY_STATUS=200
+R4_EMPTY_FALLBACK_LOCAL=1
+RESULT: PASS
+
+## R5-regression-existing-suite.txt
+R5_EXIT=0
+RESULT: PASS
+
+## R6-residual-scan.txt
+R6_BIND_HITS=0
+R6_PERM_HITS=0
+R6_UNBIND_HITS=0
+RESULT: PASS
+
+## R7-build-compile-smoke.txt
+R7_BUILD_EXIT=0
+R7_SMOKE_EXIT=0
+RESULT: PASS

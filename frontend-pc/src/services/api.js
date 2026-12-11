@@ -532,6 +532,9 @@ export const technicianApi = {
   setStatus: (id, status) => api.put(`/technician-profiles/${id}/status`, { status }),
   // #2049 师傅照片：走媒体管线（原图 WebP + _thumb.jpg 缩略图）
   uploadPhoto: (id, formData) => request(`/technician-profiles/${id}/photo`, { method: 'POST', body: formData }),
+  // #3123：窄读选项（`repair:read`；只返回 {id,name}）——转派下拉等「只读选项」场景专用，
+  // 不得用 list() 代替（list 属**商户级**档案管理，site_admin 无 member:invite → 403）。
+  options: (params = {}) => api.get('/technician-options', { params }),
 }
 
 export const lossApi = {

@@ -1,0 +1,13 @@
+# build=1.0.7d86feec4f21 # commit=7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc # dirty=false
+# FIX_REF=7d86feec4f21f2d4a5ebc78dfd44b1785ba93fdc
+# #3198 R5：api.md §5.5.2 补「写入权威位置即删除同名键」+ 键映射 + 500 错误行
+# §5.5.2 行数=33 clears=1 same_name=1 keys_daily=1 keys_dep=1 error_row=1 contradictions=0
+# OK DOC_WRITE_CLEARS_SAME_NAME=1
+# OK DOC_SINGLE_PATH_KEYS=1
+# OK DOC_ERROR_ROW=1
+# OK DOC_CONTRADICTION=0
+DOC_WRITE_CLEARS_SAME_NAME=1
+DOC_SINGLE_PATH_KEYS=1
+DOC_ERROR_ROW=1
+DOC_CONTRADICTION=0
+RESULT: PASS

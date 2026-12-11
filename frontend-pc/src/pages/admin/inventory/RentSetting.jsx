@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Table, InputNumber, Button, Space, Form, message, Card, Input, Select, Tabs, Tag } from 'antd'
 import { inventoryApi, api, categoriesApi, instrumentsApi } from '../../../services/api'
 import { userFacingErrorMessage } from '../../../services/apiError';
+import { batchPricingFeedback, failedIds } from '../../../utils/batchPricing'
 
 const { Search } = Input
 const { TabPane } = Tabs
@@ -142,8 +143,12 @@ export default function InventoryRentSetting() {
     try {
       const response = await inventoryApi.batchUpdateRent({ items: itemsToUpdate })
       if (response.code === 20000) {
-        message.success(`成功更新 ${response.data.updated} 条记录`)
-        setEditedIds(new Set())
+        // #3183 D4：保存结果逐条可见（唯一反馈实现 = utils/batchPricing 的
+        // batchPricingFeedback）；部分失败不得显示「成功」。
+        const feedback = batchPricingFeedback(response, itemsToUpdate.length)
+        message[feedback.level](feedback.text)
+        const remaining = failedIds(response)
+        setEditedIds(new Set(remaining))
         await loadData()
       } else {
         message.error('保存失败: ' + response.message)
@@ -169,7 +174,9 @@ export default function InventoryRentSetting() {
         })),
       })
       if (response.code === 20000) {
-        message.success(`成功更新 ${response.data.updated} 条定价`)
+        // #3183 D4：与「编辑定价」共用同一反馈契约（failed[] 优先）。
+        const feedback = batchPricingFeedback(response, items.length)
+        message[feedback.level](feedback.text)
         loadBatchInstruments()
       } else {
         message.error('保存失败: ' + response.message)

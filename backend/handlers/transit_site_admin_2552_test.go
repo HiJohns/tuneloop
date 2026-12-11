@@ -65,6 +65,9 @@ type transitIAMRecorder struct {
 	// primaries 决定 ListOrganizations 返回几条 is_primary（0/1/2）。
 	primaries int
 	createSeq int
+	// unbindStatus 非 0 时让 `action=unbind` 的 bind 端点返回该 HTTP 状态码（#3177 R2
+	// best-effort 覆盖）。默认 0 = 现状 200，既有用例行为不变。
+	unbindStatus int
 }
 
 func (f *transitIAMRecorder) handler() http.Handler {
@@ -124,7 +127,15 @@ func (f *transitIAMRecorder) handler() http.Handler {
 			if kind == "bind" {
 				f.binds = append(f.binds, org)
 			}
+			unbindStatus := f.unbindStatus
 			f.mu.Unlock()
+			// #3177 R2：仅当 unbindStatus 非 0 时让 action=unbind 返回该状态码；
+			// 默认 0 表示沿用既有 200，不改变任何既有用例行为。
+			if action == "unbind" && unbindStatus != 0 {
+				w.WriteHeader(unbindStatus)
+				_, _ = w.Write([]byte(`{"code":40400,"message":"user or organization not found"}`))
+				return
+			}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 20000, "message": "success"})
@@ -321,10 +332,21 @@ func TestTransitMemberScope2552_RepeatedAddKeepsSingleRow(t *testing.T) {
 		map[string]interface{}{"user_id": userID, "role": "site_member"})
 	require.Equal(t, http.StatusOK, status, "first add: %v", resp)
 
-	// 重复添加同一用户：幂等判定必须命中（旧行为会插入第二条行）。
+	// 重复添加同一用户：幂等判定必须命中（旧行为会插入第二条行），
+	// 且自 #3152 起是幂等成功（200/20000 + already_member），不再 400。
+	bindsBeforeRetry, _, _ := rec.snapshot()
 	status, resp = doTransitJSON2552(t, router, http.MethodPost, path, tenantID,
 		map[string]interface{}{"user_id": userID, "role": "site_member"})
-	require.Equal(t, http.StatusBadRequest, status, "second add should be a no-op: %v", resp)
+	require.Equal(t, http.StatusOK, status, "second add must be an idempotent success: %v", resp)
+	require.EqualValues(t, 20000, resp["code"], "second add keeps the transit success code: %v", resp)
+	repeatAdded, _ := resp["data"].(map[string]interface{})["directly_added"].([]interface{})
+	require.Len(t, repeatAdded, 1, "second add reports the existing entry: %v", resp)
+	if entry, ok := repeatAdded[0].(map[string]interface{}); ok {
+		require.Equal(t, true, entry["already_member"], "second add flags already_member (#3152)")
+	}
+	bindsAfterRetry, _, _ := rec.snapshot()
+	require.Equal(t, len(bindsBeforeRetry), len(bindsAfterRetry),
+		"second add must not call IAM bind again")
 
 	var members []models.SiteMember
 	require.NoError(t, db.Where("site_id = ? AND user_id = ?", site.ID, userID).Find(&members).Error)

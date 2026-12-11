@@ -12,19 +12,28 @@ import (
 	"gorm.io/gorm"
 )
 
-// setupWarningEmailTestDB uses the shared test database but only ensures the
-// two tables these tests touch (avoids the handlers/testfixtures import cycle
-// and does not drop tables other packages may be using).
+// setupWarningEmailTestDB returns the bootstrapped service test database and
+// ensures every table these warning/webhook tests actually touch exists.
+//
+// #2949 F5: previously this helper only AutoMigrated SystemSetting + Warning
+// while the code under test also reads merchants / site_members / notifications
+// (services/webhook.go:216-238, services/warning_notification.go:69-90), so it
+// stayed green only where those tables happened to pre-exist and went red with
+// `relation "merchants" does not exist` in an empty database.
 func setupWarningEmailTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	cfg := database.LoadConfig()
-	db, err := database.InitDB(cfg)
-	if err != nil {
-		t.Skip("test database not available:", err)
-		return nil
-	}
+	db := ensureServiceTestDB2949(t)
 	database.SetDB(db)
-	require.NoError(t, db.AutoMigrate(&models.SystemSetting{}, &models.Warning{}))
+	require.NoError(t, db.AutoMigrate(
+		&models.Tenant{},
+		&models.SystemSetting{},
+		&models.Warning{},
+		&models.Merchant{},
+		&models.Site{},
+		&models.SiteMember{},
+		&models.User{},
+		&models.Notification{},
+	))
 	return db
 }
 

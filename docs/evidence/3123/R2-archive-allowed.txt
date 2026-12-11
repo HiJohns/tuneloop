@@ -1,0 +1,33 @@
+# build=1.0.051901b7423c # commit=051901b7423c9c76e2ef1a2eb72817399493095c # dirty=false
+GENERATED_AT_HEAD=051901b7423c9c76e2ef1a2eb72817399493095c
+FIX_REF=051901b7423c9c76e2ef1a2eb72817399493095c
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-eaae57d4 at_ms=1796564973514 wait_ms=690
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-eaae57d4 wait_ms=690
+[WARNING] No .env file found in common paths
+=== RUN   TestTechnicianGuard3123_Allowed
+    technician_guard_3123_test.go:212: ARCHIVE_ALLOWED_NON_403=<emit>
+    technician_guard_3123_test.go:213: ARCHIVE_ALLOWED_5XX=<emit>
+--- PASS: TestTechnicianGuard3123_Allowed (0.00s)
+PASS
+ok  	tuneloop-backend/middleware	0.044s
+ZERO_CASE_GUARD_LOG=/home/coder/.cache/tuneloop-build/issue-3123/tmp/gtg/go-test.3FnTCw.log
+TESTS_EXECUTED=<emit>
+TESTS_PASSED=<emit>
+TESTS_SKIPPED=<emit>
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796564977371 hold_ms=3857
+TESTS_EXECUTED=<emit>
+TESTS_PASSED=<emit>
+TESTS_SKIPPED=<emit>
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+# （日志取值已打码；token 由 emit 统一输出）
+ARCHIVE_ALLOWED_NON_403=2
+ARCHIVE_ALLOWED_5XX=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

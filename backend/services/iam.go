@@ -324,10 +324,17 @@ func (s *IAMService) CreateGuestToken() (*TokenResponse, error) {
 // beaconiam's token endpoint (e.g. "invalid credentials", "account not
 // active") so callers can surface an accurate message instead of a generic
 // parameter-error code (#2080).
+//
+// #3270: beaconiam #532 answers 423 with `{error:"account locked",
+// remaining_seconds:N}` plus a `Retry-After` header while the account sits in
+// the persistent lockout window (the password is not compared at all).
+// RemainingSeconds surfaces that N; a missing field decodes to 0 and callers
+// must degrade instead of inventing a value.
 type IAMLoginError struct {
-	Status int
-	Code   string
-	Body   string
+	Status           int
+	Code             string
+	Body             string
+	RemainingSeconds int
 }
 
 func (e *IAMLoginError) Error() string {
@@ -358,10 +365,16 @@ func (s *IAMService) IAMLogin(identifier, password string) (*TokenResponse, erro
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		var oauthErr struct {
-			Error string `json:"error"`
+			Error            string `json:"error"`
+			RemainingSeconds int    `json:"remaining_seconds"`
 		}
 		_ = json.Unmarshal(body, &oauthErr)
-		return nil, &IAMLoginError{Status: resp.StatusCode, Code: oauthErr.Error, Body: strings.TrimSpace(string(body))}
+		return nil, &IAMLoginError{
+			Status:           resp.StatusCode,
+			Code:             oauthErr.Error,
+			Body:             strings.TrimSpace(string(body)),
+			RemainingSeconds: oauthErr.RemainingSeconds,
+		}
 	}
 	var tokenResp TokenResponse
 	if err := json.NewDecoder(resp.Body).Decode(&tokenResp); err != nil {

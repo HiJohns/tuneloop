@@ -1,0 +1,17 @@
+# build=1.0.00293d15a01d # commit=00293d15a01d2d1f488015bd052457f89290e3a8 # dirty=false
+# FIX_REF=00293d15a01d2d1f488015bd052457f89290e3a8
+# GOTOOLCHAIN=go1.25.0
+# #3176 R7：编译（go build ./...）+ 编译冒烟（go test ./... -run '^$'）
+# build [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-31f5e415 at_ms=1796705256196 wait_ms=-98
+# build [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-31f5e415 wait_ms=-98
+# build [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796705269573 hold_ms=13377
+# smoke ok  	tuneloop-backend/service	0.020s [no tests to run]
+# smoke ok  	tuneloop-backend/services	0.042s [no tests to run]
+# smoke ok  	tuneloop-backend/services/tencentcloud	0.010s [no tests to run]
+# smoke ok  	tuneloop-backend/services/wechatpay	0.021s [no tests to run]
+# smoke ok  	tuneloop-backend/testutil	0.022s [no tests to run]
+# OK R7_BUILD_EXIT=0
+# OK R7_SMOKE_EXIT=0
+R7_BUILD_EXIT=0
+R7_SMOKE_EXIT=0
+RESULT: PASS

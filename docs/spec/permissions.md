@@ -43,6 +43,20 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 >
 > 术语说明：「`site_admin`」的准确读法是「**级别 = site 的组织上的 ADMIN 组织角色**」，它是派生标签而非独立词汇；沟通中继续使用这些模板码，但**写库与判据只用**「组织角色 / 功能角色 / 组织级别」三词，禁止新增 `*_admin` / `*_staff` 形态的存储列。
 
+#### Owner 与 Admin 分层（#3255）
+
+> 来源：#3255（Owner 与 Admin 拆分）。**`owner ⊃ admin`**：IAM 权限位 `PermissionOwner=3`（`11b`）已包含 `PermissionAdmin=2`（`10b`），因此 OWNER 必然具备 ADMIN 能力。tuneloop 侧把它实现为**不变量**，不新增 `owner` 业务角色返回值，也不新增 `owner` 功能角色模板（#3255 D-1）——否则前端菜单、`GetVisibleOrgIDs`、`RequireSysPermOrRole` 这些按 admin 值判定的面会断链。
+
+| 组织级别 | 关系角色 `OWNER` 的派生 `businessRole` | 实现 |
+|---|---|---|
+| `merchant`（tenant）/ `namespace` | `merchant_admin`（平台组织 OWNER 语义另单） | `GetBusinessRole` 商户分支 |
+| `site`（branch）/ `franchise` | `site_admin`（**不得**落到 `site_member`） | `GetBusinessRole` 的 OWNER 分支（D-2） |
+
+- 镜像主角色派生同一口径：`DeriveRoles` 的 `OWNER` 分支按组织级别产出 `site_admin` / `merchant_admin`（D-5）。
+- **owner-only 语义**（「只有负责人能做」）不由新的 `businessRole` 承载，而由谓词/守卫承载；`RequireOwner()` 的收口（当前是 `OWNER||ADMIN` 且 0 调用点）随 #3282 与网点级转让一起做。
+- **target 侧 owner 守卫（D-2）**：网点成员改/删端点对**目标**判定——目标是本组织 OWNER → `403 / 40303` + 「该成员是本组织负责人，请先完成负责人移交」，且 0 次 IAM 写、0 次本地写；路由层 `RequireRole` 只管 caller。判据唯一权威 = IAM `user_org_relations.role`（`GetUserRelations`），不引入本地 owner 列，也不复用 `sites.manager_id`（那是网点管理员，见 #3260 D-1）。IAM 关系查询失败 → `502 / 50200`（fail-closed，禁止静默放行）。
+- 存量巡检（只读，无 `--apply`）：`bash scripts/owner-compliance-report.sh --fixture <tsv> --report` 输出 `OWNER_ROWS` / `ADMIN_COMPLIANT` / `ADMIN_NON_COMPLIANT` / `PLATFORM_OWNER_ROWS` / `SITE_OWNER_ROWS`，不合格行逐行列出。
+
 **角色层级结构**（IAM 定义）：
 
 | 角色 | 功能角色代码 | 角色说明 |
@@ -190,8 +204,8 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 角色 | 功能角色代码 | cus_perm 数量 | 分配的权限 |
 |------|------------|-------------|----------|
 | 命名空间管理员 | namespace_admin | 7 | category:manage, attribute:manage, banner:manage, rebate:manage, promo:manage, points:manage, membership:manage |
-| 商户管理员 | merchant_admin | 21 | 乐器 CRUD+price+price_config+maintain, 媒体 3, 订单 CRUD, 申诉 3, audit_log, promo:manage, points:manage, **member:invite（#2114）** |
-| 网点管理员 | site_admin | 18（+可选 `member:add`） | 乐器 CRUD+price+maintain, 媒体 3, 订单 3 (无 create), appeal:read/handle, audit_log, promo:override, points:manage；`member:add` 仅当商户管理员显式授予时启用 |
+| 商户管理员 | merchant_admin | 21 | 乐器 CRUD+price+price_config+maintain, 媒体 3, 订单 CRUD, 申诉 3, audit_log, promo:manage, points:manage, **member:invite（#2114；#3123 起同时承载维修师档案菜单/路由与 5 个档案端点）** |
+| 网点管理员 | site_admin | 18（+可选 `member:add`） | 乐器 CRUD+price+maintain, 媒体 3, 订单 3 (无 create), appeal:read/handle, audit_log, promo:override, points:manage；`member:add` 仅当商户管理员显式授予时启用；**不含 `member:invite` → 维修师档案菜单/路由不可见（直接访问被拒）；转派下拉走 `repair:read` 的选项端点（#3123）** |
 | 网点员工 | site_member | 11 | 乐器 CRUD+maintain, 媒体 upload/delete, 订单 3 (无 cancel), audit_log |
 | 维修工程师 | repair_technician | 2 | instrument:read, instrument:maintain |
 | 顾客 | customer | 4 | order:create, order:read, order:cancel, appeal:create |
@@ -302,6 +316,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 维修管理 | 师傅管理 | /maintenance/workers | cusPerm: instrument:maintain |
 | 组织管理 | 网点管理 | /organization/sites | sysPerm: [10] AND cusPerm: [instrument:create, instrument:read] |
 | 组织管理 | 人员管理 | /staff | sysPerm: [15] AND cusPerm: [instrument:create, instrument:read] |
+| 组织管理 | 维修师档案 | /technician-profiles | cusPerm: member:invite（#3123：商户级人员管理；site_admin/site_member 不可见且直接访问被拒） |
 | 组织管理 | 申诉处理 | /appeals | cusPerm: appeal:read |
 | 组织管理 | 与 IAM 同步 | /organization/iam-sync | sysPerm: [10] AND cusPerm: [instrument:create, instrument:read] |
 | 系统管理 | 商户管理 | /merchants | sysPerm: [5] **OR** businessRole: merchant_admin（本商户，只读且列表收窄；创建/删除/编辑仍仅平台管理员） |
@@ -342,6 +357,10 @@ function getNamespaceAdminMenuKeys() {
 仍受 `sys_perm` 门控（商户管理员 `40303`，不得放行）：`POST/PUT/DELETE /api/merchants`、`POST/PUT/DELETE /api/admin/merchants/:id/members`、邀请类端点、前端 `/merchants/new`。
 
 > 不把 bit 5/6 授给商户管理员模板：会连带放开 `/system/user-management`、`/platform-staff`、`/system/warnings` 等平台页。
+
+> **target 侧 owner 守卫（#3255）**——路由层管 caller，handler 管 target：
+> - `PUT` / `DELETE /api/sites/:id/members/:uid`：目标若是本组织 OWNER → `403 / 40303` + 「该成员是本组织负责人，请先完成负责人移交」，**0 次 IAM 写、0 次本地写**（守卫排在所有 IAM 写之前）；IAM 关系查询失败 → `502 / 50200`（fail-closed）。
+> - `POST /api/merchants/:id/transfer-ownership`：目标**必须已是** `merchant_admin`（`owner ⇒ admin` 不变量），否则 `400 / 40002`「目标用户必须已是商户管理员」，且拒绝路径 0 次 IAM 调用、本地 `admin_uid` 不变。
 
 ---
 

@@ -1,0 +1,42 @@
+{
+  "issue": 2826,
+  "target": "preprod",
+  "title": "users.id != iam_sub 的成员改角色 → 200（不再 502），IAM 主体取 iam_sub",
+  "cases": [
+    {
+      "id": "role-site_admin",
+      "account": "linwx1978@yahoo.com",
+      "method": "PUT",
+      "path": "/api/admin/users/45ea1c82-c8b9-40dc-9b1a-e6d7e7623b77/roles",
+      "body": { "role_code": "site_admin" },
+      "expect": { "http": 200, "code": 20000 },
+      "mutation": true
+    },
+    {
+      "id": "restore-site_member",
+      "account": "linwx1978@yahoo.com",
+      "method": "PUT",
+      "path": "/api/admin/users/45ea1c82-c8b9-40dc-9b1a-e6d7e7623b77/roles",
+      "body": { "role_code": "site_member" },
+      "expect": { "http": 200, "code": 20000 },
+      "mutation": true,
+      "cleanup": true
+    }
+  ],
+  "db_checks": [
+    {
+      "id": "site_members-restored",
+      "db": "tuneloop",
+      "sql": "select count(*) from site_members where user_id='45ea1c82-c8b9-40dc-9b1a-e6d7e7623b77' and role='site_member'",
+      "expect": "2"
+    }
+  ],
+  "log_checks": [
+    {
+      "id": "iam-subject-is-iam_sub",
+      "since": "10 min ago",
+      "grep": "IAMSub found by users.id: iamUserID=b50ac155-3ac9-43a6-a2e1-0452b43a8669",
+      "expect": "present"
+    }
+  ]
+}

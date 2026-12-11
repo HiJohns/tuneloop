@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "issue": 3214,
+  "build": "1.0.c87f0440606a",
+  "commit": "c87f0440606aec04297209a106bb93e7a6f5cf22",
+  "dirty": false,
+  "plan_sha256": "d89abcf9e69ea35c977a259fae6d0f9da9863f93698ae20d54ef0e38d6586eed",
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3214.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3214/R1-cancel-account-throttle.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R1_ATTEMPT_HTTP=409、R1_ATTEMPT_CODE=40923、R1_FAILURES_ALLOWED=3、R1_VERIFY_CALLS=3、R1_THROTTLE_HTTP=429、R1_THROTTLE_CODE=42900、R1_RETRY_AFTER_SECONDS=120、R1_RETRY_AFTER_HEADER=1、R1_NO_EXTRA_VERIFY_CALL=1、R1_IAM_WRITES=0、R1_LOCAL_UNCHANGED=1、R1_AUDIT_ROWS=0、R1_OK=1；末行 RESULT: PASS",
+      "actual": "R1_ATTEMPT_HTTP=409 R1_ATTEMPT_CODE=40923 R1_FAILURES_ALLOWED=3 R1_VERIFY_CALLS=3 R1_THROTTLE_HTTP=429 R1_THROTTLE_CODE=42900 R1_RETRY_AFTER_SECONDS=120 R1_RETRY_AFTER_HEADER=1 R1_NO_EXTRA_VERIFY_CALL=1 R1_IAM_WRITES=0 R1_LOCAL_UNCHANGED=1 R1_AUDIT_ROWS=0 R1_OK=1 R1_THROTTLE_DIMENSION=account R1_THROTTLE_REASON=too_many_attempts",
+      "expected": "13 个 token 全为期望值且 R1_OK=1",
+      "negative": "第 4 次仍调 VerifyPassword → R1_NO_EXTRA_VERIFY_CALL 取 0；限流产生 IAM 写 → R1_IAM_WRITES 非 0；限流写本地行/审计 → R1_LOCAL_UNCHANGED 取 0 或 R1_AUDIT_ROWS 非 0",
+      "negative_result": "not_triggered: 第 4 次仍调 VerifyPassword → R1_NO_EXTRA_VERIFY_CALL 取 0",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3214.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3214/R2-cancel-cooldown-reset.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R2_THROTTLED_HTTP=429、R2_THROTTLED_CODE=42900、R2_AFTER_COOLDOWN_HTTP=200、R2_AFTER_COOLDOWN_CODE=20000、R2_RESET_ALLOWS_3=1、R2_OK=1；末行 RESULT: PASS",
+      "actual": "R2_THROTTLED_HTTP=429 R2_THROTTLED_CODE=42900 R2_AFTER_COOLDOWN_HTTP=200 R2_AFTER_COOLDOWN_CODE=20000 R2_FAILURES_AFTER_RESET=3 R2_FOURTH_AFTER_RESET_HTTP=429 R2_FOURTH_AFTER_RESET_CODE=42900 R2_RESET_ALLOWS_3=1 R2_OK=1",
+      "expected": "6 个 token 全为期望值且 R2_OK=1",
+      "negative": "冷却后仍 429 → R2_AFTER_COOLDOWN_HTTP 非 200；成功后计数未清零 → R2_RESET_ALLOWS_3 取 0",
+      "negative_result": "not_triggered: 冷却后仍 429 → R2_AFTER_COOLDOWN_HTTP 非 200",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3214.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3214/R3-ip-dimension.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R3_BLOCKED_HTTP=429、R3_BLOCKED_CODE=42900、R3_BLOCKED_DIMENSION=ip、R3_VERIFY_CALLS=2、R3_ACCOUNT_BUCKET_CLEAR=1、R3_OK=1；末行 RESULT: PASS",
+      "actual": "R3_BLOCKED_HTTP=429 R3_BLOCKED_CODE=42900 R3_VERIFY_CALLS=2 R3_ACCOUNT_BUCKET_CLEAR=1 R3_OK=1 R3_BLOCKED_DIMENSION=ip",
+      "expected": "6 个 token 全为期望值且 R3_OK=1",
+      "negative": "IP 维度未生效 → R3_BLOCKED_HTTP 取 409；拒绝维度错标 → R3_BLOCKED_DIMENSION 取 account；仍打到 IAM → R3_VERIFY_CALLS 取 3",
+      "negative_result": "not_triggered: IP 维度未生效 → R3_BLOCKED_HTTP 取 409",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3214.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3214/R4-login-throttle.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R4_WRONG_HTTP=401、R4_WRONG_CODE=40006、R4_FAILURES_ALLOWED=3、R4_IAM_TOKEN_CALLS=3、R4_THROTTLE_HTTP=429、R4_THROTTLE_CODE=42900、R4_AFTER_COOLDOWN_HTTP=200、R4_AFTER_COOLDOWN_CODE=20000、R4_OK=1；末行 RESULT: PASS",
+      "actual": "R4_WRONG_HTTP=401 R4_WRONG_CODE=40006 R4_FAILURES_ALLOWED=3 R4_IAM_TOKEN_CALLS=3 R4_THROTTLE_HTTP=429 R4_THROTTLE_CODE=42900 R4_TOKEN_CALLS_AFTER_BLOCK=3 R4_AFTER_COOLDOWN_HTTP=200 R4_AFTER_COOLDOWN_CODE=20000 R4_OK=1",
+      "expected": "9 个 token 全为期望值且 R4_OK=1",
+      "negative": "登录未接频控 → R4_IAM_TOKEN_CALLS 取 4；429 复用 40923 → R4_THROTTLE_CODE 取 40923",
+      "negative_result": "not_triggered: 登录未接频控 → R4_IAM_TOKEN_CALLS 取 4",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3214.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3214/R5-config-defaults.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R5_DEFAULT_ACCOUNT_MAX=5、R5_DEFAULT_ACCOUNT_COOLDOWN=900、R5_DEFAULT_IP_MAX=30、R5_DEFAULT_IP_COOLDOWN=300、R5_DEFAULT_WINDOW=900、R5_DEFAULT_MAX_ENTRIES=20000、R5_INVALID_FALLBACK=1、R5_DISABLED_ALLOWS=1、R5_OK=1；末行 RESULT: PASS",
+      "actual": "R5_DEFAULT_ACCOUNT_MAX=5 R5_DEFAULT_ACCOUNT_COOLDOWN=900 R5_DEFAULT_IP_MAX=30 R5_DEFAULT_IP_COOLDOWN=300 R5_DEFAULT_WINDOW=900 R5_DEFAULT_MAX_ENTRIES=20000 R5_INVALID_FALLBACK=1 R5_DISABLED_ALLOWS=1 R5_OK=1",
+      "expected": "9 个 token 全为期望值且 R5_OK=1",
+      "negative": "非法值当 0 生效 → R5_INVALID_FALLBACK 取 0；默认值与契约不符 → 对应 R5_DEFAULT_* 不匹配；Disabled 仍拦截 → R5_DISABLED_ALLOWS 取 0",
+      "negative_result": "not_triggered: 非法值当 0 生效 → R5_INVALID_FALLBACK 取 0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3214.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3214/R6-memory-and-keys.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R6_MAX_ENTRIES=3、R6_LEN_AFTER_FIVE=3、R6_EXPIRED_PURGED=1、R6_KEY_NORMALIZED=1、R6_OK=1；末行 RESULT: PASS",
+      "actual": "R6_MAX_ENTRIES=3 R6_LEN_AFTER_FIVE=3 R6_LEN_AFTER_EXPIRY=1 R6_EXPIRED_PURGED=1 R6_KEY_NORMALIZED=1 R6_EMPTY_KEY_DISTINCT=1 R6_OK=1",
+      "expected": "5 个 token 全为期望值且 R6_OK=1",
+      "negative": "无上限 → R6_LEN_AFTER_FIVE 取 5；过期项不清 → R6_EXPIRED_PURGED 取 0；键未归一化 → R6_KEY_NORMALIZED 取 0",
+      "negative_result": "not_triggered: 无上限 → R6_LEN_AFTER_FIVE 取 5",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3214.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3214/R7-docs-and-env.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R7_API_DOC_429=1、R7_API_DOC_CONFIG=1、R7_API_DOC_CANCEL_429=1、R7_ENV_EXAMPLE=1、R7_OK=1；末行 RESULT: PASS",
+      "actual": "R7_API_DOC_429=1 R7_API_DOC_CONFIG=1 R7_API_DOC_CANCEL_429=1 R7_ENV_EXAMPLE=1 R7_OK=1",
+      "expected": "5 个 token 全为期望值且 R7_OK=1",
+      "negative": "api.md 缺 42900 → R7_API_DOC_429 取 0；§2.4.2 表缺 429 行 → R7_API_DOC_CANCEL_429 取 0；.env.example 缺键 → R7_ENV_EXAMPLE 取 0",
+      "negative_result": "not_triggered: api.md 缺 42900 → R7_API_DOC_429 取 0",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3214.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3214/R8-existing-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R8_EXISTING_CANCEL=1、R8_EXISTING_LOGIN=1、R8_COMPILE_SMOKE=1、R8_OK=1；末行 RESULT: PASS",
+      "actual": "R8_EXISTING_CANCEL=1 R8_EXISTING_LOGIN=1 R8_COMPILE_SMOKE=1 R8_OK=1",
+      "expected": "4 个 token 全为期望值且 R8_OK=1",
+      "negative": "#3168 用例回归（单次错密码变 429）→ R8_EXISTING_CANCEL 取 0；登录既有用例回归 → R8_EXISTING_LOGIN 取 0；编译失败 → R8_COMPILE_SMOKE 取 0",
+      "negative_result": "not_triggered: #3168 用例回归（单次错密码变 429）→ R8_EXISTING_CANCEL 取 0",
+      "pass": true
+    }
+  ]
+}

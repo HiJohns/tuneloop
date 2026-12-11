@@ -1,0 +1,56 @@
+# build=1.0.e28442709e06 # commit=e28442709e065c012e1adbfbf26f33df644ba01d # dirty=false
+GENERATED_AT_HEAD=e28442709e065c012e1adbfbf26f33df644ba01d
+=== 清点 1：CASE 分支的未 cast 值槽 ===
+AUDIT_CASE_UNCAST=0
+=== 清点 1b：带显式 cast 的 CASE 站点（文件数） ===
+backend/handlers/public.go:120:// (`CASE instruments.tenant_id WHEN ?::uuid THEN ?::numeric ... ELSE ?::numeric END`).
+backend/handlers/public.go:155:		b.WriteString(" WHEN ?::uuid THEN ?::numeric")
+AUDIT_CAST_SITES=1
+=== 清点 2：clause.Expr{SQL: ... Vars ...} ===
+backend/handlers/user_rental.go:226:		priceOrder = &clause.OrderBy{Expression: clause.Expr{SQL: orderSQL, Vars: orderVars}}
+backend/handlers/public.go:305:		listQuery = listQuery.Clauses(clause.OrderBy{Expression: clause.Expr{SQL: orderSQL, Vars: orderVars}})
+AUDIT_EXPR_VARS=2
+=== 清点 3：Raw/Exec 含绑定参数 ===
+backend/handlers/wechat_bind.go:286:		db.Raw("SELECT name FROM merchants WHERE tenant_id = ? LIMIT 1", tenantID).Scan(&orgName)
+backend/handlers/wechat_bind.go:289:		db.Raw("SELECT name FROM sites WHERE org_id = ? LIMIT 1", orgID).Scan(&orgName)
+backend/handlers/warehouse.go:134:		if err := db.Raw("SELECT sn, category_name FROM instruments WHERE id = ? LIMIT 1", o.InstrumentID).Scan(&instr).Error; err == nil {
+backend/handlers/warehouse.go:1017:	if err := db.Raw("SELECT COALESCE(pricing, '{}') AS value FROM instruments WHERE id = ?", instrumentID).Scan(&instPricing).Error; err == nil {
+backend/handlers/user_management.go:336:	if err := db.Raw("SELECT EXISTS (SELECT 1 FROM site_members sm WHERE sm.user_id = ?)"+
+backend/handlers/testfixtures/template.go:85:		db.Exec(`INSERT INTO membership_levels (id, name, min_amount) VALUES (?, ?, 0)
+backend/handlers/testfixtures/empty_iam_sub.go:43:	if err := db.Raw(`SELECT count(*) FROM users WHERE id = ?`, userID).Scan(&exists).Error; err != nil {
+backend/handlers/testfixtures/empty_iam_sub.go:51:	if err := db.Raw(`SELECT COALESCE(iam_sub, '') FROM users WHERE id = ?`, userID).Scan(&original).Error; err != nil {
+backend/handlers/testfixtures/empty_iam_sub.go:56:	if err := db.Raw(`SELECT id FROM users WHERE COALESCE(iam_sub, '') = '' AND id <> ?`, userID).
+backend/handlers/testfixtures/empty_iam_sub.go:62:		if err := db.Exec(`UPDATE users SET iam_sub = ? WHERE id = ?`, parked, id).Error; err != nil {
+backend/handlers/testfixtures/empty_iam_sub.go:67:	if err := db.Exec(`UPDATE users SET iam_sub = '' WHERE id = ?`, userID).Error; err != nil {
+backend/handlers/testfixtures/empty_iam_sub.go:89:		if err := db.Exec(`UPDATE users SET iam_sub = ? WHERE id = ?`, value, userID).Error; err != nil {
+backend/handlers/testfixtures/db.go:287:		db.Exec(`INSERT INTO membership_levels (id, name, min_amount) VALUES (?, ?, 0)
+backend/handlers/site.go:99:	err := db.Raw("SELECT * FROM (?) AS sites_with_distance WHERE distance <= ? ORDER BY distance", subQuery, float64(radius)/1000).Find(&sites).Error
+backend/handlers/site.go:178:	db.WithContext(c.Request.Context()).Raw("SELECT url FROM site_images WHERE site_id = ? ORDER BY sort_order", siteID).Scan(&images)
+backend/handlers/renewal.go:74:	db.Raw("SELECT start_date::text, end_date::text FROM orders WHERE id = ?", orderID).Row().Scan(&sd, &ed)
+backend/handlers/permission_manage.go:196:	if err := h.db.Exec("UPDATE site_members SET cus_perm_codes = ? FROM sites WHERE site_members.site_id = sites.id AND sites.tenant_id = ? AND site_members.user_id = ?", pq.Array(req.CusPermCodes), tenantID, userID).Error; err != nil {
+backend/handlers/permission_manage.go:318:	if err := h.db.Exec("UPDATE site_members SET role = ?, roles = jsonb_build_array(?::text) FROM sites WHERE site_members.site_id = sites.id AND sites.tenant_id = ? AND site_members.user_id = ?", req.RoleCode, req.RoleCode, tenantID, userID).Error; err != nil {
+backend/handlers/order.go:134:		if err := db.Raw("SELECT sn, category_name, cover_image FROM instruments WHERE id = ? LIMIT 1", o.InstrumentID).Scan(&instr).Error; err == nil {
+backend/handlers/order.go:152:		if err := db.Raw("SELECT name FROM users WHERE id = ? LIMIT 1", o.UserID).Scan(&user).Error; err == nil {
+backend/handlers/order.go:440:	if err := db.Raw("SELECT * FROM users WHERE id = ? LIMIT 1", order.UserID).Scan(&user).Error; err == nil && user.ID != "" {
+backend/handlers/order.go:476:	if err := db.Raw("SELECT sn, category_name FROM instruments WHERE id = ? LIMIT 1", order.InstrumentID).Scan(&instrument).Error; err == nil {
+backend/handlers/merchant_order.go:150:			if err := db.Raw("SELECT COALESCE(NULLIF(name,''), COALESCE(NULLIF(username,''), phone)) FROM users WHERE id = ? LIMIT 1", o.UserID).Scan(&name).Error; err == nil && name != "" {
+backend/handlers/merchant_order.go:156:				if err := db.Raw("SELECT iam_sub FROM users WHERE id = ? LIMIT 1", o.UserID).Scan(&iamSub).Error; err == nil && iamSub != "" {
+backend/handlers/cents_jsonb_migrate.go:51:		if err := db.Raw(`SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?`, tf.table).Scan(&tableExists).Error; err != nil {
+backend/handlers/cents_jsonb_migrate.go:58:		if err := db.Raw(`SELECT COUNT(*) FROM information_schema.columns WHERE table_name = ? AND column_name = ?`, tf.table, tf.column).Scan(&colExists).Error; err != nil {
+backend/handlers/auth.go:972:		if err := db.Raw("SELECT name FROM merchants WHERE tenant_id = ? LIMIT 1", resolvedTenantID).
+backend/database/db.go:544:			if err := db.Raw(`SELECT COUNT(*) FROM information_schema.columns WHERE table_name = ? AND column_name = ?`, a.Table, a.Column).Scan(&n).Error; err != nil {
+backend/database/db.go:553:		if err := db.Raw(`SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?`, a.Table).Scan(&n).Error; err != nil {
+backend/database/db.go:606:	if err := db.Raw(`SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?`, tableName).Scan(&tableExists).Error; err != nil {
+backend/database/db.go:656:	if err := db.Raw(`SELECT COUNT(*) FROM information_schema.columns WHERE table_name = ? AND column_name IN (?)`, tableName, expectedCols).Scan(&colCount).Error; err != nil {
+backend/database/db.go:663:			db.Raw(`SELECT COUNT(*) FROM information_schema.columns WHERE table_name = ? AND column_name = ?`, tableName, col).Scan(&exists)
+backend/database/db.go:870:			if err := db.Raw(`SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?`, table).Scan(&tableCnt).Error; err != nil {
+AUDIT_RAW_TOTAL=33
+=== 审计表核对（/tmp/opencode/tuneloop/wt-3244/docs/evidence/3244/sql-bind-audit.md） ===
+AUDIT_TABLE_ROWS=33
+AUDIT_UNSAFE_LEFT=0
+VERIFY_HIT=17
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

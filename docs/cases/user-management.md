@@ -150,6 +150,7 @@ steps:
 - 无法解析商户的操作者（如平台管理员）→ 按自身 tenant 键读取（确定性回退，不再无序命中任意商户）。
 - IAM 组织绑定：员工/维修师绑定 `merchant.OrgID`（非 namespace tenant）。
 - 历史档案回填：`technician_profiles.tenant_id` 按 `users.tenant_id → merchants.org_id` 规范化（迁移 `20261020001`，执行需授权）。
+- **页面可见性（#3123）**：维修师档案菜单与路由 `/technician-profiles` 统一由 `member:invite`（bit 30）门控——**商户管理员**默认持有；`site_admin` / `site_member` 菜单不可见且直接访问 URL 显示「权限不足」；5 个档案端点同样为 `member:invite`（`403 / 40305`）。转派下拉走 `repair:read` 的窄读选项端点（方法 GET；路径 `/api/technician-options`），不受档案页权限影响。
 
 ## 验收
 - 平台管理员创建维修师 → 403/40310；商户管理员创建 → 档案 tenant = 商户 org

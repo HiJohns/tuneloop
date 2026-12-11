@@ -461,7 +461,17 @@ func AddTransitSiteMember(c *gin.Context) {
 		c.JSON(fail.Status, fail.Body)
 		return
 	}
-	if len(res.DirectlyAdded) == 0 && len(res.BindErrors) == 0 {
+	// #3139（与 #3136 D3 同口径）：全部失败不得伪装成成功；中转成功码仍是 200/20000，
+	// 失败统一 502/50000 + 中文（上游原文只进日志）。
+	if len(res.DirectlyAdded) == 0 {
+		if len(res.BindErrors) > 0 {
+			log.Printf("[TransitSiteAddMember] all bind failed site=%s errors=%d", siteID, len(res.BindErrors))
+			c.JSON(http.StatusBadGateway, gin.H{
+				"code":    50000,
+				"message": "添加成员失败：身份服务暂时不可用，请稍后重试",
+			})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "该用户已是本中转网点成员或无可添加用户"})
 		return
 	}
@@ -550,6 +560,8 @@ func UpdateTransitSiteMemberRole(c *gin.Context) {
 // RemoveTransitSiteMember removes a member from a transit site.
 // #1935 audit Bug2: 删除条件必须限定站点归属（此前仅按 member_id 全表删除，
 // 可越站删除任意网点成员）；unbind 失败按 site_member.go 同构策略 log 后继续。
+// #3177：IAM 主体取 users.iam_sub（与同文件改角色同口径）；本地 id ≠ iam_sub 时
+// 旧实现把本地 UUID 当 IAM 主体 → IAM 404 → 静默残留组织关系。
 func RemoveTransitSiteMember(c *gin.Context) {
 	siteID := c.Param("id")
 	userID := c.Param("user_id")
@@ -570,8 +582,12 @@ func RemoveTransitSiteMember(c *gin.Context) {
 		iamClient := services.NewIAMClient()
 		memberToken := services.ExtractUserToken(c)
 		operatorID := middleware.GetUserID(c.Request.Context())
-		if err := iamClient.UnbindUserFromOrganizationWithToken(memberToken, member.UserID, site.OrgID, operatorID); err != nil {
-			log.Printf("[RemoveTransitSiteMember] IAM UnbindUser failed for user %s from org %s: %v", member.UserID, site.OrgID, err)
+		// #3177 D2：unbind 主体必须是 IAM sub（本地删除条件仍用路径参数 user_id）。
+		iamSubject := resolveIAMSub(db, member.UserID)
+		log.Printf("[RemoveTransitSiteMember] IAM unbind: local=%s iam=%s org=%s", member.UserID, iamSubject, site.OrgID)
+		if err := iamClient.UnbindUserFromOrganizationWithToken(memberToken, iamSubject, site.OrgID, operatorID); err != nil {
+			// #3177 D3：best-effort 保持（#1935 口径），但日志必须带解析前后两个 id。
+			log.Printf("[RemoveTransitSiteMember] IAM UnbindUser failed: local=%s iam=%s org=%s: %v", member.UserID, iamSubject, site.OrgID, err)
 		}
 	}
 

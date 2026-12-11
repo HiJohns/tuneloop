@@ -1,0 +1,16 @@
+# build=1.0.d79d39ba93f4 # commit=d79d39ba93f4a1101ea06ccc018f6a0f1c624321 # dirty=false
+# ./services PASS
+# ./services ok  	tuneloop-backend/services	0.031s
+# ./services [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796932284338 hold_ms=3755
+# ./handlers PASS
+# ./handlers ok  	tuneloop-backend/handlers	14.397s
+# ./handlers [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796932307966 hold_ms=23257
+# ./middleware PASS
+# ./middleware ok  	tuneloop-backend/middleware	0.017s [no tests to run]
+# ./middleware [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796932310225 hold_ms=2387
+# r10 selectors: services=TestFunctionalRole(Client|ReadBoundaries)3258 handlers=3258|_2405 middleware=^$
+# r10 _2405 executed and passed: 6
+BUILD_RC=0
+TEST_RC=0
+TEST_PKGS=3
+RESULT: PASS

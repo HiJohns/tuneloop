@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "issue": 3177,
+  "build": "1.0.79da6508a919",
+  "commit": "79da6508a919adb9a79e3e6aca884e5228bce0e5",
+  "dirty": false,
+  "plan_sha256": "7c0f8ac9a0614b99b29f82abc107ceb2389863c6451cb375ee1b5708347ef503",
+  "fix_commits": [
+    "79da6508a919adb9a79e3e6aca884e5228bce0e5"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3177.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3177/R1-unbind-iam-sub.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + 定向用例 PASS + token 值相等：`REMOVE_STATUS=200` `REMOVE_CODE=20000` `UNBIND_SUB_HITS=1` `UNBIND_LOCAL_HITS=0` `LOCAL_ROWS_AFTER=0` `LOG_LOCAL=1` `LOG_IAM=1`",
+      "actual": "REMOVE_STATUS=200; REMOVE_CODE=20000; UNBIND_SUB_HITS=1; UNBIND_LOCAL_HITS=0; LOCAL_ROWS_AFTER=0; LOG_LOCAL=1; LOG_IAM=1",
+      "expected": "移除成功且 unbind 主体=iam_sub、本地行已删、双 id 日志",
+      "negative": "unbind 主体育为本地 id、或本地行残留、或日志缺 id → 本行 FAIL",
+      "negative_result": "未触发：本地 id ≠ iam_sub 的成员移除成功（REMOVE_STATUS=200、REMOVE_CODE=20000），unbind 主体为 iam_sub（UNBIND_SUB_HITS=1）、本地 id 0 次（UNBIND_LOCAL_HITS=0），本地行已删（LOCAL_ROWS_AFTER=0），日志同时含 local= 与 iam=（LOG_LOCAL=1、LOG_IAM=1）。修前同一用例红：UNBIND_SUB_HITS=0、UNBIND_LOCAL_HITS=1、LOG_IAM=0（本机红绿实证：临时回退 handler 后 go test 该用例 FAIL）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3177.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3177/R2-best-effort.txt"
+      ],
+      "assert": "exit 0 + 对账 + token 值相等：`BESTEFFORT_STATUS=200` `BESTEFFORT_CODE=20000` `BESTEFFORT_UNBIND_ATTEMPTS=1` `BESTEFFORT_ROWS_AFTER=0` `BESTEFFORT_FAIL_LOGGED=1`",
+      "actual": "BESTEFFORT_STATUS=200; BESTEFFORT_CODE=20000; BESTEFFORT_UNBIND_ATTEMPTS=1; BESTEFFORT_ROWS_AFTER=0; BESTEFFORT_FAIL_LOGGED=1",
+      "expected": "IAM unbind 404 时移除仍成功、本地行已删、失败日志含双 id",
+      "negative": "404 被升级为阻塞错误、或未删本地行、或无失败日志 → FAIL",
+      "negative_result": "未触发：fake IAM 对 action=unbind 返回 404 时移除仍 200/20000（BESTEFFORT_STATUS=200、BESTEFFORT_CODE=20000），恰好 1 次尝试（BESTEFFORT_UNBIND_ATTEMPTS=1，无重试），本地行仍删除（BESTEFFORT_ROWS_AFTER=0），失败日志含 UnbindUser failed + 双 id（BESTEFFORT_FAIL_LOGGED=1）——404 未被升级为阻塞错误。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3177.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3177/R3-regression.txt"
+      ],
+      "assert": "exit 0 + 对账 + token 值相等：`REG_ROLE_EXIT=0` `REG_ROLE_PASS=3`",
+      "actual": "REG_ROLE_EXIT=0; REG_ROLE_PASS=3",
+      "expected": "改角色与既有移除语义零变化（3 例 PASS）",
+      "negative": "任一既有用例 FAIL 或通过数 < 3 → FAIL",
+      "negative_result": "未触发：既有中转用例族 3 例全部 PASS（REG_ROLE_EXIT=0、REG_ROLE_PASS=3），改角色仍走 organizations/{site.OrgID}/users/{iamSub}/role、移除 unbind 的 org 段仍是站点组织、模板失败仍透出 role_errors；本单未改变任何既有断言的期望值。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3177.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3177/R4-residual-scan.txt"
+      ],
+      "assert": "exit 0 + 对账 + token 值相等：`RESIDUAL_LOCAL_UNBIND=0` `UNBIND_USE_SUBJECT=1` `RESOLVER_CALL=1`",
+      "actual": "RESIDUAL_LOCAL_UNBIND=0; UNBIND_USE_SUBJECT=1; RESOLVER_CALL=1",
+      "expected": "移除路径只以 iamSubject 调用 unbind",
+      "negative": "文件内仍有 `member.UserID` 作为 unbind 主体 → FAIL",
+      "negative_result": "未触发：transit_site_admin.go 内 `UnbindUserFromOrganizationWithToken(memberToken, member.UserID` 命中 0（RESIDUAL_LOCAL_UNBIND=0），unbind 使用 iamSubject 命中 1（UNBIND_USE_SUBJECT=1），`iamSubject := resolveIAMSub(db, member.UserID)` 命中 1（RESOLVER_CALL=1）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3177.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3177/R5-build-compile-smoke.txt"
+      ],
+      "assert": "exit 0 + 对账 + token 值相等：`BUILD_EXIT=0` `COMPILE_SMOKE_EXIT=0`",
+      "actual": "BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0",
+      "expected": "构建与编译冒烟均通过",
+      "negative": "任一非 0 → FAIL",
+      "negative_result": "未触发：go build ./... 与 go test ./... -run '^$' 编译冒烟退出码均为 0（BUILD_EXIT=0、COMPILE_SMOKE_EXIT=0）。",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05"
+}

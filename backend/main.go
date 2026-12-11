@@ -161,67 +161,9 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 	})
 
 	api.GET("/config", func(c *gin.Context) {
-		iamExternalURL := os.Getenv("BEACONIAM_EXTERNAL_URL")
-		if iamExternalURL == "" {
-			iamExternalURL = "http://localhost:5552"
-		}
-
-		faceProvider, faceAuto := handlers.FaceVerifyCapability()
-
-		// PC Web configuration — derived from IAM_NAMESPACE + "_web"
-		iamNamespace := os.Getenv("IAM_NAMESPACE")
-		iamPCClientID := ""
-		if iamNamespace != "" {
-			iamPCClientID = iamNamespace + "_web"
-		}
-		if iamPCClientID == "" {
-			iamPCClientID = os.Getenv("IAM_PC_CLIENT_ID")
-		}
-		if iamPCClientID == "" {
-			iamPCClientID = "tuneloop-pc"
-		}
-		iamPCRedirectURI := os.Getenv("EXTERNAL_WEB_URL")
-		if iamPCRedirectURI == "" {
-			iamPCRedirectURI = "http://localhost:5554"
-		}
-		iamPCRedirectURI += "/callback"
-
-		// WeChat Mini Program configuration — derived from IAM_NAMESPACE + "_wechat"
-		iamWXClientID := ""
-		if iamNamespace != "" {
-			iamWXClientID = iamNamespace + "_wechat"
-		}
-		if iamWXClientID == "" {
-			iamWXClientID = os.Getenv("IAM_WX_CLIENT_ID")
-		}
-		if iamWXClientID == "" {
-			iamWXClientID = "tuneloop-wx"
-		}
-		iamWXRedirectURI := os.Getenv("EXTERNAL_MOBILE_URL")
-		if iamWXRedirectURI == "" {
-			iamWXRedirectURI = "http://localhost:5553"
-		}
-		iamWXRedirectURI += "/callback"
-
 		c.JSON(http.StatusOK, gin.H{
 			"code": 20000,
-			"data": gin.H{
-				"face_verify": gin.H{"provider": faceProvider, "auto_enabled": faceAuto},
-				"pc": gin.H{
-					"iamExternalUrl": iamExternalURL,
-					"iamClientId":    iamPCClientID,
-					"iamRedirectUri": iamPCRedirectURI,
-				},
-				"wx": gin.H{
-					"iamExternalUrl": iamExternalURL,
-					"iamClientId":    iamWXClientID,
-					"iamRedirectUri": iamWXRedirectURI,
-				},
-				"appName":    "TuneLoop",
-				"version":    Version,
-				"build":      Build, // git 短码（make release 注入；dev 为 "dev"）
-				"debug_mode": os.Getenv("DEBUG_MODE") == "true",
-			},
+			"data": appConfigPayload(),
 		})
 	})
 
@@ -459,12 +401,20 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		// #2615 记录详情（列表行点进来；越权/不存在统一 404/40400）
 		authRequired.GET("/instrument-loss/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), lossHandler.Get)
 		// #1974 T1 师傅档案维护（PC 管理端）
-		authRequired.GET("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:read"), technicianProfileHandler.List)
-		authRequired.POST("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), technicianProfileHandler.Create)
-		authRequired.PUT("/technician-profiles/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), technicianProfileHandler.Update)
-		authRequired.PUT("/technician-profiles/:id/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), technicianProfileHandler.SetStatus)
+		// #3123：维修师档案属**商户级人员管理**（technician_profiles.tenant_id = 商户 org），
+		// 门控由乐器域 `instrument:read/update` 统一改为人员域 `member:invite`（bit 30）。
+		// site_admin / site_member 不含该位 → 403/40305；商户管理员与平台角色仍可用。
+		authRequired.GET("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.List)
+		authRequired.POST("/technician-profiles", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.Create)
+		authRequired.PUT("/technician-profiles/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.Update)
+		authRequired.PUT("/technician-profiles/:id/status", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.SetStatus)
 		// #2049 师傅照片（媒体管线：原图 WebP + _thumb.jpg 缩略图）
-		authRequired.POST("/technician-profiles/:id/photo", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:update"), technicianProfileHandler.UploadPhoto)
+		authRequired.POST("/technician-profiles/:id/photo", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("member:invite"), technicianProfileHandler.UploadPhoto)
+		// #3123：维修师**选项**（窄读）端点——供 #2229「待报价」转派下拉使用。
+		// 守卫 `repair:read`（site_admin 已有）：转派是维修操作，只需 id/name 选项，
+		// 与档案管理（`member:invite`）解耦；响应只含 {id, name}，不含档案字段。口径见
+		// docs/spec/api/api.md §1.5.5。
+		authRequired.GET("/technician-options", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("repair:read"), technicianProfileHandler.Options)
 		authRequired.DELETE("/instruments/:id", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:delete"), handlers.DeleteInstrument)
 		// #1798: batch delete (static path registered before :id param — httprouter static-first)
 		authRequired.DELETE("/instruments/batch", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("instrument:delete"), handlers.BatchDeleteInstruments)
@@ -791,6 +741,8 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				userOptionalAuth.POST("/user/orders", userRentalHandler.CreateOrder)
 				// #2031 A: 本人自助获得顾客身份（禁止管理员代挂；无组织创建）
 				userOptionalAuth.POST("/user/register-as-customer", handlers.RegisterAsCustomer)
+				// #3168 S1: 顾客自助注销（软删 + IAM 终态 + 微信解绑 + 核身批次作废）
+				userOptionalAuth.POST("/user/account/cancel", handlers.NewAccountCancelHandler().CancelAccount)
 				// #2031 邀请制自助加入：本人用邀请码把员工身份加到自己的账户
 				userOptionalAuth.POST("/user/accept-invite", handlers.AcceptInvite)
 				userOptionalAuth.GET("/user/invitations/pending", handlers.ListMyPendingInvitations)
@@ -982,6 +934,72 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 	}
 }
 
+// appConfigPayload 是 GET /api/config 的唯一 payload 源（#3170 抽出包级函数，
+// 便于测试直接断言能力位；注册点与响应外层 {"code":20000,"data":...} 不变）。
+func appConfigPayload() gin.H {
+	iamExternalURL := os.Getenv("BEACONIAM_EXTERNAL_URL")
+	if iamExternalURL == "" {
+		iamExternalURL = "http://localhost:5552"
+	}
+
+	faceProvider, faceAuto := handlers.FaceVerifyCapability()
+
+	// PC Web configuration — derived from IAM_NAMESPACE + "_web"
+	iamNamespace := os.Getenv("IAM_NAMESPACE")
+	iamPCClientID := ""
+	if iamNamespace != "" {
+		iamPCClientID = iamNamespace + "_web"
+	}
+	if iamPCClientID == "" {
+		iamPCClientID = os.Getenv("IAM_PC_CLIENT_ID")
+	}
+	if iamPCClientID == "" {
+		iamPCClientID = "tuneloop-pc"
+	}
+	iamPCRedirectURI := os.Getenv("EXTERNAL_WEB_URL")
+	if iamPCRedirectURI == "" {
+		iamPCRedirectURI = "http://localhost:5554"
+	}
+	iamPCRedirectURI += "/callback"
+
+	// WeChat Mini Program configuration — derived from IAM_NAMESPACE + "_wechat"
+	iamWXClientID := ""
+	if iamNamespace != "" {
+		iamWXClientID = iamNamespace + "_wechat"
+	}
+	if iamWXClientID == "" {
+		iamWXClientID = os.Getenv("IAM_WX_CLIENT_ID")
+	}
+	if iamWXClientID == "" {
+		iamWXClientID = "tuneloop-wx"
+	}
+	iamWXRedirectURI := os.Getenv("EXTERNAL_MOBILE_URL")
+	if iamWXRedirectURI == "" {
+		iamWXRedirectURI = "http://localhost:5553"
+	}
+	iamWXRedirectURI += "/callback"
+
+	return gin.H{
+		"face_verify": gin.H{"provider": faceProvider, "auto_enabled": faceAuto},
+		// #3170：信用评测能力位（与 face_verify 同层）。停用时前端据此隐藏评测入口。
+		"credit_assessment": gin.H{"enabled": wechatpay.CreditAssessmentEnabled()},
+		"pc": gin.H{
+			"iamExternalUrl": iamExternalURL,
+			"iamClientId":    iamPCClientID,
+			"iamRedirectUri": iamPCRedirectURI,
+		},
+		"wx": gin.H{
+			"iamExternalUrl": iamExternalURL,
+			"iamClientId":    iamWXClientID,
+			"iamRedirectUri": iamWXRedirectURI,
+		},
+		"appName":    "TuneLoop",
+		"version":    Version,
+		"build":      Build, // git 短码（make release 注入；dev 为 "dev"）
+		"debug_mode": os.Getenv("DEBUG_MODE") == "true",
+	}
+}
+
 func main() {
 	// #1759: 显式声明业务时区为北京——服务器本地依赖隐式成立，但必须
 	// 显式化防部署环境漂移。DB 迁移到 timestamptz 后，time.Now() 写入
@@ -1014,6 +1032,13 @@ func main() {
 	setOrderDetailPath := flag.String("set-order-detail-path", "", "Set WeChat mini program order detail path (e.g. 'pages-weapp/order-detail/index?out_trade_no=${商品订单号}')")
 	siteNameDrift := flag.Bool("site-name-drift", false, "Report sites.name/merchants.name vs IAM organization name drift (read-only dry-run), then exit")
 	iamOrphanOrgs := flag.Bool("iam-orphan-orgs", false, "Report IAM organizations with no local site/merchant reference (read-only dry-run), then exit")
+	// #3156: replay the LOCAL cache sync of an already finished IAM account merge.
+	// The IAM side (user_org_relations.role / functional_roles) is repaired by
+	// beaconiam#529; this flag only re-runs the local mirror.
+	replayAccountMerge := flag.Bool("replay-account-merge", false,
+		"Replay the local cache sync of a finished IAM account merge (X→Y), then exit")
+	fromIAMSub := flag.String("from-iam-sub", "", "merged-away (obsolete) IAM subject for --replay-account-merge")
+	toIAMSub := flag.String("to-iam-sub", "", "surviving IAM subject for --replay-account-merge")
 	flag.Parse()
 
 	// Load environment file if specified
@@ -1058,6 +1083,16 @@ func main() {
 	if *iamOrphanOrgs {
 		// #2749: 退出码契约下沉到 services.RunIAMOrphanOrgCLI（文案/退出码/输出流逐字不变）。
 		if rc := services.RunIAMOrphanOrgCLI(db, os.Stdout); rc != 0 {
+			os.Exit(rc)
+		}
+		return
+	}
+
+	// #3156: 存量合并账户的本地镜像重放（IAM 权威 → 本地 users/staff/roles）。
+	// 前置：beaconiam#529 已在 IAM 侧回溯并 apply，否则重放读到的仍是旧权威，
+	// 本地不会被「修好」（顺序写死在 docs/ops/user-cache-reconcile.md）。
+	if *replayAccountMerge {
+		if rc := handlers.RunMergedAccountReplayCLI(db, os.Stdout, *dryRunFlag, *fromIAMSub, *toIAMSub); rc != 0 {
 			os.Exit(rc)
 		}
 		return

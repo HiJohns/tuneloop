@@ -136,7 +136,14 @@ func TestComplete2116_ShippingDirectBlocked(t *testing.T) {
 
 	_, resp := svcPost(t, f, tech, "/repair-services/"+rr.ID+"/complete", nil)
 	require.Equal(t, 40900, bodyCode2116(t, resp), resp)
-	assert.Contains(t, resp["message"], "current status", "shipping 直达完成已关闭（#2116）")
+	// #2949 F2 / #2827: the production message was localized to Chinese
+	// (repair_service.go:1552). The code assertion (40900) is unchanged; only the
+	// stale English substring is replaced, plus a negative guard so the message
+	// cannot silently flip back to English.
+	msg, _ := resp["message"].(string)
+	assert.Contains(t, msg, "当前状态无法完成维修", "shipping 直达完成已关闭（#2116）")
+	assert.NotContains(t, msg, "success", "拒绝文案不得暗示成功")
+	t.Logf("COMPLETE_SHIPPING_MSG=%s", msg)
 }
 
 func TestComplete2116_FromRepairing(t *testing.T) {

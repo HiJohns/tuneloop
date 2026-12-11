@@ -1,0 +1,28 @@
+# build=1.0.49d3c26ba325 # commit=49d3c26ba3256dbe10e25b9f70e90909053edf29 # dirty=false
+# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-c53309a8 at_ms=1796565287170 wait_ms=418
+# BUILD [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-c53309a8 wait_ms=418
+# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796565310187 hold_ms=23017
+BUILD_EXIT=0
+# changed_lines=17 message_lines=16 non_message_lines=1 product_files=4
+# DIFFLINE -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+# DIFFLINE +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+# DIFFLINE -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "order not found"})
+# DIFFLINE +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到订单"})
+# DIFFLINE -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+# DIFFLINE +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
+# DIFFLINE -		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+# DIFFLINE +		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
+# DIFFLINE -			"message": "order id is required",
+# DIFFLINE +			"message": "缺少订单信息",
+# DIFFLINE -			"message": "order id is required",
+# DIFFLINE +			"message": "缺少订单信息",
+# DIFFLINE -			"message": "order id is required",
+# DIFFLINE +			"message": "缺少订单信息",
+# DIFFLINE -		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to create payment record"})
+# DIFFLINE +		log.Printf("[ConfirmRenewal] create payment record failed: %v", err)
+# DIFFLINE +		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "支付创建失败，请重试"})
+PRODUCT_FILES_CHANGED=4
+MESSAGE_LINES_CHANGED=16
+NON_MESSAGE_LINES_CHANGED=1
+LOG_PRINTF_ADDED=1
+RESULT: PASS

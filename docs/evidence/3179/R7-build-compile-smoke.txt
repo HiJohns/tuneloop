@@ -1,0 +1,15 @@
+# build=1.0.d19c1d6d8ecf # commit=d19c1d6d8ecfdb42470166282a32996e74ed8f25 # dirty=false
+# FIX_REF=d19c1d6d8ecfdb42470166282a32996e74ed8f25
+# #3179 R7：全包构建 + handlers 包级编译冒烟
+# go build ./... exit=0
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-20017b49 at_ms=1796709553560 wait_ms=207
+# build: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-20017b49 wait_ms=207
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796709569435 hold_ms=15875
+# compile smoke (go test ./handlers -run '^$') exit=0
+# smoke: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-20017b49 wait_ms=189
+# smoke: ok  	tuneloop-backend/handlers	0.612s [no tests to run]
+# smoke: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1796709576947 hold_ms=7181
+R7_BUILD_EXIT=0
+R7_SMOKE_EXIT=0
+R7_OK=1
+RESULT: PASS

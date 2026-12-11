@@ -1,0 +1,41 @@
+# build=1.0.2b4b05ef9b82 # commit=2b4b05ef9b8224a96ee6c7595941302fd86b4996 # dirty=false
+--- npm run smoke (tail) ---
+    at div
+    at div
+    at div
+    at div
+    at div
+    at BatchCheckout (/tmp/opencode/tuneloop/wt-3227/frontend-mobile/src/pages-weapp/Checkout.jsx:1612:26)
+    at Checkout
+    at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+ ✓ scripts/page-smoke/checkout-batch-total-2436.test.jsx (3 tests) 1418ms
+   ✓ BatchCheckout 合计标签 (#2436 Rev.4) > R3b: H5 无 id + 购物车非空 → 渲染「应付合计」，且无 TOTAL PAYABLE 699ms
+   ✓ BatchCheckout 合计标签 (#2436 Rev.4) > R3b: weapp 无 id + 购物车非空 → 渲染「应付合计」 406ms
+   ✓ BatchCheckout 合计标签 (#2436 Rev.4) > R3b 负例：空购物车 → 渲染「购物车为空」，不出现「应付合计」 308ms
+ ✓ scripts/page-smoke/home-scroll-layout.test.jsx (4 tests) 29ms
+ ✓ scripts/page-smoke/credit-flow-tiers.test.jsx (5 tests) 32ms
+ ✓ scripts/page-smoke/credit-return-path-2411.test.jsx (4 tests) 27ms
+ ✓ scripts/page-smoke/dialog-host-2437.test.jsx (5 tests) 40ms
+ ✓ scripts/page-smoke/account-select-token-2425.test.jsx (3 tests) 27ms
+ ✓ scripts/page-smoke/wechat-bind-ui-2426.test.jsx (2 tests) 20ms
+ ✓ scripts/page-smoke/address-buttons-2432.test.jsx (2 tests) 25ms
+
+ Test Files  62 passed (62)
+      Tests  328 passed (328)
+   Start at  05:29:50
+   Duration  165.96s (transform 4.81s, setup 1.10s, collect 25.38s, tests 52.62s, environment 56.29s, prepare 9.73s)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796794357452 hold_ms=167343
+R3_SMOKE_EXIT=0
+R3_SMOKE_PASSED_FILES_POSITIVE=1
+R3_SMOKE_FAILED_TOKENS=0
+VERIFY_HIT=44
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

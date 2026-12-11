@@ -1,0 +1,68 @@
+# build=1.0.2b4b05ef9b82 # commit=2b4b05ef9b8224a96ee6c7595941302fd86b4996 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-f0ca92f9 at_ms=1796793898301 wait_ms=-434
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-f0ca92f9 wait_ms=-434
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-3227/frontend-mobile
+
+stdout | scripts/page-smoke/tech-list-3227.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/tech-list-3227.test.jsx > 维修师列表卡片新布局 (#3227 R1) > R1-1 每张卡片 3 个 craft 固定槽位，数据不足留空槽（2/1/4 条 → filled 2/1/3）
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at TechList (/tmp/opencode/tuneloop/wt-3227/frontend-mobile/src/pages/TechList.jsx:37:42)
+    at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+R1_RENDER_ERRORS=0
+R1_CARD_COUNT=3
+R1_CRAFT_SLOTS_CARD1=3
+R1_CRAFT_SLOTS_CARD2=3
+R1_CRAFT_SLOTS_CARD3=3
+R1_CRAFT_FILLED_CARD1=2
+R1_CRAFT_FILLED_CARD2=1
+R1_CRAFT_FILLED_CARD3=3
+R1_RENDER_ERRORS=0
+R1_CARD_COUNT=3
+R1_CTA_COUNT_PER_CARD=1
+R1_CARD_CLICK_NAV=0
+R1_CTA_TARGET_OK=1
+R1_RENDER_ERRORS=0
+R1_CARD_COUNT=3
+R1_AVATAR_IMG_108=1
+R1_AVATAR_PLACEHOLDER_108=2
+R1_LEGACY_CHEVRON=0
+R1_RENDER_ERRORS=0
+R1_CARD_COUNT=3
+R1_BIO_CLAMP_4=3
+R1_BIO_MAX_H_72=3
+R1_SUMMARY_SHORT_PASSTHROUGH=1
+R1_SUMMARY_SENTENCE_ONLY=1
+R1_SUMMARY_NO_HALF_SENTENCE=1
+R1_SUMMARY_NO_TERMINATOR=1
+R1_SUMMARY_WORD_BOUNDARY=1
+R1_SUMMARY_HTML_STRIPPED=1
+R1_SUMMARY_FAILOPEN=1
+R1_SUMMARY_MAX_LEN=1
+ ✓ scripts/page-smoke/tech-list-3227.test.jsx (5 tests) 614ms
+   ✓ 维修师列表卡片新布局 (#3227 R1) > R1-1 每张卡片 3 个 craft 固定槽位，数据不足留空槽（2/1/4 条 → filled 2/1/3） 345ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  05:24:59
+   Duration  6.34s (transform 758ms, setup 95ms, collect 1.78s, tests 614ms, environment 2.49s, prepare 524ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796793906417 hold_ms=8116
+R1_VITEST_EXIT=0
+VERIFY_HIT=44
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

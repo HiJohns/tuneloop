@@ -1,0 +1,27 @@
+# #3193 预生产运行时验收（2026-12-10, preprod 1.0.115 / 56e7baf63）
+# 夹具：POST /api/instruments 新建 QA-3193（120 元/日），测后 DELETE 删除
+
+## B. 显式 overdue_daily_fee=33（应写同名 override）
+PUT /api/inventory/rent-setting/batch -> {"code":20000,"data":{"failed":[],"updated":1}}
+DB pricing        = {"deposit":0,"daily_rent":120,"shipping_fee":0,"overdue_daily_fee":33}
+DB overrides      = {"deposit":0,"daily_rent":120,"shipping_fee":0,"overdue_daily_fee":33}
+GET pricing-v2    = overdue_daily_fee 3300 分 / base 12000 分
+
+## C. 回退 overdue_daily_fee=0 & daily_rent=150（应删同名 override）
+PUT /api/inventory/rent-setting/batch -> {"code":20000,"data":{"failed":[],"updated":1}}
+DB pricing        = {"deposit":0,"daily_rent":150,"shipping_fee":0,"overdue_daily_fee":150}
+DB overrides      = {"deposit":0,"daily_rent":150,"shipping_fee":0}   # overdue 键已删除
+GET pricing-v2    = overdue_daily_fee 15000 分 / base 15000 分
+
+## D. 负例 overdue_daily_fee=-1（逐条 failed + 零写入）
+PUT -> {"code":20000,"data":{"failed":[{"id":"...","reason":"invalid_overdue_daily_fee"}],"updated":0}}
+DB 行前后一致（pricing.overdue_daily_fee=150, overrides 无 overdue）
+
+## E. 未提及（daily_rent=0 & overdue_daily_fee=0）：既不 set 也不 remove
+PUT -> updated=1；DB overrides 保留 overdue_daily_fee=33；pricing.overdue_daily_fee=33 不变
+
+## 夹具清理
+DELETE /api/instruments/<fixture> -> {"code":20000,"message":"乐器已删除"}
+DB 查询 -> 0 rows
+
+RESULT: PASS

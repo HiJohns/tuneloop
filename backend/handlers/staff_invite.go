@@ -342,10 +342,13 @@ type inviteBindOpts struct {
 	userToken string
 }
 
-// ensureMerchantInviteRows（#2405）：商户级邀请接受后落本地行，幂等且不覆盖已有档案。
+// ensureMerchantInviteRows（#2405 / #3258）：商户级邀请接受后落本地行，幂等且不覆盖已有档案。
 //   - merchant_member / merchant_staff → merchant_members（role=invite.Role）
-//   - repair_technician → merchant_members(role=merchant_staff，与计划 R2 对齐) + technician_profiles（空档案）
-//   - platform_staff 等平台级 kind 不落商户行。
+//   - repair_technician → **只建** technician_profiles（空档案，status=active）
+//
+// #3258 D-3：技师不写 merchant_members —— 技师不必然是员工，两者是**能力并集**
+// （见 docs/spec/permissions.md:254）。把技师写成 `merchant_staff` 会让纯技师在
+// 人员视图里变成员工，也和「员工 + 技师」并存口径相反。
 func ensureMerchantInviteRows(db *gorm.DB, invite *models.StaffInvite, user *models.User) error {
 	kind := invite.Kind
 	if kind == "" {
@@ -369,15 +372,27 @@ func ensureMerchantInviteRows(db *gorm.DB, invite *models.StaffInvite, user *mod
 		tenantID = invite.TenantID
 	}
 
+	// 技师：只落 technician_profiles（幂等键 = user_id + tenant_id，允许跨租户各建一份）。
+	if kind == "repair_technician" {
+		var tp models.TechnicianProfile
+		if err := db.Where("user_id = ? AND tenant_id = ?", user.ID, tenantID).First(&tp).Error; err == gorm.ErrRecordNotFound {
+			if e := db.Create(&models.TechnicianProfile{
+				ID: uuid.New().String(), UserID: user.ID, TenantID: tenantID, Status: "active",
+			}).Error; e != nil {
+				return fmt.Errorf("technician_profile create: %w", e)
+			}
+		} else if err != nil {
+			return fmt.Errorf("technician_profile lookup: %w", err)
+		}
+		return nil
+	}
+
 	var existing models.MerchantMember
 	// #2405 F1：幂等键必须是 (user_id, merchant_id)，否则跨商户受邀会被静默丢弃。
 	err := db.Where("user_id = ? AND merchant_id = ?", user.ID, merchant.ID).First(&existing).Error
 	if err == gorm.ErrRecordNotFound {
 		role := invite.Role
-		switch {
-		case kind == "repair_technician":
-			role = "merchant_staff" // 审计 F2：与计划 R2（同 R1）对齐
-		case role == "" || role == "member":
+		if role == "" || role == "member" {
 			role = "site_member"
 		}
 		if e := db.Create(&models.MerchantMember{
@@ -388,20 +403,6 @@ func ensureMerchantInviteRows(db *gorm.DB, invite *models.StaffInvite, user *mod
 		}
 	} else if err != nil {
 		return fmt.Errorf("merchant_member lookup: %w", err)
-	}
-
-	if kind == "repair_technician" {
-		var tp models.TechnicianProfile
-		// #2405 F1：档案幂等键 = (user_id, tenant_id)，允许跨租户各建一份。
-		if err := db.Where("user_id = ? AND tenant_id = ?", user.ID, tenantID).First(&tp).Error; err == gorm.ErrRecordNotFound {
-			if e := db.Create(&models.TechnicianProfile{
-				ID: uuid.New().String(), UserID: user.ID, TenantID: tenantID, Status: "active",
-			}).Error; e != nil {
-				return fmt.Errorf("technician_profile create: %w", e)
-			}
-		} else if err != nil {
-			return fmt.Errorf("technician_profile lookup: %w", err)
-		}
 	}
 	return nil
 }
@@ -421,11 +422,9 @@ func bindInvitee(db *gorm.DB, invite *models.StaffInvite, user *models.User, opt
 		return fmt.Errorf("user %s has no iam_sub", user.ID)
 	}
 	iamClient := services.NewIAMClient()
-	// #2687：写入 IAM 的关系角色必须在白名单内（OWNER/ADMIN/STAFF/repair_technician）。
-	// toIAMRole 只是业务码 → 关系角色的**映射**，未知码原样返回（如默认邀请的
-	// `member`、`user`），直接写入会污染 user_org_relations 并让判定面失效；
-	// 商户级与网点级两条 bind 路径共用本变量，故归一在此处一次到位。
-	iamRole := services.NormalizeIAMRelationRole(toIAMRole(invite.Role))
+	// #3257 D4：关系角色只由 ToIAMRole 映射（技师等客户角色 → STAFF，身份写 functional_roles），
+	// 非法码由写入口 ResolveIAMRelationRole 拒绝。商户级与网点级两条 bind 路径共用本变量。
+	iamRole := toIAMRole(invite.Role)
 
 	if invite.SiteID == nil {
 		// 商户/平台级：接受即绑定到邀请组织（幂等由 IAM 侧 bind 语义保证）
@@ -434,7 +433,31 @@ func bindInvitee(db *gorm.DB, invite *models.StaffInvite, user *models.User, opt
 				return fmt.Errorf("iam bind (merchant): %w", err)
 			}
 		}
-		// #2405：商户级邀请接受后必须落本地成员/档案（此前只做 IAM bind）。
+		// #3258 D-4：技师邀请的能力由**服务身份**写 fn repair_technician（受邀人本人
+		// token 无 AssignRoles 权限；beaconiam#526 放开本命名空间的 CLIENT）。
+		//
+		// audit R1 Bug 1：顺序必须是**先 IAM 能力、后本地档案**（与 D-2 同构）。
+		// 旧顺序先建 `technician_profiles(active)` 再写 fn，fn 失败时留下
+		// 「有档案无能力」半态：人员列表显示技师、镜像派生 users.role=repair_technician，
+		// 而 IAM 无任何技师能力（用户是技师但什么都做不了），且邀请仍 pending。
+		// 写入失败必须返回错误 → 接受端点 500、邀请保持 pending。
+		if services.ContainsTechnicianRole(normalizeRole(invite.Role), nil) {
+			added, gerr := grantTechnicianCapabilityByService(user.IAMSub, invite.OrgID)
+			if gerr != nil {
+				return fmt.Errorf("assign technician functional role: %w", gerr)
+			}
+			if err := ensureMerchantInviteRows(db, invite, user); err != nil {
+				// 本地落行失败 → 反向回收**本次**写入的能力，不留「有能力无档案」半态。
+				// added=false（此前已具备）时不回收，避免误删跨路径预置能力（audit R1 L1）。
+				if added {
+					if rerr := services.RemoveFunctionalRole(user.IAMSub, invite.OrgID, services.RoleRepairTechnician); rerr != nil {
+						log.Printf("[bindInvitee] technician capability rollback failed user=%s org=%s: %v", user.IAMSub, invite.OrgID, rerr)
+					}
+				}
+				return err
+			}
+			return nil
+		}
 		if err := ensureMerchantInviteRows(db, invite, user); err != nil {
 			return err
 		}
@@ -493,8 +516,15 @@ func assignInviteRoleTemplate(iamClient *services.IAMClient, invite *models.Staf
 		}
 		return nil
 	}
-	if err := iamClient.AssignRoleTemplateToUser(user.IAMSub, tmplID); err != nil {
-		return fmt.Errorf("assign role template: %w", err)
+	// #3258 D-1：无调用者 token（回调/系统消息路径）→ 服务身份写**功能角色**。
+	// 旧的 `role_template_id` 契约与 beaconiam 不符（该端点要求 {role_ids, org_id}），已删除。
+	// 模板存在但 code 不是规范功能角色码 → 保持既有「零权限影子角色跳过」语义。
+	if !services.KnownRoleCode(code) {
+		log.Printf("[assignInviteRoleTemplate] skip non-functional role code %q (invite %s)", code, invite.ID)
+		return nil
+	}
+	if err := services.AssignFunctionalRoles(user.IAMSub, invite.OrgID, []string{code}); err != nil {
+		return fmt.Errorf("assign functional role: %w", err)
 	}
 	return nil
 }

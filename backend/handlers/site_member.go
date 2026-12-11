@@ -5,6 +5,7 @@ import (
 	"github.com/google/uuid"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 	"tuneloop-backend/bindmsg"
 	"tuneloop-backend/database"
@@ -93,7 +94,20 @@ func (h *SiteMemberHandler) AddMember(c *gin.Context) {
 		return
 	}
 
+	// #3139 D5：先载入网点，闸门要用它的 tenant/org 装配锚点集合
+	//（站点不存在时 404 优先于 409，与 hasSiteAccess 同口径）。
+	var site models.Site
+	if err := db.Where("id = ?", siteID).First(&site).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    40400,
+			"message": "Site not found",
+		})
+		return
+	}
+
 	// #2428 D3：跨租户禁止 direct bind（在进入 core 前拦截，返回 40911）。
+	// #3139 D2/D3：判定改用锚点集合（siteUserScopeAllowed 复用 #3136 的
+	// merchantMemberScopeAllowed），单值比较会把自家人判成跨商户。
 	checkIDs := make([]string, 0, len(input.UserIDs)+1)
 	if input.UserID != "" {
 		checkIDs = append(checkIDs, input.UserID)
@@ -105,7 +119,8 @@ func (h *SiteMemberHandler) AddMember(c *gin.Context) {
 	}
 	for _, uid := range checkIDs {
 		var target models.User
-		if err := db.Where("id = ? AND deleted_at IS NULL", uid).First(&target).Error; err == nil && target.TenantID != tenantID {
+		if err := db.Where("id = ? AND deleted_at IS NULL", uid).First(&target).Error; err == nil &&
+			!siteUserScopeAllowed(db, site, target, tenantID) {
 			c.JSON(http.StatusConflict, gin.H{
 				"code":    40911,
 				"message": "该用户属于其他商户，请发送加入邀请，由本人确认加入",
@@ -115,22 +130,23 @@ func (h *SiteMemberHandler) AddMember(c *gin.Context) {
 		}
 	}
 
-	var site models.Site
-	if err := db.Where("id = ?", siteID).First(&site).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{
-			"code":    40400,
-			"message": "Site not found",
-		})
-		return
-	}
-
 	res, fail := addMembersCore(c, db, site, tenantID, siteID, input)
 	if fail != nil {
 		c.JSON(fail.Status, fail.Body)
 		return
 	}
 
-	if len(res.DirectlyAdded) == 0 && len(res.BindErrors) == 0 {
+	// #3139（与 #3136 D3 同口径）：全部失败不得伪装成成功；
+	// 上游原文只进日志（#2887/#2729 口径），用户侧只给中文可行动文案。
+	if len(res.DirectlyAdded) == 0 {
+		if len(res.BindErrors) > 0 {
+			log.Printf("[SiteAddMember] all bind failed site=%s tenant=%s errors=%d", siteID, tenantID, len(res.BindErrors))
+			c.JSON(http.StatusBadGateway, gin.H{
+				"code":    50000,
+				"message": "添加成员失败：身份服务暂时不可用，请稍后重试",
+			})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40001,
 			"message": "No valid users to add",
@@ -215,6 +231,17 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 		return
 	}
 
+	// #3255 D2：目标侧 owner 守卫（owner ⊃ admin）。必须在任何 IAM 写调用之前：
+	// 命中 → 403/40303 + 固定中文，0 次 IAM 写、0 次本地写。
+	var site models.Site
+	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "Site not found"})
+		return
+	}
+	if !guardSiteOwnerTarget(c, db, site, userID) {
+		return
+	}
+
 	// Update IAM binding to match new role
 	// #2461 D2：主角色同步失败 = fail-fast（502，本地不写）；模板分配失败 = role_errors 可见。
 	// #2815 D3：pending（未激活）成员在 IAM 侧没有 active 关系 —— 角色写入必然 404。
@@ -222,8 +249,7 @@ func (h *SiteMemberHandler) UpdateMemberRole(c *gin.Context) {
 	//   两者命中 → 顺延（deferred_roles + WARN），不写 IAM、不产生 role_errors。
 	var roleErrors []gin.H
 	var deferredRoles []gin.H
-	var site models.Site
-	if err := db.Where("id = ?", siteID).First(&site).Error; err == nil && site.OrgID != "" {
+	if strings.TrimSpace(site.OrgID) != "" {
 		iamClient := services.NewIAMClient()
 		userToken := services.ExtractUserToken(c)
 		var iamUser models.User
@@ -344,11 +370,21 @@ func (h *SiteMemberHandler) RemoveMember(c *gin.Context) {
 		return
 	}
 
+	// #3255 D2：目标侧 owner 守卫（owner ⊃ admin）。排在 IAM 解绑之前：
+	// 命中 → 403/40303 + 固定中文，0 次 IAM 写、0 次本地写。
+	var site models.Site
+	if err := db.Where("id = ? AND tenant_id = ?", siteID, tenantID).First(&site).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "Site not found"})
+		return
+	}
+	if !guardSiteOwnerTarget(c, db, site, userID) {
+		return
+	}
+
 	// Protection: Cannot remove the last Manager
 	// Removed per #633 — sites can have 0 admins
 
-	var site models.Site
-	if err := db.Where("id = ?", siteID).First(&site).Error; err == nil && site.OrgID != "" {
+	if strings.TrimSpace(site.OrgID) != "" {
 		iamClient := services.NewIAMClient()
 		operatorID := middleware.GetUserID(c.Request.Context())
 		memberToken := services.ExtractUserToken(c)
@@ -398,6 +434,31 @@ func (h *SiteMemberHandler) RemoveMember(c *gin.Context) {
 }
 
 // Helper Functions
+
+// siteUserScopeAllowed 是网点域跨租户闸门的锚点集合判定（#3139 D2/D3）。
+//
+// `users.tenant_id` 的写入锚有两类：商户 org（#2274 直属成员 / CreateSite 经理）
+// 与平台租户（中转 addMembersCore 传 site.TenantID）。旧的单值比较
+// （`target.TenantID != tenantID`）会把自家人判成跨商户。
+//
+// 判定实现复用 #3136 的 merchantMemberScopeAllowed（锚集合
+// {JWT tenant, merchants.tenant_id, merchants.org_id}），本函数只负责装配网点侧锚点
+// （sites.tenant_id 兜底）与零锚拦截，不写第二份等价谓词。
+// 商户解析沿用唯一实现 merchantForSite：0 行/歧义（共享租户 ≥2 商户）不装配商户锚，
+// 只保留 {JWT tenant, sites.tenant_id} → fail-closed（#2248/#2338 纪律）。
+func siteUserScopeAllowed(db *gorm.DB, site models.Site, target models.User, tenantID string) bool {
+	if strings.TrimSpace(target.TenantID) == "" {
+		return false // 零/空锚恒拦截（不放宽）
+	}
+	if row, ok := merchantForSite(db, site.OrgID, site.TenantID); ok {
+		var merchant models.Merchant
+		if err := db.Where("id = ?", row.ID).First(&merchant).Error; err == nil &&
+			merchantMemberScopeAllowed(target, merchant, tenantID) {
+			return true
+		}
+	}
+	return target.TenantID == tenantID || (site.TenantID != "" && target.TenantID == site.TenantID)
+}
 
 // hasSiteAccess checks if user has access to site
 func hasSiteAccess(db *gorm.DB, tenantID, siteID string, c *gin.Context) bool {

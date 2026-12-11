@@ -1,0 +1,51 @@
+{
+  "issue": 2856,
+  "target": "preprod",
+  "title": "pending 成员调用角色设置端点 → 20000 + deferred_roles(pending_activation)",
+  "cases": [
+    {
+      "id": "deferred-site_admin",
+      "account": "cadenza@tuneloop.com",
+      "method": "PUT",
+      "path": "/api/admin/users/8daa2aa9-abe6-408b-ba7c-c768382de80b/roles",
+      "body": { "role_code": "site_admin" },
+      "expect": {
+        "http": 200,
+        "code": 20000,
+        "json_paths": {
+          "data.role_code": "site_admin",
+          "data.deferred_roles[0].reason": "pending_activation",
+          "data.deferred_roles[0].template_code": "site_admin",
+          "data.deferred_roles[0].user_id": "8daa2aa9-abe6-408b-ba7c-c768382de80b"
+        }
+      },
+      "mutation": true
+    },
+    {
+      "id": "restore-merchant_staff",
+      "account": "cadenza@tuneloop.com",
+      "method": "PUT",
+      "path": "/api/admin/users/8daa2aa9-abe6-408b-ba7c-c768382de80b/roles",
+      "body": { "role_code": "merchant_staff" },
+      "expect": { "http": 200, "code": 20000 },
+      "mutation": true,
+      "cleanup": true
+    }
+  ],
+  "db_checks": [
+    {
+      "id": "pending-has-no-site-member",
+      "db": "tuneloop",
+      "sql": "select count(*) from site_members where user_id='8daa2aa9-abe6-408b-ba7c-c768382de80b'",
+      "expect": "0"
+    }
+  ],
+  "log_checks": [
+    {
+      "id": "deferred-logged",
+      "since": "10 min ago",
+      "grep": "role assignment deferred",
+      "expect": "present"
+    }
+  ]
+}

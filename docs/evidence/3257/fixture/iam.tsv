@@ -1,0 +1,13 @@
+# #3257 relationship-role fixtures (IAM `user_org_relations` snapshot, #3054 shape)
+# columns: user_id  org_id  role  functional_roles(comma-separated or empty)  is_active(0|1)  org_parent_id(empty=root)
+# dirty: 9 active rows (4 legal + 5 illegal) + 1 inactive illegal row
+u-owner-0001	org-cadenza	OWNER	merchant_admin	1	
+u-admin-0002	org-cadenza	ADMIN	site_admin	1	
+u-staff-0003	org-cadenza	STAFF	merchant_staff,site_member	1	
+u-member-0004	org-cadenza	member		1	
+u-tech-0005	org-cadenza	repair_technician	merchant_staff,repair_technician	1	
+u-tech-0006	org-kadansa	repair_technician	repair_technician	1	
+u-tech-0007	org-kadansa	repair_technician	repair_technician	1	
+u-tech-0008	org-kadansa	repair_technician	repair_technician	1	
+u-lower-0009	org-site-xy	staff		1	org-kadansa-xy
+u-old-0010	org-kadansa	repair_technician	repair_technician	0	

@@ -1,0 +1,35 @@
+# build=1.0.92e47737cf0e # commit=92e47737cf0e08ba01a921009f7a7187f8360aed # dirty=false
+GENERATED_AT_HEAD=92e47737cf0e08ba01a921009f7a7187f8360aed
+# --- static shape: scripts/verify-2949.sh ---
+shape.sources_lib	OK
+SOURCES_LIB=1
+shape.provenance_lib	OK
+PROVENANCE_LIB=1
+shape.finish_lib	OK
+FINISH_LIB=1
+shape.selfcheck_mode	OK
+SELFCHECK_MODE=1
+SHAPE_CHECKS=4
+SHAPE_BAD=0
+# --- bash scripts/verify-2949.sh selfcheck（真实执行，不触发 go / PG）---
+# build=1.0.92e47737cf0e # commit=92e47737cf0e08ba01a921009f7a7187f8360aed # dirty=false
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
+SELFCHECK_EXIT=0
+WIRING_PROVENANCE=1
+WIRING_RESULT=1
+# --- negative: tmp copy without the verify-lib.sh lines ---
+1:/tmp/opencode/gen-3212/tmp/verify-3212-r2-lgsVbP/neg-verify-2949.sh: line 48: verify_lib_provenance: command not found
+2:SELFCHECK: PROVENANCE_FAILED
+NEG_SELFCHECK_RC=2
+SELFCHECK_NEG_NONZERO=1
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

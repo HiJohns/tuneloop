@@ -1,0 +1,32 @@
+# build=1.0.49d3c26ba325 # commit=49d3c26ba3256dbe10e25b9f70e90909053edf29 # dirty=false
+# SITE appeal.go:SubmitAppeal old_before=1 old_after=0 new_after=1
+# SITE appeal.go:AgreeDamage old_before=1 old_after=0 new_after=1
+# SITE face_capture.go:SubmitFaceCapture old_before=1 old_after=0 new_after=1
+# SITE face_capture.go:GetFaceCaptureStatus old_before=1 old_after=0 new_after=1
+# SITE ownership.go:GetOwnershipInfo old_before=1 old_after=0 new_after=1
+# SITE ownership.go:DownloadOwnershipCertificate old_before=1 old_after=0 new_after=1
+# SITE ownership.go:TriggerOwnershipTransfer old_before=1 old_after=0 new_after=1
+# SITE renewal.go:ConfirmRenewal old_before=1 old_after=0 new_after=1
+P2_SITES_TOTAL=8
+P2_SITES_CJK=8
+P2_SITES_ASCII=0
+BEFORE_ASCII_OCC=9
+AFTER_ASCII_OCC=1
+OUT_OF_SCOPE_RESOLVE_APPEAL_ASCII=1
+# SCAN CURRENT_TOTAL=959
+# SCAN CURRENT_ROWS=702
+# SCAN BASELINE_ROWS=702
+# SCAN NEW=0
+# SCAN REMOVED=0
+# SCAN EXPR_TOTAL=47
+# SCAN EXPR_KEYS=24
+# SCAN EXPR_BASELINE_ROWS=25
+# SCAN NEW_EXPR=0
+# SCAN NEW_ASCII=0
+# SCAN PARSE_ERROR=0
+SCAN_NEWKEYS=0
+SCAN_NEW_ASCII=0
+SCAN_NEW_EXPR=0
+SCAN_PARSE_ERROR=0
+SCAN_CHECK_EXIT=0
+RESULT: PASS

@@ -527,24 +527,31 @@ func (h *ConfirmationSessionHandler) executeAction(session *models.ConfirmationS
 			}
 			if merchant.OrgID != "" {
 				iamClient := services.NewIAMClient()
+				// #3176: IAM 主体 = users.iam_sub（本地 users.id 只用于本地写入）。
+				// 自注册 / 历史 / pending 账号的 users.id != users.iam_sub，把本地 id 传给
+				// beaconiam 会得到 404 user or organization not found（bind、权限位、回滚
+				// unbind 全 404）。复用仓内唯一 resolver（resolveIAMSub），禁止第二处回退实现。
+				iamSubject := resolveIAMSub(db, session.UserID)
+				log.Printf("[Confirm] IAM subject resolved: local=%s iam=%s org=%s action=%s",
+					session.UserID, iamSubject, merchant.OrgID, session.ActionType)
 				// #2540 D4（Owner 2026-11-26 裁定）：新建商户的管理员是商户的 OWNER。
 				// 旧写法字面量 "admin" 把创建者降为 ADMIN → 无法再用 POST /organizations
 				// 创建网点（beaconiam 该路由要求 PermissionOwner）。唯一权威映射 = toIAMRole。
-				if err := iamClient.BindUserToOrganization(session.UserID, merchant.OrgID, toIAMRole("merchant_admin"), ""); err != nil {
+				if err := iamClient.BindUserToOrganization(iamSubject, merchant.OrgID, toIAMRole("merchant_admin"), ""); err != nil {
 					return fmt.Errorf("IAM bind failed: %w", err)
 				}
 				if t, ok := services.AllRoleTemplates["merchant_admin"]; ok && len(t.CusPermCodes) > 0 {
 					cusPerm, cusPermExt := services.ComputeCusPermBitmapExt(t.CusPermCodes, middleware.PermissionRegistry.GetCusPermBit)
-					if err := iamClient.SetUserCustomerPermissions(merchant.OrgID, session.UserID, cusPerm, cusPermExt); err != nil {
+					if err := iamClient.SetUserCustomerPermissions(merchant.OrgID, iamSubject, cusPerm, cusPermExt); err != nil {
 						// #2542: failing to write the customer-permission bitmap means the
 						// admin has no usable permissions, so treat it exactly like a bind
 						// failure — roll the binding back (no purge: this flow did not create
 						// the principal) and propagate the error. Logging and continuing
 						// would report success for a half-provisioned admin (AGENTS.md red
 						// line: no silent error swallowing in API call chains).
-						if unbindErr := iamClient.UnbindUserFromOrganization(session.UserID, merchant.OrgID, ""); unbindErr != nil {
-							log.Printf("[Confirm] CRITICAL: rollback unbind failed user=%s org=%s: %v (action error: %v)",
-								session.UserID, merchant.OrgID, unbindErr, err)
+						if unbindErr := iamClient.UnbindUserFromOrganization(iamSubject, merchant.OrgID, ""); unbindErr != nil {
+							log.Printf("[Confirm] CRITICAL: rollback unbind failed local=%s iam=%s org=%s: %v (action error: %v)",
+								session.UserID, iamSubject, merchant.OrgID, unbindErr, err)
 							return fmt.Errorf("IAM set customer permissions failed: %w (rollback unbind also failed: %v)", err, unbindErr)
 						}
 						return fmt.Errorf("IAM set customer permissions failed: %w", err)

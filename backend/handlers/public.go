@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -72,40 +73,105 @@ const (
 // COALESCE 让 NULL 状态不被 SQL 三值逻辑误删（前端只丢弃 archived/lost）。
 const publicInstrumentVisibleStatusSQL = "COALESCE(stock_status, '') NOT IN ('archived','lost')"
 
-// pricingRoot：pricing 列是 jsonb，但 Go 侧以 string 承载；BTRIM/NULLIF 防御空串，
-// 保证任何历史脏值都不会让 ::jsonb 转型抛错（坏输入降级而非 500）。
+// publicInstrumentPricingRootSQL / publicInstrumentPricingTiersSQL parse the
+// instruments.pricing JSONB defensively (BTRIM/NULLIF + jsonb_typeof guards) so
+// any historical dirty value degrades instead of raising a 500.
+//
+// #3181: these are only used for the *manual* fallbacks that CalculatePricing
+// already owns (pricing.daily_rent as the last base-rate fallback). Derived tier
+// prices no longer come from this snapshot — they are recomputed from
+// base_daily_rate + the current merchant config, so the list and the detail page
+// show the same number.
 const publicInstrumentPricingRootSQL = `(NULLIF(BTRIM(pricing::text), ''))::jsonb`
 
-// pricingTiers：tiers 非数组（缺失 / 对象 / 标量）时降级为空数组，
-// 否则 jsonb_array_elements 会直接抛错。
-const publicInstrumentPricingTiersSQL = `(CASE WHEN jsonb_typeof(` + publicInstrumentPricingRootSQL + `->'tiers') = 'array' THEN ` + publicInstrumentPricingRootSQL + `->'tiers' ELSE '[]'::jsonb END)`
+// publicInstrumentPricingOverridesRootSQL mirrors the pricing guard for
+// pricing_overrides (manual per-instrument overrides, #3181 D3).
+const publicInstrumentPricingOverridesRootSQL = `(NULLIF(BTRIM(pricing_overrides::text), ''))::jsonb`
 
-// tierMinYuan：pricing.tiers[].daily_rate 的最小正值（元）。
-// daily_rate 允许 JSON 数字或数字字符串（对齐前端 Number(t.daily_rate)），
-// 非数字/非正/非标量条目一律忽略。
-// 正则用 `{0,1}` 而非 `?`，避免 GORM 把问号当成绑定占位符（证据脚本会内联该片段）。
-const publicInstrumentTierMinYuanSQL = `(SELECT MIN((tier_entry->>'daily_rate')::numeric) ` +
-	`FROM jsonb_array_elements(` + publicInstrumentPricingTiersSQL + `) AS tier_entry ` +
-	`WHERE (tier_entry->>'daily_rate') ~ '^[0-9]+([.][0-9]+){0,1}$' AND (tier_entry->>'daily_rate')::numeric > 0)`
+// publicInstrumentOverrideDailyRentYuanSQL: pricing_overrides.daily_rent (yuan)
+// when it is a positive JSON number. Must stay aligned with services.getOverrideFloat,
+// which only accepts `float64` — a numeric string is ignored on both sides.
+const publicInstrumentOverrideDailyRentYuanSQL = `(CASE WHEN jsonb_typeof(` + publicInstrumentPricingOverridesRootSQL + `->'daily_rent') = 'number' ` +
+	`AND (` + publicInstrumentPricingOverridesRootSQL + `->>'daily_rent')::numeric > 0 ` +
+	`THEN (` + publicInstrumentPricingOverridesRootSQL + `->>'daily_rent')::numeric END)`
 
-// baseDailyRateYuan：分 → 元（仅正值），对齐 resolveDailyRateCents 的 BaseDailyRate 分支。
+// publicInstrumentBaseDailyRateYuanSQL：分 → 元（仅正值），对齐 resolveDailyRateCents 的 BaseDailyRate 分支。
 const publicInstrumentBaseDailyRateYuanSQL = `(CASE WHEN base_daily_rate > 0 THEN base_daily_rate / 100.0 END)`
 
-// dailyRentYuan：pricing.daily_rent（元）回退，对齐 services.ParseInstrumentPricing
+// publicInstrumentDailyRentYuanSQL：pricing.daily_rent（元）回退，对齐 services.ParseInstrumentPricing
 // 只接受 JSON 数值（布尔/数组/对象不算价）。
 const publicInstrumentDailyRentYuanSQL = `(CASE WHEN (` + publicInstrumentPricingRootSQL + `->>'daily_rent') ~ '^[0-9]+([.][0-9]+){0,1}$' ` +
 	`THEN NULLIF((` + publicInstrumentPricingRootSQL + `->>'daily_rent')::numeric, 0) END)`
 
-// publicInstrumentDisplayPriceYuanSQL：展示价（元），与 getHomeDisplayPrice 一致：
-// 最小档位价优先 → base_daily_rate/100 → daily_rent；≤0 视为无价（NULL）；
-// 展示价/排序价是同一个值：十进制 half-up 保留 2 位（PG ROUND(numeric, 2) 语义），与前端 pricing.js::roundYuanHalfUpTwo 同口径；禁止按双精度缩放/舍入（1.005 会得 1.00，与 PG 的 1.01 分叉）。
-const publicInstrumentDisplayPriceYuanSQL = `ROUND(CASE WHEN COALESCE(` +
-	publicInstrumentTierMinYuanSQL + `, ` + publicInstrumentBaseDailyRateYuanSQL + `, ` + publicInstrumentDailyRentYuanSQL + `) > 0 ` +
-	`THEN COALESCE(` + publicInstrumentTierMinYuanSQL + `, ` + publicInstrumentBaseDailyRateYuanSQL + `, ` + publicInstrumentDailyRentYuanSQL + `) END, 2)`
+// publicInstrumentEffectiveBaseYuanSQL: the base daily rate the read-time pricing
+// derivations start from — overrides.daily_rent → base_daily_rate column →
+// pricing.daily_rent. Same precedence as services.CalculatePricing.
+const publicInstrumentEffectiveBaseYuanSQL = `COALESCE(` + publicInstrumentOverrideDailyRentYuanSQL + `, ` +
+	publicInstrumentBaseDailyRateYuanSQL + `, ` + publicInstrumentDailyRentYuanSQL + `)`
 
 // publicInstrumentPriceClassSQL：三段分段（0 可租有价 / 1 可租无价 / 2 非可租）。
+// "有价" now means "an effective base rate resolves"; since every tier price is
+// derived from that base, this is exactly the condition under which the card has
+// a tier price.
 const publicInstrumentPriceClassSQL = `(CASE WHEN COALESCE(stock_status, '') <> 'available' THEN 2 ` +
-	`WHEN ` + publicInstrumentDisplayPriceYuanSQL + ` IS NULL THEN 1 ELSE 0 END)`
+	`WHEN ` + publicInstrumentEffectiveBaseYuanSQL + ` IS NULL THEN 1 ELSE 0 END)`
+
+// publicInstrumentDiscountCaseSQL builds the per-tenant tier-discount bind list
+// (`CASE instruments.tenant_id WHEN ?::uuid THEN ?::numeric ... ELSE ?::numeric END`).
+//
+// #3181 D3: the discount is parsed in Go (services.MaxTierDiscountPercent, the
+// same parser CalculatePricing uses) and injected as bind parameters — the SQL
+// never re-implements the config JSON semantics. Tenants without a config row, or
+// with an unreadable config, fall into the ELSE branch = the built-in template's
+// discount.
+//
+// #3244: every value parameter carries an explicit cast. Under pgx extended
+// protocol the THEN / ELSE value slots have no type context, so the driver
+// infers `text` (OID 25) and fails to encode an `int` discount
+// (`unable to encode 0 into text format for text`). The casts are part of the
+// fix, not cosmetics — see the 3244 regression test.
+//
+// An empty discount set returns a bare `(?::numeric)`: a `CASE` without a
+// `WHEN` branch is invalid SQL, and an unreadable config map is exactly the
+// path that reaches it (`GetPublicInstruments` degrades to `map[string]int{}`).
+//
+// Tenants are sorted so the generated SQL text and bind order are deterministic.
+func publicInstrumentDiscountCaseSQL(discounts map[string]int) (string, []interface{}) {
+	defaultDiscount := services.MaxTierDiscountPercent(defaultMerchantPricingConfigJSON)
+	if len(discounts) == 0 {
+		return "(?::numeric)", []interface{}{defaultDiscount}
+	}
+
+	tenants := make([]string, 0, len(discounts))
+	for tenant := range discounts {
+		tenants = append(tenants, tenant)
+	}
+	sort.Strings(tenants)
+
+	var b strings.Builder
+	vars := make([]interface{}, 0, len(tenants)*2+1)
+	b.WriteString("(CASE instruments.tenant_id")
+	for _, tenant := range tenants {
+		b.WriteString(" WHEN ?::uuid THEN ?::numeric")
+		vars = append(vars, tenant, discounts[tenant])
+	}
+	b.WriteString(" ELSE ?::numeric END)::numeric")
+	vars = append(vars, defaultDiscount)
+	return b.String(), vars
+}
+
+// publicInstrumentDisplayPriceYuanSQLWith builds the display price expression
+// (yuan) for the list sort: the cheapest tier price implied by the effective base
+// rate and the tenant's current config — ROUND(base × (100 - maxDiscount) / 100, 2).
+//
+// NULL = "no price" (no effective base rate). The formula is the same one
+// CalculatePricing applies per tier, so the sort key and the card price are the
+// same number (#2355 / #3181 D3).
+func publicInstrumentDisplayPriceYuanSQLWith(discounts map[string]int) (string, []interface{}) {
+	discountCase, vars := publicInstrumentDiscountCaseSQL(discounts)
+	return `(CASE WHEN ` + publicInstrumentEffectiveBaseYuanSQL + ` > 0 THEN ROUND(` +
+		publicInstrumentEffectiveBaseYuanSQL + ` * (100 - ` + discountCase + `) / 100, 2) END)`, vars
+}
 
 // normalizePublicInstrumentSort 规范化 sort 参数：大小写不敏感、两端去空格；
 // 未知值返回空串（按缺省处理，不报错——保持既有调用方兼容）。
@@ -120,19 +186,47 @@ func normalizePublicInstrumentSort(raw string) string {
 	}
 }
 
-// publicInstrumentPriceSortOrderSQL 构造价格排序 ORDER BY 片段。
+// publicInstrumentPriceSortOrderSQLWith 构造价格排序 ORDER BY 片段（含绑定参数）。
 // 只有 cls = 0（可租有价）受方向影响；类 1/2 与同价并列恒按稳定序 sn,id，
 // 即 price_desc 不会把无价/非可租整体反转。
 // 稳定序 = (sn, id) 两列元组：sn 为 NULL/空串时按空字符串参与比较（与前端 homeSort.js::stableTuple 一致）；禁止「sn+id」拼接比较（SN-1/SN-10 会反序）。
-func publicInstrumentPriceSortOrderSQL(sortMode string) string {
+//
+// The price key is written once: for a `stock_status = 'available'` row the
+// expression is NULL when no base rate resolves, so the NULLS LAST tail stays in
+// stable order and the class prefix keeps 0/1/2 separated.
+func publicInstrumentPriceSortOrderSQLWith(discounts map[string]int, sortMode string) (string, []interface{}) {
 	direction := "ASC"
 	if sortMode == PublicInstrumentSortPriceDesc {
 		direction = "DESC"
 	}
-	class := publicInstrumentPriceClassSQL
-	display := publicInstrumentDisplayPriceYuanSQL
-	return class + " ASC, (CASE WHEN " + class + " = 0 THEN " + display + " END) " + direction + " NULLS LAST, " +
-		"COALESCE(sn, '') ASC, id ASC"
+	display, vars := publicInstrumentDisplayPriceYuanSQLWith(discounts)
+	order := publicInstrumentPriceClassSQL + " ASC, (CASE WHEN COALESCE(stock_status, '') = 'available' THEN " +
+		display + " END) " + direction + " NULLS LAST, COALESCE(sn, '') ASC, id ASC"
+	return order, vars
+}
+
+// publicInstrumentRow is one page row: the instrument plus the merchant pricing
+// config joined in by the page query (#3181). PricingConfig is "" when the
+// merchant has no config row yet (built-in template applies).
+type publicInstrumentRow struct {
+	models.Instrument
+	PricingConfig string `gorm:"column:pricing_config"`
+}
+
+// publicInstrumentTenantDiscounts returns tenant_id → max tier discount for the
+// price-sorted list (#3181 D3/D4). One bounded query per request (one row per
+// merchant), only in `sort` mode — the default list reads configs from the page
+// join and pays no extra query.
+func publicInstrumentTenantDiscounts(ctx context.Context) (map[string]int, error) {
+	configs, err := allMerchantPricingConfigs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	discounts := make(map[string]int, len(configs))
+	for tenantID := range configs {
+		discounts[tenantID] = services.MaxTierDiscountPercent(pricingConfigForTenant(configs, tenantID))
+	}
+	return discounts, nil
 }
 
 func GetPublicInstruments(c *gin.Context) {
@@ -155,7 +249,7 @@ func GetPublicInstruments(c *gin.Context) {
 
 	query := db.Model(&models.Instrument{})
 	if tenantID != "" {
-		query = query.Where("tenant_id = ?", tenantID)
+		query = query.Where("instruments.tenant_id = ?", tenantID)
 	}
 	if categoryID != "" {
 		catIDs := getDescendantCategoryIDs(db, categoryID)
@@ -175,7 +269,8 @@ func GetPublicInstruments(c *gin.Context) {
 	}
 
 	var total int64
-	if err := query.Count(&total).Error; err != nil {
+	if err := query.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		log.Printf("[PublicInstruments] ERROR: count instruments failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
 			"message": "统计乐器数量失败",
@@ -183,18 +278,49 @@ func GetPublicInstruments(c *gin.Context) {
 		return
 	}
 
-	orderClause := "created_at DESC"
-	if sortMode != "" {
-		orderClause = publicInstrumentPriceSortOrderSQL(sortMode)
+	// #3181: the merchant pricing config rides along on the page query
+	// (merchant_pricing_configs.tenant_id is unique, so the join stays 1:1 and the
+	// page keeps its fixed query count — see #2451). The sub-select keeps only
+	// (tenant_id, config) so `created_at` / `id` / `stock_status` in the sort and
+	// order clauses stay unambiguous.
+	listQuery := query.Session(&gorm.Session{}).
+		Select("instruments.*, COALESCE(mpc.config::text, '') AS pricing_config").
+		Joins("LEFT JOIN (SELECT tenant_id, config FROM merchant_pricing_configs) mpc ON mpc.tenant_id = instruments.tenant_id")
+	// #3181: when the config table cannot be read in sort mode, the whole page
+	// degrades to the built-in template — otherwise the payload (real config from
+	// the join) and the ORDER BY (default discount) would disagree.
+	useJoinedConfigs := true
+	if sortMode == "" {
+		listQuery = listQuery.Order("created_at DESC")
+	} else {
+		// #3181 D3: sorting must use the same derived price as the card, so the
+		// per-tenant tier discount is parsed in Go and bound into the ORDER BY.
+		discounts, configErr := publicInstrumentTenantDiscounts(c.Request.Context())
+		if configErr != nil {
+			log.Printf("[PublicInstruments] WARN: pricing configs unavailable, sorting on the default template: %v", configErr)
+			discounts = map[string]int{}
+			useJoinedConfigs = false
+		}
+		orderSQL, orderVars := publicInstrumentPriceSortOrderSQLWith(discounts, sortMode)
+		listQuery = listQuery.Clauses(clause.OrderBy{Expression: clause.Expr{SQL: orderSQL, Vars: orderVars}})
 	}
 
-	var instruments []models.Instrument
-	if err := query.Order(orderClause).Offset(offset).Limit(pageSize).Find(&instruments).Error; err != nil {
+	var rows []publicInstrumentRow
+	if err := listQuery.Offset(offset).Limit(pageSize).Find(&rows).Error; err != nil {
+		log.Printf("[PublicInstruments] ERROR: query instruments failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    50000,
 			"message": "查询乐器列表失败",
 		})
 		return
+	}
+	instruments := make([]models.Instrument, len(rows))
+	joinedConfigs := make([]string, len(rows))
+	for i := range rows {
+		instruments[i] = rows[i].Instrument
+		if useJoinedConfigs {
+			joinedConfigs[i] = rows[i].PricingConfig
+		}
 	}
 
 	// Batch query first display image per instrument for thumbnails
@@ -248,7 +374,7 @@ func GetPublicInstruments(c *gin.Context) {
 	transitMap := GetMerchantTransitInfos(c.Request.Context(), tenantIDs)
 
 	var responseInstruments []map[string]interface{}
-	for _, instrument := range instruments {
+	for i, instrument := range instruments {
 		siteName := "-"
 		siteAddress := "-"
 		sitePhone := "-"
@@ -277,6 +403,11 @@ func GetPublicInstruments(c *gin.Context) {
 			coverURL = thumbMap[instrument.ID]
 		}
 
+		// #3181: `pricing` is a read-time calculation (base_daily_rate column +
+		// current merchant config), never the stored snapshot. Same helper as the
+		// detail route, so both routes emit byte-identical pricing JSON.
+		pricingJSON, _ := instrumentPricingView(&instruments[i], joinedConfigs[i])
+
 		responseInstruments = append(responseInstruments, map[string]interface{}{
 			"id":               instrument.ID,
 			"sn":               instrument.SN,
@@ -286,7 +417,7 @@ func GetPublicInstruments(c *gin.Context) {
 			"level_id":         instrument.LevelID,
 			"images":           instrument.Images,
 			"cover_image":      coverURL,
-			"pricing":          instrument.Pricing,
+			"pricing":          pricingJSON,
 			"base_daily_rate":  instrument.BaseDailyRate,
 			"daily_rate_cents": resolveDailyRateCents(instrument), // #1750: 分契约统一字段（前端 /100 显示）
 			"total_price":      instrument.TotalPrice,
@@ -406,6 +537,18 @@ func GetPublicInstrumentByID(c *gin.Context) {
 	// Get tenant name with IAM fallback
 	tenantName := resolveTenantName(db, instrument.TenantID)
 
+	// #3181: derive the pricing on read from the base rate column + the current
+	// merchant config; the stored snapshot is only a manual-value fallback inside
+	// CalculatePricing. List and detail share instrumentPricingView, so the two
+	// routes return byte-identical `pricing` for the same instrument.
+	detailConfig, configErr := loadMerchantPricingConfigJSON(c.Request.Context(), instrument.TenantID)
+	if configErr != nil {
+		log.Printf("[PublicInstrumentDetail] WARN: pricing config unavailable for tenant=%s, using default template: %v",
+			instrument.TenantID, configErr)
+		detailConfig = defaultMerchantPricingConfigJSON
+	}
+	detailPricingJSON, _ := instrumentPricingView(&instrument, detailConfig)
+
 	response := map[string]interface{}{
 		"id":               instrument.ID,
 		"sn":               instrument.SN,
@@ -417,7 +560,7 @@ func GetPublicInstrumentByID(c *gin.Context) {
 		"cover_image":      instrument.CoverImage,
 		"video":            instrument.Video,
 		"poster":           instrument.Poster,
-		"pricing":          instrument.Pricing,
+		"pricing":          detailPricingJSON,
 		"base_daily_rate":  instrument.BaseDailyRate,
 		"daily_rate_cents": resolveDailyRateCents(instrument), // #1750: 分契约统一字段
 		"total_price":      instrument.TotalPrice,

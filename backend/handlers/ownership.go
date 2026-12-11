@@ -19,7 +19,7 @@ func GetOwnershipInfo(c *gin.Context) {
 	if orderID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order id is required",
+			"message": "缺少订单信息",
 		})
 		return
 	}
@@ -44,7 +44,7 @@ func DownloadOwnershipCertificate(c *gin.Context) {
 	if orderID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order id is required",
+			"message": "缺少订单信息",
 		})
 		return
 	}
@@ -94,7 +94,7 @@ func TriggerOwnershipTransfer(c *gin.Context) {
 	if orderID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
-			"message": "order id is required",
+			"message": "缺少订单信息",
 		})
 		return
 	}

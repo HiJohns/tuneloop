@@ -807,88 +807,139 @@ type CreateUserResult struct {
 	ExistingUsers []ExistingUserInfo `json:"existing_users,omitempty"`
 }
 
-// CreateOrGetUser creates a user or returns existing user info on conflict.
-func (c *IAMClient) CreateOrGetUser(token string, req *CreateUserRequest) (*CreateUserResult, error) {
-	// Check for conflicts before creating
-	allUsers, err := c.ListUsers()
-	if err != nil {
-		log.Printf("[IAMClient] CreateOrGetUser: ListUsers failed (proceeding with create): %v", err)
-	} else if len(allUsers) > 0 {
-		var conflicts []ExistingUserInfo
-		emailToUser := make(map[string]*User)
-		phoneToUser := make(map[string]*User)
+// isReusableIAMUserStatus reports whether an IAM account may be returned as the
+// existing account of a create-or-get (#3168 B4). `inactive` (IAM DeleteUser with
+// mark_deleted) and `deleted` (self-cancel terminal state) are tombstones: the
+// identity must be re-created, not reused — matching the local conflict scan in
+// handlers/user_staff.go, which already skips both.
+func isReusableIAMUserStatus(status string) bool {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "inactive", "deleted":
+		return false
+	default:
+		return true
+	}
+}
+
+// scanUserConflicts matches a CreateUserRequest against the full IAM account
+// list. It is shared by the pre-create conflict check and the post-409 re-parse
+// so the two paths can never drift (#3136 D5).
+//
+// Returns exactly one of:
+//   - (result, nil)  — no conflict (result is nil) or the request collides with
+//     an account that owns the same email/phone (reuse it),
+//   - (nil, err)     — the login name belongs to a *different* account.
+func scanUserConflicts(allUsers []User, req *CreateUserRequest) (*CreateUserResult, *UsernameConflictError) {
+	if len(allUsers) == 0 {
+		return nil, nil
+	}
+
+	var conflicts []ExistingUserInfo
+	emailToUser := make(map[string]*User)
+	phoneToUser := make(map[string]*User)
+	for i := range allUsers {
+		u := &allUsers[i]
+		// #3168 B4: cancelled / deactivated accounts are tombstones, never a
+		// reusable identity. Returning them made "re-register after self-cancel"
+		// resolve to the dead account (same口径 as user_staff.go's conflict scan).
+		if !isReusableIAMUserStatus(u.Status) {
+			continue
+		}
+		if u.Email != "" {
+			emailToUser[u.Email] = u
+		}
+		if u.Phone != "" {
+			phoneToUser[u.Phone] = u
+		}
+	}
+
+	matchedFields := make(map[string][]string)
+	addConflict := func(u *User, field string) {
+		if _, exists := matchedFields[u.ID]; !exists {
+			matchedFields[u.ID] = []string{field}
+			conflicts = append(conflicts, ExistingUserInfo{
+				ID:    u.ID,
+				Name:  u.Name,
+				Email: u.Email,
+				Phone: u.Phone,
+			})
+		} else {
+			matchedFields[u.ID] = append(matchedFields[u.ID], field)
+		}
+	}
+
+	if req.Email != "" {
+		if u, ok := emailToUser[req.Email]; ok {
+			addConflict(u, "email")
+		}
+	}
+	if req.Phone != "" {
+		if u, ok := phoneToUser[req.Phone]; ok {
+			addConflict(u, "phone")
+		}
+	}
+	if req.Username != "" {
 		for i := range allUsers {
 			u := &allUsers[i]
-			if u.Email != "" {
-				emailToUser[u.Email] = u
+			if !isReusableIAMUserStatus(u.Status) {
+				continue
 			}
-			if u.Phone != "" {
-				phoneToUser[u.Phone] = u
+			if u.Username == req.Username {
+				addConflict(u, "username")
+				break
 			}
 		}
+	}
 
-		matchedFields := make(map[string][]string)
-		addConflict := func(u *User, field string) {
-			if _, exists := matchedFields[u.ID]; !exists {
-				matchedFields[u.ID] = []string{field}
-				conflicts = append(conflicts, ExistingUserInfo{
-					ID:    u.ID,
-					Name:  u.Name,
-					Email: u.Email,
-					Phone: u.Phone,
-				})
-			} else {
-				matchedFields[u.ID] = append(matchedFields[u.ID], field)
-			}
-		}
+	for i := range conflicts {
+		conflicts[i].MatchedFields = matchedFields[conflicts[i].ID]
+	}
 
-		if req.Email != "" {
-			if u, ok := emailToUser[req.Email]; ok {
-				addConflict(u, "email")
-			}
-		}
-		if req.Phone != "" {
-			if u, ok := phoneToUser[req.Phone]; ok {
-				addConflict(u, "phone")
-			}
-		}
-		if req.Username != "" {
-			for i := range allUsers {
-				u := &allUsers[i]
-				if u.Username == req.Username {
-					addConflict(u, "username")
-					break
-				}
-			}
-		}
+	if len(conflicts) == 0 {
+		return nil, nil
+	}
 
-		for i := range conflicts {
-			conflicts[i].MatchedFields = matchedFields[conflicts[i].ID]
+	existing := conflicts[0]
+	// A conflict matched only by username (email/phone differ from the request)
+	// refers to a different account. Silently reusing it would discard the
+	// requested email/phone, so reject with a clear error.
+	matchedByEmail := existing.Email != "" && existing.Email == req.Email
+	matchedByPhone := req.Phone != "" && existing.Phone != "" && existing.Phone == req.Phone
+	if !matchedByEmail && !matchedByPhone {
+		return nil, &UsernameConflictError{
+			UserID:   existing.ID,
+			Username: req.Username,
+			Name:     existing.Name,
+			Email:    existing.Email,
+			Phone:    existing.Phone,
 		}
+	}
+	return &CreateUserResult{
+		UserID:        existing.ID,
+		Conflict:      true,
+		ExistingUsers: conflicts,
+	}, nil
+}
 
-		if len(conflicts) > 0 {
-			existing := conflicts[0]
-			// A conflict matched only by username (email/phone differ from the
-			// request) refers to a different account. Silently reusing it would
-			// discard the requested email/phone, so reject with a clear error.
-			matchedByEmail := existing.Email != "" && existing.Email == req.Email
-			matchedByPhone := req.Phone != "" && existing.Phone != "" && existing.Phone == req.Phone
-			if !matchedByEmail && !matchedByPhone {
-				log.Printf("[IAMClient] CreateOrGetUser: user %s matched only by username %q with different email/phone, rejecting", existing.ID, req.Username)
-				return nil, &UsernameConflictError{
-					UserID:   existing.ID,
-					Username: req.Username,
-					Name:     existing.Name,
-					Email:    existing.Email,
-					Phone:    existing.Phone,
-				}
-			}
-			log.Printf("[IAMClient] CreateOrGetUser: conflicts found, returning existing user %s", existing.ID)
-			return &CreateUserResult{
-				UserID:        existing.ID,
-				Conflict:      true,
-				ExistingUsers: conflicts,
-			}, nil
+// CreateOrGetUser creates a user or returns existing user info on conflict.
+func (c *IAMClient) CreateOrGetUser(token string, req *CreateUserRequest) (*CreateUserResult, error) {
+	// #3136: the conflict pre-check must read the WHOLE account list. IAM's list
+	// endpoint defaults to page_size=20, so the previous single-page read missed
+	// every account created after the 20th → the request fell through to POST →
+	// IAM answered an opaque 409 ("username already exists") that the caller
+	// could only turn into a bind_errors entry.
+	allUsers, err := c.ListAllUsers()
+	if err != nil {
+		log.Printf("[IAMClient] CreateOrGetUser: ListAllUsers failed, falling back to create: %v", err)
+	} else {
+		result, conflictErr := scanUserConflicts(allUsers, req)
+		if conflictErr != nil {
+			log.Printf("[IAMClient] CreateOrGetUser: user %s matched only by username %q with different email/phone, rejecting", conflictErr.UserID, req.Username)
+			return nil, conflictErr
+		}
+		if result != nil {
+			log.Printf("[IAMClient] CreateOrGetUser: conflicts found, returning existing user %s", result.UserID)
+			return result, nil
 		}
 	}
 
@@ -906,7 +957,25 @@ func (c *IAMClient) CreateOrGetUser(token string, req *CreateUserRequest) (*Crea
 				ExistingUsers: []ExistingUserInfo{existing},
 			}, nil
 		}
-		return nil, fmt.Errorf("user already exists: %s", string(respBody))
+		// #3136: the 409 body carries no account id → re-scan the full list so an
+		// account outside the first page still resolves to a typed conflict
+		// instead of an opaque error string.
+		if rescan, rescanErr := c.ListAllUsers(); rescanErr == nil {
+			result, conflictErr := scanUserConflicts(rescan, req)
+			if conflictErr != nil {
+				return nil, conflictErr
+			}
+			if result != nil {
+				return result, nil
+			}
+		} else {
+			log.Printf("[IAMClient] CreateOrGetUser: ListAllUsers re-scan after 409 failed: %v", rescanErr)
+		}
+		return nil, &UsernameConflictError{
+			Username: req.Username,
+			Email:    req.Email,
+			Phone:    req.Phone,
+		}
 	}
 
 	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
@@ -966,6 +1035,104 @@ func (c *IAMClient) ListUsers() ([]User, error) {
 	}
 	log.Printf("[IAMClient] ListUsers: returning %d users from 'data' field", len(result.Data))
 	return result.Data, nil
+}
+
+// IAMUserPageSize is the page size requested by ListAllUsers. IAM's own default
+// is 20, which is why single-page reads silently miss later accounts (#3136).
+const IAMUserPageSize = 100
+
+// iamUserMaxPages bounds ListAllUsers so a misbehaving upstream cannot spin
+// forever. 100 pages × 100 rows = 10 000 accounts.
+const iamUserMaxPages = 100
+
+// parseUserListResponse accepts every shape the IAM list endpoint (and the test
+// mocks) return: `{"users": [...]}`, `{"data": [...]}` and a bare `[...]`.
+// It also surfaces the server-declared page_size when present so pagination can
+// honour the server's own limit instead of guessing.
+//
+// #3136 R1 audit Bug 2: a well-formed JSON *object* that carries neither key
+// (e.g. `{"items": [...]}`, `{"list": [...]}`) used to unmarshal "successfully"
+// into an empty struct and was reported as an empty page — i.e. a corrupted
+// envelope was silently treated as "no conflicts". A missing key is now an
+// error so CreateOrGetUser logs its explicit WARN and keeps the typed-conflict
+// path; an empty array (`[]`) still means "no users on this page".
+func parseUserListResponse(respBody []byte) ([]User, int, error) {
+	var envelope struct {
+		Users    json.RawMessage `json:"users"`
+		Data     json.RawMessage `json:"data"`
+		PageSize int             `json:"page_size"`
+	}
+	if err := json.Unmarshal(respBody, &envelope); err == nil {
+		if envelope.Users == nil && envelope.Data == nil {
+			return nil, 0, fmt.Errorf("user list response has neither 'users' nor 'data' key: %s", string(respBody))
+		}
+		users, err := decodeUserListSlot(envelope.Users, "users", respBody)
+		if err != nil {
+			return nil, 0, err
+		}
+		data, err := decodeUserListSlot(envelope.Data, "data", respBody)
+		if err != nil {
+			return nil, 0, err
+		}
+		if len(users) > 0 {
+			return users, envelope.PageSize, nil
+		}
+		return data, envelope.PageSize, nil
+	}
+	var bare []User
+	if err := json.Unmarshal(respBody, &bare); err == nil {
+		return bare, 0, nil
+	}
+	return nil, 0, fmt.Errorf("failed to parse user list response: %s", string(respBody))
+}
+
+// decodeUserListSlot decodes one envelope slot of a user-list response. An
+// absent key or JSON null means "this envelope shape is not in use"; a JSON
+// value that is neither null nor a user array is a malformed response.
+func decodeUserListSlot(raw json.RawMessage, key string, respBody []byte) ([]User, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	var users []User
+	if err := json.Unmarshal(raw, &users); err != nil {
+		return nil, fmt.Errorf("failed to parse %q in user list response: %w (body: %s)", key, err, string(respBody))
+	}
+	return users, nil
+}
+
+// ListAllUsers pages through GET /api/v1/users until a short page is returned.
+//
+// #3136: conflict detection must see the whole account list; a single-page read
+// is the root cause of "retry returns 201 but no member was added".
+func (c *IAMClient) ListAllUsers() ([]User, error) {
+	all := make([]User, 0, IAMUserPageSize)
+	for page := 1; page <= iamUserMaxPages; page++ {
+		path := fmt.Sprintf("/api/v1/users?page_size=%d&page=%d", IAMUserPageSize, page)
+		respBody, statusCode, err := c.doRequest("GET", path, nil)
+		if err != nil {
+			return nil, fmt.Errorf("ListAllUsers page %d request failed: %w", page, err)
+		}
+		if statusCode != http.StatusOK {
+			return nil, &IAMClientHTTPError{Op: "ListAllUsers", Status: statusCode, Body: string(respBody)}
+		}
+		users, serverPageSize, err := parseUserListResponse(respBody)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, users...)
+
+		// Stop on a short page. The server's page_size wins when it is smaller
+		// than the requested one (D5).
+		pageLimit := IAMUserPageSize
+		if serverPageSize > 0 && serverPageSize < pageLimit {
+			pageLimit = serverPageSize
+		}
+		if len(users) < pageLimit {
+			return all, nil
+		}
+	}
+	log.Printf("[IAMClient] ListAllUsers: reached page cap (%d), returning %d users", iamUserMaxPages, len(all))
+	return all, nil
 }
 
 func (c *IAMClient) ListUsersWithToken(token string) ([]User, error) {
@@ -1697,11 +1864,15 @@ type BindUserRequest struct {
 }
 
 func (c *IAMClient) BindUserToOrganization(userID, orgID, role, operatorID string) error {
+	// #3257 D3：写入口 fail-closed —— 非法关系角色在 doRequest 之前拒绝（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return fmt.Errorf("BindUser invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
-		Action: "bind",
-		// #2690 D1：写入口唯一收口——调用方传什么码都必须在白名单内，未知码回落 STAFF。
-		Role:       NormalizeIAMRelationRole(role),
+		Action:     "bind",
+		Role:       resolvedRole,
 		OperatorID: operatorID,
 	}
 	respBody, statusCode, err := c.doRequest("PUT", path, req)
@@ -1775,11 +1946,15 @@ func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, 
 // treat that as an active relationship — a role-template assignment for such a
 // user is answered with 404 `user not found in organization` (#2788 symptom ②).
 func (c *IAMClient) BindUserToOrganizationWithTokenDetailed(token, userID, orgID, role, operatorID string) (bool, error) {
+	// #3257 D3：同 BindUserToOrganization，写入口 fail-closed（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return false, fmt.Errorf("BindUser invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
-		Action: "bind",
-		// #2690 D1：同 BindUserToOrganization，写入口唯一收口。
-		Role:       NormalizeIAMRelationRole(role),
+		Action:     "bind",
+		Role:       resolvedRole,
 		OperatorID: operatorID,
 	}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
@@ -1853,8 +2028,13 @@ type UpdateUserRoleRequest struct {
 }
 
 func (c *IAMClient) UpdateUserRoleInOrg(orgID, userID, role string) error {
+	// #3257 D3：写入口 fail-closed（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return fmt.Errorf("UpdateUserRole invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/role", orgID, userID)
-	req := &UpdateUserRoleRequest{Role: NormalizeIAMRelationRole(role)}
+	req := &UpdateUserRoleRequest{Role: resolvedRole}
 	respBody, statusCode, err := c.doRequest("PUT", path, req)
 	if err != nil {
 		return fmt.Errorf("UpdateUserRole request failed: %w", err)
@@ -2074,8 +2254,13 @@ func (c *IAMClient) UnbindUserFromOrganizationWithToken(token, userID, orgID, op
 }
 
 func (c *IAMClient) UpdateUserRoleInOrgWithToken(token, orgID, userID, role string) error {
+	// #3257 D3：写入口 fail-closed（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return fmt.Errorf("UpdateUserRole invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/role", orgID, userID)
-	req := &UpdateUserRoleRequest{Role: NormalizeIAMRelationRole(role)}
+	req := &UpdateUserRoleRequest{Role: resolvedRole}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
 	if err != nil {
 		return fmt.Errorf("UpdateUserRoleWithToken request failed: %w", err)
@@ -2446,31 +2631,15 @@ func (c *IAMClient) CreateRoleTemplate(namespaceID, code, name string, cusPerm i
 	return result.ID, nil
 }
 
-// AssignRoleTemplateToUser assigns a functional role template to a user in IAM.
-func (c *IAMClient) AssignRoleTemplateToUser(userID, templateID string) error {
-	path := fmt.Sprintf("/api/v1/users/%s/roles", userID)
-	req := map[string]string{"role_template_id": templateID}
-	respBody, statusCode, err := c.doRequest("POST", path, req)
-	if err != nil {
-		return fmt.Errorf("AssignRoleTemplateToUser request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return fmt.Errorf("AssignRoleTemplateToUser returned status %d: %s", statusCode, string(respBody))
-	}
-	log.Printf("[IAMClient] Assigned role template %s to user %s", templateID, userID)
-	return nil
-}
-
 // AssignRoleTemplateToUserWithToken assigns a functional role template using the caller's token.
+//
+// #3258：旧的 `AssignRoleTemplateToUser`（body `role_template_id`、无 org）与 beaconiam
+// 的 `POST /users/{id}/roles` 契约不符（该端点要求 `{role_ids, org_id}`），已整函数删除。
+// 本入口保留历史签名，但**委托** functional_roles.go 的唯一请求构造点，
+// 不再自己拼 payload（audit R1 L2：同一端点不得有两份实现）。
 func (c *IAMClient) AssignRoleTemplateToUserWithToken(token, userID, orgID, roleCode string) error {
-	path := fmt.Sprintf("/api/v1/users/%s/roles", userID)
-	req := map[string]interface{}{"role_ids": []string{roleCode}, "org_id": orgID}
-	respBody, statusCode, err := c.doRequestWithToken("POST", path, token, req)
-	if err != nil {
-		return fmt.Errorf("AssignRoleTemplateToUserWithToken request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return fmt.Errorf("AssignRoleTemplateToUserWithToken returned status %d: %s", statusCode, string(respBody))
+	if err := c.assignFunctionalRoles(token, userID, orgID, []string{roleCode}); err != nil {
+		return fmt.Errorf("AssignRoleTemplateToUserWithToken: %w", err)
 	}
 	log.Printf("[IAMClient] Assigned role template %s to user %s (via user token)", roleCode, userID)
 	return nil

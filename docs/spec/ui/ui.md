@@ -832,10 +832,17 @@ API 来源：
 
 | 槽位 | side | 初始值 | 布局 | 行为 |
 |------|------|--------|------|------|
-| 正面 | `front` | `GET /users/me → id_photo_front` | 一行（~48%） | 即时上传/替换/删除 |
+| 正面 | `front` | `GET /users/me → id_photo_front` | 一行（~48%） | 即时上传/替换/删除（删除需二次确认，见下「上传/删除硬规则」） |
 | 反面 | `back` | `id_photo_back` | 一行（~48%） | 同上 |
-| 其他证件 | `other` | `id_photo_other` | 单独一行（下方） | 即时上传/替换/删除 |
+| 其他证件 | `other` | `id_photo_other` | 单独一行（下方） | 即时上传/替换/删除；**身份证正反面任一为空时阻止上传**（不止提示） |
 | 证件类型 | `id_photo_other_type` | `GET /users/me → id_photo_other_type` | 第三证件上方 | Picker 选择：学生证/教职工证/工作证/其他（用户自报，审核端可修正） |
+
+**上传/删除硬规则（#3160）**：
+
+1. **上传失败文案来源**：非 2xx 响应必须**先解析响应体**再判定失败，并展示服务端 `message` 原文（如「请先上传身份证正反面，再提交第二证件」）；**禁止只显示通用**「证件照上传失败」类兜底串。响应体缺失/非 JSON（网关 502 HTML、空 body）或网络层错误才允许中文兜底，且 ASCII 原始错误（`Failed to fetch` / `NetworkError`）不得外溢给用户。
+2. **删除二次确认**：删除任一证件照必须二次确认，文案见 §2.25；取消时零副作用（不发 `DELETE`、不改本地预览）。
+3. **删除失败不清空**：`DELETE /api/user/id-photo` 非 `20000` 或网络失败时，照片预览与上传态**不得**变化（仅 `code === 20000` 才清空），并给出中文原因；删除成功后必须清除该槽的上传失败态，否则保存门禁会永久阻断。
+4. **第二证件前置**：`id_photo_front`/`id_photo_back` 任一为空时，第二证件上传入口**阻止上传**（不发请求）并提示「请先上传身份证正反面，再上传第二证件」；该判据先于证件类型/介绍信分支。后端 `40902` 仍是权威（前端只做前置拦截，不改变错误码语义）。
 
 **证件类型四态（#2435）**：
 
@@ -939,12 +946,13 @@ API 来源：
 
 **禁止条款**：**不得**因 `id_verify_status` 做全局 `redirect`（含关闭小程序重开后自动跳回核身页）；未实名用户可自由浏览、加购，只在履约入口被拦截。
 
-**核身页出口（#3006）**：核身页**任何状态都必须有可见出口**，无需先完成认证——5 类状态：
+**核身页出口（#3006）**：核身页**任何状态都必须有可见出口**，无需先完成认证——6 类状态：
 
 | 状态类 | 覆盖分支 | 出口控件 |
 |---|---|---|
 | `loading` / 能力加载中 | 首次拉取状态、`/api/config` 能力未就绪 | 「返回」+「暂不实名认证？前往退出登录」 |
 | status-only（`verified` / 未上传证件照 / `pending_review`） | weapp 静态状态卡片 | 「返回」+「暂不实名认证？前往退出登录」 |
+| **状态加载失败（#3160）** | `GET /api/users/me` 失败（证件照状态 = `unknown`） | 显示「加载失败，请重试」+ 「重试」入口；**不得**显示「请先上传身份证」假提示、**不得**渲染相机/采集组件；「返回」+「暂不实名认证？前往退出登录」仍必须存在 |
 | 自动核身表单（weapp `auto_enabled=true`） | 微信自动核身（E证通）表单 | 「返回」+「暂不实名认证？前往退出登录」 |
 | 桌面微信提示 | `platform ∈ {mac, windows}` | 「返回」+「暂不实名认证？前往退出登录」 |
 | 相机采集态 / 采集失败态 | idle→fail、摄像头错误 | 「返回」（采集态另有顶部逃生入口） |
@@ -1667,9 +1675,13 @@ API 来源：
 
 为容纳该提示，内容区底部留白同步放大：单件 `pb-28 → pb-44`（weapp `112 → 176`）、批量 `pb-28 → pb-36`（weapp `112 → 144`）。
 
-**样式**: 下单页物流费提示在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前），与协议提示共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同；H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 逐项一致（#3081 同时消除了 H5 原 16px 默认字号的漂移）。
+**样式**: 三处辅助说明文案（下单页物流费提示、支付页物流费提示、归还页归还提醒）共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同：
 
-**归还页（未纳入 #3081）**: `ReturnConfirm.jsx` 的归还物流提醒在订单信息卡之后，仍为 `text-red-500`（`#ef4444`）中等字重、未显式设置字号（沿用默认），不随下单页口径变更；待同族辅助文案口径收口（#3084）后同步改写本行。
+- 下单页（`pages/Checkout.jsx` H5 与 `pages-weapp/Checkout.jsx` weapp）在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前）用 `NOTICE_WARNING`；协议提示用 `NOTICE_LEGAL`（居中）；H5 与 weapp 逐项一致（#3081 同时消除了 H5 原 16px 默认字号的漂移）；
+- 支付页（weapp `pages-weapp/payment/Payment.jsx` 租赁支付「费用明细」块内合计行之后）用 `NOTICE_WARNING`；
+- 归还页（`pages/ReturnConfirm.jsx`，共享实现即 H5 + weapp 两端，订单信息卡之后）用 `NOTICE_WARNING`，留白由所在卡片 `p-4` 提供，`marginTop` 置 0。
+
+历史形态（旧 Tailwind 红字类、旧十六进制红、未设字号的默认字号、`18px` 行高）已不再用于上述三处（#3081 / #3084）。
 
 **收货地址提交与保存（#2774）**: 下单页「使用新地址 + 勾选『设置为我的收货地址』」是核心下单流程里用户可见的承诺，必须**先校验、再保存、失败可见**（H5 `pages/Checkout.jsx` 与 weapp `pages-weapp/Checkout.jsx` 两副本**同口径**，判断逻辑唯一实现在 `frontend-mobile/src/utils/addressFlow.mjs`）：
 
@@ -1822,6 +1834,7 @@ API 来源：
 | 网点移除成员 | 「将移除其 {网点名} 员工身份，账户保留」 |
 | 商户移除成员 | 「将移除其 {商户名} 及下属网点全部身份，账户保留」 |
 | 系统管理员标记删除 | 「将解除全部关联并标记删除，账户可重新加回」 |
+| 删除证件照（#3160） | 「删除后需重新上传并重新审核，确定删除该证件照？」（第二证件同文案；组件内不得自造第二份） |
 
 
 ---
@@ -2701,8 +2714,10 @@ const handleSyncUsersFromIAM = async () => {
 | 类型 | 表单表现 | IAM 组织 |
 |---|---|---|
 | 直营店（默认） | 管理员**可选**（允许零成员） | `parent_id = 商户 org_id`（branch，无 OWNER） |
-| 加盟店 | **所有人（OWNER）必填** + 管理员可选 | 命名空间下独立组织（franchise，有 OWNER）+ `org_link` 关联当前商户 |
+| 加盟店 | **暂未开放**：选项 `disabled`（文案「加盟店（暂未开放）」），待 `HiJohns/beaconiam#509`（IAM 独立组织模型）就绪后开放；开放后为**所有人（OWNER）必填** + 管理员可选 | 命名空间下独立组织（franchise，有 OWNER）+ `org_link` 关联当前商户 |
 | 合作店 | **不提供**（暂不做） | — |
+
+**当前阶段（父单 #3256 未收口前）**：创建网点表单只提供「直营店」可选（默认值，提交 `type=direct`）；「加盟店」保留但 `disabled`，文案「加盟店（暂未开放）」；「合作店」不提供。编辑存量网点时类型字段只读，提交 payload 不含 `type`（保留后端原值）。解锁条件：`HiJohns/beaconiam#509`。
 
 - 角色模板定义权归**组织 OWNER**（直营店 = 商户 OWNER；加盟店 = 自身 OWNER），网点管理员只能分配。
 - 中转网点（平台直属直营）在系统管理端创建，`parent_id = 命名空间组织`，无 OWNER（见 `docs/cases/transit.md`）。
@@ -2997,6 +3012,18 @@ const handleSyncUsersFromIAM = async () => {
 - 有无损坏由「损坏维修赔偿」金额自动判断，员工无需选择
 - 提交按钮 disabled 条件：照片未上传（无 toggle 前置条件）
 
+#### PC 库管工作台（`/warehouse`）收货 / 验收拍照存档（#3267）
+
+**组件**: `frontend-pc/src/pages/WarehouseManagement.jsx` + `frontend-pc/src/components/OrderAcceptanceModal.jsx`
+**校验/载荷**: `frontend-pc/src/utils/warehouseAcceptance.js`（纯函数，唯一判定）
+
+- **照片必填 ≥1 张**：未选照片时提交按钮禁用，并显示「请先至少上传 1 张照片」；上限 10 张（与移动端一致）。
+- **提交链路**：先逐张 `POST /api/upload` 取 `data.url`，再把 URL 列表随 `PUT /api/warehouse/orders/:id/delivery`（确认收货）或 `PUT /api/warehouse/orders/:id/return-inspect`（归还验收）提交；任一张上传失败则不发送业务请求。
+- **照片采集**：PC 用原生文件选择器（`<input type="file" accept="image/*" multiple>`）拍照/选文件，不再使用 `getUserMedia` + `ImageCapture`（非标准 API，桌面常无摄像头）。
+- **归还验收-拒绝**：必须填写「赔偿金额」（`damage_amount > 0`，最多两位小数），否则无法提交——只传 `condition=damaged` 会被服务端按 `damage_amount=0` 改写为 `good`（订单完成 + 自动退款）。「损坏描述」选填，随 `notes` 提交。
+- **失败文案**：后端中文 `message` 原样显示在对话框内的错误 Alert（如「参数不合法：照片不能为空」），不再折叠成「确认失败」「操作失败」。
+- **按钮文案**：`确认收货` / `确认验收通过` / `提交定损`；进行中统一 `处理中...`；取消不发请求。
+
 ---
 
 
@@ -3114,8 +3141,11 @@ const handleSyncUsersFromIAM = async () => {
 **功能**:
 - 阶梯定价表：天数上限 + 折扣率（%），支持添加/删除阶梯
 - 押金模式选择：按原价比列（百分比滑块） / 自定义金额
-- 保存后自动计算所有乐器的阶梯日租和押金
+- 保存后**立即影响本商户在售乐器的展示价**（列表与详情读时按当前配置重算；不逐件改写乐器行，已创建订单价格冻结）
+- 页面顶部提示文案（#3181）：「保存后立即影响本商户在售乐器的展示价（列表与详情同源，按当前配置实时重算），无需逐件修改乐器价格；已创建订单的价格按创建时的快照冻结，不受本次配置改动影响。」
 - 阶梯价格预览（假设基准日租 ¥100）
+
+> **列表与详情同源（#3181）**：首页卡片展示价 = 详情页档位表最低档（服务端同一读时计算链），商户配置改动对两者同时生效；`instruments.pricing` 存量快照不参与展示。定价策略页提示必须保留「在售 / 立即影响 / 已创建订单」三要素，避免管理员误以为需要逐件改价或担心影响既有订单。
 
 
 ---
@@ -3133,6 +3163,7 @@ const handleSyncUsersFromIAM = async () => {
 - 筛选：品牌、型号、类别、级别、网点
   - **#2316**：品牌/型号为文本包含匹配（后端 `instrument_properties` 的 `品牌`/`型号`，ILIKE）；类别/级别为下拉选择真实 ID（`/categories`、`/instruments/levels`）。
 - 在线编辑各字段，保存后批量更新（`PUT /api/inventory/rent-setting/batch`）
+- **保存结果逐条可见（#3183）**：存在失败条目时提示「已修改 N 个，失败 M 个（reason×k）」，**不得**显示纯成功提示；失败行保持可编辑以便重试。两处保存（编辑定价 / 批量设价）统一走 `frontend-pc/src/utils/batchPricing.js` 的 `batchPricingFeedback`，禁止页面自写 `failed[]` 解析或文案拼接。
 
 
 ---
@@ -3299,7 +3330,7 @@ const handleSyncUsersFromIAM = async () => {
 > - **#2090 通知**：新服务流通知（创建→师傅 / 报价·加价·拒绝→顾客或师傅 / 已寄出→师傅与商户管理员）在消息中心渲染操作按钮：`repair_svc_quote`→「进入维修工作台」；`repair_svc_review`→「查看报价」；`repair_svc_adjust`→「查看加价并确认」；`repair_svc_receive`/商户 `info`→「查看维修单」（均跳 `/repair-service-detail?order_id=…`）
 > - **#2297 维修服务详情·物流面板与角色**：`paid`（已支付·待寄出）顾客显示「寄出乐器」（收件地址/维修师/编码/物流公司/单号/确认寄出，RS-04）；`done_repair` 且 `isStaffView` 员工显示「寄回物流（顾客收件信息）+ 实际物流费 + 确认发回并结算」；`shipping` 员工收货拍照；`pending_repair` 员工开始；`repairing` 完成。顾客不显示员工面板；详情动作必须绑定当前维修单 ID，空 ID 不得发请求。
 > - **#2297 通知入口**：顾客已寄出 → 维修师 `repair_svc_receive`、商户管理员 `info`（`ref_type=repair_service`）均显示「查看维修单」，跳 `/repair-service-detail?order_id=…`；空 ID 不渲染按钮。
-> - PC 后台：维修服务全量列表 + 评价（评分/留言/照片）展示；**#2229：网点管理员**（`site_admin`）在「待报价」行可**转派**给本商户其他在册维修师（弹窗：目标师傅下拉 + **原因必填**；提示「先线下与顾客沟通同意」；转派留痕时间线/审计）；#2229 顾客信息完整展示（不脱敏——受控商户口径不适用）
+> - PC 后台：维修服务全量列表 + 评价（评分/留言/照片）展示；**#2229：网点管理员**（`site_admin`）在「待报价」行可**转派**给本商户其他在册维修师（弹窗：目标师傅下拉 + **原因必填**；提示「先线下与顾客沟通同意」；转派留痕时间线/审计）。**#3123 转派下拉数据源**：目标师傅下拉走窄读选项端点（方法 GET；路径 `/api/technician-options`，守卫 `repair:read`，只返回 `id`/`name`），不依赖维修师档案页权限（档案页为 `member:invite` 的商户级人员管理）；#2229 顾客信息完整展示（不脱敏——受控商户口径不适用）
 >
 > **#2050 角色互斥（入口门控，强制）**：
 > - **顾客（`role` 为空或 `USER`）**：维修入口 → `/tech-list`（维修师列表/维修服务）；`/my-repairs` **仅渲染「维修服务」内容**（`?tab=service`，维修工单 Tab 隐藏）；**不得**出现「内部维修工单/维修工单」**创建**入口；但保留**只读**「历史维修工单」区（v3 legacy 存量/在途单，仅查看跟进，无创建）
@@ -3308,15 +3339,25 @@ const handleSyncUsersFromIAM = async () => {
 > - 判定统一走 `frontend-mobile/src/utils/role.js` 的 `isStaffRole()`（员工 = `oid`/`tid` 非空 **或** 员工角色非 `USER`/非 `GUEST`；顾客 = 其余。顾客组织方案已废弃，故 `oid/tid` 非空即员工；`/tech-list`、`/my-repairs` 等入口均以此为准）
 >
 > **#2051 首屏与下单路径**：
-> - **首屏 = 维修师列表**（`/tech-list`）：每项 = 照片（无 → 人像占位符「师」）+ 姓名 + 简介摘要（`bio`）+ 专长/年限（`experience` 前 2 条）；点项 → `/tech-detail?technician_id=…`
+> - **首屏 = 维修师列表**（`/tech-list`）：每张卡片 = 左侧 **108px 圆形头像**（无图 → 人像占位符「师」，`#F4F4F5` 底 + `#D4D4D8` 描边）+ 姓名（头像下方居中）；右栏 = **3 行 craft 固定槽位**（`experience` 前 3 条，不足留空槽、卡片不得塌陷）+ 简介（纯文本**按句截断，最多 4 行**）；卡片底部**通栏按钮「维修师详情」**→ `/tech-detail?technician_id=…`；**整卡不可点击**（无 onClick / 无右侧箭头）（#3227）
 > - 维修师详情「创建维修订单」→ `repair-service-create?technician_id=…`
 > - **创建页（`repair-service-create`）**：`technician_id` 存在 → **锁定卡**（照片 + `维修师：{name || '未选定'}` + 「已锁定，无需选择商户/网点」）；**缺失** → **维修师选择器**（同列表接口，选中即锁定）。提交无维修师 → `请选择维修师` 停留本页
 > - 创建成功页主按钮 = 「查看维修单」（不再出现「下一步：选择维修师」绕路）
 >
+> **#3227 维修师列表卡片布局**（`TechList.jsx`，H5 与 weapp 共用同一业务文件）：
+> - 卡片：白底圆角卡片；**整卡不可点击**（无 `onClick`、无导航）；唯一入口是底部通栏按钮
+> - 头像：108px 圆形（半径 54），位于卡片左侧；无图时显示占位（占位底/描边用页面既有色值），占位字符仍为「师」
+> - 姓名：与头像同列（头像下方），17px bold 居中
+> - 右栏：**3 行 craft 固定槽位**——无论 `experience` 条数多少都占位 3 行（`experience` 前 3 条；空槽留白不塌陷，卡片高度恒定）
+> - 简介：纯文本**按句截断**（不是按字符硬切、不出现半个词），最多 4 行，超出以省略号收尾
+> - 底部：卡片底部**通栏按钮「维修师详情」**→ `/tech-detail?technician_id=<id>`；**无新增路由，路由沿用既有**（`/tech-list` → `/tech-detail?technician_id=`）
+> - 间距/颜色：行高一律 px 字符串（禁 `lineHeight: <数字>` 倍数陷阱）；颜色全部沿用页面/仓库既有色值
+> - 双端：交互控件只用跨端组件（`View/Text/Image/Button`），禁止原生 `div/img/button`
+>
 > **#2049 维修师档案（PC `System/TechnicianProfiles.jsx`）**：
-> - **菜单入口**：平台管理 → 维修师档案（人员管理下方）；面包屑「平台管理 / 维修师档案」；交易管理不再包含该入口。商户/网点管理员若仅有 `instrument:read`，平台管理分组仅显示维修师档案（人员管理需额外 sysPerm）。
+> - **菜单入口**：平台管理 → 维修师档案（人员管理下方）；面包屑「平台管理 / 维修师档案」；交易管理不再包含该入口。**维修师档案 = 商户级人员管理**：菜单与路由统一由 `member:invite`（bit 30）门控（商户管理员默认持有）；`site_admin`/`site_member` 不可见，直接访问 `/technician-profiles` 显示「权限不足」（#3123）。
 > - **照片**：本地选择后预览，保存时经 `POST /technician-profiles/:id/photo` 走媒体管线（原图 WebP + `_thumb.jpg`）；列表列用 `photo_thumb`（48px），无照片显示 `-`/占位符
-> - **简介 `bio`**：`react-quill` 富文本编辑器（HTML 存储）；移动端 `TechDetail` 用共享 `<RichContent html={bio} />` 渲染（#1907 红线，禁裸 `RichText`），`TechList` 列表摘要用 `htmlToPlainText(bio)`
+> - **简介 `bio`**：`react-quill` 富文本编辑器（HTML 存储）；移动端 `TechDetail` 用共享 `<RichContent html={bio} />` 渲染（#1907 红线，禁裸 `RichText`），`TechList` 列表摘要用 `summarizePlainText(bio, …)`（按句截断，helper 在 `frontend-mobile/src/utils/content.js`，#3227）
 > - 维修师列表/详情：无照片 → 人像占位符「师」（列表优先 `avatar_thumb`，详情用 `avatar` 原图）
 
 
@@ -4069,6 +4110,27 @@ components/
 - 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
 - 无邮箱重置：行内与批量使用同一弹窗——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；不得出现「去补充邮箱」或假成功。
 - 403 文案（固定，逐字）：「仅商户管理员可创建/邀请，请提交申请」。触发面：`site_admin` 调 `POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`（见 `docs/spec/api/api.md` §10.18.1「业务角色门控」）。
+
+### 3.32 PC 顾客端乐器浏览与「确认租赁」报价（#3204）
+
+**列表页 `/instruments`（顾客）**
+
+- 筛选参数与后端契约一致：级别下拉发送 `level_id`，搜索框发送 `search`（命中 `sn` / 品牌 / 型号，见 `docs/spec/api/api.md` §6.0）。前端列表页零改动（由后端补齐参数），但新增筛选字段必须沿用同一参数名。
+
+**详情页 `/instruments/:id` 的「确认租赁」确认框**
+
+| 项 | 口径 |
+|---|---|
+| 金额来源 | **唯一**来源是 `POST /api/rental/calculate`（§8.12）。页面**禁止**自造「日租 × 天数」公式，禁止展示来自列表/详情响应的估算金额作为确认金额 |
+| 分段明细 | 逐条渲染 `tiers[]`：`days_in_tier` 天 × `effective_rate` 元/天 → `subtotal`（分，经 `utils/money.js::formatCents` 展示）。不展示 `discount_percent`（当前实现该字段恒 0，语义修正另立 Issue） |
+| 合计 | `合计 = total_rent + deposit`（均为分，`formatCents` 后展示），并在副行写明「租金 ¥X + 押金 ¥Y（还琴后退还）」。押金不是租金，两者不得合并成单一数字而丢掉构成 |
+| 物流费 | 下单**不收**物流费（#1621），在归还验收时结算；确认框以说明行标注，不计入合计 |
+| 加载中 | 显示「计算中…」，确认按钮 `disabled` |
+| 报价失败 | 显示「价格计算失败，请重试」+ 可点的「重试」，**不得**回落本地公式或展示旧金额；确认按钮保持 `disabled`（阻塞提交） |
+| 提交 | `POST /api/user/orders` 必须携带 `rent_days`，`end_date` 按 `start + (rent_days − 1)` 计算（服务端仍为权威，#1762）；「弹窗写 N 天 = 实收 N 天」 |
+| 员工身份 | 沿用 §3.30 门控（`isStaffRole` → 禁用下单 + 40312 文案），本页新增逻辑不得绕过 |
+
+**回归约束**: 任何后续改动若让确认框金额重新来自前端计算（而非 `POST /api/rental/calculate`），即视为回归；`scripts/verify-3204.sh r6` 锁定该接线（调用点恰 1 处、旧公式 0 命中）。
 
 ## 八、微信支付分与三档押金 UI（#2327 S3/S4）
 

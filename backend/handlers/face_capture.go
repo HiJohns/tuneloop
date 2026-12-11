@@ -83,7 +83,7 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 	// #2621 身份查询：查「我自己那行」用身份句柄；db（带租户过滤）继续用于批次等域查询。
 	var localUser models.User
 	if err := database.GetDB().WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
 		return
 	}
 
@@ -207,7 +207,7 @@ func (h *FaceCaptureHandler) GetFaceCaptureStatus(c *gin.Context) {
 	// #2621 身份查询：同上（批次查询仍用 db）。
 	var localUser models.User
 	if err := database.GetDB().WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", userID).First(&localUser).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "user not found"})
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "未找到用户"})
 		return
 	}
 

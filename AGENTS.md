@@ -903,6 +903,7 @@ pending_ship → shipping → inspecting → quoted → pending_payment → pend
 - **共享文件只放跨平台内容**：Windows 专属的 Makefile 目标（`tunnel-ssh`/`mount-sshfs`/`check-uploads`/`ensure-junction` 等）、`NODE22_PATH`、`include backend/.env` / `include frontend-mobile/.env.local` 一律**本机化**——放入**未提交**的 `Makefile.local`（已 gitignore），不得写进共享 `Makefile`。
 - **禁止提交**：平台原生依赖与产物（`node_modules/**`，含 `@esbuild/*`、`@rollup/*` 等平台包与 `.bin` shim）、编译二进制（`backend/service/tuneloop`、`backend/migrate` 等）、本机脚本/密钥（`scripts/sync-opencode.sh`、`oss-accounts.md`、`*.key`）、本机环境覆盖（`.env.local`）。
 - **提交前自检**：`git status` / `git diff --cached --stat` 若出现上述路径（或任何 `node_modules/`、ELF/EXE 二进制、`.env*` 本机文件）→ **停止**，加入 `.gitignore` 并用 `git rm --cached` 移出索引（保留本地文件）。
+- **`prepare.sh` 生成的软链属本机运行时状态（#3195）**：`scripts/{find_issue,opencode_gh,prepare,worktree-create,worktree-guard,cleanup-worktrees,cleanup-all-worktrees,escalation_router,escalation_causes,holdon,work_deps,node_id,need_more,dep_graph,parent_children,non_pipeline,check_unlabeled,check_agent_labels,prune_agent_labels,escalate_analysis}.sh`、`prompts/instructions{,.core,.work,.analyze,.review,.fixreview,.probe}.md`、`prompts/task-profiles.md`、`start.sh` 均已列入 `.gitignore`，由每台机器执行 `bash ~/.config/opencode/scripts/prepare.sh` 重建；**禁止** `git add -f`，也禁止 `git add -A` 后再用 `-f` 追回。新增 prepare 软链时必须同步 `.gitignore` 与 `scripts/verify-3195.sh` 的 29 条清单；本仓 `git ls-tree -r HEAD | awk '$1=="120000"'` 应恰为 **2** 个软链（`backend/uploads_prerelease`、`docs/topics/iam/iam.md`）。
 - 反例（2026-09-19 #1970 合并）：main 的 Windows 版 `Makefile`（`NODE22_PATH` + `include frontend-mobile/.env.local` + `cmd //c`/sshfs 目标）与 Linux 构建服务器冲突；`frontend-pc/node_modules`（**36,845** 文件）、`backend/service/tuneloop`（36MB ELF）、`backend/migrate`（26MB ELF）被提交，跨平台/跨机构互相覆盖。
 
 **严禁**：在 Issue / 计划 / 评论正文中写入**本机专属状态**（多节点协作下其他节点无法复现，会被当作项目事实去执行，产生错误结论或错误动作）。
@@ -947,12 +948,13 @@ ssh cadenza
 
 ### 发布策略
 
-- 部署流程为半手动流水线：`git push → build server (opencode) 手动 make release → Seafile → cadenza download.sh`
+- 部署流程为半手动流水线：`git push → 构建机 make release → Seafile → cadenza download.sh`
 - **上传统一走 Seafile 迂回**（tuneloop 与 beaconiam 均如此，不再区分工作时间/非工作时间）：本地 `make release` 内已自动完成 `cp ~/test.zip → upload_to_seafile.sh → ssh cadenza "~/download.sh <pkg>.zip"`，无需手动 scp
 - 生产服的版本快照按时间戳命名（如 `tuneloop_20260703-061912_720fb6c0`）
 - 本地 Windows 开发机不参与部署链路（无 SSH 通道、无 Linux 构建环境）
-- 构建服务器（SSH 别名 `opencode`）是唯一可执行 `make release` 的环境
+- **`make release` 在哪台机器执行由本机守护进程配置决定（opencode #449）**：serve 配置的 `heavy:` 块 —— `local: true`（缺省，本机可跑）/ `local: false` + `remote_host: <ssh 目标>`（转交 heavy 结点）。先 `bash ~/.config/opencode/scripts/heavy-exec.sh --check` 确认位置，不要在任何文档里把某台主机写成唯一构建机
 - `/opt/tuneloop/apps/tuneloop/` 内的 `service`/`www`/`mobile`/`database` 为指向版本快照的软链接
+- **⚠️ deployment 脚本的主机副本需手动同步**：cadenza 实际执行的是 host-local 副本 `/opt/flow/deploy.sh`（预生产 `download.sh` 与生产 `release.sh` 共用同一份），repo 里 `scripts/cadenza/deploy.sh` 的改动**不会自动生效**，必须 `scp` 覆盖并核对两侧 `md5sum` + `wc -l`（#3288 实测主机副本 176 行，缺 #2105 属主块 → 修复静默失效）。运行期目录属主契约（`$TARGET_DIR` / `tmp` / `debug` = `deploy:deploy 755`）与主机纠偏命令见 `docs/ops/cadenza-deploy-runtime-dirs.md`。
 - **严禁**直接在生产服修改代码或运行 `go build`。所有变更必须先通过 Git → 构建打包 → 生产部署流程。
 - **⚠️ 结构变化必须伴随迁移逻辑**（教训：#483 wx_user_bindings 新增表未迁移旧 `users.wx_openid` → 生产所有旧绑定用户微信登录 `wx_user_not_found`）。判断标准：合并前 `git diff` 涉及任何表/字段（含 AutoMigrate 模型、SQL 迁移、结构相关 DDL）时，必须同时提供迁移/回填方案，并在预生产执行 + 幂等重启验证。完整发布检查见 `docs/release-checklist.md`。
 - **⚠️ 模型变更必须配 migration + 启动校验兜底**（#1716/#1715 教训）：新增/修改 `backend/models/*.go` 的持久化模型时，必须同步提供对应 migration SQL（up/down）；启动时 `validateDatabaseSchema` 会校验**全部持久化模型表存在**（缺失即 FATAL 拒绝启动），模型表必须加入 `modelsToValidate` 清单（非豁免模型）。豁免模型（无表/废弃）仅限 `confirmation_sessions` / `labels` / `damage_assessments`。对齐 opencode `/review` 的 `db-migration-check`（M1 迁移存在 / M2 启动执行 fail-fast / M3 校验覆盖 / M4 预生产验证）。

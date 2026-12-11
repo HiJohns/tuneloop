@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "issue": 3195,
+  "build": "1.0.34bcf066e343",
+  "commit": "34bcf066e343218e35022c6238947d31be2d22c0",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "core-doc-check.md",
+    "core-update-audit.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3195.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3195/R1-fresh-clone-prepare.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（同名 token 值相等）：`CLONE_LINKS_OK=11`、`CLONE_LINKS_BAD=0`、`CLONE_TARGET_MODIFIED=0`、`CLONE_TARGET_UNTRACKED=0`",
+      "actual": "CLONE_LINKS_OK=11; CLONE_LINKS_BAD=0; CLONE_TARGET_MODIFIED=0; CLONE_TARGET_UNTRACKED=0; GLOBAL_STATUS_DELTA=0",
+      "expected": "11 / 0 / 0 / 0",
+      "negative": "任一目标软链缺失或指向非 $HOME/.config/opencode/，或 clone 内出现 M/?? → FAIL",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3195.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3195/R2-fresh-clone-pristine.txt"
+      ],
+      "assert": "exit 0 + token 值相等：`CLONE2_STATUS_LINES=0`、`CLONE2_MISSING_SCRIPT=1`、`CLONE2_INDEXED_PATHS=0`",
+      "actual": "CLONE2_STATUS_LINES=0; CLONE2_MISSING_SCRIPT=1; CLONE2_INDEXED_PATHS=0",
+      "expected": "0 / 1 / 0",
+      "negative": "未跑 prepare 的 clone 出现 ?? 噪声，或脚本仍在索引中 → FAIL",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3195.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3195/R3-worktree-status.txt"
+      ],
+      "assert": "exit 0 + token 值相等：`WT_MODIFIED_TARGETS=0`、`WT_UNTRACKED_TARGETS=0`、`WT_TRACKED_SYMLINKS=2`、`WT_ALLOWLIST_MATCH=1`",
+      "actual": "WT_MODIFIED_TARGETS=0; WT_UNTRACKED_TARGETS=0; WT_TRACKED_SYMLINKS=2; WT_ALLOWLIST_MATCH=1; PRECONDITION=PASS",
+      "expected": "0 / 0 / 2 / 1",
+      "negative": "HEAD 仍跟踪 12 个 prepare 软链，或 allowlist 之外多出 tracked 软链 → FAIL",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3195.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3195/R4-readd-resistance.txt"
+      ],
+      "assert": "exit 0 + token 值相等：`READD_ALL_LISTED=0`、`READD_EXPLICIT_FAILS=3`、`IGNORE_HITS=29`",
+      "actual": "READD_ALL_LISTED=0; READD_EXPLICIT_FAILS=3; IGNORE_HITS=29",
+      "expected": "0 / 3 / 29",
+      "negative": "git add -A 输出中列出目标路径，或任一显式 git add 返回 0 → FAIL",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3195.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3195/R5-symlink-drift.txt"
+      ],
+      "assert": "exit 0 + token 值相等：`DRIFT_UNIGNORED=0`、`DRIFT_TRACKED=2`、`DRIFT_NEG_DETECT=1`",
+      "actual": "DRIFT_UNIGNORED=0; DRIFT_TRACKED=2; DRIFT_NEG_DETECT=1; PROBE_LEFT=0",
+      "expected": "0 / 2 / 1",
+      "negative": "出现未跟踪且未忽略的软链，或负例夹具未被检出（判据失效）→ FAIL",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3195.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3195/R6-multitodo-removed.txt"
+      ],
+      "assert": "exit 0 + token 值相等：`MULTITODO_TRACKED=0`、`MULTITODO_REF_HITS=0`、`MULTITODO_PREPARE_HITS=0`、`MULTITODO_NEG_DETECT=1`",
+      "actual": "MULTITODO_TRACKED=0; MULTITODO_REF_HITS=0; MULTITODO_PREPARE_HITS=0; MULTITODO_NEG_DETECT=1",
+      "expected": "0 / 0 / 0 / 1",
+      "negative": "索引仍含 scripts/multitodo.py，仓库内仍有引用，或合成夹具未被检出 → FAIL",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3195.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3195/R7-docs.txt"
+      ],
+      "assert": "exit 0 + token 值相等：`DOC_README_PREPARE_FIRST=1`、`DOC_README_GLOBAL_PATH=1`、`DOC_AGENTS_RUNTIME_LINK_RULE=1`、`DOC_RELATIVE_BOOTSTRAP_HITS=0`、`DOC_PATTERN_SELFTEST=1`",
+      "actual": "DOC_README_PREPARE_FIRST=1; DOC_README_GLOBAL_PATH=1; DOC_AGENTS_RUNTIME_LINK_RULE=1; DOC_RELATIVE_BOOTSTRAP_HITS=0; DOC_PATTERN_SELFTEST=1",
+      "expected": "1 / 1 / 1 / 0 / 1",
+      "negative": "新克隆引导只给仓库相对路径，AGENTS 未登记运行时软链规则，或引导命令模式无法命中合成样例 → FAIL",
+      "negative_result": "negative did not occur (see tokens)",
+      "pass": true
+    }
+  ]
+}

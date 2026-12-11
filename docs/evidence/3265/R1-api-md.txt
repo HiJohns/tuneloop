@@ -1,0 +1,19 @@
+# build=1.0.44f91c62ca82 # commit=44f91c62ca8296a678a68ce271c301f3c1d2e36c # dirty=false
+# api.md 旧口径残留清零 + #3257 fail-closed 新口径落地
+# 扫描口径: NORMALIZE=含 NormalizeIAMRelationRole 的行; TECH=repair_technician→repair_technician;
+#           WHITELIST=含 4 值精确串 OWNER / ADMIN / STAFF / member 的行;
+#           FNROLE=含「技师身份只写」的行; RESOLVE=含 ResolveIAMRelationRole 的行
+# selftest: 注入 2 处旧口径样本后扫描器命中 normalize=1 tech=1（各自必须为 1）
+DOC_NORMALIZE_HITS=0
+DOC_TECH_SELF_MAP_HITS=0
+DOC_WHITELIST_4VALUE_LINES=2
+DOC_TECH_FNROLE_LINES=2
+DOC_RESOLVE_REFS=2
+DOC_RESOLVE_FUNC=1
+DOC_SCANNER_SELFTEST=1
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,9 @@
+# build=1.0.d79d39ba93f4 # commit=d79d39ba93f4a1101ea06ccc018f6a0f1c624321 # dirty=false
+# R5 --- PASS: TestTechnicianDualCapability3258 (0.88s)
+# R5 PASS
+# R5 ok  	tuneloop-backend/handlers	1.474s
+DUAL_FN_FINAL_COUNT=2
+DUAL_HAS_MERCHANT_STAFF=1
+DUAL_HAS_REPAIR_TECH=1
+DUAL_OVERWRITE=0
+RESULT: PASS
