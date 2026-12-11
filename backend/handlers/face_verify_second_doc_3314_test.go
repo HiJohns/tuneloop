@@ -83,13 +83,12 @@ func TestDeriveIdVerifyStatus_SecondDocKind_3314(t *testing.T) {
 	u2 := newSecondDocUser3314(t, db, true, true)
 	newBatch3314(t, db, u2.ID, "second_doc", "rejected", now)
 
-	// ③ 人脸 pending（较新）+ second_doc 批次（较旧）→ pending_review。
-	// 注：本仓 `uq_face_capture_batches_user_pending`（migration 20260829004）只允许
-	// 同一用户存在 1 个 pending 批次（不分 kind，见 registration_helpers.go #2435 R4），
-	// 因此「人脸 pending + second_doc pending」在生产/测试库都不可构造；这里用
-	// second_doc rejected 占位，断言（人脸批次胜出）不变。
+	// ③ 人脸 pending（较新）+ second_doc pending（较旧）→ pending_review。
+	// #3328：唯一不变式已收窄为「每 (user_id, kind) 至多一个 pending」
+	// （索引 uq_face_capture_batches_user_kind_pending），因此「人脸待审 +
+	// 第二证件待审」是真实可构造的组合，不需要再用 rejected 占位。
 	u3 := newSecondDocUser3314(t, db, true, true)
-	newBatch3314(t, db, u3.ID, "second_doc", "rejected", now.Add(-2*time.Hour))
+	newBatch3314(t, db, u3.ID, "second_doc", "pending", now.Add(-2*time.Hour))
 	newBatch3314(t, db, u3.ID, "registration", "pending", now)
 
 	// ④ 人脸 rejected（较新）+ second_doc pending（较旧）→ rejected。

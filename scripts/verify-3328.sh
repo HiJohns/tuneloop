@@ -263,6 +263,20 @@ row_r5() {
     "#3328 R5：ensureSecondDocBatch / RequeueSecondDocBatches 按 kind 判定" \
     TestSecondDocBatchCoexistsWithFacePending3328 \
     R5_ENSURE_COEXISTS=1 R5_ENSURE_IDEMPOTENT=1 R5_REQUEUE_CREATED=1 R5_REQUEUE_OPEN_SKIPPED=1
+
+  # 本单翻转的既有断言（Case C 计数 3→4 / blockedPending 0→1；
+  # _2435 的 pendingReg 0→1）必须在同一 artifact 留下 PASS/FAIL 行，
+  # 不新增合同 token（#3328 Round 1 Bug 2）。
+  local regress_rc
+  run_go_test R5-REGRESS \
+    '^(TestRequeueSecondDocBatches|TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435)$' \
+    "$WORK/r5-regress.log"
+  regress_rc=$?
+  info "go test ./handlers -run '^(TestRequeueSecondDocBatches|TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435)\$' exit=$regress_rc"
+  if [ "$regress_rc" != "0" ]; then
+    info "MISMATCH R5-REGRESS want=0 got=$regress_rc"
+    MODE_FAIL=1
+  fi
 }
 
 row_r6() {
@@ -290,15 +304,25 @@ row_r7() {
     printf '%s' "$cases_line" | grep -Fq 'second_doc'; then
     cases_doc=1
   fi
-  local new_hits old_hits
+  local new_hits old_hits account_line unique_claim=0 enumerated=0
   new_hits="$(grep -Fc 'uq_face_capture_batches_user_kind_pending' docs/ops/account-lifecycle.md 2>/dev/null || true)"
   old_hits="$(grep -Fc 'uq_face_capture_batches_user_pending' docs/ops/account-lifecycle.md 2>/dev/null || true)"
-  if [ "${new_hits:-0}" -ge 1 ] && [ "${old_hits:-0}" = "0" ]; then
+  account_line="$(grep -F 'uq_face_capture_batches_user_kind_pending' docs/ops/account-lifecycle.md 2>/dev/null | head -n 1)"
+  # 否定断言（#3328 Round 1 Bug 1）：不得把「全部 kind 一并作废」写成注销独家语义。
+  if grep -qE '注销是\**唯一' docs/ops/account-lifecycle.md 2>/dev/null; then
+    unique_claim=1
+  fi
+  if printf '%s' "$account_line" | grep -Fq 'user_management_idcard.go' &&
+    printf '%s' "$account_line" | grep -Fq 'user_staff.go'; then
+    enumerated=1
+  fi
+  if [ "${new_hits:-0}" -ge 1 ] && [ "${old_hits:-0}" = "0" ] &&
+    [ "$enumerated" = "1" ] && [ "$unique_claim" = "0" ]; then
     account_doc=1
   fi
   info "api.md create-mode line: ${api_line:-<missing>}"
   info "id-photos.md item 7: ${cases_line:-<missing>}"
-  info "account-lifecycle.md new-index hits=${new_hits:-0} old-index hits=${old_hits:-0}"
+  info "account-lifecycle.md new-index hits=${new_hits:-0} old-index hits=${old_hits:-0} unique-claim=${unique_claim} various-kind-entries=${enumerated}"
 
   local ok=1
   check R7_API_DOC 1 "$api_doc" || ok=0
