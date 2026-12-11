@@ -78,7 +78,7 @@
    ],
    "assert": "规格文档含回收节、D8 命名空间归属句与两个端点的副作用句",
    "actual": "PERM_HAS_REVOKE_SECTION=1; PERM_HAS_FAIL_CLOSED=1; PERM_HAS_NS_SCOPE=1; API_HAS_MEMBER_REVOKE=1; API_HAS_DISABLE_REVOKE=1",
-   "expected": "`PERM_HAS_REVOKE_SECTION=1`、`PERM_HAS_FAIL_CLOSED=1`、`API_HAS_MEMBER_REVOKE=1`、`API_HAS_DISABLE_REVOKE=1`、`PERM_HAS_NS_SCOPE=1`",
+   "expected": "`PERM_HAS_REVOKE_SECTION=1`、`PERM_HAS_FAIL_CLOSED=1`、`PERM_HAS_NS_SCOPE=1`、`API_HAS_MEMBER_REVOKE=1`、`API_HAS_DISABLE_REVOKE=1`",
    "negative": "任一文档缺该口径（尤其 §4.2.1 缺「命名空间管理员创建的档案不属于商户成员能力域」）→ 判红",
    "negative_result": "未触发：permissions §4.2.1 含 fail-closed 与 D8 归属句、api.md 两处端点均含回收口径。",
    "pass": true

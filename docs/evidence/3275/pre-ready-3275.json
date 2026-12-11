@@ -1,16 +1,16 @@
 {
   "issue": 3275,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3275/tmp/pre-ready-3275.subd84/plan.md",
-  "plan_sha256": "cf606f14cd61e39e15125a3be89a536c4b68d967236d06e59666fe4a4cf01a16",
-  "config_sha": "22755c52d4a763045b55145db29a153249d8af33",
+  "plan": "/tmp/opencode/tuneloop/wt-3275/tmp/pre-ready-3275.0eAosX/plan.md",
+  "plan_sha256": "370769cc92bf732342d6a78e6291070b95fb8fbfab445d722cd05581c08dfdd2",
+  "config_sha": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
   "provenance": {
-    "build": "1.0.01dd2a454511",
-    "commit": "01dd2a45451114e8876ef41246726478b32a2621",
+    "build": "1.0.e2511881af7b",
+    "commit": "e2511881af7b6473381dd7c42692ad2b29d09cc2",
     "dirty": false
   },
   "summary": "tmp/work-summary-3275.md",
-  "timestamp": "20261210-150507",
+  "timestamp": "20261211-211732",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=22755c52d4a763045b55145db29a153249d8af33"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac"
     },
     {
       "id": "P15",
@@ -65,7 +65,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base cfbe9d4 is an ancestor of HEAD"
+      "detail": "claim-time base 32f796d is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -80,7 +80,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=cfbe9d4948b57e73d2c208addff1b98a150b42a2 trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=32f796d99e61c3fbd4191eb291edc362043b15ef trunk=origin/develop"
     },
     {
       "id": "P5",
