@@ -1,4 +1,4 @@
-# build=1.0.daa0b9cf6c5e # commit=daa0b9cf6c5eaa099ef1076ac221c88039f282c0 # dirty=true
+# build=1.0.9c54e38d5298 # commit=9c54e38d5298c57f6a6e951d0ad43143925d0347 # dirty=true
 gate_entry_hits=2
 batch_row: | 批次验收（每个批次一次） | **全量**（唯一入口 `scripts/gate.sh`，固定包串行 `-p 1`），产物供各 Issue 计划引用 | `bash scripts/batch-gate.sh --batch <id>`（默认委托 `bash scripts/gate.sh`） |
 p5_hint: 2095:> 5. **全量命令只有一处定义**：`scripts/gate.sh`（`go build ./...` + `go test ./... -count=1 -timeout 30m -p 1`）。并行度固定包串行（handlers DROP 自己的 run 库、services/database 连同一库名，包级并行会互相 FORCE 断开 / 清表，见 #3315）；禁止在计划或脚本里另写一份 `-p`；`pre-ready` 的 P5 以 `--full-gate-cmd 'bash scripts/gate.sh'` 调用。

@@ -1,18 +1,18 @@
-# build=1.0.daa0b9cf6c5e # commit=daa0b9cf6c5eaa099ef1076ac221c88039f282c0 # dirty=true
+# build=1.0.9c54e38d5298 # commit=9c54e38d5298c57f6a6e951d0ad43143925d0347 # dirty=true
 BASELINE_CACHED=d3ad16a9ce01f53ddd8e45b2ae6217d3f6db1697
 gate_run=2 total_runs=2
 baseline_ref=d3ad16a9ce01f53ddd8e45b2ae6217d3f6db1697 baseline_runs=1 baseline_fail=13
 test_db_target=tuneloop_test_local tuneloop_db=tuneloop
-[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1796986680786 wait_ms=60
-[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=60
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1796988687406 wait_ms=70
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=70
 FULL_GATE_CMD=cd backend && go build ./... && go test ./... -count=1 -timeout 30m -p 1
 GATE_PARALLEL=1
 GATE_TIMEOUT=30m
 GATE_LOG=tmp/verify-3315-r4-run2.log
 TEST_DB_TARGET=tuneloop_test_local
 FULL_SUITE_EXIT=1
-run1: COMMIT=daa0b9cf6c5eaa099ef1076ac221c88039f282c0 RUN=1 EXIT=1 FAIL=13 PANIC=0 SQLSTATE=0 DUR=3484
-run2: COMMIT=daa0b9cf6c5eaa099ef1076ac221c88039f282c0 RUN=2 EXIT=1 FAIL=13 PANIC=0 SQLSTATE=0 DUR=159
+run1: COMMIT=9c54e38d5298c57f6a6e951d0ad43143925d0347 RUN=1 EXIT=1 FAIL=13 PANIC=0 SQLSTATE=0 DUR=164
+run2: COMMIT=9c54e38d5298c57f6a6e951d0ad43143925d0347 RUN=2 EXIT=1 FAIL=13 PANIC=0 SQLSTATE=0 DUR=161
 --- head failures (run1) ---
 PKG:tuneloop-backend/handlers
 PKG:tuneloop-backend/services
@@ -53,8 +53,8 @@ FULL_SUITE_EXIT=1
 FAIL_COUNT=13
 RUN2_EXIT=1
 FAIL_COUNT_RUN2=13
-DURATION_SEC_RUN1=3484
-DURATION_SEC_RUN2=159
+DURATION_SEC_RUN1=164
+DURATION_SEC_RUN2=161
 UNSTABLE_TESTS=0
 VERIFY_HIT=24
 VERIFY_MISS=0

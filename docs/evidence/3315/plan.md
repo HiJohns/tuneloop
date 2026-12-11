@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 2)
+## Accepted Plan (Rev 3)
 
 Issue: #3315 — [Follow-up of #2651] batch-gate 的 -p 2 与仓库 -p 1 约定不一致：共享测试库并发冲突仍可能发生
 Checks-Index: v1
@@ -21,6 +21,13 @@ Checks-Index: v1
 - **D6 重写**（判据口径）+ 新增 **D10**（节点环境限制：无 beaconiam / 无 `tuneloop` 库 / 无远端 heavy）与 **D11**（evidence 目录的运行时与快照文件纳入 Files）。
 - **Files 增补**：`docs/evidence/3315/claim-base.json`、`docs/evidence/3315/escalation-3315.md`。
 - **不变项**：R1–R3 行、实现代码（`scripts/gate.sh` / `scripts/batch-gate.sh` / `AGENTS.md`，已在 `issue-3315` 完成）、Out of Scope。
+
+## 变更记录（Rev 2 → Rev 3）
+
+> 触发：`/work` 执行 Rev 2 后 `pre-ready` 仅 P3 判红：`evidence paths do not exist: gate.sh`（见 Issue 评论「## Plan Gap（第 2 次，仅通知）」）。
+
+- **唯一改动**：Evidence Contract / G0 的 R1 负例里 `` `gate.sh` `` → `` `scripts/gate.sh` ``（同一处冻结文本；含空格或路径形式才不会被 P3 当作仓库路径校验）。
+- R4 基线差分口径、期望值、Files、D 系列决策、R2/R3 行**全部不变**；`/work` 只需回填 evidence 的 R1 `negative` 并重跑 gate。
 
 ## 现状核对（只读）
 
@@ -105,7 +112,7 @@ bash scripts/gate.sh [--log FILE]   # 执行全量；stdout 输出机器可读 t
 
 | 变更点 | fixture（输入/seed） | entry（生产入口） | artifact（路径/类型） | assertions | negative（必须失败的反例） |
 |--------|----------------------|-------------------|-----------------------|------------|----------------------------|
-| R1 | 修后 fix commit 工作树；`tmp/plant-3315-p2/`（把 `batch-gate.sh` 的默认命令改写为 `-p 2` 原值）、`tmp/plant-3315-raw/`（默认命令改回裸全量、不委托 `gate.sh`） | `bash scripts/gate.sh --print`；`bash scripts/batch-gate.sh --dry-run`；判据函数对真实树与两个植入目录各跑一次 | `docs/evidence/3315/R1-parallel-contract.txt` | 见 Assertions R1 | 把默认命令改回 `-p 2` → 植入副本被捕获数 0 或真实树违规数非 0；默认命令不委托 `gate.sh` → 委托断言为 0；`gate.sh` 默认并行度改成 2 → 命令断言为 0；`scripts/` 内新增任何 `-p 2` → 违规数非 0 |
+| R1 | 修后 fix commit 工作树；`tmp/plant-3315-p2/`（把 `batch-gate.sh` 的默认命令改写为 `-p 2` 原值）、`tmp/plant-3315-raw/`（默认命令改回裸全量、不委托 `scripts/gate.sh`） | `bash scripts/gate.sh --print`；`bash scripts/batch-gate.sh --dry-run`；判据函数对真实树与两个植入目录各跑一次 | `docs/evidence/3315/R1-parallel-contract.txt` | 见 Assertions R1 | 把默认命令改回 `-p 2` → 植入副本被捕获数 0 或真实树违规数非 0；默认命令不委托 `gate.sh` → 委托断言为 0；`gate.sh` 默认并行度改成 2 → 命令断言为 0；`scripts/` 内新增任何 `-p 2` → 违规数非 0 |
 | R2 | 修后工作树 + 结构夹具两份（旧序：调用在定义前；新序：定义在调用前）+ `PATH` 桩 `go`（`--- PASS: TestFlaky`）；逆序植入副本一份 | `bash scripts/verify-3315.sh r2` 内部：行号判据 + 结构夹具执行 + 逆序植入判据 | `docs/evidence/3315/R2-flaky-order.txt` | 见 Assertions R2 | 把定义块移回调用之后 → 逆序植入未被捕获或行号断言为 0；桩 `go` 失效导致新结构也拿不到命中 → 新结构命中数为 0；`bash -n` 报错 → 语法断言非 0 |
 | R3 | 修后 fix commit 工作树中的 `AGENTS.md` | `grep -F` 特征串（文档结构断言；Owner 口径见 D6 与 `## Input Truth` 的静态行说明） | `docs/evidence/3315/R3-docs.txt` | 见 Assertions R3 | 未写唯一入口 → 入口断言为 0；未写串行 → `-p 1` 断言为 0；批次行未指向 `batch-gate.sh` → 批次断言为 0；未写 P5 调用方式 → 提示断言为 0；旧表述仍存在 → 旧表述消失断言为 0 |
 | R4 | 修后 fix commit；基线 = claim-base `base_sha`（`d3ad16a`）；环境钉住 `TUNELOOP_TEST_DB=tuneloop_test_local` + `TUNELOOP_DB=tuneloop` + 独立 `GOCACHE`/`TMPDIR`（共享 run 库配置，即冲突场景）；本节点无 beaconiam、无 `tuneloop` 库 → HEAD 与基线各存在同一组 13 个环境红 | 连续两次 HEAD `bash scripts/gate.sh`（经 `heavy-run.sh` 逐命令持锁）+ 一次基线 `bash scripts/gate.sh`（在 `<repo>/tmp/` 下的 detached worktree 内） | `docs/evidence/3315/R4-full-gate.txt` | 见 Assertions R4 | HEAD 出现基线没有的新失败 → `FULL_GATE_NEW_FAILURES` 非 `0`；基线失败集取不到（worktree/DB 失败）→ 运行直接判红，不得记为 0 新失败；出现 `SQLSTATE 57P01` → 计数非 `0`；出现 panic → 计数非 `0`；只跑 1 轮 HEAD → `GATE_RUNS` 变 `1`；未钉共享库 → `TEST_DB_SHARED` 变 `0` |
@@ -136,7 +143,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 
 | 行 ID | 命令 | 产物（仓库可见路径） | 断言（机器可判定） | 期望值 | 负例 | 责任人 |
 |-------|------|----------------------|--------------------|--------|------|--------|
-| R1 | `bash scripts/verify-3315.sh r1 > docs/evidence/3315/R1-parallel-contract.txt` | `docs/evidence/3315/R1-parallel-contract.txt` | exit 0；首行 provenance；`scripts/` 内并行度违规计数、`gate.sh --print` 的并行度与命令、`batch-gate.sh` 默认命令与 `--dry-run` 输出、4 个既有 runner 的串行命中数、两个植入副本的捕获数；末行 `RESULT: PASS` | `R1_P2_HITS=0`、`R1_GATE_DEFAULT_PARALLEL=1`、`R1_GATE_CMD_P1=1`、`R1_BATCH_DELEGATES=1`、`R1_BATCH_DRYRUN_GATE=1`、`R1_VERIFY_P1=4`、`R1_PLANT_P2_DETECTED=1`、`R1_PLANT_NONDELEGATE_DETECTED=1` | 默认命令改回 2 路并行 → 植入捕获数变 `0` 或违规数非 `0`；默认命令不委托 → 委托断言变 `0`；`gate.sh` 默认并行度改 2 → 命令断言变 `0`；只保留 3 个串行 runner → 串行命中数变 `3` | dev |
+| R1 | `bash scripts/verify-3315.sh r1 > docs/evidence/3315/R1-parallel-contract.txt` | `docs/evidence/3315/R1-parallel-contract.txt` | exit 0；首行 provenance；`scripts/` 内并行度违规计数、`gate.sh --print` 的并行度与命令、`batch-gate.sh` 默认命令与 `--dry-run` 输出、4 个既有 runner 的串行命中数、两个植入副本的捕获数；末行 `RESULT: PASS` | `R1_P2_HITS=0`、`R1_GATE_DEFAULT_PARALLEL=1`、`R1_GATE_CMD_P1=1`、`R1_BATCH_DELEGATES=1`、`R1_BATCH_DRYRUN_GATE=1`、`R1_VERIFY_P1=4`、`R1_PLANT_P2_DETECTED=1`、`R1_PLANT_NONDELEGATE_DETECTED=1` | 默认命令改回 2 路并行 → 植入捕获数变 `0` 或违规数非 `0`；默认命令不委托 → 委托断言变 `0`；`scripts/gate.sh` 默认并行度改 2 → 命令断言变 `0`；只保留 3 个串行 runner → 串行命中数变 `3` | dev |
 | R2 | `bash scripts/verify-3315.sh r2 > docs/evidence/3315/R2-flaky-order.txt` | `docs/evidence/3315/R2-flaky-order.txt` | exit 0；首行 provenance；`rerun_flaky` 定义与首次调用的行号关系、旧序夹具与新序夹具的 flaky 集合、逆序植入捕获数、`bash -n` 退出码；末行 `RESULT: PASS` | `R2_DEF_BEFORE_CALL=1`、`R2_LEGACY_SHAPE_FLAKY_EMPTY=1`、`R2_FIXED_SHAPE_FLAKY_HIT=1`、`R2_PLANT_REVERSED_DETECTED=1`、`R2_BASH_SYNTAX=0` | 定义块移回调用之后 → 行号断言变 `0`；桩 `go` 缺失导致新序也拿不到命中 → 命中断言变 `0`；逆序植入未被判据捕获 → 捕获断言变 `0`；语法错误 → 语法断言非 `0` | dev |
 | R3 | `bash scripts/verify-3315.sh r3 > docs/evidence/3315/R3-docs.txt` | `docs/evidence/3315/R3-docs.txt` | exit 0；首行 provenance；`AGENTS.md` 的 5 个文档特征断言；末行 `RESULT: PASS` | `R3_DOC_GATE_ENTRY=1`、`R3_DOC_P1=1`、`R3_DOC_BATCH_ROW=1`、`R3_DOC_P5_HINT=1`、`R3_DOC_OLD_P2_GONE=1` | 未写唯一入口 → 入口断言变 `0`；批次行仍指向裸全量命令 → `R3_DOC_OLD_P2_GONE` 变 `0`；未提 P5 调用方式 → 提示断言变 `0`；未提串行 → `-p` 断言变 `0` | dev |
 | R4 | `bash scripts/verify-3315.sh r4 > docs/evidence/3315/R4-full-gate.txt` | `docs/evidence/3315/R4-full-gate.txt` | exit 0；首行 provenance；HEAD 两轮与基线一轮的轮次数、相对基线的新增失败数、panic 与 `SQLSTATE 57P01` 合计、共享测试库标记；末行 `RESULT: PASS` | `GATE_RUNS=2`、`BASELINE_RUNS=1`、`FULL_GATE_NEW_FAILURES=0`、`PANIC_COUNT=0`、`SQLSTATE_57P01=0`、`TEST_DB_SHARED=1` | HEAD 出现基线没有的新失败 → `FULL_GATE_NEW_FAILURES` 非 `0`；基线失败集取不到 → 判红（不得记 `0`）；只跑 1 轮 HEAD → `GATE_RUNS` 变 `1`；日志出现 `SQLSTATE 57P01` → 计数非 `0`；出现 panic → 计数非 `0`；未钉共享测试库 → 共享断言变 `0` | dev |
@@ -226,5 +233,6 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 无
 
 *Model: opencode-go/deepseek-v4.1-flash*
+
 
 
