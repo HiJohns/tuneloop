@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3298,
-  "build": "1.0.e6792374d4b8",
-  "commit": "e6792374d4b890cd24f49db64c9c32502606cb75",
+  "build": "1.0.8bcbede73dea",
+  "commit": "8bcbede73dea066f8a56d9e0a4aaa98b95ab0056",
   "dirty": false,
   "checks_applied": [
     "light-heavy.md",
@@ -22,7 +22,7 @@
       "actual": "R1_MISSING_CONFIRM_COLLECTED_400=1 R1_MISSING_CONFIRM_UNCOLLECTED_400=1 R1_FALSE_CONFIRM_400=1 R1_CONFIRMED_APPROVED=1 R1_AUDIT_NAME_CONSISTENCY_MATCHED=1 R1_AUDIT_NAME_CHECKED_AT_SET=1 R1_BATCH_REVIEWED_BY_SET=1 R1_SECOND_DOC_UNCHANGED=1 R1_CASES_PASSED=2（R1-approve-confirm.txt）",
       "expected": "全 `1`，`R1_CASES_PASSED=2`",
       "negative": "去掉 `name_matches_id_card` 门 → `R1_MISSING_CONFIRM_COLLECTED_400` 与 `R1_MISSING_CONFIRM_UNCOLLECTED_400` 变 0；审计不写确认键 → `R1_AUDIT_NAME_CONSISTENCY_MATCHED` 变 0；要求 second_doc 也确认 → `R1_SECOND_DOC_UNCHANGED` 变 0",
-      "negative_result": "实际执行：`go test -run '^(TestFaceReviewNameCheck_ApproveRequiresConfirm_3298|TestFaceReviewNameCheck_SecondDocNoConfirm_3298)$'` 走真实 FaceReviewHandler + 真实 PG；去掉确认门/审计键的等价负例由断言顺序与 second_doc 分支对照承担（同一 run 内 collected 缺字段 → 400、second_doc 无确认 → 200）。",
+      "negative_result": "实际执行（注入负例）：把当前用例在 #3298 之前的 handler 上重跑（`git worktree` @7c04ac400 + 现用例）。`R1_MISSING_CONFIRM_COLLECTED_400=0`、`R1_FALSE_CONFIRM_400=0`、`R1_CONFIRMED_APPROVED=0`（无确认也放行 → 判红）；`R1_SECOND_DOC_UNCHANGED=1` 保持 1，证明 second_doc 分支未被误改。修复版同一 run 全部为 1。",
       "exit": 0,
       "pass": true
     },
@@ -36,7 +36,7 @@
       "actual": "R2_MISSING_CODE_400=1 R2_INVALID_CODE_400=1 R2_NAME_MISMATCH_REJECTED=1 R2_REASON_HAS_LABEL=1 R2_REASON_HAS_GUIDANCE=1 R2_NOTIFY_HAS_GUIDANCE=1 R2_AUDIT_REJECT_CODE=1 R2_NOTIFY_TITLE_KEPT=1 R2_CASES_PASSED=2（R2-reject-code.txt）",
       "expected": "全 `1`，`R2_CASES_PASSED=2`",
       "negative": "接受未知码（只校验非空）→ `R2_INVALID_CODE_400` 变 0；`reject_reason` 直接存自由文本 → `R2_REASON_HAS_GUIDANCE` 变 0；通知仍只拼自由文本 → `R2_NOTIFY_HAS_GUIDANCE` 变 0",
-      "negative_result": "实际执行：同一 run 内 `reject_code=name_mismatch_v2` → 400 且批次仍 pending（未落库）；`reason is required for reject` 顺序保持不变（缺 reason 仍报 reason）。",
+      "negative_result": "实际执行（注入负例）：同上前缀版本重跑 → `R2_MISSING_CODE_400=0`、`R2_INVALID_CODE_400=0`、`R2_REASON_HAS_LABEL=0`、`R2_REASON_HAS_GUIDANCE=0`、`R2_NOTIFY_HAS_GUIDANCE=0`、`R2_AUDIT_REJECT_CODE=0`（判红）；同一 run 内 `reject_code=name_mismatch_v2` 在修复版 → 400 且批次仍 pending。",
       "exit": 0,
       "pass": true
     },
@@ -50,7 +50,7 @@
       "actual": "R3_HISTORY_NAME_CHECKED_TRUE=1 R3_HISTORY_NAME_CHECKED_AT_SET=1 R3_HISTORY_CONSISTENCY_MATCHED=1 R3_HISTORY_REJECT_CODE_MATCH=1 R3_HISTORY_FILTER_HITS=1 R3_HISTORY_FILTER_MISS=0 R3_LEGACY_NO_NAME_CHECK=1 R3_CASES_PASSED=2（R3-history.txt）",
       "expected": "全 `1`，`R3_HISTORY_FILTER_MISS=0`，`R3_CASES_PASSED=2`",
       "negative": "历史不返回确认字段 → `R3_HISTORY_NAME_CHECKED_TRUE` 变 0；忽略 `reject_code` 过滤 → `R3_HISTORY_FILTER_MISS` 变 1；旧记录缺失时默认 true → `R3_LEGACY_NO_NAME_CHECK` 变 0",
-      "negative_result": "实际执行：真身插入一条无 `name_*`/`reject_code` 键的旧格式审批快照，历史返回 `name_checked=false` 且 `name_checked_at` 为空（不推断）；`reject_code=name_mismatch` 过滤在只有 `id_expired` 记录时命中 0 条，非法过滤值 → 400。",
+      "negative_result": "实际执行（红绿 + 注入负例）：① 审计 Bug 1 的缺陷实现（按 user_id 过滤）下，同用户混合夹具 （batchR 驳回 id_expired / batchR2 通过 / batchR3 驳回 selfie_mismatch）→ `R3_HISTORY_FILTER_HITS=3`、`R3_HISTORY_FILTER_MISS=3`（FAIL，`tmp/red-r3.log`）；修复后 `HITS=1`/`MISS=0`（`tmp/green-r3.log`）。② 前缀版本重跑 → `R3_HISTORY_NAME_CHECKED_TRUE=0`、`R3_HISTORY_CONSISTENCY_MATCHED=0`、`R3_HISTORY_REJECT_CODE_MATCH=0`；旧格式快照仍为 `R3_LEGACY_NO_NAME_CHECK=1`（不推断为已确认）。",
       "exit": 0,
       "pass": true
     },
@@ -106,7 +106,7 @@
       "actual": "R7_API_CONFIRM_FIELD=1 R7_API_REJECT_CODE=1 R7_API_HISTORY_FIELDS=1 R7_UI_CONFIRM_STEP=1 R7_UI_REJECT_CODE=1 R7_CASES_CONFIRM_CONTROL=1（R7-docs.txt）",
       "expected": "全 `1`",
       "negative": "删除任一文档锚点 → 对应 token 变 0；api.md 只写字段名不写 400 语义 → `R7_API_CONFIRM_FIELD` 变 0",
-      "negative_result": "实际执行：静态锚点计数 + `api.md` 段落顺序断言（approve 请求表 → 姓名一致性确认段 → 历史字段段）；缺 400 语义或缺码值列表时对应 token 取 0。",
+      "negative_result": "实际执行（注入负例）：临时移除 `docs/spec/api/api.md` 的 `**姓名一致性确认（#3298，强制）**` 锚点后重跑 r7 → `R7_API_CONFIRM_FIELD=0` + `RESULT: FAIL`（`tmp/neg-3298-r7-anchor-artifact.txt`）；恢复文档后同一判据 → 1 + `RESULT: PASS`。",
       "exit": 0,
       "pass": true
     }
