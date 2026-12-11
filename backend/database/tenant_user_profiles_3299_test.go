@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -84,10 +85,18 @@ func TestTenantUserProfilesMigration3299(t *testing.T) {
 	require.NoError(t, db.Exec(up).Error, "migration up must apply on an empty schema")
 	require.True(t, db.Migrator().HasTable(tenantUserProfilesTable3299))
 
-	var cols int64
-	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM information_schema.columns
-		WHERE table_schema = current_schema() AND table_name = ?`, tenantUserProfilesTable3299).Scan(&cols).Error)
-	require.EqualValues(t, 5, cols, "tenant_user_profiles must expose exactly 5 columns")
+	// Rev 2（plan_gap 收口）：列数期望 6，并逐字校验列名集合，
+	// 删/加任一列（如丢 created_at）都会让本行判红。
+	var colNames []string
+	require.NoError(t, db.Raw(`SELECT column_name FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = ?`, tenantUserProfilesTable3299).Scan(&colNames).Error)
+	expectedCols := []string{"created_at", "id", "nickname", "tenant_id", "updated_at", "user_id"}
+	actualCols := append([]string(nil), colNames...)
+	sort.Strings(actualCols)
+	require.Equal(t, expectedCols, actualCols,
+		"tenant_user_profiles must expose exactly %d columns: %v", len(expectedCols), expectedCols)
+	cols := int64(len(actualCols))
+	require.EqualValues(t, 6, cols, "tenant_user_profiles must expose exactly 6 columns")
 	t.Logf("R3_UP_COLUMNS=%d", cols)
 
 	var indexes int64

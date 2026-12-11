@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3299 — [Sub-task of #3297] S1 组织昵称数据模型 + 展示名解析单一 owner
 Checks-Index: v1
@@ -13,6 +13,21 @@ Tags: code:go, migration, doc
 > 选择器无 `WARN:CHECK_UNKNOWN_TAG`（`code:go` / `migration` / `doc` 均为 `index.tsv` 已注册标签）。
 > **light 边界**：本轮只读 `gh` / `git show|grep|log` / `grep` / `sed` / `ls` / `wc` / `bash scripts/select-checks.sh --list` / `bash ~/.config/opencode/scripts/work_deps.sh --list-deps`；未跑 `go build/test`、`npm`、`make`、全量 pre-ready，未创建 worktree。行为证据（R1–R3）由 `/work` 的 runner 在 heavy 节点生成。
 > **子任务边界**：本单是 `#3297`（`[Task] Employee binding keeps admin-assigned display name`）的 S1 foundation，按 `## Split Plan (Rev 3)` 只交付「数据模型 + 唯一解析 owner + 契约文档」；S2 `#3300` / S3 `#3301` / S4 `#3302` 只消费，不在本单实现。拓扑：S1（本单）无前置依赖，是 S2 / S3 / S4 的 foundation。
+
+### Rev 2 变更（`plan_gap` 收口：`R3_UP_COLUMNS` 5 → 6）
+
+来源：#3299 comment「## Plan Gap: R3_UP_COLUMNS 期望值（5）与计划自身 DDL（6 列）矛盾」（`root_cause: plan_gap`，实测 `expected: int(5) / actual: int64(6)`）。
+
+| 位置 | Rev 1 | Rev 2 | 依据 |
+|------|-------|-------|------|
+| §1.5 第 2 项 | 「断言表/5 列」 | 「断言表恰 6 列（列名集合 `{id, tenant_id, user_id, nickname, created_at, updated_at}`）」 | 本计划 §1.2 的 up DDL 建 6 列、§1.1 模型 6 字段 |
+| `## Verification Matrix` R3 | 「up 建表（5 列）」/ 该 token 取 5 | 「up 建表（6 列）」/ 该 token 取 6 | Issue 正文「数据模型」= 6 列；S2 `#3300` 消费契约同为 6 列 |
+| `## G0 Golden Acceptance` derived values | 「该表列数（5）」 | 「该表列数（6）」 | 同上 |
+| `## Evidence Contract` R3（断言 / 期望值 / 负例） | 该 token 取 5 | 该 token 取 6；负例补「删任一列 → 5 → 该行 FAIL」 | 同上 |
+
+其余契约（`R3_UNIQUE_INDEX` / `R3_UNIQUE_ENFORCED` / `R3_UP_TWICE_IDEMPOTENT` / `R3_DOWN_DROPS` / `R3_UP_AFTER_DOWN` / 三处登记，以及 R1 / R2 / R4 全部 token）**不变**。
+
+`/work` 对齐动作（不是放宽断言）：把 `backend/database/tenant_user_profiles_3299_test.go` 的列数期望由 `5` 改为 `6`（列名集合仍逐字断言）；期望值仍由 `information_schema.columns`（`table_schema = current_schema()`）精确计数，删/加任一列即判红。
 
 ## 0. 需求与事实口径（只读核对，`origin/develop` @ `7c04ac400`）
 
@@ -183,7 +198,7 @@ func LoadTenantNicknames(db *gorm.DB, tenantID string, userIDs []string) (map[st
    | 12 | staff ×2 | `B`（商户 X）/ `C`（商户 Y） | `` | `个人姓名` | `u1` | `B` / `C` | 多商户不串号（同一 user 两次调用） |
 
 2. **新增 `backend/database/tenant_user_profiles_3299_test.go`**
-   - `TestTenantUserProfilesMigration3299`：在一次性 scratch schema（复用同包 `p4DSN` / `p4Env` / `p4QuoteIdent` 的连接口径 + `readMigrationFile`）重放 up → 断言表/5 列/唯一索引/唯一约束真的生效（重复 `(tenant_id,user_id)` 插入必须失败）→ 二次 up 幂等 → down 删表 → 再 up 成功 → `t.Cleanup` 删 schema。
+   - `TestTenantUserProfilesMigration3299`：在一次性 scratch schema（复用同包 `p4DSN` / `p4Env` / `p4QuoteIdent` 的连接口径 + `readMigrationFile`）重放 up → 断言表恰 6 列（列名集合 `{id, tenant_id, user_id, nickname, created_at, updated_at}`）/唯一索引/唯一约束真的生效（重复 `(tenant_id,user_id)` 插入必须失败）→ 二次 up 幂等 → down 删表 → 再 up 成功 → `t.Cleanup` 删 schema。
    - `TestTenantUserProfilesRegistration3299`：`MigrationArtifactRegisteredForTest(20261211001, "tenant_user_profiles", "")` 为真、`ModelsToValidateForTest()` 含 `*models.TenantUserProfile`、`backend/handlers/testfixtures/db.go` 的 `allTables` 含 `models.TenantUserProfile{}`（S2/S3 的独立 schema 测试依赖该登记）。
 
 3. **`backend/handlers/testfixtures/db.go`**：`allTables`（`:21` 起）追加 `&models.TenantUserProfile{}, // #3299: 组织昵称（租户级用户资料）`。
@@ -220,6 +235,7 @@ func LoadTenantNicknames(db *gorm.DB, tenantID string, userIDs []string) (map[st
 1. 改 `backend/models/models.go`（§1.1）+ 新增两个迁移文件（§1.2）+ 改 `backend/database/db.go`（§1.3）。
 2. 新增 `backend/services/display_name.go`（§1.4）+ `backend/services/display_name_3299_test.go`（§1.5 第 1 项）+ `backend/handlers/testfixtures/db.go` 一行登记（§1.5 第 3 项）。
 3. 新增 `backend/database/tenant_user_profiles_3299_test.go`（§1.5 第 2 项）；先单独跑一次 migration 用例确认 scratch schema 可建。
+   - **Rev 2 对齐（plan_gap 收口）**：`issue-3299` 分支已实现的 `TestTenantUserProfilesMigration3299` 把列数期望写成 `5`（实测 `actual: int64(6)`）。本轮把该期望改为 `6`，并让断言逐字校验列名集合 `{id, tenant_id, user_id, nickname, created_at, updated_at}`；改完重跑 `bash scripts/verify-3299.sh r3`（两遍）直到 `R3_UP_COLUMNS=6`。**禁止**删列去凑 5，也禁止把 token 改成「业务列数」。
 4. 改两份核心文档（§1.6）。
 5. 写 `scripts/verify-3299.sh`（§1.7）；token 用 `bash scripts/contract-tokens.sh --plan docs/evidence/3299/plan.md --checklist` 抄写，禁止手打。
 6. 生成证据：四模式各跑两遍 → 全部 `RESULT: PASS`；写 `docs/evidence/3299/evidence.json`（4 行 `pass=true`、`dirty=false`、`commit`=本轮 fix commit、`checks_applied` 含 baseline `light-heavy`/`verification-matrix`/`plan-completeness`）。
@@ -243,7 +259,7 @@ func LoadTenantNicknames(db *gorm.DB, tenantID string, userIDs []string) (map[st
 |--------|-----------|-----------|----------|----------|----------|------------------------|
 | R1 展示名解析矩阵（12 用例）：工作场合 组织昵称→个人姓名→用户名，**永不回退个人昵称**；顾客场合 个人昵称→个人姓名→用户名，**不读组织昵称**；未知受众按顾客；空白值视为未设；多商户不串号 | `backend/services/display_name.go` / `backend/services/display_name_3299_test.go` | `bash scripts/verify-3299.sh r1` | 修后干净树（Go 单测，纯函数 + `go build ./...`） | backend（Go test） | `R1_BUILD_OK=1`、`R1_STAFF_ORG_FIRST=1`、`R1_STAFF_FALLBACK_NAME=1`、`R1_STAFF_IGNORES_PERSONAL_NICKNAME=1`、`R1_CUSTOMER_NICKNAME_FIRST=1`、`R1_CUSTOMER_FALLBACK_NAME=1`、`R1_USERNAME_LAST_RESORT=1`、`R1_UNKNOWN_AUDIENCE_NO_ORG=1`、`R1_WHITESPACE_UNSET=1`、`R1_EMPTY_INPUT_EMPTY=1`、`R1_MULTITENANT_NO_CROSSTALK=1`、`R1_TABLE_CASES=12`、`R1_CASES_PASSED=2` | `docs/evidence/3299/R1-resolver.txt` |
 | R2 组织昵称批量装载（真实 PG）：按租户批量取、跨租户不返回、空串昵称不入 map、重复 userID 去重、空入参不查库 | `backend/services/display_name.go` / `backend/services/display_name_3299_test.go` | `bash scripts/verify-3299.sh r2` | 修后干净树 + 测试库 `tuneloop_test_3299`（`AutoMigrate` 建表） | backend（Go test，真实 PG） | `R2_LOADED_COUNT=2`、`R2_TENANT_ISOLATED=1`、`R2_EMPTY_NICKNAME_OMITTED=1`、`R2_DEDUPE_IDS=1`、`R2_EMPTY_TENANT_NO_MAP=1`、`R2_EMPTY_USERS_NO_MAP=1`、`R2_CASES_PASSED=1` | `docs/evidence/3299/R2-tenant-nicknames.txt` |
-| R3 迁移可重放 + 登记齐全：up 建表（5 列）/ 唯一索引 / 唯一约束真的生效 / 二次 up 幂等 / down 删表 / down 后再 up；`defaultMigrationArtifacts`、`modelsToValidate`、`testfixtures.allTables` 三处登记 | `backend/database/migrations/20261211001_tenant_user_profiles_3299.up.sql` / `backend/database/db.go` / `backend/database/tenant_user_profiles_3299_test.go` | `bash scripts/verify-3299.sh r3` | 修后干净树 + 一次性 scratch schema（真实 PG） | backend（Go test + 迁移真身） | `R3_UP_COLUMNS=5`、`R3_UNIQUE_INDEX=1`、`R3_UNIQUE_ENFORCED=1`、`R3_UP_TWICE_IDEMPOTENT=1`、`R3_DOWN_DROPS=1`、`R3_UP_AFTER_DOWN=1`、`R3_ARTIFACT_REGISTERED=1`、`R3_MODELS_VALIDATE_REGISTERED=1`、`R3_TEST_TABLES_REGISTERED=1`、`R3_CASES_PASSED=2` | `docs/evidence/3299/R3-migration.txt` |
+| R3 迁移可重放 + 登记齐全：up 建表（6 列）/ 唯一索引 / 唯一约束真的生效 / 二次 up 幂等 / down 删表 / down 后再 up；`defaultMigrationArtifacts`、`modelsToValidate`、`testfixtures.allTables` 三处登记 | `backend/database/migrations/20261211001_tenant_user_profiles_3299.up.sql` / `backend/database/db.go` / `backend/database/tenant_user_profiles_3299_test.go` | `bash scripts/verify-3299.sh r3` | 修后干净树 + 一次性 scratch schema（真实 PG） | backend（Go test + 迁移真身） | `R3_UP_COLUMNS=6`、`R3_UNIQUE_INDEX=1`、`R3_UNIQUE_ENFORCED=1`、`R3_UP_TWICE_IDEMPOTENT=1`、`R3_DOWN_DROPS=1`、`R3_UP_AFTER_DOWN=1`、`R3_ARTIFACT_REGISTERED=1`、`R3_MODELS_VALIDATE_REGISTERED=1`、`R3_TEST_TABLES_REGISTERED=1`、`R3_CASES_PASSED=2` | `docs/evidence/3299/R3-migration.txt` |
 | R4 文档口径落地（单一 owner）：api.md 新小节含三层定义 + staff/customer 规则 + 展示/实名双口径；ui.md 新小节含工作场景与顾客场景口径表 + 禁止自拼 | `docs/spec/api/api.md` / `docs/spec/ui/ui.md` | `bash scripts/verify-3299.sh r4` | 修后干净树（静态锚点计数，无 DB / 无网络） | 文档（仓库内 Markdown） | `R4_API_SECTION=1`、`R4_API_STAFF_RULE=1`、`R4_API_CUSTOMER_RULE=1`、`R4_API_REALNAME_AUTHORITY=1`、`R4_UI_AUDIENCE_TABLE=1`、`R4_UI_NO_LOCAL_CONCAT=1` | `docs/evidence/3299/R4-docs.txt` |
 
 ## G0 Golden Acceptance
@@ -261,7 +277,7 @@ func LoadTenantNicknames(db *gorm.DB, tenantID string, userIDs []string) (map[st
 - row count：R1 恰 2 个顶层用例 `--- PASS`（`gtg_verify_log` 计数）；R2 恰 1 个；R3 恰 2 个。零匹配 / 全 skip → 该行 FAIL。
 - ID set：R1 `{R1_BUILD_OK, R1_STAFF_ORG_FIRST, R1_STAFF_FALLBACK_NAME, R1_STAFF_IGNORES_PERSONAL_NICKNAME, R1_CUSTOMER_NICKNAME_FIRST, R1_CUSTOMER_FALLBACK_NAME, R1_USERNAME_LAST_RESORT, R1_UNKNOWN_AUDIENCE_NO_ORG, R1_WHITESPACE_UNSET, R1_EMPTY_INPUT_EMPTY, R1_MULTITENANT_NO_CROSSTALK, R1_TABLE_CASES, R1_CASES_PASSED}`；R2 `{R2_LOADED_COUNT, R2_TENANT_ISOLATED, R2_EMPTY_NICKNAME_OMITTED, R2_DEDUPE_IDS, R2_EMPTY_TENANT_NO_MAP, R2_EMPTY_USERS_NO_MAP, R2_CASES_PASSED}`；R3 `{R3_UP_COLUMNS, R3_UNIQUE_INDEX, R3_UNIQUE_ENFORCED, R3_UP_TWICE_IDEMPOTENT, R3_DOWN_DROPS, R3_UP_AFTER_DOWN, R3_ARTIFACT_REGISTERED, R3_MODELS_VALIDATE_REGISTERED, R3_TEST_TABLES_REGISTERED, R3_CASES_PASSED}`；R4 `{R4_API_SECTION, R4_API_STAFF_RULE, R4_API_CUSTOMER_RULE, R4_API_REALNAME_AUTHORITY, R4_UI_AUDIENCE_TABLE, R4_UI_NO_LOCAL_CONCAT}`；不得出现计划外 token。
 - language：token 行与 `RESULT:` 行逐字一致；说明行中文/英文不限。
-- derived values：`R1_TABLE_CASES` = §1.5 用例表行数（12）；`R1_CASES_PASSED` = `--- PASS` 顶层用例数（2）；`R2_LOADED_COUNT` = 租户 T1 命中昵称数（2）；`R2_CASES_PASSED` = 1；`R3_UP_COLUMNS` = 迁移后 `information_schema.columns` 中该表列数（5）。
+- derived values：`R1_TABLE_CASES` = §1.5 用例表行数（12）；`R1_CASES_PASSED` = `--- PASS` 顶层用例数（2）；`R2_LOADED_COUNT` = 租户 T1 命中昵称数（2）；`R2_CASES_PASSED` = 1；`R3_UP_COLUMNS` = 迁移后 `information_schema.columns`（`table_schema = current_schema() AND table_name = 'tenant_user_profiles'`）中该表列数（6 = `id` / `tenant_id` / `user_id` / `nickname` / `created_at` / `updated_at`）。
 - provenance：四条产物必须由 fix commit 之后的干净树生成（`dirty=false`）；`R4` 的锚点必须在**本次新增小节**内命中（`awk` 截取小节文本后 `grep -c`，不全文命中）。
 - negative：R1 的 `R1_STAFF_IGNORES_PERSONAL_NICKNAME=1`（若工作场合回退个人昵称 → 0）与 `R1_CUSTOMER_NICKNAME_FIRST=1`（若顾客场合读组织昵称 → 0）、`R1_UNKNOWN_AUDIENCE_NO_ORG=1`（若未知受众按 staff → 0）；R2 的 `R2_TENANT_ISOLATED=1`（若漏 `tenant_id` 谓词 → 0）、`R2_EMPTY_TENANT_NO_MAP=1`；R3 的 `R3_UNIQUE_ENFORCED=1`（若唯一索引缺失 → 0）、`R3_ARTIFACT_REGISTERED=1`（若忘记登记工件 → 0）；R4 的 `R4_UI_NO_LOCAL_CONCAT=1`（若删掉禁令句 → 0）。任一子用例 `--- FAIL` 必须使该行 FAIL（不得吞错、不得 skip）。
 
@@ -310,7 +326,7 @@ func LoadTenantNicknames(db *gorm.DB, tenantID string, userIDs []string) (map[st
 |-------|------|----------------------|--------------------|--------|------|--------|
 | R1 | `bash scripts/verify-3299.sh r1 > docs/evidence/3299/R1-resolver.txt 2>&1` | `docs/evidence/3299/R1-resolver.txt` | `R1_BUILD_OK=1`、`R1_STAFF_ORG_FIRST=1`、`R1_STAFF_FALLBACK_NAME=1`、`R1_STAFF_IGNORES_PERSONAL_NICKNAME=1`、`R1_CUSTOMER_NICKNAME_FIRST=1`、`R1_CUSTOMER_FALLBACK_NAME=1`、`R1_USERNAME_LAST_RESORT=1`、`R1_UNKNOWN_AUDIENCE_NO_ORG=1`、`R1_WHITESPACE_UNSET=1`、`R1_EMPTY_INPUT_EMPTY=1`、`R1_MULTITENANT_NO_CROSSTALK=1`、`R1_TABLE_CASES=12`、`R1_CASES_PASSED=2` | 全 `1`，`R1_TABLE_CASES=12`、`R1_CASES_PASSED=2` | 工作场合回退个人昵称（case 5 期望改成 `个人昵称`）→ `R1_STAFF_IGNORES_PERSONAL_NICKNAME` 变 0；顾客场合读组织昵称（case 6 期望改成 `组织昵称B`）→ `R1_CUSTOMER_NICKNAME_FIRST` 变 0；未知受众按 staff → `R1_UNKNOWN_AUDIENCE_NO_ORG` 变 0；去掉 `TrimSpace` → `R1_WHITESPACE_UNSET` 变 0 | dev |
 | R2 | `bash scripts/verify-3299.sh r2 > docs/evidence/3299/R2-tenant-nicknames.txt 2>&1` | `docs/evidence/3299/R2-tenant-nicknames.txt` | `R2_LOADED_COUNT=2`、`R2_TENANT_ISOLATED=1`、`R2_EMPTY_NICKNAME_OMITTED=1`、`R2_DEDUPE_IDS=1`、`R2_EMPTY_TENANT_NO_MAP=1`、`R2_EMPTY_USERS_NO_MAP=1`、`R2_CASES_PASSED=1` | 全 `1`，`R2_LOADED_COUNT=2` | 查询去掉 `tenant_id = ?`（只按 `user_id IN`）→ `R2_TENANT_ISOLATED` 变 0 且 `R2_LOADED_COUNT` 变 3；空字符串昵称放进 map → `R2_EMPTY_NICKNAME_OMITTED` 变 0；崩溃式解引用空 `userIDs`（触发 `IN ()` 语法错）→ 该行 FAIL 而非 PASS | dev |
-| R3 | `bash scripts/verify-3299.sh r3 > docs/evidence/3299/R3-migration.txt 2>&1` | `docs/evidence/3299/R3-migration.txt` | `R3_UP_COLUMNS=5`、`R3_UNIQUE_INDEX=1`、`R3_UNIQUE_ENFORCED=1`、`R3_UP_TWICE_IDEMPOTENT=1`、`R3_DOWN_DROPS=1`、`R3_UP_AFTER_DOWN=1`、`R3_ARTIFACT_REGISTERED=1`、`R3_MODELS_VALIDATE_REGISTERED=1`、`R3_TEST_TABLES_REGISTERED=1`、`R3_CASES_PASSED=2` | 全 `1`，`R3_UP_COLUMNS=5`、`R3_CASES_PASSED=2` | 唯一索引从迁移删掉 → `R3_UNIQUE_INDEX` 与 `R3_UNIQUE_ENFORCED` 变 0；忘记登记 `defaultMigrationArtifacts` → `R3_ARTIFACT_REGISTERED` 变 0；忘记登记 `modelsToValidate` / `testfixtures.allTables` → 对应 token 变 0；`down` 写成空文件 → `R3_DOWN_DROPS` 变 0 | dev |
+| R3 | `bash scripts/verify-3299.sh r3 > docs/evidence/3299/R3-migration.txt 2>&1` | `docs/evidence/3299/R3-migration.txt` | `R3_UP_COLUMNS=6`、`R3_UNIQUE_INDEX=1`、`R3_UNIQUE_ENFORCED=1`、`R3_UP_TWICE_IDEMPOTENT=1`、`R3_DOWN_DROPS=1`、`R3_UP_AFTER_DOWN=1`、`R3_ARTIFACT_REGISTERED=1`、`R3_MODELS_VALIDATE_REGISTERED=1`、`R3_TEST_TABLES_REGISTERED=1`、`R3_CASES_PASSED=2` | 全 `1`，`R3_UP_COLUMNS=6`、`R3_CASES_PASSED=2` | 唯一索引从迁移删掉 → `R3_UNIQUE_INDEX` 与 `R3_UNIQUE_ENFORCED` 变 0；忘记登记 `defaultMigrationArtifacts` → `R3_ARTIFACT_REGISTERED` 变 0；忘记登记 `modelsToValidate` / `testfixtures.allTables` → 对应 token 变 0；`down` 写成空文件 → `R3_DOWN_DROPS` 变 0；删/加任一列（如删 `created_at`）→ `R3_UP_COLUMNS` 变 5 或 7 → 该行 FAIL | dev |
 | R4 | `bash scripts/verify-3299.sh r4 > docs/evidence/3299/R4-docs.txt 2>&1` | `docs/evidence/3299/R4-docs.txt` | `R4_API_SECTION=1`、`R4_API_STAFF_RULE=1`、`R4_API_CUSTOMER_RULE=1`、`R4_API_REALNAME_AUTHORITY=1`、`R4_UI_AUDIENCE_TABLE=1`、`R4_UI_NO_LOCAL_CONCAT=1` | 全 `1` | 删掉 api.md 新小节标题 → `R4_API_SECTION` 变 0；只写字段名不写解析优先级 → `R4_API_STAFF_RULE` 与 `R4_API_CUSTOMER_RULE` 变 0；删掉「展示用 users.name / 实名审核用 users.real_name」句 → `R4_API_REALNAME_AUTHORITY` 变 0；删掉「前端不得自拼昵称回退」禁令 → `R4_UI_NO_LOCAL_CONCAT` 变 0 | dev |
 
 ## Artifact Provenance
@@ -352,4 +368,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - Confidence: high
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 
