@@ -13,11 +13,15 @@ package handlers
 // token 行格式：`#3258 NAME=<int>`（由 scripts/verify-3258.sh r2/r3/r5 提取）。
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -50,9 +54,14 @@ type fakeTechIAM3258 struct {
 	assignCalls int
 	removeCalls int
 	writeCalls  int
+	readCalls   int
 	bindRole    string
 	bindOrg     string
 	bindUser    string
+	// relationOrg 是 `GET /users/{id}` 返回关系所属组织的 id（夹具按被测档案的
+	// tenant_id 设置）。关系与 functional_roles 必须可读，否则 `HasFunctionalRole`
+	// 恒为 false —— 失败补偿的「已具备 / 未具备」两条边界都执行不到（audit R2 N2）。
+	relationOrg string
 	failAssign  bool
 	failRemove  bool
 	onAssign    func(iamSub string)
@@ -108,6 +117,33 @@ func (f *fakeTechIAM3258) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	parts := strings.Split(strings.Trim(path, "/"), "/")
+	// GET /api/v1/users/{id}：关系 + functional_roles（对齐 beaconiam
+	// user_handler.go:388-398 的 `organizations[].id` + `functional_roles` 形态）。
+	// audit R2 N2：没有这个分支时关系恒空 → `HasFunctionalRole` 恒 false →
+	// 「此前已具备能力则不补偿」的边界永远执行不到。
+	if r.Method == http.MethodGet && len(parts) == 4 && parts[1] == "v1" && parts[2] == "users" {
+		userID := parts[3]
+		f.mu.Lock()
+		codes := make([]string, 0, len(f.roles[userID]))
+		for code := range f.roles[userID] {
+			codes = append(codes, code)
+		}
+		org := f.relationOrg
+		if org == "" {
+			org = f.bindOrg
+		}
+		f.readCalls++
+		f.mu.Unlock()
+		sort.Strings(codes)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"code": 20000,
+			"organizations": []map[string]interface{}{
+				{"id": org, "role": "STAFF", "functional_roles": codes},
+			},
+		})
+		return
+	}
+
 	// /api/v1/users/{id}/roles[/{code}]
 	if len(parts) >= 5 && parts[1] == "v1" && parts[2] == "users" {
 		userID := parts[3]
@@ -249,6 +285,8 @@ func setupTechFixture3258(t *testing.T) *techFixture3258 {
 		AdminUID: adminID, Name: "M3258-" + tenantID[:8], Status: "active",
 	}
 	require.NoError(t, db.Create(&merchant).Error)
+	// `HasFunctionalRole` 读的是 `GET /users/{id}` 的关系；夹具的档案归商户根组织。
+	iam.relationOrg = tenantID
 	return &techFixture3258{
 		db: db, tenantID: tenantID, namespaceOrg: namespaceOrg,
 		merchant: merchant, adminID: adminID, iam: iam,
@@ -311,6 +349,16 @@ func responseCode3258(t *testing.T, w *httptest.ResponseRecorder) int {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &payload), "response: %s", w.Body.String())
 	return payload.Code
+}
+
+// responseMessage3258 取响应里的用户可见文案（断言中文失败语义，不得回英文占位）。
+func responseMessage3258(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	var payload struct {
+		Message string `json:"message"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &payload), "response: %s", w.Body.String())
+	return payload.Message
 }
 
 // TestTechnicianCreateAssignsFunctionalRole3258 覆盖 R2。
@@ -470,6 +518,90 @@ func TestTechnicianStatusSync3258(t *testing.T) {
 	var userAfterIdempotent models.User
 	require.NoError(t, fx.db.Where("id = ?", user.ID).First(&userAfterIdempotent).Error)
 	require.NotEqual(t, services.RoleRepairTechnician, userAfterIdempotent.Role)
+
+	// ---------------------------------------------------------------------
+	// audit Round 2 Bug 1：D-3 第三条失败语义 —— 本地写失败 → **反向补偿 + 500**。
+	// 注入本地事务更新失败（同 #2592 / #2677 仓内先例：gorm update 回调），断言：
+	//   inactive 本次确实删了能力 → 本地失败后必须恢复追加；
+	//   active   本次确实加了能力 → 本地失败后必须恢复回收；
+	//   已具备/未具备的边界（hadCapability）不误补偿；
+	//   补偿本身失败 → 文案区分「IAM 回滚失败」、CRITICAL 日志、仍 500。
+	// 以上全部为已冻结 R3 行内的断言，不新增矩阵/合同行。
+	// ---------------------------------------------------------------------
+	failLocalUpdate := func() func() {
+		db := database.GetDB()
+		table := db.NamingStrategy.TableName("TechnicianProfile")
+		cbName := "test:inject_" + table + "_update_failure_3258_" + uuid.New().String()[:8]
+		require.NoError(t, db.Callback().Update().Before("gorm:update").Register(cbName, func(tx *gorm.DB) {
+			if tx.Statement != nil && tx.Statement.Table == table {
+				_ = tx.AddError(errors.New("injected local technician_profiles update failure 3258"))
+			}
+		}))
+		return func() { _ = db.Callback().Update().Remove(cbName) }
+	}
+	captureLog := func() (*bytes.Buffer, func()) {
+		var buf bytes.Buffer
+		prev := log.Writer()
+		log.SetOutput(&buf)
+		return &buf, func() { log.SetOutput(prev) }
+	}
+
+	compUser := seedUser3258(t, fx, fx.tenantID, fx.tenantID, "技师C")
+	compProfile := seedProfile3258(t, fx, compUser.ID, "active")
+	fx.iam.grant(compUser.IAMSub, services.RoleRepairTechnician)
+
+	// (1) inactive：本次删除了能力 → 本地失败后恢复追加，端点 500 + 中文文案。
+	logBuf, restoreLog := captureLog()
+	unfail := failLocalUpdate()
+	wCompInactive := setStatus(compProfile.ID, "inactive")
+	unfail()
+	restoreLog()
+	var afterCompInactive models.TechnicianProfile
+	require.NoError(t, fx.db.Where("id = ?", compProfile.ID).First(&afterCompInactive).Error)
+	require.Equal(t, http.StatusInternalServerError, wCompInactive.Code, "body=%s", wCompInactive.Body.String())
+	require.Equal(t, 50000, responseCode3258(t, wCompInactive))
+	assert.Contains(t, responseMessage3258(t, wCompInactive), "已回滚 IAM 能力",
+		"本地失败必须明确告知已回滚 IAM 能力（不得只用英文/通用文案）")
+	assert.True(t, fx.iam.has(compUser.IAMSub, services.RoleRepairTechnician),
+		"inactive 的本地失败必须恢复已删除的 IAM 能力")
+	assert.Equal(t, "active", afterCompInactive.Status, "本地事务失败后 status 必须保持旧值")
+	assert.Contains(t, logBuf.String(), "IAM compensation ok", "补偿结果必须落日志（成功）")
+
+	// (2) active：本次追加了能力 → 本地失败后恢复回收（hadCapability=false 边界）。
+	fx.iam.revoke(compUser.IAMSub, services.RoleRepairTechnician)
+	unfail = failLocalUpdate()
+	wCompActive := setStatus(compProfile.ID, "active")
+	unfail()
+	require.Equal(t, http.StatusInternalServerError, wCompActive.Code, "body=%s", wCompActive.Body.String())
+	require.Equal(t, 50000, responseCode3258(t, wCompActive))
+	assert.Contains(t, responseMessage3258(t, wCompActive), "已回滚 IAM 能力")
+	assert.False(t, fx.iam.has(compUser.IAMSub, services.RoleRepairTechnician),
+		"active 的本地失败必须回收本次追加的 IAM 能力")
+	var afterCompActive models.TechnicianProfile
+	require.NoError(t, fx.db.Where("id = ?", compProfile.ID).First(&afterCompActive).Error)
+	assert.Equal(t, "active", afterCompActive.Status)
+
+	// (3) 补偿本身失败 → CRITICAL 日志 + 区分文案 + 仍 500（禁止静默吞错）。
+	fx.iam.grant(compUser.IAMSub, services.RoleRepairTechnician)
+	fx.iam.mu.Lock()
+	fx.iam.failAssign = true
+	fx.iam.mu.Unlock()
+	logBuf, restoreLog = captureLog()
+	unfail = failLocalUpdate()
+	wCompFail := setStatus(compProfile.ID, "inactive")
+	unfail()
+	restoreLog()
+	fx.iam.mu.Lock()
+	fx.iam.failAssign = false
+	fx.iam.mu.Unlock()
+	require.Equal(t, http.StatusInternalServerError, wCompFail.Code, "body=%s", wCompFail.Body.String())
+	require.Equal(t, 50000, responseCode3258(t, wCompFail))
+	assert.Contains(t, responseMessage3258(t, wCompFail), "IAM 回滚失败",
+		"补偿失败必须给出可操作的中文提示")
+	assert.Contains(t, logBuf.String(), "CRITICAL:",
+		"补偿失败必须 CRITICAL 级别记录")
+	assert.False(t, fx.iam.has(compUser.IAMSub, services.RoleRepairTechnician),
+		"补偿失败时 IAM 能力保持「已删除」——这是必须显式记录（CRITICAL）的已知边界")
 
 	t.Logf("#3258 TECH_STATUS_INACTIVE_REMOVE_CALLS=%d", removeCalls)
 	t.Logf("#3258 TECH_STATUS_INACTIVE_FN_AFTER=%d", fnAfterInactive)

@@ -1,0 +1,10 @@
+# build=1.0.576e320e2fac # commit=576e320e2fac02c9ca0974afc779f1da4d412e25 # dirty=false
+# R5 --- PASS: TestCreateMerchant3318_LocalWriteUnitStructure (0.01s)
+# R5 PASS
+# R5 ok  	tuneloop-backend/handlers	0.425s
+# R5 结构守卫（go/ast 读真实 merchant.go）：事务块同时包住 users 镜像写与 merchants 插入；201 是最后一处响应
+# BUILD_RC = (cd backend && go build ./...) 的退出码
+STRUCT_TX_WRAPS_LOCAL_WRITES=1
+STRUCT_SUCCESS_LAST=1
+BUILD_RC=0
+RESULT: PASS

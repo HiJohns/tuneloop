@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "issue": 3304,
+  "build": "1.0.3df4ea454eba",
+  "commit": "3df4ea454ebac4e7bccf9d5fa8ad266c46fc87e5",
+  "dirty": false,
+  "plan_sha256": "068964df8e1f54efeb0cf151b493780dd98a797589024ff69fe5cf4d87867eea",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3304.sh r1 > docs/evidence/3304/R1-freeze.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3304/R1-freeze.txt"
+      ],
+      "assert": "exit 0；首行 provenance；远端分支 tip 与冻结常量比对、分支提交数、6 个原始 SHA 的祖先计数；末行 `RESULT: PASS`",
+      "actual": "R1_FREEZE_SHA_MATCH=1; R1_BRANCH_COMMITS=6; R1_ANCESTOR_COMMITS=6; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R1_FREEZE_SHA_MATCH=1`、`R1_BRANCH_COMMITS=6`、`R1_ANCESTOR_COMMITS=6`",
+      "negative": "冻结 SHA 被 push/force-push 改写 → `R1_FREEZE_SHA_MATCH=0`；少合提交 → `R1_ANCESTOR_COMMITS=5` 且 `R1_BRANCH_COMMITS` 偏离 6",
+      "negative_result": "未触发：`git ls-remote origin refs/heads/feat/release-data-migration-check` 解析出 `6a0385cb8284cdb93155f0efbd194841cd256187`（与冻结常量逐字相同），分支自身区间（merge-base..tip）6 个提交，且 6 个原始 SHA 全部是 HEAD 祖先。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3304.sh r2 > docs/evidence/3304/R2-content.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3304/R2-content.txt"
+      ],
+      "assert": "exit 0；首行 provenance；5 个新增文件在 HEAD 树、模板 7 章节、清单三节、`.gitignore` 反排除行数；末行 `RESULT: PASS`",
+      "actual": "R2_NEW_FILES=5; R2_TEMPLATE_SECTIONS=7; R2_CHECKLIST_S34=1; R2_CHECKLIST_S40=1; R2_CHECKLIST_S5=1; R2_GITIGNORE_NEGATIONS=5; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R2_NEW_FILES=5`、`R2_TEMPLATE_SECTIONS=7`、`R2_CHECKLIST_S34=1`、`R2_CHECKLIST_S40=1`、`R2_CHECKLIST_S5=1`、`R2_GITIGNORE_NEGATIONS=5`",
+      "negative": "文件缺失 → `R2_NEW_FILES=4`；模板缺章节 → `R2_TEMPLATE_SECTIONS=6`；清单缺 §4.0 → `R2_CHECKLIST_S40=0`；反排除被删 → `R2_GITIGNORE_NEGATIONS=4`",
+      "negative_result": "未触发：5 个新增文件全部存在于 HEAD 树；模板内计划指定的 7 个 `## ` 标题各命中 1 次；release-checklist.md 的 `### 3.4` / `### 4.0` / `## 5.` 三节各命中；`.gitignore` 的 `!docs/ops/releases*` 反排除行 5 条。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3304.sh r3 > docs/evidence/3304/R3-test.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3304/R3-test.txt"
+      ],
+      "assert": "exit 0；首行 provenance；测试脚本退出码、`PASS:` 行数、`FAIL:` 行数；末行 `RESULT: PASS`",
+      "actual": "R3_TEST_EXIT=0; R3_TEST_PASS_COUNT=17; R3_TEST_FAIL_COUNT=0; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R3_TEST_EXIT=0`、`R3_TEST_PASS_COUNT=17`、`R3_TEST_FAIL_COUNT=0`",
+      "negative": "用例回退 → `R3_TEST_FAIL_COUNT>0`；pyyaml 缺失 → `R3_TEST_EXIT=2`；删用例 → `R3_TEST_PASS_COUNT<17`",
+      "negative_result": "未触发：`scripts/tests/test_release_data_migration_check.sh` 退出码 0、`PASS:` 17 条、`FAIL:` 0 条、末行 `RESULT: PASS`（pyyaml 6.0.3）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3304.sh r4 > docs/evidence/3304/R4-gate.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3304/R4-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；门禁退出码、`MIGRATION_FILES`、`DML_FILES`、`RESULT:` 三态；末行 `RESULT: PASS`",
+      "actual": "R4_GATE_EXIT=0; R4_MIGRATION_FILES=0; R4_DML_FILES=0; R4_RESULT_PASS=1; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R4_GATE_EXIT=0`、`R4_MIGRATION_FILES=0`、`R4_DML_FILES=0`、`R4_RESULT_PASS=1`",
+      "negative": "合并带入 DML → `R4_DML_FILES>0`；门禁 WARN 冒充通过 → `R4_RESULT_PASS=0`；`origin/develop` 未 fetch → `R4_GATE_EXIT=2`",
+      "negative_result": "未触发：`scripts/release-data-migration-check.sh --base origin/develop --head HEAD` 退出码 0，输出 `MIGRATION_FILES=0` / `SCHEMA_FILES=0` / `DML_FILES=0` / `RESULT: PASS`（VERSION=1.0.130）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3304.sh r5 > docs/evidence/3304/R5-boundary.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3304/R5-boundary.txt"
+      ],
+      "assert": "exit 0；首行 provenance；4 条边界声明特征串计数 + 运行时缺口文件计数；末行 `RESULT: PASS`",
+      "actual": "R5_MAKERELEASE_UNWIRED=1; R5_WARNONLY_UNREJECTED=1; R5_PHASE_TABLE_NOTE=1; R5_NONGOALS=1; R5_RUNTIME_DDL_FILES=0; R5_MIGRATE_DATA_ENTRY=0; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R5_MAKERELEASE_UNWIRED=1`、`R5_WARNONLY_UNREJECTED=1`、`R5_PHASE_TABLE_NOTE=1`、`R5_NONGOALS=1`、`R5_RUNTIME_DDL_FILES=0`、`R5_MIGRATE_DATA_ENTRY=0`",
+      "negative": "删边界声明 → 对应 token 变 0；合并带入 `data_migration_runs` DDL → `R5_RUNTIME_DDL_FILES>0`；带入 `--migrate-data` 入口 → `R5_MIGRATE_DATA_ENTRY>0`",
+      "negative_result": "未触发：设计文档含「尚未接入 `make release`/CI」「生产 `--warn-only` 尚未机器拒绝」「Phase 1A 完成 ≠ 运行时能力完成」「Phase 1A 不实现 `definitions/runs` DDL / `migrate-data` / PITR」四处声明；`git grep data_migration_runs -- '*.sql'` 与 `git grep -- --migrate-data backend/` 均 0 命中。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3304.sh r6 > docs/evidence/3304/R6-history.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3304/R6-history.txt"
+      ],
+      "assert": "exit 0；首行 provenance；第二父 == 冻结 tip 的 merge 边计数、6 个原始 SHA 祖先计数、提交数下界（`>= 8`）；精确总数**只以 `# info:` 行**出现；末行 `RESULT: PASS`",
+      "actual": "R6_FREEZE_MERGE_COUNT=1; R6_ORIGIN_ANCESTOR=6; R6_COUNT_GTE_MIN=1; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R6_FREEZE_MERGE_COUNT=1`、`R6_ORIGIN_ANCESTOR=6`、`R6_COUNT_GTE_MIN=1`",
+      "negative": "squash 落地 → `R6_FREEZE_MERGE_COUNT<1` 且 `R6_ORIGIN_ANCESTOR<6`；rebase 改写 → `R6_ORIGIN_ANCESTOR<6`；合并错误 tip → `R6_FREEZE_MERGE_COUNT<1`；漏合一个提交 → `R6_ORIGIN_ANCESTOR<6`；runner 未入库 → `R6_COUNT_GTE_MIN<1`",
+      "negative_result": "未触发：origin/develop..HEAD 区间 中第二父等于冻结 tip 的 merge 提交恰好 1 个（`b284c0796` 的第二父 `6a0385cb8`），6 个原始提交全为 HEAD 祖先，提交总数 8（下界 8 命中，仅以 `# info:` 行打印）。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3304.sh r7 > docs/evidence/3304/R7-tracker.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3304/R7-tracker.txt"
+      ],
+      "assert": "exit 0；首行 provenance；#3303 body 的子单行、冻结 SHA、`[x]` 三态计数；末行 `RESULT: PASS`",
+      "actual": "R7_SUBTASK_LINE=1; R7_FREEZE_SHA_LINKED=1; R7_PREMATURE_CHECKED=0; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R7_SUBTASK_LINE=1`、`R7_FREEZE_SHA_LINKED=1`、`R7_PREMATURE_CHECKED=0`",
+      "negative": "子单行被删 → `R7_SUBTASK_LINE=0`；未写冻结 SHA → `R7_FREEZE_SHA_LINKED=0`；提前勾选 → `R7_PREMATURE_CHECKED=1`",
+      "negative_result": "未触发：tracker #3303 body 含 `- [ ] #3304 Phase 1A：冻结设计并合入 develop（冻结 6a0385cb8，集成分支 issue-3304）`，冻结短号已写入，且不存在 `- [x] #3304`。",
+      "pass": true
+    }
+  ]
+}

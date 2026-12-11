@@ -506,6 +506,7 @@ Body：`{ role: "<主角色>", roles: ["<角色>", ...] }`（`roles` 可选；�
   - 提到 `site_admin` 的分支以 bind 的 `queued` 信号判定；其余分支以 IAM 用户详情 `status=pending` 判定；
   - 命中 → `200` + `data.deferred_roles[{user_id, template_code, reason=pending_activation}]`（**每个请求角色一条**，`user_id` = 本地 `users.id`），**不调用** update-role / 模板分配，**不写** `role_errors`；本地 `site_members.role/roles` 照常更新；
   - IAM 无法判定（详情查询失败）→ 打 WARN 后**沿用既有写路径**（不得把「未知」当 pending 顺延，也不得当作新的失败）。
+- **负责人保护（#3255）**：目标成员若是本组织 OWNER → `403` + code `40303` + 「该成员是本组织负责人，请先完成负责人移交」，且**不调用** IAM 写接口、**不写**本地行。守卫按 `owner ⇒ admin` 短路：目标本地角色不是 `site_admin` 时直接放行（零 IAM 关系查询）；IAM 关系查询失败 → `502` + code `50200`（fail-closed）。`DELETE /api/sites/:id/members/:uid` 同口径。
 
 #### 中转网点成员改角色（#2815）
 
@@ -595,31 +596,35 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 #### 邀请与成员申请（#2114，各级管各级）
 
+> **v2 口径（#3122）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。旧 `{identifier, role, note}` + “P3 接受时自注册”口径待迁移；以 v2 为准：lookup 分 create/invite，默认商户审批，`member:add` 可免审批，create 审批后建 IAM 用户（邀请邮件/密码），invite 接受后仅绑定。
+
 > **前置**：beaconiam#491（各级解绑 / customer 挂载 / bind 改角色 / 删用户收紧 / 登录上下文统一）。
 
 | 端点 | 组 | 说明 |
 |------|----|------|
-| `POST /api/sites/:id/members/apply` | `site_admin` | 网点管理员为**非本商户成员**（P2/P3）提交加入申请 `{identifier, role, note}` → 20100；已是本商户成员应改用直接添加。**#2934**：这是 `site_admin` 唯一的成员入口——`POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send` 对其返回 `403/40301`（见 §10.18.1「业务角色门控」）；`POST /api/sites/:id/members` 的 `new_users` 分支返回 `40311/need_apply`、`user_ids`（P1）仍允许 |
+| `POST /api/sites/:id/members/lookup` | `site_admin`（或 `member:add`） | v2：按 `{identifier}` 返回 `{result: not_found|existing_outside_merchant|existing_same_merchant, user, requires_approval, can_add}`；多命中/手机号与邮箱命中不同用户 → `40900`；用于驱动 create/invite 表单 |
+| `POST /api/sites/:id/members/apply` | `site_admin`（或 `member:add`） | v2：`{identifier, mode, name, username, email, phone, position, bio, role, note, password_mode, password?, force_password_change?}` → 20100；`not_found` 为 create（审批后 IAM 建号/邀请邮件），已注册为 invite（接受后绑定）；默认 `pending_approval`，有 `member:add` 时免审批；已是本商户成员应改用邀请/直接添加；详见 v2 文档 |
 | `GET /api/admin/invites?status=&site_id=` | `member:invite` | 邀请管理列表（提交网点 / 对象 / 邮件 / 职位 / 时间 / 状态） |
 | `GET /api/admin/invites/pending-count` | `member:invite` | 待审批数（人员管理徽标） |
-| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意 → 发邀请（P3 在被邀请人接受时**自注册**建号） |
+| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意：create 模式调 IAM 建号（有邮箱默认 IAM 邀请邮件 `skip_activation=false`，无密码；否则密码模式），状态 `pending_activation`/`accepted`；invite 模式转 `pending` 并发邀请 |
+| `POST /api/admin/invites/:id/resend` | `member:invite` | 重发 IAM 邀请邮件/激活提醒（`pending_activation`）；失败显式，不改状态 |
 | `POST /api/admin/invites/:id/reject` | `member:invite` | 商户管理员拒绝（带原因）→ 通知申请人 |
 | `POST /api/admin/merchants/:id/invites` | `member:invite` | 直接邀请加入商户 / 商户直属员工 |
 | `POST /api/admin/platform-staff/invites` | `system_admin` | 平台直属成员邀请 |
 
-- **状态机**：`pending_approval →(商户同意) pending →(被邀请人接受) accepted`；`rejected`（商户或被邀请人）；`expired`（72h）；`cancelled`
-- **权限**：`member:invite`（cus_perm bit 30，商户管理员默认，可授予商户直属 staff）；申请提交为网点管理员
+- **状态机（v2）**：create `pending_approval →(同意) pending_activation →(用户设密码/激活) accepted` 或密码模式直接 `accepted`；invite `pending_approval →(同意) pending →(接受) accepted`；免审批时跳过 `pending_approval`；商户拒绝 → `abandoned`；用户拒绝 → `rejected`；超时（72h）→ `expired`；`cancelled`
+- **权限**：审批/邀请 `member:invite`（cus_perm bit 30，商户管理员默认）；免审批添加 `member:add`（新增 bit 31，默认关闭，可由商户管理员授予 `site_admin`）；申请提交为网点管理员
 - **各级管各级**：网点解绑仅解绑本级；商户「开除」= 解绑商户级并级联解绑其全部网点；删除用户仅系统管理员
-- **P3 未注册**：接受邀请时自注册建号，再建立 `A:member(+customer)` / `B:member` / `C:{role}`
-- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status` 增 `pending_approval/expired/cancelled`）
+- **新建模式（v2）**：审批通过时由 tuneloop 调 IAM 建号（邀请邮件/密码），再绑定 `A:member(+customer)` / `B:member` / `C:{role}`；不再“接受时自注册”
+- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status`；v2 增 `mode`、`request_payload`、`password_mode`、`password_ciphertext`、`force_password_change`、`iam_user_id`、`activated_at`，`status` 增 `pending_activation/abandoned`）
 
 #### 身份前置与待提交订单契约（#2037 / #2039 / #2040 / #2041）
 
 **证件上传**（`POST /api/user/id-photo`、admin 版）：`side=other` 时若 `id_photo_front`/`id_photo_back` 缺失 → `40902` + `data.reasons=["no_id_photo"]`（message：请先上传身份证正反面）
 
-**审核端（#2057 裁定3）**: `POST /api/admin/face-review/:batchId` 指定 `second_doc_type=student` 而用户 `intro_letter_url` 为空 → 返回 `40912` + `data.reasons=["no_intro_letter"]`（提示员工驳回并要求补传）；其余类型不受限。审核队列条目新增 `intro_letter_url`（可访问 URL）。
+**审核端（#3162 取代 #2057 裁定3）**: 第二证件类型与介绍信已退役 —— `kind=second_doc` 的 approve **不再要求** `second_doc_type`、**不再返回** `40912 no_intro_letter`，只写 `id_photo_other_verified=true`；请求若仍带 `second_doc_type` 一律接受并忽略。审核队列条目仍返回历史只读的 `id_photo_other_type` / `intro_letter_url`（历史值可能为空，前端须容忍）。
 
-> **#2311 审核分离**：`kind=registration` 的 approve 只写实名/`face_verified`，不再要求或写入 `second_doc_type`/`id_photo_other_verified`；第二证件由独立的 `kind=second_doc` 批次复审（approve 只写 `id_photo_other_type` + `id_photo_other_verified=true`）。注册完成时若有第二证件，服务端幂等创建 `second_doc` pending 批次。删除第二证件（`side=other`）会清空 `id_photo_other_type`/`id_photo_other_verified`/`intro_letter_url`，并把 pending `second_doc` 批次置 `rejected`。
+> **#2311 审核分离**：`kind=registration` 的 approve 只写实名/`face_verified`，不再要求或写入 `second_doc_type`/`id_photo_other_verified`；第二证件由独立的 `kind=second_doc` 批次复审（#3162 起 approve 只写 `id_photo_other_verified=true`，类型列不再写入且为历史只读）。注册完成时若有第二证件，服务端幂等创建 `second_doc` pending 批次。删除第二证件（`side=other`）会清空 `id_photo_other_type`/`id_photo_other_verified`/`intro_letter_url`，并把 pending `second_doc` 批次置 `rejected`。
 
 **创建订单**（`POST /api/user/orders`、`/user/orders/batch`）：新增前置校验 →
 - 缺证件照 / `face_verified=false` → `40310 need_identity`，`data.reasons: ["no_id_photo" | "not_verified"]`
@@ -752,7 +757,7 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 | `username` | string | 4–32 位字母、数字、下划线；调用 IAM `PUT /users/:id` 并同步本地 `users.username`；命名空间内冲突 → `40900`「用户名已被占用，请换一个」 |
 | `password` | string | ≥8 位且含大写/小写/数字；IAM 更新后 bump `token_version`，响应 `data.relogin=true`，客户端必须重新登录 |
 | `name` / `nickname` / `phone` / `email` | string | 兼容既有资料更新；`email` 变更仍走 IAM 确认邮件 |
-| `id_photo_other_type` | string | 第二证件类型自报：`student` / `teacher` / `work` / `other`；仅在 `id_photo_other` 有值时接受；`id_photo_other_verified=true` 后用户不可覆盖 → `40900`（审核员仍可修正）；非法枚举 → `40002` |
+| `id_photo_other_type` | string | **历史字段（#3162 退役）**：仍接受（旧客户端兼容）但一律忽略 —— 不校验枚举、不加锁、不写库、不回显；`GET /api/users/me` 仍只读返回历史值，非法值也不再 `40002` |
 | `expect_iam_sub` | string | **目标身份声明（#2992）**：写入主体应等于该 IAM user id。仅当请求**写凭据**（`username` 或 `password` 非空）时校验；与会话 JWT `sub` 不一致 → `403` + `40304`（中文「当前登录的账号不是目标账号，请重新登录后再设置」），**不调用 IAM、不写本地**，只落 `audit_logs`（`action=user.credentials_identity_mismatch`）。省略该字段时按既有单会话语义执行（兼容旧客户端）；纯资料更新（姓名/昵称/证件等）不受该字段影响 |
 
 **响应**：`{code:20000, data:{status:"success", relogin?:true, username?:string, needs_credentials?:boolean}}`。
@@ -3502,7 +3507,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 > **#1762: `end_date` 由服务端按 `rent_days` 权威重算**——`rent_days > 0` 时服务端以 `end_date = start_date + (rent_days − 1)` 覆盖前端提交值（前端 end_date 仅供参考，不信任）；`rent_days = 0` 时按提交的 start/end 推导天数（legacy 兼容）。批量下单（6.3）同规则（按每项 `rent_days`）。
 >
-> **#2321 押金三态**：`deposit_tier=full|reduced|zero`。`full`=全额；`zero` 仅由乐器全额押金=0 触发（无需担保人/推荐信）；`reduced` 需乐器配置 `deposit_reduced` 且满足 #1867 既有资格（实名/学生教师/信用分）+ 2 位本人担保人 + 推荐信，实付 `deposit_reduced`（可为 0）。无差额配置时回退全额。旧字段 `deposit_waived=true` 仅作 `reduced` 兼容别名，不再置 0。不满足资格返回 `40301`，缺推荐信/担保人返回 `40002`。
+> **#2321 押金三态**：`deposit_tier=full|reduced|zero`。`full`=全额；`zero` 仅由乐器全额押金=0 触发（无需担保人/推荐信）；`reduced` 需乐器配置 `deposit_reduced` 且满足 #1867 既有资格（#3162：实名 + 第二证件已审核 + 信用分，**不再区分学生/教师**）+ 2 位本人担保人（**推荐信已退役，不再要求**），实付 `deposit_reduced`（可为 0）。无差额配置时回退全额。旧字段 `deposit_waived=true` 仅作 `reduced` 兼容别名，不再置 0。不满足资格返回 `40301`，担保人缺失返回 `40002`；请求体 `recommendation_letter` 仍接受但忽略且**不再落库**（历史订单列保留只读）。
 
 **响应**:
 ```json
@@ -3557,7 +3562,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 }
 ```
 
-> **#2321 批量押金**：`deposit_tier` 作用于所有条目；每项按自身乐器配置决定 tier（全额=0 → zero；有差额且请求 reduced 且资格满足 → reduced；否则 full）。零押金项不要求担保人/推荐信；无差额配置的条目回退 full。旧 `deposit_waived=true` 仅兼容为 reduced。
+> **#2321 批量押金**：`deposit_tier` 作用于所有条目；每项按自身乐器配置决定 tier（全额=0 → zero；有差额且请求 reduced 且资格满足 → reduced；否则 full）。零押金项不要求担保人（#3162：推荐信已退役，单笔/批量都不再要求）；无差额配置的条目回退 full。旧 `deposit_waived=true` 仅兼容为 reduced。
 
 **响应**:
 ```json
@@ -3601,7 +3606,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 
 **接口**: `GET /api/user/deposit-waiver/eligibility`
 
-> 免押金资格由服务端权威判定：已实名核验 + 第三证件类型为 `student`/`teacher` + 内部信用分达标（`DEPOSIT_WAIVER_MIN_CREDIT`，默认 600）。未登录返回 `40001`。
+> 免押金资格由服务端权威判定：已实名核验 + 第二证件已审核（`id_photo_other_verified=true`）+ 内部信用分达标（`DEPOSIT_WAIVER_MIN_CREDIT`，默认 600）。**#3162：不再区分学生/教师**（`id_photo_other_type` 仅作历史只读回显）。未登录返回 `40001`。
 
 **响应**:
 ```json
@@ -3609,7 +3614,7 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
   "code": 20000,
   "data": {
     "eligible": false,
-    "reasons": ["identity_not_student_or_teacher"],
+    "reasons": ["second_doc_not_verified"],
     "identity_type": "work",
     "face_verified": true,
     "credit_score": 700,
@@ -3618,7 +3623,9 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 }
 ```
 
-**reasons 枚举**：`face_not_verified`（未实名）/ `identity_not_student_or_teacher`（非学生/教职工）/ `credit_below_threshold`（信用分不足）/ `profile_not_ready`（本地档案未建立）/ `user_not_found` / `load_failed`（前端降级用）。
+**reasons 枚举**：`face_not_verified`（未实名）/ `second_doc_not_verified`（第二证件未通过审核）/ `credit_below_threshold`（信用分不足）/ `profile_not_ready`（本地档案未建立）/ `user_not_found` / `load_failed`（前端降级用）。
+
+> **#3162**：`identity_not_student_or_teacher` 已删除（第二证件不再区分类型）。资格 = `face_verified` + `id_photo_other_verified` + 信用分 ≥ `min_credit_score`；`identity_type` 字段保留为历史只读回显。
 
 ---
 
@@ -5452,10 +5459,10 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **请求参数**: `file` (image/jpeg, image/png, image/webp, max 5MB), `side` (front|back|other)
 
-**#2057 裁定3（`side=other` 第二证件）**: 另需表单字段
-- `second_doc_type`（student|teacher|work|other，用户自报；审核端可修正）
-- `intro_letter_url`（介绍信存储键，经 `POST /api/upload` 取得）
-- 校验：`second_doc_type=student` 且 `intro_letter_url` 为空 → `40902` + `data.reasons=["no_intro_letter"]`（message：学生证作为第二证件时需上传介绍信）；非 student 情形传入的介绍信被忽略（列清空）
+**#3162（`side=other` 第二证件）**: 第二证件只需上传证件照 —— **无类型、无介绍信要求**。
+- 表单字段 `second_doc_type` / `intro_letter_url` 仍接受（旧客户端兼容），但**不校验、不落库、不报错**（不再有 `40902 no_intro_letter`，非法枚举也不返回 `40002`）
+- `id_photo_other_type` / `intro_letter_url` 为历史只读列：提交/更换第二证件只重置 `id_photo_other_verified=false`，历史值原样保留（不回填、不清空）
+- **保留**的前置：`side=other` 需先上传身份证正反面，否则 `40902` + `data.reasons=["no_id_photo"]`
 
 **响应**:
 ```json
@@ -5587,6 +5594,18 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 }
 ```
 
+**收货地址落库（#3313）**: 请求体里的 `address`（`province` / `city` / `district` / `detail` / `postal_code`）随表单存进 `registration_sessions.form_data`，并在**支付回调建户**（或 `rebind` 恢复）的同一事务内写入 `user_addresses`（`completeRegistrationFromSession`）。口径：
+
+| 维度 | 规则 |
+|------|------|
+| 取值 | `recipient_name` = 表单 `name`（空则回退本地用户 `name`）；`phone` = 表单 `phone`（空则回退本地用户 `phone`）；其余字段来自 `address` 子对象原值 |
+| 必填 | 与 `POST /api/user/addresses` 同一谓词（`addressRequiredFields`）：`province` / `city` / `detail` 缺失即**不建行**、不报错（`district` 可空；选填项） |
+| 去重 | `user_id + recipient_name + phone + detail`（与 `CreateAddress` 的 40900 判定一致），命中即跳过；回调重放不产生重复行 |
+| 默认 | `is_default = true` 当且仅当该用户当前没有任何地址；已有地址时新行非默认，且不改写既有行 |
+| 失败 | 地址写库失败**不得**阻断已支付建户：`SAVEPOINT` 隔离后回滚，会话仍置 `completed`；失败写入审计 `audit_logs.action = registration_address_persist_failed`（禁止静默吞错） |
+
+> H5 旧注册页仍走 `POST /api/auth/register` 成功后的独立 `POST /api/user/addresses`（保存失败会弹窗提示，不再静默）；两条路径的差异登记在 `docs/cases/h5-weapp-differences.md`。
+
 ---
 
 **接口**: `POST /api/auth/registration-sessions/:id/id-photo`
@@ -5595,7 +5614,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **请求参数**: `file` (image), `side` (front|back|other)
 
-**#2057 裁定3（`side=other`）**: 同 `POST /api/user/id-photo`——`second_doc_type`（用户自报）+ `intro_letter_url`；`student` 缺介绍信 → `40902` + `reasons=["no_intro_letter"]`。自报类型随注册会话 form_data 落地，**注册完成时写入 `users.id_photo_other_type`**（#2435：用户自报 + 审核端可修正；#1924/#2311 的「注册阶段忽略类型、由审核端唯一指定」例外废止）。
+**#3162（`side=other` / `side=intro`）**: 同 `POST /api/user/id-photo` —— `second_doc_type` / `intro_letter_url` 仍接受但忽略（不校验、不报错、不写 form_data）。`side=intro` 仍接受（旧客户端不报错），但介绍信存储键不再写入 `form_data.intro_letter_url`。注册完成（含 `activateReservedLocalUser` / legacy 创建用户两条路径）**不再写** `users.id_photo_other_type` / `users.intro_letter_url`（#2435 的「注册完成必须持久化类型」随 #3162 废止）；照片键（front/back/other）仍照常转移，`second_doc` 批次仍幂等创建。
 
 **响应**:
 ```json
@@ -5648,7 +5667,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | `video` | file | ❌ | 自拍视频（可选，辅助人工审核） |
 | `batch_id` | string | ❌ | **追加模式**（#1792）：带 batch_id 时将素材注册到已有批次（不创建新批次）。用于 weapp 分离上传（Taro.uploadFile 一次仅一个文件：先传 image 拿 batch_id，再带 batch_id 传 video）；追加模式下 image/video 至少一个 |
 
-**创建模式**（无 `batch_id`）：`image` 必选 + `video` 可选 → 建 FaceCaptureBatch(pending)（旧 pending 批次作废）→ 返回 batch_id
+**创建模式**（无 `batch_id`）：`image` 必选 + `video` 可选 → 建 FaceCaptureBatch(pending)（作废同一用户的旧**人脸**批次 `kind != 'second_doc'`；`second_doc` 第二证件复审批次保留并独立审结，#3328）→ 返回 batch_id
 
 **响应**:
 ```json
@@ -5686,8 +5705,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```
 
 **字段说明**:
-- `id_verify_status`: none/uploaded/pending_review/verified/rejected（派生函数输出，见 #1789 T1）
+- `id_verify_status`: none/uploaded/pending_review/verified/rejected（派生函数输出，见 #1789 T1）。**只由「人脸/自拍批次」派生**：`kind = second_doc` 的第二证件复审批次不参与五态（#3314），第二证件状态另由 `users.id_photo_other_verified` 承载
 - `face_verify_method`: tencent/manual/null
+- `latest_batch`: 仅当存在**人脸/自拍批次**时返回（只取 `kind != second_doc` 的最新一条）；只有第二证件复审批次时该字段缺省（#3314）
 
 ---
 
@@ -5750,7 +5770,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```
 
 **留存口径（#2242）**: `POST /api/admin/face-review/:batchId` 的 `audit_logs.details` 增补审批快照
-（`batch_id/kind/real_name/id_card_no_masked/id_card_expire/id_card_authority/id_card_address/second_doc_type/reject_reason`）；
+（`batch_id/kind/real_name/id_card_no_masked/id_card_expire/id_card_authority/id_card_address/reject_reason`；#3162：`second_doc_type` 不再写入新快照，历史快照字段保留可读）；
 证件号**仅后四位掩码**（`****1234`），历史响应与快照均**不含明文**。
 
 ---
@@ -5765,6 +5785,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```json
 {
   "action": "approve",
+  "name_matches_id_card": true,
   "reason": "与证件一致"
 }
 ```
@@ -5772,6 +5793,15 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 |------|------|:---:|------|
 | `action` | string | ✅ | `approve` / `reject` |
 | `reason` | string | ❌ | 驳回原因（reject 时必填） |
+| `name_matches_id_card` | bool | ✅（approve，注册核身批次） | 员工已核对「证件照上的姓名 == 待确认姓名」；缺失或 `false` → `40002`（`name_matches_id_card must be true (reviewer must confirm real_name matches the ID card)`）。`kind=second_doc` 复审批次不要求（该批次无姓名录入对象） |
+| `reject_code` | string | ✅（reject） | 结构化驳回类型：`name_mismatch` / `id_photo_unclear` / `selfie_mismatch` / `id_expired` / `other`；缺失或非法 → `40002`（`reject_code is required for reject and must be one of name_mismatch/id_photo_unclear/selfie_mismatch/id_expired/other`） |
+
+**姓名一致性确认（#3298，强制）**:
+
+- **已采录 / 未采录两条分支都必须确认**：`approve` 请求必须带 `name_matches_id_card: true`，缺失与显式 `false` 同为 `40002`。
+- **校验顺序（锁定）**：`reason`（reject）→ `reject_code`（reject）→ 批次存在性（404）→（`second_doc` 只复核证件照；#3162：类型/介绍信门禁已退役，不再有该分支校验）→ 未采录 5 项实名 → `name_matches_id_card`。前序错误文案不变（前端/既有集成依赖）。
+- **姓名不一致只能驳回**：员工选择 `reject_code=name_mismatch`，不得以 approve 放行；服务端无「同名覆盖」豁免。
+- **审计证据**：注册核身 approve 在 `audit_logs.details` 写入 `name_checked=true` / `name_checked_at=<RFC3339>` / `name_consistency="matched"`；审计写失败 → `50000`（fail-closed，审批不生效）。
 
 **逻辑**:
 - approve → `users.face_verified=true` + `face_verify_method=manual` + 批次 approved
@@ -5782,6 +5812,20 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```json
 { "code": 20000, "data": { "status": "approved" } }
 ```
+
+**历史字段（#3298，可追溯）**:
+
+`GET /api/admin/face-review/history` 的每行新增（旧审批记录无留痕 → `name_checked=false`、`reject_code` 空，UI 显示「未记录」，**不得**推断为已确认）：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `name_checked` | bool | 审核时员工是否已确认姓名与身份证一致 |
+| `name_checked_at` | string | 确认时间（RFC3339） |
+| `name_consistency` | string | 一致性结论（`matched`） |
+| `reject_code` | string | 结构化驳回类型（仅 reject） |
+
+支持按 `reject_code` 过滤（`?reject_code=name_mismatch`）；过滤粒度为**被驳回的批次**（同一用户驳回后重新提交会产生多个批次，其他批次不得被该过滤命中）；非法过滤值 → `40002`（不静默返回空列表）。
+驳回文案由服务端生成并写入 `face_capture_batches.reject_reason`：`<类型标签>：<顾客指引>`，审核备注非空时追加 `（审核备注：<reason>）`。
 
 **订单接口买家核身状态（#1791 T3）**:
 - `GET /api/orders/:id` → `data.user_id_verify_status`（五态聚合状态）
@@ -5854,7 +5898,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 **权限**: `sys_perm.tenant_view`（平台级）
 
 **说明**: `userDetail` 全量字段。**#2108 新增**：
-- `intro_letter_url`：介绍信访问 URL（`resolveStorageKey` 同证件照口径；空值=未上传）
+- `intro_letter_url`：介绍信访问 URL（`resolveStorageKey` 同证件照口径；空值=未上传）。**#3162 起为历史只读字段**（介绍信已退役，仅历史数据有值）
 - `personnel_type`：`staff` | `customer` —— 复用 §8.11.4 的 `staff` 判定（`site_members` ∪ `merchant_members` ∪ `technician_profiles` 任一成员身份）。前端据此**对员工隐藏顾客专属资料区块**（身份证照片/其他证件照片/介绍信/实名核身）。
 - 说明（#2626）：本端点**当前不返回** `roles[]`（多值镜像的落地端点 = 员工详情 `GET /api/admin/staff/:id`，见 §10.18.6）。`roles[]` 口径 = 功能角色多值集合（镜像 IAM `user_org_relations.functional_roles[]` ∪ 派生主角色，派生实现 `backend/services/role_derive.go::DeriveRoles`）；`role`（单值）只是派生主角色，仅为兼容旧读路径保留。判据迁移按三步走第二步的批次推进（#2626 Out of Scope），本端点改读 `roles[]` 时须同步本节。
 
@@ -7654,7 +7698,7 @@ GET /api/admin/dashboard/near-transfers
   - `user_ids`（P1：已是本商户成员）→ 允许直接绑定（`201`）；非本商户成员 → `40311`。
 - `merchant_admin` / `system_admin` / `platform_staff` / 未知角色不受本门控影响（既有 #2766 可见组织守卫继续作为纵深防御）。
 
-**网点管理员唯一的成员入口**：`POST /api/sites/:id/members/apply`（`{identifier, role, note}` → `20100`，`status=pending_approval`），由商户管理员经 `POST /api/admin/invites/:id/approve` 审批后发邀请。
+**网点管理员成员入口（v2）**：先 `POST /api/sites/:id/members/lookup`，再 `POST /api/sites/:id/members/apply`（create/invite 按 lookup 分流）；默认 `pending_approval`，由商户管理员经 `POST /api/admin/invites/:id/approve` 审批；授予 `member:add` 后可免审批直接 `pending_activation`/`pending`。
 
 **密码设置场景**:
 
@@ -7811,7 +7855,7 @@ username,name,email,phone,site,role
 zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ```
 
-**IAM 关系角色（#2540）**: `role` 列经 `services.ToIAMRole` 映射后写入 IAM 组织关系——`site_member`→`STAFF`、`site_admin`→`ADMIN`、`merchant_admin`→`OWNER`、`repair_technician`→`repair_technician`；**无法识别/空值回落 `STAFF`**（白名单 `NormalizeIAMRelationRole`）。业务角色字面量（`site_member` 的业务码 `user`、`organization_admin`、`tenant_admin`、小写 `staff`）**不得**写入 IAM 关系——beaconiam 侧对未知关系角色按「权限 None」处理。**#2849**：`repair_technician` 只出现在**商户根组织**关系（网点域写入/邀请被 `400`+`40002` 拒绝）；导入侧同样不得借网点 `role` 制造网点级技师。
+**IAM 关系角色（#2540 / #3257）**: `role` 列先经 `services.ToIAMRole` 映射、再由写入口 `services.ResolveIAMRelationRole` 做**唯一** fail-closed 校验后写入 IAM 组织关系。写侧白名单**恰好 4 个**值：`OWNER` / `ADMIN` / `STAFF` / `member`。映射口径：`merchant_admin`→`OWNER`、`site_admin`→`ADMIN`、`site_member`/`merchant_staff`→`STAFF`；**技师身份只写 `functional_roles` 的 `repair_technician`，关系角色取 `STAFF`**（`member` 会归零 `cus_perm` 并跳过登录上下文，维修链路因此 404）；`repair_technician`/`member`/`merchant_member`/`user`/空值等成员级业务码同样映射为 `STAFF`。**非白名单值不再静默回落 `STAFF`**：映射层对未知码（`tenant_admin`、`organization_admin`、小写 `staff` 等）返回空串，写入口返回 `ErrInvalidIAMRelationRole`，该行导入失败并记录 `Reason: IAM bind failed: invalid iam relation role: "<role>"`，同时回滚已建 IAM 用户。存量 `user_org_relations.role` 为技师取值的历史行仅作**读兼容**（`role_derive` 仍识别），写侧不再产生。**#2849**：技师的关系行只出现在**商户根组织**（网点域写入/邀请被 `400`+`40002` 拒绝）；导入侧同样不得借网点 `role` 制造网点级技师。
 
 **响应**:
 ```json
@@ -7878,7 +7922,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 | 项 | 取值 |
 |---|---|
 | 业务角色模板 | 取自 `users.role`，须命中**员工级**白名单 `site_admin`/`site_member`/`merchant_staff`/`repair_technician`；平台级（`namespace_admin`/`sys_admin`）、`merchant_admin`、`customer`、空值、未知码 → legacy 兜底 `site_member`（Rev.3 D2：平台模板 + 员工关系角色属语义混搭） |
-| IAM 关系角色 | `iamRole = NormalizeIAMRelationRole(ToIAMRole(roleTemplate))`，即 `site_member`→`STAFF`、`site_admin`→`ADMIN`、`merchant_admin`→`OWNER`、`repair_technician`→`repair_technician`；无法识别 → `STAFF` |
+| IAM 关系角色 | `iamRole = services.ToIAMRole(roleTemplate)`（技师 → `STAFF`；`merchant_staff` 与成员级业务码 → `STAFF`；未知码返回空串），写入前由 `services.ResolveIAMRelationRole` 做**唯一** fail-closed 校验——写侧白名单**恰好 4 个**值 `OWNER` / `ADMIN` / `STAFF` / `member`，非规范值返回 `ErrInvalidIAMRelationRole` 且**不下发 IAM 请求**（不再静默回落 `STAFF`，调用点也不再自行兜底）。**技师身份只写 `functional_roles` 的 `repair_technician`，关系角色取 `STAFF`**——`member` 会归零 `cus_perm` 并跳过登录上下文，导致「接手/开始/完成维修」返回 404 |
 | 客户权限位 | 与关系角色**同一个** `roleTemplate` 的 `CusPermCodes` 计算（`ComputeCusPermBitmapExt`）——不得硬编码 `site_member` |
 | 功能角色模板 | 同样来自**同一个** `roleTemplate`：`AssignRoleTemplateToUserWithToken`（`role_ids=[roleTemplate]`，`org_id` = 绑定组织，namespace 取 JWT）。只写关系角色/权限位而不分配模板会使 `RoleTemplate.SysPermBits` 不落库、JWT `fn_roles` 为空 |
 
@@ -8149,6 +8193,14 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 - `40001`: 请求参数错误
 - `40900`: IAM 组织名称冲突
 
+**失败原子性（#3318）**：
+
+- 任何非 2xx（含 `50000`）都保证本次请求**没有**写入 `merchants` 行 —— 客户端不需要（也不应该）在 5xx 后假设"可能已创建"。
+- 本地写单元 = `users` 管理员镜像（`org_id`/`tenant_id`/`role`/`roles`/`status`）+ `merchants` 插入，同一事务提交：任一失败整体回滚，不会出现"商户行已落库 + 报失败"或"镜像已改 + 商户行不存在"。
+- IAM 侧（建组织 / bind / 角色模板分配）**不可回滚**（外部系统）：本地回滚后 IAM 可能已有同名组织、已入队 bind，重试依赖 IAM `name conflict` 补偿复用同名 `iam_org_id`。因此"首次失败 + 重试成功"是**受支持路径**（重试不会撞 `40002 商户名已存在`）。
+- 非错误出口保持原语义：`tenants` upsert 失败与 `initSystemRoles` 失败仍只 WARN，不改变响应码，也不回滚 `merchants` 行。
+- 前端在非 2xx 后应核对实际结果（列表/详情）再决定是否重试，不得把 5xx 直接当成"未创建"或"已创建"（#3319）。
+
 **IAM 关系角色（#2540 D4，Owner 2026-11-26 裁定）**: 商户管理员绑定商户组织的 **`OWNER`**（唯一权威映射 `toIAMRole("merchant_admin")`，见 10.18.7）。审批确认路径（`ConfirmationSession`，`action_type=merchant_admin`）同样绑定 `OWNER`，不得使用字面量 `"admin"`/`"ADMIN"`：beaconiam 的 `POST /organizations`（建网点）、角色模板定义、命名空间操作用均要求 `PermissionOwner`，绑定 `ADMIN` 会使商户创建者**无法再创建网点**。
 
 #### 12.3.2 商户列表
@@ -8403,7 +8455,7 @@ IAM 侧返回 404 `role not assigned to user`（本来就没分配）视为回�
 ```
 
 **服务端动作**（顺序固定，失败不落本地）:
-1. 本地前置校验：目标必须是本商户 active `merchant_members` 行（否则 `40400`，**不调 IAM**）、不得等于当前所有人（`40002`）、必须有 `users.iam_sub`（`40002`）；
+1. 本地前置校验：目标必须是本商户 active `merchant_members` 行（否则 `40400`，**不调 IAM**）、不得等于当前所有人（`40002`）、**必须已是 `merchant_admin`**（`owner ⇒ admin` 不变量 #3255，否则 `40002`「目标用户必须已是商户管理员」，**不调 IAM**）、必须有 `users.iam_sub`（`40002`）；
 2. IAM `POST /api/v1/organizations/:org_id/transfer-ownership {user_id: <iam_sub>}`（单事务：旧 OWNER→ADMIN、目标→OWNER、audit、perm_version 递增）；
 3. 本地同步（**单事务**）：`merchants.admin_uid = 目标本地 id`、`admin_pending=false`，并把目标 `merchant_members.role` 提升为 `merchant_admin`；任一 `RowsAffected != 1` 或报错 → **整体回滚** 并返回 `500/50000`「IAM 已转让，但本地同步失败…请联系平台人工核对」（禁止 log-only 半同步 + 200）；
 4. 审计由 `auditRouteMap` 表项（`TRANSFER_OWNERSHIP` / `merchant` / `CRITICAL`）自动落 `audit_logs`，handler 不手写审计。
@@ -8424,7 +8476,7 @@ IAM 侧返回 404 `role not assigned to user`（本来就没分配）视为回�
 | HTTP | code | 场景 |
 |------|------|------|
 | 400 | 40001 | `user_id` 缺失或非 UUID |
-| 400 | 40002 | 目标已是当前所有人 / 目标缺少 IAM 账号 / IAM 400（如 `user is already the owner`，文案透传） |
+| 400 | 40002 | 目标已是当前所有人 / **目标不是 `merchant_admin`（`owner ⇒ admin`，#3255）** / 目标缺少 IAM 账号 / IAM 400（如 `user is already the owner`，文案透传） |
 | 403 | 40303 | IAM 403「仅当前所有人可转让所有权」 |
 | 404 | 40400 | 本地未命中：目标不是本商户成员；或 **IAM 结构化业务 404**（`{"error":…}` 信封，如 `target user is not an active member of this organization`，上游原因透传） |
 | 500 | 50015 | **IAM 端点缺失**（上游版本未部署该路由：404 且响应无 `{"error":…}` 信封，判据 `services.IAMEndpointMissing`）；文案固定「身份服务配置异常，请联系平台管理员处理」，**不可重试**、响应不含上游串；处理方式为升级 IAM（#2706） |
@@ -9177,7 +9229,7 @@ IAM 侧返回 404 `role not assigned to user`（本来就没分配）视为回�
 | 50014 | 命名空间主组织配置异常（命名空间主组织数 ≠ 1，持久配置不变量违反；`POST /api/admin/transit-sites` 返回，需平台管理员修数据，**不可重试**） |
 | 50015 | 身份服务配置/权限异常（上游 IAM 401/403/404 或服务端代发请求被上游拒绝；需平台管理员修数据/权限，**不可重试**） |
 
-> **错误码占用说明**：`40912` 已被 #2057（学生证作为第二证件需介绍信）占用，IAM 创建冲突不得复用。
+> **错误码占用说明**：`40912` 原由 #2057（学生证作为第二证件需介绍信）占用；#3162 起该门禁已退役，**不再返回** `40912`（号码仍不复用给 IAM 创建冲突）。
 
 > **#2597 失败分类口径**：配置类失败（持久不变量违反，如命名空间主组织数 ≠ 1）用专用码 + 可行动文案（「…请联系平台管理员处理」），即**配置类失败用专用码 + 可行动文案，禁止写成「请稍后再试」**；瞬时故障（IAM 不可达/超时等）保持 `50000` + 「稍后再试」。计数、组织 id 等内部细节只进服务端日志，不进响应体；前端 `ERROR_CODE_MAP` 必须为专用码登记与后端 `message` **逐字一致**的文案（PC + mobile 两端同串）。
 

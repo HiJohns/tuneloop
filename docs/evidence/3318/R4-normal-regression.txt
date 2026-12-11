@@ -1,0 +1,18 @@
+# build=1.0.576e320e2fac # commit=576e320e2fac02c9ca0974afc779f1da4d412e25 # dirty=false
+# R4 --- PASS: TestCreateMerchant3318_NormalCreateUnchanged (0.82s)
+# R4 PASS
+# R4 ok  	tuneloop-backend/handlers	1.345s
+# R4REGRESSION --- PASS: TestCreateMerchant2819_InviteDefersRoles (0.80s)
+# R4REGRESSION --- PASS: TestCreateMerchant2819_InviteNoMirrorFallsBackToIAMID (0.70s)
+# R4REGRESSION --- PASS: TestCreateMerchant2819_ActiveAdminAssigns (0.70s)
+# R4REGRESSION PASS
+# R4REGRESSION ok  	tuneloop-backend/handlers	2.725s
+# R4 正常创建口径不变；REGRESSION_2819_EXIT = go test -run '^TestCreateMerchant2819' 的退出码
+NORMAL_STATUS=201
+NORMAL_CODE=20100
+NORMAL_ROWS=1
+MIRROR_ROLE_MERCHANT_ADMIN=1
+MIRROR_ROLES_EXACT=1
+MIRROR_STATUS_PENDING=1
+REGRESSION_2819_EXIT=0
+RESULT: PASS

@@ -948,12 +948,13 @@ ssh cadenza
 
 ### 发布策略
 
-- 部署流程为半手动流水线：`git push → build server (opencode) 手动 make release → Seafile → cadenza download.sh`
+- 部署流程为半手动流水线：`git push → 构建机 make release → Seafile → cadenza download.sh`
 - **上传统一走 Seafile 迂回**（tuneloop 与 beaconiam 均如此，不再区分工作时间/非工作时间）：本地 `make release` 内已自动完成 `cp ~/test.zip → upload_to_seafile.sh → ssh cadenza "~/download.sh <pkg>.zip"`，无需手动 scp
 - 生产服的版本快照按时间戳命名（如 `tuneloop_20260703-061912_720fb6c0`）
 - 本地 Windows 开发机不参与部署链路（无 SSH 通道、无 Linux 构建环境）
-- 构建服务器（SSH 别名 `opencode`）是唯一可执行 `make release` 的环境
+- **`make release` 在哪台机器执行由本机守护进程配置决定（opencode #449）**：serve 配置的 `heavy:` 块 —— `local: true`（缺省，本机可跑）/ `local: false` + `remote_host: <ssh 目标>`（转交 heavy 结点）。先 `bash ~/.config/opencode/scripts/heavy-exec.sh --check` 确认位置，不要在任何文档里把某台主机写成唯一构建机
 - `/opt/tuneloop/apps/tuneloop/` 内的 `service`/`www`/`mobile`/`database` 为指向版本快照的软链接
+- **⚠️ deployment 脚本的主机副本需手动同步**：cadenza 实际执行的是 host-local 副本 `/opt/flow/deploy.sh`（预生产 `download.sh` 与生产 `release.sh` 共用同一份），repo 里 `scripts/cadenza/deploy.sh` 的改动**不会自动生效**，必须 `scp` 覆盖并核对两侧 `md5sum` + `wc -l`（#3288 实测主机副本 176 行，缺 #2105 属主块 → 修复静默失效）。运行期目录属主契约（`$TARGET_DIR` / `tmp` / `debug` = `deploy:deploy 755`）与主机纠偏命令见 `docs/ops/cadenza-deploy-runtime-dirs.md`。
 - **严禁**直接在生产服修改代码或运行 `go build`。所有变更必须先通过 Git → 构建打包 → 生产部署流程。
 - **⚠️ 结构变化必须伴随迁移逻辑**（教训：#483 wx_user_bindings 新增表未迁移旧 `users.wx_openid` → 生产所有旧绑定用户微信登录 `wx_user_not_found`）。判断标准：合并前 `git diff` 涉及任何表/字段（含 AutoMigrate 模型、SQL 迁移、结构相关 DDL）时，必须同时提供迁移/回填方案，并在预生产执行 + 幂等重启验证。完整发布检查见 `docs/release-checklist.md`。
 - **⚠️ 模型变更必须配 migration + 启动校验兜底**（#1716/#1715 教训）：新增/修改 `backend/models/*.go` 的持久化模型时，必须同步提供对应 migration SQL（up/down）；启动时 `validateDatabaseSchema` 会校验**全部持久化模型表存在**（缺失即 FATAL 拒绝启动），模型表必须加入 `modelsToValidate` 清单（非豁免模型）。豁免模型（无表/废弃）仅限 `confirmation_sessions` / `labels` / `damage_assessments`。对齐 opencode `/review` 的 `db-migration-check`（M1 迁移存在 / M2 启动执行 fail-fast / M3 校验覆盖 / M4 预生产验证）。
@@ -2083,7 +2084,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 | 移动端页面 (frontend-mobile/src) | 页面渲染冒烟：构建通过 ≠ 页面可打开 | `cd frontend-mobile && npm run smoke` |
 | Go (后端) | 编译通过 | `go build ./...` |
 | Go 单 Issue 验收 | **定向测试**（受影响包/符号）+ 编译冒烟；**不再逐 Issue 跑全量** | `go test ./<pkg> -run '<affected>' -count=1` + `go test ./... -run '^$' -count=1`（≈2–3 分钟） |
-| 批次验收（每个批次一次） | **全量** `go build ./... && go test ./...`，产物供各 Issue 计划引用 | `bash scripts/batch-gate.sh --batch <id>` |
+| 批次验收（每个批次一次） | **全量**（唯一入口 `scripts/gate.sh`，固定包串行 `-p 1`），产物供各 Issue 计划引用 | `bash scripts/batch-gate.sh --batch <id>`（默认委托 `bash scripts/gate.sh`） |
 | **预生产发布后（每次 `make release` / 部署）** | 发布冒烟：版本/路由/鉴权/页面渲染 | `ssh cadenza "bash -s" < scripts/prerelease-smoke/api-smoke.sh`；`node scripts/prerelease-smoke/smoke.mjs`（详规见 `scripts/prerelease-smoke/README.md`） |
 
 > **#2651 吞吐规则（Owner 2026-11-26）**：逐 Issue 跑全量（且 `pre-ready` P5 还要跑 baseline 第二遍）实测 10–30 分钟/单，是吞吐瓶颈。改为：
@@ -2091,6 +2092,7 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 > 2. 一批合并到集成分支后跑一次 `bash scripts/batch-gate.sh`，产出 `docs/evidence/batch/<id>/full-gate.txt`；
 > 3. 计划里用 `### Batch Gate Reference`（`source/source_tree/result/timeout/marker: BATCH_GATE_REF_OK`）引用它，`pre-ready` 的 P15 校验该引用、**P5 直接采信不再重跑**；
 > 4. 批次 gate 失败 → 该批次所有 Issue 暂停 ready/合并，失败修复后重跑。
+> 5. **全量命令只有一处定义**：`scripts/gate.sh`（`go build ./...` + `go test ./... -count=1 -timeout 30m -p 1`）。并行度固定包串行（handlers DROP 自己的 run 库、services/database 连同一库名，包级并行会互相 FORCE 断开 / 清表，见 #3315）；禁止在计划或脚本里另写一份 `-p`；`pre-ready` 的 P5 以 `--full-gate-cmd 'bash scripts/gate.sh'` 调用。
 
 ### 验证原则
 
@@ -2100,6 +2102,33 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 - **预生产发布后**：必跑 `scripts/prerelease-smoke/`（API + 页面渲染）。判定只看 `RESULT: PASS` 与 `PASS=n FAIL=0`；`SKIP:playwright-missing` / `SKIP:chromium-missing`（exit 78）**不得**当作 PASS 或 FAIL。该冒烟 API 全 stub / 无账号，**不覆盖业务正确性**（下单金额、支付回调、库存扣减、weapp 真机仍需人工）。
 - **Both**：同时涉及前后端的修改，两组验证都要做。
 - 验证结果必须写入 Work Summary Comment。
+
+---
+
+## 🧪 测试夹具契约（新增/修改测试，强制）
+
+> 来源：#3316 / #2271 / #2264。目的：所有测试经**统一入口**访问测试库，禁止自建连接与局部 DDL，避免测试顺序耦合，以及将来改测试库生命周期（分片 / 并行 / 隔离）时的例外点。
+
+**契约（对新增/修改的 `backend/handlers/*_test.go` 生效）**
+
+1. **统一句柄**：数据访问必须经 `testfixtures.GetTestDB(t)` / `SetupTestDB(t)` / `ResetTestDB(t)`（或 `testutil.SetDB(t, db)`）；**禁止**测试内 `gorm.Open(...)` / `sql.Open(...)`。确实要验证 DSN/连接层时，在文件内写注释标记 `fixture-guard:allow-conn`。
+2. **禁止局部 DDL / 清表**：不得 `Migrator().DropTable` / `CreateTable` / `TRUNCATE`；清库用 `ResetTestDB`，缺结构时扩展 `testfixtures`。
+3. **命名与清理**：新建业务夹具命名 `seed*` / `setup*`，签名 `(*testing.T, *gorm.DB)`，清理一律 `t.Cleanup`。
+4. **自包含**：用例不得依赖其他测试或其他包留下的数据（#2264）。
+
+**守卫**：`bash scripts/check-test-fixtures.sh`（默认扫 `backend/handlers/*_test.go`；`--root <dir>` 指向任意夹具树，`--list` 打印扫描根与清单）。输出 `SCANNED= / GRANDFATHER= / CONN= / DDL= / TRUNCATE= / VIOLATIONS=` 与 `VIOLATION:<rule>:<file>`，违规 exit 1；`fixture-guard:allow` 标记与 grandfather 清单放行。
+
+**grandfather（契约生效前存量，禁止新增条目）**
+
+| 规则 | 文件 |
+|---|---|
+| conn | `handlers/error_copy_2771_test.go`、`handlers/instrument_import_test.go`、`handlers/instrument_update_test.go`、`handlers/user_staff_direct_2904_test.go` |
+| truncate | `handlers/iam_orphan_ledger_2773_test.go`、`handlers/promo_override_1863_test.go` |
+| ddl | `handlers/pc_idle_2456_test.go` |
+
+> 这 7 个文件在契约生效前已存在：本单不修改、也不作为后续改造的阻塞项；日后修改它们时应顺带迁移到契约写法。新增条目会让守卫的 `GRANDFATHER` 计数偏离 7，审计判红。
+
+**已知限制**：该守卫目前**无自动调用点**（#2271 起即如此），由人工或计划内步骤执行；接入 `pre-ready` / Makefile 属另立单。
 
 ---
 

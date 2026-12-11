@@ -57,10 +57,8 @@ func (h *UserManagementHandler) List(c *gin.Context) {
 		q = q.Where("nickname ILIKE ? OR name ILIKE ? OR username ILIKE ? OR phone ILIKE ?",
 			like, like, like, like)
 	}
-	// #2435: 有第二证件照片但类型未定的账号（PC 筛选/巡检口径）。
-	if c.Query("second_doc_type") == "unset" {
-		q = q.Where("COALESCE(id_photo_other, '') <> '' AND COALESCE(id_photo_other_type, '') = ''")
-	}
+	// #3162: 第二证件类型退役 —— `?second_doc_type` 筛选（原 #2435「有照片·类型未定」）
+	// 一并删除；参数仍可传入但被忽略，列表按其它条件返回。
 	// #2064: 账户管理筛选（全部/顾客/员工+管理员）——员工判定 = 存在任一成员身份
 	// #2747：商户行的影子角色（member / site_member / site_admin）不算员工，
 	// 与人员管理共用同一白名单（services.DirectMerchantRoles）。

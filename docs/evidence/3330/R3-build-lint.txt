@@ -1,0 +1,34 @@
+# build=1.0.f712c87956c4 # commit=f712c87956c43a2126a581a385d05522bcb6ef18 # dirty=false
+GENERATED_AT_HEAD=f712c87956c43a2126a581a385d05522bcb6ef18
+# --- cd frontend-pc && npm run build (exit=0) ---
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 4121 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-zMRgzDly.css     38.22 kB │ gzip:   7.11 kB
+dist/assets/index-7I7z8hb6.js   2,664.14 kB │ gzip: 823.54 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 7.88s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797001995792 hold_ms=8127
+BUILD_EXIT=0
+# eslint exit=0 files=src/utils/operationOutcome.js src/pages/MerchantManagement.jsx 
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797001995901 wait_ms=62
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=62
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797001996311 hold_ms=410
+ESLINT_NO_UNDEF=0
+ESLINT_FILES=2
+EXPECT:BUILD_EXIT=0 OK
+EXPECT:ESLINT_NO_UNDEF=0 OK
+EXPECT:ESLINT_FILES=2 OK
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

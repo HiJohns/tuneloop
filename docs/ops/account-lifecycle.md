@@ -94,7 +94,7 @@ sequenceDiagram
 - **IAM 侧只有一次写**：`PUT /api/v1/users/:id` 同时写入终态、解绑微信绑定（空 `wx_openid`）、轮换密码（触发 `token_version` 自增）。**不使用** `DELETE /api/v1/users/:id`：该 handler（`DeactivateUser`）会把状态覆盖成 `inactive + mark_deleted`（即 `reactivateMarkedDeletedUser` 的复活组合），且 tuneloop 的 client token 无 functional roles，调用恒 403。写后必须 `GET /api/v1/users/:id` 复核 `status='deleted'`。
 - **旧 token 立即失效**：随机密码轮换使 IAM `token_version` 自增 → 旧 access token 变 `40107`、refresh 变 `token revoked`；同时 `middleware.enforceSubjectValidity` 每个请求向 IAM 取 `status`/`token_version`，非 `active` → `40106`。随机密码只用于这一次调用，**不落日志、不入审计、不进响应**。
 - **微信解绑**：空 `wx_openid` 是文档化的解绑形态，清空 `wx_user_bindings` 全部绑定行。解绑而非改索引，是为了避免已注销账户出现在微信登录的「切换身份」列表里。
-- **核身批次作废**：该用户 `status='pending'` 的 `face_capture_batches` 置 `rejected` + `reject_reason='账号已注销'`（复用既有 rejected 语义，不新增枚举），同时释放 `uq_face_capture_batches_user_pending` 部分唯一索引；`approved` 行保持原样。
+- **核身批次作废**：该用户 `status='pending'` 的 `face_capture_batches` 置 `rejected` + `reject_reason='账号已注销'`（复用既有 rejected 语义，不新增枚举），同时释放 `uq_face_capture_batches_user_kind_pending`（`(user_id, kind) WHERE status='pending'`，#3328）部分唯一索引；`approved` 行保持原样。仍按「全部 kind 一并作废」处理的入口不止注销：管理员驳回证件（`backend/handlers/user_management_idcard.go`）与身份信息变更（`backend/handlers/user_staff.go`）同样作废该用户全部 pending；#3328 只把人脸重提收窄为 `kind != 'second_doc'` 的 pending。
 - **失败语义（不静默）**：IAM 拒绝终止（`403`/`404`，如账户没有任何活跃组织关系）→ `409` + `40924` + `audit_logs.action='SELF_CANCEL_IAM_FORBIDDEN'`，本地零变更（不可重试，需人工）；其他 IAM 失败或写后复核未达终态 → `502` + `SELF_CANCEL_IAM_FAILED`，本地零变更（可重试）；IAM 已终止但本地事务失败（含 `RowsAffected != 1`）→ `500` + 事务外 `SELF_CANCEL_LOCAL_WRITE_FAILED`。
 - **重新注册前置**：tuneloop 侧不再把已注销账户当作可复用账户——`services.scanUserConflicts` 跳过 `inactive`/`deleted`（员工 create-or-get 会新建账号），`findLocalUserForSync` 只匹配存活行（同步不会把已注销的本地行「复活」）。端到端「同手机/邮箱/用户名重新注册成功」依赖 IAM `CreateUser` 唯一性收口（HiJohns/beaconiam#530）。
 - **阻断条件**：进行中订单（11 个状态，见 api.md §2.4.2）与未结清账单（欠款 `order_payment_records` + 待退 `settlements`）任一存在 → 409，且**零写入**。
@@ -107,25 +107,34 @@ sequenceDiagram
 
 ## 邀请加入与 P3 自注册建号（#2114）
 
+> **v2 口径（#3122）**：权威用例见 [`docs/cases/member-invitation-v2.md`](../cases/member-invitation-v2.md)。本节“P3 被邀请人接受时自注册建号”是旧口径；v2 改为未注册用户在**商户审批通过时**由 tuneloop 调 IAM 建号（优先 IAM 邀请邮件设密码 / 或密码模式），邀请模式只对已注册用户。
+
 > 各级管各级：网点管理员不能直接创建/挂接非本商户成员；须经商户管理员审批后由**被邀请人本人**接受时建号（一人一号，禁止管理员代挂）。领域契约见 [organization.md](../cases/organization.md) O-02/O-04/O-05。
 
-### 三条加入链路
+### 三条加入链路（v2）
 
-| 链路 | 场景 | 结果 |
-|------|------|------|
-| **P1** | 目标已是本商户成员 | 网点管理员直接 `bind(C, role)`（beaconiam#491 bind 改角色），本地 `site_members`，通知本人 |
-| **P2** | 已注册、非本商户成员 | 网点管理员提交申请（`40311 need_apply` → `POST /sites/:id/members/apply`）→ 商户管理员审批 → 发邀请 → 本人接受 |
-| **P3** | 未注册 | 同上；`invitee_identifier` 存手机/邮箱；**本人接受时自注册建号** |
+| 链路 | 场景 | v2 结果 |
+|------|------|---------|
+| **P1** | 目标已是本商户成员 | 网点管理员直接 `bind(C, role)`，本地 `site_members`，通知本人 |
+| **P2** | 已注册、非本商户成员 | 网点管理员 lookup → invite 申请；默认商户审批 → `pending` → 本人接受 → 绑定；有 `member:add` 可免审批 |
+| **P3** | 未注册 | create 申请；默认商户审批 → **审批通过时** tuneloop 调 IAM 建号（优先邀请邮件设密码 / 或密码模式）→ `pending_activation` → 用户激活；**不再接受时自注册** |
 
-### P3 接受时建号与关系建立
+### create（P3）审批通过后的建号
 
-1. 被邀请人在移动端「我的 → 系统消息」点接受（`POST /api/user/invitations/:id/accept`，`userOptionalAuth`）
-2. 若尚未注册：按邀请的 `invitee_identifier`（手机/邮箱）自注册建号（微信优先）→ IAM `users` + 根组织 `member` 关系（A:member）
-3. 建立商户关系 `bind(B, member)`（A 关系由级联保障）
-4. 建立网点关系 `bind(C, role)` + `AssignRoleTemplate`（防止 #2032「有绑定无职能角色」缺口）
-5. 置邀请 `accepted` + 通知网点管理员
+1. 商户管理员 `approve` → tuneloop 调 IAM `CreateUser`：
+   - 有邮箱且选择邀请邮件：无密码、`skip_activation=false`、`send_notification_email=true` → IAM 发 `/confirm` 链接；
+   - 密码模式：`skip_activation=true` + 初始密码 + `force_password_change`；
+2. 本地 `users`（`iam_sub`）+ 组织绑定（A:member / B:member / C:{role}）+ `site_members` 落库；
+3. 邀请邮件模式：用户点链接设置密码 → IAM `user.activated` 回调 → 状态 `accepted`；密码模式：建号完成即 `accepted`；
+4. 失败不标记完成；IAM 建号成功但本地失败 → 补偿/孤儿记录，禁止静默。
 
-### 完整性要求（P3 建号后须满足）
+### invite（P2）接受时只绑定
+
+1. 用户在移动端「我的 → 系统消息」接受（`POST /api/user/invitations/:id/accept`）；
+2. 不创建 IAM 用户；`BindUserToOrganization` + `AssignRoleTemplate`（必须用服务身份，见 #3066）+ 本地 `site_members`；
+3. 置邀请 `accepted` + 通知网点管理员；失败不标记完成，重试幂等。
+
+### 完整性要求
 
 - [ ] IAM `users` 有记录；`user_org_relations` 含 A:member / B:member / C:{role} 三段（member 为零权限枚举角色）
 - [ ] 本地 `users`（`iam_sub` 一致）+ `site_members`（网点关联）落库

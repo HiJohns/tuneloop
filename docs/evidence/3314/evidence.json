@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "issue": 3314,
+  "build": "1.0.02a73c69b33d",
+  "commit": "02a73c69b33de485098bb81332f4d37acd7cfe67",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3314.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3314/R1-status-derive.txt"
+      ],
+      "assert": "D1_SECOND_DOC_PENDING=1 D2_SECOND_DOC_REJECTED=1 D3_FACE_PENDING_WINS=1 D4_FACE_REJECTED_WINS=1 D5_LEGACY_EMPTY_KIND=1",
+      "actual": "D1_SECOND_DOC_PENDING=1 D2_SECOND_DOC_REJECTED=1 D3_FACE_PENDING_WINS=1 D4_FACE_REJECTED_WINS=1 D5_LEGACY_EMPTY_KIND=1（仅 second_doc pending/rejected → uploaded；人脸 pending/rejected 胜出；kind='' 仍按人脸批次处理）",
+      "expected": "同左",
+      "negative": "任一为 0（second_doc 仍派生 pending_review/rejected，或人脸批次被误排除）即 FAIL",
+      "negative_result": "未命中：5 个 D* 均 1。红样本（临时回退 kind 谓词）实测 D1 expected=uploaded actual=pending_review → 判据有鉴别力（日志 tmp/red-3314-backend-raw.txt，未入库）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3314.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3314/R2-bulk-preload.txt"
+      ],
+      "assert": "B1_EXCLUDE_SECOND_DOC=1 B2_NEWEST_FACE_BATCH=1 B3_LEGACY_EMPTY_INCLUDED=1 B4_BULK_PARITY=1",
+      "actual": "B1_EXCLUDE_SECOND_DOC=1 B2_NEWEST_FACE_BATCH=1 B3_LEGACY_EMPTY_INCLUDED=1 B4_BULK_PARITY=1（A 无条目；B=approved；C=pending；D=pending；bulk 与单条逐人一致；空 userIDs 返回空映射）",
+      "expected": "同左",
+      "negative": "B1 为 0（第二证件批次仍进映射）或 B4 为 0（批量与单条口径分叉）即 FAIL",
+      "negative_result": "未命中：B1/B4 均 1。红样本实测「A 只有 second_doc 批次，映射里不应出现」失败（Should be false）→ 第二证件批次确实会污染映射",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3314.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3314/R3-order-gate-message.txt"
+      ],
+      "assert": "G1_SECOND_DOC_ONLY_CODE=40310 G2_SECOND_DOC_ONLY_MSG_BASE=1 G3_FACE_PENDING_MSG_REVIEW=1",
+      "actual": "G1_SECOND_DOC_ONLY_CODE=40310 G2_SECOND_DOC_ONLY_MSG_BASE=1 G3_FACE_PENDING_MSG_REVIEW=1（第二证件待审=基础文案；人脸待审=审核中文案）",
+      "expected": "同左",
+      "negative": "G2 为 0（第二证件待审仍报「审核中」）或 G3 为 0（人脸待审不再报「审核中」，#2202 回归）即 FAIL",
+      "negative_result": "未命中：G2/G3 均 1。红样本实测文案 expected=请先上传身份证照片并完成实名认证（平台审核通过后）再下单 actual=实名认证审核中，请等待审核通过后再下单 → 正是 Issue 报告的误报",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3314.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3314/R4-status-endpoint.txt"
+      ],
+      "assert": "S1_SECOND_DOC_ONLY_STATUS=1 S2_SECOND_DOC_ONLY_NO_BATCH=1 S3_FACE_PENDING_STATUS=1 S4_FACE_PENDING_BATCH_PRESENT=1",
+      "actual": "S1_SECOND_DOC_ONLY_STATUS=1 S2_SECOND_DOC_ONLY_NO_BATCH=1 S3_FACE_PENDING_STATUS=1 S4_FACE_PENDING_BATCH_PRESENT=1（仅有第二证件批次时 id_verify_status=uploaded 且无 latest_batch）",
+      "expected": "同左",
+      "negative": "S2 为 0（无脸批次仍返回 latest_batch）或 S4 为 0（有脸批次却缺 latest_batch）即 FAIL",
+      "negative_result": "未命中：S2/S4 均 1。红样本实测 id_verify_status expected=uploaded actual=pending_review（且返回 latest_batch）→ 端点泄漏第二证件批次",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3314.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3314/R5-status-bar-blocks.txt"
+      ],
+      "assert": "L1_BLOCK_ALL_STATES=1 L2_STATES_COVERED=5 L3_INLINE_NEGATIVE=1",
+      "actual": "L1_BLOCK_ALL_STATES=1 L2_STATES_COVERED=5 L3_INLINE_NEGATIVE=1（weapp 5 形态 + H5 pending_review 的每个 <span> computed display=block；裸 inline span 不是 block）",
+      "expected": "同左",
+      "negative": "L1 为 0（仍有 inline <Text>）或 L2 小于 5（漏测状态）或 L3 为 0（断言无鉴别力）即 FAIL",
+      "negative_result": "未命中：L3=1（裸 inline span 的 computed display 不是 block，断言可判）。红样本（剥离 renderStatusBar 的 display:block）R5 报 12 个 inline offender 而失败 → 断言有鉴别力（日志 tmp/red-3314-frontend.txt，未入库）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3314.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3314/R6-uploaded-entry.txt"
+      ],
+      "assert": "E1_UPLOADED_SHUTTER=1 E2_UPLOADED_NO_STATUS_BAR=1 E3_PENDING_NO_SHUTTER=1",
+      "actual": "E1_UPLOADED_SHUTTER=1 E2_UPLOADED_NO_STATUS_BAR=1 E3_PENDING_NO_SHUTTER=1（uploaded 出现快门「拍照」且无状态条；pending_review 有状态条且无快门）",
+      "expected": "同左",
+      "negative": "E1 为 0（uploaded 无可见可点采集控件）或 E3 为 0（pending_review 仍渲染快门，未审核用户被放行采集）即 FAIL",
+      "negative_result": "未命中：E1/E2/E3 均 1。pending_review 下无快门与 manual-channel 容器（未审核不得放行采集）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3314.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3314/R7-docs.txt"
+      ],
+      "assert": "DOC_API_3314=1 DOC_CASES_3314=1 DOC_SECOND_DOC_EXCLUSION=1",
+      "actual": "DOC_API_3314=1 DOC_CASES_3314=1 DOC_SECOND_DOC_EXCLUSION=1（api.md 命中 3314 与 second_doc；id-photos.md 命中 3314 与「不参与本表派生」）",
+      "expected": "同左",
+      "negative": "任一为 0（文档未同步，Core Update 未落地）即 FAIL",
+      "negative_result": "未命中：三个 DOC token 均 1（修复前 api.md/id-photos.md 无 #3314 说明 → 计数 0）",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3314.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3314/R8-build-lint.txt"
+      ],
+      "assert": "BUILD_EXIT=0 ESLINT_UNDEF=0",
+      "actual": "BUILD_EXIT=0 ESLINT_UNDEF=0（go build ./... exit 0；ESLint src/pages/FaceVerify.jsx 0 error / 50 存量 i18n warning，no-undef 0）",
+      "expected": "同左",
+      "negative": "BUILD_EXIT 非 0 或 ESLINT_UNDEF 非 0 即 FAIL",
+      "negative_result": "未命中：BUILD_EXIT=0 且 ESLINT_UNDEF=0（ESLint 若给出 no-undef 或工具链 rc>1 则计数非 0 / -1 判红）",
+      "pass": true
+    }
+  ]
+}

@@ -86,6 +86,8 @@ steps:
 - IAM namespace 已激活，OAuth app 已注册
 - beaconiam 侧已配置 `registration_redirect_url` 指向 tuneloop H5 注册页
 
+> **与员工建号的边界（v2 #3122）**：本页是**顾客自注册**（`POST /api/auth/register`）。员工账号不走这里——由网点管理员在 PC「添加成员」提交 create 申请，商户管理员审批通过后调 IAM 建号（有邮箱默认 **IAM 邀请邮件**，用户点链接在 IAM `/setup-password` 设密码），见 [`member-invitation-v2.md`](./member-invitation-v2.md)。同一手机号已注册为顾客时，员工侧走 invite 复用该账户，不新建。
+
 ## 流程
 1. IAM 登录页底部显示「没有账号？注册」链接 → 跳转 `/register`
 2. 用户填写注册信息（姓名、手机号必填；昵称 = 微信昵称可编辑，#1638 去用户名）→ 提交 `POST /api/auth/register`
@@ -115,7 +117,7 @@ steps:
 | 推荐系统 | ✅（ref 参数） | ✅（ref 参数 + scene） |
 | 头像上传 | ✅（自定义文件选择器） | ✅（微信原生选择器） |
 | 身份证上传 | ✅（H5 文件选择器） | ❌（待补） |
-| 收货地址 | ✅ | ✅（P-01 已覆盖） |
+| 收货地址 | ✅ 注册成功后独立 `POST /api/user/addresses`（失败弹窗提示，不阻断注册，#3313） | ✅ P-01 覆盖；#3313 起由支付回调建户事务内落 `user_addresses`（失败仅审计，不阻断建户） |
 
 > **注意**：H5 注册保留 `PostRegister` 直接建户的现状（H5 无微信支付会员费强制流程）。两阶段会话制仅 weapp 端（见 `docs/cases/account-select.md` P-05）。
 

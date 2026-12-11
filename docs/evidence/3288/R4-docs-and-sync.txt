@@ -1,0 +1,14 @@
+# build=1.0.1b4945aca223 # commit=1b4945aca223c9a7c1803784a17f440d6031d2d3 # dirty=false
+# #3288 R4 — 文档契约（docs/ops/cadenza-deploy-runtime-dirs.md，二级标题必须恰好 5 节）+ AGENTS.md 指针
+# 必须包含纠偏命令 --runtime-dirs-only、主机副本 /opt/flow/deploy.sh 同步、属主 deploy:deploy
+R4_DOC_SECTIONS=5
+R4_DOC_REPAIR_CMD=1
+R4_DOC_HOST_SYNC=1
+R4_DOC_OWNER_CONTRACT=1
+R4_AGENTS_POINTER=1
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

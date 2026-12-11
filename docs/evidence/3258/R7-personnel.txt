@@ -1,7 +1,7 @@
-# build=1.0.1a3f61b7dedb # commit=1a3f61b7dedbf861c8f343778158f4f6f99c1fcf # dirty=false
-# R7 --- PASS: TestPersonnelFiltersInactiveTechnician3258 (0.82s)
+# build=1.0.d79d39ba93f4 # commit=d79d39ba93f4a1101ea06ccc018f6a0f1c624321 # dirty=false
+# R7 --- PASS: TestPersonnelFiltersInactiveTechnician3258 (0.86s)
 # R7 PASS
-# R7 ok  	tuneloop-backend/handlers	1.349s
+# R7 ok  	tuneloop-backend/handlers	1.493s
 PERSONNEL_ACTIVE_TECH_ROWS=1
 PERSONNEL_INACTIVE_TECH_ROWS=0
 PERSONNEL_ACTIVE_IS_TECHNICIAN=1

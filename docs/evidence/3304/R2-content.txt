@@ -1,0 +1,17 @@
+# build=1.0.3df4ea454eba # commit=3df4ea454ebac4e7bccf9d5fa8ad266c46fc87e5 # dirty=false
+new_files_present=5/5
+template_sections=7/7
+checklist_s34=1 checklist_s40=1 checklist_s5=1
+gitignore_negations=5
+R2_NEW_FILES=5
+R2_TEMPLATE_SECTIONS=7
+R2_CHECKLIST_S34=1
+R2_CHECKLIST_S40=1
+R2_CHECKLIST_S5=1
+R2_GITIGNORE_NEGATIONS=5
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

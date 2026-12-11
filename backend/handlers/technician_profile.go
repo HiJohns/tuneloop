@@ -193,6 +193,31 @@ func grantTechnicianCapabilityByToken(token, iamSub, orgID string) (bool, error)
 	return !had, nil
 }
 
+// compensateTechnicianStatusWrite 反向补偿 SetStatus 已成功执行的 IAM 能力写入。
+//
+// 两条方向（#3258 D-3 第三条失败语义 / audit Round 2 Bug 1）：
+//   - 目标 `inactive`（已回收能力）→ 恢复追加；
+//   - 目标 `active`（已追加能力）→ 恢复回收。
+//
+// hadCapability 是写入前 `HasFunctionalRole` 的读取结果，也是**补偿边界**：本次写入
+// 没有改变能力集合时（此前已具备 → active 追加是合并 no-op；此前不具备 → inactive
+// 删除是幂等 no-op）既不需要也不得补偿，否则会改掉用户原本的能力状态。
+//
+// 返回 nil 表示补偿成功或不需补偿；非 nil 表示补偿失败 —— 调用方必须按 CRITICAL
+// 记录并仍返回 500（禁止静默吞错）。
+func compensateTechnicianStatusWrite(token, iamSub, orgID, targetStatus string, hadCapability bool) error {
+	if targetStatus == "inactive" {
+		if !hadCapability {
+			return nil
+		}
+		return services.AssignFunctionalRolesWithToken(token, iamSub, orgID, []string{services.RoleRepairTechnician})
+	}
+	if hadCapability {
+		return nil
+	}
+	return services.RemoveFunctionalRoleWithToken(token, iamSub, orgID, services.RoleRepairTechnician)
+}
+
 // grantTechnicianCapabilityByService 同 grantTechnicianCapabilityByToken，但走服务身份
 // （邀请接受链路：受邀人本人 token 无 AssignRoles 权限，见 beaconiam#526）。
 func grantTechnicianCapabilityByService(iamSub, orgID string) (bool, error) {
@@ -379,6 +404,15 @@ func (h *TechnicianProfileHandler) SetStatus(c *gin.Context) {
 		return
 	}
 	callerToken := services.ExtractUserToken(c)
+	// #3258 D-3（audit Round 2 Bug 1）：写入前先读「目标能力此前是否已具备」——
+	// 这是**失败补偿的边界**（与 Create / bindInvitee 同构）。读失败 → fail-closed，
+	// 不开始写入（否则本地失败时无法判断该不该反向补偿）。
+	hadCapability, err := services.HasFunctionalRole(targetUser.IAMSub, p.TenantID, services.RoleRepairTechnician)
+	if err != nil {
+		log.Printf("[TechnicianProfile.SetStatus] read functional role failed user=%s org=%s: %v", targetUser.IAMSub, p.TenantID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "读取维修师权限失败，请稍后重试"})
+		return
+	}
 	if body.Status == "inactive" {
 		if err := services.RemoveFunctionalRoleWithToken(callerToken, targetUser.IAMSub, p.TenantID, services.RoleRepairTechnician); err != nil {
 			log.Printf("[TechnicianProfile.SetStatus] remove functional role failed user=%s org=%s: %v", targetUser.IAMSub, p.TenantID, err)
@@ -402,7 +436,16 @@ func (h *TechnicianProfileHandler) SetStatus(c *gin.Context) {
 		return reconcileUserCache(tx, p.UserID)
 	}); err != nil {
 		log.Printf("[TechnicianProfile.SetStatus] local update failed profile=%s: %v", p.ID, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to update status"})
+		// #3258 D-3 第三条失败语义（audit Round 2 Bug 1）：本地写失败 → 反向补偿本次
+		// 已执行的 IAM 变更并返回 500，不留「本地未变、IAM 已变」的半态（与
+		// Create / bindInvitee 三条链路一致）。补偿失败必须 CRITICAL 显式记录。
+		if compErr := compensateTechnicianStatusWrite(callerToken, targetUser.IAMSub, p.TenantID, body.Status, hadCapability); compErr != nil {
+			log.Printf("CRITICAL: [TechnicianProfile.SetStatus] IAM compensation failed user=%s org=%s status=%s: %v", targetUser.IAMSub, p.TenantID, body.Status, compErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "本地状态更新失败且 IAM 回滚失败，请联系管理员"})
+			return
+		}
+		log.Printf("[TechnicianProfile.SetStatus] IAM compensation ok user=%s org=%s status=%s had_capability=%t", targetUser.IAMSub, p.TenantID, body.Status, hadCapability)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "本地状态更新失败，已回滚 IAM 能力，请稍后重试"})
 		return
 	}
 	writeTechProfileAudit(ctx, db, "set_technician_profile_status", p.ID, map[string]interface{}{"event": "set_status", "status": body.Status})

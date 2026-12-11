@@ -45,7 +45,6 @@ export default function UserManagement() {
   const [search, setSearch] = useState('')
   // #2064: 账户管理筛选（all/customer/staff）
   const [personnelType, setPersonnelType] = useState('all')
-  const [secondDocType, setSecondDocType] = useState('all')
   const [loading, setLoading] = useState(false)
   const [detailVisible, setDetailVisible] = useState(false)
   const [current, setCurrent] = useState(null)
@@ -77,12 +76,11 @@ export default function UserManagement() {
   // Module 2: face batches (read-only, review via face-review queue #1813)
   const [batches, setBatches] = useState([])
 
-  const fetchList = async (p = page, ps = pageSize, s = search, pt = personnelType, sdt = secondDocType) => {
+  const fetchList = async (p = page, ps = pageSize, s = search, pt = personnelType) => {
     setLoading(true)
     try {
       const params = { page: p, pageSize: ps, search: s }
       if (pt && pt !== 'all') params.personnel_type = pt
-      if (sdt === 'unset') params.second_doc_type = 'unset'
       const resp = await api.get('/admin/user-management', { params })
       if (resp?.code === 20000) {
         setList(resp.data.list || [])
@@ -439,15 +437,6 @@ export default function UserManagement() {
           buttonStyle="solid"
           options={[ { label: '全部', value: 'all' }, { label: '顾客', value: 'customer' }, { label: '员工+管理员', value: 'staff' } ]}
         />
-        <Select
-          value={secondDocType}
-          style={{ width: 210 }}
-          onChange={(v) => { setSecondDocType(v); setPage(1); fetchList(1, pageSize, search, personnelType, v) }}
-          options={[
-            { label: '第二证件：全部', value: 'all' },
-            { label: '有照片·类型未定', value: 'unset' },
-          ]}
-        />
         <Input.Search
           placeholder="搜索 昵称/电话/微信号"
           allowClear
@@ -519,8 +508,9 @@ export default function UserManagement() {
               </div>
             </Form.Item>
           )}
+          {/* #3162: 类型已退役 —— 仅历史值有值时追加中文类型（只读） */}
           {detail && current && !isStaffUser && idPhotos.other && (
-            <Form.Item label={`其他证件照片${idPhotos.otherType ? `（${SECOND_DOC_LABELS[idPhotos.otherType] || idPhotos.otherType}）` : '（类型未定：待审核，用户可自报，审核员可修正）'}`}>
+            <Form.Item label={`其他证件照片${idPhotos.otherType ? `（${SECOND_DOC_LABELS[idPhotos.otherType] || idPhotos.otherType}）` : ''}`}>
               <div style={{ display: 'flex', gap: 24 }}>
                 <IdPhotoDisplay
                   side="other"

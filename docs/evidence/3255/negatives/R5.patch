@@ -1,0 +1,13 @@
+diff --git a/docs/spec/api/api.md b/docs/spec/api/api.md
+index 0421fdc24..66fb4117d 100644
+--- a/docs/spec/api/api.md
++++ b/docs/spec/api/api.md
+@@ -8336,7 +8336,7 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
+ ```
+ 
+ **服务端动作**（顺序固定，失败不落本地）:
+-1. 本地前置校验：目标必须是本商户 active `merchant_members` 行（否则 `40400`，**不调 IAM**）、不得等于当前所有人（`40002`）、**必须已是 `merchant_admin`**（`owner ⇒ admin` 不变量 #3255，否则 `40002`「目标用户必须已是商户管理员」，**不调 IAM**）、必须有 `users.iam_sub`（`40002`）；
++1. 本地前置校验：目标必须是本商户 active `merchant_members` 行（否则 `40400`，**不调 IAM**）、不得等于当前所有人（`40002`）、必须有 `users.iam_sub`（`40002`）；
+ 2. IAM `POST /api/v1/organizations/:org_id/transfer-ownership {user_id: <iam_sub>}`（单事务：旧 OWNER→ADMIN、目标→OWNER、audit、perm_version 递增）；
+ 3. 本地同步（**单事务**）：`merchants.admin_uid = 目标本地 id`、`admin_pending=false`，并把目标 `merchant_members.role` 提升为 `merchant_admin`；任一 `RowsAffected != 1` 或报错 → **整体回滚** 并返回 `500/50000`「IAM 已转让，但本地同步失败…请联系平台人工核对」（禁止 log-only 半同步 + 200）；
+ 4. 审计由 `auditRouteMap` 表项（`TRANSFER_OWNERSHIP` / `merchant` / `CRITICAL`）自动落 `audit_logs`，handler 不手写审计。

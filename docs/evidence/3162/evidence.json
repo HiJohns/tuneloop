@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "issue": 3162,
+  "build": "1.0.cbaee4de7be4",
+  "commit": "cbaee4de7be4e1975a0c3a3ee45565e7be5438c8",
+  "dirty": false,
+  "plan_sha256": "ec1d3e7fa25ca387a673f9f00efddd1df2c459650f3af839b9fb32aab6b4f5cd",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "frontend-diag.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3162.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3162/R1-upload-contract.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）",
+      "actual": "UPLOAD_NO_TYPE_CODE=20000 UPLOAD_NO_TYPE_DB_NULL=1 UPLOAD_STUDENT_NO_LETTER_CODE=20000 UPLOAD_NO_INTRO_REASON=0 UPLOAD_BAD_TYPE_CODE=20000 UPLOAD_LETTER_NOT_STORED=1 UPLOAD_FRONT_BACK_MISSING=40902 UPLOAD_FRONT_BACK_OK=1 UPLOAD_HISTORY_TYPE_PRESERVED=1",
+      "expected": "`UPLOAD_NO_TYPE_CODE=20000`、`UPLOAD_NO_TYPE_DB_NULL=1`、`UPLOAD_STUDENT_NO_LETTER_CODE=20000`、`UPLOAD_NO_INTRO_REASON=0`、`UPLOAD_BAD_TYPE_CODE=20000`、`UPLOAD_LETTER_NOT_STORED=1`、`UPLOAD_FRONT_BACK_MISSING=40902`、`UPLOAD_FRONT_BACK_OK=1`、`UPLOAD_HISTORY_TYPE_PRESERVED=1`",
+      "negative": "恢复「student 缺介绍信 → 40902」：`UPLOAD_NO_INTRO_REASON` 变 1 → 本行 FAIL；连带放宽正反面前置：`UPLOAD_FRONT_BACK_MISSING` 取 20000 而非 40902 → 本行 FAIL",
+      "negative_result": "恢复「student 缺介绍信 → 40902」：`UPLOAD_NO_INTRO_REASON` 变 1 → 本行 FAIL；连带放宽正反面前置：`UPLOAD_FRONT_BACK_MISSING` 取 20000 而非 40902 → 本行 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3162.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3162/R2-registration.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "SESSION_CREATE_IGNORES_TYPE=20000 SESSION_OTHER_NO_TYPE_CODE=20000 SESSION_STUDENT_NO_LETTER_CODE=20000 SESSION_FORM_TYPE_EMPTY=1 SESSION_FORM_LETTER_EMPTY=1 SESSION_INTRO_SIDE_CODE=20000 SESSION_INTRO_NOT_PERSISTED=1 REGISTER_DONE_TYPE_NULL=1 REGISTER_DONE_LETTER_NULL=1",
+      "expected": "`SESSION_CREATE_IGNORES_TYPE=20000`、`SESSION_OTHER_NO_TYPE_CODE=20000`、`SESSION_STUDENT_NO_LETTER_CODE=20000`、`SESSION_FORM_TYPE_EMPTY=1`、`SESSION_FORM_LETTER_EMPTY=1`、`SESSION_INTRO_SIDE_CODE=20000`、`SESSION_INTRO_NOT_PERSISTED=1`、`REGISTER_DONE_TYPE_NULL=1`、`REGISTER_DONE_LETTER_NULL=1`",
+      "negative": "注册完成仍写自报类型：`REGISTER_DONE_TYPE_NULL` 变 0 → 本行 FAIL；`side=intro` 仍落键：`SESSION_INTRO_NOT_PERSISTED` 变 0 → 本行 FAIL",
+      "negative_result": "注册完成仍写自报类型：`REGISTER_DONE_TYPE_NULL` 变 0 → 本行 FAIL；`side=intro` 仍落键：`SESSION_INTRO_NOT_PERSISTED` 变 0 → 本行 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3162.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3162/R3-review.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "REVIEW_APPROVE_NO_TYPE_CODE=20000 REVIEW_VERIFIED_SET=1 REVIEW_TYPE_STAYS_NULL=1 REVIEW_LEGACY_TYPE_READ=1 REVIEW_NO_40912=0 REVIEW_REGISTRATION_UNCHANGED=1",
+      "expected": "`REVIEW_APPROVE_NO_TYPE_CODE=20000`、`REVIEW_VERIFIED_SET=1`、`REVIEW_TYPE_STAYS_NULL=1`、`REVIEW_LEGACY_TYPE_READ=1`、`REVIEW_NO_40912=0`、`REVIEW_REGISTRATION_UNCHANGED=1`",
+      "negative": "恢复必填类型校验：无类型 approve 返回 40002 而非 20000 → 本行 FAIL；approve 回填类型：`REVIEW_TYPE_STAYS_NULL` 变 0 → 本行 FAIL",
+      "negative_result": "恢复必填类型校验：无类型 approve 返回 40002 而非 20000 → 本行 FAIL；approve 回填类型：`REVIEW_TYPE_STAYS_NULL` 变 0 → 本行 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3162.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3162/R4-deposit-waiver.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "WAIVER_WORK_TYPE_ELIGIBLE=1 WAIVER_NIL_TYPE_ELIGIBLE=1 WAIVER_STUDENT_REASON_COUNT=0 WAIVER_FACE_REQUIRED=1 WAIVER_SECOND_DOC_REQUIRED=1 WAIVER_ENDPOINT_CODE=20000 WAIVER_MSG_NO_STUDENT_TEACHER=1",
+      "expected": "`WAIVER_WORK_TYPE_ELIGIBLE=1`、`WAIVER_NIL_TYPE_ELIGIBLE=1`、`WAIVER_STUDENT_REASON_COUNT=0`、`WAIVER_FACE_REQUIRED=1`、`WAIVER_SECOND_DOC_REQUIRED=1`、`WAIVER_ENDPOINT_CODE=20000`、`WAIVER_MSG_NO_STUDENT_TEACHER=1`",
+      "negative": "保留 `identity_not_student_or_teacher`：`WAIVER_STUDENT_REASON_COUNT` 变 1、`WAIVER_WORK_TYPE_ELIGIBLE` 变 0 → 本行 FAIL；顺手删掉实名/第二证件条件：对应 token 变 0 → 本行 FAIL",
+      "negative_result": "保留 `identity_not_student_or_teacher`：`WAIVER_STUDENT_REASON_COUNT` 变 1、`WAIVER_WORK_TYPE_ELIGIBLE` 变 0 → 本行 FAIL；顺手删掉实名/第二证件条件：对应 token 变 0 → 本行 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3162.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3162/R5-mobile-render.txt"
+      ],
+      "assert": "exit 0 + token 值相等（`vitest run` 的 `render(` 断言）",
+      "actual": "UI_EDIT_TYPE_CONTROL=0 UI_EDIT_INTRO_CONTROL=0 UI_EDIT_TYPE_TEXT=0 UI_EDIT_PUT_TYPE_FIELD=0 UI_EDIT_FRONTBACK_HINT=1 UI_REGISTER_TYPE_CONTROL=0 UI_REGISTER_INTRO_CONTROL=0 UI_PROFILE_TYPE_CONTROL=0 UI_PROFILE_INTRO_CONTROL=0 UI_RENDER_FATAL=0",
+      "expected": "`UI_EDIT_TYPE_CONTROL=0`、`UI_EDIT_INTRO_CONTROL=0`、`UI_EDIT_TYPE_TEXT=0`、`UI_EDIT_PUT_TYPE_FIELD=0`、`UI_EDIT_FRONTBACK_HINT=1`、`UI_REGISTER_TYPE_CONTROL=0`、`UI_REGISTER_INTRO_CONTROL=0`、`UI_PROFILE_TYPE_CONTROL=0`、`UI_PROFILE_INTRO_CONTROL=0`、`UI_RENDER_FATAL=0`",
+      "negative": "只删文案不删控件：`UI_EDIT_TYPE_CONTROL` 变 1 → 本行 FAIL；PUT 仍带类型：`UI_EDIT_PUT_TYPE_FIELD` 变 1 → 本行 FAIL",
+      "negative_result": "只删文案不删控件：`UI_EDIT_TYPE_CONTROL` 变 1 → 本行 FAIL；PUT 仍带类型：`UI_EDIT_PUT_TYPE_FIELD` 变 1 → 本行 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3162.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3162/R6-pc-dom.txt"
+      ],
+      "assert": "exit 0 + token 值相等（Chromium `--dump-dom`）",
+      "actual": "PC_REVIEW_TYPE_SELECT=0 PC_REVIEW_HISTORY_TYPE_TEXT=1 PC_REVIEW_PAYLOAD_TYPE_FIELD=0 PC_REVIEW_INTRO_GATE=0 PC_USERS_FILTER_OPTION=0 PC_RENDER_FATAL=0",
+      "expected": "`PC_REVIEW_TYPE_SELECT=0`、`PC_REVIEW_HISTORY_TYPE_TEXT=1`、`PC_REVIEW_PAYLOAD_TYPE_FIELD=0`、`PC_REVIEW_INTRO_GATE=0`、`PC_USERS_FILTER_OPTION=0`、`PC_RENDER_FATAL=0`",
+      "negative": "恢复类型 Select：`PC_REVIEW_TYPE_SELECT` 变 1 → 本行 FAIL；恢复「类型未定」筛选：`PC_USERS_FILTER_OPTION` 变 1 → 本行 FAIL",
+      "negative_result": "恢复类型 Select：`PC_REVIEW_TYPE_SELECT` 变 1 → 本行 FAIL；恢复「类型未定」筛选：`PC_USERS_FILTER_OPTION` 变 1 → 本行 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3162.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3162/R7-letter-retire.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "ORDER_REDUCED_NO_LETTER_CODE=20000 ORDER_LETTER_NOT_STORED=1 ORDER_LETTER_FIELD_IGNORED=20000 ORDER_GUARANTORS_REQUIRED=40002 FE_INTRO_COMPONENT_ABSENT=1 FE_LETTER_EXPORT_HITS=0 FE_LETTER_DEAD_STATE=0 PDF_TEMPLATE_ABSENT=1",
+      "expected": "`ORDER_REDUCED_NO_LETTER_CODE=20000`、`ORDER_LETTER_NOT_STORED=1`、`ORDER_LETTER_FIELD_IGNORED=20000`、`ORDER_GUARANTORS_REQUIRED=40002`、`FE_INTRO_COMPONENT_ABSENT=1`、`FE_LETTER_EXPORT_HITS=0`、`FE_LETTER_DEAD_STATE=0`、`PDF_TEMPLATE_ABSENT=1`",
+      "negative": "保留推荐信前置：无推荐信下单返回 40002 → `ORDER_REDUCED_NO_LETTER_CODE` 变 40002 → 本行 FAIL；连带删除担保人校验：`ORDER_GUARANTORS_REQUIRED` 变 20000 → 本行 FAIL",
+      "negative_result": "保留推荐信前置：无推荐信下单返回 40002 → `ORDER_REDUCED_NO_LETTER_CODE` 变 40002 → 本行 FAIL；连带删除担保人校验：`ORDER_GUARANTORS_REQUIRED` 变 20000 → 本行 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3162.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3162/R8-docs-i18n.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "DOC_FEATURES_RETIRED=1 DOC_API_RETIRED=1 DOC_UI_RETIRED=1 DOC_CASES_IDPHOTOS=1 DOC_CASES_USERMGMT=1 DOC_PAYSCORE_ROW=1 DOC_OLD_HARD_REQUIREMENT=0 I18N_OBSOLETE_KEY=0",
+      "expected": "`DOC_FEATURES_RETIRED=1`、`DOC_API_RETIRED=1`、`DOC_UI_RETIRED=1`、`DOC_CASES_IDPHOTOS=1`、`DOC_CASES_USERMGMT=1`、`DOC_PAYSCORE_ROW=1`、`DOC_OLD_HARD_REQUIREMENT=0`、`I18N_OBSOLETE_KEY=0`",
+      "negative": "只改代码不改文档：任一 `DOC_*_RETIRED` 变 0 → 本行 FAIL；文档残留「学生证需介绍信」硬口径：`DOC_OLD_HARD_REQUIREMENT` 变 1 → 本行 FAIL",
+      "negative_result": "只改代码不改文档：任一 `DOC_*_RETIRED` 变 0 → 本行 FAIL；文档残留「学生证需介绍信」硬口径：`DOC_OLD_HARD_REQUIREMENT` 变 1 → 本行 FAIL",
+      "pass": true
+    }
+  ],
+  "tooling_commit": "0ff65b20ebe2a2eb29b08c44210eb47271648e05"
+}

@@ -1,0 +1,17 @@
+# build=1.0.aa0fb3f18a51 # commit=aa0fb3f18a517afefbbed186e460aff571f97a1e # dirty=false
+baseline=d3ad16a9ce01f53ddd8e45b2ae6217d3f6db1697
+backend_go_files_changed=0
+--- compile smoke (tail) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1796981269811 wait_ms=61
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=61
+ok  	tuneloop-backend/handlers	0.173s [no tests to run]
+?   	tuneloop-backend/handlers/testfixtures	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796981271340 hold_ms=1529
+R4_GO_FILES_CHANGED=0
+R4_COMPILE_EXIT=0
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

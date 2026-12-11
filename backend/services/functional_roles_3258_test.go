@@ -49,6 +49,10 @@ type fakeRoleIAM3258 struct {
 	// deleteStatus/deleteBody 覆盖 DELETE 的响应（默认 0 → 200）。
 	deleteStatus int
 	deleteBody   string
+	// readStatus/readBody 覆盖 `GET /users/{id}`（只读关系）的响应。
+	// 默认 200 + `{"code":20000}`（无关系）；用于 HasFunctionalRole 的边界与错误传播。
+	readStatus int
+	readBody   string
 }
 
 func newFakeRoleIAM3258(t *testing.T) *fakeRoleIAM3258 {
@@ -101,8 +105,23 @@ func (f *fakeRoleIAM3258) handle(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.calls = append(f.calls, rec)
 	deleteStatus, deleteBody := f.deleteStatus, f.deleteBody
+	readStatus, readBody := f.readStatus, f.readBody
 	f.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method == http.MethodGet {
+		if readStatus != 0 && readStatus != http.StatusOK {
+			w.WriteHeader(readStatus)
+			_, _ = w.Write([]byte(readBody))
+			return
+		}
+		if readBody != "" {
+			_, _ = w.Write([]byte(readBody))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"code":20000}`))
+		return
+	}
 	if r.Method == http.MethodDelete && deleteStatus != 0 {
 		w.WriteHeader(deleteStatus)
 		_, _ = w.Write([]byte(deleteBody))
@@ -247,4 +266,90 @@ func TestFunctionalRoleClient3258(t *testing.T) {
 	f.mu.Unlock()
 	require.Error(t, RemoveFunctionalRole("user-svc-3258", functionalRoleOrg3258, RoleRepairTechnician),
 		"其它非 2xx 必须 fail-closed")
+}
+
+// TestFunctionalRoleReadBoundaries3258 覆盖 R1 行内的**只读边界**（audit Round 2 N2）：
+// `FunctionalRolesOf` / `HasFunctionalRole`（functional_roles.go:124-157，L1 新增）此前
+// 零测试，`had` 边界因此只有 happy path 被执行。
+//
+// 断言：
+//   - 空 user / 空 org → 错误且零 HTTP（fail-closed）；
+//   - 能力码判定大小写不敏感；空码 / 白名单外的码不命中，也不 panic；
+//   - 关系不存在 = 未具备（不是错误）；`functional_roles` 为 null → 空集合；
+//   - `functional_roles` 的三种下发形态（数组 / JSON 文本 / null）都可读；
+//   - IAM 读失败必须把错误传给调用方（调用方据此不开始写入）。
+func TestFunctionalRoleReadBoundaries3258(t *testing.T) {
+	f := newFakeRoleIAM3258(t)
+
+	const (
+		userID   = "user-read-3258"
+		orgID    = "org-read-3258"
+		otherOrg = "org-other-3258"
+	)
+
+	// 1) 空 user / 空 org → 错误且零 HTTP。
+	before := f.count()
+	_, errEmptyUser := FunctionalRolesOf("", orgID)
+	_, errEmptyOrg := FunctionalRolesOf(userID, "")
+	hasEmptyUser, errHasEmptyUser := HasFunctionalRole("", orgID, RoleRepairTechnician)
+	hasEmptyOrg, errHasEmptyOrg := HasFunctionalRole(userID, "", RoleRepairTechnician)
+	require.Error(t, errEmptyUser)
+	require.Error(t, errEmptyOrg)
+	require.Error(t, errHasEmptyUser)
+	require.Error(t, errHasEmptyOrg)
+	assert.False(t, hasEmptyUser)
+	assert.False(t, hasEmptyOrg)
+	assert.Equal(t, before, f.count(), "空 user/org 必须在发出 HTTP 之前 fail-closed")
+
+	// 2) 关系存在（数组形态 + null 形态）：大小写不敏感；空码/未知码/别 org 不命中。
+	f.mu.Lock()
+	f.readBody = `{"code":20000,"organizations":[` +
+		`{"id":"` + orgID + `","role":"STAFF","functional_roles":["` + RoleRepairTechnician + `","` + RoleMerchantStaff + `"]},` +
+		`{"id":"` + otherOrg + `","role":"STAFF","functional_roles":null}]}`
+	f.mu.Unlock()
+
+	roles, err := FunctionalRolesOf(userID, orgID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{RoleRepairTechnician, RoleMerchantStaff}, roles)
+
+	hit, err := HasFunctionalRole(userID, orgID, strings.ToUpper(RoleRepairTechnician))
+	require.NoError(t, err)
+	assert.True(t, hit, "能力码判定必须大小写不敏感（EqualFold）")
+
+	missUnknown, err := HasFunctionalRole(userID, orgID, " customer ")
+	require.NoError(t, err)
+	assert.False(t, missUnknown, "白名单外的码不得命中")
+
+	missEmpty, err := HasFunctionalRole(userID, orgID, "")
+	require.NoError(t, err)
+	assert.False(t, missEmpty, "空码不得命中（也不得 panic）")
+
+	missOtherOrg, err := HasFunctionalRole(userID, "org-absent-3258", RoleRepairTechnician)
+	require.NoError(t, err)
+	assert.False(t, missOtherOrg, "关系不存在视为未具备，不是错误")
+
+	nilRoles, err := FunctionalRolesOf(userID, otherOrg)
+	require.NoError(t, err, "functional_roles=null 必须解析为空集合")
+	assert.Empty(t, nilRoles)
+
+	// 3) JSON 文本形态（beaconiam 实际下发形态 `"[\"…\"]"`）同样可读。
+	f.mu.Lock()
+	f.readBody = `{"code":20000,"organizations":[{"id":"` + orgID + `","role":"STAFF","functional_roles":"[\"` + RoleRepairTechnician + `\"]"}]}`
+	f.mu.Unlock()
+	hitText, err := HasFunctionalRole(userID, orgID, RoleRepairTechnician)
+	require.NoError(t, err)
+	assert.True(t, hitText, "functional_roles 的 JSON 文本形态必须可读")
+
+	// 4) 读失败 → 错误传播（调用方 fail-closed，不开始写入）。
+	f.mu.Lock()
+	f.readStatus = http.StatusInternalServerError
+	f.readBody = `{"code":50000,"message":"boom"}`
+	f.mu.Unlock()
+	_, errRead := FunctionalRolesOf(userID, orgID)
+	require.Error(t, errRead, "读失败必须返回错误，不得当作「未具备」")
+	hasOnError, errHas := HasFunctionalRole(userID, orgID, RoleRepairTechnician)
+	require.Error(t, errHas)
+	assert.False(t, hasOnError)
+
+	t.Logf("#3258 READ_BOUNDARIES_OK=1 readonly_http_calls=%d", f.count()-before)
 }

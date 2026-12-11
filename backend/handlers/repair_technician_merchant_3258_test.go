@@ -134,6 +134,25 @@ func TestMerchantTechnicianPredicateEntries3258(t *testing.T) {
 		}
 	}
 
+	// 4b) 仪器维修接手（D-7 / E5）：本商户网点的 repair_pending 乐器可被商户级技师接管；
+	// 网点属他商户时拒绝（#1882 R4 的站点级判定不得被 fn 技师放大）。
+	// audit Round 2 N3：计划称 E5「不改，R8 回归」，但旧 R8 产物无 takeover 断言，
+	// 本用例内补齐（不新增矩阵/合同行）。放在待接单断言之后 —— 接手会把
+	// repair_status 改成 repair_in_progress，不能影响 pendingHasSite。
+	cTakeover, wTakeover := newCtx3258(t, http.MethodPost, "/api/repair/"+inst.ID+"/takeover", "", tid, oid, role, uid, fr)
+	cTakeover.Params = gin.Params{{Key: "id", Value: inst.ID}}
+	(&RepairHandler{}).TakeoverRepair(cTakeover)
+
+	instCross := models.Instrument{
+		ID: uuid.New().String(), TenantID: fx.tenantID,
+		CurrentSiteID: uuidPtr3258(foreignSite.ID), RepairStatus: "repair_pending",
+		SN: "SN3258X-" + foreignSite.ID[:8],
+	}
+	require.NoError(t, fx.db.Create(&instCross).Error)
+	cTakeoverCross, wTakeoverCross := newCtx3258(t, http.MethodPost, "/api/repair/"+instCross.ID+"/takeover", "", tid, oid, role, uid, fr)
+	cTakeoverCross.Params = gin.Params{{Key: "id", Value: instCross.ID}}
+	(&RepairHandler{}).TakeoverRepair(cTakeoverCross)
+
 	// 5) 跨商户负例：工单在本商户 tenant 下可见，但网点属他商户 → 站点级判定必须拒绝。
 	reqCross := seedRepairRequest3258(t, fx.db, fx.tenantID, foreignSite.ID, models.RepairReqStatusRepairing)
 	c5, w5 := newCtx3258(t, http.MethodPost, "/api/repair-requests/"+reqCross.ID+"/complete", "", tid, oid, role, uid, fr)
@@ -162,4 +181,7 @@ func TestMerchantTechnicianPredicateEntries3258(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, w5.Code, "cross complete body=%s", w5.Body.String())
 	assert.Equal(t, http.StatusForbidden, w6.Code, "cross requote body=%s", w6.Body.String())
 	assert.Equal(t, 1, quoteSiteAttributed)
+	// audit Round 2 N3：E5 仪器接手必须有运行断言（本商户 200 / 他商户 403）。
+	assert.Equal(t, http.StatusOK, wTakeover.Code, "takeover body=%s", wTakeover.Body.String())
+	assert.Equal(t, http.StatusForbidden, wTakeoverCross.Code, "cross takeover body=%s", wTakeoverCross.Body.String())
 }

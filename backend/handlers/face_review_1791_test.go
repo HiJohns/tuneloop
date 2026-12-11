@@ -104,6 +104,7 @@ func TestFaceReview_Approve(t *testing.T) {
 	body, _ := json.Marshal(map[string]interface{}{
 		"action": "approve", "real_name": "张三", "id_card_no": "110101199001011234",
 		"id_card_expire": "2035-12-31", "id_card_authority": "北京市公安局", "id_card_address": "北京市东城区XX街道1号",
+		"name_matches_id_card": true, // #3298: 审核必须显式确认姓名一致
 	})
 	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -151,6 +152,7 @@ func TestFaceReview_Approve_LongExpire(t *testing.T) {
 	body, _ := json.Marshal(map[string]interface{}{
 		"action": "approve", "real_name": "李四", "id_card_no": "110101199002021234",
 		"id_card_expire": "长期", "id_card_authority": "北京市公安局", "id_card_address": "北京市西城区XX路2号",
+		"name_matches_id_card": true, // #3298
 	})
 	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -170,7 +172,10 @@ func TestFaceReview_Reject(t *testing.T) {
 	userID, batchID, db := setupReviewUser(t)
 	router := faceReviewRouter(t, uuid.New().String())
 
-	body, _ := json.Marshal(map[string]interface{}{"action": "reject", "reason": "照片与证件不符"})
+	// #3298: reject 必须带结构化类型；顾客可见文案由后端生成（标签+指引+备注）。
+	body, _ := json.Marshal(map[string]interface{}{
+		"action": "reject", "reason": "照片与证件不符", "reject_code": "id_photo_unclear",
+	})
 	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -181,7 +186,9 @@ func TestFaceReview_Reject(t *testing.T) {
 	require.NoError(t, db.Where("id = ?", batchID).First(&batch).Error)
 	require.Equal(t, "rejected", batch.Status)
 	require.NotNil(t, batch.RejectReason)
-	require.Equal(t, "照片与证件不符", *batch.RejectReason)
+	require.Contains(t, *batch.RejectReason, "照片与证件不符", "审核备注原文保留在生成文案中")
+	require.Contains(t, *batch.RejectReason, "身份证照片不清晰或不完整", "结构化标签")
+	require.Contains(t, *batch.RejectReason, "请重新上传清晰、完整的身份证正反面照片", "顾客可见指引")
 
 	var audit models.AuditLog
 	require.NoError(t, db.Where("action = ? AND resource_id = ?", "face_review_reject", userID).First(&audit).Error)
@@ -377,7 +384,8 @@ func TestFaceReview_Approve_CollectedSkipsFields(t *testing.T) {
 	userID, batchID, db := setupReviewUserCollected(t)
 	router := faceReviewRouter(t, uuid.New().String())
 
-	body, _ := json.Marshal(map[string]interface{}{"action": "approve"})
+	// #3298: 已采录分支同样必须显式确认姓名一致（缺字段 → 400，见新增用例）。
+	body, _ := json.Marshal(map[string]interface{}{"action": "approve", "name_matches_id_card": true})
 	req := httptest.NewRequest("POST", "/admin/face-review/"+batchID, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()

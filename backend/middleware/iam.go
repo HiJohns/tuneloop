@@ -663,6 +663,12 @@ func GetBusinessRole(ctx context.Context) string {
 		return BusinessRoleMerchantAdmin
 	}
 
+	// #3255 D4：网点/加盟级 OWNER 是 admin 的超集（owner ⊃ admin），不得落到
+	// site_member。商户级 OWNER 已由上一分支接管；此处只覆盖 tid != oid 的网点维度。
+	if role == "OWNER" {
+		return BusinessRoleSiteAdmin
+	}
+
 	if role == "ADMIN" {
 		return BusinessRoleSiteAdmin
 	}
