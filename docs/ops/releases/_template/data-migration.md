@@ -18,21 +18,33 @@
 
 ## 数据版本与步进
 
-| step | data_version | name | depends_on | consistency_strategy | verify | recovery | status |
-|---|---|---|---|---|---|---|---|
-| 1 | 1 |  |  |  |  |  | pending |
+| step | data_version | name | depends_on | applied_evidence | consistency_strategy | verify | recovery | status |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1 |  |  | schema_embedded / data_migration_runs |  |  |  | pending |
 
 ## 数据迁移
 
-| migration / 脚本 | data_version | 影响行数（scanned/affected/skipped） | 幂等 | checksum | 锁/耗时/超时 | 回滚/补偿 | 验证 | status |
+| migration / 脚本 | data_version | 影响行数（scanned/affected/skipped） | 幂等 | checksum | 锁/耗时/超时 | 回滚/补偿 | 验证 | status / verification |
 |---|---|---|---|---|---|---|---|---|
-| `scripts/data-migrations/xxx.sql` | 1 |  |  |  |  |  |  | pending |
+| `scripts/data-migrations/xxx.sql` | 1 |  |  |  |  |  |  | pending / pending |
+
+**single 限制**：`max_expected_rows / max_duration_seconds / lock_timeout_seconds / statement_timeout_seconds`（超出在提交前中止；不可靠中止的工件不得用 single）
 
 **Ledger**：`data_migration_definitions` / `data_migration_runs`（Phase 1B）；`data_migration_batches`（Phase 2）
 
 **执行边界**：
 - `legacy_schema_dml: true` → 由 `m.Up()` 执行，登记后不得再由 `migrate-data` 执行；
 - 其他 → 必须由独立 `migrate-data`/ops job 执行。
+
+**Applied Evidence**：
+- `schema_embedded` → `schema_migrations` 对应版本 + 工件身份（sha256 / 不可变 migration）；不要求 `data_migration_runs`；
+- 独立 `single` → `data_migration_runs` 对应定义 `status=applied` + checksum；
+- Required Set 校验使用两者并集。
+
+**发布顺序**（A/B 二选一）：
+- A：迁移先于新应用（旧应用运行 → Expand → Data Migration → Verify → 新应用 → Cutover）
+- B：兼容版本过渡（Expand → 兼容版本 → Data Migration → Verify → 正式版本 → Cutover）
+- fail-closed：不满足 Required Set 时应用不得进入可服务状态（退出或 readiness 不通过）
 
 ## 重算
 
