@@ -134,9 +134,11 @@ readlink /opt/tuneloop/apps/tuneloop/uploads           # → /opt/uploads
 - [ ] 静态门禁 PASS：
       `bash scripts/release-data-migration-check.sh --base origin/main --head HEAD`
       （`RESULT: PASS`；`WARN` 需在发布记录说明）
+- [ ] 清单已填写「目标数据版本 / 当前数据版本 / 步进表」（每步 `data_version`、验证、回滚）
 - [ ] 链外 backfill（`--migrate-*` / `scripts/migrate.sh` / `reconcile-user-cache.sh --apply` 等）已在清单列出，
       并计划写 `data_migration_runs`（或等价 marker）
 - [ ] 迁移前已做 `pg_dump`/快照；生产快照副本预演已记录耗时/锁/行数
+- [ ] 发布后核对 `data_migration_runs`（应跑 = 已跑）且 `data_version` 达到目标值；服务启动校验通过
 
 > 每次发版若含结构变化，复制本卡填入本次变更内容，预生产执行后粘贴结果到发布记录。
 

@@ -24,7 +24,8 @@
 #     (``--strict-schema`` turns that warning into a failure)
 #   * any changed migration with DML                -> manifest REQUIRED; every DML
 #     file must be listed; required sections and the data-migration table must
-#     mention 影响行数 / 幂等 / 回滚 / 验证
+#     mention 影响行数 / 幂等 / 回滚 / 验证; ## 数据版本与步进 must record
+#     the target/current data version and stepwise plan
 #   * manifest exists but sections/files are missing -> FAIL
 #
 # Output tokens: BASE / HEAD / VERSION / MIGRATION_FILES / SCHEMA_FILES /
@@ -159,7 +160,7 @@ manifest_text = ""
 if manifest_exists:
     manifest_text = open(manifest, encoding="utf-8").read()
 
-REQUIRED_SECTIONS = ["## 变更清单", "## 数据迁移", "## 重算", "## 预演", "## 回滚", "## 验证"]
+REQUIRED_SECTIONS = ["## 变更清单", "## 数据版本与步进", "## 数据迁移", "## 重算", "## 预演", "## 回滚", "## 验证"]
 
 
 def section(text, title):
@@ -190,6 +191,10 @@ if dml_files:
         for token in ("影响行数", "幂等", "回滚", "验证"):
             if token not in data_body:
                 errors.append(f"E_DATA_MIGRATION_TABLE_TOKEN_MISSING:{token}")
+        version_body = section(manifest_text, "## 数据版本与步进")
+        for token in ("数据版本", "步进"):
+            if token not in version_body:
+                errors.append(f"E_DATA_VERSION_SECTION_TOKEN_MISSING:{token}")
         for s in ("## 预演", "## 回滚", "## 验证"):
             if not nonempty(section(manifest_text, s)):
                 errors.append(f"E_DATA_MIGRATION_SECTION_EMPTY:{s}")

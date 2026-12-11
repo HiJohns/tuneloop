@@ -71,6 +71,9 @@ cat > "$WORK/manifest.md" <<'MD'
 |---|---|
 | 002_schema.up.sql | schema |
 
+## 数据版本与步进
+目标数据版本：1；当前数据版本：0；按步进执行。
+
 ## 数据迁移
 影响行数 / 幂等 / 回滚 / 验证
 
@@ -99,6 +102,9 @@ cat > "$WORK/manifest.md" <<'MD'
 |---|---|
 | 002_schema.up.sql | schema |
 | 003_data.up.sql | data |
+
+## 数据版本与步进
+目标数据版本：1；当前数据版本：0；按步进执行。
 
 ## 数据迁移
 | 003_data.up.sql | 10 | 是（WHERE 幂等） | <1s | 备份快照 | SELECT count(*) ... |
