@@ -1,0 +1,58 @@
+# build=1.0.f3a1c2c939f4 # commit=f3a1c2c939f42375e039d4bb7ca75e6ab9f61eab # dirty=false
+GENERATED_AT_HEAD=f3a1c2c939f42375e039d4bb7ca75e6ab9f61eab
+# --- scripts/release-data-migration-check.sh --base origin/main --head HEAD (exit=0) ---
+BASE=origin/main
+HEAD=HEAD
+VERSION=1.0.130
+MIGRATION_FILES=3
+SCHEMA_FILES=2
+DML_FILES=1
+MANIFEST=docs/ops/releases/1.0.130/data-migration.md
+CONTRACT=docs/ops/releases/1.0.130/data-migrations.yaml
+RESULT: PASS
+# --- negative: --manifest <absent> (exit=1) ---
+BASE=origin/main
+HEAD=HEAD
+VERSION=1.0.130
+MIGRATION_FILES=3
+SCHEMA_FILES=2
+DML_FILES=1
+MANIFEST=missing
+CONTRACT=docs/ops/releases/1.0.130/data-migrations.yaml
+E_DATA_MIGRATION_MANIFEST_MISSING:/home/coder/tmp/opencode/tuneloop/wt-3306/tmp/verify-3306-AnqUOQ/absent-manifest.md
+RESULT: FAIL
+# --- negative: legacy_schema_dml=false (exit=1) ---
+BASE=origin/main
+HEAD=HEAD
+VERSION=1.0.130
+MIGRATION_FILES=3
+SCHEMA_FILES=2
+DML_FILES=1
+MANIFEST=docs/ops/releases/1.0.130/data-migration.md
+CONTRACT=/home/coder/tmp/opencode/tuneloop/wt-3306/tmp/verify-3306-AnqUOQ/contract-legacy-false.yaml
+E_DATA_CONTRACT_LEGACY_FLAG_MISSING:backend/database/migrations/20261209001_site_type_enum_3256.up.sql
+E_DATA_CONTRACT_DATA_MIGRATION_IN_SCHEMA_DIR:site_type_enum_3256
+E_DATA_CONTRACT_APPLIED_EVIDENCE_INVALID:site_type_enum_3256
+E_DATA_CONTRACT_EXECUTION_LIMIT_MISSING:site_type_enum_3256:max_expected_rows
+E_DATA_CONTRACT_EXECUTION_LIMIT_MISSING:site_type_enum_3256:max_duration_seconds
+E_DATA_CONTRACT_EXECUTION_LIMIT_MISSING:site_type_enum_3256:lock_timeout_seconds
+E_DATA_CONTRACT_EXECUTION_LIMIT_MISSING:site_type_enum_3256:statement_timeout_seconds
+RESULT: FAIL
+RDM_GATE_EXIT=0
+RDM_GATE_RESULT_PASS=1
+RDM_DML_FILES=1
+RDM_UNLISTED_FILES=0
+RDM_NEG_MISSING_MANIFEST_FAILED=1
+RDM_NEG_LEGACY_FLAG_FAILED=1
+EXPECT:RDM_GATE_EXIT=0 OK
+EXPECT:RDM_GATE_RESULT_PASS=1 OK
+EXPECT:RDM_DML_FILES=1 OK
+EXPECT:RDM_UNLISTED_FILES=0 OK
+EXPECT:RDM_NEG_MISSING_MANIFEST_FAILED=1 OK
+EXPECT:RDM_NEG_LEGACY_FLAG_FAILED=1 OK
+VERIFY_HIT=54
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
