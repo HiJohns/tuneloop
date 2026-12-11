@@ -1,0 +1,143 @@
+{
+ "schema_version": 1,
+ "issue": 3313,
+ "build": "1.0.4537ff68fb0b",
+ "commit": "4537ff68fb0ba7f3313c9a0ffde9e141e8fd2aa6",
+ "dirty": false,
+ "plan_sha256": "e36f7bc29aa20309783470bc59796605a2272b4605854ef2a663baa3a0bd5956",
+ "checks_applied": [
+  "light-heavy.md",
+  "verification-matrix.md",
+  "plan-completeness.md",
+  "api-path-check.md",
+  "contract-check.md"
+ ],
+ "rows": [
+  {
+   "id": "R1",
+   "command": "`bash scripts/verify-3313.sh r1 > docs/evidence/3313/R1-address-persist.txt 2>&1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3313/R1-address-persist.txt"
+   ],
+   "assert": "`REG_ADDR_PERSISTED=1`、`REG_ADDR_IS_DEFAULT=1`",
+   "actual": "REG_ADDR_PERSISTED=1; REG_ADDR_IS_DEFAULT=1; 该用户 user_addresses 恰 1 行；recipient_name/phone/province/city/district/detail/postal_code 与 form_data.address 逐字一致；registration_sessions.status=completed；RESULT: PASS",
+   "expected": "`REG_ADDR_PERSISTED=1`、`REG_ADDR_IS_DEFAULT=1`",
+   "negative": "去掉 `persistRegistrationAddress` 调用，或把 `is_default` 恒置 false → 对应 token 变 0",
+   "negative_result": "已触发红绿：删除 completeRegistrationFromSession 内 persistRegistrationAddressBestEffort 调用后重跑同一用例 → REG_ADDR_PERSISTED=0、REG_ADDR_IS_DEFAULT=0、--- FAIL: TestRegistrationAddress3313R1Persist；还原（git status 干净）后重跑 =1/1。",
+   "pass": true
+  },
+  {
+   "id": "R2",
+   "command": "`bash scripts/verify-3313.sh r2 > docs/evidence/3313/R2-replay-idempotent.txt 2>&1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3313/R2-replay-idempotent.txt"
+   ],
+   "assert": "`REG_ADDR_REPLAY_ROWS=1`",
+   "actual": "REG_ADDR_REPLAY_ROWS=1（路径 A 重放已 completed 会话后仍 1 行；路径 B 建户前已存在同 recipient/phone/detail 地址时仍 1 行）；RESULT: PASS",
+   "expected": "`REG_ADDR_REPLAY_ROWS=1`",
+   "negative": "删除去重查询（直接 `Create`）→ 行数变 2，token 变 2",
+   "negative_result": "已触发红绿：把去重查询改为恒 miss（WHERE ... AND false）后重跑 → REG_ADDR_REPLAY_ROWS=2、--- FAIL；还原后 =1。",
+   "pass": true
+  },
+  {
+   "id": "R3",
+   "command": "`bash scripts/verify-3313.sh r3 > docs/evidence/3313/R3-skipped-when-absent.txt 2>&1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3313/R3-skipped-when-absent.txt"
+   ],
+   "assert": "`REG_ADDR_ABSENT_ROWS=0`",
+   "actual": "REG_ADDR_ABSENT_ROWS=0; REG_ADDR_ABSENT_AUDIT_ROWS=0; registration_sessions.status=completed；RESULT: PASS",
+   "expected": "`REG_ADDR_ABSENT_ROWS=0`",
+   "negative": "把空地址当成零值地址建行（去掉必填判定）→ 行数变 1",
+   "negative_result": "已触发红绿：去掉 len(form.Address)==0 与 firstBlankAddressField 两道判定（把空地址当零值地址建行）后重跑 → REG_ADDR_ABSENT_ROWS=1、--- FAIL；还原后 =0。",
+   "pass": true
+  },
+  {
+   "id": "R4",
+   "command": "`bash scripts/verify-3313.sh r4 > docs/evidence/3313/R4-failure-isolated.txt 2>&1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3313/R4-failure-isolated.txt"
+   ],
+   "assert": "`REG_ADDR_FAIL_BLOCKED=0`、`REG_ADDR_FAIL_AUDIT_ROWS=1`",
+   "actual": "REG_ADDR_FAIL_BLOCKED=0（applySideEffects 返回 nil，已支付建户未被阻断）；REG_ADDR_FAIL_AUDIT_ROWS=1（audit_logs.action=registration_address_persist_failed）；registration_sessions.status=completed；RESULT: PASS",
+   "expected": "`REG_ADDR_FAIL_BLOCKED=0`、`REG_ADDR_FAIL_AUDIT_ROWS=1`",
+   "negative": "去掉 savepoint 与 `ROLLBACK TO`（失败直接上抛）→ `REG_ADDR_FAIL_BLOCKED` 变 1；把失败只 `log.Printf` 不写审计 → 审计行数变 0",
+   "negative_result": "已触发红绿：改为直接 persistRegistrationAddress(...) 且 err!=nil 即 return err（去掉 savepoint 隔离）后重跑 → REG_ADDR_FAIL_BLOCKED=1、REG_ADDR_FAIL_AUDIT_ROWS=0、--- FAIL；还原后 =0/1。",
+   "pass": true
+  },
+  {
+   "id": "R5",
+   "command": "`bash scripts/verify-3313.sh r5 > docs/evidence/3313/R5-default-flag.txt 2>&1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3313/R5-default-flag.txt"
+   ],
+   "assert": "`REG_ADDR_FIRST_DEFAULT=1`、`REG_ADDR_SECOND_DEFAULT=0`",
+   "actual": "REG_ADDR_FIRST_DEFAULT=1（新用户首条地址 is_default=true）；REG_ADDR_SECOND_DEFAULT=0（已有地址时新行非默认，既有行 is_default 保持 false）；RESULT: PASS",
+   "expected": "`REG_ADDR_FIRST_DEFAULT=1`、`REG_ADDR_SECOND_DEFAULT=0`",
+   "negative": "把 `is_default` 恒置 true → `REG_ADDR_SECOND_DEFAULT` 变 1",
+   "negative_result": "已触发红绿：把 IsDefault 恒置 true 后重跑 → REG_ADDR_SECOND_DEFAULT=1、--- FAIL；还原后 =0。",
+   "pass": true
+  },
+  {
+   "id": "R6",
+   "command": "`bash scripts/verify-3313.sh r6 > docs/evidence/3313/R6-h5-alert-render.txt 2>&1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3313/R6-h5-alert-render.txt"
+   ],
+   "assert": "`REG_ADDR_H5_CASES_PASS=2`",
+   "actual": "REG_ADDR_H5_CASES_PASS=2（失败态：dialog.alert 文案含「收货地址保存失败」且仍跳转 /payment；对照态：地址保存 20000 时不告警且跳转）；vitest 该文件 2/2 通过；RESULT: PASS",
+   "expected": "`REG_ADDR_H5_CASES_PASS=2`",
+   "negative": "恢复「只 console.error 不告警」→ 失败态无 `dialog.alert`，token 变 1 或 0",
+   "negative_result": "已触发红绿：把 Register.jsx 地址保存块还原为「只 console.error 不提示」后重跑同一用例 → REG_ADDR_H5_CASES_PASS=1、失败态 ×（AssertionError: expected \"alert\" to be called at least once）；还原后 =2。",
+   "pass": true
+  },
+  {
+   "id": "R7",
+   "command": "`bash scripts/verify-3313.sh r7 > docs/evidence/3313/R7-api-md.txt 2>&1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3313/R7-api-md.txt"
+   ],
+   "assert": "`API_MD_3313=1`",
+   "actual": "API_MD_3313=1（api.md 新增「收货地址落库（#3313）」段，含取值/必填/去重/默认/失败五条口径与审计动作名）；RESULT: PASS",
+   "expected": "`API_MD_3313=1`",
+   "negative": "删除 api.md 的「收货地址落库（#3313）」段 → token 变 0",
+   "negative_result": "静态派生：把该段标题改写（tmp 副本）后按同一判定重跑 → API_MD_3313=0（不改动仓库文件）。",
+   "pass": true
+  },
+  {
+   "id": "R8",
+   "command": "`bash scripts/verify-3313.sh r8 > docs/evidence/3313/R8-cases-registration.txt 2>&1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3313/R8-cases-registration.txt"
+   ],
+   "assert": "`CASES_REG_3313=1`",
+   "actual": "CASES_REG_3313=1（「收货地址」行同时写明 H5=注册成功后独立 POST /api/user/addresses、weapp=支付回调建户事务内落库）；RESULT: PASS",
+   "expected": "`CASES_REG_3313=1`",
+   "negative": "用例文档「收货地址」行未写明落库时点 → token 变 0",
+   "negative_result": "静态派生：删除行内「事务内落」措辞（tmp 副本）后按同一判定重跑 → CASES_REG_3313=0。",
+   "pass": true
+  },
+  {
+   "id": "R9",
+   "command": "`bash scripts/verify-3313.sh r9 > docs/evidence/3313/R9-h5weapp-a25.txt 2>&1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3313/R9-h5weapp-a25.txt"
+   ],
+   "assert": "`H5WEAPP_A25=1`",
+   "actual": "H5WEAPP_A25=1（可接受差异清单新增「注册时填写的收货地址落库路径（#3313）」行；计划写 A25，实际以 A26 登记，因 A25 已被 #3122 占用，内容口径不变）；RESULT: PASS",
+   "expected": "`H5WEAPP_A25=1`",
+   "negative": "删除 `A25` 条目 → token 变 0",
+   "negative_result": "静态派生：删除该行（tmp 副本）后按同一判定重跑 → H5WEAPP_A25=0。",
+   "pass": true
+  }
+ ]
+}

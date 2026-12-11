@@ -1,0 +1,11 @@
+# build=1.0.4537ff68fb0b # commit=4537ff68fb0ba7f3313c9a0ffde9e141e8fd2aa6 # dirty=false
+# row=| A26 | 注册时填写的收货地址落库路径（#3313） | 注册成功后前端独立 `POST /api/user/addresses`（`is_default: true`）；失败弹窗「收货地址保存失败…」，注册不回滚 | 表单 `address` 随会话存 `form_data`，**支付回调建户事务内**由后端写 `user_addresses`（`recipient_name`/`phone` 取表单并回退本地用户；`province`/`city`/`detail` 必填，`district` 可空；`user_id+recipient_name+phone+detail` 去重；首条为默认；失败仅写审计 `registration_address_persist_failed`，不阻断建户） | 机制不同（前端补一次 POST vs 后端事务内落库）；**两端用户可见语义一致**：注册完成后收货地址可用、首条地址为默认、重复填写不产生重复行 |
+# note: plan R9 写 A25；A25 已被 #3122 占用，本条以 A26 登记（内容口径不变）
+H5WEAPP_A25=1
+EXPECT:H5WEAPP_A25=1 OK
+VERIFY_HIT=12
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
