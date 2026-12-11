@@ -38,7 +38,7 @@
       "actual": "R2_NEW_FILES=5; R2_TEMPLATE_SECTIONS=7; R2_CHECKLIST_S34=1; R2_CHECKLIST_S40=1; R2_CHECKLIST_S5=1; R2_GITIGNORE_NEGATIONS=5; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
       "expected": "`R2_NEW_FILES=5`、`R2_TEMPLATE_SECTIONS=7`、`R2_CHECKLIST_S34=1`、`R2_CHECKLIST_S40=1`、`R2_CHECKLIST_S5=1`、`R2_GITIGNORE_NEGATIONS=5`",
       "negative": "文件缺失 → `R2_NEW_FILES=4`；模板缺章节 → `R2_TEMPLATE_SECTIONS=6`；清单缺 §4.0 → `R2_CHECKLIST_S40=0`；反排除被删 → `R2_GITIGNORE_NEGATIONS=4`",
-      "negative_result": "未触发：5 个新增文件全部存在于 HEAD 树；模板内计划指定的 7 个 `## ` 标题各命中 1 次；`release-checklist.md` 的 `### 3.4` / `### 4.0` / `## 5.` 三节各命中；`.gitignore` 的 `!docs/ops/releases*` 反排除行 5 条。",
+      "negative_result": "未触发：5 个新增文件全部存在于 HEAD 树；模板内计划指定的 7 个 `## ` 标题各命中 1 次；release-checklist.md 的 `### 3.4` / `### 4.0` / `## 5.` 三节各命中；`.gitignore` 的 `!docs/ops/releases*` 反排除行 5 条。",
       "pass": true
     },
     {
@@ -94,7 +94,7 @@
       "actual": "R6_FREEZE_MERGE_COUNT=1; R6_ORIGIN_ANCESTOR=6; R6_COUNT_GTE_MIN=1; VERIFY_HIT=28; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
       "expected": "`R6_FREEZE_MERGE_COUNT=1`、`R6_ORIGIN_ANCESTOR=6`、`R6_COUNT_GTE_MIN=1`",
       "negative": "squash 落地 → `R6_FREEZE_MERGE_COUNT<1` 且 `R6_ORIGIN_ANCESTOR<6`；rebase 改写 → `R6_ORIGIN_ANCESTOR<6`；合并错误 tip → `R6_FREEZE_MERGE_COUNT<1`；漏合一个提交 → `R6_ORIGIN_ANCESTOR<6`；runner 未入库 → `R6_COUNT_GTE_MIN<1`",
-      "negative_result": "未触发：`origin/develop..HEAD` 中第二父等于冻结 tip 的 merge 提交恰好 1 个（`b284c0796` 的第二父 `6a0385cb8`），6 个原始提交全为 HEAD 祖先，提交总数 8（下界 8 命中，仅以 `# info:` 行打印）。",
+      "negative_result": "未触发：origin/develop..HEAD 区间 中第二父等于冻结 tip 的 merge 提交恰好 1 个（`b284c0796` 的第二父 `6a0385cb8`），6 个原始提交全为 HEAD 祖先，提交总数 8（下界 8 命中，仅以 `# info:` 行打印）。",
       "pass": true
     },
     {
