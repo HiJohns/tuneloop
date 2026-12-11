@@ -1,0 +1,14 @@
+# build=1.0.01ef1f5a79d8 # commit=01ef1f5a79d8810811897a167cd95ae274609736 # dirty=false
+# FIX_REF=01ef1f5a79d8810811897a167cd95ae274609736
+# #3328 R8：go build ./... + go test ./handlers -run '^$'（编译冒烟）
+# go build ./... exit=0
+# build: [heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797007380609 wait_ms=63
+# build: [heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=63
+# build: [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797007385282 hold_ms=4673
+# go test ./handlers -run '^$' (compile smoke) exit=0
+# smoke: ok  	tuneloop-backend/handlers	0.170s [no tests to run]
+# OK R8_BUILD_EXIT=0
+# OK R8_COMPILE_SMOKE_EXIT=0
+R8_BUILD_EXIT=0
+R8_COMPILE_SMOKE_EXIT=0
+RESULT: PASS
