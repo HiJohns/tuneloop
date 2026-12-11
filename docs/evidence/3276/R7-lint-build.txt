@@ -1,0 +1,52 @@
+# build=1.0.e9a43461c079 # commit=e9a43461c07947eb7213d790c7a77c7da29b0670 # dirty=false
+ESLINT_EXIT=0
+ESLINT_ERRORS=0
+BUILD_EXIT=0
+## eslint (src/utils/inviteKind.js src/components/InviteKindSelect.jsx src/pages/DirectMemberManagement.jsx src/pages/StaffManagement.jsx src/components/MerchantMemberManagement.jsx src/components/CreateTechnicianModal.jsx)
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf at_ms=1797024738455 wait_ms=325
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf wait_ms=325
+
+/home/coder/worktrees/tuneloop/wt-3276/frontend-pc/src/components/MerchantMemberManagement.jsx
+   85:7   warning  'fetchMembers' was used before it was defined                                                                    no-use-before-define
+   87:6   warning  React Hook useEffect has a missing dependency: 'fetchMembers'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  367:27  warning  'bindExistingUser' was used before it was defined                                                                no-use-before-define
+
+/home/coder/worktrees/tuneloop/wt-3276/frontend-pc/src/pages/StaffManagement.jsx
+  122:5  warning  'fetchStaffList' was used before it was defined                                                                                                                                                                                              no-use-before-define
+  123:5  warning  'fetchSiteTree' was used before it was defined                                                                                                                                                                                               no-use-before-define
+  128:6  warning  React Hook useEffect has a missing dependency: 'fetchStaffList'. Either include it or remove the dependency array                                                                                                                            react-hooks/exhaustive-deps
+  131:5  warning  'fetchStaffList' was used before it was defined                                                                                                                                                                                              no-use-before-define
+  132:6  warning  React Hook useEffect has a missing dependency: 'fetchStaffList'. Either include it or remove the dependency array. Mutable values like 'pagination.current' aren't valid dependencies because mutating them doesn't re-render the component  react-hooks/exhaustive-deps
+  243:6  warning  React Hook useEffect has missing dependencies: 'location.pathname', 'navigate', and 'resetCreateState'. Either include them or remove the dependency array                                                                                   react-hooks/exhaustive-deps
+
+✖ 9 problems (0 errors, 9 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797024745973 hold_ms=7518
+## npm run build
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 4125 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-zMRgzDly.css     38.22 kB │ gzip:   7.11 kB
+dist/assets/index-CCKj__XD.js   2,670.37 kB │ gzip: 825.68 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1m 5s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797024813807 hold_ms=67078
+---
+VERIFY_HIT=49
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

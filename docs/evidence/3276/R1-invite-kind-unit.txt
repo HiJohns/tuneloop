@@ -1,0 +1,121 @@
+# build=1.0.e9a43461c079 # commit=e9a43461c07947eb7213d790c7a77c7da29b0670 # dirty=false
+NODE_TEST_EXIT=0
+KIND_DEFAULT_STAFF=1
+KIND_UNKNOWN_FALLBACK=1
+KIND_TECH_KEPT=1
+KIND_OPTIONS_COUNT=2
+IDENTIFIER_TRIMMED=1
+HINT_ANCHORS=2
+UNIT_CASES=14
+UNIT_PASS=14
+UNIT_FAIL=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf at_ms=1797024709346 wait_ms=579
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf wait_ms=579
+TAP version 13
+# KIND_DEFAULT_STAFF=1
+# KIND_TECH_KEPT=1
+# KIND_UNKNOWN_FALLBACK=1
+# KIND_OPTIONS_COUNT=2
+# IDENTIFIER_TRIMMED=1
+# HINT_ANCHORS=2
+# Subtest: R1-01 白名单恰两个 kind，且顺序与后端 switch 一致
+ok 1 - R1-01 白名单恰两个 kind，且顺序与后端 switch 一致
+  ---
+  duration_ms: 7.338659
+  type: 'test'
+  ...
+# Subtest: R1-02 缺省邀请身份为直属员工
+ok 2 - R1-02 缺省邀请身份为直属员工
+  ---
+  duration_ms: 1.745394
+  type: 'test'
+  ...
+# Subtest: R1-03 合法 kind 原样保留（merchant_staff）
+ok 3 - R1-03 合法 kind 原样保留（merchant_staff）
+  ---
+  duration_ms: 0.284058
+  type: 'test'
+  ...
+# Subtest: R1-04 合法 kind 原样保留（repair_technician）
+ok 4 - R1-04 合法 kind 原样保留（repair_technician）
+  ---
+  duration_ms: 0.271939
+  type: 'test'
+  ...
+# Subtest: R1-05 未知 kind（merchant_member）回落缺省，禁止透传
+ok 5 - R1-05 未知 kind（merchant_member）回落缺省，禁止透传
+  ---
+  duration_ms: 0.270699
+  type: 'test'
+  ...
+# Subtest: R1-06 非商户级 kind（platform_staff）回落缺省
+ok 6 - R1-06 非商户级 kind（platform_staff）回落缺省
+  ---
+  duration_ms: 0.367391
+  type: 'test'
+  ...
+# Subtest: R1-07 空输入（空串/null/undefined）回落缺省
+ok 7 - R1-07 空输入（空串/null/undefined）回落缺省
+  ---
+  duration_ms: 0.277318
+  type: 'test'
+  ...
+# Subtest: R1-08 非字符串输入（数字/对象/数组）回落缺省且不抛错
+ok 8 - R1-08 非字符串输入（数字/对象/数组）回落缺省且不抛错
+  ---
+  duration_ms: 0.31087
+  type: 'test'
+  ...
+# Subtest: R1-09 下拉选项恰 2 项
+ok 9 - R1-09 下拉选项恰 2 项
+  ---
+  duration_ms: 0.886898
+  type: 'test'
+  ...
+# Subtest: R1-10 下拉选项的 value 集合与白名单逐字一致，label 非空且唯一
+ok 10 - R1-10 下拉选项的 value 集合与白名单逐字一致，label 非空且唯一
+  ---
+  duration_ms: 1.011641
+  type: 'test'
+  ...
+# Subtest: R1-11 载荷组装 trim 标识并保留所选 kind
+ok 11 - R1-11 载荷组装 trim 标识并保留所选 kind
+  ---
+  duration_ms: 0.561648
+  type: 'test'
+  ...
+# Subtest: R1-12 载荷组装缺省 kind 回落直属员工
+ok 12 - R1-12 载荷组装缺省 kind 回落直属员工
+  ---
+  duration_ms: 0.255898
+  type: 'test'
+  ...
+# Subtest: R1-13 载荷组装损坏输入不抛错（null/数字标识、未知 kind）
+ok 13 - R1-13 载荷组装损坏输入不抛错（null/数字标识、未知 kind）
+  ---
+  duration_ms: 0.403703
+  type: 'test'
+  ...
+# Subtest: R1-14 撞库指引含两个锚点（直属成员管理 + 维修师傅）
+ok 14 - R1-14 撞库指引含两个锚点（直属成员管理 + 维修师傅）
+  ---
+  duration_ms: 0.29496
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 257.081518
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797024710149 hold_ms=803
+---
+VERIFY_HIT=49
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
