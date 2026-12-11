@@ -2104,6 +2104,33 @@ make weapp-upload-prod VERSION=x.x.x DESC="release"
 
 ---
 
+## 🧪 测试夹具契约（新增/修改测试，强制）
+
+> 来源：#3316 / #2271 / #2264。目的：所有测试经**统一入口**访问测试库，禁止自建连接与局部 DDL，避免测试顺序耦合，以及将来改测试库生命周期（分片 / 并行 / 隔离）时的例外点。
+
+**契约（对新增/修改的 `backend/handlers/*_test.go` 生效）**
+
+1. **统一句柄**：数据访问必须经 `testfixtures.GetTestDB(t)` / `SetupTestDB(t)` / `ResetTestDB(t)`（或 `testutil.SetDB(t, db)`）；**禁止**测试内 `gorm.Open(...)` / `sql.Open(...)`。确实要验证 DSN/连接层时，在文件内写注释标记 `fixture-guard:allow-conn`。
+2. **禁止局部 DDL / 清表**：不得 `Migrator().DropTable` / `CreateTable` / `TRUNCATE`；清库用 `ResetTestDB`，缺结构时扩展 `testfixtures`。
+3. **命名与清理**：新建业务夹具命名 `seed*` / `setup*`，签名 `(*testing.T, *gorm.DB)`，清理一律 `t.Cleanup`。
+4. **自包含**：用例不得依赖其他测试或其他包留下的数据（#2264）。
+
+**守卫**：`bash scripts/check-test-fixtures.sh`（默认扫 `backend/handlers/*_test.go`；`--root <dir>` 指向任意夹具树，`--list` 打印扫描根与清单）。输出 `SCANNED= / GRANDFATHER= / CONN= / DDL= / TRUNCATE= / VIOLATIONS=` 与 `VIOLATION:<rule>:<file>`，违规 exit 1；`fixture-guard:allow` 标记与 grandfather 清单放行。
+
+**grandfather（契约生效前存量，禁止新增条目）**
+
+| 规则 | 文件 |
+|---|---|
+| conn | `handlers/error_copy_2771_test.go`、`handlers/instrument_import_test.go`、`handlers/instrument_update_test.go`、`handlers/user_staff_direct_2904_test.go` |
+| truncate | `handlers/iam_orphan_ledger_2773_test.go`、`handlers/promo_override_1863_test.go` |
+| ddl | `handlers/pc_idle_2456_test.go` |
+
+> 这 7 个文件在契约生效前已存在：本单不修改、也不作为后续改造的阻塞项；日后修改它们时应顺带迁移到契约写法。新增条目会让守卫的 `GRANDFATHER` 计数偏离 7，审计判红。
+
+**已知限制**：该守卫目前**无自动调用点**（#2271 起即如此），由人工或计划内步骤执行；接入 `pre-ready` / Makefile 属另立单。
+
+---
+
 ## 🧾 证据 runner 与合同 token（#3046，强制）
 
 > 来源：#2993 Round 1/2 的 4 个 FAIL 全部是同一类结构性缺陷——同一组验收 token 被**手写**在四处（计划合同、`scripts/verify-<N>.sh` 断言、测试里的 token 输出、`docs/evidence/<N>/evidence.json` 的 `assert`）。任一次改名/新增只落到其中一两处，就出现「`pass=true` 但产物里根本没有该 token」，而 `pre-ready-check.sh` P12 只比对字符串、不读产物，于是 gate 放行。
