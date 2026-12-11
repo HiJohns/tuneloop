@@ -1,5 +1,5 @@
-# build=1.0.ec49f97edb08 # commit=ec49f97edb089522639872baf3fb331b2958e17d # dirty=false
-# tree=ec49f97edb089522639872baf3fb331b2958e17d
+# build=1.0.1bba7faa25d6 # commit=1bba7faa25d6d5ded0b0cfb6fd1a904a25c1726a # dirty=false
+# tree=d497eb226f474d83d877af876ba289a17cff97cc
 CURRENT_BADGE=1
 CURRENT_BUTTON=当前
 CURRENT_ROW_LABEL=卡丹萨西铁营
@@ -7,7 +7,7 @@ ITEMS=4
 MERGED_ITEM=0
 NO_LOGIN_CURRENT_BADGE=0
 NO_LOGIN_ITEMS=4
-RENDER_ORDER=海淀店>卡丹萨西铁营>卡丹萨>顾客
+RENDER_ORDER=顾客>卡丹萨>海淀店>卡丹萨西铁营
 TECH_ITEM=1
 R4_OK=1
 VERIFY_HIT=24
