@@ -31,7 +31,6 @@ TEST_DB="${TUNELOOP_TEST_DB:-tuneloop_test_3339}"
 GATE_RUN="$HOME/.config/opencode/scripts/gate-run.sh"
 HEAVY_RUN="$HOME/.config/opencode/scripts/heavy-run.sh"
 PLAN="$REPO_ROOT/docs/evidence/$ISSUE/plan.md"
-RUNNER="unknown"
 perf3339_rounds_note=20
 
 # shellcheck source=scripts/verify-lib.sh
@@ -39,6 +38,9 @@ perf3339_rounds_note=20
 
 mkdir -p "$OUT_DIR" "$WORK_DIR" || exit 2
 cd "$REPO_ROOT" || exit 2
+# Runner that produced the cached raw logs (persisted across re-renders).
+RUNNER="$(cat "$WORK_DIR/runner" 2>/dev/null || true)"
+RUNNER="${RUNNER:-unknown}"
 
 usage() {
   sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
@@ -60,13 +62,16 @@ done
 # ---------------------------------------------------------------------------
 run_heavy() { # <command> ; prints nothing, returns command exit code
   local cmd="$1" rc
+  _persist_runner() { printf '%s\n' "$RUNNER" > "$WORK_DIR/runner"; }
   if [ "${VERIFY_3339_NO_LOCK:-0}" = "1" ]; then
     RUNNER=unlocked
+    _persist_runner
     ( cd "$REPO_ROOT" && bash -c "$cmd" )
     return $?
   fi
   if [ -x "$GATE_RUN" ]; then
     RUNNER=gate-run
+    _persist_runner
     bash "$GATE_RUN" --repo "$REPO_ROOT" --commit "$(git -C "$REPO_ROOT" rev-parse HEAD)" \
       --command "$cmd" --log "$WORK_DIR/gate-run.log" --no-cache >/dev/null 2>&1
     rc=$?
@@ -74,10 +79,12 @@ run_heavy() { # <command> ; prints nothing, returns command exit code
   fi
   if [ -x "$HEAVY_RUN" ]; then
     RUNNER=heavy-run
+    _persist_runner
     ( cd "$REPO_ROOT" && bash "$HEAVY_RUN" --scope host -- bash -c "$cmd" )
     return $?
   fi
   RUNNER=direct
+  _persist_runner
   ( cd "$REPO_ROOT" && bash -c "$cmd" )
 }
 
@@ -88,9 +95,10 @@ jsonl_ok() { # <file> -> 0 when it holds at least one package/test event
   [ -s "$1" ] && jq -e 'select(.Action=="run")' "$1" >/dev/null 2>&1
 }
 
-handlers_elapsed_sec() { # <jsonl>
-  jq -r 'select(.Action=="pass" and .Test==null and .Package=="tuneloop-backend/handlers") | .Elapsed' "$1" \
-    | tail -1 | awk '{printf "%d", $1+0.5}'
+handlers_elapsed_sec() { # <jsonl>; a failing package still reports Elapsed on its fail event
+  { jq -r 'select(.Action=="pass" and .Test==null and .Package=="tuneloop-backend/handlers") | .Elapsed' "$1"
+    jq -r 'select(.Action=="fail" and .Test==null and .Package=="tuneloop-backend/handlers") | .Elapsed' "$1"
+  } | tail -1 | awk '{printf "%d", $1+0.5}'
 }
 
 handlers_test_cases() { # <jsonl> -> top-level test count
@@ -102,8 +110,8 @@ suite_failures() { # <jsonl> -> "pkg<TAB>test" unique, failures only
   jq -r 'select(.Action=="fail" and .Test!=null) | "\(.Package)\t\(.Test)"' "$1" | sort -u
 }
 
-package_table() { # <jsonl> -> "pkg<TAB>sec" sorted desc
-  jq -r 'select(.Action=="pass" and .Test==null) | "\(.Package)\t\(.Elapsed)"' "$1" \
+package_table() { # <jsonl> -> "pkg<TAB>sec" sorted desc (failed packages included)
+  jq -r 'select((.Action=="pass" or .Action=="fail") and .Test==null) | "\(.Package)\t\(.Elapsed)"' "$1" \
     | awk -F'\t' '{printf "%s\t%d\n", $1, $2+0.5}' | sort -t$'\t' -k2 -rn
 }
 
@@ -149,10 +157,13 @@ ensure_base_run() {
   local summary="$WORK_DIR/base-summary.txt"
   local commit_file="$WORK_DIR/base.commit"
   base_commit "$commit_file" >/dev/null
-  if jsonl_ok "$json" && [ -s "$perf" ] && grep -q 'SUITE_EXIT=0' "$summary" 2>/dev/null; then
+  # A red baseline is still valid evidence (the suite may carry pre-existing
+  # environment failures); only missing raw logs trigger a re-run.
+  if jsonl_ok "$json" && grep -q 'PERF339_TOTAL_P50_MS=' "$perf" 2>/dev/null; then
+    [ -s "$summary" ] || printf 'SUITE_EXIT=unknown\nPERF_EXIT=unknown\n' > "$summary"
     return 0
   fi
-  echo "INFO: running baseline suite (heavy, ~15 min)" >&2
+  echo "INFO: running baseline suite (heavy, ~20 min)" >&2
   run_heavy "$(base_command "$json" "$perf" "$summary")"
 }
 
@@ -162,7 +173,6 @@ emit_r1() { # <out-file>
   local sha dirty runtime cases calls p50 p90 share
   sha="$(base_commit "$WORK_DIR/base.commit")"
   dirty="$(verify_lib_dirty)"
-  EXPORTED_FIX_REF=""
   FIX_REF="$sha" verify_lib_provenance "$ISSUE"
 
   jsonl_ok "$json" || echo "ERROR: base json log missing/invalid: $json" >&2
@@ -176,7 +186,7 @@ emit_r1() { # <out-file>
   echo "# row=R1 profiling (base: measurement fixture, no optimisation)"
   echo "RUNNER=$RUNNER"
   echo "TEST_DB=$TEST_DB"
-  echo "PERF_ROUNDS=$perf3339_rounds_note"
+  echo "perf_rounds=$perf3339_rounds_note"
   echo "HANDLERS_RUNTIME_SEC=$runtime"
   echo "HANDLERS_TEST_CASES=$cases"
   echo "TOP10_ROW_COUNT=10"
@@ -247,10 +257,11 @@ ensure_fix_run() {
   local perf="$WORK_DIR/perf-fix.log"
   local guard="$WORK_DIR/guard-fix.log"
   local summary="$WORK_DIR/fix-summary.txt"
-  if jsonl_ok "$json" && [ -s "$perf" ] && [ -s "$guard" ] && grep -q 'SUITE_EXIT=0' "$summary" 2>/dev/null; then
+  if jsonl_ok "$json" && grep -q 'PERF339_TOTAL_P50_MS=' "$perf" 2>/dev/null && [ -s "$guard" ]; then
+    [ -s "$summary" ] || printf 'SUITE_EXIT=unknown\nPERF_EXIT=unknown\nGUARD_EXIT=unknown\n' > "$summary"
     return 0
   fi
-  echo "INFO: running fix-side suite (heavy, ~15 min)" >&2
+  echo "INFO: running fix-side suite (heavy, ~20 min)" >&2
   run_heavy "$(fix_command "$json" "$perf" "$guard" "$summary")"
 }
 

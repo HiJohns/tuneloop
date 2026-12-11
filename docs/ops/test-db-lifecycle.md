@@ -11,6 +11,24 @@
 3. `CREATE DATABASE <run> TEMPLATE tuneloop_test_template` 秒级克隆。
 4. `database.InitDB(run)` → `AssertCentsSchema`（金额列必须 bigint）→ `m.Run()`。
 
+## per-test 重置（#3339）
+
+每个用例进入时由 `backend/handlers/testfixtures` 的 `SetupTestDB`（内部调 `ResetTestDB`）把库恢复到初始状态。重置语义（TRUNCATE 非空表 + `RESTART IDENTITY CASCADE` + 同 session `lock_timeout=20s` + 泄漏连接重试一次 + 模板 seed）**不变**；#3339 只把「逐表往返」合并为常数次往返：
+
+| 阶段 | 改造前 | 改造后 |
+|---|---|---|
+| 建表完整性判定 | 逐模型 `Migrator().HasTable`（约 90 个模型 × 2 次往返：`CurrentDatabase` + `information_schema` 计数） | **一次** `information_schema.tables` 查询（表名由 GORM 在内存中解析）；查询失败或表集合不完整 → fail-closed 走既有「DROP ALL + CreateTable」兜底分支 |
+| 空表探测 | 逐表 `SELECT 1 FROM "<t>" LIMIT 1`（约 90 次往返） | **一条** `SELECT t FROM (SELECT '...' WHERE EXISTS (...) UNION ALL ...) s`；探测失败 → 保守地把全部表纳入 truncate 集合（等价于旧的「探测出错不跳过」） |
+| 清表 + seed | `TRUNCATE ... RESTART IDENTITY CASCADE` + `SeedTemplateBaseline` | 不变 |
+| 单次 `SetupTestDB` 往返总数 | ≈ 274 | **≤ 8**（终止泄漏连接 1 + 建表探测 1 + 表清单 1 + 空表探测 1 + TRUNCATE 事务 3 + seed 1） |
+
+- 判定入口只有一个：`allExpectedTablesExist`（建表探测）与 `nonEmptyTables`（空表探测）；不要在用例里另写 `HasTable` 或逐表 `SELECT 1`。
+- 回归守卫：`backend/handlers/testperf_3339_test.go` 的 `TestTestDBResetClearsRows_3339`（合法 FK 图内行必被清空、seed 保留）与 `TestTestDBResetRebuildsMissingTable_3339`（表被 DROP 后由兜底分支重建且残留行被清）。
+- 性能采样：`TUNELOOP_PERF_3339=1 go test ./handlers -run '^TestPerf3339FixturePhases$'`（默认 skip，不进入全量 gate）。
+
+**边界未变**：run 库仍是**包级单例**（`TestMain` 克隆模板 → 包结束 `DROP DATABASE`），所以包内并行、按 worker 隔离测试库都不在本节范围，见 #3340；`scripts/gate.sh` 的 `-p 1` 也不因本节改动。
+
+
 meta 戳（`_test_template_meta`）= 模型清单 hash + seed 指纹 + **迁移链指纹/up 文件数/最终 schema 版本**；任一项变化即判定过期并重建。
 
 ## 迁移链重放与幂等化 shim（#2342）

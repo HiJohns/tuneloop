@@ -1,6 +1,7 @@
 package testfixtures
 
 import (
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -139,13 +140,14 @@ func GetTestDB(t *testing.T) *gorm.DB {
 }
 
 // ---------------------------------------------------------------------------
-// #3339: measurement hooks for the per-test reset path.
+// #3339: per-test reset hot path.
 //
-// SetupTestDB (schema probe + reset) and ResetTestDB (empty-table probe +
-// TRUNCATE + seed) report per-phase durations to an optional observer. The
-// observer is only installed by the #3339 profiling fixture
-// (backend/handlers/testperf_3339_test.go); it is a measurement hook, it never
-// changes reset behaviour.
+// SetupTestDB used to probe every model with Migrator().HasTable (~90 models x 2
+// round trips: CurrentDatabase + information_schema count) and ResetTestDB probed
+// every public table with `SELECT 1 FROM "<t>" LIMIT 1` (~90 round trips, ~654
+// call sites). Both are now single statements that return the same table sets.
+// Reset semantics are unchanged: TRUNCATE ... RESTART IDENTITY CASCADE, same
+// lock_timeout, same leaked-connection retry, same seed.
 // ---------------------------------------------------------------------------
 
 var (
@@ -153,7 +155,9 @@ var (
 	resetPerfObserver func(phase string, d time.Duration)
 )
 
-// SetPerfPhaseObserver installs a per-phase timing hook. Pass nil to disable.
+// SetPerfPhaseObserver installs a per-phase timing hook used by the #3339
+// profiling fixture. Pass nil to disable. Only tests set this; it is a
+// measurement hook, not a behaviour switch.
 func SetPerfPhaseObserver(fn func(phase string, d time.Duration)) {
 	resetPerfMu.Lock()
 	resetPerfObserver = fn
@@ -167,6 +171,94 @@ func observeResetPhase(phase string, start time.Time) {
 	if observer != nil {
 		observer(phase, time.Since(start))
 	}
+}
+
+var (
+	expectedTablesOnce sync.Once
+	expectedTables     []string
+	expectedTablesErr  error
+)
+
+// expectedTableNames resolves allTables to physical table names. GORM parses the
+// naming strategy in memory, so this needs neither a connection nor a query.
+func expectedTableNames(db *gorm.DB) ([]string, error) {
+	expectedTablesOnce.Do(func() {
+		seen := make(map[string]struct{}, len(allTables))
+		names := make([]string, 0, len(allTables))
+		for _, model := range allTables {
+			stmt := &gorm.Statement{DB: db}
+			if err := stmt.Parse(model); err != nil {
+				expectedTablesErr = fmt.Errorf("resolve table for %T: %w", model, err)
+				break
+			}
+			if stmt.Schema == nil || stmt.Schema.Table == "" {
+				expectedTablesErr = fmt.Errorf("resolve table for %T: empty schema", model)
+				break
+			}
+			if _, dup := seen[stmt.Schema.Table]; dup {
+				continue
+			}
+			seen[stmt.Schema.Table] = struct{}{}
+			names = append(names, stmt.Schema.Table)
+		}
+		if expectedTablesErr != nil {
+			// Fail-closed (DDL fallback every reset) is correct but slow: never
+			// let a broken model list go unreported.
+			fmt.Fprintf(os.Stderr, "testfixtures: expected table resolution failed: %v\n", expectedTablesErr)
+			return
+		}
+		expectedTables = names
+	})
+	return expectedTables, expectedTablesErr
+}
+
+// allExpectedTablesExist reports whether every model table exists in the current
+// search_path. Any failure (parse error, query error, short result) reports
+// "not complete" so the caller keeps the fail-closed DDL fallback.
+func allExpectedTablesExist(db *gorm.DB) bool {
+	names, err := expectedTableNames(db)
+	if err != nil || len(names) == 0 {
+		return false
+	}
+	placeholders := make([]string, len(names))
+	args := make([]interface{}, len(names))
+	for i, name := range names {
+		placeholders[i] = "?"
+		args[i] = name
+	}
+	var found []string
+	query := `SELECT DISTINCT table_name FROM information_schema.tables
+		WHERE table_schema = ANY (current_schemas(false))
+		  AND table_name IN (` + strings.Join(placeholders, ", ") + `)`
+	if err := db.Raw(query, args...).Scan(&found).Error; err != nil {
+		return false
+	}
+	return len(found) >= len(names)
+}
+
+// nonEmptyTables returns the subset of tables that currently hold at least one
+// row, using a single statement instead of one SELECT per table (#3339).
+func nonEmptyTables(db *gorm.DB, tables []string) ([]string, error) {
+	if len(tables) == 0 {
+		return nil, nil
+	}
+	var b strings.Builder
+	for i, table := range tables {
+		if i > 0 {
+			b.WriteString(" UNION ALL ")
+		}
+		b.WriteString("SELECT '")
+		b.WriteString(strings.ReplaceAll(table, "'", "''"))
+		b.WriteString("' AS t WHERE EXISTS (SELECT 1 FROM \"")
+		b.WriteString(strings.ReplaceAll(table, `"`, `""`))
+		b.WriteString("\" LIMIT 1)")
+	}
+	var nonEmpty []string
+	query := `SELECT t FROM (` + b.String() + `) s`
+	if err := db.Raw(query).Scan(&nonEmpty).Error; err != nil {
+		return nil, err
+	}
+	return nonEmpty, nil
 }
 
 func SetupTestDB(t *testing.T) *gorm.DB {
@@ -186,14 +278,10 @@ func SetupTestDB(t *testing.T) *gorm.DB {
 		  AND pid <> pg_backend_pid()`)
 
 	// #2288: 表已存在时用 TRUNCATE 代替 DROP/CREATE（快 10x+，避免全量超过 10m）。
+	// #3339: 逐表 HasTable（每表 2 次往返）合并为一次 information_schema 查询；
+	// 查询失败或表集合不完整一律走原 DDL 兜底（fail-closed）。
 	probeStart := time.Now()
-	allExist := true
-	for _, table := range allTables {
-		if !db.Migrator().HasTable(table) {
-			allExist = false
-			break
-		}
-	}
+	allExist := allExpectedTablesExist(db)
 	observeResetPhase("schema_probe", probeStart)
 	if allExist {
 		ResetTestDB(t)
@@ -250,13 +338,17 @@ func ResetTestDB(t *testing.T) {
 	// #2336: truncating all ~85 tables costs ~1s per call (and there are ~765
 	// tests). Most tables are empty in any given test, so only truncate those
 	// that actually contain rows. CASCADE still covers FK-referencing tables.
+	// #3339: the per-table `SELECT 1 ... LIMIT 1` probe (~85 round trips) is one
+	// statement now. A failing probe is conservative: every table is truncated,
+	// which is exactly the old behaviour (a failing probe kept the table).
 	probeStart := time.Now()
-	quoted := make([]string, 0, len(tables))
-	for _, tb := range tables {
-		var one int
-		if err := db.Raw(`SELECT 1 FROM "` + tb + `" LIMIT 1`).Scan(&one).Error; err == nil && one == 0 {
-			continue
-		}
+	nonEmpty, probeErr := nonEmptyTables(db, tables)
+	if probeErr != nil {
+		t.Logf("reset test db: empty-table probe failed (%v); truncating all %d tables", probeErr, len(tables))
+		nonEmpty = tables
+	}
+	quoted := make([]string, 0, len(nonEmpty))
+	for _, tb := range nonEmpty {
 		quoted = append(quoted, `"`+tb+`"`)
 	}
 	observeResetPhase("empty_probe", probeStart)
