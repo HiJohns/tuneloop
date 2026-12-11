@@ -1,16 +1,16 @@
 {
   "issue": 3291,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3291/tmp/pre-ready-3291.gUOI2e/plan.md",
+  "plan": "/home/coder/wt/tuneloop/wt-3291/tmp/pre-ready-3291.w2ptjs/plan.md",
   "plan_sha256": "74802b90e524dfb34782f10eff084f63d4fdc40f8a44e6014a8c261032141ef4",
-  "config_sha": "48ea79f9650f29bc8ae5a71aebdbfebda5a25114",
+  "config_sha": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
   "provenance": {
-    "build": "1.0.83da92718c9f",
-    "commit": "83da92718c9f7c300ad62b027efafa8bf9292491",
+    "build": "1.0.8c6f8e81db8e",
+    "commit": "8c6f8e81db8eea15993580bd349c87e25cceb000",
     "dirty": false
   },
   "summary": "tmp/fix-summary-3291.md",
-  "timestamp": "20261211-225056",
+  "timestamp": "20261211-194654",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=48ea79f9650f29bc8ae5a71aebdbfebda5a25114"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac"
     },
     {
       "id": "P15",
@@ -64,8 +64,8 @@
     },
     {
       "id": "P19",
-      "status": "WARN",
-      "detail": "claim-base marker missing (legacy); base alignment unverified"
+      "status": "PASS",
+      "detail": "claim-time base 63141e2 is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -85,7 +85,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (63141e2d5a036718f86af6fdb925e7936705006d); source head=run baseline=run"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (63141e2d5a036718f86af6fdb925e7936705006d); source head=run baseline=cache"
     },
     {
       "id": "P6",
@@ -115,7 +115,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3291; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3291"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3291; worktree guard: PASS isolated worktree=/home/coder/wt/tuneloop/wt-3291"
     },
     {
       "id": "P13",
