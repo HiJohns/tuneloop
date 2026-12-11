@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3291,
-  "build": "1.0.83da92718c9f",
-  "commit": "83da92718c9f7c300ad62b027efafa8bf9292491",
+  "build": "1.0.8c6f8e81db8e",
+  "commit": "8c6f8e81db8eea15993580bd349c87e25cceb000",
   "dirty": false,
   "plan_sha256": "74802b90e524dfb34782f10eff084f63d4fdc40f8a44e6014a8c261032141ef4",
   "checks_applied": [
@@ -38,7 +38,7 @@
       "actual": "PROD_DAMAGE_FEE=30000; PROD_DISPUTED=30000; PROD_UNDISPUTED=10000; PROD_DAMAGE_DEDUCTED=0; PROD_REMAINING_DEPOSIT=40000; PROD_NET_CASH=40000; PROD_HOLD_FLAG=1; PROD_STATUS_PENDING=1; PROD_REF_PRESENT=1",
       "expected": "同左",
       "negative": "`PROD_DISPUTED` 为 0（handler 未接线）或 `PROD_UNDISPUTED` 为 40000（仍全额扣）或 `PROD_DAMAGE_DEDUCTED` 非 0（争议金额仍被扣）或 `PROD_HOLD_FLAG` 为 0（未挂起）即 FAIL",
-      "negative_result": "未触发：争议 30000 被隔离（`PROD_DAMAGE_DEDUCTED=0`、`PROD_UNDISPUTED=10000`），挂起标记为 1；另覆盖 B1 未裁决状态集（reviewing/forwarded/open/appealing 均 disputed=30000、hold=true、执行侧拒绝）与 B4 边界（damage_amount NULL → disputed=0 但 hold=true）。",
+      "negative_result": "未触发：争议 30000 被隔离（`PROD_DAMAGE_DEDUCTED=0`、`PROD_UNDISPUTED=10000`），挂起标记为 1；另覆盖 B1 未裁决状态集（reviewing/forwarded/open/appealing 均 disputed=30000、hold=true、执行侧拒绝）、B4 边界（damage_amount NULL → disputed=0 但 hold=true）与 R2 审计 Bug 2 边界（appeals.status 为 NULL / 空串时行存在即未裁决：disputed=30000、hold=true、执行侧拒绝）。",
       "pass": true
     },
     {
@@ -94,7 +94,7 @@
       "actual": "PANEL_REFUND=50000; PANEL_DISPUTED=30000; PANEL_PENDING_REFUND=20000; PANEL_PENDING_DISPUTED=0; PANEL_STATE_DIFF=30000",
       "expected": "同左",
       "negative": "`PANEL_PENDING_REFUND` 非 20000（两态混同）或 `PANEL_REFUND` 非 50000（面板未隔离）或 `PANEL_STATE_DIFF` 非 30000（两态差额 ≠ 争议金额）即 FAIL",
-      "negative_result": "未触发：两态差额 30000 = 争议金额，面板只把 damage 项换成未争议部分。",
+      "negative_result": "未触发：两态差额 30000 = 争议金额，面板只把 damage 项换成未争议部分；并新增同口径断言（不新增 token）：申诉态 `settlement_hold=true`、damage_amount=NULL 变体仍 true、待回应态 false —— 面板 hold 由争议状态推导，不再依赖争议金额 > 0（R2 审计 Bug 1）。",
       "pass": true
     },
     {

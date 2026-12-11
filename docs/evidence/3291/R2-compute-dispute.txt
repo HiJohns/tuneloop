@@ -1,16 +1,18 @@
-# build=1.0.83da92718c9f # commit=83da92718c9f7c300ad62b027efafa8bf9292491 # dirty=false
-# R2 --- PASS: TestComputeSettlement_DisputeIsolation_3291 (0.85s)
-# R2 --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291 (0.86s)
-# R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/reviewing (0.04s)
+# build=1.0.8c6f8e81db8e # commit=8c6f8e81db8eea15993580bd349c87e25cceb000 # dirty=false
+# R2 --- PASS: TestComputeSettlement_DisputeIsolation_3291 (0.83s)
+# R2 --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291 (0.89s)
+# R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/reviewing (0.03s)
 # R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/forwarded (0.03s)
 # R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/open (0.03s)
 # R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/appealing (0.03s)
-# R2 --- PASS: TestComputeSettlement_NullDamageAmountHold_3291 (0.75s)
+# R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/null_status (0.03s)
+# R2     --- PASS: TestComputeSettlement_UnadjudicatedStatuses_3291/empty_status (0.03s)
+# R2 --- PASS: TestComputeSettlement_NullDamageAmountHold_3291 (0.72s)
 # R2 --- PASS: TestComputeSettlement_ResolvedAppealNoHold_3291 (0.76s)
 # R2     --- PASS: TestComputeSettlement_ResolvedAppealNoHold_3291/resolved (0.03s)
 # R2     --- PASS: TestComputeSettlement_ResolvedAppealNoHold_3291/closed (0.03s)
 # R2 PASS
-# R2 ok  	tuneloop-backend/handlers	4.137s
+# R2 ok  	tuneloop-backend/handlers	3.808s
 PROD_DAMAGE_FEE=30000
 PROD_DISPUTED=30000
 PROD_UNDISPUTED=10000

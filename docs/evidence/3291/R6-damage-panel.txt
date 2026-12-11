@@ -1,7 +1,7 @@
-# build=1.0.83da92718c9f # commit=83da92718c9f7c300ad62b027efafa8bf9292491 # dirty=false
-# R6 --- PASS: TestDamagePanel_DisputeIsolation_3291 (0.89s)
+# build=1.0.8c6f8e81db8e # commit=8c6f8e81db8eea15993580bd349c87e25cceb000 # dirty=false
+# R6 --- PASS: TestDamagePanel_DisputeIsolation_3291 (0.86s)
 # R6 PASS
-# R6 ok  	tuneloop-backend/handlers	1.663s
+# R6 ok  	tuneloop-backend/handlers	1.423s
 PANEL_REFUND=50000
 PANEL_DISPUTED=30000
 PANEL_PENDING_REFUND=20000
