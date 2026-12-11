@@ -1,7 +1,9 @@
 // 实名核身人工审核队列（#1793 T5）
 // 权限：平台员工/系统管理员（SysPermUserUpdate = bit 18）
-// 列表：pending 批次 + 用户证件照三张 + 自拍图/视频 → 通过/驳回（驳回必填原因）
+// 列表：pending 批次 + 用户证件照三张 + 自拍图/视频 → 通过/驳回
 // 字段边界：仅展示审核所需（姓名 + 证件照 + 自拍），不展示身份证号明文
+// #3298：通过必须显式确认「姓名与身份证一致」（证件照对照 + 勾选，默认不勾选）；
+//        姓名不一致只能驳回，并从 5 类结构化原因中选择。
 import { useState, useCallback, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Table, Card, Button, Space, Tag, Image, Modal, Input, Select, Tabs, message, Typography } from 'antd'
@@ -9,16 +11,10 @@ import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons'
 import { faceReviewApi } from '../../../services/api'
 import { formatBeijingDateTimeShort } from '../../../utils/date'
 import { userFacingErrorMessage } from '../../../services/apiError';
+import { REJECT_CODE_OPTIONS, nameConsistencyLabel, rejectCodeLabel } from '../../../utils/faceReviewCheck'
+import { FaceReviewApproveModal, FaceReviewRejectModal } from '../../../components/FaceReviewModals'
 
 const { Text } = Typography
-
-// #1924: 审核员指定的第二证件类型
-const SECOND_DOC_OPTIONS = [
-  { value: 'student', label: '学生证' },
-  { value: 'teacher', label: '教职工证' },
-  { value: 'work', label: '工作证' },
-  { value: 'other', label: '其他' },
-]
 
 export default function FaceReviewPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -28,18 +24,12 @@ export default function FaceReviewPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
-  const [reviewing, setReviewing] = useState(null) // 当前驳回的 batch
-  const [rejectReason, setRejectReason] = useState('')
+  const [reviewing, setReviewing] = useState(null) // 当前驳回的 batch record
   // #1807/#1822: 通过弹窗两态——未采录时员工录入 5 项实名信息（根据证件照核对）；
-  // 已采录（id_info_collected=true）时仅展示只读摘要做证/人核验，确认即通过。
+  // 已采录（id_info_collected=true）时仅展示只读摘要做证/人核验。
+  // #3298: 表单状态与确认门收敛到 FaceReviewApproveModal（载荷由 util 唯一生成）。
   const [approving, setApproving] = useState(null) // 当前通过的 batch record
-  const [secondDocType, setSecondDocType] = useState('') // #1924: 第二证件类型
   const [previewVideo, setPreviewVideo] = useState(null) // #1921: 大窗播放的自拍视频 URL
-  const [realName, setRealName] = useState('')
-  const [idCardNo, setIdCardNo] = useState('')
-  const [idCardExpire, setIdCardExpire] = useState('')
-  const [idCardAuthority, setIdCardAuthority] = useState('')
-  const [idCardAddress, setIdCardAddress] = useState('')
   const [submitting, setSubmitting] = useState(false)
   // #2242: 审核历史（队列 | 历史）
   const [activeTab, setActiveTab] = useState('queue')
@@ -50,6 +40,8 @@ export default function FaceReviewPage() {
   const [historyTotal, setHistoryTotal] = useState(0)
   const [historyName, setHistoryName] = useState('')
   const [historyAction, setHistoryAction] = useState('')
+  // #3298: 按结构化驳回类型筛选历史
+  const [historyRejectCode, setHistoryRejectCode] = useState('')
   const [historyDetail, setHistoryDetail] = useState(null)
 
   const fetchQueue = useCallback(async () => {
@@ -72,13 +64,14 @@ export default function FaceReviewPage() {
 
   useEffect(() => { fetchQueue() }, [fetchQueue])
 
-  // #2242: 审核历史（服务端分页 + 实名姓名搜索）
+  // #2242: 审核历史（服务端分页 + 实名姓名搜索）；#3298: 增加驳回类型筛选。
   const fetchHistory = useCallback(async () => {
     setHistoryLoading(true)
     try {
       const params = { page: historyPage, page_size: historyPageSize }
       if (historyName) params.real_name = historyName
       if (historyAction) params.action = historyAction
+      if (historyRejectCode) params.reject_code = historyRejectCode
       if (filterUserId) params.user_id = filterUserId
       const resp = await faceReviewApi.history(params)
       if (resp.code === 20000) {
@@ -92,62 +85,21 @@ export default function FaceReviewPage() {
     } finally {
       setHistoryLoading(false)
     }
-  }, [historyPage, historyPageSize, historyName, historyAction, filterUserId])
+  }, [historyPage, historyPageSize, historyName, historyAction, historyRejectCode, filterUserId])
 
   useEffect(() => {
     if (activeTab === 'history') fetchHistory()
   }, [activeTab, fetchHistory])
 
-  // #1822: 已采录用户 approve 不带身份证字段（只读摘要核验，防覆盖已存实名信息）；
-  // 未采录用户仍需员工录入完整 5 项（按证件照抄录，#1807）。
-  const handleApprove = async () => {
-    const collected = !!(approving && approving.id_info_collected)
-    const isSecondDoc = approving?.kind === 'second_doc'
-    // #2313: 注册核身批次只处理实名；第二证件类型仅由 second_doc 批次处理。
-    const needsSecondType = isSecondDoc
-    // #1924: 第二证件复审只指定类型；注册审核未采录时才需录入 5 项实名信息。
-    if (!collected && !isSecondDoc) {
-      if (!realName.trim() || !idCardNo.trim() || !idCardExpire.trim() || !idCardAuthority.trim() || !idCardAddress.trim()) {
-        message.warning('请填写完整实名信息（真实姓名、身份证号、有效期、签发机关、住址，根据证件照核对）')
-        return
-      }
-      if (!/^\d{17}[\dX]$/.test(idCardNo.trim())) {
-        message.warning('身份证号格式不正确（18 位，末位可为 X）')
-        return
-      }
-    }
-    if (needsSecondType && !secondDocType) {
-      message.warning('请指定第二证件类型（学生证/教职工证/工作证/其他）')
-      return
-    }
-    // #2104/#2057 裁定3：学生证作为第二证件必须已有介绍信，否则引导驳回补传
-    if (needsSecondType && secondDocType === 'student' && !approving?.intro_letter_url) {
-      message.warning('学生证作为第二证件需介绍信，请驳回并要求补传')
-      return
-    }
+  // #3298: 载荷由 FaceReviewApproveModal 经 util 生成，页面只负责提交与刷新。
+  const handleApprove = async (payload) => {
+    if (!approving?.batch_id) return
     setSubmitting(true)
     try {
-      const payload = { action: 'approve' }
-      if (!collected && !isSecondDoc) {
-        payload.real_name = realName.trim()
-        payload.id_card_no = idCardNo.trim()
-        payload.id_card_expire = idCardExpire.trim()
-        payload.id_card_authority = idCardAuthority.trim()
-        payload.id_card_address = idCardAddress.trim()
-      }
-      if (needsSecondType) {
-        payload.second_doc_type = secondDocType
-      }
       const resp = await faceReviewApi.review(approving.batch_id, payload)
       if (resp.code === 20000) {
         message.success('已通过')
         setApproving(null)
-        setSecondDocType('')
-        setRealName('')
-        setIdCardNo('')
-        setIdCardExpire('')
-        setIdCardAuthority('')
-        setIdCardAddress('')
         fetchQueue()
       } else {
         message.error(resp.message || '操作失败')
@@ -159,18 +111,14 @@ export default function FaceReviewPage() {
     }
   }
 
-  const handleReject = async () => {
-    if (!rejectReason.trim()) {
-      message.warning('请填写驳回原因')
-      return
-    }
+  const handleReject = async (payload) => {
+    if (!reviewing?.batch_id) return
     setSubmitting(true)
     try {
-      const resp = await faceReviewApi.review(reviewing, { action: 'reject', reason: rejectReason.trim() })
+      const resp = await faceReviewApi.review(reviewing.batch_id, payload)
       if (resp.code === 20000) {
         message.success('已驳回')
         setReviewing(null)
-        setRejectReason('')
         fetchQueue()
       } else {
         message.error(resp.message || '操作失败')
@@ -268,7 +216,7 @@ export default function FaceReviewPage() {
             size="small"
             type="primary"
             icon={<CheckCircleOutlined />}
-            onClick={() => { setApproving(record); setSecondDocType(record.id_photo_other_type || ''); setRealName(''); setIdCardNo(''); setIdCardExpire(''); setIdCardAuthority(''); setIdCardAddress('') }}
+            onClick={() => setApproving(record)}
           >
             通过
           </Button>
@@ -276,7 +224,7 @@ export default function FaceReviewPage() {
             size="small"
             danger
             icon={<CloseCircleOutlined />}
-            onClick={() => { setReviewing(record.batch_id); setRejectReason('') }}
+            onClick={() => setReviewing(record)}
           >
             驳回
           </Button>
@@ -285,7 +233,7 @@ export default function FaceReviewPage() {
     },
   ]
 
-  // #2242: 历史列表列
+  // #2242: 历史列表列；#3298: 增加姓名一致性 / 确认时间 / 驳回类型。
   const historyColumns = [
     {
       title: '审核时间',
@@ -317,6 +265,30 @@ export default function FaceReviewPage() {
       key: 'result',
       width: 90,
       render: (v) => (v === 'approve' ? <Tag color="green">通过</Tag> : <Tag color="red">驳回</Tag>),
+    },
+    {
+      title: '姓名一致性',
+      key: 'name_consistency',
+      width: 120,
+      render: (_, r) => (
+        r.name_checked
+          ? <Tag color="green">{nameConsistencyLabel(r)}</Tag>
+          : <Text type="secondary">{nameConsistencyLabel(r)}</Text>
+      ),
+    },
+    {
+      title: '确认时间',
+      dataIndex: 'name_checked_at',
+      key: 'name_checked_at',
+      width: 170,
+      render: (v) => (v ? formatBeijingDateTimeShort(v) : '-'),
+    },
+    {
+      title: '驳回类型',
+      dataIndex: 'reject_code',
+      key: 'reject_code',
+      width: 150,
+      render: (v) => (v ? rejectCodeLabel(v) : '-'),
     },
     {
       title: '驳回原因',
@@ -399,6 +371,15 @@ export default function FaceReviewPage() {
                     onChange={(v) => { setHistoryPage(1); setHistoryAction(v || '') }}
                     options={[{ value: 'approve', label: '通过' }, { value: 'reject', label: '驳回' }]}
                   />
+                  {/* #3298: 结构化驳回类型筛选（码表来自 util，与后端 validRejectCode 一致） */}
+                  <Select
+                    allowClear
+                    placeholder="驳回类型"
+                    style={{ width: 200 }}
+                    value={historyRejectCode || undefined}
+                    onChange={(v) => { setHistoryPage(1); setHistoryRejectCode(v || '') }}
+                    options={REJECT_CODE_OPTIONS}
+                  />
                   <Button size="small" onClick={fetchHistory}>刷新</Button>
                 </Space>
                 <Table
@@ -419,127 +400,22 @@ export default function FaceReviewPage() {
           },
         ]}
       />
-      <Modal
-        title="通过核身申请"
+      {/* #3298: 通过弹窗（证件照对照 + 强制姓名一致确认 + 载荷由 util 生成） */}
+      <FaceReviewApproveModal
         open={!!approving}
-        onOk={handleApprove}
-        onCancel={() => { setApproving(null); setSecondDocType('') }}
-        okText="确认通过"
-        cancelText="取消"
-        okButtonProps={{
-          loading: submitting,
-          // #2104：学生证缺介绍信时禁用「通过」（须走驳回补传），避免无效重试
-          disabled: secondDocType === 'student' && approving?.kind === 'second_doc' && !approving?.intro_letter_url,
-        }}
-      >
-        {approving && (approving.id_info_collected || approving.kind === 'second_doc') ? (
-          // #1822: 已采录态——用户详情已维护实名信息，本弹窗只做证/人核验，
-          // 展示只读摘要（不含身份证号明文），确认即 approve（不带 id 字段防覆盖）。
-          <div>
-            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-              该用户实名信息已在用户详情中采录，请与证件照、人脸自拍核对一致后确认通过（无需重复填写）。
-            </Text>
-            <div style={{ border: '1px solid #f0f0f0', background: '#fafafa', borderRadius: 6, padding: '12px 16px' }}>
-              <Space direction="vertical" size={6} style={{ width: '100%' }}>
-                <Space><Text type="secondary" style={{ width: 90, display: 'inline-block' }}>真实姓名</Text><Text strong>{approving.real_name || '-'}</Text></Space>
-                <Space><Text type="secondary" style={{ width: 90, display: 'inline-block' }}>身份证号</Text><Text strong>{approving.id_card_no_masked || '-'}</Text></Space>
-                <Space><Text type="secondary" style={{ width: 90, display: 'inline-block' }}>有效期</Text><Text>{approving.id_card_expire || '-'}</Text></Space>
-                <Space><Text type="secondary" style={{ width: 90, display: 'inline-block' }}>签发机关</Text><Text>{approving.id_card_authority || '-'}</Text></Space>
-                <Space align="start"><Text type="secondary" style={{ width: 90, display: 'inline-block' }}>住址</Text><Text style={{ flex: 1 }}>{approving.id_card_address || '-'}</Text></Space>
-              </Space>
-            </div>
-          </div>
-        ) : (
-          // #1807: 未采录态——实名信息由员工按证件照录入（顾客不自行输入）。
-          <div>
-            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>请根据证件照核对填写完整实名信息（实名信息由员工填写，顾客不自行输入）。</Text>
-            <Input
-              value={realName}
-              onChange={(e) => setRealName(e.target.value)}
-              placeholder="真实姓名（必填）"
-              style={{ marginBottom: 12 }}
-            />
-            <Input
-              value={idCardNo}
-              onChange={(e) => setIdCardNo(e.target.value)}
-              placeholder="身份证号（必填，18 位）"
-              maxLength={18}
-              style={{ marginBottom: 12 }}
-            />
-            <Input
-              value={idCardExpire}
-              onChange={(e) => setIdCardExpire(e.target.value)}
-              placeholder="身份证有效期（必填，如 2035-12-31 或 长期）"
-              maxLength={20}
-              style={{ marginBottom: 12 }}
-            />
-            <Input
-              value={idCardAuthority}
-              onChange={(e) => setIdCardAuthority(e.target.value)}
-              placeholder="签发机关（必填，按证件照抄录）"
-              maxLength={100}
-              style={{ marginBottom: 12 }}
-            />
-            <Input
-              value={idCardAddress}
-              onChange={(e) => setIdCardAddress(e.target.value)}
-              placeholder="证件住址（必填，按证件照抄录）"
-              maxLength={200}
-            />
-          </div>
-        )}
-        {/* #2313: 第二证件复审独立批次 → 才展示类型选择 */}
-        {approving?.kind === 'second_doc' && (
-          <div style={{ marginTop: 16 }}>
-            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-              第二证件类型（用户自报{approving?.id_photo_other_type ? `：${approving.id_photo_other_type}` : '：未选择'}；审核人可修正）
-              {approving.id_photo_other_verified ? '（当前已认证，可修改类型）' : '（当前未认证）'}
-            </Text>
-            <Select
-              value={secondDocType || undefined}
-              onChange={setSecondDocType}
-              options={SECOND_DOC_OPTIONS}
-              placeholder="选择第二证件类型"
-              style={{ width: 220 }}
-            />
-            {/* #2057 裁定3: 学生证介绍信（用户已传时展示，供审核核对） */}
-            {approving?.intro_letter_url && (
-              <div style={{ marginTop: 12 }}>
-                <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>介绍信：</Text>
-                <Image src={approving.intro_letter_url} width={80} height={80}
-                  style={{ objectFit: 'cover', borderRadius: 4 }}
-                  preview={{ src: approving.intro_letter_url }} />
-              </div>
-            )}
-            {/* #2104: 学生证缺介绍信 → 前置引导（禁用通过，请走驳回补传） */}
-            {secondDocType === 'student' && !approving?.intro_letter_url && (
-              <div style={{ marginTop: 12 }}>
-                <Text type="danger">学生证作为第二证件需介绍信，请驳回并要求补传</Text>
-              </div>
-            )}
-          </div>
-        )}
-      </Modal>
-      <Modal
-        title="驳回核身申请"
+        record={approving}
+        submitting={submitting}
+        onSubmit={handleApprove}
+        onCancel={() => setApproving(null)}
+      />
+      {/* #3298: 驳回弹窗（结构化类型 + 原因） */}
+      <FaceReviewRejectModal
         open={!!reviewing}
-        onOk={handleReject}
+        record={reviewing}
+        submitting={submitting}
+        onSubmit={handleReject}
         onCancel={() => setReviewing(null)}
-        okText="确认驳回"
-        cancelText="取消"
-        okButtonProps={{ danger: true, loading: submitting }}
-      >
-        <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>驳回原因将展示给顾客，请说明具体问题（如照片不清晰、与证件不符）。</Text>
-        <Input.TextArea
-          rows={3}
-          value={rejectReason}
-          onChange={(e) => setRejectReason(e.target.value)}
-          placeholder="请输入驳回原因（必填）"
-          maxLength={200}
-          showCount
-          style={{ marginBottom: 24 }}
-        />
-      </Modal>
+      />
 
       {/* #1921: 自拍视频大窗播放 */}
       <Modal
@@ -559,7 +435,7 @@ export default function FaceReviewPage() {
           />
         )}
       </Modal>
-      {/* #2242: 历史详情（审批快照） */}
+      {/* #2242: 历史详情（审批快照）；#3298: 增加姓名一致性 / 确认时间 / 驳回类型 */}
       <Modal
         title="审核详情"
         open={!!historyDetail}
@@ -576,6 +452,9 @@ export default function FaceReviewPage() {
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>有效期</Text><Text>{historyDetail.id_card_expire || '-'}</Text></Space>
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>签发机关</Text><Text>{historyDetail.id_card_authority || '-'}</Text></Space>
             <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>住址</Text><Text>{historyDetail.id_card_address || '-'}</Text></Space>
+            <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>姓名一致性</Text><Text>{nameConsistencyLabel(historyDetail)}</Text></Space>
+            <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>确认时间</Text><Text>{historyDetail.name_checked_at ? formatBeijingDateTimeShort(historyDetail.name_checked_at) : '-'}</Text></Space>
+            <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>驳回类型</Text><Text>{historyDetail.reject_code ? rejectCodeLabel(historyDetail.reject_code) : '-'}</Text></Space>
             {historyDetail.second_doc_type && (
               <Space><Text type="secondary" style={{ width: 110, display: 'inline-block' }}>第二证件</Text><Text>{historyDetail.second_doc_type}</Text></Space>
             )}

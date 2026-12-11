@@ -1,0 +1,169 @@
+// #3298：PC 实名审核弹窗的纯函数层（选项集 / 门控 / 载荷 / 校验）。
+//
+// 这里是「结构化驳回码」在前端的唯一来源：REJECT_CODE_OPTIONS 必须与后端
+// backend/handlers/face_review.go 的 validRejectCode 逐字一致（R6 码表一致性断言
+// 把两侧钉死，前端多一个后端不认的码会让员工提交必 400）。
+//
+// 姓名一致性确认（name_matches_id_card）只能来自员工勾选：canSubmitApprove 与
+// buildApprovePayload 都不读取任何预填/OCR 字段，预填无法把确认态置为 true。
+
+// 结构化驳回类型（5 值，与后端 validRejectCode 同序同值）。
+export const REJECT_CODE_OPTIONS = [
+  { value: 'name_mismatch', label: '姓名与身份证不一致' },
+  { value: 'id_photo_unclear', label: '身份证照片不清晰或不完整' },
+  { value: 'selfie_mismatch', label: '自拍与本人或证件照不符' },
+  { value: 'id_expired', label: '身份证已过期' },
+  { value: 'other', label: '其他（见审核备注）' },
+]
+
+export const REJECT_CODE_VALUES = REJECT_CODE_OPTIONS.map((option) => option.value)
+
+export const REJECT_CODE_LABELS = REJECT_CODE_OPTIONS.reduce((acc, option) => {
+  acc[option.value] = option.label
+  return acc
+}, {})
+
+// 第二证件类型（#1924，审核员指定）。
+export const SECOND_DOC_OPTIONS = [
+  { value: 'student', label: '学生证' },
+  { value: 'teacher', label: '教职工证' },
+  { value: 'work', label: '工作证' },
+  { value: 'other', label: '其他' },
+]
+
+export const ID_CARD_PATTERN = /^\d{17}[\dX]$/
+
+export const NAME_CONFIRM_LABEL = '我已核对：身份证上的姓名与上方姓名一致'
+export const NAME_CONFIRM_HINT = '未确认姓名一致性不能通过；如不一致请驳回（选择「姓名与身份证不一致」）'
+
+export function rejectCodeLabel(code) {
+  return REJECT_CODE_LABELS[code] || '-'
+}
+
+// 注册核身批次（kind != second_doc）必须核对姓名；第二证件复审批次无姓名录入对象（D1）。
+export function isNameConfirmRequired(record) {
+  return Boolean(record) && record.kind !== 'second_doc'
+}
+
+function trimmed(value) {
+  return String(value == null ? '' : value).trim()
+}
+
+// 通过弹窗的表单校验（不含姓名确认门，确认门见 canSubmitApprove）。
+export function validateApproveForm({
+  record,
+  realName,
+  idCardNo,
+  idCardExpire,
+  idCardAuthority,
+  idCardAddress,
+  secondDocType,
+} = {}) {
+  if (!record) {
+    return { ok: false, errors: { record: '缺少审核批次' }, message: '缺少审核批次' }
+  }
+  const errors = {}
+  if (record.kind === 'second_doc') {
+    if (!trimmed(secondDocType)) {
+      errors.second_doc_type = '请选择第二证件类型'
+    } else if (!SECOND_DOC_OPTIONS.some((option) => option.value === secondDocType)) {
+      errors.second_doc_type = '第二证件类型无效'
+    } else if (secondDocType === 'student' && !record.intro_letter_url) {
+      errors.second_doc_type = '学生证作为第二证件需介绍信，请驳回并要求补传'
+    }
+  } else if (!record.id_info_collected) {
+    if (!trimmed(realName)) errors.real_name = '请填写真实姓名'
+    if (!trimmed(idCardNo)) {
+      errors.id_card_no = '请填写身份证号'
+    } else if (!ID_CARD_PATTERN.test(trimmed(idCardNo))) {
+      errors.id_card_no = '身份证号格式不正确（18 位，末位可为 X）'
+    }
+    if (!trimmed(idCardExpire)) errors.id_card_expire = '请填写身份证有效期'
+    if (!trimmed(idCardAuthority)) errors.id_card_authority = '请填写签发机关'
+    if (!trimmed(idCardAddress)) errors.id_card_address = '请填写证件住址'
+  }
+  const ok = Object.keys(errors).length === 0
+  return { ok, errors, message: ok ? '' : Object.values(errors)[0] }
+}
+
+// 通过按钮门控：表单合法 + （注册核身）员工已勾选姓名一致。
+export function canSubmitApprove({
+  record,
+  nameConfirmed,
+  secondDocType,
+  realName,
+  idCardNo,
+  idCardExpire,
+  idCardAuthority,
+  idCardAddress,
+} = {}) {
+  const form = validateApproveForm({
+    record,
+    realName,
+    idCardNo,
+    idCardExpire,
+    idCardAuthority,
+    idCardAddress,
+    secondDocType,
+  })
+  const needsConfirm = isNameConfirmRequired(record)
+  const confirmed = nameConfirmed === true
+  const ok = form.ok && (!needsConfirm || confirmed)
+  let message = ''
+  if (!ok) {
+    message = needsConfirm && !confirmed && form.ok ? NAME_CONFIRM_HINT : form.message
+  }
+  return { ok, needsConfirm, confirmed, form, message }
+}
+
+// 通过请求载荷（唯一来源）。注册核身 approve 必带 name_matches_id_card: true。
+export function buildApprovePayload({
+  record,
+  nameConfirmed,
+  secondDocType,
+  realName,
+  idCardNo,
+  idCardExpire,
+  idCardAuthority,
+  idCardAddress,
+} = {}) {
+  const payload = { action: 'approve' }
+  if (record && record.kind === 'second_doc') {
+    payload.second_doc_type = secondDocType
+    return payload
+  }
+  if (!record || !record.id_info_collected) {
+    payload.real_name = trimmed(realName)
+    payload.id_card_no = trimmed(idCardNo)
+    payload.id_card_expire = trimmed(idCardExpire)
+    payload.id_card_authority = trimmed(idCardAuthority)
+    payload.id_card_address = trimmed(idCardAddress)
+  }
+  if (nameConfirmed === true) {
+    payload.name_matches_id_card = true
+  }
+  return payload
+}
+
+// 驳回弹窗校验：类型 + 原因都必须齐备。
+export function validateRejectForm({ rejectCode, reason } = {}) {
+  const errors = {}
+  if (!trimmed(rejectCode)) {
+    errors.reject_code = '请选择驳回类型'
+  } else if (!REJECT_CODE_VALUES.includes(rejectCode)) {
+    errors.reject_code = '驳回类型无效'
+  }
+  if (!trimmed(reason)) errors.reason = '请填写驳回原因'
+  const ok = Object.keys(errors).length === 0
+  return { ok, errors, message: ok ? '' : Object.values(errors)[0] }
+}
+
+export function buildRejectPayload({ rejectCode, reason } = {}) {
+  return { action: 'reject', reject_code: rejectCode, reason: trimmed(reason) }
+}
+
+// 历史列表/详情的「姓名一致性」展示（旧记录没有留痕 → 未记录，不推断为已确认）。
+export function nameConsistencyLabel(item) {
+  if (!item || item.name_checked !== true) return '未记录'
+  return item.name_consistency === 'matched' ? '已确认一致' : '已确认'
+}
