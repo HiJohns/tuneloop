@@ -1,4 +1,4 @@
-# build=1.0.3636e0540723 # commit=3636e05407231a0d57785631682d820190479b7a # dirty=false
+# build=1.0.d41103782a23 # commit=d41103782a23c8892d0bd8030f5c4b87ae176ded # dirty=false
 RDM_MUTANTS_EDITED=7
 RDM_MUTANTS_DETECTED=7
 RDM_MUT_DUPNAME_DETECTED=1
@@ -8,14 +8,15 @@ RDM_MUT_LIMITS_DETECTED=1
 RDM_MUT_CYCLE_DETECTED=1
 RDM_MUT_VERIF_FIELDS_DETECTED=1
 RDM_MUT_VERIF_ASSERT_DETECTED=1
-# 变异体（每个只删一个判定；套件必须判红才计 detected）
-MUT:DUPNAME:edited=1	suite_rc=1
-MUT:APPLIED:edited=1	suite_rc=1
-MUT:MIGVER:edited=1	suite_rc=1
-MUT:LIMITS:edited=1	suite_rc=1
-MUT:CYCLE:edited=1	suite_rc=1
-MUT:VERIF_FIELDS:edited=1	suite_rc=1
-MUT:VERIF_ASSERT:edited=1	suite_rc=1
+# 变异体（每个只删一个判定；parse 校验通过 + 定向用例集合恰好失败才计 detected）
+MUT:DUPNAME:edited=1 parse=1 suite_rc=1 fails=4 targeted=1 cases=dup-name-different-checksum dup-name-identical 
+MUT:APPLIED:edited=1 parse=1 suite_rc=1 fails=4 targeted=1 cases=applied-evidence-missing applied-evidence-wrong 
+MUT:MIGVER:edited=1 parse=1 suite_rc=1 fails=2 targeted=1 cases=migration-version-missing 
+MUT:LIMITS:edited=1 parse=1 suite_rc=1 fails=5 targeted=1 cases=single-limits 
+MUT:CYCLE:edited=1 parse=1 suite_rc=1 fails=4 targeted=1 cases=dep-cycle-mutual dep-cycle-self 
+MUT:VERIF_FIELDS:edited=1 parse=1 suite_rc=1 fails=2 targeted=1 cases=verification-fields 
+MUT:VERIF_ASSERT:edited=1 parse=1 suite_rc=1 fails=2 targeted=1 cases=verification-assertion 
+MUT:SELFTEST-unparsable:parse=0 targeted=0 rejected=1 reason=SYNTAX_ERROR:197:expected an indented block after 'if' statement on line 196
 VERIFY_HIT=22
 VERIFY_MISS=0
 VERIFY_MISMATCH=0

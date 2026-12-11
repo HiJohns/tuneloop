@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3307,
-  "build": "1.0.3636e0540723",
-  "commit": "3636e05407231a0d57785631682d820190479b7a",
+  "build": "1.0.d41103782a23",
+  "commit": "d41103782a23c8892d0bd8030f5c4b87ae176ded",
   "dirty": false,
   "plan_sha256": "2e1ca9502c89aa4077156725643d5ea7878fcc8f2377c49fb81317383b1602c2",
   "checks_applied": [
@@ -24,7 +24,7 @@
       "actual": "RDM_ASSERTIONS_PASSED=55; RDM_ASSERTIONS_FAILED=0; RDM_SUITE_RESULT=1（17 条既有断言 + 38 条边界断言 = 55；末行 RESULT: PASS）",
       "expected": "上述 token 取所列值（<n> 为本轮实际断言数，≥55）",
       "negative": "删除门禁的同名重复判定后 E1/E2 打印 FAIL: 且 RDM_ASSERTIONS_FAILED 非 0（变异体实证见 R2）",
-      "negative_result": "未触发：正向套件 55/55 PASS。反证见 R2——仅移除同名重复判定（DUPNAME 变异体）即令 RDM_ASSERTIONS_FAILED 从 0 变 2、套件 rc 从 0 变 1。",
+      "negative_result": "未触发：正向套件 55/55 PASS。反证见 R2——仅移除同名重复判定（DUPNAME 变异体）即令 RDM_ASSERTIONS_FAILED 从 0 变 4（E1/E2 两个用例各产生 rc + token 两条 FAIL），套件 rc 从 0 变 1（Round 2 实测值，Round 1 的 2 已更正）。",
       "pass": true,
       "owner": "dev"
     },
@@ -36,11 +36,10 @@
         "docs/evidence/3307/R2-mutation-red.txt"
       ],
       "assert": "exit 0；首行 provenance；RDM_MUTANTS_EDITED=7、RDM_MUTANTS_DETECTED=7、RDM_MUT_DUPNAME_DETECTED=1、RDM_MUT_APPLIED_DETECTED=1、RDM_MUT_MIGVER_DETECTED=1、RDM_MUT_LIMITS_DETECTED=1、RDM_MUT_CYCLE_DETECTED=1、RDM_MUT_VERIF_FIELDS_DETECTED=1、RDM_MUT_VERIF_ASSERT_DETECTED=1；末行 RESULT: PASS",
-      "actual": "RDM_MUTANTS_EDITED=7; RDM_MUTANTS_DETECTED=7; 7 条 RDM_MUT_*_DETECTED 全为 1（变异体只在临时目录生成，未修改仓库门禁；每个变异体的原文替换命中次数必须为 1，否则判 EDITED=0）",
+      "actual": "RDM_MUTANTS_EDITED=7; RDM_MUTANTS_DETECTED=7; 7 条 RDM_MUT_*_DETECTED 全为 1。每个变异体先 `compile()` 内嵌 Python 判定可解析（parse=1），再要求**恰好**其定向用例集合失败：DUPNAME fails=4 cases=dup-name-identical dup-name-different-checksum；APPLIED fails=4；MIGVER fails=2；LIMITS fails=5 cases=single-limits；CYCLE fails=4；VERIF_FIELDS fails=2；VERIF_ASSERT fails=2。另含负控制 MUT:SELFTEST-unparsable：历史 LIMITS 形态（留下空 `if` 体）被 parser guard 拒绝（parse=0 rejected=1 reason=SYNTAX_ERROR:197）。变异体只在临时目录生成，未修改仓库门禁；每个变异体的原文替换命中次数必须为 1 且可解析，否则判 EDITED=0。",
       "expected": "上述 token 取所列值",
-      "negative": "从套件删掉 dup-name-identical 用例 → RDM_MUT_DUPNAME_DETECTED 变 0、RDM_MUTANTS_DETECTED < 7"
-      ,
-      "negative_result": "未触发：DUPNAME 变异体下套件 rc=1（E1/E2 判红）。反证设计上，若套件缺该用例，变异体不会被捕到，DUPNAME_DETECTED 即为 0——检测值来自套件真实 rc，不是常量为 1 的字面量。",
+      "negative": "从套件删掉 dup-name-identical 用例 → RDM_MUT_DUPNAME_DETECTED 变 0、RDM_MUTANTS_DETECTED < 7",
+      "negative_result": "本轮按「可解析 + 定向用例集合恰好失败」判定，不再只看套件 rc：历史不可解析的 LIMITS 变异体（rc=1、35 条 FAIL、跨 21 个 case-id）会被 parser guard 拒绝并记 parse=0（Round 1 的崩溃假阳性）；修复后的 LIMITS 变异体 parse=1 且只有 single-limits 一个 case-id 失败（fails=5），才计 detected=1。",
       "pass": true,
       "owner": "dev"
     },
