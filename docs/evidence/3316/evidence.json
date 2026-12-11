@@ -4,7 +4,7 @@
   "build": "1.0.aa0fb3f18a51",
   "commit": "aa0fb3f18a517afefbbed186e460aff571f97a1e",
   "dirty": false,
-  "plan_sha256": "5cd670d023066f16945037384ed925cc61ace1d0c3c3cf221563bfbfdfadada7",
+  "plan_sha256": "140b99627f368402b5fcfdf63876610ced24fd5fc55435255e920a6ab14ff964",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -65,7 +65,7 @@
       "assert": "exit 0；首行 provenance；基线到 HEAD 的 backend 变更文件数 + handlers 全包编译冒烟退出码；末行 RESULT: PASS",
       "actual": "R4_GO_FILES_CHANGED=0; R4_COMPILE_EXIT=0; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
       "expected": "`R4_GO_FILES_CHANGED=0`、`R4_COMPILE_EXIT=0`",
-      "negative": "误改 `.go` → `R4_GO_FILES_CHANGED` 非 `0`；编译失败 → `R4_COMPILE_EXIT` 非 `0`",
+      "negative": "误改 `backend/**/*.go` → `R4_GO_FILES_CHANGED` 非 `0`；编译失败 → `R4_COMPILE_EXIT` 非 `0`",
       "negative_result": "未触发：claim base d3ad16a9c 到 HEAD 的 backend 目录 .go 变更数为 0（本单零 Go 改动）；handlers 全包编译冒烟 `-run '^$'` 在钉住的测试库环境（TUNELOOP_TEST_DB=tuneloop_test_local）下 exit 0。",
       "pass": true
     }

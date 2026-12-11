@@ -1,7 +1,9 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3316 — [Task] Add test fixture contract for backend tests
 Checks-Index: v1
+
+> Rev 2 来源：`## Plan Gap`（comment #2，`root_cause: plan_gap`）。仅按 plan_delta 修正 R4 负例中的裸 .go 后缀 token → `backend/**/*.go`（共 2 处：G0 R4 行与 Evidence Contract R4 行）；其余矩阵行、断言、期望值、Files 均不变。
 
 > **Analyze 上下文（light 节点只读）**
 >
@@ -82,7 +84,7 @@ Checks-Index: v1
 | R1 | 夹具树 `<WORK>/guard/backend/handlers/`：`planted_conn_test.go`（`gorm.Open(postgres.Open(dsn), &gorm.Config{})`）、`planted_ddl_test.go`（`db.Migrator().DropTable(&models.User{})`）、`planted_truncate_test.go`（`db.Exec("TRUNCATE TABLE users")`）、`allowed_conn_test.go`（同 `gorm.Open` + `// fixture-guard:allow-conn`）、`clean_test.go`（`testfixtures.SetupTestDB(t)`）；第二阶段把 3 个 planted 文件改写为合规写法 | `bash scripts/check-test-fixtures.sh --root <夹具树>` 红态与绿态各一次 | `docs/evidence/3316/R1-guard-red-green.txt` | 见 Assertions R1 | 守卫漏掉任一规则（如只保留 ddl）→ 红态 `VIOLATIONS` 变 `2` 且对应规则计数为 0；allow 标记失效 → `R1_ALLOWED_EXEMPT` 变 `0`；改写为合规后仍报错 → 绿态退出码非 `0` |
 | R2 | 修后 fix commit 的真实 `backend/handlers/*_test.go`（含 4 conn + 2 truncate + 1 ddl 存量） | `bash scripts/check-test-fixtures.sh`（默认 `--root backend`） | `docs/evidence/3316/R2-allowlist.txt` | 见 Assertions R2 | 把任一非 grandfather 文件写坏（如新增 `gorm.Open`）→ 真实树退出码变 `1`；从清单删掉 `pc_idle_2456_test.go` → 退出码变 `1`；清单缺注释 → `R2_ALLOWLIST_COMMENT` 变 `0` |
 | R3 | 修后 fix commit 的 `AGENTS.md` | `grep -F` 特征串（文档结构断言；适用范围见 D5 与 Input Truth 的静态行说明） | `docs/evidence/3316/R3-agents-contract.txt` | 见 Assertions R3 | 少写任一条契约 → 对应计数变 `3`；未写运行命令 → `R3_DOC_RUN_CMD` 变 `0`；未写 allow 标记 → `R3_DOC_ALLOW_MARKER` 变 `0`；grandfather 段缺「禁止新增」→ `R3_DOC_NO_NEW_GRANDFATHER` 变 `0` |
-| R4 | 修后 fix commit；基线 `claim-base.json.base_sha`（缺省回落 `git merge-base HEAD origin/develop`） | `git diff --name-only <base>..HEAD -- 'backend'` + handlers 全包编译冒烟（`-run '^$'`） | `docs/evidence/3316/R4-no-go-change.txt` | 见 Assertions R4 | 误改任一 `.go`（哪怕只加注释）→ `R4_GO_FILES_CHANGED` 非 `0`；改动破坏编译 → `R4_COMPILE_EXIT` 非 `0` |
+| R4 | 修后 fix commit；基线 `claim-base.json.base_sha`（缺省回落 `git merge-base HEAD origin/develop`） | `git diff --name-only <base>..HEAD -- 'backend'` + handlers 全包编译冒烟（`-run '^$'`） | `docs/evidence/3316/R4-no-go-change.txt` | 见 Assertions R4 | 误改任一 `backend/**/*.go`（哪怕只加注释）→ `R4_GO_FILES_CHANGED` 非 `0`；改动破坏编译 → `R4_COMPILE_EXIT` 非 `0` |
 
 ### Assertions
 
@@ -112,7 +114,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | R1 | `bash scripts/verify-3316.sh r1 > docs/evidence/3316/R1-guard-red-green.txt` | `docs/evidence/3316/R1-guard-red-green.txt` | exit 0；首行 provenance；夹具树红态/绿态的退出码与三类违规计数、allow 标记豁免、合规文件零命中；末行 `RESULT: PASS` | `R1_RED_EXIT=1`、`R1_RED_VIOLATIONS=3`、`R1_RED_CONN=1`、`R1_RED_DDL=1`、`R1_RED_TRUNCATE=1`、`R1_ALLOWED_EXEMPT=1`、`R1_CLEAN_HITS=0`、`R1_GREEN_EXIT=0`、`R1_GREEN_VIOLATIONS=0` | 守卫漏掉 conn 规则 → `R1_RED_CONN` 变 `0` 且 `R1_RED_VIOLATIONS` 变 `2`；allow 标记失效 → `R1_ALLOWED_EXEMPT` 变 `0`；改写合规后仍报错 → `R1_GREEN_EXIT` 非 `0` | dev |
 | R2 | `bash scripts/verify-3316.sh r2 > docs/evidence/3316/R2-allowlist.txt` | `docs/evidence/3316/R2-allowlist.txt` | exit 0；首行 provenance；真实树退出码/违规数/扫描文件数、grandfather 总数与 6+1 条目命中、清单注释；末行 `RESULT: PASS` | `R2_REAL_EXIT=0`、`R2_REAL_VIOLATIONS=0`、`R2_GRANDFATHER=7`、`R2_ISSUE6_PRESENT=1`、`R2_DISCOVERED_PRESENT=1`、`R2_ALLOWLIST_COMMENT=1`、`R2_SCANNED_MIN_OK=1` | 新增一个未豁免的违规文件 → `R2_REAL_EXIT` 变 `1`；清单漏掉 ddl 存量 → `R2_GRANDFATHER` 变 `6` 且 `R2_DISCOVERED_PRESENT` 变 `0`；空扫（根路径错）→ `R2_SCANNED_MIN_OK` 变 `0` | dev |
 | R3 | `bash scripts/verify-3316.sh r3 > docs/evidence/3316/R3-agents-contract.txt` | `docs/evidence/3316/R3-agents-contract.txt` | exit 0；首行 provenance；`AGENTS.md` 的 6 个特征断言；末行 `RESULT: PASS` | `R3_DOC_RULES=4`、`R3_DOC_RUN_CMD=1`、`R3_DOC_ALLOW_MARKER=1`、`R3_DOC_GRANDFATHER_TABLE=1`、`R3_DOC_NO_NEW_GRANDFATHER=1`、`R3_DOC_SCOPE=1` | 少写一条契约 → `R3_DOC_RULES` 变 `3`；未写 `--root` → `R3_DOC_RUN_CMD` 变 `0`；未写 allow 标记 → `R3_DOC_ALLOW_MARKER` 变 `0`；grandfather 段缺「禁止新增」→ `R3_DOC_NO_NEW_GRANDFATHER` 变 `0` | dev |
-| R4 | `bash scripts/verify-3316.sh r4 > docs/evidence/3316/R4-no-go-change.txt` | `docs/evidence/3316/R4-no-go-change.txt` | exit 0；首行 provenance；基线到 HEAD 的 `backend` 变更文件数 + handlers 全包编译冒烟退出码；末行 `RESULT: PASS` | `R4_GO_FILES_CHANGED=0`、`R4_COMPILE_EXIT=0` | 误改 `.go` → `R4_GO_FILES_CHANGED` 非 `0`；编译失败 → `R4_COMPILE_EXIT` 非 `0` | dev |
+| R4 | `bash scripts/verify-3316.sh r4 > docs/evidence/3316/R4-no-go-change.txt` | `docs/evidence/3316/R4-no-go-change.txt` | exit 0；首行 provenance；基线到 HEAD 的 `backend` 变更文件数 + handlers 全包编译冒烟退出码；末行 `RESULT: PASS` | `R4_GO_FILES_CHANGED=0`、`R4_COMPILE_EXIT=0` | 误改 `backend/**/*.go` → `R4_GO_FILES_CHANGED` 非 `0`；编译失败 → `R4_COMPILE_EXIT` 非 `0` | dev |
 
 ## Input Truth & Tool Preflight
 
@@ -190,4 +192,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 无
 
 *Model: opencode-go/deepseek-v4.1-flash*
+
 
