@@ -1,7 +1,29 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3320 — [Data Repair] 回填两阶段注册会话 form_data.address 到 user_addresses（#3313 遗留）
 Checks-Index: v1
+
+## Rev 2 变更记录（相对 Rev 1）
+
+来源：#3320 `plan_gap` Investigation Packet（2026-12-11，comment #2）。只改计划文本，不改实现与证据语义。
+
+1. **`## Verification Matrix` 行键加 `R1 `…`R8 ` 前缀**（行序与各列内容不变）。
+   `scripts/matrix_parser.sh --mode rows` 以**首列**为行键，`scripts/render-report.sh` 的 `normalize_row_id`
+   取首列第一个 token 匹配 `docs/evidence/3320/evidence.json` 的 `rows[].id`；首列无 `R` 前缀时
+   Work Summary 每行渲染成 `— MISSING`，pre-ready P2 判红（`row has no status cell`）。
+   前缀集合恰好为 `{R1..R8}`、与 `### Evidence Contract` 行 ID 一一对应且唯一，禁止重复或调序。
+2. **「三环境只读盘点」输入真值表按 R7/R8 实测校正**：prerelease「已有地址」4→5、「local_user 悬空」6→5；
+   production「已有地址」2→1、「local_user 悬空」0→1。原因：raw SQL 的「含地址字段」计数包含用户解析不到的会话，
+   工具 bucket 把它们记入 `SKIPPED_NO_LOCAL_USER`，两列口径不同。分类结论不变（候选数、零写入、D5 不建影子行），
+   R7/R8 合同断言只含 `ENV` / `DB_WRITES` / `RAW_PHONE_LEAK` / `ZERO_CANDIDATES`，不依赖这两列。
+3. 其余章节（Decision Lock / G0 / Evidence Contract / Files / Out of Scope / Workload）不变；证据产物无需重做。
+
+计划 hash 变化后的实施侧动作（`/work` 续跑，仍按原 `### Evidence Contract` 命令执行）：
+
+- 刷新计划快照：`scripts/plan-source.sh --issue 3320 --fresh` 报 `REFRESH:` 时按其提示重写 `docs/evidence/3320/plan.md`；
+- 仅重写 `docs/evidence/3320/evidence.json` 的 `plan_sha256`（= 新 `plan.md` 的 `sha256sum`），其余字段不动；
+- 重跑 `pre-ready-check.sh --dry-run` 全绿后，按原 gate 命令生成 `docs/evidence/3320/pre-ready-3320.json`；
+  一次性 PG fixture 与 8 份 `R*.txt` 证据不重跑（其 provenance 只含 `build/commit/dirty`）。
 
 ## 背景与现状（只读实测，2026-12-11）
 
@@ -15,8 +37,8 @@ Checks-Index: v1
 | 环境 | 连接（项目口径） | completed 会话 | 含地址字段 | 可回填候选（用户有 0 条地址） | 已有地址（跳过） | local_user 悬空（无法定位用户） |
 |------|------------------|---------------:|------------:|------------------------------:|-----------------:|--------------------------------:|
 | dev | 本机 `jobmaster-postgres` / `tuneloop_debug`（PG 15.17） | 0 | 0 | 0 | 0 | 0 |
-| prerelease | `ssh cadenza` + docker psql / `tuneloop_pre_snapshot`（PG 16.14，**非** `tuneloop_pre`） | 21 | 11 | 1 | 4 | 6 |
-| production | `ssh cadenza` + docker psql / `tuneloop`（PG 16.14） | 8 | 2 | 0 | 2 | 0 |
+| prerelease | `ssh cadenza` + docker psql / `tuneloop_pre_snapshot`（PG 16.14，**非** `tuneloop_pre`） | 21 | 11 | 1 | 5 | 5 |
+| production | `ssh cadenza` + docker psql / `tuneloop`（PG 16.14） | 8 | 2 | 0 | 1 | 1 |
 
 盘点 SQL（可复现；只读）：
 
@@ -43,10 +65,11 @@ SELECT s.id, s.local_user_id, s.iam_user_id,
 
 关键观察（写入 Decision Lock）：
 
-- prerelease 的 6 条「有地址但 local_user_id / iam_user_id 都指向不存在的 users 行」集中在同一地址
+- prerelease 的 5 条「有地址但 local_user_id / iam_user_id 都指向不存在的 users 行」集中在同一地址
   （detail=卫津路 6 号，姓名 林维训，5 个不同手机号），形态像压测/造数残留；**不自动建 users 影子行**。
-- prerelease 的 4 条已有地址行、production 的 2 条已有地址行都被「已有地址 → 跳过」正确覆盖（回填不得改写用户自建地址）。
-- production 当前可回填候选为 0 → 生产无需写入，只需零候选回执。
+- production 另有 1 条同形态悬空会话（detail=大红门），同样只报告、不建影子行。
+- prerelease 的 5 条已有地址行、production 的 1 条已有地址行都被「已有地址 → 跳过」正确覆盖（回填不得改写用户自建地址）。
+- production 当前可回填候选为 0 → 生产无需写入，只需零候选回执（R8 `ZERO_CANDIDATES=1`）。
 
 ### 现状事实（代码/Schema 核对）
 
@@ -144,14 +167,14 @@ apply 输出 `BATCH_ID=<uuid>`；`--rollback-sql <uuid>` 反查审计删除对�
 
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） |
 |--------|-----------|-----------|----------|----------|----------|------------------------|
-| 只读盘点分类与样本脱敏 | `scripts/backfill-registration-address.sh`、`scripts/tests/test_backfill_registration_address_3320.sh` | `--inventory`（一次性 PG fixture） | 9 类 session fixture：2 候选、1 重复用户、1 已有地址、1 无地址、1 地址不全、1 联系方式不全、1 悬空用户、1 未支付 | PostgreSQL 15（一次性 15433） | 候选 4 会话/3 用户、塌缩 1、各跳过类各 1、`DB_WRITES=0`、无明文手机号、样本 3 条 | R1 |
-| 回填落库字段 / 回退 / 默认标记 / 审计 | `scripts/backfill-registration-address.sh` | `--apply`（一次性 PG） | 3 候选用户（其中 1 个 `${form.name}/phone` 为空走 users 回退）+ 1 个已有地址用户 | PostgreSQL 15 | 新增 3 行且字段与 form_data/回退一致、`is_default` 全 true、既有行不变、审计 3 行、`DB_WRITES=3` | R2 |
-| 幂等重跑 | `scripts/backfill-registration-address.sh` | `--apply` 第二次（R2 之后同库） | 库内已有 4 行地址（3 回填 + 1 既有） | PostgreSQL 15 | 新增 0 行、总行数 4、默认 3、审计仍 3、`DB_WRITES=0` | R3 |
-| 写入闸门与只读 SQL 形状 | `scripts/backfill-registration-address.sh`、`scripts/tests/test_backfill_registration_address_3320.sh` | 未授权 / confirm 不符 / production 未 `--allow-production` / `--assert-zero` 非零 / `--sql inventory` / `--rollback-sql` | fixture 库 | PostgreSQL 15 | 四类闸门全部 exit 3 且 `DB_WRITES=0`；只读 SQL 含 `default_transaction_read_only` 且无 `INSERT`；回滚 SQL 可生成 | R4 |
-| 与 Go 权威口径一致 + 运维 runbook | `scripts/backfill-registration-address.sh`、`scripts/verify-3320.sh`、`docs/ops/registration-address-backfill.md` | 静态解析 + 文档 token | repo 静态 | repo | 必填集/去重键/`is_default` 规则与 `user_address.go` 一致；runbook 6 个操作标记齐全 | R5 |
-| dev 只读盘点回执 | `scripts/backfill-registration-address.sh` | `--inventory --env dev` | 真实 dev 库 | dev（PG 15） | `DB_WRITES=0`、`ENV=dev`、无明文手机号 | R6 |
-| 预生产只读盘点回执 | `scripts/backfill-registration-address.sh` | `--inventory --env prerelease` | 真实预生产快照库 | prerelease（PG 16） | `DB_WRITES=0`、`ENV=prerelease`、无明文手机号 | R7 |
-| 生产只读盘点 + 零候选断言 | `scripts/backfill-registration-address.sh` | `--inventory --assert-zero --env production` | 真实生产库 | production（PG 16） | `DB_WRITES=0`、`ZERO_CANDIDATES=1`、`ENV=production`、无明文手机号 | R8 |
+| R1 只读盘点分类与样本脱敏 | `scripts/backfill-registration-address.sh`、`scripts/tests/test_backfill_registration_address_3320.sh` | `--inventory`（一次性 PG fixture） | 9 类 session fixture：2 候选、1 重复用户、1 已有地址、1 无地址、1 地址不全、1 联系方式不全、1 悬空用户、1 未支付 | PostgreSQL 15（一次性 15433） | 候选 4 会话/3 用户、塌缩 1、各跳过类各 1、`DB_WRITES=0`、无明文手机号、样本 3 条 | R1 |
+| R2 回填落库字段 / 回退 / 默认标记 / 审计 | `scripts/backfill-registration-address.sh` | `--apply`（一次性 PG） | 3 候选用户（其中 1 个 `${form.name}/phone` 为空走 users 回退）+ 1 个已有地址用户 | PostgreSQL 15 | 新增 3 行且字段与 form_data/回退一致、`is_default` 全 true、既有行不变、审计 3 行、`DB_WRITES=3` | R2 |
+| R3 幂等重跑 | `scripts/backfill-registration-address.sh` | `--apply` 第二次（R2 之后同库） | 库内已有 4 行地址（3 回填 + 1 既有） | PostgreSQL 15 | 新增 0 行、总行数 4、默认 3、审计仍 3、`DB_WRITES=0` | R3 |
+| R4 写入闸门与只读 SQL 形状 | `scripts/backfill-registration-address.sh`、`scripts/tests/test_backfill_registration_address_3320.sh` | 未授权 / confirm 不符 / production 未 `--allow-production` / `--assert-zero` 非零 / `--sql inventory` / `--rollback-sql` | fixture 库 | PostgreSQL 15 | 四类闸门全部 exit 3 且 `DB_WRITES=0`；只读 SQL 含 `default_transaction_read_only` 且无 `INSERT`；回滚 SQL 可生成 | R4 |
+| R5 与 Go 权威口径一致 + 运维 runbook | `scripts/backfill-registration-address.sh`、`scripts/verify-3320.sh`、`docs/ops/registration-address-backfill.md` | 静态解析 + 文档 token | repo 静态 | repo | 必填集/去重键/`is_default` 规则与 `user_address.go` 一致；runbook 6 个操作标记齐全 | R5 |
+| R6 dev 只读盘点回执 | `scripts/backfill-registration-address.sh` | `--inventory --env dev` | 真实 dev 库 | dev（PG 15） | `DB_WRITES=0`、`ENV=dev`、无明文手机号 | R6 |
+| R7 预生产只读盘点回执 | `scripts/backfill-registration-address.sh` | `--inventory --env prerelease` | 真实预生产快照库 | prerelease（PG 16） | `DB_WRITES=0`、`ENV=prerelease`、无明文手机号 | R7 |
+| R8 生产只读盘点 + 零候选断言 | `scripts/backfill-registration-address.sh` | `--inventory --assert-zero --env production` | 真实生产库 | production（PG 16） | `DB_WRITES=0`、`ZERO_CANDIDATES=1`、`ENV=production`、无明文手机号 | R8 |
 
 ## G0 Golden Acceptance
 
@@ -273,4 +296,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/3320/R8-inventory-production.txt`
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 
