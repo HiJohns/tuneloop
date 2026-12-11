@@ -59,6 +59,11 @@ certs/
 # Weapp release archives (#1619)
 releases/
 
+# Release data-migration manifests are reviewed docs, not build archives.
+!docs/ops/releases/
+!docs/ops/releases/**/
+!docs/ops/releases/**/*.md
+
 # Local git worktree checkouts (dev scratch)
 .worktree-*/
 
