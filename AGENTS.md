@@ -948,11 +948,11 @@ ssh cadenza
 
 ### 发布策略
 
-- 部署流程为半手动流水线：`git push → build server (opencode) 手动 make release → Seafile → cadenza download.sh`
+- 部署流程为半手动流水线：`git push → 构建机 make release → Seafile → cadenza download.sh`
 - **上传统一走 Seafile 迂回**（tuneloop 与 beaconiam 均如此，不再区分工作时间/非工作时间）：本地 `make release` 内已自动完成 `cp ~/test.zip → upload_to_seafile.sh → ssh cadenza "~/download.sh <pkg>.zip"`，无需手动 scp
 - 生产服的版本快照按时间戳命名（如 `tuneloop_20260703-061912_720fb6c0`）
 - 本地 Windows 开发机不参与部署链路（无 SSH 通道、无 Linux 构建环境）
-- 构建服务器（SSH 别名 `opencode`）是唯一可执行 `make release` 的环境
+- **`make release` 在哪台机器执行由本机守护进程配置决定（opencode #449）**：serve 配置的 `heavy:` 块 —— `local: true`（缺省，本机可跑）/ `local: false` + `remote_host: <ssh 目标>`（转交 heavy 结点）。先 `bash ~/.config/opencode/scripts/heavy-exec.sh --check` 确认位置，不要在任何文档里把某台主机写成唯一构建机
 - `/opt/tuneloop/apps/tuneloop/` 内的 `service`/`www`/`mobile`/`database` 为指向版本快照的软链接
 - **⚠️ deployment 脚本的主机副本需手动同步**：cadenza 实际执行的是 host-local 副本 `/opt/flow/deploy.sh`（预生产 `download.sh` 与生产 `release.sh` 共用同一份），repo 里 `scripts/cadenza/deploy.sh` 的改动**不会自动生效**，必须 `scp` 覆盖并核对两侧 `md5sum` + `wc -l`（#3288 实测主机副本 176 行，缺 #2105 属主块 → 修复静默失效）。运行期目录属主契约（`$TARGET_DIR` / `tmp` / `debug` = `deploy:deploy 755`）与主机纠偏命令见 `docs/ops/cadenza-deploy-runtime-dirs.md`。
 - **严禁**直接在生产服修改代码或运行 `go build`。所有变更必须先通过 Git → 构建打包 → 生产部署流程。
