@@ -125,8 +125,9 @@ export default function Register() {
 
         // 保存收货地址
         if (province && city && detail) {
+          let addrOk = false
           try {
-            await apiFetch(`${baseUrl}/user/addresses`, {
+            const addrResp = await apiFetch(`${baseUrl}/user/addresses`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -135,7 +136,15 @@ export default function Register() {
                 postal_code: postalCode, is_default: true,
               }),
             })
+            const addrBody = await addrResp.json().catch(() => null)
+            // #3313: apiFetch 对非 2xx 不抛异常，必须核对结果码才能判定成功。
+            // 20000 = 新建；40900 = 已存在（幂等成功，#2979）。
+            addrOk = !!addrBody && (addrBody.code === 20000 || addrBody.code === 40900)
           } catch (e) { console.error('[Register] address save failed', e) }
+          if (!addrOk) {
+            // #3313: 地址是选填项 —— 失败不阻断注册，但必须让用户看到（禁止静默吞错）。
+            await dialog.alert('收货地址保存失败，可在「我的 → 收货地址」重新填写')
+          }
         }
 
         // 跳转会员费支付

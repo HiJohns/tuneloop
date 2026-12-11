@@ -1,0 +1,11 @@
+# build=1.0.4537ff68fb0b # commit=4537ff68fb0ba7f3313c9a0ffde9e141e8fd2aa6 # dirty=false
+# --- cd frontend-mobile && vitest run scripts/page-smoke/register-address-3313.test.jsx (exit=0) ---
+REG_ADDR_H5_CASES_PASS=2
+REG_ADDR_H5_CASES_PASS=2
+EXPECT:REG_ADDR_H5_CASES_PASS=2 OK
+VERIFY_HIT=12
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
