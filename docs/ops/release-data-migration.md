@@ -395,6 +395,7 @@ Contract 不得与新版本发布绑定。兼容矩阵按组件（api/worker/任
 - 有 DML：YAML 合同 + Markdown 清单必需；
 - `backend/database/migrations` 中的 DML 必须标 `legacy_schema_dml: true` 且不得重复登记为独立执行；
 - Required Set 必须有对应定义；`depends_on` 不得成环；
+- `data_changes` 内的 `name` 必须唯一：同名定义（含内容完全相同的重复登记）→ `E_DATA_CONTRACT_DUPLICATE_NAME`（#3307）；
 - `single` 必须声明规模/耗时/锁/语句超时；
 - `verification` 必须结构化；`recovery` 与 `disaster_recovery` 分离；
 - `--warn-only` **只允许非生产试运行**；正式生产发布禁止使用。
@@ -416,7 +417,17 @@ recalc_changes: 0
 - **尚未接入 `make release`/CI**：附录中的命令是文档要求，不是发布系统强制执行。接入前不能称「发布门禁已生效」。
 - **生产 `--warn-only` 尚未机器拒绝**：当前只写在 checklist；正式启用门禁前，发布入口必须拒绝生产使用 `--warn-only`。
 - **main 历史债**：`1.0.130` 的 `site_type_enum_3256` 缺 manifest/contract，main 基线门禁会 FAIL。启用门禁前必须补历史清单（优先）或建立限定具体 migration 的 baseline allowlist，禁止永久跳过。
-- **测试缺口**：checksum 不一致、同名重复定义、依赖循环、`schema_embedded` 与 Required Set 交叉校验、生产 `--warn-only` 拒绝，需在 Phase 1A/1B 补齐；不引入完整 SQL Parser。
+- **测试缺口**（勾选项由 `scripts/tests/test_release_data_migration_check.sh` 覆盖，`bash scripts/verify-3307.sh r1` 复跑）：
+  - [x] 同名重复定义（`E_DATA_CONTRACT_DUPLICATE_NAME`）
+  - [x] `schema_embedded` 缺 `applied_evidence`
+  - [x] `schema_embedded` 缺 `migration_version`
+  - [x] `single` 缺 `max_expected_rows / max_duration_seconds / lock_timeout_seconds / statement_timeout_seconds`
+  - [x] `depends_on` 未知依赖 / 依赖环（互环 + 自环）
+  - [x] `verification` 非结构化（缺 id/severity/assertion）
+  - [x] Go/Shell 数据入口的静态边界（非 SQL 改动不计入发现集，PASS）
+  - [ ] checksum 与实际工件字节比对 → Phase 1B（#3310）
+  - [ ] `schema_embedded` × Required Set 运行时交叉校验 → Phase 1B（#3310）
+  - [ ] 生产 `--warn-only` 机器拒绝 → #3305
 
 ---
 
