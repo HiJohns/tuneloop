@@ -1,16 +1,16 @@
 {
   "issue": 3307,
   "overall": "PASS",
-  "plan": "docs/evidence/3307/plan.md",
+  "plan": "/home/coder/wt/tuneloop/wt-3307/tmp/pre-ready-3307.3Xvc22/plan.md",
   "plan_sha256": "2e1ca9502c89aa4077156725643d5ea7878fcc8f2377c49fb81317383b1602c2",
   "config_sha": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
   "provenance": {
-    "build": "1.0.3636e0540723",
-    "commit": "3636e05407231a0d57785631682d820190479b7a",
+    "build": "1.0.d41103782a23",
+    "commit": "d41103782a23c8892d0bd8030f5c4b87ae176ded",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3307.md",
-  "timestamp": "20261211-205436",
+  "summary": "tmp/fix-summary-3307.md",
+  "timestamp": "20261211-232545",
   "checks": [
     {
       "id": "P1",
