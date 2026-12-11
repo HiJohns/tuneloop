@@ -1,5 +1,5 @@
-# build=1.0.59e03c20fcd6 # commit=59e03c20fcd645b0fba76ebcf501ae73f10ea519 # dirty=false
-GENERATED_AT_HEAD=59e03c20fcd645b0fba76ebcf501ae73f10ea519
+# build=1.0.e6792374d4b8 # commit=e6792374d4b890cd24f49db64c9c32502606cb75 # dirty=false
+GENERATED_AT_HEAD=e6792374d4b890cd24f49db64c9c32502606cb75
 # api.md lines: approve_row=5768 confirm=5773 history=5790 ordering=1
 R7_API_CONFIRM_FIELD=1
 EXPECT:R7_API_CONFIRM_FIELD=1 OK
