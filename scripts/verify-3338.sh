@@ -208,7 +208,12 @@ case "$MODE" in
   r3) run_r3 ;;
 esac
 
+# A failed assertion must never be reported as a green artifact: the RESULT line
+# is the machine-readable verdict, so emit FAIL without asking the contract.
+if [ "$FAILED" != "0" ]; then
+  printf 'RESULT: FAIL\n'
+  exit 1
+fi
+
 verify_lib_finish "$ISSUE" --plan "$PLAN"
-finish_rc=$?
-[ "$FAILED" = "0" ] || exit 1
-exit "$finish_rc"
+exit $?
