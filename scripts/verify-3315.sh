@@ -301,9 +301,9 @@ row_r3() {
 # ---------------------------------------------------------------------------
 # R4 — 两轮全量实测（共享测试库配置）
 # ---------------------------------------------------------------------------
-r4_record() { # commit -> "RUN=.. EXIT=.. FAIL=.. PANIC=.. SQLSTATE=.. DUR=.." lines
+r4_record() { # commit -> "COMMIT=.. RUN=.. EXIT=.. FAIL=.. PANIC=.. SQLSTATE=.. DUR=.." lines
   [ -f "$ACC" ] || return 0
-  awk -v c="$1" '$1 == "COMMIT="c' "$ACC"
+  awk -v c="$1" 'index($0, "COMMIT=" c " ") == 1' "$ACC"
 }
 
 row_r4() {
@@ -347,8 +347,7 @@ row_r4() {
   [ -n "$sql" ] || sql=0
 
   {
-    echo "COMMIT=$commit"
-    echo "RUN=$run_no EXIT=$exit_tok FAIL=$fail PANIC=$panic SQLSTATE=$sql DUR=${dur:-0}"
+    echo "COMMIT=$commit RUN=$run_no EXIT=$exit_tok FAIL=$fail PANIC=$panic SQLSTATE=$sql DUR=${dur:-0}"
   } >> "$ACC"
 
   local runs
@@ -358,8 +357,8 @@ row_r4() {
   run2="$(r4_record "$commit" | sed -n '2p')"
   first_exit="$(printf '%s\n' "$run1" | sed -n 's/.*EXIT=\([0-9]*\).*/\1/p')"
   first_fail="$(printf '%s\n' "$run1" | sed -n 's/.*FAIL=\([0-9]*\).*/\1/p')"
-  total_panic="$(r4_record "$commit" | grep -oE 'PANIC=[0-9]+' | cut -d= -f2 | paste -sd+ - | bc 2>/dev/null || echo 0)"
-  total_sql="$(r4_record "$commit" | grep -oE 'SQLSTATE=[0-9]+' | cut -d= -f2 | paste -sd+ - | bc 2>/dev/null || echo 0)"
+  total_panic="$(r4_record "$commit" | grep -oE 'PANIC=[0-9]+' | cut -d= -f2 | awk '{s+=$1} END{print s+0}')"
+  total_sql="$(r4_record "$commit" | grep -oE 'SQLSTATE=[0-9]+' | cut -d= -f2 | awk '{s+=$1} END{print s+0}')"
   r2_exit="$(printf '%s\n' "$run2" | sed -n 's/.*EXIT=\([0-9]*\).*/\1/p')"
   r2_fail="$(printf '%s\n' "$run2" | sed -n 's/.*FAIL=\([0-9]*\).*/\1/p')"
   d1="$(printf '%s\n' "$run1" | sed -n 's/.*DUR=\([0-9]*\).*/\1/p')"
