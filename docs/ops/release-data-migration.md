@@ -134,6 +134,11 @@ CREATE TABLE IF NOT EXISTS data_migration_batches (
 );
 ```
 
+> **实现注（#3308）**：以上三表由 `backend/database/migrations/20261211002_data_migration_ledger_3308` 落地（up/down 成对，up 幂等）；版本号取 20261211002——原计划的 20261211001 已被 `20261211001_face_capture_pending_per_kind_3328` 占用（#3308 Decision Lock D8：开工复核，占用即顺延到下一个空号）。列集合与本节的 DDL 逐字一致，未增删列。
+> `data_migration_definitions` 行级不可变由 `BEFORE UPDATE` 触发器 `trg_dm_definitions_immutable_3308` 强制：完全等值 UPDATE 放行（幂等重放），其余 `RAISE EXCEPTION ... ERRCODE 23514`（注册后修改 `checksum` / `artifact_*` / `data_version` 一律拒绝；修正只能新增定义名）。应用层的 `ErrChecksumConflict`（#3309）提供可读错误，触发器负责不可绕过。
+> `data_migration_runs` 的两个 CHECK 约束名为 `data_migration_runs_status_chk` / `data_migration_runs_verification_chk`；`data_migration_batches.status` 的取值域由 Phase 2 批次执行器定义，本阶段不加 CHECK。
+> 三表同时登记 `defaultMigrationArtifacts`（表级）与 `modelsToValidate`（模型列级），启动时缺表/缺列即 FATAL。
+
 ### 2.3 完成判定（Required Set）
 
 ```text

@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3308,
+  "build": "1.0.46e949dcb47a",
+  "commit": "46e949dcb47a1f11bac18591a649a8b9e732f609",
+  "dirty": false,
+  "plan_sha256": "62d561e0ee6f449d02fcd384923e8d3fcd8b5e2a7c5d96883b8786c5d9d5d058",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3308.sh r1 > docs/evidence/3308/R1-ddl.txt 2>&1",
+      "assert": "exit 0；首行 provenance；DM3308_GO_BUILD=0、DM3308_TABLE_DEFINITIONS=1、DM3308_TABLE_RUNS=1、DM3308_TABLE_BATCHES=1、DM3308_TRIGGER_PRESENT=1、DM3308_UP_IDEMPOTENT=1、DM3308_DOWN_DROPPED=1、DM3308_UP_AFTER_DOWN=1；末行 RESULT: PASS",
+      "actual": "8/8 tokens 取期望值：DM3308_GO_BUILD=0、DM3308_TABLE_DEFINITIONS=1、DM3308_TABLE_RUNS=1、DM3308_TABLE_BATCHES=1、DM3308_TRIGGER_PRESENT=1、DM3308_UP_IDEMPOTENT=1、DM3308_DOWN_DROPPED=1、DM3308_UP_AFTER_DOWN=1；末行 RESULT: PASS",
+      "expected": "上述 8 个 token 取所列值",
+      "negative": "把 up 改成非幂等（去 IF NOT EXISTS）→ DM3308_UP_IDEMPOTENT=0；down 漏删 data_migration_batches → DM3308_DOWN_DROPPED=0",
+      "negative_result": "变异红绿实证（MIGRATION_PATH 指向变异副本后重跑同一用例，均为 FAIL）：去掉 CREATE TABLE IF NOT EXISTS → DM3308_UP_IDEMPOTENT=0；down 漏删 data_migration_batches → DROP runs 因 FK 依赖失败、DM3308_DOWN_DROPPED=0",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3308/R1-ddl.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3308.sh r2 > docs/evidence/3308/R2-constraints.txt 2>&1",
+      "assert": "exit 0；首行 provenance；DM3308_FK_RUN_UNKNOWN_NAME_BLOCKED=1、DM3308_FK_BATCH_UNKNOWN_RUN_BLOCKED=1、DM3308_FK_DEFINITION_DELETE_BLOCKED=1、DM3308_CHECK_RUN_STATUS_BLOCKED=1、DM3308_CHECK_VERIFICATION_STATUS_BLOCKED=1、DM3308_VALID_RUN_INSERTED=1；末行 RESULT: PASS",
+      "actual": "6/6 tokens 取期望值：DM3308_FK_RUN_UNKNOWN_NAME_BLOCKED=1、DM3308_FK_BATCH_UNKNOWN_RUN_BLOCKED=1、DM3308_FK_DEFINITION_DELETE_BLOCKED=1、DM3308_CHECK_RUN_STATUS_BLOCKED=1、DM3308_CHECK_VERIFICATION_STATUS_BLOCKED=1、DM3308_VALID_RUN_INSERTED=1；末行 RESULT: PASS",
+      "expected": "上述 6 个 token 取所列值",
+      "negative": "去掉 REFERENCES data_migration_definitions(name) → DM3308_FK_RUN_UNKNOWN_NAME_BLOCKED=0；把 CHK 值域改成含 verified → DM3308_CHECK_RUN_STATUS_BLOCKED=0",
+      "negative_result": "变异红绿实证（同一用例 + 变异迁移副本，均为 FAIL）：去掉 runs.name 的 REFERENCES data_migration_definitions(name) → DM3308_FK_RUN_UNKNOWN_NAME_BLOCKED=0（连带 DM3308_FK_DEFINITION_DELETE_BLOCKED=0）；status CHECK 值域加入 'verified' → DM3308_CHECK_RUN_STATUS_BLOCKED=0",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3308/R2-constraints.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3308.sh r3 > docs/evidence/3308/R3-immutability.txt 2>&1",
+      "assert": "exit 0；首行 provenance；DM3308_UPDATE_CHECKSUM_BLOCKED=1、DM3308_UPDATE_ARTIFACT_SHA_BLOCKED=1、DM3308_UPDATE_DATA_VERSION_BLOCKED=1、DM3308_IMMUTABLE_ERRCODE_23514=1、DM3308_NOOP_UPDATE_ALLOWED=1、DM3308_HISTORY_RUNS_PRESERVED=1；末行 RESULT: PASS",
+      "actual": "6/6 tokens 取期望值：DM3308_UPDATE_CHECKSUM_BLOCKED=1、DM3308_UPDATE_ARTIFACT_SHA_BLOCKED=1、DM3308_UPDATE_DATA_VERSION_BLOCKED=1、DM3308_IMMUTABLE_ERRCODE_23514=1、DM3308_NOOP_UPDATE_ALLOWED=1、DM3308_HISTORY_RUNS_PRESERVED=1；末行 RESULT: PASS",
+      "expected": "上述 6 个 token 取所列值",
+      "negative": "删除触发器 → 三个 *_BLOCKED 全 0；把触发器改成无条件拒绝 → DM3308_NOOP_UPDATE_ALLOWED=0",
+      "negative_result": "变异红绿实证（删除触发器后重跑同一用例，FAIL）：DM3308_UPDATE_CHECKSUM_BLOCKED=0、DM3308_UPDATE_ARTIFACT_SHA_BLOCKED=0、DM3308_UPDATE_DATA_VERSION_BLOCKED=0、DM3308_IMMUTABLE_ERRCODE_23514=0、DM3308_HISTORY_RUNS_PRESERVED=0（等值 UPDATE 仍放行）",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3308/R3-immutability.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3308.sh r4 > docs/evidence/3308/R4-schema-registration.txt 2>&1",
+      "assert": "exit 0；首行 provenance；DM3308_ARTIFACTS_REGISTERED=3、DM3308_MODELS_REGISTERED=3、DM3308_MODEL_COLUMNS_MATCH=3、DM3308_ARTIFACT_NEGATIVE_DETECTED=1、DM3308_MODEL_DRIFT_DETECTED=1；末行 RESULT: PASS",
+      "actual": "5/5 tokens 取期望值：DM3308_ARTIFACTS_REGISTERED=3、DM3308_MODELS_REGISTERED=3、DM3308_MODEL_COLUMNS_MATCH=3、DM3308_ARTIFACT_NEGATIVE_DETECTED=1、DM3308_MODEL_DRIFT_DETECTED=1；末行 RESULT: PASS",
+      "expected": "上述 5 个 token 取所列值",
+      "negative": "从 defaultMigrationArtifacts 删一行 → DM3308_ARTIFACTS_REGISTERED=2；从 modelsToValidate 删一个模型 → DM3308_MODELS_REGISTERED=2",
+      "negative_result": "用例内合成负例：未登记列 data_migration_definitions.dm3308_drift_probe_col → MigrationArtifactRegisteredForTest=false（DM3308_ARTIFACT_NEGATIVE_DETECTED=1）；同名表多一列的合成模型 → validateModelColumns 报 missing column dm3308_drift_probe_col（DM3308_MODEL_DRIFT_DETECTED=1）",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3308/R4-schema-registration.txt"
+      ],
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3308.sh r5 > docs/evidence/3308/R5-doc-consistency.txt 2>&1",
+      "assert": "exit 0；首行 provenance；DM3308_DOC_TABLES=3、DM3308_DOC_DDL_COLUMN_DIFF=0、DM3308_MODEL_DDL_COLUMN_DIFF=0、DM3308_DOC_TRIGGER_DOCUMENTED=1、DM3308_DOC_DRIFT_DETECTED=1；末行 RESULT: PASS",
+      "actual": "5/5 tokens 取期望值：DM3308_DOC_TABLES=3、DM3308_DOC_DDL_COLUMN_DIFF=0、DM3308_MODEL_DDL_COLUMN_DIFF=0、DM3308_DOC_TRIGGER_DOCUMENTED=1、DM3308_DOC_DRIFT_DETECTED=1；末行 RESULT: PASS",
+      "expected": "上述 5 个 token 取所列值",
+      "negative": "删掉文档实现注（触发器名）→ DM3308_DOC_TRIGGER_DOCUMENTED=0；把迁移里 rows_skipped 改名而不改文档 → DM3308_DOC_DDL_COLUMN_DIFF 非 0",
+      "negative_result": "用例内合成负例：在文档 §2.2 DDL 副本的 definitions 表追加 drift_probe_col → DOC_DRIFT_DETECTED=1（列比较器非恒真）；文档缺少触发器名/23514 时 DOC_TRIGGER_DOCUMENTED=0",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3308/R5-doc-consistency.txt"
+      ],
+      "pass": true
+    }
+  ]
+}
