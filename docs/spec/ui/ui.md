@@ -3459,6 +3459,11 @@ const handleSyncUsersFromIAM = async () => {
         - 未命中 / 明确 4xx / 编辑路径 → 既有 `userFacingErrorMessage` / `conflictText` 口径不变；编辑路径**不**核对，保持 #2700 catch 语义；
         - `409`/`40002` 仍落表单内 `FormConflictAlert`（持久提示）：判据锚点由 `handleSubmit` 内联字面量改为唯一入口 `reportSubmitFailure` 的编辑早退 / `failed` 分支，**行为不变**（#3319 Rev 2 同批翻转既有守卫 `merchantCreateSuccess-2841`）；
         - 判定优先级 `created > unknown > 既有文案` 的单一出口是 `createFailureNotice`，页面不得自写优先级；持久提示节点跨 `viewMode` 常驻（表单视图接管列表区，否则用户看不到结果）。
+      - **删除/分账保存失败后的结果核对（#3330）**：与创建路径同源缺口——删除/保存请求失败 ≠ 未执行，失败后必须先核对服务端实际结果：
+        - **删除失败**（`handleDelete`）→ 核对 `GET /api/merchants/:id`：`20000` 且 `data.status === 'inactive'`（软删已生效）**或** `40400`（行已不存在）→ 判「已执行」→ toast「该商户已删除（上次操作已生效），列表已刷新」+ 自动刷新列表（详情即该商户时回列表）；仍 `active` → 既有 30 秒 toast 文案不变；核对失败且原失败为传输层/5xx → 页面级持久提示「删除结果未知…」+ 按钮「刷新列表核对」；
+        - **分账保存失败**（`saveSettlement`）→ 核对 `GET /api/admin/merchant/:id/settlement` 并与提交值比对（`receiver_type` / `receiver_account` 逐字、`profit_share_ratio` ±`1e-6`、`is_enabled` 布尔；只比提交中已给出的字段，全缺 → 保守判未执行）→ 一致 → toast「分账配置已保存（上次保存已生效），已重新读取服务端配置」+ 自动重新读取；不一致 / 无配置（`data:null`）→ 既有 `FormConflictAlert` / toast 口径不变；核对失败且原失败为传输层/5xx → 持久提示「分账保存结果未知…」+ 按钮「重新读取分账配置」；
+        - 唯一判定出口 = `frontend-pc/src/utils/operationOutcome.js` 的 `createOperationNotice`（页面不得自写优先级），文案由 4 个 `*_NOTICE` 常量单一来源提供；「结果未知」谓词复用 `createOutcome.js` 的 `isAmbiguousCreateFailure`（不复制实现）；
+        - 删除 / 分账的**成功判定仍为 `resp.code !== 20000` 两处**（#2841 D5 不回退）；本单只动失败分支，`handleSubmit` / `reportSubmitFailure` / `createOutcome.js` 零改动。
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
   - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）

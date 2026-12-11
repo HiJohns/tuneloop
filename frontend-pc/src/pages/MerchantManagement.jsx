@@ -18,6 +18,17 @@ import {
   isAmbiguousCreateFailure,
   MERCHANT_PAGE_SIZE,
 } from '../utils/createOutcome';
+// #3330：删除 / 分账保存失败 ≠ 未执行（与 #3319 同源缺口）。失败后先 best-effort 核对
+// 服务端结果：「已执行」→ 刷新/重读 + toast；「结果未知」→ 页面级持久提示 + 恢复按钮。
+import {
+  classifyDeleteProbe,
+  classifySettlementProbe,
+  createOperationNotice,
+  DELETE_APPLIED_NOTICE,
+  DELETE_UNKNOWN_NOTICE,
+  SETTLEMENT_APPLIED_NOTICE,
+  SETTLEMENT_UNKNOWN_NOTICE,
+} from '../utils/operationOutcome';
 
 // #2489 Rev.9 D9：列表视图（删除这类无输入可改的动作）不做常驻提示，
 // 用停留 30 秒的 toast 呈现；表单/弹窗仍用 FormConflictAlert 常驻。
@@ -53,6 +64,9 @@ const MerchantManagement = () => {
   // #3319：创建失败后的结果核对结论（null | { status, text, merchantId }）。
   // 页面级持久提示，跨 viewMode 常驻（表单视图会接管列表区，用户原本看不到列表）。
   const [createOutcome, setCreateOutcome] = useState(null);
+  // #3330：删除 / 分账保存失败后的「结果未知」结论（null | { source, status, text }）。
+  // 与 createOutcome 同形态的页面级持久提示，带恢复按钮（不自动跳转）。
+  const [operationOutcome, setOperationOutcome] = useState(null);
 
   useEffect(() => {
     fetchMerchants();
@@ -180,11 +194,14 @@ const MerchantManagement = () => {
 
   const openMerchantListForCheck = async () => {
     setCreateOutcome(null);
+    setOperationOutcome(null);
     await fetchMerchants({ page: 1 });
     setPage(1);
     setViewMode('detail');
     navigate('/merchants');
   };
+
+  // #3330：分账「结果未知」的恢复入口——重新读取服务端配置（由用户点击触发，D9）。
 
   const handleCreate = () => {
     navigate('/merchants/new');
@@ -204,16 +221,55 @@ const MerchantManagement = () => {
     navigate('/merchants');
   };
 
+  // #3330：best-effort 核对「上一次删除是否其实已执行」。永不抛错。
+  const reconcileDelete = async (merchantId) => {
+    try {
+      const response = await api.get(`/merchants/${merchantId}`);
+      return classifyDeleteProbe(response);
+    } catch (error) {
+      // 红线：核对失败不得静默吞错——留痕后降级为「核对失败」，由调用方决定提示形态。
+      console.error('Delete reconcile error:', error);
+      return { state: 'unknown', probeFailed: true };
+    }
+  };
+
+  // #3330：删除失败处理的唯一入口（handleDelete 的两条失败分支都委托它）。
+  const reportDeleteFailure = async ({ merchantId, failureText, ambiguous }) => {
+    const { state } = await reconcileDelete(merchantId);
+    const notice = createOperationNotice({
+      state,
+      ambiguous,
+      failureText,
+      appliedText: DELETE_APPLIED_NOTICE,
+      unknownText: DELETE_UNKNOWN_NOTICE,
+    });
+    if (notice.status === 'applied') {
+      // D8：已执行按成功收口——toast + 刷新列表核对（不做自动前置跳转）。
+      message.success(notice.text, LIST_TOAST_SECONDS);
+      await fetchMerchants();
+      if (selectedMerchant?.id === merchantId) {
+        setSelectedMerchant(null);
+        navigate('/merchants');
+      }
+      return;
+    }
+    if (notice.status === 'unknown') {
+      setOperationOutcome({ source: 'delete', status: 'unknown', text: notice.text });
+      return;
+    }
+    // D4：核对确认未执行 / 明确 4xx → 既有失败文案口径不变（#2489 D9 30 秒 toast）。
+    message.error(notice.text, LIST_TOAST_SECONDS);
+  };
+
   const handleDelete = async (merchantId) => {
+    setOperationOutcome(null); // #3330：新一轮操作清空上一轮的结果核对结论
     try {
       const resp = await api.delete(`/merchants/${merchantId}`);
       // #2489 Rev.9：DELETE 的真实契约是 40400（商户不存在）/ 40002（还有网点或未完成订单）。
       // 传输层（#2563）对 404/409 返回对象而不抛错 —— 不判 code 就会「假成功」。
       if (resp && resp.code !== 20000) {
-        message.error(
-          isBusinessCorrectableConflict(resp) ? conflictText(resp, '删除商户失败') : (resp.message || '删除商户失败'),
-          LIST_TOAST_SECONDS,
-        );
+        const failureText = isBusinessCorrectableConflict(resp) ? conflictText(resp, '删除商户失败') : (resp.message || '删除商户失败');
+        await reportDeleteFailure({ merchantId, failureText, ambiguous: false });
         return;
       }
       message.success('商户删除成功');
@@ -224,10 +280,8 @@ const MerchantManagement = () => {
       }
     } catch (error) {
       // 400 族由传输层抛 ApiError（code/message 挂在 error 上，无 response 属性）。
-      message.error(
-        isBusinessCorrectableConflict(error) ? conflictText(error, '删除商户失败') : (error?.message || '删除商户失败'),
-        LIST_TOAST_SECONDS,
-      );
+      const failureText = isBusinessCorrectableConflict(error) ? conflictText(error, '删除商户失败') : (error?.message || '删除商户失败');
+      await reportDeleteFailure({ merchantId, failureText, ambiguous: isAmbiguousCreateFailure(error) });
     }
   };
 
@@ -245,19 +299,65 @@ const MerchantManagement = () => {
     setSettlementLoading(false)
   };
 
+  // #3330：分账「结果未知」的恢复入口——重新读取服务端配置（由用户点击触发，D9）。
+  const reopenSettlementConfig = async () => {
+    setOperationOutcome(null);
+    if (settlementMerchant?.id) await openSettlement(settlementMerchant);
+  };
+
+  // #3330：best-effort 核对「上一次分账保存是否其实已落库」。永不抛错。
+  const reconcileSettlement = async (merchantId, values) => {
+    try {
+      const response = await api.get(`/admin/merchant/${merchantId}/settlement`);
+      return classifySettlementProbe(response, values);
+    } catch (error) {
+      console.error('Settlement reconcile error:', error);
+      return { state: 'unknown', probeFailed: true };
+    }
+  };
+
+  // #3330：分账保存失败处理的唯一入口（saveSettlement 的两条失败分支都委托它）。
+  const reportSettlementFailure = async ({ values, failureText, ambiguous, asConflict }) => {
+    const merchantId = settlementMerchant?.id;
+    const { state } = await reconcileSettlement(merchantId, values);
+    const notice = createOperationNotice({
+      state,
+      ambiguous,
+      failureText,
+      appliedText: SETTLEMENT_APPLIED_NOTICE,
+      unknownText: SETTLEMENT_UNKNOWN_NOTICE,
+    });
+    if (notice.status === 'applied') {
+      // D8：已执行按成功收口——toast + 重新读取服务端配置（用户看到的就是库里的值）。
+      setSettlementConflict('');
+      message.success(notice.text);
+      await openSettlement(settlementMerchant);
+      return;
+    }
+    if (notice.status === 'unknown') {
+      setOperationOutcome({ source: 'settlement', status: 'unknown', text: notice.text });
+      return;
+    }
+    // D4：核对确认未执行 / 明确 4xx → 既有落点不变（表单内持久提示 or toast）。
+    if (asConflict) setSettlementConflict(notice.text);
+    else message.error(notice.text);
+  };
+
   const saveSettlement = async () => {
+    let values;
     try {
       setSettlementConflict('') // #2489 D8：提交开始即清空
-      const values = await settlementForm.validateFields()
+      setOperationOutcome(null) // #3330：新一轮保存清空上一轮的结果核对结论
+      values = await settlementForm.validateFields()
       const resp = await api.put(`/admin/merchant/${settlementMerchant.id}/settlement`, values)
       // #2489 Round 9：传输层（#2563）对 404/409 **返回对象**（不抛错），不判 code 会
       // 直接落到下方 message.success —— 即「假成功」（404 merchant not found 可达）。
       if (resp && resp.code !== 20000) {
-        if (isBusinessCorrectableConflict(resp)) {
-          setSettlementConflict(conflictText(resp, '保存失败，请调整后重试'))
-        } else {
-          message.error(resp.message || '保存失败')
-        }
+        const asConflict = isBusinessCorrectableConflict(resp)
+        const failureText = asConflict
+          ? conflictText(resp, '保存失败，请调整后重试')
+          : (resp.message || '保存失败')
+        await reportSettlementFailure({ values, failureText, ambiguous: false, asConflict })
         return
       }
       setSettlementConflict('')
@@ -268,10 +368,20 @@ const MerchantManagement = () => {
       // 错误对象上（**不带** response 属性）；取 response.data 会让本分支恒为死代码。
       if (isBusinessCorrectableConflict(err)) {
         // #2489：分账比例/账号等业务冲突改为表单内持久提示。
-        setSettlementConflict(conflictText(err, '保存失败，请调整后重试'))
+        await reportSettlementFailure({
+          values,
+          failureText: conflictText(err, '保存失败，请调整后重试'),
+          ambiguous: isAmbiguousCreateFailure(err),
+          asConflict: true,
+        })
         return
       }
-      message.error(userFacingErrorMessage(err, '保存失败'))
+      await reportSettlementFailure({
+        values,
+        failureText: userFacingErrorMessage(err, '保存失败'),
+        ambiguous: isAmbiguousCreateFailure(err),
+        asConflict: false,
+      })
     }
   };
 
@@ -579,6 +689,19 @@ const MerchantManagement = () => {
           action={createOutcome.status === 'created'
             ? <Button size="small" onClick={openCreatedMerchant}>查看该商户</Button>
             : <Button size="small" onClick={openMerchantListForCheck}>刷新列表核对</Button>}
+        />
+      )}
+      {/* #3330：删除 / 分账保存的「结果未知」持久提示 + 恢复入口（与 #3319 同形态）。 */}
+      {operationOutcome && (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="merchant-operation-outcome"
+          style={{ marginBottom: 16 }}
+          message={operationOutcome.text}
+          action={operationOutcome.source === 'delete'
+            ? <Button size="small" onClick={openMerchantListForCheck}>刷新列表核对</Button>
+            : <Button size="small" onClick={reopenSettlementConfig}>重新读取分账配置</Button>}
         />
       )}
       <Card

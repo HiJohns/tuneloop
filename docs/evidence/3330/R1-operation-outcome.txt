@@ -1,0 +1,132 @@
+# build=1.0.f712c87956c4 # commit=f712c87956c43a2126a581a385d05522bcb6ef18 # dirty=false
+GENERATED_AT_HEAD=f712c87956c43a2126a581a385d05522bcb6ef18
+# --- node --test frontend-pc/tests/operationOutcome-3330.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797002010379 wait_ms=67
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=67
+TAP version 13
+# UNIT_DELETE_APPLIED=1
+# UNIT_DELETE_NOT_APPLIED=1
+# UNIT_DELETE_404=1
+# UNIT_DELETE_CORRUPT=1
+# UNIT_SETTLEMENT_MATCH=1
+# UNIT_SETTLEMENT_MISMATCH=1
+# UNIT_SETTLEMENT_RATIO_TOL=1
+# UNIT_SETTLEMENT_EMPTY=1
+# UNIT_NOTICE_APPLIED=1
+# UNIT_NOTICE_UNKNOWN=1
+# UNIT_NOTICE_FAILED_KEEPS=1
+# UNIT_NOTICE_NO_ARGS=1
+# Subtest: classifyDeleteProbe: 20000 + status=inactive → applied (soft-delete took effect)
+ok 1 - classifyDeleteProbe: 20000 + status=inactive → applied (soft-delete took effect)
+  ---
+  duration_ms: 1.854405
+  type: 'test'
+  ...
+# Subtest: classifyDeleteProbe: 20000 + status=active → not_applied
+ok 2 - classifyDeleteProbe: 20000 + status=active → not_applied
+  ---
+  duration_ms: 0.357749
+  type: 'test'
+  ...
+# Subtest: classifyDeleteProbe: 40400 (row gone, transport 404 mapping) → applied
+ok 3 - classifyDeleteProbe: 40400 (row gone, transport 404 mapping) → applied
+  ---
+  duration_ms: 0.285436
+  type: 'test'
+  ...
+# Subtest: classifyDeleteProbe: corrupted / unknown shapes never throw → unknown (fail-closed)
+ok 4 - classifyDeleteProbe: corrupted / unknown shapes never throw → unknown (fail-closed)
+  ---
+  duration_ms: 0.476033
+  type: 'test'
+  ...
+# Subtest: settlementConfigMatches: identical stored config matches (server-derived fields ignored)
+ok 5 - settlementConfigMatches: identical stored config matches (server-derived fields ignored)
+  ---
+  duration_ms: 0.49284
+  type: 'test'
+  ...
+# Subtest: settlementConfigMatches: differing account / type / enabled do not match
+ok 6 - settlementConfigMatches: differing account / type / enabled do not match
+  ---
+  duration_ms: 0.256733
+  type: 'test'
+  ...
+# Subtest: settlementConfigMatches: ratio compared with RATIO_EPSILON tolerance
+ok 7 - settlementConfigMatches: ratio compared with RATIO_EPSILON tolerance
+  ---
+  duration_ms: 0.330015
+  type: 'test'
+  ...
+# Subtest: settlementConfigMatches / classifySettlementProbe: empty submit and data:null are conservative
+ok 8 - settlementConfigMatches / classifySettlementProbe: empty submit and data:null are conservative
+  ---
+  duration_ms: 0.253637
+  type: 'test'
+  ...
+# Subtest: createOperationNotice: applied → appliedText verbatim (DELETE / SETTLEMENT)
+ok 9 - createOperationNotice: applied → appliedText verbatim (DELETE / SETTLEMENT)
+  ---
+  duration_ms: 0.672116
+  type: 'test'
+  ...
+# Subtest: createOperationNotice: unknown + ambiguous overrides the failure text
+ok 10 - createOperationNotice: unknown + ambiguous overrides the failure text
+  ---
+  duration_ms: 0.516482
+  type: 'test'
+  ...
+# Subtest: createOperationNotice: unknown but not ambiguous keeps the existing failure text
+ok 11 - createOperationNotice: unknown but not ambiguous keeps the existing failure text
+  ---
+  duration_ms: 0.259562
+  type: 'test'
+  ...
+# Subtest: createOperationNotice: no args never throws; 同一谓词别名可用
+ok 12 - createOperationNotice: no args never throws; 同一谓词别名可用
+  ---
+  duration_ms: 0.245976
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 71.698477
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797002010508 hold_ms=129
+UNIT_CASES=12
+UNIT_DELETE_APPLIED=1
+EXPECT:UNIT_DELETE_APPLIED=1 OK
+UNIT_DELETE_NOT_APPLIED=1
+EXPECT:UNIT_DELETE_NOT_APPLIED=1 OK
+UNIT_DELETE_404=1
+EXPECT:UNIT_DELETE_404=1 OK
+UNIT_DELETE_CORRUPT=1
+EXPECT:UNIT_DELETE_CORRUPT=1 OK
+UNIT_SETTLEMENT_MATCH=1
+EXPECT:UNIT_SETTLEMENT_MATCH=1 OK
+UNIT_SETTLEMENT_MISMATCH=1
+EXPECT:UNIT_SETTLEMENT_MISMATCH=1 OK
+UNIT_SETTLEMENT_RATIO_TOL=1
+EXPECT:UNIT_SETTLEMENT_RATIO_TOL=1 OK
+UNIT_SETTLEMENT_EMPTY=1
+EXPECT:UNIT_SETTLEMENT_EMPTY=1 OK
+UNIT_NOTICE_APPLIED=1
+EXPECT:UNIT_NOTICE_APPLIED=1 OK
+UNIT_NOTICE_UNKNOWN=1
+EXPECT:UNIT_NOTICE_UNKNOWN=1 OK
+UNIT_NOTICE_FAILED_KEEPS=1
+EXPECT:UNIT_NOTICE_FAILED_KEEPS=1 OK
+UNIT_NOTICE_NO_ARGS=1
+EXPECT:UNIT_NOTICE_NO_ARGS=1 OK
+EXPECT:UNIT_CASES=12 OK
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
