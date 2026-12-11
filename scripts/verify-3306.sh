@@ -816,7 +816,7 @@ man_transit = manifest_int(r"transit\s+([0-9]+)")
 man_unknown = manifest_int(r"未知类型[^\n|]*\|\s*([0-9]+)\s*\|")
 man_sm_rows = manifest_int(r"`?schema_migrations`?\s*行数\s*\|\s*([0-9]+)")
 man_sm_version = "20261209001" if "20261209001" in manifest else ""
-man_dirty_false = 1 if re.search(r"dirty\s*\|\s*`?false", manifest) else 0
+man_dirty_false = 1 if re.search(r"dirty\s*\|[^|\n]*false", manifest) else 0
 
 artifact_ok = 0
 contract_sha = ""
