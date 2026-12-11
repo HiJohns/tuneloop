@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3315,
+  "build": "1.0.daa0b9cf6c5e",
+  "commit": "daa0b9cf6c5eaa099ef1076ac221c88039f282c0",
+  "dirty": false,
+  "plan_sha256": "44d0269d26350ac686b748294a3ace9644a16e0ec08fb21032c24e3c7c751bd2",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3315.sh r1 > docs/evidence/3315/R1-parallel-contract.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3315/R1-parallel-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`scripts/` 内并行度违规计数、`gate.sh --print` 的并行度与命令、`batch-gate.sh` 默认命令与 `--dry-run` 输出、4 个既有 runner 的串行命中数、两个植入副本的捕获数；末行 RESULT: PASS",
+      "actual": "R1_P2_HITS=0; R1_GATE_DEFAULT_PARALLEL=1; R1_GATE_CMD_P1=1; R1_BATCH_DELEGATES=1; R1_BATCH_DRYRUN_GATE=1; R1_VERIFY_P1=4; R1_PLANT_P2_DETECTED=1; R1_PLANT_NONDELEGATE_DETECTED=1; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R1_P2_HITS=0`、`R1_GATE_DEFAULT_PARALLEL=1`、`R1_GATE_CMD_P1=1`、`R1_BATCH_DELEGATES=1`、`R1_BATCH_DRYRUN_GATE=1`、`R1_VERIFY_P1=4`、`R1_PLANT_P2_DETECTED=1`、`R1_PLANT_NONDELEGATE_DETECTED=1`",
+      "negative": "默认命令改回 2 路并行 → 植入捕获数变 `0` 或违规数非 `0`；默认命令不委托 → 委托断言变 `0`；`gate.sh` 默认并行度改 2 → 命令断言变 `0`；只保留 3 个串行 runner → 串行命中数变 `3`",
+      "negative_result": "未触发：真实树并行度违规 0，`gate.sh --print` 为 `-p 1`，`batch-gate.sh --dry-run` 的 COMMAND 恰为 `bash scripts/gate.sh`，4 个既有 runner 全为串行；植入 `-p 2` 副本与非委托副本各被捕获。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3315.sh r2 > docs/evidence/3315/R2-flaky-order.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3315/R2-flaky-order.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`rerun_flaky` 定义与首次调用的行号关系、旧序夹具与新序夹具的 flaky 集合、逆序植入捕获数、`bash -n` 退出码；末行 RESULT: PASS",
+      "actual": "R2_DEF_BEFORE_CALL=1; R2_LEGACY_SHAPE_FLAKY_EMPTY=1; R2_FIXED_SHAPE_FLAKY_HIT=1; R2_PLANT_REVERSED_DETECTED=1; R2_BASH_SYNTAX=0; R2_LEGACY_SHAPE_CMD_NOT_FOUND=1; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R2_DEF_BEFORE_CALL=1`、`R2_LEGACY_SHAPE_FLAKY_EMPTY=1`、`R2_FIXED_SHAPE_FLAKY_HIT=1`、`R2_PLANT_REVERSED_DETECTED=1`、`R2_BASH_SYNTAX=0`",
+      "negative": "定义块移回调用之后 → 行号断言变 `0`；桩 `go` 缺失导致新序也拿不到命中 → 命中断言变 `0`；逆序植入未被判据捕获 → 捕获断言变 `0`；语法错误 → 语法断言非 `0`",
+      "negative_result": "未触发：定义行 72 早于调用行 89；旧序夹具实测 `rerun_flaky: command not found` 且 `FLAKY=[]`，新序夹具在桩 `go` 下命中 `TEST:TestFlaky`；逆序植入被判据捕获；`bash -n` 退出码 0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3315.sh r3 > docs/evidence/3315/R3-docs.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3315/R3-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`AGENTS.md` 的 5 个文档特征断言；末行 RESULT: PASS",
+      "actual": "R3_DOC_GATE_ENTRY=1; R3_DOC_P1=1; R3_DOC_BATCH_ROW=1; R3_DOC_P5_HINT=1; R3_DOC_OLD_P2_GONE=1; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R3_DOC_GATE_ENTRY=1`、`R3_DOC_P1=1`、`R3_DOC_BATCH_ROW=1`、`R3_DOC_P5_HINT=1`、`R3_DOC_OLD_P2_GONE=1`",
+      "negative": "未写唯一入口 → 入口断言变 `0`；批次行仍指向裸全量命令 → `R3_DOC_OLD_P2_GONE` 变 `0`；未提 P5 调用方式 → 提示断言变 `0`；未提串行 → `-p` 断言变 `0`",
+      "negative_result": "未触发：AGENTS.md 唯一入口段、`-p 1`、批次行指向 `batch-gate.sh`、`--full-gate-cmd 'bash scripts/gate.sh'` 提示均在，且全仓无 `-p 2` 残留。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3315.sh r4 > docs/evidence/3315/R4-full-gate.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3315/R4-full-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；HEAD 两轮与基线一轮的轮次数、相对基线的新增失败数、panic 与 `SQLSTATE 57P01` 合计、共享测试库标记；末行 RESULT: PASS",
+      "actual": "GATE_PARALLEL=1; FULL_SUITE_EXIT=1; GATE_RUNS=2; BASELINE_RUNS=1; FULL_GATE_NEW_FAILURES=0; PANIC_COUNT=0; SQLSTATE_57P01=0; TEST_DB_SHARED=1; BASELINE_FAIL_COUNT=13; BASELINE_PANIC_COUNT=0; FULL_SUITE_EXIT=1; FAIL_COUNT=13; RUN2_EXIT=1; FAIL_COUNT_RUN2=13; DURATION_SEC_RUN1=3484; DURATION_SEC_RUN2=159; UNSTABLE_TESTS=0; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`GATE_RUNS=2`、`BASELINE_RUNS=1`、`FULL_GATE_NEW_FAILURES=0`、`PANIC_COUNT=0`、`SQLSTATE_57P01=0`、`TEST_DB_SHARED=1`",
+      "negative": "HEAD 出现基线没有的新失败 → `FULL_GATE_NEW_FAILURES` 非 `0`；基线失败集取不到 → 判红（不得记 `0`）；只跑 1 轮 HEAD → `GATE_RUNS` 变 `1`；日志出现 `SQLSTATE 57P01` → 计数非 `0`；出现 panic → 计数非 `0`；未钉共享测试库 → 共享断言变 `0`",
+      "negative_result": "未触发：HEAD 两轮各 13 个失败、基线 13 个失败且集合一致 → `FULL_GATE_NEW_FAILURES=0`；两轮与基线均无 `SQLSTATE 57P01`、无 panic；测试库钉在 `tuneloop_test_local`（共享 run 库配置）。",
+      "pass": true
+    }
+  ]
+}

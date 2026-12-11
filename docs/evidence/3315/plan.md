@@ -1,16 +1,26 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3315 — [Follow-up of #2651] batch-gate 的 -p 2 与仓库 -p 1 约定不一致：共享测试库并发冲突仍可能发生
 Checks-Index: v1
 
 > **Analyze 上下文（light 节点只读）**
 >
-> - selector：`bash ~/.config/opencode/scripts/select-checks.sh --tags "status:todo,size:S" --files "scripts/gate.sh,scripts/batch-gate.sh,scripts/verify-3315.sh,AGENTS.md" --list`
+> - selector：`bash ~/.config/opencode/scripts/select-checks.sh --tags "status:accepted,size:M,needMore" --files "scripts/gate.sh,scripts/batch-gate.sh,scripts/verify-3315.sh,AGENTS.md" --list`
 >   → `light-heavy` / `verification-matrix` / `plan-completeness` / `contract-check` / `external-api-check`（baseline 三项 + 2 个内容模块）。
-> - `WARN:CHECK_UNKNOWN_TAG status:todo` / `WARN:CHECK_UNKNOWN_TAG size:S`：两个标签只标注状态与工作量，不在 `prompts/checks/index.tsv` 内，按 **D8** 登记，不静默忽略。
+> - `WARN:CHECK_UNKNOWN_TAG status:accepted` / `size:M` / `needMore`：三个标签只标注状态/工作量/队列，不在 `prompts/checks/index.tsv` 内，按 **D8** 登记，不静默忽略。
 > - `WARN:CHECK_CAP dropped=...`：selector 的 5 个上限丢弃了 `silent-error-check.md` / `test-and-audit-card.md` / `multi-node-collaboration.md` 等；按命令文件「未选中即禁止打开」执行内联最小步骤并登记：`SKIP:CHECK_NOT_SELECTED contract-check §A–D`（内联：本单零 API/模型/DB/前端改动，无请求/响应/持久化契约；`§Contract S` 内联见 `## Input Truth` 的「结构性契约兼容性」一行——只改 `batch-gate.sh` 的命令字符串，P15 消费的产物字段名与语义不变）、`SKIP:CHECK_NOT_SELECTED external-api-check`（内联：`git diff` 零外部 API 调用点，无 IAM/支付/微信调用）、`SKIP:CHECK_NOT_SELECTED e2e-replay-assertion`（内联：不改数据/报表/执行链路，结果正确性不依赖数据回放）、`SKIP:CHECK_NOT_SELECTED core-doc-check`（内联：核心文档只动 `AGENTS.md` 的验证清单段，见 `## Core Update`）。
 > - 本轮未运行 `go build` / 全量套件 / `make` / 全量 pre-ready，未创建 worktree（light 边界）；运行期证据全部由 `/work` 在 heavy 阶段生成。
 > - 本机 `heavy-exec.sh --check` → `MODE=local`（heavy 命令在本机执行，经 `heavy-run.sh` 持 host 锁）。
+
+## 变更记录（Rev 1 → Rev 2）
+
+> 触发：Rev 1 的 R4 要求「两轮全量 exit 0 / 失败数为 0」，执行侧实测该判据在本节点不可达（13 个环境红在基线同样存在），以 `root_cause: fixture_mismatch` 升级（#3315 评论 2026-12-11T09:06:57Z）。
+
+- **R4 判据改为基线差分**：期望值改为 `GATE_RUNS=2` + `BASELINE_RUNS=1` + `FULL_GATE_NEW_FAILURES=0` + `PANIC_COUNT=0` + `SQLSTATE_57P01=0` + `TEST_DB_SHARED=1`；`FULL_SUITE_EXIT` / `FAIL_COUNT` / `BASELINE_FAIL_COUNT` 降为**信息项**（不再断言为 0）。
+- **R4 新增基线轮**：`scripts/verify-3315.sh r4` 自带基线（`docs/evidence/3315/claim-base.json` 的 `base_sha`，缺省回落 `git merge-base HEAD origin/develop`），在 `<repo>/tmp/` 下的 detached worktree 内跑一轮基线全量并记录失败集。
+- **D6 重写**（判据口径）+ 新增 **D10**（节点环境限制：无 beaconiam / 无 `tuneloop` 库 / 无远端 heavy）与 **D11**（evidence 目录的运行时与快照文件纳入 Files）。
+- **Files 增补**：`docs/evidence/3315/claim-base.json`、`docs/evidence/3315/escalation-3315.md`。
+- **不变项**：R1–R3 行、实现代码（`scripts/gate.sh` / `scripts/batch-gate.sh` / `AGENTS.md`，已在 `issue-3315` 完成）、Out of Scope。
 
 ## 现状核对（只读）
 
@@ -31,6 +41,10 @@ Checks-Index: v1
 | 历史实测（决定 D1 的数据） | `-p 2` 973s（`2026-11-26-B`）；`-p 1` 925s / 996s（`2026-12-03-2949` / `2026-12-03-2940`）→ 串行与 2 路并行的墙钟同一量级 | `docs/evidence/batch/*/full-gate.txt` |
 | 历史产物旁证 flaky 守卫失效 | 上述 4 份产物 `FLAKY_TESTS=` 恒为空字符串（其中两份的失败数为 3 与 14） | 同上 |
 | 既有断言面 | `scripts/tests/` 无 batch-gate/gate 相关用例（`ls scripts/tests | grep -i gate` → 空）；无既有测试需要翻转 | `scripts/tests/` |
+| **节点环境缺口（本轮实测）** | 无 beaconiam：`ss -ltn` 无 `:5561`、`env` 无 `BEACONIAM_*` → handlers 7 例以 `Post "/api/v1/auth/token": unsupported protocol scheme ""` 失败；无 `tuneloop` 库 → services/database 6 例 `FATAL: database "tuneloop" does not exist (SQLSTATE 3D000)` | 本机（`heavy-exec.sh --check` = `MODE=local`；`ssh work` → `Could not resolve hostname work`） |
+| 修后全量实测（`-p 1`） | 退出码 1、失败 13 个、panic 0、`SQLSTATE 57P01` 0、耗时 160s（`FULL_SUITE_EXIT=1 FAIL_COUNT=13`，`-p 1` 本身工作正常） | 分支 `issue-3315` 的 `docs/evidence/3315/R4-full-gate.txt` |
+| 基线先红后红 | claim base `d3ad16a9c` 上 `TestTechnicianProfile_CRUD` / `TestInviteNotificationLabels3061` 同样 500/403（同 env） | 升级评论（#3315 2026-12-11T09:06:57Z） |
+| P5 口径 | `pre-ready-check.sh` P5 对 `merge-base HEAD origin/main` 做失败集 diff（`comm -13`），无新增失败即 PASS | `~/.config/opencode/scripts/pre-ready-check.sh:1497-1530` |
 
 ## 变更设计（实现前锁定）
 
@@ -85,7 +99,7 @@ bash scripts/gate.sh [--log FILE]   # 执行全量；stdout 输出机器可读 t
 | R1 并行度单一来源 + batch gate 委托：仓库内不再有 `-p 2`；`scripts/gate.sh` 默认串行；`batch-gate.sh --dry-run` 的命令委托给 `gate.sh`；4 个既有 runner 仍为串行；判据对植入反例有区分力 | `scripts/gate.sh`、`scripts/batch-gate.sh`、`scripts/verify-3315.sh` | `bash scripts/verify-3315.sh r1` | 修后工作树；判据同时跑真实树与 `tmp/` 植入副本（`-p 2` 版本 / 非委托版本） | Linux shell（gate 工具链） | 真实树违规数 0；`gate.sh --print` 的 `GATE_PARALLEL` 为 1 且命令含 `-p 1`；`batch-gate.sh --dry-run` 的 `COMMAND` 为 `bash scripts/gate.sh`；植入 `-p 2` 与非委托副本各被捕获 1 次 | `bash scripts/verify-3315.sh r1 > docs/evidence/3315/R1-parallel-contract.txt` |
 | R2 flaky 守卫修复：定义先于调用；旧结构（调用在前）实测得到空的 flaky 集合，新结构得到非空集合；判据对逆序植入有区分力 | `scripts/batch-gate.sh`、`scripts/verify-3315.sh` | `bash scripts/verify-3315.sh r2` | 修后工作树；`PATH` 注入桩 `go`（输出 `--- PASS: TestFlaky`）以确定性复现重跑判定 | Linux shell | 定义行号 < 首次调用行号；旧结构夹具 flaky 集合为空；新结构夹具 flaky 集合命中桩用例；逆序植入被捕获；`bash -n` 语法检查通过 | `bash scripts/verify-3315.sh r2 > docs/evidence/3315/R2-flaky-order.txt` |
 | R3 文档口径同步：AGENTS.md 声明唯一入口与串行、批次行指向 `batch-gate.sh`、给出 P5 调用方式，旧的无并行度表述被替换 | `AGENTS.md`、`scripts/verify-3315.sh` | `bash scripts/verify-3315.sh r3` | 修后工作树 | 文档 | 5 个特征断言全中：唯一入口段、`-p 1`、批次行委托、P5 `--full-gate-cmd` 提示、旧表述（批次行内的裸全量命令）不再命中 | `bash scripts/verify-3315.sh r3 > docs/evidence/3315/R3-docs.txt` |
-| R4 串行全量连续两轮实测：两轮均通过、无 `57P01`、无 panic、失败集为空；运行使用共享测试库配置（`TUNELOOP_TEST_DB` 已钉住），即冲突场景本身 | `scripts/gate.sh`、`scripts/verify-3315.sh` | `bash scripts/verify-3315.sh r4`（heavy：`heavy-run.sh` 逐命令持锁） | 修后 fix commit；`TUNELOOP_TEST_DB=tuneloop_test_local`、`TUNELOOP_DB=tuneloop`、独立 `GOCACHE`/`TMPDIR`（同 verify-2497 口径） | Linux + PostgreSQL（本机 5432/15433 可达） | 连续 2 轮；两轮退出码 0；两轮失败数 0；`SQLSTATE 57P01` 命中 0；panic 命中 0；产物记录 `TEST_DB_TARGET=tuneloop_test_local` | `bash scripts/verify-3315.sh r4 > docs/evidence/3315/R4-full-gate.txt` |
+| R4 串行全量基线差分实测：连续两轮 HEAD 全量 + 一轮基线全量；HEAD 相对基线无新增失败、无 `57P01`、无 panic；运行使用共享测试库配置（即冲突场景本身） | `scripts/gate.sh`、`scripts/verify-3315.sh` | `bash scripts/verify-3315.sh r4`（heavy：`heavy-run.sh` 逐命令持锁） | 修后 fix commit；基线 = `docs/evidence/3315/claim-base.json` 的 `base_sha`（缺省回落 `git merge-base HEAD origin/develop`）；`TUNELOOP_TEST_DB=tuneloop_test_local`、`TUNELOOP_DB=tuneloop`、独立 `GOCACHE`/`TMPDIR`（同 verify-2497 口径） | Linux + PostgreSQL（本机 15433 可达） | 连续 2 轮 HEAD + 1 轮基线；`FULL_GATE_NEW_FAILURES` 为 0；`SQLSTATE 57P01` 命中 0；panic 命中 0；基线失败集成功取得并记录 `BASELINE_FAIL_COUNT`；产物记录 `TEST_DB_TARGET=tuneloop_test_local` | `bash scripts/verify-3315.sh r4 > docs/evidence/3315/R4-full-gate.txt` |
 
 ## G0 Golden Acceptance
 
@@ -94,7 +108,7 @@ bash scripts/gate.sh [--log FILE]   # 执行全量；stdout 输出机器可读 t
 | R1 | 修后 fix commit 工作树；`tmp/plant-3315-p2/`（把 `batch-gate.sh` 的默认命令改写为 `-p 2` 原值）、`tmp/plant-3315-raw/`（默认命令改回裸全量、不委托 `gate.sh`） | `bash scripts/gate.sh --print`；`bash scripts/batch-gate.sh --dry-run`；判据函数对真实树与两个植入目录各跑一次 | `docs/evidence/3315/R1-parallel-contract.txt` | 见 Assertions R1 | 把默认命令改回 `-p 2` → 植入副本被捕获数 0 或真实树违规数非 0；默认命令不委托 `gate.sh` → 委托断言为 0；`gate.sh` 默认并行度改成 2 → 命令断言为 0；`scripts/` 内新增任何 `-p 2` → 违规数非 0 |
 | R2 | 修后工作树 + 结构夹具两份（旧序：调用在定义前；新序：定义在调用前）+ `PATH` 桩 `go`（`--- PASS: TestFlaky`）；逆序植入副本一份 | `bash scripts/verify-3315.sh r2` 内部：行号判据 + 结构夹具执行 + 逆序植入判据 | `docs/evidence/3315/R2-flaky-order.txt` | 见 Assertions R2 | 把定义块移回调用之后 → 逆序植入未被捕获或行号断言为 0；桩 `go` 失效导致新结构也拿不到命中 → 新结构命中数为 0；`bash -n` 报错 → 语法断言非 0 |
 | R3 | 修后 fix commit 工作树中的 `AGENTS.md` | `grep -F` 特征串（文档结构断言；Owner 口径见 D6 与 `## Input Truth` 的静态行说明） | `docs/evidence/3315/R3-docs.txt` | 见 Assertions R3 | 未写唯一入口 → 入口断言为 0；未写串行 → `-p 1` 断言为 0；批次行未指向 `batch-gate.sh` → 批次断言为 0；未写 P5 调用方式 → 提示断言为 0；旧表述仍存在 → 旧表述消失断言为 0 |
-| R4 | 修后 fix commit；`TUNELOOP_TEST_DB=tuneloop_test_local` + `TUNELOOP_DB=tuneloop` + `GOCACHE`/`TMPDIR` 独立目录（共享 run 库配置，即冲突场景） | 连续两次 `bash scripts/gate.sh`（经 `heavy-run.sh` 逐命令持锁） | `docs/evidence/3315/R4-full-gate.txt` | 见 Assertions R4 | 任一命令字面量回落为 `-p 2` → 违规断言；日志出现 `SQLSTATE 57P01` → 计数非 0；出现 panic → 计数非 0；只跑 1 轮 → 轮次数为 1；未钉住共享测试库 → `TEST_DB_TARGET` 非 `tuneloop_test_local` |
+| R4 | 修后 fix commit；基线 = claim-base `base_sha`（`d3ad16a`）；环境钉住 `TUNELOOP_TEST_DB=tuneloop_test_local` + `TUNELOOP_DB=tuneloop` + 独立 `GOCACHE`/`TMPDIR`（共享 run 库配置，即冲突场景）；本节点无 beaconiam、无 `tuneloop` 库 → HEAD 与基线各存在同一组 13 个环境红 | 连续两次 HEAD `bash scripts/gate.sh`（经 `heavy-run.sh` 逐命令持锁）+ 一次基线 `bash scripts/gate.sh`（在 `<repo>/tmp/` 下的 detached worktree 内） | `docs/evidence/3315/R4-full-gate.txt` | 见 Assertions R4 | HEAD 出现基线没有的新失败 → `FULL_GATE_NEW_FAILURES` 非 `0`；基线失败集取不到（worktree/DB 失败）→ 运行直接判红，不得记为 0 新失败；出现 `SQLSTATE 57P01` → 计数非 `0`；出现 panic → 计数非 `0`；只跑 1 轮 HEAD → `GATE_RUNS` 变 `1`；未钉共享库 → `TEST_DB_SHARED` 变 `0` |
 
 ### Assertions
 
@@ -102,7 +116,8 @@ bash scripts/gate.sh [--log FILE]   # 执行全量；stdout 输出机器可读 t
   - 用户面语义：断言对象是**脚本的可执行契约**（`--print`/`--dry-run` 的真实输出与真实文件内容），不是注释文本；`-p` 命中用「`-p` 后跟非 1 数字」判定，注释里的解释文字不计。
 - **R2**：`R2_DEF_BEFORE_CALL=1`（`batch-gate.sh` 内 `rerun_flaky` 定义行号 < 首次调用行号）、`R2_LEGACY_SHAPE_FLAKY_EMPTY=1`（旧序夹具：flaky 集合为空且 stderr 出现 `command not found`）、`R2_FIXED_SHAPE_FLAKY_HIT=1`（新序夹具：桩 `go` 下 flaky 集合命中 `TEST:TestFlaky`）、`R2_PLANT_REVERSED_DETECTED=1`、`R2_BASH_SYNTAX=0`（`bash -n` 退出码）。
 - **R3**：`R3_DOC_GATE_ENTRY=1`、`R3_DOC_P1=1`、`R3_DOC_BATCH_ROW=1`、`R3_DOC_P5_HINT=1`、`R3_DOC_OLD_P2_GONE=1`（`AGENTS.md` 内旧「批次行 + 无并行度」表述消失；判据为「批次行内同时出现 `batch-gate.sh` 引用」）。
-- **R4**：`GATE_RUNS=2`、`FULL_SUITE_EXIT=0`（第 1 轮）、`FAIL_COUNT=0`（第 1 轮）、`PANIC_COUNT=0`（两轮合计）、`SQLSTATE_57P01=0`（两轮合计）、`TEST_DB_SHARED=1`（产物 `TEST_DB_TARGET` 为 `tuneloop_test_local`）。附加信息 token（不入合同）：`RUN2_EXIT`、`FAIL_COUNT_RUN2`、`DURATION_SEC_RUN1`、`DURATION_SEC_RUN2`、`UNSTABLE_TESTS`（两轮失败集对称差，仅记录）。
+- **R4**：`GATE_RUNS=2`、`BASELINE_RUNS=1`、`FULL_GATE_NEW_FAILURES=0`、`PANIC_COUNT=0`（HEAD 两轮合计）、`SQLSTATE_57P01=0`（HEAD 两轮 + 基线合计）、`TEST_DB_SHARED=1`。附加信息 token（不入合同）：`FULL_SUITE_EXIT`、`FAIL_COUNT`、`BASELINE_FAIL_COUNT`、`FAIL_COUNT_RUN2`、`DURATION_SEC_RUN1`、`DURATION_SEC_RUN2`、`UNSTABLE_TESTS`（两轮 HEAD 失败集对称差，仅记录）。
+  - 判定口径：本节点既有 13 个环境红（无 beaconiam → IAM URL 空；无 `tuneloop` 库）在基线同样存在 → **不以「全量 exit 0」为判据**，而以「HEAD 相对基线无新增失败 + 无 57P01 + 无 panic + 两轮运行稳定」为判据；与 `pre-ready` P5 的基线差分口径一致。
 - **provenance**：4 份产物首行 `# build=1.0.<fix 短码> # commit=<fix sha> # dirty=false`，末行 `RESULT: PASS`；对账由 `scripts/verify-lib.sh` 的 `verify_lib_finish` 完成，token 唯一源是本计划 `## Evidence Contract`。
 - **全局负例**：产物内不得出现 `RESULT: FAIL`、`MISS:`、`VALUE_MISMATCH:`、`BAD_ARTIFACT:`、`EMIT_INVALID:`。
 
@@ -124,7 +139,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | R1 | `bash scripts/verify-3315.sh r1 > docs/evidence/3315/R1-parallel-contract.txt` | `docs/evidence/3315/R1-parallel-contract.txt` | exit 0；首行 provenance；`scripts/` 内并行度违规计数、`gate.sh --print` 的并行度与命令、`batch-gate.sh` 默认命令与 `--dry-run` 输出、4 个既有 runner 的串行命中数、两个植入副本的捕获数；末行 `RESULT: PASS` | `R1_P2_HITS=0`、`R1_GATE_DEFAULT_PARALLEL=1`、`R1_GATE_CMD_P1=1`、`R1_BATCH_DELEGATES=1`、`R1_BATCH_DRYRUN_GATE=1`、`R1_VERIFY_P1=4`、`R1_PLANT_P2_DETECTED=1`、`R1_PLANT_NONDELEGATE_DETECTED=1` | 默认命令改回 2 路并行 → 植入捕获数变 `0` 或违规数非 `0`；默认命令不委托 → 委托断言变 `0`；`gate.sh` 默认并行度改 2 → 命令断言变 `0`；只保留 3 个串行 runner → 串行命中数变 `3` | dev |
 | R2 | `bash scripts/verify-3315.sh r2 > docs/evidence/3315/R2-flaky-order.txt` | `docs/evidence/3315/R2-flaky-order.txt` | exit 0；首行 provenance；`rerun_flaky` 定义与首次调用的行号关系、旧序夹具与新序夹具的 flaky 集合、逆序植入捕获数、`bash -n` 退出码；末行 `RESULT: PASS` | `R2_DEF_BEFORE_CALL=1`、`R2_LEGACY_SHAPE_FLAKY_EMPTY=1`、`R2_FIXED_SHAPE_FLAKY_HIT=1`、`R2_PLANT_REVERSED_DETECTED=1`、`R2_BASH_SYNTAX=0` | 定义块移回调用之后 → 行号断言变 `0`；桩 `go` 缺失导致新序也拿不到命中 → 命中断言变 `0`；逆序植入未被判据捕获 → 捕获断言变 `0`；语法错误 → 语法断言非 `0` | dev |
 | R3 | `bash scripts/verify-3315.sh r3 > docs/evidence/3315/R3-docs.txt` | `docs/evidence/3315/R3-docs.txt` | exit 0；首行 provenance；`AGENTS.md` 的 5 个文档特征断言；末行 `RESULT: PASS` | `R3_DOC_GATE_ENTRY=1`、`R3_DOC_P1=1`、`R3_DOC_BATCH_ROW=1`、`R3_DOC_P5_HINT=1`、`R3_DOC_OLD_P2_GONE=1` | 未写唯一入口 → 入口断言变 `0`；批次行仍指向裸全量命令 → `R3_DOC_OLD_P2_GONE` 变 `0`；未提 P5 调用方式 → 提示断言变 `0`；未提串行 → `-p` 断言变 `0` | dev |
-| R4 | `bash scripts/verify-3315.sh r4 > docs/evidence/3315/R4-full-gate.txt` | `docs/evidence/3315/R4-full-gate.txt` | exit 0；首行 provenance；连续两轮全量的轮次数、第 1 轮退出码与失败数、两轮 panic 计数与 `SQLSTATE 57P01` 计数、共享测试库目标；末行 `RESULT: PASS` | `GATE_RUNS=2`、`FULL_SUITE_EXIT=0`、`FAIL_COUNT=0`、`PANIC_COUNT=0`、`SQLSTATE_57P01=0`、`TEST_DB_SHARED=1` | 只跑 1 轮 → 轮次数变 `1`；任一轮非 0 退出 → 退出码断言非 `0`；日志出现 `SQLSTATE 57P01` → 计数非 `0`；出现 panic → 计数非 `0`；未钉住共享测试库 → 共享断言变 `0` | dev |
+| R4 | `bash scripts/verify-3315.sh r4 > docs/evidence/3315/R4-full-gate.txt` | `docs/evidence/3315/R4-full-gate.txt` | exit 0；首行 provenance；HEAD 两轮与基线一轮的轮次数、相对基线的新增失败数、panic 与 `SQLSTATE 57P01` 合计、共享测试库标记；末行 `RESULT: PASS` | `GATE_RUNS=2`、`BASELINE_RUNS=1`、`FULL_GATE_NEW_FAILURES=0`、`PANIC_COUNT=0`、`SQLSTATE_57P01=0`、`TEST_DB_SHARED=1` | HEAD 出现基线没有的新失败 → `FULL_GATE_NEW_FAILURES` 非 `0`；基线失败集取不到 → 判红（不得记 `0`）；只跑 1 轮 HEAD → `GATE_RUNS` 变 `1`；日志出现 `SQLSTATE 57P01` → 计数非 `0`；出现 panic → 计数非 `0`；未钉共享测试库 → 共享断言变 `0` | dev |
 
 ## Input Truth & Tool Preflight
 
@@ -166,10 +181,12 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | **D3** `gate.sh` **不自锁**（不加 `heavy-run.sh`，不做重入检测） | Architect | `heavy-run.sh` 无重入标记；P5 经 `gate-run.sh` 已持锁，自锁会等到 3600s 超时（D3 证据：`heavy-run.sh` 头部与锁实现） | 若要求自锁：必须先给 `heavy-run.sh` 加重入标记，属另一单 |
 | **D4** 超时：`gate.sh` 内部 `-timeout 30m`，`batch-gate.sh` 外层默认 45m | Architect | 实测 925–996s，20m 余量不足 25%；双层超时均为兜底 | 若坚持 20m：全量偶发超时被判红的风险由 Owner 承担，需在 Issue 记录 |
 | **D5** `rerun_flaky` 定义顺序修复纳入本单 | Architect | 与本 Issue「失败如何判定」直接相关；改动仅函数定义位置，不改语义；有红绿证据（R2） | 若审计判为超范围：回 Architect 拆单，Developer 不得删该修复，也不得在未修复状态下宣称 flaky 守卫可用 |
-| **D6** 不以「偶发 57P01 是否复现」作为验收判据；验收由「口径统一（静态/红绿）+ 两轮全量实测（R4）」共同承担 | Architect | 并发冲突依赖调度顺序，无法确定性复现；把不确定现象当判据会产生假绿/假红 | 若要求复现证据：需另立单做「按包隔离测试库」改造（Out of Scope），本单不含 |
+| **D6** 验收判据 = 口径统一（静态 + 红绿）+ **基线差分**全量（R4：HEAD 两轮 vs claim base 一轮） | Architect | 本节点无 beaconiam / 无 `tuneloop` 库，13 个环境红在基线同样存在（先红后红，已实测）；`pre-ready` P5 也是基线差分口径，两者一致 | 若 Owner 要求「真绿全量」：先 provisioning（D10），Rev 3 再恢复绿判据；不得由 Developer 改判据 |
 | **D7** pre-ready 的 P5 默认命令（opencode 仓库）不在本单修改；本单只写调用约定 `--full-gate-cmd 'bash scripts/gate.sh'` | Architect | 跨仓边界（修改的是 `~/.config/opencode/scripts/pre-ready-check.sh`），本单文件清单不含该文件 | 若要求本单一并修：回 Architect 拆出 opencode 单，避免跨仓混改 |
 | **D8** `WARN:CHECK_UNKNOWN_TAG status:todo` / `size:S` | Architect | 两个标签仅标注状态/工作量，不派生检查模块 | 已登记（本行），不静默忽略 |
 | **D9** 历史 runner（`verify-2434.sh:141`、`verify-2445.sh:160`、`verify-2519.sh:295` 等）全量行仍无 `-p` | Architect | 这些是历史 Issue 的冻结证据执行器（`scripts/tests/verify-runners-allowlist.txt` 只减不增），改动会使历史产物无法重放；活跃路径只有 `batch-gate.sh` + P5 | 若要求全仓收敛：另立单，逐个评估产物重放影响 |
+| **D10** 本节点（gate 执行机）无 beaconiam（`:5561` 未监听、无 `BEACONIAM_*`）、无 `tuneloop` 库、`ssh work` 不可解析 → 全量只能按基线差分判定 | Architect | 实测：`ss -ltn` 无 5561、`FATAL: database "tuneloop" does not exist`、`Could not resolve hostname work`、`heavy-exec.sh --check` = `MODE=local` | 需真绿 → Owner 授权建库 + 起 beaconiam（O2），另立 provisioning 单；本单不含 |
+| **D11** `docs/evidence/3315/claim-base.json`（认领运行时产物）与 `docs/evidence/3315/escalation-3315.md`（升级说明快照）纳入 Files | Architect | 两者已在分支 `issue-3315` 的 evidence 目录内；不登记会被 pre-ready P6 判越界 | 若要求不入库：Dev 用 `git rm --cached` + `--allow-file` 处理，同时改 Files（需 Architect 改 Rev 3） |
 
 ## Out of Scope
 
@@ -189,6 +206,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `scripts/verify-3315.sh`
 - `AGENTS.md`
 - `docs/evidence/3315/plan.md`
+- `docs/evidence/3315/claim-base.json`
+- `docs/evidence/3315/escalation-3315.md`
 - `docs/evidence/3315/evidence.json`
 - `docs/evidence/3315/pre-ready-3315.json`
 - `docs/evidence/3315/R1-parallel-contract.txt`
@@ -199,7 +218,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 ### Workload
 
 - Size: M
-- Basis: 4 个实现/文档文件（新增 `scripts/gate.sh`、改 `scripts/batch-gate.sh`、新增 `scripts/verify-3315.sh`、改 `AGENTS.md`）+ 4 条证据行；无 migration / 无 API / 无 DB schema 变更 / 无跨仓改动；不确定性来自两轮全量套件的既有红与共享测试库状态（D6、Input Truth 的 escalation 规则）
+- Basis: 4 个实现/文档文件（新增 `scripts/gate.sh`、改 `scripts/batch-gate.sh`、新增 `scripts/verify-3315.sh`、改 `AGENTS.md`）+ 4 条证据行；R4 由「两轮全绿」改为「HEAD 两轮 + 基线一轮的差分」，证据成本约 3 次全量（本机红态 ~160s/轮）；无 migration / 无 API / 无 DB schema 变更 / 无跨仓改动
 - Confidence: medium
 
 ## Dependencies
@@ -207,4 +226,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 无
 
 *Model: opencode-go/deepseek-v4.1-flash*
+
 
