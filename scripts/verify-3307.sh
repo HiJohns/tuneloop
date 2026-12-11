@@ -16,7 +16,10 @@
 #
 # r2 mutates a *copy* of the gate under tmp/verify-3307/ (never the repo file)
 # and requires the suite to turn red for each mutant, proving the assertions are
-# not self-certifying.
+# not self-certifying. A mutant only counts as detected when (a) the mutated
+# gate still parses as valid Python (a crashing gate is not "detection") and
+# (b) exactly the mutant's targeted case ids fail — collateral collapse of the
+# whole suite is reported as targeted=0 instead of being counted.
 # =============================================================================
 set -uo pipefail
 
@@ -116,11 +119,9 @@ MUTANTS = {
         "",
     ),
     "LIMITS": (
-        '                for field in ("max_expected_rows", "max_duration_seconds",\n'
-        '                              "lock_timeout_seconds", "statement_timeout_seconds"):\n'
         '                    if not isinstance(execution.get(field), int):\n'
         '                        errors.append(f"E_DATA_CONTRACT_EXECUTION_LIMIT_MISSING:{name}:{field}")\n',
-        "",
+        '                    pass  # mutant: single-mode limit check removed\n',
     ),
     "CYCLE": (
         '                errors.append(f"E_DATA_CONTRACT_DEPENDENCY_CYCLE:{node}")\n',
@@ -134,7 +135,37 @@ MUTANTS = {
         '                        errors.append(f"E_DATA_CONTRACT_VERIFICATION_ASSERTION_MISSING:{name}")\n',
         '                        pass  # mutant: verification assertion check removed\n',
     ),
+    # Historical defect (#3307 Round 1): removing the *whole* for block leaves an
+    # empty `if mode == "single":` body, so the gate cannot be parsed at all.
+    # Kept as a negative control for the parser guard, never as a real mutant.
+    "LIMITS_BROKEN": (
+        '                for field in ("max_expected_rows", "max_duration_seconds",\n'
+        '                              "lock_timeout_seconds", "statement_timeout_seconds"):\n'
+        '                    if not isinstance(execution.get(field), int):\n'
+        '                        errors.append(f"E_DATA_CONTRACT_EXECUTION_LIMIT_MISSING:{name}:{field}")\n',
+        "",
+    ),
 }
+
+def parse_ok(text):
+    """Compile the gate's embedded Python block; a crash is not a detection."""
+    block = []
+    inside = False
+    for line in text.splitlines():
+        if not inside:
+            if line.strip().startswith("python3 - <<") and "PY" in line:
+                inside = True
+            continue
+        if line.rstrip() == "PY":
+            break
+        block.append(line)
+    if not inside or not block:
+        return False, "NO_EMBEDDED_PYTHON"
+    try:
+        compile("\n".join(block) + "\n", "<gate-embedded-python>", "exec")
+    except SyntaxError as exc:
+        return False, "SYNTAX_ERROR:%s:%s" % (exc.lineno, exc.msg)
+    return True, "PARSE_OK"
 
 if name not in MUTANTS:
     sys.stderr.write("ERROR: unknown mutant: %s\n" % name)
@@ -143,46 +174,75 @@ if name not in MUTANTS:
 old, new = MUTANTS[name]
 hits = src.count(old)
 if hits != 1:
-    sys.stderr.write("EDITED=0\n")
+    sys.stderr.write("EDITED=0\nPARSE=0 REPLACEMENT_HITS=%d\n" % hits)
     sys.exit(3)
-sys.stdout.write(src.replace(old, new))
+mutant = src.replace(old, new)
+ok, detail = parse_ok(mutant)
+if not ok:
+    sys.stderr.write("EDITED=0\nPARSE=0 %s\n" % detail)
+    sys.exit(3)
+sys.stderr.write("PARSE=1 %s\n" % detail)
+sys.stdout.write(mutant)
 PY
 }
 
 MUTANTS=(
-  "DUPNAME|dupname"
-  "APPLIED|applied"
-  "MIGVER|migver"
-  "LIMITS|limits"
-  "CYCLE|cycle"
-  "VERIF_FIELDS|verif_fields"
-  "VERIF_ASSERT|verif_assert"
+  "DUPNAME|dupname|dup-name-identical dup-name-different-checksum"
+  "APPLIED|applied|applied-evidence-missing applied-evidence-wrong"
+  "MIGVER|migver|migration-version-missing"
+  "LIMITS|limits|single-limits"
+  "CYCLE|cycle|dep-cycle-mutual dep-cycle-self"
+  "VERIF_FIELDS|verif_fields|verification-fields"
+  "VERIF_ASSERT|verif_assert|verification-assertion"
 )
 
 mutant_token() { # <lower-name>
   printf 'RDM_MUT_%s_DETECTED' "$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
 }
 
+# exactly_the_targeted_cases <expected-space-list> <actual-space-list>
+# true when both sets are non-empty and identical: the mutant must not collapse
+# unrelated cases (a crashing gate fails everything) and must fail each case it
+# was built to break.
+exactly_the_targeted_cases() {
+  local want="$1" got="$2" item
+  [ -n "$got" ] || return 1
+  for item in $got; do
+    case " $want " in *" $item "*) ;; *) return 1 ;; esac
+  done
+  for item in $want; do
+    case " $got " in *" $item "*) ;; *) return 1 ;; esac
+  done
+  return 0
+}
+
 mode_r2() {
   local out="$ART/R2-mutation-red.txt"
-  local edited=0 detected=0 entry name token gate mut log rc
+  local edited=0 detected=0 selftest=0 entry name lower cases token gate mut log rc
+  local parse fail_n fail_cases targeted parse_note
   local -a tokens=()
   : > "$VAR_DIR/mutants.tsv"
 
   for entry in "${MUTANTS[@]}"; do
-    name="${entry%%|*}"
-    token="$(mutant_token "${entry##*|}")"
+    IFS='|' read -r name lower cases <<< "$entry"
+    token="$(mutant_token "$lower")"
     gate="$VAR_DIR/gate-mut-$name.sh"
     log="$VAR_DIR/mut-$name.log"
+    rm -f "$gate"
     mut="$(mutant_source "$name" 2>"$VAR_DIR/mut-$name.err")"
-    if [ -s "$gate" ]; then rm -f "$gate"; fi
-    if [ -n "$mut" ]; then
+    if grep -q '^PARSE=1' "$VAR_DIR/mut-$name.err" 2>/dev/null; then parse=1; else parse=0; fi
+    if [ -n "$mut" ] && [ "$parse" = "1" ]; then
       printf '%s\n' "$mut" > "$gate"
       chmod +x "$gate"
       edited=$((edited + 1))
       RDM_GATE_SCRIPT="$gate" bash "$SUITE" > "$log" 2>&1
       rc=$?
-      if [ "$rc" != "0" ]; then
+      fail_n="$(count_lines "$log" -E '^FAIL: ')"
+      fail_cases="$(grep -E '^FAIL: ' "$log" 2>/dev/null \
+        | sed -E 's/^FAIL: ([^ ]+).*/\1/' | sort -u | tr '\n' ' ' || true)"
+      targeted=0
+      if [ "$rc" != "0" ] && exactly_the_targeted_cases "$cases" "$fail_cases"; then
+        targeted=1
         detected=$((detected + 1))
         tokens+=("$token=1")
       else
@@ -191,11 +251,31 @@ mode_r2() {
     else
       : > "$log"
       rc=-1
+      fail_n=0
+      fail_cases=""
+      targeted=0
       tokens+=("$token=0")
     fi
-    printf '%s\tedited=%s\tsuite_rc=%s\n' "$name" \
-      "$([ -s "$gate" ] && echo 1 || echo 0)" "$rc" >> "$VAR_DIR/mutants.tsv"
+    printf '%s\tedited=%s parse=%s suite_rc=%s fails=%s targeted=%s cases=%s\n' \
+      "$name" "$([ -s "$gate" ] && echo 1 || echo 0)" "$parse" "$rc" \
+      "$fail_n" "$targeted" "${fail_cases:-none}" >> "$VAR_DIR/mutants.tsv"
   done
+
+  # Negative control for the parser guard: the historical (broken) LIMITS mutant
+  # left an empty `if` body, so the gate crashed on *every* input and the suite
+  # went red for the wrong reason. The guard must refuse it.
+  rm -f "$VAR_DIR/gate-selftest-unparsable.sh"
+  if mutant_source LIMITS_BROKEN > "$VAR_DIR/gate-selftest-unparsable.sh" \
+      2> "$VAR_DIR/selftest-unparsable.err"; then
+    selftest=0
+  elif [ -s "$VAR_DIR/gate-selftest-unparsable.sh" ]; then
+    selftest=0
+  elif grep -q '^PARSE=0 ' "$VAR_DIR/selftest-unparsable.err" 2>/dev/null; then
+    selftest=1
+  else
+    selftest=0
+  fi
+  parse_note="$(sed -n 's/^PARSE=0 //p' "$VAR_DIR/selftest-unparsable.err" 2>/dev/null | head -n 1)"
 
   {
     verify_lib_provenance "$ISSUE" || exit 2
@@ -204,14 +284,20 @@ mode_r2() {
     for entry in "${tokens[@]}"; do
       verify_lib_emit "$entry"
     done
-    echo "# 变异体（每个只删一个判定；套件必须判红才计 detected）"
+    echo "# 变异体（每个只删一个判定；parse 校验通过 + 定向用例集合恰好失败才计 detected）"
     while IFS=$'\t' read -r name rest; do
       echo "MUT:$name:$rest"
     done < "$VAR_DIR/mutants.tsv"
+    echo "MUT:SELFTEST-unparsable:parse=0 targeted=0 rejected=$selftest reason=${parse_note:-none}"
   } > "$out"
+  if [ "$selftest" != "1" ]; then
+    echo "RESULT: FAIL" >> "$out"
+    echo "ARTIFACT:$out rc=1 edited=$edited detected=$detected selftest=0"
+    return 1
+  fi
   verify_lib_finish "$ISSUE" >> "$out"
   local fin=$?
-  echo "ARTIFACT:$out rc=$fin edited=$edited detected=$detected"
+  echo "ARTIFACT:$out rc=$fin edited=$edited detected=$detected selftest=$selftest"
   return "$fin"
 }
 
