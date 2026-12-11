@@ -1,0 +1,63 @@
+# Release data-migration contract — 1.0.130 (machine-readable).
+# Companion manifest: docs/ops/releases/1.0.130/data-migration.md
+# Rule source: docs/ops/release-data-migration.md (§2.4 Applied Evidence, §4 contract).
+#
+# 本发布只有一步数据变更：sites.type 枚举归一。它是存量 DML，位于自动迁移链
+# backend/database/migrations/，由 m.Up() 执行，因此登记为 legacy_schema_dml 且
+# execution.mode=schema_embedded —— 同一迁移不得再作为独立步骤执行。
+release: "1.0.130"
+release_id: "release-1.0.130"
+schema_version: 20261211002
+
+required_data_migrations:
+  - site_type_enum_3256
+
+data_changes:
+  - name: site_type_enum_3256
+    data_version: 1
+    type: data
+    legacy_schema_dml: true
+    applied_evidence: schema_embedded
+    migration_version: 20261209001
+    migration_file: backend/database/migrations/20261209001_site_type_enum_3256.up.sql
+    execution:
+      mode: schema_embedded
+      consistency_strategy: maintenance_window
+    artifact:
+      path: backend/database/migrations/20261209001_site_type_enum_3256.up.sql
+      sha256: "5bf4a979013a7ce5dba9841a2e75c832a661c7cdb445b3cfd3e8ce89ad3694a8"
+    executor:
+      version: "1.0.130"
+      digest: "schema_embedded:m.Up"
+    checksum: "sha256:2262eac3bbbb0883021e3196c56a2421e69aaf3e6921e5c9d0ef02fab4446c3f"
+    depends_on: []
+    compatibility:
+      components:
+        api:
+          min_version: "1.0.130"
+          old_version_supported: false
+    verification:
+      - id: unknown_site_type_zero
+        description: "未知 sites.type 为 0（显式覆盖 NULL 与空串）"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT COUNT(*) FROM sites WHERE type IS NULL OR btrim(type) = '' OR type NOT IN ('direct','franchise','transit');"
+          expected: 0
+      - id: site_type_count_conserved
+        description: "同一快照内 sites 总行数 == direct+franchise+transit 之和（差 0）"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT (SELECT COUNT(*) FROM sites) - (SELECT COUNT(*) FROM sites WHERE type IN ('direct','franchise','transit'));"
+          expected: 0
+    recovery:
+      data_change_strategy: reverse_sql
+      compensation_required: true
+      compensation_definition: "backend/database/migrations/20261209001_site_type_enum_3256.down.sql（有损：NULL/空串与 '直营店' 回滚后统一为 '直营店'）"
+
+disaster_recovery:
+  required: true
+  method: pitr
+  rpo: "15m"
+  rto: "1h"
