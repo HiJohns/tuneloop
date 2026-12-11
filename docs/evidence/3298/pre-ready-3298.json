@@ -1,16 +1,16 @@
 {
   "issue": 3298,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3298/tmp/pre-ready-3298.CooQVK/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3298/tmp/pre-ready-3298.CoOnNE/plan.md",
   "plan_sha256": "b68350deec1c7654f7277c8f2c4afb6e2d192d882a6065331f8ddd04f51dc6f3",
   "config_sha": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
   "provenance": {
-    "build": "1.0.59e03c20fcd6",
-    "commit": "59e03c20fcd645b0fba76ebcf501ae73f10ea519",
+    "build": "1.0.e6792374d4b8",
+    "commit": "e6792374d4b890cd24f49db64c9c32502606cb75",
     "dirty": false
   },
   "summary": "tmp/work-summary-3298.md",
-  "timestamp": "20261211-044553",
+  "timestamp": "20261211-045522",
   "checks": [
     {
       "id": "P1",
@@ -24,13 +24,13 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: api.md disabled={!gate.ok}"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
-      "status": "WARN",
-      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+      "status": "PASS",
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -79,13 +79,13 @@
     },
     {
       "id": "P22",
-      "status": "FAIL",
-      "detail": "E_ASCII_BASELINE_ATTRIBUTION branch_only=1; BRANCH_ONLY_NEW_ASCII=1 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=7c04ac400c3440a0cbc5b637827bc4a68853f440 trunk=origin/develop"
+      "status": "PASS",
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=7c04ac400c3440a0cbc5b637827bc4a68853f440 trunk=origin/develop"
     },
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22 static checks failed (static checks run first)"
+      "detail": "no go.mod/package.json and no --full-gate-cmd: full gate not applicable"
     },
     {
       "id": "P6",
@@ -94,8 +94,8 @@
     },
     {
       "id": "P7",
-      "status": "FAIL",
-      "detail": "contract-affecting change requires '### 契约三向核对' (Plan/API, docs, handler/frontend)"
+      "status": "PASS",
+      "detail": "contract three-way section present"
     },
     {
       "id": "P8",
