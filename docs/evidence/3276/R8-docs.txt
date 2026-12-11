@@ -1,4 +1,4 @@
-# build=1.0.e9a43461c079 # commit=e9a43461c07947eb7213d790c7a77c7da29b0670 # dirty=true
+# build=1.0.a88b4bc6cff5 # commit=a88b4bc6cff5b2cb1dc0858661806eee52dcdb41 # dirty=true
 DOCS_EXIT=0
 UI_INVITE_KIND_ROW=1
 UI_TECH_COLLISION_HINT=1
