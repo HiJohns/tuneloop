@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"gorm.io/gorm"
 	"tuneloop-backend/database"
@@ -137,8 +138,40 @@ func GetTestDB(t *testing.T) *gorm.DB {
 	return instance
 }
 
+// ---------------------------------------------------------------------------
+// #3339: measurement hooks for the per-test reset path.
+//
+// SetupTestDB (schema probe + reset) and ResetTestDB (empty-table probe +
+// TRUNCATE + seed) report per-phase durations to an optional observer. The
+// observer is only installed by the #3339 profiling fixture
+// (backend/handlers/testperf_3339_test.go); it is a measurement hook, it never
+// changes reset behaviour.
+// ---------------------------------------------------------------------------
+
+var (
+	resetPerfMu       sync.RWMutex
+	resetPerfObserver func(phase string, d time.Duration)
+)
+
+// SetPerfPhaseObserver installs a per-phase timing hook. Pass nil to disable.
+func SetPerfPhaseObserver(fn func(phase string, d time.Duration)) {
+	resetPerfMu.Lock()
+	resetPerfObserver = fn
+	resetPerfMu.Unlock()
+}
+
+func observeResetPhase(phase string, start time.Time) {
+	resetPerfMu.RLock()
+	observer := resetPerfObserver
+	resetPerfMu.RUnlock()
+	if observer != nil {
+		observer(phase, time.Since(start))
+	}
+}
+
 func SetupTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
+	totalStart := time.Now()
 	db := GetTestDB(t)
 	if db == nil {
 		return nil
@@ -153,6 +186,7 @@ func SetupTestDB(t *testing.T) *gorm.DB {
 		  AND pid <> pg_backend_pid()`)
 
 	// #2288: 表已存在时用 TRUNCATE 代替 DROP/CREATE（快 10x+，避免全量超过 10m）。
+	probeStart := time.Now()
 	allExist := true
 	for _, table := range allTables {
 		if !db.Migrator().HasTable(table) {
@@ -160,8 +194,10 @@ func SetupTestDB(t *testing.T) *gorm.DB {
 			break
 		}
 	}
+	observeResetPhase("schema_probe", probeStart)
 	if allExist {
 		ResetTestDB(t)
+		observeResetPhase("total", totalStart)
 		return db
 	}
 
@@ -187,6 +223,7 @@ func SetupTestDB(t *testing.T) *gorm.DB {
 	if !db.Migrator().HasColumn(&models.User{}, "iam_sub") {
 		require.NoError(t, db.Exec(`ALTER TABLE users ADD COLUMN iam_sub varchar(255)`).Error)
 	}
+	observeResetPhase("total", totalStart)
 	return db
 }
 
@@ -213,6 +250,7 @@ func ResetTestDB(t *testing.T) {
 	// #2336: truncating all ~85 tables costs ~1s per call (and there are ~765
 	// tests). Most tables are empty in any given test, so only truncate those
 	// that actually contain rows. CASCADE still covers FK-referencing tables.
+	probeStart := time.Now()
 	quoted := make([]string, 0, len(tables))
 	for _, tb := range tables {
 		var one int
@@ -221,8 +259,11 @@ func ResetTestDB(t *testing.T) {
 		}
 		quoted = append(quoted, `"`+tb+`"`)
 	}
+	observeResetPhase("empty_probe", probeStart)
 	if len(quoted) == 0 {
+		seedStart := time.Now()
 		SeedTemplateBaseline(db)
+		observeResetPhase("seed", seedStart)
 		return
 	}
 	truncateSQL := `TRUNCATE TABLE ` + strings.Join(quoted, ", ") + ` RESTART IDENTITY CASCADE`
@@ -246,6 +287,7 @@ func ResetTestDB(t *testing.T) {
 	// A leaked connection (active or idle-in-transaction) can hold locks that
 	// make TRUNCATE wait forever. Fail fast, report the blockers, terminate the
 	// leaked backends (tests are serial) and retry once.
+	truncateStart := time.Now()
 	err := truncate()
 	if err != nil {
 		var blockers []struct {
@@ -262,7 +304,10 @@ func ResetTestDB(t *testing.T) {
 			t.Fatalf("reset test db: truncate after terminating leaked backends: %v (first: %v)", retryErr, err)
 		}
 	}
+	observeResetPhase("truncate", truncateStart)
+	seedStart := time.Now()
 	SeedTemplateBaseline(db)
+	observeResetPhase("seed", seedStart)
 }
 
 // ensureUserMembershipLevel 在插入 users 前确保 membership_levels 行存在（幂等）。
