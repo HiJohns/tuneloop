@@ -4077,7 +4077,7 @@ components/
 | 邀请身份（下拉 label） | `kind` | 接受邀请后落库 | 归属 |
 |---|---|---|---|
 | 直属员工 | `merchant_staff` | `merchant_members(role=merchant_staff)` | 商户级（`site_id IS NULL`） |
-| 维修师傅 | `repair_technician` | `merchant_members(role=merchant_staff)` + `technician_profiles(active)` | 商户级（`site_id IS NULL`），与直属员工并列不互斥 |
+| 维修师傅 | `repair_technician` | `technician_profiles(active)`；**不写** `merchant_members`（`#3258` D-3：技师不必然是员工，见 `docs/ops/technician-identity.md`） | 商户级（`site_id IS NULL`），与直属员工并列不互斥 |
 
   - `kind` 白名单的唯一 owner 是 `frontend-pc/src/utils/inviteKind.js`（`MERCHANT_INVITE_KINDS` / `INVITE_KIND_OPTIONS` / `buildMerchantInvitePayload`），下拉控件唯一实现是 `frontend-pc/src/components/InviteKindSelect.jsx`；页面内禁止自写 options 或字面量 kind（后端 `default` 分支会把未知 kind 静默降级为 `merchant_member`）。
   - **三处邀请发送点都必须选身份**（同一 util + 同一控件）：① 本页「邀请直属成员」弹窗；② 人员管理「创建员工」撞库确认框（`StaffManagement.jsx`，`#2402` 死路径的收敛点）；③ 商户详情「添加管理员」跨租户分支（`MerchantMemberManagement.jsx`）。

@@ -214,6 +214,21 @@ case "$MODE" in
       UI_INVITE_KIND_ROW=1
     fi
 
+    # 真值断言（Round 2 修正）：技师行的「接受邀请后落库」必须只写 technician_profiles，
+    # 不得写成 merchant_members(role=merchant_staff)（#3258 D-3：技师不写 merchant_members）。
+    # 只查锚点存在会放过与实现相反的文档（Round 1 Bug 1 的绿灯根因）。
+    TECH_KIND_ROW="$(grep -F '`repair_technician`' "$WORK/ui-3283.txt" | grep -F 'technician_profiles' | head -n 1)"
+    TECH_ROW_TRUTH=0
+    case "$TECH_KIND_ROW" in
+      *"technician_profiles"*)
+        case "$TECH_KIND_ROW" in
+          *"merchant_members(role=merchant_staff)"*) TECH_ROW_TRUTH=0 ;;
+          *"不写"*"merchant_members"*|*"merchant_members"*"不写"*) TECH_ROW_TRUTH=1 ;;
+        esac
+        ;;
+    esac
+    [ "$TECH_ROW_TRUTH" = "1" ] || UI_INVITE_KIND_ROW=0
+
     # 创建维修师小节窗口
     awk '/^\*\*创建维修师（#2679）\*\*/{f=1} f&&/^#### /{exit} f' "$UI" >"$WORK/ui-tech.txt"
     UI_TECH_COLLISION_HINT=0
@@ -240,6 +255,22 @@ case "$MODE" in
       *"白名单"*merchant_staff*repair_technician*) API_KIND_WHITELIST=1 ;;
     esac
 
+    # 真值断言（Round 2 修正）：#2849 技师口径行必须按 kind 分写落库；
+    # 技师只能落 technician_profiles(active)，不得写成 merchant_members + technician_profiles。
+    API_TECH_GAP_LINE="$(grep -F '#2849 网点域禁止技师' "$API" | head -n 1)"
+    API_ACCEPT_SPLIT=0
+    case "$API_TECH_GAP_LINE" in
+      *'`repair_technician` → `technician_profiles(active)`'*)
+        case "$API_TECH_GAP_LINE" in
+          *'落 `merchant_members` + `technician_profiles(active)`'*) API_ACCEPT_SPLIT=0 ;;
+          *) case "$API_TECH_GAP_LINE" in
+               *"不写"*"merchant_members"*) API_ACCEPT_SPLIT=1 ;;
+             esac ;;
+        esac
+        ;;
+    esac
+    [ "$API_ACCEPT_SPLIT" = "1" ] || API_KIND_WHITELIST=0
+
     emit DOCS_EXIT "$DOCS_RC"
     emit UI_INVITE_KIND_ROW "$UI_INVITE_KIND_ROW"
     emit UI_TECH_COLLISION_HINT "$UI_TECH_COLLISION_HINT"
@@ -253,6 +284,8 @@ case "$MODE" in
       cat "$WORK/ui-tech.txt"
       echo "## api.md invites row"
       printf '%s\n' "$API_ROW"
+      echo "## api.md #2849 技师口径行"
+      printf '%s\n' "$API_TECH_GAP_LINE"
     } >>"$BODY"
     [ "$UI_INVITE_KIND_ROW" = "1" ] && [ "$UI_TECH_COLLISION_HINT" = "1" ] \
       && [ "$UI_SITE_ROLE_BOUNDARY" = "1" ] && [ "$API_PC_ENTRY_LINE" = "1" ] \
