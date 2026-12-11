@@ -1,0 +1,14 @@
+# build=1.0.576e320e2fac # commit=576e320e2fac02c9ca0974afc779f1da4d412e25 # dirty=false
+# R3 --- PASS: TestCreateMerchant3318_RetryAfterFailureSucceeds (0.81s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/handlers	1.367s
+# R3 第一次失败（注入）→ 撤销注入 → 同名重试：IAM 同名组织被复用（name conflict 补偿），落 1 行
+ATTEMPT1_STATUS=500
+ATTEMPT1_ROWS=0
+ATTEMPT2_STATUS=201
+ATTEMPT2_CODE=20100
+RETRY_ROWS=1
+IAM_ORG_REUSED=1
+MIRROR_APPLIED=1
+DEFERRED_ROLES=1
+RESULT: PASS
