@@ -10,10 +10,13 @@
 #       UNIT_CASE_INSENSITIVE / UNIT_TRIM_MATCH / UNIT_NOT_FOUND / UNIT_FALLBACK_TEXT /
 #       UNIT_AMBIGUOUS_5XX
 #   r2  docs/evidence/3319/R2-wiring.txt
-#       页面接线（源码结构断言 = static，Decision Lock D6 豁免）+ 两条注入负例：
-#       WIRING_RECONCILE_CALL / WIRING_REFRESH_ON_FOUND / WIRING_NOTICE_TESTID /
-#       WIRING_RECOVERY_ACTION / WIRING_CONFLICT_RECONCILE / WIRING_EDIT_PATH_UNCHANGED /
-#       WIRING_SUCCESS_PREDICATE / WIRING_OLD_FORM_RED
+#       页面接线（源码结构断言 = static，Decision Lock D6 豁免）+ 注入负例：
+#       WIRING_RECONCILE_CALL / WIRING_REFRESH_ON_FOUND / WIRING_FOUND_PAGE_SYNC /
+#       WIRING_NOTICE_TESTID / WIRING_RECOVERY_ACTION / WIRING_CONFLICT_RECONCILE /
+#       WIRING_EDIT_PATH_UNCHANGED / WIRING_SUCCESS_PREDICATE / WIRING_OLD_FORM_RED
+#       以及既有守卫回归（Rev 2 / D12）：
+#       REGRESSION_2841_EXIT / REGRESSION_2700_EXIT / REGRESSION_2841_CONFLICT_KEPT /
+#       REGRESSION_FLIP_NEGATIVE_RED
 #   r3  docs/evidence/3319/R3-build-lint.txt
 #       PC 构建 + 定向 ESLint：BUILD_EXIT / ESLINT_NO_UNDEF / ESLINT_FILES
 #
@@ -94,7 +97,7 @@ expect() {
     printf 'EXPECT:%s=%s OK\n' "$1" "$expected"
     return 0
   fi
-  printf 'EXPECT:%s=%s MISMATCH actual=%s expected=%s\n' "$1" "$expected" "$actual" "$actual"
+  printf 'EXPECT:%s=%s MISMATCH actual=%s expected=%s\n' "$1" "$expected" "$actual" "$expected"
   return 1
 }
 
@@ -133,13 +136,14 @@ run_r1() {
 }
 
 # ---------------------------------------------------------------------------
-# r2：页面接线（static，D6 豁免）
+# r2：页面接线（static，D6 豁免）+ 既有守卫回归（Rev 2 / D12）
 # ---------------------------------------------------------------------------
 run_r2() {
   verify_lib_provenance "$ISSUE" || return 2
   printf 'GENERATED_AT_HEAD=%s\n' "$(git rev-parse HEAD)"
 
   local token_file="$WORK/r2-tokens.txt" log="$WORK/r2.log"
+  local reg2841_log="$WORK/r2-2841.log" reg2700_log="$WORK/r2-2700.log"
   : > "$token_file"
 
   ( cd frontend-pc && VERIFY_TOKEN_FILE="$token_file" heavy "$NODE" --test tests/createOutcomeWiring-3319.test.mjs ) \
@@ -148,13 +152,45 @@ run_r2() {
   printf '# --- node --test frontend-pc/tests/createOutcomeWiring-3319.test.mjs (exit=%s) ---\n' "$rc"
   cat "$log"
 
+  # 既有守卫回归 1：同页 #2841 创建成功/冲突落点守卫（Rev 2 已按 A1/A2 翻转）。
+  ( cd frontend-pc && heavy "$NODE" --test tests/merchantCreateSuccess-2841.test.mjs ) \
+    > "$reg2841_log" 2>&1
+  local rc2841=$?
+  printf '# --- node --test frontend-pc/tests/merchantCreateSuccess-2841.test.mjs (exit=%s) ---\n' "$rc2841"
+  cat "$reg2841_log"
+
+  # 既有守卫回归 2：同页 #2700 catch 唯一出口守卫（只执行，不改内容）。
+  ( cd frontend-pc && heavy "$NODE" --test tests/catchGuardWiring-2700.test.mjs ) \
+    > "$reg2700_log" 2>&1
+  local rc2700=$?
+  printf '# --- node --test frontend-pc/tests/catchGuardWiring-2700.test.mjs (exit=%s) ---\n' "$rc2700"
+  cat "$reg2700_log"
+
   local token failed=0
-  for token in WIRING_RECONCILE_CALL WIRING_REFRESH_ON_FOUND WIRING_NOTICE_TESTID \
-               WIRING_RECOVERY_ACTION WIRING_CONFLICT_RECONCILE WIRING_EDIT_PATH_UNCHANGED \
-               WIRING_SUCCESS_PREDICATE WIRING_OLD_FORM_RED; do
+  for token in WIRING_RECONCILE_CALL WIRING_REFRESH_ON_FOUND WIRING_FOUND_PAGE_SYNC \
+               WIRING_NOTICE_TESTID WIRING_RECOVERY_ACTION WIRING_CONFLICT_RECONCILE \
+               WIRING_EDIT_PATH_UNCHANGED WIRING_SUCCESS_PREDICATE WIRING_OLD_FORM_RED; do
     emit "$token" "$(tok "$token_file" "$token")"
     expect "$token" "$(tok "$token_file" "$token")" 1 || failed=1
   done
+
+  # 回归 token：两个既有守卫必须 exit 0；翻转后的冲突落点判据必须仍绿；
+  # 翻转不能削弱可证伪性——旧形态与「委托但无表单内提示」两条负例都必须判红。
+  local conflict_kept naive_red delegate_red flip_red
+  conflict_kept="$(tok "$reg2841_log" WIRING_CONFLICT_KEPT)"
+  naive_red="$(tok "$reg2841_log" WIRING_NAIVE_OLD_FORM_RED)"
+  delegate_red="$(tok "$reg2841_log" WIRING_DELEGATE_NO_FORM_CONFLICT_RED)"
+  if [ "$naive_red" = "1" ] && [ "$delegate_red" = "1" ]; then flip_red=1; else flip_red=0; fi
+
+  emit REGRESSION_2841_EXIT "$rc2841"
+  emit REGRESSION_2700_EXIT "$rc2700"
+  emit REGRESSION_2841_CONFLICT_KEPT "$conflict_kept"
+  emit REGRESSION_FLIP_NEGATIVE_RED "$flip_red"
+
+  expect REGRESSION_2841_EXIT "$rc2841" 0 || failed=1
+  expect REGRESSION_2700_EXIT "$rc2700" 0 || failed=1
+  expect REGRESSION_2841_CONFLICT_KEPT "$conflict_kept" 1 || failed=1
+  expect REGRESSION_FLIP_NEGATIVE_RED "$flip_red" 1 || failed=1
 
   [ "$rc" = "0" ] || failed=1
   return "$failed"

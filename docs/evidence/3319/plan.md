@@ -1,11 +1,11 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3319 — [Bug] PC 商户创建失败未核对实际结果：失败提示 ≠ 未创建，重试撞「商户名已存在」且无恢复路径
 Checks-Index: v1
 
 Tags: bug, code:js, doc
 
-> **selector**：`bash ~/.config/opencode/scripts/select-checks.sh --tags "bug,code:js" --files "frontend-pc/src/utils/createOutcome.js,frontend-pc/src/pages/MerchantManagement.jsx,frontend-pc/tests/createOutcome-3319.test.mjs,frontend-pc/tests/createOutcomeWiring-3319.test.mjs,scripts/verify-3319.sh,docs/spec/ui/ui.md,docs/evidence/3319/plan.md" --list`
+> **selector**：`bash ~/.config/opencode/scripts/select-checks.sh --tags "bug,code:js" --files "frontend-pc/src/utils/createOutcome.js,frontend-pc/src/pages/MerchantManagement.jsx,frontend-pc/tests/createOutcome-3319.test.mjs,frontend-pc/tests/createOutcomeWiring-3319.test.mjs,frontend-pc/tests/merchantCreateSuccess-2841.test.mjs,scripts/verify-3319.sh,docs/spec/ui/ui.md,docs/evidence/3319/plan.md" --list`
 > → `light-heavy` / `verification-matrix` / `plan-completeness` / `frontend-diag` / `diag-feasibility`。
 > 选择器触发 `WARN:CHECK_CAP dropped=…`（cap=5）：被丢弃模块统一记 `SKIP:CHECK_NOT_SELECTED <module>`，其硬要求由 `AGENTS.md` 既有规则承载：
 > `silent-error-check`（核对失败必须 `console.error` + 显式降级为 `reconcileFailed`，禁止静默吞错）、`reachability`（`reconcileCreatedMerchant` 的两个生产调用点见 §2.4）、`core-doc-check` / `core-update-audit`（`docs/spec/ui/ui.md` 属核心文档 → `## Core Update`）、`contract-check` / `api-path-check`（零端点新增，只消费既有 `GET /api/merchants` / `POST /api/merchants`）、`evidence-provenance`（`verify_lib_provenance`）、`multi-node-collaboration`（本单不跨节点）、`frontend-ui-interaction-check`（UI 证据形态见 D6 静态豁免 + 部署侧复验）。
@@ -13,7 +13,22 @@ Tags: bug, code:js, doc
 > 选择器无 `WARN:CHECK_UNKNOWN_TAG`（`bug` / `code:js` 均在 `prompts/checks/index.tsv` 注册）。
 > **light 边界**：本轮只读 `gh` / `git fetch|show|log|grep` / `sed` / `ls` / `bash scripts/api-endpoint-check.sh --extract` / `bash scripts/select-checks.sh --list`；**未**跑 `node --test`、`npm run build`、`npx eslint`、`go build/test`、全量 pre-ready，未创建 worktree。行为证据（R1–R3）由 `/work` 在 heavy 结点生成。
 
-## 0. 事实口径（只读核对，`origin/develop` @ `874252558`）
+## Rev 2 增补摘要（相对 Rev 1）
+
+Rev 1 已由 `/work` 实施（fix commit `b81120930`，分支 `origin/issue-3319` = `1fb2361e1`），Round 1 审计 **REJECT**：Bug 1（既有 `frontend-pc/tests/merchantCreateSuccess-2841.test.mjs` 接线守卫被判红）+ Bug 2（R2 回归集未纳入读取同一页面的既有守卫）。Rev 2 只补**计划层缺口**，不改变 Issue 的不变量：
+
+| # | Rev 2 变更 | 对应审计项 | 章节 |
+|---|-----------|-----------|------|
+| 1 | 登记并**同批翻转** #2841 守卫的 `conflictKept` 判据（旧：`handleSubmit` 内字面量 `setFormConflict(conflictText(`；新：创建失败统一委托 `reportSubmitFailure(`，且 `failed` / 编辑早退分支仍写 `conflictText` 派生文案），并补一条「委托了但没有表单内冲突提示必须判红」的负例 | Bug 1 | §2.8 / §2.6 |
+| 2 | R2 回归集显式纳入 `merchantCreateSuccess-2841.test.mjs` + `catchGuardWiring-2700.test.mjs`（**不**用全量 `tests/*.test.mjs` 批次，避免 `E_LOCAL_FULL_SUITE` 边界），并在合同新增 4 个回归 token | Bug 2 | §2.9 / R2 |
+| 3 | `scripts/verify-3319.sh` 的 `expect()` 诊断行末参由 `$actual` 改为 `$expected` | Bug 3 | §2.7 |
+| 4 | `reportSubmitFailure` 命中同名后的刷新分支补 `setPage(1)`，消除「列表第 1 页数据 + `page` 仍是旧页」的 UI 不一致 | Bug 4 | §2.4.5 / D14 |
+| 5 | `CREATED_NOTICE` 改为中性文案（不再断言「上次提交已生效」，因首次提交即 `40002` 时命中的是历史商户） | 审计「观察」 | §2.1 / D13 |
+| 6 | `WIRING_FOUND_PAGE_SYNC` 新判据 + 对应负例，钉住第 4 项 | Bug 4 | §2.6 |
+
+> Rev 2 是 Architect 对 `plan_gap` 的正式补计划（来源：Issue 评论 `## Investigation Packet`）。Rev 2 生效后，Rev 1 的 `## Verification Matrix` / `### Evidence Contract` / `### Files` 冻结范围以 Rev 2 为准；`/fixreview` 按 Rev 2 实施并重新生成证据。
+
+## 0. 事实口径（只读核对，`origin/develop` @ `874252558`；Rev 2 追加 F13–F19 于 `origin/issue-3319` @ `1fb2361e1`）
 
 | # | 事实 | 位置（可复现） | 说明 |
 |---|------|----------------|------|
@@ -29,6 +44,13 @@ Tags: bug, code:js, doc
 | F10 | `ui.md` 已登记本页「提交后续（#2841）」的四条口径 | `docs/spec/ui/ui.md:3442-3447` | 本单新增失败核对分支 → 必须同步该节（见 `## Core Update`） |
 | F11 | `api.get` 会过滤 `undefined/null/''` 参数并拼 query | `frontend-pc/src/services/api.js:382-389` | 核对调用可直接 `api.get('/merchants', { params: { page: 1, pageSize: 20 } })` |
 | F12 | 40104 / idle 超时路径会 `return []`（非对象响应） | `frontend-pc/src/services/api.js:308-322` | `isBusinessSuccess([]) === false` → 核对按「失败」处理，不得抛错 |
+| F13 | #2841 接线守卫锁定了本页 `handleSubmit` 的**字面量**落点 | `frontend-pc/tests/merchantCreateSuccess-2841.test.mjs:41-43`（`conflictKept`）、`:54`（断言文案） | 旧判据要求 `handleSubmit` 内出现 `setFormConflict(conflictText(`；本单把该调用下沉进 `reportSubmitFailure` → 修后必红（Round 1 Bug 1 的可复现根因） |
+| F14 | 修后分支 `reportSubmitFailure` 的失败落点 | `frontend-pc/src/pages/MerchantManagement.jsx:132-165`（编辑早退 `setFormConflict(failureText)`、`failed` 分支 `setFormConflict(notice.text)`） | 翻转后的判据必须锚在这两处，才能保证「409/40002 仍落表单内持久提示」 |
+| F15 | `scripts/verify-2841.sh r2` 的 token 名与期望值（`WIRING_CONFLICT_KEPT=1` / `NODE_TEST_EXIT=0`） | `scripts/verify-2841.sh`（r2 分支的 `token_is` 列表） | 仅**判据**随测试翻转；token 名/期望值不变 → 该脚本**零改动**（见 §2.8） |
+| F16 | 同页另一既有守卫 `catchGuardWiring-2700.test.mjs` 在修后分支仍绿 | `frontend-pc/tests/catchGuardWiring-2700.test.mjs`（`handleSubmit` catch 片段断言） | 回归集必须纳入，防止后续再引入同类盲区（Round 1 Bug 2） |
+| F17 | `verify-3319.sh` 的 `expect()` 失败诊断行末参错用 `$actual` | `scripts/verify-3319.sh`（`expect()` 内 `printf 'EXPECT:%s=%s MISMATCH actual=%s expected=%s\n'`） | 只影响失败诊断可读性，不影响判定（Round 1 Bug 3） |
+| F18 | 命中分支只刷新列表、未同步分页 state | `frontend-pc/src/pages/MerchantManagement.jsx:137-139`（`if (found) { await fetchMerchants({ page: 1 }); }`） | `merchants` 变第 1 页数据而 `page` 仍是旧页 → Table `current` 与内容不一致（Round 1 Bug 4） |
+| F19 | 既有 `scripts/verify-24xx.sh` 系列**不是**活回归守卫 | 例：`scripts/verify-2489.sh` r6 的 `NO_FALSE_SUCCESS` 要求 `handleSubmit` 内出现 `resp.code !== 20000`，而该字面量自 #2841 起已被 `isBusinessSuccess(resp)` 取代 | 它们在 `origin/develop` 上早已为红（历史验收 runner），只作参考；本单的活回归集是 `frontend-pc/tests/*.test.mjs` 中被本页读取的守卫（§2.9） |
 
 ## 1. 不变量与判定口径
 
@@ -38,7 +60,7 @@ Tags: bug, code:js, doc
 
 | 优先级 | 条件 | 用户可见结果 | 恢复路径 |
 |---|---|---|---|
-| 1 | 核对命中同名商户 | 持久提示「系统内已存在同名商户（上次提交已生效），请勿重复提交」 | 按钮「查看该商户」→ 刷新第 1 页并进入该商户详情 |
+| 1 | 核对命中同名商户 | 持久提示「系统内已存在同名商户，请勿重复提交；点「查看该商户」确认」（`CREATED_NOTICE`，Rev 2 改中性文案，见 D13） | 按钮「查看该商户」→ 刷新第 1 页并进入该商户详情 |
 | 2 | 核对本身失败 **且** 原失败为「结果未知」（传输层 / 5xx） | 持久提示「提交结果未知（请求中断），请刷新列表确认是否已创建，避免重复提交」 | 按钮「刷新列表核对」→ 刷新第 1 页并回到列表视图 |
 | 3 | 其余（核对成功但未命中 / 明确 4xx / 编辑路径） | 既有文案口径不变：`conflictText`（可纠正冲突）或 `userFacingErrorMessage`（catch）或 `resp.message`（其它） | 既有（表单内提示 / toast） |
 
@@ -49,7 +71,7 @@ Tags: bug, code:js, doc
 ```js
 import { userFacingErrorMessage } from '../services/apiError.js'
 
-export const CREATED_NOTICE = '系统内已存在同名商户（上次提交已生效），请勿重复提交'
+export const CREATED_NOTICE = '系统内已存在同名商户，请勿重复提交；点「查看该商户」确认'
 export const UNKNOWN_NOTICE = '提交结果未知（请求中断），请刷新列表确认是否已创建，避免重复提交'
 export const MERCHANT_PAGE_SIZE = 20          // GET /api/merchants 默认页大小（api.md §1.5.2）
 
@@ -67,6 +89,8 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 4. 其余 → `{ status: 'failed', text: <第 2 步文案>, merchantId: '' }`。
 
 容错：无参 / 全 `undefined` → 走第 2 步（`userFacingErrorMessage(undefined, '操作失败')` → `'操作失败'`）→ `failed`，**不抛错**。
+
+> **Rev 2 文案变更（D13）**：`CREATED_NOTICE` 去掉「（上次提交已生效）」——首次提交即 `40002`（商户本就存在）时命中的是历史商户，该从句语义不准；匹配口径（D2）与提示优先级（D3）不变。文案变更必须同步 R1 用例（`UNIT_CREATED_NOTICE` 断言「`notice.text` 逐字等于 `CREATED_NOTICE` 常量」，不硬编码中文字面量）与 `docs/spec/ui/ui.md`。
 
 ### 2.2 `findCreatedMerchant` 匹配口径（Issue 指定）
 
@@ -100,7 +124,7 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 5. **`reportSubmitFailure({ values, failureText, ambiguous, error, asConflict })`**（失败处理唯一入口）：
    - 函数内先求 `const isEditMode = formMode === 'edit' && Boolean(editingMerchant);`（与 `handleSubmit` 选 POST/PUT 的谓词**同一口径**：只有「编辑模式且有目标商户」才不发创建请求）。
    - **编辑模式**（`isEditMode === true`）：原样执行既有语义（`asConflict ? setFormConflict(failureText) : message.error(failureText)`）后 `return`（编辑路径零行为变化，F1/#2700 口径保持）。
-   - 创建模式：`await reconcileCreatedMerchant(values?.name)`；`found` 为真时 `fetchMerchants({ page: 1 })`（刷新列表，使该商户可见）。
+   - 创建模式：`await reconcileCreatedMerchant(values?.name)`；`found` 为真时 `await fetchMerchants({ page: 1 }); setPage(1);`（**Rev 2 / D14**：刷新列表并使分页 state 与列表内容一致，消除 F18 的 `Table current` 与实际数据不一致）。
    - 调 `createFailureNotice({ found, reconcileFailed, ambiguous, error, fallback: failureText, failureText })`：
      - `status === 'failed'` → 既有语义（同上）；
      - 否则 `setFormConflict('')` + `setCreateOutcome(notice)`（**不再**弹「操作失败」，也**不再**停在「商户名已存在」）。
@@ -127,23 +151,27 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 
 | 文件 | 覆盖 |
 |---|---|
-| `frontend-pc/tests/createOutcome-3319.test.mjs` | `findCreatedMerchant`：完全匹配 / trim / 大小写 / 未命中 / 空列表 / `null`、非数组、非对象元素、缺失 name、非字符串 `submittedName`（不抛错）；`isAmbiguousCreateFailure`：TypeError / 普通 Error / ApiError 500 / ApiError 503 / ApiError 400 / ApiError 403 / `null` / 无 status；`createFailureNotice`：found → created + merchantId、`reconcileFailed && ambiguous` → unknown（覆盖文案）、`reconcileFailed` 但非 ambiguous → failed（既有文案）、`failureText` 为空回退 `userFacingErrorMessage`（ApiError 透传 / TypeError 回落 fallback）、无参 → failed「操作失败」 |
-| `frontend-pc/tests/createOutcomeWiring-3319.test.mjs` | 读真实页面源码的结构断言 + 两个注入负例（见 §2.6） |
+| `frontend-pc/tests/createOutcome-3319.test.mjs` | `findCreatedMerchant`：完全匹配 / trim / 大小写 / 未命中 / 空列表 / `null`、非数组、非对象元素、缺失 name、非字符串 `submittedName`（不抛错）；`isAmbiguousCreateFailure`：TypeError / 普通 Error / ApiError 500 / ApiError 503 / ApiError 400 / ApiError 403 / `null` / 无 status；`createFailureNotice`：found → created + merchantId（`text` 逐字等于 `CREATED_NOTICE` 常量，不硬编码中文）、`reconcileFailed && ambiguous` → unknown（覆盖文案）、`reconcileFailed` 但非 ambiguous → failed（既有文案）、`failureText` 为空回退 `userFacingErrorMessage`（ApiError 透传 / TypeError 回落 fallback）、无参 → failed「操作失败」。**顶层用例数保持 9**（D13 只改常量值，不改用例数） |
+| `frontend-pc/tests/createOutcomeWiring-3319.test.mjs` | 读真实页面源码的结构断言（9 条，含新增 `WIRING_FOUND_PAGE_SYNC`）+ 三个注入负例（见 §2.6）；`node --test` 顶层用例数 **4** |
+| `frontend-pc/tests/merchantCreateSuccess-2841.test.mjs`（**Rev 2 同批翻转**） | `conflictKept` 判据按 §2.8 翻转；新增一条「委托了但失败分支没有 `setFormConflict` 必须判红」负例（`WIRING_DELEGATE_NO_FORM_CONFLICT_RED=1`）；既有 `WIRING_SUCCESS_GUARD` / `WIRING_INFO_NOTICE` / `WIRING_CONFLICT_KEPT` / `WIRING_SINGLE_SOURCE` / `WIRING_NAIVE_OLD_FORM_RED` 五个 token 名与期望值**不变**；顶层用例数 3 → **4** |
 
 ### 2.6 接线守卫判据（`createOutcomeWiring-3319.test.mjs`）
 
-对真实 `MerchantManagement.jsx` 求值，且对**合成的旧形态片段**求值证明可证伪：
+对真实 `MerchantManagement.jsx` 求值，且对**合成的旧形态 / 半成品片段**求值证明可证伪：
 
 | 断言 | 判据 |
 |---|---|
 | `WIRING_RECONCILE_CALL` | 页面含 `await reconcileCreatedMerchant(` 且 `reportSubmitFailure` 内调用 `createFailureNotice(` |
 | `WIRING_REFRESH_ON_FOUND` | `reportSubmitFailure` 内 `found` 为真时调用 `fetchMerchants({ page: 1 })` |
+| `WIRING_FOUND_PAGE_SYNC`（**Rev 2 新增**） | `if (found)` 之后 200 字符内同时出现 `fetchMerchants({ page: 1 })` 与 `setPage(1)`（F18 / Bug 4） |
 | `WIRING_NOTICE_TESTID` | 存在 `data-testid="merchant-create-outcome"` 且 `message={createOutcome.text}` |
 | `WIRING_RECOVERY_ACTION` | 同时存在「查看该商户」与「刷新列表核对」两个 action 文本 |
 | `WIRING_CONFLICT_RECONCILE` | `handleSubmit` 的 `catch` 分支调用 `reportSubmitFailure(`，且 `asConflict` 由 `isBusinessCorrectableConflict(error)` 决定（40002 走同一条核对路径） |
 | `WIRING_EDIT_PATH_UNCHANGED` | `reportSubmitFailure` 内存在 `isEditMode` 早退（`const isEditMode = formMode === 'edit' && Boolean(editingMerchant)` + `if (isEditMode)`），且早退分支内仍是 `setFormConflict` / `message.error` |
 | `WIRING_SUCCESS_PREDICATE` | 页面仍以 `isBusinessSuccess(resp)` 判成功，且 `code !== 20000` 恰好仍为 2 处（F9 回归） |
-| `WIRING_OLD_FORM_RED` | 合成旧形态（catch 只 `message.error(userFacingErrorMessage(error, '操作失败'))`、无核对、无 `data-testid`）必须使上述判据全红 |
+| `WIRING_OLD_FORM_RED` | 负例 A：合成旧形态（catch 只 `message.error(userFacingErrorMessage(error, '操作失败'))`、无核对、无 `data-testid`）必须使 ≥6 条判据判红（含 `reconcileCall` / `noticeTestId` / `recoveryAction` / `foundPageSync`） |
+| 负例 B（无 token） | 有 util 但无 `data-testid` / 无恢复按钮的片段 → `noticeTestId` / `recoveryAction` / `editPathUnchanged` 判红 |
+| 负例 C（**Rev 2 新增**） | 命中后只 `fetchMerchants({ page: 1 })` 而**不** `setPage(1)` 的片段 → `foundPageSync === false`（钉住 D14，防 Bug 4 回归） |
 
 ### 2.7 证据 runner `scripts/verify-3319.sh`
 
@@ -151,6 +179,34 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 - 模式 `r1|r2|r3` 各自写 `docs/evidence/3319/<artifact>`（调用方不需要重定向）；重命令（`node --test` / `npm run build` / `npx eslint`）经 `~/.config/opencode/scripts/heavy-run.sh --scope host --`。
 - Node 22 解析顺序沿用 `scripts/verify-3266.sh:78-90`；`node` 缺失 → exit 2（基础设施错误，不得当 PASS）。
 - 断言来源：`node --test` 输出中的 token 行 + 退出码；缺失一律 emit `-`（fail-closed）。
+- **r2 在 Rev 2 扩展为三次执行**（同一 artifact）：
+  1. `node --test tests/createOutcomeWiring-3319.test.mjs` → 9 个 `WIRING_*` token（含 `WIRING_FOUND_PAGE_SYNC`）；
+  2. `node --test tests/merchantCreateSuccess-2841.test.mjs` → emit `REGRESSION_2841_EXIT=<rc>`、`REGRESSION_2841_CONFLICT_KEPT=<从日志取 WIRING_CONFLICT_KEPT>`、`REGRESSION_FLIP_NEGATIVE_RED=<WIRING_NAIVE_OLD_FORM_RED 与 WIRING_DELEGATE_NO_FORM_CONFLICT_RED 同时为 1 才 1>`；
+  3. `node --test tests/catchGuardWiring-2700.test.mjs` → emit `REGRESSION_2700_EXIT=<rc>`。
+- **Bug 3 修正（F17）**：`expect()` 的失败诊断行改为 `printf 'EXPECT:%s=%s MISMATCH actual=%s expected=%s\n' "$1" "$expected" "$actual" "$expected"`（末参 `$expected`）。
+- 每次 `node --test` 都经 `heavy` 包装（单条重命令持锁，不包住整批）。
+
+### 2.8 被翻转的既有断言（Rev 2 新增，强制；`AGENTS.md` §「语义变更：必须翻转旧断言」）
+
+| # | 文件:行 | 旧期望 | 新期望 | 理由 |
+|---|---------|--------|--------|------|
+| A1 | `frontend-pc/tests/merchantCreateSuccess-2841.test.mjs:41-43`（`conflictKept`）、`:54`（断言文案） | `handleSubmit` 的 `!isBusinessSuccess(resp)` 之后必须出现**字面量** `setFormConflict(conflictText(` | `handleSubmit` 的 `!isBusinessSuccess(resp)` 之后必须 `await reportSubmitFailure(`；且 `reportSubmitFailure` 片段同时包含编辑早退 `setFormConflict(failureText)` 与 `failed` 分支 `setFormConflict(notice.text)`（`conflictText` 派生文案仍落表单内持久提示） | #3319 把失败处理收敛为唯一入口（§2.4.5）；字面量随之下沉，旧判据在修后树上**必然**红（Round 1 Bug 1）。行为等价：`40002` / `409` 仍走 `FormConflictAlert` 持久提示 |
+| A2 | `frontend-pc/tests/merchantCreateSuccess-2841.test.mjs`（负例集） | 只有 1 条旧形态负例（`WIRING_NAIVE_OLD_FORM_RED`） | 追加负例：合成「委托了 `reportSubmitFailure` 但失败分支只 `message.error`、无 `setFormConflict`」片段 → `conflictKept === false`，emit `WIRING_DELEGATE_NO_FORM_CONFLICT_RED=1` | 翻转会削弱「提示落点」的字面量锚点，必须补负例保住可证伪性（否则判据可能恒真） |
+| A3 | `scripts/verify-2841.sh` r2（token 判据） | `WIRING_CONFLICT_KEPT=1`、`NODE_TEST_EXIT=0` 等 5 个 token | **不变**（判据随 A1 翻转，token 名与期望值不变）→ 该脚本**零改动** | 避免改动他单的验收执行器（§7.2a 验收规则独立性）；行为等价由 A1 的新判据承担 |
+
+> **Architect 批准记录**：A1/A2 是 Round 1 审计明确给出的 `plan_delta`，由本 Rev 2 以 Architect 身份批准（不是 `/fixreview` 自行放宽断言）。A3 显式声明「不改他单 runner」，防止「改验收规则迁就实现」。除 A1/A2 外，本单**不得**修改任何既有测试文件；`catchGuardWiring-2700.test.mjs` 只执行、不改内容。
+
+### 2.9 回归集（Rev 2 新增；`MerchantManagement.jsx` 的既有守卫）
+
+`grep -rln "MerchantManagement" frontend-pc/tests` 命中 3 个文件，其中被本页读取的**活守卫**是两个（第三个是本单新增用例）：
+
+| 文件 | 关系 | Rev 2 处置 |
+|------|------|-----------|
+| `frontend-pc/tests/merchantCreateSuccess-2841.test.mjs` | 读 `handleSubmit`（成功判定 / deferred_roles / 冲突落点） | **翻转**（§2.8 A1/A2）+ 纳入 R2 回归子项 |
+| `frontend-pc/tests/catchGuardWiring-2700.test.mjs` | 读 `handleSubmit` 的 catch 片段（`userFacingErrorMessage` 唯一出口） | **不改内容** + 纳入 R2 回归子项（修后仍绿，见 F16） |
+| `frontend-pc/tests/createOutcomeWiring-3319.test.mjs` | 本单新增 | R2 主语 |
+
+**形态选择（D12）**：回归集用「显式两个既有守卫文件」，**不**用 `node --test frontend-pc/tests/*.test.mjs` 全量批次——全量在 `origin/develop` 上已有 3 条存量红（`technicianProfilesAccess-3123`、`transitSiteSubmitWiring` catch 断言、本单 R2 修前锚点），会把存量红混进本单差集；同时全量批次触碰 `E_LOCAL_FULL_SUITE` 边界（P20 只扫 `go test` 与 `FULL_SUITE_EXIT` 类 token，但口径上仍属全量套件）。历史 runner（`scripts/verify-2489.sh` / `verify-2518.sh` / `verify-2546.sh` / `verify-2612.sh` / `scan-form-toasts-2489.sh`）为历史验收产物，在 `origin/develop` 上已因 #2841 取代 `resp.code !== 20000` 而失效（F19），**不纳入**本单回归集。
 
 ## Core Update
 
@@ -158,7 +214,7 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 
 | 文档 | 当前状态 | 修改内容 | 原因 |
 |------|----------|----------|------|
-| `docs/spec/ui/ui.md` | `:3442-3447`「提交后续（#2841）」只写了成功判定/成功后续/deferred_roles/409 冲突，**无失败后结果核对** | 在该节追加 `- **失败后结果核对（#3319）**`：① 创建失败先 `GET /api/merchants?page=1&pageSize=20` best-effort 核对；② 命中同名（`trim` + 大小写不敏感 + 完全匹配，唯一 owner `frontend-pc/src/utils/createOutcome.js`）→ 页面级持久提示「系统内已存在同名商户（上次提交已生效），请勿重复提交」+「查看该商户」；③ 核对失败且原失败为传输层/5xx → 持久提示「提交结果未知…」+「刷新列表核对」；④ 未命中 → 既有 `userFacingErrorMessage` / `conflictText` 口径不变；⑤ 编辑路径不核对、保持 #2700 catch 语义 | 用户可见行为变更（失败分支新增持久提示 + 恢复入口），不写文档则「失败后该显示什么」无权威口径 |
+| `docs/spec/ui/ui.md` | `/work` 已在「提交后续（#2841）」下追加 `- **失败后结果核对（#3319）**`（`origin/issue-3319` 的 `:3448-3455`），但 ① 提示文案仍是「系统内已存在同名商户（上次提交已生效）」；② 未写「命中后刷新列表同时同步第 1 页」；③ 未记录「既有 #2841 守卫的冲突落点判据已随本单翻转（行为不变）」 | ① 文案改为 `CREATED_NOTICE` 新中性口径「系统内已存在同名商户，请勿重复提交；点「查看该商户」确认」；② 在「命中同名」条目补「刷新第 1 页并同步分页 state（`setPage(1)`），使列表内容与 `Table current` 一致」；③ 在条目末补一句「`409`/`40002` 仍落表单内 `FormConflictAlert`（判据锚点由 `handleSubmit` 字面量改为 `reportSubmitFailure` 的 `failed`/编辑早退分支，行为不变）」 | 用户可见行为（提示文案 + 分页一致性）与既有守卫语义变更必须写进权威 UI 口径，否则「失败后该显示什么 / 冲突提示落在哪里」无单一来源 |
 
 > 与核心文档**无冲突**：不新增页面/路由/端点，不改 `apiError.js` / `errorMessages.js` / `formConflict.js` 既有口径（只消费）。
 
@@ -166,8 +222,8 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 
 | 变更点 | 文件/组件 | 入口/路由 | 触发状态 | 目标平台 | 期望结果 | 证据（命令/日志/截图） |
 |--------|-----------|-----------|----------|----------|----------|------------------------|
-| R1 结果核对纯函数：同名匹配（trim/大小写/完全匹配）、损坏输入不抛错、「结果未知」仅对传输层/5xx 判定、提示优先级（created > unknown > 既有文案） | `frontend-pc/src/utils/createOutcome.js`、`frontend-pc/tests/createOutcome-3319.test.mjs` | `bash scripts/verify-3319.sh r1` | 修后干净树 + Node 22；无需浏览器/DB | PC 纯函数（`node --test`） | `UNIT_CASES=9`、`UNIT_NULL_SAFE=1`、`UNIT_CREATED_NOTICE=1`、`UNIT_UNKNOWN_NOTICE=1`、`UNIT_CASE_INSENSITIVE=1`、`UNIT_TRIM_MATCH=1`、`UNIT_NOT_FOUND=1`、`UNIT_FALLBACK_TEXT=1`、`UNIT_AMBIGUOUS_5XX=1` | `docs/evidence/3319/R1-create-outcome.txt` |
-| R2 页面接线（源码结构断言，evidence_type: static，D6 Architect 豁免）：创建失败先核对 → 命中刷新列表并给「查看该商户」；核对失败+结果未知 → 「刷新列表核对」；40002 走同一核对；编辑路径不变；成功判定不回退 | `frontend-pc/src/pages/MerchantManagement.jsx`、`frontend-pc/tests/createOutcomeWiring-3319.test.mjs` | `bash scripts/verify-3319.sh r2` | 修后干净树 + 两条注入负例（旧形态片段、无核对片段） | PC（static：`node --test` 源码结构断言，无渲染运行时，见 D6） | `WIRING_RECONCILE_CALL=1`、`WIRING_REFRESH_ON_FOUND=1`、`WIRING_NOTICE_TESTID=1`、`WIRING_RECOVERY_ACTION=1`、`WIRING_CONFLICT_RECONCILE=1`、`WIRING_EDIT_PATH_UNCHANGED=1`、`WIRING_SUCCESS_PREDICATE=1`、`WIRING_OLD_FORM_RED=1` | `docs/evidence/3319/R2-wiring.txt` |
+| R1 结果核对纯函数：同名匹配（trim/大小写/完全匹配）、损坏输入不抛错、「结果未知」仅对传输层/5xx 判定、提示优先级（created > unknown > 既有文案）、`CREATED_NOTICE` 新中性文案 | `frontend-pc/src/utils/createOutcome.js`、`frontend-pc/tests/createOutcome-3319.test.mjs` | `bash scripts/verify-3319.sh r1` | 修后干净树 + Node 22；无需浏览器/DB | PC 纯函数（`node --test`） | `UNIT_CASES=9`、`UNIT_NULL_SAFE=1`、`UNIT_CREATED_NOTICE=1`、`UNIT_UNKNOWN_NOTICE=1`、`UNIT_CASE_INSENSITIVE=1`、`UNIT_TRIM_MATCH=1`、`UNIT_NOT_FOUND=1`、`UNIT_FALLBACK_TEXT=1`、`UNIT_AMBIGUOUS_5XX=1` | `docs/evidence/3319/R1-create-outcome.txt` |
+| R2 页面接线（源码结构断言，evidence_type: static，D6 Architect 豁免）+ **既有守卫回归**：创建失败先核对 → 命中刷新列表（并 `setPage(1)`）给「查看该商户」；核对失败+结果未知 → 「刷新列表核对」；40002 走同一核对；编辑路径不变；成功判定不回退；同页既有两个守卫（#2841 / #2700）在修后树全绿，且翻转后的冲突落点判据含可证伪负例 | `frontend-pc/src/pages/MerchantManagement.jsx`、`frontend-pc/tests/createOutcomeWiring-3319.test.mjs`、`frontend-pc/tests/merchantCreateSuccess-2841.test.mjs` | `bash scripts/verify-3319.sh r2` | 修后干净树 + 三个注入负例（旧形态、无核对半成品、命中不 `setPage(1)`）+ 两个既有守卫文件 | PC（static：`node --test` 源码结构断言，无渲染运行时，见 D6） | `WIRING_RECONCILE_CALL=1`、`WIRING_REFRESH_ON_FOUND=1`、`WIRING_FOUND_PAGE_SYNC=1`、`WIRING_NOTICE_TESTID=1`、`WIRING_RECOVERY_ACTION=1`、`WIRING_CONFLICT_RECONCILE=1`、`WIRING_EDIT_PATH_UNCHANGED=1`、`WIRING_SUCCESS_PREDICATE=1`、`WIRING_OLD_FORM_RED=1`、`REGRESSION_2841_EXIT=0`、`REGRESSION_2700_EXIT=0`、`REGRESSION_2841_CONFLICT_KEPT=1`、`REGRESSION_FLIP_NEGATIVE_RED=1` | `docs/evidence/3319/R2-wiring.txt` |
 | R3 PC 构建与 ESLint：`vite build` 通过；两个改动源文件零 `no-undef` | `frontend-pc/src/utils/createOutcome.js`、`frontend-pc/src/pages/MerchantManagement.jsx` | `bash scripts/verify-3319.sh r3` | 修后干净树 + Node 22 | PC（构建 + 静态检查） | `BUILD_EXIT=0`、`ESLINT_NO_UNDEF=0`、`ESLINT_FILES=2` | `docs/evidence/3319/R3-build-lint.txt` |
 
 ## G0 Golden Acceptance
@@ -175,18 +231,18 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 | 变更点 | fixture（输入/seed） | entry（生产入口） | artifact（路径/类型） |
 |--------|----------------------|-------------------|-----------------------|
 | R1 | 合成列表 `[{id:'m-1',name:'北京店'},{id:'m-2',name:'ABC Store'}]` + 提交名 `'  北京店  '` / `'abc store'` / `'上海店'`；损坏输入 `null` / `'not-an-array'` / `[null,{}]`；错误对象 `{name:'TypeError'}` / `{name:'ApiError',status:500}` / `{name:'ApiError',status:400}` / `null` | `node --test frontend-pc/tests/createOutcome-3319.test.mjs` | `docs/evidence/3319/R1-create-outcome.txt`（文本：provenance + token + `RESULT:`） |
-| R2 | 真实 `MerchantManagement.jsx` 源码；负例 A = 合成旧形态（catch 只有 `message.error(userFacingErrorMessage(error, '操作失败'))`）；负例 B = 有 util 但无 `data-testid` / 无恢复按钮的片段 | `node --test frontend-pc/tests/createOutcomeWiring-3319.test.mjs` | `docs/evidence/3319/R2-wiring.txt` |
+| R2 | 真实 `MerchantManagement.jsx` 源码 + 真实 `merchantCreateSuccess-2841.test.mjs` / `catchGuardWiring-2700.test.mjs`；负例 A = 合成旧形态（catch 只有 `message.error(userFacingErrorMessage(error, '操作失败'))`）；负例 B = 有 util 但无 `data-testid` / 无恢复按钮的片段；负例 C = 命中分支刷新但无 `setPage(1)`；负例 D（A2）= 委托 `reportSubmitFailure` 但失败分支只 `message.error` | `node --test frontend-pc/tests/createOutcomeWiring-3319.test.mjs` + `node --test frontend-pc/tests/merchantCreateSuccess-2841.test.mjs` + `node --test frontend-pc/tests/catchGuardWiring-2700.test.mjs` | `docs/evidence/3319/R2-wiring.txt` |
 | R3 | 修后 fix commit 工作树；`frontend-pc` 依赖已安装（`node_modules` 就绪） | `cd frontend-pc && npm run build` + `npx eslint src/utils/createOutcome.js src/pages/MerchantManagement.jsx` | `docs/evidence/3319/R3-build-lint.txt` |
 
 ### Assertions
 
 - headers：三条产物首行严格匹配 `^# build=1\.0\.[0-9a-f]{7,40} # commit=[0-9a-f]{7,40} # dirty=false$`。
-- row count：R1 `node --test` 顶层用例恰 **9** 个 `ok` 且 `fail 0`；R2 恰 **8** 条断言全绿 + **2** 条负例判红；R3 `vite build` exit 0。
-- ID set：R1 `{UNIT_CASES, UNIT_NULL_SAFE, UNIT_CREATED_NOTICE, UNIT_UNKNOWN_NOTICE, UNIT_CASE_INSENSITIVE, UNIT_TRIM_MATCH, UNIT_NOT_FOUND, UNIT_FALLBACK_TEXT, UNIT_AMBIGUOUS_5XX}`；R2 `{WIRING_RECONCILE_CALL, WIRING_REFRESH_ON_FOUND, WIRING_NOTICE_TESTID, WIRING_RECOVERY_ACTION, WIRING_CONFLICT_RECONCILE, WIRING_EDIT_PATH_UNCHANGED, WIRING_SUCCESS_PREDICATE, WIRING_OLD_FORM_RED}`；R3 `{BUILD_EXIT, ESLINT_NO_UNDEF, ESLINT_FILES}`；不得出现计划外 token。
-- language：提示文案逐字为 `CREATED_NOTICE` / `UNKNOWN_NOTICE`（R1 断言字符串相等，不是「含中文」）；产物说明行语言不限。
-- derived values：`UNIT_CASES=9` = R1 顶层 `test(` 数；`ESLINT_FILES=2` = R3 目标文件数；`WIRING_OLD_FORM_RED=1` = 负例片段在 8 条判据中至少 6 条判红（含 `WIRING_RECONCILE_CALL` / `WIRING_NOTICE_TESTID` / `WIRING_RECOVERY_ACTION`）。
+- row count：R1 `node --test` 顶层用例恰 **9** 个 `ok` 且 `fail 0`；R2 三段共 **9 条 `WIRING_*` 判据全绿 + 3 条负例判红 + 2 个既有守卫退出码 0**（`createOutcomeWiring-3319` 4 tests、`merchantCreateSuccess-2841` 4 tests、`catchGuardWiring-2700` 3 tests；各自 `fail 0`）；R3 `vite build` exit 0。
+- ID set：R1 `{UNIT_CASES, UNIT_NULL_SAFE, UNIT_CREATED_NOTICE, UNIT_UNKNOWN_NOTICE, UNIT_CASE_INSENSITIVE, UNIT_TRIM_MATCH, UNIT_NOT_FOUND, UNIT_FALLBACK_TEXT, UNIT_AMBIGUOUS_5XX}`；R2 `{WIRING_RECONCILE_CALL, WIRING_REFRESH_ON_FOUND, WIRING_FOUND_PAGE_SYNC, WIRING_NOTICE_TESTID, WIRING_RECOVERY_ACTION, WIRING_CONFLICT_RECONCILE, WIRING_EDIT_PATH_UNCHANGED, WIRING_SUCCESS_PREDICATE, WIRING_OLD_FORM_RED, REGRESSION_2841_EXIT, REGRESSION_2700_EXIT, REGRESSION_2841_CONFLICT_KEPT, REGRESSION_FLIP_NEGATIVE_RED}`；R3 `{BUILD_EXIT, ESLINT_NO_UNDEF, ESLINT_FILES}`。合同外 token（`WIRING_NAIVE_OLD_FORM_RED` / `WIRING_DELEGATE_NO_FORM_CONFLICT_RED` 等原始 node 输出）允许出现在产物中，但判定只认合同 token。
+- language：提示文案逐字为 `CREATED_NOTICE` / `UNKNOWN_NOTICE`（R1 断言「`notice.text` 等于常量」，不硬编码中文）；产物说明行语言不限。
+- derived values：`UNIT_CASES=9` = R1 顶层 `test(` 数；`ESLINT_FILES=2` = R3 目标文件数；`WIRING_OLD_FORM_RED=1` = 负例 A 在 9 条判据中至少 6 条判红（含 `WIRING_RECONCILE_CALL` / `WIRING_NOTICE_TESTID` / `WIRING_RECOVERY_ACTION` / `WIRING_FOUND_PAGE_SYNC`）；`REGRESSION_FLIP_NEGATIVE_RED=1` = `merchantCreateSuccess-2841` 日志中 `WIRING_NAIVE_OLD_FORM_RED=1` 且 `WIRING_DELEGATE_NO_FORM_CONFLICT_RED=1` 同时成立。
 - provenance：三条产物必须由 fix commit 之后的干净树生成（`dirty=false`）。
-- negative：R2 产物不得出现「操作失败」作为**唯一**反馈的旧形态通过记录（`WIRING_OLD_FORM_RED` 必须为 1）；R3 产物不得出现 `no-undef` 命中行。
+- negative：R2 产物不得出现「操作失败」作为**唯一**反馈的旧形态通过记录（`WIRING_OLD_FORM_RED` 必须为 1）；不得出现「命中刷新但未 `setPage(1)`」被判绿（负例 C）；不得出现既有守卫非 0 退出（`REGRESSION_2841_EXIT` / `REGRESSION_2700_EXIT` 必须为 0）；R3 产物不得出现 `no-undef` 命中行。
 
 ## Input Truth & Tool Preflight
 
@@ -196,10 +252,11 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 | Source of truth（创建契约） | `backend/handlers/merchant.go:180-232`（`40002 商户名已存在`）、成功码 `20100`（api.md §1.3）；本单零后端改动 |
 | Source of truth（失败形态） | `frontend-pc/src/services/apiError.js:29-99`（404/409 返回对象、其余抛 `ApiError`、`userFacingErrorMessage` 唯一出口） |
 | Source of truth（既有文案/冲突口径） | `frontend-pc/src/utils/formConflict.js:24`（白名单唯一 owner）、`frontend-pc/src/services/errorMessages.js`（文案解析唯一 owner）；本单只消费 |
+| Source of truth（既有守卫） | `frontend-pc/tests/merchantCreateSuccess-2841.test.mjs`（F13/A1）、`frontend-pc/tests/catchGuardWiring-2700.test.mjs`（F16）、`scripts/verify-2841.sh` r2 token 列表（F15） |
 | 端点表核对 | 计划内两个端点 `GET /api/merchants` / `POST /api/merchants` 均来自 `bash scripts/api-endpoint-check.sh --extract`（`OK`），无新增/改名 |
-| 差异核对 | F1/F4/F6 与 Issue「代码事实」一致（行号一致，`MerchantManagement.jsx` 在 `origin/develop` 与本地 `HEAD` 逐字相同）；Issue 未提「`fetchMerchants` 返回值」，本单需扩展其签名（D5） |
+| 差异核对 | F1/F4/F6 与 Issue「代码事实」一致（行号一致，`MerchantManagement.jsx` 在 `origin/develop` 与本地 `HEAD` 逐字相同）；Issue 未提「`fetchMerchants` 返回值」，本单需扩展其签名（D5）；Rev 2 的 F13–F19 来自 `origin/issue-3319`（`1fb2361e1`）只读核对与 Round 1 审计 |
 | 损坏输入拒绝规则 | `findCreatedMerchant`：`list` 非数组 / `submittedName` 非字符串 → `null`；`createFailureNotice` 无参 → `failed`「操作失败」；`reconcileCreatedMerchant` 任何异常 → `{found:null, reconcileFailed:true}`（不抛） |
-| 工具 dry-run / 盲区 | (1) `node --test` 只覆盖纯函数与源码结构，**不**证明运行时渲染 → UI 行按 D6 标 `static`，真实浏览器复验归部署侧；(2) 结构断言依赖锚点字符串（`reportSubmitFailure` / `data-testid`），页面重构改锚点必须同步守卫；(3) 核对依赖 `created_at DESC` 排序把新行放在第 1 页顶部——若后台改排序，核对能力需重估（已写 D7）；(4) `npm run build` 时长随依赖变化，命令单条 ≤5 分钟，超时须拆行 |
+| 工具 dry-run / 盲区 | (1) `node --test` 只覆盖纯函数与源码结构，**不**证明运行时渲染 → UI 行按 D6 标 `static`，真实浏览器复验归部署侧；(2) 结构断言依赖锚点字符串（`reportSubmitFailure` / `reportSubmitFailure` 调用点 / `data-testid`），页面重构改锚点必须同步守卫（含翻转后的 #2841 守卫）；(3) 核对依赖 `created_at DESC` 排序把新行放在第 1 页顶部——若后台改排序，核对能力需重估（已写 D7）；(4) `npm run build` 时长随依赖变化，命令单条 ≤5 分钟，超时须拆行；(5) 回归集是**显式两个文件**而不是全量 `tests/*.test.mjs`（D12），全量差集含 3 条存量红，不能作为本单判据 |
 
 ## Decision Lock
 
@@ -215,6 +272,11 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 | D8 | 恢复入口不做「自动跳转」：命中后只刷新列表 + 展示持久提示的「查看该商户」按钮，由用户点击进入（避免失败后静默切页丢失上下文） | Architect | 已锁定；若 Owner 要求自动跳转 → 回 Architect |
 | D9 | 编辑（`formMode='edit'`）路径零行为变化，保持 #2700 catch 语义（`WIRING_EDIT_PATH_UNCHANGED` 钉住） | Architect | 已锁定（Issue Out of Scope 邻近语义） |
 | D10 | 部署侧真机/真浏览器「在线失败 + 已落库」复验由 #2705 承担，不作为本单证据行（本单不写 RISK 行，避免把部署侧待办伪装成 N/A） | Architect | 已锁定（Issue「验收」+「Out of Scope」） |
+| D11 | **同批翻转** #2841 守卫的 `conflictKept` 判据（§2.8 A1），并新增「委托但无表单内冲突提示必须判红」负例（A2）；`scripts/verify-2841.sh` 零改动（A3） | Architect（批准） | 已锁定（Round 1 审计 Bug 1 的 `plan_delta`）；除 A1/A2 外不得改任何既有测试；若改成「保留字面量 + 双写提示」→ 回 Architect |
+| D12 | R2 回归集 = 显式 `merchantCreateSuccess-2841.test.mjs` + `catchGuardWiring-2700.test.mjs` 两个既有守卫文件，**不**跑 `frontend-pc/tests/*.test.mjs` 全量批次 | Architect | 已锁定（F19 + 存量 3 红 + `E_LOCAL_FULL_SUITE` 边界）；改成全量批次 → 回 Architect 并说明基线差集 |
+| D13 | `CREATED_NOTICE` 改为中性文案（去掉「（上次提交已生效）」），匹配口径与优先级不变 | Architect | 已锁定（Round 1 审计「观察」）；文案必须由常量单一来源提供，页面不得内联中文字面量 |
+| D14 | 命中同名后的刷新分支补 `setPage(1)`（与 `openCreatedMerchant` / `openMerchantListForCheck` 同口径），消除分页 state 与列表内容不一致 | Architect | 已锁定（F18 / Bug 4）；由 `WIRING_FOUND_PAGE_SYNC=1` + 负例 C 钉住 |
+| D15 | `verify-3319.sh` 的 `expect()` 诊断行末参改为 `$expected`（F17） | Architect | 已锁定（Bug 3，纯诊断可读性） |
 
 ## Out of Scope
 
@@ -224,6 +286,9 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 - 同页 `handleDelete` / `saveSettlement` 的成功判定（`code !== 20000` 两处）：#2841 D5 明确保留。
 - 列表端点新增 `name` 过滤参数（本单用 `page=1&pageSize=20` 客户端匹配）：需改后端契约 → 另立 Issue。
 - 商户创建成功后的其它 UX（初始密码弹窗、跳过邮箱验证等）：与本单失败分支无关。
+- 修改 `scripts/verify-2841.sh`（A3 明确零改动）与 `scripts/verify-24xx.sh` 系列历史 runner（F19 已失效，非活回归）。
+- 修改 `frontend-pc/tests/catchGuardWiring-2700.test.mjs` 内容（只执行）。
+- 运行 `frontend-pc/tests/*.test.mjs` 全量批次或与 `origin/develop` 的全量基线 diff（D12）。
 
 ## Dependencies
 
@@ -235,7 +300,7 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 ### Workload
 
 - Size: S
-- Basis: 2 个前端源文件（1 新增纯函数、1 页接线）+ 2 个 `node --test` 用例 + 1 个证据 runner + 1 份核心文档段落 + 3 条证据行；零 migration、零后端、零新端点、零新依赖
+- Basis: 2 个前端源文件（1 纯函数、1 页接线）+ 3 个 `node --test` 用例文件（1 新增纯函数用例、1 接线守卫、1 既有守卫翻转）+ 1 个证据 runner + 1 份核心文档段落 + 3 条证据行；零 migration、零后端、零新端点、零新依赖
 - Confidence: high
 
 ## Evidence Contract
@@ -243,7 +308,7 @@ export function createFailureNotice({ found, reconcileFailed, ambiguous, error, 
 | 行 ID | 命令 | 产物（仓库可见路径） | 断言（机器可判定） | 期望值 | 负例 | 责任人 |
 |-------|------|----------------------|--------------------|--------|------|--------|
 | R1 | `bash scripts/verify-3319.sh r1` | `docs/evidence/3319/R1-create-outcome.txt` | `UNIT_CASES=9`、`UNIT_NULL_SAFE=1`、`UNIT_CREATED_NOTICE=1`、`UNIT_UNKNOWN_NOTICE=1`、`UNIT_CASE_INSENSITIVE=1`、`UNIT_TRIM_MATCH=1`、`UNIT_NOT_FOUND=1`、`UNIT_FALLBACK_TEXT=1`、`UNIT_AMBIGUOUS_5XX=1` | `UNIT_CASES=9`、`UNIT_NULL_SAFE=1`、`UNIT_CREATED_NOTICE=1`、`UNIT_UNKNOWN_NOTICE=1` | 把 `findCreatedMerchant` 改成子串匹配或去掉 `trim` → `UNIT_TRIM_MATCH` 变 0；把 `createFailureNotice` 的已知判定改成「found 也返回失败文案」→ `UNIT_CREATED_NOTICE` 变 0；把 `isAmbiguousCreateFailure` 对所有 4xx 返回 true → `UNIT_AMBIGUOUS_5XX` 仍 1 但 4xx 用例变红 | dev |
-| R2 | `bash scripts/verify-3319.sh r2` | `docs/evidence/3319/R2-wiring.txt` | `WIRING_RECONCILE_CALL=1`、`WIRING_REFRESH_ON_FOUND=1`、`WIRING_NOTICE_TESTID=1`、`WIRING_RECOVERY_ACTION=1`、`WIRING_CONFLICT_RECONCILE=1`、`WIRING_EDIT_PATH_UNCHANGED=1`、`WIRING_SUCCESS_PREDICATE=1`、`WIRING_OLD_FORM_RED=1` | `WIRING_RECONCILE_CALL=1`、`WIRING_NOTICE_TESTID=1`、`WIRING_RECOVERY_ACTION=1`、`WIRING_OLD_FORM_RED=1` | 删掉 `data-testid` 或恢复按钮 → 对应 token 变 0；让 40002 分支在核对前 `return` → `WIRING_CONFLICT_RECONCILE` 变 0；用旧形态片段求值 → `WIRING_OLD_FORM_RED` 必须为 1 | dev |
+| R2 | `bash scripts/verify-3319.sh r2` | `docs/evidence/3319/R2-wiring.txt` | `WIRING_RECONCILE_CALL=1`、`WIRING_REFRESH_ON_FOUND=1`、`WIRING_FOUND_PAGE_SYNC=1`、`WIRING_NOTICE_TESTID=1`、`WIRING_RECOVERY_ACTION=1`、`WIRING_CONFLICT_RECONCILE=1`、`WIRING_EDIT_PATH_UNCHANGED=1`、`WIRING_SUCCESS_PREDICATE=1`、`WIRING_OLD_FORM_RED=1`、`REGRESSION_2841_EXIT=0`、`REGRESSION_2700_EXIT=0`、`REGRESSION_2841_CONFLICT_KEPT=1`、`REGRESSION_FLIP_NEGATIVE_RED=1` | `WIRING_RECONCILE_CALL=1`、`WIRING_FOUND_PAGE_SYNC=1`、`WIRING_NOTICE_TESTID=1`、`WIRING_RECOVERY_ACTION=1`、`WIRING_OLD_FORM_RED=1`、`REGRESSION_2841_EXIT=0`、`REGRESSION_2700_EXIT=0`、`REGRESSION_FLIP_NEGATIVE_RED=1` | 删掉 `data-testid` 或恢复按钮 → 对应 token 变 0；让 40002 分支在核对前 `return` → `WIRING_CONFLICT_RECONCILE` 变 0；命中后去掉 `setPage(1)` → `WIRING_FOUND_PAGE_SYNC` 变 0；用旧形态片段求值 → `WIRING_OLD_FORM_RED` 必须为 1；回退 #2841 守卫翻转（保留旧字面量判据）→ `REGRESSION_2841_EXIT` 非 0；把翻转判据改成恒真 → `REGRESSION_FLIP_NEGATIVE_RED` 变 0 | dev |
 | R3 | `bash scripts/verify-3319.sh r3` | `docs/evidence/3319/R3-build-lint.txt` | `BUILD_EXIT=0`、`ESLINT_NO_UNDEF=0`、`ESLINT_FILES=2` | `BUILD_EXIT=0`、`ESLINT_NO_UNDEF=0` | 任一文件引入未定义标识符 → `ESLINT_NO_UNDEF` 非 0；`vite build` 失败 → `BUILD_EXIT` 非 0 | dev |
 
 ## Artifact Provenance
@@ -263,11 +328,12 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | symptom | 首次点「提交」提示「操作失败」，实际商户已创建；再点变成「商户名已存在」，表单内持久提示，用户既无法确认是否成功，也没有任何恢复入口（列表被表单视图接管） |
 | trigger | PC `/merchants/new` 创建商户，提交时传输层中断（响应丢失/断网/5xx）或重试命中 `40002` |
 | root cause | 失败分支把「请求失败」直接等同于「未创建」：既不核对服务端实际结果，也不提供可见结果与恢复路径；`createFailureNotice` 这类判定逻辑此前**根本不存在**（页面内联 `message.error` / `setFormConflict`） |
-| test blind spot | `frontend-pc` 无渲染测试运行器（F8），#2841 只钉住成功码谓词；#2705 的 Playwright 复核全程 `setOffline(true)` 且**无写入**，从未覆盖「在线失败 + 已落库 + 重试」这条路径 |
-| same-class paths | 同页 `handleDelete` / `saveSettlement` 的失败分支同样不核对结果（本单 Out of Scope，仅回归钉住其成功判定不变）；后端 `POST /api/merchants` 非原子残留（#3318，另单） |
-| fix layer | PC 前端展示/交互层：新增纯函数判定（`createOutcome.js`）+ 页面失败接线（核对 → 持久提示 → 恢复入口）；`POST/GET /api/merchants` 契约零改动 |
-| red-green | 红：`origin/develop` 的 `handleSubmit` 失败分支无 `reconcileCreatedMerchant(` / 无 `data-testid="merchant-create-outcome"` / 无「查看该商户」；R2 的旧形态负例必须判红。绿：R1 覆盖匹配与优先级 9 组用例；R2 八条接线判据全绿 + 两条负例判红；R3 构建与 ESLint 通过 |
-| prevention | 判定收敛为单一纯函数（页面只消费，禁止自写优先级）；接线守卫含两条注入负例（可证伪）；提示文案与恢复按钮逐字钉住；部署侧真机复验登记在 #2705 复验行（D6/D10），不再以「构建通过」宣告完成 |
+| test blind spot | `frontend-pc` 无渲染测试运行器（F8），#2841 只钉住成功码谓词；#2705 的 Playwright 复核全程 `setOffline(true)` 且**无写入**，从未覆盖「在线失败 + 已落库 + 重试」这条路径。**Rev 2 追加**：本单改动触及两个既有守卫时，未把「被翻转的既有断言」与「同页既有守卫回归集」写进计划 → Round 1 审计才暴露（Bug 1/Bug 2） |
+| same-class paths | 同页 `handleDelete` / `saveSettlement` 的失败分支同样不核对结果（本单 Out of Scope，仅回归钉住其成功判定不变）；后端 `POST /api/merchants` 非原子残留（#3318，另单）；同页既有守卫 `merchantCreateSuccess-2841` / `catchGuardWiring-2700`（Rev 2 纳入回归集） |
+| fix layer | PC 前端展示/交互层：新增纯函数判定（`createOutcome.js`）+ 页面失败接线（核对 → 持久提示 → 恢复入口）+ 既有守卫同批翻转；`POST/GET /api/merchants` 契约零改动 |
+| red-green | 红：`origin/develop` 的 `handleSubmit` 失败分支无 `reconcileCreatedMerchant(` / 无 `data-testid="merchant-create-outcome"` / 无「查看该商户」；负例 A/B/C/D 必须判红。绿：R1 覆盖匹配与优先级 9 组用例；R2 九条接线判据 + 三个负例 + 两个既有守卫退出码 0 + 翻转判据负例；R3 构建与 ESLint 通过 |
+| flipped assertions | A1 `merchantCreateSuccess-2841.test.mjs:41-43` 的 `conflictKept` 由「字面量 `setFormConflict(conflictText(`」翻为「委托 `reportSubmitFailure` + `failed`/编辑早退仍写 `conflictText` 派生文案」；A2 同文件新增「委托但无表单内冲突提示必须判红」负例；A3 `verify-2841.sh` token 不变（详见 §2.8） |
+| prevention | 判定收敛为单一纯函数（页面只消费，禁止自写优先级）；接线守卫含三个注入负例（可证伪）；提示文案与恢复按钮逐字钉住；**改动触及既有守卫时，计划必须登记「被翻转的既有断言」并把同页既有守卫纳入回归集**（`AGENTS.md` §语义变更）；部署侧真机复验登记在 #2705 复验行（D6/D10），不再以「构建通过」宣告完成 |
 
 ### Files（变更文件清单）
 
@@ -275,6 +341,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `frontend-pc/src/pages/MerchantManagement.jsx`
 - `frontend-pc/tests/createOutcome-3319.test.mjs`
 - `frontend-pc/tests/createOutcomeWiring-3319.test.mjs`
+- `frontend-pc/tests/merchantCreateSuccess-2841.test.mjs`
 - `scripts/verify-3319.sh`
 - `docs/spec/ui/ui.md`
 - `docs/evidence/3319/R1-create-outcome.txt`
@@ -284,15 +351,16 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/3319/pre-ready-3319.json`
 - `docs/evidence/3319/plan.md`
 
-## 实施顺序（供 /work）
+## 实施顺序（供 /fixreview）
 
-1. 先落 `docs/evidence/3319/plan.md`（与 Accepted Plan 评论逐字一致；`plan-source.sh --fresh` 会比对）。
-2. `frontend-pc/src/utils/createOutcome.js` + `frontend-pc/tests/createOutcome-3319.test.mjs`（先写红用例：未命中 / 损坏输入 / 4xx 不判 unknown），再实现到绿。
-3. `frontend-pc/src/pages/MerchantManagement.jsx` 接线（§2.4；删除失败分支的「只提示」路径）。
-4. `frontend-pc/tests/createOutcomeWiring-3319.test.mjs`（8 条判据 + 2 条注入负例，锚点见 §2.6）。
-5. `scripts/verify-3319.sh`（r1–r3；`verify_lib_provenance` / `verify_lib_finish`；重命令经 `heavy-run.sh`）。
-6. `docs/spec/ui/ui.md` 追加「失败后结果核对（#3319）」（`## Core Update` 表内容）。
-7. 生成 `docs/evidence/3319/*`（post-fix、干净树）+ `evidence.json`，再跑 `pre-ready-check.sh 3319 …` 产出 `docs/evidence/3319/pre-ready-3319.json`。
+1. 先落 `docs/evidence/3319/plan.md`（与 Accepted Plan Rev 2 评论逐字一致；`plan-source.sh --fresh` 会比对）。
+2. `frontend-pc/src/utils/createOutcome.js`：`CREATED_NOTICE` 改为中性文案（D13）；`frontend-pc/tests/createOutcome-3319.test.mjs` 保持 9 例、断言仍与常量比较（先红后绿）。
+3. `frontend-pc/src/pages/MerchantManagement.jsx`：命中分支补 `setPage(1)`（D14）；确认 §2.4 其余口径与现有实现一致。
+4. `frontend-pc/tests/createOutcomeWiring-3319.test.mjs`：新增 `WIRING_FOUND_PAGE_SYNC` 判据 + 负例 C（§2.6）。
+5. `frontend-pc/tests/merchantCreateSuccess-2841.test.mjs`：按 §2.8 A1 翻转 `conflictKept`、按 A2 补负例；token 名不变。
+6. `scripts/verify-3319.sh`：r2 扩展为三段执行（§2.7）+ `expect()` 末参修正（D15）。
+7. `docs/spec/ui/ui.md`：按 `## Core Update` 更新文案 / 分页同步 / 冲突落点判据说明。
+8. 生成 `docs/evidence/3319/*`（post-fix、干净树）+ `evidence.json`（含 `checks_applied`），再跑 `pre-ready-check.sh 3319 …` 产出 `docs/evidence/3319/pre-ready-3319.json`。
 
 *Model: DeepSeek V4.1 Flash 1017*
 

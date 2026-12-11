@@ -135,7 +135,10 @@ const MerchantManagement = () => {
 
     const { found, reconcileFailed } = await reconcileCreatedMerchant(values?.name);
     if (found) {
+      // Rev 2 / D14：刷新第 1 页的同时同步分页 state，否则列表是第 1 页数据而
+      // Table 的 current 仍是旧页（翻页后内容与页码不一致）。
       await fetchMerchants({ page: 1 });
+      setPage(1);
     }
 
     const notice = createFailureNotice({

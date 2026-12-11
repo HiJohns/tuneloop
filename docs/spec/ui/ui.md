@@ -3447,9 +3447,10 @@ const handleSyncUsersFromIAM = async () => {
       - 同页 `handleDelete`（DELETE）与 `saveSettlement`（PUT）成功码恒 `20000`，不使用该谓词（#2841 D5）。
       - **失败后结果核对（#3319）**：创建失败 ≠ 未创建（响应可能在传输中断丢失，或 5xx 在落库后发生）——
         - 失败（非成功码 / `catch`）后先 best-effort 核对 `GET /api/merchants?page=1&pageSize=20`（新行按 `created_at DESC` 落在第 1 页顶部）；
-        - 命中同名（`trim` + 大小写不敏感 + **完全**匹配，唯一 owner `frontend-pc/src/utils/createOutcome.js` 的 `findCreatedMerchant`）→ 页面级持久提示「系统内已存在同名商户（上次提交已生效），请勿重复提交」+ 按钮「查看该商户」（刷新第 1 页并进入该商户详情）；
+        - 命中同名（`trim` + 大小写不敏感 + **完全**匹配，唯一 owner `frontend-pc/src/utils/createOutcome.js` 的 `findCreatedMerchant`）→ 页面级持久提示「系统内已存在同名商户，请勿重复提交；点「查看该商户」确认」+ 按钮「查看该商户」（刷新第 1 页并**同步分页 state** `setPage(1)`，使列表内容与 `Table current` 一致，再进入该商户详情）；提示文案由 `CREATED_NOTICE` 常量单一来源提供，页面不得内联中文字面量；
         - 核对失败且原失败为传输层/5xx（`isAmbiguousCreateFailure`）→ 持久提示「提交结果未知（请求中断），请刷新列表确认是否已创建，避免重复提交」+ 按钮「刷新列表核对」（刷新第 1 页并回到列表视图）；
         - 未命中 / 明确 4xx / 编辑路径 → 既有 `userFacingErrorMessage` / `conflictText` 口径不变；编辑路径**不**核对，保持 #2700 catch 语义；
+        - `409`/`40002` 仍落表单内 `FormConflictAlert`（持久提示）：判据锚点由 `handleSubmit` 内联字面量改为唯一入口 `reportSubmitFailure` 的编辑早退 / `failed` 分支，**行为不变**（#3319 Rev 2 同批翻转既有守卫 `merchantCreateSuccess-2841`）；
         - 判定优先级 `created > unknown > 既有文案` 的单一出口是 `createFailureNotice`，页面不得自写优先级；持久提示节点跨 `viewMode` 常驻（表单视图接管列表区，否则用户看不到结果）。
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）

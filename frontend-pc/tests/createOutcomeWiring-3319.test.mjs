@@ -52,6 +52,12 @@ export function evaluateWiring(src) {
   const refreshAt = foundAt === -1 ? -1 : report.indexOf('await fetchMerchants({ page: 1 })', foundAt);
   const refreshOnFound = foundAt !== -1 && refreshAt !== -1 && refreshAt - foundAt <= 120;
 
+  // 2b) Rev 2 / D14：命中后刷新第 1 页必须同时同步分页 state（否则列表内容与
+  // Table current 不一致：数据是第 1 页、页码还停在旧页）。
+  const foundWindow = foundAt === -1 ? '' : report.slice(foundAt, foundAt + 200);
+  const foundPageSync = foundWindow.includes('await fetchMerchants({ page: 1 })') &&
+    foundWindow.includes('setPage(1)');
+
   // 3) 页面级持久提示节点（跨 viewMode 常驻）
   const noticeTestId = src.includes('data-testid="merchant-create-outcome"') &&
     src.includes('message={createOutcome.text}');
@@ -79,6 +85,7 @@ export function evaluateWiring(src) {
   return {
     reconcileCall,
     refreshOnFound,
+    foundPageSync,
     noticeTestId,
     recoveryAction,
     conflictReconcile,
@@ -91,6 +98,7 @@ test('real page wiring: all guards green', () => {
   const wiring = evaluateWiring(PAGE);
   assert.equal(wiring.reconcileCall, true, '失败分支必须先 reconcileCreatedMerchant 再调 createFailureNotice');
   assert.equal(wiring.refreshOnFound, true, '命中同名时必须刷新第 1 页列表');
+  assert.equal(wiring.foundPageSync, true, '命中刷新第 1 页时必须同时 setPage(1)（分页 state 与列表内容一致）');
   assert.equal(wiring.noticeTestId, true, '持久提示节点必须带 data-testid + createOutcome.text');
   assert.equal(wiring.recoveryAction, true, '必须同时提供「查看该商户」与「刷新列表核对」');
   assert.equal(wiring.conflictReconcile, true, 'catch 分支（含 40002）必须走同一核对路径');
@@ -99,6 +107,7 @@ test('real page wiring: all guards green', () => {
 
   emit('WIRING_RECONCILE_CALL', 1);
   emit('WIRING_REFRESH_ON_FOUND', 1);
+  emit('WIRING_FOUND_PAGE_SYNC', 1);
   emit('WIRING_NOTICE_TESTID', 1);
   emit('WIRING_RECOVERY_ACTION', 1);
   emit('WIRING_CONFLICT_RECONCILE', 1);
@@ -135,7 +144,7 @@ test('synthetic old form (only message.error, no reconcile, no notice) is reject
   const wiring = evaluateWiring(oldForm);
   const keys = Object.keys(wiring);
   const red = keys.filter((key) => wiring[key] === false);
-  const mustBeRed = ['reconcileCall', 'noticeTestId', 'recoveryAction', 'refreshOnFound', 'conflictReconcile'];
+  const mustBeRed = ['reconcileCall', 'noticeTestId', 'recoveryAction', 'refreshOnFound', 'foundPageSync', 'conflictReconcile'];
 
   assert.ok(red.length >= 6, `旧形态必须至少 6 条判红（实际 ${red.length}: ${red.join(',')}）`);
   for (const key of mustBeRed) {
@@ -167,4 +176,54 @@ test('synthetic util-only form (reconcile call but no notice / no recovery) is s
   assert.equal(wiring.noticeTestId, false, '只加 util 不挂持久提示必须判红');
   assert.equal(wiring.recoveryAction, false, '只加 util 不给恢复入口必须判红');
   assert.equal(wiring.editPathUnchanged, false, '无 isEditMode 早退必须判红');
+});
+
+test('synthetic found-without-setPage fragment is rejected by foundPageSync (Rev 2 / D14)', () => {
+  // 负例 C：命中后刷新了第 1 页，但没有同步分页 state → 列表内容（第 1 页）与
+  // Table current（旧页）不一致。其余判据（核对/提示/恢复入口/编辑早退）都齐全，
+  // 只有 foundPageSync 必须判红，证明该判据不是恒真。
+  const noPageSync = `
+  const reportSubmitFailure = async ({ values, failureText, ambiguous, error, asConflict }) => {
+    const isEditMode = formMode === 'edit' && Boolean(editingMerchant);
+    if (isEditMode) {
+      if (asConflict) setFormConflict(failureText);
+      else message.error(failureText);
+      return;
+    }
+    const { found, reconcileFailed } = await reconcileCreatedMerchant(values?.name);
+    if (found) {
+      await fetchMerchants({ page: 1 });
+    }
+    const notice = createFailureNotice({ found, reconcileFailed, ambiguous, error, fallback: failureText, failureText });
+    if (notice.status === 'failed') {
+      if (asConflict) setFormConflict(notice.text);
+      else message.error(notice.text);
+      return;
+    }
+    setFormConflict('');
+    setCreateOutcome(notice);
+  };
+
+  const handleSubmit = async (values) => {
+    try {
+      const resp = await api.post('/merchants', values);
+      if (!isBusinessSuccess(resp)) {
+        const asConflict = isBusinessCorrectableConflict(resp);
+        await reportSubmitFailure({ values, failureText: resp?.message || '操作失败', ambiguous: false });
+        return;
+      }
+    } catch (error) {
+      const correctable = isBusinessCorrectableConflict(error);
+      await reportSubmitFailure({ values, failureText: String(error), ambiguous: true, error, asConflict: correctable });
+    }
+  };
+
+  <Alert data-testid="merchant-create-outcome" message={createOutcome.text} action={createOutcome.status === 'created' ? '查看该商户' : '刷新列表核对'} />
+`;
+
+  const wiring = evaluateWiring(noPageSync);
+  assert.equal(wiring.reconcileCall, true, '负例 C 必须先能通过核对判据（否则测不到 D14）');
+  assert.equal(wiring.refreshOnFound, true, '负例 C 已经刷新了第 1 页');
+  assert.equal(wiring.foundPageSync, false, '命中刷新但未 setPage(1) 必须判红（D14）');
+  emit('WIRING_FOUND_PAGE_SYNC_RED', 1);
 });

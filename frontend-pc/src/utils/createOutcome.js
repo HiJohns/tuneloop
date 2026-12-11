@@ -12,7 +12,9 @@
 //   * 既有文案口径（`apiError.js` 的 `userFacingErrorMessage`）只消费不修改（#2563/#2600）。
 import { userFacingErrorMessage } from '../services/apiError.js';
 
-export const CREATED_NOTICE = '系统内已存在同名商户（上次提交已生效），请勿重复提交';
+// Rev 2 / D13：中性文案——首次提交即 40002（商户本就存在）时命中的是历史商户，
+// 断言「上次提交已生效」语义不准，因此不再声明是谁创建了它。
+export const CREATED_NOTICE = '系统内已存在同名商户，请勿重复提交；点「查看该商户」确认';
 export const UNKNOWN_NOTICE = '提交结果未知（请求中断），请刷新列表确认是否已创建，避免重复提交';
 
 // GET /api/merchants 的默认页大小（api.md §1.5.2）；新行按 created_at DESC 落在第 1 页顶部。
@@ -78,7 +80,7 @@ export function isAmbiguousCreateFailure(error) {
 /**
  * 失败提示的唯一判定出口（页面禁止自写优先级）。
  *
- * 1. `found` 为对象 → `created`（上次提交已生效）；
+ * 1. `found` 为对象 → `created`（系统内已存在同名商户，需用户点「查看该商户」确认）；
  * 2. 否则先解析既有文案：`failureText` 非空则用它，否则 `userFacingErrorMessage(error, fallback)`；
  * 3. `reconcileFailed && ambiguous` → `unknown`（覆盖第 2 步文案）；
  * 4. 其余 → `failed`（保持既有文案口径）。
