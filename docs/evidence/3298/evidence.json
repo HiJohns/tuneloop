@@ -63,7 +63,7 @@
       "assert": "`R4_PHOTO_IMAGES=2`、`R4_NAME_SHOWN=1`、`R4_CHECKBOX_DEFAULT_UNCHECKED=1`、`R4_OK_DISABLED_UNCHECKED=1`、`R4_OK_ENABLED_AFTER_CHECK=1`、`R4_PAYLOAD_NAME_MATCHES_TRUE=1`、`R4_COLLECTED_BRANCH_CONFIRM=1`、`R4_SECOND_DOC_NO_CONFIRM=1`、`R4_RENDER_ERRORS=0`、`R4_PLANT_DISABLE_RED=1`",
       "actual": "R4_PHOTO_IMAGES=2 R4_NAME_SHOWN=1 R4_CHECKBOX_DEFAULT_UNCHECKED=1 R4_OK_DISABLED_UNCHECKED=1 R4_OK_ENABLED_AFTER_CHECK=1 R4_PAYLOAD_NAME_MATCHES_TRUE=1 R4_COLLECTED_BRANCH_CONFIRM=1 R4_SECOND_DOC_NO_CONFIRM=1 R4_RENDER_ERRORS=0 R4_PLANT_DISABLE_RED=1（R4-approve-modal.txt）",
       "expected": "`R4_PHOTO_IMAGES=2`、其余 `1`、`R4_RENDER_ERRORS=0`",
-      "negative": "删掉通过按钮的 `disabled` 门 → `R4_PLANT_DISABLE_RED` 变 0；载荷漏确认字段 → `R4_PAYLOAD_NAME_MATCHES_TRUE` 变 0；已采录分支不渲染勾选 → `R4_COLLECTED_BRANCH_CONFIRM` 变 0",
+      "negative": "删 `disabled={!gate.ok}` → `R4_PLANT_DISABLE_RED` 变 0；载荷漏确认字段 → `R4_PAYLOAD_NAME_MATCHES_TRUE` 变 0；已采录分支不渲染勾选 → `R4_COLLECTED_BRANCH_CONFIRM` 变 0",
       "negative_result": "实际执行：esbuild 打包真实组件 + headless Chromium 渲染三套夹具（未采录/已采录/second_doc）；植入「删 disabled」副本后未勾选即渲染出可点击的「确认通过」，同一判据判红（`R4_PLANT_DISABLE_RED=1`）。",
       "exit": 0,
       "pass": true
@@ -105,8 +105,8 @@
       "assert": "`R7_API_CONFIRM_FIELD=1`、`R7_API_REJECT_CODE=1`、`R7_API_HISTORY_FIELDS=1`、`R7_UI_CONFIRM_STEP=1`、`R7_UI_REJECT_CODE=1`、`R7_CASES_CONFIRM_CONTROL=1`",
       "actual": "R7_API_CONFIRM_FIELD=1 R7_API_REJECT_CODE=1 R7_API_HISTORY_FIELDS=1 R7_UI_CONFIRM_STEP=1 R7_UI_REJECT_CODE=1 R7_CASES_CONFIRM_CONTROL=1（R7-docs.txt）",
       "expected": "全 `1`",
-      "negative": "删除任一文档锚点 → 对应 token 变 0；API 文档只写字段名不写 400 语义 → `R7_API_CONFIRM_FIELD` 变 0",
-      "negative_result": "实际执行：静态锚点计数 + API 文档段落顺序断言（approve 请求表 → 姓名一致性确认段 → 历史字段段）；缺 400 语义或缺码值列表时对应 token 取 0。",
+      "negative": "删除任一文档锚点 → 对应 token 变 0；api.md 只写字段名不写 400 语义 → `R7_API_CONFIRM_FIELD` 变 0",
+      "negative_result": "实际执行：静态锚点计数 + `api.md` 段落顺序断言（approve 请求表 → 姓名一致性确认段 → 历史字段段）；缺 400 语义或缺码值列表时对应 token 取 0。",
       "exit": 0,
       "pass": true
     }
