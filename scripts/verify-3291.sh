@@ -237,6 +237,10 @@ run_mode() {
     r6)
       LOG="$WORK/r6.log"
       run_go_test "R6" ./handlers 'TestDamagePanel_DisputeIsolation_3291' "$LOG" || MODE_FAIL=1
+      # R2 审计 Bug 1：把 settlement_hold 断言（申诉态 / 待回应态 / NULL 定损变体）
+      # 的观测值落进产物，便于审计 grep；布尔值不参与合同 token 判定。
+      grep -E '^ASSERT settlement_hold ' "$LOG.clean" 2>/dev/null \
+        | sed 's/^/# R6 /' | tee -a "$BODY" || true
       emit_tokens "$LOG" PANEL_REFUND PANEL_DISPUTED PANEL_PENDING_REFUND \
         PANEL_PENDING_DISPUTED PANEL_STATE_DIFF
       finish_artifact "$OUT_DIR/R6-damage-panel.txt"

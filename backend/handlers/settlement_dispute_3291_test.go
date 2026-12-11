@@ -278,6 +278,11 @@ func TestDamagePanel_DisputeIsolation_3291(t *testing.T) {
 	require.True(t, holdANull, "争议金额 0 但申诉未裁决 → settlement_hold 仍为 true")
 	require.Equal(t, services.DisputeStatusPending, panelANull["dispute_status"],
 		"申诉未裁决 → 对外争议状态 pending（与 computeSettlement 同口径）")
+
+	// 断言可观测性（R2 审计要求「R6 产物可 grep 到该断言」，不新增合同 token）：
+	// 用 ASSERT 行把三条断言的观测值落进 R6 artifact。布尔值不是 `NAME=<int>`，
+	// 不参与合同 token 对账。
+	fmt.Printf("ASSERT settlement_hold appealing=%v pending=%v null_damage=%v\n", holdA, holdB, holdANull)
 }
 
 // R3：争议未裁决时执行侧拒绝资金动作（executeRefund / ConfirmSettlement）。

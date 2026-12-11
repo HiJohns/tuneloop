@@ -1,7 +1,8 @@
-# build=1.0.8c6f8e81db8e # commit=8c6f8e81db8eea15993580bd349c87e25cceb000 # dirty=false
-# R6 --- PASS: TestDamagePanel_DisputeIsolation_3291 (0.86s)
+# build=1.0.8c6f8e81db8e # commit=8c6f8e81db8eea15993580bd349c87e25cceb000 # dirty=true
+# R6 --- PASS: TestDamagePanel_DisputeIsolation_3291 (0.99s)
 # R6 PASS
-# R6 ok  	tuneloop-backend/handlers	1.423s
+# R6 ok  	tuneloop-backend/handlers	2.361s
+# R6 ASSERT settlement_hold appealing=true pending=false null_damage=true
 PANEL_REFUND=50000
 PANEL_DISPUTED=30000
 PANEL_PENDING_REFUND=20000
