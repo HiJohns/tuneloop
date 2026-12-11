@@ -105,7 +105,8 @@ curl -s https://wx.cadenzayueqi.com/assets/<name>.js | sha256sum   vs  sha256sum
 docker exec <postgres> psql -U tuneloop_user -d tuneloop -c "SELECT version, dirty FROM schema_migrations ORDER BY version DESC LIMIT 3"
 # beaconiam：启动日志确认迁移完成
 journalctl -u beaconiam --since "5 min ago" --no-pager | grep MIGRATION
-# 明确无未执行迁移（如 tuneloop 的 --migrate-* flag 迁移要在 WorkingDirectory 下执行 + 重启服务）
+# 链外数据迁移必须通过独立 migrate-data/ops 入口执行；迁移完成后服务启动只做
+# Required Set 校验，不得通过重启服务触发数据回填。
 
 # 数据迁移静态门禁（有 DML 时必须有 YAML 合同 + Markdown 清单）
 bash scripts/release-data-migration-check.sh --base origin/main --head HEAD \
@@ -136,6 +137,10 @@ readlink /opt/tuneloop/apps/tuneloop/uploads           # → /opt/uploads
       `bash scripts/release-data-migration-check.sh --base origin/main --head HEAD --contract docs/ops/releases/$(cat VERSION)/data-migrations.yaml`
       （`RESULT: PASS`；`WARN` 需在发布记录说明）
 - [ ] 合同已登记 Required Set / `data_changes`（含 checksum、`data_version`、verification、recovery、`consistency_strategy`）
+- [ ] 执行边界已声明：`backend/database/migrations` 内的 DML 必须 `legacy_schema_dml: true`（由 `m.Up()` 执行，不得再由 `migrate-data` 执行）；独立数据变更必须放在 `scripts/data-migrations/` 并走 `migrate-data`
+- [ ] `single` 模式已声明 `max_expected_rows / max_duration_seconds / lock_timeout_seconds / statement_timeout_seconds`；超限必须停止
+- [ ] `verification` 为结构化 assertion（id/severity/type/query/expected）；`recovery` 与 `disaster_recovery` 分离
+- [ ] `--warn-only` 仅用于非生产试运行；正式生产发布不得使用
 - [ ] 清单已填写「目标数据版本 / 当前数据版本 / 步进表」（每步 `data_version`、验证、回滚）
 - [ ] 链外 backfill（`--migrate-*` / `scripts/migrate.sh` / `reconcile-user-cache.sh --apply` 等）已在合同/清单列出，
       并计划写 `data_migration_runs`（Phase 1）与 `data_migration_batches`（Phase 2）

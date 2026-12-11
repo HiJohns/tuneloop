@@ -3,36 +3,55 @@
 # Markdown companion: data-migration.md (human review/evidence).
 release: "<VERSION>"
 release_id: "release-<VERSION>"
-schema_version: 0            # 发版包内最新 migration 编号
+schema_version: 0
 
-# Required Set: 发布后必须全部 applied 的步骤（顺序仅展示，执行按 depends_on 拓扑序）
 required_data_migrations: []
 #  - step_name
 
 data_changes: []
 #  - name: step_name
 #    data_version: 1
-#    checksum: "<sha256: definition + executable artifact + params + build>"
-#    type: data              # schema | data | recalc
-#    migration_file: backend/database/migrations/XXXXXXXXXXX_xxx.up.sql
-#    depends_on: []
+#    type: data                  # schema | data | recalc
+#    legacy_schema_dml: false    # true = DML lives in backend/database/migrations (m.Up)
+#    migration_file: scripts/data-migrations/step_name.sql
 #    execution:
-#      mode: single          # single | batch (batch Phase 2)
+#      mode: single              # schema_embedded | single | batch (Phase 2)
 #      consistency_strategy: maintenance_window
+#      max_expected_rows: 10000  # required for single
+#      max_duration_seconds: 60
+#      lock_timeout_seconds: 5
+#      statement_timeout_seconds: 60
+#    artifact:
+#      path: scripts/data-migrations/step_name.sql
+#      sha256: "<artifact-sha256>"
+#    executor:
+#      version: "<VERSION>"
+#      digest: "<immutable-build-digest>"
+#    checksum: "<canonical-checksum>"
+#    depends_on: []
 #    compatibility:
-#      min_app_version: "<VERSION>"
-#      old_app_supported: false
+#      components:
+#        api:
+#          min_version: "<VERSION>"
+#          old_version_supported: false
+#        worker:
+#          min_version: "<VERSION>"
+#          old_version_supported: true
 #    verification:
-#      - "<business invariant / row-count assertion>"
+#      - id: invariant_name
+#        description: "<business invariant>"
+#        severity: blocking
+#        assertion:
+#          type: sql_scalar
+#          query: "SELECT COUNT(*) ..."
+#          expected: 0
 #    recovery:
-#      strategy: forward_fix # forward_fix | reverse_sql | pitr
+#      data_change_strategy: forward_fix   # forward_fix | reverse_sql
 #      compensation_required: true
+#      compensation_definition: "<SQL/step>"
 
-recalc_changes: []
-#  - name: settlement_recalc
-#    algorithm_version: "v2"
-#    policy_version: "<policy>"
-#    input_revision: "<snapshot/version>"
-#    calculation_run_id: "<run id>"
-#    strategy: read_time | backfill | legacy_marker
-#    correction_records: true|false
+disaster_recovery:
+  required: true
+  method: pitr
+  rpo: "15m"
+  rto: "1h"

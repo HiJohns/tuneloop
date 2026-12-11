@@ -25,8 +25,10 @@
 #   * schema-only changes, no manifest              -> PASS + WARN:SCHEMA_ONLY_NO_MANIFEST
 #     (``--strict-schema`` turns that warning into a failure)
 #   * any changed migration with DML                -> YAML contract + Markdown
-#     manifest REQUIRED; every DML file must be listed; contract must carry
-#     required_data_migrations/data_changes (checksum/verification/recovery);
+#     manifest REQUIRED; every DML file must be listed as legacy_schema_dml
+#     (executed by m.Up), or the contract must place it outside the automatic
+#     schema directory; contract must carry required_data_migrations/data_changes
+#     (checksum/verification/recovery/consistency; single mode needs limits);
 #     manifest must carry 影响行数 / 幂等 / 回滚 / 验证 and ## 数据版本与步进
 #   * contract/manifest exists but keys/files are missing -> FAIL
 #
@@ -232,8 +234,7 @@ if dml_files:
     if not contract_exists:
         errors.append(f"E_DATA_CONTRACT_MISSING:{contract}")
     elif contract_data is not None:
-        for key in ("release", "schema_version", "required_data_migrations",
-                    "data_changes", "recalc_changes"):
+        for key in ("release", "schema_version", "required_data_migrations", "data_changes"):
             if key not in contract_data:
                 errors.append(f"E_DATA_CONTRACT_KEY_MISSING:{key}")
         required = contract_data.get("required_data_migrations") or []
@@ -247,10 +248,18 @@ if dml_files:
         for name in required:
             if name not in change_names:
                 errors.append(f"E_DATA_CONTRACT_REQUIRED_NOT_DEFINED:{name}")
-        listed_files = {c.get("migration_file") for c in valid_changes if c.get("migration_file")}
+
+        # DML inside backend/database/migrations must be declared as legacy
+        # (executed by m.Up), never as an independent migrate-data step.
+        legacy_dml = {
+            c.get("migration_file")
+            for c in valid_changes
+            if c.get("legacy_schema_dml") is True and c.get("migration_file")
+        }
         for f in dml_files:
-            if f not in listed_files and os.path.basename(f) not in listed_files:
-                errors.append(f"E_DATA_CONTRACT_FILE_UNLISTED:{f}")
+            if f not in legacy_dml:
+                errors.append(f"E_DATA_CONTRACT_LEGACY_FLAG_MISSING:{f}")
+
         for c in valid_changes:
             name = c.get("name") or "<unnamed>"
             checksum = str(c.get("checksum") or "").strip()
@@ -258,15 +267,112 @@ if dml_files:
                 errors.append(f"E_DATA_CONTRACT_CHECKSUM_MISSING:{name}")
             if not isinstance(c.get("data_version"), int):
                 errors.append(f"E_DATA_CONTRACT_DATA_VERSION_MISSING:{name}")
+            ctype = c.get("type")
+            if ctype not in ("schema", "data", "recalc"):
+                errors.append(f"E_DATA_CONTRACT_TYPE_INVALID:{name}")
+
+            legacy = c.get("legacy_schema_dml") is True
+            execution = c.get("execution") or {}
+            if not isinstance(execution, dict):
+                execution = {}
+            mode = execution.get("mode")
+            migration_file = str(c.get("migration_file") or "")
+            artifact = c.get("artifact") or {}
+            if not isinstance(artifact, dict):
+                artifact = {}
+            artifact_path = str(artifact.get("path") or migration_file)
+            if not artifact_path:
+                errors.append(f"E_DATA_CONTRACT_ARTIFACT_MISSING:{name}")
+            if not str(artifact.get("sha256") or "").strip() or str(artifact.get("sha256")).startswith("<"):
+                errors.append(f"E_DATA_CONTRACT_ARTIFACT_SHA_MISSING:{name}")
+
+            if legacy:
+                if mode != "schema_embedded":
+                    errors.append(f"E_DATA_CONTRACT_LEGACY_MODE_INVALID:{name}")
+                if not migration_file.startswith("backend/database/migrations/"):
+                    errors.append(f"E_DATA_CONTRACT_LEGACY_PATH_INVALID:{name}")
+            else:
+                if mode == "schema_embedded":
+                    errors.append(f"E_DATA_CONTRACT_LEGACY_MODE_CONFLICT:{name}")
+                if artifact_path.startswith("backend/database/migrations/"):
+                    errors.append(f"E_DATA_CONTRACT_DATA_MIGRATION_IN_SCHEMA_DIR:{name}")
+
+            if mode == "single":
+                for field in ("max_expected_rows", "max_duration_seconds",
+                              "lock_timeout_seconds", "statement_timeout_seconds"):
+                    if not isinstance(execution.get(field), int):
+                        errors.append(f"E_DATA_CONTRACT_EXECUTION_LIMIT_MISSING:{name}:{field}")
+            if not execution.get("consistency_strategy"):
+                errors.append(f"E_DATA_CONTRACT_CONSISTENCY_MISSING:{name}")
+
             verification = c.get("verification")
             if not isinstance(verification, list) or not verification:
                 errors.append(f"E_DATA_CONTRACT_VERIFICATION_MISSING:{name}")
+            else:
+                for v in verification:
+                    if not isinstance(v, dict):
+                        errors.append(f"E_DATA_CONTRACT_VERIFICATION_NOT_STRUCTURED:{name}")
+                        continue
+                    if not v.get("id") or not v.get("severity"):
+                        errors.append(f"E_DATA_CONTRACT_VERIFICATION_FIELDS_MISSING:{name}")
+                    assertion = v.get("assertion")
+                    if not isinstance(assertion, dict) or not assertion.get("type") or "expected" not in assertion:
+                        errors.append(f"E_DATA_CONTRACT_VERIFICATION_ASSERTION_MISSING:{name}")
+
             recovery = c.get("recovery") or {}
-            if not isinstance(recovery, dict) or not recovery.get("strategy"):
-                errors.append(f"E_DATA_CONTRACT_RECOVERY_MISSING:{name}")
-            execution = c.get("execution") or {}
-            if not isinstance(execution, dict) or not execution.get("consistency_strategy"):
-                errors.append(f"E_DATA_CONTRACT_CONSISTENCY_MISSING:{name}")
+            if not isinstance(recovery, dict):
+                recovery = {}
+            if recovery.get("data_change_strategy") not in ("forward_fix", "reverse_sql"):
+                errors.append(f"E_DATA_CONTRACT_RECOVERY_STRATEGY_INVALID:{name}")
+            if not isinstance(recovery.get("compensation_required"), bool):
+                errors.append(f"E_DATA_CONTRACT_COMPENSATION_FLAG_MISSING:{name}")
+            if recovery.get("compensation_required") is True and not recovery.get("compensation_definition"):
+                errors.append(f"E_DATA_CONTRACT_COMPENSATION_DEFINITION_MISSING:{name}")
+
+            if ctype == "recalc":
+                recalc = c.get("recalc") or {}
+                if not isinstance(recalc, dict):
+                    recalc = {}
+                for field in ("algorithm_version", "policy_version", "input_revision", "strategy"):
+                    if not recalc.get(field):
+                        errors.append(f"E_DATA_CONTRACT_RECALC_FIELD_MISSING:{name}:{field}")
+
+        # Dependency integrity / cycle detection (definitions are a DAG).
+        graph = {}
+        for c in valid_changes:
+            name = c.get("name")
+            if not name:
+                continue
+            deps = c.get("depends_on") or []
+            if not isinstance(deps, list):
+                errors.append(f"E_DATA_CONTRACT_DEPENDS_ON_INVALID:{name}")
+                deps = []
+            for dep in deps:
+                if dep not in change_names:
+                    errors.append(f"E_DATA_CONTRACT_DEPENDENCY_UNKNOWN:{name}:{dep}")
+            graph[name] = deps
+
+        visiting, visited = set(), set()
+
+        def visit(node):
+            if node in visiting:
+                errors.append(f"E_DATA_CONTRACT_DEPENDENCY_CYCLE:{node}")
+                return
+            if node in visited:
+                return
+            visiting.add(node)
+            for dep in graph.get(node, []):
+                visit(dep)
+            visiting.remove(node)
+            visited.add(node)
+
+        for node in graph:
+            visit(node)
+
+        disaster = contract_data.get("disaster_recovery") or {}
+        if not isinstance(disaster, dict) or not all(
+                disaster.get(k) for k in ("required", "method", "rpo", "rto")):
+            errors.append("E_DATA_CONTRACT_DISASTER_RECOVERY_MISSING")
 else:
     if schema_files and not manifest_exists:
         msg = f"WARN:SCHEMA_ONLY_NO_MANIFEST:{manifest}"

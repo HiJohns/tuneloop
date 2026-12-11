@@ -1,4 +1,4 @@
-# 发布数据迁移与重算清单（Release Data Change Management）
+# 发布数据变更治理（Release Data Change Management）
 
 > 适用：tuneloop 生产/预生产大版本升级。
 > 核心原则：**Release Data Migration 的完成条件不是迁移脚本执行成功，而是所有必需的数据变更均已执行、通过业务验证、满足应用兼容要求，并且具备明确的故障恢复路径。**
@@ -7,49 +7,80 @@
 
 ## 0. 三层产物模型（Owner 2026-12-11）
 
-每当业务逻辑调整需要同步调整数据库时，必须同时产出：
-
 | # | 产物 | 内容 |
 |---|---|---|
 | 1 | **代码变更** | 业务逻辑、接口、测试、证据 |
-| 2 | **数据库定义调整** | 新库初始化定义；现有库与目标定义的比对/差分升级逻辑（up/down） |
-| 3 | **数据调整** | 记录当前**数据版本**；初始化新表/新字段、业务规则变动后的新数据计算等，采用**步进升级**；每完成一步同步更新数据版本 |
+| 2 | **数据库定义调整** | 新库初始化定义；现有库与目标定义的差分升级（up/down） |
+| 3 | **数据调整** | 记录当前数据版本；初始化新表/新字段、业务规则变动后的新数据计算等，采用**步进升级**；每完成一步同步更新数据版本 |
 
-当前仓库第 1、2 层已有较完整机制（`backend/database/migrations` + `BootstrapDatabase` + schema/artifact 校验）；第 3 层缺 **数据版本 + 步进账本 + 独立执行器**。本文档定义这三件事。
-
----
-
-## 1. 范围与阶段
-
-| 阶段 | 范围 | 状态 |
-|---|---|---|
-| **Phase 1（本设计冻结范围）** | YAML 迁移合同、`definitions/runs` 账本、独立 `migrate-data` 入口、Required Set 校验、静态门禁（含显式 registry）、dry-run/验证/备份要求 | 本次实现 |
-| **Phase 2** | `batches` 断点、恢复/接管、限速/暂停、运行指标、PITR 演练、兼容矩阵自动化 | 后续 |
-| **Phase 3** | Recalc 独立版本、输入版本追踪、Release Coordinator、跨库 Saga、业务不变量自动验证 | 后续 |
-
-> 不追求一次性建完；Phase 1 先消除「数据迁移不可见、不可审计」。
+第 1、2 层已有较完整机制；第 3 层缺 **数据版本 + 步进账本 + 独立执行器**。本文档定义三者的边界与 Phase 1 范围。
 
 ---
 
-## 2. 版本模型：不要用单一 `data_version` 判定完成
+## 1. 执行边界：Schema Migration ≠ Data Migration（P0-1）
+
+这是本设计的硬边界，不允许两套机制同时负责同一步骤。
+
+### A. Schema Migration（自动执行）
+
+```text
+backend/database/migrations/*.up.sql
+        ↓
+      m.Up()（服务启动 BootstrapDatabase）
+        ↓
+  schema_migrations
+```
+
+**仅允许**：
+
+- DDL（表/列/索引/约束）；
+- 明确批准的轻量、事务性、无需独立数据治理的初始化（必须能在启动窗口内完成、可重复执行）。
+
+**不允许**把需要独立预演、备份、批次控制、业务验证或补偿的数据变更混入自动启动的 Schema Migration。
+
+### B. Data Migration（独立执行）
+
+```text
+YAML Contract
+      ↓
+ migrate-data / ops job
+      ↓
+data_migration_runs
+      ↓
+ Business Verification
+```
+
+所有需要独立治理的数据变更走这条路径：
+
+- 新数据回填使用独立 SQL/程序工件（如 `scripts/data-migrations/<name>.sql`）；
+- 执行器持有 advisory lock + `execution_id`；
+- 服务启动只做 Required Set 校验，**不执行**数据回填。
+
+### C. 存量 DML migration 的处理
+
+现有 `backend/database/migrations/*.up.sql` 中的 DML（如 `site_type_enum_3256`）：
+
+- 可以暂时保留在自动迁移链中；
+- 必须在 YAML 合同中登记为 **`legacy_schema_dml: true`**，并标记 `execution.mode: schema_embedded`；
+- **不得**再登记为「尚未执行的独立 Data Migration」，否则会造成重复执行；
+- 迁移链之外的 `--migrate-*`：
+  - 仅历史兼容 → 标记 legacy；
+  - 实际修改数据 → 接入 `migrate-data` + ledger；
+  - 仅检查 → 保留，但不承担数据迁移执行责任。
+
+---
+
+## 2. 版本模型与账本
 
 ### 2.1 版本分离
 
 | 版本 | 记录位置 | 作用 |
 |---|---|---|
-| `schema_version` | `schema_migrations`（已有） | DDL 到哪一版 |
-| `data_version` | `data_migration_runs` | **水位展示**，不是唯一正确性判据 |
-| `algorithm_version` / `policy_version` | 行级字段（部分已有） | 某行按哪版规则计算 |
+| `schema_version` | `schema_migrations` | DDL 到哪一版 |
+| `data_version` | `data_migration_runs` | 水位展示，不是唯一判定 |
+| `algorithm_version` / `policy_version` | 行级字段 / recalc 合同 | 某行按哪版规则计算 |
 
-### 2.2 三层账本
-
-```text
-data_migration_definitions   预期执行集合（有哪些步骤、依赖、checksum）
-data_migration_runs          实际执行记录（每一步的状态/行数/错误）
-data_migration_batches       Phase 2：大批量步骤的断点（每批 last_processed_key）
-```
-
-示意 DDL（Phase 1 至少 definitions/runs）：
+### 2.2 三层账本（P0-2）
 
 ```sql
 CREATE TABLE IF NOT EXISTS data_migration_definitions (
@@ -58,38 +89,88 @@ CREATE TABLE IF NOT EXISTS data_migration_definitions (
     checksum        VARCHAR(128) NOT NULL,
     required        BOOLEAN NOT NULL DEFAULT TRUE,
     depends_on      JSONB NOT NULL DEFAULT '[]'::jsonb,
+    artifact_path   TEXT,
     registered_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- runs 是一次执行，不是定义；name 不是主键，保留每次失败/重试历史。
 CREATE TABLE IF NOT EXISTS data_migration_runs (
-    name            VARCHAR(200) PRIMARY KEY,
-    data_version    BIGINT NOT NULL,
-    checksum        VARCHAR(128) NOT NULL,
-    status          VARCHAR(20) NOT NULL, -- pending/running/applied/failed/skipped
-    started_at      TIMESTAMPTZ,
-    completed_at    TIMESTAMPTZ,
-    rows_affected   BIGINT,
-    error_message   TEXT,
-    execution_id    UUID
+    execution_id        UUID PRIMARY KEY,
+    name                VARCHAR(200) NOT NULL,
+    data_version        BIGINT NOT NULL,
+    checksum            VARCHAR(128) NOT NULL,
+    status              VARCHAR(20) NOT NULL, -- pending/running/applied/verified/failed
+    verification_status VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending/passed/failed
+    started_at          TIMESTAMPTZ NOT NULL,
+    completed_at        TIMESTAMPTZ,
+    rows_scanned        BIGINT,
+    rows_affected       BIGINT,
+    rows_skipped        BIGINT,
+    error_message       TEXT,
+    executor_version    VARCHAR(100),
+    git_commit          VARCHAR(64),
+    initiated_by        VARCHAR(200),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_data_migration_runs_name ON data_migration_runs(name);
+
+-- Phase 2：大批量步骤断点；Phase 1 可建表但不用。
+CREATE TABLE IF NOT EXISTS data_migration_batches (
+    execution_id      UUID NOT NULL,
+    batch_no          INTEGER NOT NULL,
+    last_processed_key TEXT,
+    rows_scanned      BIGINT,
+    rows_affected     BIGINT,
+    status            VARCHAR(20) NOT NULL,
+    started_at        TIMESTAMPTZ,
+    completed_at      TIMESTAMPTZ,
+    PRIMARY KEY (execution_id, batch_no)
 );
 ```
 
 ### 2.3 完成判定（Required Set）
 
-服务启动/发布后校验的不是 `MAX(data_version) >= N`，而是：
-
 ```text
 Required Migration Set  ⊆  Successfully Applied Migration Set
-且每一步 checksum 与 definition 一致
+且每个步骤 checksum 与 definition 一致
 ```
 
-`data_version` 只用于展示水位与排序；允许人工补录、跳过步骤、跨版本部署时不会误判。
+`data_version` 只用于展示水位与排序；最大版本号不等于所有步骤成功。
+
+### 2.4 Applied ≠ Verified
+
+```text
+pending → running → applied → verifying → verified
+```
+
+- SQL 执行成功但业务验证失败：`status=applied`、`verification_status=failed`；
+- 不要因为验证失败就重跑已经成功的 SQL；
+- Phase 1 可以不实现完整状态机，但账本字段从第一天保留。
 
 ---
 
-## 3. 数据步骤合同（YAML）
+## 3. 权威关系（P0-3）
 
-执行器/校验器读取机器可读合同；Markdown 只负责人类说明与审计证据。
+| 内容 | 权威来源 |
+|---|---|
+| 迁移定义与 checksum | 发布包中的不可变 YAML |
+| DB 已登记定义 | YAML 注册后的持久化副本（`data_migration_definitions`） |
+| 当前应用需要的集合 | 当前构建声明的 Required Set |
+| 实际执行状态 | `data_migration_runs` |
+
+规则：
+
+- 启动校验比较「应用声明的 Required Set」与「DB 成功执行集合」；
+- `required_data_migrations` 只列当前版本必需的步骤，不随版本无限累积；
+- 已执行定义不可静默修改；同名不同 checksum → 拒绝；
+- 历史执行记录永久保留，不能删除或覆盖；
+- 旧版本不再要求某步骤时，只从 Required Set 移除，不删除历史记录。
+
+---
+
+## 4. 数据步骤合同（YAML）
+
+执行器/校验器读取 YAML；Markdown 负责人类说明与审计证据。
 
 ```yaml
 release: "1.0.130"
@@ -102,135 +183,158 @@ required_data_migrations:
 data_changes:
   - name: site_type_enum_3256
     data_version: 1
-    checksum: "<sha256>"
-    type: data                 # schema | data | recalc
+    type: data
+    legacy_schema_dml: true       # 位于 backend/database/migrations，由 m.Up() 执行
     migration_file: backend/database/migrations/20261209001_site_type_enum_3256.up.sql
-    depends_on: []
     execution:
-      mode: single             # single | batch (batch 属 Phase 2)
-      consistency_strategy: maintenance_window  # static_snapshot | dual_write | incremental_reconcile | maintenance_window
+      mode: schema_embedded       # schema_embedded | single | batch(Phase 2)
+      consistency_strategy: maintenance_window
+      max_expected_rows: 10000
+      max_duration_seconds: 60
+      lock_timeout_seconds: 5
+      statement_timeout_seconds: 60
+    artifact:
+      path: backend/database/migrations/20261209001_site_type_enum_3256.up.sql
+      sha256: "<artifact-sha256>"
+    executor:
+      version: "1.0.130"
+      digest: "<immutable-build-digest>"
+    checksum: "<checksum>"
+    depends_on: []
     compatibility:
-      min_app_version: "1.0.130"
-      old_app_supported: false
+      components:
+        api:
+          min_version: "1.0.130"
+          old_version_supported: false
+        worker:
+          min_version: "1.0.125"
+          old_version_supported: true
     verification:
-      - "no unknown site types"
-      - "count(direct)+count(franchise)+count(transit)=total"
+      - id: unknown_site_type_zero
+        description: "No unknown site types"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT COUNT(*) FROM sites WHERE type NOT IN ('direct','franchise','transit')"
+          expected: 0
     recovery:
-      strategy: forward_fix    # forward_fix | reverse_sql | pitr
+      data_change_strategy: forward_fix   # forward_fix | reverse_sql
       compensation_required: true
+      compensation_definition: "<SQL/step>"
 
-recalc_changes: []
+disaster_recovery:
+  required: true
+  method: pitr
+  rpo: "15m"
+  rto: "1h"
 ```
 
-### 字段要求
+### 4.1 字段要求
 
 | 字段 | 要求 |
 |---|---|
 | `name` / `data_version` | 唯一步骤名；版本单调递增 |
-| `checksum` | 定义 + 可执行工件 + 参数 + 相关配置 + 构建版本的哈希（Phase 1 至少覆盖定义与工件） |
 | `type` | `schema` / `data` / `recalc` |
-| `depends_on` | 依赖步骤；执行器按拓扑序 |
-| `execution.mode` | Phase 1 支持 `single`；`batch` 预留 |
-| `consistency_strategy` | 必须明确：源数据是否变化、是否双写、是否维护窗口 |
-| `verification` | 结构 + 数据 + 业务不变量；至少一条可执行断言 |
-| `recovery.strategy` | `forward_fix` / `reverse_sql` / `pitr`；不得留空 |
+| `legacy_schema_dml` | 位于自动迁移链的 DML 必须为 `true`，且 `mode=schema_embedded` |
+| `execution.mode` | Phase 1 支持 `schema_embedded` / `single`；`batch` 预留 |
+| `single` 限制 | 必须给 `max_expected_rows / max_duration_seconds / lock_timeout_seconds / statement_timeout_seconds`；超限即停止 |
+| `consistency_strategy` | `static_snapshot` / `dual_write` / `incremental_reconcile` / `maintenance_window` |
+| `verification` | 结构化 `id/severity/assertion{type,query,expected}`；至少一条 blocking |
+| `recovery` | 单步骤补偿策略（`forward_fix`/`reverse_sql`）；PITR 放 `disaster_recovery` |
+| `compatibility` | 按组件（api/worker/…）声明；Phase 1 文档校验，不做自动判断 |
+| `checksum` | 定义 + 工件 + 参数 + 执行器 digest 的规范化哈希（见 §4.2） |
 
-> 旧步骤一旦在生产执行，定义视为不可变；修改必须新增步骤，不能改旧 checksum 后重跑。
+### 4.2 Checksum 规范化
 
----
+1. 对 YAML 做规范化序列化（键排序、去除空白差异），**排除 `checksum` 字段自身**；
+2. 对 SQL/程序工件计算 SHA-256（`artifact.sha256`）；
+3. 对参数做规范化序列化；
+4. 对执行器不可变构建 digest 计算哈希（`executor.digest`，不要用可变 Git commit 代替）；
+5. 上述内容按固定顺序拼接后取 SHA-256，写入 `checksum`。
 
-## 4. 执行模型（Phase 1）
-
-- `schema` 迁移仍随服务启动 `m.Up()`；
-- 重数据步骤走独立 `migrate-data`/ops job：
-  1. 读 YAML 合同 + `data_migration_definitions`；
-  2. 校验 Required Set、checksum、依赖；
-  3. 获取 advisory lock（记录 `execution_id`），按拓扑序执行；
-  4. 每步 `running → applied/failed`，写 `rows_affected / error_message`；
-  5. 失败保留断点，人工修复后从该步重试（Phase 2 自动 resume）；
-- 服务启动只做 **Required Set 校验**，不执行重数据步骤；不满足时 fail-closed（或按兼容窗口降级读）；
-- Phase 1 每步尽量单事务；`batch`/checkpoint 在 Phase 2 实现。
+同名步骤 checksum 变化 → 拒绝执行，要求新增步骤或走评审。
 
 ---
 
-## 5. 回滚与恢复
+## 5. 执行与规模限制
 
-回滚必须区分三个问题：
+- `schema_embedded`：随 `m.Up()` 执行；只用于 legacy 轻量 DML；
+- `single`：独立 `migrate-data` 单事务；必须声明行数/耗时/锁/语句超时；超限停止，不继续；
+- `batch`（Phase 2）：keyset pagination + 批次断点；checkpoint 与数据同事务；
+- 执行器获取 advisory lock + `execution_id`；失败写 `failed`，人工修复后新 `execution_id` 重试；
+- 服务启动只做 Required Set 校验，不执行重数据步骤。
 
-| 情况 | 策略 |
+`rows_scanned / rows_affected / rows_skipped` 必须分别记录，不能用 `rows_affected` 代替扫描范围。
+
+---
+
+## 6. 恢复策略（P0-5）
+
+| 范围 | 策略 |
 |---|---|
-| 应用版本回滚 | 部署旧包；数据库需保持向前兼容（Expand/Contract） |
-| 数据变更补偿 | `forward_fix` 或 `reverse_sql`；财务数据用修正/调整记录，不覆盖历史 |
-| 严重数据损坏 | PITR / 快照恢复（灾难恢复，非常规回滚） |
+| 单步骤数据修正 | `data_change_strategy: forward_fix / reverse_sql` + 补偿定义 |
+| 应用版本回滚 | 部署旧包；数据库保持向前兼容（Expand/Contract） |
+| 数据库级灾难 | `disaster_recovery`：PITR / 快照；RPO/RTO；恢复演练 |
 
-R4 要求：
+`compensation_required: true` 的完成条件：
 
-- 备份完成时间、覆盖范围；
-- 目标 RPO / RTO；
-- 恢复演练记录；
-- 恢复后数据完整性检查；
-- 生产默认 forward-only；PITR 作为灾难恢复能力（基础设施要求，不在本仓库实现）。
+- 已提供补偿 SQL/步骤；
+- 已在生产快照副本验证；
+- 已明确执行权限与步骤；
+- 已验证补偿后的业务不变量。
 
 ---
 
-## 6. Expand / Contract 与兼容矩阵
-
-数据库无停机迁移按阶段编排：
+## 7. Expand / Contract 与兼容矩阵
 
 ```text
 A Expand        加新字段/表/索引，旧代码可运行
 B Compatibility 发布兼容版本（新旧读写/双写）
 C Backfill      独立 migrate-data，分批回填并追平增量
 D Cutover       切读，验证新旧结果一致
-E Contract      确认旧版本/旧任务不再依赖后，独立发布删除旧结构
+E Contract      旧版本/旧任务不再依赖后，独立发布删除旧结构
 ```
 
-Contract **不得**与新版本发布绑定；需观察周期。
-
-发布前填写兼容矩阵（模板见 `data-migration.md`）：
-
-| 组件版本 | Schema vN | Schema vN+1 | Data Step X |
-|---|---|---|---|
-| App vN | 支持 | 支持 | 不依赖 |
-| App vN+1 | 不支持 | 支持 | 必须完成 |
-| Worker vN | 支持 | 支持 | 不依赖 |
-| Worker vN+1 | 不支持 | 支持 | 必须完成 |
-
-服务启动的 fail-closed 只针对**当前程序版本声明的最低要求**，不假设未来版本全部完成。
+Contract 不得与新版本发布绑定。兼容矩阵按组件（api/worker/任务）声明；Phase 1 只做文档校验。
 
 ---
 
-## 7. 规则重算（Recalc）
+## 8. 规则重算（Recalc）
 
-- 优先读时计算；必须落地的，按 `algorithm_version` 标记；
-- 重算记录至少保留：`algorithm_version / policy_version / input_revision / calculation_run_id / calculated_at / source_reference`；
-- **禁止覆盖历史财务结果**：原结算 100 → 修正为 95 时，生成修正/调整记录，保留原始记录；
-- dry-run diff → 分批 → 幂等 → 完成标记；
-- 不可追溯历史只标 `legacy_*`（如 `legacy_underpaid`），不静默重算。
+- Recalc 是 `data_changes` 的一种 `type: recalc`，不另建 `recalc_changes`；
+- 必须携带 `algorithm_version / policy_version / input_revision / calculation_run_id / strategy`；
+- 优先读时计算；落地重算走独立 job；
+- 财务历史禁止静默覆盖：原结果 100 → 修正 95，生成修正/调整记录，保留原始记录；
+- 不可追溯历史只标 `legacy_*`。
 
 ---
 
-## 8. 静态门禁与 registry（Phase 1）
+## 9. 静态门禁与 registry（Phase 1A）
 
-### 8.1 显式 registry 为主
+### 9.1 保证范围（准确表述）
 
-所有可能修改生产数据的入口都必须登记在 YAML 合同的 `data_changes` 中：
-
-- SQL migration（DML）；
-- Go/Python/Shell 回填脚本（`migrate-*` / `*backfill*` / `*reconcile*` / `*recalc*`）；
-- 既有 `--migrate-*` flag、`scripts/migrate.sh`、`reconcile-user-cache.sh --apply`。
-
-门禁检查：
+门禁保证的是：
 
 ```text
-发现的可执行数据变更集合  ==  已登记的数据变更集合
+已知数据变更入口的发现集合  ==  Registry 登记集合
 ```
 
-SQL DML 关键词/AST 只做交叉校验，不是唯一发现手段（Go/Shell 入口无法靠 grep 覆盖）。
+- Registry 是责任登记机制；
+- 静态扫描是漏登记检测机制；
+- **不是**对所有运行时 DML 的形式化证明（Go/Shell 间接入口仍可能漏检）。
 
-### 8.2 每次发布生成 migration inventory
+### 9.2 规则
 
-即使本次没有数据迁移，也记录：
+- 有 DML：YAML 合同 + Markdown 清单必需；
+- `backend/database/migrations` 中的 DML 必须标 `legacy_schema_dml: true` 且不得重复登记为独立执行；
+- Required Set 必须有对应定义；`depends_on` 不得成环；
+- `single` 必须声明规模/耗时/锁/语句超时；
+- `verification` 必须结构化；`recovery` 与 `disaster_recovery` 分离；
+- `--warn-only` **只允许非生产试运行**；正式生产发布禁止使用。
+
+### 9.3 每次发布 inventory
+
+即使无数据迁移，也记录：
 
 ```text
 schema_changes: N
@@ -238,64 +342,74 @@ data_changes: 0
 recalc_changes: 0
 ```
 
-让发布审计知道「检查过」，而不是「没检查」。
+---
 
-### 8.3 命令
+## 10. Phase 1A / 1B / 2 / 3
 
-```bash
-bash scripts/release-data-migration-check.sh \
-  --base origin/main --head HEAD \
-  --contract docs/ops/releases/$(cat VERSION)/data-migrations.yaml
-```
+| 阶段 | 范围 | 验收 |
+|---|---|---|
+| **Phase 1A（当前）** | YAML 合同、Markdown 模板、静态门禁、发布清单、inventory | 所有数据入口可登记；明显漏登记被阻止 |
+| **Phase 1B** | `definitions/runs` DDL、YAML 注册、`migrate-data`、`execution_id`、advisory lock、Required Set 运行时校验、执行/验证记录 | 测试库完整执行一次；失败重试/checksum 不一致/历史保留可验证 |
+| **Phase 2** | batch checkpoint、自动恢复、限速、指标、PITR 演练、兼容自动检查 | 大规模回填可控 |
+| **Phase 3** | Recalc 自动审计、Release Coordinator、跨库 Saga、业务不变量自动验证 | 跨系统数据演进 |
 
-输出：`MIGRATION_FILES / SCHEMA_FILES / DML_FILES / CONTRACT / RESULT: PASS|WARN|FAIL`。
-
-- 有 DML 或登记了 `data_changes` → YAML 合同 + Markdown 清单必须存在且覆盖每个文件；
-- 仅 schema 变更 → 建议清单，可用 `--strict-schema` 强制；
-- 退出码：0 通过（含 WARN），1 失败，2 用法/基础设施错误。
+> Phase 1A 完成 ≠ 运行时能力完成。评审/发布必须区分「设计完成、静态门禁完成、运行时完成」。
 
 ---
 
-## 9. 推荐发布流程（10 阶段）
+## 11. 首个试点：site_type_enum_3256
 
-1. Release Planning：生成 YAML + Markdown 清单，确定依赖与兼容窗口；
-2. Static Validation：清单、checksum、依赖、SQL/代码入口校验；
-3. Production-like Rehearsal：生产快照副本预演；
-4. Backup & Recovery Readiness：备份/PITR/恢复点确认；
-5. Expand Deployment：部署向后兼容的 Schema + 应用；
-6. Data Migration Execution：独立执行器，记录批次/步骤；
+验收项：
+
+1. 静态发现：门禁识别该 DML；
+2. 合同登记：YAML + Markdown 完整；
+3. 预演：生产快照副本成功；
+4. 账本：唯一 `execution_id` + applied；
+5. 幂等：重复请求不重复改数据；
+6. 业务验证：未知类型 0，分类计数符合预期；
+7. 故障：连接断开不产生错误 applied；
+8. 失败重试：第一次 failed、修复后第二次 applied，两条记录都保留。
+
+---
+
+## 12. 发布流程（10 阶段）
+
+1. Release Planning：YAML + Markdown，确定依赖与兼容窗口；
+2. Static Validation：清单、checksum、依赖、入口；
+3. Production-like Rehearsal：生产快照副本；
+4. Backup & Recovery Readiness：备份/PITR/RPO/RTO；
+5. Expand Deployment：向后兼容 Schema + 应用；
+6. Data Migration Execution：独立执行器；
 7. Data Verification：结构/数据/业务不变量；
-8. Application Cutover：切换读写路径并观察；
-9. Contract Deployment：兼容窗口结束后清理旧结构；
-10. Release Closure：账本、验证结果、审计证据归档。
-
-不是每次发布都跑全部阶段，但每个阶段必须能独立判断是否需要执行。
+8. Application Cutover：切换读写并观察；
+9. Contract Deployment：兼容窗口后清理旧结构；
+10. Release Closure：账本、验证、审计归档。
 
 ---
 
-## 10. 评审决定（2026-12-11）
+## 13. 评审决定（2026-12-11 第二轮）
 
 | 问题 | 决定 |
 |---|---|
-| 数据版本粒度 | 全局 release + 每步 `data_version`；域级版本后续再引入 |
-| 执行时机 | 重数据步骤统一独立 Job；启动只校验 |
-| 回滚策略 | 生产默认 forward-only + 补偿；PITR 作为灾难恢复 |
-| 重算边界 | 读时优先；财务历史禁止静默覆盖 |
-| 跨库迁移 | 各库独立账本 + Release Coordinator（Phase 3） |
+| Phase 1 是否只做 definitions/runs | 同意；`runs` 必须 `execution_id` 主键 |
+| Required Set 唯一完成标准 | 同意；加 checksum/定义一致性/依赖完整性 |
+| Registry + 关键词交叉校验 | 同意；明确检测边界 |
+| YAML 字段 | 增加执行限制、结构化验证、Recalc 统一、组件兼容 |
+| site_type_enum_3256 试点 | 同意；先解决自动/独立执行冲突 |
+| make release 接入 | 先接静态门禁；Phase 1B 后再接 Required Set；生产禁止 warn-only |
 
 ---
 
-## 11. 非目标
+## 14. 非目标
 
-- 不替代 Issue 级 `pre-ready-check`；
-- 不自动执行生产迁移；执行仍由发布流程/Owner 决定；
-- 不引入完整 SQL Parser；Phase 1 以显式 registry + 关键词/AST 交叉校验为准；
-- 不在本仓库实现 PITR；仅定义发布检查项；
-- 不在 Phase 1 实现批次断点/跨库 Saga/域级数据版本。
+- Phase 1A 不实现 `definitions/runs` DDL / `migrate-data` / PITR；
+- 不引入完整 SQL Parser；
+- 不做域级 `data_version`；
+- 不做 Release Coordinator / 跨库 Saga。
 
 ---
 
-## 12. 模板
+## 15. 模板
 
 - 人工清单：`docs/ops/releases/_template/data-migration.md`
 - 机器合同：`docs/ops/releases/_template/data-migrations.yaml`

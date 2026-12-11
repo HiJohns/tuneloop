@@ -92,22 +92,42 @@ select 1
 MD
 cat > "$WORK/contract.yaml" <<'YAML'
 release: "test"
+release_id: "release-test"
 schema_version: 2
 required_data_migrations: ["003_data"]
 data_changes:
   - name: "003_data"
     data_version: 1
-    checksum: "abc123"
     type: data
+    legacy_schema_dml: true
     migration_file: backend/database/migrations/003_data.up.sql
+    artifact:
+      path: backend/database/migrations/003_data.up.sql
+      sha256: "abc123"
+    executor:
+      version: "test"
+      digest: "test-digest"
+    checksum: "abc123"
     depends_on: []
     execution:
-      mode: single
+      mode: schema_embedded
       consistency_strategy: maintenance_window
-    verification: ["count matching"]
+    verification:
+      - id: "count"
+        description: "count matching"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT 1"
+          expected: 1
     recovery:
-      strategy: forward_fix
-recalc_changes: []
+      data_change_strategy: forward_fix
+      compensation_required: false
+disaster_recovery:
+  required: true
+  method: pitr
+  rpo: "15m"
+  rto: "1h"
 YAML
 out="$(run_check)"; rc=$?
 [ "$rc" = "1" ] && ok "manifest missing DML file FAIL" || bad "manifest missing file rc=$rc: $out"
@@ -149,26 +169,60 @@ printf '%s\n' "$out" | grep -q 'E_DATA_CONTRACT_MISSING' && ok "reports missing 
 
 cat > "$WORK/contract.yaml" <<'YAML'
 release: "test"
+release_id: "release-test"
 schema_version: 2
 required_data_migrations: ["003_data"]
 data_changes:
   - name: "003_data"
     data_version: 1
-    checksum: "abc123"
     type: data
+    legacy_schema_dml: true
     migration_file: backend/database/migrations/003_data.up.sql
+    artifact:
+      path: backend/database/migrations/003_data.up.sql
+      sha256: "abc123"
+    executor:
+      version: "test"
+      digest: "test-digest"
+    checksum: "abc123"
     depends_on: []
     execution:
-      mode: single
+      mode: schema_embedded
       consistency_strategy: maintenance_window
-    verification: ["count matching"]
+    verification:
+      - id: "count"
+        description: "count matching"
+        severity: blocking
+        assertion:
+          type: sql_scalar
+          query: "SELECT 1"
+          expected: 1
     recovery:
-      strategy: forward_fix
-recalc_changes: []
+      data_change_strategy: forward_fix
+      compensation_required: false
+disaster_recovery:
+  required: true
+  method: pitr
+  rpo: "15m"
+  rto: "1h"
 YAML
 out="$(run_check)"; rc=$?
 [ "$rc" = "0" ] && ok "complete manifest PASS" || bad "complete manifest rc=$rc: $out"
 printf '%s\n' "$out" | grep -q 'RESULT: PASS' && ok "complete manifest RESULT PASS" || bad "complete manifest RESULT: $out"
+
+cp "$WORK/contract.yaml" "$WORK/contract.good.yaml"
+grep -v 'legacy_schema_dml: true' "$WORK/contract.good.yaml" > "$WORK/contract.yaml"
+out="$(run_check)"; rc=$?
+[ "$rc" = "1" ] && ok "legacy DML without flag FAIL" || bad "legacy flag rc=$rc: $out"
+printf '%s\n' "$out" | grep -q 'E_DATA_CONTRACT_LEGACY_FLAG_MISSING' && ok "reports legacy flag missing" || bad "missing LEGACY_FLAG: $out"
+
+cp "$WORK/contract.good.yaml" "$WORK/contract.yaml"
+sed -i 's/required_data_migrations: \["003_data"\]/required_data_migrations: ["003_data","missing_step"]/' "$WORK/contract.yaml"
+out="$(run_check)"; rc=$?
+[ "$rc" = "1" ] && ok "undefined required step FAIL" || bad "required undefined rc=$rc: $out"
+printf '%s\n' "$out" | grep -q 'E_DATA_CONTRACT_REQUIRED_NOT_DEFINED:missing_step' && ok "reports undefined required" || bad "missing REQUIRED_NOT_DEFINED: $out"
+
+cp "$WORK/contract.good.yaml" "$WORK/contract.yaml"
 
 [ "$RC" = "0" ] && echo "RESULT: PASS" || echo "RESULT: FAIL"
 exit "$RC"
