@@ -105,7 +105,12 @@ curl -s https://wx.cadenzayueqi.com/assets/<name>.js | sha256sum   vs  sha256sum
 docker exec <postgres> psql -U tuneloop_user -d tuneloop -c "SELECT version, dirty FROM schema_migrations ORDER BY version DESC LIMIT 3"
 # beaconiam：启动日志确认迁移完成
 journalctl -u beaconiam --since "5 min ago" --no-pager | grep MIGRATION
-# 明确无未执行迁移（如 tuneloop 的 --migrate-* flag 迁移要在 WorkingDirectory 下执行 + 重启服务）
+# 链外数据迁移必须通过独立 migrate-data/ops 入口执行；迁移完成后服务启动只做
+# Required Set 校验，不得通过重启服务触发数据回填。
+
+# 数据迁移静态门禁（有 DML 时必须有 YAML 合同 + Markdown 清单）
+bash scripts/release-data-migration-check.sh --base origin/main --head HEAD \
+  --contract docs/ops/releases/$(cat VERSION)/data-migrations.yaml
 ```
 
 ### 3.5 上传目录隔离（预生产/生产不得互指）
@@ -123,6 +128,30 @@ readlink /opt/tuneloop/apps/tuneloop/uploads           # → /opt/uploads
 
 ## 4. 专项验证卡（本次涉及的结构/数据迁移）
 
+### 4.0 数据迁移清单（强制）
+
+- [ ] 本次 diff 含 `backend/database/migrations/*.up.sql` 的 DML（`INSERT/UPDATE/DELETE/TRUNCATE/MERGE`）或登记了 `data_changes` → 已填写
+      `docs/ops/releases/<VERSION>/data-migration.md`（人工说明）与
+      `data-migrations.yaml`（机器合同）（模板：`docs/ops/releases/_template/`，规则：`docs/ops/release-data-migration.md`）
+- [ ] 静态门禁 PASS：
+      `bash scripts/release-data-migration-check.sh --base origin/main --head HEAD --contract docs/ops/releases/$(cat VERSION)/data-migrations.yaml`
+      （`RESULT: PASS`；`WARN` 需在发布记录说明）
+- [ ] 合同已登记 Required Set / `data_changes`（含 checksum、`data_version`、verification、recovery、`consistency_strategy`）
+- [ ] 执行边界已声明：`backend/database/migrations` 内的 DML 必须 `legacy_schema_dml: true`（由 `m.Up()` 执行，不得再由 `migrate-data` 执行）；独立数据变更必须放在 `scripts/data-migrations/` 并走 `migrate-data`
+- [ ] `single` 模式已声明 `max_expected_rows / max_duration_seconds / lock_timeout_seconds / statement_timeout_seconds`；超限必须停止
+- [ ] `verification` 为结构化 assertion（id/severity/type/query/expected）；`recovery` 与 `disaster_recovery` 分离
+- [ ] Applied Evidence 已核对：`schema_embedded` 走 `schema_migrations` + 工件身份；独立步骤走 `data_migration_runs(status=applied)`；Required Set 按两者并集校验
+- [ ] 发布顺序已选：A（迁移先于新应用）或 B（兼容版本过渡）；fail-closed 表示不进入可服务状态（退出或 readiness 不通过）
+- [ ] `status`/`verification_status` 分离：执行成功但验证失败时 `status=applied`、`verification_status=failed`，不得重跑已成功 SQL
+- [ ] `--warn-only` 仅用于非生产试运行；正式生产发布不得使用（发布入口需机器拒绝）
+- [ ] 启用门禁前已处理 main 历史债（补清单优先；allowlist 必须限定具体 migration）
+- [ ] 清单已填写「目标数据版本 / 当前数据版本 / 步进表」（每步 `data_version`、验证、回滚）
+- [ ] 链外 backfill（`--migrate-*` / `scripts/migrate.sh` / `reconcile-user-cache.sh --apply` 等）已在合同/清单列出，
+      并计划写 `data_migration_runs`（Phase 1）与 `data_migration_batches`（Phase 2）
+- [ ] 迁移前已做 `pg_dump`/快照；生产快照副本预演已记录耗时/锁/行数；PITR/RPO/RTO 已确认
+- [ ] 发布后核对 Required Set ⊆ Applied Set（checksum 一致）、`data_migration_runs` 与 `data_version` 水位；服务启动校验通过
+- [ ] 即使无数据迁移，也已生成本次 inventory（`schema_changes/data_changes=0/recalc_changes=0`）
+
 > 每次发版若含结构变化，复制本卡填入本次变更内容，预生产执行后粘贴结果到发布记录。
 
 | 项 | 预生产实况 | 生产预期 | 验证命令 |
@@ -139,7 +168,7 @@ readlink /opt/tuneloop/apps/tuneloop/uploads           # → /opt/uploads
 |------|------|
 | weapp | 上传更早归档：`make weapp-upload-prod VERSION=<旧归档>`（归档保留 ≥180 天） |
 | tuneloop / beaconiam | `./deploy.sh` 更早的 zip 包（旧包仍留在 /opt/flow/）|
-| DB 迁移 | 先确认回滚版本，需要 DDL 反向操作 → **必须先与用户确认** |
+| DB 迁移 | 先确认回滚版本，需要 DDL 反向操作 → **必须先与用户确认**；数据迁移按 `docs/ops/releases/<VERSION>/data-migration.md` 的回滚/补偿执行，迁移前已留 `pg_dump`/快照 |
 
 ## 6. 发布后 24h 观察
 
