@@ -1,0 +1,18 @@
+# build=1.0.1f9bec2a932b # commit=1f9bec2a932b9b21c6881f395d0b908fb3b59385 # dirty=false
+# FIX_REF=1f9bec2a932b9b21c6881f395d0b908fb3b59385
+# #3328 R3：连续两次提交只作废上一条人脸批次
+# R3 --- PASS: TestFaceResubmitRejectsOnlyFaceBatch3328 (0.83s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/handlers	1.375s
+# go test ./handlers -run '^TestFaceResubmitRejectsOnlyFaceBatch3328$' exit=0
+# OK R3_OLD_REG_REJECTED=1
+R3_OLD_REG_REJECTED=1
+# OK R3_OLD_REG_REASON=1
+R3_OLD_REG_REASON=1
+# OK R3_SECOND_DOC_STILL_PENDING=1
+R3_SECOND_DOC_STILL_PENDING=1
+# OK R3_PENDING_REG_COUNT=1
+R3_PENDING_REG_COUNT=1
+# OK R3_PENDING_SECOND_DOC_COUNT=1
+R3_PENDING_SECOND_DOC_COUNT=1
+RESULT: PASS

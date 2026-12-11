@@ -1,0 +1,18 @@
+# build=1.0.1f9bec2a932b # commit=1f9bec2a932b9b21c6881f395d0b908fb3b59385 # dirty=false
+# FIX_REF=1f9bec2a932b9b21c6881f395d0b908fb3b59385
+# #3328 R1：人脸提交不再驳回 second_doc pending（POST /api/user/face-capture）
+# R1 --- PASS: TestFaceSubmitKeepsSecondDocPending3328 (0.81s)
+# R1 PASS
+# R1 ok  	tuneloop-backend/handlers	1.371s
+# go test ./handlers -run '^TestFaceSubmitKeepsSecondDocPending3328$' exit=0
+# OK R1_SUBMIT_HTTP=200
+R1_SUBMIT_HTTP=200
+# OK R1_SECOND_DOC_SURVIVES=1
+R1_SECOND_DOC_SURVIVES=1
+# OK R1_SECOND_DOC_REJECT_REASON_EMPTY=1
+R1_SECOND_DOC_REJECT_REASON_EMPTY=1
+# OK R1_REG_PENDING_CREATED=1
+R1_REG_PENDING_CREATED=1
+# OK R1_PENDING_TOTAL=2
+R1_PENDING_TOTAL=2
+RESULT: PASS
