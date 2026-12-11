@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "issue": 3320,
+  "base_ref": "origin/develop",
+  "base_sha": "015fabada2ffb9a4684958bdf68349b8861e8c25",
+  "head_sha": "dbb6140e7253062551196e5f4655af8103d37d79",
+  "claimed_at": "2026-12-11T13:09:10Z",
+  "node": "node-hp-1860"
+}

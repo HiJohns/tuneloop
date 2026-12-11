@@ -110,17 +110,14 @@ func ListMerchantOrders(c *gin.Context) {
 			var buyers []models.User
 			db.Select("id, face_verified, id_photo_front, id_photo_back, id_photo_other").
 				Where("id IN ?", userIDs).Find(&buyers)
-			// 批量加载最新批次（每个用户一行，submitted_at 最新）。
-			rows := []struct {
-				UserID string
-				Status string
-			}{}
-			db.Raw(`SELECT DISTINCT ON (user_id) user_id, status FROM face_capture_batches
-				WHERE user_id IN ?
-				ORDER BY user_id, submitted_at DESC`, userIDs).Scan(&rows)
-			latestStatus := map[string]string{}
-			for _, r := range rows {
-				latestStatus[r.UserID] = r.Status
+			// 批量加载最新人脸批次（每个用户一行，submitted_at 最新）。
+			// #3314：排除 second_doc 第二证件复审批次；与单条派生共用
+			// latestFaceBatchStatuses（同一 kind 谓词），禁止内联第二份 SQL。
+			latestStatus, err := latestFaceBatchStatuses(db, userIDs)
+			if err != nil {
+				// 列表接口不因此 500，但不得静默：记录 user 数与错误后按「无批次」降级。
+				log.Printf("[merchant_order] latest face batch statuses failed (users=%d): %v", len(userIDs), err)
+				latestStatus = map[string]string{}
 			}
 			for _, b := range buyers {
 				verifyStatusMap[b.ID] = deriveIdVerifyStatusBulk(&b, latestStatus[b.ID])
