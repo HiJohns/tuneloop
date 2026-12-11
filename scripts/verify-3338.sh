@@ -115,6 +115,19 @@ STUB
     bash scripts/gate.sh --log tmp/r1-plain.log 2>tmp/r1-plain.err)"
   want R1_NONSTREAM_RAW 0 "$(printf '%s' "$plain_out" | grep -q -- '--- FAIL: TestProbe' && echo 1 || echo 0)"
 
+  # --- sub-second packages still name a slowest package (never `none`) ------
+  local sub_out sub_pkg sub_sec
+  sub_out="$(PATH="$stub_dir:$PATH" GATE_TIMEOUT=30m STUB_SEC=0.9 STUB_EXIT=0 STUB_EMIT_FAIL=0 \
+    bash scripts/gate.sh --log tmp/r1-sub.log 2>tmp/r1-sub.err)"
+  sub_pkg="$(printf '%s' "$sub_out" | sed -n 's/^SLOWEST_PKG=//p' | head -1)"
+  sub_sec="$(printf '%s' "$sub_out" | sed -n 's/^SLOWEST_PKG_SEC=//p' | head -1)"
+  if [ "$sub_pkg" = "tuneloop-backend/handlers" ] && [ "$sub_sec" = "0" ]; then
+    printf 'R1_SUBSEC_SLOWEST=1\n'
+  else
+    printf 'R1_SUBSEC_SLOWEST=0\n'
+    fail "R1_SUBSEC_SLOWEST expected=tuneloop-backend/handlers/0 actual=${sub_pkg}/${sub_sec}"
+  fi
+
   # --- tight budget (1700s vs 1800s = 94%) warns but keeps the exit code ----
   local tight_out tight_rc tight_ok tight_warn
   tight_out="$(PATH="$stub_dir:$PATH" GATE_TIMEOUT=30m STUB_SEC=1700 STUB_EXIT=0 STUB_EMIT_FAIL=0 \

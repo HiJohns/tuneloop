@@ -137,11 +137,11 @@ BUDGET_LINE="$(awk '
     sec = $3
     if (sec ~ /^[0-9]+(\.[0-9]+)?s$/) {
       sub(/s$/, "", sec)
-      v = int(sec + 0)
-      if (v > max) { max = v; pkg = $2 }
+      v = sec + 0
+      if (!found || v > max) { found = 1; max = v; pkg = $2 }
     }
   }
-  END { if (max > 0) printf "%s %d\n", pkg, max; else print "none 0" }
+  END { if (found) printf "%s %d\n", pkg, int(max); else print "none 0" }
 ' "$LOG" 2>/dev/null || true)"
 [ -n "$BUDGET_LINE" ] || BUDGET_LINE="none 0"
 read -r SLOWEST_PKG SLOWEST_PKG_SEC <<<"$BUDGET_LINE"

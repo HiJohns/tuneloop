@@ -42,11 +42,15 @@
 --command 'bash scripts/gate.sh --stream'
 ```
 
-- `--stream` 让被测命令的原始输出（含 `--- FAIL: <Test>`）同时写 stdout，波次日志得以
-  保留分诊所需的失败行；token 行（`FULL_SUITE_EXIT=` 等）不匹配包汇总行，不干扰包块切片。
+- `--stream` 让被测命令的原始输出（含 `--- FAIL: <Test>`）同时写 stdout，消费方的日志/适配器才能
+  保留分诊与基线差分所需的失败行；token 行（`FULL_SUITE_EXIT=` 等）不匹配包汇总行，不干扰包块切片。
+- **凡是解析失败行的消费方都必须带 `--stream`**：波次分诊、`pre-ready` 的 P5（`gate-run.sh` 的
+  go 适配器从命令 stdout 解析 `--- FAIL:` / `FAIL <pkg>`）都是这一类。P5 的调用口径：
+  `--full-gate-cmd 'bash scripts/gate.sh --stream'`。
 - 预算调整**只**改仓库内的 `GATE_TIMEOUT`，不在主机 cron 里重复定义。
-- 不带 `--stream` 时 `scripts/gate.sh` 的 stdout 只有 token（`--log` 收原始输出），
-  供 P5 / `batch-gate.sh` 等只读 token 的调用方使用。
+- 不带 `--stream` 时 `scripts/gate.sh` 的 stdout 只有 token（原始输出在 `--log`），
+  只适用于不需要失败行的调用方；`batch-gate.sh` 的默认命令仍是 `bash scripts/gate.sh`
+  （其末段用自身捕获的日志统计失败数，需要失败明细时同样应加 `--stream`；本单不改该脚本）。
 
 ## 4. 观测与处置
 
