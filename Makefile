@@ -174,7 +174,7 @@ init: install
 	cd backend && go run cmd/migrate/main.go
 
 # Prerelease targets
-.PHONY: prerelease clean-prerelease prebuild-pc prebuild-mobile prebuild-backend release
+.PHONY: prerelease clean-prerelease prebuild-pc prebuild-mobile prebuild-backend release release-preflight release-prod-preflight
 TIMESTAMP := $(shell date +%Y%m%d-%H%M%S)
 GIT_HASH := $(shell git rev-parse --short HEAD)
 VERSION := $(shell cat VERSION 2>/dev/null || echo "dev")
@@ -182,11 +182,31 @@ RELEASE_DIR := /opt/flow
 PKG_NAME := tuneloop-pre_$(TIMESTAMP)_$(GIT_HASH)
 RELEASE_BUILD := /tmp/release_build_$(TIMESTAMP)
 
+# Release data-change static gate (#3305): release's first prerequisite; a FAIL
+# aborts packaging and deployment. The refusal policy lives only in the wrapper
+# (D4) — this Makefile just forwards --env / --warn-only.
+RELEASE_ENV ?= prerelease
+WARN_ONLY ?= 0
+RELEASE_BASE ?= origin/main
+RELEASE_HEAD ?= HEAD
+RELEASE_GATE ?= $(CURDIR)/scripts/release-data-gate.sh
+
 clean-prerelease:
 	@echo "Cleaning build cache..."
 	rm -rf $(RELEASE_BUILD)
 
-release: clean-prerelease
+release-preflight:
+	@echo "== 发布数据变更静态门禁（#3305）env=$(RELEASE_ENV) warn_only=$(WARN_ONLY) =="
+	@bash "$(RELEASE_GATE)" --repo "$(CURDIR)" --env "$(RELEASE_ENV)" \
+	  --base "$(RELEASE_BASE)" --head "$(RELEASE_HEAD)" \
+	  $(if $(filter 1,$(WARN_ONLY)),--warn-only,)
+
+# Production promotion entry: env pinned to production (WARN_ONLY still forwarded,
+# the wrapper refuses it mechanically with E_PRODUCTION_WARN_ONLY_REFUSED).
+release-prod-preflight:
+	@$(MAKE) --no-print-directory release-preflight RELEASE_ENV=production RELEASE_GATE="$(RELEASE_GATE)"
+
+release: release-preflight clean-prerelease
 	@echo "=========================================="
 	@echo "Release v$(VERSION): $(PKG_NAME)"
 	@echo "IMPORTANT: All releases go to PRE-PROD first!"
