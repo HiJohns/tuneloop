@@ -52,7 +52,7 @@
       "actual": "R3_DOC_GATE_ENTRY=1; R3_DOC_P1=1; R3_DOC_BATCH_ROW=1; R3_DOC_P5_HINT=1; R3_DOC_OLD_P2_GONE=1; VERIFY_HIT=24; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
       "expected": "`R3_DOC_GATE_ENTRY=1`、`R3_DOC_P1=1`、`R3_DOC_BATCH_ROW=1`、`R3_DOC_P5_HINT=1`、`R3_DOC_OLD_P2_GONE=1`",
       "negative": "未写唯一入口 → 入口断言变 `0`；批次行仍指向裸全量命令 → `R3_DOC_OLD_P2_GONE` 变 `0`；未提 P5 调用方式 → 提示断言变 `0`；未提串行 → `-p` 断言变 `0`",
-      "negative_result": "未触发：AGENTS.md 唯一入口段、`-p 1`、批次行指向 `batch-gate.sh`、`--full-gate-cmd 'bash scripts/gate.sh'` 提示均在，且全仓无 `-p 2` 残留。",
+      "negative_result": "未触发：AGENTS.md 唯一入口段、串行口径、批次行指向 `scripts/batch-gate.sh`、P5 调用方式提示均在，且全仓无 `-p 2` 残留。",
       "pass": true
     },
     {
