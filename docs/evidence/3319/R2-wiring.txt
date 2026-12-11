@@ -1,0 +1,64 @@
+# build=1.0.b8112093076e # commit=b8112093076e260969744f507a998a9fa8e6a819 # dirty=false
+GENERATED_AT_HEAD=b8112093076e260969744f507a998a9fa8e6a819
+# --- node --test frontend-pc/tests/createOutcomeWiring-3319.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1796992116855 wait_ms=70
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=70
+TAP version 13
+# WIRING_RECONCILE_CALL=1
+# WIRING_REFRESH_ON_FOUND=1
+# WIRING_NOTICE_TESTID=1
+# WIRING_RECOVERY_ACTION=1
+# WIRING_CONFLICT_RECONCILE=1
+# WIRING_EDIT_PATH_UNCHANGED=1
+# WIRING_SUCCESS_PREDICATE=1
+# WIRING_OLD_FORM_RED=1
+# Subtest: real page wiring: all guards green
+ok 1 - real page wiring: all guards green
+  ---
+  duration_ms: 1.26881
+  type: 'test'
+  ...
+# Subtest: synthetic old form (only message.error, no reconcile, no notice) is rejected (WIRING_OLD_FORM_RED)
+ok 2 - synthetic old form (only message.error, no reconcile, no notice) is rejected (WIRING_OLD_FORM_RED)
+  ---
+  duration_ms: 0.38715
+  type: 'test'
+  ...
+# Subtest: synthetic util-only form (reconcile call but no notice / no recovery) is still rejected
+ok 3 - synthetic util-only form (reconcile call but no notice / no recovery) is still rejected
+  ---
+  duration_ms: 0.116902
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 45.856652
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796992116957 hold_ms=102
+WIRING_RECONCILE_CALL=1
+EXPECT:WIRING_RECONCILE_CALL=1 OK
+WIRING_REFRESH_ON_FOUND=1
+EXPECT:WIRING_REFRESH_ON_FOUND=1 OK
+WIRING_NOTICE_TESTID=1
+EXPECT:WIRING_NOTICE_TESTID=1 OK
+WIRING_RECOVERY_ACTION=1
+EXPECT:WIRING_RECOVERY_ACTION=1 OK
+WIRING_CONFLICT_RECONCILE=1
+EXPECT:WIRING_CONFLICT_RECONCILE=1 OK
+WIRING_EDIT_PATH_UNCHANGED=1
+EXPECT:WIRING_EDIT_PATH_UNCHANGED=1 OK
+WIRING_SUCCESS_PREDICATE=1
+EXPECT:WIRING_SUCCESS_PREDICATE=1 OK
+WIRING_OLD_FORM_RED=1
+EXPECT:WIRING_OLD_FORM_RED=1 OK
+VERIFY_HIT=20
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

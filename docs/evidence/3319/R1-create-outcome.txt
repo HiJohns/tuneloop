@@ -1,0 +1,102 @@
+# build=1.0.b8112093076e # commit=b8112093076e260969744f507a998a9fa8e6a819 # dirty=false
+GENERATED_AT_HEAD=b8112093076e260969744f507a998a9fa8e6a819
+# --- node --test frontend-pc/tests/createOutcome-3319.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1796992116338 wait_ms=68
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=68
+TAP version 13
+# UNIT_TRIM_MATCH=1
+# UNIT_CASE_INSENSITIVE=1
+# UNIT_NOT_FOUND=1
+# UNIT_NULL_SAFE=1
+# UNIT_AMBIGUOUS_5XX=1
+# UNIT_CREATED_NOTICE=1
+# UNIT_UNKNOWN_NOTICE=1
+# UNIT_FALLBACK_TEXT=1
+# Subtest: findCreatedMerchant: exact same-name row is returned with its id
+ok 1 - findCreatedMerchant: exact same-name row is returned with its id
+  ---
+  duration_ms: 0.788307
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: trims surrounding whitespace on both sides (UNIT_TRIM_MATCH)
+ok 2 - findCreatedMerchant: trims surrounding whitespace on both sides (UNIT_TRIM_MATCH)
+  ---
+  duration_ms: 0.671898
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: matches case-insensitively (UNIT_CASE_INSENSITIVE)
+ok 3 - findCreatedMerchant: matches case-insensitively (UNIT_CASE_INSENSITIVE)
+  ---
+  duration_ms: 0.152131
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: returns null when nothing matches (UNIT_NOT_FOUND)
+ok 4 - findCreatedMerchant: returns null when nothing matches (UNIT_NOT_FOUND)
+  ---
+  duration_ms: 0.195111
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: corrupted input never throws (UNIT_NULL_SAFE)
+ok 5 - findCreatedMerchant: corrupted input never throws (UNIT_NULL_SAFE)
+  ---
+  duration_ms: 0.176128
+  type: 'test'
+  ...
+# Subtest: isAmbiguousCreateFailure: transport TypeError / non-object is ambiguous; 5xx ambiguous, 4xx not
+ok 6 - isAmbiguousCreateFailure: transport TypeError / non-object is ambiguous; 5xx ambiguous, 4xx not
+  ---
+  duration_ms: 0.198095
+  type: 'test'
+  ...
+# Subtest: createFailureNotice: found → created notice with merchantId (UNIT_CREATED_NOTICE)
+ok 7 - createFailureNotice: found → created notice with merchantId (UNIT_CREATED_NOTICE)
+  ---
+  duration_ms: 0.214627
+  type: 'test'
+  ...
+# Subtest: createFailureNotice: reconcileFailed && ambiguous overrides text with UNKNOWN_NOTICE (UNIT_UNKNOWN_NOTICE)
+ok 8 - createFailureNotice: reconcileFailed && ambiguous overrides text with UNKNOWN_NOTICE (UNIT_UNKNOWN_NOTICE)
+  ---
+  duration_ms: 0.153418
+  type: 'test'
+  ...
+# Subtest: createFailureNotice: keeps existing text when result is known (UNIT_FALLBACK_TEXT)
+ok 9 - createFailureNotice: keeps existing text when result is known (UNIT_FALLBACK_TEXT)
+  ---
+  duration_ms: 0.401875
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 55.232769
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796992116449 hold_ms=111
+UNIT_CASES=9
+UNIT_NULL_SAFE=1
+EXPECT:UNIT_NULL_SAFE=1 OK
+UNIT_CREATED_NOTICE=1
+EXPECT:UNIT_CREATED_NOTICE=1 OK
+UNIT_UNKNOWN_NOTICE=1
+EXPECT:UNIT_UNKNOWN_NOTICE=1 OK
+UNIT_CASE_INSENSITIVE=1
+EXPECT:UNIT_CASE_INSENSITIVE=1 OK
+UNIT_TRIM_MATCH=1
+EXPECT:UNIT_TRIM_MATCH=1 OK
+UNIT_NOT_FOUND=1
+EXPECT:UNIT_NOT_FOUND=1 OK
+UNIT_FALLBACK_TEXT=1
+EXPECT:UNIT_FALLBACK_TEXT=1 OK
+UNIT_AMBIGUOUS_5XX=1
+EXPECT:UNIT_AMBIGUOUS_5XX=1 OK
+EXPECT:UNIT_CASES=9 OK
+VERIFY_HIT=20
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
