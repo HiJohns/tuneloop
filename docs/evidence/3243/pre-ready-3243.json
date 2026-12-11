@@ -1,16 +1,16 @@
 {
   "issue": 3243,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3243/tmp/pre-ready-3243.7QOMRY/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3243/tmp/pre-ready-3243.vhMo8Z/plan.md",
   "plan_sha256": "fab92e4719263adaeeb2a80114bd86d00e9079720150fdcf4e58383144b63763",
-  "config_sha": "63dc00f97b295406ff554f69565b2441e84cade1",
+  "config_sha": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
   "provenance": {
-    "build": "1.0.ec49f97edb08",
-    "commit": "ec49f97edb089522639872baf3fb331b2958e17d",
+    "build": "1.0.1bba7faa25d6",
+    "commit": "1bba7faa25d6d5ded0b0cfb6fd1a904a25c1726a",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3243.md",
-  "timestamp": "20261211-074513",
+  "summary": "tmp/fix-summary-3243.md",
+  "timestamp": "20261211-150306",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=63dc00f97b295406ff554f69565b2441e84cade1"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac"
     },
     {
       "id": "P15",
@@ -115,7 +115,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3243; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3243"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3243; worktree guard: PASS isolated worktree=/home/coder/worktrees/tuneloop/wt-3243"
     },
     {
       "id": "P13",
