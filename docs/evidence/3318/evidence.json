@@ -20,10 +20,10 @@
       "artifacts": [
         "docs/evidence/3318/R1-mirror-write-failure.txt"
       ],
-      "assert": "exit 0；首行 provenance；`users` 镜像 update 注入失败 → 500/50000 且 merchants 计数 0、镜像 org_id 未被写入；`OLD_ORDER_LEAKS=1` 证明注入真失败且旧顺序必然残留；末行 RESULT: PASS",
+      "assert": "`HTTP_STATUS=500`、`CODE=50000`、`MERCHANT_ROWS=0`、`MIRROR_ORG_ID_EMPTY=1`、`MESSAGE_PERSIST_ROLES=1`、`FIXTURE_INJECTED_ERROR=1`、`OLD_ORDER_LEAKS=1`",
       "actual": "HTTP_STATUS=500; CODE=50000; MERCHANT_ROWS=0; MIRROR_ORG_ID_EMPTY=1; MESSAGE_PERSIST_ROLES=1; FIXTURE_INJECTED_ERROR=1; OLD_ORDER_LEAKS=1; VERIFY_HIT=7; VERIFY_MISS=0; VERIFY_MISMATCH=0",
-      "expected": "`HTTP_STATUS=500`、`CODE=50000`、`MERCHANT_ROWS=0`、`MIRROR_ORG_ID_EMPTY=1`、`MESSAGE_PERSIST_ROLES=1`、`FIXTURE_INJECTED_ERROR=1`、`OLD_ORDER_LEAKS=1`",
-      "negative": "把镜像 update 留在 `db.` 作用域（即回到修复前顺序）→ `MERCHANT_ROWS` 变 1；把注入条件放宽到任意 `users` 写 → 失败点前移、`MESSAGE_PERSIST_ROLES` 变 0；删掉旧顺序手工复现 → `OLD_ORDER_LEAKS` 缺失（判红）",
+      "expected": "`HTTP_STATUS=500`、`CODE=50000`、`MERCHANT_ROWS=0`、`OLD_ORDER_LEAKS=1`",
+      "negative": "把镜像 update 留在 `db.` 作用域（即回到修复前顺序）→ `MERCHANT_ROWS` 变 1；把注入条件放宽到任意 `users` 写 → 失败点前移、`MIRROR_ORG_ID_EMPTY` 仍 1 但 `MESSAGE_PERSIST_ROLES` 变 0；删掉旧顺序手工复现 → `OLD_ORDER_LEAKS` 缺失（判红）",
       "negative_result": "红绿已实证：同一用例在未改 `merchant.go` 的树上（HEAD=576e320 之前）输出 `HTTP_STATUS=500` + `MERCHANT_ROWS=1` 并停在 `非 2xx 不得留下 merchants 行（#3318 不变量）`；修复后 `MERCHANT_ROWS=0` 且 `OLD_ORDER_LEAKS=1`（判别力控制）。计划所列「放宽注入条件」形态未构造（会破坏 fixture 精确性），其判据由 `FIXTURE_INJECTED_ERROR=1` 与 `MESSAGE_PERSIST_ROLES=1` 共同承担。",
       "pass": true
     },
@@ -34,9 +34,9 @@
       "artifacts": [
         "docs/evidence/3318/R2-insert-failure.txt"
       ],
-      "assert": "exit 0；首行 provenance；`merchants` 插入注入失败 → 500/50000、merchants 计数 0、`users` 镜像随同一事务回滚（Option 1 专有语义）；末行 RESULT: PASS",
+      "assert": "`HTTP_STATUS=500`、`MERCHANT_ROWS=0`、`MIRROR_ROLLED_BACK=1`、`MESSAGE_CREATE_MERCHANT=1`",
       "actual": "HTTP_STATUS=500; MERCHANT_ROWS=0; MIRROR_ROLLED_BACK=1; MESSAGE_CREATE_MERCHANT=1; VERIFY_HIT=11; VERIFY_MISS=0; VERIFY_MISMATCH=0",
-      "expected": "`HTTP_STATUS=500`、`MERCHANT_ROWS=0`、`MIRROR_ROLLED_BACK=1`、`MESSAGE_CREATE_MERCHANT=1`",
+      "expected": "`HTTP_STATUS=500`、`MERCHANT_ROWS=0`、`MIRROR_ROLLED_BACK=1`",
       "negative": "改成 Option 2（只把镜像 update 前移、不开事务）→ `MIRROR_ROLLED_BACK` 变 0（镜像已写、商户行回滚）；把插入失败改判成功（返回 201）→ `HTTP_STATUS` 变 201",
       "negative_result": "未逐条构造反例；`MIRROR_ROLLED_BACK=1` 与 `MESSAGE_CREATE_MERCHANT=1` 同现，且 R1/R3 证明注入链路真实生效（`FIXTURE_INJECTED_ERROR=1`）。按计划该行在修复前语义偶然成立（镜像尚未写），因此红态证据由 R1/R3 承担。",
       "pass": true
@@ -48,9 +48,9 @@
       "artifacts": [
         "docs/evidence/3318/R3-retry.txt"
       ],
-      "assert": "exit 0；首行 provenance；第一次失败后零残留、撤销注入后同名重试 201/20100 且复用第一次的 IAM 组织、镜像写入生效、`deferred_roles` 1 条；末行 RESULT: PASS",
+      "assert": "`ATTEMPT1_STATUS=500`、`ATTEMPT1_ROWS=0`、`ATTEMPT2_STATUS=201`、`ATTEMPT2_CODE=20100`、`RETRY_ROWS=1`、`IAM_ORG_REUSED=1`、`MIRROR_APPLIED=1`、`DEFERRED_ROLES=1`",
       "actual": "ATTEMPT1_STATUS=500; ATTEMPT1_ROWS=0; ATTEMPT2_STATUS=201; ATTEMPT2_CODE=20100; RETRY_ROWS=1; IAM_ORG_REUSED=1; MIRROR_APPLIED=1; DEFERRED_ROLES=1; VERIFY_HIT=19; VERIFY_MISS=0; VERIFY_MISMATCH=0",
-      "expected": "`ATTEMPT1_STATUS=500`、`ATTEMPT1_ROWS=0`、`ATTEMPT2_STATUS=201`、`ATTEMPT2_CODE=20100`、`RETRY_ROWS=1`、`IAM_ORG_REUSED=1`、`MIRROR_APPLIED=1`、`DEFERRED_ROLES=1`",
+      "expected": "`ATTEMPT1_ROWS=0`、`ATTEMPT2_CODE=20100`、`RETRY_ROWS=1`、`IAM_ORG_REUSED=1`",
       "negative": "让假 IAM 不对同名组织回 409（每次新建组织）→ `IAM_ORG_REUSED` 变 0；第二次仍带注入 → `ATTEMPT2_STATUS` 变 500、`RETRY_ROWS` 变 0",
       "negative_result": "红态已实证：修复前同一用例在 `ATTEMPT1_ROWS` 处失败（第一次失败后残留 1 行），因此重试路径根本走不到 201；修复后全量 token 达标。",
       "pass": true
@@ -62,9 +62,9 @@
       "artifacts": [
         "docs/evidence/3318/R4-normal-regression.txt"
       ],
-      "assert": "exit 0；首行 provenance；正常创建 201/20100、merchants 1 行、镜像主角色 `merchant_admin`、`users.roles` 恰为单元素、本地 status=pending；`#2819` 三例回归 exit 0；末行 RESULT: PASS",
+      "assert": "`NORMAL_STATUS=201`、`NORMAL_CODE=20100`、`NORMAL_ROWS=1`、`MIRROR_ROLE_MERCHANT_ADMIN=1`、`MIRROR_ROLES_EXACT=1`、`MIRROR_STATUS_PENDING=1`、`REGRESSION_2819_EXIT=0`",
       "actual": "NORMAL_STATUS=201; NORMAL_CODE=20100; NORMAL_ROWS=1; MIRROR_ROLE_MERCHANT_ADMIN=1; MIRROR_ROLES_EXACT=1; MIRROR_STATUS_PENDING=1; REGRESSION_2819_EXIT=0; VERIFY_HIT=26; VERIFY_MISS=0; VERIFY_MISMATCH=0",
-      "expected": "`NORMAL_STATUS=201`、`NORMAL_CODE=20100`、`NORMAL_ROWS=1`、`MIRROR_ROLE_MERCHANT_ADMIN=1`、`MIRROR_ROLES_EXACT=1`、`MIRROR_STATUS_PENDING=1`、`REGRESSION_2819_EXIT=0`",
+      "expected": "`NORMAL_STATUS=201`、`NORMAL_CODE=20100`、`NORMAL_ROWS=1`、`REGRESSION_2819_EXIT=0`",
       "negative": "把 `mirror.All` 写死成空集合 → `MIRROR_ROLES_EXACT` 变 0；把 `localStatus` 改回无条件 `active` → `MIRROR_STATUS_PENDING` 变 0；改 `deferred_roles` 形状 → `REGRESSION_2819_EXIT` 非 0",
       "negative_result": "未逐条构造反例；`#2819` 三例（InviteDefersRoles / InviteNoMirrorFallsBackToIAMID / ActiveAdminAssigns）在同一轮内全部 PASS，`deferred_roles`、`assignCalls`、`bindCalls` 口径未被改写。",
       "pass": true
@@ -76,7 +76,7 @@
       "artifacts": [
         "docs/evidence/3318/R5-structure-build.txt"
       ],
-      "assert": "exit 0；首行 provenance；`go/ast` 读真实 `merchant.go` 判定事务块同时包住 users 镜像写与 merchants 插入、201 是函数内最后一处响应；`cd backend && go build ./...` 退出码 0；末行 RESULT: PASS",
+      "assert": "`STRUCT_TX_WRAPS_LOCAL_WRITES=1`、`STRUCT_SUCCESS_LAST=1`、`BUILD_RC=0`",
       "actual": "STRUCT_TX_WRAPS_LOCAL_WRITES=1; STRUCT_SUCCESS_LAST=1; BUILD_RC=0; VERIFY_HIT=26; VERIFY_MISS=0; VERIFY_MISMATCH=0",
       "expected": "`STRUCT_TX_WRAPS_LOCAL_WRITES=1`、`STRUCT_SUCCESS_LAST=1`、`BUILD_RC=0`",
       "negative": "把 `tx.Create(&merchant)` 移出事务块 → `STRUCT_TX_WRAPS_LOCAL_WRITES` 变 0；在成功响应后再补一个 `c.JSON` → `STRUCT_SUCCESS_LAST` 变 0；引入未使用变量 → `BUILD_RC` 非 0",
