@@ -1,0 +1,14 @@
+# build=1.0.3df4ea454eba # commit=3df4ea454ebac4e7bccf9d5fa8ad266c46fc87e5 # dirty=false
+tracker=https://github.com/HiJohns/tuneloop#3303
+subtask_line=1 freeze_sha_linked=1 premature_checked=0
+--- subtask line ---
+- [ ] #3304 Phase 1A：冻结设计并合入 develop（冻结 6a0385cb8，集成分支 issue-3304）
+R7_SUBTASK_LINE=1
+R7_FREEZE_SHA_LINKED=1
+R7_PREMATURE_CHECKED=0
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
