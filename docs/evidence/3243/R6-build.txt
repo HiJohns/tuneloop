@@ -1,5 +1,5 @@
-# build=1.0.ec49f97edb08 # commit=ec49f97edb089522639872baf3fb331b2958e17d # dirty=false
-# tree=ec49f97edb089522639872baf3fb331b2958e17d
+# build=1.0.1bba7faa25d6 # commit=1bba7faa25d6d5ded0b0cfb6fd1a904a25c1726a # dirty=false
+# tree=1a8d6dfa3837e37259f3e20f9202965d4475daba
 GO_BUILD_EXIT=0
 R6_OK=1
 VERIFY_HIT=24
