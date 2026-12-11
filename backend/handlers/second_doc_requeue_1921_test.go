@@ -49,9 +49,9 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 		Kind: "second_doc", SubmittedAt: time.Now(), CreatedAt: time.Now(),
 	}).Error)
 
-	// Case C: second doc uploaded, registration batch pending → skip.
-	// uq_face_capture_batches_user_pending 只允许 1 个 pending（不分 kind）；
-	// 待 registration 审结后由 approve 路径补建 second_doc（#2435 R4）。
+	// Case C: second doc uploaded, registration (face) batch pending → requeued.
+	// #3328: 唯一不变式放宽为「每 (user_id, kind) 至多一个 pending」，
+	// 人脸 pending 不再阻塞 second_doc 批次（旧口径「全局 1 个 pending」已翻转）。
 	inReviewUser := models.User{
 		ID: uuid.New().String(), IAMSub: uuid.New().String(),
 		TenantID: uuid.New().String(), OrgID: uuid.New().String(),
@@ -114,19 +114,19 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 		Kind: "registration", SubmittedAt: time.Now().Add(-time.Hour), CreatedAt: time.Now().Add(-time.Hour),
 	}).Error)
 
-	// Dry run: cases A/E/G are candidates; C is blocked by its pending registration batch
+	// Dry run: cases A/C/E/G are candidates (#3328: C 不再被人脸 pending 阻塞).
 	count, err := RequeueSecondDocBatches(true)
 	require.NoError(t, err)
-	assert.Equal(t, 3, count)
+	assert.Equal(t, 4, count)
 	var total int64
 	db.Model(&models.FaceCaptureBatch{}).Where("kind = ? AND status = ?", "second_doc", "pending").Count(&total)
 	assert.Equal(t, int64(1), total, "dry run must not create batches")
 
-	// Real run: batches created for A/E/G only
+	// Real run: batches created for A/C/E/G only
 	count, err = RequeueSecondDocBatches(false)
 	require.NoError(t, err)
-	assert.Equal(t, 3, count)
-	for _, uid := range []string{approvedUser.ID, rejectedUser.ID, typedUnverifiedUser.ID} {
+	assert.Equal(t, 4, count)
+	for _, uid := range []string{approvedUser.ID, inReviewUser.ID, rejectedUser.ID, typedUnverifiedUser.ID} {
 		var n int64
 		require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 			Where("user_id = ? AND kind = ? AND status = ?", uid, "second_doc", "pending").Count(&n).Error)
@@ -135,7 +135,7 @@ func TestRequeueSecondDocBatches(t *testing.T) {
 	var blockedPending int64
 	require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND kind = ?", inReviewUser.ID, "second_doc").Count(&blockedPending).Error)
-	assert.Zero(t, blockedPending, "pending registration batch must not trigger a second pending batch")
+	assert.EqualValues(t, 1, blockedPending, "#3328: 人脸 pending 不再阻塞 second_doc 批次")
 
 	// Idempotency: second run is a no-op
 	count, err = RequeueSecondDocBatches(false)
@@ -175,11 +175,12 @@ func TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435(t *testing.T) {
 
 	count, err := RequeueSecondDocBatches(true)
 	require.NoError(t, err)
-	assert.Equal(t, 1, count, "dry-run only sees the active user")
+	// #3328：pendingReg（人脸批次在审）不再被全局 pending 阻塞 → active + pendingReg 两人。
+	assert.Equal(t, 2, count, "dry-run sees active users with no open second_doc batch")
 
 	count, err = RequeueSecondDocBatches(false)
 	require.NoError(t, err)
-	assert.Equal(t, 1, count)
+	assert.Equal(t, 2, count)
 
 	for _, tc := range []struct {
 		uid  string
@@ -188,7 +189,9 @@ func TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435(t *testing.T) {
 		{active.ID, 1},
 		{inactive.ID, 0},
 		{deleted.ID, 0},
-		{pendingReg.ID, 0},
+		// #3328：唯一不变式是「每 (user_id, kind) 至多一个 pending」——人脸批次在审
+		// 不再阻塞 second_doc 批次（旧断言 0 已随全局 pending 检查一起翻转）。
+		{pendingReg.ID, 1},
 	} {
 		var n int64
 		require.NoError(t, db.Model(&models.FaceCaptureBatch{}).
