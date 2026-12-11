@@ -12,11 +12,15 @@
 #
 # 产物：docs/evidence/batch/<id>/full-gate.txt（首行 provenance）
 # 输出：可直接粘贴进计划的 `### Batch Gate Reference` 块
+#
+# #3315：默认命令委托给 `scripts/gate.sh`（全量唯一入口，固定包串行 `-p 1`）。
+# 并行度只在 gate.sh 里定义一次；此处不得再写 `-p`，否则又会出现两套口径
+# （共享 run 库的 handlers 与 services/database 并行会 FORCE 断开对方连接）。
 set -uo pipefail
 
 BATCH=""
-CMD='cd backend && go build ./... && go test ./... -count=1 -timeout 20m -p 2'
-TIMEOUT="20m"
+CMD='bash scripts/gate.sh'
+TIMEOUT="45m"
 BASELINE=""
 DRY=0
 
@@ -62,13 +66,10 @@ timeout "$TIMEOUT" bash -c "$CMD" >"$LOG" 2>&1
 RC=$?
 DUR=$(( $(date +%s) - START ))
 
-FLAKY=""
-if [ "$RC" != "0" ]; then
-  FLAKY=$(rerun_flaky "$LOG" | sort -u)
-fi
-
 # Flaky guard: rerun failing packages once in isolation; tests that pass there are
 # recorded as FLAKY_TESTS and excluded from NEW failures (never silently ignored).
+# #3315: 定义必须出现在调用之前 —— 调用写在定义之前时 bash 报
+# `rerun_flaky: command not found`，FLAKY 恒为空，守卫会静默失效。
 rerun_flaky() { # logfile -> echoes "TEST:name" tokens that pass on rerun
   local log="$1"
   local pkgs
@@ -83,6 +84,11 @@ rerun_flaky() { # logfile -> echoes "TEST:name" tokens that pass on rerun
     done
   done
 }
+
+FLAKY=""
+if [ "$RC" != "0" ]; then
+  FLAKY=$(rerun_flaky "$LOG" | sort -u)
+fi
 
 fail_set() {
   {
