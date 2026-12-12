@@ -1,11 +1,11 @@
-# build=1.0.e9a43461c079 # commit=e9a43461c07947eb7213d790c7a77c7da29b0670 # dirty=false
+# build=1.0.a88b4bc6cff5 # commit=a88b4bc6cff5b2cb1dc0858661806eee52dcdb41 # dirty=false
 NODE_TEST_EXIT=0
 STAFF_KIND_SELECT=1
 STAFF_PAYLOAD_UTIL=1
 STAFF_HARDCODED_KIND=0
 STAFF_NAIVE_OLD_FORM_RED=1
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf at_ms=1797024724405 wait_ms=1045
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf wait_ms=1045
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b at_ms=1797036089180 wait_ms=205185
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b wait_ms=205185
 TAP version 13
 # STAFF_KIND_SELECT=1
 # STAFF_PAYLOAD_UTIL=1
@@ -14,25 +14,25 @@ TAP version 13
 # Subtest: 撞库确认框挂且只挂一个邀请身份下拉
 ok 1 - 撞库确认框挂且只挂一个邀请身份下拉
   ---
-  duration_ms: 12.787018
+  duration_ms: 8.214026
   type: 'test'
   ...
 # Subtest: 撞库确认框提交经 buildMerchantInvitePayload 且无硬编码 kind
 ok 2 - 撞库确认框提交经 buildMerchantInvitePayload 且无硬编码 kind
   ---
-  duration_ms: 1.441855
+  duration_ms: 0.526677
   type: 'test'
   ...
 # Subtest: 创建类型（\#2934 收口）保持不变，本单只改邀请身份
 ok 3 - 创建类型（\#2934 收口）保持不变，本单只改邀请身份
   ---
-  duration_ms: 0.494085
+  duration_ms: 1.541798
   type: 'test'
   ...
 # Subtest: 旧形态（无下拉 + 硬编码 kind）被同一守卫判红
 ok 4 - 旧形态（无下拉 + 硬编码 kind）被同一守卫判红
   ---
-  duration_ms: 12.657145
+  duration_ms: 1.995422
   type: 'test'
   ...
 1..4
@@ -43,8 +43,8 @@ ok 4 - 旧形态（无下拉 + 硬编码 kind）被同一守卫判红
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 475.365834
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797024725286 hold_ms=881
+# duration_ms 185.695047
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797036089611 hold_ms=431
 ---
 VERIFY_HIT=49
 VERIFY_MISS=0

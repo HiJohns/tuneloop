@@ -1,17 +1,17 @@
-# build=1.0.e9a43461c079 # commit=e9a43461c07947eb7213d790c7a77c7da29b0670 # dirty=false
+# build=1.0.a88b4bc6cff5 # commit=a88b4bc6cff5b2cb1dc0858661806eee52dcdb41 # dirty=false
 ESLINT_EXIT=0
 ESLINT_ERRORS=0
 BUILD_EXIT=0
 ## eslint (src/utils/inviteKind.js src/components/InviteKindSelect.jsx src/pages/DirectMemberManagement.jsx src/pages/StaffManagement.jsx src/components/MerchantMemberManagement.jsx src/components/CreateTechnicianModal.jsx)
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf at_ms=1797024738455 wait_ms=325
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf wait_ms=325
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b at_ms=1797036141833 wait_ms=16228
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b wait_ms=16228
 
-/home/coder/worktrees/tuneloop/wt-3276/frontend-pc/src/components/MerchantMemberManagement.jsx
+/tmp/opencode/tuneloop/verify-3276/frontend-pc/src/components/MerchantMemberManagement.jsx
    85:7   warning  'fetchMembers' was used before it was defined                                                                    no-use-before-define
    87:6   warning  React Hook useEffect has a missing dependency: 'fetchMembers'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
   367:27  warning  'bindExistingUser' was used before it was defined                                                                no-use-before-define
 
-/home/coder/worktrees/tuneloop/wt-3276/frontend-pc/src/pages/StaffManagement.jsx
+/tmp/opencode/tuneloop/verify-3276/frontend-pc/src/pages/StaffManagement.jsx
   122:5  warning  'fetchStaffList' was used before it was defined                                                                                                                                                                                              no-use-before-define
   123:5  warning  'fetchSiteTree' was used before it was defined                                                                                                                                                                                               no-use-before-define
   128:6  warning  React Hook useEffect has a missing dependency: 'fetchStaffList'. Either include it or remove the dependency array                                                                                                                            react-hooks/exhaustive-deps
@@ -21,7 +21,7 @@ BUILD_EXIT=0
 
 ✖ 9 problems (0 errors, 9 warnings)
 
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797024745973 hold_ms=7518
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797036146903 hold_ms=5070
 ## npm run build
 > vite build
 
@@ -41,8 +41,8 @@ dist/assets/index-CCKj__XD.js   2,670.37 kB │ gzip: 825.68 kB
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 1m 5s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797024813807 hold_ms=67078
+✓ built in 36.21s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797036189640 hold_ms=38355
 ---
 VERIFY_HIT=49
 VERIFY_MISS=0

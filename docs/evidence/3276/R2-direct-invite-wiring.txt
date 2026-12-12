@@ -1,4 +1,4 @@
-# build=1.0.e9a43461c079 # commit=e9a43461c07947eb7213d790c7a77c7da29b0670 # dirty=false
+# build=1.0.a88b4bc6cff5 # commit=a88b4bc6cff5b2cb1dc0858661806eee52dcdb41 # dirty=false
 NODE_TEST_EXIT=0
 DIRECT_KIND_SELECT=1
 DIRECT_DEFAULT_KIND=1
@@ -6,8 +6,8 @@ DIRECT_PAYLOAD_UTIL=1
 DIRECT_HARDCODED_KIND=0
 DIRECT_PLATFORM_NO_KIND=1
 DIRECT_NAIVE_OLD_FORM_RED=1
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf at_ms=1797024713558 wait_ms=314
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-365fd1bf wait_ms=314
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b at_ms=1797035062907 wait_ms=1414188
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b wait_ms=1414188
 TAP version 13
 # DIRECT_KIND_SELECT=1
 # DIRECT_DEFAULT_KIND=1
@@ -18,31 +18,31 @@ TAP version 13
 # Subtest: 邀请弹窗只挂一个 InviteKindSelect
 ok 1 - 邀请弹窗只挂一个 InviteKindSelect
   ---
-  duration_ms: 5.484421
+  duration_ms: 6.155051
   type: 'test'
   ...
 # Subtest: 打开弹窗时身份复位为缺省
 ok 2 - 打开弹窗时身份复位为缺省
   ---
-  duration_ms: 1.472406
+  duration_ms: 0.483085
   type: 'test'
   ...
 # Subtest: 商户分支提交经 buildMerchantInvitePayload 且无硬编码 kind
 ok 3 - 商户分支提交经 buildMerchantInvitePayload 且无硬编码 kind
   ---
-  duration_ms: 0.740844
+  duration_ms: 2.984823
   type: 'test'
   ...
 # Subtest: 平台邀请分支不带 kind
 ok 4 - 平台邀请分支不带 kind
   ---
-  duration_ms: 0.519266
+  duration_ms: 0.431373
   type: 'test'
   ...
 # Subtest: 旧形态（硬编码 kind + 无下拉）被同一守卫判红
 ok 5 - 旧形态（硬编码 kind + 无下拉）被同一守卫判红
   ---
-  duration_ms: 7.090491
+  duration_ms: 0.889158
   type: 'test'
   ...
 1..5
@@ -53,8 +53,8 @@ ok 5 - 旧形态（硬编码 kind + 无下拉）被同一守卫判红
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 255.752746
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797024714426 hold_ms=868
+# duration_ms 240.800723
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797035064151 hold_ms=1244
 ---
 VERIFY_HIT=49
 VERIFY_MISS=0
