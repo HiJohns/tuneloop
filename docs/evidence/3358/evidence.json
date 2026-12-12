@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3358,
-  "build": "1.0.158cc9480eb3",
-  "commit": "158cc9480eb30aa684e2eac53021115b6cb34d19",
+  "build": "1.0.9615a317cd29",
+  "commit": "9615a317cd29d999094bad6f4694d56bae9bae86",
   "dirty": false,
   "checks_applied": [
     "light-heavy.md",
@@ -51,7 +51,7 @@
       "actual": "R3_PASS_COUNT=12 R3_SKIP_COUNT=0 R3_FAIL_COUNT=0 R3_RUN_EXIT=0 R3_DELETED_FILES=0 R3_PLACEHOLDER_SKIPS=0",
       "expected": "`R3_PASS_COUNT=12`、`R3_SKIP_COUNT=0`、`R3_FAIL_COUNT=0`、`R3_RUN_EXIT=0`、`R3_DELETED_FILES=0`、`R3_PLACEHOLDER_SKIPS=0`",
       "negative": "任一用例回退为 `t.Skip` → `R3_SKIP_COUNT` 非 0、`R3_PASS_COUNT` 小于 12；`hasRequiredTables` 未删 → `R3_PLACEHOLDER_SKIPS` 非 0",
-      "negative_result": "负例未触发：0 SKIP / 0 FAIL；两处占位 E2E 文件已不存在（R3_DELETED_FILES=0）。",
+      "negative_result": "负例未触发：0 SKIP / 0 FAIL；两处占位 E2E 文件已不存在（R3_DELETED_FILES=0）；IAM stub 计数断言已生效（成功例断言 unbind 恰好 1 次）。",
       "pass": true
     },
     {
@@ -76,10 +76,10 @@
         "docs/evidence/3358/R5-gate.txt"
       ],
       "assert": "exit 0；首行 provenance；HEAD 与 `origin/develop` 两次 `gate-run.sh` 的结果存在性、失败集差分、新 panic 计数、前/后 wall clock；末行 `RESULT: PASS`",
-      "actual": "R5_NEW_FAILURES=0 R5_NEW_PANICS=0 R5_HEAD_RESULT_PRESENT=1 R5_BASELINE_RESULT_PRESENT=1",
+      "actual": "R5_NEW_FAILURES=0 R5_NEW_PANICS=0 R5_HEAD_RESULT_PRESENT=1 R5_BASELINE_RESULT_PRESENT=1 R5_HEAD_FAIL_COUNT=13 R5_BASE_FAIL_COUNT=13 R5_FAILSET_FAILCLOSED=0 R5_BASELINE_SEC=164 R5_AFTER_SEC=168 R5_BEFORE_SEC=925",
       "expected": "`R5_NEW_FAILURES=0`、`R5_NEW_PANICS=0`、`R5_HEAD_RESULT_PRESENT=1`、`R5_BASELINE_RESULT_PRESENT=1`、`R5_AFTER_SEC=<n>`、`R5_BEFORE_SEC=<n>`",
       "negative": "删除非 skip 用例导致回归 → `R5_NEW_FAILURES` 非 0；baseline worktree 不可建 → `R5_BASELINE_RESULT_PRESENT` 变成 0 且 exit 非 0",
-      "negative_result": "负例未触发：HEAD 相对 baseline 无新增失败、无 panic，且两侧结果均落盘。",
+      "negative_result": "负例未触发：HEAD 与 baseline 失败集完全相同（13=13，NEW_FAILURES=0，两侧排序失败清单 sha256 相同）；红跑无失败行时 fail-closed 分支判红（R5_FAILSET_FAILCLOSED=1），不会把空集差分当成 0。",
       "pass": true
     },
     {
@@ -90,10 +90,10 @@
         "docs/evidence/3358/R6-retirement-doc.txt"
       ],
       "assert": "exit 0；首行 provenance；文档 34 行分类/5 域/5 复现命令/三态计数/去重与 integration 标记/墙钟一致性/退役后用例数；末行 `RESULT: PASS`",
-      "actual": "R6_DOC_ROWS=34 R6_DOMAINS=5 R6_REPRO_CMDS=5 R6_RETIRE=10 R6_REWRITE=5 R6_KEEP=19 R6_DEDUP_METHOD=1 R6_INTEGRATION_DECISION=1 R6_BEFORE_SEC=925 R6_AFTER_SEC_MATCH=1 R6_TEST_FILES=424 R6_TESTS=1431",
+      "actual": "R6_AFTER_DOC=168 R6_NEG_TAMPER_PERFORMED=1 R6_NEG_TAMPER_MATCH=0 R6_SAME_HOST_BASELINE_MATCH=1 R6_DOC_ROWS=34 R6_DOMAINS=5 R6_REPRO_CMDS=5 R6_RETIRE=10 R6_REWRITE=5 R6_KEEP=19 R6_DEDUP_METHOD=1 R6_INTEGRATION_DECISION=1 R6_BEFORE_SEC=925 R6_AFTER_SEC_MATCH=1 R6_TEST_FILES=424 R6_TESTS=1431",
       "expected": "`R6_DOC_ROWS=34`、`R6_DOMAINS=5`、`R6_REPRO_CMDS=5`、`R6_RETIRE=10`、`R6_REWRITE=5`、`R6_KEEP=19`、`R6_DEDUP_METHOD=1`、`R6_INTEGRATION_DECISION=1`、`R6_BEFORE_SEC=925`、`R6_AFTER_SEC_MATCH=1`、`R6_TEST_FILES=424`、`R6_TESTS=1431`",
       "negative": "文档漏域/漏行 → `R6_DOMAINS` 或 `R6_DOC_ROWS` 变小；AFTER 与 R5 不一致 → `R6_AFTER_SEC_MATCH` 变成 0；顺手新增一个 `func Test` → `R6_TESTS` 非 1431",
-      "negative_result": "负例未触发：34 行/5 域/5 复现命令齐全，AFTER 绑定 R5 实测值（无数字漂移）。",
+      "negative_result": "负例已执行：把文档 AFTER 篡改为 1689 后同一比较被拒绝（R6_NEG_TAMPER_PERFORMED=1、R6_NEG_TAMPER_MATCH=0）；AFTER=168 与 R5 实测一致，同机 baseline 164 与 R5 一致。",
       "pass": true
     }
   ]
