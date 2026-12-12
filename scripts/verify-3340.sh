@@ -514,8 +514,7 @@ run_r4() {
 
   # 失败集合差分口径 + IAM follow-up 单号（中英各一份）。
   local iam_num
-  iam_num="$( { grep -E '^IAM_GAP_ISSUE: HiJohns/tuneloop#[0-9]+' "$DOC_ZH" || true; } \
-    | head -1 | grep -oE '[0-9]+$')"
+  iam_num="$(grep -oE 'IAM_GAP_ISSUE: HiJohns/tuneloop#[0-9]+' "$DOC_ZH" 2>/dev/null | head -1 | grep -oE '[0-9]+$')"
   local failset_policy=1
   [ "$(anchor "$DOC_ZH" '失败集合差分口径（#3340）')" = "1" ] || failset_policy=0
   [ "$(anchor "$DOC_EN" 'Failure-set diff criteria (#3340)')" = "1" ] || failset_policy=0
