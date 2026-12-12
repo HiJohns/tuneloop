@@ -59,7 +59,7 @@ meta 戳（`_test_template_meta`）= 模型清单 hash + seed 指纹 + **迁移�
 | 概念 | 定义 |
 |---|---|
 | N（请求分片数） | `GATE_HANDLERS_SHARDS`；缺省用 `scripts/gate.sh` 的内置默认值 |
-| 有效分片数 N_eff | `N_eff = min(N, nproc, MemAvailable / GATE_SHARD_MIN_MEM_MB)`；`GATE_SHARD_MIN_MEM_MB` 默认 1200 |
+| 有效分片数 N_eff | `N_eff = min(N, nproc, MemAvailable / GATE_SHARD_MIN_MEM_MB)`；`GATE_SHARD_MIN_MEM_MB` 由 R1 实测峰值派生（见「每 worker 内存下限的派生」） |
 | M（进程内并行度） | 1（Go 默认，不设置 `-parallel`） |
 | 实际并发测试进程 | N_eff（handlers）+ `GATE_GO_PARALLEL`（非 handlers 包，默认 1） |
 
@@ -98,6 +98,26 @@ meta 戳（`_test_template_meta`）= 模型清单 hash + seed 指纹 + **迁移�
 - `scripts/batch-gate.sh` 的 `^FAIL <pkg>` / `^--- FAIL:` / `^panic:` 失败与 flaky 统计不改变语义。
 
 改成 `-json` 会让上述解析静默失效（需要同时改下游解析，属另一单）。
+
+### 失败集合差分口径（#3340）
+
+本节点的 handlers 用例存在**环境性恒红**（9 条需要本地 IAM，见 `IAM_GAP_ISSUE: HiJohns/tuneloop#3356`），因此「绝对零失败」不是可执行判据；Issue 目标 2 的原文就是「失败集合与非并行基线一致」。实现口径：
+
+- `failset` = 日志中顶级 `^--- FAIL: <Name>` 的名字集合（缩进子测试不计入）；
+- `handler failset` = `failset ∩ handlers 静态用例名`（排除 `middleware` 等非 handlers 包的偶发失败）；
+- `SHARDED_FAILDIFF` = 同 commit 的串行 handler failset 与分片 handler failset 的 `comm -3` 行数，双向都必须为空；
+- `ROUND2_FAILDIFF` = 第 1 轮与第 2 轮分片 handler failset 的差分行数。
+
+失败集合落盘在 `docs/evidence/3340/raw/`（`serial-fails.txt` / `serial-handlers-fails.txt` / `r2-fails.txt` / `r3-fails.txt`），review 可直接复算差分。串行侧「新增失败」由 pre-ready P5（HEAD 失败集 ⊆ `--baseline` 失败集）独立拦截，本模型**不引入任何失败白名单**。环境自愈（IAM 就绪）后串行 failset 自然收缩为 0，`SHARDED_FAILDIFF` 仍为 0，无需改计划。
+
+### 每 worker 内存下限的派生（#3340）
+
+`GATE_SHARD_MIN_MEM_MB` 的默认值不再固定为 1200，而由 R1 实测峰值派生：
+
+- 测量：串行全量 gate 用 `/usr/bin/time -v` 包裹，取 `Maximum resident set size (kbytes)` → `SERIAL_PEAK_RSS_MB`（进程树中单进程峰值）；
+- 派生：`GATE_SHARD_MIN_MEM_MB = max(300, ceil(SERIAL_PEAK_RSS_MB × 1.25 / 50) × 50)`；
+- 准入：分片轮次等待 `MemAvailable ≥ N × GATE_SHARD_MIN_MEM_MB`（每 15s 轮询，上限 `GATE_SHARD_MEM_WAIT_SEC`=900s），超时仍不足则**继续运行**并记录 `MEM_AVAILABLE_MB`，**不降级为 1 分片充数**；
+- 正确性不依赖该启发式：内存压力会表现为 `SQLSTATE 57P01` / `panic` / 新失败 / 克隆错误，这些是绝对判红项。
 
 ### gate-wave 单包预算评估（#3340）
 

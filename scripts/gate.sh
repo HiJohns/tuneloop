@@ -23,7 +23,7 @@
 #
 # Usage:
 #   bash scripts/gate.sh --print         # 只输出确定性计划（不跑测试、不连库）
-#   bash scripts/gate.sh --selftest      # 离线自测（fake GO_BIN + fixture，8 例）
+#   bash scripts/gate.sh --selftest      # 离线自测（fake GO_BIN + fixture，9 例）
 #   bash scripts/gate.sh [--stream] [--log FILE]
 #                                        # 执行全量；stdout 输出机器可读 token
 #   --stream  被测命令的输出同时写 stdout（tee 到 --log），供波次分诊解析
@@ -41,7 +41,8 @@
 #   GATE_BUDGET_TIGHT_PCT 默认 60。最慢包占比 ≥ 该百分比时 BUDGET_OK=0。
 #   GATE_HANDLERS_SHARDS  handlers 分片数请求值；缺省用本文件默认值（见 D2 规则）。
 #   GATE_HANDLERS_SHARDS_DEFAULT  覆盖内置默认值（仅自测/诊断用）。
-#   GATE_SHARD_MIN_MEM_MB  每 worker 内存下限（默认 1200），用于 clamp 有效分片数。
+#   GATE_SHARD_MIN_MEM_MB  每 worker 内存下限，用于 clamp 有效分片数。默认值由
+#                          R1 实测峰值派生（见 docs/ops/test-db-lifecycle.md）。
 #   GATE_MEM_AVAILABLE_MB / GATE_NPROC  仅覆盖容量探测（自测/诊断用）。
 #   GATE_TEST_DIR         分片用例名扫描目录（相对仓库根，默认 backend/handlers）。
 #   GO_BIN                go 可执行文件（默认 go；自测用 fake）。
@@ -231,6 +232,35 @@ shard_regex() { # N K PLANFILE -> regex
     | sed -E 's#^#^(#; s#$#)$#'
 }
 
+# failset_of LOGFILE -> 顶级失败用例名（每行一个，LC_ALL=C 排序去重）
+#   * 只认行首 `--- FAIL: `：缩进的子测试（`    --- FAIL: TestX/sub`）天然不匹配；
+#     额外用 `grep -v /` 兜底，保证子测试永不进入集合。
+#   * #3340 D9 的失败判据是「同 commit 串行 vs 分片失败集合差分」，集合解析必须
+#     只含顶级用例名，否则子测试会让差分恒非 0。
+failset_of() { # <logfile>
+  local log="$1"
+  [ -r "$log" ] || return 0
+  grep -E '^--- FAIL: ' "$log" 2>/dev/null \
+    | sed -E 's/^--- FAIL: ([^ ]+).*/\1/' \
+    | grep -v '/' \
+    | LC_ALL=C sort -u || true
+}
+
+# handlers_fail_count LOGFILE -> handlers 顶级失败用例数（与静态用例集求交）
+#   非 handlers 包的失败（如 middleware 偶发）不计入。
+handlers_fail_count() { # <logfile>
+  local log="$1" name n=0
+  local -A failed=()
+  while IFS= read -r name; do
+    [ -n "$name" ] && failed["$name"]=1
+  done < <(failset_of "$log")
+  for name in "${TEST_NAMES[@]:-}"; do
+    [ -n "$name" ] || continue
+    if [ -n "${failed[$name]:-}" ]; then n=$((n + 1)); fi
+  done
+  printf '%s\n' "$n"
+}
+
 GO_CMD="go build ./... && go test ./... -count=1 -timeout ${TIMEOUT} -p ${PARALLEL}"
 FULL_GATE_CMD="cd backend && ${GO_CMD}"
 TEST_DB_TARGET="${TUNELOOP_TEST_DB:-none}"
@@ -252,6 +282,7 @@ emit_plan() { # <total>
   printf 'HANDLERS_SHARDS_DEFAULT=%s\n' "$HANDLERS_SHARDS_DEFAULT"
   printf 'HANDLERS_SHARDS=%s\n' "$SHARDS_EFF"
   printf 'HANDLERS_TEST_TOTAL=%s\n' "$total"
+  printf 'GATE_SHARD_MIN_MEM_MB=%s\n' "$SHARD_MIN_MEM_MB"
 }
 
 print_plan() {
@@ -389,6 +420,18 @@ FAKE
   GATE_HANDLERS_SHARDS=1 GATE_TEST_DIR="$rel_tests" bash "$0" --print >"$out8" 2>/dev/null
   if grep -qxF "FULL_GATE_CMD=$expected" "$out8"; then case_pass; else case_fail; fi
 
+  # 9) 失败集合解析：只取顶级 `--- FAIL:`，缩进子测试不计入。
+  local log9="$work/case9.log" got9
+  {
+    printf -- '--- FAIL: TestSelftest9 (0.01s)\n'
+    printf -- '    --- FAIL: TestSelftest9/sub (0.00s)\n'
+    printf -- '--- FAIL: TestSelftest1 (0.02s)\n'
+    printf 'FAIL\ttuneloop-backend/handlers\t0.03s\n'
+  } > "$log9"
+  got9="$(failset_of "$log9" | paste -sd, -)"
+  printf 'SELFTEST_FAILSET_PARSE=%s\n' "$( [ "$got9" = "TestSelftest1,TestSelftest9" ] && echo 1 || echo 0)"
+  if [ "$got9" = "TestSelftest1,TestSelftest9" ]; then case_pass; else case_fail; fi
+
   local line
   for line in "${case_lines[@]}"; do
     printf '%s\n' "$line"
@@ -420,7 +463,9 @@ fi
 mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
 
 names="$(scan_test_names)" || exit 2
-total="$(printf '%s\n' "$names" | grep -c '^Test' || true)"
+TEST_NAMES=()
+while IFS= read -r _n; do [ -n "$_n" ] && TEST_NAMES+=("$_n"); done <<<"$names"
+total="${#TEST_NAMES[@]}"
 
 emit_prelude
 printf 'GATE_LOG=%s\n' "$LOG"
@@ -444,7 +489,7 @@ if [ "$SHARDS_EFF" -le 1 ]; then
   SHARD_CLONE_ERROR=0
   SQLSTATE_57P01_COUNT="$(grep -c '57P01' "$LOG" 2>/dev/null || true)"
   is_uint "$SQLSTATE_57P01_COUNT" || SQLSTATE_57P01_COUNT=0
-  HANDLERS_FAIL="$(grep -cE '^FAIL[[:space:]]+tuneloop-backend/handlers[[:space:]]' "$LOG" 2>/dev/null || true)"
+  HANDLERS_FAIL="$(handlers_fail_count "$LOG")"
   is_uint "$HANDLERS_FAIL" || HANDLERS_FAIL=0
   HANDLERS_TESTS_RUN=-; TESTS_RUN_EQ_TOTAL=-; HANDLERS_WALL_SEC=-
 else
@@ -555,7 +600,7 @@ else
   SQLSTATE_57P01_COUNT="$(grep -c '57P01' "$LOG" 2>/dev/null || true)"
   is_uint "$SQLSTATE_57P01_COUNT" || SQLSTATE_57P01_COUNT=0
 
-  HANDLERS_FAIL="$(grep -cE '^FAIL[[:space:]]+tuneloop-backend/handlers[[:space:]]' "$LOG" 2>/dev/null || true)"
+  HANDLERS_FAIL="$(handlers_fail_count "$LOG")"
   is_uint "$HANDLERS_FAIL" || HANDLERS_FAIL=0
   [ "$HANDLERS_FAIL" = "0" ] || RC=1
 
