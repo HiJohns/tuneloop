@@ -314,6 +314,11 @@ func AcceptInvite(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
 			return
 		}
+		// #3233 W3：跨商户身份 = 409 + 40904（不静默、不半成品；邀请保持 pending）。
+		if errors.Is(err, ErrCrossMerchantIdentity) {
+			c.JSON(http.StatusConflict, gin.H{"code": 40904, "message": CrossMerchantIdentityRejectMessage})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "加入失败，请稍后重试"})
 		return
 	}
@@ -372,7 +377,8 @@ func ensureMerchantInviteRows(db *gorm.DB, invite *models.StaffInvite, user *mod
 		tenantID = invite.TenantID
 	}
 
-	// 技师：只落 technician_profiles（幂等键 = user_id + tenant_id，允许跨租户各建一份）。
+	// 技师：只落 technician_profiles（幂等键 = user_id + tenant_id）。#3233 F3：
+	// 跨商户授予已在 bindInvitee 被 ErrCrossMerchantIdentity 拦下，幂等键本身不变。
 	if kind == "repair_technician" {
 		var tp models.TechnicianProfile
 		if err := db.Where("user_id = ? AND tenant_id = ?", user.ID, tenantID).First(&tp).Error; err == gorm.ErrRecordNotFound {
@@ -417,6 +423,18 @@ func bindInvitee(db *gorm.DB, invite *models.StaffInvite, user *models.User, opt
 	// 商户级技师邀请（SiteID == nil）保持合法 —— 那是 #2405 的正向目标。
 	if invite.SiteID != nil && services.ContainsTechnicianRole(invite.Role, nil) {
 		return services.ErrSiteScopeTechnician
+	}
+	// #3233 W3：跨商户身份禁止（唯一谓词），与上一条守卫同位置——必须早于任何
+	// IAM 调用；命中即返回哨兵错误，邀请保持 pending、零身份写入、零 IAM 调用。
+	// 目标商户 org：邀请的 tenant_id（= 商户 org）；为空时回落 org_id
+	// （站点级邀请的 org_id 是网点 org，故不能用它作主键）。
+	if merchantOrgs := inviteMerchantOrgs(invite); len(merchantOrgs) > 0 {
+		if err := crossMerchantIdentityError(db, merchantOrgs, user.ID, user.ID, map[string]interface{}{
+			"invite_id": invite.ID,
+			"kind":      invite.Kind,
+		}); err != nil {
+			return err
+		}
 	}
 	if user.IAMSub == "" {
 		return fmt.Errorf("user %s has no iam_sub", user.ID)
@@ -722,6 +740,11 @@ func AcceptInvitation(c *gin.Context) {
 		// #2849 D7/R8：网点级技师邀请 = 400 + 40002（哨兵），其余依赖故障仍 500。
 		if errors.Is(err, services.ErrSiteScopeTechnician) {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
+			return
+		}
+		// #3233 W3：跨商户身份 = 409 + 40904（邀请保持 pending，零身份写入）。
+		if errors.Is(err, ErrCrossMerchantIdentity) {
+			c.JSON(http.StatusConflict, gin.H{"code": 40904, "message": CrossMerchantIdentityRejectMessage})
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "加入失败，请稍后重试"})
