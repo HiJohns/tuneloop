@@ -42,6 +42,23 @@ cd "$REPO_ROOT" || exit 2
 RUNNER="$(cat "$WORK_DIR/runner" 2>/dev/null || true)"
 RUNNER="${RUNNER:-unknown}"
 
+# --- Rev 3 (D11/D12): one provenance anchor for the whole bundle ------------
+# pre-ready P14 compares a single build/commit per bundle and has no ancestor
+# tolerance, so every row prints this one line. The measurement tree is a body
+# statement on R1 (MEASURED_AT_COMMIT + the three integer tokens), never a
+# second anchor. Compute it before any artifact is written: verify_lib_dirty()
+# counts tracked files, so per-row recomputation would turn rows 2..4 dirty.
+ANCHOR="${FIX_REF:-HEAD}"
+PROV_LINE="$(FIX_REF="$ANCHOR" verify_lib_provenance "$ISSUE")" || exit 2
+case "$PROV_LINE" in
+  *'dirty=false'*) : ;;
+  *)
+    echo "ERROR:PROVENANCE_DIRTY $PROV_LINE" >&2
+    echo "REFRESH: git checkout -- docs/evidence/$ISSUE" >&2
+    exit 2
+    ;;
+esac
+
 usage() {
   sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
@@ -223,10 +240,24 @@ ensure_base_run() {
 emit_r1() { # <out-file>
   local json="$WORK_DIR/handlers-base.jsonl"
   local perf="$WORK_DIR/perf-base.log"
-  local sha dirty runtime cases calls p50 p90 share
+  local sha runtime cases calls p50 p90 share
+  local measured fixture_commit match=0 predates=0 ancestor=0
   sha="$(base_commit "$WORK_DIR/base.commit")"
-  dirty="$(verify_lib_dirty)"
-  FIX_REF="$sha" verify_lib_provenance "$ISSUE"
+
+  # --- baseline decidability (Rev 3 / D11) ----------------------------------
+  # The first line is anchored to the generation commit, so "which tree was
+  # measured" has to be provable from the body: the recorded sha must be the
+  # measurement-fixture commit, must predate the optimisation (its db.go has no
+  # information_schema probe), and must live in this history.
+  measured="$(git rev-parse "${sha}^{commit}" 2>/dev/null || printf '%s' "$sha")"
+  fixture_commit="$(git log -1 --format=%H -- backend/handlers/testperf_3339_test.go 2>/dev/null | head -1)"
+  [ -n "$fixture_commit" ] && [ "$fixture_commit" = "$measured" ] && match=1
+  if git cat-file -e "${measured}:backend/handlers/testfixtures/db.go" 2>/dev/null; then
+    local schema_hits
+    schema_hits="$(git show "${measured}:backend/handlers/testfixtures/db.go" 2>/dev/null | grep -c information_schema || true)"
+    [ "${schema_hits:-0}" = "0" ] && predates=1
+  fi
+  git merge-base --is-ancestor "$measured" HEAD 2>/dev/null && ancestor=1
 
   jsonl_ok "$json" || echo "ERROR: base json log missing/invalid: $json" >&2
   runtime="$(handlers_elapsed_sec "$json")"; runtime="${runtime:-0}"
@@ -236,10 +267,15 @@ emit_r1() { # <out-file>
   p90="$(perf_stat "$perf" TOTAL P90)"; p90="${p90:-0}"
   share="$(awk -v p="$p50" -v c="$calls" -v r="$runtime" 'BEGIN { if (r*1000 <= 0) { print 0; exit } printf "%d", (p*c*100/(r*1000))+0.5 }')"
 
+  echo "$PROV_LINE"
   echo "# row=R1 profiling (base: measurement fixture, no optimisation)"
   echo "RUNNER=$RUNNER"
   echo "TEST_DB=$TEST_DB"
   echo "perf_rounds=$perf3339_rounds_note"
+  echo "MEASURED_AT_COMMIT=$measured"
+  echo "BASE_MEASURED_AT_MATCH=$match"
+  echo "BASE_PREDATES_OPTIMISATION=$predates"
+  echo "MEASURED_AT_COMMIT_IS_ANCESTOR=$ancestor"
   echo "HANDLERS_RUNTIME_SEC=$runtime"
   echo "HANDLERS_TEST_CASES=$cases"
   echo "TOP10_ROW_COUNT=10"
@@ -328,7 +364,6 @@ emit_r2() { # <out-file>
   local before_runtime runtime_after cases_after no_reg=0 suite_ran=0
   local baseline_fails=0 new_fails=0 table_rows=0 consistent=0
   local clears=0 rebuilds=0
-  verify_lib_provenance "$ISSUE"
 
   # --- probe-phase p50 (primary gate, Decision Lock D5) ---------------------
   # The reset-path work is the only load-insensitive signal: TRUNCATE dominates
@@ -369,6 +404,7 @@ emit_r2() { # <out-file>
   grep -q '^RESET_CLEARS_ROWS=1$' "$guard" 2>/dev/null && clears=1
   grep -q '^RESET_REBUILDS_AFTER_DROP=1$' "$guard" 2>/dev/null && rebuilds=1
 
+  echo "$PROV_LINE"
   echo "# row=R2 deterministic optimisation (per-test reset round trips)"
   echo "RUNNER=$RUNNER"
   echo "TEST_DB=$TEST_DB"
@@ -440,7 +476,6 @@ emit_r2() { # <out-file>
 emit_r3() { # <out-file>
   local art="$OUT_DIR/R1-profiling.txt"
   local handlers non serial gain share ceiling readers shared followup
-  verify_lib_provenance "$ISSUE"
 
   handlers=0; serial=0
   if [ -s "$art" ]; then
@@ -476,6 +511,7 @@ emit_r3() { # <out-file>
     [ "$state" = "OPEN" ] && followup=1
   fi
 
+  echo "$PROV_LINE"
   echo "# row=R3 package-level test DB isolation evaluation (read-only)"
   echo "PKG_HANDLERS_SEC=$handlers"
   echo "PKG_NON_HANDLERS_SEC=$non"
@@ -510,7 +546,6 @@ emit_r3() { # <out-file>
 emit_r4() { # <out-file>
   local doc="$REPO_ROOT/docs/ops/test-db-lifecycle.md"
   local hits anchor_schema anchor_rtt anchor_follow
-  verify_lib_provenance "$ISSUE"
   hits="$(grep -cE '^###? .*per-test 重置（#3339）' "$doc" 2>/dev/null || true)"
   hits="${hits:-0}"
   anchor_schema=0; anchor_rtt=0; anchor_follow=0
@@ -521,6 +556,7 @@ emit_r4() { # <out-file>
     grep -qE '≤ ?8' <<<"$body" && anchor_rtt=1
     grep -q '#3340' <<<"$body" && anchor_follow=1
   fi
+  echo "$PROV_LINE"
   echo "# row=R4 operations doc anchors"
   echo "DOC_SECTION_HITS=$hits"
   echo "DOC_ANCHOR_INFORMATION_SCHEMA=$anchor_schema"
@@ -538,8 +574,18 @@ emit_r4() { # <out-file>
 # ---------------------------------------------------------------------------
 # driver
 # ---------------------------------------------------------------------------
-render_row() { # <row>
-  local row="$1" art tmp out rc result_line
+row_artifact() { # <row> -> artifact path
+  case "$1" in
+    r1) printf '%s\n' "$OUT_DIR/R1-profiling.txt" ;;
+    r2) printf '%s\n' "$OUT_DIR/R2-reset-opt.txt" ;;
+    r3) printf '%s\n' "$OUT_DIR/R3-isolation-eval.txt" ;;
+    r4) printf '%s\n' "$OUT_DIR/R4-doc.txt" ;;
+    *) return 2 ;;
+  esac
+}
+
+render_row() { # <row> — writes the artifact body only (no RESULT line)
+  local row="$1" art tmp
   case "$row" in
     r1) art="$OUT_DIR/R1-profiling.txt"; ensure_base_run ;;
     r2) art="$OUT_DIR/R2-reset-opt.txt"; ensure_fix_run ;;
@@ -555,7 +601,32 @@ render_row() { # <row>
     r3) emit_r3 > "$tmp" ;;
     r4) emit_r4 > "$tmp" ;;
   esac
-  mv "$tmp" "$art"
+  local rc=$?
+  if [ ! -s "$tmp" ]; then
+    rm -f "$tmp"
+    echo "ERROR: $row produced an empty artifact" >&2
+    return 2
+  fi
+  mv "$tmp" "$art" || { rm -f "$tmp"; return 2; }
+  return "$rc"
+}
+
+overall=0
+for row in "${ROWS[@]}"; do
+  echo "=== $row ==="
+  render_row "$row" || overall=1
+done
+
+# Rev 3 (D12): reconcile once, after every row is on disk. verify_lib_finish
+# walks the whole bundle, so a per-row call marks the sibling rows MISS: while
+# the bundle is still being written and used to need a second manual pass.
+for row in "${ROWS[@]}"; do
+  art="$(row_artifact "$row")" || continue
+  [ -s "$art" ] || { echo "ERROR: missing artifact for $row: $art" >&2; overall=1; continue; }
+  # drop a stale RESULT line from a previous render before appending the verdict
+  case "$(tail -n 1 "$art")" in
+    "RESULT: PASS"|"RESULT: FAIL") sed -i '$d' "$art" ;;
+  esac
   out="$(verify_lib_finish "$ISSUE" --dir "$OUT_DIR")"; rc=$?
   result_line="$(printf '%s\n' "$out" | tail -1)"
   case "$result_line" in
@@ -565,13 +636,7 @@ render_row() { # <row>
   printf '%s\n' "$result_line" >> "$art"
   printf '%s\n' "$out"
   echo "ARTIFACT=$art"
-  return "$rc"
-}
-
-overall=0
-for row in "${ROWS[@]}"; do
-  echo "=== $row ==="
-  render_row "$row" || overall=1
+  [ "$rc" = "0" ] || overall=1
 done
 
 echo "ROWS=${ROWS[*]}"
