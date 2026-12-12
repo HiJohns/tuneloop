@@ -14,8 +14,9 @@
 #       失败行进入自身日志并被统计；修前版本（claim-base 的 base_sha）统计为 0。
 #   r3  docs/evidence/3345/R3-verdict.txt
 #       判定 fail-closed：只打 token 的 gate + --baseline 不得 PASS、baseline
-#       不可用不得 PASS、两侧同败仍 PASS、新失败必须非 0、全绿 PASS + 引用块；
-#       以及修前版本在 token-only / baseline 不可用两例下的假绿红证。
+#       不可用不得 PASS、外层 timeout 裁断（套件没跑完）不得 PASS、两侧同败仍
+#       PASS、新失败必须非 0、全绿 PASS + 引用块；以及修前版本在上述假绿场景
+#       下的红证（同一夹具，修前 rc=0）。
 #
 # 约定（#3046）：
 #   * 首行 provenance（verify_lib_provenance），末行 `RESULT: PASS|FAIL`
@@ -145,9 +146,18 @@ STUB
 printf '%s\n' 'FULL_SUITE_EXIT=0' 'RESULT: PASS'
 exit 0
 STUB
+  cat >"$d/gate-slow.sh" <<'STUB'
+#!/usr/bin/env bash
+# 桩 gate：先打一条与基线相同的失败行，再挂起 —— 复现「外层 timeout 裁断」
+# （rc=124）时日志里已含可归因失败行、但套件并未跑完的形态。
+printf '%s\n' '--- FAIL: TestProbe (0.00s)'
+printf 'FAIL\ttuneloop-backend/handlers\t12.5s\n'
+sleep 10
+exit 1
+STUB
   # batch-gate 用 `bash -c "$CMD"` 执行命令字符串：桩必须可执行，否则会因
   # `Permission denied` 产生「空日志」，把场景偷换成 rc=127 而不是被测语义。
-  chmod +x "$d/scripts/gate.sh" "$d/gate-fail.sh" "$d/gate-token.sh" "$d/gate-green.sh"
+  chmod +x "$d/scripts/gate.sh" "$d/gate-fail.sh" "$d/gate-token.sh" "$d/gate-green.sh" "$d/gate-slow.sh"
 }
 
 make_stub_go() { # dir
@@ -161,11 +171,12 @@ STUB
   chmod +x "$d/go"
 }
 
-run_batch() { # label script id cmd baseline
-  local label="$1" script="$2" id="$3" cmd="$4" base="${5:-}"
+run_batch() { # label script id cmd baseline [timeout]
+  local label="$1" script="$2" id="$3" cmd="$4" base="${5:-}" tmo="${6:-}"
   local args=(--batch "$id")
   [ -n "$cmd" ] && args+=(--cmd "$cmd")
   [ -n "$base" ] && args+=(--baseline "$base")
+  [ -n "$tmo" ] && args+=(--timeout "$tmo")
   ( cd "$FIX" && PATH="$STUB_BIN:$PATH" bash "$script" "${args[@]}" ) \
     >"$WORK/$label.out" 2>"$WORK/$label.err"
   printf '%s' "$?" >"$WORK/$label.rc"
@@ -336,6 +347,19 @@ run_r3() {
   rm -f "$FIX/.stub-newfail"
   want R3_NEWFAIL_EXIT_NONZERO 1 "$([ "$(rc_of r3-newfail)" != "0" ] && echo 1 || echo 0)"
   want R3_NEWFAIL_COUNT 1 "$(artifact_value r3-newfail FULL_GATE_NEW_FAILURES)"
+
+  # (8) 外层 timeout 裁断（Round 1 审计 Bug 1）：裁断前已打印与基线相同的失败行，
+  #     但套件没跑完 —— 不得被判成「无新失败」，也不得产出引用块。
+  run_batch r3-trunc "$REPO/scripts/batch-gate.sh" r3-trunc "$FIX/gate-slow.sh" HEAD 2s
+  printf 'trunc_rc=%s trunc_full_suite_exit=%s\n' "$(rc_of r3-trunc)" "$(artifact_value r3-trunc FULL_SUITE_EXIT)"
+  want R3_TRUNC_EXIT_NONZERO 1 "$([ "$(rc_of r3-trunc)" != "0" ] && echo 1 || echo 0)"
+  want R3_TRUNC_PASS_MARKER 0 "$(has_pass_marker r3-trunc)"
+  want R3_TRUNC_REF_BLOCK 0 "$(has_ref_block r3-trunc)"
+
+  # (9) 修前对照：同一裁断场景仍判 PASS（假绿红证）。
+  run_batch r3-legacy-trunc "$legacy" r3-legacy-trunc "$FIX/gate-slow.sh" HEAD 2s
+  printf 'legacy_trunc_rc=%s\n' "$(rc_of r3-legacy-trunc)"
+  want R3_LEGACY_TRUNC_PASS 1 "$([ "$(rc_of r3-legacy-trunc)" = "0" ] && echo 1 || echo 0)"
   return 0
 }
 

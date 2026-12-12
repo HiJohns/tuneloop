@@ -21,8 +21,9 @@
 # #3345：委托必须带 `--stream`。不带时 gate.sh 把被测命令输出整体收进自己的
 # `--log`，本脚本捕获的 `$LOG` 里没有任何 `--- FAIL:` / `FAIL <pkg>` 行，失败
 # 统计与基线差分全部落空（`--baseline` 会恒判 GATE PASS）。判定改为 fail-closed：
-# 「日志里没有可归因失败行」与「baseline 差分没跑成」都不再 PASS；引用块只在
-# PASS 时打印，避免假绿穿到 `### Batch Gate Reference`。
+# 「日志里没有可归因失败行」「套件被外层 timeout 裁断」与「baseline 差分没跑成」
+# 都不再 PASS（三者都不可归因）；引用块只在 PASS 时打印，避免假绿穿到
+# `### Batch Gate Reference`。
 set -uo pipefail
 
 BATCH=""
@@ -158,8 +159,19 @@ LOG_FAIL_LINES=$(fail_set "$LOG" | wc -l | tr -d ' ')
 cat "$OUT_FILE"
 echo
 
+# #3345（Round 1 审计 Bug 1）：外层 `timeout` 裁断（124=SIGTERM 超时，
+# 137=SIGKILL/KILL）说明套件没跑完，此时日志里的失败行只覆盖被裁断前的片段，
+# 不能代表全套件结果 —— 与「日志无可归因失败行」同层 fail-closed，不得进入
+# baseline 放行分支（裁断前打印的既有失败会让「未跑完」被判成「无新失败」，
+# 并产出可被计划引用的 `### Batch Gate Reference`）。
+if [ "$RC" = "124" ] || [ "$RC" = "137" ]; then
+  echo "GATE FAILED (rc=$RC): full suite was truncated by --timeout $TIMEOUT (incomplete run is not attributable; baseline diff cannot excuse it)" >&2
+  exit "$RC"
+fi
+
 # #3345 判定（顺序即优先级，全部 fail-closed）：
 #   RC == 0                              -> PASS
+#   被外层 timeout 裁断（124/137）         -> FAIL（不可归因，见上方守卫）
 #   日志无可归因失败行                    -> FAIL（构建失败 / 超时 / 输出去向又变了）
 #   --baseline 但 baseline 差分没跑成      -> FAIL（不可归因不得当「无新失败」）
 #   --baseline 且无新失败                  -> PASS（既有失败放行）
