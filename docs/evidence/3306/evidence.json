@@ -15,8 +15,8 @@
   "rows": [
     {
       "id": "R1",
-      "command": "FIX_REF=21b73883c bash scripts/verify-3306.sh r1",
-      "assert": "exit 0；首行 provenance（`# build=1.0.21b73883c31f # commit=21b73883c31f7bcf731a2badc28d7f00a88e9f34 # dirty=false`）；token `RDM_GATE_EXIT=0`、`RDM_GATE_RESULT_PASS=1`、`RDM_DML_FILES=1`、`RDM_UNLISTED_FILES=0`、`RDM_NEG_MISSING_MANIFEST_FAILED=1`、`RDM_NEG_LEGACY_FLAG_FAILED=1`；末行 `RESULT: PASS`",
+      "command": "bash scripts/verify-3306.sh r1 > docs/evidence/3306/R1-gate.txt 2>&1",
+      "assert": "exit 0；首行 provenance；token `RDM_GATE_EXIT=0`、`RDM_GATE_RESULT_PASS=1`、`RDM_DML_FILES=1`、`RDM_UNLISTED_FILES=0`、`RDM_NEG_MISSING_MANIFEST_FAILED=1`、`RDM_NEG_LEGACY_FLAG_FAILED=1`；末行 `RESULT: PASS`",
       "actual": "6/6 tokens 取期望值：RDM_GATE_EXIT=0、RDM_GATE_RESULT_PASS=1、RDM_DML_FILES=1、RDM_UNLISTED_FILES=0、RDM_NEG_MISSING_MANIFEST_FAILED=1、RDM_NEG_LEGACY_FLAG_FAILED=1；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
       "expected": "上述 6 个 token 取所列值",
       "negative": "移除清单（`--manifest` 指向不存在路径）→ exit 1 + `E_DATA_MIGRATION_MANIFEST_MISSING`；`legacy_schema_dml` 改 false → `E_DATA_CONTRACT_LEGACY_FLAG_MISSING`",
@@ -29,8 +29,8 @@
     },
     {
       "id": "R2",
-      "command": "FIX_REF=21b73883c bash scripts/verify-3306.sh r2",
-      "assert": "exit 0；首行 provenance（`# build=1.0.21b73883c31f # commit=21b73883c31f7bcf731a2badc28d7f00a88e9f34 # dirty=false`）；token `RDM_STEPS=1`、`RDM_REQUIRED_SET=1`、`RDM_LEGACY_FLAG_TRUE=1`、`RDM_MODE_SCHEMA_EMBEDDED=1`、`RDM_APPLIED_EVIDENCE_SCHEMA_EMBEDDED=1`、`RDM_MIGRATION_VERSION_MATCH=1`、`RDM_MIGRATION_FILE_MATCH=1`、`RDM_NO_INDEPENDENT_DUPLICATE=1`、`RDM_VERIFICATION_BLOCKING=2`、`RDM_NULL_BRANCH=1`、`RDM_CONSERVATION=1`、`RDM_RECOVERY_REVERSE_SQL=1`、`RDM_COMPENSATION_DEFINED=1`、`RDM_DISASTER_RECOVERY=1`、`RDM_PLACEHOLDER_FREE=1`、`RDM_ARTIFACT_SHA_MATCH=1`、`RDM_CHECKSUM_MATCH=1`、`RDM_NEG_CHECKSUM_TAMPER_DETECTED=1`、`RDM_NEG_DUP_INDEPENDENT_DETECTED=1`；末行 `RESULT: PASS`",
+      "command": "bash scripts/verify-3306.sh r2 > docs/evidence/3306/R2-contract.txt 2>&1",
+      "assert": "exit 0；首行 provenance；token `RDM_STEPS=1`、`RDM_REQUIRED_SET=1`、`RDM_LEGACY_FLAG_TRUE=1`、`RDM_MODE_SCHEMA_EMBEDDED=1`、`RDM_APPLIED_EVIDENCE_SCHEMA_EMBEDDED=1`、`RDM_MIGRATION_VERSION_MATCH=1`、`RDM_MIGRATION_FILE_MATCH=1`、`RDM_NO_INDEPENDENT_DUPLICATE=1`、`RDM_VERIFICATION_BLOCKING=2`、`RDM_NULL_BRANCH=1`、`RDM_CONSERVATION=1`、`RDM_RECOVERY_REVERSE_SQL=1`、`RDM_COMPENSATION_DEFINED=1`、`RDM_DISASTER_RECOVERY=1`、`RDM_PLACEHOLDER_FREE=1`、`RDM_ARTIFACT_SHA_MATCH=1`、`RDM_CHECKSUM_MATCH=1`、`RDM_NEG_CHECKSUM_TAMPER_DETECTED=1`、`RDM_NEG_DUP_INDEPENDENT_DETECTED=1`；末行 `RESULT: PASS`",
       "actual": "19/19 tokens 取期望值：RDM_STEPS=1、RDM_REQUIRED_SET=1、RDM_LEGACY_FLAG_TRUE=1、RDM_MODE_SCHEMA_EMBEDDED=1、RDM_APPLIED_EVIDENCE_SCHEMA_EMBEDDED=1、RDM_MIGRATION_VERSION_MATCH=1、RDM_MIGRATION_FILE_MATCH=1、RDM_NO_INDEPENDENT_DUPLICATE=1、RDM_VERIFICATION_BLOCKING=2、RDM_NULL_BRANCH=1、RDM_CONSERVATION=1、RDM_RECOVERY_REVERSE_SQL=1、RDM_COMPENSATION_DEFINED=1、RDM_DISASTER_RECOVERY=1、RDM_PLACEHOLDER_FREE=1、RDM_ARTIFACT_SHA_MATCH=1、RDM_CHECKSUM_MATCH=1、RDM_NEG_CHECKSUM_TAMPER_DETECTED=1、RDM_NEG_DUP_INDEPENDENT_DETECTED=1；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
       "expected": "上述 19 个 token 取所列值",
       "negative": "篡改 `checksum` 一位 → `RDM_CHECKSUM_MATCH=0`；在临时合同副本追加一条非 legacy 且指向同一 migration 的条目 → `RDM_NO_INDEPENDENT_DUPLICATE=0`",
@@ -43,11 +43,11 @@
     },
     {
       "id": "R3",
-      "command": "FIX_REF=21b73883c bash scripts/verify-3306.sh r3",
-      "assert": "exit 0；首行 provenance（`# build=1.0.21b73883c31f # commit=21b73883c31f7bcf731a2badc28d7f00a88e9f34 # dirty=false`）；token `MAN_SECTIONS=7`、`MAN_MIGRATION_LISTED=1`、`MAN_DATA_TABLE_TOKENS=4`、`MAN_VERSION_TOKENS=2`、`MAN_APPLIED_EVIDENCE_SCHEMA=1`、`MAN_NO_RUNS_REQUIRED=1`、`MAN_NULL_BRANCH_SQL=1`、`MAN_CONSERVATION_SQL=1`、`MAN_REHEARSAL_RECORDED=1`、`MAN_REHEARSAL_DB_SNAPSHOT=1`、`MAN_INVENTORY_PRESENT=1`、`MAN_NEG_EMPTY_SECTION_DETECTED=1`、`MAN_NEG_FAKE_REHEARSAL_DETECTED=1`；末行 `RESULT: PASS`",
+      "command": "bash scripts/verify-3306.sh r3 > docs/evidence/3306/R3-manifest.txt 2>&1",
+      "assert": "exit 0；首行 provenance；token `MAN_SECTIONS=7`、`MAN_MIGRATION_LISTED=1`、`MAN_DATA_TABLE_TOKENS=4`、`MAN_VERSION_TOKENS=2`、`MAN_APPLIED_EVIDENCE_SCHEMA=1`、`MAN_NO_RUNS_REQUIRED=1`、`MAN_NULL_BRANCH_SQL=1`、`MAN_CONSERVATION_SQL=1`、`MAN_REHEARSAL_RECORDED=1`、`MAN_REHEARSAL_DB_SNAPSHOT=1`、`MAN_INVENTORY_PRESENT=1`、`MAN_NEG_EMPTY_SECTION_DETECTED=1`、`MAN_NEG_FAKE_REHEARSAL_DETECTED=1`；末行 `RESULT: PASS`",
       "actual": "13/13 tokens 取期望值：MAN_SECTIONS=7、MAN_MIGRATION_LISTED=1、MAN_DATA_TABLE_TOKENS=4、MAN_VERSION_TOKENS=2、MAN_APPLIED_EVIDENCE_SCHEMA=1、MAN_NO_RUNS_REQUIRED=1、MAN_NULL_BRANCH_SQL=1、MAN_CONSERVATION_SQL=1、MAN_REHEARSAL_RECORDED=1、MAN_REHEARSAL_DB_SNAPSHOT=1、MAN_INVENTORY_PRESENT=1、MAN_NEG_EMPTY_SECTION_DETECTED=1、MAN_NEG_FAKE_REHEARSAL_DETECTED=1；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
       "expected": "上述 13 个 token 取所列值",
-      "negative": "清空 `## 预演` → `MAN_REHEARSAL_RECORDED=0`（门禁同时报 `E_DATA_MIGRATION_SECTION_EMPTY`）；预演节写入未观测的 `affected=37` 或 `耗时=1.2s` → `MAN_REHEARSAL_RECORDED=0` 且 fake 负例命中",
+      "negative": "清空 `## 预演` → `MAN_REHEARSAL_RECORDED=0`（门禁同时报 `E_DATA_MIGRATION_SECTION_EMPTY`）；预演节写入未观测的 `affected=37` 或 耗时=1.2s → `MAN_REHEARSAL_RECORDED=0` 且 fake 负例命中",
       "negative_result": "同一 runner 内实跑两条负例（红绿实证）：清空 `## 预演` → EMPTY_SECTION_DETECTED=1（MAN_NEG_EMPTY_SECTION_DETECTED=1）；注入 `affected=37 / 耗时=1.2s` → FAKE_REHEARSAL_DETECTED=1（MAN_NEG_FAKE_REHEARSAL_DETECTED=1）",
       "exit": 0,
       "artifacts": [
@@ -57,12 +57,12 @@
     },
     {
       "id": "R4",
-      "command": "FIX_REF=21b73883c bash scripts/verify-3306.sh r4",
-      "assert": "exit 0；首行 provenance（`# build=1.0.21b73883c31f # commit=21b73883c31f7bcf731a2badc28d7f00a88e9f34 # dirty=false`）；token `VER_DIR_MATCH=1`、`RDM_SCHEMA_VERSION_IS_MAX=1`、`MAN_CONTRACT_STEP_MATCH=1`、`MAN_CONTRACT_SHA_MATCH=1`、`DOWN_FILE_PRESENT=1`、`DESIGN_DOC_PRESENT=1`、`TEMPLATE_PRESENT=1`、`NEG_MIGRATION_TAMPER_DETECTED=1`；末行 `RESULT: PASS`",
+      "command": "bash scripts/verify-3306.sh r4 > docs/evidence/3306/R4-consistency.txt 2>&1",
+      "assert": "exit 0；首行 provenance；token `VER_DIR_MATCH=1`、`RDM_SCHEMA_VERSION_IS_MAX=1`、`MAN_CONTRACT_STEP_MATCH=1`、`MAN_CONTRACT_SHA_MATCH=1`、`DOWN_FILE_PRESENT=1`、`DESIGN_DOC_PRESENT=1`、`TEMPLATE_PRESENT=1`、`NEG_MIGRATION_TAMPER_DETECTED=1`；末行 `RESULT: PASS`",
       "actual": "8/8 tokens 取期望值：VER_DIR_MATCH=1、RDM_SCHEMA_VERSION_IS_MAX=1、MAN_CONTRACT_STEP_MATCH=1、MAN_CONTRACT_SHA_MATCH=1、DOWN_FILE_PRESENT=1、DESIGN_DOC_PRESENT=1、TEMPLATE_PRESENT=1、NEG_MIGRATION_TAMPER_DETECTED=1；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
       "expected": "上述 8 个 token 取所列值",
-      "negative": "临时副本给迁移追加一行注释 → sha 与合同不一致被检出；`VERSION` 副本改成 `1.0.131` → `VER_DIR_MATCH=0`",
-      "negative_result": "同一 runner 内实跑负例（红绿实证）：给迁移临时副本追加一行注释 → 工件 sha 与合同 artifact.sha256 不一致被检出（NEG_MIGRATION_TAMPER_DETECTED=1）；目录一致性由正向断言 VER_DIR_MATCH=1 承担（`1.0.131` 副本负例未在本轮执行，计划未要求跑）",
+      "negative": "临时副本给迁移追加一行注释 → sha 与合同不一致被检出；`VERSION` 副本改成 1.0.131 → `VER_DIR_MATCH=0`",
+      "negative_result": "同一 runner 内实跑负例（红绿实证）：给迁移临时副本追加一行注释 → 工件 sha 与合同 artifact.sha256 不一致被检出（NEG_MIGRATION_TAMPER_DETECTED=1）；目录一致性由正向断言 VER_DIR_MATCH=1 承担（1.0.131 副本负例未在本轮执行，计划未要求跑）",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3306/R4-consistency.txt"
@@ -71,12 +71,12 @@
     },
     {
       "id": "R5",
-      "command": "FIX_REF=21b73883c bash scripts/verify-3306.sh r5",
-      "assert": "exit 0；首行 provenance（`# build=1.0.21b73883c31f # commit=21b73883c31f7bcf731a2badc28d7f00a88e9f34 # dirty=false`）；token `REH_DB_SNAPSHOT=1`、`REH_SM_APPLIED=1`、`REH_SM_DIRTY=0`、`REH_SM_ROWS=1`、`REH_UNKNOWN=0`、`REH_ENUM_SUM_EQ_TOTAL=1`、`REH_ARTIFACT_SHA_MATCH=1`、`MAN_REHEARSAL_MATCH_LIVE=1`；末行 `RESULT: PASS`",
+      "command": "bash scripts/verify-3306.sh r5 > docs/evidence/3306/R5-preprod.txt 2>&1",
+      "assert": "exit 0；首行 provenance；token `REH_DB_SNAPSHOT=1`、`REH_SM_APPLIED=1`、`REH_SM_DIRTY=0`、`REH_SM_ROWS=1`、`REH_UNKNOWN=0`、`REH_ENUM_SUM_EQ_TOTAL=1`、`REH_ARTIFACT_SHA_MATCH=1`、`MAN_REHEARSAL_MATCH_LIVE=1`；末行 `RESULT: PASS`",
       "actual": "8/8 tokens 取期望值：REH_DB_SNAPSHOT=1、REH_SM_APPLIED=1、REH_SM_DIRTY=0、REH_SM_ROWS=1、REH_UNKNOWN=0、REH_ENUM_SUM_EQ_TOTAL=1、REH_ARTIFACT_SHA_MATCH=1、MAN_REHEARSAL_MATCH_LIVE=1；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
       "expected": "上述 8 个 token 取所列值",
-      "negative": "清单预演计数改成与实际查询不一致（如 `total=8`）→ `MAN_REHEARSAL_MATCH_LIVE=0`；把 `sites.type` 造出非枚举值 → `REH_UNKNOWN` 非 0（不在本单执行，仅作为断言方向）",
-      "negative_result": "本轮为只读核对，未执行写入型负例（计划明确不在本单造数据）：清单与预生产快照逐项一致（MAN_TOTAL=9/MAN_DIRECT=7/MAN_TRANSIT=2/MAN_UNKNOWN=0/MAN_SM_ROWS=1 对齐 LIVE_RAW=tuneloop_pre_snapshot|1|1|0|9|7|0|2|0）；篡改 `sites.type` 的负例方向保留给 #3311 受控副本",
+      "negative": "清单预演计数改成与实际查询不一致（如 `total=8`）→ `MAN_REHEARSAL_MATCH_LIVE=0`；把 sites.type 造出非枚举值 → `REH_UNKNOWN` 非 0（不在本单执行，仅作为断言方向）",
+      "negative_result": "本轮为只读核对，未执行写入型负例（计划明确不在本单造数据）：清单与预生产快照逐项一致（MAN_TOTAL=9/MAN_DIRECT=7/MAN_TRANSIT=2/MAN_UNKNOWN=0/MAN_SM_ROWS=1 对齐 LIVE_RAW=tuneloop_pre_snapshot|1|1|0|9|7|0|2|0）；篡改 sites.type 的负例方向保留给 #3311 受控副本",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3306/R5-preprod.txt"

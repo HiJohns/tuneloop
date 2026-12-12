@@ -1,0 +1,126 @@
+{
+  "issue": 3306,
+  "overall": "PASS",
+  "plan": "docs/evidence/3306/plan.md",
+  "plan_sha256": "cb5ed06d7dd98f1d1c3d47ee36ab5540b2c2d62e0e24a4b8100e541133e3b0a6",
+  "config_sha": "3e65f9e8a7a2c3c452c10ddaa441e20ea323a358",
+  "provenance": {
+    "build": "1.0.21b73883c31f",
+    "commit": "21b73883c31f7bcf731a2badc28d7f00a88e9f34",
+    "dirty": false
+  },
+  "summary": "tmp/work-summary-3306.md",
+  "timestamp": "20261212-133149",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "Work Summary covers all 5 matrix rows with PASS/N/A"
+    },
+    {
+      "id": "P3",
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
+    },
+    {
+      "id": "P4",
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+    },
+    {
+      "id": "P12",
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 5 row(s) match the plan and have durable artifacts"
+    },
+    {
+      "id": "P14",
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (5 artifacts)"
+    },
+    {
+      "id": "P18",
+      "status": "WARN",
+      "detail": "tooling_commit missing (legacy bundle); config_sha=3e65f9e8a7a2c3c452c10ddaa441e20ea323a358"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base 295f40f is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "PASS",
+      "detail": "no local full-suite trace in the evidence artifacts"
+    },
+    {
+      "id": "P21",
+      "status": "PASS",
+      "detail": "checks_applied lists known modules including the required baseline"
+    },
+    {
+      "id": "P22",
+      "status": "N/A",
+      "detail": "diff does not touch backend/handlers or backend/middleware"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "sub-task: full gate belongs to the parent/batch gate"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "N/A",
+      "detail": "no contract-affecting files changed"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3306; worktree guard: PASS isolated worktree=/home/coder/tmp/opencode/tuneloop/wt-3306"
+    },
+    {
+      "id": "P13",
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3306"
+    }
+  ]
+}
