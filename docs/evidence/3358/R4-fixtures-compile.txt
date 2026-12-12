@@ -1,4 +1,4 @@
-# build=1.0.a297de3a27d2 # commit=a297de3a27d2c6ca405433682d3618fd252d329a # dirty=true
+# build=1.0.a20bdf1624a8 # commit=a20bdf1624a82326111ff7c595460c3c94719e0d # dirty=false
 VIOLATION:ddl:handlers/registration_address_3313_test.go
 SCANNED=424
 GRANDFATHER=7
@@ -17,16 +17,16 @@ TRUNCATE=0
 VIOLATIONS=1
 RESULT: FAIL
 ok  	tuneloop-backend	0.012s [no tests to run]
-ok  	tuneloop-backend/bindmsg	0.008s [no tests to run]
+ok  	tuneloop-backend/bindmsg	0.006s [no tests to run]
 ok  	tuneloop-backend/database	0.004s [no tests to run]
-ok  	tuneloop-backend/handlers	0.174s [no tests to run]
-ok  	tuneloop-backend/middleware	0.011s [no tests to run]
-ok  	tuneloop-backend/models	0.004s [no tests to run]
-ok  	tuneloop-backend/service	0.005s [no tests to run]
-ok  	tuneloop-backend/services	0.013s [no tests to run]
-ok  	tuneloop-backend/services/tencentcloud	0.005s [no tests to run]
-ok  	tuneloop-backend/services/wechatpay	0.005s [no tests to run]
-ok  	tuneloop-backend/testutil	0.012s [no tests to run]
+ok  	tuneloop-backend/handlers	0.175s [no tests to run]
+ok  	tuneloop-backend/middleware	0.014s [no tests to run]
+ok  	tuneloop-backend/models	0.006s [no tests to run]
+ok  	tuneloop-backend/service	0.007s [no tests to run]
+ok  	tuneloop-backend/services	0.014s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.003s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.008s [no tests to run]
+ok  	tuneloop-backend/testutil	0.023s [no tests to run]
 R4_FIXTURE_DELTA=0
 R4_FIXTURE_HEAD_VIOLATIONS=1
 R4_FIXTURE_BASE_VIOLATIONS=1
@@ -37,13 +37,9 @@ R4_FIXTURE_EXIT=0
 R4_BUILD_EXIT=0
 R4_COMPILE_EXIT=0
 R4_HAS_REQUIRED_TABLES=0
-MISS:R5:R5_BEFORE_IS_SAME_HOST
-MISS:R6:R6_FLIP_LEDGER_ROWS
-MISS:R6:R6_KNOWN_VIOLATION_LINKED
-MISS:R6:R6_BEFORE_SEC_MATCH
-VERIFY_HIT=50
-VERIFY_MISS=4
+VERIFY_HIT=54
+VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
-VERIFY: FAIL
-RESULT: FAIL
+VERIFY: PASS
+RESULT: PASS
