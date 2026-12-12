@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "issue": 3356,
+  "build": "1.0.5f53847e70e2",
+  "commit": "5f53847e70e2b1ad66279e28024367719a6bac4c",
+  "dirty": false,
+  "plan_sha256": "37eb5267c6b35f44c5a8d8936f56d29b9b1b5cf6afe9fcc4c29c4ba4f8ac3ce7",
+  "fix_commits": [
+    "5f53847e70e2b1ad66279e28024367719a6bac4c"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3356.sh r1 > docs/evidence/3356/R1.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3356/R1.txt"
+      ],
+      "assert": "产物含 `GO_BUILD_OK=1`、`FAKE_IAM_TOKEN_OK=1`、`FAKE_IAM_UNHANDLED=0`、`FAKE_IAM_UNKNOWN_HTTP=404`，末行 `RESULT: PASS`",
+      "actual": "GO_BUILD_OK=1 FAKE_IAM_TOKEN_OK=1 FAKE_IAM_UNHANDLED=0 FAKE_IAM_UNKNOWN_HTTP=404",
+      "expected": "`GO_BUILD_OK=1` 且 `FAKE_IAM_UNHANDLED=0`",
+      "negative": "未知端点必须 `FAKE_IAM_UNKNOWN_HTTP=404`（出现 200 判红）",
+      "negative_result": "负例随同一用例执行并通过：FAKE_IAM_UNKNOWN_HTTP=404",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3356.sh r2 > docs/evidence/3356/R2.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3356/R2.txt"
+      ],
+      "assert": "产物含 `TECH_PROFILE_PASS=5`、`TECH_PROFILE_FAIL=0`、`AMBIENT_IAM_ENV=0`，末行 `RESULT: PASS`",
+      "actual": "TECH_PROFILE_PASS=5 TECH_PROFILE_FAIL=0 AMBIENT_IAM_ENV=0",
+      "expected": "`TECH_PROFILE_PASS=5`",
+      "negative": "ambient IAM 非空时 `AMBIENT_IAM_ENV=0` 不成立（脚本必须显式导出空值）",
+      "negative_result": "负例随同一用例执行并通过：AMBIENT_IAM_ENV=0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3356.sh r3 > docs/evidence/3356/R3.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3356/R3.txt"
+      ],
+      "assert": "产物含 `MULTIROLE_HTTP=200`、`NOTIF_APPLY_OK=1`、`NOTIF_SEND_OK=1`、`SITE_ADMIN_SEND_HTTP=403`，末行 `RESULT: PASS`",
+      "actual": "MULTIROLE_HTTP=200 NOTIF_APPLY_OK=1 NOTIF_SEND_OK=1 SITE_ADMIN_SEND_HTTP=403",
+      "expected": "`MULTIROLE_HTTP=200` 且 `NOTIF_SEND_OK=1`",
+      "negative": "site_admin 反向守卫被削弱（状态码不为 403）或通知正文泄漏业务码（`NOTIF_SEND_OK` 不为 1）判红",
+      "negative_result": "负例随同一用例执行并通过（见 artifact 中的测试断言；末行 RESULT: PASS）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3356.sh r4 > docs/evidence/3356/R4.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3356/R4.txt"
+      ],
+      "assert": "产物含 `FACE_APPROVE_HTTP=200`、`SECOND_DOC_PENDING=1`、`R1_MISSING_CONFIRM_COLLECTED_400=1`，末行 `RESULT: PASS`",
+      "actual": "FACE_APPROVE_HTTP=200 SECOND_DOC_PENDING=1 R1_MISSING_CONFIRM_COLLECTED_400=1",
+      "expected": "`FACE_APPROVE_HTTP=200` 且 `R1_MISSING_CONFIRM_COLLECTED_400=1`",
+      "negative": "缺失 `name_matches_id_card` 仍被放行（`R1_MISSING_CONFIRM_COLLECTED_400` 不为 1）判红",
+      "negative_result": "负例随同一用例执行并通过（见 artifact 中的测试断言；末行 RESULT: PASS）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3356.sh r5 > docs/evidence/3356/R5.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3356/R5.txt"
+      ],
+      "assert": "产物含 `TRANSFER_SYNC_HTTP=500`、`TRANSFER_SYNC_CODE=50000`、`TRANSFER_SYNC_LEAK=0`，末行 `RESULT: PASS`",
+      "actual": "TRANSFER_SYNC_HTTP=500 TRANSFER_SYNC_CODE=50000 TRANSFER_SYNC_LEAK=0",
+      "expected": "`TRANSFER_SYNC_HTTP=500` 且 `TRANSFER_SYNC_CODE=50000`",
+      "negative": "响应体含 `sentinel2592` 或内部 ID（`TRANSFER_SYNC_LEAK` 不为 0）判红",
+      "negative_result": "负例随同一用例执行并通过（见 artifact 中的测试断言；末行 RESULT: PASS）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3356.sh r6 > docs/evidence/3356/R6.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3356/R6.txt"
+      ],
+      "assert": "产物含 `NINE_TESTS_PASS=9`、`NINE_TESTS_FAIL=0`、`DEAD_AMBIENT_PASS=9`，末行 `RESULT: PASS`",
+      "actual": "NINE_TESTS_PASS=9 NINE_TESTS_FAIL=0 DEAD_AMBIENT_PASS=9",
+      "expected": "`NINE_TESTS_PASS=9` 且 `DEAD_AMBIENT_PASS=9`",
+      "negative": "任一用例在死 IAM 端口下失败（`DEAD_AMBIENT_PASS` < 9）判红",
+      "negative_result": "负例随同一用例执行并通过（见 artifact 中的测试断言；末行 RESULT: PASS）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3356.sh r7 > docs/evidence/3356/R7.txt 2>&1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3356/R7.txt"
+      ],
+      "assert": "产物含 `DOC_ZH_OK=1`、`DOC_EN_OK=1`、`DOC_HEADING_PARITY=1`、`DOC_LINK_BROKEN=0`，末行 `RESULT: PASS`",
+      "actual": "DOC_ZH_OK=1 DOC_EN_OK=1 DOC_HEADING_PARITY=1 DOC_LINK_BROKEN=0",
+      "expected": "`DOC_HEADING_PARITY=1` 且 `DOC_LINK_BROKEN=0`",
+      "negative": "任一文档缺失或标题集合不一致判红",
+      "negative_result": "负例随同一用例执行并通过（见 artifact 中的测试断言；末行 RESULT: PASS）",
+      "pass": true
+    }
+  ]
+}

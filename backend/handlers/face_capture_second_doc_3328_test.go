@@ -291,6 +291,8 @@ func TestFaceApproveNoDuplicateSecondDoc3328(t *testing.T) {
 		"action": "approve", "real_name": "张三", "id_card_no": "110101199001011234",
 		"id_card_expire": "2035-12-31", "id_card_authority": "北京市公安局",
 		"id_card_address": "北京市东城区XX街道1号",
+		// #3298 契约：人工审核必须显式确认姓名与身份证一致（缺失即 400）。
+		"name_matches_id_card": true,
 	})
 	req := httptest.NewRequest("POST", "/admin/face-review/"+faceBatch.ID, strings.NewReader(string(bodyJSON)))
 	req.Header.Set("Content-Type", "application/json")

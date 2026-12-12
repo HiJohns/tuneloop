@@ -270,12 +270,14 @@ func TestTransferOwnershipLocalSyncSanitized_2592(t *testing.T) {
 	logBuf := captureLog2592(t)
 
 	r := ownershipRouter2546(t, f.orgID, f.orgID)
-	// 目标是直属员工：提升失败才可观测（role 变化）。
+	// 目标是**商户管理员**：`#3255 D3`（owner ⇒ admin）要求被提升为 OWNER 的成员
+	// 必须已具备 admin 能力，否则 400/40002 且零 IAM 调用（本行要观测的是
+	// 「IAM 已转让 → 本地事务回滚」，因此目标必须是 admin）。
 	w := doOwnershipRequest2546(t, r, http.MethodPost, "/merchants/"+f.merchantID+"/transfer-ownership",
-		`{"user_id":"`+f.staffID+`"}`)
+		`{"user_id":"`+f.adminID+`"}`)
 
 	assertSanitized2592(t, w, logBuf, http.StatusInternalServerError, 50000, litSync2592,
-		"injected merchant_members update failure", f.ownerID, f.staffID)
+		"injected merchant_members update failure", f.ownerID, f.adminID)
 	assert.NotContains(t, w.Body.String(), "rows=", "LEAK_ROWS_DIAG=0")
 
 	var merchant models.Merchant
