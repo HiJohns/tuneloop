@@ -191,21 +191,41 @@ row_r2() {
 }
 
 # ---------------------------------------------------------------------------
-# R3：迁移重放 + 三处登记（一次性 scratch schema）
+# R3：迁移重放 + 三处登记 + 整目录版本唯一 + 跨分支版本领先性
 # ---------------------------------------------------------------------------
 row_r3() {
   local log="$ROOT/tmp/verify-$ISSUE-r3.log"
   mkdir -p "$ROOT/tmp" || return 2
 
   run_heavy "$ROOT/backend" go test ./database \
-    -run '^(TestTenantUserProfilesMigration3299|TestTenantUserProfilesRegistration3299)$' \
+    -run '^(TestTenantUserProfilesMigration3299|TestTenantUserProfilesRegistration3299|TestMigrationVersionsUnique3299)$' \
     -count=1 -v > "$log" 2>&1
   local test_rc=$?
   local total
   total="$(count_passed "$log")"
 
+  # Rev 3：本单迁移必须严格大于 origin/develop 现最大版本，否则已跑过高版本的库
+  # 会在 m.Up() 时跳过本迁移 → 表缺失 → 启动 FATAL（#1986/#1913 同类停机面）。
+  # origin/develop 缺失时不静默：打印原因并让 token 取 `-`（该行 FAIL）。
+  local ours=20261212001 dev_max above
+  if git rev-parse --verify -q origin/develop >/dev/null 2>&1; then
+    dev_max="$(git ls-tree --name-only origin/develop backend/database/migrations/ \
+      | sed 's#.*/##' | grep -oE '^[0-9]+' | sort -n | tail -1)"
+  else
+    dev_max=""
+  fi
+  if [ -z "${dev_max:-}" ]; then
+    above="-"
+    echo "# origin/develop 缺失，请先 git fetch（无法判定版本领先性）"
+  elif [ "$ours" -gt "$dev_max" ]; then
+    above=1
+  else
+    above=0
+  fi
+
   printf '%s\n' "$PROV"
-  echo "# 迁移重放（一次性 scratch schema：up→列/唯一索引/唯一约束→二次 up→down→再 up）+ 三处登记；rc test=$test_rc"
+  echo "# 迁移重放（一次性 scratch schema：up→列/唯一索引/唯一约束→二次 up→down→再 up）+ 三处登记 + 整目录 (version, direction) 唯一；rc test=$test_rc"
+  echo "# ours=$ours dev_max=${dev_max:-missing}"
   emit "R3_UP_COLUMNS=$(tok "$log" R3_UP_COLUMNS)"
   emit "R3_UNIQUE_INDEX=$(tok "$log" R3_UNIQUE_INDEX)"
   emit "R3_UNIQUE_ENFORCED=$(tok "$log" R3_UNIQUE_ENFORCED)"
@@ -215,6 +235,8 @@ row_r3() {
   emit "R3_ARTIFACT_REGISTERED=$(tok "$log" R3_ARTIFACT_REGISTERED)"
   emit "R3_MODELS_VALIDATE_REGISTERED=$(tok "$log" R3_MODELS_VALIDATE_REGISTERED)"
   emit "R3_TEST_TABLES_REGISTERED=$(tok "$log" R3_TEST_TABLES_REGISTERED)"
+  emit "R3_VERSIONS_UNIQUE=$(tok "$log" R3_VERSIONS_UNIQUE)"
+  emit "R3_VERSION_ABOVE_DEVELOP=$above"
   emit "R3_CASES_PASSED=${total:-0}"
 
   if ! gtg_verify_log "$log" "r3-database"; then

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
@@ -25,8 +26,12 @@ import (
 )
 
 const (
-	tenantUserProfilesMigration3299 = "20261211001_tenant_user_profiles_3299"
-	tenantUserProfilesTable3299     = "tenant_user_profiles"
+	// Rev 3（plan_gap 收口）：迁移版本由 20261211001 改为 20261212001。
+	// 20261211001 已被 #3328（face_capture_pending_per_kind）占用，同号会让
+	// 生产启动在 migrate.NewWithDatabaseInstance 阶段直接 ErrDuplicateMigration。
+	tenantUserProfilesMigrationVersion3299 uint = 20261212001
+	tenantUserProfilesMigration3299             = "20261212001_tenant_user_profiles_3299"
+	tenantUserProfilesTable3299                 = "tenant_user_profiles"
 )
 
 // ensureDatabase3299 在测试库缺失时创建它（与 handlers TestMain 同口径），
@@ -131,7 +136,7 @@ func TestTenantUserProfilesMigration3299(t *testing.T) {
 }
 
 func TestTenantUserProfilesRegistration3299(t *testing.T) {
-	if MigrationArtifactRegisteredForTest(20261211001, tenantUserProfilesTable3299, "") {
+	if MigrationArtifactRegisteredForTest(tenantUserProfilesMigrationVersion3299, tenantUserProfilesTable3299, "") {
 		t.Logf("R3_ARTIFACT_REGISTERED=%d", 1)
 	} else {
 		t.Logf("R3_ARTIFACT_REGISTERED=%d", 0)
@@ -158,11 +163,42 @@ func TestTenantUserProfilesRegistration3299(t *testing.T) {
 		t.Logf("R3_TEST_TABLES_REGISTERED=%d", 0)
 	}
 
-	require.True(t, MigrationArtifactRegisteredForTest(20261211001, tenantUserProfilesTable3299, ""),
-		"defaultMigrationArtifacts must register (20261211001, tenant_user_profiles)")
+	require.True(t, MigrationArtifactRegisteredForTest(tenantUserProfilesMigrationVersion3299, tenantUserProfilesTable3299, ""),
+		"defaultMigrationArtifacts must register (20261212001, tenant_user_profiles)")
 	require.True(t, modelRegistered, "modelsToValidate must include *models.TenantUserProfile")
 	require.True(t, testfixturesAllTablesRegistered3299(t),
 		"handlers/testfixtures allTables must register &models.TenantUserProfile{}")
+}
+
+// TestMigrationVersionsUnique3299（Rev 3）在**整目录**迁移文件上校验
+// (version, direction) 唯一性，并走与生产同一条解析路径：
+// `backend/database/db.go` 的 `migrate.NewWithDatabaseInstance("file://database/migrations", …)`
+// → `source/file` 内部 `iofs.PartialDriver.Init` → `source.DefaultParse` +
+// `source.Migrations.Append`（重复 Append 返回 false → `source.ErrDuplicateMigration`）。
+//
+// Rev 3 根因：本单 Rev 1/Rev 2 取了已被 #3328 占用的 20261211001，目录内同号，
+// 生产启动直接失败。只看本单自己那条迁移文件对「同号」是盲的，所以这里打开真身目录。
+//
+// 无 DB 依赖：`go test ./database` 的包 cwd 是 `backend/database`，
+// 因此 `os.DirFS(".")` + `migrations` 即真实迁移目录。
+func TestMigrationVersionsUnique3299(t *testing.T) {
+	drv, err := iofs.New(os.DirFS("."), "migrations")
+	require.NoError(t, err,
+		"migrations dir must parse without duplicate (version, direction); "+
+			"source.ErrDuplicateMigration here means two files share one migration version")
+	defer func() { _ = drv.Close() }()
+
+	up, upID, err := drv.ReadUp(tenantUserProfilesMigrationVersion3299)
+	require.NoError(t, err, "migration %d up must be readable", tenantUserProfilesMigrationVersion3299)
+	require.NoError(t, up.Close())
+	require.NotEmpty(t, upID, "up migration %d must have a source identifier", tenantUserProfilesMigrationVersion3299)
+
+	down, downID, err := drv.ReadDown(tenantUserProfilesMigrationVersion3299)
+	require.NoError(t, err, "migration %d down must be readable", tenantUserProfilesMigrationVersion3299)
+	require.NoError(t, down.Close())
+	require.NotEmpty(t, downID, "down migration %d must have a source identifier", tenantUserProfilesMigrationVersion3299)
+
+	t.Logf("R3_VERSIONS_UNIQUE=%d", 1)
 }
 
 // sqlState3299 提取底层 SQLSTATE。gorm.io/driver/postgres v1.6 走 pgx/v5，
