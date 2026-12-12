@@ -6,7 +6,7 @@
 - build: 1.0.750123f83d87
 - commit: 750123f83d87ec7185dc1447d2ca1612a645655e
 - dirty: false
-- gate: not recorded (docs/evidence/3361/pre-ready-3361.json absent)
+- gate: PASS (pre-ready-3361.json @ 20261213-050439)
 - evidence rows: 4/4 PASS
 
 ### Evidence Contract
@@ -39,12 +39,12 @@
 - commit: 750123f83d87ec7185dc1447d2ca1612a645655e
 - dirty: false
 - plan_sha256: 0c4c3316ff44a8b8c40f9fae2195a3f44dade8cd8fd9f0b9843f382a0b7e8a31
-- head: 750123f83d87ec7185dc1447d2ca1612a645655e
+- head: e9298c70d8f6437687008026b736a39778ed4ae3
 
 ### Conclusion
 
-- 结论：步进器值区放宽到 34px（热区 22）并显式 `nowrap` + `lineHeight: '28px'` + `overflow: hidden`，3 位数天数（100–365，含 180/365 阶梯档）单行可读；R1–R4 全绿。
+- 结论：步进器值区放宽到 34px（热区 22）并显式 `nowrap` + `lineHeight: '28px'` + `overflow: hidden`，3 位数天数（100–365，含 180/365 阶梯档）单行可读；R1–R4 全绿，pre-ready `RESULT: PASS`。
 - 风险：jsdom 无排版引擎，几何由 DOM 内联样式 + 字体度量上界模型判定（D2）；真机像素观感不在本单证据面（Out of Scope）。
-- 未决项：`go test ./...` 与全量 `npm run smoke` 由 Gate-Board #2450 波次承担（D7）。
+- 未决项：`go test ./...` 与全量 `npm run smoke` 由 Gate-Board #2450 波次承担（D7，P5 已在看板覆盖）；P4 无 affected-cmd（静态/渲染证据已由 R1–R4 覆盖）。
 - checks_applied：light-heavy / verification-matrix / plan-completeness / frontend-diag / api-path-check（selector 实际返回并读取）。
 - WARN:CHECK_UNKNOWN_TAG code:jsx, scope:mobile, ui-layout, followup:acceptance（GitHub 分类标签，不映射检查模块，按 D8 登记）；WARN:CHECK_CAP dropped=contract-check.md,external-api-check.md,import-removal.md,reachability.md,silent-error-check.md,test-and-audit-card.md,diag-feasibility.md,fn-contract-check.md,e2e-replay-assertion.md,replay-equivalence.md,core-doc-check.md,core-update-audit.md,design-doc-coverage.md,migration-audit.md,frontend-ui-interaction-check.md,i18n-scan.md,presentation-contract.md,render-smoke-check.md,rich-content-check.md,ux-walkthrough.md,multi-node-collaboration.md（本单无新增接口调用/控件类型/富文本/多语言，按 D8 登记不适用）。
