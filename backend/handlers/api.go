@@ -348,22 +348,17 @@ func resolveUserNamesByIAMSub(db *gorm.DB, iamSubs []string) map[string]string {
 	return names
 }
 
-// applyInstrumentListScope (#1911): site-level staff and repair technicians
-// (classified as SiteMember) see instruments of ALL their site memberships;
-// operators without site membership rows and admin roles keep the existing
-// org scope.
+// applyInstrumentListScope (#3234): 乐器可见性 = 当前登录组织上下文——唯一谓词
+// middleware.GetVisibleOrgIDs（经 ApplyOrgScope），与订单（#2621 D8/D9）、库存
+// （GetRentSetting）、网点列表（ListSites）与丢失台账（#2515）同口径。
+//
+// #1911 → #3234：撤销「按 site_members 全部站点聚合」的旧特例。多网点员工只看到
+// **当前登录网点**（JWT oid = 登录时选定的网点）；商户直属身份（oid == tid）由
+// GetVisibleOrgIDs 提供商户子树。成员行不再参与乐器可见性判定。
+//
+// db 形参保留以稳定 6 处调用点（Go 允许未使用形参）；口径只在这里，调用方不得
+// 各自再写一份过滤（筛选选项/批量删除/排序/导出/丢失台账都复用它）。
 func applyInstrumentListScope(db *gorm.DB, ctx context.Context, query *gorm.DB) *gorm.DB {
-	role := middleware.GetBusinessRole(ctx)
-	if role == middleware.BusinessRoleSiteAdmin || role == middleware.BusinessRoleSiteMember {
-		memberships := resolveOperatorSiteMemberships(db, middleware.GetUserID(ctx))
-		if len(memberships) > 0 {
-			siteIDs := make([]string, 0, len(memberships))
-			for _, m := range memberships {
-				siteIDs = append(siteIDs, m.SiteID)
-			}
-			return query.Where("site_id IN ?", siteIDs)
-		}
-	}
 	if scopedDB, err := middleware.ApplyOrgScope(query, ctx); err == nil {
 		return scopedDB
 	}
@@ -678,10 +673,17 @@ func GetInstrumentFilterOptions(c *gin.Context) {
 		SiteName string `json:"site_name"`
 	}
 	var sites []siteOption
-	db.Raw(`SELECT DISTINCT i.site_id, s.name AS site_name
-		FROM instruments i
-		JOIN sites s ON s.id = i.site_id
-		WHERE i.tenant_id = ? AND i.site_id IS NOT NULL`, tenantID).Scan(&sites)
+	// #3234 D3：下拉候选 = 列表作用域（同一谓词）——只列出可见组织下的网点，
+	// 否则多网点员工会看到「可点但必空」的网点。用 s.org_id 显式限定列名，避免与
+	// instruments.org_id 二义。
+	siteQuery := db.Table("instruments AS i").
+		Select("DISTINCT i.site_id, s.name AS site_name").
+		Joins("JOIN sites s ON s.id = i.site_id").
+		Where("i.tenant_id = ? AND i.site_id IS NOT NULL", tenantID)
+	if orgIDs, err := middleware.GetVisibleOrgIDs(ctx); err == nil && orgIDs != nil {
+		siteQuery = siteQuery.Where("s.org_id IN ?", orgIDs)
+	}
+	siteQuery.Scan(&sites)
 
 	c.JSON(http.StatusOK, gin.H{
 		"code": 20000,

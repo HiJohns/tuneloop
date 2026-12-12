@@ -6,6 +6,11 @@ package middleware
 // 与 `visible_org_2849_test.go`（role=repair_technician + fn）互补：本文件用**目标态**
 // JWT（STAFF）证明谓词已改看功能角色；迁移前形态只在 R8 负例里作为对照。
 //
+// #3234 §3 F5：`oid == tid` 的可见范围不再看 fn（商户子树由 #3234 D1 的唯一谓词
+// 提供），因此本文件的 `plain` 负例身份迁移为**网点级**（tenant=M、org=S1），并新增
+// 「商户直属 STAFF 无 fn → 4」正例。token 集合与取值不变（scripts/verify-3257.sh 零改动）。
+
+//
 // 机器可判定 token（scripts/verify-3257.sh r8）：
 //
 //	FN_VIS_MERCHANT_TECH_ORGS=4
@@ -72,13 +77,29 @@ func TestVisibleOrgIDsTechnicianFn3257(t *testing.T) {
 		t.Errorf("business_role = %q, want %q (#2849 D6)", businessRole, BusinessRoleSiteMember)
 	}
 
-	// 负例：关系角色 STAFF 但**无** fn → 不是技师（保持 [oid]，不扩面）。
-	plain, err := GetVisibleOrgIDs(ctxFn3257(visMerchantOrg2849, visMerchantOrg2849, "STAFF", nil, client))
+	// 负例：**网点级**关系角色 STAFF 且无 fn → 不是技师（保持 [oid]，不扩面）。
+	//
+	// #3234 §3 F5：本负例的身份由「商户直属（tenant=M, org=M）」迁移为「网点级
+	// （tenant=M, org=S1）」。D1 之后 `oid == tid` 一律取商户子树（与 fn 无关），
+	// 原身份在新语义下必然得到 4，无法再表达「无 fn ⇒ 不扩面」——把它留在原位
+	// 只会得到一条与目标语义冲突的期望。迁到网点级后，本段仍是 #3257「STAFF + fn
+	// 才扩面」的有效反证（网点员工无论有没有 fn 都不扩面），**禁止删除**。
+	sitePlain, err := GetVisibleOrgIDs(ctxFn3257(visMerchantOrg2849, visSite1Org2849, "STAFF", nil, client))
 	require.NoError(t, err)
-	if len(plain) != 1 {
+	if len(sitePlain) != 1 || sitePlain[0] != visSite1Org2849 {
 		mismatch++
-		t.Errorf("STAFF without fn visible orgs = %v, want [oid] only", plain)
+		t.Errorf("site-level STAFF without fn visible orgs = %v, want [%s] only", sitePlain, visSite1Org2849)
 	}
+
+	// 正例（#3234 D1）：**商户直属**关系角色 STAFF 且无 fn → 商户子树 4。
+	// 证明扩面来自「oid == tid」这一唯一谓词，不再依赖技师 fn。
+	merchantPlain, err := GetVisibleOrgIDs(ctxFn3257(visMerchantOrg2849, visMerchantOrg2849, "STAFF", nil, client))
+	require.NoError(t, err)
+	if len(merchantPlain) != 4 {
+		mismatch++
+		t.Errorf("merchant-direct STAFF without fn visible orgs = %v (n=%d), want 4 (#3234 D1)", merchantPlain, len(merchantPlain))
+	}
+
 
 	fmt.Printf("FN_VIS_MERCHANT_TECH_ORGS=%d\n", len(ids))
 	fmt.Printf("FN_VIS_CROSS_MERCHANT=%d\n", cross)

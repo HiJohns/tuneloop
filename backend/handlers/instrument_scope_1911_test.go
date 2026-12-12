@@ -16,9 +16,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// #1911: a technician belonging to multiple sites sees instruments from all
-// of them; removing a membership hides that site again.
-func TestGetInstruments_MultiSiteTechnician(t *testing.T) {
+// #1911 → #3234 D2: an operator belonging to multiple sites sees instruments of
+// the **currently logged-in site only**. Site membership rows no longer take part
+// in instrument visibility (the old "all my sites" aggregation was reverted):
+// visibility = middleware.GetVisibleOrgIDs (current login org context, same as
+// orders #2621 D8/D9 / inventory / loss ledger).
+//
+// F1: expectation flipped from {1911-A, 1911-B} to {1911-A}.
+// F2: after deleting the site-B membership row the expectation stays {1911-A}
+// and is kept as the "membership rows no longer matter" guard (do not delete).
+func TestScope3234Instruments_MultiSiteStaffCurrentSite(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
 	tenantID, orgA, _ := testfixtures.NewTenantIDs("1911a1b2c3d4")
@@ -86,8 +93,8 @@ func TestGetInstruments_MultiSiteTechnician(t *testing.T) {
 		return sns
 	}
 
-	assert.ElementsMatch(t, []string{"1911-A", "1911-B"}, listSNs(), "multi-site technician sees both sites")
+	assert.ElementsMatch(t, []string{"1911-A"}, listSNs(), "multi-site staff sees the currently logged-in site only (#3234 D2)")
 
 	require.NoError(t, db.Where("site_id = ? AND user_id = ?", siteB, techID).Delete(&models.SiteMember{}).Error)
-	assert.ElementsMatch(t, []string{"1911-A"}, listSNs(), "removed membership is no longer visible")
+	assert.ElementsMatch(t, []string{"1911-A"}, listSNs(), "membership rows no longer affect instrument visibility")
 }

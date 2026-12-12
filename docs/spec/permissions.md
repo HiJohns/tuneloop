@@ -156,7 +156,7 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 
 | 操作 | 所需权限 | 备注 |
 |------|---------|------|
-| 查看列表/详情 | `instrument:read` | + 数据范围（本网点/商户） |
+| 查看列表/详情 | `instrument:read` | + 数据范围（见 §3.2.2） |
 | 编辑（含动态属性） | `instrument:update` | |
 | 丢失 / 恢复 | `instrument:update` | 原库存监控页动作并入 |
 | 删除 / 批量删除 | `instrument:delete` | |
@@ -181,6 +181,26 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 > 守卫统一挂在路由层（`backend/main.go`），handler 内不复制判定（单一 owner）。`cus_perm = 0`（legacy JWT）
 > 沿用既有 pass-through；`system_admin` / `platform_staff` 由 #1964 放行。乐器**只读子端点**
 > （`filter-options` / `check` / `:id/photos/latest` / `:id/media` / `:id/activity-log` / `:id/pricing` 等）的守卫另立 #2587。
+
+### 3.2.2 数据可见范围口径（#3234）
+
+数据可见范围**只有一个谓词**：`backend/middleware/iam.go` 的 `GetVisibleOrgIDs`（经
+`middleware.ApplyOrgScope` 落到 SQL）。乐器、库存（`/api/inventory/rent-setting`）、订单
+（#2621 D8/D9）、网点列表（`/api/common/sites`）与丢失台账（#2515）**同口径**；筛选选项的
+`sites` 下拉候选也由同一集合产生（#3234 D3）。
+
+| 身份 | 判据（JWT） | 可见组织范围 |
+|------|------------|-------------|
+| 商户管理员 / 平台角色 | `business_role = merchant_admin` / `system_admin` / `platform_staff` | 商户子树（`system_admin` / `platform_staff` 为全量，无组织过滤） |
+| **商户直属员工 / 商户直属成员 / 商户直属技师** | `oid == tid == 商户根`（无 `site_members` 行） | **商户子树**（商户根 + 全部下级网点）。这是 #3234 D1 的修复点：旧实现只返回 `[oid]`，而乐器 `org_id` 落在网点组织 → 列表恒为空 |
+| 网点管理员 | `business_role = site_admin`（`oid != tid`） | 本组织 + 下级网点 |
+| 网点员工 / 网点级技师 | `business_role = site_member`（`oid != tid`） | **当前登录组织**（登录时选定的网点）——不再聚合 `site_members` 的全部站点（#3234 D2 撤销 #1911 特例） |
+| 顾客 | `role = USER`（`oid` 为空） | 无组织范围（走顾客域接口，不受本谓词约束） |
+
+> **唯一谓词纪律**：`oid == tid` 是「商户直属身份」的**结构判据**，不是管理员凭据
+> （`merchant_admin` 仍是 IAM 关系角色 `OWNER`/`ADMIN` 白名单，见 §4.1）；技师能力由功能角色
+> `repair_technician` 承载（#3257），可见范围不因技师身份分叉（#3234 D2）。新增消费者必须复用
+> `ApplyOrgScope`，禁止在 handler 里另写一份 `site_id` / `org_id` 过滤。
 
 ### 3.3 权限域分组
 

@@ -136,7 +136,9 @@ row_r2() {
 row_r3() {
   local a="$OUT/R3-multisite.txt"; : >"$a"
   go_row "$a" '^TestInstrumentLoss2515_MultiSiteStaff$' 'R3_OK'
-  assert_grep "$a" 'R3_OK' 'MULTISITE_SEES=2'
+  # #3234 D2/F4：多网点员工只看到当前登录网点 → MULTISITE_SEES 由 2 收窄为 1，
+  # 并追加 B 站负例（成员行不再放大可见范围）。断言逻辑不变，仍是精确集合 + 负例。
+  assert_grep "$a" 'R3_OK' 'MULTISITE_SEES=1' 'MULTISITE_SITE_B=0'
 }
 
 row_r4() {

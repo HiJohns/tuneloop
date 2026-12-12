@@ -707,12 +707,18 @@ func GetVisibleOrgIDs(ctx context.Context) ([]string, error) {
 	case BusinessRolePlatformStaff: // #1795 T6 R2 C2: 平台员工全用户可见（无 org 过滤）
 		return nil, nil
 	case BusinessRoleSiteMember:
-		// #2849 D6/R7 + #3257 D-12：商户级技师 = fn 含 repair_technician 且
-		// oid==tid==商户根（关系角色迁移为 STAFF 后仍成立）。他们没有 site_members 行，
-		// 业务角色仍是 site_member（判定不动），但可见范围必须覆盖商户子树网点，
-		// 否则「商户级技师」看不到任何网点。存量网点级技师（tid=商户、oid=网点）
-		// 不满足该谓词，保持 [oid]（不扩面）。
-		if services.IsMerchantLevelTechnician(GetFunctionalRoles(ctx), orgID, GetTenantID(ctx)) {
+		// #3234 D1：可见范围 = 当前登录组织上下文。
+		//
+		// 商户直属身份（oid == tid == 商户根：merchant_staff / 商户直属 member /
+		// 商户级技师）**没有** site_members 行，若只返回 [oid] 则看不到任何网点数据
+		// ——乐器的 org_id 落在网点组织（商户根组织 0 台），列表恒为空。因此按商户子树。
+		// 网点级身份（oid != tid）保持 [oid]（不扩面）。
+		//
+		// #2849 D6/R7 / #3257 D-12 的「商户级技师 = fn 含 repair_technician 且
+		// oid==tid」分支是本条判定的**真子集**，已并入此处（否则会留下第二条同义
+		// 分支）。技师没有独立可见范围语义：#2849 的商户子树与 #3257 的 fn 谓词
+		// 由 visible_org_2849_test.go / visible_org_fn_3257_test.go 继续守护。
+		if orgID != "" && orgID == GetTenantID(ctx) {
 			return getOrgDescendants(ctx, orgID)
 		}
 		return []string{orgID}, nil
