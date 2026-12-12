@@ -139,6 +139,36 @@ func GetTestDB(t *testing.T) *gorm.DB {
 	return instance
 }
 
+// ReconnectTestDB rebuilds the process-wide test pool. A test that recreates the
+// run database from the template (e.g. the #3339 DDL-fallback guard) must call
+// this afterwards: DROP DATABASE ... WITH (FORCE) kills the pooled connections
+// and the next query would fail with SQLSTATE 57P01.
+func ReconnectTestDB() error {
+	if sharedTestDB != nil {
+		if sqlDB, err := sharedTestDB.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	}
+	config := database.LoadConfig()
+	db, err := database.InitDB(config)
+	if err != nil {
+		return fmt.Errorf("reconnect test db: %w", err)
+	}
+	if sqlDB, err := db.DB(); err == nil {
+		sqlDB.SetMaxOpenConns(8)
+		sqlDB.SetMaxIdleConns(4)
+	}
+	if err := db.Callback().Create().Before("gorm:create").
+		Register("testfixtures:ensure_membership_level", ensureUserMembershipLevel); err != nil {
+		return fmt.Errorf("reconnect test db callback: %w", err)
+	}
+	sharedTestDB = db
+	sharedTestErr = nil
+	// database.GetDB() may still hold the closed instance; publish a usable one.
+	database.SetDB(db.Session(&gorm.Session{}))
+	return nil
+}
+
 // ---------------------------------------------------------------------------
 // #3339: per-test reset hot path.
 //

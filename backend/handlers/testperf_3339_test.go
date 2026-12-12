@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"tuneloop-backend/database"
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/models"
 )
@@ -179,6 +180,27 @@ func TestTestDBResetClearsRows_3339(t *testing.T) {
 func TestTestDBResetRebuildsMissingTable_3339(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 	require.NotNil(t, db)
+
+	// The fail-closed DDL fallback rebuilds every table from the GORM models,
+	// which is *not* byte-identical to the migration-built template (e.g. the
+	// models mark users.org_id NOT NULL while the migrations allow NULL). That
+	// divergence would leak into every later test in the package, so restore the
+	// run database from the template once this guard is done.
+	t.Cleanup(func() {
+		cfg := database.LoadConfig()
+		opts := testfixtures.TemplateOptions{
+			Host: cfg.Host, Port: cfg.Port, User: cfg.User,
+			Password: cfg.Password, SSLMode: cfg.SSLMode,
+			TemplateName: testfixtures.TemplateDBName,
+		}
+		if err := testfixtures.CloneTemplate(opts, cfg.DBName); err != nil {
+			t.Errorf("restore run db from template after the DDL-fallback guard: %v", err)
+			return
+		}
+		if err := testfixtures.ReconnectTestDB(); err != nil {
+			t.Errorf("reconnect the shared pool after the DDL-fallback guard: %v", err)
+		}
+	})
 
 	// Marker row in a table that survives the DROP below, so "rows were cleared"
 	// is observable after the rebuild.
