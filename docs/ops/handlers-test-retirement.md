@@ -232,9 +232,9 @@ CMD: `bash scripts/tests/test_check_test_skips.sh`
   「`all` 仍全绿**或失败集不扩大**」验收。
 
 <!-- wallclock:start -->
-BEFORE_DURATION_SEC: 165
-AFTER_DURATION_SEC: 168
-SAME_HOST_BASELINE_SEC: 165
+BEFORE_DURATION_SEC: 166
+AFTER_DURATION_SEC: 166
+SAME_HOST_BASELINE_SEC: 166
 HISTORICAL_REF_SEC: 925
 <!-- wallclock:end -->
 
