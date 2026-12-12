@@ -1,0 +1,59 @@
+# build=1.0.278d2de98e08 # commit=278d2de98e08f10ad5399cbf3f8160985be118e4 # dirty=false
+# row=R2 deterministic optimisation (per-test reset round trips)
+RUNNER=gate-run
+TEST_DB=tuneloop_test_3339
+PROBE_P50_MS_BEFORE=387
+PROBE_P50_MS_AFTER=25
+PROBE_P50_RATIO_PCT=6
+PROBE_P50_WITHIN_TARGET=1
+PROBE_SAMPLES_OK=1
+RESET_TOTAL_MS_AFTER=557
+HANDLERS_RUNTIME_SEC_AFTER=832
+R2_SUITE_RAN=1
+HANDLERS_NO_REGRESSION=1
+BASELINE_FAIL_COUNT=14
+NEW_FAILURES=0
+RESET_CLEARS_ROWS=1
+RESET_REBUILDS_AFTER_DROP=1
+
+## Before / after (same node, same command, same branch lineage)
+
+| phase | p50_before_ms | p50_after_ms | p90_before_ms | p90_after_ms |
+|-------|---------------|--------------|---------------|--------------|
+| SCHEMA_PROBE | 245 | 3 | 311 | 3 |
+| EMPTY_PROBE | 142 | 22 | 204 | 23 |
+| TRUNCATE | 671 | 503 | 816 | 512 |
+| SEED | 30 | 23 | 39 | 36 |
+| TOTAL | 1102 | 557 | 1328 | 584 |
+| PROBE (derived) | 387 | 25 | - | - |
+| suite_total | 1157 | 832 | - | - |
+R2_PHASE_ROW_COUNT=6
+
+## Failure sets (baseline vs fix; IAM-dependent tests time out on this node)
+
+| test | first error |
+|------|-------------|
+| TestConflictCopy2729_TechnicianDuplicate | 2026/12/12 00:04:20 [TechnicianProfile.Create] assign functional role failed user=48579082-b7f6-44b4-990f-d054ef65961a org=82a36cb3-6a50-4c24-a00c-5c3b6e2d328b: |
+| TestFaceApproveNoDuplicateSecondDoc3328 | face_capture_second_doc_3328_test.go:317: |
+| TestInviteNotificationLabels3061 | invite_role_label_3061_test.go:333: |
+| TestPermissionListMembers3179 | --- FAIL: TestPermissionListMembers3179 (4.46s) |
+| TestPermissionListMembers3179/R3_legacy_iamsub_row | permission_manage_list_3179_test.go:273: |
+| TestSiteTransferAttribution3180R6 | user_site_transfer_attribution_3180_test.go:478: |
+| TestTechnicianProfile_AuditTrail2059 | 2026/12/12 00:20:09 [TechnicianProfile.Create] assign functional role failed user=6d5ed73d-2f6f-4025-9627-be2746ba078d org=e96e4d3e-b257-41a3-b83d-af74835bc1fd: |
+| TestTechnicianProfile_CRUD | 2026/12/12 00:20:11 [TechnicianProfile.Create] assign functional role failed user=5ccfcc47-69d1-451c-8675-a75ea2c3aa3f org=2e932471-bbf3-40c7-bc38-64f1736e37da: |
+| TestTechnicianProfile_PublicListAndGet | 2026/12/12 00:20:13 [TechnicianProfile.Create] assign functional role failed user=93419295-ba50-4c10-939c-f3d770c63086 org=c234d91e-4507-4158-b931-48adc0731beb: |
+| TestTechnicianProfile_PublicList_HidesUnactivatedUser_2228 | 2026/12/12 00:20:14 [TechnicianProfile.Create] assign functional role failed user=07c1276c-492a-4287-8e20-dfc2b44b3740 org=4a28fd7d-fa6f-424d-ad14-263bfadbadd2: |
+| TestTransferOwnershipLocalSyncSanitized_2592 | merchant_error_sanitize_2592_test.go:277: |
+| TestUpdateMemberRole_MultiRoleKept_2475 | 2026/12/12 00:18:57 [SiteOwnerGuard] owner relation lookup failed site=05c1de1d-7b27-4def-b498-3949012a8101 org=4226ce83-3485-4b18-940b-d298ad299b6e user=18ee68 |
+| TestVisibleOrgIDs2849 | visible_org_2849_test.go:133: MERCHANT_TECH: got [28490000-0000-4000-8000-000000000001] (n=1), want n=4 oid=true |
+| TestVisibleOrgIDsTechnicianFn3257 | visible_org_fn_3257_test.go:47: post-migration merchant technician visible orgs = 1 ([28490000-0000-4000-8000-000000000001]), want 4 |
+FAILURE_TABLE_ROWS=14
+FAILURE_TABLE_CONSISTENT=1
+
+## Guards
+
+| case | result |
+|------|--------|
+| TestTestDBResetClearsRows_3339 | PASS |
+| TestTestDBResetRebuildsMissingTable_3339 | PASS |
+RESULT: PASS

@@ -1,0 +1,55 @@
+# build=1.0.fe6ab86b6ae5 # commit=fe6ab86b6ae53968400a1fe2b3526505c3f8951d # dirty=false
+# row=R1 profiling (base: measurement fixture, no optimisation)
+RUNNER=gate-run
+TEST_DB=tuneloop_test_3339
+perf_rounds=20
+HANDLERS_RUNTIME_SEC=1157
+HANDLERS_TEST_CASES=1422
+TOP10_ROW_COUNT=10
+PHASE_ROW_COUNT=5
+RESET_P50_MS_BEFORE=1102
+RESET_P90_MS_BEFORE=1328
+RESET_CALLS=678
+RESET_SHARE_PCT_BEFORE=65
+
+## Top 10 slowest tests (tuneloop-backend/handlers, go test -json)
+
+| rank | test | elapsed_s |
+|------|------|-----------|
+| 1 | TestRentalSettlementMatrix_2268 | 20.2 |
+| 2 | TestErrorLog3013_Sites | 19.37 |
+| 3 | TestListMyPendingInvitationsMerge3087 | 7.11 |
+| 4 | TestReplayMergedAccountFailClosed3156 | 4.78 |
+| 5 | TestTransferOwnershipIAMErrorMapping_2546 | 4.67 |
+| 6 | TestSiteAddMemberScope3139 | 4.52 |
+| 7 | TestTestDBResetRebuildsMissingTable_3339 | 4.26 |
+| 8 | TestExecuteRefundNet_2424 | 2.91 |
+| 9 | TestAccountMergeSiteVariant_2794 | 2.88 |
+| 10 | TestAccountMergeMirrorFollowsIAM_2794 | 2.83 |
+
+## Per-test reset phases (p50/p90 over 20 rounds)
+
+| phase | p50_ms | p90_ms |
+|-------|--------|--------|
+| SCHEMA_PROBE | 245 | 311 |
+| EMPTY_PROBE | 142 | 204 |
+| TRUNCATE | 671 | 816 |
+| SEED | 30 | 39 |
+| TOTAL | 1102 | 1328 |
+
+## Package elapsed (cd backend && go test ./... -json -p 1)
+
+| package | elapsed_s |
+|---------|-----------|
+| tuneloop-backend/handlers | 1157 |
+| tuneloop-backend/services | 21 |
+| tuneloop-backend/database | 7 |
+| tuneloop-backend | 3 |
+| tuneloop-backend/testutil | 0 |
+| tuneloop-backend/services/wechatpay | 0 |
+| tuneloop-backend/services/tencentcloud | 0 |
+| tuneloop-backend/service | 0 |
+| tuneloop-backend/models | 0 |
+| tuneloop-backend/middleware | 0 |
+| tuneloop-backend/bindmsg | 0 |
+RESULT: PASS

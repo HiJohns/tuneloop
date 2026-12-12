@@ -1,0 +1,28 @@
+# build=1.0.278d2de98e08 # commit=278d2de98e08f10ad5399cbf3f8160985be118e4 # dirty=false
+# row=R3 package-level test DB isolation evaluation (read-only)
+PKG_HANDLERS_SEC=1157
+PKG_NON_HANDLERS_SEC=31
+PKG_SERIAL_SUITE_SEC=1188
+PKG_HANDLERS_SHARE_PCT=97
+PKG_PARALLEL_GAIN_PCT=3
+PKG_PARALLEL_IS_ORDER_OF_MAGNITUDE=0
+WITHIN_PKG_CEILING_SEC=579
+ENV_OVERRIDE_READER_FILES=2
+DEFAULT_DB_NAME_SHARED=1
+FOLLOWUP_ISSUE_EXISTS=1
+
+## Sources
+
+- per-package elapsed: `docs/evidence/3339/R1-profiling.txt` (same command shape as `scripts/gate.sh`, this node, this branch)
+- committed batch summaries (aggregate wall clock only): `docs/evidence/batch/2026-11-26-B/full-gate.txt`, `docs/evidence/batch/drift-backfill-1128/full-gate.txt`
+- plan-era per-package log path: NOT present in git (only the `.txt` summary is committed); per-package numbers are therefore taken from R1
+- DB-name resolution: `backend/handlers/main_test.go`, `backend/services/testdb_2949_test.go`, `backend/database/tenant_id_p4_batch1_2643_test.go`
+- `ENV_OVERRIDE_READER_FILES` counts the non-handlers resolver definitions (`serviceTestDBName2949`, `p4DSN`), not every file that forwards the env var into a DSN.
+
+## Finding
+
+- Package-level parallelism can only save the non-handlers share (3%), so `-p > 1` is not an order-of-magnitude lever.
+- One package alone can use at most 579s wall clock on 2 cores even if it were the only package; the ceiling that matters is inside `tuneloop-backend/handlers`.
+- `TUNELOOP_TEST_DB` is read by the DB-name resolvers of 2 non-handlers test packages (`services`, `database`); without it services/database fall back to the same default name (`DEFAULT_DB_NAME_SHARED=1`), which is why `scripts/gate.sh` pins `-p 1`. Files that merely propagate the env var to a DSN are not counted as resolvers.
+- In-package worker isolation (sharded run DBs) is the only order-of-magnitude path; tracked as #3340.
+RESULT: PASS

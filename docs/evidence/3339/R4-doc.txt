@@ -1,0 +1,14 @@
+# build=1.0.278d2de98e08 # commit=278d2de98e08f10ad5399cbf3f8160985be118e4 # dirty=false
+# row=R4 operations doc anchors
+DOC_SECTION_HITS=1
+DOC_ANCHOR_INFORMATION_SCHEMA=1
+DOC_ANCHOR_RTT_LE_8=1
+DOC_ANCHOR_FOLLOWUP=1
+
+| anchor | expected | found |
+|--------|----------|-------|
+| section title | 1 | 1 |
+| information_schema | 1 | 1 |
+| round trips ≤ 8 | 1 | 1 |
+| follow-up #3340 | 1 | 1 |
+RESULT: PASS
