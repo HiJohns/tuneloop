@@ -6,7 +6,7 @@
 - build: 1.0.7c7de7bd4260
 - commit: 7c7de7bd42604b5671b7385c416715eaeb2696a8
 - dirty: false
-- gate: not recorded (docs/evidence/3359/pre-ready-3359.json absent)
+- gate: PASS (pre-ready-3359.json @ 20261213-024232)
 - evidence rows: 4/4 PASS
 
 ### Evidence Contract
@@ -39,12 +39,12 @@
 - commit: 7c7de7bd42604b5671b7385c416715eaeb2696a8
 - dirty: false
 - plan_sha256: 53d8f0f45fba215ad51033db40c76d0ec6a678a563d037d3eed82d985b0c8efd
-- head: 7c7de7bd42604b5671b7385c416715eaeb2696a8
+- head: 82158fd12ba0a2661700b7429cb90508bc07c187
 
 ### Conclusion
 
-- 结论：租期步进器迁入左列封面图正下方，单项删除改为条目首行右上角 `×`（32×32）；识别码行只剩「识别码块 + ×」，识别码全文契约（#2963）不变；R1–R4 全绿。
+- 结论：租期步进器迁入左列封面图正下方，单项删除改为条目首行右上角 `×`（32×32）；识别码行只剩「识别码块 + ×」，识别码全文契约（#2963）不变；R1–R4 全绿，pre-ready gate `RESULT: PASS`（pass=15 warn=1 fail=0）。
 - 风险：jsdom 只断言结构与显式几何契约、不测像素位置（D11）；真机观感不在本单证据面内。weapp 探针按锚点窗口判定（整文件 grep 会被同文件文案污染）。
-- 未决项：`go test ./...` 与全量 `npm run smoke` 由 Gate-Board #2450 波次承担（D7）。
+- 未决项：`go test ./...` 与全量 `npm run smoke` 由 Gate-Board #2450 波次承担（D7）；`go build ./...` 编译冒烟已在本地执行通过。
 - checks_applied：light-heavy / verification-matrix / plan-completeness / api-path-check / contract-check（selector 实际返回并读取）。
 - WARN:CHECK_UNKNOWN_TAG status:todo, frontend, mobile, weapp（GitHub 分类/自定义标签，不映射任何检查模块，按 D9 登记）；WARN:CHECK_CAP dropped=external-api-check.md,frontend-diag.md,import-removal.md,reachability.md,silent-error-check.md,test-and-audit-card.md,diag-feasibility.md,fn-contract-check.md,e2e-replay-assertion.md,replay-equivalence.md,core-doc-check.md,core-update-audit.md,design-doc-coverage.md,migration-audit.md,frontend-ui-interaction-check.md,i18n-scan.md,presentation-contract.md,render-smoke-check.md,rich-content-check.md,ux-walkthrough.md,multi-node-collaboration.md（本单无新增接口调用/交互组件类型/富文本/多语言，按 D9 显式登记为不适用）。
