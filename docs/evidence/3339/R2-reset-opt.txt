@@ -1,4 +1,4 @@
-# build=1.0.b5e80f396cbe # commit=b5e80f396cbe6500ef713d539ff6272f90f3c7c8 # dirty=false
+# build=1.0.7b0c1ab265ea # commit=7b0c1ab265ea9b0d3e725590e149ff7c32ba4553 # dirty=false
 # row=R2 deterministic optimisation (per-test reset round trips)
 RUNNER=gate-run
 TEST_DB=tuneloop_test_3339

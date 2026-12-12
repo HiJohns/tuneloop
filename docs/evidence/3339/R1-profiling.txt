@@ -1,4 +1,4 @@
-# build=1.0.b5e80f396cbe # commit=b5e80f396cbe6500ef713d539ff6272f90f3c7c8 # dirty=false
+# build=1.0.7b0c1ab265ea # commit=7b0c1ab265ea9b0d3e725590e149ff7c32ba4553 # dirty=false
 # row=R1 profiling (base: measurement fixture, no optimisation)
 RUNNER=gate-run
 TEST_DB=tuneloop_test_3339
@@ -15,6 +15,18 @@ RESET_P50_MS_BEFORE=1102
 RESET_P90_MS_BEFORE=1328
 RESET_CALLS=687
 RESET_SHARE_PCT_BEFORE=65
+
+## Self checks
+
+| check | expected | observed | verdict |
+|-------|----------|----------|---------|
+| test cases | > 0 | 1422 | PASS |
+| handlers wall clock (s) | > 0 | 1157 | PASS |
+| reset p50/p90 (ms) | > 0 | 1102 / 1328 | PASS |
+| setup call sites | > 0 | 687 | PASS |
+| top-10 rows | 10 | 10 | PASS |
+| phase rows | 5 | 5 | PASS |
+SELFCHECK: PASS
 
 ## Top 10 slowest tests (tuneloop-backend/handlers, go test -json)
 
