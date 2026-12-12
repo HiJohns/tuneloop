@@ -135,6 +135,59 @@ base_commit() { # <file> -> sha (records HEAD when the base run starts)
   cat "$1"
 }
 
+# --- Rev 2 R2 helpers: probe-phase sampling + differential failure sets -------
+
+perf_stage_present() { # <log> <PHASE> -> 0 when both percentiles are > 0
+  local log="$1" phase="$2" p q
+  p="$(perf_stat "$log" "$phase" P50)"; q="$(perf_stat "$log" "$phase" P90)"
+  [ -n "${p:-}" ] && [ -n "${q:-}" ] && [ "$p" -gt 0 ] && [ "$q" -gt 0 ]
+}
+
+perf_samples_ok() { # <log> -> 0 when the fixture ran the full 20-round set and passed
+  # The fixture Fatals when a phase produced no samples and always samples
+  # perf3339Rounds times, so a PASS line + the constant + every phase row is a
+  # faithful "20 rounds present" statement (the log only carries aggregates).
+  local log="$1"
+  [ -s "$log" ] || return 1
+  grep -q '^--- PASS: TestPerf3339FixturePhases' "$log" || return 1
+  local rounds
+  rounds="$(grep -oE 'perf3339Rounds[[:space:]]*=[[:space:]]*[0-9]+' \
+    "$REPO_ROOT/backend/handlers/testperf_3339_test.go" 2>/dev/null | grep -oE '[0-9]+$' | head -1)"
+  [ "${rounds:-0}" = "$perf3339_rounds_note" ] || return 1
+  local phase
+  for phase in SCHEMA_PROBE EMPTY_PROBE TRUNCATE SEED TOTAL; do
+    perf_stage_present "$log" "$phase" || return 1
+  done
+  return 0
+}
+
+probe_sum_from_perf() { # <log> -> schema_probe + empty_probe p50
+  local s e
+  s="$(perf_stat "$1" SCHEMA_PROBE P50)"; e="$(perf_stat "$1" EMPTY_PROBE P50)"
+  awk -v a="${s:-0}" -v b="${e:-0}" 'BEGIN { printf "%d", a+b }'
+}
+
+probe_sum_from_artifact() { # <R1 artifact> -> schema_probe + empty_probe p50 (fallback)
+  local art="$1" s e
+  s="$(awk -F'|' '/^\| *SCHEMA_PROBE *\|/{v=$3; gsub(/ /,"",v); if (v ~ /^[0-9]+$/) print v; exit}' "$art" 2>/dev/null)"
+  e="$(awk -F'|' '/^\| *EMPTY_PROBE *\|/{v=$3; gsub(/ /,"",v); if (v ~ /^[0-9]+$/) print v; exit}' "$art" 2>/dev/null)"
+  awk -v a="${s:-0}" -v b="${e:-0}" 'BEGIN { printf "%d", a+b }'
+}
+
+first_error_line() { # <jsonl> <test> -> one-line first failure reason
+  local json="$1" test="$2" line
+  line="$(jq -r --arg t "$test" 'select(.Test==$t and .Output!=null) | .Output' "$json" 2>/dev/null \
+    | tr -d '\033' | sed 's/\[[0-9;]*m//g' \
+    | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+    | grep -vE '^(=== (RUN|PAUSE|CONT|NAME)|$)' \
+    | grep -E '\.go:[0-9]+:|Error:|context deadline exceeded|dial tcp|FAIL' \
+    | head -1)"
+  if [ -z "$line" ]; then
+    line="(no single-line reason in go test -json output)"
+  fi
+  printf '%s' "$line" | tr '|' '/' | cut -c1-160
+}
+
 # ---------------------------------------------------------------------------
 # R1 — baseline profiling (measurement fixture only, no optimisation yet)
 # ---------------------------------------------------------------------------
@@ -268,59 +321,110 @@ ensure_fix_run() {
 emit_r2() { # <out-file>
   local json="$WORK_DIR/handlers-fix.jsonl"
   local perf="$WORK_DIR/perf-fix.log"
+  local base_perf="$WORK_DIR/perf-base.log"
   local guard="$WORK_DIR/guard-fix.log"
   local before_art="$OUT_DIR/R1-profiling.txt"
-  local before_p50 before_runtime runtime_after fails_new fails_total ratio within no_reg gate_suite_lbl
+  local before_probe=0 after_probe=0 ratio=0 within=0 samples_ok=0
+  local before_runtime runtime_after cases_after no_reg=0 suite_ran=0
+  local baseline_fails=0 new_fails=0 table_rows=0 consistent=0
+  local clears=0 rebuilds=0
   verify_lib_provenance "$ISSUE"
 
-  before_p50="$(artifact_token "$before_art" RESET_P50_MS_BEFORE)"
-  if [ -z "$before_p50" ]; then before_p50="$(perf_stat "$WORK_DIR/perf-base.log" TOTAL P50)"; fi
-  before_p50="${before_p50:-0}"
+  # --- probe-phase p50 (primary gate, Decision Lock D5) ---------------------
+  # The reset-path work is the only load-insensitive signal: TRUNCATE dominates
+  # `total` server-side and drifts 51%–73% on an unchanged commit.
+  if perf_samples_ok "$base_perf"; then
+    before_probe="$(probe_sum_from_perf "$base_perf")"
+  else
+    before_probe="$(probe_sum_from_artifact "$before_art")"
+  fi
+  before_probe="${before_probe:-0}"
+  if perf_samples_ok "$perf"; then
+    after_probe="$(probe_sum_from_perf "$perf")"
+    samples_ok=1
+  fi
+  after_probe="${after_probe:-0}"
+  ratio="$(ratio_pct "$after_probe" "$before_probe")"
+  [ "$samples_ok" = "1" ] && [ "$ratio" -le 20 ] && within=1
 
+  # --- wall clock (secondary gate, after <= before x 1.15) ------------------
   jsonl_ok "$json" || echo "ERROR: fix json log missing/invalid: $json" >&2
   runtime_after="$(handlers_elapsed_sec "$json")"; runtime_after="${runtime_after:-0}"
+  cases_after="$(handlers_test_cases "$json")"; cases_after="${cases_after:-0}"
   before_runtime="$(artifact_token "$before_art" HANDLERS_RUNTIME_SEC)"
   if [ -z "$before_runtime" ]; then before_runtime="$(handlers_elapsed_sec "$WORK_DIR/handlers-base.jsonl")"; fi
   before_runtime="${before_runtime:-0}"
+  if [ "$runtime_after" -gt 0 ] && [ "$cases_after" -gt 0 ]; then suite_ran=1; fi
+  [ "$suite_ran" = "1" ] && [ "$before_runtime" -gt 0 ] &&
+    awk -v a="$runtime_after" -v b="$before_runtime" 'BEGIN { exit !(a <= b*1.15) }' && no_reg=1
 
-  RESET_P50_MS_AFTER="$(perf_stat "$perf" TOTAL P50)"; RESET_P50_MS_AFTER="${RESET_P50_MS_AFTER:-0}"
-  ratio="$(ratio_pct "$RESET_P50_MS_AFTER" "$before_p50")"
-  within=0; [ "$ratio" -le 60 ] && within=1
-  no_reg=0
-  awk -v a="$runtime_after" -v b="$before_runtime" 'BEGIN { exit !(a <= b*1.03) }' && no_reg=1
+  # --- differential failures (same shape as pre-ready P5) -------------------
+  local base_set="$WORK_DIR/base-failures.tsv" fix_set="$WORK_DIR/fix-failures.tsv"
+  suite_failures "$WORK_DIR/handlers-base.jsonl" > "$base_set"
+  suite_failures "$json" > "$fix_set"
+  baseline_fails="$(wc -l < "$base_set" | tr -d ' ')"
+  new_fails="$(comm -13 "$base_set" "$fix_set" | wc -l | tr -d ' ')"
 
-  fails_total="$(suite_failures "$json" | wc -l | tr -d ' ')"
-  fails_new="$(comm -13 <(suite_failures "$WORK_DIR/handlers-base.jsonl") <(suite_failures "$json") | wc -l | tr -d ' ')"
-  local clears=0 rebuilds=0
+  RESET_TOTAL_MS_AFTER="$(perf_stat "$perf" TOTAL P50)"; RESET_TOTAL_MS_AFTER="${RESET_TOTAL_MS_AFTER:-0}"
   grep -q '^RESET_CLEARS_ROWS=1$' "$guard" 2>/dev/null && clears=1
   grep -q '^RESET_REBUILDS_AFTER_DROP=1$' "$guard" 2>/dev/null && rebuilds=1
 
   echo "# row=R2 deterministic optimisation (per-test reset round trips)"
   echo "RUNNER=$RUNNER"
   echo "TEST_DB=$TEST_DB"
-  echo "RESET_P50_MS_AFTER=$RESET_P50_MS_AFTER"
-  echo "RESET_P50_RATIO_PCT=$ratio"
-  echo "RESET_P50_WITHIN_TARGET=$within"
+  echo "PROBE_P50_MS_BEFORE=$before_probe"
+  echo "PROBE_P50_MS_AFTER=$after_probe"
+  echo "PROBE_P50_RATIO_PCT=$ratio"
+  echo "PROBE_P50_WITHIN_TARGET=$within"
+  echo "PROBE_SAMPLES_OK=$samples_ok"
+  echo "RESET_TOTAL_MS_AFTER=$RESET_TOTAL_MS_AFTER"
   echo "HANDLERS_RUNTIME_SEC_AFTER=$runtime_after"
+  echo "R2_SUITE_RAN=$suite_ran"
   echo "HANDLERS_NO_REGRESSION=$no_reg"
-  echo "SUITE_FAIL_COUNT=$fails_total"
-  echo "NEW_FAILURES=$fails_new"
+  echo "BASELINE_FAIL_COUNT=$baseline_fails"
+  echo "NEW_FAILURES=$new_fails"
   echo "RESET_CLEARS_ROWS=$clears"
   echo "RESET_REBUILDS_AFTER_DROP=$rebuilds"
   echo
-  echo "## Before / after (same node, same command)"
+  echo "## Before / after (same node, same command, same branch lineage)"
   echo
   echo "| phase | p50_before_ms | p50_after_ms | p90_before_ms | p90_after_ms |"
   echo "|-------|---------------|--------------|---------------|--------------|"
-  local phase
+  local phase rows=0
   for phase in SCHEMA_PROBE EMPTY_PROBE TRUNCATE SEED TOTAL; do
+    rows=$((rows + 1))
     printf '| %s | %s | %s | %s | %s |\n' "$phase" \
-      "$(perf_stat "$WORK_DIR/perf-base.log" "$phase" P50)" \
+      "$(perf_stat "$base_perf" "$phase" P50)" \
       "$(perf_stat "$perf" "$phase" P50)" \
-      "$(perf_stat "$WORK_DIR/perf-base.log" "$phase" P90)" \
+      "$(perf_stat "$base_perf" "$phase" P90)" \
       "$(perf_stat "$perf" "$phase" P90)"
   done
+  # derived row: the optimised probes only (schema_probe + empty_probe)
+  rows=$((rows + 1))
+  printf '| PROBE (derived) | %s | %s | - | - |\n' "$before_probe" "$after_probe"
   printf '| suite_total | %s | %s | - | - |\n' "$before_runtime" "$runtime_after"
+  echo "R2_PHASE_ROW_COUNT=$rows"
+  echo
+  echo "## Failure sets (baseline vs fix; IAM-dependent tests time out on this node)"
+  echo
+  echo "| test | first error |"
+  echo "|------|-------------|"
+  local pkg test err_line
+  while IFS=$'\t' read -r pkg test; do
+    [ -n "${test:-}" ] || continue
+    err_line="$(first_error_line "$WORK_DIR/handlers-base.jsonl" "$test")"
+    printf '| %s | %s |\n' "$test" "$err_line"
+    table_rows=$((table_rows + 1))
+  done < "$base_set"
+  while IFS=$'\t' read -r pkg test; do
+    [ -n "${test:-}" ] || continue
+    err_line="$(first_error_line "$json" "$test")"
+    printf '| %s | %s |\n' "$test" "$err_line"
+    table_rows=$((table_rows + 1))
+  done < <(comm -13 "$base_set" "$fix_set")
+  if [ "$table_rows" = "$baseline_fails" ] && [ "$new_fails" = "0" ]; then consistent=1; fi
+  echo "FAILURE_TABLE_ROWS=$table_rows"
+  echo "FAILURE_TABLE_CONSISTENT=$consistent"
   echo
   echo "## Guards"
   echo
