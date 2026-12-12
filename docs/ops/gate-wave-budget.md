@@ -49,8 +49,10 @@
   `--full-gate-cmd 'bash scripts/gate.sh --stream'`。
 - 预算调整**只**改仓库内的 `GATE_TIMEOUT`，不在主机 cron 里重复定义。
 - 不带 `--stream` 时 `scripts/gate.sh` 的 stdout 只有 token（原始输出在 `--log`），
-  只适用于不需要失败行的调用方；`batch-gate.sh` 的默认命令仍是 `bash scripts/gate.sh`
-  （其末段用自身捕获的日志统计失败数，需要失败明细时同样应加 `--stream`；本单不改该脚本）。
+  只适用于不需要失败行的调用方。`batch-gate.sh` 的默认命令是
+  `bash scripts/gate.sh --stream`（#3345）：它用自身捕获的日志统计失败数并做基线差分，
+  不带 `--stream` 时日志里没有任何失败行，`--baseline` 会退化成假绿
+  （失败集恒为空 → 打印 `GATE PASS (baseline-diff: no new failures)` 并 `exit 0`）。
 
 ## 4. 观测与处置
 
@@ -80,6 +82,7 @@
 
 <!-- gate-wave-budget:v1
 wave_command: bash scripts/gate.sh --stream
+batch_gate_command: bash scripts/gate.sh --stream
 min_budget_rule: 2x_slowest_pkg
 budget_source: scripts/gate.sh GATE_TIMEOUT
 slowest_pkg: tuneloop-backend/handlers
@@ -92,6 +95,7 @@ opencode_followup: HiJohns/opencode#453
 -->
 
 - `wave_command`：波次必须调用的仓库入口（含 `--stream`）。
+- `batch_gate_command`：批次 gate 的默认命令（同样含 `--stream`，否则 `--baseline` 假绿）。
 - `min_budget_rule`：预算下限（≥ 2 × 实测最慢包）。
 - `budget_source`：预算唯一来源（`scripts/gate.sh` 的 `GATE_TIMEOUT`）。
 - `slowest_pkg_sec_known` / `slowest_pkg_samples_then` / `slowest_pkg_samples_now`：

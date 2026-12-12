@@ -8,18 +8,25 @@
 #     `### Batch Gate Reference` 引用它，pre-ready 的 P5 直接采信（不再重跑）。
 #
 # Usage:
-#   bash scripts/batch-gate.sh [--batch <id>] [--cmd <cmd>] [--timeout <dur>] [--dry-run]
+#   bash scripts/batch-gate.sh [--batch <id>] [--cmd <cmd>] [--timeout <dur>]
+#                              [--baseline <ref>] [--dry-run]
 #
 # 产物：docs/evidence/batch/<id>/full-gate.txt（首行 provenance）
-# 输出：可直接粘贴进计划的 `### Batch Gate Reference` 块
+# 输出：PASS 时追加可直接粘贴进计划的 `### Batch Gate Reference` 块
 #
 # #3315：默认命令委托给 `scripts/gate.sh`（全量唯一入口，固定包串行 `-p 1`）。
 # 并行度只在 gate.sh 里定义一次；此处不得再写 `-p`，否则又会出现两套口径
 # （共享 run 库的 handlers 与 services/database 并行会 FORCE 断开对方连接）。
+#
+# #3345：委托必须带 `--stream`。不带时 gate.sh 把被测命令输出整体收进自己的
+# `--log`，本脚本捕获的 `$LOG` 里没有任何 `--- FAIL:` / `FAIL <pkg>` 行，失败
+# 统计与基线差分全部落空（`--baseline` 会恒判 GATE PASS）。判定改为 fail-closed：
+# 「日志里没有可归因失败行」与「baseline 差分没跑成」都不再 PASS；引用块只在
+# PASS 时打印，避免假绿穿到 `### Batch Gate Reference`。
 set -uo pipefail
 
 BATCH=""
-CMD='bash scripts/gate.sh'
+CMD='bash scripts/gate.sh --stream'
 TIMEOUT="45m"
 BASELINE=""
 DRY=0
@@ -100,9 +107,13 @@ fail_set() {
 
 BASE_FAILS=0
 NEW_FAILS=""
+# #3345: 差分是否「真的跑过」必须显式记录 —— worktree 建不出来时
+# BASE_FAILS=0 + NEW_FAILS 为空与「两侧完全一致」不可区分，不能当作 PASS。
+BASELINE_OK=0
 if [ -n "$BASELINE" ]; then
   BASE_WT="$(mktemp -d)"
   if git worktree add --detach "$BASE_WT" "$BASELINE" >/dev/null 2>&1; then
+    BASELINE_OK=1
     ( cd "$BASE_WT" && timeout "$TIMEOUT" bash -c "$CMD" ) >"$OUT_DIR/full-gate-baseline.log" 2>&1
     BASE_FAILS=$(fail_set "$OUT_DIR/full-gate-baseline.log" | wc -l | tr -d ' ')
     NEW_FAILS=$(comm -23 <(fail_set "$LOG") <(fail_set "$OUT_DIR/full-gate-baseline.log") || true)
@@ -120,6 +131,9 @@ FAILS=$(grep -cE '^(--- FAIL|FAIL[[:space:]])' "$LOG" 2>/dev/null || true)
 PANICS=$(grep -c '^panic:' "$LOG" 2>/dev/null || true)
 [ -n "$FAILS" ] || FAILS=0
 [ -n "$PANICS" ] || PANICS=0
+# #3345: 可归因失败行的存在性（不是计数）决定「失败能否被解释」。
+LOG_FAIL_LINES=$(fail_set "$LOG" | wc -l | tr -d ' ')
+[ -n "$LOG_FAIL_LINES" ] || LOG_FAIL_LINES=0
 
 {
   printf '# build=1.0.%s # commit=%s # dirty=false\n' "$SHORT" "$SHA"
@@ -143,8 +157,36 @@ PANICS=$(grep -c '^panic:' "$LOG" 2>/dev/null || true)
 
 cat "$OUT_FILE"
 echo
-echo '--- paste into the plan ---'
-cat <<EOF
+
+# #3345 判定（顺序即优先级，全部 fail-closed）：
+#   RC == 0                              -> PASS
+#   日志无可归因失败行                    -> FAIL（构建失败 / 超时 / 输出去向又变了）
+#   --baseline 但 baseline 差分没跑成      -> FAIL（不可归因不得当「无新失败」）
+#   --baseline 且无新失败                  -> PASS（既有失败放行）
+#   其余                                  -> FAIL
+VERDICT_PASS=0
+if [ "$RC" = "0" ]; then
+  VERDICT_PASS=1
+  echo "GATE PASS (rc=0)" >&2
+elif [ "$LOG_FAIL_LINES" = "0" ]; then
+  echo "GATE FAILED (rc=$RC): no attributable failure lines in $LOG (build failure, timeout, or swallowed output)" >&2
+  exit "$RC"
+elif [ -n "$BASELINE" ] && [ "$BASELINE_OK" != "1" ]; then
+  echo "GATE FAILED (rc=$RC): baseline diff unavailable for $BASELINE (baseline worktree could not be created)" >&2
+  exit "$RC"
+elif [ -n "$BASELINE" ] && [ -z "$(printf '%s' "$NEW_FAILS" | grep . || true)" ]; then
+  VERDICT_PASS=1
+  echo "GATE PASS (baseline-diff: no new failures; rc=$RC is pre-existing)" >&2
+else
+  echo "GATE FAILED (rc=$RC): see $LOG" >&2
+  exit "$RC"
+fi
+
+# #3345：引用块是 P15 的唯一证据形态，只在 PASS 时打印。失败时 full-gate.txt
+# 仍然写出（诊断不丢），但不得产出可被计划引用的「无新失败」块。
+if [ "$VERDICT_PASS" = "1" ]; then
+  echo '--- paste into the plan ---'
+  cat <<EOF
 ### Batch Gate Reference
 
 - batch: $BATCH
@@ -154,13 +196,5 @@ cat <<EOF
 - timeout: $TIMEOUT
 - marker: BATCH_GATE_REF_OK
 EOF
-
-if [ "$RC" != "0" ]; then
-  if [ -n "$BASELINE" ] && [ -z "$(printf '%s' "$NEW_FAILS" | grep . || true)" ]; then
-    echo "GATE PASS (baseline-diff: no new failures; rc=$RC is pre-existing)" >&2
-    exit 0
-  fi
-  echo
-  echo "GATE FAILED (rc=$RC): see $LOG" >&2
-  exit "$RC"
 fi
+exit 0
