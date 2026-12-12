@@ -165,7 +165,7 @@ run_r2() {
   # 负例对照：同一用例、同一 fixture，但注入退化为 GORM 层 AddError（不动 DB）。
   # 用 -overlay 替换文件内容，不修改工作树。
   local overlay="$WORK/overlay.json" patched="$WORK/patched_test.go" neg_log="$WORK/r2-neg.log"
-  sed -e 's|^\t\taddr.Detail = strings.Repeat("x", 501).*$|\t\t_ = tx.AddError(fmt.Errorf("injected gorm-layer failure"))|' \
+  sed -e 's|^\t\taddr.Detail = strings.Repeat("x", 501).*$|\t\t_ = tx.AddError(fmt.Errorf("injected gorm-layer failure for %s", addr.Detail))|' \
     "$TEST_FILE" >"$patched"
   if ! grep -q 'injected gorm-layer failure' "$patched"; then
     fail "negative control: patched copy does not contain the GORM-layer injection"
