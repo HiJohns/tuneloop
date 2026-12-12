@@ -361,13 +361,16 @@ r6() {
 
   # Negative self-check: tamper the recorded AFTER and require the same
   # comparison to disagree. This proves the assertion can actually fail.
-  neg_tamper=0
+  #   neg_performed=1 → the tampered copy was evaluated (expected 1)
+  #   neg_match=1     → the tampered value still matched (bad; expected 0)
+  local neg_performed=0 neg_match=1
   local tamper_doc="tmp/r6-tamper-$ISSUE.md" tampered
   if [ -n "$after_doc" ] && [ -n "$after_r5" ] && printf '%s' "$after_doc" | grep -qE '^[0-9]+$'; then
     sed "s/^AFTER_DURATION_SEC: .*/AFTER_DURATION_SEC: ${after_doc}9/" "$doc" > "$tamper_doc"
     tampered="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^AFTER_DURATION_SEC:/{sub(/^AFTER_DURATION_SEC:[ \t]*/,"");print;exit}' "$tamper_doc" | tr -d '[:space:]')"
     rm -f "$tamper_doc"
-    [ "$tampered" != "$after_r5" ] && neg_tamper=1
+    neg_performed=1
+    if [ "$tampered" = "$after_r5" ]; then neg_match=1; else neg_match=0; fi
   fi
 
   local test_files tests
@@ -377,14 +380,16 @@ r6() {
   printf 'DOC_ROWS=%s DOMAINS=%s REPRO_CMDS=%s RETIRE=%s REWRITE=%s KEEP=%s\n' \
     "$rows" "$domains" "$repro" "$retire" "$rewrite" "$keep"
   printf 'BEFORE=%s AFTER_DOC=%s AFTER_R5=%s\n' "$before" "$after_doc" "$after_r5"
-  printf 'NEG_TAMPER_AFTER_MATCH=%s NEG_TAMPER_EXPECTED=0\n' "$neg_tamper"
+  printf 'NEG_TAMPER_PERFORMED=%s NEG_TAMPER_REJECT=%s NEG_TAMPER_EXPECTED_PERFORMED=1 NEG_TAMPER_EXPECTED_REJECT=1\n' \
+    "$neg_performed" "$((1 - neg_match))"
   printf 'SAME_HOST_BASELINE_DOC=%s SAME_HOST_BASELINE_R5=%s\n' "$host_base_doc" "$host_base_r5"
   printf 'TEST_FILES=%s TESTS=%s\n' "$test_files" "$tests"
 
   local after_emit="$after_doc"
   printf '%s' "$after_emit" | grep -qE '^[0-9]+$' || after_emit=0
   verify_lib_emit "R6_AFTER_DOC=$after_emit"
-  verify_lib_emit "R6_NEG_TAMPER_MATCH=$neg_tamper"
+  verify_lib_emit "R6_NEG_TAMPER_PERFORMED=$neg_performed"
+  verify_lib_emit "R6_NEG_TAMPER_MATCH=$neg_match"
   verify_lib_emit "R6_SAME_HOST_BASELINE_MATCH=$host_base_match"
   verify_lib_emit "R6_DOC_ROWS=$rows"
   verify_lib_emit "R6_DOMAINS=$domains"
