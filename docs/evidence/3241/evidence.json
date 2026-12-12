@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "issue": 3241,
+  "build": "1.0.a6b8125cf6f3",
+  "commit": "a6b8125cf6f3993359d1d3901deac253d2dbd92e",
+  "dirty": false,
+  "plan_sha256": "111e1bb7b82aa7f2ef578311e25c257942cc40e831f12554110adc34f68e60fa",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3241.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R1-update-site-scope.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`./handlers` 定向用例（`-run 'TestInstrumentWriteScope3241/update'`）输出 `UP_OWN_HTTP=200`、`UP_OWN_APPLIED=1`、`UP_MULTI_SITE_HTTP=200`、`UP_MULTI_SITE_SECOND_HTTP=200`、`UP_OTHER_SITE_ADMIN_HTTP=403`、`UP_OTHER_SITE_STAFF_HTTP=403`、`UP_OTHER_SITE_DESC_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "UP_OWN_HTTP=200; UP_OWN_APPLIED=1; UP_MULTI_SITE_HTTP=200; UP_MULTI_SITE_SECOND_HTTP=200; UP_OTHER_SITE_ADMIN_HTTP=403; UP_OTHER_SITE_STAFF_HTTP=403; UP_OTHER_SITE_DESC_UNCHANGED=1",
+      "expected": "`UP_OWN_HTTP=200`、`UP_OWN_APPLIED=1`、`UP_MULTI_SITE_HTTP=200`、`UP_MULTI_SITE_SECOND_HTTP=200`、`UP_OTHER_SITE_ADMIN_HTTP=403`、`UP_OTHER_SITE_STAFF_HTTP=403`、`UP_OTHER_SITE_DESC_UNCHANGED=1`",
+      "negative": "旧实现（无谓词）→ `UP_OTHER_SITE_ADMIN_HTTP` 与 `UP_OTHER_SITE_STAFF_HTTP` 变 `200`，`UP_OTHER_SITE_DESC_UNCHANGED` 变 `0`",
+      "negative_result": "未触发（绿侧已实测）：跨网点 site_admin/site_member 均 403 且 description 保持 other-before；红侧反例＝摘掉 loadInstrumentForWrite 的可见性条件，同一用例的 UP_OTHER_SITE_*_HTTP 回到 200、UP_OTHER_SITE_DESC_UNCHANGED 回到 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3241.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R2-delete-site-scope.txt"
+      ],
+      "assert": "exit 0；首行 provenance；输出 `DEL_OWN_HTTP=200`、`DEL_OWN_GONE=1`、`DEL_OTHER_SITE_HTTP=403`、`DEL_OTHER_SITE_KEPT=1`、`BDEL_DELETED_OWN=1`、`BDEL_FAILED_OTHER=1`、`BDEL_OTHER_KEPT=1`、`BDEL_REASON_AD=1`；末行 `RESULT: PASS`",
+      "actual": "DEL_OWN_HTTP=200; DEL_OWN_GONE=1; DEL_OTHER_SITE_HTTP=403; DEL_OTHER_SITE_KEPT=1; BDEL_DELETED_OWN=1; BDEL_FAILED_OTHER=1; BDEL_OTHER_KEPT=1; BDEL_REASON_AD=1",
+      "expected": "`DEL_OWN_HTTP=200`、`DEL_OWN_GONE=1`、`DEL_OTHER_SITE_HTTP=403`、`DEL_OTHER_SITE_KEPT=1`、`BDEL_DELETED_OWN=1`、`BDEL_FAILED_OTHER=1`、`BDEL_OTHER_KEPT=1`、`BDEL_REASON_AD=1`",
+      "negative": "旧实现 → `DEL_OTHER_SITE_HTTP` 变 `200`、`DEL_OTHER_SITE_KEPT` 变 `0`、`BDEL_OTHER_KEPT` 变 `0`",
+      "negative_result": "未触发（绿侧已实测）：跨网点单条 403 且行保留、批量返回 failed[].reason=access denied 且行保留；红侧反例＝deleteInstrumentWithChecks 去掉谓词，DEL_OTHER_SITE_HTTP 变 200、DEL_OTHER_SITE_KEPT/BDEL_OTHER_KEPT 变 0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3241.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R3-tenant-isolation.txt"
+      ],
+      "assert": "exit 0；首行 provenance；输出 `XT_UPDATE_HTTP=404`、`XT_UPDATE_DESC_UNCHANGED=1`、`XT_DELETE_HTTP=404`、`XT_DELETE_KEPT=1`；末行 `RESULT: PASS`",
+      "actual": "XT_UPDATE_HTTP=404; XT_UPDATE_DESC_UNCHANGED=1; XT_DELETE_HTTP=404; XT_DELETE_KEPT=1",
+      "expected": "`XT_UPDATE_HTTP=404`、`XT_UPDATE_DESC_UNCHANGED=1`、`XT_DELETE_HTTP=404`、`XT_DELETE_KEPT=1`",
+      "negative": "先全库取行再判 403 → `XT_UPDATE_HTTP` 变 `403`（跨租户存在性泄露）",
+      "negative_result": "未触发（绿侧已实测）：跨租户 update/delete 仍 404，目标行字段与行本身均不变；红侧反例＝先按 id 全库取行再判 403，XT_UPDATE_HTTP 会变 403（泄露跨租户存在性）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3241.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R4-merchant-subtree.txt"
+      ],
+      "assert": "exit 0；首行 provenance；httptest IAM 组织树注入后输出 `MA_SUBTREE_UPDATE_HTTP=200`、`MA_SUBTREE_DELETE_HTTP=200`、`MS_ROOT_UPDATE_HTTP=200`、`MA_OUTSIDE_HTTP=403`、`MA_OUTSIDE_DESC_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "MA_SUBTREE_UPDATE_HTTP=200; MA_SUBTREE_DELETE_HTTP=200; MS_ROOT_UPDATE_HTTP=200; MA_OUTSIDE_HTTP=403; MA_OUTSIDE_DESC_UNCHANGED=1",
+      "expected": "`MA_SUBTREE_UPDATE_HTTP=200`、`MA_SUBTREE_DELETE_HTTP=200`、`MS_ROOT_UPDATE_HTTP=200`、`MA_OUTSIDE_HTTP=403`、`MA_OUTSIDE_DESC_UNCHANGED=1`",
+      "negative": "nil IAM 客户端降级为 `[oid]` → `MA_SUBTREE_UPDATE_HTTP` 变 `403`；谓词退化为同租户全放行 → `MA_OUTSIDE_HTTP` 变 `200`",
+      "negative_result": "未触发（绿侧已实测）：商户管理员子树内 200（含子网点组织 S2）、商户根 org 200、子树外 org=O 403 且字段不变；红侧反例＝把 org 子树退化成 oid 相等（MA_SUBTREE_UPDATE_HTTP→403）或退化成同租户全放行（MA_OUTSIDE_HTTP→200）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3241.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R5-fail-closed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；输出 `NS_UPDATE_HTTP=403`、`NS_DELETE_HTTP=403`、`NS_DESC_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "NS_UPDATE_HTTP=403; NS_DELETE_HTTP=403; NS_DESC_UNCHANGED=1",
+      "expected": "`NS_UPDATE_HTTP=403`、`NS_DELETE_HTTP=403`、`NS_DESC_UNCHANGED=1`",
+      "negative": "删掉 `Deny` 分支 → `NS_UPDATE_HTTP` 变 `200`、`NS_DESC_UNCHANGED` 变 `0`",
+      "negative_result": "未触发（绿侧已实测）：oid 为空且无 site_members 的员工令牌 update/delete 均 403 且零写库；红侧反例＝删掉 Deny 分支沿用列表 fail-open，NS_UPDATE_HTTP 变 200、NS_DESC_UNCHANGED 变 0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3241.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R6-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`rg` 文档断言输出 `DOC_PUT_403_ROW=1`、`DOC_DELETE_403_ROW=1`、`DOC_BDEL_REASON_ROW=1`、`DOC_SCOPE_STATEMENT=1`、`DOC_CONTRADICTION=0`；末行 `RESULT: PASS`",
+      "actual": "DOC_PUT_403_ROW=1; DOC_DELETE_403_ROW=1; DOC_BDEL_REASON_ROW=1; DOC_SCOPE_STATEMENT=1; DOC_CONTRADICTION=0",
+      "expected": "`DOC_PUT_403_ROW=1`、`DOC_DELETE_403_ROW=1`、`DOC_BDEL_REASON_ROW=1`、`DOC_SCOPE_STATEMENT=1`、`DOC_CONTRADICTION=0`",
+      "negative": "文档缺 403 行 → 对应 token 变 `0`；残留旧口径 → `DOC_CONTRADICTION` 变 `1`",
+      "negative_result": "未触发（绿侧已实测）：api.md §5.5.2/§5.7.4/§5.7.5 与 permissions.md §3.2.1 四处改动齐备且与代码文案逐字一致，DOC_CONTRADICTION=0；红侧反例＝任一行缺失或残留「仅 tenant 作用域」表述，对应 token 变 0/1。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3241.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R7-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；定向用例族 + `go build ./...` + `./...` 编译冒烟（`-run '^$'`）的退出码进 token：`REG_SCOPE_SUITE_EXIT=0`、`REG_CRUD_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "REG_SCOPE_SUITE_EXIT=0; REG_CRUD_SUITE_EXIT=0; BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0",
+      "expected": "`REG_SCOPE_SUITE_EXIT=0`、`REG_CRUD_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`",
+      "negative": "漏改夹具或漏改调用点 → 对应 token 非 `0`",
+      "negative_result": "未触发（绿侧已实测）：6 组既有用例族 + go build ./... + ./... 编译冒烟全部 exit 0；红侧反例＝漏改 bindScoped2883Instrument 夹具（REG_SCOPE_SUITE_EXIT 非 0）或漏改调用点（BUILD_EXIT 非 0）。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3241.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R8-ascii-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；**归属化**文案闸（branch `NEW_ASCII` / `NEW_EXPR` 键集 − base 键集）输出 `ASCII_NEW_LITERAL=0`、`ASCII_NEW_EXPR=0`、`ASCII_PARSE_ERROR=0` 与归属化判定退出码 `ASCII_SCAN_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "ASCII_NEW_LITERAL=0; ASCII_NEW_EXPR=0; ASCII_PARSE_ERROR=0; ASCII_SCAN_EXIT=0",
+      "expected": "`ASCII_NEW_LITERAL=0`、`ASCII_NEW_EXPR=0`、`ASCII_PARSE_ERROR=0`、`ASCII_SCAN_EXIT=0`",
+      "negative": "① 新 403 文案写成纯 ASCII 英文 → branch-only `ASCII_NEW_LITERAL` 非 `0`；② `err.Error()` 直出 `message` → branch-only `ASCII_NEW_EXPR` 非 `0`；③ 退回裸 `--check`（不归属化）→ `ASCII_NEW_LITERAL=1`、`ASCII_SCAN_EXIT=1`；④ base 扫描不可用 → `ASCII_SCAN_EXIT=2`",
+      "negative_result": "未触发（绿侧已实测）：本单新增 403 文案为中文，branch-only NEW_ASCII/NEW_EXPR 键集差均为 0；base 自身存量漂移（technician_profile.go 键，来自 #3123/#3132）只报告不判红。红侧反例＝把文案写成纯 ASCII 英文或 \"message\": err.Error()，branch-only 计数变 1；退回裸 --check（不归属化）则 ASCII_NEW_LITERAL=1（Rev 1 的不可满足形态）。",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+# build=1.0.a6b8125cf6f3 # commit=a6b8125cf6f3993359d1d3901deac253d2dbd92e # dirty=false
+# FIX_REF=a6b8125cf6f3993359d1d3901deac253d2dbd92e
+# #3241 R7：既有用例族回归 + 全仓编译 + 编译冒烟
+# SCOPE #3241 UP_OWN_HTTP=200
+# SCOPE #3241 UP_OWN_APPLIED=1
+# SCOPE #3241 UP_OTHER_SITE_ADMIN_HTTP=403
+# SCOPE #3241 UP_OTHER_SITE_STAFF_HTTP=403
+# SCOPE #3241 UP_OTHER_SITE_DESC_UNCHANGED=1
+# SCOPE #3241 UP_MULTI_SITE_HTTP=200
+# SCOPE #3241 UP_MULTI_SITE_SECOND_HTTP=200
+# SCOPE #3241 DEL_OWN_HTTP=200
+# SCOPE #3241 DEL_OWN_GONE=1
+# SCOPE #3241 DEL_OTHER_SITE_HTTP=403
+# SCOPE #3241 DEL_OTHER_SITE_KEPT=1
+# SCOPE #3241 BDEL_DELETED_OWN=1
+# SCOPE #3241 BDEL_FAILED_OTHER=1
+# SCOPE #3241 BDEL_OTHER_KEPT=1
+# SCOPE #3241 BDEL_REASON_AD=1
+# SCOPE #3241 XT_UPDATE_HTTP=404
+# SCOPE #3241 XT_UPDATE_DESC_UNCHANGED=1
+# SCOPE #3241 XT_DELETE_HTTP=404
+# SCOPE #3241 XT_DELETE_KEPT=1
+# SCOPE #3241 MA_SUBTREE_UPDATE_HTTP=200
+# SCOPE #3241 MA_SUBTREE_DELETE_HTTP=200
+# SCOPE #3241 MS_ROOT_UPDATE_HTTP=200
+# SCOPE #3241 MA_OUTSIDE_HTTP=403
+# SCOPE #3241 MA_OUTSIDE_DESC_UNCHANGED=1
+# SCOPE #3241 NS_UPDATE_HTTP=403
+# SCOPE #3241 NS_DELETE_HTTP=403
+# SCOPE #3241 NS_DESC_UNCHANGED=1
+# SCOPE --- PASS: TestInstrumentWriteScope3241
+# SCOPE     --- PASS: TestInstrumentWriteScope3241/update
+# SCOPE     --- PASS: TestInstrumentWriteScope3241/delete
+# SCOPE     --- PASS: TestInstrumentWriteScope3241/tenant
+# SCOPE     --- PASS: TestInstrumentWriteScope3241/merchant
+# SCOPE     --- PASS: TestInstrumentWriteScope3241/noscope
+# SCOPE PASS
+# SCOPE ok  	tuneloop-backend/handlers
+# REGRESSION --- PASS: TestBindScoped2883Callsites
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/CREATE_INSTRUMENT
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/UPDATE_INSTRUMENT
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/BATCH_DELETE_USERS
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/ACCEPT_INVITE
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/SEND_STAFF_INVITE
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/APPLY_MEMBERSHIP
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/INVITE_MERCHANT
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/INVITE_PLATFORM
+# REGRESSION --- PASS: TestBatchDeleteInstruments
+# REGRESSION --- PASS: TestInstrumentCRUD
+# REGRESSION --- PASS: TestUpdateInstrumentExplicitZeroDeposit_2444
+# REGRESSION --- PASS: TestUpdateInstrumentPricingClearsOverride3198
+# REGRESSION --- PASS: TestInstrumentsWrite_ExplicitScope_2276
+# REGRESSION PASS
+# REGRESSION ok  	tuneloop-backend/handlers
+# REGRESSION --- PASS: TestBindScoped2883Callsites
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/CREATE_INSTRUMENT
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/UPDATE_INSTRUMENT
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/BATCH_DELETE_USERS
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/ACCEPT_INVITE
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/SEND_STAFF_INVITE
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/APPLY_MEMBERSHIP
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/INVITE_MERCHANT
+# REGRESSION     --- PASS: TestBindScoped2883Callsites/INVITE_PLATFORM
+# REGRESSION --- PASS: TestBatchDeleteInstruments
+# REGRESSION --- PASS: TestInstrumentCRUD
+# REGRESSION --- PASS: TestUpdateInstrumentExplicitZeroDeposit_2444
+# REGRESSION --- PASS: TestUpdateInstrumentPricingClearsOverride3198
+# REGRESSION --- PASS: TestInstrumentsWrite_ExplicitScope_2276
+# go test ./handlers -run 'TestInstrumentWriteScope3241' exit=0
+# go test ./handlers -run '<regression selector>' exit=0
+# go build ./... exit=0
+# go test ./... -run '^$' exit=0
+# OK REG_SCOPE_SUITE_EXIT=0
+# OK REG_CRUD_SUITE_EXIT=0
+# OK BUILD_EXIT=0
+# OK COMPILE_SMOKE_EXIT=0
+REG_SCOPE_SUITE_EXIT=0
+REG_CRUD_SUITE_EXIT=0
+BUILD_EXIT=0
+COMPILE_SMOKE_EXIT=0
+RESULT: PASS

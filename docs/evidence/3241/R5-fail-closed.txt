@@ -1,0 +1,18 @@
+# build=1.0.a6b8125cf6f3 # commit=a6b8125cf6f3993359d1d3901deac253d2dbd92e # dirty=false
+# FIX_REF=a6b8125cf6f3993359d1d3901deac253d2dbd92e
+# #3241 R5：员工域但无可解析范围（oid 空 + 无 site_members）→ 写路径 fail-closed
+# NOSCOPE #3241 NS_UPDATE_HTTP=403
+# NOSCOPE #3241 NS_DELETE_HTTP=403
+# NOSCOPE #3241 NS_DESC_UNCHANGED=1
+# NOSCOPE --- PASS: TestInstrumentWriteScope3241
+# NOSCOPE     --- PASS: TestInstrumentWriteScope3241/noscope
+# NOSCOPE PASS
+# NOSCOPE ok  	tuneloop-backend/handlers
+# go test ./handlers -run 'TestInstrumentWriteScope3241/noscope' exit=0
+# OK NS_UPDATE_HTTP=403
+NS_UPDATE_HTTP=403
+# OK NS_DELETE_HTTP=403
+NS_DELETE_HTTP=403
+# OK NS_DESC_UNCHANGED=1
+NS_DESC_UNCHANGED=1
+RESULT: PASS

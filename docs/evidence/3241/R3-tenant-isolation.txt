@@ -1,0 +1,21 @@
+# build=1.0.a6b8125cf6f3 # commit=a6b8125cf6f3993359d1d3901deac253d2dbd92e # dirty=false
+# FIX_REF=a6b8125cf6f3993359d1d3901deac253d2dbd92e
+# #3241 R3：跨租户回归（update/delete 仍 404，不泄露存在性）
+# TENANT #3241 XT_UPDATE_HTTP=404
+# TENANT #3241 XT_UPDATE_DESC_UNCHANGED=1
+# TENANT #3241 XT_DELETE_HTTP=404
+# TENANT #3241 XT_DELETE_KEPT=1
+# TENANT --- PASS: TestInstrumentWriteScope3241
+# TENANT     --- PASS: TestInstrumentWriteScope3241/tenant
+# TENANT PASS
+# TENANT ok  	tuneloop-backend/handlers
+# go test ./handlers -run 'TestInstrumentWriteScope3241/tenant' exit=0
+# OK XT_UPDATE_HTTP=404
+XT_UPDATE_HTTP=404
+# OK XT_UPDATE_DESC_UNCHANGED=1
+XT_UPDATE_DESC_UNCHANGED=1
+# OK XT_DELETE_HTTP=404
+XT_DELETE_HTTP=404
+# OK XT_DELETE_KEPT=1
+XT_DELETE_KEPT=1
+RESULT: PASS
