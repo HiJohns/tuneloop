@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -113,9 +114,8 @@ func TestTenantUserProfilesMigration3299(t *testing.T) {
 	dupErr := db.Exec(`INSERT INTO tenant_user_profiles (tenant_id, user_id, nickname)
 		VALUES (?, ?, ?)`, tenantID, userID, "组织B").Error
 	require.Error(t, dupErr, "duplicate (tenant_id, user_id) must be rejected")
-	var pqErr *pq.Error
-	require.True(t, errors.As(dupErr, &pqErr) && pqErr.Code == "23505",
-		"expected unique_violation (23505), got: %v", dupErr)
+	require.Equal(t, "23505", sqlState3299(dupErr),
+		"expected unique_violation (SQLSTATE 23505), got: %v", dupErr)
 	t.Logf("R3_UNIQUE_ENFORCED=%d", 1)
 
 	require.NoError(t, db.Exec(up).Error, "second up must be idempotent")
@@ -164,6 +164,26 @@ func TestTenantUserProfilesRegistration3299(t *testing.T) {
 	require.True(t, testfixturesAllTablesRegistered3299(t),
 		"handlers/testfixtures allTables must register &models.TenantUserProfile{}")
 }
+
+// sqlState3299 提取底层 SQLSTATE。gorm.io/driver/postgres v1.6 走 pgx/v5，
+// 唯一冲突是 *pgconn.PgError，不会命中 *pq.Error；因此先试 lib/pq，
+// 再从驱动错误文本兜底解析 `(SQLSTATE 23505)`——两条路径都只认显式 SQLSTATE，
+// 任意其他错误（连接失败、语法错）一律返回 "" 并判红。
+func sqlState3299(err error) string {
+	if err == nil {
+		return ""
+	}
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) {
+		return string(pqErr.Code)
+	}
+	if m := sqlStatePattern3299.FindStringSubmatch(err.Error()); len(m) == 2 {
+		return m[1]
+	}
+	return ""
+}
+
+var sqlStatePattern3299 = regexp.MustCompile(`SQLSTATE ([0-9A-Z]{5})`)
 
 // testfixturesAllTablesRegistered3299 在 allTables 声明块内查找本单模型登记。
 func testfixturesAllTablesRegistered3299(t *testing.T) bool {
