@@ -8,6 +8,7 @@
 #   bash scripts/verify-3339.sh r3              # 包级隔离评估（只读计算）
 #   bash scripts/verify-3339.sh r4              # 文档口径锚点
 #   bash scripts/verify-3339.sh r1 r2 r3 r4     # 顺序渲染
+#   bash scripts/verify-3339.sh selftest        # R1 负例对照（空输入必须判红）
 #
 # Each row writes docs/evidence/3339/<ROW>.txt (provenance first line, RESULT last)
 # and reconciles the whole plan contract through scripts/verify-lib.sh.
@@ -20,7 +21,18 @@
 #   VERIFY_3339_WORK        raw log cache dir (default: <repo>/tmp/3339)
 #   VERIFY_3339_NO_LOCK=1   run heavy commands without the host lock (debug only)
 #   FIX_REF                 overrides the commit a row is attributed to
+#
+# Rows: r1 r2 r3 r4 render evidence; `selftest` re-renders R1 from empty inputs
+# as a negative control (proves the self-check turns red instead of green).
 set -uo pipefail
+
+# --- Rev 4 (audit Round 1, Bug 1): never inherit the skip-on-missing-DB escape
+# hatch. testfixtures/db.go turns "no test database" into t.Skipf when
+# TUNELOOP_TEST_ALLOW_SKIP=1; a runner that inherits it would count 1422 skipped
+# tests and emit zeroed samples while still printing RESULT: PASS. Unset it
+# before anything (including provenance) can read the environment, and pass
+# `env -u` on the go test lines as a second layer.
+unset TUNELOOP_TEST_ALLOW_SKIP
 
 ISSUE=3339
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -60,7 +72,9 @@ case "$PROV_LINE" in
 esac
 
 usage() {
-  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+  # header block = lines 2..(first `set -uo pipefail`), so adding flags never
+  # silently truncates the help text again.
+  awk 'NR > 1 { if ($0 == "set -uo pipefail") exit; sub(/^# ?/, ""); print }' "$0"
   exit 2
 }
 
@@ -68,6 +82,7 @@ ROWS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     r[1-4]) ROWS+=("$1"); shift ;;
+    selftest) ROWS+=("selftest"); shift ;;
     -h|--help) usage ;;
     *) usage ;;
   esac
@@ -212,9 +227,9 @@ base_command() {
   local json="$1" perf="$2" summary="$3"
   cat <<EOF
 cd backend
-TUNELOOP_TEST_DB=$TEST_DB go test ./... -count=1 -json -timeout 30m -p 1 > '$json' 2> '$json.err'
+TUNELOOP_TEST_DB=$TEST_DB env -u TUNELOOP_TEST_ALLOW_SKIP go test ./... -count=1 -json -timeout 30m -p 1 > '$json' 2> '$json.err'
 SUITE_RC=\$?
-TUNELOOP_PERF_3339=1 TUNELOOP_TEST_DB=$TEST_DB go test ./handlers -run '^TestPerf3339FixturePhases\$' -count=1 -v > '$perf' 2>&1
+TUNELOOP_PERF_3339=1 TUNELOOP_TEST_DB=$TEST_DB env -u TUNELOOP_TEST_ALLOW_SKIP go test ./handlers -run '^TestPerf3339FixturePhases\$' -count=1 -v > '$perf' 2>&1
 PERF_RC=\$?
 printf 'SUITE_EXIT=%s\nPERF_EXIT=%s\n' "\$SUITE_RC" "\$PERF_RC" > '$summary'
 [ "\$SUITE_RC" = "0" ] && [ "\$PERF_RC" = "0" ]
@@ -238,11 +253,17 @@ ensure_base_run() {
 }
 
 emit_r1() { # <out-file>
-  local json="$WORK_DIR/handlers-base.jsonl"
-  local perf="$WORK_DIR/perf-base.log"
+  # Rev 4 (audit Round 1, Bug 2): inputs default to WORK_DIR; the `selftest` row
+  # points them at an empty directory so the self-check below is exercised for
+  # real instead of being asserted by hand.
+  local in_dir="${VERIFY_3339_INPUT_DIR:-$WORK_DIR}"
+  local json="$in_dir/handlers-base.jsonl"
+  local perf="$in_dir/perf-base.log"
   local sha runtime cases calls p50 p90 share
   local measured fixture_commit match=0 predates=0 ancestor=0
-  sha="$(base_commit "$WORK_DIR/base.commit")"
+  local top10_rows=0 phase_rows=0
+  local -a failures=()
+  sha="$(base_commit "$in_dir/base.commit")"
 
   # --- baseline decidability (Rev 3 / D11) ----------------------------------
   # The first line is anchored to the generation commit, so "which tree was
@@ -267,6 +288,40 @@ emit_r1() { # <out-file>
   p90="$(perf_stat "$perf" TOTAL P90)"; p90="${p90:-0}"
   share="$(awk -v p="$p50" -v c="$calls" -v r="$runtime" 'BEGIN { if (r*1000 <= 0) { print 0; exit } printf "%d", (p*c*100/(r*1000))+0.5 }')"
 
+  # --- Rev 4 (audit Round 1, Bug 2): count first, emit second ----------------
+  # Both row counts used to be hardcoded (`TOP10_ROW_COUNT=10`,
+  # `PHASE_ROW_COUNT=5`), so a short or empty input still produced a token line
+  # that satisfied the contract. They are now measured from the same streams
+  # that build the tables, and the self-check below turns the row red when any
+  # load-bearing input is zero.
+  local top10_body phase_body
+  top10_body="$(jq -r 'select(.Action=="pass" and .Test!=null and .Package=="tuneloop-backend/handlers") | "\(.Elapsed)\t\(.Test)"' "$json" 2>/dev/null \
+    | grep -v $'\t.*/' | sort -rn | head -10 \
+    | awk -F'\t' '{ printf "| %d | %s | %s |\n", NR, $2, $1 }')"
+  top10_rows="$(printf '%s\n' "$top10_body" | grep -c '^| [0-9]' || true)"
+  top10_rows="${top10_rows:-0}"
+
+  local phase pcol qcol
+  phase_body=""
+  for phase in SCHEMA_PROBE EMPTY_PROBE TRUNCATE SEED TOTAL; do
+    pcol="$(perf_stat "$perf" "$phase" P50)"; qcol="$(perf_stat "$perf" "$phase" P90)"
+    pcol="${pcol:-0}"; qcol="${qcol:-0}"
+    phase_body+="$(printf '| %s | %s | %s |\n' "$phase" "$pcol" "$qcol")"$'\n'
+    if [ "$pcol" -gt 0 ] && [ "$qcol" -gt 0 ]; then
+      phase_rows=$((phase_rows + 1))
+    else
+      failures+=("phase_${phase,,}_missing")
+    fi
+  done
+
+  [ "$cases" -gt 0 ] || failures+=("test_cases_zero")
+  [ "$runtime" -gt 0 ] || failures+=("runtime_zero")
+  [ "$p50" -gt 0 ] || failures+=("reset_p50_zero")
+  [ "$p90" -gt 0 ] || failures+=("reset_p90_zero")
+  [ "$calls" -gt 0 ] || failures+=("reset_calls_zero")
+  [ "$top10_rows" -eq 10 ] || failures+=("top10_rows=${top10_rows}")
+  [ "$phase_rows" -eq 5 ] || failures+=("phase_rows=${phase_rows}")
+
   echo "$PROV_LINE"
   echo "# row=R1 profiling (base: measurement fixture, no optimisation)"
   echo "RUNNER=$RUNNER"
@@ -278,40 +333,46 @@ emit_r1() { # <out-file>
   echo "MEASURED_AT_COMMIT_IS_ANCESTOR=$ancestor"
   echo "HANDLERS_RUNTIME_SEC=$runtime"
   echo "HANDLERS_TEST_CASES=$cases"
-  echo "TOP10_ROW_COUNT=10"
-  echo "PHASE_ROW_COUNT=5"
+  echo "TOP10_ROW_COUNT=$top10_rows"
+  echo "PHASE_ROW_COUNT=$phase_rows"
   echo "RESET_P50_MS_BEFORE=$p50"
   echo "RESET_P90_MS_BEFORE=$p90"
   echo "RESET_CALLS=$calls"
   echo "RESET_SHARE_PCT_BEFORE=$share"
   echo
+  echo "## Self checks"
+  echo
+  echo "| check | expected | observed | verdict |"
+  echo "|-------|----------|----------|---------|"
+  printf '| test cases | > 0 | %s | %s |\n' "$cases" "$([ "$cases" -gt 0 ] && echo PASS || echo FAIL)"
+  printf '| handlers wall clock (s) | > 0 | %s | %s |\n' "$runtime" "$([ "$runtime" -gt 0 ] && echo PASS || echo FAIL)"
+  printf '| reset p50/p90 (ms) | > 0 | %s / %s | %s |\n' "$p50" "$p90" "$([ "$p50" -gt 0 ] && [ "$p90" -gt 0 ] && echo PASS || echo FAIL)"
+  printf '| setup call sites | > 0 | %s | %s |\n' "$calls" "$([ "$calls" -gt 0 ] && echo PASS || echo FAIL)"
+  printf '| top-10 rows | 10 | %s | %s |\n' "$top10_rows" "$([ "$top10_rows" -eq 10 ] && echo PASS || echo FAIL)"
+  printf '| phase rows | 5 | %s | %s |\n' "$phase_rows" "$([ "$phase_rows" -eq 5 ] && echo PASS || echo FAIL)"
+  if [ "${#failures[@]}" -gt 0 ]; then
+    echo
+    echo "SELFCHECK: FAIL $(IFS=,; printf '%s' "${failures[*]}")"
+    echo "SELFCHECK_NOTE: zeroed/missing inputs are treated as a red row, not a green one"
+  else
+    echo "SELFCHECK: PASS"
+  fi
+  echo
   echo "## Top 10 slowest tests (tuneloop-backend/handlers, go test -json)"
   echo
   echo "| rank | test | elapsed_s |"
   echo "|------|------|-----------|"
-  local rank=0
-  while IFS=$'\t' read -r elapsed name; do
-    [ -n "${name:-}" ] || continue
-    rank=$((rank + 1))
-    printf '| %d | %s | %s |\n' "$rank" "$name" "$elapsed"
-  done < <(jq -r 'select(.Action=="pass" and .Test!=null and .Package=="tuneloop-backend/handlers") | "\(.Elapsed)\t\(.Test)"' "$json" \
-    | grep -v $'\t.*/' | sort -rn | head -10)
-  if [ "$rank" -ne 10 ]; then
-    echo "ERROR: top-10 table has $rank rows" >&2
-    echo "TOP10_SHORT=$rank"
+  if [ "$top10_rows" -gt 0 ]; then
+    printf '%s\n' "$top10_body"
+  else
+    echo "| - | (no passing test events in the input) | - |"
   fi
   echo
   echo "## Per-test reset phases (p50/p90 over ${perf3339_rounds_note} rounds)"
   echo
   echo "| phase | p50_ms | p90_ms |"
   echo "|-------|--------|--------|"
-  local phase pcol qcol nrows=0
-  for phase in SCHEMA_PROBE EMPTY_PROBE TRUNCATE SEED TOTAL; do
-    pcol="$(perf_stat "$perf" "$phase" P50)"; qcol="$(perf_stat "$perf" "$phase" P90)"
-    pcol="${pcol:-0}"; qcol="${qcol:-0}"
-    nrows=$((nrows + 1))
-    printf '| %s | %s | %s |\n' "$phase" "$pcol" "$qcol"
-  done
+  printf '%s' "$phase_body"
   echo
   echo "## Package elapsed (cd backend && go test ./... -json -p 1)"
   echo
@@ -321,6 +382,7 @@ emit_r1() { # <out-file>
     [ -n "${pkg:-}" ] || continue
     printf '| %s | %s |\n' "$pkg" "$sec"
   done
+  [ "${#failures[@]}" -eq 0 ]
 }
 
 # ---------------------------------------------------------------------------
@@ -330,11 +392,11 @@ fix_command() {
   local json="$1" perf="$2" guard="$3" summary="$4"
   cat <<EOF
 cd backend
-TUNELOOP_TEST_DB=$TEST_DB go test ./... -count=1 -json -timeout 30m -p 1 > '$json' 2> '$json.err'
+TUNELOOP_TEST_DB=$TEST_DB env -u TUNELOOP_TEST_ALLOW_SKIP go test ./... -count=1 -json -timeout 30m -p 1 > '$json' 2> '$json.err'
 SUITE_RC=\$?
-TUNELOOP_PERF_3339=1 TUNELOOP_TEST_DB=$TEST_DB go test ./handlers -run '^TestPerf3339FixturePhases\$' -count=1 -v > '$perf' 2>&1
+TUNELOOP_PERF_3339=1 TUNELOOP_TEST_DB=$TEST_DB env -u TUNELOOP_TEST_ALLOW_SKIP go test ./handlers -run '^TestPerf3339FixturePhases\$' -count=1 -v > '$perf' 2>&1
 PERF_RC=\$?
-TUNELOOP_TEST_DB=$TEST_DB go test ./handlers -run '^TestTestDBReset' -count=1 -v > '$guard' 2>&1
+TUNELOOP_TEST_DB=$TEST_DB env -u TUNELOOP_TEST_ALLOW_SKIP go test ./handlers -run '^TestTestDBReset' -count=1 -v > '$guard' 2>&1
 GUARD_RC=\$?
 printf 'SUITE_EXIT=%s\nPERF_EXIT=%s\nGUARD_EXIT=%s\n' "\$SUITE_RC" "\$PERF_RC" "\$GUARD_RC" > '$summary'
 [ "\$SUITE_RC" = "0" ] && [ "\$PERF_RC" = "0" ] && [ "\$GUARD_RC" = "0" ]
@@ -611,16 +673,70 @@ render_row() { # <row> — writes the artifact body only (no RESULT line)
   return "$rc"
 }
 
+declare -A ROW_FAILED=()
+
+# --- Rev 4 (audit Round 1, Bug 2): negative control ------------------------
+# Renders R1 from deliberately empty inputs and requires the row to go red.
+# This is the red half of the red/green proof that the self-check (not the
+# contract token list) is what rejects zeroed evidence.
+selftest_red() {
+  local fake="$WORK_DIR/selftest-empty"
+  local out="$OUT_DIR/R1-selftest-red.md" rc
+  rm -rf "$fake"; mkdir -p "$fake" || return 2
+  git -C "$REPO_ROOT" rev-parse HEAD > "$fake/base.commit"
+  : > "$fake/handlers-base.jsonl"
+  : > "$fake/perf-base.log"
+  {
+    echo "# selftest: negative control for the R1 self-check (#3339 audit Round 1, Bug 2)"
+    echo "# inputs: empty go-test json + empty perf log (no suite was run)"
+    echo "# this file is NOT an evidence artifact; it records the red half of the proof"
+    echo
+    VERIFY_3339_INPUT_DIR="$fake" emit_r1
+    rc=$?
+    echo
+    echo "SELFTEST_ROW_EXIT=$rc"
+    if [ "$rc" -eq 0 ]; then
+      echo "SELFTEST_VERDICT=GREEN_AS_EXPECTED"
+    else
+      echo "SELFTEST_VERDICT=RED_AS_EXPECTED"
+    fi
+  } > "$out" 2>&1
+  rc="$(sed -n 's/^SELFTEST_ROW_EXIT=//p' "$out" | tail -1)"
+  echo "SELFTEST_LOG=$out"
+  echo "SELFTEST_ROW_EXIT=${rc:-?}"
+  if [ "${rc:-0}" = "0" ]; then
+    echo "SELFTEST: FAIL (empty inputs produced a green row)" >&2
+    return 1
+  fi
+  echo "SELFTEST: PASS (empty inputs produced a red row)"
+  return 0
+}
+
 overall=0
+selftest=0
 for row in "${ROWS[@]}"; do
-  echo "=== $row ==="
-  render_row "$row" || overall=1
+  [ "$row" = "selftest" ] && selftest=1
 done
+for row in "${ROWS[@]}"; do
+  [ "$row" = "selftest" ] && continue
+  echo "=== $row ==="
+  if ! render_row "$row"; then
+    ROW_FAILED["$row"]=1
+    overall=1
+  fi
+done
+if [ "$selftest" = "1" ]; then
+  echo "=== selftest ==="
+  selftest_red || overall=1
+fi
 
 # Rev 3 (D12): reconcile once, after every row is on disk. verify_lib_finish
 # walks the whole bundle, so a per-row call marks the sibling rows MISS: while
 # the bundle is still being written and used to need a second manual pass.
+# Rev 4: a row whose own self-check failed stays red even when the contract
+# tokens are all present (they are `<n>`-derived, so they cannot catch zeros).
 for row in "${ROWS[@]}"; do
+  [ "$row" = "selftest" ] && continue
   art="$(row_artifact "$row")" || continue
   [ -s "$art" ] || { echo "ERROR: missing artifact for $row: $art" >&2; overall=1; continue; }
   # drop a stale RESULT line from a previous render before appending the verdict
@@ -633,6 +749,10 @@ for row in "${ROWS[@]}"; do
     "RESULT: PASS"|"RESULT: FAIL") : ;;
     *) result_line="RESULT: FAIL" ;;
   esac
+  if [ "${ROW_FAILED[$row]:-0}" = "1" ]; then
+    result_line="RESULT: FAIL"
+    overall=1
+  fi
   printf '%s\n' "$result_line" >> "$art"
   printf '%s\n' "$out"
   echo "ARTIFACT=$art"

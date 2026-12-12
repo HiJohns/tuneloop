@@ -20,7 +20,11 @@
 | 建表完整性判定 | 逐模型 `Migrator().HasTable`（约 90 个模型 × 2 次往返：`CurrentDatabase` + `information_schema` 计数） | **一次** `information_schema.tables` 查询（表名由 GORM 在内存中解析）；查询失败或表集合不完整 → fail-closed 走既有「DROP ALL + CreateTable」兜底分支 |
 | 空表探测 | 逐表 `SELECT 1 FROM "<t>" LIMIT 1`（约 90 次往返） | **一条** `SELECT t FROM (SELECT '...' WHERE EXISTS (...) UNION ALL ...) s`；探测失败 → 保守地把全部表纳入 truncate 集合（等价于旧的「探测出错不跳过」） |
 | 清表 + seed | `TRUNCATE ... RESTART IDENTITY CASCADE` + `SeedTemplateBaseline` | 不变 |
-| 单次 `SetupTestDB` 往返总数 | ≈ 274 | **≤ 8**（终止泄漏连接 1 + 建表探测 1 + 表清单 1 + 空表探测 1 + TRUNCATE 事务 3 + seed 1） |
+| 单次 `SetupTestDB` 往返（**不含 seed**） | ≈ 274 | **≤ 8**（终止泄漏连接 1 + 建表探测 1 + 表清单 1 + 空表探测 1 + TRUNCATE 事务 4：`BEGIN` / `SET LOCAL` / `TRUNCATE` / `COMMIT`） |
+| seed 往返（`SeedTemplateBaseline`，本单**未改**） | 11 | 11（1 条 `seedSQL` + 10 条 `membership_levels` upsert，见 `testfixtures/template.go:80-88`） |
+| 单次 `SetupTestDB` 往返总数 | ≈ 285（274 + 11） | **≈ 19**（8 + 11） |
+
+> **口径更正（#3339 审计 Round 1 Bug 3）**：旧版本把“总数”写成一行的 `≈274 → ≤ 8`，把 seed 计作 1 次、TRUNCATE 事务计作 3 次，因此 `≤ 8` 实际只覆盖**探测/清表路径**，不含 seed。上表按实测拆分：非 seed 路径 ≤ 8，seed 固定 11，单次重置总数 ≈ 19（量级 ≈ 14× 而非 ≈ 34×）。
 
 - 判定入口只有一个：`allExpectedTablesExist`（建表探测）与 `nonEmptyTables`（空表探测）；不要在用例里另写 `HasTable` 或逐表 `SELECT 1`。
 - 回归守卫：`backend/handlers/testperf_3339_test.go` 的 `TestTestDBResetClearsRows_3339`（合法 FK 图内行必被清空、seed 保留）与 `TestTestDBResetRebuildsMissingTable_3339`（表被 DROP 后由兜底分支重建且残留行被清）。
