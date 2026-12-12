@@ -1,7 +1,7 @@
 {
   "issue": 3305,
   "overall": "PASS",
-  "plan": "/home/coder/tuneloop-wt/tuneloop/wt-3305/tmp/pre-ready-3305.GZKt7c/plan.md",
+  "plan": "/home/coder/tuneloop-wt/tuneloop/wt-3305/tmp/pre-ready-3305.sZwT4K/plan.md",
   "plan_sha256": "1d724be5d3e74dff5f4c8155da7e1df25820fda8c54dddd28e49f9e1c23072f8",
   "config_sha": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
   "provenance": {
@@ -9,8 +9,8 @@
     "commit": "7604e8ba3ad730050ffe6be0620ea20aeecabaee",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3305.md",
-  "timestamp": "20261211-231710",
+  "summary": "tmp/fix-summary-3305.md",
+  "timestamp": "20261212-003221",
   "checks": [
     {
       "id": "P1",
@@ -79,8 +79,8 @@
     },
     {
       "id": "P22",
-      "status": "N/A",
-      "detail": "diff does not touch backend/handlers or backend/middleware"
+      "status": "PASS",
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=619919d842673d16dd8a2bd32163648c8de4ea45 trunk=origin/develop"
     },
     {
       "id": "P5",
