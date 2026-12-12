@@ -344,6 +344,49 @@ func setAuthCookies(c *gin.Context, tokenResp *services.TokenResponse) {
 	c.SetCookie("refresh_token", tokenResp.RefreshToken, 2592000, "/", cookieDomain, false, true)
 }
 
+// #3270: IAM is the authority for the cross-service account lockout. code
+// 42300 is deliberately distinct from the two neighbouring "credential" codes:
+//   - 42900 = this process counted too many failures (local cooldown);
+//   - 40923 = password rejected, retry immediately;
+//   - 42300 = IAM holds the account in a persistent lockout window, so the
+//     caller must wait out the upstream window.
+//
+// Reusing 42900 would let a local cooldown shadow the authoritative seconds and
+// reusing 40923 would tell the user to retry immediately (Decision Lock D1).
+const codeIAMAccountLocked = 42300
+
+// iamAccountLockedFallbackSeconds is the degraded Retry-After value used when
+// the upstream `remaining_seconds` is missing/zero/negative. It is never a
+// fabricated countdown: the message drops the number instead (D1).
+const iamAccountLockedFallbackSeconds = 1
+
+func iamAccountLockedMessage(remainingSeconds int) string {
+	if remainingSeconds <= 0 {
+		return "账号已锁定，请稍后重试"
+	}
+	return fmt.Sprintf("账号已锁定，请在 %d 秒后重试", remainingSeconds)
+}
+
+// writeIAMAccountLockedResponse is the single owner of the 423 contract shared
+// by login and the account-cancel password confirmation. Both entry points must
+// emit the exact same status/code/header/data shape so a client can render one
+// lockout UI for either endpoint.
+func writeIAMAccountLockedResponse(c *gin.Context, remainingSeconds int) {
+	retryAfter := remainingSeconds
+	if retryAfter <= 0 {
+		retryAfter = iamAccountLockedFallbackSeconds
+	}
+	c.Header("Retry-After", strconv.Itoa(retryAfter))
+	c.JSON(http.StatusLocked, gin.H{
+		"code":    codeIAMAccountLocked,
+		"message": iamAccountLockedMessage(remainingSeconds),
+		"data": gin.H{
+			"reason":              "account_locked",
+			"retry_after_seconds": retryAfter,
+		},
+	})
+}
+
 func (h *AuthHandler) PostLogin(c *gin.Context) {
 	var req struct {
 		Identifier string `json:"identifier" binding:"required"`
@@ -388,6 +431,14 @@ func (h *AuthHandler) PostLogin(c *gin.Context) {
 				c.JSON(http.StatusForbidden, gin.H{"code": 40007, "message": "账号未激活，请联系管理员"})
 			case http.StatusGone:
 				c.JSON(http.StatusGone, gin.H{"code": 40008, "message": "服务已停用，请联系管理员"})
+			case http.StatusLocked:
+				// #3270: IAM holds the authoritative lockout window. Not counted by
+				// the local throttle: IAM did not compare the password, and a local
+				// counter would surface its own cooldown instead of the upstream
+				// seconds (Decision Lock D4).
+				log.Printf("[Login] IAM account locked identifier=%q remaining=%ds",
+					req.Identifier, loginErr.RemainingSeconds)
+				writeIAMAccountLockedResponse(c, loginErr.RemainingSeconds)
 			default:
 				c.JSON(http.StatusBadGateway, gin.H{"code": 50001, "message": "登录服务暂不可用，请稍后重试"})
 			}

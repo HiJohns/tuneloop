@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "issue": 3258,
+  "build": "1.0.d79d39ba93f4",
+  "commit": "d79d39ba93f4a1101ea06ccc018f6a0f1c624321",
+  "dirty": false,
+  "plan_sha256": "f1e28752fdf9649634b4773212e884cee71eee307c8304af244fa9c40e65c243",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3258.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R1-functional-role-client.txt"
+      ],
+      "assert": "runner exit 0；服务身份/人类身份各 1 次请求；路径与方法正确；body 含 `role_ids` 与 `org_id`；非法输入零 HTTP；删除能力路径正确",
+      "actual": "ASSIGN_RC=0; ASSIGN_SERVICE_TOKEN_CALLS=1; ASSIGN_USER_TOKEN_CALLS=1; ASSIGN_PATH_OK=1; ASSIGN_BODY_ROLE_IDS=1; ASSIGN_BODY_ORG_ID=1; ASSIGN_EMPTY_ORG_HTTP_CALLS=0; ASSIGN_UNKNOWN_CODE_HTTP_CALLS=0; REMOVE_RC=0; REMOVE_PATH_OK=1",
+      "expected": "`ASSIGN_RC=0`、`ASSIGN_SERVICE_TOKEN_CALLS=1`、`ASSIGN_USER_TOKEN_CALLS=1`、`ASSIGN_PATH_OK=1`、`ASSIGN_BODY_ROLE_IDS=1`、`ASSIGN_BODY_ORG_ID=1`、`ASSIGN_EMPTY_ORG_HTTP_CALLS=0`、`ASSIGN_UNKNOWN_CODE_HTTP_CALLS=0`、`REMOVE_RC=0`、`REMOVE_PATH_OK=1`",
+      "negative": "空 org / 未知码必须零 HTTP；出现 role_template_id 即失败",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3258.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R2-assign-technician.txt"
+      ],
+      "assert": "fn 请求恰 1 次且先于本地档案；本地档案 1 行；外商户/重复关联零 IAM",
+      "actual": "TECH_CREATE_FN_CALLS=1; TECH_CREATE_FN_CODE_OK=1; TECH_CREATE_FN_BEFORE_PROFILE=1; TECH_CREATE_PROFILE_ROWS=1; TECH_CREATE_FOREIGN_USER_REJECTED=1; TECH_CREATE_FOREIGN_IAM_CALLS=0; TECH_CREATE_DUPLICATE_IAM_CALLS=0",
+      "expected": "`TECH_CREATE_FN_CALLS=1`、`TECH_CREATE_FN_CODE_OK=1`、`TECH_CREATE_FN_BEFORE_PROFILE=1`、`TECH_CREATE_PROFILE_ROWS=1`、`TECH_CREATE_FOREIGN_USER_REJECTED=1`、`TECH_CREATE_FOREIGN_IAM_CALLS=0`、`TECH_CREATE_DUPLICATE_IAM_CALLS=0`",
+      "negative": "外商户用户 40003 且零 IAM；重复关联 40900 且零 IAM",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3258.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R3-status-sync.txt"
+      ],
+      "assert": "inactive 删能力、active 加能力；`merchant_staff` 保留；IAM 失败本地不变；镜像收敛",
+      "actual": "TECH_STATUS_INACTIVE_REMOVE_CALLS=1; TECH_STATUS_INACTIVE_FN_AFTER=0; TECH_STATUS_STAFF_KEPT=1; TECH_STATUS_ACTIVE_ASSIGN_CALLS=1; TECH_STATUS_IAM_FAIL_LOCAL_UNCHANGED=1; TECH_STATUS_MIRROR_RECONCILED=1",
+      "expected": "`TECH_STATUS_INACTIVE_REMOVE_CALLS=1`、`TECH_STATUS_INACTIVE_FN_AFTER=0`、`TECH_STATUS_STAFF_KEPT=1`、`TECH_STATUS_ACTIVE_ASSIGN_CALLS=1`、`TECH_STATUS_IAM_FAIL_LOCAL_UNCHANGED=1`、`TECH_STATUS_MIRROR_RECONCILED=1`",
+      "negative": "注入 IAM 403 → 本地 status 必须仍是旧值",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3258.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R4-invite-accept.txt"
+      ],
+      "assert": "bind 关系=`STAFF`@商户 org；fn 1 次；不写网点关系/员工行；profile active；网点级拒绝零 IAM",
+      "actual": "INVITE_BIND_ROLE_IS_STAFF=1; INVITE_BIND_ORG_IS_MERCHANT=1; INVITE_FN_CALLS=1; INVITE_FN_CODE_OK=1; INVITE_SITE_MEMBERS=0; INVITE_MERCHANT_MEMBERS=0; INVITE_TECH_PROFILE_ACTIVE=1; INVITE_TECH_PROFILE_ROWS=1; INVITE_SITE_LEVEL_REJECTED=1; INVITE_SITE_LEVEL_IAM_CALLS=0",
+      "expected": "`INVITE_BIND_ROLE_IS_STAFF=1`、`INVITE_BIND_ORG_IS_MERCHANT=1`、`INVITE_FN_CALLS=1`、`INVITE_FN_CODE_OK=1`、`INVITE_SITE_MEMBERS=0`、`INVITE_MERCHANT_MEMBERS=0`、`INVITE_TECH_PROFILE_ACTIVE=1`、`INVITE_TECH_PROFILE_ROWS=1`、`INVITE_SITE_LEVEL_REJECTED=1`、`INVITE_SITE_LEVEL_IAM_CALLS=0`",
+      "negative": "网点级技师邀请 → 400 + 40002 且零 IAM；技师邀请不得产生 merchant_members 行",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3258.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R5-dual-capability.txt"
+      ],
+      "assert": "最终 fn 集合恰 2 项；覆盖次数 0",
+      "actual": "DUAL_FN_FINAL_COUNT=2; DUAL_HAS_MERCHANT_STAFF=1; DUAL_HAS_REPAIR_TECH=1; DUAL_OVERWRITE=0",
+      "expected": "`DUAL_FN_FINAL_COUNT=2`、`DUAL_HAS_MERCHANT_STAFF=1`、`DUAL_HAS_REPAIR_TECH=1`、`DUAL_OVERWRITE=0`",
+      "negative": "追加技师后 merchant_staff 必须仍在（覆盖即失败）",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3258.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R6-local-derivation.txt"
+      ],
+      "assert": "active 产出候选、inactive 不产出；回填一致",
+      "actual": "CACHE_ACTIVE_CANDIDATE_TECH=1; CACHE_INACTIVE_CANDIDATE_TECH=0; CACHE_INACTIVE_PRIMARY_TECH=0; BACKFILL_INACTIVE_TECH_ROWS=0; BACKFILL_ACTIVE_TECH_ROWS=1",
+      "expected": "`CACHE_ACTIVE_CANDIDATE_TECH=1`、`CACHE_INACTIVE_CANDIDATE_TECH=0`、`CACHE_INACTIVE_PRIMARY_TECH=0`、`BACKFILL_INACTIVE_TECH_ROWS=0`、`BACKFILL_ACTIVE_TECH_ROWS=1`",
+      "negative": "inactive 档案不得让 users.role 变成 repair_technician",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3258.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R7-personnel.txt"
+      ],
+      "assert": "列表只含 active 技师；inactive 缺席",
+      "actual": "PERSONNEL_ACTIVE_TECH_ROWS=1; PERSONNEL_INACTIVE_TECH_ROWS=0; PERSONNEL_ACTIVE_IS_TECHNICIAN=1; PERSONNEL_INACTIVE_IS_TECHNICIAN=0",
+      "expected": "`PERSONNEL_ACTIVE_TECH_ROWS=1`、`PERSONNEL_INACTIVE_TECH_ROWS=0`、`PERSONNEL_ACTIVE_IS_TECHNICIAN=1`、`PERSONNEL_INACTIVE_IS_TECHNICIAN=0`",
+      "negative": "inactive 技师必须 is_technician=false 且不在列表",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3258.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R8-predicate-inventory.txt"
+      ],
+      "assert": "商户级技师完成/重报/查看/待接单可达；跨商户 403；报价归属工单网点",
+      "actual": "REQ_COMPLETE_MERCHANT_TECH_STATUS=200; REQ_REQUOTE_MERCHANT_TECH_STATUS=200; REQ_VIEW_MERCHANT_TECH=1; REQ_PENDING_LIST_HAS_SITE=1; REQ_CROSS_MERCHANT_COMPLETE_STATUS=403; REQ_CROSS_MERCHANT_REQUOTE_STATUS=403; REQ_REQUOTE_SITE_ATTRIBUTED=1",
+      "expected": "`REQ_COMPLETE_MERCHANT_TECH_STATUS=200`、`REQ_REQUOTE_MERCHANT_TECH_STATUS=200`、`REQ_VIEW_MERCHANT_TECH=1`、`REQ_PENDING_LIST_HAS_SITE=1`、`REQ_CROSS_MERCHANT_COMPLETE_STATUS=403`、`REQ_CROSS_MERCHANT_REQUOTE_STATUS=403`、`REQ_REQUOTE_SITE_ATTRIBUTED=1`",
+      "negative": "他商户同状态工单必须 403（不得因 fn 技师放大范围）",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3258.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R9-site-reject.txt"
+      ],
+      "assert": "5 例网点级技师全部拒绝；零 IAM；零本地行",
+      "actual": "SITE_TECH_CASES=5; SITE_TECH_REJECTED_40002=5; SITE_TECH_IAM_CALLS=0; SITE_TECH_LOCAL_ROWS=0",
+      "expected": "`SITE_TECH_CASES=5`、`SITE_TECH_REJECTED_40002=5`、`SITE_TECH_IAM_CALLS=0`、`SITE_TECH_LOCAL_ROWS=0`",
+      "negative": "任一网点级写入放行 → 计数不符即失败",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "`bash scripts/verify-3258.sh r10`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R10-build.txt"
+      ],
+      "assert": "构建 exit 0；三包定向测试 exit 0",
+      "actual": "BUILD_RC=0; TEST_RC=0; TEST_PKGS=3",
+      "expected": "`BUILD_RC=0`、`TEST_RC=0`、`TEST_PKGS=3`",
+      "negative": "任一包失败必须让 runner 非 0 退出（不得只跑一个包的 happy path）",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "`bash scripts/verify-3258.sh r11`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3258/R11-docs-static.txt"
+      ],
+      "assert": "文档四节齐备；写路径表 5 行；坏契约/内联写入归零",
+      "actual": "DOC_TECH_IDENTITY_SECTIONS=4; DOC_WRITE_PATH_ROWS=5; SCAN_BROKEN_TEMPLATE_API=0; SCAN_HANDLER_INLINE_TECH_WRITE=0",
+      "expected": "`DOC_TECH_IDENTITY_SECTIONS=4`、`DOC_WRITE_PATH_ROWS=5`、`SCAN_BROKEN_TEMPLATE_API=0`、`SCAN_HANDLER_INLINE_TECH_WRITE=0`",
+      "negative": "残留 role_template_id 或 handler 直接拼 fn payload → 非 0 即失败",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划负例指标），全部命中期望值；负例判红依据见契约负例列。",
+      "pass": true
+    }
+  ]
+}

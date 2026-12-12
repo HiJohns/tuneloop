@@ -1,0 +1,13 @@
+# build=1.0.b594c3f0d0b0 # commit=b594c3f0d0b074c8097c8fd2310b24c51f793e2b # dirty=false
+GENERATED_AT_HEAD=b594c3f0d0b074c8097c8fd2310b24c51f793e2b
+=== 编译冒烟：cd backend && go build ./... ===
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s307-p307-1b36a6 at_ms=1796908796553 wait_ms=680
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s307-p307-1b36a6 wait_ms=680
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796908809441 hold_ms=12888
+BUILD_RC=0
+VERIFY_HIT=79
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

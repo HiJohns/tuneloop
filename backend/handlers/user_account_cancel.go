@@ -86,6 +86,17 @@ var accountCancelArrearsOrderTypes = []string{"payment_shortfall", "renewal"}
 // a pass.
 var errAccountCancelBadPassword = errors.New("account cancel: iam rejected the password")
 
+// accountCancelAccountLocked is the sentinel for "IAM reports the account is in
+// its persistent lockout window" (HTTP 423 on the password grant, #3270). It
+// carries the upstream remaining seconds so the caller can reuse the same 423
+// contract as the login endpoint instead of collapsing it into a 40923
+// "retry immediately" or a 502 transport failure.
+type accountCancelAccountLocked struct{ RemainingSeconds int }
+
+func (e *accountCancelAccountLocked) Error() string {
+	return "account cancel: iam account locked"
+}
+
 // errAccountCancelNoLocalRows guards the local soft-delete against a silent
 // no-op: `RowsAffected != 1` means the mirror row was concurrently changed or
 // already gone, so the request must NOT answer 200 (#3168 Bug 3 / R11).
@@ -124,15 +135,22 @@ func (defaultAccountCancelIAM) GetUserStatus(userID string) (string, error) {
 }
 
 // VerifyPassword performs the second factor: a password-grant login against IAM.
-// Only a 401 (invalid credentials) becomes errAccountCancelBadPassword.
+// Only a 401 (invalid credentials) becomes errAccountCancelBadPassword; a 423
+// (IAM persistent lockout, #3270) becomes accountCancelAccountLocked carrying
+// the upstream remaining seconds. Every other error stays a transport failure.
 func (defaultAccountCancelIAM) VerifyPassword(identifier, password string) error {
 	_, err := services.NewIAMService().IAMLogin(identifier, password)
 	if err == nil {
 		return nil
 	}
 	var loginErr *services.IAMLoginError
-	if errors.As(err, &loginErr) && loginErr.Status == http.StatusUnauthorized {
-		return errAccountCancelBadPassword
+	if errors.As(err, &loginErr) {
+		switch loginErr.Status {
+		case http.StatusUnauthorized:
+			return errAccountCancelBadPassword
+		case http.StatusLocked:
+			return &accountCancelAccountLocked{RemainingSeconds: loginErr.RemainingSeconds}
+		}
 	}
 	return err
 }
@@ -307,6 +325,16 @@ func (h *AccountCancelHandler) CancelAccount(c *gin.Context) {
 				// #3214 D5: only "IAM rejected the password" counts.
 				authPasswordThrottle.recordFailure(accountKey, clientIP)
 				c.JSON(http.StatusConflict, gin.H{"code": 40923, "message": "注销确认失败，请重新输入密码"})
+				return
+			}
+			// #3270: IAM holds the account in its persistent lockout window. The
+			// password was not compared, so this must not count as a local failure
+			// and must not become a 502 transport error.
+			var locked *accountCancelAccountLocked
+			if errors.As(err, &locked) {
+				log.Printf("[AccountCancel] IAM account locked iam_sub=%s remaining=%ds",
+					iamSub, locked.RemainingSeconds)
+				writeIAMAccountLockedResponse(c, locked.RemainingSeconds)
 				return
 			}
 			log.Printf("[AccountCancel] password verification unavailable iam_sub=%s: %v", iamSub, err)

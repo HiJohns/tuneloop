@@ -299,11 +299,14 @@ func (c *SettlementCalculator) Calculate(in SettlementInput) (*SettlementResult,
 	if err != nil {
 		return nil, err
 	}
-	if in.DisputedAmountCents > deductions {
-		return nil, fmt.Errorf("%w: disputed amount %d exceeds total deductions %d", ErrSettlementInvalidInput, in.DisputedAmountCents, deductions)
-	}
+	// #3291：减法只有 SplitDisputedDeductions 一个出口（calculator 与生产
+	// handler 共用），避免两套口径再次分叉。
 	res.DeductionsTotalCents = deductions
-	res.UndisputedDeductionsCents = deductions - in.DisputedAmountCents
+	undisputed, err := SplitDisputedDeductions(deductions, in.DisputedAmountCents)
+	if err != nil {
+		return nil, err
+	}
+	res.UndisputedDeductionsCents = undisputed
 
 	res.DepositDeductionsCents = minInt64(in.DepositHeldCents, res.UndisputedDeductionsCents)
 	res.DepositRefundCents = in.DepositHeldCents - res.DepositDeductionsCents

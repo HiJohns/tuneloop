@@ -5,13 +5,15 @@ import { useNavigate } from 'react-router-dom'
 import { invitesApi, personnelApi } from '../services/api'
 import { formatBeijingDate } from '../utils/date'
 import { createIntentState } from '../utils/staffCreateIntent'
+import { DEFAULT_INVITE_KIND, buildMerchantInvitePayload } from '../utils/inviteKind'
 import FormConflictAlert from '../components/FormConflictAlert'
+import InviteKindSelect from '../components/InviteKindSelect'
 import CreateTechnicianModal from '../components/CreateTechnicianModal'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
 import { userFacingErrorMessage } from '../services/apiError';
 
 // #2114 直属成员管理（子页）：
-// - 商户管理员：管理/邀请本商户直属员工（merchant_staff）
+// - 商户管理员：管理/邀请本商户直属成员（直属员工 merchant_staff / 维修师傅 repair_technician，#3276）
 // - 平台管理员：邀请平台直属员工（platform_staff）
 const ROLE_LABEL = {
   merchant_admin: '商户管理员',
@@ -72,6 +74,8 @@ export default function DirectMemberManagement() {
   const openInvite = (kind) => {
     setInviteKind(kind)
     inviteForm.resetFields()
+    // #3276：商户邀请要显式选邀请身份，默认「直属员工」；平台邀请无 kind 字段。
+    if (kind !== 'platform_staff') inviteForm.setFieldsValue({ kind: DEFAULT_INVITE_KIND })
     setInviteConflict('')
     setInviteOpen(true)
   }
@@ -90,10 +94,10 @@ export default function DirectMemberManagement() {
           setInviting(false)
           return
         }
-        resp = await invitesApi.inviteToMerchant(merchant.id, {
-          identifier: values.identifier.trim(),
-          kind: 'merchant_staff',
-        })
+        resp = await invitesApi.inviteToMerchant(
+          merchant.id,
+          buildMerchantInvitePayload({ identifier: values.identifier, kind: values.kind }),
+        )
       }
       if (resp.code === 20100) {
         message.success('邀请已发出，待对方接受')
@@ -146,7 +150,7 @@ export default function DirectMemberManagement() {
                 disabled={!merchant?.id}
                 onClick={() => openInvite('merchant_staff')}
               >
-                邀请直属员工
+                邀请直属成员
               </Button>
             )}
             {isSystemAdmin && (
@@ -171,7 +175,7 @@ export default function DirectMemberManagement() {
             showIcon
             style={{ marginBottom: 16 }}
             message={`商户：${merchant?.name || '（加载中）'}`}
-            description="直属员工直接归属商户（不属于任何网点）。邀请需对方在「我的 → 系统消息」接受后生效。"
+            description="直属成员直接归属商户（不属于任何网点）。邀请需对方在「我的 → 系统消息」接受后生效。"
           />
         )}
         <Table
@@ -189,7 +193,7 @@ export default function DirectMemberManagement() {
       </Card>
 
       <Modal
-        title={inviteKind === 'platform_staff' ? '邀请平台员工' : '邀请商户直属员工'}
+        title={inviteKind === 'platform_staff' ? '邀请平台员工' : '邀请直属成员'}
         open={inviteOpen}
         onCancel={() => { setInviteConflict(''); setInviteOpen(false); }}
         onOk={handleInvite}
@@ -218,6 +222,17 @@ export default function DirectMemberManagement() {
           >
             <Input placeholder="手机号或邮箱" autoComplete="off" />
           </Form.Item>
+          {/* #3276：邀请身份 = 邀请后担任的角色（直属员工 / 维修师傅） */}
+          {inviteKind !== 'platform_staff' && (
+            <Form.Item
+              name="kind"
+              label="邀请身份"
+              rules={[{ required: true, message: '请选择邀请身份' }]}
+              extra="维修师傅属商户级角色（不挂靠网点）；接受邀请后与直属员工并列。"
+            >
+              <InviteKindSelect />
+            </Form.Item>
+          )}
         </Form>
       </Modal>
 

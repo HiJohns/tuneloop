@@ -917,6 +917,8 @@ flowchart TD
 - 输入说明
 - 点击『确定』，乐器进入维修状态。若押金扣除赔款后>0则系统会自动生成退还押金事务。
 
+**争议期金额挂起（#3291）**：顾客提交申诉后，该笔定损金额在本期结算中**挂起**（不进入扣款与退款预览），结算结果为 `settlement_hold=true`、`disputed_amount_cents` = 申诉金额、`damage_deducted` = 0；网点经理裁决（`ResolveAppeal`）结案后再次结算，按裁决结果一次扣款/退款。争议期调用「确认结算」或员工退款入口返回 409/40900（不建结算单、不发起退款）。
+
 ### 2.5 逾期扣款生命周期
 
 #### 状态转移
@@ -1026,6 +1028,7 @@ flowchart TD
   - 创建 `settlements` + `points_transactions`，`deposit_refunded=true`
   - 触发路径：`InspectReturn`(good)、`ResolveAppeal`/`AgreeDamage`(completed)、damage 支付回调
   - `ConfirmSettlement`（手动）与自动结算**统一走同一引擎**，避免双轨分歧
+  - **争议隔离（#3291）**：`computeSettlement` 对 `appeals(category=damage)` 且**未裁决**（`status NOT IN ('resolved','closed')`，覆盖 pending/appealing/reviewing/forwarded/open）的订单做隔离——只扣 `undisputed = 全额扣款 − 争议金额`，争议部分挂起；争议未裁决时 `executeRefund` / `ConfirmSettlement` / `StaffRefundOrder` 一律拒绝（409/40900），申诉结案后一次结算
 
 #### 示例
 
@@ -1847,11 +1850,16 @@ checkRule() - 权限位过滤
 
 ---
 
-### 场景：网点管理员申请人员加入（#2448）
+### 场景：网点管理员申请人员加入（#2448 / v2 #3122）
 
-1. 网点管理员打开 `/staff`：只见「网点成员管理」「申请加入」，无「创建员工/批量导入/邀请」。
-2. 填写姓名、手机号或邮箱、角色、网点、备注 → `POST /api/sites/:id/members/apply` → `pending_approval`。
-3. 商户管理员收到通知，审批通过 → `pending`（邀请已发）；拒绝 → `rejected`。
-4. 被邀请人接受邀请 → `accepted`，方创建/绑定 IAM 账号；审批前无 IAM 用户、无孤儿。
+> **v2 口径**：权威用例见 [`member-invitation-v2.md`](./member-invitation-v2.md)。以下为流程摘要，旧「接受时自注册」已废止。
+
+1. 网点管理员打开 `/staff`：只见「网点成员管理」「添加成员」，无「创建员工/批量导入/邀请」。
+2. 填写手机号/邮箱后由服务端 lookup：
+   - 未注册 → 新建模式：填写姓名/登录名/邮箱/手机号/职位/简介/角色/备注 + 密码模式（有邮箱默认 IAM 邀请邮件），`POST /api/sites/:id/members/apply`；
+   - 已注册非本商户 → 邀请模式（一人可同时属于多个商户）；
+   - 已注册同商户 → 邀请模式，免商户审批，直接 `pending`。
+3. 默认需商户审批；若商户管理员已授予网点管理员 `member:add`，新建/商户外邀请也免审批。商户管理员审批通过后：新建模式调 IAM 建号（邀请邮件或密码模式）；邀请模式转 `pending`；拒绝 → `abandoned`。
+4. 新建模式用户登录/设密码即完成，无需接受；邀请模式用户在有效期内接受 → 绑定组织/网点 → `completed`。
 5. 网点流转默认 `transfer`；商户管理员可选 `multi_site` 保留原网点；多网点切换后 `/users/me.site_id` 跟随 JWT `oid`（#2449）。
 6. 无邮箱账号重置：行内/批量统一弹框提示由商户管理员处理，不发重置请求；有邮箱仍走邮件重置。

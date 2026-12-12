@@ -15,6 +15,8 @@ import (
 // still unverified — those users have no independent second-doc review and
 // cannot reach deposit-free eligibility. Idempotent: users with a pending or
 // approved `second_doc` batch are skipped, so repeated runs never duplicate.
+// #3328: the pending invariant is per (user_id, kind) — a pending *face*
+// (registration) batch no longer blocks the second-doc batch.
 func RequeueSecondDocBatches(dryRun bool) (int, error) {
 	db := database.GetDB()
 
@@ -31,18 +33,6 @@ func RequeueSecondDocBatches(dryRun bool) (int, error) {
 
 	count := 0
 	for _, user := range users {
-		// #2435 R4：唯一索引 uq_face_capture_batches_user_pending 只允许
-		// 同一用户 1 个 pending 批次（不分 kind）。已有 pending（如 registration）
-		// 时先跳过，待其审结后再由 approve 路径/下次 requeue 补建，避免 23505 中断整批。
-		var pending int64
-		if err := db.Model(&models.FaceCaptureBatch{}).
-			Where("user_id = ? AND status = ?", user.ID, "pending").
-			Count(&pending).Error; err != nil {
-			return count, err
-		}
-		if pending > 0 {
-			continue
-		}
 		// Idempotency: an open/approved second-doc review already exists.
 		var open int64
 		if err := db.Model(&models.FaceCaptureBatch{}).

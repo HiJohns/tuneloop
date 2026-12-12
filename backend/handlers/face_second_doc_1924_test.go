@@ -54,23 +54,21 @@ func postReview(t *testing.T, router *gin.Engine, batchID string, body map[strin
 	return w
 }
 
-func TestFaceReview_SecondDoc_ApproveAssignsType(t *testing.T) {
+// #3162 翻转（原：approve 必带 second_doc_type 且写类型）。
+// 第二证件复审只置认证态；旧客户端传类型也被忽略。
+func TestFaceReview_SecondDoc_ApproveSetsVerifiedOnly(t *testing.T) {
 	userID, batchID, db := setupSecondDocFixture(t, "second_doc", true)
 	router := faceReviewRouter(t, uuid.New().String())
-	// #2057 裁定3：员工指定 student 时必须有介绍信（新规则），夹具补齐。
-	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).
-		Update("intro_letter_url", "id_photos/intro.jpg").Error)
 
 	w := postReview(t, router, batchID, map[string]interface{}{
-		"action": "approve", "second_doc_type": "student",
+		"action": "approve",
 	})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var user models.User
 	require.NoError(t, db.First(&user, "id = ?", userID).Error)
 	assert.True(t, user.IdPhotoOtherVerified, "second document must be marked verified")
-	require.NotNil(t, user.IdPhotoOtherType)
-	assert.Equal(t, "student", *user.IdPhotoOtherType)
+	assert.Nil(t, user.IdPhotoOtherType, "#3162: 审核不再回填历史类型列")
 	assert.True(t, user.FaceVerified, "second-doc review must not touch face_verified")
 
 	var batch models.FaceCaptureBatch
@@ -78,13 +76,19 @@ func TestFaceReview_SecondDoc_ApproveAssignsType(t *testing.T) {
 	assert.Equal(t, "approved", batch.Status)
 }
 
-func TestFaceReview_SecondDoc_RequiresType(t *testing.T) {
-	_, batchID, _ := setupSecondDocFixture(t, "second_doc", true)
+// #3162 翻转（原：缺 second_doc_type → 40002）。
+func TestFaceReview_SecondDoc_NoTypeStillApproved(t *testing.T) {
+	userID, batchID, db := setupSecondDocFixture(t, "second_doc", true)
 	router := faceReviewRouter(t, uuid.New().String())
 
-	w := postReview(t, router, batchID, map[string]interface{}{"action": "approve"})
-	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
-	assert.Contains(t, w.Body.String(), "second_doc_type")
+	w := postReview(t, router, batchID, map[string]interface{}{"action": "approve", "second_doc_type": "bogus"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.NotContains(t, w.Body.String(), "second_doc_type")
+
+	var user models.User
+	require.NoError(t, db.First(&user, "id = ?", userID).Error)
+	assert.True(t, user.IdPhotoOtherVerified)
+	assert.Nil(t, user.IdPhotoOtherType, "非法/旧类型值都不得写入历史列")
 }
 
 func TestFaceReview_Registration_ApprovesWithoutSecondDocType(t *testing.T) {
@@ -94,6 +98,7 @@ func TestFaceReview_Registration_ApprovesWithoutSecondDocType(t *testing.T) {
 	idFields := map[string]interface{}{
 		"action": "approve", "real_name": "张三", "id_card_no": "110101199001011234",
 		"id_card_expire": "2035-12-31", "id_card_authority": "北京市公安局", "id_card_address": "北京市",
+		"name_matches_id_card": true, // #3298: 注册核身 approve 必须确认姓名一致
 	}
 	w := postReview(t, router, batchID, idFields)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -106,8 +111,8 @@ func TestFaceReview_Registration_ApprovesWithoutSecondDocType(t *testing.T) {
 	assert.Nil(t, user.IdPhotoOtherType)
 }
 
-// #2311: registration approve must ignore second_doc_type entirely; the
-// student intro-letter rule belongs only to the independent second_doc batch.
+// #2311: registration approve must ignore second_doc_type entirely.
+// #3162: the second-doc type no longer has any reviewer-assigned meaning.
 func TestFaceReview_Registration_StudentTypeDoesNotRequireIntroLetter(t *testing.T) {
 	userID, batchID, db := setupSecondDocFixture(t, "registration", false)
 	router := faceReviewRouter(t, uuid.New().String())
@@ -115,7 +120,7 @@ func TestFaceReview_Registration_StudentTypeDoesNotRequireIntroLetter(t *testing
 	body := map[string]interface{}{
 		"action": "approve", "real_name": "张三", "id_card_no": "110101199001011234",
 		"id_card_expire": "2035-12-31", "id_card_authority": "北京市公安局", "id_card_address": "北京市",
-		"second_doc_type": "student",
+		"second_doc_type": "student", "name_matches_id_card": true, // #3298
 	}
 	w := postReview(t, router, batchID, body)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

@@ -1,0 +1,12 @@
+# build=1.0.192f57204361 # commit=192f57204361a32b7c1684f2076fa9cec41b4774 # dirty=false
+# eslint log: tmp/r4-eslint.log (exit=0)
+# build log: tmp/r4-build.log (exit=0)
+R4_ESLINT_NO_UNDEF=0
+R4_ESLINT_EXIT=0
+R4_PC_BUILD_EXIT=0
+VERIFY_HIT=35
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

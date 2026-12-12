@@ -307,11 +307,15 @@ func syncIAMOrganizations(db *gorm.DB, iamNs string) {
 			if org.ParentID != nil {
 				siteTenantID = *org.ParentID
 			}
+			// #3260: sites.type 枚举契约必须覆盖全部 IAM 同步建站路径。
+			// 该路径（启动期恢复 IAM 侧直接创建的组织）此前不写 Type，GORM 会显式
+			// 写入 type=''，在迁移 20261209001 之后再次打破枚举不变量。
 			site := models.Site{
 				ID:       uuid.New().String(),
 				TenantID: siteTenantID,
 				OrgID:    org.ID,
 				Name:     org.Name,
+				Type:     SiteTypeDirect,
 				Status:   "active",
 			}
 			if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&site).Error; err != nil {

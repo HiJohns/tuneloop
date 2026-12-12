@@ -115,9 +115,10 @@ func TestDepositWaiverEligibilityRules(t *testing.T) {
 	}{
 		{"verified student passes", true, strPtr1867("student"), true, 700, true, ""},
 		{"verified teacher passes", true, strPtr1867("teacher"), true, 600, true, ""},
+		// #3162 翻转：类型不再参与资格，work/nil 与 student/teacher 等价。
+		{"work identity now passes", true, strPtr1867("work"), true, 700, true, ""},
+		{"nil identity now passes", true, nil, true, 700, true, ""},
 		{"unverified rejected", false, strPtr1867("student"), true, 700, false, "face_not_verified"},
-		{"work identity rejected", true, strPtr1867("work"), true, 700, false, "identity_not_student_or_teacher"},
-		{"nil identity rejected", true, nil, true, 700, false, "identity_not_student_or_teacher"},
 		{"low credit rejected", true, strPtr1867("student"), true, 500, false, "credit_below_threshold"},
 		{"unverified second doc rejected", true, strPtr1867("student"), false, 700, false, "second_doc_not_verified"},
 		{"unverified second doc teacher rejected", true, strPtr1867("teacher"), false, 700, false, "second_doc_not_verified"},
@@ -161,8 +162,9 @@ func TestDepositWaiverEligibilityEndpoint(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Equal(t, 20000, resp.Code)
-	assert.False(t, resp.Data.Eligible)
-	assert.Contains(t, resp.Data.Reasons, "identity_not_student_or_teacher")
+	// #3162 翻转：`work` 类型不再被拒绝，且 reason 集合不再含旧维度。
+	assert.True(t, resp.Data.Eligible)
+	assert.NotContains(t, resp.Data.Reasons, "identity_not_student_or_teacher")
 
 	// Guest (no user id in context) → 401/40001
 	guestRouter := newCustomerOrderRouter(NewUserRentalHandler(), "")
@@ -172,8 +174,9 @@ func TestDepositWaiverEligibilityEndpoint(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, w2.Code)
 }
 
-// CreateOrder gate: ineligible → 40301, missing letter → 40002, valid passes
-// and persists letter + zeroed deposit + guarantor links.
+// CreateOrder gate: ineligible → 40301, invalid guarantors → 40002, valid passes
+// and persists a zeroed deposit + guarantor links.
+// #3162: the recommendation letter is retired — it is neither required nor persisted.
 func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 	db, handler := setup1867Fixture(t)
 	tenantID, orgID, _ := testfixtures.NewTenantIDs("1867b3c4d5e6")
@@ -181,7 +184,8 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 
 	instID := seed1867Instrument(t, db, tenantID, orgID)
 
-	// 3a: explicit reduced; new orders use payscore, invalid guarantors → 40002.
+	// 3a: explicit reduced; `work` type is eligible since #3162, so the reject
+	// now comes from invalid (not owned) guarantors → 40002.
 	seed1867User(t, db, tenantID, orgID, iamSub, true, strPtr1867("work"), true, 700)
 	router := newCustomerOrderRouter(handler, iamSub)
 	httpCode, bizCode, _ := post1867JSON(t, router, "/api/user/orders", map[string]interface{}{
@@ -192,8 +196,8 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, httpCode)
 	assert.Equal(t, 40002, bizCode)
 
-	// 3b: payscore does not require the internal eligibility/letter, but
-	// invalid (not owned) guarantors still reject with 40002.
+	// 3b: payscore does not require the internal eligibility, but invalid
+	// (not owned) guarantors still reject with 40002; no letter is needed (#3162).
 	db.Exec(`DELETE FROM users WHERE iam_sub = ?`, iamSub)
 	seed1867User(t, db, tenantID, orgID, iamSub, true, strPtr1867("student"), true, 700)
 	httpCode, bizCode, _ = post1867JSON(t, router, "/api/user/orders", map[string]interface{}{
@@ -204,7 +208,8 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, httpCode)
 	assert.Equal(t, 40002, bizCode)
 
-	// 3c: fully eligible → 201/20000, order persisted with letter + zero deposit
+	// 3c: fully eligible → 201/20000, order persisted with zeroed deposit and
+	// guarantor links; the letter field is accepted but not persisted (#3162).
 	g1, g2 := uuid.New().String(), uuid.New().String()
 	sub2 := uuid.New().String()
 	userID := seed1867User(t, db, tenantID, orgID, sub2, true, strPtr1867("student"), true, 700)
@@ -225,7 +230,7 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 	require.NoError(t, db.Where("id = ?", orderID).First(&order).Error)
 	assert.False(t, order.DepositWaived)
 	assert.Equal(t, models.DepositTierReduced, order.DepositTier)
-	assert.Equal(t, "/uploads/letter-happy.jpg", order.RecommendationLetter)
+	assert.Equal(t, "", order.RecommendationLetter, "#3162: 推荐信不再落库")
 	assert.Equal(t, models.FromYuan(200), order.Deposit, "deposit must use the instrument reduced tier")
 
 	var linkCount int64
@@ -240,9 +245,9 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 
 	instID := seed1867Instrument(t, db, tenantID, orgID)
 
-	// 4a: ineligible → 403/40301
+	// 4a: ineligible (second doc not verified) → 403/40301
 	iamSub := uuid.New().String()
-	seed1867User(t, db, tenantID, orgID, iamSub, true, strPtr1867("other"), true, 900)
+	seed1867User(t, db, tenantID, orgID, iamSub, true, strPtr1867("other"), false, 900)
 	router := newCustomerOrderRouter(handler, iamSub)
 	httpCode, bizCode, _ := post1867JSON(t, router, "/api/user/orders/batch", map[string]interface{}{
 		"items": []map[string]interface{}{
@@ -255,7 +260,7 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, httpCode)
 	assert.Equal(t, 40301, bizCode)
 
-	// 4b: eligible → order persisted with letter and zeroed deposit
+	// 4b: eligible → order persisted with zeroed deposit (letter not stored, #3162)
 	sub := uuid.New().String()
 	userID := seed1867User(t, db, tenantID, orgID, sub, true, strPtr1867("teacher"), true, 700)
 	g1, g2 := uuid.New().String(), uuid.New().String()
@@ -277,6 +282,6 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 	require.NoError(t, db.Where("user_id = ? AND instrument_id = ?", userID, instID).First(&order).Error)
 	assert.False(t, order.DepositWaived)
 	assert.Equal(t, models.DepositTierReduced, order.DepositTier)
-	assert.Equal(t, "/uploads/letter-batch.jpg", order.RecommendationLetter)
+	assert.Equal(t, "", order.RecommendationLetter, "#3162: 推荐信不再落库")
 	assert.Equal(t, models.FromYuan(200), order.Deposit)
 }

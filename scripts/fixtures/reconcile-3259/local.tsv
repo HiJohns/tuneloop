@@ -1,0 +1,16 @@
+# #3259 fixture — tuneloop 本地 users 缓存侧
+# 6 列：iam_sub <TAB> user_id <TAB> tenant_id <TAB> org_id <TAB> role <TAB> status
+#
+# 期望：u-platform-owner 不产生角色差异（PLATFORM_ADMIN）；
+#       u-platform-staff 必须可见（平台排除只授权 OWNER/ADMIN → ROLE_UNVERIFIED）；
+#       u-lower-staff / u-lower-staff-nofn / u-merchant-tech 一致（归一 / 层级 allow）；
+#       其余三行报 ROLE_MISMATCH。
+u-platform-owner	local-platform-owner	99999999-9999-9999-9999-999999999999	99999999-9999-9999-9999-999999999999	namespace_admin	active
+u-platform-staff	local-platform-staff	99999999-9999-9999-9999-999999999999	99999999-9999-9999-9999-999999999999	site_admin	active
+u-lower-staff	local-lower-staff	11111111-1111-1111-1111-111111111111	22222222-2222-2222-2222-222222222222	site_member	active
+u-lower-staff-nofn	local-lower-staff-nofn	11111111-1111-1111-1111-111111111111	22222222-2222-2222-2222-222222222222	site_member	active
+u-merchant-tech	local-merchant-tech	11111111-1111-1111-1111-111111111111	11111111-1111-1111-1111-111111111111	repair_technician	active
+u-merchant-tech-nofn	local-merchant-tech-nofn	11111111-1111-1111-1111-111111111111	11111111-1111-1111-1111-111111111111	repair_technician	active
+u-site-role-neg	local-site-role-neg	11111111-1111-1111-1111-111111111111	22222222-2222-2222-2222-222222222222	site_admin	active
+u-member-zero	local-member-zero	11111111-1111-1111-1111-111111111111	22222222-2222-2222-2222-222222222222	site_member	active
+u-member-fn	local-member-fn	11111111-1111-1111-1111-111111111111	22222222-2222-2222-2222-222222222222	repair_technician	active

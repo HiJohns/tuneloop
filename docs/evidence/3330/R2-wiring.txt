@@ -1,0 +1,294 @@
+# build=1.0.f712c87956c4 # commit=f712c87956c43a2126a581a385d05522bcb6ef18 # dirty=false
+GENERATED_AT_HEAD=f712c87956c43a2126a581a385d05522bcb6ef18
+# --- node --test frontend-pc/tests/operationOutcomeWiring-3330.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797002010995 wait_ms=59
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=59
+TAP version 13
+# WIRING_DELETE_PROBE=1
+# WIRING_DELETE_NOTICE=1
+# WIRING_DELETE_APPLIED_REFRESH=1
+# WIRING_DELETE_UNKNOWN_RECOVERY=1
+# WIRING_SETTLEMENT_PROBE=1
+# WIRING_SETTLEMENT_NOTICE=1
+# WIRING_SETTLEMENT_APPLIED_RELOAD=1
+# WIRING_SETTLEMENT_UNKNOWN_RECOVERY=1
+# WIRING_SUCCESS_PREDICATE=1
+# WIRING_OLD_FORM_RED=1
+# WIRING_APPLIED_NO_REFRESH_RED=1
+# WIRING_UNKNOWN_NO_RECOVERY_RED=1
+# Subtest: real page wiring: all guards green
+ok 1 - real page wiring: all guards green
+  ---
+  duration_ms: 2.336726
+  type: 'test'
+  ...
+# Subtest: negative A: old form (failure branch only message.error) is rejected (WIRING_OLD_FORM_RED)
+ok 2 - negative A: old form (failure branch only message.error) is rejected (WIRING_OLD_FORM_RED)
+  ---
+  duration_ms: 0.365331
+  type: 'test'
+  ...
+# Subtest: negative B: applied but no list refresh is rejected (WIRING_APPLIED_NO_REFRESH_RED)
+ok 3 - negative B: applied but no list refresh is rejected (WIRING_APPLIED_NO_REFRESH_RED)
+  ---
+  duration_ms: 0.209387
+  type: 'test'
+  ...
+# Subtest: negative C: unknown but only a toast (no persistent notice / no recovery) is rejected
+ok 4 - negative C: unknown but only a toast (no persistent notice / no recovery) is rejected
+  ---
+  duration_ms: 0.184691
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 44.299552
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797002011891 hold_ms=896
+# --- node --test frontend-pc/tests/merchantCreateSuccess-2841.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797002011188 wait_ms=57
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=57
+TAP version 13
+# WIRING_SUCCESS_GUARD=1
+# WIRING_INFO_NOTICE=1
+# WIRING_CONFLICT_KEPT=1
+# WIRING_SINGLE_SOURCE=1
+# WIRING_NAIVE_OLD_FORM_RED=1
+# WIRING_DELEGATE_NO_FORM_CONFLICT_RED=1
+# Subtest: real page wiring: all guards green
+ok 1 - real page wiring: all guards green
+  ---
+  duration_ms: 1.881082
+  type: 'test'
+  ...
+# Subtest: synthetic old form (code !== 20000, no info notice) is rejected by the same guards
+ok 2 - synthetic old form (code !== 20000, no info notice) is rejected by the same guards
+  ---
+  duration_ms: 0.204197
+  type: 'test'
+  ...
+# Subtest: delegated but no in-form conflict notice is rejected (Rev 2 / A2)
+ok 3 - delegated but no in-form conflict notice is rejected (Rev 2 / A2)
+  ---
+  duration_ms: 0.184175
+  type: 'test'
+  ...
+# Subtest: page keeps the delete/settlement success predicates untouched (D5)
+ok 4 - page keeps the delete/settlement success predicates untouched (D5)
+  ---
+  duration_ms: 0.099678
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 47.659257
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797002011285 hold_ms=97
+# --- node --test frontend-pc/tests/catchGuardWiring-2700.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797002011385 wait_ms=58
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=58
+TAP version 13
+# WIRING_SITES=3
+# WIRING_RAW=0
+# Subtest: MerchantProfile 读取商户资料：catch 走 userFacingErrorMessage，无裸透传
+ok 1 - MerchantProfile 读取商户资料：catch 走 userFacingErrorMessage，无裸透传
+  ---
+  duration_ms: 0.622955
+  type: 'test'
+  ...
+# Subtest: MerchantProfile 保存：catch 走 userFacingErrorMessage，无裸透传
+ok 2 - MerchantProfile 保存：catch 走 userFacingErrorMessage，无裸透传
+  ---
+  duration_ms: 0.200737
+  type: 'test'
+  ...
+# Subtest: MerchantManagement 提交：catch 走 userFacingErrorMessage，无裸透传
+ok 3 - MerchantManagement 提交：catch 走 userFacingErrorMessage，无裸透传
+  ---
+  duration_ms: 0.585456
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 46.785851
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797002011489 hold_ms=104
+# --- node --test frontend-pc/tests/createOutcomeWiring-3319.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797002011590 wait_ms=58
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=58
+TAP version 13
+# WIRING_RECONCILE_CALL=1
+# WIRING_REFRESH_ON_FOUND=1
+# WIRING_FOUND_PAGE_SYNC=1
+# WIRING_NOTICE_TESTID=1
+# WIRING_RECOVERY_ACTION=1
+# WIRING_CONFLICT_RECONCILE=1
+# WIRING_EDIT_PATH_UNCHANGED=1
+# WIRING_SUCCESS_PREDICATE=1
+# WIRING_OLD_FORM_RED=1
+# WIRING_FOUND_PAGE_SYNC_RED=1
+# Subtest: real page wiring: all guards green
+ok 1 - real page wiring: all guards green
+  ---
+  duration_ms: 2.178625
+  type: 'test'
+  ...
+# Subtest: synthetic old form (only message.error, no reconcile, no notice) is rejected (WIRING_OLD_FORM_RED)
+ok 2 - synthetic old form (only message.error, no reconcile, no notice) is rejected (WIRING_OLD_FORM_RED)
+  ---
+  duration_ms: 0.51275
+  type: 'test'
+  ...
+# Subtest: synthetic util-only form (reconcile call but no notice / no recovery) is still rejected
+ok 3 - synthetic util-only form (reconcile call but no notice / no recovery) is still rejected
+  ---
+  duration_ms: 0.162304
+  type: 'test'
+  ...
+# Subtest: synthetic found-without-setPage fragment is rejected by foundPageSync (Rev 2 / D14)
+ok 4 - synthetic found-without-setPage fragment is rejected by foundPageSync (Rev 2 / D14)
+  ---
+  duration_ms: 0.191431
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 45.700719
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797002011688 hold_ms=98
+# --- node --test frontend-pc/tests/createOutcome-3319.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797002011794 wait_ms=61
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=61
+TAP version 13
+# UNIT_TRIM_MATCH=1
+# UNIT_CASE_INSENSITIVE=1
+# UNIT_NOT_FOUND=1
+# UNIT_NULL_SAFE=1
+# UNIT_AMBIGUOUS_5XX=1
+# UNIT_CREATED_NOTICE=1
+# UNIT_UNKNOWN_NOTICE=1
+# UNIT_FALLBACK_TEXT=1
+# Subtest: findCreatedMerchant: exact same-name row is returned with its id
+ok 1 - findCreatedMerchant: exact same-name row is returned with its id
+  ---
+  duration_ms: 0.801556
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: trims surrounding whitespace on both sides (UNIT_TRIM_MATCH)
+ok 2 - findCreatedMerchant: trims surrounding whitespace on both sides (UNIT_TRIM_MATCH)
+  ---
+  duration_ms: 0.788791
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: matches case-insensitively (UNIT_CASE_INSENSITIVE)
+ok 3 - findCreatedMerchant: matches case-insensitively (UNIT_CASE_INSENSITIVE)
+  ---
+  duration_ms: 0.136256
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: returns null when nothing matches (UNIT_NOT_FOUND)
+ok 4 - findCreatedMerchant: returns null when nothing matches (UNIT_NOT_FOUND)
+  ---
+  duration_ms: 0.12279
+  type: 'test'
+  ...
+# Subtest: findCreatedMerchant: corrupted input never throws (UNIT_NULL_SAFE)
+ok 5 - findCreatedMerchant: corrupted input never throws (UNIT_NULL_SAFE)
+  ---
+  duration_ms: 0.190294
+  type: 'test'
+  ...
+# Subtest: isAmbiguousCreateFailure: transport TypeError / non-object is ambiguous; 5xx ambiguous, 4xx not
+ok 6 - isAmbiguousCreateFailure: transport TypeError / non-object is ambiguous; 5xx ambiguous, 4xx not
+  ---
+  duration_ms: 0.162942
+  type: 'test'
+  ...
+# Subtest: createFailureNotice: found → created notice with merchantId (UNIT_CREATED_NOTICE)
+ok 7 - createFailureNotice: found → created notice with merchantId (UNIT_CREATED_NOTICE)
+  ---
+  duration_ms: 0.227219
+  type: 'test'
+  ...
+# Subtest: createFailureNotice: reconcileFailed && ambiguous overrides text with UNKNOWN_NOTICE (UNIT_UNKNOWN_NOTICE)
+ok 8 - createFailureNotice: reconcileFailed && ambiguous overrides text with UNKNOWN_NOTICE (UNIT_UNKNOWN_NOTICE)
+  ---
+  duration_ms: 0.10317
+  type: 'test'
+  ...
+# Subtest: createFailureNotice: keeps existing text when result is known (UNIT_FALLBACK_TEXT)
+ok 9 - createFailureNotice: keeps existing text when result is known (UNIT_FALLBACK_TEXT)
+  ---
+  duration_ms: 0.324048
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 54.788258
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797002011900 hold_ms=106
+WIRING_DELETE_PROBE=1
+EXPECT:WIRING_DELETE_PROBE=1 OK
+WIRING_DELETE_NOTICE=1
+EXPECT:WIRING_DELETE_NOTICE=1 OK
+WIRING_DELETE_APPLIED_REFRESH=1
+EXPECT:WIRING_DELETE_APPLIED_REFRESH=1 OK
+WIRING_DELETE_UNKNOWN_RECOVERY=1
+EXPECT:WIRING_DELETE_UNKNOWN_RECOVERY=1 OK
+WIRING_SETTLEMENT_PROBE=1
+EXPECT:WIRING_SETTLEMENT_PROBE=1 OK
+WIRING_SETTLEMENT_NOTICE=1
+EXPECT:WIRING_SETTLEMENT_NOTICE=1 OK
+WIRING_SETTLEMENT_APPLIED_RELOAD=1
+EXPECT:WIRING_SETTLEMENT_APPLIED_RELOAD=1 OK
+WIRING_SETTLEMENT_UNKNOWN_RECOVERY=1
+EXPECT:WIRING_SETTLEMENT_UNKNOWN_RECOVERY=1 OK
+WIRING_SUCCESS_PREDICATE=1
+EXPECT:WIRING_SUCCESS_PREDICATE=1 OK
+WIRING_OLD_FORM_RED=1
+EXPECT:WIRING_OLD_FORM_RED=1 OK
+WIRING_APPLIED_NO_REFRESH_RED=1
+EXPECT:WIRING_APPLIED_NO_REFRESH_RED=1 OK
+WIRING_UNKNOWN_NO_RECOVERY_RED=1
+EXPECT:WIRING_UNKNOWN_NO_RECOVERY_RED=1 OK
+REGRESSION_2841_EXIT=0
+REGRESSION_2700_EXIT=0
+REGRESSION_3319_WIRING_EXIT=0
+REGRESSION_3319_UNIT_EXIT=0
+REGRESSION_2841_CONFLICT_KEPT=1
+EXPECT:REGRESSION_2841_EXIT=0 OK
+EXPECT:REGRESSION_2700_EXIT=0 OK
+EXPECT:REGRESSION_3319_WIRING_EXIT=0 OK
+EXPECT:REGRESSION_3319_UNIT_EXIT=0 OK
+EXPECT:REGRESSION_2841_CONFLICT_KEPT=1 OK
+VERIFY_HIT=33
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

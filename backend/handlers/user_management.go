@@ -57,10 +57,8 @@ func (h *UserManagementHandler) List(c *gin.Context) {
 		q = q.Where("nickname ILIKE ? OR name ILIKE ? OR username ILIKE ? OR phone ILIKE ?",
 			like, like, like, like)
 	}
-	// #2435: 有第二证件照片但类型未定的账号（PC 筛选/巡检口径）。
-	if c.Query("second_doc_type") == "unset" {
-		q = q.Where("COALESCE(id_photo_other, '') <> '' AND COALESCE(id_photo_other_type, '') = ''")
-	}
+	// #3162: 第二证件类型退役 —— `?second_doc_type` 筛选（原 #2435「有照片·类型未定」）
+	// 一并删除；参数仍可传入但被忽略，列表按其它条件返回。
 	// #2064: 账户管理筛选（全部/顾客/员工+管理员）——员工判定 = 存在任一成员身份
 	// #2747：商户行的影子角色（member / site_member / site_admin）不算员工，
 	// 与人员管理共用同一白名单（services.DirectMerchantRoles）。
@@ -384,6 +382,16 @@ func (h *UserManagementHandler) MarkDeleted(c *gin.Context) {
 	}
 	if user.IAMSub == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": "该用户未与 IAM 同步，无法标记删除"})
+		return
+	}
+	// #3275 D-3/D4：账号停用前**先**回收全部租户的维修师能力。
+	// 失败方向必须落在「能力已撤、账号仍活」（最小权限），不得落在「账号已停、fn 残留」。
+	if _, err := revokeTechnicianCapability(c.Request.Context(), db, technicianRevoke{
+		UserID: user.ID,
+		Source: techRevokeSourceAccountDisable,
+	}); err != nil {
+		log.Printf("[MarkDeleted] revoke technician capability failed user=%s: %v", user.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解除维修师能力失败，请稍后重试"})
 		return
 	}
 	if err := services.NewIAMClient().DeleteUser(user.IAMSub); err != nil {

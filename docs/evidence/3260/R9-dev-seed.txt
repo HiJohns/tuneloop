@@ -1,0 +1,12 @@
+# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false
+--- r9: go build -o /dev/null ./scripts/init_test_data.go exit=0 ---
+--- r9: seed go_direct=1 sql_direct=1 ---
+SEED_GO_COMPILES=1
+SEED_GO_TYPE_DIRECT=1
+SEED_SQL_TYPE_DIRECT=1
+VERIFY_HIT=61
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

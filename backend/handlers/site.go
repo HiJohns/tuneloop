@@ -251,6 +251,9 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		ManagerPhone    string  `json:"manager_phone"`
 		TransitSiteID   string  `json:"transit_site_id"`
 		MerchantID      string  `json:"merchant_id"` // #2266: 平台代建时指定目标商户
+		// #3260：owner_user_id 在本端点只用于拒绝（直营店不允许指定负责人）；
+		// 加盟店建店（独立组织 + OWNER 绑定）属父单 #3256，本单不实现。
+		OwnerUserID string `json:"owner_user_id"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -271,6 +274,24 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
 			"message": "网点名称不能为空",
+		})
+		return
+	}
+
+	// #3260：sites.type 枚举白名单 + 直营建店口径。所有拒绝都发生在
+	// CreateOrganization 之前，保持 #2455/#2581「IAM 未放行即不写本地」。
+	siteType, typeReject := services.NormalizeSiteTypeCreate(req.Type)
+	if typeReject != "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40002,
+			"message": typeReject,
+		})
+		return
+	}
+	if strings.TrimSpace(req.OwnerUserID) != "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40002,
+			"message": services.MsgSiteTypeDirectWithOwner,
 		})
 		return
 	}
@@ -570,7 +591,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		TenantID:      anchorOrgID,
 		OrgID:         siteOrgID,
 		Address:       req.Address,
-		Type:          req.Type,
+		Type:          siteType,
 		Latitude:      req.Latitude,
 		Longitude:     req.Longitude,
 		Phone:         req.Phone,
@@ -703,6 +724,17 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 		return
 	}
 
+	// #3260：type 白名单 + 保留原值 + 禁止把 franchise/transit 降级为 direct。
+	// 拒绝发生在改名守卫与 IAM 调用之前，库中原值不变。
+	typeValue, writeType, typeReject := services.NormalizeSiteTypeUpdate(req.Type, site.Type)
+	if typeReject != "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40002,
+			"message": typeReject,
+		})
+		return
+	}
+
 	// #2457 v4（Findings A）：名称规范化单一真值。
 	// 请求值与当前值有差异（含仅前后空格）→ 先过全部守卫（防止「加空格绕过锚点/绑定/重名」）；
 	// 再以归一化后的 newName 作为 IAM body 与本地写库的唯一值；归一化后与现值相同则
@@ -812,13 +844,17 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 
 	updates := map[string]interface{}{
 		"address":        req.Address,
-		"type":           req.Type,
 		"latitude":       req.Latitude,
 		"longitude":      req.Longitude,
 		"phone":          req.Phone,
 		"postal_code":    req.PostalCode,
 		"business_hours": req.BusinessHours,
 		"updated_at":     gorm.Expr("NOW()"),
+	}
+	// #3260：type 列只在显式给出且值确实变化时写入；缺省/空串保留库中原值
+	// （旧实现无条件 `"type": req.Type` 会把不传字段的编辑写成空串）。
+	if writeType && typeValue != site.Type {
+		updates["type"] = typeValue
 	}
 	// 名称列只在「归一化后真正改名」时写入，且写入值恒为 newName（与 IAM body 同一真值）。
 	if nameChanged {

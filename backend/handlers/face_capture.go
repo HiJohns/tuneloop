@@ -37,8 +37,10 @@ type faceCaptureResponse struct {
 // multipart: image（自拍图）+ video（可选，自拍视频）。
 // 两种模式（#1792 修复：支持 weapp 分离上传——Taro.uploadFile 一次仅一个文件）：
 //   - 无 batch_id（form field）：创建模式——image 必选，建 FaceCaptureBatch
-//     {status: pending}，旧 pending 批次事务内作废（rejected, reason=已重新提交，
-//     并发幂等由部分唯一索引兜底 R2 M3）
+//     {status: pending}，旧 pending **人脸**批次事务内作废
+//     （kind IS DISTINCT FROM 'second_doc'，rejected, reason=已重新提交；
+//     并发幂等由部分唯一索引兜底 R2 M3）。
+//     #3328：second_doc 第二证件复审批次独立存续，不再被附带驳回。
 //   - 有 batch_id：追加模式——校验批次存在且属于当前用户且 pending，将素材
 //     注册到该批次（image 或 video 至少一个，不创建新批次）
 //
@@ -149,10 +151,13 @@ func (h *FaceCaptureHandler) SubmitFaceCapture(c *gin.Context) {
 	// 创建模式：事务建批次 + 作废旧 pending；追加模式跳过（批次已存在）。
 	if !isAppend {
 		if err := db.Transaction(func(tx *gorm.DB) error {
-			// 作废旧 pending 批次（R2 M3 幂等：同一时刻仅一个 pending 存活）。
+			// 作废旧 pending 批次（R2 M3 幂等：同一时刻仅一个 pending 人脸批次存活）。
+			// #3328：只作废人脸批次；second_doc 复审批次独立存续
+			// （唯一索引 (user_id, kind) WHERE status='pending'，每 kind 至多一个 pending）。
 			rejectReason := "已重新提交"
 			if err := tx.Model(&models.FaceCaptureBatch{}).
-				Where("user_id = ? AND status = ?", localUser.ID, "pending").
+				Where("user_id = ? AND status = ? AND "+faceBatchKindPredicate,
+					localUser.ID, "pending", faceCaptureKindSecondDoc).
 				Updates(map[string]interface{}{"status": "rejected", "reject_reason": rejectReason}).Error; err != nil {
 				return err
 			}
@@ -215,7 +220,9 @@ func (h *FaceCaptureHandler) GetFaceCaptureStatus(c *gin.Context) {
 	idVerifyStatus := deriveIdVerifyStatus(db, &localUser)
 
 	var batch models.FaceCaptureBatch
-	batchFound := db.Where("user_id = ?", localUser.ID).
+	// #3314：latest_batch 只取人脸批次（排除 second_doc 第二证件复审批次），
+	// 与五态派生同源谓词；无（人脸）批次时不返回该字段。
+	batchFound := db.Where("user_id = ? AND "+faceBatchKindPredicate, localUser.ID, faceCaptureKindSecondDoc).
 		Order("submitted_at DESC").First(&batch).Error == nil
 
 	data := gin.H{

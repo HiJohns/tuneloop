@@ -1864,11 +1864,15 @@ type BindUserRequest struct {
 }
 
 func (c *IAMClient) BindUserToOrganization(userID, orgID, role, operatorID string) error {
+	// #3257 D3：写入口 fail-closed —— 非法关系角色在 doRequest 之前拒绝（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return fmt.Errorf("BindUser invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
-		Action: "bind",
-		// #2690 D1：写入口唯一收口——调用方传什么码都必须在白名单内，未知码回落 STAFF。
-		Role:       NormalizeIAMRelationRole(role),
+		Action:     "bind",
+		Role:       resolvedRole,
 		OperatorID: operatorID,
 	}
 	respBody, statusCode, err := c.doRequest("PUT", path, req)
@@ -1942,11 +1946,15 @@ func (c *IAMClient) BindUserToOrganizationWithToken(token, userID, orgID, role, 
 // treat that as an active relationship — a role-template assignment for such a
 // user is answered with 404 `user not found in organization` (#2788 symptom ②).
 func (c *IAMClient) BindUserToOrganizationWithTokenDetailed(token, userID, orgID, role, operatorID string) (bool, error) {
+	// #3257 D3：同 BindUserToOrganization，写入口 fail-closed（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return false, fmt.Errorf("BindUser invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/bind", orgID, userID)
 	req := &BindUserRequest{
-		Action: "bind",
-		// #2690 D1：同 BindUserToOrganization，写入口唯一收口。
-		Role:       NormalizeIAMRelationRole(role),
+		Action:     "bind",
+		Role:       resolvedRole,
 		OperatorID: operatorID,
 	}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
@@ -2020,8 +2028,13 @@ type UpdateUserRoleRequest struct {
 }
 
 func (c *IAMClient) UpdateUserRoleInOrg(orgID, userID, role string) error {
+	// #3257 D3：写入口 fail-closed（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return fmt.Errorf("UpdateUserRole invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/role", orgID, userID)
-	req := &UpdateUserRoleRequest{Role: NormalizeIAMRelationRole(role)}
+	req := &UpdateUserRoleRequest{Role: resolvedRole}
 	respBody, statusCode, err := c.doRequest("PUT", path, req)
 	if err != nil {
 		return fmt.Errorf("UpdateUserRole request failed: %w", err)
@@ -2241,8 +2254,13 @@ func (c *IAMClient) UnbindUserFromOrganizationWithToken(token, userID, orgID, op
 }
 
 func (c *IAMClient) UpdateUserRoleInOrgWithToken(token, orgID, userID, role string) error {
+	// #3257 D3：写入口 fail-closed（零 HTTP、零写入）。
+	resolvedRole, roleErr := ResolveIAMRelationRole(role)
+	if roleErr != nil {
+		return fmt.Errorf("UpdateUserRole invalid relation role: %w", roleErr)
+	}
 	path := fmt.Sprintf("/api/v1/organizations/%s/users/%s/role", orgID, userID)
-	req := &UpdateUserRoleRequest{Role: NormalizeIAMRelationRole(role)}
+	req := &UpdateUserRoleRequest{Role: resolvedRole}
 	respBody, statusCode, err := c.doRequestWithToken("PUT", path, token, req)
 	if err != nil {
 		return fmt.Errorf("UpdateUserRoleWithToken request failed: %w", err)
@@ -2613,31 +2631,15 @@ func (c *IAMClient) CreateRoleTemplate(namespaceID, code, name string, cusPerm i
 	return result.ID, nil
 }
 
-// AssignRoleTemplateToUser assigns a functional role template to a user in IAM.
-func (c *IAMClient) AssignRoleTemplateToUser(userID, templateID string) error {
-	path := fmt.Sprintf("/api/v1/users/%s/roles", userID)
-	req := map[string]string{"role_template_id": templateID}
-	respBody, statusCode, err := c.doRequest("POST", path, req)
-	if err != nil {
-		return fmt.Errorf("AssignRoleTemplateToUser request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return fmt.Errorf("AssignRoleTemplateToUser returned status %d: %s", statusCode, string(respBody))
-	}
-	log.Printf("[IAMClient] Assigned role template %s to user %s", templateID, userID)
-	return nil
-}
-
 // AssignRoleTemplateToUserWithToken assigns a functional role template using the caller's token.
+//
+// #3258：旧的 `AssignRoleTemplateToUser`（body `role_template_id`、无 org）与 beaconiam
+// 的 `POST /users/{id}/roles` 契约不符（该端点要求 `{role_ids, org_id}`），已整函数删除。
+// 本入口保留历史签名，但**委托** functional_roles.go 的唯一请求构造点，
+// 不再自己拼 payload（audit R1 L2：同一端点不得有两份实现）。
 func (c *IAMClient) AssignRoleTemplateToUserWithToken(token, userID, orgID, roleCode string) error {
-	path := fmt.Sprintf("/api/v1/users/%s/roles", userID)
-	req := map[string]interface{}{"role_ids": []string{roleCode}, "org_id": orgID}
-	respBody, statusCode, err := c.doRequestWithToken("POST", path, token, req)
-	if err != nil {
-		return fmt.Errorf("AssignRoleTemplateToUserWithToken request failed: %w", err)
-	}
-	if statusCode != http.StatusOK && statusCode != http.StatusCreated {
-		return fmt.Errorf("AssignRoleTemplateToUserWithToken returned status %d: %s", statusCode, string(respBody))
+	if err := c.assignFunctionalRoles(token, userID, orgID, []string{roleCode}); err != nil {
+		return fmt.Errorf("AssignRoleTemplateToUserWithToken: %w", err)
 	}
 	log.Printf("[IAMClient] Assigned role template %s to user %s (via user token)", roleCode, userID)
 	return nil

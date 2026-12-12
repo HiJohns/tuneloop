@@ -797,7 +797,8 @@ func (h *UserStaffHandler) ActivateUser(c *gin.Context) {
 	// 旧写法固定 GetBusinessRole("site_member") → IAM 关系角色被写成业务码 "user"
 	// （beaconiam 不识别 → 权限 None），且权限模板硬编码 site_member，激活 site_admin 会实质降权。
 	roleTemplate := resolveActivationRoleTemplate(user.Role)
-	iamRole := services.NormalizeIAMRelationRole(toIAMRole(roleTemplate))
+	// #3257 D4：关系角色只经 ToIAMRole 映射（技师 → STAFF），校验由写入口统一执行。
+	iamRole := toIAMRole(roleTemplate)
 	if err := iamClient.BindUserToOrganization(iamResp.UserID, orgID, iamRole, ""); err != nil {
 		if purgeErr := iamClient.PurgeUser(iamResp.UserID); purgeErr != nil {
 			log.Printf("[ActivateUser] rollback purge failed for %s: %v", iamResp.UserID, purgeErr)
@@ -2135,7 +2136,7 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 		Password         string  `json:"password"`
 		IdPhotoFront     *string `json:"id_photo_front"`
 		IdPhotoBack      *string `json:"id_photo_back"`
-		IdPhotoOtherType *string `json:"id_photo_other_type"`
+		IdPhotoOtherType *string `json:"id_photo_other_type"` // #3162: retired, accepted but ignored
 		RealName         *string `json:"real_name"`
 		IdCardNo         *string `json:"id_card_no"`
 		// #2992：可选的目标身份声明。写凭据（username/password）时与会话
@@ -2267,24 +2268,8 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	if req.Nickname != "" {
 		localUpdates["nickname"] = req.Nickname
 	}
-	if req.IdPhotoOtherType != nil {
-		nextType := strings.TrimSpace(*req.IdPhotoOtherType)
-		if nextType != "" && !validSecondDocType(nextType) {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "id_photo_other_type 需为 student/teacher/work/other"})
-			return
-		}
-		currentType := ""
-		if currentUser.IdPhotoOtherType != nil {
-			currentType = strings.TrimSpace(*currentUser.IdPhotoOtherType)
-		}
-		if currentUser.IdPhotoOtherVerified && nextType != currentType {
-			c.JSON(http.StatusConflict, gin.H{"code": 40903, "message": "第二证件类型已认证，用户不可修改"})
-			return
-		}
-		if nextType != currentType {
-			localUpdates["id_photo_other_type"] = nextType
-		}
-	}
+	// #3162: 第二证件类型退役 —— `id_photo_other_type` 仍由请求体绑定（旧客户端
+	// 会传），但被忽略：不校验、不加锁、不写库、不回显。
 	// #1807: 证件照按归一化 key 比较（库值可能是 URL/双前缀脏数据，
 	// users/me 返回的 URL 回传后同值重提交必须不算变更，否则误作废批次）。
 	// 写入时归一化为纯 key。
@@ -2384,9 +2369,6 @@ func (h *UserStaffHandler) UpdateCurrentUser(c *gin.Context) {
 	if req.Password != "" {
 		// IAM bumps token_version on password change; client must re-login.
 		responseData["relogin"] = true
-	}
-	if req.IdPhotoOtherType != nil {
-		responseData["id_photo_other_type"] = strings.TrimSpace(*req.IdPhotoOtherType)
 	}
 	if usernamePtr != nil {
 		responseData["username"] = *usernamePtr

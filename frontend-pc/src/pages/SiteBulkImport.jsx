@@ -105,7 +105,7 @@ export default function SiteBulkImport() {
             <Space direction="vertical" style={{ width: '100%' }}>
               <Alert
                 message="CSV 格式要求：name, type, parent_name, address, phone"
-                description="parent_name 为 - 表示顶级网点。type 可选：直营店 / 加盟店 / 合作店"
+                description="parent_name 为 - 表示顶级网点。type 可选：直营店（direct）；加盟店暂不支持"
                 type="info"
                 showIcon
               />

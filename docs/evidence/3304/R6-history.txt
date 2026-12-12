@@ -1,0 +1,14 @@
+# build=1.0.3df4ea454eba # commit=3df4ea454ebac4e7bccf9d5fa8ad266c46fc87e5 # dirty=false
+freeze_tip=6a0385cb8284cdb93155f0efbd194841cd256187
+merge_edges_with_frozen_tip=1
+frozen_commits_as_ancestors_of_head=6
+# info: R6_TOTAL_COMMITS=8 (informational, not a contract token)
+R6_FREEZE_MERGE_COUNT=1
+R6_ORIGIN_ANCESTOR=6
+R6_COUNT_GTE_MIN=1
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

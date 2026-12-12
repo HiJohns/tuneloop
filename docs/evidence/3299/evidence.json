@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3299,
+  "build": "1.0.d3de338c68c2",
+  "commit": "d3de338c68c2fa23b0feffd72b9c9f8403136d35",
+  "dirty": false,
+  "plan_sha256": "d7346f74b0ffcaf6dddd6733e9339b1e9638c59987c1c457546c134bd70e5cbd",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3299.sh r1 > docs/evidence/3299/R1-resolver.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3299/R1-resolver.txt"
+      ],
+      "assert": "R1_BUILD_OK=1`、`R1_STAFF_ORG_FIRST=1`、`R1_STAFF_FALLBACK_NAME=1`、`R1_STAFF_IGNORES_PERSONAL_NICKNAME=1`、`R1_CUSTOMER_NICKNAME_FIRST=1`、`R1_CUSTOMER_FALLBACK_NAME=1`、`R1_USERNAME_LAST_RESORT=1`、`R1_UNKNOWN_AUDIENCE_NO_ORG=1`、`R1_WHITESPACE_UNSET=1`、`R1_EMPTY_INPUT_EMPTY=1`、`R1_MULTITENANT_NO_CROSSTALK=1`、`R1_TABLE_CASES=12`、`R1_CASES_PASSED=2",
+      "actual": "R1_BUILD_OK=1; R1_STAFF_ORG_FIRST=1; R1_STAFF_FALLBACK_NAME=1; R1_STAFF_IGNORES_PERSONAL_NICKNAME=1; R1_CUSTOMER_NICKNAME_FIRST=1; R1_CUSTOMER_FALLBACK_NAME=1; R1_USERNAME_LAST_RESORT=1; R1_UNKNOWN_AUDIENCE_NO_ORG=1; R1_WHITESPACE_UNSET=1; R1_EMPTY_INPUT_EMPTY=1; R1_MULTITENANT_NO_CROSSTALK=1; R1_TABLE_CASES=12; R1_CASES_PASSED=2; TESTS_EXECUTED=2; TESTS_PASSED=2; TESTS_SKIPPED=0; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "全 `1`，`R1_TABLE_CASES=12`、`R1_CASES_PASSED=2",
+      "negative": "工作场合回退个人昵称（case 5 期望改成 `个人昵称`）→ `R1_STAFF_IGNORES_PERSONAL_NICKNAME` 变 0；顾客场合读组织昵称（case 6 期望改成 `组织昵称B`）→ `R1_CUSTOMER_NICKNAME_FIRST` 变 0；未知受众按 staff → `R1_UNKNOWN_AUDIENCE_NO_ORG` 变 0；去掉 `TrimSpace` → `R1_WHITESPACE_UNSET` 变 0",
+      "negative_result": "未触发：12 行用例取值与计划 §1.5 用例表逐行一致——staff 行在未设组织昵称时回退个人姓名、不读个人昵称；customer 行即使该商户已设组织昵称也只读个人昵称；未知受众（空串 / admin）按顾客口径返回个人昵称；空白值按未设处理；同一用户名在两个商户分别取到各自的组织昵称。两个顶层用例均 --- PASS，go build ./... 退出码 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3299.sh r2 > docs/evidence/3299/R2-tenant-nicknames.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3299/R2-tenant-nicknames.txt"
+      ],
+      "assert": "R2_LOADED_COUNT=2`、`R2_TENANT_ISOLATED=1`、`R2_EMPTY_NICKNAME_OMITTED=1`、`R2_DEDUPE_IDS=1`、`R2_EMPTY_TENANT_NO_MAP=1`、`R2_EMPTY_USERS_NO_MAP=1`、`R2_CASES_PASSED=1",
+      "actual": "R2_LOADED_COUNT=2; R2_TENANT_ISOLATED=1; R2_EMPTY_NICKNAME_OMITTED=1; R2_DEDUPE_IDS=1; R2_EMPTY_TENANT_NO_MAP=1; R2_EMPTY_USERS_NO_MAP=1; R2_CASES_PASSED=1; TESTS_EXECUTED=1; TESTS_PASSED=1; TESTS_SKIPPED=0; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "全 `1`，`R2_LOADED_COUNT=2",
+      "negative": "查询去掉 `tenant_id = ?`（只按 `user_id IN`）→ `R2_TENANT_ISOLATED` 变 0 且 `R2_LOADED_COUNT` 变 3；空字符串昵称放进 map → `R2_EMPTY_NICKNAME_OMITTED` 变 0；崩溃式解引用空 `userIDs`（触发 `IN ()` 语法错）→ 该行 FAIL 而非 PASS",
+      "negative_result": "未触发：真实 PG（tuneloop_test_3299）上装载租户 T1 的 2 个非空组织昵称，空串行被丢弃、重复 userID 去重后仍为 2 条，T2 中同一用户的昵称未进 map（租户隔离成立），空 tenantID / 空 userIDs 直接返回空 map 且不发 SQL。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3299.sh r3 > docs/evidence/3299/R3-migration.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3299/R3-migration.txt"
+      ],
+      "assert": "R3_UP_COLUMNS=6`、`R3_UNIQUE_INDEX=1`、`R3_UNIQUE_ENFORCED=1`、`R3_UP_TWICE_IDEMPOTENT=1`、`R3_DOWN_DROPS=1`、`R3_UP_AFTER_DOWN=1`、`R3_ARTIFACT_REGISTERED=1`、`R3_MODELS_VALIDATE_REGISTERED=1`、`R3_TEST_TABLES_REGISTERED=1`、`R3_VERSIONS_UNIQUE=1`、`R3_VERSION_ABOVE_DEVELOP=1`、`R3_CASES_PASSED=3",
+      "actual": "R3_UP_COLUMNS=6; R3_UNIQUE_INDEX=1; R3_UNIQUE_ENFORCED=1; R3_UP_TWICE_IDEMPOTENT=1; R3_DOWN_DROPS=1; R3_UP_AFTER_DOWN=1; R3_ARTIFACT_REGISTERED=1; R3_MODELS_VALIDATE_REGISTERED=1; R3_TEST_TABLES_REGISTERED=1; R3_VERSIONS_UNIQUE=1; R3_VERSION_ABOVE_DEVELOP=1; R3_CASES_PASSED=3; TESTS_EXECUTED=3; TESTS_PASSED=3; TESTS_SKIPPED=0; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "全 `1`，`R3_UP_COLUMNS=6`、`R3_CASES_PASSED=3`",
+      "negative": "唯一索引从迁移删掉 → `R3_UNIQUE_INDEX` 与 `R3_UNIQUE_ENFORCED` 变 0；忘记登记 `defaultMigrationArtifacts` → `R3_ARTIFACT_REGISTERED` 变 0；忘记登记 `modelsToValidate` / `testfixtures.allTables` → 对应 token 变 0；`down` 写成空文件 → `R3_DOWN_DROPS` 变 0；删/加任一列（如删 `created_at`）→ `R3_UP_COLUMNS` 变 5 或 7 → 该行 FAIL；**把同号的 `20261211001_tenant_user_profiles_3299.{up,down}.sql` 留在目录（或复制一份同版本副本）→ `TestMigrationVersionsUnique3299` FAIL（`source.ErrDuplicateMigration`）→ `R3_VERSIONS_UNIQUE` 缺失变 0**；**把版本改回 `20261211001`（≤ develop 最大版本 `20261211002`）→ `R3_VERSION_ABOVE_DEVELOP` 变 0**",
+      "negative_result": "唯一性负例已实测（红绿）：把 rename 前的 `20261211001_tenant_user_profiles_3299.{up,down}.sql` 复制回 `backend/database/migrations/` → `TestMigrationVersionsUnique3299` FAIL，报 `failed to init driver with path migrations: duplicate migration file: 20261211001_tenant_user_profiles_3299.down.sql`；删除副本后 PASS 并打印 `R3_VERSIONS_UNIQUE=1`。`R3_VERSION_ABOVE_DEVELOP` 现算 `ours=20261212001` > `dev_max=20261211002`（origin/develop）→ 1。其余负例未触发：一次性 scratch schema 内 up 建表恰 6 列（列名集合逐字相等）、唯一索引存在、重复插入抛 SQLSTATE 23505、二次 up 幂等、down 删表、down 后再 up 成功；三处登记 token 全为 1。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3299.sh r4 > docs/evidence/3299/R4-docs.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3299/R4-docs.txt"
+      ],
+      "assert": "R4_API_SECTION=1`、`R4_API_STAFF_RULE=1`、`R4_API_CUSTOMER_RULE=1`、`R4_API_REALNAME_AUTHORITY=1`、`R4_UI_AUDIENCE_TABLE=1`、`R4_UI_NO_LOCAL_CONCAT=1",
+      "actual": "R4_API_SECTION=1; R4_API_STAFF_RULE=1; R4_API_CUSTOMER_RULE=1; R4_API_REALNAME_AUTHORITY=1; R4_UI_AUDIENCE_TABLE=1; R4_UI_NO_LOCAL_CONCAT=1; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "全 `1",
+      "negative": "删掉 api.md 新小节标题 → `R4_API_SECTION` 变 0；只写字段名不写解析优先级 → `R4_API_STAFF_RULE` 与 `R4_API_CUSTOMER_RULE` 变 0；删掉「展示用 users.name / 实名审核用 users.real_name」句 → `R4_API_REALNAME_AUTHORITY` 变 0；删掉「前端不得自拼昵称回退」禁令 → `R4_UI_NO_LOCAL_CONCAT` 变 0",
+      "negative_result": "未触发：api.md 的 §1.8 展示名解析小节含 staff → 组织昵称、未设回退个人姓名的规则行，customer 不得读取组织昵称的规则行，以及「展示用 users.name；实名审核用 users.real_name」口径；ui.md 的 §1.7 展示名口径小节含工作场景 / 顾客场景两行口径表与「前端不得自拼 nickname || name」禁令。全部锚点均在本次新增小节内命中（非全文命中）。",
+      "pass": true
+    }
+  ]
+}

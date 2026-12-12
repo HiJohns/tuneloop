@@ -1,0 +1,13 @@
+# build=1.0.8c6f8e81db8e # commit=8c6f8e81db8eea15993580bd349c87e25cceb000 # dirty=false
+# R1 --- PASS: TestSplitDisputedDeductions_3291 (0.00s)
+# R1 --- PASS: TestSettlementCalculatorDisputeIsolation_3291 (0.00s)
+# R1 PASS
+# R1 ok  	tuneloop-backend/services	0.024s
+SPLIT_OK=1
+SPLIT_NEG_REJECT=1
+SPLIT_OVER_REJECT=1
+CALC_DISPUTED=30000
+CALC_UNDISPUTED=10000
+CALC_DEPOSIT_REFUND=40000
+CALC_NET_CASH=40000
+RESULT: PASS

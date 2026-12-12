@@ -105,6 +105,7 @@ func TestFaceReviewHistory_ApproveSnapshotAndSearch_2242(t *testing.T) {
 		"action": "approve", "real_name": "张三",
 		"id_card_no": frhFullIDCard, "id_card_expire": "2030-01-01",
 		"id_card_authority": "北京市公安局", "id_card_address": "北京市朝阳区",
+		"name_matches_id_card": true, // #3298
 	})
 	require.Equal(t, http.StatusOK, code, body)
 
@@ -152,7 +153,7 @@ func TestFaceReviewHistory_RejectAndActionFilter_2242(t *testing.T) {
 	env, _ := newFrhEnv(t)
 
 	code, body := frhCall(t, env.router, http.MethodPost, "/admin/face-review/"+env.batchR, map[string]interface{}{
-		"action": "reject", "reason": "证件模糊",
+		"action": "reject", "reason": "证件模糊", "reject_code": "id_photo_unclear", // #3298
 	})
 	require.Equal(t, http.StatusOK, code, body)
 
@@ -175,7 +176,7 @@ func TestFaceReviewHistory_RejectAndActionFilter_2242(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(body), &resp))
 	require.Equal(t, 1, resp.Data.Total)
 	assert.Equal(t, "reject", resp.Data.List[0]["result"])
-	assert.Equal(t, "证件模糊", resp.Data.List[0]["reject_reason"])
+	assert.Contains(t, resp.Data.List[0]["reject_reason"], "证件模糊", "生成文案保留审核备注")
 	assert.Equal(t, "历史乙", resp.Data.List[0]["real_name"])
 }
 
@@ -192,6 +193,7 @@ func TestFaceReviewHistory_SnapshotNameSurvivesRename_2242(t *testing.T) {
 		"action": "approve", "real_name": "张三",
 		"id_card_no": frhFullIDCard, "id_card_expire": "2030-01-01",
 		"id_card_authority": "北京市公安局", "id_card_address": "北京市朝阳区",
+		"name_matches_id_card": true, // #3298
 	})
 	require.Equal(t, http.StatusOK, code, body)
 
