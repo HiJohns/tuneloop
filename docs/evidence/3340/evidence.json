@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3340,
+  "build": "1.0.399c3af50c3c",
+  "commit": "399c3af50c3cba9f7a2577d3a16143155d697e56",
+  "dirty": false,
+  "plan_sha256": "9c9be2943a20cd4e348223d7f244ba9e767b6f84ccf736669bea904bd166af19",
+  "environment": "isolated worktree /tmp/opencode/tuneloop/wt-3340 (branch issue-3340, base origin/develop 592883227); PostgreSQL 127.0.0.1:15433 (tuneloop_user/trust) with per-worker clone DBs tuneloop_test_3340 / tuneloop_test_3340_w1 (template tuneloop_test_template); heavy-exec MODE=local, nproc=2; every full gate wrapped by heavy-run.sh host lock; the node has no local IAM (BEACONIAM_INTERNAL_URL empty, :5561 not listening) so the 9 handlers IAM failures are the known baseline red set tracked in HiJohns/tuneloop#3356; Go toolchain /usr/local/go/bin/go",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3340.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3340/R1-serial-and-selftest.txt"
+      ],
+      "assert": "`SELFTEST_CASES_RUN=<n>`；`SELFTEST_CASES_FAIL=0`；`SELFTEST_DROP_DETECTED=1`；`SELFTEST_DUP_DETECTED=1`；`SELFTEST_EMPTY_DETECTED=1`；`SELFTEST_WORKER_DISTINCT=1`；`SELFTEST_FAIL_PROPAGATED=1`；`SELFTEST_MEM_CLAMPED=1`；`SELFTEST_SERIAL_CMD_UNCHANGED=1`；`SELFTEST_FAILSET_PARSE=1`；`SERIAL_FULL_GATE_CMD_UNCHANGED=1`；`SERIAL_GATE_DURATION_SEC=<n>`；`SERIAL_HANDLERS_SEC=<n>`；`SERIAL_FAIL_COUNT=<n>`；`SERIAL_HANDLERS_FAIL_COUNT=<n>`；`SERIAL_PANIC_COUNT=0`；`SERIAL_SQLSTATE_57P01=0`；`SERIAL_PEAK_RSS_MB=<n>`；`SERIAL_FAILSET_PARSE_OK=1`；`SERIAL_WORKER_SUFFIX_ABSENT=1`",
+      "actual": "PASS：gate 离线自测 9/9（SELFTEST_CASES_RUN=9、SELFTEST_CASES_FAIL=0、SELFTEST_DROP/DUP/EMPTY/WORKER_DISTINCT/FAIL_PROPAGATED/MEM_CLAMPED/SERIAL_CMD_UNCHANGED/FAILSET_PARSE 全 =1）；串行 FULL_GATE_CMD 逐字等于 `cd backend && go build ./... && go test ./... -count=1 -timeout 30m -p 1`；worker 库名 空/0 → `tuneloop_test_3340`、1 → `tuneloop_test_3340_w1`；串行全量（GATE_HANDLERS_SHARDS=1，host 锁）exit=1（= 本节点缺 IAM 的既有红集）DURATION_SEC=1580、SLOWEST_PKG_SEC=1312、SERIAL_FAIL_COUNT=11（9 handlers + 2 middleware）、SERIAL_HANDLERS_FAIL_COUNT=9、SERIAL_PANIC_COUNT=0、SERIAL_SQLSTATE_57P01=0、SERIAL_PEAK_RSS_MB=1348、SERIAL_FAILSET_PARSE_OK=1；末行 VERIFY: PASS / RESULT: PASS",
+      "expected": "`SELFTEST_CASES_RUN=9`、`SELFTEST_CASES_FAIL=0`、其余 `SELFTEST_*` 均 = 1；`SERIAL_FULL_GATE_CMD_UNCHANGED=1`（与现行串行字面量逐字相等）；`SERIAL_PANIC_COUNT=0`、`SERIAL_SQLSTATE_57P01=0`、`SERIAL_FAILSET_PARSE_OK=1`；`SERIAL_GATE_DURATION_SEC`/`SERIAL_HANDLERS_SEC`/`SERIAL_PEAK_RSS_MB` 为实测正整数；`SERIAL_FAIL_COUNT`/`SERIAL_HANDLERS_FAIL_COUNT` 为实测非负整数（本节点预期 >0，**不判红**）",
+      "negative": "分片选择丢用例 → `SELFTEST_DROP_DETECTED=0`；重复用例 → `DUP_DETECTED=0`；空分片 → `EMPTY_DETECTED=0`；fake `GO_BIN` 忽略 worker → `WORKER_DISTINCT=0`；失败不传播 → `FAIL_PROPAGATED=0`；内存 clamp 缺失 → `MEM_CLAMPED=0`；失败名解析把子测试算进来 → `SELFTEST_FAILSET_PARSE=0`；串行命令被改 → `SERIAL_FULL_GATE_CMD_UNCHANGED=0`；worker 后缀泄漏到串行 → `SERIAL_WORKER_SUFFIX_ABSENT=0`；串行 gate 非 0 但解析不到失败名 → `SERIAL_FAILSET_PARSE_OK=0`",
+      "negative_result": "已实测（本轮红绿）：R1 若以「绝对零失败」为判据在本节点恒红（9 条 handlers 缺 IAM，claim base 592883227 干净树同样红）→ Rev 3 改为失败集合落盘 + SERIAL_FAILSET_PARSE_OK（rc≠0 但解析不到失败名才判红）；selftest 的 8 个负例由实现自身检出（丢弃/重复/空分片、worker 未传递、失败未传播、内存未 clamp、串行命令漂移、子测试误计），本轮 SELFTEST_* 全 1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3340.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3340/R2-shard-round1.txt"
+      ],
+      "assert": "`HANDLERS_SHARDS=2`；`HANDLERS_TEST_TOTAL=<n>`；`HANDLERS_TESTS_RUN=<n>`；`TESTS_RUN_EQ_TOTAL=1`；`HANDLERS_TEST_TOTAL_MIN=1420`；`SHARD_COVERAGE_OK=1`；`SHARD_DUP=0`；`SHARD_DB_DISTINCT=2`；`SHARD_OVERLAP=1`；`SHARD_CLONE_ERROR=0`；`SQLSTATE_57P01_COUNT=0`；`HANDLERS_FAIL=<n>`；`SHARDED_FAIL_COUNT=<n>`；`SHARDED_FAILDIFF=0`；`SHARDED_PANIC_COUNT=0`；`SHARD_MEM_MIN_MB=<n>`；`MEM_AVAILABLE_MB=<n>`；`SHARDED_DURATION_SEC=<n>`；`SPEEDUP_PCT=<n>`",
+      "actual": "PASS：GATE_MODE=sharded、HANDLERS_SHARDS=2；HANDLERS_TEST_TOTAL=1434（独立静态扫描复算 1434）与 HANDLERS_TESTS_RUN=1434（独立 `=== RUN` 复算）相等 → TESTS_RUN_EQ_TOTAL=1、HANDLERS_TEST_TOTAL_MIN=1420；SHARD_COVERAGE_OK=1、SHARD_DUP=0、SHARD_DB_DISTINCT=2（tuneloop_test_3340 / tuneloop_test_3340_w1）、SHARD_OVERLAP=1、SHARD_CLONE_ERROR=0、SQLSTATE_57P01_COUNT=0、SHARDED_PANIC_COUNT=0；失败集合差分 `comm -3 raw/serial-handlers-fails.txt vs r2 handler failset` = 0 → SHARDED_FAILDIFF=0（两侧同为 9 条 IAM 红集）；SHARD_MEM_MIN_MB=1700（由 R1 1348MB 派生）、MEM_AVAILABLE_MB=3707；SHARDED_DURATION_SEC=786 vs SERIAL_GATE_DURATION_SEC=1580 → SPEEDUP_PCT=50；末行 VERIFY: PASS / RESULT: PASS",
+      "expected": "常量断言：`HANDLERS_SHARDS=2`、`TESTS_RUN_EQ_TOTAL=1`、`HANDLERS_TEST_TOTAL_MIN=1420`、`SHARD_COVERAGE_OK=1`、`SHARD_DUP=0`、`SHARD_DB_DISTINCT=2`、`SHARD_OVERLAP=1`、`SHARD_CLONE_ERROR=0`、`SQLSTATE_57P01_COUNT=0`、`SHARDED_FAILDIFF=0`、`SHARDED_PANIC_COUNT=0`；derived：`HANDLERS_TEST_TOTAL`/`HANDLERS_TESTS_RUN` 为正整数且相等，`HANDLERS_FAIL`/`SHARDED_FAIL_COUNT`/`SHARD_MEM_MIN_MB`/`MEM_AVAILABLE_MB`/`SHARDED_DURATION_SEC`/`SPEEDUP_PCT` 为实测整数",
+      "negative": "两片共用同一库 → `SHARD_DB_DISTINCT=1`；克隆锁缺失 → `SHARD_CLONE_ERROR>0`；丢用例/空分片 → `SHARD_COVERAGE_OK=0` 或 `TESTS_RUN_EQ_TOTAL=0`；用例被删 → `HANDLERS_TEST_TOTAL_MIN=0`；两片串行 → `SHARD_OVERLAP=0`；**分片引入新失败（互相清表 / 57P01 / 克隆竞态 / 用例语义破坏）→ `SHARDED_FAILDIFF>0`**；panic → `SHARDED_PANIC_COUNT>0`；57P01 → `SQLSTATE_57P01_COUNT>0`",
+      "negative_result": "已实测（本轮红绿）：修复前（并发跑非 handlers 包，commit 48745645d）R3 出现 SQLSTATE_57P01=3 → 同类分片轮次必须判红；改为「分片结束后再跑非 handlers 包」（commit 78b47bca3）后 R2/R3 均 57P01=0。其余负例由 gate 断言兜底：共用库 → SHARD_DB_DISTINCT=1、克隆锁缺失 → SHARD_CLONE_ERROR>0、丢用例/空分片 → SHARD_COVERAGE_OK=0 或 TESTS_RUN_EQ_TOTAL=0、两片串行 → SHARD_OVERLAP=0（selftest case 2–7 已覆盖红绿）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3340.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3340/R3-shard-round2.txt"
+      ],
+      "assert": "`ROUND2_DURATION_SEC=<n>`；`ROUND2_FAIL_COUNT=<n>`；`ROUND2_FAILDIFF=0`；`ROUND2_SQLSTATE_57P01=0`；`ROUND2_PANIC_COUNT=0`；`ROUND2_SHARD_DB_DISTINCT=2`；`STABILITY_TWO_ROUNDS=1`",
+      "actual": "PASS：第 2 轮分片（同 commit 78b47bca3 + 同 env）ROUND2_DURATION_SEC=816、ROUND2_FAIL_COUNT=9（derived，与 R1 的 9 条一致）、ROUND2_SQLSTATE_57P01=0、ROUND2_PANIC_COUNT=0、ROUND2_SHARD_DB_DISTINCT=2、ROUND2_FAILDIFF=0（raw/r2-fails.txt vs raw/r3-fails.txt 的 handler 失败集合 comm -3 为空）、STABILITY_TWO_ROUNDS=1；末行 VERIFY: PASS / RESULT: PASS",
+      "expected": "常量：`ROUND2_FAILDIFF=0`、`ROUND2_SQLSTATE_57P01=0`、`ROUND2_PANIC_COUNT=0`、`ROUND2_SHARD_DB_DISTINCT=2`、`STABILITY_TWO_ROUNDS=1`；derived：`ROUND2_DURATION_SEC`、`ROUND2_FAIL_COUNT` 为非负整数",
+      "negative": "第二轮出现第一轮没有的失败 → `ROUND2_FAILDIFF>0`；57P01/panic → 对应 token 非 0；只跑一轮 → `STABILITY_TWO_ROUNDS=0`；第二轮的库与第一轮相同 → `ROUND2_SHARD_DB_DISTINCT≠2`",
+      "negative_result": "已实测（本轮红绿）：同一 commit 的首次 R3（commit 48745645d）因 ROUND2_SQLSTATE_57P01=3 判红（STABILITY_TWO_ROUNDS=0）；修复后同 commit 重跑 R2+R3，两轮失败集合逐项相同（ROUND2_FAILDIFF=0）且 57P01/panic 均为 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3340.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3340/R4-docs-and-budget.txt"
+      ],
+      "assert": "`DOC_WORKER_SECTION=1`；`DOC_N_M_RELATION=1`；`DOC_TPL_LOCK=1`；`DOC_ROLLBACK=1`；`DOC_NOT_PARALLEL_RATIONALE=1`；`DOC_WAVE_BUDGET=1`；`DOC_EN_PARITY=1`；`DOC_BUDGET_DECOUPLE=1`；`DOC_BUDGET_SNAPSHOT_MATCH=1`；`DOC_FAILSET_POLICY=1`；`GATE_DEFAULT_MATCHES_EVIDENCE=1`；`GATE_SHARDS_DEFAULT=<n>`；`GATE_SHARD_MIN_MEM_MB=<n>`；`GATE_MEM_DEFAULT_MATCHES_EVIDENCE=1`；`UPSTREAM_ISSUE_EXISTS=1`；`IAM_GAP_ISSUE_EXISTS=1`",
+      "actual": "PASS：DOC_WORKER_SECTION/N_M_RELATION/TPL_LOCK/ROLLBACK/NOT_PARALLEL_RATIONALE/WAVE_BUDGET/EN_PARITY/BUDGET_DECOUPLE/BUDGET_SNAPSHOT_MATCH（预算文档 slowest_pkg_samples_now=1434 == R2 HANDLERS_TEST_TOTAL）/FAILSET_POLICY 全 =1；GATE_DEFAULT_MATCHES_EVIDENCE=1（HANDLERS_SHARDS_DEFAULT=2 符合 §1.7：786×100 ≤ 1580×85 且 SHARDED_FAILDIFF=0、克隆 0、两库、重叠、守恒、57P01=0、panic=0）；GATE_MEM_DEFAULT_MATCHES_EVIDENCE=1（GATE_SHARD_MIN_MEM_MB=1700 == max(300, ceil(1348×1.25/50)×50) ≥ R2 1700）；UPSTREAM_ISSUE_EXISTS=1（HiJohns/opencode#455 正文含 3340）；IAM_GAP_ISSUE_EXISTS=1（HiJohns/tuneloop#3356）；末行 VERIFY: PASS / RESULT: PASS",
+      "expected": "全部 `DOC_*` 与 `*_MATCHES_EVIDENCE` / `*_EXISTS` = 1；`DOC_FAILSET_POLICY` 要求中英两份都出现差分小节锚点与 IAM follow-up Issue 号字面量；`DOC_EN_PARITY` = 中英锚点计数逐项相等；`GATE_DEFAULT_MATCHES_EVIDENCE` = `HANDLERS_SHARDS_DEFAULT` 等于 §1.7 规则在 R1/R2 数据上的结论；`GATE_MEM_DEFAULT_MATCHES_EVIDENCE` = `GATE_SHARD_MIN_MEM_MB` 等于 §1.6 公式且 ≥ R2 的 `SHARD_MEM_MIN_MB`；`GATE_SHARDS_DEFAULT` ∈ {1,2} 且为 derived 整数",
+      "negative": "缺小节 → 对应 `DOC_*` 为 0；英文版缺同步 → `DOC_EN_PARITY=0`；差分口径/IAM 单号未写 → `DOC_FAILSET_POLICY=0`；预算文档未加评估小节 → `DOC_BUDGET_DECOUPLE=0`；快照与实测不一致 → `DOC_BUDGET_SNAPSHOT_MATCH=0`；默认值与规则不一致 → `GATE_DEFAULT_MATCHES_EVIDENCE=0`；内存默认值与公式不一致 → `GATE_MEM_DEFAULT_MATCHES_EVIDENCE=0`；上游/IAM Issue 查不到 → 对应 `*_EXISTS=0`",
+      "negative_result": "已实测（本轮红绿）：首次 R4 因 `^IAM_GAP_ISSUE:` 锚点写法（文档为行内反引号）解析失败 → DOC_FAILSET_POLICY=0 且 IAM_GAP_ISSUE_EXISTS=0（判红）；改为全行搜索后两项均 =1。任一文档小节缺失或中英锚点计数不等时对应 DOC_* 会为 0。",
+      "pass": true
+    }
+  ]
+}
