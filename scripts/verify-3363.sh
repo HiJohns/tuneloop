@@ -137,6 +137,30 @@ run_r1() {
   want FILE_3363_DDL_HITS 0 "$file_ddl"
   want FILE_3363_ALLOW_MARKER 0 "$file_allow"
   want SAME_CLASS_3363_REMAIN 1 "$same_class"
+
+  # 红侧对照：claim base 的同一守卫必须仍是红的（证明本单真的把它改绿，
+  # 而不是守卫本来就不看这个文件）。基线树从 git 对象导出到临时目录，不动工作树。
+  local base_sha="$WORK/base" pre_out pre_rc pre_ddl pre_viol
+  base_sha="$(git merge-base HEAD origin/develop 2>/dev/null || true)"
+  if [ -z "$base_sha" ]; then
+    fail "cannot resolve merge-base with origin/develop for the pre-fix control"
+    printf 'PRE_FIX_3363_DDL=0\nPRE_FIX_3363_VIOLATIONS=0\n'
+    return 0
+  fi
+  mkdir -p "$WORK/base" || { fail "cannot create pre-fix workdir"; return 0; }
+  if ! git archive "$base_sha" backend/handlers 2>/dev/null | tar -x -C "$WORK/base" 2>/dev/null; then
+    fail "cannot export the pre-fix tree ($base_sha)"
+    printf 'PRE_FIX_3363_DDL=0\nPRE_FIX_3363_VIOLATIONS=0\n'
+    return 0
+  fi
+  pre_out="$(bash "$GUARD" --root "$WORK/base/backend" 2>&1)"
+  pre_rc=$?
+  printf 'pre_fix_base=%s pre_fix_guard_exit=%s\n' "$base_sha" "$pre_rc"
+  printf '%s\n' "$pre_out" | grep -E '^(VIOLATION:|DDL=|VIOLATIONS=|RESULT:)' || true
+  pre_ddl="$(sed -n 's/^DDL=//p' <<< "$pre_out" | tail -1)"
+  pre_viol="$(sed -n 's/^VIOLATIONS=//p' <<< "$pre_out" | tail -1)"
+  want PRE_FIX_3363_DDL 1 "$pre_ddl"
+  want PRE_FIX_3363_VIOLATIONS 1 "$pre_viol"
   return 0
 }
 
