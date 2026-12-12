@@ -335,9 +335,12 @@ FAKE
   case_fail() { cases=$((cases + 1)); fails=$((fails + 1)); case_lines+=("SELFTEST_CASE_${cases}=FAIL"); }
 
   local rel_tests="${work#"$ROOT"/}/tests"
-  local names total plan plan_file
+  local names total plan plan_file saved_test_dir
   plan_file="$work/plan.tsv"
-  names="$(GATE_TEST_DIR="$rel_tests" scan_test_names)" || return 2
+  saved_test_dir="$TEST_DIR"
+  TEST_DIR="$rel_tests"
+  names="$(scan_test_names)" || return 2
+  TEST_DIR="$saved_test_dir"
   total="$(printf '%s\n' "$names" | grep -c '^Test' || true)"
   printf '%s\n' "$names" | plan_shards 2 > "$plan_file"
 
