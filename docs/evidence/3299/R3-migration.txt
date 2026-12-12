@@ -1,4 +1,4 @@
-# build=1.0.42ee566f4531 # commit=42ee566f4531646ee58cab6084473019a16c25f4 # dirty=false
+# build=1.0.e93110f3ad7c # commit=e93110f3ad7ceaad88a1102960911d1396d8bcf2 # dirty=false
 # 迁移重放（一次性 scratch schema：up→列/唯一索引/唯一约束→二次 up→down→再 up）+ 三处登记；rc test=0
 R3_UP_COLUMNS=6
 R3_UNIQUE_INDEX=1

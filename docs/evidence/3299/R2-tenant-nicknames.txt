@@ -1,4 +1,4 @@
-# build=1.0.42ee566f4531 # commit=42ee566f4531646ee58cab6084473019a16c25f4 # dirty=false
+# build=1.0.e93110f3ad7c # commit=e93110f3ad7ceaad88a1102960911d1396d8bcf2 # dirty=false
 # 组织昵称批量装载（真实 PG：tenant T1 两个已命名用户 + 一个空串 + T2 跨租户行；rc test=0）
 # 断言：租户隔离（T2 不返回）、空串不入 map、重复 userID 幂等、空入参不查库
 R2_LOADED_COUNT=2

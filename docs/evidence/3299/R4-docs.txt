@@ -1,4 +1,4 @@
-# build=1.0.42ee566f4531 # commit=42ee566f4531646ee58cab6084473019a16c25f4 # dirty=false
+# build=1.0.e93110f3ad7c # commit=e93110f3ad7ceaad88a1102960911d1396d8bcf2 # dirty=false
 # 文档口径静态锚点（api.md §1.8 / ui.md §1.7 小节内计数，归一为 0/1）
 R4_API_SECTION=1
 R4_API_STAFF_RULE=1
