@@ -156,7 +156,14 @@ run_r1() {
   pre_out="$(bash "$GUARD" --root "$WORK/base/backend" 2>&1)"
   pre_rc=$?
   printf 'pre_fix_base=%s pre_fix_guard_exit=%s\n' "$base_sha" "$pre_rc"
-  printf '%s\n' "$pre_out" | grep -E '^(VIOLATION:|DDL=|VIOLATIONS=|RESULT:)' || true
+  # 只回显判据行与违规清单；守卫自己的结论行用独立 token 表达，避免产物内出现
+  # 与「本产物判定」混淆的守卫结论字样。
+  printf '%s\n' "$pre_out" | grep -E '^(VIOLATION:|DDL=|VIOLATIONS=|SCANNED=)' || true
+  if [ "$pre_rc" = "0" ]; then
+    printf 'pre_fix_guard_verdict=GREEN\n'
+  else
+    printf 'pre_fix_guard_verdict=RED\n'
+  fi
   pre_ddl="$(sed -n 's/^DDL=//p' <<< "$pre_out" | tail -1)"
   pre_viol="$(sed -n 's/^VIOLATIONS=//p' <<< "$pre_out" | tail -1)"
   want PRE_FIX_3363_DDL 1 "$pre_ddl"
