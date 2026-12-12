@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3338,
+  "build": "1.0.aa73b960edfe",
+  "commit": "aa73b960edfe637e9a3b645c4dbf32781c6ef889",
+  "dirty": false,
+  "plan_sha256": "77488e811307d50fac18469296819024e89e6d927828553d21f685cc48c10db1",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3338.sh r1 > docs/evidence/3338/R1-gate-budget.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3338/R1-gate-budget.txt"
+      ],
+      "assert": "exit 0；首行 provenance；桩 `go` 下真实 `scripts/gate.sh` 的 `--print` / `--stream` / 非 `--stream` 三种调用的 stdout 与退出码；预算 token 取自桩汇总行；紧预算告警；非法 `GATE_TIMEOUT` 的 fail-closed；末行 `RESULT: PASS`",
+      "actual": "R1_PRINT_P1=1; R1_PRINT_NO_BUDGET=1; R1_STREAM_RAW=1; R1_NONSTREAM_RAW=0; R1_EXIT_PROPAGATED=1; R1_SLOWEST_SEC=755; R1_MARGIN_PCT=41; R1_BUDGET_OK=1; R1_TIGHT_OK=0; R1_TIGHT_WARN=1; R1_BAD_TIMEOUT_EXIT=2; R1_SYNTAX=0; R1_SUBSEC_SLOWEST=1",
+      "expected": "`R1_PRINT_P1=1`、`R1_PRINT_NO_BUDGET=1`、`R1_STREAM_RAW=1`、`R1_NONSTREAM_RAW=0`、`R1_EXIT_PROPAGATED=1`、`R1_SLOWEST_SEC=755`、`R1_MARGIN_PCT=41`、`R1_BUDGET_OK=1`、`R1_TIGHT_OK=0`、`R1_TIGHT_WARN=1`、`R1_BAD_TIMEOUT_EXIT=2`、`R1_SYNTAX=0`",
+      "negative": "去掉 `tee` → `R1_STREAM_RAW` 变 `0`；阈值放宽到 100 → `R1_TIGHT_OK` 变 `1`；非法 `GATE_TIMEOUT` 放行 → `R1_BAD_TIMEOUT_EXIT` 变 `0`；告警路径写成 `exit 1` → `R1_EXIT_PROPAGATED` 变 `0` 或紧用例退出码偏离桩值",
+      "negative_result": "已实测三条：在临时工作树把 `--stream` 的 `tee` 去掉后 `R1_STREAM_RAW=0`；移除 `GATE_TIMEOUT` 折算校验后 `R1_BAD_TIMEOUT_EXIT=0`；把桩耗时改成 0.9s 时旧实现输出 `SLOWEST_PKG=none`，修复后 `R1_SUBSEC_SLOWEST=1`（`SLOWEST_PKG=tuneloop-backend/handlers`、`SEC=0`）。临时改动均已 `git checkout` 还原，最终产物在 clean tree 上生成（`dirty=false`）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3338.sh r2 > docs/evidence/3338/R2-budget-doc.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3338/R2-budget-doc.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`docs/ops/gate-wave-budget.md` 的机器块与处置段特征断言；末行 `RESULT: PASS`",
+      "actual": "R2_WAVE_CMD=1; R2_MIN_BUDGET_RULE=1; R2_BUDGET_SOURCE=1; R2_KNOWN_SEC=755; R2_GROWTH_TESTS=1; R2_TIGHT_WARN_GUIDE=1; R2_FOLLOWUP_OPENCODE=1; R2_FOLLOWUP_PERF=1",
+      "expected": "`R2_WAVE_CMD=1`、`R2_MIN_BUDGET_RULE=1`、`R2_BUDGET_SOURCE=1`、`R2_KNOWN_SEC=755`、`R2_GROWTH_TESTS=1`、`R2_TIGHT_WARN_GUIDE=1`、`R2_FOLLOWUP_OPENCODE=1`、`R2_FOLLOWUP_PERF=1`",
+      "negative": "波次接线写回直调全量套件 → `R2_WAVE_CMD` 变 `0`；删掉 `2x_slowest_pkg` → `R2_MIN_BUDGET_RULE` 变 `0`；删掉 755s 实测 → `R2_KNOWN_SEC` 变 `0`；删掉 follow-up 编号 → 对应断言变 `0`",
+      "negative_result": "已实测：从文档机器块删除 `min_budget_rule: 2x_slowest_pkg` 后 `R2_MIN_BUDGET_RULE=0`（runner 输出 `RESULT: FAIL`），随后 `git checkout` 还原并重新生成产物。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3338.sh r3 > docs/evidence/3338/R3-budget-gap.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3338/R3-budget-gap.txt"
+      ],
+      "assert": "exit 0；首行 provenance；历史产物解析出的运行时；当前用例数与 882 的比例外推；与文档事实块的波次预算比较；末行 `RESULT: PASS`",
+      "actual": "HANDLERS_TESTS_AT_LEAST_1400=1; HANDLERS_RUNTIME_KNOWN_SEC=755; EST_RUNTIME_AT_LEAST_1200=1; WAVE_BUDGET_SEC=660; SHORTFALL_AT_LEAST_400=1; VERDICT_BUDGET_INSUFFICIENT=1; HANDLERS_TESTS_NOW=1420; EST_RUNTIME_SEC=1215; SHORTFALL_SEC=555",
+      "expected": "`HANDLERS_TESTS_AT_LEAST_1400=1`、`HANDLERS_RUNTIME_KNOWN_SEC=755`、`EST_RUNTIME_AT_LEAST_1200=1`、`WAVE_BUDGET_SEC=660`、`SHORTFALL_AT_LEAST_400=1`、`VERDICT_BUDGET_INSUFFICIENT=1`",
+      "negative": "历史产物缺失或被改写 → `HANDLERS_RUNTIME_KNOWN_SEC` 变 `0`；用例数 <1400 → `HANDLERS_TESTS_AT_LEAST_1400` 变 `0`；外推值 <1200 → `EST_RUNTIME_AT_LEAST_1200` 变 `0`；波次预算被改成 ≥ 外推值 → `VERDICT_BUDGET_INSUFFICIENT` 变 `0`",
+      "negative_result": "已实测：把文档 `wave_budget_sec_known` 临时改为 2000 后 `SHORTFALL_AT_LEAST_400=0` 且 `VERDICT_BUDGET_INSUFFICIENT=0`（runner 输出 `RESULT: FAIL`），随后还原。",
+      "pass": true
+    }
+  ]
+}

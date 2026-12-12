@@ -1,0 +1,18 @@
+# build=1.0.5fb115e8102b # commit=5fb115e8102b449006412157c269479ec5a89062 # dirty=false
+# R6 --- PASS: TestTechCapability3343MemberRemoveRelationMissing (1.22s)
+# R6 --- PASS: TestTechCapability3343AccountDisableRelationMissing (1.04s)
+# R6 PASS
+# R6 ok  	tuneloop-backend/handlers	3.505s
+# R6 handlers_rc=0
+# R6 --- PASS: TestFunctionalRoleRemoveIdempotent3343 (0.01s)
+# R6     --- PASS: TestFunctionalRoleRemoveIdempotent3343/relation_missing (0.01s)
+# R6     --- PASS: TestFunctionalRoleRemoveIdempotent3343/role_not_assigned (0.00s)
+# R6     --- PASS: TestFunctionalRoleRemoveIdempotent3343/unknown_404 (0.00s)
+# R6     --- PASS: TestFunctionalRoleRemoveIdempotent3343/forbidden (0.00s)
+# R6 PASS
+# R6 ok  	tuneloop-backend/services	0.065s
+# R6 services_rc=0
+BUILD_RC=0
+TEST_RC=0
+TEST_CASES=7
+RESULT: PASS

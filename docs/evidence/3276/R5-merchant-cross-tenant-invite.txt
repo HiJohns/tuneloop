@@ -1,0 +1,56 @@
+# build=1.0.a88b4bc6cff5 # commit=a88b4bc6cff5b2cb1dc0858661806eee52dcdb41 # dirty=false
+NODE_TEST_EXIT=0
+MEMBER_KIND_SELECT=1
+MEMBER_PAYLOAD_UTIL=1
+MEMBER_HARDCODED_KIND=0
+MEMBER_SAME_TENANT_UNCHANGED=1
+MEMBER_NAIVE_OLD_FORM_RED=1
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b at_ms=1797036114459 wait_ms=20240
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b wait_ms=20240
+TAP version 13
+# MEMBER_KIND_SELECT=1
+# MEMBER_PAYLOAD_UTIL=1
+# MEMBER_HARDCODED_KIND=0
+# MEMBER_SAME_TENANT_UNCHANGED=1
+# MEMBER_NAIVE_OLD_FORM_RED=1
+# Subtest: 跨租户分支挂且只挂一个邀请身份下拉
+ok 1 - 跨租户分支挂且只挂一个邀请身份下拉
+  ---
+  duration_ms: 11.887161
+  type: 'test'
+  ...
+# Subtest: 跨租户分支提交经 buildMerchantInvitePayload 且无硬编码 kind
+ok 2 - 跨租户分支提交经 buildMerchantInvitePayload 且无硬编码 kind
+  ---
+  duration_ms: 0.729683
+  type: 'test'
+  ...
+# Subtest: 同租户绑定分支保持 selectedRole（\#2546 不回归）
+ok 3 - 同租户绑定分支保持 selectedRole（\#2546 不回归）
+  ---
+  duration_ms: 0.600929
+  type: 'test'
+  ...
+# Subtest: 旧形态（跨租户硬编码 kind）被同一守卫判红
+ok 4 - 旧形态（跨租户硬编码 kind）被同一守卫判红
+  ---
+  duration_ms: 0.452034
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 406.862342
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797036115476 hold_ms=1017
+---
+VERIFY_HIT=49
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

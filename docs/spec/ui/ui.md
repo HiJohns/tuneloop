@@ -2800,7 +2800,7 @@ const handleSyncUsersFromIAM = async () => {
   - 创建视图残留（直链/截图还原的 `viewMode='create'`）：无创建权限的角色进入即回落到列表，不留「能填但必被 403」的死表单；即使被强制打开，页首也提示 403 文案「仅商户管理员可创建/邀请，请提交申请」且提交禁用。
   - `site_admin` 不渲染「前往网点管理」提示与死链（无 `sys_perm bit10`，#2447）；该提示与跳转仅对 `merchant_direct` 路径且持有网点管理权限的角色显示
   - 维修师改由独立的「创建维修师」入口创建（见下）
-- **唯一性冲突**：提交前 `GET /users/check`；命中既有账户 → **自动发送「加入邀请通知」（#2052）**并由被邀请人自助接受/拒绝（不硬报冲突、不代挂）
+- **唯一性冲突**：提交前 `GET /users/check`；命中既有账户 → **先提示冲突**，由管理员在确认框内选择「邀请身份」（直属员工 / 维修师傅）后发送「加入邀请」（#3276 起；#2052 的「自动发送」口径已废止），由被邀请人自助接受/拒绝（不硬报冲突、不代挂）
 - **用户名语义（#2290）**：用户名 = 登录账号（可选，平台内唯一；留空自动使用邮箱）。姓名可重名，不参与唯一性；表单「用户名」不得用于填姓名
 - **IAM 冲突提示（#2290）**：创建时若 IAM 返回字段冲突，提示必须指明具体字段与值，并给可操作建议（更换用户名 / 留空用邮箱 / 更换手机号或邮箱 / 让本人登录后自助加入）；不得只显示「服务器开小差」或三字段合一文案
 - **#2073：照片 + 富文本简介对「所有类型」开放**（原先仅维修师傅）：照片=**头像**（创建后经 `POST /api/admin/users/:id/avatar` 上传，256²WebP）；简介富文本落 `users.bio`（师傅另双写 `technician_profiles.bio`）；`technician_profiles.photo`（师傅列表/档案展示）仍由「维修师档案」页管理
@@ -2817,7 +2817,7 @@ const handleSyncUsersFromIAM = async () => {
 - **成功后关闭**: 提交成功后创建对话框自动关闭并刷新列表（保留 `/staff/direct` 基线成功即关闭的行为）；自动生成密码时随即弹出一次性「初始密码仅显示一次」（`InitialPasswordModal`），不会与创建表单两层 Modal 叠加
 - **控件**: 共享对话框 `frontend-pc/src/components/CreateTechnicianModal.jsx` 是**唯一实现**，`/staff` 与 `/staff/direct` 均 import 并挂载同一组件（禁止第二套创建逻辑）
 - **端点**: 提交只调 `staffApi.createUser` → `POST /users`（`user_type=repair_technician`）；服务端在同一次调用内创建 `users` + `technician_profiles` 各一行并返回 `technician_profile_id`，管理员**不需要**再去「技师档案」页绑定 `user_id`
-- **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」），**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
+- **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」）；**#3276 起撞库必须在同一提示内追加可行出口**（共享文案 `TECH_INVITE_HINT`：指向「直属成员管理 → 邀请身份=维修师傅」），禁止只留通用冲突文案让管理员无路可走（`#2402` 死路径），也**禁止**在创建对话框内内联发邀请（`#3276` D6）；**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
 - **已知限制（#2247）**: 平台管理员（`system_admin`）可见该入口，但服务端归属规则返回 `40310`「平台管理员仅可创建商户管理员」，前端原样透出该错误（不静默、不伪造成功）；若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
 
 #### 账户管理（#2064）
@@ -3445,6 +3445,7 @@ const handleSyncUsersFromIAM = async () => {
         - `admin_uid` 有值但两种 ID 空间都不命中（`owner_anchor_present=true`）→「成员记录缺失，请联系平台」
       - 「转让所有权」按钮：仅后端 `viewer_is_owner === true`（归一化 `merchants.admin_uid` = 当前登录账号的本地 `users.id`）且 `owner_uid` 已锚定、存在候选成员时显示——**禁止**用平台级 `user_info.isOwner`（= `users.is_owner` 遗留标记，与组织 OWNER 无关）；候选按 `include=all&page_size=100` 分页补拉到 `total`；弹窗内选择候选（本商户 active 成员，排除当前所有人）+ 固定文案「转让后你将成为管理员」+ 二次确认（不可撤销）
       - 管理员列表：「添加管理员」只创建 **ADMIN**（不再有「设为负责人」选项）；管理员可移除（最后 1 名管理员禁用移除，后端 `40009` 兜底）；所有人行不显示「移除」；**商户管理员视角下「添加管理员」按钮与行内「移除」整体隐藏**（成员增删仍是平台专属写路由，`40303`）
+      - **跨租户分支（#3276）**：已注册账号属**其他租户**时不直接绑定，而是按所选「邀请身份」（直属员工 / 维修师傅，控件 `InviteKindSelect`）发送**加入邀请**——邀请不授予管理员权限（后端无 `merchant_admin` kind）；同租户分支仍为直接绑定 + `role=merchant_admin`（`#2546`），两种分支的文案必须显式区分
     - **商户管理员视角（#2546 D13）**：菜单「商户管理」对其可见，列表/详情数据面收窄到**本商户**；隐藏「创建商户」「删除」「编辑基本信息」「分账配置」与列表编辑入口（平台专属写操作对商户管理员仍 `40303`）；详情默认落在「所有人」Tab（只读信息 + 转让）
     - **提交后续（#2841）**：
       - **成功判定兼容 `20000` / `20100`**（创建类端点返回 `20100`）：统一走 `frontend-pc/src/utils/responseCodes.js` 的 `isBusinessSuccess(resp)`，禁止页面内联 `code !== 20000`（该写法会把成功创建判成失败 → 弹「操作失败」且不导航、不刷新列表）；
@@ -4068,9 +4069,19 @@ components/
 
 #### 3.28.3 直属成员管理子页（`/staff/direct`，组件 `DirectMemberManagement.jsx`）
 - **路由**：`/staff/direct`；**权限**：`member:invite` 或 `user_view`（系统级角色放行）
-- **商户管理员**：顶部展示本人所属商户（`GET /api/admin/my-merchant`）；列表为「只看直属员工」（`GET /api/admin/personnel?direct=true`）；「邀请直属员工」→ `POST /api/admin/merchants/:id/invites {identifier, kind:'merchant_staff'}`；「创建员工」**单击直达** `/staff` 创建表单（`location.state` 一次性意图，落地页消费后 `replace` 清空——刷新/后退不重复打开，#2478）
+- **商户管理员**：顶部展示本人所属商户（`GET /api/admin/my-merchant`）；列表为「只看直属员工」（`GET /api/admin/personnel?direct=true`）；「邀请直属成员」→ `POST /api/admin/merchants/:id/invites {identifier, kind}`；「创建员工」**单击直达** `/staff` 创建表单（`location.state` 一次性意图，落地页消费后 `replace` 清空——刷新/后退不重复打开，#2478）
 - **平台管理员**：展示「邀请平台员工」→ `POST /api/admin/platform-staff/invites {identifier}`
 - 邀请均需对方已注册（手机号/邮箱）；待对方在移动端「我的 → 系统消息」接受后生效。
+- **邀请身份（#3276，Owner 裁定 comment #4）**：邀请必须显式选择「邀请后担任什么角色」，提交的 `kind` 与所选身份逐字一致：
+
+| 邀请身份（下拉 label） | `kind` | 接受邀请后落库 | 归属 |
+|---|---|---|---|
+| 直属员工 | `merchant_staff` | `merchant_members(role=merchant_staff)` | 商户级（`site_id IS NULL`） |
+| 维修师傅 | `repair_technician` | `technician_profiles(active)`；**不写** `merchant_members`（`#3258` D-3：技师不必然是员工，见 `docs/ops/technician-identity.md`） | 商户级（`site_id IS NULL`），与直属员工并列不互斥 |
+
+  - `kind` 白名单的唯一 owner 是 `frontend-pc/src/utils/inviteKind.js`（`MERCHANT_INVITE_KINDS` / `INVITE_KIND_OPTIONS` / `buildMerchantInvitePayload`），下拉控件唯一实现是 `frontend-pc/src/components/InviteKindSelect.jsx`；页面内禁止自写 options 或字面量 kind（后端 `default` 分支会把未知 kind 静默降级为 `merchant_member`）。
+  - **三处邀请发送点都必须选身份**（同一 util + 同一控件）：① 本页「邀请直属成员」弹窗；② 人员管理「创建员工」撞库确认框（`StaffManagement.jsx`，`#2402` 死路径的收敛点）；③ 商户详情「添加管理员」跨租户分支（`MerchantMemberManagement.jsx`）。
+  - **网点角色边界（`#3276` D2，非静默丢弃）**：商户级邀请端点固定 `SiteID: nil`，**无法**承载网点管理员/网点员工；网点角色走「网点成员管理」（`SiteMemberManagement.jsx`，`site_admin`/`site_member` + 网点上下文）与 `POST /api/sites/:id/invites/send` 的 `pending_approval` 审批流。因此三处商户邀请弹窗的身份下拉**只出现商户级两类**，不得出现「选择后发不出去」的网点选项；人员管理 IA 统一（含网点选择）见 `#2384`/`#2391`。
 
 #### 3.28.4 网点成员管理「添加成员」弹窗（`SiteMemberApplyModal.jsx`，v2）
 - 入口/标题为「**添加成员**」（不再叫「申请加入」）；顶部提示「根据规定，您不能直接创建成员。请填写成员基本信息与角色，提交后由商户管理员审批。」（有 `member:add` 时提示免审批）。

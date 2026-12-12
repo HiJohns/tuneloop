@@ -125,6 +125,15 @@
 |---|---|
 | `GET /technician-profiles` / `POST /technician-profiles` / `PUT /technician-profiles/:id` / `PUT /technician-profiles/:id/status` / `POST /technician-profiles/:id/photo` | `member:invite` |
 
+**回收副作用（#3275）**：三条停用/移除入口 —— `PUT /technician-profiles/:id/status`（`inactive`）、
+`DELETE /api/admin/merchants/:id/members/:uid`、`POST /api/admin/user-management/:id/mark-deleted` ——
+在改状态/解绑/停用之前先回收 IAM 功能角色 `repair_technician`（**只删该码**，`merchant_staff` 等保留）；
+回收失败 → `500` / `50000`「解除维修师能力失败，请稍后重试」且**零本地变更**（档案仍 `active`、成员行保留、
+账号不停用）。IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判失败）：`user not found in organization`
+（该 org 无 active 关系：已解绑/已停用）与 `role not assigned to user`（能力本来就没分配）；其它 404 / 403 / 5xx 仍 `500`。
+实现单点 `backend/handlers/technician_capability.go::revokeTechnicianCapability`；
+运维口径与只读巡检见 `docs/ops/technician-capability.md`。
+
 **维修师选项端点（#3123，窄读）**：`GET /technician-options` —— 供 #2229 转派下拉使用，与档案管理权限解耦。
 
 - **守卫**：`repair:read`（`site_admin` 已有；`site_member` 无 → `403 / 40305`）。
@@ -602,7 +611,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 | `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意：create 模式调 IAM 建号（有邮箱默认 IAM 邀请邮件 `skip_activation=false`，无密码；否则密码模式），状态 `pending_activation`/`accepted`；invite 模式转 `pending` 并发邀请 |
 | `POST /api/admin/invites/:id/resend` | `member:invite` | 重发 IAM 邀请邮件/激活提醒（`pending_activation`）；失败显式，不改状态 |
 | `POST /api/admin/invites/:id/reject` | `member:invite` | 商户管理员拒绝（带原因）→ 通知申请人 |
-| `POST /api/admin/merchants/:id/invites` | `member:invite` | 直接邀请加入商户 / 商户直属员工 |
+| `POST /api/admin/merchants/:id/invites` | `member:invite` | 直接邀请加入商户 / 商户直属成员；请求体 `{identifier, kind}`，`kind` 白名单恰 `merchant_staff`（直属员工）/ `repair_technician`（维修师傅，商户级 `site_id IS NULL`）；未知 kind 落 `default` 降级 `merchant_member`（PC 前端白名单 `frontend-pc/src/utils/inviteKind.js` 收口，禁止透传任意 kind）。**PC 入口三处**（#3276）：直属成员管理「邀请直属成员」弹窗、人员管理「创建员工」撞库确认框、商户详情「添加管理员」跨租户分支——三处均需选「邀请身份」，提交的 kind 与所选逐字一致；网点管理员/网点员工**不在**该端点（走 `POST /api/sites/:id/invites/send` 的 `pending_approval` 审批流），`site_id` 无该端点语义 |
 | `POST /api/admin/platform-staff/invites` | `system_admin` | 平台直属成员邀请 |
 
 - **状态机（v2）**：create `pending_approval →(同意) pending_activation →(用户设密码/激活) accepted` 或密码模式直接 `accepted`；invite `pending_approval →(同意) pending →(接受) accepted`；免审批时跳过 `pending_approval`；商户拒绝 → `abandoned`；用户拒绝 → `rejected`；超时（72h）→ `expired`；`cancelled`
@@ -3742,7 +3751,13 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
       "shipping_fee": 5000,       // 分
       "deposit": 100000,          // 分
       "paid_total": 400000,       // 分（paid payment records 合计）
-      "refund": 95000             // 分；= 实付合计 - 赔偿 - 实际租金 - 物流费（后端统一计算）
+      "refund": 95000,            // 分；= 实付合计 - 未争议赔偿 - 实际租金 - 物流费（后端统一计算）
+      // #3291 定损争议隔离（P6/§8）：申诉中的定损金额挂起，不进入本期扣款/退款。
+      "disputed_amount": 30000,        // 分；待裁决申诉金额（cap 到 damage_amount；无申诉为 0）
+      "undisputed_damage_amount": 0,   // 分；= damage_amount - disputed_amount（本期实际扣款口径）
+      "dispute_status": "pending",     // ""=无争议 / pending=申诉待裁决（所有未裁决状态，含 pending/appealing/reviewing/forwarded/open）/ lookup_error=查询失败（fail-closed 全额挂起）
+      "dispute_reference_id": "uuid",  // 申诉行 id；无争议为空串
+      "settlement_hold": true          // 由争议状态推导（有未裁决定损申诉即为 true，与争议金额是否为 0 无关）→ 本期不可结算
     },
     "payment_history": [
       {
@@ -5901,6 +5916,16 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 
 **说明**: **解除全部关联 + 标记**（用户记录保留、可重新加回）。IAM 为权威——tuneloop 转发 beaconiam `DELETE /api/v1/users/:id`（`DeactivateUser`：`status→inactive` + **停用全部 `user_org_relations`** + 吊销 token），随后同步本地缓存（`users.status=inactive`，清除 `site_members`/`merchant_members`）。
 
+**回收前置（#3275）**：调用 `DeactivateUser` **之前**先回收该用户全部租户的 `repair_technician` 功能角色
+（业务开关 `technician_profiles.status` 同事务置 `inactive`，并重算 `users.role` 派生）。
+`users.roles` 不由本条链路写入——该列的唯一 owner 是 `services.DeriveRoles`（登录/角色变更时重写），
+回收后它可能仍含 `repair_technician`，直到下一次派生才收敛（#2647/#2657 单一 owner 口径；本地鉴权读
+JWT claims，不读该列）。
+回收失败 → `500` / `50000`「解除维修师能力失败，请稍后重试」，**不调用** `DeactivateUser`、`users.status`
+保持原值（失败方向落在「能力已撤、账号仍活」）。IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，
+不判失败）：`user not found in organization`（该 org 无 active 关系：已解绑/已停用）与
+`role not assigned to user`（能力本来就没分配）；其它 404 / 403 / 5xx 仍 `500` 且**不调用** `DeactivateUser`。
+
 **权限**: `sys_perm.tenant_update`
 
 **响应**: `{ "code": 20000, "data": { "user_id": "...", "status": "inactive" } }`
@@ -6005,7 +6030,21 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
     "payable_shortfall": 0,      // #1743 补缴金额（分；应付 > 已付时 > 0）
     "cover_days": 30,            // #1743 C = 总覆盖天数（含续期）
     "overdue_charges_total": 0,
-    "breakdown": { "tier_segments": [{"tier":1,"days":30,"rate":10000,"discount":1,"subtotal":300000}] },
+    "breakdown": {
+      "tier_segments": [{"tier":1,"days":30,"rate":10000,"discount":1,"subtotal":300000}],
+      // #3291 定损争议隔离（P6/§8）：申诉待裁决期间，争议金额挂起、不进入本期扣款。
+      // 数量关系：undisputed_deductions_cents = deductions_total_cents − disputed_amount_cents；
+      //           damage_deducted = damage_fee_cents − disputed_amount_cents（实际扣款的定损额）。
+      "damage_fee_cents": 30000,             // 定损全额（信息展示；来自 damage_reports.damage_amount）
+      "deductions_total_cents": 40000,       // 全额合计 = 逾期 + 定损全额 + 物流
+      "disputed_amount_cents": 30000,        // 待裁决申诉金额（cap 到定损全额；无申诉为 0）
+      "undisputed_deductions_cents": 10000,  // 本期实际扣款 = 全额合计 − 争议金额（含逾期）
+      "damage_deducted": 0,                  // 实际扣款的定损额（damage_fee_cents − disputed_amount_cents）
+      "dispute_status": "pending",           // 空串=无争议 / pending（所有未裁决状态：pending/appealing/reviewing/forwarded/open）/ lookup_error（查询失败按全额挂起）
+      "dispute_reference_id": "uuid",        // 申诉行 id；无争议为空串
+      "settlement_hold": true,               // true = 有未裁决定损申诉（由争议状态推导，不依赖争议金额是否 > 0），本期不可结算
+      "settlement_hold_reason": "dispute_pending" // dispute_pending | dispute_lookup_error | 空串
+    },
     "fee_items": [               // #1764 逐项方向化（amount 分）
       {"item": "rent", "direction": "refund", "amount": 5000},        // 实付租金 − 应付租金（正=待退）
       {"item": "deposit", "direction": "refund", "amount": 10000},    // 押金 −（逾期+损坏+物流）（正=待退）
@@ -6039,6 +6078,15 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
   }
 }
 ```
+
+**错误**:
+
+| HTTP | code | message | 语义 |
+|------|------|---------|------|
+| 409 | 40900 | 定损申诉处理中，争议金额已挂起，申诉结案后可结算 | #3291：存在待裁决定损申诉 → 争议金额挂起，不建结算单、不退款（`executeRefund` 同样拒绝）。申诉结案后再次调用即可一次结算 |
+| 409 | 40900 | 结算单已存在 | 该订单已结算（`settlements` 与订单 1:1） |
+| 400 | 40002 | 订单不在可结算状态 | 订单状态不在 in_lease / returning / deposit_refunding（**无**待裁决申诉时才会出现这条） |
+| 500 | 50000 | 结算争议状态查询失败，请稍后重试 | #3291 fail-closed：争议查询失败不得当作「无争议」扣款 |
 
 ---
 
@@ -7649,7 +7697,7 @@ GET /api/admin/dashboard/near-transfers
 | `repair_technician` | **直属商户**（绑定商户根组织，忽略 `site_id`） | `technician_profiles`（含 `bio`；响应返回 `technician_profile_id` 供照片上传） |
 | `merchant_direct` | **直属商户** | `merchant_members` |
 
-**#2849 网点域禁止技师（修复目标口径）**: 技师是**商户级**角色（`D1/D4`）。网点域写入 `repair_technician`（`POST /users` 的 `site_staff`、`POST /sites/:id/members`、`PUT /sites/:id/members/:uid`、`POST /sites/:id/members/apply`、`POST /sites/:id/invites/send`、`POST /user/accept-invite`、`POST /user/invitations/:id/accept`，以及 IAM `user.activated` 回调命中网点级技师邀请）一律 `400` + `40002`（文案「维修师傅为商户级角色，请由商户管理员创建」），且**不调用 IAM、不写 `site_members`、邀请保持 `pending`**。商户级技师（`user_type=repair_technician` 或 `POST /admin/merchants/:id/invites` 的 `kind=repair_technician`，`site_id IS NULL`）保持放行。
+**#2849 网点域禁止技师（修复目标口径）**: 技师是**商户级**角色（`D1/D4`）。网点域写入 `repair_technician`（`POST /users` 的 `site_staff`、`POST /sites/:id/members`、`PUT /sites/:id/members/:uid`、`POST /sites/:id/members/apply`、`POST /sites/:id/invites/send`、`POST /user/accept-invite`、`POST /user/invitations/:id/accept`，以及 IAM `user.activated` 回调命中网点级技师邀请）一律 `400` + `40002`（文案「维修师傅为商户级角色，请由商户管理员创建」），且**不调用 IAM、不写 `site_members`、邀请保持 `pending`**。商户级技师（`user_type=repair_technician` 或 `POST /admin/merchants/:id/invites` 的 `kind=repair_technician`，`site_id IS NULL`）保持放行。**#3276（Owner 裁定 A）**：该 `kind` 保留并由 PC 入口接线——三处邀请发送点（直属成员管理弹窗、人员管理创建员工撞库确认框、商户详情「添加管理员」跨租户分支）都必须让管理员显式选择「邀请身份」，提交 `merchant_staff` 或 `repair_technician`；前端白名单唯一 owner 为 `frontend-pc/src/utils/inviteKind.js`（未知 kind 不得由前端发出），接受侧按 `kind` 分写（`backend/handlers/staff_invite.go::ensureMerchantInviteRows`）：`merchant_staff` → `merchant_members(role=merchant_staff)`；`repair_technician` → `technician_profiles(active)`，**不写** `merchant_members`（`#3258` D-3：技师不必然是员工，`staff_invite.go` 该分支建档案后直接 `return nil`）。
 
 - 本地落库（users + 归属记录）**单事务**；失败回滚 IAM 侧（Unbind + DeleteUser），消除「建了用户但档案失败」半态
 - **唯一性冲突**（phone/email/username）：
@@ -8416,6 +8464,14 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 ##### 12.3.5.4 移除商户成员
 
 **接口**: `DELETE /api/admin/merchants/:id/members/:uid`
+
+**回收副作用（#3275）**：解绑商户关系**之前**先回收该用户在本商户 org 的 `repair_technician` 功能角色
+（业务开关 `technician_profiles.status` 置 `inactive`，`merchant_staff` 等其它能力保留）；回收失败 →
+`500` / `50000`「解除维修师能力失败，请稍后重试」且**未解绑、成员行保留**（零本地变更）。
+IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判失败）：`user not found in organization`
+（该 org 无 active 关系：已解绑/已停用）与 `role not assigned to user`（能力本来就没分配）；
+其它 404 / 403 / 5xx 仍 `500` 且**未解绑、成员行保留**。
+`users.role` 派生在本链路重算；`users.roles` 的唯一 owner 是 `services.DeriveRoles`，本条链路不写该列。
 
 **错误码**:
 - `40303`: 目标是当前所有人（`所有人不能移除，只能转让所有权`，不调 IAM）

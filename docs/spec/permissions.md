@@ -271,6 +271,34 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 > 编辑时角色**未变化**（`role` 提交值等于现值）视为未变更：不写 `users.role` / `users.roles`、不写域表、不触发 IAM 角色同步。
 > 存量脏数据（`merchant_members.role='site_member'` 且无 `site_members` 行）只出**只读清单**（`scripts/report-merchant-direct-role-drift-2462.sh`），回填需 Owner 显式授权（`OWNER_APPROVED_MERCHANT_DIRECT_ROLE=1`），禁止静默改名。
 
+### 4.2.1 能力回收（#3275）
+
+> 回收是写入的**对称面**：`users.role` / `users.roles` 只是 IAM 的派生镜像，能力本身必须由本节的链路撤销，
+> 否则「降权不回收」会让前技师继续持有 `repair_technician`（#2505 同类缺陷）。
+
+- **三条回收路径**（唯一实现 `backend/handlers/technician_capability.go::revokeTechnicianCapability`，handler 不得各自拼 IAM 调用）：
+  1. 商户直属成员移除 `DELETE /api/admin/merchants/:id/members/:uid` → 只回收该商户 org 的 active 档案；
+  2. 平台账号停用 `POST /api/admin/user-management/:id/mark-deleted` → 回收该用户**全部租户**的 active 档案；
+  3. 档案停用 `PUT /api/technician-profiles/:id/status`（`inactive`）→ 回收该单条档案（#3258 D-3）。
+- **顺序 fail-closed**：先 IAM 逐码移除 `repair_technician`，全部成功后才在**单事务**内把档案置 `inactive`、
+  重算 `users.role` 派生并写审计；IAM 失败 → **本地零变更** + `500`（禁止 log 后继续返回 200）。
+  IAM 返回 404 的两类「前置缺失」都 = 回收完成（幂等），不判失败：`user not found in organization`
+  （该 org 无 active 关系：已解绑/已停用）与 `role not assigned to user`（能力本来就没分配）。
+  其它 404（未知端点 / 网关页）与 403 / 5xx / 超时仍报错（fail-closed）。三条回收路径共用同一客户端判定。
+- **镜像口径**：本链路只重算 `users.role`（`reconcileUserCache`）。`users.roles` 的唯一 owner 是
+  `services.DeriveRoles`，回收**不写**该列，它在下一次派生（登录/角色变更）时才收敛（#2647/#2657）。
+- **只移除 `repair_technician`**：`merchant_staff` / `site_member` / `customer` 一律保留（员工 + 技师的 fn 并集不得被覆盖）。
+- **网点级移除不回收**（`DELETE /api/sites/:id/members/:uid`）：技师是**商户级**身份，网点解绑不得误撤商户能力。
+- **命名空间管理员创建的档案不属于商户成员能力域**（D8）：此类档案的 `tenant_id` = 命名空间租户
+  （`backend/handlers/technician_profile.go` 在操作者无商户上下文时取 `middleware.GetTenantID`），
+  能力落在命名空间 org，不满足 `IsMerchantLevelTechnician` 的 `oid == tid == 商户 org`，因此
+  商户成员移除只按 `tenant_id = merchant.OrgID` 收窄、不命中属**预期**；其回收走
+  `PUT /api/technician-profiles/:id/status`（`inactive`），账号停用路径（`tenant=""`，全租户）同样覆盖。
+- **审计动作**：`revoke_technician_capability`（`resource_type=technician_profile`，`details` 恒含
+  `source = member_remove | account_disable`、`org_id`、`code=repair_technician`）。
+- **禁止直接删档案行**：撤销只有 `status=inactive` 一条路；人工行删除留下的 fn 残留与回收 runbook 见
+  `docs/ops/technician-capability.md`。
+
 ### 4.3 系统级角色对 cus_perm 门控路由的放行（#1964）
 
 > `RequireCusPerm` / `RequireAnyCusPerm`（`backend/middleware/permissions.go`）在检查

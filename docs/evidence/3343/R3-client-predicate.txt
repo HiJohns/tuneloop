@@ -1,0 +1,13 @@
+# build=1.0.5fb115e8102b # commit=5fb115e8102b449006412157c269479ec5a89062 # dirty=false
+# R3 --- PASS: TestFunctionalRoleRemoveIdempotent3343 (0.02s)
+# R3     --- PASS: TestFunctionalRoleRemoveIdempotent3343/relation_missing (0.01s)
+# R3     --- PASS: TestFunctionalRoleRemoveIdempotent3343/role_not_assigned (0.00s)
+# R3     --- PASS: TestFunctionalRoleRemoveIdempotent3343/unknown_404 (0.00s)
+# R3     --- PASS: TestFunctionalRoleRemoveIdempotent3343/forbidden (0.00s)
+# R3 PASS
+# R3 ok  	tuneloop-backend/services	0.057s
+SVC_RELATION_MISSING_OK=1
+SVC_ROLE_NOT_ASSIGNED_OK=1
+SVC_UNKNOWN_404_ERR=1
+SVC_FORBIDDEN_ERR=1
+RESULT: PASS
