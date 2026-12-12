@@ -129,7 +129,9 @@
 `DELETE /api/admin/merchants/:id/members/:uid`、`POST /api/admin/user-management/:id/mark-deleted` ——
 在改状态/解绑/停用之前先回收 IAM 功能角色 `repair_technician`（**只删该码**，`merchant_staff` 等保留）；
 回收失败 → `500` / `50000`「解除维修师能力失败，请稍后重试」且**零本地变更**（档案仍 `active`、成员行保留、
-账号不停用）。实现单点 `backend/handlers/technician_capability.go::revokeTechnicianCapability`；
+账号不停用）。IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判失败）：`user not found in organization`
+（该 org 无 active 关系：已解绑/已停用）与 `role not assigned to user`（能力本来就没分配）；其它 404 / 403 / 5xx 仍 `500`。
+实现单点 `backend/handlers/technician_capability.go::revokeTechnicianCapability`；
 运维口径与只读巡检见 `docs/ops/technician-capability.md`。
 
 **维修师选项端点（#3123，窄读）**：`GET /technician-options` —— 供 #2229 转派下拉使用，与档案管理权限解耦。
@@ -5920,8 +5922,9 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 回收后它可能仍含 `repair_technician`，直到下一次派生才收敛（#2647/#2657 单一 owner 口径；本地鉴权读
 JWT claims，不读该列）。
 回收失败 → `500` / `50000`「解除维修师能力失败，请稍后重试」，**不调用** `DeactivateUser`、`users.status`
-保持原值（失败方向落在「能力已撤、账号仍活」）。IAM 侧返回 404 `role not assigned to user`（本来就没分配）
-视为回收完成，不判失败（幂等）。
+保持原值（失败方向落在「能力已撤、账号仍活」）。IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，
+不判失败）：`user not found in organization`（该 org 无 active 关系：已解绑/已停用）与
+`role not assigned to user`（能力本来就没分配）；其它 404 / 403 / 5xx 仍 `500` 且**不调用** `DeactivateUser`。
 
 **权限**: `sys_perm.tenant_update`
 
@@ -8465,7 +8468,9 @@ zhangsan,张三,zhangsan@example.com,13800000000,朝阳网点,site_member
 **回收副作用（#3275）**：解绑商户关系**之前**先回收该用户在本商户 org 的 `repair_technician` 功能角色
 （业务开关 `technician_profiles.status` 置 `inactive`，`merchant_staff` 等其它能力保留）；回收失败 →
 `500` / `50000`「解除维修师能力失败，请稍后重试」且**未解绑、成员行保留**（零本地变更）。
-IAM 侧返回 404 `role not assigned to user`（本来就没分配）视为回收完成（幂等），不判失败。
+IAM 侧 404 的两类「前置缺失」均视为回收完成（幂等，不判失败）：`user not found in organization`
+（该 org 无 active 关系：已解绑/已停用）与 `role not assigned to user`（能力本来就没分配）；
+其它 404 / 403 / 5xx 仍 `500` 且**未解绑、成员行保留**。
 `users.role` 派生在本链路重算；`users.roles` 的唯一 owner 是 `services.DeriveRoles`，本条链路不写该列。
 
 **错误码**:
