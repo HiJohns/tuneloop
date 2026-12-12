@@ -29,10 +29,15 @@
 #       VER_DIR_MATCH / RDM_SCHEMA_VERSION_IS_MAX / MAN_CONTRACT_STEP_MATCH /
 #       MAN_CONTRACT_SHA_MATCH / DOWN_FILE_PRESENT / DESIGN_DOC_PRESENT /
 #       TEMPLATE_PRESENT / NEG_MIGRATION_TAMPER_DETECTED
+#       + 合同外负例（临时副本，非合同 token）：NEG_VER_DIR_MATCH /
+#         NEG_VER_DIR_TAMPER_DETECTED（VERSION 副本 1.0.131）
 #   r5  docs/evidence/3306/R5-preprod.txt
 #       预生产快照库只读 Applied Evidence + 业务验证 + 与清单记录一致性：
 #       REH_DB_SNAPSHOT / REH_SM_APPLIED / REH_SM_DIRTY / REH_SM_ROWS / REH_UNKNOWN /
 #       REH_ENUM_SUM_EQ_TOTAL / REH_ARTIFACT_SHA_MATCH / MAN_REHEARSAL_MATCH_LIVE
+#       + 合同外负例（临时清单副本 `sites` 总行数 9→8，非合同 token）：
+#         NEG_REAL_MANIFEST_MATCH_LIVE / NEG_TAMPERED_MANIFEST_MATCH_LIVE /
+#         NEG_TAMPERED_MANIFEST_DETECTED
 #
 # 约定（#3046）：
 #   * 首行 provenance（verify_lib_provenance），末行 `RESULT: PASS|FAIL`
@@ -105,6 +110,8 @@ run_r1() {
   printf 'GENERATED_AT_HEAD=%s\n' "$(git rev-parse HEAD)"
 
   local pos_log="$WORK/r1-positive.log" miss_log="$WORK/r1-neg-missing.log" legacy_log="$WORK/r1-neg-legacy.log"
+  # 负例路径一律用仓库相对路径：产物需跨节点可读（绝对临时路径只有本机存在）。
+  local work_rel="${WORK#"$REPO_ROOT"/}"
   local pos_rc miss_rc legacy_rc failed=0
 
   bash "$GATE" --base origin/main --head HEAD > "$pos_log" 2>&1
@@ -112,9 +119,9 @@ run_r1() {
   printf '# --- %s --base origin/main --head HEAD (exit=%s) ---\n' "$GATE" "$pos_rc"
   cat "$pos_log"
 
-  bash "$GATE" --base origin/main --head HEAD --manifest "$WORK/absent-manifest.md" > "$miss_log" 2>&1
+  bash "$GATE" --base origin/main --head HEAD --manifest "$work_rel/absent-manifest.md" > "$miss_log" 2>&1
   miss_rc=$?
-  printf '# --- negative: --manifest <absent> (exit=%s) ---\n' "$miss_rc"
+  printf '# --- negative: --manifest %s (exit=%s) ---\n' "$work_rel/absent-manifest.md" "$miss_rc"
   cat "$miss_log"
 
   python3 - "$CONTRACT" "$WORK/contract-legacy-false.yaml" <<'PY'
@@ -129,9 +136,9 @@ for change in data.get("data_changes") or []:
         change.setdefault("execution", {})["mode"] = "single"
 yaml.safe_dump(data, open(dst, "w", encoding="utf-8"), allow_unicode=True, sort_keys=False)
 PY
-  bash "$GATE" --base origin/main --head HEAD --contract "$WORK/contract-legacy-false.yaml" > "$legacy_log" 2>&1
+  bash "$GATE" --base origin/main --head HEAD --contract "$work_rel/contract-legacy-false.yaml" > "$legacy_log" 2>&1
   legacy_rc=$?
-  printf '# --- negative: legacy_schema_dml=false (exit=%s) ---\n' "$legacy_rc"
+  printf '# --- negative: legacy_schema_dml=false (%s, exit=%s) ---\n' "$work_rel/contract-legacy-false.yaml" "$legacy_rc"
   cat "$legacy_log"
 
   local dml_files unlisted result_pass miss_failed legacy_failed
@@ -637,6 +644,8 @@ run_r4() {
   printf 'GENERATED_AT_HEAD=%s\n' "$(git rev-parse HEAD)"
 
   local consistency_log="$WORK/r4-consistency.log" neg_log="$WORK/r4-negatives.log"
+  local neg_version_log="$WORK/r4-neg-version.log"
+  local work_rel="${WORK#"$REPO_ROOT"/}"
   local consistency_rc=0
 
   python3 - "$VERSION_FILE" "$CONTRACT" "$MANIFEST" "$DESIGN_DOC" "$TEMPLATE_MD" "$TEMPLATE_YAML" "$DOWN_FILE" <<'PY' > "$consistency_log" 2>&1
@@ -709,6 +718,21 @@ PY
   printf '# --- negative: tampered migration bytes ---\n'
   cat "$neg_log"
 
+  # 负例：临时 VERSION 副本改成 1.0.131 → 目录一致性判定必须为 0（不改真实 VERSION）
+  printf '1.0.131\n' > "$WORK/VERSION-tampered"
+  python3 - "$WORK/VERSION-tampered" "$CONTRACT" <<'PY' > "$neg_version_log" 2>&1
+import os
+import sys
+
+version_path, contract_path = sys.argv[1], sys.argv[2]
+version = open(version_path, encoding="utf-8").read().strip()
+release_dir = os.path.dirname(contract_path)
+print(f"TAMPERED_VERSION={version}")
+print(f"NEG_VER_DIR_MATCH={int(release_dir == f'docs/ops/releases/{version}' and os.path.isdir(release_dir))}")
+PY
+  printf '# --- negative: VERSION copy = 1.0.131 (%s/VERSION-tampered) ---\n' "$work_rel"
+  cat "$neg_version_log"
+
   local token failed=0
   if [ "$consistency_rc" != "0" ]; then
     echo "ERROR: consistency helper failed (rc=$consistency_rc)" >&2
@@ -723,6 +747,15 @@ PY
   done
   emit NEG_MIGRATION_TAMPER_DETECTED "$(tok "$neg_log" NEG_MIGRATION_TAMPER_DETECTED)"
   expect NEG_MIGRATION_TAMPER_DETECTED "$(tok "$neg_log" NEG_MIGRATION_TAMPER_DETECTED)" 1 || failed=1
+
+  local neg_ver_match neg_ver_detected
+  neg_ver_match="$(tok "$neg_version_log" NEG_VER_DIR_MATCH)"
+  neg_ver_detected=0
+  [ "$neg_ver_match" = "0" ] && neg_ver_detected=1
+  emit NEG_VER_DIR_MATCH "$neg_ver_match"
+  expect NEG_VER_DIR_MATCH "$neg_ver_match" 0 || failed=1
+  emit NEG_VER_DIR_TAMPER_DETECTED "$neg_ver_detected"
+  expect NEG_VER_DIR_TAMPER_DETECTED "$neg_ver_detected" 1 || failed=1
 
   return "$failed"
 }
@@ -771,13 +804,15 @@ REMOTE
   cat "$live_log"
   [ -s "$WORK/r5-live.err" ] && sed -n '1,20p' "$WORK/r5-live.err"
 
-  python3 - "$live_log" "$MANIFEST" "$DML_FILE" "$PREPROD_DB" "$WORK/r5-compare.log" <<'PY' > "$detail_log" 2>&1 || true
+  # 比较逻辑抽成可复用脚本：真实清单与篡改清单必须走完全相同的判定路径，
+  # 否则「清单 ↔ 活库一致性」只剩正向证据（审计 Bug 1）。
+  cat > "$WORK/r5-compare.py" <<'PY'
 import hashlib
 import re
 import subprocess
 import sys
 
-live_path, manifest_path, dml_file, snapshot_db, out_path = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+live_path, manifest_path, dml_file, snapshot_db, contract_path, out_path = sys.argv[1:7]
 
 rows = [line for line in open(live_path, encoding="utf-8").read().splitlines() if "|" in line]
 values = rows[-1].split("|") if rows else []
@@ -828,7 +863,7 @@ artifact_ok = 0
 contract_sha = ""
 try:
     import yaml
-    contract = yaml.safe_load(open("docs/ops/releases/1.0.130/data-migrations.yaml", encoding="utf-8"))
+    contract = yaml.safe_load(open(contract_path, encoding="utf-8"))
     contract_sha = str(contract["data_changes"][0]["artifact"]["sha256"])
 except Exception as exc:  # noqa: BLE001
     print(f"CONTRACT_ERROR={exc}")
@@ -872,10 +907,33 @@ with open(out_path, "w", encoding="utf-8") as handle:
     for key, value in tokens.items():
         handle.write(f"{key}={value}\n")
 PY
+  python3 "$WORK/r5-compare.py" "$live_log" "$MANIFEST" "$DML_FILE" "$PREPROD_DB" "$CONTRACT" "$compare_log" > "$detail_log" 2>&1 || true
   printf '# --- live vs contract vs manifest (diagnostics) ---\n'
   [ -s "$detail_log" ] && cat "$detail_log"
   printf '# --- contract tokens (r5) ---\n'
   [ -s "$compare_log" ] && cat "$compare_log"
+
+  # 负例：临时清单副本把 `| sites` 总行数 | 9 |` 改成 8 → 同一比较逻辑必须判 0。
+  # 只改临时副本（不写库、不改真实清单），用于证明「清单 ↔ 活库一致性」可判红。
+  local neg_compare_log="$WORK/r5-neg-tampered-compare.log" neg_detail_log="$WORK/r5-neg-tampered-detail.log"
+  local neg_manifest="$WORK/manifest-total-8.md"
+  python3 - "$MANIFEST" "$neg_manifest" <<'PY' > "$WORK/r5-neg-tamper.log" 2>&1
+import re
+import sys
+
+src, dst = sys.argv[1], sys.argv[2]
+text = open(src, encoding="utf-8").read()
+tampered, count = re.subn(
+    r"(\|\s*`?sites`?\s*总行数\s*\|\s*)[0-9]+(\s*\|)", r"\g<1>8\g<2>", text, count=1)
+if count != 1:
+    raise SystemExit("manifest `sites` total row not found (count=0)")
+open(dst, "w", encoding="utf-8").write(tampered)
+print(f"TAMPERED_TOTAL_ROW_REPLACEMENTS={count}")
+PY
+  python3 "$WORK/r5-compare.py" "$live_log" "$neg_manifest" "$DML_FILE" "$PREPROD_DB" "$CONTRACT" "$neg_compare_log" > "$neg_detail_log" 2>&1 || true
+  printf '# --- negative: tampered manifest (`sites` total row 9 -> 8, %s) ---\n' "${WORK#"$REPO_ROOT"/}/manifest-total-8.md"
+  [ -s "$WORK/r5-neg-tamper.log" ] && cat "$WORK/r5-neg-tamper.log"
+  [ -s "$neg_detail_log" ] && cat "$neg_detail_log"
 
   local token failed=0
   for pair in \
@@ -885,6 +943,20 @@ PY
     emit "$token" "$(tok "$compare_log" "$token")"
     expect "$token" "$(tok "$compare_log" "$token")" "${pair##*:}" || failed=1
   done
+
+  # 负例汇总用独立 token 名：`MAN_REHEARSAL_MATCH_LIVE=0` 若原样落进产物，
+  # 合同对账会把它当成正向 token 的取值（VALUE_MISMATCH），故改名记录。
+  local neg_real_match neg_neg_match neg_tamper_detected
+  neg_real_match="$(tok "$compare_log" MAN_REHEARSAL_MATCH_LIVE)"
+  neg_neg_match="$(tok "$neg_compare_log" MAN_REHEARSAL_MATCH_LIVE)"
+  neg_tamper_detected=0
+  [ "$neg_neg_match" = "0" ] && neg_tamper_detected=1
+  emit NEG_REAL_MANIFEST_MATCH_LIVE "$neg_real_match"
+  expect NEG_REAL_MANIFEST_MATCH_LIVE "$neg_real_match" 1 || failed=1
+  emit NEG_TAMPERED_MANIFEST_MATCH_LIVE "$neg_neg_match"
+  expect NEG_TAMPERED_MANIFEST_MATCH_LIVE "$neg_neg_match" 0 || failed=1
+  emit NEG_TAMPERED_MANIFEST_DETECTED "$neg_tamper_detected"
+  expect NEG_TAMPERED_MANIFEST_DETECTED "$neg_tamper_detected" 1 || failed=1
 
   [ "$live_rc" = "0" ] || failed=1
   return "$failed"
