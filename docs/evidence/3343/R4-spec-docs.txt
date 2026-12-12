@@ -1,0 +1,7 @@
+# build=1.0.5fb115e8102b # commit=5fb115e8102b449006412157c269479ec5a89062 # dirty=false
+# perm_spec_rel404_lines=1 api_summary_rel404_lines=1 api_disable_rel404_lines=1 api_member_rel404_lines=1
+PERM_SPEC_REL404=1
+API_SUMMARY_REL404=1
+API_DISABLE_REL404=1
+API_MEMBER_REL404=1
+RESULT: PASS

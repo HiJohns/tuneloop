@@ -40,6 +40,8 @@ make weapp-upload-prod VERSION=YYYYMMDD-HHMMSS_COMMITID APP_VERSION=1.0.<x> DESC
 # tuneloop（后端 + PC + H5）——make release 默认产出预生产包并自动部署到 pre！
 make release
 # 注意：make release 不含 weapp（见上方单独构建/上传）；后端 VERSION 用 VERSION 文件，前端版本自动取 git 短码。
+# 注意：make release 已内置 release-preflight 静态门禁；失败即中止打包与部署
+#       （非生产过渡期可 WARN_ONLY=1 make release 降级为 WARN，生产入口拒绝该降级）。
 
 # beaconiam（build + ui + 自动 scp 到 cadenza:/opt/flow）
 # #2708 前置校验：主线不得分叉（分叉时由 origin/main 构建会静默丢能力，如 select-org 回灌）
@@ -109,6 +111,11 @@ journalctl -u beaconiam --since "5 min ago" --no-pager | grep MIGRATION
 # Required Set 校验，不得通过重启服务触发数据回填。
 
 # 数据迁移静态门禁（有 DML 时必须有 YAML 合同 + Markdown 清单）
+# 发布入口已强制：`make release` / `make release-preflight` 的第一个动作就是它；
+# 下面两条命令是手工复核入口（规则见 #3305 / `docs/ops/release-data-migration.md` §9.5）。
+make release-preflight                                            # 非生产（RELEASE_ENV 默认 prerelease）
+make release-preflight RELEASE_ENV=production                     # 生产提升前（拒绝任何 warn-only）
+# 直调门禁（排障 / CI 用）：
 bash scripts/release-data-migration-check.sh --base origin/main --head HEAD \
   --contract docs/ops/releases/$(cat VERSION)/data-migrations.yaml
 ```
@@ -133,8 +140,9 @@ readlink /opt/tuneloop/apps/tuneloop/uploads           # → /opt/uploads
 - [ ] 本次 diff 含 `backend/database/migrations/*.up.sql` 的 DML（`INSERT/UPDATE/DELETE/TRUNCATE/MERGE`）或登记了 `data_changes` → 已填写
       `docs/ops/releases/<VERSION>/data-migration.md`（人工说明）与
       `data-migrations.yaml`（机器合同）（模板：`docs/ops/releases/_template/`，规则：`docs/ops/release-data-migration.md`）
-- [ ] 静态门禁 PASS：
-      `bash scripts/release-data-migration-check.sh --base origin/main --head HEAD --contract docs/ops/releases/$(cat VERSION)/data-migrations.yaml`
+- [ ] 静态门禁 PASS（**发布入口已强制**：`make release` / `make release-preflight` 的第一个前置，
+      失败即中止打包与部署；手工复核用 `make release-preflight`，生产提升前用
+      `make release-preflight RELEASE_ENV=production`）
       （`RESULT: PASS`；`WARN` 需在发布记录说明）
 - [ ] 合同已登记 Required Set / `data_changes`（含 checksum、`data_version`、verification、recovery、`consistency_strategy`）
 - [ ] 执行边界已声明：`backend/database/migrations` 内的 DML 必须 `legacy_schema_dml: true`（由 `m.Up()` 执行，不得再由 `migrate-data` 执行）；独立数据变更必须放在 `scripts/data-migrations/` 并走 `migrate-data`
@@ -143,7 +151,8 @@ readlink /opt/tuneloop/apps/tuneloop/uploads           # → /opt/uploads
 - [ ] Applied Evidence 已核对：`schema_embedded` 走 `schema_migrations` + 工件身份；独立步骤走 `data_migration_runs(status=applied)`；Required Set 按两者并集校验
 - [ ] 发布顺序已选：A（迁移先于新应用）或 B（兼容版本过渡）；fail-closed 表示不进入可服务状态（退出或 readiness 不通过）
 - [ ] `status`/`verification_status` 分离：执行成功但验证失败时 `status=applied`、`verification_status=failed`，不得重跑已成功 SQL
-- [ ] `--warn-only` 仅用于非生产试运行；正式生产发布不得使用（发布入口需机器拒绝）
+- [ ] `--warn-only` 仅用于非生产试运行；**生产入口机器拒绝**（`WARN_ONLY=1` / `--warn-only` +
+      `RELEASE_ENV=production` → `E_PRODUCTION_WARN_ONLY_REFUSED`，exit 2）
 - [ ] 启用门禁前已处理 main 历史债（补清单优先；allowlist 必须限定具体 migration）
 - [ ] 清单已填写「目标数据版本 / 当前数据版本 / 步进表」（每步 `data_version`、验证、回滚）
 - [ ] 链外 backfill（`--migrate-*` / `scripts/migrate.sh` / `reconcile-user-cache.sh --apply` 等）已在合同/清单列出，

@@ -426,8 +426,10 @@ func (h *TechnicianProfileHandler) SetStatus(c *gin.Context) {
 			return
 		}
 	}
-	// #3258 D-6：本地状态与 users.role/roles 镜像在同一事务内收敛，避免
-	// 「档案停用但仍派生为技师」的窗口（停用技师不得再被派单）。
+	// #3258 D-6 + #3343：本地状态与 `users.role` 派生在同一事务内收敛（`reconcileUserCache`），
+	// 避免「档案停用但仍派生为技师」的窗口（停用技师不得再被派单）。
+	// `users.roles` 的唯一 owner 是 `services.DeriveRoles`，本链路刻意不写该列，
+	// 它在下一次派生（登录/角色变更）时收敛（#2647/#2657）。
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&models.TechnicianProfile{}).Where("id = ?", p.ID).
 			Updates(map[string]interface{}{"status": body.Status, "updated_at": tx.NowFunc()}).Error; err != nil {

@@ -16,6 +16,11 @@
 - **对外字段（毛额/净额分列）**：`cash_refundable` = 租金可退 + 押金可退（毛额）；`payable_shortfall` = 租金缺口 + 押金不足的费用缺口（毛额）；`net_cash` = 两者之差（**执行口径**）；`TotalRefund` = 乐币面值 + 现金毛额。
 - **资金执行**：`net_cash > 0` 退款、`< 0` 补缴、`= 0` 直接 completed；`settlements.cash_refundable` 落**实际退款净额**，breakdown 同时保留 `cash_refundable_gross` / `payable_shortfall_gross` / `net_cash`。
 - **优惠券权威**：逐笔 `order_payment_records.coupon_discount`（`orders.coupon_discount` 仅 legacy 按段原价占比兜底）；`R_after_coupon = rentPayable − usedCoupon`，`usedCoupon = Σ Usage[i]/Days[i] × segmentCoupon[i]`。乐币只通过 `p_used` 进入公式，禁止用段模型 `Rate`/`discountedRent` 反推券额（会与 `p_used` 双重抵扣）。
+- **#3291 生产接线状态（2026-12-10）**：
+  1. **来源表**：待裁决定损争议 = `appeals(category='damage')` 且**未裁决**（`status NOT IN ('resolved','closed')`；覆盖 pending/appealing/reviewing/forwarded/open 及未来新增未裁决状态）JOIN `damage_reports`（`a.damage_report_id = dr.id`，兼容仅写 `a.object_id` 的历史行）ON `dr.lease_id = <order.id>`。维修申诉（`object_type=repair_request`）不参与租赁结算。**不得用白名单** `IN ('pending','appealing')`：`ReviewAppeal`/`ForwardAppeal`/`CreateAppeal`（`repair_admin.go`）会把申诉推进到 reviewing/forwarded/open，白名单会让争议被当成「无争议」而全额预扣。
+  2. **排除位置**：争议金额只从调用方喂给 `RefundSpecInput.OtherFeeCents` 的口径与 `computeSettlement` 的扣款侧排除，**不新增** `RefundSpecInput` 字段（该字段定义已是「本期无争议额外费用」）。
+  3. **两个定损口径**：`damage_fee_cents` = 定损全额（顾客被索赔/申辩的对象金额）；`damage_deducted` = **实际扣款**的定损额 = `damage_fee_cents − disputed_amount_cents`。前端「损坏扣款」行读后者，争议期因 0 而自动隐藏。
+  4. **挂起而非部分结算**：`settlement_hold` 由**争议状态**推导（有未裁决定损申诉即为 true，即使 `damage_amount` 为 NULL 使争议金额为 0 也一样）；争议期不建 `settlements` 行（`ConfirmSettlement` 409/40900、`StaffRefundOrder` 409/40900、`executeRefund` 返回 `ErrSettlementDisputePending`），申诉结案后一次结算——即 T24 的「补结算」在生产路径的映射（`settlements` 与订单 1:1，无版本列）。
 
 ---
 
@@ -174,7 +179,7 @@ deposit_policy=carry_over
 | # | 场景 | 期望要点 |
 |---|---|---|
 | T23 | 券 30000 分 + 乐币 900 点，28 天 | `R_after_coupon=250000`；**cap=750（按券后租金）**；`p_refund=150`；rent 现金实收 160000 vs 应付 175000 → **补缴 15000**；押金退 50000；**净现金 +35000**；守恒：35000+15000=300000−250000 ✓ |
-| T24 | 定损 300 分处于申诉 + 逾期 100 分 | 只扣 `undisputed=10000`；`disputed=30000` 挂起；押金退 `40000`；申诉结案后补结算 |
+| T24 | 定损 300 分处于申诉 + 逾期 100 分 | 只扣 `undisputed=10000`；`disputed=30000` 挂起；押金退 `40000`；申诉结案后补结算。**生产映射（#3291）**：`computeSettlement` 读 `appeals` 行做隔离，争议期 `settlement_hold=true` 且不落 `settlements` 行，申诉结案（`ResolveAppeal`）后一次结算 |
 | T25 | 首次结算 `failed_retryable` 后再发起 | 订单级唯一阻挡第二版本；必须先冲正/恢复同一 settlement |
 | T26 | 押金已被扣 30000 后再结算 | `rent_cash_paid_net` 从分配账本读取，不得因 `deposit_held` 变化而改变 |
 

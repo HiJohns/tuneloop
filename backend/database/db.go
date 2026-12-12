@@ -500,6 +500,10 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261211002, "data_migration_definitions", "", "数据迁移定义账本表（#3308）"},
 	{20261211002, "data_migration_runs", "", "数据迁移执行账本表（#3308）"},
 	{20261211002, "data_migration_batches", "", "数据迁移批次断点表（#3308）"},
+	// #3299：组织昵称（用户 × 租户）表。
+	// 版本按「创建日期 + 序号」取 20261212001：20261211001 已被 #3328 占用，
+	// 且必须严格大于 origin/develop 最大版本，否则已跑过高版本的库会跳过本迁移。
+	{20261212001, "tenant_user_profiles", "", "组织昵称表（#3299）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
@@ -768,6 +772,7 @@ var modelsToValidate = []interface{}{
 	&models.DataMigrationDefinition{}, // #3308: 数据迁移定义账本（20261211002 migration）
 	&models.DataMigrationRun{},        // #3308: 执行账本（双状态模型）
 	&models.DataMigrationBatch{},      // #3308: 批次断点（Phase 2 使用）
+	&models.TenantUserProfile{},       // #3299: 组织昵称（20261212001 migration）
 }
 
 // ModelsToValidateForTest 暴露启动校验清单（测试用，#2360 R4）。
