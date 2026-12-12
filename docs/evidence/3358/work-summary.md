@@ -6,7 +6,7 @@
 - build: 1.0.a297de3a27d2
 - commit: a297de3a27d2c6ca405433682d3618fd252d329a
 - dirty: false
-- gate: FAIL (pre-ready-3358.json @ 20261213-053159)
+- gate: PASS (pre-ready-3358.json @ 20261213-055640)
 - evidence rows: 6/6 PASS
 
 ### Evidence Contract
@@ -48,7 +48,7 @@
 - commit: a297de3a27d2c6ca405433682d3618fd252d329a
 - dirty: false
 - plan_sha256: 7d9da967c0301b52d374367b505144ff6b13f418cbd674230f53c2d1d9c07a4e
-- head: 4bf9ca875c764a4e8eba9cc2b1f936202fcdd696
+- head: 58bf2689ba6a34e05e28e7f7e440e8db9e317cff
 
 ### Conclusion
 
@@ -59,7 +59,7 @@ _Model: add 3-5 lines of conclusion / risk / open items here._
 - **结论（Rev 2 对齐）**：计划 Rev 2 冻结的 5 项口径已全部落地——R3 增加 D5 翻转台账断言计数（R3_FLIP_OLD_ASSERTIONS=0）、R4 改为「相对 claim base 增量 0 + 两侧总量冻结 + 守卫原始输出保留」、R5 以**同机 baseline 实测**为 BEFORE（R5_BEFORE_IS_SAME_HOST=1，166s → AFTER 166s）、R6 计数翻转台账 3 行与 #3363 回链并保持 AFTER/BEFORE 双向一致（篡改 AFTER 的负例被拒）。
 - **风险（已披露）**：backend/handlers/registration_address_3313_test.go 的存量夹具违规（Migrator 的 DropTable 调用）在 claim base 与 HEAD 两侧**同时存在**，本单按 D11 选项 A 只验收增量，收敛由 **#3363** 承担；夹具守卫的原始 VIOLATIONS=1 / RESULT: FAIL 原样保留在 R4 产物正文，产物末行仍是 RESULT: PASS（D12）。
 - **风险（已披露）**：TestLeaseFlow 三条旧断言按 handler 现语义翻转（pending → reserved、unavailable → rented、completed → returning），台账 F1–F3 与精确文本计数一起入库；旧断言从未真实执行，翻转不改变任何历史绿/红结论。
-- **成本（已接受）**：R5 按 D9/D13 使用 gate-run 的 --no-cache 实跑两次全量（HEAD + 同机 baseline），P5 因此无法复用 R5 缓存、会在 fix commit 上再跑一次全量（计划已登记为已接受成本）；同机前后时间（166s → 166s）在噪声范围内，**本单不承诺也不宣称墙钟下降**。
+- **成本（已接受）**：R5 按 D9/D13 使用 gate-run 的 --no-cache 实跑两次全量（HEAD + 同机 baseline），P5 因此无法复用 R5 缓存、在 fix commit 上重跑了一次全量（计划已登记为已接受成本，本轮 P5 以 --no-gate-cache 重跑并 PASS）；同机前后时间（166s → 166s）在噪声范围内，**本单不承诺也不宣称墙钟下降**。
 - **未决**：unit/integration 分层、并行化（-p 大于 1）与 all 墙钟下降仍属 #3357 / #3339 / #3340 口径；WARN:CHECK_UNKNOWN_TAG status:wip / WARN:CHECK_UNKNOWN_TAG size:L 与 WARN:CHECK_CAP dropped=13 已按原样登记（checks_applied 为 selector 实读的 5 个模块）。
 
 *Model: opencode-go/deepseek-v4.1-flash*

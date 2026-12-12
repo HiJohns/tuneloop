@@ -1,16 +1,16 @@
 {
   "issue": 3358,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3358/tmp/pre-ready-3358.4bHyHt/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3358/tmp/pre-ready-3358.j4U8Dh/plan.md",
   "plan_sha256": "7d9da967c0301b52d374367b505144ff6b13f418cbd674230f53c2d1d9c07a4e",
   "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
   "provenance": {
-    "build": "1.0.a20bdf1624a8",
-    "commit": "a20bdf1624a82326111ff7c595460c3c94719e0d",
+    "build": "1.0.a297de3a27d2",
+    "commit": "a297de3a27d2c6ca405433682d3618fd252d329a",
     "dirty": false
   },
   "summary": "docs/evidence/3358/work-summary.md",
-  "timestamp": "20261213-053159",
+  "timestamp": "20261213-055640",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: Migrator().DropTable gorm.Open t.Skip"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,13 +34,13 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "commit must equal the latest fix commit a297de3a27d2c6ca405433682d3618fd252d329a (got: a20bdf1624a82326111ff7c595460c3c94719e0d)"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 6 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "provenance mismatch build: artifact=1.0.c09d0d1984d3 evidence=1.0.a20bdf1624a8 (docs/evidence/3358/R6-retirement-doc.txt)"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (6 artifacts)"
     },
     {
       "id": "P18",
@@ -80,12 +80,12 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=295f40ff8add8a35bf962865881099ecb96adb73 trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22 static checks failed (static checks run first); source=none"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run command-source=gate.sh"
     },
     {
       "id": "P6",
@@ -119,8 +119,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "fetch failed: origin; INFRA-BLOCKED"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3358"
     }
   ]
 }
