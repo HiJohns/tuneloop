@@ -734,7 +734,7 @@ run_r5() {
   verify_lib_provenance "$ISSUE" || return 2
   printf 'GENERATED_AT_HEAD=%s\n' "$(git rev-parse HEAD)"
 
-  local live_log="$WORK/r5-live.log" compare_log="$WORK/r5-compare.log"
+  local live_log="$WORK/r5-live.log" compare_log="$WORK/r5-compare.log" detail_log="$WORK/r5-detail.log"
   local ssh_target="${VERIFY_3306_SSH_TARGET:-cadenza}"
   local live_rc=0
 
@@ -771,7 +771,7 @@ REMOTE
   cat "$live_log"
   [ -s "$WORK/r5-live.err" ] && sed -n '1,20p' "$WORK/r5-live.err"
 
-  python3 - "$live_log" "$MANIFEST" "$DML_FILE" "$PREPROD_DB" "$WORK/r5-compare.log" <<'PY' > "$compare_log" 2>&1 || true
+  python3 - "$live_log" "$MANIFEST" "$DML_FILE" "$PREPROD_DB" "$WORK/r5-compare.log" <<'PY' > "$detail_log" 2>&1 || true
 import hashlib
 import re
 import subprocess
@@ -872,9 +872,10 @@ with open(out_path, "w", encoding="utf-8") as handle:
     for key, value in tokens.items():
         handle.write(f"{key}={value}\n")
 PY
-  printf '# --- live vs contract vs manifest ---\n'
-  cat "$compare_log"
-  [ -s "$WORK/r5-compare.log" ] && cat "$WORK/r5-compare.log"
+  printf '# --- live vs contract vs manifest (diagnostics) ---\n'
+  [ -s "$detail_log" ] && cat "$detail_log"
+  printf '# --- contract tokens (r5) ---\n'
+  [ -s "$compare_log" ] && cat "$compare_log"
 
   local token failed=0
   for pair in \
