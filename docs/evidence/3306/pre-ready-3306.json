@@ -1,16 +1,16 @@
 {
   "issue": 3306,
   "overall": "PASS",
-  "plan": "docs/evidence/3306/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3306/tmp/pre-ready-3306.dpL3vD/plan.md",
   "plan_sha256": "cb5ed06d7dd98f1d1c3d47ee36ab5540b2c2d62e0e24a4b8100e541133e3b0a6",
-  "config_sha": "3e65f9e8a7a2c3c452c10ddaa441e20ea323a358",
+  "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
   "provenance": {
-    "build": "1.0.21b73883c31f",
-    "commit": "21b73883c31f7bcf731a2badc28d7f00a88e9f34",
+    "build": "1.0.aa2e9c854095",
+    "commit": "aa2e9c8540952f04549eb93c7f4cf5faa49ed407",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3306.md",
-  "timestamp": "20261212-133149",
+  "summary": "tmp/fix-summary-3306.md",
+  "timestamp": "20261213-021203",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=3e65f9e8a7a2c3c452c10ddaa441e20ea323a358"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=984e1977ac4af8b53eadb60700269cbf652014d3"
     },
     {
       "id": "P15",
@@ -64,8 +64,8 @@
     },
     {
       "id": "P19",
-      "status": "PASS",
-      "detail": "claim-time base 295f40f is an ancestor of HEAD"
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
     },
     {
       "id": "P20",
@@ -85,7 +85,7 @@
     {
       "id": "P5",
       "status": "N/A",
-      "detail": "sub-task: full gate belongs to the parent/batch gate"
+      "detail": "sub-task: full gate belongs to the parent/batch gate; source=none"
     },
     {
       "id": "P6",
@@ -115,7 +115,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3306; worktree guard: PASS isolated worktree=/home/coder/tmp/opencode/tuneloop/wt-3306"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3306; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3306"
     },
     {
       "id": "P13",
