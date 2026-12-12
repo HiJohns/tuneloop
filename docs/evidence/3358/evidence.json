@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "issue": 3358,
+  "build": "1.0.158cc9480eb3",
+  "commit": "158cc9480eb30aa684e2eac53021115b6cb34d19",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3358.sh r1 > docs/evidence/3358/R1-guard-selftest.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3358/R1-guard-selftest.txt"
+      ],
+      "assert": "exit 0；首行 provenance；自测与四种模式的退出码/标记计数；末行 `RESULT: PASS`",
+      "actual": "R1_SELFTEST_CASES=7 R1_SELFTEST_FAIL=0 R1_SELFTEST_EXIT=0 R1_GUARDED_EXIT=0 R1_UNGUARDED_EXIT=1 R1_UNGUARDED_MARKERS=1 R1_ALLOW_EXIT=0 R1_BASELINE_EXIT=0",
+      "expected": "`R1_SELFTEST_CASES=7`、`R1_SELFTEST_FAIL=0`、`R1_SELFTEST_EXIT=0`、`R1_GUARDED_EXIT=0`、`R1_UNGUARDED_EXIT=1`、`R1_UNGUARDED_MARKERS=1`、`R1_ALLOW_EXIT=0`、`R1_BASELINE_EXIT=0`",
+      "negative": "去掉 guarded 判定 → `R1_GUARDED_EXIT` 变 1、`R1_UNGUARDED_EXIT` 变 0；删掉 allow 分支 → `R1_ALLOW_EXIT` 变 1",
+      "negative_result": "负例已在自测内执行：unguarded 夹具 exit=1 且 VIOLATION 标记=1（R1_UNGUARDED_EXIT=1）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3358.sh r2 > docs/evidence/3358/R2-guard-scan.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3358/R2-guard-scan.txt"
+      ],
+      "assert": "exit 0；首行 provenance；claim-base 基线与 HEAD 的 skip 计数/分类/违规；末行 `RESULT: PASS`",
+      "actual": "R2_BASE_SKIP_TOTAL=34 R2_HEAD_SKIP_TOTAL=19 R2_HEAD_GUARDED=19 R2_HEAD_BASELINED=0 R2_HEAD_VIOLATIONS=0 R2_GUARD_EXIT=0",
+      "expected": "`R2_BASE_SKIP_TOTAL=34`、`R2_HEAD_SKIP_TOTAL=19`、`R2_HEAD_GUARDED=19`、`R2_HEAD_BASELINED=0`、`R2_HEAD_VIOLATIONS=0`、`R2_GUARD_EXIT=0`",
+      "negative": "保留任一无条件 skip → `R2_HEAD_VIOLATIONS` 非 0、`R2_GUARD_EXIT` 非 0；baseline 未清空 → `R2_HEAD_BASELINED` 非 0",
+      "negative_result": "负例未触发：HEAD 无违规 skip；base 34 → HEAD 19 的差额恰为退役/改写集合。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3358.sh r3 > docs/evidence/3358/R3-targeted-tests.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3358/R3-targeted-tests.txt"
+      ],
+      "assert": "exit 0；首行 provenance；12 个用例的 `--- PASS:`/`--- SKIP:`/`--- FAIL:` 计数；删除文件与占位 skip 计数；末行 `RESULT: PASS`",
+      "actual": "R3_PASS_COUNT=12 R3_SKIP_COUNT=0 R3_FAIL_COUNT=0 R3_RUN_EXIT=0 R3_DELETED_FILES=0 R3_PLACEHOLDER_SKIPS=0",
+      "expected": "`R3_PASS_COUNT=12`、`R3_SKIP_COUNT=0`、`R3_FAIL_COUNT=0`、`R3_RUN_EXIT=0`、`R3_DELETED_FILES=0`、`R3_PLACEHOLDER_SKIPS=0`",
+      "negative": "任一用例回退为 `t.Skip` → `R3_SKIP_COUNT` 非 0、`R3_PASS_COUNT` 小于 12；`hasRequiredTables` 未删 → `R3_PLACEHOLDER_SKIPS` 非 0",
+      "negative_result": "负例未触发：0 SKIP / 0 FAIL；两处占位 E2E 文件已不存在（R3_DELETED_FILES=0）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3358.sh r4 > docs/evidence/3358/R4-fixtures-compile.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3358/R4-fixtures-compile.txt"
+      ],
+      "assert": "exit 0；首行 provenance；夹具守卫 token、`go build ./...` 与全包编译冒烟退出码、`hasRequiredTables` 引用计数；末行 `RESULT: PASS`",
+      "actual": "R4_FIXTURE_VIOLATIONS=0 R4_FIXTURE_GRANDFATHER=7 R4_FIXTURE_EXIT=0 R4_BUILD_EXIT=0 R4_COMPILE_EXIT=0 R4_HAS_REQUIRED_TABLES=0",
+      "expected": "`R4_FIXTURE_VIOLATIONS=0`、`R4_FIXTURE_GRANDFATHER=7`、`R4_FIXTURE_EXIT=0`、`R4_BUILD_EXIT=0`、`R4_COMPILE_EXIT=0`、`R4_HAS_REQUIRED_TABLES=0`",
+      "negative": "新增局部 DDL/`gorm.Open` → `R4_FIXTURE_VIOLATIONS` 非 0；编译错误 → `R4_BUILD_EXIT` 非 0",
+      "negative_result": "负例未触发：相对 claim base 无新增 DDL/gorm.Open/TRUNCATE（delta=0）；建表死守卫引用=0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3358.sh r5 > docs/evidence/3358/R5-gate.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3358/R5-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；HEAD 与 `origin/develop` 两次 `gate-run.sh` 的结果存在性、失败集差分、新 panic 计数、前/后 wall clock；末行 `RESULT: PASS`",
+      "actual": "R5_NEW_FAILURES=0 R5_NEW_PANICS=0 R5_HEAD_RESULT_PRESENT=1 R5_BASELINE_RESULT_PRESENT=1",
+      "expected": "`R5_NEW_FAILURES=0`、`R5_NEW_PANICS=0`、`R5_HEAD_RESULT_PRESENT=1`、`R5_BASELINE_RESULT_PRESENT=1`、`R5_AFTER_SEC=<n>`、`R5_BEFORE_SEC=<n>`",
+      "negative": "删除非 skip 用例导致回归 → `R5_NEW_FAILURES` 非 0；baseline worktree 不可建 → `R5_BASELINE_RESULT_PRESENT` 变成 0 且 exit 非 0",
+      "negative_result": "负例未触发：HEAD 相对 baseline 无新增失败、无 panic，且两侧结果均落盘。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3358.sh r6 > docs/evidence/3358/R6-retirement-doc.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3358/R6-retirement-doc.txt"
+      ],
+      "assert": "exit 0；首行 provenance；文档 34 行分类/5 域/5 复现命令/三态计数/去重与 integration 标记/墙钟一致性/退役后用例数；末行 `RESULT: PASS`",
+      "actual": "R6_DOC_ROWS=34 R6_DOMAINS=5 R6_REPRO_CMDS=5 R6_RETIRE=10 R6_REWRITE=5 R6_KEEP=19 R6_DEDUP_METHOD=1 R6_INTEGRATION_DECISION=1 R6_BEFORE_SEC=925 R6_AFTER_SEC_MATCH=1 R6_TEST_FILES=424 R6_TESTS=1431",
+      "expected": "`R6_DOC_ROWS=34`、`R6_DOMAINS=5`、`R6_REPRO_CMDS=5`、`R6_RETIRE=10`、`R6_REWRITE=5`、`R6_KEEP=19`、`R6_DEDUP_METHOD=1`、`R6_INTEGRATION_DECISION=1`、`R6_BEFORE_SEC=925`、`R6_AFTER_SEC_MATCH=1`、`R6_TEST_FILES=424`、`R6_TESTS=1431`",
+      "negative": "文档漏域/漏行 → `R6_DOMAINS` 或 `R6_DOC_ROWS` 变小；AFTER 与 R5 不一致 → `R6_AFTER_SEC_MATCH` 变成 0；顺手新增一个 `func Test` → `R6_TESTS` 非 1431",
+      "negative_result": "负例未触发：34 行/5 域/5 复现命令齐全，AFTER 绑定 R5 实测值（无数字漂移）。",
+      "pass": true
+    }
+  ]
+}

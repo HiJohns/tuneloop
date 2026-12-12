@@ -1,0 +1,31 @@
+# build=1.0.158cc9480eb3 # commit=158cc9480eb30aa684e2eac53021115b6cb34d19 # dirty=false
+SCANNED=424
+GRANDFATHER=7
+R4_KNOWN_VIOLATION:ddl:handlers/registration_address_3313_test.go
+R4_FIXTURE_HEAD_GUARD_RC=1
+R4_FIXTURE_HEAD_VIOLATIONS=1
+R4_FIXTURE_BASE_VIOLATIONS=1
+R4_FIXTURE_DELTA=0
+ok  	tuneloop-backend	0.012s [no tests to run]
+ok  	tuneloop-backend/bindmsg	0.008s [no tests to run]
+ok  	tuneloop-backend/database	0.004s [no tests to run]
+ok  	tuneloop-backend/handlers	0.177s [no tests to run]
+ok  	tuneloop-backend/middleware	0.016s [no tests to run]
+ok  	tuneloop-backend/models	0.009s [no tests to run]
+ok  	tuneloop-backend/service	0.008s [no tests to run]
+ok  	tuneloop-backend/services	0.020s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.007s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.008s [no tests to run]
+ok  	tuneloop-backend/testutil	0.019s [no tests to run]
+R4_FIXTURE_VIOLATIONS=0
+R4_FIXTURE_GRANDFATHER=7
+R4_FIXTURE_EXIT=0
+R4_BUILD_EXIT=0
+R4_COMPILE_EXIT=0
+R4_HAS_REQUIRED_TABLES=0
+VERIFY_HIT=42
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
