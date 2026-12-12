@@ -1,16 +1,16 @@
 {
   "issue": 3363,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3363/tmp/pre-ready-3363.AJpxDj/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3363/tmp/pre-ready-3363.dJUFUj/plan.md",
   "plan_sha256": "f7cd34e24ef84052ecae8c1393d28deabfa02ec03a79e2df1f4316c9b1836577",
   "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
   "provenance": {
-    "build": "1.0.bcc4fd5c7c41",
-    "commit": "bcc4fd5c7c4135987a2726168c026d4c57547442",
+    "build": "1.0.00365fb8128d",
+    "commit": "00365fb8128de5e6523661780164ada37b8d292c",
     "dirty": false
   },
   "summary": "tmp/work-summary-3363.md",
-  "timestamp": "20261213-035317",
+  "timestamp": "20261213-042746",
   "checks": [
     {
       "id": "P1",
@@ -85,7 +85,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (b62b3356d1cf9a09aa2fe60358eb4ba2c60bf7a8); source head=cache baseline=run command-source=gate.sh"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (b62b3356d1cf9a09aa2fe60358eb4ba2c60bf7a8); source head=run baseline=cache command-source=gate.sh"
     },
     {
       "id": "P6",
