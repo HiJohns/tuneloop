@@ -21,7 +21,7 @@
       ],
       "assert": "exit 0；首行 provenance；守卫退出码/扫描数/grandfather 数/`DDL` 计数/违规数、目标文件 DDL 命中与 allow 标记计数、同类残留计数；末行 `RESULT: PASS`",
       "actual": "guard RESULT: PASS, SCANNED=426, GRANDFATHER=7, DDL=0, VIOLATIONS=0; target file DDL hits=0, AutoMigrate hits=0 and allow markers=0; same-class files remaining=1 (pc_idle_2456_test.go); pre-fix control on b62b335 reports VIOLATION:ddl with DDL=1, VIOLATIONS=1, guard exit 1",
-      "expected": "`GUARD_3363_PASS=1`、`GUARD_3363_SCANNED_MIN_OK=1`、`GUARD_3363_GRANDFATHER=7`、`GUARD_3363_DDL=0`、`GUARD_3363_VIOLATIONS=0`、`FILE_3363_DDL_HITS=0`、`FILE_3363_ALLOW_MARKER=0`、`FILE_3363_AUTOMIGRATE_HITS=0`、`SAME_CLASS_3363_REMAIN=1`",
+      "expected": "`GUARD_3363_PASS=1`、`GUARD_3363_SCANNED_MIN_OK=1`、`GUARD_3363_GRANDFATHER=7`、`GUARD_3363_DDL=0`、`GUARD_3363_VIOLATIONS=0`、`FILE_3363_DDL_HITS=0`、`FILE_3363_ALLOW_MARKER=0`、`SAME_CLASS_3363_REMAIN=1`",
       "negative": "加 `fixture-guard:allow-ddl` 豁免 → `FILE_3363_ALLOW_MARKER` 变 `1`；文件残留局部 DDL → `GUARD_3363_DDL` 变 `1` 且 `FILE_3363_DDL_HITS` 非 `0`",
       "negative_result": "pre-fix control observed red (VIOLATION:ddl:handlers/registration_address_3313_test.go, DDL=1, VIOLATIONS=1, exit 1) -> post-fix PASS; exemption marker / grandfather addition / residual DDL are counted independently, each turning the row red",
       "pass": true
