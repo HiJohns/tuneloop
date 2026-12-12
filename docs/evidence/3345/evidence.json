@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "issue": 3345,
+  "build": "1.0.3551eb4e6fc3",
+  "commit": "3551eb4e6fc3a9ee1de6ad0341e2d4514932a4bb",
+  "dirty": false,
+  "plan_sha256": "8c9384ad0a7dedc09b78ee2c2465de7de47ce9ea77dcc6c5016a6b81266d3608",
+  "tooling_commit": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
+  "fix_commits": [
+    "3551eb4e6fc3a9ee1de6ad0341e2d4514932a4bb"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3345.sh r1 > docs/evidence/3345/R1-wiring.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3345/R1-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；--dry-run 的 COMMAND 值；scripts/batch-gate.sh 的并行度字面量计数；gate.sh --print 的 -p 1；verify-3315.sh 的精确匹配字面量；verify-3315.sh r1 退出码；bash -n 退出码；文档机器块键；末行 RESULT: PASS",
+      "actual": "R1_DRYRUN_CMD_STREAM=1 R1_NO_NONUNIT_PARALLEL=1 R1_GATE_OWN_P1=1 R1_VERIFY3315_PIN_STREAM=1 R1_VERIFY3315_R1_EXIT=0 R1_BASH_SYNTAX=0 R1_DOC_MACHINE_KEY=1",
+      "expected": "R1_DRYRUN_CMD_STREAM=1、R1_NO_NONUNIT_PARALLEL=1、R1_GATE_OWN_P1=1、R1_VERIFY3315_PIN_STREAM=1、R1_VERIFY3315_R1_EXIT=0、R1_BASH_SYNTAX=0、R1_DOC_MACHINE_KEY=1",
+      "negative": "默认命令改回不带 --stream → R1_DRYRUN_CMD_STREAM 变 0；在 batch-gate.sh 里再写一次并行度 → R1_NO_NONUNIT_PARALLEL 变 0；verify-3315.sh 仍精确匹配非 stream 字面量 → R1_VERIFY3315_PIN_STREAM 变 0 且 R1_VERIFY3315_R1_EXIT 非 0；语法错误 → R1_BASH_SYNTAX 非 0",
+      "negative_result": "静态接线未回退（默认命令仍带 --stream、verify-3315.sh 仍精确匹配 stream）；红侧由 R2/R3 的修前对照实测：R2_LEGACY_FAIL_COUNT=0、R2_LEGACY_LOG_FAIL_LINES=0、R3_LEGACY_TOKENONLY_PASS=1、R3_LEGACY_BASELINE_UNAVAIL_PASS=1。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3345.sh r2 > docs/evidence/3345/R2-stream.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3345/R2-stream.txt"
+      ],
+      "assert": "exit 0；首行 provenance；夹具仓里真实 batch-gate.sh 默认命令的日志失败行计数与产物 FAIL_COUNT；修前版本同夹具的对应计数；末行 RESULT: PASS",
+      "actual": "R2_NEW_LOG_FAIL_LINES=2 R2_NEW_FAIL_COUNT=2 R2_LEGACY_LOG_FAIL_LINES=0 R2_LEGACY_FAIL_COUNT=0",
+      "expected": "R2_NEW_LOG_FAIL_LINES=2、R2_NEW_FAIL_COUNT=2、R2_LEGACY_LOG_FAIL_LINES=0、R2_LEGACY_FAIL_COUNT=0",
+      "negative": "去掉 --stream → R2_NEW_LOG_FAIL_LINES 与 R2_NEW_FAIL_COUNT 变 0（不是 2）；桩 gate 忽略 --stream → 同上",
+      "negative_result": "修前版本同夹具统计为 0：R2_LEGACY_LOG_FAIL_LINES=0、R2_LEGACY_FAIL_COUNT=0（失败行被 gate.sh 自吞），修后为 2/2。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3345.sh r3 > docs/evidence/3345/R3-verdict.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3345/R3-verdict.txt"
+      ],
+      "assert": "exit 0；首行 provenance；5 个修后场景与 2 个修前对照的退出码 / GATE PASS 标记 / 引用块 / 产物 token；修前版本对照；末行 RESULT: PASS",
+      "actual": "R3_TOKENONLY_EXIT_NONZERO=1 R3_TOKENONLY_PASS_MARKER=0 R3_TOKENONLY_REF_BLOCK=0 R3_TOKENONLY_NEW_FAILURES=0 R3_LEGACY_TOKENONLY_PASS=1 R3_BASELINE_UNAVAIL_EXIT_NONZERO=1 R3_LEGACY_BASELINE_UNAVAIL_PASS=1 R3_IDENTICAL_PASS=1 R3_IDENTICAL_REF_BLOCK=1 R3_IDENTICAL_BASELINE_FAILS=2 R3_NEWFAIL_EXIT_NONZERO=1 R3_NEWFAIL_COUNT=1 R3_GREEN_PASS=1 R3_GREEN_REF_BLOCK=1",
+      "expected": "R3_TOKENONLY_EXIT_NONZERO=1、R3_TOKENONLY_PASS_MARKER=0、R3_TOKENONLY_REF_BLOCK=0、R3_TOKENONLY_NEW_FAILURES=0、R3_LEGACY_TOKENONLY_PASS=1、R3_BASELINE_UNAVAIL_EXIT_NONZERO=1、R3_LEGACY_BASELINE_UNAVAIL_PASS=1、R3_IDENTICAL_PASS=1、R3_IDENTICAL_REF_BLOCK=1、R3_IDENTICAL_BASELINE_FAILS=2、R3_NEWFAIL_EXIT_NONZERO=1、R3_NEWFAIL_COUNT=1、R3_GREEN_PASS=1、R3_GREEN_REF_BLOCK=1",
+      "negative": "去掉 fail-closed 守卫（回到「NEW_FAILS 空即 PASS」）→ R3_TOKENONLY_EXIT_NONZERO 变 0、R3_TOKENONLY_PASS_MARKER 变 1、R3_TOKENONLY_REF_BLOCK 变 1；baseline 不可用仍 PASS → R3_BASELINE_UNAVAIL_EXIT_NONZERO 变 0；把 baseline 差分整体改成恒 PASS → R3_IDENTICAL_* 与 R3_NEWFAIL_* 冲突（R3_NEWFAIL_EXIT_NONZERO 变 0、R3_NEWFAIL_COUNT 变 0）；失败时仍打印引用块 → R3_TOKENONLY_REF_BLOCK 变 1",
+      "negative_result": "修前版本 token-only 与 baseline 不可用两例均 rc=0（R3_LEGACY_TOKENONLY_PASS=1、R3_LEGACY_BASELINE_UNAVAIL_PASS=1），即假绿可复现；修后同两例均非 0。",
+      "pass": true
+    }
+  ]
+}
