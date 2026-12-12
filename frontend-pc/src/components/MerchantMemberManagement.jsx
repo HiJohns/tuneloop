@@ -8,6 +8,8 @@ import InitialPasswordModal from './InitialPasswordModal'
 import { resolveCreateFeedback } from '../utils/createFeedback';
 import { pendingActivationNotice } from '../utils/deferredRoles';
 import FormConflictAlert from './FormConflictAlert';
+import InviteKindSelect from './InviteKindSelect';
+import { DEFAULT_INVITE_KIND, buildMerchantInvitePayload } from '../utils/inviteKind';
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict';
 import { transferCandidates, canRemoveMember, canTransferOwnership, transferConfirmText } from '../utils/merchantOwnership';
 import { userFacingErrorMessage } from '../services/apiError';
@@ -47,6 +49,8 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [adding, setAdding] = useState(false);
   const [selectedRole] = useState('merchant_admin'); // #2546：添加成员只能是 ADMIN；OWNER 只能通过转让获得
+  // #3276：跨租户账号只能发加入邀请，邀请身份由管理员显式选择（默认直属员工）。
+  const [inviteKind, setInviteKind] = useState(DEFAULT_INVITE_KIND);
   // #2373：密码模式（D1）——不再暴露「跳过邮箱验证」独立开关；密码模式即直接激活。
   const [autoGenerate, setAutoGenerate] = useState(true);
   const [forcePasswordChange, setForcePasswordChange] = useState(true);
@@ -216,6 +220,7 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
     setPasswordDraft('');
     setInitialPasswords([]);
     setPasswordModalOpen(false);
+    setInviteKind(DEFAULT_INVITE_KIND);
     pwdForm.resetFields();
   };
 
@@ -234,7 +239,10 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
         // #2428 D3：跨租户账号禁止 direct bind，改发加入邀请。
         if (existingUser.same_tenant === false) {
           const identifier = username.trim() || phone.trim() || email.trim()
-          const invite = await invitesApi.inviteToMerchant(merchantId, { identifier, kind: 'merchant_staff' })
+          const invite = await invitesApi.inviteToMerchant(
+            merchantId,
+            buildMerchantInvitePayload({ identifier, kind: inviteKind }),
+          )
           if (invite.code === 20100) {
             message.success('已发送加入邀请，待对方确认')
             setModalVisible(false)
@@ -567,7 +575,9 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
             <Alert
               type="info"
               message="绑定现有用户"
-              description="以下用户已在系统中注册，将直接绑定到本商户。"
+              description={existingUser.same_tenant === false
+                ? '该账号属于其他租户，无法直接绑定；将以所选身份发送「加入邀请」，对方接受后生效。'
+                : '以下用户已在系统中注册，将直接绑定到本商户。'}
               style={{ marginBottom: 16 }}
             />
             <div style={{ marginBottom: 24, padding: 12, background: '#fafafa', borderRadius: 6 }}>
@@ -576,6 +586,19 @@ const MerchantMemberManagement = ({ merchantId, onRefresh, businessRole }) => {
               <p><strong>邮箱：</strong>{existingUser.email || '-'}</p>
               <p><strong>手机：</strong>{existingUser.phone_masked || '-'}</p>
             </div>
+            {existingUser.same_tenant === false && (
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ marginBottom: 4, color: '#666' }}>邀请身份</div>
+                <InviteKindSelect
+                  value={inviteKind}
+                  onChange={setInviteKind}
+                  style={{ width: '100%' }}
+                />
+                <div style={{ marginTop: 4, fontSize: 12, color: '#999' }}>
+                  该账号属于其他租户，将以所选身份发送「加入邀请」（不会立即获得管理员权限）。
+                </div>
+              </div>
+            )}
             <Button type="link" onClick={switchToNew} style={{ padding: 0, marginBottom: 16 }}>
               改为新建用户
             </Button>

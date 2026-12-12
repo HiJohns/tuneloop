@@ -1,0 +1,8 @@
+# build=1.0.e2511881af7b # commit=e2511881af7b6473381dd7c42692ad2b29d09cc2 # dirty=false
+# permissions_revoke_section=1 fail_closed=1 ns_scope=1 member_revoke_lines=1 disable_revoke_lines=2
+PERM_HAS_REVOKE_SECTION=1
+PERM_HAS_FAIL_CLOSED=1
+PERM_HAS_NS_SCOPE=1
+API_HAS_MEMBER_REVOKE=1
+API_HAS_DISABLE_REVOKE=1
+RESULT: PASS

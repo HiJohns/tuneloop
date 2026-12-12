@@ -132,7 +132,7 @@ orders 新增（或独立 order_payscore 表）：
 
 | 位置 | 现状 | 改造 |
 |------|------|------|
-| `backend/handlers/deposit_waiver.go` | 同步判定：实名 + 学生 / 教师 + 内部信用分 + 担保人 + 推荐信 | 增加「支付分通道」作为**并列标准（OR）**；`EvaluateDepositWaiverEligibility` 不能只看本地分数 |
+| `backend/handlers/deposit_waiver.go` | 同步判定：实名 + 第二证件已审核 + 内部信用分 + 担保人（#3162：学生/教师维度与推荐信已退役） | 增加「支付分通道」作为**并列标准（OR）**；`EvaluateDepositWaiverEligibility` 不能只看本地分数 |
 | `backend/handlers/user_rental.go:274` | 下单前同步 gate，`deposit_waived=true` 直接押金置 0 | 支付分通道改为**两阶段**：先建单 + 建支付分订单，确认回调后再置免押 |
 | `backend/services/wechatpay/` | 已有 v3 签名、回调解密、JSAPI / Native / H5、退款 | 新增 `payscore.go`（创建 / 查询 / 完结 / 取消 / 修改 / 同步）+ 回调事件路由，复用 `signer.go` / `callback_crypto.go` |
 | `frontend-mobile/src/pages/Checkout.jsx` | 一个「免押金」复选框 | 改为渠道选择：内部免押 / 微信支付分免押；支付分需拉起确认页并轮询 / 查单 |

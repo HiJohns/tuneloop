@@ -27,6 +27,13 @@ func NewMerchantHandler() *MerchantHandler {
 	return &MerchantHandler{}
 }
 
+// createMerchantLocalWriteError 让事务内任一本地写失败映射回既有的 500/50000 文案，
+// 同时保证「非 2xx ⇒ 整个本地写单元回滚」（#3318）：`users` 管理员镜像与
+// `merchants` 插入必须整体提交或整体回滚，不得出现「已落库 + 报失败」。
+type createMerchantLocalWriteError struct{ message string }
+
+func (e *createMerchantLocalWriteError) Error() string { return e.message }
+
 // ListMerchants GET /api/merchants - List merchants (system_admin only)
 func (h *MerchantHandler) ListMerchants(c *gin.Context) {
 	merchants := make([]models.Merchant, 0)
@@ -407,15 +414,6 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 		log.Printf("[CreateMerchant] Warning: failed to create tenant record: %v", err)
 	}
 
-	result := db.Create(&merchant)
-	if result.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    50000,
-			"message": "Failed to create merchant: " + result.Error.Error(),
-		})
-		return
-	}
-
 	// Explicitly bind admin user to the new organization in IAM
 	// #2819 B1：bind 改用 *Detailed 拿到 `queued` 信号（pending 账号的绑定只入队，
 	// IAM 侧组织关系尚未建立，见 #2788 D2 同口径）。bind 失败仍只 WARN、不中断创建。
@@ -430,6 +428,61 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 		} else {
 			log.Printf("[CreateMerchant] Bound admin %s to org %s", adminIAMSub, iamOrgID)
 		}
+	}
+
+	// #3318：本地写单元是一个事务 —— `users` 管理员镜像（org_id/tenant_id/role/
+	// roles/status）与 `merchants` 插入必须整体提交或整体回滚。修复前 insert 先提交、
+	// 镜像写失败仍返回 5xx，于是「非 2xx」与「商户行已落库」同时成立，用户重试被
+	// 本地同名预检挡下（#2705 人工回执第 6 项 FAIL）。
+	// IAM bind / initSystemRoles / 角色模板分配都留在事务之外：外部系统不可回滚，
+	// 且 initSystemRoles 只 WARN，放进事务会在 Postgres 下把 WARN 变成 aborted。
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		// Update local user record with org_id, tenant_id and role.
+		// #2626 D1/D2：users.role / users.roles 只是 IAM 的派生镜像 —— 新建商户的
+		// 管理员在 IAM 侧是「merchant 级组织的 OWNER + merchant_admin 功能角色」，
+		// 必须经 DeriveRoles 统一派生后同时写主角色与多值镜像，禁止在此内联赋值。
+		if adminIAMSub != "" && iamOrgID != "" {
+			mirror := services.DeriveRoles(services.OrgLevelMerchant, services.IAMRoleOwner, []string{services.RoleMerchantAdmin})
+			// #2819 B4：本地 status 取 IAM 真值（邀请分支 IAM 返回 pending），
+			// bind 入队说明关系未建立 ⇒ 账号仍是 pending；直接激活路径保持 active。
+			localStatus := "active"
+			if adminIAMStatus != "" {
+				localStatus = adminIAMStatus
+			}
+			if bindQueued {
+				localStatus = "pending"
+			}
+			adminUpdates := map[string]interface{}{
+				"org_id":    iamOrgID,
+				"tenant_id": iamOrgID,
+				"role":      mirror.Primary,
+				"status":    localStatus,
+			}
+			// #2647 R7：map Update 绕过 serializer → users.roles 必须显式 ?::jsonb；
+			// 并且不得静默吞错（Round 2 失败项 3）：编码或写入失败都要让调用方看到。
+			if err := setUserRolesMirror(adminUpdates, mirror.All); err != nil {
+				log.Printf("[CreateMerchant] encode admin roles failed iam_sub=%s: %v", adminIAMSub, err)
+				return &createMerchantLocalWriteError{message: "failed to encode merchant admin roles: " + err.Error()}
+			}
+			if err := tx.Model(&models.User{}).Where("iam_sub = ?", adminIAMSub).Updates(adminUpdates).Error; err != nil {
+				log.Printf("[CreateMerchant] update merchant admin mirror failed iam_sub=%s: %v", adminIAMSub, err)
+				return &createMerchantLocalWriteError{message: "failed to persist merchant admin roles: " + err.Error()}
+			}
+		}
+		if err := tx.Create(&merchant).Error; err != nil {
+			return &createMerchantLocalWriteError{message: "Failed to create merchant: " + err.Error()}
+		}
+		return nil
+	}); err != nil {
+		var writeErr *createMerchantLocalWriteError
+		if !errors.As(err, &writeErr) {
+			writeErr = &createMerchantLocalWriteError{message: "Failed to create merchant: " + err.Error()}
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    50000,
+			"message": writeErr.message,
+		})
+		return
 	}
 
 	// Initialize system roles for the new tenant
@@ -488,41 +541,6 @@ func (h *MerchantHandler) CreateMerchant(c *gin.Context) {
 					"error": "failed to list role templates: " + err.Error(),
 				})
 			}
-		}
-	}
-
-	// Update local user record with org_id, tenant_id and role.
-	// #2626 D1/D2：users.role / users.roles 只是 IAM 的派生镜像 —— 新建商户的
-	// 管理员在 IAM 侧是「merchant 级组织的 OWNER + merchant_admin 功能角色」，
-	// 必须经 DeriveRoles 统一派生后同时写主角色与多值镜像，禁止在此内联赋值。
-	if adminIAMSub != "" && iamOrgID != "" {
-		mirror := services.DeriveRoles(services.OrgLevelMerchant, services.IAMRoleOwner, []string{services.RoleMerchantAdmin})
-		// #2819 B4：本地 status 取 IAM 真值（邀请分支 IAM 返回 pending），
-		// bind 入队说明关系未建立 ⇒ 账号仍是 pending；直接激活路径保持 active。
-		localStatus := "active"
-		if adminIAMStatus != "" {
-			localStatus = adminIAMStatus
-		}
-		if bindQueued {
-			localStatus = "pending"
-		}
-		adminUpdates := map[string]interface{}{
-			"org_id":    iamOrgID,
-			"tenant_id": iamOrgID,
-			"role":      mirror.Primary,
-			"status":    localStatus,
-		}
-		// #2647 R7：map Update 绕过 serializer → users.roles 必须显式 ?::jsonb；
-		// 并且不得静默吞错（Round 2 失败项 3）：编码或写入失败都要让调用方看到。
-		if err := setUserRolesMirror(adminUpdates, mirror.All); err != nil {
-			log.Printf("[CreateMerchant] encode admin roles failed iam_sub=%s: %v", adminIAMSub, err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to encode merchant admin roles: " + err.Error()})
-			return
-		}
-		if err := db.Model(&models.User{}).Where("iam_sub = ?", adminIAMSub).Updates(adminUpdates).Error; err != nil {
-			log.Printf("[CreateMerchant] update merchant admin mirror failed iam_sub=%s: %v", adminIAMSub, err)
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to persist merchant admin roles: " + err.Error()})
-			return
 		}
 	}
 

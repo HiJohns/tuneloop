@@ -1,0 +1,59 @@
+# Release data-migration contract (machine-readable).
+# Copy to docs/ops/releases/<VERSION>/data-migrations.yaml and fill.
+# Markdown companion: data-migration.md (human review/evidence).
+release: "<VERSION>"
+release_id: "release-<VERSION>"
+schema_version: 0
+
+required_data_migrations: []
+#  - step_name
+
+data_changes: []
+#  - name: step_name
+#    data_version: 1
+#    type: data                  # schema | data | recalc
+#    legacy_schema_dml: false    # true = DML lives in backend/database/migrations (m.Up)
+#    applied_evidence: data_migration_runs  # schema_embedded | data_migration_runs
+#    migration_version: 0        # required for schema_embedded (schema_migrations version)
+#    migration_file: scripts/data-migrations/step_name.sql
+#    execution:
+#      mode: single              # schema_embedded | single | batch (Phase 2)
+#      consistency_strategy: maintenance_window
+#      max_expected_rows: 10000  # required for single
+#      max_duration_seconds: 60
+#      lock_timeout_seconds: 5
+#      statement_timeout_seconds: 60
+#    artifact:
+#      path: scripts/data-migrations/step_name.sql
+#      sha256: "<artifact-sha256>"
+#    executor:
+#      version: "<VERSION>"
+#      digest: "<immutable-build-digest>"
+#    checksum: "<canonical-checksum>"
+#    depends_on: []
+#    compatibility:
+#      components:
+#        api:
+#          min_version: "<VERSION>"
+#          old_version_supported: false
+#        worker:
+#          min_version: "<VERSION>"
+#          old_version_supported: true
+#    verification:
+#      - id: invariant_name
+#        description: "<business invariant>"
+#        severity: blocking
+#        assertion:
+#          type: sql_scalar
+#          query: "SELECT COUNT(*) ..."
+#          expected: 0
+#    recovery:
+#      data_change_strategy: forward_fix   # forward_fix | reverse_sql
+#      compensation_required: true
+#      compensation_definition: "<SQL/step>"
+
+disaster_recovery:
+  required: true
+  method: pitr
+  rpo: "15m"
+  rto: "1h"

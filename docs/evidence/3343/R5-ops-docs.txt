@@ -1,0 +1,8 @@
+# build=1.0.5fb115e8102b # commit=5fb115e8102b449006412157c269479ec5a89062 # dirty=false
+# mirror_stale_lines=0 mirror_owner_lines=1 ops_rel404_lines=1 ident_rel404_lines=1 code_comment=1 write_statements=0
+OPS_MIRROR_SCOPE_OK=1
+OPS_REL404_CLAUSE=1
+IDENT_REL404_CLAUSE=1
+CODE_COMMENT_MIRROR_OK=1
+OPS_WRITE_STATEMENTS=0
+RESULT: PASS

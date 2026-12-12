@@ -5,7 +5,6 @@ import { View, Text, Image, Button, ScrollView, Input, Picker } from '@tarojs/co
 import { apiFetch, getToken, redirectToLogin, addressesApi, ordersApi, guarantorsApi, getCartKey , resolveErrorMessage } from '../services/api'
 import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus } from '../platform'
-import { fetchWaiverEligibility, waiverReasonText, showWaiverIneligible, downloadLetterTemplate, uploadLetterPhoto } from '../utils/depositWaiver'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
 import { CHECKOUT_SNAPSHOT_KEY, resolveCheckoutItems } from '../utils/checkoutSelection.mjs'
@@ -105,10 +104,6 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   // #2357（Owner 2026-11-15 改判）：差额押金在确认页用拉杆选择，需 2 位担保人。
   const [depositTierState, setDepositTierState] = useState('full')
   const depositWaived = depositTierState === 'reduced'
-  // #1867: deposit-free eligibility + recommendation letter
-  const [waiver, setWaiver] = useState(null)
-  const [letterUrl, setLetterUrl] = useState('')
-  const [letterUploading, setLetterUploading] = useState(false)
   const [guarantors, setGuarantors] = useState([])
   const [selectedGuarantorIds, setSelectedGuarantorIds] = useState([])
   const [showAddGuarantor, setShowAddGuarantor] = useState(false)
@@ -233,8 +228,6 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
       } catch {}
     }
     fetchUser()
-    // #1867: deposit-free eligibility gates the waiver toggle
-    fetchWaiverEligibility(env.apiBaseUrl).then(setWaiver)
   }, [])
 
   const totalRent = pricingV2 ? computeTieredRent(pricingV2, days, pricingV2.base_daily_rate || 0) : 0
@@ -267,24 +260,6 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     const next = rentDaysStepState(days, delta, CHECKOUT_DAYS_OPTIONS)
     setDays(next.days)
     setDaysInputText(next.text)
-  }
-
-  // #1867: pick + upload the signed recommendation letter photo (weapp picker)
-  const handleLetterUpload = () => {
-    Taro.chooseImage({
-      count: 1,
-      sizeType: ['compressed'],
-      sourceType: ['camera', 'album'],
-      success: async (res) => {
-        const path = res.tempFilePaths?.[0]
-        if (!path) return
-        setLetterUploading(true)
-        const r = await uploadLetterPhoto(env.apiBaseUrl, path)
-        setLetterUploading(false)
-        if (r.ok) setLetterUrl(r.url)
-        else dialog.alert(t("上传失败: {msg}", { msg: r.error }))
-      },
-    })
   }
 
   // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
@@ -833,10 +808,6 @@ function BatchCheckout({ nav }) {
   const [user, setUser] = useState(null)
 
   // #2352 Rev.2 D3: 档位在支付页自选，确认页不再有 depositWaived 语义。
-  // #1867: deposit-free eligibility + recommendation letter（仅历史订单兼容）
-  const [waiver, setWaiver] = useState(null)
-  const [letterUrl, setLetterUrl] = useState('')
-  const [letterUploading, setLetterUploading] = useState(false)
   const [guarantors, setGuarantors] = useState([])
   const [selectedGuarantorIds, setSelectedGuarantorIds] = useState([])
   const [showAddGuarantor, setShowAddGuarantor] = useState(false)
@@ -908,8 +879,6 @@ function BatchCheckout({ nav }) {
       } catch {}
     }
     fetchUser()
-    // #1867: deposit-free eligibility gates the waiver toggle
-    fetchWaiverEligibility(env.apiBaseUrl).then(setWaiver)
   }, [])
 
   const groups = useMemo(() => {
@@ -972,24 +941,6 @@ function BatchCheckout({ nav }) {
     }
     return total
   }, [groups])
-
-  // #1867: pick + upload the signed recommendation letter photo (weapp picker)
-  const handleLetterUpload = () => {
-    Taro.chooseImage({
-      count: 1,
-      sizeType: ['compressed'],
-      sourceType: ['camera', 'album'],
-      success: async (res) => {
-        const path = res.tempFilePaths?.[0]
-        if (!path) return
-        setLetterUploading(true)
-        const r = await uploadLetterPhoto(env.apiBaseUrl, path)
-        setLetterUploading(false)
-        if (r.ok) setLetterUrl(r.url)
-        else dialog.alert(t("上传失败: {msg}", { msg: r.error }))
-      },
-    })
-  }
 
   // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
   // 让用户直接复用该地址而不是重填/重复建单。

@@ -1,0 +1,14 @@
+frontend-mobile/src/pages/Cart.jsx
+frontend-mobile/scripts/page-smoke/cart-item-layout-3359.test.jsx
+frontend-mobile/scripts/page-smoke/cart-item-nav-2963.test.jsx
+scripts/verify-3359.sh
+docs/spec/ui/ui.md
+docs/evidence/3359/plan.md
+docs/evidence/3359/R1-render-layout.txt
+docs/evidence/3359/R2-weapp-artifact.txt
+docs/evidence/3359/R3-docs.txt
+docs/evidence/3359/R4-cart-regression.txt
+docs/evidence/3359/evidence.json
+docs/evidence/3359/changed-files.txt
+docs/evidence/3359/work-summary.md
+docs/evidence/3359/pre-ready-3359.json

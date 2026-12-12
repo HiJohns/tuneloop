@@ -35,6 +35,37 @@ cleanup_old_releases() {
 }
 
 
+# ---------------------------------------------------------------------------
+# 运行期目录属主保障（#2105 tmp / #3288 debug）
+# 部署以 root 执行、服务以 deploy 运行：不显式指定 -o/-g 时目录会落 root:root，
+# 服务侧 MkdirAll / 写文件被拒并静默丢数据（#2105 人脸视频 / beaconiam#489 确认邮件）。
+# 非递归：$TARGET_DIR 下 www/service/database 是指向 release 快照的 symlink，
+# `chown -R` 会改到 release 目录属主（禁止）。
+# 契约见 docs/ops/cadenza-deploy-runtime-dirs.md。
+# ---------------------------------------------------------------------------
+ensure_runtime_dirs() { # <target-dir> <service>
+    local target="${1:-}" service="${2:-}"
+    if [ -z "$target" ] || [ -z "$service" ]; then
+        echo "ERROR: ensure_runtime_dirs requires <target-dir> <service>"
+        return 1
+    fi
+    if [ ! -d "$target" ] || [ -L "$target" ]; then
+        echo "ERROR: runtime dir target is not a plain directory: $target"
+        return 1
+    fi
+    # 所有服务（既有 #2105 行为）
+    install -d -o deploy -g deploy -m 755 -- "$target/tmp"
+    case "$service" in
+        beaconiam|beaconiam-pre)
+            # #3288：应用目录本体 + 邮件调试落盘目录（beaconiam#489）
+            install -d -o deploy -g deploy -m 755 -- "$target"
+            install -d -o deploy -g deploy -m 755 -- "$target/debug"
+            ;;
+    esac
+    return 0
+}
+
+
 # Deploy a release zip (pre-prod or production)
 # Usage: ./deploy.sh <path/to/pkg.zip>
 #   OR set SEAFILE_DEPLOY=<download-url>
@@ -42,6 +73,20 @@ cleanup_old_releases() {
 APPS_BASE="${TUNELOOP_APPS_BASE:-/opt/tuneloop/apps}"
 FLOW_BASE="/opt/flow"
 UPLOADS_DIR="/opt/uploads"
+
+# 只做运行期目录属主保障（不换版本、不重启服务）：用于既有主机纠偏与本地测试。
+# 现场用法：sudo /opt/flow/deploy.sh --runtime-dirs-only /opt/tuneloop-pre/apps/beaconiam beaconiam
+if [ "${1:-}" = "--runtime-dirs-only" ]; then
+    TARGET_DIR="${2:-}"
+    SERVICE="${3:-}"
+    if [ -z "$TARGET_DIR" ] || [ -z "$SERVICE" ]; then
+        echo "Usage: $0 --runtime-dirs-only <target-dir> <service>"
+        exit 1
+    fi
+    ensure_runtime_dirs "$TARGET_DIR" "$SERVICE"
+    echo "OK: runtime dirs ensured under $TARGET_DIR (service=$SERVICE)"
+    exit 0
+fi
 
 if [ -n "${1:-}" ]; then
     ZIP_FILE="$1"
@@ -148,8 +193,8 @@ case "$SERVICE" in
         ;;
 esac
 
-# #2105: 运行目录属主保障（服务以 deploy 用户运行；曾因 root:root tmp/ 静默丢人脸视频）
-install -d -o deploy -g deploy -m 755 "$TARGET_DIR/tmp"
+# #2105/#3288: 运行期目录属主保障（tmp 全服务；beaconiam 另加应用目录本体 + debug）
+ensure_runtime_dirs "$TARGET_DIR" "$SERVICE"
 
 # #1929: 启动前守卫 —— unit 未配置 StartLimit 时提示热循环风险（仅 WARN，不阻断）
 if ! systemctl cat "$SYSTEMD_UNIT" 2>/dev/null | grep -q "StartLimitBurst"; then
