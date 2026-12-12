@@ -68,8 +68,8 @@ SELFTEST=0
 # 证据里判定；当前默认取 2（nproc 上限 2，实测见 docs/evidence/3340）。
 HANDLERS_SHARDS_DEFAULT="${GATE_HANDLERS_SHARDS_DEFAULT:-2}"
 # #3340 D10: 每 worker 内存下限由 R1 实测峰值派生
-# （max(300, ceil(SERIAL_PEAK_RSS_MB × 1.25 / 50) × 50)；R1：1348MB → 1700MB）。
-SHARD_MIN_MEM_MB="${GATE_SHARD_MIN_MEM_MB:-1700}"
+# （max(300, ceil(SERIAL_PEAK_RSS_MB × 1.25 / 50) × 50)；R1：453MB → 600MB）。
+SHARD_MIN_MEM_MB="${GATE_SHARD_MIN_MEM_MB:-600}"
 TEST_DIR="${GATE_TEST_DIR:-backend/handlers}"
 GO_BIN="${GO_BIN:-go}"
 HANDLERS_PKG="tuneloop-backend/handlers"
@@ -412,9 +412,9 @@ FAKE
   rc6=$?
   if [ "$rc6" != "0" ] && ! grep -qx 'HANDLERS_FAIL=0' "$out6"; then case_pass; else case_fail; fi
 
-  # 7) 内存 clamp：4 请求 / 4 核 / 1500MB（每 worker 下限远高于 1500/2）→ 1 片（--print，不执行）。
+  # 7) 内存 clamp：4 请求 / 4 核 / 1500MB（显式每 worker 下限 1200MB → cap=1）→ 1 片（--print，不执行）。
   local out7="$work/case7.log" rc7
-  GATE_HANDLERS_SHARDS=4 GATE_NPROC=4 GATE_MEM_AVAILABLE_MB=1500 \
+  GATE_HANDLERS_SHARDS=4 GATE_NPROC=4 GATE_MEM_AVAILABLE_MB=1500 GATE_SHARD_MIN_MEM_MB=1200 \
     GATE_TEST_DIR="$rel_tests" bash "$0" --print >"$out7" 2>"$work/case7.err"
   rc7=$?
   if [ "$rc7" = "0" ] && grep -qx 'HANDLERS_SHARDS=1' "$out7" \
