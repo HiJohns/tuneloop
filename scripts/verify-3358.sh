@@ -210,9 +210,11 @@ r5() {
     rm -f "$head_inner" "$base_inner" "$head_json" "$base_json"
   fi
 
+  # Wall clock must come from an actual run: a cache hit carries no duration
+  # and yields AFTER=0, so gate-run is invoked with --no-cache here.
   local head_rc=0
   bash "$GATE_RUN" --repo "$REPO_ROOT" --commit "$head_sha" \
-    --command "$GATE_CMD" --log "$head_inner" --output "$head_json" >/dev/null 2>&1 || head_rc=$?
+    --command "$GATE_CMD" --log "$head_inner" --output "$head_json" --no-cache >/dev/null 2>&1 || head_rc=$?
 
   base_wt="$REPO_ROOT/tmp/r5-baseline-wt-$ISSUE"
   rm -rf "$base_wt"
@@ -223,7 +225,7 @@ r5() {
   if [ "$wm_rc" = "0" ]; then
     base_rc=0
     bash "$GATE_RUN" --repo "$base_wt" --commit "$baseline_sha" \
-      --command "$GATE_CMD" --log "$base_inner" --output "$base_json" >/dev/null 2>&1 || base_rc=$?
+      --command "$GATE_CMD" --log "$base_inner" --output "$base_json" --no-cache >/dev/null 2>&1 || base_rc=$?
     git worktree remove --force "$base_wt" >/dev/null 2>&1 || true
   fi
 
