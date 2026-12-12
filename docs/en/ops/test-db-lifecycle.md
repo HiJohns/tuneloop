@@ -117,7 +117,7 @@ Failure sets are persisted under `docs/evidence/3340/raw/` (`serial-fails.txt`, 
 
 The default of `GATE_SHARD_MIN_MEM_MB` is no longer the fixed 1200; it derives from the measured R1 peak:
 
-- measure: wrap the serial full gate in `/usr/bin/time -v` and read `Maximum resident set size (kbytes)` → `SERIAL_PEAK_RSS_MB` (largest single process in the tree);
+- measure: warm the build cache first (`go build ./...` plus `go test -run '^$' ./...`), then wrap the serial full gate in `/usr/bin/time -v` and read `Maximum resident set size (kbytes)` → `SERIAL_PEAK_RSS_MB` (largest single process in the tree). The sharded path also builds before running shards, so warming avoids counting the cold-cache linker peak (~1.4GB) as a worker peak;
 - derive: `GATE_SHARD_MIN_MEM_MB = max(300, ceil(SERIAL_PEAK_RSS_MB × 1.25 / 50) × 50)`;
 - admission: sharded rounds wait for `MemAvailable ≥ N × GATE_SHARD_MIN_MEM_MB` (poll every 15s, cap `GATE_SHARD_MEM_WAIT_SEC`=900s); when still short they run anyway and record `MEM_AVAILABLE_MB` — **never downgrade to a single shard**;
 - correctness never depends on this heuristic: memory pressure surfaces as `SQLSTATE 57P01` / `panic` / new failures / clone errors, which are absolute red flags.

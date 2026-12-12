@@ -116,7 +116,7 @@ meta 戳（`_test_template_meta`）= 模型清单 hash + seed 指纹 + **迁移�
 
 `GATE_SHARD_MIN_MEM_MB` 的默认值不再固定为 1200，而由 R1 实测峰值派生：
 
-- 测量：串行全量 gate 用 `/usr/bin/time -v` 包裹，取 `Maximum resident set size (kbytes)` → `SERIAL_PEAK_RSS_MB`（进程树中单进程峰值）；
+- 测量：先预热编译（`go build ./...` + `go test -run '^$' ./...`），再用 `/usr/bin/time -v` 包裹串行全量 gate，取 `Maximum resident set size (kbytes)` → `SERIAL_PEAK_RSS_MB`（进程树中单进程峰值）。分片路径本身也是先 build 再跑分片，预热可避免把冷缓存的链接器峰值（~1.4GB）当成 worker 峰值；
 - 派生：`GATE_SHARD_MIN_MEM_MB = max(300, ceil(SERIAL_PEAK_RSS_MB × 1.25 / 50) × 50)`；
 - 准入：分片轮次等待 `MemAvailable ≥ N × GATE_SHARD_MIN_MEM_MB`（每 15s 轮询，上限 `GATE_SHARD_MEM_WAIT_SEC`=900s），超时仍不足则**继续运行**并记录 `MEM_AVAILABLE_MB`，**不降级为 1 分片充数**；
 - 正确性不依赖该启发式：内存压力会表现为 `SQLSTATE 57P01` / `panic` / 新失败 / 克隆错误，这些是绝对判红项。

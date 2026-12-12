@@ -5,8 +5,8 @@
 #
 # 用法：bash scripts/verify-3340.sh <r1|r2|r3|r4>
 #   r1  docs/evidence/3340/R1-serial-and-selftest.txt
-#       串行基线（before 侧）+ 失败集合落盘 + gate 离线自测（9 例）+ worker 命名
-#       （空/0/k）+ 每 worker 峰值 RSS 测量
+#       串行基线（before 侧，测温前先预热编译）+ 失败集合落盘 + gate 离线自测（9 例）
+#       + worker 命名（空/0/k）+ 每 worker 峰值 RSS 测量
 #   r2  docs/evidence/3340/R2-shard-round1.txt
 #       分片第 1 轮：独立 run 库、克隆无竞态、用例零丢失、失败集合差分、并发成立
 #   r3  docs/evidence/3340/R3-shard-round2.txt
@@ -194,8 +194,14 @@ derive_shard_min_mem() { # <peak_rss_mb>
 }
 
 # run_gate_serial LOGFILE OUT TIMEFILE
+# 计时前先预热编译（`go build ./...` + `go test -run '^$' ./...`）：分片路径本身也是
+# 先 build 再跑分片，若不预热，`/usr/bin/time` 的峰值会被**链接器**（冷缓存时 ~1.4GB）
+# 主导，而不是 worker 测试进程（~0.45GB），派生出的每 worker 内存下限会把 2 分片
+# 推到内存 clamp 边缘（实测 1800MB → R3 被 clamp 成串行）。
 run_gate_serial() {
   local log="$1" out="$2" tfile="$3"
+  heavy env bash -c 'cd backend && go build ./... && go test -run "^$" -count=1 ./... >/dev/null' \
+    >"$WORK/warmup.log" 2>&1 || true
   heavy /usr/bin/time -v -o "$tfile" env GATE_HANDLERS_SHARDS=1 \
     bash scripts/gate.sh --log "$log" >"$out" 2>"$WORK/gate-serial.err"
 }
