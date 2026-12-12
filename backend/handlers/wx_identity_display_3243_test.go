@@ -1,16 +1,19 @@
 package handlers
 
-// #3243：身份选择展示口径（label 组成 / 排序）的行为用例。
+// #3243 Phase 3：登录点选择展示口径（label / 排序 / 徽标 / 合并）的行为用例。
 //
-// 证据 token（scripts/verify-3243.sh r1/r2/r3）：
+// 口径（docs/evidence/3243/plan.md D1–D6）：登录时选择的是**登录点**，不是身份；
+// 一个组织关系 = 一个登录点，同组织多角色合并为徽标并集。
 //
-//	r1: LABEL_BASE=海淀店 / LABEL_COLLIDE_A=cadenza · 卡丹萨乐器 /
-//	    LABEL_COLLIDE_B=卡丹萨 · 卡丹萨乐器 / LABEL_FALLBACK=org12345 /
-//	    LABEL_UNIQUE=1 / PER_ACCOUNT_DUPLICATE=1 / RESPONSE_LABEL_UNIQUE=1 /
-//	    GLOBAL_RANKS=0,0,1,2
-//	r2: ORDER_RANKS=0,0,1,1,2 / CUSTOMER_LAST=1 / TECH_AFTER_STAFF=1 / ORDER_IDEMPOTENT=1
-//	r3: CONTEXT_COUNT=4 / CONTEXT_RANKS=0,0,1,2 / GLOBAL_RANKS=0,0,1,2 /
-//	    RESPONSE_LABEL_UNIQUE=1 / LABEL_FROM_ORG_NAME=1 / FIELDS_KEPT=1
+// 证据 token（scripts/verify-3243.sh r1/r2/r3/r4）：
+//
+//	r1: LBL_ORG_BASE_OK / LBL_PRIMARY_OVERRIDE / LBL_COLLISION_PAIR /
+//	    LBL_FALLBACK_OK / LBL_LEGACY_SITE / LBL_LEGACY_MERCHANT /
+//	    LBL_LEGACY_NOT_CUSTOMER / LBL_UNIQUE_OK
+//	r2: ORD_COUNT / ORD_RANKS_OK / ORD_CUSTOMER_LAST / ORD_IDEMPOTENT / ORD_TIE_USER
+//	r3: MRG_POINTS / MRG_BADGE_COUNT / MRG_ADMIN_IMPLIES / MRG_CUSTOMER_BADGE
+//	r4: PAY_CONTEXTS / PAY_RANKS_OK / PAY_BADGES / PAY_LABEL_ORG / PAY_FIELDS_KEPT /
+//	    PAY_LEGACY_NOT_CUSTOMER / PAY_CONTEXT_KEYS_KEPT
 
 import (
 	"encoding/json"
@@ -28,191 +31,219 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestWxIdentityLabel3243 覆盖 D1：基名 = IAM 组织名；同基名跨商户冲突升级为
-// 「商户名 · 基名」；全字段缺失回退 org_id 前 8 位。
-func TestWxIdentityLabel3243(t *testing.T) {
-	// 1) 唯一基名：org_name 优先（PC 主文本同源）。
-	base := wxIdentityLabelBase("海淀店", "卡丹萨乐器", "cadenza", "org-11111111")
-	require.Equal(t, "海淀店", base, "基名必须取 IAM 组织名")
-	t.Logf("LABEL_BASE=%s", base)
+func wxBool(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
+}
 
-	// 2) 同一响应内两条同名 org_name（跨商户）→ 升级为「商户名 · 基名」。
+// TestWxIdentityLabel3243 覆盖 D2：基名 = IAM 覆盖 label → org_name →
+// site_name → merchant_name → #<org_id:8>；同响应内基名冲突整体升级为
+// 「商户名 · 基名」；legacy 员工回退网点/商户基名且**永不**是「顾客」。
+func TestWxIdentityLabel3243(t *testing.T) {
+	// 1) 唯一基名：org_name 优先（与 PC 选择组织页主文本同源）。
+	base := wxIdentityLabelBase("", "海淀店", "卡丹萨乐器", "cadenza", "org-11111111")
+	require.Equal(t, "海淀店", base, "基名必须取 IAM 组织名")
+	t.Logf("LBL_ORG_BASE_OK=%d", wxBool(base == "海淀店"))
+
+	// 2) IAM 覆盖 label（primary → 「平台总部」）优先于 org_name。
+	override := wxIdentityLabelBase("平台总部", "平台总部组织", "", "cadenza", "org-hq")
+	require.Equal(t, "平台总部", override, "IAM 覆盖 label 必须优先")
+	t.Logf("LBL_PRIMARY_OVERRIDE=%d", wxBool(override == "平台总部"))
+
+	// 3) 同响应内两条同名 org_name（跨商户）→ 整体升级为「商户名 · 基名」。
 	entries := []wxIdentityEntry{
 		{Type: "org", OrgID: "org-aaaaaaaaaaaa", OrgName: "卡丹萨乐器", MerchantName: "cadenza", SiteName: "卡丹萨乐器"},
 		{Type: "org", OrgID: "org-bbbbbbbbbbbb", OrgName: "卡丹萨乐器", MerchantName: "卡丹萨", SiteName: "卡丹萨乐器"},
 	}
-	disambiguateWxIdentityLabels(entries)
-	require.Equal(t, "cadenza · 卡丹萨乐器", entries[0].Label, "LABEL_COLLIDE_A")
-	require.Equal(t, "卡丹萨 · 卡丹萨乐器", entries[1].Label, "LABEL_COLLIDE_B")
-	t.Logf("LABEL_COLLIDE_A=%s", entries[0].Label)
-	t.Logf("LABEL_COLLIDE_B=%s", entries[1].Label)
+	resp := []wxIdentityEntry{
+		entries[0],
+		entries[1],
+		{Type: "org", OrgID: "org-hd", OrgName: "海淀店", MerchantName: "cadenza", SiteName: "卡丹萨乐器"},
+		{Type: "org", OrgID: "org-hq", OrgName: "平台总部组织", IAMLabel: "平台总部", MerchantName: "cadenza"},
+		{Type: "org", OrgID: "org-xty", MerchantName: "卡丹萨", SiteName: "卡丹萨西铁营", Legacy: true},
+		{Type: "org", MerchantName: "cadenza", Legacy: true, AccountName: "员工小李"},
+		{Type: "customer", IAMLabel: "顾客"},
+	}
+	disambiguateWxIdentityLabels(resp)
+
+	require.Equal(t, "cadenza · 卡丹萨乐器", resp[0].Label, "LBL_COLLISION_A")
+	require.Equal(t, "卡丹萨 · 卡丹萨乐器", resp[1].Label, "LBL_COLLISION_B")
+	collisionPair := 0
+	for _, e := range resp[:2] {
+		if strings.Contains(e.Label, " · ") {
+			collisionPair++
+		}
+	}
+	require.Equal(t, 2, collisionPair, "LBL_COLLISION_PAIR：冲突组整体升级")
+	t.Logf("LBL_COLLISION_PAIR=%d", collisionPair)
 
 	// 消歧结果与输入顺序无关（同一集合不同顺序 → 同一组 label）。
 	reversed := []wxIdentityEntry{entries[1], entries[0]}
 	disambiguateWxIdentityLabels(reversed)
-	require.Equal(t, "卡丹萨 · 卡丹萨乐器", reversed[0].Label, "顺序无关：第二条仍为 B")
-	require.Equal(t, "cadenza · 卡丹萨乐器", reversed[1].Label, "顺序无关：第一条仍为 A")
+	require.Equal(t, "卡丹萨 · 卡丹萨乐器", reversed[0].Label, "顺序无关：第二条仍是 B")
+	require.Equal(t, "cadenza · 卡丹萨乐器", reversed[1].Label, "顺序无关：第一条仍是 A")
 
+	// 4) 全字段缺失 → org_id 前 8 位（不返回空串）。
+	fallback := wxIdentityLabelBase("", "", "", "", "org12345abcdef")
+	require.Equal(t, "org12345", fallback, "LBL_FALLBACK")
+	t.Logf("LBL_FALLBACK_OK=%d", wxBool(fallback == "org12345"))
+
+	// 5) legacy 员工：有 org_id → 网点基名；无 org_id → 商户基名；永不为「顾客」。
+	require.Equal(t, "卡丹萨西铁营", resp[4].Label, "LBL_LEGACY_SITE")
+	t.Logf("LBL_LEGACY_SITE=%d", wxBool(resp[4].Label == "卡丹萨西铁营"))
+	require.Equal(t, "cadenza", resp[5].Label, "LBL_LEGACY_MERCHANT")
+	t.Logf("LBL_LEGACY_MERCHANT=%d", wxBool(resp[5].Label == "cadenza"))
+	legacyNotCustomer := wxBool(resp[5].Label != "顾客" && resp[4].Label != "顾客")
+	require.Equal(t, 1, legacyNotCustomer, "LBL_LEGACY_NOT_CUSTOMER：legacy 员工不得被写成顾客")
+	t.Logf("LBL_LEGACY_NOT_CUSTOMER=%d", legacyNotCustomer)
+
+	// 6) 同响应内非顾客 label 互不相同（#2455 可辨识性不回归）。
+	seen := map[string]bool{}
 	unique := 1
-	if entries[0].Label == entries[1].Label {
-		unique = 0
+	for _, e := range resp {
+		if e.Type == "customer" {
+			continue
+		}
+		if seen[e.Label] {
+			unique = 0
+		}
+		seen[e.Label] = true
 	}
-	require.Equal(t, 1, unique, "LABEL_UNIQUE：同响应内 label 必须互不相同")
-	t.Logf("LABEL_UNIQUE=%d", unique)
-
-	// 3) 全字段缺失 → org_id 前 8 位（不返回空串）。
-	fallback := wxIdentityLabelBase("", "", "", "org12345abcdef")
-	require.Equal(t, "org12345", fallback, "LABEL_FALLBACK")
-	t.Logf("LABEL_FALLBACK=%s", fallback)
-
-	// 4) 作用域必须是整次响应（Round 1 审计 Bug 1）：同一 openid 绑定两个账户、
-	//    两个商户各有一个同名 org_name 的员工上下文时，用户看到的是平铺后的两行。
-	//    按账户各消歧一次（修复前的实现）→ 两条 label 都停在基名 → 页面出现两行
-	//    完全相同的身份（#2455 的可辨识保证在这条路径上回归）。
-	sharedA := wxIdentityAccountEntry{Account: 0, Entry: wxIdentityEntry{
-		Type: "org", OrgID: "org-aaaaaaaaaaaa", OrgName: "卡丹萨乐器",
-		MerchantName: "cadenza", SiteName: "卡丹萨乐器", Role: "site_admin",
-	}}
-	sharedB := wxIdentityAccountEntry{Account: 1, Entry: wxIdentityEntry{
-		Type: "org", OrgID: "org-bbbbbbbbbbbb", OrgName: "卡丹萨乐器",
-		MerchantName: "卡丹萨", SiteName: "卡丹萨乐器", Role: "site_admin",
-	}}
-
-	perAccountA := []wxIdentityEntry{sharedA.Entry}
-	perAccountB := []wxIdentityEntry{sharedB.Entry}
-	disambiguateWxIdentityLabels(perAccountA)
-	disambiguateWxIdentityLabels(perAccountB)
-	perAccountDuplicate := 0
-	if perAccountA[0].Label == perAccountB[0].Label {
-		perAccountDuplicate = 1
-	}
-	require.Equal(t, 1, perAccountDuplicate, "PER_ACCOUNT_DUPLICATE：按账户消歧必然重名（修复前行为）")
-	t.Logf("PER_ACCOUNT_DUPLICATE=%d", perAccountDuplicate)
-
-	finalized := finalizeWxIdentityResponse([]wxIdentityAccountEntry{sharedA, sharedB})
-	responseUnique := 0
-	if finalized[0].Entry.Label != finalized[1].Entry.Label {
-		responseUnique = 1
-	}
-	require.Equal(t, 1, responseUnique, "RESPONSE_LABEL_UNIQUE：响应级消歧后同响应内不得重名")
-	require.Equal(t, "cadenza · 卡丹萨乐器", finalized[0].Entry.Label, "响应级消歧沿用 D1 升级序")
-	require.Equal(t, "卡丹萨 · 卡丹萨乐器", finalized[1].Entry.Label, "响应级消歧沿用 D1 升级序")
-	t.Logf("RESPONSE_LABEL_UNIQUE=%d", responseUnique)
-
-	// 5) 响应级排序：2 个账户各 1 条员工上下文 + 1 个账户内混合 rank（维修师 + 顾客）。
-	//    平铺后的 rank 序列必须是 0,0,1,2——「每账户各自排好」不足以保证用户看到的顺序。
-	responseOrder := []wxIdentityAccountEntry{
-		{Account: 0, Entry: wxIdentityEntry{Type: "org", OrgID: "org-aaaaaaaaaaaa", OrgName: "卡丹萨乐器", MerchantName: "cadenza", Role: "site_member"}},
-		{Account: 1, Entry: wxIdentityEntry{Type: "org", OrgID: "org-bbbbbbbbbbbb", OrgName: "卡丹萨乐器", MerchantName: "卡丹萨", Role: "site_member"}},
-		{Account: 2, Entry: wxIdentityEntry{Type: "org", OrgID: "org-cccccccccccc", OrgName: "维修部", Role: "repair_technician"}},
-		{Account: 2, Entry: wxIdentityEntry{Type: "customer", Label: "顾客"}},
-	}
-	ordered := finalizeWxIdentityResponse(responseOrder)
-	globalRanks := make([]string, 0, len(ordered))
-	globalAccounts := make([]string, 0, len(ordered))
-	for _, it := range ordered {
-		globalRanks = append(globalRanks, string(rune('0'+wxIdentityRank(it.Entry.Type, it.Entry.Role, it.Entry.FunctionalRoles))))
-		globalAccounts = append(globalAccounts, string(rune('0'+it.Account)))
-	}
-	require.Equal(t, "0,0,1,2", strings.Join(globalRanks, ","), "GLOBAL_RANKS：响应级平铺后的 rank 序列")
-	t.Logf("GLOBAL_RANKS=%s", strings.Join(globalRanks, ","))
-	t.Logf("GLOBAL_ACCOUNT_SEQ=%s", strings.Join(globalAccounts, ","))
+	require.Equal(t, 1, unique, "LBL_UNIQUE_OK：同响应内非顾客 label 必须互不相同")
+	t.Logf("LBL_UNIQUE_OK=%d", unique)
 }
 
-// TestWxIdentityOrder3243 覆盖 D2：员工 0 → 维修师 1 → 顾客 2；组内 label 字节序；
-// 排序幂等（同一输入两次结果一致）。
+// TestWxIdentityOrder3243 覆盖 D3：rank 组织 0 / 顾客 1；三级全序
+// （rank → label → user_id）；幂等（同一输入两次、逆序输入结果一致）。
 func TestWxIdentityOrder3243(t *testing.T) {
 	build := func() []wxIdentityEntry {
 		return []wxIdentityEntry{
-			// 故意打乱输入顺序。
-			{Type: "org", OrgID: "merchant-org-1", OrgName: "卡丹萨", Role: "repair_technician"},
-			{Type: "org", OrgID: "site-org-2", OrgName: "西铁营", Role: "site_member"},
-			{Type: "customer", Label: "顾客"},
-			{Type: "org", OrgID: "tech-org-1", OrgName: "维修部", Role: "repair_technician"},
-			{Type: "org", OrgID: "site-org-1", OrgName: "海淀店", Role: "ADMIN"},
+			// 故意打乱输入顺序：顾客在前、组织乱序。
+			{Type: "customer", UserID: "user-b", IAMLabel: "顾客"},
+			{Type: "org", UserID: "user-1", OrgID: "org-b", OrgName: "Bravo"},
+			{Type: "customer", UserID: "user-a", IAMLabel: "顾客"},
+			{Type: "org", UserID: "user-1", OrgID: "org-a", OrgName: "Alpha"},
+			{Type: "org", UserID: "user-1", OrgID: "org-c", OrgName: "Charlie"},
 		}
 	}
-	rendered := func(entries []wxIdentityEntry) (string, []int) {
+	sortFinal := func(entries []wxIdentityEntry) []wxIdentityEntry {
 		disambiguateWxIdentityLabels(entries)
 		sortWxIdentityContexts(entries)
-		ranks := make([]int, 0, len(entries))
-		labels := make([]string, 0, len(entries))
-		for _, e := range entries {
-			ranks = append(ranks, wxIdentityRank(e.Type, e.Role, e.FunctionalRoles))
-			labels = append(labels, e.Label)
-		}
-		return strings.Join(labels, "|"), ranks
+		return entries
 	}
-	joinRanks := func(ranks []int) string {
-		parts := make([]string, 0, len(ranks))
-		for _, r := range ranks {
-			parts = append(parts, string(rune('0'+r)))
+	signature := func(entries []wxIdentityEntry) (string, string) {
+		labels := make([]string, 0, len(entries))
+		users := make([]string, 0, len(entries))
+		for _, e := range entries {
+			labels = append(labels, e.Label)
+			users = append(users, e.UserID)
+		}
+		return strings.Join(labels, "|"), strings.Join(users, "|")
+	}
+	rankSeq := func(entries []wxIdentityEntry) string {
+		parts := make([]string, 0, len(entries))
+		for _, e := range entries {
+			parts = append(parts, string(rune('0'+wxIdentityRank(e.Type))))
 		}
 		return strings.Join(parts, ",")
 	}
 
-	labels, ranks := rendered(build())
-	orderRanks := joinRanks(ranks)
-	require.Equal(t, "0,0,1,1,2", orderRanks, "ORDER_RANKS")
-	t.Logf("ORDER_RANKS=%s", orderRanks)
+	ordered := sortFinal(build())
+	require.Len(t, ordered, 5)
+	t.Logf("ORD_COUNT=%d", len(ordered))
 
-	customerLast := 0
-	if ranks[len(ranks)-1] == 2 {
-		customerLast = 1
-	}
-	require.Equal(t, 1, customerLast, "CUSTOMER_LAST")
-	t.Logf("CUSTOMER_LAST=%d", customerLast)
+	ranks := rankSeq(ordered)
+	require.Equal(t, "0,0,0,1,1", ranks, "ORD_RANKS_OK")
+	t.Logf("ORD_RANKS_OK=%d", wxBool(ranks == "0,0,0,1,1"))
 
-	// 维修师排在所有员工之后（第一个 rank=1 的位置 > 最后一个 rank=0 的位置）。
-	lastStaff, firstTech := -1, -1
-	for i, r := range ranks {
-		if r == 0 {
-			lastStaff = i
-		}
-		if r == 1 && firstTech < 0 {
-			firstTech = i
-		}
-	}
-	techAfterStaff := 0
-	if firstTech > lastStaff && firstTech >= 0 {
-		techAfterStaff = 1
-	}
-	require.Equal(t, 1, techAfterStaff, "TECH_AFTER_STAFF")
-	t.Logf("TECH_AFTER_STAFF=%d", techAfterStaff)
+	customerLast := ordered[len(ordered)-1].Type == "customer"
+	require.True(t, customerLast, "ORD_CUSTOMER_LAST：顾客恒在最后")
+	t.Logf("ORD_CUSTOMER_LAST=%d", wxBool(customerLast))
 
-	// 幂等：同一输入再次排序不得改变 label 序列。
+	// 幂等：同一输入再排一次，以及逆序输入，结果一致。
+	labels1, users1 := signature(ordered)
 	again := build()
 	disambiguateWxIdentityLabels(again)
 	sortWxIdentityContexts(again)
 	sortWxIdentityContexts(again)
-	idempotent := 1
-	rebuilt := make([]string, 0, len(again))
-	for _, e := range again {
-		rebuilt = append(rebuilt, e.Label)
-	}
-	if strings.Join(rebuilt, "|") != labels {
-		idempotent = 0
-	}
-	require.Equal(t, 1, idempotent, "ORDER_IDEMPOTENT")
-	t.Logf("ORDER_IDEMPOTENT=%d", idempotent)
+	labels2, users2 := signature(again)
 
-	// 负例语义：维修师不得被并进员工组（rank 1 必须存在且排在 rank 0 之后）。
-	require.NotEqual(t, 0, ranks[firstTech], "维修师 rank 必须为 1")
+	reversed := make([]wxIdentityEntry, 0, 5)
+	for i := len(build()) - 1; i >= 0; i-- {
+		reversed = append(reversed, build()[i])
+	}
+	disambiguateWxIdentityLabels(reversed)
+	sortWxIdentityContexts(reversed)
+	labels3, users3 := signature(reversed)
+
+	idempotent := labels1 == labels2 && labels1 == labels3 && users1 == users2 && users1 == users3
+	require.True(t, idempotent, "ORD_IDEMPOTENT：重复排序 / 逆序输入必须得到同一序列")
+	t.Logf("ORD_IDEMPOTENT=%d", wxBool(idempotent))
+
+	// 同名顾客按 user_id 稳定（三级全序的第三级）。
+	tieUser := strings.Join([]string{ordered[3].UserID, ordered[4].UserID}, ",") == "user-a,user-b"
+	require.True(t, tieUser, "ORD_TIE_USER：同名顾客按 user_id 升序")
+	t.Logf("ORD_TIE_USER=%d", wxBool(tieUser))
 }
 
-// TestWxAccountsIdentityPayload3243 覆盖 R3：端点响应的身份序列 = 员工 → 维修师 →
-// 顾客，label 基名来自 IAM org_name（冲突才加商户前缀），展示字段全部保留。
-//
-// 关键场景（#3243 Round 1 审计 Bug 1）：**多个账户**（同一 openid 绑定多个用户）
-// 各带 1 条员工上下文、且两个商户的 org_name 同名。消歧与排序必须按整次响应执行，
-// 否则平铺后会出现两行相同 label（#2455 回归）与乱序。
-func TestWxAccountsIdentityPayload3243(t *testing.T) {
+// TestWxIdentityMergeBadges3243 覆盖 D1/D4：同账户同 org_id 的多条关系合并为
+// 一个登录点，徽标取并集；site_admin 隐含 site_member；顾客徽标为「顾客」。
+func TestWxIdentityMergeBadges3243(t *testing.T) {
+	entries := []wxIdentityEntry{
+		{
+			Account: 0, UserID: "user-1", Type: "org", OrgID: "org-shared", OrgName: "新街口店",
+			Role: "ADMIN", RoleCodes: normalizeWxIdentityRoleCodes("ADMIN", nil),
+		},
+		{
+			Account: 0, UserID: "user-1", Type: "org", OrgID: "org-shared", OrgName: "新街口店",
+			Role: "STAFF", FunctionalRoles: []string{"repair_technician"},
+			RoleCodes: normalizeWxIdentityRoleCodes("STAFF", []string{"repair_technician"}),
+		},
+		{Account: 0, UserID: "user-1", Type: "customer", IAMLabel: "顾客", RoleCodes: normalizeWxIdentityRoleCodes("USER", nil)},
+	}
+
+	final := finalizeWxIdentityResponse(entries)
+
+	points := make([]wxIdentityEntry, 0, len(final))
+	for _, e := range final {
+		if e.Type != "customer" {
+			points = append(points, e)
+		}
+	}
+	require.Len(t, points, 1, "MRG_POINTS：同组织多角色恰一条登录点")
+	t.Logf("MRG_POINTS=%d", len(points))
+
+	badges := points[0].RoleBadges
+	require.Len(t, badges, 2, "MRG_BADGE_COUNT：网点管理员 + 维修师傅")
+	require.Equal(t, "网点管理员 · 维修师傅", strings.Join(badges, " · "))
+	t.Logf("MRG_BADGE_COUNT=%d", len(badges))
+
+	implies := wxBool(!strings.Contains(strings.Join(badges, " · "), "员工"))
+	require.Equal(t, 1, implies, "MRG_ADMIN_IMPLIES：site_admin 隐含 site_member，不并列「员工」")
+	t.Logf("MRG_ADMIN_IMPLIES=%d", implies)
+
+	customerBadges := []string{}
+	for _, e := range final {
+		if e.Type == "customer" {
+			customerBadges = e.RoleBadges
+		}
+	}
+	require.Equal(t, []string{"顾客"}, customerBadges, "MRG_CUSTOMER_BADGE")
+	t.Logf("MRG_CUSTOMER_BADGE=%d", wxBool(len(customerBadges) == 1 && customerBadges[0] == "顾客"))
+}
+
+// TestWxAccountsLoginPointsPayload3243 覆盖 R4：`GET /api/auth/wx-accounts`
+// 的登录点契约 —— 每账户 contexts 按 D3 排好、每条带 rank / role_badges、
+// label 基名来自 IAM org_name、展示字段保留、legacy 员工不再是「顾客」。
+func TestWxAccountsLoginPointsPayload3243(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
 	tenantCadenza, tenantKadansa := uuid.NewString(), uuid.NewString()
 	orgSharedCadenza := uuid.NewString() // 同名 org_name「卡丹萨乐器」，商户 cadenza
 	orgSharedKadansa := uuid.NewString() // 同名 org_name「卡丹萨乐器」，商户 卡丹萨
-	orgTechnician := uuid.NewString()    // org_name「维修部」，无冲突
+	orgHaidian := uuid.NewString()       // 账户 B 的独立组织，不与 A 撞名
 
 	require.NoError(t, db.Create(&models.Merchant{
 		ID: uuid.NewString(), Code: testfixtures.UniqueCode("L3243"), TenantID: tenantCadenza,
@@ -227,35 +258,34 @@ func TestWxAccountsIdentityPayload3243(t *testing.T) {
 	for _, s := range []models.Site{
 		{ID: uuid.NewString(), TenantID: tenantCadenza, OrgID: orgSharedCadenza, Name: "卡丹萨乐器", Status: "active"},
 		{ID: uuid.NewString(), TenantID: tenantKadansa, OrgID: orgSharedKadansa, Name: "卡丹萨乐器", Status: "active"},
-		{ID: uuid.NewString(), TenantID: tenantCadenza, OrgID: orgTechnician, Name: "维修部", Status: "active"},
 	} {
 		require.NoError(t, db.Create(&s).Error)
 	}
 
-	staffA, staffB, technician := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	legacyStaff := uuid.NewString()
 	accounts := []map[string]interface{}{
 		{
-			"user_id": staffA, "name": "员工小王", "nickname": "小王", "role": "STAFF",
+			// 账户 A：两个组织登录点（同名跨商户）+ 顾客；contexts 输入序故意打乱。
+			"user_id": uuid.NewString(), "name": "员工小王", "nickname": "小王", "role": "STAFF",
 			"org_id": orgSharedCadenza, "tenant_id": tenantCadenza,
 			"contexts": []map[string]interface{}{
-				{"type": "org", "org_id": orgSharedCadenza, "org_name": "卡丹萨乐器", "role": "site_admin", "functional_roles": []string{"site_admin"}},
-			},
-		},
-		{
-			"user_id": staffB, "name": "员工小李", "nickname": "小李", "role": "STAFF",
-			"org_id": orgSharedKadansa, "tenant_id": tenantKadansa,
-			"contexts": []map[string]interface{}{
-				{"type": "org", "org_id": orgSharedKadansa, "org_name": "卡丹萨乐器", "role": "site_member", "functional_roles": []string{"site_member"}},
-			},
-		},
-		{
-			"user_id": technician, "name": "技师小赵", "nickname": "小赵", "role": "repair_technician",
-			"org_id": orgTechnician, "tenant_id": tenantCadenza,
-			"contexts": []map[string]interface{}{
-				// 输入顺序故意不是期望顺序（顾客在前）。
 				{"type": "customer", "label": "顾客"},
-				{"type": "org", "org_id": orgTechnician, "org_name": "维修部", "role": "repair_technician", "functional_roles": []string{}},
+				{"type": "org", "org_id": orgSharedKadansa, "org_name": "卡丹萨乐器", "role": "STAFF"},
+				{"type": "org", "org_id": orgSharedCadenza, "org_name": "卡丹萨乐器", "role": "ADMIN"},
 			},
+		},
+		{
+			// 账户 B：一个组织登录点（独立组织，不与 A 撞名）。
+			"user_id": uuid.NewString(), "name": "员工小李", "nickname": "小李", "role": "STAFF",
+			"org_id": orgHaidian, "tenant_id": tenantCadenza,
+			"contexts": []map[string]interface{}{
+				{"type": "org", "org_id": orgHaidian, "org_name": "海淀店", "role": "site_member"},
+			},
+		},
+		{
+			// 账户 C：legacy 员工（无 contexts、org_id 空）——不得显示成「顾客」。
+			"user_id": legacyStaff, "name": "员工小赵", "nickname": "小赵", "role": "STAFF",
+			"org_id": "", "tenant_id": tenantCadenza,
 		},
 	}
 
@@ -267,7 +297,7 @@ func TestWxAccountsIdentityPayload3243(t *testing.T) {
 	router := gin.New()
 	router.GET("/api/auth/wx-accounts", NewAuthHandler(db).WxAccounts)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/auth/wx-accounts?code=identity-3243", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/auth/wx-accounts?code=login-points-3243", nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
@@ -282,74 +312,85 @@ func TestWxAccountsIdentityPayload3243(t *testing.T) {
 	require.EqualValues(t, 20000, resp.Code)
 	require.Len(t, resp.Data.Accounts, 3, "三个账户各占一个 accounts[] 元素")
 
-	// 平铺后的身份序列 = 用户实际看到的列表（AccountSelect 按 accounts[] → contexts[] 平铺）。
-	ranks := make([]string, 0, 4)
-	labels := make([]string, 0, 4)
-	labelFromOrgName := 1
+	contextCount := 0
+	ranksOK := 1
+	badgesOK := 1
+	labelOrg := 1
 	fieldsKept := 1
+	keysKept := 1
+	requiredKeys := []string{"type", "org_id", "role", "functional_roles", "label", "rank", "role_badges"}
+
 	for _, rawAccount := range resp.Data.Accounts {
 		contexts, ok := rawAccount["contexts"].([]interface{})
 		require.True(t, ok, "contexts 必须是数组: %v", rawAccount["contexts"])
+		if len(contexts) == 0 {
+			continue
+		}
+		lastRank := -1
 		for _, raw := range contexts {
 			item := raw.(map[string]interface{})
-			ctxType, _ := item["type"].(string)
-			role, _ := item["role"].(string)
-			functionalRoles := make([]string, 0)
-			if list, ok := item["functional_roles"].([]interface{}); ok {
-				for _, v := range list {
-					if s, ok := v.(string); ok {
-						functionalRoles = append(functionalRoles, s)
-					}
+			contextCount++
+
+			for _, key := range requiredKeys {
+				if _, exists := item[key]; !exists {
+					keysKept = 0
 				}
 			}
-			ranks = append(ranks, string(rune('0'+wxIdentityRank(ctxType, role, functionalRoles))))
 
+			rankFloat, ok := item["rank"].(float64)
+			if !ok {
+				ranksOK = 0
+				continue
+			}
+			rank := int(rankFloat)
+			if rank < lastRank {
+				ranksOK = 0
+			}
+			lastRank = rank
+
+			badges, _ := item["role_badges"].([]interface{})
+			if len(badges) == 0 {
+				badgesOK = 0
+			}
+
+			ctxType, _ := item["type"].(string)
+			if ctxType == "customer" {
+				continue
+			}
 			label, _ := item["label"].(string)
 			orgName, _ := item["org_name"].(string)
-			if ctxType != "customer" {
-				labels = append(labels, label)
-				if orgName != "" && label != orgName && !strings.Contains(label, orgName) {
-					labelFromOrgName = 0
-				}
-				for _, key := range []string{"org_name", "merchant_name", "site_name"} {
-					if _, exists := item[key]; !exists {
-						fieldsKept = 0
-					}
+			// 基名 = org_name（冲突时才加商户前缀）。
+			if label != orgName && !strings.HasSuffix(label, " · "+orgName) {
+				labelOrg = 0
+			}
+			for _, key := range []string{"org_name", "merchant_name", "site_name"} {
+				if _, exists := item[key]; !exists {
+					fieldsKept = 0
 				}
 			}
 		}
 	}
-	require.Len(t, ranks, 4)
-	t.Logf("CONTEXT_COUNT=%d", len(ranks))
+	require.Equal(t, 4, contextCount, "PAY_CONTEXTS")
+	t.Logf("PAY_CONTEXTS=%d", contextCount)
 
-	globalRanks := strings.Join(ranks, ",")
-	require.Equal(t, "0,0,1,2", globalRanks, "CONTEXT_RANKS/GLOBAL_RANKS：响应级平铺序列必须按 rank 升序")
-	t.Logf("CONTEXT_RANKS=%s", globalRanks)
-	t.Logf("GLOBAL_RANKS=%s", globalRanks)
+	require.Equal(t, 1, ranksOK, "PAY_RANKS_OK：每账户 contexts 必须按 rank 升序")
+	t.Logf("PAY_RANKS_OK=%d", ranksOK)
+	require.Equal(t, 1, badgesOK, "PAY_BADGES：每条登录点必须带非空 role_badges")
+	t.Logf("PAY_BADGES=%d", badgesOK)
+	require.Equal(t, 1, labelOrg, "PAY_LABEL_ORG：label 基名必须来自 IAM org_name")
+	t.Logf("PAY_LABEL_ORG=%d", labelOrg)
+	require.Equal(t, 1, fieldsKept, "PAY_FIELDS_KEPT：org_name/merchant_name/site_name 必须保留")
+	t.Logf("PAY_FIELDS_KEPT=%d", fieldsKept)
+	require.Equal(t, 1, keysKept, "PAY_CONTEXT_KEYS_KEPT：既有字段 + rank/role_badges 必须同时存在")
+	t.Logf("PAY_CONTEXT_KEYS_KEPT=%d", keysKept)
 
-	// 跨账户同名 org_name 必须被响应级消歧区分开（按账户各消一次 → 两条都是「卡丹萨乐器」）。
-	responseUnique := 1
-	seenLabel := make(map[string]bool, len(labels))
-	for _, label := range labels {
-		if seenLabel[label] {
-			responseUnique = 0
-		}
-		seenLabel[label] = true
-	}
-	require.Equal(t, 1, responseUnique, "RESPONSE_LABEL_UNIQUE：同响应内非顾客 label 必须互不相同")
-	require.Contains(t, labels, "cadenza · 卡丹萨乐器")
-	require.Contains(t, labels, "卡丹萨 · 卡丹萨乐器")
-	t.Logf("RESPONSE_LABEL_UNIQUE=%d", responseUnique)
-
-	require.Equal(t, 1, labelFromOrgName, "LABEL_FROM_ORG_NAME：label 基名必须来自 IAM org_name")
-	require.Equal(t, 1, fieldsKept, "FIELDS_KEPT：org_name/merchant_name/site_name 必须保留")
-	t.Logf("LABEL_FROM_ORG_NAME=%d", labelFromOrgName)
-	t.Logf("FIELDS_KEPT=%d", fieldsKept)
-
-	// 顾客恒为最后一条（跨账户平铺后）。
-	lastAccount := resp.Data.Accounts[len(resp.Data.Accounts)-1]
-	lastContexts, ok := lastAccount["contexts"].([]interface{})
-	require.True(t, ok)
-	last := lastContexts[len(lastContexts)-1].(map[string]interface{})
-	require.Equal(t, "customer", last["type"], "顾客身份必须排在平铺序列最后")
+	// legacy 账户：rank=0、label 非「顾客」、role_badges 非空。
+	legacyLabel, _ := resp.Data.Accounts[2]["label"].(string)
+	legacyRank, _ := resp.Data.Accounts[2]["rank"].(float64)
+	legacyBadges, _ := resp.Data.Accounts[2]["role_badges"].([]interface{})
+	require.NotEqual(t, "顾客", legacyLabel, "PAY_LEGACY_NOT_CUSTOMER：legacy 员工不得显示成顾客")
+	require.Equal(t, 0, int(legacyRank), "legacy 员工 rank = 0（组织登录点）")
+	require.NotEmpty(t, legacyBadges, "legacy 员工必须有 role_badges")
+	require.Equal(t, "员工", legacyBadges[0], "legacy 员工徽标 = 员工")
+	t.Logf("PAY_LEGACY_NOT_CUSTOMER=%d", wxBool(legacyLabel != "顾客" && legacyRank == 0))
 }

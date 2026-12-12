@@ -947,13 +947,12 @@ func (h *AuthHandler) WxAccounts(c *gin.Context) {
 	// #2027 S1 (B1): contexts + is_customer come from IAM (customer is a role on
 	// the root-org member relation). Fall back to the org/tenant heuristic only
 	// when IAM did not supply them (older IAM builds).
-	// #3243 D1.2/D2：label 消歧与排序的作用域是**整次响应**，不是单个账户。
-	// 移动端身份选择页把所有账户的 contexts 平铺成同一个列表，因此这里先把全部
-	// 账户的身份条目（含 legacy 账户级 label）合成一个集合，调用一次
-	// finalizeWxIdentityResponse，再按账户回填 contexts / label。
-	// 第一轮按账户各算一次会让多账户响应出现重名 label 与乱序（Round 1 审计 Bug 1）。
+	// #3243 D1–D4：先把全部账户的登录点条目（含 legacy 账户级）合成一个集合，调用
+	// 一次 finalizeWxIdentityResponse（响应级消歧 → 同账户同 org_id 合并 → 徽标 →
+	// 每账户排序），再按账户回填 contexts / label / rank / role_badges。
+	// 消歧按账户各算一次会让多账户响应出现重名 label（#2455 回归）。
 	entities := make([]*wxAccountEntity2455, 0, len(result.Accounts))
-	allEntries := make([]wxIdentityAccountEntry, 0, len(result.Accounts))
+	allEntries := make([]wxIdentityEntry, 0, len(result.Accounts))
 	for idx, a := range result.Accounts {
 		isCustomer := a.IsCustomer
 		if len(a.Contexts) == 0 {
@@ -974,46 +973,60 @@ func (h *AuthHandler) WxAccounts(c *gin.Context) {
 			legacy:     len(a.Contexts) == 0,
 		}
 		if entity.legacy {
-			// Legacy（无 contexts）分支：账号只有一个身份，account 级 tenant 就是它的
+			// Legacy（无 contexts）分支：账号只有一个登录点，account 级 tenant 就是它的
 			// tenant，作为 sites 行缺失时的兜底是安全的（多上下文分支必须传 ""，见 Bug 4）。
 			merchantName, siteName := merchantAndSiteName2455(h.db, a.OrgID, a.TenantID)
-			if !isCustomer {
+			entry := wxIdentityEntry{
+				Account:      idx,
+				UserID:       a.UserID,
+				Type:         "org",
+				OrgID:        a.OrgID,
+				MerchantName: merchantName,
+				SiteName:     siteName,
+				Role:         a.Role,
+				RoleCodes:    normalizeWxIdentityRoleCodes(a.Role, nil),
+				Legacy:       true,
+				AccountName:  a.Name,
+				AccountNick:  a.Nickname,
+			}
+			if isCustomer {
+				// 只有 type=customer 才是「顾客」；legacy 员工（is_customer=false、
+				// org_id 空）走上面的基名回退，**不再**被写成「顾客」（D2）。
+				entry = wxIdentityEntry{
+					Account: idx, UserID: a.UserID, Type: "customer",
+					RoleCodes: normalizeWxIdentityRoleCodes(a.Role, nil),
+					Legacy:    true,
+				}
+			} else {
 				// Staff accounts: enrich with merchant/site display names so the
-				// account list can show 「商户名 · 网点名」 (docs/cases/account-select.md).
+				// account list can show the merchant/site parts (docs/cases/account-select.md).
 				entity.account["merchant_name"] = merchantName
 				entity.account["site_name"] = siteName
 			}
-			// #3243 D1：legacy 没有 IAM org_name，基名按 D1 回退到 site_name；
-			// 最终 label 由响应级消歧统一决定（见下方回填）。
-			entry := wxIdentityEntry{Type: "org", OrgID: a.OrgID, MerchantName: merchantName, SiteName: siteName, Role: a.Role}
-			if isCustomer {
-				// 顾客身份的展示文本固定由 disambiguateWxIdentityLabels 落成「顾客」。
-				entry = wxIdentityEntry{Type: "customer"}
-			}
 			entity.entries = []wxIdentityEntry{entry}
 		} else {
-			entity.entries = wxIdentityEntriesForAccount2455(h.db, a)
+			entity.entries = wxIdentityEntriesForAccount2455(h.db, idx, a)
 		}
-		for _, e := range entity.entries {
-			allEntries = append(allEntries, wxIdentityAccountEntry{Account: idx, Entry: e})
-		}
+		allEntries = append(allEntries, entity.entries...)
 		entities = append(entities, entity)
 	}
 
-	ordered := finalizeWxIdentityResponse(allEntries)
 	perAccount := make([][]wxIdentityEntry, len(entities))
-	for _, it := range ordered {
-		perAccount[it.Account] = append(perAccount[it.Account], it.Entry)
+	for _, e := range finalizeWxIdentityResponse(allEntries) {
+		perAccount[e.Account] = append(perAccount[e.Account], e)
 	}
 
 	// 回填：`accounts[]` 保持 IAM 返回序（api.md 的排序契约作用于每个账户的
-	// `contexts[]`）；每个账户的 contexts 按响应级排序键（rank → label）排列。
+	// `contexts[]`）；每个账户的 contexts 按 D3（rank → label → user_id）排列。
 	accounts := make([]map[string]interface{}, 0, len(entities))
 	for idx, entity := range entities {
 		if entity.legacy {
-			// 单身份账户：account 级 label 来自同一响应集合的消歧结果。
-			if !entity.isCustomer && len(perAccount[idx]) > 0 {
-				entity.account["label"] = perAccount[idx][0].Label
+			// 单登录点账户：account 级 label / rank / role_badges 来自同一响应集合。
+			if len(perAccount[idx]) > 0 {
+				point := perAccount[idx][0]
+				entity.account["label"] = point.Label
+				entity.account["rank"] = wxIdentityRank(point.Type)
+				entity.account["role_badges"] = point.RoleBadges
 			}
 		} else {
 			entity.account["contexts"] = wxIdentityContextsJSON(perAccount[idx])
@@ -1076,7 +1089,7 @@ func merchantAndSiteName2455(db *gorm.DB, orgID, fallbackTenantID string) (merch
 // 取代——label 组成只允许有一个 owner（基名 = IAM 组织名，冲突才升级）。
 
 // wxAccountEntity2455 是 WxAccounts 组装响应时的中间形态：账户 JSON + 该账户的
-// 身份条目（legacy 单身份也占一条，以便与 contexts 一起参与响应级消歧/排序）。
+// 登录点条目（legacy 单登录点也占一条，以便与 contexts 一起参与响应级消歧）。
 type wxAccountEntity2455 struct {
 	account    map[string]interface{}
 	isCustomer bool
@@ -1085,31 +1098,34 @@ type wxAccountEntity2455 struct {
 }
 
 // wxIdentityEntriesForAccount2455 attaches merchant/site display names and the
-// D1 base label to every login context of one account (#2455 R6, #3243 D1).
+// D2 base label inputs to every login context of one account (#2455 R6, #3243 D2).
 // IAM supplies org_id/org_name; the local mirror supplies the site + merchant
 // names. Customer contexts keep the IAM label untouched.
 //
 // 消歧与排序**不在**这里做：作用域是整次响应（见 wx_identity_display.go 的
-// finalizeWxIdentityResponse），按账户各算一次会让多账户页面出现重名与乱序。
-func wxIdentityEntriesForAccount2455(db *gorm.DB, a services.WxAccount) []wxIdentityEntry {
+// finalizeWxIdentityResponse），按账户各算一次会让多账户页面出现重名。
+func wxIdentityEntriesForAccount2455(db *gorm.DB, accountIdx int, a services.WxAccount) []wxIdentityEntry {
 	if len(a.Contexts) == 0 {
 		return nil
 	}
 	entries := make([]wxIdentityEntry, 0, len(a.Contexts))
 	for _, ct := range a.Contexts {
 		e := wxIdentityEntry{
+			Account:         accountIdx,
+			UserID:          a.UserID,
 			Type:            ct.Type,
 			OrgID:           ct.OrgID,
 			OrgName:         ct.OrgName,
 			Role:            ct.Role,
 			FunctionalRoles: ct.FunctionalRoles,
-			Label:           ct.Label,
+			IAMLabel:        ct.Label,
+			RoleCodes:       normalizeWxIdentityRoleCodes(ct.Role, ct.FunctionalRoles),
 		}
 		if ct.Type != "customer" && ct.OrgID != "" {
 			// #2455 Bug 4 / D4：商户名只允许由**该 context 自身**（org → sites → tenant）解析。
 			// account 级 a.TenantID 只属于其中一个 context；用它兜底会把**别的商户**名拼进
 			// 本 context 的 label（甚至让两条 label 变成相同）。解析不到时保持空，
-			// 由 wxIdentityLabelBase 回退该 context 自己的 IAM org_name（D1 规定的顺序）。
+			// 由 wxIdentityLabelBase 回退该 context 自己的 IAM org_name（D2 规定的顺序）。
 			e.MerchantName, e.SiteName = merchantAndSiteName2455(db, ct.OrgID, "")
 		}
 		entries = append(entries, e)
@@ -1117,8 +1133,9 @@ func wxIdentityEntriesForAccount2455(db *gorm.DB, a services.WxAccount) []wxIden
 	return entries
 }
 
-// wxIdentityContextsJSON 把（已消歧且已排序的）条目序列化为 contexts[]。
-// org_name / merchant_name / site_name 始终保留，供排障与二级信息使用。
+// wxIdentityContextsJSON 把（已消歧、已合并、已排序的）条目序列化为 contexts[]。
+// org_name / merchant_name / site_name 始终保留，供排障与二级信息使用；
+// rank / role_badges 是 D3/D4 下发给前端的机器可读展示契约。
 func wxIdentityContextsJSON(entries []wxIdentityEntry) []map[string]interface{} {
 	out := make([]map[string]interface{}, 0, len(entries))
 	for _, e := range entries {
@@ -1129,6 +1146,8 @@ func wxIdentityContextsJSON(entries []wxIdentityEntry) []map[string]interface{} 
 			"role":             e.Role,
 			"functional_roles": e.FunctionalRoles,
 			"label":            e.Label,
+			"rank":             wxIdentityRank(e.Type),
+			"role_badges":      e.RoleBadges,
 		}
 		if e.Type == "customer" || e.OrgID == "" {
 			out = append(out, item)

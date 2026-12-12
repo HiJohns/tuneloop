@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
-# verify-3243.sh — Evidence Contract 执行器（#3243 登录身份选择展示口径统一）。
+# verify-3243.sh — Evidence Contract 执行器（#3243 登录点选择展示口径统一）。
 #
-# 用法：bash scripts/verify-3243.sh <r1|r2|r3|r4|r5|r6|r7|selfcheck>
+# 用法：bash scripts/verify-3243.sh <r1|r2|r3|r4|r5|r6|r7|r8|selfcheck>
 #
-#   r1 → docs/evidence/3243/R1-label.txt    （label 基名 / 冲突消歧 / 回退）
-#   r2 → docs/evidence/3243/R2-order.txt    （rank 0/1/2 + 组内字节序 + 幂等）
-#   r3 → docs/evidence/3243/R3-payload.txt  （GET /api/auth/wx-accounts 契约）
-#   r4 → docs/evidence/3243/R4-render.txt   （weapp 身份页真实 render，DOM 断言）
-#   r5 → docs/evidence/3243/R5-eslint.txt   （两个前端源文件 ESLint，no-undef=0）
-#   r6 → docs/evidence/3243/R6-build.txt    （backend 全包编译）
-#   r7 → docs/evidence/3243/R7-docs.txt     （ui.md / api.md / cases 口径）
+#   r1 → docs/evidence/3243/R1-label.txt    （label 基名 / IAM 覆盖 / 冲突升级 / legacy）
+#   r2 → docs/evidence/3243/R2-order.txt    （rank 0/1 + 三级全序 + 幂等）
+#   r3 → docs/evidence/3243/R3-badges.txt   （同组织多角色合并 + 徽标并集）
+#   r4 → docs/evidence/3243/R4-payload.txt  （GET /api/auth/wx-accounts 契约）
+#   r5 → docs/evidence/3243/R5-render.txt   （weapp 登录点页真实 render，DOM 断言）
+#   r6 → docs/evidence/3243/R6-eslint.txt   （三个前端改动文件 ESLint，no-undef=0）
+#   r7 → docs/evidence/3243/R7-build.txt    （backend 全包编译）
+#   r8 → docs/evidence/3243/R8-docs.txt     （ui.md / api.md / cases / iam-notes 口径）
 #
 # #3046：source scripts/verify-lib.sh；产物首行 verify_lib_provenance、末行
 # verify_lib_finish 对账（合同 token 只来自 docs/evidence/3243/plan.md）。
 # provenance 必须先算到变量再落盘（#3125 R1），否则 tracked 产物被截断会让 dirty 恒 true。
 # 重命令（go test / go build / vitest / eslint）经 scripts/heavy-run.sh（#2651）。
+#
+# 注意：`verify_lib_finish` 对账的是**整份合同**（R1–R8），因此首次落盘时若其他行
+# 仍是旧产物会判红；按 r1..r8 顺序跑完一遍再跑第二遍即可全绿（header 每次截断重写）。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,9 +33,9 @@ SCRATCH="$ROOT/tmp/evidence-$ISSUE"
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|selfcheck) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|selfcheck) ;;
   *)
-    echo "Usage: bash scripts/verify-3243.sh r1|r2|r3|r4|r5|r6|r7|selfcheck" >&2
+    echo "Usage: bash scripts/verify-3243.sh r1|r2|r3|r4|r5|r6|r7|r8|selfcheck" >&2
     exit 2
     ;;
 esac
@@ -142,7 +146,7 @@ go_row() { # <artifact> <log> <pkg> <run-regex>
   local rc
   ( cd backend && run_heavy go test "$pkg" -run "$pattern" -count=1 -v ) > "$log" 2>&1
   rc=$?
-  printf 'BUILD_EXIT=%d\n' "$rc" >> "$artifact"
+  printf 'GO_TEST_EXIT=%d\n' "$rc" >> "$artifact"
   echo "$rc"
 }
 
@@ -151,16 +155,16 @@ row_r1() {
   header "$artifact"
   rc="$(go_row "$artifact" "$log" ./handlers '^TestWxIdentityLabel3243$')"
   [ "$rc" = "0" ] || fails=$((fails + 1))
-  collect_log_tokens "$artifact" "$log" '(LABEL_[A-Z_0-9]+|RESPONSE_LABEL_UNIQUE|PER_ACCOUNT_DUPLICATE|GLOBAL_RANKS|GLOBAL_ACCOUNT_SEQ)=.*'
-  fails="$(assert_token "$artifact" BUILD_EXIT 0 "$fails")"
-  fails="$(assert_token "$artifact" 'LABEL_BASE' '海淀店' "$fails")"
-  fails="$(assert_token "$artifact" 'LABEL_COLLIDE_A' 'cadenza · 卡丹萨乐器' "$fails")"
-  fails="$(assert_token "$artifact" 'LABEL_COLLIDE_B' '卡丹萨 · 卡丹萨乐器' "$fails")"
-  fails="$(assert_token "$artifact" 'LABEL_FALLBACK' 'org12345' "$fails")"
-  fails="$(assert_token "$artifact" LABEL_UNIQUE 1 "$fails")"
-  fails="$(assert_token "$artifact" PER_ACCOUNT_DUPLICATE 1 "$fails")"
-  fails="$(assert_token "$artifact" RESPONSE_LABEL_UNIQUE 1 "$fails")"
-  fails="$(assert_token "$artifact" GLOBAL_RANKS '0,0,1,2' "$fails")"
+  collect_log_tokens "$artifact" "$log" '(LBL_[A-Z_0-9]+)=[0-9]+'
+  fails="$(assert_token "$artifact" GO_TEST_EXIT 0 "$fails")"
+  fails="$(assert_token "$artifact" LBL_ORG_BASE_OK 1 "$fails")"
+  fails="$(assert_token "$artifact" LBL_PRIMARY_OVERRIDE 1 "$fails")"
+  fails="$(assert_token "$artifact" LBL_COLLISION_PAIR 2 "$fails")"
+  fails="$(assert_token "$artifact" LBL_FALLBACK_OK 1 "$fails")"
+  fails="$(assert_token "$artifact" LBL_LEGACY_SITE 1 "$fails")"
+  fails="$(assert_token "$artifact" LBL_LEGACY_MERCHANT 1 "$fails")"
+  fails="$(assert_token "$artifact" LBL_LEGACY_NOT_CUSTOMER 1 "$fails")"
+  fails="$(assert_token "$artifact" LBL_UNIQUE_OK 1 "$fails")"
   finish "$artifact" R1 "$fails"
 }
 
@@ -169,57 +173,82 @@ row_r2() {
   header "$artifact"
   rc="$(go_row "$artifact" "$log" ./handlers '^TestWxIdentityOrder3243$')"
   [ "$rc" = "0" ] || fails=$((fails + 1))
-  collect_log_tokens "$artifact" "$log" '(ORDER_RANKS|CUSTOMER_LAST|TECH_AFTER_STAFF|ORDER_IDEMPOTENT)=.*'
-  fails="$(assert_token "$artifact" BUILD_EXIT 0 "$fails")"
-  fails="$(assert_token "$artifact" ORDER_RANKS '0,0,1,1,2' "$fails")"
-  fails="$(assert_token "$artifact" CUSTOMER_LAST 1 "$fails")"
-  fails="$(assert_token "$artifact" TECH_AFTER_STAFF 1 "$fails")"
-  fails="$(assert_token "$artifact" ORDER_IDEMPOTENT 1 "$fails")"
+  collect_log_tokens "$artifact" "$log" '(ORD_[A-Z_0-9]+)=[0-9]+'
+  fails="$(assert_token "$artifact" GO_TEST_EXIT 0 "$fails")"
+  fails="$(assert_token "$artifact" ORD_COUNT 5 "$fails")"
+  fails="$(assert_token "$artifact" ORD_RANKS_OK 1 "$fails")"
+  fails="$(assert_token "$artifact" ORD_CUSTOMER_LAST 1 "$fails")"
+  fails="$(assert_token "$artifact" ORD_IDEMPOTENT 1 "$fails")"
+  fails="$(assert_token "$artifact" ORD_TIE_USER 1 "$fails")"
   finish "$artifact" R2 "$fails"
 }
 
 row_r3() {
-  local artifact="$EDIR/R3-payload.txt" log="$SCRATCH/r3.log" fails=0 rc
+  local artifact="$EDIR/R3-badges.txt" log="$SCRATCH/r3.log" fails=0 rc
   header "$artifact"
-  rc="$(go_row "$artifact" "$log" ./handlers '^TestWxAccountsIdentityPayload3243$')"
+  rc="$(go_row "$artifact" "$log" ./handlers '^TestWxIdentityMergeBadges3243$')"
   [ "$rc" = "0" ] || fails=$((fails + 1))
-  collect_log_tokens "$artifact" "$log" '(CONTEXT_COUNT|CONTEXT_RANKS|GLOBAL_RANKS|RESPONSE_LABEL_UNIQUE|LABEL_FROM_ORG_NAME|FIELDS_KEPT)=.*'
-  fails="$(assert_token "$artifact" BUILD_EXIT 0 "$fails")"
-  fails="$(assert_token "$artifact" CONTEXT_COUNT 4 "$fails")"
-  fails="$(assert_token "$artifact" CONTEXT_RANKS '0,0,1,2' "$fails")"
-  fails="$(assert_token "$artifact" GLOBAL_RANKS '0,0,1,2' "$fails")"
-  fails="$(assert_token "$artifact" RESPONSE_LABEL_UNIQUE 1 "$fails")"
-  fails="$(assert_token "$artifact" LABEL_FROM_ORG_NAME 1 "$fails")"
-  fails="$(assert_token "$artifact" FIELDS_KEPT 1 "$fails")"
+  collect_log_tokens "$artifact" "$log" '(MRG_[A-Z_0-9]+)=[0-9]+'
+  fails="$(assert_token "$artifact" GO_TEST_EXIT 0 "$fails")"
+  fails="$(assert_token "$artifact" MRG_POINTS 1 "$fails")"
+  fails="$(assert_token "$artifact" MRG_BADGE_COUNT 2 "$fails")"
+  fails="$(assert_token "$artifact" MRG_ADMIN_IMPLIES 1 "$fails")"
+  fails="$(assert_token "$artifact" MRG_CUSTOMER_BADGE 1 "$fails")"
   finish "$artifact" R3 "$fails"
 }
 
-# ---------------------------------------------------------------- frontend rows
 row_r4() {
-  require_node
-  local artifact="$EDIR/R4-render.txt" log="$SCRATCH/r4.log" fails=0 rc
+  local artifact="$EDIR/R4-payload.txt" log="$SCRATCH/r4.log" fails=0 rc
   header "$artifact"
-  ( cd frontend-mobile && PATH="$NODE_BIN:$PATH" run_heavy ./node_modules/.bin/vitest run \
-      --config vitest.config.js scripts/page-smoke/account-select-3243.test.jsx ) > "$log" 2>&1
-  rc=$?
+  rc="$(go_row "$artifact" "$log" ./handlers '^TestWxAccountsLoginPointsPayload3243$')"
   [ "$rc" = "0" ] || fails=$((fails + 1))
-  collect_log_tokens "$artifact" "$log" '(ITEMS|CURRENT_BADGE|CURRENT_ROW_LABEL|CURRENT_BUTTON|TECH_ITEM|MERGED_ITEM|RENDER_ORDER|NO_LOGIN_CURRENT_BADGE|NO_LOGIN_ITEMS)=.*'
-  fails="$(assert_token "$artifact" ITEMS 4 "$fails")"
-  fails="$(assert_token "$artifact" CURRENT_BADGE 1 "$fails")"
-  fails="$(assert_token "$artifact" 'CURRENT_ROW_LABEL' '卡丹萨西铁营' "$fails")"
-  fails="$(assert_token "$artifact" 'CURRENT_BUTTON' '当前' "$fails")"
-  fails="$(assert_token "$artifact" TECH_ITEM 1 "$fails")"
-  fails="$(assert_token "$artifact" MERGED_ITEM 0 "$fails")"
-  fails="$(assert_token "$artifact" 'RENDER_ORDER' '顾客>卡丹萨>海淀店>卡丹萨西铁营' "$fails")"
-  fails="$(assert_token "$artifact" NO_LOGIN_CURRENT_BADGE 0 "$fails")"
+  collect_log_tokens "$artifact" "$log" '(PAY_[A-Z_0-9]+)=[0-9]+'
+  fails="$(assert_token "$artifact" GO_TEST_EXIT 0 "$fails")"
+  fails="$(assert_token "$artifact" PAY_CONTEXTS 4 "$fails")"
+  fails="$(assert_token "$artifact" PAY_RANKS_OK 1 "$fails")"
+  fails="$(assert_token "$artifact" PAY_BADGES 1 "$fails")"
+  fails="$(assert_token "$artifact" PAY_LABEL_ORG 1 "$fails")"
+  fails="$(assert_token "$artifact" PAY_FIELDS_KEPT 1 "$fails")"
+  fails="$(assert_token "$artifact" PAY_LEGACY_NOT_CUSTOMER 1 "$fails")"
+  fails="$(assert_token "$artifact" PAY_CONTEXT_KEYS_KEPT 1 "$fails")"
   finish "$artifact" R4 "$fails"
 }
 
+# ---------------------------------------------------------------- frontend rows
 row_r5() {
   require_node
-  local artifact="$EDIR/R5-eslint.txt" log="$SCRATCH/r5.log" fails=0 rc=0
+  local artifact="$EDIR/R5-render.txt" log="$SCRATCH/r5.log" fails=0 rc
   header "$artifact"
-  local files=(src/pages-weapp/account-select/AccountSelect.jsx src/utils/accountSelect.mjs)
+  ( cd frontend-mobile && PATH="$NODE_BIN:$PATH" run_heavy ./node_modules/.bin/vitest run \
+      --config vitest.config.js \
+      scripts/page-smoke/account-select-3243.test.jsx \
+      scripts/page-smoke/account-select-2849.test.jsx ) > "$log" 2>&1
+  rc=$?
+  printf 'VITEST_EXIT=%d\n' "$rc" >> "$artifact"
+  [ "$rc" = "0" ] || fails=$((fails + 1))
+  collect_log_tokens "$artifact" "$log" '(UI_[A-Z_0-9]+)=[0-9]+'
+  fails="$(assert_token "$artifact" VITEST_EXIT 0 "$fails")"
+  fails="$(assert_token "$artifact" UI_ITEMS 4 "$fails")"
+  fails="$(assert_token "$artifact" UI_CUSTOMER_LAST 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_CURRENT_BADGE 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_CURRENT_BUTTON 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_CURRENT_NOOP 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_BADGE_TEXT 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_BADGE_FALLBACK 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_COMPARATOR_IDEMPOTENT 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_REGRESSION 1 "$fails")"
+  finish "$artifact" R5 "$fails"
+}
+
+row_r6() {
+  require_node
+  local artifact="$EDIR/R6-eslint.txt" log="$SCRATCH/r6.log" fails=0 rc=0
+  header "$artifact"
+  local files=(
+    src/pages-weapp/account-select/AccountSelect.jsx
+    src/utils/accountSelect.mjs
+    src/pages-weapp/Profile.jsx
+  )
   local json
   json="$( cd frontend-mobile && PATH="$NODE_BIN:$PATH" run_heavy ./node_modules/.bin/eslint "${files[@]}" -f json 2>"$log" )" || rc=$?
   local no_undef=-1
@@ -235,64 +264,75 @@ row_r5() {
       } catch { process.stdout.write("-1"); }
     });
   ')"
-  printf 'ESLINT_EXIT=%d\n' "$rc" >> "$artifact"
-  printf 'ESLINT_NO_UNDEF=%s\n' "$no_undef" >> "$artifact"
-  printf 'ESLINT_FILES=%d\n' "${#files[@]}" >> "$artifact"
+  printf 'LINT_EXIT=%d\n' "$rc" >> "$artifact"
+  printf 'LINT_NO_UNDEF=%s\n' "$no_undef" >> "$artifact"
+  printf 'LINT_FILE_COUNT=%d\n' "${#files[@]}" >> "$artifact"
   [ "$rc" = "0" ] || fails=$((fails + 1))
-  fails="$(assert_token "$artifact" ESLINT_EXIT 0 "$fails")"
-  fails="$(assert_token "$artifact" ESLINT_NO_UNDEF 0 "$fails")"
-  fails="$(assert_token "$artifact" ESLINT_FILES 2 "$fails")"
-  finish "$artifact" R5 "$fails"
-}
-
-row_r6() {
-  require_go
-  local artifact="$EDIR/R6-build.txt" log="$SCRATCH/r6.log" fails=0 rc
-  header "$artifact"
-  ( cd backend && run_heavy go build ./... ) > "$log" 2>&1
-  rc=$?
-  printf 'GO_BUILD_EXIT=%d\n' "$rc" >> "$artifact"
-  [ "$rc" = "0" ] || fails=$((fails + 1))
-  fails="$(assert_token "$artifact" GO_BUILD_EXIT 0 "$fails")"
+  fails="$(assert_token "$artifact" LINT_EXIT 0 "$fails")"
+  fails="$(assert_token "$artifact" LINT_NO_UNDEF 0 "$fails")"
+  fails="$(assert_token "$artifact" LINT_FILE_COUNT 3 "$fails")"
   finish "$artifact" R6 "$fails"
 }
 
-# ---------------------------------------------------------------- doc row
 row_r7() {
-  local artifact="$EDIR/R7-docs.txt" fails=0
+  require_go
+  local artifact="$EDIR/R7-build.txt" log="$SCRATCH/r7.log" fails=0 rc
+  header "$artifact"
+  ( cd backend && run_heavy go build ./... ) > "$log" 2>&1
+  rc=$?
+  printf 'BUILD_EXIT=%d\n' "$rc" >> "$artifact"
+  [ "$rc" = "0" ] || fails=$((fails + 1))
+  fails="$(assert_token "$artifact" BUILD_EXIT 0 "$fails")"
+  finish "$artifact" R7 "$fails"
+}
+
+# ---------------------------------------------------------------- doc row
+row_r8() {
+  local artifact="$EDIR/R8-docs.txt" fails=0
   local apidoc="$ROOT/docs/spec/api/api.md"
   local uidoc="$ROOT/docs/spec/ui/ui.md"
   local casedoc="$ROOT/docs/cases/account-select.md"
+  local iamdoc="$ROOT/docs/topics/iam/iam-notes.md"
   header "$artifact"
 
-  local ui_label=0 ui_order=0 ui_current=0 api_label=0 api_order=0 case_doc=0 pc_followup=0
-  local ui_scope=0 api_scope=0
-  grep -q '基名 = IAM 组织名' "$uidoc" && ui_label=1
-  grep -q '员工 → 维修师 → 顾客' "$uidoc" && ui_order=1
-  grep -q '当前身份' "$uidoc" && ui_current=1
-  grep -q '基名 = `org_name`' "$apidoc" && api_label=1
-  grep -q '员工 0 / 维修师 1 / 顾客 2' "$apidoc" && api_order=1
-  grep -q '当前身份' "$casedoc" && grep -q '员工 → 维修师 → 顾客' "$casedoc" && case_doc=1
-  grep -q 'beaconiam#534' "$uidoc" && pc_followup=1
-  grep -q '消歧与排序的作用域是整次响应' "$uidoc" && ui_scope=1
-  grep -q '消歧与排序的作用域是整次响应' "$apidoc" && api_scope=1
+  local ui_point=0 ui_label=0 ui_order=0 ui_badge=0 ui_current=0
+  local api_label=0 api_rank=0 api_badge=0 api_collision=0
+  local case_doc=0 iam_doc=0 pc_doc=0
 
-  printf 'DOC_UI_LABEL_RULE=%s\n' "$ui_label" >> "$artifact"
-  printf 'DOC_UI_ORDER_RULE=%s\n' "$ui_order" >> "$artifact"
-  printf 'DOC_UI_CURRENT_BADGE=%s\n' "$ui_current" >> "$artifact"
-  printf 'DOC_API_LABEL_RULE=%s\n' "$api_label" >> "$artifact"
-  printf 'DOC_API_ORDER_RULE=%s\n' "$api_order" >> "$artifact"
-  printf 'DOC_CASE_UPDATED=%s\n' "$case_doc" >> "$artifact"
-  printf 'DOC_PC_FOLLOWUP=%s\n' "$pc_followup" >> "$artifact"
-  printf 'DOC_UI_SCOPE_RULE=%s\n' "$ui_scope" >> "$artifact"
-  printf 'DOC_API_SCOPE_RULE=%s\n' "$api_scope" >> "$artifact"
+  grep -q '登录点模型（D1）' "$uidoc" && ui_point=1
+  grep -q 'D2 label 规则' "$uidoc" && ui_label=1
+  grep -q 'D3 排序契约' "$uidoc" && ui_order=1
+  grep -q 'D4 角色徽标' "$uidoc" && ui_badge=1
+  grep -q 'D5 当前登录点' "$uidoc" && ui_current=1
 
-  for pair in DOC_UI_LABEL_RULE=1 DOC_UI_ORDER_RULE=1 DOC_UI_CURRENT_BADGE=1 \
-              DOC_API_LABEL_RULE=1 DOC_API_ORDER_RULE=1 DOC_CASE_UPDATED=1 DOC_PC_FOLLOWUP=1 \
-              DOC_UI_SCOPE_RULE=1 DOC_API_SCOPE_RULE=1; do
+  grep -q 'label 规则（D2' "$apidoc" && api_label=1
+  grep -q 'rank（D3 机器可读排序键）' "$apidoc" && api_rank=1
+  grep -q 'role_badges（D4 角色徽标）' "$apidoc" && api_badge=1
+  grep -q '冲突消解' "$apidoc" && api_collision=1
+
+  grep -q '登录点模型' "$casedoc" && grep -q 'rank 0/1' "$casedoc" && case_doc=1
+  grep -q '维修师由 `functional_roles`（`repair_technician`）承载' "$iamdoc" && iam_doc=1
+  grep -q 'beaconiam#534' "$uidoc" && grep -q 'beaconiam#534' "$apidoc" && pc_doc=1
+
+  printf 'DOC_UI_POINT=%s\n' "$ui_point" >> "$artifact"
+  printf 'DOC_UI_LABEL=%s\n' "$ui_label" >> "$artifact"
+  printf 'DOC_UI_ORDER=%s\n' "$ui_order" >> "$artifact"
+  printf 'DOC_UI_BADGE=%s\n' "$ui_badge" >> "$artifact"
+  printf 'DOC_UI_CURRENT=%s\n' "$ui_current" >> "$artifact"
+  printf 'DOC_API_LABEL=%s\n' "$api_label" >> "$artifact"
+  printf 'DOC_API_RANK=%s\n' "$api_rank" >> "$artifact"
+  printf 'DOC_API_BADGE=%s\n' "$api_badge" >> "$artifact"
+  printf 'DOC_API_COLLISION=%s\n' "$api_collision" >> "$artifact"
+  printf 'DOC_CASE=%s\n' "$case_doc" >> "$artifact"
+  printf 'DOC_IAM=%s\n' "$iam_doc" >> "$artifact"
+  printf 'DOC_PC=%s\n' "$pc_doc" >> "$artifact"
+
+  for pair in DOC_UI_POINT=1 DOC_UI_LABEL=1 DOC_UI_ORDER=1 DOC_UI_BADGE=1 DOC_UI_CURRENT=1 \
+              DOC_API_LABEL=1 DOC_API_RANK=1 DOC_API_BADGE=1 DOC_API_COLLISION=1 \
+              DOC_CASE=1 DOC_IAM=1 DOC_PC=1; do
     fails="$(assert_token "$artifact" "${pair%%=*}" "${pair#*=}" "$fails")"
   done
-  finish "$artifact" R7 "$fails"
+  finish "$artifact" R8 "$fails"
 }
 
 case "$MODE" in
@@ -303,4 +343,5 @@ case "$MODE" in
   r5) row_r5 ;;
   r6) row_r6 ;;
   r7) row_r7 ;;
+  r8) row_r8 ;;
 esac

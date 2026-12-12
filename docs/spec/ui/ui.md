@@ -1115,13 +1115,14 @@ API 来源：
 
 > **设置登录账号（#2446）**：weapp-only 页面 `pages-weapp/credentials/index`，仅当 `/users/me` 返回 `needs_credentials=true` 时在个人中心显示；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。
 
-#### 2.6.4a 个人中心「切换身份」按钮（weapp，头部，与「退出登录」并列）
+#### 2.6.4a 个人中心「切换登录点」按钮（weapp，头部，与「退出登录」并列）
 
 | 可见条件 | 文案 | 跳转 |
 |---------|------|------|
-| 当前上下文为员工（`claims.role !== 'USER'`）**或** 账号存在多个可登录上下文（#2081） | 切换身份 | `/pages-weapp/account-select/index` |
+| 当前上下文为员工（`claims.role !== 'USER'`）**或** 账号存在多个可登录上下文（#2081） | 切换登录点 | `/pages-weapp/account-select/index` |
 
-> #2081：一人多角账号（顾客+员工）以顾客上下文登录时此前无切换入口。多身份账号登录必经身份选择页（`/account-select`）选上下文，该页登录成功时将上下文列表落盘 `login_contexts`；个人中心据此（>1）显示入口。`login_contexts` 在退出登录 / 会话失效降级时清除。
+> #2081：一人多角账号（顾客+员工）以顾客上下文登录时此前无切换入口。多登录点账号登录必经登录点选择页（`/account-select`）选上下文，该页登录成功时将上下文列表落盘 `login_contexts`；个人中心据此（>1）显示入口。`login_contexts` 在退出登录 / 会话失效降级时清除。
+> #3243 D6：文案统一为「切换登录点」（登录时选择的是登录点，不是身份）；可见条件不变。
 > 实名认证引导（`!isGuest && !face_verified`，橙色圆点）在编辑资料页内实名区块显示，不在此菜单列表中（#1817）。
 
 ---
@@ -1737,24 +1738,31 @@ API 来源：
 > 确认页按**商户分组**新增发票信息表单：发票类型（单选：普通发票/专用发票，默认普通）| 发票抬头（文本必填 ≤255）| 税号（普通选填/专用必填；宽松校验 15/18/20 位字母数字）
 > PC `InvoiceList` 详情 Descriptions 增：发票类型 / 抬头 / 税号
 
-### 2.24 移动端账户切换页（组织上下文）（#2025 / #2026 / #3243）
+### 2.24 移动端登录点选择页（组织上下文）（#2025 / #2026 / #3243）
 
 > **一人一记录 + 多组织上下文**（`docs/topics/iam/iam-notes.md`）。页面 `/account-select`。
-> **#3243 展示规则（D1–D5，唯一口径）**：与 PC「选择组织页」对齐——label 基名同源、顺序确定、当前身份可辨识。
+> **#3243 展示规则（D1–D6，唯一口径）**：与 PC「选择组织页」对齐——label 同源、顺序确定、当前登录点可辨识。
+> **登录点模型（D1）**：登录时选择的是**登录点**，不是身份 —— 一个登录点 = 一个组织关系（IAM `org_id`）或「顾客」。同一组织的多重角色（关系角色 `OWNER/ADMIN/STAFF/member` + 功能角色 `functional_roles`）合并为该登录点的**角色徽标**，**禁止**按角色拆出多个选项；维修师由 `functional_roles` 承载（#3257/#3258），不是独立身份。
 
-- **顶部 greeting**：「欢迎 {name}」（`user.name`，不再展示「账户昵称」多账户语义）
-- **D1 label 组成（基名 = IAM 组织名）**：列表项主文本只渲染服务端 `contexts[].label`（legacy 账户渲染 `accounts[].label`），前端**不得自拼** `sites.name` 或 `商户名 · 网点名`
-  - 基名 = IAM 组织名 `org_name`；缺失 → `site_name` → `merchant_name` → `org_id` 前 8 位
-  - 同一次响应内基名冲突 → 升级为 `商户名 · 基名` → `商户名 · 网点名` → 追加 ` · #<org_id 前 6 位>`，保证 label 互不相同（#2455 可辨识性不回归）
-  - 顾客上下文固定「顾客」；`org_name` / `merchant_name` / `site_name` 仍随响应返回（排障与二级信息）
-- **D2 排序（员工 → 维修师 → 顾客）**：服务端唯一实现（rank：员工 0 / 维修师 1 / 顾客 2，组内 label 字节序升序），前端**按服务端顺序渲染**，禁止重排
-  - **消歧与排序的作用域是整次响应**：页面把 `accounts[].contexts[]` 平铺成同一个列表，因此服务端先合并**全部账户**的身份条目（含 legacy 账户级 `label`）统一消歧 + 排序，再按账户回填 `contexts[]`；按账户各算一次会出现重名 label 与乱序（#3243 Round 1 审计）
-  - `accounts[]` 的元素顺序沿用 IAM 返回序（本页按该顺序平铺渲染）
-- **D3 当前身份**：读取本地 `login_context = {type, context}`，命中行显示「当前身份」徽标，右侧按钮为「当前」且不可点击（不重复发起登录）；无记录（首次登录 / 历史会话）不显示徽标
-- **D4 切换入口**：会员中心「切换身份」是唯一入口（`login_contexts.length > 1 || isStaff`，#2081 不变）；PC 一次 OAuth 会话只绑定一个组织，无会话内切换语义
-- **D5 维修师展示**：维修师是**独立一条身份**（一个 context 一行），不合并成「员工兼技师」；副标题 = `role` ∪ `fn_roles` → 「维修师傅」，与员工同组时员工在前（D2）
-- **PC 对齐（beaconiam#534）**：PC 选择组织页在 IAM 仓库，主文本已是 IAM 组织名（本单同源目标）；其副标题中文职位与排序分组由 `HiJohns/beaconiam#534` 落地，本仓不改 IAM 代码
-- **入口**：会员中心「切换身份」（#2081：当前为员工上下文或可登录上下文 >1 时显示；按钮原名「切换账户」已废弃）
+- **顶部 greeting**：「欢迎 {name}」（`user.name`）；无名字时标题为「选择登录点」，副标题「该微信关联了 N 个登录点」
+- **D2 label 规则（服务端唯一展示口径）**：列表项主文本只渲染服务端 `contexts[].label`（legacy 账户渲染 `accounts[].label`），前端**不得自拼** `sites.name` 或 `商户名 · 网点名`
+  - 基名 = IAM 覆盖 label（`ct.label` 非空且 ≠ `org_name`，如 primary 组织的「平台总部」）→ `org_name` → `site_name` → `merchant_name` → `#<org_id 前 8 位>`
+  - 冲突升级（同一响应内基名成组时整体升级）：`商户名 · 基名` → `商户名 · 网点名` → `基名 · #<org_id 前 6 位>`，保证非顾客 label 互不相同（#2455 可辨识性不回归）
+  - 顾客登录点固定「顾客」；legacy 员工（`is_customer=false`、`org_id` 空）基名回退 `site_name` → `merchant_name` → `name` → `nickname` → 「员工登录点」，**永不**写成「顾客」
+  - `org_name` / `merchant_name` / `site_name` 仍随响应返回（排障与二级信息）
+- **D3 排序契约（rank 0/1 + 三级全序）**：服务端下发机器可读 `rank`（组织登录点 0 / 顾客 1）；规范序 = `rank` 升序 → `label` 码点序升序 → `user_id` 升序（三级全序，幂等且与输入顺序无关）
+  - 服务端在每个账户内按该比较器排 `contexts[]`；跨账户的全局序由共享比较器 `frontend-mobile/src/utils/accountSelect.mjs`（`compareLoginPoints` / `sortLoginPoints`）产出，页面按它渲染，**不得**自写第二套排序或读 `sites` 表拼文本
+  - **消歧的作用域是整次响应**：页面把 `accounts[].contexts[]` 平铺成同一个列表，因此服务端先合并**全部账户**的登录点条目（含 legacy 账户级 `label`）统一消歧，再按账户回填 `contexts[]`；按账户各算一次会出现重名 label（#3243 Round 1 审计）
+  - `accounts[]` 的元素顺序沿用 IAM 返回序
+- **D4 角色徽标（`role_badges`，服务端唯一组合）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）
+  - 展示序固定：网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工
+  - `site_admin` 隐含 `site_member`（出现 `site_admin` 时丢弃 `site_member`）；未知 code 丢弃；组织登录点无已知 code → 员工；顾客 → 顾客
+  - 前端只渲染 `role_badges.join(' · ')`；字段缺失（旧服务端 / legacy 响应）回退 `identityRoleText`（#2849 口径）
+  - Owner 示例落点：商户 B 直属员工 + 技师 → 「员工 · 维修师傅」；网点 C 管理员 → 「网点管理员」
+- **D5 当前登录点**：读取本地 `login_context = {type, context}`，命中行显示「当前登录点」徽标，右侧按钮为「当前」且点击**不发起登录**；无记录（首次登录 / 历史会话）不显示徽标
+- **D6 切换入口**：个人中心「切换登录点」是唯一入口（`login_contexts.length > 1 || isStaff`，#2081 不变）；PC 一次 OAuth 会话只绑定一个组织，无会话内切换语义，不做
+- **PC 对齐（beaconiam#534）**：PC 选择组织页由 IAM 渲染，主文本已是 IAM 组织名（本单 label 同源目标）；其副标题中文职位、排序分组与徽标渲染由 `HiJohns/beaconiam#534` 落地，本仓不改 IAM 代码
+- **入口**：个人中心「切换登录点」（#2081：当前为员工上下文或可登录上下文 >1 时显示；按钮原名「切换账户」/「切换身份」已废弃）
 - **操作**：点击项 → `POST /auth/wx-login-select { code, context }`；顾客上下文 tid 空（D1）
 - **「注册为顾客」链接**（无顾客上下文时显示）：授予 `customer` 职能角色（B1，零权限），员工身份不变
 - **兼容期**：存量多户（同 openid 多 user）双形态展示，待 #2029 合并

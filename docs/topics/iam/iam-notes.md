@@ -61,8 +61,10 @@ Tuneloop 的 `IAMClaims` 结构体中同时有 `Oid` 和 `Gid`。`Gid` 在 IAM J
 
 ### 关键约定
 
-- **身份切换页展示**：`组织名 + 角色标签`（顾客 / 海淀店员工），顶部 greeting「欢迎 {name}」；不再展示「账户昵称」语义（一人一记录）
-- **顾客标签**：持有 `customer` 角色者显示「顾客」；组织上下文显示 `{org_name} + {角色标签}`（site_admin/member→员工，merchant_admin→商户管理员，repair_technician→维修师傅）
+- **登录点选择页展示**：一个登录点 = 一个组织关系 或「顾客」；顶部 greeting「欢迎 {name}」。不再展示「账户昵称」语义（一人一记录）
+  - **登录点模型（#3243 D1）**：同一组织的多重角色合并为**一条**登录点，角色是它的徽标；禁止按角色拆出多个选项。维修师由 `functional_roles`（`repair_technician`）承载（#3257/#3258），不是独立身份、不产生第二个选项
+  - **角色徽标（D4）**：`角色徽标 = role ∪ functional_roles`（`site_admin` 隐含 `site_member`；展示序 网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工）。顾客标签为「顾客」
+  - **label（D2）**：基名 = IAM 覆盖 label → `org_name` → `site_name` → `merchant_name` → `#<org_id:8>`；同响应内重名才升级为「商户名 · 基名」/「商户名 · 网点名」
 - **兼容期**：存量多户（同一 openid 多 user）在 #2029 合并前保持双形态可用；`wx-accounts` 返回旧形态时前端需兼容
 - **上下文切换后的个人中心显示（#2077/#2078，已确诊）**：
   - 「用户名密码登录」入口判定 = 关联账户存在**非顾客上下文**（`contextItems.some(type !== 'customer')`）；**不可用 `!is_customer`**——B1 后自服务注册用户一律带 `customer` 角色，「顾客+员工」双身份账号会被误隐藏

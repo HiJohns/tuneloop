@@ -1,109 +1,141 @@
-// #3243 R4：身份选择页真实 render（jsdom + DOM 断言）。
+// #3243 R5：登录点选择页真实 render（jsdom + render/fireEvent/screen DOM 断言）。
 //
-// 页面必须**按服务端给的顺序渲染**（D2：排序是服务端的唯一职责，前端不得重排），
-// 命中 `login_context` 的行显示「当前身份」徽标 + 按钮「当前」（不可再点），
-// 维修师仍为独立一行（不得并成「员工兼技师」）。
+// 口径（docs/evidence/3243/plan.md D1–D6）：登录时选择的是**登录点**，不是身份。
+// 页面必须：
+//   1. 按 D3 顺序渲染（rank 升序 → label 码点序 → user_id）——顾客恒在最后；
+//   2. 徽标优先用服务端 `role_badges`，字段缺失时回退 identityRoleText（旧服务端）；
+//   3. 命中本地 `login_context` 的行显示「当前登录点」徽标 + 按钮「当前」，点击**不发起登录**；
+//   4. 比较器幂等（同集合重复/逆序排序结果一致）；
+//   5. #2849 回归：按组织域拆分的两条登录点不得合并、职位仍由 role ∪ fn_roles 产出。
 //
-// fixture 的 contexts 顺序**故意不是 rank 顺序**（顾客排第一）：任何前端重排
-// （按 rank 稳定排序 / 按 rank+label 排序）都会得到与 RENDER_ORDER 不同的序列，
-// 因此「前端不得重排」这条断言是可失败的（#3243 Round 1 审计 Bug 2）。
+// 机器可判定 token（scripts/verify-3243.sh r5）：
 //
-// 机器可判定 token（scripts/verify-3243.sh r4）：
-//
-//	ITEMS=4
-//	CURRENT_BADGE=1
-//	CURRENT_ROW_LABEL=卡丹萨西铁营
-//	CURRENT_BUTTON=当前
-//	TECH_ITEM=1
-//	MERGED_ITEM=0
-//	RENDER_ORDER=顾客>卡丹萨>海淀店>卡丹萨西铁营
+//	UI_ITEMS=4
+//	UI_CUSTOMER_LAST=1
+//	UI_CURRENT_BADGE=1
+//	UI_CURRENT_BUTTON=1
+//	UI_CURRENT_NOOP=1
+//	UI_BADGE_TEXT=1
+//	UI_BADGE_FALLBACK=1
+//	UI_COMPARATOR_IDEMPOTENT=1
+//	UI_REGRESSION=1
 import { describe, it, expect } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import AccountSelect from '../../src/pages-weapp/account-select/AccountSelect'
+import { sortLoginPoints, compareLoginPoints, buildLoginPoints } from '../../src/utils/accountSelect.mjs'
 
 const out = (line) => process.stdout.write(`${line}\n`)
 
+// 服务端顺序**故意不是规范序**（顾客置首、组织乱序），其中 org-C 不带 role_badges
+// （模拟旧服务端），org-A 的徽标含全部角色（员工 · 维修师傅）。
 const accounts = [
   {
     user_id: 'user-1',
     name: '员工甲',
     is_customer: false,
-    // 故意打乱：顾客在前、维修师在员工前 → 前端一旦重排，渲染顺序立刻与 RENDER_ORDER 不符。
     contexts: [
-      { type: 'customer', label: '顾客' },
-      { type: 'org', org_id: 'org-3', org_name: '卡丹萨', role: 'repair_technician', functional_roles: [], label: '卡丹萨' },
-      { type: 'org', org_id: 'org-1', org_name: '海淀店', role: 'site_admin', functional_roles: ['site_admin'], label: '海淀店' },
-      { type: 'org', org_id: 'org-2', org_name: '卡丹萨西铁营', role: 'site_member', functional_roles: ['site_member'], label: '卡丹萨西铁营' },
+      { type: 'customer', label: '顾客', rank: 1, role_badges: ['顾客'] },
+      { type: 'org', org_id: 'org-C', org_name: '卡丹萨', role: 'repair_technician', functional_roles: [], label: '卡丹萨', rank: 0 },
+      { type: 'org', org_id: 'org-A', org_name: '西铁营店', role: 'STAFF', functional_roles: ['repair_technician'], label: '西铁营店', rank: 0, role_badges: ['员工', '维修师傅'] },
+      { type: 'org', org_id: 'org-B', org_name: '海淀店', role: 'ADMIN', functional_roles: [], label: '海淀店', rank: 0, role_badges: ['网点管理员'] },
     ],
   },
 ]
 
-const seed = () => {
+const seed = (payload = accounts) => {
   window.sessionStorage.setItem('wx_accounts_prefetched', JSON.stringify({
-    accounts,
+    accounts: payload,
     exchange_token: 'exchange-3243',
     ts: Date.now(),
   }))
 }
 
-const rowLabels = ['海淀店', '卡丹萨西铁营', '卡丹萨', '顾客']
+// 规范序（D3）：卡丹萨 (U+5361) < 海淀店 (U+6D77) < 西铁营店 (U+897F) < 顾客。
+const expectedOrder = ['卡丹萨', '海淀店', '西铁营店', '顾客']
 
-const renderedOrder = () => Array.from(document.querySelectorAll('*'))
-  .filter((el) => el.children.length === 0 && rowLabels.includes((el.textContent || '').trim()))
-  .map((el) => el.textContent.trim())
-  .join('>')
+const rowOf = (label) => {
+  let node = screen.getByText(label)
+  while (node && !(node.textContent || '').includes('登录') && !(node.textContent || '').includes('当前')) {
+    node = node.parentElement
+  }
+  return node
+}
 
-describe('身份选择页展示口径 (#3243 R4)', () => {
-  it('TestAccountSelectCurrentIdentity3243', async () => {
+const renderedLabels = () => Array.from(document.querySelectorAll('div'))
+  .map((el) => {
+    const spans = el.querySelectorAll(':scope > span')
+    if (spans.length === 0) return ''
+    return (spans[0].textContent || '').trim()
+  })
+
+describe('登录点选择页展示口径 (#3243 R5)', () => {
+  it('TestAccountSelectLoginPoints3243', async () => {
     seed()
-    window.localStorage.setItem('login_context', JSON.stringify({ type: 'org', context: 'org-2' }))
+    window.localStorage.setItem('login_context', JSON.stringify({ type: 'org', context: 'org-C' }))
 
     render(<AccountSelect />)
 
     await waitFor(() => {
-      expect(screen.getByText('卡丹萨西铁营')).toBeTruthy()
+      expect(screen.getByText('西铁营店')).toBeTruthy()
     })
 
     const body = document.body.textContent || ''
-    // 每行一个按钮（登录/当前）；行数 = 服务端 contexts 数。
     const buttons = screen.queryAllByText(/^(登录|当前)$/)
-    const badges = screen.queryAllByText('当前身份')
+    const currentBadges = screen.queryAllByText('当前登录点')
     const currentButtons = screen.queryAllByText('当前')
 
-    // 当前身份行：从徽标向上找到同时含本行 label 的容器。
-    let currentRowLabel = 'MISSING'
-    let node = badges[0] ? badges[0] : null
-    while (node) {
-      const text = node.textContent || ''
-      if (text.includes('当前身份') && text.includes('卡丹萨西铁营')) { currentRowLabel = '卡丹萨西铁营'; break }
-      node = node.parentElement
-    }
-
-    // 维修师独立一行（不得出现同一叶子节点同时含员工与维修师职位）。
-    const merged = Array.from(document.querySelectorAll('*')).filter((el) => {
-      const t = el.textContent || ''
-      return t.includes('网点管理员') && t.includes('维修师傅') && el.children.length === 0
-    }).length
-
-    const techItem = body.includes('维修师傅') ? 1 : 0
-    const order = renderedOrder()
-
-    out(`ITEMS=${buttons.length}`)
-    out(`CURRENT_BADGE=${badges.length}`)
-    out(`CURRENT_ROW_LABEL=${currentRowLabel}`)
-    out(`CURRENT_BUTTON=${currentButtons.length === 1 ? '当前' : 'MISSING'}`)
-    out(`TECH_ITEM=${techItem}`)
-    out(`MERGED_ITEM=${merged}`)
-    out(`RENDER_ORDER=${order}`)
+    out(`UI_ITEMS=${buttons.length}`)
+    out(`UI_CURRENT_BADGE=${currentBadges.length}`)
+    out(`UI_CURRENT_BUTTON=${currentButtons.length}`)
 
     expect(buttons.length).toBe(4)
-    expect(badges.length).toBe(1)
+    expect(currentBadges.length).toBe(1)
     expect(currentButtons.length).toBe(1)
-    expect(currentRowLabel).toBe('卡丹萨西铁营')
-    expect(techItem).toBe(1)
-    expect(merged).toBe(0)
-    // 页面渲染顺序 = 服务端给的顺序（不得前端重排）。
-    expect(order).toBe('顾客>卡丹萨>海淀店>卡丹萨西铁营')
+
+    // 1) 顺序 = 规范序（顾客最后）。
+    const labels = renderedLabels().filter((t) => expectedOrder.includes(t))
+    const dedup = labels.filter((t, i) => labels.indexOf(t) === i)
+    const customerLast = dedup.length === 4 && dedup[3] === '顾客' ? 1 : 0
+    out(`UI_CUSTOMER_LAST=${customerLast}`)
+    expect(dedup).toEqual(expectedOrder)
+    expect(customerLast).toBe(1)
+
+    // 2) 徽标：服务端 role_badges 原样渲染（含多角色并集）。
+    const badgeText = (body.includes('员工 · 维修师傅') && body.includes('网点管理员')) ? 1 : 0
+    out(`UI_BADGE_TEXT=${badgeText}`)
+    expect(badgeText).toBe(1)
+
+    // 3) 缺失 role_badges → 回退 identityRoleText（org-C 是技师，不是「员工身份」）。
+    const fallbackRow = rowOf('卡丹萨')
+    const fallbackText = (fallbackRow && fallbackRow.textContent || '').trim()
+    const badgeFallback = (fallbackText.includes('维修师傅') && !fallbackText.includes('员工身份')) ? 1 : 0
+    out(`UI_BADGE_FALLBACK=${badgeFallback}`)
+    expect(badgeFallback).toBe(1)
+
+    // 4) 当前登录点行点击不发请求（不重复登录）。
+    const fetchMock = global.fetch
+    const callsBefore = fetchMock.mock.calls.length
+    fireEvent.click(rowOf('卡丹萨'))
+    const selectCalls = fetchMock.mock.calls
+      .slice(callsBefore)
+      .filter((args) => String(args[0]).includes('/auth/wx-login-select')).length
+    const noop = selectCalls === 0 ? 1 : 0
+    out(`UI_CURRENT_NOOP=${noop}`)
+    expect(noop).toBe(1)
+
+    // 5) 比较器幂等：重复排序 / 逆序输入得到同一序列。
+    const points = buildLoginPoints(accounts)
+    const once = sortLoginPoints(points).map((p) => p.key).join('|')
+    const twice = sortLoginPoints(sortLoginPoints(points)).map((p) => p.key).join('|')
+    const reversed = sortLoginPoints(points.slice().reverse()).map((p) => p.key).join('|')
+    const idempotent = (once === twice && once === reversed) ? 1 : 0
+    out(`UI_COMPARATOR_IDEMPOTENT=${idempotent}`)
+    expect(idempotent).toBe(1)
+
+    // 顺序必须与比较器一致（页面不得自排第二套序）。
+    const byComparator = sortLoginPoints(points).map((p) => p.label)
+    expect(byComparator).toEqual(expectedOrder)
+    expect(compareLoginPoints(sortLoginPoints(points)[0], sortLoginPoints(points)[0])).toBe(0)
   })
 
   it('TestAccountSelectWithoutLoginContext3243', async () => {
@@ -112,14 +144,62 @@ describe('身份选择页展示口径 (#3243 R4)', () => {
     render(<AccountSelect />)
 
     await waitFor(() => {
-      expect(screen.getByText('卡丹萨西铁营')).toBeTruthy()
+      expect(screen.getByText('西铁营店')).toBeTruthy()
     })
 
-    const badges = screen.queryAllByText('当前身份')
+    const badges = screen.queryAllByText('当前登录点')
     const buttons = screen.queryAllByText(/^(登录|当前)$/)
-    out(`NO_LOGIN_CURRENT_BADGE=${badges.length}`)
-    out(`NO_LOGIN_ITEMS=${buttons.length}`)
+    out(`UI_NO_LOGIN_CURRENT_BADGE=${badges.length}`)
+    out(`UI_NO_LOGIN_ITEMS=${buttons.length}`)
     expect(badges.length).toBe(0)
     expect(buttons.length).toBe(4)
+  })
+
+  it('TestAccountSelectDomainIdentitiesRegression3243', async () => {
+    // #2849 回归：按组织域拆分的两条登录点不得合并，职位仍由 role ∪ fn_roles 产出。
+    const domainAccounts = [
+      {
+        user_id: 'user-1',
+        name: '员工甲',
+        is_customer: false,
+        contexts: [
+          { type: 'org', org_id: 'site-org-1', role: 'ADMIN', functional_roles: ['site_admin'], label: '卡丹萨 · 卡丹萨西铁营', rank: 0 },
+          { type: 'org', org_id: 'merchant-org-1', role: 'repair_technician', functional_roles: [], label: '卡丹萨', rank: 0 },
+        ],
+      },
+      {
+        user_id: 'user-2',
+        name: '顾客乙',
+        is_customer: true,
+        contexts: [{ type: 'customer', label: '顾客', rank: 1 }],
+      },
+    ]
+    window.sessionStorage.setItem('wx_accounts_prefetched', JSON.stringify({
+      accounts: domainAccounts,
+      exchange_token: 'exchange-3243-regression',
+      ts: Date.now(),
+    }))
+
+    render(<AccountSelect />)
+
+    await waitFor(() => {
+      expect(screen.getByText('卡丹萨 · 卡丹萨西铁营')).toBeTruthy()
+    })
+
+    const body = document.body.textContent || ''
+    const merged = Array.from(document.querySelectorAll('*')).filter((el) => {
+      const t = el.textContent || ''
+      return t.includes('网点管理员') && t.includes('维修师傅') && el.children.length === 0
+    }).length
+    const items = screen.queryAllByText(/^(登录|当前)$/)
+    const regression = (
+      items.length === 3
+      && merged === 0
+      && body.includes('网点管理员')
+      && body.includes('维修师傅')
+      && !body.includes('员工身份')
+    ) ? 1 : 0
+    out(`UI_REGRESSION=${regression}`)
+    expect(regression).toBe(1)
   })
 })
