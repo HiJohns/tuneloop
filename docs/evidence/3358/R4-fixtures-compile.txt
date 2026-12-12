@@ -1,4 +1,4 @@
-# build=1.0.4fc2189f81b8 # commit=4fc2189f81b87088aec18828b7dab432b6cd7b50 # dirty=false
+# build=1.0.9615a317cd29 # commit=9615a317cd29d999094bad6f4694d56bae9bae86 # dirty=false
 SCANNED=424
 GRANDFATHER=7
 R4_KNOWN_VIOLATION:ddl:handlers/registration_address_3313_test.go
@@ -6,17 +6,17 @@ R4_FIXTURE_HEAD_GUARD_RC=1
 R4_FIXTURE_HEAD_VIOLATIONS=1
 R4_FIXTURE_BASE_VIOLATIONS=1
 R4_FIXTURE_DELTA=0
-ok  	tuneloop-backend	0.013s [no tests to run]
-ok  	tuneloop-backend/bindmsg	0.007s [no tests to run]
-ok  	tuneloop-backend/database	0.005s [no tests to run]
-ok  	tuneloop-backend/handlers	0.185s [no tests to run]
-ok  	tuneloop-backend/middleware	0.010s [no tests to run]
+ok  	tuneloop-backend	0.014s [no tests to run]
+ok  	tuneloop-backend/bindmsg	0.011s [no tests to run]
+ok  	tuneloop-backend/database	0.004s [no tests to run]
+ok  	tuneloop-backend/handlers	0.180s [no tests to run]
+ok  	tuneloop-backend/middleware	0.011s [no tests to run]
 ok  	tuneloop-backend/models	0.004s [no tests to run]
-ok  	tuneloop-backend/service	0.005s [no tests to run]
-ok  	tuneloop-backend/services	0.012s [no tests to run]
-ok  	tuneloop-backend/services/tencentcloud	0.003s [no tests to run]
+ok  	tuneloop-backend/service	0.007s [no tests to run]
+ok  	tuneloop-backend/services	0.013s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.006s [no tests to run]
 ok  	tuneloop-backend/services/wechatpay	0.004s [no tests to run]
-ok  	tuneloop-backend/testutil	0.011s [no tests to run]
+ok  	tuneloop-backend/testutil	0.015s [no tests to run]
 R4_FIXTURE_VIOLATIONS=0
 R4_FIXTURE_GRANDFATHER=7
 R4_FIXTURE_EXIT=0
