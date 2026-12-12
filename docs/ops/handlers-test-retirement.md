@@ -72,15 +72,19 @@
 `40002`「乐器归属信息不完整」。共性夹具 `seedLeaseFlowFixture` 使用
 `testfixtures.SeedTenantFK` / `SeedSiteFK` + `testutil.SeedVerifiedCustomer`。
 
-**改写后翻转的旧断言**（旧断言从未真实执行——用例一直是 `t.Skip`）：
+**改写后翻转的旧断言（D5 台账；旧断言从未真实执行——用例一直是 `t.Skip`）**
 
-| 用例 | 旧断言 | 新断言 | 依据 |
-|---|---|---|---|
-| `TestLeaseFlow_CompleteLifecycle` Step2 | `status == "pending"` | `status == reserved` | #2352 Rev.2 D1：新单落 `reserved`，支付后转 `paid` |
-| `TestLeaseFlow_CancelOrder` | `instrument.stock_status == "unavailable"` | `== rented` | `CreateOrder` 写 `StockStatusRented` |
-| `TestLeaseFlow_CompleteLifecycle` Step5 | `new_status == "completed"` | `== returning` | `ReturnOrder` 只做 `in_lease → returning`（验收/定损在 staff 侧） |
+<!-- flip-ledger:start -->
+| ID | 文件:行（claim base `295f40ff8`） | 用例 | 旧断言 | 新断言 | 依据（handler 现语义） |
+|---|---|---|---|---|---|
+| F1 | `backend/handlers/order_test.go:123` | `TestLeaseFlow_CompleteLifecycle` Step2 | `assert.Equal(t, "pending", data["status"])` | `models.OrderStatusReserved`（`reserved`） | `user_rental.go:861`：新单先支付，落 `reserved`（#2352 Rev.2 D1） |
+| F2 | `backend/handlers/order_test.go:207` | `TestLeaseFlow_CancelOrder` | `assert.Equal(t, "unavailable", instrument.StockStatus)` | `models.StockStatusRented`（`rented`） | `user_rental.go:1031`：建单即 `Update("stock_status", StockStatusRented)` |
+| F3 | `backend/handlers/order_test.go:171` | `TestLeaseFlow_CompleteLifecycle` Step5 | `assert.Equal(t, "completed", data["new_status"])` | `models.OrderStatusReturning`（`returning`） | `order.go:1130`：`ReturnOrder` 只做 `in_lease → returning`（验收/定损在 staff 侧） |
+<!-- flip-ledger:end -->
 
-Step1/3/4（建单 201、支付 `paid`、取货 `in_lease`）断言保持。
+Step1/3/4（建单 201、支付 `paid`、取货 `in_lease`）与 Cancel 后的
+`instrument.stock_status == available` 断言**保持**（未翻转）。三处旧断言的精确文本计数由
+R3 的 `R3_FLIP_OLD_ASSERTIONS` 判定，任一恢复即非 0。
 
 ### 2.2 merchant 夹具（retire ×6 = 删除 skip，用例保留）
 
@@ -131,6 +135,13 @@ Step1/3/4（建单 201、支付 `paid`、取货 `in_lease`）断言保持。
   `forwarding_session_1934_test.go`（6 个用例）覆盖。
 - face review 域在本批 34 处 skip 中**没有** skip 命中（去重扫描见 §3/§4），
   该域全部用例保留。
+
+### 2.6 存量夹具守卫违规（不在本单范围，归 #3363）
+
+`backend/handlers/registration_address_3313_test.go` 的 `Migrator().DropTable` 是**存量**
+夹具契约违规（#3316），在 claim base `295f40ff8` 与 HEAD 上**都存在**，不是本单引入。
+Rev 2 按 D11 选 A：本单只把 R4 的验收口径改为「相对 claim base 的**增量**」并把两侧总量冻结，
+该文件的收敛（豁免或改写成 `testfixtures` 契约写法）由 **#3363** 承担，本单**不改**它。
 
 ## 3. 逐域去重扫描（结构相似度筛选，不用于删除）
 
@@ -190,6 +201,12 @@ INTEGRATION_DECISION: no separate integration suite in this Issue (#3357 Out of 
 因此 S1 的**实际未守卫集合是 9 条**；S2 完成后 baseline 统一清空为 0。HEAD 侧结果：
 `SKIPS=19`、`GUARDED=19`、`BASELINED=0`、`VIOLATIONS=0`。
 
+**夹具守卫（不同于 skip 守卫）的原始输出保留**：`scripts/check-test-fixtures.sh` 因存量
+`registration_address_3313_test.go`（归 #3363）在本单仍报 `VIOLATIONS=1` / `RESULT: FAIL`；
+R4 产物**原样保留**这些行（D11），验收改用 `R4_FIXTURE_DELTA=0` + 两侧冻结总量
+（`R4_FIXTURE_HEAD_VIOLATIONS` / `R4_FIXTURE_BASE_VIOLATIONS`）+ `R4_GUARD_RAW_*`，
+产物末行仍由 runner 生成 `RESULT: PASS`（D12）。
+
 ## 7. 复现命令
 
 <!-- repro-cmds:start -->
@@ -200,32 +217,29 @@ CMD: `bash scripts/check-test-skips.sh --root backend`
 CMD: `bash scripts/tests/test_check_test_skips.sh`
 <!-- repro-cmds:end -->
 
-## 8. `all` 墙钟前后（口径：#2651 / #3357 D9）
+## 8. `all` 墙钟前后（口径：#2651 / #3357 D9，Rev 2 改写）
 
-- BEFORE：仓库内既有同命令（`-p 1`）实测
-  `docs/evidence/batch/2026-12-03-2949/full-gate.txt` 的 `DURATION_SEC=925`
-  （commit `d0a4d8f63`，另一台构建机），作为历史参考值保留，**不与本机 AFTER 相减**。
-- AFTER：R5 在 fix commit 上**实跑**（`gate-run.sh --no-cache`）的 `DURATION_SEC`
-  （`docs/evidence/3358/R5-gate.txt` 的 `R5_AFTER_SEC`）。本文档按证据产物绑定取值
-  （避免「先写数字再补测」造成漂移）。
-- 同机对照：R5 的 baseline 侧（`origin/develop` @ `b62b3356d`，同一命令、同一主机、
-  同一次证据运行）实测 `R5_BASELINE_SEC`。两侧失败集完全相同（13 = 13，
-  `R5_NEW_FAILURES=0`），这组 `BASELINE_SEC → AFTER_SEC` 才是本单唯一可比的墙钟对照。
-- **可比性说明（如实记录）**：`925s` 与 AFTER 来自不同主机/不同基座（前者是历史全绿跑），
-  **不可比**；本单**撤回前后 delta 结论**，只记录两次数值。同机对照的差值在噪声范围内，
-  **不宣称墙钟下降**。claims base（`295f40ff8`）与本分支的 handlers 全量各有 13 个前置
-  失败（IAM 环境缺失），失败集相同（`R5_NEW_FAILURES=0`）；本单按 Issue 边界
+- **BEFORE（验收值，`target_semantics`）**：R5 在同机、同命令（`bash scripts/gate.sh --stream`，
+  `-p 1`）、同 DB/IAM 环境下对 `origin/develop` detached worktree 实测的 `DURATION_SEC`
+  （`docs/evidence/3358/R5-gate.txt` 的 `R5_BEFORE_SEC` / `R5_BASELINE_SEC`）。
+- **AFTER**：R5 在同一主机、同一命令下对 fix commit 实测的 `R5_AFTER_SEC`
+  （`gate-run.sh --no-cache` 实跑：缓存命中不带 `DURATION_SEC`，会把 AFTER 记成 0）。
+- **历史值（`historical_baseline`，仅记录、不可比）**：`docs/evidence/batch/2026-12-03-2949/full-gate.txt`
+  的 `HISTORICAL_REF_SEC` 来自另一台构建机的历史全绿跑，**不**作为 BEFORE、**不**参与 delta 结论。
+- 两侧失败集完全相同（13 = 13，`R5_NEW_FAILURES=0`），这组 `BEFORE → AFTER` 才是本单唯一
+  可比的墙钟对照。claims base（`295f40ff8`）与本分支的 handlers 全量各有 13 个前置失败
+  （IAM 环境缺失），失败集相同（`R5_NEW_FAILURES=0`）；本单按 Issue 边界
   「`all` 仍全绿**或失败集不扩大**」验收。
 
 <!-- wallclock:start -->
-BEFORE_DURATION_SEC: 925
+BEFORE_DURATION_SEC: 164
 AFTER_DURATION_SEC: 168
 SAME_HOST_BASELINE_SEC: 164
+HISTORICAL_REF_SEC: 925
 <!-- wallclock:end -->
 
-预期 delta ≈ 0：被退役的 3 个占位用例本就只 `t.Skip`（不建 fixture），3 个 order 用例
-与 5 个其它 skip 也不产生测试执行；**本单不承诺墙钟下降**。真正的下降依赖 #3357 的
-重复全量消除与 #3339/#3340 的测试库隔离。
+同机前后差值在噪声范围内（占位用例本就只 `t.Skip`，不建 fixture），**本单不宣称墙钟下降**。
+真正的下降依赖 #3357 的重复全量消除与 #3339/#3340 的测试库隔离。
 
 ## 9. 用例数变化（handlers 包）
 

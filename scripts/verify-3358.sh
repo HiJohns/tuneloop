@@ -110,12 +110,23 @@ r3() {
   placeholder="$(git grep -c 'not yet implemented' -- 'backend/handlers/*_test.go' 2>/dev/null \
     | awk -F: '{s+=$NF} END {print s+0}')"
 
+  # D5 flip ledger: the three assertions the plan retired (F1/F2/F3) must be gone.
+  # Exact fixed-string counts, so restoring any one of them makes this non-zero.
+  local order_test="backend/handlers/order_test.go"
+  local f1 f2 f3 flip_old
+  f1="$(grep -cF 'assert.Equal(t, "pending", data["status"])' "$order_test" || true)"
+  f2="$(grep -cF 'assert.Equal(t, "unavailable", instrument.StockStatus)' "$order_test" || true)"
+  f3="$(grep -cF 'assert.Equal(t, "completed", data["new_status"])' "$order_test" || true)"
+  flip_old=$(( ${f1:-0} + ${f2:-0} + ${f3:-0} ))
+  printf 'FLIP_LEDGER_OLD_ASSERTIONS: F1=%s F2=%s F3=%s\n' "${f1:-0}" "${f2:-0}" "${f3:-0}"
+
   verify_lib_emit "R3_PASS_COUNT=$pass"
   verify_lib_emit "R3_SKIP_COUNT=$skip"
   verify_lib_emit "R3_FAIL_COUNT=$fail"
   verify_lib_emit "R3_RUN_EXIT=$rc"
   verify_lib_emit "R3_DELETED_FILES=$deleted"
   verify_lib_emit "R3_PLACEHOLDER_SKIPS=$placeholder"
+  verify_lib_emit "R3_FLIP_OLD_ASSERTIONS=$flip_old"
   verify_lib_finish "$ISSUE"
 }
 
@@ -133,35 +144,45 @@ r4() {
   base_sha="$(jq -r '.base_sha // empty' "$EVID/claim-base.json" 2>/dev/null)"
   [ -n "$base_sha" ] || die "claim-base.json missing base_sha"
 
-  # No NEW local DDL / gorm.Open / TRUNCATE vs the claim base (#3316 contract).
-  # The guard has no file filter, and the base tree may already carry a known
-  # violation, so the contract token is the delta (the plan's row wording is
-  # "无局部 DDL/TRUNCATE 新增"); raw HEAD/base counts are printed for audit.
+  # D11: the guard's own output is kept VERBATIM (its `RESULT: FAIL` is the
+  # evidence of a known, pre-existing violation owned by #3363, not a #3358
+  # failure). The contract tokens below turn those raw facts into judgeable
+  # assertions; D12 only requires the artifact's LAST line to be `RESULT: PASS`.
   local head_out head_rc
   head_out="$(bash scripts/check-test-fixtures.sh 2>&1)"
   head_rc=$?
-  # Do not echo the guard's raw verdict: the claim base already carries a known,
-  # out-of-scope violation (registration_address_3313_test.go DDL), so its
-  # RESULT: FAIL is not a #3358 failure. Report the concrete finding instead.
-  printf '%s\n' "$head_out" | grep -E '^(SCANNED=|GRANDFATHER=)'
-  printf '%s\n' "$head_out" | grep '^VIOLATION:' | sed 's/^VIOLATION:/R4_KNOWN_VIOLATION:/' || true
-  printf 'R4_FIXTURE_HEAD_GUARD_RC=%s\n' "$head_rc"
+  printf '%s\n' "$head_out" \
+    | grep -E '^(SCANNED=|GRANDFATHER=|CONN=|DDL=|TRUNCATE=|VIOLATIONS=|VIOLATION:|RESULT: )'
   head_set="$(printf '%s\n' "$head_out" | grep '^VIOLATION:' | sort -u)"
 
+  local raw_viol raw_result raw_is_fail
+  raw_viol="$(printf '%s\n' "$head_out" | sed -n 's/^VIOLATIONS=//p' | head -1)"
+  raw_result="$(printf '%s\n' "$head_out" | grep -E '^RESULT: ' | tail -1)"
+  raw_is_fail=0
+  [ "$raw_result" = "RESULT: FAIL" ] && raw_is_fail=1
+
+  # Delta vs the claim base (#3316 contract, D11): the acceptance value is the
+  # number of NEW violations; both totals are frozen too so an empty-vs-empty
+  # comparison cannot be vacuously true.
   base_wt="$REPO_ROOT/tmp/r4-base-wt-$ISSUE"
   rm -rf "$base_wt"
   base_set=""
   if git worktree add --detach "$base_wt" "$base_sha" >/dev/null 2>&1; then
-    base_set="$(bash "$base_wt/scripts/check-test-fixtures.sh" --root "$base_wt/backend" 2>&1 | grep '^VIOLATION:' | sort -u)"
+    local base_out
+    base_out="$(bash "$base_wt/scripts/check-test-fixtures.sh" --root "$base_wt/backend" 2>&1)"
+    printf 'BASE_GUARD(claim base %s):\n' "$base_sha"
+    printf '%s\n' "$base_out" \
+      | grep -E '^(SCANNED=|GRANDFATHER=|CONN=|DDL=|TRUNCATE=|VIOLATIONS=|VIOLATION:|RESULT: )' || true
+    base_set="$(printf '%s\n' "$base_out" | grep '^VIOLATION:' | sort -u)"
     git worktree remove --force "$base_wt" >/dev/null 2>&1 || true
   else
     printf 'WARN:R4_BASELINE_WORKTREE_FAILED base=%s\n' "$base_sha"
   fi
-  base_set="$(printf '%s\n' "$base_set" | sed "s#$base_wt/##; s#^VIOLATION:#VIOLATION:#" | sort -u)"
-  new_viol="$(comm -23 <(printf '%s\n' "$head_set" | sed '/^$/d') <(printf '%s\n' "$base_set" | sed '/^$/d') | wc -l | tr -d ' ')"
+  base_set="$(printf '%s\n' "$base_set" | sed "s#$base_wt/##" | sort -u)"
+  local new_viol head_head base_head
   head_head="$(printf '%s\n' "$head_set" | sed '/^$/d' | wc -l | tr -d ' ')"
-  printf 'R4_FIXTURE_HEAD_VIOLATIONS=%s\nR4_FIXTURE_BASE_VIOLATIONS=%s\nR4_FIXTURE_DELTA=%s\n' \
-    "$head_head" "$(printf '%s\n' "$base_set" | sed '/^$/d' | wc -l | tr -d ' ')" "$new_viol"
+  base_head="$(printf '%s\n' "$base_set" | sed '/^$/d' | wc -l | tr -d ' ')"
+  new_viol="$(comm -23 <(printf '%s\n' "$head_set" | sed '/^$/d') <(printf '%s\n' "$base_set" | sed '/^$/d') | wc -l | tr -d ' ')"
 
   local grand
   grand="$(printf '%s\n' "$head_out" | sed -n 's/^GRANDFATHER=//p' | head -1)"
@@ -178,8 +199,12 @@ r4() {
 
   local fx_exit=0
   [ "$new_viol" = "0" ] || fx_exit=1
-  verify_lib_emit "R4_FIXTURE_VIOLATIONS=$new_viol"
+  verify_lib_emit "R4_FIXTURE_DELTA=$new_viol"
+  verify_lib_emit "R4_FIXTURE_HEAD_VIOLATIONS=$head_head"
+  verify_lib_emit "R4_FIXTURE_BASE_VIOLATIONS=$base_head"
   verify_lib_emit "R4_FIXTURE_GRANDFATHER=${grand:-0}"
+  verify_lib_emit "R4_GUARD_RAW_VIOLATIONS=${raw_viol:-0}"
+  verify_lib_emit "R4_GUARD_RAW_RESULT_IS_FAIL=$raw_is_fail"
   verify_lib_emit "R4_FIXTURE_EXIT=$fx_exit"
   verify_lib_emit "R4_BUILD_EXIT=$build_rc"
   verify_lib_emit "R4_COMPILE_EXIT=$compile_rc"
@@ -236,15 +261,19 @@ r5() {
   [ "$base_present" = "0" ] && grep -q '^FULL_SUITE_EXIT=' "$base_inner" 2>/dev/null && base_present=1
 
   after="$(sed -n 's/^DURATION_SEC=//p' "$head_inner" 2>/dev/null | tail -1)"
-  before="$(sed -n 's/^DURATION_SEC=//p' docs/evidence/batch/2026-12-03-2949/full-gate.txt 2>/dev/null | head -1)"
-  [ -n "$before" ] || before=0
   [ -n "$after" ] || after=0
-  # Same-host baseline measurement: the baseline gate above runs the exact same
-  # command on this host, so it is the only wall-clock value comparable to
-  # AFTER. BEFORE (925s) is a historical run on another build host.
-  local baseline_after
-  baseline_after="$(sed -n 's/^DURATION_SEC=//p' "$base_inner" 2>/dev/null | tail -1)"
-  [ -n "$baseline_after" ] || baseline_after=0
+  # D6/D9 (Rev 2): BEFORE is the SAME-HOST baseline measurement (identical host,
+  # command and DB/IAM environment). The historical 925s came from another build
+  # host and is recorded only, never used as the acceptance BEFORE value.
+  local baseline_sec hist before same_host
+  baseline_sec="$(sed -n 's/^DURATION_SEC=//p' "$base_inner" 2>/dev/null | tail -1)"
+  [ -n "$baseline_sec" ] || baseline_sec=0
+  before="$baseline_sec"
+  same_host=0
+  if [ "$baseline_sec" != "0" ] && [ "$before" = "$baseline_sec" ]; then same_host=1; fi
+  hist="$(sed -n 's/^DURATION_SEC=//p' docs/evidence/batch/2026-12-03-2949/full-gate.txt 2>/dev/null | head -1)"
+  [ -n "$hist" ] || hist=0
+  printf 'HISTORICAL_REF_SEC=%s (other build host, not comparable)\n' "$hist"
 
   # Failure set: gate-run JSON (adapter parser) with a log fallback so a
   # cache hit or a non-parsing adapter cannot silently report "no failures".
@@ -296,7 +325,7 @@ r5() {
     "$(printf '%s\n' "$head_f" | sed '/^$/d' | sha256sum | cut -d' ' -f1)" \
     "$(printf '%s\n' "$base_f" | sed '/^$/d' | sha256sum | cut -d' ' -f1)"
   printf 'HEAD_FAILSET_PARSED=%s\nBASE_FAILSET_PARSED=%s\nSAME_HOST_BASELINE_SEC=%s\n' \
-    "$head_parsed" "$base_parsed" "$baseline_after"
+    "$head_parsed" "$base_parsed" "$baseline_sec"
   local _n
   while IFS= read -r _n; do [ -n "$_n" ] && printf 'HEAD_FAILURE: %s\n' "$_n"; done <<< "$head_f"
   while IFS= read -r _n; do [ -n "$_n" ] && printf 'BASE_FAILURE: %s\n' "$_n"; done <<< "$base_f"
@@ -309,7 +338,8 @@ r5() {
   verify_lib_emit "R5_HEAD_FAIL_COUNT=$head_fail_count"
   verify_lib_emit "R5_BASE_FAIL_COUNT=$base_fail_count"
   verify_lib_emit "R5_FAILSET_FAILCLOSED=$failclosed"
-  verify_lib_emit "R5_BASELINE_SEC=$baseline_after"
+  verify_lib_emit "R5_BEFORE_IS_SAME_HOST=$same_host"
+  verify_lib_emit "R5_BASELINE_SEC=$baseline_sec"
   verify_lib_emit "R5_AFTER_SEC=$after"
   verify_lib_emit "R5_BEFORE_SEC=$before"
 
@@ -339,10 +369,11 @@ r6() {
   keep="$(awk '/<!-- skip-table:start -->/{f=1;next} /<!-- skip-table:end -->/{f=0} f && /^\| S[0-9]+ \|/ && /\| keep \|/{n++} END{print n+0}' "$doc")"
 
   local dedup integration before after_doc after_r5 match neg_tamper
-  local host_base_doc host_base_r5 host_base_match
+  local host_base_doc host_base_r5 host_base_match before_match
+  local flip_rows known_link
   dedup="$(grep -c '^DEDUP_METHOD:' "$doc" || true)"
   integration="$(grep -c '^INTEGRATION_DECISION:' "$doc" || true)"
-  before="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^BEFORE_DURATION_SEC:/{sub(/^BEFORE_DURATION_SEC:[ \t]*/,"");print;exit}' "$doc")"
+  before="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^BEFORE_DURATION_SEC:/{sub(/^BEFORE_DURATION_SEC:[ \t]*/,"");print;exit}' "$doc" | tr -d '[:space:]')"
   after_doc="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^AFTER_DURATION_SEC:/{sub(/^AFTER_DURATION_SEC:[ \t]*/,"");print;exit}' "$doc" | tr -d '[:space:]')"
   after_r5="$(sed -n 's/^R5_AFTER_SEC=//p' "$r5" | head -1 | tr -d '[:space:]')"
   host_base_doc="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^SAME_HOST_BASELINE_SEC:/{sub(/^SAME_HOST_BASELINE_SEC:[ \t]*/,"");print;exit}' "$doc" | tr -d '[:space:]')"
@@ -350,6 +381,19 @@ r6() {
   host_base_match=0
   if [ -n "$host_base_doc" ] && [ "$host_base_doc" = "$host_base_r5" ]; then
     host_base_match=1
+  fi
+
+  # D5 flip ledger + D11 known-violation backlink (both machine-counted so the
+  # doc cannot silently drop a retired assertion or the #3363 hand-off).
+  flip_rows="$(awk '/<!-- flip-ledger:start -->/{f=1;next} /<!-- flip-ledger:end -->/{f=0} f && /^\| F[0-9]+ \|/{n++} END{print n+0}' "$doc")"
+  known_link=0
+  grep -q '#3363' "$doc" && known_link=1
+
+  # D6/D9 (Rev 2): BEFORE must equal the same-host baseline that R5 measured.
+  before_r5="$(sed -n 's/^R5_BEFORE_SEC=//p' "$r5" | head -1 | tr -d '[:space:]')"
+  before_match=0
+  if [ -n "$before" ] && [ -n "$before_r5" ] && [ "$before" = "$before_r5" ]; then
+    before_match=1
   fi
 
   # The doc must record the measured AFTER value; a template placeholder is
@@ -379,7 +423,9 @@ r6() {
 
   printf 'DOC_ROWS=%s DOMAINS=%s REPRO_CMDS=%s RETIRE=%s REWRITE=%s KEEP=%s\n' \
     "$rows" "$domains" "$repro" "$retire" "$rewrite" "$keep"
-  printf 'BEFORE=%s AFTER_DOC=%s AFTER_R5=%s\n' "$before" "$after_doc" "$after_r5"
+  printf 'FLIP_LEDGER_ROWS=%s KNOWN_VIOLATION_LINKED=%s\n' "$flip_rows" "$known_link"
+  printf 'BEFORE_DOC=%s BEFORE_R5=%s AFTER_DOC=%s AFTER_R5=%s\n' \
+    "$before" "$before_r5" "$after_doc" "$after_r5"
   printf 'NEG_TAMPER_PERFORMED=%s NEG_TAMPER_REJECT=%s NEG_TAMPER_EXPECTED_PERFORMED=1 NEG_TAMPER_EXPECTED_REJECT=1\n' \
     "$neg_performed" "$((1 - neg_match))"
   printf 'SAME_HOST_BASELINE_DOC=%s SAME_HOST_BASELINE_R5=%s\n' "$host_base_doc" "$host_base_r5"
@@ -387,10 +433,12 @@ r6() {
 
   local after_emit="$after_doc"
   printf '%s' "$after_emit" | grep -qE '^[0-9]+$' || after_emit=0
-  verify_lib_emit "R6_AFTER_DOC=$after_emit"
   verify_lib_emit "R6_NEG_TAMPER_PERFORMED=$neg_performed"
   verify_lib_emit "R6_NEG_TAMPER_MATCH=$neg_match"
+  verify_lib_emit "R6_FLIP_LEDGER_ROWS=$flip_rows"
+  verify_lib_emit "R6_KNOWN_VIOLATION_LINKED=$known_link"
   verify_lib_emit "R6_SAME_HOST_BASELINE_MATCH=$host_base_match"
+  verify_lib_emit "R6_BEFORE_SEC_MATCH=$before_match"
   verify_lib_emit "R6_DOC_ROWS=$rows"
   verify_lib_emit "R6_DOMAINS=$domains"
   verify_lib_emit "R6_REPRO_CMDS=$repro"
@@ -399,7 +447,6 @@ r6() {
   verify_lib_emit "R6_KEEP=$keep"
   verify_lib_emit "R6_DEDUP_METHOD=$dedup"
   verify_lib_emit "R6_INTEGRATION_DECISION=$integration"
-  verify_lib_emit "R6_BEFORE_SEC=${before:-0}"
   verify_lib_emit "R6_AFTER_SEC_MATCH=$match"
   verify_lib_emit "R6_TEST_FILES=$test_files"
   verify_lib_emit "R6_TESTS=$tests"
