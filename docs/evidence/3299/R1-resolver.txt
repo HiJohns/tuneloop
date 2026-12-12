@@ -1,4 +1,4 @@
-# build=1.0.e93110f3ad7c # commit=e93110f3ad7ceaad88a1102960911d1396d8bcf2 # dirty=false
+# build=1.0.d3de338c68c2 # commit=d3de338c68c2fa23b0feffd72b9c9f8403136d35 # dirty=false
 # 解析矩阵 12 例 + 未知受众 fail-safe（go build + go test ./services -run '^(TestResolveDisplayNameMatrix3299|TestResolveDisplayNameAudienceFailSafe3299)$'，rc test=0）
 # 行值来自测试日志 T3299_ROW_<n>=<got>（工作场合永不回退个人昵称 / 顾客场合不读组织昵称）
 R1_BUILD_OK=1
@@ -19,7 +19,7 @@ TESTS_PASSED=2
 TESTS_SKIPPED=0
 ZERO_CASE_GUARD=PASS
 GUARD_LOG_MODE=verbose
-VERIFY_HIT=36
+VERIFY_HIT=38
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
