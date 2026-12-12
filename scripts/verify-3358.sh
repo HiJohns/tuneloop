@@ -240,12 +240,29 @@ r5() {
 
   # Failure set: gate-run JSON (adapter parser) with a log fallback so a
   # cache hit or a non-parsing adapter cannot silently report "no failures".
-  local head_f base_f
-  head_f="$(jq -r '.failures[]?' "$head_json" 2>/dev/null)"
-  [ -n "$head_f" ] || head_f="$(grep -hE '^--- FAIL: ' "$head_inner" 2>/dev/null | sed 's/ ([0-9.]*s)$//' | sort -u)"
-  base_f="$(jq -r '.failures[]?' "$base_json" 2>/dev/null)"
-  [ -n "$base_f" ] || base_f="$(grep -hE '^--- FAIL: ' "$base_inner" 2>/dev/null | sed 's/ ([0-9.]*s)$//' | sort -u)"
-  new_failures="$(comm -23 <(printf '%s\n' "$head_f" | sed '/^$/d' | sort -u) <(printf '%s\n' "$base_f" | sed '/^$/d' | sort -u) | wc -l | tr -d ' ')"
+  # Names are normalized to bare test names (timing stripped, package-level
+  # "FAIL pkg" lines dropped) so the differential is stable across adapters.
+  local head_f base_f head_parsed base_parsed
+  head_f="$(jq -r '.failures[]?' "$head_json" 2>/dev/null | sed -e 's/^--- FAIL: //' -e 's/ ([0-9.]*s)$//' | grep -vE '^FAIL ' | sed '/^$/d' | sort -u)"
+  head_parsed=0
+  [ -n "$head_f" ] && head_parsed=1
+  if [ -z "$head_f" ]; then
+    head_f="$(grep -hE '^--- FAIL: ' "$head_inner" 2>/dev/null | sed -e 's/^--- FAIL: //' -e 's/ ([0-9.]*s)$//' | sed '/^$/d' | sort -u)"
+    [ -n "$head_f" ] && head_parsed=1
+  fi
+  base_f="$(jq -r '.failures[]?' "$base_json" 2>/dev/null | sed -e 's/^--- FAIL: //' -e 's/ ([0-9.]*s)$//' | grep -vE '^FAIL ' | sed '/^$/d' | sort -u)"
+  base_parsed=0
+  [ -n "$base_f" ] && base_parsed=1
+  if [ -z "$base_f" ]; then
+    base_f="$(grep -hE '^--- FAIL: ' "$base_inner" 2>/dev/null | sed -e 's/^--- FAIL: //' -e 's/ ([0-9.]*s)$//' | sed '/^$/d' | sort -u)"
+    [ -n "$base_f" ] && base_parsed=1
+  fi
+
+  local head_fail_count base_fail_count new_list
+  head_fail_count="$(printf '%s\n' "$head_f" | sed '/^$/d' | wc -l | tr -d ' ')"
+  base_fail_count="$(printf '%s\n' "$base_f" | sed '/^$/d' | wc -l | tr -d ' ')"
+  new_list="$(comm -23 <(printf '%s\n' "$head_f" | sed '/^$/d') <(printf '%s\n' "$base_f" | sed '/^$/d') | sed '/^$/d')"
+  new_failures="$(printf '%s\n' "$new_list" | sed '/^$/d' | wc -l | tr -d ' ')"
   new_panics="$(grep -cE '^panic:' "$head_inner" 2>/dev/null || true)"
   [ -n "$new_panics" ] || new_panics=0
 
@@ -255,16 +272,43 @@ r5() {
   [ -n "$head_rc_eff" ] || head_rc_eff=$head_rc
   [ -n "$base_rc_eff" ] || base_rc_eff=$base_rc
 
+  # Fail closed: a red gate with no parseable failure set cannot prove
+  # "the failure set did not grow" (empty-vs-empty would be vacuously true).
+  local failclosed=0
+  [ "$head_rc_eff" != "0" ] && [ "$head_fail_count" = "0" ] && failclosed=1
+  [ "$base_rc_eff" != "0" ] && [ "$base_fail_count" = "0" ] && failclosed=1
+
   printf 'HEAD_COMMIT=%s\nBASELINE_COMMIT=%s\n' "$head_sha" "$baseline_sha"
   printf 'HEAD_GATE_RC=%s\nBASELINE_GATE_RC=%s\nHEAD_GATE_JSON=%s\nBASELINE_GATE_JSON=%s\n' \
     "$head_rc_eff" "$base_rc_eff" "${head_json#"$REPO_ROOT"/}" "${base_json#"$REPO_ROOT"/}"
+  printf 'HEAD_FAIL_COUNT=%s\nBASE_FAIL_COUNT=%s\nNEW_FAILURES_SHA256=%s\n' \
+    "$head_fail_count" "$base_fail_count" \
+    "$(printf '%s\n' "$new_list" | sed '/^$/d' | sha256sum | cut -d' ' -f1)"
+  printf 'HEAD_FAILURES_SHA256=%s\nBASE_FAILURES_SHA256=%s\n' \
+    "$(printf '%s\n' "$head_f" | sed '/^$/d' | sha256sum | cut -d' ' -f1)" \
+    "$(printf '%s\n' "$base_f" | sed '/^$/d' | sha256sum | cut -d' ' -f1)"
+  printf 'HEAD_FAILSET_PARSED=%s\nBASE_FAILSET_PARSED=%s\n' "$head_parsed" "$base_parsed"
+  local _n
+  while IFS= read -r _n; do [ -n "$_n" ] && printf 'HEAD_FAILURE: %s\n' "$_n"; done <<< "$head_f"
+  while IFS= read -r _n; do [ -n "$_n" ] && printf 'BASE_FAILURE: %s\n' "$_n"; done <<< "$base_f"
+  while IFS= read -r _n; do [ -n "$_n" ] && printf 'NEW_FAILURE: %s\n' "$_n"; done <<< "$new_list"
 
   verify_lib_emit "R5_NEW_FAILURES=$new_failures"
   verify_lib_emit "R5_NEW_PANICS=$new_panics"
   verify_lib_emit "R5_HEAD_RESULT_PRESENT=$head_present"
   verify_lib_emit "R5_BASELINE_RESULT_PRESENT=$base_present"
+  verify_lib_emit "R5_HEAD_FAIL_COUNT=$head_fail_count"
+  verify_lib_emit "R5_BASE_FAIL_COUNT=$base_fail_count"
+  verify_lib_emit "R5_FAILSET_FAILCLOSED=$failclosed"
   verify_lib_emit "R5_AFTER_SEC=$after"
   verify_lib_emit "R5_BEFORE_SEC=$before"
+
+  if [ "$failclosed" = "1" ]; then
+    printf 'FAILSET_ERROR: red gate but no parseable failure lines (head_rc=%s base_rc=%s)\n' \
+      "$head_rc_eff" "$base_rc_eff"
+    verify_lib_result fail
+    return 1
+  fi
   verify_lib_finish "$ISSUE"
 }
 
@@ -284,15 +328,28 @@ r6() {
   rewrite="$(awk '/<!-- skip-table:start -->/{f=1;next} /<!-- skip-table:end -->/{f=0} f && /^\| S[0-9]+ \|/ && /\| rewrite \|/{n++} END{print n+0}' "$doc")"
   keep="$(awk '/<!-- skip-table:start -->/{f=1;next} /<!-- skip-table:end -->/{f=0} f && /^\| S[0-9]+ \|/ && /\| keep \|/{n++} END{print n+0}' "$doc")"
 
-  local dedup integration before after_doc after_r5 match
+  local dedup integration before after_doc after_r5 match neg_tamper
   dedup="$(grep -c '^DEDUP_METHOD:' "$doc" || true)"
   integration="$(grep -c '^INTEGRATION_DECISION:' "$doc" || true)"
   before="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^BEFORE_DURATION_SEC:/{sub(/^BEFORE_DURATION_SEC:[ \t]*/,"");print;exit}' "$doc")"
-  after_doc="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^AFTER_DURATION_SEC:/{sub(/^AFTER_DURATION_SEC:[ \t]*/,"");print;exit}' "$doc")"
-  after_r5="$(sed -n 's/^R5_AFTER_SEC=//p' "$r5" | head -1)"
+  after_doc="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^AFTER_DURATION_SEC:/{sub(/^AFTER_DURATION_SEC:[ \t]*/,"");print;exit}' "$doc" | tr -d '[:space:]')"
+  after_r5="$(sed -n 's/^R5_AFTER_SEC=//p' "$r5" | head -1 | tr -d '[:space:]')"
+  # The doc must record the measured AFTER value; a template placeholder is
+  # never a match (a placeholder makes the comparison unfalsifiable).
   match=0
-  if [ -n "$after_r5" ] && { [ "$after_doc" = "{{R5_AFTER_SEC}}" ] || [ "$after_doc" = "$after_r5" ]; }; then
+  if [ -n "$after_r5" ] && [ "$after_doc" = "$after_r5" ]; then
     match=1
+  fi
+
+  # Negative self-check: tamper the recorded AFTER and require the same
+  # comparison to disagree. This proves the assertion can actually fail.
+  neg_tamper=0
+  local tamper_doc="tmp/r6-tamper-$ISSUE.md" tampered
+  if [ -n "$after_doc" ] && [ -n "$after_r5" ] && printf '%s' "$after_doc" | grep -qE '^[0-9]+$'; then
+    sed "s/^AFTER_DURATION_SEC: .*/AFTER_DURATION_SEC: ${after_doc}9/" "$doc" > "$tamper_doc"
+    tampered="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^AFTER_DURATION_SEC:/{sub(/^AFTER_DURATION_SEC:[ \t]*/,"");print;exit}' "$tamper_doc" | tr -d '[:space:]')"
+    rm -f "$tamper_doc"
+    [ "$tampered" != "$after_r5" ] && neg_tamper=1
   fi
 
   local test_files tests
@@ -302,8 +359,13 @@ r6() {
   printf 'DOC_ROWS=%s DOMAINS=%s REPRO_CMDS=%s RETIRE=%s REWRITE=%s KEEP=%s\n' \
     "$rows" "$domains" "$repro" "$retire" "$rewrite" "$keep"
   printf 'BEFORE=%s AFTER_DOC=%s AFTER_R5=%s\n' "$before" "$after_doc" "$after_r5"
+  printf 'NEG_TAMPER_AFTER_MATCH=%s NEG_TAMPER_EXPECTED=0\n' "$neg_tamper"
   printf 'TEST_FILES=%s TESTS=%s\n' "$test_files" "$tests"
 
+  local after_emit="$after_doc"
+  printf '%s' "$after_emit" | grep -qE '^[0-9]+$' || after_emit=0
+  verify_lib_emit "R6_AFTER_DOC=$after_emit"
+  verify_lib_emit "R6_NEG_TAMPER_MATCH=$neg_tamper"
   verify_lib_emit "R6_DOC_ROWS=$rows"
   verify_lib_emit "R6_DOMAINS=$domains"
   verify_lib_emit "R6_REPRO_CMDS=$repro"

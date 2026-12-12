@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -125,22 +126,32 @@ func TestUpdateUser_UserNotFound(t *testing.T) {
 	assert.Equal(t, 40400, resp.Code)
 }
 
+// userStaffIAMStub records calls so a test can assert that the IAM unbind was
+// actually attempted (a local-only clear would otherwise still pass).
+type userStaffIAMStub struct {
+	unbindCalls int32
+}
+
 // stubUserStaffIAM starts a minimal beaconiam stub (client-credentials token +
 // the bind/unbind endpoint used by UpdateUser/#2466 site transfer). The real
 // service is never contacted; `unbindStatus` injects the unbind outcome.
 // Pattern mirrors user_site_transfer_2466_test.go / merchant_member_test.go.
-func stubUserStaffIAM(t *testing.T, unbindStatus int) {
+func stubUserStaffIAM(t *testing.T, unbindStatus int) *userStaffIAMStub {
 	t.Helper()
+	stub := &userStaffIAMStub{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasSuffix(r.URL.Path, "/auth/token") {
 			_, _ = w.Write([]byte(`{"access_token":"test-token","expires_in":3600,"token_type":"Bearer"}`))
 			return
 		}
-		if strings.HasSuffix(r.URL.Path, "/bind") && r.Method == http.MethodPut && unbindStatus != http.StatusOK {
-			w.WriteHeader(unbindStatus)
-			_, _ = w.Write([]byte(`{"code":50000,"message":"injected unbind failure"}`))
-			return
+		if strings.HasSuffix(r.URL.Path, "/bind") && r.Method == http.MethodPut {
+			atomic.AddInt32(&stub.unbindCalls, 1)
+			if unbindStatus != http.StatusOK {
+				w.WriteHeader(unbindStatus)
+				_, _ = w.Write([]byte(`{"code":50000,"message":"injected unbind failure"}`))
+				return
+			}
 		}
 		_, _ = w.Write([]byte(`{"code":20000,"data":{}}`))
 	}))
@@ -149,6 +160,7 @@ func stubUserStaffIAM(t *testing.T, unbindStatus int) {
 		services.SetIAMInternalURLForTesting("")
 		srv.Close()
 	})
+	return stub
 }
 
 func putUpdateUser(t *testing.T, handler *UserStaffHandler, tenantID, actorID, targetUserID string, body map[string]interface{}) *httptest.ResponseRecorder {
@@ -175,7 +187,7 @@ func putUpdateUser(t *testing.T, handler *UserStaffHandler, tenantID, actorID, t
 // #3358 D4：清空归属网点 = membership 派生 org + IAM unbind（#3180 D4）。
 // unbind 成功后 users.org_id 置 NULL（旧 skip 文案已过时：IAM mock 早已可用）。
 func TestUpdateUser_SiteIDClear(t *testing.T) {
-	stubUserStaffIAM(t, http.StatusOK)
+	iam := stubUserStaffIAM(t, http.StatusOK)
 	db, handler, tenantID, _ := setupUserStaffTest(t)
 	testfixtures.SeedTenantFK(t, db, tenantID)
 
@@ -205,6 +217,9 @@ func TestUpdateUser_SiteIDClear(t *testing.T) {
 	var u models.User
 	require.NoError(t, db.First(&u, "id = ?", userID).Error)
 	assert.Equal(t, "", strings.TrimSpace(u.OrgID), "users.org_id must be cleared")
+	// "IAM first, local cache second": a local-only clear must not pass.
+	assert.Equal(t, int32(1), atomic.LoadInt32(&iam.unbindCalls),
+		"IAM unbind endpoint must be called exactly once before clearing users.org_id")
 }
 
 func TestUpdateUser_SiteIDChanged_SiteNotFound(t *testing.T) {
@@ -246,7 +261,7 @@ func TestUpdateUser_SiteIDChanged_SiteNotFound(t *testing.T) {
 // (http.StatusBadGateway — performSiteTransfer's contract, #2466) and neither
 // users.org_id nor site_members.site_id is modified.
 func TestUpdateUser_SiteIDChange_UnbindFails_NoDbUpdate(t *testing.T) {
-	stubUserStaffIAM(t, http.StatusInternalServerError)
+	iam := stubUserStaffIAM(t, http.StatusInternalServerError)
 	db, handler, tenantID, _ := setupUserStaffTest(t)
 	testfixtures.SeedTenantFK(t, db, tenantID)
 
@@ -283,4 +298,6 @@ func TestUpdateUser_SiteIDChange_UnbindFails_NoDbUpdate(t *testing.T) {
 	var row models.SiteMember
 	require.NoError(t, db.Where("user_id = ?", userID).First(&row).Error)
 	assert.Equal(t, siteA, row.SiteID, "site_members.site_id must stay on the old site")
+	assert.Equal(t, int32(1), atomic.LoadInt32(&iam.unbindCalls),
+		"the 502 must come from the IAM unbind call, not from a local pre-check")
 }

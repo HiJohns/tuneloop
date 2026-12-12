@@ -94,6 +94,9 @@ Step1/3/4（建单 201、支付 `paid`、取货 `in_lease`）断言保持。
 - 6 个用例显式 `SeedTenantFK` 并给 `sites.org_id` / `users.org_id` 合法 UUID
   （严格 schema 下这些列是 uuid，空串会 `22P02`，并连带 `site_members_*_fkey` 失败）；
 - `TestSetup_GetSetupStatus` 的 `hasUsers()` 断言保留（`SetupTestDB` 后确定性为空）。
+- 同文件 `TestSite_DeleteWithRentedInstruments` 也随夹具改写补了 `SeedTenantFK`
+  （同域前置，行为不变）；该例不在 6 处 skip 之列，在此显式登记，避免与
+  「仅改 6 例」的计划描述混淆。
 
 用例保留、skip 归零，故计入 `retire`（退役的是 skip 本身，不是用例）。
 
@@ -109,6 +112,9 @@ Step1/3/4（建单 201、支付 `paid`、取货 `in_lease`）断言保持。
 - `TestUpdateUser_SiteIDChange_UnbindFails_NoDbUpdate`：跨 org 切网点时 unbind 返回
   500 → **502 + `50000`**（`performSiteTransfer` 的 `StatusBadGateway`，旧 skip 文案里
   的 500 已过时），且 `users.org_id` / `site_members.site_id` 保持原值。
+- 两例的 IAM stub 现在计数 `PUT .../bind` 调用：成功例断言 unbind **恰好 1 次**
+  （否则「本地清了但没调 IAM」会回归成绿灯），失败例断言 502 确实来自 IAM 调用
+  而不是本地前置检查。
 
 ### 2.4 repair（keep ×2）
 
