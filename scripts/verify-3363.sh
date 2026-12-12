@@ -177,9 +177,9 @@ run_r2() {
       TUNELOOP_TEST_DB="$TUNELOOP_TEST_DB" \
       go test -overlay "$overlay" ./handlers -run '^TestRegistrationAddress3313R4FailureIsolated$' -count=1 -v >"$neg_log" 2>&1
     local neg_rc=$?
-    grep -E 'REG_ADDR_|^--- (PASS|FAIL):' "$neg_log" | sed 's/^/neg:/' || true
+    grep -E '^(REG_ADDR_[A-Z0-9_]+=|--- (PASS|FAIL):)' "$neg_log" | sed -e 's/^REG_ADDR_/NEG_3363_/' | sed 's/^/neg:/' || true
     printf 'NEG_3363_EXIT=%s\n' "$neg_rc"
-    printf 'NEG_REG_ADDR_FAIL_DB_ERROR=%s\n' "$(tok "$neg_log" REG_ADDR_FAIL_DB_ERROR)"
+    printf 'NEG_3363_FAIL_DB_ERROR=%s\n' "$(tok "$neg_log" REG_ADDR_FAIL_DB_ERROR)"
 
     [ "$neg_rc" -ne 0 ] || fail "negative control: GORM-layer injection must turn the test red"
     [ "$(tok "$neg_log" REG_ADDR_FAIL_DB_ERROR)" = "0" ] \
