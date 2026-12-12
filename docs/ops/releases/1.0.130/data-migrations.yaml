@@ -7,7 +7,7 @@
 # execution.mode=schema_embedded —— 同一迁移不得再作为独立步骤执行。
 release: "1.0.130"
 release_id: "release-1.0.130"
-schema_version: 20261211002
+schema_version: 20261212001
 
 required_data_migrations:
   - site_type_enum_3256

@@ -6,9 +6,9 @@
 
 - 目标数据版本：1
 - 当前数据版本：—（1.0.130 首次登记；本步骤随 `m.Up()` 执行，无 `data_migration_runs` 记录）
-- Schema 目标版本：20261211002
+- Schema 目标版本：20261212001
 - Required Set：site_type_enum_3256
-- inventory：schema_changes: 2 / data_changes: 1 / recalc_changes: 0
+- inventory：schema_changes: 3 / data_changes: 1 / recalc_changes: 0
 
 ## 变更清单
 
@@ -19,8 +19,9 @@
 | `backend/database/migrations/20261209001_site_type_enum_3256.up.sql` | data | **是** | `sites.type` 枚举归一（NULL/空串/`直营店`→`direct`，`加盟店`→`franchise`，其余 fail-fast）；随 `m.Up()` 执行，不得再由 `migrate-data` 执行 | dev |
 | `backend/database/migrations/20261211001_face_capture_pending_per_kind_3328.up.sql` | schema | 否 | 唯一索引由 `(user_id)` 改为 `(user_id, kind)`；纯 DDL，无数据变更 | dev |
 | `backend/database/migrations/20261211002_data_migration_ledger_3308.up.sql` | schema | 否 | 账本三表 + 定义不可变触发器；纯 DDL，无数据变更 | dev |
+| `backend/database/migrations/20261212001_tenant_user_profiles_3299.up.sql` | schema | 否 | 新建 `tenant_user_profiles`（组织昵称）+ 唯一索引 `(tenant_id, user_id)` + 注释；纯 DDL，无数据变更 | dev |
 
-规则：schema-only 迁移（上表后两条）不进入 `data_changes`，只由 `m.Up()` 建结构；本发布唯一数据步骤是 `site_type_enum_3256`。
+规则：schema-only 迁移（上表后三条）不进入 `data_changes`，只由 `m.Up()` 建结构；本发布唯一数据步骤是 `site_type_enum_3256`。
 
 ## 数据版本与步进
 
@@ -51,7 +52,7 @@
 **发布顺序**（路径 A）：
 
 1. 旧应用继续运行；
-2. 部署 1.0.130 → 启动时 `m.Up()` 先执行 `20261209001`（数据归一）与两个 schema 迁移；
+2. 部署 1.0.130 → 启动时 `m.Up()` 先执行 `20261209001`（数据归一）与三个 schema 迁移；
 3. 执行两条 blocking 业务验证（未知类型 0、计数守恒）；
 4. 新应用进入可服务状态。
 
@@ -148,6 +149,6 @@ fail-closed：Required Set（`site_type_enum_3256`）未 applied 或业务验证
 
 ## Provenance
 
-- 变更清单来源：`git diff --name-only origin/main...HEAD -- 'backend/database/migrations/*.up.sql'`（3 个文件，其中 1 个 DML）。
+- 变更清单来源：`git diff --name-only origin/main...HEAD -- 'backend/database/migrations/*.up.sql'`（4 个文件，其中 1 个 DML）。
 - 工件 sha256：`sha256sum backend/database/migrations/20261209001_site_type_enum_3256.up.sql`。
 - 合同校验：`bash scripts/release-data-migration-check.sh --base origin/main --head HEAD`。
