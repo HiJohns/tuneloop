@@ -157,7 +157,8 @@ run_gate_sharded() {
 }
 
 run_worker_test() { # WORKER LABEL -> log
-  local worker="$1" label="$2" log="$WORK/worker-$label.log"
+  local worker="$1" label="$2"
+  local log="$WORK/worker-$label.log"
   ( cd backend && TUNELOOP_TEST_WORKER="$worker" heavy go test ./handlers \
       -run '^TestDatabaseIsolation$' -count=1 -v ) >"$log" 2>&1
   printf '%s\n' "$log"
@@ -217,9 +218,11 @@ run_r1() {
   local serial_log="$WORK/serial-gate.log" serial_out="$WORK/serial-gate.out"
   run_gate_serial "$serial_log" "$serial_out"
   local serial_rc=$?
+  # 失败集合落盘（小而可复现），避免 WORK 清理后无法归因。
+  grep -E '^(--- FAIL:|panic:|FAIL[[:space:]])' "$serial_log" 2>/dev/null \
+    | LC_ALL=C sort -u > "$RAW_DIR/serial-fails.txt" || true
   if [ "$serial_rc" != "0" ]; then
-    fail "serial gate rc=$serial_rc (see tmp log $serial_log)"
-    cp "$serial_log" "$WORK/serial-gate-fail.log" 2>/dev/null || true
+    fail "serial gate rc=$serial_rc (failures: docs/evidence/$ISSUE/raw/serial-fails.txt)"
   fi
   local serial_dur handlers_sec slowest fail_count panic_count pkg57
   serial_dur="$(gate_token DURATION_SEC "$serial_out" 0)"
