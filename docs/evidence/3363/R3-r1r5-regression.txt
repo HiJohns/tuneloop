@@ -1,4 +1,4 @@
-# build=1.0.bcc4fd5c7c41 # commit=bcc4fd5c7c4135987a2726168c026d4c57547442 # dirty=false
+# build=1.0.00365fb8128d # commit=00365fb8128de5e6523661780164ada37b8d292c # dirty=false
 test_db=tuneloop_test_3363 host=127.0.0.1 port=15433
 REG_ADDR_PERSISTED=1
 REG_ADDR_IS_DEFAULT=1
@@ -16,7 +16,7 @@ REG_ADDR_FIRST_DEFAULT=1
 REG_ADDR_SECOND_DEFAULT=0
 --- PASS: TestRegistrationAddress3313R5DefaultFlag (0.12s)
 PASS
-ok  	tuneloop-backend/handlers	0.900s
+ok  	tuneloop-backend/handlers	0.888s
 R1R5_3363_EXIT=0
 TESTS_EXECUTED=5
 TESTS_PASSED=5

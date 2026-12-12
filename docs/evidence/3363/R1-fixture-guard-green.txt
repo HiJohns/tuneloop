@@ -1,4 +1,4 @@
-# build=1.0.bcc4fd5c7c41 # commit=bcc4fd5c7c4135987a2726168c026d4c57547442 # dirty=false
+# build=1.0.00365fb8128d # commit=00365fb8128de5e6523661780164ada37b8d292c # dirty=false
 SCANNED=426
 GRANDFATHER=7
 CONN=0
@@ -16,6 +16,7 @@ GUARD_3363_DDL=0
 GUARD_3363_VIOLATIONS=0
 FILE_3363_DDL_HITS=0
 FILE_3363_ALLOW_MARKER=0
+FILE_3363_AUTOMIGRATE_HITS=0
 SAME_CLASS_3363_REMAIN=1
 pre_fix_base=b62b3356d1cf9a09aa2fe60358eb4ba2c60bf7a8 pre_fix_guard_exit=1
 VIOLATION:ddl:handlers/registration_address_3313_test.go

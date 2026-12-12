@@ -1,13 +1,13 @@
-# build=1.0.bcc4fd5c7c41 # commit=bcc4fd5c7c4135987a2726168c026d4c57547442 # dirty=false
-fix_commit=bcc4fd5c7c4135987a2726168c026d4c57547442
+# build=1.0.00365fb8128d # commit=00365fb8128de5e6523661780164ada37b8d292c # dirty=false
+fix_commit=00365fb8128de5e6523661780164ada37b8d292c
 test_db=tuneloop_test_3363 host=127.0.0.1 port=15433
 === RUN   TestRegistrationAddress3313R4FailureIsolated
 REG_ADDR_FAIL_BLOCKED=0
 REG_ADDR_FAIL_AUDIT_ROWS=1
 REG_ADDR_FAIL_DB_ERROR=1
---- PASS: TestRegistrationAddress3313R4FailureIsolated (0.13s)
+--- PASS: TestRegistrationAddress3313R4FailureIsolated (0.14s)
 PASS
-ok  	tuneloop-backend/handlers	0.435s
+ok  	tuneloop-backend/handlers	0.467s
 R4_3363_TEST_EXIT=0
 TESTS_EXECUTED=1
 TESTS_PASSED=1
