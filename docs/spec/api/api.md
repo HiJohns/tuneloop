@@ -218,6 +218,34 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
 - `message`/`stack` 落库前脱敏（Bearer token、token/phone/id_card/password 键值、手机号、身份证号）。
 - 详细排查见 [`docs/ops/client-error.md`](../../ops/client-error.md)。
 
+### 1.8 展示名解析（个人昵称 / 组织昵称 / 个人姓名，#3299）
+
+> 来源：#3297（Owner 2026-12-11 需求变更）。本节是该口径的**唯一权威**，S2/S3/S4 只消费，不再各自解释。
+
+**三层定义与存储**
+
+| 层 | 存储 | 谁设置 | 生效范围 |
+|----|------|--------|----------|
+| 个人昵称 | `users.nickname`（`varchar(64)`） | 用户自己 | 仅**顾客场合** |
+| 组织昵称 | `tenant_user_profiles.nickname`（唯一键 `(tenant_id, user_id)`，空串 = 未设） | 商户（该用户所属租户） | 仅**工作场合** |
+| 个人姓名 | `users.name` | 平台/商户登记的姓名 | 两处回退值 |
+
+**解析优先级（唯一实现：`backend/services/display_name.go` 的 `ResolveDisplayName`）**
+
+| 受众（`Audience`） | 优先级 | 禁止 |
+|---|---|---|
+| 工作场合 `AudienceStaff`（有租户上下文） | 组织昵称 → 个人姓名（`users.name`）→ 用户名 | **不得**回退个人昵称 |
+| 顾客场合 `AudienceCustomer`（顾客自身视角） | 个人昵称（`users.nickname`） → 个人姓名 → 用户名 | **不得**读取组织昵称（即使该商户已给他设过） |
+| 未声明 / 未知受众 | 按顾客口径（fail-safe） | **不得**按工作场合解析（不得泄漏组织昵称） |
+
+**强制规则**
+
+- 受众必须由调用方**显式声明** `AudienceStaff` / `AudienceCustomer`；禁止用「请求里有没有 `tenant_id`」推断——顾客在商户内查看自己的订单同样带租户上下文，但必须按顾客口径展示。
+- 任何 handler 不得再自写 `nickname || name` 一类的回退逻辑；列表批量取组织昵称一律走 `LoadTenantNicknames`（按 `tenant_id` + `user_id` 集合一次装载，禁止 N+1）。
+- 多租户隔离：`tenant_user_profiles.tenant_id` 与 `users.tenant_id` / JWT `tid` 同域（商户 org，**不是** `merchants.tenant_id` 命名空间 org）；跨租户不得串号。
+- **展示与实名的单一口径**：展示用 `users.name`；实名审核用 `users.real_name`（平台员工按身份证审核填写，见 §8.11a.1 实名核身自拍采集与审核）。两者不得互写、不得互相覆盖——商户设定展示名必须写组织昵称，不得再改 `users.name` 或 IAM 账户名。
+- 字段落地：`org_nickname` 入参（管理入口）、绑定/合并链路、响应字段来源分别由后续子任务实现；本节只锁语义，不改任何现存端点的字段表。
+
 ---
 
 ## 二、认证与授权模块

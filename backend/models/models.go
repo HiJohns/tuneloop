@@ -1543,3 +1543,15 @@ type PCSession struct {
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 }
+
+// TenantUserProfile (#3299) 是「用户 × 租户」的组织昵称：商户为该用户设定的展示名。
+// 工作场合展示 = 组织昵称 → 个人姓名（users.name）；顾客场合不读本表（个人昵称优先）。
+// 唯一键 (tenant_id, user_id) → 单用户在同一商户只有一行，写入即 upsert。
+type TenantUserProfile struct {
+	ID        string    `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	TenantID  string    `gorm:"type:uuid;not null;uniqueIndex:idx_tenant_user_profiles_tenant_user" json:"tenant_id"`
+	UserID    string    `gorm:"type:uuid;not null;uniqueIndex:idx_tenant_user_profiles_tenant_user" json:"user_id"`
+	Nickname  string    `gorm:"type:varchar(64);not null;default:''" json:"nickname"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
