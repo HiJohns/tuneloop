@@ -1,7 +1,7 @@
 // #2963 R1/R2/R3：购物车条目点击进乐器详情 + 识别码全文（jsdom 真实渲染）。
 //
 // 断言的用户契约（Decision Lock D1/D2/D3/D4/D9）：
-//   可点进详情 = 封面 / 识别码块 / 阶梯价格块；勾选热区 / 租期加减 / 删除不导航。
+//   可点进详情 = 封面 / 识别码块 / 阶梯价格块；勾选热区 / 租期加减 / 删除（×）不导航。
 //   库存状态不门控浏览 → 「已被租出」行同样可进详情（#1659 只禁选中与提交）。
 //   识别码（SN）不得单行省略 → 无 truncate + whiteSpace:normal + wordBreak:break-all。
 //   脏条目（缺 instrument_id/id）不导航，不拼 /instrument?id=undefined。
@@ -101,7 +101,7 @@ const waitForItems = (container, id, count = 1) => waitFor(() => {
   return found
 })
 
-// 取「文本完全等于 label」的最深节点（步进器 +/— 与「删除」没有 testid）。
+// 取「文本完全等于 label」的最深节点（步进器 +/— 没有 testid；删除控件自 #3359 起是 cart-item-remove）。
 const deepestByText = (container, label) => {
   const nodes = Array.from(container.querySelectorAll('*')).filter(el => el.textContent.trim() === label)
   expect(nodes.length).toBeGreaterThan(0)
@@ -189,7 +189,7 @@ describe('购物车条目点击进乐器详情 (#2963 R1 H5)', () => {
     emit(`H5_RENTED_NAV=${hit.textContent}`)
   })
 
-  it('R1-5 控件区不导航：勾选热区 / 租期加减 / 删除', async () => {
+  it('R1-5 控件区不导航：勾选热区 / 租期加减 / 删除（×）', async () => {
     vi.spyOn(platformMock.dialog, 'confirm').mockResolvedValue(false)
     const { container } = renderCart()
     const hit = await waitForItems(container, 'cart-select-hit')
@@ -216,7 +216,11 @@ describe('购物车条目点击进乐器详情 (#2963 R1 H5)', () => {
     })
     expect(probe(container)).toBeNull()
 
-    fireEvent.click(deepestByText(container, '删除'))
+    // #3359：单项删除控件由封面图下的「删除」改为条目右上角 ×，选择器随控件更新，
+    // 「删除不导航」语义不变（不再依赖已移除的「删除」文本）。
+    const remove = container.querySelector('[data-testid="cart-item-remove"]')
+    expect(remove).not.toBeNull()
+    fireEvent.click(remove)
     expect(probe(container)).toBeNull()
     emit('H5_DELETE_NO_NAV=1')
   })

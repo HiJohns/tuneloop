@@ -1168,7 +1168,7 @@ API 来源：
 
 **交互**:
 - **分组显示**：按 `tenant_id` 将购物车中的乐器分组，每组显示租户标识
-- **单项删除**：每个乐器项右侧有删除按钮，点击从购物车移除
+- **单项删除**：每个乐器项**右上角**有 `×` 控件（`data-testid="cart-item-remove"`，32×32 热区），点击弹出确认后从购物车移除
 - **阶梯计价**：购物车自动从 `pricing_v2.tiers` 读取阶梯配置，按租期天数分段计算租金；显示 `（阶梯计价）` 标签而非扁平 `¥N/天 × M天` 公式
 - **押金来源**：优先级 `pricing_v2.deposit` > `instrument.deposit` > 旧 `pricing.deposit`
 - **合并对话框**：登录后若游客购物车与用户购物车均非空 → 弹窗询问「是否将之前的 N 件乐器合并到当前购物车？」
@@ -1205,6 +1205,12 @@ API 来源：
   - 位置：封面图容器内底部覆盖条（`position: absolute; left: 0; right: 0; bottom: 0`，半透明黑底）
   - **居中口径**：`textAlign: 'center'` 必须写在**块级覆盖容器**上（`Text` 是内联元素，写在其上不生效）
   - 字号 `9`、白色 `#fff`、`fontWeight: 'bold'` 保持现状；内边距/高度不在本条目调整范围
+- **条目布局契约（#3359，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）**：
+  - **租期步进器位置**：位于**封面图正下方**（左列第二个子元素），左列定宽 80；步进器盒 `width: 80`、`height: 30`、显式 `boxSizing: 'border-box'`（weapp 无 preflight）+ 显式 `borderStyle: 'solid'`（只写 width/color 不渲染）；左/右热区各 `26×28`，中间显示 `{days}天`；`+` / `—` 仍走 `adjustRentDays`（1..365 夹紧）
+  - **识别码行**：识别码块独占条目首行剩余宽度，**禁止**再与步进器同行（#2963 的识别码全文契约不变，不得改为截断）
+  - **单项删除**：条目**右上角** `×`，32×32 热区、`lineHeight` 必须写像素字符串（数字会被当作倍数）；是首行最后一个子元素；已租出条目同样保留（只隐藏步进器）
+  - **删除确认文案与副作用不变**（`dialog.confirm('确定要删除该乐器吗？')` → 过滤 → 写 storage → 清 selected → 广播 `cartUpdated`）
+  - **H5 与 weapp 同源**：同一 `.jsx`，不新增 `pages-weapp` 专用实现或跨端差异；已租出覆盖标签（#2735）与勾选禁用（#1659）不变
 - **身份可用范围**（#2962，用户可见契约；H5 与 weapp 薄壳 `pages-weapp/cart` 同源，实现 `frontend-mobile/src/pages/Cart.jsx`）：
   - **顾客**（`role=USER`、无 `oid`/`tid`）：完整购物车（条目 / 勾选 / 批量删除 / 去结算），行为不变
   - **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真）：只渲染**阻断视图**——保留页头「购物车」标题与返回，正文为「员工账户不支持购物车」+「请切换到顾客身份后使用」+「去首页」（标记 `data-testid="cart-staff-blocked"`）；**不渲染**条目、勾选框、「删除所选(N)」、「去结算」

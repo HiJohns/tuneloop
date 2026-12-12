@@ -560,12 +560,50 @@ export default function Cart() {
                                 </View>
                               )}
                             </View>
-                            <Text className="text-xs text-red-500 font-bold mt-1" onClick={() => handleRemove(itemId)}>删除</Text>
+                            {/* #3359：租期步进器从首行迁到封面图正下方（左列），把整行宽度让给识别码。
+                                宽度固定 80（与封面列同宽，D2：不得加宽，否则再次压缩识别码）；
+                                weapp 无 preflight，必须显式 boxSizing + borderStyle（#1514 / #2616）。 */}
+                            {!rentedOut && (
+                              <View
+                                data-testid="cart-item-days"
+                                className="flex items-center"
+                                style={{
+                                  width: 80, height: 30, marginTop: 6,
+                                  boxSizing: 'border-box',
+                                  borderWidth: 1, borderStyle: 'solid', borderColor: '#E4E4E7',
+                                  borderRadius: 15, backgroundColor: '#FFFFFF',
+                                }}
+                              >
+                                <View
+                                  data-testid="cart-days-minus"
+                                  onClick={() => adjustRentDays(itemId, -1)}
+                                  style={{
+                                    width: 26, height: 28,
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#A1A1AA' }}>—</Text>
+                                </View>
+                                <View style={{ flex: '1 1 0%', minWidth: 0, textAlign: 'center' }}>
+                                  <Text data-testid="cart-days-value" style={{ fontSize: 11, fontWeight: 900, color: '#18181B' }}>{days}天</Text>
+                                </View>
+                                <View
+                                  data-testid="cart-days-plus"
+                                  onClick={() => adjustRentDays(itemId, 1)}
+                                  style={{
+                                    width: 26, height: 28,
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#3F3F46' }}>+</Text>
+                                </View>
+                              </View>
+                            )}
                           </View>
 
                           {/* Right column: info + tier pricing */}
                           <View className="flex-1 flex flex-col min-w-0">
-                            {/* Row 1: SN + category/level bubbles + days stepper */}
+                            {/* Row 1: SN + category/level bubbles + top-right remove (×) */}
                             <View className="flex items-start justify-between">
                               <View
                                 data-testid="cart-item-title"
@@ -583,13 +621,18 @@ export default function Cart() {
                                   <Text className="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded font-extrabold flex-shrink-0">🔶 {item.category_name || '乐器'}</Text>
                                 </View>
                               </View>
-                              {!rentedOut && (
-                                <View className="flex items-center border border-zinc-200 rounded-full h-7 px-1 flex-shrink-0 ml-2">
-                                  <Text className="px-2 text-zinc-400 font-bold text-sm select-none" onClick={() => adjustRentDays(itemId, -1)}>—</Text>
-                                  <Text className="px-1 text-black font-black text-xs">{days}天</Text>
-                                  <Text className="px-2 text-zinc-600 font-bold text-sm select-none" onClick={() => adjustRentDays(itemId, 1)}>+</Text>
-                                </View>
-                              )}
+                              {/* #3359：单项删除改为条目首行右上角 ×（首行的最后一个子元素）。
+                                  lineHeight 必须写像素字符串（数字会被当作倍数）。已租出条目同样保留删除入口。 */}
+                              <View
+                                data-testid="cart-item-remove"
+                                onClick={() => handleRemove(itemId)}
+                                style={{
+                                  width: 32, height: 32, flexShrink: 0, marginLeft: 4,
+                                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}
+                              >
+                                <Text style={{ fontSize: 22, lineHeight: '22px', color: '#A1A1AA' }}>×</Text>
+                              </View>
                             </View>
 
                             {/* Tier breakdown (小票标准：阶梯天数×日租金=费用 → 租金合计 + 押金 + 总金额) */}
