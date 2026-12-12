@@ -23,7 +23,8 @@
 #   r7  docs/evidence/3241/R7-regression.txt
 #       既有用例族回归 + go build ./... + ./... 编译冒烟（-run '^$'）。
 #   r8  docs/evidence/3241/R8-ascii-gate.txt
-#       文案闸：新增 403 文案不得产生纯 ASCII "message" 增量。
+#       归属化文案闸：本单归属增量 = branch `NEW_ASCII` / `NEW_EXPR` 键集 −
+#       base ref 键集（与 pre-ready P22 同口径）；修前树已有的基线漂移不计入。
 #
 # 约定（#3046）：
 #   * 首行 provenance（`# build=… # commit=… # dirty=…`），末行 `RESULT: PASS|FAIL`
@@ -406,38 +407,117 @@ row_r7() {
   [ "$scope_exit$crud_exit$build_exit$smoke_exit" = "0000" ] || MODE_FAIL=1
 }
 
+# ASCII 文案闸的归属化工具（#3241 Rev 2 / 与 pre-ready P22 同实现）。
+# ascii_keys <log> <NEW_ASCII|NEW_EXPR> — 该次扫描的键集（LC_ALL=C 排序去重）。
+ascii_keys() {
+  sed -n "s/^$2: //p" "$1" 2>/dev/null | LC_ALL=C sort -u
+}
+
+# ascii_setdiff_count <branch-keys> <base-keys> — |branch − base|（P22 同实现）。
+ascii_setdiff_count() {
+  LC_ALL=C comm -13 "$2" "$1" | grep -c . || true
+}
+
 row_r8() {
   ARTIFACT="$OUT_DIR/R8-ascii-gate.txt"
   BODY="$WORK/r8.body"
   : > "$BODY"
   info "FIX_REF=$(git rev-parse "$FIX_REF")"
-  info "#3241 R8：新 403 中文文案不得产生纯 ASCII \"message\" 增量"
+  info "#3241 R8：归属化文案闸（branch NEW_ASCII/NEW_EXPR 键集 − base 键集）"
 
-  local rc new_literal new_expr parse_error
-  bash scripts/scan-ascii-messages.sh --check > "$WORK/r8.log" 2>&1
-  rc=$?
-  grep -E '^(CURRENT_TOTAL|CURRENT_ROWS|BASELINE_ROWS|NEW|REMOVED|EXPR_TOTAL|EXPR_KEYS|EXPR_BASELINE_ROWS|NEW_EXPR|NEW_ASCII|PARSE_ERROR)=' "$WORK/r8.log" \
+  # 0) base ref 解析（BASE_REF → claim-base.json .base_sha → origin/develop；不得静默取 HEAD）
+  local base_ref base_sha
+  base_ref="${BASE_REF:-}"
+  if [ -z "$base_ref" ] && [ -f "$OUT_DIR/claim-base.json" ]; then
+    base_ref="$(jq -r '.base_sha // empty' "$OUT_DIR/claim-base.json" 2>/dev/null || true)"
+  fi
+  [ -n "$base_ref" ] || base_ref="origin/develop"
+  if ! base_sha="$(git rev-parse --verify "${base_ref}^{commit}" 2>/dev/null)"; then
+    echo "ERROR: R8 base ref unresolvable: $base_ref (infrastructure error; refusing to judge)" >&2
+    exit 2
+  fi
+  info "base_ref=$base_ref"
+  info "base_sha=$base_sha"
+
+  # 1) branch 扫描（当前工作树；清掉外部覆盖，避免环境变量污染）
+  local br_rc base_rc
+  ( unset ASCII_SCAN_ROOT ASCII_BASELINE ASCII_EXPR_BASELINE
+    bash scripts/scan-ascii-messages.sh --check ) > "$WORK/r8-branch.log" 2>&1
+  br_rc=$?
+  if [ "$br_rc" != "0" ] && [ "$br_rc" != "1" ]; then
+    echo "ERROR: R8 branch scan unusable (rc=$br_rc)" >&2
+    sed -n '1,20p' "$WORK/r8-branch.log" >&2
+    exit 2
+  fi
+
+  # 2) base 扫描（抽取集与 pre-ready P22 一致；cwd = scratch 目录，用该树自己的基线）
+  local base_dir="$WORK/r8-base" p
+  mkdir -p "$base_dir"
+  for p in scripts/scan-ascii-messages.sh docs/ops/ascii-message-baseline.txt \
+           docs/ops/ascii-message-expr-baseline.txt backend/handlers backend/middleware; do
+    if ! git archive "$base_sha" "$p" 2>/dev/null | tar -x -C "$base_dir" 2>/dev/null; then
+      echo "ERROR: R8 base extraction failed at $base_sha:$p" >&2
+      exit 2
+    fi
+  done
+  ( cd "$base_dir" && unset ASCII_SCAN_ROOT ASCII_BASELINE ASCII_EXPR_BASELINE
+    bash scripts/scan-ascii-messages.sh --check ) > "$WORK/r8-base.log" 2>&1
+  base_rc=$?
+
+  # 3) rc 契约：0/1 可用；base 不可用（抽取失败 / rc∉{0,1} / PARSE_ERROR>0 / 缺聚合行）→ exit 2
+  local base_parse
+  base_parse="$(sed -n 's/^PARSE_ERROR=//p' "$WORK/r8-base.log" | tail -1)"
+  case "$base_parse" in ''|*[!0-9]*) base_parse="" ;; esac
+  if { [ "$base_rc" != "0" ] && [ "$base_rc" != "1" ]; } \
+     || ! grep -q '^NEW_ASCII=' "$WORK/r8-base.log" \
+     || { [ -n "$base_parse" ] && [ "$base_parse" -gt 0 ]; }; then
+    echo "ERROR: R8 base scan unusable (rc=$base_rc parse_error=${base_parse:-?}) at $base_sha" >&2
+    sed -n '1,20p' "$WORK/r8-base.log" >&2
+    exit 2
+  fi
+
+  # 原始统计（注释行，仅审计用，不参与 token 判定）
+  grep -E '^(CURRENT_TOTAL|CURRENT_ROWS|BASELINE_ROWS|NEW|REMOVED|EXPR_TOTAL|EXPR_KEYS|EXPR_BASELINE_ROWS|NEW_EXPR|NEW_ASCII|PARSE_ERROR)=' "$WORK/r8-branch.log" \
     | sed 's/^/# ASCII /' | tee -a "$BODY"
+  grep -E '^(CURRENT_TOTAL|CURRENT_ROWS|BASELINE_ROWS|NEW|REMOVED|EXPR_TOTAL|EXPR_KEYS|EXPR_BASELINE_ROWS|NEW_EXPR|NEW_ASCII|PARSE_ERROR)=' "$WORK/r8-branch.log" \
+    | sed 's/^/# ASCII raw_branch rc='"$br_rc"' /' | tee -a "$BODY"
+  grep -E '^(CURRENT_TOTAL|CURRENT_ROWS|BASELINE_ROWS|NEW|REMOVED|EXPR_TOTAL|EXPR_KEYS|EXPR_BASELINE_ROWS|NEW_EXPR|NEW_ASCII|PARSE_ERROR)=' "$WORK/r8-base.log" \
+    | sed 's/^/# ASCII raw_base base='"$base_sha"' rc='"$base_rc"' /' | tee -a "$BODY"
 
-  new_literal="$(grep -oE '^NEW_ASCII=[0-9]+' "$WORK/r8.log" | tail -1 | cut -d= -f2)"
-  new_expr="$(grep -oE '^NEW_EXPR=[0-9]+' "$WORK/r8.log" | tail -1 | cut -d= -f2)"
-  parse_error="$(grep -oE '^PARSE_ERROR=[0-9]+' "$WORK/r8.log" | tail -1 | cut -d= -f2)"
+  # 4) 键集差（LC_ALL=C，与 P22 的 p22_setdiff_count 同实现）
+  ascii_keys "$WORK/r8-branch.log" NEW_ASCII > "$WORK/r8-branch-ascii.txt"
+  ascii_keys "$WORK/r8-branch.log" NEW_EXPR > "$WORK/r8-branch-expr.txt"
+  ascii_keys "$WORK/r8-base.log" NEW_ASCII > "$WORK/r8-base-ascii.txt"
+  ascii_keys "$WORK/r8-base.log" NEW_EXPR > "$WORK/r8-base-expr.txt"
 
-  new_literal="${new_literal:--1}"
-  new_expr="${new_expr:--1}"
-  parse_error="${parse_error:--1}"
+  local new_literal new_expr parse_error scan_exit base_trunk
+  new_literal="$(ascii_setdiff_count "$WORK/r8-branch-ascii.txt" "$WORK/r8-base-ascii.txt")"
+  new_expr="$(ascii_setdiff_count "$WORK/r8-branch-expr.txt" "$WORK/r8-base-expr.txt")"
+  base_trunk="$(grep -c . "$WORK/r8-base-ascii.txt" 2>/dev/null || true)"
+  parse_error="$(sed -n 's/^PARSE_ERROR=//p' "$WORK/r8-branch.log" | tail -1)"
+  case "$parse_error" in ''|*[!0-9]*) parse_error="-1" ;; esac
+  scan_exit=1
+  [ "$new_literal" = "0" ] && [ "$new_expr" = "0" ] && [ "$parse_error" = "0" ] && scan_exit=0
+
+  # 归属明细（注释行）：本单新增的键必须为空；base 自身存量键仅作报告。
+  LC_ALL=C comm -13 "$WORK/r8-base-ascii.txt" "$WORK/r8-branch-ascii.txt" \
+    | sed 's/^/# ASCII branch_only_new_ascii: /' | tee -a "$BODY"
+  LC_ALL=C comm -13 "$WORK/r8-base-expr.txt" "$WORK/r8-branch-expr.txt" \
+    | sed 's/^/# ASCII branch_only_new_expr: /' | tee -a "$BODY"
+  [ -n "${base_trunk:-}" ] || base_trunk=0
+  info "ASCII_TRUNK_NEW_ASCII=$base_trunk（base 自身存量漂移，只报告不判红）"
 
   check ASCII_NEW_LITERAL 0 "$new_literal" || MODE_FAIL=1
   check ASCII_NEW_EXPR 0 "$new_expr" || MODE_FAIL=1
   check ASCII_PARSE_ERROR 0 "$parse_error" || MODE_FAIL=1
-  check ASCII_SCAN_EXIT 0 "$rc" || MODE_FAIL=1
+  check ASCII_SCAN_EXIT 0 "$scan_exit" || MODE_FAIL=1
 
   emit ASCII_NEW_LITERAL "$new_literal" || MODE_FAIL=1
   emit ASCII_NEW_EXPR "$new_expr" || MODE_FAIL=1
   emit ASCII_PARSE_ERROR "$parse_error" || MODE_FAIL=1
-  emit ASCII_SCAN_EXIT "$rc" || MODE_FAIL=1
+  emit ASCII_SCAN_EXIT "$scan_exit" || MODE_FAIL=1
 
-  [ "$rc" = "0" ] || MODE_FAIL=1
+  [ "$scan_exit" = "0" ] || MODE_FAIL=1
 }
 
 # --- 逐行执行 -----------------------------------------------------------------
