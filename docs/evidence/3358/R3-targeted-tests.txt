@@ -1,18 +1,18 @@
-# build=1.0.158cc9480eb3 # commit=158cc9480eb30aa684e2eac53021115b6cb34d19 # dirty=false
+# build=1.0.4fc2189f81b8 # commit=4fc2189f81b87088aec18828b7dab432b6cd7b50 # dirty=false
 === RUN   TestSetup_GetSetupStatus
---- PASS: TestSetup_GetSetupStatus (0.12s)
+--- PASS: TestSetup_GetSetupStatus (0.14s)
 === RUN   TestMerchant_ListMerchants
---- PASS: TestMerchant_ListMerchants (0.09s)
+--- PASS: TestMerchant_ListMerchants (0.10s)
 === RUN   TestMerchant_CreateMerchant
---- PASS: TestMerchant_CreateMerchant (0.09s)
+--- PASS: TestMerchant_CreateMerchant (0.11s)
 === RUN   TestMerchant_DeleteMerchant_WithActiveSites
---- PASS: TestMerchant_DeleteMerchant_WithActiveSites (0.10s)
+--- PASS: TestMerchant_DeleteMerchant_WithActiveSites (0.11s)
 === RUN   TestSiteMember_ListMembers
---- PASS: TestSiteMember_ListMembers (0.10s)
+--- PASS: TestSiteMember_ListMembers (0.11s)
 === RUN   TestSiteMember_LastManagerProtection
---- PASS: TestSiteMember_LastManagerProtection (0.10s)
+--- PASS: TestSiteMember_LastManagerProtection (0.11s)
 === RUN   TestSiteMember_RemoveLastManager
---- PASS: TestSiteMember_RemoveLastManager (0.10s)
+--- PASS: TestSiteMember_RemoveLastManager (0.11s)
 === RUN   TestLeaseFlow_CompleteLifecycle
 === RUN   TestLeaseFlow_CompleteLifecycle/Step1_CreateOrder
 === RUN   TestLeaseFlow_CompleteLifecycle/Step2_GetOrder_Reserved
@@ -29,7 +29,7 @@
 === RUN   TestUpdateUser_SiteIDChange_UnbindFails_NoDbUpdate
 --- PASS: TestUpdateUser_SiteIDChange_UnbindFails_NoDbUpdate (0.01s)
 PASS
-ok  	tuneloop-backend/handlers	1.582s
+ok  	tuneloop-backend/handlers	1.477s
 R3_PASS_COUNT=12
 R3_SKIP_COUNT=0
 R3_FAIL_COUNT=0

@@ -204,18 +204,23 @@ CMD: `bash scripts/tests/test_check_test_skips.sh`
 
 - BEFORE：仓库内既有同命令（`-p 1`）实测
   `docs/evidence/batch/2026-12-03-2949/full-gate.txt` 的 `DURATION_SEC=925`
-  （commit `d0a4d8f63`），作为退役前参考值。
-- AFTER：R5 在 fix commit 上实测（`docs/evidence/3358/R5-gate.txt` 的
-  `R5_AFTER_SEC`）。本文档按证据产物绑定取值（避免「先写数字再补测」造成漂移）。
-- **可比性说明（如实记录）**：本机 claim base（`295f40ff8`）的 handlers 全量已存在
-  13 个前置失败（IAM 环境缺失导致，HEAD 与 baseline 失败集**完全相同**，
-  `R5_NEW_FAILURES=0`）。因此 AFTER 是「失败集等于基线」条件下的实测值，**不是**
-  干净全绿的墙钟基线；本单按 Issue 边界「`all` 仍全绿**或失败集不扩大**」验收，
-  不据此宣称墙钟下降。
+  （commit `d0a4d8f63`，另一台构建机），作为历史参考值保留，**不与本机 AFTER 相减**。
+- AFTER：R5 在 fix commit 上**实跑**（`gate-run.sh --no-cache`）的 `DURATION_SEC`
+  （`docs/evidence/3358/R5-gate.txt` 的 `R5_AFTER_SEC`）。本文档按证据产物绑定取值
+  （避免「先写数字再补测」造成漂移）。
+- 同机对照：R5 的 baseline 侧（`origin/develop` @ `b62b3356d`，同一命令、同一主机、
+  同一次证据运行）实测 `R5_BASELINE_SEC`。两侧失败集完全相同（13 = 13，
+  `R5_NEW_FAILURES=0`），这组 `BASELINE_SEC → AFTER_SEC` 才是本单唯一可比的墙钟对照。
+- **可比性说明（如实记录）**：`925s` 与 AFTER 来自不同主机/不同基座（前者是历史全绿跑），
+  **不可比**；本单**撤回前后 delta 结论**，只记录两次数值。同机对照的差值在噪声范围内，
+  **不宣称墙钟下降**。claims base（`295f40ff8`）与本分支的 handlers 全量各有 13 个前置
+  失败（IAM 环境缺失），失败集相同（`R5_NEW_FAILURES=0`）；本单按 Issue 边界
+  「`all` 仍全绿**或失败集不扩大**」验收。
 
 <!-- wallclock:start -->
 BEFORE_DURATION_SEC: 925
-AFTER_DURATION_SEC: {{R5_AFTER_SEC}}
+AFTER_DURATION_SEC: 168
+SAME_HOST_BASELINE_SEC: 164
 <!-- wallclock:end -->
 
 预期 delta ≈ 0：被退役的 3 个占位用例本就只 `t.Skip`（不建 fixture），3 个 order 用例
