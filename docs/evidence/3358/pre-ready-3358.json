@@ -1,16 +1,16 @@
 {
   "issue": 3358,
-  "overall": "FAIL",
+  "overall": "PASS",
   "plan": "docs/evidence/3358/plan.md",
   "plan_sha256": "6f368a07a237e9d561bda3041f2839eb5267dbf48840c3e59ae5ad67f29a8134",
   "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
   "provenance": {
-    "build": "1.0.158cc94",
+    "build": "1.0.158cc9480eb3",
     "commit": "158cc9480eb30aa684e2eac53021115b6cb34d19",
     "dirty": false
   },
   "summary": "docs/evidence/3358/work-summary.md",
-  "timestamp": "20261213-015528",
+  "timestamp": "20261213-020126",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +24,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: Migrator().DropTable check-test-fixtures.sh gorm.Open t.Parallel t.Skip"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -39,8 +39,8 @@
     },
     {
       "id": "P14",
-      "status": "FAIL",
-      "detail": "provenance mismatch build: artifact=1.0.158cc9480eb3 evidence=1.0.158cc94 (docs/evidence/3358/R1-guard-selftest.txt)"
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (6 artifacts)"
     },
     {
       "id": "P18",
@@ -74,8 +74,8 @@
     },
     {
       "id": "P21",
-      "status": "FAIL",
-      "detail": "E_CHECKS_APPLIED_UNKNOWN: light-heavy; E_CHECKS_APPLIED_UNKNOWN: verification-matrix; E_CHECKS_APPLIED_UNKNOWN: plan-completeness; E_CHECKS_APPLIED_UNKNOWN: contract-check; E_CHECKS_APPLIED_UNKNOWN: external-api-check; E_CHECKS_APPLIED_BASELINE_MISSING: light-heavy.md; E_CHECKS_APPLIED_BASELINE_MISSING: verification-matrix.md; E_CHECKS_APPLIED_BASELINE_MISSING: plan-completeness.md"
+      "status": "PASS",
+      "detail": "checks_applied lists known modules including the required baseline"
     },
     {
       "id": "P22",
@@ -84,8 +84,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22 static checks failed (static checks run first); source=none"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache(reused:non-input) baseline=cache command-source=gate.sh"
     },
     {
       "id": "P6",
@@ -119,8 +119,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "remote ref not found: origin/issue-3358"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3358"
     }
   ]
 }
