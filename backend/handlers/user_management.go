@@ -384,6 +384,16 @@ func (h *UserManagementHandler) MarkDeleted(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40000, "message": "该用户未与 IAM 同步，无法标记删除"})
 		return
 	}
+	// #3275 D-3/D4：账号停用前**先**回收全部租户的维修师能力。
+	// 失败方向必须落在「能力已撤、账号仍活」（最小权限），不得落在「账号已停、fn 残留」。
+	if _, err := revokeTechnicianCapability(c.Request.Context(), db, technicianRevoke{
+		UserID: user.ID,
+		Source: techRevokeSourceAccountDisable,
+	}); err != nil {
+		log.Printf("[MarkDeleted] revoke technician capability failed user=%s: %v", user.ID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解除维修师能力失败，请稍后重试"})
+		return
+	}
 	if err := services.NewIAMClient().DeleteUser(user.IAMSub); err != nil {
 		// #2497：detail 只进日志（单一来源，避免同一次失败打两遍）。
 		log.Printf("[MarkDeleted] IAM deactivate failed user=%s: %v", user.ID, err)
