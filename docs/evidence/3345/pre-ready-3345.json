@@ -1,16 +1,16 @@
 {
   "issue": 3345,
   "overall": "PASS",
-  "plan": "/home/coder/tmp/opencode/tuneloop/wt-3345/tmp/pre-ready-3345.rHqm2a/plan.md",
+  "plan": "/home/coder/tmp/opencode/tuneloop/wt-3345/tmp/pre-ready-3345.OffLVF/plan.md",
   "plan_sha256": "8c9384ad0a7dedc09b78ee2c2465de7de47ce9ea77dcc6c5016a6b81266d3608",
-  "config_sha": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
+  "config_sha": "3e65f9e8a7a2c3c452c10ddaa441e20ea323a358",
   "provenance": {
-    "build": "1.0.3551eb4e6fc3",
-    "commit": "3551eb4e6fc3a9ee1de6ad0341e2d4514932a4bb",
+    "build": "1.0.e32b2ece9d2b",
+    "commit": "e32b2ece9d2b3e2f38efce4950c376395a9e70d9",
     "dirty": false
   },
-  "summary": "tmp/work-summary-3345.md",
-  "timestamp": "20261212-035628",
+  "summary": "tmp/fix-summary-3345.md",
+  "timestamp": "20261212-053917",
   "checks": [
     {
       "id": "P1",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "PASS",
-      "detail": "tooling_commit matches the running scripts (96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac)"
+      "detail": "tooling_commit matches the running scripts (3e65f9e8a7a2c3c452c10ddaa441e20ea323a358)"
     },
     {
       "id": "P15",
