@@ -134,6 +134,11 @@ CREATE TABLE IF NOT EXISTS data_migration_batches (
 );
 ```
 
+> **实现注（#3308）**：以上三表由 `backend/database/migrations/20261211002_data_migration_ledger_3308` 落地（up/down 成对，up 幂等）；版本号取 20261211002——原计划的 20261211001 已被 `20261211001_face_capture_pending_per_kind_3328` 占用（#3308 Decision Lock D8：开工复核，占用即顺延到下一个空号）。列集合与本节的 DDL 逐字一致，未增删列。
+> `data_migration_definitions` 行级不可变由 `BEFORE UPDATE` 触发器 `trg_dm_definitions_immutable_3308` 强制：完全等值 UPDATE 放行（幂等重放），其余 `RAISE EXCEPTION ... ERRCODE 23514`（注册后修改 `checksum` / `artifact_*` / `data_version` 一律拒绝；修正只能新增定义名）。应用层的 `ErrChecksumConflict`（#3309）提供可读错误，触发器负责不可绕过。
+> `data_migration_runs` 的两个 CHECK 约束名为 `data_migration_runs_status_chk` / `data_migration_runs_verification_chk`；`data_migration_batches.status` 的取值域由 Phase 2 批次执行器定义，本阶段不加 CHECK。
+> 三表同时登记 `defaultMigrationArtifacts`（表级）与 `modelsToValidate`（模型列级），启动时缺表/缺列即 FATAL。
+
 ### 2.3 完成判定（Required Set）
 
 ```text
@@ -395,9 +400,13 @@ Contract 不得与新版本发布绑定。兼容矩阵按组件（api/worker/任
 - 有 DML：YAML 合同 + Markdown 清单必需；
 - `backend/database/migrations` 中的 DML 必须标 `legacy_schema_dml: true` 且不得重复登记为独立执行；
 - Required Set 必须有对应定义；`depends_on` 不得成环；
+- `data_changes` 内的 `name` 必须唯一：同名定义（含内容完全相同的重复登记）→ `E_DATA_CONTRACT_DUPLICATE_NAME`（#3307）；
 - `single` 必须声明规模/耗时/锁/语句超时；
 - `verification` 必须结构化；`recovery` 与 `disaster_recovery` 分离；
-- `--warn-only` **只允许非生产试运行**；正式生产发布禁止使用。
+- `--warn-only` **只允许非生产试运行**；正式生产发布禁止使用；
+- 发布入口机器强制（#3305）：`make release` / `make release-preflight` 以门禁为**第一个前置**，
+  `RELEASE_ENV=production` 下 `--warn-only` / `WARN_ONLY=1` 一律 exit 2（`E_PRODUCTION_WARN_ONLY_REFUSED`），
+  拒绝发生在门禁执行之前（详见 §9.5）。
 
 ### 9.3 每次发布 inventory
 
@@ -413,10 +422,51 @@ recalc_changes: 0
 
 当前提交只证明「治理定义 + 静态脚本」；不代表：
 
-- **尚未接入 `make release`/CI**：附录中的命令是文档要求，不是发布系统强制执行。接入前不能称「发布门禁已生效」。
-- **生产 `--warn-only` 尚未机器拒绝**：当前只写在 checklist；正式启用门禁前，发布入口必须拒绝生产使用 `--warn-only`。
+- **已接入发布入口（#3305）**：`make release` 的第一个前置是 `release-preflight`（`scripts/release-data-gate.sh`）；
+  门禁失败即中止打包与部署。手工复核用 `make release-preflight`，CI/排障可直调
+  `bash scripts/release-data-gate.sh --env production`。发布门禁自本单起视为「已生效」。
+- **生产 `--warn-only` 已机器拒绝（#3305）**：`RELEASE_ENV=production` + `--warn-only` / `WARN_ONLY=1`
+  → exit 2 + `E_PRODUCTION_WARN_ONLY_REFUSED`，且不执行门禁（不是只在 checklist 里写）。
 - **main 历史债**：`1.0.130` 的 `site_type_enum_3256` 缺 manifest/contract，main 基线门禁会 FAIL。启用门禁前必须补历史清单（优先）或建立限定具体 migration 的 baseline allowlist，禁止永久跳过。
-- **测试缺口**：checksum 不一致、同名重复定义、依赖循环、`schema_embedded` 与 Required Set 交叉校验、生产 `--warn-only` 拒绝，需在 Phase 1A/1B 补齐；不引入完整 SQL Parser。
+- **测试缺口**（勾选项由 `scripts/tests/test_release_data_migration_check.sh` 覆盖，`bash scripts/verify-3307.sh r1` 复跑）：
+  - [x] 同名重复定义（`E_DATA_CONTRACT_DUPLICATE_NAME`）
+  - [x] `schema_embedded` 缺 `applied_evidence`
+  - [x] `schema_embedded` 缺 `migration_version`
+  - [x] `single` 缺 `max_expected_rows / max_duration_seconds / lock_timeout_seconds / statement_timeout_seconds`
+  - [x] `depends_on` 未知依赖 / 依赖环（互环 + 自环）
+  - [x] `verification` 非结构化（缺 id/severity/assertion）
+  - [x] Go/Shell 数据入口的静态边界（非 SQL 改动不计入发现集，PASS）
+  - [ ] checksum 与实际工件字节比对 → Phase 1B（#3310）
+  - [ ] `schema_embedded` × Required Set 运行时交叉校验 → Phase 1B（#3310）
+  - [x] 生产 `--warn-only` 机器拒绝 → #3305（发布入口 `RELEASE_ENV=production` 机器拒绝，exit 2 + `E_PRODUCTION_WARN_ONLY_REFUSED`，见 §9.5）
+
+### 9.5 发布入口（#3305）
+
+入口表：
+
+| target / 入口 | env（`RELEASE_ENV`） | 允许 `--warn-only` | 失败语义 |
+|---|---|---|---|
+| `make release` | `prerelease`（默认） | 仅 `WARN_ONLY=1` | 门禁非 0 → make 非 0，**不打包、不部署** |
+| `make release-preflight` | `prerelease`（可显式覆盖） | 仅 `WARN_ONLY=1` | 非 0 中止 |
+| `make release-preflight RELEASE_ENV=production` / `make release-prod-preflight` | `production`（固定） | **拒绝** | `E_PRODUCTION_WARN_ONLY_REFUSED`，exit 2 |
+| `bash scripts/release-data-gate.sh --env production` | `production` | **拒绝** | 同上（CI 可直调） |
+
+退出码：
+
+| 退出码 | 含义 |
+|---|---|
+| 0 | 门禁 PASS（非生产 `WARN` 也算通过，需在发布记录说明） |
+| 1 | 门禁 FAIL（DML 缺合同/清单等，输出含 `E_*` 与 `FIX:` 修复命令） |
+| 2 | usage/策略/基础设施错误（未识别 env、非法 `WARN_ONLY`、生产 warn-only、缺门禁脚本、base ref 缺失）——fail-closed，不得当 PASS |
+
+CI 直调示例：
+
+```bash
+bash scripts/release-data-gate.sh --env production --base origin/main --head HEAD
+```
+
+口径约束（Decision Lock D1–D4）：cadenza 上无 git 仓库，生产拒绝落在**仓库侧**入口；
+拒绝判定只在 wrapper 内实现一次，Makefile 只转发 `--env` / `--warn-only`。
 
 ---
 

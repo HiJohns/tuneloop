@@ -245,6 +245,11 @@ if dml_files:
             errors.append("E_DATA_CONTRACT_DATA_CHANGES_EMPTY")
         valid_changes = [c for c in changes if isinstance(c, dict)]
         change_names = {c.get("name") for c in valid_changes if c.get("name")}
+        # One name == one immutable definition (design §3 / §4.2): a contract
+        # must not register the same step twice, even with identical content.
+        for _dup in sorted({n for n in change_names
+                            if sum(1 for c in valid_changes if c.get("name") == n) > 1}):
+            errors.append(f"E_DATA_CONTRACT_DUPLICATE_NAME:{_dup}")
         for name in required:
             if name not in change_names:
                 errors.append(f"E_DATA_CONTRACT_REQUIRED_NOT_DEFINED:{name}")

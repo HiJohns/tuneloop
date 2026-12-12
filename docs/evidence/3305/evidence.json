@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3305,
+  "build": "1.0.7604e8ba3ad7",
+  "commit": "7604e8ba3ad730050ffe6be0620ea20aeecabaee",
+  "dirty": false,
+  "plan_sha256": "1d724be5d3e74dff5f4c8155da7e1df25820fda8c54dddd28e49f9e1c23072f8",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3305.sh r1 > docs/evidence/3305/R1-gate-blocks.txt",
+      "artifacts": [
+        "docs/evidence/3305/R1-gate-blocks.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R1_EXIT=1、R1_RESULT_FAIL=1、R1_MANIFEST_MISSING=1、R1_CONTRACT_MISSING=1、R1_FIX_HINT=1、R1_CONTROL_PASS=1；末行 RESULT: PASS",
+      "actual": "R1_EXIT=1 R1_RESULT_FAIL=1 R1_MANIFEST_MISSING=1 R1_CONTRACT_MISSING=1 R1_FIX_HINT=1 R1_CONTROL_PASS=1",
+      "expected": "6 个 token 全为 1",
+      "negative": "wrapper 未以门禁 rc 退出（恒 0）→ R1_EXIT 变 0；门禁未执行（只打提示）→ R1_RESULT_FAIL 变 0；修复提示缺 cp …/_template/data-migration.md → R1_FIX_HINT 变 0；对照 fixture 也失败（门禁恒红）→ R1_CONTROL_PASS 变 0",
+      "negative_result": "对照组 clean fixture（BASE=HEAD，无迁移变更）exit 0 / RESULT: PASS（R1_CONTROL_PASS=1），说明阻断由 DML 触发而非恒红；红实证：把 wrapper 的 `exit \"$rc\"` 改成 `exit 0` 后 R1_EXIT 变 0，用例判红。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3305.sh r2 > docs/evidence/3305/R2-production-refusal.txt",
+      "artifacts": [
+        "docs/evidence/3305/R2-production-refusal.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R2_FLAG_RC=2、R2_ENV_RC=2、R2_REFUSAL_TOKEN=1、R2_NO_GATE_RUN=1、R2_PROD_STILL_ENFORCES=1、R2_BAD_ENV_RC=2；末行 RESULT: PASS",
+      "actual": "R2_FLAG_RC=2 R2_ENV_RC=2 R2_REFUSAL_TOKEN=1 R2_NO_GATE_RUN=1 R2_PROD_STILL_ENFORCES=1 R2_BAD_ENV_RC=2",
+      "expected": "R2_FLAG_RC=2、R2_ENV_RC=2、R2_REFUSAL_TOKEN=1、R2_NO_GATE_RUN=1、R2_PROD_STILL_ENFORCES=1、R2_BAD_ENV_RC=2",
+      "negative": "只检查 flag、环境变量被放行 → R2_ENV_RC 变 0；拒绝路径仍调用门禁（输出出现 RESULT:）→ R2_NO_GATE_RUN 变 0；生产无 warn 时也拒绝执行门禁 → R2_PROD_STILL_ENFORCES 变 0；未识别 env 被默认成 prerelease → R2_BAD_ENV_RC 变 0",
+      "negative_result": "两个拒绝路径的原始输出各含 0 行 `RESULT: `（R2_NO_GATE_RUN=1，产物末尾的 `RESULT: PASS` 是 runner 自身末行）；红实证：禁用生产拒绝分支后 flag/env 路径 rc=0 且输出出现 `RESULT:` → R2_REFUSAL_TOKEN=0、R2_NO_GATE_RUN=0，用例判红。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3305.sh r3 > docs/evidence/3305/R3-nonprod-warn-only.txt",
+      "artifacts": [
+        "docs/evidence/3305/R3-nonprod-warn-only.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R3_RC=0、R3_RESULT_WARN=1、R3_WARN_ONLY_ACTIVE=1、R3_NO_WARN_RC=1、R3_ENV_PATH_RC=0；末行 RESULT: PASS",
+      "actual": "R3_RC=0 R3_RESULT_WARN=1 R3_WARN_ONLY_ACTIVE=1 R3_NO_WARN_RC=1 R3_ENV_PATH_RC=0",
+      "expected": "R3_RC=0、R3_RESULT_WARN=1、R3_WARN_ONLY_ACTIVE=1、R3_NO_WARN_RC=1、R3_ENV_PATH_RC=0",
+      "negative": "warn-only 路径仍 exit 1 → R3_RC 变 1；未打印 WARN_ONLY_ACTIVE（静默吞掉）→ 该 token 变 0；无 flag 也 exit 0（warn-only 未被真正区分）→ R3_NO_WARN_RC 变 0；WARN_ONLY=1 环境变量路径被忽略 → R3_ENV_PATH_RC 变 1",
+      "negative_result": "同一 fixture 不带 `--warn-only` 时 exit 1（R3_NO_WARN_RC=1），证明是 warn-only 翻转而非门禁恒绿；两个 warn-only 路径均未出现 `WARN_ONLY_REFUSED`。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3305.sh r4 > docs/evidence/3305/R4-make-wiring.txt",
+      "artifacts": [
+        "docs/evidence/3305/R4-make-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R4_WIRING=1、R4_PROD_TARGET=1、R4_ORDER=1、R4_FIXTURE_MAKE_NONZERO=1、R4_PROD_MAKE_NONZERO=1、R4_PROD_REFUSAL_TOKEN=1；末行 RESULT: PASS",
+      "actual": "R4_WIRING=1 R4_PROD_TARGET=1 R4_ORDER=1 R4_FIXTURE_MAKE_NONZERO=1 R4_PROD_MAKE_NONZERO=1 R4_PROD_REFUSAL_TOKEN=1",
+      "expected": "6 个 token 全为 1",
+      "negative": "release 未依赖 release-preflight → R4_WIRING 变 0；无 release-prod-preflight → R4_PROD_TARGET 变 0；门禁排在构建之后 → R4_ORDER 变 0；fixture 走 make 仍成功（门禁未接线）→ R4_FIXTURE_MAKE_NONZERO 变 0；生产 + WARN_ONLY=1 被 make 放行 → R4_PROD_MAKE_NONZERO/R4_PROD_REFUSAL_TOKEN 变 0",
+      "negative_result": "fixture 走 `make release-preflight` 非 0（R4_FIXTURE_MAKE_NONZERO=1）；`make release-preflight RELEASE_ENV=production WARN_ONLY=1` 非 0 且含拒绝 token（R4_PROD_MAKE_NONZERO=1 / R4_PROD_REFUSAL_TOKEN=1）；红实证：把 `release:` 前置改回 `clean-prerelease` 后 R4_WIRING=0、R4_PROD_TARGET=0，用例判红。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3305.sh r5 > docs/evidence/3305/R5-docs.txt",
+      "artifacts": [
+        "docs/evidence/3305/R5-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 R5_CHECKLIST_TARGET=1、R5_CHECKLIST_PROD=1、R5_CHECKLIST_WARN_ONLY=1、R5_DESIGN_ENTRY=1、R5_DESIGN_BOUNDARY=1；末行 RESULT: PASS",
+      "actual": "R5_CHECKLIST_TARGET=1 R5_CHECKLIST_PROD=1 R5_CHECKLIST_WARN_ONLY=1 R5_DESIGN_ENTRY=1 R5_DESIGN_BOUNDARY=1",
+      "expected": "5 个 token 全为 1",
+      "negative": "清单未写 make release-preflight → R5_CHECKLIST_TARGET 变 0；未写 RELEASE_ENV=production → R5_CHECKLIST_PROD 变 0；未写 WARN_ONLY=1/E_PRODUCTION_WARN_ONLY_REFUSED → R5_CHECKLIST_WARN_ONLY 变 0；设计文档未写入口脚本 → R5_DESIGN_ENTRY 变 0；旧口径 尚未接入/尚未机器拒绝 仍在 → R5_DESIGN_BOUNDARY 变 0",
+      "negative_result": "负例由 grep 计数实现：`尚未接入` / `尚未机器拒绝` 命中数为 0（R5_DESIGN_BOUNDARY=1）；旧口径残留会直接让该 token 变 0。",
+      "exit": 0,
+      "pass": true
+    }
+  ]
+}

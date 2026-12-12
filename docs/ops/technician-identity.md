@@ -26,7 +26,7 @@
 | # | 入口 | 写什么 | IAM 通道 | 本地载体 |
 |---|---|---|---|---|
 | 1 | `POST /api/technician-profiles`（分配已有账号为技师） | fn `repair_technician` | 调用者（商户管理员）token | `technician_profiles(active)` |
-| 2 | `PUT /api/technician-profiles/:id/status`（启用/停用） | `active` → 追加 fn；`inactive` → 删除 fn | 调用者（商户管理员）token | `technician_profiles.status` + `users.role/roles` 镜像 |
+| 2 | `PUT /api/technician-profiles/:id/status`（启用/停用） | `active` → 追加 fn；`inactive` → 删除 fn | 调用者（商户管理员）token | `technician_profiles.status` + `users.role` 派生（`users.roles` 由 `services.DeriveRoles` 收敛） |
 | 3 | `POST /api/admin/merchants/:id/invites` + `POST /api/user/accept-invite`（商户级技师邀请） | 关系 `STAFF`@商户 org + fn `repair_technician` | 服务身份（受邀人本人无 `AssignRoles` 权限） | `technician_profiles(active)` |
 | 4 | `POST /api/users`（`user_type=merchant_direct`） | fn `merchant_staff` | 调用者 token | `merchant_members(merchant_staff)` |
 | 5 | `POST /api/admin/merchants/:id/invites`（`kind=merchant_staff`） | fn `merchant_staff` | 调用者 token / 服务身份 | `merchant_members(merchant_staff)` |
@@ -41,8 +41,9 @@
 本地写失败 → 反向补偿**本次改动**的能力（本次新增的回收、本次删除的恢复）并返回 500；
 写入前用 `HasFunctionalRole` 判定边界（此前已具备 → 追加不回收；此前不具备 → 删除不恢复），
 补偿失败按 `CRITICAL` 记录且仍返回 500。禁止「有档案无能力 / 有能力无档案 / 本地未变
-IAM 已变」的半态。回收是**幂等**的：beaconiam 对「本来就没分配」返回 404 `role not assigned`，
-按成功处理。
+IAM 已变」的半态。回收是**幂等**的：beaconiam 返回 404 `role not assigned`（本来就没分配）
+或 404 `user not found in organization`（该 org 已无 active 关系：已解绑/已停用）都表示
+「该 org 上不存在这个能力」，按成功处理（`services/functional_roles.go::isIdempotentRemoveMiss`）；其它 404 与非 2xx 仍 fail-closed。
 
 ## 判定入口
 
@@ -68,5 +69,6 @@ bash scripts/reconcile-user-cache.sh --json          # ROLE_MISMATCH=0, ROLE_UNV
 bash scripts/check-iam-relation-roles.sh --expect-none  # ILLEGAL_RELATION_ROLES=0, TECH_MEMBER_RELATIONS=0
 ```
 
-纠偏完成后，`users.role/roles` 镜像、IAM 关系角色与 fn 能力三者必须同时收敛；
-任一不一致按「对账器口径单」（#3259）处理，不在本文件内放宽。
+纠偏完成后，`users.role` 派生、IAM 关系角色与 fn 能力三者必须同时收敛；
+`users.roles` 在下次派生（登录/角色变更）时收敛（唯一 owner `services.DeriveRoles`，#2647/#2657），
+不一致项按「对账器口径单」（#3259）处理，不在本文件内放宽。

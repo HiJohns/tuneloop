@@ -497,6 +497,11 @@ var defaultMigrationArtifacts = []migrationArtifact{
 	{20261202001, "iam_orphan_records", "", "IAM 孤儿台账表（#2773）"},
 	// #3299：组织昵称（用户 × 租户）表。
 	{20261211001, "tenant_user_profiles", "", "组织昵称表（#3299）"},
+	// #3308：Release Data Migration 账本三表（Phase 1B，20261211002 migration）。
+	// 版本 20261211001 已被 #3328 占用，本单按 Decision Lock D8 顺延到下一个空号。
+	{20261211002, "data_migration_definitions", "", "数据迁移定义账本表（#3308）"},
+	{20261211002, "data_migration_runs", "", "数据迁移执行账本表（#3308）"},
+	{20261211002, "data_migration_batches", "", "数据迁移批次断点表（#3308）"},
 }
 
 // p4Batch1RenameTables 是 #2643（P4-S2 批 1）改名列的表清单，与迁移
@@ -762,7 +767,10 @@ var modelsToValidate = []interface{}{
 	&models.PCSession{},       // #2456: PC 后台 idle timeout 会话（20261123001 migration）
 	&models.IAMOrphanRecord{}, // #2773: IAM 孤儿台账（20261202001 migration）
 
-	&models.TenantUserProfile{}, // #3299: 组织昵称（20261211001 migration）
+	&models.TenantUserProfile{},       // #3299: 组织昵称（20261211001 migration）
+	&models.DataMigrationDefinition{}, // #3308: 数据迁移定义账本（20261211002 migration）
+	&models.DataMigrationRun{},        // #3308: 执行账本（双状态模型）
+	&models.DataMigrationBatch{},      // #3308: 批次断点（Phase 2 使用）
 }
 
 // ModelsToValidateForTest 暴露启动校验清单（测试用，#2360 R4）。
