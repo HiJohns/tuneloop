@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3306,
-  "build": "1.0.21b73883c31f",
-  "commit": "21b73883c31f7bcf731a2badc28d7f00a88e9f34",
+  "build": "1.0.aa2e9c854095",
+  "commit": "aa2e9c8540952f04549eb93c7f4cf5faa49ed407",
   "dirty": false,
   "plan_sha256": "cb5ed06d7dd98f1d1c3d47ee36ab5540b2c2d62e0e24a4b8100e541133e3b0a6",
   "checks_applied": [
@@ -59,10 +59,10 @@
       "id": "R4",
       "command": "bash scripts/verify-3306.sh r4 > docs/evidence/3306/R4-consistency.txt 2>&1",
       "assert": "exit 0；首行 provenance；token `VER_DIR_MATCH=1`、`RDM_SCHEMA_VERSION_IS_MAX=1`、`MAN_CONTRACT_STEP_MATCH=1`、`MAN_CONTRACT_SHA_MATCH=1`、`DOWN_FILE_PRESENT=1`、`DESIGN_DOC_PRESENT=1`、`TEMPLATE_PRESENT=1`、`NEG_MIGRATION_TAMPER_DETECTED=1`；末行 `RESULT: PASS`",
-      "actual": "8/8 tokens 取期望值：VER_DIR_MATCH=1、RDM_SCHEMA_VERSION_IS_MAX=1、MAN_CONTRACT_STEP_MATCH=1、MAN_CONTRACT_SHA_MATCH=1、DOWN_FILE_PRESENT=1、DESIGN_DOC_PRESENT=1、TEMPLATE_PRESENT=1、NEG_MIGRATION_TAMPER_DETECTED=1；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
+      "actual": "8/8 tokens 取期望值：VER_DIR_MATCH=1、RDM_SCHEMA_VERSION_IS_MAX=1、MAN_CONTRACT_STEP_MATCH=1、MAN_CONTRACT_SHA_MATCH=1、DOWN_FILE_PRESENT=1、DESIGN_DOC_PRESENT=1、TEMPLATE_PRESENT=1、NEG_MIGRATION_TAMPER_DETECTED=1；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）；负例 token（合同外）：NEG_VER_DIR_MATCH=0、NEG_VER_DIR_TAMPER_DETECTED=1",
       "expected": "上述 8 个 token 取所列值",
       "negative": "临时副本给迁移追加一行注释 → sha 与合同不一致被检出；`VERSION` 副本改成 1.0.131 → `VER_DIR_MATCH=0`",
-      "negative_result": "同一 runner 内实跑负例（红绿实证）：给迁移临时副本追加一行注释 → 工件 sha 与合同 artifact.sha256 不一致被检出（NEG_MIGRATION_TAMPER_DETECTED=1）；目录一致性由正向断言 VER_DIR_MATCH=1 承担（1.0.131 副本负例未在本轮执行，计划未要求跑）",
+      "negative_result": "同一 runner 内实跑两条负例（红绿实证）：给迁移临时副本追加一行注释 → 工件 sha 与合同 artifact.sha256 不一致被检出（NEG_MIGRATION_TAMPER_DETECTED=1）；临时 VERSION 副本 `1.0.131` 走同一目录一致性判定 → NEG_VER_DIR_MATCH=0 且 NEG_VER_DIR_TAMPER_DETECTED=1（真实 VERSION 仍 VER_DIR_MATCH=1；未修改真实 VERSION）",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3306/R4-consistency.txt"
@@ -73,10 +73,10 @@
       "id": "R5",
       "command": "bash scripts/verify-3306.sh r5 > docs/evidence/3306/R5-preprod.txt 2>&1",
       "assert": "exit 0；首行 provenance；token `REH_DB_SNAPSHOT=1`、`REH_SM_APPLIED=1`、`REH_SM_DIRTY=0`、`REH_SM_ROWS=1`、`REH_UNKNOWN=0`、`REH_ENUM_SUM_EQ_TOTAL=1`、`REH_ARTIFACT_SHA_MATCH=1`、`MAN_REHEARSAL_MATCH_LIVE=1`；末行 `RESULT: PASS`",
-      "actual": "8/8 tokens 取期望值：REH_DB_SNAPSHOT=1、REH_SM_APPLIED=1、REH_SM_DIRTY=0、REH_SM_ROWS=1、REH_UNKNOWN=0、REH_ENUM_SUM_EQ_TOTAL=1、REH_ARTIFACT_SHA_MATCH=1、MAN_REHEARSAL_MATCH_LIVE=1；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）",
+      "actual": "8/8 tokens 取期望值：REH_DB_SNAPSHOT=1、REH_SM_APPLIED=1、REH_SM_DIRTY=0、REH_SM_ROWS=1、REH_UNKNOWN=0、REH_ENUM_SUM_EQ_TOTAL=1、REH_ARTIFACT_SHA_MATCH=1、MAN_REHEARSAL_MATCH_LIVE=1；末行 RESULT: PASS（VERIFY_MISS=0，VERIFY_MISMATCH=0）；负例 token（合同外）：NEG_REAL_MANIFEST_MATCH_LIVE=1、NEG_TAMPERED_MANIFEST_MATCH_LIVE=0、NEG_TAMPERED_MANIFEST_DETECTED=1",
       "expected": "上述 8 个 token 取所列值",
       "negative": "清单预演计数改成与实际查询不一致（如 `total=8`）→ `MAN_REHEARSAL_MATCH_LIVE=0`；把 sites.type 造出非枚举值 → `REH_UNKNOWN` 非 0（不在本单执行，仅作为断言方向）",
-      "negative_result": "本轮为只读核对，未执行写入型负例（计划明确不在本单造数据）：清单与预生产快照逐项一致（MAN_TOTAL=9/MAN_DIRECT=7/MAN_TRANSIT=2/MAN_UNKNOWN=0/MAN_SM_ROWS=1 对齐 LIVE_RAW=tuneloop_pre_snapshot|1|1|0|9|7|0|2|0）；篡改 sites.type 的负例方向保留给 #3311 受控副本",
+      "negative_result": "已执行（临时文件级，不写库）：清单副本 `| sites 总行数 | 8 |` 走与真实清单完全相同的比较逻辑 → MAN_REHEARSAL_MATCH_LIVE 判定为 0（NEG_TAMPERED_MANIFEST_MATCH_LIVE=0、NEG_TAMPERED_MANIFEST_DETECTED=1），真实清单为 1（NEG_REAL_MANIFEST_MATCH_LIVE=1）。计划豁免（写库型）：在 `sites.type` 造出非枚举值 → #3311 受控副本，本单不执行。",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3306/R5-preprod.txt"
