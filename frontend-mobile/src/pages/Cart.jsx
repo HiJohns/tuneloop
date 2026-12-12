@@ -578,20 +578,29 @@ export default function Cart() {
                                   data-testid="cart-days-minus"
                                   onClick={() => adjustRentDays(itemId, -1)}
                                   style={{
-                                    width: 26, height: 28,
+                                    width: 22, height: 28,
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                   }}
                                 >
                                   <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#A1A1AA' }}>—</Text>
                                 </View>
-                                <View style={{ flex: '1 1 0%', minWidth: 0, textAlign: 'center' }}>
-                                  <Text data-testid="cart-days-value" style={{ fontSize: 11, fontWeight: 900, color: '#18181B' }}>{days}天</Text>
+                                {/* #3361：值区从 26 放宽到 34（80 − 2×1 边框 − 2×22 热区），
+                                    并显式单行（nowrap + 像素 lineHeight）+ overflow hidden，
+                                    使 3 位数天数（100–365，如 180天 / 365天）不折行、不侵入热区。 */}
+                                <View
+                                  data-testid="cart-days-value-box"
+                                  style={{ flex: '1 1 0%', minWidth: 0, textAlign: 'center', overflow: 'hidden' }}
+                                >
+                                  <Text
+                                    data-testid="cart-days-value"
+                                    style={{ fontSize: 11, fontWeight: 900, color: '#18181B', whiteSpace: 'nowrap', lineHeight: '28px' }}
+                                  >{days}天</Text>
                                 </View>
                                 <View
                                   data-testid="cart-days-plus"
                                   onClick={() => adjustRentDays(itemId, 1)}
                                   style={{
-                                    width: 26, height: 28,
+                                    width: 22, height: 28,
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                   }}
                                 >
