@@ -1,0 +1,14 @@
+# build=1.0.e32b2ece9d2b # commit=e32b2ece9d2b3e2f38efce4950c376395a9e70d9 # dirty=false
+new_default_rc=1 new_artifact_fail_count=2
+R2_NEW_LOG_FAIL_LINES=2
+R2_NEW_FAIL_COUNT=2
+legacy_LEGACY_REF=5928832271f108f8c93db9ec5ca7851ecefb01d2
+legacy_default_rc=1 legacy_artifact_fail_count=0
+R2_LEGACY_LOG_FAIL_LINES=0
+R2_LEGACY_FAIL_COUNT=0
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
