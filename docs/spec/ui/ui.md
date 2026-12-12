@@ -1206,7 +1206,8 @@ API 来源：
   - **居中口径**：`textAlign: 'center'` 必须写在**块级覆盖容器**上（`Text` 是内联元素，写在其上不生效）
   - 字号 `9`、白色 `#fff`、`fontWeight: 'bold'` 保持现状；内边距/高度不在本条目调整范围
 - **条目布局契约（#3359，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）**：
-  - **租期步进器位置**：位于**封面图正下方**（左列第二个子元素），左列定宽 80；步进器盒 `width: 80`、`height: 30`、显式 `boxSizing: 'border-box'`（weapp 无 preflight）+ 显式 `borderStyle: 'solid'`（只写 width/color 不渲染）；左/右热区各 `26×28`，中间显示 `{days}天`；`+` / `—` 仍走 `adjustRentDays`（1..365 夹紧）
+  - **租期步进器位置**：位于**封面图正下方**（左列第二个子元素），左列定宽 80；步进器盒 `width: 80`、`height: 30`、显式 `boxSizing: 'border-box'`（weapp 无 preflight）+ 显式 `borderStyle: 'solid'`（只写 width/color 不渲染）；左/右热区各 `22×28`，中间显示 `{days}天`；`+` / `—` 仍走 `adjustRentDays`（1..365 夹紧）
+  - **值区（#3361）**：值区可用宽 = `80 − 2×1（边框） − 2×22（热区） = 34px`；值区容器 `overflow: 'hidden'`，`{days}天` 必须**单行**（`whiteSpace: 'nowrap'` + `lineHeight: '28px'` 像素字符串，数字会被当作倍数）；3 位数天数（`100–365`，如 `180天` / `365天`）不得折行、不得溢出盒高 30；**适配规则**：值区宽 ≥ 最宽标签 `365天`（按数字 `0.6em` + CJK `1em`、字号 11 计 ≈ `30.8px`）+ `2px` 安全边距。`1..365` 全范围必须满足该规则（`frontend-mobile/scripts/page-smoke/cart-days-3digit-3361.test.jsx`）
   - **识别码行**：识别码块独占条目首行剩余宽度，**禁止**再与步进器同行（#2963 的识别码全文契约不变，不得改为截断）
   - **单项删除**：条目**右上角** `×`，32×32 热区、`lineHeight` 必须写像素字符串（数字会被当作倍数）；是首行最后一个子元素；已租出条目同样保留（只隐藏步进器）
   - **删除确认文案与副作用不变**（`dialog.confirm('确定要删除该乐器吗？')` → 过滤 → 写 storage → 清 selected → 广播 `cartUpdated`）
