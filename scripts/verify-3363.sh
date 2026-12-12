@@ -4,7 +4,7 @@
 #   registration_address_3313_test.go 的夹具契约违规收敛（去掉局部 DDL 注入）。
 #
 # 用法（每个模式只产出一份 artifact，stdout 由计划合同重定向）：
-#   bash scripts/verify-3363.sh r1   # 夹具守卫转绿 + 目标文件零 DDL/零豁免标记 + 同类残留
+#   bash scripts/verify-3363.sh r1   # 夹具守卫转绿 + 目标文件零 DDL/零 AutoMigrate/零豁免标记 + 同类残留
 #   bash scripts/verify-3363.sh r2   # R4 失败注入仍在 Postgres 侧生效（含 GORM 层负例对照）
 #   bash scripts/verify-3363.sh r3   # R1…R5 同轮全绿，既有 token 与 #3313 合同逐字一致
 #   bash scripts/verify-3363.sh r4   # go build ./... + handlers 编译冒烟 + 改动面计数
@@ -113,11 +113,17 @@ run_r1() {
   [ "$scanned" -ge 420 ] 2>/dev/null && scanned_ok=1
 
   # 目标文件本身：局部 DDL 判据命中数 + 豁免标记数（两者都必须为 0）。
-  local file_ddl file_allow
+  # 守卫的 `ddl` 判据只覆盖 `Migrator().(DropTable|CreateTable)`（见
+  # scripts/check-test-fixtures.sh 的 `ddl` grep）；文件里同属局部 DDL 的
+  # `AutoMigrate` 不在守卫范围，因此这里单独计数，避免「守卫绿」被读成
+  # 「AutoMigrate 也被拦住了」。
+  local file_ddl file_allow file_automigrate
   file_ddl="$(grep -cE 'Migrator\(\)\.(DropTable|CreateTable)' "$TEST_FILE" 2>/dev/null || true)"
   file_allow="$(grep -c 'fixture-guard:allow' "$TEST_FILE" 2>/dev/null || true)"
+  file_automigrate="$(grep -cE '\.AutoMigrate\(' "$TEST_FILE" 2>/dev/null || true)"
   case "$file_ddl" in ''|*[!0-9]*) file_ddl=0 ;; esac
   case "$file_allow" in ''|*[!0-9]*) file_allow=0 ;; esac
+  case "$file_automigrate" in ''|*[!0-9]*) file_automigrate=0 ;; esac
 
   # 同类扫描：整个 handlers 测试树里还剩多少文件命中同一 DDL 判据（本文件之外）。
   local same_class=0 hit
@@ -136,6 +142,7 @@ run_r1() {
   want GUARD_3363_VIOLATIONS 0 "$viol"
   want FILE_3363_DDL_HITS 0 "$file_ddl"
   want FILE_3363_ALLOW_MARKER 0 "$file_allow"
+  want FILE_3363_AUTOMIGRATE_HITS 0 "$file_automigrate"
   want SAME_CLASS_3363_REMAIN 1 "$same_class"
 
   # 红侧对照：claim base 的同一守卫必须仍是红的（证明本单真的把它改绿，
