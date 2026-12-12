@@ -13,7 +13,10 @@
 #
 # #3340 之后：`handlers` 是**唯一**支持并行的包，且并发单位是**测试进程**
 #   （每个分片进程一个独立 run 库 `<base>_w<k>`，`backend/handlers/main_test.go`
-#   的 TUNELOOP_TEST_WORKER）；非 handlers 包仍按 `GATE_GO_PARALLEL` 串行。
+#   的 TUNELOOP_TEST_WORKER）；非 handlers 包在**全部分片结束后**按
+#   `GATE_GO_PARALLEL` 串行执行（services / database 的 scratch 用例与 worker 0
+#   共用 base 库，而 worker 0 会 `DROP DATABASE ... WITH (FORCE)`；并发会切断
+#   对方连接 → SQLSTATE 57P01）。
 #   分片进程用 `-v` 纯文本（**不是** `-json`），保持 `ok|FAIL <pkg> <sec>s` /
 #   `--- FAIL:` / `panic:` 这些下游解析契约（batch-gate.sh、gate-wave 分诊）。
 #   `GATE_HANDLERS_SHARDS=1` 一键回退到与 #3315 逐字相同的串行命令。
@@ -540,7 +543,19 @@ else
     k=$((k + 1))
   done
 
-  # 非 handlers 包：保持串行（GATE_GO_PARALLEL），不注入 worker / 测试库变量。
+  HANDLERS_RC=0
+  for pid in "${pids[@]}"; do
+    if ! wait "$pid"; then
+      HANDLERS_RC=1
+    fi
+  done
+
+  # 非 handlers 包：**在 handlers 全部分片结束之后**串行执行，且不注入 worker /
+  # 测试库变量（保持与串行路径相同解析）。
+  # 为什么不能与分片并发：services / database 的 scratch 用例解析同一个 base 库名
+  # （TUNELOOP_TEST_DB），而 handlers worker 0 在 TestMain 结束时
+  # `DROP DATABASE <base> WITH (FORCE)`，并发时会把对方连接 FORCE 断开 →
+  # SQLSTATE 57P01（D9 里 57P01 是绝对判红项）。
   ( cd "$ROOT/backend" && "$GO_BIN" list ./... ) >"$WORK/pkglist.log" 2>&1
   LIST_RC=$?
   if [ "$LIST_RC" != "0" ]; then
@@ -558,12 +573,6 @@ else
     fi
   fi
 
-  HANDLERS_RC=0
-  for pid in "${pids[@]}"; do
-    if ! wait "$pid"; then
-      HANDLERS_RC=1
-    fi
-  done
   RC=0
   [ "$HANDLERS_RC" = "0" ] || RC=1
   [ "$REST_RC" = "0" ] || RC=1

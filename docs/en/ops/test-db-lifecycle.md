@@ -66,6 +66,8 @@ Reason: `Cents.Scan` treats numeric as yuan and multiplies by 100, silently prod
 
 When `N_eff < N` the gate prints `WARN:HANDLERS_SHARDS_CLAMPED requested=<n> effective=<n> mem_available_mb=<n> nproc=<n>` (fail-safe, never a silent downgrade); `N_eff < 1` becomes 1. `GATE_HANDLERS_SHARDS=1` is the **one-switch rollback**: the command string is byte-identical to the #3315 serial command and `TUNELOOP_TEST_WORKER` is explicitly unset.
 
+Non-handler packages run **after every shard has finished** (serial, `GATE_GO_PARALLEL`): the `services` / `database` scratch tests resolve the same base database as worker 0, and worker 0 runs `DROP DATABASE … WITH (FORCE)` when its `TestMain` exits, so overlapping them terminates the other package's connections and produces `SQLSTATE 57P01` (an absolute red token).
+
 ### Database/schema naming and cleanup
 
 - worker 0: keeps the original run DB name (`TUNELOOP_TEST_DB` or the per-node `tuneloop_test_<node>_<hash>`); **the serial path is unchanged**.

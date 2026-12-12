@@ -65,6 +65,8 @@ meta 戳（`_test_template_meta`）= 模型清单 hash + seed 指纹 + **迁移�
 
 `N_eff < N` 时 gate 打印 `WARN:HANDLERS_SHARDS_CLAMPED requested=<n> effective=<n> mem_available_mb=<n> nproc=<n>`（fail-safe，不静默降级）；`N_eff < 1` 时取 1。`GATE_HANDLERS_SHARDS=1` 是**一键回退**：命令字符串与 #3315 的串行命令逐字相同，并显式 `unset TUNELOOP_TEST_WORKER`。
 
+非 handlers 包在**全部分片结束之后**串行执行（`GATE_GO_PARALLEL`）：`services` / `database` 的 scratch 用例与 worker 0 共用 base 库，而 worker 0 在 `TestMain` 结束时执行 `DROP DATABASE … WITH (FORCE)`，并发会切断对方连接并产生 `SQLSTATE 57P01`（该 token 是绝对判红项）。
+
 ### 库/schema 命名与清理
 
 - worker 0：沿用原 run 库名（`TUNELOOP_TEST_DB` 或按节点隔离的 `tuneloop_test_<node>_<hash>`），**串行路径逐字不变**。
