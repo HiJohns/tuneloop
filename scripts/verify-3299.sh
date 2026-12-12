@@ -131,7 +131,7 @@ row_r1() {
   total="$(count_passed "$log")"
 
   printf '%s\n' "$PROV"
-  echo "# 解析矩阵 12 例 + 未知受众 fail-safe（go build + go test ./services，rc test=$test_rc）"
+  echo "# 解析矩阵 12 例 + 未知受众 fail-safe（go build + go test ./services -run '^(TestResolveDisplayNameMatrix3299|TestResolveDisplayNameAudienceFailSafe3299)\$'，rc test=$test_rc）"
   echo "# 行值来自测试日志 T3299_ROW_<n>=<got>（工作场合永不回退个人昵称 / 顾客场合不读组织昵称）"
   emit "R1_BUILD_OK=$build_ok"
   emit "R1_STAFF_ORG_FIRST=$(row_ok "$log" 1 '组织昵称B')"
