@@ -281,7 +281,13 @@ func TestListMyPendingInvitations3061(t *testing.T) {
 //   - POST /api/sites/:id/members/apply → invite_application 正文「（角色：…）」
 //   - POST /api/sites/:id/invites/send  → staff_invite 正文「（角色：…）」
 func TestInviteNotificationLabels3061(t *testing.T) {
-	r, tid, siteID, _ := setupMemberInvite2114(t)
+	// #3356 / D4：直发邀请（`POST /api/sites/:id/invites/send`）只允许**商户管理员**
+	// （`#2934`：tid == oid 且 OWNER/ADMIN）；默认 actor 是 site_admin 口径 → 403。
+	// 这里显式构造 merchant-admin，与 #2949 的 2879 夹具同构；site_admin 门控本身
+	// 不弱化，由 `TestBindMigration2879_SiteAdminDoor` 反向守卫（403/40301）。
+	r, tid, siteID, _ := setupMemberInvite2114With(t, func(tid, _, adminID string) testutil.TestActor {
+		return testutil.TestActor{TenantID: tid, OrgID: tid, UserID: adminID, Role: "OWNER"}
+	})
 	db := database.GetDB()
 	r.POST("/api/sites/:id/invites/send", SendStaffInvite)
 
