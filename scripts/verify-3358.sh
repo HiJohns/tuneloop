@@ -237,6 +237,12 @@ r5() {
   before="$(sed -n 's/^DURATION_SEC=//p' docs/evidence/batch/2026-12-03-2949/full-gate.txt 2>/dev/null | head -1)"
   [ -n "$before" ] || before=0
   [ -n "$after" ] || after=0
+  # Same-host baseline measurement: the baseline gate above runs the exact same
+  # command on this host, so it is the only wall-clock value comparable to
+  # AFTER. BEFORE (925s) is a historical run on another build host.
+  local baseline_after
+  baseline_after="$(sed -n 's/^DURATION_SEC=//p' "$base_inner" 2>/dev/null | tail -1)"
+  [ -n "$baseline_after" ] || baseline_after=0
 
   # Failure set: gate-run JSON (adapter parser) with a log fallback so a
   # cache hit or a non-parsing adapter cannot silently report "no failures".
@@ -287,7 +293,8 @@ r5() {
   printf 'HEAD_FAILURES_SHA256=%s\nBASE_FAILURES_SHA256=%s\n' \
     "$(printf '%s\n' "$head_f" | sed '/^$/d' | sha256sum | cut -d' ' -f1)" \
     "$(printf '%s\n' "$base_f" | sed '/^$/d' | sha256sum | cut -d' ' -f1)"
-  printf 'HEAD_FAILSET_PARSED=%s\nBASE_FAILSET_PARSED=%s\n' "$head_parsed" "$base_parsed"
+  printf 'HEAD_FAILSET_PARSED=%s\nBASE_FAILSET_PARSED=%s\nSAME_HOST_BASELINE_SEC=%s\n' \
+    "$head_parsed" "$base_parsed" "$baseline_after"
   local _n
   while IFS= read -r _n; do [ -n "$_n" ] && printf 'HEAD_FAILURE: %s\n' "$_n"; done <<< "$head_f"
   while IFS= read -r _n; do [ -n "$_n" ] && printf 'BASE_FAILURE: %s\n' "$_n"; done <<< "$base_f"
@@ -300,6 +307,7 @@ r5() {
   verify_lib_emit "R5_HEAD_FAIL_COUNT=$head_fail_count"
   verify_lib_emit "R5_BASE_FAIL_COUNT=$base_fail_count"
   verify_lib_emit "R5_FAILSET_FAILCLOSED=$failclosed"
+  verify_lib_emit "R5_BASELINE_SEC=$baseline_after"
   verify_lib_emit "R5_AFTER_SEC=$after"
   verify_lib_emit "R5_BEFORE_SEC=$before"
 
@@ -329,11 +337,19 @@ r6() {
   keep="$(awk '/<!-- skip-table:start -->/{f=1;next} /<!-- skip-table:end -->/{f=0} f && /^\| S[0-9]+ \|/ && /\| keep \|/{n++} END{print n+0}' "$doc")"
 
   local dedup integration before after_doc after_r5 match neg_tamper
+  local host_base_doc host_base_r5 host_base_match
   dedup="$(grep -c '^DEDUP_METHOD:' "$doc" || true)"
   integration="$(grep -c '^INTEGRATION_DECISION:' "$doc" || true)"
   before="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^BEFORE_DURATION_SEC:/{sub(/^BEFORE_DURATION_SEC:[ \t]*/,"");print;exit}' "$doc")"
   after_doc="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^AFTER_DURATION_SEC:/{sub(/^AFTER_DURATION_SEC:[ \t]*/,"");print;exit}' "$doc" | tr -d '[:space:]')"
   after_r5="$(sed -n 's/^R5_AFTER_SEC=//p' "$r5" | head -1 | tr -d '[:space:]')"
+  host_base_doc="$(awk '/<!-- wallclock:start -->/{f=1;next} /<!-- wallclock:end -->/{f=0} f && /^SAME_HOST_BASELINE_SEC:/{sub(/^SAME_HOST_BASELINE_SEC:[ \t]*/,"");print;exit}' "$doc" | tr -d '[:space:]')"
+  host_base_r5="$(sed -n 's/^R5_BASELINE_SEC=//p' "$r5" | head -1 | tr -d '[:space:]')"
+  host_base_match=0
+  if [ -n "$host_base_doc" ] && [ "$host_base_doc" = "$host_base_r5" ]; then
+    host_base_match=1
+  fi
+
   # The doc must record the measured AFTER value; a template placeholder is
   # never a match (a placeholder makes the comparison unfalsifiable).
   match=0
@@ -360,12 +376,14 @@ r6() {
     "$rows" "$domains" "$repro" "$retire" "$rewrite" "$keep"
   printf 'BEFORE=%s AFTER_DOC=%s AFTER_R5=%s\n' "$before" "$after_doc" "$after_r5"
   printf 'NEG_TAMPER_AFTER_MATCH=%s NEG_TAMPER_EXPECTED=0\n' "$neg_tamper"
+  printf 'SAME_HOST_BASELINE_DOC=%s SAME_HOST_BASELINE_R5=%s\n' "$host_base_doc" "$host_base_r5"
   printf 'TEST_FILES=%s TESTS=%s\n' "$test_files" "$tests"
 
   local after_emit="$after_doc"
   printf '%s' "$after_emit" | grep -qE '^[0-9]+$' || after_emit=0
   verify_lib_emit "R6_AFTER_DOC=$after_emit"
   verify_lib_emit "R6_NEG_TAMPER_MATCH=$neg_tamper"
+  verify_lib_emit "R6_SAME_HOST_BASELINE_MATCH=$host_base_match"
   verify_lib_emit "R6_DOC_ROWS=$rows"
   verify_lib_emit "R6_DOMAINS=$domains"
   verify_lib_emit "R6_REPRO_CMDS=$repro"
