@@ -10,10 +10,10 @@
 | 事实 | 值 | 可复现来源 |
 |---|---|---|
 | handlers 历史全绿运行时 | **755.095s**（882 个用例，`-p 1`，同主机） | `docs/evidence/2456/reverify-2456-20261123T221231Z/full-gate.txt:3` |
-| 当前 handlers 用例数 | **1420**（`git grep -c '^func Test' -- 'backend/handlers/*_test.go'` 求和） | 本仓库工作树 |
-| 按用例规模外推运行时 | **≈1215s**（`755 × 1420 / 882`，取整） | 同上两行 |
+| 当前 handlers 用例数 | **1434**（快照；排除 `TestMain`） | `git grep -h '^func Test' -- 'backend/handlers/*_test.go' \| grep -v '^func TestMain(' \| wc -l` |
+| 按用例规模外推运行时 | **≈1228s**（`755 × 1434 / 882`，取整） | 同上两行 |
 | 波次单包预算（失败实测） | **660s**（`ran too long (11m0s)`，`FAIL tuneloop-backend/handlers 660.015s`） | Issue #3338 正文 |
-| 缺口 | **≈555s**（外推运行时 − 波次预算） | 上两行相减 |
+| 缺口 | **≈568s**（外推运行时 − 波次预算） | 上两行相减 |
 | 仓库全量预算（唯一来源） | `GATE_TIMEOUT` 默认 `30m`，`-p 1` | `scripts/gate.sh` |
 
 **结论**：预算（660s）**小于**运行时（755s 实测 / ≈1215s 外推）时，失败形态必然是
@@ -76,6 +76,23 @@
 包运行时持续增长（用例数线性外推已经超过单包预算）属于性能/测试库隔离问题，另立
 `HiJohns/tuneloop#3339` 跟踪，不在本文范围内解决。
 
+## 4.1 预算与运行时解耦评估（#3340）
+
+**现状**：波次的单包预算 `GATE_WAVE_P4_TIMEOUT`（默认 600s，`HiJohns/opencode` `scripts/gate-wave.sh:63`）是**固定常量**；仓库侧的预算唯一来源是 `scripts/gate.sh` 的 `GATE_TIMEOUT`（默认 30m）。两者没有耦合，于是同一份运行时会在两处得到不同结论（#3338 的 660s 假红就是这样产生的）。
+
+**#3340 带来的变化**：`tuneloop-backend/handlers` 现在可以按 worker（测试进程）分片（`GATE_HANDLERS_SHARDS`，每个分片一个独立 clone 库）。单包墙钟 ≈ 串行运行时 / 有效分片数 + 模板克隆开销，即运行时**随分片数变化**；固定预算无法同时适配 `N_eff=1` 与 `N_eff=2`：
+
+- 预算按串行值设定 → 分片后过松，进程真挂起时要等到超时才暴露；
+- 预算按分片值设定 → `GATE_HANDLERS_SHARDS=1` 回退时过紧，绿包被判红。
+
+**评估结论（不改波次代码，仅建议）**：
+
+1. 波次应**消费仓库预算**：读 `scripts/gate.sh --print` 报告的 `GATE_TIMEOUT` 折算秒数，或直接使用同源配置；
+2. 若必须保留主机侧兜底，下限取 `max(2 × 实测最慢包, 显式配置值)`，并在超时信息里区分「预算不足」与「用例失败」；
+3. 预算调整仍只在仓库 `scripts/gate.sh` 发生，波次侧不得再写一份 `-timeout` 字面量（`min_budget_rule` 的同一原则）。
+
+上游跟踪 Issue：`HiJohns/opencode#455`（本单只建 Issue，不改 `HiJohns/opencode` 代码）。
+
 ## 5. 机器可判定块
 
 <!-- gate-wave-budget:v1
@@ -85,7 +102,8 @@ budget_source: scripts/gate.sh GATE_TIMEOUT
 slowest_pkg: tuneloop-backend/handlers
 slowest_pkg_sec_known: 755
 slowest_pkg_samples_then: 882
-slowest_pkg_samples_now: 1420
+slowest_pkg_samples_now: 1434
+slowest_pkg_samples_cmd: git grep -h '^func Test' -- 'backend/handlers/*_test.go' | grep -v '^func TestMain(' | wc -l
 wave_budget_sec_known: 660
 perf_followup: HiJohns/tuneloop#3339
 opencode_followup: HiJohns/opencode#453
@@ -96,4 +114,5 @@ opencode_followup: HiJohns/opencode#453
 - `budget_source`：预算唯一来源（`scripts/gate.sh` 的 `GATE_TIMEOUT`）。
 - `slowest_pkg_sec_known` / `slowest_pkg_samples_then` / `slowest_pkg_samples_now`：
   历史绿态实测与用例规模（用于第 1 段外推，回填时同步更新）。
+- `slowest_pkg_samples_cmd`：`slowest_pkg_samples_now` 的可复现命令（用例数会随合并漂移，禁止只写死数字）。
 - `wave_budget_sec_known`：失败波次的单包预算（#3338 实测）。

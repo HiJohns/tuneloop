@@ -6,9 +6,9 @@
 ## Initialization order
 
 1. `TestMain` resolves the run DB name (`TUNELOOP_TEST_DB` or per-node `tuneloop_test_<node>_<hash>`).
-2. `EnsureTemplate` ensures the shared template `tuneloop_test_template` exists and is fresh; when missing/stale it rebuilds under `pg_advisory_lock` using the same order as a production fresh install:
+2. `PrepareRunDatabase` (#3340) ensures the shared template `tuneloop_test_template` exists and is fresh **and** clones the run database on the same maintenance connection under the same `pg_advisory_lock`; when missing/stale it rebuilds in production fresh-install order:
    **`CREATE DATABASE` → migration chain replay (idempotent shim, #2342) → AutoMigrate (missing tables only) → PostAutoMigrate (iam_sub / plain SQL tables) → seed (system default pricing template) → write meta stamp**.
-3. `CREATE DATABASE <run> TEMPLATE tuneloop_test_template` (fast clone).
+3. `CREATE DATABASE <run> TEMPLATE tuneloop_test_template` (fast clone) inside that same lock section, so concurrent workers serialize ensure+clone.
 4. `database.InitDB(run)` → `AssertCentsSchema` (money columns must be bigint) → `m.Run()`.
 
 The meta stamp (`_test_template_meta`) is the model-list hash + seed fingerprint + **migration-chain fingerprint / up-file count / final schema version**; any change marks the template stale and triggers a rebuild.
@@ -51,6 +51,59 @@ Reason: `Cents.Scan` treats numeric as yuan and multiplies by 100, silently prod
 - Set `KEEP_TEST_DB=1` to keep the run DB for debugging.
 - Force a template rebuild: `FORCE_TEMPLATE_REBUILD=1 go test ./handlers/ ...` (drops the template first).
 
+## Per-worker isolation (#3340)
+
+### Concurrency model: a worker is a test process
+
+`GATE_HANDLERS_SHARDS` in `scripts/gate.sh` selects how many `handlers` shard processes run. The **unit of concurrency is the test process**; each process still runs its tests serially (no `t.Parallel`, see below).
+
+| Concept | Definition |
+|---|---|
+| N (requested shards) | `GATE_HANDLERS_SHARDS`; when unset, the built-in default in `scripts/gate.sh` applies |
+| Effective shards N_eff | `N_eff = min(N, nproc, MemAvailable / GATE_SHARD_MIN_MEM_MB)`; `GATE_SHARD_MIN_MEM_MB` defaults to 1200 |
+| M (in-process parallelism) | 1 (Go default; `-parallel` is not set) |
+| Concurrent test processes | N_eff (handlers) + `GATE_GO_PARALLEL` (non-handler packages, default 1) |
+
+When `N_eff < N` the gate prints `WARN:HANDLERS_SHARDS_CLAMPED requested=<n> effective=<n> mem_available_mb=<n> nproc=<n>` (fail-safe, never a silent downgrade); `N_eff < 1` becomes 1. `GATE_HANDLERS_SHARDS=1` is the **one-switch rollback**: the command string is byte-identical to the #3315 serial command and `TUNELOOP_TEST_WORKER` is explicitly unset.
+
+### Database/schema naming and cleanup
+
+- worker 0: keeps the original run DB name (`TUNELOOP_TEST_DB` or the per-node `tuneloop_test_<node>_<hash>`); **the serial path is unchanged**.
+- worker k>0: `<base>_w<k>` (still matching the `^tuneloop_test(_[a-z0-9_]+)?$` allowlist).
+- `TUNELOOP_TEST_WORKER` unset / empty / `0` → no suffix; non-integer, negative or `>63` → `FATAL` (never sanitized and reused).
+- `TestMain` prints `TEST_DB_NAME=<name>` and `TEST_DB_WORKER=<k>` at startup (machine-checkable tokens).
+- Each worker runs `DROP DATABASE <run> WITH (FORCE)` when its `TestMain` exits; `KEEP_TEST_DB=1` keeps it; leftovers from killed workers are healed by the next clone's `DROP IF EXISTS`.
+
+### Template reuse and the clone lock
+
+All workers share the template `tuneloop_test_template`. `TestMain` calls `testfixtures.PrepareRunDatabase`, which performs "ensure template → clone run DB" on **one maintenance connection under one `pg_advisory_lock(7341001)`**.
+
+Previously `EnsureTemplate` and `CloneTemplate` were two independent calls and only the former took the lock; `templateUpToDate` opens a connection to the template database, so interleaving with another worker's `CREATE DATABASE … TEMPLATE` produced `source database "tuneloop_test_template" is being accessed by other users`. After the merge, ensure (including the meta query) and clone are serialized and no template session survives the lock section; `EnsureTemplate` / `CloneTemplate` remain as equivalent wrappers.
+
+### Why process workers instead of `t.Parallel` (evaluation)
+
+| Obstacle | Fact (reproducible) | Impact |
+|---|---|---|
+| The DB handle is a process-wide singleton | `backend/database/db.go` `SetDB`/`GetDB` read `var dbInstance *gorm.DB`; handlers use `database.GetDB()` 800+ times | Parallel tests calling `SetDB` trample each other; making this safe requires routing DB resolution through a context/goroutine, touching every production call site |
+| Every test truncates the whole database | `testfixtures.SetupTestDB` / `ResetTestDB` `TRUNCATE` all `public` tables (600+ call sites) | Even with one DB per worker, in-process parallelism still shares a DB → every test would have to be classified parallel/exclusive |
+| Some tests change the process-level cwd | `handlers/migrate_banner_webp_test.go` calls `os.Chdir(t.TempDir())` | In-process parallelism tramples cwd; process isolation does not |
+| Ceiling | 2 vCPU; handlers take ~800s | Process sharding and `t.Parallel` share the same theoretical ceiling (≈2x), and sharding avoids in-process GC/global-lock contention |
+
+Conclusion: this model covers the Issue's "one clone database per worker" form; `t.Parallel` needs `database.GetDB()` routed through a context first and belongs to a separate Issue.
+
+### Evidence shape and downstream parsing contract
+
+Shard processes use `-v` **plain text** (**not** `-json`). Each shard still emits its own `ok|FAIL tuneloop-backend/handlers <sec>s` summary line and `--- FAIL:` / `panic:` lines; the gate concatenates shard logs in shard order into `--log` (and to stdout under `--stream`). Therefore:
+
+- the `SLOWEST_PKG` / `BUDGET_OK` budget parsing in `scripts/gate.sh` keeps its semantics;
+- the `^FAIL <pkg>` / `^--- FAIL:` / `^panic:` failure and flaky accounting in `scripts/batch-gate.sh` keeps its semantics.
+
+Switching to `-json` would silently break both parsers (that requires changing downstream consumers too and belongs to a separate Issue).
+
+### gate-wave per-package budget evaluation (#3340)
+
+The wave-side per-package budget in `scripts/gate-wave.sh` is still a fixed constant (`GATE_WAVE_P4_TIMEOUT`, default 600s) with no coupling to the measured runtime in this repository; this work only evaluates it and files the upstream Issue. The recommendation is that the wave consumes the repository budget source (`GATE_TIMEOUT` in `scripts/gate.sh`). Numbers live in the "Budget/runtime decoupling evaluation (#3340)" section of `docs/ops/gate-wave-budget.md`; upstream tracking: `HiJohns/opencode#455`.
+
 ## Troubleshooting
 
 | Symptom | Action |
@@ -62,7 +115,7 @@ Reason: `Cents.Scan` treats numeric as yuan and multiplies by 100, silently prod
 | Old template reused after a migration edit | Should not happen: `migrations_hash` is computed from the shimmed content and participates in freshness; if in doubt use `FORCE_TEMPLATE_REBUILD=1` |
 | Concurrent first build on multiple nodes | Serialized by `pg_advisory_lock(7341001)`; the second node waits and reuses |
 | `go: could not import ... no such file` (corrupted GOCACHE under concurrent builds) | `go clean -cache` or use a dedicated `GOCACHE=<repo>/tmp/gocache` |
-| Suite is slow | TRUNCATE is slow on local overlayfs; template cloning avoids full rebuilds; sharding is deferred (#2341 Out of Scope) |
+| Suite is slow | TRUNCATE is slow on local overlayfs; template cloning avoids full rebuilds; for order-of-magnitude gains use the per-worker isolation (#3340) `GATE_HANDLERS_SHARDS` (one clone DB per shard) |
 
 ## Related
 

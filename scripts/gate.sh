@@ -1,21 +1,29 @@
 #!/usr/bin/env bash
-# gate.sh — 全量 gate 的唯一入口（#3315）。固定包串行：`-p 1`。
+# gate.sh — 全量 gate 的唯一入口（#3315）。默认包级串行（`-p 1`），
+# handlers 可按 worker（测试进程）分片并行（#3340）。
 #
-# 为什么要串行（不要改成并行）：
+# 为什么曾经固定串行（不要退回）：
 #   handlers 的 TestMain 会克隆模板库、并在运行期 DROP 自己的 run 库
 #   （backend/handlers/main_test.go 的 resolveTestDBName / TestMain），而
 #   services / database 的 scratch 用例解析同一个 run 库名
 #   （backend/services/testdb_2949_test.go 的 serviceTestDBName2949：
 #    TUNELOOP_TEST_DB → TUNELOOP_DB → tuneloop）。两路并行时两个包同时连
 #   同一个库，DROP/CREATE 会把对方连接 FORCE 断开（SQLSTATE 57P01），或互相
-#   清表 → 偶发红、无法归因。脚本层并行度因此只有一个定义点：本文件。
-#   未来若完成按包隔离测试库，再在这里统一切换并行度。
+#   清表 → 偶发红、无法归因。
+#
+# #3340 之后：`handlers` 是**唯一**支持并行的包，且并发单位是**测试进程**
+#   （每个分片进程一个独立 run 库 `<base>_w<k>`，`backend/handlers/main_test.go`
+#   的 TUNELOOP_TEST_WORKER）；非 handlers 包仍按 `GATE_GO_PARALLEL` 串行。
+#   分片进程用 `-v` 纯文本（**不是** `-json`），保持 `ok|FAIL <pkg> <sec>s` /
+#   `--- FAIL:` / `panic:` 这些下游解析契约（batch-gate.sh、gate-wave 分诊）。
+#   `GATE_HANDLERS_SHARDS=1` 一键回退到与 #3315 逐字相同的串行命令。
 #
 # 不加锁：调用方负责 host 锁（heavy-run.sh / gate-run.sh / batch-gate.sh 的外层
 #   timeout）。heavy-run.sh 没有重入标记，本脚本自锁会在已被锁包裹时等到超时。
 #
 # Usage:
-#   bash scripts/gate.sh --print         # 只输出将执行的命令（确定性，不跑测试）
+#   bash scripts/gate.sh --print         # 只输出确定性计划（不跑测试、不连库）
+#   bash scripts/gate.sh --selftest      # 离线自测（fake GO_BIN + fixture，8 例）
 #   bash scripts/gate.sh [--stream] [--log FILE]
 #                                        # 执行全量；stdout 输出机器可读 token
 #   --stream  被测命令的输出同时写 stdout（tee 到 --log），供波次分诊解析
@@ -31,6 +39,12 @@
 #   GATE_TIMEOUT          默认 30m（go test -timeout）。必须带单位 Ns/Nm/Nh；
 #                         无法折算为 ≥1 整数秒 → ERROR:GATE_TIMEOUT_INVALID + exit 2。
 #   GATE_BUDGET_TIGHT_PCT 默认 60。最慢包占比 ≥ 该百分比时 BUDGET_OK=0。
+#   GATE_HANDLERS_SHARDS  handlers 分片数请求值；缺省用本文件默认值（见 D2 规则）。
+#   GATE_HANDLERS_SHARDS_DEFAULT  覆盖内置默认值（仅自测/诊断用）。
+#   GATE_SHARD_MIN_MEM_MB  每 worker 内存下限（默认 1200），用于 clamp 有效分片数。
+#   GATE_MEM_AVAILABLE_MB / GATE_NPROC  仅覆盖容量探测（自测/诊断用）。
+#   GATE_TEST_DIR         分片用例名扫描目录（相对仓库根，默认 backend/handlers）。
+#   GO_BIN                go 可执行文件（默认 go；自测用 fake）。
 #
 # Exit: 被测命令的退出码；参数或预算非法 2。
 set -uo pipefail
@@ -44,6 +58,15 @@ TIGHT_PCT="${GATE_BUDGET_TIGHT_PCT:-60}"
 LOG=""
 PRINT_ONLY=0
 STREAM=0
+SELFTEST=0
+
+# #3340 D2: 默认分片数。收益规则（15% 下限 + 零失败 + 零 57P01）在 R1/R2
+# 证据里判定；当前默认取 2（nproc 上限 2，实测见 docs/evidence/3340）。
+HANDLERS_SHARDS_DEFAULT="${GATE_HANDLERS_SHARDS_DEFAULT:-2}"
+SHARD_MIN_MEM_MB="${GATE_SHARD_MIN_MEM_MB:-1200}"
+TEST_DIR="${GATE_TEST_DIR:-backend/handlers}"
+GO_BIN="${GO_BIN:-go}"
+HANDLERS_PKG="tuneloop-backend/handlers"
 
 usage() {
   awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"
@@ -52,6 +75,7 @@ usage() {
 while [ $# -gt 0 ]; do
   case "$1" in
     --print) PRINT_ONLY=1; shift ;;
+    --selftest) SELFTEST=1; shift ;;
     --stream) STREAM=1; shift ;;
     --log) LOG="${2:-}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
@@ -75,6 +99,8 @@ timeout_seconds() { # <duration> -> seconds on stdout; rc 1 when invalid
   printf '%s\n' $((n * unit))
 }
 
+is_uint() { case "${1:-}" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
+
 LIMIT_SEC="$(timeout_seconds "$TIMEOUT")" || {
   echo "ERROR:GATE_TIMEOUT_INVALID GATE_TIMEOUT=${TIMEOUT}" >&2
   exit 2
@@ -89,6 +115,122 @@ esac
 [ "$TIGHT_PCT" -le 100 ] || { echo "ERROR:GATE_BUDGET_TIGHT_PCT_INVALID GATE_BUDGET_TIGHT_PCT=${TIGHT_PCT}" >&2; exit 2; }
 [ -n "$TIMEOUT" ] || { echo "ERROR:GATE_TIMEOUT_EMPTY" >&2; exit 2; }
 
+# --- #3340 shard capacity -----------------------------------------------------
+is_uint "$SHARD_MIN_MEM_MB" && [ "$SHARD_MIN_MEM_MB" -ge 1 ] || {
+  echo "ERROR:GATE_SHARD_MIN_MEM_INVALID GATE_SHARD_MIN_MEM_MB=${SHARD_MIN_MEM_MB}" >&2
+  exit 2
+}
+is_uint "$HANDLERS_SHARDS_DEFAULT" && [ "$HANDLERS_SHARDS_DEFAULT" -ge 1 ] || {
+  echo "ERROR:HANDLERS_SHARDS_DEFAULT_INVALID GATE_HANDLERS_SHARDS_DEFAULT=${HANDLERS_SHARDS_DEFAULT}" >&2
+  exit 2
+}
+
+SHARDS_REQUESTED="${GATE_HANDLERS_SHARDS:-$HANDLERS_SHARDS_DEFAULT}"
+is_uint "$SHARDS_REQUESTED" && [ "$SHARDS_REQUESTED" -ge 1 ] || {
+  echo "ERROR:HANDLERS_SHARDS_INVALID GATE_HANDLERS_SHARDS=${GATE_HANDLERS_SHARDS:-}" >&2
+  exit 2
+}
+
+detect_nproc() {
+  if is_uint "${GATE_NPROC:-}" && [ "${GATE_NPROC:-0}" -ge 1 ]; then
+    printf '%s\n' "$GATE_NPROC"
+    return 0
+  fi
+  local n
+  n="$( (command -v nproc >/dev/null 2>&1 && nproc) || echo 1 )"
+  is_uint "$n" && [ "$n" -ge 1 ] || n=1
+  printf '%s\n' "$n"
+}
+
+detect_mem_available_mb() {
+  if is_uint "${GATE_MEM_AVAILABLE_MB:-}"; then
+    printf '%s\n' "$GATE_MEM_AVAILABLE_MB"
+    return 0
+  fi
+  local kb=""
+  if [ -r /proc/meminfo ]; then
+    kb="$(awk '/^MemAvailable:/ { print $2; exit }' /proc/meminfo 2>/dev/null || true)"
+  fi
+  is_uint "$kb" || kb=0
+  printf '%s\n' $(( kb / 1024 ))
+}
+
+# resolve_shards REQUESTED NPROC MEM_MB MIN_MB -> "<effective> <mem_cap>"
+resolve_shards() {
+  local requested="$1" nproc="$2" mem_mb="$3" min_mb="$4" cap eff
+  cap=$(( mem_mb / min_mb ))
+  [ "$cap" -ge 1 ] || cap=1
+  eff="$requested"
+  [ "$nproc" -lt "$eff" ] && eff="$nproc"
+  [ "$cap" -lt "$eff" ] && eff="$cap"
+  [ "$eff" -ge 1 ] || eff=1
+  printf '%s %s\n' "$eff" "$cap"
+}
+
+NPROC_EFF="$(detect_nproc)"
+MEM_AVAILABLE_MB="$(detect_mem_available_mb)"
+read -r SHARDS_EFF MEM_CAP <<<"$(resolve_shards "$SHARDS_REQUESTED" "$NPROC_EFF" "$MEM_AVAILABLE_MB" "$SHARD_MIN_MEM_MB")"
+
+if [ "$SHARDS_EFF" -lt "$SHARDS_REQUESTED" ]; then
+  echo "WARN:HANDLERS_SHARDS_CLAMPED requested=${SHARDS_REQUESTED} effective=${SHARDS_EFF} mem_available_mb=${MEM_AVAILABLE_MB} nproc=${NPROC_EFF}" >&2
+fi
+
+# --- #3340 shard planning ----------------------------------------------------
+# 静态扫描顶级用例名（排除 TestMain：其签名不匹配 `(t *testing.T)`），
+# LC_ALL=C sort 后按 i % N 分配，确定性可分片。
+scan_test_names() {
+  local dir="$ROOT/$TEST_DIR" f
+  [ -d "$dir" ] || { echo "ERROR:GATE_TEST_DIR_MISSING ${TEST_DIR}" >&2; return 2; }
+  local -a files=()
+  for f in "$dir"/*_test.go; do
+    [ -f "$f" ] && files+=("$f")
+  done
+  [ "${#files[@]}" -gt 0 ] || { echo "ERROR:GATE_TEST_DIR_EMPTY ${TEST_DIR}" >&2; return 2; }
+  grep -hE '^func (Test[A-Za-z0-9_]*)\(t \*testing\.T\)' "${files[@]}" 2>/dev/null \
+    | sed -E 's/^func (Test[A-Za-z0-9_]*)\(t \*testing\.T\).*$/\1/' \
+    | LC_ALL=C sort || true
+}
+
+# plan_shards N < names  ->  "<k>\t<name>" lines
+plan_shards() {
+  local n="$1" i=0 name
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    printf '%s\t%s\n' $(( i % n )) "$name"
+    i=$((i+1))
+  done
+}
+
+# validate_plan TOTAL N PLANFILE — 校验覆盖率/重复/空分片；失败打印 reason。
+validate_plan() {
+  local total="$1" n="$2" file="$3" assigned dup k count
+  assigned="$(wc -l < "$file" | tr -d ' ')"
+  if [ "$assigned" -ne "$total" ]; then
+    printf 'coverage assigned=%s total=%s\n' "$assigned" "$total"
+    return 1
+  fi
+  dup="$(cut -f2 "$file" | LC_ALL=C sort | uniq -d | head -1)"
+  if [ -n "$dup" ]; then
+    printf 'duplicate name=%s\n' "$dup"
+    return 1
+  fi
+  for k in $(seq 0 $(( n - 1 ))); do
+    count="$(awk -F'\t' -v k="$k" '$1 == k' "$file" | wc -l | tr -d ' ')"
+    if [ "$count" -eq 0 ]; then
+      printf 'empty shard=%s\n' "$k"
+      return 1
+    fi
+  done
+  return 0
+}
+
+shard_regex() { # N K PLANFILE -> regex
+  local n="$1" k="$2" file="$3"
+  awk -F'\t' -v k="$k" '$1 == k { print $2 }' "$file" \
+    | paste -sd'|' - \
+    | sed -E 's#^#^(#; s#$#)$#'
+}
+
 GO_CMD="go build ./... && go test ./... -count=1 -timeout ${TIMEOUT} -p ${PARALLEL}"
 FULL_GATE_CMD="cd backend && ${GO_CMD}"
 TEST_DB_TARGET="${TUNELOOP_TEST_DB:-none}"
@@ -99,11 +241,173 @@ emit_prelude() {
   printf 'GATE_TIMEOUT=%s\n' "$TIMEOUT"
 }
 
-if [ "$PRINT_ONLY" = "1" ]; then
+emit_plan() { # <total>
+  local total="$1"
+  if [ "$SHARDS_EFF" -gt 1 ]; then
+    printf 'GATE_MODE=sharded\n'
+  else
+    printf 'GATE_MODE=serial\n'
+  fi
+  printf 'HANDLERS_SHARDS_REQUESTED=%s\n' "$SHARDS_REQUESTED"
+  printf 'HANDLERS_SHARDS_DEFAULT=%s\n' "$HANDLERS_SHARDS_DEFAULT"
+  printf 'HANDLERS_SHARDS=%s\n' "$SHARDS_EFF"
+  printf 'HANDLERS_TEST_TOTAL=%s\n' "$total"
+}
+
+print_plan() {
+  local names total
+  names="$(scan_test_names)" || return 2
+  total="$(printf '%s\n' "$names" | grep -c '^Test' || true)"
   emit_prelude
+  emit_plan "$total"
   printf 'TEST_DB_TARGET=%s\n' "$TEST_DB_TARGET"
   printf 'RESULT: PASS\n'
-  exit 0
+}
+
+# --- #3340 selftest ----------------------------------------------------------
+selftest() {
+  local work="$ROOT/tmp/selftest-3340"
+  rm -rf "$work"
+  mkdir -p "$work/tests"
+  local fixture="$work/tests/fixture_test.go"
+  {
+    echo 'package handlers'
+    echo ''
+    echo 'import "testing"'
+    echo ''
+    local i
+    for i in $(seq 1 10); do
+      echo "func TestSelftest${i}(t *testing.T) {}"
+      echo ''
+    done
+    echo 'func TestMain(m *testing.M) {}'
+  } > "$fixture"
+
+  local fake="$work/fake-go"
+  cat > "$fake" <<'FAKE'
+#!/usr/bin/env bash
+# Deterministic go stand-in for `gate.sh --selftest` (never touches a real DB).
+cmd="${1:-}"
+case "$cmd" in
+  build) exit 0 ;;
+  list)
+    printf '%s\n' tuneloop-backend/services tuneloop-backend/models
+    exit 0
+    ;;
+  test)
+    shift
+    run=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -run) run="${2:-}"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    worker="${TUNELOOP_TEST_WORKER:-}"
+    if [ -n "$run" ]; then
+      printf 'TEST_DB_NAME=fake_test_w%s\n' "${worker:-0}"
+      printf 'TEST_DB_WORKER=%s\n' "${worker:-0}"
+      names="$(printf '%s' "$run" | sed -E 's/^\^?\(//; s/\)\$$//' | tr '|' '\n')"
+      while IFS= read -r n; do
+        [ -n "$n" ] || continue
+        printf '=== RUN   %s\n' "$n"
+      done <<< "$names"
+      if [ -n "${FAKE_GO_FAIL_WORKER:-}" ] && [ "${worker:-0}" = "$FAKE_GO_FAIL_WORKER" ]; then
+        first="$(printf '%s\n' "$names" | head -1)"
+        printf -- '--- FAIL: %s (0.00s)\n' "$first"
+        printf 'FAIL\ttuneloop-backend/handlers\t0.01s\n'
+        exit 1
+      fi
+      printf 'ok  \ttuneloop-backend/handlers\t0.01s\n'
+      exit 0
+    fi
+    printf 'ok  \ttuneloop-backend/services\t0.01s\n'
+    exit 0
+    ;;
+  *) exit 0 ;;
+esac
+FAKE
+  chmod +x "$fake"
+
+  local cases=0 fails=0
+  local -a case_lines=()
+  case_pass() { cases=$((cases + 1)); case_lines+=("SELFTEST_CASE_${cases}=PASS"); }
+  case_fail() { cases=$((cases + 1)); fails=$((fails + 1)); case_lines+=("SELFTEST_CASE_${cases}=FAIL"); }
+
+  local rel_tests="${work#"$ROOT"/}/tests"
+  local names total plan plan_file
+  plan_file="$work/plan.tsv"
+  names="$(GATE_TEST_DIR="$rel_tests" scan_test_names)" || return 2
+  total="$(printf '%s\n' "$names" | grep -c '^Test' || true)"
+  printf '%s\n' "$names" | plan_shards 2 > "$plan_file"
+
+  # 1) 选择覆盖率：10 个用例 / 2 片，Σ == TOTAL 且无重复/空片。
+  if validate_plan "$total" 2 "$plan_file" >/dev/null; then case_pass; else case_fail; fi
+
+  # 2) 丢弃一个用例必须被检出。
+  tail -n +2 "$plan_file" > "$work/plan-drop.tsv"
+  if validate_plan "$total" 2 "$work/plan-drop.tsv" >/dev/null; then case_fail; else case_pass; fi
+
+  # 3) 重复用例必须被检出。
+  cp "$plan_file" "$work/plan-dup.tsv"
+  head -1 "$plan_file" >> "$work/plan-dup.tsv"
+  if validate_plan "$total" 2 "$work/plan-dup.tsv" >/dev/null; then case_fail; else case_pass; fi
+
+  # 4) 空分片必须被检出（2 个用例 / 5 片）。
+  printf 'TestSelftest1\nTestSelftest2\n' | plan_shards 5 > "$work/plan-sparse.tsv"
+  if validate_plan 2 5 "$work/plan-sparse.tsv" >/dev/null; then case_fail; else case_pass; fi
+
+  # 5) worker 环境传递：两片各自拿到独立库名。
+  local out5="$work/case5.log" rc5
+  GATE_HANDLERS_SHARDS=2 GATE_NPROC=2 GATE_MEM_AVAILABLE_MB=99999 \
+    GATE_TEST_DIR="$rel_tests" GO_BIN="$fake" \
+    bash "$0" --log "$work/case5-gate.log" >"$out5" 2>"$work/case5.err"
+  rc5=$?
+  if [ "$rc5" = "0" ] && grep -qx 'SHARD_DB_DISTINCT=2' "$out5"; then case_pass; else case_fail; fi
+
+  # 6) 失败传播：任一分片失败必须整体非 0。
+  local out6="$work/case6.log" rc6
+  FAKE_GO_FAIL_WORKER=1 GATE_HANDLERS_SHARDS=2 GATE_NPROC=2 GATE_MEM_AVAILABLE_MB=99999 \
+    GATE_TEST_DIR="$rel_tests" GO_BIN="$fake" \
+    bash "$0" --log "$work/case6-gate.log" >"$out6" 2>"$work/case6.err"
+  rc6=$?
+  if [ "$rc6" != "0" ] && ! grep -qx 'HANDLERS_FAIL=0' "$out6"; then case_pass; else case_fail; fi
+
+  # 7) 内存 clamp：4 请求 / 4 核 / 1500MB（每 worker 1200MB）→ 1 片（--print，不执行）。
+  local out7="$work/case7.log" rc7
+  GATE_HANDLERS_SHARDS=4 GATE_NPROC=4 GATE_MEM_AVAILABLE_MB=1500 \
+    GATE_TEST_DIR="$rel_tests" bash "$0" --print >"$out7" 2>"$work/case7.err"
+  rc7=$?
+  if [ "$rc7" = "0" ] && grep -qx 'HANDLERS_SHARDS=1' "$out7" \
+     && grep -q 'WARN:HANDLERS_SHARDS_CLAMPED' "$work/case7.err"; then case_pass; else case_fail; fi
+
+  # 8) 串行命令逐字不变。
+  local out8="$work/case8.log" expected="cd backend && go build ./... && go test ./... -count=1 -timeout 30m -p 1"
+  GATE_HANDLERS_SHARDS=1 GATE_TEST_DIR="$rel_tests" bash "$0" --print >"$out8" 2>/dev/null
+  if grep -qxF "FULL_GATE_CMD=$expected" "$out8"; then case_pass; else case_fail; fi
+
+  local line
+  for line in "${case_lines[@]}"; do
+    printf '%s\n' "$line"
+  done
+  printf 'SELFTEST_CASES_RUN=%s\n' "$cases"
+  printf 'SELFTEST_CASES_FAIL=%s\n' "$fails"
+  if [ "$fails" = "0" ]; then
+    printf 'RESULT: PASS\n'
+    return 0
+  fi
+  printf 'RESULT: FAIL\n'
+  return 1
+}
+
+if [ "$SELFTEST" = "1" ]; then
+  selftest
+  exit $?
+fi
+
+if [ "$PRINT_ONLY" = "1" ]; then
+  print_plan
+  exit $?
 fi
 
 if [ -z "$LOG" ]; then
@@ -112,21 +416,184 @@ if [ -z "$LOG" ]; then
 fi
 mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
 
+names="$(scan_test_names)" || exit 2
+total="$(printf '%s\n' "$names" | grep -c '^Test' || true)"
+
 emit_prelude
 printf 'GATE_LOG=%s\n' "$LOG"
 printf 'TEST_DB_TARGET=%s\n' "$TEST_DB_TARGET"
 
 START="$(date +%s)"
-if [ "$STREAM" = "1" ]; then
-  # `--stream` keeps `--- FAIL:` visible to gate-wave.sh triage while still
-  # landing the full log in --log. Tokens stay on stdout: triage only matches
-  # `^(ok|FAIL)\s+<pkg>` summary lines, so they never split a package block.
-  ( cd "$ROOT/backend" && bash -c "$GO_CMD" ) 2>&1 | tee "$LOG"
-  RC="${PIPESTATUS[0]}"
+if [ "$SHARDS_EFF" -le 1 ]; then
+  # 串行路径：命令与 #3315 逐字相同；显式清掉 worker 变量，避免调用方环境泄漏。
+  unset TUNELOOP_TEST_WORKER
+  if [ "$STREAM" = "1" ]; then
+    # `--stream` keeps `--- FAIL:` visible to gate-wave.sh triage while still
+    # landing the full log in --log. Tokens stay on stdout: triage only matches
+    # `^(ok|FAIL)\s+<pkg>` summary lines, so they never split a package block.
+    ( cd "$ROOT/backend" && bash -c "$GO_CMD" ) 2>&1 | tee "$LOG"
+    RC="${PIPESTATUS[0]}"
+  else
+    ( cd "$ROOT/backend" && bash -c "$GO_CMD" ) >"$LOG" 2>&1
+    RC=$?
+  fi
+  SHARDED_DB_DISTINCT=-; SHARD_OVERLAP=-; SHARD_COVERAGE_OK=-; SHARD_DUP=-
+  SHARD_CLONE_ERROR=0
+  SQLSTATE_57P01_COUNT="$(grep -c '57P01' "$LOG" 2>/dev/null || true)"
+  is_uint "$SQLSTATE_57P01_COUNT" || SQLSTATE_57P01_COUNT=0
+  HANDLERS_FAIL="$(grep -cE '^FAIL[[:space:]]+tuneloop-backend/handlers[[:space:]]' "$LOG" 2>/dev/null || true)"
+  is_uint "$HANDLERS_FAIL" || HANDLERS_FAIL=0
+  HANDLERS_TESTS_RUN=-; TESTS_RUN_EQ_TOTAL=-; HANDLERS_WALL_SEC=-
 else
-  ( cd "$ROOT/backend" && bash -c "$GO_CMD" ) >"$LOG" 2>&1
-  RC=$?
+  WORK="$(mktemp -d "$ROOT/tmp/gate-shards-XXXXXX")" || exit 2
+  trap 'rm -rf "$WORK"' EXIT
+  plan_file="$WORK/plan.tsv"
+  printf '%s\n' "$names" | plan_shards "$SHARDS_EFF" > "$plan_file"
+  if ! plan_reason="$(validate_plan "$total" "$SHARDS_EFF" "$plan_file" 2>&1)"; then
+    echo "ERROR:HANDLERS_SHARD_PLAN_INVALID total=${total} shards=${SHARDS_EFF} reason=${plan_reason}" >&2
+    emit_plan "$total"
+    printf 'SHARD_COVERAGE_OK=0\nSHARD_DUP=1\n'
+    printf 'FULL_SUITE_EXIT=2\nRESULT: FAIL\n'
+    exit 2
+  fi
+  SHARD_COVERAGE_OK=1
+  SHARD_DUP=0
+
+  ( cd "$ROOT/backend" && "$GO_BIN" build ./... ) >"$WORK/build.log" 2>&1
+  BUILD_RC=$?
+  if [ "$BUILD_RC" != "0" ]; then
+    cp "$WORK/build.log" "$LOG"
+    [ "$STREAM" = "1" ] && cat "$LOG"
+    echo "ERROR:HANDLERS_SHARD_BUILD_FAILED rc=${BUILD_RC}" >&2
+    emit_plan "$total"
+    printf 'FULL_SUITE_EXIT=%s\n' "$BUILD_RC"
+    printf 'RESULT: FAIL\n'
+    exit "$BUILD_RC"
+  fi
+
+  # handlers 分片：每个 worker 一个独立 run 库（TUNELOOP_TEST_WORKER=k）。
+  pids=()
+  k=0
+  while [ "$k" -lt "$SHARDS_EFF" ]; do
+    regex="$(shard_regex "$SHARDS_EFF" "$k" "$plan_file")"
+    (
+      date +%s%N > "$WORK/shard-$k.start"
+      cd "$ROOT/backend" || exit 2
+      TUNELOOP_TEST_WORKER="$k" "$GO_BIN" test ./handlers \
+        -count=1 -timeout "$TIMEOUT" -v -run "$regex"
+      rc=$?
+      date +%s%N > "$WORK/shard-$k.end"
+      echo "$rc" > "$WORK/shard-$k.rc"
+      exit "$rc"
+    ) >"$WORK/shard-$k.log" 2>&1 &
+    pids+=($!)
+    k=$((k + 1))
+  done
+
+  # 非 handlers 包：保持串行（GATE_GO_PARALLEL），不注入 worker / 测试库变量。
+  ( cd "$ROOT/backend" && "$GO_BIN" list ./... ) >"$WORK/pkglist.log" 2>&1
+  LIST_RC=$?
+  if [ "$LIST_RC" != "0" ]; then
+    REST_RC="$LIST_RC"
+    cp "$WORK/pkglist.log" "$WORK/rest.log"
+  else
+    mapfile -t REST_PKGS < <(grep -v -x "$HANDLERS_PKG" "$WORK/pkglist.log")
+    if [ "${#REST_PKGS[@]}" -eq 0 ]; then
+      : > "$WORK/rest.log"
+      REST_RC=0
+    else
+      ( cd "$ROOT/backend" && "$GO_BIN" test "${REST_PKGS[@]}" \
+          -count=1 -timeout "$TIMEOUT" -p "$PARALLEL" ) >"$WORK/rest.log" 2>&1
+      REST_RC=$?
+    fi
+  fi
+
+  HANDLERS_RC=0
+  for pid in "${pids[@]}"; do
+    if ! wait "$pid"; then
+      HANDLERS_RC=1
+    fi
+  done
+  RC=0
+  [ "$HANDLERS_RC" = "0" ] || RC=1
+  [ "$REST_RC" = "0" ] || RC=1
+
+  # 分片日志按 k 顺序串接，再拼非 handlers 包（下游解析契约不变）。
+  : > "$LOG"
+  k=0
+  while [ "$k" -lt "$SHARDS_EFF" ]; do
+    cat "$WORK/shard-$k.log" >> "$LOG" 2>/dev/null || true
+    k=$((k + 1))
+  done
+  cat "$WORK/rest.log" >> "$LOG" 2>/dev/null || true
+  if [ "$STREAM" = "1" ]; then
+    cat "$LOG"
+  fi
+
+  HANDLERS_TESTS_RUN="$(grep -E '^=== RUN   [^/[:space:]]+$' "$LOG" 2>/dev/null \
+    | sed -E 's/^=== RUN   //' | LC_ALL=C sort -u | wc -l | tr -d ' ' || true)"
+  is_uint "$HANDLERS_TESTS_RUN" || HANDLERS_TESTS_RUN=0
+  if [ "$HANDLERS_TESTS_RUN" = "$total" ] && [ "$total" -gt 0 ]; then
+    TESTS_RUN_EQ_TOTAL=1
+  else
+    TESTS_RUN_EQ_TOTAL=0
+    RC=1
+  fi
+
+  SHARDED_DB_DISTINCT="$(grep -E '^TEST_DB_NAME=' "$LOG" 2>/dev/null \
+    | sed -E 's/^TEST_DB_NAME=//' | LC_ALL=C sort -u | wc -l | tr -d ' ' || true)"
+  is_uint "$SHARDED_DB_DISTINCT" || SHARDED_DB_DISTINCT=0
+  [ "$SHARDED_DB_DISTINCT" -ge "$SHARDS_EFF" ] || RC=1
+
+  SHARD_CLONE_ERROR="$(grep -cE 'FATAL: (prepare run database|clone test db|ensure template)|is being accessed by other users' "$LOG" 2>/dev/null || true)"
+  is_uint "$SHARD_CLONE_ERROR" || SHARD_CLONE_ERROR=0
+  [ "$SHARD_CLONE_ERROR" = "0" ] || RC=1
+
+  SQLSTATE_57P01_COUNT="$(grep -c '57P01' "$LOG" 2>/dev/null || true)"
+  is_uint "$SQLSTATE_57P01_COUNT" || SQLSTATE_57P01_COUNT=0
+
+  HANDLERS_FAIL="$(grep -cE '^FAIL[[:space:]]+tuneloop-backend/handlers[[:space:]]' "$LOG" 2>/dev/null || true)"
+  is_uint "$HANDLERS_FAIL" || HANDLERS_FAIL=0
+  [ "$HANDLERS_FAIL" = "0" ] || RC=1
+
+  # 并发成立：任一分片与另一分片运行区间重叠。
+  SHARD_OVERLAP=0
+  if [ "$SHARDS_EFF" -gt 1 ]; then
+    max_start=0
+    min_end=0
+    seen_end=0
+    k=0
+    while [ "$k" -lt "$SHARDS_EFF" ]; do
+      s="$(cat "$WORK/shard-$k.start" 2>/dev/null || echo 0)"
+      e="$(cat "$WORK/shard-$k.end" 2>/dev/null || echo 0)"
+      is_uint "$s" || s=0
+      is_uint "$e" || e=0
+      [ "$s" -gt "$max_start" ] && max_start="$s"
+      if [ "$e" -gt 0 ] && { [ "$seen_end" = "0" ] || [ "$e" -lt "$min_end" ]; }; then
+        min_end="$e"
+        seen_end=1
+      fi
+      k=$((k + 1))
+    done
+    if [ "$max_start" -gt 0 ] && [ "$seen_end" = "1" ] && [ "$min_end" -gt "$max_start" ]; then
+      SHARD_OVERLAP=1
+    fi
+    [ "$SHARD_OVERLAP" = "1" ] || RC=1
+  fi
+
+  HANDLERS_WALL_SEC=0
+  k=0
+  while [ "$k" -lt "$SHARDS_EFF" ]; do
+    s="$(cat "$WORK/shard-$k.start" 2>/dev/null || echo 0)"
+    e="$(cat "$WORK/shard-$k.end" 2>/dev/null || echo 0)"
+    is_uint "$s" || s=0
+    is_uint "$e" || e=0
+    d=$(( (e - s) / 1000000000 ))
+    [ "$d" -gt "$HANDLERS_WALL_SEC" ] && HANDLERS_WALL_SEC="$d"
+    k=$((k + 1))
+  done
 fi
+
 DUR=$(( $(date +%s) - START ))
 
 # Budget report: slowest package duration parsed from the go test summary lines
@@ -151,6 +618,23 @@ BUDGET_OK=1
 if [ "$SLOWEST_PKG_SEC" -gt 0 ]; then
   MARGIN_PCT=$(( SLOWEST_PKG_SEC * 100 / LIMIT_SEC ))
   [ "$MARGIN_PCT" -lt "$TIGHT_PCT" ] || BUDGET_OK=0
+fi
+
+emit_plan "$total"
+if [ "$SHARDS_EFF" -gt 1 ]; then
+  printf 'HANDLERS_TESTS_RUN=%s\n' "$HANDLERS_TESTS_RUN"
+  printf 'TESTS_RUN_EQ_TOTAL=%s\n' "$TESTS_RUN_EQ_TOTAL"
+  printf 'SHARD_COVERAGE_OK=%s\n' "$SHARD_COVERAGE_OK"
+  printf 'SHARD_DUP=%s\n' "$SHARD_DUP"
+  printf 'SHARD_DB_DISTINCT=%s\n' "$SHARDED_DB_DISTINCT"
+  printf 'SHARD_OVERLAP=%s\n' "$SHARD_OVERLAP"
+  printf 'SHARD_CLONE_ERROR=%s\n' "$SHARD_CLONE_ERROR"
+  printf 'SQLSTATE_57P01_COUNT=%s\n' "$SQLSTATE_57P01_COUNT"
+  printf 'HANDLERS_FAIL=%s\n' "$HANDLERS_FAIL"
+  printf 'HANDLERS_WALL_SEC=%s\n' "$HANDLERS_WALL_SEC"
+else
+  printf 'SQLSTATE_57P01_COUNT=%s\n' "$SQLSTATE_57P01_COUNT"
+  printf 'HANDLERS_FAIL=%s\n' "$HANDLERS_FAIL"
 fi
 
 printf 'FULL_SUITE_EXIT=%s\n' "$RC"

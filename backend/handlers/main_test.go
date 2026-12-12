@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -26,24 +27,49 @@ var testDBName = "tuneloop_test"
 // 白名单：只允许测试库命名空间，禁止 TUNELOOP_TEST_DB 指向生产库。
 var testDBNameRe = regexp.MustCompile(`^tuneloop_test(_[a-z0-9_]+)?$`)
 
-// resolveTestDBName 返回按节点隔离的测试库名；非法名称必须显式报错（不得净化后使用）。
+// resolveTestDBName 返回按节点 + worker 隔离的测试库名；非法名称必须显式报错
+// （不得净化后使用）。
+//
+// #3340：worker（= 分片测试进程，`GATE_HANDLERS_SHARDS`）用 TUNELOOP_TEST_WORKER
+// 区分库名——worker 0 沿用原库名（串行路径逐字不变），worker k>0 追加 `_w<k>`。
 func resolveTestDBName() (string, error) {
+	var base string
 	if v := strings.TrimSpace(os.Getenv("TUNELOOP_TEST_DB")); v != "" {
 		name, err := validateTestDBName(v)
 		if err != nil {
 			return "", fmt.Errorf("TUNELOOP_TEST_DB=%q: %w", v, err)
 		}
-		return name, nil
+		base = name
+	} else if node := strings.TrimSpace(os.Getenv("OPENCODE_NODE_ID")); node != "" {
+		// 追加原始 ID 的短 hash：nodeA/nodea、node-2/node_2 不会映射到同一库。
+		// #nosec G401 -- 非加密用途，仅用于名称去重。
+		sum := sha1.Sum([]byte(node))
+		base = fmt.Sprintf("tuneloop_test_%s_%s", sanitizeNodeSegment(node), hex.EncodeToString(sum[:])[:8])
+	} else {
+		base = "tuneloop_test"
 	}
-	node := strings.TrimSpace(os.Getenv("OPENCODE_NODE_ID"))
-	if node == "" {
-		return "tuneloop_test", nil
+	worker, err := resolveTestWorker()
+	if err != nil {
+		return "", err
 	}
-	// 追加原始 ID 的短 hash：nodeA/nodea、node-2/node_2 不会映射到同一库。
-	// #nosec G401 -- 非加密用途，仅用于名称去重。
-	sum := sha1.Sum([]byte(node))
-	name := fmt.Sprintf("tuneloop_test_%s_%s", sanitizeNodeSegment(node), hex.EncodeToString(sum[:])[:8])
-	return validateTestDBName(name)
+	if worker == 0 {
+		return validateTestDBName(base)
+	}
+	return validateTestDBName(fmt.Sprintf("%s_w%d", base, worker))
+}
+
+// resolveTestWorker 解析 TUNELOOP_TEST_WORKER（未设/空/0 → 0，串行路径）。
+// 非法值显式报错，不做「净化后使用」。
+func resolveTestWorker() (int, error) {
+	raw := strings.TrimSpace(os.Getenv("TUNELOOP_TEST_WORKER"))
+	if raw == "" {
+		return 0, nil
+	}
+	worker, err := strconv.Atoi(raw)
+	if err != nil || worker < 0 || worker > 63 {
+		return 0, fmt.Errorf("TUNELOOP_TEST_WORKER=%q: must be an integer in [0,63]", raw)
+	}
+	return worker, nil
 }
 
 func validateTestDBName(name string) (string, error) {
@@ -140,6 +166,14 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	testDBName = resolved
+	// #3340: worker（分片测试进程）编号——0 表示串行路径（无后缀）。
+	worker, err := resolveTestWorker()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "FATAL: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("TEST_DB_NAME=%s\n", testDBName)
+	fmt.Printf("TEST_DB_WORKER=%d\n", worker)
 	// Redirect all tests to the isolated test database
 	os.Setenv("TUNELOOP_DB", testDBName)
 	// #2336: NewIAMService log.Fatal()s when credentials are absent, which kills
@@ -188,15 +222,13 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 	}
-	if rebuilt, err := testfixtures.EnsureTemplate(opts); err != nil {
-		fmt.Fprintf(os.Stderr, "FATAL: ensure template: %v\n", err)
+	// #3340: 同一 advisory-lock 段内完成「确保模板 → 克隆 run 库」，避免多个
+	// worker/节点在 ensure 与 clone 之间交错（模板库被克隆时不允许有会话连着它）。
+	if rebuilt, err := testfixtures.PrepareRunDatabase(opts, testDBName); err != nil {
+		fmt.Fprintf(os.Stderr, "FATAL: prepare run database: %v\n", err)
 		os.Exit(1)
 	} else if rebuilt {
 		fmt.Fprintf(os.Stderr, "Built test template %s\n", opts.TemplateName)
-	}
-	if err := testfixtures.CloneTemplate(opts, testDBName); err != nil {
-		fmt.Fprintf(os.Stderr, "FATAL: clone test db: %v\n", err)
-		os.Exit(1)
 	}
 
 	testDB, err := database.InitDB(cfg)
