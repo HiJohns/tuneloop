@@ -18,6 +18,11 @@
 # 产物只由 stdout 写一次：调用方负责重定向（脚本内部不再二次打开同一路径）。
 # 对账需两遍：首遍兄弟产物未齐时会先红，四模式各跑两遍后全部 `RESULT: PASS`。
 #
+# provenance 的 `dirty` 取自 generation 时刻的 tracked 改动：直接重定向到
+# `docs/evidence/...`（tracked）会让该文件在被截断的瞬间就构成 dirty=true。
+# 因此正式证据按「先写 tmp 暂存目录（`VERIFY_DIR_3299=<base>`，`<base>/docs/evidence/3299/...`），
+# 全部 PASS 后再拷回 `docs/evidence/3299/` 并单独提交」的方式生成，得到 `dirty=false`。
+#
 # 重命令统一经 host 锁（AGENTS #2651）：`$HOME/.config/opencode/scripts/heavy-run.sh`。
 # =============================================================================
 set -uo pipefail
@@ -103,7 +108,7 @@ PROV="$(verify_lib_provenance "$ISSUE")" || { echo "ERROR: provenance failed" >&
 if [ "$MODE" = "selfcheck" ]; then
   printf '%s\n' "$PROV"
   echo "SELFCHECK: wiring ok (r1/r2/r3/r4)"
-  verify_lib_finish "$ISSUE"
+  verify_lib_finish "$ISSUE" ${VERIFY_DIR_3299:+--dir "$VERIFY_DIR_3299"}
   exit $?
 fi
 
@@ -157,7 +162,7 @@ row_r1() {
     echo "# go-test-guard: r1 未真正执行用例或存在失败（见 tmp/verify-$ISSUE-r1.log）"
   fi
 
-  verify_lib_finish "$ISSUE"
+  verify_lib_finish "$ISSUE" ${VERIFY_DIR_3299:+--dir "$VERIFY_DIR_3299"}
 }
 
 # ---------------------------------------------------------------------------
@@ -187,7 +192,7 @@ row_r2() {
     echo "# go-test-guard: r2 未真正执行用例或存在失败（见 tmp/verify-$ISSUE-r2.log）"
   fi
 
-  verify_lib_finish "$ISSUE"
+  verify_lib_finish "$ISSUE" ${VERIFY_DIR_3299:+--dir "$VERIFY_DIR_3299"}
 }
 
 # ---------------------------------------------------------------------------
@@ -243,7 +248,7 @@ row_r3() {
     echo "# go-test-guard: r3 未真正执行用例或存在失败（见 tmp/verify-$ISSUE-r3.log）"
   fi
 
-  verify_lib_finish "$ISSUE"
+  verify_lib_finish "$ISSUE" ${VERIFY_DIR_3299:+--dir "$VERIFY_DIR_3299"}
 }
 
 # ---------------------------------------------------------------------------
@@ -282,7 +287,7 @@ row_r4() {
   emit "R4_UI_AUDIENCE_TABLE=$ui_table"
   emit "R4_UI_NO_LOCAL_CONCAT=$(to01 "$ui_noconcat")"
 
-  verify_lib_finish "$ISSUE"
+  verify_lib_finish "$ISSUE" ${VERIFY_DIR_3299:+--dir "$VERIFY_DIR_3299"}
 }
 
 case "$MODE" in
