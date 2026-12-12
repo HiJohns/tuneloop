@@ -581,20 +581,6 @@ run_r4() {
   want IAM_GAP_ISSUE_EXISTS 1 "$iam_ok"
 }
 
-case "$MODE" in
-  r1) run_r1 ;;
-  r2) run_r2 ;;
-  r3) run_r3 ;;
-  r4) run_r4 ;;
-esac
-
-# 合同对账（#3046）需要四条产物同时存在。逐轮产出时先写 `deferred` 标记，
-# 全部产出后再用 `VERIFY_3340_FINALIZE=1` 逐产物追加对账块（不重跑重命令）。
-if [ "$FAILED" != "0" ]; then
-  printf 'RESULT: FAIL\n'
-  exit 1
-fi
-
 artifact_path() { # MODE -> contract artifact path
   case "$1" in
     r1) printf '%s\n' "$OUT_DIR/R1-serial-and-selftest.txt" ;;
@@ -613,6 +599,9 @@ all_artifacts_present() {
   return 0
 }
 
+# 合同对账（#3046）需要四条产物同时存在。逐轮产出时先写 `deferred` 标记，
+# 全部产出后再用 `VERIFY_3340_FINALIZE=1` 逐产物追加对账块（**不重跑重命令**，
+# 因此该分支必须在模式分派之前）。
 if [ "${VERIFY_3340_FINALIZE:-0}" = "1" ]; then
   art="$(artifact_path "$MODE")"
   [ -s "$art" ] || { echo "ERROR: $art missing" >&2; exit 2; }
@@ -621,6 +610,18 @@ if [ "${VERIFY_3340_FINALIZE:-0}" = "1" ]; then
   printf '%s\n' "$out" >> "$art"
   printf '%s\n' "$out" >&2
   exit "$rc"
+fi
+
+case "$MODE" in
+  r1) run_r1 ;;
+  r2) run_r2 ;;
+  r3) run_r3 ;;
+  r4) run_r4 ;;
+esac
+
+if [ "$FAILED" != "0" ]; then
+  printf 'RESULT: FAIL\n'
+  exit 1
 fi
 
 if all_artifacts_present; then
