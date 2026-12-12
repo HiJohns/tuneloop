@@ -20,7 +20,9 @@ package services
 // fail-closed：orgID 为空、codes 为空、任一 code 不是规范功能角色码
 // （KnownRoleCode）→ 返回错误且**零 HTTP**（不发请求）。
 //
-// 幂等：回收时 beaconiam 的 404 `role not assigned` 视为成功（目标态已达成）；
+// 幂等：回收时 beaconiam 的 404 `role not assigned`（能力未分配）与
+// `user not found in organization`（该 org 无 active 关系：已解绑/已停用）都视为成功
+// （目标态已达成，见 isIdempotentRemoveMiss）；其它 404 与非 2xx 仍 fail-closed。
 // 读取侧 `HasFunctionalRole` 提供「本次写入是否新增能力」的判定（失败补偿边界）。
 
 import (
@@ -184,9 +186,25 @@ func (c *IAMClient) assignFunctionalRoles(token, userID, orgID string, codes []s
 	return nil
 }
 
+// isIdempotentRemoveMiss 判定逐码回收的 404 是否属于「目标态已达成」（#3343）。
+//
+// beaconiam `RemoveRole` 有两种 404，成因不同、语义相同——都表示「该 org 上不存在
+// 这个能力」：
+//   - `role not assigned to user`      —— 关系在、该能力本来就没分配；
+//   - `user not found in organization` —— 该 org 无 active 关系（已解绑 / 已停用），
+//     关系级 fn 自然也不存在。
+//
+// 回收语义是「确保能力不存在」，因此两者都按成功处理。其它 404（未知端点、网关
+// 404 页）**不豁免**，仍走 fail-closed（把任意 404 当成功会掩盖端点写错/上游异常）。
+func isIdempotentRemoveMiss(respBody []byte) bool {
+	body := strings.ToLower(string(respBody))
+	return strings.Contains(body, "role not assigned") ||
+		strings.Contains(body, "user not found in organization")
+}
+
 // removeFunctionalRole 是 DELETE /users/{id}/roles/{code}?org_id=… 的唯一构造点。
-// 幂等：beaconiam 对「本来就没有该能力」返回 404 `role not assigned to user`，
-// 与「已删除」等价，按成功处理（见 functions 头注释）。
+// 幂等：beaconiam 对「本来就没有该能力」或「该 org 无 active 关系」返回 404，
+// 与「已删除」等价，按成功处理（见 isIdempotentRemoveMiss 与 functions 头注释）。
 func (c *IAMClient) removeFunctionalRole(token, userID, orgID, code string) error {
 	path := functionalRoleCodePath(userID, orgID, code)
 	var (
@@ -202,12 +220,14 @@ func (c *IAMClient) removeFunctionalRole(token, userID, orgID, code string) erro
 	if err != nil {
 		return fmt.Errorf("RemoveFunctionalRole request failed: %w", err)
 	}
-	// beaconiam RemoveRole 在「该能力本来就没分配」时返回 404 `role not assigned to user`
-	// （permission_handler.go RemoveRole）。回收的语义是「确保能力不存在」，因此该响应
-	// 视为**成功**——否则停用操作不可幂等（重复停用恒 500），存量纠偏 runbook 里
-	// 「fn 已缺失的账号」也永远停不掉（#3258 audit R1 Bug 2）。
-	// 其它非 2xx 仍 fail-closed。
-	if statusCode == http.StatusNotFound && strings.Contains(strings.ToLower(string(respBody)), "role not assigned") {
+	// beaconiam RemoveRole 在「该能力本来就没分配」（`role not assigned to user`）与
+	// 「该 org 无 active 关系（已解绑/已停用）」（`user not found in organization`）时
+	// 返回 404（permission_handler.go RemoveRole 的两条分支）。回收的语义是「确保能力
+	// 不存在」，两种成因都意味目标态已达成，因此视为**成功**——否则停用操作不可幂等
+	// （重复停用恒 500），存量纠偏 runbook 里「fn 已缺失 / IAM 关系已停用」的账号也
+	// 永远停不掉（#3258 audit R1 Bug 2 / #3343）。
+	// 其它 404 与所有非 2xx 仍 fail-closed。
+	if statusCode == http.StatusNotFound && isIdempotentRemoveMiss(respBody) {
 		return nil
 	}
 	if statusCode != http.StatusOK && statusCode != http.StatusNoContent {

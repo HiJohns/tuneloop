@@ -16,9 +16,11 @@ package handlers
 //  2. 解析 IAM sub；账号缺 `iam_sub` → 错误（不猜、不跳过）。
 //  3. 按档案 tenant 去重，逐个 `RemoveFunctionalRole`（服务身份）。任一失败立即返回错误，
 //     **本地零写入**（此时解绑/停用/删行都还没发生）——避免「本地停用、IAM 仍有能力」的半态。
-//     幂等：目标 org 本来就没有该能力时 beaconiam 返回 404 `role not assigned`，
-//     `services.removeFunctionalRole` 按成功处理（#3258 D-3），因此存量残差与多租户
-//     半进度态的重试都能走通，不会把成员移除/账号停用永久卡成 500。
+//     幂等：目标 org 本来就没有该能力（beaconiam 404 `role not assigned`）或该 org
+//     已无 active 关系（404 `user not found in organization`：已解绑/已停用）时，
+//     `services` 包的逐码回收客户端都按成功处理（`functional_roles.go::isIdempotentRemoveMiss`，
+//     #3258 D-3 / #3343），因此存量残差与多租户半进度态的重试都能走通，不会把
+//     成员移除/账号停用永久卡成 500。
 //  4. IAM 全部成功后单事务：命中的 active 档案置 `inactive` → `reconcileUserCache`
 //     → 每个档案一条审计（`revoke_technician_capability`）。
 //  5. 事务失败 → 返回错误（IAM 已回收、本地未变；调用方 500，重试幂等）。

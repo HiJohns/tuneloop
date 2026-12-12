@@ -16,7 +16,8 @@
 唯一实现点：`backend/handlers/technician_capability.go::revokeTechnicianCapability`。
 handler 不得各自拼 IAM 调用或各自改档案状态（`services/technician_scope.go` 同一纪律）。
 
-顺序固定（fail-closed）：**先 IAM 逐码移除 → 成功后单事务改档案 + 重算 `users.role/roles` 镜像 + 写审计**。
+顺序固定（fail-closed）：**先 IAM 逐码移除 → 成功后单事务改档案 + 重算 `users.role` 派生 + 写审计**
+（`users.roles` 的唯一 owner 是 `services.DeriveRoles`，本链路不写该列，它在下一次派生时收敛，见 #2647/#2657）。
 IAM 失败时本地**零写入**，调用方返回 `500`。只移除 `repair_technician`；`merchant_staff` /
 `site_member` / `customer` 一律保留（员工 + 技师的 fn 并集不得被回收动作覆盖）。
 
@@ -98,8 +99,11 @@ ORDER BY p.tenant_id, p.user_id;
 - 禁止对 `technician_profiles` 执行行删除，也禁止直连数据库执行 `DELETE` —— 行删除会留下「fn 有、本地无 active 档案」的残留，且没有端点可恢复。
 - 禁止直接改 IAM 库的 `user_org_relations`（`#3258` 存量纠偏同一纪律）：能力写入/回收只能经 API。
 - 回收失败（`500`）时本地未变，按下面的分类处置，不要用「先删本地行」的方式绕过：
+  - beaconiam 返回 **404 `user not found in organization`**（该 org 已无 active 关系：成员已解绑 /
+    账号已停用 / 关系已停用）＝**回收已完成**（能力随关系一并消失），客户端按成功处理，**不是故障**；
+    这类「本地档案仍 active、IAM 关系已停用」的存量残差正是本 runbook 的主要目标形态（#3343）。
   - beaconiam 返回 **404 `role not assigned to user`**（该能力本来就没分配）＝**回收已完成**，客户端按成功处理，
     不是故障；重复回收幂等（`#3258` D-3 修复的语义）。
   - **403**（`HiJohns/beaconiam#526` 未部署，CLIENT / 结构 ADMIN 无 `role:write`）→ 先部署 #526，
     再重试同一入口；期间账上「能力仍在、档案仍 active」，不得改本地状态绕过。
-  - 其它 5xx / 超时 → 本地零变更（fail-closed），复核 IAM 可用性后重试。
+  - 其它 404（端点写错 / 网关 404 页）与其它 5xx / 超时 → 本地零变更（fail-closed），复核 IAM 可用性后重试。

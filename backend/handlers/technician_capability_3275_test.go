@@ -54,9 +54,14 @@ type fakeCapIAM3275 struct {
 	// 回收语义是「确保能力不存在」，因此客户端（#3258 services.removeFunctionalRole）
 	// 必须把它当成功；假 IAM 不能恒回 200，否则测试无法暴露非幂等缺陷。
 	removeNotFound bool
-	removeAt       int // 逐码回收在 events 中的序号（-1 = 未发生）
-	deleteUserAt   int // 停用用户在 events 中的序号（-1 = 未发生）
-	events         []string
+	// removeMissingMode 是 #3343 的两类「该 org 无此能力」404 变体（默认 "" = #3275 行为不变）：
+	//   relation → 404 `{"error":"user not found in organization"}`（关系已解绑/已停用，
+	//              逐码回收必须幂等成功）；
+	//   unknown  → 404 `{"error":"not found"}`（非幂等文案：端点写错/网关页，必须仍 fail-closed）。
+	removeMissingMode string
+	removeAt          int // 逐码回收在 events 中的序号（-1 = 未发生）
+	deleteUserAt      int // 停用用户在 events 中的序号（-1 = 未发生）
+	events            []string
 }
 
 func newFakeCapIAM3275(t *testing.T) *fakeCapIAM3275 {
@@ -107,6 +112,7 @@ func (f *fakeCapIAM3275) handle(w http.ResponseWriter, r *http.Request) {
 			f.mu.Lock()
 			fail := f.failRemove
 			notFound := f.removeNotFound
+			missingMode := f.removeMissingMode
 			f.mu.Unlock()
 			if fail {
 				w.WriteHeader(http.StatusForbidden)
@@ -122,6 +128,17 @@ func (f *fakeCapIAM3275) handle(w http.ResponseWriter, r *http.Request) {
 			}
 			f.events = append(f.events, "remove_role:"+code)
 			f.mu.Unlock()
+			if missingMode != "" {
+				// #3343：关系已解绑/已停用 → beaconiam `First(is_active=true)` 落空返回
+				// 404 `user not found in organization`；另给一个非幂等文案做负例。
+				w.WriteHeader(http.StatusNotFound)
+				if missingMode == "relation" {
+					_, _ = w.Write([]byte(`{"error":"user not found in organization"}`))
+					return
+				}
+				_, _ = w.Write([]byte(`{"error":"not found"}`))
+				return
+			}
 			if notFound {
 				// beaconiam permission_handler.RemoveRole：关系在、fn 未分配 → 404。
 				w.WriteHeader(http.StatusNotFound)
@@ -146,6 +163,14 @@ func (f *fakeCapIAM3275) setRemoveNotFound(notFound bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.removeNotFound = notFound
+}
+
+// setRemoveMissingMode 切换 #3343 的两类 404 变体（"" / relation / unknown）。
+// 默认 "" 时既有 #3275 用例行为与断言完全不变。
+func (f *fakeCapIAM3275) setRemoveMissingMode(mode string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removeMissingMode = mode
 }
 
 func (f *fakeCapIAM3275) snapshot() (remove int, codes []string, orgs []string, unbind, deleted int) {

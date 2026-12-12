@@ -282,7 +282,9 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
   3. 档案停用 `PUT /api/technician-profiles/:id/status`（`inactive`）→ 回收该单条档案（#3258 D-3）。
 - **顺序 fail-closed**：先 IAM 逐码移除 `repair_technician`，全部成功后才在**单事务**内把档案置 `inactive`、
   重算 `users.role` 派生并写审计；IAM 失败 → **本地零变更** + `500`（禁止 log 后继续返回 200）。
-  IAM 返回 404 `role not assigned to user`（本来就没分配）= 回收完成（幂等），不判失败。
+  IAM 返回 404 的两类「前置缺失」都 = 回收完成（幂等），不判失败：`user not found in organization`
+  （该 org 无 active 关系：已解绑/已停用）与 `role not assigned to user`（能力本来就没分配）。
+  其它 404（未知端点 / 网关页）与 403 / 5xx / 超时仍报错（fail-closed）。三条回收路径共用同一客户端判定。
 - **镜像口径**：本链路只重算 `users.role`（`reconcileUserCache`）。`users.roles` 的唯一 owner 是
   `services.DeriveRoles`，回收**不写**该列，它在下一次派生（登录/角色变更）时才收敛（#2647/#2657）。
 - **只移除 `repair_technician`**：`merchant_staff` / `site_member` / `customer` 一律保留（员工 + 技师的 fn 并集不得被覆盖）。
