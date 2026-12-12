@@ -1,16 +1,16 @@
 {
   "issue": 3299,
   "overall": "PASS",
-  "plan": "/home/coder/wt/tuneloop/wt-3299/tmp/pre-ready-3299.GYe5WR/plan.md",
-  "plan_sha256": "0640d235b0251a1447fcca730025782d649be8ed35abaee2fc4bcf0d71eed687",
-  "config_sha": "96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac",
+  "plan": "/home/coder/wt/tuneloop/wt-3299/tmp/pre-ready-3299.0bMqRX/plan.md",
+  "plan_sha256": "d7346f74b0ffcaf6dddd6733e9339b1e9638c59987c1c457546c134bd70e5cbd",
+  "config_sha": "3e65f9e8a7a2c3c452c10ddaa441e20ea323a358",
   "provenance": {
-    "build": "1.0.e93110f3ad7c",
-    "commit": "e93110f3ad7ceaad88a1102960911d1396d8bcf2",
+    "build": "1.0.d3de338c68c2",
+    "commit": "d3de338c68c2fa23b0feffd72b9c9f8403136d35",
     "dirty": false
   },
   "summary": "tmp/work-summary-3299.md",
-  "timestamp": "20261212-022952",
+  "timestamp": "20261212-053821",
   "checks": [
     {
       "id": "P1",
@@ -29,8 +29,8 @@
     },
     {
       "id": "P4",
-      "status": "WARN",
-      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+      "status": "PASS",
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -45,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=96220ab7cd06bbc82aa7e568e57be8fd5c9ce1ac"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=3e65f9e8a7a2c3c452c10ddaa441e20ea323a358"
     },
     {
       "id": "P15",
@@ -65,7 +65,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 32f796d is an ancestor of HEAD"
+      "detail": "claim-time base 5928832 is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -80,7 +80,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=32f796d99e61c3fbd4191eb291edc362043b15ef trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=5928832271f108f8c93db9ec5ca7851ecefb01d2 trunk=origin/develop"
     },
     {
       "id": "P5",
