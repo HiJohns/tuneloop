@@ -1,0 +1,16 @@
+# build=1.0.bb1267b478d2 # commit=bb1267b478d2e424ac1498f63c081951fdd11e38 # dirty=false
+scan[frontend-mobile/src] naked_snapshot=0 2
+scan[frontend-pc/src] naked_snapshot=0 0
+allowlist_rows:
+frontend-mobile/src/pages/Detail.jsx:93:        name: instrument?.name,
+frontend-mobile/src/pages-weapp/Detail.jsx:97:        name: instrument?.name,
+plant[tmp/plant-3229] naked=1
+R6_NAKED_DISPLAY_USES=0
+R6_SNAPSHOT_ALLOWLIST=2
+R6_PLANT_NEGATIVE=1
+VERIFY_HIT=18
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
