@@ -1,0 +1,34 @@
+# build=1.0.eae770a97576 # commit=eae770a97576f54d4051f2b4eade9b1feac6440c # dirty=false
+# issue=3378 mode=r2 head=eae770a97576
+
+## 源码锚点（frontend-pc/src/pages/admin/instrument/List.jsx）
+8:import { formatBatchDeleteReasons } from '../../../utils/instrumentDeleteReasons'
+391:              const reasons = formatBatchDeleteReasons(failedItems)
+392:              Modal.warning({
+393-                title: `成功删除 ${deletedCount} 个，${failedItems.length} 个失败`,
+394-                content: reasons,
+395-              })
+## 旧直出表达式命中数（必须为 0）
+0
+# --- node --test frontend-pc/tests/instrumentDeleteReasons-3378.test.mjs (exit=0) ---
+# tests 11
+# pass 11
+# fail 0
+WIRING_IMPORT=1
+EXPECT:WIRING_IMPORT=1 OK
+WIRING_CALL_SITES=1
+EXPECT:WIRING_CALL_SITES=1 OK
+WIRING_LEGACY_PATTERN=0
+EXPECT:WIRING_LEGACY_PATTERN=0 OK
+WIRING_MODAL_CONTENT=1
+EXPECT:WIRING_MODAL_CONTENT=1 OK
+WIRING_NEG_PLANT_RED=1
+EXPECT:WIRING_NEG_PLANT_RED=1 OK
+WIRING_TEST_EXIT=0
+EXPECT:WIRING_TEST_EXIT=0 OK
+VERIFY_HIT=27
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
