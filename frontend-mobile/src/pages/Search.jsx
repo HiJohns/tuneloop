@@ -53,7 +53,9 @@ export default function Search() {
         <Text onClick={() => handleSearch()} className="text-sm font-black px-2 cursor-pointer">搜索</Text>
       </View>
 
-      <ScrollView className="flex-1">
+      <ScrollView data-testid="search-scroll" className="flex-1"
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}
+      >
         {results.length === 0 && history.length > 0 && (
           <View className="p-4">
             <Text className="text-sm font-black text-zinc-500 mb-3">历史搜索</Text>
