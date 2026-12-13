@@ -67,6 +67,7 @@
 - **大 Tab + 状态金刚区**：复杂历史和状态追踪页面采用一级双轨制大 Tab + 下方图标过滤层，路径扁平化。
 - **无缝条件渲染**：有数据时精美卡片、无数据时极简插画 + 跳转链接，闭环写在同一页面，保证视觉饱满度。
 - **常驻功能绝对脱离**：底部导航条/结算面板作为独立 DOM 节点（`absolute bottom-0 z-50`），锁定外层视口（`h-screen overflow-hidden`），确保滚动时底盘不动。
+- **内部滚动容器显式可滚动契约（#3370，用户可见契约；族清单单一来源见 #3370）**：凡在「固定视口高度 + `overflow:hidden`」根层（`h-screen` / `height:100vh`）内承载滚动内容的容器，必须在**容器自身**显式写明 `flex: '1 1 0%'` + `minHeight: 0` + `overflowY: 'auto'`，三项缺一即不可滚。H5 生产由 Vite 打包，`@tarojs/components` 别名到 `src/taro-shim.js`，`ScrollView` 即普通 `div`（`vite.config.mjs` 的 alias 生效），`scrollY` / `showScrollbar` 不生效；`minHeight: 0` 不可省（flex 列子项默认 `min-height: auto`，只加 `overflowY` 仍会被内容撑高）。weapp 侧用原生 `<ScrollView scrollY>` 自带滚动，**两端用户可见结果须等价**（内容区滚动、页首/底栏不动；机制差异登记见 `docs/cases/h5-weapp-differences.md` §7）。
 
 ### 1.6 日期与时间显示规范（强制）
 

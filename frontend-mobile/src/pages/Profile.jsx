@@ -314,7 +314,11 @@ export default function Profile() {
 
   return (
     <View className="h-screen w-screen bg-zinc-50 overflow-hidden flex flex-col relative antialiased">
-      <ScrollView className="w-full flex-1 min-h-0 pb-36" scrollY showScrollbar={false}>
+      {/* #3373：H5 生产链路里 `ScrollView` 就是 `div`（vite alias → taro-shim），容器自带滚动
+          语义失效；必须显式三件套（flex / minHeight / overflowY），否则身份区之后的下半段
+          （商务合作 / 联系我们 / 关于 / 版本号）被根层 `overflow:hidden` 裁死、不可达。 */}
+      <ScrollView data-testid="profile-scroll" className="w-full flex-1 min-h-0 pb-36" scrollY showScrollbar={false}
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
 
         {/* 1. 头部渐变身份区 */}
         <View className="w-full px-6 pt-8 pb-4 flex items-start relative" style={{ backgroundImage: 'linear-gradient(to bottom, #FDF4E7, #FFFFFF)' }}>

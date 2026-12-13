@@ -94,3 +94,14 @@
 
 - H5 启用支付分前必须完成公众号 JSAPI/APIv2 密钥配置与真机验证；在此之前不得在 H5 展示「微信信用评测」按钮。
 - 任何新增差异必须先登记本文件（AGENTS.md 强制同步要求）。
+
+## 7. 内部滚动容器（#3370）
+
+| 维度 | H5（`wx.cadenzayueqi.com`） | weapp | 判定 |
+|---|---|---|---|
+| 滚动原语 | `@tarojs/components` → `src/taro-shim.js`，`ScrollView` = 普通 `div`（`vite.config.mjs` 的 alias 生效于生产构建） | 原生 `<ScrollView scrollY>` 自带滚动 | 机制差异（可接受） |
+| 必要写法 | 容器自身显式 `flex: '1 1 0%'` + `minHeight: 0` + `overflowY: 'auto'`，缺一不可滚（根层 `h-screen overflow-hidden` 会裁掉溢出） | 仅需 `scrollY`；同一内联样式在 weapp 端中性 | 机制差异（可接受） |
+| 用户可见结果 | 内容区可滚动，页首与常驻底栏不动 | 同左 | **必须等价** |
+
+- 族清单与逐页分诊的单一来源：父单 #3370；首个落地页 `/checkout` 见 #3369；购物车 `/cart` 与我的 `/profile` 见 #3373。
+- **不**改动 §2 的 A 行表格（A25 由 #3369 认领）。
