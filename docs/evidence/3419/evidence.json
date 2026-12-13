@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3419,
-  "build": "1.0.166efa9f7da2",
-  "commit": "166efa9f7da258611cf62c654bcfb402d3d698a3",
+  "build": "1.0.2e3886009d1f",
+  "commit": "2e3886009d1f99bd0cfd24aa84706abde5807fd4",
   "dirty": false,
   "plan_sha256": "312bdc18da99a0e2b2efde8736bbd7de1d2baf0a25ac8dd86d4c815e1a8b2bc4",
   "checks_applied": [
@@ -37,8 +37,8 @@
       "expected": "17 个 token 全为期望值",
       "negative": "严格相等成立（`Q2_STRICT_EQUAL` 取 1）或报价未按整元向下取整（`Q2_QUOTE_CAP_YUAN` 非 26）或子例 B 支付侧被余额夹取（`Q2_PAY_IGNORES_BALANCE` 取 0）→ 失败",
       "exit": 0,
-      "actual": "httptest 同时挂载真实 CalculateRental 与 CalculatePayment（测试库 127.0.0.1:15433/tuneloop_test_3419；租金 6800 分、押金 2000 分、预计物流费 5000 分、pay_ratio 0.3）：子例 A 余额 200000 分 → Q2_TOTAL_RENT_CENTS=6800、Q2_DEPOSIT_CENTS=2000、Q2_SHIPPING_FEE_CENTS=5000、Q2_CASH_TO_PAY_CENTS=8800、Q2_PAY_AMOUNT_CENTS=8800、Q2_QUOTE_CAP_YUAN=26、Q2_PAY_MAX_GIFT_CENTS=2640、Q2_QUOTE_TIMES100_CENTS=2600、Q2_STRICT_EQUAL=0、Q2_GRANULAR_EQUAL=1、Q2_DIFF_CENTS=40；子例 B 余额 1000 分 → Q2_BALANCE_CENTS=1000、Q2_BALANCE_QUOTE_YUAN=10、Q2_BALANCE_PAY_CENTS=2640、Q2_PAY_IGNORES_BALANCE=1、Q2_OK=1",
-      "negative_result": "not_triggered：Q2_STRICT_EQUAL=0（2600 ≠ 2640）、Q2_QUOTE_CAP_YUAN=26（整元向下取整）、Q2_PAY_IGNORES_BALANCE=1；若实现改成取整元或夹具退回整百基数，Q2_STRICT_EQUAL 会变成 1；若支付侧被余额夹取，Q2_BALANCE_PAY_CENTS 会变成 1000 且 Q2_PAY_IGNORES_BALANCE=0。",
+      "actual": "httptest 同时挂载真实 CalculateRental 与 CalculatePayment（测试库 127.0.0.1:15433/tuneloop_test_3419；租金 6800 分、押金 2000 分、预计物流费 5000 分、pay_ratio 0.3）：子例 A 余额 200000 分 → Q2_TOTAL_RENT_CENTS=6800、Q2_DEPOSIT_CENTS=2000、Q2_SHIPPING_FEE_CENTS=5000、Q2_CASH_TO_PAY_CENTS=8800、Q2_PAY_AMOUNT_CENTS=8800、Q2_QUOTE_CAP_YUAN=26、Q2_PAY_MAX_GIFT_CENTS=2640、Q2_QUOTE_TIMES100_CENTS=2600、Q2_STRICT_EQUAL=0、Q2_GRANULAR_EQUAL=1、Q2_DIFF_CENTS=40；子例 B 余额 1000 分 → Q2_BALANCE_CENTS=1000、Q2_BALANCE_QUOTE_YUAN=10、Q2_BALANCE_PAY_CENTS=2640、Q2_PAY_IGNORES_BALANCE=1、Q2_BALANCE_BOUND_HOLDS=0（余额夹取时 §8.12 的整元粒度不等式不成立，差值 1640 分）、Q2_OK=1",
+      "negative_result": "not_triggered：Q2_STRICT_EQUAL=0（2600 ≠ 2640）、Q2_QUOTE_CAP_YUAN=26（整元向下取整）、Q2_PAY_IGNORES_BALANCE=1、Q2_BALANCE_BOUND_HOLDS=0；若实现改成取整元或夹具退回整百基数，Q2_STRICT_EQUAL 会变成 1；若支付侧被余额夹取，Q2_BALANCE_PAY_CENTS 会变成 1000 且 Q2_PAY_IGNORES_BALANCE=0；若文档恢复「不等式无条件成立」的口径，按该口径写断言（期望 1）时 Q2_BALANCE_BOUND_HOLDS 实测 0 即判红。",
       "pass": true
     },
     {
