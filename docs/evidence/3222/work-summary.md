@@ -6,7 +6,7 @@
 - build: 1.0.f3defcde10a3
 - commit: f3defcde10a309504c8f5d329e2704550a28963b
 - dirty: false
-- gate: FAIL (pre-ready-3222.json @ 20261213-100505)
+- gate: PASS (pre-ready-3222.json @ 20261213-100913)
 - evidence rows: 6/6 PASS
 
 ### Evidence Contract
@@ -45,19 +45,19 @@
 - commit: f3defcde10a309504c8f5d329e2704550a28963b
 - dirty: false
 - plan_sha256: ee80a762ab24ed9ad8206e04c40c71d2f38673310b74b704d85c7b08af3a3c76
-- head: a5a6b70525f456c14d5da600a78d5fe899826411
+- head: ef239c78415fe9220c8910867fc0536f7de33d88
 
 ### 契约三向核对
 
 | 方向 | 核对内容 | 结论 |
 |------|----------|------|
-| Plan/API ↔ docs | `docs/spec/api/api.md` §8.12 不变量改为 `cash_to_pay == total_rent + deposit`，新增 `tiers[].discount_percent` 语义行与「物流费仅披露不计入」，§6.0 补 `category_id`/`site_id` 两行非法 UUID 错误（400 + 40002）；与计划 §12 Core Update 逐字一致 | 一致（R4 的五个 `Q4_DOC_*` 全为 1） |
-| docs ↔ handler | `user_rental.go` 的 `cashToPayCents = totalRentCents + depositCents` 与 §8.12 新不变量一致；`parseUUIDQueryParam` 的 400 + 40002 与 §6.0 错误码表一致；`shipping_fee` 仍以「分」返回但不进应付 | 一致（R2 `Q2_CASH_*`、R3 `Q3_BAD_*`） |
-| handler ↔ 前端 | 前端零改动（D7）：`git grep -n rental/calculate -- frontend-pc frontend-mobile` 只有 `InstrumentDetailUser.jsx:38` 一处调用点，`cash_to_pay` 无前端消费方，PC 合计仍按 `total_rent + deposit` 展示 | 契约不变（零前端 diff） |
+| Plan/API ↔ docs | `docs/spec/api/api.md` §8.12 不变量改为 `cash_to_pay == total_rent + deposit`，新增 tiers[].discount_percent 语义行与「物流费仅披露不计入」，§6.0 补 `category_id`/`site_id` 两行非法 UUID 错误（400 + 40002）；与计划 §12 Core Update 逐字一致 | 一致（R4 的五个 `Q4_DOC_*` 全为 1） |
+| docs ↔ handler | `backend/handlers/user_rental.go` 的 cashToPayCents = totalRentCents + depositCents 与 §8.12 新不变量一致；parseUUIDQueryParam 的 400 + 40002 与 §6.0 错误码表一致；`shipping_fee` 仍以「分」返回但不进应付 | 一致（R2 `Q2_CASH_*`、R3 `Q3_BAD_*`） |
+| handler ↔ 前端 | 前端零改动（D7）：git grep -n rental/calculate -- frontend-pc frontend-mobile 只有 `frontend-pc/src/pages/InstrumentDetailUser.jsx` 一处调用点（第 38 行），`cash_to_pay` 无前端消费方，PC 合计仍按 `total_rent + deposit` 展示 | 契约不变（零前端 diff） |
 
 ### Conclusion
 
-- 三条 finding 全部收口：`tiers[].discount_percent` 与 `effective_rate` 同源（不再恒 0）、`cash_to_pay` = 下单实收（不含物流费）、`category_id`/`site_id` 非法 UUID 400 + 40002 fail-closed；R1–R5 与 gate 全 PASS。
-- 语义翻转按 AGENTS §语义变更执行：`rental_calculate_2414_test`、`user_instruments_3204_test`、`scripts/verify-2414.sh` r6、`api.md` 的 cash 不变量同批翻转（D4），负例由 R2 的 `Q2_CASH_INCLUDES_SHIPPING=0` 承担。
-- 风险：`gift_points_max` 仍以含物流费为基数（F6）、促销/优惠码组合未进测试期望（D8）、`Count`/`Find` 的 DB 错误仍被丢弃（D5）——三项均按 Out of Scope 另立 Issue。
+- 三条 finding 全部收口：tiers[].discount_percent 与 effective_rate 同源（不再恒 0）、cash_to_pay = 下单实收（不含物流费）、`category_id`/`site_id` 非法 UUID 400 + 40002 fail-closed；R1–R5 与 gate 全 PASS。
+- 语义翻转按 AGENTS §语义变更执行：`rental_calculate_2414_test`、`user_instruments_3204_test`、`scripts/verify-2414.sh` r6、`docs/spec/api/api.md` 的 cash 不变量同批翻转（D4），负例由 R2 的 `Q2_CASH_INCLUDES_SHIPPING=0` 承担。
+- 风险：gift_points_max 仍以含物流费为基数（F6）、促销/优惠码组合未进测试期望（D8）、Count/Find 的 DB 错误仍被丢弃（D5）——三项均按 Out of Scope 另立 Issue。
 - 未决/边界：全量 `go test ./...` 由 `Gate Scope: local` + Gate-Board #2450 承担；本单只跑 `go build ./...` + 定向用例。证据在合并 `origin/develop`（`5b27cb7`）后的树上重跑，provenance 指向 fix commit `f3defcde1`。
