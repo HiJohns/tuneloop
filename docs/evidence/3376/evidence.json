@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "issue": 3376,
+  "build": "1.0.b1d30e9f565d",
+  "commit": "b1d30e9f565d881265f291104123b9292b53546f",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3376.sh r1 > docs/evidence/3376/R1-my-leases.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3376/R1-my-leases.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `MYLEASES_SCROLL_PRESENT=1`、`MYLEASES_SCROLL_FLEX_BASIS_0=1`、`MYLEASES_SCROLL_MIN_HEIGHT_0=1`、`MYLEASES_SCROLL_OVERFLOW_AUTO=1`、`MYLEASES_LAST_ACTION_IN_SCROLL=1`、`MYLEASES_LAST_ACTION_CLICK_OK=1`、`MYLEASES_HEADER_OUTSIDE=1`、`MYLEASES_TABS_OUTSIDE=1`、`MYLEASES_NO_OVERFLOW_RED=1`、`MYLEASES_NO_MIN_HEIGHT_RED=1`、`MYLEASES_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "vitest R1 spec passed (real render+fireEvent, 1 test); 11 contract tokens matched; container flexBasis=0% / minHeight=0 / computed overflowY=auto; last button in container = 归还 and click routed to /return?order_id=ord-1&instrument=inst-1; 我的租赁 and 进行中 outside the container; both equivalent-container negatives rejected by the shared guard",
+      "expected": "11 个 token 全为期望值",
+      "negative": "滚动容器缺 `overflowY` → `MYLEASES_SCROLL_OVERFLOW_AUTO` 变 0；缺 `minHeight:0` → `MYLEASES_SCROLL_MIN_HEIGHT_0` 变 0；缺 `flex:'1 1 0%'` → `MYLEASES_SCROLL_FLEX_BASIS_0` 变 0；把 testid/样式挂到根层或子筛选横向容器 → `MYLEASES_LAST_ACTION_IN_SCROLL` 变 0；页首/Tab 被卷进容器 → `MYLEASES_HEADER_OUTSIDE` / `MYLEASES_TABS_OUTSIDE` 变 0；守卫恒真（对缺 `overflowY` 或缺 `minHeight` 的等价容器仍判可滚）→ `MYLEASES_NO_OVERFLOW_RED` / `MYLEASES_NO_MIN_HEIGHT_RED` 变 0；vitest 失败 → `MYLEASES_VITEST_EXIT` 非 0",
+      "negative_result": "self-falsification: the shared guard returns false for the equivalent container without overflowY (MYLEASES_NO_OVERFLOW_RED=1) and without minHeight (MYLEASES_NO_MIN_HEIGHT_RED=1); on the pre-fix tree the spec failed at the missing [data-testid] container for all 4 pages (4 failed / 4)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3376.sh r2 > docs/evidence/3376/R2-search.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3376/R2-search.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `SEARCH_SCROLL_PRESENT=1`、`SEARCH_SCROLL_FLEX_BASIS_0=1`、`SEARCH_SCROLL_MIN_HEIGHT_0=1`、`SEARCH_SCROLL_OVERFLOW_AUTO=1`、`SEARCH_LAST_ITEM_IN_SCROLL=1`、`SEARCH_LAST_ITEM_CLICK_OK=1`、`SEARCH_HEADER_OUTSIDE=1`、`SEARCH_NO_OVERFLOW_RED=1`、`SEARCH_NO_MIN_HEIGHT_RED=1`、`SEARCH_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "vitest R2 spec passed (real render+fireEvent, 1 test); 10 contract tokens matched; container flexBasis=0% / minHeight=0 / computed overflowY=auto; last history item 泰勒 inside the container and its click issued /public/instruments/search?q=泰勒; 搜索乐器 SN input outside the container; both negatives rejected",
+      "expected": "10 个 token 全为期望值",
+      "negative": "缺 `minHeight:0` → `SEARCH_SCROLL_MIN_HEIGHT_0` 与 `SEARCH_NO_MIN_HEIGHT_RED` 失配；历史项被挤出容器（无 testid 命中）→ `SEARCH_LAST_ITEM_IN_SCROLL` 变 0；点击不触发搜索（fetch 探针未命中 `q=泰勒`）→ `SEARCH_LAST_ITEM_CLICK_OK` 变 0；页首输入框被卷进容器 → `SEARCH_HEADER_OUTSIDE` 变 0；vitest 失败 → `SEARCH_VITEST_EXIT` 非 0",
+      "negative_result": "self-falsification: guard returns false on the no-overflowY and no-minHeight equivalents (SEARCH_NO_OVERFLOW_RED=1 / SEARCH_NO_MIN_HEIGHT_RED=1); pre-fix tree: spec failed because the scroll container had no contract and no testid",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3376.sh r3 > docs/evidence/3376/R3-repair-quote.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3376/R3-repair-quote.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RQUOTE_SCROLL_PRESENT=1`、`RQUOTE_SCROLL_FLEX_BASIS_0=1`、`RQUOTE_SCROLL_MIN_HEIGHT_0=1`、`RQUOTE_SCROLL_OVERFLOW_AUTO=1`、`RQUOTE_LAST_ACTION_IN_SCROLL=1`、`RQUOTE_LAST_ACTION_CLICK_OK=1`、`RQUOTE_HEADER_OUTSIDE=1`、`RQUOTE_NO_OVERFLOW_RED=1`、`RQUOTE_NO_MIN_HEIGHT_RED=1`、`RQUOTE_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "vitest R3 spec passed (real render+fireEvent, 1 test); 10 contract tokens matched; container flexBasis=0% / minHeight=0 / computed overflowY=auto; last button in container = 确认支付 and click routed to /payment?type=repair&id=rq-1; 维修报价 title outside the container; both negatives rejected",
+      "expected": "10 个 token 全为期望值",
+      "negative": "缺 `overflowY` → `RQUOTE_SCROLL_OVERFLOW_AUTO` 变 0；「确认支付」不在容器内 → `RQUOTE_LAST_ACTION_IN_SCROLL` 变 0；点击不跳支付 → `RQUOTE_LAST_ACTION_CLICK_OK` 变 0；页首被卷进容器 → `RQUOTE_HEADER_OUTSIDE` 变 0；vitest 失败 → `RQUOTE_VITEST_EXIT` 非 0",
+      "negative_result": "self-falsification: RQUOTE_NO_OVERFLOW_RED=1 / RQUOTE_NO_MIN_HEIGHT_RED=1 while the real container passes all three axes; pre-fix tree: spec failed (no testid / no style)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3376.sh r4 > docs/evidence/3376/R4-repair-request.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3376/R4-repair-request.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RREQ_SCROLL_PRESENT=1`、`RREQ_SCROLL_FLEX_BASIS_0=1`、`RREQ_SCROLL_MIN_HEIGHT_0=1`、`RREQ_SCROLL_OVERFLOW_AUTO=1`、`RREQ_LAST_ACTION_IN_SCROLL=1`、`RREQ_LAST_ACTION_CLICK_OK=1`、`RREQ_HEADER_OUTSIDE=1`、`RREQ_NO_OVERFLOW_RED=1`、`RREQ_NO_MIN_HEIGHT_RED=1`、`RREQ_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "vitest R4 spec passed (real render+fireEvent, 1 test); 10 contract tokens matched; container flexBasis=0% / minHeight=0 / computed overflowY=auto; last button in container = 去支付 and click routed to /repair-quote?request_id=rq-1; 维修工单详情 title outside the container; both negatives rejected",
+      "expected": "10 个 token 全为期望值",
+      "negative": "缺 `overflowY` → `RREQ_SCROLL_OVERFLOW_AUTO` 变 0；「去支付」不在容器内 → `RREQ_LAST_ACTION_IN_SCROLL` 变 0；点击不跳报价页 → `RREQ_LAST_ACTION_CLICK_OK` 变 0；页首被卷进容器 → `RREQ_HEADER_OUTSIDE` 变 0；vitest 失败 → `RREQ_VITEST_EXIT` 非 0",
+      "negative_result": "self-falsification: RREQ_NO_OVERFLOW_RED=1 / RREQ_NO_MIN_HEIGHT_RED=1 while the real container passes all three axes; pre-fix tree: spec failed (no testid / no style)",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3376.sh r5 > docs/evidence/3376/R5-weapp-neutral.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3376/R5-weapp-neutral.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_FILES_CHANGED=0`、`WEAPP_LEASES_UNCHANGED=1`、`SMOKE_EXISTING_MODIFIED=0`、`SMOKE_NEW_ADDED=1`；末行 `RESULT: PASS`",
+      "actual": "git diff <merge-base origin/develop>..HEAD changes 0 files under frontend-mobile/src/pages-weapp; pages-weapp/MyLeases.jsx unchanged; page-smoke diff shows 0 M/D/R and exactly 1 A (the new spec file)",
+      "expected": "4 个 token 全为期望值",
+      "negative": "fix range 触碰 `pages-weapp/**`（哪怕加同一行 `overflowY`）→ `WEAPP_FILES_CHANGED` 大于 0；直接改 `pages-weapp/MyLeases.jsx` → `WEAPP_LEASES_UNCHANGED` 变 0；为通过而改写既有用例 → `SMOKE_EXISTING_MODIFIED` 大于 0；用例文件未新增 → `SMOKE_NEW_ADDED` 变 0",
+      "negative_result": "negative path: touching frontend-mobile/src/pages-weapp/** would raise WEAPP_FILES_CHANGED above 0 and editing an existing page-smoke case would raise SMOKE_EXISTING_MODIFIED above 0 (both measured 0 here)",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3376.sh r6 > docs/evidence/3376/R6-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3376/R6-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ESLINT_EXIT=0`、`ESLINT_NOUNDEF=0`、`ESLINT_FILES=4`；末行 `RESULT: PASS`",
+      "actual": "eslint over the 4 changed product pages: exit 0, 0 no-undef findings, 4 files linted (only pre-existing i18n warnings remain)",
+      "expected": "3 个 token 全为期望值",
+      "negative": "引入未定义标识符 → `ESLINT_NOUNDEF` 大于 0 且 `ESLINT_EXIT` 非 0；漏 lint 某个改动文件 → `ESLINT_FILES` 小于 4",
+      "negative_result": "negative path: an undefined identifier would make no-undef > 0 and exit non-zero, and dropping a file from the lint list would push ESLINT_FILES below 4",
+      "pass": true
+    }
+  ]
+}
