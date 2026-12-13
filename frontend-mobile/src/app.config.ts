@@ -59,6 +59,7 @@ const weappPages = [
   'pages-weapp/invoice-confirm/index',
   'pages-weapp/face-verify/index',
   'pages-weapp/about/index',
+  'pages-weapp/account-cancel/index',
 ]
 
 const h5Pages = [
@@ -107,6 +108,7 @@ const h5Pages = [
   'pages/staff-receive-confirm/index',
   'pages/face-verify/index',
   'pages/about/index',
+  'pages/account-cancel/index',
 ]
 
 // #2175: 底条「租赁」改为「商城」（tabBar 页）；「我的租赁」降为个人中心二级页
