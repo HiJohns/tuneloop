@@ -16,5 +16,6 @@ docs/evidence/3222/plan.md
 docs/evidence/3222/pre-ready-3222.json
 docs/evidence/3222/work-summary.md
 docs/spec/api/api.md
+docs/spec/ui/ui.md
 scripts/verify-2414.sh
 scripts/verify-3222.sh

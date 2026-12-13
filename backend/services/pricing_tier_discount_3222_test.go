@@ -54,6 +54,23 @@ func TestCalculatePricingCarriesTierDiscount3222(t *testing.T) {
 		assert.False(t, leaked, "public pricing JSON keeps its days_max/daily_rate whitelist")
 	}
 
+	// 损坏输入：discount_percent 越界时，报告的折扣与参与计算的日租必须同源。
+	// 反例（修复前）：负折扣被原样透传，rate 用 `discount > 0` 判定后仍按
+	// `1 - (-10)/100 = 1.1` 加价 → discount_percent=-10 而 daily_rate=110（基准 100）。
+	const outOfRangeConfig = `{"tiers":[{"days_max":-1,"discount_percent":-10}]}`
+	negative := CalculatePricing(100, 50000, outOfRangeConfig, `{}`)
+	require.Len(t, negative.Tiers, 1)
+	assert.Equal(t, 0, negative.Tiers[0].DiscountPercent,
+		"negative configured discount must be clamped to 0, never surfaced as-is")
+	assert.InDelta(t, 100.0, negative.Tiers[0].DailyRate, 1e-9,
+		"clamped tier must not turn a discount into a surcharge")
+
+	const overHundredConfig = `{"tiers":[{"days_max":-1,"discount_percent":150}]}`
+	over := CalculatePricing(100, 50000, overHundredConfig, `{}`)
+	require.Len(t, over.Tiers, 1)
+	assert.Equal(t, 100, over.Tiers[0].DiscountPercent, "discount above 100 clamps to 100")
+	assert.InDelta(t, 0.0, over.Tiers[0].DailyRate, 1e-9, "clamped tier must never produce a negative rate")
+
 	t.Logf("USER3222_TOKEN Q5_TIER_DISCOUNT_CARRIED=%d", carried)
 	t.Logf("USER3222_TOKEN Q5_TIER_MISSING_DISCOUNT=%d", missing)
 	t.Logf("USER3222_TOKEN Q5_OK=1")

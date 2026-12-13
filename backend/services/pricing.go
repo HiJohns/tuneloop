@@ -268,6 +268,20 @@ func CalculatePricing(baseDailyRate float64, totalPrice float64, configJSON stri
 			if t, ok := tRaw.(map[string]interface{}); ok {
 				daysMax := int(getFloat(t, "days_max"))
 				discount := int(getFloat(t, "discount_percent"))
+				// #3222 R1: DiscountPercent and DailyRate must come from the same
+				// effective value. An out-of-range config used to be reported
+				// verbatim while the rate decision below used `discount > 0`, so a
+				// negative discount was reported as `discount_percent = -10` yet
+				// turned into a surcharge downstream (`1 - (-10)/100 = 1.1`), and a
+				// `>100` discount produced a negative rate. Clamp to the 0..100 range
+				// used by MaxTierDiscountPercent, then derive rate and the reported
+				// percentage from the clamped value only.
+				if discount < 0 {
+					discount = 0
+				}
+				if discount > 100 {
+					discount = 100
+				}
 				rate := effectiveBaseRate
 				if discount > 0 {
 					rate = effectiveBaseRate * (1 - float64(discount)/100)
