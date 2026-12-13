@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "issue": 3395,
+  "build": "1.0.79e9334402df",
+  "commit": "79e9334402dfa66b99e72bc9156258ae0d98fc56",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3395.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3395/R1-detail-missing-param.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R1_TERMINAL_TEXT=1`、`R1_NO_SPINNER=1`、`R1_NO_DETAIL_CONTROLS=1`、`R1_ZERO_FETCH_CALLS=1`、`R1_NULL_LITERAL_TERMINAL=1`、`R1_UNDEFINED_LITERAL_TERMINAL=1`、`R1_NAIVE_PANEL_RED=1`、`R1_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实渲染 H5 `pages/Detail.jsx`（MemoryRouter 真实 `/instrument` 路由）：`/instrument`、`/instrument?id=`、`?id=null`、`?id=undefined` 四个入口在 waitFor 稳定后均命中「乐器不存在」，`queryByText('加载中...')`、`queryByText('乐器详情')`、`queryByTestId('detail-title')`、`queryByTestId('detail-cart-entry')` 全为 null，`fetch.mock.calls.length === 0`（setup 默认 STAFF token，本会触发 audit-logs）；`?id=null` / `?id=undefined` 不再出现尾部为 `/public/instruments/null|undefined` 的请求。内联负例 `NaiveH5Detail`（复刻修前无条件 3 请求 + 渲染「乐器详情」）实测命中 3 个 invalid-id 请求、渲染「乐器详情」且无「乐器不存在」→ `R1_NAIVE_PANEL_RED=1`；vitest 5 passed / 4 skipped，退出码 0",
+      "expected": "8 个 token 全为期望值（`R1_VITEST_EXIT=0`，其余为 1）",
+      "negative": "恢复修前「无条件取数」形态 → `R1_ZERO_FETCH_CALLS=0`、`R1_NO_SPINNER=0`、`R1_TERMINAL_TEXT=0`；不归一化 `null`/`undefined` 字面量 → `R1_NULL_LITERAL_TERMINAL` / `R1_UNDEFINED_LITERAL_TERMINAL` 变 0；负例不再发空 id 请求 → `R1_NAIVE_PANEL_RED=0`",
+      "negative_result": "实测红：把两个源文件 `git checkout --` 回修前版本（未提交状态）后重跑同一用例，5 个用例失败（R1-1/2/3/4 + R3-1），`R1_TERMINAL_TEXT`、`R1_NO_SPINNER`、`R1_NO_DETAIL_CONTROLS`、`R1_ZERO_FETCH_CALLS`、`R1_NULL_LITERAL_TERMINAL`、`R1_UNDEFINED_LITERAL_TERMINAL` 六 token 不再输出（合同判 MISS），vitest `Tests 5 failed | 4 passed`；恢复修复版后 9/9 全绿。负例面板分支同时证明探针可证伪（`R1_NAIVE_PANEL_RED=1`）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3395.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3395/R2-detail-with-param-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R2_DETAIL_RENDERED=1`、`R2_INSTRUMENT_REQUEST=1`、`R2_DISPLAY_MEDIA_REQUEST=1`、`R2_PRICING_V2_REQUEST=1`、`R2_ROUTE_WIRED=1`、`R2_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "`/instrument?id=inst-1` 渲染出「乐器详情」与 `data-testid=\"detail-title\"`；`fetch.mock.calls` 中恰好 1 条以 `/public/instruments/inst-1` 结尾、1 条以 `/display-media` 结尾、1 条以 `/pricing-v2` 结尾（后缀精确匹配）；`discoverH5Routes()` 解析真实 `App-H5.jsx` 得到 `path=/instrument` + `component=Detail` 的条目数 = 1；vitest 1 passed / 8 skipped，退出码 0",
+      "expected": "6 个 token 全为期望值（`R2_VITEST_EXIT=0`，其余为 1）",
+      "negative": "早退条件写成 `if (loading)` 或放到 `if (loading)` 之后 → 带参链路被误判为缺参（`R2_DETAIL_RENDERED=0`）；请求数被去重/提前返回 → `R2_*_REQUEST` 变 0；删除或改指 canonical 路由 → `R2_ROUTE_WIRED=0`",
+      "negative_result": "实测红：回退到修前版本重跑时 R2-1 仍通过（带参链路本就不受影响），因此该行的红样本由 R1/R3 的「修前形态面板」承担；`R2_ROUTE_WIRED` 的负例由 `discoverH5Routes()` 读真实路由表保证（改指即 0）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3395.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3395/R3-weapp-detail-parity.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R3_WEAPP_TERMINAL_TEXT=1`、`R3_WEAPP_NO_SPINNER=1`、`R3_WEAPP_NO_DETAIL_CONTROLS=1`、`R3_WEAPP_ZERO_FETCH_CALLS=1`、`R3_WEAPP_WITH_PARAM_DETAIL=1`、`R3_WEAPP_NAIVE_PANEL_RED=1`、`R3_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染 weapp `pages-weapp/Detail.jsx`：缺参入口（`window.location=/pages-weapp/detail/index`，Taro router params 为空）命中「乐器不存在」，无「加载中...」、无 `detail-title`、无「立即租赁」，`fetch.mock.calls.length === 0`（mount effect 与 `useDidShow` 两条触发路径均被同一守卫拦住）；带参 `/?id=inst-1` 命中 `detail-title` 且无「乐器不存在」；内联负例 `NaiveWeappDetail` 实测命中 3 个 invalid-id 请求（修前 weapp 取参为 undefined → 尾部 `/public/instruments/undefined`）并渲染「立即租赁」→ `R3_WEAPP_NAIVE_PANEL_RED=1`；vitest 3 passed / 6 skipped，退出码 0",
+      "expected": "7 个 token 全为期望值（`R3_VITEST_EXIT=0`，其余为 1）",
+      "negative": "weapp 保留无条件 `Promise.all`（或在 `useDidShow` 另开一条不受守卫约束的取数）→ `R3_WEAPP_ZERO_FETCH_CALLS=0`；不早退 → 出现「加载中...」/详情控件（`R3_WEAPP_NO_SPINNER=0` / `R3_WEAPP_NO_DETAIL_CONTROLS=0`）；守卫误伤带参路径 → `R3_WEAPP_WITH_PARAM_DETAIL=0`；负例不发空请求 → `R3_WEAPP_NAIVE_PANEL_RED=0`",
+      "negative_result": "实测红：回退 weapp 源到修前版本后 R3-1 失败（出现空 id 请求与「加载中...」），`R3_WEAPP_TERMINAL_TEXT`/`R3_WEAPP_ZERO_FETCH_CALLS`/`R3_WEAPP_NO_SPINNER`/`R3_WEAPP_NO_DETAIL_CONTROLS` 四 token 不再输出；恢复修复版后 9/9 全绿",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3395.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3395/R4-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R4_ESLINT_EXIT=0`、`R4_ESLINT_NO_UNDEF=0`、`R4_ESLINT_FILES=2`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npx eslint src/pages/Detail.jsx src/pages-weapp/Detail.jsx` 退出码 0，`no-undef` 命中 0；两文件共 110 条 warning（均为既有 `i18n/no-hardcoded-ui-string`，0 error，本单未新增文案，`if (!id)` 分支复用「乐器不存在」）",
+      "expected": "`0` / `0` / `2`",
+      "negative": "漏 import（如新增 `useSearchParams`/`useState` 未引入）→ `R4_ESLINT_NO_UNDEF` 非 0；只 lint 一个文件 → `R4_ESLINT_FILES=1`；语法错误 → `R4_ESLINT_EXIT` 非 0",
+      "negative_result": "守卫为 ESLint 自身规则（`no-undef: error`）：任何未定义标识符直接让退出码非 0 而不仅是 warning；`R4_ESLINT_FILES` 由脚本内存在性探测计数，删掉一个文件即降为 1",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3395.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3395/R5-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R5_H5_BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run build`（Vite 生产构建，即 H5 真实入口 `main.jsx → App-H5.jsx` 的构建链）退出码 0，产物 `dist/index.html` + `dist/assets/index-*.js`（1,033.23 kB）生成",
+      "expected": "`0`",
+      "negative": "构建失败 → `R5_H5_BUILD_EXIT` 非 0；Node 24（Taro v4 不兼容）构建 → 退出码非 0",
+      "negative_result": "由 Vite 构建本身承担：任一 JSX/语法/import 错误都让退出码非 0，token 直接变非 0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3395.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3395/R6-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R6_SMOKE_EXIT=0`、`R6_SMOKE_PASSED_FILES_POSITIVE=1`、`R6_SMOKE_FAILED_TOKENS=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run smoke` 全量 `scripts/page-smoke/**/*.test.jsx`：`Test Files 72 passed (72)`、`Tests 385 passed (385)`、退出码 0；本单新增用例文件在汇总中被收录 4 次（`R6_SMOKE_NEW_FILE_HITS=4`）；失败信号（`FAIL` 行 / `N failed`）计数 0",
+      "expected": "`0` / `1` / `0`",
+      "negative": "既有带参用例被早退拦截 → `R6_SMOKE_EXIT` 非 0；新用例未被 include 收录 → `R6_SMOKE_NEW_FILE_HITS=0`（同时 `R6_SMOKE_PASSED_FILES_POSITIVE` 仍为 1，故额外输出 hits 供审计核对）；汇总出现 failed → `R6_SMOKE_FAILED_TOKENS` 非 0",
+      "negative_result": "该 token 在首轮实现中曾误配（把 `..._FAIL=0` 类 token 文本计为失败），实测给出 26 的假阳性后被修正为只匹配 ` FAIL ` 行与 `N failed` 汇总；修后实测 0。修前回退已由 R1/R3 的 vitest 红证覆盖（同一渲染档位）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3395.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3395/R7-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NATIVE_TAGS=0`、`R7_WEAPP_PAGE_BUNDLE=1`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run build:weapp`（Taro）`Compiled successfully`、退出码 0；`dist-weapp/**/*.wxml`（排除 `base.wxml`）命中原生 HTML 交互/媒体标签的文件数 0；`dist-weapp/pages-weapp/detail/index.js` 存在（详情页仍在构建产物中）",
+      "expected": "`0` / `0` / `1`",
+      "negative": "weapp 可达路径引入原生 `div/img/button` → `R7_WEAPP_NATIVE_TAGS` 非 0；详情页未进构建（路由/薄壳断链）→ `R7_WEAPP_PAGE_BUNDLE=0`；Taro 编译失败 → `R7_WEAPP_BUILD_EXIT` 非 0",
+      "negative_result": "探针为产物级反向断言（先构建再扫 wxml）：本单只改取数前置与渲染早退，两处均使用既有 `View`，探针实测 0；若把终止分支写成原生 `<div>`，该计数立即非 0",
+      "pass": true
+    }
+  ]
+}

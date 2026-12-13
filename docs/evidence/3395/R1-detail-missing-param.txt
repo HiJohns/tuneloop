@@ -1,0 +1,15 @@
+# build=1.0.79e9334402df # commit=79e9334402dfa66b99e72bc9156258ae0d98fc56 # dirty=false
+R1_TERMINAL_TEXT=1
+R1_NO_SPINNER=1
+R1_NO_DETAIL_CONTROLS=1
+R1_ZERO_FETCH_CALLS=1
+R1_NULL_LITERAL_TERMINAL=1
+R1_UNDEFINED_LITERAL_TERMINAL=1
+R1_NAIVE_PANEL_RED=1
+R1_VITEST_EXIT=0
+-- vitest (rc=0) --
+ Test Files  1 passed (1)
+      Tests  5 passed | 4 skipped (9)
+-- 探针说明 --
+invalid-id 探针: /public/instruments/ 后接空串、undefined 或 null 视为空参请求
+RESULT: PASS
