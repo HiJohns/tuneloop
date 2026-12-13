@@ -14,7 +14,9 @@
 #   * 首行 provenance（verify_lib_provenance），末行 `RESULT: PASS|FAIL`
 #     （verify_lib_finish 按计划合同对账；token 唯一源是 `## Evidence Contract`）。
 #   * 重命令（vitest / npm run build:weapp）经 heavy-run.sh 走 host 锁，锁只包单条命令。
-#   * 修前形态一律取自不可变对象（fix commit 的第一父提交），不用当前文件反推。
+#   * 修前形态一律取自不可变对象（fix commit 的第一父提交），不用当前文件反推；
+#     3359 的 fix commit 由 `FIX_COMMIT_PIN` 显式记录（#3433），禁止再用
+#     「最新改动该文件的提交」形态推导（后续提交会把 fix/parent 这对引用挪走）。
 # =============================================================================
 set -uo pipefail
 
@@ -63,10 +65,17 @@ want() {
   fi
 }
 
-# 代码 fix 提交（不可变历史对象；不依赖 HEAD 是否已含 evidence 提交）。
-FIX_COMMIT="$(git log -1 --format=%H -- "$CART_SRC")" || exit 2
-[ -n "$FIX_COMMIT" ] || { echo "ERROR: cannot resolve fix commit for $CART_SRC" >&2; exit 2; }
-FIX_PARENT="$(git rev-parse "${FIX_COMMIT}^" 2>/dev/null)" \
+# 3359 的 fix commit 是**不可变历史对象**，必须显式记录（#3433）。
+# 禁止用「最新改动该文件的提交」反推：后续任何改动该文件的提交都会把 fix/parent
+# 这对引用挪走，使 r2（PRE_FIX_HAS_REMOVE_ANCHOR）与 r4（CART_UNCHANGED_FILES）
+# 在未回归的产品上恒红（#3373 / 85b29616 实测）。
+FIX_COMMIT_PIN="7c7de7bd42604b5671b7385c416715eaeb2696a8"
+FIX_COMMIT="${FIX_COMMIT:-$FIX_COMMIT_PIN}"
+git rev-parse --verify "${FIX_COMMIT}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: fix commit not resolvable: $FIX_COMMIT" >&2; exit 2; }
+git show -s --format=%s "$FIX_COMMIT" | grep -qF '(#3359)' \
+  || { echo "ERROR: fix commit is not the #3359 fix: $FIX_COMMIT" >&2; exit 2; }
+FIX_PARENT="$(git rev-parse "${FIX_COMMIT}^")" \
   || { echo "ERROR: fix commit has no parent: $FIX_COMMIT" >&2; exit 2; }
 
 # Node 22（Taro v4 在 Node 24 下报 `module is not defined`）。
@@ -211,7 +220,7 @@ run_r3() {
   has '右上角'
   has '`×`'
   has '32×32'
-  has '26×28'
+  has '22×28'
   has 'border-box'
   has '（#3359'
   has 'H5 与 weapp 同源'
