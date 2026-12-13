@@ -166,6 +166,7 @@ r1)
   if ! grep -qF '"gift_points_max": 44' "$API_DOC"; then hit=1; fi
   doc_token Q1_DOC_OLD_EXAMPLE_REMOVED "$hit"
 
+  # 聚合标记（非独立断言）：置位表示本行断言全部执行完毕，合同计数含它。
   note "Q1_OK=1"
   expect_token Q1_OK 1
   finish "R1-docs-granularity.txt"
@@ -198,7 +199,10 @@ r2)
   expect_token Q2_BALANCE_QUOTE_YUAN 10
   expect_token Q2_BALANCE_PAY_CENTS 2640
   expect_token Q2_PAY_IGNORES_BALANCE 1
+  # 负例：余额夹取时 §8.12 的整元粒度不等式必须不成立（10 × 100 = 1000 ≰ 2640）。
+  expect_token Q2_BALANCE_BOUND_HOLDS 0
 
+  # 聚合标记（非独立断言）：置位表示本行断言全部执行完毕，合同计数含它。
   note "Q2_OK=1"
   expect_token Q2_OK 1
   finish "R2-whole-yuan-test.txt"

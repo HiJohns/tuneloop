@@ -249,6 +249,7 @@ func TestGiftCapWholeYuanGranularity3419(t *testing.T) {
 		token3419(t, "Q2_GRANULAR_EQUAL", granularEqual, int64(1))
 
 		token3419(t, "Q2_DIFF_CENTS", payCapCents-quoteTimes100, int64(40))
+		// 聚合标记（非独立断言）：置位表示子例 A 断言全部执行完毕。
 		token3419(t, "Q2_OK", 1, 1)
 	})
 
@@ -275,5 +276,13 @@ func TestGiftCapWholeYuanGranularity3419(t *testing.T) {
 		}
 		// 负例：支付侧被余额夹取（2640 < 1000 不成立）即判红。
 		token3419(t, "Q2_PAY_IGNORES_BALANCE", payIgnoresBalance, int64(1))
+
+		// 负例：余额夹取时 §8.12 的整元粒度不等式不再有保证（10 × 100 = 1000 ≰ 2640，
+		// 差值 1640 分 ≫ 1 元）。上界只在「余额 ≥ 基数上限分（余额不夹取）」时有保证。
+		balanceBoundHolds := int64(0)
+		if quoteCapYuan*100 <= payCapCents && payCapCents < quoteCapYuan*100+100 {
+			balanceBoundHolds = 1
+		}
+		token3419(t, "Q2_BALANCE_BOUND_HOLDS", balanceBoundHolds, int64(0))
 	})
 }
