@@ -1,16 +1,16 @@
 {
   "issue": 3222,
   "overall": "PASS",
-  "plan": "/tmp/opencode/tuneloop/wt-3222/tmp/pre-ready-3222.mTX7h8/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3222/tmp/pre-ready-3222.iSlTyg/plan.md",
   "plan_sha256": "ee80a762ab24ed9ad8206e04c40c71d2f38673310b74b704d85c7b08af3a3c76",
   "config_sha": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
   "provenance": {
-    "build": "1.0.f3defcde10a3",
-    "commit": "f3defcde10a309504c8f5d329e2704550a28963b",
+    "build": "1.0.c88cecddcad4",
+    "commit": "c88cecddcad483aa93b8dd8f91a9bd919c628492",
     "dirty": false
   },
   "summary": "docs/evidence/3222/work-summary.md",
-  "timestamp": "20261213-101100",
+  "timestamp": "20261213-103959",
   "checks": [
     {
       "id": "P1",
