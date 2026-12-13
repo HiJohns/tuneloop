@@ -1,16 +1,16 @@
 {
   "issue": 3229,
   "overall": "PASS",
-  "plan": "docs/evidence/3229/plan.md",
+  "plan": "/home/coder/wt/tuneloop/wt-3229/tmp/pre-ready-3229.IWQD6R/plan.md",
   "plan_sha256": "f2347733ce0348bf505bcf93480fa42486323ccb3c5b78d0d2862dd0c897e4b9",
   "config_sha": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
   "provenance": {
-    "build": "1.0.bb1267b478d2",
-    "commit": "bb1267b478d2e424ac1498f63c081951fdd11e38",
+    "build": "1.0.caec5bb3c877",
+    "commit": "caec5bb3c877908d28516a3b91a915307a819cd9",
     "dirty": false
   },
   "summary": "tmp/work-summary-3229.md",
-  "timestamp": "20261213-094217",
+  "timestamp": "20261213-102412",
   "checks": [
     {
       "id": "P1",
@@ -44,8 +44,8 @@
     },
     {
       "id": "P18",
-      "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=90a2e3e6e1dbbefd0ea5310e966d224d204675a9"
+      "status": "PASS",
+      "detail": "tooling_commit matches the running scripts (90a2e3e6e1dbbefd0ea5310e966d224d204675a9)"
     },
     {
       "id": "P15",
@@ -85,7 +85,7 @@
     {
       "id": "P5",
       "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache(reused:non-input) baseline=run command-source=gate.sh scope_head=none scope_baseline=none level=none"
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=cache command-source=gate.sh scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
