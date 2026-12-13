@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3222,
-  "build": "1.0.f3defcde10a3",
-  "commit": "f3defcde10a309504c8f5d329e2704550a28963b",
+  "build": "1.0.c88cecddcad4",
+  "commit": "c88cecddcad483aa93b8dd8f91a9bd919c628492",
   "dirty": false,
   "plan_sha256": "ee80a762ab24ed9ad8206e04c40c71d2f38673310b74b704d85c7b08af3a3c76",
   "checks_applied": [
@@ -21,7 +21,7 @@
         "docs/evidence/3222/R1-quote-discount.txt"
       ],
       "assert": "exit 0；首行 provenance；含 Q1_TEST_EXIT=0、Q1_TIER_ROWS=2、Q1_T1_DISCOUNT_PERCENT=0、Q1_T1_EFFECTIVE_RATE=100、Q1_T1_SUBTOTAL=150000、Q1_T2_DISCOUNT_PERCENT=30、Q1_T2_EFFECTIVE_RATE=70、Q1_T2_SUBTOTAL=105000、Q1_TOTAL_RENT=255000、Q1_ZERO_DISCOUNT_WITH_DISCOUNTED_RATE=0、Q1_OK=1；末行 RESULT: PASS",
-      "actual": "httptest 挂真实 CalculateRental + 测试库（127.0.0.1:15433/tuneloop_test_3222，档位 [{15,0},{-1,30}]、base 100 元/天、days=30）：Q1_T1_DISCOUNT_PERCENT=0 / Q1_T1_EFFECTIVE_RATE=100 / Q1_T1_SUBTOTAL=150000；Q1_T2_DISCOUNT_PERCENT=30 / Q1_T2_EFFECTIVE_RATE=70 / Q1_T2_SUBTOTAL=105000；Q1_TIER_ROWS=2；Q1_TOTAL_RENT=255000；Q1_ZERO_DISCOUNT_WITH_DISCOUNTED_RATE=0；Q1_TEST_EXIT=0",
+      "actual": "httptest 挂真实 CalculateRental + 测试库（127.0.0.1:15433/tuneloop_test_3222，档位 [{15,0},{-1,30}]、base 100 元/天、days=30）：Q1_T1_DISCOUNT_PERCENT=0 / Q1_T1_EFFECTIVE_RATE=100 / Q1_T1_SUBTOTAL=150000；Q1_T2_DISCOUNT_PERCENT=30 / Q1_T2_EFFECTIVE_RATE=70 / Q1_T2_SUBTOTAL=105000；Q1_TIER_ROWS=2；Q1_TOTAL_RENT=255000；Q1_ZERO_DISCOUNT_WITH_DISCOUNTED_RATE=0；Q1_TEST_EXIT=0。（Round 1 Bug 2 修复：CalculatePricing 现将 discount 先 clamp 到 0..100 再派生 DailyRate 与 DiscountPercent，越界配置不再产生「报告折扣与实收不同源」。）",
       "expected": "11 个 token 全为期望值",
       "negative": "discount_percent 仍恒 0（Q1_T2_DISCOUNT_PERCENT ≠ 30 或 Q1_ZERO_DISCOUNT_WITH_DISCOUNTED_RATE ≠ 0）→ 失败",
       "negative_result": "not_triggered（产物内直接计算负例计数）：Q1_ZERO_DISCOUNT_WITH_DISCOUNTED_RATE=0，即不存在「discount_percent=0 而 effective_rate<base」的段；若回退为旧行为（DiscountPercent 恒置 0）该计数 >0 且 Q1_T2_DISCOUNT_PERCENT≠30，行判红",
@@ -77,7 +77,7 @@
         "docs/evidence/3222/R5-build-unit.txt"
       ],
       "assert": "exit 0；首行 provenance；含 Q5_BUILD_EXIT=0、Q5_UNIT_EXIT=0、Q5_TIER_DISCOUNT_CARRIED=3、Q5_TIER_MISSING_DISCOUNT=0、Q5_OK=1；末行 RESULT: PASS",
-      "actual": "go build ./... 与定向单测：Q5_BUILD_EXIT=0、Q5_UNIT_EXIT=0（TestCalculatePricingCarriesTierDiscount3222）、Q5_TIER_DISCOUNT_CARRIED=3、Q5_TIER_MISSING_DISCOUNT=0",
+      "actual": "go build ./... 与定向单测：Q5_BUILD_EXIT=0、Q5_UNIT_EXIT=0（TestCalculatePricingCarriesTierDiscount3222）、Q5_TIER_DISCOUNT_CARRIED=3、Q5_TIER_MISSING_DISCOUNT=0。同一用例另含 Round 1 Bug 2 的非 token 断言：config discount_percent=-10 → DiscountPercent=0 且 DailyRate=基准（不加价）；discount_percent=150 → DiscountPercent=100 且 DailyRate=0（不出现负费率）。",
       "expected": "5 个 token 全为期望值",
       "negative": "TierPrice 未携带折扣（Q5_TIER_MISSING_DISCOUNT ≠ 0）或 go build ./... 非 0 → 失败",
       "negative_result": "not_triggered（产物内负例计数）：Q5_TIER_MISSING_DISCOUNT=0，即三档均携带与 DailyRate 同源的 DiscountPercent；若 TierPrice 未透传折扣则该计数 =3 且 Q5_UNIT_EXIT≠0；go build ./... 失败则 Q5_BUILD_EXIT≠0",
