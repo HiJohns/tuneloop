@@ -92,7 +92,7 @@
       "assert": "exit 0；首行 provenance；`npm run smoke` 退出码 + 汇总通过文件数/失败计数 `R6_SMOKE_EXIT=0`、`R6_SMOKE_PASSED_FILES_POSITIVE=1`、`R6_SMOKE_FAILED_TOKENS=0`；末行 `RESULT: PASS`",
       "actual": "Node 22 下 `npm run smoke`（jsdom 全量页面冒烟，含本单新增 `h5-path-param-routes-3390.test.jsx` 的 32 条用例）：`Test Files 74 passed (74)`、`Tests 421 passed (421)`，失败计数 0；`#3389` 的 `staff-instrument-path-param-3389.test.jsx` 同批复跑通过；contract reconcile VERIFY: PASS",
       "expected": "`R6_SMOKE_EXIT=0`、`R6_SMOKE_PASSED_FILES_POSITIVE=1`、`R6_SMOKE_FAILED_TOKENS=0`",
-      "negative": "既有用例回归 → `R6_SMOKE_EXIT` 非 `0`；新用例未收录 → `R6_SMOKE_PASSED_FILES_POSITIVE` 变 `0`；汇总出现 failed → `R6_SMOKE_FAILED_TOKENS` 非 `0`",
+      "negative": "既有用例回归 → `R6_SMOKE_EXIT` 非 `0`；新用例未被 include 收录 → `R6_SMOKE_PASSED_FILES_POSITIVE` 变 `0`；汇总出现 failed → `R6_SMOKE_FAILED_TOKENS` 非 `0`",
       "negative_result": "通过文件数取汇总行 `Test Files N passed` 的 N（74 > 0），失败数取 `N failed` 求和（0）；两者都由真实汇总解析，不是常量",
       "pass": true
     }
