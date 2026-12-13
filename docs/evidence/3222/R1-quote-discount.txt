@@ -1,5 +1,5 @@
-# build=1.0.f3defcde10a3 # commit=f3defcde10a309504c8f5d329e2704550a28963b # dirty=false
-GENERATED_AT_HEAD=af4042f1c1ad3ac4d7500ad87502ce857255f11d
+# build=1.0.c88cecddcad4 # commit=c88cecddcad483aa93b8dd8f91a9bd919c628492 # dirty=false
+GENERATED_AT_HEAD=c88cecddcad483aa93b8dd8f91a9bd919c628492
 Q1_OK=1
 Q1_T1_DISCOUNT_PERCENT=0
 Q1_T1_EFFECTIVE_RATE=100
