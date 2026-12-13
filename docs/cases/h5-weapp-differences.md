@@ -24,7 +24,7 @@
 | # | 维度 | H5（非微信手机浏览器） | weapp（小程序） | 判定依据 |
 |---|------|------------------------|-----------------|----------|
 | A1 | 登录/身份 | OAuth / 账号密码 / 短信（无微信 JSAPI） | `wx.login` 无感登录 + 微信授权手机号/头像 | 平台能力；**登录后的会话/权限语义须等价** |
-| A2 | 支付 | **Native 扫码**（后端 `code_url` 二维码）+ **轮询 `POST /pay/query`** 判定成功（Native 无客户端回调） | **JSAPI**（`Taro.requestPayment` 一键拉起，客户端 success 回调） | 平台能力；**支付结果/订单状态语义须等价、禁止假成功**（#2185） |
+| A2 | 支付 | **Native 扫码**（后端 `code_url` 二维码）+ **轮询 `POST /pay/query`** 判定成功（Native 无客户端回调） | **JSAPI**（`Taro.requestPayment` 一键拉起，客户端 success 回调） | 平台能力；**支付结果/订单状态语义须等价、禁止假成功**（#2185）。**H5 必须拿到 `code_url`；服务端返回 JSAPI `prepay_id` 时 H5 无可用支付方式（见 #3401）** |
 | A2b | 会员支付两阶段提示 | 无（H5 注册即建号） | 「注册处理中 / 会员已激活，赠点已到账 / 注册成功」等（**两阶段注册 #1663 专属**） | 平台/流程差异；weapp 两阶段注册专属，**H5 不适用**（#2198 登记） |
 | A3 | 导航栏/返回 | 浏览器地址栏；无系统返回 → **页内补 `←`** | 系统导航栏 + 原生 `←` + 手势返回 | 平台 UI；**标题文案与返回目标须一致** |
 | A4 | 导航机制 | react-router（无动画） | `switchTab`（tab，无动画）/ `navigateTo`（滑入） | 机制差异；**tab 集合与 active 判定须一致** |
@@ -55,6 +55,7 @@
 | A29 | `ScrollView` 触底事件 `onScrollToLower`（#3372） | `ScrollView` 是 `src/taro-shim.js` 的 `forwardRef` 组件：用 `onScroll` + 距底 ≤ `lowerThreshold`（默认 50px）合成 `onScrollToLower`；未触底、`scrollHeight ≤ 0`（不可测量）不回调；同一 `(scrollTop, scrollHeight, clientHeight)` 只回调一次（位置/高度变化后重新武装） | 原生 `bindscrolltolower`（`lowerThreshold` 默认 50px，prop 优先） | **语义等价**（可接受差异）：阈值同为 `lowerThreshold` 默认 50 且 prop 优先、未触底不回调、不可测量不回调；H5 额外做同位置去重（`scroll` 事件 ~60Hz 而页面守卫是异步 state，不去重会连跳两页），不改变用户可见结果 |
 | A30 | 横向滚动容器 `ScrollView scrollX`（#3381） | `ScrollView` 是 `src/taro-shim.js` 的 `forwardRef` 组件：`scrollX` 为真时合并横向 overflow 契约 `overflowX: 'auto'` + `overflowY: 'hidden'` + `-webkit-overflow-scrolling: 'touch'` + `maxWidth: '100%'`（调用方 `style` 在后可覆盖），并保留 `data-scroll-x="1"` 定位标记；容器成为自身可横向滚动的视口，内容 `whitespace-nowrap` 不撑宽页面 | 原生 `<scroll-view scroll-x>` 自带横向滚动，内容不收缩、页面不因内容撑宽，纵向不滚动 | **语义等价**（可接受差异）：内容不收缩、页面不被撑宽、容器可横滑、纵向容器不受影响；`scrollY` 路径不注入横向契约，页面层禁止手写 `overflowX` |
 | A31 | 人脸采样上传离开/取消/恢复（#3491；A30 已被 #3381 占用，行号顺延） | H5 单次 multipart 上传：无上传进度百分比事件，用 `AbortController` 取消；离开/取消保留 marker（无本地 File 可复用，`videoPath=''`），返回靠状态查询 + 重新采集/仅提交照片；`video_saved=false` 持久提示「视频保存失败，仅照片已提交」+「重试视频」（仅 video + `batch_id` 追加）或「仅提交照片」 | weapp 分离上传：显示进度百分比 + 「取消上传并返回」；保留本地临时视频路径，返回可在恢复面板「继续上传视频」（带 `batch_id` 追加既有批次） | 机制差异（平台能力差异，可接受）；**用户可见结果等价**：两端上传中均显示「可离开本页」且禁止强制停留文案、可取消、返回重新查询 `latest_batch.has_image/has_video`、未完成显式展示「实名认证上传未完成」并提供续传/「重新采集」/「仅提交照片」、查询失败显示「上传状态查询失败，请重试」、不得静默失败 |
+| A32 | 会员费支付装载与定价（#3400） | 支付页 `/payment?type=membership&amount=<分>` 由**客户端**从跳转方传入的分值装载明细（不调 `/pay/calculate`，后端不支持该 type），prepay 走 **Native 扫码**（`code_url` + `/pay/query` 轮询） | 支付页由**客户端**装载 `Amount`（两阶段 session 返回的分值）+ JSAPI 拉起 | 机制不同（Native vs JSAPI）；**两端用户可见语义一致**：会费金额由**服务端**定价（`system_settings.membership_fee` 元→分，客户端 `amount` 仅展示）、缺金额一律终止态（不发明价格）、明细为「入会费 + 合计」 |
 
 ### 2.1 已核对一致的行为（非差异，登记防回归）
 
@@ -85,6 +86,8 @@
 | C4 | ~~H5-only 功能是否补到 weapp~~ **已决**：`lease-history`/`my-contracts`/`site-detail`/`transit-workflow` 确认为孤儿 → H5 移除（#2187–#2190）；`staff-order-detail` → 向 weapp 看齐（#2191） | #2187–#2191 |
 | C5 | ~~H5 批量结算缺 D1 物流费提示~~ **已收敛**：两端 `BatchCheckout` 均补齐（按合计有效押金判定）；weapp 批量此前同样缺失，现与 H5 单件/批量一致 | #2299 已修复 |
 | C6 | ~~`scrollX` 横向滚动容器缺 `overflowX`（`MyLeases` 子筛选条内容超宽 → 撑开页面且无法横滑；与触底事件侧不同族，属容器 overflow 族）~~ **已收敛**：`taro-shim.js` 的 `ScrollView` 在 `scrollX` 为真时合并 `overflowX: 'auto'` + `overflowY: 'hidden'` + `-webkit-overflow-scrolling: 'touch'` + `maxWidth: '100%'` 横向契约，调用点零改动，页面不再被撑宽且可横滑（#3381） | #3381 已修复 |
+| C7 | ~~H5 会员费支付页缺 `membership` 装载分支~~ **已收敛（#3400）**：H5 支付页补会员费装载分支（分值契约 + 缺金额终止态），prepay 给浏览器/Native 回退（`code_url`），非 session 会费改服务端定价；weapp 仍 JSAPI（有 openid） | #3400 已修复 |
+| C8 | 会员费权益卡差异（收敛中）：weapp 支付页的「VIP 权益」卡（赠点文案 + `max_pay_ratio`）在 H5 会员费页无对等实现，且 weapp 侧请求了不存在的 `/user/points`（真实为 `/user/points/balance`），比例恒回退 0.3 | #3402（收敛中） |
 
 ## 5. 维护
 
