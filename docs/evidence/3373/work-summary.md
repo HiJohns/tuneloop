@@ -6,7 +6,7 @@
 - build: 1.0.85b29616bc48
 - commit: 85b29616bc48bcb139cfea9e4131675131546368
 - dirty: false
-- gate: FAIL (pre-ready-3373.json @ 20261213-132536)
+- gate: PASS (pre-ready-3373.json @ 20261213-133339)
 - evidence rows: 4/4 PASS
 
 ### Evidence Contract
@@ -23,7 +23,7 @@
 - R1: PASS; negative: 容器缺 `overflowY` → `R1_OVERFLOW_AUTO` 变 0；缺 `minHeight: 0` → `R1_MIN_HEIGHT_0` 变 0；样式写到根层 → `R1_OVERFLOW_AUTO` 与 `R1_NOT_ON_ROOT` 变 0；底栏卷进容器 → `R1_BAR_OUTSIDE_SCROLL` 变 0；改 `pb-24` → `R1_PADDING_KEPT` 变 0；步进失效 → `R1_LAST_ITEM_CLICKABLE` 变 0；守卫恒真（对缺 `overflow`/缺 `minHeight` 的等价容器仍判可滚）→ `R1_NO_OVERFLOW_RED` / `R1_NO_MIN_HEIGHT_RED` 变 0; observed: 实测红（fix commit 前、未改产品代码）：同一文件 Tests 2 failed | 3 passed，container.querySelector 取不到 cart-scroll 容器，R1 正例 token 全部缺席，仅两条合成负例输出 R1_NO_OVERFLOW_RED=1 与 R1_NO_MIN_HEIGHT_RED=1（守卫可证伪）；日志见 tmp/red-green-3373.log（本地复核物，不入证据）
 - R2: PASS; negative: 容器仍无 `style` → `R2_OVERFLOW_AUTO` / `R2_FLEX_BASIS_0` / `R2_MIN_HEIGHT_0` 变 0；只加 `overflowY` → `R2_MIN_HEIGHT_0` 与 `R2_NO_MIN_HEIGHT_RED` 变 0；`BottomNav` 卷进容器 → `R2_BOTTOMNAV_OUTSIDE` 变 0；改 `pb-36` → `R2_PADDING_KEPT` 变 0；「关于」不进容器 → `R2_ABOUT_IN_SCROLL` 变 0；版本号未渲染 → `R2_VERSION_IN_SCROLL` 变 0; observed: 实测红（fix commit 前）：同一文件取不到 profile-scroll 容器，R2 正例 token 全部缺席，仅 R2_NO_OVERFLOW_RED=1 与 R2_NO_MIN_HEIGHT_RED=1 输出（守卫可证伪）；日志见 tmp/red-green-3373.log
 - R3: PASS; negative: eslint 报 `no-undef` → `R3_ESLINT_NOUNDEF` 大于 0；任一既有用例失败 → `R3_REGRESSION_EXIT` 非 0；为「适配本单」改既有用例 → `R3_REGRESSION_UNCHANGED` 变 0；删用例文件 → `R3_REGRESSION_FILES` 小于 11；顺手改 `pages-weapp/**` → `R3_WEAPP_COPY_UNTOUCHED` 变 0；weapp 薄壳渲染崩 → `R3_WEAPP_SHELL_EXIT` 非 0; observed: 未翻转任何既有断言（计划 §2 已核对 11 个文件对 overflow / h-screen / pb-24 / pb-36 / 100vh / cart-scroll / profile-scroll 全 0 命中）：11 个文件全部保持原样且 65/65 通过；weapp 副本零改动由 git diff --name-only 断言成立，不是人工声明
-- R4: PASS; negative: `docs/spec/ui/ui.md` 未加条款 → `R4_UI_DOC_CONTRACT` 变 0；条款未写平台成因（`taro-shim` / `div` / `scrollY`）→ `R4_UI_DOC_REASON` 变 0；未指向 #3370 → `R4_UI_DOC_FAMILY` 变 0；§7 缺失或非最后一节 → `R4_H5WEAPP_S7_ROW` / `R4_H5WEAPP_S7_LAST` 变 0；改了 A 行表格 → `R4_A25_UNTOUCHED` 变 0；删 `scrollY`/`showScrollbar`/weapp 三件套 → 对应 token 变 0; observed: 首轮实测红：把 A25 判定写成「diff 任意行含 A25」时，§7 的散文「A25 由 #3369 认领」被误判为改动，合同对账输出 VALUE_MISMATCH:R4:R4_A25_UNTOUCHED expected=1 actual=0；改为只判定以竖线开头的表格行后 PASS（证明该断言可证伪，不是恒真）
+- R4: PASS; negative: `ui.md` 未加条款 → `R4_UI_DOC_CONTRACT` 变 0；条款未写平台成因（`taro-shim` / `div` / `scrollY`）→ `R4_UI_DOC_REASON` 变 0；未指向 #3370 → `R4_UI_DOC_FAMILY` 变 0；§7 缺失或非最后一节 → `R4_H5WEAPP_S7_ROW` / `R4_H5WEAPP_S7_LAST` 变 0；改了 A 行表格 → `R4_A25_UNTOUCHED` 变 0；删 `scrollY`/`showScrollbar`/weapp 三件套 → 对应 token 变 0; observed: 首轮实测红：把 A25 判定写成「diff 任意行含 A25」时，§7 的散文「A25 由 #3369 认领」被误判为改动，合同对账输出 VALUE_MISMATCH:R4:R4_A25_UNTOUCHED expected=1 actual=0；改为只判定以竖线开头的表格行后 PASS（证明该断言可证伪，不是恒真）
 
 ### Matrix n/n
 
@@ -39,7 +39,7 @@
 - commit: 85b29616bc48bcb139cfea9e4131675131546368
 - dirty: false
 - plan_sha256: 2704675a04f065e0f86138c97da1ecec6448bd56aacf4d413aca203f28d90e23
-- head: 80f235e482fe6dc4322a0deda355ab6239d0cbc2
+- head: 09bd2429871e5ed7a73c21dc5ae83affcd8c32ed
 
 ### Conclusion
 
