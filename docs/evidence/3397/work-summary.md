@@ -55,6 +55,6 @@
 
 ### 契约三向核对
 
-- Plan/API：计划 §2.3/§2.4 的改点 = `POST /api/rental/calculate` 的 `gift_points_max` 与 `POST /api/pay/calculate` 的 `wallet.max_gift_amount`；两端点均已在 `backend/main.go` 注册表中核对，未新增或改名端点。
+- Plan/API：计划 §2.3/§2.4 的改点 = `POST /api/rental/calculate` 的 `gift_points_max` 与 `POST /api/pay/calculate` 的 `wallet` 内 `max_gift_amount`；两端点均已在 `backend/main.go` 注册表中核对，未新增或改名端点。
 - docs：`docs/spec/api/api.md` §8.12 写唯一算式、本单实收与比例链，§8.11.1 `wallet` 行补 `max_gift_amount` 公式与同源说明；示例 `shipping_fee` 修正为分（5000），旧「基数含物流费」句已删除并注明 #3397 修订 #3222。
 - handler：`backend/handlers/user_rental.go` 的上限基数改为 `totalRentCents + depositCents`、比例改调 `resolveGiftPayRatio`；`backend/handlers/payment_calculate.go` 的 `getWalletInfo` 改调同一函数（行为等价，基线与公式不变）；两个调用点由 R5 的 `Q5_RESOLVER_CALLERS=2` 锁定。
