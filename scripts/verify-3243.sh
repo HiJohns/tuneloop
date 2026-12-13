@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # verify-3243.sh — Evidence Contract 执行器（#3243 登录点选择展示口径统一）。
 #
-# 用法：bash scripts/verify-3243.sh <r1|r2|r3|r4|r5|r6|r7|r8|selfcheck>
+# 用法：bash scripts/verify-3243.sh <r1|r2|r3|r4|r5|r6|r7|r8|selfcheck|gate>
 #
 #   r1 → docs/evidence/3243/R1-label.txt    （label 基名 / IAM 覆盖 / 冲突升级 / legacy）
 #   r2 → docs/evidence/3243/R2-order.txt    （rank 0/1 + 三级全序 + 幂等）
@@ -11,6 +11,8 @@
 #   r6 → docs/evidence/3243/R6-eslint.txt   （三个前端改动文件 ESLint，no-undef=0）
 #   r7 → docs/evidence/3243/R7-build.txt    （backend 全包编译）
 #   r8 → docs/evidence/3243/R8-docs.txt     （ui.md / api.md / cases / iam-notes 口径）
+#   gate → 供 pre-ready `--affected-cmd` 复用：`go build ./...` + 定向回归
+#          （自带测试库环境变量；不写 artifact、不污染工作树）
 #
 # #3046：source scripts/verify-lib.sh；产物首行 verify_lib_provenance、末行
 # verify_lib_finish 对账（合同 token 只来自 docs/evidence/3243/plan.md）。
@@ -33,9 +35,9 @@ SCRATCH="$ROOT/tmp/evidence-$ISSUE"
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|r8|selfcheck) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|selfcheck|gate) ;;
   *)
-    echo "Usage: bash scripts/verify-3243.sh r1|r2|r3|r4|r5|r6|r7|r8|selfcheck" >&2
+    echo "Usage: bash scripts/verify-3243.sh r1|r2|r3|r4|r5|r6|r7|r8|selfcheck|gate" >&2
     exit 2
     ;;
 esac
@@ -44,6 +46,25 @@ if [ "$MODE" = "selfcheck" ]; then
   verify_lib_provenance "$ISSUE" || { echo "SELFCHECK: PROVENANCE_FAILED" >&2; exit 2; }
   verify_lib_finish "$ISSUE"
   exit $?
+fi
+
+# gate 模式：供 pre-ready 的 --affected-cmd 复用（不落盘任何 artifact、不污染工作树）。
+# 定向测试需要测试库环境变量，脚本已在下方统一导出；把这条封装留在这里，
+# 避免 gate 命令行内联 `POSTGRES_*`（那会把本机细节抄进报告）。
+if [ "$MODE" = "gate" ]; then
+  export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
+  export POSTGRES_PORT="${POSTGRES_PORT:-15433}"
+  export POSTGRES_USER="${POSTGRES_USER:-tuneloop_user}"
+  export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-trust}"
+  export TUNELOOP_DB_SIMPLE_PROTOCOL=1
+  rc=0
+  ( cd backend && go build ./... ) || rc=1
+  echo "GO_BUILD_EXIT=$rc"
+  ( cd backend && go test ./handlers \
+      -run 'TestWxIdentityLabel3243|TestWxIdentityOrder3243|TestWxIdentityMergeBadges3243|TestWxAccountsLoginPointsPayload3243|TestWxAccounts_ContextLabel' \
+      -count=1 ) || rc=1
+  echo "AFFECTED_EXIT=$rc"
+  exit "$rc"
 fi
 
 FIX_REF="${FIX_REF:-}"

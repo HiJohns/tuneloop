@@ -19,7 +19,7 @@
   "rows": [
     {
       "id": "R1",
-      "command": "bash scripts/verify-3243.sh r1",
+      "command": "`bash scripts/verify-3243.sh r1`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3243/R1-label.txt"
@@ -33,7 +33,7 @@
     },
     {
       "id": "R2",
-      "command": "bash scripts/verify-3243.sh r2",
+      "command": "`bash scripts/verify-3243.sh r2`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3243/R2-order.txt"
@@ -47,7 +47,7 @@
     },
     {
       "id": "R3",
-      "command": "bash scripts/verify-3243.sh r3",
+      "command": "`bash scripts/verify-3243.sh r3`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3243/R3-badges.txt"
@@ -55,13 +55,13 @@
       "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxIdentityMergeBadges3243'` 输出 `MRG_POINTS=1`、`MRG_BADGE_COUNT=2`、`MRG_ADMIN_IMPLIES=1`、`MRG_CUSTOMER_BADGE=1`；末行 `RESULT: PASS`",
       "actual": "PASS：`TestWxIdentityMergeBadges3243` 实跑（GO_TEST_EXIT=0）——同一账户 2 条同 `org_id` 上下文（`role=ADMIN` 与 `role=STAFF` + `functional_roles=[repair_technician]`）经 `finalizeWxIdentityResponse` 合并为 **1** 条登录点（MRG_POINTS=1），并打出可观测日志 `[wxAuth] #3243 merged same-org contexts org_id=org-shared count=2`；徽标为「网点管理员 · 维修师傅」共 2 项（MRG_BADGE_COUNT=2），`site_admin` 隐含 `site_member` 故不并列「员工」（MRG_ADMIN_IMPLIES=1）；顾客登录点徽标恰为 [\"顾客\"]（MRG_CUSTOMER_BADGE=1）。Owner 示例（商户 B 直属员工 + 技师 → 「员工 · 维修师傅」）由同一徽标函数产出。",
       "expected": "`MRG_POINTS=1`、`MRG_BADGE_COUNT=2`、`MRG_ADMIN_IMPLIES=1`、`MRG_CUSTOMER_BADGE=1`",
-      "negative": "不合并 → `MRG_POINTS=2`；不丢 `site_member` → `MRG_ADMIN_IMPLIES=0`；按角色拆行 → `MRG_BADGE_COUNT=1`",
+      "negative": "不合并 → `MRG_POINTS=2`；不丢 `site_member` → `MRG_ADMIN_IMPLIES=0`",
       "negative_result": "`MRG_POINTS` 统计合并后非顾客登录点数，去掉 `mergeSameOrgWxIdentityPoints` 即恢复 2 条（Rev 1 按角色并列的缺陷形态）；`MRG_ADMIN_IMPLIES` 断言徽标串不含「员工」，删掉 `site_admin` 隐含规则后徽标变「网点管理员 · 员工 · 维修师傅」→ 0；`MRG_BADGE_COUNT` 断言恰 2 项，按角色拆成两条登录点时单条徽标只剩 1 项。",
       "pass": true
     },
     {
       "id": "R4",
-      "command": "bash scripts/verify-3243.sh r4",
+      "command": "`bash scripts/verify-3243.sh r4`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3243/R4-payload.txt"
@@ -75,21 +75,21 @@
     },
     {
       "id": "R5",
-      "command": "bash scripts/verify-3243.sh r5",
+      "command": "`bash scripts/verify-3243.sh r5`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3243/R5-render.txt"
       ],
-      "assert": "exit 0；首行 provenance；jsdom `render` + `fireEvent` + `screen` DOM 断言（单次 `vitest run` 跑 account-select-3243 与 account-select-2849 两个用例文件）输出 `UI_ITEMS=4`、`UI_CUSTOMER_LAST=1`、`UI_CURRENT_BADGE=1`、`UI_CURRENT_BUTTON=1`、`UI_CURRENT_NOOP=1`、`UI_BADGE_TEXT=1`、`UI_BADGE_FALLBACK=1`、`UI_COMPARATOR_IDEMPOTENT=1`、`UI_REGRESSION=1`；末行 `RESULT: PASS`",
+      "assert": "exit 0；首行 provenance；jsdom `render` + `fireEvent` + `screen` DOM 断言（单文件 `vitest run` 3243 与 2849 两个用例）输出 `UI_ITEMS=4`、`UI_CUSTOMER_LAST=1`、`UI_CURRENT_BADGE=1`、`UI_CURRENT_BUTTON=1`、`UI_CURRENT_NOOP=1`、`UI_BADGE_TEXT=1`、`UI_BADGE_FALLBACK=1`、`UI_COMPARATOR_IDEMPOTENT=1`、`UI_REGRESSION=1`；末行 `RESULT: PASS`",
       "actual": "PASS：jsdom 真实 `render(<AccountSelect />)`（3243 三个用例 + 2849 一个用例，Test Files 2 passed / Tests 4 passed，VITEST_EXIT=0）——fixture 的服务端顺序故意是 `customer, org-C(无 role_badges), org-A(role_badges=[员工,维修师傅]), org-B`，页面按 D3 渲染为 卡丹萨 → 海淀店 → 西铁营店 → 顾客（UI_CUSTOMER_LAST=1）；4 行各一个按钮（UI_ITEMS=4）；`login_context={type:'org',context:'org-C'}` 命中行出现「当前登录点」徽标（UI_CURRENT_BADGE=1）且按钮文案「当前」（UI_CURRENT_BUTTON=1），点击后未产生任何 `/auth/wx-login-select` 请求（UI_CURRENT_NOOP=1）；`role_badges` 原样渲染为「员工 · 维修师傅」「网点管理员」（UI_BADGE_TEXT=1）；无 `role_badges` 的 org-C 行回退 `identityRoleText` 得到「维修师傅」且未落到「员工身份」（UI_BADGE_FALLBACK=1）；比较器重复排序与逆序输入结果一致（UI_COMPARATOR_IDEMPOTENT=1）；#2849 组织域拆分用例保持绿（UI_REGRESSION=1，2 条组织登录点不合并、职位仍由 role ∪ fn_roles 产出）。",
       "expected": "`UI_ITEMS=4`、`UI_CUSTOMER_LAST=1`、`UI_CURRENT_BADGE=1`、`UI_CURRENT_BUTTON=1`、`UI_CURRENT_NOOP=1`、`UI_BADGE_TEXT=1`、`UI_BADGE_FALLBACK=1`、`UI_COMPARATOR_IDEMPOTENT=1`、`UI_REGRESSION=1`",
-      "negative": "去掉排序 → `UI_CUSTOMER_LAST=0`；去掉当前登录点判定 → `UI_CURRENT_BADGE=0`；当前行仍可点（发请求）→ `UI_CURRENT_NOOP=0`",
-      "negative_result": "`UI_CUSTOMER_LAST` 由实际渲染出的行序计算（去掉 `sortLoginPoints` 后首行就是顾客 → 0）；`UI_CURRENT_BADGE` 统计「当前登录点」文本节点数（去掉 `isCurrentLoginPoint` 判定 → 0）；`UI_CURRENT_NOOP` 以 `global.fetch` 的 mock 调用增量为准，移除 `!isCurrent` 守卫后点击当前行会 POST `/auth/wx-login-select` → 计数 1 → 0。三项都是可失败断言。",
+      "negative": "去掉排序 → `UI_CUSTOMER_LAST=0`；去掉当前登录点判定 → `UI_CURRENT_BADGE=0`；当前行仍可点 → `UI_CURRENT_NOOP=0`",
+      "negative_result": "`UI_CUSTOMER_LAST` 由实际渲染出的行序计算（去掉 `sortLoginPoints` 后首行就是顾客 → 0）；`UI_CURRENT_BADGE` 统计「当前登录点」文本节点数（去掉 `isCurrentLoginPoint` 判定 → 0）；`UI_CURRENT_NOOP` 以 fetch mock 的 mock 调用增量为准，移除 `!isCurrent` 守卫后点击当前行会 POST `/auth/wx-login-select` → 计数 1 → 0。三项都是可失败断言。",
       "pass": true
     },
     {
       "id": "R6",
-      "command": "bash scripts/verify-3243.sh r6",
+      "command": "`bash scripts/verify-3243.sh r6`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3243/R6-eslint.txt"
@@ -103,7 +103,7 @@
     },
     {
       "id": "R7",
-      "command": "bash scripts/verify-3243.sh r7",
+      "command": "`bash scripts/verify-3243.sh r7`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3243/R7-build.txt"
@@ -117,7 +117,7 @@
     },
     {
       "id": "R8",
-      "command": "bash scripts/verify-3243.sh r8",
+      "command": "`bash scripts/verify-3243.sh r8`",
       "exit": 0,
       "artifacts": [
         "docs/evidence/3243/R8-docs.txt"
