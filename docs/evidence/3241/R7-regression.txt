@@ -1,0 +1,41 @@
+# build=1.0.f04926b190ec # commit=f04926b190eca20e70debcc93dab460a144f9dfd # dirty=false
+GENERATED_AT_HEAD=f04926b190eca20e70debcc93dab460a144f9dfd
+R7_SCOPE_EXIT=0
+REG_SCOPE_SUITE_EXIT=0
+R7_CRUD_EXIT=0
+REG_CRUD_SUITE_EXIT=0
+R7_BIND_EXIT=0
+REG_BIND_SUITE_EXIT=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797121121648 wait_ms=68
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=68
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797121123750 hold_ms=2102
+R7_BUILD_EXIT=0
+BUILD_EXIT=0
+ok  	tuneloop-backend/bindmsg	0.006s [no tests to run]
+?   	tuneloop-backend/cmd/migrate	[no test files]
+ok  	tuneloop-backend/database	0.005s [no tests to run]
+ok  	tuneloop-backend/handlers	0.177s [no tests to run]
+ok  	tuneloop-backend/handlers/testfixtures	0.011s [no tests to run]
+?   	tuneloop-backend/internal/engine	[no test files]
+?   	tuneloop-backend/internal/service	[no test files]
+?   	tuneloop-backend/internal/tasks	[no test files]
+ok  	tuneloop-backend/middleware	0.011s [no tests to run]
+ok  	tuneloop-backend/models	0.004s [no tests to run]
+ok  	tuneloop-backend/service	0.007s [no tests to run]
+ok  	tuneloop-backend/services	0.013s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.003s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.005s [no tests to run]
+ok  	tuneloop-backend/testutil	0.013s [no tests to run]
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797121125789 hold_ms=1928
+R7_COMPILE_SMOKE_EXIT=0
+COMPILE_SMOKE_EXIT=0
+VERIFY_HIT=41
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

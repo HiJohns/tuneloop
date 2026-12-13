@@ -348,11 +348,35 @@ func resolveUserNamesByIAMSub(db *gorm.DB, iamSubs []string) map[string]string {
 	return names
 }
 
-// applyInstrumentListScope (#1911): site-level staff and repair technicians
-// (classified as SiteMember) see instruments of ALL their site memberships;
-// operators without site membership rows and admin roles keep the existing
-// org scope.
-func applyInstrumentListScope(db *gorm.DB, ctx context.Context, query *gorm.DB) *gorm.DB {
+// instrumentScope is the single instrument visibility predicate (#3241).
+//
+// SiteIDs/OrgIDs are the resolved visible set; Deny marks a staff identity whose
+// scope cannot be resolved (write paths must fail closed). The read paths
+// (list/export/ledger/sort) ignore Deny and keep their historical fail-open
+// behaviour so their SQL shape does not change.
+type instrumentScope struct {
+	SiteIDs []string
+	OrgIDs  []string
+	Deny    bool
+}
+
+// staffScopeDenyRole reports whether role is a staff role that must always
+// resolve to a concrete visible set. system_admin / platform_staff / customer
+// domains are intentionally unscoped.
+func staffScopeDenyRole(role string) bool {
+	switch role {
+	case middleware.BusinessRoleSiteAdmin, middleware.BusinessRoleSiteMember, middleware.BusinessRoleMerchantAdmin:
+		return true
+	default:
+		return false
+	}
+}
+
+// resolveInstrumentScope (#1911 / #3241): site-level staff and repair
+// technicians (classified as SiteMember) see instruments of ALL their site
+// memberships; operators without site membership rows and admin roles fall back
+// to the org scope. Called by both the read scope and the by-ID write sentinel.
+func resolveInstrumentScope(db *gorm.DB, ctx context.Context) instrumentScope {
 	role := middleware.GetBusinessRole(ctx)
 	if role == middleware.BusinessRoleSiteAdmin || role == middleware.BusinessRoleSiteMember {
 		memberships := resolveOperatorSiteMemberships(db, middleware.GetUserID(ctx))
@@ -361,13 +385,33 @@ func applyInstrumentListScope(db *gorm.DB, ctx context.Context, query *gorm.DB) 
 			for _, m := range memberships {
 				siteIDs = append(siteIDs, m.SiteID)
 			}
-			return query.Where("site_id IN ?", siteIDs)
+			return instrumentScope{SiteIDs: siteIDs}
 		}
 	}
-	if scopedDB, err := middleware.ApplyOrgScope(query, ctx); err == nil {
-		return scopedDB
+	orgIDs, err := middleware.GetVisibleOrgIDs(ctx)
+	if err != nil {
+		// Write paths must not fall open on a resolution error (#3241 D4).
+		return instrumentScope{Deny: true}
 	}
-	return query
+	return instrumentScope{OrgIDs: orgIDs, Deny: orgIDs == nil && staffScopeDenyRole(role)}
+}
+
+// apply narrows q to the resolved visible set. Deny is deliberately ignored
+// here: the list predicate keeps its historical behaviour (see instrumentScope).
+func (s instrumentScope) apply(q *gorm.DB) *gorm.DB {
+	if len(s.SiteIDs) > 0 {
+		return q.Where("site_id IN ?", s.SiteIDs)
+	}
+	if s.OrgIDs != nil {
+		return q.Where("org_id IN ?", s.OrgIDs)
+	}
+	return q
+}
+
+// applyInstrumentListScope (#1911): read-path wrapper around the single
+// instrument visibility predicate.
+func applyInstrumentListScope(db *gorm.DB, ctx context.Context, query *gorm.DB) *gorm.DB {
+	return resolveInstrumentScope(db, ctx).apply(query)
 }
 
 func GetInstruments(c *gin.Context) {
