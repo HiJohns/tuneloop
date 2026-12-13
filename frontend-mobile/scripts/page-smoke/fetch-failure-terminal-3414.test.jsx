@@ -345,13 +345,31 @@ it('R4 带参主链路零回归：三页正常返回时仍渲染表单 / 面板 
   const settlementWithParam = !!screen.queryByText('归还申请已提交')
     && !screen.queryByText(TERMINAL)
     && containsUrl('/user/settlements/order-1/calculate') ? 1 : 0
+  // D16：收据必须由响应派生。`实际租期` 只在 `actual_rent_days > 0` 时渲染，
+  // `¥300.00` 只可能来自 `actual_rent_amount=30000`——伪造 `s = {}` 的伪收据是
+  // `实际租金 ¥0.00` 且没有 `实际租期` 行，因此这两个 token 可判红。
+  const settlementReceiptRich = screen.queryByText('实际租期')
+    && screen.queryByText('¥300.00') ? 1 : 0
   cleanup()
+
+  // D15/D16：钉住共享桩形态——结算成功体必须是对象且带 `fee_items` 数组。
+  // 桩缺失时 `{list: []}` 被折叠成数组（`Array.isArray` 为真、`code` 不存在）→ 0。
+  const settleResp = await api.get('/user/settlements/order-1/calculate')
+  const settlementStubShape = settleResp
+    && typeof settleResp === 'object'
+    && !Array.isArray(settleResp)
+    && settleResp.code === 20000
+    && Array.isArray(settleResp.data?.fee_items) ? 1 : 0
 
   expect(returnWithParam, '带参 /return 必须仍渲染归还表单（早退不得挡正常入口）').toBe(1)
   expect(staffReceiveWithParam, '带参 /staff/receive 必须仍渲染接收面板').toBe(1)
   expect(settlementWithParam, '带参 /return-settlement 必须仍渲染收据').toBe(1)
+  expect(settlementReceiptRich, '带参收据必须由响应派生（实际租期 + ¥300.00）').toBe(1)
+  expect(settlementStubShape, '共享结算桩必须返回对象形态（code=20000 + fee_items 数组）').toBe(1)
 
   emit(`R4_RETURN_WITH_PARAM=${returnWithParam}`)
   emit(`R4_STAFF_RECEIVE_WITH_PARAM=${staffReceiveWithParam}`)
   emit(`R4_SETTLEMENT_WITH_PARAM=${settlementWithParam}`)
+  emit(`R4_SETTLEMENT_RECEIPT_RICH=${settlementReceiptRich}`)
+  emit(`R4_SETTLEMENT_STUB_SHAPE=${settlementStubShape}`)
 })
