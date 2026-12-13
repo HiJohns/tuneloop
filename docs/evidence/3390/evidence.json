@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "issue": 3390,
+  "build": "1.0.0be2a33c36e7",
+  "commit": "0be2a33c36e7e4dc700ceb675e65c76968608666",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3390.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3390/R1-path-param-routes.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t R1` + `@testing-library/react` `render(` 的 DOM/请求断言与接线断言 `R1_CASES=7`、`R1_ID_FETCH_HITS=7`、`R1_WIRING_PROPS=7`、`R1_NAIVE_PATH_FORM_RED=7`、`R1_WEAPP_IMPORT_HITS=0`、`R1_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 逐条渲染 7 条路径参数入口（`/content/contact_us`、`/checkout/inst-1`、`/receive/order-1?instrument=inst-1`、`/return/order-1?instrument=inst-1`、`/messages/msg-1`、`/staff/receiving/order-1?instrument=inst-1`、`/return-settlement/order-1`）：`PathParamRedirect` 落回 canonical query 后各自真实请求目标 id（`/public/settings/contact_us`、`/public/instruments/inst-1`、三次 `/orders/order-1`、`/notifications/msg-1`、`/user/settlements/order-1/calculate`）并渲染页面本体标记（联系我们 / 费用明细 / 确认收货 / 归还乐器 / MSG-TITLE-3390 / 接收确认 / 归还申请已提交）；同文件 `discoverH5Routes()` 解析真实 `frontend-mobile/src/App-H5.jsx` 得 7 条 `:param` 路由 → `PathParamRedirect` 且 `to`/`pathParam`/`queryParam` 与映射表逐字一致；修前形态（`:param` 直挂页面组件）在 7 条入口下 0 次目标 id 请求；weapp 入口 `src/app.tsx` 与 `App-H5.jsx` 之外的源文件对 `PathParamRedirect` 命中 0；vitest 17 passed / 15 skipped（`-t R1`）；contract reconcile VERIFY: PASS",
+      "expected": "`R1_CASES=7`、`R1_ID_FETCH_HITS=7`、`R1_WIRING_PROPS=7`、`R1_NAIVE_PATH_FORM_RED=7`、`R1_WEAPP_IMPORT_HITS=0`、`R1_VITEST_EXIT=0`",
+      "negative": "修前形态（`:param` 直挂页面组件）→ `R1_NAIVE_PATH_FORM_RED` 变 `0`；接线丢 props/丢路由 → `R1_WIRING_PROPS` 小于 `7`；重定向不再带 id → `R1_ID_FETCH_HITS` 小于 `7`",
+      "negative_result": "常驻负例 R1_NAIVE_PATH_FORM_RED=7：同一夹具、同一入口下修前形态 0 次目标 id 请求、页面标记不出现，证明正向断言由路由层兼容产生而非恒真；R1_WIRING_PROPS 直接读真实路由表文本 + `discoverH5Routes()` 解析结果，缺一项即少计",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3390.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3390/R2-search-preserved.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`vitest run -t R2` + `render(` 的 `useLocation()` 探针与页面请求断言 `R2_SEARCH_PRESERVED=3`、`R2_PAGE_RECEIVES_INSTRUMENT=1`、`R2_NAIVE_DROP_SEARCH_RED=1`、`R2_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染三条带既有 query 的路径形态入口：`/receive/order-1?instrument=inst-1` → `/receive?order_id=order-1&instrument=inst-1`（`ReceiveConfirm` 真实请求 `/public/instruments/inst-1`，证明乐器参数真被页面消费）、`/checkout/inst-1?resume_pending=p1` → 保留 `id` 与 `resume_pending`、`/content/contact_us?consent=1` → 保留 `key` 与 `consent`；同文件负例（`<Navigate to='/receive' replace />` 丢 search）后探针无 `instrument=inst-1`；vitest 5 passed / 27 skipped（`-t R2`）；contract reconcile VERIFY: PASS",
+      "expected": "`R2_SEARCH_PRESERVED=3`、`R2_PAGE_RECEIVES_INSTRUMENT=1`、`R2_NAIVE_DROP_SEARCH_RED=1`、`R2_VITEST_EXIT=0`",
+      "negative": "naive 重定向丢 search → `R2_SEARCH_PRESERVED` 小于 `3`、`R2_NAIVE_DROP_SEARCH_RED` 变 `0`；`instrument` 未传到页面 → `R2_PAGE_RECEIVES_INSTRUMENT` 变 `0`",
+      "negative_result": "常驻负例 R2_NAIVE_DROP_SEARCH_RED=1：丢 search 的重定向在同一入口下探针拿不到 `instrument=inst-1`，证明 `R2_SEARCH_PRESERVED` 由合并逻辑产生；`R2_PAGE_RECEIVES_INSTRUMENT` 断言的是页面真实请求 URL，不是探针本身",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3390.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3390/R3-query-form.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`vitest run -t R3` + `render(` 的 canonical 渲染、`discoverH5Routes()` 身份断言与 `#3389` 回归 `R3_QUERY_FETCH_HITS=7`、`R3_CANONICAL_IDENTITY=7`、`R3_3389_REGRESSION=1`、`R3_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染 7 条 canonical query 入口（`/content?key=contact_us`、`/checkout?id=inst-1`、`/receive?order_id=…&instrument=…`、`/return?order_id=…&instrument=…`、`/message-detail?id=msg-1`、`/staff/receive?order_id=…&instrument=…`、`/return-settlement?order_id=order-1`）全部加载目标对象（应用内唯一跳转形态零回退）；`discoverH5Routes()` 得 7 条 canonical 路由仍解析为页面本体（`ContentPage`/`Checkout`/`ReceiveConfirm`/`ReturnConfirm`/`MessageDetail`/`StaffReceiveConfirm`/`ReturnSettlement`，非重定向，无自跳循环）；`#3389` 的 `/staff/instrument/inst-1` 经扩展后的 owner 仍渲染出夹具 SN `SN-SMOKE-1`；vitest 10 passed / 22 skipped（`-t R3`）；contract reconcile VERIFY: PASS",
+      "expected": "`R3_QUERY_FETCH_HITS=7`、`R3_CANONICAL_IDENTITY=7`、`R3_3389_REGRESSION=1`、`R3_VITEST_EXIT=0`",
+      "negative": "canonical 路由被改成重定向（自跳循环）→ `R3_CANONICAL_IDENTITY` 小于 `7`；query 形态失效 → `R3_QUERY_FETCH_HITS` 小于 `7`；owner 被改坏 → `R3_3389_REGRESSION` 变 `0`",
+      "negative_result": "`R3_CANONICAL_IDENTITY` 逐一比对 `discoverH5Routes()` 解析出的组件名与页面本体（无默认值，缺项即少计）；`R3_3389_REGRESSION` 渲染真实 `/staff/instrument/:id` 链路并断言 SN，改坏 `PathParamRedirect` 即变 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3390.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3390/R4-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；两文件 ESLint 退出码与 `no-undef` 命中 `R4_ESLINT_EXIT=0`、`R4_ESLINT_NO_UNDEF=0`、`R4_ESLINT_FILES=2`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `eslint --format json` 逐文件检查 `frontend-mobile/src/App-H5.jsx` 与 `frontend-mobile/src/routes/PathParamRedirect.jsx`：2 个文件被实际 lint，`no-undef` 0 命中，`fatal:true` 0，退出码 0（`App-H5.jsx` 仅 1 条存量 i18n warning，errorCount=0）；contract reconcile VERIFY: PASS",
+      "expected": "`R4_ESLINT_EXIT=0`、`R4_ESLINT_NO_UNDEF=0`、`R4_ESLINT_FILES=2`",
+      "negative": "漏 import/未定义变量 → `R4_ESLINT_NO_UNDEF` 非 `0`；只 lint 一文件 → `R4_ESLINT_FILES` 变 `1`",
+      "negative_result": "文件数由 JSON 输出里 `\"filePath\"` 出现次数计得（2），少传一个路径即判红；`no-undef` 在 `eslint.config.mjs` 为 error 级，漏导入 `useLocation` 等必然命中",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3390.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3390/R5-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build` 退出码进 token `R5_H5_BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run build`（Vite H5 生产构建，`main.jsx` → `App-H5.jsx` 路由表）成功：3065 modules transformed、产出 `dist/index.html` 与 `dist/assets/index-*.js`（R5_DIST_INDEX=1，证明不是空跑）；contract reconcile VERIFY: PASS",
+      "expected": "`R5_H5_BUILD_EXIT=0`",
+      "negative": "构建失败 → `R5_H5_BUILD_EXIT` 非 `0`；错误 Node 版本 → 构建失败（须 Node 22）",
+      "negative_result": "退出码直接取自 `npm run build`；另打印 `R5_DIST_INDEX` 证明产物真实生成，避免「空跑 exit 0」被当作通过",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3390.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3390/R6-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run smoke` 退出码 + 汇总通过文件数/失败计数 `R6_SMOKE_EXIT=0`、`R6_SMOKE_PASSED_FILES_POSITIVE=1`、`R6_SMOKE_FAILED_TOKENS=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run smoke`（jsdom 全量页面冒烟，含本单新增 `h5-path-param-routes-3390.test.jsx` 的 32 条用例）：`Test Files 74 passed (74)`、`Tests 421 passed (421)`，失败计数 0；`#3389` 的 `staff-instrument-path-param-3389.test.jsx` 同批复跑通过；contract reconcile VERIFY: PASS",
+      "expected": "`R6_SMOKE_EXIT=0`、`R6_SMOKE_PASSED_FILES_POSITIVE=1`、`R6_SMOKE_FAILED_TOKENS=0`",
+      "negative": "既有用例回归 → `R6_SMOKE_EXIT` 非 `0`；新用例未收录 → `R6_SMOKE_PASSED_FILES_POSITIVE` 变 `0`；汇总出现 failed → `R6_SMOKE_FAILED_TOKENS` 非 `0`",
+      "negative_result": "通过文件数取汇总行 `Test Files N passed` 的 N（74 > 0），失败数取 `N failed` 求和（0）；两者都由真实汇总解析，不是常量",
+      "pass": true
+    }
+  ]
+}
