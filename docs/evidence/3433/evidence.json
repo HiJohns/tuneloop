@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3433,
+  "build": "1.0.d67b45331950",
+  "commit": "d67b45331950e58762e2f2fc1714f647f7798cf9",
+  "dirty": false,
+  "plan_sha256": "075c086d869c9318b75ab4281dd8854a25868ea2375c64169af0106b088f13ad",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3433.sh r1 > docs/evidence/3433/R1-script-static.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3433/R1-script-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 V3359_BASH_N=0、V3359_HIST_DERIVE=0、V3359_FIX_PIN=1、V3359_FIX_SUBJECT_3359=1、V3359_WANT_COUNT=30、V3359_LEGACY_SPEC_ANCHOR=0、V3359_SPEC_ANCHOR_ALIGNED=1、STATIC_VIOLATIONS=0",
+      "actual": "V3359_BASH_N=0 STATIC_VIOLATIONS=0 V3359_HIST_DERIVE=0 V3359_FIX_PIN=1 V3359_FIX_SUBJECT_3359=1 V3359_WANT_COUNT=30 V3359_LEGACY_SPEC_ANCHOR=0 V3359_SPEC_ANCHOR_ALIGNED=1",
+      "expected": "8 个 token 全为期望值",
+      "negative": "把 pin 改回 git log -1 --format=%H -- \"$CART_SRC\" → V3359_HIST_DERIVE=1、V3359_FIX_PIN=0、STATIC_VIOLATIONS 大于 0；把 r3 改回 has '26×28' → V3359_LEGACY_SPEC_ANCHOR=1 且 STATIC_VIOLATIONS 大于 0；删掉一个 want 行 → V3359_WANT_COUNT 不等于 30；pin 指向非 3359 提交 → V3359_FIX_SUBJECT_3359=0",
+      "negative_result": "三种回归变体实测均判红（每种跑完立即从 tmp/ 备份恢复脚本，恢复后 git status 干净）：把 FIX_COMMIT 行改回历史反推 → STATIC_VIOLATIONS=1、V3359_HIST_DERIVE=1、RESULT: FAIL；把 r3 改回 has '26×28' → STATIC_VIOLATIONS=2、V3359_LEGACY_SPEC_ANCHOR=1、V3359_SPEC_ANCHOR_ALIGNED=0、RESULT: FAIL；删掉 want UI_CART_PARITY 行 → V3359_WANT_COUNT=29、STATIC_VIOLATIONS=1、RESULT: FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3433.sh r2 > docs/evidence/3433/R2-rerun-3359-r1.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3433/R2-rerun-3359-r1.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 R3359_R1_EXIT=0、R3359_VITEST_EXIT=0、R3359_CART_DAYS_BELOW_COVER=1、R3359_CART_REMOVE_TOP_RIGHT=1、R3359_CART_REMOVE_HIT_32=32",
+      "actual": "R3359_R1_EXIT=0 R3359_VITEST_EXIT=0 R3359_CART_DAYS_BELOW_COVER=1 R3359_CART_REMOVE_TOP_RIGHT=1 R3359_CART_REMOVE_HIT_32=32",
+      "expected": "5 个 token 全为期望值",
+      "negative": "内层 3359 r1 失败 → R3359_R1_EXIT 非 0 且 R3359_VITEST_EXIT 非 0；步进器回到首行 → R3359_CART_DAYS_BELOW_COVER 变 0；× 放回封面下 → R3359_CART_REMOVE_TOP_RIGHT 变 0；尺寸不是 32 → R3359_CART_REMOVE_HIT_32 失配",
+      "negative_result": "FIX_COMMIT=85b29616（#3373，subject 不含 (#3359)）实测：内层 3359 r1 在 pin 校验处 exit 2 → FAIL:R3359_R1_EXIT expected=0 actual=2，R3359_CART_DAYS_BELOW_COVER / R3359_CART_REMOVE_TOP_RIGHT / R3359_CART_REMOVE_HIT_32 全变 0，RESULT: FAIL。产品侧旧布局负例由内层夹具自证：R1 产物 transcript 含 CART_OLD_LAYOUT_RED=1。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3433.sh r3 > docs/evidence/3433/R3-rerun-3359-r2-weapp.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3433/R3-rerun-3359-r2-weapp.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 R3359_R2_EXIT=0、R3359_WEAPP_BUILD_EXIT=0、R3359_PRODUCT_REMOVE_ANCHOR=1、R3359_PRE_FIX_HAS_REMOVE_ANCHOR=0、R3359_NATIVE_HTML_TAGS=0",
+      "actual": "R3359_R2_EXIT=0 R3359_WEAPP_BUILD_EXIT=0 R3359_PRODUCT_REMOVE_ANCHOR=1 R3359_PRE_FIX_HAS_REMOVE_ANCHOR=0 R3359_NATIVE_HTML_TAGS=0",
+      "expected": "5 个 token 全为期望值",
+      "negative": "内层取历史反推的 fix commit（85b29616）→ R3359_PRE_FIX_HAS_REMOVE_ANCHOR 变 1 且 R3359_R2_EXIT 非 0；build:weapp 失败 → R3359_WEAPP_BUILD_EXIT 非 0；锚点未进产物 → R3359_PRODUCT_REMOVE_ANCHOR 变 0；产物出现原生交互标签 → R3359_NATIVE_HTML_TAGS 大于 0",
+      "negative_result": "同一漂移提交实测：FAIL:R3359_R2_EXIT expected=0 actual=2（pin subject 校验 exit 2，未跑到 weapp 重建），R3359_PRODUCT_REMOVE_ANCHOR 变 0，RESULT: FAIL。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3433.sh r4 > docs/evidence/3433/R4-rerun-3359-r3-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3433/R4-rerun-3359-r3-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 R3359_R3_EXIT=0、R3359_DOCS_EXIT=0、R3359_UI_CART_DAYS_UNDER_COVER=1、R3359_UI_CART_DELETE_BEHAVIOR_KEPT=1",
+      "actual": "R3359_R3_EXIT=0 R3359_DOCS_EXIT=0 R3359_UI_CART_DAYS_UNDER_COVER=1 R3359_UI_CART_DELETE_BEHAVIOR_KEPT=1",
+      "expected": "4 个 token 全为期望值",
+      "negative": "r3 仍断言 26×28（当前规格已无此文字）→ R3359_DOCS_EXIT 非 0 且 R3359_R3_EXIT 非 0；规格删掉「封面图正下方」→ R3359_UI_CART_DAYS_UNDER_COVER 变 0；删掉确认文案声明 → R3359_UI_CART_DELETE_BEHAVIOR_KEPT 变 0",
+      "negative_result": "把 r3 的 has '22×28' 改回 has '26×28'（当前 docs/spec/ui/ui.md 已无该文字）实测：内层 FAIL:doc missing: 26×28、FAIL:DOCS_EXIT expected=0 actual=1，外层 FAIL:R3359_R3_EXIT expected=0 actual=1 且 R3359_DOCS_EXIT 变 0，RESULT: FAIL；恢复脚本后同一行转 PASS。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3433.sh r5 > docs/evidence/3433/R5-rerun-3359-r4-cart.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3433/R5-rerun-3359-r4-cart.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 R3359_R4_EXIT=0、R3359_CART_UNCHANGED_FILES=6、R3359_CART_REGRESSION_FILES=7、R3359_CART_REGRESSION_EXIT=0",
+      "actual": "R3359_R4_EXIT=0 R3359_CART_UNCHANGED_FILES=6 R3359_CART_REGRESSION_FILES=7 R3359_CART_REGRESSION_EXIT=0",
+      "expected": "4 个 token 全为期望值",
+      "negative": "内层取历史反推的 fix commit → R3359_CART_UNCHANGED_FILES 变 7 且 R3359_R4_EXIT 非 0；任一 cart 用例失败 → R3359_CART_REGRESSION_EXIT 非 0；删掉某个用例文件 → R3359_CART_REGRESSION_FILES 小于 7",
+      "negative_result": "同一漂移提交实测：FAIL:R3359_R4_EXIT expected=0 actual=2，R3359_CART_UNCHANGED_FILES 与 R3359_CART_REGRESSION_FILES 变 0，RESULT: FAIL。历史切片下 7/6 这对算术红值由 R6 固定：LEGACY_UNCHANGED_FILES=7、LEGACY_R4_RED=1。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3433.sh r6 > docs/evidence/3433/R6-negative-legacy.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3433/R6-negative-legacy.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 PINNED_PRE_FIX_ANCHOR=0、PINNED_UNCHANGED_FILES=6、LEGACY_FIX_COMMIT_DIFFERS=1、LEGACY_PRE_FIX_ANCHOR=1、LEGACY_UNCHANGED_FILES=7、LEGACY_R2_RED=1、LEGACY_R4_RED=1、LEGACY_GUARD_RED=1",
+      "actual": "PINNED_PRE_FIX_ANCHOR=0 PINNED_UNCHANGED_FILES=6 LEGACY_FIX_COMMIT_DIFFERS=1 LEGACY_PRE_FIX_ANCHOR=1 LEGACY_UNCHANGED_FILES=7 LEGACY_R2_RED=1 LEGACY_R4_RED=1 LEGACY_GUARD_RED=1",
+      "expected": "8 个 token 全为期望值",
+      "negative": "负例写成 pinned 的复制（不做 legacy 切片）→ LEGACY_FIX_COMMIT_DIFFERS=0、LEGACY_R2_RED=0、LEGACY_R4_RED=0；静态守卫退化为恒绿（不判 HIST_DERIVE）→ LEGACY_GUARD_RED=0；把 FIX_COMMIT_PIN 改成 legacy 结果 → PINNED_PRE_FIX_ANCHOR 变 1、PINNED_UNCHANGED_FILES 变 7",
+      "negative_result": "R6 本身即红绿对照：pinned 切片 PINNED_PRE_FIX_ANCHOR=0、PINNED_UNCHANGED_FILES=6 为绿；legacy 切片 LEGACY_PRE_FIX_ANCHOR=1、LEGACY_UNCHANGED_FILES=7 使 3359 的 want PRE_FIX_HAS_REMOVE_ANCHOR 0 与 want CART_UNCHANGED_FILES 6 必红（LEGACY_R2_RED=1 / LEGACY_R4_RED=1）。把 pin 段 awk 改回历史反推副本后，同一 static_scan 报 2 条 VIOLATION（HIST_DERIVE + FIX_PIN_MISSING）→ LEGACY_GUARD_RED=1，守卫可证伪。",
+      "pass": true
+    }
+  ]
+}
