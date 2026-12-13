@@ -325,7 +325,7 @@ export default function MyRepairs() {
 
       {svcTab === 'service' ? (
       <ScrollView scrollY className="flex-1 min-h-0 overflow-y-auto"
-        onScrollToLower={() => { if (svcHasMore && !svcLoadingMore && !loading) setSvcPage(p => p + 1) }}>
+        onScrollToLower={() => { if (svcHasMore && !svcLoadingMore && servicesLoaded) setSvcPage(p => p + 1) }}>
         <View style={{ padding: '0 16px 96px', boxSizing: 'border-box' }}>
           {serviceSection}
           {svcLoadingMore && <View><Text style={{ fontSize: 12, color: '#A1A1AA', textAlign: 'center', paddingTop: 12 }}>加载更多...</Text></View>}
