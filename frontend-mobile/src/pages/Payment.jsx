@@ -389,12 +389,16 @@ export default function Payment() {
     }
   }
 
-  // #1753: 支付成功后跳转。membership → 首页；其他 → 成功页。
+  // #1753: 支付成功后跳转。membership → 首页；repair_service → 维修单详情；其他 → 成功页。
   function afterPaySuccess(orderIdForSuccess) {
     if (pType === 'membership') {
       // #3005 D4: 注册支付保费后不再强制进核身页——提示可稍后认证，回首页继续办事。
       dialog.toast('会员费已支付，可稍后完成实名认证')
       navigate(postMembershipLanding(false), { replace: true })
+    } else if (pType === 'repair_service') {
+      // #3405：维修服务单支付成功回维修单详情（与 weapp #2115 等价），
+      // 不落通用 /success（该页为租赁口径文案 + 仅「返回首页」）。
+      navigate(`/repair-service-detail?order_id=${orderIdForSuccess}`, { replace: true })
     } else {
       navigate(`/success?order_id=${orderIdForSuccess}`, { replace: true })
     }
