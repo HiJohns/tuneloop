@@ -390,13 +390,13 @@ H5 未捕获 JS 错误（`window.onerror` / `unhandledrejection`）上报，仅�
   - `site_name`：该网点本地名（`sites.name`，仍是 IAM 组织名的镜像，#2457）
   - `org_name`：IAM 组织名（原样保留）
   - **label 规则（D2，唯一展示口径）**：基名 = IAM 覆盖 label（`label` 非空且 ≠ `org_name`，如 primary 组织的「平台总部」）→ `org_name` → `site_name` → `merchant_name` → `#<org_id 前 8 位>`；顾客固定「顾客」
-    - 冲突消解：同一响应内两条以上基名相同（如跨商户同名网点）→ **整体**升级为 `商户名 · 基名` → `商户名 · 网点名` → `基名 · #<org_id 前 6 位>`，保证非顾客 label 互不相同（#2455 可辨识性）；消歧与输入顺序无关且幂等
+    - 冲突消解：同一响应内两条以上基名相同（如跨商户同名网点）→ **整体**升级为 `商户名 · 基名` → `商户名 · 网点名` → `基名 · #<org_id 前 6 位>` → `基名 · #<user_id 前 4 位>`（跨账户同一 `org_id`，靠 `user_id` 前缀区分）；仍重名时按 `(user_id, account)` 升序、从第 2 条起追加 ` · #<序数>`（序数从 2 起）。不变量：**同一响应内非顾客 label 严格互不相同**（第 5 级兜底保证），消歧与输入顺序无关且幂等
     - 无 `contexts` 的 legacy 账户同样返回 account 级 `merchant_name`/`site_name`/`label`/`rank`/`role_badges`：`is_customer=true` → 「顾客」；否则基名按 `site_name` → `merchant_name` → `name` → `nickname` → 「员工登录点」回退，**永不**是「顾客」
     - 前端不得自行拼接 `sites.name` / `商户名 · 网点名`
   - **rank（D3 机器可读排序键）**：组织登录点 `0` / 顾客 `1`；规范序 = `rank` 升序 → `label` 码点序升序 → `user_id` 升序（三级全序，幂等且与输入顺序无关）
     - 服务端在每个账户内按该比较器排 `contexts[]`；跨账户的全局序由共享比较器 `frontend-mobile/src/utils/accountSelect.mjs`（`compareLoginPoints` / `sortLoginPoints`）产出，两端（移动端现状 / PC via beaconiam#534）与本契约同源
     - `accounts[]` 元素顺序沿用 IAM 返回序
-    - `rank` 缺失（legacy 响应 / 旧服务端）时前端按 `type` 回退（组织 0 / 顾客 1），保持输入序
+    - `rank` 缺失（legacy 响应 / 旧服务端）时前端按 `type` 回退（组织 0 / 顾客 1）：仅 `rank == null`（`null`/`undefined`）或非法值走回退，**禁止** `Number(null) → 0` 把顾客判成组织档
   - **role_badges（D4 角色徽标）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）
     - 展示序固定：网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工；`site_admin` 隐含 `site_member`（不并列「员工」）；未知 code 丢弃；组织登录点无已知 code → 「员工」；顾客 → 「顾客」
     - 前端只渲染 `role_badges.join(' · ')`；缺失时回退 `identityRoleText`（#2849 口径）
@@ -630,7 +630,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 | 端点 | 组 | 说明 |
 |------|----|------|
 | `POST /api/users/me/wx-bind` | `userOptionalAuth` | 绑定微信 `{code}`；**#2228**：该微信已绑定其他存活账户时**不静默多绑定**——返回 `20000 + data:{needs_merge:true, existing_user_id, target_user_id, openid}`（前端提示「将合并」） |
-| `POST /api/users/me/wx-merge` | `userOptionalAuth` | **#2228 新增**：本人确认后合并 `{to_user_id, openid}`——`from` 恒为**当前登录用户**（透传本人令牌；IAM 以 `claims.sub` 鉴权）；IAM 事务完成「关系迁移 + 密码随迁 + from→obsolete」；成功 `20000 {merged:true}`；失败 `40900`（如实返回，不静默）。合并后当前会话应登出，重登后可见「切换身份」 |
+| `POST /api/users/me/wx-merge` | `userOptionalAuth` | **#2228 新增**：本人确认后合并 `{to_user_id, openid}`——`from` 恒为**当前登录用户**（透传本人令牌；IAM 以 `claims.sub` 鉴权）；IAM 事务完成「关系迁移 + 密码随迁 + from→obsolete」；成功 `20000 {merged:true}`；失败 `40900`（如实返回，不静默）。合并后当前会话应登出，重登后可见「切换登录点」 |
 
 > 注册链路（`/auth/register` 内嵌 wx-bind）遇 `needs_merge` → 回滚并报错（不得静默成功）。
 

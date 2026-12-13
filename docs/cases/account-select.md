@@ -205,7 +205,8 @@ steps:
 
 - **登录点模型**：同一组织的多重角色**恰一条**登录点（不得按角色拆成多条）；维修师由 `functional_roles` 承载，是同一登录点上的一个徽标（不是独立身份）
 - 顾客登录点 → 标签「顾客」
-- 组织登录点 → 渲染服务端 `contexts[].label`（基名 = IAM 覆盖 label → `org_name` → `site_name` → `merchant_name` → `#<org_id:8>`；同响应内重名才升级为「商户名 · 基名」，前端不自拼）
+- 组织登录点 → 渲染服务端 `contexts[].label`（基名 = IAM 覆盖 label → `org_name` → `site_name` → `merchant_name` → `#<org_id:8>`；同响应内重名才逐级升级，前端不自拼）
+  - 冲突升级：`商户名 · 基名` → `商户名 · 网点名` → `基名 · #<org_id 前 6 位>` → `基名 · #<user_id 前 4 位>`（跨账户同一 `org_id` 靠 `user_id` 前缀区分）→ 仍重名按 `(user_id, account)` 升序追加 ` · #<序数>`（从 2 起）；**同一响应内非顾客 label 严格互不相同**
 - **角色徽标（`role_badges`）**：`role ∪ functional_roles` 归一后按固定展示序「网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工」连接；`site_admin` 隐含 `site_member`；缺失字段回退 `identityRoleText`
 - **排序（rank 0/1 + 三级全序）**：组织登录点在前、顾客恒最后；规范序 = `rank` 升序 → `label` 码点序 → `user_id`，页面按共享比较器渲染
   - 消歧的作用域是整次响应（多账户时合并全部 `contexts[]` 后统一消歧，再按账户回填），不得按账户各算一次

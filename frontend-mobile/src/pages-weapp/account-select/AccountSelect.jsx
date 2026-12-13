@@ -129,7 +129,7 @@ export default function AccountSelect() {
         try {
           storage.setItem('login_context', JSON.stringify({ type: item.type, context: item.context || '' }))
         } catch {}
-        // #2081: 一人多角——记住本次账号的可登录上下文，个人中心据此显示「切换身份」入口
+        // #2081: 一人多角——记住本次账号的可登录上下文，个人中心据此显示「切换登录点」入口
         // （多身份账号登录必经本页选上下文，故此处落盘可覆盖全部多身份会话；退出登录时清除）
         try {
           storage.setItem('login_contexts', JSON.stringify(

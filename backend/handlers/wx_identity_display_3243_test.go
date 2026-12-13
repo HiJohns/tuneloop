@@ -9,7 +9,7 @@ package handlers
 //
 //	r1: LBL_ORG_BASE_OK / LBL_PRIMARY_OVERRIDE / LBL_COLLISION_PAIR /
 //	    LBL_FALLBACK_OK / LBL_LEGACY_SITE / LBL_LEGACY_MERCHANT /
-//	    LBL_LEGACY_NOT_CUSTOMER / LBL_UNIQUE_OK
+//	    LBL_LEGACY_NOT_CUSTOMER / LBL_UNIQUE_OK / LBL_SAME_ORG_UNIQUE
 //	r2: ORD_COUNT / ORD_RANKS_OK / ORD_CUSTOMER_LAST / ORD_IDEMPOTENT / ORD_TIE_USER
 //	r3: MRG_POINTS / MRG_BADGE_COUNT / MRG_ADMIN_IMPLIES / MRG_CUSTOMER_BADGE
 //	r4: PAY_CONTEXTS / PAY_RANKS_OK / PAY_BADGES / PAY_LABEL_ORG / PAY_FIELDS_KEPT /
@@ -85,10 +85,11 @@ func TestWxIdentityLabel3243(t *testing.T) {
 	require.Equal(t, "卡丹萨 · 卡丹萨乐器", reversed[0].Label, "顺序无关：第二条仍是 B")
 	require.Equal(t, "cadenza · 卡丹萨乐器", reversed[1].Label, "顺序无关：第一条仍是 A")
 
-	// 4) 全字段缺失 → org_id 前 8 位（不返回空串）。
-	fallback := wxIdentityLabelBase("", "", "", "", "org12345abcdef")
-	require.Equal(t, "org12345", fallback, "LBL_FALLBACK")
-	t.Logf("LBL_FALLBACK_OK=%d", wxBool(fallback == "org12345"))
+	// 4) 全字段缺失 → `#<org_id 前 8 位>`（D2 规格口径；按 fixture 计算，不写字面量）。
+	fallbackOrgID := "org12345abcdef"
+	fallback := wxIdentityLabelBase("", "", "", "", fallbackOrgID)
+	require.Equal(t, "#"+fallbackOrgID[:8], fallback, "LBL_FALLBACK：末级必须是 #<org_id 前 8 位>")
+	t.Logf("LBL_FALLBACK_OK=%d", wxBool(fallback == "#"+fallbackOrgID[:8]))
 
 	// 5) legacy 员工：有 org_id → 网点基名；无 org_id → 商户基名；永不为「顾客」。
 	require.Equal(t, "卡丹萨西铁营", resp[4].Label, "LBL_LEGACY_SITE")
@@ -113,6 +114,51 @@ func TestWxIdentityLabel3243(t *testing.T) {
 	}
 	require.Equal(t, 1, unique, "LBL_UNIQUE_OK：同响应内非顾客 label 必须互不相同")
 	t.Logf("LBL_UNIQUE_OK=%d", unique)
+
+	// 7) 跨账户同一 org_id（不同用户）→ 第 4 级 `基名 · #<user_id 前 4 位>`：
+	//    两个 user_id 的前 4 位不同时必须靠该级区分（Round 3 Bug 1 的闭环）。
+	level4 := []wxIdentityEntry{
+		{Account: 0, UserID: "aaaa1111", Type: "org", OrgID: "org-shared3", OrgName: "合奏店"},
+		{Account: 1, UserID: "bbbb2222", Type: "org", OrgID: "org-shared3", OrgName: "合奏店"},
+	}
+	disambiguateWxIdentityLabels(level4)
+	require.Equal(t, "合奏店 · #"+"aaaa", level4[0].Label, "第 4 级：user_id 前 4 位区分跨账户同 org")
+	require.Equal(t, "合奏店 · #"+"bbbb", level4[1].Label, "第 4 级：user_id 前 4 位区分跨账户同 org")
+	require.NotEqual(t, level4[0].Label, level4[1].Label, "第 4 级必须产出互不相同的 label")
+
+	// 8) 同 org 跨账户 + user_id 前 4 位相同 → 第 5 级兜底序数（严格唯一有实现保证）。
+	//    G0 的两组 fixture：`user-aaaa1111` / `user-bbbb2222`（同 org-shared）、
+	//    `user-c1` / `user-c2`（同 org-shared2）；它们的 user_id 前 4 位恰好都是
+	//    「user」，因此这两组都必须落到兜底序数而不是第 4 级。
+	sameOrg := []wxIdentityEntry{
+		{Account: 0, UserID: "user-aaaa1111", Type: "org", OrgID: "org-shared", OrgName: "卡丹萨乐器"},
+		{Account: 1, UserID: "user-bbbb2222", Type: "org", OrgID: "org-shared", OrgName: "卡丹萨乐器"},
+		{Account: 2, UserID: "user-c1", Type: "org", OrgID: "org-shared2", OrgName: "海淀店"},
+		{Account: 3, UserID: "user-c2", Type: "org", OrgID: "org-shared2", OrgName: "海淀店"},
+		{Account: 4, UserID: "user-z", Type: "customer", IAMLabel: "顾客"},
+	}
+	disambiguateWxIdentityLabels(sameOrg)
+	ensureUniqueWxIdentityLabels(sameOrg)
+	seenSameOrg := map[string]bool{}
+	sameOrgUnique := 1
+	for _, e := range sameOrg {
+		if e.Type == "customer" {
+			continue
+		}
+		if seenSameOrg[e.Label] {
+			sameOrgUnique = 0
+		}
+		seenSameOrg[e.Label] = true
+	}
+	require.Equal(t, 1, sameOrgUnique, "LBL_SAME_ORG_UNIQUE：跨账户同 org 也必须严格唯一")
+	t.Logf("LBL_SAME_ORG_UNIQUE=%d", sameOrgUnique)
+	require.Equal(t, "卡丹萨乐器 · #2", sameOrg[1].Label, "兜底序数从 2 起（(user_id, account) 升序保留第一条）")
+	require.Equal(t, "海淀店 · #2", sameOrg[3].Label, "第二组同 org 同样走兜底，互不串味")
+
+	// 兜底是幂等的：重复调用不得继续追加序数。
+	before := []string{sameOrg[1].Label, sameOrg[3].Label}
+	ensureUniqueWxIdentityLabels(sameOrg)
+	require.Equal(t, before, []string{sameOrg[1].Label, sameOrg[3].Label}, "ensureUniqueWxIdentityLabels 必须幂等")
 }
 
 // TestWxIdentityOrder3243 覆盖 D3：rank 组织 0 / 顾客 1；三级全序

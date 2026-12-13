@@ -37,12 +37,16 @@ export function isCurrentIdentity(item, key) {
 // 不读 sites 表、不拼 label（label 由服务端单点组合）。
 // ---------------------------------------------------------------------------
 
-// 登录点档位：组织登录点 0，顾客 1。`rank` 缺失（旧服务端 / legacy）时按 type 回退。
+// 登录点档位：组织登录点 0，顾客 1。
+// #3243 D3（Rev 3 收紧）：只有 `rank == null`（null/undefined）或非法值才按 type 回退；
+// 禁止 `Number(null) === 0` 把顾客判成组织档。
 export function loginPointRank(item) {
   if (!item) return 0
+  const fallback = item.type === 'customer' ? 1 : 0
+  if (item.rank == null) return fallback
   const rank = Number(item.rank)
   if (Number.isFinite(rank)) return rank
-  return item.type === 'customer' ? 1 : 0
+  return fallback
 }
 
 // D3 唯一全序谓词：rank 升序 → label 码点序 → user_id 升序（三级全序，幂等）。

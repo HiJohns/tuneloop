@@ -3,12 +3,12 @@
 #
 # 用法：bash scripts/verify-3243.sh <r1|r2|r3|r4|r5|r6|r7|r8|selfcheck|gate>
 #
-#   r1 → docs/evidence/3243/R1-label.txt    （label 基名 / IAM 覆盖 / 冲突升级 / legacy）
+#   r1 → docs/evidence/3243/R1-label.txt    （label 基名 / IAM 覆盖 / 冲突升级 / 第 4 级 + 兜底唯一 / legacy）
 #   r2 → docs/evidence/3243/R2-order.txt    （rank 0/1 + 三级全序 + 幂等）
 #   r3 → docs/evidence/3243/R3-badges.txt   （同组织多角色合并 + 徽标并集）
 #   r4 → docs/evidence/3243/R4-payload.txt  （GET /api/auth/wx-accounts 契约）
-#   r5 → docs/evidence/3243/R5-render.txt   （weapp 登录点页真实 render，DOM 断言）
-#   r6 → docs/evidence/3243/R6-eslint.txt   （三个前端改动文件 ESLint，no-undef=0）
+#   r5 → docs/evidence/3243/R5-render.txt   （weapp 登录点页 / 合并成功页真实 render，DOM 断言）
+#   r6 → docs/evidence/3243/R6-eslint.txt   （四个前端改动文件 ESLint，no-undef=0）
 #   r7 → docs/evidence/3243/R7-build.txt    （backend 全包编译）
 #   r8 → docs/evidence/3243/R8-docs.txt     （ui.md / api.md / cases / iam-notes 口径）
 #   gate → 供 pre-ready `--affected-cmd` 复用：`go build ./...` + 定向回归
@@ -186,6 +186,7 @@ row_r1() {
   fails="$(assert_token "$artifact" LBL_LEGACY_MERCHANT 1 "$fails")"
   fails="$(assert_token "$artifact" LBL_LEGACY_NOT_CUSTOMER 1 "$fails")"
   fails="$(assert_token "$artifact" LBL_UNIQUE_OK 1 "$fails")"
+  fails="$(assert_token "$artifact" LBL_SAME_ORG_UNIQUE 1 "$fails")"
   finish "$artifact" R1 "$fails"
 }
 
@@ -243,7 +244,8 @@ row_r5() {
   ( cd frontend-mobile && PATH="$NODE_BIN:$PATH" run_heavy ./node_modules/.bin/vitest run \
       --config vitest.config.js \
       scripts/page-smoke/account-select-3243.test.jsx \
-      scripts/page-smoke/account-select-2849.test.jsx ) > "$log" 2>&1
+      scripts/page-smoke/account-select-2849.test.jsx \
+      scripts/page-smoke/bind-needs-merge.test.jsx ) > "$log" 2>&1
   rc=$?
   printf 'VITEST_EXIT=%d\n' "$rc" >> "$artifact"
   [ "$rc" = "0" ] || fails=$((fails + 1))
@@ -258,6 +260,9 @@ row_r5() {
   fails="$(assert_token "$artifact" UI_BADGE_FALLBACK 1 "$fails")"
   fails="$(assert_token "$artifact" UI_COMPARATOR_IDEMPOTENT 1 "$fails")"
   fails="$(assert_token "$artifact" UI_REGRESSION 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_CROSS_ACCOUNT_ORDER 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_RANK_NULL_FALLBACK 1 "$fails")"
+  fails="$(assert_token "$artifact" UI_BIND_COPY 1 "$fails")"
   finish "$artifact" R5 "$fails"
 }
 
@@ -269,6 +274,7 @@ row_r6() {
     src/pages-weapp/account-select/AccountSelect.jsx
     src/utils/accountSelect.mjs
     src/pages-weapp/Profile.jsx
+    src/pages-weapp/bind/Bind.jsx
   )
   local json
   json="$( cd frontend-mobile && PATH="$NODE_BIN:$PATH" run_heavy ./node_modules/.bin/eslint "${files[@]}" -f json 2>"$log" )" || rc=$?
@@ -291,7 +297,7 @@ row_r6() {
   [ "$rc" = "0" ] || fails=$((fails + 1))
   fails="$(assert_token "$artifact" LINT_EXIT 0 "$fails")"
   fails="$(assert_token "$artifact" LINT_NO_UNDEF 0 "$fails")"
-  fails="$(assert_token "$artifact" LINT_FILE_COUNT 3 "$fails")"
+  fails="$(assert_token "$artifact" LINT_FILE_COUNT 4 "$fails")"
   finish "$artifact" R6 "$fails"
 }
 
@@ -319,6 +325,7 @@ row_r8() {
   local ui_point=0 ui_label=0 ui_order=0 ui_badge=0 ui_current=0
   local api_label=0 api_rank=0 api_badge=0 api_collision=0
   local case_doc=0 iam_doc=0 pc_doc=0
+  local doc_fallback=0 doc_same_org=0 doc_entry_cases=0 doc_entry_spec=0 doc_entry_pc=0
 
   grep -q '登录点模型（D1）' "$uidoc" && ui_point=1
   grep -q 'D2 label 规则' "$uidoc" && ui_label=1
@@ -335,6 +342,46 @@ row_r8() {
   grep -q '维修师由 `functional_roles`（`repair_technician`）承载' "$iamdoc" && iam_doc=1
   grep -q 'beaconiam#534' "$uidoc" && grep -q 'beaconiam#534' "$apidoc" && pc_doc=1
 
+  # Rev 3：末级 `#` 格式把「文档口径 ↔ 实现」绑在同一行（漏改任一侧即判 0）。
+  local impl="$ROOT/backend/handlers/wx_identity_display.go"
+  if grep -q '#<org_id 前 8 位>' "$uidoc" \
+    && grep -q '#<org_id 前 8 位>' "$apidoc" \
+    && grep -q 'wxIdentityShortOrgID(orgID, 8)' "$impl" \
+    && grep -q 'return "#" + short' "$impl"; then
+    doc_fallback=1
+  fi
+  # Rev 3：第 4 级 `基名 · #<user_id 前 4 位>` 必须在 ui.md 与 api.md 同文。
+  if grep -q 'user_id 前 4 位' "$uidoc" && grep -q 'user_id 前 4 位' "$apidoc"; then
+    doc_same_org=1
+  fi
+  # Rev 3：6 份在用用例文档无「切换身份」残留，且入口名统一为「切换登录点」。
+  local entry_residual=0 c
+  for c in "$ROOT/docs/cases/cases.md" "$ROOT/docs/cases/navigation.md" \
+           "$ROOT/docs/cases/organization.md" "$ROOT/docs/cases/profile.md" \
+           "$ROOT/docs/cases/h5-weapp-differences.md" "$casedoc"; do
+    grep -q '切换身份' "$c" && entry_residual=$((entry_residual + 1))
+  done
+  if [ "$entry_residual" = "0" ] && grep -q '切换登录点' "$casedoc"; then
+    doc_entry_cases=1
+  fi
+  # Rev 3：规格/主题文档仅 ui.md 的「已废弃」历史行保留旧名，其余零残留。
+  local spec_residual=0 s
+  for s in "$apidoc" "$iamdoc" "$ROOT/docs/topics/wechat/wechat-login.md" \
+           "$ROOT/docs/delete_user.md" "$ROOT/docs/ops/account-lifecycle.md"; do
+    grep -q '切换身份' "$s" && spec_residual=$((spec_residual + 1))
+  done
+  local ui_residual
+  ui_residual="$(grep -c '切换身份' "$uidoc" || true)"
+  if [ "$spec_residual" = "0" ] && [ "$ui_residual" = "1" ] \
+    && grep -q '原名「切换账户」/「切换身份」已废弃' "$uidoc"; then
+    doc_entry_spec=1
+  fi
+  # Rev 3：PC 合并提示（用户可见落点）已改「切换登录点」。
+  local pccopy="$ROOT/frontend-pc/src/components/WechatBinding.jsx"
+  if grep -q '切换登录点' "$pccopy" && ! grep -q '切换身份' "$pccopy"; then
+    doc_entry_pc=1
+  fi
+
   printf 'DOC_UI_POINT=%s\n' "$ui_point" >> "$artifact"
   printf 'DOC_UI_LABEL=%s\n' "$ui_label" >> "$artifact"
   printf 'DOC_UI_ORDER=%s\n' "$ui_order" >> "$artifact"
@@ -347,10 +394,16 @@ row_r8() {
   printf 'DOC_CASE=%s\n' "$case_doc" >> "$artifact"
   printf 'DOC_IAM=%s\n' "$iam_doc" >> "$artifact"
   printf 'DOC_PC=%s\n' "$pc_doc" >> "$artifact"
+  printf 'DOC_FALLBACK=%s\n' "$doc_fallback" >> "$artifact"
+  printf 'DOC_SAME_ORG=%s\n' "$doc_same_org" >> "$artifact"
+  printf 'DOC_ENTRY_CASES=%s\n' "$doc_entry_cases" >> "$artifact"
+  printf 'DOC_ENTRY_SPEC=%s\n' "$doc_entry_spec" >> "$artifact"
+  printf 'DOC_ENTRY_PC=%s\n' "$doc_entry_pc" >> "$artifact"
 
   for pair in DOC_UI_POINT=1 DOC_UI_LABEL=1 DOC_UI_ORDER=1 DOC_UI_BADGE=1 DOC_UI_CURRENT=1 \
               DOC_API_LABEL=1 DOC_API_RANK=1 DOC_API_BADGE=1 DOC_API_COLLISION=1 \
-              DOC_CASE=1 DOC_IAM=1 DOC_PC=1; do
+              DOC_CASE=1 DOC_IAM=1 DOC_PC=1 \
+              DOC_FALLBACK=1 DOC_SAME_ORG=1 DOC_ENTRY_CASES=1 DOC_ENTRY_SPEC=1 DOC_ENTRY_PC=1; do
     fails="$(assert_token "$artifact" "${pair%%=*}" "${pair#*=}" "$fails")"
   done
   finish "$artifact" R8 "$fails"

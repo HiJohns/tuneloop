@@ -11,7 +11,8 @@ package handlers
 //     无唯一约束），徽标取并集；**禁止**按角色拆出多个选项。
 // D2 label：基名 = IAM 覆盖 label → org_name → site_name → merchant_name →
 //     #<org_id:8>；同一次响应内基名冲突时整体升级为 `商户名 · 基名` →
-//     `商户名 · 网点名` → `基名 · #<org_id:6>`（保 #2455 可辨识性）。
+//     `商户名 · 网点名` → `基名 · #<org_id:6>` → `基名 · #<user_id:4>`，仍重名
+//     时按 (user_id, account) 追加 ` · #<序数>`（保证严格唯一）。
 // D3 排序：rank（组织 0 / 顾客 1）→ label 码点序 → user_id，三级全序，幂等。
 // D4 徽标：role ∪ functional_roles 归一后按固定展示序输出；site_admin 隐含
 //     site_member；组织登录点无已知 code → 员工；顾客 → 顾客。
@@ -22,6 +23,7 @@ package handlers
 import (
 	"log"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -72,8 +74,8 @@ type wxIdentityEntry struct {
 	IAMLabel string
 	// Legacy 账户（IAM 响应无 contexts）只有一个登录点，label 基名按 D2 的 legacy
 	// 序列回退，**不得**落成「顾客」（前两轮驳回项 2）。
-	Legacy       bool
-	AccountName  string
+	Legacy      bool
+	AccountName string
 	AccountNick string
 	// Label 是最终展示文本（消歧后写入）；RoleCodes 是徽标输入的归一角色集合。
 	Label     string
@@ -108,9 +110,9 @@ func wxIdentityLabelBase(iamLabel, orgName, siteName, merchantName, orgID string
 	case merchantName != "":
 		return merchantName
 	default:
-		short := wxIdentityShortOrgID(orgID, 8)
-		if short != "" {
-			return short
+		// 规格口径：#<org_id 前 8 位>（含 `#`）。org_id 为空时返回空串，由调用方兜底。
+		if short := wxIdentityShortOrgID(orgID, 8); short != "" {
+			return "#" + short
 		}
 		return ""
 	}
@@ -166,6 +168,11 @@ func wxIdentityCandidate(e wxIdentityEntry, base string, level int) string {
 		if short := wxIdentityShortOrgID(e.OrgID, 6); short != "" && base != "" {
 			return base + " · #" + short
 		}
+	case 4:
+		// 跨账户同一 org_id（不同用户的同一组织）：靠 user_id 前 4 位区分。
+		if short := wxIdentityShortOrgID(e.UserID, 4); short != "" && base != "" {
+			return base + " · #" + short
+		}
 	}
 	return ""
 }
@@ -189,7 +196,7 @@ func disambiguateWxIdentityLabels(entries []wxIdentityEntry) {
 		labels[i] = bases[i]
 	}
 
-	for level := 1; level <= 3; level++ {
+	for level := 1; level <= 4; level++ {
 		groups := make(map[string][]int, len(staff))
 		for _, i := range staff {
 			groups[labels[i]] = append(groups[labels[i]], i)
@@ -200,8 +207,24 @@ func disambiguateWxIdentityLabels(entries []wxIdentityEntry) {
 				continue
 			}
 			duplicate = true
+			// 该级候选先整组算出：只有真的能「把冲突组拆开」（候选出现 ≥2 个不同
+			// 取值）才整体升级；否则保持上一级结果，避免把无法区分的级别串进 label
+			// （例：两个 user_id 前 4 位相同 → 第 4 级不产生区分，交给第 5 级兜底）。
+			proposed := make(map[int]string, len(idxs))
+			distinct := make(map[string]bool, len(idxs))
 			for _, i := range idxs {
-				if next := wxIdentityCandidate(entries[i], bases[i], level); next != "" && next != labels[i] {
+				next := wxIdentityCandidate(entries[i], bases[i], level)
+				if next == "" {
+					next = labels[i]
+				}
+				proposed[i] = next
+				distinct[next] = true
+			}
+			if len(distinct) < 2 {
+				continue
+			}
+			for i, next := range proposed {
+				if next != labels[i] {
 					labels[i] = next
 				}
 			}
@@ -213,6 +236,48 @@ func disambiguateWxIdentityLabels(entries []wxIdentityEntry) {
 
 	for i := range entries {
 		entries[i].Label = labels[i]
+	}
+}
+
+// ensureUniqueWxIdentityLabels 是 D2 的第 5 级兜底（Rev 3）：第 1–4 级消歧后仍
+// 重名的组（例如两个用户的 user_id 前 4 位恰好相同），按 `(user_id, account)`
+// 升序保持第一条原样，从第 2 条起追加 ` · #<序数>`（序数从 2 起，跳过已被占用的
+// 取值），并打一条兜底日志。
+//
+// 不变量：同一响应内非顾客 label **严格互不相同**；结果与输入顺序无关且幂等
+// （第二次调用时已无重名，直接返回）。
+func ensureUniqueWxIdentityLabels(entries []wxIdentityEntry) {
+	groups := make(map[string][]int, len(entries))
+	used := make(map[string]bool, len(entries))
+	for i, e := range entries {
+		if e.Type == "customer" {
+			continue
+		}
+		groups[e.Label] = append(groups[e.Label], i)
+		used[e.Label] = true
+	}
+	for base, idxs := range groups {
+		if len(idxs) < 2 {
+			continue
+		}
+		sort.SliceStable(idxs, func(a, b int) bool {
+			ea, eb := entries[idxs[a]], entries[idxs[b]]
+			if c := strings.Compare(ea.UserID, eb.UserID); c != 0 {
+				return c < 0
+			}
+			return ea.Account < eb.Account
+		})
+		for k := 1; k < len(idxs); k++ {
+			ordinal := k + 1
+			label := base + " · #" + strconv.Itoa(ordinal)
+			for used[label] {
+				ordinal++
+				label = base + " · #" + strconv.Itoa(ordinal)
+			}
+			used[label] = true
+			entries[idxs[k]].Label = label
+			log.Printf("[wxAuth] #3243 label ordinal fallback key=%s ordinal=%d", base, ordinal)
+		}
 	}
 }
 
@@ -384,6 +449,9 @@ func unionWxIdentityCodes(a, b []string) []string {
 func finalizeWxIdentityResponse(entries []wxIdentityEntry) []wxIdentityEntry {
 	merged := mergeSameOrgWxIdentityPoints(entries)
 	disambiguateWxIdentityLabels(merged)
+	// D2 第 5 级兜底：4 级消歧后仍重名的组按 (user_id, account) 追加序数，
+	// 保证「同一响应内非顾客 label 严格互不相同」有实现保证（不依赖 fixture 巧合）。
+	ensureUniqueWxIdentityLabels(merged)
 
 	for i := range merged {
 		merged[i].RoleBadges = wxIdentityRoleBadges(merged[i].RoleCodes, merged[i].Type == "customer")

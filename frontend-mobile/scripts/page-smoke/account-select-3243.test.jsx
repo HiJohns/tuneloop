@@ -19,10 +19,17 @@
 //	UI_BADGE_FALLBACK=1
 //	UI_COMPARATOR_IDEMPOTENT=1
 //	UI_REGRESSION=1
+//	UI_CROSS_ACCOUNT_ORDER=1
+//	UI_RANK_NULL_FALLBACK=1
 import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import AccountSelect from '../../src/pages-weapp/account-select/AccountSelect'
-import { sortLoginPoints, compareLoginPoints, buildLoginPoints } from '../../src/utils/accountSelect.mjs'
+import {
+  sortLoginPoints,
+  compareLoginPoints,
+  buildLoginPoints,
+  loginPointRank,
+} from '../../src/utils/accountSelect.mjs'
 
 const out = (line) => process.stdout.write(`${line}\n`)
 
@@ -201,5 +208,73 @@ describe('登录点选择页展示口径 (#3243 R5)', () => {
     ) ? 1 : 0
     out(`UI_REGRESSION=${regression}`)
     expect(regression).toBe(1)
+  })
+
+  it('TestAccountSelectCrossAccountOrder3243', async () => {
+    // #3243 R5（Rev 3 观察项 2）：两账户平铺后必须按**全局**规范序渲染，
+    // 不得按 accounts[] 分块呈现（账户块序与规范序相反）。
+    const crossAccounts = [
+      {
+        user_id: 'user-x',
+        name: '员工甲',
+        is_customer: false,
+        contexts: [
+          { type: 'customer', label: '顾客', rank: 1, role_badges: ['顾客'] },
+          { type: 'org', org_id: 'org-z', org_name: '西铁营店', role: 'STAFF', functional_roles: [], label: '西铁营店', rank: 0, role_badges: ['员工'] },
+        ],
+      },
+      {
+        user_id: 'user-y',
+        name: '员工乙',
+        is_customer: false,
+        contexts: [
+          { type: 'org', org_id: 'org-a', org_name: '卡丹萨', role: 'ADMIN', functional_roles: [], label: '卡丹萨', rank: 0, role_badges: ['网点管理员'] },
+        ],
+      },
+    ]
+    window.sessionStorage.setItem('wx_accounts_prefetched', JSON.stringify({
+      accounts: crossAccounts,
+      exchange_token: 'exchange-3243-cross',
+      ts: Date.now(),
+    }))
+
+    render(<AccountSelect />)
+
+    await waitFor(() => {
+      expect(screen.getByText('西铁营店')).toBeTruthy()
+    })
+
+    const labels = renderedLabels().filter((t) => ['卡丹萨', '西铁营店', '顾客'].includes(t))
+    const dedup = labels.filter((t, i) => labels.indexOf(t) === i)
+    // 规范序：卡丹萨 < 西铁营店 < 顾客（顾客恒最后）；分块渲染会得到西铁营店在前。
+    const crossOrder = (dedup.length === 3 && dedup.join('|') === '卡丹萨|西铁营店|顾客') ? 1 : 0
+    out(`UI_CROSS_ACCOUNT_ORDER=${crossOrder}`)
+    expect(dedup).toEqual(['卡丹萨', '西铁营店', '顾客'])
+    expect(crossOrder).toBe(1)
+
+    // 比较器本身也必须是跨账户的全局序（页面与契约同源）。
+    const flat = sortLoginPoints(buildLoginPoints(crossAccounts)).map((p) => p.label)
+    expect(flat).toEqual(['卡丹萨', '西铁营店', '顾客'])
+  })
+
+  it('TestLoginPointRankNullFallback3243', () => {
+    // #3243 D3（Rev 3 观察项 1）：`rank` 为 null/undefined 才按 type 回退；
+    // 旧实现 `Number(null) === 0` 会把顾客判成组织档（本用例即负例探针）。
+    const customerNull = loginPointRank({ rank: null, type: 'customer' })
+    const orgNull = loginPointRank({ rank: null, type: 'org' })
+    const customerUndefined = loginPointRank({ type: 'customer' })
+    const explicitCustomer = loginPointRank({ rank: 1, type: 'customer' })
+    const explicitOrg = loginPointRank({ rank: 0, type: 'org' })
+    const rankNullOK = (
+      customerNull === 1
+      && orgNull === 0
+      && customerUndefined === 1
+      && explicitCustomer === 1
+      && explicitOrg === 0
+    ) ? 1 : 0
+    out(`UI_RANK_NULL_FALLBACK=${rankNullOK}`)
+    expect(customerNull).toBe(1)
+    expect(orgNull).toBe(0)
+    expect(rankNullOK).toBe(1)
   })
 })

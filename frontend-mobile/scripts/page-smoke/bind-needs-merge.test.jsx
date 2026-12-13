@@ -110,8 +110,12 @@ describe('Bind page needs_merge (#2445)', () => {
     fireEvent.click(mergeBtn)
 
     await waitFor(() => expect(document.body.textContent).toContain('合并成功'))
-    expect(document.body.textContent).toContain('切换身份')
+    expect(document.body.textContent).toContain('切换登录点')
+    expect(document.body.textContent).not.toContain('切换身份')
     expect(document.body.textContent).not.toContain('编辑资料')
+    const bindCopy = (document.body.textContent.includes('切换登录点')
+      && !document.body.textContent.includes('切换身份')) ? 1 : 0
+    process.stdout.write(`UI_BIND_COPY=${bindCopy}\n`)
 
     const mergeCall = platform.request.mock.calls.find(([url]) =>
       String(url).includes('/wechat-bind/merge'))
@@ -163,7 +167,8 @@ describe('Bind page needs_merge (#2445)', () => {
 
     const hasToUserId = nav.includes('to_user_id=u-y') ? 1 : 0
     const hasUsername = nav.includes('username=13900002445') ? 1 : 0
-    const keepsSwitch = document.body.textContent.includes('切换身份') ? 1 : 0
+    // #3243 R5：入口名统一为「切换登录点」（token 名沿用 #2992 合同 R4_*，断言口径已翻转）。
+    const keepsSwitch = document.body.textContent.includes('切换登录点') ? 1 : 0
     let mismatch = 0
     if (!hasToUserId) mismatch += 1
     if (!hasUsername) mismatch += 1
