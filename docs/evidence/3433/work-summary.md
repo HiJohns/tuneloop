@@ -50,9 +50,9 @@
 ### Conclusion
 
 - 结论：3359 的 fix commit 改为显式 pin（`FIX_COMMIT_PIN` + subject 含 `(#3359)` 校验），r3 的规格锚点对齐当前 `22×28`；六行证据在基线 `d67b453` 上全 PASS，两个历史切片写法（`git log -1` 反推、`26×28`）均实测判红。
-- 风险：#3431（`heavy()` 把产品目录当锁目录）尚未合入，复跑会在 `frontend-mobile/` 生成 `host.*` / `events.jsonl` 锁残留；本单收口前已清理、未入库，该缺陷属 #3431 范围，本单不重复修。
-- 未决：若日后有提交同时改 `Cart.jsx` 与恰好 1 个 cart 冒烟用例，R6 的 `LEGACY_UNCHANGED_FILES` 会退化为 6、`LEGACY_R4_RED` 变 0（fail-loud），届时按 `plan_gap` 回 Architect 重设负例。
+- 风险：#3431（`heavy()` 把产品目录当锁目录）尚未合入，复跑会在 `frontend-mobile/` 生成 host.* 与 events.jsonl 锁残留；本单收口前已清理、未入库，该缺陷属 #3431 范围，本单不重复修。
+- 未决：若日后有提交同时改 `frontend-mobile/src/pages/Cart.jsx` 与恰好 1 个 cart 冒烟用例，R6 的 `LEGACY_UNCHANGED_FILES` 会退化为 6、`LEGACY_R4_RED` 变 0（fail-loud），届时按 `plan_gap` 回 Architect 重设负例。
 - 说明：计划 Input Truth 第 4 条的字面 `grep -cF 'has 26×28'` 因引号写法实测为 0；按语义核对为 `grep -cF "has '26×28'"`=1 且 `grep -cF '26×28' docs/spec/ui/ui.md`=0（缺陷成立），runner 按 `has '26×28'` 判据实现。
-- checks_applied：`light-heavy.md` / `verification-matrix.md` / `plan-completeness.md` / `frontend-diag.md` / `contract-check.md`；`WARN:CHECK_UNKNOWN_TAG status:wip` 与 `size:M` 为流程标签、不映射检查模块，`WARN:CHECK_CAP` 丢弃项本单不读取。
+- checks_applied（prompts/checks 下的检查模块）：light-heavy / verification-matrix / plan-completeness / frontend-diag / contract-check；`WARN:CHECK_UNKNOWN_TAG status:wip` 与 `size:M` 为流程标签、不映射检查模块，`WARN:CHECK_CAP` 丢弃项本单不读取。
 
 *Model: DeepSeek V4.1 Flash 1017*
