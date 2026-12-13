@@ -1,5 +1,5 @@
-# build=1.0.a3f34deaacf4 # commit=a3f34deaacf4ef75599ad9638a3e52e133df8d3c # dirty=true
-# tree=a3f34deaacf4ef75599ad9638a3e52e133df8d3c
+# build=1.0.a3f34deaacf4 # commit=a3f34deaacf4ef75599ad9638a3e52e133df8d3c # dirty=false
+# tree=45758bf5deba606da6b531c4729081f04f5b3210
 GO_TEST_EXIT=0
 PAY_BADGES=1
 PAY_CONTEXTS=4
