@@ -35,7 +35,9 @@ const instrumentA = {
 }
 
 // 夹具 B：同结构但 `sn` 为空串 —— 标题必须落到 `-` 兜底，不得渲染空白。
-const instrumentB = { ...instrumentA, id: 'inst-2', sn: '' }
+// `site_name` 唯一化：用于断言「夹具 B 的响应确实被页面消费」（见 Bug 1 红绿：
+// 若 id 漂移导致桩不命中，页面会落到兜底桩 `{list:[]}`，渲染不出该网点名）。
+const instrumentB = { ...instrumentA, id: 'inst-2', sn: '', site_name: '夹具B网点' }
 
 const jsonResp = (data) => ({
   ok: true,
@@ -61,13 +63,26 @@ const stubInstrumentApis = (instrument) => {
   }))
 }
 
-const renderDetail = async () => {
+// `id` 必须与 `stubInstrumentApis(<fixture>)` 的夹具 id 一致：桩以
+// `/instruments/${instrument.id}` 为键匹配；两者不一致时请求落到通用兜底
+// `{list:[]}`，断言看似通过但声明的夹具从未执行（Round 1 Bug 1）。
+const renderDetail = async (id = 'inst-1') => {
   const { default: StaffInstrumentDetail } = await import('../../src/pages/StaffInstrumentDetail')
   return render(
-    <MemoryRouter initialEntries={[`/staff/instrument?id=${'inst-1'}`]}>
+    <MemoryRouter initialEntries={[`/staff/instrument?id=${id}`]}>
       <StaffInstrumentDetail />
     </MemoryRouter>
   )
+}
+
+// 断言「夹具响应真的进入页面」：请求 URL 命中该夹具 id，且页面渲染出该夹具独有的网点名。
+// 仅内部断言，不新增 token / 合同行。
+const expectFixtureApplied = async (instrument) => {
+  const calledUrls = fetch.mock.calls.map(([input]) => String(input))
+  expect(calledUrls.some((url) => url.includes(`/instruments/${instrument.id}`))).toBe(true)
+  await waitFor(() => {
+    expect(document.body.textContent).toContain(instrument.site_name)
+  })
 }
 
 const titleOf = () => document.body.querySelector('[data-testid="staff-instrument-title"]')
@@ -98,11 +113,12 @@ describe('#3229 员工端乐器详情标题 = SN', () => {
   it('R1 标题元素文本 = sn；sn 为空时回落 `-`；修前形态渲染为空', async () => {
     // --- 夹具 A：标题 = sn ---
     stubInstrumentApis(instrumentA)
-    const view = renderDetail()
+    const view = renderDetail(instrumentA.id)
     await view
     await waitFor(() => {
       expect(titleOf()).not.toBeNull()
     })
+    await expectFixtureApplied(instrumentA)
     const titleA = titleOf()?.textContent || ''
     expect(titleA).toBe('32143124153')
 
@@ -115,12 +131,16 @@ describe('#3229 员工端乐器详情标题 = SN', () => {
     cleanup()
 
     // --- 夹具 B：sn 为空 → `-` 兜底 ---
+    // 必须打开夹具 B 的 id，否则桩（以 inst-2 为键）不命中，页面落到 `{list:[]}`：
+    // 标题仍会显示 `-`，但「空串 → 兜底」这条核心语义（`''` 而非 `undefined`）
+    // 实际未被验证 —— Round 1 Bug 1。
     stubInstrumentApis(instrumentB)
-    const viewB = renderDetail()
+    const viewB = renderDetail(instrumentB.id)
     await viewB
     await waitFor(() => {
       expect(titleOf()).not.toBeNull()
     })
+    await expectFixtureApplied(instrumentB)
     const titleB = titleOf()?.textContent || ''
     expect(titleB).toBe('-')
 
