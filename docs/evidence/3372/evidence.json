@@ -36,7 +36,7 @@
       "assert": "exit 0；首行 provenance；含 `MYREPAIRS_PAGE2=1`、`MYREPAIRS_EARLY=0`、`STAFFORDERS_PAGE2=1`、`STAFFORDERS_EARLY=0`、`LOSS_PAGE2=1`、`LOSS_EARLY=0`、`LEASES_PAGE2=1`、`LEASES_EARLY=0`、`PAGES_TOTAL=4`、`VITEST_EXIT_PAGES=0`；末行 `RESULT: PASS`",
       "actual": "jsdom 真实渲染四页（/my-repairs 顾客身份、/staff/orders、/instrument-loss-manage、/my-leases），首屏 total 分别 40/40/40/30、每页 20/20/20/10 条；注入触底度量(600/600/1200) 后各自发出 1 个 page=2 请求（/user/repair-services、/warehouse/orders、/instrument-loss、/orders）；未触底度量(0/600/1200) 下四页均 0 个 page=2 请求；vitest 5/5 passed；contract reconcile VERIFY: PASS",
       "expected": "10 个 token 全为期望值",
-      "negative": "任一页未触底就请求 → 对应 `*_EARLY` 非 0；把 `MyRepairs` 守卫回退成 `!loading`（顾客路径）→ `MYREPAIRS_PAGE2` 变 0；删掉某页的 `onScrollToLower` → 该页 `*_PAGE2` 变 0；四条页面用例合并成「一页代表」→ `PAGES_TOTAL` 小于 4",
+      "negative": "任一页未触底就请求 → 对应 `*_EARLY` 变 1；把 `MyRepairs` 守卫回退成 `!loading`（顾客路径）→ `MYREPAIRS_PAGE2` 变 0；删掉某页的 `onScrollToLower` → 该页 `*_PAGE2` 变 0；四条页面用例合并成「一页代表」→ `PAGES_TOTAL` 小于 4",
       "negative_result": "负例在每次运行中真实执行（四页各一次未触底渲染 + 滚动事件），取值 0 即「未触底不请求」成立；`MyRepairs` 回退守卫与删除调用点两种改动由 R3（修前形态 0 请求）与页面源码守卫共同证伪",
       "pass": true
     },
@@ -78,7 +78,7 @@
       "assert": "exit 0；首行 provenance；含 `DOCS_EXIT=0`、`DIFF_TABLE_3372=1`、`DIFF_DIVERGENCE_3381=1`、`UI_SPEC_SCROLL_LOWER=1`、`FRONTPAGE_STALE_GUIDANCE=0`；末行 `RESULT: PASS`",
       "actual": "`docs/cases/h5-weapp-differences.md` §2 存在一行同时含 `#3372` + `onScrollToLower` + `lowerThreshold` + `50` + `语义等价`（该行编号 A29——A28 在同族 #3371 已占用，按计划 D13「按当时 HEAD 的下一个空闲号」写入，token 以 Issue 号锚定不受影响）；§4 存在一行含 `scrollX` 与 `#3381`；`docs/spec/ui/ui.md` §2.1a 含 `onScrollToLower` 与 `taro-shim`；`docs/topics/frontpage.md` §7 不再出现「H5 下该 prop 失效」且不再有「不用 onScrollToLower」的旧理由",
       "expected": "5 个 token 全为期望值",
-      "negative": "只改 ui.md → `DIFF_TABLE_3372` 变 0；C6 不链 Issue（无 `#3381`）→ `DIFF_DIVERGENCE_3381` 变 0；frontpage 保持旧理由（同行出现 `onScrollToLower` 与「失效」或原文「H5 下该 prop 失效」）→ `FRONTPAGE_STALE_GUIDANCE` 非 0",
+      "negative": "只改一份文档 → 对应 token 变 0；C6 未链 #3381 → `DIFF_DIVERGENCE_3381` 变 0；frontpage 仍写「不用 `onScrollToLower`（H5 失效）」→ `FRONTPAGE_STALE_GUIDANCE` 变 1",
       "negative_result": "各 token 由「小节截取 + 同行多关键词」检测器计算：删掉任一文档或任一关键词即失配；检测器曾因 frontpage 未截到正确小节而输出 `MISSING_SECTION` / `FRONTPAGE_STALE_GUIDANCE=99`，证明检测不是恒绿",
       "pass": true
     },
@@ -90,9 +90,9 @@
         "docs/evidence/3372/R6-static.txt"
       ],
       "assert": "exit 0；首行 provenance；含 `ESLINT_EXIT=0`、`LINT_NO_UNDEF=0`、`WEAPP_SHIM_ALIAS=0`、`CALLSITE_PAGES_UNCHANGED=3`、`NATIVE_COPY_TOUCHED=0`、`MYREPAIRS_DIFF_1_1=1`；末行 `RESULT: PASS`",
-      "actual": "5 个变更文件经 eslint：0 errors（仅存量 i18n/no-hardcoded-ui-string warning），no-undef 计数 0；`frontend-mobile/config/index.js` 不含 `@tarojs/components` alias（weapp 走原生组件，不经过 shim）；fix commit 的改动集合不含 StaffOrders / InstrumentLossManage / MyLeases 与 `pages-weapp/MyLeases.jsx`；`git diff --numstat` 对 MyRepairs.jsx 恰为 `1 1`（只改触底守卫一行）",
+      "actual": "5 个变更文件经 eslint：0 errors（仅存量 i18n/no-hardcoded-ui-string warning），no-undef 计数 0；`frontend-mobile/config/index.js` 不含 `@tarojs/components` alias（weapp 走原生组件，不经过 shim）；fix commit 的改动集合不含 StaffOrders / InstrumentLossManage / MyLeases 与 `frontend-mobile/src/pages-weapp/MyLeases.jsx`；`git diff --numstat` 对 MyRepairs.jsx 恰为 `1 1`（只改触底守卫一行）",
       "expected": "6 个 token 全为期望值",
-      "negative": "漏 import `forwardRef` / `shouldLoadMore` → `LINT_NO_UNDEF` 大于 0 且 `ESLINT_EXIT` 非 0；把 shim 也 alias 进 weapp 构建 → `WEAPP_SHIM_ALIAS` 变 1；顺手改了 `StaffOrders` / `InstrumentLossManage` / `MyLeases` 之一 → `CALLSITE_PAGES_UNCHANGED` 小于 3；改了 weapp 专属副本 `pages-weapp/MyLeases.jsx` → `NATIVE_COPY_TOUCHED` 变 1；`MyRepairs` 改动超出守卫一行 → `MYREPAIRS_DIFF_1_1` 变 0",
+      "negative": "漏 import `forwardRef` / `shouldLoadMore` → `LINT_NO_UNDEF` 大于 0 且 `ESLINT_EXIT` 非 0；把 shim 也 alias 进 weapp 构建 → `WEAPP_SHIM_ALIAS` 变 1；顺手改了 `StaffOrders` / `InstrumentLossManage` / `MyLeases` 之一 → `CALLSITE_PAGES_UNCHANGED` 小于 3；改了 weapp 专属副本 pages-weapp/MyLeases.jsx → `NATIVE_COPY_TOUCHED` 变 1；`MyRepairs` 改动超出守卫一行 → `MYREPAIRS_DIFF_1_1` 变 0",
       "negative_result": "`MYREPAIRS_DIFF_1_1` 由 numstat 精确比对 `1 1`（多改一行即失配）；`CALLSITE_PAGES_UNCHANGED` 逐文件反查 fix commit 改动集（命中即打印 `CALLSITE_PAGE_MODIFIED=`）；`WEAPP_SHIM_ALIAS` 直接 grep weapp 构建配置（命中即 1）",
       "pass": true
     }
