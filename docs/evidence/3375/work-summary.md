@@ -6,7 +6,7 @@
 - build: 1.0.a3b110afb895
 - commit: a3b110afb895c3e836d03d74bec7232a306a00b6
 - dirty: false
-- gate: FAIL (pre-ready-3375.json @ 20261213-130115)
+- gate: PASS (pre-ready-3375.json @ 20261213-130150)
 - evidence rows: 7/7 PASS
 
 ### Evidence Contract
@@ -48,12 +48,13 @@
 - commit: a3b110afb895c3e836d03d74bec7232a306a00b6
 - dirty: false
 - plan_sha256: 3a61bbe7e265c4fbbef1eb4a19f32b00f8a08227e6bfd9ac61751b720cbb1197
-- head: 79ebf9959b70b7b9a94d40ca47866f8e54e858da
+- head: 35d8b188f50c888d9db5a5e1ef26b0028ac1c8a3
 
 ### Conclusion
 
 - 结论：3 个乐器报损页的滚动容器补齐显式三件套（`flex:'1 1 0%'` + `minHeight:0` + `overflowY:'auto'`，另加 `WebkitOverflowScrolling:'touch'`）与唯一 `data-testid`；页首标题条、根层 `100vh`、卡片/文案/字段/顺序、`scrollY`/`onScrollToLower` 逐字未动。
 - 红绿实证：先在未改产品代码的树上跑新用例 → 3 页 `*_SCROLL_*`/`*_LAST_ACTION_*`/`*_HEADER_OUTSIDE` 全 0（红绿日志本地留存，未入库）；改后全 1，且每页两条等价容器负例常驻判假。
 - weapp 中性：`git diff --name-only <merge-base>..HEAD -- frontend-mobile/src/pages-weapp` 为 0，3 个薄壳仍能渲染同一共用页（R4）；既有的 `frontend-mobile/scripts/page-smoke/instrument-loss-2615.test.jsx` 未改且全绿（R5/R6）。
+- 编译冒烟：`backend/` 下 `go build ./...` exit 0（本单无后端改动）。
 - 风险：jsdom 不做布局，像素级「能滚到并点」由验收阶段的人力回执承接（Decision Lock D9）；`onScrollToLower` 在 H5 不触发属 #3372，本单未触碰。
 - 未决项：无。全量 `go test ./...` / 全量 `npm run smoke` / `npm run build:weapp` 由 Gate-Board #2450 批次承担（D6）。
