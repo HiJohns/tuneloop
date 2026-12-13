@@ -1,0 +1,87 @@
+# build=1.0.1485b1c5e7c2 # commit=1485b1c5e7c28946f43226c0f6db5d3ab23afd01 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-4b42e8f8 at_ms=1797170321443 wait_ms=5252
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-4b42e8f8 wait_ms=5252
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/worktrees/tuneloop/wt-3371/frontend-mobile
+
+stderr | scripts/page-smoke/checkout-bottom-bar-3371.test.jsx > bottom-bar-3371: batch > 无测量 API → 保 144 下限，且 spacer 是滚动容器最后一个子节点
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+Warning: validateDOMNesting(...): <div> cannot appear as a child of <select>.
+    at div
+    at select
+    at div
+    at div
+    at div
+    at div
+    at div
+    at div
+    at div
+    at BatchCheckout (/home/coder/worktrees/tuneloop/wt-3371/frontend-mobile/src/pages-weapp/Checkout.jsx:1617:26)
+    at Checkout
+    at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: Invalid DOM property `maxlength`. Did you mean `maxLength`?
+    at input
+    at div
+    at div
+    at div
+    at div
+    at div
+    at BatchCheckout (/home/coder/worktrees/tuneloop/wt-3371/frontend-mobile/src/pages-weapp/Checkout.jsx:1617:26)
+    at Checkout
+    at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at BatchCheckout (/home/coder/worktrees/tuneloop/wt-3371/frontend-mobile/src/pages-weapp/Checkout.jsx:1617:26)
+    at Checkout
+    at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+Warning: React does not recognize the `showScrollbar` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `showscrollbar` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at BatchCheckout (/home/coder/worktrees/tuneloop/wt-3371/frontend-mobile/src/pages-weapp/Checkout.jsx:1617:26)
+    at Checkout
+    at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+BATCH_FLOOR_CLEARANCE=144
+BATCH_SPACER_LAST_IN_SCROLL=1
+BATCH_MEASURED_CLEARANCE=216
+BATCH_CLEARANCE_EXCEEDS_BAR=1
+BATCH_ZERO_MEASURE_KEEPS_FLOOR=1
+BATCH_NEW_ADDR_ENTRY=1
+BATCH_FORM_FIELDS_IN_SCROLL=1
+BATCH_BAR_OUTSIDE_SCROLL=1
+BATCH_BAR_OVERLAY_SPEC=1
+ ✓ scripts/page-smoke/checkout-bottom-bar-3371.test.jsx (10 tests | 5 skipped) 3753ms
+   ✓ bottom-bar-3371: batch > 无测量 API → 保 144 下限，且 spacer 是滚动容器最后一个子节点 1829ms
+   ✓ bottom-bar-3371: batch > 实测底栏 200 → spacer 216，且恒大于底栏高度 396ms
+   ✓ bottom-bar-3371: batch > 实测 0（不可用）→ 保 144 下限 395ms
+   ✓ bottom-bar-3371: batch > 「+ 使用新地址」可点，展开后的详细地址/邮编是滚动容器后代 554ms
+   ✓ bottom-bar-3371: batch > 底栏在滚动容器之外，且保持 absolute + zIndex≥50（§1.5 结构契约） 568ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed | 5 skipped (10)
+   Start at  13:58:43
+   Duration  9.00s (transform 1.15s, setup 99ms, collect 659ms, tests 3.75s, environment 1.75s, prepare 951ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797170333913 hold_ms=12470
+BATCH_VITEST_EXIT=0
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

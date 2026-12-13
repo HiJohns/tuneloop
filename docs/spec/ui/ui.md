@@ -1711,6 +1711,15 @@ API 来源：
 
 为容纳该提示，内容区底部留白同步放大：单件 `pb-28 → pb-44`（weapp `112 → 176`）、批量 `pb-28 → pb-36`（weapp `112 → 144`）。
 
+**下单页底栏留白与遮挡（#3371）**: 固定底栏的高度由**内容**决定（合计行 + 协议提示换行行数 + 48px 主 CTA），而内容区底部留白一旦写死就会在小屏/字体放大时不足——底栏盖住内容末尾，「+ 使用新地址」以及展开后的「详细地址 / 邮编」永久停在底栏后面（用户感知为「点了没反应 / 表单不出现」）。
+
+- **口径**：内容区底部留白 = `max(实测底栏高度 + 16, 176/144)`（单件 176、批量 144 为 #2273 的**下限**，不推翻）；实测不可得或非法（0 / NaN / 负数）时保下限。
+- **唯一判定**：`frontend-mobile/src/utils/scrollLayout.js` 的 `computeBarClearance`（配 `CHECKOUT_BAR_MIN_CLEARANCE` / `BAR_CLEARANCE_GAP`）；任何调用点禁止自行写常量或自行算余量。
+- **载体**：单件（weapp `pages-weapp/Checkout.jsx` 根容器）用 `paddingBottom`；批量用**滚动内容末尾的 spacer**（`data-testid="checkout-batch-bottom-spacer"`），不得把留白挂在 `scroll-view` 自身 padding 上（微信原生滚动容器把自身 padding 当视口内边距，内容滚不到该区域）。
+- **测量**：`Taro.createSelectorQuery()` 量 `#checkout-single-bar` / `#checkout-batch-bar`（同首页底部导航 `#2343` 口径）；无该 API（H5 / jsdom / 旧基础库）时直接回落下限，分支不得抛错。
+- **结构不变**（§1.5）：单件底栏 `fixed bottom:0`、批量底栏 `absolute bottom:0` + `zIndex:50`；批量根层保持 `height:100vh` + `overflow:hidden`。
+- **验收**：320 / 375 两档宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡；同等缺陷的 H5 副本归 #3369（本段口径为 weapp）。
+
 **样式**: 三处辅助说明文案（下单页物流费提示、支付页物流费提示、归还页归还提醒）共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同：
 
 - 下单页（`pages/Checkout.jsx` H5 与 `pages-weapp/Checkout.jsx` weapp）在合计摘要区域（单件：合计行下方；批量：分组明细之后、「暖心提示」之前）用 `NOTICE_WARNING`；协议提示用 `NOTICE_LEGAL`（居中）；H5 与 weapp 逐项一致（#3081 同时消除了 H5 原 16px 默认字号的漂移）；
