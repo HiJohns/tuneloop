@@ -59,6 +59,9 @@ export default function RepairQuote() {
     nav(`/payment?type=repair&id=${requestId}`, { replace: true })
   }
 
+  // #3394：缺 `request_id` 直达（手输地址 / 外链 / 截断分享）不得永久停留在「加载中...」。
+  // 文案复用本页既有终止态「维修工单不存在」（与「工单取不到」同语义）。
+  if (!requestId) return <View className="h-screen flex items-center justify-center"><Text className="text-zinc-400">维修工单不存在</Text></View>
   if (loading) return <View className="h-screen flex items-center justify-center"><Text className="text-zinc-400">加载中...</Text></View>
   if (!request) return <View className="h-screen flex items-center justify-center"><Text className="text-zinc-400">维修工单不存在</Text></View>
 
