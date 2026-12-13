@@ -6,13 +6,14 @@
 #   数据可见范围口径：直属员工商户子树、多网点员工当前登录网点
 #   （撤销 #1911 的「按 site_members 全部站点聚合」；筛选选项 sites 同 scope 收敛）
 #
-# 用法：bash scripts/verify-3234.sh <r1|r2|r3|r4|r5|r6|selfcheck>
+# 用法：bash scripts/verify-3234.sh <r1|r2|r3|r4|r5|r6|r7|selfcheck>
 #   r1  docs/evidence/3234/R1-visible-org.txt       可见组织唯一谓词（#3234 + #2849 + #3257）
 #   r2  docs/evidence/3234/R2-instrument-scope.txt  乐器列表口径（GET /api/instruments）
 #   r3  docs/evidence/3234/R3-loss-ledger-flip.txt  丢失台账随乐器口径（#2515 R3 翻转 +#2615 列表不回归）
 #   r4  docs/evidence/3234/R4-inventory-sites.txt   库存（rent-setting）+ 网点列表
 #   r5  docs/evidence/3234/R5-filter-sites.txt      筛选选项 sites 下拉收敛
 #   r6  docs/evidence/3234/R6-build-smoke.txt       构建 + 全包编译冒烟
+#   r7  docs/evidence/3234/R7-export-fixture.txt    #2578 共享导出夹具 org 域修正（#2578/#2586/#2702）
 #
 # 约定（#3046）：
 #   * source scripts/verify-lib.sh；首行 verify_lib_provenance、末行 verify_lib_finish 对账；
@@ -21,13 +22,13 @@
 #   * 任一行失败 → `RESULT: FAIL` + exit 1。
 #   * 重命令经 ~/.config/opencode/scripts/heavy-run.sh（host 锁只包命令本身）。
 #   * 只跑 `-run` 定向用例，禁止回显/执行全量套件（P20 / #2651）。
-#   * 对账是全套（r1..r6 产物齐备）后才全绿：首遍生成全部产物，第二遍全绿。
+#   * 对账是全套（r1..r7 产物齐备）后才全绿：首遍生成全部产物，第二遍全绿。
 # =============================================================================
 set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|selfcheck) ;;
+  r1|r2|r3|r4|r5|r6|r7|selfcheck) ;;
   *)
     sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
@@ -253,6 +254,56 @@ r6)
   emit "R6_BUILD_EXIT=$build_rc"
   emit "R6_COMPILE_SMOKE_EXIT=$smoke_rc"
   finish "R6-build-smoke.txt" || exit 1
+  ;;
+
+r7)
+  raw="$WORK/r7.log"
+  # Rev 4（D11 / F7）：#2578 共享导出夹具（seedExportFixture2578）补齐 org 域后，
+  # 导出/列表（#2578）、导出权限（#2586）与导出工作表（#2702）三处既有用例一起复跑。
+  #   #2578 行内 token：EXPORT_SN_FILTER / EXPORT_CATEGORY_DESC / EXPORT_EXCLUDE /
+  #                     EXPORT_SCOPE_SITE / EXPORT_HEADER_SN / EXPORT_ROWS_EQ_LIST
+  #   #2586 行内 token：EXPORT_WITH_READ_PERM_SNS
+  #   #2702 行内 token：EXPORT_HTTP / EXPORT_DATA_ROWS
+  go_case ./handlers 'TestExportScope2578|TestExportPerm2586|TestExportSingleSheet2702' "$raw"
+  test_rc=$?
+  note "R7_TEST_EXIT=$test_rc"
+  [ "$test_rc" = "0" ] || { fail "导出/列表/权限/工作表用例未通过（见 R7_TEST_EXIT）"; tail -60 "$raw" >> "$LOG"; }
+  gtg_verify_log "$raw" "r7 TestExportScope2578" >> "$LOG" 2>&1 || fail "零用例/全 skip 守卫判红（r7）"
+
+  export_scope_site="$(field_of "$raw" 'EXPORT_SCOPE_SITE')"
+  export_sn_filter="$(field_of "$raw" 'EXPORT_SN_FILTER')"
+  export_category_desc="$(field_of "$raw" 'EXPORT_CATEGORY_DESC')"
+  export_exclude="$(field_of "$raw" 'EXPORT_EXCLUDE')"
+  export_header_sn="$(field_of "$raw" 'EXPORT_HEADER_SN')"
+  export_rows_eq_list="$(field_of "$raw" 'EXPORT_ROWS_EQ_LIST')"
+  export_with_read_perm_sns="$(field_of "$raw" 'EXPORT_WITH_READ_PERM_SNS')"
+  export_http="$(field_of "$raw" 'EXPORT_HTTP')"
+  export_data_rows="$(field_of "$raw" 'EXPORT_DATA_ROWS')"
+
+  note "R7_PARSED scope_site=$export_scope_site sn_filter=$export_sn_filter category_desc=$export_category_desc exclude=$export_exclude header_sn=$export_header_sn rows_eq_list=$export_rows_eq_list with_read_perm_sns=$export_with_read_perm_sns http=$export_http data_rows=$export_data_rows"
+  for pair in "export_scope_site:EXPORT_SCOPE_SITE" "export_sn_filter:EXPORT_SN_FILTER" \
+              "export_category_desc:EXPORT_CATEGORY_DESC" "export_exclude:EXPORT_EXCLUDE" \
+              "export_header_sn:EXPORT_HEADER_SN" "export_rows_eq_list:EXPORT_ROWS_EQ_LIST" \
+              "export_with_read_perm_sns:EXPORT_WITH_READ_PERM_SNS" "export_http:EXPORT_HTTP" \
+              "export_data_rows:EXPORT_DATA_ROWS"; do
+    var="${pair%%:*}"; src="${pair##*:}"
+    val="${!var}"
+    case "$val" in
+      ''|*[!0-9]*) fail "无法解析 ${src}（原始 token 行缺失）" ;;
+    esac
+  done
+
+  emit "EXPORT_SCOPE_SITE=${export_scope_site:-0}"
+  emit "EXPORT_SN_FILTER=${export_sn_filter:-0}"
+  emit "EXPORT_CATEGORY_DESC=${export_category_desc:-0}"
+  emit "EXPORT_EXCLUDE=${export_exclude:-0}"
+  emit "EXPORT_HEADER_SN=${export_header_sn:-0}"
+  emit "EXPORT_ROWS_EQ_LIST=${export_rows_eq_list:-0}"
+  emit "EXPORT_WITH_READ_PERM_SNS=${export_with_read_perm_sns:-0}"
+  emit "EXPORT_HTTP=${export_http:-0}"
+  emit "EXPORT_DATA_ROWS=${export_data_rows:-0}"
+  emit "R7_TEST_EXIT=$test_rc"
+  finish "R7-export-fixture.txt" || exit 1
   ;;
 
 esac
