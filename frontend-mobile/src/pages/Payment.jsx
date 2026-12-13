@@ -44,9 +44,14 @@ export default function Payment() {
   // 两个数据 effect 首行短路，员工态不发 /pay/calculate 与 /orders/:id/credit-status。
   const isStaff = isStaffRole()
 
+  // #3394：缺参直达（手输地址 / 外链 / 截断分享）不得永久停留在「加载中...」。
+  // `type` 必填；除 `membership`（`Register.jsx` 只带 `amount`）外 `id` 必填——
+  // 后端 `/pay/calculate` 对订单类 type 做 uuid 前置校验（空 id 只会得到 40002）。
+  const missingParams = !pType || (pType !== 'membership' && !pId)
+
   useEffect(() => {
     if (isStaff) return
-    if (!pType) return
+    if (missingParams) return
     const fetchData = async () => {
       if (pType === 'appeal') {
         // Appeal resolution receipt: load settled refund (#1576).
@@ -106,6 +111,12 @@ export default function Payment() {
         >去首页</div>
       </div>
     )
+  }
+  if (missingParams) {
+    // #3394：缺参终止态（文案复用 weapp 支付页既有串，两端同语义）。
+    return <div data-testid="payment-missing-params" className="h-screen flex items-center justify-center">
+      <span className="text-zinc-400">{t("支付参数缺失，请从订单详情重新进入")}</span>
+    </div>
   }
   if (loading) {
     return <div className="h-screen flex items-center justify-center">
