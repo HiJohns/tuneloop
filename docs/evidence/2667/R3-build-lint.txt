@@ -1,0 +1,63 @@
+# build=1.0.06028855a0c4 # commit=06028855a0c41e8e31f01a84c7f2ad4a78b8caa3 # dirty=false
+PC_BUILD_EXIT=0
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+✓ 4125 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.53 kB │ gzip:   0.34 kB
+dist/assets/index-zMRgzDly.css     38.22 kB │ gzip:   7.11 kB
+dist/assets/index-DLq6W5oB.js   2,670.29 kB │ gzip: 825.68 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 26.37s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797161852328 hold_ms=28558
+LINT_EXIT=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-5e88e4fa at_ms=1797161852603 wait_ms=166
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-5e88e4fa wait_ms=166
+
+/home/coder/worktrees/tuneloop/wt-2667/frontend-pc/src/pages/WarehouseManagement.jsx
+   58:5   warning  'fetchOrders' was used before it was defined                                                                    no-use-before-define
+   59:6   warning  React Hook useEffect has a missing dependency: 'fetchOrders'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  105:20  warning  'streamRef' was used before it was defined                                                                      no-use-before-define
+  109:7   warning  'streamRef' was used before it was defined                                                                      no-use-before-define
+  111:9   warning  'videoRef' was used before it was defined                                                                       no-use-before-define
+  111:27  warning  'videoRef' was used before it was defined                                                                       no-use-before-define
+  147:7   warning  'streamRef' was used before it was defined                                                                      no-use-before-define
+  148:11  warning  'videoRef' was used before it was defined                                                                       no-use-before-define
+  149:9   warning  'videoRef' was used before it was defined                                                                       no-use-before-define
+  217:60  warning  'damageAssessment' was used before it was defined                                                               no-use-before-define
+  219:7   warning  'setDamageModalVisible' was used before it was defined                                                          no-use-before-define
+
+✖ 11 problems (0 errors, 11 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797161854158 hold_ms=1555
+BUNDLE_SCAN_ENTRY=1
+BUNDLE_WINDOW_AT=2350534
+BUNDLE_SN_TOOLTIP_COUNT=2
+BUNDLE_SN_TOOLTIP_UPDATED_COUNT=2
+WINDOW_AT=2350534
+HAS_DELIVER=1
+HAS_RETURNING=1
+HAS_PASS=1
+HAS_REJECT=1
+HAS_SN_TOOLTIP=1
+SN_TOOLTIP_COUNT=2
+SN_TOOLTIP_UPDATED_COUNT=2
+BUNDLE_DELIVERY_ACTION=1
+BUNDLE_RETURN_ACTIONS=1
+BUILD_LINT_OK=1
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

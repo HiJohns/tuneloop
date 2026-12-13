@@ -1,0 +1,43 @@
+# build=1.0.dcff2372aae8 # commit=dcff2372aae83099d6a6f59f7f3a53f11b511ef6 # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797175265320 wait_ms=66
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=66
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-3405/frontend-mobile
+
+stdout | scripts/page-smoke/payment-repair-success-3405.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/payment-repair-success-3405.test.jsx > R1 repair_service 支付成功落点 > R1 点击确认支付后落回维修单详情，其它类型仍落 /success，修前形态负例可判假
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | scripts/page-smoke/payment-repair-success-3405.test.jsx > R1 repair_service 支付成功落点 > R1 点击确认支付后落回维修单详情，其它类型仍落 /success，修前形态负例可判假
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at div
+    at DialogHost (/tmp/opencode/tuneloop/wt-3405/frontend-mobile/src/components/AppDialog.jsx:67:55)
+    at Router (/home/ken/git/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/ken/git/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+P3405_LANDING_REPAIR_OK=1
+P3405_LANDING_NOT_SUCCESS=1
+P3405_LANDING_ORDER_ID_OK=1
+P3405_OTHER_TYPE_SUCCESS=1
+P3405_LANDING_RED_PROOF=1
+ ✓ scripts/page-smoke/payment-repair-success-3405.test.jsx (1 test) 131ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  23:21:05
+   Duration  1.00s (transform 129ms, setup 21ms, collect 231ms, tests 131ms, environment 245ms, prepare 124ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797175266780 hold_ms=1460
+P3405_R1_EXIT=0
+VERIFY_HIT=17
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

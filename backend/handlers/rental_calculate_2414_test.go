@@ -139,7 +139,10 @@ func TestCalculateRentalUnitConsistency_2414(t *testing.T) {
 	} {
 		assert.Equal(t, math.Trunc(v), v, "%s must be integer cents, got %v", name, v)
 	}
-	assert.Equal(t, cash, totalRent+deposit+shipping, "cash_to_pay == total_rent + deposit + shipping_fee")
+	// #3222：cash_to_pay = 本单实收（租金 + 押金），与 POST /api/user/orders 的 amount
+	// 同源；shipping_fee 只是预计物流费，不计入应付（#1621）。
+	assert.Equal(t, cash, totalRent+deposit, "cash_to_pay == total_rent + deposit")
+	assert.NotEqual(t, totalRent+deposit+shipping, cash, "shipping_fee must not be part of cash_to_pay")
 
 	tiers := data["tiers"].([]interface{})
 	sumSubtotal := 0.0

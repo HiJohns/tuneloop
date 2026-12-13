@@ -1,0 +1,9 @@
+# build=1.0.79e9334402df # commit=79e9334402dfa66b99e72bc9156258ae0d98fc56 # dirty=false
+R6_SMOKE_EXIT=0
+R6_SMOKE_PASSED_FILES_POSITIVE=1
+R6_SMOKE_FAILED_TOKENS=0
+R6_SMOKE_NEW_FILE_HITS=4
+-- smoke (rc=0) --
+ Test Files  72 passed (72)
+      Tests  385 passed (385)
+RESULT: PASS

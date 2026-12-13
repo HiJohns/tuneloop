@@ -190,7 +190,8 @@ export default function MyLeases() {
         </View>
       </ScrollView>
 
-      <ScrollView scrollY className="flex-1 min-h-0"
+      <ScrollView scrollY data-testid="my-leases-scroll" className="flex-1 min-h-0"
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}
         onScrollToLower={() => {
           if (!loadingMore && hasMore) {
             setLoadingMore(true)

@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "issue": 3222,
+  "build": "1.0.c88cecddcad4",
+  "commit": "c88cecddcad483aa93b8dd8f91a9bd919c628492",
+  "dirty": false,
+  "plan_sha256": "ee80a762ab24ed9ad8206e04c40c71d2f38673310b74b704d85c7b08af3a3c76",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3222.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3222/R1-quote-discount.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 Q1_TEST_EXIT=0、Q1_TIER_ROWS=2、Q1_T1_DISCOUNT_PERCENT=0、Q1_T1_EFFECTIVE_RATE=100、Q1_T1_SUBTOTAL=150000、Q1_T2_DISCOUNT_PERCENT=30、Q1_T2_EFFECTIVE_RATE=70、Q1_T2_SUBTOTAL=105000、Q1_TOTAL_RENT=255000、Q1_ZERO_DISCOUNT_WITH_DISCOUNTED_RATE=0、Q1_OK=1；末行 RESULT: PASS",
+      "actual": "httptest 挂真实 CalculateRental + 测试库（127.0.0.1:15433/tuneloop_test_3222，档位 [{15,0},{-1,30}]、base 100 元/天、days=30）：Q1_T1_DISCOUNT_PERCENT=0 / Q1_T1_EFFECTIVE_RATE=100 / Q1_T1_SUBTOTAL=150000；Q1_T2_DISCOUNT_PERCENT=30 / Q1_T2_EFFECTIVE_RATE=70 / Q1_T2_SUBTOTAL=105000；Q1_TIER_ROWS=2；Q1_TOTAL_RENT=255000；Q1_ZERO_DISCOUNT_WITH_DISCOUNTED_RATE=0；Q1_TEST_EXIT=0。（Round 1 Bug 2 修复：CalculatePricing 现将 discount 先 clamp 到 0..100 再派生 DailyRate 与 DiscountPercent，越界配置不再产生「报告折扣与实收不同源」。）",
+      "expected": "11 个 token 全为期望值",
+      "negative": "discount_percent 仍恒 0（Q1_T2_DISCOUNT_PERCENT ≠ 30 或 Q1_ZERO_DISCOUNT_WITH_DISCOUNTED_RATE ≠ 0）→ 失败",
+      "negative_result": "not_triggered（产物内直接计算负例计数）：Q1_ZERO_DISCOUNT_WITH_DISCOUNTED_RATE=0，即不存在「discount_percent=0 而 effective_rate<base」的段；若回退为旧行为（DiscountPercent 恒置 0）该计数 >0 且 Q1_T2_DISCOUNT_PERCENT≠30，行判红",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3222.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3222/R2-cash-to-pay.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 Q2_TEST_EXIT=0、Q2_TOTAL_RENT=255000、Q2_DEPOSIT=100000、Q2_SHIPPING_FEE=5000、Q2_CASH_TO_PAY=355000、Q2_ORDER_AMOUNT_YUAN=3550、Q2_CASH_EQUALS_CHARGE=1、Q2_CASH_INCLUDES_SHIPPING=0、Q2_OK=1；末行 RESULT: PASS",
+      "actual": "同一夹具先报价后下单：Q2_TOTAL_RENT=255000、Q2_DEPOSIT=100000、Q2_SHIPPING_FEE=5000、Q2_CASH_TO_PAY=355000（=255000+100000）、Q2_ORDER_AMOUNT_YUAN=3550（×100=355000）、Q2_CASH_EQUALS_CHARGE=1、Q2_CASH_INCLUDES_SHIPPING=0、Q2_TEST_EXIT=0",
+      "expected": "9 个 token 全为期望值",
+      "negative": "cash_to_pay 仍含 50 元物流费（Q2_CASH_TO_PAY ≠ 355000 或 Q2_CASH_INCLUDES_SHIPPING ≠ 0）或与下单 amount 不等（Q2_CASH_EQUALS_CHARGE ≠ 1）→ 失败",
+      "negative_result": "not_triggered（产物内负例计数）：Q2_CASH_INCLUDES_SHIPPING=0 且 Q2_CASH_EQUALS_CHARGE=1；若 cash_to_pay 仍加物流费则为 360000（≠355000）且 Q2_CASH_INCLUDES_SHIPPING=1；下单金额与报价不等则 Q2_CASH_EQUALS_CHARGE=0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3222.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3222/R3-list-param-validation.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 Q3_TEST_EXIT=0、Q3_VALID_CATEGORY_TOTAL=2、Q3_VALID_SITE_TOTAL=2、Q3_BAD_CATEGORY_HTTP=400、Q3_BAD_CATEGORY_CODE=40002、Q3_BAD_SITE_HTTP=400、Q3_BAD_SITE_CODE=40002、Q3_BAD_PARAM_SILENT_EMPTY=0、Q3_OK=1；末行 RESULT: PASS",
+      "actual": "httptest 挂真实 ListInstruments（2 分类 / 2 网点 / 3 件 available 乐器）：Q3_VALID_CATEGORY_TOTAL=2、Q3_VALID_SITE_TOTAL=2、Q3_BAD_CATEGORY_HTTP=400 / Q3_BAD_CATEGORY_CODE=40002、Q3_BAD_SITE_HTTP=400 / Q3_BAD_SITE_CODE=40002、Q3_BAD_PARAM_SILENT_EMPTY=0、Q3_TEST_EXIT=0",
+      "expected": "9 个 token 全为期望值",
+      "negative": "非法 UUID 仍 200 + 空列表（Q3_BAD_PARAM_SILENT_EMPTY ≠ 0）或合法值不过滤（Q3_VALID_CATEGORY_TOTAL ≠ 2）→ 失败",
+      "negative_result": "not_triggered（产物内负例计数）：Q3_BAD_PARAM_SILENT_EMPTY=0；若非法 UUID 仍退化为 200+空列表，该计数 >0 且 Q3_BAD_*_HTTP=200（旧行为），合法值过滤失效则 Q3_VALID_*_TOTAL≠2",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3222.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3222/R4-docs-api.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 Q4_DOC_EXIT=0、Q4_DOC_CASH_INVARIANT=1、Q4_DOC_SHIPPING_NOT_INCLUDED=1、Q4_DOC_DISCOUNT_PERCENT_SEMANTICS=1、Q4_DOC_CATEGORY_PARAM_ERROR=1、Q4_DOC_SITE_PARAM_ERROR=1、Q4_OK=1；末行 RESULT: PASS",
+      "actual": "修后 docs/spec/api/api.md 逐项 grep：Q4_DOC_CASH_INVARIANT=1、Q4_DOC_SHIPPING_NOT_INCLUDED=1、Q4_DOC_DISCOUNT_PERCENT_SEMANTICS=1、Q4_DOC_CATEGORY_PARAM_ERROR=1、Q4_DOC_SITE_PARAM_ERROR=1、Q4_DOC_EXIT=0",
+      "expected": "7 个 token 全为期望值",
+      "negative": "文档仍写旧不变量或仍缺 category_id/site_id 错误行（任一 Q4_DOC_* = 0）→ 失败",
+      "negative_result": "not_triggered（文档 grep 计数）：五个 Q4_DOC_* 全为 1；若 api.md 仍写旧不变量 cash_to_pay == total_rent + deposit + shipping_fee 或缺少 category_id/site_id 错误行，对应 Q4_DOC_* 变 0 判红",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3222.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3222/R5-build-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 Q5_BUILD_EXIT=0、Q5_UNIT_EXIT=0、Q5_TIER_DISCOUNT_CARRIED=3、Q5_TIER_MISSING_DISCOUNT=0、Q5_OK=1；末行 RESULT: PASS",
+      "actual": "go build ./... 与定向单测：Q5_BUILD_EXIT=0、Q5_UNIT_EXIT=0（TestCalculatePricingCarriesTierDiscount3222）、Q5_TIER_DISCOUNT_CARRIED=3、Q5_TIER_MISSING_DISCOUNT=0。同一用例另含 Round 1 Bug 2 的非 token 断言：config discount_percent=-10 → DiscountPercent=0 且 DailyRate=基准（不加价）；discount_percent=150 → DiscountPercent=100 且 DailyRate=0（不出现负费率）。",
+      "expected": "5 个 token 全为期望值",
+      "negative": "TierPrice 未携带折扣（Q5_TIER_MISSING_DISCOUNT ≠ 0）或 go build ./... 非 0 → 失败",
+      "negative_result": "not_triggered（产物内负例计数）：Q5_TIER_MISSING_DISCOUNT=0，即三档均携带与 DailyRate 同源的 DiscountPercent；若 TierPrice 未透传折扣则该计数 =3 且 Q5_UNIT_EXIT≠0；go build ./... 失败则 Q5_BUILD_EXIT≠0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash ~/.config/opencode/scripts/pre-ready-check.sh 3222 --summary-file docs/evidence/3222/work-summary.md --changed-files docs/evidence/3222/changed-files.txt --evidence-file docs/evidence/3222/evidence.json --report docs/evidence/3222/pre-ready-3222.json",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3222/pre-ready-3222.json"
+      ],
+      "assert": "assert_type: prose — 人工判定行：jq 断言 summary.result==\"PASS\"、summary.fail==0、P12/P13/P14/P17/P20/P21 为 PASS、P5 非 FAIL",
+      "actual": "见 docs/evidence/3222/pre-ready-3222.json（summary.result / summary.fail / P5·P12·P13·P14·P15·P17·P19·P20·P21 明细）；P5 由 Gate Scope=local + Gate-Board #2450 承担",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P17 计划来源不一致、P20 全量痕迹）→ 失败",
+      "negative_result": "not_triggered：gate 报告 summary.result=PASS、summary.fail=0；若 P12 缺行、P13 未 push、P14 provenance 失配、P17 计划来源不一致或 P20 命中本地全量痕迹，任一 P 为 FAIL 即判红",
+      "pass": true,
+      "assert_type": "prose"
+    }
+  ]
+}

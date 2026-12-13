@@ -395,7 +395,7 @@ const menuStuck = scrollY >= (NEW_SPACER + 4)
 - 判断 `scrollTop + viewport ≥ scrollHeight − 300`（统一阈值 `LOAD_MORE_THRESHOLD=300`）：
   - **weapp**：不再使用固定底部垫片（#2343），阈值直接对真实 `scrollHeight` 计算。
   - **H5**：无 spacer，同样不减。
-- **不用** `useReachBottom`（列表在嵌套 `ScrollView` 内）；**不用** `onScrollToLower`（`taro-shim.js` 把 `ScrollView` 映射为 `div`，H5 下该 prop 失效）。
+- **不用** `useReachBottom`（列表在嵌套 `ScrollView` 内）；首页**保留**上述自有 300px 口径（两端已等价，保持不改）；**新增页面**一律用 `onScrollToLower`（2026-12 起 H5 由 `src/taro-shim.js` 的 `ScrollView` 组件合成，默认 50px、可 `lowerThreshold` 覆盖，见 `docs/spec/ui/ui.md` §2.1a）。
 
 **footer（加载中 / 已全部加载）**
 - 固定高度 24px + `opacity` 切换；**禁止 `&&` 条件渲染**（滚动路径中 DOM 插删会引发回弹，见 §4.3）。

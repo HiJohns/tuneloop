@@ -38,7 +38,10 @@ function parsePricing(pricing) {
 
 export default function Detail() {
   const instance = Taro.getCurrentInstance()
-  const { id } = instance.router?.params || {}
+  const routerParams = instance.router?.params || {}
+  const idRaw = routerParams.id || ''
+  // #3395：与 H5 同口径归一化，缺参不取数。
+  const id = (idRaw === 'null' || idRaw === 'undefined') ? '' : idRaw
   const nav = (url) => { Taro.navigateTo({ url }) }
   const [instrument, setInstrument] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -119,6 +122,8 @@ export default function Detail() {
   }
 
   const fetchData = useCallback(async () => {
+    // #3395：缺参不发任何业务请求；mount 与 useDidShow 共用此守卫。
+    if (!id) { setLoading(false); return }
     try {
       setLoading(true)
       const token = getToken()
@@ -185,6 +190,11 @@ export default function Detail() {
   const bannerImages = bannerImagesSource.length > 0
     ? bannerImagesSource
     : [{ url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="375" height="232" viewBox="0 0 375 232"><rect fill="#f0f0f0" width="375" height="232"/><text x="188" y="120" text-anchor="middle" fill="#ccc" font-size="20">暂无图片</text></svg>') }]
+
+  // #3395：缺参直达不渲染详情/可交互区块（复用既有终止文案）。
+  if (!id) {
+    return <View style={{ padding: 16 }}>乐器不存在</View>
+  }
 
   if (loading) {
     return <View style={{ padding: 16 }}>加载中...</View>

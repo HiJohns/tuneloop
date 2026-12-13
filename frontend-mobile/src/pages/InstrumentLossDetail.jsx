@@ -134,7 +134,8 @@ export default function InstrumentLossDetail() {
         </View>
       )}
 
-      <ScrollView scrollY style={{ flex: 1, minHeight: 0 }}>
+      <ScrollView data-testid="loss-detail-scroll" scrollY
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <View style={{ padding: '12px 16px 96px', boxSizing: 'border-box' }}>
           {loading ? (
             <Text style={{ fontSize: 12, color: '#A1A1AA' }}>加载中...</Text>

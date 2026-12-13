@@ -47,7 +47,12 @@ fi
     r5) cd backend && go test ./handlers/ -run "$TEST" -count=1 -v ;;
     r6)
       f="docs/spec/api/api.md"
-      if grep -q "cash_to_pay == total_rent + deposit + shipping_fee" "$f" && \
+      # #3222：不变量由 #2414 D5 的 `cash_to_pay == total_rent + deposit + shipping_fee`
+      # 修订为「本单实收」口径 `cash_to_pay == total_rent + deposit`。
+      # 新串是旧串的前缀子串，故必须同时断言「旧串已消失」，否则文档回退到旧口径
+      # 时该断言仍会命中（与 scripts/verify-3222.sh r4 同形态）。
+      if grep -qF "cash_to_pay == total_rent + deposit" "$f" && \
+         ! grep -qF "cash_to_pay == total_rent + deposit + shipping_fee" "$f" && \
          grep -q "sum(tiers\[\].subtotal) == total_rent" "$f" && \
          grep -q "gift_points_max" "$f"; then
         echo "DOC_OK: §8.12 units and invariants present"

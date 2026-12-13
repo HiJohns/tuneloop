@@ -1,0 +1,35 @@
+# build=1.0.f1ede618fce5 # commit=f1ede618fce5d34d8259db42b6b7f6602179579b # dirty=false
+--- npm run build:weapp (tail) ---
+● Webpack █████████████████████████ emitting (98%)  
+ after emit
+
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+✔ Webpack
+  Compiled successfully in 49.07s
+
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797171973786 hold_ms=60937
+PROBE: dist-weapp/pages-weapp/receive-confirm/index.js present
+PROBE: dist-weapp/pages-weapp/content/index.js present
+--- wxml native-tag probe ---
+PROBE: no native HTML tags in dist-weapp/*.wxml (base.wxml excluded)
+R7_WEAPP_BUILD_EXIT=0
+R7_WEAPP_NATIVE_TAGS=0
+R7_WEAPP_PAGE_BUNDLE=2
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

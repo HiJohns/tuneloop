@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "issue": 3397,
+  "build": "1.0.4d7cd843af61",
+  "commit": "4d7cd843af6102e9afa1107ca91c7a9ab445b7cb",
+  "dirty": false,
+  "plan_sha256": "3b6d7e7b44374d9afa6944e634508dede3341c235f3971652506f3ef66d6cc9f",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3397.sh r1`",
+      "artifacts": [
+        "docs/evidence/3397/R1-quote-vs-payment.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `Q1_TEST_EXIT=0`、`Q1_QUOTE_CAP_YUAN=960`、`Q1_PAY_MAX_GIFT_CENTS=96000`、`Q1_EQUAL_AFTER_UNIT=1`、`Q1_OLD_BASE_CAP_YUAN=975`、`Q1_SHIPPING_INCLUDED=0`、`Q1_OK=1`；末行 `RESULT: PASS`",
+      "expected": "7 个 token 全为期望值",
+      "negative": "上限仍含 50 元预计物流费（`Q1_QUOTE_CAP_YUAN` = 975 或 `Q1_SHIPPING_INCLUDED` = 1）或两侧不相等（`Q1_EQUAL_AFTER_UNIT` = 0）→ 失败",
+      "exit": 0,
+      "actual": "httptest 同时挂载真实 CalculateRental 与 CalculatePayment（测试库 127.0.0.1:15433/tuneloop_test_3397；租金 300000 分、押金 20000 分、预计物流费 5000 分、余额 200000 分）：Q1_TOTAL_RENT_CENTS=300000、Q1_DEPOSIT_CENTS=20000、Q1_SHIPPING_FEE_CENTS=5000、Q1_CASH_TO_PAY_CENTS=320000、Q1_PAY_AMOUNT_CENTS=320000、Q1_QUOTE_CAP_YUAN=960、Q1_PAY_MAX_GIFT_CENTS=96000、Q1_EQUAL_AFTER_UNIT=1、Q1_OLD_BASE_CAP_YUAN=975、Q1_SHIPPING_INCLUDED=0、Q1_TEST_EXIT=0",
+      "negative_result": "not_triggered：产物内直接计算旧口径基数 Q1_OLD_BASE_CAP_YUAN=975（含 50 元预计物流费）并与实际上限比较，Q1_SHIPPING_INCLUDED=0；若回退为旧基数，Q1_QUOTE_CAP_YUAN 会变成 975 且Q1_SHIPPING_INCLUDED=1、Q1_EQUAL_AFTER_UNIT=0，该行判红。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3397.sh r2`",
+      "artifacts": [
+        "docs/evidence/3397/R2-ratio-resolution.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `Q2_TEST_EXIT=0`、`Q2_LEGACY_QUOTE_YUAN=1280`、`Q2_LEGACY_PAY_CENTS=128000`、`Q2_DEFAULT_QUOTE_YUAN=960`、`Q2_DEFAULT_PAY_CENTS=96000`、`Q2_EQUAL_AFTER_UNIT=1`、`Q2_OK=1`；末行 `RESULT: PASS`",
+      "expected": "7 个 token 全为期望值",
+      "negative": "报价仍只读 `gift_policies`（旧策略/兜底两例报价 = 0）或与支付页不等 → 失败",
+      "exit": 0,
+      "actual": "同夹具两个分支各跑一次两端点：A（仅 points_policies system 0.4）Q2_LEGACY_QUOTE_YUAN=1280、Q2_LEGACY_PAY_CENTS=128000；B（两侧无策略，兜底 0.3）Q2_DEFAULT_QUOTE_YUAN=960、Q2_DEFAULT_PAY_CENTS=96000、Q2_EQUAL_AFTER_UNIT=1、Q2_TEST_EXIT=0",
+      "negative_result": "not_triggered：两个分支报价均与支付页逐值相等（1280/128000、960/96000）；若报价侧仍只读 gift_policies，两个分支的报价会是 0，Q2_LEGACY_QUOTE_YUAN/Q2_DEFAULT_QUOTE_YUAN 与 Q2_EQUAL_AFTER_UNIT 断言失败。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3397.sh r3`",
+      "artifacts": [
+        "docs/evidence/3397/R3-zero-ratio.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `Q3_TEST_EXIT=0`、`Q3_ZERO_QUOTE_YUAN=0`、`Q3_ZERO_PAY_CENTS=0`、`Q3_BALANCE_YUAN=2000`、`Q3_QUOTE_EQUALS_BALANCE=0`、`Q3_OK=1`；末行 `RESULT: PASS`",
+      "expected": "6 个 token 全为期望值",
+      "negative": "`pay_ratio=0` 时报价放行全部余额（`Q3_QUOTE_EQUALS_BALANCE` = 1 或 `Q3_ZERO_QUOTE_YUAN` = 2000）→ 失败",
+      "exit": 0,
+      "actual": "gift_policies(level 0, pay_ratio=0) + 清空旧策略：Q3_ZERO_QUOTE_YUAN=0、Q3_ZERO_PAY_CENTS=0、Q3_BALANCE_YUAN=2000、Q3_QUOTE_EQUALS_BALANCE=0、Q3_TEST_EXIT=0",
+      "negative_result": "not_triggered：Q3_ZERO_QUOTE_YUAN=0 且 Q3_QUOTE_EQUALS_BALANCE=0；若回归旧语义（pay_ratio=0 视为不设上限），报价上限会等于余额 2000，两个 token 同时判红。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3397.sh r4`",
+      "artifacts": [
+        "docs/evidence/3397/R4-docs-api.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `Q4_DOC_EXIT=0`、`Q4_DOC_SHARED_FORMULA=1`、`Q4_DOC_UNIQUE_RATIO=1`、`Q4_DOC_OLD_BASE_REMOVED=1`、`Q4_DOC_PAY_WALLET_FORMULA=1`、`Q4_DOC_SHIPPING_FEE_CENTS=1`、`Q4_OK=1`；末行 `RESULT: PASS`",
+      "expected": "7 个 token 全为期望值",
+      "negative": "文档仍写旧基数（`Q4_DOC_OLD_BASE_REMOVED` = 0）、缺比例链（`Q4_DOC_UNIQUE_RATIO` = 0）或缺 `wallet` 公式（`Q4_DOC_PAY_WALLET_FORMULA` = 0）→ 失败",
+      "exit": 0,
+      "actual": "修后 docs/spec/api/api.md 逐项 grep：Q4_DOC_SHARED_FORMULA=1、Q4_DOC_UNIQUE_RATIO=1、Q4_DOC_OLD_BASE_REMOVED=1、Q4_DOC_PAY_WALLET_FORMULA=1、Q4_DOC_SHIPPING_FEE_CENTS=1、Q4_DOC_EXIT=0",
+      "negative_result": "not_triggered：旧句「基数仍为 `total_rent + deposit + shipping_fee`」已从 api.md 移除，同时存在唯一算式、比例链与 wallet 公式；若回退，Q4_DOC_OLD_BASE_REMOVED / Q4_DOC_SHARED_FORMULA / Q4_DOC_UNIQUE_RATIO 会变 0。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3397.sh r5`",
+      "artifacts": [
+        "docs/evidence/3397/R5-build-unit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `Q5_BUILD_EXIT=0`、`Q5_TEST_EXIT=0`、`Q5_REGRESSION_EXIT=0`、`Q5_RESOLVER_CALLERS=2`、`Q5_OK=1`；末行 `RESULT: PASS`",
+      "expected": "5 个 token 全为期望值",
+      "negative": "`go build ./...` 非 0、定向契约用例失败、既有支付页上限回归失败、或比例解析存在第二处实现（调用点 ≠ 2）→ 失败",
+      "exit": 0,
+      "actual": "go build ./... 与定向用例：Q5_BUILD_EXIT=0、Q5_TEST_EXIT=0、Q5_REGRESSION_EXIT=0、Q5_RESOLVER_CALLERS=2（gift_pay_ratio.go 定义 + 报价/支付页两个调用点）",
+      "negative_result": "not_triggered：定向契约与既有支付页上限回归均 exit 0，且 resolveGiftPayRatio 调用点为 2；若出现第二处比例实现（调用点 ≠ 2）或编译/用例失败，对应 token 判红。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash ~/.config/opencode/scripts/pre-ready-check.sh 3397 --summary-file docs/evidence/3397/work-summary.md --changed-files docs/evidence/3397/changed-files.txt --evidence-file docs/evidence/3397/evidence.json --report docs/evidence/3397/pre-ready-3397.json`",
+      "artifacts": [
+        "docs/evidence/3397/pre-ready-3397.json"
+      ],
+      "assert": "assert_type: prose — 人工判定行：`jq` 断言 `summary.result==\"PASS\"`、`summary.fail==0`、P12/P13/P14/P17/P20/P21 为 PASS、P5 非 FAIL",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P17 计划来源不一致、P20 全量痕迹）→ 失败",
+      "exit": 0,
+      "actual": "见 docs/evidence/3397/pre-ready-3397.json（summary.result / summary.fail 与各 P 行状态）",
+      "negative_result": "not_triggered：报告 summary.fail=0；任一 P 行 FAIL 时该行为红。",
+      "pass": true
+    }
+  ]
+}

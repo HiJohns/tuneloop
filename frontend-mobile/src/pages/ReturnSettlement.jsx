@@ -9,7 +9,11 @@ import { env } from '../platform'
 export default function ReturnSettlement() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const [orderId, setOrderId] = useState('')
+  // #3392：canonical query 形态（?order_id=）同步派生——首帧即可判定缺参
+  // （state 初值 '' 会把有参首帧误判为缺参并闪烁终止态）；`null` / `undefined`
+  // 字面量归一化为缺参（与 ReceiveConfirm 同口径）。
+  const orderIdRaw = searchParams.get('order_id') || ''
+  const orderId = (orderIdRaw === 'null' || orderIdRaw === 'undefined') ? '' : orderIdRaw
   const [loading, setLoading] = useState(true)
   const [settlement, setSettlement] = useState(null)
   const [orderDeposit, setOrderDeposit] = useState(null)
@@ -36,11 +40,10 @@ export default function ReturnSettlement() {
 
   useEffect(() => {
     // 跨端统一 query 约定（#1674）：跳转一律 ?order_id=
-    const id = searchParams.get('order_id') || ''
-    setOrderId(id)
-    if (id) fetchSettlement(id)
+    // #3392：缺参不发任何请求，由渲染早退给出终止态。
+    if (orderId) fetchSettlement(orderId)
     else setLoading(false)
-  }, [])
+  }, [orderId])
 
   const num = (v) => (v != null ? formatCents(Number(v)) : '0.00')
   const s = settlement || {}
@@ -63,6 +66,15 @@ export default function ReturnSettlement() {
         label: it.direction === 'refund' ? `待退${base}` : `待补缴${base}`,
       }
     })
+
+  // #3392：缺参直达不渲染空收据——金额全 0 会被误读为「结算为 0」。
+  if (!orderId) {
+    return (
+      <View className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#FDFBF7' }}>
+        <Text className="text-zinc-400 font-medium">订单不存在</Text>
+      </View>
+    )
+  }
 
   if (loading) {
     return (
