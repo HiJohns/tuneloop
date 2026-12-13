@@ -1,18 +1,20 @@
 {
   "schema_version": 1,
   "issue": 3243,
-  "build": "1.0.1bba7faa25d6",
-  "commit": "1bba7faa25d6d5ded0b0cfb6fd1a904a25c1726a",
+  "build": "1.0.97aa571b7fdb",
+  "commit": "97aa571b7fdb826f6fbb61be4b25afd2514e22e8",
   "dirty": false,
-  "plan_sha256": "fab92e4719263adaeeb2a80114bd86d00e9079720150fdcf4e58383144b63763",
+  "plan_sha256": "d2dfeacc43fc8256a3a1cd3b7118f69bd74456fd9c23fe2d8262f284d227104b",
   "fix_commits": [
-    "1bba7faa25d6d5ded0b0cfb6fd1a904a25c1726a"
+    "97aa571b7fdb826f6fbb61be4b25afd2514e22e8"
   ],
-  "environment": "worktree /home/coder/worktrees/tuneloop/wt-3243 (branch issue-3243, base origin/issue-3243 3d642dcd2); 一次性测试 PostgreSQL 127.0.0.1:15433 (db=tuneloop_test_local, 不触碰 jobmaster-postgres/dev 库); Go/Node 重命令经 scripts/heavy-run.sh host 锁; 产物与合同 token 由 scripts/verify-lib.sh 对账 (7/7 行 VERIFY: PASS)",
+  "environment": "worktree /home/coder/worktrees/tuneloop/wt-3243 (branch issue-3243, 起点 origin/issue-3243 + merge origin/develop); 一次性测试 PostgreSQL 127.0.0.1:15433 (db=tuneloop_test_<node>, 不触碰 jobmaster-postgres/dev 库); Go/Node 重命令经 scripts/heavy-run.sh host 锁; 产物与合同 token 由 scripts/verify-lib.sh + scripts/contract-tokens.sh 对账 (8/8 行 VERIFY: PASS); Node v22.23.5",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
-    "plan-completeness.md"
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
   ],
   "rows": [
     {
@@ -22,11 +24,11 @@
       "artifacts": [
         "docs/evidence/3243/R1-label.txt"
       ],
-      "assert": "exit 0；首行 provenance；定向单测（`-run 'TestWxIdentityLabel3243'`） 输出 `LABEL_BASE=海淀店`、`LABEL_COLLIDE_A=cadenza · 卡丹萨乐器`、`LABEL_COLLIDE_B=卡丹萨 · 卡丹萨乐器`、`LABEL_FALLBACK=org12345`、`LABEL_UNIQUE=1`；末行 `RESULT: PASS`",
-      "actual": "PASS：`TestWxIdentityLabel3243` 实跑（BUILD_EXIT=0）——基名取 IAM 组织名（LABEL_BASE=海淀店）；两条同名 org_name「卡丹萨乐器」按 D1 升级为 «cadenza · 卡丹萨乐器» / «卡丹萨 · 卡丹萨乐器»，反序输入得到同一组 label（LABEL_UNIQUE=1，顺序无关）；全字段缺失回退 org_id 前 8 位（org12345）。**响应级用例**：同一 openid 两个账户各有一条同名 org_name 的员工上下文——按账户各消歧一次实测仍是两条相同 label（PER_ACCOUNT_DUPLICATE=1，即 Round 1 审计 Bug 1 的缺陷版行为），经 `finalizeWxIdentityResponse` 整次响应消歧后为 RESPONSE_LABEL_UNIQUE=1；同一集合平铺后 rank 序列 GLOBAL_RANKS=0,0,1,2。",
-      "expected": "`LABEL_BASE=海淀店`、`LABEL_COLLIDE_A=cadenza · 卡丹萨乐器`、`LABEL_COLLIDE_B=卡丹萨 · 卡丹萨乐器`、`LABEL_FALLBACK=org12345`、`LABEL_UNIQUE=1`",
-      "negative": "关掉消歧 → `LABEL_UNIQUE=0`；基名回退成 `site_name` → `LABEL_BASE` 非 `海淀店`",
-      "negative_result": "用例内置反向断言：关掉消歧 → 两条 Label 相同 → LABEL_UNIQUE 判红；基名回退 site_name → LABEL_BASE 非「海淀店」→ 判红。响应级作用域的反向证据是实时计算的：按账户各调一次 disambiguate 得到两条相同 label（PER_ACCOUNT_DUPLICATE=1），证明「按账户」实现必然让页面出现重名——该断言在修复前为通过态（旧实现即按账户），修复后由 RESPONSE_LABEL_UNIQUE=1 反向覆盖。",
+      "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxIdentityLabel3243'` 输出 `LBL_ORG_BASE_OK=1`、`LBL_PRIMARY_OVERRIDE=1`、`LBL_COLLISION_PAIR=2`、`LBL_FALLBACK_OK=1`、`LBL_LEGACY_SITE=1`、`LBL_LEGACY_MERCHANT=1`、`LBL_LEGACY_NOT_CUSTOMER=1`、`LBL_UNIQUE_OK=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`TestWxIdentityLabel3243` 实跑（GO_TEST_EXIT=0）——基名取 IAM 组织名（LBL_ORG_BASE_OK=1，`海淀店`）；IAM 覆盖 label 优先（LBL_PRIMARY_OVERRIDE=1，primary 组织 → `平台总部`）；同响应内两条同名 `org_name`「卡丹萨乐器」按 D2 整体升级为 «cadenza · 卡丹萨乐器» / «卡丹萨 · 卡丹萨乐器»（LBL_COLLISION_PAIR=2），逆序输入得到同一组 label；全字段缺失回退 `#<org_id:8>`（LBL_FALLBACK_OK=1，`org12345`）；legacy 员工有 `org_id` → 网点基名（LBL_LEGACY_SITE=1），无 `org_id` → 商户基名（LBL_LEGACY_MERCHANT=1），且两者都不是「顾客」（LBL_LEGACY_NOT_CUSTOMER=1，前两轮驳回项 2 已修）；同响应非顾客 label 互不相同（LBL_UNIQUE_OK=1，#2455 可辨识性不回归）。",
+      "expected": "`LBL_ORG_BASE_OK=1`、`LBL_PRIMARY_OVERRIDE=1`、`LBL_COLLISION_PAIR=2`、`LBL_FALLBACK_OK=1`、`LBL_LEGACY_SITE=1`、`LBL_LEGACY_MERCHANT=1`、`LBL_LEGACY_NOT_CUSTOMER=1`、`LBL_UNIQUE_OK=1`",
+      "negative": "关掉消歧 → `LBL_UNIQUE_OK=0`；基名改取 `site_name` → `LBL_ORG_BASE_OK=0`；legacy 走旧分支 → `LBL_LEGACY_NOT_CUSTOMER=0`",
+      "negative_result": "`LBL_UNIQUE_OK` 逐条比对非顾客 label，关掉 `disambiguateWxIdentityLabels` 后两条同名 org_name 都停在基名 → 重复 → 0；`LBL_ORG_BASE_OK` 直接断言 `wxIdentityLabelBase` 返回 `海淀店`，把基名优先级改成 site_name 优先立刻非 `海淀店` → 0；`LBL_LEGACY_NOT_CUSTOMER` 断言 legacy 员工的 Label 不等于「顾客」，回退到旧分支（`OrgID==\"\"` 即判顾客）时两条 legacy 均变「顾客」→ 0。三项都由用例内 require 断言兜底（红态会同时让 go test 退出码非 0）。",
       "pass": true
     },
     {
@@ -36,11 +38,11 @@
       "artifacts": [
         "docs/evidence/3243/R2-order.txt"
       ],
-      "assert": "exit 0；首行 provenance；定向单测（`-run 'TestWxIdentityOrder3243'`） 输出 `ORDER_RANKS=0,0,1,1,2`、`CUSTOMER_LAST=1`、`TECH_AFTER_STAFF=1`、`ORDER_IDEMPOTENT=1`；末行 `RESULT: PASS`",
-      "actual": "PASS：`TestWxIdentityOrder3243` 实跑（BUILD_EXIT=0）——打乱输入后 rank 序列为 0,0,1,1,2（两名员工、两名维修师、一名顾客）；顾客恒最后；维修师排在全部员工之后；同一输入连排两次 label 序列不变（幂等）。",
-      "expected": "`ORDER_RANKS=0,0,1,1,2`、`CUSTOMER_LAST=1`、`TECH_AFTER_STAFF=1`、`ORDER_IDEMPOTENT=1`",
-      "negative": "technician 归 0 → `TECH_AFTER_STAFF=0`；不排序 → `ORDER_RANKS` 非 `0,0,1,1,2`",
-      "negative_result": "断言按位置独立校验：技师 rank 若被归 0，firstTech<0 或 rank≠1 → `TECH_AFTER_STAFF=0` 判红；未排序时逆序输入的 rank 序列为 1,2,0,1,0 → `ORDER_RANKS`/`CUSTOMER_LAST` 判红（实际产物均为期望值）。",
+      "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxIdentityOrder3243'` 输出 `ORD_COUNT=5`、`ORD_RANKS_OK=1`、`ORD_CUSTOMER_LAST=1`、`ORD_IDEMPOTENT=1`、`ORD_TIE_USER=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`TestWxIdentityOrder3243` 实跑（GO_TEST_EXIT=0）——5 条登录点（组织 A/B/C + 顾客 u1/u2）按输入序 `[customer-u2, orgB, customer-u1, orgA, orgC]` 打乱后排序，rank 序列为 `0,0,0,1,1`（ORD_RANKS_OK=1）；顾客恒在最后（ORD_CUSTOMER_LAST=1）；同一输入连排两次、以及逆序输入重放，label 与 user_id 序列完全一致（ORD_IDEMPOTENT=1，三级全序保证与输入顺序无关）；同名顾客按 `user_id` 稳定升序（ORD_TIE_USER=1，结果为 `user-a,user-b`）。",
+      "expected": "`ORD_COUNT=5`、`ORD_RANKS_OK=1`、`ORD_CUSTOMER_LAST=1`、`ORD_IDEMPOTENT=1`、`ORD_TIE_USER=1`",
+      "negative": "顾客 rank 归 0 → `ORD_CUSTOMER_LAST=0`；只比 label → `ORD_RANKS_OK=0`；去掉 `user_id` 兜底 → `ORD_TIE_USER=0`",
+      "negative_result": "`ORD_CUSTOMER_LAST` 直接看排序后末项 `type`；`ORD_RANKS_OK` 要求序列恰为 `0,0,0,1,1`（比较器忽略 rank 时组织/顾客交错，序列不再单调）；`ORD_TIE_USER` 断言两条「顾客」按 `user_id` 排序，去掉第三级键后稳定排序保留输入序 `user-b,user-a` → 0。",
       "pass": true
     },
     {
@@ -48,13 +50,13 @@
       "command": "bash scripts/verify-3243.sh r3",
       "exit": 0,
       "artifacts": [
-        "docs/evidence/3243/R3-payload.txt"
+        "docs/evidence/3243/R3-badges.txt"
       ],
-      "assert": "exit 0；首行 provenance；定向单测（`-run 'TestWxAccountsIdentityPayload3243'`） 输出 `CONTEXT_COUNT=4`、`CONTEXT_RANKS=0,0,1,2`、`LABEL_FROM_ORG_NAME=1`、`FIELDS_KEPT=1`；末行 `RESULT: PASS`",
-      "actual": "PASS：`TestWxAccountsIdentityPayload3243` 走真实 `GET /api/auth/wx-accounts`，IAM mock 返回 **3 个账户**：A（商户 cadenza，1 条员工上下文）、B（商户 卡丹萨，1 条员工上下文，org_name 与 A 同名「卡丹萨乐器」）、C（技师，维修师上下文 + 顾客上下文，输入顺序顾客在前）。响应平铺后 rank 序列 CONTEXT_RANKS=GLOBAL_RANKS=0,0,1,2（员工→维修师→顾客，顾客恒最后）；跨账户同名 org_name 的两条 label 被响应级消歧区分开（RESPONSE_LABEL_UNIQUE=1，分别 «cadenza · 卡丹萨乐器» / «卡丹萨 · 卡丹萨乐器»）；label 基名仍来自各自 IAM org_name（LABEL_FROM_ORG_NAME=1）；`org_name`/`merchant_name`/`site_name` 三字段全部保留（FIELDS_KEPT=1）。",
-      "expected": "`CONTEXT_COUNT=4`、`CONTEXT_RANKS=0,0,1,2`、`LABEL_FROM_ORG_NAME=1`、`FIELDS_KEPT=1`",
-      "negative": "删掉 `site_name` 字段 → `FIELDS_KEPT=0`；label 用旧组合 → `LABEL_FROM_ORG_NAME=0`",
-      "negative_result": "`FIELDS_KEPT` 逐 context 检查三个键是否存在，缺任一键即 0；`LABEL_FROM_ORG_NAME` 要求非顾客 label 等于或包含其 org_name，旧组合「cadenza · 卡丹萨乐器」对 org_name=海淀店 不包含 → 0。`RESPONSE_LABEL_UNIQUE` 统计平铺后非顾客 label 的重复数：按账户各消歧（Round 1 修复前实现）时两条同名 org_name 的 label 都是「卡丹萨乐器」→ 重复 → 判 0/判红；`GLOBAL_RANKS` 要求整次响应平铺后按 rank 升序，按账户各排一次时该序列不再单调。实际产物均为期望值。",
+      "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxIdentityMergeBadges3243'` 输出 `MRG_POINTS=1`、`MRG_BADGE_COUNT=2`、`MRG_ADMIN_IMPLIES=1`、`MRG_CUSTOMER_BADGE=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`TestWxIdentityMergeBadges3243` 实跑（GO_TEST_EXIT=0）——同一账户 2 条同 `org_id` 上下文（`role=ADMIN` 与 `role=STAFF` + `functional_roles=[repair_technician]`）经 `finalizeWxIdentityResponse` 合并为 **1** 条登录点（MRG_POINTS=1），并打出可观测日志 `[wxAuth] #3243 merged same-org contexts org_id=org-shared count=2`；徽标为「网点管理员 · 维修师傅」共 2 项（MRG_BADGE_COUNT=2），`site_admin` 隐含 `site_member` 故不并列「员工」（MRG_ADMIN_IMPLIES=1）；顾客登录点徽标恰为 [\"顾客\"]（MRG_CUSTOMER_BADGE=1）。Owner 示例（商户 B 直属员工 + 技师 → 「员工 · 维修师傅」）由同一徽标函数产出。",
+      "expected": "`MRG_POINTS=1`、`MRG_BADGE_COUNT=2`、`MRG_ADMIN_IMPLIES=1`、`MRG_CUSTOMER_BADGE=1`",
+      "negative": "不合并 → `MRG_POINTS=2`；不丢 `site_member` → `MRG_ADMIN_IMPLIES=0`；按角色拆行 → `MRG_BADGE_COUNT=1`",
+      "negative_result": "`MRG_POINTS` 统计合并后非顾客登录点数，去掉 `mergeSameOrgWxIdentityPoints` 即恢复 2 条（Rev 1 按角色并列的缺陷形态）；`MRG_ADMIN_IMPLIES` 断言徽标串不含「员工」，删掉 `site_admin` 隐含规则后徽标变「网点管理员 · 员工 · 维修师傅」→ 0；`MRG_BADGE_COUNT` 断言恰 2 项，按角色拆成两条登录点时单条徽标只剩 1 项。",
       "pass": true
     },
     {
@@ -62,13 +64,13 @@
       "command": "bash scripts/verify-3243.sh r4",
       "exit": 0,
       "artifacts": [
-        "docs/evidence/3243/R4-render.txt"
+        "docs/evidence/3243/R4-payload.txt"
       ],
-      "assert": "exit 0；首行 provenance；单文件 `vitest run -t \"3243\"`（jsdom `render` + DOM 断言）输出 `ITEMS=4`、`CURRENT_BADGE=1`、`CURRENT_ROW_LABEL=卡丹萨西铁营`、`CURRENT_BUTTON=当前`、`TECH_ITEM=1`、`MERGED_ITEM=0`；末行 `RESULT: PASS`",
-      "actual": "PASS：jsdom 真实 `render(<AccountSelect />)`（vitest 2 用例）——fixture 的 contexts 顺序**故意打乱**（顾客置首、维修师在员工前），页面仍按服务端给的顺序渲染 4 行（RENDER_ORDER=顾客>卡丹萨>海淀店>卡丹萨西铁营）；`login_context={type:'org',context:'org-2'}` 命中行出现「当前身份」徽标且按钮文案为「当前」；维修师独立一行（MERGED_ITEM=0）；无 login_context 时不显示徽标（NO_LOGIN_CURRENT_BADGE=0）。",
-      "expected": "`ITEMS=4`、`CURRENT_BADGE=1`、`CURRENT_ROW_LABEL=卡丹萨西铁营`、`CURRENT_BUTTON=当前`、`TECH_ITEM=1`、`MERGED_ITEM=0`",
-      "negative": "去掉当前身份判定 → `CURRENT_BADGE=0`；维修师并进员工行 → `MERGED_ITEM=1`",
-      "negative_result": "「前端不得重排」现在可失败：fixture 输入不是 rank 序，任何前端重排（按 rank 稳定排序 → 海淀店>卡丹萨西铁营>卡丹萨>顾客；按 rank+label → 卡丹萨西铁营>海淀店>卡丹萨>顾客）都会与 RENDER_ORDER 不同 → 判红。第二个用例移除 `login_context` 后实测 NO_LOGIN_CURRENT_BADGE=0（徽标不是恒显示）；`MERGED_ITEM` 统计「同一叶子节点同时含网点管理员与维修师傅」的节点数，并进员工行时为 1 → 判红。",
+      "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxAccountsLoginPointsPayload3243'` 输出 `PAY_CONTEXTS=4`、`PAY_RANKS_OK=1`、`PAY_BADGES=1`、`PAY_LABEL_ORG=1`、`PAY_FIELDS_KEPT=1`、`PAY_LEGACY_NOT_CUSTOMER=1`、`PAY_CONTEXT_KEYS_KEPT=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：`TestWxAccountsLoginPointsPayload3243` 走真实 `GET /api/auth/wx-accounts`（IAM mock，本地 sites/merchants 行齐备）——账户 A 3 条上下文（同名跨商户的两个组织 + 顾客，输入序打乱）、账户 B 1 条组织、账户 C legacy 员工（`is_customer=false`、`org_id` 空）。跨账户 `contexts[]` 共 4 条（PAY_CONTEXTS=4）；每账户内按 D3 排好（PAY_RANKS_OK=1，rank 非降序）；每条都带非空 `role_badges`（PAY_BADGES=1）；非顾客 `label` 等于 `org_name` 或以其为后缀（PAY_LABEL_ORG=1，同名冲突才加商户前缀）；`org_name`/`merchant_name`/`site_name` 全部保留（PAY_FIELDS_KEPT=1）；`type`/`org_id`/`role`/`functional_roles`/`label` + 新增 `rank`/`role_badges` 同时存在（PAY_CONTEXT_KEYS_KEPT=1）；legacy 员工 account 级 `rank=0`、`label` 非「顾客」、`role_badges=[\"员工\"]`（PAY_LEGACY_NOT_CUSTOMER=1）。",
+      "expected": "`PAY_CONTEXTS=4`、`PAY_RANKS_OK=1`、`PAY_BADGES=1`、`PAY_LABEL_ORG=1`、`PAY_FIELDS_KEPT=1`、`PAY_LEGACY_NOT_CUSTOMER=1`、`PAY_CONTEXT_KEYS_KEPT=1`",
+      "negative": "删 `site_name` → `PAY_FIELDS_KEPT=0`；label 回退旧组合 → `PAY_LABEL_ORG=0`；legacy 仍写「顾客」→ `PAY_LEGACY_NOT_CUSTOMER=0`",
+      "negative_result": "`PAY_FIELDS_KEPT` 逐 context 检查三个键是否存在（缺一即 0）；`PAY_LABEL_ORG` 要求 label 等于 `org_name` 或以 ` · <org_name>` 结尾，回退到固定「商户名 · 网点名」时对 `org_name=海淀店` 不成立 → 0；`PAY_LEGACY_NOT_CUSTOMER` 直接断言 legacy 账户 `label != 顾客` 且 `rank == 0`，保留旧分支（`org_id` 空即写顾客）立刻 → 0。",
       "pass": true
     },
     {
@@ -76,13 +78,13 @@
       "command": "bash scripts/verify-3243.sh r5",
       "exit": 0,
       "artifacts": [
-        "docs/evidence/3243/R5-eslint.txt"
+        "docs/evidence/3243/R5-render.txt"
       ],
-      "assert": "exit 0；首行 provenance；`npx eslint` 退出码与 `no-undef` 计数 `ESLINT_EXIT=0`、`ESLINT_NO_UNDEF=0`、`ESLINT_FILES=2`；末行 `RESULT: PASS`",
-      "actual": "PASS：`npx eslint`（Node v22.23.4）对 `AccountSelect.jsx` 与 `accountSelect.mjs` 两个文件执行，退出码 0，`no-undef` 计数 0（JSON formatter 统计），文件数 2。",
-      "expected": "`ESLINT_EXIT=0`、`ESLINT_NO_UNDEF=0`、`ESLINT_FILES=2`",
-      "negative": "漏 import `storage` → `ESLINT_NO_UNDEF` 非 `0`；只 lint 一个文件 → `ESLINT_FILES` 非 `2`",
-      "negative_result": "`ESLINT_FILES` 由脚本实际传入的文件数组长度计算（2），漏传时立刻非 2；`no-undef` 由 ESLint JSON 报告逐条计数，未定义引用会变成 ≥1。两个值均来自工具输出而非手填。",
+      "assert": "exit 0；首行 provenance；jsdom `render` + `fireEvent` + `screen` DOM 断言（单次 `vitest run` 跑 account-select-3243 与 account-select-2849 两个用例文件）输出 `UI_ITEMS=4`、`UI_CUSTOMER_LAST=1`、`UI_CURRENT_BADGE=1`、`UI_CURRENT_BUTTON=1`、`UI_CURRENT_NOOP=1`、`UI_BADGE_TEXT=1`、`UI_BADGE_FALLBACK=1`、`UI_COMPARATOR_IDEMPOTENT=1`、`UI_REGRESSION=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：jsdom 真实 `render(<AccountSelect />)`（3243 三个用例 + 2849 一个用例，Test Files 2 passed / Tests 4 passed，VITEST_EXIT=0）——fixture 的服务端顺序故意是 `customer, org-C(无 role_badges), org-A(role_badges=[员工,维修师傅]), org-B`，页面按 D3 渲染为 卡丹萨 → 海淀店 → 西铁营店 → 顾客（UI_CUSTOMER_LAST=1）；4 行各一个按钮（UI_ITEMS=4）；`login_context={type:'org',context:'org-C'}` 命中行出现「当前登录点」徽标（UI_CURRENT_BADGE=1）且按钮文案「当前」（UI_CURRENT_BUTTON=1），点击后未产生任何 `/auth/wx-login-select` 请求（UI_CURRENT_NOOP=1）；`role_badges` 原样渲染为「员工 · 维修师傅」「网点管理员」（UI_BADGE_TEXT=1）；无 `role_badges` 的 org-C 行回退 `identityRoleText` 得到「维修师傅」且未落到「员工身份」（UI_BADGE_FALLBACK=1）；比较器重复排序与逆序输入结果一致（UI_COMPARATOR_IDEMPOTENT=1）；#2849 组织域拆分用例保持绿（UI_REGRESSION=1，2 条组织登录点不合并、职位仍由 role ∪ fn_roles 产出）。",
+      "expected": "`UI_ITEMS=4`、`UI_CUSTOMER_LAST=1`、`UI_CURRENT_BADGE=1`、`UI_CURRENT_BUTTON=1`、`UI_CURRENT_NOOP=1`、`UI_BADGE_TEXT=1`、`UI_BADGE_FALLBACK=1`、`UI_COMPARATOR_IDEMPOTENT=1`、`UI_REGRESSION=1`",
+      "negative": "去掉排序 → `UI_CUSTOMER_LAST=0`；去掉当前登录点判定 → `UI_CURRENT_BADGE=0`；当前行仍可点（发请求）→ `UI_CURRENT_NOOP=0`",
+      "negative_result": "`UI_CUSTOMER_LAST` 由实际渲染出的行序计算（去掉 `sortLoginPoints` 后首行就是顾客 → 0）；`UI_CURRENT_BADGE` 统计「当前登录点」文本节点数（去掉 `isCurrentLoginPoint` 判定 → 0）；`UI_CURRENT_NOOP` 以 `global.fetch` 的 mock 调用增量为准，移除 `!isCurrent` 守卫后点击当前行会 POST `/auth/wx-login-select` → 计数 1 → 0。三项都是可失败断言。",
       "pass": true
     },
     {
@@ -90,13 +92,13 @@
       "command": "bash scripts/verify-3243.sh r6",
       "exit": 0,
       "artifacts": [
-        "docs/evidence/3243/R6-build.txt"
+        "docs/evidence/3243/R6-eslint.txt"
       ],
-      "assert": "exit 0；首行 provenance；`cd backend` 后 `go build ./...` 退出码 `GO_BUILD_EXIT=0`；末行 `RESULT: PASS`",
-      "actual": "PASS：`cd backend && go build ./...` 全包编译退出码 0（含新增 `wx_identity_display.go` 与测试编译）。",
-      "expected": "`GO_BUILD_EXIT=0`",
-      "negative": "引入类型错误 → `GO_BUILD_EXIT` 非 `0`",
-      "negative_result": "退出码直接取自 `go build ./...`，编译器错误即非 0；实现阶段该行曾用于验证 `wxIdentityLabelBase` 签名改动（编译失败会立即暴露）。",
+      "assert": "exit 0；首行 provenance；`npx eslint` 退出码与 `no-undef` 计数 `LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILE_COUNT=3`；末行 `RESULT: PASS`",
+      "actual": "PASS：Node v22.23.5 下对 `AccountSelect.jsx` / `accountSelect.mjs` / `Profile.jsx` 三个本单改动文件执行 eslint（JSON formatter 统计），退出码 0（61 warnings，均为既存 `i18n/no-hardcoded-ui-string` 与 `react-hooks/exhaustive-deps` 告警，0 errors），`no-undef` 计数 0，文件数 3。",
+      "expected": "`LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILE_COUNT=3`",
+      "negative": "漏 import `storage` → `LINT_NO_UNDEF` 非 0；只 lint 2 个文件 → `LINT_FILE_COUNT=2`",
+      "negative_result": "`LINT_FILE_COUNT` 由脚本实际传入的文件数组长度计算（3），漏传立刻非 3；`no-undef` 由 ESLint JSON 报告逐条计数，删除任一 import 会变成 ≥1 并使 `LINT_EXIT` 非 0（ESLint 把 no-undef 记为 error）。两个值均来自工具输出而非手填。",
       "pass": true
     },
     {
@@ -104,13 +106,27 @@
       "command": "bash scripts/verify-3243.sh r7",
       "exit": 0,
       "artifacts": [
-        "docs/evidence/3243/R7-docs.txt"
+        "docs/evidence/3243/R7-build.txt"
       ],
-      "assert": "exit 0；首行 provenance；文档断言 `DOC_UI_LABEL_RULE=1`、`DOC_UI_ORDER_RULE=1`、`DOC_UI_CURRENT_BADGE=1`、`DOC_API_LABEL_RULE=1`、`DOC_API_ORDER_RULE=1`、`DOC_CASE_UPDATED=1`、`DOC_PC_FOLLOWUP=1`；末行 `RESULT: PASS`",
-      "actual": "PASS：三份文档逐条命中——ui.md §2.24 含「基名 = IAM 组织名」「员工 → 维修师 → 顾客」「当前身份」、`beaconiam#534` 与「消歧与排序的作用域是整次响应」；api.md 的 `GET /api/auth/wx-accounts` 含「基名 = `org_name`」「员工 0 / 维修师 1 / 顾客 2」与「消歧与排序的作用域是整次响应」；cases/account-select.md 含排序、当前身份与响应级作用域口径。",
-      "expected": "`DOC_UI_LABEL_RULE=1`、`DOC_UI_ORDER_RULE=1`、`DOC_UI_CURRENT_BADGE=1`、`DOC_API_LABEL_RULE=1`、`DOC_API_ORDER_RULE=1`、`DOC_CASE_UPDATED=1`、`DOC_PC_FOLLOWUP=1`",
-      "negative": "漏写排序规则 → `DOC_UI_ORDER_RULE=0`；漏写 PC 跟进 → `DOC_PC_FOLLOWUP=0`",
-      "negative_result": "每个 token 由对应 `grep -q` 的命中结果生成（未命中即 0），`assert_token` 逐项比对期望 1；漏写排序规则 → DOC_UI_ORDER_RULE=0，漏写 PC 跟进 → DOC_PC_FOLLOWUP=0，漏写响应级作用域（本轮新增）→ DOC_UI_SCOPE_RULE/DOC_API_SCOPE_RULE=0。任一文档回退旧口径都会直接判红。",
+      "assert": "exit 0；首行 provenance；`cd backend` 后 `go build ./...` 退出码 `BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "PASS：`cd backend && go build ./...` 全包编译退出码 0（含新增 `wx_identity_display.go` 与 `WxAccounts` 接线、新增测试文件的编译）。",
+      "expected": "`BUILD_EXIT=0`",
+      "negative": "引入类型错误 → `BUILD_EXIT` 非 0",
+      "negative_result": "退出码直接取自 `go build ./...`，编译器错误即非 0；实现阶段该行用于验证 `wxIdentityRank` / `wxIdentityRoleBadges` / `finalizeWxIdentityResponse` 签名改动（任何调用点不匹配会立即暴露）。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3243.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3243/R8-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；文档锚点 `DOC_UI_POINT=1`、`DOC_UI_LABEL=1`、`DOC_UI_ORDER=1`、`DOC_UI_BADGE=1`、`DOC_UI_CURRENT=1`、`DOC_API_LABEL=1`、`DOC_API_RANK=1`、`DOC_API_BADGE=1`、`DOC_API_COLLISION=1`、`DOC_CASE=1`、`DOC_IAM=1`、`DOC_PC=1`；末行 `RESULT: PASS`",
+      "actual": "PASS：四份文档逐条命中——`docs/spec/ui/ui.md` §2.24 含「登录点模型（D1）」「D2 label 规则」「D3 排序契约」「D4 角色徽标」「D5 当前登录点」与 `beaconiam#534`（§2.6.4a 文案同步改「切换登录点」）；`docs/spec/api/api.md` 的 `GET /api/auth/wx-accounts` 含「label 规则（D2…）」「rank（D3 机器可读排序键）」「role_badges（D4 角色徽标）」与「冲突消解」；`docs/cases/account-select.md` 含登录点模型与「rank 0/1」排序；`docs/topics/iam/iam-notes.md` 含「维修师由 `functional_roles`（`repair_technician`）承载」。",
+      "expected": "`DOC_UI_POINT=1`、`DOC_UI_LABEL=1`、`DOC_UI_ORDER=1`、`DOC_UI_BADGE=1`、`DOC_UI_CURRENT=1`、`DOC_API_LABEL=1`、`DOC_API_RANK=1`、`DOC_API_BADGE=1`、`DOC_API_COLLISION=1`、`DOC_CASE=1`、`DOC_IAM=1`、`DOC_PC=1`",
+      "negative": "漏写排序契约 → `DOC_API_RANK=0`；漏改 iam-notes → `DOC_IAM=0`；漏写 PC 跟进 → `DOC_PC=0`",
+      "negative_result": "每个 token 由对应 `grep -q` 的命中结果生成（未命中即 0），再由 `assert_token` 逐项比对期望 1；漏写排序契约 → DOC_API_RANK=0，漏改 iam-notes → DOC_IAM=0，漏写 PC 跟进 → DOC_PC=0。任一文档回退旧口径都直接判红。",
       "pass": true
     }
   ]
