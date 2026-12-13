@@ -54,6 +54,6 @@
 
 - 结论：3 个乐器报损页的滚动容器补齐显式三件套（`flex:'1 1 0%'` + `minHeight:0` + `overflowY:'auto'`，另加 `WebkitOverflowScrolling:'touch'`）与唯一 `data-testid`；页首标题条、根层 `100vh`、卡片/文案/字段/顺序、`scrollY`/`onScrollToLower` 逐字未动。
 - 红绿实证：先在未改产品代码的树上跑新用例 → 3 页 `*_SCROLL_*`/`*_LAST_ACTION_*`/`*_HEADER_OUTSIDE` 全 0（`tmp/red-green-3375.log`）；改后全 1，且每页两条等价容器负例常驻判假。
-- weapp 中性：`git diff --name-only <merge-base>..HEAD -- frontend-mobile/src/pages-weapp` 为 0，3 个薄壳仍能渲染同一共用页（R4）；既有的 `instrument-loss-2615.test.jsx` 未改且全绿（R5/R6）。
+- weapp 中性：`git diff --name-only <merge-base>..HEAD -- frontend-mobile/src/pages-weapp` 为 0，3 个薄壳仍能渲染同一共用页（R4）；既有的 `frontend-mobile/scripts/page-smoke/instrument-loss-2615.test.jsx` 未改且全绿（R5/R6）。
 - 风险：jsdom 不做布局，像素级「能滚到并点」由验收阶段的人力回执承接（Decision Lock D9）；`onScrollToLower` 在 H5 不触发属 #3372，本单未触碰。
 - 未决项：无。全量 `go test ./...` / 全量 `npm run smoke` / `npm run build:weapp` 由 Gate-Board #2450 批次承担（D6）。
