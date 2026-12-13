@@ -12,9 +12,16 @@ package handlers
 //   R5 is_default 仅在用户无地址时置真
 //
 // 每个用例把机器可判定的 TOKEN 打到 stdout，由 scripts/verify-3313.sh 抽取。
+//
+// #3363（夹具契约，见 AGENTS.md「测试夹具契约」）：R4 的写库失败注入不再删表/重建表
+// （局部 DDL 会让后续用例依赖本用例的重建时序）。改为对 `user_addresses` 的 INSERT
+// 注入 Postgres 侧真实错误（detail 越过 varchar(500) → SQLSTATE 22001）：事务因此进入
+// aborted 态，savepoint 隔离仍被真实检验，且测试库结构全程不变。
 
 import (
 	"fmt"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,6 +134,44 @@ func regAddrAuditRows(t *testing.T, db *gorm.DB, userID string) int64 {
 		Where("action = ? AND resource_id = ?", registrationAddressAuditAction, userID).
 		Count(&n).Error)
 	return n
+}
+
+// regAddrAuditDetails 只读取该用户最近一条地址审计行的 details（jsonb 文本）。
+func regAddrAuditDetails(t *testing.T, db *gorm.DB, userID string) string {
+	t.Helper()
+	var row models.AuditLog
+	require.NoError(t, db.Where("action = ? AND resource_id = ?", registrationAddressAuditAction, userID).
+		Order("created_at DESC").First(&row).Error)
+	if row.Details == nil {
+		return ""
+	}
+	return *row.Details
+}
+
+// regAddrInjectAddressWriteFailure 让 `user_addresses` 的 INSERT 在 Postgres 侧真实失败
+// （detail 越过 varchar(500) → SQLSTATE 22001），使所在事务进入 aborted 态 —— 这正是
+// savepoint 隔离必须生效的场景。#3363：禁用局部 DDL（不删表、不重建表），失败注入只借
+// `Create` 回调改一列，测试库结构全程不变。
+//
+// 返回值是「注入命中次数」读取器：调用方必须断言命中恰一次，否则「注入静默失效 + 恰好
+// 没有地址行」会被误判为红（假绿）。
+func regAddrInjectAddressWriteFailure(t *testing.T, db *gorm.DB) func() int32 {
+	t.Helper()
+	var fires int32
+	const cbName = "test:inject3313_user_address_write"
+	require.NoError(t, db.Callback().Create().Before("gorm:create").Register(cbName, func(tx *gorm.DB) {
+		if tx.Statement == nil || tx.Statement.Schema == nil || tx.Statement.Schema.Table != "user_addresses" {
+			return
+		}
+		addr, ok := tx.Statement.Dest.(*models.UserAddress)
+		if !ok {
+			return
+		}
+		atomic.AddInt32(&fires, 1)
+		addr.Detail = strings.Repeat("x", 501) // varchar(500) 越界 → 22001（value too long）
+	}))
+	t.Cleanup(func() { _ = db.Callback().Create().Remove(cbName) })
+	return func() int32 { return atomic.LoadInt32(&fires) }
 }
 
 func regAddrToken(name string, value int64) {
@@ -264,20 +309,23 @@ func TestRegistrationAddress3313R4FailureIsolated(t *testing.T) {
 	}
 	sc := setupRegAddrScenario(t, db, form)
 
-	// 失败注入：删除 user_addresses，任何地址写入都会报错。
-	require.NoError(t, db.Migrator().DropTable(&models.UserAddress{}))
-	t.Cleanup(func() {
-		require.NoError(t, db.AutoMigrate(&models.UserAddress{}), "restore user_addresses for later tests")
-	})
+	// #3363：失败注入落在 Postgres 侧（detail 越过 varchar(500) → 22001），
+	// 不用删表/重建表（夹具契约禁止局部 DDL）。
+	fires := regAddrInjectAddressWriteFailure(t, db)
 
 	err := runRegAddrSideEffects(t, db, &sc.Record, sc.Now)
 	regAddrToken("REG_ADDR_FAIL_BLOCKED", regAddrBoolToken(err != nil))
 	auditRows := regAddrAuditRows(t, db, sc.LocalUserID)
 	regAddrToken("REG_ADDR_FAIL_AUDIT_ROWS", auditRows)
+	details := regAddrAuditDetails(t, db, sc.LocalUserID)
+	regAddrToken("REG_ADDR_FAIL_DB_ERROR", regAddrBoolToken(strings.Contains(details, "SQLSTATE 22001")))
 
+	require.Equal(t, int32(1), fires(), "the write-failure injection must hit exactly once")
+	require.Empty(t, regAddrRows(t, db, sc.LocalUserID), "the address row must not be persisted")
 	require.NoError(t, err, "an optional address failure must not roll back the paid registration")
 	assert.Equal(t, "completed", regAddrSessionStatus(t, db, sc.Session.ID), "session still completes")
 	assert.Equal(t, int64(1), auditRows, "the failure must leave exactly one audit row")
+	assert.Contains(t, details, "SQLSTATE 22001", "the failure must come from Postgres, not from the GORM layer")
 }
 
 // R5: is_default 仅在用户无地址时置真（第二条不抢默认，也不改写既有行）。

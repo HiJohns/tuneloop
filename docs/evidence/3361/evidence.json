@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3361,
+  "build": "1.0.750123f83d87",
+  "commit": "750123f83d87ec7185dc1447d2ca1612a645655e",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3361.sh r1 > docs/evidence/3361/R1-render-3digit.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3361/R1-render-3digit.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `VITEST_EXIT=0`、`CART_365_RENDERS=1`、`CART_ZONE_W=22`、`CART_VALUE_AREA_PX=34`、`CART_BOX_HEIGHT=30`、`CART_365_NOWRAP=1`、`CART_VALUE_OVERFLOW_HIDDEN=1`、`CART_365_FITS=1`、`CART_ALL_DAYS_FIT=1`、`CART_BOUNDARY_100=1`、`CART_CLAMP_365=1`、`CART_PREFIX_GEOMETRY_RED=1`；末行 `RESULT: PASS`",
+      "actual": "vitest 6/6 passed (real render+fireEvent); 12 contract tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "12 个 token 全为期望值",
+      "negative": "热区回退 26 → `CART_ZONE_W` 与 `CART_VALUE_AREA_PX` 失配且 `CART_365_FITS` 变 0；删 `nowrap` → `CART_365_NOWRAP` 变 0；删 `overflow:hidden` → `CART_VALUE_OVERFLOW_HIDDEN` 变 0；区间夹紧被改 → `CART_CLAMP_365` 变 0；99→100 未覆盖 → `CART_BOUNDARY_100` 变 0；修前几何判真 → `CART_PREFIX_GEOMETRY_RED` 变 0；vitest 失败 → `VITEST_EXIT` 非 0",
+      "negative_result": "R1-g self-falsification: the same fit predicate returns false on the pre-fix geometry (26px value area, no nowrap) while true for all days 1..365 on the fixed geometry",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3361.sh r2 > docs/evidence/3361/R2-weapp-artifact.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3361/R2-weapp-artifact.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_BUILD_EXIT=0`、`PRODUCT_ANCHOR_FILES=1`、`PRODUCT_3DIGIT_NOWRAP=1`、`PRODUCT_ZONE_WIDTH_22=1`、`NATIVE_HTML_TAGS=0`、`FORBIDDEN_CLASS_ADDED=0`、`PRE_FIX_HAS_NOWRAP=0`；末行 `RESULT: PASS`",
+      "actual": "weapp build exit 0; cart-item-days anchor present in exactly 1 product JS; nowrap and width:22 found in the anchor windows; native tags 0; forbidden classes 0; pre-fix source has no nowrap",
+      "expected": "7 个 token 全为期望值",
+      "negative": "构建失败 → `WEAPP_BUILD_EXIT` 非 0；nowrap 未进产物 → `PRODUCT_3DIGIT_NOWRAP` 变 0；热区未改 → `PRODUCT_ZONE_WIDTH_22` 变 0；锚点文件不唯一 → `PRODUCT_ANCHOR_FILES` 不等于 1；新增原生 HTML → `NATIVE_HTML_TAGS` 大于 0；新增禁区类 → `FORBIDDEN_CLASS_ADDED` 大于 0；修前源码也命中 nowrap → `PRE_FIX_HAS_NOWRAP` 变 1",
+      "negative_result": "probe is falsifiable: pre-fix source window carries no nowrap (PRE_FIX_HAS_NOWRAP=0) and NATIVE_HTML_TAGS / FORBIDDEN_CLASS_ADDED measured 0 on the same artifact",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3361.sh r3 > docs/evidence/3361/R3-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3361/R3-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOCS_EXIT=0`、`UI_CART_ZONE_22=1`、`UI_CART_VALUE_AREA_34=1`、`UI_CART_3DIGIT_SINGLE_LINE=1`、`UI_CART_RANGE_365=1`、`UI_CART_PARITY=1`；末行 `RESULT: PASS`",
+      "actual": "docs/spec/ui/ui.md 2.7 now states 22x28 hot zones, 34px value area, nowrap + lineHeight 28px single line, 100-365 single-line rule, 1..365 fit rule and H5/weapp same-source; no 26x28 remnant; DOCS_EXIT=0",
+      "expected": "6 个 token 全为期望值",
+      "negative": "未写热区 22 → `UI_CART_ZONE_22` 变 0；未写值区 34 → `UI_CART_VALUE_AREA_34` 变 0；未写单行口径 → `UI_CART_3DIGIT_SINGLE_LINE` 变 0；未写 1..365 → `UI_CART_RANGE_365` 变 0；未写两端同源 → `UI_CART_PARITY` 变 0；`26×28` 残留 → `DOCS_EXIT` 非 0",
+      "negative_result": "negative path: any stale 26x28 string or missing clause flips DOCS_EXIT/UI_CART_* tokens to 0 (documented in the negative column)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3361.sh r4 > docs/evidence/3361/R4-cart-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3361/R4-cart-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CART_REGRESSION_FILES=9`、`CART_REGRESSION_EXIT=0`、`CART_UNCHANGED_FILES=9`、`ESLINT_EXIT=0`、`FIXED_STEPPER_SITES=1`；末行 `RESULT: PASS`",
+      "actual": "9 existing cart smoke files pass (57 tests), all 9 unchanged in the fix commit; Cart.jsx eslint exit 0 with 0 no-undef; single stepper implementation (cart-item-days in 1 product file)",
+      "expected": "5 个 token 全为期望值",
+      "negative": "任一 cart 用例失败 → `CART_REGRESSION_EXIT` 非 0；改既有用例 → `CART_UNCHANGED_FILES` 小于 9；ESLint 报错 → `ESLINT_EXIT` 非 0；出现第二份实现 → `FIXED_STEPPER_SITES` 大于 1；删掉某个用例文件 → `CART_REGRESSION_FILES` 小于 9",
+      "negative_result": "negative paths: a modified existing smoke file drops CART_UNCHANGED_FILES below 9; a second stepper implementation raises FIXED_STEPPER_SITES above 1; eslint no-undef would flip ESLINT_EXIT",
+      "pass": true
+    }
+  ]
+}

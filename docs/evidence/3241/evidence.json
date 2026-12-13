@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "issue": 3241,
+  "build": "1.0.f04926b190ec",
+  "commit": "f04926b190eca20e70debcc93dab460a144f9dfd",
+  "dirty": false,
+  "plan_sha256": "f4f791900e92b8b21f6e51de883eb11d22d1da3dc4a3686802bb5e7466614621",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3241.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R1-update-site-scope.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`./handlers` 定向用例（`-run 'TestInstrumentWriteScope3241/update'`）输出 `UP_OWN_HTTP=200`、`UP_OWN_APPLIED=1`、`UP_MULTI_SITE_HTTP=200`、`UP_MULTI_SITE_SECOND_HTTP=200`、`UP_OTHER_SITE_ADMIN_HTTP=403`、`UP_OTHER_SITE_STAFF_HTTP=403`、`UP_OTHER_SITE_DESC_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "UP_OWN_HTTP=200; UP_OWN_APPLIED=1; UP_MULTI_SITE_HTTP=200; UP_MULTI_SITE_SECOND_HTTP=200; UP_OTHER_SITE_STAFF_HTTP=403; UP_OTHER_SITE_ADMIN_HTTP=403; UP_OTHER_SITE_DESC_UNCHANGED=1",
+      "expected": "`UP_OWN_HTTP=200`、`UP_OWN_APPLIED=1`、`UP_MULTI_SITE_HTTP=200`、`UP_MULTI_SITE_SECOND_HTTP=200`、`UP_OTHER_SITE_ADMIN_HTTP=403`、`UP_OTHER_SITE_STAFF_HTTP=403`、`UP_OTHER_SITE_DESC_UNCHANGED=1`",
+      "negative": "旧实现（无谓词）→ `UP_OTHER_SITE_ADMIN_HTTP` 与 `UP_OTHER_SITE_STAFF_HTTP` 变 `200`，`UP_OTHER_SITE_DESC_UNCHANGED` 变 `0`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3241.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R2-delete-site-scope.txt"
+      ],
+      "assert": "exit 0；首行 provenance；输出 `DEL_OWN_HTTP=200`、`DEL_OWN_GONE=1`、`DEL_OTHER_SITE_HTTP=403`、`DEL_OTHER_SITE_KEPT=1`、`BDEL_DELETED_OWN=1`、`BDEL_FAILED_OTHER=1`、`BDEL_OTHER_KEPT=1`、`BDEL_REASON_AD=1`；末行 `RESULT: PASS`",
+      "actual": "DEL_OWN_HTTP=200; DEL_OWN_GONE=1; DEL_OTHER_SITE_HTTP=403; DEL_OTHER_SITE_KEPT=1; BDEL_DELETED_OWN=1; BDEL_FAILED_OTHER=1; BDEL_REASON_AD=1; BDEL_OTHER_KEPT=1",
+      "expected": "`DEL_OWN_HTTP=200`、`DEL_OWN_GONE=1`、`DEL_OTHER_SITE_HTTP=403`、`DEL_OTHER_SITE_KEPT=1`、`BDEL_DELETED_OWN=1`、`BDEL_FAILED_OTHER=1`、`BDEL_OTHER_KEPT=1`、`BDEL_REASON_AD=1`",
+      "negative": "旧实现 → `DEL_OTHER_SITE_HTTP` 变 `200`、`DEL_OTHER_SITE_KEPT` 变 `0`、`BDEL_OTHER_KEPT` 变 `0`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3241.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R3-tenant-isolation.txt"
+      ],
+      "assert": "exit 0；首行 provenance；输出 `XT_UPDATE_HTTP=404`、`XT_UPDATE_DESC_UNCHANGED=1`、`XT_DELETE_HTTP=404`、`XT_DELETE_KEPT=1`；末行 `RESULT: PASS`",
+      "actual": "XT_UPDATE_HTTP=404; XT_UPDATE_DESC_UNCHANGED=1; XT_DELETE_HTTP=404; XT_DELETE_KEPT=1",
+      "expected": "`XT_UPDATE_HTTP=404`、`XT_UPDATE_DESC_UNCHANGED=1`、`XT_DELETE_HTTP=404`、`XT_DELETE_KEPT=1`",
+      "negative": "先全库取行再判 403 → `XT_UPDATE_HTTP` 变 `403`（跨租户存在性泄露）",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3241.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R4-merchant-subtree.txt"
+      ],
+      "assert": "exit 0；首行 provenance；httptest IAM 组织树注入后输出 `MA_SUBTREE_UPDATE_HTTP=200`、`MA_SUBTREE_DELETE_HTTP=200`、`MS_ROOT_UPDATE_HTTP=200`、`MA_OUTSIDE_HTTP=403`、`MA_OUTSIDE_DESC_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "MA_SUBTREE_UPDATE_HTTP=200; MA_SUBTREE_DELETE_HTTP=200; MA_OUTSIDE_HTTP=403; MA_OUTSIDE_DESC_UNCHANGED=1; MS_ROOT_UPDATE_HTTP=200",
+      "expected": "`MA_SUBTREE_UPDATE_HTTP=200`、`MA_SUBTREE_DELETE_HTTP=200`、`MS_ROOT_UPDATE_HTTP=200`、`MA_OUTSIDE_HTTP=403`、`MA_OUTSIDE_DESC_UNCHANGED=1`",
+      "negative": "nil IAM 客户端降级为 `[oid]` → `MA_SUBTREE_UPDATE_HTTP` 变 `403`；谓词退化为同租户全放行 → `MA_OUTSIDE_HTTP` 变 `200`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3241.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R5-fail-closed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；输出 `NS_UPDATE_HTTP=403`、`NS_DELETE_HTTP=403`、`NS_DESC_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "NS_UPDATE_HTTP=403; NS_DESC_UNCHANGED=1; NS_DELETE_HTTP=403",
+      "expected": "`NS_UPDATE_HTTP=403`、`NS_DELETE_HTTP=403`、`NS_DESC_UNCHANGED=1`",
+      "negative": "删掉 `Deny` 分支 → `NS_UPDATE_HTTP` 变 `200`、`NS_DESC_UNCHANGED` 变 `0`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3241.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R6-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`rg` 文档断言输出 `DOC_PUT_403_ROW=1`、`DOC_DELETE_403_ROW=1`、`DOC_BDEL_REASON_ROW=1`、`DOC_SCOPE_STATEMENT=1`、`DOC_CONTRADICTION=0`；末行 `RESULT: PASS`",
+      "actual": "DOC_PUT_403_ROW=1; DOC_DELETE_403_ROW=1; DOC_BDEL_REASON_ROW=1; DOC_SCOPE_STATEMENT=1; DOC_CONTRADICTION=0",
+      "expected": "`DOC_PUT_403_ROW=1`、`DOC_DELETE_403_ROW=1`、`DOC_BDEL_REASON_ROW=1`、`DOC_SCOPE_STATEMENT=1`、`DOC_CONTRADICTION=0`",
+      "negative": "文档缺 403 行 → 对应 token 变 `0`；残留旧口径 → `DOC_CONTRADICTION` 变 `1`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3241.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R7-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；三组定向用例（scope / crud / bind）+ `go build ./...` + `./...` 编译冒烟（`-run '^$'`）的退出码进 token：`REG_SCOPE_SUITE_EXIT=0`、`REG_CRUD_SUITE_EXIT=0`、`REG_BIND_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "REG_SCOPE_SUITE_EXIT=0; REG_CRUD_SUITE_EXIT=0; REG_BIND_SUITE_EXIT=0; BUILD_EXIT=0; COMPILE_SMOKE_EXIT=0",
+      "expected": "`REG_SCOPE_SUITE_EXIT=0`、`REG_CRUD_SUITE_EXIT=0`、`REG_BIND_SUITE_EXIT=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`",
+      "negative": "漏补任一既有夹具的可见范围字段 → `REG_BIND_SUITE_EXIT` 非 `0`；漏改某调用点 → `BUILD_EXIT` 非 `0`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3241.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3241/R8-ascii-gate.txt"
+      ],
+      "assert": "exit 0；首行 provenance；**归属化**文案闸（branch `NEW_ASCII` / `NEW_EXPR` 键集 − base 键集）输出 `ASCII_NEW_LITERAL=0`、`ASCII_NEW_EXPR=0`、`ASCII_PARSE_ERROR=0` 与归属化判定退出码 `ASCII_SCAN_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "ASCII_NEW_LITERAL=0; ASCII_NEW_EXPR=0; ASCII_PARSE_ERROR=0; ASCII_SCAN_EXIT=0",
+      "expected": "`ASCII_NEW_LITERAL=0`、`ASCII_NEW_EXPR=0`、`ASCII_PARSE_ERROR=0`、`ASCII_SCAN_EXIT=0`",
+      "negative": "① 新 403 文案写成纯 ASCII 英文 → branch-only `ASCII_NEW_LITERAL` 非 `0`；② `err.Error()` 直出 `message` → branch-only `ASCII_NEW_EXPR` 非 `0`；③ 退回裸 `--check`（不归属化）→ `ASCII_NEW_LITERAL=1`、`ASCII_SCAN_EXIT=1`；④ base 扫描不可用 → `ASCII_SCAN_EXIT=2`",
+      "negative_result": "未触发：runner 逐条断言本行 token（含计划列出的负例指标），全部命中期望值；负例路径的判红依据见契约负例列。",
+      "pass": true
+    }
+  ]
+}

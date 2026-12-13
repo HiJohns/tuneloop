@@ -67,12 +67,36 @@ func cleanupTestData(db *gorm.DB, tenantID string) {
 	db.Exec(`DELETE FROM users WHERE tenant_id = ?`, tenantID)
 }
 
+// seedLeaseFlowFixture 为 order 路径迁移用例（#3358 D5）准备顾客域下单夹具：
+// 严格 schema 下 tenants/sites 有 FK（#2339/#2357），下单要求已核身顾客
+// （#2040），且顾客 actor 不带 tid/oid，订单归属由 instrument.org_id 推导
+// （#3126 resolveOrderOrgID）——因此 instrument 必须有 org_id 与可解析的
+// pricing（daily_rent），否则退化为 40002「乐器归属信息不完整」。
+func seedLeaseFlowFixture(t *testing.T, db *gorm.DB) (tenantID, instrumentID, userID string) {
+	t.Helper()
+	tenantID = uuid.New().String()
+	instrumentID = uuid.New().String()
+	userID = uuid.New().String()
+
+	testfixtures.SeedTenantFK(t, db, tenantID)
+	testfixtures.SeedSiteFK(t, db, tenantID, tenantID)
+	testutil.SeedVerifiedCustomer(t, db, tenantID, tenantID, userID)
+
+	require.NoError(t, db.Create(&models.Instrument{
+		ID:            instrumentID,
+		TenantID:      tenantID,
+		OrgID:         &tenantID,
+		StockStatus:   models.StockStatusAvailable,
+		BaseDailyRate: models.ToCentsPtr(float64Ptr(10)),
+		Pricing:       `{"daily_rent": 10.0, "weekly_rent": 70.0, "monthly_rent": 240.0, "deposit": 500.0}`,
+	}).Error)
+	return tenantID, instrumentID, userID
+}
+
 func TestLeaseFlow_CompleteLifecycle(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
-	tenantID := uuid.New().String()
-	_, instrumentID, userID := setupTestData(t, db, tenantID)
-	defer cleanupTestData(db, tenantID)
+	tenantID, instrumentID, userID := seedLeaseFlowFixture(t, db)
 
 	router := setupTestRouter(t, tenantID, userID)
 	router.GET("/orders/:id", GetOrder)
@@ -81,24 +105,23 @@ func TestLeaseFlow_CompleteLifecycle(t *testing.T) {
 	router.POST("/orders/:id/return", ReturnOrder)
 	router.POST("/orders/:id/cancel", CancelOrder)
 
-	t.Skip("CreateOrder is now in UserRentalHandler — update test to use /user/orders path")
+	// #3358 D5：建单入口已迁移到 UserRentalHandler.CreateOrder（POST /api/user/orders）。
+	customerRouter := newCustomerOrderRouter(NewUserRentalHandler(), userID)
 
 	t.Run("Step1_CreateOrder", func(t *testing.T) {
 		body := map[string]interface{}{
-			"instrument_id":    instrumentID,
-			"level":            "standard",
-			"lease_term":       3,
-			"deposit_mode":     "ratio",
-			"agreement_signed": true,
+			"instrument_id": instrumentID,
+			"start_date":    "2026-01-01",
+			"end_date":      "2026-01-15",
 		}
 		jsonBody, _ := json.Marshal(body)
 
-		req := httptest.NewRequest("POST", "/orders", bytes.NewBuffer(jsonBody))
+		req := httptest.NewRequest("POST", "/api/user/orders", bytes.NewBuffer(jsonBody))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
-		router.ServeHTTP(w, req)
+		customerRouter.ServeHTTP(w, req)
 
-		assert.Equal(t, http.StatusCreated, w.Code)
+		assert.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 		var resp map[string]interface{}
 		json.Unmarshal(w.Body.Bytes(), &resp)
@@ -107,7 +130,7 @@ func TestLeaseFlow_CompleteLifecycle(t *testing.T) {
 		assert.NotEmpty(t, data["order_id"])
 	})
 
-	t.Run("Step2_GetOrder_Pending", func(t *testing.T) {
+	t.Run("Step2_GetOrder_Reserved", func(t *testing.T) {
 		var order models.Order
 		db.Where("tenant_id = ? AND instrument_id = ?", tenantID, instrumentID).First(&order)
 
@@ -120,7 +143,9 @@ func TestLeaseFlow_CompleteLifecycle(t *testing.T) {
 		var resp map[string]interface{}
 		json.Unmarshal(w.Body.Bytes(), &resp)
 		data := resp["data"].(map[string]interface{})
-		assert.Equal(t, "pending", data["status"])
+		// #3358 D5 翻转：旧断言 "pending" 是已消失的 CreateOrder 语义；
+		// #2352 Rev.2 D1 起新单落 reserved（支付后转 paid）。
+		assert.Equal(t, models.OrderStatusReserved, data["status"])
 	})
 
 	t.Run("Step3_PayOrder", func(t *testing.T) {
@@ -168,43 +193,42 @@ func TestLeaseFlow_CompleteLifecycle(t *testing.T) {
 		var resp map[string]interface{}
 		json.Unmarshal(w.Body.Bytes(), &resp)
 		data := resp["data"].(map[string]interface{})
-		assert.Equal(t, "completed", data["new_status"])
+		// #3358 D5 翻转：ReturnOrder 现只把 in_lease → returning（验收/定损在
+		// staff 侧完成后才转 completed），旧断言 "completed" 从未真实执行过。
+		assert.Equal(t, models.OrderStatusReturning, data["new_status"])
 	})
 }
 
 func TestLeaseFlow_CancelOrder(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
-	tenantID := uuid.New().String()
-	_, instrumentID, userID := setupTestData(t, db, tenantID)
-	defer cleanupTestData(db, tenantID)
+	tenantID, instrumentID, userID := seedLeaseFlowFixture(t, db)
 
 	router := setupTestRouter(t, tenantID, userID)
 	router.POST("/orders/:id/cancel", CancelOrder)
-
-	t.Skip("CreateOrder is now in UserRentalHandler — update to use /user/orders path")
+	customerRouter := newCustomerOrderRouter(NewUserRentalHandler(), userID)
 
 	body := map[string]interface{}{
-		"instrument_id":    instrumentID,
-		"level":            "standard",
-		"lease_term":       3,
-		"deposit_mode":     "ratio",
-		"agreement_signed": true,
+		"instrument_id": instrumentID,
+		"start_date":    "2026-01-01",
+		"end_date":      "2026-01-15",
 	}
 	jsonBody, _ := json.Marshal(body)
 
-	req := httptest.NewRequest("POST", "/orders", bytes.NewBuffer(jsonBody))
+	req := httptest.NewRequest("POST", "/api/user/orders", bytes.NewBuffer(jsonBody))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	require.Equal(t, http.StatusCreated, w.Code)
+	customerRouter.ServeHTTP(w, req)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	var order models.Order
 	db.Where("tenant_id = ? AND instrument_id = ?", tenantID, instrumentID).First(&order)
 
 	var instrument models.Instrument
 	db.First(&instrument, "id = ?", instrumentID)
-	assert.Equal(t, "unavailable", instrument.StockStatus)
+	// #3358 D5 翻转：CreateOrder（UserRentalHandler）把库存置为 rented；
+	// 旧断言 "unavailable" 属于已删除的旧建单路径。
+	assert.Equal(t, models.StockStatusRented, instrument.StockStatus)
 
 	req = httptest.NewRequest("POST", "/orders/"+order.ID+"/cancel", nil)
 	w = httptest.NewRecorder()
@@ -218,7 +242,7 @@ func TestLeaseFlow_CancelOrder(t *testing.T) {
 	assert.Equal(t, "cancelled", data["new_status"])
 
 	db.First(&instrument, "id = ?", instrumentID)
-	assert.Equal(t, "available", instrument.StockStatus)
+	assert.Equal(t, models.StockStatusAvailable, instrument.StockStatus)
 }
 
 func TestCancelOrderByCustomer_StatusGuard(t *testing.T) {
@@ -617,31 +641,25 @@ func TestGuestBatchCreateOrder(t *testing.T) {
 func TestLeaseFlow_CreateOrder_InstrumentNotAvailable(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
 
-	tenantID := uuid.New().String()
-	_, instrumentID, userID := setupTestData(t, db, tenantID)
-	defer cleanupTestData(db, tenantID)
+	_, instrumentID, userID := seedLeaseFlowFixture(t, db)
 
 	db.Exec(`UPDATE instruments SET stock_status = 'unavailable' WHERE id = ?`, instrumentID)
 
-	router := setupTestRouter(t, tenantID, userID)
-
-	t.Skip("CreateOrder is now in UserRentalHandler")
+	customerRouter := newCustomerOrderRouter(NewUserRentalHandler(), userID)
 
 	body := map[string]interface{}{
-		"instrument_id":    instrumentID,
-		"level":            "standard",
-		"lease_term":       3,
-		"deposit_mode":     "ratio",
-		"agreement_signed": true,
+		"instrument_id": instrumentID,
+		"start_date":    "2026-01-01",
+		"end_date":      "2026-01-15",
 	}
 	jsonBody, _ := json.Marshal(body)
 
-	req := httptest.NewRequest("POST", "/orders", bytes.NewBuffer(jsonBody))
+	req := httptest.NewRequest("POST", "/api/user/orders", bytes.NewBuffer(jsonBody))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	customerRouter.ServeHTTP(w, req)
 
-	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 
 	var resp map[string]interface{}
 	json.Unmarshal(w.Body.Bytes(), &resp)

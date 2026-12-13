@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 2)
+## Accepted Plan (Rev 3)
 
 Issue: #3234 — [Sub-task of #3231] 数据可见范围口径：直属员工商户子树、多网点员工当前登录网点
 Checks-Index: v1
@@ -6,7 +6,7 @@ Checks-Index: v1
 Tags: code:go, bug
 
 > selector（唯一权威）：
-> `bash ~/.config/opencode/scripts/select-checks.sh --tags "status:todo,code:go,bug" --files "backend/middleware/iam.go,backend/handlers/api.go,backend/middleware/visible_org_3234_test.go,backend/middleware/visible_org_fn_3257_test.go,backend/handlers/instrument_scope_3234_test.go,scripts/verify-3234.sh" --list`
+> `bash ~/.config/opencode/scripts/select-checks.sh --tags "status:todo,code:go,bug" --files "backend/middleware/iam.go,backend/handlers/api.go,backend/middleware/visible_org_3234_test.go,backend/middleware/visible_org_fn_3257_test.go,backend/handlers/instrument_scope_3234_test.go,backend/handlers/instrument_loss_list_2615_test.go,scripts/verify-3234.sh" --list`
 > → `light-heavy` / `verification-matrix` / `plan-completeness` / `frontend-diag` / `enum-validation`（cap 后保留 5 个，baseline 三项齐全）。
 > `WARN:CHECK_UNKNOWN_TAG status:todo`：`status:todo` 是状态机标签而非任务特征，无对应检查模块，**登记不忽略**（不影响本单计划）。
 > `WARN:CHECK_CAP` 丢弃的模块（含 `reachability` / `silent-error-check` / `contract-check`）按「未选中即不读」处理；本单用内联最小步骤代替：可达性由 R2/R4 的真实入口（`GET /api/instruments`、`GET /api/inventory/rent-setting`）覆盖，静默吞错见 §2 D4 与 Out of Scope。
@@ -20,6 +20,18 @@ Rev 2 不改 D1/D2/D3 的任何语义判定，只补齐「D1 会打到但 Rev 1 
 2. **§3 新增 F5**：`visible_org_fn_3257_test.go` 的 `plain` 负例身份从「商户直属 `STAFF`（`oid==tid`，无 fn）」迁到「网点级 `STAFF`（`oid != tid`）」，并在同文件显式补一条「商户直属 `STAFF`（无 fn）→ 商户子树 4」的正例断言；**不删负例、不放宽期望**（选项 A，见 §3 F5 与 Decision Lock D9）。
 3. **§4 新增一行**：`visible_org_fn_3257_test.go` / `scripts/verify-3257.sh` r8 是同一谓词的既有守护；本单只迁移负例身份，`FN_VIS_*` token 与 `R8_VIS_EXIT=0` 保持不变，`scripts/verify-3257.sh` **零改动**。
 4. **`### Files` 与 R1 合同/矩阵/G0 同步**：登记该测试文件；R1 期望值追加 `FN_VIS_MERCHANT_TECH_ORGS=4`、`FN_VIS_MISMATCH=0`（R1 的 `-run` 本来就抓到该用例，不新增证据行，仍为 6 行）。
+
+### Rev 3 变更摘要（补计划；来源 = #3234 comment #3 `root_cause: plan_gap`）
+
+Rev 3 不改 D1/D2/D3/D4 的任何语义判定，只补登「D2 落地后会打到、但 Rev 2 的 `### Files` 未登记」的**既有 #2615 台账列表夹具数据形态**（已只读复现：`backend/handlers/instrument_loss_list_2615_test.go:69` 与 `:283` 把 `instruments.org_id` 写成商户根 `tenantID`，而夹具操作者 JWT `oid` 是站点 org `f.siteOrg`）：
+
+1. **§2 新增 D10**：夹具数据形态修正（`OrgID: &tenantID` → `OrgID: &f.siteOrg`，2 处），**不涉及产品代码、断言不变**；并显式裁定不改 `instrument_loss_test.go:87` / `:466`（不经列表作用域收敛路径，理由见 D10）。
+2. **§3 新增 F6**：登记该夹具修正（非断言翻转；断言与期望值全部保持不变）。
+3. **R3 证据行扩口径**：`-run TestInstrumentLoss2515` → `-run TestInstrumentLoss`（同域 19 个用例：`TestInstrumentLoss2515_*`、`TestInstrumentLoss2615_*`、`TestInstrumentLoss2510_*`、`TestInstrumentLoss_*`），并在 R3 合同追加「既有 #2615 列表用例不回归」token（`LOSS_LIST_TOTAL=3`、`LOSS_LIST_PAGE_LEN=2`、`LOSS_LIST_STATUS_OPEN=2`、`LOSS_LIST_STATUS_RESTORED=1`、`LOSS_LEGACY_NO_PARAMS_ROWS=200`、`LOSS_LEGACY_NO_PARAMS_TOTAL=200`）。证据行数仍为 6，`R*.txt` 仍为 6 个。
+4. **`### Files` / §1 事实表 / Workload 同步**：登记 `backend/handlers/instrument_loss_list_2615_test.go`；§1 新增事实 13；Workload 由 10 个文件变 11 个（新增 1 个既有测试夹具文件，无新源码文件）
+5. **`/work` 起点动作**：先把 worktree 内的 `docs/evidence/3234/plan.md` 刷成 Rev 3（`bash ~/.config/opencode/scripts/plan-source.sh --issue 3234 --fresh` → 按其 `REFRESH:` 输出覆盖），否则 pre-ready P6 仍按 Rev 2 的 `### Files` 判 `changed files not declared in the plan`。
+
+本轮仍为**只读**（`gh` / `git` / `grep` / `sed` / `awk` / `wc` / `bash scripts/contract-tokens.sh` / `bash ~/.config/opencode/scripts/plan-lint.sh`）：§3 F6 的红绿数据引用 `/work` 在本机 heavy 的实测输出（`TUNELOOP_TEST_DB=tuneloop_test_3234`），**本轮未重跑** `go test` / `go build`。基线复核：`origin/main` 已由 `e45753bd2` 前进到 `ca5b8ccd2`，`git diff --stat e45753bd2 ca5b8ccd2 -- <本单 7 个既有源码/测试/脚本文件>` 为空 → §1 与 §3 F1–F6 的行号引用仍然有效。
 
 ---
 
@@ -51,6 +63,7 @@ Rev 2 不改 D1/D2/D3 的任何语义判定，只补齐「D1 会打到但 Rev 1 
 | 10 | 多网点真实存在：预生产 `site_members` 存在 1 个拥有 >1 条成员行的用户 | 预生产只读：`SELECT count(*) FROM (SELECT user_id FROM site_members GROUP BY user_id HAVING count(*)>1) x` → `1` |
 | 11 | #1911 的既有断言把「多网点 = 全部站点可见」写成测试期望，#2515 R3 复用它 | `backend/handlers/instrument_scope_1911_test.go:89`、`backend/handlers/instrument_loss_2515_test.go:226-227`、`scripts/verify-2515.sh:138-139` |
 | 12 | 端点均已注册（本单**不新增路由**） | `bash scripts/api-endpoint-check.sh --check`（`GET /api/instruments`、`GET /api/instruments/filter-options`、`GET /api/inventory/rent-setting`、`GET /api/common/sites`）→ `OK=5 UNKNOWN=0 TOTAL=5` |
+| 13 | **（Rev 3）** #2615 台账列表夹具把 `instruments.org_id` 写成商户根（`= tenant_id`），而夹具操作者 JWT `oid` 是站点 org（`lossFixture.siteOrg`）；D2 之前靠 #1911 的 `site_id IN (成员站点)` 分支才能可见 | `backend/handlers/instrument_loss_list_2615_test.go:69`（`seedLoss2615Record`；`OrgID: &tenantID`）、`:283`（legacy 200 行 seed；`OrgID: &tenantID`）、`backend/handlers/instrument_loss_test.go:53-55`（`siteOrg` 与 `sites.org_id` 一致、与 `tenantID` 不同） |
 
 ## 2. 变更设计
 
@@ -80,6 +93,20 @@ Rev 2 不改 D1/D2/D3 的任何语义判定，只补齐「D1 会打到但 Rev 1 
 
 `GetVisibleOrgIDs` 的降级行为（IAM 客户端缺失或 `ListOrganizations` 失败 → 返回 `[orgID]`）**保持原样**（`backend/middleware/iam.go:717-726`）。本单不扩大也不收窄该路径；风险登记在 Out of Scope（下文）。
 
+### D10（Rev 3）#2615 台账夹具 org 域修正（`backend/handlers/instrument_loss_list_2615_test.go`）
+
+D2 之后台账可见性按 `instruments.org_id ∈ GetVisibleOrgIDs` 收敛（`backend/handlers/instrument_loss.go` 的 `instrument_id IN (SELECT id FROM instruments WHERE tenant_id = ? AND org_id IN (...))`），而 #2615 两个夹具把乐器 `org_id` 写成商户根（`= tenantID`）、操作者 `oid` 为站点 org（`f.siteOrg`）→ 列表恒 0 条（与生产形态不符：预生产 221 台乐器全部落在网点组织，商户根 0 台，见 §1 事实 3）。
+
+改法（2 处，**产品代码零改动、断言与期望值零改动**）：
+- `instrument_loss_list_2615_test.go:69`（`seedLoss2615Record`）：`OrgID: &tenantID` → `OrgID: &f.siteOrg`；
+- `instrument_loss_list_2615_test.go:283`（`TestInstrumentLoss2615_LegacyNoParams` 的 200 行 seed）：`OrgID: &tenantID` → `OrgID: &f.siteOrg`（`siteUUID`/`CurrentSiteID` 已由 `f.siteID` 提供，不动）。
+
+**显式裁定不改的同形态夹具**（避免「按名字批量改夹具」扩大 diff）：
+- `backend/handlers/instrument_loss_test.go:87`（`mkLossInstrument`）：其 11 个调用点全部是「按乐器 ID 发起丢失/找回」的注册类用例，不经过列表可见性收敛（`applyInstrumentListScope`），改与不改对断言无影响；
+- `backend/handlers/instrument_loss_test.go:466`（#2510 跨站夹具）：断言目标是 `current_site_id` 与 `org_id` 的 **ID 域区分**（#2510），其 `org_id = tenant_id` 正是该负例要证明的「旧口径不可用」，改动会削弱断言。
+
+若审计要求统一为「乐器 org = 站点 org」，属**夹具一致性清理**，按 §3 F6 的同一登记方式另立 Follow-up（不在本单扩大）。
+
 ### D5 测试策略（证据行见 §R1–R5）
 
 - 新增 `backend/middleware/visible_org_3234_test.go`：httptest IAM 组织树（商户 M；网点 S1/S2；S1 的下级 S3；他商户 O；O 的下级 OS），断言 §2 D1 的 6 类身份。用例名 `TestVisibleOrgIDs3234`（同一次 `-run TestVisibleOrgIDs` 会命中**三个**用例：`TestVisibleOrgIDs2849`（#2849）、`TestVisibleOrgIDsTechnicianFn3257`（#3257 R8 守护）、`TestVisibleOrgIDs3234`（本单））。
@@ -92,13 +119,15 @@ Rev 2 不改 D1/D2/D3 的任何语义判定，只补齐「D1 会打到但 Rev 1 
 
 新增 `scripts/verify-3234.sh`（`source scripts/verify-lib.sh`；首行 `verify_lib_provenance 3234`；末行 `verify_lib_finish 3234`；重命令经 `~/.config/opencode/scripts/heavy-run.sh`；只跑 `-run` 定向用例，不跑全量套件，见 #2651）。token 唯一源 = 本计划 `## Evidence Contract`；`/work` 用 `bash scripts/contract-tokens.sh --plan docs/evidence/3234/plan.md --checklist` 反查，不手抄。
 
+**（Rev 3）r3 分支改动**：选择器由 `-run TestInstrumentLoss2515` 扩为 `-run TestInstrumentLoss`（同域 19 个用例，仍属 `-run` 定向，不触发 P20 全量判据），并把 #2615 的 `t.Logf` 行内 token（`LOSS_LIST_TOTAL` / `LOSS_LIST_PAGE_LEN` / `LOSS_LIST_STATUS_OPEN` / `LOSS_LIST_STATUS_RESTORED` / `LOSS_LEGACY_NO_PARAMS_ROWS` / `LOSS_LEGACY_NO_PARAMS_TOTAL`）用既有 `field_of` 解析后 `verify_lib_emit` 输出；`gtg_verify_log` 的报告串同步改为 `r3 TestInstrumentLoss`（零用例守卫仍生效）。
+
 token ← 测试输出的映射（runner 只做解析 + `verify_lib_emit`，不手写期望值）：
 
 | 证据行 | 测试输出（`t.Logf`/`fmt.Printf`） | 合同 token |
 |---|---|---|
 | R1 | `VIS_MERCHANT_STAFF_ORGS=<n>` / `VIS_MERCHANT_STAFF_HAS_ROOT=<0/1>` / `VIS_MERCHANT_MEMBER_ORGS=<n>` / `VIS_MERCHANT_TECH_ORGS=<n>` / `VIS_SITE_STAFF_ORGS=<n>` / `VIS_SITE_ADMIN_ORGS=<n>` / `VIS_CUSTOMER_ORGS=<n>` / `VIS_CROSS_MERCHANT=<n>` / `FN_VIS_MERCHANT_TECH_ORGS=<n>` / `FN_VIS_MISMATCH=<n>`（后两个由 #3257 的 `TestVisibleOrgIDsTechnicianFn3257` 输出，同一次 `-run TestVisibleOrgIDs` 命中） | 同名 |
 | R2 | `LIST_MERCHANT_STAFF_SNS=<n>` / `LIST_MULTISITE_STAFF_SNS=<n>` / `LIST_MULTISITE_SITE_B_SNS=<n>` / `LIST_MERCHANT_TECH_SNS=<n>` / `LIST_SITE_TECH_SNS=<n>` / `LIST_MERCHANT_ADMIN_SNS=<n>` / `LIST_CROSS_MERCHANT_SNS=<n>` | 同名 |
-| R3 | 既有 `SITE_A_IDS=[...]`（#2515 R1）+ 新增 `MULTISITE_SEES=<n>` / `MULTISITE_SITE_B=<n>` + 既有 `CROSS_SITE_LEAK=<0/1>` | `LOSS_SITE_A_ROWS`=ID 个数 / `LOSS_MULTISITE_ROWS`=`MULTISITE_SEES` / `LOSS_MULTISITE_SITE_B_ROWS`=`MULTISITE_SITE_B` / `LOSS_CROSS_SITE_LEAK`=`CROSS_SITE_LEAK` |
+| R3 | 既有 `SITE_A_IDS=[...]`（#2515 R1）+ 新增 `MULTISITE_SEES=<n>` / `MULTISITE_SITE_B=<n>` + 既有 `CROSS_SITE_LEAK=<0/1>`；**（Rev 3）** 同一次 `-run TestInstrumentLoss` 另含 #2615 的 `LOSS_LIST_TOTAL=<n>` / `LOSS_LIST_PAGE_LEN=<n>` / `LOSS_LIST_STATUS_OPEN=<n>` / `LOSS_LIST_STATUS_RESTORED=<n>` / `LOSS_LEGACY_NO_PARAMS_ROWS=<n>` / `LOSS_LEGACY_NO_PARAMS_TOTAL=<n>` | `LOSS_SITE_A_ROWS`=ID 个数 / `LOSS_MULTISITE_ROWS`=`MULTISITE_SEES` / `LOSS_MULTISITE_SITE_B_ROWS`=`MULTISITE_SITE_B` / `LOSS_CROSS_SITE_LEAK`=`CROSS_SITE_LEAK` / **（Rev 3）** 后 6 个同名（runner 用 `field_of` 解析 `t.Logf` 行内 token 后 `verify_lib_emit`） |
 | R4 | `INV_RENT_MERCHANT_STAFF_ROWS=<n>` / `INV_RENT_SITE_STAFF_ROWS=<n>` / `SITES_MERCHANT_STAFF_ROWS=<n>` / `SITES_CROSS_MERCHANT_ROWS=<n>` | 同名 |
 | R5 | `FILTER_SITES_MERCHANT_STAFF=<n>` / `FILTER_SITES_SITE_STAFF=<n>` / `FILTER_SITES_CROSS_MERCHANT=<n>` | 同名 |
 | R6 | 两个退出码（构建、编译冒烟） | `R6_BUILD_EXIT` / `R6_COMPILE_SMOKE_EXIT` |
@@ -112,8 +141,11 @@ token ← 测试输出的映射（runner 只做解析 + `verify_lib_emit`，不�
 | F3 | `backend/handlers/instrument_loss_2515_test.go:227` | `require.Equal(t, 2, len(got.ids))`（多网点员工看到 2 条台账） | `require.Equal(t, []string{f.recA}, got.ids)`（1 条）+ 新增负例 token `MULTISITE_SITE_B=0` | 本单 D2；#2515 D1「台账可见性 = 乐器可见性」随 D2 同步 |
 | F4 | `scripts/verify-2515.sh:139` | `assert_grep "$a" 'R3_OK' 'MULTISITE_SEES=2'` | `MULTISITE_SEES=1` **且** `MULTISITE_SITE_B=0` | F3 的期望值同步；**只改期望值，不改断言逻辑、不删断言**，断言强度由「数量 2」变为「精确集合 + 跨站负例」，是**加强**而非放宽 |
 | F5 | `backend/middleware/visible_org_fn_3257_test.go:76-81` | 「关系角色 `STAFF` + **无** fn ⇒ 不是技师，保持 `[oid]`（1）」——该用例传入的是**商户直属**身份 `(tenant=M, org=M)` | 负例身份迁到**网点级** `(tenant=M, org=S1)`，断言仍为 `len == 1`（「网点员工不扩面」继续被守护）；**新增**正例断言「商户直属 `STAFF`（`oid==tid`，无 fn）→ 商户子树 4」，`FN_VIS_MISMATCH` 仍须为 0。**禁止删除该负例段**（删段 = 失去 #3257 「STAFF + fn 才扩面」的反证） | 本单 D1：`oid==tid` 一律取子树，不再看 fn；原负例身份与 D1 直接冲突（只读复现：`sed -n 40,95p backend/middleware/visible_org_fn_3257_test.go`）。`scripts/verify-3257.sh:485-495` 的 `R8_VIS_EXIT=0` 与 `FN_VIS_*` token 因此必须保持**不变**（本单不改该脚本） |
+| F6（Rev 3） | `backend/handlers/instrument_loss_list_2615_test.go:69`、`:283` | 夹具乐器 `OrgID: &tenantID`（商户根）——D2 之前靠 #1911 的站点聚合分支可见 | `OrgID: &f.siteOrg`（所属站点 org）——**断言、期望值、用例名全部不变**（`LOSS_LIST_TOTAL=3` / `LOSS_LIST_PAGE_LEN=2` / `LOSS_LEGACY_NO_PARAMS_ROWS=200` 保持合同期望） | 本单 D10：夹具数据形态修正，非断言翻转。生产形态 = 乐器 `org_id` 落在网点组织（§1 事实 3），旧夹具「商户根 + 站点 oid」只在 #1911 分支下自洽（红绿实证见下） |
 
-新增守卫（不需要翻转、但必须保持绿的既有断言）：`backend/middleware/visible_org_2849_test.go`（商户级技师 = 子树；网点技师/员工 = `[oid]`）、`backend/middleware/visible_org_fn_3257_test.go`（技师 fn 谓词 + 商户子树；本单只迁移其 `plain` 负例身份，`FN_VIS_*` token 值不变，见 F5）、`backend/handlers/instrument_loss_2515_test.go:178-205`（R1/R1a/R2 站点隔离与商户/平台不回归）、`backend/handlers/order_visibility_2621_test.go`（订单当前网点口径）。
+**F6 红绿实证（已由 `/work` 在本机 heavy 复现，只读复核口径）**：红（HEAD = 本单实现提交）= `go test ./handlers -count=1 -run 'TestInstrumentLoss2615' -v` → `LOSS_LIST_TOTAL=0` / `LOSS_LEGACY_NO_PARAMS_ROWS=0` 两条 FAIL；绿（仅改上述 2 处 `OrgID`）= `go test ./handlers -count=1 -run 'TestInstrumentLoss'` → `ok tuneloop-backend/handlers`（15.97s，6 个受影响用例全绿）。同族扫描（`TestGetInstruments|TestInstrument|TestScope|TestInventory|TestRentSetting|TestSite|TestUserStaff|TestPersonnel|TestUserScope|TestIAMProxy|TestCreateUser|TestMemberInvite|TestStaff`）只红上述 2 个用例；`go test ./middleware` 全绿。
+
+新增守卫（不需要翻转、但必须保持绿的既有断言）：`backend/middleware/visible_org_2849_test.go`（商户级技师 = 子树；网点技师/员工 = `[oid]`）、`backend/middleware/visible_org_fn_3257_test.go`（技师 fn 谓词 + 商户子树；本单只迁移其 `plain` 负例身份，`FN_VIS_*` token 值不变，见 F5）、`backend/handlers/instrument_loss_2515_test.go:178-205`（R1/R1a/R2 站点隔离与商户/平台不回归）、`backend/handlers/order_visibility_2621_test.go`（订单当前网点口径）、**（Rev 3）** `backend/handlers/instrument_loss_list_2615_test.go` 的 `TestInstrumentLoss2615_ListAndGet` / `TestInstrumentLoss2615_LegacyNoParams`（分页/状态过滤/brief/photos/legacy 兼容全部保持原断言，只修夹具 org 域，见 F6）、`backend/handlers/instrument_loss_test.go` 的 `TestInstrumentLoss2510_*` 与 8 个 `TestInstrumentLoss_*`（同一次 `-run TestInstrumentLoss` 复跑）。
 
 ## 4. 影响面：`GetVisibleOrgIDs` 消费者的行为变化
 
@@ -144,6 +176,7 @@ token ← 测试输出的映射（runner 只做解析 + `verify_lib_emit`，不�
 | 商户级技师（关系角色 `repair_technician`）可见范围回归 | 存量商户级技师登录 | 删旧分支（#2849）时若漏加等效判定 | #2849 用例独立文件，易被忽略 | `backend/middleware/iam.go:703-711` | D1 的新判定是其超集 | R1 `VIS_MERCHANT_TECH_ORGS` 4 + 复跑 `TestVisibleOrgIDs2849` | 新判定必须显式声明「旧分支被覆盖」并复跑旧用例（R1 的 `-run TestVisibleOrgIDs` 同时命中两者） |
 | 直属员工被当成管理员（越权） | 关系角色 `STAFF` + `oid==tid` | 历史上曾用 `tid==oid` 结构特征推断管理员（#2681/#2687 已修） | 可见范围扩大容易被误读为「升格管理员」 | `GetBusinessRole` | 不改（`merchant_admin` 仍是 OWNER/ADMIN 白名单） | R1 `VIS_MERCHANT_STAFF_HAS_ROOT` 1（只是子树，不是 `merchant_admin`）；写路径由 `SysPermUserCreate` 门禁（§4） | 可见范围与业务角色解耦，写权限另由 sys_perm 判 |
 | （Rev 2）计划漏登「谓词的既有守护」→ 实现阶段被 `-run` 连带打红、且审计判定为计划缺口 | 计划只列了「预期会翻转」的 #1911/#2515 用例 | 计划阶段未按**谓词名**做全量断言扫描（`grep -rn "GetVisibleOrgIDs"`），漏掉 `visible_org_fn_3257_test.go` 里以**商户直属**身份写的负例 | 计划缺 F5；R1 的 `-run TestVisibleOrgIDs` 会把该失败带入合同行；#3257 的 R8 同时变红 | `backend/middleware/visible_org_fn_3257_test.go`、`scripts/verify-3257.sh:485-495` | `docs/evidence/3234/plan.md`（§3 F5 + `### Files` + R1 期望 token） | R1 `FN_VIS_MISMATCH` 1 → 0（迁移前 R1 exit 非 0） | 改唯一谓词的计划必须先对谓词名做全量 `grep`，把命中文件的每条断言逐条登记（翻转 / 迁移 / 保持），再写证据行 |
+| （Rev 3）台账夹具 org 域与生产形态不一致 → D2 后列表恒空、被审计判为计划缺口 | 同一账号在站点 org 上下文请求 `GET /api/instrument-loss`，夹具乐器 `org_id` = 商户根 | 计划只扫了「断言文本」，未扫「**夹具数据形态**」：`instruments.org_id` 是否落在 `GetVisibleOrgIDs` 会命中的组织里 | 计划缺 F6；`### Files` 缺 `instrument_loss_list_2615_test.go` → pre-ready P6 scope guard 直接判红（`changed files not declared in the plan`） | `backend/handlers/instrument_loss_list_2615_test.go:69,283`（另 `instrument_loss_test.go:87,466` 同形态、经裁定不改） | `docs/evidence/3234/plan.md`（§2 D10 + §3 F6 + `### Files` + R3 token） | R3 `LOSS_LIST_TOTAL` 0 → 3、`LOSS_LEGACY_NO_PARAMS_ROWS` 0 → 200 | 改作用域谓词的计划除扫断言外，必须扫**夹具写入域**：`grep -rn "OrgID:" backend/handlers/*_test.go`，逐条判定「经不经列表收敛路径」，经者登记修正、不经者写明理由 |
 
 ## Verification Matrix
 
@@ -151,7 +184,7 @@ token ← 测试输出的映射（runner 只做解析 + `verify_lib_emit`，不�
 |---|---|---|---|---|---|---|
 | R1 可见组织唯一谓词（商户直属身份取子树；网点级身份取本组织；顾客/跨商户为 0；#2849 / #3257 不回归） | `backend/middleware/iam.go`、`backend/middleware/visible_org_3234_test.go`、`backend/middleware/visible_org_fn_3257_test.go` | `bash scripts/verify-3234.sh r1` | 6 类身份 × 组织树（M / S1 / S2 / S3 / 他商户 O / OS） | linux（真实中间件 + httptest IAM 组织树） | 名单：`VIS_MERCHANT_STAFF_ORGS=4`、`VIS_MERCHANT_STAFF_HAS_ROOT=1`、`VIS_MERCHANT_MEMBER_ORGS=4`、`VIS_MERCHANT_TECH_ORGS=4`、`VIS_SITE_STAFF_ORGS=1`、`VIS_SITE_ADMIN_ORGS=2`、`VIS_CUSTOMER_ORGS=0`、`VIS_CROSS_MERCHANT=0`，并复跑 `TestVisibleOrgIDs2849` / `TestVisibleOrgIDsTechnicianFn3257` 全绿（`FN_VIS_MERCHANT_TECH_ORGS=4`、`FN_VIS_MISMATCH=0`） | `docs/evidence/3234/R1-visible-org.txt` |
 | R2 乐器列表口径（直属员工非空；多网点员工=当前登录网点；商户级技师非空；网点技师/管理员不回归；跨商户 0） | `backend/handlers/api.go`、`backend/handlers/instrument_scope_3234_test.go`、`backend/handlers/instrument_scope_1911_test.go` | `bash scripts/verify-3234.sh r2` | 真实测试库 + 6 类身份 × 乐器分布（A 站 1 台 + B 站 1 台 + 他商户 1 台） | linux（真实 handler + 真实库 + IAM stub） | `LIST_MERCHANT_STAFF_SNS=2`、`LIST_MULTISITE_STAFF_SNS=1`、`LIST_MULTISITE_SITE_B_SNS=0`、`LIST_MERCHANT_TECH_SNS=2`、`LIST_SITE_TECH_SNS=1`、`LIST_MERCHANT_ADMIN_SNS=2`、`LIST_CROSS_MERCHANT_SNS=0` | `docs/evidence/3234/R2-instrument-scope.txt` |
-| R3 丢失台账随乐器口径同步（多网点员工 1 条、B 站 0 条；站点 A 与跨站负例不回归） | `backend/handlers/instrument_loss_2515_test.go`、`scripts/verify-2515.sh` | `bash scripts/verify-3234.sh r3` | 多网点员工（成员行 A + B，JWT `oid` = A）× 两条丢失台账 | linux（真实 handler + 真实库） | `LOSS_MULTISITE_ROWS=1`、`LOSS_MULTISITE_SITE_B_ROWS=0`、`LOSS_SITE_A_ROWS=1`、`LOSS_CROSS_SITE_LEAK=0` | `docs/evidence/3234/R3-loss-ledger-flip.txt` |
+| R3 丢失台账随乐器口径同步（多网点员工 1 条、B 站 0 条；站点 A 与跨站负例不回归；**Rev 3：**#2615 列表/legacy 分页不回归） | `backend/handlers/instrument_loss_2515_test.go`、`backend/handlers/instrument_loss_list_2615_test.go`、`scripts/verify-2515.sh` | `bash scripts/verify-3234.sh r3` | 多网点员工（成员行 A + B，JWT `oid` = A）× 两条丢失台账；#2615 夹具（乐器 `org_id` = 站点 org）× 3 条丢失记录 / 200 条 legacy | linux（真实 handler + 真实库） | `LOSS_MULTISITE_ROWS=1`、`LOSS_MULTISITE_SITE_B_ROWS=0`、`LOSS_SITE_A_ROWS=1`、`LOSS_CROSS_SITE_LEAK=0`、`LOSS_LIST_TOTAL=3`、`LOSS_LIST_PAGE_LEN=2`、`LOSS_LIST_STATUS_OPEN=2`、`LOSS_LIST_STATUS_RESTORED=1`、`LOSS_LEGACY_NO_PARAMS_ROWS=200`、`LOSS_LEGACY_NO_PARAMS_TOTAL=200` | `docs/evidence/3234/R3-loss-ledger-flip.txt` |
 | R4 库存与网点列表（直属员工非空；网点员工只见本网点；跨商户 0） | `backend/handlers/instrument_scope_3234_test.go`（`GetRentSetting` / `ListSites` 经 `middleware.ApplyOrgScope` 继承 D1 口径，**无源码改动**） | `bash scripts/verify-3234.sh r4` | 直属员工 / 网点员工 × 两网点乐器 + 两网点行 | linux（真实 handler + 真实库 + IAM stub） | `INV_RENT_MERCHANT_STAFF_ROWS=2`、`INV_RENT_SITE_STAFF_ROWS=1`、`SITES_MERCHANT_STAFF_ROWS=2`、`SITES_CROSS_MERCHANT_ROWS=0` | `docs/evidence/3234/R4-inventory-sites.txt` |
 | R5 筛选选项 `sites` 收敛（直属员工 2、网点员工 1、跨商户 0） | `backend/handlers/api.go`、`backend/handlers/instrument_scope_3234_test.go` | `bash scripts/verify-3234.sh r5` | 直属员工 / 网点员工 / 他商户上下文 × `GET /api/instruments/filter-options` | linux（真实 handler + 真实库 + IAM stub） | `FILTER_SITES_MERCHANT_STAFF=2`、`FILTER_SITES_SITE_STAFF=1`、`FILTER_SITES_CROSS_MERCHANT=0` | `docs/evidence/3234/R5-filter-sites.txt` |
 | R6 构建与编译冒烟 | `backend/middleware/iam.go`、`backend/handlers/api.go` | `bash scripts/verify-3234.sh r6` | 仓库 HEAD 干净树 | linux（`cd backend`） | `R6_BUILD_EXIT=0`、`R6_COMPILE_SMOKE_EXIT=0` | `docs/evidence/3234/R6-build-smoke.txt` |
@@ -162,7 +195,7 @@ token ← 测试输出的映射（runner 只做解析 + `verify_lib_emit`，不�
 |--------|----------------------|-------------------|-----------------------|
 | R1 | 组织树 `M`（商户根）/ `S1`、`S2`（`parent=M`）/ `S3`（`parent=S1`）/ `O`（他商户）/ `OS`（`parent=O`）；6 个 JWT 身份：`(role=STAFF,oid=M,tid=M)`、`(member,M,M)`、`(repair_technician,M,M)`、`(STAFF,S1,M)`、`(ADMIN,S1,M)`、`(USER,"",M)`；同一次 `-run TestVisibleOrgIDs` 另含 `TestVisibleOrgIDs2849` 与 `TestVisibleOrgIDsTechnicianFn3257`（#3257 R8，含迁移后的 `plain` 负例：网点级 `STAFF` = 1、商户直属 `STAFF` = 4） | `middleware.GetVisibleOrgIDs`（经 `git grep` 确认的唯一谓词，被 `ApplyOrgScope` 等 12 处复用） | `docs/evidence/3234/R1-visible-org.txt` |
 | R2 | 测试库：商户 `tid`；网点 A（`orgA`）1 台 `1911-A`、网点 B（`orgB`）1 台 `1911-B`、他商户 1 台 `X`；用户身份 6 类（直属员工无成员行；多网点员工有 A/B 两成员行且 JWT `oid=orgA`；商户级技师 `role=member`+`oid=tid`；网点技师；商户管理员；他商户员工） | `GET /api/instruments`（`backend/main.go:361`，挂 `ExplicitTenantScope` + `instrument:read`） | `docs/evidence/3234/R2-instrument-scope.txt` |
-| R3 | 同 R2 商户；员工 `userA` 有 A/B 两成员行、JWT `oid=orgA`；两条 `instrument_loss_records`（A 站、B 站各 1） | `GET /api/instrument-loss`（`applyInstrumentListScope` 复用点，`backend/handlers/instrument_loss.go:445-455`） | `docs/evidence/3234/R3-loss-ledger-flip.txt` |
+| R3 | 同 R2 商户；员工 `userA` 有 A/B 两成员行、JWT `oid=orgA`；两条 `instrument_loss_records`（A 站、B 站各 1）；**（Rev 3）** 另含 #2615 夹具（`setupLossList2615Fixture`：乐器 `org_id` = `f.siteOrg`、3 条记录 + 200 条 legacy 记录） | `GET /api/instrument-loss`（`applyInstrumentListScope` 复用点，`backend/handlers/instrument_loss.go:445-455`） | `docs/evidence/3234/R3-loss-ledger-flip.txt` |
 | R4 | 同 R2 网点 A/B 与两台乐器；两台 `sites` 行（`org_id` = `orgA`/`orgB`）；身份 = 直属员工与网点员工 | `GET /api/inventory/rent-setting`（`backend/handlers/inventory.go:247`）、`GET /api/common/sites`（`backend/handlers/site.go:31`） | `docs/evidence/3234/R4-inventory-sites.txt` |
 | R5 | 同 R2；`sites` 两行（`org_id` = `orgA`/`orgB`）且两台乐器分别挂 A/B | `GET /api/instruments/filter-options`（`backend/main.go:363`） | `docs/evidence/3234/R5-filter-sites.txt` |
 | R6 | 干净树（`dirty=false`）、fix commit 锚定 | `cd backend && go build ./...` + `go test ./... -run '^$'`（编译冒烟） | `docs/evidence/3234/R6-build-smoke.txt` |
@@ -172,9 +205,9 @@ token ← 测试输出的映射（runner 只做解析 + `verify_lib_emit`，不�
 - provenance：每个 artifact 首行严格匹配 `# build=1.0.<fix 短码> # commit=<fix sha> # dirty=false`（`verify_lib_provenance` 产出，FIX 锚定本轮 `fix(issue-3234)` 提交）。
 - 末行：每个 artifact 以 `RESULT: PASS` 结尾（`verify_lib_finish` 对账通过；对账失败必须落 `RESULT: FAIL` 并 exit 1）。
 - 行数：`docs/evidence/3234/R*.txt` 恰为 6 个；`evidence.json.rows` 恰为 6 条，`id` 集合 = `{R1..R6}`，逐条 `pass=true`、`exit=0`、`negative_result` 非空。
-- 取值：R1/R2/R4/R5 的 token 值必须**逐字等于**上表期望值（集合大小，不是「≥1」）。
+- 取值：R1/R2/R3/R4/R5 的 token 值必须**逐字等于**上表期望值（集合大小，不是「≥1」）。
 - 负例（必须出现在 artifact 中且为 0/false 形态）：`VIS_CROSS_MERCHANT=0`、`VIS_CUSTOMER_ORGS=0`、`LIST_CROSS_MERCHANT_SNS=0`、`LIST_MULTISITE_SITE_B_SNS=0`、`LOSS_MULTISITE_SITE_B_ROWS=0`、`LOSS_CROSS_SITE_LEAK=0`、`SITES_CROSS_MERCHANT_ROWS=0`、`FILTER_SITES_CROSS_MERCHANT=0`。
-- 反向证据（旧行为必须不再发生）：R2 的 `LIST_MULTISITE_STAFF_SNS=1`（若仍为 2 = #1911 未被撤销）；R3 的 `LOSS_MULTISITE_ROWS=1`（若仍为 2 = 台账未随口径同步）；R1 的 `FN_VIS_MISMATCH=0`（若为 1 = #3257 的负例身份未按 §3 F5 迁移，`visible_org_fn_3257_test.go` 仍按旧期望断言商户直属 `STAFF` → 1）。
+- 反向证据（旧行为必须不再发生）：R2 的 `LIST_MULTISITE_STAFF_SNS=1`（若仍为 2 = #1911 未被撤销）；R3 的 `LOSS_MULTISITE_ROWS=1`（若仍为 2 = 台账未随口径同步）；R1 的 `FN_VIS_MISMATCH=0`（若为 1 = #3257 的负例身份未按 §3 F5 迁移，`visible_org_fn_3257_test.go` 仍按旧期望断言商户直属 `STAFF` → 1）；**（Rev 3）** R3 的 `LOSS_LIST_TOTAL=3` / `LOSS_LEGACY_NO_PARAMS_ROWS=200`（若为 0 = #2615 夹具 org 域未按 §3 F6 修正，D2 的按 org 收敛把列表打空；这两条正是红绿实证里的红值）。
 - 聚合负例 token 的语义（必须由测试显式计算，不得只写死 0）：`VIS_CROSS_MERCHANT` = 可见组织集合中属于他商户（`O`/`OS`）的元素个数；`LIST_CROSS_MERCHANT_SNS` / `SITES_CROSS_MERCHANT_ROWS` / `FILTER_SITES_CROSS_MERCHANT` = 返回列表中 `tenant_id != tid` 或组织不在可见集合的条目数；`LIST_MULTISITE_SITE_B_SNS` / `LOSS_MULTISITE_SITE_B_ROWS` = 返回列表中含网点 B 归属的条目数。
 - 语义 rubric（无渲染语义，仅为接口返回集合断言）：可接受 = 直属员工集合大小 2 且含 `1911-A`/`1911-B`；拒绝 = 集合为空（D1 未生效）或含他商户乐器（越权）。
 
@@ -230,6 +263,7 @@ token ← 测试输出的映射（runner 只做解析 + `verify_lib_emit`，不�
 | **D7** 不新增路由、不改表结构/迁移、不改 IAM 角色模板与权限位 | architect | 本单只改可见范围谓词 | 若要求扩权限 → 另立单 |
 | **D8** `docs/spec/permissions.md` 为核心文档，本计划登记 `[Core Update Required]`；Issue 正文无 `## Core Update` 章节 | architect | 任务与核心文档不冲突（现文仅写「本网点/商户」），属澄清性补充 | 若审计坚持正文必须先有该章节 → 回 Owner 补正文后重跑 `/analyze` |
 | **D9**（Rev 2）#3257 的 `plain` 负例身份**迁移**（商户直属 → 网点级）而非翻转期望值；同文件补「商户直属 `STAFF` → 4」正例 | architect | 选项 A：`oid==tid` 取子树是本单正文 ① 的目标语义，原负例身份与新语义直接冲突；「无 fn ⇒ 不扩面」在网点级身份上仍是有效反证，删段会失去 #3257 结论的反证（§3 F5）。`scripts/verify-3257.sh` 零改动、`R8_VIS_EXIT=0` 与 `FN_VIS_*` 不变 | 若审计要求最小改动（只翻转期望 1→4）→ 可接受但须在同一文件保留「网点级 `STAFF` = 1」断言，否则判「删断言」；若要求把 D1 收窄为「必须有 `merchant_members` 行」→ 与正文 ① 冲突，回 Architect 重出计划 |
+| **D10**（Rev 3）#2615 台账夹具只修 **2 处 org 域**（`instrument_loss_list_2615_test.go:69`、`:283`），断言/期望值/用例名不变；`instrument_loss_test.go:87` / `:466` 的 `org_id = tenant_id` **保持不动** | architect | D2 的台账可见性按 `instruments.org_id` 收敛，旧夹具「商户根 org + 站点 oid」只在 #1911 分支下自洽；生产形态 = 乐器归属网点组织（§1 事实 3）。`mkLossInstrument` 的 11 个调用点不经过列表作用域；#2510 的 `org_id = tenant_id` 是其「旧口径不可用」负例的组成部分。红绿实证见 §3 F6 | 若审计要求统一全部同形态夹具 → 属夹具一致性清理，另立 Follow-up（不阻塞本单）；若审计判定「改既有 #2615 测试 = 同单改验收规则」→ 见 §7.2a 冻结边界：这是**既有夹具形态修正**（断言未动、期望值未动），非验收规则变更，如仍拒绝则回 Owner 裁定后重出计划 |
 
 ## Core Update
 
@@ -249,7 +283,8 @@ token ← 测试输出的映射（runner 只做解析 + `verify_lib_emit`，不�
 - **`GetVisibleOrgIDs` 的 IAM 降级路径（查询失败 → `[orgID]`）**：保持现状（D4）。
 - **前端任何改动**：无（前端只消费接口返回集合；码表/文案/交互零改动）。
 - **多网点员工跨站点维修工作面的口径**：维修单列表按 `site_members` 聚合属维修域既有语义（#1911 后续项），不在本单「数据可见范围」内。
-- **验收工具/规则的其它改动**：`scripts/plan-lint.sh`、`scripts/pre-ready-check.sh`、`scripts/verify-lib.sh`、`scripts/contract-tokens.sh`、`scripts/api-endpoint-check.sh`、`scripts/tests/**` 零改动；唯一例外是 F4（`scripts/verify-2515.sh` 的 r3 期望值）与 F5（`backend/middleware/visible_org_fn_3257_test.go` 的负例身份迁移，**证据脚本 `scripts/verify-3257.sh` 零改动**），均已在 D5/D9 与 §3 显式登记。
+- **验收工具/规则的其它改动**：`scripts/plan-lint.sh`、`scripts/pre-ready-check.sh`、`scripts/verify-lib.sh`、`scripts/contract-tokens.sh`、`scripts/api-endpoint-check.sh`、`scripts/tests/**` 零改动；唯一例外是 F4（`scripts/verify-2515.sh` 的 r3 期望值）与 F5（`backend/middleware/visible_org_fn_3257_test.go` 的负例身份迁移，**证据脚本 `scripts/verify-3257.sh` 零改动**）与 F6（`backend/handlers/instrument_loss_list_2615_test.go` 的夹具 org 域，**断言/期望值/用例名零改动**），均已在 D5/D9/D10 与 §3 显式登记。
+- **同形态夹具的一致性清理**（`backend/handlers/instrument_loss_test.go:87` 的 `mkLossInstrument`、`:466` 的 #2510 跨站夹具）：见 D10 的显式裁定，不在本单。
 
 ## Dependencies
 
@@ -258,7 +293,7 @@ token ← 测试输出的映射（runner 只做解析 + `verify_lib_emit`，不�
 ### Workload
 
 - Size: L
-- Basis: 10 个实现/测试/文档文件（2 个源码 + 5 个测试 + 2 个脚本 + 1 个核心文档）+ 6 条证据行 + 1 个共享谓词的 12 处消费者影响面核对 + 1 处跨单既有守护迁移（#3257 R8 的 `plain` 负例身份，脚本零改动）；无 migration、无新路由、无跨仓依赖
+- Basis: 11 个实现/测试/文档文件（2 个源码 + 6 个测试 + 2 个脚本 + 1 个核心文档）+ 6 条证据行 + 1 个共享谓词的 12 处消费者影响面核对 + 2 处跨单既有守护/夹具修正（#3257 R8 的 `plain` 负例身份迁移，脚本零改动；#2615 台账夹具 org 域修正，产品代码零改动）；无 migration、无新路由、无跨仓依赖
 - Confidence: medium
 
 ## Artifact Provenance
@@ -280,7 +315,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 |-------|------|----------------------|--------------------|--------|------|--------|
 | R1 | `bash scripts/verify-3234.sh r1` | `docs/evidence/3234/R1-visible-org.txt` | exit 0；首行 provenance；`-run TestVisibleOrgIDs`（同时命中 `TestVisibleOrgIDs2849` / `TestVisibleOrgIDsTechnicianFn3257` / `TestVisibleOrgIDs3234` 三个用例）输出的 token 与末行 `RESULT: PASS` | `VIS_MERCHANT_STAFF_ORGS=4`、`VIS_MERCHANT_STAFF_HAS_ROOT=1`、`VIS_MERCHANT_MEMBER_ORGS=4`、`VIS_MERCHANT_TECH_ORGS=4`、`VIS_SITE_STAFF_ORGS=1`、`VIS_SITE_ADMIN_ORGS=2`、`VIS_CUSTOMER_ORGS=0`、`VIS_CROSS_MERCHANT=0`、`FN_VIS_MERCHANT_TECH_ORGS=4`、`FN_VIS_MISMATCH=0` | 不改 D1 → 直属员工仍只含 1 个组织（`VIS_MERCHANT_STAFF_ORGS` 保持 1）；把网点员工也放到 `default` 分支 → `VIS_SITE_STAFF_ORGS` 变 2 或 4；删 #2849 分支同时漏掉新分支 → `VIS_MERCHANT_TECH_ORGS` 变 1；**不迁移 #3257 的 `plain` 负例身份（§3 F5）→ `FN_VIS_MISMATCH` 变 1 且 R1 exit 非 0（#3257 R8 同时变红）** | dev |
 | R2 | `bash scripts/verify-3234.sh r2` | `docs/evidence/3234/R2-instrument-scope.txt` | exit 0；首行 provenance；`-run TestScope3234Instruments` 的 token 与末行 `RESULT: PASS` | `LIST_MERCHANT_STAFF_SNS=2`、`LIST_MULTISITE_STAFF_SNS=1`、`LIST_MULTISITE_SITE_B_SNS=0`、`LIST_MERCHANT_TECH_SNS=2`、`LIST_SITE_TECH_SNS=1`、`LIST_MERCHANT_ADMIN_SNS=2`、`LIST_CROSS_MERCHANT_SNS=0` | 保留 #1911 分支 → `LIST_MULTISITE_STAFF_SNS` 变 2；不改 D1 → `LIST_MERCHANT_STAFF_SNS` 保持 0（空列表）；把 scope 删成无过滤 → `LIST_CROSS_MERCHANT_SNS` 变 1 | dev |
-| R3 | `bash scripts/verify-3234.sh r3` | `docs/evidence/3234/R3-loss-ledger-flip.txt` | exit 0；首行 provenance；`-run TestInstrumentLoss2515` 的 token 与末行 `RESULT: PASS` | `LOSS_MULTISITE_ROWS=1`、`LOSS_MULTISITE_SITE_B_ROWS=0`、`LOSS_SITE_A_ROWS=1`、`LOSS_CROSS_SITE_LEAK=0` | 台账未随口径同步 → `LOSS_MULTISITE_ROWS` 变 2；按 tenant 放宽 → `LOSS_CROSS_SITE_LEAK` 变 1；漏掉站点隔离 → `LOSS_SITE_A_ROWS` 变 2 | dev |
+| R3 | `bash scripts/verify-3234.sh r3` | `docs/evidence/3234/R3-loss-ledger-flip.txt` | exit 0；首行 provenance；`-run TestInstrumentLoss`（同域 19 个用例：#2515 5 个 + #2615 2 个 + #2510 5 个 + 基础 `TestInstrumentLoss_*` 7 个）的 token 与末行 `RESULT: PASS` | `LOSS_MULTISITE_ROWS=1`、`LOSS_MULTISITE_SITE_B_ROWS=0`、`LOSS_SITE_A_ROWS=1`、`LOSS_CROSS_SITE_LEAK=0`、`LOSS_LIST_TOTAL=3`、`LOSS_LIST_PAGE_LEN=2`、`LOSS_LIST_STATUS_OPEN=2`、`LOSS_LIST_STATUS_RESTORED=1`、`LOSS_LEGACY_NO_PARAMS_ROWS=200`、`LOSS_LEGACY_NO_PARAMS_TOTAL=200` | 台账未随口径同步 → `LOSS_MULTISITE_ROWS` 变 2；按 tenant 放宽 → `LOSS_CROSS_SITE_LEAK` 变 1；漏掉站点隔离 → `LOSS_SITE_A_ROWS` 变 2；**#2615 夹具 org 域未按 §3 F6 修正 → `LOSS_LIST_TOTAL` / `LOSS_LIST_PAGE_LEN` / `LOSS_LEGACY_NO_PARAMS_ROWS` / `LOSS_LEGACY_NO_PARAMS_TOTAL` 变 0** | dev |
 | R4 | `bash scripts/verify-3234.sh r4` | `docs/evidence/3234/R4-inventory-sites.txt` | exit 0；首行 provenance；`-run TestScope3234Inventory` 的 token 与末行 `RESULT: PASS` | `INV_RENT_MERCHANT_STAFF_ROWS=2`、`INV_RENT_SITE_STAFF_ROWS=1`、`SITES_MERCHANT_STAFF_ROWS=2`、`SITES_CROSS_MERCHANT_ROWS=0` | 不改 D1 → 直属员工库存为空（`INV_RENT_MERCHANT_STAFF_ROWS` 保持 0）；网点员工越界 → `INV_RENT_SITE_STAFF_ROWS` 变 2；站点列表不过滤租户 → `SITES_CROSS_MERCHANT_ROWS` 变 1 | dev |
 | R5 | `bash scripts/verify-3234.sh r5` | `docs/evidence/3234/R5-filter-sites.txt` | exit 0；首行 provenance；`-run TestScope3234FilterSites` 的 token 与末行 `RESULT: PASS` | `FILTER_SITES_MERCHANT_STAFF=2`、`FILTER_SITES_SITE_STAFF=1`、`FILTER_SITES_CROSS_MERCHANT=0` | 不改 D3 → 网点员工的下拉仍含 2 个网点（`FILTER_SITES_SITE_STAFF` 保持 2）；不加租户限定 → `FILTER_SITES_CROSS_MERCHANT` 变 1；把 `org_id` 写成无限定列 → 查询报二义错误（exit 非 0） | dev |
 | R6 | `bash scripts/verify-3234.sh r6` | `docs/evidence/3234/R6-build-smoke.txt` | exit 0；首行 provenance；`cd backend` 后构建与「全包编译、不执行用例」的编译冒烟退出码与末行 `RESULT: PASS` | `R6_BUILD_EXIT=0`、`R6_COMPILE_SMOKE_EXIT=0` | 删除使用的 `services` import → 构建非 0；测试文件引用未定义符号 → 编译冒烟非 0 | dev |
@@ -294,6 +329,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `backend/handlers/instrument_scope_3234_test.go`
 - `backend/handlers/instrument_scope_1911_test.go`
 - `backend/handlers/instrument_loss_2515_test.go`
+- `backend/handlers/instrument_loss_list_2615_test.go`
 - `scripts/verify-3234.sh`
 - `scripts/verify-2515.sh`
 - `docs/spec/permissions.md`
@@ -308,5 +344,6 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/3234/pre-ready-3234.json`
 
 *Model: deepseek/flash*
+
 
 

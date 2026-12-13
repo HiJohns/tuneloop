@@ -22,6 +22,21 @@ import (
 
 func setupMemberInvite2114(t *testing.T) (*gin.Engine, string, string, string) {
 	t.Helper()
+	// 默认 actor 保持不变（既有调用点零改动）：tid != org + OWNER → business_role
+	// = site_admin（`#2934` 的门控口径）。
+	return setupMemberInvite2114With(t, func(tid, org, adminID string) testutil.TestActor {
+		return testutil.TestActor{TenantID: tid, OrgID: org, UserID: adminID, Role: "OWNER"}
+	})
+}
+
+// setupMemberInvite2114With 允许调用方覆盖注入的 actor（#3356）。
+//
+// `#2934`：`SendStaffInvite` 在 handler 内按 `business_role` 门控 —— 网点管理员
+// （tid != oid 且 OWNER/ADMIN）只能提交申请，直发邀请只允许商户管理员
+// （tid == oid 且 OWNER/ADMIN）。默认 actor 保持 `tid != org`，需要直发邀请的用例
+// 通过 actorOf 显式构造 merchant-admin（与 #2949 的 2879 夹具同构）。
+func setupMemberInvite2114With(t *testing.T, actorOf func(tid, org, adminID string) testutil.TestActor) (*gin.Engine, string, string, string) {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
 	tid, org, _ := testfixtures.NewTenantIDs("2114ab0c000a")
@@ -42,10 +57,10 @@ func setupMemberInvite2114(t *testing.T) (*gin.Engine, string, string, string) {
 		ID: adminID, IAMSub: adminID, TenantID: tid, OrgID: org, Role: "OWNER", Name: "商户管理员", Status: "active",
 	}).Error)
 
+	actor := actorOf(tid, org, adminID)
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
-		c.Request = c.Request.WithContext(
-			testutil.TestActor{TenantID: tid, OrgID: org, UserID: adminID, Role: "OWNER"}.InjectContext(c.Request.Context()))
+		c.Request = c.Request.WithContext(actor.InjectContext(c.Request.Context()))
 		c.Next()
 	})
 	r.POST("/api/sites/:id/members/apply", ApplySiteMembership)

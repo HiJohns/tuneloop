@@ -171,7 +171,6 @@ func Test_CreateSite_CusPerm(t *testing.T) {
 	t.Logf("PASS: cus_perm=%d for %s", cusPermInt, email)
 }
 
-func Test_AddMember_CusPerm(t *testing.T) {
-	skipIfNoIAM(t)
-	t.Skip("AddMember test pending — requires site + member handler wiring")
-}
+// #3358 retire: Test_AddMember_CusPerm placeholder removed. AddMember is covered
+// by member_*/site_member_*/merchant_member_* tests plus iam_integration_test.go;
+// the cus_perm assertion stays in Test_CreateMerchant_CusPerm / Test_CreateSite_CusPerm.

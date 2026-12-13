@@ -42,9 +42,10 @@ func setupLossList2615Fixture(t *testing.T) lossList2615Fixture {
 	})
 	r.GET("/instrument-loss", h.List)
 	r.GET("/instrument-loss/:id", h.Get)
-	// #2515 合并后 List 的可见性 = 乐器可见性：网点级账号按 site_members 解析归属网点。
-	// 本夹具只种 User（无成员关系）会让 siteIDs 为空 → 落到 ApplyOrgScope（org 域 ≠ site 域）
-	// → 台账恒 0 条。补一条本网点成员关系，使夹具与真实网点员工一致。
+	// List 的可见性 = 乐器可见性（#2515 D1）。#3234 D2 起读取口径 = 当前登录组织
+	// （ApplyOrgScope），而 #3234 D10 已把夹具乐器的 org 域修正为所属站点 org
+	// （org 域 == site 域）。仍保留本网点成员关系：它记录的是夹具账号的真实归属，
+	// 且让该夹具在不依赖成员行的口径下同样自洽。
 	require.NoError(t, base.db.Create(&models.SiteMember{
 		ID: uuid.NewString(), TenantID: base.tenantID, SiteID: base.siteID,
 		UserID: base.staffSub, Role: "Staff", Roles: []string{"Staff"}, Status: "active",
@@ -64,8 +65,11 @@ func seedLoss2615Record(
 	if restored {
 		stockStatus = models.StockStatusAvailable
 	}
+	// #3234 D10：乐器 org 域 = 所属站点 org（与生产 CreateInstrument 一致；预生产
+	// 221 台乐器全部落在网点组织）。旧夹具写商户根，只在 #1911 的站点聚合分支下可见。
+	siteOrg := f.siteOrg
 	require.NoError(t, f.db.Create(&models.Instrument{
-		ID: instrumentID, TenantID: tenantID, OrgID: &tenantID,
+		ID: instrumentID, TenantID: tenantID, OrgID: &siteOrg,
 		SiteID: &siteUUID, CurrentSiteID: &siteUUID, SN: sn, CategoryName: "吉他", LevelName: "专业",
 		CoverImage: "cover-" + sn + ".jpg", StockStatus: stockStatus,
 		CreatedAt: createdAt, UpdatedAt: createdAt,
@@ -279,8 +283,10 @@ func TestInstrumentLoss2615_LegacyNoParams(t *testing.T) {
 	instrumentID := uuid.New().String()
 	siteUUID, _ := uuid.Parse(f.siteID)
 	tenantID := f.tenantID
+	// #3234 D10：同 seedLoss2615Record，乐器 org 域 = 所属站点 org。
+	siteOrg := f.siteOrg
 	require.NoError(t, f.db.Create(&models.Instrument{
-		ID: instrumentID, TenantID: tenantID, OrgID: &tenantID,
+		ID: instrumentID, TenantID: tenantID, OrgID: &siteOrg,
 		SiteID: &siteUUID, CurrentSiteID: &siteUUID, SN: "SN-2615-LEGACY", CategoryName: "吉他", LevelName: "专业",
 		CoverImage: "cover-legacy.jpg", StockStatus: models.StockStatusLost,
 		CreatedAt: now, UpdatedAt: now,

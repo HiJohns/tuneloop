@@ -1,0 +1,15 @@
+# #3188 中转残留对账（2026-12-10）
+## 预生产
+transit sites：9ab58685…（org 115e19e2…）、c0577bef…（org 5ea40091…）
+local site_members：仅 c0577bef… / eb4b82cf…（site_admin, active）
+IAM active relations：
+  5ea40091… -> eb4b82cf… ADMIN ["site_admin"]（与本地成员一致）
+  115e19e2… -> 无
+=> 无「本地已移除、IAM 仍 active」的残留。
+
+## 生产
+transit sites：0 行；site_members：0 行；对应 org 无 active 关系。
+=> 无残留。
+
+## 结论
+预生产/生产当前均无中转残留关系；无需清理（后续若出现，按 #3177 修复后的路径处理）。

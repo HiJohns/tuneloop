@@ -95,6 +95,7 @@ var allTables = []interface{}{
 	&models.Property{},                // #1902: instrument property flow tests
 	&models.PropertyOption{},          // #1902: instrument property flow tests
 	&models.InstrumentProperty{},      // #1902: instrument property flow tests
+	&models.TenantUserProfile{},       // #3299: 组织昵称（租户级用户资料）
 }
 
 var (

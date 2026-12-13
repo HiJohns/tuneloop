@@ -9,7 +9,7 @@
 # 用法：bash scripts/verify-3234.sh <r1|r2|r3|r4|r5|r6|selfcheck>
 #   r1  docs/evidence/3234/R1-visible-org.txt       可见组织唯一谓词（#3234 + #2849 + #3257）
 #   r2  docs/evidence/3234/R2-instrument-scope.txt  乐器列表口径（GET /api/instruments）
-#   r3  docs/evidence/3234/R3-loss-ledger-flip.txt  丢失台账随乐器口径（#2515 R3 翻转）
+#   r3  docs/evidence/3234/R3-loss-ledger-flip.txt  丢失台账随乐器口径（#2515 R3 翻转 +#2615 列表不回归）
 #   r4  docs/evidence/3234/R4-inventory-sites.txt   库存（rent-setting）+ 网点列表
 #   r5  docs/evidence/3234/R5-filter-sites.txt      筛选选项 sites 下拉收敛
 #   r6  docs/evidence/3234/R6-build-smoke.txt       构建 + 全包编译冒烟
@@ -161,13 +161,16 @@ r2)
 
 r3)
   raw="$WORK/r3.log"
-  # #2515 的既有用例行内 token（`R1 ... SITE_A_IDS=[...] CROSS_SITE_LEAK=0` /
-  # `R3 ... MULTISITE_SEES=1 ... MULTISITE_SITE_B=0`）→ 本单合同 token。
-  go_case ./handlers 'TestInstrumentLoss2515' "$raw"
+  # 同域 `-run TestInstrumentLoss`：#2515（台账随乐器口径翻转）、#2615（列表/legacy
+  # 分页不回归，夹具 org 域见计划 §2 D10 / §3 F6）、#2510 与基础用例一并复跑。
+  #   #2515 行内 token：`R1 ... SITE_A_IDS=[...] CROSS_SITE_LEAK=0` /
+  #                     `R3 ... MULTISITE_SEES=1 ... MULTISITE_SITE_B=0`
+  #   #2615 `t.Logf` 行内 token：LOSS_LIST_* / LOSS_LEGACY_NO_PARAMS_*
+  go_case ./handlers 'TestInstrumentLoss' "$raw"
   test_rc=$?
   note "R3_TEST_EXIT=$test_rc"
   [ "$test_rc" = "0" ] || { fail "丢失台账用例未通过（见 R3_TEST_EXIT）"; tail -60 "$raw" >> "$LOG"; }
-  gtg_verify_log "$raw" "r3 TestInstrumentLoss2515" >> "$LOG" 2>&1 || fail "零用例/全 skip 守卫判红（r3）"
+  gtg_verify_log "$raw" "r3 TestInstrumentLoss" >> "$LOG" 2>&1 || fail "零用例/全 skip 守卫判红（r3）"
 
   site_a_ids="$(field_of "$raw" 'SITE_A_IDS')"
   site_a_rows="$(printf '%s' "$site_a_ids" | tr -d '[]' | tr ',' '\n' | grep -cE '^[0-9a-fA-F-]{36}$' || true)"
@@ -175,8 +178,19 @@ r3)
   multisite_sees="$(field_of "$raw" 'MULTISITE_SEES')"
   multisite_site_b="$(field_of "$raw" 'MULTISITE_SITE_B')"
 
-  note "R3_PARSED site_a_ids=$site_a_ids site_a_rows=$site_a_rows cross_leak=$cross_leak multisite_sees=$multisite_sees multisite_site_b=$multisite_site_b"
-  for pair in "site_a_rows:SITE_A_IDS" "cross_leak:CROSS_SITE_LEAK" "multisite_sees:MULTISITE_SEES" "multisite_site_b:MULTISITE_SITE_B"; do
+  # #2615 列表/legacy 分页 token（只解析测试输出，不手写期望值）
+  loss_list_total="$(field_of "$raw" 'LOSS_LIST_TOTAL')"
+  loss_list_page_len="$(field_of "$raw" 'LOSS_LIST_PAGE_LEN')"
+  loss_list_status_open="$(field_of "$raw" 'LOSS_LIST_STATUS_OPEN')"
+  loss_list_status_restored="$(field_of "$raw" 'LOSS_LIST_STATUS_RESTORED')"
+  legacy_no_params_rows="$(field_of "$raw" 'LOSS_LEGACY_NO_PARAMS_ROWS')"
+  legacy_no_params_total="$(field_of "$raw" 'LOSS_LEGACY_NO_PARAMS_TOTAL')"
+
+  note "R3_PARSED site_a_ids=$site_a_ids site_a_rows=$site_a_rows cross_leak=$cross_leak multisite_sees=$multisite_sees multisite_site_b=$multisite_site_b list_total=$loss_list_total list_page_len=$loss_list_page_len list_open=$loss_list_status_open list_restored=$loss_list_status_restored legacy_rows=$legacy_no_params_rows legacy_total=$legacy_no_params_total"
+  for pair in "site_a_rows:SITE_A_IDS" "cross_leak:CROSS_SITE_LEAK" "multisite_sees:MULTISITE_SEES" "multisite_site_b:MULTISITE_SITE_B" \
+              "loss_list_total:LOSS_LIST_TOTAL" "loss_list_page_len:LOSS_LIST_PAGE_LEN" \
+              "loss_list_status_open:LOSS_LIST_STATUS_OPEN" "loss_list_status_restored:LOSS_LIST_STATUS_RESTORED" \
+              "legacy_no_params_rows:LOSS_LEGACY_NO_PARAMS_ROWS" "legacy_no_params_total:LOSS_LEGACY_NO_PARAMS_TOTAL"; do
     var="${pair%%:*}"; src="${pair##*:}"
     val="${!var}"
     case "$val" in
@@ -188,6 +202,12 @@ r3)
   emit "LOSS_MULTISITE_ROWS=${multisite_sees:-0}"
   emit "LOSS_MULTISITE_SITE_B_ROWS=${multisite_site_b:-0}"
   emit "LOSS_CROSS_SITE_LEAK=${cross_leak:-0}"
+  emit "LOSS_LIST_TOTAL=${loss_list_total:-0}"
+  emit "LOSS_LIST_PAGE_LEN=${loss_list_page_len:-0}"
+  emit "LOSS_LIST_STATUS_OPEN=${loss_list_status_open:-0}"
+  emit "LOSS_LIST_STATUS_RESTORED=${loss_list_status_restored:-0}"
+  emit "LOSS_LEGACY_NO_PARAMS_ROWS=${legacy_no_params_rows:-0}"
+  emit "LOSS_LEGACY_NO_PARAMS_TOTAL=${legacy_no_params_total:-0}"
   emit "R3_TEST_EXIT=$test_rc"
   finish "R3-loss-ledger-flip.txt" || exit 1
   ;;

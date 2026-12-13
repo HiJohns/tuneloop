@@ -157,9 +157,9 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 | 操作 | 所需权限 | 备注 |
 |------|---------|------|
 | 查看列表/详情 | `instrument:read` | + 数据范围（见 §3.2.2） |
-| 编辑（含动态属性） | `instrument:update` | |
+| 编辑（含动态属性） | `instrument:update` | + 数据范围（本网点 / 本商户子树）；超出范围 → `403 / 40300` 且零写库（#3241） |
 | 丢失 / 恢复 | `instrument:update` | 原库存监控页动作并入 |
-| 删除 / 批量删除 | `instrument:delete` | |
+| 删除 / 批量删除 | `instrument:delete` | + 数据范围（本网点 / 本商户子树）；超出范围 → `403 / 40300`（批量进 `failed[].reason = access denied`）且零写库（#3241） |
 | 批量设价 | `RequireRole(ADMIN/OWNER/site_admin)` | 管理员专属 |
 | 导出 / 批量导入 | `instrument:read` / `instrument:create` | **导出字段 ⊆ 列表可见字段**（#2579 D9）：价格列（日租金 / 押金 / 逾期租金）需 `instrument:delete`，无该权限时后端裁剪、前端选择器隐藏；未知 `fields` → `400 40002`（#2579 D10） |
 | 字段「估值」可见 | 管理员 / 商户管理员 | 员工隐藏 |
@@ -201,6 +201,12 @@ TuneLoop 使用 BeaconIAM JWT 中的双层位图实现权限控制：
 > （`merchant_admin` 仍是 IAM 关系角色 `OWNER`/`ADMIN` 白名单，见 §4.1）；技师能力由功能角色
 > `repair_technician` 承载（#3257），可见范围不因技师身份分叉（#3234 D2）。新增消费者必须复用
 > `ApplyOrgScope`，禁止在 handler 里另写一份 `site_id` / `org_id` 过滤。
+>
+> **读取口径 vs 按 ID 写入哨兵**：上表约束的是**读取**可见范围（列表 / 导出 / 台账 / 下拉）。
+> 按 ID 的写入哨兵（`PUT /api/instruments/:id`、`DELETE /api/instruments/:id`、
+> `DELETE /api/instruments/batch`，`loadInstrumentForWrite`，#3241）仍按该账号的
+> `site_members` 站点集判定——多网点员工可写其全部成员站点。两侧尚未统一，收敛写入侧
+> 不属于 #3234（见该单 Out of Scope）。
 
 ### 3.3 权限域分组
 
