@@ -63,7 +63,8 @@ export default function TechDetail() {
       </View>
       )}
 
-      <ScrollView scrollY style={{ flex: 1, minHeight: 0 }}>
+      <ScrollView data-testid="tech-detail-scroll" scrollY
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <View style={{ padding: '12px 16px 120px', boxSizing: 'border-box' }}>
           {loading ? (
             <Text style={{ fontSize: 13, color: '#A1A1AA' }}>加载中...</Text>

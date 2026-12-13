@@ -875,6 +875,15 @@ pending_ship → shipping → inspecting → quoted → pending_payment → pend
 
 
 
+## 🔑 凭据管理（credentials.csv，Owner 2026-12-13）
+
+- 项目根目录的 `credentials.csv` 由 Owner 维护（**已 gitignore**，`.gitignore` 第 98 行）。**需要账号时先查它**，不要重复向 Owner 索要，也不要自行猜测 / 枚举账号。
+- 按任务所需**最小权限**选用：能只读就不取写权限账号；同一任务申请更高权限前先说明原因。
+- 凭据**不得**出现在 Issue / 评论 / commit message / 日志 / 证据产物 / shell 回显中：读取后只在进程内使用（`export` 后不 `echo`），回执里只写账号标识与权限位，不写密码或完整 token。
+- `credentials.csv` 缺失、或其中没有满足权限的账号 → **直接回报 Owner**；禁止改用其他账号越权执行，也禁止为此修改 `credentials.csv`。
+
+---
+
 ## 🚫 红线禁令 (Absolute Prohibitions)
 
 **严禁**：AI 不得自行终止任何非自己启动的进程（包括但不限于 `pkill`、`kill`、`fuser -k` 等命令）。
