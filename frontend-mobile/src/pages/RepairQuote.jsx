@@ -82,7 +82,9 @@ export default function RepairQuote() {
       </View>
       )}
 
-      <ScrollView scrollY className="flex-1 px-4 min-h-0">
+      <ScrollView scrollY data-testid="repair-quote-scroll" className="flex-1 px-4 min-h-0"
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}
+      >
         {/* Fee breakdown */}
         <View className="bg-white rounded-2xl shadow-sm p-4 mt-4">
           <Text className="text-sm font-bold text-black mb-3">费用明细</Text>
