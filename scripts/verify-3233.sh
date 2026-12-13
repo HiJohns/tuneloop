@@ -2,7 +2,7 @@
 # =============================================================================
 # scripts/verify-3233.sh — 证据生成器（#3233 跨商户身份禁止）
 #
-# 用法：bash scripts/verify-3233.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9>
+# 用法：bash scripts/verify-3233.sh <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10>
 #   r1 docs/evidence/3233/R1-predicate.txt           谓词（三表 UNION / 同商户多路径 / 非 active / 查询失败）
 #   r2 docs/evidence/3233/R2-site-members.txt        网点成员添加跨商户 → 409
 #   r3 docs/evidence/3233/R3-merchant-members.txt    商户直属成员添加跨商户 → 409
@@ -12,6 +12,7 @@
 #   r7 docs/evidence/3233/R7-read-scope.txt          读侧 tenant 作用域（含平台豁免 / 空 tid）
 #   r8 docs/evidence/3233/R8-inspection-report.txt   只读巡检脚本（fixture 复算）
 #   r9 docs/evidence/3233/R9-build-smoke.txt         构建 + 编译冒烟
+#   r10 docs/evidence/3233/R10-site-create.txt       建网点负责人绑定（W6，含同商户正例对照）
 #
 # token 唯一源 = docs/evidence/3233/plan.md 的 `## Evidence Contract`
 # （用 `bash scripts/contract-tokens.sh --plan docs/evidence/3233/plan.md --checklist` 反查，
@@ -22,9 +23,9 @@ set -uo pipefail
 
 MODE="${1:-}"
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7|r8|r9) ;;
+  r1|r2|r3|r4|r5|r6|r7|r8|r9|r10) ;;
   *)
-    echo "usage: $0 <r1|r2|r3|r4|r5|r6|r7|r8|r9>" >&2
+    echo "usage: $0 <r1|r2|r3|r4|r5|r6|r7|r8|r9|r10>" >&2
     exit 2
     ;;
 esac
@@ -49,6 +50,7 @@ case "$MODE" in
   r7) SELECTOR='^TestMembershipTenantScope3233$'; ARTIFACT="$OUT_DIR/R7-read-scope.txt" ;;
   r8) SELECTOR=''; ARTIFACT="$OUT_DIR/R8-inspection-report.txt" ;;
   r9) SELECTOR=''; ARTIFACT="$OUT_DIR/R9-build-smoke.txt" ;;
+  r10) SELECTOR='^TestCrossMerchant3233SiteCreate$'; ARTIFACT="$OUT_DIR/R10-site-create.txt" ;;
 esac
 
 # 一次性测试库（#2341 口径：绝不使用 jobmaster-postgres / dev 库）。
@@ -119,7 +121,7 @@ run_go_test() {
 }
 
 case "$MODE" in
-  r1|r2|r3|r4|r5|r6|r7)
+  r1|r2|r3|r4|r5|r6|r7|r10)
     case "$MODE" in
       r1) run_go_test "$SELECTOR" TestCrossMerchant3233Predicate ;;
       r2) run_go_test "$SELECTOR" TestCrossMerchant3233SiteMembers ;;
@@ -128,6 +130,7 @@ case "$MODE" in
       r5) run_go_test "$SELECTOR" TestCrossMerchant3233TechnicianProfile ;;
       r6) run_go_test "$SELECTOR" TestCrossMerchant3233Confirmation ;;
       r7) run_go_test "$SELECTOR" TestMembershipTenantScope3233 ;;
+      r10) run_go_test "$SELECTOR" TestCrossMerchant3233SiteCreate ;;
     esac
     ;;
   r8)

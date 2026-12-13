@@ -190,7 +190,8 @@ func auditCrossMerchantRejection(db *gorm.DB, merchantOrgID, actorID, userID str
 //   - 未命中 → blocked=false，调用方继续；
 //   - 命中 → 写审计 + 409/40904，返回 status/body；
 //   - 谓词查询失败 → **500，不降级为放行**（故障期不得静默授予跨商户身份）。
-func crossMerchantRejection(c *gin.Context, db *gorm.DB, merchantOrgID, userID string) (status int, body gin.H, blocked bool) {
+// extraDetails 是可选的审计附加字段（例如 W6 的 `entry`），只影响审计行，不影响判定。
+func crossMerchantRejection(c *gin.Context, db *gorm.DB, merchantOrgID, userID string, extraDetails ...map[string]interface{}) (status int, body gin.H, blocked bool) {
 	hits, err := otherMerchantIdentities(db, []string{merchantOrgID}, userID)
 	if err != nil {
 		log.Printf("[CrossMerchantIdentity] predicate failed org=%s user=%s: %v", merchantOrgID, userID, err)
@@ -202,7 +203,16 @@ func crossMerchantRejection(c *gin.Context, db *gorm.DB, merchantOrgID, userID s
 	if len(hits) == 0 {
 		return 0, nil, false
 	}
-	auditCrossMerchantRejection(db, merchantOrgID, middleware.GetUserID(c.Request.Context()), userID, hits, nil)
+	var extra map[string]interface{}
+	for _, e := range extraDetails {
+		for k, v := range e {
+			if extra == nil {
+				extra = map[string]interface{}{}
+			}
+			extra[k] = v
+		}
+	}
+	auditCrossMerchantRejection(db, merchantOrgID, middleware.GetUserID(c.Request.Context()), userID, hits, extra)
 	return http.StatusConflict, gin.H{
 		"code":    40904,
 		"message": crossMerchantIdentityMessage(hits),
@@ -210,10 +220,10 @@ func crossMerchantRejection(c *gin.Context, db *gorm.DB, merchantOrgID, userID s
 	}, true
 }
 
-// rejectCrossMerchantIdentity 直接写响应的入口（W2 商户成员 / W4 技师档案）。
+// rejectCrossMerchantIdentity 直接写响应的入口（W2 商户成员 / W4 技师档案 / W6 建网点负责人）。
 // 返回 true 表示响应已写出，调用方必须立即 return。
-func rejectCrossMerchantIdentity(c *gin.Context, db *gorm.DB, merchantOrgID, userID string) bool {
-	status, body, blocked := crossMerchantRejection(c, db, merchantOrgID, userID)
+func rejectCrossMerchantIdentity(c *gin.Context, db *gorm.DB, merchantOrgID, userID string, extraDetails ...map[string]interface{}) bool {
+	status, body, blocked := crossMerchantRejection(c, db, merchantOrgID, userID, extraDetails...)
 	if !blocked {
 		return false
 	}

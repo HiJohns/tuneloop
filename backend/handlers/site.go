@@ -370,6 +370,17 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		managerUUID = &uuidVal
 	}
 
+	// #3233 W6：建网点时的负责人绑定是第 6 条身份授予面（`manager_id` 直接落一条
+	// `site_members`）。守卫必须早于 adminInfo 解析与 CreateOrganizationWithToken：
+	// IAM 组织先建后被拒会留下孤儿组织（compensateSiteOrg2649 只覆盖本地 sites 落库失败）。
+	// 命中时：IAM 组织 0 次创建、sites 0 行、site_members 0 行、审计 1 行。
+	if managerUUID != nil {
+		if rejectCrossMerchantIdentity(c, db, anchorOrgID, managerUUID.String(),
+			map[string]interface{}{"entry": "POST /api/merchant/sites"}) {
+			return
+		}
+	}
+
 	// Resolve admin info for cascading bind (IAM #330)
 	var adminInfo *services.OrganizationAdmin
 	if req.ManagerID != nil && *req.ManagerID != "" {
