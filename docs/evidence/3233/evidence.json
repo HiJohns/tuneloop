@@ -12,7 +12,7 @@
     "enum-validation.md",
     "import-removal.md"
   ],
-  "environment": "isolated worktree wt-3233 (branch issue-3233, base origin/develop 1c74a98e5); Go go1.25.0 linux/amd64; ephemeral PG 127.0.0.1:15433 (node-scoped test DB, testfixtures + fake IAM httptest); 重命令经 scripts/heavy-run.sh（host 锁）",
+  "environment": "isolated worktree wt-3233 (branch issue-3233, base origin/develop 69818dd92); Go go1.25.0 linux/amd64; ephemeral PG 127.0.0.1:15433 (node-scoped test DB, testfixtures + fake IAM httptest); 重命令经 scripts/heavy-run.sh（host 锁）",
   "gate": {
     "plan_sha256": "ecb9b30f0c33dd6de8276e6f04d84b0a81623264483df8542e56a0f076129228"
   },
@@ -26,7 +26,7 @@
       ],
       "assert": "exit 0；首行 provenance；`-run TestCrossMerchant3233Predicate` 输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：GO_TEST_RC=0 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 XC_INACTIVE_HITS=0 XC_OTHER_MERCHANT_HITS=1 XC_QUERY_ERROR_RAISED=1 XC_SAME_MERCHANT_HITS=0",
-      "expected": "PASS",
+      "expected": "`XC_OTHER_MERCHANT_HITS=1`、`XC_SAME_MERCHANT_HITS=0`、`XC_INACTIVE_HITS=0`、`XC_QUERY_ERROR_RAISED=1`",
       "negative": "谓词漏掉 `technician_profiles` → `XC_OTHER_MERCHANT_HITS` 变 0；把同商户多路径算作跨商户 → `XC_SAME_MERCHANT_HITS` 变 3；把查询错误当「无跨商户」→ `XC_QUERY_ERROR_RAISED` 变 0",
       "negative_result": "未触发：产物中 XC_INACTIVE_HITS=0、XC_SAME_MERCHANT_HITS=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
@@ -40,7 +40,7 @@
       ],
       "assert": "exit 0；首行 provenance；`-run TestCrossMerchant3233SiteMembers` 输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：GO_TEST_RC=0 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 XC_SITE_AUDIT=1 XC_SITE_CODE=40904 XC_SITE_IAM_BINDS=0 XC_SITE_ROWS_ADDED=0 XC_SITE_STATUS=409",
-      "expected": "PASS",
+      "expected": "`XC_SITE_STATUS=409`、`XC_SITE_CODE=40904`、`XC_SITE_ROWS_ADDED=0`、`XC_SITE_IAM_BINDS=0`、`XC_SITE_AUDIT=1`",
       "negative": "不接 W1 → `XC_SITE_ROWS_ADDED` 变 1；守卫放在 IAM 调用之后 → `XC_SITE_IAM_BINDS` 变 1；漏审计 → `XC_SITE_AUDIT` 变 0",
       "negative_result": "未触发：产物中 XC_SITE_IAM_BINDS=0、XC_SITE_ROWS_ADDED=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
@@ -54,7 +54,7 @@
       ],
       "assert": "exit 0；首行 provenance；`-run TestCrossMerchant3233MerchantMembers` 输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：GO_TEST_RC=0 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 XC_MM_AUDIT=1 XC_MM_IAM_BINDS=0 XC_MM_ROWS_ADDED=0 XC_MM_STATUS=409",
-      "expected": "PASS",
+      "expected": "`XC_MM_STATUS=409`、`XC_MM_ROWS_ADDED=0`、`XC_MM_IAM_BINDS=0`、`XC_MM_AUDIT=1`",
       "negative": "不接 W2 → `XC_MM_ROWS_ADDED` 变 1；只拦 `new_users` 漏 `user_ids` → `XC_MM_ROWS_ADDED` 变 1",
       "negative_result": "未触发：产物中 XC_MM_IAM_BINDS=0、XC_MM_ROWS_ADDED=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
@@ -68,7 +68,7 @@
       ],
       "assert": "exit 0；首行 provenance；`-run TestCrossMerchant3233Invite` 输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：GO_TEST_RC=0 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 XC_CALLBACK_BINDS=0 XC_CALLBACK_INVITE_PENDING=1 XC_CALLBACK_STATUS=200 XC_INVITE_IAM_BINDS=0 XC_INVITE_ROWS_ADDED=0 XC_INVITE_STATUS=409",
-      "expected": "PASS",
+      "expected": "`XC_INVITE_STATUS=409`、`XC_INVITE_ROWS_ADDED=0`、`XC_INVITE_IAM_BINDS=0`、`XC_CALLBACK_STATUS=200`、`XC_CALLBACK_BINDS=0`、`XC_CALLBACK_INVITE_PENDING=1`",
       "negative": "不接 W3 → `XC_INVITE_ROWS_ADDED` 变 1 且 `XC_INVITE_IAM_BINDS` 变 1；回调当 500 → `XC_CALLBACK_STATUS` 变 500；回调误标 accepted → `XC_CALLBACK_INVITE_PENDING` 变 0",
       "negative_result": "未触发：产物中 XC_CALLBACK_BINDS=0、XC_INVITE_IAM_BINDS=0、XC_INVITE_ROWS_ADDED=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
@@ -82,7 +82,7 @@
       ],
       "assert": "exit 0；首行 provenance；`-run TestCrossMerchant3233TechnicianProfile` 输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：GO_TEST_RC=0 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 XC_TECH_AUDIT=1 XC_TECH_ROWS_ADDED=0 XC_TECH_STATUS=409",
-      "expected": "PASS",
+      "expected": "`XC_TECH_STATUS=409`、`XC_TECH_ROWS_ADDED=0`、`XC_TECH_AUDIT=1`",
       "negative": "依赖 `users` 单行缓存而不查跨商户 → `XC_TECH_STATUS` 变 200 且 `XC_TECH_ROWS_ADDED` 变 1",
       "negative_result": "未触发：产物中 XC_TECH_ROWS_ADDED=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
@@ -96,7 +96,7 @@
       ],
       "assert": "exit 0；首行 provenance；`-run TestCrossMerchant3233Confirmation` 输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：GO_TEST_RC=0 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 XC_CONFIRM_IAM_BINDS=0 XC_CONFIRM_MM_ROWS=0 XC_CONFIRM_SITE_ROWS=0 XC_CONFIRM_STATUS=409",
-      "expected": "PASS",
+      "expected": "`XC_CONFIRM_STATUS=409`、`XC_CONFIRM_SITE_ROWS=0`、`XC_CONFIRM_MM_ROWS=0`、`XC_CONFIRM_IAM_BINDS=0`",
       "negative": "只接 `site_staff` 分支漏 `merchant_admin` → `XC_CONFIRM_MM_ROWS` 变 1；先 bind 再判 → `XC_CONFIRM_IAM_BINDS` 变 1",
       "negative_result": "未触发：产物中 XC_CONFIRM_IAM_BINDS=0、XC_CONFIRM_MM_ROWS=0、XC_CONFIRM_SITE_ROWS=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
@@ -110,7 +110,7 @@
       ],
       "assert": "exit 0；首行 provenance；`-run TestMembershipTenantScope3233` 输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：GO_TEST_RC=0 SCOPE_EMPTY_TENANT_SITES=0 SCOPE_MYROLES_CROSS_ROLES=0 SCOPE_MYROLES_SITES=1 SCOPE_OPERATOR_CROSS=0 SCOPE_OPERATOR_MEMBERSHIPS=1 SCOPE_PLATFORM_SITES=2 SCOPE_STAFF_MERCHANT_ROWS=1 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
-      "expected": "PASS",
+      "expected": "`SCOPE_MYROLES_SITES=1`、`SCOPE_MYROLES_CROSS_ROLES=0`、`SCOPE_OPERATOR_MEMBERSHIPS=1`、`SCOPE_OPERATOR_CROSS=0`、`SCOPE_STAFF_MERCHANT_ROWS=1`、`SCOPE_PLATFORM_SITES=2`、`SCOPE_EMPTY_TENANT_SITES=0`",
       "negative": "不加 tenant 过滤 → `SCOPE_MYROLES_SITES` 变 2、`SCOPE_OPERATOR_CROSS` 变 1；把平台角色也过滤 → `SCOPE_PLATFORM_SITES` 变 1；空 tid 放行全量 → `SCOPE_EMPTY_TENANT_SITES` 变 2",
       "negative_result": "未触发：产物中 SCOPE_EMPTY_TENANT_SITES=0、SCOPE_MYROLES_CROSS_ROLES=0、SCOPE_OPERATOR_CROSS=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
@@ -124,7 +124,7 @@
       ],
       "assert": "exit 0；首行 provenance；脚本 `--fixture` 模式输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：DB_WRITES=0 READONLY=1 SCAN_SOURCE_WRITE_KEYWORDS=0 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 XC_SCAN_ACCOUNTS=2 XC_SCAN_CROSS_ACCOUNTS=1 XC_SCAN_DB_WRITES=0 XC_SCAN_EXIT=0 XC_SCAN_MERCHANTS=2 XC_SCAN_READONLY=1 XC_SCAN_ROWS=3",
-      "expected": "PASS",
+      "expected": "`XC_SCAN_ACCOUNTS=2`、`XC_SCAN_ROWS=3`、`XC_SCAN_MERCHANTS=2`、`XC_SCAN_READONLY=1`、`XC_SCAN_DB_WRITES=0`、`XC_SCAN_EXIT=0`",
       "negative": "只扫 `site_members` → `XC_SCAN_ROWS` 变 2；把单商户账号计入 → `XC_SCAN_ACCOUNTS` 变 3；脚本含写语句 → `XC_SCAN_DB_WRITES` 变 1",
       "negative_result": "未触发：产物中 XC_SCAN_DB_WRITES=0、XC_SCAN_EXIT=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
@@ -138,7 +138,7 @@
       ],
       "assert": "exit 0；首行 provenance；`cd backend` 后构建与「全包编译、不执行用例」的编译冒烟退出码与末行 `RESULT: PASS`",
       "actual": "PASS：BUILD_RC=0 COMPILE_SMOKE_RC=0 R9_BUILD_EXIT=0 R9_COMPILE_SMOKE_EXIT=0 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0",
-      "expected": "PASS",
+      "expected": "`R9_BUILD_EXIT=0`、`R9_COMPILE_SMOKE_EXIT=0`",
       "negative": "新文件漏 import → 构建非 0；测试文件引用未定义符号 → 编译冒烟非 0",
       "negative_result": "未触发：产物中 R9_BUILD_EXIT=0、R9_COMPILE_SMOKE_EXIT=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
@@ -152,7 +152,7 @@
       ],
       "assert": "exit 0；首行 provenance；`-run TestCrossMerchant3233SiteCreate` 输出 token 与末行 `RESULT: PASS`",
       "actual": "PASS：GO_TEST_RC=0 VERIFY_HIT=50 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 XC_SITE_CREATE_AUDIT=1 XC_SITE_CREATE_CODE=40904 XC_SITE_CREATE_MEMBERS=0 XC_SITE_CREATE_OK_MEMBERS=1 XC_SITE_CREATE_OK_ORGS=1 XC_SITE_CREATE_OK_STATUS=201 XC_SITE_CREATE_ORGS=0 XC_SITE_CREATE_SITES=0 XC_SITE_CREATE_STATUS=409",
-      "expected": "PASS",
+      "expected": "`XC_SITE_CREATE_STATUS=409`、`XC_SITE_CREATE_CODE=40904`、`XC_SITE_CREATE_SITES=0`、`XC_SITE_CREATE_MEMBERS=0`、`XC_SITE_CREATE_ORGS=0`、`XC_SITE_CREATE_AUDIT=1`、`XC_SITE_CREATE_OK_STATUS=201`、`XC_SITE_CREATE_OK_MEMBERS=1`、`XC_SITE_CREATE_OK_ORGS=1`",
       "negative": "不接 W6 → `XC_SITE_CREATE_STATUS` 变 201 且 `XC_SITE_CREATE_MEMBERS` 变 1；守卫放在 `CreateOrganization` 之后 → `XC_SITE_CREATE_ORGS` 变 1（孤儿组织）；守卫过宽（同商户也拦）→ `XC_SITE_CREATE_OK_STATUS` 变 409；漏审计 → `XC_SITE_CREATE_AUDIT` 变 0",
       "negative_result": "未触发：产物中 XC_SITE_CREATE_MEMBERS=0、XC_SITE_CREATE_ORGS=0、XC_SITE_CREATE_SITES=0 与合同期望一致（RESULT: PASS）；若守卫缺失/顺序错误，对应观测值会偏离期望值（见负例列）。",
       "pass": true
