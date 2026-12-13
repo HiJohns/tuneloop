@@ -1716,9 +1716,14 @@ API 来源：
 - **口径**：内容区底部留白 = `max(实测底栏高度 + 16, 176/144)`（单件 176、批量 144 为 #2273 的**下限**，不推翻）；实测不可得或非法（0 / NaN / 负数）时保下限。
 - **唯一判定**：`frontend-mobile/src/utils/scrollLayout.js` 的 `computeBarClearance`（配 `CHECKOUT_BAR_MIN_CLEARANCE` / `BAR_CLEARANCE_GAP`）；任何调用点禁止自行写常量或自行算余量。
 - **载体**：单件（weapp `pages-weapp/Checkout.jsx` 根容器）用 `paddingBottom`；批量用**滚动内容末尾的 spacer**（`data-testid="checkout-batch-bottom-spacer"`），不得把留白挂在 `scroll-view` 自身 padding 上（微信原生滚动容器把自身 padding 当视口内边距，内容滚不到该区域）。
-- **测量**：`Taro.createSelectorQuery()` 量 `#checkout-single-bar` / `#checkout-batch-bar`（同首页底部导航 `#2343` 口径）；无该 API（H5 / jsdom / 旧基础库）时直接回落下限，分支不得抛错。
+- **测量**：`Taro.createSelectorQuery()` 量 `#checkout-single-bar` / `#checkout-batch-bar`（同首页底部导航 `#2343` 口径）；无该 API（旧基础库 / jsdom）时直接回落下限，分支不得抛错。
+  **H5 分支（#3369）**：H5（Vite 打包，`ScrollView` = `div`）没有 `Taro.createSelectorQuery` → 用 DOM 测量（元素 `ref` 的 `offsetHeight`，`ResizeObserver` 可用时跟踪变化），取值仍由 `computeBarClearance` 产出；无布局环境（jsdom，`offsetHeight` 恒 0）时回落下限。
 - **结构不变**（§1.5）：单件底栏 `fixed bottom:0`、批量底栏 `absolute bottom:0` + `zIndex:50`；批量根层保持 `height:100vh` + `overflow:hidden`。
-- **验收**：320 / 375 两档宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡；同等缺陷的 H5 副本归 #3369（本段口径为 weapp）。
+- **验收**：320 / 375 两档宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡；H5 副本已由 #3369 收敛（批量滚动容器 + 实测留白；单件 320px 下 156 < 176 无需动态化）。
+
+**H5 批量结算滚动容器（#3369）**：批量结算 `/checkout`（`BatchCheckout`）在 H5 走「固定底栏 + 内部滚动」布局（根层 `h-screen … overflow-hidden flex flex-col`，底栏 `absolute bottom-0 z-50`，见 §1 全站契约）。H5 生产由 Vite 打包，`@tarojs/components` 别名到 `src/taro-shim.js`，`ScrollView` 即普通 `div`（`scrollY` / `showScrollbar` 不生效），因此滚动容器**必须**显式写明 `flex: '1 1 0%'` + `minHeight: 0` + `overflowY: 'auto'`（与 §2.1a #3377 同源），缺任一项都会导致「详细地址 / 邮编」不可达（#3369 现场）。
+
+- **留白载体**：H5 用滚动容器自身 `paddingBottom`（`div` 的 padding 参与 `scrollHeight`），值取 `computeBarClearance`，输入为底栏实测高度（`#checkout-batch-bar` 的 `offsetHeight`）与 `fallback: 144`；`pb-36`（144）类名保留为**下限与兜底**，内联值只增不减。weapp 批量用滚动内容末尾 spacer（`scroll-view` 自身 padding 不参与滚动高度），两端可见结果等价（`docs/cases/h5-weapp-differences.md` A28）。
 
 **样式**: 三处辅助说明文案（下单页物流费提示、支付页物流费提示、归还页归还提醒）共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同：
 
