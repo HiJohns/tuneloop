@@ -6027,18 +6027,23 @@ JWT claims，不读该列）。
     "total_rent": 6800,
     "deposit": 2000,
     "shipping_fee": 5000,
-    "gift_points_max": 44,
+    "gift_points_max": 26,
     "gift_points_used": 0,
     "cash_to_pay": 8800
   }
 }
 ```
 
+> **示例复现口径（#3419）**：`total_rent=6800`、`deposit=2000` → `cash_to_pay=8800`（分）；按兜底 `pay_ratio=0.3`，支付侧 `wallet.max_gift_amount=2640` 分、报价侧 `gift_points_max=26` 元（`floor(2640/100)`）；`shipping_fee=5000` 分仅披露、不进基数。
+>
 > **字段语义（#3222）**：`tiers[].discount_percent` 是该段**实际生效折扣百分比**（`round((1 − 该段折扣因子) × 100)`；无促销/优惠码时等于商户档位配置的 `discount_percent`），**不再恒为 0**。`tiers[].effective_rate` 与它同源（`基准日租 × (1 − discount_percent/100)`，四舍五入的近似值）。
 >
 > **赠点上限唯一算式（#3397 修订 #3222）**：`赠点上限 = min(用户赠点余额, 本单实收 × pay_ratio)`；先按**分**算出上限（`floor(本单实收分 × pay_ratio)`），再按 `floor(上限分 / 100)` 返回**元**（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。
 >
-> - **本单实收** = `cash_to_pay` = `total_rent + deposit`（预计物流费不计入：新单 `shipping_fee` 仅披露，下单不收取，#1621/#3222）。`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）以同一**本单实收**为基数、按同一 `pay_ratio` 计算，因此两处在「100 分 = 1 元」换算后逐值相等。
+> - **本单实收** = `cash_to_pay` = `total_rent + deposit`（预计物流费不计入：新单 `shipping_fee` 仅披露，下单不收取，#1621/#3222）。
+> - **两端口径关系（#3419 修订 #3397）**：`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）以同一**本单实收**为基数、按同一 `pay_ratio` 计算并返回**分**（`floor(本单实收分 × pay_ratio)`，不取整元）；报价侧 `gift_points_max` 返回**元**（`floor(上限分 / 100)`）。因此两者只在**整元粒度**上一致：`gift_points_max × 100 <= max_gift_amount < gift_points_max × 100 + 100`（差值恒小于 1 元），**仅当**上限分恰为 100 的整数倍时严格相等。**禁止**以 `gift_points_max × 100 == max_gift_amount` 作验收断言：本段示例 `本单实收 = 8800` 分、`pay_ratio = 0.3` → 支付侧 `2640` 分、报价侧 `26` 元（`2600` 分），断言相等必判红。
+> - **余额夹取位置不同**：报价侧 `gift_points_max` 已对余额取 `min`（先 `min(余额分, 上限分)` 再取整元）；支付侧 `wallet.max_gift_amount` **不含**余额夹取，余额在 `wallet.promo_points`（分）单独给出，前端按 `min(promo_points, max_gift_amount)` 计算可抵扣上限（`frontend-mobile/src/pages/Payment.jsx`）。
+> - **基数差异的唯一来源**：支付侧 `amount` = 订单 `pricing_breakdown.total_amount` + `order.deposit` + 订单**实际收取**的物流费（新单为 0）；报价发生在下单之前，故除「订单实际收取过物流费」外两侧基数逐值相等。
 > - **`pay_ratio` 唯一解析（两侧同源）**：`gift_policies` 按会员等级（等级行缺失回落 `level_id=0`）→ 旧 `points_policies`（`site` > `merchant` > `system`）→ 兜底 `0.3`。`pay_ratio = 0` 表示**禁止**赠点抵扣（上限为 0），不得解释为「不设上限」。
 >
 > **不变量（#3222 修订 #2414 D5）**：`cash_to_pay == total_rent + deposit`（**本单实收**，与 `POST /api/user/orders` 的 `amount` 同源）；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
