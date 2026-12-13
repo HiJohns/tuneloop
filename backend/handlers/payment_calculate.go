@@ -120,17 +120,10 @@ func getWalletInfo(ctx context.Context, db *gorm.DB, userID, tenantID string, am
 		return nil, err
 	}
 
-	// Gift policy per membership level (default row fallback) (#1605, L-05).
-	// Old points_policies max_pay_ratio remains a fallback for legacy configs.
-	maxGiftRatio := 0.3
-	if policy := services.GetGiftPolicyByLevel(db, levelIDOrZero(user.MembershipLevelID)); policy != nil {
-		maxGiftRatio = policy.PayRatio
-	} else {
-		policies, err := queryApplicablePointsPolicies(db, tenantID, "")
-		if err == nil && len(policies) > 0 {
-			maxGiftRatio = policies[0].MaxPayRatio
-		}
-	}
+	// #3397: the gift ratio resolver is shared with POST /api/rental/calculate,
+	// so both endpoints cap gift points with the same base-ratio pair
+	// (gift_policies → legacy points_policies → 0.3).
+	maxGiftRatio := resolveGiftPayRatio(db, levelIDOrZero(user.MembershipLevelID), tenantID, "")
 
 	// #1983 阶段 2：钱包余额 = 未过期批次 SUM（users.promo_points 快照已废弃）。
 	balance, err := services.GetUserPointsBalance(db, user.ID)

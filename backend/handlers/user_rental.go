@@ -1838,20 +1838,17 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 		prepaidPointsBalance = localUser.PrepaidPoints.ToYuan()
 	}
 
-	// Gift points max = min(balance, total × pay_ratio) — cents contract
-	// (#1757): balance is cents; total (yuan) × ratio converted to cents.
-	// #1900: ratio from gift_policies (per level, level-0 fallback).
-	// #3222: the gift cap base keeps including shipping_fee on purpose — it is a
-	// points cap, not the amount actually charged (see Out of Scope / F6).
-	giftPointsMax := float64(0)
-	giftCapBaseYuan := totalRent + depositYuan + shippingFee
-	if policy := services.GetGiftPolicyByLevel(db, levelIDOrZero(localUser.MembershipLevelID)); policy != nil {
-		giftPointsMax = giftPointsBalance
-		if policy.PayRatio > 0 {
-			maxByRatio := giftCapBaseYuan * policy.PayRatio * 100
-			if maxByRatio < giftPointsMax {
-				giftPointsMax = maxByRatio
-			}
+	// #3397: the gift cap uses the very same formula as POST /api/pay/calculate:
+	//   cap_cents = cash_to_pay(分) × pay_ratio; cash_to_pay = total_rent + deposit
+	// The estimated shipping fee is disclosed only, never part of the base
+	// (#3222/#1621), and the ratio comes from the shared resolver.
+	giftPointsMaxCents := float64(0)
+	if localUser.ID != "" {
+		giftCapBaseCents := totalRentCents + depositCents
+		ratio := resolveGiftPayRatio(db, levelIDOrZero(localUser.MembershipLevelID), middleware.GetTenantID(ctx), "")
+		giftPointsMaxCents = math.Floor(float64(giftCapBaseCents) * ratio)
+		if giftPointsBalance < giftPointsMaxCents {
+			giftPointsMaxCents = giftPointsBalance
 		}
 	}
 
@@ -1868,7 +1865,7 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 		"member_discount_amount":  memberDiscountAmountCents,
 		"deposit":                 depositCents,
 		"shipping_fee":            shippingFeeCents,
-		"gift_points_max":         math.Floor(giftPointsMax / 100),
+		"gift_points_max":         math.Floor(giftPointsMaxCents / 100),
 		"prepaid_points_max":      prepaidPointsMax,
 		"gift_points_used":        0,
 		"prepaid_points_used":     0,
