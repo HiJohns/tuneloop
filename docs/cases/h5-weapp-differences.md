@@ -58,6 +58,7 @@
 | 推广/分享二维码落地 | **首页**（`/?ref=<code>`，落地存 `ref_code`） | **首页**（小程序码 `scene=ref=<code>`，首页 `useDidShow` 捕获） | 两端均**落首页、落地即捕获邀请码、注册时消费**（#2203）；禁止改回"落注册页" |
 | 下单页 D1 物流费提醒 | 单件 `/checkout?id=` 与批量 `/checkout` 均显示；批量按合计有效押金判定 | 同 H5（双副本同构） | 两端单件/批量同文案、同判定（#2299；`docs/spec/ui/ui.md` §2.22） |
 | 首页价格排序实例缓存与失效 | 缓存放组件实例 `useRef`；离开即卸载 → 重挂载天然失效 | 同样放实例 `useRef`；返回页面（`useDidShow` 非首次）先 `clear()` 再重取 | 两端等价：键 `tenant\|category_id`、TTL 60s、LRU 3、命中 0 请求（#2993）；陈旧上界 ≤60s，返回页面立即失效 |
+| 本地会话存储的环境隔离（#3230） | localStorage 按 **origin** 天然隔离（`prewx` 与 `wx` 不同域，互不可见） | Taro Storage 按 **appid** 共用，故按构建期 `TARO_APP_API_BASE_URL` 派生 **键命名空间**（`pre:` / `prod:` / `<host>:`；`default`（本地 dev/jsdom 单环境）不加前缀，沿用 legacy 无前缀键名） | 两端等价：同一浏览器/同一 appid 下，预生产与生产的 `token`/`refresh_token`/`login_context(s)` 互不覆盖；升级前未加前缀的身份键一次性清理（需重新登录一次），非身份数据（购物车/搜索历史）同样随命名空间隔离、旧未加前缀值一次性不可读（#3230 R1/R2） |
 
 ## 3. 覆盖判定流程（每次平台差异相关改动）
 

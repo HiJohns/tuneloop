@@ -1,0 +1,18 @@
+# build=1.0.29c6db084291 # commit=29c6db0842918ee0f076610724956c31ea1d4b3d # dirty=false
+fix_commit=29c6db0842918ee0f076610724956c31ea1d4b3d
+node=v22.23.5
+   ✓ scripts/page-smoke/session-isolation-3230.test.jsx > R2 legacy session purge > removes the 11 legacy identity keys once and keeps non-identity data
+   Test Files  1 passed (1)
+        Tests  1 passed | 3 skipped (4)
+R2_LEGACY_KEYS_REMOVED=11
+R2_LEGACY_TOKEN_GONE=1
+R2_NON_IDENTITY_KEY_KEPT=1
+R2_MARKER_SET=1
+R2_SECOND_RUN_NOOP=1
+R2_VITEST_EXIT=0
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
