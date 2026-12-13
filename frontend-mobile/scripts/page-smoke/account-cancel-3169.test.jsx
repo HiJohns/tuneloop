@@ -295,8 +295,12 @@ describe('#3169 R4 阻断态 40921 / 40922', () => {
     expect(blocker.textContent).toContain('¥12.00')
     expect(blocker.textContent).not.toContain('¥1200')
     expect(blocker.textContent).toContain('待处理')
-    expect(screen.getByTestId('account-cancel-go-bills')).toBeTruthy()
     expect(screen.getByTestId('account-cancel-submit').disabled).toBe(false)
+
+    // 「去处理账单」必须真的到达订单详情（H5 已注册路由是 `/order/:id`；
+    // 若跳 `/order?id=` 则没有匹配路由，点击静默落空白页）。
+    fireEvent.click(screen.getByTestId('account-cancel-go-bills'))
+    await waitFor(() => expect(document.body.textContent).toContain('ORDER_DETAIL_STUB'))
 
     console.info('R4_BILLS_RENDERED=1')
     console.info('R4_BILL_AMOUNT_YUAN=1')

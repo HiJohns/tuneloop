@@ -130,6 +130,9 @@ export default function AccountCancel() {
     navigate('/my-leases')
   }
 
+  // H5 已注册的路由是 `/order/:id`（App-H5.jsx；MyLeases/Payment 等 5 处同形），
+  // 没有 `/order` 查询态路由——计划 §D2.6 的 `/order?id=` 会落到未匹配路由。
+  // 未匹配会让「去处理账单」静默跳空白页，故 H5 走既有路径形式。
   const goBillDetail = (orderId) => {
     if (!orderId) {
       goOrders()
@@ -139,7 +142,7 @@ export default function AccountCancel() {
       Taro.navigateTo({ url: `/pages-weapp/order-detail/index?id=${encodeURIComponent(orderId)}` })
       return
     }
-    navigate(`/order?id=${encodeURIComponent(orderId)}`)
+    navigate(`/order/${encodeURIComponent(orderId)}`)
   }
 
   const resetFeedback = () => {
