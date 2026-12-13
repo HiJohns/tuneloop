@@ -19,6 +19,7 @@ import (
 
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
+	"tuneloop-backend/services"
 
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
@@ -47,6 +48,10 @@ type staffMemberRow struct {
 	Sites        []staffMemberSiteRef `json:"sites"`
 	IsDirect     bool                 `json:"is_direct"`
 	JoinedAt     time.Time            `json:"joined_at"`
+	// #2391 D5：三个只读派生展示字段（无 DDL，全部来自既有 `users` 列）。
+	HasIAM             bool   `json:"has_iam"`
+	AttributionMissing bool   `json:"attribution_missing"`
+	Position           string `json:"position"`
 }
 
 type staffMemberBaseRow struct {
@@ -57,12 +62,23 @@ type staffMemberBaseRow struct {
 	Email     string    `gorm:"column:email"`
 	Status    string    `gorm:"column:status"`
 	Role      string    `gorm:"column:role"`
+	IAMSub    string    `gorm:"column:iam_sub"`
+	TenantID  string    `gorm:"column:tenant_id"`
+	OrgID     string    `gorm:"column:org_id"`
+	Position  string    `gorm:"column:position"`
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
 type staffMemberDirectRow struct {
 	UserID    string    `gorm:"column:user_id"`
 	Role      string    `gorm:"column:role"`
+	CreatedAt time.Time `gorm:"column:created_at"`
+}
+
+// #2391 D6.2：商户级维修师傅只建 `technician_profiles`（没有 `merchant_members` 行），
+// 因此必须并入 membership 谓词，否则他们在 direct 与 all 两侧都不出现。
+type staffMemberTechRow struct {
+	UserID    string    `gorm:"column:user_id"`
 	CreatedAt time.Time `gorm:"column:created_at"`
 }
 
@@ -141,27 +157,46 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 		return
 	}
 
-	// #2386 F4：直属 JOIN 必须按邀请商户锚定 tenant，避免「B 商户直属」混入 A 的 direct。
-	mmJoin := "LEFT JOIN merchant_members mm ON mm.user_id = users.id"
-	joinArgs := []interface{}{}
+	// #2386 F4 + #2391 D6.1：直属 JOIN 必须按邀请商户锚定 tenant，避免「B 商户直属」混入 A 的 direct；
+	// 且 `merchant_members.role` 只认 `services.DirectMerchantRoles()`（#2747 唯一判定）——`member` /
+	// `site_member` / `site_admin` 影子行不算直属（fail-closed，不升权）。
+	directRoles := services.DirectMerchantRoles()
+	mmJoin := "LEFT JOIN merchant_members mm ON mm.user_id = users.id AND LOWER(mm.role) IN ?"
+	joinArgs := []interface{}{directRoles}
 	if len(anchors) > 0 {
 		mmJoin += " AND mm.tenant_id IN ?"
 		joinArgs = append(joinArgs, anchors)
 	}
+	// #2391 D6.2：维修师档案并入 membership 谓词（与 `/admin/personnel` 同口径：只列启用档案）。
+	tpJoin := "LEFT JOIN technician_profiles tp ON tp.user_id = users.id AND tp.status = 'active'"
+	tpArgs := []interface{}{}
+	if len(anchors) > 0 {
+		tpJoin += " AND tp.tenant_id IN ?"
+		tpArgs = append(tpArgs, anchors)
+	}
 	q := db.Table("users").
 		Joins(mmJoin, joinArgs...).
-		Joins("LEFT JOIN site_members sm ON sm.user_id = users.id")
+		Joins("LEFT JOIN site_members sm ON sm.user_id = users.id").
+		Joins(tpJoin, tpArgs...)
 	switch role {
 	case middleware.BusinessRoleMerchantAdmin:
-		q = q.Where("(mm.tenant_id IN ? OR sm.tenant_id IN ?)", anchors, anchors)
+		// #2391 D6.2：师傅只有 technician_profiles，必须让 `tp` 也参与商户范围判定，
+		// 否则 `mm`/`sm` 皆空的商户级师傅会被范围 WHERE 提前排除。
+		q = q.Where("(mm.tenant_id IN ? OR sm.tenant_id IN ? OR tp.tenant_id IN ?)", anchors, anchors, anchors)
 	case middleware.BusinessRoleSiteAdmin, middleware.BusinessRoleSiteMember:
 		q = q.Where("sm.site_id IN ?", scopedSiteIDs)
 	}
 	if scope == "direct" {
-		q = q.Where("mm.user_id IS NOT NULL")
+		// 真直属 ∪ 商户级师傅
+		q = q.Where("(mm.user_id IS NOT NULL OR tp.user_id IS NOT NULL)")
 	} else {
-		q = q.Where("(mm.user_id IS NOT NULL OR sm.user_id IS NOT NULL)")
+		// 真直属 ∪ 网点 ∪ 商户级师傅
+		q = q.Where("(mm.user_id IS NOT NULL OR sm.user_id IS NOT NULL OR tp.user_id IS NOT NULL)")
 	}
+	// #2391 D6.3：与 `/admin/personnel` 同口径的可见性过滤——停用/废止/已删账号不得出现
+	// （`models.User.DeletedAt` 是普通 `*time.Time`，GORM 软删不生效，必须显式过滤）。
+	q = q.Where("users.deleted_at IS NULL").
+		Where("users.status IN ?", visibleUserStatuses)
 	if siteID := strings.TrimSpace(c.Query("site_id")); siteID != "" {
 		q = q.Where("sm.site_id = ?", siteID)
 	}
@@ -175,8 +210,14 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 	if roles := identityRoles(identity); len(roles) > 0 {
 		// #2386 F3：site_members.roles 是 jsonb 多角色，必须参与筛选（与 identities 展示一致）。
 		// 用 jsonb_exists_any（?| 的函数形式）避免 GORM 把操作符里的 ? 当成占位符。
-		q = q.Where("(mm.role IN ? OR sm.role IN ? OR users.role IN ? OR jsonb_exists_any(sm.roles, ?::text[]))",
-			roles, roles, roles, pq.Array(roles))
+		// #2391 D6.2：`identity=technician` 还要认「仅档案」的商户级师傅。
+		if identity == "technician" {
+			q = q.Where("(mm.role IN ? OR sm.role IN ? OR users.role IN ? OR jsonb_exists_any(sm.roles, ?::text[]) OR tp.user_id IS NOT NULL)",
+				roles, roles, roles, pq.Array(roles))
+		} else {
+			q = q.Where("(mm.role IN ? OR sm.role IN ? OR users.role IN ? OR jsonb_exists_any(sm.roles, ?::text[]))",
+				roles, roles, roles, pq.Array(roles))
+		}
 	}
 
 	var total int64
@@ -187,7 +228,7 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 
 	var base []staffMemberBaseRow
 	if err := q.Distinct().
-		Select("users.id, users.username, users.name, users.phone, users.email, users.status, users.role, users.created_at").
+		Select("users.id, users.username, users.name, users.phone, users.email, users.status, users.role, users.created_at, users.iam_sub, users.tenant_id, users.org_id, users.position").
 		Order("users.created_at DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).
 		Scan(&base).Error; err != nil {
@@ -203,14 +244,31 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 		return
 	}
 
-	// 批量取关系（两条查询 + JOIN 站点，无逐用户查询）
+	// 批量取关系（三条查询 + JOIN 站点，无逐用户查询）
 	var directs []staffMemberDirectRow
-	dq := db.Table("merchant_members").Select("user_id, role, created_at").Where("user_id IN ?", ids)
+	dq := db.Table("merchant_members").
+		Select("user_id, role, created_at").
+		Where("user_id IN ?", ids).
+		Where("LOWER(role) IN ?", directRoles) // #2391 D6.1：影子角色不得标成「直属」
 	if len(anchors) > 0 {
 		dq = dq.Where("tenant_id IN ?", anchors)
 	}
 	if err := dq.Scan(&directs).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to load direct memberships"})
+		return
+	}
+
+	// #2391 D6.2：商户级师傅（只有 technician_profiles，没有 merchant_members 行）。
+	var techs []staffMemberTechRow
+	tq := db.Table("technician_profiles").
+		Select("user_id, created_at").
+		Where("user_id IN ?", ids).
+		Where("status = ?", "active")
+	if len(anchors) > 0 {
+		tq = tq.Where("tenant_id IN ?", anchors)
+	}
+	if err := tq.Scan(&techs).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "failed to load technician profiles"})
 		return
 	}
 
@@ -237,6 +295,10 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 	for _, d := range directs {
 		directByUser[d.UserID] = d
 	}
+	techByUser := map[string]staffMemberTechRow{}
+	for _, tp := range techs {
+		techByUser[tp.UserID] = tp
+	}
 	sitesByUser := map[string][]staffMemberSiteRow{}
 	for _, s := range siteRows {
 		sitesByUser[s.UserID] = append(sitesByUser[s.UserID], s)
@@ -247,6 +309,10 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 		row := staffMemberRow{
 			UserID: u.ID, Username: u.Username, Name: u.Name, Phone: u.Phone,
 			Email: u.Email, Status: u.Status, Role: u.Role, JoinedAt: u.CreatedAt,
+			// #2391 D5：三个只读派生字段。
+			HasIAM:             strings.TrimSpace(u.IAMSub) != "",
+			AttributionMissing: isNilAttribution(u.TenantID) || isNilAttribution(u.OrgID),
+			Position:           u.Position,
 		}
 		seenIdentity := map[string]bool{}
 		addIdentity := func(v string) {
@@ -264,6 +330,18 @@ func (h *StaffMembersHandler) List(c *gin.Context) {
 			addIdentity(d.Role)
 			if !d.CreatedAt.IsZero() && d.CreatedAt.Before(row.JoinedAt) {
 				row.JoinedAt = d.CreatedAt
+			}
+		}
+		// #2391 D6.2：只有档案的商户级师傅按「直属 + 维修师傅」展示（与 `/admin/personnel` 一致）。
+		if tp, ok := techByUser[u.ID]; ok {
+			row.IsDirect = true
+			if row.MerchantRole == nil {
+				role := services.RoleRepairTechnician
+				row.MerchantRole = &role
+			}
+			addIdentity(services.RoleRepairTechnician)
+			if !tp.CreatedAt.IsZero() && tp.CreatedAt.Before(row.JoinedAt) {
+				row.JoinedAt = tp.CreatedAt
 			}
 		}
 		siteSeen := map[string]int{}

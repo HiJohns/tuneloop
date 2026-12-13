@@ -3001,13 +3001,13 @@ const handleSyncUsersFromIAM = async () => {
 **创建维修师（#2679）**
 
 - **入口（两处，门控不同，以实现为准）**:
-  - 人员管理页（`/staff`）卡片操作区新增「创建维修师」按钮：门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update)`——`system_admin` 走平台级旁路（与 `ProtectedRoute` 同口径），其余角色必须真的持有 `instrument:update` 权限位
+  - 人员管理页（`/staff`）卡片操作区「创建维修师」按钮：门控 `(merchant_admin || system_admin) && (isSystemLevelRole || cus_perm instrument:update) && !isPlatformAdmin`——`system_admin` / `platform_staff` 在本页**不下发**该入口（`#2391` D4：该入口对平台管理员本就是 `40310` 死路，已收敛为不可见）；其余角色必须真的持有 `instrument:update` 权限位
   - 直属成员管理页（`/staff/direct`）保留原「创建维修师」入口：门控仍为仅 `merchant_admin`（判定 `business_role === 'merchant_admin'`），该页**不校验** `instrument:update`，`system_admin` 在此页不显示该按钮；原内联实现 `handleCreateTech` 已删除，按钮改挂同一共享对话框，行为不变
 - **成功后关闭**: 提交成功后创建对话框自动关闭并刷新列表（保留 `/staff/direct` 基线成功即关闭的行为）；自动生成密码时随即弹出一次性「初始密码仅显示一次」（`InitialPasswordModal`），不会与创建表单两层 Modal 叠加
 - **控件**: 共享对话框 `frontend-pc/src/components/CreateTechnicianModal.jsx` 是**唯一实现**，`/staff` 与 `/staff/direct` 均 import 并挂载同一组件（禁止第二套创建逻辑）
 - **端点**: 提交只调 `staffApi.createUser` → `POST /users`（`user_type=repair_technician`）；服务端在同一次调用内创建 `users` + `technician_profiles` 各一行并返回 `technician_profile_id`，管理员**不需要**再去「技师档案」页绑定 `user_id`
 - **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」）；**#3276 起撞库必须在同一提示内追加可行出口**（共享文案 `TECH_INVITE_HINT`：指向「直属成员管理 → 邀请身份=维修师傅」），禁止只留通用冲突文案让管理员无路可走（`#2402` 死路径），也**禁止**在创建对话框内内联发邀请（`#3276` D6）；**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
-- **已知限制（#2247）**: 平台管理员（`system_admin`）可见该入口，但服务端归属规则返回 `40310`「平台管理员仅可创建商户管理员」，前端原样透出该错误（不静默、不伪造成功）；若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
+- **已知限制（#2247 → #2391 已收敛）**: `/staff` 已对平台管理员（`system_admin` / `platform_staff`）**隐藏**该入口（服务端归属规则对平台管理员返回 `40310`，原样透出该错误曾是死路）；`/staff/direct` 口径不变（`system_admin` 本就不显示）。若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
 
 #### 账户管理（#2064）
 
@@ -4242,12 +4242,27 @@ components/
 > 领域契约见 [`docs/cases/organization.md`](../../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
 
 #### 3.28.1 人员管理入口（`/staff`）
-- 卡片右上新增两个入口（`isMerchantAdmin || businessRole === 'system_admin'` 时显示）：
+- **单入口 + 两 Tab（#2391）**：列表默认展示「直属成员（默认）」，可切到「全体成员」；Tab 状态读写 URL
+  `?scope=direct|all`（`useSearchParams` + `replace`，不新增历史项；缺省/非法值回落默认 `direct`）。
+  旧 URL `/staff/direct`、`/technician-profiles` 的重定向落点即本页 `?scope=`（重定向实现见 #2393）。
+- **数据源**：`GET /api/staff/members?scope=direct|all`（聚合成员视图，只读；`scope` 由 Tab 决定）。
+  网点角色（`site_admin` / `site_member`）没有 Tab，恒取 `scope=all`（后端已把 `all` 收敛到本人网点）。
+- **平台管理员只读（#2391 D4）**：`system_admin` / `platform_staff` 可看 Tab、可切 Tab，但**不下发**
+  「创建员工」「批量导入」「创建维修师」（`POST /api/users` 对平台管理员恒 `40310`，是死路）。
+- 卡片右上保留两个入口（`isMerchantAdmin || businessRole === 'system_admin'` 时显示）：
   - **邀请管理**：带**待审批徽标**（`GET /api/admin/invites/pending-count`），点击进入 `/staff/invites`
   - **直属成员管理**：点击进入 `/staff/direct`
 - 入口的显示判断：`isMerchantAdmin = (user_business_role === 'merchant_admin')`。其值来自
   `GET /api/users/me` 的 `business_role`（后端 `middleware.GetBusinessRole` 权威判定，PC 端登录/刷新后写入
   `localStorage.user_business_role`）；前端**不得**用租户/组织结构特征或 JWT 功能角色本地推导业务角色（#2686）。
+- **Tab 策略（唯一判定 `frontend-pc/src/utils/staffMembersView.js::resolveStaffScopePolicy`）**：
+
+| business_role | Tab | 默认 scope | 可切换 |
+|---|---|:--:|:--:|
+| `merchant_admin` | 直属成员 / 全体成员 | `direct` | ✅ |
+| `system_admin` / `platform_staff` | 直属成员 / 全体成员 | `direct` | ✅ |
+| `site_admin` / `site_member` | 无（单一列表） | `all` | ❌ |
+| 未知 / 空 | 直属成员 / 全体成员 | `direct` | ✅（不得锁死，后端守卫是权威） |
 
 #### 3.28.2 邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
@@ -4322,8 +4337,9 @@ components/
 
 | 角色 | `/staff` 可见入口 |
 |---|---|
-| 商户管理员 | 创建员工、批量导入、邀请、直属成员管理 |
-| 网点管理员 | **仅**「网点成员管理」「**添加成员**」；不显示创建/批量导入/邀请/直属 |
+| 商户管理员 | 「直属成员（默认）/ 全体成员」Tab；创建员工、批量导入、邀请、直属成员管理 |
+| 平台管理员（`system_admin` / `platform_staff`） | 「直属成员（默认）/ 全体成员」Tab；**只读**：无创建员工、无批量导入、无创建维修师、无邀请 |
+| 网点管理员 | **仅**「网点成员管理」「**添加成员**」；不显示 Tab、创建/批量导入/邀请/直属 |
 | 网点成员 | 无管理入口 |
 
 **入口落地（#2934，唯一实现）**
