@@ -175,13 +175,30 @@ esac
 
 # ---------------------------------------------------------------------------
 # artifact = provenance + tokens + 合同对账 + RESULT
+#
+# 产物同时写到仓库可见路径（合同路径）与 stdout：
+#   * 合同命令是 `... r1 > docs/evidence/3375/R1-loss-manage.txt`，外层重定向会在
+#     进程启动时把该文件截断；若对账时读取空文件会误判 `BAD_ARTIFACT:empty`。
+#   * 因此在**对账之后**才原子写入文件，使下一轮对账读到上一轮的完整内容。
 # ---------------------------------------------------------------------------
+case "$MODE" in
+  r1) ART_REL="R1-loss-manage.txt" ;;
+  r2) ART_REL="R2-loss-detail.txt" ;;
+  r3) ART_REL="R3-loss-register.txt" ;;
+  r4) ART_REL="R4-weapp-shell.txt" ;;
+  r5) ART_REL="R5-neutral.txt" ;;
+  r6) ART_REL="R6-smoke-2615.txt" ;;
+  r7) ART_REL="R7-eslint.txt" ;;
+esac
+
 ART="$WORK/artifact.txt"
 { verify_lib_provenance "$ISSUE" || { echo "INFRA: provenance failed" >&2; exit 2; }; cat "$LOG"; } > "$ART"
 
 lib_rc=0
 verify_lib_finish "$ISSUE" > "$WORK/lib.txt" 2>&1 || lib_rc=$?
 cat "$WORK/lib.txt" >> "$ART"
+
+cat "$ART" > "$EDIR/$ART_REL"
 cat "$ART"
 
 rc=0
