@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "issue": 3391,
+  "build": "1.0.f1ede618fce5",
+  "commit": "f1ede618fce5d34d8259db42b6b7f6602179579b",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3391.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3391/R1-receive-missing-param.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t R1` + `@testing-library/react` `render(` DOM 断言 `R1_TERMINAL_TEXT=1`、`R1_NO_SPINNER=1`、`R1_ZERO_BUSINESS_REQUESTS=1`、`R1_NULL_LITERAL_TERMINAL=1`、`R1_NAIVE_SPINNER_RED=1`、`R1_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实渲染三缺参入口（/receive、/receive?order_id=、/receive?order_id=null，MemoryRouter 命中 canonical /receive）：三入口均出现终止文案「订单不存在」、screen.queryByText('加载中...') 为 null、渲染窗口内 /orders/ 与 /public/instruments/ 请求计数为 0；?order_id=null 经归一化后同样落终止态；同文件内联复刻修前形态的负例组件（useState(true) + 有参才取数 + 无终止分支）在同一入口下必然出现「加载中...」",
+      "expected": "`R1_TERMINAL_TEXT=1`、`R1_NO_SPINNER=1`、`R1_ZERO_BUSINESS_REQUESTS=1`、`R1_NULL_LITERAL_TERMINAL=1`、`R1_NAIVE_SPINNER_RED=1`、`R1_VITEST_EXIT=0`",
+      "negative": "恢复修前无终止分支 → `R1_NO_SPINNER` 变 `0`；effect 无条件取数 → `R1_ZERO_BUSINESS_REQUESTS` 变 `0`；负例不再转圈 → `R1_NAIVE_SPINNER_RED` 变 `0`",
+      "negative_result": "实测红：临时把两个源文件恢复为修前形态（git checkout -- 后重跑同一文件）→ Tests 2 failed | 2 passed，R1/R2 正例 token 全部缺席（queryByText('订单不存在') 为 null，页面停在「加载中...」），R3 带参回归仍绿 → 判据可证伪；恢复修后文件再次全绿（日志见 tmp/red3391 运行记录，本地复核物）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3391.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3391/R2-content-missing-param.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`vitest run -t R2` + `render(` DOM 断言 `R2_TERMINAL_TEXT=1`、`R2_NO_SPINNER=1`、`R2_ZERO_SETTINGS_REQUESTS=1`、`R2_NAIVE_SPINNER_RED=1`、`R2_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实渲染两缺参入口（/content、/content?key=）：均出现「暂无内容」、无「加载中...」、/public/settings/ 请求计数为 0；复刻修前渲染分支（无 !key 分支）的负例组件仍出现「加载中...」",
+      "expected": "`R2_TERMINAL_TEXT=1`、`R2_NO_SPINNER=1`、`R2_ZERO_SETTINGS_REQUESTS=1`、`R2_NAIVE_SPINNER_RED=1`、`R2_VITEST_EXIT=0`",
+      "negative": "恢复修前 spinner 分支 → `R2_NO_SPINNER` 变 `0`；无条件取数 → `R2_ZERO_SETTINGS_REQUESTS` 变 `0`；负例不再转圈 → `R2_NAIVE_SPINNER_RED` 变 `0`",
+      "negative_result": "实测红：同一红测（修前源文件）下 /content 两入口停在「加载中...」，R2 正例 token 缺席；恢复修后文件转绿",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3391.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3391/R3-with-param-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`vitest run -t R3` + `render(` DOM 断言 + `discoverH5Routes()` 接线断言 `R3_RECEIVE_WITH_PARAM=1`、`R3_CONTENT_WITH_PARAM=1`、`R3_CANONICAL_ROUTES_WIRED=2`、`R3_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "带参回归：/receive?order_id=order-1&instrument=inst-1 触发 /orders/ 与 /public/instruments/inst-1 两个请求并渲染「费用信息」，无终止文案；/content?key=contact_us 渲染 DEFAULT_CONTENT.contact_us（正文含 service@cadenzayueqi.com），无「暂无内容」；discoverH5Routes() 解析 src/App-H5.jsx 得 /receive→ReceiveConfirm、/content→ContentPage（2/2 命中）",
+      "expected": "`R3_RECEIVE_WITH_PARAM=1`、`R3_CONTENT_WITH_PARAM=1`、`R3_CANONICAL_ROUTES_WIRED=2`、`R3_VITEST_EXIT=0`",
+      "negative": "早退顺序写反 → `R3_RECEIVE_WITH_PARAM` 变 `0`；`!key` 分支误吞带参 → `R3_CONTENT_WITH_PARAM` 变 `0`；canonical 路由被改 → `R3_CANONICAL_ROUTES_WIRED` 非 `2`",
+      "negative_result": "实测绿隔离：红测时仅 R1/R2 失败、R3 仍 1/1/2，证明带参链路断言不是靠「缺参分支不存在」而被动通过；同时以 discoverH5Routes() 读取真实 App-H5.jsx，路由被改成重定向/换组件即掉到 0/1",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3391.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3391/R4-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；两文件 ESLint 退出码与 `no-undef` 命中 `R4_ESLINT_EXIT=0`、`R4_ESLINT_NO_UNDEF=0`、`R4_ESLINT_FILES=2`；末行 `RESULT: PASS`",
+      "actual": "npx eslint src/pages/ReceiveConfirm.jsx src/pages/ContentPage.jsx 退出码 0，日志中 no-undef 命中 0；两文件均存在并参与 lint（R4_ESLINT_FILES=2）",
+      "expected": "`R4_ESLINT_EXIT=0`、`R4_ESLINT_NO_UNDEF=0`、`R4_ESLINT_FILES=2`",
+      "negative": "漏 import → `R4_ESLINT_NO_UNDEF` 非 `0`；只 lint 一文件 → `R4_ESLINT_FILES` 变 `1`",
+      "negative_result": "守卫为 eslint 退出码与 no-undef 计数：漏 import（如移除 View/Text）会直接命 no-undef；文件缺失或只 lint 一个文件时 R4_ESLINT_FILES 变 1",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3391.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3391/R5-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build` 退出码进 token `R5_H5_BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 frontend-mobile `npm run build`（Vite H5 生产构建）退出码 0（产物含 dist 索引与 chunk）",
+      "expected": "`R5_H5_BUILD_EXIT=0`",
+      "negative": "构建失败 → `R5_H5_BUILD_EXIT` 非 `0`；Node 24 构建 → 失败（须 Node 22）",
+      "negative_result": "守卫为构建退出码：Vite 构建失败（含 JSX 语法错误、未解析 import）即非 0；使用 Node 24 时 Taro/工具链报 module is not defined 亦为红",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3391.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3391/R6-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run smoke` 退出码 + 汇总通过文件数/失败计数 `R6_SMOKE_EXIT=0`、`R6_SMOKE_PASSED_FILES_POSITIVE=1`、`R6_SMOKE_FAILED_TOKENS=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 frontend-mobile `npm run smoke` 全量 72 个用例文件全绿（Test Files 72 passed），汇总行无 failed，本单新增 missing-param-terminal-3391.test.jsx 在 include 内",
+      "expected": "`R6_SMOKE_EXIT=0`、`R6_SMOKE_PASSED_FILES_POSITIVE=1`、`R6_SMOKE_FAILED_TOKENS=0`",
+      "negative": "既有用例回归 → `R6_SMOKE_EXIT` 非 `0`；新用例未收录 → `R6_SMOKE_PASSED_FILES_POSITIVE` 变 `0`；出现 failed → `R6_SMOKE_FAILED_TOKENS` 非 `0`",
+      "negative_result": "守卫为汇总行解析：任一既有用例回归 → R6_SMOKE_EXIT 非 0；本单用例未被 include 收录 → 通过文件数不增长；出现 failed 行 → R6_SMOKE_FAILED_TOKENS 非 0",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3391.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3391/R7-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build:weapp` 退出码 + 原生标签探针命中数 + 两页产物存在 `R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NATIVE_TAGS=0`、`R7_WEAPP_PAGE_BUNDLE=2`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run build:weapp` 退出码 0；dist-weapp/*.wxml 原生 HTML 交互标签命中 0（base.wxml 除外）；dist-weapp/pages-weapp/receive-confirm/index.js 与 pages-weapp/content/index.js 均存在（2/2）",
+      "expected": "`R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NATIVE_TAGS=0`、`R7_WEAPP_PAGE_BUNDLE=2`",
+      "negative": "引入原生 `div/img/button` → `R7_WEAPP_NATIVE_TAGS` 非 `0`；任一页未进构建 → `R7_WEAPP_PAGE_BUNDLE` 非 `2`",
+      "negative_result": "守卫为产物探针：weapp 可达路径引入原生 div/img/button → R7_WEAPP_NATIVE_TAGS 非 0；任一页未进构建 → R7_WEAPP_PAGE_BUNDLE 小于 2",
+      "pass": true
+    }
+  ]
+}

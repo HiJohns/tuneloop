@@ -127,7 +127,10 @@ export default function ContentPage() {
         </View>
       )}
       <View className="px-4 py-4" style={consentMode ? { paddingBottom: 96 } : undefined}>
-        {loading ? (
+        {!key ? (
+          // #3391: 缺参直达不得永久停留在「加载中...」；复用本页既有「暂无内容」口径。
+          <Text className="text-zinc-400">暂无内容</Text>
+        ) : loading ? (
           <Text className="text-zinc-400">加载中...</Text>
         ) : key === 'related_agreements' ? (
           sections.map((seg, i) => (
