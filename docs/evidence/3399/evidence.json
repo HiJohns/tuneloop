@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "issue": 3399,
+  "build": "1.0.1918e9f59997",
+  "commit": "1918e9f5999736f7ec250b39a8a41d336b853d2a",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3399.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3399/R1-nav-param.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t '^R1 '` + `@testing-library/react` `render(`/`fireEvent.click` + `MemoryRouter`/`useLocation` 探针，断言点击后 URL 的 `type`/`id` 键与租赁对照分支 `P3399_NAV_TYPE_OK=1`、`P3399_NAV_ID_OK=1`、`P3399_NAV_NO_ORDER_ID=1`、`P3399_NAV_SHORTFALL_RENT_OK=1`、`P3399_NAV_RED_PROOF=1`、`P3399_R1_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实渲染 `MessageDetail`（MemoryRouter `/message-detail?id=n-repair`，fetch 桩按后端语义返回 `action_type=payment_shortfall` + `action_data.order_type=repair_service` + `order_id=<uuid>`）：点击「去补缴」后 `useLocation()` 记录的真实跳转 URL 为 `/payment?type=repair_service&id=7f3c1e2a-9d4b-4c8f-a1b2-3c4d5e6f7081`（`URLSearchParams.get('type')='repair_service'`、`get('id')` 等于通知里的维修单 uuid、`has('order_id')` 为 false）。租赁补缴对照（无 `order_type` 的通知）仍跳 `/payment?type=payment_shortfall&id=<uuid>`。同文件内联复刻修前 `:517` 的 `order_id=` 负例组件点击后 URL 含 `order_id=`（判据可判假）。",
+      "expected": "`P3399_NAV_TYPE_OK=1`、`P3399_NAV_ID_OK=1`、`P3399_NAV_NO_ORDER_ID=1`、`P3399_NAV_SHORTFALL_RENT_OK=1`、`P3399_NAV_RED_PROOF=1`、`P3399_R1_EXIT=0`",
+      "negative": "H5 分支改回 `order_id=` → `P3399_NAV_ID_OK`/`P3399_NAV_NO_ORDER_ID` 变 `0`；租赁分支被误改 → `P3399_NAV_SHORTFALL_RENT_OK` 变 `0`；负例组件不再产生 `order_id` → `P3399_NAV_RED_PROOF` 变 `0`",
+      "negative_result": "实测红：临时把 `MessageDetail.jsx` 的 H5 分支改回 `order_id=${orderId}` 后重跑同一过滤 → `P3399_NAV_ID_OK=0`、`P3399_NAV_NO_ORDER_ID=0`，`Tests 1 failed`（AssertionError: expected +0 to be 1）；恢复修后文件再跑 → 5 个 token 全 1、`Tests 3 passed`。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3399.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3399/R2-detail-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t '^R2 '` + `render(` + `screen.getByText`/`getByRole('button')` DOM 断言 `P3399_DETAIL_TITLE=1`、`P3399_DETAIL_ITEM=1`、`P3399_DETAIL_TOTAL=1`、`P3399_PAY_BUTTON=1`、`P3399_CALC_BODY_ID_OK=1`、`P3399_DETAIL_RED_PROOF=1`、`P3399_R2_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实渲染 `Payment`（`/payment?type=repair_service&id=<uuid>`，顾客 token，fetch 桩按 `payment_calculate.go` 语义返回 `title='物流费补缴'`、`details={items:[{label:'物流费补缴',amount:1500}],total:1500}`）：页面渲染标题「物流费补缴」、明细行（Row 恰 2 个子节点且含 `¥15.00`）、「合计」行（父节点文本含 `¥15.00`）与可点按钮「微信支付 ¥15.00」；`/pay/calculate` 请求体为 `{type:'repair_service',id:'7f3c1e2a-…7081'}`（非空串）。同文件内联复刻修前分支集合（无 `repair_service`）的负例组件渲染同一 `details` 后无「合计」、无明细行。",
+      "expected": "`P3399_DETAIL_TITLE=1`、`P3399_DETAIL_ITEM=1`、`P3399_DETAIL_TOTAL=1`、`P3399_PAY_BUTTON=1`、`P3399_CALC_BODY_ID_OK=1`、`P3399_DETAIL_RED_PROOF=1`、`P3399_R2_EXIT=0`",
+      "negative": "删除 `repair_service` 分支 → `P3399_DETAIL_ITEM`/`P3399_DETAIL_TOTAL` 变 `0`；请求体改用 `order_id` 字段 → `P3399_CALC_BODY_ID_OK` 变 `0`；负例组件意外渲染「合计」→ `P3399_DETAIL_RED_PROOF` 变 `0`",
+      "negative_result": "实测红：临时删除 `Payment.renderDetailsBlock` 新增的 `repair_service` 分支后重跑 → 用例在 `waitFor(() => expect(screen.queryByText('合计')).not.toBeNull())` 处失败（`Tests 1 failed`，AssertionError: expected null not to be null），明细/合计/支付按钮均不渲染；恢复修后文件再跑 → 6 个 token 全 1、`Tests 3 passed`。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3399.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3399/R3-legacy-shape.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t '^R3 '` + `render(` 断言旧形态无明细/无支付按钮/有终止文案 `P3399_LEGACY_NO_DETAIL=1`、`P3399_LEGACY_NO_PAY_BUTTON=1`、`P3399_LEGACY_TERMINAL=1`、`P3399_CALC_EMPTY_ID`（`1` 或 `-` 不适用）、`P3399_R3_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 直达旧形态 `/payment?type=repair_service&order_id=<uuid>`（顾客 token）：页面落终止文案「支付数据不存在」（兄弟票 #3394 落地后的「支付参数缺失，请从订单详情重新进入」同样接受），无「合计」、无 `物流费补缴` 明细行、无可点支付按钮（`queryByRole('button',{name:/微信支付|确认支付/})` 为 null）；`/pay/calculate` 确实以空 id 发过一次请求（`{type:'repair_service',id:''}` → 桩按后端语义返回 40002），故 `P3399_CALC_EMPTY_ID=1`（#3394 先落地时该 token 允许为 `-`）。",
+      "expected": "`P3399_LEGACY_NO_DETAIL=1`、`P3399_LEGACY_NO_PAY_BUTTON=1`、`P3399_LEGACY_TERMINAL=1`、`P3399_CALC_EMPTY_ID=1`、`P3399_R3_EXIT=0`",
+      "negative": "H5 支付页改回双源（接受 `order_id`）→ `P3399_LEGACY_NO_DETAIL`/`P3399_LEGACY_NO_PAY_BUTTON` 变 `0`；桩不拒绝空 id → `P3399_CALC_EMPTY_ID` 变 `0`",
+      "negative_result": "实测红：临时把 `Payment.jsx` 的 `pId` 改为 `searchParams.get('id') || searchParams.get('order_id') || ''`（即 B 方案）后重跑 → 终止文案不再出现，用例在 `waitFor` 处失败（`Tests 1 failed`），证明 R3 能识别「旧形态被容忍」；恢复修后文件再跑 → 全绿。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3399.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3399/R4-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；两文件 ESLint 退出码与 `no-undef` 命中 `P3399_ESLINT_EXIT=0`、`P3399_ESLINT_NO_UNDEF=0`、`P3399_ESLINT_FILES=2`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npx eslint src/pages/MessageDetail.jsx src/pages/Payment.jsx` 退出码 0，日志 `✖ 50 problems (0 errors, 50 warnings)`，`no-undef` 命中 0（warnings 均为既有 `i18n/no-hardcoded-ui-string` 与 `react-hooks/exhaustive-deps`，本单未新增文案与 hook 依赖）；两个文件均存在并参与 lint（`P3399_ESLINT_FILES=2`）。",
+      "expected": "`P3399_ESLINT_EXIT=0`、`P3399_ESLINT_NO_UNDEF=0`、`P3399_ESLINT_FILES=2`",
+      "negative": "漏 import → `P3399_ESLINT_NO_UNDEF` 非 `0`；只 lint 一文件 → `P3399_ESLINT_FILES` 变 `1`",
+      "negative_result": "守卫为 eslint 退出码与 `no-undef` 计数：新增分支若引用未导入符号（如 `formatCents`/`t`）会直接命 `no-undef`；文件缺失或只 lint 一个文件时 `P3399_ESLINT_FILES` 变 `1`。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3399.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3399/R5-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build` 退出码进 token `P3399_H5_BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `frontend-mobile` `npm run build`（Vite H5 生产构建）退出码 0，产物含 `dist/` 索引与 chunk（构建日志尾部见 artifact）。",
+      "expected": "`P3399_H5_BUILD_EXIT=0`",
+      "negative": "构建失败 → `P3399_H5_BUILD_EXIT` 非 `0`；Node 24 构建 → 失败（须 Node 22）",
+      "negative_result": "守卫为构建退出码：新增 JSX 分支语法错误、未解析 import 或 Node 版本不符（Node 24 → `module is not defined in ES module scope`）都会使该 token 非 0。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3399.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3399/R6-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run smoke` 退出码 + 汇总通过文件数与失败计数 `P3399_SMOKE_EXIT=0`、`P3399_SMOKE_PASSED_FILES_POSITIVE=1`、`P3399_SMOKE_FAILED_TOKENS=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `frontend-mobile` `npm run smoke` 全量 74 个用例文件全绿（`Test Files  74 passed (74)`、`Tests  392 passed (392)`），汇总行无 failed；本单新增 `scripts/page-smoke/shortfall-payment-param-3399.test.jsx` 在 `vitest.config.js` 的 include 内并被执行，既有 `/payment` 带参（`type=rent`）与员工阻断用例零回归。",
+      "expected": "`P3399_SMOKE_EXIT=0`、`P3399_SMOKE_PASSED_FILES_POSITIVE=1`、`P3399_SMOKE_FAILED_TOKENS=0`",
+      "negative": "既有用例回归 → `P3399_SMOKE_EXIT` 非 `0`；新用例未被 include 收录 → `P3399_SMOKE_PASSED_FILES_POSITIVE` 变 `0`；出现 failed → `P3399_SMOKE_FAILED_TOKENS` 非 `0`",
+      "negative_result": "守卫为汇总行解析：新增 `repair_service` 分支若破坏既有 `/payment?type=rent` 渲染 → `P3399_SMOKE_EXIT` 非 0；用例文件未落入 include → 通过文件数不增长（token 变 0）；汇总出现 `failed` → `P3399_SMOKE_FAILED_TOKENS` 非 0。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3399.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3399/R7-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build:weapp` 退出码 + 原生标签探针命中数 + 两页 bundle 存在 `P3399_WEAPP_BUILD_EXIT=0`、`P3399_WEAPP_NATIVE_TAGS=0`、`P3399_WEAPP_PAGE_BUNDLE=2`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run build:weapp` 退出码 0；`dist-weapp/*.wxml` 原生 HTML 交互标签命中 0（`base.wxml` 除外）；`dist-weapp/pages-weapp/message-detail/index.js` 与 `dist-weapp/pages-weapp/payment/index.js` 均存在（2/2）。本单 weapp 侧零 diff（`MessageDetail` weapp 分支逐字不变、`pages-weapp/payment/Payment.jsx` 零改动），该行只证明共享 jsx 与 weapp 支付页编译未受损。",
+      "expected": "`P3399_WEAPP_BUILD_EXIT=0`、`P3399_WEAPP_NATIVE_TAGS=0`、`P3399_WEAPP_PAGE_BUNDLE=2`",
+      "negative": "引入原生 `div/img/button` → `P3399_WEAPP_NATIVE_TAGS` 非 `0`；任一页未进构建 → `P3399_WEAPP_PAGE_BUNDLE` 非 `2`",
+      "negative_result": "守卫为产物探针：weapp 可达路径引入原生 `div/img/button`（如把 H5 `renderDetailsBlock` 的 `<div>` 直接用于 weapp）→ `P3399_WEAPP_NATIVE_TAGS` 非 0；`MessageDetail` 语法错误或页面掉出构建 → `P3399_WEAPP_PAGE_BUNDLE` 小于 2。真机视觉/手势不在本行（D7）。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3399.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3399/R8-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；文档 `grep -c` 计数 `P3399_DOC_OLD_CLAIM_HITS=0`、`P3399_DOC_NEW_CLAIM=1`、`P3399_DOC_PARITY_ROWS=2`；末行 `RESULT: PASS`",
+      "actual": "`docs/cases/repair-service.md` 旧陈述「统一使用 `order_id`」命中 0；新口径「`id=<维修单id>`」命中 1（L109，附带「weapp 兼容层别名 / H5 不接受」）；`docs/cases/h5-weapp-differences.md` §2.1 新增 2 行带 `#3399` 来源号的登记行（L64 支付页订单标识键、L65 维修服务单补缴支付明细）。本行为 `evidence_type: static`（非 UI 行）。",
+      "expected": "`P3399_DOC_OLD_CLAIM_HITS=0`、`P3399_DOC_NEW_CLAIM=1`、`P3399_DOC_PARITY_ROWS=2`",
+      "negative": "只改代码不改文档 → `P3399_DOC_OLD_CLAIM_HITS` 非 `0`、`P3399_DOC_PARITY_ROWS` 变 `0`；改写后仍保留旧句 → 同上",
+      "negative_result": "守卫为文档内容计数：保留旧句（`统一使用 \`order_id\``）→ `P3399_DOC_OLD_CLAIM_HITS` 非 0；漏登 §2.1 或新口径未落文 → `P3399_DOC_PARITY_ROWS`/`P3399_DOC_NEW_CLAIM` 变 0。因判据是文档文本本身，改代码不改文档必然判红。",
+      "pass": true
+    }
+  ]
+}
