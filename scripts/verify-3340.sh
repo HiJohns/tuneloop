@@ -90,7 +90,12 @@ want() { # TOKEN EXPECTED ACTUAL
   if [ "$actual" = "$expected" ]; then
     emit "$token" "$expected"
   else
-    emit "$token" 0
+    # 失败时写出**实测值**（而不是 0）：`expected=0` 的行若也写 0，
+    # 产物看起来与通过完全相同，合同对账也无法判红。
+    case "$actual" in
+      ''|*[!0-9]*) emit "$token" 0 ;;
+      *) emit "$token" "$actual" ;;
+    esac
     fail "$token expected=$expected actual=${actual:-<empty>}"
   fi
 }
