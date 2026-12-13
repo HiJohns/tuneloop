@@ -5,7 +5,7 @@ import { Row, Col } from 'antd'
 import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined, ImportOutlined, ExportOutlined, CloseCircleFilled } from '@ant-design/icons'
 import { api, instrumentsApi, fetchBlob } from '../../../services/api'
 import { formatBeijingDate } from '../../../utils/date'
-import { resolveErrorMessage } from '../../../services/errorMessages'
+import { formatBatchDeleteReasons } from '../../../utils/instrumentDeleteReasons'
 import { batchStatusFeedback } from '../../../utils/batchPricing'
 import InstrumentForm from './Form'
 import PermissionGate from '../../../components/PermissionGate'
@@ -388,7 +388,7 @@ export default function InstrumentList() {
             if (failedItems.length === 0) {
               message.success(`已成功删除 ${deletedCount} 个乐器`)
             } else {
-              const reasons = failedItems.map(f => resolveErrorMessage({ message: f.reason }, f.reason)).join('；')
+              const reasons = formatBatchDeleteReasons(failedItems)
               Modal.warning({
                 title: `成功删除 ${deletedCount} 个，${failedItems.length} 个失败`,
                 content: reasons,
