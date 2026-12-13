@@ -304,7 +304,9 @@ export default function RepairRequestDetail() {
       </View>
       )}
 
-      <ScrollView scrollY className="flex-1 px-4 min-h-0">
+      <ScrollView scrollY data-testid="repair-request-scroll" className="flex-1 px-4 min-h-0"
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}
+      >
         {/* Request info */}
         <View className="bg-white rounded-2xl shadow-sm p-4 mt-4">
           <View><Text className="text-sm font-bold text-black">维修工单信息</Text></View>

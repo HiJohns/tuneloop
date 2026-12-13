@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3423,
+  "build": "1.0.b173aa83482e",
+  "commit": "b173aa83482e14d9a40cb56805c50b16e421f8c2",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3423.sh r1 > docs/evidence/3423/R1-guard.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3423/R1-guard.txt"
+      ],
+      "assert": "exit 0 且含 `GUARD_EXIT=0` `RUNNERS_NONCOMPLIANT=0` `ALLOWLIST_BASELINE=252` `ALLOWLIST_COUNT=252` `ALLOWLIST_SHRINK_OK=1` `UNLISTED_FAIL=1` `SELFTEST_EXIT=0`",
+      "actual": "GUARD_EXIT=0; RUNNERS_NONCOMPLIANT=0; ALLOWLIST_BASELINE=252; ALLOWLIST_COUNT=252; ALLOWLIST_SHRINK_OK=1; UNLISTED_FAIL=1; SELFTEST_EXIT=0; RESULT: PASS",
+      "expected": "7 个 token 全为期望值且末行 `RESULT: PASS`",
+      "negative": "任一 runner 未 source lib → `RUNNERS_NONCOMPLIANT>=1` 且末行 `RESULT: FAIL`（R4 即该负例的真实执行）；把 runner 追加进 allowlist → `ALLOWLIST_COUNT>252`、`ALLOWLIST_SHRINK_OK=0`",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3423.sh r2 > docs/evidence/3423/R2-2363-wiring.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3423/R2-2363-wiring.txt"
+      ],
+      "assert": "exit 0 且含 `SOURCES_LIB=1` `PROVENANCE_LIB=1` `FINISH_LIB=1` `CONTRACT2363_LINT=1` `SELFCHECK_EXIT=0` `WIRING_PROVENANCE=1` `WIRING_RESULT=1` `NEG_SELFCHECK_NONZERO=1`",
+      "actual": "SOURCES_LIB=1; PROVENANCE_LIB=1; FINISH_LIB=1; CONTRACT2363_LINT=1; SELFCHECK_EXIT=0; WIRING_PROVENANCE=1; WIRING_RESULT=1; NEG_SELFCHECK_NONZERO=1; RESULT: PASS",
+      "expected": "8 个 token 全为期望值",
+      "negative": "`tmp/` 副本删掉 lib source 行后 `selfcheck` 非 0 → `NEG_SELFCHECK_NONZERO=1`；只 grep 调用而未真实执行 `selfcheck` → `SELFCHECK_EXIT` 缺失即判红",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3423.sh r3 > docs/evidence/3423/R3-2363-receipt.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3423/R3-2363-receipt.txt"
+      ],
+      "assert": "exit 0 且含 `CONTRACT2363_HIT=8` `CONTRACT2363_MISS=0` `CONTRACT2363_MISMATCH=0` `RECEIPT_PROV=1` `RECEIPT_RESULT=1` `RECEIPT_REPRO=1` `DRIFT_DETECTED=1` `RESERVED_TOKEN_CLASH=0` `RESERVED_CLASH_INJECTED=1`",
+      "actual": "CONTRACT2363_HIT=8; CONTRACT2363_MISS=0; CONTRACT2363_MISMATCH=0; RECEIPT_PROV=1; RECEIPT_RESULT=1; RECEIPT_REPRO=1; DRIFT_DETECTED=1; RESERVED_TOKEN_CLASH=0; RESERVED_CLASH_INJECTED=1; RESULT: PASS",
+      "expected": "9 个 token 全为期望值",
+      "negative": "`tmp/` 产物副本删掉一条 `R2_*` token → `VERIFY_MISS>=1`（`DRIFT_DETECTED=1`），证明对账非恒绿；回执被改坏（缺场景/非法订单号）→ 重生成与已提交产物 `diff` 非空 → `RECEIPT_REPRO=0`，且对账 `CONTRACT2363_MISS>0`；把 `tmp/` plan 副本合同段注入保留名 → `RESERVED_CLASH_INJECTED=1`（证明保留名扫描非恒定）",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3423.sh r4 > docs/evidence/3423/R4-negative.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3423/R4-negative.txt"
+      ],
+      "assert": "exit 0 且含 `NEG_GUARD_RC=1` `NEG_NONCOMPLIANT=1` `NEG_LISTED=1` `CLEAN_GUARD_RC=0` `CLEAN_NONCOMPLIANT=0` `RESTORED=1`",
+      "actual": "NEG_GUARD_RC=1; NEG_NONCOMPLIANT=1; NEG_LISTED=1; CLEAN_GUARD_RC=0; CLEAN_NONCOMPLIANT=0; RESTORED=1; RESULT: PASS",
+      "expected": "6 个 token 全为期望值",
+      "negative": "若守卫只靠「缩小扫描面」变绿（不点名该文件）→ `NEG_LISTED=0`；若恢复失败（文件仍缺 lib 行）→ `CLEAN_GUARD_RC!=0` / `RESTORED=0`，本行判红",
+      "negative_result": "negative did not occur (the negative probe lives in the paired row output)",
+      "pass": true
+    }
+  ]
+}

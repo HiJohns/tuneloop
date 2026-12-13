@@ -156,6 +156,11 @@ bash scripts/check-iam-relation-roles.sh --iam-fixture docs/evidence/3257/fixtur
 bash scripts/check-iam-relation-roles.sh --expect-none
 ```
 
+例行运行器 `scripts/reconcile-user-cache-cron.sh` **在对账前先跑**本巡检（`--expect-none`，只读，
+永不传 `--apply`），并在巡检异常时建 `[Ops] IAM 关系角色巡检异常 <date>`（标签仅 `waitForConfirm`）：
+`FAIL` 仍继续对账（数据不丢），`ERROR` 不执行对账并 `exit 2`（同一 IAM 连接会让对账一起失败），
+连接前置未声明时显式 `PATROL=SKIPPED`（计数 token 记 `unknown`，**不冒充 0**）。详见 §8.3（#3426）。
+
 输出 token（逐字）：`ACTIVE_RELATION_ROWS` / `ILLEGAL_RELATION_ROLES` / `ILLEGAL_ROLE_KINDS` /
 `TECH_MEMBER_RELATIONS` / `INACTIVE_IGNORED` / `DB_WRITES` / `DETAIL role=<..> count=<n>` / `RESULT: PASS`。
 判定是**大小写敏感**的逐字比较：`staff` 计非法、`STAFF` 计合法；`is_active=0` 的行永不计数。
@@ -227,6 +232,10 @@ RESULT: PASS
 夜报归档（`<date>.txt`）与差异单正文沿用**同一个 token 集**（`reconcile-user-cache-cron.sh` 的
 `TEXT_REPORT`），因此同样逐字含 `PLATFORM_ADMIN=<n>`；工具缺该 token 时按上文降级为
 `PLATFORM_ADMIN=unknown` 并输出 `PLATFORM_ADMIN_MISSING=1`。
+
+自 #3426 起同一 token 集在 `DB_WRITES` 之后追加 4 行关系角色巡检 token：
+`PATROL=<OK|FAIL|ERROR|SKIPPED>`、`PATROL_RC=<n|unknown>`、`ILLEGAL_RELATION_ROLES=<n|unknown>`、
+`TECH_MEMBER_RELATIONS=<n|unknown>`（巡检本身失败/跳过时计数恒为 `unknown`，禁止写成 `0`）。
 
 `--json` 输出 `{"tokens":{…},"rows":[{"iam_sub","email","category","local","iam"}]}`，
 `rows` 按 `iam_sub` 升序，`--limit N` 截断（默认 20；`--limit 0` 全量）。
@@ -314,7 +323,12 @@ bash scripts/install-user-cache-reconcile-timer.sh --uninstall
 |---|---|
 | `BEACONIAM_DB_HOST` / `BEACONIAM_DB_PORT` / `BEACONIAM_DB_USER` / `BEACONIAM_DB_PASSWORD` / `BEACONIAM_DB_NAME` | IAM 权威库（只读连接） |
 | `TUNELOOP_DB_HOST` / `TUNELOOP_DB_PORT` / `TUNELOOP_DB_USER` / `TUNELOOP_DB_PASSWORD` / `TUNELOOP_DB_NAME` | 本地缓存库 |
+| `PATROL_BIN` | 可选覆盖：关系角色巡检脚本路径（缺省 `scripts/check-iam-relation-roles.sh`）。仅在明确知道 IAM 连接前置可用时设置；正常无需配置 |
 | `TZ` | 宿主时区非本地时显式声明 |
+
+`BEACONIAM_DB_HOST` 与 `BEACONIAM_DB_USER` **同时**是关系角色巡检生效的前置（#3426）：两者都未声明
+且未显式指定 `PATROL_BIN` 时，夜报显式输出 `PATROL=SKIPPED` + `PATROL_SKIP_REASON=iam_env_missing`，
+`ILLEGAL_RELATION_ROLES` / `TECH_MEMBER_RELATIONS` 记 `unknown`（不会被读成「巡检干净」）。
 
 unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得**出现
 `PASSWORD`/`SECRET`/`TOKEN` 字面量。
@@ -332,6 +346,10 @@ unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得
 
 | 分支 | 行为 |
 |---|---|
+| `OK` | 关系角色巡检 clean（`--expect-none` **先于**对账执行）：`PATROL=OK` + `PATROL_RC=0` + 两计数 `0`，对账照常，零额外 gh 调用 |
+| `FAIL` | 巡检 rc=1 或任一计数 >0：`PATROL=FAIL` + 实际计数；建/复用 `[Ops] IAM 关系角色巡检异常 <date>`（marker `.<date>.patrol-issue`），**继续**对账（归档不丢）；告警送达失败 → `PATROL_ISSUE_CREATE_FAILED=1` + `RESULT: FAIL` + `exit 2` |
+| `ERROR` | 巡检 rc=2/3（psql 缺失 / IAM 连接失败 / fixture 损坏）或计数 token 缺失（版本漂移）：`PATROL=ERROR` + 计数 `unknown` + `DIFFS=unknown`；建/复用同一巡检告警单，**不执行**对账，`exit 2` |
+| `SKIPPED` | `BEACONIAM_DB_HOST` 与 `BEACONIAM_DB_USER` 均未声明且未显式指定 `PATROL_BIN`：`PATROL=SKIPPED` + `PATROL_SKIP_REASON=iam_env_missing`，计数 `unknown`，继续对账且零 gh 调用 |
 | 无差异（6 类计数全 0） | 只归档，**不建 Issue、不通知**（`GH_CALLS=0`） |
 | 有差异 | 归档 + 建 `[Ops] 用户缓存对账差异 <date>`（标签**仅** `waitForConfirm`，正文含汇总 token + 前 20 条明细 + 人工处置指引）；同日期已存在则复用，不重复建单 |
 | 同日差异单已存在（本地 marker） | `${ARCHIVE_DIR}/.<date>.issue` 纯数字命中 → `ISSUE_SOURCE=local-marker`，**跳过** `gh issue list`（`GH_CALLS=0`）；marker 内容非纯数字视为不存在 |
@@ -360,7 +378,8 @@ unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得
 
 归档位置：`${XDG_STATE_HOME:-$HOME/.local/state}/tuneloop/reconcile/<date>.json` 与 `.txt`
 （**不写仓库**，定时任务不产生 Git 变更）；`LAST_SUMMARY` token 指向当日 `.txt`。
-同一目录还存放当日去重 marker：`.<date>.issue`、`.<date>.failure-issue`、`.<date>.escalated`（见 §8.4）。
+同一目录还存放当日去重 marker：`.<date>.issue`、`.<date>.failure-issue`、`.<date>.escalated`、
+`.<date>.patrol-issue`（见 §8.4）。
 
 `--dry-run` 只打印将执行的动作（`DRY_RUN=1`、`GH_CALLS=0`、`FILES_WRITTEN=0`）：
 
@@ -386,6 +405,8 @@ unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得
     命中即跳过评论并输出 `ESCALATE_SKIPPED=already-escalated`。**只在评论成功后写入**，
     评论失败不写 → 下轮仍会重试（`ESCALATE_FAILED=1` 语义不变）。
   - `.<date>.issue` / `.<date>.failure-issue`：当日已建单号（纯数字）；本地 marker 优先于 `gh issue list` 搜索。
+  - `.<date>.patrol-issue`：当日关系角色巡检告警单号（#3426）。语义与 `.issue` 相同——本地 marker 优先、
+    搜索兜底、**只在建单成功后写入**；巡检 `FAIL` 继续对账，`ERROR` 不执行对账（见 §8.3）。
 - marker 为准：如需同日重新升级，删除 `.<date>.escalated`；自动化不做补偿（避免重复打扰）。
 - `FILES_WRITTEN` 只计归档文件（`<date>.json` + `<date>.txt`）；当日 marker 单独断言，不计入该 token。
 - 人工处置（修复）走 #2624，需 Owner 授权；自动化永远只读，`--apply` 永不进入定时任务。
