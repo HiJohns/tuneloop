@@ -121,7 +121,7 @@
       "actual": "`docs/cases/repair-service.md` 旧陈述「统一使用 `order_id`」命中 0；新口径「`id=<维修单id>`」命中 1（L109，附带「weapp 兼容层别名 / H5 不接受」）；`docs/cases/h5-weapp-differences.md` §2.1 新增 2 行带 `#3399` 来源号的登记行（L64 支付页订单标识键、L65 维修服务单补缴支付明细）。本行为 `evidence_type: static`（非 UI 行）。",
       "expected": "`P3399_DOC_OLD_CLAIM_HITS=0`、`P3399_DOC_NEW_CLAIM=1`、`P3399_DOC_PARITY_ROWS=2`",
       "negative": "只改代码不改文档 → `P3399_DOC_OLD_CLAIM_HITS` 非 `0`、`P3399_DOC_PARITY_ROWS` 变 `0`；改写后仍保留旧句 → 同上",
-      "negative_result": "守卫为文档内容计数：保留旧句（`统一使用 \`order_id\``）→ `P3399_DOC_OLD_CLAIM_HITS` 非 0；漏登 §2.1 或新口径未落文 → `P3399_DOC_PARITY_ROWS`/`P3399_DOC_NEW_CLAIM` 变 0。因判据是文档文本本身，改代码不改文档必然判红。",
+      "negative_result": "守卫为文档内容计数：保留旧句（「统一使用 order_id」原样）→ `P3399_DOC_OLD_CLAIM_HITS` 非 0；漏登 §2.1 或新口径未落文 → `P3399_DOC_PARITY_ROWS`/`P3399_DOC_NEW_CLAIM` 变 0。因判据是文档文本本身，改代码不改文档必然判红。",
       "pass": true
     }
   ]
