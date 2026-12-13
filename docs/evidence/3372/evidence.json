@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "issue": 3372,
+  "build": "1.0.30b41902f5b7",
+  "commit": "30b41902f5b7c0410745230d347cd0a8f733c7b9",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3372.sh r1 > docs/evidence/3372/R1-wrapper.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3372/R1-wrapper.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WRAPPER_BOTTOM_FIRE=1`、`WRAPPER_FAR_NO_FIRE=1`、`WRAPPER_THRESHOLD_DEFAULT=1`、`WRAPPER_THRESHOLD_PROP=1`、`WRAPPER_DEDUPE=1`、`WRAPPER_REF_DOM=1`、`WRAPPER_PROPS_STRIPPED=1`、`WRAPPER_USER_ONSCROLL=1`、`WRAPPER_UNMEASURABLE=1`、`VITEST_EXIT_WRAPPER=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实 render(<ScrollView scrollY …>) + fireEvent.scroll 共 9 个用例：触底(600/600/1200)恰 1 次；远离(0/600/1200) 0 次；距离 60px 且默认阈值 0 次、同位置 lowerThreshold=100 时 1 次；同三元组两次事件 1 次、内容增长后新位置再 1 次；ref.current 为 DIV 且 data-scroll-y=1；容器无 scrolly/enablebacktotop/showscrollbar；调用方 onScroll 1 次且拿到同一事件；scrollHeight=0 时 0 次；vitest 9/9 passed；contract reconcile VERIFY: PASS",
+      "expected": "10 个 token 全为期望值",
+      "negative": "回到「`ScrollView = 'div'`」→ `WRAPPER_BOTTOM_FIRE` 变 0；阈值写成 0 或任意大数 → `WRAPPER_THRESHOLD_DEFAULT` 或 `WRAPPER_THRESHOLD_PROP` 变 0；去掉同位置去重 → `WRAPPER_DEDUPE` 变 0；不转发 ref → `WRAPPER_REF_DOM` 变 0；把 `scrollY` 透传到 DOM → `WRAPPER_PROPS_STRIPPED` 变 0；`scrollHeight=0` 仍回调 → `WRAPPER_UNMEASURABLE` 变 0；vitest 失败 → `VITEST_EXIT_WRAPPER` 非 0",
+      "negative_result": "修前形态由 R3 同轮实证（同一批夹具在 `ScrollView='div'` 下 0 回调 / 0 个 page=2 请求）；本行常驻负例 WRAPPER_FAR_NO_FIRE / WRAPPER_THRESHOLD_DEFAULT / WRAPPER_UNMEASURABLE 均为「必须不回调」的独立断言，非恒真（同文件另一用例在相同夹具下必须回调）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3372.sh r2 > docs/evidence/3372/R2-pages.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3372/R2-pages.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `MYREPAIRS_PAGE2=1`、`MYREPAIRS_EARLY=0`、`STAFFORDERS_PAGE2=1`、`STAFFORDERS_EARLY=0`、`LOSS_PAGE2=1`、`LOSS_EARLY=0`、`LEASES_PAGE2=1`、`LEASES_EARLY=0`、`PAGES_TOTAL=4`、`VITEST_EXIT_PAGES=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 真实渲染四页（/my-repairs 顾客身份、/staff/orders、/instrument-loss-manage、/my-leases），首屏 total 分别 40/40/40/30、每页 20/20/20/10 条；注入触底度量(600/600/1200) 后各自发出 1 个 page=2 请求（/user/repair-services、/warehouse/orders、/instrument-loss、/orders）；未触底度量(0/600/1200) 下四页均 0 个 page=2 请求；vitest 5/5 passed；contract reconcile VERIFY: PASS",
+      "expected": "10 个 token 全为期望值",
+      "negative": "任一页未触底就请求 → 对应 `*_EARLY` 非 0；把 `MyRepairs` 守卫回退成 `!loading`（顾客路径）→ `MYREPAIRS_PAGE2` 变 0；删掉某页的 `onScrollToLower` → 该页 `*_PAGE2` 变 0；四条页面用例合并成「一页代表」→ `PAGES_TOTAL` 小于 4",
+      "negative_result": "负例在每次运行中真实执行（四页各一次未触底渲染 + 滚动事件），取值 0 即「未触底不请求」成立；`MyRepairs` 回退守卫与删除调用点两种改动由 R3（修前形态 0 请求）与页面源码守卫共同证伪",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3372.sh r3 > docs/evidence/3372/R3-prefix.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3372/R3-prefix.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `PREFIX_PAGE2=0`、`PREFIX_DIV_PROP_INERT=1`、`PREFIX_SCROLL_EVENTS=2`、`VITEST_EXIT_PREFIX=0`；末行 `RESULT: PASS`",
+      "actual": "文件级 vi.mock 把 `../../src/taro-shim.js` 的 `ScrollView` 换回字符串 'div'，用与 R2 完全相同的顾客夹具与触底事件 → 0 个 page=2 请求；另一条机制用例 render(createElement('div',{onScrollToLower})) 派发 scroll 后回调 0 次且 `el.onscroll === null`；两条用例各派发 1 次滚动事件（共 2）；vitest 2/2 passed",
+      "expected": "4 个 token 全为期望值",
+      "negative": "mock 未生效（仍走修后组件）→ `PREFIX_PAGE2` 变 1（自证伪失效）；把机制用例写成「只断言 prop 存在」→ `PREFIX_DIV_PROP_INERT` 变 0；滚动事件未真正派发 → `PREFIX_SCROLL_EVENTS` 小于 2",
+      "negative_result": "本行本身就是红绿对照：R2（修后）1 个 page=2 请求 vs R3（修前形态）0 个，同一夹具同一事件，差异只能来自修复；`PREFIX_SCROLL_EVENTS=2` 证明两条用例都真的派发了滚动事件（不是恒绿断言）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3372.sh r4 > docs/evidence/3372/R4-regression.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3372/R4-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `REGRESSION_FILES=4`、`REGRESSION_EXIT=0`、`REGRESSION_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "fix commit 30b4190 上一次 vitest 运行既有 4 个用例（smoke.test.jsx / instrument-loss-2615.test.jsx / home-sort.test.jsx / home-default-category-3080.test.jsx）全绿；fix commit 的改动集合不含这 4 个文件（首页自有 onScroll 300px 判定未被本单改动）",
+      "expected": "3 个 token 全为期望值",
+      "negative": "任一既有用例失败 → `REGRESSION_EXIT` 非 0；为适配本单改动这 4 个文件之一 → `REGRESSION_UNCHANGED` 变 0（验收规则不得随实现一起改）；删掉某个文件 → `REGRESSION_FILES` 小于 4",
+      "negative_result": "`REGRESSION_UNCHANGED` 由 fix commit 的 `git diff --name-only` 逐文件反查得出（命中即打印 `REGRESSION_FILE_MODIFIED=` 并置 0），非恒定值；`REGRESSION_FILES` 按文件存在性计数，删除即失配",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3372.sh r5 > docs/evidence/3372/R5-docs.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3372/R5-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOCS_EXIT=0`、`DIFF_TABLE_3372=1`、`DIFF_DIVERGENCE_3381=1`、`UI_SPEC_SCROLL_LOWER=1`、`FRONTPAGE_STALE_GUIDANCE=0`；末行 `RESULT: PASS`",
+      "actual": "`docs/cases/h5-weapp-differences.md` §2 存在一行同时含 `#3372` + `onScrollToLower` + `lowerThreshold` + `50` + `语义等价`（该行编号 A29——A28 在同族 #3371 已占用，按计划 D13「按当时 HEAD 的下一个空闲号」写入，token 以 Issue 号锚定不受影响）；§4 存在一行含 `scrollX` 与 `#3381`；`docs/spec/ui/ui.md` §2.1a 含 `onScrollToLower` 与 `taro-shim`；`docs/topics/frontpage.md` §7 不再出现「H5 下该 prop 失效」且不再有「不用 onScrollToLower」的旧理由",
+      "expected": "5 个 token 全为期望值",
+      "negative": "只改 ui.md → `DIFF_TABLE_3372` 变 0；C6 不链 Issue（无 `#3381`）→ `DIFF_DIVERGENCE_3381` 变 0；frontpage 保持旧理由（同行出现 `onScrollToLower` 与「失效」或原文「H5 下该 prop 失效」）→ `FRONTPAGE_STALE_GUIDANCE` 非 0",
+      "negative_result": "各 token 由「小节截取 + 同行多关键词」检测器计算：删掉任一文档或任一关键词即失配；检测器曾因 frontpage 未截到正确小节而输出 `MISSING_SECTION` / `FRONTPAGE_STALE_GUIDANCE=99`，证明检测不是恒绿",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3372.sh r6 > docs/evidence/3372/R6-static.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3372/R6-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ESLINT_EXIT=0`、`LINT_NO_UNDEF=0`、`WEAPP_SHIM_ALIAS=0`、`CALLSITE_PAGES_UNCHANGED=3`、`NATIVE_COPY_TOUCHED=0`、`MYREPAIRS_DIFF_1_1=1`；末行 `RESULT: PASS`",
+      "actual": "5 个变更文件经 eslint：0 errors（仅存量 i18n/no-hardcoded-ui-string warning），no-undef 计数 0；`frontend-mobile/config/index.js` 不含 `@tarojs/components` alias（weapp 走原生组件，不经过 shim）；fix commit 的改动集合不含 StaffOrders / InstrumentLossManage / MyLeases 与 `pages-weapp/MyLeases.jsx`；`git diff --numstat` 对 MyRepairs.jsx 恰为 `1 1`（只改触底守卫一行）",
+      "expected": "6 个 token 全为期望值",
+      "negative": "漏 import `forwardRef` / `shouldLoadMore` → `LINT_NO_UNDEF` 大于 0 且 `ESLINT_EXIT` 非 0；把 shim 也 alias 进 weapp 构建 → `WEAPP_SHIM_ALIAS` 变 1；顺手改了 `StaffOrders` / `InstrumentLossManage` / `MyLeases` 之一 → `CALLSITE_PAGES_UNCHANGED` 小于 3；改了 weapp 专属副本 `pages-weapp/MyLeases.jsx` → `NATIVE_COPY_TOUCHED` 变 1；`MyRepairs` 改动超出守卫一行 → `MYREPAIRS_DIFF_1_1` 变 0",
+      "negative_result": "`MYREPAIRS_DIFF_1_1` 由 numstat 精确比对 `1 1`（多改一行即失配）；`CALLSITE_PAGES_UNCHANGED` 逐文件反查 fix commit 改动集（命中即打印 `CALLSITE_PAGE_MODIFIED=`）；`WEAPP_SHIM_ALIAS` 直接 grep weapp 构建配置（命中即 1）",
+      "pass": true
+    }
+  ]
+}
