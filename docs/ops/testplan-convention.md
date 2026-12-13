@@ -74,3 +74,20 @@ python3 scripts/testplan_attach.py --repo <repo> --apply
 - 幂等：已在 open 计划 items 中的跳过；重复执行不重复建单/追加；
 - 单飞与日志沿用守护（`~/.local/state/opencode/wait-confirm/daemon.log`）；
 - 手动 dry-run：`python3 scripts/testplan_attach.py --repo "$PWD"`（`--json` 机器可读）。
+
+## C8 一次性计划原则（Owner 2026-12-13）
+
+> **testplan 是一次性执行容器，不是全生命周期跟踪。** 生命周期始终归各个 Issue
+> （`status:*` / 验收状态机），计划关闭不改变原 Issue 状态。
+
+- **每个 item 必须有 disposition 才能关闭计划**：`PASS` / `FAIL` /
+  `SKIP[external]` / `DEFER`。
+- `DEFER` 必须链接继续跟踪的载体：`blocked_by: #N`（根因/修复单）和/或
+  `retest_plan: #M`（新计划）；**不得无处置丢弃**。
+- 不因 `blocked` / 部分覆盖 / 设备缺失而长期保持计划 open；这些项转由 Issue
+  或新 plan 跟踪。
+- 计划关闭后不复活；后续发布/设备补测用**新的** testplan 覆盖。
+- 本次范例：#3141 关闭，iOS 未覆盖项转入 #3382 `weapp-ios-retest`，地址问题
+  继续由 #3369 / #3371 跟踪。
+- 工具限制：当前 `/testplan result` 只解析 `PASS` / `FAIL` / `SKIP[external]`，
+  不能表达 `DEFER`；此类计划需人工按本原则关闭，或等工具扩展（Follow-up）。
