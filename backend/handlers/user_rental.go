@@ -268,8 +268,18 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 
 	// Count on a session without the bound ORDER BY (aggregate queries must not
 	// carry price bindings).
+	//
+	// #3396: a DB read failure must fail closed. Discarding Count/Find errors makes
+	// the customer see "this store has no instruments" (200 + empty list + total=0),
+	// the same defect class #3222 closed for malformed input. Same wording as the
+	// public list route (backend/handlers/public.go) so one semantic keeps one text.
 	var total int64
-	query.Session(&gorm.Session{}).Count(&total)
+	if err := query.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		log.Printf("[UserInstruments] ERROR: count instruments failed tenant=%s search=%q status=%q page=%d pageSize=%d: %v",
+			tenantID, search, status, page, pageSize, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "统计乐器数量失败"})
+		return
+	}
 
 	if priceOrder != nil {
 		query = query.Clauses(*priceOrder)
@@ -277,7 +287,12 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 
 	offset := (page - 1) * pageSize
 	var instruments []models.Instrument
-	query.Offset(offset).Limit(pageSize).Find(&instruments)
+	if err := query.Offset(offset).Limit(pageSize).Find(&instruments).Error; err != nil {
+		log.Printf("[UserInstruments] ERROR: query instruments failed tenant=%s search=%q status=%q page=%d pageSize=%d: %v",
+			tenantID, search, status, page, pageSize, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询乐器列表失败"})
+		return
+	}
 
 	// Transform results to include pricing calculation
 	type InstrumentResponse struct {

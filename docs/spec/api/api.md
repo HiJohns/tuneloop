@@ -3477,9 +3477,13 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 | `level_id` / `level` 不是合法 UUID | 400 | `40002` | 消息固定「级别筛选参数不合法」；**fail-closed**，禁止静默忽略筛选后返回全量 |
 | `category_id` 不是合法 UUID | 400 | `40002` | 消息固定「分类筛选参数不合法」；**fail-closed**（#3222），禁止退化为 `200 + 空列表 + total=0` |
 | `site_id` 不是合法 UUID | 400 | `40002` | 消息固定「网点筛选参数不合法」；**fail-closed**（#3222），禁止退化为 `200 + 空列表 + total=0` |
+| 列表计数失败（`Count` 查询错误：DB 不可用 / 超时 / 连接中断） | 500 | `50000` | 消息固定「统计乐器数量失败」；**fail-closed**（#3396），禁止退化为 `200 + 空列表 + total=0` |
+| 列表查询失败（`Find` 查询错误：列缺失 / 连接中断 / 超时） | 500 | `50000` | 消息固定「查询乐器列表失败」；**fail-closed**（#3396），禁止退化为 `200 + 空列表 + total=0` |
 | 除上述四个 UUID 参数外的其它参数 | — | — | 不校验：`status` / `sort` / `page` / `pageSize` 保持既有行为 |
 
 > **UUID 规范化（#3222）**：四个 UUID 参数（`level_id` / `level` / `category_id` / `site_id`）一律经 `uuid.Parse` 解析后，用**规范串**（`parsed.String()`）进入 SQL。`{uuid}` 与 `urn:uuid:uuid` 能通过 `uuid.Parse`，但直接入 SQL 会让 PG `uuid` 列报 22P02，并与非法串一样退化为空列表。
+>
+> **DB 错误语义（#3396）**：`Count` / `Find` 的 error **不得丢弃**。任一失败即 `500` + `code=50000` + 固定文案（诊断信息只进服务端日志，含 `tenant_id` 与查询参数）。修前形态（丢弃 error 后继续返回 `200` + 空列表 + `total=0`）会把「数据源故障」伪装成「没有数据」，与 #3222 收口的「参数写错伪装成空列表」同型，禁止回归。
 
 **响应金额口径**: `daily_rent` / `weekly_rent` / `monthly_rent` / `deposit` 均为**读时计算**结果（#3202 口径），不是 `instruments.pricing` 快照；详情页「确认租赁」的金额唯一来源是 §8.12 `POST /api/rental/calculate`（分字段经前端 `formatCents` 展示），页面不得自造「日租 × 天数」公式。
 
