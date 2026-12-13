@@ -276,7 +276,13 @@ emit_r1() { # <out-file>
   # measurement-fixture commit, must predate the optimisation (its db.go has no
   # information_schema probe), and must live in this history.
   measured="$(git rev-parse "${sha}^{commit}" 2>/dev/null || printf '%s' "$sha")"
-  fixture_commit="$(git log -1 --format=%H -- backend/handlers/testperf_3339_test.go 2>/dev/null | head -1)"
+  # Rev 5: the fixture's identity is the commit that *introduced* it, not the
+  # newest commit touching the file. A later repair keeps the measurement
+  # fixture in place while adding a cleanup (Rev 5 restores the run DB after the
+  # DDL-fallback guard), so "last commit touching the file" would drift to the
+  # repair commit and break the cross-check against the cached base tree without
+  # saying anything new about the cache.
+  fixture_commit="$(git log --diff-filter=A --format=%H -- backend/handlers/testperf_3339_test.go 2>/dev/null | tail -1)"
   [ -n "$fixture_commit" ] && [ "$fixture_commit" = "$measured" ] && match=1
   if git cat-file -e "${measured}:backend/handlers/testfixtures/db.go" 2>/dev/null; then
     local schema_hits
