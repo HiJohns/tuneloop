@@ -112,7 +112,8 @@ make weapp-upload-dev VERSION=<归档名> APP_VERSION=1.0.x-dev DESC="dev build"
 - **升级后一次性重新登录**：升级前写入的 11 个未加前缀身份键（`token`、`token_expiry`、`refresh_token`、`login_context`、`login_contexts`、`user_info`、`user_sys_perm`、`user_cus_perm`、`user_cus_perm_ext`、`permission_mapping`、`identity_verify_cache`）在首次启动时被清理并写入 `<ns>:storage_schema=v2` marker；**不迁移**遗留 token（同一份 Storage 无法判定它属于哪个环境，迁移等于把跨环境身份引回来）。
 - **静默启动只接纳 GUEST**：无 token 时的 `POST /api/auth/wx-login` 只允许产生匿名游客身份；非 `role=GUEST` 的令牌一律丢弃并清 `refresh_token`（用户点「我的」时走显式登录/`account-select` 选身份）。
 - 会话降级 `degradeToGuest()` 同批清 `refresh_token`，避免用陈旧 refresh token 静默续签换身份。
-- 非身份数据（购物车/搜索历史等直连 Taro Storage 的键）**不在**命名空间内，升级后不可跨环境复用（一次性影响）。
+- 非身份数据（购物车 `cart`、搜索历史 `search_history` 等）同样经平台 `storage` 导出面读写，因此**也随命名空间隔离**（`pre:` / `prod:` 各自独立，不跨环境复用）；它们**不在**一次性清理列表内——升级前写入的未加前缀旧值不再被读取（一次性不可读），保留在原键中，不迁移、不删除。
+- 直连 Taro Storage 的运行时状态（`tab_params`、router state，见 `components-weapp/BottomNav.jsx`、`pages-weapp/Home.jsx`、`stubs/react-router-dom.js`）不经命名空间；它们是页面间瞬时状态，与身份无关。
 
 ## H5 部署
 

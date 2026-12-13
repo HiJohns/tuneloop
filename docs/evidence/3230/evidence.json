@@ -4,6 +4,11 @@
   "build": "1.0.29c6db084291",
   "commit": "29c6db0842918ee0f076610724956c31ea1d4b3d",
   "dirty": false,
+  "plan_sha256": "d44626387b4ae4b465fe5211f5a5b052df5bbe5f86cc1cc9608ed7e7096bbf9b",
+  "tooling_commit": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
+  "fix_commits": [
+    "29c6db0842918ee0f076610724956c31ea1d4b3d"
+  ],
   "rows": [
     {
       "id": "R1",
