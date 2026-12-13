@@ -6,7 +6,7 @@
 - build: 1.0.774e19453bb9
 - commit: 774e19453bb9a2e3f577551afb82332d030bba67
 - dirty: false
-- gate: FAIL (pre-ready-3389.json @ 20261213-141943)
+- gate: PASS (pre-ready-3389.json @ 20261213-143611)
 - evidence rows: 7/7 PASS
 
 ### Evidence Contract
@@ -48,13 +48,14 @@
 - commit: 774e19453bb9a2e3f577551afb82332d030bba67
 - dirty: false
 - plan_sha256: da0ef75cbc689d7d4515fc81025c2ef5249caa38c95ec618f6bb2dc4b78a668a
-- head: fa00c07dd490fdfe217f614ae3586b85211f2a42
+- head: 26d36343cbbc1568103f1ed99101eb2307198d6b
 
 ### Conclusion
 
 - 结论：`/staff/instrument/:id` 不再停留「加载中...」——路径参数由 H5 路由层 `PathParamRedirect` 归一为唯一 query 形态（`?id=`），缺 id 入口落到既有「乐器不存在」终止态；应用内 query 跳转与 `/staff/instrument/new` 静态段零回退。
 - 风险：weapp 侧只做构建 + 产物探针（D6），真机视觉/手势不在本单；其余 7 条同类路径参数路由由 #3390 承接（D5），未在本单扩面。
 - 未决项：无。后端零改动，无迁移、无新增端点，`docs/spec/ui/ui.md` 路由集合不变（D7）。
+- 全量 gate：`bash scripts/gate.sh` 在干净 worktree 运行，HEAD 失败集是 `origin/develop` 基线的子集（均为既有环境失败，非本单引入）。
 
 ### 契约三向核对
 
