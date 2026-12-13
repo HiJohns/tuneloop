@@ -6,7 +6,7 @@
 - build: 1.0.b1d30e9f565d
 - commit: b1d30e9f565d881265f291104123b9292b53546f
 - dirty: false
-- gate: not recorded (docs/evidence/3376/pre-ready-3376.json absent)
+- gate: PASS (pre-ready-3376.json @ 20261213-125452)
 - evidence rows: 6/6 PASS
 
 ### Evidence Contract
@@ -26,7 +26,7 @@
 - R2: PASS; negative: 缺 `minHeight:0` → `SEARCH_SCROLL_MIN_HEIGHT_0` 与 `SEARCH_NO_MIN_HEIGHT_RED` 失配；历史项被挤出容器（无 testid 命中）→ `SEARCH_LAST_ITEM_IN_SCROLL` 变 0；点击不触发搜索（fetch 探针未命中 `q=泰勒`）→ `SEARCH_LAST_ITEM_CLICK_OK` 变 0；页首输入框被卷进容器 → `SEARCH_HEADER_OUTSIDE` 变 0；vitest 失败 → `SEARCH_VITEST_EXIT` 非 0; observed: self-falsification: guard returns false on the no-overflowY and no-minHeight equivalents (SEARCH_NO_OVERFLOW_RED=1 / SEARCH_NO_MIN_HEIGHT_RED=1); pre-fix tree: spec failed because the scroll container had no contract and no testid
 - R3: PASS; negative: 缺 `overflowY` → `RQUOTE_SCROLL_OVERFLOW_AUTO` 变 0；「确认支付」不在容器内 → `RQUOTE_LAST_ACTION_IN_SCROLL` 变 0；点击不跳支付 → `RQUOTE_LAST_ACTION_CLICK_OK` 变 0；页首被卷进容器 → `RQUOTE_HEADER_OUTSIDE` 变 0；vitest 失败 → `RQUOTE_VITEST_EXIT` 非 0; observed: self-falsification: RQUOTE_NO_OVERFLOW_RED=1 / RQUOTE_NO_MIN_HEIGHT_RED=1 while the real container passes all three axes; pre-fix tree: spec failed (no testid / no style)
 - R4: PASS; negative: 缺 `overflowY` → `RREQ_SCROLL_OVERFLOW_AUTO` 变 0；「去支付」不在容器内 → `RREQ_LAST_ACTION_IN_SCROLL` 变 0；点击不跳报价页 → `RREQ_LAST_ACTION_CLICK_OK` 变 0；页首被卷进容器 → `RREQ_HEADER_OUTSIDE` 变 0；vitest 失败 → `RREQ_VITEST_EXIT` 非 0; observed: self-falsification: RREQ_NO_OVERFLOW_RED=1 / RREQ_NO_MIN_HEIGHT_RED=1 while the real container passes all three axes; pre-fix tree: spec failed (no testid / no style)
-- R5: PASS; negative: fix range 触碰 `pages-weapp/**`（哪怕加同一行 `overflowY`）→ `WEAPP_FILES_CHANGED` 大于 0；直接改 `frontend-mobile/src/pages-weapp/MyLeases.jsx` → `WEAPP_LEASES_UNCHANGED` 变 0；为通过而改写既有用例 → `SMOKE_EXISTING_MODIFIED` 大于 0；用例文件未新增 → `SMOKE_NEW_ADDED` 变 0; observed: negative path: touching frontend-mobile/src/pages-weapp/** would raise WEAPP_FILES_CHANGED above 0 and editing an existing page-smoke case would raise SMOKE_EXISTING_MODIFIED above 0 (both measured 0 here)
+- R5: PASS; negative: fix range 触碰 `frontend-mobile/src/pages-weapp/**`（哪怕加同一行 `overflowY`）→ `WEAPP_FILES_CHANGED` 大于 0；直接改 `frontend-mobile/src/pages-weapp/MyLeases.jsx` → `WEAPP_LEASES_UNCHANGED` 变 0；为通过而改写既有用例 → `SMOKE_EXISTING_MODIFIED` 大于 0；用例文件未新增 → `SMOKE_NEW_ADDED` 变 0; observed: negative path: touching frontend-mobile/src/pages-weapp/** would raise WEAPP_FILES_CHANGED above 0 and editing an existing page-smoke case would raise SMOKE_EXISTING_MODIFIED above 0 (both measured 0 here)
 - R6: PASS; negative: 引入未定义标识符 → `ESLINT_NOUNDEF` 大于 0 且 `ESLINT_EXIT` 非 0；漏 lint 某个改动文件 → `ESLINT_FILES` 小于 4; observed: negative path: an undefined identifier would make no-undef > 0 and exit non-zero, and dropping a file from the lint list would push ESLINT_FILES below 4
 
 ### Matrix n/n
@@ -45,11 +45,7 @@
 - commit: b1d30e9f565d881265f291104123b9292b53546f
 - dirty: false
 - plan_sha256: 6d60e98123ad2851a22fcb48c38ada947f69d3360509b1d88e7ed4db3a3a7cd5
-- head: b1d30e9f565d881265f291104123b9292b53546f
-
-### Conclusion
-
-_Model: add 3-5 lines of conclusion / risk / open items here._
+- head: 4c416004ace7170b4d78519c7a92c2072745704b
 
 ### Conclusion
 
