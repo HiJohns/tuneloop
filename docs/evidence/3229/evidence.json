@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "issue": 3229,
-  "build": "1.0.bb1267b478d2",
-  "commit": "bb1267b478d2e424ac1498f63c081951fdd11e38",
+  "build": "1.0.caec5bb3c877",
+  "commit": "caec5bb3c877908d28516a3b91a915307a819cd9",
   "dirty": false,
+  "tooling_commit": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
   "checks_applied": [
     "light-heavy.md",
     "verification-matrix.md",
@@ -23,7 +24,7 @@
       "actual": "docs/evidence/3229/R1-title-render.txt 末行 RESULT: PASS；合同 token 全部取到期望值：R1_TITLE_EQUALS_SN=1, R1_TITLE_DASH_FALLBACK=1, R1_NAIVE_TITLE_EMPTY=1, R1_RENDER_ERRORS=0, R1_VITEST_EXIT=0, VERIFY_HIT=18, VERIFY_MISS=0, VERIFY_MISMATCH=0, VERIFY_MANUAL=0",
       "expected": "R1_RENDER_ERRORS=0、R1_TITLE_EQUALS_SN=1、R1_TITLE_DASH_FALLBACK=1、R1_NAIVE_TITLE_EMPTY=1、R1_VITEST_EXIT=0",
       "negative": "标题改回 {instrument.name} → R1_TITLE_EQUALS_SN 变 0；漏 - 兜底 → R1_TITLE_DASH_FALLBACK 变 0；NaiveTitle 不为空（断言失效）→ R1_NAIVE_TITLE_EMPTY 变 0",
-      "negative_result": "同夹具下修前形态 NaiveTitle 渲染为空（R1_NAIVE_TITLE_EMPTY=1），且把标题改回 {instrument.name} 时该用例转红（实测 R1_TITLE_EQUALS_SN=0、R1_TITLE_DASH_FALLBACK=0、vitest exit 1），证明断言非恒真",
+      "negative_result": "同夹具下修前形态 NaiveTitle 渲染为空（R1_NAIVE_TITLE_EMPTY=1）；把夹具 B 的 renderDetail(instrumentB.id) 改回 renderDetail()（id 漂移，桩以 inst-2 为键而不命中）时 expectFixtureApplied 转红（实测 expected false to be true、vitest exit 1），证明声明的夹具未执行不再能静默通过；把标题改回 {instrument.name} 时用例同样转红（实测 expected '' to be '32143124153'、vitest exit 1）",
       "pass": true
     },
     {

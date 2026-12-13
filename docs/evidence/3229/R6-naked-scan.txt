@@ -1,4 +1,4 @@
-# build=1.0.bb1267b478d2 # commit=bb1267b478d2e424ac1498f63c081951fdd11e38 # dirty=false
+# build=1.0.caec5bb3c877 # commit=caec5bb3c877908d28516a3b91a915307a819cd9 # dirty=false
 scan[frontend-mobile/src] naked_snapshot=0 2
 scan[frontend-pc/src] naked_snapshot=0 0
 allowlist_rows:
