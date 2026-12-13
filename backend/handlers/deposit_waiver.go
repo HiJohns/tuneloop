@@ -1,11 +1,7 @@
 package handlers
 
 import (
-	"fmt"
 	"net/http"
-	"os"
-	"strconv"
-	"strings"
 
 	"tuneloop-backend/database"
 	"tuneloop-backend/middleware"
@@ -15,96 +11,120 @@ import (
 	"gorm.io/gorm"
 )
 
-// Deposit-free eligibility rules (#1867, revised by #3162):
-//   - verified real-name identity (face_verified)
-//   - second certificate photo approved by staff (id_photo_other_verified);
-//     the certificate type no longer matters (student/teacher retired)
-//   - internal credit score >= DEPOSIT_WAIVER_MIN_CREDIT (default 600)
+// Deposit-free eligibility rules (#3171, Owner 2026-12-07):
+//   - both sides of the national ID card uploaded (id_photo_front/back),
+//   - real-name identity verified by face check (face_verified),
+//   - the second certificate uploaded (id_photo_other) and approved by staff
+//     (id_photo_other_verified).
 //
-// The recommendation letter is retired (#3162) and is no longer a condition.
+// The internal credit score and the student/teacher identity type no longer
+// take part in the decision (#3171 deleted both conditions); they stay in the
+// response as read-only display values only. The recommendation letter is
+// retired (#3162).
 //
 // External credit-score providers are out of scope (docs/spec/features.md keeps
 // the credit model as simulated/internal until an integration is agreed).
-
-const defaultDepositWaiverMinCredit = 600
-
-// depositWaiverMinCredit reads the configurable credit-score threshold.
-func depositWaiverMinCredit() int {
-	if v := os.Getenv("DEPOSIT_WAIVER_MIN_CREDIT"); v != "" {
-		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n >= 0 {
-			return n
-		}
-	}
-	return defaultDepositWaiverMinCredit
-}
 
 // DepositWaiverEligibility describes whether a user may apply for a
 // deposit-free order, with machine-readable reasons for the frontend.
 type DepositWaiverEligibility struct {
 	Eligible             bool     `json:"eligible"`
 	Reasons              []string `json:"reasons"`
+	IdCardReady          bool     `json:"id_card_ready"`
 	IdentityType         *string  `json:"identity_type"`
 	FaceVerified         bool     `json:"face_verified"`
 	IdPhotoOtherVerified bool     `json:"id_photo_other_verified"`
-	CreditScore          int      `json:"credit_score"`
-	MinCreditScore       int      `json:"min_credit_score"`
 }
 
-// EvaluateDepositWaiverEligibility loads the user row and evaluates the
-// #1867 rules. Returns the eligibility descriptor; the user row must exist
-// (callers ensure the local user beforehand).
+// depositWaiverPhotoPresent treats a NULL and an empty string as "not uploaded":
+// an empty string must never pass the gate.
+func depositWaiverPhotoPresent(photo *string) bool {
+	return photo != nil && *photo != ""
+}
+
+// EvaluateDepositWaiverEligibility loads the user row and evaluates the #3171
+// rules. Returns the eligibility descriptor; the user row must exist (callers
+// ensure the local user beforehand).
 func EvaluateDepositWaiverEligibility(db *gorm.DB, userID string) DepositWaiverEligibility {
-	minCredit := depositWaiverMinCredit()
 	result := DepositWaiverEligibility{
-		Eligible:       true,
-		Reasons:        []string{},
-		MinCreditScore: minCredit,
+		Eligible: true,
+		Reasons:  []string{},
 	}
 
 	var user models.User
-	if err := db.Select("face_verified, id_photo_other_type, id_photo_other_verified, credit_score").
+	if err := db.Select("id_photo_front, id_photo_back, face_verified, id_photo_other, id_photo_other_verified, id_photo_other_type").
 		First(&user, "id = ?", userID).Error; err != nil {
 		result.Eligible = false
 		result.Reasons = append(result.Reasons, "user_not_found")
 		return result
 	}
 
-	result.FaceVerified = user.FaceVerified
 	result.IdentityType = user.IdPhotoOtherType
+	result.FaceVerified = user.FaceVerified
 	result.IdPhotoOtherVerified = user.IdPhotoOtherVerified
-	result.CreditScore = user.CreditScore
+	// #3171 D1: 身份证正反面齐全才算实名证件就绪（缺任一面只报一次原因）。
+	result.IdCardReady = depositWaiverPhotoPresent(user.IdPhotoFront) && depositWaiverPhotoPresent(user.IdPhotoBack)
 
+	if !result.IdCardReady {
+		result.Eligible = false
+		result.Reasons = append(result.Reasons, "id_card_photos_missing")
+	}
 	if !user.FaceVerified {
 		result.Eligible = false
 		result.Reasons = append(result.Reasons, "face_not_verified")
 	}
-	// #3162: 第二证件不再区分类型 —— 只需证件已通过审核，不再要求 student/teacher。
-	// #1925: 第二证件必须通过员工审核（自报类型本身从不构成资格）。
+	// #3171: 第二证件不再区分类型，但必须先上传且经员工审核。
+	if !depositWaiverPhotoPresent(user.IdPhotoOther) {
+		result.Eligible = false
+		result.Reasons = append(result.Reasons, "second_doc_missing")
+	}
 	if !user.IdPhotoOtherVerified {
 		result.Eligible = false
 		result.Reasons = append(result.Reasons, "second_doc_not_verified")
 	}
-	if user.CreditScore < minCredit {
-		result.Eligible = false
-		result.Reasons = append(result.Reasons, "credit_below_threshold")
-	}
 	return result
 }
 
+// depositWaiverEligibilityMessage picks the user-facing message for the first
+// failing reason. The full reason list travels separately in data.reasons.
+var depositWaiverEligibilityMessage = []struct {
+	reason  string
+	message string
+}{
+	{"user_not_found", "免押资格校验失败：未找到您的用户资料，请先完善账户信息"},
+	{"id_card_photos_missing", "零押金租赁需先上传身份证正反面照片"},
+	{"face_not_verified", "零押金租赁需先完成实名认证"},
+	{"second_doc_missing", "零押金租赁需先上传第二证件照片"},
+	{"second_doc_not_verified", "零押金租赁需先完成第二证件审核"},
+}
+
+// depositWaiverMessageFor returns the message of the highest-priority reason and
+// whether a message was found.
+func depositWaiverMessageFor(reasons []string) (string, bool) {
+	for _, entry := range depositWaiverEligibilityMessage {
+		for _, reason := range reasons {
+			if reason == entry.reason {
+				return entry.message, true
+			}
+		}
+	}
+	return "", false
+}
+
 // checkDepositWaiverEligibility is the order-creation gate: returns the
-// business code 40301 + message when the user does not qualify (#1867).
-// Callers respond with HTTP 403 and body code 40301.
-func checkDepositWaiverEligibility(db *gorm.DB, userID string) (int, string) {
+// business code 40301 + message + machine-readable reasons when the user does
+// not qualify (#3171). Callers respond with HTTP 403 and body code 40301.
+func checkDepositWaiverEligibility(db *gorm.DB, userID string) (int, string, []string) {
 	e := EvaluateDepositWaiverEligibility(db, userID)
 	if e.Eligible {
-		return 0, ""
+		return 0, "", nil
 	}
-	if len(e.Reasons) == 1 && e.Reasons[0] == "user_not_found" {
-		return 40301, "免押资格校验失败：未找到您的用户资料，请先完善账户信息"
+	msg, ok := depositWaiverMessageFor(e.Reasons)
+	if !ok {
+		// Fail closed: an unmapped reason must never render an empty message.
+		msg = "免押资格校验失败：请先完善证件与实名认证信息"
 	}
-	return 40301, fmt.Sprintf(
-		"免押租赁需完成实名认证与第二证件认证，且信用分不低于 %d",
-		e.MinCreditScore)
+	return 40301, msg, e.Reasons
 }
 
 // GetDepositWaiverEligibility exposes the eligibility state to the frontend
@@ -124,9 +144,8 @@ func GetDepositWaiverEligibility(c *gin.Context) {
 	if err := db.WithContext(database.IdentityCtx(ctx)).Where("iam_sub = ?", iamSub).First(&user).Error; err != nil {
 		// No local profile yet — the onboarding flow must complete first.
 		c.JSON(http.StatusOK, gin.H{"code": 20000, "data": DepositWaiverEligibility{
-			Eligible:       false,
-			Reasons:        []string{"profile_not_ready"},
-			MinCreditScore: depositWaiverMinCredit(),
+			Eligible: false,
+			Reasons:  []string{"profile_not_ready"},
 		}})
 		return
 	}
