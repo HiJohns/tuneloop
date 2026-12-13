@@ -3,14 +3,28 @@
   "overall": "PASS",
   "plan": "docs/evidence/3376/plan.md",
   "plan_sha256": "6d60e98123ad2851a22fcb48c38ada947f69d3360509b1d88e7ed4db3a3a7cd5",
-  "config_sha": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
+  "config_sha": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
   "provenance": {
     "build": "1.0.b1d30e9f565d",
     "commit": "b1d30e9f565d881265f291104123b9292b53546f",
     "dirty": false
   },
+  "decision": {
+    "status": "N/A",
+    "decision_status": null,
+    "formal": null,
+    "accepted_by": null,
+    "level": null,
+    "scope": null,
+    "selector_revision": null,
+    "runner_revision": null,
+    "evidence_id": null,
+    "assurance": null,
+    "combination_assurance": null,
+    "override_sha256": null
+  },
   "summary": "docs/evidence/3376/work-summary.md",
-  "timestamp": "20261213-125452",
+  "timestamp": "20261213-193544",
   "checks": [
     {
       "id": "P1",
@@ -30,7 +44,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -45,7 +59,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=90a2e3e6e1dbbefd0ea5310e966d224d204675a9"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=1fed6fe3ac63fd891e8a4b0ec251b05425361c53"
     },
     {
       "id": "P15",
@@ -81,6 +95,11 @@
       "id": "P22",
       "status": "N/A",
       "detail": "diff does not touch backend/handlers or backend/middleware"
+    },
+    {
+      "id": "P23",
+      "status": "N/A",
+      "detail": "no verification request (legacy evidence)"
     },
     {
       "id": "P5",
