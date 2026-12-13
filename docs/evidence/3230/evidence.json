@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "issue": 3230,
+  "build": "1.0.29c6db084291",
+  "commit": "29c6db0842918ee0f076610724956c31ea1d4b3d",
+  "dirty": false,
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3230.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3230/R1-env-storage.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 `vitest run -t \"R1 \"` 输出 `R1_PRE_TOKEN_KEPT=1`、`R1_PROD_TOKEN_KEPT=1`、`R1_CROSS_ENV_OVERWRITE=1`、`R1_UNPREFIXED_TOKEN_INVISIBLE=1`、`R1_NS_PRE=1`、`R1_NS_PROD=1`、`R1_NS_UNKNOWN=1`、`R1_WEAPP_SCOPED_WIRED=1`、`R1_WEAPP_RAW_STORAGE_CALLS=0`、`R1_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "R1_PRE_TOKEN_KEPT=1; R1_PROD_TOKEN_KEPT=1; R1_CROSS_ENV_OVERWRITE=1; R1_UNPREFIXED_TOKEN_INVISIBLE=1; R1_NS_PRE=1; R1_NS_PROD=1; R1_NS_UNKNOWN=1; R1_WEAPP_SCOPED_WIRED=1; R1_WEAPP_RAW_STORAGE_CALLS=0; R1_VITEST_EXIT=0; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R1_PRE_TOKEN_KEPT=1`、`R1_PROD_TOKEN_KEPT=1`、`R1_CROSS_ENV_OVERWRITE=1`、`R1_UNPREFIXED_TOKEN_INVISIBLE=1`、`R1_NS_PRE=1`、`R1_NS_PROD=1`、`R1_NS_UNKNOWN=1`、`R1_WEAPP_SCOPED_WIRED=1`、`R1_WEAPP_RAW_STORAGE_CALLS=0`、`R1_VITEST_EXIT=0`",
+      "negative": "两环境共用同一命名空间 → `R1_PRE_TOKEN_KEPT` 变 `0`；`index.weapp.js` 仍裸调 Taro storage → `R1_WEAPP_RAW_STORAGE_CALLS` 非 `0`；`prewx` 映射错误 → `R1_NS_PRE` 变 `0`",
+      "negative_result": "R1_CROSS_ENV_OVERWRITE=1（同一命名空间二次写入覆盖第一次，证明「互不覆盖」非恒真）；R1_UNPREFIXED_TOKEN_INVISIBLE=1（遗留裸键不可见）；R1_WEAPP_RAW_STORAGE_CALLS=0（无裸 Taro storage 调用）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3230.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3230/R2-legacy-purge.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`vitest run -t \"R2 \"` 输出 `R2_LEGACY_KEYS_REMOVED=11`、`R2_LEGACY_TOKEN_GONE=1`、`R2_NON_IDENTITY_KEY_KEPT=1`、`R2_MARKER_SET=1`、`R2_SECOND_RUN_NOOP=1`、`R2_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "R2_LEGACY_KEYS_REMOVED=11; R2_LEGACY_TOKEN_GONE=1; R2_NON_IDENTITY_KEY_KEPT=1; R2_MARKER_SET=1; R2_SECOND_RUN_NOOP=1; R2_VITEST_EXIT=0; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R2_LEGACY_KEYS_REMOVED=11`、`R2_LEGACY_TOKEN_GONE=1`、`R2_NON_IDENTITY_KEY_KEPT=1`、`R2_MARKER_SET=1`、`R2_SECOND_RUN_NOOP=1`、`R2_VITEST_EXIT=0`",
+      "negative": "清理列表漏项 → `R2_LEGACY_KEYS_REMOVED` 非 `11`；误删非身份键 → `R2_NON_IDENTITY_KEY_KEPT` 变 `0`；不写 marker → `R2_SECOND_RUN_NOOP` 变 `0`",
+      "negative_result": "R2_NON_IDENTITY_KEY_KEPT=1（search_history 未被误删）；R2_SECOND_RUN_NOOP=1（marker 存在后二次调用 removed=0）；R2_LEGACY_KEYS_REMOVED=11（缺项即非 11）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3230.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3230/R3-silent-guest.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`vitest run -t \"R3 \"` 输出 `R3_GUEST_ADOPTED=1`、`R3_STAFF_REJECTED=1`、`R3_USER_REJECTED=1`、`R3_NO_ROLE_REJECTED=1`、`R3_STAFF_TOKEN_STORED=0`、`R3_REFRESH_CLEARED=1`、`R3_NETWORK_FAIL_SILENT=1`、`R3_LEGACY_ANY_TOKEN_ADOPTED=1`、`R3_INIT_UNGATED_WRITE=0`、`R3_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "R3_GUEST_ADOPTED=1; R3_STAFF_REJECTED=1; R3_USER_REJECTED=1; R3_NO_ROLE_REJECTED=1; R3_STAFF_TOKEN_STORED=0; R3_REFRESH_CLEARED=1; R3_NETWORK_FAIL_SILENT=1; R3_LEGACY_ANY_TOKEN_ADOPTED=1; R3_INIT_UNGATED_WRITE=0; R3_VITEST_EXIT=0; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R3_GUEST_ADOPTED=1`、`R3_STAFF_REJECTED=1`、`R3_USER_REJECTED=1`、`R3_NO_ROLE_REJECTED=1`、`R3_STAFF_TOKEN_STORED=0`、`R3_REFRESH_CLEARED=1`、`R3_NETWORK_FAIL_SILENT=1`、`R3_LEGACY_ANY_TOKEN_ADOPTED=1`、`R3_INIT_UNGATED_WRITE=0`、`R3_VITEST_EXIT=0`",
+      "negative": "旧逻辑（任意令牌都落盘）→ `R3_STAFF_TOKEN_STORED` 变 `1`；漏清 refresh → `R3_REFRESH_CLEARED` 变 `0`；`init.js` 仍直接写盘 → `R3_INIT_UNGATED_WRITE` 变 `1`；异常未静默 → `R3_NETWORK_FAIL_SILENT` 变 `0`",
+      "negative_result": "R3_LEGACY_ANY_TOKEN_ADOPTED=1（旧的「任意令牌都落盘」逻辑在同一 STAFF 响应下仍会落盘，红样本可假）；R3_STAFF_TOKEN_STORED=0；R3_INIT_UNGATED_WRITE=0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3230.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3230/R4-degrade-refresh.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`vitest run -t \"R4 \"` 输出 `R4_REFRESH_REMOVED=1`、`R4_TOKEN_REMOVED=1`、`R4_HOME_RESET=1`、`R4_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "R4_REFRESH_REMOVED=1; R4_TOKEN_REMOVED=1; R4_HOME_RESET=1; R4_VITEST_EXIT=0; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R4_REFRESH_REMOVED=1`、`R4_TOKEN_REMOVED=1`、`R4_HOME_RESET=1`、`R4_VITEST_EXIT=0`",
+      "negative": "漏清 `refresh_token` → `R4_REFRESH_REMOVED` 变 `0`；不重置首页 → `R4_HOME_RESET` 变 `0`",
+      "negative_result": "R4_REFRESH_REMOVED=1（漏清 refresh_token 即为 0）；R4_HOME_RESET=1（未 resetToHome 即为 0）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3230.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3230/R5-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npx eslint` 退出码与 `no-undef` 计数 `R5_ESLINT_EXIT=0`、`R5_ESLINT_NO_UNDEF=0`、`R5_ESLINT_FILES=5`；末行 `RESULT: PASS`",
+      "actual": "R5_ESLINT_EXIT=0; R5_ESLINT_NO_UNDEF=0; R5_ESLINT_FILES=5; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R5_ESLINT_EXIT=0`、`R5_ESLINT_NO_UNDEF=0`、`R5_ESLINT_FILES=5`",
+      "negative": "漏 import → `R5_ESLINT_NO_UNDEF` 非 `0`；少 lint 文件 → `R5_ESLINT_FILES` 非 `5`",
+      "negative_result": "R5_ESLINT_EXIT=0 且 R5_ESLINT_NO_UNDEF=0（漏 import 会命中 no-undef）；R5_ESLINT_FILES=5（少 lint 文件即不等于 5）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3230.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3230/R6-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build:h5` 退出码进 token `R6_H5_BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "R6_H5_BUILD_EXIT=0; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R6_H5_BUILD_EXIT=0`",
+      "negative": "构建失败 → `R6_H5_BUILD_EXIT` 非 `0`",
+      "negative_result": "R6_H5_BUILD_EXIT=0（构建失败即为非 0；init.js/api.js 同属 H5 包）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3230.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3230/R7-weapp-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build:weapp` 退出码 + `dist-weapp/app.js` 存在 `R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_APP_BUNDLE=1`；末行 `RESULT: PASS`",
+      "actual": "R7_WEAPP_BUILD_EXIT=0; R7_WEAPP_APP_BUNDLE=1; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_APP_BUNDLE=1`",
+      "negative": "构建失败 → `R7_WEAPP_BUILD_EXIT` 非 `0`；产物缺 `app.js` → `R7_WEAPP_APP_BUNDLE` 变 `0`",
+      "negative_result": "R7_WEAPP_BUILD_EXIT=0 且 R7_WEAPP_APP_BUNDLE=1（产物缺 app.js 即为 0；命名空间接线破坏构建即非 0）",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3230.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3230/R8-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run smoke` 退出码与 failed 计数 `R8_SMOKE_EXIT=0`、`R8_SMOKE_FAILED=0`；末行 `RESULT: PASS`",
+      "actual": "R8_SMOKE_EXIT=0; R8_SMOKE_FAILED=0; VERIFY_HIT=38; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R8_SMOKE_EXIT=0`、`R8_SMOKE_FAILED=0`",
+      "negative": "既有页面回归 → `R8_SMOKE_EXIT` 非 `0`",
+      "negative_result": "R8_SMOKE_EXIT=0 且 R8_SMOKE_FAILED=0（任一既有页面回归即非 0）；首轮实测 67 files / 350 tests 全绿",
+      "pass": true
+    }
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ]
+}
