@@ -10,6 +10,9 @@
 #                  （本地 marker 优先，搜索兜底）
 #   同类差异未降 → 在既有单追加**恰好 1 条**升级评论（不新建第二单）；当日只升级 1 次
 #   对账失败    → 归档失败原因 + 建 `[Ops] 用户缓存对账失败 <date>`，本脚本 exit 2
+#   巡检 FAIL   → 建 `[Ops] IAM 关系角色巡检异常 <date>`，**继续**对账（数据不丢）
+#   巡检 ERROR  → 同上告警，但**不执行**对账（同一 IAM 连接会一起失败），exit 2
+#   巡检 SKIPPED → IAM 连接前置未声明（PATROL=SKIPPED + token=unknown，绝不冒充 0）
 #   参数/环境缺失 → exit 2 并打印 MISSING_ENV=<name>（禁止静默成功）
 #
 # 凭据（D1/#3254）：运行器自行加载并**导出** $HOME/.config/tuneloop/reconcile.env
@@ -28,6 +31,11 @@ set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RECONCILE_BIN="${RECONCILE_BIN:-$REPO/scripts/reconcile-user-cache.sh}"
 GH_BIN="${GH_BIN:-gh}"
+# #3426：对账前的关系角色巡检（只读，`--expect-none`）。显式指定 PATROL_BIN 是
+# 「已知 IAM 连接前置可用」的唯一旁路信号，缺省仍指向仓库脚本。
+PATROL_BIN_SET=0
+[ -n "${PATROL_BIN:-}" ] && PATROL_BIN_SET=1
+PATROL_BIN="${PATROL_BIN:-$REPO/scripts/check-iam-relation-roles.sh}"
 STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/tuneloop"
 ARCHIVE_DIR="$STATE_ROOT/reconcile"
 ENV_FILE="$HOME/.config/tuneloop/reconcile.env"
@@ -74,6 +82,17 @@ ESCALATE_MARKER="none"
 # #3263：调度报表的 `PLATFORM_ADMIN` 计数与其缺失降级标记（缺省 unknown/未降级）。
 PLATFORM_ADMIN=""
 PLATFORM_ADMIN_MISSING=0
+# #3426：关系角色巡检四态与 token（缺省 unknown = 未判定，**禁止**冒充 0）。
+PATROL="unknown"
+PATROL_RC="unknown"
+PATROL_SKIP_REASON="none"
+PATROL_ERROR_REASON=""
+ILLEGAL_RELATION_ROLES="unknown"
+TECH_MEMBER_RELATIONS="unknown"
+PATROL_ISSUE="none"
+PATROL_ISSUE_SOURCE=""
+PATROL_ISSUE_CREATE_FAILED=0
+FORCE_FAIL=0
 
 # 凭据：运行器自行加载并**导出** env（cron 兜底路径没有 EnvironmentFile）。
 # #3254 D1：`set -a` 让 env 文件里的键进入子进程环境；`set +a` 立即复位，避免后续
@@ -241,6 +260,15 @@ emit_tokens() { # result
   # #3263：报表可见的平台管理员计数（缺失时为 unknown）与降级标记。
   echo "PLATFORM_ADMIN=${PLATFORM_ADMIN:-unknown}"
   echo "PLATFORM_ADMIN_MISSING=$PLATFORM_ADMIN_MISSING"
+  # #3426：巡检四态 + 告警送达状态（FAIL/ERROR 的 token 实际取值，SKIPPED/错误为 unknown）。
+  echo "PATROL=$PATROL"
+  echo "PATROL_RC=$PATROL_RC"
+  echo "PATROL_SKIP_REASON=$PATROL_SKIP_REASON"
+  echo "ILLEGAL_RELATION_ROLES=$ILLEGAL_RELATION_ROLES"
+  echo "TECH_MEMBER_RELATIONS=$TECH_MEMBER_RELATIONS"
+  echo "PATROL_ISSUE=$PATROL_ISSUE"
+  echo "PATROL_ISSUE_SOURCE=${PATROL_ISSUE_SOURCE:-none}"
+  echo "PATROL_ISSUE_CREATE_FAILED=$PATROL_ISSUE_CREATE_FAILED"
   echo "ARCHIVE=$ARCHIVE_JSON"
   echo "LAST_SUMMARY=$LAST_SUMMARY"
   echo "DRY_RUN=$DRY_RUN"
@@ -248,10 +276,166 @@ emit_tokens() { # result
   echo "RESULT: $1"
 }
 
+# #3426 D3：告警送达失败（FORCE_FAIL=1）必须让终态变成 FAIL，不得打印 PASS 后 exit 0。
+# 既有 5 处 `emit_tokens PASS; exit 0` 收敛到这里，FORCE_FAIL=0 时行为与之前完全一致。
+finish() {
+  if [ "$FORCE_FAIL" = "1" ]; then
+    echo "FORCE_FAIL=1"
+    emit_tokens FAIL
+    exit 2
+  fi
+  emit_tokens PASS
+  exit 0
+}
+
+# ------------------- relation-role patrol (#3426)
+# #3257 的巡检是关系角色「写侧口径」的唯一只读判定（`--expect-none`，DB_WRITES=0）。它必须
+# 先于对账执行：脏关系角色既可能是对账差异的成因，也可能完全不出现在对账 token 里。
+# 运行器只调用并解析**已有** token，不复制任何判定逻辑（口径 owner = #3257）。
+PATROL_OUT="$(mktemp "${TMPDIR:-/tmp}/iam-patrol-out.XXXXXX")" || exit 2
+PATROL_ERR="$(mktemp "${TMPDIR:-/tmp}/iam-patrol-err.XXXXXX")" || exit 2
+
+patrol_token() { # token-name -> value（stdout 首个同名 token）
+  sed -n "s/^$1=//p" "$PATROL_OUT" 2>/dev/null | head -n 1 | tr -d '[:space:]'
+}
+
+patrol_is_count() { # value -> 0 仅当纯数字
+  case "$1" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  return 0
+}
+
+# 巡检告警单：`[Ops] IAM 关系角色巡检异常 <date>`（仅 waitForConfirm，不进流水线）。
+# 正文必须逐字带四 token；原始输出里同名 token 行被剔除，避免同一取值在正文重复出现。
+patrol_alert_body() { # status outfile
+  local status="$1" out="$2"
+  {
+    echo "## IAM 关系角色巡检异常（$RECONCILE_DATE）"
+    echo ""
+    echo "巡检状态：$status（只读巡检 \`--expect-none\`；判定口径 owner #3257）"
+    echo ""
+    echo '```'
+    echo "PATROL=$PATROL"
+    echo "PATROL_RC=$PATROL_RC"
+    echo "ILLEGAL_RELATION_ROLES=$ILLEGAL_RELATION_ROLES"
+    echo "TECH_MEMBER_RELATIONS=$TECH_MEMBER_RELATIONS"
+    echo '```'
+    echo ""
+    echo "### 巡检输出（最多 20 行）"
+    echo ""
+    echo '```'
+    {
+      sed -n '1,20p' "$PATROL_OUT" 2>/dev/null
+      sed -n '1,20p' "$PATROL_ERR" 2>/dev/null
+    } | grep -v -E '^(ILLEGAL_RELATION_ROLES|TECH_MEMBER_RELATIONS)=' | head -n 20
+    echo '```'
+    echo ""
+    echo '判定口径与存量迁移见 `docs/ops/user-cache-reconcile.md` §3.3（#3257）。'
+    echo ""
+    echo "本单仅等待人工处置回执（标签 waitForConfirm，无 status:*，不进入流水线）。"
+  } > "$out"
+}
+
+# 当日去重：marker `.<date>.patrol-issue` 优先，搜索兜底，再建单；只在建单成功后写 marker。
+patrol_alert() { # status
+  local status="$1" title body marker num create_out create_rc create_err
+  title="[Ops] IAM 关系角色巡检异常 $RECONCILE_DATE"
+  body="$(mktemp "${TMPDIR:-/tmp}/iam-patrol-body.XXXXXX")" || return 1
+  patrol_alert_body "$status" "$body"
+  if [ "$DRY_RUN" = "1" ]; then
+    echo "DRY_RUN_ACTION=create-issue title=$title"
+    PATROL_ISSUE="would-create"
+    PATROL_ISSUE_SOURCE="create"
+    rm -f "$body"
+    return 0
+  fi
+  marker="$(marker_path patrol-issue)"
+  num="$(read_num_marker "$marker")"
+  if [ -n "$num" ]; then
+    PATROL_ISSUE_SOURCE="local-marker"
+    PATROL_ISSUE="$num"
+  else
+    num="$(find_issue_by_title "$title")" || { GH_LIST_FAILED=1; num=""; }
+    if [ -n "$num" ]; then
+      PATROL_ISSUE_SOURCE="search"
+      PATROL_ISSUE="$num"
+      write_marker patrol-issue "$num" || true
+    else
+      PATROL_ISSUE_SOURCE="create"
+      create_err="$(mktemp "${TMPDIR:-/tmp}/iam-patrol-create-err.XXXXXX")" || { rm -f "$body"; return 1; }
+      create_out="$(gh_call issue create --title "$title" --body-file "$body" --label waitForConfirm 2>"$create_err")"
+      create_rc=$?
+      num="$(issue_number_from "$create_out")"
+      if [ "$create_rc" != "0" ] || [ -z "$num" ]; then
+        # 巡检发现问题但告警没送出 = 本单要防的静默故障：显式记账，不假装已告警。
+        PATROL_ISSUE_CREATE_FAILED=1
+        PATROL_ISSUE="none"
+        echo "PATROL_ISSUE_CREATE_RC=$create_rc"
+        sed -n '1,5p' "$create_err" 2>/dev/null
+      else
+        PATROL_ISSUE="$num"
+        write_marker patrol-issue "$num" || true
+      fi
+      rm -f "$create_err"
+    fi
+  fi
+  rm -f "$body"
+  return 0
+}
+
+# D5：巡检的 IAM 连接前置（HOST/USER）未声明且未显式注入 PATROL_BIN → 显式 SKIPPED。
+# 这不是「按 0 放行」：两个计数 token 恒为 unknown，并逐字出现在运行器输出与归档里。
+if [ "$PATROL_BIN_SET" = "0" ] \
+   && [ -z "${BEACONIAM_DB_HOST:-}" ] && [ -z "${BEACONIAM_DB_USER:-}" ]; then
+  PATROL="SKIPPED"
+  PATROL_SKIP_REASON="iam_env_missing"
+  echo "PATROL=SKIPPED"
+  echo "PATROL_SKIP_REASON=$PATROL_SKIP_REASON"
+else
+  bash "$PATROL_BIN" --expect-none > "$PATROL_OUT" 2> "$PATROL_ERR"
+  PATROL_RC=$?
+  _patrol_illegal="$(patrol_token ILLEGAL_RELATION_ROLES)"
+  _patrol_tech="$(patrol_token TECH_MEMBER_RELATIONS)"
+  if ! patrol_is_count "$_patrol_illegal" || ! patrol_is_count "$_patrol_tech"; then
+    # 版本漂移 / 输出损坏：拿不到计数就不能说「巡检干净」（fail-closed）。
+    PATROL="ERROR"
+    PATROL_ERROR_REASON="token_missing_or_invalid"
+  elif [ "$PATROL_RC" = "0" ] && [ "$_patrol_illegal" = "0" ] && [ "$_patrol_tech" = "0" ]; then
+    PATROL="OK"
+    ILLEGAL_RELATION_ROLES="0"
+    TECH_MEMBER_RELATIONS="0"
+  elif [ "$PATROL_RC" = "0" ] || [ "$PATROL_RC" = "1" ]; then
+    PATROL="FAIL"
+    ILLEGAL_RELATION_ROLES="$_patrol_illegal"
+    TECH_MEMBER_RELATIONS="$_patrol_tech"
+  else
+    PATROL="ERROR"
+  fi
+fi
+
+if [ "$PATROL" = "ERROR" ]; then
+  # 巡检 rc=2/3（psql 缺失 / IAM 连接失败 / fixture 损坏）时对账必然同因失败：
+  # 只发一个告警、不跑对账、非零退出（D4）。
+  DIFFS="unknown"
+  [ -n "$PATROL_ERROR_REASON" ] && echo "PATROL_ERROR_REASON=$PATROL_ERROR_REASON"
+  patrol_alert ERROR
+  emit_tokens FAIL
+  exit 2
+fi
+
+if [ "$PATROL" = "FAIL" ]; then
+  # 关系角色脏数据是对账数据的成因之一，但不阻断归档（D4）；告警送达失败 → FORCE_FAIL。
+  patrol_alert FAIL
+  if [ "$PATROL_ISSUE_CREATE_FAILED" = "1" ]; then
+    FORCE_FAIL=1
+  fi
+fi
+
 # ------------------------------------------------------------------ reconcile
 RAWS_OUT="$(mktemp "${TMPDIR:-/tmp}/reconcile-json.XXXXXX")" || exit 2
 ERR_OUT="$(mktemp "${TMPDIR:-/tmp}/reconcile-err.XXXXXX")" || exit 2
-trap 'rm -f "$RAWS_OUT" "$ERR_OUT" "${GH_CALLS_FILE:-}"' EXIT
+trap 'rm -f "$RAWS_OUT" "$ERR_OUT" "${GH_CALLS_FILE:-}" "${PATROL_OUT:-}" "${PATROL_ERR:-}"' EXIT
 
 "$RECONCILE_BIN" --json --limit 20 > "$RAWS_OUT" 2> "$ERR_OUT"
 RECON_RC=$?
@@ -367,6 +551,11 @@ TEXT_REPORT="$(
     fi
     printf '%s=%s\n' "$t" "$(jq -r --arg k "$t" '.tokens[$k] // ""' "$RAWS_OUT")"
   done
+  # #3426：巡检 token 追加在既有 token 集之后（保持 #3263 的行序断言不变）。
+  printf 'PATROL=%s\n' "$PATROL"
+  printf 'PATROL_RC=%s\n' "$PATROL_RC"
+  printf 'ILLEGAL_RELATION_ROLES=%s\n' "$ILLEGAL_RELATION_ROLES"
+  printf 'TECH_MEMBER_RELATIONS=%s\n' "$TECH_MEMBER_RELATIONS"
 )"
 
 if [ "$DIFFS" = "0" ]; then
@@ -375,12 +564,10 @@ if [ "$DIFFS" = "0" ]; then
     echo "DRY_RUN_ACTION=archive-only"
     ARCHIVE_JSON="(dry-run)"
     ARCHIVE_TEXT="(dry-run)"
-    emit_tokens PASS
-    exit 0
+    finish
   fi
   write_archive "$(jq -c . "$RAWS_OUT")" "$TEXT_REPORT" || { echo "RESULT: FAIL (cannot write archive)"; exit 2; }
-  emit_tokens PASS
-  exit 0
+  finish
 fi
 
 # ------------------------------------------------------------------ 有差异分支
@@ -417,8 +604,7 @@ if [ "$DRY_RUN" = "1" ]; then
   rm -f "$BODY_FILE"
   ARCHIVE_JSON="(dry-run)"
   ARCHIVE_TEXT="(dry-run)"
-  emit_tokens PASS
-  exit 0
+  finish
 fi
 
 # 归档先行：无论告警是否送达，对账报告都必须落盘（次日比较基准依赖它）。
@@ -501,8 +687,7 @@ if [ -n "$ESCALATE_REASON" ]; then
     ESCALATED=0
     ESCALATE_COMMENTS=0
     echo "ESCALATE_SKIPPED=$ESCALATE_SKIPPED"
-    emit_tokens PASS
-    exit 0
+    finish
   fi
   ESCALATE_FILE="$(mktemp "${TMPDIR:-/tmp}/reconcile-escalate.XXXXXX")" || exit 2
   ESCALATE_ERR="$(mktemp "${TMPDIR:-/tmp}/reconcile-escalate-err.XXXXXX")" || exit 2
@@ -556,5 +741,4 @@ if [ "$ESCALATE_FAILED" = "1" ]; then
   exit 2
 fi
 
-emit_tokens PASS
-exit 0
+finish
