@@ -1,30 +1,16 @@
 {
   "issue": 3396,
   "overall": "PASS",
-  "plan": "/home/coder/wt/tuneloop/wt-3396/tmp/pre-ready-3396.cY1fdI/plan.md",
+  "plan": "/tmp/opencode/tuneloop/wt-3396/tmp/pre-ready-3396.JJhSPv/plan.md",
   "plan_sha256": "6c1d31f231dd9777ea721e5f6469f03a37c81ed07c5777d21f7ebc83bcdf3f1f",
-  "config_sha": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
+  "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
   "provenance": {
-    "build": "1.0.7f545e9ce387",
-    "commit": "7f545e9ce3879fb01dc09aa070e8773eb8a74be4",
+    "build": "1.0.0b7887697a9f",
+    "commit": "0b7887697a9fe77b9624f5d89fa07771e422d04d",
     "dirty": false
   },
-  "decision": {
-    "status": "N/A",
-    "decision_status": null,
-    "formal": null,
-    "accepted_by": null,
-    "level": null,
-    "scope": null,
-    "selector_revision": null,
-    "runner_revision": null,
-    "evidence_id": null,
-    "assurance": null,
-    "combination_assurance": null,
-    "override_sha256": null
-  },
-  "summary": "tmp/work-summary-3396.md",
-  "timestamp": "20261213-193317",
+  "summary": "tmp/fix-summary-3396.md",
+  "timestamp": "20261214-075437",
   "checks": [
     {
       "id": "P1",
@@ -44,7 +30,7 @@
     {
       "id": "P4",
       "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "detail": "all 2 affected command(s) passed"
     },
     {
       "id": "P12",
@@ -59,7 +45,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=1fed6fe3ac63fd891e8a4b0ec251b05425361c53"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=984e1977ac4af8b53eadb60700269cbf652014d3"
     },
     {
       "id": "P15",
@@ -78,8 +64,8 @@
     },
     {
       "id": "P19",
-      "status": "PASS",
-      "detail": "claim-time base eebc6d2 is an ancestor of HEAD"
+      "status": "WARN",
+      "detail": "claim-base marker missing (legacy); base alignment unverified"
     },
     {
       "id": "P20",
@@ -94,17 +80,12 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=eebc6d228b7aee9fb63f20acdc2c844795ace586 trunk=origin/develop"
-    },
-    {
-      "id": "P23",
-      "status": "N/A",
-      "detail": "no verification request (legacy evidence)"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
     },
     {
       "id": "P5",
-      "status": "WARN",
-      "detail": "baseline gate also failed (rc=127); no parseable baseline failures, cannot prove subset; clean worktree missing dependencies? pass --full-gate-setup CMD; tail: [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-4c4534bb wait_ms=304580 bash: scripts/gate.sh: No such file or directory [heavy-lock] released scope=host slot=0 rc=127 at_ms=1797136594606 hold_ms=122 "
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=cache command-source=gate.sh"
     },
     {
       "id": "P6",
@@ -134,7 +115,7 @@
     {
       "id": "P11",
       "status": "PASS",
-      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /home/coder/wt/tuneloop/wt-3396; worktree guard: PASS isolated worktree=/home/coder/wt/tuneloop/wt-3396"
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3396; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3396"
     },
     {
       "id": "P13",
