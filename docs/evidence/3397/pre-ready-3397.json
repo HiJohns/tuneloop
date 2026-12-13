@@ -1,0 +1,145 @@
+{
+  "issue": 3397,
+  "overall": "FAIL",
+  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3397/tmp/pre-ready-3397.kYdMqa/plan.md",
+  "plan_sha256": "3b6d7e7b44374d9afa6944e634508dede3341c235f3971652506f3ef66d6cc9f",
+  "config_sha": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
+  "provenance": {
+    "build": "1.0.4d7cd843af61",
+    "commit": "4d7cd843af6102e9afa1107ca91c7a9ab445b7cb",
+    "dirty": false
+  },
+  "decision": {
+    "status": "N/A",
+    "decision_status": null,
+    "formal": null,
+    "accepted_by": null,
+    "level": null,
+    "scope": null,
+    "selector_revision": null,
+    "runner_revision": null,
+    "evidence_id": null,
+    "assurance": null,
+    "combination_assurance": null,
+    "override_sha256": null
+  },
+  "summary": "tmp/work-summary-3397-draft.md",
+  "timestamp": "20261213-190545",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "FAIL",
+      "detail": "Work Summary does not cover the matrix:; row has no status cell: R1 报价与支付页上限逐值相等（物流费不计入）; row has no status cell: R2 比例解析与支付页同链（旧策略 → 兜底 0.3）; row has no status cell: R3 pay_ratio=0 语义统一为禁止抵扣; row has no status cell: R4 API 文档唯一算式同步; row has no status cell: R5 编译 + 定向契约/回归测试 + 单一解析调用点; row has no status cell: R6 pre-ready 门禁（静态 + 证据 + 门径）"
+    },
+    {
+      "id": "P3",
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: render-report.sh"
+    },
+    {
+      "id": "P4",
+      "status": "WARN",
+      "detail": "no --affected-cmd supplied; affected-package tests were not run"
+    },
+    {
+      "id": "P12",
+      "status": "FAIL",
+      "detail": "R6: artifact not found: docs/evidence/3397/pre-ready-3397.json"
+    },
+    {
+      "id": "P14",
+      "status": "FAIL",
+      "detail": "artifact missing: docs/evidence/3397/pre-ready-3397.json"
+    },
+    {
+      "id": "P18",
+      "status": "WARN",
+      "detail": "tooling_commit missing (legacy bundle); config_sha=1fed6fe3ac63fd891e8a4b0ec251b05425361c53"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base aa15207 is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "PASS",
+      "detail": "no local full-suite trace in the evidence artifacts"
+    },
+    {
+      "id": "P21",
+      "status": "PASS",
+      "detail": "checks_applied lists known modules including the required baseline"
+    },
+    {
+      "id": "P22",
+      "status": "PASS",
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=aa1520716d2f69cc629fc0b3c53eff4573bb64da trunk=origin/develop"
+    },
+    {
+      "id": "P23",
+      "status": "N/A",
+      "detail": "no verification request (legacy evidence)"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22/P23 static checks failed (static checks run first); source=none scope_head=none scope_baseline=none level=none"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "FAIL",
+      "detail": "contract-affecting change requires '### 契约三向核对' (Plan/API, docs, handler/frontend)"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3397; worktree guard: PASS isolated worktree=/home/coder/opencode-worktrees/tuneloop/wt-3397"
+    },
+    {
+      "id": "P13",
+      "status": "FAIL",
+      "detail": "artifacts not on origin/issue-3397: docs/evidence/3397/pre-ready-3397.json"
+    }
+  ]
+}
