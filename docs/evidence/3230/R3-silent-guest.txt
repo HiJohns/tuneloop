@@ -1,0 +1,22 @@
+# build=1.0.29c6db084291 # commit=29c6db0842918ee0f076610724956c31ea1d4b3d # dirty=false
+fix_commit=29c6db0842918ee0f076610724956c31ea1d4b3d
+node=v22.23.5
+   ✓ scripts/page-smoke/session-isolation-3230.test.jsx > R3 silent guest gate > adopts GUEST only and never stores a staff/customer token
+   Test Files  1 passed (1)
+        Tests  1 passed | 3 skipped (4)
+R3_GUEST_ADOPTED=1
+R3_STAFF_REJECTED=1
+R3_USER_REJECTED=1
+R3_NO_ROLE_REJECTED=1
+R3_STAFF_TOKEN_STORED=0
+R3_REFRESH_CLEARED=1
+R3_NETWORK_FAIL_SILENT=1
+R3_LEGACY_ANY_TOKEN_ADOPTED=1
+R3_INIT_UNGATED_WRITE=0
+R3_VITEST_EXIT=0
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

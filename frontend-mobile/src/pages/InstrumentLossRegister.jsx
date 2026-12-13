@@ -141,7 +141,8 @@ export default function InstrumentLossRegister() {
         </View>
       )}
 
-      <ScrollView scrollY style={{ flex: 1, minHeight: 0 }}>
+      <ScrollView data-testid="loss-register-scroll" scrollY
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <View style={{ padding: '12px 16px 96px', boxSizing: 'border-box' }}>
           <View style={cardStyle}>
             <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#18181B' }}>选择乐器</Text>

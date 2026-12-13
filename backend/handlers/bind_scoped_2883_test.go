@@ -70,8 +70,12 @@ func bindScoped2883Instrument(t *testing.T, fx bind2879FixtureData) string {
 	instrumentID := uuid.NewString()
 	siteUUID, err := uuid.Parse(fx.siteID)
 	require.NoError(t, err)
+	// #3241 D9: by-ID writes are gated by the instrument visibility predicate.
+	// The actor is a site-domain ADMIN (tid != oid) whose site_members row is
+	// absent, so its visible set is the org; the fixture row must carry that org.
+	// The asserted binding failure (400 / 40002) is unchanged.
 	require.NoError(t, db.Create(&models.Instrument{
-		ID: instrumentID, TenantID: fx.tenantID, SN: "SN2883" + uuid.NewString()[:6],
+		ID: instrumentID, TenantID: fx.tenantID, OrgID: &fx.orgID, SN: "SN2883" + uuid.NewString()[:6],
 		CurrentSiteID: &siteUUID, StockStatus: "in_stock", RepairStatus: "repair_in_progress",
 	}).Error)
 	return instrumentID

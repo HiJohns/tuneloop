@@ -30,6 +30,9 @@ func setupTPFixture(t *testing.T) tpFixture {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
+	// #3356：技师档案链路（Create/SetStatus）先读后写 IAM 功能角色，必须有一个
+	// 可达的 IAM；本夹具用进程内 stub，不依赖节点的 ambient IAM。
+	testfixtures.StartFakeIAM(t)
 	tenantID := uuid.New().String()
 	siteID := uuid.New().String()
 	techID := uuid.New().String()
@@ -53,6 +56,13 @@ func setupTPFixture(t *testing.T) tpFixture {
 	return tpFixture{tenantID: tenantID, siteID: siteID, techID: techID, adminSub: adminSub, router: r}
 }
 
+// tpCallerToken 是技师档案用例的调用者 token（#3356 D3）。
+//
+// 生产链路的 `AssignFunctionalRolesWithToken` / `RemoveFunctionalRoleWithToken`
+// 在 caller token 为空时**零 HTTP 直接报错**（fail-closed 语义保持不变），因此夹具
+// 必须像真实请求一样带上 `Authorization: Bearer …`；这里只补请求形状，不改用例断言。
+const tpCallerToken = "test-user-token"
+
 func tpDo(t *testing.T, f tpFixture, method, path string, body interface{}, actor testutil.TestActor) (int, map[string]interface{}) {
 	t.Helper()
 	var raw []byte
@@ -63,6 +73,7 @@ func tpDo(t *testing.T, f tpFixture, method, path string, body interface{}, acto
 	}
 	req := httptest.NewRequest(method, path, bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+tpCallerToken)
 	w := httptest.NewRecorder()
 	ctx := actor.InjectContext(req.Context())
 	f.router.ServeHTTP(w, req.WithContext(ctx))

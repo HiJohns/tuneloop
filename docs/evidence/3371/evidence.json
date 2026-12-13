@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3371,
+  "build": "1.0.1485b1c5e7c2",
+  "commit": "1485b1c5e7c28946f43226c0f6db5d3ab23afd01",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3371.sh r1 > docs/evidence/3371/R1-batch-clearance.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3371/R1-batch-clearance.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 BATCH_FLOOR_CLEARANCE=144、BATCH_MEASURED_CLEARANCE=216、BATCH_CLEARANCE_EXCEEDS_BAR=1、BATCH_ZERO_MEASURE_KEEPS_FLOOR=1、BATCH_SPACER_LAST_IN_SCROLL=1、BATCH_BAR_OUTSIDE_SCROLL=1、BATCH_BAR_OVERLAY_SPEC=1、BATCH_NEW_ADDR_ENTRY=1、BATCH_FORM_FIELDS_IN_SCROLL=1、BATCH_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "jsdom 渲染顾客态 /checkout（无 id → BatchCheckout；/user/addresses 回 1 条默认地址 → 先出地址列表）：[data-testid=\"checkout-batch-scroll\"] 的最后一个子节点是 [data-testid=\"checkout-batch-bottom-spacer\"]，spacer 高度依次 144（无 selector query）/ 216（注入 #checkout-batch-bar=200）/ 144（注入 0）；点「+ 使用新地址」后「详细地址」「邮编」两个输入均为该滚动容器的后代；底栏 closest 判定为 null（在容器外）且 inline position=absolute、zIndex=50；vitest -t 'bottom-bar-3371: batch' → Test Files 1 passed / Tests 5 passed",
+      "expected": "10 个 token 全为期望值",
+      "negative": "留白写死常量 → BATCH_MEASURED_CLEARANCE 变 0；spacer 不在滚动容器末尾 → BATCH_SPACER_LAST_IN_SCROLL 变 0；实测 0 时低于下限 → BATCH_ZERO_MEASURE_KEEPS_FLOOR 变 0；底栏改流内/去掉 zIndex → BATCH_BAR_OVERLAY_SPEC 变 0；+ 使用新地址 失效 → BATCH_NEW_ADDR_ENTRY 变 0；字段不在滚动容器内 → BATCH_FORM_FIELDS_IN_SCROLL 变 0；vitest 失败 → BATCH_VITEST_EXIT 非 0",
+      "negative_result": "实测红（fix commit 前、未改产品代码运行同一用例）：Tests 9 failed | 1 passed，BATCH_FLOOR_CLEARANCE / BATCH_MEASURED_CLEARANCE / BATCH_CLEARANCE_EXCEEDS_BAR / BATCH_ZERO_MEASURE_KEEPS_FLOOR / BATCH_SPACER_LAST_IN_SCROLL / BATCH_BAR_OUTSIDE_SCROLL / BATCH_BAR_OVERLAY_SPEC 全部缺席，BATCH_FORM_FIELDS_IN_SCROLL=0（没有 data-testid 锚点）；仅 BATCH_NEW_ADDR_ENTRY=1（jsdom 无遮挡层，证明该 token 单独不足以判题，必须配合 spacer/字段归属）；日志 tmp/red-green-3371.log（本地复核物，不入证据）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3371.sh r2 > docs/evidence/3371/R2-single-clearance.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3371/R2-single-clearance.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 SINGLE_FLOOR_CLEARANCE=176、SINGLE_MEASURED_CLEARANCE=216、SINGLE_CLEARANCE_EXCEEDS_BAR=1、SINGLE_ZERO_MEASURE_KEEPS_FLOOR=1、SINGLE_ROOT_PADDING_APPLIED=1、SINGLE_FORM_FIELDS=1、SINGLE_BAR_FIXED_SPEC=1、SINGLE_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "jsdom 渲染顾客态 /checkout?id=inst-1（SingleCheckout）：根容器 [data-testid=\"checkout-single-root\"] 的 paddingBottom 依次 176px（无 selector query）/ 216px（注入 #checkout-single-bar=200）/ 176px（注入 0）；点「+ 使用新地址」后「详细地址」「邮编」在场；底栏 inline position=fixed 且 bottom=0px；vitest -t 'bottom-bar-3371: single' → Test Files 1 passed / Tests 5 passed",
+      "expected": "8 个 token 全为期望值",
+      "negative": "根容器仍 176 → SINGLE_MEASURED_CLEARANCE 变 0；测量无守卫（stub 无 API）→ SINGLE_VITEST_EXIT 非 0；表单字段缺失 → SINGLE_FORM_FIELDS 变 0；底栏改 static → SINGLE_BAR_FIXED_SPEC 变 0",
+      "negative_result": "实测红（同一次运行）：单件 5 条中 4 条失败——根容器无 data-testid、paddingBottom 恒 176，SINGLE_MEASURED_CLEARANCE / SINGLE_CLEARANCE_EXCEEDS_BAR / SINGLE_BAR_FIXED_SPEC 缺席；仅 SINGLE_FORM_FIELDS=1（字段本就存在，缺陷是**不可达**，故该 token 不单独判题）；日志 tmp/red-green-3371.log",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3371.sh r3 > docs/evidence/3371/R3-lint-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3371/R3-lint-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 ESLINT_EXIT=0、ESLINT_NOUNDEF=0、CHECKOUT_REGRESSION_FILES=6、CHECKOUT_REGRESSION_EXIT=0、CHECKOUT_REGRESSION_UNCHANGED=1、H5_COPY_UNTOUCHED=1；末行 RESULT: PASS",
+      "actual": "npx eslint src/pages-weapp/Checkout.jsx src/utils/scrollLayout.js 退出 0，no-undef 命中 0（3 条 i18n/no-hardcoded-ui-string warning 位于未改动的员工阻断视图行，非 error）；既有 6 个 checkout 用例一次跑完 Test Files 6 passed (6) / Tests 26 passed (26)；fix range（git merge-base origin/develop HEAD ⇒ HEAD 1485b1c）对这 6 个用例的 M/D/R 计数 0，且 frontend-mobile/src/pages/Checkout.jsx 不在 fix range（H5 副本零改动）",
+      "expected": "6 个 token 全为期望值",
+      "negative": "引入未定义标识符 → ESLINT_NOUNDEF 大于 0；既有用例红 → CHECKOUT_REGRESSION_EXIT 非 0；改写既有用例 → CHECKOUT_REGRESSION_UNCHANGED 变 0；改 H5 副本 → H5_COPY_UNTOUCHED 变 0",
+      "negative_result": "既有 6 个用例全部原样保留（fix range 零 M/D/R）且 26/26 通过；H5 副本不在 fix range；未翻转任何既有断言——计划 §0 第 19 条已核对这 6 个文件对 paddingBottom / position / spacer 修前 0 命中",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3371.sh r4 > docs/evidence/3371/R4-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3371/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 DOCS_EXIT=0、DOC_UI_CLEARANCE_SPEC=1、DOC_UI_MEASURED_FORMULA=1、DOC_H5WEAPP_3371=1；末行 RESULT: PASS",
+      "actual": "docs/spec/ui/ui.md §2.22 新增段同时含 #3371 / 实测 / 底部留白 / 176 / 144，且公式含 max( 、+ 16 与「下限」；docs/cases/h5-weapp-differences.md §2 新增 A28 行，含 #3371 / 实测 / 底栏，并声明两端用户可见结果须等价",
+      "expected": "4 个 token 全为期望值",
+      "negative": "未写规格 → DOC_UI_CLEARANCE_SPEC 变 0；公式缺 +16 或下限 → DOC_UI_MEASURED_FORMULA 变 0；差异未登记 → DOC_H5WEAPP_3371 变 0",
+      "negative_result": "文档断言可证伪：开工基线第 10 条实测 ui.md 与 h5-weapp-differences.md 对 #3371 均 0 命中，故 DOC_UI_CLEARANCE_SPEC / DOC_UI_MEASURED_FORMULA / DOC_H5WEAPP_3371 修前均为 0",
+      "pass": true
+    }
+  ]
+}

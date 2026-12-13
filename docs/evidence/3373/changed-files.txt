@@ -1,0 +1,7 @@
+docs/cases/h5-weapp-differences.md
+docs/evidence/3373/plan.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/cart-profile-scroll-3373.test.jsx
+frontend-mobile/src/pages/Cart.jsx
+frontend-mobile/src/pages/Profile.jsx
+scripts/verify-3373.sh

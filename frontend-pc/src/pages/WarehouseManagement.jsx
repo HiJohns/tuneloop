@@ -725,28 +725,27 @@ export default function WarehouseManagement() {
                   <Descriptions.Item label="客户">{scanOrder.user_name || '-'}</Descriptions.Item>
                 </Descriptions>
                 <Space className="mt-3">
+                  {/* #2667：#3267 起 delivery 契约只含 delivered_at + photos
+                      （backend/handlers/warehouse.go），SN 与「确认收货」无关 →
+                      不再以 SN 作为该动作的前置，避免缺 SN 的 shipped 单出现恒灰按钮死端。 */}
                   {scanOrder.status === 'shipped' && (
-                    <Tooltip title={hasSn ? '' : '缺少乐器序列号，请在列表行手动确认'}>
-                      <Button
-                        type="primary"
-                        disabled={!hasSn}
-                        onClick={() => {
-                          openAcceptance({
-                            order: scanOrder,
-                            mode: 'delivery',
-                            decision: 'pass',
-                            instrumentSn: scanSn,
-                            closeScanOnSuccess: true,
-                          });
-                        }}
-                      >
-                        确认收货
-                      </Button>
-                    </Tooltip>
+                    <Button
+                      type="primary"
+                      onClick={() => {
+                        openAcceptance({
+                          order: scanOrder,
+                          mode: 'delivery',
+                          decision: 'pass',
+                          closeScanOnSuccess: true,
+                        });
+                      }}
+                    >
+                      确认收货
+                    </Button>
                   )}
                   {scanOrder.status === 'returning' && (
                     <>
-                      <Tooltip title={hasSn ? '' : '缺少乐器序列号，请在列表行手动确认'}>
+                      <Tooltip title={hasSn ? '' : '缺少乐器序列号，请在列表行补录后验收'}>
                         <Button
                           type="primary"
                           disabled={!hasSn}
@@ -755,7 +754,7 @@ export default function WarehouseManagement() {
                           通过
                         </Button>
                       </Tooltip>
-                      <Tooltip title={hasSn ? '' : '缺少乐器序列号，请在列表行手动确认'}>
+                      <Tooltip title={hasSn ? '' : '缺少乐器序列号，请在列表行补录后验收'}>
                         <Button
                           danger
                           disabled={!hasSn}

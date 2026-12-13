@@ -2367,6 +2367,8 @@ POST /api/confirmation-sessions/:id/reject
 
 **权限**: `instrument:update`（main.go:371）
 
+**数据范围**: 编辑按**乐器可见范围**判定（#3241），与列表同一谓词：网点域员工（`business_role` = `site_admin` / `site_member`）只能改**本网点**（含其全部 `site_members` 网点）的乐器；商户管理员（`merchant_admin`）限**本商户子树**；`system_admin` / `platform_staff` 不限。目标乐器存在但不在可见范围内 → `403 / 40300` 且零写入；跨租户目标仍返回 `404 / 40401`（不泄露其他租户存在性）。
+
 **请求体**（`UpdateInstrumentRequest`，partial update）：**指针字段区分「未传（nil，不更新）」与「显式清空（空串/0，需谨慎）」**。字段同 `POST` 减去 `category_id` 必填约束。`pricing` / `base_daily_rate` / `total_price` / `deposit` 的处理：
 - `pricing`：传入即**无条件覆盖**整个 JSONB（instrument.go:671-674）——必须携带完整 pricing 对象，仅改部分键会导致其余键丢失。**写入权威位置即删除 `pricing_overrides` 的同名键**（与 §5.6.2「显式设置优先」同口径，#3198）：本次提交的 `pricing` 键在权威侧生效，历史同名 override 必须清除，否则读路径 override 优先会让「接口 200 + 已改」与「生效值不变」并存；未提及的 override 键（如 `deposit_reduced`、`shipping_fee`、历史未知键）**全部保留**。
 - `base_daily_rate` / `total_price`：传入且 `> 0` 时按 **元** `ToCentsPtr` 转分更新（instrument.go:677-681）。`base_daily_rate > 0` 在写列的同时**删除 `pricing_overrides.daily_rent`**（键映射 `base_daily_rate` → `daily_rent`，#3198）；`total_price` 无对应的 override 键，不参与清理。
@@ -2386,6 +2388,7 @@ POST /api/confirmation-sessions/:id/reject
 { "code": 50001, "message": "instrument is missing tenant_id" }
 { "code": 50000, "message": "failed to update instrument: ..." }
 { "code": 50000, "message": "pricing_overrides 内容损坏，无法清理同名键（拒绝静默覆盖）" }
+{ "code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围" }
 ```
 
 > `pricing_overrides` 内容损坏（非合法 JSON 对象）且本次请求写入了价格键时，端点返回 `500 / 50000` 且**零写入**（fail-closed，#3198）：既不静默跳过清理（会复现「200 但生效值不变」），也不静默重建为空对象（会丢数据）。解析细节只写服务端日志，不出现在响应文案里（`scripts/scan-ascii-messages.sh` 表达式闸口径：用户可见文案不直出上游原文）。
@@ -2690,7 +2693,7 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `DELETE /api/instruments/:id`
 
-**说明**: 删除单个乐器。乐器有关联订单或正在使用时拒绝删除。
+**说明**: 删除单个乐器。乐器有关联订单或正在使用时拒绝删除。删除按**乐器可见范围**判定（#3241）：网点域员工限本网点（含其全部 `site_members` 网点）、商户管理员限本商户子树；目标存在但不在范围内 → `403 / 40300` 且零写库；跨租户目标仍是 `404 / 40400`。
 
 **响应（成功）**:
 ```json
@@ -2701,6 +2704,7 @@ POST /api/confirmation-sessions/:id/reject
 
 | code | message | 前端显示 |
 |------|---------|---------|
+| 40300 | `无权操作该乐器：超出当前账号的数据范围`（中文，前端 L2 原样透传） | 无权操作该乐器：超出当前账号的数据范围 |
 | 40400 | `instrument not found` | 乐器不存在 |
 | 40900 | `instrument in use` | 乐器正在使用中，无法删除 |
 | 40901 | `instrument has linked orders` | 乐器存在关联订单（历史交易），无法删除 |
@@ -2712,7 +2716,7 @@ POST /api/confirmation-sessions/:id/reject
 
 **接口**: `DELETE /api/instruments/batch`
 
-**说明**: 批量删除乐器，部分成功语义——逐个 ID 独立校验。
+**说明**: 批量删除乐器，部分成功语义——逐个 ID 独立校验。每个 ID 的可见范围判定与单条删除一致（#3241）：不可见 → `failed[].reason = access denied` 且该行保留。
 
 **请求 Body**:
 ```json
@@ -2728,7 +2732,7 @@ POST /api/confirmation-sessions/:id/reject
   "deleted": ["uuid-1"],
   "failed": [
     { "id": "uuid-2", "reason": "instrument has linked orders" },
-    { "id": "uuid-3", "reason": "instrument in use" }
+    { "id": "uuid-3", "reason": "access denied" }
   ]
 }
 ```
@@ -2736,7 +2740,7 @@ POST /api/confirmation-sessions/:id/reject
 | 字段 | 说明 |
 |------|------|
 | `deleted` | 成功删除的 ID 列表 |
-| `failed` | 删除失败的列表，每项含 `id` + `reason`（machine-readable English，前端按 L1 映射） |
+| `failed` | 删除失败的列表，每项含 `id` + `reason`（machine-readable English，前端按 L1 映射；`access denied` 对应 `403 / 40300`「无权操作该乐器：超出当前账号的数据范围」） |
 
 ---
 
@@ -3469,8 +3473,8 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 | `level_id` | UUID | 否 | 乐器级别筛选（**主用**，PC 顾客端列表发送的参数）。与 `level` 同时给出时以 `level_id` 为准 |
 | `level` | UUID | 否 | 历史参数（兼容保留），语义同 `level_id` |
 | `search` | string | 否 | 关键词包含匹配，命中 `instruments.sn`、`instrument_properties.property_name='品牌'`、`instrument_properties.property_name='型号'` 三处（大小写不敏感、`%`/`_` 按字面通配符处理）。`strings.TrimSpace` 后为空 = 未筛选 |
-| `category_id` | UUID | 否 | 分类筛选（本单不改校验口径） |
-| `site_id` | UUID | 否 | 网点筛选（本单不改校验口径） |
+| `category_id` | UUID | 否 | 分类筛选。非法 UUID → `400`/`40002` fail-closed（#3222） |
+| `site_id` | UUID | 否 | 网点筛选。非法 UUID → `400`/`40002` fail-closed（#3222） |
 | `status` | string | 否 | `instruments.status` 精确匹配 |
 | `sort` | string | 否 | `price`（默认，展示价与排序键同源）/ `distance` / `rating` |
 | `page` | int | 否 | 默认 1 |
@@ -3481,7 +3485,11 @@ curl -X GET "http://localhost:5554/api/instruments/123e4567-e89b-12d3-a456-42661
 | 场景 | HTTP | code | 说明 |
 |------|:---:|:---:|------|
 | `level_id` / `level` 不是合法 UUID | 400 | `40002` | 消息固定「级别筛选参数不合法」；**fail-closed**，禁止静默忽略筛选后返回全量 |
-| 其他参数非法（`site_id` / `category_id`） | — | — | 不在本接口契约内（统一参数校验另立 Issue） |
+| `category_id` 不是合法 UUID | 400 | `40002` | 消息固定「分类筛选参数不合法」；**fail-closed**（#3222），禁止退化为 `200 + 空列表 + total=0` |
+| `site_id` 不是合法 UUID | 400 | `40002` | 消息固定「网点筛选参数不合法」；**fail-closed**（#3222），禁止退化为 `200 + 空列表 + total=0` |
+| 除上述四个 UUID 参数外的其它参数 | — | — | 不校验：`status` / `sort` / `page` / `pageSize` 保持既有行为 |
+
+> **UUID 规范化（#3222）**：四个 UUID 参数（`level_id` / `level` / `category_id` / `site_id`）一律经 `uuid.Parse` 解析后，用**规范串**（`parsed.String()`）进入 SQL。`{uuid}` 与 `urn:uuid:uuid` 能通过 `uuid.Parse`，但直接入 SQL 会让 PG `uuid` 列报 22P02，并与非法串一样退化为空列表。
 
 **响应金额口径**: `daily_rent` / `weekly_rent` / `monthly_rent` / `deposit` 均为**读时计算**结果（#3202 口径），不是 `instruments.pricing` 快照；详情页「确认租赁」的金额唯一来源是 §8.12 `POST /api/rental/calculate`（分字段经前端 `formatCents` 展示），页面不得自造「日租 × 天数」公式。
 
@@ -5382,7 +5390,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | type | string | 同请求 |
 | title | string | 中文标题 |
 | amount | int64(分) | 应付/应退金额（前端 /100 显示） |
-| wallet | object | 赠点信息（promo_points / max_gift_ratio / max_gift_amount，均为分） |
+| wallet | object | 赠点信息：`promo_points`（余额，分）、`max_gift_ratio`（抵扣比例）、`max_gift_amount`（本单可抵上限，分）。`max_gift_amount = floor(amount × max_gift_ratio × 100) / 100`，其中 `amount` = **本单实收**（租金 + 押金 + 订单实际收取的物流费；新单物流费为 0），`max_gift_ratio` 的解析与 §8.12 赠点上限**同源**（#3397）。 |
 | details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等） |
 
 ### 8.11.2a 优惠码校验（预览，#2291）
@@ -6028,17 +6036,24 @@ JWT claims，不读该列）。
     ],
     "total_rent": 6800,
     "deposit": 2000,
-    "shipping_fee": 50,
-    "gift_points_max": 100,
+    "shipping_fee": 5000,
+    "gift_points_max": 44,
     "gift_points_used": 0,
-    "cash_to_pay": 8850
+    "cash_to_pay": 8800
   }
 }
 ```
 
-> 赠点上限 = `min(用户赠点余额, 总支付额 × PointsPolicy.MaxPayRatio)`。现金 = 总支付额 − 赠点。**`gift_points_max` 返回元（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。**
+> **字段语义（#3222）**：`tiers[].discount_percent` 是该段**实际生效折扣百分比**（`round((1 − 该段折扣因子) × 100)`；无促销/优惠码时等于商户档位配置的 `discount_percent`），**不再恒为 0**。`tiers[].effective_rate` 与它同源（`基准日租 × (1 − discount_percent/100)`，四舍五入的近似值）。
 >
-> **不变量（#2414 D5）**：`cash_to_pay == total_rent + deposit + shipping_fee`；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
+> **赠点上限唯一算式（#3397 修订 #3222）**：`赠点上限 = min(用户赠点余额, 本单实收 × pay_ratio)`；先按**分**算出上限（`floor(本单实收分 × pay_ratio)`），再按 `floor(上限分 / 100)` 返回**元**（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。
+>
+> - **本单实收** = `cash_to_pay` = `total_rent + deposit`（预计物流费不计入：新单 `shipping_fee` 仅披露，下单不收取，#1621/#3222）。`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）以同一**本单实收**为基数、按同一 `pay_ratio` 计算，因此两处在「100 分 = 1 元」换算后逐值相等。
+> - **`pay_ratio` 唯一解析（两侧同源）**：`gift_policies` 按会员等级（等级行缺失回落 `level_id=0`）→ 旧 `points_policies`（`site` > `merchant` > `system`）→ 兜底 `0.3`。`pay_ratio = 0` 表示**禁止**赠点抵扣（上限为 0），不得解释为「不设上限」。
+>
+> **不变量（#3222 修订 #2414 D5）**：`cash_to_pay == total_rent + deposit`（**本单实收**，与 `POST /api/user/orders` 的 `amount` 同源）；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
+>
+> `shipping_fee` 是**预计**物流费，只披露、不计入 `cash_to_pay`（下单不收取，归还验收时结算，#1621）。赠点上限的基数与 `cash_to_pay` 一致（#3397 修订 #3222 的旧口径）。
 
 ---
 

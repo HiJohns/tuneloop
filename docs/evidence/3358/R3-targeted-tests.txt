@@ -1,0 +1,46 @@
+# build=1.0.a297de3a27d2 # commit=a297de3a27d2c6ca405433682d3618fd252d329a # dirty=false
+=== RUN   TestSetup_GetSetupStatus
+--- PASS: TestSetup_GetSetupStatus (0.12s)
+=== RUN   TestMerchant_ListMerchants
+--- PASS: TestMerchant_ListMerchants (0.09s)
+=== RUN   TestMerchant_CreateMerchant
+--- PASS: TestMerchant_CreateMerchant (0.10s)
+=== RUN   TestMerchant_DeleteMerchant_WithActiveSites
+--- PASS: TestMerchant_DeleteMerchant_WithActiveSites (0.11s)
+=== RUN   TestSiteMember_ListMembers
+--- PASS: TestSiteMember_ListMembers (0.10s)
+=== RUN   TestSiteMember_LastManagerProtection
+--- PASS: TestSiteMember_LastManagerProtection (0.10s)
+=== RUN   TestSiteMember_RemoveLastManager
+--- PASS: TestSiteMember_RemoveLastManager (0.10s)
+=== RUN   TestLeaseFlow_CompleteLifecycle
+=== RUN   TestLeaseFlow_CompleteLifecycle/Step1_CreateOrder
+=== RUN   TestLeaseFlow_CompleteLifecycle/Step2_GetOrder_Reserved
+=== RUN   TestLeaseFlow_CompleteLifecycle/Step3_PayOrder
+=== RUN   TestLeaseFlow_CompleteLifecycle/Step4_PickupOrder
+=== RUN   TestLeaseFlow_CompleteLifecycle/Step5_ReturnOrder
+--- PASS: TestLeaseFlow_CompleteLifecycle (0.14s)
+=== RUN   TestLeaseFlow_CancelOrder
+--- PASS: TestLeaseFlow_CancelOrder (0.11s)
+=== RUN   TestLeaseFlow_CreateOrder_InstrumentNotAvailable
+--- PASS: TestLeaseFlow_CreateOrder_InstrumentNotAvailable (0.10s)
+=== RUN   TestUpdateUser_SiteIDClear
+--- PASS: TestUpdateUser_SiteIDClear (0.01s)
+=== RUN   TestUpdateUser_SiteIDChange_UnbindFails_NoDbUpdate
+--- PASS: TestUpdateUser_SiteIDChange_UnbindFails_NoDbUpdate (0.01s)
+PASS
+ok  	tuneloop-backend/handlers	1.406s
+FLIP_LEDGER_OLD_ASSERTIONS: F1=0 F2=0 F3=0
+R3_PASS_COUNT=12
+R3_SKIP_COUNT=0
+R3_FAIL_COUNT=0
+R3_RUN_EXIT=0
+R3_DELETED_FILES=0
+R3_PLACEHOLDER_SKIPS=0
+R3_FLIP_OLD_ASSERTIONS=0
+VERIFY_HIT=54
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

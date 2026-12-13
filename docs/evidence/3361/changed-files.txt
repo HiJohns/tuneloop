@@ -1,0 +1,13 @@
+frontend-mobile/src/pages/Cart.jsx
+frontend-mobile/scripts/page-smoke/cart-days-3digit-3361.test.jsx
+scripts/verify-3361.sh
+docs/spec/ui/ui.md
+docs/evidence/3361/plan.md
+docs/evidence/3361/R1-render-3digit.txt
+docs/evidence/3361/R2-weapp-artifact.txt
+docs/evidence/3361/R3-docs.txt
+docs/evidence/3361/R4-cart-regression.txt
+docs/evidence/3361/evidence.json
+docs/evidence/3361/changed-files.txt
+docs/evidence/3361/work-summary.md
+docs/evidence/3361/pre-ready-3361.json

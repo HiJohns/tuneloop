@@ -25,8 +25,12 @@ export default function ReturnConfirm() {
     return Taro.navigateTo({ url: route.url })
   }
   // 跨端统一 query 约定（#1674）：跳转一律 ?order_id= / ?instrument=
-  const orderId = searchParams.get('order_id') || ''
-  const instrumentId = searchParams.get('instrument') || ''
+  // #3392：`null` / `undefined` 字面量归一化为缺参（与 ReceiveConfirm 同口径），
+  // 避免 `/orders/null` 这类伪 id 请求。
+  const orderIdRaw = searchParams.get('order_id') || ''
+  const orderId = (orderIdRaw === 'null' || orderIdRaw === 'undefined') ? '' : orderIdRaw
+  const instrumentIdRaw = searchParams.get('instrument') || ''
+  const instrumentId = (instrumentIdRaw === 'null' || instrumentIdRaw === 'undefined') ? '' : instrumentIdRaw
   const baseUrl = env.apiBaseUrl
 
   const [instrument, setInstrument] = useState(null)
@@ -39,6 +43,8 @@ export default function ReturnConfirm() {
 
   useEffect(() => {
     const fetchData = async () => {
+      // #3392：缺参直达（手输/外链截断/分享丢参）不发空 id 业务请求。
+      if (!orderId) { setLoading(false); return }
       try {
         // apiFetch is cross-end (weapp has no global fetch) — it also
         // injects the Authorization header automatically.
@@ -143,6 +149,13 @@ export default function ReturnConfirm() {
       }
     }
     return o?.end_date
+  }
+
+  // #3392：缺参直达不渲染可交互但无上下文的归还表单（订单 / 乐器均未知）。
+  if (!orderId) {
+    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
+      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
+    </View>
   }
 
   if (loading) {

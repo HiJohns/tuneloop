@@ -1,0 +1,41 @@
+# build=1.0.f1ede618fce5 # commit=f1ede618fce5d34d8259db42b6b7f6602179579b # dirty=false
+--- npm run smoke (tail) ---
+    at div
+    at div
+    at div
+    at div
+    at div
+    at BatchCheckout (/home/coder/opencode-worktrees/tuneloop/wt-3391/frontend-mobile/src/pages-weapp/Checkout.jsx:1617:26)
+    at Checkout
+    at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+ ✓ scripts/page-smoke/checkout-batch-total-2436.test.jsx (3 tests) 1298ms
+   ✓ BatchCheckout 合计标签 (#2436 Rev.4) > R3b: H5 无 id + 购物车非空 → 渲染「应付合计」，且无 TOTAL PAYABLE 610ms
+   ✓ BatchCheckout 合计标签 (#2436 Rev.4) > R3b: weapp 无 id + 购物车非空 → 渲染「应付合计」 376ms
+   ✓ BatchCheckout 合计标签 (#2436 Rev.4) > R3b 负例：空购物车 → 渲染「购物车为空」，不出现「应付合计」 308ms
+ ✓ scripts/page-smoke/home-scroll-layout.test.jsx (4 tests) 21ms
+ ✓ scripts/page-smoke/credit-flow-tiers.test.jsx (5 tests) 24ms
+ ✓ scripts/page-smoke/credit-return-path-2411.test.jsx (4 tests) 23ms
+ ✓ scripts/page-smoke/dialog-host-2437.test.jsx (5 tests) 31ms
+ ✓ scripts/page-smoke/account-select-token-2425.test.jsx (3 tests) 19ms
+ ✓ scripts/page-smoke/wechat-bind-ui-2426.test.jsx (2 tests) 19ms
+ ✓ scripts/page-smoke/address-buttons-2432.test.jsx (2 tests) 20ms
+
+ Test Files  72 passed (72)
+      Tests  380 passed (380)
+   Start at  14:36:00
+   Duration  178.20s (transform 4.39s, setup 1.28s, collect 27.83s, tests 57.05s, environment 61.22s, prepare 9.72s)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797172738412 hold_ms=178584
+R6_SMOKE_EXIT=0
+R6_SMOKE_PASSED_FILES_POSITIVE=1
+R6_SMOKE_FAILED_TOKENS=0
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

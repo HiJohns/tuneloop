@@ -67,6 +67,7 @@
 - **大 Tab + 状态金刚区**：复杂历史和状态追踪页面采用一级双轨制大 Tab + 下方图标过滤层，路径扁平化。
 - **无缝条件渲染**：有数据时精美卡片、无数据时极简插画 + 跳转链接，闭环写在同一页面，保证视觉饱满度。
 - **常驻功能绝对脱离**：底部导航条/结算面板作为独立 DOM 节点（`absolute bottom-0 z-50`），锁定外层视口（`h-screen overflow-hidden`），确保滚动时底盘不动。
+- **内部滚动容器显式可滚动契约（#3370，用户可见契约；族清单单一来源见 #3370）**：凡在「固定视口高度 + `overflow:hidden`」根层（`h-screen` / `height:100vh`）内承载滚动内容的容器，必须在**容器自身**显式写明 `flex: '1 1 0%'` + `minHeight: 0` + `overflowY: 'auto'`，三项缺一即不可滚。H5 生产由 Vite 打包，`@tarojs/components` 别名到 `src/taro-shim.js`，`ScrollView` 即普通 `div`（`vite.config.mjs` 的 alias 生效），`scrollY` / `showScrollbar` 不生效；`minHeight: 0` 不可省（flex 列子项默认 `min-height: auto`，只加 `overflowY` 仍会被内容撑高）。weapp 侧用原生 `<ScrollView scrollY>` 自带滚动，**两端用户可见结果须等价**（内容区滚动、页首/底栏不动；机制差异登记见 `docs/cases/h5-weapp-differences.md` §7）。
 
 ### 1.6 日期与时间显示规范（强制）
 
@@ -144,6 +145,7 @@
 | **不依赖 `<Text>` 的 `margin` 类** | Taro H5 模式下 `<Text>` 的 `mb-*`/`mt-*` 等 margin 类可能被浏览器忽略；weapp 端 `space-y-*` 已被删除 | `<Text className="mb-3">` | 用外层 `<View>` 的 padding 或内联 `gap` 控制间距 |
 | **`flex-row` 与 `flex flex-row` 的区别** | `flex-row` 在 Tailwind 中仅设置 `flex-direction:row`，不启用 `display:flex` | `<View className="flex-row">` → 不生效 | `<View className="flex flex-row">` |
 | **`min-h-0` 防止 flex-1 溢出** | flex 子项默认 `min-height: auto`，阻止 `flex-1` 的子项收缩 | ScrollView 的 `flex-1` 推到底条以下 | ScrollView 加 `flex-1 min-h-0 overflow-y-auto` |
+| **定高 ScrollView 必须显式 `overflowY`（H5）** | H5 端 ScrollView 即普通 `div`（`src/taro-shim.js`），`scrollY` 不生效；容器自身已限高（`h-screen` / `calc(100vh - Npx)`）时若只写 `scrollY`，内容溢出框外、退化成整页（document）滚动，与 weapp 原生框内滚动不等价 | `ScrollView scrollY className="h-screen"`（无 `overflowY`） | `ScrollView scrollY className="h-screen" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}`（#3377：会员中心 / 注册 / 发票） |
  | **输入框宽度不得 `100% + padding` 组合** | 小程序 `box-sizing` 默认 `content-box`（#1514），`width:100% + padding` 总宽溢出、文字贴边 | `width:'100%'` + `padding:'0 12px'` + `boxSizing:'border-box'` | `width:'100%'` + 明确的 `paddingLeft/paddingRight`，不依赖 boxSizing |
 | **操作按钮高度基准** | weapp 端 Taro `<Button>` 原生默认样式（padding/margin）干扰 Tailwind `py-*` 推算高度（#归还页/#1865） | `py-1.5 text-xs` → 高度≈字体 | 主操作 48px / 次要·行内 40-44px，内联 `height` + `margin:0` + flex 居中，禁止仅靠 `py-*` |
 | **ScrollView 内边距范式** | weapp 子元素仍按屏宽 100% 计算，ScrollView 自身 padding 不砍子元素宽度（#1514/#1865） | `<ScrollView className="px-4">` → 内容贴右缘 | padding 移到 ScrollView **内部**普通 `<View style={{padding:'0 16px', boxSizing:'border-box'}}>` 承载 |
@@ -1207,7 +1209,8 @@ API 来源：
   - **居中口径**：`textAlign: 'center'` 必须写在**块级覆盖容器**上（`Text` 是内联元素，写在其上不生效）
   - 字号 `9`、白色 `#fff`、`fontWeight: 'bold'` 保持现状；内边距/高度不在本条目调整范围
 - **条目布局契约（#3359，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）**：
-  - **租期步进器位置**：位于**封面图正下方**（左列第二个子元素），左列定宽 80；步进器盒 `width: 80`、`height: 30`、显式 `boxSizing: 'border-box'`（weapp 无 preflight）+ 显式 `borderStyle: 'solid'`（只写 width/color 不渲染）；左/右热区各 `26×28`，中间显示 `{days}天`；`+` / `—` 仍走 `adjustRentDays`（1..365 夹紧）
+  - **租期步进器位置**：位于**封面图正下方**（左列第二个子元素），左列定宽 80；步进器盒 `width: 80`、`height: 30`、显式 `boxSizing: 'border-box'`（weapp 无 preflight）+ 显式 `borderStyle: 'solid'`（只写 width/color 不渲染）；左/右热区各 `22×28`，中间显示 `{days}天`；`+` / `—` 仍走 `adjustRentDays`（1..365 夹紧）
+  - **值区（#3361）**：值区可用宽 = `80 − 2×1（边框） − 2×22（热区） = 34px`；值区容器 `overflow: 'hidden'`，`{days}天` 必须**单行**（`whiteSpace: 'nowrap'` + `lineHeight: '28px'` 像素字符串，数字会被当作倍数）；3 位数天数（`100–365`，如 `180天` / `365天`）不得折行、不得溢出盒高 30；**适配规则**：值区宽 ≥ 最宽标签 `365天`（按数字 `0.6em` + CJK `1em`、字号 11 计 ≈ `30.8px`）+ `2px` 安全边距。`1..365` 全范围必须满足该规则（`frontend-mobile/scripts/page-smoke/cart-days-3digit-3361.test.jsx`）
   - **识别码行**：识别码块独占条目首行剩余宽度，**禁止**再与步进器同行（#2963 的识别码全文契约不变，不得改为截断）
   - **单项删除**：条目**右上角** `×`，32×32 热区、`lineHeight` 必须写像素字符串（数字会被当作倍数）；是首行最后一个子元素；已租出条目同样保留（只隐藏步进器）
   - **删除确认文案与副作用不变**（`dialog.confirm('确定要删除该乐器吗？')` → 过滤 → 写 storage → 清 selected → 广播 `cartUpdated`）
@@ -1708,6 +1711,15 @@ API 来源：
 下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则
 
 为容纳该提示，内容区底部留白同步放大：单件 `pb-28 → pb-44`（weapp `112 → 176`）、批量 `pb-28 → pb-36`（weapp `112 → 144`）。
+
+**下单页底栏留白与遮挡（#3371）**: 固定底栏的高度由**内容**决定（合计行 + 协议提示换行行数 + 48px 主 CTA），而内容区底部留白一旦写死就会在小屏/字体放大时不足——底栏盖住内容末尾，「+ 使用新地址」以及展开后的「详细地址 / 邮编」永久停在底栏后面（用户感知为「点了没反应 / 表单不出现」）。
+
+- **口径**：内容区底部留白 = `max(实测底栏高度 + 16, 176/144)`（单件 176、批量 144 为 #2273 的**下限**，不推翻）；实测不可得或非法（0 / NaN / 负数）时保下限。
+- **唯一判定**：`frontend-mobile/src/utils/scrollLayout.js` 的 `computeBarClearance`（配 `CHECKOUT_BAR_MIN_CLEARANCE` / `BAR_CLEARANCE_GAP`）；任何调用点禁止自行写常量或自行算余量。
+- **载体**：单件（weapp `pages-weapp/Checkout.jsx` 根容器）用 `paddingBottom`；批量用**滚动内容末尾的 spacer**（`data-testid="checkout-batch-bottom-spacer"`），不得把留白挂在 `scroll-view` 自身 padding 上（微信原生滚动容器把自身 padding 当视口内边距，内容滚不到该区域）。
+- **测量**：`Taro.createSelectorQuery()` 量 `#checkout-single-bar` / `#checkout-batch-bar`（同首页底部导航 `#2343` 口径）；无该 API（H5 / jsdom / 旧基础库）时直接回落下限，分支不得抛错。
+- **结构不变**（§1.5）：单件底栏 `fixed bottom:0`、批量底栏 `absolute bottom:0` + `zIndex:50`；批量根层保持 `height:100vh` + `overflow:hidden`。
+- **验收**：320 / 375 两档宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡；同等缺陷的 H5 副本归 #3369（本段口径为 weapp）。
 
 **样式**: 三处辅助说明文案（下单页物流费提示、支付页物流费提示、归还页归还提醒）共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同：
 
@@ -4192,7 +4204,7 @@ components/
 | 项 | 口径 |
 |---|---|
 | 金额来源 | **唯一**来源是 `POST /api/rental/calculate`（§8.12）。页面**禁止**自造「日租 × 天数」公式，禁止展示来自列表/详情响应的估算金额作为确认金额 |
-| 分段明细 | 逐条渲染 `tiers[]`：`days_in_tier` 天 × `effective_rate` 元/天 → `subtotal`（分，经 `utils/money.js::formatCents` 展示）。不展示 `discount_percent`（当前实现该字段恒 0，语义修正另立 Issue） |
+| 分段明细 | 逐条渲染 `tiers[]`：`days_in_tier` 天 × `effective_rate` 元/天 → `subtotal`（分，经 `utils/money.js::formatCents` 展示）。不展示 `discount_percent`（#3222 已将该字段语义修正为「该段实际生效折扣」，与 `effective_rate` 逐值同源，不再恒为 0；确认框展示仍以 `effective_rate` × `days_in_tier` → `subtotal` 为准） |
 | 合计 | `合计 = total_rent + deposit`（均为分，`formatCents` 后展示），并在副行写明「租金 ¥X + 押金 ¥Y（还琴后退还）」。押金不是租金，两者不得合并成单一数字而丢掉构成 |
 | 物流费 | 下单**不收**物流费（#1621），在归还验收时结算；确认框以说明行标注，不计入合计 |
 | 加载中 | 显示「计算中…」，确认按钮 `disabled` |

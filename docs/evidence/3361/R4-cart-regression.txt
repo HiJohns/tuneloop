@@ -1,0 +1,65 @@
+# build=1.0.750123f83d87 # commit=750123f83d87ec7185dc1447d2ca1612a645655e # dirty=false
+node=v22.23.4
+fix_commit=750123f83d87ec7185dc1447d2ca1612a645655e
+CART_REGRESSION_FILES=9
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-3 可点热区 ≥ 40px（#2834 起 40×80，视觉框仍 20）
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-4 已租出项：灰阶禁用态与未选中态可区分，且点击不可选（#1659 不回退）
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-5 渲染无致命错误
+ ✓ scripts/page-smoke/cart-item-layout-3359.test.jsx > 购物车条目布局 #3359 R1 > R1-5 步进器仍生效：30 → 31 → 30
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R1 H5) > R1-4 「已被租出」行点识别码 → 仍进详情（D2：库存状态不门控浏览）
+ ✓ scripts/page-smoke/cart-header-2616.test.jsx > 购物车自定义导航头部胶囊避让 (#2616 R2) > R2-2 H5：无胶囊 → 16 / 12（负例：不得把胶囊内边距套到 H5）
+ ✓ scripts/page-smoke/cart-header-2616.test.jsx > 购物车自定义导航头部胶囊避让 (#2616 R2) > R2-3 胶囊 API 抛错：96 兜底（负例：兜底不得为 0）
+ ✓ scripts/page-smoke/cart-header-2616.test.jsx > 购物车自定义导航头部胶囊避让 (#2616 R2) > R2-4 长计数不裁切：删除所选(12) 完整、不压缩、标题先让位
+ ✓ scripts/page-smoke/cart-header-2616.test.jsx > 购物车自定义导航头部胶囊避让 (#2616 R2) > R2-5 渲染无致命错误
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R1 H5) > R1-5 控件区不导航：勾选热区 / 租期加减 / 删除（×）
+ ✓ scripts/page-smoke/cart-item-layout-3359.test.jsx > 购物车条目布局 #3359 R1 > R1-6 已租出行：无步进器，仍保留右上角 ×
+ ✓ scripts/page-smoke/cart-item-layout-3359.test.jsx > 购物车条目布局 #3359 R1 > R1-7 封面图下的旧「删除」文本已消失（精确匹配，不误伤「删除所选」）
+ ✓ scripts/page-smoke/cart-item-layout-3359.test.jsx > 购物车条目布局 #3359 R1 > R1-8 旧布局片段自证伪：同一组判据必须判假
+ ✓ scripts/page-smoke/cart-reshow-h5-3109.test.jsx > 购物车再次显示（H5 真实平台层）(#3109 R2) > R2-1 标签页切回：已租出不计入合计/删除所选，勾选框与合计同口径
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R2 weapp) > R2-1 点识别码块 → pages-weapp/detail/index?id=inst-1
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R2 weapp) > R2-2 「已被租出」行 → pages-weapp/detail/index?id=inst-2
+ ✓ scripts/page-smoke/cart-didshow-rented-3109.test.jsx > 购物车再次显示：已租出乐器不计入 (#3109 R1 weapp) > R1-1 再次显示后：已租出不计入合计/小计/删除所选，勾选框与合计同口径
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R2 weapp) > R2-3 点勾选热区 → 不触发 navigateTo
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车识别码全文与既有语义 (#2963 R3) > R3-1 长识别码全文可见：文本一致 + 无 truncate + 可换行
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车识别码全文与既有语义 (#2963 R3) > R3-2 旧形态负例：truncate + nowrap 节点必须判假（断言不自证真）
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车识别码全文与既有语义 (#2963 R3) > R3-3 已租出行勾选仍不可选（#1659 不回退，合计不变）
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车识别码全文与既有语义 (#2963 R3) > R3-4 脏条目（缺 instrument_id/id）：点标题不崩溃、不导航
+ ✓ scripts/page-smoke/cart-didshow-rented-3109.test.jsx > 购物车再次显示：已租出乐器不计入 (#3109 R1 weapp) > R1-2 再次显示必须重查库存：离开期间被租走 → 合计下降并出现「已被租出」
+ ✓ scripts/page-smoke/cart-reshow-h5-3109.test.jsx > 购物车再次显示（H5 真实平台层）(#3109 R2) > R2-2 bfcache 返回（pageshow persisted）：重查库存后合计下降且出现「已被租出」
+ ✓ scripts/page-smoke/cart-reshow-h5-3109.test.jsx > 购物车再次显示（H5 真实平台层）(#3109 R2) > R2-3 useDidShow 触发计数：只认 visible / persisted，非 persisted 的 pageshow 不执行
+ ✓ scripts/page-smoke/cart-didshow-rented-3109.test.jsx > 购物车再次显示：已租出乐器不计入 (#3109 R1 weapp) > R1-3 全可租回归：过滤不误伤可租条目
+ ✓ scripts/page-smoke/cart-didshow-rented-3109.test.jsx > 购物车再次显示：已租出乐器不计入 (#3109 R1 weapp) > R1-4 修前规则自证伪：全量重选在同一夹具上得到 70800（夹具具判别力）
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-1 员工身份：H5 首页不渲染 home-cart-entry
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-2 顾客身份：H5 首页渲染 home-cart-entry
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-3 游客（无 token）：H5 首页渲染 home-cart-entry
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-4 员工身份：weapp 首页不渲染 home-cart-entry
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R1 首页购物车入口按身份渲染 (home-entry) > R1-5 可证伪负例：修前形态（NaiveCartEntry）被探针判为可见
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R2 详情页入口与加购按钮按身份渲染 (detail-entry) > R2-1 员工身份：H5 详情页无 detail-cart-entry、无「加入购物车」
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R2 详情页入口与加购按钮按身份渲染 (detail-entry) > R2-2 顾客身份：H5 详情页有 detail-cart-entry 与「加入购物车」
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R2 详情页入口与加购按钮按身份渲染 (detail-entry) > R2-3 员工身份：weapp 详情页无 detail-cart-entry
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R3 购物车页员工阻断视图 (cart-guard) > R3-1 员工身份：H5 购物车只渲染阻断视图（无条目/去结算/批量删除，页头标题仍在）
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R3 购物车页员工阻断视图 (cart-guard) > R3-2 顾客身份：H5 购物车正常渲染条目与「去结算」
+ ✓ scripts/page-smoke/staff-cart-2962.test.jsx > #2962 R3 购物车页员工阻断视图 (cart-guard) > R3-3 员工身份：weapp 购物车薄壳渲染阻断视图
+ Test Files  9 passed (9)
+      Tests  57 passed (57)
+CART_REGRESSION_EXIT=0
+CART_UNCHANGED_FILES=9
+  661:83   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  671:50   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  672:71   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  676:78   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  691:51   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  701:10   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+
+✖ 22 problems (0 errors, 22 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797108375893 hold_ms=390
+ESLINT_NO_UNDEF=0
+ESLINT_EXIT=0
+FIXED_STEPPER_SITES=1
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

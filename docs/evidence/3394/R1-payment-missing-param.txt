@@ -1,0 +1,34 @@
+# build=1.0.bf590d23648d # commit=bf590d23648dfd3c945404a4bf9acaed5de775cb # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797185705171 wait_ms=65
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=65
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-3394/frontend-mobile
+
+stdout | scripts/page-smoke/missing-param-terminal-3394.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/missing-param-terminal-3394.test.jsx > R1 /payment 缺参终止态 > R1 五个缺参入口均渲染终止态、无 spinner、零业务请求；修前形态负例仍转圈
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+R1_TERMINAL_TEXT=1
+R1_NO_SPINNER=1
+R1_ZERO_BUSINESS_REQUESTS=1
+R1_APPEAL_NO_ID_TERMINAL=1
+R1_NAIVE_SPINNER_RED=1
+ ✓ scripts/page-smoke/missing-param-terminal-3394.test.jsx (4 tests | 3 skipped) 44ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 3 skipped (4)
+   Start at  02:15:05
+   Duration  915ms (transform 140ms, setup 22ms, collect 244ms, tests 44ms, environment 247ms, prepare 171ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797185706534 hold_ms=1363
+R1_VITEST_EXIT=0
+VERIFY_HIT=26
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

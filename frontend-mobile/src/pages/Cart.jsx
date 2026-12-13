@@ -441,8 +441,11 @@ export default function Cart() {
         >删除所选({selected.size})</Text>
       ) : null)}
 
-      <ScrollView className="w-full flex-1 pb-24" scrollY showScrollbar={false}
-        style={{ flex: '1 1 0%', minHeight: 0, height: '100%' }}>
+      {/* #3373：H5 生产链路里 `ScrollView` 就是 `div`（vite alias → taro-shim），
+          `scrollY` / `showScrollbar` 不生效；容器自身必须显式三件套（flex / minHeight / overflowY），
+          缺一即被根层 `overflow:hidden` 裁死、条目不可滚（契约见 docs/spec/ui/ui.md §1.5）。 */}
+      <ScrollView data-testid="cart-scroll" className="w-full flex-1 pb-24" scrollY showScrollbar={false}
+        style={{ flex: '1 1 0%', minHeight: 0, height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
         {cartItems.length === 0 ? (
           // #3073: 空态三元素（图标 / 主文案 / 行动链接）必须显式同轴居中。
           // `items-center` 只约束子元素盒子；weapp 无 preflight（无 Tailwind base），
@@ -578,20 +581,29 @@ export default function Cart() {
                                   data-testid="cart-days-minus"
                                   onClick={() => adjustRentDays(itemId, -1)}
                                   style={{
-                                    width: 26, height: 28,
+                                    width: 22, height: 28,
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                   }}
                                 >
                                   <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#A1A1AA' }}>—</Text>
                                 </View>
-                                <View style={{ flex: '1 1 0%', minWidth: 0, textAlign: 'center' }}>
-                                  <Text data-testid="cart-days-value" style={{ fontSize: 11, fontWeight: 900, color: '#18181B' }}>{days}天</Text>
+                                {/* #3361：值区从 26 放宽到 34（80 − 2×1 边框 − 2×22 热区），
+                                    并显式单行（nowrap + 像素 lineHeight）+ overflow hidden，
+                                    使 3 位数天数（100–365，如 180天 / 365天）不折行、不侵入热区。 */}
+                                <View
+                                  data-testid="cart-days-value-box"
+                                  style={{ flex: '1 1 0%', minWidth: 0, textAlign: 'center', overflow: 'hidden' }}
+                                >
+                                  <Text
+                                    data-testid="cart-days-value"
+                                    style={{ fontSize: 11, fontWeight: 900, color: '#18181B', whiteSpace: 'nowrap', lineHeight: '28px' }}
+                                  >{days}天</Text>
                                 </View>
                                 <View
                                   data-testid="cart-days-plus"
                                   onClick={() => adjustRentDays(itemId, 1)}
                                   style={{
-                                    width: 26, height: 28,
+                                    width: 22, height: 28,
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                   }}
                                 >

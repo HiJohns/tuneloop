@@ -1,0 +1,26 @@
+# build=1.0.79e9334402df # commit=79e9334402dfa66b99e72bc9156258ae0d98fc56 # dirty=false
+R4_ESLINT_EXIT=0
+R4_ESLINT_NO_UNDEF=0
+R4_ESLINT_FILES=2
+-- eslint (rc=0) --
+  561:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  562:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  567:59   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  568:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  574:25   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  580:58   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  581:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  582:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  585:58   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  586:81   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  594:25   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  600:59   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  601:55   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  607:25   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  614:61   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+  615:56   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                            i18n/no-hardcoded-ui-string
+
+✖ 110 problems (0 errors, 110 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797175884175 hold_ms=7600
+RESULT: PASS

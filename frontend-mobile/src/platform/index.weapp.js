@@ -7,30 +7,25 @@ import { showDialog as appShowDialog, isDialogHostMounted } from '../components/
 import { shouldUseAppDialog, toNativeModalOptions, fromNativeModalResult } from '../utils/dialogFallback'
 // #2434: 扫码直达页无页面栈 → navigateBack 静默失败，统一走 safeBack 兜底。
 import { decideBackAction } from '../utils/backNav.mjs'
+// #3230: 身份/会话键按构建期环境命名空间隔离（同 appid 跨环境共用 Storage）。
+import { createEnvScopedStorage, purgeLegacySessionKeys, resolveEnvNamespace } from './envStorage'
 
 // #2267: weapp 复用原生页面显示钩子
 export const useDidShow = Taro.useDidShow
 
-export const storage = {
-  getItem: (key) => {
-    try { return Taro.getStorageSync(key) } catch { return null }
-  },
-  setItem: (key, value) => {
-    try { Taro.setStorageSync(key, value) } catch {}
-  },
-  removeItem: (key) => {
-    try { Taro.removeStorageSync(key) } catch {}
-  },
-  getJSON: (key, defaultValue = null) => {
-    try {
-      const val = Taro.getStorageSync(key)
-      return val ? JSON.parse(val) : defaultValue
-    } catch { return defaultValue }
-  },
-  setJSON: (key, value) => {
-    try { Taro.setStorageSync(key, JSON.stringify(value)) } catch {}
-  },
+// #3230: 小程序 Storage 以 appid 为维度（开发版/体验版/正式版共用同一份），预生产与生产
+// 是同一个 appid，只有构建期 TARO_APP_API_BASE_URL 不同 → 身份/会话键必须按环境做命名空间隔离，
+// 否则两个环境的 token/refresh_token/login_context(s) 互相覆盖，回到原环境后身份可能漂移。
+const ENV_NAMESPACE = resolveEnvNamespace(process.env.TARO_APP_API_BASE_URL)
+
+// 一次性清理升级前的未加前缀身份键（无法判定遗留 token 属于哪个环境，不迁移）。
+try {
+  purgeLegacySessionKeys(Taro, ENV_NAMESPACE)
+} catch {
+  // 清理失败不阻断启动（marker 未写入时下次启动重试）
 }
+
+export const storage = createEnvScopedStorage(Taro, ENV_NAMESPACE)
 
 export const session = {
   getItem: (key) => storage.getItem(key),
