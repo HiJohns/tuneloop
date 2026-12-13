@@ -1,7 +1,7 @@
 {
   "issue": 3419,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3419/tmp/pre-ready-3419.wV3kcK/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3419/tmp/pre-ready-3419.iNZK8L/plan.md",
   "plan_sha256": "312bdc18da99a0e2b2efde8736bbd7de1d2baf0a25ac8dd86d4c815e1a8b2bc4",
   "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/3419/work-summary.md",
-  "timestamp": "20261214-044214",
+  "timestamp": "20261214-044432",
   "checks": [
     {
       "id": "P1",
@@ -119,8 +119,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "artifacts not on origin/issue-3419: docs/evidence/3419/R1-docs-granularity.txt docs/evidence/3419/R2-whole-yuan-test.txt docs/evidence/3419/R3-build-regression.txt docs/evidence/3419/pre-ready-3419.json"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3419"
     }
   ]
 }

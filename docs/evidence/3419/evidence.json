@@ -65,7 +65,7 @@
       "expected": "gate 0 FAIL",
       "negative": "任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P17 计划来源不一致、P20 全量痕迹）→ 失败",
       "exit": 0,
-      "actual": "人工判定行（assert_type: prose）：pre-ready-check.sh 3419 产出 docs/evidence/3419/pre-ready-3419.json，summary.result=PASS、summary.fail=0；P12/P13/P14/P17/P20/P21 均 PASS，P5 由 Gate Scope（Gate-Board #2450，OPEN + type:batch）承担且非 FAIL。",
+      "actual": "人工判定行（assert_type: prose）：pre-ready-check.sh 3419 产出 docs/evidence/3419/pre-ready-3419.json，报告的 overall=PASS（计划中 summary.result 的措辞对应本报告的 overall 字段），checks 计数 pass=15 warn=2 fail=0 na=5；P12/P13/P14/P17/P20/P21 均 PASS，P5 由 Gate Scope（Gate-Board #2450，OPEN + type:batch）承担且非 FAIL。",
       "negative_result": "not_triggered：gate 报告 docs/evidence/3419/pre-ready-3419.json 为 0 FAIL；若任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P17 计划来源不一致、P20 全量痕迹）该行判红。",
       "pass": true
     }
