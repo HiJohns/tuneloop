@@ -147,6 +147,25 @@ func NewUserRentalHandler() *UserRentalHandler {
 	return &UserRentalHandler{}
 }
 
+// parseUUIDQueryParam canonicalises a UUID query parameter (#3222).
+//
+// It returns ("", true) for an absent/empty parameter so callers keep "empty
+// means no filter" semantics. A value that is not a UUID returns ("", false) and
+// the caller MUST fail closed (400 + 40002) — never "ignore the filter".
+// The returned string is the canonical `uuid.String()` form, because values like
+// `{uuid}` or `urn:uuid:uuid` parse successfully yet still break the PG `uuid`
+// cast (22P02) and degrade to a silently empty result set.
+func parseUUIDQueryParam(raw string) (string, bool) {
+	if raw == "" {
+		return "", true
+	}
+	parsed, err := uuid.Parse(raw)
+	if err != nil {
+		return "", false
+	}
+	return parsed.String(), true
+}
+
 // GET /api/user/instruments - Get instrument list (user-facing)
 func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 	ctx := c.Request.Context()
@@ -169,6 +188,22 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "20"))
 	pageSize = clampPageSize(pageSize, 20, maxPageSize)
 
+	// #3222: all UUID filters fail closed. Before this, an illegal value reached
+	// PG as a `uuid` cast (22P02) while Count/Find dropped the error, so the
+	// response was 200 + empty list + total=0 — a typo looked like "the store has
+	// no such instrument". The canonical form is what goes into SQL: `{uuid}` /
+	// `urn:uuid:uuid` pass uuid.Parse but still fail the PG cast.
+	categoryID, ok := parseUUIDQueryParam(categoryID)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "分类筛选参数不合法"})
+		return
+	}
+	siteID, ok = parseUUIDQueryParam(siteID)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "网点筛选参数不合法"})
+		return
+	}
+
 	db := database.GetDB().WithContext(ctx)
 
 	query := db.Model(&models.Instrument{}).Where("tenant_id = ? AND stock_status = ?", tenantID, "available")
@@ -180,11 +215,12 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 		query = query.Where("site_id = ?", siteID)
 	}
 	if levelParam != "" {
-		if _, err := uuid.Parse(levelParam); err != nil {
+		normalizedLevel, ok := parseUUIDQueryParam(levelParam)
+		if !ok {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "级别筛选参数不合法"})
 			return
 		}
-		query = query.Where("level_id = ?", levelParam)
+		query = query.Where("level_id = ?", normalizedLevel)
 	}
 	// #3204: `search` matches instruments.sn plus the 品牌 / 型号 dynamic
 	// properties (instruments.brand / instruments.model were removed from the
@@ -1727,12 +1763,16 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 	depositCents := int64(math.Round(depositYuan * 100))
 
 	// 租金分解复用同一份 InstrumentPricing.Tiers（不再走 CalculateTieredPricing 的全局档位）。
+	// #3222：报价用「未打折基准 + 折扣因子」表达档位，而不是「折后价 + 折扣因子」——
+	// 后者会让 CalculatePricingBreakdown 再乘一次 (1−d) 形成双重折扣，也让
+	// tiers[].discount_percent 恒为 0（与 effective_rate 已打折自相矛盾）。
+	// 逐值金额不变：base × (1−d) × days 与旧的「折后 rate × 1 × days」相等。
 	pricingTiers := make([]services.PricingTierConfig, 0, len(pricingResult.Tiers))
 	for _, t := range pricingResult.Tiers {
 		pricingTiers = append(pricingTiers, services.PricingTierConfig{
 			DaysMax:         t.DaysMax,
-			DailyRate:       t.DailyRate,
-			DiscountPercent: 0,
+			DailyRate:       pricingResult.BaseDailyRate, // 未打折基准
+			DiscountPercent: t.DiscountPercent,           // 折扣只由折扣因子承载
 		})
 	}
 
@@ -1801,12 +1841,14 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 	// Gift points max = min(balance, total × pay_ratio) — cents contract
 	// (#1757): balance is cents; total (yuan) × ratio converted to cents.
 	// #1900: ratio from gift_policies (per level, level-0 fallback).
+	// #3222: the gift cap base keeps including shipping_fee on purpose — it is a
+	// points cap, not the amount actually charged (see Out of Scope / F6).
 	giftPointsMax := float64(0)
-	totalPayYuan := totalRent + depositYuan + shippingFee
+	giftCapBaseYuan := totalRent + depositYuan + shippingFee
 	if policy := services.GetGiftPolicyByLevel(db, levelIDOrZero(localUser.MembershipLevelID)); policy != nil {
 		giftPointsMax = giftPointsBalance
 		if policy.PayRatio > 0 {
-			maxByRatio := totalPayYuan * policy.PayRatio * 100
+			maxByRatio := giftCapBaseYuan * policy.PayRatio * 100
 			if maxByRatio < giftPointsMax {
 				giftPointsMax = maxByRatio
 			}
@@ -1815,7 +1857,9 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 
 	prepaidPointsMax := prepaidPointsBalance
 	shippingFeeCents := int64(math.Round(shippingFee * 100))
-	totalPayCents := totalRentCents + depositCents + shippingFeeCents
+	// #3222：cash_to_pay 是本单实收（租金 + 押金），与 POST /api/user/orders 的
+	// amount 同源。物流费不在下单收取（#1621），仅作预计值单独披露。
+	cashToPayCents := totalRentCents + depositCents
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
 		"tiers":                   tierDetails,
@@ -1828,7 +1872,7 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 		"prepaid_points_max":      prepaidPointsMax,
 		"gift_points_used":        0,
 		"prepaid_points_used":     0,
-		"cash_to_pay":             totalPayCents,
+		"cash_to_pay":             cashToPayCents,
 	}})
 }
 

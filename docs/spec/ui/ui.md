@@ -4178,7 +4178,7 @@ components/
 | 项 | 口径 |
 |---|---|
 | 金额来源 | **唯一**来源是 `POST /api/rental/calculate`（§8.12）。页面**禁止**自造「日租 × 天数」公式，禁止展示来自列表/详情响应的估算金额作为确认金额 |
-| 分段明细 | 逐条渲染 `tiers[]`：`days_in_tier` 天 × `effective_rate` 元/天 → `subtotal`（分，经 `utils/money.js::formatCents` 展示）。不展示 `discount_percent`（当前实现该字段恒 0，语义修正另立 Issue） |
+| 分段明细 | 逐条渲染 `tiers[]`：`days_in_tier` 天 × `effective_rate` 元/天 → `subtotal`（分，经 `utils/money.js::formatCents` 展示）。不展示 `discount_percent`（#3222 已将该字段语义修正为「该段实际生效折扣」，与 `effective_rate` 逐值同源，不再恒为 0；确认框展示仍以 `effective_rate` × `days_in_tier` → `subtotal` 为准） |
 | 合计 | `合计 = total_rent + deposit`（均为分，`formatCents` 后展示），并在副行写明「租金 ¥X + 押金 ¥Y（还琴后退还）」。押金不是租金，两者不得合并成单一数字而丢掉构成 |
 | 物流费 | 下单**不收**物流费（#1621），在归还验收时结算；确认框以说明行标注，不计入合计 |
 | 加载中 | 显示「计算中…」，确认按钮 `disabled` |
