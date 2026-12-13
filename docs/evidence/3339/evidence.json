@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "issue": 3339,
+  "build": "1.0.e557c364670b",
+  "commit": "e557c364670b7f63623b6cdcde0b95e6d5a8fa9f",
+  "dirty": false,
+  "plan_sha256": "20fb4b57b2ad729974282a201cc0a8935b4a9c4e4c690e8f1c88ae1fe9856839",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3339.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3339/R1-profiling.txt"
+      ],
+      "assert": "`HANDLERS_RUNTIME_SEC=<n>`；`HANDLERS_TEST_CASES=<n>`；`TOP10_ROW_COUNT=10`；`PHASE_ROW_COUNT=5`；`RESET_P50_MS_BEFORE=<n>`；`RESET_P90_MS_BEFORE=<n>`；`RESET_CALLS=<n>`；`RESET_SHARE_PCT_BEFORE=<n>`；`BASE_MEASURED_AT_MATCH=1`；`BASE_PREDATES_OPTIMISATION=1`；`MEASURED_AT_COMMIT_IS_ANCESTOR=1`",
+      "actual": "MEASURED_AT_COMMIT=fe6ab86b6ae53968400a1fe2b3526505c3f8951d; HANDLERS_RUNTIME_SEC=1157; HANDLERS_TEST_CASES=1422; TOP10_ROW_COUNT=10; PHASE_ROW_COUNT=5; RESET_P50_MS_BEFORE=1102; RESET_P90_MS_BEFORE=1328; RESET_CALLS=687; RESET_SHARE_PCT_BEFORE=65; BASE_MEASURED_AT_MATCH=1; BASE_PREDATES_OPTIMISATION=1; MEASURED_AT_COMMIT_IS_ANCESTOR=1; SELFCHECK: PASS; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0",
+      "expected": "`TOP10_ROW_COUNT=10`、`PHASE_ROW_COUNT=5` 精确相等；`BASE_MEASURED_AT_MATCH`、`BASE_PREDATES_OPTIMISATION`、`MEASURED_AT_COMMIT_IS_ANCESTOR` 均 = 1；其余为实测整数且 > 0；正文含 `MEASURED_AT_COMMIT=<40 位 sha>`（sha 值不是机器 token，由三个整数 token 交叉证明）",
+      "negative": "`-json` 解析出 0 用例/阶段表缺行 → `HANDLERS_TEST_CASES=0` 或 `PHASE_ROW_COUNT<5` 判红；`MEASURED_AT_COMMIT` 指向 fix 侧或指向含 `information_schema` 的实现 → `BASE_PREDATES_OPTIMISATION` 变 0；缓存被错误重建（base.commit ≠ 测量夹具提交）→ `BASE_MEASURED_AT_MATCH` 变 0；把任一行首行改回各自锚点 → P14 provenance mismatch",
+      "negative_result": "行数与取值判别力由 runner 的自检承担（Rev 4）：`TOP10_ROW_COUNT` / `PHASE_ROW_COUNT` 由生成表格的同一数据流实算；`emit_r1` 在 test_cases=0 / runtime=0 / reset p50,p90=0 / 阶段 p50,p90 缺失 / top-10 不足 10 行时让该行保持 `RESULT: FAIL`，即使合同 token 全部命中也不判绿。红侧实证落在 R1 产物自身的 `## Self-check negative control (empty inputs; audit Round 1 Bug 2)` 段落（`bash scripts/verify-3339.sh selftest`，空 go test json + 空 perf 日志）：`test cases 0 FAIL`、`handlers wall clock 0 FAIL`、`reset p50/p90 0 / 0 FAIL`、`top-10 rows 0 FAIL`、`phase rows 0 FAIL`、`SELFCHECK: FAIL test_cases_zero,...`、`SELFTEST: row exit 1 -> RED_AS_EXPECTED`。该段落用表格与 `SELFCHECK:` 行承载零值（不写 `NAME=<digits>`），因此不会与正向 token 冲突，也不会让合同校验误判为通过。`TUNELOOP_TEST_ALLOW_SKIP` 在 runner 启动时被 unset，且每条 go test 都走 `env -u`，所以「无库 → 全部 skip → 0 采样」的路径现在必然红而不是绿。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3339.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3339/R2-reset-opt.txt"
+      ],
+      "assert": "`PROBE_P50_MS_BEFORE=<n>`；`PROBE_P50_MS_AFTER=<n>`；`PROBE_P50_RATIO_PCT=<n>`；`PROBE_P50_WITHIN_TARGET=1`；`PROBE_SAMPLES_OK=1`；`RESET_TOTAL_MS_AFTER=<n>`；`HANDLERS_RUNTIME_SEC_AFTER=<n>`；`R2_SUITE_RAN=1`；`HANDLERS_NO_REGRESSION=1`；`BASELINE_FAIL_COUNT=<n>`；`NEW_FAILURES=0`；`FAILURE_TABLE_ROWS=<n>`；`FAILURE_TABLE_CONSISTENT=1`；`R2_PHASE_ROW_COUNT=6`；`RESET_CLEARS_ROWS=1`；`RESET_REBUILDS_AFTER_DROP=1`",
+      "actual": "PROBE_P50_MS_BEFORE=387; PROBE_P50_MS_AFTER=25; PROBE_P50_RATIO_PCT=6; PROBE_P50_WITHIN_TARGET=1; PROBE_SAMPLES_OK=1; RESET_TOTAL_MS_AFTER=557; HANDLERS_RUNTIME_SEC_AFTER=832; R2_SUITE_RAN=1; HANDLERS_NO_REGRESSION=1; BASELINE_FAIL_COUNT=14; NEW_FAILURES=0; FAILURE_TABLE_ROWS=14; FAILURE_TABLE_CONSISTENT=1; R2_PHASE_ROW_COUNT=6; RESET_CLEARS_ROWS=1; RESET_REBUILDS_AFTER_DROP=1; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0",
+      "expected": "`PROBE_P50_WITHIN_TARGET=1`（探测 p50 比值 ≤ 20）、`PROBE_SAMPLES_OK=1`（两侧各 20 轮且值 > 0）、`R2_SUITE_RAN=1`、`HANDLERS_NO_REGRESSION=1`（after ≤ before×1.15）、`NEW_FAILURES=0`、`FAILURE_TABLE_CONSISTENT=1`、`R2_PHASE_ROW_COUNT=6`、两个守卫均 1；`BASELINE_FAIL_COUNT` 只记录环境既有失败数（不设 0 门，见 D8）",
+      "negative": "退回逐表探测 → 比值 > 20 → `PROBE_P50_WITHIN_TARGET` 变 0；采样缺失/轮数不足 → `PROBE_SAMPLES_OK` 变 0；把 TRUNCATE 换成 DELETE → `RESET_CLEARS_ROWS` 变 0；删兜底 → `RESET_REBUILDS_AFTER_DROP` 变 0；出现 base 集合之外的失败 → `NEW_FAILURES` > 0 且 `FAILURE_TABLE_CONSISTENT` 变 0；全包没跑成（0s / 0 用例）→ `R2_SUITE_RAN` 变 0；墙钟 > before×1.15 → `HANDLERS_NO_REGRESSION` 变 0",
+      "negative_result": "逐表探测的旧实现（base 提交 fe6ab86b6）在同命令下给出 SCHEMA_PROBE 245ms + EMPTY_PROBE 142ms = 387ms，相当于反向比值 100% ≫ 20% → PROBE_P50_WITHIN_TARGET=0（本行 fix 侧为 25ms，比值 6%）；TRUNCATE 语义破坏由两个守卫用例覆盖（ResetClearsRows / ResetRebuildsMissingTable，去掉 TRUNCATE 或兜底分支即变 0）；失败差分口径由 base 侧 14 条既有失败（12 条 IAM 不可达 + 2 条可见组织数不符，均为环境/基线既有）与 NEW_FAILURES=0 共同证明。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3339.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3339/R3-isolation-eval.txt"
+      ],
+      "assert": "`PKG_HANDLERS_SEC=<n>`；`PKG_NON_HANDLERS_SEC=<n>`；`PKG_SERIAL_SUITE_SEC=<n>`；`PKG_HANDLERS_SHARE_PCT=<n>`；`PKG_PARALLEL_GAIN_PCT=<n>`；`PKG_PARALLEL_IS_ORDER_OF_MAGNITUDE=0`；`WITHIN_PKG_CEILING_SEC=<n>`；`ENV_OVERRIDE_READER_FILES=2`；`DEFAULT_DB_NAME_SHARED=1`；`FOLLOWUP_ISSUE_EXISTS=1`",
+      "actual": "PKG_HANDLERS_SEC=1157; PKG_NON_HANDLERS_SEC=31; PKG_SERIAL_SUITE_SEC=1188; PKG_HANDLERS_SHARE_PCT=97; PKG_PARALLEL_GAIN_PCT=3; PKG_PARALLEL_IS_ORDER_OF_MAGNITUDE=0; WITHIN_PKG_CEILING_SEC=579; ENV_OVERRIDE_READER_FILES=2; DEFAULT_DB_NAME_SHARED=1; FOLLOWUP_ISSUE_EXISTS=1; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0",
+      "expected": "`PKG_PARALLEL_IS_ORDER_OF_MAGNITUDE=0`、`ENV_OVERRIDE_READER_FILES=2`、`DEFAULT_DB_NAME_SHARED=1`、`FOLLOWUP_ISSUE_EXISTS=1`",
+      "negative": "把包级收益算成 ≥10% → 该 token 变 1（与日志矛盾）；漏掉 services 的 env 读取方 → `ENV_OVERRIDE_READER_FILES<2`；#3340 被关闭/删除 → `FOLLOWUP_ISSUE_EXISTS` 变 0",
+      "negative_result": "用同一 R1 包耗时表计算：非 handlers 合计 31s / 整轮 1188s = 3%，故 PKG_PARALLEL_IS_ORDER_OF_MAGNITUDE=0；若把包级收益算成 ≥10%，该 token 会变 1 并与日志矛盾（已提交的两轮 batch 日志同样是 handlers 占 95%+）。ENV_OVERRIDE_READER_FILES=2 由 services/database 两个解析器源码命中验证；#3340 用 gh 查询为 OPEN。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3339.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3339/R4-doc.txt"
+      ],
+      "assert": "`DOC_SECTION_HITS=1`；`DOC_ANCHOR_INFORMATION_SCHEMA=1`；`DOC_ANCHOR_RTT_LE_8=1`；`DOC_ANCHOR_FOLLOWUP=1`",
+      "actual": "DOC_SECTION_HITS=1; DOC_ANCHOR_INFORMATION_SCHEMA=1; DOC_ANCHOR_RTT_LE_8=1; DOC_ANCHOR_FOLLOWUP=1; VERIFY_HIT=22; VERIFY_MISS=0; VERIFY_MISMATCH=0",
+      "expected": "四个 token 均 = 1",
+      "negative": "小节缺失 → `DOC_SECTION_HITS` 变 0；只写「优化了」不写往返口径 → 锚点 token 0",
+      "negative_result": "小节锚点由 grep -c 与 awk 段落提取计数：标题 1 处、information_schema 1 处、「往返 ≤ 8」1 处、#3340 1 处。Rev 4 按审计 Round 1 Bug 3 更正口径：文档把往返拆成三行——非 seed 路径 ≤ 8（终止泄漏连接 1 + 建表探测 1 + 表清单 1 + 空表探测 1 + TRUNCATE 事务 4）、seed 11（1 条 seedSQL + 10 条 membership_levels upsert，`testfixtures/template.go:80-88`）、单次重置总数 ≈ 19；因此 `≤ 8` 现在只覆盖探测/清表路径，总数不再被写成 ≤ 8，量级是 ≈14× 而非 ≈34×。若文档未落地（小节缺失）则四个 token 均变 0，runner 会判红。",
+      "pass": true
+    }
+  ]
+}
