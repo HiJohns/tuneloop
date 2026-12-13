@@ -6,7 +6,7 @@
 - build: 1.0.30b41902f5b7
 - commit: 30b41902f5b7c0410745230d347cd0a8f733c7b9
 - dirty: false
-- gate: FAIL (pre-ready-3372.json @ 20261214-034832)
+- gate: PASS (pre-ready-3372.json @ 20261214-035108)
 - evidence rows: 6/6 PASS
 
 ### Evidence Contract
@@ -45,7 +45,7 @@
 - commit: 30b41902f5b7c0410745230d347cd0a8f733c7b9
 - dirty: false
 - plan_sha256: a7ec083354e6218d45a2fa997790ba43f9abdb33775fab72f2a5c3660e10beb6
-- head: 2ca4094fad354701341e00ab1109b942537666b4
+- head: 2313d78d67d55ba785d7011d2427f004003581fd
 
 ### Conclusion
 
