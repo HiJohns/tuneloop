@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3270,
+  "build": "1.0.bd6e66c9713a",
+  "commit": "bd6e66c9713a0f8bff7c17fbf0847d04cdbf4bc3",
+  "dirty": false,
+  "plan_sha256": "4ef0dfd57ae4a261de1a06ef137f21974bca8d9fc11ea550656904acf9718029",
+  "tooling_commit": "22755c52d4a763045b55145db29a153249d8af33",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3270.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3270/R1-login-lockout.txt"
+      ],
+      "assert": "exit 0；首行 provenance；runner 内 -run TestLoginLockout3270 输出的 token 与末行 RESULT: PASS",
+      "actual": "R1_LOCK_HTTP=423 R1_LOCK_CODE=42300 R1_LOCK_RETRY_AFTER=1800 R1_LOCK_DATA_RETRY=1800 R1_LOCK_MSG_SECONDS=1 R1_LOCK_MSG_FORBIDDEN=0 RESULT: PASS",
+      "expected": "R1_LOCK_HTTP=423、R1_LOCK_CODE=42300、R1_LOCK_RETRY_AFTER=1800、R1_LOCK_DATA_RETRY=1800、R1_LOCK_MSG_SECONDS=1、R1_LOCK_MSG_FORBIDDEN=0",
+      "negative": "不加 423 分支 → R1_LOCK_HTTP 取 502；复用 42900/40923 → R1_LOCK_CODE 取 42900/40923；把 body 拼进 message → R1_LOCK_MSG_FORBIDDEN 变 1",
+      "negative_result": "not_triggered: 不加 423 分支 → R1_LOCK_HTTP 取 502",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3270.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3270/R2-login-mapping-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；-run TestLoginStatusMapping3270 的 token 与末行 RESULT: PASS",
+      "actual": "R2_UNAUTHORIZED_CODE=40006 R2_FORBIDDEN_CODE=40007 R2_GONE_CODE=40008 R2_TRANSPORT_HTTP=502 R2_TRANSPORT_CODE=50001 R2_LOCK_THROTTLE_FAILURES=0 R2_LOCK_NO_REMAINING_RETRY=1 RESULT: PASS",
+      "expected": "R2_UNAUTHORIZED_CODE=40006、R2_FORBIDDEN_CODE=40007、R2_GONE_CODE=40008、R2_TRANSPORT_HTTP=502、R2_TRANSPORT_CODE=50001、R2_LOCK_THROTTLE_FAILURES=0、R2_LOCK_NO_REMAINING_RETRY=1",
+      "negative": "对 423 调 recordFailure → R2_LOCK_THROTTLE_FAILURES 变 1；把 500 也映射成 423 → R2_TRANSPORT_HTTP 变 423；缺字段时编造秒数 → R2_LOCK_NO_REMAINING_RETRY 变 1800",
+      "negative_result": "not_triggered: 对 423 调 recordFailure → R2_LOCK_THROTTLE_FAILURES 变 1",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3270.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3270/R3-cancel-lockout.txt"
+      ],
+      "assert": "exit 0；首行 provenance；-run TestCancelLockout3270 的 token 与末行 RESULT: PASS",
+      "actual": "R3_LOCK_HTTP=423 R3_LOCK_CODE=42300 R3_LOCK_RETRY_AFTER=1800 R3_LOCK_IAM_WRITES=0 R3_LOCK_LOCAL_ROWS=1 R3_BADPASSWORD_CODE=40923 R3_TRANSPORT_CODE=50000 RESULT: PASS",
+      "expected": "R3_LOCK_HTTP=423、R3_LOCK_CODE=42300、R3_LOCK_RETRY_AFTER=1800、R3_LOCK_IAM_WRITES=0、R3_LOCK_LOCAL_ROWS=1、R3_BADPASSWORD_CODE=40923、R3_TRANSPORT_CODE=50000",
+      "negative": "不映射 423 → R3_LOCK_HTTP 取 502 且 R3_LOCK_CODE 取 50000；把锁定当密码错误 → R3_LOCK_CODE 取 40923；锁定路径仍写 IAM → R3_LOCK_IAM_WRITES 变 1",
+      "negative_result": "not_triggered: 不映射 423 → R3_LOCK_HTTP 取 502 且 R3_LOCK_CODE 取 50000",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3270.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3270/R4-docs-and-maps.txt"
+      ],
+      "assert": "exit 0；首行 provenance；文档/码表 grep 计数 + parity 脚本退出码 + 末行 RESULT: PASS",
+      "actual": "R4_API_DOC_42300_ROWS=3 R4_API_DOC_SECTION=1 R4_PC_MAP_42300=1 R4_MOBILE_MAP_42300=1 R4_PARITY_EXIT=0 RESULT: PASS",
+      "expected": "R4_API_DOC_42300_ROWS=3、R4_API_DOC_SECTION=1、R4_PC_MAP_42300=1、R4_MOBILE_MAP_42300=1、R4_PARITY_EXIT=0",
+      "negative": "漏写 §2.4.4 → R4_API_DOC_SECTION 变 0；只改一端码表 → R4_MOBILE_MAP_42300 或 R4_PC_MAP_42300 变 0；两端文案不一致 → R4_PARITY_EXIT 非 0",
+      "negative_result": "not_triggered: 漏写 §2.4.4 → R4_API_DOC_SECTION 变 0",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3270.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3270/R5-build-lint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；cd backend 构建 + 编译冒烟退出码 + ESLint no-undef 计数 + 末行 RESULT: PASS",
+      "actual": "R5_BUILD_EXIT=0 R5_COMPILE_SMOKE_EXIT=0 R5_ESLINT_UNDEF=0 R5_ESLINT_FILES=2 RESULT: PASS",
+      "expected": "R5_BUILD_EXIT=0、R5_COMPILE_SMOKE_EXIT=0、R5_ESLINT_UNDEF=0、R5_ESLINT_FILES=2",
+      "negative": "编译失败 → R5_BUILD_EXIT 非 0；漏 import → R5_ESLINT_UNDEF 非 0；只 lint 一端 → R5_ESLINT_FILES 变 1",
+      "negative_result": "not_triggered: 编译失败 → R5_BUILD_EXIT 非 0",
+      "pass": true
+    }
+  ]
+}

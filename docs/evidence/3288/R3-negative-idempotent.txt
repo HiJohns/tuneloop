@@ -1,0 +1,15 @@
+# build=1.0.1b4945aca223 # commit=1b4945aca223c9a7c1803784a17f440d6031d2d3 # dirty=false
+# #3288 R3 — 负例与幂等（沙箱测试整体退出码=0）
+# s2 tuneloop 不建 debug / s3 目标缺失 / s4 目标是 symlink / s5 二次运行 / s6 含空格路径 / s7 缺参
+R3_TUNELOOP_DEBUG_DIRS=0
+R3_MISSING_TARGET_RC=1
+R3_SYMLINK_TARGET_RC=1
+R3_USAGE_RC=1
+R3_RERUN_RC=0
+R3_SPACE_PATH_RC=0
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

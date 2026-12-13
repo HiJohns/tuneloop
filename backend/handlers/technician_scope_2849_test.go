@@ -2,7 +2,7 @@ package handlers
 
 // #2849 R2/R3：技师域判定的请求级验收（不是源码 grep）。
 //
-// R2（权限面）：商户级技师（JWT role=repair_technician、oid==tid==商户根）可对本商户
+// R2（权限面）：商户级技师（JWT fn 含 repair_technician、oid==tid==商户根）可对本商户
 // 子树网点报价 / 接管 / 受理（含 AcceptRepair 受理维修完成）；跨商户一律拒绝；
 // 存量网点技师（site_members 行）行为不变。
 // R3（写入面）：网点域写入入口 + PUT /users/:id（含仅改 site_id 的 performSiteTransfer
@@ -168,12 +168,13 @@ func setupFixture2849(t *testing.T) *fixture2849 {
 	return f
 }
 
-func router2849(t *testing.T, tenant, org, user, role string) *gin.Engine {
+// router2849 的 fnRoles 对应 JWT `fn_roles` claim（#3257 D-12：技师能力只看功能角色）。
+func router2849(t *testing.T, tenant, org, user, role string, fnRoles []string) *gin.Engine {
 	t.Helper()
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		c.Request = c.Request.WithContext(
-			testutil.TestActor{TenantID: tenant, OrgID: org, UserID: user, Role: role}.InjectContext(c.Request.Context()))
+			testutil.TestActor{TenantID: tenant, OrgID: org, UserID: user, Role: role, FunctionalRoles: fnRoles}.InjectContext(c.Request.Context()))
 		c.Next()
 	})
 	userH := &UserStaffHandler{}
@@ -257,8 +258,8 @@ func TestTechnicianScope2849Handlers(t *testing.T) {
 		}
 	}
 
-	techRouter := router2849(t, f.merchant, f.merchant, f.techSub, "repair_technician")
-	legacyRouter := router2849(t, f.merchant, f.merchant, f.legacySub, "repair_technician")
+	techRouter := router2849(t, f.merchant, f.merchant, f.techSub, "STAFF", []string{"repair_technician"})
+	legacyRouter := router2849(t, f.merchant, f.merchant, f.legacySub, "repair_technician", nil)
 
 	// --- 报价：同商户网点允许 / 他商户网点拒绝 ---
 	reqID, _ := seedRepairCase2849(t, db, f, f.site)
@@ -322,7 +323,7 @@ func TestTechnicianWritePath2849(t *testing.T) {
 	f := setupFixture2849(t)
 	db := f.db
 	iam := newIAMMock2849(t)
-	adminRouter := router2849(t, f.merchant, f.merchant, f.adminSub, "ADMIN")
+	adminRouter := router2849(t, f.merchant, f.merchant, f.adminSub, "ADMIN", nil)
 	mismatch := 0
 
 	deny := func(name string, w *httptest.ResponseRecorder) {

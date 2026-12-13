@@ -87,7 +87,7 @@ func TestOrgManagement(t *testing.T) {
 	createBody, _ := json.Marshal(map[string]interface{}{
 		"name":    "测试网点A",
 		"address": "北京市海淀区中关村",
-		"type":    "standard",
+		"type":    "direct",
 		"phone":   "010-12345678",
 	})
 	req := httptest.NewRequest("POST", "/api/merchant/sites", bytes.NewBuffer(createBody))

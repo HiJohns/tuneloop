@@ -263,14 +263,25 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		IdCardExpire    string `json:"id_card_expire"`    // #1807: 有效期（YYYY-MM-DD 或「长期」）
 		IdCardAuthority string `json:"id_card_authority"` // #1807: 签发机关
 		IdCardAddress   string `json:"id_card_address"`   // #1807: 证件住址
-		SecondDocType   string `json:"second_doc_type"`   // #1924: 员工审核时指定第二证件类型（student/teacher/work/other）
+		SecondDocType   string `json:"second_doc_type"`   // #3162: 第二证件类型已退役，接受但忽略
+		// #3298: 员工已核对「证件照上的姓名 == 待确认姓名」。注册核身批次
+		// （kind != second_doc）approve 必须为 true；缺失/显式 false 一律 400。
+		NameMatchesIDCard bool `json:"name_matches_id_card"`
+		// #3298: 结构化驳回类型（reject 必填，5 值枚举，唯一判定见 validRejectCode）。
+		RejectCode string `json:"reject_code"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": bindmsg.Message(err)})
 		return
 	}
+	// #3298 校验顺序锁定：reason → reject_code → batch(404) → second_doc → 5 项实名 → 姓名确认。
+	// 前两条与既有测试文案绑定（bind_migration_2880_test.go:312 依赖 reason 文案）。
 	if req.Action == "reject" && req.Reason == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "reason is required for reject"})
+		return
+	}
+	if req.Action == "reject" && !validRejectCode(req.RejectCode) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": rejectCodeRequiredMessage})
 		return
 	}
 
@@ -294,13 +305,9 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	collected := false
 	if req.Action == "approve" {
 		if batch.Kind == "second_doc" {
-			// 第二证件复审：身份证实名信息已认证，仅需指定类型。
+			// #3162: 第二证件复审只复核证件照并置认证态 —— 类型已退役，不再必填。
 			if !secondDocPresent {
 				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "user has no second document to review"})
-				return
-			}
-			if !validSecondDocType(req.SecondDocType) {
-				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "second_doc_type 必填且需为 student/teacher/work/other"})
 				return
 			}
 		} else {
@@ -310,20 +317,21 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "real_name, id_card_no, id_card_expire, id_card_authority and id_card_address are required for approve (user has no existing ID info)"})
 				return
 			}
+			// #3298: 人工审核不得「未核对即通过」——已采录/未采录两条分支都必须显式确认
+			// 姓名与身份证一致（bool 零值与显式 false 语义相同）。
+			if !req.NameMatchesIDCard {
+				c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": nameMatchesRequiredMessage})
+				return
+			}
 		}
 	}
 
-	// #2057 裁定3: 员工指定 student 作为第二证件时，用户必须已提交介绍信，
-	// 否则不允许通过（应走既有 reject/通知链路要求补传）。
-	if req.Action == "approve" && batch.Kind == "second_doc" && req.SecondDocType == "student" {
-		if !(targetUserFound && targetUser.IntroLetterURL != nil && *targetUser.IntroLetterURL != "") {
-			c.JSON(http.StatusConflict, gin.H{
-				"code":    40912,
-				"message": "学生证作为第二证件需介绍信，请驳回并要求补传",
-				"data":    gin.H{"reasons": []string{"no_intro_letter"}},
-			})
-			return
-		}
+	// #3162: 介绍信门禁（40912）随类型退役一并删除。
+
+	// #3298: 结构化驳回 → 顾客可见文案（标签 + 指引 + 可选备注），落库/通知/快照同源。
+	rejectText := ""
+	if req.Action == "reject" {
+		rejectText = rejectReasonText(req.RejectCode, req.Reason)
 	}
 
 	// 操作人姓名（本地 users 缓存，audit 留痕用）。
@@ -345,8 +353,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		// - 未采录：员工填写 5 项实名信息一并落库
 		userUpdates := map[string]interface{}{}
 		if batch.Kind == "second_doc" {
-			// #1924: 第二证件复审只落类型与认证态，不触碰 face_verified。
-			userUpdates["id_photo_other_type"] = req.SecondDocType
+			// #3162: 第二证件复审只落认证态；类型为历史只读列（不回填）。
 			userUpdates["id_photo_other_verified"] = true
 			userUpdates["updated_at"] = now
 		} else {
@@ -384,9 +391,9 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 			ensureSecondDocBatch(tx, batch.UserID)
 		}
 	} else {
-		// 驳回：批次 rejected + reason。
+		// 驳回：批次 rejected + 结构化文案（#3298：员工只能从 5 类中选择，顾客看到标签+指引）。
 		if err := tx.Model(&batch).Updates(map[string]interface{}{
-			"status": "rejected", "reject_reason": req.Reason,
+			"status": "rejected", "reject_reason": rejectText,
 			"reviewed_by": operatorName, "reviewed_at": now,
 		}).Error; err != nil {
 			tx.Rollback()
@@ -442,12 +449,18 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	}
 	if req.Action == "approve" {
 		snapshot["result"] = "approved"
-		if req.SecondDocType != "" {
-			snapshot["second_doc_type"] = req.SecondDocType
+		// #3298: 注册核身审批记录「姓名一致性核对」结论与确认时间（可追溯）。
+		// second_doc 复审批次无姓名核对对象（D1），不写这三个键。
+		// #3162: 第二证件类型已退役，不再进入 audit 快照。
+		if batch.Kind != "second_doc" {
+			snapshot["name_checked"] = true
+			snapshot["name_checked_at"] = now.Format(time.RFC3339)
+			snapshot["name_consistency"] = "matched"
 		}
 	} else {
 		snapshot["result"] = "rejected"
-		snapshot["reject_reason"] = req.Reason
+		snapshot["reject_reason"] = rejectText
+		snapshot["reject_code"] = req.RejectCode
 	}
 	action := "face_review_approve"
 	if req.Action == "reject" {
@@ -455,6 +468,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	}
 	detailsJSON, _ := json.Marshal(snapshot)
 	detailStr := string(detailsJSON)
+	// #3298 (D3): 审计失败 fail-closed——审计是「未核对即通过」的证明，写不进去就不能算审批成功。
 	if err := tx.Create(&models.AuditLog{
 		ID:           uuid.New().String(),
 		TenantID:     "00000000-0000-0000-0000-000000000000",
@@ -465,7 +479,10 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 		Details:      &detailStr,
 		CreatedAt:    now,
 	}).Error; err != nil {
+		tx.Rollback()
 		log.Printf("[FaceReview] audit log write failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "审核结果保存失败，请刷新后重试"})
+		return
 	}
 
 	tx.Commit()
@@ -477,7 +494,7 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 				"您的人脸核身已审核通过，实名认证已完成", targetUser.ID, "user")
 		} else {
 			services.Notify(db, targetUser.TenantID, targetUser.ID, "id_verify", "实名认证未通过，请重新采集",
-				"您的人脸核身审核未通过，请重新采集。原因："+req.Reason, targetUser.ID, "user")
+				"您的人脸核身审核未通过，请重新采集。原因："+rejectText, targetUser.ID, "user")
 		}
 	}
 
@@ -487,13 +504,49 @@ func (h *FaceReviewHandler) Review(c *gin.Context) {
 	})
 }
 
-// #1924: reviewer-assigned second document type.
-func validSecondDocType(t string) bool {
-	switch t {
-	case "student", "teacher", "work", "other":
+// #3162: 第二证件类型（原 #1924 审核员指定）已退役 —— 校核函数随写入路径一并删除，
+// 避免留下无调用方的死代码。
+
+// #3298: 人工审核的请求校验文案（前后端/文档共用同一措辞，避免口径漂移）。
+const (
+	nameMatchesRequiredMessage = "name_matches_id_card must be true (reviewer must confirm real_name matches the ID card)"
+	rejectCodeRequiredMessage  = "reject_code is required for reject and must be one of name_mismatch/id_photo_unclear/selfie_mismatch/id_expired/other"
+)
+
+// #3298: 结构化驳回类型的唯一判定。前端选项集必须与此逐字一致（R6 码表一致性断言）。
+func validRejectCode(code string) bool {
+	switch code {
+	case "name_mismatch", "id_photo_unclear", "selfie_mismatch", "id_expired", "other":
 		return true
 	}
 	return false
+}
+
+// #3298: rejectCodeText 返回（标签, 顾客可见指引）——顾客提示的唯一文案源。
+func rejectCodeText(code string) (string, string) {
+	switch code {
+	case "name_mismatch":
+		return "姓名与身份证不一致", "请重新上传本人身份证照片；如证件信息有误，请联系平台客服更正姓名"
+	case "id_photo_unclear":
+		return "身份证照片不清晰或不完整", "请重新上传清晰、完整的身份证正反面照片"
+	case "selfie_mismatch":
+		return "自拍与本人或证件照不符", "请重新采集自拍核身素材（确保本人出镜、光线充足）"
+	case "id_expired":
+		return "身份证已过期", "请更新身份证后重新上传证件照"
+	default:
+		return "其他（见审核备注）", "请按审核备注补充材料后重新提交"
+	}
+}
+
+// #3298: rejectReasonText 拼装写入 face_capture_batches.reject_reason 的顾客可见文案：
+// "<标签>：<指引>"，审核备注非空时追加 "（审核备注：<reason>）"。
+func rejectReasonText(code, note string) string {
+	label, guidance := rejectCodeText(code)
+	text := label + "：" + guidance
+	if strings.TrimSpace(note) != "" {
+		text += "（审核备注：" + strings.TrimSpace(note) + "）"
+	}
+	return text
 }
 
 // faceReviewHistoryItem（#2242）：实名审核历史行（含审批时留存快照）。
@@ -505,6 +558,10 @@ type faceReviewHistoryItem struct {
 	Kind            string `json:"kind"`
 	Result          string `json:"result"` // approve / reject
 	RejectReason    string `json:"reject_reason,omitempty"`
+	RejectCode      string `json:"reject_code,omitempty"`      // #3298: 结构化驳回类型（旧记录为空）
+	NameChecked     bool   `json:"name_checked"`               // #3298: 员工已确认姓名一致（旧记录 false，不推断）
+	NameCheckedAt   string `json:"name_checked_at,omitempty"`  // #3298: 确认时间
+	NameConsistency string `json:"name_consistency,omitempty"` // #3298: 一致性结论（matched）
 	ReviewedBy      string `json:"reviewed_by,omitempty"`
 	ReviewedAt      string `json:"reviewed_at,omitempty"`
 	SubmittedAt     string `json:"submitted_at,omitempty"`
@@ -540,6 +597,23 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 				[]string{"face_review_approve", "face_review_reject"}).
 			Where("details->>'real_name' ILIKE ?", "%"+rn+"%")
 		q = q.Where("user_id IN (?) OR user_id IN (?)", userSub, snapSub)
+	}
+	// #3298: 结构化驳回类型过滤（非法值 → 400，不静默返回空）。
+	if rc := strings.TrimSpace(c.Query("reject_code")); rc != "" {
+		if !validRejectCode(rc) {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": rejectCodeRequiredMessage})
+			return
+		}
+		// #3298 审计修复（Bug 1）：过滤必须精确到「被驳回的那一批次」。同一用户
+		// 可能有多批核身（驳回后重新提交），按用户（resource_id）过滤会把该用户
+		// 后续已通过批次 / 其他驳回类型的批次一并返回 → 历史结果错误。
+		// 快照 details.batch_id 即被驳回批次的 id；正则约束避免历史脏值触发
+		// uuid 转换错误（22P02），缺失 batch_id 的旧记录自然不命中。
+		codeSub := db.Table("audit_logs").Select("(details->>'batch_id')::uuid").
+			Where("resource_type = ? AND action = ?", "user", "face_review_reject").
+			Where("details->>'reject_code' = ?", rc).
+			Where("details->>'batch_id' ~ ?", "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+		q = q.Where("id IN (?)", codeSub)
 	}
 
 	var total int64
@@ -581,6 +655,11 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 		IDCardAddress   string `json:"id_card_address"`
 		SecondDocType   string `json:"second_doc_type"`
 		BatchID         string `json:"batch_id"`
+		// #3298: 姓名一致性核对留痕（旧记录缺失 → 零值，UI 显示「未记录」）。
+		NameChecked     bool   `json:"name_checked"`
+		NameCheckedAt   string `json:"name_checked_at"`
+		NameConsistency string `json:"name_consistency"`
+		RejectCode      string `json:"reject_code"`
 	}
 	snapByBatch := map[string]snapshot{}
 	if len(userIDs) > 0 {
@@ -636,6 +715,11 @@ func (h *FaceReviewHandler) History(c *gin.Context) {
 			item.IDCardAuthority = snap.IDCardAuthority
 			item.IDCardAddress = snap.IDCardAddress
 			item.SecondDocType = snap.SecondDocType
+			// #3298: 确认结论/时间/驳回码（旧快照无这些键 → 零值，不推断为已确认）。
+			item.NameChecked = snap.NameChecked
+			item.NameCheckedAt = snap.NameCheckedAt
+			item.NameConsistency = snap.NameConsistency
+			item.RejectCode = snap.RejectCode
 			// #2242 审计修复：实名姓名以**审批快照**为准（后续改名不影响历史），
 			// 仅旧审批无快照时回退 users 当前值。
 			if snap.RealName != "" {

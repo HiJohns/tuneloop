@@ -66,7 +66,7 @@ func TestTransferOwnershipEndpointMissing_2706(t *testing.T) {
 			logs := captureLog2592(t)
 			r := ownershipRouter2546(t, f.orgID, f.orgID)
 			w := doOwnershipRequest2546(t, r, http.MethodPost, "/merchants/"+f.merchantID+"/transfer-ownership",
-				`{"user_id":"`+f.staffID+`"}`)
+				`{"user_id":"`+f.adminID+`"}`)
 
 			body := w.Body.String()
 			require.Equal(t, http.StatusInternalServerError, w.Code, "%s 形状必须 500：%s", shape.name, body)
@@ -92,11 +92,11 @@ func TestTransferOwnershipEndpointMissing_2706(t *testing.T) {
 
 			var targetRow models.MerchantMember
 			require.NoError(t, database.GetDB().
-				Where("merchant_id = ? AND user_id = ?", f.merchantID, f.staffID).First(&targetRow).Error)
-			if targetRow.Role != "merchant_staff" {
+				Where("merchant_id = ? AND user_id = ?", f.merchantID, f.adminID).First(&targetRow).Error)
+			if targetRow.Role != "merchant_admin" {
 				localUnchanged = false
 			}
-			assert.Equal(t, "merchant_staff", targetRow.Role, "TARGET_ROLE_UNCHANGED")
+			assert.Equal(t, "merchant_admin", targetRow.Role, "TARGET_ROLE_UNCHANGED")
 
 			mock.mu.Lock()
 			calls := mock.transferCalls
@@ -172,7 +172,7 @@ func TestTransferOwnershipBusiness404Preserved_2706(t *testing.T) {
 
 	r := ownershipRouter2546(t, f.orgID, f.orgID)
 	w := doOwnershipRequest2546(t, r, http.MethodPost, "/merchants/"+f.merchantID+"/transfer-ownership",
-		`{"user_id":"`+f.staffID+`"}`)
+		`{"user_id":"`+f.adminID+`"}`)
 
 	body := w.Body.String()
 	require.Equal(t, http.StatusNotFound, w.Code, "业务 404 必须保持 404：%s", body)

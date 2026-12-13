@@ -1,0 +1,7 @@
+# build=1.0.d79d39ba93f4 # commit=d79d39ba93f4a1101ea06ccc018f6a0f1c624321 # dirty=false
+# doc=docs/ops/technician-identity.md sections=4 write_rows=5 broken_template=0 inline_handler_write=0
+DOC_TECH_IDENTITY_SECTIONS=4
+DOC_WRITE_PATH_ROWS=5
+SCAN_BROKEN_TEMPLATE_API=0
+SCAN_HANDLER_INLINE_TECH_WRITE=0
+RESULT: PASS

@@ -1,0 +1,59 @@
+# #3178 验收复跑（2026-12-10，testPlan #3247）
+# preprod build: 1.0.115 / 56e7baf63（全部 fix 已是其祖先）
+# 复跑节点: heavy（hostname ip-172-31-5-179），集成树 origin/main ef7e84ab8
+# 命令: bash scripts/verify-3178.sh r1 r2 r3 r4 r5 r6 r7
+# 测试库: 127.0.0.1:15433 tuneloop_test_3178（真实 PG；IAM 为 fake 客户端）
+# 结果: 全部合同行 VERIFY_HIT/MISS/MISMATCH 对账通过，RESULT: PASS
+
+## R1-subject-org.txt
+R1_STATUS=200
+R1_CODE=20000
+R1_SUBJECT_IS_IAMSUB=1
+R1_SUBJECT_IS_LOCAL=0
+R1_ORG_IS_USER=1
+R1_ORG_IS_ADMIN=0
+R1_LOCAL_UPDATED=1
+R1_OK=1
+RESULT: PASS
+
+## R2-iam-failure.txt
+R2_STATUS=500
+R2_CODE=50000
+R2_SUBJECT_IS_IAMSUB=1
+R2_LOCAL_UNCHANGED=1
+R2_OK=1
+RESULT: PASS
+
+## R3-equal-id-org.txt
+R3_STATUS=200
+R3_CODE=20000
+R3_SUBJECT_IS_EXPECTED=1
+R3_ORG_IS_EXPECTED=1
+R3_OK=1
+RESULT: PASS
+
+## R4-legacy-iamsub-path.txt
+R4_STATUS=200
+R4_SUBJECT_IS_INPUT=1
+R4_ORG_IS_USER=1
+R4_OK=1
+RESULT: PASS
+
+## R5-existing-suite.txt
+R5_EXIT=0
+R5_PASS_COUNT=3
+R5_OK=1
+RESULT: PASS
+
+## R6-residual-scan.txt
+R6_LOCAL_SUBJECT_HITS=0
+R6_RESOLVER_CALLS=1
+R6_LOCAL_WRITE_HITS=1
+R6_OK=1
+RESULT: PASS
+
+## R7-build-compile-smoke.txt
+R7_BUILD_EXIT=0
+R7_SMOKE_EXIT=0
+R7_OK=1
+RESULT: PASS

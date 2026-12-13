@@ -1,0 +1,28 @@
+# build=1.0.2b4b05ef9b82 # commit=2b4b05ef9b8224a96ee6c7595941302fd86b4996 # dirty=false
+--- eslint (tail) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-f0ca92f9 at_ms=1796793909749 wait_ms=896
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-f0ca92f9 wait_ms=896
+
+/tmp/opencode/tuneloop/wt-3227/frontend-mobile/src/pages/TechList.jsx
+   33:32   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                    i18n/no-hardcoded-ui-string
+   51:22   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                    i18n/no-hardcoded-ui-string
+   64:6    warning  React Hook useEffect has missing dependencies: 'baseUrl', 'isStaff', and 'nav'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+   72:78   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                    i18n/no-hardcoded-ui-string
+   80:80   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                    i18n/no-hardcoded-ui-string
+   92:62   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                    i18n/no-hardcoded-ui-string
+   94:62   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                    i18n/no-hardcoded-ui-string
+  129:94   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                    i18n/no-hardcoded-ui-string
+  165:112  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                    i18n/no-hardcoded-ui-string
+
+✖ 9 problems (0 errors, 9 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796793911825 hold_ms=2076
+R5_ESLINT_EXIT=0
+R5_ESLINT_NO_UNDEF=0
+R5_ESLINT_FILES=2
+VERIFY_HIT=44
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

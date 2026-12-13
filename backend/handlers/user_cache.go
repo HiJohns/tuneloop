@@ -89,8 +89,11 @@ func resolveUserCache(tx *gorm.DB, userID string) (userCacheState, error) {
 	}
 
 	// 2) technician_profiles: merchant-direct technician identity.
+	// #3258 D-6：只有**启用**的档案才产生技师身份 —— 停用技师必须从
+	// `users.role`/`users.roles` 镜像里消失（否则停用后仍被当作技师派单）。
 	var techs []models.TechnicianProfile
-	if err := tx.Where("user_id = ?", userID).Find(&techs).Error; err != nil {
+	if err := tx.Where("user_id = ? AND status = ?", userID, "active").
+		Order("created_at ASC").Find(&techs).Error; err != nil {
 		return userCacheState{}, fmt.Errorf("technician_profiles lookup for %s: %w", userID, err)
 	}
 	if len(techs) > 0 {

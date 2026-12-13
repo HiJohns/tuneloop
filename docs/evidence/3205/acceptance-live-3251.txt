@@ -1,0 +1,45 @@
+# #3205 预生产 live 验收（2026-12-10，testPlan #3251）
+# preprod: tuneloop-pre 1.0.115 / 56e7baf63；beaconiam-pre（beaconiam_pre_snapshot）
+# 账号：商户管理员 linwx1978@yahoo.com（JWT tid=bd6bfa4b…，商户根组织）
+# 目标成员（users.id != iam_sub）：
+#   local id = 7f8085be-3829-4c36-8970-6a6a35670c2f
+#   iam_sub  = 8278bc17-3153-4466-814e-934db3cce3ab
+#   登录组织 = a5eb38d4-5da4-4fbb-bcaa-a5523eac45cb（网点 org；与管理员 org bd6bfa4b 不同）
+
+## 1. 调用
+PUT /api/admin/users/7f8085be-3829-4c36-8970-6a6a35670c2f/permissions
+{"cus_perm_codes":["instrument:read"]}
+-> HTTP 200 {"code":20000,"message":"permissions updated, will take effect on next login"}
+
+后端日志：
+[SetUserPermissions] local=7f8085be-3829-4c36-8970-6a6a35670c2f \
+  iam=8278bc17-3153-4466-814e-934db3cce3ab \
+  org=a5eb38d4-5da4-4fbb-bcaa-a5523eac45cb org_src=target
+
+## 2. IAM 落库（beaconiam_pre_snapshot）
+user_permission_overrides:
+  user_id = 8278bc17-3153-4466-814e-934db3cce3ab   # = users.iam_sub（不是本地 id）
+  org_id  = a5eb38d4-5da4-4fbb-bcaa-a5523eac45cb   # = 成员登录组织（不是管理员 bd6bfa4b）
+  tenant_id = bd6bfa4b-bd6c-4d18-8848-98e9e2c7b3ae
+  cus_perm = 2                                       # 1<<1 = instrument:read
+  granted_by = NULL（tuneloop 以 client credentials 调用）
+
+## 3. 本地缓存
+site_members.cus_perm_codes: {} -> {instrument:read}
+
+## 4. 还原
+PUT … {"cus_perm_codes":[]} -> 200/20000；本地 cus_perm_codes 已回到 {}
+IAM override 仍为 cus_perm=2：
+  根因 = beaconiam `SetUserCustomerPermissions` 的 `Assign(override)` 对零值字段不更新
+  （空集合 → cus_perm=0 被跳过），因此 API 无法清除既有 override。
+  → 需要 Owner 授权删除该测试产生的 override 行（见 Issue 评论），或由 beaconiam 修复。
+
+## 结论
+主体（iam_sub）与组织（成员登录组织）均正确，本地缓存同步；**PASS（功能）**，
+清理项：beaconiam override 行（`user_id=8278bc17…, org_id=a5eb38d4…`）待删除。
+
+## 5. 清理（2026-12-10，Owner 授权）
+DELETE FROM user_permission_overrides
+ WHERE user_id='8278bc17-3153-4466-814e-934db3cce3ab'
+   AND org_id='a5eb38d4-5da4-4fbb-bcaa-a5523eac45cb';
+-> DELETE 1；复查 count=0。本地 site_members.cus_perm_codes={} 保持不变。

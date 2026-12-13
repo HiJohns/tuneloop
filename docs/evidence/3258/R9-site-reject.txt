@@ -1,0 +1,9 @@
+# build=1.0.d79d39ba93f4 # commit=d79d39ba93f4a1101ea06ccc018f6a0f1c624321 # dirty=false
+# R9 --- PASS: TestSiteLevelTechnicianWriteRejected3258 (0.81s)
+# R9 PASS
+# R9 ok  	tuneloop-backend/handlers	1.409s
+SITE_TECH_CASES=5
+SITE_TECH_REJECTED_40002=5
+SITE_TECH_IAM_CALLS=0
+SITE_TECH_LOCAL_ROWS=0
+RESULT: PASS

@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "issue": 3260,
+  "build": "1.0.bdd6084a13d6",
+  "commit": "bdd6084a13d6372ca99cff764e7721233f983eee",
+  "dirty": false,
+  "plan_sha256": "6003a9e8cb29c8934ba45de4366d2534256848f0304f1018a6ff1be46e19d183",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3260.sh r1 > docs/evidence/3260/R1-create.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3260/R1-create.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`CREATE_DEFAULT_TYPE_DIRECT=1`、`CREATE_DEFAULT_IAM_ORGS=1`、`CREATE_OWNER_REJECT_STATUS=400`、`CREATE_OWNER_REJECT_CODE=40002`、`CREATE_OWNER_REJECT_MSG_OK=1`、`CREATE_OWNER_REJECT_IAM=0`、`CREATE_OWNER_REJECT_ROWS=0`、`CREATE_FRANCHISE_REJECT_STATUS=400`、`CREATE_FRANCHISE_REJECT_IAM=0`、`CREATE_UNSUPPORTED_REJECT_CASES=5`、`CREATE_UNSUPPORTED_REJECT_IAM=0`；末行 `RESULT: PASS`",
+      "actual": "CREATE_DEFAULT_IAM_ORGS=1 CREATE_DEFAULT_TYPE_DIRECT=1 CREATE_FRANCHISE_REJECT_IAM=0 CREATE_FRANCHISE_REJECT_STATUS=400 CREATE_OWNER_REJECT_CODE=40002 CREATE_OWNER_REJECT_IAM=0 CREATE_OWNER_REJECT_MSG_OK=1 CREATE_OWNER_REJECT_ROWS=0 CREATE_OWNER_REJECT_STATUS=400 CREATE_UNSUPPORTED_REJECT_CASES=5 CREATE_UNSUPPORTED_REJECT_IAM=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 RESULT_LINE=PASS",
+      "expected": "上述 11 个 token 取所列值",
+      "negative": "去掉建店白名单 → `CREATE_UNSUPPORTED_REJECT_CASES=0`；守卫移到 `CreateOrganization` 之后 → `CREATE_OWNER_REJECT_IAM=1`",
+      "negative_result": "红证明成立：去掉建店白名单（`NormalizeSiteTypeCreate` 恒返回 direct）后，`TestSiteTypeCreate_3260` 在加盟店拒绝处 FAIL —— `expected: 400 actual: 201`，响应体落库 `type:direct`，token 不再产出（用例在非法值被放行时整体判红，与合同负例 `CREATE_UNSUPPORTED_REJECT_CASES=0` 等价）；还原后 11 个 token 全部取期望值。",
+      "provenance": "# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3260.sh r2 > docs/evidence/3260/R2-update.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3260/R2-update.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`UPDATE_OMIT_TYPE_KEPT=1`、`UPDATE_EMPTY_TYPE_KEPT=1`、`UPDATE_EXPLICIT_DIRECT_STATUS=200`、`UPDATE_REJECT_CASES=4`、`UPDATE_REJECT_STATUS=400`、`UPDATE_REJECT_CODE=40002`、`UPDATE_TRANSIT_NO_DOWNGRADE=400`、`UPDATE_TYPE_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "UPDATE_EMPTY_TYPE_KEPT=1 UPDATE_EXPLICIT_DIRECT_STATUS=200 UPDATE_OMIT_TYPE_KEPT=1 UPDATE_REJECT_CASES=4 UPDATE_REJECT_CODE=40002 UPDATE_REJECT_STATUS=400 UPDATE_TRANSIT_NO_DOWNGRADE=400 UPDATE_TYPE_UNCHANGED=1 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 RESULT_LINE=PASS",
+      "expected": "上述 8 个 token 取所列值",
+      "negative": "恢复无条件 `\"type\": req.Type` → `UPDATE_OMIT_TYPE_KEPT=0`；放行降级 → `UPDATE_TRANSIT_NO_DOWNGRADE=200`",
+      "negative_result": "红证明成立：把 `\"type\": req.Type` 恢复为无条件写入后 `UPDATE_OMIT_TYPE_KEPT=0`、`UPDATE_EMPTY_TYPE_KEPT=0`（绿跑均为 1）；还原后恢复 1。放行降级会使 `UPDATE_TRANSIT_NO_DOWNGRADE` 由 400 变 200，同一用例在该断言处判红。",
+      "provenance": "# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3260.sh r3 > docs/evidence/3260/R3-import.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3260/R3-import.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`IMPORT_ACCEPT_ROWS=3`、`IMPORT_ACCEPT_TYPES_DIRECT=3`、`IMPORT_REJECT_ROWS=4`、`IMPORT_REJECT_DB_ROWS=0`、`IMPORT_REJECT_REASON_OK=1`、`IMPORT_NO_DOWNGRADE_FAILED=1`、`IMPORT_DRYRUN_DOWNGRADE_FAILED=1`、`IMPORT_DRYRUN_MATCHES_RUN=1`、`TEMPLATE_TYPE_DIRECT_ONLY=1`；末行 `RESULT: PASS`",
+      "actual": "IMPORT_ACCEPT_ROWS=3 IMPORT_ACCEPT_TYPES_DIRECT=3 IMPORT_DRYRUN_DOWNGRADE_FAILED=1 IMPORT_DRYRUN_MATCHES_RUN=1 IMPORT_NO_DOWNGRADE_FAILED=1 IMPORT_REJECT_DB_ROWS=0 IMPORT_REJECT_REASON_OK=1 IMPORT_REJECT_ROWS=4 TEMPLATE_TYPE_DIRECT_ONLY=1 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 RESULT_LINE=PASS",
+      "expected": "上述 9 个 token 取所列值",
+      "negative": "恢复原样写入 `org.Type` → `IMPORT_ACCEPT_TYPES_DIRECT=0`；降级判定留在 dry-run 之后 → `IMPORT_DRYRUN_DOWNGRADE_FAILED=0`；模板恢复 `加盟店` 样例 → `TEMPLATE_TYPE_DIRECT_ONLY=0`",
+      "negative_result": "红证明成立：① 导入新建分支改回 `Type: org.Type` 后 `IMPORT_ACCEPT_TYPES_DIRECT=1`（<3）；② 把降级判定移回 `if dryRun` 之后（Round 1 Bug 2 原形）后 `IMPORT_DRYRUN_DOWNGRADE_FAILED=0`、`IMPORT_DRYRUN_MATCHES_RUN=0`（预览报 updated、实跑报 failed）；两次均还原后回到 3 / 1 / 1。",
+      "provenance": "# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3260.sh r4 > docs/evidence/3260/R4-iam-sync.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3260/R4-iam-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`SYNC_SITE_TYPE_DIRECT=1`、`SYNC_SITE_ROWS=1`、`SYNC_EMPTY_TYPE_ROWS=0`；末行 `RESULT: PASS`",
+      "actual": "SYNC_EMPTY_TYPE_ROWS=0 SYNC_SITE_ROWS=1 SYNC_SITE_TYPE_DIRECT=1 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 RESULT_LINE=PASS",
+      "expected": "上述 3 个 token 取所列值",
+      "negative": "回退 `Type` 字段 → `SYNC_EMPTY_TYPE_ROWS=1`",
+      "negative_result": "红证明成立：删除 `backend/handlers/iam_proxy.go` 新建站点的 `Type: services.SiteTypeDirect` 后 `SYNC_EMPTY_TYPE_ROWS=1`、`SYNC_SITE_TYPE_DIRECT=0`；还原后为 0/1。",
+      "provenance": "# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3260.sh r5 > docs/evidence/3260/R5-migration.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3260/R5-migration.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`MIG_NORMALIZED_EMPTY=1`、`MIG_NORMALIZED_ZH_DIRECT=1`、`MIG_NORMALIZED_ZH_FRANCHISE=1`、`MIG_KEPT_TRANSIT=1`、`MIG_KEPT_DIRECT=1`、`MIG_KEPT_FRANCHISE=1`、`MIG_IDEMPOTENT_OK=1`、`MIG_UNKNOWN_FAILED=1`、`MIG_UNKNOWN_LISTED_ID=1`、`MIG_UNKNOWN_ATOMIC_ROWS=5`、`MIG_DOWN_OK=1`、`MIG_NO_CHECK_CONSTRAINT=0`；末行 `RESULT: PASS`",
+      "actual": "MIG_DOWN_OK=1 MIG_IDEMPOTENT_OK=1 MIG_KEPT_DIRECT=1 MIG_KEPT_FRANCHISE=1 MIG_KEPT_TRANSIT=1 MIG_NORMALIZED_EMPTY=1 MIG_NORMALIZED_ZH_DIRECT=1 MIG_NORMALIZED_ZH_FRANCHISE=1 MIG_NO_CHECK_CONSTRAINT=0 MIG_UNKNOWN_ATOMIC_ROWS=5 MIG_UNKNOWN_FAILED=1 MIG_UNKNOWN_LISTED_ID=1 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 RESULT_LINE=PASS",
+      "expected": "上述 12 个 token 取所列值",
+      "negative": "去掉 fail-fast → `MIG_UNKNOWN_FAILED=0`；down 漏 `franchise` 映射 → `MIG_DOWN_OK=0`",
+      "negative_result": "红证明成立：把迁移的 `IF bad_count > 0 THEN` 改为 `IF false THEN` 后 `MIG_UNKNOWN_FAILED=0`、`MIG_UNKNOWN_LISTED_ID=0`（未知值不再 fail-fast）；还原后为 1/1。",
+      "provenance": "# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3260.sh r6 > docs/evidence/3260/R6-inventory.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3260/R6-inventory.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`INV_ROWS_TOTAL=6`、`INV_ENUM_DIRECT=2`、`INV_NON_ENUM_ROWS=4`、`INV_NON_ENUM_LISTED_ID=1`、`INV_READONLY_MODE=1`、`INV_DB_WRITES=0`；末行 `RESULT: PASS`",
+      "actual": "INV_DB_WRITES=0 INV_DB_WRITES=0 INV_ENUM_DIRECT=2 INV_ENUM_DIRECT=2 INV_ENUM_FRANCHISE=0 INV_ENUM_FRANCHISE=0 INV_ENUM_TRANSIT=0 INV_ENUM_TRANSIT=0 INV_NON_ENUM_LISTED_ID=1 INV_NON_ENUM_LISTED_ID=1 INV_NON_ENUM_ROWS=4 INV_NON_ENUM_ROWS=4 INV_READONLY_MODE=1 INV_READONLY_MODE=1 INV_ROWS_TOTAL=6 INV_ROWS_TOTAL=6 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 RESULT_LINE=PASS",
+      "expected": "上述 6 个 token 取所列值",
+      "negative": "把 `partner`/`store` 归入 `direct` → `INV_NON_ENUM_ROWS` 4→2；把 `直营店`/空串排除出非枚举口径 → 同样 `=2`",
+      "negative_result": "红证明成立：把 `partner`/`store` 计入 `direct`（即「把待裁决值归入 direct」的凑数口径）后 `INV_NON_ENUM_ROWS=2`、`INV_ENUM_DIRECT=4`；还原后为 4/2。",
+      "provenance": "# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3260.sh r7 > docs/evidence/3260/R7-docs.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3260/R7-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`DOC_WHITELIST_DIRECT=1`、`DOC_FRANCHISE_CLOSED=1`、`DOC_UNSUPPORTED_VALUES=1`、`DOC_REFS_PARENT=1`、`DOC_REFS_BEACONIAM=1`；末行 `RESULT: PASS`",
+      "actual": "DOC_FRANCHISE_CLOSED=1 DOC_REFS_BEACONIAM=1 DOC_REFS_PARENT=1 DOC_UNSUPPORTED_VALUES=1 DOC_WHITELIST_DIRECT=1 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 RESULT_LINE=PASS",
+      "expected": "上述 5 个 token 取所列值",
+      "negative": "删除「暂未开放」段 → `DOC_FRANCHISE_CLOSED=0`",
+      "negative_result": "红证明成立：改写 `docs/spec/api/api.md` 的「加盟店建店暂未开放」措辞后 `DOC_FRANCHISE_CLOSED=0`；还原后为 1。",
+      "provenance": "# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3260.sh r8 > docs/evidence/3260/R8-bootstrap-sync.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3260/R8-bootstrap-sync.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`BOOTSTRAP_SITE_ROWS=1`、`BOOTSTRAP_SITE_TYPE_DIRECT=1`、`BOOTSTRAP_EMPTY_TYPE_ROWS=0`、`BOOTSTRAP_MERCHANT_ROWS=1`；末行 `RESULT: PASS`",
+      "actual": "BOOTSTRAP_EMPTY_TYPE_ROWS=0 BOOTSTRAP_MERCHANT_ROWS=1 BOOTSTRAP_SITE_ROWS=1 BOOTSTRAP_SITE_TYPE_DIRECT=1 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 RESULT_LINE=PASS",
+      "expected": "上述 4 个 token 取所列值",
+      "negative": "回退 bootstrap 站点字面量的 `Type` 字段 → `BOOTSTRAP_EMPTY_TYPE_ROWS=1` 且 `BOOTSTRAP_SITE_TYPE_DIRECT=0`",
+      "negative_result": "红证明成立：删除 `backend/services/iam_bootstrap.go` 站点字面量的 `Type: SiteTypeDirect` 后 `BOOTSTRAP_SITE_TYPE_DIRECT=0`、`BOOTSTRAP_EMPTY_TYPE_ROWS=1`（`BOOTSTRAP_SITE_ROWS` 与 `BOOTSTRAP_MERCHANT_ROWS` 仍为 1，证明同步确实执行、不是 fake 未命中的全 0 假绿）；还原后为 1 / 0。",
+      "provenance": "# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-3260.sh r9 > docs/evidence/3260/R9-dev-seed.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3260/R9-dev-seed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`SEED_GO_COMPILES=1`、`SEED_GO_TYPE_DIRECT=1`、`SEED_SQL_TYPE_DIRECT=1`；末行 `RESULT: PASS`",
+      "actual": "SEED_GO_COMPILES=1 SEED_GO_TYPE_DIRECT=1 SEED_SQL_TYPE_DIRECT=1 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 VERIFY_HIT=61 VERIFY_MANUAL=0 VERIFY_MISMATCH=0 VERIFY_MISS=0 RESULT_LINE=PASS",
+      "expected": "上述 3 个 token 取所列值",
+      "negative": "回退 `init_test_data.go` 的 `Type` 字段 → `SEED_GO_TYPE_DIRECT=0`；回退 SQL 的 `type` 列 → `SEED_SQL_TYPE_DIRECT=0`",
+      "negative_result": "红证明成立：同时回退两处（Go 字面量删 `Type`、SQL INSERT 删 `type` 列）后 runner 输出 `SEED_GO_COMPILES=0`（`services` 变成未使用 import，编译失败）、`SEED_GO_TYPE_DIRECT=0`、`SEED_SQL_TYPE_DIRECT=0`，`contract-tokens --verify` 给出 3 条 `VALUE_MISMATCH:R9:*` 与 `RESULT: FAIL`；还原后三项回到 1。",
+      "provenance": "# build=1.0.bdd6084a13d6 # commit=bdd6084a13d6372ca99cff764e7721233f983eee # dirty=false",
+      "pass": true
+    }
+  ]
+}

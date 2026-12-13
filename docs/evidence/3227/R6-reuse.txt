@@ -1,0 +1,17 @@
+# build=1.0.2b4b05ef9b82 # commit=2b4b05ef9b8224a96ee6c7595941302fd86b4996 # dirty=false
+className= hits: 0
+prototype signature hits: 0
+package manifest diff lines: 0
+helper import/export ok: 1
+reused modules ok: 1
+R6_CLASSNAME_USES=0
+R6_PROTOTYPE_LEAK=0
+R6_NO_NEW_DEPS=1
+R6_HELPER_FROM_CONTENT=1
+R6_REUSED_MODULES=1
+VERIFY_HIT=44
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

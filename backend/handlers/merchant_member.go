@@ -765,6 +765,21 @@ func (h *MerchantMemberHandler) RemoveMember(c *gin.Context) {
 		}
 	}
 
+	// #3275 D-2：**先回收维修师能力、后解绑**。
+	// 顺序理由：IAM 逐码移除要求目标在该 org 仍有 active 关系（beaconiam
+	// permission_handler 先按 is_active=true 找关系），反过来会被 404 掩盖成「无能力」。
+	// 回收失败 → 500 且未解绑、未删成员行（fail-closed，禁止「本地已移除、IAM 仍有能力」）。
+	if _, err := revokeTechnicianCapability(c.Request.Context(), db, technicianRevoke{
+		TenantID: anchor,
+		UserID:   userID,
+		Source:   techRevokeSourceMemberRemove,
+	}); err != nil {
+		log.Printf("[MerchantMemberRemove] revoke technician capability failed merchant=%s user=%s: %v",
+			merchant.ID, userID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解除维修师能力失败，请稍后重试"})
+		return
+	}
+
 	// #2114：解绑商户关系用 merchant.OrgID（≠ tenant_id，实测二者不同），
 	// 传 IAM sub（非本地 id），失败显式返回（不静默）。绑定侧同样用 merchant.OrgID。
 	iamClient := services.NewIAMClient()
@@ -1000,6 +1015,17 @@ func transferMerchantOwnership(c *gin.Context, db *gorm.DB, merchant models.Merc
 			Status:  http.StatusInternalServerError,
 			Code:    50000,
 			Message: "查询目标成员失败，请稍后重试",
+		}
+	}
+
+	// #3255 D3：`owner ⇒ admin` 不变量。OWNER 在 IAM 权限位上包含 ADMIN，
+	// 因此被提升为 OWNER 的目标必须**已经**是商户管理员；否则拒绝且不调 IAM
+	// （0 次 IAM 调用、本地 admin_uid 不变），避免把 merchant_staff 直接升格为 OWNER。
+	if !merchantMemberIsAdmin(target) {
+		return previousOwnerID, &ownershipTransferError{
+			Status:  http.StatusBadRequest,
+			Code:    40002,
+			Message: merchantTransferTargetNotAdminMessage,
 		}
 	}
 

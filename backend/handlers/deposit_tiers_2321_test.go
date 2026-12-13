@@ -87,7 +87,8 @@ func TestDepositTiers_2321_Single(t *testing.T) {
 		assert.Equal(t, models.FromYuan(200), order.Deposit)
 		require.NotNil(t, order.DepositReduced)
 		assert.Equal(t, models.FromYuan(200), *order.DepositReduced)
-		assert.Equal(t, "/uploads/l.jpg", order.RecommendationLetter)
+		// #3162: 推荐信已退役 —— 旧客户端仍传参（接受并忽略），但不再落库。
+		assert.Empty(t, order.RecommendationLetter, "#3162: 推荐信不再落库")
 		assert.False(t, order.DepositWaived)
 		var links int64
 		db.Model(&models.OrderGuarantor{}).Where("order_id = ?", order.ID).Count(&links)
@@ -173,7 +174,7 @@ func TestDepositTiers_2321_BatchMixed(t *testing.T) {
 	assert.Equal(t, models.FromYuan(200), reducedOrder.Deposit)
 	assert.Equal(t, models.DepositTierZero, zeroOrder.DepositTier)
 	assert.Equal(t, models.Cents(0), zeroOrder.Deposit)
-	assert.Equal(t, "/uploads/batch.jpg", reducedOrder.RecommendationLetter)
+	assert.Empty(t, reducedOrder.RecommendationLetter, "#3162: 推荐信不再落库")
 	assert.Empty(t, zeroOrder.RecommendationLetter)
 }
 
@@ -235,7 +236,8 @@ func TestDepositTiers_2321_OrderDetailExposesReducedFields(t *testing.T) {
 	require.Equal(t, 20000, resp.Code)
 	assert.Equal(t, models.DepositTierReduced, resp.Data["deposit_tier"])
 	assert.Equal(t, float64(20000), resp.Data["deposit_reduced"]) // cents
-	assert.Equal(t, "/uploads/detail.jpg", resp.Data["recommendation_letter"])
+	// #3162: 推荐信已退役 —— 详情接口回显历史列，新单恒为空。
+	assert.Equal(t, "", resp.Data["recommendation_letter"], "#3162: 推荐信不再落库")
 	guarantorsData, ok := resp.Data["guarantors"].([]interface{})
 	require.True(t, ok)
 	assert.Len(t, guarantorsData, 2)

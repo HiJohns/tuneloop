@@ -12,7 +12,7 @@ import (
 // #2849 D7：维修师傅是**商户级**角色（方案 A 数据落位）。
 //
 // 本文件是所有「技师域」判定的唯一实现点：
-//   - 身份侧：IsMerchantLevelTechnician（JWT：role=repair_technician 且 oid==tid==商户根）
+//   - 身份侧：IsMerchantLevelTechnician（JWT：fn 含 repair_technician 且 oid==tid==商户根）
 //   - 组织侧：IsSiteDomainOrg（sites 表存在 org_id = orgID 的记录 = 网点域）
 //   - 角色集合：ContainsTechnicianRole（主角色或 roles 集合任一项）
 //
@@ -28,11 +28,16 @@ const SiteScopeTechnicianMessage = "维修师傅为商户级角色，请由商�
 var ErrSiteScopeTechnician = errors.New("repair technician is a merchant-level role")
 
 // IsMerchantLevelTechnician reports whether the JWT identity is a merchant-level
-// technician: the relation role is repair_technician AND the org is the tenant
-// root (oid == tid == merchants.org_id). A legacy site-level technician has
+// technician: the functional roles contain repair_technician AND the org is the
+// tenant root (oid == tid == merchants.org_id). A legacy site-level technician has
 // tid=merchant and oid=site, so it is NOT merchant-level (存量路径保持不变).
-func IsMerchantLevelTechnician(role, orgID, tenantID string) bool {
-	if !strings.EqualFold(strings.TrimSpace(role), RoleRepairTechnician) {
+//
+// #3257 D-12：技师能力只由**功能角色**承载。关系角色（OWNER/ADMIN/STAFF/member）
+// 只表达「能否登录 / 属于哪个组织」，`user_org_relations.role` 不再允许
+// `repair_technician`（存量行迁移为 STAFF）。若此处继续按关系角色判定，迁移后
+// 谓词恒假 → 跨网点接手与商户子树可见范围同时静默回归。
+func IsMerchantLevelTechnician(funcRoles []string, orgID, tenantID string) bool {
+	if !ContainsTechnicianRole("", funcRoles) {
 		return false
 	}
 	orgID = strings.TrimSpace(orgID)

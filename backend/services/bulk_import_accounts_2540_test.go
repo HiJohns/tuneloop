@@ -192,10 +192,11 @@ func TestBulkImportIAMRole2540(t *testing.T) {
 	assert.Equal(t, IAMRoleStaff, legacyRole, "空角色必须兜底 STAFF")
 
 	// 负例：任何 bind payload 都不得出现业务角色字面量。
+	// #3257：白名单 4 值（OWNER / ADMIN / STAFF / member），`repair_technician` 已移出。
 	illegal := 0
 	for _, role := range allRoles {
 		switch role {
-		case IAMRoleOwner, IAMRoleAdmin, IAMRoleStaff, IAMRoleRepairTechnician:
+		case IAMRoleOwner, IAMRoleAdmin, IAMRoleStaff, IAMRoleMember:
 		default:
 			illegal++
 			t.Logf("非法 IAM 关系角色: %q", role)
@@ -205,22 +206,30 @@ func TestBulkImportIAMRole2540(t *testing.T) {
 	assert.Zero(t, illegal, "bind payload 不得出现 user/organization_admin/tenant_admin/staff")
 }
 
-// TestToIAMRoleMapping2540：映射与白名单兜底的纯函数契约。
+// TestToIAMRoleMapping2540（#3257 翻转）：映射契约 + 写侧校验。
+//
+// 旧期望：`repair_technician → repair_technician`，未知码原样返回并由 `Normalize` 兜底 STAFF。
+// 新期望：`repair_technician → STAFF`（技师身份只写 functional_roles），未知码返回空串，
+// 由写入口 `ResolveIAMRelationRole` 拒绝（不再静默降级）。
 func TestToIAMRoleMapping2540(t *testing.T) {
 	mapping := map[string]string{
 		"merchant_admin":    IAMRoleOwner,
 		"site_admin":        IAMRoleAdmin,
 		"site_member":       IAMRoleStaff,
 		"merchant_staff":    IAMRoleStaff,
-		"repair_technician": IAMRoleRepairTechnician,
+		"repair_technician": IAMRoleStaff,
 	}
 	for in, want := range mapping {
 		assert.Equal(t, want, ToIAMRole(in), "ToIAMRole(%q)", in)
 	}
-	// 未知码原样返回（映射层不做校验），由 Normalize 兜底。
-	assert.Equal(t, "tenant_admin", ToIAMRole("tenant_admin"))
-	assert.Equal(t, IAMRoleStaff, NormalizeIAMRelationRole(ToIAMRole("tenant_admin")))
-	assert.Equal(t, IAMRoleStaff, NormalizeIAMRelationRole(""))
-	assert.Equal(t, IAMRoleStaff, NormalizeIAMRelationRole("user"))
-	assert.Equal(t, IAMRoleAdmin, NormalizeIAMRelationRole("ADMIN"))
+	// 未知码返回空串（映射层不猜默认值），由写入口 fail-closed 拒绝。
+	assert.Equal(t, "", ToIAMRole("tenant_admin"))
+	for _, bad := range []string{"", "user", "tenant_admin", "repair_technician", "staff"} {
+		_, err := ResolveIAMRelationRole(bad)
+		assert.ErrorIs(t, err, ErrInvalidIAMRelationRole, "ResolveIAMRelationRole(%q) 必须拒绝", bad)
+	}
+	got, err := ResolveIAMRelationRole("ADMIN")
+	assert.NoError(t, err)
+	assert.Equal(t, IAMRoleAdmin, got)
+	fmt.Printf("TO_IAM_ROLE_MAPPING_2540=1\n")
 }

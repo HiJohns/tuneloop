@@ -58,7 +58,7 @@ var regressionMatrix2687 = []businessRoleCase2687{
 	{name: "REG_WORKER_ROOT", tenant: merchantOrg2687, org: merchantOrg2687, role: "WORKER", want: BusinessRoleSiteMember},
 	{name: "REG_ADMIN_SITE", tenant: merchantOrg2687, org: siteOrg2687, role: "ADMIN", want: BusinessRoleSiteAdmin},
 	{name: "REG_STAFF_SITE", tenant: merchantOrg2687, org: siteOrg2687, role: "STAFF", want: BusinessRoleSiteMember},
-	{name: "REG_OWNER_SITE", tenant: merchantOrg2687, org: siteOrg2687, role: "OWNER", want: BusinessRoleSiteMember},
+	{name: "REG_OWNER_SITE", tenant: merchantOrg2687, org: siteOrg2687, role: "OWNER", want: BusinessRoleSiteAdmin}, // #3255 翻转：owner ⊃ admin
 
 	{name: "SYS_NAMESPACE_ADMIN", tenant: merchantOrg2687, org: siteOrg2687, role: "NAMESPACE_ADMIN", want: BusinessRoleSystemAdmin},
 	{name: "SYS_FN_NAMESPACE_ADMIN", tenant: merchantOrg2687, org: merchantOrg2687, role: "STAFF", fnRoles: []string{"namespace_admin"}, want: BusinessRoleSystemAdmin},

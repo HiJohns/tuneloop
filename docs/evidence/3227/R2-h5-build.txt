@@ -1,0 +1,34 @@
+# build=1.0.2b4b05ef9b82 # commit=2b4b05ef9b8224a96ee6c7595941302fd86b4996 # dirty=false
+--- npm run build:h5 (tail) ---
+assets by path [1m[32mjs/*.js[39m[22m 376 KiB
+  asset [1m[33mjs/app.js[39m[22m [1m[33m286 KiB[39m[22m [1m[32m[emitted][39m[22m [1m[32m[minimized][39m[22m [1m[33m[big][39m[22m (name: app) 1 related asset
+  asset [1m[32mjs/161.js[39m[22m 90.4 KiB [1m[32m[emitted][39m[22m [1m[32m[minimized][39m[22m (id hint: taro) 1 related asset
+asset [1m[32mcss/app.css[39m[22m 21.5 KiB [1m[32m[emitted][39m[22m [1m[32m[minimized][39m[22m (name: app)
+Entrypoint [1mapp[39m[22m [1m[33m[big][39m[22m 398 KiB = [1m[32mjs/161.js[39m[22m 90.4 KiB [1m[32mcss/app.css[39m[22m 21.5 KiB [1m[32mjs/app.js[39m[22m 286 KiB
+
+[1m[33mWARNING[39m[22m in [1masset size limit: The following asset(s) exceed the recommended size limit (244 KiB).
+This can impact web performance.
+Assets: 
+  js/app.js (286 KiB)
+  chunk/821.js (343 KiB)
+  chunk/21.js (372 KiB)
+  chunk/396.js (539 KiB)[39m[22m
+
+[1m[33mWARNING[39m[22m in [1mentrypoint size limit: The following entrypoint(s) combined asset size exceeds the recommended limit (244 KiB). This can impact web performance.
+Entrypoints:
+  app (398 KiB)
+      js/161.js
+      css/app.css
+      js/app.js
+[39m[22m
+
+webpack 5.91.0 compiled with [1m[33m2 warnings[39m[22m in 221365 ms
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796794187944 hold_ms=248067
+R2_H5_BUILD_EXIT=0
+VERIFY_HIT=44
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

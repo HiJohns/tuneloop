@@ -1,0 +1,4 @@
+# #3257 D-11 fixture：技师关系角色为 `member`（禁止形态）
+# columns: user_id  org_id  role  functional_roles(comma-separated or empty)  is_active(0|1)  org_parent_id(empty=root)
+# TECH_MEMBER_RELATIONS 必须 = 1（技师失去登录上下文），--expect-none 必须 exit 1
+u-tech-member-0001	org-kadansa	member	repair_technician	1	

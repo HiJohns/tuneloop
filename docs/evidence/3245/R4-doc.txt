@@ -1,0 +1,15 @@
+# build=1.0.c872ee853537 # commit=c872ee8535375dc58b72747e2046ae6ba506f133 # dirty=false
+GENERATED_AT_HEAD=c872ee8535375dc58b72747e2046ae6ba506f133
+=== 合法取值行 ===
+46:生产默认值与本仓库 helper 的取值都是 `default_query_exec_mode=cache_statement`
+=== 反例行 ===
+49:**反例（常见误写）**：`default_query_exec_mode=extended` **不是合法字面值**——它会被
+51:不要凭直觉拼 `extended`。文档里的 `default_query_exec_mode=extended` 仅作为反例存在。
+DOC_EXTENDED_MODE_MENTION=1
+DOC_ILLEGAL_LITERAL_NOTE=1
+VERIFY_HIT=12
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

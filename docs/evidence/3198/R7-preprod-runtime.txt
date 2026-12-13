@@ -1,0 +1,17 @@
+# #3198 预生产运行时验收（2026-12-10, preprod 1.0.115 / 56e7baf63）
+# 夹具：QA-3193（120 元/日），先用 batch 写入 overdue override=33
+
+## 前置
+DB pricing        = {"deposit":0,"daily_rent":150,"shipping_fee":0,"overdue_daily_fee":33}
+DB overrides      = {"daily_rent":150,"shipping_fee":0,"overdue_daily_fee":33}
+
+## 单条更新写入同名键
+PUT /api/instruments/<fixture>  body={"pricing":{"daily_rent":150,"overdue_daily_fee":160,"deposit":0}}
+-> HTTP 200 {"code":20000}
+
+## 写后
+DB pricing        = {"deposit":0,"daily_rent":150,"overdue_daily_fee":160}
+DB overrides      = {"shipping_fee":0}          # overdue/daily_rent/deposit 同名键已清理，未提及键保留
+GET /api/instruments/:id/pricing-v2 -> overdue_daily_fee 16000 分（生效值 = 写入值，不再取旧 override）
+
+RESULT: PASS

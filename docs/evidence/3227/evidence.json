@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "issue": 3227,
+  "build": "1.0.2b4b05ef9b82",
+  "commit": "2b4b05ef9b8224a96ee6c7595941302fd86b4996",
+  "dirty": false,
+  "plan_sha256": "e3feed58d38aa910e172a8286a8be411574f8c761424ac03ec1aa487d79043bb",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-ui-interaction-check.md",
+    "i18n-scan.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3227.sh r1 > docs/evidence/3227/R1-layout-contract.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3227/R1-layout-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；jsdom `render(` + `fireEvent` 断言卡片结构/交互 + `summarizePlainText` 纯函数断言；末行 `RESULT: PASS`",
+      "actual": "R1_RENDER_ERRORS=0; R1_CARD_COUNT=3; R1_CRAFT_SLOTS_CARD1=3; R1_CRAFT_SLOTS_CARD2=3; R1_CRAFT_SLOTS_CARD3=3; R1_CRAFT_FILLED_CARD1=2; R1_CRAFT_FILLED_CARD2=1; R1_CRAFT_FILLED_CARD3=3; R1_CTA_COUNT_PER_CARD=1; R1_CARD_CLICK_NAV=0; R1_CTA_TARGET_OK=1; R1_AVATAR_IMG_108=1; R1_AVATAR_PLACEHOLDER_108=2; R1_LEGACY_CHEVRON=0; R1_BIO_CLAMP_4=3; R1_BIO_MAX_H_72=3; R1_SUMMARY_SHORT_PASSTHROUGH=1; R1_SUMMARY_SENTENCE_ONLY=1; R1_SUMMARY_NO_HALF_SENTENCE=1; R1_SUMMARY_NO_TERMINATOR=1; R1_SUMMARY_WORD_BOUNDARY=1; R1_SUMMARY_HTML_STRIPPED=1; R1_SUMMARY_FAILOPEN=1; R1_SUMMARY_MAX_LEN=1; R1_VITEST_EXIT=0; VERIFY_HIT=44; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R1_RENDER_ERRORS=0`、`R1_CARD_COUNT=3`、`R1_CARD_CLICK_NAV=0`、`R1_CTA_TARGET_OK=1`、`R1_CRAFT_SLOTS_CARD3=3`、`R1_CRAFT_FILLED_CARD3=3`、`R1_AVATAR_IMG_108=1`、`R1_AVATAR_PLACEHOLDER_108=2`、`R1_BIO_CLAMP_4=3`、`R1_LEGACY_CHEVRON=0`、`R1_SUMMARY_SENTENCE_ONLY=1`、`R1_SUMMARY_NO_TERMINATOR=1`、`R1_SUMMARY_FAILOPEN=1`、`R1_VITEST_EXIT=0`",
+      "negative": "保留整卡 `onClick` → `R1_CARD_CLICK_NAV` 变 `1`；`slice(0,3)` 丢失 → `R1_CRAFT_SLOTS_CARD3` 或 `R1_CRAFT_FILLED_CARD3` 偏离 `3`；简介改回单行 → `R1_BIO_CLAMP_4` 变 `0`；helper 改成按字符硬切 → `R1_SUMMARY_SENTENCE_ONLY` 变 `0`；非法 `maxChars` 返回空串 → `R1_SUMMARY_FAILOPEN` 变 `0`",
+      "negative_result": "未触发：卡片主体无 onClick（点击后仍停在 /tech-list，R1_CARD_CLICK_NAV=0），唯一下沉入口是底部按钮（跳 /tech-detail?technician_id=tech-1）；4 条 experience 的卡片只渲染前 3 行；简介 3 张卡片均带 -webkit-line-clamp:4 + max-height:72px；helper 按句末标点截断（去省略号后仍以「。」收尾），单句超长退化硬截断 56+1 字，拉丁长词退到空白边界，maxChars=0 返回全文。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3227.sh r2 > docs/evidence/3227/R2-h5-build.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3227/R2-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build:h5` 退出码进 token；末行 `RESULT: PASS`",
+      "actual": "R2_H5_BUILD_EXIT=0; VERIFY_HIT=44; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R2_H5_BUILD_EXIT=0`",
+      "negative": "构建失败 → `R2_H5_BUILD_EXIT` 非 `0`；用 Node 24 构建 Taro v4 → 失败（须 Node 22）",
+      "negative_result": "未触发：npm run build:h5 在 Node 22.23.5 下 exit 0（Node 22 为 Taro v4 唯一支持的大版本）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3227.sh r3 > docs/evidence/3227/R3-h5-smoke.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3227/R3-h5-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run smoke` 退出码 + 汇总行通过文件数、失败标记计数；末行 `RESULT: PASS`",
+      "actual": "R3_SMOKE_EXIT=0; R3_SMOKE_PASSED_FILES_POSITIVE=1; R3_SMOKE_FAILED_TOKENS=0; VERIFY_HIT=44; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R3_SMOKE_EXIT=0`、`R3_SMOKE_PASSED_FILES_POSITIVE=1`、`R3_SMOKE_FAILED_TOKENS=0`",
+      "negative": "任一用例回归 → `R3_SMOKE_EXIT` 非 `0`；新增用例未被 include 收录 → `R3_SMOKE_PASSED_FILES_POSITIVE` 变 `0`；汇总出现失败标记 → `R3_SMOKE_FAILED_TOKENS` 非 `0`",
+      "negative_result": "未触发：全量 npm run smoke exit 0，vitest 汇总行不是 failed 形态（失败标记计数 0），通过文件数 > 0 说明新增 tech-list-3227 用例已进入 include 并被收录执行。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3227.sh r4 > docs/evidence/3227/R4-weapp-probe.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3227/R4-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`npm run build:weapp` 退出码 + wxml 原生标签探针命中数 + 页面/按钮产物存在；末行 `RESULT: PASS`",
+      "actual": "R4_WEAPP_BUILD_EXIT=0; R4_WEAPP_NATIVE_TAGS=0; R4_WEAPP_TECHLIST_PAGE=1; R4_WEAPP_CTA_TEXT=1; VERIFY_HIT=44; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R4_WEAPP_BUILD_EXIT=0`、`R4_WEAPP_NATIVE_TAGS=0`、`R4_WEAPP_TECHLIST_PAGE=1`、`R4_WEAPP_CTA_TEXT=1`",
+      "negative": "引入原生 `div/img/button` 到 weapp 可达路径 → `R4_WEAPP_NATIVE_TAGS` 非 `0`；页面未进构建 → `R4_WEAPP_TECHLIST_PAGE` 变 `0`；按钮文案未产出 → `R4_WEAPP_CTA_TEXT` 变 `0`",
+      "negative_result": "未触发：dist-weapp 全部 wxml 不含原生 HTML 交互/媒体标签（base.wxml 除外，探针命中 0）；pages-weapp/tech-list 产物存在且含「维修师详情」文案。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3227.sh r5 > docs/evidence/3227/R5-eslint.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3227/R5-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；两个改动源文件的 ESLint 退出码与 `no-undef` 命中数；末行 `RESULT: PASS`",
+      "actual": "R5_ESLINT_EXIT=0; R5_ESLINT_NO_UNDEF=0; R5_ESLINT_FILES=2; VERIFY_HIT=44; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R5_ESLINT_EXIT=0`、`R5_ESLINT_NO_UNDEF=0`、`R5_ESLINT_FILES=2`",
+      "negative": "漏 import → `R5_ESLINT_NO_UNDEF` 非 `0` 且 `R5_ESLINT_EXIT` 非 `0`；只 lint 一个文件 → `R5_ESLINT_FILES` 变 `1`",
+      "negative_result": "未触发：两个改动源文件 ESLint exit 0 且 no-undef 命中 0（summarizePlainText 已从 utils/content 正确导入）。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3227.sh r6 > docs/evidence/3227/R6-reuse.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3227/R6-reuse.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`className=` 计数、原型特征串计数、`package.json` diff 行数、helper 导入来源、复用模块命中；末行 `RESULT: PASS`",
+      "actual": "R6_CLASSNAME_USES=0; R6_PROTOTYPE_LEAK=0; R6_NO_NEW_DEPS=1; R6_HELPER_FROM_CONTENT=1; R6_REUSED_MODULES=1; VERIFY_HIT=44; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R6_CLASSNAME_USES=0`、`R6_PROTOTYPE_LEAK=0`、`R6_NO_NEW_DEPS=1`、`R6_HELPER_FROM_CONTENT=1`、`R6_REUSED_MODULES=1`",
+      "negative": "粘贴原型类名/`-webkit-tap-highlight` → `R6_PROTOTYPE_LEAK` 非 `0` 或 `R6_CLASSNAME_USES` 非 `0`；加依赖 → `R6_NO_NEW_DEPS` 变 `0`；页面内自写截断 → `R6_HELPER_FROM_CONTENT` 变 `0`；改用裸 `navigate(` 或去掉 `photoSrc` → `R6_REUSED_MODULES` 变 `0`",
+      "negative_result": "未触发：TechList.jsx 全内联 style（className= 0 处、原型特征串 0 处），package manifest 在本单 fix commit 零 diff，helper 只在 utils/content.js 定义并由页面 import，photoSrc/isStaffRole/toWeappRoute/nav() 复用保持且无裸 navigate。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3227.sh r7 > docs/evidence/3227/R7-docs-ui.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3227/R7-docs-ui.txt"
+      ],
+      "assert": "exit 0；首行 provenance；新口径特征串命中、旧口径特征串零命中；末行 `RESULT: PASS`",
+      "actual": "R7_AVATAR_108=1; R7_CRAFT_SLOTS_3=1; R7_BIO_SENTENCE_CLAMP=1; R7_CTA_DETAIL=1; R7_CARD_NOT_CLICKABLE=1; R7_NO_NEW_ROUTE=1; R7_SUMMARY_HELPER=1; R7_OLD_TWO_ENTRIES_GONE=1; R7_OLD_TAP_ITEM_GONE=1; VERIFY_HIT=44; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R7_AVATAR_108=1`、`R7_CRAFT_SLOTS_3=1`、`R7_BIO_SENTENCE_CLAMP=1`、`R7_CTA_DETAIL=1`、`R7_CARD_NOT_CLICKABLE=1`、`R7_NO_NEW_ROUTE=1`、`R7_SUMMARY_HELPER=1`、`R7_OLD_TWO_ENTRIES_GONE=1`、`R7_OLD_TAP_ITEM_GONE=1`",
+      "negative": "文档仍写「`experience` 前 2 条」→ `R7_OLD_TWO_ENTRIES_GONE` 变 `0`；仍写「点项 →」→ `R7_OLD_TAP_ITEM_GONE` 变 `0`；漏「无新增路由」→ `R7_NO_NEW_ROUTE` 变 `0`；摘要 helper 未改 → `R7_SUMMARY_HELPER` 变 `0`",
+      "negative_result": "未触发：docs/spec/ui/ui.md 新口径 7 个特征串全部命中，旧「experience 前 2 条」与「点项 → /tech-detail」均 0 命中。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3227.sh r8 > docs/evidence/3227/R8-archive.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3227/R8-archive.txt"
+      ],
+      "assert": "exit 0；首行 provenance；归档存在/首行注释/运行时引用计数/植入负例命中/本机路径计数；末行 `RESULT: PASS`",
+      "actual": "R8_ARCHIVE_EXISTS=1; R8_ARCHIVE_HEADER_OK=1; R8_RUNTIME_REFS=0; R8_PLANT_NEGATIVE=1; R8_HOME_PATHS=0; VERIFY_HIT=44; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`R8_ARCHIVE_EXISTS=1`、`R8_ARCHIVE_HEADER_OK=1`、`R8_RUNTIME_REFS=0`、`R8_PLANT_NEGATIVE=1`、`R8_HOME_PATHS=0`",
+      "negative": "归档缺失 → `R8_ARCHIVE_EXISTS` 变 `0`；首行注释残缺 → `R8_ARCHIVE_HEADER_OK` 变 `0`；源码 import/引用该路径 → `R8_RUNTIME_REFS` 非 `0`；判据失效 → `R8_PLANT_NEGATIVE` 变 `0`；含 `/home/` → `R8_HOME_PATHS` 非 `0`",
+      "negative_result": "未触发：归档存在且首行含四段固定注释；frontend-mobile/ 与 backend/ 对归档路径 0 引用；植入副本被同一判据捕获（判据未失效）；归档不含 /home/ 本机绝对路径。",
+      "pass": true
+    }
+  ]
+}

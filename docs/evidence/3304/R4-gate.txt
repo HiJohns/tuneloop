@@ -1,0 +1,22 @@
+# build=1.0.3df4ea454eba # commit=3df4ea454ebac4e7bccf9d5fa8ad266c46fc87e5 # dirty=false
+--- gate output ---
+BASE=origin/develop
+HEAD=HEAD
+VERSION=1.0.130
+MIGRATION_FILES=0
+SCHEMA_FILES=0
+DML_FILES=0
+MANIFEST=missing
+CONTRACT=missing
+RESULT: PASS
+gate_exit=0 migration_files=0 dml_files=0 result=PASS
+R4_GATE_EXIT=0
+R4_MIGRATION_FILES=0
+R4_DML_FILES=0
+R4_RESULT_PASS=1
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

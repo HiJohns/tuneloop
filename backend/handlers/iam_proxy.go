@@ -876,6 +876,7 @@ func (h *IAMProxyHandler) SyncOrganizations(c *gin.Context) {
 				Name:     org.Name,
 				OrgID:    org.ID,
 				TenantID: userOrgID,
+				Type:     services.SiteTypeDirect, // #3260：IAM 同步新建站点必须是显式枚举（旧实现落空串）
 				Status:   "active",
 			}
 			if err := db.Create(&site).Error; err != nil {

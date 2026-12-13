@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "issue": 3328,
+  "build": "1.0.01ef1f5a79d8",
+  "commit": "01ef1f5a79d8810811897a167cd95ae274609736",
+  "dirty": false,
+  "plan_sha256": "2fd002bd2a869ca32722a42e273ddf214131c2d8ba974cc6e63d20d1998160a9",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3328.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3328/R1-second-doc-survives.txt"
+      ],
+      "assert": "exit 0；`R1_SUBMIT_HTTP=200` `R1_SECOND_DOC_SURVIVES=1` `R1_SECOND_DOC_REJECT_REASON_EMPTY=1` `R1_REG_PENDING_CREATED=1` `R1_PENDING_TOTAL=2`",
+      "actual": "R1_SUBMIT_HTTP=200; R1_SECOND_DOC_SURVIVES=1; R1_SECOND_DOC_REJECT_REASON_EMPTY=1; R1_REG_PENDING_CREATED=1; R1_PENDING_TOTAL=2",
+      "expected": "同左",
+      "negative": "任一为 0，或 `R1_SUBMIT_HTTP` 取 500（旧索引冲突）/ 第二证件被驳回即 FAIL",
+      "negative_result": "已触发（两个红样本，源码均已用 git checkout 还原）：①把 face_capture.go 还原为修复前版本（无 kind 谓词，作废全部 pending）→ 同一用例 `R1_SECOND_DOC_SURVIVES=0`、`R1_SECOND_DOC_REJECT_REASON_EMPTY=0`、`R1_PENDING_TOTAL=1`、`--- FAIL: TestFaceSubmitKeepsSecondDocPending3328`；②保留修复后 handler 但把迁移 up 换回旧单 pending 索引 → `R1_SUBMIT_HTTP=500`、`R1_REG_PENDING_CREATED=0`，日志 `duplicate key value violates unique constraint \"uq_face_capture_batches_user_pending\" (SQLSTATE 23505)`。红色执行记录留在本轮临时目录，未入库。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3328.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3328/R2-index-per-kind.txt"
+      ],
+      "assert": "exit 0；`R2_INDEX_FOUND=1` `R2_INDEX_UNIQUE=1` `R2_INDEX_COLUMNS=1` `R2_INDEX_PARTIAL=1` `R2_OLD_INDEX_ABSENT=1` `R2_UP_IDEMPOTENT=1` `R2_DUP_REG_REJECTED=1` `R2_DUP_SECOND_DOC_REJECTED=1` `R2_DOWN_CONVERGED=1` `R2_DOWN_INDEX_RESTORED=1`",
+      "actual": "R2_INDEX_FOUND=1; R2_INDEX_UNIQUE=1; R2_INDEX_COLUMNS=1; R2_INDEX_PARTIAL=1; R2_OLD_INDEX_ABSENT=1; R2_UP_IDEMPOTENT=1; R2_DUP_REG_REJECTED=1; R2_DUP_SECOND_DOC_REJECTED=1; R2_DOWN_CONVERGED=1; R2_DOWN_INDEX_RESTORED=1",
+      "expected": "同左",
+      "negative": "`R2_OLD_INDEX_ABSENT=0`（旧索引残留）或 `R2_DUP_REG_REJECTED=0`（并发幂等丢失）或 `R2_DOWN_CONVERGED=0`（down 不能收敛）即 FAIL",
+      "negative_result": "已触发（红样本，迁移文件已还原）：保留修复后 handler、把 up 迁移改回旧口径（`DROP ... kind_pending` + `CREATE ... uq_face_capture_batches_user_pending (user_id)`）后重跑同一用例 → 插入「1 条 second_doc + 1 条 registration pending」时 `ERROR: duplicate key value violates unique constraint \"uq_face_capture_batches_user_pending\" (SQLSTATE 23505)`，`--- FAIL: TestFaceCapturePendingIndexPerKind3328`（共存断言先失败，INDEX_* token 未输出）。即「只改代码不改索引」的可执行反证。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3328.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3328/R3-resubmit-kind-scope.txt"
+      ],
+      "assert": "exit 0；`R3_OLD_REG_REJECTED=1` `R3_OLD_REG_REASON=1` `R3_SECOND_DOC_STILL_PENDING=1` `R3_PENDING_REG_COUNT=1` `R3_PENDING_SECOND_DOC_COUNT=1`",
+      "actual": "R3_OLD_REG_REJECTED=1; R3_OLD_REG_REASON=1; R3_SECOND_DOC_STILL_PENDING=1; R3_PENDING_REG_COUNT=1; R3_PENDING_SECOND_DOC_COUNT=1",
+      "expected": "同左",
+      "negative": "`R3_SECOND_DOC_STILL_PENDING=0`（重提人脸再次驳回第二证件）或 `R3_OLD_REG_REASON=0`（reason 非「已重新提交」）即 FAIL",
+      "negative_result": "已触发（红样本，源码已还原）：与 R1 红样本①同批（把 face_capture.go 还原为修复前版本）→ `R3_SECOND_DOC_STILL_PENDING=0`、`R3_PENDING_SECOND_DOC_COUNT=0`，`--- FAIL: TestFaceResubmitRejectsOnlyFaceBatch3328`。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3328.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3328/R4-approve-no-duplicate.txt"
+      ],
+      "assert": "exit 0；`R4_APPROVE_HTTP=200` `R4_FACE_VERIFIED=1` `R4_SECOND_DOC_TOTAL=1` `R4_SECOND_DOC_PENDING=1`",
+      "actual": "R4_APPROVE_HTTP=200; R4_FACE_VERIFIED=1; R4_SECOND_DOC_TOTAL=1; R4_SECOND_DOC_PENDING=1",
+      "expected": "同左",
+      "negative": "`R4_SECOND_DOC_TOTAL=2`（approve 后重复造批）或 `R4_FACE_VERIFIED=0` 即 FAIL",
+      "negative_result": "未单独注入负例：该行断言 approve 后补建幂等，唯一可命中的负例形态是删掉 ensureSecondDocBatch 的 second_doc 幂等检查，而该 mutation 与 R5 同源（同一 helper）；R5 的红样本已实际执行（`R5_ENSURE_IDEMPOTENT=0`）。R4 的 approve 路径本身由真实 `POST /api/admin/face-review/:id` 驱动（HTTP 200 + face_verified=1 一并断言）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3328.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3328/R5-helper-requeue.txt"
+      ],
+      "assert": "exit 0；`R5_ENSURE_COEXISTS=1` `R5_ENSURE_IDEMPOTENT=1` `R5_REQUEUE_CREATED=1` `R5_REQUEUE_OPEN_SKIPPED=1`",
+      "actual": "R5_ENSURE_COEXISTS=1; R5_ENSURE_IDEMPOTENT=1; R5_REQUEUE_CREATED=1; R5_REQUEUE_OPEN_SKIPPED=1",
+      "expected": "同左",
+      "negative": "`R5_ENSURE_COEXISTS=0`（helper 仍被全局 pending 阻塞）或 `R5_REQUEUE_OPEN_SKIPPED=0`（重复造批）即 FAIL",
+      "negative_result": "已触发（红样本，源码已还原）：把 registration_helpers.go 与 second_doc_requeue_1921.go 还原为修复前版本（保留全局 pending 检查）→ `R5_ENSURE_COEXISTS=0`、`R5_ENSURE_IDEMPOTENT=0`、`R5_REQUEUE_CREATED=0`，`--- FAIL: TestSecondDocBatchCoexistsWithFacePending3328`。Round 1 审计 Bug 2 补齐：同一 artifact 内现在同时落盘被本单翻转的两个既有用例的运行结果——`--- PASS: TestRequeueSecondDocBatches`（Case C 计数 3→4、blockedPending 0→1）与 `--- PASS: TestRequeueSecondDocBatches_SkipsInactiveAndDeleted_2435`（pendingReg 0→1），runner 的 `R5-REGRESS` 断言 exit=0；若任一用例失败则同一 artifact 写 `RESULT: FAIL`。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3328.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3328/R6-upload-other-regression.txt"
+      ],
+      "assert": "exit 0；`R6_UPLOAD_HTTP=200` `R6_UPLOAD_CODE=20000` `R6_SECOND_DOC_PENDING=1` `R6_ERROR_50004=0`",
+      "actual": "R6_UPLOAD_HTTP=200; R6_UPLOAD_CODE=20000; R6_SECOND_DOC_PENDING=1; R6_ERROR_50004=0",
+      "expected": "同左",
+      "negative": "`R6_ERROR_50004=1`（旧索引下唯一键冲突）或 `R6_SECOND_DOC_PENDING=0` 即 FAIL",
+      "negative_result": "已触发（红样本，迁移文件已还原）：保留修复后代码、把 up 迁移换回旧单 pending 索引 → `R6_UPLOAD_HTTP=500`、`R6_UPLOAD_CODE=50004`、`R6_SECOND_DOC_PENDING=0`、`R6_ERROR_50004=1`，日志 `[IDPhoto] create second-doc review batch failed: ... 23505`，`--- FAIL: TestUploadSecondDocWhileFacePending3328`。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3328.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3328/R7-docs.txt"
+      ],
+      "assert": "exit 0；`R7_API_DOC=1` `R7_CASES_DOC=1` `R7_ACCOUNT_DOC=1`",
+      "actual": "R7_API_DOC=1; R7_CASES_DOC=1; R7_ACCOUNT_DOC=1",
+      "expected": "同左",
+      "negative": "任一为 0（Core Update 未落地 / 旧索引名残留）即 FAIL",
+      "negative_result": "已触发（红样本，文档已用 git checkout 还原）：把三份文档临时还原为修复前内容后同一 runner → `R7_API_DOC=0`、`R7_CASES_DOC=0`、`R7_ACCOUNT_DOC=0`（account-lifecycle.md 仍含旧索引名、api.md/id-photos.md 无 #3328 口径）。Round 1 审计 Bug 1 防复发：本轮又把 account-lifecycle.md 该行临时改回「注销是**唯一**仍有『全部 kind 一并作废』语义的入口」→ `unique-claim=1`、`R7_ACCOUNT_DOC=0`（负样本已实测），恢复后 `unique-claim=0`、`various-kind-entries=1`、`R7_ACCOUNT_DOC=1`。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3328.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3328/R8-build-compile.txt"
+      ],
+      "assert": "exit 0；`R8_BUILD_EXIT=0` `R8_COMPILE_SMOKE_EXIT=0`",
+      "actual": "R8_BUILD_EXIT=0; R8_COMPILE_SMOKE_EXIT=0",
+      "expected": "同左",
+      "negative": "`R8_BUILD_EXIT` 非 0（编译失败）或 `R8_COMPILE_SMOKE_EXIT` 非 0 即 FAIL",
+      "negative_result": "未单独注入负例（红线不允许提交不可编译代码）。红路径由 R1–R7 的行为断言承担：任一行断言失败时 `run_go_test` 返回非 0，artifact 直接写 `RESULT: FAIL`（本轮 R1/R2/R3/R5/R6/R7 的红样本均已实测到该路径）。编译冒烟覆盖全包 `./handlers` 编译（`-run '^$'`）。",
+      "pass": true
+    }
+  ]
+}

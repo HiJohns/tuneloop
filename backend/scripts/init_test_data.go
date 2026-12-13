@@ -7,6 +7,7 @@ import (
 	"log"
 	"tuneloop-backend/database"
 	"tuneloop-backend/models"
+	"tuneloop-backend/services"
 
 	"gorm.io/gorm"
 )
@@ -35,8 +36,11 @@ func createTestData(db *gorm.DB, tenantID string) error {
 	fmt.Println("🔄 Creating test data...")
 
 	site := models.Site{
-		TenantID:      tenantID,
-		Name:          "中央维修中心",
+		TenantID: tenantID,
+		Name:     "中央维修中心",
+		// #3260: sites.type 枚举契约（direct 为默认）；dev 种子脚本是唯一
+		// 绕开运行时归一的开发侧写入路径，必须在源头写默认值。
+		Type:          services.SiteTypeDirect,
 		Address:       "北京市朝阳区音乐街88号",
 		Phone:         "010-12345678",
 		BusinessHours: "09:00-18:00",

@@ -1,0 +1,61 @@
+{
+  "issue": 3204,
+  "target": "preprod",
+  "build": "1.0.115 / 56e7baf63",
+  "generated_at": "2026-12-10T04:30Z",
+  "checks": {
+    "level_id_valid": {
+      "http": 200,
+      "total": 42,
+      "result": "PASS"
+    },
+    "level_legacy_compat": {
+      "http": 200,
+      "total": 42,
+      "result": "PASS"
+    },
+    "level_id_invalid_uuid": {
+      "http": 400,
+      "code": 40002,
+      "message": "级别筛选参数不合法",
+      "result": "PASS"
+    },
+    "search_sn": {
+      "q": "CB-117",
+      "http": 200,
+      "total": 1,
+      "result": "PASS"
+    },
+    "search_no_match": {
+      "q": "zzzz-no-match",
+      "total": 0,
+      "result": "PASS"
+    },
+    "detail_tier_quote_api": {
+      "endpoint": "POST /api/rental/calculate",
+      "days": 45,
+      "tiers": [
+        {
+          "days_in_tier": 30,
+          "effective_rate": 2000,
+          "subtotal": 6000000
+        },
+        {
+          "days_in_tier": 15,
+          "effective_rate": 1600,
+          "subtotal": 2400000
+        }
+      ],
+      "result": "PASS"
+    },
+    "ui_render_stub": {
+      "artifact": "docs/evidence/3204/R10-ui-render-stub.txt",
+      "price_card": "¥1200/天",
+      "tiers": "7 天 × ¥2000.00/天",
+      "total": "¥104000.00",
+      "result": "PASS"
+    }
+  },
+  "verdict": "PASS",
+  "note": "列表行渲染当前被 #3244（#3202 默认 sort=price）阻塞；本单参数契约与详情档位报价均通过。"
+}

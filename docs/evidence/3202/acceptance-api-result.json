@@ -1,0 +1,38 @@
+{
+  "issue": 3202,
+  "target": "preprod",
+  "build": "1.0.115 / 56e7baf63",
+  "generated_at": "2026-12-10T04:25Z",
+  "checks": {
+    "detail_read_time_computed": {
+      "sn": "CB-117意大利",
+      "daily_rent": 1200,
+      "weekly_rent": 14000,
+      "monthly_rent": 60000,
+      "base_daily_rate_cents": 200000,
+      "result": "PASS"
+    },
+    "list_sort_distance_read_time_computed": {
+      "sn": "CB-117意大利",
+      "daily_rent": 1200,
+      "pricing_replaced": true,
+      "result": "PASS"
+    },
+    "list_default_sort_price": {
+      "http": 200,
+      "code": 20000,
+      "total": 214,
+      "list": null,
+      "result": "FAIL"
+    },
+    "backend_log": "user_rental.go:244 failed to encode args[4]: unable to encode 40 into text format for text (OID 25)",
+    "root_cause_issue": 3244,
+    "public_sort_price_asc": {
+      "http": 500,
+      "code": 50000,
+      "result": "FAIL (same builder)"
+    }
+  },
+  "verdict": "BLOCKED_BY_3244",
+  "note": "读价（detail / sort=distance）符合 #3202 口径；默认 sort=price 因 #3244（CASE 绑定参数被 pgx 推断为 text）整页不可用，R1 未满足。"
+}

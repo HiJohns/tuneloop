@@ -83,6 +83,21 @@
 - **禁止**：`09-11`、`09-11 14:30`、`2026-09-11` 等连字符格式出现在任何用户可见展示文本（移动端 H5/weapp + PC 管理后台）。表单日期控件与机器可读数据（API 载荷/数据库/导出文件）不受此限。
 - **迁移义务**：存量 `formatDisplayDate`（移动端 18 文件 45 处）、`formatLogTime`（8 处日志行）等连字符格式使用点按本规范逐步迁移；**新代码禁止使用产生连字符日期的格式函数**。
 
+### 1.7 展示名口径（个人昵称 / 组织昵称 / 个人姓名，#3299）
+
+> 来源：#3297（Owner 2026-12-11 需求变更）。API 侧语义见 `docs/spec/api/api.md` §1.8；本节只定义**用户可见展示**的裁决口径。
+
+| 场景 | 典型页面 | 展示名 | 回退顺序 | 禁止 |
+|------|----------|--------|----------|------|
+| 工作场景（员工/商户视角） | 人员管理列表、成员详情、订单处理、日志/时间线的「操作人」、通知 | 组织昵称 | 组织昵称 → 个人姓名（`users.name`）→ 用户名 | **不得**展示个人昵称 |
+| 顾客场景（顾客自身视角） | 顾客「我的」、订单详情、维修工单、评价、通知 | 个人昵称 | 个人昵称（`users.nickname`）→ 个人姓名 → 用户名 | **不得**展示组织昵称（即使该商户已设） |
+
+**规则（强制）**
+
+- **顾客在商户内查看自己的订单等顾客侧场景按顾客口径**：判定依据是「这是谁在看的场景」（受众），不是「请求里有没有租户上下文」。
+- **前端不得自拼 `nickname || name`**（或任何等价回退）：展示名一律使用后端按受众解析后返回的字段；前端只负责渲染。
+- 同一页面出现「工作场景操作人 + 顾客昵称」两类主体时，必须分别按各自受众解析，不得用同一套回退。
+
 ---
 
 ## 二、用户端（微信小程序）
@@ -808,13 +823,13 @@ API 来源：
 
 **路由**: weapp `pages-weapp/profile-complete/index`（薄壳）→ `ProfileComplete.jsx`；H5 `/register` → `Register.jsx`
 
-**布局**（weapp 正反面一行 + 第三证件单独一行）:
+**布局**（weapp 正反面一行 + 第二证件照单独一行；#3162 无证件类型选择）:
 
 | 槽位 | side | 组件 | 说明 |
 |------|------|------|------|
-| 身份证正面 | `front` | `<IdPhotoUploader defer sessionUpload={{sessionId}}>` | 30% 宽，defer 模式（选图本地预览）；**默认必填**，选「学生证」类型并上传学生证后可豁免（#1845） |
+| 身份证正面 | `front` | `<IdPhotoUploader defer sessionUpload={{sessionId}}>` | 30% 宽，defer 模式（选图本地预览）；**必填**（#3162：不再有「学生证可豁免」分支） |
 | 身份证反面 | `back` | 同上 | 30% 宽；同上 |
-| 其他证件 | `other` | 同上 | 选填；标题「学生证、教职工等其他证件」+ 绿色通道说明行（#1845） |
+| 第二证件照 | `other` | 同上 | 选填；标题「第二证件照（可选）」；**无类型选择、无介绍信**（#3162） |
 
 **流程**（weapp 两阶段注册）:
 1. 填写昵称/地址等 → 点击注册 → 创建 session 拿到 `session_id`；**实名证件前置校验**：身份证正/反面必填（#1924 取消学生证豁免）
@@ -828,31 +843,36 @@ API 来源：
 
 **路由**: weapp `pages-weapp/profile/edit/index`（薄壳）→ `EditProfile.jsx`（共享 .jsx）
 
-**身份证照片区**（#1807 布局调整：正反面一行 + 第三证件单独一行 + 证件类型）:
+**身份证照片区**（#1807 布局调整：正反面一行 + 第二证件单独一行；#3162 无证件类型选择）:
 
 | 槽位 | side | 初始值 | 布局 | 行为 |
 |------|------|--------|------|------|
 | 正面 | `front` | `GET /users/me → id_photo_front` | 一行（~48%） | 即时上传/替换/删除（删除需二次确认，见下「上传/删除硬规则」） |
 | 反面 | `back` | `id_photo_back` | 一行（~48%） | 同上 |
-| 其他证件 | `other` | `id_photo_other` | 单独一行（下方） | 即时上传/替换/删除；**身份证正反面任一为空时阻止上传**（不止提示） |
-| 证件类型 | `id_photo_other_type` | `GET /users/me → id_photo_other_type` | 第三证件上方 | Picker 选择：学生证/教职工证/工作证/其他（用户自报，审核端可修正） |
+| 第二证件照 | `other` | `id_photo_other` | 单独一行（下方） | 即时上传/替换/删除；标题「第二证件照（可选）」；**身份证正反面任一为空时阻止上传**（不止提示，见下「上传/删除硬规则」） |
 
 **上传/删除硬规则（#3160）**：
 
 1. **上传失败文案来源**：非 2xx 响应必须**先解析响应体**再判定失败，并展示服务端 `message` 原文（如「请先上传身份证正反面，再提交第二证件」）；**禁止只显示通用**「证件照上传失败」类兜底串。响应体缺失/非 JSON（网关 502 HTML、空 body）或网络层错误才允许中文兜底，且 ASCII 原始错误（`Failed to fetch` / `NetworkError`）不得外溢给用户。
 2. **删除二次确认**：删除任一证件照必须二次确认，文案见 §2.25；取消时零副作用（不发 `DELETE`、不改本地预览）。
 3. **删除失败不清空**：`DELETE /api/user/id-photo` 非 `20000` 或网络失败时，照片预览与上传态**不得**变化（仅 `code === 20000` 才清空），并给出中文原因；删除成功后必须清除该槽的上传失败态，否则保存门禁会永久阻断。
-4. **第二证件前置**：`id_photo_front`/`id_photo_back` 任一为空时，第二证件上传入口**阻止上传**（不发请求）并提示「请先上传身份证正反面，再上传第二证件」；该判据先于证件类型/介绍信分支。后端 `40902` 仍是权威（前端只做前置拦截，不改变错误码语义）。
+4. **第二证件前置**：`id_photo_front`/`id_photo_back` 任一为空时，第二证件上传入口**阻止上传**（不发请求）并提示「请先上传身份证正反面，再上传第二证件」；该判据是**唯一**前置（#3162 已退役证件类型/介绍信分支）。后端 `40902` 仍是权威（前端只做前置拦截，不改变错误码语义）。
 
-**证件类型四态（#2435）**：
+**第二证件区（#3162）**：**无类型选择控件、无介绍信上传控件、无「第二证件类型」展示段**（`id_photo_other_type` / `intro_letter_url` 仅为历史只读列，`GET /users/me` 仍返回但页面不展示、保存不提交）。
+- **上传前置**：`gateSecondDoc` 只保留「身份证正反面未上传则不发请求」（提示「请先上传身份证正反面，再上传第二证件」）。
+- **四态渲染（原 #2435）已按要求退役**：类型不再参与任何展示或校验；`id_photo_other_verified` 只影响后端资格判定。
 
-| 状态 | 条件 | 展示/行为 |
+**证件类型四态（#2435，已退役）**：
+
+> 以下四态与介绍信行自 #3162 起不再实现（保留行文供追溯）。
+
+| 状态 | 条件 | 原展示/行为（已退役） |
 |---|---|---|
-| 有类型 | 有照片且类型非空 | 只读显示中文类型；已认证后不可改 |
-| 空类型 | 有照片且类型为空 | 显示「请选择第二证件类型」+ 保存时随 `PUT /users/me` 提交 `id_photo_other_type` |
-| 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口 |
-| 已认证 | `id_photo_other_verified=true` | 显示「已认证」+ 中文类型；用户不可覆盖（409），审核员可修正 |
-| 介绍信 | `intro_letter_url` | `GET /users/me → intro_letter_url` | 类型=学生证时显示（第三证件上方） | `IntroLetterUploader`（`POST /upload` content_image）；**学生证必传**，未传时阻止第二证件上传（提示「学生证作为第二证件需先上传介绍信」） |
+| 有类型 | 有照片且类型非空 | ~~只读显示中文类型~~ |
+| 空类型 | 有照片且类型为空 | ~~显示「请选择第二证件类型」并提交类型~~ |
+| 无照片 | `id_photo_other` 为空 | ~~隐藏类型状态行~~ |
+| 已认证 | `id_photo_other_verified=true` | ~~显示「已认证」+ 中文类型~~ |
+| 介绍信 | `intro_letter_url` | ~~学生证必传介绍信~~（组件 `IntroLetterUploader` 已删除） |
 
 **实名认证区块**（#1787/#1807：实名信息由员工审核填写）:
 
@@ -905,7 +925,7 @@ API 来源：
 
 | 状态 | 展示 | 操作 |
 |------|------|------|
-| `none`（未上传证件照） | 提示「请先上传身份证照片」 | 跳转证件照上传区（正反面 + 第三证件 + 证件类型） |
+| `none`（未上传证件照） | 提示「请先上传身份证照片」 | 跳转证件照上传区（正面 + 反面 + 第二证件照；#3162 无类型选择） |
 | `uploaded`（已上传照片未采集） | 「提交自拍核身素材」按钮（#1807：不再提示人脸认证） | 拉起自拍采集（weapp 相机 / H5 上传）→ `POST /user/face-capture` |
 | `pending_review` | 「审核中」状态（灰底 + 时钟图标） | 无（等待人工审核，可重新采集覆盖） |
 | `verified` | ✅ 已认证（绿底）+ 姓名 + 掩码身份证 + 方法（腾讯云/人工） | 无 |
@@ -988,15 +1008,22 @@ API 来源：
 - 顶部说明：平台员工可见全量用户（非 org 隔离）；商户数据仍 tenant 隔离
 - 支持 URL 参数 `?user_id=<id>` 按用户筛选（从用户详情「去审核队列」链接带入），显示筛选 Tag 可清除
 - 列表：待审核批次（pending_review）→ 用户姓名 + 证件照三张（点击放大）+ 自拍图/视频（可播放）+ 提交时间
-- **通过操作**（#1807）：弹出填写框——员工根据身份证照核对填写「真实姓名」+「身份证号」（必填）→ 确认通过
-- 操作：「通过」/「驳回」（驳回必填原因）
-- 通过 → `verified`(method=manual) + `real_name/id_card_no` 一并落库 + 列表移除；驳回 → `rejected` + 原因，顾客端显示重新采集
+- **通过操作**（#1807 / #3298 强化）：弹出通过对话框——
+  - **证件照对照**：身份证正面/反面以 180×120 缩略图展示，点击可放大预览（`Image` preview）；
+  - **待确认姓名**：未采录分支 = 员工按证件照录入 5 项实名（真实姓名/身份证号/有效期/签发机关/住址）；已采录分支 = 只读摘要（姓名 + 掩码证号 + 有效期 + 签发机关 + 住址）；
+  - **强制确认**：勾选框「我已核对：身份证上的姓名与上方姓名一致」，**默认不勾选**；未勾选时「确认通过」按钮**禁用**（后端 `40002` 双保险，见 `api.md` §face-review approve）；
+  - 已采录 / 未采录两条分支**都要求确认**；第二证件复审批次（`kind=second_doc`）只复核第二证件照、不要求姓名确认（#3162：无类型选择、无介绍信，仅历史值只读展示）。
+- 操作：「通过」/「驳回」
+- **驳回操作**（#3298）：驳回对话框必须选「驳回类型」（5 类：姓名与身份证不一致 / 身份证照片不清晰或不完整 / 自拍与本人或证件照不符 / 身份证已过期 / 其他）并填写原因；两者齐备前「确认驳回」禁用。**姓名与身份证不一致时只能驳回**，不得通过。顾客侧收到「类型标签 + 处理指引」文案（如「姓名与身份证不一致：请重新上传本人身份证照片…」）。
+- 通过 → `verified`(method=manual) + `real_name/id_card_no` 一并落库 + 列表移除；驳回 → `rejected` + 结构化文案，顾客端显示重新采集
 - **隐私边界**: 不展示身份证号明文（仅姓名 + 证件照，审核用）；顾客端仅展示掩码身份证
-- **历史留存（#2242）**: 页面分「待审核 / 审核历史」两个 Tab——
-  - 历史列：审核时间 / 实名姓名（含用户）/ 批次类型 / 结果 / 驳回原因 / 审核人 / 查看详情
-  - 支持**按实名姓名搜索**（服务端 `real_name`）+ 结果筛选（通过/驳回）+ 服务端分页
-  - 「查看详情」弹窗展示**审批时快照**（实名姓名 / 证件号掩码 / 有效期 / 签发机关 / 住址 / 第二证件类型 / 驳回原因 / 审核时间 / 审核人）
+- **历史留存（#2242 / #3298）**: 页面分「待审核 / 审核历史」两个 Tab——
+  - 历史列：审核时间 / 实名姓名（含用户）/ 批次类型 / 结果 / 姓名一致性 / 确认时间 / 驳回类型 / 驳回原因 / 审核人 / 查看详情
+  - 支持**按实名姓名搜索**（服务端 `real_name`）+ 结果筛选（通过/驳回）+ **驳回类型筛选**（`reject_code`）+ 服务端分页
+  - 「查看详情」弹窗展示**审批时快照**（实名姓名 / 证件号掩码 / 有效期 / 签发机关 / 住址 / 姓名一致性 / 确认时间 / 驳回类型 / 第二证件类型（#3162：历史快照只读，新快照不再写入）/ 驳回原因 / 审核时间 / 审核人）
   - 快照为审核当刻留存值，后续用户资料变更不影响历史记录；响应**禁止返回证件号明文**（仅后四位掩码）
+  - 修复前的旧审批无确认留痕 → 一致性列显示「未记录」（不推断为已确认）
+
 
 #### 2.6.2c1 PC 用户详情对话框实名核身区块（#1810，平台员工）
 
@@ -1141,7 +1168,7 @@ API 来源：
 
 **交互**:
 - **分组显示**：按 `tenant_id` 将购物车中的乐器分组，每组显示租户标识
-- **单项删除**：每个乐器项右侧有删除按钮，点击从购物车移除
+- **单项删除**：每个乐器项**右上角**有 `×` 控件（`data-testid="cart-item-remove"`，32×32 热区），点击弹出确认后从购物车移除
 - **阶梯计价**：购物车自动从 `pricing_v2.tiers` 读取阶梯配置，按租期天数分段计算租金；显示 `（阶梯计价）` 标签而非扁平 `¥N/天 × M天` 公式
 - **押金来源**：优先级 `pricing_v2.deposit` > `instrument.deposit` > 旧 `pricing.deposit`
 - **合并对话框**：登录后若游客购物车与用户购物车均非空 → 弹窗询问「是否将之前的 N 件乐器合并到当前购物车？」
@@ -1178,6 +1205,13 @@ API 来源：
   - 位置：封面图容器内底部覆盖条（`position: absolute; left: 0; right: 0; bottom: 0`，半透明黑底）
   - **居中口径**：`textAlign: 'center'` 必须写在**块级覆盖容器**上（`Text` 是内联元素，写在其上不生效）
   - 字号 `9`、白色 `#fff`、`fontWeight: 'bold'` 保持现状；内边距/高度不在本条目调整范围
+- **条目布局契约（#3359，用户可见契约；H5 与 weapp 同源，`frontend-mobile/src/pages/Cart.jsx`）**：
+  - **租期步进器位置**：位于**封面图正下方**（左列第二个子元素），左列定宽 80；步进器盒 `width: 80`、`height: 30`、显式 `boxSizing: 'border-box'`（weapp 无 preflight）+ 显式 `borderStyle: 'solid'`（只写 width/color 不渲染）；左/右热区各 `22×28`，中间显示 `{days}天`；`+` / `—` 仍走 `adjustRentDays`（1..365 夹紧）
+  - **值区（#3361）**：值区可用宽 = `80 − 2×1（边框） − 2×22（热区） = 34px`；值区容器 `overflow: 'hidden'`，`{days}天` 必须**单行**（`whiteSpace: 'nowrap'` + `lineHeight: '28px'` 像素字符串，数字会被当作倍数）；3 位数天数（`100–365`，如 `180天` / `365天`）不得折行、不得溢出盒高 30；**适配规则**：值区宽 ≥ 最宽标签 `365天`（按数字 `0.6em` + CJK `1em`、字号 11 计 ≈ `30.8px`）+ `2px` 安全边距。`1..365` 全范围必须满足该规则（`frontend-mobile/scripts/page-smoke/cart-days-3digit-3361.test.jsx`）
+  - **识别码行**：识别码块独占条目首行剩余宽度，**禁止**再与步进器同行（#2963 的识别码全文契约不变，不得改为截断）
+  - **单项删除**：条目**右上角** `×`，32×32 热区、`lineHeight` 必须写像素字符串（数字会被当作倍数）；是首行最后一个子元素；已租出条目同样保留（只隐藏步进器）
+  - **删除确认文案与副作用不变**（`dialog.confirm('确定要删除该乐器吗？')` → 过滤 → 写 storage → 清 selected → 广播 `cartUpdated`）
+  - **H5 与 weapp 同源**：同一 `.jsx`，不新增 `pages-weapp` 专用实现或跨端差异；已租出覆盖标签（#2735）与勾选禁用（#1659）不变
 - **身份可用范围**（#2962，用户可见契约；H5 与 weapp 薄壳 `pages-weapp/cart` 同源，实现 `frontend-mobile/src/pages/Cart.jsx`）：
   - **顾客**（`role=USER`、无 `oid`/`tid`）：完整购物车（条目 / 勾选 / 批量删除 / 去结算），行为不变
   - **员工身份**（`utils/role.js` 的 `isStaffRole()` 为真）：只渲染**阻断视图**——保留页头「购物车」标题与返回，正文为「员工账户不支持购物车」+「请切换到顾客身份后使用」+「去首页」（标记 `data-testid="cart-staff-blocked"`）；**不渲染**条目、勾选框、「删除所选(N)」、「去结算」
@@ -1728,20 +1762,19 @@ API 来源：
 >    - **双端一致性（#2041 整改 / #2053 整改 / #2174 调整 / #2178）**：H5（`pages/Profile.jsx` 的 `PendingOrdersModal`）与 weapp（`pages-weapp/Profile.jsx` 独立实现）**均保留「待提交订单」弹层**（#2174 已移除「我的」菜单入口）。
 >    - 续提跳转：已实名 → `checkout?id=<instrument_id>&resume_pending=<pending_id>`（weapp 用 `/pages-weapp/checkout/index`）；未实名 → 个人资料编辑页。
 
-### 2.22.2 注册页第二证件类型与介绍信（#2314）
+### 2.22.2 注册页第二证件（#2314，口径由 #3162 取代）
 
 > 注册页（H5 `Register.jsx` / weapp `ProfileComplete.jsx`）第二证件区：
 > - 先上传身份证正/反面，第二证件槽才可用；否则提示「请先上传身份证正反面，再上传第二证件」。
-> - 第二证件类型由用户选择：学生证 / 教职工证 / 工作证 / 其他（`id_photo_other_type`）。
-> - 选择学生证时必须先上传介绍信（`IntroLetterUploader`，会话级 `side=intro`）；未上传时阻止第二证件上传。
-> - 类型/介绍信随注册 session form_data 落地，审核端可修正。
-> - **#2435**：注册会话必须**持久化**用户自报的类型到 `users.id_photo_other_type`；#1924/#2311 的「注册阶段忽略类型」例外废止。已认证后用户不可覆盖类型（`PUT /users/me` 返回 409），审核员仍可修正。
+> - **#3162：第二证件只需上传证件照** —— 不再有类型选择（`id_photo_other_type`）、不再有介绍信上传（`IntroLetterUploader` 组件已删除）。
+> - 旧客户端字段 `second_doc_type` / `intro_letter_url` 由后端接受并忽略；注册完成不写 `users.id_photo_other_type` / `users.intro_letter_url`（#2435 的「注册完成必须持久化类型」随 #3162 废止）。
+> - 历史类型的展示只在审核端（PC）只读呈现。
 
 ### 2.21.2 PC 审核页：注册核身与第二证件复审分离（#2313）
 
 > PC「实名审核队列」按 `kind` 分开展示与操作：
 > - `kind=registration`：只展示/提交实名 5 项与通过/驳回；**不展示第二证件类型选择**，不再要求 `second_doc_type`。
-> - `kind=second_doc`：独立条目，展示第二证件照片/类型选择/介绍信；approve 只写 `id_photo_other_type` + `id_photo_other_verified=true`。
+> - `kind=second_doc`：独立条目，展示第二证件照片；**类型选择已删除（#3162）**——仅有历史值时只读展示「历史第二证件类型：{中文}」，历史介绍信图片仍只读展示；approve 只写 `id_photo_other_verified=true`（不回填类型、无「需介绍信」门禁）。
 > - 两批次的通过/驳回互不影响；删除第二证件后待审 second_doc 批次自动 rejected（后端 #2311）。
 
 ### 2.22.1 注册页证件审核提示（#2044）
@@ -1855,8 +1888,8 @@ API 来源：
 ### 2.99 押金三态（#2321）
 
 - **全额**：默认；PC 乐器配置「押金」字段（0=零押金乐器）。
-- **差额**：PC Form/Detail/RentSetting 增加「差额押金」开关+金额（空=未配置，0=差额 0）；必须 ≤ 全额。结算页仅在该乐器配置差额且用户满足 D1/D4（实名/学生教师/信用分 + 2 担保人 + 推荐信）时显示「差额押金（减免）」开关；实付差额。无差额配置时不显示折扣。
-- **零押金**：乐器全额押金=0；结算页显示「¥0（零押金）」，不要求担保人/推荐信。
+- **差额**：PC Form/Detail/RentSetting 增加「差额押金」开关+金额（空=未配置，0=差额 0）；必须 ≤ 全额。结算页仅在该乐器配置差额且用户满足 D1/D4（#3162：实名 + 第二证件已审核 + 信用分 + 2 担保人；**不再要求学生/教师，推荐信已退役**）时显示「差额押金（减免）」开关；实付差额。无差额配置时不显示折扣。
+- **零押金**：乐器全额押金=0；结算页显示「¥0（零押金）」，不要求担保人。
 - **批量**：仅当所有选中乐器均为零押金或配置差额时显示减免开关；否则提示「部分乐器未配置差额押金，按全额/零押金结算」。
 - **历史**：旧 `deposit_waived` 订单不追溯；后端旧字段仅兼容为 reduced。
 
@@ -2714,8 +2747,10 @@ const handleSyncUsersFromIAM = async () => {
 | 类型 | 表单表现 | IAM 组织 |
 |---|---|---|
 | 直营店（默认） | 管理员**可选**（允许零成员） | `parent_id = 商户 org_id`（branch，无 OWNER） |
-| 加盟店 | **所有人（OWNER）必填** + 管理员可选 | 命名空间下独立组织（franchise，有 OWNER）+ `org_link` 关联当前商户 |
+| 加盟店 | **暂未开放**：选项 `disabled`（文案「加盟店（暂未开放）」），待 `HiJohns/beaconiam#509`（IAM 独立组织模型）就绪后开放；开放后为**所有人（OWNER）必填** + 管理员可选 | 命名空间下独立组织（franchise，有 OWNER）+ `org_link` 关联当前商户 |
 | 合作店 | **不提供**（暂不做） | — |
+
+**当前阶段（父单 #3256 未收口前）**：创建网点表单只提供「直营店」可选（默认值，提交 `type=direct`）；「加盟店」保留但 `disabled`，文案「加盟店（暂未开放）」；「合作店」不提供。编辑存量网点时类型字段只读，提交 payload 不含 `type`（保留后端原值）。解锁条件：`HiJohns/beaconiam#509`。
 
 - 角色模板定义权归**组织 OWNER**（直营店 = 商户 OWNER；加盟店 = 自身 OWNER），网点管理员只能分配。
 - 中转网点（平台直属直营）在系统管理端创建，`parent_id = 命名空间组织`，无 OWNER（见 `docs/cases/transit.md`）。
@@ -2787,7 +2822,7 @@ const handleSyncUsersFromIAM = async () => {
   - 创建视图残留（直链/截图还原的 `viewMode='create'`）：无创建权限的角色进入即回落到列表，不留「能填但必被 403」的死表单；即使被强制打开，页首也提示 403 文案「仅商户管理员可创建/邀请，请提交申请」且提交禁用。
   - `site_admin` 不渲染「前往网点管理」提示与死链（无 `sys_perm bit10`，#2447）；该提示与跳转仅对 `merchant_direct` 路径且持有网点管理权限的角色显示
   - 维修师改由独立的「创建维修师」入口创建（见下）
-- **唯一性冲突**：提交前 `GET /users/check`；命中既有账户 → **自动发送「加入邀请通知」（#2052）**并由被邀请人自助接受/拒绝（不硬报冲突、不代挂）
+- **唯一性冲突**：提交前 `GET /users/check`；命中既有账户 → **先提示冲突**，由管理员在确认框内选择「邀请身份」（直属员工 / 维修师傅）后发送「加入邀请」（#3276 起；#2052 的「自动发送」口径已废止），由被邀请人自助接受/拒绝（不硬报冲突、不代挂）
 - **用户名语义（#2290）**：用户名 = 登录账号（可选，平台内唯一；留空自动使用邮箱）。姓名可重名，不参与唯一性；表单「用户名」不得用于填姓名
 - **IAM 冲突提示（#2290）**：创建时若 IAM 返回字段冲突，提示必须指明具体字段与值，并给可操作建议（更换用户名 / 留空用邮箱 / 更换手机号或邮箱 / 让本人登录后自助加入）；不得只显示「服务器开小差」或三字段合一文案
 - **#2073：照片 + 富文本简介对「所有类型」开放**（原先仅维修师傅）：照片=**头像**（创建后经 `POST /api/admin/users/:id/avatar` 上传，256²WebP）；简介富文本落 `users.bio`（师傅另双写 `technician_profiles.bio`）；`technician_profiles.photo`（师傅列表/档案展示）仍由「维修师档案」页管理
@@ -2804,7 +2839,7 @@ const handleSyncUsersFromIAM = async () => {
 - **成功后关闭**: 提交成功后创建对话框自动关闭并刷新列表（保留 `/staff/direct` 基线成功即关闭的行为）；自动生成密码时随即弹出一次性「初始密码仅显示一次」（`InitialPasswordModal`），不会与创建表单两层 Modal 叠加
 - **控件**: 共享对话框 `frontend-pc/src/components/CreateTechnicianModal.jsx` 是**唯一实现**，`/staff` 与 `/staff/direct` 均 import 并挂载同一组件（禁止第二套创建逻辑）
 - **端点**: 提交只调 `staffApi.createUser` → `POST /users`（`user_type=repair_technician`）；服务端在同一次调用内创建 `users` + `technician_profiles` 各一行并返回 `technician_profile_id`，管理员**不需要**再去「技师档案」页绑定 `user_id`
-- **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」），**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
+- **冲突/错误提示**: 业务可纠正冲突（HTTP 409 / code `40900` / `40911`（用户名重复）/ `40913`（手机号重复）/ `40914`（邮箱重复））在表单内用 `FormConflictAlert` 持久提示（提交开始或改输入即清空），不倒计时 toast；文案必须是**含具体冲突对象的中文原因**（如「用户名『zhaojiu』已被其他账号使用」/「该员工已是本商户的维修师，请选择其他人」）；**#3276 起撞库必须在同一提示内追加可行出口**（共享文案 `TECH_INVITE_HINT`：指向「直属成员管理 → 邀请身份=维修师傅」），禁止只留通用冲突文案让管理员无路可走（`#2402` 死路径），也**禁止**在创建对话框内内联发邀请（`#3276` D6）；**禁止**建议「刷新后重试」（刷新不能解决重名/重复关联）与任何英文机器串；其余错误经 `userFacingErrorMessage` / `resolveErrorMessage` 映射，禁止裸常量兜底
 - **已知限制（#2247）**: 平台管理员（`system_admin`）可见该入口，但服务端归属规则返回 `40310`「平台管理员仅可创建商户管理员」，前端原样透出该错误（不静默、不伪造成功）；若需平台管理员真能创建维修师，须另立 Issue 调整服务端归属规则
 
 #### 账户管理（#2064）
@@ -3009,6 +3044,18 @@ const handleSyncUsersFromIAM = async () => {
   4. **备注说明** — 文字输入，选填
 - 有无损坏由「损坏维修赔偿」金额自动判断，员工无需选择
 - 提交按钮 disabled 条件：照片未上传（无 toggle 前置条件）
+
+#### PC 库管工作台（`/warehouse`）收货 / 验收拍照存档（#3267）
+
+**组件**: `frontend-pc/src/pages/WarehouseManagement.jsx` + `frontend-pc/src/components/OrderAcceptanceModal.jsx`
+**校验/载荷**: `frontend-pc/src/utils/warehouseAcceptance.js`（纯函数，唯一判定）
+
+- **照片必填 ≥1 张**：未选照片时提交按钮禁用，并显示「请先至少上传 1 张照片」；上限 10 张（与移动端一致）。
+- **提交链路**：先逐张 `POST /api/upload` 取 `data.url`，再把 URL 列表随 `PUT /api/warehouse/orders/:id/delivery`（确认收货）或 `PUT /api/warehouse/orders/:id/return-inspect`（归还验收）提交；任一张上传失败则不发送业务请求。
+- **照片采集**：PC 用原生文件选择器（`<input type="file" accept="image/*" multiple>`）拍照/选文件，不再使用 `getUserMedia` + `ImageCapture`（非标准 API，桌面常无摄像头）。
+- **归还验收-拒绝**：必须填写「赔偿金额」（`damage_amount > 0`，最多两位小数），否则无法提交——只传 `condition=damaged` 会被服务端按 `damage_amount=0` 改写为 `good`（订单完成 + 自动退款）。「损坏描述」选填，随 `notes` 提交。
+- **失败文案**：后端中文 `message` 原样显示在对话框内的错误 Alert（如「参数不合法：照片不能为空」），不再折叠成「确认失败」「操作失败」。
+- **按钮文案**：`确认收货` / `确认验收通过` / `提交定损`；进行中统一 `处理中...`；取消不发请求。
 
 ---
 
@@ -3325,15 +3372,25 @@ const handleSyncUsersFromIAM = async () => {
 > - 判定统一走 `frontend-mobile/src/utils/role.js` 的 `isStaffRole()`（员工 = `oid`/`tid` 非空 **或** 员工角色非 `USER`/非 `GUEST`；顾客 = 其余。顾客组织方案已废弃，故 `oid/tid` 非空即员工；`/tech-list`、`/my-repairs` 等入口均以此为准）
 >
 > **#2051 首屏与下单路径**：
-> - **首屏 = 维修师列表**（`/tech-list`）：每项 = 照片（无 → 人像占位符「师」）+ 姓名 + 简介摘要（`bio`）+ 专长/年限（`experience` 前 2 条）；点项 → `/tech-detail?technician_id=…`
+> - **首屏 = 维修师列表**（`/tech-list`）：每张卡片 = 左侧 **108px 圆形头像**（无图 → 人像占位符「师」，`#F4F4F5` 底 + `#D4D4D8` 描边）+ 姓名（头像下方居中）；右栏 = **3 行 craft 固定槽位**（`experience` 前 3 条，不足留空槽、卡片不得塌陷）+ 简介（纯文本**按句截断，最多 4 行**）；卡片底部**通栏按钮「维修师详情」**→ `/tech-detail?technician_id=…`；**整卡不可点击**（无 onClick / 无右侧箭头）（#3227）
 > - 维修师详情「创建维修订单」→ `repair-service-create?technician_id=…`
 > - **创建页（`repair-service-create`）**：`technician_id` 存在 → **锁定卡**（照片 + `维修师：{name || '未选定'}` + 「已锁定，无需选择商户/网点」）；**缺失** → **维修师选择器**（同列表接口，选中即锁定）。提交无维修师 → `请选择维修师` 停留本页
 > - 创建成功页主按钮 = 「查看维修单」（不再出现「下一步：选择维修师」绕路）
 >
+> **#3227 维修师列表卡片布局**（`TechList.jsx`，H5 与 weapp 共用同一业务文件）：
+> - 卡片：白底圆角卡片；**整卡不可点击**（无 `onClick`、无导航）；唯一入口是底部通栏按钮
+> - 头像：108px 圆形（半径 54），位于卡片左侧；无图时显示占位（占位底/描边用页面既有色值），占位字符仍为「师」
+> - 姓名：与头像同列（头像下方），17px bold 居中
+> - 右栏：**3 行 craft 固定槽位**——无论 `experience` 条数多少都占位 3 行（`experience` 前 3 条；空槽留白不塌陷，卡片高度恒定）
+> - 简介：纯文本**按句截断**（不是按字符硬切、不出现半个词），最多 4 行，超出以省略号收尾
+> - 底部：卡片底部**通栏按钮「维修师详情」**→ `/tech-detail?technician_id=<id>`；**无新增路由，路由沿用既有**（`/tech-list` → `/tech-detail?technician_id=`）
+> - 间距/颜色：行高一律 px 字符串（禁 `lineHeight: <数字>` 倍数陷阱）；颜色全部沿用页面/仓库既有色值
+> - 双端：交互控件只用跨端组件（`View/Text/Image/Button`），禁止原生 `div/img/button`
+>
 > **#2049 维修师档案（PC `System/TechnicianProfiles.jsx`）**：
 > - **菜单入口**：平台管理 → 维修师档案（人员管理下方）；面包屑「平台管理 / 维修师档案」；交易管理不再包含该入口。**维修师档案 = 商户级人员管理**：菜单与路由统一由 `member:invite`（bit 30）门控（商户管理员默认持有）；`site_admin`/`site_member` 不可见，直接访问 `/technician-profiles` 显示「权限不足」（#3123）。
 > - **照片**：本地选择后预览，保存时经 `POST /technician-profiles/:id/photo` 走媒体管线（原图 WebP + `_thumb.jpg`）；列表列用 `photo_thumb`（48px），无照片显示 `-`/占位符
-> - **简介 `bio`**：`react-quill` 富文本编辑器（HTML 存储）；移动端 `TechDetail` 用共享 `<RichContent html={bio} />` 渲染（#1907 红线，禁裸 `RichText`），`TechList` 列表摘要用 `htmlToPlainText(bio)`
+> - **简介 `bio`**：`react-quill` 富文本编辑器（HTML 存储）；移动端 `TechDetail` 用共享 `<RichContent html={bio} />` 渲染（#1907 红线，禁裸 `RichText`），`TechList` 列表摘要用 `summarizePlainText(bio, …)`（按句截断，helper 在 `frontend-mobile/src/utils/content.js`，#3227）
 > - 维修师列表/详情：无照片 → 人像占位符「师」（列表优先 `avatar_thumb`，详情用 `avatar` 原图）
 
 
@@ -3410,6 +3467,7 @@ const handleSyncUsersFromIAM = async () => {
         - `admin_uid` 有值但两种 ID 空间都不命中（`owner_anchor_present=true`）→「成员记录缺失，请联系平台」
       - 「转让所有权」按钮：仅后端 `viewer_is_owner === true`（归一化 `merchants.admin_uid` = 当前登录账号的本地 `users.id`）且 `owner_uid` 已锚定、存在候选成员时显示——**禁止**用平台级 `user_info.isOwner`（= `users.is_owner` 遗留标记，与组织 OWNER 无关）；候选按 `include=all&page_size=100` 分页补拉到 `total`；弹窗内选择候选（本商户 active 成员，排除当前所有人）+ 固定文案「转让后你将成为管理员」+ 二次确认（不可撤销）
       - 管理员列表：「添加管理员」只创建 **ADMIN**（不再有「设为负责人」选项）；管理员可移除（最后 1 名管理员禁用移除，后端 `40009` 兜底）；所有人行不显示「移除」；**商户管理员视角下「添加管理员」按钮与行内「移除」整体隐藏**（成员增删仍是平台专属写路由，`40303`）
+      - **跨租户分支（#3276）**：已注册账号属**其他租户**时不直接绑定，而是按所选「邀请身份」（直属员工 / 维修师傅，控件 `InviteKindSelect`）发送**加入邀请**——邀请不授予管理员权限（后端无 `merchant_admin` kind）；同租户分支仍为直接绑定 + `role=merchant_admin`（`#2546`），两种分支的文案必须显式区分
     - **商户管理员视角（#2546 D13）**：菜单「商户管理」对其可见，列表/详情数据面收窄到**本商户**；隐藏「创建商户」「删除」「编辑基本信息」「分账配置」与列表编辑入口（平台专属写操作对商户管理员仍 `40303`）；详情默认落在「所有人」Tab（只读信息 + 转让）
     - **提交后续（#2841）**：
       - **成功判定兼容 `20000` / `20100`**（创建类端点返回 `20100`）：统一走 `frontend-pc/src/utils/responseCodes.js` 的 `isBusinessSuccess(resp)`，禁止页面内联 `code !== 20000`（该写法会把成功创建判成失败 → 弹「操作失败」且不导航、不刷新列表）；
@@ -3417,6 +3475,18 @@ const handleSyncUsersFromIAM = async () => {
       - `data.deferred_roles` 非空（pending 管理员角色顺延）→ `message.info`「已添加，激活后自动分配权限」（`pendingActivationNotice` 单一来源，不得用 warning/error，页面不得自解析 `deferred_roles`）；
       - `409`/`40900`（商户名重名等）→ 表单内 `FormConflictAlert` 持久提示（`setFormConflict`），不得变成成功提示；
       - 同页 `handleDelete`（DELETE）与 `saveSettlement`（PUT）成功码恒 `20000`，不使用该谓词（#2841 D5）。
+      - **失败后结果核对（#3319）**：创建失败 ≠ 未创建（响应可能在传输中断丢失，或 5xx 在落库后发生）——
+        - 失败（非成功码 / `catch`）后先 best-effort 核对 `GET /api/merchants?page=1&pageSize=20`（新行按 `created_at DESC` 落在第 1 页顶部）；
+        - 命中同名（`trim` + 大小写不敏感 + **完全**匹配，唯一 owner `frontend-pc/src/utils/createOutcome.js` 的 `findCreatedMerchant`）→ 页面级持久提示「系统内已存在同名商户，请勿重复提交；点「查看该商户」确认」+ 按钮「查看该商户」（刷新第 1 页并**同步分页 state** `setPage(1)`，使列表内容与 `Table current` 一致，再进入该商户详情）；提示文案由 `CREATED_NOTICE` 常量单一来源提供，页面不得内联中文字面量；
+        - 核对失败且原失败为传输层/5xx（`isAmbiguousCreateFailure`）→ 持久提示「提交结果未知（请求中断），请刷新列表确认是否已创建，避免重复提交」+ 按钮「刷新列表核对」（刷新第 1 页并回到列表视图）；
+        - 未命中 / 明确 4xx / 编辑路径 → 既有 `userFacingErrorMessage` / `conflictText` 口径不变；编辑路径**不**核对，保持 #2700 catch 语义；
+        - `409`/`40002` 仍落表单内 `FormConflictAlert`（持久提示）：判据锚点由 `handleSubmit` 内联字面量改为唯一入口 `reportSubmitFailure` 的编辑早退 / `failed` 分支，**行为不变**（#3319 Rev 2 同批翻转既有守卫 `merchantCreateSuccess-2841`）；
+        - 判定优先级 `created > unknown > 既有文案` 的单一出口是 `createFailureNotice`，页面不得自写优先级；持久提示节点跨 `viewMode` 常驻（表单视图接管列表区，否则用户看不到结果）。
+      - **删除/分账保存失败后的结果核对（#3330）**：与创建路径同源缺口——删除/保存请求失败 ≠ 未执行，失败后必须先核对服务端实际结果：
+        - **删除失败**（`handleDelete`）→ 核对 `GET /api/merchants/:id`：`20000` 且 `data.status === 'inactive'`（软删已生效）**或** `40400`（行已不存在）→ 判「已执行」→ toast「该商户已删除（上次操作已生效），列表已刷新」+ 自动刷新列表（详情即该商户时回列表）；仍 `active` → 既有 30 秒 toast 文案不变；核对失败且原失败为传输层/5xx → 页面级持久提示「删除结果未知…」+ 按钮「刷新列表核对」；
+        - **分账保存失败**（`saveSettlement`）→ 核对 `GET /api/admin/merchant/:id/settlement` 并与提交值比对（`receiver_type` / `receiver_account` 逐字、`profit_share_ratio` ±`1e-6`、`is_enabled` 布尔；只比提交中已给出的字段，全缺 → 保守判未执行）→ 一致 → toast「分账配置已保存（上次保存已生效），已重新读取服务端配置」+ 自动重新读取；不一致 / 无配置（`data:null`）→ 既有 `FormConflictAlert` / toast 口径不变；核对失败且原失败为传输层/5xx → 持久提示「分账保存结果未知…」+ 按钮「重新读取分账配置」；
+        - 唯一判定出口 = `frontend-pc/src/utils/operationOutcome.js` 的 `createOperationNotice`（页面不得自写优先级），文案由 4 个 `*_NOTICE` 常量单一来源提供；「结果未知」谓词复用 `createOutcome.js` 的 `isAmbiguousCreateFailure`（不复制实现）；
+        - 删除 / 分账的**成功判定仍为 `resp.code !== 20000` 两处**（#2841 D5 不回退）；本单只动失败分支，`handleSubmit` / `reportSubmitFailure` / `createOutcome.js` 零改动。
   - 操作日志 (`/system/audit-logs`) — sys_perm bit 5
   - 权限管理 (`/system/permissions`) — sys_perm bit 26（商户管理员）
   - 内容管理 (`/system/banners`) — cus_perm `banner:manage`：轮播图管理；同页下方「商城页图片管理」Card（cus_perm `mall_image:manage`，平台级全站配置、与租户无关，图片建议 750×400px）
@@ -3999,8 +4069,10 @@ components/
 
 ### 3.28 PC 邀请与直属成员管理 + 消息中心（#2114）
 
+> **v2 口径（#3122）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。本节旧「申请加入 / P3 接受时自注册 / 仅 identifier 字段」口径待迁移；以 v2 为准：create（未注册，审批后 IAM 邀请邮件/密码建号）与 invite（已注册，接受后绑定）两条路径；默认需商户审批，`member:add` 可授予网点管理员免审批；同商户邀请免审批。
+>
 > 落地「各级管各级」成员管理模型（网点 / 商户 / 平台各管本级）。阶段 1 地基 beaconiam#491，阶段 2 业务层 #2114。
-> 领域契约见 [`docs/cases/organization.md`](../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
+> 领域契约见 [`docs/cases/organization.md`](../../cases/organization.md) O-02/O-04/O-05；API 见 [`docs/spec/api/api.md`](../api/api.md) §邀请与成员申请。
 
 #### 3.28.1 人员管理入口（`/staff`）
 - 卡片右上新增两个入口（`isMerchantAdmin || businessRole === 'system_admin'` 时显示）：
@@ -4013,24 +4085,35 @@ components/
 #### 3.28.2 邀请管理子页（`/staff/invites`，组件 `InviteManagement.jsx`）
 - **路由**：`/staff/invites`；**权限**：`member:invite`（商户管理员；系统级角色放行）
 - **列表列**：提交网点（`site_name`，商户级显示「商户直属」，平台级显示「平台」）/ 对象（姓名 + 手机/邮箱）/ 类型·职位 / 时间 / 状态 / 操作
-- **状态**：`pending_approval` 待审批（橙）/ `pending` 等待中（蓝）/ `accepted` 已接受（绿）/ `rejected` 已拒绝（红）/ `expired` 已过期 / `cancelled` 已取消
-- **操作**：仅 `pending_approval` 行显示「同意 / 拒绝」；同意 → `POST /api/admin/invites/:id/approve`（转 `pending` 并发邀请通知）；拒绝 → 弹窗填写原因 → `POST /api/admin/invites/:id/reject`
+- **状态**：`pending_approval` 待审批（橙）/ `pending_activation` 待激活（新建模式，IAM 已建号/邀请邮件已发）/ `pending` 待接受（邀请模式，蓝）/ `accepted` 已完成（绿）/ `abandoned` 已放弃（商户拒绝）/ `rejected` 已拒绝（用户拒绝，红）/ `expired` 已过期 / `cancelled` 已取消
+- **操作**：`pending_approval` → 「同意 / 拒绝」；`pending_activation` → 「重发邀请邮件 / 查看激活状态」（新建模式无“接受”动作）；`pending` 等待对方接受。同意 → `POST /api/admin/invites/:id/approve`：create 模式调 IAM 建号（邀请邮件/密码），invite 模式转 `pending`；拒绝 → 弹窗填写原因 → `POST /api/admin/invites/:id/reject`
 - 顶部按状态筛选 + 刷新。
 
 #### 3.28.3 直属成员管理子页（`/staff/direct`，组件 `DirectMemberManagement.jsx`）
 - **路由**：`/staff/direct`；**权限**：`member:invite` 或 `user_view`（系统级角色放行）
-- **商户管理员**：顶部展示本人所属商户（`GET /api/admin/my-merchant`）；列表为「只看直属员工」（`GET /api/admin/personnel?direct=true`）；「邀请直属员工」→ `POST /api/admin/merchants/:id/invites {identifier, kind:'merchant_staff'}`；「创建员工」**单击直达** `/staff` 创建表单（`location.state` 一次性意图，落地页消费后 `replace` 清空——刷新/后退不重复打开，#2478）
+- **商户管理员**：顶部展示本人所属商户（`GET /api/admin/my-merchant`）；列表为「只看直属员工」（`GET /api/admin/personnel?direct=true`）；「邀请直属成员」→ `POST /api/admin/merchants/:id/invites {identifier, kind}`；「创建员工」**单击直达** `/staff` 创建表单（`location.state` 一次性意图，落地页消费后 `replace` 清空——刷新/后退不重复打开，#2478）
 - **平台管理员**：展示「邀请平台员工」→ `POST /api/admin/platform-staff/invites {identifier}`
 - 邀请均需对方已注册（手机号/邮箱）；待对方在移动端「我的 → 系统消息」接受后生效。
+- **邀请身份（#3276，Owner 裁定 comment #4）**：邀请必须显式选择「邀请后担任什么角色」，提交的 `kind` 与所选身份逐字一致：
 
-#### 3.28.4 网点成员管理 P2/P3 申请弹窗（`SiteMemberManagement.jsx`，#2114 / #2939）
-- 网点管理员在「添加成员」提交后，若后端判定目标「非本商户成员」（`data.need_apply=true`），弹出确认框：「您没有权限邀请该用户，需商户管理员同意。是否提出加入申请？」确认 → `POST /api/sites/:id/members/apply {identifier, role}` → 建 `pending_approval` 并通知商户管理员。
-- **两条错误形态都必须覆盖（#2939 运行时路径）**：
-  - `40311` 由后端以 **HTTP 403** 返回 → `frontend-pc/src/services/apiError.js::resolveHttpFailure`（#2563 契约）把它包成 `kind: 'throw'` 的 `ApiError`（`name='ApiError'`、`code=40311`）→ 因此**响应码分支不可达**，判定在 `handleSubmit` 的 `catch` 侧：`frontend-pc/src/utils/siteMemberApply.js::isNeedApplyError(error)` 为真 → `promptApply(buildSiteApplyPayload(...))`；
-  - `40911` 由后端以 **HTTP 409** 返回 → 传输层返回结果对象（`kind: 'result'`）→ 既有 `response.code === 40311 || response.code === 40911` 响应分支仍保留（两处：`existing` / `new_users`），改由同一 `buildSiteApplyPayload` 派生 payload。
-- **其它错误的处置**：非 need-apply 错误经 `userFacingErrorMessage(error, '操作失败')` 透出后端可读 `message`（禁止再一律弹「操作失败」；ASCII 技术串仍回落中文兜底，见 `docs/spec/api/api.md` §1.3）。
-- **payload 口径（D3）**：`identifier` 恒为 `{identifier, role}`——`existing` 取 手机号 → 邮箱 → 用户名，`new_users` 取 手机号 → 邮箱；统一 `trim`，不新增 `existingUser.*` 回退。
-- 覆盖 `existing`（P2 已注册，含 `same_tenant === false` 的前置引导）与 `new_users`（P3 未注册）两条业务分支。
+| 邀请身份（下拉 label） | `kind` | 接受邀请后落库 | 归属 |
+|---|---|---|---|
+| 直属员工 | `merchant_staff` | `merchant_members(role=merchant_staff)` | 商户级（`site_id IS NULL`） |
+| 维修师傅 | `repair_technician` | `technician_profiles(active)`；**不写** `merchant_members`（`#3258` D-3：技师不必然是员工，见 `docs/ops/technician-identity.md`） | 商户级（`site_id IS NULL`），与直属员工并列不互斥 |
+
+  - `kind` 白名单的唯一 owner 是 `frontend-pc/src/utils/inviteKind.js`（`MERCHANT_INVITE_KINDS` / `INVITE_KIND_OPTIONS` / `buildMerchantInvitePayload`），下拉控件唯一实现是 `frontend-pc/src/components/InviteKindSelect.jsx`；页面内禁止自写 options 或字面量 kind（后端 `default` 分支会把未知 kind 静默降级为 `merchant_member`）。
+  - **三处邀请发送点都必须选身份**（同一 util + 同一控件）：① 本页「邀请直属成员」弹窗；② 人员管理「创建员工」撞库确认框（`StaffManagement.jsx`，`#2402` 死路径的收敛点）；③ 商户详情「添加管理员」跨租户分支（`MerchantMemberManagement.jsx`）。
+  - **网点角色边界（`#3276` D2，非静默丢弃）**：商户级邀请端点固定 `SiteID: nil`，**无法**承载网点管理员/网点员工；网点角色走「网点成员管理」（`SiteMemberManagement.jsx`，`site_admin`/`site_member` + 网点上下文）与 `POST /api/sites/:id/invites/send` 的 `pending_approval` 审批流。因此三处商户邀请弹窗的身份下拉**只出现商户级两类**，不得出现「选择后发不出去」的网点选项；人员管理 IA 统一（含网点选择）见 `#2384`/`#2391`。
+
+#### 3.28.4 网点成员管理「添加成员」弹窗（`SiteMemberApplyModal.jsx`，v2）
+- 入口/标题为「**添加成员**」（不再叫「申请加入」）；顶部提示「根据规定，您不能直接创建成员。请填写成员基本信息与角色，提交后由商户管理员审批。」（有 `member:add` 时提示免审批）。
+- 先按手机号/邮箱 lookup：
+  - 未注册 → **create** 表单：姓名/登录名/邮箱/手机号/职位/简介/角色/备注 + 密码模式（有邮箱默认 IAM 邀请邮件；否则自动/手动密码）；**不含照片**；
+  - 已注册非本商户 → **invite**（默认需审批，`member:add` 可免审批）；
+  - 已注册同商户 → **invite**（免审批）。
+- 提交 → `POST /api/sites/:id/members/apply`（create 带完整字段/password_mode，invite 只带 identifier/role/note）；状态见 §3.28.2。
+- 不再使用旧 `40311 need_apply` 二次确认文案；直接由 lookup 结果驱动表单。
+> **历史口径（#2939）**：v2 之前由后端 `40311/40911 need_apply` 触发「是否提出加入申请？」二次确认；v2 起改由 `members/lookup` 结果驱动 create/invite 表单，该二次确认路径删除（错误文案/透出规则仍适用）。
 
 #### 3.28.5 PC 消息中心（`NotificationCenter.jsx`，顶栏铃铛）
 - **位置**：PC 顶栏「关于」左侧；**铃铛 + 未读徽标**（`GET /api/notifications/unread-count`，每 60 秒轮询）
@@ -4062,12 +4145,14 @@ components/
 **错误出口**：
 - `POST /api/user/orders` 的 403/40312 文案必须经 `userFacingErrorMessage(error, '创建订单失败')`（#2609）透传；**禁止**回落固定串「创建订单失败」——该串只用于非 `ApiError`（断网/跨域）场景
 
-### 3.31 人员创建/邀请与重置入口（#2448，#2934 落地）
+### 3.31 人员创建/邀请与重置入口（#2448，#2934 落地，v2 #3122）
+
+> v2：网点管理员入口为「网点成员管理」「**添加成员**」（不再是「申请加入」）。权威用例见 [`member-invitation-v2.md`](../../cases/member-invitation-v2.md)。
 
 | 角色 | `/staff` 可见入口 |
 |---|---|
 | 商户管理员 | 创建员工、批量导入、邀请、直属成员管理 |
-| 网点管理员 | **仅**「网点成员管理」「申请加入」；不显示创建/批量导入/邀请/直属 |
+| 网点管理员 | **仅**「网点成员管理」「**添加成员**」；不显示创建/批量导入/邀请/直属 |
 | 网点成员 | 无管理入口 |
 
 **入口落地（#2934，唯一实现）**
@@ -4075,8 +4160,9 @@ components/
 - 派生函数：`frontend-pc/src/utils/siteMemberEntry.js::resolveSiteMemberEntries(businessRole)` → `{canCreateStaff, canManageOwnSite, canApplyJoin}`（单一出口，`node --test` 覆盖）。`site_admin` → `{false, true, true}`；`merchant_admin`/`system_admin`/`platform_staff` → `{true, false, false}`；`site_member` → 全 `false`；未知/空 → `{true, false, false}`。
 - 「网点成员管理」「申请加入」两个按钮位于 **`/staff` 卡片操作区右上**（与「邀请管理」「直属成员管理」同一位置），**不新增独立路由、不依赖 `sys_perm bit10`**（`/organization/sites` 对网点管理员是死链，#2447）。无归属网点（`/users/me.site_id` 为空）时两个按钮 `disabled` 并给出 warning 说明。
 - 「网点成员管理」= `Modal`（`width=720`，`destroyOnClose`）内嵌共享件 `components/SiteMemberManagement.jsx`：`siteId` 锁定 `/users/me.site_id`，`roles` 由页面注入（`site_admin`=网点管理员 / `site_member`=网点员工），组件内不再外调 `/admin/roles`（网点管理员无该权限位）。成员直加遵循 #2114：本商户已有成员可直接绑定（P1）；未注册/非本商户成员返回 `40311`（`need_apply`）→ 弹出「是否提出加入申请？」确认框（`40311` 走 HTTP 403 异常形态、在 `handleSubmit` 的 `catch` 侧由 `isNeedApplyError` 判定；`40911` 走 HTTP 409 结果对象的响应分支；两条路径详见 §3.28.4）。
-- 「申请加入」= `components/SiteMemberApplyModal.jsx`，字段 **手机号或邮箱（必填）/ 角色（默认网点员工，可选网点管理员）/ 备注（选填）**——**无姓名、无网点字段**（后端 `POST /api/sites/:id/members/apply` 的契约只有 `{identifier, role, note}`，网点取自路径参数，申请人 = 当前登录的网点管理员）。提交成功提示「已提交申请，等待商户管理员审批」；`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」（不用 3 秒 toast）；其它失败原样透出后端中文 `message`。
-- 网点管理员提交申请后状态为 `pending_approval`，由商户管理员在「邀请管理」审批（同意 → 发邀请 → 被邀请人接受 → 自动绑定网点 + 分配角色）。
+- 「添加成员」= `components/SiteMemberApplyModal.jsx`（v2）：先 `members/lookup`，再按 create/invite 展示字段。create 字段：姓名/登录名/邮箱/手机号/职位/简介/角色/备注 + 密码模式（有邮箱默认 IAM 邀请邮件；否则自动/手动密码）；**不含照片**。invite 仅 identifier/role/note。提交成功提示「已提交，等待商户管理员审批」，`40900` 在表单内持久提示「该手机号/邮箱已有待处理的邀请申请」；其它失败原样透出后端中文 `message`。
+- 默认 `pending_approval`；若商户管理员授予网点管理员 `member:add`，create/商户外邀请直接 `pending_activation`/`pending`，免审批；同商户成员邀请始终免审批。状态与 IAM 时序见 [`member-invitation-v2.md`](../../cases/member-invitation-v2.md)。
+- 新建模式审批通过后由 tuneloop 调 IAM 建号（有邮箱优先 IAM 邀请邮件设密码，tuneloop 不保存密码；无邮箱回退自动/手动密码并加密暂存）；邀请模式审批通过后 `pending`，用户接受后绑定网点 + 分配角色。
 - 网点转移选择：默认 `transfer`（移出原网点）；商户管理员可切换 `multi_site`（保留原网点）。
 - 无邮箱重置：行内与批量使用同一弹窗——标题「该账号未配置邮箱」，正文「无法通过邮件重置密码。请由商户管理员在成员详情中直接设置临时密码（功能对接中）。」，仅「知道了」；不得出现「去补充邮箱」或假成功。
 - 403 文案（固定，逐字）：「仅商户管理员可创建/邀请，请提交申请」。触发面：`site_admin` 调 `POST /api/users`、`POST /api/admin/bulk-import/accounts`、`POST /api/sites/:id/invites/send`（见 `docs/spec/api/api.md` §10.18.1「业务角色门控」）。

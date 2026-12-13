@@ -1,0 +1,24 @@
+# build=1.0.7c7de7bd4260 # commit=7c7de7bd42604b5671b7385c416715eaeb2696a8 # dirty=false
+spec=docs/spec/ui/ui.md
+doc_has=封面图正下方
+doc_has=右上角
+doc_has=`×`
+doc_has=32×32
+doc_has=26×28
+doc_has=border-box
+doc_has=（#3359
+doc_has=H5 与 weapp 同源
+doc_has=删除确认文案与副作用不变
+doc_has=确定要删除该乐器吗？
+legacy_sentence=absent
+UI_CART_DAYS_UNDER_COVER=1
+UI_CART_REMOVE_TOP_RIGHT=1
+UI_CART_DELETE_BEHAVIOR_KEPT=1
+UI_CART_PARITY=1
+DOCS_EXIT=0
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

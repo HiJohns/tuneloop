@@ -4,7 +4,7 @@
 # #2540 verification harness — one subcommand per Evidence Contract row.
 #
 #   bash scripts/verify-2540.sh r1   # 激活：关系角色 + 权限模板同源（site_member/site_admin/legacy/customer/unknown/platform）
-#   bash scripts/verify-2540.sh r2   # 批量导入：关系角色经映射 + 白名单兜底
+#   bash scripts/verify-2540.sh r2   # 批量导入：关系角色经映射 + 写侧白名单 fail-closed
 #   bash scripts/verify-2540.sh r3   # 静态：不得再把业务角色当 IAM 关系角色 / 不得硬编码 site_member 模板
 #   bash scripts/verify-2540.sh r4   # 文档：activate + 批量导入 + 商户管理员 OWNER 口径
 #   bash scripts/verify-2540.sh r5   # 构建 + 定向测试 + 全量基线差异（Rev.3 / 审计 Bug 2）
@@ -29,9 +29,13 @@ esac
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "not a git repository" >&2; exit 2; }
 cd "$ROOT" || exit 2
 
-if ! command -v go >/dev/null 2>&1 && [ -x /usr/local/go/bin/go ]; then
-  export PATH="/usr/local/go/bin:$PATH"
-fi
+# #3265：`go` 的定位判据不能写 `command -v go`——go-test-guard.sh 在第 3 行已 source
+# 并 `export -f go`，命中会是**函数**而不是二进制，PATH 不会被补，子 shell（heavy-lock
+# 里真实执行的 `go test`）就报 `go: command not found`。改为直接检查 PATH 是否已含安装目录。
+case ":$PATH:" in
+  *":/usr/local/go/bin:"*) ;;
+  *) [ -d /usr/local/go/bin ] && PATH="/usr/local/go/bin:$PATH" && export PATH ;;
+esac
 
 # Backend tests need the Postgres test cluster (docs/ops/test-db-lifecycle.md).
 export POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
@@ -69,7 +73,7 @@ run_row() { # package test-name expected-token...
   # 必须在本层检查 rc：函数内 fail 的 stderr 会随重定向落入临时文件而丢失。
   ( cd backend && heavy go test "$pkg" -run "${name}" -count=1 -v ) > "$out" 2>&1
   local rc=$?
-  grep -E '^(MEMBER_|ADMIN_|LEGACY_|CUSTOMER_|UNKNOWN_|PLATFORM_|ILLEGAL_|PERM_|CUS_|BIND_|BUSINESS_|NON_|ROLE_TEMPLATE_)' "$out" || true
+  grep -E '^(MEMBER_|ADMIN_|LEGACY_|CUSTOMER_|UNKNOWN_|PLATFORM_|TECH_|ILLEGAL_|PERM_|CUS_|BIND_|BUSINESS_|NON_|ROLE_TEMPLATE_)' "$out" || true
   grep -E '^--- (PASS|FAIL)' "$out" || true
   if [ "$rc" -ne 0 ]; then
     echo "--- go test output (tail) ---"
@@ -108,12 +112,14 @@ case "$ROW" in
       "ADMIN_PERM_TEMPLATE=site_admin" \
       "PERM_TEMPLATE=site_member" \
       "CUS_PERM_MATCH=1" \
-      "ROLE_TEMPLATE_MISMATCH=0"
+      "ROLE_TEMPLATE_MISMATCH=0" \
+      "TECH_BIND_ROLE=STAFF" \
+      "TECH_ROLE_TEMPLATE=repair_technician"
     echo "R1_OK"
     ;;
 
   r2)
-    echo "== R2 批量导入：关系角色映射 + 白名单兜底 =="
+    echo "== R2 批量导入：关系角色映射 + 写侧白名单 fail-closed =="
     run_row ./services TestBulkImportIAMRole2540 \
       "BIND_ROLES=STAFF,ADMIN" \
       "LEGACY_BIND_ROLE=STAFF" \
@@ -147,6 +153,7 @@ case "$ROW" in
     # 映射下沉：services 必须有唯一实现，handlers.toIAMRole 必须是薄封装。
     SERVICE_MAPPING="$(grep -c '^func ToIAMRole(' backend/services/role_templates.go || true)"
     HANDLER_THIN="$(grep -c 'return services.ToIAMRole(tuneloopCode)' backend/handlers/permission_manage.go || true)"
+    RESOLVE="$(grep -c '^func ResolveIAMRelationRole(' backend/services/role_templates.go || true)"
     NORMALIZE="$(grep -c '^func NormalizeIAMRelationRole(' backend/services/role_templates.go || true)"
 
     echo "BIND_WITH_BUSINESS_ROLE=${BIND_WITH_BUSINESS_ROLE}"
@@ -154,6 +161,7 @@ case "$ROW" in
     echo "HARDCODED_SITE_MEMBER=${HARDCODED_SITE_MEMBER}"
     echo "SERVICE_TOIAMROLE=${SERVICE_MAPPING}"
     echo "HANDLER_THIN_WRAPPER=${HANDLER_THIN}"
+    echo "RESOLVE_WHITELIST=${RESOLVE}"
     echo "NORMALIZE_WHITELIST=${NORMALIZE}"
 
     [ "$BIND_WITH_BUSINESS_ROLE" = "0" ] || fail "BindUserToOrganization 第三参数仍来自 GetBusinessRole"
@@ -161,7 +169,8 @@ case "$ROW" in
     [ "$HARDCODED_SITE_MEMBER" = "0" ] || fail "ActivateUser 仍硬编码 AllRoleTemplates[\"site_member\"]"
     [ "$SERVICE_MAPPING" = "1" ] || fail "services.ToIAMRole 必须恰好一个实现"
     [ "$HANDLER_THIN" = "1" ] || fail "handlers.toIAMRole 必须是 services.ToIAMRole 的薄封装"
-    [ "$NORMALIZE" = "1" ] || fail "services.NormalizeIAMRelationRole 必须存在（白名单兜底）"
+    [ "$RESOLVE" = "1" ] || fail "services.ResolveIAMRelationRole 必须恰好一个实现（#3257 fail-closed 写入口）"
+    [ "$NORMALIZE" = "0" ] || fail "services.NormalizeIAMRelationRole 已由 #3257 删除，不得复活（静默兜底与 fail-closed 相反）"
     echo "R3_OK"
     ;;
 
@@ -170,17 +179,20 @@ case "$ROW" in
     DOC="docs/spec/api/api.md"
     [ -f "$DOC" ] || fail "missing $DOC"
     DOC_TOIAMROLE=$(grep -c 'ToIAMRole' "$DOC" || true)
+    DOC_RESOLVE=$(grep -c 'ResolveIAMRelationRole' "$DOC" || true)
     DOC_STAFF_FALLBACK=$(grep -c 'NormalizeIAMRelationRole' "$DOC" || true)
     DOC_ACTIVATE_SECTION=$(grep -cE '^#### 10\.18\.[0-9]+ 激活员工' "$DOC" || true)
     DOC_MERCHANT_OWNER=$(grep -c '商户管理员.*OWNER' "$DOC" || true)
     DOC_ROLE_TEMPLATE=$(grep -c '功能角色模板 | 同样来自' "$DOC" || true)
     echo "DOC_TOIAMROLE=${DOC_TOIAMROLE}"
+    echo "DOC_RESOLVE=${DOC_RESOLVE}"
     echo "DOC_STAFF_FALLBACK=${DOC_STAFF_FALLBACK}"
     echo "DOC_ACTIVATE_SECTION=${DOC_ACTIVATE_SECTION}"
     echo "DOC_MERCHANT_OWNER=${DOC_MERCHANT_OWNER}"
     echo "DOC_ROLE_TEMPLATE=${DOC_ROLE_TEMPLATE}"
     [ "${DOC_TOIAMROLE:-0}" -ge 1 ] || fail "docs 未写 ToIAMRole"
-    [ "${DOC_STAFF_FALLBACK:-0}" -ge 1 ] || fail "docs 未写 NormalizeIAMRelationRole 兜底"
+    [ "${DOC_RESOLVE:-0}" -ge 1 ] || fail "docs 未写 ResolveIAMRelationRole（fail-closed 写入口）"
+    [ "${DOC_STAFF_FALLBACK:-0}" -eq 0 ] || fail "docs 仍残留 NormalizeIAMRelationRole 旧口径（静默兜底已被 #3257 删除）"
     [ "${DOC_ACTIVATE_SECTION:-0}" -ge 1 ] || fail "docs 缺 activate 口径小节"
     [ "${DOC_MERCHANT_OWNER:-0}" -ge 1 ] || fail "docs 缺商户管理员绑定 OWNER 口径"
     [ "${DOC_ROLE_TEMPLATE:-0}" -ge 1 ] || fail "docs 缺「功能角色模板同样来自 roleTemplate」口径"

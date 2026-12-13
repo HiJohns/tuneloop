@@ -64,3 +64,35 @@ export const htmlToPlainText = (html) => {
     .replace(/\s+/g, ' ')
     .trim()
 }
+
+// #3227 列表摘要：富文本 → 纯文本，再按「句末标点」截断到 <= maxChars 的最后一个
+// 完整句子；无句末标点则退到词边界，最后才硬截断；任何裁剪都以 '…' 收尾。
+// 列表卡片只允许引用本 helper（禁止在页面内复制截断实现）。
+const SENTENCE_ENDS = '。！？；!?;'
+
+export const summarizePlainText = (html, maxChars = 56) => {
+  const plain = htmlToPlainText(html)
+  if (!plain) return ''
+  // fail-open：非法上限不得把可见文本静默截成空串（用户可见信息丢失）。
+  if (!Number.isFinite(maxChars) || maxChars <= 0) return plain
+  if (plain.length <= maxChars) return plain
+
+  const head = plain.slice(0, maxChars)
+  const floor = Math.ceil(maxChars / 2)
+  let cut = -1
+  for (let i = head.length - 1; i >= 0; i -= 1) {
+    if (SENTENCE_ENDS.includes(head[i])) { cut = i; break }
+  }
+  if (cut >= floor) return `${plain.slice(0, cut + 1)}…`
+
+  // 句末标点太靠前（会丢掉一半以上信息）→ 退到空白词边界。
+  const sp = head.lastIndexOf(' ')
+  if (sp >= floor) return `${plain.slice(0, sp).trimEnd()}…`
+
+  // 最后才硬截断，且不得切在拉丁单词中间。
+  const isWord = (c) => /[A-Za-z0-9]/.test(c || '')
+  let end = maxChars
+  while (end > 1 && isWord(plain[end - 1]) && isWord(plain[end])) end -= 1
+  if (end <= 1 && isWord(plain[0])) end = maxChars
+  return `${plain.slice(0, end)}…`
+}

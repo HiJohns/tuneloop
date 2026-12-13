@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "issue": 3330,
+  "build": "1.0.f712c87956c4",
+  "commit": "f712c87956c43a2126a581a385d05522bcb6ef18",
+  "dirty": false,
+  "plan_sha256": "0b35d46ab55b60f518848a2332d6537b36fe986f7ab10c3dde9f9259522916aa",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3330.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3330/R1-operation-outcome.txt"
+      ],
+      "assert": "`UNIT_CASES=12`、`UNIT_DELETE_APPLIED=1`、`UNIT_DELETE_NOT_APPLIED=1`、`UNIT_DELETE_404=1`、`UNIT_DELETE_CORRUPT=1`、`UNIT_SETTLEMENT_MATCH=1`、`UNIT_SETTLEMENT_MISMATCH=1`、`UNIT_SETTLEMENT_RATIO_TOL=1`、`UNIT_SETTLEMENT_EMPTY=1`、`UNIT_NOTICE_APPLIED=1`、`UNIT_NOTICE_UNKNOWN=1`、`UNIT_NOTICE_FAILED_KEEPS=1`、`UNIT_NOTICE_NO_ARGS=1`",
+      "actual": "UNIT_CASES=12; UNIT_DELETE_APPLIED=1; UNIT_DELETE_NOT_APPLIED=1; UNIT_DELETE_404=1; UNIT_DELETE_CORRUPT=1; UNIT_SETTLEMENT_MATCH=1; UNIT_SETTLEMENT_MISMATCH=1; UNIT_SETTLEMENT_RATIO_TOL=1; UNIT_SETTLEMENT_EMPTY=1; UNIT_NOTICE_APPLIED=1; UNIT_NOTICE_UNKNOWN=1; UNIT_NOTICE_FAILED_KEEPS=1; UNIT_NOTICE_NO_ARGS=1; VERIFY: PASS; VERIFY_HIT=33; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`UNIT_CASES=12`、`UNIT_DELETE_APPLIED=1`、`UNIT_DELETE_CORRUPT=1`、`UNIT_SETTLEMENT_RATIO_TOL=1`、`UNIT_NOTICE_UNKNOWN=1`",
+      "negative": "把 `classifyDeleteProbe` 改成「只认 HTTP 404、不认 `status='inactive'`」→ `UNIT_DELETE_APPLIED` 变 0；把 `settlementConfigMatches` 的容差改为精确相等（`1e-9` 差判不等）→ `UNIT_SETTLEMENT_RATIO_TOL` 变 0；把 `createOperationNotice` 的 unknown 分支改成保留原失败文案 → `UNIT_NOTICE_UNKNOWN` 变 0；把 `classifyDeleteProbe` 对 `null` 抛错 → `UNIT_DELETE_CORRUPT` 变 0 且该用例报错",
+      "negative_result": "已触发（红绿实证）：临时删除 `classifyDeleteProbe` 中的 `data.status === 'inactive'` 判定后重跑同一用例 → `not ok 1 - classifyDeleteProbe: 20000 + status=inactive → applied`、`# pass 11 # fail 1`，`UNIT_DELETE_APPLIED` 不再输出（红样本为临时改动，已逐字还原，还原后 `git status` 干净）。其余负例的可证伪性由用例自身断言钉住：比例容差用例同时断言 1e-9 命中与 30.001 不命中（改成精确相等即判红）；`UNIT_NOTICE_UNKNOWN` 用例同时断言 unknown+ambiguous 覆盖文案与 unknown+非 ambiguous 保留文案（把 unknown 分支改成保留原文案即判红）；损坏输入用例遍历 `null`/`undefined`/字符串/数组/无 code 对象（任一抛错即用例报错）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3330.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3330/R2-wiring.txt"
+      ],
+      "assert": "`WIRING_DELETE_PROBE=1`、`WIRING_DELETE_NOTICE=1`、`WIRING_DELETE_APPLIED_REFRESH=1`、`WIRING_DELETE_UNKNOWN_RECOVERY=1`、`WIRING_SETTLEMENT_PROBE=1`、`WIRING_SETTLEMENT_NOTICE=1`、`WIRING_SETTLEMENT_APPLIED_RELOAD=1`、`WIRING_SETTLEMENT_UNKNOWN_RECOVERY=1`、`WIRING_SUCCESS_PREDICATE=1`、`WIRING_OLD_FORM_RED=1`、`WIRING_APPLIED_NO_REFRESH_RED=1`、`WIRING_UNKNOWN_NO_RECOVERY_RED=1`、`REGRESSION_2841_EXIT=0`、`REGRESSION_2700_EXIT=0`、`REGRESSION_3319_WIRING_EXIT=0`、`REGRESSION_3319_UNIT_EXIT=0`、`REGRESSION_2841_CONFLICT_KEPT=1`",
+      "actual": "WIRING_DELETE_PROBE=1; WIRING_DELETE_NOTICE=1; WIRING_DELETE_APPLIED_REFRESH=1; WIRING_DELETE_UNKNOWN_RECOVERY=1; WIRING_SETTLEMENT_PROBE=1; WIRING_SETTLEMENT_NOTICE=1; WIRING_SETTLEMENT_APPLIED_RELOAD=1; WIRING_SETTLEMENT_UNKNOWN_RECOVERY=1; WIRING_SUCCESS_PREDICATE=1; WIRING_OLD_FORM_RED=1; WIRING_APPLIED_NO_REFRESH_RED=1; WIRING_UNKNOWN_NO_RECOVERY_RED=1; REGRESSION_2841_EXIT=0; REGRESSION_2700_EXIT=0; REGRESSION_3319_WIRING_EXIT=0; REGRESSION_3319_UNIT_EXIT=0; REGRESSION_2841_CONFLICT_KEPT=1; VERIFY: PASS; VERIFY_HIT=33; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`WIRING_DELETE_PROBE=1`、`WIRING_DELETE_APPLIED_REFRESH=1`、`WIRING_SETTLEMENT_APPLIED_RELOAD=1`、`WIRING_SUCCESS_PREDICATE=1`、`WIRING_OLD_FORM_RED=1`、`WIRING_APPLIED_NO_REFRESH_RED=1`、`WIRING_UNKNOWN_NO_RECOVERY_RED=1`、`REGRESSION_2841_EXIT=0`、`REGRESSION_2700_EXIT=0`、`REGRESSION_3319_WIRING_EXIT=0`、`REGRESSION_3319_UNIT_EXIT=0`",
+      "negative": "删掉 `data-testid=\"merchant-operation-outcome\"` 或恢复按钮 → `WIRING_DELETE_UNKNOWN_RECOVERY` / `WIRING_SETTLEMENT_UNKNOWN_RECOVERY` 变 0；applied 分支去掉 `await fetchMerchants()` → `WIRING_DELETE_APPLIED_REFRESH` 变 0；applied 分支去掉 `openSettlement(` → `WIRING_SETTLEMENT_APPLIED_RELOAD` 变 0；在新核对代码里写第 3 处 `resp.code !== 20000` → `WIRING_SUCCESS_PREDICATE` 变 0（同时 `REGRESSION_2841_EXIT` 非 0）；用旧形态片段求值 → `WIRING_OLD_FORM_RED` 必须为 1（判据恒真则变 0）",
+      "negative_result": "已触发（红绿实证 + 三个注入负例）：①生产代码临时删掉 `reportDeleteFailure` 的 applied 分支里的 `await fetchMerchants();` 后重跑同一守卫 → `not ok 1 - real page wiring: all guards green`、`# pass 3 # fail 1`（`WIRING_DELETE_APPLIED_REFRESH` 不再输出），随后逐字还原、`git status` 干净；②合成旧形态（失败分支只有 message.error）在 8 条 mustBeRed 判据（`deleteProbe` / `deleteNotice` / `deleteUnknownRecovery` / `settlementProbe` / `settlementNotice` / `settlementUnknownRecovery` / `deleteDelegated` / `settlementDelegated`）全部判红 → `WIRING_OLD_FORM_RED=1`；③applied 分支只 message.success 不刷新 → `WIRING_APPLIED_NO_REFRESH_RED=1`（`deleteAppliedRefresh=false`，其余判据仍绿）；④结果未知只弹 toast（无 `setOperationOutcome` / 无 `data-testid` / 无「重新读取分账配置」）→ `WIRING_UNKNOWN_NO_RECOVERY_RED=1`。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3330.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3330/R3-build-lint.txt"
+      ],
+      "assert": "`BUILD_EXIT=0`、`ESLINT_NO_UNDEF=0`、`ESLINT_FILES=2`",
+      "actual": "BUILD_EXIT=0; ESLINT_NO_UNDEF=0; ESLINT_FILES=2; VERIFY: PASS; VERIFY_HIT=33; VERIFY_MISS=0; VERIFY_MISMATCH=0; VERIFY_MANUAL=0",
+      "expected": "`BUILD_EXIT=0`、`ESLINT_NO_UNDEF=0`、`ESLINT_FILES=2`",
+      "negative": "任一文件引入未定义标识符（如漏 import `DELETE_APPLIED_NOTICE`）→ `ESLINT_NO_UNDEF` 非 0；`vite build` 失败（如 import 路径写错）→ `BUILD_EXIT` 非 0",
+      "negative_result": "已触发（红样本）：在 `frontend-pc/src/utils/` 下临时复制目标文件并追加 `missingIdentifier3330` 引用后，用同一 ESLint 配置求值 → `NO_UNDEF_HITS=1`（`ESLINT_NO_UNDEF` 会非 0 → 该行判红）；临时文件已删除。修后树两个目标文件 no-undef=0（仅剩 2 条存量 warning：`no-use-before-define:72` 与 `react-hooks/exhaustive-deps:73`，均在本单未改动的 `useEffect`/`fetchMerchants` 处）。`vite build` 失败会直接抬高 `BUILD_EXIT`（本轮为 0）。",
+      "pass": true
+    }
+  ]
+}

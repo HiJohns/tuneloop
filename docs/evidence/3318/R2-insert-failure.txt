@@ -1,0 +1,10 @@
+# build=1.0.576e320e2fac # commit=576e320e2fac02c9ca0974afc779f1da4d412e25 # dirty=false
+# R2 --- PASS: TestCreateMerchant3318_MerchantInsertFailureRollsBackMirror (1.03s)
+# R2 PASS
+# R2 ok  	tuneloop-backend/handlers	1.865s
+# R2 merchants 插入注入失败 → 500/50000 + 商户行 0 + users 镜像随同一事务回滚
+HTTP_STATUS=500
+MERCHANT_ROWS=0
+MIRROR_ROLLED_BACK=1
+MESSAGE_CREATE_MERCHANT=1
+RESULT: PASS

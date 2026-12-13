@@ -1,10 +1,13 @@
 package handlers
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"tuneloop-backend/models"
@@ -26,8 +29,8 @@ type registerForm struct {
 	Ref              string                 `json:"ref"`
 	Address          map[string]interface{} `json:"address"`
 	IDPhotos         map[string]string      `json:"id_photos"`
-	IdPhotoOtherType string                 `json:"id_photo_other_type"` // #1807: 第三证件类型
-	IntroLetterURL   string                 `json:"intro_letter_url"`    // #2057 裁定3: 学生证介绍信
+	IdPhotoOtherType string                 `json:"id_photo_other_type"` // #3162: historical field, accepted but ignored
+	IntroLetterURL   string                 `json:"intro_letter_url"`    // #3162: retired, accepted but ignored
 }
 
 // createIAMUserWithBind creates the IAM user and binds the WeChat identity
@@ -126,10 +129,6 @@ func syncLocalUserAndRewards(db *gorm.DB, iamUserID, tenantID, orgID, openid str
 		IsProfileCompleted:  true,
 		OnboardingCompleted: true,
 	}
-	if form.IntroLetterURL != "" {
-		il := form.IntroLetterURL
-		newUser.IntroLetterURL = &il
-	}
 	if err := db.Create(&newUser).Error; err != nil {
 		log.Printf("[register helper] failed to create local user for iam_sub %s: %v", iamUserID, err)
 		return nil
@@ -146,20 +145,9 @@ func syncLocalUserAndRewards(db *gorm.DB, iamUserID, tenantID, orgID, openid str
 // the referral bonus on a local user (shared by the legacy create path and
 // the #1688 reserved-user activation path).
 // #2311: 注册完成时若已提交第二证件，幂等创建独立的 second_doc 复审批次。
+// #3328：唯一索引已放宽为 (user_id, kind) WHERE status='pending'——每 (user_id, kind)
+// 至多一个 pending，second_doc 与人脸批次互不阻塞（不延后创建）。
 func ensureSecondDocBatch(db *gorm.DB, userID string) {
-	// #2435 R4：uq_face_capture_batches_user_pending 规定同一用户只能有 1 个
-	// pending 批次（不分 kind）。已有 pending（如 registration）时先跳过，
-	// 待该批次审结后由 approve 路径再次调用本 helper 补建。
-	var pending int64
-	if err := db.Model(&models.FaceCaptureBatch{}).
-		Where("user_id = ? AND status = ?", userID, "pending").
-		Count(&pending).Error; err != nil {
-		log.Printf("[register helper] pending batch check failed for %s: %v", userID, err)
-		return
-	}
-	if pending > 0 {
-		return
-	}
 	var n int64
 	if err := db.Model(&models.FaceCaptureBatch{}).
 		Where("user_id = ? AND kind = ? AND status IN ?", userID, "second_doc", []string{"pending", "approved"}).
@@ -255,13 +243,148 @@ func activateReservedLocalUser(db *gorm.DB, session *models.RegistrationSession,
 		"onboarding_completed": true,
 		"updated_at":           time.Now(),
 	}
-	// #2057 裁定3: 介绍信（学生证第二证件）随注册落地
-	if form.IntroLetterURL != "" {
-		updates["intro_letter_url"] = form.IntroLetterURL
-	}
+	// #3162: 介绍信/第二证件类型已退役 —— 注册完成不再写 intro_letter_url。
 	db.Model(&user).Updates(updates)
 	grantRegistrationRewards(db, &user, form)
 	return &user
+}
+
+// #3313: 两阶段注册（profile-complete → 会员费支付 → 回调建户）表单里的收货地址
+// 必须落 user_addresses。
+//
+// 会话创建时 address 已原样存进 registration_sessions.form_data，但此前没有任何
+// 消费点 —— 地址只停留在 form_data，注册完成后「我的 → 收货地址」永远为空。
+// 落库点在建户收敛点 completeRegistrationFromSession（支付回调与 rebind 共用），
+// 因此地址与账户激活在同一事务内提交。
+
+// registrationAddressSavepoint 隔离「选填地址」的写库失败：Postgres 事务内任一语句
+// 失败都会 abort 整事务，若不回滚到 savepoint，已支付的建户/会话完成会被一起打回。
+const registrationAddressSavepoint = "sp_registration_address"
+
+// registrationAddressAuditAction 是地址落库失败的审计动作名（可离线追溯；红线：
+// 禁止只 log.Printf 后无痕）。
+const registrationAddressAuditAction = "registration_address_persist_failed"
+
+// addressRequestFromRegisterForm 把 form_data.address 映射为 CreateAddress 使用的
+// 同一写请求类型（字段口径复用 user_address.go，禁止第二份定义）。
+//
+// ok=false 表示未填或填得不完整：选填项，调用方静默跳过（不建行、不报错）。
+// recipient_name/phone 不在 address 子对象里 —— 取表单姓名/手机号，空则回退本地缓存。
+func addressRequestFromRegisterForm(form *registerForm, user *models.User) (addressWriteRequest, bool) {
+	if form == nil || len(form.Address) == 0 {
+		return addressWriteRequest{}, false
+	}
+	read := func(key string) string {
+		if v, ok := form.Address[key].(string); ok {
+			return strings.TrimSpace(v)
+		}
+		return ""
+	}
+	req := addressWriteRequest{
+		RecipientName: strings.TrimSpace(form.Name),
+		Phone:         strings.TrimSpace(form.Phone),
+		Province:      read("province"),
+		City:          read("city"),
+		District:      read("district"),
+		Detail:        read("detail"),
+		PostalCode:    read("postal_code"),
+	}
+	if user != nil {
+		if req.RecipientName == "" {
+			req.RecipientName = strings.TrimSpace(user.Name)
+		}
+		if req.Phone == "" {
+			req.Phone = strings.TrimSpace(user.Phone)
+		}
+	}
+	// 必填口径 = CreateAddress 的同一谓词（recipient_name/phone/province/city/detail；
+	// district 可空 —— 直辖市/特别行政区无区级，D2）。不完整就不建行。
+	if firstBlankAddressField(req) != "" {
+		return addressWriteRequest{}, false
+	}
+	return req, true
+}
+
+// persistRegistrationAddress 纯落库：未填 → 跳过，重复 → 跳过，其余错误上抛。
+//
+// 幂等谓词与 CreateAddress 的重复判定完全一致（user_id + recipient_name + phone +
+// detail），命中即跳过，避免回调重放/建户前已有同一地址时产生重复行。
+// is_default 仅当该用户当前没有任何地址时置 true（新用户首条地址即默认）。
+func persistRegistrationAddress(tx *gorm.DB, user *models.User, form *registerForm, now time.Time) error {
+	if user == nil {
+		return nil
+	}
+	req, ok := addressRequestFromRegisterForm(form, user)
+	if !ok {
+		return nil
+	}
+
+	var existing models.UserAddress
+	err := tx.Where("user_id = ? AND recipient_name = ? AND phone = ? AND detail = ?",
+		user.ID, req.RecipientName, req.Phone, req.Detail).First(&existing).Error
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+
+	var count int64
+	if err := tx.Model(&models.UserAddress{}).Where("user_id = ?", user.ID).Count(&count).Error; err != nil {
+		return err
+	}
+
+	addr := models.UserAddress{
+		ID:            uuid.New().String(),
+		UserID:        user.ID,
+		RecipientName: req.RecipientName,
+		Phone:         req.Phone,
+		Province:      req.Province,
+		City:          req.City,
+		District:      req.District,
+		Detail:        req.Detail,
+		PostalCode:    req.PostalCode,
+		IsDefault:     count == 0,
+		CreatedAt:     now,
+		UpdatedAt:     now,
+	}
+	return tx.Create(&addr).Error
+}
+
+// persistRegistrationAddressBestEffort 是建户事务内的调用入口：地址是选填项，
+// 写库失败不得阻断已支付的注册，但必须留痕（审计 + 日志）。
+//
+// SAVEPOINT 用 tx.Exec 而非 tx.SavePoint()：后者把错误累积到同一个 *gorm.DB 实例，
+// 会污染后续 tx.Model(&session).Updates(...)（getInstance 复制 Error）。
+// 只有真正处于事务块内才发 SAVEPOINT（非事务调用方是历史测试用法，Postgres 报
+// 25P01）；探测不到事务即 isolated=false，退化为直接写并同样按失败留痕。
+func persistRegistrationAddressBestEffort(tx *gorm.DB, user *models.User, form *registerForm, now time.Time) {
+	if user == nil {
+		return
+	}
+	isolated := false
+	if tx.Statement != nil && tx.Statement.ConnPool != nil {
+		if _, isTx := tx.Statement.ConnPool.(*sql.Tx); isTx {
+			isolated = tx.Exec("SAVEPOINT "+registrationAddressSavepoint).Error == nil
+		}
+	}
+	err := persistRegistrationAddress(tx, user, form, now)
+	if err == nil {
+		if isolated {
+			if relErr := tx.Exec("RELEASE SAVEPOINT " + registrationAddressSavepoint).Error; relErr != nil {
+				log.Printf("[register] release address savepoint failed user=%s: %v", user.ID, relErr)
+			}
+		}
+		return
+	}
+	if isolated {
+		if rbErr := tx.Exec("ROLLBACK TO SAVEPOINT " + registrationAddressSavepoint).Error; rbErr != nil {
+			log.Printf("[register] rollback address savepoint failed user=%s: %v", user.ID, rbErr)
+		}
+	}
+	log.Printf("[register] address persist failed user=%s: %v", user.ID, err)
+	writeAuditLog(tx, user.TenantID, user.ID, registrationAddressAuditAction, "user", user.ID,
+		map[string]interface{}{"error": err.Error(), "source": "registration_session"})
 }
 
 // getMembershipFee returns the membership registration fee from
@@ -348,7 +471,7 @@ func completeRegistrationFromSession(tx *gorm.DB, record *models.OrderPaymentRec
 		// Transfer ID photos from session form_data to the user record (#1787).
 		// The form_data.id_photos is a map of side→storage_key populated by
 		// the session-scoped upload endpoint (POST /auth/registration-sessions/:id/id-photo).
-		if len(form.IDPhotos) > 0 || form.IdPhotoOtherType != "" {
+		if len(form.IDPhotos) > 0 {
 			photoUpdates := map[string]interface{}{}
 			for side, key := range form.IDPhotos {
 				switch side {
@@ -360,10 +483,6 @@ func completeRegistrationFromSession(tx *gorm.DB, record *models.OrderPaymentRec
 					photoUpdates["id_photo_other"] = key
 				}
 			}
-			// #2435: 注册阶段自报的第二证件类型必须持久化；审核员后续可修正。
-			if form.IdPhotoOtherType != "" && validSecondDocType(form.IdPhotoOtherType) {
-				photoUpdates["id_photo_other_type"] = form.IdPhotoOtherType
-			}
 			if len(photoUpdates) > 0 {
 				tx.Model(&models.User{}).Where("id = ?", localUser.ID).Updates(photoUpdates)
 			}
@@ -373,6 +492,8 @@ func completeRegistrationFromSession(tx *gorm.DB, record *models.OrderPaymentRec
 			ensureSecondDocBatch(tx, localUser.ID)
 		}
 		// #2435: 类型权威 = 用户自报 + 审核员修正；注册自报已在上方写入。
+		// #3313: 表单里的收货地址落 user_addresses（选填项：失败不得阻断建户）。
+		persistRegistrationAddressBestEffort(tx, localUser, &form, now)
 	}
 
 	return tx.Model(&session).Updates(map[string]interface{}{

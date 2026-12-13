@@ -38,14 +38,13 @@ steps:
         role: [guest]
         gate: ""
         reach: "注册页 → 身份证区域（可选）"
-        controls: [正面上传区域, 反面上传区域, 第三证件上传区域, 证件类型选择（学生证/教师证/工作证/其他）]
+        controls: [正面上传区域, 反面上传区域, 第二证件照上传区域]
         displays: [已选图片预览]
         ops:
           - {type: api, method: POST, path: /auth/registration-sessions/:id/id-photo}
     api:
       - {method: POST, path: /auth/registration-sessions/:id/id-photo, params: [file, side]}
-      - {method: POST, path: /auth/registration-sessions, params: [id_photo_other_type]}
-    rule: "#1807: 布局正反面一行 + 第三证件单独一行（含证件类型选择）；证件照延迟上传到注册 session（会话端点），注册完成回调时转移至用户记录；证件类型随 session form_data 一并转移（users.id_photo_other_type）"
+    rule: "#1807/#3162: 布局正反面一行 + 第二证件单独一行（**无证件类型选择、无介绍信**）；证件照延迟上传到注册 session（会话端点），注册完成回调时转移至用户记录（front/back/other）；类型/介绍信已退役，历史列只读不写"
 
   # ── 查看/替换入口（顾客自助） ──
   - seq: 4
@@ -56,7 +55,7 @@ steps:
         role: [customer]
         gate: ""
         reach: "个人中心 → 编辑资料 → 身份证区域"
-        controls: [当前正面预览, 当前反面预览, 第三证件预览, 证件类型选择, 替换按钮, 删除按钮]
+        controls: [当前正面预览, 当前反面预览, 第二证件预览, 替换按钮, 删除按钮]
         displays: [已上传的正面图, 已上传的反面图, 未上传时的占位]
         ops:
           - {type: api, method: GET, path: /user/id-photos}
@@ -66,7 +65,7 @@ steps:
       - {method: GET, path: /user/id-photos}
       - {method: POST, path: /user/id-photo, params: [file, side]}
       - {method: DELETE, path: /user/id-photo, params: [side]}
-    rule: "#1807: 布局正反面一行（各 ~48%）+ 第三证件单独一行（含证件类型选择 users.id_photo_other_type）；实名认证区块隐藏「姓名/身份证号输入框」——实名信息由员工在审核流程根据身份证照核对填写；「发起人脸识别」入口按 id_verify_status 状态显示（none 引导上传 / uploaded·rejected 进入人脸识别页，见 #1811）"
+    rule: "#1807/#3162: 布局正反面一行（各 ~48%）+ 第二证件单独一行（标题「第二证件照（可选）」；类型选择与介绍信已退役，保存不提交 id_photo_other_type）；实名认证区块隐藏「姓名/身份证号输入框」——实名信息由员工在审核流程根据身份证照核对填写；「发起人脸识别」入口按 id_verify_status 状态显示（none 引导上传 / uploaded·rejected 进入人脸识别页，见 #1811）"
 
   # ── 查看/替换入口（PC 管理员） ──
   - seq: 5
@@ -182,15 +181,15 @@ steps:
         role: [platform_staff, system_admin]
         gate: "SysPermUserUpdate"
         reach: "平台管理 → 实名审核队列 → 待审核批次"
-        controls: [证件照三张预览, 自拍图/视频预览, 真实姓名输入框, 身份证号输入框, 有效期输入框, 签发机关输入框, 住址输入框, 通过按钮, 驳回按钮（必填原因）]
-        displays: [用户姓名, 提交时间]
+        controls: [证件照三张预览, 证件照对照（正面/反面并排、可放大）, 自拍图/视频预览, 姓名一致确认勾选框（默认不勾选）, 真实姓名输入框, 身份证号输入框, 有效期输入框, 签发机关输入框, 住址输入框, 通过按钮（未勾选确认时禁用）, 驳回按钮（必填类型+原因）, 驳回类型选择（5 类）]
+        displays: [用户姓名, 提交时间, 待确认姓名, 证件照正反面]
         ops:
           - {type: api, method: GET, path: /admin/face-review/queue}
-          - {type: api, method: POST, path: /admin/face-review/:batchId, params: [action, real_name, id_card_no, id_card_expire, id_card_authority, id_card_address, reason]}
+          - {type: api, method: POST, path: /admin/face-review/:batchId, params: [action, name_matches_id_card, reject_code, real_name, id_card_no, id_card_expire, id_card_authority, id_card_address, reason]}
     api:
       - {method: GET, path: /admin/face-review/queue, params: []}
-      - {method: POST, path: /admin/face-review/:batchId, params: [action], gate: "approve 必填 real_name+id_card_no+id_card_expire+id_card_authority+id_card_address（宽松校验：非空即可）；reject 必填 reason"}
-    rule: "#1807: 实名信息（真实姓名/身份证号/有效期/签发机关/住址 5 项）由员工根据身份证照核对填写，approve 时一并落库（face_verified=true, method=manual, id_card_expire 支持 YYYY-MM-DD 或「长期」）；字段边界：审核队列不返回身份证号明文，仅证件照供核对；驳回附原因顾客重新采集；**#2104 第二证件引导**：第二证件类型选「学生证」且用户无介绍信（intro_letter_url 空）→ 弹窗内联提示「学生证作为第二证件需介绍信，请驳回并要求补传」并**禁用通过**（服务端 40912 为兜底）；**错误信息全局透传**：未知 code 的后端 message 不得被通用 fallback（「数据冲突，请刷新后重试」）遮蔽"
+      - {method: POST, path: /admin/face-review/:batchId, params: [action], gate: "approve（注册核身）必填 name_matches_id_card=true（缺失/false → 40002）+ 未采录时必填 real_name+id_card_no+id_card_expire+id_card_authority+id_card_address（宽松校验：非空即可）；approve（second_doc）不要求姓名确认、不要求 second_doc_type（#3162 类型退役，传了也忽略）；reject 必填 reject_code（5 值之一，缺失/非法 → 40002）+ reason"}
+    rule: "#1807/#3298: 实名信息（真实姓名/身份证号/有效期/签发机关/住址 5 项）由员工根据身份证照核对填写；**姓名必须与身份证一致**，员工需显式勾选确认（默认不勾选、未勾选禁用通过），不一致只能选「姓名与身份证不一致」驳回，不允许未核对即通过；审计记录 name_checked/name_checked_at/name_consistency，驳回记录 reject_code；顾客可见文案由服务端生成（类型标签+处理指引），如「姓名与身份证不一致：请重新上传本人身份证照片…」；字段边界：审核队列不返回身份证号明文，仅证件照供核对；**#3162 第二证件复审**：类型与介绍信已退役 —— 弹窗不再有类型选择、不再因缺介绍信禁用通过（40912/40902 no_intro_letter 均不再返回），只复核第二证件照；仅有历史值时只读展示「历史第二证件类型」与历史介绍信图片；**错误信息全局透传**：未知 code 的后端 message 不得被通用 fallback（「数据冲突，请刷新后重试」）遮蔽"
 ---
 
 # P-04 身份证照片全流程管理
@@ -218,7 +217,7 @@ steps:
 ALTER TABLE users ADD COLUMN id_photo_front  VARCHAR(500);
 ALTER TABLE users ADD COLUMN id_photo_back   VARCHAR(500);
 ALTER TABLE users ADD COLUMN id_photo_other  VARCHAR(500);  -- #1787 第三张照片
-ALTER TABLE users ADD COLUMN id_photo_other_type VARCHAR(50); -- #1807 第三证件类型（student/teacher/work/other）
+ALTER TABLE users ADD COLUMN id_photo_other_type VARCHAR(50); -- #1807 第三证件类型（#3162 起历史只读，不再写入）
 ALTER TABLE users ADD COLUMN real_name       VARCHAR(100);  -- #1787 实名姓名（#1807 起由员工审核填写）
 ALTER TABLE users ADD COLUMN id_card_no      VARCHAR(20);   -- #1787 身份证号（明文，#1807 起由员工审核填写）
 ALTER TABLE users ADD COLUMN id_card_expire  VARCHAR(20);   -- #1807 身份证有效期（YYYY-MM-DD 或「长期」，员工审核填写）
@@ -276,11 +275,11 @@ ALTER TABLE users ADD COLUMN face_verified_at TIMESTAMPTZ;  -- #1787 人脸识�
 - 单张 ≤ 5MB
 - **前置规则（#2037/R1，前端拦截见 #3160）**：`other`（第二证件）的提交以 `front`/`back` **均已上传**为前提；未提供身份证照时**不得提交第二证件**（后端拒绝 + 前端引导）。前端在编辑资料页 `gateSecondDoc` **先行拦截，不发请求**（提示「请先上传身份证正反面，再上传第二证件」），判据先于证件类型/介绍信分支；后端 `40902` 仍是权威。
 - **一致性规则（#2037/R2）**：第二证件照须与身份证照**对照一致**——列为员工审核（实名队列 / 第二证件复审）的**评审项**；自动校验暂缺（长期目标，本期人工）
-- **介绍信口径（#2037/R3，实现于 #2057）**：介绍信**仅在第二证件=学生证时必需**（教职工证/教师证/工作证/其他不需要）
-  - 类型前移：用户在提交第二证件时**自报类型**（`second_doc_type`，写入 `users.id_photo_other_type`），审核端保留修正权（指定 student 覆盖）
-  - 提交校验：`student` 且未传介绍信 → `40902` + `data.reasons=["no_intro_letter"]`（后端权威，前后端双重拦截）
-  - 审核校验：员工指定 `student` 而用户无介绍信 → `40912`（应驳回要求补传）
-  - 存储：介绍信经 `POST /api/upload`（content_image）取得存储键，落 `users.intro_letter_url`；审核队列返回可访问 URL
+- **第二证件类型与介绍信（#2037/R3 / #2057；#3162 已退役）**：第二证件只需上传证件照 —— 用户**不再选择类型、不再上传介绍信**
+  - 写入：任何入口都不再写 `users.id_photo_other_type` / `users.intro_letter_url`（两列为历史只读，历史值原样保留）；提交/替换第二证件只重置认证态
+  - 校验：不再校验类型、不再因缺介绍信拒绝（`40902 no_intro_letter` 与 `40912` 均已下线，不再返回）
+  - 旧客户端兼容：请求仍带 `second_doc_type` / `intro_letter_url` 一律**接受并忽略**，不得返回 4xx
+  - 已退役表述（保留追溯）：~~`student` 且未传介绍信 → `40902` + `data.reasons=["no_intro_letter"]`~~、~~员工指定 `student` 而用户无介绍信 → `40912`~~、~~介绍信经 `POST /api/upload` 落 `users.intro_letter_url`~~
 - front/back 可独立上传（须同时具备才允许 other）
 - 上传覆盖：新上传自动替换对应面（覆盖旧文件 + 更新列值）
 - 上传后立即持久化 URL 到对应 DB 列
@@ -359,6 +358,8 @@ none（未上传证件照）
 | `verified` | 审核/比对通过 | 无警告 | 正常发货 |
 | `rejected` | 审核驳回 | 编辑资料页黄字「审核未通过，请重新发起人脸识别」+ 链接「发起人脸识别」 | 角标「未核身」+ 发货按钮置灰 |
 
+**批次 kind 与五态的关系（#3314）**：`face_capture_batches.kind` 有两类——`registration`（人脸/自拍批次）与 `second_doc`（第二证件复审批次，注册时上传第二证件后由 `ensureSecondDocBatch` 自动创建）。**`second_doc` 批次不参与本表派生**：五态只由「最新人脸批次」决定；第二证件状态另由 `users.id_photo_other_verified` 承载（审批通过不写 `face_verified`）。因此「只上传了证件照（含第二证件）、从未做人脸采集」的用户必须是 `uploaded`，不得因第二证件待审被派生为 `pending_review`。同理，下单门槛的「实名认证审核中，请等待审核通过后再下单」（`40310`）只由**人脸**批次的 `pending` 触发；`GET /api/user/face-capture/status` 的 `latest_batch` 也只返回人脸批次（详见 `docs/spec/api/api.md`）。
+
 **审核角色**：平台员工 + 系统管理员（SysPerm user 类权限，如 `SysPermUserUpdate`）——商户侧员工无权审核（用户对商户不可见，架构约束）。平台员工由 `PLATFORM_ROOT_ORG_ID`（env）标识，`GetBusinessRole` 在 merchant_admin 判定前分支识别。
 
 **核身来源标记**：`face_verified=true` 时同时记录 `face_verify_method`（`tencent`=自动比对 / `manual`=人工审核）与 `face_verified_at`；信息变更（real_name/id_card_no）重置验证并清除来源标记，**同时作废该用户所有 pending 批次**（rejected, reason="身份信息已变更，请重新采集"）——防止审核基于旧身份信息提交的批次。
@@ -409,8 +410,8 @@ none（未上传证件照）
 | 1 | H5 | `/register` | guest | 注册时上传（3 张） | **已实现** |
 | 2 | H5 | `/onboarding` | customer | 登录后上传 | 上传可用但**不持久化** |
 | 3 | weapp | `/pages-weapp/profile-complete/index` | guest | 注册时上传（3 张 + 会话端点） | **已实现** |
-| 4 | H5 | `/profile/edit` | customer | 查看+替换+删除（3 张 + 证件类型）；实名信息员工审核填写 | **已实现** |
-| 5 | weapp | `/pages-weapp/profile/edit/index` | customer | 查看+替换+删除（3 张 + 证件类型）；实名信息员工审核填写 | **已实现** |
+| 4 | H5 | `/profile/edit` | customer | 查看+替换+删除（3 张；#3162 无类型选择）；实名信息员工审核填写 | **已实现** |
+| 5 | weapp | `/pages-weapp/profile/edit/index` | customer | 查看+替换+删除（3 张；#3162 无类型选择）；实名信息员工审核填写 | **已实现** |
 | 6 | PC | `/system/user-management` | namespace_admin | 查看+替换+删除 | **缺失**（P-02 已建页但无此区域） |
 | 7 | PC | `/orders/:id` | site_admin/member | 发货/收货时查看 | **缺失** |
 | 8 | H5 | `/repair-request` | staff | 操作时查看 | **缺失** |
@@ -451,25 +452,34 @@ none（未上传证件照）
 1. 用户注册时提交第二证件（session form_data.id_photos.other 非空）。
 2. 注册完成（支付回调/legacy register）→ 服务端幂等创建 `kind=second_doc`、`status=pending` 批次；重复回调/重试不产生重复批次。
 3. 注册核身批次 approve：只写 `face_verified`/`face_verify_method=manual` 与实名 5 项；不要求 `second_doc_type`，不写 `id_photo_other_verified`。
-4. 独立 second_doc 批次 approve：`second_doc_type` 必填（student/teacher/work/other），只写 `id_photo_other_type` + `id_photo_other_verified=true`。
+4. 独立 second_doc 批次 approve（#3162）：**无类型要求** —— `second_doc_type` 不再必填（带了也接受并忽略），只写 `id_photo_other_verified=true`；历史 `id_photo_other_type` 只读可查。
 5. 删除第二证件（`side=other`）：清空 `id_photo_other`、`id_photo_other_type`、`id_photo_other_verified`、`intro_letter_url`；pending second_doc 批次置 `rejected`。
 6. 断言：实名通过后第二证件仍可为未认证；第二证件通过/驳回不影响 `face_verified`。
+7. **人脸重提只作废人脸批次（#3328）**：`POST /api/user/face-capture` 创建模式只把 `kind != 'second_doc'` 的 pending 置 `rejected`（reason「已重新提交」）；`second_doc` pending **保留**并由 face-review 队列独立审结。唯一不变式是**每 (user_id, kind) 至多一个 pending**（索引 `uq_face_capture_batches_user_kind_pending`），因此「人脸待审 + 第二证件待审」可共存；人脸审结后 `ensureSecondDocBatch` 幂等，不重复造批。批量 requeue 也按 kind 判定：人脸 pending 不再阻塞第二证件批次入队。
 
-## 第二证件类型的权威与展示（#2435）
+## 第二证件类型（原 #2435，已退役 → #3162）
 
-**权威口径（Owner 2026-11-20 裁定）**：`users.id_photo_other_type` 由**用户自报 + 审核员修正**，两条路径写同一字段，不存在第二真值。
+> **#3162（Owner 2026-12-07 决策）**：第二证件不再区分类型。`users.id_photo_other_type` 与 `users.intro_letter_url` 均为**历史只读列**——任何入口都不再写入，历史值原样保留供追溯。
 
-- 自报入口：注册会话（`id_photo_other_type`）、`ProfileComplete`、编辑资料页（`PUT /api/users/me`）。
-- 注册会话必须**持久化**用户自报的类型（`registration_session.form_data` → `users.id_photo_other_type`）；#1924/#2311 的「注册阶段忽略类型、只由审核员指定」例外**废止**。
-- 审核员在 `kind=second_doc` 批次 approve 时仍可修正类型，同时写 `id_photo_other_verified=true`。
-- 已认证（`id_photo_other_verified=true`）后用户不可覆盖类型（`PUT /api/users/me` 返回 `409`），审核员仍可修正。
-- 枚举固定为 `student | teacher | work | other`；非法值 `400`，不猜测、不静默清空。
+**现行口径（target_semantics）**：
 
-**展示四态**（编辑资料页 / 个人中心 / PC 用户详情）：
+- 写入：用户自报（注册会话 / `ProfileComplete` / 编辑资料页 `PUT /api/users/me`）与审核员修正两条路径**均已退役**；入参 `second_doc_type` / `id_photo_other_type` 一律**接受并忽略**（不校验枚举、不返回 400/409、不落库）。
+- 读取：`GET /api/users/me`、审核队列/详情/历史仍只读返回历史值（可能为空）；前端仅在**历史值有值**时以只读标签展示（historical_baseline）。
+- 展示：有照片即展示「第二证件照（可选）」+ 认证态（已认证 / 审核中）；类型不再是用户可选/可改项。
 
-| 状态 | 条件 | 展示 |
+**已退役口径（#2435，保留追溯）**：
+
+- ~~`users.id_photo_other_type` 由用户自报 + 审核员修正，两条路径写同一字段，不存在第二真值~~
+- ~~注册会话必须持久化用户自报类型（`registration_session.form_data` → `users.id_photo_other_type`）~~
+- ~~审核员在 `kind=second_doc` 批次 approve 时修正类型，同时写 `id_photo_other_verified=true`~~
+- ~~已认证后 `PUT /api/users/me` 返回 `409`，审核员仍可修正~~
+- ~~枚举固定为 `student | teacher | work | other`；非法值 `400`~~
+
+**展示四态（#2435，已退役）**：
+
+| 状态 | 条件 | 原展示 / 现行 |
 |---|---|---|
-| 有类型 | `id_photo_other` 有值且 `id_photo_other_type` 非空 | 只读显示中文类型（学生证 / 教职工证 / 工作证 / 其他） |
-| 空类型 | `id_photo_other` 有值且 `id_photo_other_type` 为空 | 小程序：「请选择第二证件类型」+ 可保存（自报）；PC：「待审核（用户可自报，审核员可修正）」 |
-| 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口 |
-| 已认证 | `id_photo_other_verified=true` | 「已认证」+ 中文类型（用户不可改） |
+| 有类型 | `id_photo_other` 有值且 `id_photo_other_type` 非空 | ~~只读显示中文类型（学生证 / 教职工证 / 工作证 / 其他）~~；#3162 仅历史只读标签 |
+| 空类型 | `id_photo_other` 有值且类型为空 | ~~小程序「请选择第二证件类型」+ 可保存；PC「待审核（用户可自报，审核员可修正）」~~；#3162 不再展示类型状态 |
+| 无照片 | `id_photo_other` 为空 | **隐藏**类型状态行，保留上传入口（不变） |
+| 已认证 | `id_photo_other_verified=true` | 「已认证」（#3162：不再附类型） |

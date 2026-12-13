@@ -4,6 +4,8 @@ import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, UploadOutli
 import ReactQuill from 'react-quill'
 import PhotoUploader from '../components/PhotoUploader'
 import FormConflictAlert from '../components/FormConflictAlert'
+import InviteKindSelect from '../components/InviteKindSelect'
+import { DEFAULT_INVITE_KIND, buildMerchantInvitePayload } from '../utils/inviteKind'
 import { isBusinessCorrectableConflict } from '../utils/formConflict'
 import PasswordSettingFields from '../components/PasswordSettingFields'
 import InitialPasswordModal from '../components/InitialPasswordModal'
@@ -276,8 +278,11 @@ export default function StaffManagement() {
         // 已下线），邀请统一走商户级邀请；无商户上下文 → 禁用邀请按钮。
         const canInvite = !!merchantId
         const inviteHint = canInvite
-          ? '将向该账号发送「加入邀请」，由本人在系统消息中接受。'
+          ? '将向该账号发送「加入邀请」，由本人在系统消息中接受；请先选择邀请身份。'
           : '当前上下文无法发送邀请，请到「负责人管理 / 邀请管理」操作。'
+        // #3276：撞库分支本质是「既有账号 → 发加入邀请」（Owner comment #4 第 1 点覆盖
+        // 的第二处入口），邀请身份必须与直属成员管理一致（同一 util + 同一控件）。
+        let inviteKindChoice = DEFAULT_INVITE_KIND
         Modal.confirm({
           title: '该手机号/邮箱已注册',
           width: 520,
@@ -285,6 +290,15 @@ export default function StaffManagement() {
             <div>
               <p>已有账户{who ? `（${who}）` : ''}使用该手机号/邮箱/登录名。</p>
               <p>{inviteHint}</p>
+              <div style={{ marginTop: 8 }}>
+                <div style={{ marginBottom: 4 }}>邀请身份</div>
+                <InviteKindSelect
+                  defaultValue={DEFAULT_INVITE_KIND}
+                  disabled={!canInvite}
+                  style={{ width: '100%' }}
+                  onChange={(value) => { inviteKindChoice = value }}
+                />
+              </div>
             </div>
           ),
           okText: '发送加入邀请',
@@ -292,7 +306,10 @@ export default function StaffManagement() {
           cancelText: '修改信息',
           onOk: async () => {
             if (!canInvite) return
-            const resp = await invitesApi.inviteToMerchant(merchantId, { identifier, kind: 'merchant_staff' })
+            const resp = await invitesApi.inviteToMerchant(
+              merchantId,
+              buildMerchantInvitePayload({ identifier, kind: inviteKindChoice }),
+            )
             if (resp.code === 20100) {
               message.success('邀请已发出，待对方接受')
               resetCreateState()

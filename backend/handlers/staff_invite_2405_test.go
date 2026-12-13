@@ -43,6 +43,11 @@ func setupInvite2405(t *testing.T) (db *gorm.DB, tenantID, orgID string, merchan
 	mux.HandleFunc("/api/v1/namespaces/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, []interface{}{})
 	})
+	// #3258：技师邀请接受走「服务身份写功能角色」（POST /api/v1/users/{id}/roles）。
+	// 旧实现用 role_template_id 契约（该端点不存在），此处补上真实的角色端点。
+	mux.HandleFunc("/api/v1/users/", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]interface{}{"code": 20000})
+	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	services.SetIAMInternalURLForTesting(srv.URL)
@@ -73,19 +78,20 @@ func TestAcceptInviteMerchantStaff_2405(t *testing.T) {
 }
 
 func TestAcceptInviteTechnician_2405(t *testing.T) {
-	db, tenantID, orgID, merchant, _ := setupInvite2405(t)
+	db, tenantID, orgID, _, _ := setupInvite2405(t)
 	u := inviteUser2405(t, db, tenantID, orgID)
 	invite := models.StaffInvite{ID: uuid.New().String(), TenantID: tenantID, OrgID: orgID, Kind: "repair_technician", Role: "repair_technician", Code: "c2405b"}
 	require.NoError(t, db.Create(&invite).Error)
 
 	require.NoError(t, bindInvitee(db, &invite, u, inviteBindOpts{}))
-	var mm models.MerchantMember
-	require.NoError(t, db.Where("user_id = ?", u.ID).First(&mm).Error)
-	assert.Equal(t, merchant.ID, mm.MerchantID)
-	assert.Equal(t, "merchant_staff", mm.Role, "审计 F2：与计划 R2 对齐")
+	// #3258 D-3：技师**不写** merchant_members（技师不必然是员工）。
+	var mm int64
+	require.NoError(t, db.Model(&models.MerchantMember{}).Where("user_id = ?", u.ID).Count(&mm).Error)
+	assert.EqualValues(t, 0, mm, "技师邀请不得落员工行（docs/spec/permissions.md:254）")
 	var tp models.TechnicianProfile
 	require.NoError(t, db.Where("user_id = ?", u.ID).First(&tp).Error)
 	assert.Equal(t, "active", tp.Status)
+	assert.Equal(t, orgID, tp.TenantID)
 }
 
 func TestAcceptInviteIdempotent_2405(t *testing.T) {
@@ -100,7 +106,8 @@ func TestAcceptInviteIdempotent_2405(t *testing.T) {
 	var mmCount, tpCount int64
 	require.NoError(t, db.Model(&models.MerchantMember{}).Where("user_id = ?", u.ID).Count(&mmCount).Error)
 	require.NoError(t, db.Model(&models.TechnicianProfile{}).Where("user_id = ?", u.ID).Count(&tpCount).Error)
-	assert.EqualValues(t, 1, mmCount)
+	// #3258：目标态不存在员工行，幂等由 technician_profiles 承担。
+	assert.EqualValues(t, 0, mmCount)
 	assert.EqualValues(t, 1, tpCount)
 }
 
@@ -167,6 +174,10 @@ func TestAcceptInviteCrossTenantTechnician_2405(t *testing.T) {
 	}
 	assert.True(t, tenants[tenantB])
 	assert.True(t, tenants[orgID])
+	// #3258：跨租户技师邀请同样不得落员工行。
+	var mmCount int64
+	require.NoError(t, db.Model(&models.MerchantMember{}).Where("user_id = ?", u.ID).Count(&mmCount).Error)
+	assert.EqualValues(t, 0, mmCount)
 }
 
 func inviteMerchantID(t *testing.T, db *gorm.DB, orgID string) string {

@@ -15,11 +15,13 @@ import (
 	"gorm.io/gorm"
 )
 
-// Deposit-free eligibility rules (#1867):
+// Deposit-free eligibility rules (#1867, revised by #3162):
 //   - verified real-name identity (face_verified)
-//   - third certificate type is student or teacher (#1807 field)
+//   - second certificate photo approved by staff (id_photo_other_verified);
+//     the certificate type no longer matters (student/teacher retired)
 //   - internal credit score >= DEPOSIT_WAIVER_MIN_CREDIT (default 600)
-//   - a recommendation letter must be attached to the order
+//
+// The recommendation letter is retired (#3162) and is no longer a condition.
 //
 // External credit-score providers are out of scope (docs/spec/features.md keeps
 // the credit model as simulated/internal until an integration is agreed).
@@ -76,13 +78,8 @@ func EvaluateDepositWaiverEligibility(db *gorm.DB, userID string) DepositWaiverE
 		result.Eligible = false
 		result.Reasons = append(result.Reasons, "face_not_verified")
 	}
-	if user.IdPhotoOtherType == nil ||
-		(*user.IdPhotoOtherType != "student" && *user.IdPhotoOtherType != "teacher") {
-		result.Eligible = false
-		result.Reasons = append(result.Reasons, "identity_not_student_or_teacher")
-	}
-	// #1925: the second document must have passed staff review — a self-declared
-	// student/teacher type alone no longer qualifies for the waiver.
+	// #3162: 第二证件不再区分类型 —— 只需证件已通过审核，不再要求 student/teacher。
+	// #1925: 第二证件必须通过员工审核（自报类型本身从不构成资格）。
 	if !user.IdPhotoOtherVerified {
 		result.Eligible = false
 		result.Reasons = append(result.Reasons, "second_doc_not_verified")
@@ -106,7 +103,7 @@ func checkDepositWaiverEligibility(db *gorm.DB, userID string) (int, string) {
 		return 40301, "免押资格校验失败：未找到您的用户资料，请先完善账户信息"
 	}
 	return 40301, fmt.Sprintf(
-		"免押租赁需完成学生/教师身份认证且信用分不低于 %d",
+		"免押租赁需完成实名认证与第二证件认证，且信用分不低于 %d",
 		e.MinCreditScore)
 }
 

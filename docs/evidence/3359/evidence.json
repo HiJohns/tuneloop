@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3359,
+  "build": "1.0.7c7de7bd4260",
+  "commit": "7c7de7bd42604b5671b7385c416715eaeb2696a8",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3359.sh r1 > docs/evidence/3359/R1-render-layout.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3359/R1-render-layout.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `VITEST_EXIT=0`、`CART_DAYS_BELOW_COVER=1`、`CART_DAYS_NOT_IN_TITLE_ROW=1`、`CART_TITLE_ROW_TWO_CELLS=1`、`CART_REMOVE_TOP_RIGHT=1`、`CART_REMOVE_GLYPH_X=1`、`CART_REMOVE_HIT_32=32`、`CART_REMOVE_NO_NAV=1`、`CART_REMOVE_CONFIRM_DELETE=1`、`CART_STEPPER_STILL_WORKS=1`、`CART_RENTED_ROW_KEEPS_X=1`、`CART_OLD_DELETE_TEXT_GONE=1`、`CART_OLD_LAYOUT_RED=1`；末行 `RESULT: PASS`",
+      "actual": "vitest 8/8 passed; all 13 contract tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "13 个 token 全为期望值",
+      "negative": "步进器留在首行 → `CART_DAYS_NOT_IN_TITLE_ROW` 与 `CART_TITLE_ROW_TWO_CELLS` 变 0；× 放回封面下 → `CART_REMOVE_TOP_RIGHT` 变 0；尺寸不是 32 → `CART_REMOVE_HIT_32` 失配；删除前不弹确认 → `CART_REMOVE_NO_NAV` 变 0；确认后未移除 → `CART_REMOVE_CONFIRM_DELETE` 变 0；步骤器失效 → `CART_STEPPER_STILL_WORKS` 变 0；已租出行丢了删除入口 → `CART_RENTED_ROW_KEEPS_X` 变 0；旧「删除」文本仍在 → `CART_OLD_DELETE_TEXT_GONE` 变 0；旧布局片段也被判真 → `CART_OLD_LAYOUT_RED` 变 0；vitest 失败 → `VITEST_EXIT` 非 0",
+      "negative_result": "self-falsification case CART_OLD_LAYOUT_RED=1 plus per-token zeroing paths recorded in the artifact (VITEST_EXIT_RAW=0)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3359.sh r2 > docs/evidence/3359/R2-weapp-artifact.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3359/R2-weapp-artifact.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_BUILD_EXIT=0`、`PRODUCT_ANCHOR_FILES=1`、`PRODUCT_DAYS_ANCHOR=1`、`PRODUCT_REMOVE_ANCHOR=1`、`PRODUCT_REMOVE_GLYPH=1`、`NATIVE_HTML_TAGS=0`、`FORBIDDEN_CLASS_ADDED=0`、`PRE_FIX_HAS_REMOVE_ANCHOR=0`；末行 `RESULT: PASS`",
+      "actual": "weapp build exit 0; anchors present in exactly 1 product JS; native tags 0; forbidden classes 0; pre-fix anchor absent",
+      "expected": "8 个 token 全为期望值",
+      "negative": "`build:weapp` 失败 → `WEAPP_BUILD_EXIT` 非 0；控件未进产物 → `PRODUCT_REMOVE_ANCHOR` 变 0；`×` 未进窗口 → `PRODUCT_REMOVE_GLYPH` 变 0；锚点命中文件不唯一 → `PRODUCT_ANCHOR_FILES` 不等于 1；新增原生 HTML 标签 → `NATIVE_HTML_TAGS` 大于 0；新增禁区类 → `FORBIDDEN_CLASS_ADDED` 大于 0；修前源码也命中锚点（探针不可证伪）→ `PRE_FIX_HAS_REMOVE_ANCHOR` 变 1",
+      "negative_result": "PRE_FIX_HAS_REMOVE_ANCHOR=0 and NATIVE_HTML_TAGS=0 / FORBIDDEN_CLASS_ADDED=0 measured on the same artifacts",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3359.sh r3 > docs/evidence/3359/R3-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3359/R3-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOCS_EXIT=0`、`UI_CART_DAYS_UNDER_COVER=1`、`UI_CART_REMOVE_TOP_RIGHT=1`、`UI_CART_DELETE_BEHAVIOR_KEPT=1`、`UI_CART_PARITY=1`；末行 `RESULT: PASS`",
+      "actual": "section 2.7 carries the new layout contract; legacy \"right-side delete button\" sentence removed",
+      "expected": "5 个 token 全为期望值",
+      "negative": "未写步进器位置 → `UI_CART_DAYS_UNDER_COVER` 变 0；未写右上角 × → `UI_CART_REMOVE_TOP_RIGHT` 变 0；未写删除行为不变 → `UI_CART_DELETE_BEHAVIOR_KEPT` 变 0；未写两端同源 → `UI_CART_PARITY` 变 0；旧「每个乐器项右侧有删除按钮」仍在 → `DOCS_EXIT` 非 0",
+      "negative_result": "legacy_sentence=absent asserted in the artifact (old wording would fail DOCS_EXIT)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3359.sh r4 > docs/evidence/3359/R4-cart-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3359/R4-cart-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `CART_REGRESSION_FILES=7`、`CART_REGRESSION_EXIT=0`、`CART_UNCHANGED_FILES=6`、`CART_FLIPPED_DELETE_ASSERT=1`；末行 `RESULT: PASS`",
+      "actual": "7 cart smoke files green (38 tests); only cart-item-nav-2963 changed (other 6 byte-identical)",
+      "expected": "4 个 token 全为期望值",
+      "negative": "任一 cart 用例失败 → `CART_REGRESSION_EXIT` 非 0；改了其余 6 个文件之一 → `CART_UNCHANGED_FILES` 小于 6；删除断言未翻转（仍用「删除」文本）→ `CART_FLIPPED_DELETE_ASSERT` 变 0 且 `CART_REGRESSION_EXIT` 非 0；删掉某个用例文件 → `CART_REGRESSION_FILES` 小于 7",
+      "negative_result": "CART_FLIPPED_DELETE_ASSERT=1 proves the old delete-text selector is gone from cart-item-nav-2963",
+      "pass": true
+    }
+  ]
+}
