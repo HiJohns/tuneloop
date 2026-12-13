@@ -1,0 +1,17 @@
+frontend-mobile/src/pages/InstrumentLossManage.jsx
+frontend-mobile/src/pages/InstrumentLossDetail.jsx
+frontend-mobile/src/pages/InstrumentLossRegister.jsx
+frontend-mobile/scripts/page-smoke/h5-scroll-loss-3375.test.jsx
+scripts/verify-3375.sh
+docs/evidence/3375/plan.md
+docs/evidence/3375/R1-loss-manage.txt
+docs/evidence/3375/R2-loss-detail.txt
+docs/evidence/3375/R3-loss-register.txt
+docs/evidence/3375/R4-weapp-shell.txt
+docs/evidence/3375/R5-neutral.txt
+docs/evidence/3375/R6-smoke-2615.txt
+docs/evidence/3375/R7-eslint.txt
+docs/evidence/3375/evidence.json
+docs/evidence/3375/changed-files.txt
+docs/evidence/3375/work-summary.md
+docs/evidence/3375/pre-ready-3375.json

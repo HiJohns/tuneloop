@@ -1,0 +1,26 @@
+# build=1.0.29c6db084291 # commit=29c6db0842918ee0f076610724956c31ea1d4b3d # dirty=false
+fix_commit=29c6db0842918ee0f076610724956c31ea1d4b3d
+node=v22.23.5
+  [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-af434a96 at_ms=1797152327796 wait_ms=1113
+  [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-af434a96 wait_ms=1113
+  
+  /tmp/opencode/tuneloop/wt-3230/frontend-mobile/src/services/api.js
+    112:37  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+    133:20  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+    226:49  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+    287:18  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+    515:75  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+    524:7   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  
+  ✖ 6 problems (0 errors, 6 warnings)
+  
+  [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797152333150 hold_ms=5354
+R5_ESLINT_EXIT=0
+R5_ESLINT_NO_UNDEF=0
+R5_ESLINT_FILES=5
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

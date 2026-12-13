@@ -1,0 +1,31 @@
+# build=1.0.bf590d23648d # commit=bf590d23648dfd3c945404a4bf9acaed5de775cb # dirty=false
+--- eslint (tail) ---
+   24:32   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+   54:36   warning  React Hook useEffect has a missing dependency: 'fetchData'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+   64:118  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+   65:115  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+   66:116  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+   84:52   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+   91:63   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+   95:57   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+   99:57   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  103:57   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  109:61   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  113:61   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  120:66   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  126:59   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  131:62   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+  135:53   warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                              i18n/no-hardcoded-ui-string
+
+✖ 24 problems (0 errors, 24 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797185711117 hold_ms=566
+R4_ESLINT_EXIT=0
+R4_ESLINT_NO_UNDEF=0
+R4_ESLINT_FILES=2
+VERIFY_HIT=26
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

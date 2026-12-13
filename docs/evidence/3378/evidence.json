@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3378,
+  "build": "1.0.eae770a97576",
+  "commit": "eae770a97576f54d4051f2b4eade9b1feac6440c",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3378.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3378/R1-reason-labels.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`BDR_TEST_EXIT=0`、`BDR_ACCESS_DENIED_TEXT=1`、`BDR_ACCESS_DENIED_ASCII=0`、`BDR_LEGACY_REASONS_CN=4`、`BDR_UNKNOWN_ASCII_CN=1`、`BDR_CJK_PASSTHROUGH=1`、`BDR_MISSING_REASON=1`、`BDR_JOIN_COUNT=1`、`BDR_NEG_RED_OLD_PATH=1`、`BDR_NEG_LABELS_INJECT=1`、`BDR_NEG_GLOBAL_KEY=1`；末行 `RESULT: PASS`",
+      "actual": "node --test 11/11 PASS; fixture 表逐行输出：access denied → 「无权操作该乐器：超出当前账号的数据范围」、四个既有 reason 仍由全局 L1 出中文、brand_new_code → 「删除失败，请重试」、CJK 原样透传、reason 缺失 → 中文兜底、[] → 空串、多条以「；」连接；11 个 token 全部命中期望值",
+      "expected": "11 个 token 全为期望值",
+      "negative": "把 fallback 改回 `f.reason` → `BDR_UNKNOWN_ASCII_CN` 变 0 且 `BDR_NEG_RED_OLD_PATH` 变 0；把 key 塞进全局 map → `BDR_NEG_GLOBAL_KEY` 变 0（同时 R3 的 40303 护栏判红）；去掉登记项 → `BDR_ACCESS_DENIED_TEXT` 变 0；`node --test` 失败 → `BDR_TEST_EXIT` 非 0",
+      "negative_result": "实测红：把 `formatBatchDeleteReasons` 的 fallback 改为 `reason || BATCH_DELETE_REASON_FALLBACK` 后 node --test 4/11 FAIL（用例 2/3/6/8），`BDR_UNKNOWN_ASCII_CN`、`BDR_LEGACY_REASONS_CN`、`BDR_JOIN_COUNT`、`BDR_NEG_LABELS_INJECT` 四个 token 不再输出（合同判 MISS）；恢复后 11/11 PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3378.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3378/R2-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`WIRING_TEST_EXIT=0`、`WIRING_IMPORT=1`、`WIRING_CALL_SITES=1`、`WIRING_LEGACY_PATTERN=0`、`WIRING_MODAL_CONTENT=1`、`WIRING_NEG_PLANT_RED=1`；末行 `RESULT: PASS`",
+      "actual": "List.jsx:8 import formatBatchDeleteReasons；:391 `const reasons = formatBatchDeleteReasons(failedItems)`；:392-395 `Modal.warning` 的 `content: reasons` 与标题保持不变；旧表达式 `resolveErrorMessage({ message: f.reason }, f.reason)` 命中 0；成功分支文案 `已成功删除 N 个乐器` 逐字保持；注入副本（写回旧表达式）令 legacy 命中 1、调用点 0（负例判红成立）",
+      "expected": "6 个 token 全为期望值",
+      "negative": "写回旧表达式 → `WIRING_LEGACY_PATTERN` 变 1 且 `WIRING_NEG_PLANT_RED` 变 0；漏 import → `WIRING_IMPORT` 变 0（同时 R4 `ESLINT_ERRORS` 非 0）；出现第二处调用点 → `WIRING_CALL_SITES` 不等于 1；弹窗 `content` 不再取自格式化结果 → `WIRING_MODAL_CONTENT` 变 0",
+      "negative_result": "实测红：把 List.jsx 退回修前写法（resolveErrorMessage import + 旧直出表达式）后，用例 7 FAIL、`WIRING_IMPORT`/`WIRING_NEG_PLANT_RED` 无输出（合同判 MISS）；恢复后 PASS。UI static exemption 见 Decision Lock D2（PC 无 DOM 测试档），真实弹窗观感归验收阶段人工核对",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3378.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3378/R3-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`REG_TEST_EXIT=0`、`P40303_CN=1`、`P40303_LAYER_CODE_MAP=1`、`GLOBAL_MAP_ACCESS_DENIED=0`、`PARITY_EXIT=0`、`PARITY_DIFFS=0`；末行 `RESULT: PASS`",
+      "actual": "既有四份解析器用例 31/31 PASS；`{code:40303,message:'access denied'}` → text=「暂无权限访问该页面」、layer=code_map、含 CJK=1、含「乐器」=0；全局 map 的 `access denied` 键计数 0；parity 脚本 PARITY=1 CASES=17 DIFFS=0 LAYER_DIFFS=0",
+      "expected": "6 个 token 全为期望值",
+      "negative": "全局 map 增加 `access denied` → `GLOBAL_MAP_ACCESS_DENIED` 变 1、`P40303_LAYER_CODE_MAP` 变 0（#2504 护栏红）；改 PC 侧码表文案 → `PARITY_DIFFS` 非 0；既有解析器用例失败 → `REG_TEST_EXIT` 非 0",
+      "negative_result": "由 R1 `BDR_NEG_GLOBAL_KEY` 与 R3 双重守卫：任何一侧把 `access denied` 写进 L1，`P40303_LAYER_CODE_MAP`/`BDR_NEG_GLOBAL_KEY` 立即翻红（本单全程未改共享解析器，故以 #2504 既有断言 + parity 实际运行取证）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3378.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3378/R4-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`ESLINT_FILES=3`、`ESLINT_ERRORS=0`、`BUILD_EXIT=0`、`BUILD_INDEX=1`；末行 `RESULT: PASS`",
+      "actual": "ESLint 3 文件（util / List.jsx / 新用例）severity=2 计数 0；`vite build` exit 0（✓ built in 39.44s），产出 `frontend-pc/dist/index.html`",
+      "expected": "4 个 token 全为期望值",
+      "negative": "漏 import 或未用变量 → `ESLINT_ERRORS` 非 0；构建失败 → `BUILD_EXIT` 非 0；只 lint 1 个文件 → `ESLINT_FILES` 变 1；未产出 `dist/index.html` → `BUILD_INDEX` 变 0",
+      "negative_result": "计数来自 eslint `--format json` 的 severity==2 真实统计与 vite 退出码，不手写；漏 import 时 R2 的 `WIRING_IMPORT` 先红，ESLint 侧同时把 `ESLINT_ERRORS` 推离 0",
+      "pass": true
+    }
+  ]
+}

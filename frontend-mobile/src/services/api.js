@@ -300,6 +300,9 @@ export function degradeToGuest() {
   session.setItem('guest_degradation', '1')
   storage.removeItem('token')
   storage.removeItem('token_expiry')
+  // #3230: 会话降级后不得再用陈旧 refresh token 静默续签（否则会静默换回另一个身份），
+  // 与 #2111 set-or-clear 口径一致。
+  storage.removeItem('refresh_token')
   storage.removeItem('user_sys_perm')
   storage.removeItem('user_cus_perm')
   storage.removeItem('user_cus_perm_ext')

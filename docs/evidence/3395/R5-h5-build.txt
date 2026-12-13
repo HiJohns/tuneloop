@@ -1,0 +1,8 @@
+# build=1.0.79e9334402df # commit=79e9334402dfa66b99e72bc9156258ae0d98fc56 # dirty=false
+R5_H5_BUILD_EXIT=0
+-- vite build (rc=0) --
+dist/index.html                     0.56 kB │ gzip:   0.36 kB
+dist/assets/index-BdDsfyJ2.css     24.95 kB │ gzip:   4.78 kB
+dist/assets/index-BD7Rn0cH.js   1,033.23 kB │ gzip: 307.77 kB
+✓ built in 54.16s
+RESULT: PASS

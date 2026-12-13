@@ -18,6 +18,29 @@ import { isStaffRole } from '../utils/role'
 import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
 import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
+import { CHECKOUT_BAR_MIN_CLEARANCE, computeBarClearance } from '../utils/scrollLayout'
+
+// #3371：下单页底栏高度运行时测量（同 Home.jsx #2343 口径）；无 selector query
+// （smoke/H5/jsdom）一律回落下限，分支不得抛错。
+function useBottomBarClearance(selector, fallback, ready) {
+  const [clearance, setClearance] = useState(fallback)
+  useEffect(() => {
+    if (!ready) return
+    const measure = () => {
+      try {
+        const query = Taro.createSelectorQuery && Taro.createSelectorQuery()
+        if (!query || !query.select) return
+        query.select(selector).boundingClientRect(rect => {
+          const next = computeBarClearance({ measuredHeight: rect && rect.height, fallback })
+          setClearance(prev => (prev === next ? prev : next))
+        }).exec()
+      } catch { /* 保持下限（smoke/H5 无 selector query） */ }
+    }
+    if (Taro.nextTick) Taro.nextTick(measure)
+    else measure()
+  }, [selector, fallback, ready])
+  return clearance
+}
 
 
 
@@ -113,6 +136,13 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   const [gPhotoFront, setGPhotoFront] = useState('')
   const [gPhotoBack, setGPhotoBack] = useState('')
   const [gPhotoOther, setGPhotoOther] = useState('')
+
+  // #3371：单件结算走页面级滚动，留白挂在根容器 `paddingBottom` 上（下限 176）。
+  const barClearance = useBottomBarClearance(
+    '#checkout-single-bar',
+    CHECKOUT_BAR_MIN_CLEARANCE.single,
+    !loading && !!instrument,
+  )
 
   const provinceNames = regions.map(r => r.name)
   const selectedProv = regions.find(r => r.name === newAddress.province)
@@ -457,7 +487,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   if (!instrument) return <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#a1a1aa' }}>{t("乐器不存在")}</Text></View>
 
   return (
-    <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', paddingBottom: 176 }}>
+    <View data-testid="checkout-single-root" style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', paddingBottom: barClearance }}>
       <View style={{ paddingLeft: 16, paddingRight: 16, paddingTop: 16, paddingBottom: 16 }}>
         {/* #3105: 核身警告条（与 H5 `/checkout` 共用 `VerifyWarningBar`，不阻断提交） */}
         <VerifyWarningBar status={user?.id_verify_status || ''} />
@@ -774,7 +804,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         </View>
       </View>
 
-      <View style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16 }}>
+      <View id="checkout-single-bar" data-testid="checkout-single-bar" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16 }}>
         <View style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
           <Text style={{ fontSize: 14, color: '#a1a1aa' }}>{t("应付总额")}</Text>
           <Text style={{ fontSize: 20, fontWeight: '900', color: '#915F38' }}>¥{formatCents(totalAmount)}</Text>
@@ -813,6 +843,14 @@ function BatchCheckout({ nav }) {
   const [showAddGuarantor, setShowAddGuarantor] = useState(false)
   const [newGuarantor, setNewGuarantor] = useState({ name: '', phone: '', company: '', title: '', address: '' })
   const [savingGuarantor, setSavingGuarantor] = useState(false)
+
+  // #3371：批量结算的留白载体是滚动内容末尾的 spacer（`scroll-view` 自身 padding
+  // 不参与滚动高度）；下限 144，实测底栏更高时按实测抬高。
+  const barClearance = useBottomBarClearance(
+    '#checkout-batch-bar',
+    CHECKOUT_BAR_MIN_CLEARANCE.batch,
+    cartItems.length > 0,
+  )
 
   const provinceNames = regions.map(r => r.name)
   const selectedProv = regions.find(r => r.name === newAddress.province)
@@ -1092,7 +1130,7 @@ function BatchCheckout({ nav }) {
 
   return (
     <View style={{ height: '100vh', width: '100vw', backgroundColor: '#fafafa', overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <ScrollView style={{ width: '100%', flex: '1 1 0%', paddingBottom: 144 }} scrollY showScrollbar={false}>
+      <ScrollView data-testid="checkout-batch-scroll" style={{ width: '100%', flex: '1 1 0%' }} scrollY showScrollbar={false}>
         {/* #3105: 核身警告条（批量结算，与 H5 `/checkout` 批量同文案同操作） */}
         <View style={{ padding: '12px 16px 0' }}>
           <VerifyWarningBar status={user?.id_verify_status || ''} />
@@ -1255,9 +1293,11 @@ function BatchCheckout({ nav }) {
           </View>
           <Text style={{ fontSize: 14, fontWeight: '900', color: '#f97316' }}>✓</Text>
         </View>
+        {/* #3371：留白 spacer 必须是滚动内容的最后一个子节点，否则不抬高 scrollHeight。 */}
+        <View data-testid="checkout-batch-bottom-spacer" style={{ width: '100%', height: barClearance }} />
       </ScrollView>
 
-      <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: 16, paddingBottom: 24, borderTop: '1px solid #f4f4f5', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <View id="checkout-batch-bar" data-testid="checkout-batch-bar" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: 16, paddingBottom: 24, borderTop: '1px solid #f4f4f5', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <View style={{ paddingLeft: 8, paddingRight: 8 }}>
           <Text style={NOTICE_LEGAL}>
             {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}

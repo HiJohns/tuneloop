@@ -1,0 +1,14 @@
+# build=1.0.dcff2372aae8 # commit=dcff2372aae83099d6a6f59f7f3a53f11b511ef6 # dirty=false
+--- RS-03 landing line ---
+- **支付成功落地（#3405）**：H5 与 weapp 均回维修单详情 `/repair-service-detail?order_id=<维修单id>`（H5 路由见 `App-H5.jsx`；weapp 为 `Taro.redirectTo pages-weapp/repair-service-detail`），**不落通用 `/success`**（该页是租赁口径文案 + 仅「返回首页」，维修单状态推进不可见）
+--- §2.1 parity row ---
+| 维修服务支付成功落地（#3405） | `navigate('/repair-service-detail?order_id=…')`（`pages/Payment.jsx` `afterPaySuccess`） | `Taro.redirectTo('/pages-weapp/repair-service-detail/index?order_id=…')`（`pages-weapp/payment/Payment.jsx`，#2115） | 两端结果等价：回维修单详情、可继续寄出/查看时间线与补缴，**不落租赁口径成功页 `/success`** |
+P3405_DOC_RS03_LANDING=1
+P3405_DOC_PARITY_ROW=1
+P3405_DOC_TARGET_REF=1
+VERIFY_HIT=17
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

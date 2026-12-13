@@ -95,6 +95,26 @@ make weapp-upload-dev VERSION=<归档名> APP_VERSION=1.0.x-dev DESC="dev build"
 - 上传只消费归档（不重新编译）——保证发布内容 = 已验证内容
 - 回退 = 上传更早归档（体验版切换或重新提交审核）
 
+### 环境隔离（storage 命名空间，#3230）
+
+**问题背景**：小程序 Storage 以 **appid** 为维度（开发版/体验版/正式版共用同一份），而预生产与生产是**同一个 appid**（`wxcb44a1be70e356ed`），只有构建期 `TARO_APP_API_BASE_URL` 不同。键名若不带环境维度，两个环境的 `token` / `refresh_token` / `login_context(s)` 会互相覆盖 —— 来回切换环境后，冷启动静默登录可能把「员工 + 顾客」双身份账号签成员工身份（#3230）。
+
+**实现**（`frontend-mobile/src/platform/envStorage.js` + `index.weapp.js`）：
+
+| 构建期 apiBaseUrl | 命名空间 | 实际键名 |
+|---|---|---|
+| `https://prewx.cadenzayueqi.com/api`（体验版/开发版） | `pre` | `pre:token`、`pre:refresh_token` … |
+| `https://wx.cadenzayueqi.com/api`（正式版） | `prod` | `prod:token`、`prod:refresh_token` … |
+| 未知 host | 归一化 host | `<host>:token` … |
+| 空/相对路径（本地 dev 构建、jsdom 冒烟） | `default` | 无前缀（沿用 legacy 键名；单环境，不与发布环境共存） |
+
+- 平台层导出面（`storage` / `session`）签名不变，调用方零改动；`session` 仍是 `storage` 的别名。
+- **升级后一次性重新登录**：升级前写入的 11 个未加前缀身份键（`token`、`token_expiry`、`refresh_token`、`login_context`、`login_contexts`、`user_info`、`user_sys_perm`、`user_cus_perm`、`user_cus_perm_ext`、`permission_mapping`、`identity_verify_cache`）在首次启动时被清理并写入 `<ns>:storage_schema=v2` marker；**不迁移**遗留 token（同一份 Storage 无法判定它属于哪个环境，迁移等于把跨环境身份引回来）。
+- **静默启动只接纳 GUEST**：无 token 时的 `POST /api/auth/wx-login` 只允许产生匿名游客身份；非 `role=GUEST` 的令牌一律丢弃并清 `refresh_token`（用户点「我的」时走显式登录/`account-select` 选身份）。
+- 会话降级 `degradeToGuest()` 同批清 `refresh_token`，避免用陈旧 refresh token 静默续签换身份。
+- 非身份数据（购物车 `cart`、搜索历史 `search_history` 等）同样经平台 `storage` 导出面读写，因此**也随命名空间隔离**（`pre:` / `prod:` 各自独立，不跨环境复用）；它们**不在**一次性清理列表内——升级前写入的未加前缀旧值不再被读取（一次性不可读），保留在原键中，不迁移、不删除。
+- 直连 Taro Storage 的运行时状态（`tab_params`、router state，见 `components-weapp/BottomNav.jsx`、`pages-weapp/Home.jsx`、`stubs/react-router-dom.js`）不经命名空间；它们是页面间瞬时状态，与身份无关。
+
 ## H5 部署
 
 ```

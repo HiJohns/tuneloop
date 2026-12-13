@@ -1,0 +1,28 @@
+# build=1.0.eae770a97576 # commit=eae770a97576f54d4051f2b4eade9b1feac6440c # dirty=false
+# issue=3378 mode=r4 head=6d2833f03f1c
+
+# eslint files=3 errors=0
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-125fc88c at_ms=1797164472938 wait_ms=170
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-125fc88c wait_ms=170
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797164474131 hold_ms=1193
+ESLINT_FILES=3
+EXPECT:ESLINT_FILES=3 OK
+ESLINT_ERRORS=0
+EXPECT:ESLINT_ERRORS=0 OK
+## PC 生产构建（vite build）
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 25.08s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797164500217 hold_ms=25747
+BUILD_EXIT=0
+EXPECT:BUILD_EXIT=0 OK
+BUILD_INDEX=1
+EXPECT:BUILD_INDEX=1 OK
+VERIFY_HIT=27
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

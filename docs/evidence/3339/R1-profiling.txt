@@ -1,0 +1,95 @@
+# build=1.0.e557c364670b # commit=e557c364670b7f63623b6cdcde0b95e6d5a8fa9f # dirty=false
+# row=R1 profiling (base: measurement fixture, no optimisation)
+RUNNER=gate-run
+TEST_DB=tuneloop_test_3339
+perf_rounds=20
+MEASURED_AT_COMMIT=fe6ab86b6ae53968400a1fe2b3526505c3f8951d
+BASE_MEASURED_AT_MATCH=1
+BASE_PREDATES_OPTIMISATION=1
+MEASURED_AT_COMMIT_IS_ANCESTOR=1
+HANDLERS_RUNTIME_SEC=1157
+HANDLERS_TEST_CASES=1422
+TOP10_ROW_COUNT=10
+PHASE_ROW_COUNT=5
+RESET_P50_MS_BEFORE=1102
+RESET_P90_MS_BEFORE=1328
+RESET_CALLS=687
+RESET_SHARE_PCT_BEFORE=65
+
+## Self checks
+
+| check | expected | observed | verdict |
+|-------|----------|----------|---------|
+| test cases | > 0 | 1422 | PASS |
+| handlers wall clock (s) | > 0 | 1157 | PASS |
+| reset p50/p90 (ms) | > 0 | 1102 / 1328 | PASS |
+| setup call sites | > 0 | 687 | PASS |
+| top-10 rows | 10 | 10 | PASS |
+| phase rows | 5 | 5 | PASS |
+SELFCHECK: PASS
+
+## Top 10 slowest tests (tuneloop-backend/handlers, go test -json)
+
+| rank | test | elapsed_s |
+|------|------|-----------|
+| 1 | TestRentalSettlementMatrix_2268 | 20.2 |
+| 2 | TestErrorLog3013_Sites | 19.37 |
+| 3 | TestListMyPendingInvitationsMerge3087 | 7.11 |
+| 4 | TestReplayMergedAccountFailClosed3156 | 4.78 |
+| 5 | TestTransferOwnershipIAMErrorMapping_2546 | 4.67 |
+| 6 | TestSiteAddMemberScope3139 | 4.52 |
+| 7 | TestTestDBResetRebuildsMissingTable_3339 | 4.26 |
+| 8 | TestExecuteRefundNet_2424 | 2.91 |
+| 9 | TestAccountMergeSiteVariant_2794 | 2.88 |
+| 10 | TestAccountMergeMirrorFollowsIAM_2794 | 2.83 |
+
+## Per-test reset phases (p50/p90 over 20 rounds)
+
+| phase | p50_ms | p90_ms |
+|-------|--------|--------|
+| SCHEMA_PROBE | 245 | 311 |
+| EMPTY_PROBE | 142 | 204 |
+| TRUNCATE | 671 | 816 |
+| SEED | 30 | 39 |
+| TOTAL | 1102 | 1328 |
+
+## Package elapsed (cd backend && go test ./... -json -p 1)
+
+| package | elapsed_s |
+|---------|-----------|
+| tuneloop-backend/handlers | 1157 |
+| tuneloop-backend/services | 21 |
+| tuneloop-backend/database | 7 |
+| tuneloop-backend | 3 |
+| tuneloop-backend/testutil | 0 |
+| tuneloop-backend/services/wechatpay | 0 |
+| tuneloop-backend/services/tencentcloud | 0 |
+| tuneloop-backend/service | 0 |
+| tuneloop-backend/models | 0 |
+| tuneloop-backend/middleware | 0 |
+| tuneloop-backend/bindmsg | 0 |
+<!-- negctl:begin -->
+## Self-check negative control (empty inputs; audit Round 1 Bug 2)
+
+Reproduce with `bash scripts/verify-3339.sh selftest`: the row body is
+re-rendered from an empty `go test -json` stream and an empty perf log.
+Every zeroed input must stay red even though the contract tokens parse.
+
+## Self checks
+
+| check | expected | observed | verdict |
+|-------|----------|----------|---------|
+| test cases | > 0 | 0 | FAIL |
+| handlers wall clock (s) | > 0 | 0 | FAIL |
+| reset p50/p90 (ms) | > 0 | 0 / 0 | FAIL |
+| setup call sites | > 0 | 687 | PASS |
+| top-10 rows | 10 | 0 | FAIL |
+| phase rows | 5 | 0 | FAIL |
+
+SELFCHECK: FAIL phase_schema_probe_missing,phase_empty_probe_missing,phase_truncate_missing,phase_seed_missing,phase_total_missing,test_cases_zero,runtime_zero,reset_p50_zero,reset_p90_zero,top10_rows=0,phase_rows=0
+SELFCHECK_NOTE: zeroed/missing inputs are treated as a red row, not a green one
+
+SELFTEST: row exit 1 -> RED_AS_EXPECTED
+<!-- negctl:end -->
+
+RESULT: PASS

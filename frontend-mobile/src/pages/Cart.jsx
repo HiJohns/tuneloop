@@ -441,8 +441,11 @@ export default function Cart() {
         >删除所选({selected.size})</Text>
       ) : null)}
 
-      <ScrollView className="w-full flex-1 pb-24" scrollY showScrollbar={false}
-        style={{ flex: '1 1 0%', minHeight: 0, height: '100%' }}>
+      {/* #3373：H5 生产链路里 `ScrollView` 就是 `div`（vite alias → taro-shim），
+          `scrollY` / `showScrollbar` 不生效；容器自身必须显式三件套（flex / minHeight / overflowY），
+          缺一即被根层 `overflow:hidden` 裁死、条目不可滚（契约见 docs/spec/ui/ui.md §1.5）。 */}
+      <ScrollView data-testid="cart-scroll" className="w-full flex-1 pb-24" scrollY showScrollbar={false}
+        style={{ flex: '1 1 0%', minHeight: 0, height: '100%', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
         {cartItems.length === 0 ? (
           // #3073: 空态三元素（图标 / 主文案 / 行动链接）必须显式同轴居中。
           // `items-center` 只约束子元素盒子；weapp 无 preflight（无 Tailwind base），

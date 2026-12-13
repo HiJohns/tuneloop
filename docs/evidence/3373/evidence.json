@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3373,
+  "build": "1.0.85b29616bc48",
+  "commit": "85b29616bc48bcb139cfea9e4131675131546368",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3373.sh all`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3373/R1-cart-h5-scroll.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R1_SCROLL_PRESENT=1`、`R1_OVERFLOW_AUTO=1`、`R1_FLEX_BASIS_0=1`、`R1_MIN_HEIGHT_0=1`、`R1_PADDING_KEPT=1`、`R1_ROOT_BOUNDED=1`、`R1_LAST_ITEM_IN_SCROLL=1`、`R1_LAST_ITEM_CLICKABLE=1`、`R1_BAR_OUTSIDE_SCROLL=1`、`R1_NOT_ON_ROOT=1`、`R1_NO_OVERFLOW_RED=1`、`R1_NO_MIN_HEIGHT_RED=1`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染顾客态 /cart（3 件不同 instrument_id 的条目）：滚动容器 [data-testid=\"cart-scroll\"] 存在，overflow-y=auto、flex-basis=0%、min-height=0；className 仍含 pb-24；父层仍含 h-screen 与 overflow-hidden；交互并集按 DOM 顺序的最后一个元素是该容器后代；点最后一个「+」后天数由 30天 变 31天（可点）；「合计总额」「去结算」的 closest 判定为 null（底栏在容器外）；根层内联 overflow=hidden 且无 overflowY=auto；两条等价容器负例（缺 overflowY / 缺 minHeight）被同一守卫判假",
+      "expected": "12 个 token 全为 1",
+      "negative": "容器缺 `overflowY` → `R1_OVERFLOW_AUTO` 变 0；缺 `minHeight: 0` → `R1_MIN_HEIGHT_0` 变 0；样式写到根层 → `R1_OVERFLOW_AUTO` 与 `R1_NOT_ON_ROOT` 变 0；底栏卷进容器 → `R1_BAR_OUTSIDE_SCROLL` 变 0；改 `pb-24` → `R1_PADDING_KEPT` 变 0；步进失效 → `R1_LAST_ITEM_CLICKABLE` 变 0；守卫恒真（对缺 `overflow`/缺 `minHeight` 的等价容器仍判可滚）→ `R1_NO_OVERFLOW_RED` / `R1_NO_MIN_HEIGHT_RED` 变 0",
+      "negative_result": "实测红（fix commit 前、未改产品代码）：同一文件 Tests 2 failed | 3 passed，container.querySelector 取不到 cart-scroll 容器，R1 正例 token 全部缺席，仅两条合成负例输出 R1_NO_OVERFLOW_RED=1 与 R1_NO_MIN_HEIGHT_RED=1（守卫可证伪）；日志见 tmp/red-green-3373.log（本地复核物，不入证据）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3373.sh all`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3373/R2-profile-h5-scroll.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R2_SCROLL_PRESENT=1`、`R2_OVERFLOW_AUTO=1`、`R2_FLEX_BASIS_0=1`、`R2_MIN_HEIGHT_0=1`、`R2_PADDING_KEPT=1`、`R2_ABOUT_IN_SCROLL=1`、`R2_VERSION_IN_SCROLL=1`、`R2_ABOUT_CLICKABLE=1`、`R2_BOTTOMNAV_OUTSIDE=1`、`R2_NO_OVERFLOW_RED=1`、`R2_NO_MIN_HEIGHT_RED=1`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染顾客态 /profile（app_config={version:'1.0.test3373'}）：滚动容器 [data-testid=\"profile-scroll\"] 存在，三件套成立，className 仍含 pb-36；「关于」行与 v1.0.test3373 均为该容器后代；点「关于」后路由探针为 /about（可点）；BottomNav 的 closest 判定为 null（常驻底栏在容器外）；两条等价容器负例被同一守卫判假",
+      "expected": "11 个 token 全为 1",
+      "negative": "容器仍无 `style` → `R2_OVERFLOW_AUTO` / `R2_FLEX_BASIS_0` / `R2_MIN_HEIGHT_0` 变 0；只加 `overflowY` → `R2_MIN_HEIGHT_0` 与 `R2_NO_MIN_HEIGHT_RED` 变 0；`BottomNav` 卷进容器 → `R2_BOTTOMNAV_OUTSIDE` 变 0；改 `pb-36` → `R2_PADDING_KEPT` 变 0；「关于」不进容器 → `R2_ABOUT_IN_SCROLL` 变 0；版本号未渲染 → `R2_VERSION_IN_SCROLL` 变 0",
+      "negative_result": "实测红（fix commit 前）：同一文件取不到 profile-scroll 容器，R2 正例 token 全部缺席，仅 R2_NO_OVERFLOW_RED=1 与 R2_NO_MIN_HEIGHT_RED=1 输出（守卫可证伪）；日志见 tmp/red-green-3373.log",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3373.sh all`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3373/R3-lint-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R3_ESLINT_EXIT=0`、`R3_ESLINT_NOUNDEF=0`、`R3_REGRESSION_FILES=11`、`R3_REGRESSION_EXIT=0`、`R3_REGRESSION_UNCHANGED=1`、`R3_WEAPP_COPY_UNTOUCHED=1`、`R3_WEAPP_SHELL_EXIT=0`、`R3_WEAPP_SHELL_RENDERED=1`；末行 `RESULT: PASS`",
+      "actual": "npx eslint src/pages/Cart.jsx src/pages/Profile.jsx 退出 0，no-undef 命中 0（61 条均为既有 i18n/no-hardcoded-ui-string 等 warning，无 error）；11 个既有 page-smoke 用例一次跑完 Test Files 11 passed (11) / Tests 65 passed (65)，且 fix range 不含这 11 个文件；fix range 不含 frontend-mobile/src/pages-weapp/；weapp 薄壳 pages-weapp/cart/index.tsx（PageShell + 共享 Cart）jsdom 渲染出现「合计总额」",
+      "expected": "8 个 token 全为期望值",
+      "negative": "eslint 报 `no-undef` → `R3_ESLINT_NOUNDEF` 大于 0；任一既有用例失败 → `R3_REGRESSION_EXIT` 非 0；为「适配本单」改既有用例 → `R3_REGRESSION_UNCHANGED` 变 0；删用例文件 → `R3_REGRESSION_FILES` 小于 11；顺手改 `pages-weapp/**` → `R3_WEAPP_COPY_UNTOUCHED` 变 0；weapp 薄壳渲染崩 → `R3_WEAPP_SHELL_EXIT` 非 0",
+      "negative_result": "未翻转任何既有断言（计划 §2 已核对 11 个文件对 overflow / h-screen / pb-24 / pb-36 / 100vh / cart-scroll / profile-scroll 全 0 命中）：11 个文件全部保持原样且 65/65 通过；weapp 副本零改动由 git diff --name-only 断言成立，不是人工声明",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3373.sh all`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3373/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R4_UI_DOC_CONTRACT=1`、`R4_UI_DOC_REASON=1`、`R4_UI_DOC_FAMILY=1`、`R4_H5WEAPP_S7_ROW=1`、`R4_H5WEAPP_S7_LAST=1`、`R4_A25_UNTOUCHED=1`、`R4_SCROLLY_KEPT=1`、`R4_SHOWSCROLLBAR_KEPT=1`、`R4_WEAPP_PROFILE_SCROLL_KEPT=1`；末行 `RESULT: PASS`",
+      "actual": "docs/spec/ui/ui.md 的 §1.5 新条款与平台成因同段：含 taro-shim、div、scrollY、minHeight 与 #3370；docs/cases/h5-weapp-differences.md 含 §7 标题（grep '^## ' 的最后一条即指向 §7）与三行表头；fix range 中该文件没有任何以竖线开头的 A25 表格行增删；两个 H5 页仍保留 scrollY 与 showScrollbar={false}；pages-weapp/Profile.jsx 仍保留 flex 1 1 0% / minHeight 0 / overflowY 三件套",
+      "expected": "9 个 token 全为 1",
+      "negative": "`ui.md` 未加条款 → `R4_UI_DOC_CONTRACT` 变 0；条款未写平台成因（`taro-shim` / `div` / `scrollY`）→ `R4_UI_DOC_REASON` 变 0；未指向 #3370 → `R4_UI_DOC_FAMILY` 变 0；§7 缺失或非最后一节 → `R4_H5WEAPP_S7_ROW` / `R4_H5WEAPP_S7_LAST` 变 0；改了 A 行表格 → `R4_A25_UNTOUCHED` 变 0；删 `scrollY`/`showScrollbar`/weapp 三件套 → 对应 token 变 0",
+      "negative_result": "首轮实测红：把 A25 判定写成「diff 任意行含 A25」时，§7 的散文「A25 由 #3369 认领」被误判为改动，合同对账输出 VALUE_MISMATCH:R4:R4_A25_UNTOUCHED expected=1 actual=0；改为只判定以竖线开头的表格行后 PASS（证明该断言可证伪，不是恒真）",
+      "pass": true
+    }
+  ]
+}

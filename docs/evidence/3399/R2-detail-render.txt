@@ -1,0 +1,35 @@
+# build=1.0.1918e9f59997 # commit=1918e9f5999736f7ec250b39a8a41d336b853d2a # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797181360864 wait_ms=60
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=60
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-3399/frontend-mobile
+
+stdout | scripts/page-smoke/shortfall-payment-param-3399.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/shortfall-payment-param-3399.test.jsx > R2 H5 repair_service 补缴明细渲染 > R2 明细行 + 合计 + 支付按钮，calculate 请求体 id 为 uuid；修前形态负例无「合计」
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+P3399_DETAIL_TITLE=1
+P3399_DETAIL_ITEM=1
+P3399_DETAIL_TOTAL=1
+P3399_PAY_BUTTON=1
+P3399_CALC_BODY_ID_OK=1
+P3399_DETAIL_RED_PROOF=1
+ ✓ scripts/page-smoke/shortfall-payment-param-3399.test.jsx (3 tests | 2 skipped) 87ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 2 skipped (3)
+   Start at  01:02:41
+   Duration  1.01s (transform 156ms, setup 22ms, collect 293ms, tests 87ms, environment 240ms, prepare 129ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797181362313 hold_ms=1449
+P3399_R2_EXIT=0
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

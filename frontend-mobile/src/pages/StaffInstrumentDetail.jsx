@@ -57,7 +57,12 @@ export default function StaffInstrumentDetail() {
   const baseUrl = env.apiBaseUrl
 
   useEffect(() => {
-    if (!id) return
+    if (!id) {
+      // #3389: no id (query-less entry / empty path segment) must land on the
+      // existing `!instrument` terminal state instead of spinning forever.
+      setLoading(false)
+      return
+    }
     const fetchInstrument = async () => {
       try {
         setLoading(true)
