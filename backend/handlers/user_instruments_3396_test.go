@@ -18,6 +18,11 @@ package handlers
 //
 // token 唯一源是 docs/evidence/3396/plan.md 的 `## Evidence Contract`；本文件只
 // 输出 `USER3396_TOKEN <KEY>=<VALUE>`，runner 用 contract-tokens.sh --checklist 取。
+//
+// fixture-guard:allow-conn -- R1/R2 需要确定性注入 DB 读失败（sqlmock 的
+// `sql.DB` 由内存 mock 驱动，不建立真实连接、不读 DSN/DNS），testfixtures 的
+// 一次性真库句柄无法注入 error；全局 DB 仍经 testutil.SetDB 替换，R3 走
+// testfixtures.SetupTestDB。故仅此文件允许直接 `sqlmock.New()` + `gorm.Open`。
 
 import (
 	"bytes"
