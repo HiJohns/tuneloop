@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "issue": 3377,
+  "build": "1.0.0815726a8a4d",
+  "commit": "0815726a8a4d3b8f992177362abc2207726f9525",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3377.sh r1 > docs/evidence/3377/R1-membership.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3377/R1-membership.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `MEMBERSHIP_SCROLL_PRESENT=1`、`MEMBERSHIP_OVERFLOW_AUTO=1`、`MEMBERSHIP_ROOT_CONTAINER=1`、`MEMBERSHIP_HSCREEN_KEPT=1`、`MEMBERSHIP_BG_KEPT=1`、`MEMBERSHIP_PROMO_BTN_IN_SCROLL=1`、`MEMBERSHIP_BOTTOM_CARD_IN_SCROLL=1`、`MEMBERSHIP_HANDBOOK_CLICKABLE=1`、`MEMBERSHIP_NO_OVERFLOW_RED=1`、`MEMBERSHIP_CASES_PASS=2`、`MEMBERSHIP_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染 /membership：根容器 getComputedStyle().overflowY=auto、h-screen/底色保留、推广按钮与最底部手册折叠条（DOM 顺序最后可交互元素）均在容器内且折叠条点击后出现「收起 ▲」；等价容器去 overflowY 判假；vitest 2/2 passed；contract reconcile VERIFY: PASS",
+      "expected": "11 个 token 全为期望值",
+      "negative": "容器缺 `overflowY` → `MEMBERSHIP_OVERFLOW_AUTO` 变 0；把 `overflowY` 写到内层卡片而非根容器 → `MEMBERSHIP_ROOT_CONTAINER` 变 0；改 `h-screen` / 背景色 → `MEMBERSHIP_HSCREEN_KEPT` / `MEMBERSHIP_BG_KEPT` 变 0；折叠条移出容器 → `MEMBERSHIP_BOTTOM_CARD_IN_SCROLL` 变 0；折叠条不可点（受控 state 不切换）→ `MEMBERSHIP_HANDBOOK_CLICKABLE` 变 0；守卫恒真（对去 `overflowY` 的等价容器仍判真）→ `MEMBERSHIP_NO_OVERFLOW_RED` 变 0；用例未真正执行 → `MEMBERSHIP_CASES_PASS` 变 0",
+      "negative_result": "修前红（同用例在未改产品代码的树上 7/7 全红，tmp/red-green-3377.log），修后常驻负例 MEMBERSHIP_NO_OVERFLOW_RED=1（真容器 auto / 克隆容器 visible 对照），守卫非恒真",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3377.sh r2 > docs/evidence/3377/R2-register.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3377/R2-register.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `REGISTER_SCROLL_PRESENT=1`、`REGISTER_OVERFLOW_AUTO=1`、`REGISTER_ROOT_CONTAINER=1`、`REGISTER_HSCREEN_KEPT=1`、`REGISTER_BOTTOM_INPUT_IN_SCROLL=1`、`REGISTER_BOTTOM_INPUT_EDITABLE=1`、`REGISTER_SUBMIT_IN_SCROLL=1`、`REGISTER_SUBMIT_CLICKABLE=1`、`REGISTER_NO_OVERFLOW_RED=1`、`REGISTER_CASES_PASS=2`、`REGISTER_EXISTING_FILES=2`、`REGISTER_EXISTING_EXIT=0`、`REGISTER_EXISTING_UNCHANGED=1`、`REGISTER_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染 /register：根容器 overflowY=auto、h-screen 保留、最底部「邮编（选填）」可写入 350000、「注  册」为容器后代且在协议前置满足后可点（触发既有「请输入姓名」校验）；既有 register-address-3313 / second-doc-retired-3162 两文件零改动且 7/7 全绿",
+      "expected": "14 个 token 全为期望值",
+      "negative": "容器缺 `overflowY` → `REGISTER_OVERFLOW_AUTO` 变 0；`style` 写到内层 `View` → `REGISTER_ROOT_CONTAINER` 变 0；删 `h-screen` → `REGISTER_HSCREEN_KEPT` 变 0；邮编输入移出容器 → `REGISTER_BOTTOM_INPUT_IN_SCROLL` 变 0；受控值不更新 → `REGISTER_BOTTOM_INPUT_EDITABLE` 变 0；协议前置被破坏导致按钮仍 `disabled` → `REGISTER_SUBMIT_CLICKABLE` 变 0；既有 2 个用例被删/改 → `REGISTER_EXISTING_FILES` 或 `REGISTER_EXISTING_UNCHANGED` 失配；任一既有用例失败 → `REGISTER_EXISTING_EXIT` 非 0",
+      "negative_result": "修前红（缺 data-testid/overflowY，7/7 全红）；修后 REGISTER_NO_OVERFLOW_RED=1 常驻对照；REGISTER_EXISTING_UNCHANGED=1 由 merge-base..fix diff 证明两文件零改动",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3377.sh r3 > docs/evidence/3377/R3-invoice.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3377/R3-invoice.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `INVOICE_ELIGIBLE_PRESENT=1`、`INVOICE_ELIGIBLE_OVERFLOW_AUTO=1`、`INVOICE_ELIGIBLE_HEIGHT_KEPT=1`、`INVOICE_ITEM_CLICKABLE=1`、`INVOICE_BAR_OUTSIDE_SCROLL=1`、`INVOICE_APPLIED_PRESENT=1`、`INVOICE_APPLIED_OVERFLOW_AUTO=1`、`INVOICE_APPLIED_HEIGHT_KEPT=1`、`INVOICE_VIEW_INVOICE_CLICKABLE=1`、`INVOICE_NO_OVERFLOW_RED=1`、`INVOICE_BAR_INSIDE_RED=1`、`INVOICE_CASES_PASS=3`、`INVOICE_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染 /invoice：两个 Tab 容器各自 overflowY=auto 且 height 字面量分别为 calc(100vh - 120px) / calc(100vh - 60px)；点列表项后「提出申请」出现且在容器外；切「已申请」后「查看发票」调用 window.open(inv-3377.pdf)；vitest 3/3 passed",
+      "expected": "13 个 token 全为期望值",
+      "negative": "任一 Tab 容器缺 `overflowY` → 对应 `*_OVERFLOW_AUTO` 变 0；改 `calc(100vh - Npx)` 字面量 → 对应 `*_HEIGHT_KEPT` 变 0；两个容器复用同一 `data-testid` → `INVOICE_APPLIED_PRESENT` 变 0 或证据混淆；列表项不可点（底条不出现）→ `INVOICE_ITEM_CLICKABLE` 变 0；底条移进滚动容器 → `INVOICE_BAR_OUTSIDE_SCROLL` 变 0 且 `INVOICE_BAR_INSIDE_RED` 失配；「查看发票」不触发 `window.open` → `INVOICE_VIEW_INVOICE_CLICKABLE` 变 0",
+      "negative_result": "修前红；修后两条常驻负例同轮成立：INVOICE_NO_OVERFLOW_RED=1（克隆容器去 overflowY 判假）与 INVOICE_BAR_INSIDE_RED=1（底条搬进 overflowY:auto 包装层后「在容器外」判假）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3377.sh r4 > docs/evidence/3377/R4-weapp-neutral.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3377/R4-weapp-neutral.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_PAGES_UNTOUCHED=1`、`WEAPP_CHANGED_FILES=0`、`PRODUCT_FILES_CHANGED=3`、`TEST_FILE_CHANGED=1`、`WEAPP_MEMBERSHIP_IMPORTS_SHARED=1`、`WEAPP_INVOICE_IMPORTS_SHARED=1`、`SCOPE_DIFF_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "merge-base 124837a…到 fix 0815726… 的 diff：产品页恰 3 个（MembershipCenter/Register/Invoice）、pages-weapp/** 0 个、新增用例 1 个；两个 weapp 入口仍 import 共享 .jsx",
+      "expected": "7 个 token 全为期望值",
+      "negative": "diff 触碰 `frontend-mobile/src/pages-weapp/**` → `WEAPP_PAGES_UNTOUCHED` 变 0、`WEAPP_CHANGED_FILES` 非 0；改了本单外的产品页 → `PRODUCT_FILES_CHANGED` 不等于 3；测试文件未随 fix 提交 → `TEST_FILE_CHANGED` 变 0；weapp 入口改为独立实现（不再 import 共享 `.jsx`）→ 对应 `WEAPP_*_IMPORTS_SHARED` 变 0",
+      "negative_result": "同轮 diff 列出 7 个文件（3 产品 + 1 用例 + 1 runner + 2 文档），weapp 计数为 0，证明作用域可证伪（多改一个文件即失配）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3377.sh r5 > docs/evidence/3377/R5-eslint.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3377/R5-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ESLINT_FILES=4`、`ESLINT_NOUNDEF=0`、`ESLINT_PARSE_ERRORS=0`、`ESLINT_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "4 个变更文件经 eslint --format json：no-undef 0、fatal(parse) 0、exit 0（仅存量 severity=1 warning：i18n/no-hardcoded-ui-string、react-hooks/exhaustive-deps）",
+      "expected": "4 个 token 全为期望值",
+      "negative": "引入未定义变量 → `ESLINT_NOUNDEF` 大于 0；语法/配置错误 → `ESLINT_PARSE_ERRORS` 大于 0；漏跑某变更文件 → `ESLINT_FILES` 小于 4；eslint 非 0 退出 → `ESLINT_EXIT` 非 0",
+      "negative_result": "ESLINT_FILES=4 由 4 个 filePath 条目计数得出（少传一个文件即失配）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3377.sh r6 > docs/evidence/3377/R6-docs.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3377/R6-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DOC_UI_3377=1`、`DOC_UI_SCROLL_CONTRACT=1`、`DOC_H5WEAPP_3377=1`、`DOCS_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "ui.md §2.1a 新增行同一行含 `#3377`/`ScrollView`/`定高`/`overflowY`/`taro-shim`；h5-weapp-differences.md 新增 A27 行含 `#3377`/`ScrollView`/`overflowY`/`会员中心`",
+      "expected": "4 个 token 全为期望值",
+      "negative": "`ui.md` 未加行 → `DOC_UI_3377` 变 0；行内缺平台成因（`taro-shim` / 定高 / `overflowY` 任一）→ `DOC_UI_SCROLL_CONTRACT` 变 0；`h5-weapp-differences.md` 无 `#3377` 行 → `DOC_H5WEAPP_3377` 变 0",
+      "negative_result": "两行原文打印进产物（ui_row / diff_row），缺任一关键词即该行不再命中",
+      "pass": true
+    }
+  ]
+}
