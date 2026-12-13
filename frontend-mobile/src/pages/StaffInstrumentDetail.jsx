@@ -242,7 +242,7 @@ export default function StaffInstrumentDetail() {
         {/* Basic Info */}
         <View className="bg-white mt-3 rounded-2xl shadow-sm p-4">
           <View className="flex items-center justify-between mb-3">
-            <Text className="text-lg font-black">{instrument.name}</Text>
+            <Text data-testid="staff-instrument-title" className="text-lg font-black">{instrument.sn || '-'}</Text>
             <Text className={`px-3 py-1 rounded-full text-sm font-black ${statusColor[instrument.stock_status] || 'bg-gray-100'}`}>
               {statusLabel[instrument.stock_status] || instrument.stock_status}
             </Text>
