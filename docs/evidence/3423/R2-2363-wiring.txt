@@ -1,0 +1,34 @@
+# build=1.0.b173aa83482e # commit=b173aa83482e14d9a40cb56805c50b16e421f8c2 # dirty=false
+GENERATED_AT_HEAD=64ad6acd6c6a0056af1527c7c616444271be47c7
+# --- static shape: scripts/verify-2363-settlement.sh ---
+shape.sources_lib	OK
+SOURCES_LIB=1
+shape.provenance_lib	OK
+PROVENANCE_LIB=1
+shape.finish_lib	OK
+FINISH_LIB=1
+# --- bash scripts/contract-tokens.sh --plan docs/evidence/2363/R2-contract.md --lint-plan ---
+LINT: PASS
+CONTRACT2363_LINT=1
+# --- bash scripts/verify-2363-settlement.sh selfcheck（真实执行，不触发 go / PG）---
+# build=1.0.b173aa83482e # commit=b173aa83482e14d9a40cb56805c50b16e421f8c2 # dirty=false
+VERIFY_HIT=8
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
+SELFCHECK_EXIT=0
+WIRING_PROVENANCE=1
+WIRING_RESULT=1
+# --- negative: tmp copy without the verify-lib.sh lines ---
+1:/tmp/opencode/tuneloop/wt-3423/tmp/verify-3423-r2-cPojmm/neg-verify-2363-settlement.sh: line 76: verify_lib_provenance: command not found
+NEG_SELFCHECK_RC=2
+NEG_SELFCHECK_NONZERO=1
+SHAPE_BAD=0
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
