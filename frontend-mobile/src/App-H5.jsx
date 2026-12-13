@@ -5,6 +5,7 @@ import { getToken, initPermissionMapping, publicRoutes, request } from './servic
 import { storage, session, navigation, env } from './platform'
 import { initializeApp, storeToken, parseJWT, cachePermissions, getWXConfig, showLoginReason, setInitDeps } from './platform/init'
 import DialogHost from './components/DialogHost'
+import PathParamRedirect from './routes/PathParamRedirect'
 
 setInitDeps(initPermissionMapping, publicRoutes)
 
@@ -298,7 +299,7 @@ function App() {
         <Route path="/renewal/:orderId" element={<ProtectedRoute><Renewal /></ProtectedRoute>} />
 <Route path="/staff/instrument/new" element={<ProtectedRoute><StaffInstrumentForm /></ProtectedRoute>} />
 <Route path="/staff/instruments" element={<ProtectedRoute><StaffInstruments /></ProtectedRoute>} />
-<Route path="/staff/instrument/:id" element={<ProtectedRoute><StaffInstrumentDetail /></ProtectedRoute>} />
+<Route path="/staff/instrument/:id" element={<ProtectedRoute><PathParamRedirect to="/staff/instrument" /></ProtectedRoute>} />
         <Route path="/staff/instrument" element={<ProtectedRoute><StaffInstrumentDetail /></ProtectedRoute>} />
         <Route path="/staff/receiving/:orderId" element={<ProtectedRoute><StaffReceiveConfirm /></ProtectedRoute>} />
         <Route path="/staff/receive" element={<ProtectedRoute><StaffReceiveConfirm /></ProtectedRoute>} />
