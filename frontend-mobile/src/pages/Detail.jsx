@@ -39,7 +39,9 @@ function parsePricing(pricing) {
 
 export default function Detail() {
   const [searchParams] = useSearchParams()
-  const id = searchParams.get('id') || ''
+  // #3395：缺参直达（手输/外链/截断分享）时把 null/undefined 字面量一并归一化为缺参。
+  const idRaw = searchParams.get('id') || ''
+  const id = (idRaw === 'null' || idRaw === 'undefined') ? '' : idRaw
   const navigate = useNavigate()
   const [instrument, setInstrument] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -128,6 +130,8 @@ export default function Detail() {
 
   useEffect(() => {
     const fetchData = async () => {
+      // #3395：缺参不发任何业务请求（详情 / 媒体 / 定价 / 审计日志）。
+      if (!id) { setLoading(false); return }
       try {
         setLoading(true)
         const token = getToken()
@@ -184,6 +188,11 @@ export default function Detail() {
   const bannerImages = bannerImagesSource.length > 0
     ? bannerImagesSource
     : [{ url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="375" height="232" viewBox="0 0 375 232"><rect fill="#f0f0f0" width="375" height="232"/><text x="188" y="120" text-anchor="middle" fill="#ccc" font-size="20">暂无图片</text></svg>') }]
+
+  // #3395：缺参直达不渲染详情/可交互区块（复用既有终止文案）。
+  if (!id) {
+    return <View className="p-4">乐器不存在</View>
+  }
 
   if (loading) {
     return <View className="p-4">加载中...</View>
