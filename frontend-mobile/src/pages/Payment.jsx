@@ -535,6 +535,19 @@ function Row({ label, value, color, bold, valueSize }) {
 }
 
 function renderDetailsBlock(details, type) {
+  // #3399：维修服务单补缴明细（与服务端 /pay/calculate type=repair_service 对齐，
+  // items 由服务端权威给出；与 weapp renderDetailsBlock 的 repair_service 分支等价）。
+  if (type === 'repair_service') {
+    const svcItems = details?.items || []
+    return (
+      <div>
+        {svcItems.map((it, i) => (
+          <Row key={i} label={it.label} value={`¥${formatCents(Number(it.amount || 0))}`} valueSize="13px" />
+        ))}
+        <Row label={t("合计")} value={`¥${formatCents(Number(details?.total || 0))}`} bold />
+      </div>
+    )
+  }
   if (type === 'rent' && details.pricing_breakdown) {
     let pb
     try { pb = typeof details.pricing_breakdown === 'string' ? JSON.parse(details.pricing_breakdown) : details.pricing_breakdown } catch { pb = null }
