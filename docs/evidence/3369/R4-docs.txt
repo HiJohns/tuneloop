@@ -1,0 +1,19 @@
+# build=1.0.fd442c42aa0e # commit=fd442c42aa0e379b9e33fcde08bdfbd539faf077 # dirty=false
+--- docs probe ---
+1724:**H5 批量结算滚动容器（#3369）**：批量结算 `/checkout`（`BatchCheckout`）在 H5 走「固定底栏 + 内部滚动」布局（根层 `h-screen … overflow-hidden flex flex-col`，底栏 `absolute bottom-0 z-50`，见 §1 全站契约）。H5 生产由 Vite 打包，`@tarojs/components` 别名到 `src/taro-shim.js`，`ScrollView` 即普通 `div`（`scrollY` / `showScrollbar` 不生效），因此滚动容器**必须**显式写明 `flex: '1 1 0%'` + `minHeight: 0` + `overflowY: 'auto'`（与 §2.1a #3377 同源），缺任一项都会导致「详细地址 / 邮编」不可达（#3369 现场）。
+54:| A28 | 下单页固定底栏的内容区留白（#3371 weapp / #3369 H5） | 由固定 `pb-44`（单件）/ `pb-36`（批量）承担；**批量结算已由 #3369 收敛**为运行时测量（`computeBarClearance`，输入 `measuredHeight = 底栏 offsetHeight`、`fallback = 144`）并写入滚动容器 `paddingBottom`（`pb-36` 保留下限/兜底），单件 `pb-44`(176) ≥ 320px 下底栏 156 保持固定；H5 批量滚动容器还须显式 `overflowY: 'auto'` + `flex: '1 1 0%'` + `minHeight: 0`（与 A27 同源） | 运行时测量底栏实际高度，留白 = `max(实测 + 16, 176/144)`；单件载体 = 根容器 `paddingBottom`，批量载体 = 滚动内容末尾 spacer（`data-testid="checkout-batch-bottom-spacer"`） | 机制差异（H5 用 DOM `offsetHeight` 测量 / weapp 用 `Taro.createSelectorQuery` 实测 + 纯函数 `computeBarClearance`），两端留白算术同源；**两端用户可见结果等价**：320/375 宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡；H5 侧差异仅为载体与测量机制 |
+DOCS_EXIT=0
+DOC_UI_H5_SCROLL_SPEC=1
+DOC_UI_SCROLL_REASON=1
+DOC_UI_H5_CARRIER=1
+DOC_UI_H5_MEASURE=1
+DOC_UI_PAD_AUTHORITY=1
+DOC_H5WEAPP_A28_H5=1
+DOC_H5WEAPP_A27_UNCHANGED=1
+DOC_WEAPP_COPY_UNTOUCHED=1
+VERIFY_HIT=50
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

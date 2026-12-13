@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3369,
+  "build": "1.0.fd442c42aa0e",
+  "commit": "fd442c42aa0e379b9e33fcde08bdfbd539faf077",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3369.sh r1 > docs/evidence/3369/R1-h5-scroll.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3369/R1-h5-scroll.txt"
+      ],
+      "assert": "exit 0；首行 provenance；正文含 H5_SCROLL_PRESENT=1、H5_SCROLL_OVERFLOW_AUTO=1、H5_SCROLL_FLEX_BASIS_0=1、H5_SCROLL_MIN_HEIGHT_0=1、H5_PADDING_CLASS_PB36=1、H5_PADDING_FLOOR_144=1、H5_ROOT_BOUNDED=1、H5_PAD_WIRED_156=172、H5_PAD_NO_SHRINK=1、H5_FIELD_RECIPIENT=1、H5_FIELD_PHONE=1、H5_FIELD_PROVINCE=1、H5_FIELD_CITY=1、H5_FIELD_DISTRICT=1、H5_FIELD_DETAIL=1、H5_FIELD_POSTAL=1、H5_DETAIL_IN_SCROLL=1、H5_POSTAL_IN_SCROLL=1、H5_DETAIL_EDITABLE=1、H5_POSTAL_EDITABLE=1、H5_BAR_OUTSIDE_SCROLL=1、H5_NO_OVERFLOW_RED=1、H5_NO_MIN_HEIGHT_RED=1、H5_FIELD_GUARD_RED=1、VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "jsdom 渲染顾客态 /checkout（BatchCheckout；/user/addresses 回 1 条默认地址 → 先出地址列表）：[data-testid=\"checkout-batch-scroll\"] 存在且 overflowY=auto、flex-basis=0%、min-height=0，className 保留 pb-36；手写 paddingBottom：无实测 144（下限）、注入底栏 offsetHeight=156 → 172（=156+16）、注入 100 → 仍 144（不下穿）；父层为 h-screen + overflow-hidden；点「+ 使用新地址」后 姓名/手机号/省/市/区/详细地址/邮编 逐字段在场，详细地址与邮编是滚动容器后代且 fireEvent.change 后受控值跟随；「确认支付」底栏 closest 滚动容器为 null（在容器外）；三条负例（缺 overflowY / 缺 min-height:0 / 不存在字段）均为 1；vitest -t h5-scroll-3369 → Test Files 1 passed / Tests 7 passed, 1 skipped",
+      "expected": "25 个 token 全为期望值",
+      "negative": "滚动容器缺 overflowY → H5_SCROLL_OVERFLOW_AUTO 变 0；缺 minHeight: 0 → H5_SCROLL_MIN_HEIGHT_0 与 H5_NO_MIN_HEIGHT_RED 变 0；样式写错层 → H5_DETAIL_IN_SCROLL / H5_POSTAL_IN_SCROLL 变 0；底栏移进滚动容器 → H5_BAR_OUTSIDE_SCROLL 变 0；删 pb-36 类名 → H5_PADDING_CLASS_PB36 变 0；留白不测量（写死 144）→ H5_PAD_WIRED_156 失配；绕过 computeBarClearance 用 Math.min → H5_PAD_NO_SHRINK 变 0；改名/删字段 → 对应 H5_FIELD_* 变 0；受控值不更新 → H5_DETAIL_EDITABLE / H5_POSTAL_EDITABLE 变 0；守卫恒真 → H5_NO_OVERFLOW_RED / H5_NO_MIN_HEIGHT_RED 变 0；字段守卫恒真 → H5_FIELD_GUARD_RED 变 0；vitest 失败 → VITEST_EXIT 非 0",
+      "negative_result": "实测红（fix commit 前、未改产品代码运行同一用例，日志 tmp/red-green-3369.log）：Tests 5 failed | 2 passed，H5_SCROLL_PRESENT=0、H5_PADDING_FLOOR_144=0、H5_PAD_WIRED_156 缺席、H5_PAD_NO_SHRINK 缺席、H5_BAR_OUTSIDE_SCROLL=0、H5_SCROLL_OVERFLOW_AUTO / H5_SCROLL_FLEX_BASIS_0 / H5_SCROLL_MIN_HEIGHT_0 / H5_PADDING_CLASS_PB36 / H5_ROOT_BOUNDED 缺席；常驻守卫 H5_NO_OVERFLOW_RED / H5_NO_MIN_HEIGHT_RED / H5_FIELD_GUARD_RED / H5_PAD_NO_SHRINK 证明断言可证伪",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3369.sh r2 > docs/evidence/3369/R2-weapp-parity.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3369/R2-weapp-parity.txt"
+      ],
+      "assert": "exit 0；首行 provenance；正文含 WEAPP_RENDER_EXIT=0、WEAPP_BATCH_SPACER=1、WEAPP_BAR_OUTSIDE_SCROLL=1、WEAPP_FIELD_RECIPIENT=1、WEAPP_FIELD_PHONE=1、WEAPP_FIELD_PROVINCE=1、WEAPP_FIELD_CITY=1、WEAPP_FIELD_DETAIL=1、WEAPP_FIELD_POSTAL=1、WEAPP_DISTRICT_ABSENT_BEFORE_CITY=1、WEAPP_COPY_UNTOUCHED=1；末行 RESULT: PASS",
+      "actual": "jsdom 渲染 pages-weapp/Checkout（顾客态、1 件购物车、1 条地址）：出「应付合计」；[data-testid=\"checkout-batch-bottom-spacer\"] 是其滚动容器最后一个子节点；批量底栏在滚动容器之外；点「+ 使用新地址」后 姓名/手机号/省/市/详细地址/邮编 在场，未选市时 select 计数 = 2（无「区」picker）；fix range 内 pages-weapp/Checkout.jsx 零改动（git diff --name-only base..HEAD 为空）；vitest -t weapp-parity-3369 → Test Files 1 passed / Tests 1 passed, 7 skipped",
+      "expected": "11 个 token 全为期望值",
+      "negative": "weapp 副本渲染失败 → WEAPP_RENDER_EXIT 非 0；spacer 被删或不在末尾 → WEAPP_BATCH_SPACER 变 0；底栏被移进滚动容器 → WEAPP_BAR_OUTSIDE_SCROLL 变 0；字段缺失/改名 → 对应 WEAPP_FIELD_* 变 0；未选市就渲染「区」picker → WEAPP_DISTRICT_ABSENT_BEFORE_CITY 变 0；本单 diff 触碰 pages-weapp/Checkout.jsx → WEAPP_COPY_UNTOUCHED 变 0",
+      "negative_result": "weapp 副本零改动由 git diff 证明（WEAPP_COPY_UNTOUCHED=1）；触线即变 0——本单实现只在 H5 副本；spacer 删掉或挪到末尾之前 → WEAPP_BATCH_SPACER 变 0；底栏移进滚动容器 → WEAPP_BAR_OUTSIDE_SCROLL 变 0；未选市就渲染「区」picker → WEAPP_DISTRICT_ABSENT_BEFORE_CITY 变 0；渲染失败 → WEAPP_RENDER_EXIT 非 0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3369.sh r3 > docs/evidence/3369/R3-lint-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3369/R3-lint-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；正文含 ESLINT_EXIT=0、ESLINT_NOUNDEF=0、CHECKOUT_REGRESSION_FILES=7、CHECKOUT_REGRESSION_EXIT=0、CHECKOUT_REGRESSION_UNCHANGED=1；末行 RESULT: PASS",
+      "actual": "eslint src/pages/Checkout.jsx → 0 errors / 7 条既有 warning（no-undef 计数 0）；7 个既有/同域 checkout 用例（address-save-2774 / batch-total-2436 / bottom-bar-3371 / duplicate-address-2979 / notice-styles-3081 / selection-3108 / selection-resolve-3110）全绿（Test Files 7 passed / Tests 37 passed），且 fix range 对这些文件零 M/D/R（CHECKOUT_REGRESSION_UNCHANGED=1）",
+      "expected": "5 个 token 全为期望值",
+      "negative": "eslint 报 no-undef → ESLINT_NOUNDEF 大于 0；任一既有用例失败 → CHECKOUT_REGRESSION_EXIT 非 0；为「适配本单」改了既有用例 → CHECKOUT_REGRESSION_UNCHANGED 变 0；删用例文件 → CHECKOUT_REGRESSION_FILES 小于 7",
+      "negative_result": "ESLINT_NOUNDEF=0（引入未定义标识符即 >0）；CHECKOUT_REGRESSION_FILES=7（删用例文件即 <7）；CHECKOUT_REGRESSION_EXIT=0（任一既有用例红即非 0）；CHECKOUT_REGRESSION_UNCHANGED=1（为「适配本单」改既有断言即变 0）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3369.sh r4 > docs/evidence/3369/R4-docs.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3369/R4-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；正文含 DOCS_EXIT=0、DOC_UI_H5_SCROLL_SPEC=1、DOC_UI_SCROLL_REASON=1、DOC_UI_H5_CARRIER=1、DOC_UI_H5_MEASURE=1、DOC_UI_PAD_AUTHORITY=1、DOC_H5WEAPP_A28_H5=1、DOC_H5WEAPP_A27_UNCHANGED=1、DOC_WEAPP_COPY_UNTOUCHED=1；末行 RESULT: PASS",
+      "actual": "ui.md §2.22 新增「H5 批量结算滚动容器（#3369）」段（含 taro-shim / div / scrollY 平台成因、paddingBottom 与 spacer 载体差异、offsetHeight + ResizeObserver 测量、computeBarClearance 唯一判定、底栏实测高度），#3371 段测量条补 H5 分支、验收句改为「H5 副本已由 #3369 收敛」；h5-weapp-differences.md A28 扩写（含 #3369 与 overflowY），A27（#3377）行未改动；weapp 副本不在 fix range",
+      "expected": "9 个 token 全为期望值",
+      "negative": "ui.md 无 H5 锚点 → DOC_UI_H5_SCROLL_SPEC 变 0；未写平台成因（taro-shim / div / scrollY）→ DOC_UI_SCROLL_REASON 变 0；未写 H5 载体（容器 paddingBottom 与 weapp spacer 的差异）→ DOC_UI_H5_CARRIER 变 0；未写 H5 测量机制（offsetHeight / ResizeObserver）→ DOC_UI_H5_MEASURE 变 0；留白口径未指向 computeBarClearance 唯一判定 → DOC_UI_PAD_AUTHORITY 变 0；A28 未含 #3369 或未含 overflowY → DOC_H5WEAPP_A28_H5 变 0；A27（#3377）行被覆盖/删除 → DOC_H5WEAPP_A27_UNCHANGED 变 0；文档声称动了 weapp 副本而 diff 未改（或反之）→ DOC_WEAPP_COPY_UNTOUCHED 变 0",
+      "negative_result": "DOC_UI_H5_SCROLL_SPEC=1（缺 H5 锚点即 0）；DOC_UI_SCROLL_REASON=1（缺 taro-shim/div/scrollY 即 0）；DOC_UI_H5_CARRIER=1（缺 paddingBottom/spacer 载体即 0）；DOC_UI_H5_MEASURE=1（缺 offsetHeight/ResizeObserver 即 0）；DOC_UI_PAD_AUTHORITY=1（未指向 computeBarClearance 唯一判定即 0）；DOC_H5WEAPP_A28_H5=1；DOC_H5WEAPP_A27_UNCHANGED=1（覆盖 A27 即 0）；开工基线第 9 条实测修前 ui.md 对「H5 批量结算滚动容器」0 命中",
+      "pass": true
+    }
+  ]
+}
