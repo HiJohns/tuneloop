@@ -41,8 +41,8 @@
       "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxIdentityOrder3243'` 输出 `ORD_COUNT=5`、`ORD_RANKS_OK=1`、`ORD_CUSTOMER_LAST=1`、`ORD_IDEMPOTENT=1`、`ORD_TIE_USER=1`；末行 `RESULT: PASS`",
       "actual": "PASS：`TestWxIdentityOrder3243` 实跑（GO_TEST_EXIT=0）——5 条登录点（组织 A/B/C + 顾客 u1/u2）按输入序 `[customer-u2, orgB, customer-u1, orgA, orgC]` 打乱后排序，rank 序列为 `0,0,0,1,1`（ORD_RANKS_OK=1）；顾客恒在最后（ORD_CUSTOMER_LAST=1）；同一输入连排两次、以及逆序输入重放，label 与 user_id 序列完全一致（ORD_IDEMPOTENT=1，三级全序保证与输入顺序无关）；同名顾客按 `user_id` 稳定升序（ORD_TIE_USER=1，结果为 `user-a,user-b`）。",
       "expected": "`ORD_COUNT=5`、`ORD_RANKS_OK=1`、`ORD_CUSTOMER_LAST=1`、`ORD_IDEMPOTENT=1`、`ORD_TIE_USER=1`",
-      "negative": "顾客 rank 归 0 → `ORD_CUSTOMER_LAST=0`；只比 label → `ORD_RANKS_OK=0`；去掉 `user_id` 兜底 → `ORD_TIE_USER=0`",
-      "negative_result": "`ORD_CUSTOMER_LAST` 直接看排序后末项 `type`；`ORD_RANKS_OK` 要求序列恰为 `0,0,0,1,1`（比较器忽略 rank 时组织/顾客交错，序列不再单调）；`ORD_TIE_USER` 断言两条「顾客」按 `user_id` 排序，去掉第三级键后稳定排序保留输入序 `user-b,user-a` → 0。",
+      "negative": "顾客 rank 归 0 → `ORD_CUSTOMER_LAST=0`；去掉 `user_id` 兜底 → `ORD_TIE_USER=0`",
+      "negative_result": "`ORD_CUSTOMER_LAST` 直接看排序后末项 `type`；`ORD_RANKS_OK`（非负例，正向断言 rank 序列恰为 `0,0,0,1,1`）在比较器忽略 rank 时组织/顾客交错 → 0；`ORD_TIE_USER` 断言两条「顾客」按 `user_id` 排序，去掉第三级键后稳定排序保留输入序 `user-b,user-a` → 0。",
       "pass": true
     },
     {
@@ -69,8 +69,8 @@
       "assert": "exit 0；首行 provenance；定向单测 `-run 'TestWxAccountsLoginPointsPayload3243'` 输出 `PAY_CONTEXTS=4`、`PAY_RANKS_OK=1`、`PAY_BADGES=1`、`PAY_LABEL_ORG=1`、`PAY_FIELDS_KEPT=1`、`PAY_LEGACY_NOT_CUSTOMER=1`、`PAY_CONTEXT_KEYS_KEPT=1`；末行 `RESULT: PASS`",
       "actual": "PASS：`TestWxAccountsLoginPointsPayload3243` 走真实 `GET /api/auth/wx-accounts`（IAM mock，本地 sites/merchants 行齐备）——账户 A 3 条上下文（同名跨商户的两个组织 + 顾客，输入序打乱）、账户 B 1 条组织、账户 C legacy 员工（`is_customer=false`、`org_id` 空）。跨账户 `contexts[]` 共 4 条（PAY_CONTEXTS=4）；每账户内按 D3 排好（PAY_RANKS_OK=1，rank 非降序）；每条都带非空 `role_badges`（PAY_BADGES=1）；非顾客 `label` 等于 `org_name` 或以其为后缀（PAY_LABEL_ORG=1，同名冲突才加商户前缀）；`org_name`/`merchant_name`/`site_name` 全部保留（PAY_FIELDS_KEPT=1）；`type`/`org_id`/`role`/`functional_roles`/`label` + 新增 `rank`/`role_badges` 同时存在（PAY_CONTEXT_KEYS_KEPT=1）；legacy 员工 account 级 `rank=0`、`label` 非「顾客」、`role_badges=[\"员工\"]`（PAY_LEGACY_NOT_CUSTOMER=1）。",
       "expected": "`PAY_CONTEXTS=4`、`PAY_RANKS_OK=1`、`PAY_BADGES=1`、`PAY_LABEL_ORG=1`、`PAY_FIELDS_KEPT=1`、`PAY_LEGACY_NOT_CUSTOMER=1`、`PAY_CONTEXT_KEYS_KEPT=1`",
-      "negative": "删 `site_name` → `PAY_FIELDS_KEPT=0`；label 回退旧组合 → `PAY_LABEL_ORG=0`；legacy 仍写「顾客」→ `PAY_LEGACY_NOT_CUSTOMER=0`",
-      "negative_result": "`PAY_FIELDS_KEPT` 逐 context 检查三个键是否存在（缺一即 0）；`PAY_LABEL_ORG` 要求 label 等于 `org_name` 或以 ` · <org_name>` 结尾，回退到固定「商户名 · 网点名」时对 `org_name=海淀店` 不成立 → 0；`PAY_LEGACY_NOT_CUSTOMER` 直接断言 legacy 账户 `label != 顾客` 且 `rank == 0`，保留旧分支（`org_id` 空即写顾客）立刻 → 0。",
+      "negative": "删 `site_name` → `PAY_FIELDS_KEPT=0`；legacy 仍写「顾客」→ `PAY_LEGACY_NOT_CUSTOMER=0`",
+      "negative_result": "`PAY_FIELDS_KEPT` 逐 context 检查 `org_name`/`merchant_name`/`site_name` 三个键是否存在（缺一即 0）；`PAY_LABEL_ORG`（正向）要求 label 等于 `org_name` 或以 ` · <org_name>` 结尾，回退到固定「商户名 · 网点名」时对 `org_name=海淀店` 不成立 → 0；`PAY_LEGACY_NOT_CUSTOMER` 直接断言 legacy 账户 `label != 顾客` 且 `rank == 0`，保留旧分支（`org_id` 空即写顾客）立刻 → 0。",
       "pass": true
     },
     {
@@ -83,8 +83,8 @@
       "assert": "exit 0；首行 provenance；jsdom `render` + `fireEvent` + `screen` DOM 断言（单次 `vitest run` 三个用例文件）输出 `UI_ITEMS=4`、`UI_CUSTOMER_LAST=1`、`UI_CURRENT_BADGE=1`、`UI_CURRENT_BUTTON=1`、`UI_CURRENT_NOOP=1`、`UI_BADGE_TEXT=1`、`UI_BADGE_FALLBACK=1`、`UI_COMPARATOR_IDEMPOTENT=1`、`UI_REGRESSION=1`、`UI_CROSS_ACCOUNT_ORDER=1`、`UI_RANK_NULL_FALLBACK=1`、`UI_BIND_COPY=1`；末行 `RESULT: PASS`",
       "actual": "PASS：`account-select-3243`（4 用例）+ `account-select-2849`（回归）+ `bind-needs-merge`（合并成功态）一次 `vitest run` 全绿（VITEST_EXIT=0）。页面渲染 4 条登录点、顾客最后（UI_ITEMS=4 / UI_CUSTOMER_LAST=1）；当前登录点徽标与按钮「当前」各 1，点击不发 `/auth/wx-login-select`（UI_CURRENT_BADGE=1 / UI_CURRENT_BUTTON=1 / UI_CURRENT_NOOP=1）；徽标渲染服务端 `role_badges` （UI_BADGE_TEXT=1）且缺字段时回退 `identityRoleText`（UI_BADGE_FALLBACK=1）；比较器幂等（UI_COMPARATOR_IDEMPOTENT=1）；#2849 两条组织域登录点仍不合并（UI_REGRESSION=1）。Rev 3 新增：两账户平铺、账户块序与规范序相反时页面仍按全局规范序渲染 `卡丹萨 → 西铁营店 → 顾客`（UI_CROSS_ACCOUNT_ORDER=1）；`loginPointRank({rank:null,type:'customer'})===1`、`{rank:null,type:'org'}===0`、`rank` 缺省同类回退（UI_RANK_NULL_FALLBACK=1）；合并成功页含「切换登录点」且**不含**「切换身份」（UI_BIND_COPY=1）。",
       "expected": "`UI_ITEMS=4`、`UI_CUSTOMER_LAST=1`、`UI_CURRENT_BADGE=1`、`UI_CURRENT_BUTTON=1`、`UI_CURRENT_NOOP=1`、`UI_BADGE_TEXT=1`、`UI_BADGE_FALLBACK=1`、`UI_COMPARATOR_IDEMPOTENT=1`、`UI_REGRESSION=1`、`UI_CROSS_ACCOUNT_ORDER=1`、`UI_RANK_NULL_FALLBACK=1`、`UI_BIND_COPY=1`",
-      "negative": "去掉排序 → `UI_CUSTOMER_LAST=0`；去掉当前判定 → `UI_CURRENT_BADGE=0`；`Number(rank)` → `UI_RANK_NULL_FALLBACK=0`；页面按账户块渲染 → `UI_CROSS_ACCOUNT_ORDER=0`；`Bind.jsx` 保留旧文案 → `UI_BIND_COPY=0`",
-      "negative_result": "`UI_RANK_NULL_FALLBACK` 直接断言 `loginPointRank` 返回值：旧实现 `Number(null) === 0` 会把顾客判成组织档 → 0（观察项 1 的形态）。`UI_CROSS_ACCOUNT_ORDER` 断言渲染后的 label 序列恰为 `卡丹萨|西铁营店|顾客`，改回按 `accounts[]` 分块渲染时得到 `西铁营店` 在前 → 0。`UI_BIND_COPY` 同时要求含新文案且不含旧文案，只把旧断言删掉（不翻转）时页面文案仍是「切换身份」→ 0。`UI_CUSTOMER_LAST` / `UI_CURRENT_BADGE` 的负例形态见 R5 既有用例（去掉 `sortLoginPoints` 或 `isCurrentLoginPoint` 即判红）。",
+      "negative": "去掉排序 → `UI_CUSTOMER_LAST=0`；去掉当前判定 → `UI_CURRENT_BADGE=0`；`Number(rank)` → `UI_RANK_NULL_FALLBACK=0`；`Bind.jsx` 保留旧文案 → `UI_BIND_COPY=0`",
+      "negative_result": "`UI_RANK_NULL_FALLBACK` 直接断言 `loginPointRank` 返回值：旧实现 `Number(null) === 0` 会把顾客判成组织档 → 0（观察项 1 的形态）。`UI_BIND_COPY` 同时要求含新文案且不含旧文案，只把旧断言删掉（不翻转）时页面文案仍是旧入口名 → 0。`UI_CROSS_ACCOUNT_ORDER`（正向）断言渲染后 label 序列恰为 `卡丹萨|西铁营店|顾客`，改回按 `accounts[]` 分块渲染时 `西铁营店` 在前 → 0。`UI_CUSTOMER_LAST` / `UI_CURRENT_BADGE` 的负例形态见 R5 既有用例（去掉 `sortLoginPoints` 或 `isCurrentLoginPoint` 即判红）。",
       "pass": true
     },
     {
@@ -98,7 +98,7 @@
       "actual": "PASS：4 个改动文件（`AccountSelect.jsx`、`accountSelect.mjs`、`Profile.jsx`、`bind/Bind.jsx`）一次 `eslint -f json` 运行，退出码 0，`no-undef` 计数 0（LINT_EXIT=0 / LINT_NO_UNDEF=0 / LINT_FILE_COUNT=4）。Rev 3 把 `Bind.jsx`（合并成功页文案）纳入本行。",
       "expected": "`LINT_EXIT=0`、`LINT_NO_UNDEF=0`、`LINT_FILE_COUNT=4`",
       "negative": "漏 import `storage` → `LINT_NO_UNDEF` 非 0；只 lint 3 个文件 → `LINT_FILE_COUNT=3`",
-      "negative_result": "`Bind.jsx` 不 import `storage`（或把 `storage` 误写成未定义标识符）时 `no-undef` 计数 > 0；文件清单由脚本内数组决定，删掉一项即 `LINT_FILE_COUNT=3`（断言写死 4）。",
+      "negative_result": "`frontend-mobile/src/pages-weapp/bind/Bind.jsx` 不 import `storage`（或把 `storage` 误写成未定义标识符）时 `no-undef` 计数 > 0；文件清单由脚本内数组决定，删掉一项即 `LINT_FILE_COUNT=3`（断言写死 4）。",
       "pass": true
     },
     {

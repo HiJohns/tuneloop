@@ -1,16 +1,30 @@
 {
   "issue": 3243,
-  "overall": "PASS",
-  "plan": "docs/evidence/3243/plan.md",
-  "plan_sha256": "d2dfeacc43fc8256a3a1cd3b7118f69bd74456fd9c23fe2d8262f284d227104b",
-  "config_sha": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
+  "overall": "FAIL",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3243/tmp/pre-ready-3243.gg2dPX/plan.md",
+  "plan_sha256": "06ad11cd17252ba9c030214bff724c9d6def182078ced0e7b4df008bbaddc38f",
+  "config_sha": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
   "provenance": {
-    "build": "1.0.97aa571b7fdb",
-    "commit": "97aa571b7fdb826f6fbb61be4b25afd2514e22e8",
+    "build": "1.0.a3f34deaacf4",
+    "commit": "a3f34deaacf4ef75599ad9638a3e52e133df8d3c",
     "dirty": false
   },
+  "decision": {
+    "status": "N/A",
+    "decision_status": null,
+    "formal": null,
+    "accepted_by": null,
+    "level": null,
+    "scope": null,
+    "selector_revision": null,
+    "runner_revision": null,
+    "evidence_id": null,
+    "assurance": null,
+    "combination_assurance": null,
+    "override_sha256": null
+  },
   "summary": "tmp/work-summary-3243.md",
-  "timestamp": "20261213-045252",
+  "timestamp": "20261213-211217",
   "checks": [
     {
       "id": "P1",
@@ -24,8 +38,8 @@
     },
     {
       "id": "P3",
-      "status": "PASS",
-      "detail": "all referenced evidence paths exist and are durable"
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx:206 render-report.sh"
     },
     {
       "id": "P4",
@@ -45,7 +59,7 @@
     {
       "id": "P18",
       "status": "WARN",
-      "detail": "tooling_commit missing (legacy bundle); config_sha=90a2e3e6e1dbbefd0ea5310e966d224d204675a9"
+      "detail": "tooling_commit missing (legacy bundle); config_sha=1fed6fe3ac63fd891e8a4b0ec251b05425361c53"
     },
     {
       "id": "P15",
@@ -65,7 +79,7 @@
     {
       "id": "P19",
       "status": "PASS",
-      "detail": "claim-time base 8c7be4c is an ancestor of HEAD"
+      "detail": "claim-time base b60cc6c is an ancestor of HEAD"
     },
     {
       "id": "P20",
@@ -83,9 +97,14 @@
       "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
     },
     {
+      "id": "P23",
+      "status": "N/A",
+      "detail": "no verification request (legacy evidence)"
+    },
+    {
       "id": "P5",
-      "status": "PASS",
-      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=run command-source=gate.sh scope_head=none scope_baseline=none level=none"
+      "status": "FAIL",
+      "detail": "working tree is dirty or has untracked files (only tmp/ and --allow-file are allowed):  docs/evidence/3243/evidence.json docs/evidence/3243/pre-ready-3243.json"
     },
     {
       "id": "P6",
