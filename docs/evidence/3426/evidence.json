@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "issue": 3426,
+  "build": "1.0.d452a848",
+  "commit": "d452a848347ed21378ee788bf37a5a830d1475e5",
+  "dirty": false,
+  "plan_sha256": "09a73fa16d138309a9857bc9a54e912b68072d3da0a79d1fc4efe8b61312a341",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3426.sh r1 > docs/evidence/3426/R1-patrol-clean.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3426/R1-patrol-clean.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；`R1_RUNNER_EXIT=0`；`R1_ORDER=patrol,reconcile`；`R1_PATROL=OK`；`R1_ILLEGAL=0`；`R1_TECH=0`；`R1_PATROL_ARGS_EXPECT_NONE=1`；`R1_PATROL_ARGS_HAS_APPLY=0`；`R1_GH_CALLS=0`；`R1_ARCHIVE_PATROL_OK=1`",
+      "actual": "R1_RUNNER_EXIT=0 R1_ORDER=patrol,reconcile R1_PATROL=OK R1_ILLEGAL=0 R1_TECH=0 R1_PATROL_RC=0 R1_PATROL_ARGS_EXPECT_NONE=1 R1_PATROL_ARGS_HAS_APPLY=0 R1_GH_CALLS=0 R1_ARCHIVE_PATROL_OK=1 TEST_EXIT=0",
+      "expected": "巡检 clean 时 PATROL=OK + 两计数 0，且巡检先于对账执行（只读、永不带 --apply）",
+      "negative": "删除巡检调用或把它挪到对账之后 → 顺序断言与 PATROL 取值同时失配",
+      "negative_result": "红证明成立：注释掉运行器里的 `bash \"$PATROL_BIN\" --expect-none` 调用后复跑 r1 → R1_ORDER=MISMATCH(expected=patrol,reconcile actual=)、R1_PATROL=MISMATCH(expected=OK actual=ERROR)、TEST_EXIT=1。恢复后复跑 r1 绿。",
+      "provenance": "# build=1.0.d452a848 # commit=d452a848347ed21378ee788bf37a5a830d1475e5 # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3426.sh r2 > docs/evidence/3426/R2-patrol-violation.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3426/R2-patrol-violation.txt"
+      ],
+      "assert": "exit 0；`R2_RUNNER_EXIT=0`；`R2_ORDER=patrol,reconcile`；`R2_PATROL=FAIL`；`R2_ILLEGAL=5`；`R2_TECH=1`；`R2_BODY_ILLEGAL=1`；`R2_BODY_TECH=1`；`R2_MARKER_WRITTEN=1`；`R2_SECOND_ISSUE_SOURCE=local-marker`；`R2_SECOND_CREATE=0`；`R2_ALERT_FAIL_EXIT=2`；`R2_ALERT_FAIL_FLAG=1`；`R2_DRY_GH_CALLS=0`",
+      "actual": "R2_RUNNER_EXIT=0 R2_ORDER=patrol,reconcile R2_PATROL=FAIL R2_ILLEGAL=5 R2_TECH=1 R2_ALERT_BODY_PRESENT=1 R2_BODY_ILLEGAL=1 R2_BODY_TECH=1 R2_BODY_PATROL_FAIL=1 R2_ALERT_TITLE_OK=1 R2_MARKER_WRITTEN=1 R2_ARCHIVE_TOKENS=1 R2_SECOND_EXIT=0 R2_SECOND_ISSUE_SOURCE=local-marker R2_SECOND_CREATE=0 R2_ALERT_FAIL_EXIT=2 R2_ALERT_FAIL_FLAG=1 R2_ALERT_FAIL_NO_PASS=0 R2_ALERT_FAIL_ARCHIVED=1 R2_DRY_EXIT=0 R2_DRY_ORDER=patrol,reconcile R2_DRY_GH_CALLS=0 R2_DRY_FILES=0 R2_DRY_ACTION=1 R2_DRY_NO_ARCHIVE=1 TEST_EXIT=0",
+      "expected": "非法行时告警正文逐字含两 token 实际取值（各恰一处）；FAIL 仍继续对账；同日只建一单；建单失败 → 非零退出且归档已写；dry-run 零 gh 调用零写入",
+      "negative": "正文只写「巡检失败」不带计数 → `R2_BODY_ILLEGAL`/`R2_BODY_TECH` 变 0；FAIL 中止对账 → 顺序断言不含 reconcile",
+      "negative_result": "红证明成立：从告警正文移除 `ILLEGAL_RELATION_ROLES=` / `TECH_MEMBER_RELATIONS=` 两行后复跑 r2 → R2_BODY_ILLEGAL=MISMATCH(expected=1 actual=0)、R2_BODY_TECH=MISMATCH(expected=1 actual=0)、TEST_EXIT=1。恢复后复跑 r2 绿。",
+      "provenance": "# build=1.0.d452a848 # commit=d452a848347ed21378ee788bf37a5a830d1475e5 # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3426.sh r3 > docs/evidence/3426/R3-patrol-connect-fail.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3426/R3-patrol-connect-fail.txt"
+      ],
+      "assert": "夹具内部断言：`R3_RUNNER_EXIT=2`；`R3_PATROL=ERROR`；`R3_RECONCILE_SKIPPED=1`；`R3_ILLEGAL=unknown`；`R3_BODY_HAS_ERROR=1`；`R3_BODY_HAS_RC=1`；`R3_NO_PASS=0`；`R3_MISSING_TOKEN_EXIT=2`",
+      "actual": "R3_RUNNER_EXIT=2 R3_PATROL=ERROR R3_PATROL_RC=2 R3_DIFFS_UNKNOWN=unknown R3_RECONCILE_SKIPPED=1 R3_ILLEGAL=unknown R3_TECH=unknown R3_BODY_PRESENT=1 R3_BODY_HAS_ERROR=1 R3_BODY_HAS_RC=1 R3_BODY_HAS_RAW=1 R3_NO_PASS=0 R3_MISSING_TOKEN_EXIT=2 R3_MISSING_TOKEN_PATROL=ERROR R3_MISSING_TOKEN_UNKNOWN=unknown R3_MISSING_TOKEN_SKIPPED=1 TEST_EXIT=0",
+      "expected": "巡检 exit 2 / token 缺失显式告警并非零退出；不执行对账；计数记 unknown，不打印 RESULT: PASS",
+      "negative": "把 exit 2 当通过放行（继续对账并 RESULT: PASS）→ 退出码与顺序断言同时失配",
+      "negative_result": "红证明成立：删除运行器的 PATROL=ERROR 分支（等于把 rc=2 放行）后复跑 r3 → R3_RUNNER_EXIT=MISMATCH(expected=2 actual=0)、R3_RECONCILE_SKIPPED=MISMATCH(expected=1 actual=0)、R3_BODY_HAS_ERROR 非 1、R3_MISSING_TOKEN_EXIT=0、TEST_EXIT=1。恢复后复跑 r3 绿。",
+      "provenance": "# build=1.0.d452a848 # commit=d452a848347ed21378ee788bf37a5a830d1475e5 # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3426.sh r4 > docs/evidence/3426/R4-patrol-skip.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3426/R4-patrol-skip.txt"
+      ],
+      "assert": "exit 0；`R4_RUNNER_EXIT=0`；`R4_PATROL=SKIPPED`；`R4_SKIP_REASON=iam_env_missing`；`R4_ILLEGAL=unknown`；`R4_TECH=unknown`；`R4_ORDER=reconcile`；`R4_GH_CALLS=0`；`R4_NOT_ZERO=1`",
+      "actual": "R4_RUNNER_EXIT=0 R4_PATROL=SKIPPED R4_SKIP_REASON=iam_env_missing R4_ILLEGAL=unknown R4_TECH=unknown R4_ORDER=reconcile R4_GH_CALLS=0 R4_NOT_ZERO=1 TEST_EXIT=0",
+      "expected": "IAM 连接前置未声明时显式跳过（计数 unknown，不是 0）且不产生告警调用，既有夹具语义不变",
+      "negative": "跳过态写成 0（冒充「巡检干净」）→ `R4_ILLEGAL`/`R4_TECH` 变 0、`R4_NOT_ZERO` 变 0",
+      "negative_result": "红证明成立：在 SKIPPED 分支把两个计数强制置 0 后复跑 r4 → R4_ILLEGAL=MISMATCH(expected=unknown actual=0)、R4_TECH=MISMATCH(expected=unknown actual=0)、R4_NOT_ZERO=MISMATCH(expected=1 actual=0)、TEST_EXIT=1。恢复后复跑 r4 绿。",
+      "provenance": "# build=1.0.d452a848 # commit=d452a848347ed21378ee788bf37a5a830d1475e5 # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3426.sh r5 > docs/evidence/3426/R5-regression.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3426/R5-regression.txt"
+      ],
+      "assert": "exit 0；`R5_HARNESS_2625_UNCHANGED=1`；`R5_2625_R1_EXIT=0`；`R5_2625_R2_EXIT=0`；`R5_2631_H1_EXIT=0`；`R5_3263_R1_EXIT=0`",
+      "actual": "R5_BASE_REF=origin/main R5_HARNESS_2625_UNCHANGED=1 R5_2625_R1_EXIT=0 R5_2625_R2_EXIT=0 R5_2631_H1_EXIT=0 R5_3263_R1_EXIT=0 TEST_EXIT=0",
+      "expected": "冻结夹具逐字未改，且既有 2625 r1/r2、2631 h1、3263 r1 复跑全绿",
+      "negative": "改动 2625 夹具或运行器回归破坏既有分支 → UNCHANGED 变 0 / 对应 *_EXIT 非 0",
+      "negative_result": "红证明成立（整单级别）：在上一轮 r1 红证明中把巡检调用删除后，既有夹具与顺序同批失配；本行以 `git diff --quiet <anchor> -- ..._2625.sh` 固化为可机判定的「未改动」，锚点写入产物（本机 `origin/issue-2625` 未被 fetch 时回退 `origin/main`，两者该文件内容一致，R5_BASE_REF 记录实际锚点）。",
+      "provenance": "# build=1.0.d452a848 # commit=d452a848347ed21378ee788bf37a5a830d1475e5 # dirty=false",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/tests/test_reconcile_user_cache_cron_3426.sh r6 > docs/evidence/3426/R6-docs.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3426/R6-docs.txt"
+      ],
+      "assert": "exit 0；`R6_DOC_PATROL_WIRING=1`；`R6_DOC_BRANCH_ROWS=4`；`R6_DOC_TOKENS=1`；`R6_DOC_MARKER=1`；`R6_DOC_ENV_KNOB=1`；`R6_DOC_3263_STRINGS_KEPT=1`",
+      "actual": "R6_DOC_PATROL_WIRING=1 R6_DOC_BRANCH_STATES=4 R6_DOC_BRANCH_ROWS=4 R6_DOC_TOKENS=1 R6_DOC_MARKER=1 R6_DOC_ENV_KNOB=1 R6_DOC_3263_STRINGS_KEPT=1 TEST_EXIT=0",
+      "expected": "文档覆盖先巡检接线、四态分支、四 token、patrol marker、PATROL_BIN，且未删除 #3263 断言的既有字符串",
+      "negative": "分支表只写一行或漏 token → `R6_DOC_BRANCH_ROWS`/`R6_DOC_TOKENS` 变 0",
+      "negative_result": "静态断言；四态逐行匹配 `| \\`OK\\` |` 等表行（R6_DOC_BRANCH_STATES=4），任一行缺失即降为 3 并判红；`调度报表已并入`/`PLATFORM_ADMIN_MISSING`/`沿用**同一个 token 集**` 三个 #3263 断言字符串保持存在。",
+      "provenance": "# build=1.0.d452a848 # commit=d452a848347ed21378ee788bf37a5a830d1475e5 # dirty=false",
+      "pass": true
+    }
+  ]
+}
