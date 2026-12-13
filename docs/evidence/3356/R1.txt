@@ -1,0 +1,19 @@
+# build=1.0.5f53847e70e2 # commit=5f53847e70e2b1ad66279e28024367719a6bac4c # dirty=false
+# hermetic fake IAM 夹具（go build ./... rc=0；go test ./handlers/testfixtures -run '^TestFakeIAMFixture3356$' rc=0）
+# 断言：6 个端点全部命中真实客户端调用；未知端点必须 404 且进入 Unhandled()（负例）
+GO_BUILD_OK=1
+FAKE_IAM_TOKEN_OK=1
+FAKE_IAM_ENDPOINTS_HIT=6
+FAKE_IAM_UNKNOWN_HTTP=404
+FAKE_IAM_UNHANDLED=0
+TESTS_EXECUTED=1
+TESTS_PASSED=1
+TESTS_SKIPPED=0
+ZERO_CASE_GUARD=PASS
+GUARD_LOG_MODE=verbose
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

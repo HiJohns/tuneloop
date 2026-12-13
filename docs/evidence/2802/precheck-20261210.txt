@@ -1,0 +1,12 @@
+# #2802 遗留账号「武测试」预检（2026-12-10，预生产）
+## 本地库（tuneloop_pre_snapshot）
+select ... where name like '%武测试%' -> 0 rows
+site_members join users where name like '%武测试%' -> 0 rows
+## IAM 库（beaconiam_pre_snapshot）
+select ... where username/name like '%武%' or email like '%wucs%' -> 0 rows
+## 结论
+目标账号（IAM pending + 排队 bind + 本地 site_members）在当前快照已不存在；无需清理。
+## 创建流程复验（本批 #3251 顺带执行）
+POST /api/sites/96c2ec80…/members new_users（phone 13900003220）
+-> HTTP 201/20100，initial_passwords 返回，无告警
+DELETE /api/sites/…/members/<id> -> 200；账号注销 200/20000 + IAM purge

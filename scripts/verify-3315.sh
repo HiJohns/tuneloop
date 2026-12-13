@@ -67,7 +67,8 @@ judge_dir() { # dir -> violations (0 = clean)
   local d="$1" n=0
   n=$((n + $(count_nonunit_parallelism "$d")))
   # batch-gate 的默认命令必须委托 gate.sh（不得自带全量字面量）
-  if ! grep -qxF "CMD='bash scripts/gate.sh'" "$d/batch-gate.sh" 2>/dev/null; then
+  # #3345: 委托必须带 `--stream`，否则消费方拿不到失败行（--baseline 假绿）。
+  if ! grep -qxF "CMD='bash scripts/gate.sh --stream'" "$d/batch-gate.sh" 2>/dev/null; then
     n=$((n + 1))
   fi
   # gate.sh 默认并行度必须是 1
@@ -109,9 +110,10 @@ row_r1() {
   local dry_cmd delegates dry_gate
   dry_cmd="$(bash "$BATCH" --dry-run 2>&1 | sed -n 's/^COMMAND=//p' | head -1)"
   delegates=0
-  [ "$dry_cmd" = "bash scripts/gate.sh" ] && delegates=1
+  # #3345: 委托目标带 --stream（失败行必须能被本脚本自身捕获）。
+  [ "$dry_cmd" = "bash scripts/gate.sh --stream" ] && delegates=1
   dry_gate=0
-  grep -qxF "CMD='bash scripts/gate.sh'" "$BATCH" 2>/dev/null && dry_gate=1
+  grep -qxF "CMD='bash scripts/gate.sh --stream'" "$BATCH" 2>/dev/null && dry_gate=1
 
   # 既有 runner 的串行口径（4 个全部 -p 1 才算 4）
   local f c=0

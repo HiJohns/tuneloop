@@ -6,9 +6,9 @@
 ## 初始化顺序
 
 1. `TestMain` 解析 run 库名（`TUNELOOP_TEST_DB` 或按节点隔离的 `tuneloop_test_<node>_<hash>`）。
-2. `EnsureTemplate` 确保共享模板 `tuneloop_test_template` 存在且未过期；缺失/过期时在 `pg_advisory_lock` 下重建，顺序与生产 fresh-install 同构：
+2. `PrepareRunDatabase`（#3340）在同一条 maintenance 连接 + 同一把 `pg_advisory_lock` 内确保共享模板 `tuneloop_test_template` 存在且未过期，并紧接着克隆 run 库；模板缺失/过期时按生产 fresh-install 同构顺序重建：
    **`CREATE DATABASE` → 迁移链重放（幂等化 shim，#2342）→ AutoMigrate（仅缺表）→ PostAutoMigrate（iam_sub / 纯 SQL 表）→ seed（system default pricing template）→ 写 meta 戳**。
-3. `CREATE DATABASE <run> TEMPLATE tuneloop_test_template` 秒级克隆。
+3. `CREATE DATABASE <run> TEMPLATE tuneloop_test_template` 秒级克隆（同一锁段内完成，多个 worker 串行 ensure+clone）。
 4. `database.InitDB(run)` → `AssertCentsSchema`（金额列必须 bigint）→ `m.Run()`。
 
 ## per-test 重置（#3339）
@@ -72,6 +72,81 @@ meta 戳（`_test_template_meta`）= 模型清单 hash + seed 指纹 + **迁移�
 - 调试时设置 `KEEP_TEST_DB=1` 可保留 run 库。
 - 强制重建模板：`FORCE_TEMPLATE_REBUILD=1 go test ./handlers/ ...`（会先删模板）。
 
+## 按 worker 隔离（#3340）
+
+### 并发模型：worker = 测试进程
+
+`scripts/gate.sh` 的 `GATE_HANDLERS_SHARDS` 决定 `handlers` 包的分片进程数。**并发单位是测试进程**，进程内仍串行（不引入 `t.Parallel`，见下）。
+
+| 概念 | 定义 |
+|---|---|
+| N（请求分片数） | `GATE_HANDLERS_SHARDS`；缺省用 `scripts/gate.sh` 的内置默认值 |
+| 有效分片数 N_eff | `N_eff = min(N, nproc, MemAvailable / GATE_SHARD_MIN_MEM_MB)`；`GATE_SHARD_MIN_MEM_MB` 由 R1 实测峰值派生（见「每 worker 内存下限的派生」） |
+| M（进程内并行度） | 1（Go 默认，不设置 `-parallel`） |
+| 实际并发测试进程 | N_eff（handlers）+ `GATE_GO_PARALLEL`（非 handlers 包，默认 1） |
+
+`N_eff < N` 时 gate 打印 `WARN:HANDLERS_SHARDS_CLAMPED requested=<n> effective=<n> mem_available_mb=<n> nproc=<n>`（fail-safe，不静默降级）；`N_eff < 1` 时取 1。`GATE_HANDLERS_SHARDS=1` 是**一键回退**：命令字符串与 #3315 的串行命令逐字相同，并显式 `unset TUNELOOP_TEST_WORKER`。
+
+非 handlers 包在**全部分片结束之后**串行执行（`GATE_GO_PARALLEL`）：`services` / `database` 的 scratch 用例与 worker 0 共用 base 库，而 worker 0 在 `TestMain` 结束时执行 `DROP DATABASE … WITH (FORCE)`，并发会切断对方连接并产生 `SQLSTATE 57P01`（该 token 是绝对判红项）。
+
+### 库/schema 命名与清理
+
+- worker 0：沿用原 run 库名（`TUNELOOP_TEST_DB` 或按节点隔离的 `tuneloop_test_<node>_<hash>`），**串行路径逐字不变**。
+- worker k>0：`<base>_w<k>`（仍匹配 `^tuneloop_test(_[a-z0-9_]+)?$` 白名单）。
+- `TUNELOOP_TEST_WORKER` 未设 / 空 / `0` → 无后缀；非整数、负数、`>63` → `FATAL`（不净化后使用）。
+- `TestMain` 起始打印 `TEST_DB_NAME=<name>` 与 `TEST_DB_WORKER=<k>`（机器可判定 token）。
+- 每个 worker 在 `TestMain` 结束时 `DROP DATABASE <run> WITH (FORCE)`；`KEEP_TEST_DB=1` 保留；被杀死的 worker 残留库由下一次克隆的 `DROP IF EXISTS` 自愈。
+
+### 模板复用与克隆锁
+
+所有 worker 共用模板 `tuneloop_test_template`。`TestMain` 改为调用 `testfixtures.PrepareRunDatabase`：在**同一条 maintenance 连接 + 同一把 `pg_advisory_lock(7341001)`** 内完成「确保模板 → 克隆 run 库」。
+
+此前 `EnsureTemplate` 与 `CloneTemplate` 是两次独立调用且只有前者加锁；`templateUpToDate` 会打开一条模板库连接，与其他 worker 的 `CREATE DATABASE … TEMPLATE` 交错时会报 `source database "tuneloop_test_template" is being accessed by other users`。合并后 ensure（含 meta 查询）与 clone 串行完成，锁外不再有模板库会话；`EnsureTemplate` / `CloneTemplate` 作为等价包装保留。
+
+### 为什么是「进程 worker」而不是 `t.Parallel`（评估结论）
+
+| 障碍 | 事实（可复现） | 影响 |
+|---|---|---|
+| DB 句柄是进程级全局单例 | `backend/database/db.go` 的 `SetDB`/`GetDB` 直读 `var dbInstance *gorm.DB`；handlers 侧 800+ 处 `database.GetDB()` | 并行用例各自 `SetDB` 会互相踩；要安全必须把 DB 解析改成按 goroutine/上下文路由，触及全部生产调用点 |
+| 每个用例整库清表 | `testfixtures.SetupTestDB` / `ResetTestDB` 对 `public` 全表 `TRUNCATE`（600+ 调用点） | 即使每 worker 一个库，进程内并行仍共享同一库 → 必须逐用例分级「可并行/需独占」 |
+| 个别用例改进程级 cwd | `handlers/migrate_banner_webp_test.go` 的 `os.Chdir(t.TempDir())` | 进程内并行互相踩 cwd；进程隔离天然无此问题 |
+| 收益上限 | 2 vCPU；handlers 单包 800s | 进程分片与 `t.Parallel` 的理论上限相同（≈2×），且进程分片避免同进程 GC/全局锁竞争 |
+
+结论：本文件描述的隔离模型覆盖 Issue 允许的「每 worker 一个 clone 库」形态；`t.Parallel` 需要先把 `database.GetDB()` 改成上下文路由，属独立 Issue。
+
+### 证据形态与下游解析契约
+
+分片进程使用 `-v` **纯文本**（**不是** `-json`），每个分片仍输出自己的 `ok|FAIL tuneloop-backend/handlers <sec>s` 汇总行与 `--- FAIL:` / `panic:` 行；gate 按分片序号串接进 `--log`（`--stream` 时同样串接 stdout）。因此：
+
+- `scripts/gate.sh` 的 `SLOWEST_PKG` / `BUDGET_OK` 预算解析不改变语义；
+- `scripts/batch-gate.sh` 的 `^FAIL <pkg>` / `^--- FAIL:` / `^panic:` 失败与 flaky 统计不改变语义。
+
+改成 `-json` 会让上述解析静默失效（需要同时改下游解析，属另一单）。
+
+### 失败集合差分口径（#3340）
+
+本节点的 handlers 用例存在**环境性恒红**（9 条需要本地 IAM，见 `IAM_GAP_ISSUE: HiJohns/tuneloop#3356`），因此「绝对零失败」不是可执行判据；Issue 目标 2 的原文就是「失败集合与非并行基线一致」。实现口径：
+
+- `failset` = 日志中顶级 `^--- FAIL: <Name>` 的名字集合（缩进子测试不计入）；
+- `handler failset` = `failset ∩ handlers 静态用例名`（排除 `middleware` 等非 handlers 包的偶发失败）；
+- `SHARDED_FAILDIFF` = 同 commit 的串行 handler failset 与分片 handler failset 的 `comm -3` 行数，双向都必须为空；
+- `ROUND2_FAILDIFF` = 第 1 轮与第 2 轮分片 handler failset 的差分行数。
+
+失败集合落盘在 `docs/evidence/3340/raw/`（`serial-fails.txt` / `serial-handlers-fails.txt` / `r2-fails.txt` / `r3-fails.txt`），review 可直接复算差分。串行侧「新增失败」由 pre-ready P5（HEAD 失败集 ⊆ `--baseline` 失败集）独立拦截，本模型**不引入任何失败白名单**。环境自愈（IAM 就绪）后串行 failset 自然收缩为 0，`SHARDED_FAILDIFF` 仍为 0，无需改计划。
+
+### 每 worker 内存下限的派生（#3340）
+
+`GATE_SHARD_MIN_MEM_MB` 的默认值不再固定为 1200，而由 R1 实测峰值派生：
+
+- 测量：先预热编译（`go build ./...` + `go test -run '^$' ./...`），再用 `/usr/bin/time -v` 包裹串行全量 gate，取 `Maximum resident set size (kbytes)` → `SERIAL_PEAK_RSS_MB`（进程树中单进程峰值）。分片路径本身也是先 build 再跑分片，预热可避免把冷缓存的链接器峰值（~1.4GB）当成 worker 峰值；
+- 派生：`GATE_SHARD_MIN_MEM_MB = max(300, ceil(SERIAL_PEAK_RSS_MB × 1.25 / 50) × 50)`；
+- 准入：分片轮次等待 `MemAvailable ≥ N × GATE_SHARD_MIN_MEM_MB`（每 15s 轮询，上限 `GATE_SHARD_MEM_WAIT_SEC`=900s），超时仍不足则**继续运行**并记录 `MEM_AVAILABLE_MB`，**不降级为 1 分片充数**；
+- 正确性不依赖该启发式：内存压力会表现为 `SQLSTATE 57P01` / `panic` / 新失败 / 克隆错误，这些是绝对判红项。
+
+### gate-wave 单包预算评估（#3340）
+
+波次侧 `scripts/gate-wave.sh` 的单包预算仍是固定常量（`GATE_WAVE_P4_TIMEOUT` 默认 600s），与仓库实测运行时无耦合；本单只做评估与上游 Issue，建议波次改为消费 `scripts/gate.sh` 的预算来源（`GATE_TIMEOUT`）。评估与数字见 `docs/ops/gate-wave-budget.md` 的「预算与运行时解耦评估（#3340）」；上游跟踪：`HiJohns/opencode#455`。
+
 ## 排障
 
 | 现象 | 处理 |
@@ -83,7 +158,7 @@ meta 戳（`_test_template_meta`）= 模型清单 hash + seed 指纹 + **迁移�
 | 迁移文件改动后仍复用旧模板 | 理论上不会：`migrations_hash` 基于幂等化后的内容参与判定；若怀疑，`FORCE_TEMPLATE_REBUILD=1` |
 | 多节点同时首建 | `pg_advisory_lock(7341001)` 串行，第二节点等待后复用 |
 | `go: could not import ... no such file`（GOCACHE 损坏，多 agent 并发构建） | `go clean -cache` 或使用独立 `GOCACHE=<repo>/tmp/gocache` |
-| 套件很慢 | 本地 overlayfs 下 TRUNCATE 慢；模板克隆已避免全量重建；分片方案暂缓（#2341 Out of Scope） |
+| 套件很慢 | 本地 overlayfs 下 TRUNCATE 慢；模板克隆已避免全量重建；要数量级收益用「按 worker 隔离（#3340）」的 `GATE_HANDLERS_SHARDS`（每个分片一个 clone 库） |
 
 ## 相关
 

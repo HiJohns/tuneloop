@@ -207,6 +207,9 @@ func TestSiteMemberRolesExpr_Normalization_2475(t *testing.T) {
 // R4：既有 `PUT /api/sites/:id/members/:uid` 多角色路径行为不变。
 func TestUpdateMemberRole_MultiRoleKept_2475(t *testing.T) {
 	db := testfixtures.SetupTestDB(t)
+	// #3356：该用例漏装自己的 IAM stub（#2462 契约的角色写入走 IAM），
+	// 无 ambient IAM 的节点上恒 502；与同文件其它用例共用 fakeIAMRoles2475。
+	fakeIAMRoles2475(t)
 	userID, siteID, tenantID := seedStaffRoles2475(t, db, "site_member", "")
 	// 多角色全集：主角色 site_member + site_admin（#2849：网点域不再允许 repair_technician，
 	// 多角色回读语义改用仍合法的第二角色验证）。
