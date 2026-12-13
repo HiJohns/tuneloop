@@ -1,0 +1,46 @@
+# build=1.0.1485b1c5e7c2 # commit=1485b1c5e7c28946f43226c0f6db5d3ab23afd01 # dirty=false
+--- eslint (tail) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-4b42e8f8 at_ms=1797170375551 wait_ms=22023
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-4b42e8f8 wait_ms=22023
+
+/home/coder/worktrees/tuneloop/wt-3371/frontend-mobile/src/pages-weapp/Checkout.jsx
+  1331:96  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  1332:79  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+  1337:10  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+
+✖ 3 problems (0 errors, 3 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797170379725 hold_ms=4174
+--- 既有 checkout 用例 (tail) ---
+    at div
+    at div
+    at BatchCheckout (/home/coder/worktrees/tuneloop/wt-3371/frontend-mobile/src/pages-weapp/Checkout.jsx:1617:26)
+    at Checkout
+    at RenderedRoute (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/coder/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+ ✓ scripts/page-smoke/checkout-batch-total-2436.test.jsx (3 tests) 1715ms
+   ✓ BatchCheckout 合计标签 (#2436 Rev.4) > R3b: H5 无 id + 购物车非空 → 渲染「应付合计」，且无 TOTAL PAYABLE 995ms
+   ✓ BatchCheckout 合计标签 (#2436 Rev.4) > R3b: weapp 无 id + 购物车非空 → 渲染「应付合计」 405ms
+   ✓ BatchCheckout 合计标签 (#2436 Rev.4) > R3b 负例：空购物车 → 渲染「购物车为空」，不出现「应付合计」 309ms
+
+ Test Files  6 passed (6)
+      Tests  26 passed (26)
+   Start at  14:04:29
+   Duration  22.17s (transform 1.67s, setup 219ms, collect 3.84s, tests 8.27s, environment 5.80s, prepare 1.36s)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797170692586 hold_ms=24796
+ESLINT_EXIT=0
+ESLINT_NOUNDEF=0
+CHECKOUT_REGRESSION_FILES=6
+CHECKOUT_REGRESSION_EXIT=0
+CHECKOUT_REGRESSION_UNCHANGED=1
+H5_COPY_UNTOUCHED=1
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

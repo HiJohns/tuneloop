@@ -1,0 +1,15 @@
+docs/cases/h5-weapp-differences.md
+docs/evidence/3371/R1-batch-clearance.txt
+docs/evidence/3371/R2-single-clearance.txt
+docs/evidence/3371/R3-lint-regression.txt
+docs/evidence/3371/R4-docs.txt
+docs/evidence/3371/changed-files.txt
+docs/evidence/3371/evidence.json
+docs/evidence/3371/plan.md
+docs/evidence/3371/pre-ready-3371.json
+docs/evidence/3371/work-summary.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/checkout-bottom-bar-3371.test.jsx
+frontend-mobile/src/pages-weapp/Checkout.jsx
+frontend-mobile/src/utils/scrollLayout.js
+scripts/verify-3371.sh
