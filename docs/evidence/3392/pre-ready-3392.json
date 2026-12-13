@@ -1,6 +1,6 @@
 {
   "issue": 3392,
-  "overall": "FAIL",
+  "overall": "PASS",
   "plan": "docs/evidence/3392/plan.md",
   "plan_sha256": "7e2a67c1f7ee79330f0313cbf5643ceccc580174c15c1fd090106c10b4527a19",
   "config_sha": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3392.md",
-  "timestamp": "20261213-162838",
+  "timestamp": "20261213-165951",
   "checks": [
     {
       "id": "P1",
@@ -103,8 +103,8 @@
     },
     {
       "id": "P5",
-      "status": "FAIL",
-      "detail": "working tree is dirty or has untracked files (only tmp/ and --allow-file are allowed):  docs/evidence/3392/pre-ready-3392.json"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=run command-source=gate.sh scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
