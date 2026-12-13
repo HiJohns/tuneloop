@@ -5380,7 +5380,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 | type | string | 同请求 |
 | title | string | 中文标题 |
 | amount | int64(分) | 应付/应退金额（前端 /100 显示） |
-| wallet | object | 赠点信息（promo_points / max_gift_ratio / max_gift_amount，均为分） |
+| wallet | object | 赠点信息：`promo_points`（余额，分）、`max_gift_ratio`（抵扣比例）、`max_gift_amount`（本单可抵上限，分）。`max_gift_amount = floor(amount × max_gift_ratio × 100) / 100`，其中 `amount` = **本单实收**（租金 + 押金 + 订单实际收取的物流费；新单物流费为 0），`max_gift_ratio` 的解析与 §8.12 赠点上限**同源**（#3397）。 |
 | details | object | 明细（各字段分契约；rent 含 pricing_breakdown、refund 含 cash_refundable 等） |
 
 ### 8.11.2a 优惠码校验（预览，#2291）
@@ -6026,8 +6026,8 @@ JWT claims，不读该列）。
     ],
     "total_rent": 6800,
     "deposit": 2000,
-    "shipping_fee": 50,
-    "gift_points_max": 100,
+    "shipping_fee": 5000,
+    "gift_points_max": 44,
     "gift_points_used": 0,
     "cash_to_pay": 8800
   }
@@ -6036,11 +6036,14 @@ JWT claims，不读该列）。
 
 > **字段语义（#3222）**：`tiers[].discount_percent` 是该段**实际生效折扣百分比**（`round((1 − 该段折扣因子) × 100)`；无促销/优惠码时等于商户档位配置的 `discount_percent`），**不再恒为 0**。`tiers[].effective_rate` 与它同源（`基准日租 × (1 − discount_percent/100)`，四舍五入的近似值）。
 >
-> 赠点上限 = `min(用户赠点余额, 总支付额 × PointsPolicy.MaxPayRatio)`，其中 `gift_points_max` 返回元（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。现金 = 总支付额 − 赠点。
+> **赠点上限唯一算式（#3397 修订 #3222）**：`赠点上限 = min(用户赠点余额, 本单实收 × pay_ratio)`；先按**分**算出上限（`floor(本单实收分 × pay_ratio)`），再按 `floor(上限分 / 100)` 返回**元**（整数，向下取整，#2180）；其余金额字段（`total_rent`/`deposit`/`shipping_fee`/`cash_to_pay`）为分。
+>
+> - **本单实收** = `cash_to_pay` = `total_rent + deposit`（预计物流费不计入：新单 `shipping_fee` 仅披露，下单不收取，#1621/#3222）。`POST /api/pay/calculate` 的 `wallet.max_gift_amount`（分）以同一**本单实收**为基数、按同一 `pay_ratio` 计算，因此两处在「100 分 = 1 元」换算后逐值相等。
+> - **`pay_ratio` 唯一解析（两侧同源）**：`gift_policies` 按会员等级（等级行缺失回落 `level_id=0`）→ 旧 `points_policies`（`site` > `merchant` > `system`）→ 兜底 `0.3`。`pay_ratio = 0` 表示**禁止**赠点抵扣（上限为 0），不得解释为「不设上限」。
 >
 > **不变量（#3222 修订 #2414 D5）**：`cash_to_pay == total_rent + deposit`（**本单实收**，与 `POST /api/user/orders` 的 `amount` 同源）；`sum(tiers[].subtotal) == total_rent`。`tiers[].effective_rate` 为元/天（费率），`tiers[].subtotal` 为分。
 >
-> `shipping_fee` 是**预计**物流费，只披露、不计入 `cash_to_pay`（下单不收取，归还验收时结算，#1621）。`gift_points_max` 的基数仍为 `total_rent + deposit + shipping_fee`（赠点上限口径，与应付不同）。
+> `shipping_fee` 是**预计**物流费，只披露、不计入 `cash_to_pay`（下单不收取，归还验收时结算，#1621）。赠点上限的基数与 `cash_to_pay` 一致（#3397 修订 #3222 的旧口径）。
 
 ---
 

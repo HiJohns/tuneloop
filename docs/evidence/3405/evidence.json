@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "issue": 3405,
+  "build": "1.0.dcff2372aae8",
+  "commit": "dcff2372aae83099d6a6f59f7f3a53f11b511ef6",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3405.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3405/R1-repair-success-landing.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest run -t '^R1 ' + render( / fireEvent.click + useLocation 探针，断言点击后 pathname/order_id 与其它 type 对照及负例 P3405_LANDING_REPAIR_OK=1、P3405_LANDING_NOT_SUCCESS=1、P3405_LANDING_ORDER_ID_OK=1、P3405_OTHER_TYPE_SUCCESS=1、P3405_LANDING_RED_PROOF=1、P3405_R1_EXIT=0；末行 RESULT: PASS",
+      "actual": "P3405_LANDING_REPAIR_OK=1 P3405_LANDING_NOT_SUCCESS=1 P3405_LANDING_ORDER_ID_OK=1 P3405_OTHER_TYPE_SUCCESS=1 P3405_LANDING_RED_PROOF=1 P3405_R1_EXIT=0；repair_service 落点 /repair-service-detail?order_id=<uuid>，damage 落 /success",
+      "expected": "P3405_LANDING_REPAIR_OK=1、P3405_LANDING_NOT_SUCCESS=1、P3405_LANDING_ORDER_ID_OK=1、P3405_OTHER_TYPE_SUCCESS=1、P3405_LANDING_RED_PROOF=1、P3405_R1_EXIT=0",
+      "negative": "删除 repair_service 分支 → P3405_LANDING_REPAIR_OK/P3405_LANDING_NOT_SUCCESS 变 0；目标键写 id= → P3405_LANDING_ORDER_ID_OK 变 0；把 damage 也改跳维修详情 → P3405_OTHER_TYPE_SUCCESS 变 0",
+      "negative_result": "删除 repair_service 分支后实测落 /success（vitest 报 expected '/success' to be '/repair-service-detail'）；内置 LegacyLanding 修前形态负例落 /success → P3405_LANDING_RED_PROOF=1；恢复分支后 PASS",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3405.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3405/R2-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；grep -c 计数两份文档的新增口径 P3405_DOC_RS03_LANDING=1、P3405_DOC_PARITY_ROW=1、P3405_DOC_TARGET_REF=1；末行 RESULT: PASS",
+      "actual": "P3405_DOC_RS03_LANDING=1 P3405_DOC_PARITY_ROW=1 P3405_DOC_TARGET_REF=1",
+      "expected": "P3405_DOC_RS03_LANDING=1、P3405_DOC_PARITY_ROW=1、P3405_DOC_TARGET_REF=1",
+      "negative": "只改代码不改文档 → 三个 token 均变 0；§2.1 行不写目标页 → P3405_DOC_TARGET_REF 变 0",
+      "negative_result": "把两份文档回退到 HEAD^（无新增落点口径）后实测 P3405_DOC_RS03_LANDING=0 P3405_DOC_PARITY_ROW=0 P3405_DOC_TARGET_REF=0；恢复文档后 PASS（同轮还有 P3405_DOC_TARGET_REF 依赖 §2.1 行含 repair-service-detail）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3405.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3405/R3-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；两文件 ESLint 退出码与 no-undef 命中 P3405_ESLINT_EXIT=0、P3405_ESLINT_NO_UNDEF=0、P3405_ESLINT_FILES=2；末行 RESULT: PASS",
+      "actual": "P3405_ESLINT_EXIT=0 P3405_ESLINT_NO_UNDEF=0 P3405_ESLINT_FILES=2",
+      "expected": "P3405_ESLINT_EXIT=0、P3405_ESLINT_NO_UNDEF=0、P3405_ESLINT_FILES=2",
+      "negative": "漏 import → P3405_ESLINT_NO_UNDEF 非 0；只 lint 一文件 → P3405_ESLINT_FILES 变 1",
+      "negative_result": "在 Payment.jsx 追加未定义引用 notDefinedSymbol3405 后实测 P3405_ESLINT_EXIT=1 P3405_ESLINT_NO_UNDEF=1；移除后 PASS（FILES 由计划声明的 2 个存在文件计得）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3405.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3405/R4-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；npm run smoke 退出码 + 汇总通过文件数与失败计数 P3405_SMOKE_EXIT=0、P3405_SMOKE_PASSED_FILES_POSITIVE=1、P3405_SMOKE_FAILED_TOKENS=0；末行 RESULT: PASS",
+      "actual": "P3405_SMOKE_EXIT=0 P3405_SMOKE_PASSED_FILES_POSITIVE=1 P3405_SMOKE_FAILED_TOKENS=0（Tests 381 passed）",
+      "expected": "P3405_SMOKE_EXIT=0、P3405_SMOKE_PASSED_FILES_POSITIVE=1、P3405_SMOKE_FAILED_TOKENS=0",
+      "negative": "既有用例回归 → P3405_SMOKE_EXIT 非 0；新用例未收录 → P3405_SMOKE_PASSED_FILES_POSITIVE 变 0；出现 failed → P3405_SMOKE_FAILED_TOKENS 非 0",
+      "negative_result": "把 Payment.jsx 回退到 HEAD^ 后实测 npm run smoke 失败（Test Files 1 failed | 72 passed (73)）→ P3405_SMOKE_EXIT=1 P3405_SMOKE_FAILED_TOKENS=1，同时证明新用例已被 smoke 收录；恢复后 PASS（381 passed）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3405.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3405/R5-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；npm run build 退出码 + 产物 dist/assets/index-*.js 存在 P3405_H5_BUILD_EXIT=0、P3405_H5_BUILD_BUNDLE=1；末行 RESULT: PASS",
+      "actual": "P3405_H5_BUILD_EXIT=0 P3405_H5_BUILD_BUNDLE=1（frontend-mobile/dist/assets/index-Cr5d--HX.js）",
+      "expected": "P3405_H5_BUILD_EXIT=0、P3405_H5_BUILD_BUNDLE=1",
+      "negative": "构建失败 → P3405_H5_BUILD_EXIT 非 0；产物缺失 → P3405_H5_BUILD_BUNDLE 变 0",
+      "negative_result": "构建失败时 runner 直传 npm run build 退出码（EXIT 非 0）；产物缺失时 PROBE 输出 dist/assets/index-*.js MISSING → P3405_H5_BUILD_BUNDLE=0。本轮源码退化（R4 负例轮）也走同一 Vite 构建链；恢复后 PASS 且 PROBE 命中 index-Cr5d--HX.js",
+      "pass": true
+    }
+  ]
+}

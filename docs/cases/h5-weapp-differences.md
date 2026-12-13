@@ -51,7 +51,8 @@
 | A25 | 成员添加/邀请（v2 #3122） | 无入口（PC 后台 `/staff` 专有） | 无入口 | **无差异**：成员添加/邀请只在 PC 管理后台；IAM 邀请邮件设密码走 IAM 页面（浏览器/微信内均可打开）；受邀人接受邀请在两端「我的 → 系统消息」（`GET /user/invitations/pending`），语义一致 |
 | A26 | 注册时填写的收货地址落库路径（#3313） | 注册成功后前端独立 `POST /api/user/addresses`（`is_default: true`）；失败弹窗「收货地址保存失败…」，注册不回滚 | 表单 `address` 随会话存 `form_data`，**支付回调建户事务内**由后端写 `user_addresses`（`recipient_name`/`phone` 取表单并回退本地用户；`province`/`city`/`detail` 必填，`district` 可空；`user_id+recipient_name+phone+detail` 去重；首条为默认；失败仅写审计 `registration_address_persist_failed`，不阻断建户） | 机制不同（前端补一次 POST vs 后端事务内落库）；**两端用户可见语义一致**：注册完成后收货地址可用、首条地址为默认、重复填写不产生重复行 |
 | A27 | 定高滚动容器（#3377） | 会员中心 / 注册 / 发票：根或内部 ScrollView 自身定高（`h-screen` / `calc(100vh - Npx)`），H5 由 Vite 打包后 `ScrollView` = `div`（`src/taro-shim.js`），必须显式 `overflowY: 'auto'` 才在框内滚动 | 原生 `ScrollView scrollY` 自带框内滚动（`pages-weapp/membership` / `pages-weapp/invoice` 共用同一 `.jsx`；注册页为 H5 专有） | 打包链路机制差异；**两端用户可见结果须等价**：内容在框内滚动、页首 Tab 与 `position: fixed` 底条不随内容滚走；weapp 副本不加 `overflowY` |
-| A28 | 下单页固定底栏的内容区留白（#3371） | 由固定 `pb-44`（单件）/ `pb-36`（批量）承担，不测量底栏高度（同等缺陷归 #3369） | 运行时测量底栏实际高度，留白 = `max(实测 + 16, 176/144)`；单件载体 = 根容器 `paddingBottom`，批量载体 = 滚动内容末尾 spacer | 机制差异（H5 用固定留白类 / weapp 用 `Taro.createSelectorQuery` 实测 + 纯函数 `computeBarClearance`）；**两端用户可见结果须等价**：320/375 宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡 |
+| A28 | 下单页固定底栏的内容区留白（#3371 weapp / #3369 H5） | 由固定 `pb-44`（单件）/ `pb-36`（批量）承担；**批量结算已由 #3369 收敛**为运行时测量（`computeBarClearance`，输入 `measuredHeight = 底栏 offsetHeight`、`fallback = 144`）并写入滚动容器 `paddingBottom`（`pb-36` 保留下限/兜底），单件 `pb-44`(176) ≥ 320px 下底栏 156 保持固定；H5 批量滚动容器还须显式 `overflowY: 'auto'` + `flex: '1 1 0%'` + `minHeight: 0`（与 A27 同源） | 运行时测量底栏实际高度，留白 = `max(实测 + 16, 176/144)`；单件载体 = 根容器 `paddingBottom`，批量载体 = 滚动内容末尾 spacer（`data-testid="checkout-batch-bottom-spacer"`） | 机制差异（H5 用 DOM `offsetHeight` 测量 / weapp 用 `Taro.createSelectorQuery` 实测 + 纯函数 `computeBarClearance`），两端留白算术同源；**两端用户可见结果等价**：320/375 宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡；H5 侧差异仅为载体与测量机制 |
+| A29 | `ScrollView` 触底事件 `onScrollToLower`（#3372） | `ScrollView` 是 `src/taro-shim.js` 的 `forwardRef` 组件：用 `onScroll` + 距底 ≤ `lowerThreshold`（默认 50px）合成 `onScrollToLower`；未触底、`scrollHeight ≤ 0`（不可测量）不回调；同一 `(scrollTop, scrollHeight, clientHeight)` 只回调一次（位置/高度变化后重新武装） | 原生 `bindscrolltolower`（`lowerThreshold` 默认 50px，prop 优先） | **语义等价**（可接受差异）：阈值同为 `lowerThreshold` 默认 50 且 prop 优先、未触底不回调、不可测量不回调；H5 额外做同位置去重（`scroll` 事件 ~60Hz 而页面守卫是异步 state，不去重会连跳两页），不改变用户可见结果 |
 
 ### 2.1 已核对一致的行为（非差异，登记防回归）
 
@@ -59,6 +60,7 @@
 |------|----|-------|------|
 | 推广/分享二维码落地 | **首页**（`/?ref=<code>`，落地存 `ref_code`） | **首页**（小程序码 `scene=ref=<code>`，首页 `useDidShow` 捕获） | 两端均**落首页、落地即捕获邀请码、注册时消费**（#2203）；禁止改回"落注册页" |
 | 下单页 D1 物流费提醒 | 单件 `/checkout?id=` 与批量 `/checkout` 均显示；批量按合计有效押金判定 | 同 H5（双副本同构） | 两端单件/批量同文案、同判定（#2299；`docs/spec/ui/ui.md` §2.22） |
+| 维修服务支付成功落地（#3405） | `navigate('/repair-service-detail?order_id=…')`（`pages/Payment.jsx` `afterPaySuccess`） | `Taro.redirectTo('/pages-weapp/repair-service-detail/index?order_id=…')`（`pages-weapp/payment/Payment.jsx`，#2115） | 两端结果等价：回维修单详情、可继续寄出/查看时间线与补缴，**不落租赁口径成功页 `/success`** |
 | 首页价格排序实例缓存与失效 | 缓存放组件实例 `useRef`；离开即卸载 → 重挂载天然失效 | 同样放实例 `useRef`；返回页面（`useDidShow` 非首次）先 `clear()` 再重取 | 两端等价：键 `tenant\|category_id`、TTL 60s、LRU 3、命中 0 请求（#2993）；陈旧上界 ≤60s，返回页面立即失效 |
 | 本地会话存储的环境隔离（#3230） | localStorage 按 **origin** 天然隔离（`prewx` 与 `wx` 不同域，互不可见） | Taro Storage 按 **appid** 共用，故按构建期 `TARO_APP_API_BASE_URL` 派生 **键命名空间**（`pre:` / `prod:` / `<host>:`；`default`（本地 dev/jsdom 单环境）不加前缀，沿用 legacy 无前缀键名） | 两端等价：同一浏览器/同一 appid 下，预生产与生产的 `token`/`refresh_token`/`login_context(s)` 互不覆盖；升级前未加前缀的身份键一次性清理（需重新登录一次），非身份数据（购物车/搜索历史）同样随命名空间隔离、旧未加前缀值一次性不可读（#3230 R1/R2） |
 | 支付页订单标识键（#3399） | 入口一律传 `id=<维修单id或订单id>`（`MessageDetail` 的 H5 分支与 `RepairServiceDetail` 各入口一致） | 入口同样传 `id`；weapp 支付页兼容层另接受历史别名 `order_id`（`options.id` \| `options.order_id`） | 两端用户可见行为等价：同一业务传同一个键、载入同一份 `/pay/calculate` 数据（#3399 收敛键名分裂；H5 不接受 `order_id`） |
@@ -80,6 +82,7 @@
 | C3 | 双实现页漂移（Home/Profile/Checkout/MyLeases/Detail/Success） | 见 D1 收敛 Issue |
 | C4 | ~~H5-only 功能是否补到 weapp~~ **已决**：`lease-history`/`my-contracts`/`site-detail`/`transit-workflow` 确认为孤儿 → H5 移除（#2187–#2190）；`staff-order-detail` → 向 weapp 看齐（#2191） | #2187–#2191 |
 | C5 | ~~H5 批量结算缺 D1 物流费提示~~ **已收敛**：两端 `BatchCheckout` 均补齐（按合计有效押金判定）；weapp 批量此前同样缺失，现与 H5 单件/批量一致 | #2299 已修复 |
+| C6 | `scrollX` 横向滚动容器缺 `overflowX`（`MyLeases` 子筛选条内容超宽 → 撑开页面且无法横滑；与触底事件侧不同族，属容器 overflow 族） | #3381 |
 
 ## 5. 维护
 
