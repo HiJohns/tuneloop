@@ -1,0 +1,5 @@
+frontend-mobile/scripts/page-smoke/h5-scroll-tech-3374.test.jsx
+frontend-mobile/src/pages/TechDetail.jsx
+frontend-mobile/src/pages/TechList.jsx
+frontend-mobile/src/pages/TechRepairWorkbench.jsx
+scripts/verify-3374.sh
