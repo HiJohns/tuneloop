@@ -1,0 +1,19 @@
+# build=1.0.774e19453bb9 # commit=774e19453bb9a2e3f577551afb82332d030bba67 # dirty=false
+fix_commit=774e19453bb9a2e3f577551afb82332d030bba67
+node=v22.23.5
+ ✓ scripts/page-smoke/staff-instrument-path-param-3389.test.jsx > #3389 R1 路径参数形态经路由层兼容后加载出该乐器详情 > R1-1 App-H5 接线：/staff/instrument/:id 指向 PathParamRedirect
+ ✓ scripts/page-smoke/staff-instrument-path-param-3389.test.jsx > #3389 R1 路径参数形态经路由层兼容后加载出该乐器详情 > R1-2 /staff/instrument/inst-1 重定向到 query 形态并渲染该乐器 SN
+ ✓ scripts/page-smoke/staff-instrument-path-param-3389.test.jsx > #3389 R1 路径参数形态经路由层兼容后加载出该乐器详情 > R1-3 可证伪负例：修前形态（:id 直挂组件）不发请求、无 SN，证明断言非恒真
+ Test Files  1 passed (1)
+      Tests  3 passed | 6 skipped (9)
+R1_ROUTE_WIRED=1
+R1_FETCH_USED_ID=1
+R1_DETAIL_RENDERED=1
+R1_NAIVE_PATH_FORM_RED=1
+R1_VITEST_EXIT=0
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

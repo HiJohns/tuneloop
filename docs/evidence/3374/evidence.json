@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "issue": 3374,
+  "build": "1.0.76cdc3ee5420",
+  "commit": "76cdc3ee54208376815cbe76fd61530684aceed0",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3374.sh r1 > docs/evidence/3374/R1-tech-list.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3374/R1-tech-list.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `TECH_LIST_SCROLL_PRESENT=1`、`TECH_LIST_SCROLL_FLEX_BASIS_0=1`、`TECH_LIST_SCROLL_MIN_HEIGHT_0=1`、`TECH_LIST_SCROLL_OVERFLOW_AUTO=1`、`TECH_LIST_LAST_ACTION_IN_SCROLL=1`、`TECH_LIST_LAST_ACTION_CLICK_OK=1`、`TECH_LIST_HEADER_OUTSIDE=1`、`TECH_LIST_NAV_OUTSIDE=1`、`TECH_LIST_ROOT_BOUNDED=1`、`TECH_LIST_NO_OVERFLOW_RED=1`、`TECH_LIST_NO_MIN_HEIGHT_RED=1`、`TECH_LIST_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "TechList renders 3 technician cards from the fixture; [data-testid=tech-list-scroll] with flex-basis 0% / min-height 0px / computed overflow-y auto; the last interactive element inside the scroller is the last card's 维修师详情 CTA and clicking it routes to /tech-detail?technician_id=tech-3; 我的维修 header entry and 首页 bottom-nav label are outside the scroller; parent is a 100vh non-scrolling root; both negative containers judged false; 12/12 contract tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "12 个 token 全为期望值",
+      "negative": "容器缺 `overflowY` → `TECH_LIST_SCROLL_OVERFLOW_AUTO` 变 0；缺 `minHeight:0` → `TECH_LIST_SCROLL_MIN_HEIGHT_0` 变 0；`flex:1` 未写成 `1 1 0%` → `TECH_LIST_SCROLL_FLEX_BASIS_0` 变 0；testid/样式挂到根层或卡片子容器 → `TECH_LIST_LAST_ACTION_IN_SCROLL` / `TECH_LIST_ROOT_BOUNDED` 变 0；头部或底栏被卷进容器 → `TECH_LIST_HEADER_OUTSIDE` / `TECH_LIST_NAV_OUTSIDE` 变 0；末位 CTA 点击不跳详情 → `TECH_LIST_LAST_ACTION_CLICK_OK` 变 0；守卫恒真 → 两条 `_RED` 变 0；vitest 失败 → `TECH_LIST_VITEST_EXIT` 非 0",
+      "negative_result": "red baseline (unmodified product code, log tmp/red-green-3374.log) measured TECH_LIST_SCROLL_PRESENT=0 / FLEX_BASIS_0=0 / MIN_HEIGHT_0=0 / OVERFLOW_AUTO=0 / LAST_ACTION_IN_SCROLL=0 / HEADER_OUTSIDE=0 / ROOT_BOUNDED=0 and the run failed (4/4 failed); after the fix the two self-falsification negatives (drop overflowY / drop minHeight:0) stay 1",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3374.sh r2 > docs/evidence/3374/R2-tech-detail.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3374/R2-tech-detail.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `TECH_DETAIL_SCROLL_PRESENT=1`、`TECH_DETAIL_SCROLL_FLEX_BASIS_0=1`、`TECH_DETAIL_SCROLL_MIN_HEIGHT_0=1`、`TECH_DETAIL_SCROLL_OVERFLOW_AUTO=1`、`TECH_DETAIL_CTA_OUTSIDE=1`、`TECH_DETAIL_LAST_ACTION_OUTSIDE=1`、`TECH_DETAIL_CTA_CLICK_OK=1`、`TECH_DETAIL_HEADER_OUTSIDE=1`、`TECH_DETAIL_NO_OVERFLOW_RED=1`、`TECH_DETAIL_NO_MIN_HEIGHT_RED=1`、`TECH_DETAIL_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "TechDetail renders 创建维修订单 from the tech-1 fixture (technician_id read from window.location.search); [data-testid=tech-detail-scroll] carries the three-axis contract; the fixed CTA is a <button> outside the scroller and is the last interactive element in document.body; clicking it routes to /repair-service-create?technician_id=tech-1; the H5-only ‹ header is outside the scroller; both negatives judged false; 11/11 tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "11 个 token 全为期望值",
+      "negative": "缺 `overflowY` → `TECH_DETAIL_SCROLL_OVERFLOW_AUTO` 变 0；缺 `minHeight:0` → `TECH_DETAIL_SCROLL_MIN_HEIGHT_0` 变 0；把 CTA 移进滚动容器 → `TECH_DETAIL_CTA_OUTSIDE` / `TECH_DETAIL_LAST_ACTION_OUTSIDE` 变 0；CTA 点击目标错误 → `TECH_DETAIL_CTA_CLICK_OK` 变 0；H5 页首被卷进容器 → `TECH_DETAIL_HEADER_OUTSIDE` 变 0；守卫恒真 → 两条 `_RED` 变 0；vitest 失败 → `TECH_DETAIL_VITEST_EXIT` 非 0",
+      "negative_result": "red baseline: TECH_DETAIL_SCROLL_PRESENT=0 / FLEX_BASIS_0=0 / MIN_HEIGHT_0=0 / OVERFLOW_AUTO=0 before the fix (test failed on the scroll guard); CTA_OUTSIDE/LAST_ACTION_OUTSIDE/HEADER_OUTSIDE already held pre-fix because the container was not yet a scroller — after the fix they still hold, so the fix did not pull the fixed CTA or header into the scroller",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3374.sh r3 > docs/evidence/3374/R3-tech-workbench.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3374/R3-tech-workbench.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `TECH_WORKBENCH_SCROLL_PRESENT=1`、`TECH_WORKBENCH_SCROLL_FLEX_BASIS_0=1`、`TECH_WORKBENCH_SCROLL_MIN_HEIGHT_0=1`、`TECH_WORKBENCH_SCROLL_OVERFLOW_AUTO=1`、`TECH_WORKBENCH_LAST_ACTION_IN_SCROLL=1`、`TECH_WORKBENCH_LAST_ACTION_CLICK_OK=1`、`TECH_WORKBENCH_HEADER_OUTSIDE=1`、`TECH_WORKBENCH_NO_OVERFLOW_RED=1`、`TECH_WORKBENCH_NO_MIN_HEIGHT_RED=1`、`TECH_WORKBENCH_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "TechRepairWorkbench renders 编码 RS-3374-1 from the pending_quote fixture; [data-testid=tech-workbench-scroll] carries the three-axis contract; the last interactive element inside the scroller is the 填写报价 button and clicking it expands the quote panel (提交报价 appears); the H5-only ‹ header is outside the scroller; both negatives judged false; 10/10 tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "10 个 token 全为期望值",
+      "negative": "缺 `overflowY` → `TECH_WORKBENCH_SCROLL_OVERFLOW_AUTO` 变 0；缺 `minHeight:0` → `TECH_WORKBENCH_SCROLL_MIN_HEIGHT_0` 变 0；卡片按钮被移出容器（或容器内无按钮）→ `TECH_WORKBENCH_LAST_ACTION_IN_SCROLL` 变 0；点击不展开报价面板（无 `提交报价`）→ `TECH_WORKBENCH_LAST_ACTION_CLICK_OK` 变 0；H5 页首被卷进容器 → `TECH_WORKBENCH_HEADER_OUTSIDE` 变 0；守卫恒真 → 两条 `_RED` 变 0；vitest 失败 → `TECH_WORKBENCH_VITEST_EXIT` 非 0",
+      "negative_result": "red baseline: TECH_WORKBENCH_SCROLL_PRESENT=0 / FLEX_BASIS_0=0 / MIN_HEIGHT_0=0 / OVERFLOW_AUTO=0 / LAST_ACTION_IN_SCROLL=0 before the fix; after the fix the guard still rejects a container that keeps overflowY but drops minHeight:0 (TECH_WORKBENCH_NO_MIN_HEIGHT_RED=1)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3374.sh r4 > docs/evidence/3374/R4-weapp-shell.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3374/R4-weapp-shell.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_SHELL_LIST_RENDER=1`、`WEAPP_SHELL_DETAIL_RENDER=1`、`WEAPP_SHELL_WORKBENCH_RENDER=1`、`WEAPP_SHELL_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "the three pages-weapp shells (tech-list / tech-detail / tech-repair-workbench) each render the shared pages under jsdom with the same fetch stub: list shell yields tech-list-scroll + tech-detail-cta, detail shell yields tech-detail-scroll + 创建维修订单, workbench shell yields tech-workbench-scroll + RS-3374-1; 4/4 tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "薄壳无法渲染共用页（关键控件或缺滚动容器 testid 缺失）→ 对应 `WEAPP_SHELL_*_RENDER` 变 0；薄壳 import 路径被改成 weapp 独立副本 → 同上；vitest 失败 → `WEAPP_SHELL_VITEST_EXIT` 非 0",
+      "negative_result": "red baseline: all three WEAPP_SHELL_*_RENDER=0 before the fix because the shared containers had no testid yet (the shells themselves already rendered the shared pages); after the fix all three are 1 and the shells' element assertions pass",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3374.sh r5 > docs/evidence/3374/R5-neutral.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3374/R5-neutral.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_FILES_CHANGED=0`、`SMOKE_3227_MODIFIED=0`、`SMOKE_3374_ADDED=1`、`VERIFY_SCRIPT_ADDED=1`；末行 `RESULT: PASS`",
+      "actual": "git diff <merge-base origin/develop HEAD>..HEAD: frontend-mobile/src/pages-weapp = 0 files; tech-list-3227.test.jsx = 0 files; h5-scroll-tech-3374.test.jsx and scripts/verify-3374.sh present as A (added); 4/4 tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "fix range 触碰 `frontend-mobile/src/pages-weapp/**`（哪怕加同一行样式）→ `WEAPP_FILES_CHANGED` 大于 0；改写既有夹具 → `SMOKE_3227_MODIFIED` 大于 0；新用例未新增 → `SMOKE_3374_ADDED` 变 0；runner 未新增 → `VERIFY_SCRIPT_ADDED` 变 0",
+      "negative_result": "measured WEAPP_FILES_CHANGED=0 / SMOKE_3227_MODIFIED=0 on the fix range; the two positive presence checks are 1 only because both files were added in this commit (a missing file makes the same grep miss → 0)",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3374.sh r6 > docs/evidence/3374/R6-smoke-3227.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3374/R6-smoke-3227.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `SMOKE3227_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "the pre-existing #3227 fixture (tech-list-3227.test.jsx, unmodified) runs alone and passes 5/5 after the fix; baseline before the fix was also 5/5 (precondition 7), so the scroll change did not regress card layout / CTA target / avatar / bio clamp; contract reconcile VERIFY: PASS",
+      "expected": "`SMOKE3227_VITEST_EXIT=0`",
+      "negative": "改动页面结构/文案/testid 导致 #3227 夹具失败 → `SMOKE3227_VITEST_EXIT` 非 0（修前基线若已红则 `PRECONDITION_FAIL`，不得改夹具）",
+      "negative_result": "baseline measured on the untouched tree: 5 passed (exit 0, tmp/r6-baseline.log); a structural change would turn the same command non-zero — R5's SMOKE_3227_MODIFIED=0 proves the fixture was not edited to make it green",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3374.sh r7 > docs/evidence/3374/R7-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3374/R7-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ESLINT_EXIT=0`、`ESLINT_NOUNDEF=0`、`ESLINT_FILES=3`；末行 `RESULT: PASS`",
+      "actual": "npx eslint over the 3 changed product files (TechList / TechDetail / TechRepairWorkbench) exits 0 with 0 no-undef findings; 3/3 tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "引入未定义标识符 → `ESLINT_NOUNDEF` 大于 0 且 `ESLINT_EXIT` 非 0；漏 lint 某个改动文件 → `ESLINT_FILES` 小于 3",
+      "negative_result": "ESLINT_FILES is computed from the same 3-path array the fix touched (dropping a path → 2); a no-undef violation makes eslint exit non-zero and the grep count > 0, which the runner turns into ASSERT_FAIL",
+      "pass": true
+    }
+  ]
+}

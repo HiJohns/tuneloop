@@ -1,0 +1,43 @@
+# build=1.0.f1ede618fce5 # commit=f1ede618fce5d34d8259db42b6b7f6602179579b # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-36e1982c at_ms=1797172221840 wait_ms=51128
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-36e1982c wait_ms=51128
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/coder/opencode-worktrees/tuneloop/wt-3391/frontend-mobile
+
+stdout | scripts/page-smoke/missing-param-terminal-3391.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+2:30:27 PM [vite] warning: Duplicate "style" attribute in JSX element
+36 |                  <View onClick={e => { e.stopPropagation(); setImageIndex(i => (i - 1 + allImgs.length) % allImgs.length) }}
+37 |                    style={{ top: '50%', transform: 'translateY(-50%)' }}
+38 |                    className="absolute left-2 rounded-full w-8 h-8 flex items-center justify-center shadow-sm" style={{ backgroundColor: 'rgba(255,255,255,0.8)' }}>
+   |                                                                                                                ^
+39 |                    <ArrowLeft size={18} className="text-zinc-600" />
+40 |                  </View>
+
+  Plugin: vite:esbuild
+  File: /home/coder/opencode-worktrees/tuneloop/wt-3391/frontend-mobile/src/components/InstrumentInfo.jsx
+stderr | scripts/page-smoke/missing-param-terminal-3391.test.jsx > R2 /content 缺参终止态 > R2 两个缺参入口均渲染终止态、无 spinner、零 settings 请求；修前形态负例仍转圈
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+R2_TERMINAL_TEXT=1
+R2_NO_SPINNER=1
+R2_ZERO_SETTINGS_REQUESTS=1
+R2_NAIVE_SPINNER_RED=1
+ ✓ scripts/page-smoke/missing-param-terminal-3391.test.jsx (4 tests | 3 skipped) 153ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 3 skipped (4)
+   Start at  14:30:23
+   Duration  4.41s (transform 657ms, setup 119ms, collect 1.38s, tests 153ms, environment 1.60s, prepare 446ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797172227624 hold_ms=5784
+R2_VITEST_EXIT=0
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,15 @@
+# build=1.0.0815726a8a4d # commit=0815726a8a4d3b8f992177362abc2207726f9525 # dirty=false
+spec=docs/spec/ui/ui.md
+diff_doc=docs/cases/h5-weapp-differences.md
+DOC_UI_3377=1
+DOC_UI_SCROLL_CONTRACT=1
+DOC_H5WEAPP_3377=1
+ui_row: | **定高 ScrollView 必须显式 `overflowY`（H5）** | H5 端 ScrollView 即普通 `div`（`src/taro-shim.js`），`scrollY` 不生效；容器自身已限高（`h-screen` / `calc(100vh - Npx)`）时若只写 `scrollY`，内容溢出框外、退化成整页（document）滚动，与 weapp 原生框内滚动不等价 | `ScrollView scrollY className="h-screen"`（无 `overflowY`） | `ScrollView scrollY className="h-screen" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}`（#3377：会员中心 / 注册 / 发票） |
+diff_row: | A27 | 定高滚动容器（#3377） | 会员中心 / 注册 / 发票：根或内部 ScrollView 自身定高（`h-screen` / `calc(100vh - Npx)`），H5 由 Vite 打包后 `ScrollView` = `div`（`src/taro-shim.js`），必须显式 `overflowY: 'auto'` 才在框内滚动 | 原生 `ScrollView scrollY` 自带框内滚动（`pages-weapp/membership` / `pages-weapp/invoice` 共用同一 `.jsx`；注册页为 H5 专有） | 打包链路机制差异；**两端用户可见结果须等价**：内容在框内滚动、页首 Tab 与 `position: fixed` 底条不随内容滚走；weapp 副本不加 `overflowY` |
+DOCS_EXIT=0
+VERIFY_HIT=53
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

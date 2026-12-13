@@ -1,4 +1,6 @@
 import { storage, session, request, navigation, env, wxLogin } from './index'
+// #3230: 冷启动静默登录只接纳 role=GUEST（非 GUEST 丢弃 + 清 refresh_token）
+import { adoptSilentGuestSession } from './guestSession'
 
 let initCalled = false
 let _initPermissionMapping = null
@@ -117,20 +119,16 @@ export async function initializeApp() {
 }
 
 async function ensureGuestToken() {
-  try {
-    const code = await wxLogin()
-    const res = await request(`${env.apiBaseUrl}/auth/wx-login`, {
-      method: 'POST',
-      body: JSON.stringify({ code }),
-    })
-    const result = await res.json()
-    if (result.code === 20000 && result.data?.token) {
-      storage.setItem('token', result.data.token)
-      storage.setItem('token_expiry', (Date.now() + (result.data.expires_in || 2592000) * 1000).toString())
-    }
-  } catch {
-    // silent guest login failed — app still usable
-  }
+  // #3230: 静默通道只允许产生匿名游客身份。旧实现无条件落盘 data.token，
+  // 而 POST /api/auth/wx-login 对已绑定账号会返回真实账号令牌（双身份账号可能是员工），
+  // 导致用户「什么都没做」身份就从顾客变成员工。
+  await adoptSilentGuestSession({
+    request,
+    storage,
+    wxLogin,
+    apiBaseUrl: env.apiBaseUrl,
+    parseJWT,
+  })
 }
 
 export function showLoginReason() {

@@ -1,0 +1,7 @@
+docs/cases/h5-weapp-differences.md
+docs/spec/ui/ui.md
+frontend-mobile/scripts/page-smoke/h5-scroll-contract-3377.test.jsx
+frontend-mobile/src/pages/Invoice.jsx
+frontend-mobile/src/pages/MembershipCenter.jsx
+frontend-mobile/src/pages/Register.jsx
+scripts/verify-3377.sh

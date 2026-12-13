@@ -24,6 +24,21 @@ export function computeContentMinHeight(viewportHeight) {
   return Math.ceil(vh) + 1
 }
 
+// #3371：下单页底栏高度由内容（协议文案换行行数）决定，留白必须是「实测 + 余量」，
+// 且不得低于 #2273 的文档下限（单件 176 / 批量 144）。
+export const CHECKOUT_BAR_MIN_CLEARANCE = Object.freeze({ single: 176, batch: 144 })
+export const BAR_CLEARANCE_GAP = 16
+
+// 留白 = max(下限, 实测底栏高度 + 余量)。实测不可用/非法（0/NaN/负数）→ 保下限。
+export function computeBarClearance({ measuredHeight, fallback, gap = BAR_CLEARANCE_GAP } = {}) {
+  const floor = Number(fallback)
+  const base = Number.isFinite(floor) && floor > 0 ? Math.round(floor) : 0
+  const extra = Number.isFinite(Number(gap)) && Number(gap) >= 0 ? Number(gap) : BAR_CLEARANCE_GAP
+  const measured = Number(measuredHeight)
+  if (!Number.isFinite(measured) || measured <= 0) return base
+  return Math.max(base, Math.ceil(measured) + extra)
+}
+
 // 触底加载：距底部 <= threshold 时触发；scrollHeight 未知（0）时不触发。
 export function shouldLoadMore({
   scrollTop,

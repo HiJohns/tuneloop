@@ -1,0 +1,43 @@
+# build=1.0.bf590d23648d # commit=bf590d23648dfd3c945404a4bf9acaed5de775cb # dirty=false
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797185708707 wait_ms=61
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=61
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/opencode/tuneloop/wt-3394/frontend-mobile
+
+stdout | scripts/page-smoke/missing-param-terminal-3394.test.jsx
+[Dev Mode] Injecting mock wx object for browser debugging
+
+stderr | scripts/page-smoke/missing-param-terminal-3394.test.jsx > R3 带参主链路回归 + membership 豁免 + canonical 接线 > R3 带参支付与报价仍取数渲染，membership 无 id 不落终止态，canonical 路由仍指向组件本体
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | scripts/page-smoke/missing-param-terminal-3394.test.jsx > R3 带参主链路回归 + membership 豁免 + canonical 接线 > R3 带参支付与报价仍取数渲染，membership 无 id 不落终止态，canonical 路由仍指向组件本体
+Warning: React does not recognize the `scrollY` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `scrolly` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+    at div
+    at div
+    at RepairQuote (/tmp/opencode/tuneloop/wt-3394/frontend-mobile/src/pages/RepairQuote.jsx:18:42)
+    at RenderedRoute (/home/ken/git/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:539:7)
+    at Routes (/home/ken/git/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1273:7)
+    at Router (/home/ken/git/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1207:17)
+    at MemoryRouter (/home/ken/git/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+R3_PAYMENT_WITH_PARAM=1
+R3_MEMBERSHIP_WITHOUT_ID=1
+R3_REPAIR_QUOTE_WITH_PARAM=1
+R3_CANONICAL_ROUTES_WIRED=2
+ ✓ scripts/page-smoke/missing-param-terminal-3394.test.jsx (4 tests | 2 skipped) 90ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 2 skipped (4)
+   Start at  02:15:09
+   Duration  988ms (transform 147ms, setup 25ms, collect 253ms, tests 90ms, environment 242ms, prepare 144ms)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797185710133 hold_ms=1426
+R3_VITEST_EXIT=0
+VERIFY_HIT=26
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

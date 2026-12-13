@@ -1,0 +1,17 @@
+# build=1.0.1918e9f59997 # commit=1918e9f5999736f7ec250b39a8a41d336b853d2a # dirty=false
+--- docs口径核对 ---
+OLD_CLAIM('统一使用 `order_id`') hits=0 in docs/cases/repair-service.md
+NEW_CLAIM('`id=<维修单id>`') hits=1 in docs/cases/repair-service.md
+PARITY_ROWS('#3399') hits=2 in docs/cases/h5-weapp-differences.md
+109:- **支付跳转参数（#2110 / #3399）**：维修服务→标准支付页 URL 统一使用 `id=<维修单id>`（= 后端 `/pay/calculate` 的 `id` 字段）；weapp 支付页兼容层另接受历史别名 `order_id`（#2110 形态），**H5 不接受**（#3399：写 `order_id` 会以空 id 发请求 → 40002「支付数据不存在」）；`/pay/prepay`（repair 类）与 `/pay/calculate` 强制校验订单 id，缺省报 40002。
+64:| 支付页订单标识键（#3399） | 入口一律传 `id=<维修单id或订单id>`（`MessageDetail` 的 H5 分支与 `RepairServiceDetail` 各入口一致） | 入口同样传 `id`；weapp 支付页兼容层另接受历史别名 `order_id`（`options.id` \| `options.order_id`） | 两端用户可见行为等价：同一业务传同一个键、载入同一份 `/pay/calculate` 数据（#3399 收敛键名分裂；H5 不接受 `order_id`） |
+65:| 维修服务单补缴支付明细（#3399） | `Payment.renderDetailsBlock` 的 `repair_service` 分支渲染 `details.items` 明细行 + 「合计」（金额取服务端 `items[].amount` / `total`，单位分） | 同语义分支（`pages-weapp/payment/Payment.jsx` 的 `repair_service`，用 Taro 组件渲染同一份服务端数据） | 两端均渲染 items + 「合计」（此前 H5 明细块整块空白，#3399 收敛） |
+P3399_DOC_OLD_CLAIM_HITS=0
+P3399_DOC_NEW_CLAIM=1
+P3399_DOC_PARITY_ROWS=2
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

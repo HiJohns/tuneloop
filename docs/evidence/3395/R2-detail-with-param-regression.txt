@@ -1,0 +1,11 @@
+# build=1.0.79e9334402df # commit=79e9334402dfa66b99e72bc9156258ae0d98fc56 # dirty=false
+R2_DETAIL_RENDERED=1
+R2_INSTRUMENT_REQUEST=1
+R2_DISPLAY_MEDIA_REQUEST=1
+R2_PRICING_V2_REQUEST=1
+R2_ROUTE_WIRED=1
+R2_VITEST_EXIT=0
+-- vitest (rc=0) --
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
+RESULT: PASS
