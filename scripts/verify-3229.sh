@@ -72,10 +72,16 @@ fi
 [ -n "${NODE_BIN:-}" ] && [ -x "$NODE_BIN" ] || { echo "ERROR: node 22 not found" >&2; exit 2; }
 export PATH="$(dirname "$NODE_BIN"):$PATH"
 
-heavy() { # heavy <timeout> <dir> <cmd...>
-  local tmo="$1" dir="$2"
-  shift 2
-  bash "$HEAVY_RUN" --timeout "$tmo" --dir "$dir" -- "$@"
+# heavy <timeout> <cmd...> — 单条重命令经 host 锁。
+# 注意：heavy-lock.sh / heavy-run.sh 的 `--dir` 是**锁目录**，不是工作目录；
+# 调用方用子 shell `(cd <pkg> && heavy ...)` 切 cwd，这里绝不传 `--dir`
+# （传了会把 host.* / events.jsonl 锁文件写进产品包目录，并让 host 锁退化为
+# per-worktree 锁）。锁目录统一由 heavy-run.sh 经 lock-dir.sh 解析
+# （OPENCODE_LOCK_DIR → HEAVY_LOCK_DIR → $HOME/.local/state/opencode/locks）。
+heavy() { # heavy <timeout> <cmd...>
+  local tmo="$1"
+  shift
+  bash "$HEAVY_RUN" --timeout "$tmo" -- "$@"
 }
 
 # tok TOKEN — last `TOKEN=<int>` occurrence in a captured output blob.
@@ -92,7 +98,7 @@ run_r1() {
   [ -f "$NEW_TEST" ] || { fail "missing test: $NEW_TEST"; emit R1_VITEST_EXIT=0; return 1; }
 
   local out rc
-  out="$(cd "$MOBILE" && heavy 1800 "$REPO/$MOBILE" \
+  out="$(cd "$MOBILE" && heavy 1800 \
     node_modules/.bin/vitest run --config vitest.config.js \
     scripts/page-smoke/staff-instrument-detail-3229.test.jsx --reporter=verbose 2>&1)"
   rc=$?
@@ -115,7 +121,7 @@ run_r2() {
   printf 'command=npm run build:h5 (%s)\n' "$("$NODE_BIN" -v)"
 
   local out rc
-  out="$(cd "$MOBILE" && heavy 2400 "$REPO/$MOBILE" npm run build:h5 2>&1)"
+  out="$(cd "$MOBILE" && heavy 2400 npm run build:h5 2>&1)"
   rc=$?
   printf '%s\n' "$out" | tail -25
   want R2_H5_BUILD_EXIT 0 "$rc"
@@ -130,7 +136,7 @@ run_r3() {
   printf 'command=npm run smoke (%s)\n' "$("$NODE_BIN" -v)"
 
   local out rc
-  out="$(cd "$MOBILE" && heavy 3000 "$REPO/$MOBILE" npm run smoke 2>&1)"
+  out="$(cd "$MOBILE" && heavy 3000 npm run smoke 2>&1)"
   rc=$?
   printf '%s\n' "$out" | grep -E 'Test Files|Tests |failed|✓ scripts|× ' | tail -25 || true
 
@@ -161,7 +167,7 @@ run_r4() {
   rm -rf "$dist"
 
   local out rc
-  out="$(cd "$MOBILE" && heavy 2400 "$REPO/$MOBILE" npm run build:weapp 2>&1)"
+  out="$(cd "$MOBILE" && heavy 2400 npm run build:weapp 2>&1)"
   rc=$?
   printf '%s\n' "$out" | tail -25
   want R4_WEAPP_BUILD_EXIT 0 "$rc"
@@ -204,14 +210,14 @@ run_r5() {
   want R5_ESLINT_FILES 2 "$existing"
 
   local rc=0 out combined="" undef=0
-  out="$(cd "$MOBILE" && heavy 1200 "$REPO/$MOBILE" npx eslint src/pages/StaffInstrumentDetail.jsx 2>&1)"
+  out="$(cd "$MOBILE" && heavy 1200 npx eslint src/pages/StaffInstrumentDetail.jsx 2>&1)"
   rc=$?
   printf 'eslint[%s] exit=%s\n' "${files[0]}" "$rc"
   printf '%s\n' "$out" | tail -10
   combined="$out"
   local mobile_rc=$rc
 
-  out="$(cd frontend-pc && heavy 1200 "$REPO/frontend-pc" npx eslint src/pages/InstrumentDetailUser.jsx 2>&1)"
+  out="$(cd frontend-pc && heavy 1200 npx eslint src/pages/InstrumentDetailUser.jsx 2>&1)"
   rc=$?
   printf 'eslint[%s] exit=%s\n' "${files[1]}" "$rc"
   printf '%s\n' "$out" | tail -10
