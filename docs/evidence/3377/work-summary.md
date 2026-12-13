@@ -6,7 +6,7 @@
 - build: 1.0.0815726a8a4d
 - commit: 0815726a8a4d3b8f992177362abc2207726f9525
 - dirty: false
-- gate: FAIL (pre-ready-3377.json @ 20261213-121936)
+- gate: PASS (pre-ready-3377.json @ 20261213-122306)
 - evidence rows: 6/6 PASS
 
 ### Evidence Contract
@@ -45,7 +45,7 @@
 - commit: 0815726a8a4d3b8f992177362abc2207726f9525
 - dirty: false
 - plan_sha256: b0a5e931fc03156daeaae41861b7ffe5ae241467a37720dc29604cda516e7c34
-- head: 06c47e7737d6f3aafe0269a02fda49276eeb89c4
+- head: a8945dc210805d76d2dc420cbcca76215886396f
 
 ### Conclusion
 
@@ -56,3 +56,5 @@
 - 未决项：无；h-screen 与 calc 字面量、底条位置由 R1/R3 结构断言守住，后续改动若触碰会立即判红。
 - checks：applied = prompts/checks/light-heavy.md、prompts/checks/verification-matrix.md、prompts/checks/plan-completeness.md、prompts/checks/frontend-diag.md、prompts/checks/api-path-check.md；WARN:CHECK_UNKNOWN_TAG size:S（size:S 非检查模块标签）；WARN:CHECK_CAP 丢弃 21 个可选模块（contract-check / external-api-check / import-removal / reachability / silent-error-check / test-and-audit-card / diag-feasibility / fn-contract-check / e2e-replay-assertion / replay-equivalence / core-doc-check / core-update-audit / design-doc-coverage / migration-audit / frontend-ui-interaction-check / i18n-scan / presentation-contract / render-smoke-check / rich-content-check / ux-walkthrough / multi-node-collaboration），均未读取。
 - 同类路径对称扫描（有范围）：在 frontend-mobile/src/pages 搜 ScrollView scrollY style → 6 命中，全部是 flex 子项形态（flex:1 + minHeight:0，属 #3374/#3375 范围），无第三处「容器自身定高」遗漏；在 pages 与 pages-weapp 两目录统计 overflowY → 修前本单三文件 0 命中，修后仅本单 4 处（发票 2 / 会员中心 1 / 注册 1），其余为存量未改。
+
+*Model: DeepSeek V4.1 Flash 1017*
