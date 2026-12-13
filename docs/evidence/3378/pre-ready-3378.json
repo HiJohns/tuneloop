@@ -1,0 +1,126 @@
+{
+  "issue": 3378,
+  "overall": "FAIL",
+  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3378/tmp/pre-ready-3378.Iqc2Bb/plan.md",
+  "plan_sha256": "98eda701475640fea7c0541420d1ec7ad31ffd685ce4c2794dc3387de3dae2b8",
+  "config_sha": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
+  "provenance": {
+    "build": "1.0.eae770a97576",
+    "commit": "eae770a97576f54d4051f2b4eade9b1feac6440c",
+    "dirty": false
+  },
+  "summary": "docs/evidence/3378/work-summary.md",
+  "timestamp": "20261213-121812",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "FAIL",
+      "detail": "Work Summary does not cover the matrix:; row has no status cell: R1 批量删除 reason → 中文（含中文兜底）; row has no status cell: R2 页面接线：失败弹窗内容唯一来源; row has no status cell: R3 既有错误解析语义不回归（#2504 护栏）; row has no status cell: R4 改动文件 lint 与 PC 生产构建"
+    },
+    {
+      "id": "P3",
+      "status": "FAIL",
+      "detail": "evidence paths do not exist: Detail.jsx InstrumentStock.jsx List.jsx Modal.warning batchPricing.js console.* contract-check.md diag-feasibility.md external-api-check.md failed[].reason frontend-diag.md frontend-pc/src/pages/InstrumentStock.jsx:323-335 frontend-pc/src/pages/admin/instrument/Detail.jsx:533 frontend-pc/src/pages/admin/instrument/List.jsx:391 frontend-pc/src/utils/batchPricing.js:145 frontend-ui-interaction-check.md light-heavy.md plan-completeness.md verification-matrix.md verify-lib.sh"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "all 2 affected command(s) passed"
+    },
+    {
+      "id": "P12",
+      "status": "FAIL",
+      "detail": "R1: expected does not match the plan contract; R1: negative does not match the plan contract; R2: expected does not match the plan contract; R2: negative does not match the plan contract; R3: expected does not match the plan contract; R4: expected does not match the plan contract"
+    },
+    {
+      "id": "P14",
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (4 artifacts)"
+    },
+    {
+      "id": "P18",
+      "status": "WARN",
+      "detail": "tooling_commit missing (legacy bundle); config_sha=90a2e3e6e1dbbefd0ea5310e966d224d204675a9"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "PASS",
+      "detail": "UI rows use render evidence or a recorded static exemption"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base 124837a is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "N/A",
+      "detail": "independent issue: P5 owns the full gate"
+    },
+    {
+      "id": "P21",
+      "status": "PASS",
+      "detail": "checks_applied lists known modules including the required baseline"
+    },
+    {
+      "id": "P22",
+      "status": "N/A",
+      "detail": "diff does not touch backend/handlers or backend/middleware"
+    },
+    {
+      "id": "P5",
+      "status": "N/A",
+      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22 static checks failed (static checks run first); source=none scope_head=none scope_baseline=none level=none"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "N/A",
+      "detail": "no contract-affecting files changed"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3378; worktree guard: PASS isolated worktree=/home/coder/opencode-worktrees/tuneloop/wt-3378"
+    },
+    {
+      "id": "P13",
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3378"
+    }
+  ]
+}

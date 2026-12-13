@@ -1,5 +1,5 @@
 # build=1.0.eae770a97576 # commit=eae770a97576f54d4051f2b4eade9b1feac6440c # dirty=false
-# issue=3378 mode=r1 head=eae770a97576
+# issue=3378 mode=r1 head=4cdcf1f83c29
 
 ## fixture 推演表（真实调用 formatBatchDeleteReasons）
 FIXTURE reason=access denied source=域内映射 -> 无权操作该乐器：超出当前账号的数据范围 [echoes_reason=0]

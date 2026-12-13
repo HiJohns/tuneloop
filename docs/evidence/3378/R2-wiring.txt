@@ -1,5 +1,5 @@
 # build=1.0.eae770a97576 # commit=eae770a97576f54d4051f2b4eade9b1feac6440c # dirty=false
-# issue=3378 mode=r2 head=eae770a97576
+# issue=3378 mode=r2 head=4cdcf1f83c29
 
 ## 源码锚点（frontend-pc/src/pages/admin/instrument/List.jsx）
 8:import { formatBatchDeleteReasons } from '../../../utils/instrumentDeleteReasons'
