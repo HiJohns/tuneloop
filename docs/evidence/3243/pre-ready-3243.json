@@ -1,7 +1,7 @@
 {
   "issue": 3243,
   "overall": "FAIL",
-  "plan": "/home/coder/worktrees/tuneloop/wt-3243/tmp/pre-ready-3243.gg2dPX/plan.md",
+  "plan": "/home/coder/worktrees/tuneloop/wt-3243/tmp/pre-ready-3243.aEoLhf/plan.md",
   "plan_sha256": "06ad11cd17252ba9c030214bff724c9d6def182078ced0e7b4df008bbaddc38f",
   "config_sha": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
   "provenance": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "tmp/work-summary-3243.md",
-  "timestamp": "20261213-211217",
+  "timestamp": "20261213-212717",
   "checks": [
     {
       "id": "P1",
@@ -38,13 +38,13 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: frontend-mobile/src/pages-weapp/profile/edit/EditProfile.jsx:206 render-report.sh"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
-      "status": "PASS",
-      "detail": "all 1 affected command(s) passed"
+      "status": "FAIL",
+      "detail": "affected command(s) failed:; [1] bash scripts/verify-3243.sh gate (tail: FAIL AFFECTED_EXIT=1 [heavy-lock] released scope=host slot=0 rc=1 at_ms=1797197636314 hold_ms=10160 )"
     },
     {
       "id": "P12",
@@ -94,7 +94,7 @@
     {
       "id": "P22",
       "status": "PASS",
-      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=0 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
     },
     {
       "id": "P23",
@@ -103,8 +103,8 @@
     },
     {
       "id": "P5",
-      "status": "FAIL",
-      "detail": "working tree is dirty or has untracked files (only tmp/ and --allow-file are allowed):  docs/evidence/3243/evidence.json docs/evidence/3243/pre-ready-3243.json"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=cache baseline=join command-source=gate.sh scope_head=none scope_baseline=none level=none"
     },
     {
       "id": "P6",
