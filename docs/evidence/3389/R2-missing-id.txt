@@ -1,0 +1,19 @@
+# build=1.0.774e19453bb9 # commit=774e19453bb9a2e3f577551afb82332d030bba67 # dirty=false
+fix_commit=774e19453bb9a2e3f577551afb82332d030bba67
+node=v22.23.5
+ ✓ scripts/page-smoke/staff-instrument-path-param-3389.test.jsx > #3389 R2 缺 id 不再永久加载，落到终止态 > R2-1 /staff/instrument（无 query）渲染「乐器不存在」且无「加载中」
+ ✓ scripts/page-smoke/staff-instrument-path-param-3389.test.jsx > #3389 R2 缺 id 不再永久加载，落到终止态 > R2-2 /staff/instrument/（空段）同样落到终止态
+ ✓ scripts/page-smoke/staff-instrument-path-param-3389.test.jsx > #3389 R2 缺 id 不再永久加载，落到终止态 > R2-3 可证伪负例：修前 effect 形态（if (!id) return）仍转圈
+ Test Files  1 passed (1)
+      Tests  3 passed | 6 skipped (9)
+R2_EMPTY_ID_TERMINAL=1
+R2_NO_SPINNER=1
+R2_TRAILING_SLASH_TERMINAL=1
+R2_NAIVE_SPINNER_RED=1
+R2_VITEST_EXIT=0
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

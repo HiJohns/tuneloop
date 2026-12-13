@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "issue": 3389,
+  "build": "1.0.774e19453bb9",
+  "commit": "774e19453bb9a2e3f577551afb82332d030bba67",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3389.sh r1 > docs/evidence/3389/R1-path-param-render.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3389/R1-path-param-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R1_ROUTE_WIRED=1`、`R1_FETCH_USED_ID=1`、`R1_DETAIL_RENDERED=1`、`R1_NAIVE_PATH_FORM_RED=1`、`R1_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染 `/staff/instrument/inst-1`：`PathParamRedirect` 把路径段转成 `?id=inst-1` 后 `StaffInstrumentDetail` 真实请求 `/api/instruments/inst-1` 并渲染出夹具 SN `32143124153`，且无「加载中」；`discoverH5Routes()` 解析真实 `App-H5.jsx` 得 `/staff/instrument/:id` → `PathParamRedirect`；同文件负例（`:id` 直挂组件）在相同路径下 0 次 `/instruments/*` 请求且无 SN；vitest 3 passed / 6 skipped（`-t R1`）；contract reconcile VERIFY: PASS",
+      "expected": "5 个 token 全为期望值",
+      "negative": "把 `:id` 重新直接挂 `StaffInstrumentDetail` → `R1_DETAIL_RENDERED` 变 0、`R1_FETCH_USED_ID` 变 0；`App-H5.jsx` 接线丢失（仍挂组件本体）→ `R1_ROUTE_WIRED` 变 0；`PathParamRedirect` 不拼 query → `R1_FETCH_USED_ID` 变 0；负例不再判红（修前形态反而能渲染出 SN）→ `R1_NAIVE_PATH_FORM_RED` 变 0",
+      "negative_result": "常驻负例 R1_NAIVE_PATH_FORM_RED=1：同一夹具、同一路径下修前形态（`:id` 直挂组件）请求数为 0、DOM 无 SN（落到终止态而非详情），证明正向断言依赖路由层兼容而非恒真",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3389.sh r2 > docs/evidence/3389/R2-missing-id.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3389/R2-missing-id.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R2_EMPTY_ID_TERMINAL=1`、`R2_NO_SPINNER=1`、`R2_TRAILING_SLASH_TERMINAL=1`、`R2_NAIVE_SPINNER_RED=1`、`R2_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染两个缺 id 入口：`/staff/instrument`（无 query）与 `/staff/instrument/`（空段）均出现既有终止态「乐器不存在」且 DOM 中无「加载中」；同文件负例复刻修前 effect（`if (!id) return` + loading 恒 true）在两个入口仍渲染「加载中」；vitest 3 passed / 6 skipped（`-t R2`）；contract reconcile VERIFY: PASS",
+      "expected": "5 个 token 全为期望值",
+      "negative": "恢复修前 `if (!id) return` → `R2_NO_SPINNER` 变 0、`R2_EMPTY_ID_TERMINAL` 变 0（重新永久加载）；空段入口未归一 → `R2_TRAILING_SLASH_TERMINAL` 变 0；负例组件不再转圈（判据失效）→ `R2_NAIVE_SPINNER_RED` 变 0",
+      "negative_result": "常驻负例 R2_NAIVE_SPINNER_RED=1：修前 effect 形态（早退 + loading 恒 true）在同一入口仍转圈且不出现「乐器不存在」，证明终止态断言由本次修复产生",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3389.sh r3 > docs/evidence/3389/R3-query-form.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3389/R3-query-form.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R3_QUERY_FORM_LOADS=1`、`R3_CANONICAL_NOT_REDIRECT=1`、`R3_NEW_ROUTE_IS_FORM=1`、`R3_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "jsdom 渲染 `/staff/instrument?id=inst-1` 仍加载并显示 SN `32143124153`（应用内唯一跳转形态零回退）；`discoverH5Routes()` 得 `/staff/instrument` → `StaffInstrumentDetail`（非重定向，无自跳循环）、`/staff/instrument/new` → `StaffInstrumentForm`（静态段未被 `:id` 抢占）；vitest 3 passed / 6 skipped（`-t R3`）；contract reconcile VERIFY: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "canonical 路由被误改成 `PathParamRedirect`（自跳循环）→ `R3_CANONICAL_NOT_REDIRECT` 变 0；`/staff/instrument/new` 接线被改或被 `:id` 抢占 → `R3_NEW_ROUTE_IS_FORM` 变 0；query 形态取不到 id（读参被改坏）→ `R3_QUERY_FORM_LOADS` 变 0",
+      "negative_result": "三个断言均取自真实 `App-H5.jsx` 解析结果与真实渲染：去掉 canonical 路由或改挂重定向会直接使 R3_CANONICAL_NOT_REDIRECT/R3_QUERY_FORM_LOADS 变 0（`discoverH5Routes()` 不带任何默认值）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3389.sh r4 > docs/evidence/3389/R4-eslint.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3389/R4-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R4_ESLINT_EXIT=0`、`R4_ESLINT_NO_UNDEF=0`、`R4_ESLINT_FILES=3`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `eslint --format json` 逐文件检查 `src/App-H5.jsx`、`src/routes/PathParamRedirect.jsx`、`src/pages/StaffInstrumentDetail.jsx`：3 个文件被实际 lint，`no-undef` 0 命中，`fatal:true` 0，退出码 0（`App-H5.jsx` 仅 1 条存量 i18n warning，errorCount=0）；contract reconcile VERIFY: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "漏 import（如 `PathParamRedirect` 未导入）→ `R4_ESLINT_NO_UNDEF` 非 0；只 lint 2 个文件 → `R4_ESLINT_FILES` 变 2；语法错误 → `fatal:true` 命中且退出码非 0 → `R4_ESLINT_EXIT` 非 0",
+      "negative_result": "文件数由 JSON 输出里 `\"filePath\"` 出现次数计得（3），少传一个路径即判红；`no-undef` 为 error 级（eslint.config.mjs），漏导入必然命中",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3389.sh r5 > docs/evidence/3389/R5-h5-build.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3389/R5-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R5_H5_BUILD_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run build`（Vite H5 生产构建，`main.jsx` → `App-H5.jsx` 路由表）成功：`✓ built in 23.27s`，且产出 `frontend-mobile/dist/index.html`（R5_DIST_INDEX=1，非空跑）；contract reconcile VERIFY: PASS",
+      "expected": "R5_H5_BUILD_EXIT=0",
+      "negative": "构建失败（新 import 路径错误 / JSX 语法错）→ `R5_H5_BUILD_EXIT` 非 0；用 Node 24 构建 → Taro/Vite 工具链 `module is not defined in ES module scope` 失败",
+      "negative_result": "退出码直接取自 `npm run build`；另打印 `R5_DIST_INDEX` 证明产物真实生成，避免「空跑 exit 0」被当作通过",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3389.sh r6 > docs/evidence/3389/R6-smoke.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3389/R6-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R6_SMOKE_EXIT=0`、`R6_SMOKE_PASSED_FILES_POSITIVE=1`、`R6_SMOKE_FAILED_TOKENS=0`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run smoke`（jsdom 全量页面冒烟，含本单新增 `staff-instrument-path-param-3389.test.jsx`）：`Test Files 71 passed (71)`、`Tests 375 passed (375)`，失败计数 0；contract reconcile VERIFY: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "既有用例回归 → `R6_SMOKE_EXIT` 非 0；新用例未被 `vitest.config.js` 的 include 收录 → `R6_SMOKE_PASSED_FILES_POSITIVE` 变 0；汇总出现 failed → `R6_SMOKE_FAILED_TOKENS` 非 0",
+      "negative_result": "通过文件数取汇总行 `Test Files N passed` 的 N（71 > 0），失败数取 `N failed` 求和（0）；两者都由真实汇总解析，不是常量",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3389.sh r7 > docs/evidence/3389/R7-weapp-probe.txt`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3389/R7-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NATIVE_TAGS=0`、`R7_WEAPP_PAGE_BUNDLE=1`；末行 `RESULT: PASS`",
+      "actual": "Node 22 下 `npm run build:weapp` 成功；`dist-weapp` 内 `*.wxml`（`base.wxml` 除外）原生 HTML 交互/媒体标签命中 0 个文件；`dist-weapp/pages-weapp/staff-instrument-detail/index.js` 产物存在（共享 `.jsx` 的 Taro 编译未回退）；contract reconcile VERIFY: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "weapp 可达路径引入原生 `div/img/button/input/textarea` → `R7_WEAPP_NATIVE_TAGS` 非 0；页面未进构建（`dist-weapp/pages-weapp/staff-instrument-detail/index.js` 缺失）→ `R7_WEAPP_PAGE_BUNDLE` 变 0；构建失败 → `R7_WEAPP_BUILD_EXIT` 非 0",
+      "negative_result": "探针在本次构建产物上执行（非缓存目录比对）；页面产物存在性按绝对路径 `-f` 判定，默认 0（缺失即判红）",
+      "pass": true
+    }
+  ]
+}
