@@ -1,0 +1,7 @@
+# build=1.0.b8a5d7b44480 # commit=b8a5d7b44480a7be9058759d4b19cfee20b3d96e # dirty=false
+# ui_md_section=2.26 lines=35
+R10_UI_DOC_SECTION=1
+R10_UI_DOC_FIELDS=2
+R10_UI_DOC_BLOCKERS=6
+R10_UI_DOC_SUCCESS=1
+RESULT: PASS

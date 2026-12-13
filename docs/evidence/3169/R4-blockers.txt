@@ -1,0 +1,21 @@
+# build=1.0.b8a5d7b44480 # commit=b8a5d7b44480a7be9058759d4b19cfee20b3d96e # dirty=false
+R4_ORDERS_RENDERED=1
+R4_ORDER_STATUS_CN=1
+R4_ORDER_JUMP=1
+R4_SUBMIT_ENABLED=1
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R4 阻断态 40921 / 40922 > renders in-progress orders with a Chinese status and a jump to my leases 348ms
+R4_BILLS_RENDERED=1
+R4_BILL_AMOUNT_YUAN=1
+R4_BILL_TYPE_CN=1
+ ✓ scripts/page-smoke/account-cancel-3169.test.jsx > #3169 R4 阻断态 40921 / 40922 > renders outstanding bills with type, yuan amount and status
+ Test Files  1 passed (1)
+      Tests  2 passed | 5 skipped (7)
+vitest_exit=0
+R4_ORDERS_RENDERED=1
+R4_ORDER_STATUS_CN=1
+R4_ORDER_JUMP=1
+R4_BILLS_RENDERED=1
+R4_BILL_AMOUNT_YUAN=1
+R4_BILL_TYPE_CN=1
+R4_SUBMIT_ENABLED=1
+RESULT: PASS
