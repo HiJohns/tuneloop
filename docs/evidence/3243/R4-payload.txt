@@ -1,5 +1,5 @@
-# build=1.0.97aa571b7fdb # commit=97aa571b7fdb826f6fbb61be4b25afd2514e22e8 # dirty=false
-# tree=9363610f24d5edd62efa710eed8cb240a0b63bd3
+# build=1.0.a3f34deaacf4 # commit=a3f34deaacf4ef75599ad9638a3e52e133df8d3c # dirty=true
+# tree=a3f34deaacf4ef75599ad9638a3e52e133df8d3c
 GO_TEST_EXIT=0
 PAY_BADGES=1
 PAY_CONTEXTS=4
@@ -9,7 +9,7 @@ PAY_LABEL_ORG=1
 PAY_LEGACY_NOT_CUSTOMER=1
 PAY_RANKS_OK=1
 R4_OK=1
-VERIFY_HIT=49
+VERIFY_HIT=58
 VERIFY_MISS=0
 VERIFY_MISMATCH=0
 VERIFY_MANUAL=0
