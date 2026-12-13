@@ -22,7 +22,7 @@
       "assert": "exit 0；首行 provenance；单文件 `vitest run -t R1` + `@testing-library/react` `render(` 的 DOM/请求断言与接线断言 `R1_CASES=7`、`R1_ID_FETCH_HITS=7`、`R1_WIRING_PROPS=7`、`R1_NAIVE_PATH_FORM_RED=7`、`R1_WEAPP_IMPORT_HITS=0`、`R1_VITEST_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "jsdom 逐条渲染 7 条路径参数入口（`/content/contact_us`、`/checkout/inst-1`、`/receive/order-1?instrument=inst-1`、`/return/order-1?instrument=inst-1`、`/messages/msg-1`、`/staff/receiving/order-1?instrument=inst-1`、`/return-settlement/order-1`）：`PathParamRedirect` 落回 canonical query 后各自真实请求目标 id（`/public/settings/contact_us`、`/public/instruments/inst-1`、三次 `/orders/order-1`、`/notifications/msg-1`、`/user/settlements/order-1/calculate`）并渲染页面本体标记（联系我们 / 费用明细 / 确认收货 / 归还乐器 / MSG-TITLE-3390 / 接收确认 / 归还申请已提交）；同文件 `discoverH5Routes()` 解析真实 `frontend-mobile/src/App-H5.jsx` 得 7 条 `:param` 路由 → `PathParamRedirect` 且 `to`/`pathParam`/`queryParam` 与映射表逐字一致；修前形态（`:param` 直挂页面组件）在 7 条入口下 0 次目标 id 请求；weapp 入口 `src/app.tsx` 与 `App-H5.jsx` 之外的源文件对 `PathParamRedirect` 命中 0；vitest 17 passed / 15 skipped（`-t R1`）；contract reconcile VERIFY: PASS",
       "expected": "`R1_CASES=7`、`R1_ID_FETCH_HITS=7`、`R1_WIRING_PROPS=7`、`R1_NAIVE_PATH_FORM_RED=7`、`R1_WEAPP_IMPORT_HITS=0`、`R1_VITEST_EXIT=0`",
-      "negative": "修前形态（`:param` 直挂页面组件）→ `R1_NAIVE_PATH_FORM_RED` 变 `0`；接线丢 props/丢路由 → `R1_WIRING_PROPS` 小于 `7`；重定向不再带 id → `R1_ID_FETCH_HITS` 小于 `7`",
+      "negative": "修前形态（`:param` 直挂页面组件）→ `R1_NAIVE_PATH_FORM_RED` 变 `0`；接线丢 props/丢路由 → `R1_WIRING_PROPS` 小于 `7`",
       "negative_result": "常驻负例 R1_NAIVE_PATH_FORM_RED=7：同一夹具、同一入口下修前形态 0 次目标 id 请求、页面标记不出现，证明正向断言由路由层兼容产生而非恒真；R1_WIRING_PROPS 直接读真实路由表文本 + `discoverH5Routes()` 解析结果，缺一项即少计",
       "pass": true
     },
@@ -65,7 +65,7 @@
       "actual": "Node 22 下 `eslint --format json` 逐文件检查 `frontend-mobile/src/App-H5.jsx` 与 `frontend-mobile/src/routes/PathParamRedirect.jsx`：2 个文件被实际 lint，`no-undef` 0 命中，`fatal:true` 0，退出码 0（`App-H5.jsx` 仅 1 条存量 i18n warning，errorCount=0）；contract reconcile VERIFY: PASS",
       "expected": "`R4_ESLINT_EXIT=0`、`R4_ESLINT_NO_UNDEF=0`、`R4_ESLINT_FILES=2`",
       "negative": "漏 import/未定义变量 → `R4_ESLINT_NO_UNDEF` 非 `0`；只 lint 一文件 → `R4_ESLINT_FILES` 变 `1`",
-      "negative_result": "文件数由 JSON 输出里 `\"filePath\"` 出现次数计得（2），少传一个路径即判红；`no-undef` 在 `eslint.config.mjs` 为 error 级，漏导入 `useLocation` 等必然命中",
+      "negative_result": "文件数由 JSON 输出里 `\"filePath\"` 出现次数计得（2），少传一个路径即判红；`no-undef` 在 `frontend-mobile/eslint.config.mjs` 为 error 级，漏导入 `useLocation` 等必然命中",
       "pass": true
     },
     {
@@ -78,7 +78,7 @@
       "assert": "exit 0；首行 provenance；`npm run build` 退出码进 token `R5_H5_BUILD_EXIT=0`；末行 `RESULT: PASS`",
       "actual": "Node 22 下 `npm run build`（Vite H5 生产构建，`main.jsx` → `App-H5.jsx` 路由表）成功：3065 modules transformed、产出 `dist/index.html` 与 `dist/assets/index-*.js`（R5_DIST_INDEX=1，证明不是空跑）；contract reconcile VERIFY: PASS",
       "expected": "`R5_H5_BUILD_EXIT=0`",
-      "negative": "构建失败 → `R5_H5_BUILD_EXIT` 非 `0`；错误 Node 版本 → 构建失败（须 Node 22）",
+      "negative": "构建失败 → `R5_H5_BUILD_EXIT` 非 `0`",
       "negative_result": "退出码直接取自 `npm run build`；另打印 `R5_DIST_INDEX` 证明产物真实生成，避免「空跑 exit 0」被当作通过",
       "pass": true
     },
