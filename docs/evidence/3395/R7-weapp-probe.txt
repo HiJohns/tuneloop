@@ -1,0 +1,7 @@
+# build=1.0.79e9334402df # commit=79e9334402dfa66b99e72bc9156258ae0d98fc56 # dirty=false
+R7_WEAPP_BUILD_EXIT=0
+R7_WEAPP_NATIVE_TAGS=0
+R7_WEAPP_PAGE_BUNDLE=1
+-- taro build:weapp (rc=0) --
+  Compiled successfully in 1.17m
+RESULT: PASS
