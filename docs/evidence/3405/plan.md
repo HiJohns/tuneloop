@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3405 — [Bug] H5 维修服务支付成功后落通用成功页（租赁文案、无回维修单入口），weapp 回维修单详情 → 两端不等价
 Checks-Index: v1
@@ -19,6 +19,61 @@ Tags: bug, frontend
 >   `SKIP:CHECK_NOT_SELECTED e2e-replay-assertion`（内联：非数据/报表链路，结果正确性由 DOM 渲染后的真实路由断言直接判定）。
 > - `frontend-diag` 已执行：Issue 描述为**导航目标不一致**（不是运行时异常）；判据由「点击支付后的真实 location」直接判定，无需 Console/后端日志取证（见 `## Bug Reflection Matrix`）。
 > - 本轮未执行 `npm run build` / `npm run smoke` / `vitest` / `eslint` / 全量 pre-ready，未创建 worktree（light 边界）；运行期证据全部由 `/work` 在 heavy worker 生成。
+
+## Rev 2 Delta（plan_gap 补计划，2026-12-13）
+
+Rev 1 → Rev 2 只做**声明 / 元数据**修正：不改 `## Verification Matrix`、不改 `## Evidence Contract`、不改 Evidence Types / G0 / Assertions / Artifact Provenance / Out of Scope，也不改任何产品行为判据。
+
+### 触发（Developer Investigation Packet，`root_cause: plan_gap`）
+
+gate 实测 P6：
+
+```
+CHECK:P6 FAIL changed files not declared in the plan (Architect approval required):
+  docs/evidence/3405/claim-base.json docs/evidence/3405/evidence.json
+```
+
+`--changed-files` 取自 `git diff --name-only origin/develop...HEAD`，即本单两个提交（`fix(issue-3405)` + `docs(evidence)`）的完整变更集。
+
+### Architect 复核（独立复现，不采信 packet 结论）
+
+| 事项 | 复核方法 | 结果 |
+|---|---|---|
+| P6 口径 = 精确匹配「`### Files` 反引号路径 + Verification Matrix 文件列」 | `sed -n '421,440p;1592,1615p' ~/.config/opencode/scripts/pre-ready-check.sh` | 已确认：变更集中未声明的路径即 FAIL（`--allow-file` 为唯一豁免） |
+| 未声明文件恰好两个 | 复用同一 `extract_plan_allowed_paths` awk 逻辑对 `docs/evidence/3405/plan.md` 抽取，再 `comm -13` 比对 `git diff --name-only origin/develop...origin/issue-3405` | 命中 `docs/evidence/3405/claim-base.json`、`docs/evidence/3405/evidence.json`，**无其它** |
+| 分支状态 | `git log --oneline origin/develop..origin/issue-3405` | `796b42660 docs(evidence): issue-3405 evidence bundle`、`dcff2372a fix(issue-3405): …` |
+| evidence.json 5 行齐全 | `jq -r '.rows[] \| "\(.id) pass=\(.pass) exit=\(.exit)"'` + 逐产物首末行 | R1–R5 全 `pass=true` / `exit=0`；5 个 artifact 首行 provenance、末行 `RESULT: PASS` |
+| claim-base 归属 | `git log -1 --format=%s c57fccaf2`、`601b4dbd3`；`docs/evidence/3316/escalation-3316.md:22` | 最近两笔提交与 #3316 均把 claim-base 定为 **host-local（不入库、不入 Files）** |
+| P21 口径 | `sed -n '1258,1296p' ~/.config/opencode/scripts/pre-ready-check.sh` | `checks_applied` 每项须可解析为 `prompts/checks/<name>`；裸名（`light-heavy`）→ `E_CHECKS_APPLIED_UNKNOWN` + 基线缺失 |
+| 复核基线 | `git rev-parse origin/develop` / `git merge-base origin/develop origin/issue-3405` | develop `386b0c5f8`；本分支 merge-base `8db0d4b62`（Rev 1 事实口径仍成立，无代码面冲突） |
+| 合入无冲突 | `git merge-tree --write-tree --name-only origin/issue-3405 origin/develop` | 无冲突（exit 0）；`Payment.jsx` 自 `a71e67c4c` 起在 develop 上零改动（`git log --oneline a71e67c4c..origin/develop -- frontend-mobile/src/pages/Payment.jsx` 为空）→ Rev 1 行号事实仍成立 |
+
+### D8 证据包路径（本单唯一计划变更）
+
+- `docs/evidence/3405/evidence.json`：**交付物** → 入库并登记 `### Files`（P12/P21 读取，`/review` 与 `render-report.sh` 的唯一证据源；同级 #3391/#3394 同形）。
+- `docs/evidence/3405/claim-base.json`：**claim 期 marker，host-local** → 不入库、不入 `### Files`；P19/P22 从工作树读取即可（缺失只 WARN `legacy`）。
+- 负例（两种都判红）：① 两者都不声明 → P6 FAIL（本轮实测已复现）；② 把 `claim-base.json` 也入库并声明 → 跨节点 `base_sha` 指向他人集成点，后续 claim 覆盖历史（与 `c57fccaf2`(#3356) / `601b4dbd3`(#3241) 的口径相反）。
+- 不在本单新增 `.gitignore` 全局忽略规则：那是跨所有 Issue 的仓库级策略变更，属 Out of Scope（如需收敛另立 Issue）；本单用既有 `--allow-file` 机制。
+
+### D9 证据包元数据（不做会立刻再红一轮）
+
+- `evidence.json` 的 `checks_applied` 必须是 `prompts/checks/` 下的**文件名（含 `.md`）**且包含基线三项，取值与本单 Rev 1 selector 结果一致：
+  `["light-heavy.md","verification-matrix.md","plan-completeness.md","frontend-diag.md","api-path-check.md"]`。
+- `docs/evidence/3405/plan.md` 必须刷新为本 Rev 2 全文：`bash ~/.config/opencode/scripts/plan-source.sh --issue 3405 --fresh`。
+
+### 交付步骤（`/work` 只需这 4 步；判据、产物、证据行、负例集合全不变）
+
+1. `git rm --cached docs/evidence/3405/claim-base.json`（**保留工作树文件**，不要删除本地 marker）。
+2. 按 D9 修正 `docs/evidence/3405/evidence.json` 的 `checks_applied`；按 D9 刷新 `docs/evidence/3405/plan.md`。
+3. 提交（**subject 不得以 `fix(issue-3405)` 开头**，否则 P12 的 expected fix commit 会漂移到新提交）：`chore(issue-3405): keep the claim-base marker host-local and fix the evidence bundle metadata`，footer 含 `Model: <model>`。
+4. 重跑 gate：`claim-base.json` 与 gate 刚生成的 `pre-ready-3405.json` 若为未跟踪状态，按 P5 允许名单显式传入：
+   `--allow-file docs/evidence/3405/claim-base.json --allow-file docs/evidence/3405/pre-ready-3405.json`。
+   R1–R5 产物**无需重建**：其首行 provenance 指向 fix commit `dcff2372a`，追加 chore 提交不改变该事实（P12 只要求 `evidence.commit` = 最新 `fix(issue-3405)` 提交）。
+
+### 不变项（复核用）
+
+- `## Verification Matrix` / `## Evidence Types` / `## G0 Golden Acceptance` / `### Assertions` / `## Artifact Provenance` / `## Evidence Contract` / `## Out of Scope`：**逐字未改**（契约 token 与负例集合不变）。
+- 产品行为、判据与 Rev 1 已锁定的 D1–D7：不变；`### Files` 仅追加 1 行（`evidence.json`）。
 
 ## 事实口径与现状核对（只读，`origin/develop` @ `a71e67c4c`）
 
@@ -200,6 +255,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - **D5（并行票协调）**：#3399（参数键）/ #3394（缺参终止态）/ #3400（membership 装载）均可能先合入 `Payment.jsx`：本单只插入 1 个 `if` 分支，若冲突则按「保留对方改动 + 追加本分支」解决；文档表格追加行同理。已锁定（非阻塞）。
 - **D6（口径权威）**：本单为 **target_semantics**（目标口径：与 weapp 等价）；修前「统一落 `/success`」仅作 **historical_baseline** 用于负例自证伪。已锁定。
 - **D7（UI 静态行）**：R2 为文档静态断言，按 **UI static exemption** 处理（无控件渲染）。已锁定。
+- **D8（证据包路径）**：`docs/evidence/3405/evidence.json` 入库并登记 `### Files`；`docs/evidence/3405/claim-base.json` 为 claim 期 host-local marker，**不入库、不入 Files**，gate 用 `--allow-file` 放行。已锁定（口径同 #3356 / #3241 / #3316）。
+- **D9（证据包元数据）**：`checks_applied` 用 `prompts/checks/<name>.md` 形式且含基线三项；`plan.md` 刷新为 Rev 2。已锁定。
 - **未决项**：无（产品口径由 Issue 指定「先只收敛 `repair_service`」）。
 
 ## Out of Scope
@@ -220,6 +277,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/cases/repair-service.md`
 - `docs/cases/h5-weapp-differences.md`
 - `docs/evidence/3405/plan.md`
+- `docs/evidence/3405/evidence.json`
 - `docs/evidence/3405/R1-repair-success-landing.txt`
 - `docs/evidence/3405/R2-docs.txt`
 - `docs/evidence/3405/R3-eslint.txt`
@@ -234,4 +292,5 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - Confidence: high
 
 *Model: deepseek-flash*
+
 
