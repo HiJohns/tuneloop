@@ -1,7 +1,7 @@
 {
   "issue": 3397,
-  "overall": "FAIL",
-  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3397/tmp/pre-ready-3397.xrby2T/plan.md",
+  "overall": "PASS",
+  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3397/tmp/pre-ready-3397.13k4I9/plan.md",
   "plan_sha256": "3b6d7e7b44374d9afa6944e634508dede3341c235f3971652506f3ef66d6cc9f",
   "config_sha": "1fed6fe3ac63fd891e8a4b0ec251b05425361c53",
   "provenance": {
@@ -24,7 +24,7 @@
     "override_sha256": null
   },
   "summary": "docs/evidence/3397/work-summary.md",
-  "timestamp": "20261213-190809",
+  "timestamp": "20261213-191050",
   "checks": [
     {
       "id": "P1",
@@ -38,8 +38,8 @@
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: wallet.max_gift_amount"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
