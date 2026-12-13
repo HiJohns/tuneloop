@@ -1,0 +1,16 @@
+backend/handlers/gift_pay_ratio.go
+backend/handlers/gift_cap_3397_test.go
+backend/handlers/payment_calculate.go
+backend/handlers/user_rental.go
+docs/spec/api/api.md
+scripts/verify-3397.sh
+docs/evidence/3397/plan.md
+docs/evidence/3397/evidence.json
+docs/evidence/3397/work-summary.md
+docs/evidence/3397/changed-files.txt
+docs/evidence/3397/R1-quote-vs-payment.txt
+docs/evidence/3397/R2-ratio-resolution.txt
+docs/evidence/3397/R3-zero-ratio.txt
+docs/evidence/3397/R4-docs-api.txt
+docs/evidence/3397/R5-build-unit.txt
+docs/evidence/3397/pre-ready-3397.json
