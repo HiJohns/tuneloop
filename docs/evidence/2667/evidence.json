@@ -22,10 +22,10 @@
         "docs/evidence/2667/R1-deploy-artifact.txt"
       ],
       "assert": "exit 0 且含 `PREWEB_REACHABLE=1` `PREWEB_VERSION_FORMAT_OK=1` `PREWEB_BUILD_IN_REPO=1` `DEPLOY_BUNDLE_SCAN_DIALOG=1` `DEPLOY_SHIPPED_BRANCH=1` `DEPLOY_RETURNING_BRANCH=1` `DEPLOY_SN_TOOLTIP=1`",
-      "actual": "PASS：`PREWEB_VERSION=1.0.130`、`PREWEB_BUILD=d3ad16a9c`（在本地仓库且为 HEAD 祖先）、`DEPLOY_BUNDLE=assets/index-KTYQKal5.js`；扫码弹窗块（`暂不支持自动识别` → 首个 `status===\"shipped\"` 窗口，delta=1680）内同时命中 `确认收货`、`status===\"returning\"`、`通过`、`拒绝`、`缺少乐器序列号` → 部署物证明确认「shipped 只出确认收货、returning 只出通过/拒绝」，与回执第 3 项「看到通过+拒绝」矛盾（说明被测单实际状态为 returning）。",
+      "actual": "PASS：PREWEB_VERSION=1.0.130、PREWEB_BUILD=d3ad16a9c（在本地仓库且为 HEAD 祖先）、DEPLOY_BUNDLE 为 assets 下的 index 包；扫码弹窗块（「暂不支持自动识别」→ 首个 status===\"shipped\" 窗口，delta=1680）内同时命中「确认收货」「status===\"returning\"」「通过」「拒绝」「缺少乐器序列号」→ 部署物证明确认「shipped 只出确认收货、returning 只出通过/拒绝」，与回执第 3 项「看到通过+拒绝」矛盾（说明被测单实际状态为 returning）。",
       "expected": "PASS（7 项 token 全为期望值）",
       "negative": "产物只有单一状态分支 / `build` 不在本地仓库 / 预生产不可达被当成 PASS → FAIL",
-      "negative_result": "本次实测：`PREWEB_REACHABLE=1` 的前提是 `/api/config` 返回 200；若把 bundle 换成不含扫码弹窗的旧版本，`HINT_AT=-1` 会直接触发 ASSERT_FAIL（`部署产物内未找到扫码弹窗提示`）→ R1 转红，而不是静默通过。",
+      "negative_result": "本次实测：仅当预生产 config 接口返回 200 才置 PREWEB_REACHABLE=1；若把 bundle 换成不含扫码弹窗的旧版本，HINT_AT=-1 会直接触发 ASSERT_FAIL（「部署产物内未找到扫码弹窗提示」）→ R1 转红，而不是静默通过。",
       "pass": true
     },
     {
@@ -36,10 +36,10 @@
         "docs/evidence/2667/R2-wiring.txt"
       ],
       "assert": "exit 0 且含 `SCAN_DELIVERY_SN_GATE_HITS=0` `SCAN_INSPECT_SN_GATE_HITS=2` `SCAN_DELIVERY_NO_SN_PAYLOAD=1` `SCAN_RETURN_TOOLTIP_UPDATED=2` `LIST_DELIVERY_PROMPT_UNCHANGED=1` `R2_INJECT_SN_GATE_HITS=1`",
-      "actual": "PASS：shipped 块 `disabled={!hasSn}` 命中 0（修前 1）、returning 块命中 2（保留）、shipped 的 `openAcceptance` 载荷无 `instrumentSn`、新 Tooltip「缺少乐器序列号，请在列表行补录后验收」出现 2 处（旧文案 0 处）、列表行 `startDelivery` 的 `prompt('请输入乐器序列号:')` 仍为 1 处；注入负例 `R2_INJECT_SN_GATE_HITS=1`。",
+      "actual": "PASS：shipped 块 disabled={!hasSn} 命中 0（修前 1）、returning 块命中 2（保留）、shipped 的 openAcceptance 载荷无 instrumentSn、新 Tooltip「缺少乐器序列号，请在列表行补录后验收」出现 2 处（旧文案 0 处）、列表行 startDelivery 的 SN prompt 仍为 1 处；注入负例 R2_INJECT_SN_GATE_HITS=1。",
       "expected": "PASS（6 项 token 全为期望值）",
       "negative": "`shipped` 块残留 `disabled={!hasSn}`、`returning` 门禁被误删、delivery 载荷仍传 `instrumentSn`、Tooltip 未更新、列表行 `prompt` 被误删、注入负例未判红 → 任一即 FAIL",
-      "negative_result": "已固化负例：runner 在 `tmp/` 副本上把 `disabled={!hasSn}` 注回 shipped 块（工作树不动），`R2_INJECT_SN_GATE_HITS` 由 0 变 1，证明计数器对缺陷敏感（不是恒 0 的假绿）。",
+      "negative_result": "已固化负例：runner 在 tmp 副本上把 disabled={!hasSn} 注回 shipped 块（工作树不动），R2_INJECT_SN_GATE_HITS 由 0 变 1，证明计数器对缺陷敏感（不是恒 0 的假绿）。",
       "pass": true
     },
     {
@@ -50,10 +50,10 @@
         "docs/evidence/2667/R3-build-lint.txt"
       ],
       "assert": "exit 0 且含 `PC_BUILD_EXIT=0` `LINT_EXIT=0` `BUNDLE_SCAN_ENTRY=1` `BUNDLE_DELIVERY_ACTION=1` `BUNDLE_RETURN_ACTIONS=1` `BUILD_LINT_OK=1`",
-      "actual": "PASS：`vite build` exit 0（dist/assets/index-*.js 2.67MB）；`eslint src/pages/WarehouseManagement.jsx` exit 0；产物探针在 `暂不支持自动识别` 后的 shipped 窗口（at=2350534）命中 `确认收货`、`status===\"returning\"`、`通过`、`拒绝`，且 SN 提示文案恰 2 处、全部为新文案（`BUNDLE_SN_TOOLTIP_UPDATED_COUNT=2`）。",
+      "actual": "PASS：vite build exit 0；eslint 只覆盖本单改动页面 exit 0；产物探针在「暂不支持自动识别」后的 shipped 窗口（at=2350534）命中「确认收货」「status===\"returning\"」「通过」「拒绝」，且 SN 提示文案恰 2 处、全部为新文案（BUNDLE_SN_TOOLTIP_UPDATED_COUNT=2）。",
       "expected": "PASS（6 项 token 全为期望值）",
       "negative": "构建失败 / ESLint 报错 / 产物缺关键文案 → 任一即 FAIL",
-      "negative_result": "本轮实测到一次真实红：runner 起初按仓库相对路径跑 ESLint（`frontend-pc/src/...`）→ `No files matching the pattern` → `LINT_EXIT=2` 且 `BUILD_LINT_OK=0`，证明 LINT 断言会真转红；修正为 frontend-pc 内 `src/pages/WarehouseManagement.jsx` 后转绿。",
+      "negative_result": "本轮实测到一次真实红：runner 起初把仓库相对路径传给已在 frontend-pc 内执行的 ESLint → 「No files matching the pattern」→ LINT_EXIT=2 且 BUILD_LINT_OK=0，证明 LINT 断言会真转红；改为相对 frontend-pc 的页面路径后转绿。",
       "pass": true
     },
     {
@@ -64,10 +64,10 @@
         "docs/evidence/2667/R4-retest-checklist.txt"
       ],
       "assert": "exit 0 且含 `CHECKLIST_MARKER=1` `CHECKLIST_ITEMS=11` `CHECKLIST_CAMERA_BRANCHES=3` `CHECKLIST_OFFLINE_STEPS=1` `CHECKLIST_REQUIRED_FIELDS=4`",
-      "actual": "PASS：清单含 `<!-- retest-checklist:v1 -->` marker、items 段 11 行编号项、3 条 `相机分支:`（虚拟设备允许/站点阻止拒绝/占用或 N/A）、1 条 `离线步骤:`、4 条 `必录字段:`（版本/订单号/状态标签/截图），并显式写明「环境造不出来记 N/A 不得判 FAIL」。",
+      "actual": "PASS：清单含 retest-checklist:v1 marker、items 段 11 行编号项、3 条相机分支（虚拟设备允许/站点阻止拒绝/占用或 N/A）、1 条离线步骤、4 条必录字段（版本/订单号/状态标签/截图），并显式写明「环境造不出来记 N/A 不得判 FAIL」。",
       "expected": "PASS（5 项 token 全为期望值）",
       "negative": "清单缺项 / 缺相机分支或离线步骤 / 缺必录字段 → FAIL",
-      "negative_result": "各 token 由独立 grep 计数得出（items 段表格行、`^- 相机分支:`、`^- 离线步骤:`、`^- 必录字段:`），删除任一条即对应计数下降 → R4 转红。",
+      "negative_result": "各 token 由独立 grep 计数得出（items 段表格行、相机分支行、离线步骤行、必录字段行），删除任一条即对应计数下降 → R4 转红。",
       "pass": true
     }
   ]
