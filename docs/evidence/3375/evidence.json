@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "issue": 3375,
+  "build": "1.0.a3b110afb895",
+  "commit": "a3b110afb895c3e836d03d74bec7232a306a00b6",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3375.sh r1 > docs/evidence/3375/R1-loss-manage.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3375/R1-loss-manage.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `LOSS_MANAGE_SCROLL_PRESENT=1`、`LOSS_MANAGE_SCROLL_FLEX_BASIS_0=1`、`LOSS_MANAGE_SCROLL_MIN_HEIGHT_0=1`、`LOSS_MANAGE_SCROLL_OVERFLOW_AUTO=1`、`LOSS_MANAGE_LAST_ACTION_IN_SCROLL=1`、`LOSS_MANAGE_LAST_ACTION_CLICK_OK=1`、`LOSS_MANAGE_HEADER_OUTSIDE=1`、`LOSS_MANAGE_ROOT_BOUNDED=1`、`LOSS_MANAGE_NO_OVERFLOW_RED=1`、`LOSS_MANAGE_NO_MIN_HEIGHT_RED=1`、`LOSS_MANAGE_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "vitest 4/4 passed for the suite; R1 single-page run ok; all 11 contract tokens matched (container three-axis + last-row click + header outside + bounded root + two negatives); contract reconcile VERIFY: PASS",
+      "expected": "11 个 token 全为期望值",
+      "negative": "容器缺 `overflowY` → `LOSS_MANAGE_SCROLL_OVERFLOW_AUTO` 变 0；缺 `minHeight:0` → `LOSS_MANAGE_SCROLL_MIN_HEIGHT_0` 变 0；`flex:1` 未写成 `1 1 0%` → `LOSS_MANAGE_SCROLL_FLEX_BASIS_0` 变 0；样式/testid 挂到根层或列表子容器 → `LOSS_MANAGE_LAST_ACTION_IN_SCROLL` 变 0；页首被卷进容器 → `LOSS_MANAGE_HEADER_OUTSIDE` 变 0；末位行点击不跳详情 → `LOSS_MANAGE_LAST_ACTION_CLICK_OK` 变 0；守卫恒真 → `LOSS_MANAGE_NO_OVERFLOW_RED` / `LOSS_MANAGE_NO_MIN_HEIGHT_RED` 变 0；vitest 失败 → `LOSS_MANAGE_VITEST_EXIT` 非 0",
+      "negative_result": "red baseline (unmodified product code) measured LOSS_MANAGE_SCROLL_PRESENT=0 / FLEX_BASIS_0=0 / MIN_HEIGHT_0=0 / OVERFLOW_AUTO=0 / LAST_ACTION_IN_SCROLL=0 / HEADER_OUTSIDE=0 (tmp/red-green-3375.log); the two self-falsification negatives stay 1 after the fix",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3375.sh r2 > docs/evidence/3375/R2-loss-detail.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3375/R2-loss-detail.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `LOSS_DETAIL_SCROLL_PRESENT=1`、`LOSS_DETAIL_SCROLL_FLEX_BASIS_0=1`、`LOSS_DETAIL_SCROLL_MIN_HEIGHT_0=1`、`LOSS_DETAIL_SCROLL_OVERFLOW_AUTO=1`、`LOSS_DETAIL_LAST_ACTION_IN_SCROLL=1`、`LOSS_DETAIL_LAST_ACTION_CLICK_OK=1`、`LOSS_DETAIL_HEADER_OUTSIDE=1`、`LOSS_DETAIL_NO_OVERFLOW_RED=1`、`LOSS_DETAIL_NO_MIN_HEIGHT_RED=1`、`LOSS_DETAIL_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "detail page renders rec-open-1 (SN: SN-3375-1); restore action is the last interactive element inside the scroller and expands the restore form on click; all 10 contract tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "10 个 token 全为期望值",
+      "negative": "缺 `overflowY` → `LOSS_DETAIL_SCROLL_OVERFLOW_AUTO` 变 0；「恢复上架」不在容器内 → `LOSS_DETAIL_LAST_ACTION_IN_SCROLL` 变 0；点击不展开恢复表单 → `LOSS_DETAIL_LAST_ACTION_CLICK_OK` 变 0；页首被卷进容器 → `LOSS_DETAIL_HEADER_OUTSIDE` 变 0；守卫恒真 → `LOSS_DETAIL_NO_OVERFLOW_RED` / `LOSS_DETAIL_NO_MIN_HEIGHT_RED` 变 0；vitest 失败 → `LOSS_DETAIL_VITEST_EXIT` 非 0",
+      "negative_result": "red baseline: LOSS_DETAIL_SCROLL_*=0 and LOSS_DETAIL_LAST_ACTION_IN_SCROLL=0 before the fix; self-falsification negatives (drop overflowY / drop minHeight:0) both judged false by the same guard",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3375.sh r3 > docs/evidence/3375/R3-loss-register.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3375/R3-loss-register.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `LOSS_REGISTER_SCROLL_PRESENT=1`、`LOSS_REGISTER_SCROLL_FLEX_BASIS_0=1`、`LOSS_REGISTER_SCROLL_MIN_HEIGHT_0=1`、`LOSS_REGISTER_SCROLL_OVERFLOW_AUTO=1`、`LOSS_REGISTER_LAST_ACTION_IN_SCROLL=1`、`LOSS_REGISTER_LAST_ACTION_CLICK_OK=1`、`LOSS_REGISTER_HEADER_OUTSIDE=1`、`LOSS_REGISTER_NO_OVERFLOW_RED=1`、`LOSS_REGISTER_NO_MIN_HEIGHT_RED=1`、`LOSS_REGISTER_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "register page renders 提交丢失登记; submit is the last interactive element inside the scroller; clicking without an instrument triggers the in-place 请选择丢失的乐器 validation and no POST /instruments/:id/lost; all 10 contract tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "10 个 token 全为期望值",
+      "negative": "缺 `minHeight:0` → `LOSS_REGISTER_SCROLL_MIN_HEIGHT_0` 变 0；提交按钮被移出容器 → `LOSS_REGISTER_LAST_ACTION_IN_SCROLL` 变 0；点击未触发「请选择丢失的乐器」校验（或误发 `POST /api/instruments/:id/lost`）→ `LOSS_REGISTER_LAST_ACTION_CLICK_OK` 变 0；页首被卷进容器 → `LOSS_REGISTER_HEADER_OUTSIDE` 变 0；守卫恒真 → 两条负例 token 变 0；vitest 失败 → `LOSS_REGISTER_VITEST_EXIT` 非 0",
+      "negative_result": "red baseline: LOSS_REGISTER_SCROLL_*=0 before the fix; the guard rejects a container that keeps overflowY but drops minHeight:0 (LOSS_REGISTER_NO_MIN_HEIGHT_RED=1)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3375.sh r4 > docs/evidence/3375/R4-weapp-shell.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3375/R4-weapp-shell.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_SHELL_MANAGE_RENDER=1`、`WEAPP_SHELL_DETAIL_RENDER=1`、`WEAPP_SHELL_REGISTER_RENDER=1`、`WEAPP_SHELL_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "3 weapp shells each render the shared page (loss-register-entry / loss-open-restore / loss-submit plus the matching loss-*-scroll testid); all 4 contract tokens matched; contract reconcile VERIFY: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "薄壳无法渲染共用页（关键控件缺失）→ 对应 `WEAPP_SHELL_*_RENDER` 变 0；薄壳 import 路径被改成 weapp 独立副本 → 同上；vitest 失败 → `WEAPP_SHELL_VITEST_EXIT` 非 0",
+      "negative_result": "red baseline: WEAPP_SHELL_*_RENDER=0 while the containers were missing (the shells still compiled, proving the token tracks the shared page contract, not shell existence)",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3375.sh r5 > docs/evidence/3375/R5-neutral.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3375/R5-neutral.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_FILES_CHANGED=0`、`SMOKE_2615_MODIFIED=0`、`SMOKE_3375_ADDED=1`、`VERIFY_SCRIPT_ADDED=1`；末行 `RESULT: PASS`",
+      "actual": "BASE=6a415ee0dc8f (merge-base origin/develop HEAD); pages-weapp/** unchanged (0), instrument-loss-2615.test.jsx unchanged (0), new case file and runner both added (A); contract reconcile VERIFY: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "fix range 触碰 `frontend-mobile/src/pages-weapp/**`（哪怕加同一行样式）→ `WEAPP_FILES_CHANGED` 大于 0；改写既有夹具 → `SMOKE_2615_MODIFIED` 大于 0；新用例未新增 → `SMOKE_3375_ADDED` 变 0；runner 未新增 → `VERIFY_SCRIPT_ADDED` 变 0",
+      "negative_result": "static diff is falsifiable: touching pages-weapp/** would make WEAPP_FILES_CHANGED>0 and editing the #2615 fixture would make SMOKE_2615_MODIFIED>0 (both measured 0 here)",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3375.sh r6 > docs/evidence/3375/R6-smoke-2615.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3375/R6-smoke-2615.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `SMOKE2615_VITEST_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "existing #2615 fixture ran unmodified: 4/4 tests passed, exit 0; contract reconcile VERIFY: PASS",
+      "expected": "`SMOKE2615_VITEST_EXIT=0`",
+      "negative": "改动页面结构/文案/testid 导致 #2615 夹具失败 → `SMOKE2615_VITEST_EXIT` 非 0（修前基线若已红则 `PRECONDITION_FAIL`，不得改夹具）",
+      "negative_result": "the fixture is not modified in the fix range (SMOKE_2615_MODIFIED=0 in R5), so a green R6 cannot come from weakening the assertions",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3375.sh r7 > docs/evidence/3375/R7-eslint.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3375/R7-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ESLINT_EXIT=0`、`ESLINT_NOUNDEF=0`、`ESLINT_FILES=3`；末行 `RESULT: PASS`",
+      "actual": "npx eslint on the 3 changed product files: exit 0, no-undef count 0, 3 files linted; contract reconcile VERIFY: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "引入未定义标识符 → `ESLINT_NOUNDEF` 大于 0 且 `ESLINT_EXIT` 非 0；漏 lint 某个改动文件 → `ESLINT_FILES` 小于 3",
+      "negative_result": "ESLINT_NOUNDEF counts no-undef occurrences only; a missing file or an undefined identifier flips it above 0 and ESLINT_EXIT non-zero",
+      "pass": true
+    }
+  ]
+}
