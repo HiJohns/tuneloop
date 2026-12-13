@@ -89,5 +89,6 @@ python3 scripts/testplan_attach.py --repo <repo> --apply
 - 计划关闭后不复活；后续发布/设备补测用**新的** testplan 覆盖。
 - 本次范例：#3141 关闭，iOS 未覆盖项转入 #3382 `weapp-ios-retest`，地址问题
   继续由 #3369 / #3371 跟踪。
-- 工具限制：当前 `/testplan result` 只解析 `PASS` / `FAIL` / `SKIP[external]`，
-  不能表达 `DEFER`；此类计划需人工按本原则关闭，或等工具扩展（Follow-up）。
+- `/testplan result` 支持 `PASS` / `FAIL` / `SKIP[external]` / `DEFER`（`BLOCKED` 同义）；
+  `DEFER` 必须带 `blocked_by=` / `retest_plan=`，不改 Issue；`--no-issue-close`
+  可只记录结果并关闭计划，实现“计划 / Issue 收口解耦”。（#3384）
