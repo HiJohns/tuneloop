@@ -1,7 +1,7 @@
 {
   "issue": 3378,
   "overall": "FAIL",
-  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3378/tmp/pre-ready-3378.Iqc2Bb/plan.md",
+  "plan": "/home/coder/opencode-worktrees/tuneloop/wt-3378/tmp/pre-ready-3378.2Z3nPh/plan.md",
   "plan_sha256": "98eda701475640fea7c0541420d1ec7ad31ffd685ce4c2794dc3387de3dae2b8",
   "config_sha": "90a2e3e6e1dbbefd0ea5310e966d224d204675a9",
   "provenance": {
@@ -10,7 +10,7 @@
     "dirty": false
   },
   "summary": "docs/evidence/3378/work-summary.md",
-  "timestamp": "20261213-121812",
+  "timestamp": "20261213-122042",
   "checks": [
     {
       "id": "P1",
@@ -19,13 +19,13 @@
     },
     {
       "id": "P2",
-      "status": "FAIL",
-      "detail": "Work Summary does not cover the matrix:; row has no status cell: R1 批量删除 reason → 中文（含中文兜底）; row has no status cell: R2 页面接线：失败弹窗内容唯一来源; row has no status cell: R3 既有错误解析语义不回归（#2504 护栏）; row has no status cell: R4 改动文件 lint 与 PC 生产构建"
+      "status": "PASS",
+      "detail": "Work Summary covers all 4 matrix rows with PASS/N/A"
     },
     {
       "id": "P3",
-      "status": "FAIL",
-      "detail": "evidence paths do not exist: Detail.jsx InstrumentStock.jsx List.jsx Modal.warning batchPricing.js console.* contract-check.md diag-feasibility.md external-api-check.md failed[].reason frontend-diag.md frontend-pc/src/pages/InstrumentStock.jsx:323-335 frontend-pc/src/pages/admin/instrument/Detail.jsx:533 frontend-pc/src/pages/admin/instrument/List.jsx:391 frontend-pc/src/utils/batchPricing.js:145 frontend-ui-interaction-check.md light-heavy.md plan-completeness.md verification-matrix.md verify-lib.sh"
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
     },
     {
       "id": "P4",
@@ -34,8 +34,8 @@
     },
     {
       "id": "P12",
-      "status": "FAIL",
-      "detail": "R1: expected does not match the plan contract; R1: negative does not match the plan contract; R2: expected does not match the plan contract; R2: negative does not match the plan contract; R3: expected does not match the plan contract; R4: expected does not match the plan contract"
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 4 row(s) match the plan and have durable artifacts"
     },
     {
       "id": "P14",
@@ -84,8 +84,8 @@
     },
     {
       "id": "P5",
-      "status": "N/A",
-      "detail": "skipped: P12/P14/P15/P16/P17/P19/P20/P21/P22 static checks failed (static checks run first); source=none scope_head=none scope_baseline=none level=none"
+      "status": "FAIL",
+      "detail": "working tree is dirty or has untracked files (only tmp/ and --allow-file are allowed):  docs/evidence/3378/R1-reason-labels.txt docs/evidence/3378/R2-wiring.txt"
     },
     {
       "id": "P6",

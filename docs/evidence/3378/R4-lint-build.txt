@@ -1,10 +1,10 @@
 # build=1.0.eae770a97576 # commit=eae770a97576f54d4051f2b4eade9b1feac6440c # dirty=false
-# issue=3378 mode=r4 head=eae770a97576
+# issue=3378 mode=r4 head=6d2833f03f1c
 
 # eslint files=3 errors=0
-[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-125fc88c at_ms=1797164180533 wait_ms=2798
-[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-125fc88c wait_ms=2798
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797164182758 hold_ms=2225
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-125fc88c at_ms=1797164472938 wait_ms=170
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-125fc88c wait_ms=170
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797164474131 hold_ms=1193
 ESLINT_FILES=3
 EXPECT:ESLINT_FILES=3 OK
 ESLINT_ERRORS=0
@@ -14,8 +14,8 @@ EXPECT:ESLINT_ERRORS=0 OK
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 30.18s
-[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797164214375 hold_ms=31134
+✓ built in 25.08s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797164500217 hold_ms=25747
 BUILD_EXIT=0
 EXPECT:BUILD_EXIT=0 OK
 BUILD_INDEX=1
