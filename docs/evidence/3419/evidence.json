@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "issue": 3419,
+  "build": "1.0.166efa9f7da2",
+  "commit": "166efa9f7da258611cf62c654bcfb402d3d698a3",
+  "dirty": false,
+  "plan_sha256": "312bdc18da99a0e2b2efde8736bbd7de1d2baf0a25ac8dd86d4c815e1a8b2bc4",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3419.sh r1`",
+      "artifacts": [
+        "docs/evidence/3419/R1-docs-granularity.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `Q1_DOC_EXAMPLE_YUAN_26=1`、`Q1_DOC_GRANULARITY=1`、`Q1_DOC_FORBID_EQUALITY_ASSERT=1`、`Q1_DOC_BALANCE_CLAMP=1`、`Q1_DOC_BASE_DIFF=1`、`Q1_DOC_OLD_CLAIM_REMOVED=1`、`Q1_DOC_OLD_EXAMPLE_REMOVED=1`、`Q1_OK=1`；末行 `RESULT: PASS`",
+      "expected": "8 个 token 全为期望值",
+      "negative": "文档仍写「换算后逐值相等」（`Q1_DOC_OLD_CLAIM_REMOVED` 取 0）或示例仍为 44（`Q1_DOC_OLD_EXAMPLE_REMOVED` 取 0）或缺任一口径串 → 失败",
+      "exit": 0,
+      "actual": "docs/spec/api/api.md §8.12 文档 grep -F 断言：Q1_DOC_EXAMPLE_YUAN_26=1、Q1_DOC_GRANULARITY=1、Q1_DOC_FORBID_EQUALITY_ASSERT=1、Q1_DOC_BALANCE_CLAMP=1、Q1_DOC_BASE_DIFF=1、Q1_DOC_OLD_CLAIM_REMOVED=1、Q1_DOC_OLD_EXAMPLE_REMOVED=1、Q1_OK=1",
+      "negative_result": "not_triggered：两条负例均成立——旧句「因此两处在「100 分 = 1 元」换算后逐值相等」与示例 `\"gift_points_max\": 44` 均已从 api.md 消失（Q1_DOC_OLD_CLAIM_REMOVED=1、Q1_DOC_OLD_EXAMPLE_REMOVED=1）；若文档回退，两者取 0 且该行判红。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3419.sh r2`",
+      "artifacts": [
+        "docs/evidence/3419/R2-whole-yuan-test.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `Q2_TEST_EXIT=0`、`Q2_TOTAL_RENT_CENTS=6800`、`Q2_DEPOSIT_CENTS=2000`、`Q2_SHIPPING_FEE_CENTS=5000`、`Q2_CASH_TO_PAY_CENTS=8800`、`Q2_PAY_AMOUNT_CENTS=8800`、`Q2_QUOTE_CAP_YUAN=26`、`Q2_PAY_MAX_GIFT_CENTS=2640`、`Q2_QUOTE_TIMES100_CENTS=2600`、`Q2_STRICT_EQUAL=0`、`Q2_GRANULAR_EQUAL=1`、`Q2_DIFF_CENTS=40`、`Q2_BALANCE_CENTS=1000`、`Q2_BALANCE_QUOTE_YUAN=10`、`Q2_BALANCE_PAY_CENTS=2640`、`Q2_PAY_IGNORES_BALANCE=1`、`Q2_OK=1`；末行 `RESULT: PASS`",
+      "expected": "17 个 token 全为期望值",
+      "negative": "严格相等成立（`Q2_STRICT_EQUAL` 取 1）或报价未按整元向下取整（`Q2_QUOTE_CAP_YUAN` 非 26）或子例 B 支付侧被余额夹取（`Q2_PAY_IGNORES_BALANCE` 取 0）→ 失败",
+      "exit": 0,
+      "actual": "httptest 同时挂载真实 CalculateRental 与 CalculatePayment（测试库 127.0.0.1:15433/tuneloop_test_3419；租金 6800 分、押金 2000 分、预计物流费 5000 分、pay_ratio 0.3）：子例 A 余额 200000 分 → Q2_TOTAL_RENT_CENTS=6800、Q2_DEPOSIT_CENTS=2000、Q2_SHIPPING_FEE_CENTS=5000、Q2_CASH_TO_PAY_CENTS=8800、Q2_PAY_AMOUNT_CENTS=8800、Q2_QUOTE_CAP_YUAN=26、Q2_PAY_MAX_GIFT_CENTS=2640、Q2_QUOTE_TIMES100_CENTS=2600、Q2_STRICT_EQUAL=0、Q2_GRANULAR_EQUAL=1、Q2_DIFF_CENTS=40；子例 B 余额 1000 分 → Q2_BALANCE_CENTS=1000、Q2_BALANCE_QUOTE_YUAN=10、Q2_BALANCE_PAY_CENTS=2640、Q2_PAY_IGNORES_BALANCE=1、Q2_OK=1",
+      "negative_result": "not_triggered：Q2_STRICT_EQUAL=0（2600 ≠ 2640）、Q2_QUOTE_CAP_YUAN=26（整元向下取整）、Q2_PAY_IGNORES_BALANCE=1；若实现改成取整元或夹具退回整百基数，Q2_STRICT_EQUAL 会变成 1；若支付侧被余额夹取，Q2_BALANCE_PAY_CENTS 会变成 1000 且 Q2_PAY_IGNORES_BALANCE=0。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3419.sh r3`",
+      "artifacts": [
+        "docs/evidence/3419/R3-build-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `Q3_BUILD_EXIT=0`、`Q3_NEW_TEST_EXIT=0`、`Q3_REGRESSION_3397_EXIT=0`、`Q3_OK=1`；末行 `RESULT: PASS`",
+      "expected": "4 个 token 全为期望值",
+      "negative": "`go build ./...` 非 0、新用例失败、或 `#3397` 三用例失败（断言被误翻转）→ 失败",
+      "exit": 0,
+      "actual": "go build ./... exit 0；TestGiftCapWholeYuanGranularity3419 exit 0；#3397 三用例（QuoteMatchesPayment/RatioResolution/ZeroRatio）回归 exit 0：Q3_BUILD_EXIT=0、Q3_NEW_TEST_EXIT=0、Q3_REGRESSION_3397_EXIT=0、Q3_OK=1",
+      "negative_result": "not_triggered：三个命令均 exit 0；若 go build 失败、本单用例失败或 #3397 三用例断言被误翻转，对应 token 非 0 且该行判红。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash ~/.config/opencode/scripts/pre-ready-check.sh 3419 --summary-file docs/evidence/3419/work-summary.md --changed-files docs/evidence/3419/changed-files.txt --evidence-file docs/evidence/3419/evidence.json --report docs/evidence/3419/pre-ready-3419.json`",
+      "artifacts": [
+        "docs/evidence/3419/pre-ready-3419.json"
+      ],
+      "assert": "assert_type: prose — 人工判定行：`jq` 断言 `summary.result==\"PASS\"`、`summary.fail==0`、P12/P13/P14/P17/P20/P21 为 PASS、P5 非 FAIL",
+      "expected": "gate 0 FAIL",
+      "negative": "任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P17 计划来源不一致、P20 全量痕迹）→ 失败",
+      "exit": 0,
+      "actual": "人工判定行（assert_type: prose）：pre-ready-check.sh 3419 产出 docs/evidence/3419/pre-ready-3419.json，summary.result=PASS、summary.fail=0；P12/P13/P14/P17/P20/P21 均 PASS，P5 由 Gate Scope（Gate-Board #2450，OPEN + type:batch）承担且非 FAIL。",
+      "negative_result": "not_triggered：gate 报告 docs/evidence/3419/pre-ready-3419.json 为 0 FAIL；若任一 P FAIL（P12 缺行、P13 未 push、P14 provenance 失配、P17 计划来源不一致、P20 全量痕迹）该行判红。",
+      "pass": true
+    }
+  ]
+}

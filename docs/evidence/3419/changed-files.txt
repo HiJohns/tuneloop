@@ -1,0 +1,11 @@
+backend/handlers/gift_cap_3419_test.go
+docs/spec/api/api.md
+scripts/verify-3419.sh
+docs/evidence/3419/plan.md
+docs/evidence/3419/evidence.json
+docs/evidence/3419/work-summary.md
+docs/evidence/3419/changed-files.txt
+docs/evidence/3419/R1-docs-granularity.txt
+docs/evidence/3419/R2-whole-yuan-test.txt
+docs/evidence/3419/R3-build-regression.txt
+docs/evidence/3419/pre-ready-3419.json
