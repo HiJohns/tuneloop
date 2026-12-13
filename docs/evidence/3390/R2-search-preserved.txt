@@ -1,0 +1,20 @@
+# build=1.0.0be2a33c36e7 # commit=0be2a33c36e7e4dc700ceb675e65c76968608666 # dirty=false
+fix_commit=0be2a33c36e7e4dc700ceb675e65c76968608666
+node=v22.23.5
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R2 重定向保留既有 query 串 > R2-receive /receive/order-1?instrument=inst-1 同时保留 order_id 与 instrument
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R2 重定向保留既有 query 串 > R2-checkout /checkout/inst-1?resume_pending=p1 保留 resume_pending
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R2 重定向保留既有 query 串 > R2-content /content/contact_us?consent=1 保留 consent
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R2 重定向保留既有 query 串 > R2-naive 可证伪负例：丢 search 的 naive 重定向后探针无 instrument
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R2 重定向保留既有 query 串 > R2-summary 汇总 R2 token
+ Test Files  1 passed (1)
+      Tests  5 passed | 27 skipped (32)
+R2_SEARCH_PRESERVED=3
+R2_PAGE_RECEIVES_INSTRUMENT=1
+R2_NAIVE_DROP_SEARCH_RED=1
+R2_VITEST_EXIT=0
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
