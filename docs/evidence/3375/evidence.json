@@ -23,7 +23,7 @@
       "actual": "vitest 4/4 passed for the suite; R1 single-page run ok; all 11 contract tokens matched (container three-axis + last-row click + header outside + bounded root + two negatives); contract reconcile VERIFY: PASS",
       "expected": "11 个 token 全为期望值",
       "negative": "容器缺 `overflowY` → `LOSS_MANAGE_SCROLL_OVERFLOW_AUTO` 变 0；缺 `minHeight:0` → `LOSS_MANAGE_SCROLL_MIN_HEIGHT_0` 变 0；`flex:1` 未写成 `1 1 0%` → `LOSS_MANAGE_SCROLL_FLEX_BASIS_0` 变 0；样式/testid 挂到根层或列表子容器 → `LOSS_MANAGE_LAST_ACTION_IN_SCROLL` 变 0；页首被卷进容器 → `LOSS_MANAGE_HEADER_OUTSIDE` 变 0；末位行点击不跳详情 → `LOSS_MANAGE_LAST_ACTION_CLICK_OK` 变 0；守卫恒真 → `LOSS_MANAGE_NO_OVERFLOW_RED` / `LOSS_MANAGE_NO_MIN_HEIGHT_RED` 变 0；vitest 失败 → `LOSS_MANAGE_VITEST_EXIT` 非 0",
-      "negative_result": "red baseline (unmodified product code) measured LOSS_MANAGE_SCROLL_PRESENT=0 / FLEX_BASIS_0=0 / MIN_HEIGHT_0=0 / OVERFLOW_AUTO=0 / LAST_ACTION_IN_SCROLL=0 / HEADER_OUTSIDE=0 (tmp/red-green-3375.log); the two self-falsification negatives stay 1 after the fix",
+      "negative_result": "red baseline (unmodified product code) measured LOSS_MANAGE_SCROLL_PRESENT=0 / FLEX_BASIS_0=0 / MIN_HEIGHT_0=0 / OVERFLOW_AUTO=0 / LAST_ACTION_IN_SCROLL=0 / HEADER_OUTSIDE=0 (red/green log captured locally before the fix, not committed); the two self-falsification negatives stay 1 after the fix",
       "pass": true
     },
     {
