@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "issue": 3357,
+  "build": "1.0.968a9ab4ea4d",
+  "commit": "968a9ab4ea4d1d585ded36c60d28843456160755",
+  "dirty": false,
+  "plan_sha256": "defbbb2b5082aa766b36457acf75679d23ae22220a2724085d3d40e08cd8e326",
+  "tooling_commit": "968a9ab4ea4d1d585ded36c60d28843456160755",
+  "fix_commits": [
+    "968a9ab4ea4d1d585ded36c60d28843456160755"
+  ],
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3357.sh r1 > docs/evidence/3357/R1-result-model.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R1-result-model.txt"
+      ],
+      "assert": "exit 0；首行 provenance；真实 lint 对三份好证据判 PASS、对三份坏证据判红并命中原因；必填键/枚举/assurance 一致性；末行 RESULT 行",
+      "actual": "R1_SCHEMA_OK=1 R1_KEYS_OK=1 R1_ASSURANCE_OK=1 R1_COMBINATION_OK=1 R1_REQUIRED_LEVEL_OK=1 R1_DECISION_ENUM_OK=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R1_SCHEMA_OK=1 R1_KEYS_OK=1 R1_ASSURANCE_OK=1 R1_COMBINATION_OK=1 R1_REQUIRED_LEVEL_OK=1 R1_DECISION_ENUM_OK=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "缺 decision_status → R1_KEYS_OK 变 0；L1 写 business_integration=verified → R1_ASSURANCE_OK 变 0；非法组合枚举 → R1_COMBINATION_OK 变 0",
+      "negative_result": "三份坏证据均被真实 lint 判红并命中对应原因（missing_key:decision_status / assurance_level_mismatch:L1:business_integration / bad_combination_status）。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3357.sh r2 > docs/evidence/3357/R2-changed-closure.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R2-changed-closure.txt"
+      ],
+      "assert": "exit 0；首行 provenance；默认 base 解析出的 sha；包计数；包含/排除项；level；末行 RESULT 行",
+      "actual": "R2_EXIT=0 R2_PACKAGES=2 R2_BASE_RESOLVED=1 R2_PKG_COUNT=2 R2_LEVEL_L1=1 R2_EXCLUDE_UNRELATED=1 R2_REVERSE_DEP=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R2_EXIT=0 R2_PACKAGES=2 R2_BASE_RESOLVED=1 R2_PKG_COUNT=2 R2_LEVEL_L1=1 R2_EXCLUDE_UNRELATED=1 R2_REVERSE_DEP=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "去掉反向依赖闭包 → R2_REVERSE_DEP 变 0；目录白名单 → R2_EXCLUDE_UNRELATED 变 0；base 解析失败仍继续 → R2_BASE_RESOLVED 变 0",
+      "negative_result": "第二场景（改 models）实测闭包含 models+services+handlers，证明是反向依赖而非目录白名单；默认 base 解析为 origin/main 的 sha。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3357.sh r3 > docs/evidence/3357/R3-changed-empty.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R3-changed-empty.txt"
+      ],
+      "assert": "exit 0；首行 provenance；包数/level；桩 go 执行调用次数；decision_status；omitted；末行 RESULT 行",
+      "actual": "R3_EXIT=0 R3_PACKAGES=0 R3_EXEC_CALLS=0 R3_METADATA_CALLS=1 R3_OMITTED_LEN=0 R3_LEVEL_L0=1 R3_PKG_COUNT=0 R3_GO_RUNS=0 R3_DECISION_STATUS_NOTA=1 R3_OMITTED_NONE=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R3_EXIT=0 R3_PACKAGES=0 R3_EXEC_CALLS=0 R3_METADATA_CALLS=1 R3_OMITTED_LEN=0 R3_LEVEL_L0=1 R3_PKG_COUNT=0 R3_GO_RUNS=0 R3_DECISION_STATUS_NOTA=1 R3_OMITTED_NONE=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "空闭包仍跑 Go → R3_GO_RUNS 变 1；纯文档报 L1 → R3_LEVEL_L0 变 0；omitted 非空 → R3_OMITTED_NONE 变 0",
+      "negative_result": "L0 分支的桩只记录到 go list（元数据），build/test 执行调用为 0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3357.sh r4 > docs/evidence/3357/R4-tia-states.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R4-tia-states.txt"
+      ],
+      "assert": "exit 0；首行 provenance；三态命中；包数比较；升级后 level 与全量执行；decision_status；末行 RESULT 行",
+      "actual": "R4_COMPLETE_PACKAGES=2 R4_TIA_COMPLETE=1 R4_CONSERVATIVE_PACKAGES=3 R4_TIA_CONSERVATIVE=1 R4_CONSERVATIVE_WIDENED=1 R4_UNRESOLVED_LEN=1 R4_TIA_INCOMPLETE=1 R4_INCOMPLETE_ESCALATES=1 R4_INCOMPLETE_INSUFFICIENT=1 R4_UNRESOLVED_NOT_CONSERVATIVE=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R4_COMPLETE_PACKAGES=2 R4_TIA_COMPLETE=1 R4_CONSERVATIVE_PACKAGES=3 R4_TIA_CONSERVATIVE=1 R4_CONSERVATIVE_WIDENED=1 R4_UNRESOLVED_LEN=1 R4_TIA_INCOMPLETE=1 R4_INCOMPLETE_ESCALATES=1 R4_INCOMPLETE_INSUFFICIENT=1 R4_UNRESOLVED_NOT_CONSERVATIVE=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "incomplete 当 conservative → R4_INCOMPLETE_ESCALATES 变 0；根包不扩大 → R4_CONSERVATIVE_WIDENED 变 0；unresolved 非空仍标 conservative → R4_UNRESOLVED_NOT_CONSERVATIVE 变 0",
+      "negative_result": "unresolved_dependencies 非空且 status=incomplete，lint 判 PASS（若标 conservative 会被 conservative_with_unresolved 判红）。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3357.sh r5 > docs/evidence/3357/R5-fail-closed.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R5-fail-closed.txt"
+      ],
+      "assert": "exit 0；首行 provenance；五例退出码与 ERROR 文案；桩执行调用行数；锁文件与证据文件是否存在；末行 RESULT 行",
+      "actual": "R5_BAD_SCOPE_EXIT=2 R5_BAD_BASE_EXIT=2 R5_LIST_FAIL_EXIT=2 R5_BAD_DECISION_EXIT=2 R5_EXPIRED_DECISION_EXIT=2 R5_EXEC_CALLS=0 R5_LOCK_FILES=0 R5_NO_EXEC_ON_ERROR=1 R5_NO_LOCK_ON_ERROR=1 R5_NO_EVIDENCE_ON_ERROR=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R5_BAD_SCOPE_EXIT=2 R5_BAD_BASE_EXIT=2 R5_LIST_FAIL_EXIT=2 R5_BAD_DECISION_EXIT=2 R5_EXPIRED_DECISION_EXIT=2 R5_EXEC_CALLS=0 R5_LOCK_FILES=0 R5_NO_EXEC_ON_ERROR=1 R5_NO_LOCK_ON_ERROR=1 R5_NO_EVIDENCE_ON_ERROR=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "坏输入降级继续 → 对应 *_EXIT 变 0；先执行再校验 → R5_NO_EXEC_ON_ERROR 变 0；先取锁再校验 → R5_NO_LOCK_ON_ERROR 变 0；错误路径写证据 → R5_NO_EVIDENCE_ON_ERROR 变 0",
+      "negative_result": "五例均 exit 2、桩执行调用 0 行、无锁文件、无证据文件。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3357.sh r6 > docs/evidence/3357/R6-vaas-boundary.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R6-vaas-boundary.txt"
+      ],
+      "assert": "exit 0；首行 provenance；正式/ad-hoc 证据字段；下游退出码；降级场景 level；override 块；末行 RESULT 行",
+      "actual": "R6_FORMAL_LINT_RC=0 R6_FORMAL_TRUE=1 R6_ADHOC_LINT_RC=3 R6_ADHOC_FORMAL_FALSE=1 R6_ADHOC_UNVERIFIED=1 R6_DOWNSTREAM_REJECT=1 R6_NO_DOWNGRADE=1 R6_OVERRIDE_RECORDED=1 R6_OVERRIDE_FORMAL=1 R6_OVERRIDE_RECORDED=1 R6_OVERRIDE_FORMAL=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R6_FORMAL_LINT_RC=0 R6_FORMAL_TRUE=1 R6_ADHOC_LINT_RC=3 R6_ADHOC_FORMAL_FALSE=1 R6_ADHOC_UNVERIFIED=1 R6_DOWNSTREAM_REJECT=1 R6_NO_DOWNGRADE=1 R6_OVERRIDE_RECORDED=1 R6_OVERRIDE_FORMAL=1 R6_OVERRIDE_RECORDED=1 R6_OVERRIDE_FORMAL=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "ad-hoc 被下游接受 → R6_DOWNSTREAM_REJECT 变 0；decision L3 被降级 → R6_NO_DOWNGRADE 变 0；override 无记录 → R6_OVERRIDE_RECORDED 变 0；override 非正式 → R6_OVERRIDE_FORMAL 变 0",
+      "negative_result": "ad-hoc 证据被 gate-evidence-lint --require-formal 以 exit 3 拒绝；decision 要求 L3 时执行 level 升到 L3。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3357.sh r7 > docs/evidence/3357/R7-budget-escalation.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R7-budget-escalation.txt"
+      ],
+      "assert": "exit 0；首行 provenance；升级标志/原因/level；全量执行次数；omitted；decision_status；末行 RESULT 行",
+      "actual": "R7_EXIT=0 R7_ESCALATED=1 R7_OMITTED_LEN=0 R7_FULL_SUITE_RUNS=1 R7_ESCALATED=1 R7_REASON_BUDGET=1 R7_LEVEL_L3=1 R7_DECISION_INSUFFICIENT=1 R7_OMITTED_NONE=1 R7_FULL_SUITE_RUNS=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R7_EXIT=0 R7_ESCALATED=1 R7_OMITTED_LEN=0 R7_FULL_SUITE_RUNS=1 R7_ESCALATED=1 R7_REASON_BUDGET=1 R7_LEVEL_L3=1 R7_DECISION_INSUFFICIENT=1 R7_OMITTED_NONE=1 R7_FULL_SUITE_RUNS=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "删包继续报 L1 → R7_ESCALATED 变 0；原因为 none → R7_REASON_BUDGET 变 0；升级后 SATISFIED → R7_DECISION_INSUFFICIENT 变 0；省略包 → R7_OMITTED_NONE 变 0",
+      "negative_result": "升级后全量执行 1 次、omitted 为空、decision_status=INSUFFICIENT。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3357.sh r8 > docs/evidence/3357/R8-lock-join.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R8-lock-join.txt"
+      ],
+      "assert": "exit 0；首行 provenance；运行期持锁探测；元数据键；释放后重获；并发执行次数与 join 标记；接管；跨 scope 不 Join；末行 RESULT 行",
+      "actual": "R8_HELD=1 R8_META=1 R8_LOCK_HELD=1 R8_LOCK_META_OK=1 R8_PRINT_RC=0 R8_PRINT_SECONDS=0 R8_PRINT_NOLOCK=1 R8_CONCURRENT_EXEC_CALLS=2 R8_CONCURRENT_FULL_SUITE=1 R8_JOIN_SINGLE_EXEC=1 R8_REUSED=1 R8_JOIN_REUSED=1 R8_RELEASED=1 R8_LOCK_RELEASED=1 R8_TAKEOVER=1 R8_SCOPE_SPLIT=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R8_HELD=1 R8_META=1 R8_LOCK_HELD=1 R8_LOCK_META_OK=1 R8_PRINT_RC=0 R8_PRINT_SECONDS=0 R8_PRINT_NOLOCK=1 R8_CONCURRENT_EXEC_CALLS=2 R8_CONCURRENT_FULL_SUITE=1 R8_JOIN_SINGLE_EXEC=1 R8_REUSED=1 R8_JOIN_REUSED=1 R8_RELEASED=1 R8_LOCK_RELEASED=1 R8_TAKEOVER=1 R8_SCOPE_SPLIT=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "无自锁 → R8_LOCK_HELD 变 0；缺元数据 → R8_LOCK_META_OK 变 0；并发执行两次 → R8_JOIN_SINGLE_EXEC 变 0；跨 scope Join → R8_SCOPE_SPLIT 变 0",
+      "negative_result": "两并发只执行 1 次、第二个 GATE_JOIN=joined 且复用同一 evidence_id；kill leader 后 takeover；changed 与 all 不 Join。",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-3357.sh r9 > docs/evidence/3357/R9-evidence-applicability.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R9-evidence-applicability.txt"
+      ],
+      "assert": "exit 0；首行 provenance；两次 evidence_id 相等；四种 Applicability 场景的 status/exit；正式校验对 UNKNOWN 的拒绝；末行 RESULT 行",
+      "actual": "R9_EVIDENCE_ID_STABLE=1 R9_SAME_COMMIT_RC=0 R9_APPLICABLE=1 R9_TOUCHED_RC=1 R9_INVALID_DIFF=1 R9_SELECTOR_RC=1 R9_INVALID_REVISION=1 R9_ENV_RC=3 R9_UNKNOWN_ENV=1 R9_UNKNOWN_NOT_ACCEPTED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R9_EVIDENCE_ID_STABLE=1 R9_SAME_COMMIT_RC=0 R9_APPLICABLE=1 R9_TOUCHED_RC=1 R9_INVALID_DIFF=1 R9_SELECTOR_RC=1 R9_INVALID_REVISION=1 R9_ENV_RC=3 R9_UNKNOWN_ENV=1 R9_UNKNOWN_NOT_ACCEPTED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "id 含时间戳 → R9_EVIDENCE_ID_STABLE 变 0；UNKNOWN 当 APPLICABLE → R9_UNKNOWN_NOT_ACCEPTED 变 0；闭包被改仍 APPLICABLE → R9_INVALID_DIFF 变 0",
+      "negative_result": "同一输入两次 evidence_id 相等；同 commit APPLICABLE、闭包被改/selector 变 INVALID、环境变 UNKNOWN（exit 3）。",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "bash scripts/verify-3357.sh r10 > docs/evidence/3357/R10-observation.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R10-observation.txt"
+      ],
+      "assert": "exit 0；首行 provenance；时长/RSS 整数性；RSS 来源枚举；host load；PG 连接；失败场景退出码；末行 RESULT 行",
+      "actual": "R10_DURATION=0 R10_RSS=200 R10_LOAD=5 R10_DURATION_INT=1 R10_RSS_INT=1 R10_RSS_SOURCE_OK=1 R10_HOST_LOAD=1 R10_PG_NONE=1 R10_MISSING_TIME_RSS=0 R10_NO_FAKE_RSS=1 R10_FAIL_EXIT=7 R10_EXIT_UNCHANGED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R10_DURATION=0 R10_RSS=200 R10_LOAD=5 R10_DURATION_INT=1 R10_RSS_INT=1 R10_RSS_SOURCE_OK=1 R10_HOST_LOAD=1 R10_PG_NONE=1 R10_MISSING_TIME_RSS=0 R10_NO_FAKE_RSS=1 R10_FAIL_EXIT=7 R10_EXIT_UNCHANGED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "缺 time 却伪造 RSS → R10_RSS_SOURCE_OK 变 0；观测改写退出码 → R10_EXIT_UNCHANGED 变 0；伪造 PG 数字 → R10_PG_NONE 变 0",
+      "negative_result": "GNU time 桩 → RSS_SOURCE=gnu-time；time 缺失 → none/0；STUB_EXIT=7 时 gate 仍 exit 7。",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "bash scripts/verify-3357.sh r11 > docs/evidence/3357/R11-non-go-map.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R11-non-go-map.txt"
+      ],
+      "assert": "exit 0；首行 provenance；类别计数；高风险 required_level；前端 impact 记录；未知路径落 unresolved；输入路径全量出现；末行 RESULT 行",
+      "actual": "R11_MAP_LINES=6 R11_MAP_CATEGORIES=6 R11_NO_SILENT_IGNORE=1 R11_HIGH_RISK_L3=1 R11_FRONTEND_DECLARED=1 R11_UNRESOLVED_ENTRY=0 R11_UNRESOLVED_RECORDED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R11_MAP_LINES=6 R11_MAP_CATEGORIES=6 R11_NO_SILENT_IGNORE=1 R11_HIGH_RISK_L3=1 R11_FRONTEND_DECLARED=1 R11_UNRESOLVED_ENTRY=0 R11_UNRESOLVED_RECORDED=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "未知扩展名被丢弃 → R11_UNRESOLVED_RECORDED 变 0；.sql 只走 L1 → R11_HIGH_RISK_L3 变 0；前端未写 impacts → R11_FRONTEND_DECLARED 变 0",
+      "negative_result": "分类器对 6 条输入输出 6 条（六类各一），.sql → L3，前端 impact covered=not_verified，未知扩展名进 unresolved_changes。",
+      "pass": true
+    },
+    {
+      "id": "R12",
+      "command": "bash scripts/verify-3357.sh r12 > docs/evidence/3357/R12-docs-pin.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3357/R12-docs-pin.txt"
+      ],
+      "assert": "exit 0；首行 provenance；决策块计数；机器块键；任务表 S1–S9；V3.1 章节；L2 契约键；统计值对账；批次/波次 pin；末行 RESULT 行",
+      "actual": "R12_D1_TO_D12=12 R12_DECISION_COUNT=12 R12_STEP1_ROWS=9 R12_STEP1_TASKS=9 R12_MACHINE_BLOCK=1 R12_V31_SECTIONS=12 R12_V31_SPEC_OK=1 R12_FLOW_REV_RULE=1 R12_FLOW_CONTRACT_OK=1 R12_FACTS_MATCH_LIVE=1 R12_BATCH_SCOPE_CHANGED_HITS=0 R12_BATCH_NO_CHANGED=1 R12_WAVE_SCOPE_PIN=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "expected": "R12_D1_TO_D12=12 R12_DECISION_COUNT=12 R12_STEP1_ROWS=9 R12_STEP1_TASKS=9 R12_MACHINE_BLOCK=1 R12_V31_SECTIONS=12 R12_V31_SPEC_OK=1 R12_FLOW_REV_RULE=1 R12_FLOW_CONTRACT_OK=1 R12_FACTS_MATCH_LIVE=1 R12_BATCH_SCOPE_CHANGED_HITS=0 R12_BATCH_NO_CHANGED=1 R12_WAVE_SCOPE_PIN=1 VERIFY_HIT=75 VERIFY_MISS=0 VERIFY_MISMATCH=0 VERIFY_MANUAL=0",
+      "negative": "少一条决策 → R12_DECISION_COUNT 变 11；统计与实仓不一致 → R12_FACTS_MATCH_LIVE 变 0；批次写入 changed → R12_BATCH_NO_CHANGED 变 0；V3.1 缺章节 → R12_V31_SPEC_OK 变 0",
+      "negative_result": "机器块 5 个统计与实仓逐项相等（R12_LIVE=427,1436,21,337,0）；批次默认命令未变且 0 处 --scope changed。",
+      "pass": true
+    }
+  ]
+}
