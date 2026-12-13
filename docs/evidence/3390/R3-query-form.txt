@@ -1,0 +1,25 @@
+# build=1.0.0be2a33c36e7 # commit=0be2a33c36e7e4dc700ceb675e65c76968608666 # dirty=false
+fix_commit=0be2a33c36e7e4dc700ceb675e65c76968608666
+node=v22.23.5
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-content /content?key=contact_us 仍加载目标对象
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-checkout /checkout?id=inst-1 仍加载目标对象
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-receive /receive?order_id=order-1&instrument=inst-1 仍加载目标对象
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-return /return?order_id=order-1&instrument=inst-1 仍加载目标对象
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-message /message-detail?id=msg-1 仍加载目标对象
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-staff-receive /staff/receive?order_id=order-1&instrument=inst-1 仍加载目标对象
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-settlement /return-settlement?order_id=order-1 仍加载目标对象
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-identity 7 条 canonical 路由仍解析为页面本体（非重定向）
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-3389 /staff/instrument/inst-1 在扩展 owner 后仍可用
+ ✓ scripts/page-smoke/h5-path-param-routes-3390.test.jsx > #3390 R3 query 形态不回退 + canonical 身份 + #3389 回归 > R3-summary 汇总 R3 token
+ Test Files  1 passed (1)
+      Tests  10 passed | 22 skipped (32)
+R3_QUERY_FETCH_HITS=7
+R3_CANONICAL_IDENTITY=7
+R3_3389_REGRESSION=1
+R3_VITEST_EXIT=0
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

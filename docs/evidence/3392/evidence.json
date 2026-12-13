@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "issue": 3392,
+  "build": "1.0.9bea07233610",
+  "commit": "9bea07233610aa00f36e1ff023c81e7c0b38bc88",
+  "dirty": false,
+  "plan_sha256": "7e2a67c1f7ee79330f0313cbf5643ceccc580174c15c1fd090106c10b4527a19",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "api-path-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3392.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3392/R1-return-missing-param.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest run -t '^R1 ' + @testing-library/react render( DOM 断言 R1_TERMINAL_TEXT=1、R1_NO_SPINNER=1、R1_ZERO_BUSINESS_REQUESTS=1、R1_NULL_LITERAL_TERMINAL=1、R1_NO_SUBMIT_CONTROL=1、R1_NAIVE_PANEL_RED=1、R1_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "三入口 /return、/return?order_id=、/return?order_id=null 稳定后均出现「订单不存在」、无「加载中...」、global.fetch 无尾部为 /orders/ 或 /public/instruments/ 的调用、无「物流信息」/「提交归还」；同文件内联修前形态 NegReturnConfirm 发出尾部 /orders/ 的请求并渲染「物流信息」+「提交归还」且无终止文案",
+      "expected": "R1_TERMINAL_TEXT=1、R1_NO_SPINNER=1、R1_ZERO_BUSINESS_REQUESTS=1、R1_NULL_LITERAL_TERMINAL=1、R1_NO_SUBMIT_CONTROL=1、R1_NAIVE_PANEL_RED=1、R1_VITEST_EXIT=0",
+      "negative": "恢复修前无终止分支 → R1_TERMINAL_TEXT 变 0；effect 无条件取数 → R1_ZERO_BUSINESS_REQUESTS 变 0；负例不再渲染表单 → R1_NAIVE_PANEL_RED 变 0",
+      "negative_result": "可复现红绿（命令：git stash push 三页源码后 npx vitest run 同一测试文件）：修前形态该行判红（整体 4 failed：R1/R2/R3/R5），git stash pop 后同命令 5 passed；同文件内联修前形态组件在修后工作树中仍恒为红（R1_NAIVE_PANEL_RED=1），证明判据不是恒真",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3392.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3392/R2-staff-receive-missing-param.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest run -t '^R2 ' + render( DOM 断言 R2_TERMINAL_TEXT=1、R2_NO_SPINNER=1、R2_ZERO_BUSINESS_REQUESTS=1、R2_NULL_LITERAL_TERMINAL=1、R2_NO_RECEIVE_CONTROL=1、R2_NAIVE_PANEL_RED=1、R2_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "三入口 /staff/receive、/staff/receive?order_id=、/staff/receive?order_id=null 均出现「订单不存在」、无「加载中...」、无尾部 /orders/ 或 /public/instruments/ 请求、无「接收确认」/「定损评估」/「请先拍照存档」；同文件内联 NegStaffReceiveConfirm 同时发出两个空 id 请求并渲染面板、无终止文案",
+      "expected": "R2_TERMINAL_TEXT=1、R2_NO_SPINNER=1、R2_ZERO_BUSINESS_REQUESTS=1、R2_NULL_LITERAL_TERMINAL=1、R2_NO_RECEIVE_CONTROL=1、R2_NAIVE_PANEL_RED=1、R2_VITEST_EXIT=0",
+      "negative": "恢复修前形态 → R2_TERMINAL_TEXT 变 0；保留无条件两个请求 → R2_ZERO_BUSINESS_REQUESTS 变 0；负例请求数为 0 → R2_NAIVE_PANEL_RED 变 0",
+      "negative_result": "可复现红绿（同 R1 的 stash 命令）：修前形态该行判红（4 failed 集合含 R2），恢复修复后 5 passed；内联修前形态组件在修后工作树仍为红（R2_NAIVE_PANEL_RED=1）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3392.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3392/R3-return-settlement-missing-param.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest run -t '^R3 ' + render( DOM 断言 R3_TERMINAL_TEXT=1、R3_NO_SPINNER=1、R3_ZERO_SETTLEMENT_REQUESTS=1、R3_NULL_LITERAL_TERMINAL=1、R3_NO_RECEIPT=1、R3_NAIVE_RECEIPT_RED=1、R3_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "三入口 /return-settlement、/return-settlement?order_id=、/return-settlement?order_id=null 均出现「订单不存在」、无「加载中...」、无包含 /user/settlements/ 或尾部 /orders/ 的请求、无「归还申请已提交」/「暂无差额」/「实际租金」；同文件内联 NegReturnSettlement 直接渲染空收据且无终止文案",
+      "expected": "R3_TERMINAL_TEXT=1、R3_NO_SPINNER=1、R3_ZERO_SETTLEMENT_REQUESTS=1、R3_NULL_LITERAL_TERMINAL=1、R3_NO_RECEIPT=1、R3_NAIVE_RECEIPT_RED=1、R3_VITEST_EXIT=0",
+      "negative": "恢复修前直接渲染空收据 → R3_NO_RECEIPT 变 0；保留 else setLoading(false) 但无终止分支 → R3_NO_SPINNER 变 0；负例不渲染收据 → R3_NAIVE_RECEIPT_RED 变 0",
+      "negative_result": "可复现红绿（同 R1 的 stash 命令）：修前形态该行判红（4 failed 集合含 R3），恢复修复后 5 passed；内联修前形态组件在修后工作树仍为红（R3_NAIVE_RECEIPT_RED=1）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3392.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3392/R4-with-param-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest run -t '^R4 ' + render( DOM 断言 + discoverH5Routes() 接线断言 R4_RETURN_WITH_PARAM=1、R4_STAFF_RECEIVE_WITH_PARAM=1、R4_SETTLEMENT_WITH_PARAM=1、R4_CANONICAL_ROUTES_WIRED=3、R4_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "带参入口 /return?order_id=order-1&instrument=inst-1 渲染「归还乐器」+「物流信息」并命中 /orders/order-1 与 /public/instruments/inst-1；/staff/receive?order_id=order-1&instrument=inst-1 渲染「接收确认」+「定损评估」；/return-settlement?order_id=order-1 渲染「归还申请已提交」+「暂无差额」并命中结算与订单接口；discoverH5Routes() 中三条 canonical 路由仍指向本单三个组件（3/3）",
+      "expected": "R4_RETURN_WITH_PARAM=1、R4_STAFF_RECEIVE_WITH_PARAM=1、R4_SETTLEMENT_WITH_PARAM=1、R4_CANONICAL_ROUTES_WIRED=3、R4_VITEST_EXIT=0",
+      "negative": "早退顺序写反 → R4_RETURN_WITH_PARAM 变 0；canonical 路由被改 → R4_CANONICAL_ROUTES_WIRED 非 3",
+      "negative_result": "stash 修前形态时该行仍为 passed（带参主链路本来就工作，符合对照预期）；恢复修复后 4 个断言全为 1/1/1/3，说明缺参早退未拦截带参链路；路由接线断言解析真实路由表，路由改指即计数下降",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3392.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3392/R5-staff-receive-instrument-fallback.txt"
+      ],
+      "assert": "exit 0；首行 provenance；单文件 vitest run -t '^R5 ' + render( DOM 断言 R5_NO_EMPTY_INSTRUMENT_REQUEST=1、R5_DERIVED_INSTRUMENT_REQUEST=1、R5_INSTRUMENT_CONTEXT=1、R5_VITEST_EXIT=0；末行 RESULT: PASS",
+      "actual": "入口 /staff/receive?order_id=order-1（无 instrument）：无尾部为 /public/instruments/ 的空 id 请求；恰有 1 条 /public/instruments/inst-1（来自订单 instrument_id）；渲染乐器 SN-SMOKE-1，证明乐器上下文已推导",
+      "expected": "R5_NO_EMPTY_INSTRUMENT_REQUEST=1、R5_DERIVED_INSTRUMENT_REQUEST=1、R5_INSTRUMENT_CONTEXT=1、R5_VITEST_EXIT=0",
+      "negative": "保留无条件乐器请求 → R5_NO_EMPTY_INSTRUMENT_REQUEST 变 0；不推导 → R5_DERIVED_INSTRUMENT_REQUEST 与 R5_INSTRUMENT_CONTEXT 变 0",
+      "negative_result": "可复现红绿（同 R1 的 stash 命令）：修前形态该行判红（4 failed 集合含 R5）；恢复修复后 passed；断言基于请求 URL 尾部精确匹配，空 id 请求与推导请求互斥可辨",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3392.sh r6",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3392/R6-eslint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；三文件 ESLint 退出码与 no-undef 命中 R6_ESLINT_EXIT=0、R6_ESLINT_NO_UNDEF=0、R6_ESLINT_FILES=3；末行 RESULT: PASS",
+      "actual": "npx eslint 三文件退出码 0；17 warnings / 0 errors；no-undef 命中 0；参与 lint 文件 3 个",
+      "expected": "R6_ESLINT_EXIT=0、R6_ESLINT_NO_UNDEF=0、R6_ESLINT_FILES=3",
+      "negative": "漏 import → R6_ESLINT_NO_UNDEF 非 0；只 lint 一文件 → R6_ESLINT_FILES 变 1",
+      "negative_result": "runner 按固定三文件清单 lint 并独立计数（文件数来自文件存在性，不是 eslint 输出），漏文件或漏 import 都会让对应 token 变红",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3392.sh r7",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3392/R7-h5-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；npm run build 退出码进 token R7_H5_BUILD_EXIT=0；末行 RESULT: PASS",
+      "actual": "Node 22 下 frontend-mobile 执行 Vite npm run build 退出码 0（dist/index.html + index-BdDsfyJ2.css + index-DrlAJkAR.js，built in 32.91s）",
+      "expected": "R7_H5_BUILD_EXIT=0",
+      "negative": "构建失败 → R7_H5_BUILD_EXIT 非 0；Node 24 构建 → 失败（须 Node 22）",
+      "negative_result": "runner 固定 Node 22 解释器目录并直接取 npm run build 退出码；非 0 即判红",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3392.sh r8",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3392/R8-smoke.txt"
+      ],
+      "assert": "exit 0；首行 provenance；npm run smoke 退出码 + 汇总通过文件数/失败计数 R8_SMOKE_EXIT=0、R8_SMOKE_PASSED_FILES_POSITIVE=1、R8_SMOKE_FAILED_TOKENS=0；末行 RESULT: PASS",
+      "actual": "vitest run 全量 72 个测试文件 / 381 个用例全部通过（含本单新增用例与既有支付/归还提示用例的带参归还页渲染）",
+      "expected": "R8_SMOKE_EXIT=0、R8_SMOKE_PASSED_FILES_POSITIVE=1、R8_SMOKE_FAILED_TOKENS=0",
+      "negative": "既有用例回归 → R8_SMOKE_EXIT 非 0；新用例未收录 → R8_SMOKE_PASSED_FILES_POSITIVE 变 0；出现 failed → R8_SMOKE_FAILED_TOKENS 非 0",
+      "negative_result": "三个 token 各自独立判定：退出码、汇总通过文件数、汇总 failed 行计数；任一侧异常都无法同时满足三者",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "bash scripts/verify-3392.sh r9",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3392/R9-weapp-probe.txt"
+      ],
+      "assert": "exit 0；首行 provenance；npm run build:weapp 退出码 + 原生标签探针命中数 + 三页 bundle 存在 R9_WEAPP_BUILD_EXIT=0、R9_WEAPP_NATIVE_TAGS=0、R9_WEAPP_PAGE_BUNDLE=3；末行 RESULT: PASS",
+      "actual": "Node 22 下 npm run build:weapp 退出码 0；dist-weapp 的 wxml（排除 base.wxml）无原生 HTML 交互标签；return-confirm / staff-receive-confirm / return-settlement 三份页面 bundle 齐备",
+      "expected": "R9_WEAPP_BUILD_EXIT=0、R9_WEAPP_NATIVE_TAGS=0、R9_WEAPP_PAGE_BUNDLE=3",
+      "negative": "引入原生 div/img/button → R9_WEAPP_NATIVE_TAGS 非 0；任一页未进构建 → R9_WEAPP_PAGE_BUNDLE 非 3",
+      "negative_result": "探针按 AGENTS.md 产物探针规则扫描真实构建产物（非源码 grep）；bundle 存在性逐页独立判定，任一页缺失即变红",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# build=1.0.dcff2372aae8 # commit=dcff2372aae83099d6a6f59f7f3a53f11b511ef6 # dirty=false
+--- eslint (tail) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-hp-1860 at_ms=1797175267329 wait_ms=60
+[heavy-lock] acquired scope=host slot=0 node=node-hp-1860 wait_ms=60
+
+/tmp/opencode/tuneloop/wt-3405/frontend-mobile/scripts/page-smoke/payment-repair-success-3405.test.jsx
+  0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
+
+/tmp/opencode/tuneloop/wt-3405/frontend-mobile/src/pages/Payment.jsx
+   76:6   warning  React Hook useEffect has a missing dependency: 'isStaff'. Either include it or remove the dependency array                                                                                                                   react-hooks/exhaustive-deps
+   91:6   warning  React Hook useEffect has a missing dependency: 'isStaff'. Either include it or remove the dependency array                                                                                                                   react-hooks/exhaustive-deps
+  100:95  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                             i18n/no-hardcoded-ui-string
+  101:78  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                             i18n/no-hardcoded-ui-string
+  106:10  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                             i18n/no-hardcoded-ui-string
+  383:50  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                             i18n/no-hardcoded-ui-string
+  396:20  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）                                                                                                                                                                             i18n/no-hardcoded-ui-string
+  513:6   warning  React Hook useEffect has a missing dependency: 'onPaid'. Either include it or remove the dependency array. If 'onPaid' changes too often, find the parent component that defines it and wrap that definition in useCallback  react-hooks/exhaustive-deps
+
+✖ 9 problems (0 errors, 9 warnings)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797175267908 hold_ms=579
+P3405_ESLINT_EXIT=0
+P3405_ESLINT_NO_UNDEF=0
+P3405_ESLINT_FILES=2
+VERIFY_HIT=17
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

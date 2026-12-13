@@ -1,0 +1,31 @@
+# build=1.0.0be2a33c36e7 # commit=0be2a33c36e7e4dc700ceb675e65c76968608666 # dirty=false
+fix_commit=0be2a33c36e7e4dc700ceb675e65c76968608666
+node=v22.23.5
+[plugin:vite:esbuild] [plugin vite:esbuild] src/components/InstrumentInfo.jsx: Duplicate "style" attribute in JSX element
+36 |                  <View onClick={e => { e.stopPropagation(); setImageIndex(i => (i - 1 + allImgs.length) % allImgs.length) }}
+37 |                    style={{ top: '50%', transform: 'translateY(-50%)' }}
+38 |                    className="absolute left-2 rounded-full w-8 h-8 flex items-center justify-center shadow-sm" style={{ backgroundColor: 'rgba(255,255,255,0.8)' }}>
+   |                                                                                                                ^
+39 |                    <ArrowLeft size={18} className="text-zinc-600" />
+40 |                  </View>
+
+✓ 3065 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.56 kB │ gzip:   0.36 kB
+dist/assets/index-BdDsfyJ2.css     24.95 kB │ gzip:   4.78 kB
+dist/assets/index-C2GE6zpV.js   1,034.33 kB │ gzip: 308.03 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 20.61s
+R5_DIST_INDEX=1
+R5_H5_BUILD_EXIT=0
+VERIFY_HIT=21
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

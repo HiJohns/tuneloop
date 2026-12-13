@@ -1,0 +1,17 @@
+frontend-mobile/src/pages/MyLeases.jsx
+frontend-mobile/src/pages/Search.jsx
+frontend-mobile/src/pages/RepairQuote.jsx
+frontend-mobile/src/pages/RepairRequestDetail.jsx
+frontend-mobile/scripts/page-smoke/h5-scroll-family-3376.test.jsx
+scripts/verify-3376.sh
+docs/evidence/3376/plan.md
+docs/evidence/3376/R1-my-leases.txt
+docs/evidence/3376/R2-search.txt
+docs/evidence/3376/R3-repair-quote.txt
+docs/evidence/3376/R4-repair-request.txt
+docs/evidence/3376/R5-weapp-neutral.txt
+docs/evidence/3376/R6-eslint.txt
+docs/evidence/3376/evidence.json
+docs/evidence/3376/changed-files.txt
+docs/evidence/3376/work-summary.md
+docs/evidence/3376/pre-ready-3376.json
