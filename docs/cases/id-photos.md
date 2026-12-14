@@ -363,6 +363,14 @@ none（未上传证件照）
 - 上传/删除正反面成功后服务端立即持久化（无需额外点「保存」），编辑资料页同页重取 `GET /api/users/me` 刷新 `id_verify_status` + `id_verify_reject_reason`（离开再回来照片仍在；正反面齐后立即出现对应状态与核身入口）；上传成功后页面显示「证件照已保存」状态提示，且该局部刷新不得覆盖用户未保存的姓名/昵称/手机号/邮箱输入。
 - 核身页取数失败（`/api/users/me` 失败 / 证件照状态 `unknown`）显示「加载失败，请稍后重试」，**文案与重试入口分行**，重试入口点击后恢复真实状态；不得把失败态伪装为「没上传证件照」。
 
+**上传离开与恢复（#3491）**：
+
+- 上传中用户可离开/取消：weapp 显示「可离开本页」文案与「取消上传并返回」；H5 显示「正在上传，可离开本页；返回后可查看上传状态」与「取消上传」（取消后提示「已取消上传，可重试」）。取消/卸载只 abort 本地上传并保留本地恢复标记 `face_capture_upload_resume_v1`（`{ videoPath, startedAt }`；H5 `videoPath` 为空），不承诺离开后继续后台上传。
+- 返回/切回前台（platform `useDidShow`）重新查询 `GET /api/users/me` 与 `GET /api/user/face-capture/status`；批次素材完整度唯一来源为后端 `latest_batch.has_image` / `has_video`（由 `media_assets` 中 `source_type=face_capture` + `source_id=batch_id` 的 `file_type` 派生）。
+- `pending_review` + 后端批次 `pending` + `has_image=true` + `has_video=false` + 本地 marker → 显示恢复面板「实名认证上传未完成」，可「继续上传视频」（weapp 临时视频路径仍有效，带 `batch_id` 追加既有批次）、「重新采集」或「仅提交照片」；临时视频失效/缺失时显式提示「原视频临时文件已失效，请重新采集视频或仅提交照片。」。
+- 状态查询失败 / `has_image`/`has_video` 缺失或非布尔 → 显示「上传状态查询失败，请重试」+ 重试入口，不显示恢复面板、不猜测完成；`latest_batch` 缺省视为无批次并清除陈旧 marker。
+- H5 `video_saved=false`：持久展示「视频保存失败，仅照片已提交」+「重试视频」（仅 video + batch_id 追加）或「仅提交照片」，不得静默成功。五态派生 / 审核队列 / `second_doc` 排除口径不变。
+
 **批次 kind 与五态的关系（#3314）**：`face_capture_batches.kind` 有两类——`registration`（人脸/自拍批次）与 `second_doc`（第二证件复审批次，注册时上传第二证件后由 `ensureSecondDocBatch` 自动创建）。**`second_doc` 批次不参与本表派生**：五态只由「最新人脸批次」决定；第二证件状态另由 `users.id_photo_other_verified` 承载（审批通过不写 `face_verified`）。因此「只上传了证件照（含第二证件）、从未做人脸采集」的用户必须是 `uploaded`，不得因第二证件待审被派生为 `pending_review`。同理，下单门槛的「实名认证审核中，请等待审核通过后再下单」（`40310`）只由**人脸**批次的 `pending` 触发；`GET /api/user/face-capture/status` 的 `latest_batch` 也只返回人脸批次（详见 `docs/spec/api/api.md`）。
 
 **审核角色**：平台员工 + 系统管理员（SysPerm user 类权限，如 `SysPermUserUpdate`）——商户侧员工无权审核（用户对商户不可见，架构约束）。平台员工由 `PLATFORM_ROOT_ORG_ID`（env）标识，`GetBusinessRole` 在 merchant_admin 判定前分支识别。

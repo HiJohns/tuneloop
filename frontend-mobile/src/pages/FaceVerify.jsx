@@ -7,7 +7,7 @@ import Taro from '@tarojs/taro'
 import { View, Text, Camera, Image, Input, Button } from '@tarojs/components'
 import { useNavigate } from 'react-router-dom'
 import { apiFetch, resolveErrorMessage, resolveUploadError } from '../services/api'
-import { env, dialog, uploadFile, getCameraContext } from '../platform'
+import { env, dialog, uploadFile, getCameraContext, storage, useDidShow } from '../platform'
 import { getAppConfig } from '../platform/init'
 import FaceCaptureUploader from '../components/FaceCaptureUploader'
 import { setIdentityVerifyCache } from '../hooks/useIdentityGuard'
@@ -19,6 +19,40 @@ import { classifyEidJumpFailure, EID_JUMP_CANCEL, EID_JUMP_BLOCKED, EID_JUMP_FAI
 
 
 const ACTION_PROMPTS = ['请眨眨眼', '请左右转头', '请张嘴', '请微笑']
+
+// #3491: 本地上传恢复标记（weapp 记录临时视频路径；H5 只记录上传已发起）。
+// 损坏/非对象标记一律清除并视为无标记，不 crash。
+const RESUME_MARKER_KEY = 'face_capture_upload_resume_v1'
+
+const readResumeMarker = () => {
+  const raw = storage.getItem(RESUME_MARKER_KEY)
+  if (!raw) return null
+  let parsed = null
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    storage.removeItem(RESUME_MARKER_KEY)
+    return null
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    storage.removeItem(RESUME_MARKER_KEY)
+    return null
+  }
+  return {
+    videoPath: typeof parsed.videoPath === 'string' ? parsed.videoPath : '',
+    startedAt: typeof parsed.startedAt === 'number' ? parsed.startedAt : 0,
+  }
+}
+
+const saveResumeMarker = (videoPath) => {
+  const marker = { videoPath: videoPath || '', startedAt: Date.now() }
+  storage.setJSON(RESUME_MARKER_KEY, marker)
+  return marker
+}
+
+const deleteResumeMarker = () => {
+  storage.removeItem(RESUME_MARKER_KEY)
+}
 
 export default function FaceVerify() {
   const [status, setStatus] = useState('')
@@ -50,6 +84,15 @@ export default function FaceVerify() {
   const photoPathRef = useRef('')
   const videoPathRef = useRef('')
   const lastBatchIdRef = useRef('')
+  // #3491: 后端批次完整度（has_image/has_video）+ 查询失败态 + 离开恢复
+  const [latestBatch, setLatestBatch] = useState(null)
+  const [batchQueryFailed, setBatchQueryFailed] = useState(false)
+  const [resumeMarker, setResumeMarker] = useState(() => readResumeMarker())
+  const [captureOverride, setCaptureOverride] = useState(false)
+  const [resuming, setResuming] = useState(false)
+  const [resumeError, setResumeError] = useState('')
+  const unmountedRef = useRef(false)
+  const cancelRequestedRef = useRef(false)
   const countdownRef = useRef(null)
   // 上传管理（#1821）：task 句柄 / 停滞看门狗 / 部件标识 / 处理标记
   const uploadTaskRef = useRef(null)
@@ -87,10 +130,61 @@ export default function FaceVerify() {
     }
   })()
 
+  const clearResumeMarker = () => {
+    deleteResumeMarker()
+    setResumeMarker(null)
+  }
+
+  // #3491: 批次素材完整度唯一来源（GET /user/face-capture/status 的 latest_batch）。
+  // latest_batch 缺省 = 无批次（正常）；存在但字段缺失/类型错误/请求失败 = 显式失败，
+  // 绝不猜测 true/false。
+  const fetchBatchStatus = async () => {
+    try {
+      const resp = await apiFetch(`${baseUrl}/user/face-capture/status`)
+      const r = await resp.json()
+      if (unmountedRef.current) return false
+      if (r.code !== 20000) {
+        setBatchQueryFailed(true)
+        return false
+      }
+      const lb = r.data?.latest_batch
+      if (lb === undefined || lb === null) {
+        setLatestBatch(null)
+        setBatchQueryFailed(false)
+        deleteResumeMarker()
+        setResumeMarker(null)
+        return true
+      }
+      if (typeof lb !== 'object' || Array.isArray(lb) ||
+          typeof lb.has_image !== 'boolean' || typeof lb.has_video !== 'boolean') {
+        setBatchQueryFailed(true)
+        return false
+      }
+      const normalized = {
+        id: lb.id || '',
+        status: lb.status || '',
+        reject_reason: lb.reject_reason || null,
+        has_image: lb.has_image,
+        has_video: lb.has_video,
+      }
+      setLatestBatch(normalized)
+      setBatchQueryFailed(false)
+      if (normalized.status !== 'pending' || normalized.has_video === true) {
+        deleteResumeMarker()
+        setResumeMarker(null)
+      }
+      return true
+    } catch {
+      if (!unmountedRef.current) setBatchQueryFailed(true)
+      return false
+    }
+  }
+
   const fetchStatus = async () => {
     try {
       const resp = await apiFetch(`${baseUrl}/users/me`)
       const r = await resp.json()
+      if (unmountedRef.current) return
       if (r.code === 20000) {
         setStatus(r.data.id_verify_status || '')
         setRejectReason(r.data.id_verify_reject_reason || '')
@@ -99,17 +193,23 @@ export default function FaceVerify() {
         // #2109: 预填自动核身姓名/证号（已有则带出，可修改）
         if (r.data.real_name) setAutoName(prev => prev || r.data.real_name)
         if (r.data.id_card_no) setAutoIdCard(prev => prev || r.data.id_card_no)
+        await fetchBatchStatus()
       } else {
         setIdPhotoState('unknown')
         setRejectReason('')
+        setLatestBatch(null)
+        setBatchQueryFailed(false)
       }
     } catch {
+      if (unmountedRef.current) return
       // #3486: 取数失败 → 'unknown'（独立于 'no'），页面给「加载失败，请稍后重试」+ 重试入口。
       setIdPhotoState('unknown')
       setRejectReason('')
+      setLatestBatch(null)
+      setBatchQueryFailed(false)
       dialog.toast('加载失败，请稍后重试')
     } finally {
-      setLoading(false)
+      if (!unmountedRef.current) setLoading(false)
     }
   }
 
@@ -119,13 +219,22 @@ export default function FaceVerify() {
     fetchStatus()
   }
 
-  useEffect(() => { fetchStatus() }, [])
+  // #3491: 返回/切回前台时重新查询（H5 bfcache + visibilitychange；weapp Taro.useDidShow）。
+  useDidShow(() => { fetchStatus() })
 
-  // Cleanup countdown on unmount
+  // Cleanup countdown / watchdog / active upload on unmount（保留 resume marker）。
   useEffect(() => {
+    unmountedRef.current = false
     return () => {
+      unmountedRef.current = true
       if (countdownRef.current) clearInterval(countdownRef.current)
       if (stallTimerRef.current) clearInterval(stallTimerRef.current)
+      try {
+        if (uploadTaskRef.current && typeof uploadTaskRef.current.abort === 'function') {
+          uploadTaskRef.current.abort()
+        }
+      } catch {}
+      uploadTaskRef.current = null
     }
   }, [])
 
@@ -279,11 +388,12 @@ export default function FaceVerify() {
     }
   }
 
-  const uploadVideoPart = async (batchId) => {
+  const uploadVideoPart = async (batchId, filePath) => {
+    const targetPath = filePath || videoPathRef.current
     startUploadPart('video')
     try {
       const vidResp = await wrapUploadTimeout(
-        uploadFile(`${baseUrl}/user/face-capture`, videoPathRef.current, {
+        uploadFile(`${baseUrl}/user/face-capture`, targetPath, {
           name: 'video',
           formData: { batch_id: batchId },
           onProgress: onUploadProgress,
@@ -301,7 +411,9 @@ export default function FaceVerify() {
       // #2105：视频保存失败不再静默——仅照片已提交，提示用户稍后重试
       if (vidJson.data?.video_saved === false) {
         dialog.toast('视频保存失败，仅照片已提交，请稍后重试', { duration: 3000 })
+        return false
       }
+      return true
     } catch (err) {
       clearStallWatchdog()
       // audit #1821 Bug2/3：任何失败（硬超时/停滞/服务端错误）一律 throw——
@@ -375,13 +487,17 @@ export default function FaceVerify() {
   }
 
   const finishSubmit = (toastText) => {
+    if (unmountedRef.current) return
     clearStallWatchdog()
+    deleteResumeMarker()
+    setResumeMarker(null)
     setStatus('pending_review')
     setRejectReason('')
     setUploadProgress(null)
     setIdentityVerifyCache('pending_review')
     dialog.toast(toastText || '提交成功，等待审核')
     setTimeout(() => {
+      if (unmountedRef.current) return
       if (env.isMiniProgram) { Taro.navigateBack() } else { navigate('/profile/edit') }
     }, 800)
   }
@@ -389,6 +505,7 @@ export default function FaceVerify() {
   // #1821: 视频上传失败/超时/停滞（慢网）→ 照片批次已建好，询问是否仅提交照片，
   // 不静默降级也不整体重来（重试只补视频，不重复传照片/不新建批次）。
   function askVideoFail(batchId, err) {
+    if (unmountedRef.current) return
     setUploadProgress(null)
     dialog.showDialog({
       type: 'confirm',
@@ -397,7 +514,9 @@ export default function FaceVerify() {
       confirmText: t('重试视频'),
       cancelText: t('仅提交照片'),
     }).then(async (retry) => {
+      if (unmountedRef.current) return
       if (!retry) {
+        clearResumeMarker()
         finishSubmit('已提交照片，等待审核（未含视频）')
         return
       }
@@ -406,6 +525,7 @@ export default function FaceVerify() {
         await uploadVideoPart(batchId)
         finishSubmit()
       } catch (e2) {
+        if (unmountedRef.current) return
         if (!stallHandledRef.current) askVideoFail(batchId, e2)
       }
     })
@@ -417,6 +537,7 @@ export default function FaceVerify() {
   // 也不会 finishSubmit——UI 完全由本函数弹的模态/fail 态接管，杜绝
   // 「弹窗一闪而过 + 假成功跳页」竞态。
   function handleUploadStall() {
+    if (unmountedRef.current) return
     clearStallWatchdog()
     abortActiveUpload()
     stallHandledRef.current = true
@@ -433,6 +554,11 @@ export default function FaceVerify() {
   const doUpload = async () => {
     setUploadError('')
     setUploadProgress(null)
+    cancelRequestedRef.current = false
+    // #3491：上传启动前持久化 resume marker（保留本地临时视频路径供返回续传）。
+    if (!readResumeMarker()) {
+      setResumeMarker(saveResumeMarker(videoPathRef.current || ''))
+    }
     try {
       const batchId = await uploadImagePart()
       if (!batchId) return // 停滞已处理（fail 态弹窗）
@@ -441,12 +567,14 @@ export default function FaceVerify() {
           await uploadVideoPart(batchId)
           finishSubmit()
         } catch (err) {
+          if (unmountedRef.current || cancelRequestedRef.current) return
           if (!stallHandledRef.current) askVideoFail(batchId, err)
         }
       } else {
         finishSubmit()
       }
     } catch (err) {
+      if (unmountedRef.current || cancelRequestedRef.current) return
       // P5: 上传失败进入 fail 态并保留已录素材（photo/video temp paths），
       // 供「重试上传」直接复用——不丢失已录素材状态。
       setUploadProgress(null)
@@ -470,9 +598,67 @@ export default function FaceVerify() {
   const handleRetake = () => {
     photoPathRef.current = ''
     videoPathRef.current = ''
+    clearResumeMarker()
     setUploadError('')
     setActionPrompt('')
     setPhase('idle')
+  }
+
+  // #3491: weapp 上传中「取消上传并返回」——中止本地任务、保留 marker、退回上一页。
+  const cancelWeappUpload = () => {
+    cancelRequestedRef.current = true
+    clearStallWatchdog()
+    abortActiveUpload()
+    setUploadProgress(null)
+    goBack()
+  }
+
+  // #3491: 恢复面板「继续上传视频」——向既有 pending 批次追加视频。
+  const handleResumeUpload = async () => {
+    if (!latestBatch || !resumeMarker?.videoPath || resuming) return
+    setResuming(true)
+    setResumeError('')
+    cancelRequestedRef.current = false
+    try {
+      const saved = await uploadVideoPart(latestBatch.id, resumeMarker.videoPath)
+      if (unmountedRef.current || cancelRequestedRef.current) return
+      if (saved === false) throw new Error('视频保存失败，仅照片已提交')
+      clearResumeMarker()
+      setLatestBatch(prev => (prev ? { ...prev, has_video: true } : prev))
+      dialog.toast('视频上传完成，等待审核')
+    } catch (err) {
+      if (unmountedRef.current || cancelRequestedRef.current) return
+      setResumeError(`视频上传失败：${err?.message || '请重试'}`)
+    } finally {
+      if (!unmountedRef.current) setResuming(false)
+    }
+  }
+
+  const cancelResumeUpload = () => {
+    cancelRequestedRef.current = true
+    clearStallWatchdog()
+    abortActiveUpload()
+    setUploadProgress(null)
+    setResuming(false)
+    goBack()
+  }
+
+  const handleResumeRecapture = () => {
+    clearResumeMarker()
+    setResumeError('')
+    setUploadError('')
+    setActionPrompt('')
+    photoPathRef.current = ''
+    videoPathRef.current = ''
+    setCaptureOverride(true)
+    setManualFallback(true)
+    setPhase('idle')
+  }
+
+  const handleResumePhotoOnly = () => {
+    clearResumeMarker()
+    setResumeError('')
+    dialog.toast('已提交照片，等待审核')
   }
 
   const handleStopRecord = () => {
@@ -622,16 +808,93 @@ export default function FaceVerify() {
     return null
   }
 
+  // #3491: 批次状态查询失败显式提示（不猜测完成/未完成，不显示恢复面板）。
+  const renderBatchQueryFailure = () => {
+    if (loading || !batchQueryFailed) return null
+    return (
+      <View data-testid="face-verify-batch-query-failed" style={{ padding: 12, backgroundColor: '#fef2f2', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fecaca', marginBottom: 12 }}>
+        <Text style={{ fontSize: 13, color: '#b91c1c', fontWeight: '600', display: 'block' }}>上传状态查询失败，请重试</Text>
+        <View
+          data-testid="face-verify-batch-retry"
+          onClick={() => { fetchBatchStatus() }}
+          style={{ marginTop: 8, display: 'block' }}
+        >
+          <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '600', textDecorationLine: 'underline', display: 'block' }}>重试 ›</Text>
+        </View>
+      </View>
+    )
+  }
+
+  // #3491: 恢复面板条件（两端统一）——pending_review + 后端 pending 仅照片（has_image && !has_video）
+  // + 本地 resume marker；无 marker 按普通 pending 展示，查询失败时不展示。
+  const showResumePanel = !loading && idPhotoState === 'yes' && status === 'pending_review' &&
+    !batchQueryFailed && latestBatch && latestBatch.status === 'pending' &&
+    latestBatch.has_image === true && latestBatch.has_video === false && Boolean(resumeMarker)
+
+  const renderResumePanel = () => {
+    if (!showResumePanel) return null
+    const markerVideoPath = resumeMarker?.videoPath || ''
+    const resumePct = uploadProgress && uploadProgress.total > 0
+      ? Math.min(100, Math.round((uploadProgress.loaded / uploadProgress.total) * 100))
+      : null
+    return (
+      <View data-testid="face-verify-resume-panel" style={{ padding: 12, backgroundColor: '#fffbeb', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
+        <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700', display: 'block' }}>实名认证上传未完成</Text>
+        <Text style={{ fontSize: 12, color: '#92400e', marginTop: 4, display: 'block', lineHeight: '18px' }}>
+          照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或仅提交照片等待审核。
+        </Text>
+        {!markerVideoPath && (
+          <Text style={{ fontSize: 12, color: '#92400e', marginTop: 4, display: 'block', lineHeight: '18px' }}>
+            原视频临时文件已失效，请重新采集视频或仅提交照片。
+          </Text>
+        )}
+        {resumeError && (
+          <Text style={{ fontSize: 12, color: '#b91c1c', marginTop: 6, display: 'block' }}>{resumeError}</Text>
+        )}
+        {resuming && (
+          <View style={{ marginTop: 8 }}>
+            <Text style={{ fontSize: 12, color: '#92400e', display: 'block' }}>
+              {resumePct !== null
+                ? `正在上传视频 ${resumePct}%（可离开本页，返回后可继续查看）`
+                : '正在上传视频…（可离开本页，返回后可继续查看）'}
+            </Text>
+            <View data-testid="face-verify-resume-cancel" onClick={cancelResumeUpload} style={{ marginTop: 6, display: 'block', paddingTop: 4, paddingBottom: 4 }}>
+              <Text style={{ fontSize: 12, color: '#d97706', fontWeight: '600', display: 'block' }}>取消上传并返回</Text>
+            </View>
+          </View>
+        )}
+        {!resuming && (
+          <View style={{ marginTop: 8, display: 'flex', flexDirection: 'row', flexWrap: 'wrap' }}>
+            {markerVideoPath && (
+              <View data-testid="face-verify-resume-video" onClick={handleResumeUpload} style={{ paddingLeft: 14, paddingRight: 14, height: 36, borderRadius: 18, backgroundColor: '#915F38', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 8, marginBottom: 8 }}>
+                <Text style={{ fontSize: 12, color: '#fff', fontWeight: '600' }}>继续上传视频</Text>
+              </View>
+            )}
+            <View data-testid="face-verify-resume-recapture" onClick={handleResumeRecapture} style={{ paddingLeft: 14, paddingRight: 14, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.25)', borderWidth: 1, borderStyle: 'solid', borderColor: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 8, marginBottom: 8 }}>
+              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>重新采集</Text>
+            </View>
+            <View data-testid="face-verify-resume-photo-only" onClick={handleResumePhotoOnly} style={{ paddingLeft: 14, paddingRight: 14, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.25)', borderWidth: 1, borderStyle: 'solid', borderColor: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅提交照片</Text>
+            </View>
+          </View>
+        )}
+      </View>
+    )
+  }
+
   // ---- weapp: full-screen camera mode ----
   if (env.isMiniProgram) {
     // Status-only modes: don't show camera
     // #3160: unknown（取数失败）也走静态卡片——没有确定状态就不得渲染相机。
-    if (loading || status === 'verified' || idPhotoState !== 'yes' || status === 'pending_review') {
+    // #3491: pending_review + captureOverride（恢复面板点「重新采集」）例外，允许重新进入相机。
+    if (loading || status === 'verified' || idPhotoState !== 'yes' || (status === 'pending_review' && !captureOverride)) {
       return (
         <View style={{ minHeight: '100vh', backgroundColor: '#f4f4f5' }}>
           <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8, display: 'block' }}>实名认证</Text>
             {renderStatusBar()}
+            {renderBatchQueryFailure()}
+            {renderResumePanel()}
             {renderExitControls()}
           </View>
         </View>
@@ -788,15 +1051,24 @@ export default function FaceVerify() {
             </View>
 
             {/* Instruction / upload error text under the stage */}
-            <View style={{ marginTop: 14, paddingLeft: 28, paddingRight: 28, width: '100%', display: 'flex', alignItems: 'center' }}>
+            <View style={{ marginTop: 14, paddingLeft: 28, paddingRight: 28, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               {uploadError ? (
                 <Text style={{ fontSize: 13, color: '#fca5a5', textAlign: 'center', lineHeight: '18px' }}>{uploadError}</Text>
               ) : phase === 'Uploading' ? (
-                <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', textAlign: 'center', lineHeight: '18px' }}>
-                  {uploadProgress && uploadProgress.total > 0
-                    ? `正在上传 ${Math.min(100, Math.round((uploadProgress.loaded / uploadProgress.total) * 100))}%（网络较慢时可能需要几分钟，请勿离开）`
-                    : '正在上传，请勿离开页面…'}
-                </Text>
+                <>
+                  <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', textAlign: 'center', lineHeight: '18px' }}>
+                    {uploadProgress && uploadProgress.total > 0
+                      ? `正在上传 ${Math.min(100, Math.round((uploadProgress.loaded / uploadProgress.total) * 100))}%（可离开本页，返回后可继续或查看状态）`
+                      : '正在上传…（可离开本页，返回后可继续或查看状态）'}
+                  </Text>
+                  <View
+                    data-testid="face-verify-upload-cancel"
+                    onClick={cancelWeappUpload}
+                    style={{ marginTop: 8, paddingLeft: 16, paddingRight: 16, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 1, borderStyle: 'solid', borderColor: 'rgba(255,255,255,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Text style={{ fontSize: 12, color: '#fff', fontWeight: '600' }}>取消上传并返回</Text>
+                  </View>
+                </>
               ) : (
                 <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', textAlign: 'center', lineHeight: '18px' }}>
                   {phase === 'Recording' || phase === 'Blink'
@@ -905,11 +1177,13 @@ export default function FaceVerify() {
       <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
         <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8, display: 'block' }}>实名认证</Text>
         {renderStatusBar()}
+        {renderBatchQueryFailure()}
+        {renderResumePanel()}
         {/* #2202: 逃生入口 */}
         <View onClick={goToProfile} style={{ padding: 12, backgroundColor: '#f4f4f5', borderRadius: 8, marginBottom: 12, display: 'flex', alignItems: 'center' }}>
           <Text style={{ fontSize: 12, color: '#71717a' }}>暂不实名认证？前往退出登录</Text>
         </View>
-        {!loading && status !== 'verified' && idPhotoState === 'yes' && status !== 'pending_review' && (
+        {!loading && status !== 'verified' && idPhotoState === 'yes' && (status !== 'pending_review' || captureOverride) && (
           <View>
             <View style={{ padding: 12, backgroundColor: '#f4f4f5', borderRadius: 8, marginBottom: 12 }}>
               <Text style={{ fontSize: 12, color: '#6b7280' }}>
@@ -919,10 +1193,16 @@ export default function FaceVerify() {
             <FaceCaptureUploader
               initialStatus={status}
               onSubmitSuccess={() => {
+                deleteResumeMarker()
+                setResumeMarker(null)
+                setCaptureOverride(false)
                 setStatus('pending_review')
                 setRejectReason('')
                 dialog.toast('提交成功，等待审核')
-                setTimeout(() => { navigate('/profile/edit') }, 800)
+                setTimeout(() => {
+                  if (unmountedRef.current) return
+                  navigate('/profile/edit')
+                }, 800)
               }}
             />
           </View>
