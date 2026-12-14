@@ -1,0 +1,41 @@
+# build=1.0.1918e9f59997 # commit=1918e9f5999736f7ec250b39a8a41d336b853d2a # dirty=false
+--- npm run smoke (tail) ---
+    at MemoryRouter (/home/ken/git/tuneloop/frontend-mobile/node_modules/react-router/dist/umd/react-router.development.js:1101:7)
+
+ ✓ scripts/page-smoke/smoke.test.jsx (22 tests) 6940ms
+   ✓ mobile page render smoke > H5 /checkout renders without fatal errors 558ms
+   ✓ mobile page render smoke > H5 /checkout (zero deposit) renders without fatal errors 331ms
+   ✓ mobile page render smoke > H5 /payment renders without fatal errors 348ms
+   ✓ mobile page render smoke > H5 /checkout (staff blocked) renders without fatal errors 304ms
+   ✓ mobile page render smoke > weapp checkout (staff blocked) renders without fatal errors 315ms
+   ✓ mobile page render smoke > H5 /payment (staff blocked) renders without fatal errors 309ms
+   ✓ mobile page render smoke > weapp payment (staff blocked) renders without fatal errors 320ms
+   ✓ mobile page render smoke > H5 /order/:id renders without fatal errors 327ms
+   ✓ mobile page render smoke > H5 /credit-assessment renders without fatal errors 309ms
+   ✓ mobile page render smoke > H5 /cart renders without fatal errors 312ms
+   ✓ mobile page render smoke > H5 /profile renders without fatal errors 342ms
+   ✓ mobile page render smoke > H5 /register renders without fatal errors 319ms
+   ✓ mobile page render smoke > weapp checkout renders without fatal errors 333ms
+   ✓ mobile page render smoke > weapp checkout (zero deposit) renders without fatal errors 326ms
+   ✓ mobile page render smoke > weapp payment renders without fatal errors 319ms
+   ✓ mobile page render smoke > weapp order-detail renders without fatal errors 336ms
+   ✓ mobile page render smoke > weapp cart renders without fatal errors 309ms
+   ✓ mobile page render smoke > weapp profile renders without fatal errors 352ms
+   ✓ mobile page render smoke > weapp profile-complete renders without fatal errors 320ms
+   ✓ mobile page render smoke > payment credit gate renders entry when credit is not approved 520ms
+
+ Test Files  74 passed (74)
+      Tests  392 passed (392)
+   Start at  01:02:51
+   Duration  12.47s (transform 4.55s, setup 1.36s, collect 23.06s, tests 48.56s, environment 37.45s, prepare 7.92s)
+
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797181383797 hold_ms=12855
+P3399_SMOKE_EXIT=0
+P3399_SMOKE_PASSED_FILES_POSITIVE=1
+P3399_SMOKE_FAILED_TOKENS=0
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

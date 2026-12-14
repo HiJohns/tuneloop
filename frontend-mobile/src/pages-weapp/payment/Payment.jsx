@@ -6,7 +6,8 @@ import Taro, { useDidShow, useLoad } from '@tarojs/taro'
 import { View, Text, ScrollView, Input } from '@tarojs/components'
 import { apiFetch, resolveLogin, resolveErrorMessage, guarantorsApi } from '../../services/api'
 import {dialog, env, session, storage, wxLogin } from '../../platform'
-import { creditGate, buildAssessmentRoute } from '../../utils/creditFlow.mjs'
+import { getAppConfig } from '../../platform/init'
+import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../../utils/creditFlow.mjs'
 import { t } from '../../i18n'
 import { isStaffRole } from '../../utils/role'
 import { postMembershipLanding } from '../../utils/identityGate'
@@ -157,6 +158,9 @@ export default function Payment() {
     }
   }, [pType, pId])
 
+  // #3172 D2: 信用评测能力位（缺 key / 旧后端 → 按启用处理）。
+  const assessmentEnabled = resolveAssessmentEnabled(getAppConfig())
+
   if (isStaff) {
     return <View
       data-testid="payment-staff-blocked"
@@ -184,7 +188,7 @@ export default function Payment() {
     </View>
   }
   if (!data) {
-    if (pType === 'rent' && creditBlocked) {
+    if (pType === 'rent' && creditBlocked && assessmentEnabled) {
       return <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7' }}>
         <View style={{ padding: 16 }}>
           <Text style={{ fontSize: 16, fontWeight: 700, display: 'block' }}>{t('需要微信信用评测')}</Text>
@@ -217,8 +221,10 @@ export default function Payment() {
   // prepay); 服务端按 coupons 表决定 waive/percent（#2291）。
   const displayAmount = appliedCoupon ? couponAmount : amountCents
 
-  const gate = pType === 'rent' ? creditGate(credit) : { canPay: true, showEntry: false, reason: '', action: 'none' }
-  const payBlocked = pType === 'rent' && (!gate.canPay || creditBlocked)
+  const gate = pType === 'rent'
+    ? creditGate(credit, { assessmentEnabled })
+    : { canPay: true, showEntry: false, reason: '', action: 'none' }
+  const payBlocked = pType === 'rent' && (!gate.canPay || (creditBlocked && assessmentEnabled))
 
   const cashAmount = computeDisplayedCashCents({
     amountCents,
@@ -740,7 +746,7 @@ export default function Payment() {
           </View>
         )}
 
-        {pType === 'rent' && (gate.showEntry || creditBlocked) && (
+        {pType === 'rent' && assessmentEnabled && (gate.showEntry || creditBlocked) && (
           <View style={{ margin: '12px 16px', padding: 16, backgroundColor: '#fff', borderRadius: 16 }}>
             <Text style={{ fontSize: 14, fontWeight: 700, display: 'block' }}>{t('微信信用评测')}</Text>
             <Text style={{ fontSize: 12, color: '#71717a', marginTop: 4, display: 'block' }}>

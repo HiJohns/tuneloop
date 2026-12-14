@@ -1,0 +1,52 @@
+# build=1.0.7c7de7bd4260 # commit=7c7de7bd42604b5671b7385c416715eaeb2696a8 # dirty=false
+fix_commit=7c7de7bd42604b5671b7385c416715eaeb2696a8
+CART_REGRESSION_FILES=7
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-1 空车：容器 border-box + 主文案为块级居中盒
+ ✓ scripts/page-smoke/cart-header-2616.test.jsx > 购物车自定义导航头部胶囊避让 (#2616 R2) > R2-1 weapp：右内边距 = windowWidth - menu.left + 8 = 83，上内边距 = 28
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-2 行动链接：满宽居中容器 + inline-block 保留下划线
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-3 「去逛逛」点击仍跳首页（F4：包一层容器不丢事件）
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R1 H5) > R1-1 点识别码块 → /instrument?id=inst-1
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-4 负例：非空购物车不渲染空态（F7）
+ ✓ scripts/page-smoke/cart-empty-state-3073.test.jsx > 购物车空态显式居中契约 (#3073 R1) > R1-5 负例：旧形态（只有 items-center 的内联 Text）必须被同一守卫判假
+ ✓ scripts/page-smoke/cart-rented-out-label-2735.test.jsx > 购物车「已被租出」覆盖标签居中 (#2735 R1) > R1-1 覆盖容器为块级居中，文案仍在
+ ✓ scripts/page-smoke/cart-rented-out-label-2735.test.jsx > 购物车「已被租出」覆盖标签居中 (#2735 R1) > R1-2 字号/字重/颜色保持现状（9 / bold / 白）
+ ✓ scripts/page-smoke/cart-rented-out-label-2735.test.jsx > 购物车「已被租出」覆盖标签居中 (#2735 R1) > R1-3 可租行不出现「已被租出」标签
+ ✓ scripts/page-smoke/cart-rented-out-label-2735.test.jsx > 购物车「已被租出」覆盖标签居中 (#2735 R1) > R1-4 负例：旧形态（textAlign 只在内联 Text 上）不满足块级居中 → 守卫可证伪
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R1 H5) > R1-2 点阶梯价格块 → 同一目标
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R1 H5) > R1-3 点封面 → 同一目标（既有行为回归）
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-1 选中态：填充主色 + 白色 ✓
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-2 未选中态：加深边框 + 白底填充，且 ✓ 消失
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-3 可点热区 ≥ 40px（#2834 起 40×80，视觉框仍 20）
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-4 已租出项：灰阶禁用态与未选中态可区分，且点击不可选（#1659 不回退）
+ ✓ scripts/page-smoke/cart-checkbox-2616.test.jsx > 购物车勾选框视觉与热区 (#2616 R1) > R1-5 渲染无致命错误
+ ✓ scripts/page-smoke/cart-header-2616.test.jsx > 购物车自定义导航头部胶囊避让 (#2616 R2) > R2-2 H5：无胶囊 → 16 / 12（负例：不得把胶囊内边距套到 H5）
+ ✓ scripts/page-smoke/cart-header-2616.test.jsx > 购物车自定义导航头部胶囊避让 (#2616 R2) > R2-3 胶囊 API 抛错：96 兜底（负例：兜底不得为 0）
+ ✓ scripts/page-smoke/cart-header-2616.test.jsx > 购物车自定义导航头部胶囊避让 (#2616 R2) > R2-4 长计数不裁切：删除所选(12) 完整、不压缩、标题先让位
+ ✓ scripts/page-smoke/cart-header-2616.test.jsx > 购物车自定义导航头部胶囊避让 (#2616 R2) > R2-5 渲染无致命错误
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R1 H5) > R1-4 「已被租出」行点识别码 → 仍进详情（D2：库存状态不门控浏览）
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R1 H5) > R1-5 控件区不导航：勾选热区 / 租期加减 / 删除（×）
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R2 weapp) > R2-1 点识别码块 → pages-weapp/detail/index?id=inst-1
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R2 weapp) > R2-2 「已被租出」行 → pages-weapp/detail/index?id=inst-2
+ ✓ scripts/page-smoke/cart-reshow-h5-3109.test.jsx > 购物车再次显示（H5 真实平台层）(#3109 R2) > R2-1 标签页切回：已租出不计入合计/删除所选，勾选框与合计同口径
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车条目点击进乐器详情 (#2963 R2 weapp) > R2-3 点勾选热区 → 不触发 navigateTo
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车识别码全文与既有语义 (#2963 R3) > R3-1 长识别码全文可见：文本一致 + 无 truncate + 可换行
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车识别码全文与既有语义 (#2963 R3) > R3-2 旧形态负例：truncate + nowrap 节点必须判假（断言不自证真）
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车识别码全文与既有语义 (#2963 R3) > R3-3 已租出行勾选仍不可选（#1659 不回退，合计不变）
+ ✓ scripts/page-smoke/cart-item-nav-2963.test.jsx > 购物车识别码全文与既有语义 (#2963 R3) > R3-4 脏条目（缺 instrument_id/id）：点标题不崩溃、不导航
+ ✓ scripts/page-smoke/cart-didshow-rented-3109.test.jsx > 购物车再次显示：已租出乐器不计入 (#3109 R1 weapp) > R1-1 再次显示后：已租出不计入合计/小计/删除所选，勾选框与合计同口径
+ ✓ scripts/page-smoke/cart-didshow-rented-3109.test.jsx > 购物车再次显示：已租出乐器不计入 (#3109 R1 weapp) > R1-2 再次显示必须重查库存：离开期间被租走 → 合计下降并出现「已被租出」
+ ✓ scripts/page-smoke/cart-reshow-h5-3109.test.jsx > 购物车再次显示（H5 真实平台层）(#3109 R2) > R2-2 bfcache 返回（pageshow persisted）：重查库存后合计下降且出现「已被租出」
+ ✓ scripts/page-smoke/cart-reshow-h5-3109.test.jsx > 购物车再次显示（H5 真实平台层）(#3109 R2) > R2-3 useDidShow 触发计数：只认 visible / persisted，非 persisted 的 pageshow 不执行
+ ✓ scripts/page-smoke/cart-didshow-rented-3109.test.jsx > 购物车再次显示：已租出乐器不计入 (#3109 R1 weapp) > R1-3 全可租回归：过滤不误伤可租条目
+ ✓ scripts/page-smoke/cart-didshow-rented-3109.test.jsx > 购物车再次显示：已租出乐器不计入 (#3109 R1 weapp) > R1-4 修前规则自证伪：全量重选在同一夹具上得到 70800（夹具具判别力）
+ Test Files  7 passed (7)
+      Tests  38 passed (38)
+CART_REGRESSION_EXIT=0
+CART_UNCHANGED_FILES=6
+CART_FLIPPED_DELETE_ASSERT=1
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

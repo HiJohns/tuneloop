@@ -1,0 +1,19 @@
+# build=1.0.9bdd91ed8ca6 # commit=9bdd91ed8ca6fcf02d705a64ed16b6e6e122789e # dirty=false
+XC_SITE_SCOPE_CALLERS=1
+RED_CONFIRMED=1
+PRIMARY_EQUALS_OPERATOR_SITE=1
+GO_TEST_RC=0
+SELECTOR=^(TestResolveOperatorSiteID|TestInspectReturn_Damaged_SetsCurrentSiteID|TestAssessDamage_SetsCurrentSiteID|TestSubmitAssessment_Damaged_SetsCurrentSiteID|TestSubmitAssessment2532_.*)$
+TEST_RAN=TestResolveOperatorSiteID
+TEST_RAN=TestInspectReturn_Damaged_SetsCurrentSiteID
+TEST_RAN=TestAssessDamage_SetsCurrentSiteID
+TEST_RAN=TestSubmitAssessment_Damaged_SetsCurrentSiteID
+TEST_RAN=TestSubmitAssessment2532_FallbackWritesSiteNotOrg
+TEST_RAN=TestSubmitAssessment2532_UnresolvableKeepsValue
+TEST_RAN=TestSubmitAssessment2532_PrimaryBranchUnchanged
+VERIFY_HIT=53
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

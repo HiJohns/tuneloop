@@ -129,9 +129,13 @@ func (h *AssessmentHandler) SubmitAssessment(c *gin.Context) {
 		// #1889: record where the instrument physically is so the acceptance
 		// gate can verify the operator's site. Prefer the assessing operator's
 		// site; fall back to the order's site.
-		if siteID := resolveOperatorSiteID(h.db, middleware.GetUserID(c.Request.Context())); siteID != nil {
+		// #3233 W7: S2 resolves the tenant scope from the GORM statement context
+		// (fail-closed when missing), so this caller must pass the request context
+		// just like InspectReturn / AssessDamage do.
+		opDB := h.db.WithContext(c.Request.Context())
+		if siteID := resolveOperatorSiteID(opDB, middleware.GetUserID(c.Request.Context())); siteID != nil {
 			instUpdates["current_site_id"] = *siteID
-		} else if resolved := resolveSiteIDByOrg(h.db, order.OrgID); resolved != "" {
+		} else if resolved := resolveSiteIDByOrg(opDB, order.OrgID); resolved != "" {
 			// #2511/#2532: order.OrgID is an organization ID; resolve it to a
 			// sites.id before writing, never write the org ID itself.
 			instUpdates["current_site_id"] = resolved

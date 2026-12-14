@@ -1,0 +1,23 @@
+# build=1.0.0815726a8a4d # commit=0815726a8a4d3b8f992177362abc2207726f9525 # dirty=false
+fix_commit=0815726a8a4d3b8f992177362abc2207726f9525
+scope_base=124837a392b878ec0665b472ad3b6f59a6a638ec
+changed: docs/cases/h5-weapp-differences.md
+changed: docs/spec/ui/ui.md
+changed: frontend-mobile/scripts/page-smoke/h5-scroll-contract-3377.test.jsx
+changed: frontend-mobile/src/pages/Invoice.jsx
+changed: frontend-mobile/src/pages/MembershipCenter.jsx
+changed: frontend-mobile/src/pages/Register.jsx
+changed: scripts/verify-3377.sh
+SCOPE_DIFF_EXIT=0
+WEAPP_CHANGED_FILES=0
+WEAPP_PAGES_UNTOUCHED=1
+PRODUCT_FILES_CHANGED=3
+TEST_FILE_CHANGED=1
+WEAPP_MEMBERSHIP_IMPORTS_SHARED=1
+WEAPP_INVOICE_IMPORTS_SHARED=1
+VERIFY_HIT=53
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

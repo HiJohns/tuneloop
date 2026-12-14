@@ -1,0 +1,54 @@
+# build=1.0.a88b4bc6cff5 # commit=a88b4bc6cff5b2cb1dc0858661806eee52dcdb41 # dirty=false
+NODE_TEST_EXIT=0
+HINT_IMPORTED=1
+HINT_RENDERED_IN_CONFLICT=1
+HINT_NO_NEW_API=1
+HINT_NAIVE_OLD_FORM_RED=1
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b at_ms=1797035877384 wait_ms=807925
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-840bd89b wait_ms=807925
+TAP version 13
+# HINT_IMPORTED=1
+# HINT_RENDERED_IN_CONFLICT=1
+# HINT_NO_NEW_API=1
+# HINT_NAIVE_OLD_FORM_RED=1
+# Subtest: 撞库指引来自共享文案模块
+ok 1 - 撞库指引来自共享文案模块
+  ---
+  duration_ms: 15.118922
+  type: 'test'
+  ...
+# Subtest: 撞库分支的持久提示内展示指引
+ok 2 - 撞库分支的持久提示内展示指引
+  ---
+  duration_ms: 0.735063
+  type: 'test'
+  ...
+# Subtest: 组件内不新增任何邀请 API 调用
+ok 3 - 组件内不新增任何邀请 API 调用
+  ---
+  duration_ms: 7.39028
+  type: 'test'
+  ...
+# Subtest: 旧形态（只有通用冲突文案）被同一守卫判红
+ok 4 - 旧形态（只有通用冲突文案）被同一守卫判红
+  ---
+  duration_ms: 2.355224
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 379.73535
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797035878604 hold_ms=1220
+---
+VERIFY_HIT=49
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

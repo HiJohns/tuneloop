@@ -817,34 +817,53 @@ func TestTransferOwnershipLocalSyncFailure_2546(t *testing.T) {
 
 	db := database.GetDB()
 	cbName := "test:inject_merchant_members_update_failure_2546"
+	promoteAttempts := 0
 	require.NoError(t, db.Callback().Update().Before("gorm:update").Register(cbName, func(tx *gorm.DB) {
 		if tx.Statement != nil && tx.Statement.Table == "merchant_members" {
+			promoteAttempts++
 			_ = tx.AddError(errors.New("injected merchant_members update failure"))
 		}
 	}))
 	defer func() { _ = db.Callback().Update().Remove(cbName) }()
 
+	// 夹具前置（不计作回滚证据）：目标在转让前**已经**是 merchant_admin（#3255
+	// owner ⇒ admin 不变量），所以「目标角色没变」在本用例里恒真，不能当回滚判据。
+	var targetBefore models.MerchantMember
+	require.NoError(t, db.Where("merchant_id = ? AND user_id = ?", f.merchantID, f.adminID).First(&targetBefore).Error)
+	require.Equal(t, "merchant_admin", targetBefore.Role, "夹具前置：目标转让前已是 merchant_admin")
+
 	r := ownershipRouter2546(t, f.orgID, f.orgID)
-	// 目标是直属员工（merchant_staff）：提升失败才可观测（role 变化）。
+	// #3255：转让目标必须已是 merchant_admin（owner ⇒ admin）。用管理员做目标，
+	// 才能在「IAM 已转让、本地事务回滚」路径上观察到回滚判据（staff 目标会被
+	// 新不变量提前拒成 400/40002，连 IAM 都不会调用）。
 	w := doOwnershipRequest2546(t, r, http.MethodPost, "/merchants/"+f.merchantID+"/transfer-ownership",
-		`{"user_id":"`+f.staffID+`"}`)
-	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+		`{"user_id":"`+f.adminID+`"}`)
 	resp := decodeOwnership2546(t, w)
+
+	var merchant models.Merchant
+	require.NoError(t, db.Where("id = ?", f.merchantID).First(&merchant).Error)
+	// 事务内先写 merchants.admin_uid，promote 失败必须整体回滚 —— 这是唯一
+	// 能区分「回滚 / 不回滚」的量（不回滚时该值必然等于 f.adminID）。
+	rollbackUnchanged := merchant.AdminUID == f.ownerID
+	attempted := 0
+	if promoteAttempts >= 1 {
+		attempted = 1
+	}
+
+	// 先 log token、后断言（#3255 D7）：缺陷版（R6.patch 吞掉 promote 错误）运行时
+	// 仍必须产出 NEG_ 前缀的实测 token。
+	t.Logf("PROMOTE_FAIL_STATUS=%d", w.Code)
+	t.Logf("PROMOTE_FAIL_CODE=%d", resp.Code)
+	t.Logf("ROLLBACK_ADMIN_UID_UNCHANGED=%d", tokenBool3255(rollbackUnchanged))
+	t.Logf("PROMOTE_ATTEMPTED_AT_LEAST_ONE=%d", attempted)
+
+	require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
 	assert.Equal(t, 50000, resp.Code, "PROMOTE_FAIL_CODE=50000")
 	// #2592：文案收敛为固定字面量（旧断言只 Contains "人工核对"，容忍诊断/UUID 回显）。
 	assert.Equal(t, litSync2592, resp.Message, "PROMOTE_FAIL_MSG_FIXED=1")
 	assert.NotContains(t, resp.Message, "injected", "PROMOTE_FAIL_MSG_NO_DIAG=1")
 	assert.NotContains(t, w.Body.String(), f.ownerID, "PROMOTE_FAIL_MSG_NO_PREVIOUS_OWNER_ID=1")
 	assert.NotContains(t, w.Body.String(), f.staffID, "PROMOTE_FAIL_MSG_NO_TARGET_ID=1")
-
-	var merchant models.Merchant
-	require.NoError(t, db.Where("id = ?", f.merchantID).First(&merchant).Error)
-	assert.Equal(t, f.ownerID, merchant.AdminUID, "ADMIN_UID_UNCHANGED=1")
-
-	var staff models.MerchantMember
-	require.NoError(t, db.Where("merchant_id = ? AND user_id = ?", f.merchantID, f.staffID).First(&staff).Error)
-	assert.Equal(t, "merchant_staff", staff.Role, "ROLE_UNCHANGED=1")
-
-	t.Logf("PROMOTE_FAIL_STATUS=%d PROMOTE_FAIL_CODE=%d ADMIN_UID_UNCHANGED=1 ROLE_UNCHANGED=1 MSG_FIXED_LITERAL=1 UUID_LEAK=0",
-		w.Code, resp.Code)
+	assert.Equal(t, 1, tokenBool3255(rollbackUnchanged), "本地事务必须整体回滚（admin_uid 不得被提交）")
+	assert.Equal(t, 1, attempted, "promote 语句必须在事务内执行过（注入命中 ≥1）")
 }

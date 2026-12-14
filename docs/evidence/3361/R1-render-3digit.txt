@@ -1,0 +1,41 @@
+# build=1.0.750123f83d87 # commit=750123f83d87ec7185dc1447d2ca1612a645655e # dirty=false
+node=v22.23.4
+fix_commit=750123f83d87ec7185dc1447d2ca1612a645655e
+CART_365_RENDERS=1
+CART_365_NOWRAP=1
+CART_VALUE_OVERFLOW_HIDDEN=1
+CART_ZONE_W=22
+CART_VALUE_AREA_PX=34
+CART_BOX_HEIGHT=30
+ ✓ scripts/page-smoke/cart-days-3digit-3361.test.jsx > 购物车租期步进器 3 位数 #3361 R1 > R1-a/b/c 365 天渲染为 `365天`，单行 + overflow hidden，几何 = 盒 80/30、热区 22、值区 34
+CART_365_FITS=1
+CART_ALL_DAYS_FIT=1
+ ✓ scripts/page-smoke/cart-days-3digit-3361.test.jsx > 购物车租期步进器 3 位数 #3361 R1 > R1-d 365 天放得下，且 1..365 全范围都放得下
+CART_BOUNDARY_100=1
+ ✓ scripts/page-smoke/cart-days-3digit-3361.test.jsx > 购物车租期步进器 3 位数 #3361 R1 > R1-e 边界：种子 99 点 + 得 `100天` 且仍放得下
+CART_CLAMP_365=1
+CART_PREFIX_GEOMETRY_RED=1
+ ✓ scripts/page-smoke/cart-days-3digit-3361.test.jsx > 购物车租期步进器 3 位数 #3361 R1 > R1-f 夹紧：365 点 + 仍 `365天`，点 — 得 `364天`
+ ✓ scripts/page-smoke/cart-days-3digit-3361.test.jsx > 购物车租期步进器 3 位数 #3361 R1 > R1-g 自证伪：同一判定跑在修前几何（热区 26 / 值区 26 / 无 nowrap）上必须判假
+ ✓ scripts/page-smoke/cart-days-3digit-3361.test.jsx > 购物车租期步进器 3 位数 #3361 R1 > R1-h 回归：30 天（2 位数）几何与修后一致，值文本仍是 `30天`
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+VITEST_EXIT_RAW=0
+VITEST_EXIT=0
+CART_365_RENDERS=1
+CART_ZONE_W=22
+CART_VALUE_AREA_PX=34
+CART_BOX_HEIGHT=30
+CART_365_NOWRAP=1
+CART_VALUE_OVERFLOW_HIDDEN=1
+CART_365_FITS=1
+CART_ALL_DAYS_FIT=1
+CART_BOUNDARY_100=1
+CART_CLAMP_365=1
+CART_PREFIX_GEOMETRY_RED=1
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

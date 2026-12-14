@@ -135,7 +135,8 @@ ORDER BY user_id, merchant
 
 	techUsers := make(map[string]struct{})
 	var techIDs []struct{ UserID string }
-	if err := db.Raw("SELECT DISTINCT user_id FROM technician_profiles").Scan(&techIDs).Error; err != nil {
+	// #3258 D-6：只回填**启用**的技师档案；停用档案不得让 users.roles 重新出现技师码。
+	if err := db.Raw("SELECT DISTINCT user_id FROM technician_profiles WHERE status = 'active'").Scan(&techIDs).Error; err != nil {
 		return plan, fmt.Errorf("load technician profiles: %w", err)
 	}
 	for _, t := range techIDs {

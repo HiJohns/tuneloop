@@ -6,6 +6,7 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -280,7 +281,8 @@ func TestUpdateUserUnknownStatusKeepsRoleErrors_2375(t *testing.T) {
 	assert.Equal(t, 1, rec.roleCalls, "IAM role endpoint attempted once")
 }
 
-// R6：IAM 目标参数正确 — org_id=existingUser.OrgID；repair_technician→repair_technician，merchant_staff→STAFF。
+// R6：IAM 目标参数正确 — org_id=existingUser.OrgID；repair_technician→STAFF（#3257 D-2），
+// merchant_staff→STAFF。技师身份只写 functional_roles，关系角色不再出现 repair_technician。
 func TestUpdateUserRoleIAMPayload_2375(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := testfixtures.SetupTestDB(t)
@@ -310,8 +312,16 @@ func TestUpdateUserRoleIAMPayload_2375(t *testing.T) {
 	put("repair_technician")
 	rec.mu.Lock()
 	assert.Equal(t, tenantID, rec.lastOrgID, "org_id must be existingUser.OrgID")
-	assert.Equal(t, "repair_technician", rec.lastRole, "toIAMRole(repair_technician)")
+	techRole := rec.lastRole
+	assert.Equal(t, "STAFF", techRole, "toIAMRole(repair_technician) = STAFF (#3257 D-2)")
 	rec.mu.Unlock()
+	// 观测值先落 token 再断言（红树同样产出机器可判定 token）。
+	techRoleIsStaff := 0
+	if techRole == "STAFF" {
+		techRoleIsStaff = 1
+	}
+	fmt.Printf("ROLE_ASSIGN_TECH_ROLE=%s\n", techRole)
+	fmt.Printf("ROLE_ASSIGN_TECH_ROLE_IS_STAFF=%d\n", techRoleIsStaff)
 
 	put("merchant_staff")
 	rec.mu.Lock()

@@ -31,9 +31,12 @@
 fixture 格式（TSV，`#` 注释行与空行忽略）：
 
 ```
-iam.tsv    6 列：user_id  org_id  role  functional_roles(逗号分隔或空)  is_active(0|1)  org_parent_id(空=根)
+iam.tsv    6/7 列：user_id  org_id  role  functional_roles(逗号分隔或空)  is_active(0|1)  org_parent_id(空=根)  [org_is_primary(0|1|t|f|空=0)]
 local.tsv  6 列：iam_sub  user_id  tenant_id  org_id  role  status
 ```
+
+`org_is_primary` 是第 7 列（#3259）：真实库模式由 `organizations.is_primary` 提供（Postgres 布尔输出
+`t`/`f`），fixture 用 `0|1`；**省略即为 `0`**，旧 6 列 fixture 保持可用。
 
 ## 3. 判定口径（唯一谓词）
 
@@ -64,7 +67,12 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 | 3 | 本地 `org_id` ≠ `expect_org` | `ORG_MISMATCH` |
 | 4 | 否则 | 一致（不计差异） |
 
-### 3.2 角色（只做集合判定）
+### 3.2 角色（按组织层级做集合判定）
+
+> **口径更新（#3257）**：IAM 关系角色（`user_org_relations.role`）只允许
+> `OWNER` / `ADMIN` / `STAFF` / `member` 四个值。`repair_technician` / `staff` /
+> `merchant_staff` / `site_member` 是**客户角色**（customer role，落 `functional_roles`），
+> 不得出现在关系角色列；写侧由 `ResolveIAMRelationRole` fail-closed 拒绝，不再静默兜底。
 
 `ToIAMRole`（`backend/services/role_templates.go`）是**多对一**：
 
@@ -73,29 +81,112 @@ loginable = IAM 活跃关系中 role != 'member' 的记录    # member 是零权
 | `merchant_admin` | `OWNER` |
 | `site_admin` | `ADMIN` |
 | `site_member` / `merchant_staff` | `STAFF` |
-| `repair_technician` | `repair_technician` |
+| `repair_technician` | `STAFF`（技师身份只写 `functional_roles=repair_technician`；#3257 D-2） |
+| `member` / `merchant_member` / `user` / 空串 | `STAFF`（成员级默认邀请） |
+| 其它未知码 | 空串（写侧拒绝，不猜默认值） |
 
-逆推**不唯一**（`STAFF` 可能是 `site_member` 或 `merchant_staff`；`ADMIN` 可能是 `site_admin`，
-也可能是以 `ADMIN` 绑定的 `merchant_admin`）。因此本工具只判**集合归属**：
+逆推不唯一，且同一关系角色在**不同组织层级**含义不同，因此允许集合按层级给出（#3259）：
 
-| IAM 角色 | 允许的本地 `users.role` |
-|---|---|
-| `OWNER` | `{merchant_admin}` |
-| `repair_technician` | `{repair_technician}` |
-| `ADMIN` | `{site_admin, merchant_admin}` |
-| `STAFF` | `{site_member, merchant_staff}` |
-| 其它 / 空 | 不可判定 |
+| 组织层级 | IAM 关系角色 | 允许的本地 `users.role`（基础集合，可被 fn 并集扩展） |
+|---|---|---|
+| `merchant`（`parent_id` 为空的根组织） | `STAFF` | `{merchant_staff}` |
+| `merchant`（`parent_id` 为空的根组织） | `OWNER` / `ADMIN` | `{merchant_admin}` |
+| `site`（商户下的子组织） | `STAFF` | `{site_member}` |
+| `site`（商户下的子组织） | `ADMIN` | `{site_admin, merchant_admin}` |
+| `platform`（`organizations.is_primary=true`） | `OWNER` / `ADMIN` | **跳过角色比对**（计 `PLATFORM_ADMIN`，不报 `ROLE_MISMATCH`） |
+| `platform`（`organizations.is_primary=true`） | 其它（如 `STAFF`） | **不跳过**（fail-closed）→ `ROLE_UNVERIFIED` + 明细行（`level=platform`） |
+| 任意 | `member` 且 fn 为空（零权限影子关系） | **跳过角色比对**（计 `MEMBER_ONLY`） |
+| 任意 | `member` 且 fn 非空 | 本地角色必须 ∈ fn 功能角色码，否则 `ROLE_MISMATCH` |
+| `unknown`（父链冲突/缺失） | 任意 | `ROLE_UNVERIFIED`（fail-closed，同时计 `ORG_UNRESOLVED`） |
 
-- **允许集合 = `map(iam_role)` ∪ `functional_roles` 中属于已知功能角色码的项**（#2747）：只要 fn 码是
+- **非法关系角色**（#3257）：`repair_technician` / `staff` / `merchant_staff` / `site_member` 等
+  customer role 不属于任何允许集合——它们不是关系角色，出现即计 `ILLEGAL_RELATION_ROLES`
+  （巡检见 §3.3），关系角色列只允许 `OWNER` / `ADMIN` / `STAFF` / `member`。
+- **技师是 `STAFF` + fn**（#3257 D-11/D-12）：存量技师的**关系角色目标态为 `STAFF`**（禁止 `member`，
+  否则失去登录上下文），技师能力只经 `functional_roles` 承载；判定入口
+  `IsMerchantLevelTechnician` 看 fn 而非关系角色，因此迁移前后权限面一致。
+
+- **平台组织排除**（#3259 D-1）：`organizations.is_primary=true` 是命名空间主组织（beaconiam 登录上下文
+  标注「平台总部」）。平台组织上的 `OWNER`/`ADMIN` 是**平台管理员**，本地 `namespace_admin` 不是
+  「商户角色」，因此不参与商户角色比对——只计 `PLATFORM_ADMIN`，不产生 `ROLE_MISMATCH`。
+  判定只认 `is_primary`，**不按组织名/是否根节点猜测**（否则会误排除商户根）。
+  **跳过范围只限 `OWNER`/`ADMIN`**：平台组织上的其它关系角色（如 `STAFF`）不在授权范围内 →
+  fail-closed，走 `ROLE_UNVERIFIED` 并保留明细行（`level=platform`），不得静默计入
+  `PLATFORM_ADMIN` 丢掉明细（否则可疑数据被当成「已排除的平台管理员」）。
+- `PLATFORM_ADMIN` **调度报表已并入**（#3263）：`scripts/reconcile-user-cache-cron.sh` 的
+  `REQUIRED_TOKENS` 与告警正文（夜报归档 `.txt`、差异单正文）都包含该 token，报表行序与工具
+  `TOKEN_ORDER` 一致（`MEMBER_ONLY` → `PLATFORM_ADMIN` → `IAM_MISSING`）。缺失语义见下条。
+- **`PLATFORM_ADMIN` 缺失时显式降级**（#3263）：旧工具（未与运行器同批覆盖 `scripts/`）不输出该 token 时，
+  报表行记 `PLATFORM_ADMIN=unknown`、运行器输出 `PLATFORM_ADMIN_MISSING=1`，差异单正文追加升级提示
+  （要求工具与运行器同批覆盖）。**禁止**写 `0`——`0` 会被读成「已排除的平台管理员=0」，与「工具没给」混淆。
+  该降级**只对 `PLATFORM_ADMIN` 生效**：`MEMBER_ONLY` / `ROLE_MISMATCH` 等其余必需 token 缺失仍
+  fail-closed（`missing token <t>` → 失败单 → exit 2）。
+- **关系角色大小写归一**（#3259 D3）：读取后统一 `tr '[:lower:]' '[:upper:]'` 再判定。beaconiam 侧角色
+  比较是大小写不敏感（`internal/middleware/permission.go` 用 `strings.ToUpper`），历史数据里存在小写
+  `staff`；未归一会把正确缓存误报成 `ROLE_UNVERIFIED`。
+- **允许集合 = 层级基础集合 ∪ `functional_roles` 中属于已知功能角色码的项**（#2747）：只要 fn 码是
   `merchant_admin` / `site_admin` / `site_member` / `merchant_staff` / `repair_technician`（即 `ToIAMRole`
   有正向原像），就**无条件并入**，不再要求「其正向映射等于关系角色」。旧口径会把
   `STAFF` + fn `[site_member, site_admin]` 这类**多角色用户**误报成 `ROLE_MISMATCH`（本地 `site_admin`
   其实正确）；并集不得退化成放行一切——fn 只含 `site_member` 的 `STAFF` 用户若本地写 `site_admin` 仍须报；
+- **维修师是功能角色（#3259 D5）**：`repair_technician` 不再作为关系角色参与映射，只能经 fn 并入允许集合。
+  即「allow 命中 ∧ fn 含技师」双条件：商户/网点级 `STAFF` + 本地 `repair_technician` 且 fn 含技师 → 一致；
+  fn **不含**技师 → 仍报 `ROLE_MISMATCH`（不得放行）。
 - 影子码（`member` / `site_member` / `site_admin`）出现在 **`merchant_members.role`** 上时**不算员工**
   （统计归属，见 #2747）：它们既不是直属身份，也不得被回填进 `users.roles` 镜像；
 - 本地 `role` ∉ 允许集合 → `ROLE_MISMATCH`；集合内 → 一致（即使无法确定具体是哪一个）；
 - IAM 角色在白名单外**且** fn 无可识别功能角色码，或本地 `role` 为空 → `ROLE_UNVERIFIED`（只计数）；
 - **本工具不产出修复目标值** → `ROLE_REPAIR_SUPPORTED=0`（多对一不可逆，猜具体值就是伪造权威）。
+- **脚本口径暂未改造**：`scripts/reconcile-user-cache.sh:355-392` 仍按 legacy 关系角色集合
+  （含 `repair_technician`）判定存量行，本节的 4 值口径改造归 **#3259**；在此之前以 §3.3 的
+  巡检脚本作为「非法关系角色」的唯一判定。
+
+### 3.3 非法关系角色巡检与存量迁移（#3257）
+
+`scripts/check-iam-relation-roles.sh` 是关系角色**写侧口径**的唯一只读巡检：
+
+```bash
+# 真实库（连接后立即 SET default_transaction_read_only = on；源码无写入语句）
+bash scripts/check-iam-relation-roles.sh
+
+# 离线复跑（TSV fixture，6 列：user_id org_id role functional_roles is_active org_parent_id）
+bash scripts/check-iam-relation-roles.sh --iam-fixture docs/evidence/3257/fixture/iam.tsv
+
+# 例行对账前置检查（有非法行 → exit 1）
+bash scripts/check-iam-relation-roles.sh --expect-none
+```
+
+例行运行器 `scripts/reconcile-user-cache-cron.sh` **在对账前先跑**本巡检（`--expect-none`，只读，
+永不传 `--apply`），并在巡检异常时建 `[Ops] IAM 关系角色巡检异常 <date>`（标签仅 `waitForConfirm`）：
+`FAIL` 仍继续对账（数据不丢），`ERROR` 不执行对账并 `exit 2`（同一 IAM 连接会让对账一起失败），
+连接前置未声明时显式 `PATROL=SKIPPED`（计数 token 记 `unknown`，**不冒充 0**）。详见 §8.3（#3426）。
+
+输出 token（逐字）：`ACTIVE_RELATION_ROWS` / `ILLEGAL_RELATION_ROLES` / `ILLEGAL_ROLE_KINDS` /
+`TECH_MEMBER_RELATIONS` / `INACTIVE_IGNORED` / `DB_WRITES` / `DETAIL role=<..> count=<n>` / `RESULT: PASS`。
+判定是**大小写敏感**的逐字比较：`staff` 计非法、`STAFF` 计合法；`is_active=0` 的行永不计数。
+`TECH_MEMBER_RELATIONS` 统计「`is_active=1` 且关系角色逐字 `member` 且 `functional_roles` 含
+`repair_technician`」的行数——技师关系角色必须是 `STAFF`（`member` 不产生登录上下文），
+该指标同样受 `--expect-none` 约束。
+
+存量迁移表（预生产实测 5 行；**必须走 API，禁止裸 `UPDATE`**——角色模板分配会连带写
+`cus_perm`/功能关系，裸 SQL 会漏关联）：
+
+| # | user_id（前缀） | 现关系角色 | 目标关系角色 | API 动作 |
+|---|---|---|---|---|
+| 1 | `ff38af5e` | 商户级 `repair_technician`，fn `[merchant_staff, repair_technician]` | 商户级 `STAFF`，fn 不变 | `PUT /api/admin/users/:id/roles {"role_code":"merchant_staff"}` |
+| 2 | `b4786cbb` | 商户级 `repair_technician`，fn `[repair_technician]` | 商户级 `STAFF`，fn 不变 | `PUT /api/admin/users/:id/roles {"role_code":"merchant_staff"}` |
+| 3 | `52218b9b` | 同上 | 同上 | 同上 |
+| 4 | `067ba4cb` | 同上 | 同上 | 同上 |
+| 5 | `8278bc17` | 网点级 `staff`（小写），fn `[]` | 解除网点关系 + 商户级 `STAFF` | `DELETE /api/sites/:id/members/:uid` → `PUT /api/admin/users/:id/roles {"role_code":"merchant_staff"}` |
+
+迁移后判据：
+
+1. `bash scripts/check-iam-relation-roles.sh --expect-none` → `ILLEGAL_RELATION_ROLES=0`、`TECH_MEMBER_RELATIONS=0`、`RESULT: PASS`；
+2. 5 行的 `functional_roles` 与 `cus_perm` 与迁移前一致（`UpdateUserRoleInOrg` 只改 `role`）；
+3. 每个技师账号仍能执行「接手 / 开始 / 完成维修」（`cus_perm` 含 `repair:*` 且 JWT 带 `tid`）。
+
+> 若实测分布与本表不符（行数 ≠ 5 / 出现新的非法值），**停止执行并回架构师**，不在执行期改口径。
+
 
 ## 4. 为什么多上下文与 `member` 只计数、不判差异
 
@@ -125,6 +216,7 @@ ROLE_MISMATCH=<n>
 ROLE_UNVERIFIED=<n>
 CONTEXT_AMBIGUOUS=<n>
 MEMBER_ONLY=<n>
+PLATFORM_ADMIN=<n>
 IAM_MISSING=<n>
 ORG_UNRESOLVED=<n>
 ROLE_REPAIR_SUPPORTED=0
@@ -133,6 +225,17 @@ DETAIL_COUNT=<n>
 DETAIL iam_sub=<..> category=<..> local[..] iam[..]     # 按 iam_sub 升序
 RESULT: PASS
 ```
+
+`PLATFORM_ADMIN`（#3259）是**只计数**类别：平台组织（`is_primary=true`）上的管理员关系，
+不产生明细行、不报 `ROLE_MISMATCH`，因此不参与上面的计数恒等式。
+
+夜报归档（`<date>.txt`）与差异单正文沿用**同一个 token 集**（`reconcile-user-cache-cron.sh` 的
+`TEXT_REPORT`），因此同样逐字含 `PLATFORM_ADMIN=<n>`；工具缺该 token 时按上文降级为
+`PLATFORM_ADMIN=unknown` 并输出 `PLATFORM_ADMIN_MISSING=1`。
+
+自 #3426 起同一 token 集在 `DB_WRITES` 之后追加 4 行关系角色巡检 token：
+`PATROL=<OK|FAIL|ERROR|SKIPPED>`、`PATROL_RC=<n|unknown>`、`ILLEGAL_RELATION_ROLES=<n|unknown>`、
+`TECH_MEMBER_RELATIONS=<n|unknown>`（巡检本身失败/跳过时计数恒为 `unknown`，禁止写成 `0`）。
 
 `--json` 输出 `{"tokens":{…},"rows":[{"iam_sub","email","category","local","iam"}]}`，
 `rows` 按 `iam_sub` 升序，`--limit N` 截断（默认 20；`--limit 0` 全量）。
@@ -206,6 +309,8 @@ bash scripts/install-user-cache-reconcile-timer.sh --uninstall
 - unit 名称 `opencode-user-cache-reconcile.{service,timer}`，位于 `~/.config/systemd/user/`；
   cron 兜底使用 marker `# opencode-user-cache-reconcile`（一行，幂等，不重复追加）。
 - `ExecStart` 指向 `scripts/reconcile-user-cache-cron.sh`，**不含** `--apply`（自动化只读）。
+- 手工复跑（只读）：直接 `bash scripts/reconcile-user-cache-cron.sh --dry-run`，**无需**手工导出 env
+  —— 运行器自行加载并导出 `reconcile.env`（§8.2）；cron 兜底路径没有 `EnvironmentFile=`，因此这一步是硬性的。
 - `--apply` 结束打印 `TIMER_ENABLED=<0|1>`：`systemctl --user enable --now` 失败时 `TIMER_ENABLED=0`，
   `--backend systemd` 显式请求 → `RESULT: FAIL` + `exit 2`（unit 写盘 ≠ 定时生效）；
   `--backend auto` → 删除未启用的 unit 并回退 cron（不保留两份调度）。
@@ -218,15 +323,33 @@ bash scripts/install-user-cache-reconcile-timer.sh --uninstall
 |---|---|
 | `BEACONIAM_DB_HOST` / `BEACONIAM_DB_PORT` / `BEACONIAM_DB_USER` / `BEACONIAM_DB_PASSWORD` / `BEACONIAM_DB_NAME` | IAM 权威库（只读连接） |
 | `TUNELOOP_DB_HOST` / `TUNELOOP_DB_PORT` / `TUNELOOP_DB_USER` / `TUNELOOP_DB_PASSWORD` / `TUNELOOP_DB_NAME` | 本地缓存库 |
+| `PATROL_BIN` | 可选覆盖：关系角色巡检脚本路径（缺省 `scripts/check-iam-relation-roles.sh`）。仅在明确知道 IAM 连接前置可用时设置；正常无需配置 |
 | `TZ` | 宿主时区非本地时显式声明 |
+
+`BEACONIAM_DB_HOST` 与 `BEACONIAM_DB_USER` **同时**是关系角色巡检生效的前置（#3426）：两者都未声明
+且未显式指定 `PATROL_BIN` 时，夜报显式输出 `PATROL=SKIPPED` + `PATROL_SKIP_REASON=iam_env_missing`，
+`ILLEGAL_RELATION_ROLES` / `TECH_MEMBER_RELATIONS` 记 `unknown`（不会被读成「巡检干净」）。
 
 unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得**出现
 `PASSWORD`/`SECRET`/`TOKEN` 字面量。
+
+运行器与 env 文件的口径（#3254）：
+
+1. 运行器用 `set -a` 加载并**导出** env 文件，派生的子进程（`reconcile-user-cache.sh`、`gh`、`jq`、`date`）都能看到其中的键；
+   systemd 路径靠 `EnvironmentFile=` 导出，cron 兜底路径靠运行器自己导出，两条路径的子进程环境一致。
+2. env 文件值**覆盖**调用方继承值（与 systemd `EnvironmentFile=` 的语义一致）；`GH_BIN` / `RECONCILE_BIN` 也可由 env 文件指定。
+3. `TZ` 在导出后**同时**作用于运行器日期与子进程 token 日期：日期默认值在 env 加载之后求值，
+   因此归档名 `<date>.json` 与子进程输出的 `RECONCILE_DATE` 同口径。`DRY_RUN` 是运行器控制变量，
+   只由命令行决定，env 文件不得覆盖（避免夜间任务被误置成长期空转）。
 
 ### 8.3 运行器分支（`scripts/reconcile-user-cache-cron.sh`）
 
 | 分支 | 行为 |
 |---|---|
+| `OK` | 关系角色巡检 clean（`--expect-none` **先于**对账执行）：`PATROL=OK` + `PATROL_RC=0` + 两计数 `0`，对账照常，零额外 gh 调用 |
+| `FAIL` | 巡检 rc=1 或任一计数 >0：`PATROL=FAIL` + 实际计数；建/复用 `[Ops] IAM 关系角色巡检异常 <date>`（marker `.<date>.patrol-issue`），**继续**对账（归档不丢）；告警送达失败 → `PATROL_ISSUE_CREATE_FAILED=1` + `RESULT: FAIL` + `exit 2` |
+| `ERROR` | 巡检 rc=2/3（psql 缺失 / IAM 连接失败 / fixture 损坏）或计数 token 缺失（版本漂移）：`PATROL=ERROR` + 计数 `unknown` + `DIFFS=unknown`；建/复用同一巡检告警单，**不执行**对账，`exit 2` |
+| `SKIPPED` | `BEACONIAM_DB_HOST` 与 `BEACONIAM_DB_USER` 均未声明且未显式指定 `PATROL_BIN`：`PATROL=SKIPPED` + `PATROL_SKIP_REASON=iam_env_missing`，计数 `unknown`，继续对账且零 gh 调用 |
 | 无差异（6 类计数全 0） | 只归档，**不建 Issue、不通知**（`GH_CALLS=0`） |
 | 有差异 | 归档 + 建 `[Ops] 用户缓存对账差异 <date>`（标签**仅** `waitForConfirm`，正文含汇总 token + 前 20 条明细 + 人工处置指引）；同日期已存在则复用，不重复建单 |
 | 同日差异单已存在（本地 marker） | `${ARCHIVE_DIR}/.<date>.issue` 纯数字命中 → `ISSUE_SOURCE=local-marker`，**跳过** `gh issue list`（`GH_CALLS=0`）；marker 内容非纯数字视为不存在 |
@@ -244,7 +367,7 @@ unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得
 | **升级评论送达失败**（`gh issue comment` 失败） | `ESCALATE_FAILED=1`（**不**置 `ESCALATED=1`/`ESCALATE_COMMENTS=1`）+ `RESULT: FAIL` + `exit 2` |
 | **失败单自身建不成**（`gh issue create` 失败） | 仍 `exit 2`，额外 `FAILURE_ISSUE=none` + `FAILURE_ISSUE_CREATE_FAILED=1`，用于区分「已建失败单」与「告警也没送出」 |
 | **`gh issue list` 失败**（去重查询失败） | `GH_LIST_FAILED=1`，**继续建单**（宁可重复也不丢告警），退出码按建单结果；去重降级但告警不静默 |
-| 缺 `gh` / 缺 env / 归档目录不可写 | `exit 2` + 打印 `MISSING_ENV=<name>` |
+| 缺 `gh` / 缺 env / 归档目录不可写 | `exit 2` + 打印 `MISSING_ENV=<name>`；运行器自行加载并导出 `reconcile.env`，**文件缺失或字段缺失**仍按此 fail-closed（不得因导出而放行） |
 
 > **告警送达失败一律按失败处理**（`RESULT: FAIL` + `exit 2`）：systemd `oneshot` 会显示 failed，
 > 运维能从 unit 状态/日志发现「对账有差异但告警没送达」。`exit 0` 只代表**告警已送达或确认无需告警**。
@@ -255,7 +378,8 @@ unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得
 
 归档位置：`${XDG_STATE_HOME:-$HOME/.local/state}/tuneloop/reconcile/<date>.json` 与 `.txt`
 （**不写仓库**，定时任务不产生 Git 变更）；`LAST_SUMMARY` token 指向当日 `.txt`。
-同一目录还存放当日去重 marker：`.<date>.issue`、`.<date>.failure-issue`、`.<date>.escalated`（见 §8.4）。
+同一目录还存放当日去重 marker：`.<date>.issue`、`.<date>.failure-issue`、`.<date>.escalated`、
+`.<date>.patrol-issue`（见 §8.4）。
 
 `--dry-run` 只打印将执行的动作（`DRY_RUN=1`、`GH_CALLS=0`、`FILES_WRITTEN=0`）：
 
@@ -281,6 +405,8 @@ unit 内只出现 `EnvironmentFile=%h/.config/tuneloop/reconcile.env`，**不得
     命中即跳过评论并输出 `ESCALATE_SKIPPED=already-escalated`。**只在评论成功后写入**，
     评论失败不写 → 下轮仍会重试（`ESCALATE_FAILED=1` 语义不变）。
   - `.<date>.issue` / `.<date>.failure-issue`：当日已建单号（纯数字）；本地 marker 优先于 `gh issue list` 搜索。
+  - `.<date>.patrol-issue`：当日关系角色巡检告警单号（#3426）。语义与 `.issue` 相同——本地 marker 优先、
+    搜索兜底、**只在建单成功后写入**；巡检 `FAIL` 继续对账，`ERROR` 不执行对账（见 §8.3）。
 - marker 为准：如需同日重新升级，删除 `.<date>.escalated`；自动化不做补偿（避免重复打扰）。
 - `FILES_WRITTEN` 只计归档文件（`<date>.json` + `<date>.txt`）；当日 marker 单独断言，不计入该 token。
 - 人工处置（修复）走 #2624，需 Owner 授权；自动化永远只读，`--apply` 永不进入定时任务。
@@ -355,6 +481,10 @@ SQL 产物写失败 → `SQL_WRITE_FAILED=1`；以上一律 `DB_WRITES=0` + `exi
 
 ### 9.5 运维执行顺序（真实库）
 
+0. **前置（#3257）**：`bash scripts/check-iam-relation-roles.sh --expect-none` 必须 `ILLEGAL_RELATION_ROLES=0`
+   且 `TECH_MEMBER_RELATIONS=0`
+   —— 关系角色列（`user_org_relations.role`）只允许 `OWNER`/`ADMIN`/`STAFF`/`member`。有非法行时先按
+   §3.3 的 5 行迁移表修完（走 API，不裸 `UPDATE`），再进入下面的对账修复，避免把脏角色当基准；
 1. 只读跑一次拿到 `REPAIR_ROWS` 与明细；
 2. Owner 授权（`OWNER_APPROVED_USER_CACHE_RECONCILE=1`）；
 3. `--sql-only` 生成 SQL → DBA 复核 `--sql-out`；

@@ -76,7 +76,7 @@ export default function Invoice() {
           {eligible.length === 0 ? (
             <View style={{ padding: 40, textAlign: 'center' }}><Text style={{ color: '#a1a1aa' }}>暂无可申请发票的订单</Text></View>
           ) : (
-            <ScrollView scrollY style={{ height: 'calc(100vh - 120px)' }}>
+            <ScrollView data-testid="invoice-eligible-scroll" scrollY style={{ height: 'calc(100vh - 120px)', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
               <View style={{ padding: 16 }}>
                 {eligible.map(o => (
                   <View key={o.order_id} onClick={() => toggleSelect(o.order_id)} style={{ background: '#fff', borderRadius: 12, padding: 16, marginBottom: 8, display: 'flex', alignItems: 'center' }}>
@@ -110,7 +110,7 @@ export default function Invoice() {
           )}
         </>
       ) : (
-        <ScrollView scrollY style={{ height: 'calc(100vh - 60px)' }}>
+        <ScrollView data-testid="invoice-applied-scroll" scrollY style={{ height: 'calc(100vh - 60px)', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
           <View style={{ padding: 16 }}>
             {applied.length === 0 ? (
               <View style={{ padding: 40, textAlign: 'center' }}><Text style={{ color: '#a1a1aa' }}>暂无发票申请记录</Text></View>

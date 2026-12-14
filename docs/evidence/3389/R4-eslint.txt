@@ -1,0 +1,16 @@
+# build=1.0.774e19453bb9 # commit=774e19453bb9a2e3f577551afb82332d030bba67 # dirty=false
+fix_commit=774e19453bb9a2e3f577551afb82332d030bba67
+node=v22.23.5
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-0bffc3cb at_ms=1797170271184 wait_ms=2894
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-0bffc3cb wait_ms=2894
+[{"filePath":"/home/coder/tmp/opencode/tuneloop/wt-3389/frontend-mobile/src/App-H5.jsx","messages":[{"ruleId":"i18n/no-hardcoded-ui-string","severity":1,"message":"UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）","line":248,"column":41,"nodeType":"JSXText","endLine":248,"endColumn":50}],"suppressedMessages":[],"errorCount":0,"fatalErrorCount":0,"warningCount":1,"fixableErrorCount":0,"fixableWarningCount":0,"source":"import { BrowserRouter, Routes, Route } from 'react-router-dom'\nimport { useEffect, useState } from 'react'\nimport { message } from 'antd'\nimport { getToken, initPermissionMapping, publicRoutes, request } from './services/api'\nimport { storage, session, navigation, env } from './platform'\nimport { initializeApp, storeToken, parseJWT, cachePermissions, getWXConfig, showLoginReason, setInitDeps } from './platform/init'\nimport DialogHost from './components/DialogHost'\nimport PathParamRedirect from './routes/PathParamRedirect'\n\nsetInitDeps(initPermissionMapping, publicRoutes)\n\n// #2320: H5 生产端 JS 错误上报（weapp 另立）。只上报 message/stack/route/version/UA，\n// 上报失败静默；同 message+route 每分钟最多一次，避免刷爆后端。\nconst CLIENT_ERROR_WINDOW_MS = 60 * 1000\nconst clientErrorSentAt = new Map
+R4_ESLINT_FILES=3
+R4_ESLINT_NO_UNDEF=0
+R4_ESLINT_PARSE_ERRORS=0
+R4_ESLINT_EXIT=0
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -16,12 +16,15 @@
 set -uo pipefail
 
 MODE="${1:-}"
+# #3265：产物目录可覆盖（默认仍是已关闭 Issue 的归档目录）。复跑不得覆盖归档快照：
+#   ARTIFACT_DIR=tmp/verify-2687 bash scripts/verify-2687.sh r3
+ART_ROOT="${ARTIFACT_DIR:-docs/evidence/2687}"
 case "$MODE" in
-  r1) ART="docs/evidence/2687/R1-merchant-root-negative.txt" ;;
-  r2) ART="docs/evidence/2687/R2-merchant-admin-regression.txt" ;;
-  r3) ART="docs/evidence/2687/R3-bind-role-normalization.txt" ;;
-  r4) ART="docs/evidence/2687/R4-build-test.txt" ;;
-  r5) ART="docs/evidence/2687/R5-relation-role-inventory.txt" ;;
+  r1) ART="$ART_ROOT/R1-merchant-root-negative.txt" ;;
+  r2) ART="$ART_ROOT/R2-merchant-admin-regression.txt" ;;
+  r3) ART="$ART_ROOT/R3-bind-role-normalization.txt" ;;
+  r4) ART="$ART_ROOT/R4-build-test.txt" ;;
+  r5) ART="$ART_ROOT/R5-relation-role-inventory.txt" ;;
   *)
     echo "usage: $0 <r1|r2|r3|r4|r5>" >&2
     exit 2
@@ -380,7 +383,7 @@ esac > "$ART" 2>&1
 case "$MODE" in
   r1) report_result N_MEMBER_ROOT=site_member N_REPAIR_TECH_ROOT=site_member N_MERCHANT_ADMIN_CODE_ROOT=site_member N_TENANT_ADMIN_CODE_ROOT=site_member N_UNKNOWN_ROOT=site_member NON_ADMIN_ROLE_HITS=0 RED_HITS_GT_0=1 RED_MEMBER_ADMIN=1 TREE_CLEAN_AFTER_RED=1 RED_PREFIX_ARTIFACT=1 MIDDLEWARE_TEST_EXIT=0 || MODE_RC=1 ;;
   r2) report_result P_OWNER_ROOT=merchant_admin P_ADMIN_ROOT=merchant_admin REG_STAFF_ROOT=site_member REG_WORKER_ROOT=site_member REG_ADMIN_SITE=site_admin REG_STAFF_SITE=site_member REG_OWNER_SITE=site_member MATRIX_FAIL=0 MATRIX_EXIT=0 LEGACY_2681_FAIL=0 || MODE_RC=1 ;;
-  r3) report_result BIND_member=STAFF BIND_merchant_member=STAFF BIND_merchant_staff=STAFF BIND_repair_technician=repair_technician BIND_merchant_admin=OWNER BIND_site_admin=ADMIN BIND_user=STAFF BIND_NON_WHITELIST=0 BIND_TOTAL=7 HANDLERS_TEST_EXIT=0 || MODE_RC=1 ;;
+  r3) report_result BIND_member=STAFF BIND_merchant_member=STAFF BIND_merchant_staff=STAFF BIND_repair_technician=STAFF BIND_merchant_admin=OWNER BIND_site_admin=ADMIN BIND_user=STAFF BIND_NON_WHITELIST=0 BIND_TOTAL=7 HANDLERS_TEST_EXIT=0 || MODE_RC=1 ;;
   r4) report_result BUILD_EXIT=0 VET_EXIT=0 COMPILE_SMOKE_EXIT=0 MIDDLEWARE_TEST_EXIT=0 HANDLERS_TARGETED_EXIT=0 || MODE_RC=1 ;;
   r5) report_result PROVENANCE_OK=1 QUERY_PRESENT=1 ADMIN_ROLES=OWNER,ADMIN ADMIN_RELATIONS_CONSISTENT=1 NO_ADMIN_IN_AFFECTED=1 AFFECTED_RELATIONS_GT_0=1 MATRIX_CONSISTENT=1 || MODE_RC=1 ;;
 esac

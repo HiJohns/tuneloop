@@ -315,7 +315,24 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 	}
 	// 净额方向（#1852 B2 拍板 3）：refund<0 即需补缴，不钳 0——前端按正负
 	// 显示「退款 ¥x / 应补缴 ¥x」，直观展示若答应定损需补缴多少。
-	net := paidTotal - damageAmount - actualRentCents - int64(order.ShippingFee)
+	//
+	// #3291：申诉中的定损金额挂起（P6/§8）——预览只能计入「未争议」部分，
+	// 争议金额待申诉结案后另行结算。damage_amount 保持全额（这是顾客被索赔/
+	// 申辩的对象金额）。查询失败 → fail-closed，按全额挂起。
+	dispute, disputeErr := loadOrderDispute(db, order.ID)
+	if disputeErr != nil {
+		log.Printf("[buildDamagePanelData] #3291 dispute lookup failed for order %s: %v — holding full damage fee", order.ID, disputeErr)
+		dispute = orderDispute{Status: services.DisputeStatusLookupError, DisputedCents: damageAmount}
+	}
+	disputedAmount := dispute.DisputedCents
+	if disputedAmount > damageAmount {
+		disputedAmount = damageAmount
+	}
+	if disputedAmount < 0 {
+		disputedAmount = 0
+	}
+	settledDamageCents := damageAmount - disputedAmount
+	net := paidTotal - settledDamageCents - actualRentCents - int64(order.ShippingFee)
 	refund := net
 	shortfall := int64(0)
 	if net < 0 {
@@ -324,19 +341,35 @@ func buildDamagePanelData(db *gorm.DB, order *models.Order, damageReport *models
 	}
 
 	return map[string]interface{}{
-		"report_id":          reportID,
-		"damage_amount":      damageAmount,
-		"description":        description,
-		"status":             status,
-		"photos":             photos,
-		"actual_rent_days":   actualRentDays,
-		"actual_rent_amount": actualRentCents,
-		"shipping_fee":       int64(order.ShippingFee),
-		"deposit":            int64(order.Deposit),
-		"paid_total":         paidTotal,
-		"refund":             refund,
-		"shortfall":          shortfall, // #1852: 应补缴方向（damage+租金+物流 > 已付时）
+		"report_id":                reportID,
+		"damage_amount":            damageAmount,
+		"description":              description,
+		"status":                   status,
+		"photos":                   photos,
+		"actual_rent_days":         actualRentDays,
+		"actual_rent_amount":       actualRentCents,
+		"shipping_fee":             int64(order.ShippingFee),
+		"deposit":                  int64(order.Deposit),
+		"paid_total":               paidTotal,
+		"refund":                   refund,
+		"shortfall":                shortfall, // #1852: 应补缴方向（damage+租金+物流 > 已付时）
+		"disputed_amount":          disputedAmount,
+		"undisputed_damage_amount": settledDamageCents,
+		"dispute_status":           disputeStatusOfOrDefault(dispute),
+		"dispute_reference_id":     dispute.AppealID,
+		// #3291 R2 审计 Bug 1：挂起由争议状态推导（与 computeSettlement / 执行侧
+		// holdForDispute / api.md 同口径）。定损金额为 NULL/0 时 disputedAmount 为 0，
+		// 但申诉仍待裁决——不能在这里给出 settlement_hold=false 而执行侧 409。
+		"settlement_hold": dispute.Pending(),
 	}
+}
+
+// disputeStatusOfOrDefault 把争议快照映射为对外状态（无争议时为空串）。
+func disputeStatusOfOrDefault(d orderDispute) string {
+	if !d.Pending() {
+		return ""
+	}
+	return d.Status
 }
 
 func buildFeeDetail(order models.Order, db *gorm.DB, settlementData map[string]interface{}) map[string]interface{} {

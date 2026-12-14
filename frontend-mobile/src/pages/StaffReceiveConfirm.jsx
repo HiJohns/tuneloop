@@ -14,8 +14,11 @@ import { t } from '../i18n'
 export default function StaffReceiveConfirm() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const orderId = searchParams.get('order_id') || ''
-  const instrumentId = searchParams.get('instrument') || ''
+  // #3392：`null` / `undefined` 字面量归一化为缺参（与 ReceiveConfirm 同口径）。
+  const orderIdRaw = searchParams.get('order_id') || ''
+  const orderId = (orderIdRaw === 'null' || orderIdRaw === 'undefined') ? '' : orderIdRaw
+  const instrumentIdRaw = searchParams.get('instrument') || ''
+  const instrumentId = (instrumentIdRaw === 'null' || instrumentIdRaw === 'undefined') ? '' : instrumentIdRaw
   const baseUrl = env.apiBaseUrl
 
   const [instrument, setInstrument] = useState(null)
@@ -33,15 +36,22 @@ export default function StaffReceiveConfirm() {
 
   useEffect(() => {
     const fetchData = async () => {
+      // #3392：缺参直达不发空 id 业务请求（订单 + 乐器都依赖 order_id）。
+      if (!orderId) { setLoading(false); return }
       try {
-        const [orderResp, instResp] = await Promise.all([
-          apiFetch(`${baseUrl}/orders/${orderId}`),
-          apiFetch(`${baseUrl}/public/instruments/${instrumentId}`),
-        ])
+        const orderResp = await apiFetch(`${baseUrl}/orders/${orderId}`)
         const orderResult = await orderResp.json()
-        const instResult = await instResp.json()
-        if (orderResult.code === 20000) setOrder(orderResult.data)
-        if (instResult.code === 20000) setInstrument(instResult.data)
+        if (orderResult.code === 20000) {
+          setOrder(orderResult.data)
+          // #3392：乐器 URL 参数优先，否则从订单推导（同 ReturnConfirm 口径）——
+          // 缺 instrument 的直达链接不再发 `/public/instruments/` 空 id 请求。
+          const instId = instrumentId || orderResult.data.instrument_id
+          if (instId) {
+            const instResp = await apiFetch(`${baseUrl}/public/instruments/${instId}`)
+            const instResult = await instResp.json()
+            if (instResult.code === 20000) setInstrument(instResult.data)
+          }
+        }
       } catch (err) { console.error('Failed to load data:', err) }
       setLoading(false)
     }
@@ -117,9 +127,23 @@ export default function StaffReceiveConfirm() {
     setSubmitting(false)
   }
 
+  // #3392：缺参直达不渲染可交互但无上下文的接收面板（订单 / 乐器均未知）。
+  if (!orderId) {
+    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
+      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
+    </View>
+  }
+
   if (loading) {
     return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
       <Text className="text-zinc-400 font-medium">{t("加载中...")}</Text>
+    </View>
+  }
+
+  // #3414：订单取数失败时不放行接收面板（拍照/定损/确认接收都依赖订单上下文）。
+  if (!order) {
+    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
+      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
     </View>
   }
 

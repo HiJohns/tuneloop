@@ -251,6 +251,9 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		ManagerPhone    string  `json:"manager_phone"`
 		TransitSiteID   string  `json:"transit_site_id"`
 		MerchantID      string  `json:"merchant_id"` // #2266: 平台代建时指定目标商户
+		// #3260：owner_user_id 在本端点只用于拒绝（直营店不允许指定负责人）；
+		// 加盟店建店（独立组织 + OWNER 绑定）属父单 #3256，本单不实现。
+		OwnerUserID string `json:"owner_user_id"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -271,6 +274,24 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    40002,
 			"message": "网点名称不能为空",
+		})
+		return
+	}
+
+	// #3260：sites.type 枚举白名单 + 直营建店口径。所有拒绝都发生在
+	// CreateOrganization 之前，保持 #2455/#2581「IAM 未放行即不写本地」。
+	siteType, typeReject := services.NormalizeSiteTypeCreate(req.Type)
+	if typeReject != "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40002,
+			"message": typeReject,
+		})
+		return
+	}
+	if strings.TrimSpace(req.OwnerUserID) != "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40002,
+			"message": services.MsgSiteTypeDirectWithOwner,
 		})
 		return
 	}
@@ -349,6 +370,17 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		managerUUID = &uuidVal
 	}
 
+	// #3233 W6：建网点时的负责人绑定是第 6 条身份授予面（`manager_id` 直接落一条
+	// `site_members`）。守卫必须早于 adminInfo 解析与 CreateOrganizationWithToken：
+	// IAM 组织先建后被拒会留下孤儿组织（compensateSiteOrg2649 只覆盖本地 sites 落库失败）。
+	// 命中时：IAM 组织 0 次创建、sites 0 行、site_members 0 行、审计 1 行。
+	if managerUUID != nil {
+		if rejectCrossMerchantIdentity(c, db, anchorOrgID, managerUUID.String(),
+			map[string]interface{}{"entry": "POST /api/merchant/sites"}) {
+			return
+		}
+	}
+
 	// Resolve admin info for cascading bind (IAM #330)
 	var adminInfo *services.OrganizationAdmin
 	if req.ManagerID != nil && *req.ManagerID != "" {
@@ -367,6 +399,28 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 			Username: req.ManagerUsername,
 			Email:    req.ManagerEmail,
 			Phone:    req.ManagerPhone,
+		}
+	}
+
+	// #3233 W6（manager_name/manager_username/manager_email 绑定路径）：未传
+	// manager_id 时，IAM 会按 admin_info 复用既有账号并在随后落本地
+	// users/site_members。先用同一组标识解析本地账号并跑唯一谓词；命中必须在
+	// CreateOrganizationWithToken 之前 409，做到 IAM 组织 0 次、本地 0 行。
+	if managerUUID == nil && adminInfo != nil {
+		candidateIDs, lookupErr := localUserIDsByIdentity(ctx, db, req.ManagerUsername, req.ManagerEmail, req.ManagerPhone)
+		if lookupErr != nil {
+			log.Printf("[CreateSite] cross-merchant identity lookup failed: %v", lookupErr)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"code":    50000,
+				"message": "无法校验账号的商户归属，请稍后重试",
+			})
+			return
+		}
+		for _, candidateID := range candidateIDs {
+			if rejectCrossMerchantIdentity(c, db, anchorOrgID, candidateID,
+				map[string]interface{}{"entry": "POST /api/merchant/sites"}) {
+				return
+			}
 		}
 	}
 
@@ -426,6 +480,20 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 	if hasAdmin {
 		if _, parseErr := uuid.Parse(adminID); parseErr != nil {
 			hasAdmin = false
+		}
+	}
+
+	// #3233 W6（IAM 解析的 admin_id 兜底）：manager_name 路径的本地标识查找可能
+	// 未命中（本地缓存缺失/漂移），IAM 仍可能返回他商户既有账号作为 admin_id，
+	// 随后 handler 会无条件写本地 users/site_members。在落任何本地行之前再跑一次
+	// 唯一谓词；命中则补偿删除刚创建的组织，并返回 409/40904（不得只拦 manager_id）。
+	if hasAdmin && (managerUUID == nil || adminID != managerUUID.String()) {
+		status, body, blocked := crossMerchantRejection(c, db, anchorOrgID, adminID,
+			map[string]interface{}{"entry": "POST /api/merchant/sites"})
+		if blocked {
+			compensateSiteOrg2649(c, iamClient, orgResp.OrgID, anchorOrgID)
+			c.JSON(status, body)
+			return
 		}
 	}
 
@@ -570,7 +638,7 @@ func (h *SiteHandler) CreateSite(c *gin.Context) {
 		TenantID:      anchorOrgID,
 		OrgID:         siteOrgID,
 		Address:       req.Address,
-		Type:          req.Type,
+		Type:          siteType,
 		Latitude:      req.Latitude,
 		Longitude:     req.Longitude,
 		Phone:         req.Phone,
@@ -703,6 +771,17 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 		return
 	}
 
+	// #3260：type 白名单 + 保留原值 + 禁止把 franchise/transit 降级为 direct。
+	// 拒绝发生在改名守卫与 IAM 调用之前，库中原值不变。
+	typeValue, writeType, typeReject := services.NormalizeSiteTypeUpdate(req.Type, site.Type)
+	if typeReject != "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    40002,
+			"message": typeReject,
+		})
+		return
+	}
+
 	// #2457 v4（Findings A）：名称规范化单一真值。
 	// 请求值与当前值有差异（含仅前后空格）→ 先过全部守卫（防止「加空格绕过锚点/绑定/重名」）；
 	// 再以归一化后的 newName 作为 IAM body 与本地写库的唯一值；归一化后与现值相同则
@@ -812,13 +891,17 @@ func (h *SiteHandler) UpdateSite(c *gin.Context) {
 
 	updates := map[string]interface{}{
 		"address":        req.Address,
-		"type":           req.Type,
 		"latitude":       req.Latitude,
 		"longitude":      req.Longitude,
 		"phone":          req.Phone,
 		"postal_code":    req.PostalCode,
 		"business_hours": req.BusinessHours,
 		"updated_at":     gorm.Expr("NOW()"),
+	}
+	// #3260：type 列只在显式给出且值确实变化时写入；缺省/空串保留库中原值
+	// （旧实现无条件 `"type": req.Type` 会把不传字段的编辑写成空串）。
+	if writeType && typeValue != site.Type {
+		updates["type"] = typeValue
 	}
 	// 名称列只在「归一化后真正改名」时写入，且写入值恒为 newName（与 IAM body 同一真值）。
 	if nameChanged {

@@ -179,7 +179,7 @@ func TestFaceCapture_Resubmit_InvalidatesOldPending(t *testing.T) {
 	require.Equal(t, "已重新提交", *oldBatch.RejectReason)
 	require.Equal(t, "pending", newBatch.Status, "new batch pending")
 
-	// 仅一个 pending 存活。
+	// 仅一个 pending 人脸批次存活（kind 级不变式；本夹具无 second_doc 批次，#3328）。
 	var pendingCount int64
 	db.Model(&models.FaceCaptureBatch{}).Where("user_id = ? AND status = ?", oldBatch.UserID, "pending").Count(&pendingCount)
 	require.Equal(t, int64(1), pendingCount)

@@ -1,0 +1,20 @@
+# build=1.0.06028855a0c4 # commit=06028855a0c41e8e31f01a84c7f2ad4a78b8caa3 # dirty=false
+PREWEB_REACHABLE=1
+PREWEB_VERSION=1.0.130
+PREWEB_BUILD=d3ad16a9c
+PREWEB_VERSION_FORMAT_OK=1
+PREWEB_BUILD_IN_REPO=1
+DEPLOY_BUNDLE=assets/index-KTYQKal5.js
+DEPLOY_BUNDLE_SCAN_DIALOG=1
+DEPLOY_SHIPPED_BRANCH=1
+DEPLOY_RETURNING_BRANCH=1
+DEPLOY_SN_TOOLTIP=1
+SHIPPED_DELTA=1680
+--- deployed shipped/returning context (window head) ---
+status==="shipped"&&h.jsx(An,{title:tt?"":"缺少乐器序列号，请在列表行手动确认",children:h.jsx(Se,{type:"primary",disabled:!tt,onClick:()=>{Be({order:xe,mode:"delivery",decision:"pass",instrumentSn:He,closeScanOnSuccess:!0})},children:"确认收货"})}),xe.status==="returning"&&h.jsxs(h.Fragment,{children:[h.jsx(An,{title:tt?"":"缺少乐器序列号，请在列表行手动确认",children:h.jsx(Se,{type:"primary",disabled:!tt,onClick:()=>Fe(xe,"pass",He,!0),children:"通过"})}),h.jsx(An,{title:tt?"":"缺少乐器序列号，请在列表行手动确认",children:h.jsx(Se,{danger:!0,disabled:!tt,onClick:()=>Fe(xe,"reject",He,!0),children:"拒绝"})})]}),["shipped","returning"].indexOf(xe.status)===-1&&h.jsxs(h.Fragment,{children:[h.jsx(nn,{type:"info",showIcon:!0,message:`当前状态「${Ze.text}」无需验
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

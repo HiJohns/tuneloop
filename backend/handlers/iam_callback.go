@@ -185,6 +185,7 @@ func handleUserActivated(payload map[string]interface{}, c *gin.Context) {
 
 	bound := 0
 	blocked := 0
+	blockedCrossMerchant := 0
 	for i := range invites {
 		inv := &invites[i]
 		if err := bindInvitee(db, inv, &u, inviteBindOpts{}); err != nil {
@@ -194,6 +195,12 @@ func handleUserActivated(payload map[string]interface{}, c *gin.Context) {
 			// 全部处理完再按命中数返回（不静默吞错）。
 			if errors.Is(err, services.ErrSiteScopeTechnician) {
 				blocked++
+				continue
+			}
+			// #3233 W3：跨商户身份 = **永久拒绝**（不是瞬时故障）：不返回 500，
+			// 避免 IAM 无限重试；邀请保持 pending，审计由谓词写入。
+			if errors.Is(err, ErrCrossMerchantIdentity) {
+				blockedCrossMerchant++
 				continue
 			}
 			// 返回 500 触发 IAM 重试（全链路幂等）；错误如实返回，不静默
@@ -210,12 +217,17 @@ func handleUserActivated(payload map[string]interface{}, c *gin.Context) {
 		bound++
 	}
 
-	log.Printf("[IAMCallback] user.activated processed: iam_sub=%s local=%s bound_invites=%d blocked_site_tech=%d", userID, u.ID, bound, blocked)
+	log.Printf("[IAMCallback] user.activated processed: iam_sub=%s local=%s bound_invites=%d blocked_site_tech=%d blocked_cross_merchant=%d", userID, u.ID, bound, blocked, blockedCrossMerchant)
 	if blocked > 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": services.SiteScopeTechnicianMessage})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{"user_id": u.ID, "bound_invites": bound}})
+	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
+		"user_id":                 u.ID,
+		"bound_invites":           bound,
+		"blocked_cross_merchant":  blockedCrossMerchant,
+		"cross_merchant_rejected": blockedCrossMerchant > 0,
+	}})
 }
 
 // handleUserAccountMerged (#2445) mirrors an IAM X→Y merge into the local

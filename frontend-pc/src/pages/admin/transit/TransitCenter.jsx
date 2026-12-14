@@ -7,6 +7,8 @@ import { resolveErrorMessage } from '../../../services/errorMessages'
 import SiteMemberManagement from '../../../components/SiteMemberManagement'
 import FormConflictAlert from '../../../components/FormConflictAlert'
 import { conflictText, isBusinessCorrectableConflict } from '../../../utils/formConflict'
+// #3261：网点类型标签唯一判定源（本页列表复用，禁止再内联枚举映射）。
+import { siteTypeLabel } from '../../../utils/siteType'
 
 const { Text } = Typography
 
@@ -189,7 +191,7 @@ export default function TransitCenter() {
           dataSource={sites}
           columns={[
             { title: '名称', dataIndex: 'name', key: 'name' },
-            { title: '类型', dataIndex: 'type', key: 'type', render: v => <Tag color="purple">{v === 'transit' ? '中转网点' : (v || '-')}</Tag> },
+            { title: '类型', dataIndex: 'type', key: 'type', render: v => <Tag color="purple">{siteTypeLabel(v)}</Tag> },
             { title: '地址', dataIndex: 'address', key: 'address' },
             { title: '电话', dataIndex: 'phone', key: 'phone' },
             { title: '路由引用', dataIndex: 'route_count', key: 'route_count', render: v => <Tag color={v > 0 ? 'blue' : 'default'}>{v} 条</Tag> },

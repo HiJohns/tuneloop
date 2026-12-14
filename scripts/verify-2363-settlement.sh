@@ -10,6 +10,7 @@
 # Usage:
 #   bash scripts/verify-2363-settlement.sh scenarios [--receipt FILE]
 #   bash scripts/verify-2363-settlement.sh template  [--out FILE]
+#   bash scripts/verify-2363-settlement.sh selfcheck
 #
 # Receipt contract (markdown):
 #   * a table with exactly the 12 scenario rows:
@@ -26,20 +27,37 @@
 #   R2_RECEIPT_OK=0|1 R2_SCENARIOS_OK=0|1 R2_STATUS=PASS|FAIL
 #
 # Exit codes: 0 = receipt PASS, 1 = receipt FAIL, 2 = usage/IO error.
+#
+# #3046/#3423: sources scripts/verify-lib.sh; the artifact produced by
+# `scenarios` starts with verify_lib_provenance and ends with verify_lib_finish
+# reconciled against docs/evidence/2363/R2-contract.md. `selfcheck` only checks
+# the wiring + contract reconciliation (no receipt, no writes).
 # =============================================================================
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 DEFAULT_RECEIPT="$REPO/docs/evidence/2363/R2-owner-receipt.md"
+ISSUE=2363
+CONTRACT="$REPO/docs/evidence/2363/R2-contract.md"
+cd "$REPO" || { echo "ERROR: cannot cd to $REPO" >&2; exit 2; }
+
+# shellcheck source=scripts/verify-lib.sh
+. "$REPO/scripts/verify-lib.sh"
 
 usage() {
-  sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'
+  awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
   exit 2
 }
 
 MODE="${1:-}"
 [ -n "$MODE" ] || usage
 shift || true
+
+case "$MODE" in
+  scenarios|template|selfcheck) ;;
+  *) usage ;;
+esac
+
 RECEIPT="$DEFAULT_RECEIPT"
 OUT=""
 
@@ -53,12 +71,27 @@ while [ $# -gt 0 ]; do
 done
 
 case "$MODE" in
+  selfcheck)
+    # Wiring + contract reconciliation only: no receipt, no artifact rewrite.
+    # The artifact body itself is produced by `scenarios`; this mode answers
+    # "is this runner wired to the shared lib and does its artifact still
+    # satisfy docs/evidence/2363/R2-contract.md?" in one command.
+    verify_lib_provenance "$ISSUE" || exit 2
+    verify_lib_finish "$ISSUE" --plan "$CONTRACT"
+    exit $?
+    ;;
+
   scenarios)
+    # Must be the first artifact line: provenance is computed here, before the
+    # caller stages the stdout copy (never redirect straight into a tracked
+    # file — that makes git report it modified and turns provenance dirty).
+    verify_lib_provenance "$ISSUE" || exit 2
     if [ ! -r "$RECEIPT" ]; then
       echo "R2_RECEIPT_OK=0"
       echo "R2_SCENARIOS_OK=0"
       echo "R2_STATUS=FAIL"
       echo "ERROR: receipt not readable: $RECEIPT" >&2
+      verify_lib_result fail
       exit 1
     fi
     python3 - "$RECEIPT" <<'PY'
@@ -167,6 +200,15 @@ if errors:
     print('R2_ERRORS=' + '; '.join(errors))
 sys.exit(0 if ok else 1)
 PY
+    PY_RC=$?
+    case "$PY_RC" in
+      0) verify_lib_finish "$ISSUE" --plan "$CONTRACT"; exit $? ;;
+      1) verify_lib_result fail; exit 1 ;;
+      *)
+        echo "ERROR: receipt verifier aborted (python3 exit $PY_RC)" >&2
+        exit 2
+        ;;
+    esac
     ;;
 
   template)
@@ -198,6 +240,8 @@ PY
 12/12 PASS（或列出 FAIL 明细）
 EOF
     echo "TEMPLATE=$OUT"
+    verify_lib_finish "$ISSUE" --plan "$CONTRACT"
+    exit $?
     ;;
 
   *) usage ;;

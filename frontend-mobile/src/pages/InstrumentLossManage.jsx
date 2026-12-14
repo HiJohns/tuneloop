@@ -95,7 +95,9 @@ export default function InstrumentLossManage() {
         </View>
       )}
 
-      <ScrollView scrollY style={{ flex: 1, minHeight: 0 }} onScrollToLower={loadMore}>
+      <ScrollView data-testid="loss-manage-scroll" scrollY
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}
+        onScrollToLower={loadMore}>
         <View style={{ padding: '12px 16px 96px', boxSizing: 'border-box' }}>
           {/* 唯一登记入口（单一入口原则：列表内不再出现其它登记入口） */}
           <Button data-testid="loss-register-entry" onClick={() => nav('/instrument-loss-register')} style={btnPrimaryStyle}>

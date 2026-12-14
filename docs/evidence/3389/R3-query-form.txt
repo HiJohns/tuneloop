@@ -1,0 +1,18 @@
+# build=1.0.774e19453bb9 # commit=774e19453bb9a2e3f577551afb82332d030bba67 # dirty=false
+fix_commit=774e19453bb9a2e3f577551afb82332d030bba67
+node=v22.23.5
+ ✓ scripts/page-smoke/staff-instrument-path-param-3389.test.jsx > #3389 R3 唯一 query 形态与静态段不回退 > R3-1 /staff/instrument?id=inst-1 仍加载详情
+ ✓ scripts/page-smoke/staff-instrument-path-param-3389.test.jsx > #3389 R3 唯一 query 形态与静态段不回退 > R3-2 canonical /staff/instrument 仍是组件本体（不是重定向，避免自跳循环）
+ ✓ scripts/page-smoke/staff-instrument-path-param-3389.test.jsx > #3389 R3 唯一 query 形态与静态段不回退 > R3-3 /staff/instrument/new 静态段仍映射表单页，未被 :id 抢占
+ Test Files  1 passed (1)
+      Tests  3 passed | 6 skipped (9)
+R3_QUERY_FORM_LOADS=1
+R3_CANONICAL_NOT_REDIRECT=1
+R3_NEW_ROUTE_IS_FORM=1
+R3_VITEST_EXIT=0
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

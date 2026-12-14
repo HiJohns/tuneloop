@@ -118,25 +118,53 @@ func quoteIdent(s string) string {
 	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
 }
 
-// EnsureTemplate 确保模板库存在且未过期；返回是否发生了重建。
-func EnsureTemplate(opts TemplateOptions) (bool, error) {
+// openMaintenance 打开一条 maintenance（postgres）连接；prefix 只用于错误前缀。
+func openMaintenance(opts TemplateOptions, prefix string) (*sql.DB, *sql.Conn, error) {
 	admin, err := sql.Open("postgres", opts.dsn("postgres"))
 	if err != nil {
-		return false, fmt.Errorf("template: open maintenance db: %w", err)
+		return nil, nil, fmt.Errorf("%s: open maintenance db: %w", prefix, err)
 	}
-	defer admin.Close()
 	conn, err := admin.Conn(context.Background())
 	if err != nil {
-		return false, fmt.Errorf("template: maintenance conn: %w", err)
+		admin.Close()
+		return nil, nil, fmt.Errorf("%s: maintenance conn: %w", prefix, err)
 	}
+	return admin, conn, nil
+}
+
+// lockTemplateConn 取得模板锁（多节点/多 worker 共用同一把 advisory lock）。
+func lockTemplateConn(conn *sql.Conn) error {
+	if _, err := conn.ExecContext(context.Background(), "SELECT pg_advisory_lock($1)", templateLockKey); err != nil {
+		return fmt.Errorf("template: advisory lock: %w", err)
+	}
+	return nil
+}
+
+// unlockTemplateConn 释放模板锁；失败不覆盖调用方的主错误（与原实现等价）。
+func unlockTemplateConn(conn *sql.Conn) {
+	_, _ = conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock($1)", templateLockKey)
+}
+
+// EnsureTemplate 确保模板库存在且未过期；返回是否发生了重建。
+func EnsureTemplate(opts TemplateOptions) (bool, error) {
+	admin, conn, err := openMaintenance(opts, "template")
+	if err != nil {
+		return false, err
+	}
+	defer admin.Close()
 	defer conn.Close()
 
 	// 多节点首建串行化。
-	if _, err := conn.ExecContext(context.Background(), "SELECT pg_advisory_lock($1)", templateLockKey); err != nil {
-		return false, fmt.Errorf("template: advisory lock: %w", err)
+	if err := lockTemplateConn(conn); err != nil {
+		return false, err
 	}
-	defer conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock($1)", templateLockKey)
+	defer unlockTemplateConn(conn)
 
+	return ensureTemplateOn(conn, opts)
+}
+
+// ensureTemplateOn 是 EnsureTemplate 的主体（调用方必须已持模板锁）。
+func ensureTemplateOn(conn *sql.Conn, opts TemplateOptions) (bool, error) {
 	wantHash := modelHash(opts.Models)
 	wantSeed := seedFingerprint()
 	// #2342: 迁移链指纹进入过期判定；目录缺失/为空必须显式报错（不静默跳过迁移）。
@@ -306,16 +334,17 @@ func initTemplateSchema(opts TemplateOptions, migrationsDir string) (ShimStats, 
 
 // CloneTemplate 以模板库克隆出本次运行的库（会先删除同名旧库）。
 func CloneTemplate(opts TemplateOptions, runDB string) error {
-	admin, err := sql.Open("postgres", opts.dsn("postgres"))
+	admin, conn, err := openMaintenance(opts, "clone")
 	if err != nil {
-		return fmt.Errorf("clone: open maintenance db: %w", err)
+		return err
 	}
 	defer admin.Close()
-	conn, err := admin.Conn(context.Background())
-	if err != nil {
-		return fmt.Errorf("clone: maintenance conn: %w", err)
-	}
 	defer conn.Close()
+	return cloneTemplateOn(conn, opts, runDB)
+}
+
+// cloneTemplateOn 是 CloneTemplate 的主体（调用方负责连接生命周期）。
+func cloneTemplateOn(conn *sql.Conn, opts TemplateOptions, runDB string) error {
 	if err := dropDatabase(conn, runDB); err != nil {
 		return fmt.Errorf("clone: drop run db: %w", err)
 	}
@@ -323,6 +352,41 @@ func CloneTemplate(opts TemplateOptions, runDB string) error {
 		return fmt.Errorf("clone: create run db from template: %w", err)
 	}
 	return nil
+}
+
+// PrepareRunDatabase 在**同一维护连接 + 同一 advisory lock** 内完成
+// 「确保模板 → 克隆 run 库」，供 #3340 的按 worker（测试进程）隔离使用。
+//
+// 为什么需要合并：EnsureTemplate 内部会对模板库做一次 meta 查询（
+// templateUpToDate 会打开一条模板库连接），而 CREATE DATABASE ... TEMPLATE
+// 要求没有任何会话连着模板库。两者分开且各自加锁时，多个 worker/节点可能在
+// ensure 与 clone 之间交错，出现
+//
+//	source database "tuneloop_test_template" is being accessed by other users
+//
+// 合并后所有 worker 共用一把锁：ensure（含 meta 查询）与 clone 串行完成，
+// 锁外再无模板库会话。返回是否重建了模板（与 EnsureTemplate 语义一致）。
+func PrepareRunDatabase(opts TemplateOptions, runDB string) (bool, error) {
+	admin, conn, err := openMaintenance(opts, "prepare-run-db")
+	if err != nil {
+		return false, err
+	}
+	defer admin.Close()
+	defer conn.Close()
+
+	if err := lockTemplateConn(conn); err != nil {
+		return false, err
+	}
+	defer unlockTemplateConn(conn)
+
+	rebuilt, err := ensureTemplateOn(conn, opts)
+	if err != nil {
+		return rebuilt, err
+	}
+	if err := cloneTemplateOn(conn, opts, runDB); err != nil {
+		return rebuilt, err
+	}
+	return rebuilt, nil
 }
 
 // DropDatabase 删除指定数据库（套件结束后清理 run 库）。

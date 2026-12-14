@@ -3,8 +3,10 @@ package services
 // #2849 R1：技师域判定单点（techician scope predicate）表驱动 8 例。
 //
 // 判定口径（Accepted Plan §3 R1 / D7）：
-//   - IsMerchantLevelTechnician：JWT role=repair_technician 且 oid==tid==商户根；
+//   - IsMerchantLevelTechnician：JWT fn 含 repair_technician 且 oid==tid==商户根；
 //     存量网点技师（tid=商户、oid=网点）必须判**非**商户级（否则网点身份越权到商户子树）。
+//     #3257 D-12：判定改看功能角色，关系角色迁移为 STAFF 后本组 8 例结果不变
+//     （原位补 fn 入参，token 值保持不变 —— D-16）。
 //   - IsSiteDomainOrg：sites 表存在 org_id = orgID 的记录 = 网点域；商户根/命名空间域
 //     没有 sites 行 → false（这是「网点域禁止技师」的唯一谓词）。
 //
@@ -34,7 +36,8 @@ const (
 
 type scopeCase2849 struct {
 	name         string
-	role         string
+	role         string // 诊断用（关系角色已不参与技师判定）
+	funcRoles    []string
 	orgID        string
 	tenantID     string
 	wantMerchant bool
@@ -82,26 +85,26 @@ func TestTechnicianScope2849(t *testing.T) {
 	}).Error)
 
 	cases := []scopeCase2849{
-		{name: "P_MERCHANT_TECH", role: "repair_technician", orgID: scopeMerchant2849, tenantID: scopeMerchant2849, wantMerchant: true, wantSiteOrg: false},
-		{name: "N_SITE_TECH", role: "repair_technician", orgID: scopeSite2849, tenantID: scopeMerchant2849, wantMerchant: false, wantSiteOrg: true},
+		{name: "P_MERCHANT_TECH", role: "STAFF", funcRoles: []string{"repair_technician"}, orgID: scopeMerchant2849, tenantID: scopeMerchant2849, wantMerchant: true, wantSiteOrg: false},
+		{name: "N_SITE_TECH", role: "STAFF", funcRoles: []string{"repair_technician"}, orgID: scopeSite2849, tenantID: scopeMerchant2849, wantMerchant: false, wantSiteOrg: true},
 		{name: "N_SITE_ADMIN", role: "ADMIN", orgID: scopeSite2849, tenantID: scopeMerchant2849, wantMerchant: false, wantSiteOrg: true},
-		{name: "N_EMPTY_ORG", role: "repair_technician", orgID: "", tenantID: scopeMerchant2849, wantMerchant: false, wantSiteOrg: false},
+		{name: "N_EMPTY_ORG", role: "STAFF", funcRoles: []string{"repair_technician"}, orgID: "", tenantID: scopeMerchant2849, wantMerchant: false, wantSiteOrg: false},
 		{name: "N_CUSTOMER", role: "USER", orgID: "", tenantID: "", wantMerchant: false, wantSiteOrg: false},
-		{name: "P_SITE_IN_MERCHANT", role: "repair_technician", orgID: scopeMerchant2849, tenantID: scopeMerchant2849, wantMerchant: true, wantSiteOrg: false},
-		{name: "N_SITE_OTHER_MERCHANT", role: "repair_technician", orgID: scopeOtherSite2849, tenantID: scopeMerchant2849, wantMerchant: false, wantSiteOrg: true},
-		{name: "N_SITE_MISSING", role: "repair_technician", orgID: scopeMissing2849, tenantID: scopeMerchant2849, wantMerchant: false, wantSiteOrg: false},
+		{name: "P_SITE_IN_MERCHANT", role: "STAFF", funcRoles: []string{"repair_technician"}, orgID: scopeMerchant2849, tenantID: scopeMerchant2849, wantMerchant: true, wantSiteOrg: false},
+		{name: "N_SITE_OTHER_MERCHANT", role: "STAFF", funcRoles: []string{"repair_technician"}, orgID: scopeOtherSite2849, tenantID: scopeMerchant2849, wantMerchant: false, wantSiteOrg: true},
+		{name: "N_SITE_MISSING", role: "STAFF", funcRoles: []string{"repair_technician"}, orgID: scopeMissing2849, tenantID: scopeMerchant2849, wantMerchant: false, wantSiteOrg: false},
 	}
 
 	mismatch := 0
 	for _, c := range cases {
-		gotMerchant := IsMerchantLevelTechnician(c.role, c.orgID, c.tenantID)
+		gotMerchant := IsMerchantLevelTechnician(c.funcRoles, c.orgID, c.tenantID)
 		gotSiteOrg, err := IsSiteDomainOrg(db, c.orgID)
 		require.NoError(t, err, "%s: IsSiteDomainOrg must not fail", c.name)
 		ok := gotMerchant == c.wantMerchant && gotSiteOrg == c.wantSiteOrg
 		if !ok {
 			mismatch++
-			t.Errorf("%s: merchant=%v(siteDomain=%v), want merchant=%v(siteDomain=%v) [role=%q oid=%q tid=%q]",
-				c.name, gotMerchant, gotSiteOrg, c.wantMerchant, c.wantSiteOrg, c.role, c.orgID, c.tenantID)
+			t.Errorf("%s: merchant=%v(siteDomain=%v), want merchant=%v(siteDomain=%v) [role=%q fn=%v oid=%q tid=%q]",
+				c.name, gotMerchant, gotSiteOrg, c.wantMerchant, c.wantSiteOrg, c.role, c.funcRoles, c.orgID, c.tenantID)
 		}
 	}
 

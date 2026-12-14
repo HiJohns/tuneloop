@@ -8,6 +8,8 @@ import SiteMemberManagement from '../components/SiteMemberManagement'
 import FormConflictAlert from '../components/FormConflictAlert'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
 import { isMerchantAdminRole, readCachedBusinessRole } from '../utils/businessRole'
+// #3261：网点类型（sites.type）唯一判定源——标签映射、下拉选项、提交 payload 都从这里出。
+import { siteTypeLabel, buildTypeOptions, buildSitePayload, FRANCHISE_CLOSED_HINT } from '../utils/siteType'
 import { userFacingErrorMessage } from '../services/apiError';
  
 const { Option } = Select
@@ -250,16 +252,7 @@ export default function SiteManagement() {
       
       Logger.state('SiteManagement', { action: 'handleSubmit', editingSite, values })
       
-      const siteData = {
-        name: values.name,
-        address: values.address || '',
-        type: values.type || '',
-        phone: values.phone || '',
-        postal_code: values.postal_code || '',
-        parent_id: editingSite?.parent_id,
-        transit_site_id: values.transit_site_id || '',
-        merchant_id: values.merchant_id || '',
-      }
+      const siteData = buildSitePayload({ values, mode: formMode, editingSite })
       
       Logger.log('SITE', 'siteData:', siteData)
       
@@ -422,7 +415,7 @@ filterTreeNode={(node) => {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <Space align="center" wrap>
                       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{selectedSite.name}</h2>
-                      {selectedSite.type && <Tag color="blue">{selectedSite.type}</Tag>}
+                      {selectedSite.type && <Tag color="blue">{siteTypeLabel(selectedSite.type)}</Tag>}
                     </Space>
                   </div>
                   <Space wrap>
@@ -446,7 +439,7 @@ filterTreeNode={(node) => {
                     <Descriptions column={2} bordered size="small">
                       <Descriptions.Item label="网点ID">{selectedSite.id}</Descriptions.Item>
                       <Descriptions.Item label="网点名称">{selectedSite.name}</Descriptions.Item>
-                      <Descriptions.Item label="网点类型">{selectedSite.type || '-'}</Descriptions.Item>
+                      <Descriptions.Item label="网点类型">{siteTypeLabel(selectedSite.type)}</Descriptions.Item>
                       <Descriptions.Item label="地址" span={2}>{selectedSite.address || '-'}</Descriptions.Item>
                        <Descriptions.Item label="联系电话">{selectedSite.phone || '-'}</Descriptions.Item>
                        <Descriptions.Item label="父级网点">
@@ -492,7 +485,7 @@ filterTreeNode={(node) => {
                 </Space>
               }
             >
-              <Form form={form} layout="vertical" data-testid="site-form" onFinish={handleSubmit}>
+              <Form form={form} layout="vertical" data-testid="site-form" onFinish={handleSubmit} initialValues={{ type: 'direct' }}>
                 <Form.Item
                   name="name"
                   label="网点名称"
@@ -529,12 +522,14 @@ filterTreeNode={(node) => {
                   name="type"
                   label="网点类型"
                   data-testid="site-form-type"
+                  extra={FRANCHISE_CLOSED_HINT}
                 >
-                  <Select placeholder="请选择网点类型" allowClear>
-                    <Option value="直营店">直营店</Option>
-                    <Option value="加盟店">加盟店</Option>
-                    <Option value="合作店">合作店</Option>
-                  </Select>
+                  <Select
+                    placeholder="请选择网点类型"
+                    allowClear={formMode === 'create'}
+                    disabled={formMode === 'edit'}
+                    options={buildTypeOptions({ mode: formMode, currentValue: editingSite?.type })}
+                  />
                 </Form.Item>
 
                 <Form.Item

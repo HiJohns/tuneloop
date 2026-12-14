@@ -110,6 +110,14 @@ export default function ReceiveConfirm() {
     setSubmitting(false)
   }
 
+  // #3391: 缺参直达（手输/外链/截断分享）不得永久停留在「加载中...」。
+  // orderId 为同步派生值；空值时不取数（见上 effect），直接渲染终止态。
+  if (!orderId) {
+    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
+      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
+    </View>
+  }
+
   if (loading) {
     return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
       <Text className="text-zinc-400 font-medium">{t("加载中...")}</Text>

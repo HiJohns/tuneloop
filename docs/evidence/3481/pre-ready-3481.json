@@ -1,0 +1,145 @@
+{
+  "issue": 3481,
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3481/tmp/pre-ready-3481.EA3RaR/plan.md",
+  "plan_sha256": "33e1b126bc0f77582c8e10b0e6763e1acb11ed71a0a85365e2e2059a366efe17",
+  "config_sha": "f6d9902f92d5c6439cc129b4d3a16dd68e959570",
+  "provenance": {
+    "build": "1.0.d7a55d3b8473",
+    "commit": "d7a55d3b84731c41c2467b385eb5d65fe31b7052",
+    "dirty": false
+  },
+  "decision": {
+    "status": "N/A",
+    "decision_status": null,
+    "formal": null,
+    "accepted_by": null,
+    "level": null,
+    "scope": null,
+    "selector_revision": null,
+    "runner_revision": null,
+    "evidence_id": null,
+    "assurance": null,
+    "combination_assurance": null,
+    "override_sha256": null
+  },
+  "summary": "docs/evidence/3481/work-summary.md",
+  "timestamp": "20261214-191348",
+  "checks": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "plan has Verification Matrix / Input Truth & Tool Preflight / Decision Lock / Out of Scope"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "Work Summary covers all 6 matrix rows with PASS/N/A"
+    },
+    {
+      "id": "P3",
+      "status": "PASS",
+      "detail": "all referenced evidence paths exist and are durable"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "all 1 affected command(s) passed"
+    },
+    {
+      "id": "P12",
+      "status": "PASS",
+      "detail": "Evidence Contract complete: 6 row(s) match the plan and have durable artifacts"
+    },
+    {
+      "id": "P14",
+      "status": "PASS",
+      "detail": "artifact provenance matches evidence (6 artifacts)"
+    },
+    {
+      "id": "P18",
+      "status": "WARN",
+      "detail": "tooling_commit missing (legacy bundle); config_sha=f6d9902f92d5c6439cc129b4d3a16dd68e959570"
+    },
+    {
+      "id": "P15",
+      "status": "N/A",
+      "detail": "no batch gate reference in the plan"
+    },
+    {
+      "id": "P16",
+      "status": "N/A",
+      "detail": "no UI render rows in the plan"
+    },
+    {
+      "id": "P17",
+      "status": "PASS",
+      "detail": "plan snapshot and Accepted Plan comment match the gated plan"
+    },
+    {
+      "id": "P19",
+      "status": "PASS",
+      "detail": "claim-time base bcc5210 is an ancestor of HEAD"
+    },
+    {
+      "id": "P20",
+      "status": "N/A",
+      "detail": "independent issue: P5 owns the full gate"
+    },
+    {
+      "id": "P21",
+      "status": "PASS",
+      "detail": "checks_applied lists known modules including the required baseline"
+    },
+    {
+      "id": "P22",
+      "status": "PASS",
+      "detail": "BRANCH_ONLY_NEW_ASCII=0 TRUNK_NEW_ASCII=1 NEW_EXPR=0 PARSE_ERROR=0 base=origin/develop trunk=origin/develop"
+    },
+    {
+      "id": "P23",
+      "status": "N/A",
+      "detail": "no verification request (legacy evidence)"
+    },
+    {
+      "id": "P5",
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (origin/develop); source head=run baseline=run command-source=explicit scope_head=none scope_baseline=none level=none"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "all changed files are declared in the Accepted Plan"
+    },
+    {
+      "id": "P7",
+      "status": "PASS",
+      "detail": "contract three-way section present"
+    },
+    {
+      "id": "P8",
+      "status": "N/A",
+      "detail": "no panel/clarify files changed"
+    },
+    {
+      "id": "P9",
+      "status": "N/A",
+      "detail": "no session/build_version/aiaudit/.rpt/.dat evidence referenced"
+    },
+    {
+      "id": "P10",
+      "status": "N/A",
+      "detail": "no aiaudit reference"
+    },
+    {
+      "id": "P11",
+      "status": "PASS",
+      "detail": "fix commit(s) are ancestors of HEAD; canonical worktree /tmp/opencode/tuneloop/wt-3481; worktree guard: PASS isolated worktree=/tmp/opencode/tuneloop/wt-3481"
+    },
+    {
+      "id": "P13",
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3481"
+    }
+  ]
+}

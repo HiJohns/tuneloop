@@ -1,0 +1,101 @@
+{
+ "schema_version": 1,
+ "issue": 3343,
+ "build": "1.0.5fb115e8102b",
+ "commit": "5fb115e8102b449006412157c269479ec5a89062",
+ "dirty": false,
+ "plan_sha256": "2e3a8042e3e28591f71880cd4300f1a895af4708a0f475474c8982f27270a9b8",
+ "checks_applied": [
+  "light-heavy.md",
+  "verification-matrix.md",
+  "plan-completeness.md",
+  "api-path-check.md",
+  "contract-check.md"
+ ],
+ "rows": [
+  {
+   "id": "R1",
+   "command": "`bash scripts/verify-3343.sh r1`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3343/R1-member-remove-relation-missing.txt"
+   ],
+   "assert": "runner exit 0；关系缺失 404 变体的 HTTP/档案状态/成员行/审计行，以及其它 404 负例的零本地变更",
+   "actual": "MEMBER_REMOVE_REL404_HTTP=200; MEMBER_REMOVE_REL404_PROFILE_INACTIVE=1; MEMBER_REMOVE_REL404_MEMBER_ROWS=0; MEMBER_REMOVE_REL404_AUDIT_ROWS=1; MEMBER_REMOVE_UNKNOWN404_HTTP=500; MEMBER_REMOVE_UNKNOWN404_PROFILE_ACTIVE=1; MEMBER_REMOVE_UNKNOWN404_MEMBER_ROWS=1",
+   "expected": "`MEMBER_REMOVE_REL404_HTTP=200`、`MEMBER_REMOVE_REL404_PROFILE_INACTIVE=1`、`MEMBER_REMOVE_REL404_MEMBER_ROWS=0`、`MEMBER_REMOVE_REL404_AUDIT_ROWS=1`、`MEMBER_REMOVE_UNKNOWN404_HTTP=500`、`MEMBER_REMOVE_UNKNOWN404_PROFILE_ACTIVE=1`、`MEMBER_REMOVE_UNKNOWN404_MEMBER_ROWS=1`",
+   "negative": "关系缺失 404 被判 500、或其它 404 被判成功（档案变 inactive / 成员行被删）→ 判红",
+   "negative_result": "回退 D-1（判定恢复为只认 `role not assigned`）后同一用例失败：MEMBER_REMOVE_REL404_HTTP 由 200 变 500、REL404_PROFILE_INACTIVE 由 1 变 0、REL404_MEMBER_ROWS 由 0 变 1；其它 404 变体在放宽前后都是 500 + 成员行保留，证明放宽边界止于两类「前置缺失」文案。",
+   "pass": true
+  },
+  {
+   "id": "R2",
+   "command": "`bash scripts/verify-3343.sh r2`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3343/R2-account-disable-relation-missing.txt"
+   ],
+   "assert": "runner exit 0；关系缺失 404 变体的 HTTP/档案/账号状态与 DeleteUser 次数，以及其它 404 负例不停用账号",
+   "actual": "DISABLE_REL404_HTTP=200; DISABLE_REL404_PROFILE_INACTIVE=1; DISABLE_REL404_USER_INACTIVE=1; DISABLE_REL404_DELETE_USER_CALLS=1; DISABLE_UNKNOWN404_HTTP=500; DISABLE_UNKNOWN404_USER_ACTIVE=1; DISABLE_UNKNOWN404_DELETE_USER_CALLS=0",
+   "expected": "`DISABLE_REL404_HTTP=200`、`DISABLE_REL404_PROFILE_INACTIVE=1`、`DISABLE_REL404_USER_INACTIVE=1`、`DISABLE_REL404_DELETE_USER_CALLS=1`、`DISABLE_UNKNOWN404_HTTP=500`、`DISABLE_UNKNOWN404_USER_ACTIVE=1`、`DISABLE_UNKNOWN404_DELETE_USER_CALLS=0`",
+   "negative": "关系缺失 404 时账号未停用、或其它 404 时账号被停用 → 判红",
+   "negative_result": "同一回退下 DISABLE_REL404_HTTP 由 200 变 500、DISABLE_REL404_USER_INACTIVE 与 DISABLE_REL404_DELETE_USER_CALLS 由 1 变 0（用例 FAIL）；其它 404 变体恒 500、账号仍 active、DeleteUser 0 次。",
+   "pass": true
+  },
+  {
+   "id": "R3",
+   "command": "`bash scripts/verify-3343.sh r3`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3343/R3-client-predicate.txt"
+   ],
+   "assert": "runner exit 0；两类 404 返回 nil，其它 404 与 403 返回 error",
+   "actual": "SVC_RELATION_MISSING_OK=1; SVC_ROLE_NOT_ASSIGNED_OK=1; SVC_UNKNOWN_404_ERR=1; SVC_FORBIDDEN_ERR=1",
+   "expected": "`SVC_RELATION_MISSING_OK=1`、`SVC_ROLE_NOT_ASSIGNED_OK=1`、`SVC_UNKNOWN_404_ERR=1`、`SVC_FORBIDDEN_ERR=1`",
+   "negative": "其它 404 或 403 被当成功（放宽过度）→ 判红",
+   "negative_result": "回退 D-1 时子用例 relation_missing FAIL、SVC_RELATION_MISSING_OK 由 1 变 0；unknown_404 / forbidden 两个负例在放宽前后都返回 error，证明其它 404 与 403 未被一并放开。",
+   "pass": true
+  },
+  {
+   "id": "R4",
+   "command": "`bash scripts/verify-3343.sh r4`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3343/R4-spec-docs.txt"
+   ],
+   "assert": "runner exit 0；回收节与 api.md 三处均登记第二类 404",
+   "actual": "PERM_SPEC_REL404=1; API_SUMMARY_REL404=1; API_DISABLE_REL404=1; API_MEMBER_REL404=1",
+   "expected": "`PERM_SPEC_REL404=1`、`API_SUMMARY_REL404=1`、`API_DISABLE_REL404=1`、`API_MEMBER_REL404=1`",
+   "negative": "任一处仍只写单类 404 → 判红",
+   "negative_result": "若任一处仍只登记单类 404（缺 `user not found in organization`），对应分段计数为 0 → 该 token 变 0 判红（四段均为定段 awk 计数，不接受「别处也写了」的全局命中）。",
+   "pass": true
+  },
+  {
+   "id": "R5",
+   "command": "`bash scripts/verify-3343.sh r5`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3343/R5-ops-docs.txt"
+   ],
+   "assert": "runner exit 0；runbook 镜像口径修正、两类 404 分类、identity 幂等句、代码注释收敛、runbook 零写语句",
+   "actual": "OPS_MIRROR_SCOPE_OK=1; OPS_REL404_CLAUSE=1; IDENT_REL404_CLAUSE=1; CODE_COMMENT_MIRROR_OK=1; OPS_WRITE_STATEMENTS=0",
+   "expected": "`OPS_MIRROR_SCOPE_OK=1`、`OPS_REL404_CLAUSE=1`、`IDENT_REL404_CLAUSE=1`、`CODE_COMMENT_MIRROR_OK=1`、`OPS_WRITE_STATEMENTS=0`",
+   "negative": "顺序固定行仍写 `users.role/roles`、或 runbook 出现写语句 → 判红",
+   "negative_result": "若 runbook §1 仍写 `users.role/roles`（mirror_stale_lines≥1 → OPS_MIRROR_SCOPE_OK=0），或 §4 缺第二类 404 分类、identity 幂等句缺第二类 404、代码注释未收敛，或 runbook 出现 INSERT/UPDATE/DELETE 写语句 → 对应 token 判红；本条实测写语句 0。",
+   "pass": true
+  },
+  {
+   "id": "R6",
+   "command": "`bash scripts/verify-3343.sh r6`",
+   "exit": 0,
+   "artifacts": [
+    "docs/evidence/3343/R6-build.txt"
+   ],
+   "assert": "构建 exit 0；两包定向用例 exit 0；`--- PASS` 行数下限",
+   "actual": "BUILD_RC=0; TEST_RC=0; TEST_CASES=7",
+   "expected": "`BUILD_RC=0`、`TEST_RC=0`、`TEST_CASES=7`",
+   "negative": "任一用例失败/被跳过、或 PASS 行数 < 7 → 判红",
+   "negative_result": "回退 D-1 时 handlers 两用例 FAIL → TEST_RC=1 判红；任一用例被 skip 或 `--- PASS` 行数 < 7 同样判红（本条实测恰好 7 行）。",
+   "pass": true
+  }
+ ]
+}

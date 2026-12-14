@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'react'
 import { formatCents } from '../utils/money'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { View, Text, Image, Button, ScrollView, Input } from '@tarojs/components'
@@ -6,6 +6,8 @@ import { apiFetch, getToken, redirectToLogin, addressesApi, ordersApi, getCartKe
 import { ArrowLeft, MapPin, Clock, Calendar, Plus, CheckCircle } from 'lucide-react'
 import dayjs from 'dayjs'
 import { dialog, env, session, storage, eventBus, getInputValue } from '../platform'
+import { getAppConfig } from '../platform/init'
+import { resolvePostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { calculateDays, calculateEndDate } from '../utils/daycalc'
 import { formatBeijingDate } from '../utils/format'
 import { t } from '../i18n'
@@ -19,6 +21,7 @@ import { isStaffRole } from '../utils/role'
 import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
 import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
+import { computeBarClearance, CHECKOUT_BAR_MIN_CLEARANCE } from '../utils/scrollLayout'
 
 const CHECKOUT_DAYS_OPTIONS = { min: 1, max: 730, fallback: 1 }
 
@@ -438,8 +441,13 @@ function SingleCheckout({ id, navigate, resumePending }) {
         }
         const orderId = resp.data?.order_id
         if (orderId) {
-          // #2352 Rev.2 D1: 提交后进入独立信用评测页（评测标的=乐器原价）。
-          navigate(`/credit-assessment?order_id=${orderId}`)
+          // #3172 D1: 下单后路由唯一判定（requires_assessment=false → 支付页；
+          // true/缺失 → 评测页，fail-closed）。
+          const route = resolvePostOrderRoute({
+            orderId,
+            requiresAssessment: resp.data?.requires_assessment,
+          })
+          navigate(route.path)
         } else {
           navigate('/success', { replace: true })
         }
@@ -503,7 +511,9 @@ function SingleCheckout({ id, navigate, resumePending }) {
             >
               <View style={{ flex: 1 }}>
                 <Text className="font-black text-black">{t('差额押金')}</Text>
-                <Text className="block text-xs text-zinc-400 mt-0.5">{t('需 2 位担保人 + 微信信用评测')}</Text>
+                <Text className="block text-xs text-zinc-400 mt-0.5">
+                  {t(resolveAssessmentEnabled(getAppConfig()) ? '需 2 位担保人 + 微信信用评测' : '需 2 位担保人')}
+                </Text>
               </View>
               <Text className="font-medium" style={{ marginRight: 12 }}>¥{formatCents(Number(depositReduced))}</Text>
               <View style={{ width: 44, height: 24, borderRadius: 12, backgroundColor: depositWaived ? '#915F38' : '#d4d4d8', position: 'relative', flexShrink: 0 }}>
@@ -839,6 +849,32 @@ function SingleCheckout({ id, navigate, resumePending }) {
   )
 }
 
+// #3369：H5 底栏高度运行时测量（DOM：ref + offsetHeight；ResizeObserver 可用时跟踪）。
+// 算术唯一判定是 utils/scrollLayout.js 的 computeBarClearance（#3371）——此处只喂实测值，
+// 不重复 `max(…, … + 16)`（ui.md §2.22 明令任何调用点禁止自行算余量）。
+// `ready` = 底栏已挂载（批量页在购物车加载完成前先渲染空态，顶栏/底栏都不在树上），
+// 与 weapp `useBottomBarClearance(selector, fallback, ready)` 同口径。
+function useBatchBarClearance(fallback, ready) {
+  const barRef = useRef(null)
+  const [clearance, setClearance] = useState(fallback)
+  useLayoutEffect(() => {
+    if (!ready) return undefined
+    const el = barRef.current
+    if (!el) return undefined
+    const measure = () => {
+      const next = computeBarClearance({ measuredHeight: el.offsetHeight, fallback })
+      setClearance(prev => (prev === next ? prev : next))
+    }
+    measure()
+    const RO = typeof globalThis.ResizeObserver === 'function' ? globalThis.ResizeObserver : null
+    if (!RO) return undefined
+    const ro = new RO(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [fallback, ready])
+  return { barRef, clearance }
+}
+
 function BatchCheckout({ navigate }) {
   const [submitting, setSubmitting] = useState(false)
   const [cartItems, setCartItems] = useState([])
@@ -856,6 +892,8 @@ function BatchCheckout({ navigate }) {
   const [showAddGuarantor, setShowAddGuarantor] = useState(false)
   const [newGuarantor, setNewGuarantor] = useState({ name: '', phone: '', company: '', title: '', address: '' })
   const [savingGuarantor, setSavingGuarantor] = useState(false)
+  // #3369：H5 批量结算底栏留白（实测 + 下限，算术见 utils/scrollLayout.js）。
+  const { barRef, clearance: scrollPad } = useBatchBarClearance(CHECKOUT_BAR_MIN_CLEARANCE.batch, cartItems.length > 0)
 
   useEffect(() => {
     const token = getToken()
@@ -1099,7 +1137,11 @@ function BatchCheckout({ navigate }) {
             storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
             eventBus.emit('cartUpdated')
             // Keep /checkout in history so payment back button returns here (#1629)
-            navigate(`/credit-assessment?order_id=${orders[0].order_id}`)
+            const route = resolvePostOrderRoute({
+              orderId: orders[0].order_id,
+              requiresAssessment: orders[0].requires_assessment,
+            })
+            navigate(route.path)
           } else {
             dialog.alert(t("下单成功，但未生成订单"))
           }
@@ -1134,7 +1176,16 @@ function BatchCheckout({ navigate }) {
         <View className="w-6"></View>
       </View>
 
-      <ScrollView className="w-full flex-1 pb-36" scrollY showScrollbar={false}>
+      {/* #3369：H5 生产由 Vite 打包，`ScrollView` 即 `div`（`taro-shim.js`），`scrollY` 不生效；
+          必须显式 `flex:1 1 0%` + `minHeight:0` + `overflowY:auto` 才在框内滚动，
+          否则「详细地址 / 邮编」被根层 `overflow-hidden` 裁掉并被底栏覆盖。 */}
+      <ScrollView
+        data-testid="checkout-batch-scroll"
+        className="w-full flex-1 pb-36"
+        scrollY
+        showScrollbar={false}
+        style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: scrollPad }}
+      >
         {/* #1792 T4: 核身警告条（仅警告不阻断提交） */}
         <View className="px-4 pt-3">
           <VerifyWarningBar status={user?.id_verify_status || ''} navigate={navigate} />
@@ -1306,7 +1357,7 @@ function BatchCheckout({ navigate }) {
         </View>
       </ScrollView>
 
-      <View className="absolute bottom-0 left-0 right-0 bg-white p-4 pb-6 border-t border-zinc-100 z-50 flex flex-col items-center">
+      <View ref={barRef} data-testid="checkout-batch-bar" className="absolute bottom-0 left-0 right-0 bg-white p-4 pb-6 border-t border-zinc-100 z-50 flex flex-col items-center">
         <Text style={{ ...NOTICE_LEGAL, padding: '0 8px' }}>
           {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}
         </Text>

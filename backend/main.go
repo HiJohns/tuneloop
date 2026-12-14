@@ -443,6 +443,10 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 		authRequired.GET("/overdue-leases", handlers.GetOverdueLeases)
 		authRequired.GET("/orders/by-trade-no/:out_trade_no", middleware.ExplicitTenantScope(), handlers.GetOrdersByOutTradeNo)
 		authRequired.POST("/orders/:id/pickup", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:update"), handlers.PickupOrder)
+		// #3428：担保协议审核（待审队列 + 通过/驳回）。状态机唯一写入口在
+		// handlers/agreement.go；此处仅做租户作用域 + 权限位门控。
+		authRequired.GET("/agreements/pending-review", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:update"), handlers.ListPendingAgreementReviews)
+		authRequired.POST("/orders/:id/agreement/review", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:update"), handlers.ReviewAgreement)
 		authRequired.POST("/orders/:id/cancel", middleware.ExplicitTenantScope(), middleware.RequireCusPerm("order:cancel"), handlers.CancelOrder)
 		authRequired.GET("/merchant/orders", handlers.ListMerchantOrders)
 
@@ -768,6 +772,11 @@ func setupAPIRoutes(r *gin.Engine, iamService *services.IAMService, permRegistry
 				userOptionalAuth.POST("/orders/:id/return", handlers.ReturnOrder)
 				userOptionalAuth.POST("/discount-codes/apply", handlers.ApplyDiscountCode)
 				userOptionalAuth.POST("/orders/:id/cancel-by-user", handlers.CancelOrderByCustomer)
+				// #3428：担保协议（顾客本人读状态 / 上传签字件 / 鉴权读取签字件）。
+				// 顾客 tid 为空，必须挂在 userOptionalAuth（#833 教训）。
+				userOptionalAuth.GET("/orders/:id/agreement", handlers.GetOrderAgreement)
+				userOptionalAuth.POST("/orders/:id/agreement/signed", handlers.UploadSignedAgreement)
+				userOptionalAuth.GET("/orders/:id/agreement/signed", handlers.GetSignedAgreement)
 				userOptionalAuth.GET("/orders/by-instrument-sn", handlers.GetOrderByInstrumentSN)
 				userOptionalAuth.GET("/common/sites/nearby", siteHandler.GetNearbySites)
 				// #1974 T1（2026-09-18 设计变更）：师傅**直属商户**——档案驱动

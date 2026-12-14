@@ -5,7 +5,8 @@ import { t } from '../i18n'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { apiFetch , resolveErrorMessage } from '../services/api'
 import { env, dialog } from '../platform'
-import { creditGate, buildAssessmentRoute } from '../utils/creditFlow.mjs'
+import { getAppConfig } from '../platform/init'
+import { creditGate, buildAssessmentRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { guarantorsApi } from '../services/api'
 import { isStaffRole } from '../utils/role'
 import { postMembershipLanding } from '../utils/identityGate'
@@ -44,9 +45,14 @@ export default function Payment() {
   // 两个数据 effect 首行短路，员工态不发 /pay/calculate 与 /orders/:id/credit-status。
   const isStaff = isStaffRole()
 
+  // #3394：缺参直达（手输地址 / 外链 / 截断分享）不得永久停留在「加载中...」。
+  // `type` 必填；除 `membership`（`Register.jsx` 只带 `amount`）外 `id` 必填——
+  // 后端 `/pay/calculate` 对订单类 type 做 uuid 前置校验（空 id 只会得到 40002）。
+  const missingParams = !pType || (pType !== 'membership' && !pId)
+
   useEffect(() => {
     if (isStaff) return
-    if (!pType) return
+    if (missingParams) return
     const fetchData = async () => {
       if (pType === 'appeal') {
         // Appeal resolution receipt: load settled refund (#1576).
@@ -90,6 +96,9 @@ export default function Payment() {
     return () => { cancelled = true }
   }, [pType, pId])
 
+  // #3172 D2: 信用评测能力位（缺 key / 旧后端 → 按启用处理）。
+  const assessmentEnabled = resolveAssessmentEnabled(getAppConfig())
+
   if (isStaff) {
     return (
       <div
@@ -107,13 +116,19 @@ export default function Payment() {
       </div>
     )
   }
+  if (missingParams) {
+    // #3394：缺参终止态（文案复用 weapp 支付页既有串，两端同语义）。
+    return <div data-testid="payment-missing-params" className="h-screen flex items-center justify-center">
+      <span className="text-zinc-400">{t("支付参数缺失，请从订单详情重新进入")}</span>
+    </div>
+  }
   if (loading) {
     return <div className="h-screen flex items-center justify-center">
       <span className="text-zinc-400">{t("加载中...")}</span>
     </div>
   }
   if (!data) {
-    if (pType === 'rent' && creditBlocked) {
+    if (pType === 'rent' && creditBlocked && assessmentEnabled) {
       return (
         <div className="min-h-screen" style={{ backgroundColor: '#FDFBF7' }}>
           <div className="px-4 py-3 flex items-center">
@@ -146,8 +161,10 @@ export default function Payment() {
 
   const isRefund = ['refund', 'deposit-refund'].includes(pType)
 
-  const gate = pType === 'rent' ? creditGate(credit) : { canPay: true, showEntry: false, reason: '', action: 'none' }
-  const payBlocked = pType === 'rent' && (!gate.canPay || creditBlocked)
+  const gate = pType === 'rent'
+    ? creditGate(credit, { assessmentEnabled })
+    : { canPay: true, showEntry: false, reason: '', action: 'none' }
+  const payBlocked = pType === 'rent' && (!gate.canPay || (creditBlocked && assessmentEnabled))
 
   // #2357: 应付金额直接取服务端计算结果（档位已在下单时确定）。
   const amountCents = Number(data.amount)
@@ -288,7 +305,7 @@ export default function Payment() {
         </div>
       )}
 
-      {pType === 'rent' && (gate.showEntry || creditBlocked) && (
+      {pType === 'rent' && assessmentEnabled && (gate.showEntry || creditBlocked) && (
         <div className="bg-white mx-4 mt-4 rounded-2xl p-4 shadow-sm">
           <div className="text-sm font-bold text-black mb-1">{t("微信信用评测")}</div>
           <div className="text-xs text-zinc-500 leading-relaxed">
@@ -389,12 +406,16 @@ export default function Payment() {
     }
   }
 
-  // #1753: 支付成功后跳转。membership → 首页；其他 → 成功页。
+  // #1753: 支付成功后跳转。membership → 首页；repair_service → 维修单详情；其他 → 成功页。
   function afterPaySuccess(orderIdForSuccess) {
     if (pType === 'membership') {
       // #3005 D4: 注册支付保费后不再强制进核身页——提示可稍后认证，回首页继续办事。
       dialog.toast('会员费已支付，可稍后完成实名认证')
       navigate(postMembershipLanding(false), { replace: true })
+    } else if (pType === 'repair_service') {
+      // #3405：维修服务单支付成功回维修单详情（与 weapp #2115 等价），
+      // 不落通用 /success（该页为租赁口径文案 + 仅「返回首页」）。
+      navigate(`/repair-service-detail?order_id=${orderIdForSuccess}`, { replace: true })
     } else {
       navigate(`/success?order_id=${orderIdForSuccess}`, { replace: true })
     }
@@ -535,6 +556,19 @@ function Row({ label, value, color, bold, valueSize }) {
 }
 
 function renderDetailsBlock(details, type) {
+  // #3399：维修服务单补缴明细（与服务端 /pay/calculate type=repair_service 对齐，
+  // items 由服务端权威给出；与 weapp renderDetailsBlock 的 repair_service 分支等价）。
+  if (type === 'repair_service') {
+    const svcItems = details?.items || []
+    return (
+      <div>
+        {svcItems.map((it, i) => (
+          <Row key={i} label={it.label} value={`¥${formatCents(Number(it.amount || 0))}`} valueSize="13px" />
+        ))}
+        <Row label={t("合计")} value={`¥${formatCents(Number(details?.total || 0))}`} bold />
+      </div>
+    )
+  }
   if (type === 'rent' && details.pricing_breakdown) {
     let pb
     try { pb = typeof details.pricing_breakdown === 'string' ? JSON.parse(details.pricing_breakdown) : details.pricing_breakdown } catch { pb = null }

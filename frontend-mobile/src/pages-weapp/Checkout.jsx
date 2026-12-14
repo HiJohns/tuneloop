@@ -4,8 +4,9 @@ import Taro from '@tarojs/taro'
 import { View, Text, Image, Button, ScrollView, Input, Picker } from '@tarojs/components'
 import { apiFetch, getToken, redirectToLogin, addressesApi, ordersApi, guarantorsApi, getCartKey , resolveErrorMessage } from '../services/api'
 import dayjs from 'dayjs'
-import { dialog, env, session, storage, eventBus } from '../platform'
-import { fetchWaiverEligibility, waiverReasonText, showWaiverIneligible, downloadLetterTemplate, uploadLetterPhoto } from '../utils/depositWaiver'
+import { dialog, env, session, storage, eventBus, toWeappRoute } from '../platform'
+import { getAppConfig } from '../platform/init'
+import { resolvePostOrderRoute, resolveAssessmentEnabled } from '../utils/creditFlow.mjs'
 import { rentDaysInputState, rentDaysCommitState, rentDaysStepState } from '../utils/rentDays.mjs'
 import { addressValidationMessage, saveCheckoutAddress } from '../utils/addressFlow.mjs'
 import { CHECKOUT_SNAPSHOT_KEY, resolveCheckoutItems } from '../utils/checkoutSelection.mjs'
@@ -19,6 +20,29 @@ import { isStaffRole } from '../utils/role'
 import { identityGateTarget, identityGateMessage } from '../utils/identityGate'
 import { cachePendingOrder } from '../utils/pendingOrderCache'
 import { NOTICE_LEGAL, NOTICE_WARNING } from '../utils/noticeStyles.mjs'
+import { CHECKOUT_BAR_MIN_CLEARANCE, computeBarClearance } from '../utils/scrollLayout'
+
+// #3371：下单页底栏高度运行时测量（同 Home.jsx #2343 口径）；无 selector query
+// （smoke/H5/jsdom）一律回落下限，分支不得抛错。
+function useBottomBarClearance(selector, fallback, ready) {
+  const [clearance, setClearance] = useState(fallback)
+  useEffect(() => {
+    if (!ready) return
+    const measure = () => {
+      try {
+        const query = Taro.createSelectorQuery && Taro.createSelectorQuery()
+        if (!query || !query.select) return
+        query.select(selector).boundingClientRect(rect => {
+          const next = computeBarClearance({ measuredHeight: rect && rect.height, fallback })
+          setClearance(prev => (prev === next ? prev : next))
+        }).exec()
+      } catch { /* 保持下限（smoke/H5 无 selector query） */ }
+    }
+    if (Taro.nextTick) Taro.nextTick(measure)
+    else measure()
+  }, [selector, fallback, ready])
+  return clearance
+}
 
 
 
@@ -105,10 +129,6 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   // #2357（Owner 2026-11-15 改判）：差额押金在确认页用拉杆选择，需 2 位担保人。
   const [depositTierState, setDepositTierState] = useState('full')
   const depositWaived = depositTierState === 'reduced'
-  // #1867: deposit-free eligibility + recommendation letter
-  const [waiver, setWaiver] = useState(null)
-  const [letterUrl, setLetterUrl] = useState('')
-  const [letterUploading, setLetterUploading] = useState(false)
   const [guarantors, setGuarantors] = useState([])
   const [selectedGuarantorIds, setSelectedGuarantorIds] = useState([])
   const [showAddGuarantor, setShowAddGuarantor] = useState(false)
@@ -118,6 +138,13 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   const [gPhotoFront, setGPhotoFront] = useState('')
   const [gPhotoBack, setGPhotoBack] = useState('')
   const [gPhotoOther, setGPhotoOther] = useState('')
+
+  // #3371：单件结算走页面级滚动，留白挂在根容器 `paddingBottom` 上（下限 176）。
+  const barClearance = useBottomBarClearance(
+    '#checkout-single-bar',
+    CHECKOUT_BAR_MIN_CLEARANCE.single,
+    !loading && !!instrument,
+  )
 
   const provinceNames = regions.map(r => r.name)
   const selectedProv = regions.find(r => r.name === newAddress.province)
@@ -233,8 +260,6 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
       } catch {}
     }
     fetchUser()
-    // #1867: deposit-free eligibility gates the waiver toggle
-    fetchWaiverEligibility(env.apiBaseUrl).then(setWaiver)
   }, [])
 
   const totalRent = pricingV2 ? computeTieredRent(pricingV2, days, pricingV2.base_daily_rate || 0) : 0
@@ -267,24 +292,6 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
     const next = rentDaysStepState(days, delta, CHECKOUT_DAYS_OPTIONS)
     setDays(next.days)
     setDaysInputText(next.text)
-  }
-
-  // #1867: pick + upload the signed recommendation letter photo (weapp picker)
-  const handleLetterUpload = () => {
-    Taro.chooseImage({
-      count: 1,
-      sizeType: ['compressed'],
-      sourceType: ['camera', 'album'],
-      success: async (res) => {
-        const path = res.tempFilePaths?.[0]
-        if (!path) return
-        setLetterUploading(true)
-        const r = await uploadLetterPhoto(env.apiBaseUrl, path)
-        setLetterUploading(false)
-        if (r.ok) setLetterUrl(r.url)
-        else dialog.alert(t("上传失败: {msg}", { msg: r.error }))
-      },
-    })
   }
 
   // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
@@ -379,9 +386,13 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         }
         const orderId = resp.data?.order_id
         if (orderId) {
-          // #2352 Rev.2 D1: 提交后必进「微信信用评测」页（评测标的=乐器原价）；
-          // 评测页通过后回支付页自选档位。
-          Taro.redirectTo({ url: `/pages-weapp/credit-assessment/index?order_id=${orderId}` })
+          // #3172 D1: 下单后路由唯一判定（H5 路径 → toWeappRoute 单一映射）。
+          const route = resolvePostOrderRoute({
+            orderId,
+            requiresAssessment: resp.data?.requires_assessment,
+          })
+          const target = toWeappRoute(route.path)
+          Taro.redirectTo({ url: target ? target.url : route.path })
         } else {
           Taro.redirectTo({ url: '/pages-weapp/success/index' })
         }
@@ -482,7 +493,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
   if (!instrument) return <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#a1a1aa' }}>{t("乐器不存在")}</Text></View>
 
   return (
-    <View style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', paddingBottom: 176 }}>
+    <View data-testid="checkout-single-root" style={{ minHeight: '100vh', backgroundColor: '#FDFBF7', paddingBottom: barClearance }}>
       <View style={{ paddingLeft: 16, paddingRight: 16, paddingTop: 16, paddingBottom: 16 }}>
         {/* #3105: 核身警告条（与 H5 `/checkout` 共用 `VerifyWarningBar`，不阻断提交） */}
         <VerifyWarningBar status={user?.id_verify_status || ''} />
@@ -553,7 +564,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
             </View>
           </View>
           <Text style={{ fontSize: 11, color: '#a1a1aa', marginTop: 6 }}>
-            {t("差额押金需 2 位担保人 + 微信信用评测")}
+            {t(resolveAssessmentEnabled(getAppConfig()) ? '需 2 位担保人 + 微信信用评测' : '需 2 位担保人')}
           </Text>
 
           {depositWaived && (
@@ -799,7 +810,7 @@ function SingleCheckout({ id, nav, resumePending = '' }) {
         </View>
       </View>
 
-      <View style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16 }}>
+      <View id="checkout-single-bar" data-testid="checkout-single-bar" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTop: '1px solid #f4f4f5', padding: 16 }}>
         <View style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
           <Text style={{ fontSize: 14, color: '#a1a1aa' }}>{t("应付总额")}</Text>
           <Text style={{ fontSize: 20, fontWeight: '900', color: '#915F38' }}>¥{formatCents(totalAmount)}</Text>
@@ -833,15 +844,19 @@ function BatchCheckout({ nav }) {
   const [user, setUser] = useState(null)
 
   // #2352 Rev.2 D3: 档位在支付页自选，确认页不再有 depositWaived 语义。
-  // #1867: deposit-free eligibility + recommendation letter（仅历史订单兼容）
-  const [waiver, setWaiver] = useState(null)
-  const [letterUrl, setLetterUrl] = useState('')
-  const [letterUploading, setLetterUploading] = useState(false)
   const [guarantors, setGuarantors] = useState([])
   const [selectedGuarantorIds, setSelectedGuarantorIds] = useState([])
   const [showAddGuarantor, setShowAddGuarantor] = useState(false)
   const [newGuarantor, setNewGuarantor] = useState({ name: '', phone: '', company: '', title: '', address: '' })
   const [savingGuarantor, setSavingGuarantor] = useState(false)
+
+  // #3371：批量结算的留白载体是滚动内容末尾的 spacer（`scroll-view` 自身 padding
+  // 不参与滚动高度）；下限 144，实测底栏更高时按实测抬高。
+  const barClearance = useBottomBarClearance(
+    '#checkout-batch-bar',
+    CHECKOUT_BAR_MIN_CLEARANCE.batch,
+    cartItems.length > 0,
+  )
 
   const provinceNames = regions.map(r => r.name)
   const selectedProv = regions.find(r => r.name === newAddress.province)
@@ -908,8 +923,6 @@ function BatchCheckout({ nav }) {
       } catch {}
     }
     fetchUser()
-    // #1867: deposit-free eligibility gates the waiver toggle
-    fetchWaiverEligibility(env.apiBaseUrl).then(setWaiver)
   }, [])
 
   const groups = useMemo(() => {
@@ -972,24 +985,6 @@ function BatchCheckout({ nav }) {
     }
     return total
   }, [groups])
-
-  // #1867: pick + upload the signed recommendation letter photo (weapp picker)
-  const handleLetterUpload = () => {
-    Taro.chooseImage({
-      count: 1,
-      sizeType: ['compressed'],
-      sourceType: ['camera', 'album'],
-      success: async (res) => {
-        const path = res.tempFilePaths?.[0]
-        if (!path) return
-        setLetterUploading(true)
-        const r = await uploadLetterPhoto(env.apiBaseUrl, path)
-        setLetterUploading(false)
-        if (r.ok) setLetterUrl(r.url)
-        else dialog.alert(t("上传失败: {msg}", { msg: r.error }))
-      },
-    })
-  }
 
   // #2979：重复地址 → 刷新地址簿并选中后端下发的既有地址（is_default 按现值，不写库），
   // 让用户直接复用该地址而不是重填/重复建单。
@@ -1080,8 +1075,13 @@ function BatchCheckout({ nav }) {
           // #3108: 与 H5 对齐——批量下单成功后清掉结算快照，避免下次复用。
           storage.removeItem(CHECKOUT_SNAPSHOT_KEY)
           eventBus.emit('cartUpdated')
-          // #2352 Rev.2 D1: 批量下单后同样先进信用评测页（按首单订单号）。
-          Taro.redirectTo({ url: `/pages-weapp/credit-assessment/index?order_id=${orders[0].order_id}` })
+          // #3172 D1: 批量下单后按首单 requires_assessment 走同一下单后路由判定。
+          const route = resolvePostOrderRoute({
+            orderId: orders[0].order_id,
+            requiresAssessment: orders[0].requires_assessment,
+          })
+          const target = toWeappRoute(route.path)
+          Taro.redirectTo({ url: target ? target.url : route.path })
         } else {
           dialog.alert(t("下单成功，但未生成订单"))
         }
@@ -1141,7 +1141,7 @@ function BatchCheckout({ nav }) {
 
   return (
     <View style={{ height: '100vh', width: '100vw', backgroundColor: '#fafafa', overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <ScrollView style={{ width: '100%', flex: '1 1 0%', paddingBottom: 144 }} scrollY showScrollbar={false}>
+      <ScrollView data-testid="checkout-batch-scroll" style={{ width: '100%', flex: '1 1 0%' }} scrollY showScrollbar={false}>
         {/* #3105: 核身警告条（批量结算，与 H5 `/checkout` 批量同文案同操作） */}
         <View style={{ padding: '12px 16px 0' }}>
           <VerifyWarningBar status={user?.id_verify_status || ''} />
@@ -1304,9 +1304,11 @@ function BatchCheckout({ nav }) {
           </View>
           <Text style={{ fontSize: 14, fontWeight: '900', color: '#f97316' }}>✓</Text>
         </View>
+        {/* #3371：留白 spacer 必须是滚动内容的最后一个子节点，否则不抬高 scrollHeight。 */}
+        <View data-testid="checkout-batch-bottom-spacer" style={{ width: '100%', height: barClearance }} />
       </ScrollView>
 
-      <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: 16, paddingBottom: 24, borderTop: '1px solid #f4f4f5', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <View id="checkout-batch-bar" data-testid="checkout-batch-bar" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: 16, paddingBottom: 24, borderTop: '1px solid #f4f4f5', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <View style={{ paddingLeft: 8, paddingRight: 8 }}>
           <Text style={NOTICE_LEGAL}>
             {t('下单之前请您仔细阅读《租用服务协议》、《平台规则文档》、《乐器损耗与赔偿标准》细则')}

@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "issue": 3276,
+  "build": "1.0.a88b4bc6cff5",
+  "commit": "a88b4bc6cff5b2cb1dc0858661806eee52dcdb41",
+  "dirty": false,
+  "plan_sha256": "4811ff7dabbae8ec80e2cbe918420112bc9f6bf1718371283c28b863bf3502fd",
+  "gate": {
+    "plan_sha256": "4811ff7dabbae8ec80e2cbe918420112bc9f6bf1718371283c28b863bf3502fd",
+    "report": "docs/evidence/3276/pre-ready-3276.json",
+    "overall": "PASS"
+  },
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3276.sh r1",
+      "artifacts": [
+        "docs/evidence/3276/R1-invite-kind-unit.txt"
+      ],
+      "assert": "exit 0 且 NODE_TEST_EXIT=0 UNIT_CASES=14 UNIT_PASS=14 UNIT_FAIL=0 KIND_DEFAULT_STAFF=1 KIND_UNKNOWN_FALLBACK=1 KIND_TECH_KEPT=1 KIND_OPTIONS_COUNT=2 IDENTIFIER_TRIMMED=1 HINT_ANCHORS=2",
+      "actual": "NODE_TEST_EXIT=0 UNIT_CASES=14 UNIT_PASS=14 UNIT_FAIL=0 KIND_DEFAULT_STAFF=1 KIND_UNKNOWN_FALLBACK=1 KIND_TECH_KEPT=1 KIND_OPTIONS_COUNT=2 IDENTIFIER_TRIMMED=1 HINT_ANCHORS=2（R1-invite-kind-unit.txt，RESULT: PASS）",
+      "expected": "NODE_TEST_EXIT=0 UNIT_CASES=14 UNIT_PASS=14 UNIT_FAIL=0 KIND_DEFAULT_STAFF=1 KIND_UNKNOWN_FALLBACK=1 KIND_TECH_KEPT=1 KIND_OPTIONS_COUNT=2 IDENTIFIER_TRIMMED=1 HINT_ANCHORS=2",
+      "negative": "未知 kind（merchant_member/platform_staff/空）原样透传 → KIND_UNKNOWN_FALLBACK 须为 0 且 UNIT_FAIL 非 0；options 非 2 项 → KIND_OPTIONS_COUNT 非 2",
+      "negative_result": "实际执行（red/green，同一 fix commit e9a43461）：把 `normalizeInviteKind` 改成透传（`return kind || DEFAULT_INVITE_KIND`）后重跑 r1 → exit 1，`UNIT_FAIL=4`，`KIND_UNKNOWN_FALLBACK` 不再产出（等价 0），产物 `RESULT: FAIL`（tmp/neg-3276/r1.log）；`git checkout` 还原后同一命令 → `UNIT_FAIL=0` 且 10 条 token 全绿。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3276.sh r2",
+      "artifacts": [
+        "docs/evidence/3276/R2-direct-invite-wiring.txt"
+      ],
+      "assert": "exit 0 且 NODE_TEST_EXIT=0 DIRECT_KIND_SELECT=1 DIRECT_DEFAULT_KIND=1 DIRECT_PAYLOAD_UTIL=1 DIRECT_HARDCODED_KIND=0 DIRECT_PLATFORM_NO_KIND=1 DIRECT_NAIVE_OLD_FORM_RED=1",
+      "actual": "NODE_TEST_EXIT=0 DIRECT_KIND_SELECT=1 DIRECT_DEFAULT_KIND=1 DIRECT_PAYLOAD_UTIL=1 DIRECT_HARDCODED_KIND=0 DIRECT_PLATFORM_NO_KIND=1 DIRECT_NAIVE_OLD_FORM_RED=1（R2-direct-invite-wiring.txt，RESULT: PASS）",
+      "expected": "NODE_TEST_EXIT=0 DIRECT_KIND_SELECT=1 DIRECT_DEFAULT_KIND=1 DIRECT_PAYLOAD_UTIL=1 DIRECT_HARDCODED_KIND=0 DIRECT_PLATFORM_NO_KIND=1 DIRECT_NAIVE_OLD_FORM_RED=1",
+      "negative": "弹窗仍硬编码 kind: 'merchant_staff' → DIRECT_HARDCODED_KIND 须为 1 且 DIRECT_PAYLOAD_UTIL 须为 0；平台分支被塞 kind → DIRECT_PLATFORM_NO_KIND 须为 0；旧形态片段未判红 → DIRECT_NAIVE_OLD_FORM_RED 须为 0",
+      "negative_result": "实际执行（red/green）：把 DirectMemberManagement.jsx 的提交改回 `{ identifier: values.identifier.trim(), kind: 'merchant_staff' }` 后重跑 r2 → exit 1，`NODE_TEST_EXIT=1`，`DIRECT_PAYLOAD_UTIL` 与 `DIRECT_HARDCODED_KIND` 均不再产出（=0/≠0 的判红形态），产物 `RESULT: FAIL`（tmp/neg-3276/r2.log）；还原后全绿。测试内另含 `DIRECT_NAIVE_OLD_FORM_RED`：同一守卫对「硬编码 kind + 无下拉 + 平台分支带 kind」合成片段判红（INVARIANT 不满足）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3276.sh r3",
+      "artifacts": [
+        "docs/evidence/3276/R3-tech-collision-hint.txt"
+      ],
+      "assert": "exit 0 且 NODE_TEST_EXIT=0 HINT_IMPORTED=1 HINT_RENDERED_IN_CONFLICT=1 HINT_NO_NEW_API=1 HINT_NAIVE_OLD_FORM_RED=1",
+      "actual": "NODE_TEST_EXIT=0 HINT_IMPORTED=1 HINT_RENDERED_IN_CONFLICT=1 HINT_NO_NEW_API=1 HINT_NAIVE_OLD_FORM_RED=1（R3-tech-collision-hint.txt，RESULT: PASS）",
+      "expected": "NODE_TEST_EXIT=0 HINT_IMPORTED=1 HINT_RENDERED_IN_CONFLICT=1 HINT_NO_NEW_API=1 HINT_NAIVE_OLD_FORM_RED=1",
+      "negative": "撞库分支只剩通用冲突文案 → HINT_RENDERED_IN_CONFLICT 须为 0；组件内新增 invitesApi 调用 → HINT_NO_NEW_API 须为 0",
+      "negative_result": "实际执行（red/green）：把 CreateTechnicianModal.jsx 的冲突分支改回 `setConflict(conflictText(resp, …))`（无 TECH_INVITE_HINT）后重跑 r3 → exit 1，`NODE_TEST_EXIT=1`、`HINT_RENDERED_IN_CONFLICT` 不再产出（等价 0），产物 `RESULT: FAIL`（tmp/neg-3276/r3.log）；还原后 `HINT_RENDERED_IN_CONFLICT=1`。`HINT_NO_NEW_API=1` 由组件内 `invitesApi` 命中数 0 得到（D6：撞库不内联发邀请）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3276.sh r4",
+      "artifacts": [
+        "docs/evidence/3276/R4-staff-collision-invite.txt"
+      ],
+      "assert": "exit 0 且 NODE_TEST_EXIT=0 STAFF_KIND_SELECT=1 STAFF_PAYLOAD_UTIL=1 STAFF_HARDCODED_KIND=0 STAFF_NAIVE_OLD_FORM_RED=1",
+      "actual": "NODE_TEST_EXIT=0 STAFF_KIND_SELECT=1 STAFF_PAYLOAD_UTIL=1 STAFF_HARDCODED_KIND=0 STAFF_NAIVE_OLD_FORM_RED=1（R4-staff-collision-invite.txt，RESULT: PASS）",
+      "expected": "NODE_TEST_EXIT=0 STAFF_KIND_SELECT=1 STAFF_PAYLOAD_UTIL=1 STAFF_HARDCODED_KIND=0 STAFF_NAIVE_OLD_FORM_RED=1",
+      "negative": "确认框 onOk 仍硬编码 kind → STAFF_HARDCODED_KIND 须为 1 且 STAFF_PAYLOAD_UTIL 须为 0；旧形态片段未判红 → STAFF_NAIVE_OLD_FORM_RED 须为 0",
+      "negative_result": "测试内自带红样本：`NAIVE_OLD_FORM`（确认框无下拉 + `{ identifier, kind: 'merchant_staff' }`）由同一 scan 断言 `STAFF_KIND_SELECT=0`、`STAFF_HARDCODED_KIND=1`、`STAFF_PAYLOAD_UTIL=0` → 判红成立（`STAFF_NAIVE_OLD_FORM_RED=1`）。修后树反向为 1/1/0，因此该守卫能区分两种形态；R6 另以全仓扫描交叉确认无遗留硬编码。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3276.sh r5",
+      "artifacts": [
+        "docs/evidence/3276/R5-merchant-cross-tenant-invite.txt"
+      ],
+      "assert": "exit 0 且 NODE_TEST_EXIT=0 MEMBER_KIND_SELECT=1 MEMBER_PAYLOAD_UTIL=1 MEMBER_HARDCODED_KIND=0 MEMBER_SAME_TENANT_UNCHANGED=1 MEMBER_NAIVE_OLD_FORM_RED=1",
+      "actual": "NODE_TEST_EXIT=0 MEMBER_KIND_SELECT=1 MEMBER_PAYLOAD_UTIL=1 MEMBER_HARDCODED_KIND=0 MEMBER_SAME_TENANT_UNCHANGED=1 MEMBER_NAIVE_OLD_FORM_RED=1（R5-merchant-cross-tenant-invite.txt，RESULT: PASS）",
+      "expected": "NODE_TEST_EXIT=0 MEMBER_KIND_SELECT=1 MEMBER_PAYLOAD_UTIL=1 MEMBER_HARDCODED_KIND=0 MEMBER_SAME_TENANT_UNCHANGED=1 MEMBER_NAIVE_OLD_FORM_RED=1",
+      "negative": "跨租户分支仍硬编码 kind → MEMBER_HARDCODED_KIND 须为 1；同租户绑定被改成邀请 → MEMBER_SAME_TENANT_UNCHANGED 须为 0；旧形态片段未判红 → MEMBER_NAIVE_OLD_FORM_RED 须为 0",
+      "negative_result": "测试内自带红样本：`NAIVE_OLD_FORM`（跨租户分支 `{ identifier, kind: 'merchant_staff' }`、无下拉）由同一 scan 断言 `MEMBER_KIND_SELECT=0`、`MEMBER_HARDCODED_KIND=1`、`MEMBER_PAYLOAD_UTIL=0`，同时 `MEMBER_SAME_TENANT_UNCHANGED=1` 保持不变（证明该 token 与邀请改动解耦，同租户 `role: selectedRole` 未被误改）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3276.sh r6",
+      "artifacts": [
+        "docs/evidence/3276/R6-kind-consistency.txt"
+      ],
+      "assert": "exit 0 且 NODE_TEST_EXIT=0 PC_HARDCODED_MERCHANT_KIND=0 PC_PAYLOAD_UTIL_CALLS=3 KIND_SET_MATCH=1 BACKEND_STAFF_CASE=1 BACKEND_TECH_CASE=1 BACKEND_DEFAULT_MEMBER=1",
+      "actual": "NODE_TEST_EXIT=0 PC_HARDCODED_MERCHANT_KIND=0 PC_PAYLOAD_UTIL_CALLS=3 KIND_SET_MATCH=1 BACKEND_STAFF_CASE=1 BACKEND_TECH_CASE=1 BACKEND_DEFAULT_MEMBER=1（R6-kind-consistency.txt，RESULT: PASS）",
+      "expected": "NODE_TEST_EXIT=0 PC_HARDCODED_MERCHANT_KIND=0 PC_PAYLOAD_UTIL_CALLS=3 KIND_SET_MATCH=1 BACKEND_STAFF_CASE=1 BACKEND_TECH_CASE=1 BACKEND_DEFAULT_MEMBER=1",
+      "negative": "任一处回落硬编码 → PC_HARDCODED_MERCHANT_KIND 非 0；前端白名单与后端 kind 集合漂移 → KIND_SET_MATCH 须为 0；后端 default→merchant_member 被删 → BACKEND_DEFAULT_MEMBER 须为 0",
+      "negative_result": "该行是全仓交叉断言：R2/R4/R5 的单一调用点红样本已证明 scan 能识别硬编码形态；此处 `PC_HARDCODED_MERCHANT_KIND` 由 frontend-pc/src/**/*.{js,jsx} 递归扫描（0 命中）得到，`KIND_SET_MATCH` 由 utils/inviteKind.js 的 `MERCHANT_INVITE_KINDS` 与 `backend/handlers/member_invite_2114.go` 的 `switch kind` case 集合逐字比对得到；任一漂移都会让断言失败（集合不等即抛 assertion → NODE_TEST_EXIT≠0）。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "bash scripts/verify-3276.sh r7",
+      "artifacts": [
+        "docs/evidence/3276/R7-lint-build.txt"
+      ],
+      "assert": "exit 0 且 ESLINT_EXIT=0 ESLINT_ERRORS=0 BUILD_EXIT=0",
+      "actual": "ESLINT_EXIT=0 ESLINT_ERRORS=0 BUILD_EXIT=0（R7-lint-build.txt，RESULT: PASS）",
+      "expected": "ESLINT_EXIT=0 ESLINT_ERRORS=0 BUILD_EXIT=0",
+      "negative": "eslint 报 1 个 no-undef → ESLINT_ERRORS 须为 1 且行判红；build 失败 → BUILD_EXIT 非 0",
+      "negative_result": "fail-closed 设计：三个 token 直接取自 eslint 与 `npm run build` 的退出码/error 行计数，非 0 时本模式 `RC=1` → 产物写 `RESULT: FAIL`（不再走合同对账）。本次 6 个改动文件 eslint 0 error、vite build 退出 0。",
+      "exit": 0,
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "bash scripts/verify-3276.sh r8",
+      "artifacts": [
+        "docs/evidence/3276/R8-docs.txt"
+      ],
+      "assert": "exit 0 且 DOCS_EXIT=0 UI_INVITE_KIND_ROW=1 UI_TECH_COLLISION_HINT=1 UI_SITE_ROLE_BOUNDARY=1 API_PC_ENTRY_LINE=1 API_KIND_WHITELIST=1",
+      "actual": "DOCS_EXIT=0 UI_INVITE_KIND_ROW=1 UI_TECH_COLLISION_HINT=1 UI_SITE_ROLE_BOUNDARY=1 API_PC_ENTRY_LINE=1 API_KIND_WHITELIST=1（R8-docs.txt，RESULT: PASS）",
+      "expected": "DOCS_EXIT=0 UI_INVITE_KIND_ROW=1 UI_TECH_COLLISION_HINT=1 UI_SITE_ROLE_BOUNDARY=1 API_PC_ENTRY_LINE=1 API_KIND_WHITELIST=1",
+      "negative": "文档漏写网点角色边界或写成「在商户邀请弹窗选网点角色」→ UI_SITE_ROLE_BOUNDARY 须为 0；api.md 未写 PC 入口或白名单 → API_PC_ENTRY_LINE/API_KIND_WHITELIST 须为 0",
+      "negative_result": "实际执行（red/green）：把 ui.md 的「**网点角色边界（#3276 D2，非静默丢弃）**」锚点改写后重跑 r8 → exit 1，`UI_SITE_ROLE_BOUNDARY=0`，产物 `RESULT: FAIL`（tmp/neg-3276/r8.log）；还原后 `UI_SITE_ROLE_BOUNDARY=1`。`UI_TECH_COLLISION_HINT` 同时反向检查旧口径「自动发送「加入邀请通知」」已不再出现。本轮（Round 2 Bug 1）新增真值断言：把 ui.md 维修师傅行的「接受邀请后落库」列改回 `merchant_members(role=merchant_staff) + technician_profiles(active)`、api.md 改回「接受侧仍按 `kind` 落 `merchant_members` + `technician_profiles(active)`」后重跑 r8 → exit 1，`UI_INVITE_KIND_ROW=0`、`API_KIND_WHITELIST=0`，产物 `RESULT: FAIL`（tmp/neg-3276/r8-truth-red.log）；按 `staff_invite.go::ensureMerchantInviteRows`（#3258 D-3）修正两处文档后同一命令 → 6 条 token 全绿、`RESULT: PASS`（tmp/neg-3276/r8-truth-green.log）。",
+      "exit": 0,
+      "pass": true
+    }
+  ]
+}

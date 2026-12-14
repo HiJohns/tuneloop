@@ -1,0 +1,15 @@
+# build=1.0.e01255fecc2b # commit=e01255fecc2bb3b5e823e826ad858e817b1dd27a # dirty=false
+# --- cd backend && go test ./handlers -run ^TestAgreement3428Queue$ -count=1 -v (exit=0) ---
+R5_QUEUE_TOTAL=1
+R5_TENANT_ONLY=1
+R5_FIELDS=1
+R5_NO_STORAGE_PATH=1
+R5_NO_TENANT=403
+R5_NON_STAFF=403
+R5_OK=1
+VERIFY_HIT=88
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

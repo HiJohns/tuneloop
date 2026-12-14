@@ -1,11 +1,13 @@
 package handlers
 
-// #2687 R3：商户级邀请绑定写入 IAM 的关系角色必须落在白名单
-// （OWNER / ADMIN / STAFF / repair_technician）。
+// #2687 R3（#3257 翻转）：商户级邀请绑定写入 IAM 的关系角色必须落在白名单
+// （OWNER / ADMIN / STAFF / member；`repair_technician` 已于 #3257 移出）。
 //
 // 根因：`toIAMRole` 只是业务码 → 关系角色的**映射**，未知码原样返回（`member`
 // 等默认邀请码），直接写入 IAM 会污染 user_org_relations 并让 `GetBusinessRole`
 // 的判定面失效（#2687 数据侧实测存在 `member` / `repair_technician` 行）。
+// #3257 起映射层对未知码返回空串、写入口 fail-closed 拒绝；技师邀请的关系角色取
+// STAFF（技师身份只写 functional_roles）。
 //
 // 断言面向 fake IAM 捕获的**真实 bind payload**（不是 handler 返回值）——
 // 错写入 IAM 才是本缺陷的形态（同 #2540 口径）。
@@ -32,7 +34,7 @@ var bindRoleCases2687 = []struct {
 	{inviteRole: "member", kind: "merchant_member", wantBind: services.IAMRoleStaff},
 	{inviteRole: "merchant_member", kind: "merchant_member", wantBind: services.IAMRoleStaff},
 	{inviteRole: "merchant_staff", kind: "merchant_member", wantBind: services.IAMRoleStaff},
-	{inviteRole: "repair_technician", kind: "repair_technician", wantBind: services.IAMRoleRepairTechnician},
+	{inviteRole: "repair_technician", kind: "repair_technician", wantBind: services.IAMRoleStaff},
 	{inviteRole: "merchant_admin", kind: "merchant_member", wantBind: services.IAMRoleOwner},
 	{inviteRole: "site_admin", kind: "merchant_member", wantBind: services.IAMRoleAdmin},
 	{inviteRole: "user", kind: "merchant_member", wantBind: services.IAMRoleStaff},
@@ -98,8 +100,10 @@ func TestBindInvitee_NormalizesIAMRelationRole_2687(t *testing.T) {
 				map[bool]int{true: 1, false: 0}[got == c.wantBind])
 
 			require.Equal(t, c.wantBind, got, "邀请角色 %s 写入 IAM 的关系角色不符", c.inviteRole)
-			require.NotContains(t, []string{"member", "user", "merchant_admin", "site_member"}, got,
-				"业务码不得作为 IAM 关系角色写入")
+			// #3257：业务码泄漏的判据改为「payload ∈ IAMRelationRoles」——
+			// `member` 已是合法关系角色值，不能再作为「业务码泄漏」的判据。
+			require.Contains(t, []string{services.IAMRoleOwner, services.IAMRoleAdmin, services.IAMRoleStaff, services.IAMRoleMember},
+				got, "邀请角色 %s 的关系角色 %q 不在写侧白名单内", c.inviteRole, got)
 		})
 	}
 

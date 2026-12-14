@@ -1,0 +1,148 @@
+# build=1.0.c45efa1a8cf7 # commit=c45efa1a8cf72c63feaf0f9f4f30bcebda1180fd # dirty=false
+GENERATED_AT_HEAD=c45efa1a8cf72c63feaf0f9f4f30bcebda1180fd
+# --- node --test frontend-pc/tests/warehouseAcceptanceWiring-3267.test.mjs (exit=0) ---
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--s306-p306-ed75f6 at_ms=1796897615281 wait_ms=168
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--s306-p306-ed75f6 wait_ms=168
+TAP version 13
+# Subtest: 照片：至少 1 张、最多 10 张，缺照片给出可展示的前置条件
+ok 1 - 照片：至少 1 张、最多 10 张，缺照片给出可展示的前置条件
+  ---
+  duration_ms: 3.503221
+  type: 'test'
+  ...
+# Subtest: collectPhotoUrls：去空白、去空值、保序去重
+ok 2 - collectPhotoUrls：去空白、去空值、保序去重
+  ---
+  duration_ms: 1.457667
+  type: 'test'
+  ...
+# Subtest: 归还验收-通过：不需要金额
+ok 3 - 归还验收-通过：不需要金额
+  ---
+  duration_ms: 0.248058
+  type: 'test'
+  ...
+# Subtest: 归还验收-拒绝：空 / 0 / 负数 / 非数字 一律拒绝（0 会被后端改写成 good）
+ok 4 - 归还验收-拒绝：空 / 0 / 负数 / 非数字 一律拒绝（0 会被后端改写成 good）
+  ---
+  duration_ms: 0.581339
+  type: 'test'
+  ...
+# Subtest: 归还验收-拒绝：超过两位小数拒绝，两位小数内通过并原样交给上层
+ok 5 - 归还验收-拒绝：超过两位小数拒绝，两位小数内通过并原样交给上层
+  ---
+  duration_ms: 0.339131
+  type: 'test'
+  ...
+# Subtest: 照片缺失优先于金额问题：拒绝分支先提示照片
+ok 6 - 照片缺失优先于金额问题：拒绝分支先提示照片
+  ---
+  duration_ms: 0.241408
+  type: 'test'
+  ...
+# Subtest: 确认收货载荷：字段名逐字对齐 api.md §6.15（含 photos，无 instrument_sn）
+ok 7 - 确认收货载荷：字段名逐字对齐 api.md §6.15（含 photos，无 instrument_sn）
+  ---
+  duration_ms: 0.430954
+  type: 'test'
+  ...
+# Subtest: 归还验收载荷：字段名逐字对齐 api.md §6.16（不含 condition）
+ok 8 - 归还验收载荷：字段名逐字对齐 api.md §6.16（不含 condition）
+  ---
+  duration_ms: 0.366331
+  type: 'test'
+  ...
+# Subtest: 归还验收载荷-通过：damage_amount 固定 0
+ok 9 - 归还验收载荷-通过：damage_amount 固定 0
+  ---
+  duration_ms: 0.656041
+  type: 'test'
+  ...
+# Subtest: 负例：拒绝分支金额非法时 buildReturnInspectBody 抛错（不得静默落 0）
+ok 10 - 负例：拒绝分支金额非法时 buildReturnInspectBody 抛错（不得静默落 0）
+  ---
+  duration_ms: 1.172737
+  type: 'test'
+  ...
+# Subtest: 同类扫描：后端两处 photos 仍为必填（前端不得回退到「不传 photos」）
+ok 11 - 同类扫描：后端两处 photos 仍为必填（前端不得回退到「不传 photos」）
+  ---
+  duration_ms: 0.831317
+  type: 'test'
+  ...
+# R3_PHOTOS_WIRED=2
+# R3_UPLOAD_ENTRY=1
+# R3_DEAD_MODAL=0
+# R3_GENERIC_FALLBACK=0
+# R3_PROMPT_TOTAL=2
+# R3_PREFIX_PHOTOS=0
+# R3_NEG_PHOTOS=1
+# R3_NEG_FALLBACK=1
+# Subtest: 两处 PUT 均经载荷构造器且带 photos；上传走唯一入口 uploadToApi
+ok 12 - 两处 PUT 均经载荷构造器且带 photos；上传走唯一入口 uploadToApi
+  ---
+  duration_ms: 3.742239
+  type: 'test'
+  ...
+# Subtest: 死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 2
+ok 13 - 死亡拍照弹窗与通用兜底串清零；序列号 prompt 数保持 2
+  ---
+  duration_ms: 1.223039
+  type: 'test'
+  ...
+# Subtest: 前缀锚点：origin/main 的两处 PUT 请求体都没有 photos（红样本可复现）
+ok 14 - 前缀锚点：origin/main 的两处 PUT 请求体都没有 photos（红样本可复现）
+  ---
+  duration_ms: 10.956319
+  type: 'test'
+  ...
+# Subtest: 接线判据全绿：单一提交出口 + 只 code=20000 才算成功 + 弹窗接线
+ok 15 - 接线判据全绿：单一提交出口 + 只 code=20000 才算成功 + 弹窗接线
+  ---
+  duration_ms: 1.627031
+  type: 'test'
+  ...
+# Subtest: 负例 1：确认收货载荷去掉 photos → 判据必须判红
+ok 16 - 负例 1：确认收货载荷去掉 photos → 判据必须判红
+  ---
+  duration_ms: 1.191838
+  type: 'test'
+  ...
+# Subtest: 负例 2：恢复通用兜底串 → 判据必须判红
+ok 17 - 负例 2：恢复通用兜底串 → 判据必须判红
+  ---
+  duration_ms: 0.94348
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 250.284856
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1796897615661 hold_ms=380
+R3_PHOTOS_WIRED=2
+R3_UPLOAD_ENTRY=1
+R3_DEAD_MODAL=0
+R3_GENERIC_FALLBACK=0
+R3_PROMPT_TOTAL=2
+R3_PREFIX_PHOTOS=0
+R3_NEG_PHOTOS=1
+R3_NEG_FALLBACK=1
+EXPECT:R3_PHOTOS_WIRED=2 OK
+EXPECT:R3_UPLOAD_ENTRY=1 OK
+EXPECT:R3_DEAD_MODAL=0 OK
+EXPECT:R3_GENERIC_FALLBACK=0 OK
+EXPECT:R3_PROMPT_TOTAL=2 OK
+EXPECT:R3_PREFIX_PHOTOS=0 OK
+EXPECT:R3_NEG_PHOTOS=1 OK
+EXPECT:R3_NEG_FALLBACK=1 OK
+VERIFY_HIT=32
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,14 @@
+# build=1.0.576e320e2fac # commit=576e320e2fac02c9ca0974afc779f1da4d412e25 # dirty=false
+# R1 --- PASS: TestCreateMerchant3318_MirrorWriteFailureLeavesNoMerchant (0.71s)
+# R1 PASS
+# R1 ok  	tuneloop-backend/handlers	1.246s
+# R1 邀请分支（pending 管理员，本地镜像行 id=L/iam_sub=U）+ users 镜像 update 注入失败 → 非 2xx 不得留下 merchants 行
+# OLD_ORDER_LEAKS=1 是同用例内的判别力控制：按旧顺序（先插入 → 同一注入失败）必然残留 1 行
+HTTP_STATUS=500
+CODE=50000
+MERCHANT_ROWS=0
+MIRROR_ORG_ID_EMPTY=1
+MESSAGE_PERSIST_ROLES=1
+FIXTURE_INJECTED_ERROR=1
+OLD_ORDER_LEAKS=1
+RESULT: PASS

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "issue": 3261,
+  "build": "1.0.192f57204361",
+  "commit": "192f57204361a32b7c1684f2076fa9cec41b4774",
+  "dirty": false,
+  "tooling_commit": "22755c52d4a763045b55145db29a153249d8af33",
+  "plan_sha256": "d0304bfc2a4eda200fbbd7c351ceffaa26c10f276f8d62eeebb35ed667db413c",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3261.sh r1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3261/R1-site-type-util.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`node --test frontend-pc/tests/siteType-3261.test.mjs` 退出码与 token 行；末行 `RESULT: PASS",
+      "actual": "exit=0; 首行 provenance（build=1.0.192f57204361 # commit=192f57204361a32b7c1684f2076fa9cec41b4774 # dirty=false）; ; 末行 'RESULT: PASS'; artifact sha256=bf23ca84d51f4d53be9a12f59a39da5df6534a71da050ac0b652a1c569ed831b",
+      "expected": "R1_NODE_TEST_EXIT=0`、`R1_LABEL_MAP=1`、`R1_LABEL_EMPTY=1`、`R1_LABEL_UNKNOWN_RAW=1`、`R1_OPTION_CREATE_SET=1`、`R1_OPTION_FRANCHISE_DISABLED=1`、`R1_OPTION_NO_COOP=1`、`R1_OPTION_EDIT_CURRENT=1`、`R1_CREATE_TYPE_DEFAULT=1`、`R1_EDIT_PAYLOAD_NO_TYPE=1`、`R1_NEG_NAIVE_EDIT_PAYLOAD=1`、`R1_NEG_NAIVE_CREATE_TYPE=1",
+      "negative": "若 `buildSitePayload` 在编辑态仍写 `type` → `R1_EDIT_PAYLOAD_NO_TYPE` 变 0 且 `R1_NEG_NAIVE_EDIT_PAYLOAD` 变 0；若创建态沿用 `values.type` 原值 → `R1_CREATE_TYPE_DEFAULT` 变 0",
+      "negative_result": "同一 artifact 内的两条负例实现被判红：R1_NEG_NAIVE_EDIT_PAYLOAD=1（朴素编辑 payload 含 type 键）、R1_NEG_NAIVE_CREATE_TYPE=1（朴素创建沿用 values.type || '' 与 direct 不等）；若把 buildSitePayload 编辑分支改回写 type，则 R1_EDIT_PAYLOAD_NO_TYPE 变 0 / R1_NEG_NAIVE_EDIT_PAYLOAD 变 0。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3261.sh r2",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3261/R2-page-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`node --test frontend-pc/tests/siteTypeWiring-3261.test.mjs` 退出码与 token 行；末行 `RESULT: PASS",
+      "actual": "exit=0; 首行 provenance（build=1.0.192f57204361 # commit=192f57204361a32b7c1684f2076fa9cec41b4774 # dirty=false）; ; 末行 'RESULT: PASS'; artifact sha256=19811c854fdac3f719c4025d70d1ba46c8613f6d5711e760e7154e19a7a4413f",
+      "expected": "R2_NODE_TEST_EXIT=0`、`R2_DETAIL_USES_LABEL=1`、`R2_FORM_OPTIONS_FROM_UTIL=1`、`R2_EDIT_TYPE_DISABLED=1`、`R2_CREATE_DEFAULT_TYPE=1`、`R2_PAYLOAD_VIA_UTIL=1`、`R2_RAW_TYPE_RENDER_HITS=0`、`R2_INLINE_TYPE_PAYLOAD_HITS=0`、`R2_TRANSIT_CENTER_USES_LABEL=1`、`R2_NEG_RAW_RENDER_RED=1`、`R2_NEG_INLINE_PAYLOAD_RED=1",
+      "negative": "回填 `{selectedSite.type}` → `R2_RAW_TYPE_RENDER_HITS` 变 1 且 `R2_NEG_RAW_RENDER_RED` 变 0；回填 `type: values.type` → `R2_INLINE_TYPE_PAYLOAD_HITS` 变 1",
+      "negative_result": "两条源码变异负例被判红：R2_NEG_RAW_RENDER_RED=1（把 siteTypeLabel(selectedSite.type) 回填为裸 {selectedSite.type} → R2_RAW_TYPE_RENDER_HITS 变 1）、R2_NEG_INLINE_PAYLOAD_RED=1（在 handleSubmit 回填 type: values.type || '' → R2_INLINE_TYPE_PAYLOAD_HITS 变 1）。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3261.sh r3",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3261/R3-bulk-import-hint.txt"
+      ],
+      "assert": "exit 0；首行 provenance；提示串 token、`frontend-pc/src` 计数与合成前像负例；末行 `RESULT: PASS",
+      "actual": "exit=0; 首行 provenance（build=1.0.192f57204361 # commit=192f57204361a32b7c1684f2076fa9cec41b4774 # dirty=false）; ; 末行 'RESULT: PASS'; artifact sha256=ef4e47b9167de04c2a0c012eaa390730d193c0f161a3de3e84be32d088128778",
+      "expected": "R3_HINT_DIRECT=1`、`R3_HINT_FRANCHISE_CLOSED=1`、`R3_COOP_HITS_SRC=0`、`R3_NEG_PREFIX_COOP_RED=1",
+      "negative": "提示仍写「合作店」→ `R3_COOP_HITS_SRC` 非 0 且 `R3_NEG_PREFIX_COOP_RED` 变 0",
+      "negative_result": "R3_NEG_PREFIX_COOP_RED=1：合成前像「type 可选：直营店 / 加盟店 / 合作店」在同一判定下判红（hint 含合作店 → 不满足）；当前提示 R3_HINT_DIRECT=1、R3_HINT_FRANCHISE_CLOSED=1、R3_COOP_HITS_SRC=0。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3261.sh r4",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3261/R4-pc-lint-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；ESLint 退出码与 `no-undef` 计数、`npm run build` 退出码；末行 `RESULT: PASS",
+      "actual": "exit=0; 首行 provenance（build=1.0.192f57204361 # commit=192f57204361a32b7c1684f2076fa9cec41b4774 # dirty=false）; ; 末行 'RESULT: PASS'; artifact sha256=7dff4e2275596f6c89b24dd7432db12c64e27ac0d56b8566e2916565cd71d6af",
+      "expected": "R4_ESLINT_NO_UNDEF=0`、`R4_ESLINT_EXIT=0`、`R4_PC_BUILD_EXIT=0",
+      "negative": "引入未定义符号 → `R4_ESLINT_NO_UNDEF` 非 0；语法错误 → `R4_PC_BUILD_EXIT` 非 0",
+      "negative_result": "负例可判定性由工具自身承担：任一改动文件引入未定义符号 → ESLint 以 no-undef error 退出（R4_ESLINT_EXIT 非 0、R4_ESLINT_NO_UNDEF 非 0）；语法错误 → vite build 非 0（R4_PC_BUILD_EXIT 非 0）。本轮修后实测三者均为期望值。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3261.sh r5",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3261/R5-ui-doc.txt"
+      ],
+      "assert": "exit 0；首行 provenance；文档 token 计数、残留计数与合成前像负例；末行 `RESULT: PASS",
+      "actual": "exit=0; 首行 provenance（build=1.0.192f57204361 # commit=192f57204361a32b7c1684f2076fa9cec41b4774 # dirty=false）; ; 末行 'RESULT: PASS'; artifact sha256=84662997c0891a59288c5928df8554cade2b2d4d5ccac5b1906a1b65e3c1cc48",
+      "expected": "R5_DOC_STAGE_LINE=1`、`R5_DOC_UNLOCK_REF=1`、`R5_DOC_FRANCHISE_CLOSED=1`、`R5_STALE_SELECTABLE_COOP=0`、`R5_NEG_PREFIX_STAGE_RED=1",
+      "negative": "文档未更新 → `R5_DOC_STAGE_LINE` 变 0；把「合作店」写成可选 → `R5_STALE_SELECTABLE_COOP` 非 0",
+      "negative_result": "R5_NEG_PREFIX_STAGE_RED=1：合成前像（修改前 §3.10.2.1 表格，无「当前阶段」行）在同一判定下判红；修后 R5_DOC_STAGE_LINE=1、R5_DOC_UNLOCK_REF=1、R5_DOC_FRANCHISE_CLOSED=1、R5_STALE_SELECTABLE_COOP=0。",
+      "pass": true
+    }
+  ]
+}

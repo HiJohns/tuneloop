@@ -1,0 +1,18 @@
+# build=1.0.bd6e66c9713a # commit=bd6e66c9713a0f8bff7c17fbf0847d04cdbf4bc3 # dirty=false
+# code map text parity: identical
+# parity CASE=40303+access denied PARITY=1 LAYER=code_map PC_LAYER=code_map PC="暂无权限访问该页面" MOBILE="暂无权限访问该页面"
+# parity CASE=40303+空串 PARITY=1 LAYER=code_map PC_LAYER=code_map PC="暂无权限访问该页面" MOBILE="暂无权限访问该页面"
+# parity CASE=40900+中文 PARITY=1 LAYER=human_message PC_LAYER=human_message PC="网点名称已存在" MOBILE="网点名称已存在"
+# parity CASE=40900+ASCII PARITY=1 LAYER=code_map PC_LAYER=code_map PC="数据冲突，请刷新后重试" MOBILE="数据冲突，请刷新后重试"
+# parity CASE=40900+空串 PARITY=1 LAYER=code_map PC_LAYER=code_map PC="数据冲突，请刷新后重试" MOBILE="数据冲突，请刷新后重试"
+# parity CASE=40900+无message PARITY=1 LAYER=code_map PC_LAYER=code_map PC="数据冲突，请刷新后重试" MOBILE="数据冲突，请刷新后重试"
+# parity CASE=40901+中文 PARITY=1 LAYER=human_message PC_LAYER=human_message PC="该用户已有待处理的邀请申请" MOBILE="该用户已有待处理的邀请申请"
+# parity CASE=40901+空白 PARITY=1 LAYER=code_map PC_LAYER=code_map PC="数据冲突，请刷新后重试" MOBILE="数据冲突，请刷新后重试"
+# parity CASE=49999+ASCII PARITY=1 LAYER=fallback PC_LAYER=fallback PC="操作失败，请重试" MOBILE="操作失败，请重试"
+# parity CASE=49999+中文 PARITY=1 LAYER=human_message PC_LAYER=human_message PC="未知冲突" MOBILE="未知冲突"
+R4_API_DOC_42300_ROWS=3
+R4_API_DOC_SECTION=1
+R4_PC_MAP_42300=1
+R4_MOBILE_MAP_42300=1
+R4_PARITY_EXIT=0
+RESULT: PASS

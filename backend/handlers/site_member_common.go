@@ -395,6 +395,13 @@ func addMembersCore(c *gin.Context, db *gorm.DB, site models.Site, tenantID, sit
 			}}
 		}
 
+		// #3233 W1：跨商户身份禁止（唯一谓词）。守卫必须在**任何 IAM 调用之前**：
+		// 命中即 409 + 40904，且不写 site_members、不调 IAM bind/角色模板。
+		// 目标商户 org = 本网点的商户 org（sites.tenant_id = 商户 org）。
+		if fail := rejectCrossMerchantAddMember(c, db, merchantOrgOfSite(site, tenantID), userID); fail != nil {
+			return res, fail
+		}
+
 		// #2114 P1：网点级角色只能直接添加「已是本商户成员」的用户（P2/P3 → 申请）。
 		// 判定以 IAM B 关系 active 为权威（计划 §2.2；本地表仅展示缓存）。
 		// IAM 校验失败 → 显式 500（不静默吞错、不静默回退本地缓存）。

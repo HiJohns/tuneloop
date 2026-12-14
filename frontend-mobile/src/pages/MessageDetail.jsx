@@ -507,6 +507,8 @@ export default function MessageDetail() {
                 const orderId = actionData.order_id || notification.ref_id || ''
                 // #2122：维修服务单补缴 → 支付页按 repair_service 载入（明细=物流费补缴）；
                 // 租赁/订单补缴沿用 payment_shortfall
+                // #3399：支付页 URL 键统一 `id`（= 后端 /pay/calculate 的 id 字段）。
+                // H5 支付页只读 `id`，写 `order_id` 会以空 id 发请求 → 40002「支付数据不存在」。
                 const isRepair = actionData.order_type === 'repair_service' || notification.ref_type === 'repair'
                 if (env.isMiniProgram) {
                   Taro.redirectTo({ url: isRepair
@@ -514,7 +516,7 @@ export default function MessageDetail() {
                     : `/pages-weapp/payment/index?type=payment_shortfall&id=${orderId}` })
                 } else {
                   navigate(isRepair
-                    ? `/payment?type=repair_service&order_id=${orderId}`
+                    ? `/payment?type=repair_service&id=${orderId}`
                     : `/payment?type=payment_shortfall&id=${orderId}`)
                 }
               }}

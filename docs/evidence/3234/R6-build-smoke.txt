@@ -1,0 +1,36 @@
+# build=1.0.108c3c177e68 # commit=108c3c177e68f0896ea3d936913935db2185fa2e # dirty=false
+GENERATED_AT_HEAD=108c3c177e68f0896ea3d936913935db2185fa2e
+R6_BUILD_CMD cd backend && go build ./...
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-699e1801 at_ms=1797260476731 wait_ms=173
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-699e1801 wait_ms=173
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797260488749 hold_ms=12018
+R6_COMPILE_SMOKE_CMD cd backend && go test ./... -run '^$'
+?   	tuneloop-backend/internal/service	[no test files]
+?   	tuneloop-backend/internal/tasks	[no test files]
+ok  	tuneloop-backend/middleware	0.026s [no tests to run]
+ok  	tuneloop-backend/models	0.017s [no tests to run]
+# github.com/mattn/go-sqlite3
+sqlite3-binding.c: In function ‘sqlite3ShadowTableName’:
+sqlite3-binding.c:123133:9: warning: assignment discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+123133 |   zTail = strrchr(zName, '_');
+       |         ^
+ok  	tuneloop-backend/service	0.014s [no tests to run]
+ok  	tuneloop-backend/services	0.024s [no tests to run]
+ok  	tuneloop-backend/services/tencentcloud	0.008s [no tests to run]
+ok  	tuneloop-backend/services/wechatpay	0.009s [no tests to run]
+ok  	tuneloop-backend/testutil	0.020s [no tests to run]
+?   	tuneloop-backend/tools/backfill_transit_site_orgs	[no test files]
+?   	tuneloop-backend/tools/backfill_user_roles	[no test files]
+?   	tuneloop-backend/tools/merge_duplicate_accounts	[no test files]
+?   	tuneloop-backend/tools/oss_smoke	[no test files]
+ZERO_CASE_GUARD: exempt (compile-smoke)
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797260504247 hold_ms=15847
+# ZERO_CASE_GUARD: exempt (compile-smoke: -run '^$' only compiles packages)
+R6_BUILD_EXIT=0
+R6_COMPILE_SMOKE_EXIT=0
+VERIFY_HIT=45
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

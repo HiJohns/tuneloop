@@ -49,7 +49,7 @@ H5 版使用 IAM OAuth 重定向流程：跳转到 IAM 登录页 → 用户输�
 └──────────────────────────────┘
 ```
 
-**开发者模式**（版本号连点 5 次）额外暴露：切换身份、清空 token、查看日志等调试入口。
+**开发者模式**（版本号连点 5 次）额外暴露：切换登录点、清空 token、查看日志等调试入口。
 
 ### 3.1 通道一：微信一键登录（getPhoneNumber）
 
@@ -63,6 +63,10 @@ H5 版使用 IAM OAuth 重定向流程：跳转到 IAM 登录页 → 用户输�
   → 创建匿名用户或绑定已有 openid
   → 签发 JWT（role=GUEST 或 USER if already bound）
 ```
+
+> **客户端契约（#3230）**：IAM 可能返回真实账号令牌（`role=USER`，双身份账号甚至可能是员工上下文），
+> 因此**客户端冷启动只消费 `role=GUEST`**，其余一律丢弃并要求显式登录（不跳登录页、不弹窗）。
+> 员工/顾客身份只能由用户在 `account-select` 显式选择后产生。
 
 ### 3.2 通道二：IAM 账号密码登录（测试/多角色切换）
 
@@ -177,6 +181,11 @@ POST /api/auth/wx-login
   4. 返回 { token, user }
 ```
 
+> **⚠️ 静默通道可能返回 `role=USER` 的令牌（#3230）**：openid 已绑定真实账号时，后端原样返回 IAM 令牌；
+> 对「员工 + 顾客」双身份账号，IAM 的歧义判定（只数非 member relation）可能签出**员工**上下文令牌。
+> 客户端冷启动因此**只接纳 `role=GUEST`**（`frontend-mobile/src/platform/guestSession.js`），
+> 非 GUEST 的令牌丢弃并清 `refresh_token` —— 身份只能由用户在 `account-select` 显式选择产生。
+
 ### 4.3 IAM 中转登录
 
 **POST `/api/auth/login`** — 账号密码登录（tuneloop backend 中转调用 IAM）
@@ -226,7 +235,7 @@ POST /api/auth/wx-login
 ### 5.1 页面：登录页（`pages-weapp/login/`）
 
 - 三按钮：微信一键登录 / 账号密码登录 / 随便看看
-- 版本号连续点击 5 次 → 开发者模式（切换身份、清 token、看日志）
+- 版本号连续点击 5 次 → 开发者模式（切换登录点、清 token、看日志）
 - 纯 inline style（跟随迁移规范）
 - 注册到 `app.config.ts` weappPages
 

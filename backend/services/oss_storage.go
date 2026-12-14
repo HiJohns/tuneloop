@@ -19,11 +19,16 @@ import (
 // and returned via signed URLs.
 
 const (
-	privateKeyPrefix        = "face_captures/"
+	// #3428: 私有前缀扩为集合（face_captures/ 生物特征 + agreements_signed/ 签署件）。
+	faceCaptureKeyPrefix   = "face_captures/"
+	agreementSignedPrefix  = "agreements_signed/"
 	multipartThresholdBytes = 64 << 20 // >= 64MB goes multipart
 	multipartPartSizeBytes  = 8 << 20  // 8MB per part
 	defaultSignedURLTTL     = 900      // seconds (15 min)
 )
+
+// privateKeyPrefixes 是路由到私有桶的 key 前缀集合。
+var privateKeyPrefixes = []string{faceCaptureKeyPrefix, agreementSignedPrefix}
 
 // OSSStorageConfig mirrors docs/topics/media/oss.md §4.
 type OSSStorageConfig struct {
@@ -108,7 +113,15 @@ func NewOSSStorage() (*OSSStorage, error) {
 }
 
 func (s *OSSStorage) isPrivate(key string) bool {
-	return s.privateBucket != nil && strings.HasPrefix(key, privateKeyPrefix)
+	if s.privateBucket == nil {
+		return false
+	}
+	for _, prefix := range privateKeyPrefixes {
+		if strings.HasPrefix(key, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *OSSStorage) target(key string) ossBucket {
@@ -182,8 +195,25 @@ func (s *OSSStorage) uploadMultipart(key string, reader io.Reader, size int64, c
 	return nil
 }
 
+// Read returns the object bytes from the routed bucket (#3428).
+//
+// 私有材料（face_captures/、agreements_signed/）由此回字节给鉴权端点，
+// 不生成签名 URL、不写入响应载荷。
+func (s *OSSStorage) Read(ctx context.Context, key string) ([]byte, error) {
+	body, err := s.target(key).GetObject(key)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", key, err)
+	}
+	defer body.Close()
+	data, err := io.ReadAll(body)
+	if err != nil {
+		return nil, fmt.Errorf("read body %s: %w", key, err)
+	}
+	return data, nil
+}
+
 // GetURL returns a CDN/public URL for business assets and a signed URL for
-// private assets (face_captures).
+// private assets (face_captures, agreements_signed).
 func (s *OSSStorage) GetURL(ctx context.Context, key string) (string, error) {
 	if s.isPrivate(key) {
 		url, err := s.privateBucket.SignURL(key, oss.HTTPGet, s.cfg.SignedURLTTL)

@@ -18,14 +18,14 @@ import (
 	"gorm.io/gorm"
 )
 
-// #1867: deposit-free applications are restricted to verified students /
-// faculty with a credit score above the configured threshold, and require a
-// recommendation letter. Gates apply to both order creation paths.
+// #1867 / #3171: deposit-free eligibility is decided by the identity documents
+// only — ID card front+back, face verification and an approved second
+// certificate. The credit score and the student/teacher identity type no longer
+// take part (#3171); the gates apply to both order creation paths.
 
 func setup1867Fixture(t *testing.T) (*gorm.DB, *UserRentalHandler) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	t.Setenv("DEPOSIT_WAIVER_MIN_CREDIT", "600")
 	db := testfixtures.SetupTestDB(t)
 	return db, NewUserRentalHandler()
 }
@@ -33,17 +33,32 @@ func setup1867Fixture(t *testing.T) (*gorm.DB, *UserRentalHandler) {
 // seed1867User creates a local user resolvable via iam_sub (EnsureLocalUser).
 // otherVerified = users.id_photo_other_verified (#1924/#1925 — second
 // document passed staff review).
+//
+// #3171 D9: the baseline writes id_photo_other as well (dual-document ready).
+// "No second document uploaded" is expressed by seed1867UserNoSecondDoc.
 func seed1867User(t *testing.T, db *gorm.DB, tenantID, orgID, iamSub string, faceVerified bool, idType *string, otherVerified bool, credit int) string {
 	t.Helper()
 	userID := uuid.New().String()
 	front := "/uploads/media/id-front.jpg"
 	back := "/uploads/media/id-back.jpg"
+	other := "/uploads/media/second-doc.jpg"
 	require.NoError(t, db.Create(&models.User{
 		ID: userID, IAMSub: iamSub, TenantID: tenantID, OrgID: orgID,
 		Username: "u-" + iamSub[:8], Status: "active",
 		FaceVerified: faceVerified, IdPhotoFront: &front, IdPhotoBack: &back,
-		IdPhotoOtherType: idType, IdPhotoOtherVerified: otherVerified, CreditScore: credit,
+		IdPhotoOther: &other, IdPhotoOtherType: idType,
+		IdPhotoOtherVerified: otherVerified, CreditScore: credit,
 	}).Error)
+	return userID
+}
+
+// seed1867UserNoSecondDoc is the baseline user with id_photo_other cleared:
+// "second certificate never uploaded" → second_doc_missing (#3171 D9).
+func seed1867UserNoSecondDoc(t *testing.T, db *gorm.DB, tenantID, orgID, iamSub string, faceVerified bool, idType *string, otherVerified bool, credit int) string {
+	t.Helper()
+	userID := seed1867User(t, db, tenantID, orgID, iamSub, faceVerified, idType, otherVerified, credit)
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).
+		Update("id_photo_other", nil).Error)
 	return userID
 }
 
@@ -100,6 +115,8 @@ func post1867JSON(t *testing.T, router *gin.Engine, path string, body interface{
 func strPtr1867(s string) *string { return &s }
 
 // Table-driven coverage of the eligibility rules themselves.
+// #3171: the credit score and the student/teacher type are no longer conditions
+// (flipped assertions below); the identity documents are.
 func TestDepositWaiverEligibilityRules(t *testing.T) {
 	db, _ := setup1867Fixture(t)
 	tenantID, orgID, _ := testfixtures.NewTenantIDs("1867f1a2b3c4")
@@ -109,23 +126,33 @@ func TestDepositWaiverEligibilityRules(t *testing.T) {
 		faceOK        bool
 		idType        *string
 		otherVerified bool
+		noSecondDoc   bool
 		credit        int
 		wantOK        bool
 		wantReason    string
 	}{
-		{"verified student passes", true, strPtr1867("student"), true, 700, true, ""},
-		{"verified teacher passes", true, strPtr1867("teacher"), true, 600, true, ""},
-		{"unverified rejected", false, strPtr1867("student"), true, 700, false, "face_not_verified"},
-		{"work identity rejected", true, strPtr1867("work"), true, 700, false, "identity_not_student_or_teacher"},
-		{"nil identity rejected", true, nil, true, 700, false, "identity_not_student_or_teacher"},
-		{"low credit rejected", true, strPtr1867("student"), true, 500, false, "credit_below_threshold"},
-		{"unverified second doc rejected", true, strPtr1867("student"), false, 700, false, "second_doc_not_verified"},
-		{"unverified second doc teacher rejected", true, strPtr1867("teacher"), false, 700, false, "second_doc_not_verified"},
+		{"dual document baseline passes", true, strPtr1867("student"), true, false, 700, true, ""},
+		{"verified teacher passes", true, strPtr1867("teacher"), true, false, 600, true, ""},
+		// #3162 翻转：类型不再参与资格，work/nil 与 student/teacher 等价。
+		{"work identity now passes", true, strPtr1867("work"), true, false, 700, true, ""},
+		{"nil identity now passes", true, nil, true, false, 700, true, ""},
+		{"unverified rejected", false, strPtr1867("student"), true, false, 700, false, "face_not_verified"},
+		// #3171 翻转：信用分不再是条件（旧断言 credit_below_threshold）。
+		{"low credit 599 now passes", true, strPtr1867("student"), true, false, 599, true, ""},
+		{"unverified second doc rejected", true, strPtr1867("student"), false, false, 700, false, "second_doc_not_verified"},
+		{"unverified second doc teacher rejected", true, strPtr1867("teacher"), false, false, 700, false, "second_doc_not_verified"},
+		// #3171 新增：第二证件未上传 ≠ 未审核。
+		{"missing second doc rejected", true, strPtr1867("student"), false, true, 700, false, "second_doc_missing"},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			userID := seed1867User(t, db, tenantID, orgID, uuid.New().String(), tc.faceOK, tc.idType, tc.otherVerified, tc.credit)
+			var userID string
+			if tc.noSecondDoc {
+				userID = seed1867UserNoSecondDoc(t, db, tenantID, orgID, uuid.New().String(), tc.faceOK, tc.idType, tc.otherVerified, tc.credit)
+			} else {
+				userID = seed1867User(t, db, tenantID, orgID, uuid.New().String(), tc.faceOK, tc.idType, tc.otherVerified, tc.credit)
+			}
 			got := EvaluateDepositWaiverEligibility(db, userID)
 			assert.Equal(t, tc.wantOK, got.Eligible)
 			if tc.wantReason == "" {
@@ -133,7 +160,8 @@ func TestDepositWaiverEligibilityRules(t *testing.T) {
 			} else {
 				assert.Contains(t, got.Reasons, tc.wantReason)
 			}
-			assert.Equal(t, 600, got.MinCreditScore)
+			// 信用分不再是判据，也不再下发。
+			assert.NotContains(t, got.Reasons, "credit_below_threshold")
 		})
 	}
 }
@@ -161,8 +189,11 @@ func TestDepositWaiverEligibilityEndpoint(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Equal(t, 20000, resp.Code)
-	assert.False(t, resp.Data.Eligible)
-	assert.Contains(t, resp.Data.Reasons, "identity_not_student_or_teacher")
+	// #3162 翻转：`work` 类型不再被拒绝，且 reason 集合不再含旧维度。
+	assert.True(t, resp.Data.Eligible)
+	assert.NotContains(t, resp.Data.Reasons, "identity_not_student_or_teacher")
+	// #3171 翻转：信用分不再是条件。
+	assert.NotContains(t, resp.Data.Reasons, "credit_below_threshold")
 
 	// Guest (no user id in context) → 401/40001
 	guestRouter := newCustomerOrderRouter(NewUserRentalHandler(), "")
@@ -172,8 +203,9 @@ func TestDepositWaiverEligibilityEndpoint(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, w2.Code)
 }
 
-// CreateOrder gate: ineligible → 40301, missing letter → 40002, valid passes
-// and persists letter + zeroed deposit + guarantor links.
+// CreateOrder gate: ineligible → 40301, invalid guarantors → 40002, valid passes
+// and persists a zeroed deposit + guarantor links.
+// #3162: the recommendation letter is retired — it is neither required nor persisted.
 func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 	db, handler := setup1867Fixture(t)
 	tenantID, orgID, _ := testfixtures.NewTenantIDs("1867b3c4d5e6")
@@ -181,7 +213,8 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 
 	instID := seed1867Instrument(t, db, tenantID, orgID)
 
-	// 3a: explicit reduced; new orders use payscore, invalid guarantors → 40002.
+	// 3a: explicit reduced; `work` type is eligible since #3162, so the reject
+	// now comes from invalid (not owned) guarantors → 40002.
 	seed1867User(t, db, tenantID, orgID, iamSub, true, strPtr1867("work"), true, 700)
 	router := newCustomerOrderRouter(handler, iamSub)
 	httpCode, bizCode, _ := post1867JSON(t, router, "/api/user/orders", map[string]interface{}{
@@ -192,8 +225,8 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, httpCode)
 	assert.Equal(t, 40002, bizCode)
 
-	// 3b: payscore does not require the internal eligibility/letter, but
-	// invalid (not owned) guarantors still reject with 40002.
+	// 3b: payscore does not require the internal eligibility, but invalid
+	// (not owned) guarantors still reject with 40002; no letter is needed (#3162).
 	db.Exec(`DELETE FROM users WHERE iam_sub = ?`, iamSub)
 	seed1867User(t, db, tenantID, orgID, iamSub, true, strPtr1867("student"), true, 700)
 	httpCode, bizCode, _ = post1867JSON(t, router, "/api/user/orders", map[string]interface{}{
@@ -204,7 +237,8 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, httpCode)
 	assert.Equal(t, 40002, bizCode)
 
-	// 3c: fully eligible → 201/20000, order persisted with letter + zero deposit
+	// 3c: fully eligible → 201/20000, order persisted with zeroed deposit and
+	// guarantor links; the letter field is accepted but not persisted (#3162).
 	g1, g2 := uuid.New().String(), uuid.New().String()
 	sub2 := uuid.New().String()
 	userID := seed1867User(t, db, tenantID, orgID, sub2, true, strPtr1867("student"), true, 700)
@@ -225,7 +259,7 @@ func TestCreateOrder_DepositWaiverGate(t *testing.T) {
 	require.NoError(t, db.Where("id = ?", orderID).First(&order).Error)
 	assert.False(t, order.DepositWaived)
 	assert.Equal(t, models.DepositTierReduced, order.DepositTier)
-	assert.Equal(t, "/uploads/letter-happy.jpg", order.RecommendationLetter)
+	assert.Equal(t, "", order.RecommendationLetter, "#3162: 推荐信不再落库")
 	assert.Equal(t, models.FromYuan(200), order.Deposit, "deposit must use the instrument reduced tier")
 
 	var linkCount int64
@@ -240,7 +274,8 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 
 	instID := seed1867Instrument(t, db, tenantID, orgID)
 
-	// 4a: ineligible → 403/40301
+	// 4a: #3171 翻转 —— `other` 类型 + 第二证件已审核 = 资格通过，拒绝改由
+	// 非法（非本人）担保人承担 → 40002。
 	iamSub := uuid.New().String()
 	seed1867User(t, db, tenantID, orgID, iamSub, true, strPtr1867("other"), true, 900)
 	router := newCustomerOrderRouter(handler, iamSub)
@@ -252,10 +287,25 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 		"guarantor_ids":         []string{uuid.New().String(), uuid.New().String()},
 		"recommendation_letter": "/uploads/letter.jpg",
 	})
+	assert.Equal(t, http.StatusBadRequest, httpCode)
+	assert.Equal(t, 40002, bizCode)
+
+	// 4a': ineligible (second doc uploaded but not verified) → 403/40301
+	subUnverified := uuid.New().String()
+	seed1867User(t, db, tenantID, orgID, subUnverified, true, strPtr1867("other"), false, 900)
+	routerUnverified := newCustomerOrderRouter(handler, subUnverified)
+	httpCode, bizCode, _ = post1867JSON(t, routerUnverified, "/api/user/orders/batch", map[string]interface{}{
+		"items": []map[string]interface{}{
+			{"instrument_id": instID, "start_date": "2026-09-15", "end_date": "2026-09-20"},
+		},
+		"deposit_tier":          "reduced",
+		"guarantor_ids":         []string{uuid.New().String(), uuid.New().String()},
+		"recommendation_letter": "/uploads/letter-4ap.jpg",
+	})
 	assert.Equal(t, http.StatusForbidden, httpCode)
 	assert.Equal(t, 40301, bizCode)
 
-	// 4b: eligible → order persisted with letter and zeroed deposit
+	// 4b: eligible → order persisted with zeroed deposit (letter not stored, #3162)
 	sub := uuid.New().String()
 	userID := seed1867User(t, db, tenantID, orgID, sub, true, strPtr1867("teacher"), true, 700)
 	g1, g2 := uuid.New().String(), uuid.New().String()
@@ -277,6 +327,6 @@ func TestBatchCreateOrder_DepositWaiverGate(t *testing.T) {
 	require.NoError(t, db.Where("user_id = ? AND instrument_id = ?", userID, instID).First(&order).Error)
 	assert.False(t, order.DepositWaived)
 	assert.Equal(t, models.DepositTierReduced, order.DepositTier)
-	assert.Equal(t, "/uploads/letter-batch.jpg", order.RecommendationLetter)
+	assert.Equal(t, "", order.RecommendationLetter, "#3162: 推荐信不再落库")
 	assert.Equal(t, models.FromYuan(200), order.Deposit)
 }

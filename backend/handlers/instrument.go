@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -516,6 +517,52 @@ func CreateInstrument(c *gin.Context) {
 	})
 }
 
+// write-scope sentinel outcomes for by-ID instrument writes (#3241).
+const (
+	writeScopeOK = iota
+	writeScopeNotFound
+	writeScopeForbidden
+)
+
+// loadInstrumentForWrite is the single by-ID authorization gate for
+// `PUT/DELETE /api/instruments/:id` and `DELETE /api/instruments/batch` (#3241).
+//
+// It reuses the list visibility predicate (resolveInstrumentScope) so the write
+// path cannot drift from the read path:
+//   - the row is loaded with `id + tenant_id` AND the operator's visible set;
+//   - a miss inside the tenant (row exists, operator cannot see it) is 403;
+//   - a miss outside the tenant stays 404 so other tenants' existence never leaks.
+//
+// A staff identity whose scope cannot be resolved (Deny) fails closed without an
+// existence probe.
+func loadInstrumentForWrite(db *gorm.DB, ctx context.Context, tenantID, id string) (*models.Instrument, int) {
+	if tenantID == "" || id == "" {
+		return nil, writeScopeNotFound
+	}
+
+	scope := resolveInstrumentScope(db, ctx)
+	if scope.Deny {
+		// A staff identity whose visible set cannot be resolved must not write:
+		// the read path's fail-open behaviour would otherwise let an anomaly
+		// token through (#3241 D4/R5).
+		return nil, writeScopeForbidden
+	}
+
+	var instrument models.Instrument
+	query := db.Where("id = ? AND tenant_id = ?", id, tenantID)
+	if err := scope.apply(query).First(&instrument).Error; err == nil {
+		return &instrument, writeScopeOK
+	}
+
+	// Existence is probed inside the tenant only: a same-tenant row the operator
+	// cannot see is a permission failure, anything else stays "not found".
+	var exists int64
+	if err := db.Model(&models.Instrument{}).Where("id = ? AND tenant_id = ?", id, tenantID).Count(&exists).Error; err == nil && exists > 0 {
+		return nil, writeScopeForbidden
+	}
+	return nil, writeScopeNotFound
+}
+
 // PUT /api/instruments/:id - Update instrument
 func UpdateInstrument(c *gin.Context) {
 	ctx := c.Request.Context()
@@ -532,14 +579,22 @@ func UpdateInstrument(c *gin.Context) {
 		return
 	}
 
-	var instrument models.Instrument
-	if err := db.Where("id = ? AND tenant_id = ?", instrumentID, tenantID).First(&instrument).Error; err != nil {
+	loaded, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeNotFound:
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    40401,
 			"message": "instrument not found",
 		})
 		return
+	case writeScopeForbidden:
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    40300,
+			"message": "无权操作该乐器：超出当前账号的数据范围",
+		})
+		return
 	}
+	instrument := *loaded
 
 	oldInstrument := instrument
 
@@ -1158,9 +1213,14 @@ func GetInstrumentLevels(c *gin.Context) {
 // deleteInstrumentWithChecks validates deletion eligibility and performs delete.
 // Returns a machine-readable reason code if deletion is blocked, empty string on success.
 // Used by both single and batch delete to avoid logic duplication (#1798).
-func deleteInstrumentWithChecks(db *gorm.DB, tenantID, instrumentID string) (reason string) {
-	var instrument models.Instrument
-	if err := db.Where("id = ? AND tenant_id = ?", instrumentID, tenantID).First(&instrument).Error; err != nil {
+// #3241: the load is gated by loadInstrumentForWrite so a site/merchant operator
+// can only delete instruments inside their visible set ("access denied").
+func deleteInstrumentWithChecks(db *gorm.DB, ctx context.Context, tenantID, instrumentID string) (reason string) {
+	instrument, scopeStatus := loadInstrumentForWrite(db, ctx, tenantID, instrumentID)
+	switch scopeStatus {
+	case writeScopeForbidden:
+		return "access denied"
+	case writeScopeNotFound:
 		return "instrument not found"
 	}
 
@@ -1174,7 +1234,7 @@ func deleteInstrumentWithChecks(db *gorm.DB, tenantID, instrumentID string) (rea
 		return "instrument has linked orders"
 	}
 
-	if err := db.Delete(&instrument).Error; err != nil {
+	if err := db.Delete(instrument).Error; err != nil {
 		return "delete instrument failed"
 	}
 	return ""
@@ -1187,9 +1247,11 @@ func DeleteInstrument(c *gin.Context) {
 	tenantID := middleware.GetTenantID(ctx)
 	instrumentID := c.Param("id")
 
-	reason := deleteInstrumentWithChecks(db, tenantID, instrumentID)
+	reason := deleteInstrumentWithChecks(db, ctx, tenantID, instrumentID)
 	if reason != "" {
 		switch reason {
+		case "access denied":
+			c.JSON(http.StatusForbidden, gin.H{"code": 40300, "message": "无权操作该乐器：超出当前账号的数据范围"})
 		case "instrument not found":
 			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": reason})
 		case "instrument in use":
@@ -1227,7 +1289,7 @@ func BatchDeleteInstruments(c *gin.Context) {
 	var deleted []string
 	var failed []map[string]string
 	for _, id := range req.IDs {
-		reason := deleteInstrumentWithChecks(db, tenantID, id)
+		reason := deleteInstrumentWithChecks(db, ctx, tenantID, id)
 		if reason == "" {
 			deleted = append(deleted, id)
 		} else {

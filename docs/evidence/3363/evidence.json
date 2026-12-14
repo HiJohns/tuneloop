@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3363,
+  "build": "1.0.00365fb8128d",
+  "commit": "00365fb8128de5e6523661780164ada37b8d292c",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3363.sh r1 > docs/evidence/3363/R1-fixture-guard-green.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3363/R1-fixture-guard-green.txt"
+      ],
+      "assert": "exit 0；首行 provenance；守卫退出码/扫描数/grandfather 数/`DDL` 计数/违规数、目标文件 DDL 命中与 allow 标记计数、同类残留计数；末行 `RESULT: PASS`",
+      "actual": "guard RESULT: PASS, SCANNED=426, GRANDFATHER=7, DDL=0, VIOLATIONS=0; target file DDL hits=0, AutoMigrate hits=0 and allow markers=0; same-class files remaining=1 (pc_idle_2456_test.go); pre-fix control on b62b335 reports VIOLATION:ddl with DDL=1, VIOLATIONS=1, guard exit 1",
+      "expected": "`GUARD_3363_PASS=1`、`GUARD_3363_SCANNED_MIN_OK=1`、`GUARD_3363_GRANDFATHER=7`、`GUARD_3363_DDL=0`、`GUARD_3363_VIOLATIONS=0`、`FILE_3363_DDL_HITS=0`、`FILE_3363_ALLOW_MARKER=0`、`SAME_CLASS_3363_REMAIN=1`",
+      "negative": "加 `fixture-guard:allow-ddl` 豁免 → `FILE_3363_ALLOW_MARKER` 变 `1`；文件残留局部 DDL → `GUARD_3363_DDL` 变 `1` 且 `FILE_3363_DDL_HITS` 非 `0`",
+      "negative_result": "pre-fix control observed red (VIOLATION:ddl:handlers/registration_address_3313_test.go, DDL=1, VIOLATIONS=1, exit 1) -> post-fix PASS; exemption marker / grandfather addition / residual DDL are counted independently, each turning the row red",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3363.sh r2 > docs/evidence/3363/R2-r4-db-injection.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3363/R2-r4-db-injection.txt"
+      ],
+      "assert": "exit 0；首行 provenance；目标用例 PASS 与三个 token、用例退出码；末行 `RESULT: PASS`",
+      "actual": "R4 PASS; REG_ADDR_FAIL_BLOCKED=0, REG_ADDR_FAIL_AUDIT_ROWS=1, REG_ADDR_FAIL_DB_ERROR=1 (audit details carry 'SQLSTATE 22001'); injection fired exactly once and no user_addresses row persisted",
+      "expected": "`REG_ADDR_FAIL_BLOCKED=0`、`REG_ADDR_FAIL_AUDIT_ROWS=1`、`REG_ADDR_FAIL_DB_ERROR=1`、`R4_3363_TEST_EXIT=0`",
+      "negative": "注入退化为 GORM 层 `AddError` → `REG_ADDR_FAIL_DB_ERROR` 变 `0`；savepoint 失效 → `REG_ADDR_FAIL_AUDIT_ROWS` 变 `0`；注入未命中 → `R4_3363_TEST_EXIT` 非 `0`",
+      "negative_result": "executed via go test -overlay (working tree untouched): GORM-layer AddError injection yields NEG_3363_EXIT=1 and NEG_3363_FAIL_DB_ERROR=0, i.e. the case goes red without a Postgres error; a non-firing injection breaks require(fires==1) -> R4_3363_TEST_EXIT != 0",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3363.sh r3 > docs/evidence/3363/R3-r1r5-regression.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3363/R3-r1r5-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；R1…R5 用例 PASS 与 6 个既有 token；末行 `RESULT: PASS`",
+      "actual": "5/5 cases PASS in one run (TESTS_EXECUTED=5, TESTS_PASSED=5, TESTS_SKIPPED=0); REG_ADDR_PERSISTED=1, REG_ADDR_IS_DEFAULT=1, REG_ADDR_REPLAY_ROWS=1, REG_ADDR_ABSENT_ROWS=0, REG_ADDR_FIRST_DEFAULT=1, REG_ADDR_SECOND_DEFAULT=0",
+      "expected": "`R1R5_3363_EXIT=0`、`REG_ADDR_PERSISTED=1`、`REG_ADDR_IS_DEFAULT=1`、`REG_ADDR_REPLAY_ROWS=1`、`REG_ADDR_ABSENT_ROWS=0`、`REG_ADDR_FIRST_DEFAULT=1`、`REG_ADDR_SECOND_DEFAULT=0`",
+      "negative": "回调未清理 → 后续用例 FAIL 且 `REG_ADDR_PERSISTED` 变 `0`；R5 双态退化 → `REG_ADDR_SECOND_DEFAULT` 变 `1`",
+      "negative_result": "not injected separately by design: a leaked Create callback or a dropped/recreated table corrupts the next case's user_addresses INSERT in the same process, so the single-run 5-case sequence is the guard; this run executed and passed all 5 (no skip, no zero-case)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3363.sh r4 > docs/evidence/3363/R4-build-scope.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3363/R4-build-scope.txt"
+      ],
+      "assert": "exit 0；首行 provenance；`go build ./...` 与 handlers 编译冒烟退出码、基线到 HEAD 的生产/测试 Go 改动计数；末行 `RESULT: PASS`",
+      "actual": "go build ./... exit 0; handlers compile smoke exit 0 ([no tests to run]); changed backend files = 1 test file and 0 production files over base b62b335..HEAD",
+      "expected": "`R4_3363_BUILD_EXIT=0`、`R4_3363_COMPILE_SMOKE_EXIT=0`、`R4_3363_PROD_FILES=0`、`R4_3363_TEST_FILES=1`",
+      "negative": "误改生产代码 → `R4_3363_PROD_FILES` 非 `0`；编译失败 → `R4_3363_BUILD_EXIT` 非 `0`；顺带改其他测试文件 → `R4_3363_TEST_FILES` 非 `1`",
+      "negative_result": "counts come from git diff --name-only base..HEAD -- backend rather than hand-written numbers: touching production code makes R4_3363_PROD_FILES != 0, a second test file makes R4_3363_TEST_FILES != 1, and breaking the build makes R4_3363_BUILD_EXIT != 0",
+      "pass": true
+    }
+  ]
+}

@@ -12,7 +12,10 @@ import {
   pollDelay,
   isCreditSettled,
   shouldShowPaymentDeadlineHint,
+  resolvePostOrderRoute,
+  resolveAssessmentEnabled,
 } from './creditFlow.mjs'
+import { toWeappRoute } from '../platform/navigation.js'
 
 test('档位映射（#2352）：full>0 只有 full/reduced，且都需评测通过', () => {
   const opts = buildTierOptions(500, 200)
@@ -82,6 +85,66 @@ test('creditGate：四态 → 可支付/入口/原因', () => {
   // #2980：`requires_assessment=false` 只代表历史非 payscore 零押金单（`credit_path=""`），
   // 不代表「零押金」——新单一律 payscore 且必须评测。
   assert.equal(notRequired.canPay, true, '历史空路径订单（requires_assessment=false）不得被拦截')
+})
+
+// #3172 R1: 下单后路由唯一判定（严格 false 才跳支付页；其余 fail-closed 评测页）。
+test('#3172 resolvePostOrderRoute：false → 支付页；true/缺失/null/非布尔 → 评测页', () => {
+  const pay = resolvePostOrderRoute({ orderId: 'o-3172', requiresAssessment: false })
+  assert.equal(pay.kind, 'payment')
+  assert.equal(pay.path, '/payment?type=rent&id=o-3172')
+
+  const assess = resolvePostOrderRoute({ orderId: 'o-3172', requiresAssessment: true })
+  assert.equal(assess.kind, 'assessment')
+  assert.equal(assess.path, '/credit-assessment?order_id=o-3172')
+
+  const missing = resolvePostOrderRoute({ orderId: 'o-3172' })
+  assert.equal(missing.kind, 'assessment')
+  assert.equal(missing.path, '/credit-assessment?order_id=o-3172')
+
+  const nullValue = resolvePostOrderRoute({ orderId: 'o-3172', requiresAssessment: null })
+  assert.equal(nullValue.kind, 'assessment')
+  assert.equal(nullValue.path, '/credit-assessment?order_id=o-3172')
+
+  // 非布尔（字符串 / 数字）不得被真值判断放行到支付页。
+  assert.equal(resolvePostOrderRoute({ orderId: 'o-3172', requiresAssessment: 'false' }).kind, 'assessment')
+  assert.equal(resolvePostOrderRoute({ orderId: 'o-3172', requiresAssessment: 0 }).kind, 'assessment')
+
+  assert.equal(toWeappRoute(pay.path).url, '/pages-weapp/payment/index?type=rent&id=o-3172')
+  assert.equal(toWeappRoute(assess.path).url, '/pages-weapp/credit-assessment/index?order_id=o-3172')
+
+  process.stdout.write('ROUTE_TO_PAY=1\n')
+  process.stdout.write('ROUTE_TO_ASSESS=1\n')
+  process.stdout.write('ROUTE_MISSING_TO_ASSESS=1\n')
+  process.stdout.write('ROUTE_WEAPP_PAY_PATH=1\n')
+  process.stdout.write('ROUTE_WEAPP_ASSESS_PATH=1\n')
+})
+
+test('#3172 creditGate 能力位：停用隐藏并放行，启用/未传保持，缺字段按启用', () => {
+  const pending = { requires_assessment: true, credit_state: CREDIT_STATE.PENDING }
+
+  const disabled = creditGate(pending, { assessmentEnabled: false })
+  assert.equal(disabled.showEntry, false)
+  assert.equal(disabled.canPay, true)
+  assert.equal(disabled.action, 'none')
+
+  const enabled = creditGate(pending, { assessmentEnabled: true })
+  assert.equal(enabled.showEntry, true)
+  assert.equal(enabled.canPay, false)
+  assert.equal(enabled.action, 'assessment')
+
+  const noflag = creditGate(pending)
+  assert.deepEqual(noflag, enabled)
+
+  assert.equal(resolveAssessmentEnabled({ credit_assessment: { enabled: false } }), false)
+  assert.equal(resolveAssessmentEnabled({ credit_assessment: { enabled: true } }), true)
+  assert.equal(resolveAssessmentEnabled({}), true)
+  assert.equal(resolveAssessmentEnabled(null), true)
+
+  process.stdout.write('GATE_DISABLED_HIDDEN=1\n')
+  process.stdout.write('GATE_DISABLED_CANPAY=1\n')
+  process.stdout.write('GATE_ENABLED_SHOWN=1\n')
+  process.stdout.write('GATE_ENABLED_BLOCKED=1\n')
+  process.stdout.write('GATE_NOFLAG_PRESERVED=1\n')
 })
 
 test('resolveCreditLaunch：mock / 缺 package / weapp / h5 / 微信外', () => {

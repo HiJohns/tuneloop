@@ -100,8 +100,12 @@ func setupBindFixture2878(t *testing.T) *bindFixture2878 {
 	f.instrument = uuid.NewString()
 	siteUUID, err := uuid.Parse(f.siteID)
 	require.NoError(t, err)
+	// #3241 D6/D9: by-ID writes are gated by the instrument visibility predicate,
+	// so the fixture row must carry the same org/site columns production writes
+	// (CreateInstrument derives them from the request site). Assertions unchanged.
 	require.NoError(t, db.Create(&models.Instrument{
-		ID: f.instrument, TenantID: f.tenantID, SN: "SN2878" + uuid.NewString()[:6],
+		ID: f.instrument, TenantID: f.tenantID, OrgID: &f.orgID, SiteID: &siteUUID,
+		SN:            "SN2878" + uuid.NewString()[:6],
 		CurrentSiteID: &siteUUID, StockStatus: "in_stock", RepairStatus: "repair_in_progress",
 	}).Error)
 

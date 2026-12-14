@@ -1,0 +1,13 @@
+scripts/verify-3359.sh
+scripts/verify-3433.sh
+docs/evidence/3433/plan.md
+docs/evidence/3433/R1-script-static.txt
+docs/evidence/3433/R2-rerun-3359-r1.txt
+docs/evidence/3433/R3-rerun-3359-r2-weapp.txt
+docs/evidence/3433/R4-rerun-3359-r3-docs.txt
+docs/evidence/3433/R5-rerun-3359-r4-cart.txt
+docs/evidence/3433/R6-negative-legacy.txt
+docs/evidence/3433/evidence.json
+docs/evidence/3433/work-summary.md
+docs/evidence/3433/changed-files.txt
+docs/evidence/3433/pre-ready-3433.json

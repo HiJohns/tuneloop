@@ -435,6 +435,13 @@ func (h *MerchantMemberHandler) AddMember(c *gin.Context) {
 			continue
 		}
 
+		// #3233 W2：跨商户身份禁止（唯一谓词）。同一账号不得在两个商户各持
+		// active 身份；守卫放在绑定与任何 IAM 调用之前，命中即 409 + 40904。
+		// 目标商户 org = merchants.org_id（= merchant_members.tenant_id）。
+		if rejectCrossMerchantIdentity(c, db, merchant.OrgID, userID) {
+			return
+		}
+
 		// #2428 D3：跨租户禁止 direct bind；只能走加入邀请。
 		// #3136 RC1：可信归属 = {JWT tenant, merchants.tenant_id, merchants.org_id}，
 		// 否则新商户（org_id != tenant_id）会把同一请求刚建出来的自家人判成跨商户。
@@ -765,6 +772,21 @@ func (h *MerchantMemberHandler) RemoveMember(c *gin.Context) {
 		}
 	}
 
+	// #3275 D-2：**先回收维修师能力、后解绑**。
+	// 顺序理由：IAM 逐码移除要求目标在该 org 仍有 active 关系（beaconiam
+	// permission_handler 先按 is_active=true 找关系），反过来会被 404 掩盖成「无能力」。
+	// 回收失败 → 500 且未解绑、未删成员行（fail-closed，禁止「本地已移除、IAM 仍有能力」）。
+	if _, err := revokeTechnicianCapability(c.Request.Context(), db, technicianRevoke{
+		TenantID: anchor,
+		UserID:   userID,
+		Source:   techRevokeSourceMemberRemove,
+	}); err != nil {
+		log.Printf("[MerchantMemberRemove] revoke technician capability failed merchant=%s user=%s: %v",
+			merchant.ID, userID, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "解除维修师能力失败，请稍后重试"})
+		return
+	}
+
 	// #2114：解绑商户关系用 merchant.OrgID（≠ tenant_id，实测二者不同），
 	// 传 IAM sub（非本地 id），失败显式返回（不静默）。绑定侧同样用 merchant.OrgID。
 	iamClient := services.NewIAMClient()
@@ -1000,6 +1022,17 @@ func transferMerchantOwnership(c *gin.Context, db *gorm.DB, merchant models.Merc
 			Status:  http.StatusInternalServerError,
 			Code:    50000,
 			Message: "查询目标成员失败，请稍后重试",
+		}
+	}
+
+	// #3255 D3：`owner ⇒ admin` 不变量。OWNER 在 IAM 权限位上包含 ADMIN，
+	// 因此被提升为 OWNER 的目标必须**已经**是商户管理员；否则拒绝且不调 IAM
+	// （0 次 IAM 调用、本地 admin_uid 不变），避免把 merchant_staff 直接升格为 OWNER。
+	if !merchantMemberIsAdmin(target) {
+		return previousOwnerID, &ownershipTransferError{
+			Status:  http.StatusBadRequest,
+			Code:    40002,
+			Message: merchantTransferTargetNotAdminMessage,
 		}
 	}
 

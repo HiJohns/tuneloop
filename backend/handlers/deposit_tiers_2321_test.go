@@ -87,7 +87,8 @@ func TestDepositTiers_2321_Single(t *testing.T) {
 		assert.Equal(t, models.FromYuan(200), order.Deposit)
 		require.NotNil(t, order.DepositReduced)
 		assert.Equal(t, models.FromYuan(200), *order.DepositReduced)
-		assert.Equal(t, "/uploads/l.jpg", order.RecommendationLetter)
+		// #3162: 推荐信已退役 —— 旧客户端仍传参（接受并忽略），但不再落库。
+		assert.Empty(t, order.RecommendationLetter, "#3162: 推荐信不再落库")
 		assert.False(t, order.DepositWaived)
 		var links int64
 		db.Model(&models.OrderGuarantor{}).Where("order_id = ?", order.ID).Count(&links)
@@ -109,17 +110,40 @@ func TestDepositTiers_2321_Single(t *testing.T) {
 		assert.EqualValues(t, 2, links)
 	})
 
-	t.Run("zero deposit instrument ignores requirements", func(t *testing.T) {
+	// #3171 翻转：零押档不再「忽略」要求 —— 子测试改名为「需要免押资格」，
+	// 合格用户仍 201/tier=zero/deposit=0，新增反例见下一个子测试。
+	t.Run("zero deposit instrument requires waiver eligibility", func(t *testing.T) {
 		instID := seedTierInstrument(t, db, tenantID, orgID, 0, nil)
 		data := createTierOrder(t, router, map[string]interface{}{
 			"instrument_id": instID, "start_date": "2026-09-15", "end_date": "2026-09-20",
 			"deposit_tier": "reduced",
 		})
+		emit3171(t, "TIER2321_ZERO_ELIGIBLE_HTTP", http.StatusCreated)
 		var order models.Order
 		require.NoError(t, db.Where("id = ?", data["order_id"]).First(&order).Error)
 		assert.Equal(t, models.DepositTierZero, order.DepositTier)
 		assert.Equal(t, models.Cents(0), order.Deposit)
 		assert.Empty(t, order.RecommendationLetter)
+		emit3171(t, "TIER2321_ZERO_ELIGIBLE_TIER_IS_ZERO", boolInt3171(order.DepositTier == models.DepositTierZero))
+		emit3171(t, "TIER2321_ZERO_ELIGIBLE_DEPOSIT_YUAN", int(order.Deposit.ToYuan()))
+	})
+
+	// #3171 反例：第二证件已上传但未审核 → 零押档 403/40301 且零落库。
+	t.Run("zero deposit instrument blocks unverified second doc", func(t *testing.T) {
+		instID := seedTierInstrument(t, db, tenantID, orgID, 0, nil)
+		blockedSub := uuid.New().String()
+		blockedUser := seed1867User(t, db, tenantID, orgID, blockedSub, true, strPtr1867("student"), false, 700)
+		blockedRouter := newCustomerOrderRouter(handler, blockedSub)
+		httpCode, bizCode, _ := post1867JSON(t, blockedRouter, "/api/user/orders", map[string]interface{}{
+			"instrument_id": instID, "start_date": "2026-09-15", "end_date": "2026-09-20",
+		})
+		assert.Equal(t, http.StatusForbidden, httpCode)
+		assert.Equal(t, 40301, bizCode)
+		var rows int64
+		db.Model(&models.Order{}).Where("user_id = ?", blockedUser).Count(&rows)
+		assert.EqualValues(t, 0, rows)
+		emit3171(t, "TIER2321_ZERO_UNVERIFIED_CODE", bizCode)
+		emit3171(t, "TIER2321_ZERO_UNVERIFIED_ORDERS", int(rows))
 	})
 
 	t.Run("no reduced config rejects reduced tier", func(t *testing.T) {
@@ -165,6 +189,7 @@ func TestDepositTiers_2321_BatchMixed(t *testing.T) {
 	httpCode, bizCode, _ := post1867JSON(t, router, "/api/user/orders/batch", body)
 	require.Equal(t, http.StatusCreated, httpCode)
 	require.Equal(t, 20000, bizCode)
+	emit3171(t, "TIER2321_BATCH_MIXED_HTTP", httpCode)
 
 	var reducedOrder, zeroOrder models.Order
 	require.NoError(t, db.Where("user_id = ? AND instrument_id = ?", userID, reducedInst).First(&reducedOrder).Error)
@@ -173,7 +198,7 @@ func TestDepositTiers_2321_BatchMixed(t *testing.T) {
 	assert.Equal(t, models.FromYuan(200), reducedOrder.Deposit)
 	assert.Equal(t, models.DepositTierZero, zeroOrder.DepositTier)
 	assert.Equal(t, models.Cents(0), zeroOrder.Deposit)
-	assert.Equal(t, "/uploads/batch.jpg", reducedOrder.RecommendationLetter)
+	assert.Empty(t, reducedOrder.RecommendationLetter, "#3162: 推荐信不再落库")
 	assert.Empty(t, zeroOrder.RecommendationLetter)
 }
 
@@ -235,7 +260,8 @@ func TestDepositTiers_2321_OrderDetailExposesReducedFields(t *testing.T) {
 	require.Equal(t, 20000, resp.Code)
 	assert.Equal(t, models.DepositTierReduced, resp.Data["deposit_tier"])
 	assert.Equal(t, float64(20000), resp.Data["deposit_reduced"]) // cents
-	assert.Equal(t, "/uploads/detail.jpg", resp.Data["recommendation_letter"])
+	// #3162: 推荐信已退役 —— 详情接口回显历史列，新单恒为空。
+	assert.Equal(t, "", resp.Data["recommendation_letter"], "#3162: 推荐信不再落库")
 	guarantorsData, ok := resp.Data["guarantors"].([]interface{})
 	require.True(t, ok)
 	assert.Len(t, guarantorsData, 2)

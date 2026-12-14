@@ -1,0 +1,23 @@
+# build=1.0.29c6db084291 # commit=29c6db0842918ee0f076610724956c31ea1d4b3d # dirty=false
+fix_commit=29c6db0842918ee0f076610724956c31ea1d4b3d
+node=v22.23.5
+    Why you should do it regularly: https://github.com/browserslist/update-db#readme
+  [2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G
+  ✔ Webpack
+    Compiled successfully in 1.18m
+  
+  Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+    npx update-browserslist-db@latest
+    Why you should do it regularly: https://github.com/browserslist/update-db#readme
+  Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+    npx update-browserslist-db@latest
+    Why you should do it regularly: https://github.com/browserslist/update-db#readme
+  [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797152251899 hold_ms=81649
+R7_WEAPP_BUILD_EXIT=0
+R7_WEAPP_APP_BUNDLE=1
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

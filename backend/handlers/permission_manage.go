@@ -345,8 +345,11 @@ func parsePQArray(s string) []string {
 
 // toIAMRole maps a tuneloop role/role-template code to the IAM organization
 // relation role. Thin wrapper over services.ToIAMRole so the mapping lives in one
-// place (#2540 D1). Callers writing to IAM must normalize the result (see
-// services.NormalizeIAMRelationRole); this function returns unknown codes as-is.
+// place (#2540 D1, #3257 D-4).
+//
+// #3257 D-4b：映射唯一实现是 `services.ToIAMRole`（未知码返回空串）；写侧校验
+// 唯一实现是 `services.ResolveIAMRelationRole`（fail-closed，非 4 值规范角色即报错）。
+// 本函数只做映射，不做兜底——调用点不得自造默认关系角色。
 func toIAMRole(tuneloopCode string) string {
 	return services.ToIAMRole(tuneloopCode)
 }

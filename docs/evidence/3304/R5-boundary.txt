@@ -1,0 +1,16 @@
+# build=1.0.3df4ea454eba # commit=3df4ea454ebac4e7bccf9d5fa8ad266c46fc87e5 # dirty=false
+make_release_unwired=1 warn_only_unrejected=1
+phase_table_note=1 non_goals=1
+runtime_ddl_files=0 migrate_data_entry=0
+R5_MAKERELEASE_UNWIRED=1
+R5_WARNONLY_UNREJECTED=1
+R5_PHASE_TABLE_NOTE=1
+R5_NONGOALS=1
+R5_RUNTIME_DDL_FILES=0
+R5_MIGRATE_DATA_ENTRY=0
+VERIFY_HIT=28
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

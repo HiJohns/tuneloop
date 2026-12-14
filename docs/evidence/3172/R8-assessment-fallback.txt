@@ -1,0 +1,15 @@
+# build=1.0.38b776350b1b # commit=38b776350b1b707d8eaadcd82293e5559a59cf9e # dirty=false
+# vitest run scripts/page-smoke/credit-assessment-disabled-3172.test.jsx (exit=0)
+ ✓ scripts/page-smoke/credit-assessment-disabled-3172.test.jsx (1 test) 539ms
+   ✓ #3172 R8 评测页停用兜底（40002 失败出口） > R8-1 40002 → 显示停用文案 + 返回订单出口可点 535ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+ASSESS_40002_EXIT_PRESENT=1
+ASSESS_40002_EXIT_CLICKABLE=1
+ASSESS_40002_TEXT=1
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

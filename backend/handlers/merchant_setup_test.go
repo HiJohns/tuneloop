@@ -19,12 +19,6 @@ import (
 	"tuneloop-backend/testutil"
 )
 
-func hasRequiredTables() bool {
-	var count int64
-	database.GetDB().Raw("SELECT COUNT(*) FROM information_schema.tables WHERE table_name IN ('merchants', 'site_members')").Scan(&count)
-	return count >= 2
-}
-
 func hasUsers() bool {
 	var count int64
 	database.GetDB().Model(&models.User{}).Count(&count)
@@ -36,8 +30,11 @@ func uuidPtrStr(s string) *uuid.UUID {
 	return &u
 }
 
+// initTestDB 使用 testfixtures.SetupTestDB（自包含 + ResetTestDB，#3316）。
+// #3358 D3：删除恒真的「建表存在性」死守卫——merchants/site_members 恒在
+// testfixtures.allTables 中，旧守卫还在 initTestDB 之前读全局 database.GetDB()。
 func initTestDB(t *testing.T) {
-	db := testfixtures.GetTestDB(t)
+	db := testfixtures.SetupTestDB(t)
 	testutil.SetDB(t, db)
 }
 
@@ -66,16 +63,13 @@ func TestSetup_GetSetupStatus(t *testing.T) {
 }
 
 func TestMerchant_ListMerchants(t *testing.T) {
-	if !hasRequiredTables() {
-		t.Skip("merchants table not available")
-		return
-	}
-
 	gin.SetMode(gin.TestMode)
 	initTestDB(t)
 	merchantHandler := NewMerchantHandler()
+	db := database.GetDB()
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
 	userID := uuid.New().String()
 
 	router := gin.New()
@@ -102,16 +96,13 @@ func TestMerchant_ListMerchants(t *testing.T) {
 }
 
 func TestMerchant_CreateMerchant(t *testing.T) {
-	if !hasRequiredTables() {
-		t.Skip("merchants table not available")
-		return
-	}
-
 	gin.SetMode(gin.TestMode)
+	initTestDB(t)
 	merchantHandler := NewMerchantHandler()
 	db := database.GetDB()
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
 	userID := uuid.New().String()
 	orgID := uuid.New().String()
 	testCode := "test-merchant-" + uuid.New().String()[:8]
@@ -154,16 +145,13 @@ func TestMerchant_CreateMerchant(t *testing.T) {
 }
 
 func TestMerchant_DeleteMerchant_WithActiveSites(t *testing.T) {
-	if !hasRequiredTables() {
-		t.Skip("merchants table not available")
-		return
-	}
-
 	gin.SetMode(gin.TestMode)
+	initTestDB(t)
 	merchantHandler := NewMerchantHandler()
 	db := database.GetDB()
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
 	orgID := uuid.New().String()
 	merchantID := uuid.New().String()
 	siteID := uuid.New().String()
@@ -217,23 +205,22 @@ func TestMerchant_DeleteMerchant_WithActiveSites(t *testing.T) {
 }
 
 func TestSiteMember_ListMembers(t *testing.T) {
-	if !hasRequiredTables() {
-		t.Skip("site_members table not available")
-		return
-	}
-
 	gin.SetMode(gin.TestMode)
+	initTestDB(t)
 	siteMemberHandler := NewSiteMemberHandler()
 	db := database.GetDB()
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
 	userID := uuid.New().String()
 	siteID := uuid.New().String()
+	orgID := uuid.New().String()
 
 	site := models.Site{
 		ID:       siteID,
 		TenantID: tenantID,
 		Name:     "Test Site for Members",
+		OrgID:    orgID,
 		Status:   "active",
 	}
 	db.Create(&site)
@@ -241,6 +228,7 @@ func TestSiteMember_ListMembers(t *testing.T) {
 	user := models.User{
 		ID:       userID,
 		TenantID: tenantID,
+		OrgID:    orgID,
 		Name:     "Test User",
 		Email:    "testmember@example.com",
 	}
@@ -281,23 +269,22 @@ func TestSiteMember_ListMembers(t *testing.T) {
 }
 
 func TestSiteMember_LastManagerProtection(t *testing.T) {
-	if !hasRequiredTables() {
-		t.Skip("site_members table not available")
-		return
-	}
-
 	gin.SetMode(gin.TestMode)
+	initTestDB(t)
 	siteMemberHandler := NewSiteMemberHandler()
 	db := database.GetDB()
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
 	managerUserID := uuid.New().String()
 	siteID := uuid.New().String()
+	orgID := uuid.New().String()
 
 	site := models.Site{
 		ID:       siteID,
 		TenantID: tenantID,
 		Name:     "Test Site Last Manager",
+		OrgID:    orgID,
 		Status:   "active",
 	}
 	db.Create(&site)
@@ -305,6 +292,7 @@ func TestSiteMember_LastManagerProtection(t *testing.T) {
 	user := models.User{
 		ID:       managerUserID,
 		TenantID: tenantID,
+		OrgID:    orgID,
 		Name:     "Last Manager",
 		Email:    "lastmanager@example.com",
 	}
@@ -352,23 +340,22 @@ func TestSiteMember_LastManagerProtection(t *testing.T) {
 }
 
 func TestSiteMember_RemoveLastManager(t *testing.T) {
-	if !hasRequiredTables() {
-		t.Skip("site_members table not available")
-		return
-	}
-
 	gin.SetMode(gin.TestMode)
+	initTestDB(t)
 	siteMemberHandler := NewSiteMemberHandler()
 	db := database.GetDB()
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
 	managerUserID := uuid.New().String()
 	siteID := uuid.New().String()
+	orgID := uuid.New().String()
 
 	site := models.Site{
 		ID:       siteID,
 		TenantID: tenantID,
 		Name:     "Test Site Remove Manager",
+		OrgID:    orgID,
 		Status:   "active",
 	}
 	db.Create(&site)
@@ -376,6 +363,7 @@ func TestSiteMember_RemoveLastManager(t *testing.T) {
 	user := models.User{
 		ID:       managerUserID,
 		TenantID: tenantID,
+		OrgID:    orgID,
 		Name:     "Manager To Remove",
 		Email:    "managerremove@example.com",
 	}
@@ -423,6 +411,7 @@ func TestSite_DeleteWithRentedInstruments(t *testing.T) {
 	db := database.GetDB()
 
 	tenantID := uuid.New().String()
+	testfixtures.SeedTenantFK(t, db, tenantID)
 	siteID := uuid.New().String()
 	instrumentID := uuid.New().String()
 

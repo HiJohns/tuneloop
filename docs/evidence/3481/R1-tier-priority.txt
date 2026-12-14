@@ -1,0 +1,12 @@
+# build=1.0.d7a55d3b8473 # commit=d7a55d3b84731c41c2467b385eb5d65fe31b7052 # dirty=false
+# --- cd backend && go test ./handlers -run ^TestAgreement3481TierPriority$ -count=1 -v (exit=0) ---
+R1_TIER_SELECTED=1
+R1_ALL_V2_IGNORED=1
+R1_REQUIRED=1
+R1_DONE=1
+VERIFY_HIT=23
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

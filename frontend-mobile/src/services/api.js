@@ -149,9 +149,23 @@ function storeLoginToken(data) {
   // #2111: set-or-clear（防陈旧跨上下文 refresh token）
   if (data.refresh_token) storage.setItem('refresh_token', data.refresh_token)
   else storage.removeItem('refresh_token')
+  // #3487 D3: 预取 exchange_token 已被本次直登消费，不再留给随后打开的 account-select
+  session.removeItem('wx_accounts_prefetched')
   cachePermissions(parseJWT(data.access_token))
   eventBus.emit('loginSuccess')
   return true
+}
+
+// #3487 D3: 直登成功后补齐登录点上下文元数据，与 account-select 登录口径一致。
+function saveLoginContexts(loginContext, contexts) {
+  try {
+    storage.setItem('login_context', JSON.stringify(loginContext))
+  } catch {}
+  try {
+    storage.setItem('login_contexts', JSON.stringify(
+      (contexts || []).map(ct => ({ type: ct.type, label: ct.label }))
+    ))
+  } catch {}
 }
 
 // resolveLogin implements the WeChat multi-account login routing (#1639).
@@ -217,6 +231,7 @@ export async function resolveLogin(source = 'profile') {
         })
         const loginResult = await loginResp.json()
         if (loginResult.code === 20000 && storeLoginToken(loginResult.data)) {
+          saveLoginContexts({ type: 'customer', context: 'customer' }, contexts)
           return true
         }
         dialog.alert(loginResult.message || '登录失败，请重试')
@@ -275,6 +290,13 @@ export async function resolveLogin(source = 'profile') {
       })
       const loginResult = await loginResp.json()
       if (loginResult.code === 20000 && storeLoginToken(loginResult.data)) {
+        saveLoginContexts(
+          {
+            type: only.type === 'customer' ? 'customer' : 'org',
+            context: only.type === 'customer' ? 'customer' : (only.org_id || ''),
+          },
+          contexts
+        )
         return true
       }
       dialog.alert(loginResult.message || '登录失败，请重试')
@@ -300,6 +322,9 @@ export function degradeToGuest() {
   session.setItem('guest_degradation', '1')
   storage.removeItem('token')
   storage.removeItem('token_expiry')
+  // #3230: 会话降级后不得再用陈旧 refresh token 静默续签（否则会静默换回另一个身份），
+  // 与 #2111 set-or-clear 口径一致。
+  storage.removeItem('refresh_token')
   storage.removeItem('user_sys_perm')
   storage.removeItem('user_cus_perm')
   storage.removeItem('user_cus_perm_ext')

@@ -1,0 +1,19 @@
+# build=1.0.e01255fecc2b # commit=e01255fecc2bb3b5e823e826ad858e817b1dd27a # dirty=false
+# --- cd frontend-pc && node --test tests/agreementReviewWiring-3428.test.mjs ---
+node_test.exit=0
+R10_APPROVE_CALL=1
+R10_REJECT_REASON_REQUIRED=1
+R10_REJECT_CALL=1
+R10_SIGNED_PREVIEW_AUTH=1
+R10_MENU_PERMISSION=1
+R10_NEG_PUBLIC_PATH=1
+R10_OK=1
+# --- cd frontend-pc && npx eslint <changed pc files> -f json ---
+eslint.exit=0 errors=0
+R10_ESLINT_ERRORS=0
+VERIFY_HIT=88
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

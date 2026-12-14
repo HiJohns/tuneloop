@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "issue": 3381,
+  "build": "1.0.ff1d7404dcae",
+  "commit": "ff1d7404dcaed4fdd52bfbc856862003212737f3",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "frontend-diag.md",
+    "diag-feasibility.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3381.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3381/R1-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WRAPPER_SCROLLX_OVERFLOWX=1`、`WRAPPER_SCROLLX_OVERFLOWY=1`、`WRAPPER_SCROLLY_UNAFFECTED=1`、`WRAPPER_STYLE_MERGED=1`、`WRAPPER_MARKER=1`、`VITEST_EXIT_WRAPPER=0`；末行 `RESULT: PASS`",
+      "actual": "exit 0；首行 provenance（commit=ff1d7404dcaed4fdd52bfbc856862003212737f3, dirty=false）；含 WRAPPER_SCROLLX_OVERFLOWX=1、WRAPPER_SCROLLX_OVERFLOWY=1、WRAPPER_SCROLLY_UNAFFECTED=1、WRAPPER_STYLE_MERGED=1、WRAPPER_MARKER=1、VITEST_EXIT_WRAPPER=0；末行 RESULT: PASS",
+      "expected": "6 个 token 全为期望值",
+      "negative": "判定条件去掉 `scrollX`（纵向也注入）→ `WRAPPER_SCROLLY_UNAFFECTED` 失配；把契约写进调用页 → R1 各项为 0；合并顺序颠倒 → 覆盖态取值失配",
+      "negative_result": "R1 用例内建三态负例/中性对照：scrollY 路径无 overflowX 且非 maxWidth:100%、调用方显式 overflowX:scroll 覆盖契约、无 scrollX/scrollY 不注入；若判定去掉 scrollX 或合并顺序颠倒，对应 token 失配",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3381.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3381/R2-layout.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `PAGE_OVERFLOW_PX=0`、`CHIPS_SCROLLABLE=1`、`CHIPS_SCROLLED=1`、`CHIPS_COUNT=7`、`CHIP_CLICK_REQUESTS=1`、`RENDER_ERRORS=0`、`HARNESS_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "真实 Chromium 视口 375x667 + 真实 Tailwind 产物 CSS：PAGE_OVERFLOW_PX=0（innerWidth=375, docScrollWidth=375）、CHIPS_SCROLLABLE=1（scrollWidth 380 > clientWidth 375）、CHIPS_SCROLLED=1（scrollLeft=5）、CHIPS_COUNT=7、CHIP_CLICK_REQUESTS=1（点击「租赁中」发出 status=in_lease）、RENDER_ERRORS=0、HARNESS_EXIT=0；末行 RESULT: PASS",
+      "expected": "7 个 token 全为期望值",
+      "negative": "页面被撑宽 → `PAGE_OVERFLOW_PX` 非 0；容器不可横滑 → `CHIPS_SCROLLED` 失配；chips 少渲染 → `CHIPS_COUNT` 失配；chip 点击未改筛 → `CHIP_CLICK_REQUESTS` 失配",
+      "negative_result": "同一夹具剥离契约的 R3 负例实测判红：PLANT_PAGE_OVERFLOW_GT0=1、PLANT_CHIPS_SCROLLED=0；夹具退化或契约未生效时 R2 的 PAGE_OVERFLOW_PX/CHIPS_SCROLLED/CHIPS_COUNT/CHIP_CLICK_REQUESTS 失配",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3381.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3381/R3-negative.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `PLANT_PAGE_OVERFLOW_GT0=1`、`PLANT_CHIPS_SCROLLED=0`、`PLANT_RENDER_ERRORS=0`、`HARNESS_PLANT_EXIT=0`；末行 `RESULT: PASS`",
+      "actual": "同一夹具/视口/真实 CSS，仅 alias 指向运行时剥离 #3381:HORIZONTAL_OVERFLOW_CONTRACT 区间的 shim 副本：PLANT_PAGE_OVERFLOW_GT0=1（innerWidth=375, docScrollWidth=380）、PLANT_CHIPS_SCROLLED=0、PLANT_RENDER_ERRORS=0、HARNESS_PLANT_EXIT=0；末行 RESULT: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "plant 未生效（仍走修后 shim）→ `PLANT_PAGE_OVERFLOW_GT0` 失配；锚点缺失 → exit 2（不得判负例成立）；夹具退化（chips 只剩 1 项）→ 溢出量 0 → 判红",
+      "negative_result": "锚点缺失时 layout 脚本 exit 2（PLANT_ANCHOR_MISSING），runner 输出 HARNESS_PLANT_EXIT=2 并返回非 0；plant 未生效（仍走修后 shim）时 PLANT_PAGE_OVERFLOW_GT0=0 判红",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3381.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3381/R4-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `REGRESSION_FILES=3`、`REGRESSION_EXIT=0`、`REGRESSION_UNCHANGED=1`；末行 `RESULT: PASS`",
+      "actual": "vitest 一次运行既有 3 个用例文件（smoke.test.jsx / home-scroll-layout.test.jsx / instrument-loss-2615.test.jsx）exit 0；merge-base fix diff 不含这 3 个文件；REGRESSION_FILES=3、REGRESSION_EXIT=0、REGRESSION_UNCHANGED=1；末行 RESULT: PASS",
+      "expected": "3 个 token 全为期望值",
+      "negative": "任一既有用例失败 → `REGRESSION_EXIT` 非 0；为适配本单改动既有用例 → `REGRESSION_UNCHANGED` 失配；少跑一个文件 → `REGRESSION_FILES` 失配",
+      "negative_result": "任一既有用例失败 → REGRESSION_EXIT 非 0；为适配本单改动任一既有用例文件 → REGRESSION_UNCHANGED=0；少文件 → REGRESSION_FILES 失配",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3381.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3381/R5-docs.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `DIFF_TABLE_SCROLLX_ROW=1`、`DIFF_C6_RESOLVED=1`、`UI_SPEC_SCROLL_X=1`、`DOCS_EXIT=0`；末行 `RESULT: PASS`；`evidence_type: static`",
+      "actual": "h5-weapp-differences.md §2 唯一匹配 A30 行（scrollX/overflowX/overflowY/data-scroll-x/语义等价），§4 C6 行含 #3381 与「已收敛」；ui.md §2.1a 唯一匹配新准则行（scrollX/taro-shim/禁止）；DIFF_TABLE_SCROLLX_ROW=1、DIFF_C6_RESOLVED=1、UI_SPEC_SCROLL_X=1、DOCS_EXIT=0；末行 RESULT: PASS（evidence_type: static）",
+      "expected": "4 个 token 全为期望值",
+      "negative": "只改一份文档 → 对应 token 失配；C6 未链 #3381 或未标收敛 → `DIFF_C6_RESOLVED` 失配；§2.1a 未写禁止页面手写 overflowX → `UI_SPEC_SCROLL_X` 失配",
+      "negative_result": "只改一份文档 → 对应 token 失配；C6 未链 #3381 或未标收敛 → DIFF_C6_RESOLVED=0；§2.1a 未含 scrollX+taro-shim+禁止 → UI_SPEC_SCROLL_X=0",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3381.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3381/R6-static.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `ESLINT_EXIT=0`、`LINT_NO_UNDEF=0`、`WEAPP_SHIM_ALIAS=0`、`CALLSITE_UNCHANGED=1`、`WEAPP_COPY_UNCHANGED=1`、`PAGE_LEVEL_OVERFLOWX=0`；末行 `RESULT: PASS`；`evidence_type: static`",
+      "actual": "ESLint（shim + 新用例 --no-ignore）exit 0 且 no-undef=0；frontend-mobile/config/index.js 中 @tarojs/components 命中 0；merge-base fix diff 不含 H5 调用点与 weapp 原生副本；frontend-mobile/src/pages/*.jsx 中 overflowX 命中 0；ESLINT_EXIT=0、LINT_NO_UNDEF=0、WEAPP_SHIM_ALIAS=0、CALLSITE_UNCHANGED=1、WEAPP_COPY_UNCHANGED=1、PAGE_LEVEL_OVERFLOWX=0；末行 RESULT: PASS（evidence_type: static）",
+      "expected": "6 个 token 全为期望值",
+      "negative": "漏 import / 用未定义变量 → `LINT_NO_UNDEF` 非 0；把 shim alias 进 weapp → `WEAPP_SHIM_ALIAS` 非 0；顺手改调用点或 weapp 副本 → 对应 token 失配；把契约写进调用页 → `PAGE_LEVEL_OVERFLOWX` 非 0",
+      "negative_result": "漏 import/未定义变量 → LINT_NO_UNDEF>0 且 ESLINT_EXIT 非 0；weapp 配置 alias shim → WEAPP_SHIM_ALIAS>0；改动调用点或 weapp 副本 → 对应 *_UNCHANGED=0；页面层手写 overflowX → PAGE_LEVEL_OVERFLOWX>0",
+      "pass": true
+    }
+  ]
+}

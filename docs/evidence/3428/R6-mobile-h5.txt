@@ -1,0 +1,16 @@
+# build=1.0.e01255fecc2b # commit=e01255fecc2bb3b5e823e826ad858e817b1dd27a # dirty=false
+# --- cd frontend-mobile && npx vitest run --config vitest.config.js scripts/page-smoke/agreement-sign-3428.test.jsx (exit=0) ---
+R6_RENDER=1
+R6_STATUS_SHOWN=1
+R6_REJECT_REASON_SHOWN=1
+R6_SUBMIT_DISABLED=1
+R6_UPLOAD_POST=1
+R6_PENDING_AFTER_UPLOAD=1
+R6_OK=1
+R6_ERROR_FROM_BACKEND=1
+VERIFY_HIT=88
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,29 @@
+# build=1.0.f1ede618fce5 # commit=f1ede618fce5d34d8259db42b6b7f6602179579b # dirty=false
+--- npm run build (tail) ---
+36 |                  <View onClick={e => { e.stopPropagation(); setImageIndex(i => (i - 1 + allImgs.length) % allImgs.length) }}
+37 |                    style={{ top: '50%', transform: 'translateY(-50%)' }}
+38 |                    className="absolute left-2 rounded-full w-8 h-8 flex items-center justify-center shadow-sm" style={{ backgroundColor: 'rgba(255,255,255,0.8)' }}>
+   |                                                                                                                ^
+39 |                    <ArrowLeft size={18} className="text-zinc-600" />
+40 |                  </View>
+
+✓ 3064 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.56 kB │ gzip:   0.37 kB
+dist/assets/index-BdDsfyJ2.css     24.95 kB │ gzip:   4.78 kB
+dist/assets/index-DlZfWqNy.js   1,033.33 kB │ gzip: 307.75 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 23.65s
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797172498601 hold_ms=26432
+R5_H5_BUILD_EXIT=0
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

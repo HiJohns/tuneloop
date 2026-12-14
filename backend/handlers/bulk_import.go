@@ -113,7 +113,7 @@ func (h *BulkImportHandler) DownloadOrganizationTemplate(c *gin.Context) {
 	headers := []string{"name", "type", "parent_name", "address", "phone"}
 	sampleRows := [][]string{
 		{"海淀网点", "直营店", "-", "北京市海淀区中关村大街1号", "010-12345678"},
-		{"海淀分店A", "加盟店", "海淀网点", "北京市海淀区学院路5号", "010-87654321"},
+		{"海淀分店A", "直营店", "海淀网点", "北京市海淀区学院路5号", "010-87654321"},
 	}
 
 	if err := services.WriteCSVTemplate(c.Writer, headers, sampleRows); err != nil {

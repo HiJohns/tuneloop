@@ -19,7 +19,6 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -28,10 +27,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
-	gormPostgres "gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
-	"tuneloop-backend/database"
 	"tuneloop-backend/handlers/testfixtures"
 	"tuneloop-backend/middleware"
 	"tuneloop-backend/testutil"
@@ -40,8 +37,9 @@ import (
 const (
 	disc3244TokenPrefix = "DISC3244_TOKEN "
 	// extendedQueryExecMode3244 是生产默认的 pgx 查询模式（= extended protocol，
-	// 语句预编译后按 OID 编码参数）。pgx v5.6.0 没有 `extended` 字面值。
-	extendedQueryExecMode3244 = "cache_statement"
+	// 语句预编译后按 OID 编码参数）。pgx v5.6.0 没有 `extended` 字面值；取值与
+	// 共享 helper（#3245 `testutil.ExtendedQueryExecMode`）保持一致。
+	extendedQueryExecMode3244 = testutil.ExtendedQueryExecMode
 	// encodeErrorFragment3244 是 pgx 在参数无法按推断类型编码时给出的稳定片段。
 	encodeErrorFragment3244 = "unable to encode"
 )
@@ -58,36 +56,13 @@ func disc3244BoolToken(b bool) string {
 	return "0"
 }
 
-// extendedDSN3244 复用测试库连接参数（`database.LoadConfig()` 读的是 TestMain
-// 设置好的隔离测试库），显式追加 cache_statement，**不**继承全局 simple protocol。
-func extendedDSN3244(t *testing.T) string {
-	t.Helper()
-	cfg := database.LoadConfig()
-	require.NotEmpty(t, cfg.DBName, "测试库名不能为空")
-	dsn := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s default_query_exec_mode=%s",
-		cfg.Host, cfg.Port, cfg.User, cfg.Password, cfg.DBName, cfg.SSLMode, extendedQueryExecMode3244)
-	require.Contains(t, dsn, "default_query_exec_mode="+extendedQueryExecMode3244)
-	// 生效性由「未 cast 表达式必须 encode 失败」功能证明：simple protocol 下
-	// 参数按字面量内联，同一表达式不会失败，因此该断言只在扩展协议连接上成立。
-	// TestMain 全局设置 TUNELOOP_DB_SIMPLE_PROTOCOL=1，本 DSN 从零拼装、不读取它。
-	require.NotContains(t, dsn, "simple_protocol",
-		"扩展协议 DSN 不得继承 TestMain 的 simple protocol 设置")
-	return dsn
-}
-
 // openExtended3244 打开一条 cache_statement（extended protocol）连接，并在用例
 // 结束时关闭；调用方负责用 testutil.SetDB 把它换入全局单例并在 Cleanup 还原。
+// #3245：DSN 拼装（含「不得继承 simple_protocol」自证）与连接失败语义统一收敛到
+// `testutil.ExtendedDSN` / `testutil.OpenExtendedDB`（失败即 fatal，不 skip）。
 func openExtended3244(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := extendedDSN3244(t)
-	db, err := gorm.Open(gormPostgres.Open(dsn), &gorm.Config{})
-	require.NoError(t, err, "扩展协议连接失败（dbname 来自 database.LoadConfig）")
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	sqlDB.SetMaxOpenConns(2)
-	sqlDB.SetMaxIdleConns(1)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	return db
+	return testutil.OpenExtendedDB(t)
 }
 
 // discountCase3244Uncast 复现 #3244 之前的表达式文本：去掉值槽的显式 cast，

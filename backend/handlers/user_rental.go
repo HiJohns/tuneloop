@@ -147,6 +147,25 @@ func NewUserRentalHandler() *UserRentalHandler {
 	return &UserRentalHandler{}
 }
 
+// parseUUIDQueryParam canonicalises a UUID query parameter (#3222).
+//
+// It returns ("", true) for an absent/empty parameter so callers keep "empty
+// means no filter" semantics. A value that is not a UUID returns ("", false) and
+// the caller MUST fail closed (400 + 40002) — never "ignore the filter".
+// The returned string is the canonical `uuid.String()` form, because values like
+// `{uuid}` or `urn:uuid:uuid` parse successfully yet still break the PG `uuid`
+// cast (22P02) and degrade to a silently empty result set.
+func parseUUIDQueryParam(raw string) (string, bool) {
+	if raw == "" {
+		return "", true
+	}
+	parsed, err := uuid.Parse(raw)
+	if err != nil {
+		return "", false
+	}
+	return parsed.String(), true
+}
+
 // GET /api/user/instruments - Get instrument list (user-facing)
 func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 	ctx := c.Request.Context()
@@ -169,6 +188,22 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "20"))
 	pageSize = clampPageSize(pageSize, 20, maxPageSize)
 
+	// #3222: all UUID filters fail closed. Before this, an illegal value reached
+	// PG as a `uuid` cast (22P02) while Count/Find dropped the error, so the
+	// response was 200 + empty list + total=0 — a typo looked like "the store has
+	// no such instrument". The canonical form is what goes into SQL: `{uuid}` /
+	// `urn:uuid:uuid` pass uuid.Parse but still fail the PG cast.
+	categoryID, ok := parseUUIDQueryParam(categoryID)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "分类筛选参数不合法"})
+		return
+	}
+	siteID, ok = parseUUIDQueryParam(siteID)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "网点筛选参数不合法"})
+		return
+	}
+
 	db := database.GetDB().WithContext(ctx)
 
 	query := db.Model(&models.Instrument{}).Where("tenant_id = ? AND stock_status = ?", tenantID, "available")
@@ -180,11 +215,12 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 		query = query.Where("site_id = ?", siteID)
 	}
 	if levelParam != "" {
-		if _, err := uuid.Parse(levelParam); err != nil {
+		normalizedLevel, ok := parseUUIDQueryParam(levelParam)
+		if !ok {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "级别筛选参数不合法"})
 			return
 		}
-		query = query.Where("level_id = ?", levelParam)
+		query = query.Where("level_id = ?", normalizedLevel)
 	}
 	// #3204: `search` matches instruments.sn plus the 品牌 / 型号 dynamic
 	// properties (instruments.brand / instruments.model were removed from the
@@ -232,8 +268,18 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 
 	// Count on a session without the bound ORDER BY (aggregate queries must not
 	// carry price bindings).
+	//
+	// #3396: a DB read failure must fail closed. Discarding Count/Find errors makes
+	// the customer see "this store has no instruments" (200 + empty list + total=0),
+	// the same defect class #3222 closed for malformed input. Same wording as the
+	// public list route (backend/handlers/public.go) so one semantic keeps one text.
 	var total int64
-	query.Session(&gorm.Session{}).Count(&total)
+	if err := query.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		log.Printf("[UserInstruments] ERROR: count instruments failed tenant=%s search=%q status=%q page=%d pageSize=%d: %v",
+			tenantID, search, status, page, pageSize, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "统计乐器数量失败"})
+		return
+	}
 
 	if priceOrder != nil {
 		query = query.Clauses(*priceOrder)
@@ -241,7 +287,12 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 
 	offset := (page - 1) * pageSize
 	var instruments []models.Instrument
-	query.Offset(offset).Limit(pageSize).Find(&instruments)
+	if err := query.Offset(offset).Limit(pageSize).Find(&instruments).Error; err != nil {
+		log.Printf("[UserInstruments] ERROR: query instruments failed tenant=%s search=%q status=%q page=%d pageSize=%d: %v",
+			tenantID, search, status, page, pageSize, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询乐器列表失败"})
+		return
+	}
 
 	// Transform results to include pricing calculation
 	type InstrumentResponse struct {
@@ -347,10 +398,9 @@ func reducedSnapshot(instrument *models.Instrument) *models.Cents {
 	return &v
 }
 
+// #3162: 推荐信已退役 —— 请求字段仍接收（旧客户端兼容）但不再落库。
+// 历史订单的 orders.recommendation_letter 原样保留供只读展示。
 func recommendationLetter(needs bool, letter string) string {
-	if needs {
-		return letter
-	}
 	return ""
 }
 
@@ -359,22 +409,19 @@ func validDepositTier(tier string) bool {
 }
 
 // validateReducedDepositRequest enforces D1/D4 for the reduced tier:
-// existing waiver eligibility + recommendation letter + 2 owned guarantors.
+// existing waiver eligibility + 2 owned guarantors.
+// #3162: the recommendation letter is retired and no longer required.
 func validateReducedDepositRequest(c *gin.Context, db *gorm.DB, userID string, guarantorIDs []string, letter string) bool {
-	if bizCode, msg := checkDepositWaiverEligibility(db, userID); bizCode != 0 {
-		c.JSON(http.StatusForbidden, gin.H{"code": bizCode, "message": msg})
-		return false
-	}
-	if strings.TrimSpace(letter) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 40002, "message": "差额押金订单需要推荐信"})
+	if bizCode, msg, reasons := checkDepositWaiverEligibility(db, userID); bizCode != 0 {
+		c.JSON(http.StatusForbidden, gin.H{"code": bizCode, "message": msg, "data": gin.H{"reasons": reasons}})
 		return false
 	}
 	return validateGuarantors(c, db, userID, guarantorIDs)
 }
 
 // validateCreditPathDepositRequest 按下单信用路径选择 reduced 档资格校验（#2327 D1/D3/D13）：
-//   - internal（默认）：沿用 #1867 内部免押资格 + 推荐信 + 2 担保人；
-//   - payscore：不要求内部资格/推荐信，但仍需 2 位本人担保人。
+//   - internal（默认）：沿用 #1867 内部免押资格 + 2 担保人（#3162：推荐信退役）；
+//   - payscore：不要求内部资格，但仍需 2 位本人担保人。
 func validateCreditPathDepositRequest(c *gin.Context, db *gorm.DB, userID string, guarantorIDs []string, letter, creditPath string) bool {
 	if creditPath == models.DepositCreditPathPayscore {
 		return validateGuarantors(c, db, userID, guarantorIDs)
@@ -562,11 +609,11 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 		}
 	}
 
-	// #1867: deposit-free gate — verified student/teacher identity, credit
-	// score threshold and a recommendation letter. Fail fast before the
-	// transaction/row-lock; the guarantor ownership check keeps its
-	// original position inside the flow.
-	// #2040: 下单前置——身份证照 + 已实名（员工审核放行）方可下单
+	// #2040/#3171: 下单前置——身份证照 + 已实名（员工审核放行）方可下单。
+	// 零押金档另有 #3171 双证资格闸门（身份证正反 + 人脸核身 + 第二证件已审核），
+	// 位于档位解析之后、写库之前；差额档资格继承同一函数。
+	// Fail fast before the transaction/row-lock; the guarantor ownership check
+	// keeps its original position inside the flow.
 	if !requireIdentityForOrder(c, db, userID) {
 		return
 	}
@@ -676,6 +723,19 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 	deposit := fullDeposit
 	if depositTier == models.DepositTierZero {
 		deposit = 0
+	}
+	// #3171：零押金档下单强制双证资格（身份证正反 + 人脸核身 + 第二证件已审核）。
+	// 档位来自乐器全额押金（resolveDepositTier），不看请求字符串（D5）。
+	if depositTier == models.DepositTierZero {
+		if bizCode, msg, reasons := checkDepositWaiverEligibility(db, userID); bizCode != 0 {
+			tx.Rollback()
+			c.JSON(http.StatusForbidden, gin.H{
+				"code":    bizCode,
+				"message": msg,
+				"data":    gin.H{"reasons": reasons},
+			})
+			return
+		}
 	}
 	needsGuarantors := false
 	if depositTier == models.DepositTierReduced {
@@ -1167,11 +1227,11 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 		effectiveOrgID = org
 	}
 
-	// #1867: deposit-free gate — verified student/teacher identity, credit
-	// score threshold and a recommendation letter. Runs before the guarantor
-	// ownership check so the more fundamental eligibility failure surfaces
-	// first; EnsureLocalUser has already guaranteed the local user row.
-	// #2040: 下单前置——身份证照 + 已实名（员工审核放行）方可下单
+	// #2040/#3171: 下单前置——身份证照 + 已实名（员工审核放行）方可下单。
+	// 零押金档的双证资格闸门在循环内按逐件解析出的档位触发（waiverChecked）。
+	// Runs before the guarantor ownership check so the more fundamental
+	// eligibility failure surfaces first; EnsureLocalUser has already
+	// guaranteed the local user row.
 	if !requireIdentityForOrder(c, db, userID) {
 		return
 	}
@@ -1244,6 +1304,8 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 	var results []orderResult
 	totalAmount := 0.0
 	guarantorChecked := false
+	// #3171：零押金档资格只缓存「通过」结果（D6）——缓存失败会让后续件跳过校验。
+	waiverChecked := false
 	requestedTier := req.DepositTier
 	if requestedTier == "" {
 		requestedTier = models.DepositTierFull
@@ -1315,6 +1377,19 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 		deposit := fullDeposit
 		if depositTier == models.DepositTierZero {
 			deposit = 0
+		}
+		// #3171：逐件解析出的档位为 zero 时校验双证资格（D5：不收请求字符串）。
+		if depositTier == models.DepositTierZero && !waiverChecked {
+			if bizCode, msg, reasons := checkDepositWaiverEligibility(db, userID); bizCode != 0 {
+				tx.Rollback()
+				c.JSON(http.StatusForbidden, gin.H{
+					"code":    bizCode,
+					"message": msg,
+					"data":    gin.H{"reasons": reasons},
+				})
+				return
+			}
+			waiverChecked = true
 		}
 		needsGuarantors := false
 		if depositTier == models.DepositTierReduced {
@@ -1731,12 +1806,16 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 	depositCents := int64(math.Round(depositYuan * 100))
 
 	// 租金分解复用同一份 InstrumentPricing.Tiers（不再走 CalculateTieredPricing 的全局档位）。
+	// #3222：报价用「未打折基准 + 折扣因子」表达档位，而不是「折后价 + 折扣因子」——
+	// 后者会让 CalculatePricingBreakdown 再乘一次 (1−d) 形成双重折扣，也让
+	// tiers[].discount_percent 恒为 0（与 effective_rate 已打折自相矛盾）。
+	// 逐值金额不变：base × (1−d) × days 与旧的「折后 rate × 1 × days」相等。
 	pricingTiers := make([]services.PricingTierConfig, 0, len(pricingResult.Tiers))
 	for _, t := range pricingResult.Tiers {
 		pricingTiers = append(pricingTiers, services.PricingTierConfig{
 			DaysMax:         t.DaysMax,
-			DailyRate:       t.DailyRate,
-			DiscountPercent: 0,
+			DailyRate:       pricingResult.BaseDailyRate, // 未打折基准
+			DiscountPercent: t.DiscountPercent,           // 折扣只由折扣因子承载
 		})
 	}
 
@@ -1802,24 +1881,25 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 		prepaidPointsBalance = localUser.PrepaidPoints.ToYuan()
 	}
 
-	// Gift points max = min(balance, total × pay_ratio) — cents contract
-	// (#1757): balance is cents; total (yuan) × ratio converted to cents.
-	// #1900: ratio from gift_policies (per level, level-0 fallback).
-	giftPointsMax := float64(0)
-	totalPayYuan := totalRent + depositYuan + shippingFee
-	if policy := services.GetGiftPolicyByLevel(db, levelIDOrZero(localUser.MembershipLevelID)); policy != nil {
-		giftPointsMax = giftPointsBalance
-		if policy.PayRatio > 0 {
-			maxByRatio := totalPayYuan * policy.PayRatio * 100
-			if maxByRatio < giftPointsMax {
-				giftPointsMax = maxByRatio
-			}
+	// #3397: the gift cap uses the very same formula as POST /api/pay/calculate:
+	//   cap_cents = cash_to_pay(分) × pay_ratio; cash_to_pay = total_rent + deposit
+	// The estimated shipping fee is disclosed only, never part of the base
+	// (#3222/#1621), and the ratio comes from the shared resolver.
+	giftPointsMaxCents := float64(0)
+	if localUser.ID != "" {
+		giftCapBaseCents := totalRentCents + depositCents
+		ratio := resolveGiftPayRatio(db, levelIDOrZero(localUser.MembershipLevelID), middleware.GetTenantID(ctx), "")
+		giftPointsMaxCents = math.Floor(float64(giftCapBaseCents) * ratio)
+		if giftPointsBalance < giftPointsMaxCents {
+			giftPointsMaxCents = giftPointsBalance
 		}
 	}
 
 	prepaidPointsMax := prepaidPointsBalance
 	shippingFeeCents := int64(math.Round(shippingFee * 100))
-	totalPayCents := totalRentCents + depositCents + shippingFeeCents
+	// #3222：cash_to_pay 是本单实收（租金 + 押金），与 POST /api/user/orders 的
+	// amount 同源。物流费不在下单收取（#1621），仅作预计值单独披露。
+	cashToPayCents := totalRentCents + depositCents
 
 	c.JSON(http.StatusOK, gin.H{"code": 20000, "data": gin.H{
 		"tiers":                   tierDetails,
@@ -1828,11 +1908,11 @@ func (h *UserRentalHandler) CalculateRental(c *gin.Context) {
 		"member_discount_amount":  memberDiscountAmountCents,
 		"deposit":                 depositCents,
 		"shipping_fee":            shippingFeeCents,
-		"gift_points_max":         math.Floor(giftPointsMax / 100),
+		"gift_points_max":         math.Floor(giftPointsMaxCents / 100),
 		"prepaid_points_max":      prepaidPointsMax,
 		"gift_points_used":        0,
 		"prepaid_points_used":     0,
-		"cash_to_pay":             totalPayCents,
+		"cash_to_pay":             cashToPayCents,
 	}})
 }
 

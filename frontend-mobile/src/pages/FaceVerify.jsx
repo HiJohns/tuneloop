@@ -22,6 +22,8 @@ const ACTION_PROMPTS = ['请眨眨眼', '请左右转头', '请张嘴', '请微�
 
 export default function FaceVerify() {
   const [status, setStatus] = useState('')
+  // #3486: 驳回原因来自 GET /users/me 的 id_verify_reject_reason（仅 rejected 非空）。
+  const [rejectReason, setRejectReason] = useState('')
   // #3160: 证件照状态三态——'unknown'（取数失败/未返回）不得折叠为 'no'，
   // 否则取数失败会伪装成「没上传证件照」，把用户引去做与真实状态无关的操作。
   const [idPhotoState, setIdPhotoState] = useState('unknown')
@@ -91,6 +93,7 @@ export default function FaceVerify() {
       const r = await resp.json()
       if (r.code === 20000) {
         setStatus(r.data.id_verify_status || '')
+        setRejectReason(r.data.id_verify_reject_reason || '')
         // #3160: 三态——取到数据才判定「有/无」，不得让失败态落进 'no'。
         setIdPhotoState((r.data.id_photo_front || r.data.id_photo_back || r.data.id_photo_other) ? 'yes' : 'no')
         // #2109: 预填自动核身姓名/证号（已有则带出，可修改）
@@ -98,11 +101,13 @@ export default function FaceVerify() {
         if (r.data.id_card_no) setAutoIdCard(prev => prev || r.data.id_card_no)
       } else {
         setIdPhotoState('unknown')
+        setRejectReason('')
       }
     } catch {
-      // #3160: 取数失败 → 'unknown'（独立于 'no'），页面给「加载失败，请重试」+ 重试入口。
+      // #3486: 取数失败 → 'unknown'（独立于 'no'），页面给「加载失败，请稍后重试」+ 重试入口。
       setIdPhotoState('unknown')
-      dialog.toast('加载失败，请重试')
+      setRejectReason('')
+      dialog.toast('加载失败，请稍后重试')
     } finally {
       setLoading(false)
     }
@@ -372,6 +377,7 @@ export default function FaceVerify() {
   const finishSubmit = (toastText) => {
     clearStallWatchdog()
     setStatus('pending_review')
+    setRejectReason('')
     setUploadProgress(null)
     setIdentityVerifyCache('pending_review')
     dialog.toast(toastText || '提交成功，等待审核')
@@ -553,12 +559,16 @@ export default function FaceVerify() {
   }
 
   // ---- Status-based message bar (shown in both weapp and H5) ----
+  // #3314: 每条文案都是一个独立块。weapp `<text>` 与 H5 shim `<span>` 默认
+  // display:inline，纵向 margin 与换行都不生效 → 标题与正文挤成一行。
+  // 因此状态条内**每个** <Text> 都显式 `display: 'block'`，外层 View 统一带
+  // `data-testid="face-verify-status-bar"` 作为渲染断言锚点（page-smoke R5）。
   const renderStatusBar = () => {
     if (loading) return null
     if (status === 'verified') {
       return (
-        <View style={{ padding: 12, backgroundColor: '#f0fdf4', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#bbf7d0', marginBottom: 12 }}>
-          <Text style={{ fontSize: 13, color: '#16a34a', fontWeight: '600' }}>✅ 已实名认证</Text>
+        <View data-testid="face-verify-status-bar" style={{ padding: 12, backgroundColor: '#f0fdf4', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#bbf7d0', marginBottom: 12 }}>
+          <Text style={{ fontSize: 13, color: '#16a34a', fontWeight: '600', display: 'block' }}>✅ 已实名认证</Text>
         </View>
       )
     }
@@ -566,42 +576,46 @@ export default function FaceVerify() {
       // #3160: 取数失败 ≠ 没上传证件照。必须显式说明「加载失败」并给重试入口，
       // 绝不渲染「请先上传身份证」（那会把用户引去做与真实状态无关的操作）。
       return (
-        <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
-          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600' }}>加载失败，请重试</Text>
-          <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>暂时无法获取实名与证件照状态，请检查网络后重试。</Text>
+        <View data-testid="face-verify-status-bar" style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
+          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600', display: 'block' }}>加载失败，请稍后重试</Text>
+          <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>暂时无法获取实名与证件照状态，请检查网络后重试。</Text>
           <View
             data-testid="face-verify-retry"
             onClick={retryFetchStatus}
-            style={{ marginTop: 8 }}
+            style={{ marginTop: 12, display: 'block', paddingTop: 4, paddingBottom: 4 }}
           >
-            <Text style={{ fontSize: 13, color: '#d97706', fontWeight: '600', textDecorationLine: 'underline' }}>重试 ›</Text>
+            <Text style={{ fontSize: 13, color: '#d97706', fontWeight: '600', textDecorationLine: 'underline', display: 'block' }}>重试 ›</Text>
           </View>
         </View>
       )
     }
     if (idPhotoState === 'no') {
       return (
-        <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
-          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600' }}>⚠️ 请先上传身份证或学生证照片</Text>
-          <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>人脸识别前需先上传身份证件照（学生可上传学生证）。</Text>
+        <View data-testid="face-verify-status-bar" style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
+          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600', display: 'block' }}>⚠️ 请先上传身份证或学生证照片</Text>
+          <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>人脸识别前需先上传身份证件照（学生可上传学生证）。</Text>
           <View onClick={goUploadId} style={{ marginTop: 8 }}>
-            <Text style={{ fontSize: 13, color: '#d97706', fontWeight: '600', textDecorationLine: 'underline' }}>去上传身份证 ›</Text>
+            <Text style={{ fontSize: 13, color: '#d97706', fontWeight: '600', textDecorationLine: 'underline', display: 'block' }}>去上传身份证 ›</Text>
           </View>
         </View>
       )
     }
     if (status === 'pending_review') {
       return (
-        <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
-          <Text style={{ fontSize: 13, color: '#d97706', fontWeight: '600' }}>⚠️ 实名认证审核中</Text>
-          <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4 }}>已提交人脸采样，平台员工审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。</Text>
+        <View data-testid="face-verify-status-bar" style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a', marginBottom: 12 }}>
+          <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '600', display: 'block' }}>⏳ 实名认证待审核</Text>
+          <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。</Text>
         </View>
       )
     }
     if (status === 'rejected') {
       return (
-        <View style={{ padding: 12, backgroundColor: '#fef2f2', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fecaca', marginBottom: 12 }}>
-          <Text style={{ fontSize: 12, color: '#dc2626', fontWeight: '600' }}>审核未通过，请重新发起人脸识别。</Text>
+        <View data-testid="face-verify-status-bar" style={{ padding: 12, backgroundColor: '#fef2f2', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fecaca', marginBottom: 12 }}>
+          <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '700', display: 'block' }}>⚠️ 审核未通过</Text>
+          <Text style={{ fontSize: 12, color: '#b91c1c', marginTop: 4, display: 'block' }}>
+            {rejectReason ? `驳回原因：${rejectReason}` : '请重新发起人脸识别。'}
+          </Text>
+          <Text style={{ fontSize: 12, color: '#b91c1c', marginTop: 4, display: 'block' }}>请重新采集人脸信息后再次提交</Text>
         </View>
       )
     }
@@ -616,7 +630,7 @@ export default function FaceVerify() {
       return (
         <View style={{ minHeight: '100vh', backgroundColor: '#f4f4f5' }}>
           <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8 }}>实名认证</Text>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8, display: 'block' }}>实名认证</Text>
             {renderStatusBar()}
             {renderExitControls()}
           </View>
@@ -889,7 +903,7 @@ export default function FaceVerify() {
       </View>
 
       <View style={{ margin: 16, backgroundColor: '#fff', borderRadius: 12, padding: 16 }}>
-        <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8 }}>实名认证</Text>
+        <Text style={{ fontSize: 14, fontWeight: '700', color: '#111', marginBottom: 8, display: 'block' }}>实名认证</Text>
         {renderStatusBar()}
         {/* #2202: 逃生入口 */}
         <View onClick={goToProfile} style={{ padding: 12, backgroundColor: '#f4f4f5', borderRadius: 8, marginBottom: 12, display: 'flex', alignItems: 'center' }}>
@@ -906,6 +920,7 @@ export default function FaceVerify() {
               initialStatus={status}
               onSubmitSuccess={() => {
                 setStatus('pending_review')
+                setRejectReason('')
                 dialog.toast('提交成功，等待审核')
                 setTimeout(() => { navigate('/profile/edit') }, 800)
               }}

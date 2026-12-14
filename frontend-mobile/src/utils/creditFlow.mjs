@@ -115,9 +115,19 @@ export function buildOrderDepositPayload({ tier, guarantorIds = [] }) {
   }
 }
 
+// #3172 D2: 信用评测能力位（唯一判定）。只有显式 false 视为停用；
+// 缺 key / 旧后端 / 缓存未刷新一律按启用处理（fail-closed，不因缺字段隐藏入口）。
+export function resolveAssessmentEnabled(appConfig) {
+  return appConfig?.credit_assessment?.enabled !== false
+}
+
 // creditGate 把 credit-status 响应映射为支付页展示/禁用状态（D5）。
-export function creditGate(payload) {
+// #3172 D3: assessmentEnabled=false 时短路于四态分支之前（停用即放行 + 隐藏入口）。
+export function creditGate(payload, { assessmentEnabled } = {}) {
   const state = payload?.credit_state || CREDIT_STATE.NONE
+  if (assessmentEnabled === false) {
+    return { canPay: true, showEntry: false, state, reason: '', action: 'none' }
+  }
   const requires = !!payload?.requires_assessment
   if (!requires) {
     return { canPay: true, showEntry: false, state, reason: '', action: 'none' }
@@ -175,6 +185,19 @@ export function buildAssessmentRoute({ orderId, tier, riskAmountCents, returnPat
   if (riskAmountCents != null) params.set('risk_amount_cents', String(riskAmountCents))
   if (returnPath) params.set('return_path', returnPath)
   return `/credit-assessment?${params.toString()}`
+}
+
+// #3172 D1: 下单成功后的唯一路由判定（4 个调用点共用，禁止页面内联判断）。
+// 只有严格 requiresAssessment === false 才跳到支付页；true/缺失/null/非布尔一律
+// 落评测页（fail-closed，旧后端与灰度不得被误放行）。
+export function resolvePostOrderRoute({ orderId, requiresAssessment, returnPath } = {}) {
+  if (requiresAssessment === false) {
+    const params = new URLSearchParams()
+    params.set('type', 'rent')
+    params.set('id', orderId || '')
+    return { kind: 'payment', path: `/payment?${params.toString()}` }
+  }
+  return { kind: 'assessment', path: buildAssessmentRoute({ orderId: orderId || '', returnPath }) }
 }
 
 // pollDelay 轮询退避：1.5s 起，最长 8s（避免打爆 status 接口）。

@@ -1,0 +1,22 @@
+# build=1.0.38b776350b1b # commit=38b776350b1b707d8eaadcd82293e5559a59cf9e # dirty=false
+# node --test frontend-mobile/src/utils/waiverReasonCopy.test.mjs (exit=0)
+ok 1 - \#3172 R6 零押金资格文案：新 reason 集合 + 旧 key 缺席 + 40301 透传
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+REASON_NEW_SET=1
+REASON_VERIFY_GATE=1
+ERRMSG_40301_PASSTHROUGH=1
+OLD_REASON_SOURCE_HITS=0
+REASON_OLD_ABSENT=1
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

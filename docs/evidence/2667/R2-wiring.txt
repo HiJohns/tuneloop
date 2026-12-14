@@ -1,0 +1,55 @@
+# build=1.0.06028855a0c4 # commit=06028855a0c41e8e31f01a84c7f2ad4a78b8caa3 # dirty=false
+SCAN_DELIVERY_SN_GATE_HITS=0
+SCAN_INSPECT_SN_GATE_HITS=2
+SCAN_DELIVERY_NO_SN_PAYLOAD=1
+SCAN_RETURN_TOOLTIP_UPDATED=2
+SCAN_RETURN_TOOLTIP_LEGACY=0
+LIST_DELIVERY_PROMPT_UNCHANGED=1
+R2_INJECT_SN_GATE_HITS=1
+--- shipped block (fixed working tree) ---
+                    {scanOrder.status === 'shipped' && (
+                      <Button
+                        type="primary"
+                        onClick={() => {
+                          openAcceptance({
+                            order: scanOrder,
+                            mode: 'delivery',
+                            decision: 'pass',
+                            closeScanOnSuccess: true,
+                          });
+                        }}
+                      >
+                        确认收货
+                      </Button>
+                    )}
+                    {scanOrder.status === 'returning' && (
+--- inspect block (fixed working tree) ---
+                    {scanOrder.status === 'returning' && (
+                      <>
+                        <Tooltip title={hasSn ? '' : '缺少乐器序列号，请在列表行补录后验收'}>
+                          <Button
+                            type="primary"
+                            disabled={!hasSn}
+                            onClick={() => startInspect(scanOrder, 'pass', scanSn, true)}
+                          >
+                            通过
+                          </Button>
+                        </Tooltip>
+                        <Tooltip title={hasSn ? '' : '缺少乐器序列号，请在列表行补录后验收'}>
+                          <Button
+                            danger
+                            disabled={!hasSn}
+                            onClick={() => startInspect(scanOrder, 'reject', scanSn, true)}
+                          >
+                            拒绝
+                          </Button>
+                        </Tooltip>
+                      </>
+                    )}
+                    {['shipped', 'returning'].indexOf(scanOrder.status) === -1 && (
+VERIFY_HIT=24
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

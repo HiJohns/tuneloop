@@ -1,0 +1,16 @@
+# build=1.0.1b4945aca223 # commit=1b4945aca223c9a7c1803784a17f440d6031d2d3 # dirty=false
+# #3288 R1 — 部署脚本结构与语法（scripts/cadenza/deploy.sh）
+# call_line=197 start_line=207（调用必须早于 systemctl start）
+# debug install 必须位于 beaconiam|beaconiam-pre) 分支内；递归 chown 计数必须为 0
+R1_SYNTAX_RC=0
+R1_FN_PRESENT=1
+R1_CALL_BEFORE_START=1
+R1_DEBUG_UNDER_BEACONIAM=1
+R1_RECURSIVE_TARGET_CHOWN=0
+R1_OWNER_LITERAL_DEPLOY=1
+VERIFY_HIT=25
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

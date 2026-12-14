@@ -7,6 +7,7 @@ import { staffApi } from '../services/api'
 import { userFacingErrorMessage } from '../services/apiError'
 import { resolveErrorMessage } from '../services/errorMessages'
 import { resolveCreateFeedback } from '../utils/createFeedback'
+import { TECH_INVITE_HINT } from '../utils/inviteKind'
 import { conflictText, isBusinessCorrectableConflict } from '../utils/formConflict'
 
 // #2679：「创建维修师」对话框的**唯一实现**。
@@ -110,7 +111,9 @@ export default function CreateTechnicianModal({
         closeDialog()
       } else if (isBusinessCorrectableConflict(resp)) {
         // #2485 D7/D8：手机号/邮箱/用户名冲突（CreateUser 40900，HTTP 409）→ 表单内持久提示。
-        setConflict(conflictText(resp, '创建维修师失败，请调整后重试'))
+        // #3276：撞库只给通用冲突文案会让技师创建变成死路径（#2402），必须追加
+        // 「去哪邀请 + 选哪个身份」的可行指引；不在此处发邀请（D6）。
+        setConflict(`${conflictText(resp, '创建维修师失败，请调整后重试')} ${TECH_INVITE_HINT}`)
       } else {
         // 4091x（IAM 字段冲突）等未显式处理的 code 不得静默，也不得退化成裸常量。
         message.error(resolveErrorMessage(resp, '创建维修师失败，请稍后重试'))

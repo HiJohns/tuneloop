@@ -1,0 +1,12 @@
+# build=1.0.e2511881af7b # commit=e2511881af7b6473381dd7c42692ad2b29d09cc2 # dirty=false
+# R4 --- PASS: TestTechCapability3275MemberRemove (1.12s)
+# R4 --- PASS: TestTechCapability3275AccountDisable (0.97s)
+# R4 --- PASS: TestTechCapability3275Idempotent (1.02s)
+# R4 --- PASS: TestTechCapability3275SiteRemoveNegative (0.97s)
+# R4 --- PASS: TestTechCapability3275RevokeHelperGuards (0.86s)
+# R4 PASS
+# R4 ok  	tuneloop-backend/handlers	5.964s
+BUILD_RC=0
+TEST_RC=0
+TEST_CASES=5
+RESULT: PASS
