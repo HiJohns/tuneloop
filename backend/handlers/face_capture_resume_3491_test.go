@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -171,4 +172,32 @@ func TestFaceCaptureStatusAssets_3491(t *testing.T) {
 	emitBool("A2_APPEND_VIDEO_FLAG", a2)
 	emitBool("A3_APPEND_SAME_BATCH", a3)
 	emitBool("A4_RETRY_NO_DUP_ASSET", a4)
+}
+
+// TestFaceCaptureStatusAssets_3491_SecondDocExcluded 保持 #3314 语义：只有 second_doc
+// 批次时 latest_batch 缺省（不会出现 has_image/has_video）。
+func TestFaceCaptureStatusAssets_3491_SecondDocExcluded(t *testing.T) {
+	db := testfixtures.SetupTestDB(t)
+	iamSub, user := newFaceCaptureUser3491(t, db, "seconddoc")
+	router := faceCaptureRouter(t, iamSub)
+	now := time.Now()
+	require.NoError(t, db.Create(&models.FaceCaptureBatch{
+		ID: uuid.New().String(), UserID: user.ID, Kind: "second_doc", Status: "pending",
+		SubmittedAt: now, CreatedAt: now,
+	}).Error)
+
+	req := httptest.NewRequest("GET", "/user/face-capture/status", nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var resp struct {
+		Code int `json:"code"`
+		Data struct {
+			LatestBatch json.RawMessage `json:"latest_batch"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.Equal(t, 20000, resp.Code)
+	require.Empty(t, resp.Data.LatestBatch, "second_doc-only batch must not expose latest_batch")
 }
