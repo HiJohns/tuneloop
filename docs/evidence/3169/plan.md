@@ -1,4 +1,4 @@
-## Accepted Plan (Rev 1)
+## Accepted Plan (Rev 2)
 
 Issue: #3169 — [Sub-task of #3167] S2 前端：我的→设置→注销账号入口与独立二次确认页（H5 + weapp）
 Checks-Index: v1
@@ -19,6 +19,20 @@ Checks-Index: v1
 
 ---
 
+## Rev 2 变更摘要（应 comment #7 的 `root_cause: plan_gap`）
+
+Rev 1 已被 `/work` 执行到证据阶段，`pre-ready-check.sh` 的 P16 判红并上报两条计划层缺口；Rev 2 只改计划文本，不改业务语义：
+
+| # | 缺口（comment #7） | Rev 2 处置 | 定位 |
+|---|---|---|---|
+| 1 | R7 是 UI 行（矩阵行含「页面」+ 文件列为 `frontend-*` jsx），但没有 `### Evidence Types` 段，也没有 Owner 豁免口径 → pre-ready P16 `E_UI_RENDER` | 新增 `### Evidence Types` 段（含 `evidence_type` 字面量与 `\| R7 \| static \|` 行）；`## Decision Lock` 新增 D14，显式写「Owner 豁免（UI static exemption）」 | `### Evidence Types` / D14 |
+| 2 | §D2 第 6 条 H5 分支跳 `/order?id=<id>`，但 `App-H5.jsx` 只注册 `/order/:id`（无 `/order` 查询态路由、无 catch-all）→ 点击「去处理账单」落到未匹配路由（空白页、无报错），正文要求 3 在 H5 不成立 | H5 分支改为已注册路由 `/order/<id>`（`App-H5.jsx:329`）；weapp 保持 `/pages-weapp/order-detail/index?id=`（`pages/OrderDetail.jsx:96-98` 读 `searchParams.get('id')`）；R4 期望结果补「点击『去处理账单』必须到达订单详情路由」，并把它落成机器 token `R4_BILL_JUMP=1` | §D2 第 6 条 / R4 |
+| 3 | 同 #2：跳转不可断言（只有「按钮存在」） | R4 断言新增 `R4_BILL_JUMP=1`（MemoryRouter 挂 `/order/:id` 桩，点击后必须渲染订单详情桩；未到达则用例抛错、R4 token 缺失、`verify-3169.sh` 判红） | R4 合同行 / `### Assertions` |
+
+**证据影响**：计划 hash 变化后需重生成 `docs/evidence/3169/plan.md` 快照与 `evidence.json` 的 `plan_sha256`；R4 因新增 `R4_BILL_JUMP=1` 需重跑一次（`bash scripts/verify-3169.sh r4`），其余行代码不变、providence 不变可不重跑（重跑亦无害）。
+
+---
+
 ## 0. 任务真实性核对（只读）
 
 | # | 核对项 | 实测 | 结论 |
@@ -28,6 +42,8 @@ Checks-Index: v1
 | 3 | 最新评论是否变更需求 | #4 / #5 追加 42900 频控口径；#3 为 S1 Rev 2 契约变更（删除 `iam_cleanup`、新增 `40924`） | 需求有效，按最新契约实现 |
 | 4 | 上游 S1 是否合入 | #3168 `status:done` + `state=CLOSED`；`backend/main.go:745` 已注册 `POST /api/user/account/cancel` | 依赖已满足（见 `## Dependencies`） |
 | 5 | 频控 / 锁定契约来源 | #3214（42900，`status:done`）与 #3270（42300，`status:waitForConfirm`）的契约均已在仓库落地：`backend/handlers/auth_attempt_throttle.go:361-378`、`backend/handlers/auth.go:356-388`、`docs/spec/api/api.md:802-803,885-892` | 契约已可消费；#3270 验收态不阻塞本单（不列硬依赖） |
+| 6 | 最新评论（#7）是否变更需求 | #7 是 `/work` 上报的 `root_cause: plan_gap`（P16 静态证据段缺失 + R4 H5 跳转 URL 无路由），**不改业务语义**；Rev 2 已按该缺口修正三处（见「Rev 2 变更摘要」） | 需求不变，计划补全 |
+| 7 | R4 跳转路由是否真实存在（Rev 2 复核） | `App-H5.jsx:292` `<Route path="/my-leases" .../>`、`:329` `<Route path="/order/:id" .../>`；**无** `/order` 查询态路由、无 catch-all。weapp 侧 `pages-weapp/my-leases/index`、`pages-weapp/order-detail/index` 均已注册 | 跳转必须用 `/order/<id>`（Rev 2 D2 第 6 条） |
 
 ## 1. 现状核对（只读，实测）
 
@@ -185,11 +201,11 @@ const goBillDetail = (orderId) => {
   if (!orderId) return goOrders()
   return env.isMiniProgram
     ? Taro.navigateTo({ url: `/pages-weapp/order-detail/index?id=${encodeURIComponent(orderId)}` })
-    : navigate(`/order?id=${encodeURIComponent(orderId)}`)
+    : navigate(`/order/${encodeURIComponent(orderId)}`)
 }
 ```
 
-（`OrderDetail.jsx:96-98` 读 `searchParams.get('id')` 优先，与既有 `pages-weapp/MyLeases.jsx:202` 的 `?id=` 一致。）
+（**Rev 2 修正**：H5 分支必须是 `/order/<id>` 路径参数，不得写 `/order?id=<id>` —— `App-H5.jsx:329` 只注册了 `<Route path="/order/:id" ... />`，仓库内无 `/order` 查询态路由也无 catch-all，按查询态实现会落到未匹配路由（空白页、无报错）。两端参数来源不同但都读同一个 `OrderDetail`：H5 路径参数 `pathId`，weapp query `?id=`，`pages/OrderDetail.jsx:96-98` 为 `searchParams.get('id') || pathId`，两端同时成立。既有 H5 跳转（`MyLeases.jsx` / `Payment.jsx` / `ReturnSettlement.jsx` / `MessageDetail.jsx`）统一用 `/order/<id>`。`/my-leases` 亦已在 `App-H5.jsx:292` 注册。）
 
 7. 提交按钮：`<Button style={primaryButtonStyle()} data-testid="account-cancel-submit" disabled={submitting || cooldown > 0 || terminal} onClick={handleSubmit}>{submitting ? '处理中...' : '注销账号'}</Button>`；进行中文案统一「处理中...」（AGENTS 提交按钮规范）。
 
@@ -245,7 +261,7 @@ export default definePageConfig({
 | R1 设置页危险入口（`frontend-mobile/src/pages/Setting.jsx`） | `frontend-mobile/src/pages/Setting.jsx` | `/setting` 与 `pages-weapp/setting/index` | 已登录顾客打开设置页 | H5（jsdom `render(` + `fireEvent`） | 协议卡片之外渲染「注销账号」入口行；点击后跳转 `/account-cancel`；协议 8 行不变 | `bash scripts/verify-3169.sh r1` → `docs/evidence/3169/R1-setting-entry.txt`（`@testing-library`） |
 | R2 确认页渲染（`frontend-mobile/src/pages/AccountCancel.jsx`） | `frontend-mobile/src/pages/AccountCancel.jsx` | `/account-cancel` 与 `pages-weapp/account-cancel/index` | 页面首次打开 | H5（jsdom `render(`） | 4 条影响说明 + 逐字确认输入框 + 密码输入框 + 48px 提交按钮全部可见，零渲染错误 | `bash scripts/verify-3169.sh r2` → `docs/evidence/3169/R2-page-render.txt` |
 | R3 逐字确认客户端拦截 | `frontend-mobile/src/pages/AccountCancel.jsx` | 同上 | 确认词为空或错字 vs 逐字匹配 | H5（`fireEvent` 点击提交） | 不匹配 → 零网络请求 + 确认行内错误；匹配 → 发起 1 次请求 | `bash scripts/verify-3169.sh r3` → `docs/evidence/3169/R3-confirm-guard.txt` |
-| R4 阻断态 40921 / 40922 | `frontend-mobile/src/pages/AccountCancel.jsx` | 同上 | 服务端返回 40921（含 1 单）或 40922（含 1 账单） | H5（`render(` + `fireEvent`） | 订单号与状态中文可见；账单类型中文 + `¥12.00` + 状态可见；均给出「去处理」按钮；提交按钮恢复可点 | `bash scripts/verify-3169.sh r4` → `docs/evidence/3169/R4-blockers.txt` |
+| R4 阻断态 40921 / 40922 | `frontend-mobile/src/pages/AccountCancel.jsx` | 同上 | 服务端返回 40921（含 1 单）或 40922（含 1 账单） | H5（`render(` + `fireEvent`） | 订单号与状态中文可见；账单类型中文 + `¥12.00` + 状态可见；均给出「去处理」按钮；提交按钮恢复可点；**点击「去处理账单」必须到达订单详情路由**（`/order/:id` 桩渲染，未到达即用例失败） | `bash scripts/verify-3169.sh r4` → `docs/evidence/3169/R4-blockers.txt` |
 | R5 错误分支 40923 / 42900 / 42300 / 40924 / 50000 | `frontend-mobile/src/pages/AccountCancel.jsx` | 同上 | 依次返回 40923、42900（60 秒）、42300（30 秒）、40924、502-50000 | H5（`render(` + `fireEvent`） | 40923 密码行内且表单保留；42900 展示剩余 60 秒且按钮禁用；42300 展示锁定 30 秒；40924 无重试按钮且终态禁用；50000 可重试 | `bash scripts/verify-3169.sh r5` → `docs/evidence/3169/R5-error-branches.txt` |
 | R6 成功态（清会话 + toast + 回首页） | `frontend-mobile/src/pages/AccountCancel.jsx` | 同上 | 服务端返回 200 / 20000 | H5（`render(` + `fireEvent`） | `token` 与权限缓存等会话键全部清除；`dialog.toast('账号已注销')` 被调用 1 次；`navigation.resetToHome()` 被调用 1 次；零渲染错误 | `bash scripts/verify-3169.sh r6` → `docs/evidence/3169/R6-success.txt` |
 | R7 weapp 产物（页面注册 + 原生标签探针） | `frontend-mobile/src/pages-weapp/account-cancel/index.tsx`、`frontend-mobile/src/pages-weapp/account-cancel/index.config.ts`、`frontend-mobile/src/app.config.ts` | `pages-weapp/account-cancel/index` | `npm run build:weapp`（Node 22） | weapp | 构建 exit 0；`dist-weapp/**/*.wxml`（排除 `base.wxml`）原生 HTML 交互标签命中 0；页面产物 `dist-weapp/pages-weapp/account-cancel/index.js` 存在 | `bash scripts/verify-3169.sh r7` → `docs/evidence/3169/R7-weapp-probe.txt` |
@@ -274,7 +290,7 @@ export default definePageConfig({
 - R1：`R1_RENDER_ERRORS=0`、`R1_ENTRY_PRESENT=1`、`R1_ENTRY_NAV=1`、`R1_AGREEMENT_ROWS=8`。
 - R2：`R2_RENDER_ERRORS=0`、`R2_NOTICE_ITEMS=4`、`R2_CONFIRM_INPUT=1`、`R2_PASSWORD_INPUT=1`、`R2_SUBMIT_BUTTON=1`、`R2_SUBMIT_HEIGHT=48`。
 - R3：`R3_NO_REQUEST_ON_MISMATCH=1`、`R3_CONFIRM_INLINE_ERROR=1`、`R3_REQUEST_ON_MATCH=1`。
-- R4：`R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_SUBMIT_ENABLED=1`。
+- R4：`R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_BILL_JUMP=1`、`R4_SUBMIT_ENABLED=1`。
 - R5：`R5_PASSWORD_RETAINED=1`、`R5_THROTTLE_SECONDS=60`、`R5_THROTTLE_SUBMIT_DISABLED=1`、`R5_LOCKED_SECONDS=30`、`R5_FORBIDDEN_NO_RETRY=1`、`R5_SERVER_ERROR_RETRY=1`。
 - R6：`R6_RENDER_ERRORS=0`、`R6_TOKEN_CLEARED=1`、`R6_PERMS_CLEARED=1`、`R6_TOAST_CALLS=1`、`R6_HOME_RESET_CALLS=1`。
 - R7：`R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NATIVE_TAGS=0`、`R7_WEAPP_PAGE_BUNDLE=1`。
@@ -307,13 +323,34 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | R1 | `bash scripts/verify-3169.sh r1` | `docs/evidence/3169/R1-setting-entry.txt` | exit 0；首行 provenance；`@testing-library` 单文件 `vitest run` 真实 `render(` + `fireEvent` 断言 `R1_RENDER_ERRORS=0`、`R1_ENTRY_PRESENT=1`、`R1_ENTRY_NAV=1`、`R1_AGREEMENT_ROWS=8`；末行 `RESULT: PASS` | `R1_RENDER_ERRORS=0`、`R1_ENTRY_PRESENT=1`、`R1_ENTRY_NAV=1`、`R1_AGREEMENT_ROWS=8` | 入口未渲染或点击无跳转 → `R1_ENTRY_PRESENT` 或 `R1_ENTRY_NAV` 变 0；误删协议行 → `R1_AGREEMENT_ROWS` 非 8；渲染崩溃 → `R1_RENDER_ERRORS` 非 0 | dev |
 | R2 | `bash scripts/verify-3169.sh r2` | `docs/evidence/3169/R2-page-render.txt` | exit 0；首行 provenance；`render(` 后断言 `R2_RENDER_ERRORS=0`、`R2_NOTICE_ITEMS=4`、`R2_CONFIRM_INPUT=1`、`R2_PASSWORD_INPUT=1`、`R2_SUBMIT_BUTTON=1`、`R2_SUBMIT_HEIGHT=48`；末行 `RESULT: PASS` | `R2_RENDER_ERRORS=0`、`R2_NOTICE_ITEMS=4`、`R2_CONFIRM_INPUT=1`、`R2_PASSWORD_INPUT=1`、`R2_SUBMIT_BUTTON=1`、`R2_SUBMIT_HEIGHT=48` | 漏影响说明条目 → `R2_NOTICE_ITEMS` 非 4；用原生 input 代替 Taro Input（weapp 不渲染）→ `R2_CONFIRM_INPUT` 变 0；按钮未复用 48px 共享契约 → `R2_SUBMIT_HEIGHT` 非 48 | dev |
 | R3 | `bash scripts/verify-3169.sh r3` | `docs/evidence/3169/R3-confirm-guard.txt` | exit 0；首行 provenance；`fireEvent` 提交断言 `R3_NO_REQUEST_ON_MISMATCH=1`、`R3_CONFIRM_INLINE_ERROR=1`、`R3_REQUEST_ON_MATCH=1`；末行 `RESULT: PASS` | `R3_NO_REQUEST_ON_MISMATCH=1`、`R3_CONFIRM_INLINE_ERROR=1`、`R3_REQUEST_ON_MATCH=1` | 错字仍发请求 → `R3_NO_REQUEST_ON_MISMATCH` 变 0；不显示行内错误 → `R3_CONFIRM_INLINE_ERROR` 变 0；正确词不发请求 → `R3_REQUEST_ON_MATCH` 变 0 | dev |
-| R4 | `bash scripts/verify-3169.sh r4` | `docs/evidence/3169/R4-blockers.txt` | exit 0；首行 provenance；`@testing-library` 渲染断言 `R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_SUBMIT_ENABLED=1`；末行 `RESULT: PASS` | `R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_SUBMIT_ENABLED=1` | 只弹通用 toast 不展示明细 → `R4_ORDERS_RENDERED` 或 `R4_BILLS_RENDERED` 变 0；金额按分显示（1200 而非 ¥12.00）→ `R4_BILL_AMOUNT_YUAN` 变 0；阻断后按钮仍禁用 → `R4_SUBMIT_ENABLED` 变 0 | dev |
+| R4 | `bash scripts/verify-3169.sh r4` | `docs/evidence/3169/R4-blockers.txt` | exit 0；首行 provenance；`@testing-library` 渲染断言 `R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_BILL_JUMP=1`、`R4_SUBMIT_ENABLED=1`；末行 `RESULT: PASS` | `R4_ORDERS_RENDERED=1`、`R4_ORDER_STATUS_CN=1`、`R4_ORDER_JUMP=1`、`R4_BILLS_RENDERED=1`、`R4_BILL_AMOUNT_YUAN=1`、`R4_BILL_TYPE_CN=1`、`R4_BILL_JUMP=1`、`R4_SUBMIT_ENABLED=1` | 只弹通用 toast 不展示明细 → `R4_ORDERS_RENDERED` 或 `R4_BILLS_RENDERED` 变 0；金额按分显示（1200 而非 ¥12.00）→ `R4_BILL_AMOUNT_YUAN` 变 0；阻断后按钮仍禁用 → `R4_SUBMIT_ENABLED` 变 0；H5 写 `/order?id=`（未注册路由）或点击后未渲染订单详情桩 → `R4_BILL_JUMP` 变 0 | dev |
 | R5 | `bash scripts/verify-3169.sh r5` | `docs/evidence/3169/R5-error-branches.txt` | exit 0；首行 provenance；`render(` + `fireEvent` 断言 `R5_PASSWORD_RETAINED=1`、`R5_THROTTLE_SECONDS=60`、`R5_THROTTLE_SUBMIT_DISABLED=1`、`R5_LOCKED_SECONDS=30`、`R5_FORBIDDEN_NO_RETRY=1`、`R5_SERVER_ERROR_RETRY=1`；末行 `RESULT: PASS` | `R5_PASSWORD_RETAINED=1`、`R5_THROTTLE_SECONDS=60`、`R5_THROTTLE_SUBMIT_DISABLED=1`、`R5_LOCKED_SECONDS=30`、`R5_FORBIDDEN_NO_RETRY=1`、`R5_SERVER_ERROR_RETRY=1` | 把 42900 当密码错误并清空输入框 → `R5_PASSWORD_RETAINED` 变 0；不展示剩余秒数 → `R5_THROTTLE_SECONDS` 非 60；40924 仍可重试 → `R5_FORBIDDEN_NO_RETRY` 变 0 | dev |
 | R6 | `bash scripts/verify-3169.sh r6` | `docs/evidence/3169/R6-success.txt` | exit 0；首行 provenance；`render(` + `fireEvent` 断言 `R6_RENDER_ERRORS=0`、`R6_TOKEN_CLEARED=1`、`R6_PERMS_CLEARED=1`、`R6_TOAST_CALLS=1`、`R6_HOME_RESET_CALLS=1`；末行 `RESULT: PASS` | `R6_RENDER_ERRORS=0`、`R6_TOKEN_CLEARED=1`、`R6_PERMS_CLEARED=1`、`R6_TOAST_CALLS=1`、`R6_HOME_RESET_CALLS=1` | 只清 token 不清权限缓存 → `R6_PERMS_CLEARED` 变 0；未 toast → `R6_TOAST_CALLS` 非 1；未回首页 → `R6_HOME_RESET_CALLS` 变 0 | dev |
 | R7 | `bash scripts/verify-3169.sh r7` | `docs/evidence/3169/R7-weapp-probe.txt` | exit 0；首行 provenance；`evidence_type: static` 产物结构断言（构建退出码 + wxml 原生标签探针 + 页面 bundle 存在）`R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NATIVE_TAGS=0`、`R7_WEAPP_PAGE_BUNDLE=1`；末行 `RESULT: PASS` | `R7_WEAPP_BUILD_EXIT=0`、`R7_WEAPP_NATIVE_TAGS=0`、`R7_WEAPP_PAGE_BUNDLE=1` | 引入原生 `div/img/button/input` 做可达控件 → `R7_WEAPP_NATIVE_TAGS` 非 0；漏 `weappPages` 登记 → `R7_WEAPP_PAGE_BUNDLE` 变 0；Node 24 构建 → 失败 | dev |
 | R8 | `bash scripts/verify-3169.sh r8` | `docs/evidence/3169/R8-h5-build.txt` | exit 0；首行 provenance；Node 22 `npm run build:h5` 退出码进 token `R8_H5_BUILD_EXIT=0`；末行 `RESULT: PASS` | `R8_H5_BUILD_EXIT=0` | 漏 H5 薄壳或 `h5Pages` 登记 → 构建失败；Node 24 构建 → 失败 | dev |
 | R9 | `bash scripts/verify-3169.sh r9` | `docs/evidence/3169/R9-eslint.txt` | exit 0；首行 provenance；`npx eslint` 退出码 + `no-undef` 命中数 + 检查文件数 `R9_ESLINT_EXIT=0`、`R9_ESLINT_NO_UNDEF=0`、`R9_ESLINT_FILES=4`；末行 `RESULT: PASS` | `R9_ESLINT_EXIT=0`、`R9_ESLINT_NO_UNDEF=0`、`R9_ESLINT_FILES=4` | 漏 import（如 `getInputValue`）→ `R9_ESLINT_NO_UNDEF` 非 0；只 lint 3 文件 → `R9_ESLINT_FILES` 非 4 | dev |
 | R10 | `bash scripts/verify-3169.sh r10` | `docs/evidence/3169/R10-ui-doc.txt` | exit 0；首行 provenance；`evidence_type: static` 文档断言 `R10_UI_DOC_SECTION=1`、`R10_UI_DOC_FIELDS=2`、`R10_UI_DOC_BLOCKERS=6`、`R10_UI_DOC_SUCCESS=1`；末行 `RESULT: PASS` | `R10_UI_DOC_SECTION=1`、`R10_UI_DOC_FIELDS=2`、`R10_UI_DOC_BLOCKERS=6`、`R10_UI_DOC_SUCCESS=1` | 未新增 `### 2.26` → `R10_UI_DOC_SECTION` 变 0；缺字段说明 → `R10_UI_DOC_FIELDS` 非 2；缺阻断口径 → `R10_UI_DOC_BLOCKERS` 非 6 | dev |
+
+### Evidence Types
+
+本表声明每行的 `evidence_type`（形状见 `prompts/checks/verification-matrix.md` §9.1）。`evidence_type` 只有四种取值：`render` / `static` / `batch` / `manual`；本单无 `batch`（无后端全量套件）与 `manual`（无真机/运维回执）。
+
+| 行 ID | evidence_type | 说明 |
+|-------|---------------|------|
+| R1 | render | jsdom 真实 `render(` + `fireEvent`：设置页危险入口渲染 + 点击跳转断言 |
+| R2 | render | jsdom 真实 `render(`：4 条说明 + 确认框 + 密码框 + 48px 按钮可见性/样式值 |
+| R3 | render | `fireEvent` 提交：错字零请求 + 行内错误；匹配词发起 1 次请求 |
+| R4 | render | `fireEvent`：40921/40922 明细渲染 + 两条真实跳转断言（`/my-leases`、`/order/:id`） |
+| R5 | render | `fireEvent`：40923/42900/42300/40924/50000 逐码落位与按钮状态 |
+| R6 | render | `fireEvent`：成功态清会话 + toast + 回首页调用计数 |
+| R7 | static | weapp 构建产物结构断言（构建退出码 + `dist-weapp/**/*.wxml` 原生标签探针 + 页面 bundle 存在）；非 `render(` 形状，渲染门禁由 R1–R6 承担，属 D14 的 **Owner 豁免（UI static exemption）** |
+| R8 | static | H5 构建退出码（薄壳 + `h5Pages` 登记是否可解析）；非 UI 行为行 |
+| R9 | static | ESLint 退出码 + `no-undef` 命中数；源码结构断言 |
+| R10 | static | 文档口径静态断言（`docs/spec/ui/ui.md`），非 UI 运行行 |
+
+- `evidence_type: static` 两行（R7/R10）的豁免依据见 `## Decision Lock` D14（含 `Owner 豁免` / `UI static exemption` 字面量）。
+- R7 不满足 `render(` 形状是**结构性**的：它的断言对象是构建产物（wxml/bundle），不是可渲染组件；若强行用 `render(` 代替会退化成「只证明组件可渲染」，丢失 weapp 可达性门禁（#2122 教训）。
+
 
 ## Input Truth & Tool Preflight
 
@@ -344,6 +381,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - 40921 的 `status` 是**原始枚举值**，必须先经 `ORDER_STATUS_LABELS` 映射为中文再渲染；直接渲染原值 → `R4_ORDER_STATUS_CN` 变 0。
 - 40922 的 `amount` 是**分**；`formatCents` 是唯一转换入口（内联 `/100` → `R4_BILL_AMOUNT_YUAN` 断言失效）。
 - fixture 必须与真实响应同形：错误分支的 `data` 必须带 `orders` / `items` / `retry_after_seconds`，不得用 `{}`（否则断言恒真、失去意义）。
+- **Rev 2 追加**：任何跨端跳转的 URL 必须先在 `App-H5.jsx` / `app.config.ts` 找到注册项再写进计划（本次 `/order?id=` 即为反例：未注册路由 → 空白页且无报错）；R4 以 MemoryRouter 桩路由 + 真实 `fireEvent.click` 断言到达，禁止只断言「按钮存在」。
+- **Rev 2 追加**：UI 行若断言对象是构建产物（非组件渲染），必须同时在 `### Evidence Types` 标注 `static` 并在 Decision Lock 写明 `Owner 豁免`（P16 口径），不得只在断言文本里写 `evidence_type: static`（plan-lint 与 pre-ready P16 判据不同）。
 
 **工具预检（light 边界）**
 
@@ -368,6 +407,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | **D11** R10 为文档静态证据（`evidence_type: static`），Architect 豁免渲染要求；UI 运行期由 R1–R6 承担 | Architect | `verification-matrix` §2.1 rule 3 对文档行允许静态证据；渲染门禁由 R1–R6 的 `render(` 断言覆盖 | 若要求 R10 渲染证据 → 无法映射到生产入口，需拆行 |
 | **D12** `WARN:CHECK_UNKNOWN_TAG status:todo` 登记不忽略 | Architect | 状态标签不派生检查模块（selector 输出） | 静默忽略 → 计划不完整 |
 | **D13** 本单不再拆分 | Architect | 父单已完成 S1/S2 拆分；本单是「入口 + 页面 + 路由 + 登记 + 文档」的最小可验收闭环，再拆会把同一流程切成两个不可独立验收的 Issue（入口点击即失败） | 若坚持拆分 → 需重新定义 R1–R6 的可独立验收边界 |
+| **D14** **Owner 豁免（UI static exemption）**：R7（weapp 构建产物探针）与 R10（`docs/spec/ui/ui.md` 文档口径）以 `evidence_type: static` 收口，不使用 `render(` / `fireEvent` / `screen` / `@testing-library` / `DOM` 形状 | Architect（R7/R10 的断言对象是构建产物与文档，不可映射到生产入口渲染；UI 运行期门禁由 R1–R6 的 jsdom `render(` 真实断言承担；与 `docs/evidence/3359/plan.md` D6 已通过的写法一致） | 若审计要求 R7/R10 也提供渲染证据 → 无法映射生产入口，须拆行或改判据（回 Architect，不得由 Developer 在实现期自行降级） |
 
 ## Out of Scope
 
@@ -415,8 +455,9 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 ### Workload
 
 - Size: M
-- Basis: 7 个产品源文件（1 新增页面 + 2 薄壳 + 1 页面配置 + 3 登记/路由）+ 1 个页面渲染用例 + 1 个证据 runner + 1 处文档；10 条证据行（6 行渲染/交互、weapp 构建+探针、H5 构建、ESLint、文档静态）；无 migration / 无 API 变更 / 无 DB / 无跨仓依赖
+- Basis: **Rev 2 重估（未被冻结、首次 review 前）**：7 个产品源文件（1 新增页面 + 2 薄壳 + 1 页面配置 + 3 登记/路由）+ 1 个页面渲染用例 + 1 个证据 runner + 1 处文档；10 条证据行（6 行渲染/交互、weapp 构建+探针、H5 构建、ESLint、文档静态）；Rev 2 只新增 1 个 R4 token（`R4_BILL_JUMP`）+ 1 个 `### Evidence Types` 段 + 1 条 Decision Lock，未增加文件数与工作流数；无 migration / 无 API 变更 / 无 DB / 无跨仓依赖
 - Confidence: high
 
 Model: DeepSeek V4.1 Flash 1017
+
 

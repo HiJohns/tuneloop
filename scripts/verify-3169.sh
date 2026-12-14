@@ -189,6 +189,7 @@ run_vitest_row() {
       want R4_BILLS_RENDERED 1 "$(tok "$log.clean" R4_BILLS_RENDERED)"
       want R4_BILL_AMOUNT_YUAN 1 "$(tok "$log.clean" R4_BILL_AMOUNT_YUAN)"
       want R4_BILL_TYPE_CN 1 "$(tok "$log.clean" R4_BILL_TYPE_CN)"
+      want R4_BILL_JUMP 1 "$(tok "$log.clean" R4_BILL_JUMP)"
       want R4_SUBMIT_ENABLED 1 "$(tok "$log.clean" R4_SUBMIT_ENABLED)"
       ;;
     'R5')
