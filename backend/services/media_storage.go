@@ -27,6 +27,9 @@ type MediaStorage interface {
 	// List enumerates objects under prefix (empty = all), backend-agnostic
 	// (#1914 P6: gc-media orphan sweep over OSS).
 	List(ctx context.Context, prefix string) ([]MediaObject, error)
+	// Read returns the object bytes (empty slice + nil error for a zero-byte
+	// object). #3428: 私有签署件只能经鉴权端点回字节，不得下发存储路径。
+	Read(ctx context.Context, key string) ([]byte, error)
 }
 
 // MediaObject is a backend-agnostic listing entry (LocalStorage file or OSS object).
@@ -41,9 +44,26 @@ type LocalStorage struct {
 }
 
 func NewLocalStorage() *LocalStorage {
+	return NewLocalStorageAt("./uploads/media")
+}
+
+// NewLocalStorageAt builds a local storage rooted at basePath.
+//
+// #3428：私有材料（担保协议签署件）必须落在静态根 `./uploads` **之外**，
+// 由调用方传入独立目录（AGREEMENT_SIGNED_DIR）。
+func NewLocalStorageAt(basePath string) *LocalStorage {
 	return &LocalStorage{
-		basePath: "./uploads/media",
+		basePath: basePath,
 	}
+}
+
+// Read returns the local object bytes (#3428).
+func (s *LocalStorage) Read(ctx context.Context, key string) ([]byte, error) {
+	data, err := os.ReadFile(s.fullPath(key))
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", key, err)
+	}
+	return data, nil
 }
 
 func (s *LocalStorage) fullPath(key string) string {

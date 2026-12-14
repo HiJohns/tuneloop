@@ -91,6 +91,19 @@ func (f *fakeBackend) Stat(_ context.Context, key string) (int64, bool, error) {
 	return int64(len(b)), true, nil
 }
 
+// Read 实现 MediaStorage.Read（#3428 接口扩展的编译面）。
+func (f *fakeBackend) Read(_ context.Context, key string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.objects[key]
+	if !ok {
+		return nil, errors.New("not found: " + key)
+	}
+	cp := make([]byte, len(b))
+	copy(cp, b)
+	return cp, nil
+}
+
 func chdirTemp(t *testing.T) {
 	t.Helper()
 	old, err := os.Getwd()

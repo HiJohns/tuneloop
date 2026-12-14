@@ -98,6 +98,9 @@ var allTables = []interface{}{
 	&models.PropertyOption{},          // #1902: instrument property flow tests
 	&models.InstrumentProperty{},      // #1902: instrument property flow tests
 	&models.TenantUserProfile{},       // #3299: 组织昵称（租户级用户资料）
+	&models.AgreementTemplate{},       // #3428: 担保协议模板（平台级，无外键）
+	&models.OrderAgreement{},          // #3428: 订单担保协议（order_id 唯一）
+	&models.AgreementReviewLog{},      // #3428: 协议上传/审核留痕（append-only）
 }
 
 var (
