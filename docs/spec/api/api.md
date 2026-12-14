@@ -636,7 +636,7 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 #### 邀请与成员申请（#2114，各级管各级）
 
-> **v2 口径（#3122；#3493/#3496 2026-12-14 修订）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。旧 `{identifier, role, note}` + “P3 接受时自注册”口径待迁移；以 v2 为准：lookup 分 create/invite，默认商户审批，`member:add` 可免审批；**邮箱选填**；create 审批后按 `password_mode=none|auto|manual` 建 IAM 用户（`none`+邮箱发邀请邮件；`none`+无邮箱不发邮件、管理端生成绑定二维码、用户扫码走既有合并流程 X→Y，X 废止且姓名保留为组织昵称；`auto/manual` 直接激活）；invite 接受后仅绑定。
+> **v2 口径（#3122；#3493/#3496/#3499 2026-12-14 修订）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。旧 `{identifier, role, note}` + “P3 接受时自注册”口径待迁移；以 v2 为准：lookup 分 create/invite，默认商户审批，`member:add` 可免审批；**邮箱选填**；create 审批后按 `password_mode=none|auto|manual` 建 IAM 用户（`none`+邮箱发邀请邮件；`none`+无邮箱不发邮件、管理端生成绑定二维码、用户扫码走既有合并流程 X→Y（无绑定账户时先走**邀请专用简化注册**，免会员费/无证件实名，创建基础顾客 Y 后回 Bind 页确认合并），X 废止且姓名保留为组织昵称；`auto/manual` 直接激活）；invite 接受后仅绑定。**会员费边界**：邀请入职简化注册不收会员费；标准顾客注册 / 员工自助开顾客账户（`/auth/registration-sessions` 两阶段）保留会员费。
 
 > **前置**：beaconiam#491（各级解绑 / customer 挂载 / bind 改角色 / 删用户收紧 / 登录上下文统一）。
 
@@ -648,22 +648,28 @@ Body：`{ "role": "site_admin" | "site_member" }`
 | `GET /api/sites/:id/member-invites` | `site_admin`（本网点）或 `member:invite` | 网点管理员查看本网点/本人提交的申请记录（只读状态 + 激活子态）；与 `/admin/invites` 使用同一状态字段；用于「已创建、已批准但尚未登录」可见与生成绑定二维码入口 |
 | `GET /api/admin/invites/pending-count` | `member:invite` | 待审批数（人员管理徽标） |
 | `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意：create 按 `password_mode` + 邮箱分派——`none`+有邮箱：IAM `CreateUser(skip_activation=false, 无密码, 有邮箱)` 发邀请邮件 → `pending_activation`（邮件）；`none`+无邮箱：IAM 建 pending 用户 X 且**不发送邮件** → `pending_activation`（待扫码绑定，`email` 可为空）；`auto/manual`：初始密码直接激活 → `accepted`；建号同时写 X 的组织昵称初值=create.name（#3300）；invite 模式转 `pending` 并发邀请 |
-| `POST /api/admin/invites/:id/bind-qr` | `member:invite` 或提交该申请的 `site_admin`（限本网点） | **#3493/#3496**：为 `pending_activation`（待扫码绑定）的预建账号 X 生成管理员代绑二维码（非当前登录用户）；校验 invite 状态/权限/范围；返回 `data:{token, wxacode_base64, expires_at}`；短 TTL、单次消费、可重新生成；不得对已完成/非待激活状态生成 |
+| `POST /api/admin/invites/:id/bind-qr` | `member:invite` 或提交该申请的 `site_admin`（限本网点） | **#3493/#3496/#3499**：为 `pending_activation`（待扫码绑定）的预建账号 X 生成管理员代绑二维码（非当前登录用户）；校验 invite 状态/权限/范围；返回 `data:{token, wxacode_base64, expires_at}`；**TTL 需覆盖扫码+简化注册耗时（≥30 分钟或可刷新，单次消费于合并确认）**、可重新生成；不得对已完成/非待激活状态生成 |
+| `GET /api/wechat-bind/invite-context?token=` | 公开（token 本身为凭证） | **#3499**：按绑定 token 返回邀请上下文 `{merchant_name, site_name, role_label, invitee_name}`（商户级邀请 `site_name` 为空）；供 Bind 页与简化注册页展示「邀请加入 XX（商户名）· YY（网点名）」；token 无效/过期 → `400/40002` 或 `404` 显式文案；不得返回其他敏感信息 |
+| `POST /api/auth/invite-register` | 公开（`bind_token` 授权） | **#3499 新增（或等价邀请注册端点）**：`{bind_token, name, phone, nickname?, email?, agreed_terms:true, exchange_token?, wx_code?}` → 校验 token 对应 `pending_activation` 邀请与协议同意；创建 **active 基础顾客账户 Y**（`customer` 零权限角色）、绑定当前微信 openid、本地 `users` 同步；**不收会员费、不要求身份证/第二证件/实名**；必须处理预建 X 占用手机号/登录名的唯一键冲突（原子释放/迁移或等价方案，不得简单 409）；手机号属于其他非本邀请既有账户 → 409 中文提示用该账号登录/用户名密码登录后扫码；成功 `20000`（前端回 Bind 页带原 token 继续合并）；不得替代/修改标准两阶段 `POST /auth/registration-sessions` 的会员费规则 |
 | `POST /api/admin/invites/:id/resend` | `member:invite` | 仅 `pending_activation` 且 `activation_channel=email`（邮箱非空）可重发 IAM 邀请邮件/设密链接；无邮箱/待扫码绑定不可调用（显式 `40002` 文案「该成员未填写邮箱，请生成绑定二维码」）；失败显式，不改状态 |
 | `POST /api/admin/invites/:id/reject` | `member:invite` | 商户管理员拒绝（带原因）→ 通知申请人 |
 | `POST /api/admin/merchants/:id/invites` | `member:invite` | 直接邀请加入商户 / 商户直属成员；请求体 `{identifier, kind}`，`kind` 白名单恰 `merchant_staff`（直属员工）/ `repair_technician`（维修师傅，商户级 `site_id IS NULL`）；未知 kind 落 `default` 降级 `merchant_member`（PC 前端白名单 `frontend-pc/src/utils/inviteKind.js` 收口，禁止透传任意 kind）。**PC 入口三处**（#3276）：直属成员管理「邀请直属成员」弹窗、人员管理「创建员工」撞库确认框、商户详情「添加管理员」跨租户分支——三处均需选「邀请身份」，提交的 kind 与所选逐字一致；网点管理员/网点员工**不在**该端点（走 `POST /api/sites/:id/invites/send` 的 `pending_approval` 审批流），`site_id` 无该端点语义 |
 | `POST /api/admin/platform-staff/invites` | `system_admin` | 平台直属成员邀请 |
 
-- **无邮箱扫码流程复用既有端点（#3496）**：`POST /api/admin/invites/:id/bind-qr` 为 X 生成绑定码 → 用户已有个人账户 Y 的微信扫码 → 既有 `POST /api/wechat-bind/confirm` 返回 `40900 + data.needs_merge`（target=X, existing=Y）→ Bind 页二次确认 → 既有 `POST /api/wechat-bind/merge` → IAM `wx-merge-confirm`（`allowPendingFrom=true`，`migratePassword=false`）→ X `obsolete`，Y 保留并承接组织关系；本地 `syncMergedAccountLocal` 迁移 staff 行并转移组织昵称（#3300）；邀请 `accepted`。**不新增 set-password 端点，不要求给 X 设密码**。PC 轮询沿用既有状态（`pending`/`needs_merge`/`merged`/`expired` 等）；成功后变 `merged`。
-- **状态机（v2）**：create——`none`+有邮箱：`pending_approval →(同意) pending_activation(邮件已发) →(用户点链接并在 /setup-password 设密成功) accepted`；`none`+无邮箱：`pending_approval →(同意) pending_activation(待扫码绑定) →(管理员生成二维码→用户已有账户 Y 扫码→needs_merge 确认并合并 X→Y) accepted`；`auto/manual`：`pending_approval →(同意) accepted`；invite：`pending_approval →(同意) pending →(接受) accepted`；免审批时跳过 `pending_approval`；商户拒绝 → `abandoned`；用户拒绝 → `rejected`；超时（72h）→ `expired`；`cancelled`
-- **`completed` 判据（#3496）**：`none`+有邮箱以密码设置成功为准（不得仅凭 IAM `/confirm` 的 `user.activated` 早触发事件判完成）；`none`+无邮箱以合并确认成功（X→Y）为准，不要求 X 设密或激活；取消合并/关闭页面保持 `pending_activation`（待扫码绑定）。
-- **状态子态（`pending_activation`）**：`email` 已发邀请邮件（可重发邮件）；`qr_bind` 待扫码绑定（可生成绑定二维码）；由 `staff_invites.activation_channel` + `activated_at` 派生。
+- **无邮箱扫码流程复用既有端点（#3496/#3499）**：`POST /api/admin/invites/:id/bind-qr` 为 X 生成绑定码（TTL 覆盖注册）→ Bind 页 `wx.login` + `GET /auth/wx-accounts`：
+  - **已有存活个人账户 Y** → 既有 `POST /api/wechat-bind/confirm` 返回 `40900 + data.needs_merge`（target=X, existing=Y；附带 `merchant_name`/`site_name`/`role_label` 或由 invite-context 提供）→ Bind 页展示「邀请加入 XX · YY」二次确认 → `POST /api/wechat-bind/merge` → IAM `wx-merge-confirm`（`allowPendingFrom=true`，`migratePassword=false`）→ X `obsolete`、Y 保留并承接组织关系；本地迁移 staff 行 + 组织昵称转 Y（#3300）→ 邀请 `accepted`；
+  - **无任何绑定账户** → Bind 页**不调用 confirm**，带 token 进邀请专用简化注册页 → `POST /api/auth/invite-register` 创建基础顾客 Y（**免会员费/无证件实名**）+ 绑定 openid → 回 Bind 页重新 `wx-accounts`（已有 Y）→ 走上一条合并确认；
+  - **后端兜底**：`POST /api/wechat-bind/confirm` 对「`pending_activation`+`qr_bind` 的预建邀请 X + openid 无任何存活账户」必须返回 `20000 + data:{needs_registration:true}`（不得调用 IAM 绑定 X / 不得显示绑定成功）；必须在校验阶段识别，不得先绑定 X 再回滚。PC 轮询沿用既有状态（`pending`/`needs_merge`/`merged`/`expired` 等）；成功后变 `merged`。**不新增 set-password 端点，不要求给 X 设密码**。
+- **状态机（v2）**：create——`none`+有邮箱：`pending_approval →(同意) pending_activation(邮件已发) →(用户点链接并在 /setup-password 设密成功) accepted`；`none`+无邮箱：`pending_approval →(同意) pending_activation(待扫码绑定) →(管理员生成二维码→用户扫码：已有账户直接 needs_merge，或先 invite-register 建 Y 再回 Bind)→ needs_merge 确认并合并 X→Y → accepted`；`auto/manual`：`pending_approval →(同意) accepted`；invite：`pending_approval →(同意) pending →(接受) accepted`；免审批时跳过 `pending_approval`；商户拒绝 → `abandoned`；用户拒绝 → `rejected`；超时（72h）→ `expired`；`cancelled`
+- **`completed` 判据（#3496/#3499）**：`none`+有邮箱以密码设置成功为准（不得仅凭 IAM `/confirm` 的 `user.activated` 早触发事件判完成）；`none`+无邮箱以合并确认成功（X→Y）为准，不要求 X 设密或激活；取消合并/关闭页面/注册中途退出保持 `pending_activation`（待扫码绑定）。
+- **状态子态（`pending_activation`）**：`email` 已发邀请邮件（可重发邮件）；`qr_bind` 待扫码绑定（可生成绑定二维码；含扫码后未注册/已注册待确认合并）；由 `staff_invites.activation_channel` + `activated_at` 派生。
 - **组织昵称（#3297/#3299/#3300）**：管理员指定的 `name` 作为 X 的组织昵称初值（建号时写入 `tenant_user_profiles.nickname`）；X→Y 合并时按 #3300 转移到 Y 在本商户的组织昵称，**不覆盖** Y 的 `users.name`/`users.nickname`/IAM 账户名；工作场合展示按 #3299 解析器。
+- **会员费边界（#3499）**：邀请专用简化注册 `POST /api/auth/invite-register` **不收会员费**、不要求证件/实名；标准顾客注册（`POST /auth/register`、weapp 两阶段 `POST /auth/registration-sessions` + 会员费支付回调）与员工自助开顾客账户（AccountSelect「注册为顾客」/ 结算拦截「尚未注册会员」→ 标准 profile-complete）**保留会员费**；`POST /api/user/register-as-customer` 现状保留（前端暂无调用，见 #3499 偏差记录）。
 - **权限**：审批/邀请 `member:invite`（cus_perm bit 30，商户管理员默认）；免审批添加 `member:add`（新增 bit 31，默认关闭，可由商户管理员授予 `site_admin`）；申请提交为网点管理员；绑定二维码生成允许 `member:invite` 或提交该申请的网点管理员（限本网点范围）
 - **各级管各级**：网点解绑仅解绑本级；商户「开除」= 解绑商户级并级联解绑其全部网点；删除用户仅系统管理员
 - **新建模式（v2）**：审批通过时由 tuneloop 调 IAM 建号（`password_mode=none|auto|manual`；邮箱选填），再绑定 `A:member(+customer)` / `B:member` / `C:{role}`；不再“接受时自注册”
 - **姓名不丢失**：create 申请必须持久化 `name`（`staff_invites.invitee_name` 与 `request_payload.name`）；旧 `{identifier, role, note}` 导致未注册申请对象列显示 `-` 的问题在 v2 修复；缺 `name` 返回 `40002`
-- **扫码微信无任何存活个人账户（无 Y）**：现有 `wx-bind` 会直接绑定 openid 到 X、不触发合并；目标口径要求 X 不成为最终账号，该边界见 MI-01 §9 待决（实现不得静默成功）。
+- **扫码微信无任何存活个人账户（无 Y）**：已定方案为 `needs_registration` → 邀请专用简化注册（免会员费/no 证件实名）创建 Y → 回 Bind 页合并；不得静默把 X 当最终账号（见 MI-01 §5.1/§6）。
 - 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status`；v2 增 `mode`、`request_payload`、`password_mode`、`password_ciphertext`、`force_password_change`、`iam_user_id`、`activated_at`；**#3493/#3496 增/明确** `activation_channel`，`password_mode` 取 `none|auto|manual`，`status` 增 `pending_activation/abandoned`）
 
 #### 身份前置与待提交订单契约（#2037 / #2039 / #2040 / #2041）
