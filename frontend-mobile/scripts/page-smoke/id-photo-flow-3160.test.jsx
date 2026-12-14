@@ -12,8 +12,8 @@
 //   R4/R5/R6 各有一例 weapp 形态回放（`Taro.request` 的 `data` 是对象，不同于上传路径的
 //   字符串）——Round 1 审计 Bug 1 的回归保护：删除成功不得被判失败（`readUploadJson`）。
 //   为遵守 Acceptance Freeze，这些回放复用同一 describe 的既有 token，不新增合同行。
-//   R7 weapp 取数失败 → 「加载失败，请重试」+ 重试入口 + 两个出口控件，不渲染相机，
-//      且不得出现「请先上传身份证」假提示。
+//   R7 weapp 取数失败 → 「加载失败，请稍后重试」+ 重试入口 + 两个出口控件，不渲染相机，
+//      且不得出现「请先上传身份证」假提示；旧文案「加载失败，请重试」不再出现（#3486 F1 翻转）。
 //   R8 H5 取数失败同上且不渲染采集组件；点重试并成功后采集组件出现（核心流程可继续）。
 //
 // 证据 token 走 process.stdout（page-smoke 的 setup.js 已静音 console.log）。
@@ -508,10 +508,11 @@ describe('R7 face verify weapp state load failure', () => {
     }))
 
     const { container } = renderInRouter(<FaceVerify />, ['/face-verify'])
-    await waitFor(() => expect(container.textContent).toContain('加载失败，请重试'))
+    await waitFor(() => expect(container.textContent).toContain('加载失败，请稍后重试'))
 
     const text = container.textContent || ''
-    const failMsgPresent = text.includes('加载失败，请重试') ? 1 : 0
+    const failMsgPresent = text.includes('加载失败，请稍后重试') ? 1 : 0
+    const oldMsgAbsent = text.includes('加载失败，请重试') ? 0 : 1
     const fakeHint = text.includes('请先上传身份证') ? 1 : 0
     const retryEntry = container.querySelector('[data-testid="face-verify-retry"]') ? 1 : 0
     const exitControls = [
@@ -522,6 +523,7 @@ describe('R7 face verify weapp state load failure', () => {
     const renderFatal = stopFatalWatch() > 0 ? 1 : 0
 
     emit(`WEAPP_FAIL_MSG_PRESENT=${failMsgPresent}`)
+    emit(`WEAPP_OLD_MSG_ABSENT=${oldMsgAbsent}`)
     emit(`WEAPP_FAKE_HINT=${fakeHint}`)
     emit(`WEAPP_RETRY_ENTRY=${retryEntry}`)
     emit(`WEAPP_EXIT_CONTROLS=${exitControls}`)
@@ -529,6 +531,7 @@ describe('R7 face verify weapp state load failure', () => {
     emit(`WEAPP_RENDER_FATAL=${renderFatal}`)
 
     expect(failMsgPresent).toBe(1)
+    expect(oldMsgAbsent).toBe(1)
     expect(fakeHint).toBe(0)
     expect(retryEntry).toBe(1)
     expect(exitControls).toBe(2)
@@ -556,10 +559,11 @@ describe('R8 face verify h5 state load failure and retry', () => {
     }))
 
     const { container, getByTestId } = renderInRouter(<FaceVerify />, ['/face-verify'])
-    await waitFor(() => expect(container.textContent).toContain('加载失败，请重试'))
+    await waitFor(() => expect(container.textContent).toContain('加载失败，请稍后重试'))
 
     const initialText = container.textContent || ''
-    const failMsgPresent = initialText.includes('加载失败，请重试') ? 1 : 0
+    const failMsgPresent = initialText.includes('加载失败，请稍后重试') ? 1 : 0
+    const oldMsgAbsent = initialText.includes('加载失败，请重试') ? 0 : 1
     const fakeHint = initialText.includes('请先上传身份证') ? 1 : 0
     const captureRenderedBeforeRetry = initialText.includes('自拍照片（必选）') ? 1 : 0
 
@@ -569,12 +573,14 @@ describe('R8 face verify h5 state load failure and retry', () => {
     const renderFatal = stopFatalWatch() > 0 ? 1 : 0
 
     emit(`H5_FAIL_MSG_PRESENT=${failMsgPresent}`)
+    emit(`H5_OLD_MSG_ABSENT=${oldMsgAbsent}`)
     emit(`H5_FAKE_HINT=${fakeHint}`)
     emit(`H5_RETRY_RECOVERS=${retryRecovers}`)
     emit(`H5_CAPTURE_RENDERED=${captureRenderedBeforeRetry}`)
     emit(`H5_RENDER_FATAL=${renderFatal}`)
 
     expect(failMsgPresent).toBe(1)
+    expect(oldMsgAbsent).toBe(1)
     expect(fakeHint).toBe(0)
     expect(retryRecovers).toBe(1)
     expect(captureRenderedBeforeRetry).toBe(0)
