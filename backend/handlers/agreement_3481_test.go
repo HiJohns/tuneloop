@@ -45,7 +45,8 @@ type ag3481Fixture struct {
 
 func ag3481Setup(t *testing.T) *ag3481Fixture {
 	t.Helper()
-	// 订单创建时间固定为 24h 前；模板 enabled_at 取 t0（适用）或 t0+48h（不适用）。
+	// t0 为 24h 前；R1/R2 的订单创建于 t0+2h（晚于两个候选的 enabled_at，均适用），
+	// R3 的订单创建于 t0（早于 t0+48h 的晚启用模板 → 存量豁免不适用）。
 	f := &ag3481Fixture{db: testfixtures.SetupTestDB(t)}
 	f.t0 = time.Now().UTC().Add(-24 * time.Hour).Truncate(time.Second)
 	f.seedGraph(t)
@@ -114,7 +115,9 @@ func ag3481Flag(ok bool) int {
 // TestAgreement3481TierPriority（R1）：档位模板优先于 `all`，即使 `all` 版本更高。
 func TestAgreement3481TierPriority(t *testing.T) {
 	f := ag3481Setup(t)
-	order := f.order(t, models.DepositTierReduced, f.t0)
+	// 订单创建晚于两个模板的 enabled_at，使 tier v1 与 all v2 都通过 D4 存量豁免
+	// 过滤并真正进入排序（否则只剩一个适用候选，档位优先比较器不参与决策）。
+	order := f.order(t, models.DepositTierReduced, f.t0.Add(2*time.Hour))
 
 	tierEnabled := f.t0
 	allEnabledLater := f.t0.Add(time.Hour)
@@ -143,8 +146,9 @@ func TestAgreement3481TieDeterminism(t *testing.T) {
 	f := ag3481Setup(t)
 
 	// 组 1：先插 `all` v1，再插档位 v1（且 `all` 的 enabled_at 更晚——若缺档位优先键，
-	// enabled_at 次级排序会把 `all` 排到前面）。
-	orderA := f.order(t, models.DepositTierReduced, f.t0)
+	// enabled_at 次级排序会把 `all` 排到前面）。订单创建晚于两个模板的 enabled_at，
+	// 保证两候选都通过 D4 过滤并进入排序。
+	orderA := f.order(t, models.DepositTierReduced, f.t0.Add(2*time.Hour))
 	allEnabled := f.t0.Add(time.Minute)
 	tierEnabled := f.t0
 	f.template(t, models.AgreementScopeValueAll, 1, &allEnabled)
@@ -171,7 +175,7 @@ func TestAgreement3481TieDeterminism(t *testing.T) {
 	// 组 2：清库后反向插入（先档位 v1，后 `all` v1）。
 	testfixtures.ResetTestDB(t)
 	f.seedGraph(t)
-	orderB := f.order(t, models.DepositTierReduced, f.t0)
+	orderB := f.order(t, models.DepositTierReduced, f.t0.Add(2*time.Hour))
 	tierB := f.template(t, models.DepositTierReduced, 1, &tierEnabled)
 	f.template(t, models.AgreementScopeValueAll, 1, &allEnabled)
 
