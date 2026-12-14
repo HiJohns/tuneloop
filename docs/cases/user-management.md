@@ -95,7 +95,7 @@ steps:
 
 # P-07 邀请与直属成员管理（#2114）
 
-> **v2 口径（#3122；#3493 2026-12-14 修订）**：本主题的权威用例见 [`member-invitation-v2.md`](./member-invitation-v2.md)。本节的“P3 接受时自注册”“申请加入仅 identifier/role/note”为旧口径；v2 改为：未注册→新建（审批后 IAM 建号；邮箱选填，`password_mode=none` 时有邮箱发邀请邮件设密、无邮箱走绑定二维码+设密，`auto`/`manual` 直接激活）、已注册非本商户→邀请需审批、已注册同商户→邀请免审批。
+> **v2 口径（#3122；#3493/#3496 2026-12-14 修订）**：本主题的权威用例见 [`member-invitation-v2.md`](./member-invitation-v2.md)。本节的“P3 接受时自注册”“申请加入仅 identifier/role/note”为旧口径；v2 改为：未注册→新建（审批后 IAM 建号；邮箱选填，`password_mode=none` 时有邮箱发邀请邮件设密、无邮箱走绑定二维码+扫码合并 X→Y（X 废止、姓名保留为组织昵称），`auto`/`manual` 直接激活）、已注册非本商户→邀请需审批、已注册同商户→邀请免审批。
 
 > 阶段 2 业务层（各级管各级）。领域契约见 [organization.md](./organization.md) O-02/O-04/O-05；UI 见 [ui.md §3.28](../spec/ui/ui.md)。
 
