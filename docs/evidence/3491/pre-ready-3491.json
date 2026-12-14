@@ -1,16 +1,16 @@
 {
   "issue": 3491,
-  "overall": "FAIL",
-  "plan": "/tmp/opencode/tuneloop/wt-3491/tmp/pre-ready-3491.MhXyUj/plan.md",
+  "overall": "PASS",
+  "plan": "/tmp/opencode/tuneloop/wt-3491/tmp/pre-ready-3491.hPONbV/plan.md",
   "plan_sha256": "7aa452b2ed5e7db30fba8bd17532805439ad8e855d4cd3d83e7e7424c2633296",
   "config_sha": "984e1977ac4af8b53eadb60700269cbf652014d3",
   "provenance": {
-    "build": "1.0.a34b8699a61b",
-    "commit": "a34b8699a61b3a1dbfc1c64cf281220c3c612213",
+    "build": "1.0.d2d73e725e6d",
+    "commit": "d2d73e725e6d111c6d80cb3a98de40627ccc2eb3",
     "dirty": false
   },
   "summary": "tmp/work-summary-3491.md",
-  "timestamp": "20261215-053808",
+  "timestamp": "20261215-054716",
   "checks": [
     {
       "id": "P1",
@@ -84,8 +84,8 @@
     },
     {
       "id": "P5",
-      "status": "FAIL",
-      "detail": "full gate has NEW failures vs d125b71d0703ed02de1092c02e3e1eab364fcad2: --- FAIL: TestBatchCreateOrder2512_GuestOrgFromSiteAndReject;--- FAIL: TestBatchCreateOrder_RentDaysOverridesEndDate;--- FAIL: TestCreateOrder2512_GuestOrgFromSite;--- FAIL: TestCreateOrderStaffGate2964;--- FAIL: TestCreateOrder_NoRentDays_LegacyPath;--- FAIL: TestResolveTestDBName_2288;"
+      "status": "PASS",
+      "detail": "full gate clean worktree; HEAD failures are a subset of baseline (d125b71d0703ed02de1092c02e3e1eab364fcad2); source head=run baseline=run command-source=explicit"
     },
     {
       "id": "P6",
@@ -119,8 +119,8 @@
     },
     {
       "id": "P13",
-      "status": "FAIL",
-      "detail": "fetch failed: origin; INFRA-BLOCKED"
+      "status": "PASS",
+      "detail": "fix commit and evidence artifacts are on origin/issue-3491"
     }
   ]
 }
