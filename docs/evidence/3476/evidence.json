@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "issue": 3476,
+  "build": "1.0.15f0d486c169",
+  "commit": "15f0d486c16910cf326bcfa94146b435e87dd828",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3476.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3476/R1-static-guard.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `GUARD_EXIT=0`、`PAGE_OVERFLOW_VIOLATIONS=0`、`OVERFLOWX_HITS=0`、`OVERFLOW_X_AUTO_HITS=0`、`SCANNED_FILES_OK=1`、`GUARD_SELFTEST_RED=1`、`SELFTEST_OVERFLOWX_CAUGHT=1`、`SELFTEST_OVERFLOW_X_AUTO_CAUGHT=1`、`GUARD_SELFTEST_GREEN=1`、`GUARD_BAD_ROOT_EXIT=2`、`BASE_GUARD_RED=1`、`BASE_STAFFORDERS_OVERFLOW_X_AUTO=1`；末行 `RESULT: PASS`；`evidence_type: static`",
+      "actual": "exit 0；首行 provenance（commit=15f0d486c16910cf326bcfa94146b435e87dd828, dirty=false）；frontend-mobile/src/pages 128 文件扫描 0 违规；红夹具两类命中各 1 共 2 违规且 exit 1，绿夹具含注释不误报 exit 0，坏 root exit 2，基线 StaffOrders.jsx（7b100347b9db）overflow-x-auto 命中 1 且 exit 1；GUARD_EXIT=0、PAGE_OVERFLOW_VIOLATIONS=0、OVERFLOWX_HITS=0、OVERFLOW_X_AUTO_HITS=0、SCANNED_FILES_OK=1、GUARD_SELFTEST_RED=1、SELFTEST_OVERFLOWX_CAUGHT=1、SELFTEST_OVERFLOW_X_AUTO_CAUGHT=1、GUARD_SELFTEST_GREEN=1、GUARD_BAD_ROOT_EXIT=2、BASE_GUARD_RED=1、BASE_STAFFORDERS_OVERFLOW_X_AUTO=1；末行 RESULT: PASS（evidence_type: static）",
+      "expected": "12 项 token 全为期望值",
+      "negative": "页面层残留 `overflowX` 或 `overflow-x-auto` → HITS/VIOLATIONS 非 0；守卫漏检旧写法或坏 root 不 exit 2 → selftest token 失配；基线 StaffOrders 本来合规 → BASE_GUARD_RED 失配",
+      "negative_result": "红夹具 tmp/r1-bad 同时含 legacy.jsx（overflow-x-auto）与 inline.jsx（overflowX: 'auto'），守卫实测 exit 1、OVERFLOWX_HITS=1、OVERFLOW_X_AUTO_HITS=1、PAGE_OVERFLOW_VIOLATIONS=2；坏 root 实测 exit 2；基线 origin/develop 的 StaffOrders.jsx 实测 exit 1 且 overflow-x-auto 命中 1；页面残留或守卫漏检会使对应 token 失配",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3476.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3476/R2-h5-render.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `RENDER_TEST_EXIT=0`、`STAFF_ORDERS_SCROLLX_CONTAINER=1`、`STAFF_ORDERS_SCROLLX_CONTRACT=1`、`STAFF_ORDERS_CHIPS_INNER_VIEW=1`、`STAFF_ORDERS_CHIPS_COUNT=8`、`STAFF_ORDERS_CHIP_CLICK_REQUESTS=1`、`STAFF_ORDERS_PLAIN_OVERFLOW_X_AUTO=0`、`STAFF_ORDERS_RENDER_ERRORS=0`；末行 `RESULT: PASS`；`evidence_type: render`",
+      "actual": "vitest jsdom 真实渲染 /staff/orders 的 <StaffOrders />：存在 [data-scroll-x=\"1\"] 容器且 style.overflowX=auto/overflowY=hidden/maxWidth=100%，直接子元素为 flex gap-2 whitespace-nowrap 的普通 View，渲染 8 个 active chips，点击「租赁中」发出 1 次含 status=in_lease 的 /warehouse/orders 请求，DOM 中 overflow-x-auto 命中 0，渲染错误 0；RENDER_TEST_EXIT=0、STAFF_ORDERS_SCROLLX_CONTAINER=1、STAFF_ORDERS_SCROLLX_CONTRACT=1、STAFF_ORDERS_CHIPS_INNER_VIEW=1、STAFF_ORDERS_CHIPS_COUNT=8、STAFF_ORDERS_CHIP_CLICK_REQUESTS=1、STAFF_ORDERS_PLAIN_OVERFLOW_X_AUTO=0、STAFF_ORDERS_RENDER_ERRORS=0；末行 RESULT: PASS（evidence_type: render）",
+      "expected": "8 项 token 全为期望值",
+      "negative": "容器回退为普通 View 或未带 `scrollX` → CONTAINER/CONTRACT 失配；chips 缺项或残留 `overflow-x-auto` → CHIPS_COUNT/PLAIN_OVERFLOW_X_AUTO 失配；点击 chip 未改筛 → CHIP_CLICK_REQUESTS 失配；渲染抛错 → RENDER_ERRORS 非 0",
+      "negative_result": "用例内断言 DOM 不含 overflow-x-auto（计数 0）、点击前后请求增量精确为 1 次 status=in_lease、chips 文案集合逐项等于 8 项且 window error/unhandledrejection/console.error 计数 0；任一条件不满足即 token 失配或 vitest 失败（RENDER_TEST_EXIT 非 0）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3476.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3476/R3-weapp-build.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `WEAPP_BUILD_EXIT=0`、`WEAPP_PAGE_JS_PRESENT=1`、`WEAPP_STAFF_ORDERS_SCROLLX=1`、`WEAPP_STAFF_ORDERS_OVERFLOW_X_AUTO=0`、`WEAPP_NATIVE_HTML_WXML=0`、`WEAPP_SHIM_ALIAS=0`；末行 `RESULT: PASS`；`evidence_type: static`",
+      "actual": "清空 frontend-mobile/dist-weapp 后 Node 22 执行 npm run build:weapp exit 0；dist-weapp/pages-weapp/staff-orders/index.js 存在且含 scrollX、不含 overflow-x-auto；wxml 产物探针（排除 base.wxml）0 命中原生 HTML 标签；config/index.js 无 @tarojs/components alias；WEAPP_BUILD_EXIT=0、WEAPP_PAGE_JS_PRESENT=1、WEAPP_STAFF_ORDERS_SCROLLX=1、WEAPP_STAFF_ORDERS_OVERFLOW_X_AUTO=0、WEAPP_NATIVE_HTML_WXML=0、WEAPP_SHIM_ALIAS=0；末行 RESULT: PASS（evidence_type: static）",
+      "expected": "6 项 token 全为期望值",
+      "negative": "`build:weapp` 失败或复用旧 dist → BUILD_EXIT/PAGE_JS_PRESENT 失配；产物仍为 `overflow-x-auto` 或无 `scrollX` → 对应 token 失配；weapp 构建链 alias shim 或出现原生 HTML 标签 → SHIM_ALIAS/NATIVE_HTML_WXML 非 0",
+      "negative_result": "构建前 rm -rf dist-weapp 强制 fresh build；页面 JS 缺失时 PAGE_JS_PRESENT=0 且 OVERFLOW_X_AUTO 兜底非 0；产物缺失/旧写法或无 scrollX 会使对应 token 失配；wxml 命中原生标签或 config alias 会输出非 0",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3476.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3476/R4-regression.txt"
+      ],
+      "assert": "exit 0；首行 provenance；含 `EXISTING_RENDER_TESTS=2`、`EXISTING_RENDER_EXIT=0`、`EXISTING_RENDER_UNCHANGED=1`；末行 `RESULT: PASS`；`evidence_type: render`",
+      "actual": "vitest 一次运行既有 2 个用例文件（scroll-pagination-3372.test.jsx / scrollx-contract-3381.test.jsx）exit 0；merge-base（7b100347b9db）到 fix HEAD 的变更集不含这两个文件；EXISTING_RENDER_TESTS=2、EXISTING_RENDER_EXIT=0、EXISTING_RENDER_UNCHANGED=1；末行 RESULT: PASS（evidence_type: render）",
+      "expected": "3 项 token 全为期望值",
+      "negative": "既有触底分页或 scrollX 契约用例失败 → EXISTING_RENDER_EXIT 非 0；为适配本单改动既有用例 → UNCHANGED 失配；少跑一个文件 → TESTS 失配",
+      "negative_result": "既有用例失败时 EXISTING_RENDER_EXIT 非 0；git diff --name-only 命中任一既有用例文件时 EXISTING_RENDER_UNCHANGED=0；文件缺失/少跑时 EXISTING_RENDER_TESTS 失配",
+      "pass": true
+    }
+  ]
+}

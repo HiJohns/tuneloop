@@ -1,0 +1,35 @@
+# build=1.0.15f0d486c169 # commit=15f0d486c16910cf326bcfa94146b435e87dd828 # dirty=false
+# #3476 R3：weapp fresh build 产物（Node 22 npm run build:weapp）
+● Webpack █████████████████████████ emitting (98%)  
+ after emit
+
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+✔ Webpack
+  Compiled successfully in 50.33s
+
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797256577562 hold_ms=59969
+WEAPP_PAGE_JS: /home/coder/opencode-worktrees/tuneloop/wt-3476/frontend-mobile/dist-weapp/pages-weapp/staff-orders/index.js scrollX=1 overflow-x-auto=0
+WEAPP_BUILD_EXIT=0
+WEAPP_PAGE_JS_PRESENT=1
+WEAPP_STAFF_ORDERS_SCROLLX=1
+WEAPP_STAFF_ORDERS_OVERFLOW_X_AUTO=0
+WEAPP_NATIVE_HTML_WXML=0
+WEAPP_SHIM_ALIAS=0
+VERIFY_HIT=29
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
