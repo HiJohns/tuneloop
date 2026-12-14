@@ -6,7 +6,7 @@
 - build: 1.0.cd78c005c6cf
 - commit: cd78c005c6cffbadabe54a607ec337ee0a7adfb6
 - dirty: false
-- gate: not recorded (docs/evidence/3437/pre-ready-3437.json absent)
+- gate: PASS (docs/evidence/3437/pre-ready-3437.json)
 - evidence rows: 6/6 PASS
 
 ### Evidence Contract
@@ -49,6 +49,6 @@
 
 ### Conclusion
 
-- 结论：本批 16 个 evidence runner 已全部替换为不可变 pin 常量，allowlist 由 208 降至 193，`check-evidence-pins.sh` 返回 `RESULT: PASS`；6/6 矩阵行 PASS。
+- 结论：本批 16 个 evidence runner 已全部替换为不可变 pin 常量，allowlist 由 208 降至 193，`scripts/check-evidence-pins.sh` 返回 `RESULT: PASS`；6/6 矩阵行 PASS。
 - 风险：本批零产品代码改动；历史 runner 的业务 token 未重跑（DL-4，由 Gate-Board #2450 与各 Issue 原有证据承担）。
 - 未决项：无。
