@@ -48,6 +48,11 @@
   go 适配器从命令 stdout 解析 `--- FAIL:` / `FAIL <pkg>`）都是这一类。P5 的调用口径：
   `--full-gate-cmd 'bash scripts/gate.sh --stream'`。
 - 预算调整**只**改仓库内的 `GATE_TIMEOUT`，不在主机 cron 里重复定义。
+- **波次/批次只允许 `--scope all`**（#3357）：`--scope changed` 是**单 Issue 实现期
+  反馈档**（L1，只跑改动包与反向依赖），只能由实现者在本机手动跑；
+  **不得**写进波次的 `--command`、`batch-gate.sh` 的默认命令，也不得作为批次/发布
+  证据引用。默认 `--scope all` 行为逐字不变（见
+  `docs/ops/gate-design-review.md` D1 与机器块的 `scope_default: all`）。
 - 不带 `--stream` 时 `scripts/gate.sh` 的 stdout 只有 token（原始输出在 `--log`），
   只适用于不需要失败行的调用方。`batch-gate.sh` 的默认命令是
   `bash scripts/gate.sh --stream`（#3345）：它用自身捕获的日志统计失败数并做基线差分，
@@ -100,6 +105,7 @@
 <!-- gate-wave-budget:v1
 wave_command: bash scripts/gate.sh --stream
 batch_gate_command: bash scripts/gate.sh --stream
+scope_default: all
 min_budget_rule: 2x_slowest_pkg
 budget_source: scripts/gate.sh GATE_TIMEOUT
 slowest_pkg: tuneloop-backend/handlers
