@@ -1541,6 +1541,57 @@ API 来源：
 
 ---
 
+### 2.15a 担保协议签署（顾客）
+
+**路由**: `/agreement-sign?order_id=<订单 id>`（H5）；weapp `pages-weapp/agreement-sign/index`（原生导航栏，不画页首）。参数统一 query `order_id`（#1674，禁止路径参数）。
+
+**权限**: 订单承租人本人（员工/他人不可上传）。
+
+**展示项**:
+- 协议状态徽标：`待上传` / `待审核` / `已通过` / `已驳回`（`not_required` 为无需签署）
+- 后端 `message` 提示文案（前端不自写业务结论）
+- `rejected` 时展示驳回原因（`agreement.reject_reason`）
+
+**控件矩阵**:
+
+| 操作 | 控件 | 目标平台 | 前置条件 / 置灰 |
+|------|------|----------|----------------|
+| 选择签字件（相册 + 拍照） | `agreement-sign-choose` | weapp：`Taro.chooseImage({sourceType:['album','camera']})`；H5：运行期隐式 `input[type=file]`（不入 JSX） | 始终可见可点 |
+| 选择 PDF 签字件 | `agreement-sign-choose-pdf` | weapp：`Taro.chooseMessageFile({extension:['pdf']})` | 仅 weapp 渲染 |
+| 提交签字件 | `agreement-sign-upload` | 两端 `platform.uploadFile` → `POST /api/orders/:id/agreement/signed` | 未选择文件 / 上传中置灰，并展示「请先选择签字件再提交」 |
+| 状态/驳回原因 | `agreement-sign-status` / `agreement-sign-reject-reason` | 两端 | 驳回态才展示原因 |
+| 错误提示 | `agreement-sign-error` | 两端 | 原样展示后端 `message`（禁止改成固定文案） |
+
+**规则**:
+- 独立页面（#2217）：选择 → 提交 → 成功/待审核不靠页内切步骤；上传成功后状态切 `待审核`。
+- **禁止**原生 HTML 交互/媒体标签做 weapp 可达控件（全部 Taro 组件 View/Text/Button）；weapp 必须同时支持**相册**与**拍照**两条取图路径。
+- 本页**不提供**「下载协议」入口（协议实例下载属 #3427）。
+
+---
+
+### 2.15b 担保协议审核（员工，PC）
+
+**路由**: `/agreement/reviews`
+
+**权限**: `order:update`（菜单与路由共用 `AGREEMENT_REVIEW_PERMISSION`）。
+
+**功能点**:
+- 待审队列（本租户 `pending_review`，分页）：订单号、顾客、乐器 SN、押金档、上传时间、上传次数、状态
+- 预览签字件：经鉴权端点 `GET /api/orders/:id/agreement/signed`（`fetchBlob` 带 Authorization），**禁止**拼接公开静态路径
+- 通过：`POST /api/orders/:id/agreement/review` `{decision:'approve'}`
+- 驳回：弹窗填写原因（**必填**，空原因不发请求并提示）；`{decision:'reject', reason}`
+- 失败原样展示后端 `message`；不提供「下载协议实例」入口（属 #3427）
+
+---
+
+**订单详情「担保协议」卡片（移动端 H5 + weapp 副本对等）**:
+
+| 角色 | 状态 | 卡片展示 | 上传入口 |
+|------|------|----------|----------|
+| 顾客（承租人） | `not_uploaded` / `pending_review` / `approved` / `rejected` | 状态徽标 + 后端 `message`；`rejected` 展示驳回原因 | **有**「上传签字件」→ `/agreement-sign?order_id=…`（weapp 为 `pages-weapp/agreement-sign/index?order_id=…`） |
+| 员工 | 同上 | 只读状态徽标 + `message` + 驳回原因 | **无** |
+| 任意 | `required=false` | **不渲染卡片** | 无 |
+
 ### 2.16 归还流程 (ReturnProcess)
 
 **路由**: `/user/rentals/:id/return`

@@ -4228,6 +4228,43 @@ POST /api/warehouse/orders/:id/assess-damage
 
 **说明**: 提交后订单状态变为 inspecting，创建 damage_report 记录
 
+### 6.18 担保协议签署件与审核（#3428）
+
+> 范围：签署件上传 + 审核状态机 + 私有存储（本单 #3428）。
+> 模板管理与订单实例生成/下载属 #3427；未通过审核前的支付/发货门禁（含门禁码 `40330`–`40333`）属 #3429。
+
+#### 状态机
+
+`order_agreements.status` 五态（`not_required` 为派生值，不落库）：
+
+| 当前 | 动作 | 结果 | 留痕（`agreement_review_logs`） |
+|------|------|------|--------------------------------|
+| 无行 | 承租人上传签署件 | `pending_review`（`upload_count=1`） | `upload` |
+| `not_uploaded` / `pending_review` / `approved` / `rejected` | 承租人再次上传 | `pending_review`（`upload_count+1`，清空 `reject_reason`，旧原因归档在日志） | `upload` |
+| `pending_review` | 员工 `approve` | `approved`（记录 `reviewer_id`/`reviewed_at`） | `approve` |
+| `pending_review` | 员工 `reject` + 原因 | `rejected`（`reject_reason` = 原因） | `reject`（带原因） |
+| 非 `pending_review` | 任意审核 | `400 / 40002`（不改状态） | 无 |
+| 任意 | 上传但无适用模板（`required=false`） | `400 / 40002` | 无 |
+
+- 幂等：`order_agreements.order_id` 唯一——同一订单重复上传只更新同一行，不产生第二条待审记录。
+- 是否要求协议（`AgreementRequirementFor` / `AgreementStatusFor` 为唯一共享判定）：订单状态 ∈ `reserved` / `paid` / `pending_shipment`，且存在启用的 `deposit_tier` 模板（`scope_value` ∈ 订单 `deposit_tier` 或 `all`）；存量豁免（#3429 D4）：`enabled_at` 为空视为要求，`order.created_at >= enabled_at` 视为要求，否则不要求。
+- 上传校验：`≤10MiB`；类型按 magic-byte 判定，仅允许 `application/pdf` / `image/jpeg` / `image/png`（不信扩展名）。超限或类型不符 → `400 / 40003`。
+- **私有存储**：签署件存放于私有目录/私有桶（key 前缀 `agreements_signed/`），**不得**落入 `/uploads` 公开静态路径——读取只经鉴权端点（路径 `/api/orders/:id/agreement/signed`）回字节，状态载荷不含任何存储路径；本地私有目录落在静态根内或 OSS 缺私有桶时 fail-closed（构造报错，不回落公开目录/公共桶）。
+- 业务码：`40002` 参数/状态非法、`40003` 文件类型/大小非法、`40300` 越权、`40400` 订单/协议不存在（未登录沿用通用 `40100`）。本单不新增门禁码。
+- 归属判定不依赖 role 字符串：`tenant_id` 非空按租户收口（员工）；`tenant_id` 为空必须按承租人（`orders.user_id` = 本地用户）收口，他人订单与无本地用户一律 `404`。
+
+#### 端点
+
+| 方法 + 路径 | 权限 / 组 | 说明 |
+|-------------|-----------|------|
+| `GET /api/orders/:id/agreement` | `userOptionalAuth`（登录；承租人 / 本租户员工） | 状态载荷：`required`/`status`/`message`/`agreement{…reject_reason…}`/`template{id,version,title,file_sha256}`；匿名 401、他人 404 |
+| `POST /api/orders/:id/agreement/signed` | `userOptionalAuth`（仅承租人） | multipart `file` 上传签署件；成功 `200` + `status=pending_review`；无模板 40002、类型/大小 40003、他人 404、匿名 401 |
+| `GET /api/orders/:id/agreement/signed` | `userOptionalAuth`（承租人 / 本租户员工） | 鉴权回字节；无文件 404；读取失败 500（禁止空体 200） |
+| `GET /api/agreements/pending-review` | `authRequired` + `ExplicitTenantScope` + `order:update` | 本租户 `pending_review` 队列（分页 `page` / `page_size`）；字段含 `order_no`/`customer_name`/`instrument_sn`/`deposit_tier`/`upload_count`/`has_signed_file`；无 `tid` 403 |
+| `POST /api/orders/:id/agreement/review` | `authRequired` + `ExplicitTenantScope` + `order:update` | 请求体 `{decision: approve\|reject, reason}`；驳回无原因 `40002`；跨租户 404；顾客 403 |
+
+> 后续单的端点在本节只登记路径、不登记 HTTP 方法（合入后由对应单补齐）：模板管理与订单实例 `/api/admin/agreement-templates`、`/api/admin/agreement-templates/:id/enable`、`/api/admin/agreement-templates/:id/disable`、`/api/admin/agreement-templates/:id/file`、`/api/orders/:id/agreement/instance` 属 #3427。
+
 ## 七、维保服务模块
 
 > ⚠️ **遗留维保模块（废弃公告）**：§7.1-§7.7 与 §9.13-§9.15 为旧的维保工单（maintenance ticket/worker/session）体系，**已决定废弃（#1888 R6，清理见 #1886）**。以下契约与实现存在多处偏差（枚举大小写/字段名/响应层级，明细见 #1886），仅存档参考，勿用于新开发。租赁乐器维修见 §7.9-§7.11，客户维修工单 v3 见 §7.12-§7.14。

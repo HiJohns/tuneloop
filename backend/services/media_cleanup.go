@@ -136,9 +136,11 @@ func (s *MediaCleanupService) GCOrphans(dryRun bool) (int, error) {
 
 	// 1. Registry-driven: unreferenced assets past the grace period.
 	// #1790 T2 R2 H3: face_capture 素材（生物特征合规数据）豁免孤儿回收。
+	// #3428: 担保协议材料（签署件/模板/实例）属合规留存，同样豁免。
+	exemptSources := append([]string{SourceTypeFaceCapture}, AgreementMediaSourceTypes...)
 	var orphans []models.MediaAsset
-	if err := s.db.Where("is_referenced = ? AND last_referenced_at < ? AND source_type != ?",
-		false, cutoff, "face_capture").
+	if err := s.db.Where("is_referenced = ? AND last_referenced_at < ? AND source_type NOT IN ?",
+		false, cutoff, exemptSources).
 		Find(&orphans).Error; err != nil {
 		return deleted, fmt.Errorf("failed to query orphan assets: %w", err)
 	}
@@ -174,6 +176,10 @@ func (s *MediaCleanupService) GCOrphans(dryRun bool) (int, error) {
 		// #1790 T2 R2 H3: face_captures/ 目录（生物特征合规数据）即使注册
 		// 异常也保留——跳过目录扫描，防止物理删除。
 		if strings.HasPrefix(f, "face_captures/") {
+			continue
+		}
+		// #3428: 担保协议签署件（私有前缀）同样豁免目录扫描。
+		if strings.HasPrefix(f, AgreementSignedKeyPrefix) {
 			continue
 		}
 		if registered[f] {

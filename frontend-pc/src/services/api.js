@@ -750,4 +750,14 @@ export const notificationsApi = {
   markRead: (id) => api.post(`/notifications/${id}/read`),
 }
 
+// #3428 PC 担保协议审核（员工侧）
+export const agreementApi = {
+  // 本租户待审队列（分页）
+  listPending: (params = {}) => api.get('/agreements/pending-review', { params }),
+  // 通过 / 驳回（decision: approve|reject；驳回必须带 reason，由后端二次校验）
+  review: (orderId, data) => api.post(`/orders/${orderId}/agreement/review`, data),
+  // 签字件鉴权下载（fetchBlob 自带 Authorization；禁止拼 /uploads 公开路径）
+  downloadSigned: (orderId) => fetchBlob(`/orders/${orderId}/agreement/signed`),
+}
+
 export { getToken, request, fetchBlob }
