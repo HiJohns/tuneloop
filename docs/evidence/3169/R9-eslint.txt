@@ -1,0 +1,26 @@
+# build=1.0.befff614fa1a # commit=befff614fa1afed4a65f4c02415553df1300057c # dirty=false
+# eslint 
+# eslint /home/coder/opencode-worktrees/tuneloop/wt-3169/frontend-mobile/src/App-H5.jsx
+# eslint   249:41  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint 
+# eslint /home/coder/opencode-worktrees/tuneloop/wt-3169/frontend-mobile/src/pages/AccountCancel.jsx
+# eslint   240:22  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   268:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   278:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   283:27  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   294:68  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   302:27  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   332:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   351:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint 
+# eslint /home/coder/opencode-worktrees/tuneloop/wt-3169/frontend-mobile/src/pages/Setting.jsx
+# eslint   66:82  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint 
+# eslint ✖ 10 problems (0 errors, 10 warnings)
+# eslint 
+# eslint [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797283739319 hold_ms=1545
+# eslint_linted_files=4 (app.config.ts / tsx shells are build-checked by R7/R8, not linted)
+R9_ESLINT_EXIT=0
+R9_ESLINT_NO_UNDEF=0
+R9_ESLINT_FILES=4
+RESULT: PASS
