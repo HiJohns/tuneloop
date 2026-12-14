@@ -1,5 +1,5 @@
-# build=1.0.b57c12b401ce # commit=b57c12b401cefef0e76c05582bc1a77d251ab496 # dirty=false
-# node_test_exit=0
+# build=1.0.cb22d98ca815 # commit=cb22d98ca815ed118d00072cd91b4c07ba60eadc # dirty=false
+# node_test_exit=1
 STATIC_STAFF_OLD_APPLY_ENTRY=0
 STATIC_STAFF_SINGLE_ADD_BUTTON=1
 STATIC_STAFF_MANAGE_BUTTON=1
