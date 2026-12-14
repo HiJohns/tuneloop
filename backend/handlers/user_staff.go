@@ -1954,6 +1954,7 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 
 	// #1983 阶段 2：余额 = 未过期批次 SUM（users.promo_points 快照已废弃）。
 	promoBalance, _ := services.GetUserPointsBalance(db, user.ID)
+	idVerifyStatus, idVerifyRejectReason := deriveIdVerifyStatusAndReason(db, &user) // #3486: 同源派生状态+驳回原因
 
 	result := gin.H{
 		"id":                    user.ID,
@@ -1988,7 +1989,8 @@ func (h *UserStaffHandler) GetCurrentUser(c *gin.Context) {
 		"face_verified":           user.FaceVerified,
 		"face_verified_at":        user.FaceVerifiedAt,
 		"face_verify_method":      user.FaceVerifyMethod,
-		"id_verify_status":        deriveIdVerifyStatus(db, &user), // #1789 T1: 五态派生
+		"id_verify_status":        idVerifyStatus,       // #1789 T1: 五态派生
+		"id_verify_reject_reason": idVerifyRejectReason, // #3486: 仅 rejected 非空
 	}
 
 	// Resolve membership level name

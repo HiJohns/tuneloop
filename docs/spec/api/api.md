@@ -790,6 +790,13 @@ HTTP 401。H5（`client_type=wx`）与小程序 `/api/auth/wx-login` 令牌没�
 
 移动端「我的」身份徽标据此渲染 `商户名 · 网点名 · 职位`（`docs/spec/ui/ui.md` §2.5a，#2502）；前端不得自行查询 `sites`/`merchants` 拼装组织名。
 
+**GET 实名认证派生字段（#3486）**：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id_verify_status` | string | 五态 `none` / `uploaded` / `pending_review` / `verified` / `rejected`，唯一派生实现 `deriveIdVerifyStatusAndReason`（`backend/handlers/face_verify_status.go`）；只由最新**人脸**批次派生，`kind=second_doc` 批次不参与（#3314） |
+| `id_verify_reject_reason` | string | 仅 `id_verify_status=rejected` 时为最新**人脸**批次的 `reject_reason` 去除首尾空白；其它状态恒为 `""`（不泄漏旧原因）；`second_doc` 批次不参与；兼容新增字段，旧客户端忽略 |
+
 **PUT**：当前用户修改本人资料。新增/明确的字段：
 
 | 字段 | 类型 | 说明 |

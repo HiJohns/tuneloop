@@ -31,6 +31,7 @@ export default function EditProfile() {
   const [faceVerified, setFaceVerified] = useState(false)
   const [faceVerifiedAt, setFaceVerifiedAt] = useState('')
   const [idVerifyStatus, setIdVerifyStatus] = useState('') // #1792 T4: 五态聚合
+  const [idVerifyRejectReason, setIdVerifyRejectReason] = useState('') // #3486: 驳回原因（仅 rejected 非空）
   const [saving, setSaving] = useState(false)
   const [bindingWx, setBindingWx] = useState(false)
   // #3007: 证件照上传态（失败 / 上传中）——保存门禁据此阻断「保存成功」假象。
@@ -46,7 +47,8 @@ export default function EditProfile() {
     Taro.navigateTo({ url: '/pages-weapp/face-verify/index' })
   }
 
-  // #1811 P4: none 态「去上传身份证」→ 滚动到本页身份证照片上传区（不跳转）。
+  // #1811 P4 / #2239: ?section=id-photo 自动滚动到本页身份证照片上传区。
+  // #3486: 不再绑定自指「去上传身份证」按钮（缺正反面时显示置灰占位）。
   const goIdPhotoSection = () => {
     if (env.isMiniProgram) {
       Taro.pageScrollTo({ selector: '#edit-id-photo-section', duration: 300, offsetTop: -10 })
@@ -64,7 +66,7 @@ export default function EditProfile() {
 
   // #2103：fetchUser 提升为组件级——挂载 + useDidShow（人脸核验返回后即时刷新
   // 「审核中」状态，无需退出重进；#2095 同款 tab/回前台刷新模式）
-  const fetchUser = async () => {
+  const fetchUser = async (localOverride = {}) => {
       try {
         const resp = await apiFetch(`${baseUrl}/users/me`)
         const result = await resp.json()
@@ -75,8 +77,8 @@ export default function EditProfile() {
           setNickname(result.data.nickname || result.data.wx_nickname || result.data.name || '')
           setPhone(result.data.phone || '')
           setEmail(result.data.email || '')
-          setIdPhotoFront(result.data.id_photo_front || '')
-          setIdPhotoBack(result.data.id_photo_back || '')
+          setIdPhotoFront(localOverride.frontCleared ? '' : (result.data.id_photo_front || ''))
+          setIdPhotoBack(localOverride.backCleared ? '' : (result.data.id_photo_back || ''))
           setIdPhotoOther(result.data.id_photo_other || '')
           setIdPhotoOtherVerified(result.data.id_photo_other_verified || false) // #1924
           setRealName(result.data.real_name || '')
@@ -84,11 +86,24 @@ export default function EditProfile() {
           setFaceVerified(result.data.face_verified || false)
           setFaceVerifiedAt(result.data.face_verified_at || '')
           setIdVerifyStatus(result.data.id_verify_status || '')
+          setIdVerifyRejectReason(result.data.id_verify_reject_reason || '')
         }
       } catch (e) {
         // Silently ignore fetch errors on mount
       }
   }
+
+  // #3486: 证件照上传/删除成功后服务端已持久化，立即重取 /users/me 刷新
+  // 权威 id_verify_status + id_verify_reject_reason（不再依赖离开页面再回来）。
+  // 删除成功（url === ''）后以本地清空为准，避免刷新响应还带旧 URL 时照片回弹。
+  const handlePhotoChange = (side, url) => {
+    if (side === 'front') setIdPhotoFront(url || '')
+    else if (side === 'back') setIdPhotoBack(url || '')
+    const override = url ? {} : (side === 'front' ? { frontCleared: true } : { backCleared: true })
+    fetchUser(override)
+  }
+
+  const hasIdCardPair = Boolean(idPhotoFront && idPhotoBack)
   // #2239：从「证件照管理」/人脸识别页带 ?section=id-photo 直达 → 自动滚动到证件照区块
   const sectionParam = (() => {
     try {
@@ -267,11 +282,11 @@ export default function EditProfile() {
           {/* #1807: 正反面一行（各 ~48%） */}
           <View style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
             <View style={{ width: '48%', display: 'flex', justifyContent: 'center' }}>
-              <IdPhotoUploader side="front" initialUrl={idPhotoFront} onChange={setIdPhotoFront}
+              <IdPhotoUploader side="front" initialUrl={idPhotoFront} onChange={(u) => handlePhotoChange('front', u)}
                 onUploadStateChange={(state, msg) => applyPhotoUploadState('front', state, msg)} />
             </View>
             <View style={{ width: '48%', display: 'flex', justifyContent: 'center' }}>
-              <IdPhotoUploader side="back" initialUrl={idPhotoBack} onChange={setIdPhotoBack}
+              <IdPhotoUploader side="back" initialUrl={idPhotoBack} onChange={(u) => handlePhotoChange('back', u)}
                 onUploadStateChange={(state, msg) => applyPhotoUploadState('back', state, msg)} />
             </View>
           </View>
@@ -301,40 +316,31 @@ export default function EditProfile() {
               {idCardNo && <Text style={{ fontSize: 12, color: '#6b7280', marginTop: 4, display: 'block' }}>身份证：{maskIdCard(idCardNo)}</Text>}
               {faceVerifiedAt && <Text style={{ fontSize: 12, color: '#9ca3af', marginTop: 4, display: 'block' }}>认证时间：{formatBeijingDateTimeShort(faceVerifiedAt)}</Text>}
             </View>
+          ) : !hasIdCardPair ? (
+            <View data-testid="edit-identity-panel-disabled" style={{ padding: 12, backgroundColor: '#f4f4f5', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#e4e4e7' }}>
+              <Text style={{ fontSize: 12, color: '#9ca3af', display: 'block' }}>上传身份证正反面后开启实名认证</Text>
+            </View>
           ) : idVerifyStatus === 'pending_review' ? (
             <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
-              <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '700', display: 'block' }}>⚠️ 实名认证审核中</Text>
-              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>已提交人脸采样，平台员工审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。</Text>
+              <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '700', display: 'block' }}>⏳ 实名认证待审核</Text>
+              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>已提交人脸采样，平台员工审核中，审核通过后即完成实名认证（人工审核约需 1-2 个工作日；如页面提供微信自动核身，完成后即时生效）。</Text>
+            </View>
+          ) : idVerifyStatus === 'rejected' ? (
+            <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
+              <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '700', display: 'block' }}>⚠️ 审核未通过</Text>
+              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>
+                {idVerifyRejectReason ? `驳回原因：${idVerifyRejectReason}` : '请重新发起人脸识别'}
+              </Text>
+              <View onClick={goFaceVerify} style={{ marginTop: 8, width: '100%', height: 36, backgroundColor: '#fde68a', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+                <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>发起人脸识别 👉</Text>
+              </View>
             </View>
           ) : (
-            <View>
-              {/* #1811: 按 id_verify_status 细分文案 + 分行（weapp Text 不渲染 \n） */}
-              <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
-                {idVerifyStatus === 'none' ? (
-                  <>
-                    <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '700', display: 'block' }}>⚠️ 尚未完成实名认证</Text>
-                    <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>请先上传身份证照片</Text>
-                    <View onClick={goIdPhotoSection} style={{ marginTop: 8, width: '100%', height: 36, backgroundColor: '#fde68a', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
-                      <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>去上传身份证 👉</Text>
-                    </View>
-                  </>
-                ) : idVerifyStatus === 'rejected' ? (
-                  <>
-                    <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '700', display: 'block' }}>⚠️ 审核未通过</Text>
-                    <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>请重新发起人脸识别</Text>
-                    <View onClick={goFaceVerify} style={{ marginTop: 8, width: '100%', height: 36, backgroundColor: '#fde68a', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
-                      <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>发起人脸识别 👉</Text>
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '700', display: 'block' }}>⚠️ 已上传身份证照片</Text>
-                    <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>请完成人脸识别</Text>
-                    <View onClick={goFaceVerify} style={{ marginTop: 8, width: '100%', height: 36, backgroundColor: '#fde68a', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
-                      <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>发起人脸识别 👉</Text>
-                    </View>
-                  </>
-                )}
+            <View style={{ padding: 12, backgroundColor: '#fefce8', borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: '#fde68a' }}>
+              <Text style={{ fontSize: 13, color: '#b45309', fontWeight: '700', display: 'block' }}>身份证照片已上传</Text>
+              <Text style={{ fontSize: 12, color: '#b45309', marginTop: 4, display: 'block' }}>待完成人脸识别</Text>
+              <View onClick={goFaceVerify} style={{ marginTop: 8, width: '100%', height: 36, backgroundColor: '#fde68a', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+                <Text style={{ fontSize: 13, color: '#92400e', fontWeight: '700' }}>发起人脸识别 👉</Text>
               </View>
             </View>
           )}

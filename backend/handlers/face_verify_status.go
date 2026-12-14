@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"log"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -36,18 +37,27 @@ const (
 //
 // 容错（R2 H4）：批次表不存在/为空 → 按 uploaded/none 处理（不 panic、不报错）。
 func deriveIdVerifyStatus(db *gorm.DB, user *models.User) string {
+	status, _ := deriveIdVerifyStatusAndReason(db, user)
+	return status
+}
+
+// deriveIdVerifyStatusAndReason (#3486): 与 deriveIdVerifyStatus 同源同查询派生
+// 五态与驳回原因。rejectReason 仅在 status == rejected 时为最新人脸批次的
+// reject_reason（去除首尾空白，nil/空串 → 空串），其它状态恒为空串；second_doc
+// 批次不参与（与 #3314 同一谓词）。
+func deriveIdVerifyStatusAndReason(db *gorm.DB, user *models.User) (status string, rejectReason string) {
 	if user == nil {
-		return IdVerifyStatusNone
+		return IdVerifyStatusNone, ""
 	}
 	// 1. 证件照三张均空 → none。
 	if (user.IdPhotoFront == nil || *user.IdPhotoFront == "") &&
 		(user.IdPhotoBack == nil || *user.IdPhotoBack == "") &&
 		(user.IdPhotoOther == nil || *user.IdPhotoOther == "") {
-		return IdVerifyStatusNone
+		return IdVerifyStatusNone, ""
 	}
 	// 2. face_verified → verified。
 	if user.FaceVerified {
-		return IdVerifyStatusVerified
+		return IdVerifyStatusVerified, ""
 	}
 	// 3. 查最新人脸批次（#3314：second_doc 批次不参与实名五态派生）。
 	var batch models.FaceCaptureBatch
@@ -55,22 +65,26 @@ func deriveIdVerifyStatus(db *gorm.DB, user *models.User) string {
 		Order("submitted_at DESC").First(&batch).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			// 无批次 → uploaded（已上传证件照未提交自拍）。
-			return IdVerifyStatusUploaded
+			return IdVerifyStatusUploaded, ""
 		}
 		// 表不存在/查询失败 → 容错按 uploaded（不 panic、不报错，R2 H4）。
 		log.Printf("[deriveIdVerifyStatus] batch query failed for user %s: %v", user.ID, err)
-		return IdVerifyStatusUploaded
+		return IdVerifyStatusUploaded, ""
 	}
 	switch batch.Status {
 	case "pending":
-		return IdVerifyStatusPendingReview
+		return IdVerifyStatusPendingReview, ""
 	case "rejected":
-		return IdVerifyStatusRejected
+		reason := ""
+		if batch.RejectReason != nil {
+			reason = strings.TrimSpace(*batch.RejectReason)
+		}
+		return IdVerifyStatusRejected, reason
 	case "approved":
 		// approved 但 face_verified=false（异常态）→ 按 uploaded 处理。
-		return IdVerifyStatusUploaded
+		return IdVerifyStatusUploaded, ""
 	default:
-		return IdVerifyStatusUploaded
+		return IdVerifyStatusUploaded, ""
 	}
 }
 
