@@ -1,0 +1,24 @@
+# build=1.0.1b830e344683 # commit=1b830e344683b9c3eb26c94ea093c7ef765c0e09 # dirty=false
+# FIX_REF=1b830e344683b9c3eb26c94ea093c7ef765c0e09
+# #3171 R2：GET /api/user/deposit-waiver/eligibility 新词表 + 无信用分字段
+# EP --- PASS: TestDepositWaiver3171EligibilityEndpoint (0.89s)
+# EP PASS
+# EP ok  	tuneloop-backend/handlers	1.867s
+# go test ./handlers -run '^TestDepositWaiver3171EligibilityEndpoint$' exit=0
+# OK EP_OK_CODE=20000
+EP_OK_CODE=20000
+# OK EP_OK_ELIGIBLE=1
+EP_OK_ELIGIBLE=1
+# OK EP_REASON_SET=1
+EP_REASON_SET=1
+# OK EP_NO_CREDIT_SCORE=1
+EP_NO_CREDIT_SCORE=1
+# OK EP_NO_MIN_CREDIT=1
+EP_NO_MIN_CREDIT=1
+# OK EP_ID_CARD_READY=1
+EP_ID_CARD_READY=1
+# OK EP_PROFILE_NOT_READY=1
+EP_PROFILE_NOT_READY=1
+# OK EP_GUEST_CODE=40001
+EP_GUEST_CODE=40001
+RESULT: PASS

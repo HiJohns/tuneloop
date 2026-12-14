@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "issue": 3171,
+  "build": "1.0.1b830e344683",
+  "commit": "1b830e344683b9c3eb26c94ea093c7ef765c0e09",
+  "dirty": false,
+  "plan_sha256": "a4c27d580f23406573d3bf309885674af5a8f6d71103c10072c1e0e95f7d625a",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "api-path-check.md",
+    "contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3171.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3171/R1-eligibility-rules.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）",
+      "actual": "ELIG_BASELINE=1 ELIG_FRONT_MISSING=1 ELIG_BACK_MISSING=1 ELIG_FACE_MISSING=1 ELIG_SECOND_MISSING=1 ELIG_SECOND_UNVERIFIED=1 ELIG_CREDIT_599_ELIGIBLE=1 ELIG_TYPE_WORK_ELIGIBLE=1 ELIG_USER_NOT_FOUND=1",
+      "expected": "`ELIG_BASELINE=1`、`ELIG_FRONT_MISSING=1`、`ELIG_BACK_MISSING=1`、`ELIG_FACE_MISSING=1`、`ELIG_SECOND_MISSING=1`、`ELIG_SECOND_UNVERIFIED=1`、`ELIG_CREDIT_599_ELIGIBLE=1`、`ELIG_TYPE_WORK_ELIGIBLE=1`、`ELIG_USER_NOT_FOUND=1`",
+      "negative": "信用分或类型仍参与判定（`ELIG_CREDIT_599_ELIGIBLE` / `ELIG_TYPE_WORK_ELIGIBLE` 变 0）→ 本行 FAIL",
+      "negative_result": "信用分或类型仍参与判定（`ELIG_CREDIT_599_ELIGIBLE` / `ELIG_TYPE_WORK_ELIGIBLE` 变 0）→ 本行 FAIL",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3171.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3171/R2-eligibility-endpoint.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "EP_OK_CODE=20000 EP_OK_ELIGIBLE=1 EP_REASON_SET=1 EP_NO_CREDIT_SCORE=1 EP_NO_MIN_CREDIT=1 EP_ID_CARD_READY=1 EP_PROFILE_NOT_READY=1 EP_GUEST_CODE=40001",
+      "expected": "`EP_OK_CODE=20000`、`EP_OK_ELIGIBLE=1`、`EP_REASON_SET=1`、`EP_NO_CREDIT_SCORE=1`、`EP_NO_MIN_CREDIT=1`、`EP_ID_CARD_READY=1`、`EP_PROFILE_NOT_READY=1`、`EP_GUEST_CODE=40001`",
+      "negative": "响应仍下发 `credit_score` / `min_credit_score`，或 `profile_not_ready` 分支带信用分字段 → FAIL",
+      "negative_result": "响应仍下发 `credit_score` / `min_credit_score`，或 `profile_not_ready` 分支带信用分字段 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3171.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3171/R3-zero-gate-single.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "ZERO_OK_HTTP=201 ZERO_OK_TIER_IS_ZERO=1 ZERO_OK_DEPOSIT_YUAN=0 ZERO_SECOND_MISSING_CODE=40301 ZERO_SECOND_MISSING_REASON=1 ZERO_SECOND_UNVERIFIED_CODE=40301 ZERO_BLOCKED_ORDER_ROWS=0 ZERO_IDENTITY_GATE_CODE=40310 ZERO_MSG_HAS_SECOND_DOC=1 ZERO_MSG_NO_CREDIT_WORD=1",
+      "expected": "`ZERO_OK_HTTP=201`、`ZERO_OK_TIER_IS_ZERO=1`、`ZERO_OK_DEPOSIT_YUAN=0`、`ZERO_SECOND_MISSING_CODE=40301`、`ZERO_SECOND_MISSING_REASON=1`、`ZERO_SECOND_UNVERIFIED_CODE=40301`、`ZERO_BLOCKED_ORDER_ROWS=0`、`ZERO_IDENTITY_GATE_CODE=40310`、`ZERO_MSG_HAS_SECOND_DOC=1`、`ZERO_MSG_NO_CREDIT_WORD=1`",
+      "negative": "第二证件未审核仍放行，或拦截后落库，或文案含「信用分」「学生」→ FAIL",
+      "negative_result": "第二证件未审核仍放行，或拦截后落库，或文案含「信用分」「学生」→ FAIL",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3171.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3171/R4-zero-gate-batch.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "BATCH_ZERO_BLOCKED_CODE=40301 BATCH_ZERO_BLOCKED_ORDERS=0 BATCH_ZERO_OK_HTTP=201 BATCH_ZERO_OK_ORDERS=2 BATCH_MIXED_FULL_UNBLOCKED=1 WAIVER_CACHE_WIRED=1",
+      "expected": "`BATCH_ZERO_BLOCKED_CODE=40301`、`BATCH_ZERO_BLOCKED_ORDERS=0`、`BATCH_ZERO_OK_HTTP=201`、`BATCH_ZERO_OK_ORDERS=2`、`BATCH_MIXED_FULL_UNBLOCKED=1`、`WAIVER_CACHE_WIRED=1`",
+      "negative": "批量任一零押金件不合规仍落库，或全押金件被误拦，或缓存了失败结果 → FAIL",
+      "negative_result": "批量任一零押金件不合规仍落库，或全押金件被误拦，或缓存了失败结果 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3171.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3171/R5-full-tier-regression.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "FULL_NO_SECOND_DOC_CODE=20000 FULL_NO_SECOND_DOC_DEPOSIT_YUAN=500 REDUCED_INTERNAL_NO_SECOND_CODE=40301 REDUCED_INTERNAL_NO_SECOND_ORDERS=0 CREDIT_599_ZERO_CODE=20000",
+      "expected": "`FULL_NO_SECOND_DOC_CODE=20000`、`FULL_NO_SECOND_DOC_DEPOSIT_YUAN=500`、`REDUCED_INTERNAL_NO_SECOND_CODE=40301`、`REDUCED_INTERNAL_NO_SECOND_ORDERS=0`、`CREDIT_599_ZERO_CODE=20000`",
+      "negative": "full 档被门槛误拦，或 internal 路径绕过新资格 → FAIL",
+      "negative_result": "full 档被门槛误拦，或 internal 路径绕过新资格 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3171.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3171/R6-cleanup-and-build.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（扫描范围 = 生产代码 `backend/**/*.go` 排除 `*_test.go`，加 `.env.example`）",
+      "actual": "STALE_ENV_REF=0 STALE_CREDIT_REASON=0 STALE_TYPE_REASON=0 STALE_MIN_CREDIT_FIELD=0 BUILD_EXIT=0 COMPILE_SMOKE_EXIT=0 FLIPPED_TESTS_EXIT=0 SECOND_DOC_3162_EXIT=0",
+      "expected": "`STALE_ENV_REF=0`、`STALE_CREDIT_REASON=0`、`STALE_TYPE_REASON=0`、`STALE_MIN_CREDIT_FIELD=0`、`BUILD_EXIT=0`、`COMPILE_SMOKE_EXIT=0`、`FLIPPED_TESTS_EXIT=0`、`SECOND_DOC_3162_EXIT=0`",
+      "negative": "旧词表/常量仍残留在生产代码或 `.env.example`，或编译失败，或翻转用例仍红，或被改签名的邻居用例未跑通 → FAIL",
+      "negative_result": "旧词表/常量仍残留在生产代码或 `.env.example`，或编译失败，或翻转用例仍红，或被改签名的邻居用例未跑通 → FAIL",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3171.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3171/R7-legacy-tier-flip.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账",
+      "actual": "TIER2321_ZERO_ELIGIBLE_HTTP=201 TIER2321_ZERO_ELIGIBLE_TIER_IS_ZERO=1 TIER2321_ZERO_ELIGIBLE_DEPOSIT_YUAN=0 TIER2321_ZERO_UNVERIFIED_CODE=40301 TIER2321_ZERO_UNVERIFIED_ORDERS=0 TIER2321_BATCH_MIXED_HTTP=201 TIER2321_LEGACY_NAME_GONE=1",
+      "expected": "`TIER2321_ZERO_ELIGIBLE_HTTP=201`、`TIER2321_ZERO_ELIGIBLE_TIER_IS_ZERO=1`、`TIER2321_ZERO_ELIGIBLE_DEPOSIT_YUAN=0`、`TIER2321_ZERO_UNVERIFIED_CODE=40301`、`TIER2321_ZERO_UNVERIFIED_ORDERS=0`、`TIER2321_BATCH_MIXED_HTTP=201`、`TIER2321_LEGACY_NAME_GONE=1`",
+      "negative": "第二证件未审核仍放行，或拦截后落库，或旧子测试名仍在，或批量混合车被误拦 → FAIL",
+      "negative_result": "第二证件未审核仍放行，或拦截后落库，或旧子测试名仍在，或批量混合车被误拦 → FAIL",
+      "pass": true
+    }
+  ]
+}

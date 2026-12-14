@@ -1,0 +1,46 @@
+# build=1.0.1b830e344683 # commit=1b830e344683b9c3eb26c94ea093c7ef765c0e09 # dirty=false
+# FIX_REF=1b830e344683b9c3eb26c94ea093c7ef765c0e09
+# #3171 R6：生产代码+.env.example 旧词表零残留；build/编译冒烟/翻转/邻居用例全绿
+# OK STALE_ENV_REF=0
+STALE_ENV_REF=0
+# OK STALE_CREDIT_REASON=0
+STALE_CREDIT_REASON=0
+# OK STALE_TYPE_REASON=0
+STALE_TYPE_REASON=0
+# OK STALE_MIN_CREDIT_FIELD=0
+STALE_MIN_CREDIT_FIELD=0
+# BUILD [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8d272e3f at_ms=1797221652240 wait_ms=-9
+# BUILD [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8d272e3f wait_ms=-9
+# BUILD [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797221665319 hold_ms=13079
+# go build ./... exit=0
+BUILD_EXIT=0
+# SMOKE [heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-8d272e3f at_ms=1797221665619 wait_ms=168
+# SMOKE [heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-8d272e3f wait_ms=168
+# SMOKE ok  	tuneloop-backend/handlers	0.392s [no tests to run]
+# SMOKE ZERO_CASE_GUARD: exempt (compile-smoke)
+# SMOKE [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797221672766 hold_ms=7147
+# go test ./handlers -run '^$' (compile smoke) exit=0
+COMPILE_SMOKE_EXIT=0
+# FLIPPED --- PASS: TestDepositWaiverEligibilityRules (0.75s)
+# FLIPPED     --- PASS: TestDepositWaiverEligibilityRules/dual_document_baseline_passes (0.00s)
+# FLIPPED     --- PASS: TestDepositWaiverEligibilityRules/verified_teacher_passes (0.01s)
+# FLIPPED     --- PASS: TestDepositWaiverEligibilityRules/work_identity_now_passes (0.00s)
+# FLIPPED     --- PASS: TestDepositWaiverEligibilityRules/nil_identity_now_passes (0.00s)
+# FLIPPED     --- PASS: TestDepositWaiverEligibilityRules/unverified_rejected (0.00s)
+# FLIPPED     --- PASS: TestDepositWaiverEligibilityRules/low_credit_599_now_passes (0.00s)
+# FLIPPED     --- PASS: TestDepositWaiverEligibilityRules/unverified_second_doc_rejected (0.00s)
+# FLIPPED     --- PASS: TestDepositWaiverEligibilityRules/unverified_second_doc_teacher_rejected (0.00s)
+# FLIPPED     --- PASS: TestDepositWaiverEligibilityRules/missing_second_doc_rejected (0.01s)
+# FLIPPED --- PASS: TestDepositWaiverEligibilityEndpoint (0.59s)
+# FLIPPED --- PASS: TestCreateOrder_DepositWaiverGate (0.58s)
+# FLIPPED --- PASS: TestBatchCreateOrder_DepositWaiverGate (0.58s)
+# FLIPPED PASS
+# FLIPPED ok  	tuneloop-backend/handlers	3.016s
+# go test ./handlers -run '<flipped 4 cases>' exit=0
+FLIPPED_TESTS_EXIT=0
+# SECOND_DOC --- PASS: TestSecondDocRetire3162Waiver (0.70s)
+# SECOND_DOC PASS
+# SECOND_DOC ok  	tuneloop-backend/handlers	1.213s
+# go test ./handlers -run '^TestSecondDocRetire3162Waiver$' exit=0
+SECOND_DOC_3162_EXIT=0
+RESULT: PASS
