@@ -4,14 +4,13 @@
 set -euo pipefail
 mkdir -p docs/evidence/2344
 PROVENANCE="build=strict-schema-fixtures commit=$(git rev-parse HEAD) dirty=$(test -z "$(git status --porcelain --untracked-files=no -- backend scripts)" && echo false || echo true)"
+# #3436 B01: first-fix commit is an immutable pin（#3434 同口径）；禁止由历史反推。
+FIX_FIRST_PIN="d49c0944064f1c8bfb6cbdca500999e78a62b499"
 BASE="${HYGIENE_BASE:-}"
 if [ -z "$BASE" ]; then
-  FIRST="$(git log --format=%H --grep='issue-2344' origin/develop 2>/dev/null | tail -1)"
-  if [ -n "$FIRST" ]; then
-    BASE="$FIRST^"
-  else
-    BASE="HEAD"
-  fi
+  git rev-parse --verify "${FIX_FIRST_PIN}^{commit}" >/dev/null 2>&1 \
+    || { echo "ERROR: first-fix pin not resolvable: $FIX_FIRST_PIN" >&2; exit 2; }
+  BASE="${FIX_FIRST_PIN}^"
 fi
 OUT=docs/evidence/2344/R5-hygiene.txt
 {

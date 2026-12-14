@@ -3,22 +3,7 @@
 # new runners must pin FIX_COMMIT_PIN="<40-hex>" from their own
 # docs/evidence/<N>/ provenance (see scripts/check-evidence-pins.sh).
 # Drain target: #3436 (batched, <= 15 runners per Issue).
-# baseline_count: 208
-scripts/verify-2257.sh
-scripts/verify-2344-hygiene.sh
-scripts/verify-2349-hygiene.sh
-scripts/verify-2454.sh
-scripts/verify-2455.sh
-scripts/verify-2457.sh
-scripts/verify-2459.sh
-scripts/verify-2470.sh
-scripts/verify-2475.sh
-scripts/verify-2477.sh
-scripts/verify-2478.sh
-scripts/verify-2479.sh
-scripts/verify-2480.sh
-scripts/verify-2482.sh
-scripts/verify-2483.sh
+# baseline_count: 193
 scripts/verify-2484.sh
 scripts/verify-2485.sh
 scripts/verify-2488.sh

@@ -47,11 +47,11 @@ mkdir -p "$OUT_DIR" tmp || exit 2
 # shellcheck source=scripts/verify-lib.sh
 . "$REPO/scripts/verify-lib.sh"
 
-# fix commit：按 commit message 定位，缺失时回退 HEAD（不硬编码 issue 标识）。
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log --format=%H --grep='^fix(issue-3481)' -1 2>/dev/null || true)"
-  [ -n "$FIX_REF" ] || FIX_REF="HEAD"
-fi
+# #3436 B01: fix commit is an immutable pin（#3434 同口径）；禁止由历史反推。
+FIX_COMMIT_PIN="d7a55d3b84731c41c2467b385eb5d65fe31b7052"
+FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
+git rev-parse --verify "${FIX_REF}^{commit}" >/dev/null 2>&1 \
+  || { echo "ERROR: FIX_REF not resolvable: $FIX_REF" >&2; exit 2; }
 
 HEAVY_RUN="${HEAVY_RUN:-$HOME/.config/opencode/scripts/heavy-run.sh}"
 heavy() {
