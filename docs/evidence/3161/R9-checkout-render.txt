@@ -1,0 +1,18 @@
+# build=1.0.8b27cd486f93 # commit=8b27cd486f93483b3a765f6e3a89198d3f2d4df7 # dirty=false
+# FIX_REF=8b27cd486f93483b3a765f6e3a89198d3f2d4df7
+# #3161 R9：结算页资格前置（H5 + weapp，单件 + 批量）
+ ✓ scripts/page-smoke/identity-invalidation-3161.test.jsx (8 tests) 2866ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+# vitest identity-invalidation-3161.test.jsx exit=0
+CHECKOUT_ZERO_BLOCKED_H5=1
+CHECKOUT_ZERO_BLOCKED_WEAPP=1
+CHECKOUT_ZERO_REASON=1
+CHECKOUT_ZERO_ALLOWED_WITH_DOC=1
+CHECKOUT_REDUCED_HIDDEN_NO_DOC=1
+CHECKOUT_REDUCED_REASON=1
+CHECKOUT_BATCH_ZERO_BLOCKED=1
+CHECKOUT_RENDER_FATAL=0
+# OK WAIVER_REASON_COPY_DIFF=0
+WAIVER_REASON_COPY_DIFF=0
+RESULT: PASS

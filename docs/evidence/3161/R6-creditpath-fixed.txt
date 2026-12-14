@@ -1,0 +1,17 @@
+# build=1.0.8b27cd486f93 # commit=8b27cd486f93483b3a765f6e3a89198d3f2d4df7 # dirty=false
+# FIX_REF=8b27cd486f93483b3a765f6e3a89198d3f2d4df7
+# #3161 R6：creditPath 服务端固定 payscore（单件+批量）+ 翻转 #3171 R5-②
+# R6 --- PASS: TestDepositWaiver3171FullTierRegression (0.11s)
+# R6 --- PASS: TestIdentity3161R6CreditPathFixed (0.06s)
+# R6 PASS
+# R6 ok  	tuneloop-backend/handlers	0.474s
+# go test ./handlers -run '^(TestIdentity3161R6CreditPathFixed|TestDepositWaiver3171FullTierRegression)$' exit=0
+SINGLE_CREDITPATH_STORED_PAYSCORE=1
+BATCH_CREDITPATH_STORED_PAYSCORE=1
+# OK CREDITPATH_FORCE_SITES=2
+CREDITPATH_FORCE_SITES=2
+# OK LEGACY_R5_FLIPPED_CODE=40313
+# OK LEGACY_R5_FLIPPED_ORDERS=0
+LEGACY_R5_FLIPPED_CODE=40313
+LEGACY_R5_FLIPPED_ORDERS=0
+RESULT: PASS

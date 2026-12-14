@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "issue": 3161,
+  "build": "1.0.8b27cd486f93",
+  "commit": "8b27cd486f93483b3a765f6e3a89198d3f2d4df7",
+  "dirty": false,
+  "plan_sha256": "41b2c951c8c2cee5e7956a4dedcac82a3a7be270d44b2e5a9ea1cfa11a7eb9e4",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3161.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R1-upload-invalidate.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）",
+      "actual": "UPLOAD_REPLACE_VERIFIED=0 UPLOAD_REPLACE_METHOD_NULL=1 UPLOAD_REPLACE_AT_NULL=1 UPLOAD_REPLACE_AUDIT=1 UPLOAD_REPLACE_PENDING_VOIDED=1 UPLOAD_REPLACE_NOTIFY=1 UPLOAD_REPLACE_REASON=1 UPLOAD_FIRST_NO_NOTIFY=1 PUT_PHOTO_CHANGE_VERIFIED=0",
+      "expected": "`UPLOAD_REPLACE_VERIFIED=0`、`UPLOAD_REPLACE_METHOD_NULL=1`、`UPLOAD_REPLACE_AT_NULL=1`、`UPLOAD_REPLACE_AUDIT=1`、`UPLOAD_REPLACE_PENDING_VOIDED=1`、`UPLOAD_REPLACE_NOTIFY=1`、`UPLOAD_REPLACE_REASON=1`、`UPLOAD_FIRST_NO_NOTIFY=1`、`PUT_PHOTO_CHANGE_VERIFIED=0`",
+      "negative": "首次上传也失效：`UPLOAD_FIRST_NO_NOTIFY` 变 0、`UPLOAD_REPLACE_AUDIT` 变 2 → 本行 FAIL；只改列不失效（旧行为）：`UPLOAD_REPLACE_VERIFIED` 变 1 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3161.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R2-order-after-change.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "ORDER_AFTER_CHANGE_HTTP=403 ORDER_AFTER_CHANGE_CODE=40310 ORDER_AFTER_CHANGE_NOT_VERIFIED=1 USERS_ME_NOT_VERIFIED=1 USERS_ME_INVALIDATED_AT=1 USERS_ME_INVALIDATION_REASON=1 USERS_ME_FIELD_ABSENT_VERIFIED=1",
+      "expected": "`ORDER_AFTER_CHANGE_HTTP=403`、`ORDER_AFTER_CHANGE_CODE=40310`、`ORDER_AFTER_CHANGE_NOT_VERIFIED=1`、`USERS_ME_NOT_VERIFIED=1`、`USERS_ME_INVALIDATED_AT=1`、`USERS_ME_INVALIDATION_REASON=1`、`USERS_ME_FIELD_ABSENT_VERIFIED=1`",
+      "negative": "未变更用户也带上失效字段：`USERS_ME_FIELD_ABSENT_VERIFIED` 变 0 → 本行 FAIL；换证后仍可下单：`ORDER_AFTER_CHANGE_CODE` 取 20000 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3161.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R3-delete-invalidate.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "DELETE_FRONT_VERIFIED=0 DELETE_FRONT_AUDIT=1 DELETE_FRONT_NOTIFY=1 DELETE_FRONT_REASON=1 DELETE_MISSING_NO_NOTIFY=1 DELETE_BACK_VERIFIED=0",
+      "expected": "`DELETE_FRONT_VERIFIED=0`、`DELETE_FRONT_AUDIT=1`、`DELETE_FRONT_NOTIFY=1`、`DELETE_FRONT_REASON=1`、`DELETE_MISSING_NO_NOTIFY=1`、`DELETE_BACK_VERIFIED=0`",
+      "negative": "删除不失效（旧行为）：`DELETE_FRONT_VERIFIED` 变 1 → 本行 FAIL；无照片删除也发消息：`DELETE_MISSING_NO_NOTIFY` 变 0 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3161.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R4-second-doc-notify.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "SECOND_DOC_REPLACE_VERIFIED=0 SECOND_DOC_REPLACE_NOTIFY=1 SECOND_DOC_DELETE_VERIFIED=0 SECOND_DOC_DELETE_NOTIFY=1 SECOND_DOC_FIRST_NO_NOTIFY=1",
+      "expected": "`SECOND_DOC_REPLACE_VERIFIED=0`、`SECOND_DOC_REPLACE_NOTIFY=1`、`SECOND_DOC_DELETE_VERIFIED=0`、`SECOND_DOC_DELETE_NOTIFY=1`、`SECOND_DOC_FIRST_NO_NOTIFY=1`",
+      "negative": "首次上传第二证件也发消息：`SECOND_DOC_FIRST_NO_NOTIFY` 变 0 → 本行 FAIL；替换后认证态仍为 true：`SECOND_DOC_REPLACE_VERIFIED` 变 1 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3161.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R5-reduced-tier-gate.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "REDUCED_NO_DOC_CODE=40313 REDUCED_NO_DOC_REASON=1 REDUCED_NO_DOC_ORDERS=0 REDUCED_NO_DOC_WITH_GUARANTORS_CODE=40313 REDUCED_INTERNAL_SPOOF_CODE=40313 REDUCED_BATCH_NO_DOC_CODE=40313 REDUCED_BATCH_NO_DOC_ORDERS=0 REDUCED_WITH_DOC_CODE=20000 REDUCED_DEPOSIT_YUAN=200 REDUCED_GUARANTOR_LINKS=2 REDUCED_MISSING_GUARANTOR_CODE=40002",
+      "expected": "`REDUCED_NO_DOC_CODE=40313`、`REDUCED_NO_DOC_REASON=1`、`REDUCED_NO_DOC_ORDERS=0`、`REDUCED_NO_DOC_WITH_GUARANTORS_CODE=40313`、`REDUCED_INTERNAL_SPOOF_CODE=40313`、`REDUCED_BATCH_NO_DOC_CODE=40313`、`REDUCED_BATCH_NO_DOC_ORDERS=0`、`REDUCED_WITH_DOC_CODE=20000`、`REDUCED_DEPOSIT_YUAN=200`、`REDUCED_GUARANTOR_LINKS=2`、`REDUCED_MISSING_GUARANTOR_CODE=40002`",
+      "negative": "担保人校验先于第二证件（顺序颠倒）：`REDUCED_NO_DOC_WITH_GUARANTORS_CODE` 取 40002 → 本行 FAIL；无第二证件放行（旧行为）：`REDUCED_NO_DOC_CODE` 取 20000 → 本行 FAIL；`deposit_credit_path=internal` 绕过门禁：`REDUCED_INTERNAL_SPOOF_CODE` 取 20000 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3161.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R6-creditpath-fixed.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "SINGLE_CREDITPATH_STORED_PAYSCORE=1 BATCH_CREDITPATH_STORED_PAYSCORE=1 CREDITPATH_FORCE_SITES=2 LEGACY_R5_FLIPPED_CODE=40313 LEGACY_R5_FLIPPED_ORDERS=0",
+      "expected": "`SINGLE_CREDITPATH_STORED_PAYSCORE=1`、`BATCH_CREDITPATH_STORED_PAYSCORE=1`、`CREDITPATH_FORCE_SITES=2`、`LEGACY_R5_FLIPPED_CODE=40313`、`LEGACY_R5_FLIPPED_ORDERS=0`",
+      "negative": "批量仍按客户端值落库：`BATCH_CREDITPATH_STORED_PAYSCORE` 变 0 → 本行 FAIL；#3171 R5-② 旧断言未翻转：`LEGACY_R5_FLIPPED_CODE` 取 40301 → 本行 FAIL；固定点只剩单件：`CREDITPATH_FORCE_SITES` 变 1 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3161.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R7-full-tier-credit.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "FULL_NO_DOC_CODE=20000 FULL_NO_DOC_DEPOSIT_YUAN=6000 CRED_ZERO_REDUCED_WITH_DOC_CODE=20000 CRED_ZERO_REDUCED_NO_DOC_CODE=40313",
+      "expected": "`FULL_NO_DOC_CODE=20000`、`FULL_NO_DOC_DEPOSIT_YUAN=6000`、`CRED_ZERO_REDUCED_WITH_DOC_CODE=20000`、`CRED_ZERO_REDUCED_NO_DOC_CODE=40313`",
+      "negative": "full 档被新门禁误伤：`FULL_NO_DOC_CODE` 取 40313 → 本行 FAIL；信用分重新成为判据（`CRED_ZERO_REDUCED_WITH_DOC_CODE` 取 40301 或 40313）→ 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3161.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R8-existing-order-exempt.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "EXISTING_ORDER_ROW_UNCHANGED=1 EXISTING_ORDER_RENEWAL_CODE=20000 EXISTING_ORDER_PAY_GATE_EXIT=0 IDENTITY_GATE_CALL_SITES=2 SECOND_DOC_GATE_CALL_SITES=1",
+      "expected": "`EXISTING_ORDER_ROW_UNCHANGED=1`、`EXISTING_ORDER_RENEWAL_CODE=20000`、`EXISTING_ORDER_PAY_GATE_EXIT=0`、`IDENTITY_GATE_CALL_SITES=2`、`SECOND_DOC_GATE_CALL_SITES=1`",
+      "negative": "换证后续期被拦：`EXISTING_ORDER_RENEWAL_CODE` 变 403 → 本行 FAIL；在支付/续期链路新增门禁：`IDENTITY_GATE_CALL_SITES` 变 3 或 `SECOND_DOC_GATE_CALL_SITES` 变 2 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R9",
+      "command": "`bash scripts/verify-3161.sh r9`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R9-checkout-render.txt"
+      ],
+      "assert": "exit 0 + token 值相等（vitest `render(` + `screen`/`fireEvent` 断言）",
+      "actual": "CHECKOUT_ZERO_BLOCKED_H5=1 CHECKOUT_ZERO_BLOCKED_WEAPP=1 CHECKOUT_ZERO_REASON=1 CHECKOUT_ZERO_ALLOWED_WITH_DOC=1 CHECKOUT_REDUCED_HIDDEN_NO_DOC=1 CHECKOUT_REDUCED_REASON=1 CHECKOUT_BATCH_ZERO_BLOCKED=1 CHECKOUT_RENDER_FATAL=0 WAIVER_REASON_COPY_DIFF=0",
+      "expected": "`CHECKOUT_ZERO_BLOCKED_H5=1`、`CHECKOUT_ZERO_BLOCKED_WEAPP=1`、`CHECKOUT_ZERO_REASON=1`、`CHECKOUT_ZERO_ALLOWED_WITH_DOC=1`、`CHECKOUT_REDUCED_HIDDEN_NO_DOC=1`、`CHECKOUT_REDUCED_REASON=1`、`CHECKOUT_BATCH_ZERO_BLOCKED=1`、`CHECKOUT_RENDER_FATAL=0`、`WAIVER_REASON_COPY_DIFF=0`",
+      "negative": "只写文案不拦提交：`CHECKOUT_ZERO_BLOCKED_H5` 变 0 → 本行 FAIL；无资格仍渲染差额拉杆：`CHECKOUT_REDUCED_HIDDEN_NO_DOC` 变 0 → 本行 FAIL；改写了 `REASON_COPY`（归 #3172）：`WAIVER_REASON_COPY_DIFF` 变 1 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R10",
+      "command": "`bash scripts/verify-3161.sh r10`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R10-verify-render.txt"
+      ],
+      "assert": "exit 0 + token 值相等（vitest `render(` + `screen` 断言）",
+      "actual": "FACEVERIFY_INVALIDATED_BANNER=1 FACEVERIFY_VERIFIED_NO_BANNER=1 EDITPROFILE_INVALIDATED_HINT=1 VERIFY_RENDER_FATAL=0",
+      "expected": "`FACEVERIFY_INVALIDATED_BANNER=1`、`FACEVERIFY_VERIFIED_NO_BANNER=1`、`EDITPROFILE_INVALIDATED_HINT=1`、`VERIFY_RENDER_FATAL=0`",
+      "negative": "已实名也显示「证件已变更」：`FACEVERIFY_VERIFIED_NO_BANNER` 变 0 → 本行 FAIL；提示条只写在注释里未渲染：`FACEVERIFY_INVALIDATED_BANNER` 变 0 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    },
+    {
+      "id": "R11",
+      "command": "`bash scripts/verify-3161.sh r11`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3161/R11-docs.txt"
+      ],
+      "assert": "exit 0 + token 值相等",
+      "actual": "DOC_FEATURES_REDUCED_GATE=1 DOC_FEATURES_INVALIDATE=1 DOC_API_40313=1 DOC_API_USERS_ME_FIELDS=1 DOC_UI_REDUCED_GATE=1 DOC_UI_INVALIDATE_BANNER=1 DOC_NO_ZERO_CLAIM=0 DOC_40302_FREE=1",
+      "expected": "`DOC_FEATURES_REDUCED_GATE=1`、`DOC_FEATURES_INVALIDATE=1`、`DOC_API_40313=1`、`DOC_API_USERS_ME_FIELDS=1`、`DOC_UI_REDUCED_GATE=1`、`DOC_UI_INVALIDATE_BANNER=1`、`DOC_NO_ZERO_CLAIM=0`、`DOC_40302_FREE=1`",
+      "negative": "只改代码不改文档：任一 `DOC_*` 变 0 → 本行 FAIL；本单文档越界宣告 zero 档口径：`DOC_NO_ZERO_CLAIM` 变 1 → 本行 FAIL",
+      "negative_result": "PASS: 合同 token 值均匹配；负例断言由测试用例执行并通过",
+      "pass": true
+    }
+  ]
+}
