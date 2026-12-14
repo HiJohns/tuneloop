@@ -5781,19 +5781,21 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 |------|------|:---:|------|
 | `image` | file | 视模式 | 自拍照片（image/jpeg/png/webp）；创建模式必填 |
 | `video` | file | ❌ | 自拍视频（可选，辅助人工审核） |
-| `batch_id` | string | ❌ | **追加模式**（#1792）：带 batch_id 时将素材注册到已有批次（不创建新批次）。用于 weapp 分离上传（Taro.uploadFile 一次仅一个文件：先传 image 拿 batch_id，再带 batch_id 传 video）；追加模式下 image/video 至少一个 |
+| `batch_id` | string | ❌ | **追加模式**（#1792 / #3491）：带 batch_id 时将素材注册到已有批次（不创建新批次）。用于 weapp 分离上传与返回后恢复（Taro.uploadFile 一次仅一个文件：先传 image 拿 batch_id，再带 batch_id 传 video；恢复时仅带 `batch_id` + `video` 对既有 pending 批次续传/重试视频）。追加要求批次存在、属于当前用户且 `status=pending`，否则 `40400 人脸采集批次不存在或已处理`；追加模式下 image/video 至少一个 |
 
 **创建模式**（无 `batch_id`）：`image` 必选 + `video` 可选 → 建 FaceCaptureBatch(pending)（作废同一用户的旧**人脸**批次 `kind != 'second_doc'`；`second_doc` 第二证件复审批次保留并独立审结，#3328）→ 返回 batch_id
+
+**追加模式**（有 `batch_id`，含 `video`）：不新建批次，将 `image`/`video` 至少一个注册到既有 pending 批次；重复追加同一 `video` 重试不产生重复 `media_assets` 行（`storage_key` 唯一键 upsert）。
 
 **响应**:
 ```json
 {
   "code": 20000,
-  "data": { "batch_id": "uuid", "status": "pending_review", "video_saved": true }
+  "data": { "batch_id": "uuid", "status": "pending", "video_saved": true }
 }
 ```
 
-**说明（#2105）**: `video_saved` = 视频是否成功保存（仅当请求携带 `video` 时有意义；格式不支持或保存失败 → `false`，**接口仍 200**、批次照常创建但仅含照片）。前端据此提示「视频保存失败，仅照片已提交」——失败不再静默。
+**说明（#2105/#3491）**: `video_saved` = 视频是否成功保存（仅当请求携带 `video` 时有意义；格式不支持或保存失败 → `false`，**接口仍 200**、批次照常创建但仅含照片）。前端不得在 `video_saved=false` 时静默成功：H5/weapp 均须展示持久提示「视频保存失败，仅照片已提交」并提供「重试视频」（带 `batch_id` 追加）或「仅提交照片」；失败不再静默。
 
 **存储**: `media_assets`（source_type=`face_capture`，source_id=batch_id，`uploads/media/face_captures/{userID}/{batchID}/`）——生物特征合规数据，**GC 豁免**（禁止按 180 天回收，见 docs/topics/media/media_directory.md）。
 
@@ -5812,9 +5814,11 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
     "face_verify_method": "manual",
     "latest_batch": {
       "id": "uuid",
-      "status": "pending_review",
+      "status": "pending",
       "reject_reason": null,
-      "submitted_at": "2026-08-28T10:00:00Z"
+      "submitted_at": "2026-08-28T10:00:00Z",
+      "has_image": true,
+      "has_video": false
     }
   }
 }
@@ -5824,6 +5828,8 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - `id_verify_status`: none/uploaded/pending_review/verified/rejected（派生函数输出，见 #1789 T1）。**只由「人脸/自拍批次」派生**：`kind = second_doc` 的第二证件复审批次不参与五态（#3314），第二证件状态另由 `users.id_photo_other_verified` 承载
 - `face_verify_method`: tencent/manual/null
 - `latest_batch`: 仅当存在**人脸/自拍批次**时返回（只取 `kind != second_doc` 的最新一条）；只有第二证件复审批次时该字段缺省（#3314）
+- `latest_batch.status`：批次状态枚举（创建/追加后固定为 `pending`，人工/自动审核后为 `approved`/`rejected` 等审核结果值；**不是**用户五态 `pending_review`）。前端恢复判定与陈旧 marker 清理均以 `latest_batch.status === 'pending'` 为准
+- `latest_batch.has_image` / `latest_batch.has_video`（#3491，boolean）：批次素材完整度，唯一来源 = `media_assets` 中 `source_type=face_capture` 且 `source_id=batch_id` 的 `file_type` 是否包含 `image` / `video`。旧客户端忽略新增字段向后兼容。**查询失败不得猜为 false**：素材查询出错时状态接口显式返回 `50000 查询人脸采集素材状态失败`（HTTP 500）；前端收到非 20000/字段缺失/非布尔时显示「上传状态查询失败，请重试」+ 重试入口。`latest_batch` 字段缺省视为无批次（正常）。
 
 ---
 

@@ -981,6 +981,13 @@ API 来源：
 - H5: 文件上传（图片）+ 可选视频 → 同上
 - 提交成功 → toast「已提交，等待审核」+ 状态变 `pending_review`
 
+**上传离开 / 取消 / 恢复 / 部分失败（#3491）**:
+- **上传中不得强制停留**：weapp 进度文案为「正在上传 X%（可离开本页，返回后可继续或查看状态）」/无进度「正在上传…（可离开本页，返回后可继续或查看状态）」；H5 显示「正在上传，可离开本页；返回后可查看上传状态」（按钮文字保留「处理中...」）。**禁止**出现强制用户停留的旧文案。双方均提供取消控件：weapp「取消上传并返回」、H5「取消上传」；取消即 abort 本地上传、保留恢复标记 `face_capture_upload_resume_v1`；H5 取消后显式提示「已取消上传，可重试」。
+- **返回/再显示刷新**：页面使用 platform `useDidShow` 重新请求 `GET /api/users/me` 与 `GET /api/user/face-capture/status`。
+- **恢复面板**（`data-testid="face-verify-resume-panel"`）：`status === 'pending_review'` 且后端 `latest_batch.status === 'pending'`、`has_image === true`、`has_video === false` 且存在本地 resume marker 时显示。标题「实名认证上传未完成」，正文「照片已提交；动态视频尚未上传完成。可继续上传视频，或重新采集，或仅提交照片等待审核。」；无可用本地视频路径时追加「原视频临时文件已失效，请重新采集视频或仅提交照片。」。控件：「继续上传视频」（仅 weapp 有临时视频路径时，带 `batch_id` 追加既有 pending 批次，上传中显示「正在上传视频 X%（可离开本页，返回后可继续查看）」与「取消上传并返回」，失败显式展示「视频上传失败：<原因>」并可重试）、「重新采集」、「仅提交照片」。无 resume marker 的同状态批次不显示恢复面板。
+- **状态查询失败**：`/api/user/face-capture/status` 请求失败、非 20000、或 `latest_batch` 存在但 `has_image`/`has_video` 任一非 boolean → 显示「上传状态查询失败，请重试」+ 重试入口（`data-testid="face-verify-batch-query-failed"` / `face-verify-batch-retry`），不显示恢复面板、不猜测完成/未完成；`latest_batch` 缺省视为无批次并清除陈旧 marker。
+- **H5 视频部分失败**：响应 `video_saved === false` 不得 toast 后直接成功；必须持久显示「视频保存失败，仅照片已提交」+「重试视频」（仅 `video` + `batch_id` 追加既有批次）与「仅提交照片」，保留已选素材与恢复标记直到成功或用户明确选择仅提交照片。weapp 保留 `askVideoFail` 的「重试视频 / 仅提交照片」语义与原有进度/重试/失败反馈。
+
 **核身通道说明**（#1807 / #2272）：通道由 `GET /api/config` 的 `face_verify` 决定：
 - `auto_enabled=true`（weapp，provider=eid/faceid）：**仅显示自动核身**（姓名/证号/发起核身），隐藏手动相机/上传；
 - `auto_enabled=false`（weapp/H5，provider=manual 或缺参）：**仅显示手动采集**，不显示自动区块、不请求 token；
