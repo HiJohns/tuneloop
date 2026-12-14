@@ -147,21 +147,40 @@ CreateMerchant → CreateUser(CallbackURL)  ← CreateOrg(CallbackURL)
 ```
 依赖 beaconiam #323（SetUserCustomerPermissions 入队支持）。
 
-## 邀请邮件建号（成员添加 v2，#3122）
+## 邀请邮件/二维码建号（成员添加 v2，#3122；#3493 2026-12-14 修订）
 
-成员管理 v2 的 create 模式（网点管理员为**未注册**用户新建成员）在**商户管理员审批通过时**由 tuneloop 调 IAM 建号，优先使用 IAM 自带的邀请邮件能力，tuneloop **不保存密码**：
+成员管理 v2 的 create 模式（网点管理员为**未注册**用户新建成员）在**商户管理员审批通过时**由 tuneloop 调 IAM 建号，**邮箱选填**，tuneloop **不保存密码**：
 
 ```
-POST /api/admin/invites/:id/approve（create + password_mode=email_invite）
-  → IAM CreateUser{ username, name, email, phone, password: "", skip_activation: false, send_notification_email: true }
-  → IAM 建 pending 用户 + 发 /confirm 邀请邮件
-  → 用户点链接设置密码（IAM /setup-password）
-  → IAM 回调 / 首次登录 → tuneloop 状态 pending_activation → accepted
+A. password_mode=none + 有邮箱
+POST /api/admin/invites/:id/approve
+  → IAM CreateUser{ username, name, email, phone, password: "", skip_activation: false }
+  → IAM 建 pending 用户 + 发 /confirm 邀请邮件（先点确认 → 跳 /setup-password 设密）
+  → 设密完成 → tuneloop 状态 pending_activation → accepted
+
+B. password_mode=none + 无邮箱
+POST /api/admin/invites/:id/approve
+  → IAM CreateUser{ ..., email: "", password: "", skip_activation: false, 不发邮件 }  ← IAM 需支持无邮箱 pending 建号不发送/不尝试确认邮件
+  → 本地 pending_activation（activation_channel=qr_bind，待扫码绑定）
+  → 管理端（商户管理员/提交网点管理员）POST /api/admin/invites/:id/bind-qr 生成绑定二维码
+  → 用户微信扫码 Bind 页 → /wechat-bind/confirm → IAM wx-bind 绑定 openid 到目标 pending 用户
+  → 返回 needs_password_setup + setup_ticket → 小程序设置密码页
+  → POST /wechat-bind/setup-password → IAM 设密并置 active → 邀请 accepted
+
+C. password_mode=auto|manual
+POST /api/admin/invites/:id/approve → IAM CreateUser(skip_activation=true + 初始密码)
+  → 直接 active / accepted（邮箱选填，无邮箱不阻断）
 ```
 
-- 无邮箱或管理员显式选择密码模式时，走 `skip_activation: true` + 初始密码（`force_password_change` 可选）；密码在申请阶段**加密暂存**（`staff_invites.password_ciphertext`），审批建号后清除。
+- **IAM 现有能力与缺口（#3493 列明）**：
+  - 已有 `POST /api/v1/auth/setup-password` + `/confirm` 流程（`GET /confirm?action=accept` 后转 `ConfirmSetupPassword`，前端 `ui/src/pages/Activation.tsx`）；有邮箱路径可复用；
+  - `CreateUser` 非 `skip_activation` 路径当前无条件创建确认会话并调用 `SendConfirmationEmail`；**无邮箱 pending 建号需要不发送/不尝试发送邮件**（且不向空邮箱投递失败）；
+  - 现有 `POST /api/users/me/wechat-bind` 只能为当前登录用户生成绑定码，需新增「管理员为目标账号生成绑定二维码」能力；
+  - `wx-bind` 可绑定 pending 目标用户，但 `wx-login` 要求 `status=active`；现有 `/pages-weapp/credentials` 需要登录 token；需提供绑定成功后的一次性设密/激活凭证（`setup_ticket` 或等价 IAM setup session），不得要求未激活用户先登录；
+  - `user.activated` 回调在邮件 `/confirm` 确认时即触发，早于 `/setup-password` 提交；需补充设密完成可观测（回调/查询或由 tuneloop 设密接口落终态）；
+  - `needs_credentials` 现有判据（username 空或等于手机号）识别不了「已指定登录名但未设密码」；中途退出后如需继续入口应补 `has_password` / `needs_password_setup`。
 - 申请/审批阶段**不得**提前建 IAM 用户（避免「用户还没接受就有账号」与孤儿）；invite 模式（已注册用户）全程不建号，只 `BindUserToOrganization` + `AssignRoleTemplate`。
-- 落地页暂用 IAM `/setup-password`；如需品牌化到 tuneloop 页面另立 Issue。
+- 落地页：有邮箱暂用 IAM `/setup-password`；无邮箱扫码绑定后默认使用小程序内设置密码页（用户名沿用建号登录名，一次性的绑定凭证提交）。
 - 权威用例：`docs/cases/member-invitation-v2.md`（MI-01）。
 
 ## JWT 主体校验与会话吊销（#1735，配合 beaconiam#487）
