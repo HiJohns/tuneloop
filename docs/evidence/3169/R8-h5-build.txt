@@ -1,0 +1,18 @@
+# build=1.0.47b619845e72 # commit=47b619845e72faa47d912442fa61500a9692f83a # dirty=false
+# build   chunk/7285.js (344 KiB)
+# build   chunk/7592.js (372 KiB)
+# build   chunk/6773.js (539 KiB)
+# build 
+# build WARNING in entrypoint size limit: The following entrypoint(s) combined asset size exceeds the recommended limit (244 KiB). This can impact web performance.
+# build Entrypoints:
+# build   app (399 KiB)
+# build       js/2282.js
+# build       css/app.css
+# build       js/app.js
+# build 
+# build 
+# build webpack 5.91.0 compiled with 2 warnings in 165573 ms
+# build 
+# build [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797282348481 hold_ms=195558
+R8_H5_BUILD_EXIT=0
+RESULT: PASS

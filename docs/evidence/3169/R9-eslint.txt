@@ -1,0 +1,25 @@
+# build=1.0.47b619845e72 # commit=47b619845e72faa47d912442fa61500a9692f83a # dirty=false
+# eslint 
+# eslint /home/coder/opencode-worktrees/tuneloop/wt-3169/frontend-mobile/src/app.config.ts
+# eslint   0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
+# eslint 
+# eslint /home/coder/opencode-worktrees/tuneloop/wt-3169/frontend-mobile/src/pages/AccountCancel.jsx
+# eslint   234:22  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   252:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   262:63  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   267:27  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   278:68  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   286:27  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   316:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint   335:14  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint 
+# eslint /home/coder/opencode-worktrees/tuneloop/wt-3169/frontend-mobile/src/pages/Setting.jsx
+# eslint   66:82  warning  UI 文案须经 t()（见 docs/topics/i18n-strategy.md §闸 3）  i18n/no-hardcoded-ui-string
+# eslint 
+# eslint ✖ 11 problems (0 errors, 11 warnings)
+# eslint 
+# eslint [heavy-lock] released scope=host slot=0 rc=0 at_ms=1797281545675 hold_ms=2417
+R9_ESLINT_EXIT=0
+R9_ESLINT_NO_UNDEF=0
+R9_ESLINT_FILES=4
+RESULT: PASS
