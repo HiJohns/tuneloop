@@ -760,4 +760,15 @@ export const agreementApi = {
   downloadSigned: (orderId) => fetchBlob(`/orders/${orderId}/agreement/signed`),
 }
 
+// #3427 PC 担保协议模板管理（平台级 banner:manage）。
+// 上传必须用 FormData（不可被 JSON.stringify 吞掉）；下载走 fetchBlob（自带 Authorization，
+// 禁止拼 /uploads 公开路径）；启用 409 后由页面传 { replace: 1 } 重发。
+export const agreementAdminApi = {
+  list: (params = {}) => api.get('/admin/agreement-templates', { params }),
+  upload: (formData) => api.uploadFile('/admin/agreement-templates', formData),
+  enable: (id, { replace = 0 } = {}) => api.post(`/admin/agreement-templates/${id}/enable`, { replace }),
+  disable: (id) => api.post(`/admin/agreement-templates/${id}/disable`),
+  download: (id) => fetchBlob(`/admin/agreement-templates/${id}/file`),
+}
+
 export { getToken, request, fetchBlob }

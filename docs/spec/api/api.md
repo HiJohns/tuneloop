@@ -4286,6 +4286,41 @@ POST /api/warehouse/orders/:id/assess-damage
 
 > 后续单的端点在本节只登记路径、不登记 HTTP 方法（合入后由对应单补齐）：模板管理与订单实例 `/api/admin/agreement-templates`、`/api/admin/agreement-templates/:id/enable`、`/api/admin/agreement-templates/:id/disable`、`/api/admin/agreement-templates/:id/file`、`/api/orders/:id/agreement/instance` 属 #3427。
 
+### 6.19 担保协议模板与订单实例（#3427）
+
+> 范围：平台级协议模板管理 + 订单侧服务端生成实例 PDF + 鉴权下载（本单 #3427）。
+> 签署件上传/审核属 #3428；未签门禁属 #3429。
+
+#### 端点
+
+| 方法 + 路径 | 权限 / 组 | 说明 |
+|-------------|-----------|------|
+| `GET /api/admin/agreement-templates` | `authRequired` + `banner:manage` | 模板列表（含历史版本、`is_enabled`/`enabled_at`/`disabled_at`/`file_sha256`/`token_set`），分页 `page` / `page_size`；载荷不含任何存储路径 |
+| `POST /api/admin/agreement-templates` | `authRequired` + `banner:manage` | multipart：`file`（`.doc/.docx/.pdf`）+ `scope_value`（`full|reduced|zero|all`，缺省 `all`）+ `title`；落未启用草稿，同 scope 版本自增 |
+| `POST /api/admin/agreement-templates/:id/enable` | `authRequired` + `banner:manage` | `replace=0`（默认）冲突 `409 / 40900`；`replace=1` 同事务先停旧再启用新 |
+| `POST /api/admin/agreement-templates/:id/disable` | `authRequired` + `banner:manage` | 停用（`is_enabled=false`，`enabled_at` 保留，历史只读） |
+| `GET /api/admin/agreement-templates/:id/file` | `authRequired` + `banner:manage` | 鉴权回模板原件字节（`Content-Disposition` 原名） |
+| `GET /api/orders/:id/agreement/instance` | `userOptionalAuth`（承租人 / 本租户员工） | 服务端生成/取回订单实例 PDF（首次冻结、后续同字节）；无启用模板 `404 / 40400` |
+
+#### 模板校验与启用
+
+- 上传校验：扩展名限 `.doc` / `.docx` / `.pdf`；按 **magic-byte** 判定内容（PDF `%PDF-`、`.doc` OLE2、`.docx` zip 且含 `word/document.xml`），内容与扩展名不符 → `400 / 40003`；单文件 ≤ **20MiB**，超限 → `400 / 40003`；`scope_value` 非法 → `400 / 40002`。
+- **仅 docx 可启用**（仅 `.docx` 可启用）：`.doc`/`.pdf` 可上传、可列表、可鉴权下载（归档/参考），启用返回 `400 / 40003`「该格式不支持实例生成」。
+- `.docx` 必须包含必需占位符 `{{order_no}}`、`{{customer_name}}`（缺失 → `400 / 40003` + `data.missing_tokens`）。
+- 启用唯一性：同一 `scope_type`（`deposit_tier`）下同一 `scope_value` 同时只允许一个启用版本；`replace=0` 冲突返回 `409 / 40900`（复用既有冲突码族，不新占码位），`replace=1` 原子替换；事务内 advisory lock 串行 + DB 部分唯一索引兜底；并发启用同范围 N 个草稿恰 1 个成功，其余 `409`。
+
+#### 私有存储与鉴权口径
+
+- 模板原件与订单实例 PDF 存放于私有存储（key 前缀 `agreements_template/`、`agreements_instance/`），**不得**落入 `/uploads` 公开静态路径；读取只经鉴权端点回字节，列表/状态载荷不含 `storage_key` 等存储路径；公开 `/uploads/<key>` 直取必须 `404`。
+- 拒绝口径：未携带 token（匿名）`401 / 40100`；他人顾客 / 跨租户员工 / 无本地用户顾客 `404 / 40400`（防枚举，不暴露订单存在性）；已认证但缺 `banner:manage` 访问模板端点 `403 / 40300`。
+
+#### 订单实例生成
+
+- 模板选择口径：唯一来源为 #3428 `AgreementRequirementFor`；同 `scope_type` 下档位与 `all` 同时启用按 `version DESC` 选取（**无档位优先**），再按 #3428 存量豁免判定；排序确定性改进见 #3481。
+- 实例要素清单：订单号、乐器 SN、租期、月租+押金金额、承租人姓名、担保人（`reduced` 档要求 ≥2 位担保人）。要素缺失或 DB 读取失败 → `500 / 50000`，禁止静默产出空字段文书，也不落盘。
+- 首次生成即写入私有存储并记录 `instance_sha256` / `instance_generated_at`；后续下载返回原字节（模板停用/换版不影响已冻结实例）。
+- 业务码：`40002` 参数/格式非法、`40003` 文件类型/大小/占位符/非 docx 启用、`40100` 未认证、`40300` 缺权限、`40400` 无启用模板/订单不存在、`40900` 启用冲突、`50000` 渲染/存储/要素缺失失败。
+
 ## 七、维保服务模块
 
 > ⚠️ **遗留维保模块（废弃公告）**：§7.1-§7.7 与 §9.13-§9.15 为旧的维保工单（maintenance ticket/worker/session）体系，**已决定废弃（#1888 R6，清理见 #1886）**。以下契约与实现存在多处偏差（枚举大小写/字段名/响应层级，明细见 #1886），仅存档参考，勿用于新开发。租赁乐器维修见 §7.9-§7.11，客户维修工单 v3 见 §7.12-§7.14。
