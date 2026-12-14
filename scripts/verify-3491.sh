@@ -139,7 +139,7 @@ run_vitest_row() { # <row> <test-file> <filter> <title> <token>...
   ) > "$log" 2>&1
   rc=$?
   strip_ansi "$log" > "$log.clean"
-  grep -E "^(Tests |Test Files |not ok|FAIL)" "$log.clean" | tail -40
+  grep -E "^(Tests |Test Files |not ok|FAIL )" "$log.clean" | tail -40
   if [ "$rc" -ne 0 ]; then
     echo "VITEST_EXIT=$rc"
     tail -40 "$log.clean" | sed 's/^/# vitest: /'
@@ -237,7 +237,7 @@ row_r7() {
     ) > "$vlog" 2>&1
     vrc=$?
     strip_ansi "$vlog" > "$vlog.clean"
-    grep -E '^(Tests |Test Files |not ok|FAIL)' "$vlog.clean" | tail -40
+    grep -E '^(Tests |Test Files |not ok|FAIL )' "$vlog.clean" | tail -40
     if [ "$vrc" -ne 0 ]; then
       echo "VITEST_EXIT=$vrc"
       tail -40 "$vlog.clean" | sed 's/^/# vitest: /'

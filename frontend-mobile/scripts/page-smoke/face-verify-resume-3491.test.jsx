@@ -185,6 +185,52 @@ describe('R2 weapp 上传中可离开 + 取消上传中止并保留恢复标记'
     emit(`W3_CANCEL_CONTROL=${hasCancel}`)
     emit(`W4_CANCEL_ABORT_MARK=${cancelled}`)
   })
+
+  it('weapp video_saved=false stays on persistent partial failure and retry appends batch_id', async () => {
+    applyPlatform(true)
+    const camera = {
+      takePhoto: vi.fn((opts) => opts.success?.({ tempImagePath: '/tmp/photo-partial-3491.jpg' })),
+      startRecord: vi.fn((opts) => opts.success?.()),
+      stopRecord: vi.fn((opts) => opts.success?.({ tempVideoPath: '/tmp/video-partial-3491.mp4' })),
+    }
+    Taro.createCameraContext = vi.fn(() => camera)
+
+    const calls = []
+    vi.spyOn(Taro, 'uploadFile').mockImplementation((opts = {}) => {
+      calls.push(opts)
+      const isImage = opts.name === 'image'
+      const body = isImage
+        ? { code: 20000, data: { batch_id: 'batch-partial-3491', status: 'pending' } }
+        : { code: 20000, data: { batch_id: 'batch-partial-3491', status: 'pending', video_saved: calls.filter((c) => c.name === 'video').length > 1 } }
+      const p = Promise.resolve({ statusCode: 200, data: JSON.stringify(body) })
+      p.abort = vi.fn()
+      p.onProgressUpdate = vi.fn()
+      return p
+    })
+
+    const { container } = renderFaceVerify()
+    await waitFor(() => expect(byTestId(container, 'face-verify-manual-channel')).toBeTruthy())
+    clickLeaf(container, '拍照')
+    await waitFor(() => expect(leafByText(container, '继续录视频')).toBeTruthy())
+    clickLeaf(container, '继续录视频')
+    await waitFor(() => expect(leafByText(container, '停止')).toBeTruthy())
+    clickLeaf(container, '停止')
+
+    await waitFor(() => expect(byTestId(container, 'face-capture-partial')).toBeTruthy())
+    expect(container.textContent).toContain('视频保存失败，仅照片已提交')
+    expect(byTestId(container, 'face-capture-retry-video')).toBeTruthy()
+    expect(byTestId(container, 'face-capture-accept-photo')).toBeTruthy()
+    expect(toastTitles).not.toContain('提交成功，等待审核')
+    expect(window.localStorage.getItem(RESUME_KEY)).not.toBeNull()
+
+    fireEvent.click(byTestId(container, 'face-capture-retry-video'))
+    await waitFor(() => expect(toastTitles).toContain('提交成功，等待审核'))
+    const retryCall = calls.filter((c) => c.name === 'video')[1]
+    expect(retryCall).toBeTruthy()
+    expect(retryCall.formData && retryCall.formData.batch_id).toBe('batch-partial-3491')
+    expect(retryCall.filePath).toBe('/tmp/video-partial-3491.mp4')
+    await waitFor(() => expect(window.localStorage.getItem(RESUME_KEY)).toBeNull())
+  })
 })
 
 describe('R3 weapp 返回重查后端状态并恢复/完成视频续传', () => {
@@ -254,6 +300,42 @@ describe('R3 weapp 返回重查后端状态并恢复/完成视频续传', () => 
     emit(`R3_RESUME_COMPLETES=${completes}`)
     emit(`R4_MARKER_CLEARED=${markerCleared}`)
     emit(`R5_VIDEO_PRESENT_NO_RESUME=${noResume}`)
+  })
+
+  it('recapture from resume panel then submit returns to pending_review status card', async () => {
+    applyPlatform(true)
+    mePayload = { id_verify_status: 'pending_review', ...idPhoto }
+    statusHandler = () => pendingStatus(true, false)
+    window.localStorage.setItem(RESUME_KEY, JSON.stringify({ videoPath: '/tmp/resume-video-3491.mp4', startedAt: Date.now() }))
+    const camera = {
+      takePhoto: vi.fn((opts) => opts.success?.({ tempImagePath: '/tmp/photo-recapture-3491.jpg' })),
+      startRecord: vi.fn((opts) => opts.success?.()),
+      stopRecord: vi.fn((opts) => opts.success?.({ tempVideoPath: '/tmp/video-recapture-3491.mp4' })),
+    }
+    Taro.createCameraContext = vi.fn(() => camera)
+    vi.spyOn(Taro, 'uploadFile').mockImplementation((opts = {}) => {
+      const body = { code: 20000, data: { batch_id: 'batch-recapture-3491', status: 'pending', video_saved: true } }
+      const p = Promise.resolve({ statusCode: 200, data: JSON.stringify(body) })
+      p.abort = vi.fn()
+      p.onProgressUpdate = vi.fn()
+      return p
+    })
+
+    const { container } = renderFaceVerify()
+    await waitFor(() => expect(byTestId(container, 'face-verify-resume-panel')).toBeTruthy())
+    fireEvent.click(byTestId(container, 'face-verify-resume-recapture'))
+    await waitFor(() => expect(byTestId(container, 'face-verify-manual-channel')).toBeTruthy())
+
+    clickLeaf(container, '拍照')
+    await waitFor(() => expect(leafByText(container, '继续录视频')).toBeTruthy())
+    clickLeaf(container, '继续录视频')
+    await waitFor(() => expect(leafByText(container, '停止')).toBeTruthy())
+    clickLeaf(container, '停止')
+
+    await waitFor(() => expect(byTestId(container, 'face-verify-status-bar')).toBeTruthy())
+    expect(container.textContent).toContain('实名认证待审核')
+    expect(byTestId(container, 'face-verify-upload-cancel')).toBeNull()
+    expect(byTestId(container, 'face-verify-manual-channel')).toBeNull()
   })
 })
 

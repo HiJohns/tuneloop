@@ -91,6 +91,10 @@ export default function FaceVerify() {
   const [captureOverride, setCaptureOverride] = useState(false)
   const [resuming, setResuming] = useState(false)
   const [resumeError, setResumeError] = useState('')
+  // #3491: weapp video_saved=false 持久部分失败态（仅照片已提交，可重试视频/仅提交照片）。
+  const [partial, setPartial] = useState(null)
+  const [partialBusy, setPartialBusy] = useState(false)
+  const [partialError, setPartialError] = useState('')
   const unmountedRef = useRef(false)
   const cancelRequestedRef = useRef(false)
   const countdownRef = useRef(null)
@@ -408,9 +412,9 @@ export default function FaceVerify() {
       const authErr = resolveUploadError(vidResp, vidJson)
       if (authErr) throw new Error(authErr)
       if (vidJson.code !== 20000) throw new Error(resolveErrorMessage(vidJson, '视频上传失败'))
-      // #2105：视频保存失败不再静默——仅照片已提交，提示用户稍后重试
+      // #2105/#3491：视频保存失败不再静默——仅照片已提交，由调用方进入持久部分失败态
+      // （不得仅 toast 后 finishSubmit 成功；见 enterPartialFailure / partial panel）。
       if (vidJson.data?.video_saved === false) {
-        dialog.toast('视频保存失败，仅照片已提交，请稍后重试', { duration: 3000 })
         return false
       }
       return true
@@ -491,6 +495,14 @@ export default function FaceVerify() {
     clearStallWatchdog()
     deleteResumeMarker()
     setResumeMarker(null)
+    // #3491 Bug2: 重新采集提交成功后必须复位捕获覆盖/阶段，否则 weapp 停留在相机
+    // Uploading 视图而非回到「审核中」状态卡（与 H5 onSubmitSuccess 复位语义一致）。
+    setCaptureOverride(false)
+    setManualFallback(false)
+    setPhase('idle')
+    setPartial(null)
+    setPartialBusy(false)
+    setPartialError('')
     setStatus('pending_review')
     setRejectReason('')
     setUploadProgress(null)
@@ -498,8 +510,44 @@ export default function FaceVerify() {
     dialog.toast(toastText || '提交成功，等待审核')
     setTimeout(() => {
       if (unmountedRef.current) return
-      if (env.isMiniProgram) { Taro.navigateBack() } else { navigate('/profile/edit') }
+      goBack()
     }, 800)
+  }
+
+  // #3491: weapp 视频保存失败（video_saved=false）→ 持久部分失败态（不静默成功）。
+  const enterPartialFailure = (batchId) => {
+    clearStallWatchdog()
+    setUploadProgress(null)
+    setPartialError('')
+    setPartial({ batchId })
+    setPhase('idle')
+  }
+
+  const handlePartialRetryVideo = async () => {
+    if (!partial?.batchId || partialBusy) return
+    const batchId = partial.batchId
+    setPartialBusy(true)
+    setPartialError('')
+    cancelRequestedRef.current = false
+    try {
+      const saved = await uploadVideoPart(batchId)
+      if (unmountedRef.current || cancelRequestedRef.current) return
+      if (saved === false) throw new Error('视频保存失败，仅照片已提交')
+      setPartial(null)
+      finishSubmit()
+    } catch (err) {
+      if (unmountedRef.current || cancelRequestedRef.current) return
+      setPartialError(`视频上传失败：${err?.message || '请重试'}`)
+    } finally {
+      if (!unmountedRef.current) setPartialBusy(false)
+    }
+  }
+
+  const handlePartialPhotoOnly = () => {
+    setPartial(null)
+    setPartialError('')
+    clearResumeMarker()
+    finishSubmit('已提交照片，等待审核')
   }
 
   // #1821: 视频上传失败/超时/停滞（慢网）→ 照片批次已建好，询问是否仅提交照片，
@@ -522,7 +570,12 @@ export default function FaceVerify() {
       }
       setPhase('Uploading')
       try {
-        await uploadVideoPart(batchId)
+        const saved = await uploadVideoPart(batchId)
+        if (unmountedRef.current || cancelRequestedRef.current) return
+        if (saved === false) {
+          enterPartialFailure(batchId)
+          return
+        }
         finishSubmit()
       } catch (e2) {
         if (unmountedRef.current) return
@@ -564,7 +617,12 @@ export default function FaceVerify() {
       if (!batchId) return // 停滞已处理（fail 态弹窗）
       if (videoPathRef.current && batchId) {
         try {
-          await uploadVideoPart(batchId)
+          const saved = await uploadVideoPart(batchId)
+          if (unmountedRef.current || cancelRequestedRef.current) return
+          if (saved === false) {
+            enterPartialFailure(batchId)
+            return
+          }
           finishSubmit()
         } catch (err) {
           if (unmountedRef.current || cancelRequestedRef.current) return
@@ -825,6 +883,43 @@ export default function FaceVerify() {
     )
   }
 
+  // #3491: weapp video_saved=false 持久部分失败面板（与 H5 face-capture-partial 等价）。
+  // 不自动成功/跳页；提供「重试视频」（append batch_id）与「仅提交照片」。
+  const renderWeappPartialFailure = () => {
+    if (!partial) return null
+    return (
+      <View data-testid="face-capture-partial" style={{ padding: 12, backgroundColor: '#fef3c7', borderRadius: 8, marginTop: 8 }}>
+        <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600', display: 'block' }}>视频保存失败，仅照片已提交</Text>
+        {partialError && (
+          <Text style={{ fontSize: 12, color: '#b91c1c', marginTop: 6, display: 'block' }}>{partialError}</Text>
+        )}
+        {partialBusy && (
+          <Text style={{ fontSize: 12, color: '#92400e', marginTop: 6, display: 'block' }}>
+            正在上传视频…（可离开本页，返回后可继续查看）
+          </Text>
+        )}
+        {!partialBusy && (
+          <View style={{ display: 'flex', flexDirection: 'row', marginTop: 8 }}>
+            <View
+              data-testid="face-capture-retry-video"
+              onClick={handlePartialRetryVideo}
+              style={{ paddingLeft: 14, paddingRight: 14, height: 34, borderRadius: 17, backgroundColor: '#915F38', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 8 }}
+            >
+              <Text style={{ fontSize: 12, color: '#fff', fontWeight: '600' }}>重试视频</Text>
+            </View>
+            <View
+              data-testid="face-capture-accept-photo"
+              onClick={handlePartialPhotoOnly}
+              style={{ paddingLeft: 14, paddingRight: 14, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.25)', borderWidth: 1, borderStyle: 'solid', borderColor: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={{ fontSize: 12, color: '#92400e', fontWeight: '600' }}>仅提交照片</Text>
+            </View>
+          </View>
+        )}
+      </View>
+    )
+  }
+
   // #3491: 恢复面板条件（两端统一）——pending_review + 后端 pending 仅照片（has_image && !has_video）
   // + 本地 resume marker；无 marker 按普通 pending 展示，查询失败时不展示。
   const showResumePanel = !loading && idPhotoState === 'yes' && status === 'pending_review' &&
@@ -895,6 +990,7 @@ export default function FaceVerify() {
             {renderStatusBar()}
             {renderBatchQueryFailure()}
             {renderResumePanel()}
+            {renderWeappPartialFailure()}
             {renderExitControls()}
           </View>
         </View>
@@ -1003,7 +1099,11 @@ export default function FaceVerify() {
         ) : (
           <>
             {/* Status bar (top) */}
-            <View style={{ width: '100%', paddingLeft: 16, paddingRight: 16, zIndex: 10 }}>{renderStatusBar()}</View>
+            <View style={{ width: '100%', paddingLeft: 16, paddingRight: 16, zIndex: 10 }}>
+              {renderStatusBar()}
+              {renderBatchQueryFailure()}
+              {renderWeappPartialFailure()}
+            </View>
             {/* #2202: 逃生入口 */}
             {/* #3065：手动采集态同样需要两条可见出口（R2 断言；#3006 只覆盖 7 个静态状态） */}
             <View style={{ width: '100%', paddingLeft: 16, paddingRight: 16, paddingTop: 8, zIndex: 10, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>

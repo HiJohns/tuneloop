@@ -5791,7 +5791,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 ```json
 {
   "code": 20000,
-  "data": { "batch_id": "uuid", "status": "pending_review", "video_saved": true }
+  "data": { "batch_id": "uuid", "status": "pending", "video_saved": true }
 }
 ```
 
@@ -5814,7 +5814,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
     "face_verify_method": "manual",
     "latest_batch": {
       "id": "uuid",
-      "status": "pending_review",
+      "status": "pending",
       "reject_reason": null,
       "submitted_at": "2026-08-28T10:00:00Z",
       "has_image": true,
@@ -5828,6 +5828,7 @@ Content-Disposition: attachment; filename="ownership_certificate_001.pdf"
 - `id_verify_status`: none/uploaded/pending_review/verified/rejected（派生函数输出，见 #1789 T1）。**只由「人脸/自拍批次」派生**：`kind = second_doc` 的第二证件复审批次不参与五态（#3314），第二证件状态另由 `users.id_photo_other_verified` 承载
 - `face_verify_method`: tencent/manual/null
 - `latest_batch`: 仅当存在**人脸/自拍批次**时返回（只取 `kind != second_doc` 的最新一条）；只有第二证件复审批次时该字段缺省（#3314）
+- `latest_batch.status`：批次状态枚举（创建/追加后固定为 `pending`，人工/自动审核后为 `approved`/`rejected` 等审核结果值；**不是**用户五态 `pending_review`）。前端恢复判定与陈旧 marker 清理均以 `latest_batch.status === 'pending'` 为准
 - `latest_batch.has_image` / `latest_batch.has_video`（#3491，boolean）：批次素材完整度，唯一来源 = `media_assets` 中 `source_type=face_capture` 且 `source_id=batch_id` 的 `file_type` 是否包含 `image` / `video`。旧客户端忽略新增字段向后兼容。**查询失败不得猜为 false**：素材查询出错时状态接口显式返回 `50000 查询人脸采集素材状态失败`（HTTP 500）；前端收到非 20000/字段缺失/非布尔时显示「上传状态查询失败，请重试」+ 重试入口。`latest_batch` 字段缺省视为无批次（正常）。
 
 ---
