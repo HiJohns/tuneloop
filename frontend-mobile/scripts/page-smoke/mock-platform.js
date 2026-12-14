@@ -32,6 +32,17 @@ export function installFetchMock() {
     if (url.includes('/pay/calculate')) return json(fixtures.payment)
     if (url.includes('/pay/prepay')) return json({ prepay: {}, amount: fixtures.payment.amount })
     if (url.includes('/pay/query')) return json({ status: 'paid' })
+    // #3414：结算计算成功分支（形态同 `backend/handlers/user_settlement.go` 的
+    // CalculateSettlement 响应）。缺此分支时 `/user/settlements/` 落到文件末尾的
+    // 兜底 `{list: []}`，被 `processApiResponse` 折叠成数组 → `settleResp?.code`
+    // 为 undefined → `ReturnSettlement` 的 `settlement` 保持 null，收据只能由
+    // `{}` 伪造（「暂无差额 + ¥0.00」），无法区分「结算为 0」与「取数失败」。
+    // `fee_items: []` 是保持 #3392 R4（带参仍渲染「暂无差额」）绿态的必要条件。
+    if (url.includes('/user/settlements/')) return json({
+      actual_rent_days: 3,
+      actual_rent_amount: 30000,
+      fee_items: [],
+    })
     if (url.includes('/orders/') && url.includes('/logs')) return json({ logs: [], total: 0 })
     if (url.includes('/orders/')) return json(fixtures.order)
     return json({ list: [] })
