@@ -161,26 +161,29 @@ POST /api/admin/invites/:id/approve
 B. password_mode=none + 无邮箱
 POST /api/admin/invites/:id/approve
   → IAM CreateUser{ ..., email: "", password: "", skip_activation: false, 不发邮件 }  ← IAM 需支持无邮箱 pending 建号不发送/不尝试确认邮件
-  → 本地 pending_activation（activation_channel=qr_bind，待扫码绑定）
-  → 管理端（商户管理员/提交网点管理员）POST /api/admin/invites/:id/bind-qr 生成绑定二维码
-  → 用户微信扫码 Bind 页 → /wechat-bind/confirm → IAM wx-bind 绑定 openid 到目标 pending 用户
-  → 返回 needs_password_setup + setup_ticket → 小程序设置密码页
-  → POST /wechat-bind/setup-password → IAM 设密并置 active → 邀请 accepted
+  → 本地 pending_activation（activation_channel=qr_bind，待扫码绑定）；写 X 的组织昵称初值=create.name（#3300）
+  → 管理端（商户管理员/提交网点管理员）POST /api/admin/invites/:id/bind-qr 生成绑定二维码（目标 X）
+  → 用户用已有个人账户 Y 的微信扫码 Bind 页 → POST /wechat-bind/confirm → IAM wx-bind 返回 needs_merge（target=X, existing=Y）+ merge_ticket
+  → Bind 页二次确认（将绑定到 {组织}（原员工 X），原员工账户将废止）
+  → POST /wechat-bind/merge → IAM wx-merge-confirm（扫码路径 allowPendingFrom=true，支持 X=pending/init/active；migratePassword=false）
+  → X 置 obsolete；Y 保留并承接组织关系；本地 staff 行迁移 + X 的组织昵称转移为 Y 在本商户的组织昵称（#3300）
+  → 邀请 accepted（不要求给 X 设密码；Y 无凭据走 #2446 设置登录账号）
 
 C. password_mode=auto|manual
 POST /api/admin/invites/:id/approve → IAM CreateUser(skip_activation=true + 初始密码)
-  → 直接 active / accepted（邮箱选填，无邮箱不阻断）
+  → 直接 active / accepted（邮箱选填，无邮箱不阻断）；写组织昵称初值（#3300）
 ```
 
-- **IAM 现有能力与缺口（#3493 列明）**：
+- **现有能力与缺口（#3493/#3496 列明）**：
   - 已有 `POST /api/v1/auth/setup-password` + `/confirm` 流程（`GET /confirm?action=accept` 后转 `ConfirmSetupPassword`，前端 `ui/src/pages/Activation.tsx`）；有邮箱路径可复用；
-  - `CreateUser` 非 `skip_activation` 路径当前无条件创建确认会话并调用 `SendConfirmationEmail`；**无邮箱 pending 建号需要不发送/不尝试发送邮件**（且不向空邮箱投递失败）；
-  - 现有 `POST /api/users/me/wechat-bind` 只能为当前登录用户生成绑定码，需新增「管理员为目标账号生成绑定二维码」能力；
-  - `wx-bind` 可绑定 pending 目标用户，但 `wx-login` 要求 `status=active`；现有 `/pages-weapp/credentials` 需要登录 token；需提供绑定成功后的一次性设密/激活凭证（`setup_ticket` 或等价 IAM setup session），不得要求未激活用户先登录；
-  - `user.activated` 回调在邮件 `/confirm` 确认时即触发，早于 `/setup-password` 提交；需补充设密完成可观测（回调/查询或由 tuneloop 设密接口落终态）；
-  - `needs_credentials` 现有判据（username 空或等于手机号）识别不了「已指定登录名但未设密码」；中途退出后如需继续入口应补 `has_password` / `needs_password_setup`。
+  - 已有扫码合并：IAM `wx-bind` 对「openid 已绑其他存活账户 Y」返回 `needs_merge` + `merge_ticket`；`wx-merge-confirm` 扫码路径 `allowPendingFrom=true` 可直接合并 `pending/init/active` 的 X，且 `migratePassword=false` 不把 X 密码迁给 Y；
+  - **缺口**：`CreateUser` 非 `skip_activation` 路径当前无条件创建确认会话并调用 `SendConfirmationEmail`；无邮箱 pending 建号需要不发送/不尝试发送邮件（且不向空邮箱投递失败）；
+  - **缺口**：现有 `POST /api/users/me/wechat-bind` 只能为当前登录用户生成绑定码，需新增「管理员为目标账号 X 生成绑定二维码」能力；
+  - **依赖**：组织昵称模型/解析 #3299 已合入；建员工写初值与合并转移（含停止改 `users.name`/IAM 账户名）由 #3297 子任务 #3300 承接，未落地前不得声称行为已验收；
+  - **边角待决**：扫码微信未绑定任何存活个人账户（无 Y）时，现有 `wx-bind` 会直接绑定 openid 到 X、不触发合并，与「X 必废止」目标冲突，需确认引导注册个人账户或自动建 Y 等方案（MI-01 §9）；
+  - `user.activated` 回调在邮件 `/confirm` 确认时即触发，早于 `/setup-password` 提交；需补充设密完成可观测（影响有邮箱路径完成判定）。
 - 申请/审批阶段**不得**提前建 IAM 用户（避免「用户还没接受就有账号」与孤儿）；invite 模式（已注册用户）全程不建号，只 `BindUserToOrganization` + `AssignRoleTemplate`。
-- 落地页：有邮箱暂用 IAM `/setup-password`；无邮箱扫码绑定后默认使用小程序内设置密码页（用户名沿用建号登录名，一次性的绑定凭证提交）。
+- 落地页：有邮箱暂用 IAM `/setup-password`；无邮箱不设 X 密码，走合并流程，Y 无凭据时走既有小程序设置登录账号页（#2446）。
 - 权威用例：`docs/cases/member-invitation-v2.md`（MI-01）。
 
 ## JWT 主体校验与会话吊销（#1735，配合 beaconiam#487）
