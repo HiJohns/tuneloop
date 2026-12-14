@@ -1,0 +1,20 @@
+# build=1.0.ff1d7404dcae # commit=ff1d7404dcaed4fdd52bfbc856862003212737f3 # dirty=false
+# #3381 R6：静态隔离（ESLint + weapp 中性 + 单一 owner）
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-77298c43 at_ms=1797252056970 wait_ms=170
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-77298c43 wait_ms=170
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797252058481 hold_ms=1511
+[heavy-lock] lock_acquired scope=host slot=0 node=node-ip-172-31-5--run-77298c43 at_ms=1797252058819 wait_ms=193
+[heavy-lock] acquired scope=host slot=0 node=node-ip-172-31-5--run-77298c43 wait_ms=193
+[heavy-lock] released scope=host slot=0 rc=0 at_ms=1797252060282 hold_ms=1463
+ESLINT_EXIT=0
+LINT_NO_UNDEF=0
+WEAPP_SHIM_ALIAS=0
+CALLSITE_UNCHANGED=1
+WEAPP_COPY_UNCHANGED=1
+PAGE_LEVEL_OVERFLOWX=0
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -1,0 +1,43 @@
+# build=1.0.b173aa83482e # commit=b173aa83482e14d9a40cb56805c50b16e421f8c2 # dirty=false
+GENERATED_AT_HEAD=64ad6acd6c6a0056af1527c7c616444271be47c7
+# --- regenerate to tmp only: bash scripts/verify-2363-settlement.sh scenarios ---
+REGEN_EXIT=0
+RECEIPT_REPRO_RAW=1
+RECEIPT_REPRO=1
+regen_first_line=# build=1.0.b173aa83482e # commit=b173aa83482e14d9a40cb56805c50b16e421f8c2 # dirty=false
+regen_last_line=RESULT: PASS
+# --- committed artifact shape: docs/evidence/2363/R2-scenarios-verify.txt ---
+committed_first_line=# build=1.0.b173aa83482e # commit=b173aa83482e14d9a40cb56805c50b16e421f8c2 # dirty=false
+committed_last_line=RESULT: PASS
+RECEIPT_PROV=1
+RECEIPT_RESULT=1
+# --- bash scripts/contract-tokens.sh --plan docs/evidence/2363/R2-contract.md --verify ---
+VERIFY_HIT=8
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+VERIFY_EXIT=0
+CONTRACT2363_HIT=8
+CONTRACT2363_MISS=0
+CONTRACT2363_MISMATCH=0
+RESERVED_TOKEN_CLASH=0
+RESERVED_TOKEN_CLASH_NEG=1
+RESERVED_CLASH_INJECTED=1
+# --- negative: tmp copy of docs/evidence/2363/R2-scenarios-verify.txt with one contract token removed ---
+NEG_TOKEN=R2_ROWS
+MISS:R2:R2_ROWS
+NEG_VERIFY_HIT=7
+NEG_VERIFY_MISS=1
+NEG_VERIFY_MISMATCH=0
+NEG_VERIFY_MANUAL=0
+VERIFY: FAIL
+NEG_VERIFY_EXIT=1
+NEG_CONTRACT_MISS=1
+DRIFT_DETECTED=1
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

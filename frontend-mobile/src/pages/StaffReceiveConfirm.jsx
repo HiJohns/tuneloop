@@ -140,6 +140,13 @@ export default function StaffReceiveConfirm() {
     </View>
   }
 
+  // #3414：订单取数失败时不放行接收面板（拍照/定损/确认接收都依赖订单上下文）。
+  if (!order) {
+    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
+      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
+    </View>
+  }
+
   return (
     <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen pb-24">
       {!env.isMiniProgram && (

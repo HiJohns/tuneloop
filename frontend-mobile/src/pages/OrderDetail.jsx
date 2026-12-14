@@ -90,6 +90,15 @@ const STATUS_COLORS = {
   transferred: 'bg-purple-100 text-purple-700',
 }
 
+// #3428：担保协议状态文案（与后端 message 语义一致，仅作状态徽标短词）。
+const AGREEMENT_STATUS_TEXT = {
+  not_uploaded: '待上传',
+  pending_review: '待审核',
+  approved: '已通过',
+  rejected: '已驳回',
+  not_required: '无需签署',
+}
+
 export default function OrderDetail() {
   // #1674: weapp jumps use query (?id=); H5 legacy links may use /order/:id
   // path param — dual-source read keeps both working.
@@ -110,6 +119,8 @@ export default function OrderDetail() {
   const [logPage, setLogPage] = useState(1)
   const [logHasMore, setLogHasMore] = useState(false)
   const [showContract, setShowContract] = useState(false)
+  // #3428: 担保协议状态（required=false = 无适用模板 → 不渲染卡片）
+  const [agreement, setAgreement] = useState(null)
   const baseUrl = env.apiBaseUrl
 
   const token = getToken()
@@ -192,6 +203,19 @@ export default function OrderDetail() {
       })
       .catch(() => {})
   }, [order?.instrument_id])
+
+  // #3428：担保协议状态（顾客读本人订单 / 员工读本租户订单；后端按归属收口）。
+  useEffect(() => {
+    if (!orderId) return
+    let cancelled = false
+    apiFetch(`${baseUrl}/orders/${orderId}/agreement`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (!cancelled && res.code === 20000) setAgreement(res.data)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [orderId, baseUrl])
 
   const handlePay = () => {
     navigate(`/payment?type=rent&id=${orderId}`, { replace: true })
@@ -1100,6 +1124,33 @@ export default function OrderDetail() {
                   去支付 ¥{formatCents(order.damage.shortfall)}
                 </View>
               )}
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* #3428 担保协议卡片：顾客可上传签字件；员工只读状态（无上传入口）。 */}
+      {agreement && agreement.required && (
+        <View data-testid="agreement-card" className="bg-white mx-4 mt-4 rounded-2xl p-4" style={{ boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+          <View className="flex justify-between items-center mb-2">
+            <Text className="text-base font-black text-black">担保协议</Text>
+            <Text data-testid="agreement-status-badge" className="text-xs font-black text-zinc-600">
+              {AGREEMENT_STATUS_TEXT[agreement.status] || agreement.status}
+            </Text>
+          </View>
+          <Text className="text-xs text-zinc-500" style={{ lineHeight: '18px' }}>{agreement.message}</Text>
+          {agreement.status === 'rejected' && agreement.agreement?.reject_reason && (
+            <Text data-testid="agreement-reject-reason" className="text-xs text-red-600" style={{ display: 'block', marginTop: 6, lineHeight: '18px' }}>
+              驳回原因：{agreement.agreement.reject_reason}
+            </Text>
+          )}
+          {!isStaff && (
+            <View
+              data-testid="agreement-upload-entry"
+              onClick={() => navigate(`/agreement-sign?order_id=${orderId}`)}
+              className="mt-3 py-3 bg-black text-white rounded-2xl font-black text-sm text-center cursor-pointer"
+            >
+              上传签字件
             </View>
           )}
         </View>

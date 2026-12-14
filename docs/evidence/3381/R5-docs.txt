@@ -1,0 +1,15 @@
+# build=1.0.ff1d7404dcae # commit=ff1d7404dcaed4fdd52bfbc856862003212737f3 # dirty=false
+# #3381 R5：文档口径（h5-weapp-differences §2/§4 + ui.md §2.1a）
+DIFF_ROW: | A30 | 横向滚动容器 `ScrollView scrollX`（#3381） | `ScrollView` 是 `src/taro-shim.js` 的 `forwardRef` 组件：`scrollX` 为真时合并横向 overf
+UI_ROW: | **横向滚动条必须用 `<ScrollView scrollX>`** | 横向滚动容器的唯一写法是 `<ScrollView scrollX>`：H5 由 `src/taro-shim.js` 的 `ScrollView` 提供 `o
+# DIFF_TABLE_SCROLLX_ROW count=1; C6 resolved count=1; UI_SPEC_SCROLL_X count=1
+DIFF_TABLE_SCROLLX_ROW=1
+DIFF_C6_RESOLVED=1
+UI_SPEC_SCROLL_X=1
+DOCS_EXIT=0
+VERIFY_HIT=30
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

@@ -268,8 +268,18 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 
 	// Count on a session without the bound ORDER BY (aggregate queries must not
 	// carry price bindings).
+	//
+	// #3396: a DB read failure must fail closed. Discarding Count/Find errors makes
+	// the customer see "this store has no instruments" (200 + empty list + total=0),
+	// the same defect class #3222 closed for malformed input. Same wording as the
+	// public list route (backend/handlers/public.go) so one semantic keeps one text.
 	var total int64
-	query.Session(&gorm.Session{}).Count(&total)
+	if err := query.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		log.Printf("[UserInstruments] ERROR: count instruments failed tenant=%s search=%q status=%q page=%d pageSize=%d: %v",
+			tenantID, search, status, page, pageSize, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "统计乐器数量失败"})
+		return
+	}
 
 	if priceOrder != nil {
 		query = query.Clauses(*priceOrder)
@@ -277,7 +287,12 @@ func (h *UserRentalHandler) ListInstruments(c *gin.Context) {
 
 	offset := (page - 1) * pageSize
 	var instruments []models.Instrument
-	query.Offset(offset).Limit(pageSize).Find(&instruments)
+	if err := query.Offset(offset).Limit(pageSize).Find(&instruments).Error; err != nil {
+		log.Printf("[UserInstruments] ERROR: query instruments failed tenant=%s search=%q status=%q page=%d pageSize=%d: %v",
+			tenantID, search, status, page, pageSize, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 50000, "message": "查询乐器列表失败"})
+		return
+	}
 
 	// Transform results to include pricing calculation
 	type InstrumentResponse struct {
@@ -397,8 +412,8 @@ func validDepositTier(tier string) bool {
 // existing waiver eligibility + 2 owned guarantors.
 // #3162: the recommendation letter is retired and no longer required.
 func validateReducedDepositRequest(c *gin.Context, db *gorm.DB, userID string, guarantorIDs []string, letter string) bool {
-	if bizCode, msg := checkDepositWaiverEligibility(db, userID); bizCode != 0 {
-		c.JSON(http.StatusForbidden, gin.H{"code": bizCode, "message": msg})
+	if bizCode, msg, reasons := checkDepositWaiverEligibility(db, userID); bizCode != 0 {
+		c.JSON(http.StatusForbidden, gin.H{"code": bizCode, "message": msg, "data": gin.H{"reasons": reasons}})
 		return false
 	}
 	return validateGuarantors(c, db, userID, guarantorIDs)
@@ -594,11 +609,11 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 		}
 	}
 
-	// #1867: deposit-free gate — verified student/teacher identity, credit
-	// score threshold and a recommendation letter. Fail fast before the
-	// transaction/row-lock; the guarantor ownership check keeps its
-	// original position inside the flow.
-	// #2040: 下单前置——身份证照 + 已实名（员工审核放行）方可下单
+	// #2040/#3171: 下单前置——身份证照 + 已实名（员工审核放行）方可下单。
+	// 零押金档另有 #3171 双证资格闸门（身份证正反 + 人脸核身 + 第二证件已审核），
+	// 位于档位解析之后、写库之前；差额档资格继承同一函数。
+	// Fail fast before the transaction/row-lock; the guarantor ownership check
+	// keeps its original position inside the flow.
 	if !requireIdentityForOrder(c, db, userID) {
 		return
 	}
@@ -708,6 +723,19 @@ func (h *UserRentalHandler) CreateOrder(c *gin.Context) {
 	deposit := fullDeposit
 	if depositTier == models.DepositTierZero {
 		deposit = 0
+	}
+	// #3171：零押金档下单强制双证资格（身份证正反 + 人脸核身 + 第二证件已审核）。
+	// 档位来自乐器全额押金（resolveDepositTier），不看请求字符串（D5）。
+	if depositTier == models.DepositTierZero {
+		if bizCode, msg, reasons := checkDepositWaiverEligibility(db, userID); bizCode != 0 {
+			tx.Rollback()
+			c.JSON(http.StatusForbidden, gin.H{
+				"code":    bizCode,
+				"message": msg,
+				"data":    gin.H{"reasons": reasons},
+			})
+			return
+		}
 	}
 	needsGuarantors := false
 	if depositTier == models.DepositTierReduced {
@@ -1199,11 +1227,11 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 		effectiveOrgID = org
 	}
 
-	// #1867: deposit-free gate — verified student/teacher identity, credit
-	// score threshold and a recommendation letter. Runs before the guarantor
-	// ownership check so the more fundamental eligibility failure surfaces
-	// first; EnsureLocalUser has already guaranteed the local user row.
-	// #2040: 下单前置——身份证照 + 已实名（员工审核放行）方可下单
+	// #2040/#3171: 下单前置——身份证照 + 已实名（员工审核放行）方可下单。
+	// 零押金档的双证资格闸门在循环内按逐件解析出的档位触发（waiverChecked）。
+	// Runs before the guarantor ownership check so the more fundamental
+	// eligibility failure surfaces first; EnsureLocalUser has already
+	// guaranteed the local user row.
 	if !requireIdentityForOrder(c, db, userID) {
 		return
 	}
@@ -1276,6 +1304,8 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 	var results []orderResult
 	totalAmount := 0.0
 	guarantorChecked := false
+	// #3171：零押金档资格只缓存「通过」结果（D6）——缓存失败会让后续件跳过校验。
+	waiverChecked := false
 	requestedTier := req.DepositTier
 	if requestedTier == "" {
 		requestedTier = models.DepositTierFull
@@ -1347,6 +1377,19 @@ func (h *UserRentalHandler) BatchCreateOrder(c *gin.Context) {
 		deposit := fullDeposit
 		if depositTier == models.DepositTierZero {
 			deposit = 0
+		}
+		// #3171：逐件解析出的档位为 zero 时校验双证资格（D5：不收请求字符串）。
+		if depositTier == models.DepositTierZero && !waiverChecked {
+			if bizCode, msg, reasons := checkDepositWaiverEligibility(db, userID); bizCode != 0 {
+				tx.Rollback()
+				c.JSON(http.StatusForbidden, gin.H{
+					"code":    bizCode,
+					"message": msg,
+					"data":    gin.H{"reasons": reasons},
+				})
+				return
+			}
+			waiverChecked = true
 		}
 		needsGuarantors := false
 		if depositTier == models.DepositTierReduced {

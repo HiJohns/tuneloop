@@ -18,7 +18,7 @@ import { userFacingErrorMessage } from './services/apiError'
 import { CALLBACK_FAILURE_COPY, MISSING_CODE_MESSAGE, describeCallbackFailure, describeOAuthErrorParam } from './services/authCallbackFailure'
 import { startActivityTracking } from './utils/pcSession'
 import { businessRoleLabel, readCachedBusinessRole, writeCachedBusinessRole } from './utils/businessRole'
-import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION } from './config/menuPermissions'
+import { SysPermBits, checkPermission, isNamespaceAdmin, getNamespaceAdminMenuKeys, TECHNICIAN_PROFILES_PERMISSION, AGREEMENT_REVIEW_PERMISSION } from './config/menuPermissions'
 import Dashboard from './pages/Dashboard'
 import FinanceConfig from './pages/FinanceConfig'
 import WorkOrderList from './pages/WorkOrderList'
@@ -41,6 +41,7 @@ import AppealManagement from './pages/AppealManagement'
 import RepairConfigPage from './pages/admin/repair/RepairConfigPage'
 import MerchantRepairList from './pages/admin/repair/MerchantRepairList'
 import TechnicianProfiles from './pages/System/TechnicianProfiles'
+import AgreementReview from './pages/admin/agreement/AgreementReview' // #3428 担保协议审核
 import WarningManagement from './pages/admin/warnings/WarningManagement'
 import WarningSettings from './pages/admin/warnings/WarningSettings'
 import SmtpSettings from './pages/admin/warnings/SmtpSettings'
@@ -382,6 +383,7 @@ function MainLayout() {
       { key: '/organization/sites', label: '网点管理', permission: { sysPermBits: [10], cusPermCodes: ['instrument:create', 'instrument:read'], requireAll: true } },
       { key: '/staff', label: '人员管理', permission: { sysPermBits: [15], cusPermCodes: ['instrument:create', 'instrument:read'], requireAll: true } },
       { key: '/technician-profiles', label: '维修师档案', permission: TECHNICIAN_PROFILES_PERMISSION }, // #3123 商户级人员管理（member:invite）
+      { key: '/agreement/reviews', label: '担保协议审核', permission: AGREEMENT_REVIEW_PERMISSION }, // #3428 与路由共用同一常量
       { key: '/appeals', label: '申诉处理', permission: { cusPermCodes: ['appeal:read'] } },
       { key: '/organization/iam-sync', label: '与 IAM 同步', permission: { sysPermBits: [10], cusPermCodes: ['instrument:create', 'instrument:read'], requireAll: true } },
       { key: '/system/permissions', label: '权限管理', permission: { sysPermBits: [27] } },
@@ -521,6 +523,7 @@ function onMenuClick(e) {
     '/repair/settings': { title: '维修工单设置', parent: '策略配置' },
     '/repair/requests': { title: '维修工单列表', parent: '交易管理' },
     '/technician-profiles': { title: '维修师档案', parent: '平台管理' },
+    '/agreement/reviews': { title: '担保协议审核', parent: '平台管理' },
     '/system/gift-policies': { title: '乐币规则', parent: '策略配置' },
     '/system/membership-levels': { title: '会员级别管理', parent: '策略配置' },
     '/system/membership-handbook': { title: '会员手册编辑', parent: '策略配置' },
@@ -753,6 +756,7 @@ function onMenuClick(e) {
             <Route path="/repair/settings" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['instrument:price_config'] }}><RepairConfigPage /></ProtectedRoute>} />
             <Route path="/repair/requests" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['instrument:price_config', 'instrument:read'] }}><MerchantRepairList /></ProtectedRoute>} />
             <Route path="/technician-profiles" element={<ProtectedRoute requiredPermission={TECHNICIAN_PROFILES_PERMISSION}><TechnicianProfiles /></ProtectedRoute>} /> {/* #3123 与菜单共用同一常量 */}
+            <Route path="/agreement/reviews" element={<ProtectedRoute requiredPermission={AGREEMENT_REVIEW_PERMISSION}><AgreementReview /></ProtectedRoute>} /> {/* #3428 与菜单共用同一常量 */}
             <Route path="/maintenance/suppliers" element={<ProtectedRoute><SupplierDB /></ProtectedRoute>} />
             <Route path="/system/permissions" element={<ProtectedRoute requiredPermission={{ sysPermBits: [27] }}><PermissionManage /></ProtectedRoute>} />
             <Route path="/system/banners" element={<ProtectedRoute requiredPermission={{ cusPermCodes: ['banner:manage'] }}><BannerManagePage /></ProtectedRoute>} />

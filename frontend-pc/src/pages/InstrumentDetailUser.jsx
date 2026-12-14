@@ -172,7 +172,7 @@ export default function InstrumentDetailUser() {
                   >
                     <Image
                       src={img}
-                      alt={`${instrument.name} ${idx + 1}`}
+                      alt={`${instrument.sn || '乐器'} ${idx + 1}`}
                       className="w-full h-full object-cover"
                       preview={false}
                     />

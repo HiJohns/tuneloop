@@ -146,6 +146,8 @@
 | **`flex-row` 与 `flex flex-row` 的区别** | `flex-row` 在 Tailwind 中仅设置 `flex-direction:row`，不启用 `display:flex` | `<View className="flex-row">` → 不生效 | `<View className="flex flex-row">` |
 | **`min-h-0` 防止 flex-1 溢出** | flex 子项默认 `min-height: auto`，阻止 `flex-1` 的子项收缩 | ScrollView 的 `flex-1` 推到底条以下 | ScrollView 加 `flex-1 min-h-0 overflow-y-auto` |
 | **定高 ScrollView 必须显式 `overflowY`（H5）** | H5 端 ScrollView 即普通 `div`（`src/taro-shim.js`），`scrollY` 不生效；容器自身已限高（`h-screen` / `calc(100vh - Npx)`）时若只写 `scrollY`，内容溢出框外、退化成整页（document）滚动，与 weapp 原生框内滚动不等价 | `ScrollView scrollY className="h-screen"`（无 `overflowY`） | `ScrollView scrollY className="h-screen" style={{ overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}`（#3377：会员中心 / 注册 / 发票） |
+| **横向滚动条必须用 `<ScrollView scrollX>`** | 横向滚动容器的唯一写法是 `<ScrollView scrollX>`：H5 由 `src/taro-shim.js` 的 `ScrollView` 提供 `overflowX: 'auto'` + `overflowY: 'hidden'` + `-webkit-overflow-scrolling: 'touch'` + `maxWidth: '100%'` 契约，weapp 走原生 `<scroll-view scroll-x>`；内容用 `whitespace-nowrap`。**禁止**在页面手写 `overflowX` / `overflow-x-auto` 或把 chips 行塞进普通 `<View>`（单一 owner：#3381） | `<ScrollView scrollX className="px-4 py-2">` 内层手写 `overflowX: 'auto'`；或页面用普通 `<View className="overflow-x-auto">` 承载 chips 行 | `<ScrollView scrollX className="px-4 py-2"><View className="flex gap-2 whitespace-nowrap">…</View></ScrollView>`（契约由 shim 统一提供，调用点零改动） |
+| **ScrollView 触底加载必须用 `onScrollToLower`** | 触底分页的唯一写法是 `onScrollToLower`（weapp 原生 `bindscrolltolower`；H5 由 `src/taro-shim.js` 的 `ScrollView` 组件用 `onScroll` + 距底 ≤ `lowerThreshold`（默认 50px）合成，prop 可覆盖）。禁止每页手写阈值；页面守卫只用自己列表的加载状态（`hasMore` / `loadingMore`），不得复用无关的 `loading` | 各页自行 `onScroll` + 魔法阈值（4 份重复判定，新页面继续踩坑）；守卫依赖别的列表的 `loading` | `onScrollToLower={() => { if (hasMore && !loadingMore) setPage(p => p + 1) }}`（首页 `Home.jsx` 的 300px 自有口径为历史实现，保持不改） |
  | **输入框宽度不得 `100% + padding` 组合** | 小程序 `box-sizing` 默认 `content-box`（#1514），`width:100% + padding` 总宽溢出、文字贴边 | `width:'100%'` + `padding:'0 12px'` + `boxSizing:'border-box'` | `width:'100%'` + 明确的 `paddingLeft/paddingRight`，不依赖 boxSizing |
 | **操作按钮高度基准** | weapp 端 Taro `<Button>` 原生默认样式（padding/margin）干扰 Tailwind `py-*` 推算高度（#归还页/#1865） | `py-1.5 text-xs` → 高度≈字体 | 主操作 48px / 次要·行内 40-44px，内联 `height` + `margin:0` + flex 居中，禁止仅靠 `py-*` |
 | **ScrollView 内边距范式** | weapp 子元素仍按屏宽 100% 计算，ScrollView 自身 padding 不砍子元素宽度（#1514/#1865） | `<ScrollView className="px-4">` → 内容贴右缘 | padding 移到 ScrollView **内部**普通 `<View style={{padding:'0 16px', boxSizing:'border-box'}}>` 承载 |
@@ -891,7 +893,7 @@ API 来源：
 
 **绑定微信与账户合并（#2228 P3）**：`绑定微信账户` 按钮（`POST /users/me/wx-bind`）。若该微信**已绑定其他账户** → 弹窗「发现您已使用此微信号注册有账户，将合并：当前账户的组织关系与密码将迁移至该微信账户，当前账户作废并需重新登录」：
 - **拒绝** → 放弃绑定（当前账户不变）；
-- **同意** → `POST /users/me/wx-merge`（本人令牌）→ 成功 toast「账户已合并，请重新登录」+ **自动登出**（清会话回首页）；重登（微信）后可见「切换身份」（多上下文时）。
+- **同意** → `POST /users/me/wx-merge`（本人令牌）→ 成功 toast「账户已合并，请重新登录」+ **自动登出**（清会话回首页）；重登（微信）后可见「切换登录点」（多上下文时）。
 
 **失败提示（#2598）**：失败三元组必须「状态 ≡ code 家族 ≡ 文案可行动性」，禁止把持久失败写成可重试、或把瞬时故障写成数据冲突（口径见 `docs/spec/api/api.md` §14.4「错误三元组一致性」）：
 
@@ -905,9 +907,9 @@ API 来源：
 **PC 扫码绑定（#2410 / #2445）**：PC 生成小程序码 → 手机 Bind 页 `POST /api/wechat-bind/confirm`（`token` + `exchange_token`）。
 - 成功 → Bind 页「绑定成功」，PC 轮询到 `bound` 后关闭弹窗；
 - 该微信已绑定其他存活账户 → IAM 返回 `needs_merge` + `merge_ticket`，Bind 页显示「该微信已绑定个人账户」+ 说明（合并后员工账户作废、网点身份转入个人账户）+ 主按钮「合并到我的个人账户」/次按钮「取消」，**不得**显示「绑定成功」；无 `merge_ticket`（旧服务端）时提示让管理员重新生成二维码；
-- 确认合并 → `POST /api/wechat-bind/merge` → 成功页「合并成功」+「请重新登录并在个人中心切换身份」+「去登录」（清会话后拉起微信登录，多上下文进入身份选择页）；
+- 确认合并 → `POST /api/wechat-bind/merge` → 成功页「合并成功」+「请重新登录并在个人中心切换登录点」+「去登录」（清会话后拉起微信登录，多上下文进入登录点选择页）；
 - 合并失败/凭证过期 → 显示「合并失败，请让管理员重新生成绑定二维码」，不显示成功；
-- PC 轮询：`needs_merge` → 提示「请在小程序端确认合并」并停止轮询；`merged` → 提示「该微信已合并到员工个人账户，请员工重新登录并切换身份」。
+- PC 轮询：`needs_merge` → 提示「请在小程序端确认合并」并停止轮询；`merged` → 提示「该微信已合并到员工个人账户，请员工重新登录并切换登录点」。
 - 本地同步失败时接口返回 `warning`，UI 仍展示合并成功但提示联系管理员（回调自动重试）。
 
 **Bind 页（扫码绑定）失败提示（#2601）**：`pages-weapp/bind`（`Bind.jsx`）的两个失败态（`error` / `merge_error`）文案**唯一来源** = `services/errorMessages.js` 的 `resolveErrorMessage`；页面只保留 fallback（「绑定失败，请稍后重试」/「合并失败，请稍后重试」），不得自写业务文案，也不得把任何失败一律写成「请重试」：
@@ -1117,13 +1119,14 @@ API 来源：
 
 > **设置登录账号（#2446）**：weapp-only 页面 `pages-weapp/credentials/index`，仅当 `/users/me` 返回 `needs_credentials=true` 时在个人中心显示；字段为用户名（4–32 位字母/数字/下划线，预填手机号但禁止与手机号相同）、密码、确认密码（≥8 位且含大小写/数字）。提交 `PUT /users/me` 成功后清会话并重新登录；Bind 合并成功页在 `needs_credentials=true` 时提供同一页面入口。
 
-#### 2.6.4a 个人中心「切换身份」按钮（weapp，头部，与「退出登录」并列）
+#### 2.6.4a 个人中心「切换登录点」按钮（weapp，头部，与「退出登录」并列）
 
 | 可见条件 | 文案 | 跳转 |
 |---------|------|------|
-| 当前上下文为员工（`claims.role !== 'USER'`）**或** 账号存在多个可登录上下文（#2081） | 切换身份 | `/pages-weapp/account-select/index` |
+| 当前上下文为员工（`claims.role !== 'USER'`）**或** 账号存在多个可登录上下文（#2081） | 切换登录点 | `/pages-weapp/account-select/index` |
 
-> #2081：一人多角账号（顾客+员工）以顾客上下文登录时此前无切换入口。多身份账号登录必经身份选择页（`/account-select`）选上下文，该页登录成功时将上下文列表落盘 `login_contexts`；个人中心据此（>1）显示入口。`login_contexts` 在退出登录 / 会话失效降级时清除。
+> #2081：一人多角账号（顾客+员工）以顾客上下文登录时此前无切换入口。多登录点账号登录必经登录点选择页（`/account-select`）选上下文，该页登录成功时将上下文列表落盘 `login_contexts`；个人中心据此（>1）显示入口。`login_contexts` 在退出登录 / 会话失效降级时清除。
+> #3243 D6：文案统一为「切换登录点」（登录时选择的是登录点，不是身份）；可见条件不变。
 > 实名认证引导（`!isGuest && !face_verified`，橙色圆点）在编辑资料页内实名区块显示，不在此菜单列表中（#1817）。
 
 ---
@@ -1539,6 +1542,57 @@ API 来源：
 
 ---
 
+### 2.15a 担保协议签署（顾客）
+
+**路由**: `/agreement-sign?order_id=<订单 id>`（H5）；weapp `pages-weapp/agreement-sign/index`（原生导航栏，不画页首）。参数统一 query `order_id`（#1674，禁止路径参数）。
+
+**权限**: 订单承租人本人（员工/他人不可上传）。
+
+**展示项**:
+- 协议状态徽标：`待上传` / `待审核` / `已通过` / `已驳回`（`not_required` 为无需签署）
+- 后端 `message` 提示文案（前端不自写业务结论）
+- `rejected` 时展示驳回原因（`agreement.reject_reason`）
+
+**控件矩阵**:
+
+| 操作 | 控件 | 目标平台 | 前置条件 / 置灰 |
+|------|------|----------|----------------|
+| 选择签字件（相册 + 拍照） | `agreement-sign-choose` | weapp：`Taro.chooseImage({sourceType:['album','camera']})`；H5：运行期隐式 `input[type=file]`（不入 JSX） | 始终可见可点 |
+| 选择 PDF 签字件 | `agreement-sign-choose-pdf` | weapp：`Taro.chooseMessageFile({extension:['pdf']})` | 仅 weapp 渲染 |
+| 提交签字件 | `agreement-sign-upload` | 两端 `platform.uploadFile` → `POST /api/orders/:id/agreement/signed` | 未选择文件 / 上传中置灰，并展示「请先选择签字件再提交」 |
+| 状态/驳回原因 | `agreement-sign-status` / `agreement-sign-reject-reason` | 两端 | 驳回态才展示原因 |
+| 错误提示 | `agreement-sign-error` | 两端 | 原样展示后端 `message`（禁止改成固定文案） |
+
+**规则**:
+- 独立页面（#2217）：选择 → 提交 → 成功/待审核不靠页内切步骤；上传成功后状态切 `待审核`。
+- **禁止**原生 HTML 交互/媒体标签做 weapp 可达控件（全部 Taro 组件 View/Text/Button）；weapp 必须同时支持**相册**与**拍照**两条取图路径。
+- 本页**不提供**「下载协议」入口（协议实例下载属 #3427）。
+
+---
+
+### 2.15b 担保协议审核（员工，PC）
+
+**路由**: `/agreement/reviews`
+
+**权限**: `order:update`（菜单与路由共用 `AGREEMENT_REVIEW_PERMISSION`）。
+
+**功能点**:
+- 待审队列（本租户 `pending_review`，分页）：订单号、顾客、乐器 SN、押金档、上传时间、上传次数、状态
+- 预览签字件：经鉴权端点 `GET /api/orders/:id/agreement/signed`（`fetchBlob` 带 Authorization），**禁止**拼接公开静态路径
+- 通过：`POST /api/orders/:id/agreement/review` `{decision:'approve'}`
+- 驳回：弹窗填写原因（**必填**，空原因不发请求并提示）；`{decision:'reject', reason}`
+- 失败原样展示后端 `message`；不提供「下载协议实例」入口（属 #3427）
+
+---
+
+**订单详情「担保协议」卡片（移动端 H5 + weapp 副本对等）**:
+
+| 角色 | 状态 | 卡片展示 | 上传入口 |
+|------|------|----------|----------|
+| 顾客（承租人） | `not_uploaded` / `pending_review` / `approved` / `rejected` | 状态徽标 + 后端 `message`；`rejected` 展示驳回原因 | **有**「上传签字件」→ `/agreement-sign?order_id=…`（weapp 为 `pages-weapp/agreement-sign/index?order_id=…`） |
+| 员工 | 同上 | 只读状态徽标 + `message` + 驳回原因 | **无** |
+| 任意 | `required=false` | **不渲染卡片** | 无 |
+
 ### 2.16 归还流程 (ReturnProcess)
 
 **路由**: `/user/rentals/:id/return`
@@ -1716,9 +1770,14 @@ API 来源：
 - **口径**：内容区底部留白 = `max(实测底栏高度 + 16, 176/144)`（单件 176、批量 144 为 #2273 的**下限**，不推翻）；实测不可得或非法（0 / NaN / 负数）时保下限。
 - **唯一判定**：`frontend-mobile/src/utils/scrollLayout.js` 的 `computeBarClearance`（配 `CHECKOUT_BAR_MIN_CLEARANCE` / `BAR_CLEARANCE_GAP`）；任何调用点禁止自行写常量或自行算余量。
 - **载体**：单件（weapp `pages-weapp/Checkout.jsx` 根容器）用 `paddingBottom`；批量用**滚动内容末尾的 spacer**（`data-testid="checkout-batch-bottom-spacer"`），不得把留白挂在 `scroll-view` 自身 padding 上（微信原生滚动容器把自身 padding 当视口内边距，内容滚不到该区域）。
-- **测量**：`Taro.createSelectorQuery()` 量 `#checkout-single-bar` / `#checkout-batch-bar`（同首页底部导航 `#2343` 口径）；无该 API（H5 / jsdom / 旧基础库）时直接回落下限，分支不得抛错。
+- **测量**：`Taro.createSelectorQuery()` 量 `#checkout-single-bar` / `#checkout-batch-bar`（同首页底部导航 `#2343` 口径）；无该 API（旧基础库 / jsdom）时直接回落下限，分支不得抛错。
+  **H5 分支（#3369）**：H5（Vite 打包，`ScrollView` = `div`）没有 `Taro.createSelectorQuery` → 用 DOM 测量（元素 `ref` 的 `offsetHeight`，`ResizeObserver` 可用时跟踪变化），取值仍由 `computeBarClearance` 产出；无布局环境（jsdom，`offsetHeight` 恒 0）时回落下限。
 - **结构不变**（§1.5）：单件底栏 `fixed bottom:0`、批量底栏 `absolute bottom:0` + `zIndex:50`；批量根层保持 `height:100vh` + `overflow:hidden`。
-- **验收**：320 / 375 两档宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡；同等缺陷的 H5 副本归 #3369（本段口径为 weapp）。
+- **验收**：320 / 375 两档宽下「详细地址」「邮编」均可滚动到达并输入，底栏不遮挡；H5 副本已由 #3369 收敛（批量滚动容器 + 实测留白；单件 320px 下 156 < 176 无需动态化）。
+
+**H5 批量结算滚动容器（#3369）**：批量结算 `/checkout`（`BatchCheckout`）在 H5 走「固定底栏 + 内部滚动」布局（根层 `h-screen … overflow-hidden flex flex-col`，底栏 `absolute bottom-0 z-50`，见 §1 全站契约）。H5 生产由 Vite 打包，`@tarojs/components` 别名到 `src/taro-shim.js`，`ScrollView` 即普通 `div`（`scrollY` / `showScrollbar` 不生效），因此滚动容器**必须**显式写明 `flex: '1 1 0%'` + `minHeight: 0` + `overflowY: 'auto'`（与 §2.1a #3377 同源），缺任一项都会导致「详细地址 / 邮编」不可达（#3369 现场）。
+
+- **留白载体**：H5 用滚动容器自身 `paddingBottom`（`div` 的 padding 参与 `scrollHeight`），值取 `computeBarClearance`，输入为底栏实测高度（`#checkout-batch-bar` 的 `offsetHeight`）与 `fallback: 144`；`pb-36`（144）类名保留为**下限与兜底**，内联值只增不减。weapp 批量用滚动内容末尾 spacer（`scroll-view` 自身 padding 不参与滚动高度），两端可见结果等价（`docs/cases/h5-weapp-differences.md` A28）。
 
 **样式**: 三处辅助说明文案（下单页物流费提示、支付页物流费提示、归还页归还提醒）共用 `frontend-mobile/src/utils/noticeStyles.mjs` 的同一 base（13px / 500 / `20px` / `#C21838`），仅对齐方式（居中 vs 左对齐）与外边距方向不同：
 
@@ -1749,17 +1808,31 @@ API 来源：
 > 确认页按**商户分组**新增发票信息表单：发票类型（单选：普通发票/专用发票，默认普通）| 发票抬头（文本必填 ≤255）| 税号（普通选填/专用必填；宽松校验 15/18/20 位字母数字）
 > PC `InvoiceList` 详情 Descriptions 增：发票类型 / 抬头 / 税号
 
-### 2.24 移动端账户切换页（组织上下文）（#2025 / #2026）
+### 2.24 移动端登录点选择页（组织上下文）（#2025 / #2026 / #3243）
 
 > **一人一记录 + 多组织上下文**（`docs/topics/iam/iam-notes.md`）。页面 `/account-select`。
+> **#3243 展示规则（D1–D6，唯一口径）**：与 PC「选择组织页」对齐——label 同源、顺序确定、当前登录点可辨识。
+> **登录点模型（D1）**：登录时选择的是**登录点**，不是身份 —— 一个登录点 = 一个组织关系（IAM `org_id`）或「顾客」。同一组织的多重角色（关系角色 `OWNER/ADMIN/STAFF/member` + 功能角色 `functional_roles`）合并为该登录点的**角色徽标**，**禁止**按角色拆出多个选项；维修师由 `functional_roles` 承载（#3257/#3258），不是独立身份。
 
-- **顶部 greeting**：「欢迎 {name}」（`user.name`，不再展示「账户昵称」多账户语义）
-- **上下文列表项**：`组织名 + 角色标签`
-  - 顾客上下文 → 标签「顾客」
-  - 员工上下文 → `{商户名} · {网点名}`（主组织）
-  - 维修师傅 → 标签「维修师傅」
-- **#2455 单一展示口径**：列表项文本直接渲染服务端 `contexts[].label`（tuneloop 组合 `商户名 · 网点名`），legacy 账户渲染 `accounts[].label`；**前端不得自拼 `sites.name`**，否则两个不同商户的同名网点点在列表里完全相同、无法辨认。
-- **入口**：会员中心「切换身份」（#2081：当前为员工上下文或可登录上下文 >1 时显示；按钮原名「切换账户」已废弃）
+- **顶部 greeting**：「欢迎 {name}」（`user.name`）；无名字时标题为「选择登录点」，副标题「该微信关联了 N 个登录点」
+- **D2 label 规则（服务端唯一展示口径）**：列表项主文本只渲染服务端 `contexts[].label`（legacy 账户渲染 `accounts[].label`），前端**不得自拼** `sites.name` 或 `商户名 · 网点名`
+  - 基名 = IAM 覆盖 label（`ct.label` 非空且 ≠ `org_name`，如 primary 组织的「平台总部」）→ `org_name` → `site_name` → `merchant_name` → `#<org_id 前 8 位>`
+  - 冲突升级（同一响应内基名成组时整体升级）：`商户名 · 基名` → `商户名 · 网点名` → `基名 · #<org_id 前 6 位>` → `基名 · #<user_id 前 4 位>`（跨账户同一 `org_id`：两个不同用户的同一组织靠 `user_id` 前缀区分）→ 仍重名时按 `(user_id, account)` 升序、从第 2 条起追加 ` · #<序数>`（序数从 2 起，并打兜底日志）。不变量：**同一响应内非顾客 label 严格互不相同**（由第 5 级兜底保证，不依赖 fixture 巧合；消歧与输入顺序无关且幂等）
+  - 顾客登录点固定「顾客」；legacy 员工（`is_customer=false`、`org_id` 空）基名回退 `site_name` → `merchant_name` → `name` → `nickname` → 「员工登录点」，**永不**写成「顾客」
+  - `org_name` / `merchant_name` / `site_name` 仍随响应返回（排障与二级信息）
+- **D3 排序契约（rank 0/1 + 三级全序）**：服务端下发机器可读 `rank`（组织登录点 0 / 顾客 1）；规范序 = `rank` 升序 → `label` 码点序升序 → `user_id` 升序（三级全序，幂等且与输入顺序无关）
+  - 服务端在每个账户内按该比较器排 `contexts[]`；跨账户的全局序由共享比较器 `frontend-mobile/src/utils/accountSelect.mjs`（`compareLoginPoints` / `sortLoginPoints`）产出，页面按它渲染，**不得**自写第二套排序或读 `sites` 表拼文本
+  - **消歧的作用域是整次响应**：页面把 `accounts[].contexts[]` 平铺成同一个列表，因此服务端先合并**全部账户**的登录点条目（含 legacy 账户级 `label`）统一消歧，再按账户回填 `contexts[]`；按账户各算一次会出现重名 label（#3243 Round 1 审计）
+  - `accounts[]` 的元素顺序沿用 IAM 返回序
+- **D4 角色徽标（`role_badges`，服务端唯一组合）**：`codes = 归一(role) ∪ 归一(functional_roles)`（`ADMIN→site_admin`、`OWNER→merchant_admin`、`STAFF/WORKER→site_member`、`repair_technician` 原样）
+  - 展示序固定：网点管理员 → 员工 → 维修师傅 → 商户管理员 → 商户员工
+  - `site_admin` 隐含 `site_member`（出现 `site_admin` 时丢弃 `site_member`）；未知 code 丢弃；组织登录点无已知 code → 员工；顾客 → 顾客
+  - 前端只渲染 `role_badges.join(' · ')`；字段缺失（旧服务端 / legacy 响应）回退 `identityRoleText`（#2849 口径）
+  - Owner 示例落点：商户 B 直属员工 + 技师 → 「员工 · 维修师傅」；网点 C 管理员 → 「网点管理员」
+- **D5 当前登录点**：读取本地 `login_context = {type, context}`，命中行显示「当前登录点」徽标，右侧按钮为「当前」且点击**不发起登录**；无记录（首次登录 / 历史会话）不显示徽标
+- **D6 切换入口**：个人中心「切换登录点」是唯一入口（`login_contexts.length > 1 || isStaff`，#2081 不变）；PC 一次 OAuth 会话只绑定一个组织，无会话内切换语义，不做
+- **PC 对齐（beaconiam#534）**：PC 选择组织页由 IAM 渲染，主文本已是 IAM 组织名（本单 label 同源目标）；其副标题中文职位、排序分组与徽标渲染由 `HiJohns/beaconiam#534` 落地，本仓不改 IAM 代码
+- **入口**：个人中心「切换登录点」（#2081：当前为员工上下文或可登录上下文 >1 时显示；按钮原名「切换账户」/「切换身份」已废弃）
 - **操作**：点击项 → `POST /auth/wx-login-select { code, context }`；顾客上下文 tid 空（D1）
 - **「注册为顾客」链接**（无顾客上下文时显示）：授予 `customer` 职能角色（B1，零权限），员工身份不变
 - **兼容期**：存量多户（同 openid 多 user）双形态展示，待 #2029 合并

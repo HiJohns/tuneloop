@@ -164,6 +164,14 @@ export default function ReturnConfirm() {
     </View>
   }
 
+  // #3414：order_id 存在但取数失败（伪 id / 已删除 / 跨租户 / 网络异常）——
+  // 订单上下文为空时不放行可交互的归还表单（提交必然失败）。
+  if (!order) {
+    return <View style={{ backgroundColor: "#FDFBF7" }} className="min-h-screen flex items-center justify-center">
+      <Text className="text-zinc-400 font-medium">{t("订单不存在")}</Text>
+    </View>
+  }
+
   return (
     <View className="min-h-screen pb-24" style={{ backgroundColor: '#FDFBF7' }}>
       {!env.isMiniProgram && (

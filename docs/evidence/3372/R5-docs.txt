@@ -1,0 +1,16 @@
+# build=1.0.30b41902f5b7 # commit=30b41902f5b7c0410745230d347cd0a8f733c7b9 # dirty=false
+GENERATED_AT_HEAD=30b41902f5b7c0410745230d347cd0a8f733c7b9
+# ui.md §2.1a / frontpage §7 extracted: 28 / 26 lines
+| A29 | `ScrollView` 触底事件 `onScrollToLower`（#3372） | `ScrollView` 是 `src/taro-shim.js` 的 `forwardRef` 组件：用 `onScroll` + 距底 ≤ `lowerThreshold`（默认 50px）合成 `onScrollToLower`；未触底、`scrollHeight ≤ 0`（不可测量）不回调；同一 `(scrollTop, scrollHeight, clientHeight)` 只回调一次（位置/高度变化后重新武装） | 原生 `bindscrolltolower`（`lowerThreshold` 默认 50px，prop 优先） | **语义等价**（可接受差异）：阈值同为 `lowerThreshold` 默认 50 且 prop 优先、未触底不回调、不可测量不回调；H5 额外做同位置去重（`scroll` 事件 ~60Hz 而页面守卫是异步 state，不去重会连跳两页），不改变用户可见结果 |
+| C6 | `scrollX` 横向滚动容器缺 `overflowX`（`MyLeases` 子筛选条内容超宽 → 撑开页面且无法横滑；与触底事件侧不同族，属容器 overflow 族） | #3381 |
+DOCS_EXIT=0
+DIFF_TABLE_3372=1
+DIFF_DIVERGENCE_3381=1
+UI_SPEC_SCROLL_LOWER=1
+FRONTPAGE_STALE_GUIDANCE=0
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
