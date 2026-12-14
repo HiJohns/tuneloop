@@ -1,4 +1,4 @@
-# build=1.0.a34b8699a61b # commit=a34b8699a61b3a1dbfc1c64cf281220c3c612213 # dirty=false
+# build=1.0.d2d73e725e6d # commit=d2d73e725e6d111c6d80cb3a98de40627ccc2eb3 # dirty=false
 # # #3491 R4：H5 离开安全文案 + 取消 abort/反馈 + video_saved=false 持久非静默 + 重试 append batch_id
 H1_LEAVE_SAFE_COPY=1
 H2_CANCEL_ABORTS=1

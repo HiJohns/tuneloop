@@ -1,4 +1,4 @@
-# build=1.0.a34b8699a61b # commit=a34b8699a61b3a1dbfc1c64cf281220c3c612213 # dirty=false
+# build=1.0.d2d73e725e6d # commit=d2d73e725e6d111c6d80cb3a98de40627ccc2eb3 # dirty=false
 # # #3491 R5：批次状态查询失败显式提示 + 重试恢复恢复面板 + 缺字段按查询失败拒绝
 Q1_STATUS_QUERY_FAIL_VISIBLE=1
 Q2_STATUS_QUERY_RETRY_RECOVERS=1

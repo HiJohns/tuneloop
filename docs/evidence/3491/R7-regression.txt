@@ -1,10 +1,10 @@
-# build=1.0.a34b8699a61b # commit=a34b8699a61b3a1dbfc1c64cf281220c3c612213 # dirty=false
+# build=1.0.d2d73e725e6d # commit=d2d73e725e6d111c6d80cb3a98de40627ccc2eb3 # dirty=false
 # #3491 R7：既有核身/证件照 page-smoke 套件 + TestFaceCapture 后端用例回归
 FAILURE_REASON_ZH=1
 FAIL_DELETE_PHOTO_KEPT=1
 FAIL_DELETE_MSG_ZH=1
 FAIL_DELETE_STATE_UNCHANGED=1
-ok  	tuneloop-backend/handlers	0.724s
+ok  	tuneloop-backend/handlers	0.800s
 EXISTING_FACEVERIFY_SUITES_PASS=1
 EXISTING_FACECAPTURE_GO_PASS=1
 VERIFY_HIT=30

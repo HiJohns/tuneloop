@@ -1,4 +1,4 @@
-# build=1.0.a34b8699a61b # commit=a34b8699a61b3a1dbfc1c64cf281220c3c612213 # dirty=false
+# build=1.0.d2d73e725e6d # commit=d2d73e725e6d111c6d80cb3a98de40627ccc2eb3 # dirty=false
 # #3491 R6：Core 文档（api.md / ui.md）与用例（id-photos.md / h5-weapp-differences.md）口径同步
 DOC_API_3491=1
 DOC_UI_3491=1

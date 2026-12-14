@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "issue": 3491,
-  "build": "1.0.a34b8699a61b",
-  "commit": "a34b8699a61b3a1dbfc1c64cf281220c3c612213",
+  "build": "1.0.d2d73e725e6d",
+  "commit": "d2d73e725e6d111c6d80cb3a98de40627ccc2eb3",
   "dirty": false,
   "plan_sha256": "7aa452b2ed5e7db30fba8bd17532805439ad8e855d4cd3d83e7e7424c2633296",
   "checks_applied": [
@@ -21,7 +21,7 @@
         "docs/evidence/3491/R1-status-assets.txt"
       ],
       "assert": "`A1_IMAGE_ONLY_FLAGS=1` `A2_APPEND_VIDEO_FLAG=1` `A3_APPEND_SAME_BATCH=1` `A4_RETRY_NO_DUP_ASSET=1`",
-      "actual": "go test -run TestFaceCaptureStatusAssets_3491：3 用户夹具（A 仅 image / B append video / C 重复 append video）全部通过；A1_IMAGE_ONLY_FLAGS=1 A2_APPEND_VIDEO_FLAG=1 A3_APPEND_SAME_BATCH=1 A4_RETRY_NO_DUP_ASSET=1；末行 RESULT: PASS",
+      "actual": "go test -run TestFaceCaptureStatusAssets_3491：3 用户夹具（A 仅 image / B append video / C 重复 append video）+ second_doc-only 排除用例全部通过；A1_IMAGE_ONLY_FLAGS=1 A2_APPEND_VIDEO_FLAG=1 A3_APPEND_SAME_BATCH=1 A4_RETRY_NO_DUP_ASSET=1；末行 RESULT: PASS",
       "expected": "同左",
       "negative": "任一为 0（仅照片批次 has_video 误真、append 后 has_video 仍假、append 新建批次、重试产生重复 asset 行）即 FAIL",
       "negative_result": "负例断言覆盖：仅照片批次 has_video 误真→A1=0；append 后仍假→A2=0；append 新建批次→A3=0；重试重复 asset→A4=0；本次均未触发（全 1）",
