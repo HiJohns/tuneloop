@@ -69,10 +69,9 @@ heavy() {
   fi
 }
 
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log -1 --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null || true)"
-fi
-export FIX_REF="${FIX_REF:-HEAD}"
+# #3434: fix commit is an immutable pin (#3359/#3433 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="8c6f8e81db8eea15993580bd349c87e25cceb000"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 # 一次性测试库（与 #3168/#3214/#3270 同口径的 15433 实例），绝不连开发库。
 test_db_env() {

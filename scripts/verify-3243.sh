@@ -67,11 +67,9 @@ if [ "$MODE" = "gate" ]; then
   exit "$rc"
 fi
 
-FIX_REF="${FIX_REF:-}"
-if [ -z "$FIX_REF" ]; then
-  FIX_REF="$(git log --format=%H --grep="^fix(issue-$ISSUE)" -1 2>/dev/null || true)"
-fi
-[ -n "$FIX_REF" ] || FIX_REF="$(git rev-parse HEAD)"
+# #3434: fix commit is an immutable pin；禁止由历史反推。
+FIX_COMMIT_PIN="a3f34deaacf4ef75599ad9638a3e52e133df8d3c"
+FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 COMMIT="$(git rev-parse "$FIX_REF")"
 
 # 测试库：默认本机 15433（可用 POSTGRES_* 覆盖）。

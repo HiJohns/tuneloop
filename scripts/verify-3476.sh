@@ -65,10 +65,9 @@ heavy() {
   fi
 }
 
-if [ -z "${FIX_REF:-}" ]; then
-  FIX_REF="$(git log -1 --format=%H --grep="^fix(issue-$ISSUE)" 2>/dev/null || true)"
-fi
-export FIX_REF="${FIX_REF:-HEAD}"
+# #3434: fix commit is an immutable pin (#3359/#3433 同口径)；禁止由历史反推。
+FIX_COMMIT_PIN="15f0d486c16910cf326bcfa94146b435e87dd828"
+export FIX_REF="${FIX_REF:-$FIX_COMMIT_PIN}"
 
 WORK="$(mktemp -d "$REPO/tmp/verify-$ISSUE-XXXXXX")" || exit 2
 trap 'rm -rf "$WORK"' EXIT

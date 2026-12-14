@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "issue": 3434,
+  "build": "1.0.b6af05476cce",
+  "commit": "b6af05476cce3b504476ae9c2dc87d53be5a35b9",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3434.sh r1 > docs/evidence/3434/R1-guard-scan.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3434/R1-guard-scan.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `PINNED=51`、`ALLOWLISTED=208`、`DERIVE_VIOLATIONS=0`、`ALLOWLIST_STALE=0`、`ALLOWLIST_GROWTH=0`",
+      "actual": "check-evidence-pins.sh 扫描 209 个未 pin 的反推文件：208 条 allowlist 冻结、verify-3433.sh 两处 marker 豁免；51 个 pinned runner（50 个本单 runner + verify-3359.sh），226 行反推全部受控；输出 PINNED=51、ALLOWLISTED=208、DERIVE_VIOLATIONS=0、ALLOWLIST_STALE=0、ALLOWLIST_GROWTH=0、RESULT: PASS（exit 0）；首行 provenance commit=b6af05476cce3b504476ae9c2dc87d53be5a35b9 dirty=false；末行 RESULT: PASS",
+      "expected": "5 个 token 全为期望值",
+      "negative": "任一 runner 恢复 `git log` 反推 → `DERIVE_VIOLATIONS` > 0；清单留 stale 条目 → `ALLOWLIST_STALE` > 0；往 allowlist 追加 → `ALLOWLIST_GROWTH` 大于 0",
+      "negative_result": "把任一 runner 的 pin 改回 git log 反推 → PIN_WITH_DERIVE 计入 DERIVE_VIOLATIONS > 0；allowlist 残留已 pin 文件 → ALLOWLIST_STALE > 0；追加 allowlist 行 → ALLOWLIST_GROWTH > 0；R4 自测 F1/F3/F4 分别实测对应 VIOLATION 并以 exit 1 判红",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3434.sh r2 > docs/evidence/3434/R2-pin-baseline.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3434/R2-pin-baseline.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `PIN_TOTAL=50`、`BASELINE_MATCH=50`、`PIN_RESOLVABLE=50`、`PIN_ANCESTOR=50`",
+      "actual": "50/50 runner 的 FIX_COMMIT_PIN 等于各自 docs/evidence/<N>/ provenance 众数基线、可 git rev-parse 解析且为 HEAD 祖先；PIN_TOTAL=50、BASELINE_MATCH=50、PIN_RESOLVABLE=50、PIN_ANCESTOR=50（exit 0）；首行 provenance dirty=false；末行 RESULT: PASS",
+      "expected": "4 个 token 全为期望值",
+      "negative": "pin 与 `docs/evidence/<N>` 众数基线不符 → `BASELINE_MATCH` < 50；pin 不可解析 → `PIN_RESOLVABLE` < 50；pin 非 HEAD 祖先 → `PIN_ANCESTOR` < 50",
+      "negative_result": "pin 与基线不符 → BASELINE_MATCH < 50（守卫 F5 夹具实测 BASELINE_MISMATCH 判红）；pin 不可解析 → PIN_RESOLVABLE < 50；pin 非 HEAD 祖先 → PIN_ANCESTOR < 50",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3434.sh r3 > docs/evidence/3434/R3-drift-red-green.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3434/R3-drift-red-green.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `DRIFT_FOUND=2`、`PIN_SUBJECT_ISSUE=2`、`LEGACY_SUBJECT_ISSUE=0`、`PINNED_SLICE_FILES_3361=5`、`LEGACY_SLICE_FILES_3361=7`",
+      "actual": "不可变常量算术：#3361 pin 750123f8 的 subject 含 #3361（切片 5 文件），legacy 85b29616 的 subject 含 #3373（切片 7 文件）；#3389 pin 774e1945 的 subject 含 issue-3389，legacy 0be2a33c 的 subject 含 issue-3390；DRIFT_FOUND=2、PIN_SUBJECT_ISSUE=2、LEGACY_SUBJECT_ISSUE=0、PINNED_SLICE_FILES_3361=5、LEGACY_SLICE_FILES_3361=7（exit 0）；首行 provenance dirty=false；末行 RESULT: PASS",
+      "expected": "5 个 token 全为期望值",
+      "negative": "pin 取回漂移值 → `DRIFT_FOUND` < 2 且 `PIN_SUBJECT_ISSUE` < 2；断言退化为「sha 非空即通过」→ `LEGACY_SUBJECT_ISSUE` > 0；切片比较改成同一提交 → `PINNED_SLICE_FILES_3361` 变 7",
+      "negative_result": "PIN_3361 设成 LEGACY_3361 → 该对 pin 标题不指本单，PIN_SUBJECT_ISSUE 与 DRIFT_FOUND 各减 1；3389 同理；断言退化为 sha 非空 → LEGACY_SUBJECT_ISSUE 变 2；切片比较改成同一提交 → PINNED_SLICE_FILES_3361 变 7",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3434.sh r4 > docs/evidence/3434/R4-guard-selftest.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3434/R4-guard-selftest.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `SELFTEST_EXIT=0`、`FIXTURE_UNPINNED_RED=1`、`FIXTURE_MARKER_EXEMPT=1`、`FIXTURE_PIN_AND_DERIVE_RED=1`、`FIXTURE_STALE_RED=1`、`FIXTURE_BASELINE_RED=1`",
+      "actual": "守卫自测 5 个夹具：F1 未 pin 反推→VIOLATION:UNPINNED_DERIVE（exit 1）；F2 marker 豁免→exit 0；F3 pin+反推→VIOLATION:PIN_WITH_DERIVE（exit 1）；F4 allowlist stale→VIOLATION:ALLOWLIST_STALE（exit 1）；F5 pin 与 docs/evidence/9904 provenance 基线不符→VIOLATION:BASELINE_MISMATCH（exit 1）；SELFTEST_EXIT=0 且 5 个 FIXTURE_* token 全为 1（exit 0）；首行 provenance dirty=false；末行 RESULT: PASS",
+      "expected": "6 个 token 全为期望值",
+      "negative": "守卫不判未 pin 反推 → `FIXTURE_UNPINNED_RED` 不为 1；marker 失效 → `FIXTURE_MARKER_EXEMPT` 不为 1；不判 pin 与反推共存 → `FIXTURE_PIN_AND_DERIVE_RED` 不为 1；不判 stale → `FIXTURE_STALE_RED` 不为 1；不比对基线 → `FIXTURE_BASELINE_RED` 不为 1",
+      "negative_result": "守卫退化为恒绿（不判 UNPINNED_DERIVE / PIN_WITH_DERIVE / ALLOWLIST_STALE / BASELINE_MISMATCH）或忽略 marker → 对应 FIXTURE_* token 变 0 且 selftest exit 1 判红；F5 基线不一致时实测输出 VIOLATION:BASELINE_MISMATCH 并 exit 1",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3434.sh r5 > docs/evidence/3434/R5-bash-n.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3434/R5-bash-n.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `BASH_N_TOTAL=54`、`BASH_N_FAIL=0`",
+      "actual": "对 50 个 runner + verify-3433.sh + check-evidence-pins.sh + test_check_evidence_pins.sh + verify-3434.sh 共 54 个 shell 文件逐个执行 bash -n，全部 exit 0；BASH_N_TOTAL=54、BASH_N_FAIL=0（exit 0）；首行 provenance dirty=false；末行 RESULT: PASS",
+      "expected": "2 个 token 全为期望值",
+      "negative": "任一脚本语法残缺 → `BASH_N_FAIL` > 0；漏跑某个改动文件 → `BASH_N_TOTAL` < 54",
+      "negative_result": "任一被替换 runner 语法残缺或漏跑文件 → BASH_N_FAIL > 0 或 BASH_N_TOTAL < 54，runner 断言 fail 并把末行改判 RESULT: FAIL",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "bash scripts/verify-3434.sh r6 > docs/evidence/3434/R6-no-product-diff.txt",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3434/R6-no-product-diff.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 `RESULT: PASS`；含 `PRODUCT_DIFF_FILES=0`",
+      "actual": "git diff --name-only origin/develop -- backend frontend-pc frontend-mobile docs/spec 为空；PRODUCT_DIFF_FILES=0（exit 0）；首行 provenance dirty=false；末行 RESULT: PASS",
+      "expected": "1 个 token 为期望值",
+      "negative": "本单夹带产品改动 → `PRODUCT_DIFF_FILES` > 0",
+      "negative_result": "在 backend/、frontend-pc/、frontend-mobile/、docs/spec/ 下留下任何改动 → PRODUCT_DIFF_FILES > 0 且 token 失配",
+      "pass": true
+    }
+  ]
+}
