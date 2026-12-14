@@ -220,9 +220,11 @@ row_r3() {
   trap restore EXIT
 
   # 回退 D6.1：去掉 mm JOIN 与 directs 查询上的直属角色白名单（影子角色重新被当成直属）。
+  # 注意：`directRoles` 只服务于白名单，回退后必须一并移除声明，否则 Go 编译报 unused。
   sed -i \
     -e 's| AND LOWER(mm.role) IN ?"|"|' \
     -e 's|^\tjoinArgs := \[\]interface{}{directRoles}$|\tjoinArgs := []interface{}{}|' \
+    -e '/^\tdirectRoles := services.DirectMerchantRoles()$/d' \
     -e '/LOWER(role) IN ?", directRoles/d' \
     "$f" || { echo "ERROR: RED_PATCH_APPLY_FAILED" >&2; return 2; }
   if grep -qF 'LOWER(mm.role) IN ?' "$f"; then
@@ -238,12 +240,19 @@ row_r3() {
   if git diff --quiet -- "$f"; then restore=1; else restore=0; fi
 
   red_scope="$(tok "$log" SHADOW_IN_DIRECT)"
+  # 红证据必须来自「测试断言失败」，不能把编译失败当成红（fail-closed）。
+  red_failed=0
+  if [ "$rc" = "1" ] \
+    && grep -qE '^--- FAIL: TestStaffMembersShadow2391 ' "$log" \
+    && ! grep -qE '^FAIL[[:space:]]+tuneloop-backend/handlers \[build failed\]' "$log"; then
+    red_failed=1
+  fi
 
   printf '%s\n' "$PROV"
   echo "# R3 红证据：回退 D6.1（mm JOIN + directs 的角色白名单）后跑同一用例"
-  echo "# 预期：go test 失败（rc=1）且日志出现 SHADOW_IN_DIRECT=1；还原后 git diff 为空"
+  echo "# 预期：go test 失败（--- FAIL: TestStaffMembersShadow2391）且日志出现 SHADOW_IN_DIRECT=1；还原后 git diff 为空"
   echo "# 日志：${log#"$ROOT"/}"
-  emit "RED_EXIT=$( [ "$rc" = "1" ] && echo 1 || echo 0 )"
+  emit "RED_EXIT=$red_failed"
   emit "RED_SHADOW_IN_DIRECT=$red_scope"
   emit "RESTORE_CLEAN=$restore"
 
