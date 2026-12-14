@@ -13,7 +13,9 @@
 # 约定（#3046）：
 #   * 首行 provenance（verify_lib_provenance），末行 `RESULT: PASS|FAIL`
 #     （verify_lib_finish 按计划合同对账；token 唯一源是 `## Evidence Contract`）。
-#   * 重命令（vitest / npm run build:weapp）经 heavy-run.sh 走 host 锁，锁只包单条命令。
+#   * 重命令（vitest / npm run build:weapp）经 heavy-run.sh 走 host 锁，锁只包单条命令；
+#     锁目录由 heavy-run.sh → lock-dir.sh 解析，禁止把工作目录（或任何仓库路径）作为锁目录
+#     传入（那会让 host 单槽按包分裂，并把锁文件写进产品目录）；cwd 由调用方子 shell 切换。
 #   * 修前形态一律取自不可变对象（fix commit 的第一父提交），不用当前文件反推；
 #     3359 的 fix commit 由 `FIX_COMMIT_PIN` 显式记录（#3433），禁止再用
 #     「最新改动该文件的提交」形态推导（后续提交会把 fix/parent 这对引用挪走）。
@@ -89,10 +91,12 @@ fi
 NODE_DIR="$(dirname "$NODE_BIN")"
 export PATH="$NODE_DIR:$PATH"
 
-heavy() { # heavy <timeout> <dir> <cmd...>
-  local tmo="$1" dir="$2"
-  shift 2
-  bash "$HEAVY_RUN" --timeout "$tmo" --dir "$dir" -- "$@"
+# heavy <timeout> <cmd...> — 单条重命令过 host 锁；锁目录由 heavy-run.sh/lock-dir.sh 解析
+# （调用方不再透传），cwd 由调用方子 shell 切换。
+heavy() {
+  local tmo="$1"
+  shift
+  bash "$HEAVY_RUN" --timeout "$tmo" -- "$@"
 }
 # ---------------------------------------------------------------------------
 # R1 — jsdom 真实 render + fireEvent：结构 / 几何 / 行为 + 旧布局自证伪
@@ -102,7 +106,7 @@ run_r1() {
   printf 'fix_commit=%s\n' "$FIX_COMMIT"
 
   local out rc
-  out="$(cd frontend-mobile && heavy 1800 "$REPO/frontend-mobile" \
+  out="$(cd frontend-mobile && heavy 1800 \
     node_modules/.bin/vitest run --config vitest.config.js \
     scripts/page-smoke/cart-item-layout-3359.test.jsx --reporter=verbose 2>&1)"
   rc=$?
@@ -140,7 +144,7 @@ run_r2() {
   rm -rf "$REPO/$dist"
 
   local build_out rc
-  build_out="$(cd frontend-mobile && heavy 1800 "$REPO/frontend-mobile" npm run build:weapp 2>&1)"
+  build_out="$(cd frontend-mobile && heavy 1800 npm run build:weapp 2>&1)"
   rc=$?
   printf '%s\n' "$build_out" | tail -20
   want WEAPP_BUILD_EXIT 0 "$rc"
@@ -266,7 +270,7 @@ run_r4() {
   want CART_REGRESSION_FILES 7 "$existing"
 
   local out rc
-  out="$(cd frontend-mobile && heavy 1800 "$REPO/frontend-mobile" \
+  out="$(cd frontend-mobile && heavy 1800 \
     node_modules/.bin/vitest run --config vitest.config.js \
     "${files[@]#frontend-mobile/}" --reporter=verbose 2>&1)"
   rc=$?
