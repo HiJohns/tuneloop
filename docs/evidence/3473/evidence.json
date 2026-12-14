@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "issue": 3473,
+  "build": "1.0.ffd9d141436e",
+  "commit": "ffd9d141436e8f95525e7cf13121e6c4f014df3b",
+  "dirty": false,
+  "plan_sha256": "22e0f18590574907ad4e3f809bc3554a20ea4226b0a32204eeb7d39eacaa2944",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "contract-check.md",
+    "external-api-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "bash scripts/verify-3473.sh r1 > docs/evidence/3473/R1-static-guards.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3473/R1-static-guards.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 GUARD_LIST_COUNT=2、GUARDS_RUN_REAL=2、GUARDS_FAILED_REAL=0、GUARD_SELFTEST_CASES_RUN=4、GUARD_SELFTEST_CASES_FAIL=0、RUNNERS_NONCOMPLIANT=0、EXEMPT_CLI_OK=1、HEAVY_DIR_VIOLATIONS=0",
+      "actual": "EXEMPT_CLI_OK=1 GUARDS_FAILED_REAL=0 GUARDS_RUN_REAL=2 GUARD_LIST_COUNT=2 GUARD_SELFTEST_CASES_FAIL=0 GUARD_SELFTEST_CASES_RUN=4 HEAVY_DIR_VIOLATIONS=0 RUNNERS_NONCOMPLIANT=0",
+      "expected": "8 个 token 全为期望值",
+      "negative": "聚合器吞掉守卫退出码 → GUARD_SELFTEST_CASES_FAIL 非期望值或 GUARDS_FAILED_REAL 仍为 0 而缺陷夹具未红；清单漏项 → GUARD_LIST_COUNT 非 2；守卫文件缺失被跳过 → 缺失案例红；豁免失效仍红 → RUNNERS_NONCOMPLIANT 非 0；豁免过宽 → EXEMPT_CLI_OK 非 1",
+      "negative_result": "negative cases exercised by the row runner (red/green fixtures must fail closed on guard break, missing guard, no-op --print, invalid escape value, lookalike exemption, or missing red probe commit)",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "bash scripts/verify-3473.sh r2 > docs/evidence/3473/R2-gate-red-green.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3473/R2-gate-red-green.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 DEFECT_GATE_EXIT=1、DEFECT_GUARDS_FAILED=1、CLEAN_GATE_EXIT=0、CLEAN_GUARDS_FAILED=0、CLEAN_GUARDS_RUN=2、PRINT_GUARDS_ENABLED=1、PRINT_RUN_TOKEN_PRESENT=0、OPTOUT_GUARDS_ENABLED=0、OPTOUT_GATE_EXIT=0、INVALID_GUARDS_EXIT=2、PROBE_CLEAN=1",
+      "actual": "CLEAN_GATE_EXIT=0 CLEAN_GUARDS_FAILED=0 CLEAN_GUARDS_RUN=2 DEFECT_GATE_EXIT=1 DEFECT_GUARDS_FAILED=1 INVALID_GUARDS_EXIT=2 OPTOUT_GATE_EXIT=0 OPTOUT_GUARDS_ENABLED=0 PRINT_GUARDS_ENABLED=1 PRINT_RUN_TOKEN_PRESENT=0 PROBE_CLEAN=1",
+      "expected": "11 个 token 全为期望值",
+      "negative": "探针没进索引（git ls-files 看不到）→ DEFECT_GUARDS_FAILED 仍为 0、DEFECT_GATE_EXIT 变成 0；--print 执行了守卫 → PRINT_RUN_TOKEN_PRESENT 非期望值；逃生门静默跳过不打印 → OPTOUT_GUARDS_ENABLED 缺失；非法值未拒绝 → INVALID_GUARDS_EXIT 非 2；异常退出未清理探针 → PROBE_CLEAN=0",
+      "negative_result": "negative cases exercised by the row runner (red/green fixtures must fail closed on guard break, missing guard, no-op --print, invalid escape value, lookalike exemption, or missing red probe commit)",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "bash scripts/verify-3473.sh r3 > docs/evidence/3473/R3-gate-contract.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3473/R3-gate-contract.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 GATE_SELFTEST_RUN=9、GATE_SELFTEST_FAIL=0、GATE_PRINT_FULL_CMD_OK=1、GATE_PRINT_EXIT=0",
+      "actual": "GATE_PRINT_EXIT=0 GATE_PRINT_FULL_CMD_OK=1 GATE_SELFTEST_FAIL=0 GATE_SELFTEST_RUN=9",
+      "expected": "4 个 token 全为期望值",
+      "negative": "守卫阶段插到 --selftest 之前 → 自测依赖真实 Go/仓库（GATE_SELFTEST_FAIL 非 0）；selftest 未隔离守卫 → 守卫红污染 selftest；改动串行 FULL_GATE_CMD 字符串 → GATE_PRINT_FULL_CMD_OK 非期望值",
+      "negative_result": "negative cases exercised by the row runner (red/green fixtures must fail closed on guard break, missing guard, no-op --print, invalid escape value, lookalike exemption, or missing red probe commit)",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "bash scripts/verify-3473.sh r4 > docs/evidence/3473/R4-wiring.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3473/R4-wiring.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 FULL_GATE_FILE_LINES=1、FULL_GATE_CMD_MATCH=1、MAKE_TARGET_EXIT=0、MAKE_TARGET_GUARDS_FAILED=0、BATCH_GATE_DELEGATES_STREAM=1、DOC_WIRING_POINTS=3、AGENTS_GATE_ROW=1",
+      "actual": "AGENTS_GATE_ROW=1 BATCH_GATE_DELEGATES_STREAM=1 DOC_WIRING_POINTS=3 FULL_GATE_CMD_MATCH=1 FULL_GATE_FILE_LINES=1 MAKE_TARGET_EXIT=0 MAKE_TARGET_GUARDS_FAILED=0",
+      "expected": "7 个 token 全为期望值",
+      "negative": ".opencode-full-gate 写成多行/带注释 → 行数或逐字匹配失败；make gate-static 目标缺失或未委托聚合器 → MAKE_TARGET_* 非期望；batch-gate.sh:30 被改成不带 --stream → BATCH_GATE_DELEGATES_STREAM=0；文档/AGENTS 漏同步 → DOC_WIRING_POINTS/AGENTS_GATE_ROW 非期望",
+      "negative_result": "negative cases exercised by the row runner (red/green fixtures must fail closed on guard break, missing guard, no-op --print, invalid escape value, lookalike exemption, or missing red probe commit)",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "bash scripts/verify-3473.sh r5 > docs/evidence/3473/R5-pre-ready-p5.txt 2>&1",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3473/R5-pre-ready-p5.txt"
+      ],
+      "assert": "exit 0；首行 provenance；末行 RESULT: PASS；含 DEFECT_P5_FAIL=1、DEFECT_P5_TAIL_GUARD=1、CLEAN_P5_PASS=1",
+      "actual": "CLEAN_P5_PASS=1 DEFECT_P5_FAIL=1 DEFECT_P5_TAIL_GUARD=1",
+      "expected": "3 个 token 全为期望值",
+      "negative": "缺陷未提交到 red clone HEAD（探针只在工作区）→ 干净 worktree 看不到缺陷，DEFECT_P5_FAIL=0；red tail 不含 STATIC_GUARDS_FAILED=1 → DEFECT_P5_TAIL_GUARD=0；未用 --baseline <fix> → baseline 执行旧版不支持 --static-only 产生噪声；未建隔离 bare remote 或未把 artifacts 提交到 origin/issue-3473 → P13 噪声；green 不出现 PASS P5 → CLEAN_P5_PASS=0",
+      "negative_result": "negative cases exercised by the row runner (red/green fixtures must fail closed on guard break, missing guard, no-op --print, invalid escape value, lookalike exemption, or missing red probe commit)",
+      "pass": true
+    }
+  ]
+}

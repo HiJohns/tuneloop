@@ -22,6 +22,9 @@ cd "$ROOT" || exit 2
 
 ALLOWLIST="scripts/tests/verify-runners-allowlist.txt"
 LIB="scripts/verify-lib.sh"
+# #3473: scripts/verify-request.sh is the verification-decision producer CLI
+# (#3357), not an evidence runner. It is exempt by exact path only.
+PROD_CLI="scripts/verify-request.sh"
 WORK="$ROOT/tmp/selftest-3046-runners"
 FAIL=0
 
@@ -41,6 +44,11 @@ is_allowlisted() { # <path>
   grep -qxF -- "$1" "$ALLOWLIST"
 }
 
+# Exact-path exemption for the production CLI (never basename/glob).
+is_production_cli() { # <path>
+  [ "$1" = "$PROD_CLI" ]
+}
+
 sources_lib() { # <path>
   grep -qE '^[[:space:]]*(\.[[:space:]]|source[[:space:]])[^#]*verify-lib\.sh' "$1" 2>/dev/null
 }
@@ -52,6 +60,7 @@ scan_runners() {
   for f in "$@"; do
     [ -n "$f" ] || continue
     [ "$f" = "$LIB" ] && continue
+    is_production_cli "$f" && continue
     is_allowlisted "$f" && continue
     sources_lib "$f" && continue
     printf '%s\n' "$f"
@@ -114,6 +123,22 @@ CLEAN="$(scan_runners "$WORK/compliant.sh")"
 if [ -n "$CLEAN" ]; then
   fail "scanner flagged a compliant runner: $CLEAN"
 fi
+
+# #3473: exact-path production CLI exemption must hold and must not widen.
+cat > "$WORK/verify-request.sh" <<'RUNNER'
+#!/usr/bin/env bash
+# Lookalike fixture in tmp/: same basename, not the production CLI path.
+echo "LOOKALIKE=1"
+RUNNER
+EXEMPT_CLI_OK=0
+PROD_FLAGGED="$(scan_runners "$PROD_CLI")"
+LOOKALIKE_FLAGGED="$(scan_runners "$WORK/verify-request.sh")"
+if [ -z "$PROD_FLAGGED" ] && [ "$LOOKALIKE_FLAGGED" = "$WORK/verify-request.sh" ]; then
+  EXEMPT_CLI_OK=1
+else
+  fail "production CLI exemption broken: prod=${PROD_FLAGGED:-<empty>} lookalike=${LOOKALIKE_FLAGGED:-<empty>}"
+fi
+echo "EXEMPT_CLI_OK=$EXEMPT_CLI_OK"
 rm -rf "$WORK"
 
 echo "SELFTEST_EXIT=$FAIL"

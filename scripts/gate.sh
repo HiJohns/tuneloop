@@ -47,6 +47,7 @@
 # Usage:
 #   bash scripts/gate.sh --print         # 只输出确定性计划（不跑测试、不连库）
 #   bash scripts/gate.sh --selftest      # 离线自测（fake GO_BIN + fixture）
+#   bash scripts/gate.sh --static-only   # 只跑静态守卫前置阶段（#3473）
 #   bash scripts/gate.sh [--stream] [--log FILE]
 #                                        # 执行全量；stdout 输出机器可读 token
 #   --scope all|changed  测试范围（默认 all；等价 GATE_SCOPE）
@@ -77,6 +78,9 @@
 #   GO_BIN                go 可执行文件（默认 go；自测用 fake）。
 #   GATE_SCOPE / GATE_BASE / GATE_EVIDENCE_OUT / GATE_DECISION / GATE_OWNER_OVERRIDE
 #                         `--scope` 等参数的 env 等价形式（CLI 优先）。
+#   GATE_STATIC_GUARDS    默认 1：执行静态守卫前置阶段（scripts/run-static-guards.sh）。
+#                         仅接受 0|1；0 是显式逃生门（打印 STATIC_GUARDS_ENABLED=0）；
+#                         其它值 → ERROR:GATE_STATIC_GUARDS_INVALID + exit 2。
 #   GATE_L1_MAX_PACKAGES  changed 档选中包上限（默认 8）；超限升级 L3，不删包。
 #   GATE_L3_LOCK_TIMEOUT  repo gate 锁等待上限（默认 3600s）；超时 exit 75。
 #   GATE_LOCK_DIR         锁目录（默认 ${OPENCODE_STATE_DIR:-...}/opencode/locks）。
@@ -96,6 +100,8 @@ LOG=""
 PRINT_ONLY=0
 STREAM=0
 SELFTEST=0
+STATIC_ONLY=0
+GATE_STATIC_GUARDS="${GATE_STATIC_GUARDS:-1}"
 
 SCOPE_REQ="${GATE_SCOPE:-all}"
 BASE_OPT="${GATE_BASE:-}"
@@ -126,6 +132,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --print) PRINT_ONLY=1; shift ;;
     --selftest) SELFTEST=1; shift ;;
+    --static-only) STATIC_ONLY=1; shift ;;
     --stream) STREAM=1; shift ;;
     --log) LOG="${2:-}"; shift 2 ;;
     --scope) SCOPE_REQ="${2:-}"; shift 2 ;;
@@ -183,6 +190,11 @@ is_uint "$LOCK_TIMEOUT" && [ "$LOCK_TIMEOUT" -ge 1 ] || {
   echo "ERROR:GATE_L3_LOCK_TIMEOUT_INVALID GATE_L3_LOCK_TIMEOUT=${LOCK_TIMEOUT}" >&2
   exit 2
 }
+# #3473: static guard stage switch is validated before --print/--selftest too.
+case "$GATE_STATIC_GUARDS" in
+  0|1) ;;
+  *) echo "ERROR:GATE_STATIC_GUARDS_INVALID GATE_STATIC_GUARDS=${GATE_STATIC_GUARDS}" >&2; exit 2 ;;
+esac
 
 # --- #3340 shard capacity -----------------------------------------------------
 is_uint "$SHARD_MIN_MEM_MB" && [ "$SHARD_MIN_MEM_MB" -ge 1 ] || {
@@ -1183,6 +1195,7 @@ print_plan() {
   emit_prelude
   emit_plan "$total"
   printf 'TEST_DB_TARGET=%s\n' "$TEST_DB_TARGET"
+  printf 'STATIC_GUARDS_ENABLED=%s\n' "$GATE_STATIC_GUARDS"
   emit_metadata
   printf 'RESULT: PASS\n'
 }
@@ -1285,7 +1298,7 @@ FAKE
 
   # 5) worker 环境传递：两片各自拿到独立库名。
   local out5="$work/case5.log" rc5
-  GATE_LOCK_DIR="$work/locks" \
+  GATE_LOCK_DIR="$work/locks" GATE_STATIC_GUARDS=0 \
   GATE_HANDLERS_SHARDS=2 GATE_NPROC=2 GATE_MEM_AVAILABLE_MB=99999 \
     GATE_TEST_DIR="$rel_tests" GO_BIN="$fake" \
     bash "$0" --log "$work/case5-gate.log" >"$out5" 2>"$work/case5.err"
@@ -1294,7 +1307,7 @@ FAKE
 
   # 6) 失败传播：任一分片失败必须整体非 0。
   local out6="$work/case6.log" rc6
-  GATE_LOCK_DIR="$work/locks" FAKE_GO_FAIL_WORKER=1 GATE_HANDLERS_SHARDS=2 GATE_NPROC=2 GATE_MEM_AVAILABLE_MB=99999 \
+  GATE_LOCK_DIR="$work/locks" GATE_STATIC_GUARDS=0 FAKE_GO_FAIL_WORKER=1 GATE_HANDLERS_SHARDS=2 GATE_NPROC=2 GATE_MEM_AVAILABLE_MB=99999 \
     GATE_TEST_DIR="$rel_tests" GO_BIN="$fake" \
     bash "$0" --log "$work/case6-gate.log" >"$out6" 2>"$work/case6.err"
   rc6=$?
@@ -1365,6 +1378,42 @@ if [ "$PRINT_ONLY" = "1" ]; then
   FINGERPRINT="$(compute_fingerprint "$CONFIG_HASH")"
   print_plan
   exit $?
+fi
+
+# ============================================================================
+# 静态守卫前置阶段 (#3473) — runs before LOG/decision/scope/repo lock.
+# --print / --selftest exited above; --static-only stops after this stage.
+# ============================================================================
+STATIC_GUARDS_RUN=0
+STATIC_GUARDS_FAILED=0
+STATIC_GUARDS_MISSING=0
+printf 'STATIC_GUARDS_ENABLED=%s\n' "$GATE_STATIC_GUARDS"
+if [ "$GATE_STATIC_GUARDS" = "1" ]; then
+  STATIC_GUARDS_OUT="$(bash "$SCRIPT_DIR/run-static-guards.sh" 2>&1)"
+  STATIC_GUARDS_RC=$?
+  printf '%s\n' "$STATIC_GUARDS_OUT"
+  STATIC_GUARDS_RUN="$(printf '%s\n' "$STATIC_GUARDS_OUT" | sed -n 's/^GUARDS_RUN=//p' | tail -1)"
+  STATIC_GUARDS_FAILED="$(printf '%s\n' "$STATIC_GUARDS_OUT" | sed -n 's/^GUARDS_FAILED=//p' | tail -1)"
+  STATIC_GUARDS_MISSING="$(printf '%s\n' "$STATIC_GUARDS_OUT" | sed -n 's/^GUARDS_MISSING=//p' | tail -1)"
+  is_uint "$STATIC_GUARDS_RUN" || STATIC_GUARDS_RUN=0
+  is_uint "$STATIC_GUARDS_FAILED" || STATIC_GUARDS_FAILED=0
+  is_uint "$STATIC_GUARDS_MISSING" || STATIC_GUARDS_MISSING=0
+  if [ "$STATIC_GUARDS_RC" != "0" ] && [ "$STATIC_GUARDS_FAILED" = "0" ]; then
+    STATIC_GUARDS_FAILED=1
+  fi
+fi
+printf 'STATIC_GUARDS_RUN=%s\n' "$STATIC_GUARDS_RUN"
+printf 'STATIC_GUARDS_MISSING=%s\n' "$STATIC_GUARDS_MISSING"
+# Keep STATIC_GUARDS_FAILED immediately before RESULT so the pre-ready P5
+# failure tail (last 3 lines) always carries the guard failure token.
+printf 'STATIC_GUARDS_FAILED=%s\n' "$STATIC_GUARDS_FAILED"
+if [ "$STATIC_GUARDS_FAILED" != "0" ]; then
+  printf 'RESULT: FAIL\n'
+  exit 1
+fi
+if [ "$STATIC_ONLY" = "1" ]; then
+  printf 'RESULT: PASS\n'
+  exit 0
 fi
 
 # ============================================================================
