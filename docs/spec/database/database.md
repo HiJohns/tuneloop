@@ -174,12 +174,14 @@
 | requested_by | UUID | INDEX, NULL | 提交申请的网点管理员 |
 | approved_by / approved_at | UUID / TIMESTAMP | NULL | 商户审批留痕 |
 | reject_reason | TEXT | | 拒绝原因 |
-| request_payload | JSONB | | v2：create 字段（姓名/登录名/邮箱/手机/职位/简介等），**不含密码** |
-| password_mode | VARCHAR(20) | | `email_invite` / `auto` / `manual` |
+| request_payload | JSONB | | v2：create 字段（姓名/登录名/邮箱（选填）/手机/职位/简介等），**不含密码** |
+| password_mode | VARCHAR(20) | | `none`（完全不生成/不设置，默认）/ `auto` / `manual`；旧 `email_invite` 仅作 `none`+有邮箱的别名映射 |
 | password_ciphertext | TEXT | | `auto`/`manual` 时的加密密文；审批/激活后清除；禁止明文 |
 | force_password_change | BOOLEAN | DEFAULT false | 首次登录强制改密 |
 | iam_user_id | UUID | NULL | 审批通过后 IAM 用户 ID |
-| activated_at | TIMESTAMP | NULL | 邀请邮件激活/密码模式完成时间 |
+| activation_channel | VARCHAR(20) | NULL | `email`（`none`+有邮箱发邀请邮件）/ `qr_bind`（`none`+无邮箱，管理员生成绑定二维码）；`auto/manual` 为空 |
+| bound_at | TIMESTAMP | NULL | 扫码绑定成功时间（`qr_bind`；绑定后待设密码阶段） |
+| activated_at | TIMESTAMP | NULL | 完成激活/设密成功/密码模式完成时间（`none` 以密码设置成功为准，不以邮件 `/confirm` 点击为准） |
 | expires_at | TIMESTAMP | NOT NULL | 邀请/激活有效期（默认 72h） |
 | accepted_by / accepted_at | UUID / TIMESTAMP | NULL | 邀请接受留痕 |
 | created_at / updated_at | TIMESTAMP | | 时间戳 |
@@ -190,6 +192,8 @@
 - `idx_staff_invites_invitee` (invitee_user_id)
 - 同网点 + 同 identifier + 活跃状态（pending_approval/pending_activation/pending）唯一（由 handler 去重 + 部分唯一索引兜底）
 - `password_ciphertext` 仅服务端可解密；日志/响应/证据禁止输出
+- `invitee_name` / `request_payload.name`：create 申请必填并持久化（列表「对象」列展示，不得丢弃导致 `-`）
+- `pending_activation` 子态由 `activation_channel` + `bound_at` + `activated_at` 派生：`email` 待邮件设密 / `qr_bind` 且 `bound_at IS NULL` 待扫码绑定 / `bound_at IS NOT NULL AND activated_at IS NULL` 已绑定待设密码
 
 ### 2.4 categories - 乐器分类表
 

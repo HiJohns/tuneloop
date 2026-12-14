@@ -107,7 +107,7 @@ sequenceDiagram
 
 ## 邀请加入与 P3 自注册建号（#2114）
 
-> **v2 口径（#3122）**：权威用例见 [`docs/cases/member-invitation-v2.md`](../cases/member-invitation-v2.md)。本节“P3 被邀请人接受时自注册建号”是旧口径；v2 改为未注册用户在**商户审批通过时**由 tuneloop 调 IAM 建号（优先 IAM 邀请邮件设密码 / 或密码模式），邀请模式只对已注册用户。
+> **v2 口径（#3122，#3493 2026-12-14 修订）**：权威用例见 [`docs/cases/member-invitation-v2.md`](../cases/member-invitation-v2.md)。本节“P3 被邀请人接受时自注册建号”是旧口径；v2 改为未注册用户在**商户审批通过时**由 tuneloop 调 IAM 建号（`password_mode=none`：有邮箱发邀请邮件设密，无邮箱走管理端绑定二维码+设密；`auto`/`manual`：初始密码直接激活），邀请模式只对已注册用户。
 
 > 各级管各级：网点管理员不能直接创建/挂接非本商户成员；须经商户管理员审批后由**被邀请人本人**接受时建号（一人一号，禁止管理员代挂）。领域契约见 [organization.md](../cases/organization.md) O-02/O-04/O-05。
 
@@ -117,16 +117,18 @@ sequenceDiagram
 |------|------|---------|
 | **P1** | 目标已是本商户成员 | 网点管理员直接 `bind(C, role)`，本地 `site_members`，通知本人 |
 | **P2** | 已注册、非本商户成员 | 网点管理员 lookup → invite 申请；默认商户审批 → `pending` → 本人接受 → 绑定；有 `member:add` 可免审批 |
-| **P3** | 未注册 | create 申请；默认商户审批 → **审批通过时** tuneloop 调 IAM 建号（优先邀请邮件设密码 / 或密码模式）→ `pending_activation` → 用户激活；**不再接受时自注册** |
+| **P3** | 未注册 | create 申请；默认商户审批 → **审批通过时** tuneloop 调 IAM 建号（`password_mode=none`：有邮箱邀请邮件设密 / 无邮箱绑定二维码+设密；`auto`/`manual`：初始密码）→ `pending_activation` 或直接完成；**不再接受时自注册** |
 
 ### create（P3）审批通过后的建号
 
-1. 商户管理员 `approve` → tuneloop 调 IAM `CreateUser`：
-   - 有邮箱且选择邀请邮件：无密码、`skip_activation=false`、`send_notification_email=true` → IAM 发 `/confirm` 链接；
-   - 密码模式：`skip_activation=true` + 初始密码 + `force_password_change`；
-2. 本地 `users`（`iam_sub`）+ 组织绑定（A:member / B:member / C:{role}）+ `site_members` 落库；
-3. 邀请邮件模式：用户点链接设置密码 → IAM `user.activated` 回调 → 状态 `accepted`；密码模式：建号完成即 `accepted`；
+1. 商户管理员 `approve`（或 `member:add` 免审批提交）→ tuneloop 调 IAM `CreateUser`：
+   - `password_mode=none` + 邮箱非空：无密码、`skip_activation=false`、发送邀请/确认邮件 → IAM 发 `/confirm` 链接 → 用户 `/setup-password` 设密；
+   - `password_mode=none` + 邮箱为空：无密码、`skip_activation=false`、**不发送/不尝试邮件**（需 IAM 支持无邮箱 pending 建号）→ `pending_activation`（待扫码绑定）；管理端生成绑定二维码 → 用户扫码绑定 → 设置密码页 → 设密并置 active；
+   - `password_mode=auto|manual`：`skip_activation=true` + 初始密码 + `force_password_change`（邮箱选填）；
+2. 本地 `users`（`iam_sub`）+ 组织绑定（A:member / B:member / C:{role}）+ `site_members` 落库；`staff_invites` 记录 `activation_channel`/`bound_at`/`activated_at`；
+3. 邀请邮件模式：用户点链接并设置密码成功后 → 状态 `accepted`（注意现有 IAM `user.activated` 在 `/confirm` 点击即触发，早于设密提交，不能单独据此判完成）；无邮箱绑定模式：绑定成功后进入设置密码页，设密成功才 `accepted`（中途退出保持 `pending_activation` 已绑定待设密码）；密码模式：建号完成即 `accepted`；
 4. 失败不标记完成；IAM 建号成功但本地失败 → 补偿/孤儿记录，禁止静默。
+5. IAM 能力缺口（实现前补齐）：无邮箱 pending 建号不发送邮件；管理员为目标账号生成绑定二维码；绑定后无需登录的一次性设密/激活凭证；设密完成可观测（`has_password`/回调）；`needs_credentials` 需识别「已指定登录名但未设密码」。
 
 ### invite（P2）接受时只绑定
 
@@ -139,6 +141,7 @@ sequenceDiagram
 - [ ] IAM `users` 有记录；`user_org_relations` 含 A:member / B:member / C:{role} 三段（member 为零权限枚举角色）
 - [ ] 本地 `users`（`iam_sub` 一致）+ `site_members`（网点关联）落库
 - [ ] assign 失败**不标记 accepted**（可重试）+ accept 幂等（已 bind 跳过，仅补 assign）；失败不静默吞错（红线）
+- [ ] 无邮箱 + `password_mode=none`：不发送邮件、生成绑定二维码、扫码绑定后设密激活；姓名 `invitee_name` 持久化并在列表展示
 
 ## PC 管理后台静置超时（#2456）
 

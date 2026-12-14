@@ -339,9 +339,9 @@ steps:
 
 ### 1a：新建员工账号 + 已有个人顾客账户（v2 #3122）
 
-> 场景：网点管理员按“未注册”新建员工账号 X（用户名/密码或 IAM 邀请邮件），但用户实际上已有个人顾客账户 Y。
+> 场景：网点管理员按“未注册”新建员工账号 X（`password_mode=auto/manual` 初始密码、`none`+邮箱邀请邮件、或 `none`+无邮箱扫码绑定设密），但用户实际上已有个人顾客账户 Y。
 
-1. 网点管理员提交 create 申请 → 商户管理员批准 → IAM 建 X（或邮件邀请设密码）→ 状态 `pending_activation`/`completed`；
+1. 网点管理员提交 create 申请 → 商户管理员批准 → IAM 建 X（`password_mode=none` 时为 `pending_activation`：有邮箱发邀请邮件，无邮箱生成绑定二维码；`auto`/`manual` 直接 `completed`）；
 2. 网点管理员线下告知 X 的账号；
 3. 用户用 X 登录 PC/小程序 → 个人中心绑定微信；
 4. 该微信已绑定 Y → 合并确认「X 的组织身份转入 Y，X 废止」；

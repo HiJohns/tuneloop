@@ -636,27 +636,34 @@ Body：`{ "role": "site_admin" | "site_member" }`
 
 #### 邀请与成员申请（#2114，各级管各级）
 
-> **v2 口径（#3122）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。旧 `{identifier, role, note}` + “P3 接受时自注册”口径待迁移；以 v2 为准：lookup 分 create/invite，默认商户审批，`member:add` 可免审批，create 审批后建 IAM 用户（邀请邮件/密码），invite 接受后仅绑定。
+> **v2 口径（#3122；#3493 2026-12-14 修订）**：成员添加/邀请的权威用例见 [`docs/cases/member-invitation-v2.md`](../../cases/member-invitation-v2.md)。旧 `{identifier, role, note}` + “P3 接受时自注册”口径待迁移；以 v2 为准：lookup 分 create/invite，默认商户审批，`member:add` 可免审批；**邮箱选填**；create 审批后按 `password_mode=none|auto|manual` 建 IAM 用户（`none`+邮箱发邀请邮件；`none`+无邮箱不发邮件，管理端生成绑定二维码、扫码绑定后设密激活；`auto/manual` 直接激活）；invite 接受后仅绑定。
 
 > **前置**：beaconiam#491（各级解绑 / customer 挂载 / bind 改角色 / 删用户收紧 / 登录上下文统一）。
 
 | 端点 | 组 | 说明 |
 |------|----|------|
 | `POST /api/sites/:id/members/lookup` | `site_admin`（或 `member:add`） | v2：按 `{identifier}` 返回 `{result: not_found|existing_outside_merchant|existing_same_merchant, user, requires_approval, can_add}`；多命中/手机号与邮箱命中不同用户 → `40900`；用于驱动 create/invite 表单 |
-| `POST /api/sites/:id/members/apply` | `site_admin`（或 `member:add`） | v2：`{identifier, mode, name, username, email, phone, position, bio, role, note, password_mode, password?, force_password_change?}` → 20100；`not_found` 为 create（审批后 IAM 建号/邀请邮件），已注册为 invite（接受后绑定）；默认 `pending_approval`，有 `member:add` 时免审批；已是本商户成员应改用邀请/直接添加；详见 v2 文档 |
-| `GET /api/admin/invites?status=&site_id=` | `member:invite` | 邀请管理列表（提交网点 / 对象 / 邮件 / 职位 / 时间 / 状态） |
+| `POST /api/sites/:id/members/apply` | `site_admin`（或 `member:add`） | v2：`{identifier, name, username, email?, phone, position, bio, role, note, password_mode, password?, force_password_change?}` → 20100；`not_found` 为 create（审批后建号：`password_mode=none|auto|manual`，邮箱选填；`none`+有邮箱发邀请邮件、`none`+无邮箱待扫码绑定、`auto/manual` 直接激活），已注册为 invite（接受后绑定）；默认 `pending_approval`，有 `member:add` 时免审批；`name` 必须持久化并在列表「对象」列展示；已是本商户成员应改用邀请/直接添加；详见 v2 文档 |
+| `GET /api/admin/invites?status=&site_id=` | `member:invite` | 邀请管理列表（提交网点 / 对象 **姓名+手机/邮箱** / 邮件 / 职位 / 时间 / 状态 / `password_mode` / `activation_channel` / `bound_at`）；`pending_activation` 需能区分子态（邮件已发 / 待扫码绑定 / 已绑定待设密码） |
+| `GET /api/sites/:id/member-invites` | `site_admin`（本网点）或 `member:invite` | 网点管理员查看本网点/本人提交的申请记录（只读状态 + 激活子态）；与 `/admin/invites` 使用同一状态字段；用于「已创建、已批准但尚未登录」可见与生成绑定二维码入口 |
 | `GET /api/admin/invites/pending-count` | `member:invite` | 待审批数（人员管理徽标） |
-| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意：create 模式调 IAM 建号（有邮箱默认 IAM 邀请邮件 `skip_activation=false`，无密码；否则密码模式），状态 `pending_activation`/`accepted`；invite 模式转 `pending` 并发邀请 |
-| `POST /api/admin/invites/:id/resend` | `member:invite` | 重发 IAM 邀请邮件/激活提醒（`pending_activation`）；失败显式，不改状态 |
+| `POST /api/admin/invites/:id/approve` | `member:invite` | 商户管理员同意：create 按 `password_mode` + 邮箱分派——`none`+有邮箱：IAM `CreateUser(skip_activation=false, 无密码, 有邮箱)` 发邀请邮件 → `pending_activation`（邮件）；`none`+无邮箱：IAM 建 pending 用户且**不发送邮件** → `pending_activation`（待扫码绑定，`email` 可为空）；`auto/manual`：初始密码直接激活 → `accepted`；invite 模式转 `pending` 并发邀请 |
+| `POST /api/admin/invites/:id/bind-qr` | `member:invite` 或提交该申请的 `site_admin`（限本网点） | **#3493 新增**：为 `pending_activation` 且需要扫码的目标账号生成管理员代绑二维码（非当前登录用户）；校验 invite 状态/权限/范围；返回 `data:{token, wxacode_base64, expires_at}`；短 TTL、单次消费、可重新生成；不得对已完成/非待激活状态生成 |
+| `POST /api/admin/invites/:id/resend` | `member:invite` | 仅 `pending_activation` 且 `activation_channel=email`（邮箱非空）可重发 IAM 邀请邮件/设密链接；无邮箱/待扫码绑定不可调用（显式 `40002` 文案「该成员未填写邮箱，请生成绑定二维码」）；失败显式，不改状态 |
 | `POST /api/admin/invites/:id/reject` | `member:invite` | 商户管理员拒绝（带原因）→ 通知申请人 |
 | `POST /api/admin/merchants/:id/invites` | `member:invite` | 直接邀请加入商户 / 商户直属成员；请求体 `{identifier, kind}`，`kind` 白名单恰 `merchant_staff`（直属员工）/ `repair_technician`（维修师傅，商户级 `site_id IS NULL`）；未知 kind 落 `default` 降级 `merchant_member`（PC 前端白名单 `frontend-pc/src/utils/inviteKind.js` 收口，禁止透传任意 kind）。**PC 入口三处**（#3276）：直属成员管理「邀请直属成员」弹窗、人员管理「创建员工」撞库确认框、商户详情「添加管理员」跨租户分支——三处均需选「邀请身份」，提交的 kind 与所选逐字一致；网点管理员/网点员工**不在**该端点（走 `POST /api/sites/:id/invites/send` 的 `pending_approval` 审批流），`site_id` 无该端点语义 |
 | `POST /api/admin/platform-staff/invites` | `system_admin` | 平台直属成员邀请 |
+| `POST /api/wechat-bind/confirm`（扩展） | 公开（绑定 token 授权） | 既有扫码绑定确认。**#3493**：当目标账号由成员邀请无邮箱+`none` 建号且尚未设密码时，绑定成功返回 `20000 + data:{bound:true, needs_password_setup:true, setup_ticket, username}`；`setup_ticket` 一次性、短 TTL、绑定目标账号（用户不得先登录）；若 openid 已绑其他存活账号仍返回 `40900 + data.needs_merge` 走既有合并二次确认。PC 轮询状态 `GET /api/wechat-bind/status/:token` 增加 `bound_pending_password`（已绑定待设密码），设密完成后变 `bound` |
+| `POST /api/wechat-bind/setup-password` | 公开（`setup_ticket` 授权） | **#3493 新增**：`{setup_ticket, password}` → 校验一次性凭证/目标/openid 绑定关系/密码规则（≥8 位含大小写/数字）→ 设密码并把目标 IAM 用户置 active → 本地邀请 `accepted`、`bound_at`/`activated_at` 落库、PC 轮询 `bound`；ticket 过期/重复使用/目标非待设密码态 → 显式 `400/40002`，不得泄露其他账号信息；不得要求未激活用户先登录 |
 
-- **状态机（v2）**：create `pending_approval →(同意) pending_activation →(用户设密码/激活) accepted` 或密码模式直接 `accepted`；invite `pending_approval →(同意) pending →(接受) accepted`；免审批时跳过 `pending_approval`；商户拒绝 → `abandoned`；用户拒绝 → `rejected`；超时（72h）→ `expired`；`cancelled`
-- **权限**：审批/邀请 `member:invite`（cus_perm bit 30，商户管理员默认）；免审批添加 `member:add`（新增 bit 31，默认关闭，可由商户管理员授予 `site_admin`）；申请提交为网点管理员
+- **状态机（v2）**：create——`none`+有邮箱：`pending_approval →(同意) pending_activation(邮件已发) →(用户点链接并在 /setup-password 设密成功) accepted`；`none`+无邮箱：`pending_approval →(同意) pending_activation(待扫码绑定) →(管理员生成二维码→用户扫码绑定) pending_activation(已绑定待设密码) →(设置密码成功) accepted`；`auto/manual`：`pending_approval →(同意) accepted`；invite：`pending_approval →(同意) pending →(接受) accepted`；免审批时跳过 `pending_approval`；商户拒绝 → `abandoned`；用户拒绝 → `rejected`；超时（72h）→ `expired`；`cancelled`
+- **`completed` 判据（#3493）**：`none` 模式必须以密码设置成功/激活完成作为终态；不得仅凭 IAM `/confirm` 的 `user.activated` 早触发事件判完成（现有 IAM `user.activated` 早于 `/setup-password` 提交，需补设密完成事件/查询或由设密接口落终态）。
+- **状态子态（`pending_activation`）**：`email` 已发邀请邮件（可重发邮件）；`qr_bind` 待扫码绑定（可生成绑定二维码）；`bound_pending_password` 已绑定待设密码（可重新生成二维码/用户重新扫码设密）；三子态均由 `staff_invites` 的 `activation_channel`/`bound_at`/`activated_at` 派生或落列。
+- **权限**：审批/邀请 `member:invite`（cus_perm bit 30，商户管理员默认）；免审批添加 `member:add`（新增 bit 31，默认关闭，可由商户管理员授予 `site_admin`）；申请提交为网点管理员；绑定二维码生成允许 `member:invite` 或提交该申请的网点管理员（限本网点范围）
 - **各级管各级**：网点解绑仅解绑本级；商户「开除」= 解绑商户级并级联解绑其全部网点；删除用户仅系统管理员
-- **新建模式（v2）**：审批通过时由 tuneloop 调 IAM 建号（邀请邮件/密码），再绑定 `A:member(+customer)` / `B:member` / `C:{role}`；不再“接受时自注册”
-- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status`；v2 增 `mode`、`request_payload`、`password_mode`、`password_ciphertext`、`force_password_change`、`iam_user_id`、`activated_at`，`status` 增 `pending_activation/abandoned`）
+- **新建模式（v2）**：审批通过时由 tuneloop 调 IAM 建号（`password_mode=none|auto|manual`；邮箱选填），再绑定 `A:member(+customer)` / `B:member` / `C:{role}`；不再“接受时自注册”
+- **姓名不丢失**：create 申请必须持久化 `name`（`staff_invites.invitee_name` 与 `request_payload.name`）；旧 `{identifier, role, note}` 导致未注册申请对象列显示 `-` 的问题在 v2 修复；缺 `name` 返回 `40002`
+- 表：`staff_invites`（#2114 增列 `kind`、`invitee_identifier`、`requested_by`、`approved_by`、`reject_reason`、`status`；v2 增 `mode`、`request_payload`、`password_mode`、`password_ciphertext`、`force_password_change`、`iam_user_id`、`activated_at`；**#3493 增/明确** `activation_channel`、`bound_at`，`password_mode` 取 `none|auto|manual`，`status` 增 `pending_activation/abandoned`）
 
 #### 身份前置与待提交订单契约（#2037 / #2039 / #2040 / #2041）
 
