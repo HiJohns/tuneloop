@@ -1,0 +1,15 @@
+backend/handlers/agreement.go
+backend/handlers/agreement_3481_test.go
+scripts/verify-3481.sh
+docs/spec/api/api.md
+docs/evidence/3481/plan.md
+docs/evidence/3481/R1-tier-priority.txt
+docs/evidence/3481/R2-tie-determinism.txt
+docs/evidence/3481/R3-shadowing-failclosed.txt
+docs/evidence/3481/R4-regression.txt
+docs/evidence/3481/R5-docs.txt
+docs/evidence/3481/R6-mutation.txt
+docs/evidence/3481/evidence.json
+docs/evidence/3481/work-summary.md
+docs/evidence/3481/changed-files.txt
+docs/evidence/3481/pre-ready-3481.json
