@@ -395,7 +395,16 @@ PG_CONNECTIONS="none"
 PACKAGES=()
 PACKAGE_DIRS=()
 OMITTED=()
+# D2 的 TIA 依赖缺口（驱动 tia.status 与 tia.unresolved_dependencies）
+TIA_UNRESOLVED=()
+# D9 的非 Go 映射缺口（驱动 unresolved_changes 与升级原因）
+UNRESOLVED_CHANGES=()
+# 观测视图：两者的并集，仅用于 GATE_UNRESOLVED token（不参与判定）
 UNRESOLVED=()
+# D3 判定顺序第 1 条：执行器/环境错误（被测命令未能启动）
+EXECUTOR_ERROR=0
+# 实际执行范围的语义（module=全模块 ./...，closure=闭包包列表，none=未执行）
+PACKAGE_SCOPE="none"
 NON_GO_IMPACTS="[]"
 SELECTED_IMPORTS=()
 
@@ -440,6 +449,10 @@ validate_decision() {
   d_chash="$(jq -r '.changed_files_hash // ""' "$f")"
   case "$d_req" in L0|L1|L2|L3) ;; *) echo "ERROR:GATE_DECISION_LEVEL_INVALID level=${d_req}" >&2; return 2 ;; esac
   case "$d_scope" in all|changed) ;; *) echo "ERROR:GATE_DECISION_SCOPE_INVALID scope=${d_scope}" >&2; return 2 ;; esac
+  # D7：decision 的 scope 必须与本次请求一致。跨档接受会静默跳过 changed_files_hash 校验
+  # （该检查只在 changed 路径），因此显式拒绝而不是降级。
+  [ "$d_scope" = "$SCOPE" ] || {
+    echo "ERROR:GATE_DECISION_SCOPE_MISMATCH decision=${d_scope} requested=${SCOPE}" >&2; return 2; }
 
   local head sha
   head="$(git -C "$ROOT" rev-parse --verify HEAD 2>/dev/null || echo none)"
@@ -578,18 +591,24 @@ plan_changed_scope() {
         abs="$ROOT/${path%/*}"
         pkg="${DIR_TO_PKG[$abs]:-}"
         if [ -z "$pkg" ]; then
+          # D2：无法归属到任何 go list 包的 Go 文件 = TIA 依赖缺口
           TIA_STATE="incomplete"
+          TIA_UNRESOLVED+=("$path")
           UNRESOLVED+=("$path")
         else
           CHANGED_PKG["$pkg"]=1
         fi
         ;;
       backend/go.mod|backend/go.sum)
+        # D2：模块依赖表改动 = TIA 依赖缺口
         TIA_STATE="incomplete"
+        TIA_UNRESOLVED+=("$path")
         UNRESOLVED+=("$path")
         ;;
       backend/*)
+        # D2：backend 下非 Go 文件 = TIA 依赖缺口（不得当作 conservative）
         TIA_STATE="incomplete"
+        TIA_UNRESOLVED+=("$path")
         UNRESOLVED+=("$path")
         ;;
       *)
@@ -599,7 +618,9 @@ plan_changed_scope() {
             abs="$ROOT/${path%/*}"
             pkg="${DIR_TO_PKG[$abs]:-}"
             if [ -z "$pkg" ]; then
+              # D2：包目录之外的 Go 文件（无法归属）= TIA 依赖缺口
               TIA_STATE="incomplete"
+              TIA_UNRESOLVED+=("$path")
               UNRESOLVED+=("$path")
             else
               CHANGED_PKG["$pkg"]=1
@@ -607,6 +628,9 @@ plan_changed_scope() {
           docs_only) : ;;
           high_risk) [ "$ESCALATED" = "1" ] || { ESCALATED=1; ESCALATION_REASON="high_risk"; } ;;
           unresolved)
+            # D9：非 Go 映射缺口。它是「本次执行无法证明覆盖」的缺口，
+            # 不是 TIA 依赖模型缺口——不得写进 tia.unresolved_dependencies。
+            UNRESOLVED_CHANGES+=("$path")
             UNRESOLVED+=("$path")
             [ "$ESCALATED" = "1" ] || { ESCALATED=1; ESCALATION_REASON="unresolved"; } ;;
           *) [ "$ESCALATED" = "1" ] || { ESCALATED=1; ESCALATION_REASON="non_go_impact"; } ;;
@@ -680,14 +704,17 @@ plan_changed_scope() {
 
   if [ "${#PACKAGES[@]}" -eq 0 ] && [ "$ESCALATED" = "0" ] && [ "$TIA_STATE" != "incomplete" ]; then
     LEVEL="L0"
+    PACKAGE_SCOPE="none"
   elif [ "$ESCALATED" = "1" ] || [ "$TIA_STATE" = "incomplete" ]; then
     LEVEL="L3"
+    PACKAGE_SCOPE="module"
     if [ "$TIA_STATE" = "incomplete" ]; then
       ESCALATED=1
       [ "$ESCALATION_REASON" = "none" ] && ESCALATION_REASON="tia_incomplete"
     fi
   else
     LEVEL="L1"
+    PACKAGE_SCOPE="closure"
   fi
 
   if [ "$ESCALATED" = "1" ]; then
@@ -1071,6 +1098,11 @@ run_l1_scope() {
 
   ( cd "$ROOT/backend" && ${wrap[@]+"${wrap[@]}"} "$GO_BIN" build ./... ) >>"$LOG" 2>&1
   local build_rc=$?
+  if [ "$build_rc" = "127" ]; then
+    # 构建进程创建失败（执行器不可用）= 执行器错误，不是测试失败（D3 第 1 条）
+    EXECUTOR_ERROR=1
+    echo "ERROR:GATE_EXECUTOR_SPAWN_FAILED rc=127" >&2
+  fi
   local test_rc=1 smoke_rc=1
   if [ "$build_rc" = "0" ]; then
     ( cd "$ROOT/backend" && "$GO_BIN" test "${pkgs[@]}" \
@@ -1093,6 +1125,33 @@ run_l1_scope() {
   return 0
 }
 
+# 实际执行的命令（观测口径必须与执行一致；L1 不再是 FULL_GATE_CMD）
+gate_cmd_effective() {
+  case "$LEVEL" in
+    L0) printf 'none' ;;
+    L1)
+      local pkgs
+      pkgs="$(printf '%s ' ${SELECTED_IMPORTS[@]+"${SELECTED_IMPORTS[@]}"})"
+      pkgs="${pkgs% }"
+      if [ -z "$pkgs" ]; then
+        printf 'cd backend && %s build ./...' "$GO_BIN"
+      else
+        printf 'cd backend && %s build ./... && %s test %s -count=1 -timeout %s -p %s && %s test ./... -run %s -count=1' \
+          "$GO_BIN" "$GO_BIN" "$pkgs" "$TIMEOUT" "$PARALLEL" "$GO_BIN" "'^$'"
+      fi ;;
+    *) printf '%s' "$FULL_GATE_CMD" ;;
+  esac
+}
+
+# 实际执行范围（module=全模块 ./...，closure=闭包包列表，none=未执行）
+gate_package_list_effective() {
+  case "$PACKAGE_SCOPE" in
+    module) printf './...' ;;
+    closure) printf '%s' "$(if [ "${#PACKAGES[@]}" -eq 0 ]; then printf none; else printf '%s' "$(IFS=,; echo "${PACKAGES[*]}")"; fi)" ;;
+    *) printf 'none' ;;
+  esac
+}
+
 # --- 元数据 token -----------------------------------------------------------
 emit_metadata() {
   printf 'GATE_SCOPE_REQUESTED=%s\n' "$SCOPE_REQ"
@@ -1106,8 +1165,9 @@ emit_metadata() {
   printf 'GATE_OMITTED=%s\n' "$(csv_or_none OMITTED)"
   printf 'GATE_UNRESOLVED=%s\n' "$(csv_or_none UNRESOLVED)"
   printf 'GATE_PACKAGES=%s\n' "${#PACKAGES[@]}"
-  printf 'GATE_PACKAGE_LIST=%s\n' "$(if [ "${#PACKAGES[@]}" -eq 0 ]; then printf none; else printf '%s' "$(IFS=,; echo "${PACKAGES[*]}")"; fi)"
-  printf 'GATE_CMD=%s\n' "$(case "$LEVEL" in L0) printf 'none' ;; *) printf '%s' "$FULL_GATE_CMD" ;; esac)"
+  printf 'GATE_PACKAGE_SCOPE=%s\n' "$PACKAGE_SCOPE"
+  printf 'GATE_PACKAGE_LIST=%s\n' "$(gate_package_list_effective)"
+  printf 'GATE_CMD=%s\n' "$(gate_cmd_effective)"
   printf 'COMPILE_SMOKE=%s\n' "$COMPILE_SMOKE"
   printf 'GATE_LOCK=%s\n' "$GATE_LOCK"
   printf 'GATE_JOIN=%s\n' "$GATE_JOIN"
@@ -1297,6 +1357,7 @@ if [ "$PRINT_ONLY" = "1" ]; then
     REQUIRED_LEVEL="$(max_level "$LEVEL" "L0")"
   else
     LEVEL="L3"; REQUIRED_LEVEL="L3"; TIA_STATE="complete"; BASE="none"
+    PACKAGE_SCOPE="module"
     PACKAGE_DIRS=("backend")
   fi
   COMMIT_SHA="$(git -C "$ROOT" rev-parse --verify HEAD 2>/dev/null || echo none)"
@@ -1340,6 +1401,7 @@ fi
 if [ "$SCOPE" = "all" ]; then
   LEVEL="L3"
   TIA_STATE="complete"
+  PACKAGE_SCOPE="module"
   PACKAGE_DIRS=("backend")
   if [ "$FORMAL" = "1" ] && [ -n "${DECISION_REQUIRED:-}" ] && [ "$DECISION_REQUIRED" != "none" ]; then
     REQUIRED_LEVEL="$DECISION_REQUIRED"
@@ -1368,6 +1430,7 @@ else
     LEVEL="$DECISION_REQUIRED"
     ESCALATED=1
     [ "$ESCALATION_REASON" = "none" ] && ESCALATION_REASON="decision_required_level"
+    if [ "$LEVEL" = "L3" ]; then PACKAGE_SCOPE="module"; fi
   fi
   if [ "$LEVEL" = "L3" ] && [ "${#PACKAGE_DIRS[@]}" -eq 0 ]; then
     # 升级到 L3 时按全量范围记录闭包（backend 全模块）
@@ -1447,6 +1510,17 @@ if [ "$LEVEL" != "L0" ]; then
   fi
 fi
 
+# --- D3 判定顺序第 1 条：被测命令是否可启动 --------------------------------
+# go 不存在 / 不可执行 → 执行器错误（status=ERROR、decision_status=UNKNOWN），
+# 不得记成「测试失败」（那会把环境问题伪装成代码问题）。
+if [ "$LEVEL" != "L0" ] && [ "$GATE_JOIN" != "joined" ] && [ "$GATE_JOIN" != "reused" ]; then
+  if ! command -v "$GO_BIN" >/dev/null 2>&1; then
+    echo "ERROR:GATE_EXECUTOR_NOT_FOUND bin=$GO_BIN" >&2
+    EXECUTOR_ERROR=1
+    printf 'ERROR:GATE_EXECUTOR_NOT_FOUND bin=%s\n' "$GO_BIN" >"$LOG" 2>/dev/null || true
+  fi
+fi
+
 START="$(date +%s)"
 
 if [ "$LEVEL" = "L0" ]; then
@@ -1463,6 +1537,15 @@ elif [ "$GATE_JOIN" = "joined" ] || [ "$GATE_JOIN" = "reused" ]; then
   SHARD_CLONE_ERROR=0; SQLSTATE_57P01_COUNT=0; HANDLERS_FAIL=0
   HANDLERS_TESTS_RUN=-; TESTS_RUN_EQ_TOTAL=-; HANDLERS_WALL_SEC=-
   RSS_SOURCE="none"; MAX_RSS_MB=0
+elif [ "$EXECUTOR_ERROR" = "1" ]; then
+  # 执行器缺失：不执行任何测试命令，保持 fail-closed（RC!=0 → RESULT: FAIL）
+  RC=1
+  COMPILE_SMOKE=0
+  SHARDED_DB_DISTINCT=-; SHARD_OVERLAP=-; SHARD_COVERAGE_OK=-; SHARD_DUP=-
+  SHARD_CLONE_ERROR=0; SQLSTATE_57P01_COUNT=0; HANDLERS_FAIL=0
+  HANDLERS_TESTS_RUN=-; TESTS_RUN_EQ_TOTAL=-; HANDLERS_WALL_SEC=-
+  TOTAL_RUN=0
+  RSS_SOURCE="none"; MAX_RSS_MB=0
 elif [ "$LEVEL" = "L1" ]; then
   run_l1_scope
 else
@@ -1471,6 +1554,14 @@ else
   if [ "$ALL_RC" != "0" ]; then
     exit "$ALL_RC"
   fi
+fi
+
+# 「被测命令未能启动」的第二种形态：构建进程创建失败（127）。go list 已成功，
+# 说明规划期执行器可用，但执行期二进制不可用/不可执行——这仍是执行器错误，
+# 不能伪装成测试失败。
+if [ "$EXECUTOR_ERROR" = "0" ] && [ "$RC" = "127" ]; then
+  EXECUTOR_ERROR=1
+  echo "ERROR:GATE_EXECUTOR_SPAWN_FAILED rc=127" >&2
 fi
 
 # RSS 来源归一：probe-ok 只是「可以观测」的内部标记，产物只允许 gnu-time|none
@@ -1490,7 +1581,10 @@ fi
 
 if [ -z "$REQUIRED_LEVEL" ]; then REQUIRED_LEVEL="$LEVEL"; fi
 
-if [ "$RC" != "0" ]; then
+if [ "$EXECUTOR_ERROR" = "1" ]; then
+  # D3 判定顺序第 1 条：执行器/环境错误 → status=ERROR（不是「测试未通过」）
+  GSTATUS="ERROR"
+elif [ "$RC" != "0" ]; then
   GSTATUS="FAIL"
 else
   GSTATUS="PASS"
@@ -1498,11 +1592,13 @@ fi
 
 if [ "$FORMAL" = "0" ]; then
   DECISION_STATUS="UNVERIFIED"
+elif [ "$GSTATUS" = "ERROR" ]; then
+  DECISION_STATUS="UNKNOWN"
 elif [ "$LEVEL" = "L0" ]; then
   DECISION_STATUS="NOT_APPLICABLE"
 elif [ "$GSTATUS" = "FAIL" ]; then
   DECISION_STATUS="INSUFFICIENT"
-elif [ "$TIA_STATE" = "incomplete" ] || [ "$ESCALATED" = "1" ] || [ "${#UNRESOLVED[@]}" -gt 0 ]; then
+elif [ "$TIA_STATE" = "incomplete" ] || [ "$ESCALATED" = "1" ] || [ "${#UNRESOLVED_CHANGES[@]}" -gt 0 ]; then
   DECISION_STATUS="INSUFFICIENT"
 elif [ "$REQUIRED_LEVEL" = "L3" ] && [ "$COMBINATION" != "verified_by_L3" ]; then
   DECISION_STATUS="INSUFFICIENT"
@@ -1542,7 +1638,10 @@ if [ -n "$EVIDENCE_OUT" ] && command -v jq >/dev/null 2>&1 \
   PACKAGES_JSON="$(printf '%s\n' ${PACKAGES[@]+"${PACKAGES[@]}"} | jq -R -s 'split("\n") | map(select(length > 0))')"
   DIRS_JSON="$(printf '%s\n' ${PACKAGE_DIRS[@]+"${PACKAGE_DIRS[@]}"} | jq -R -s 'split("\n") | map(select(length > 0))')"
   OMITTED_JSON="$(printf '%s\n' ${OMITTED[@]+"${OMITTED[@]}"} | jq -R -s 'split("\n") | map(select(length > 0))')"
-  UNRES_JSON="$(printf '%s\n' ${UNRESOLVED[@]+"${UNRESOLVED[@]}"} | jq -R -s 'split("\n") | map(select(length > 0))')"
+  UNRES_JSON="$(printf '%s\n' ${TIA_UNRESOLVED[@]+"${TIA_UNRESOLVED[@]}"} | jq -R -s 'split("\n") | map(select(length > 0))')"
+  # D9 的非 Go 映射缺口与 D2 的 TIA 依赖缺口是两个语义：前者只写 unresolved_changes，
+  # 后者才写 tia.unresolved_dependencies（否则 complete + 非空依赖会被自家 lint 判红）。
+  UNRES_CHANGES_JSON="$(printf '%s\n' ${UNRESOLVED_CHANGES[@]+"${UNRESOLVED_CHANGES[@]}"} | jq -R -s 'split("\n") | map(select(length > 0))')"
   # 非 Go impact：逐路径列出（单一分类器 gate-impact-map.sh），绝不省略
   IMPACTS_JSON="[]"
   if [ "$SCOPE" = "changed" ]; then
@@ -1572,6 +1671,7 @@ if [ -n "$EVIDENCE_OUT" ] && command -v jq >/dev/null 2>&1 \
     --arg a_full "$ASSURANCE_FULL" --arg combination "$COMBINATION" \
     --argjson packages "$PACKAGES_JSON" --argjson package_dirs "$DIRS_JSON" \
     --argjson omitted "$OMITTED_JSON" --argjson unresolved "$UNRES_JSON" \
+    --argjson unresolved_changes "$UNRES_CHANGES_JSON" \
     --argjson impacts "$IMPACTS_JSON" \
     --arg selector "$(case "$LEVEL" in L0) echo none ;; L1) echo tia-v1:targeted+compile_smoke ;; *) echo all ;; esac)" \
     --arg selector_revision "tia-v1" \
@@ -1622,7 +1722,7 @@ if [ -n "$EVIDENCE_OUT" ] && command -v jq >/dev/null 2>&1 \
       packages: $packages,
       package_dirs: $package_dirs,
       omitted: $omitted,
-      unresolved_changes: $unresolved,
+      unresolved_changes: $unresolved_changes,
       non_go_impacts: $impacts,
       test_selector: $selector,
       selector_revision: $selector_revision,

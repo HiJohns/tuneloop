@@ -942,14 +942,39 @@ P
   printf 'R11_FRONTEND_COVERED=%s\n' "${fe_cov:-missing}"
   want R11_FRONTEND_DECLARED 1 "$([ "$fe_cov" = "not_verified" ] && echo 1 || echo 0)"
 
-  # 未知扩展名 → unresolved_changes
+  # 未知扩展名 → unresolved_changes（端到端：decision → 真实 gate 执行 → 证据 → lint）
   rm -rf "$d/frontend-mobile"
   printf 'x\n' >"$d/notes.weird"
   vreq "$d" "$WORK/r11-unk.json" --scope changed --base "$base" || fail "vreq unk rc=$VREQ_RC"
   local unk
   unk="$(jq -r '.unresolved_changes | index("notes.weird") // "missing"' "$WORK/r11-unk.json" 2>/dev/null)"
   printf 'R11_UNRESOLVED_ENTRY=%s\n' "$unk"
-  want R11_UNRESOLVED_RECORDED 1 "$([ "$unk" != "missing" ] && [ "$unk" != "null" ] && echo 1 || echo 0)"
+
+  # R11_UNRESOLVED_RECORDED 不再只看 decision 字段：D9 的 unresolved 路径必须落在
+  # `unresolved_changes`，且**不得**混进 `tia.unresolved_dependencies`（否则
+  # tia.status=complete + 非空依赖会被 gate-evidence-lint 判红）。
+  STUB_LOG="$WORK/r11.stub.log" gate_run "$d" "$WORK/locks/r11" --scope changed \
+    --decision "$WORK/r11-unk.json" --evidence-out "$WORK/r11-unk-ev.json" >/dev/null
+  local e2e_rc=$LAST_RC e2e_tia e2e_deps e2e_changes e2e_lint_rc e2e_lint
+  e2e_tia="$(jq -r '.tia.status' "$WORK/r11-unk-ev.json" 2>/dev/null)"
+  e2e_deps="$(jq -r '.tia.unresolved_dependencies | length' "$WORK/r11-unk-ev.json" 2>/dev/null)"
+  e2e_changes="$(jq -r '.unresolved_changes | length' "$WORK/r11-unk-ev.json" 2>/dev/null)"
+  e2e_lint="$(cd "$d" && bash "$d/scripts/gate-evidence-lint.sh" \
+    --evidence "$WORK/r11-unk-ev.json" 2>&1)"
+  e2e_lint_rc=$?
+  printf 'R11_E2E_EXIT=%s\nR11_E2E_TIA=%s\nR11_E2E_TIA_UNRESOLVED=%s\n' \
+    "$e2e_rc" "$e2e_tia" "${e2e_deps:-missing}"
+  printf 'R11_E2E_UNRESOLVED_CHANGES=%s\nR11_E2E_LINT=%s\n' \
+    "${e2e_changes:-missing}" "$(printf '%s' "$e2e_lint" | grep -o 'EVIDENCE: [A-Z]*' | head -1)"
+
+  local e2e=1
+  case "${e2e_tia:-}" in complete) ;; *) e2e=0 ;; esac
+  case "${e2e_deps:-x}" in ''|*[!0-9]*) e2e=0 ;; *) [ "$e2e_deps" -eq 0 ] || e2e=0 ;; esac
+  case "${e2e_changes:-x}" in ''|*[!0-9]*) e2e=0 ;; *) [ "$e2e_changes" -ge 1 ] || e2e=0 ;; esac
+  [ "$e2e_lint_rc" -eq 0 ] || e2e=0
+  [ "$(printf '%s' "$e2e_lint" | grep -o 'EVIDENCE: PASS' | head -1)" = "EVIDENCE: PASS" ] || e2e=0
+  [ "$unk" != "missing" ] || e2e=0
+  want R11_UNRESOLVED_RECORDED 1 "$e2e"
 
   verify_lib_finish "$ISSUE"
 }

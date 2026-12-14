@@ -39,12 +39,22 @@
   失败 → `INSUFFICIENT`；TIA `incomplete` / 升级 / `unresolved_changes` 非空 →
   `INSUFFICIENT`；`required_level=L3` 且 `combination_assurance != verified_by_L3` →
   `INSUFFICIENT`；其余 → `SATISFIED`。
+- 执行器错误的具体形态（第 1 条的可达实现）：被测命令**未能启动**——`go` 不可执行
+  （`ERROR:GATE_EXECUTOR_NOT_FOUND`）或构建进程创建失败（`ERROR:GATE_EXECUTOR_SPAWN_FAILED`，
+  退出码 127）→ `status=ERROR` + `decision_status=UNKNOWN`（ad-hoc 仍按第 2 条记
+  `UNVERIFIED`），`gate-evidence-lint.sh --require-formal` 判 `REJECT:execution_error`。
+  不得把它记成 `FAIL/INSUFFICIENT`：那会把环境问题伪装成代码问题。
 - `assurance` 描述「该等级要求的验证轴是否被实际执行」，失败本身由 `status` +
   `decision_status` 承载（不用 `assurance` 表达 PASS/FAIL，否则 schema 无法与 level
   自洽）。
 - `combination_assurance` 默认 `not_verified`；只有真跑全量（L3）才置
   `verified_by_L3`（L2 落地后才可能出现 `verified_by_L2`）。局部证据不能相加推导
   跨模块组合正确性。
+- 观测 token 必须与**实际执行**一致：`GATE_CMD` 打印该 level 真实执行的命令
+  （`changed`/L1 是 `go build ./...` + 闭包包定向用例 + 全包编译冒烟，不是
+  `FULL_GATE_CMD`）；`GATE_PACKAGE_SCOPE`（`module` / `closure` / `none`）+
+  `GATE_PACKAGE_LIST`（`module` 记 `./...`）描述真实范围，`GATE_PACKAGES` 只作为
+  闭包包计数（`all` 档不枚举包，保持 `0`）。口径不一致会让分诊读错范围。
 
 ## 3. TIA 三态与升级
 
@@ -138,7 +148,9 @@ L1；`decision.non_go_impacts[]` 逐路径列出并带 `covered` 状态。
 - 强制路径：`scripts/verify-request.sh` → `verification-decision-v1` →
   `gate.sh --decision FILE` → Execution Evidence。
 - `gate.sh` 校验：文件可读且 JSON 合法、`schema_version` 正确、未过期、`commit` 与
-  HEAD 一致、`scope`/`required_level` 合法、`selector_revision=tia-v1`、
+  HEAD 一致、`scope`/`required_level` 合法、**`scope` 与本次请求（`--scope`）一致**
+  （不一致 → `ERROR:GATE_DECISION_SCOPE_MISMATCH`，不得跨档接受而跳过
+  `changed_files_hash`）、`selector_revision=tia-v1`、
   `runner_revision` 与执行器一致、`decision_hash` 重算一致、`changed_files_hash` 与
   当前改动集一致。任一失败 → `ERROR:GATE_DECISION_*` + exit 2，**不执行、不取锁、
   不写证据**。
