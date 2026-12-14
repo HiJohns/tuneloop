@@ -1,9 +1,34 @@
-## Accepted Plan (Rev 2)
+## Accepted Plan (Rev 3)
 
 Issue: #3233 — [Sub-task of #3231] 跨商户身份禁止：写侧唯一谓词、读侧 tenant 过滤、只读巡检
 Checks-Index: v1
 
 Tags: code:go
+
+> **Rev 3 变更摘要（plan_gap 补计划，#3233 comment #7）**：Rev 2 的 S2（读侧 `tenant_id` 作用域）缺了
+> **`resolveOperatorSiteMemberships` 的调用方接线**：`AssessmentHandler.SubmitAssessment` 传的是
+> `h.db`（无请求上下文），S2 生效后该调用点依 D3 fail-closed 得到空集，评估/定损主分支不再写操作者网点。
+> Rev 3 的新增项（**不改任何语义判定**，只补接线与证据）：
+>
+> 1. **W7 接线点（生产侧）**：`backend/handlers/assessment.go:132` 改为
+>    `resolveOperatorSiteID(h.db.WithContext(c.Request.Context()), …)`，同分支的
+>    `resolveSiteIDByOrg` 复用同一带 ctx 的句柄（§2 D3「调用方接线」）。
+> 2. **D3 补 `dbContext(db)` 定义**：Rev 2 引用了 `dbContext(db)` 但未定义；Rev 3 明确契约
+>    （`db.Statement.Context` → 无则 `context.Background()`；不得据空上下文猜身份）。
+> 3. **§3 新增 F4/F5**（`TestResolveOperatorSiteID`、`TestSubmitAssessment2532_*`）：不是放宽语义，
+>    而是既有用例以裸 `*gorm.DB` 直调 S2 辅助函数，必须注入**租户上下文**；断言值全部不变。
+> 4. **新增证据行 R11**（10 → 11 行）：`assessment.go` 是 S2 的真实生产调用方，子任务审计只跑定向
+>    用例、不会顺带验证它，因此「主分支仍写操作者网点 / 回落分支仍走 order 站点」必须有独立可判定产物。
+> 5. **Files 新增** `backend/handlers/assessment.go`、`backend/handlers/repair_site_1889_test.go`、
+>    `backend/handlers/assessment_2532_test.go`、`docs/evidence/3233/R11-read-callers.txt`。
+> 6. **§1 新增事实 17**：S2 生产调用方全量清点（20 处调用点，只有 `assessment.go` 缺 ctx）。
+>
+> §0 / D1 / D2 / D4 / D5 / D6 / D7 / D8 与 §4 的口径不变；R1–R10 的 token 与期望值不变。
+>
+> **实现基线说明（Rev 3 只读核对）**：`git ls-remote origin | grep 3233` 为空、comment #7 引用的
+> `492fa0486` / `a4f5d29a4` 在本仓库不可达、`docs/evidence/3233/` 不存在。`/work` 起点先
+> `git cat-file -e <sha>` 自证；分支若已丢失，按本计划从 `origin/develop` 全量实现（本计划自包含，
+> 不依赖历史分支内容），**不得**把「分支已存在」当作前提。
 
 > **Rev 2 变更摘要（plan_gap 补计划，#3233 comment #3）**：Rev 1 把写入身份三表的 HTTP 授予入口记为「5 条」，
 > 漏了 `POST /api/merchant/sites`（`CreateSite` 的 `manager_id` 绑定，`backend/handlers/site.go:626-636`，
@@ -13,10 +38,10 @@ Tags: code:go
 > `issue-3233` 分支 `1ee88b46e` 落地）由 `/work` 按本计划继续补 W6 并**重生成 R1–R10 全部产物**。
 
 > selector（唯一权威）：
-> `bash ~/.config/opencode/scripts/select-checks.sh --tags "code:go" --files "backend/handlers/cross_merchant_identity.go,backend/handlers/site_member_common.go,backend/handlers/merchant_member.go,backend/handlers/staff_invite.go,backend/handlers/technician_profile.go,backend/handlers/confirmation_session.go,backend/handlers/site.go,backend/handlers/role.go,backend/handlers/repair.go,backend/handlers/user_staff.go,backend/handlers/cross_merchant_identity_3233_test.go,backend/handlers/cross_merchant_site_create_3233_test.go,backend/handlers/membership_tenant_scope_3233_test.go,scripts/check-cross-merchant-identities.sh,scripts/verify-3233.sh,docs/evidence/3233/plan.md" --list`
-> → `light-heavy` / `verification-matrix` / `plan-completeness` / `enum-validation` / `import-removal`（cap 后保留 5 个，baseline 三项齐全）。
-> `WARN:CHECK_CAP` 丢弃的模块按「未选中即不读」处理；本单用内联最小步骤代替：可达性由 R2–R7 + R10 的真实路由（`POST /api/sites/:id/members` 等 7 条授予入口 + 3 个读函数）覆盖；静默吞错见 §2 D1（查询失败必须 500，禁止放行）与 Out of Scope；核心文档一致性见 §2 D5（本单不改 `docs/` 下的核心文档）。
-> 本轮只读：`gh` / `git` / `grep` / `sed` / `awk` / `wc` / `ls` / 代码阅读 / 预生产只读 SQL 聚合查询 / `scripts/api-endpoint-check.sh --check`。**未运行** `go build` / `go test` / `make` / 全量 pre-ready，**未创建** worktree。
+> `bash ~/.config/opencode/scripts/select-checks.sh --tags "code:go" --files "backend/handlers/cross_merchant_identity.go,backend/handlers/site_member_common.go,backend/handlers/merchant_member.go,backend/handlers/staff_invite.go,backend/handlers/technician_profile.go,backend/handlers/confirmation_session.go,backend/handlers/site.go,backend/handlers/assessment.go,backend/handlers/role.go,backend/handlers/repair.go,backend/handlers/user_staff.go,backend/handlers/cross_merchant_identity_3233_test.go,backend/handlers/cross_merchant_site_create_3233_test.go,backend/handlers/membership_tenant_scope_3233_test.go,backend/handlers/repair_site_1889_test.go,backend/handlers/assessment_2532_test.go,scripts/check-cross-merchant-identities.sh,scripts/verify-3233.sh,docs/evidence/3233/plan.md" --list`
+> → `light-heavy` / `verification-matrix` / `plan-completeness` / `enum-validation` / `import-removal`（cap 后保留 5 个，baseline 三项齐全；Rev 3 复跑同一选择器，结果不变）。
+> `WARN:CHECK_CAP` 丢弃的模块按「未选中即不读」处理；本单用内联最小步骤代替：可达性由 R2–R7 + R10 + R11 的真实路由（`POST /api/sites/:id/members` 等 7 条授予入口 + 3 个读函数 + 1 个读侧调用方）覆盖；静默吞错见 §2 D1（查询失败必须 500，禁止放行）与 Out of Scope；核心文档一致性见 §2 D5（本单不改 `docs/` 下的核心文档）。
+> 本轮只读：`gh` / `git` / `grep` / `sed` / `awk` / `wc` / `ls` / 代码阅读 / 预生产只读 SQL 聚合查询 / `scripts/api-endpoint-check.sh --check` / `scripts/select-checks.sh`。**未运行** `go build` / `go test` / `make` / 全量 pre-ready，**未创建** worktree。
 
 ---
 
@@ -41,7 +66,7 @@ Tags: code:go
 
 ---
 
-## 1. 现状核对（只读，baseline `origin/main` = `e45753bd2`，工作树 `363557e76`，Rev 2 复跑 `origin/develop` = `1b8f52316`；本单相关文件在三者间无差异）
+## 1. 现状核对（只读，baseline `origin/main` = `e45753bd2`，Rev 2 复跑 `origin/develop` = `1b8f52316`；Rev 3 复跑 `origin/develop` = `e9ba037f1`，本单相关文件在 `HEAD` 与 `origin/develop` 之间无差异：`git diff --stat HEAD origin/develop -- backend/handlers/{assessment,repair,warehouse,role,user_staff,site}.go backend/handlers/{repair_site_1889,assessment_2532}_test.go` 为空）
 
 | # | 事实 | 依据 |
 |---|---|---|
@@ -61,6 +86,7 @@ Tags: code:go
 | 14 | **建网点时的负责人绑定是第 6 条跨商户授予面**：`POST /api/merchant/sites`（`CreateSite`）只把 `manager_id` 做 UUID 解析（`site.go:360-371`），**不校验**该账号是否已属于其它商户；用户已存在时跳过本地 `users` 创建（`site.go:524-545`，不改归属），随后 `site.go:626-636` 直接 `db.Create(&models.SiteMember{... TenantID: anchorOrgID, Role: "manager"})` → 目标账号在第二个商户拿到 active `site_members` 行；IAM 侧同时以该账号为 `AdminInfo` 建网点组织并 `AssignRoleTemplate site_admin`（`site.go:405` 之后的 `AdminInfo` 分支）。绑定失败只 `log.Printf`（`site.go:635`，不返回错误） | `backend/handlers/site.go:236`（`CreateSite`）、`:331`（`anchorOrgID = merchant.OrgID`，即目标商户 org）、`:360-371`（`manager_id` 解析）、`:377-395`（`adminInfo` 解析）、`:405`（`CreateOrganizationWithToken`）、`:626-636`（`site_members` 写入，`:634` 为 `db.Create`）；路由 `backend/main.go:508`（`ExplicitTenantScope` + `RequireSysPerm(SysPermOrganizationCreate)`） |
 | 15 | 该入口的拒绝必须**早于** `CreateOrganizationWithToken`：IAM 组织先建后被拒会留下孤儿组织（现有补偿只在本地 `sites` 落库失败时触发，`compensateSiteOrg2649`，`site.go:608`） | `backend/handlers/site.go:405`（IAM 调用）早于 `:626`（成员写入）；`compensateSiteOrg2649` 仅覆盖 `db.Create(&site)` 失败分支 |
 | 16 | 相邻写入点复核（一次性判定，避免下一轮再扫）：`user_staff.go:576-604`（`POST /api/users`）只对**本次新建**账号落身份行（事实 3）；`iam_proxy.go:1362-1373`（镜像）与 `account_merge.go:505-620` / `account_merge_replay.go:85-87`（合并）由 D5 显式排除；`backend/tools/merge_duplicate_accounts/main.go:272` 是运维一次性工具（非 HTTP）；`user_staff.go:1217-1246`（`performSiteTransfer` 换网点）以 `tenant_id = 操作者 tenant` 建/移行，要求用户已在同一 tenant，不产生**新商户**身份；`site.go:980` / `site_member.go:321/488/498` / `merchant_member.go:254/679/759/1064` / `role_manage.go:238` / `transit_site_admin.go:370-380` 均为读/更新/角色变更 | 逐点代码阅读（`grep -rn "db.Create(&models\.\|Table(\"site_members\")" backend/handlers --include=*.go` 后人工归类）；`user_staff.go:1088`（`performSiteTransfer` 签名带 `tenantID`） |
+| 17 | **S2 生产调用方全量清点（Rev 3）**：`resolveOperatorSiteMemberships` 共 **20** 处调用点（`grep -rn` 21 行含定义行 `repair.go:620`），**只有 `assessment.go:132` 的 `resolveOperatorSiteID(h.db, …)` 拿不到请求上下文**。其余调用方的 `db` 都来自 `database.GetDB().WithContext(ctx)`（`repair.go` 6 个 handler 共 8 处、`repair_request.go` 7 个 handler 共 7 处、`quote.go:47/119`、`repair_service.go:909`、`repair_service_admin_2129.go:24`、`api.go:419/688`），或被这些带 ctx 的 `db` 派生（`instrument.go:569→582`、`:1246/1274→1250/1292`、`:1320` 的 `db.Begin()→tx`、`api.go:413 applyInstrumentListScope`、`repair_request.go:246/436 → canViewRepairRequest(ctx, db, …)`、`repair_service.go:857 siteAdminMerchantTenants`）。`warehouse.go:735/911` 的 `db` 也是 `:514+:40` / `:869+:36` 的 `WithContext(ctx)` | `grep -rn "resolveOperatorSiteMemberships(" backend --include=*.go` 逐处 `awk` 定位所在函数与 `db :=` 行；`assessment.go:132` 直用 `h.db`（`NewAssessmentHandler(database.GetDB())`，无 ctx） |
 
 ---
 
@@ -134,6 +160,13 @@ func rejectCrossMerchantIdentity(c *gin.Context, db *gorm.DB, merchantOrgID, use
 // 平台级角色（system_admin / platform_staff）沿用既有「无租户过滤」语义；
 // 其余角色一律按 JWT tid（= 商户 org）限定；tid 为空时 fail-closed（返回空集，不是全量）。
 func membershipScopeTenant(ctx context.Context) (tenantID string, platformWide bool)
+
+// dbContext（Rev 3 补定义）返回该 GORM 句柄携带的请求上下文：
+//   - db == nil 或 db.Statement == nil → context.Background()
+//   - db.Statement.Context == nil      → context.Background()
+//   - 否则返回 db.Statement.Context
+// 只做「取上下文」，不得据空上下文推断身份（空 tid 一律走 D3 fail-closed）。
+func dbContext(db *gorm.DB) context.Context
 ```
 
 接线（三处，语义一致）：
@@ -143,6 +176,17 @@ func membershipScopeTenant(ctx context.Context) (tenantID string, platformWide b
 | S1 | `GetMyRoles`（`role.go`） | `members` 与 `sites` 两个查询都加 `JOIN sites s`（`sites` 已有）+ `COALESCE(s.tenant_id, sm.tenant_id) = ?`；作用域内无租户 → `roles` 只保留 JWT fn 角色、`sites` 返回空数组（保持 200 响应结构与 #1884 兼容） |
 | S2 | `resolveOperatorSiteMemberships`（`repair.go`） | 追加 `site_id IN (SELECT id FROM sites WHERE tenant_id = ?)`；`tid` 为空 → 返回 `nil`（与「无成员关系」同构）；`site_members` 行的 `Roles` 解析路径不变 |
 | S3 | `loadStaffMerchantMembership`（`user_staff.go`） | `merchant_members` 查询加 `tenant_id = ?`（平台级角色不加）；`HasAny` 取**过滤后**的行集；查询错误保持上抛（既有 `fmt.Errorf` 语义不变） |
+
+**调用方接线（Rev 3 新增，S2 的必需前置 W7）**：S2 从 `dbContext(db)` 取 tid，因此**凡是持有请求
+上下文却传裸 `*gorm.DB` 的调用方都必须补 ctx**。Rev 3 已按 §1 事实 17 全量清点，只有一处：
+
+| # | 调用方 | 改法 |
+|---|---|---|
+| W7 | `AssessmentHandler.SubmitAssessment`（`backend/handlers/assessment.go:132`，路由 `POST /api/orders/:id/assessment`） | 在 `if req.HasDamage {` 分支内先取一次带 ctx 的句柄：`opDB := h.db.WithContext(c.Request.Context())`，随后 `resolveOperatorSiteID(opDB, middleware.GetUserID(c.Request.Context()))` 与同分支回落的 `resolveSiteIDByOrg(opDB, order.OrgID)` 都用 `opDB`。**不**改 handler 其余查询（`h.db.Table("orders")…` 等）以免扩大 diff；也不改 `resolveOperatorSiteID` 签名 |
+
+同一请求内的行为对照（必须一致，由 R11 断言）：`InspectReturn`（`warehouse.go:735`）与 `AssessDamage`
+（`warehouse.go:911`）已经是带 ctx 的 `db`，三者「操作者网点优先 → 回落 order 站点 → 都解析不到则 WARN」
+语义必须一致；W7 只是把 `SubmitAssessment` 拉回同一口径，**不新增任何跨商户放行**。
 
 平台级豁免只覆盖 `BusinessRoleSystemAdmin` / `BusinessRolePlatformStaff`（`middleware.GetBusinessRole`），
 与 `GetVisibleOrgIDs` 的「平台可见」口径同源，不新增第二套判定。
@@ -180,6 +224,17 @@ func membershipScopeTenant(ctx context.Context) (tenantID string, platformWide b
 - 复用既有夹具：`testfixtures.SetupTestDB` / `NewTenantIDs` / `SeedTenantFK`、`testutil.MakeSiteMember` /
   `MakeMerchantAdmin`（如缺失则在测试文件内用 `middleware.ContextKey*` 注入，与 `business_role_2681_test.go` 同法）。
 - 不 mock 被测 handler；路由镜像生产注册（`backend/main.go` 的同一路径）。
+- **R11（Rev 3）：既有用例的调用方 ctx 注入**（不改断言值，见 §3 F4/F5）：
+  - `repair_site_1889_test.go:113` `TestResolveOperatorSiteID` 的三次直调改为
+    `db.WithContext(tenantCtx1889(f.tenantID))`；`tenantCtx1889` 用
+    `context.WithValue(context.Background(), middleware.ContextKeyTenantID, tenantID)` 构造
+    ——**只**注入 middleware 键，**不**调用 `database.SetTenantID`，让断言验证的是 S2 的显式
+    `site_id IN (SELECT id FROM sites WHERE tenant_id = ?)`，而不是 GORM 的 `addTenantScope` 自动作用域
+    （否则负例（跨商户行）会被自动作用域提前过滤，证据变成「自动作用域通过」而非「S2 通过」）。
+  - `assessment_2532_test.go:154`（fallback 用例的 `require.Nil(operatorSite)`）与 `:206`（primary 用例的
+    `require.NotNil(operatorSite)`）同样走该 ctx；`:154` 的目的是**非空洞化**（否则 fail-closed 会无理由地
+    满足「operator 解析为 nil」），`:206` 是真正的红→绿。
+  - 这两条用例只断言「辅助函数在给定 tenant 下能解析出本商户网点 / 无成员返回 nil」，不新增跨商户放行。
 
 ### D7 证据 runner
 
@@ -188,7 +243,12 @@ func membershipScopeTenant(ctx context.Context) (tenantID string, platformWide b
 不跑全量套件，见 #2651）。token 唯一源 = 本计划 `## Evidence Contract`；`/work` 用
 `bash scripts/contract-tokens.sh --plan docs/evidence/3233/plan.md --checklist` 反查，不手抄。
 Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
-产物 `docs/evidence/3233/R10-site-create.txt`），并**重生成 R1–R10 全部产物**（行数 9 → 10）。
+产物 `docs/evidence/3233/R10-site-create.txt`）。
+**Rev 3 追加子命令 `r11`**：
+`SELECTOR='^(TestResolveOperatorSiteID|TestInspectReturn_Damaged_SetsCurrentSiteID|TestAssessDamage_SetsCurrentSiteID|TestSubmitAssessment_Damaged_SetsCurrentSiteID|TestSubmitAssessment2532_.*)$'`，
+产物 `docs/evidence/3233/R11-read-callers.txt`；脚本按 `go test` 退出码计算 `XC_SITE_SCOPE_CALLERS`
+（`0 → 1`，非 0 → `0`，**不得写死**），并透传既有用例打印的 `RED_CONFIRMED` / `PRIMARY_EQUALS_OPERATOR_SITE`
+token。Rev 3 需**重生成 R1–R11 全部产物**（行数 10 → 11）。
 
 ---
 
@@ -217,6 +277,19 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 > 若 `/work` 实施后发现上述任一用例变红，说明守卫放了过宽/过窄：**不得**删改这些断言，先报告
 > `fixture_mismatch` / `plan_stale` 由 Architect 修订。
 
+**Rev 3 补充：S2 的既有用例接线（F4/F5，不是语义放宽）**：S2 依 D3 从 `dbContext(db)` 取 tid，
+而下面两条用例以裸 `*gorm.DB` 直调辅助函数（无 ctx → 空 tid → fail-closed）。**断言的期望值一个都不改**，
+只把调用改为带租户 ctx 的句柄：
+
+| # | 文件:行 | 现状 | Rev 3 改法 | 断言是否变化 |
+|---|---|---|---|---|
+| F4 | `backend/handlers/repair_site_1889_test.go:117/121/129`（`TestResolveOperatorSiteID`） | 三次 `resolveOperatorSiteID(db, …)` 直调裸句柄；S2 后恒为 `nil` → 第一条 `require.NotNil` 红 | 用 `ctx := context.WithValue(context.Background(), middleware.ContextKeyTenantID, f.tenantID)`，三次调用改 `db.WithContext(ctx)`（**只用 middleware 键**，见 D6/R11 的理由） | **不变**：成员 → `f.siteID`；unknown user → `nil`；无成员 → `nil` |
+| F5 | `backend/handlers/assessment_2532_test.go:154`（`TestSubmitAssessment2532_FallbackWritesSiteNotOrg`）与 `:206`（`TestSubmitAssessment2532_PrimaryBranchUnchanged`） | 同上（裸 `db` 直调 `resolveOperatorSiteID`）；`:206` 的 `require.NotNil` 红，`:154` 恒真（空洞） | 同上（`:154` 注入 `f.tenantID`；`:206` 注入 `f.tenantID`），并新增注释说明「ctx 缺失会让该断言空洞化」 | **不变**：`:206` 操作者网点存在且被写入；`:154` 无成员 → 走 order 站点回落 |
+
+> F4/F5 的正确性由 R11 承担（`XC_SITE_SCOPE_CALLERS=1` + 既有用例打印的 `RED_CONFIRMED=1` /
+> `PRIMARY_EQUALS_OPERATOR_SITE=1`）。若 `/work` 发现除这两条外还有用例因 S2 fail-closed 变红，
+> **不得**用「放宽 D3（空 tid → 全量）」修复，先报告 `fixture_mismatch` + 该用例清单。
+
 ---
 
 ## 4. 影响面
@@ -230,6 +303,7 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 | 会话确认授予（`site_manager` / `site_staff` / `merchant_admin`） | 直接落行 / 直接 bind OWNER | 409 + 40904 | R6 |
 | **建网点 + 负责人绑定（跨商户账号）** | **静默写入第二个商户的 `site_members`（`manager`）+ 以该账号为 `AdminInfo` 建 IAM 网点组织并授 `site_admin`** | **409 + 40904；`sites` / `site_members` / IAM 组织零写入；同商户负责人仍 201** | **R10** |
 | `/site-members/me` | 返回跨商户 `sites` 与跨商户角色 | 只返回本商户；平台级角色不变 | R7 |
+| **`POST /api/orders/:id/assessment`（评估落 `current_site_id`）** | **直用 `h.db`（无请求上下文），S2 上线后按 D3 解析不到操作者网点 → 恒走 order 站点回落** | **与 `InspectReturn` / `AssessDamage` 同口径：操作者网点优先，回落 order 站点**（W7 接线；行为只回归到「本商户内」） | **R11** |
 | `resolveOperatorSiteMemberships`（维修域门禁） | 跨商户 `site_members` 行参与 `hasSiteRole` | 只含本商户网点 | R7 |
 | `loadStaffMerchantMembership`（PC 员工详情） | 可能显示他商户的商户归属 | 只显示本商户 | R7 |
 | IAM → 本地镜像（`iam_proxy.SyncUsers`）、账号合并、批量导入 | — | **不变**（镜像路径不拦，见 D5/Out of Scope） | 负例由 R7 的平台豁免行守护 |
@@ -250,6 +324,7 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 | R8 只读巡检脚本（跨商户账号清单可复现、零写库） | `scripts/check-cross-merchant-identities.sh` | `bash scripts/verify-3233.sh r8` | 合成 fixture（2 账号 / 3 行 / 2 商户） | linux（脚本 + fixture，不触库） | `XC_SCAN_ACCOUNTS=2`、`XC_SCAN_ROWS=3`、`XC_SCAN_MERCHANTS=2`、`XC_SCAN_READONLY=1`、`XC_SCAN_DB_WRITES=0`、`XC_SCAN_EXIT=0` | `docs/evidence/3233/R8-inspection-report.txt` |
 | R9 构建与编译冒烟 | `backend/handlers/cross_merchant_identity.go`、`backend/handlers/staff_invite.go`、`backend/handlers/confirmation_session.go`、`backend/handlers/site.go` | `bash scripts/verify-3233.sh r9` | 仓库 HEAD 干净树 | linux（`cd backend`） | `R9_BUILD_EXIT=0`、`R9_COMPILE_SMOKE_EXIT=0` | `docs/evidence/3233/R9-build-smoke.txt` |
 | R10 建网点负责人绑定跨商户 → 409（且同商户仍 201） | `backend/handlers/site.go`、`backend/handlers/cross_merchant_site_create_3233_test.go` | `bash scripts/verify-3233.sh r10` | `POST /api/merchant/sites` 两次：`manager_id` 指向在商户 B 有 active 身份的账号（拒绝面）；`manager_id` 指向本商户成员（正例对照） | linux（真实 handler + 真实库 + IAM stub 计数） | `XC_SITE_CREATE_STATUS=409`、`XC_SITE_CREATE_CODE=40904`、`XC_SITE_CREATE_SITES=0`、`XC_SITE_CREATE_MEMBERS=0`、`XC_SITE_CREATE_ORGS=0`、`XC_SITE_CREATE_AUDIT=1`、`XC_SITE_CREATE_OK_STATUS=201`、`XC_SITE_CREATE_OK_MEMBERS=1`、`XC_SITE_CREATE_OK_ORGS=1` | `docs/evidence/3233/R10-site-create.txt` |
+| R11 读侧调用方接线（评估主分支仍写操作者网点 / 回落分支仍走 order 站点） | `backend/handlers/assessment.go`、`backend/handlers/repair_site_1889_test.go`、`backend/handlers/assessment_2532_test.go` | `bash scripts/verify-3233.sh r11` | 既有五个用例的定向运行：`TestResolveOperatorSiteID`（带本商户 ctx）、`TestInspectReturn_Damaged_SetsCurrentSiteID`、`TestAssessDamage_SetsCurrentSiteID`、`TestSubmitAssessment_Damaged_SetsCurrentSiteID`、`TestSubmitAssessment2532_*` | linux（真实 handler + 真实库） | `XC_SITE_SCOPE_CALLERS=1`、`RED_CONFIRMED=1`、`PRIMARY_EQUALS_OPERATOR_SITE=1` | `docs/evidence/3233/R11-read-callers.txt` |
 
 ## G0 Golden Acceptance
 
@@ -265,15 +340,20 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 | R8 | fixture CSV：`3332ac1f…`（2 商户 3 行）、`aaaa…`（单商户 1 行，不计入跨商户账号） | `bash scripts/check-cross-merchant-identities.sh --fixture <csv>` | `docs/evidence/3233/R8-inspection-report.txt` |
 | R9 | 干净树（`dirty=false`）、fix commit 锚定 | `cd backend && go build ./...` + `go test ./... -run '^$'`（编译冒烟） | `docs/evidence/3233/R9-build-smoke.txt` |
 | R10 | 商户 A（`org_id=mA`，操作者 JWT tenant/org）；商户 B（`org_id=mB`）内已有用户 U 的 active `merchant_members` + `site_members`；拒绝面请求 `{"name":"…","manager_id":U}`；正例对照请求 `{"name":"…","manager_id":U2}`（U2 仅属商户 A） | `POST /api/merchant/sites`（`backend/main.go:508`；`backend/handlers/site.go:236` → `CreateSite`） | `docs/evidence/3233/R10-site-create.txt` |
+| R11 | 既有夹具：`newFixture1889` / `newFixture2532`（`sites.tenant_id = tenantID`、操作者 `site_members.tenant_id = tenantID`）；ctx 用 `context.WithValue(context.Background(), middleware.ContextKeyTenantID, tenantID)`（只注 middleware 键）；一条**无成员**上下文（fallback 面）与一条**本商户成员**上下文（primary 面） | `AssessmentHandler.SubmitAssessment`（`backend/handlers/assessment.go:94`，路由 `POST /api/orders/:id/assessment`）+ `WarehouseHandler.InspectReturn` / `AssessDamage` 同一读侧谓词 | `docs/evidence/3233/R11-read-callers.txt` |
 
 ### Assertions
 
 - provenance：每个 artifact 首行严格匹配 `# build=1.0.<fix 短码> # commit=<fix sha> # dirty=false`（`verify_lib_provenance` 产出）。
 - 末行：每个 artifact 以 `RESULT: PASS` 结尾（`verify_lib_finish` 对账通过；对账失败必须落 `RESULT: FAIL` 并 exit 1）。
-- 行数：`docs/evidence/3233/R*.txt` 恰为 **10** 个；`evidence.json.rows` 恰为 **10** 条，`id` 集合 = `{R1..R10}`，逐条 `pass=true`、`exit=0`、`negative_result` 非空。
-- 取值：R1–R8 与 R10 的 token 必须**逐字等于**上表期望值；`*_ROWS_ADDED` / `*_BINDS` / `*_CROSS` / `XC_SITE_CREATE_*` 必须由测试**显式计算**（前后计数差、stub 计数器），不得写死 0。
+- 行数：`docs/evidence/3233/R*.txt` 恰为 **11** 个；`evidence.json.rows` 恰为 **11** 条，`id` 集合 = `{R1..R11}`，逐条 `pass=true`、`exit=0`、`negative_result` 非空。
+- 取值：R1–R8、R10、R11 的 token 必须**逐字等于**上表期望值；`*_ROWS_ADDED` / `*_BINDS` / `*_CROSS` / `XC_SITE_CREATE_*` / `XC_SITE_SCOPE_CALLERS` 必须由测试或 runner **显式计算**（前后计数差、stub 计数器、`go test` 退出码），不得写死 0/1。
 - 负例（必须出现在 artifact 中）：`XC_SAME_MERCHANT_HITS=0`、`XC_INACTIVE_HITS=0`、`XC_SITE_ROWS_ADDED=0`、`XC_SITE_IAM_BINDS=0`、`XC_MM_ROWS_ADDED=0`、`XC_MM_IAM_BINDS=0`、`XC_INVITE_ROWS_ADDED=0`、`XC_INVITE_IAM_BINDS=0`、`XC_CALLBACK_BINDS=0`、`XC_TECH_ROWS_ADDED=0`、`XC_CONFIRM_SITE_ROWS=0`、`XC_CONFIRM_MM_ROWS=0`、`XC_CONFIRM_IAM_BINDS=0`、`XC_SITE_CREATE_SITES=0`、`XC_SITE_CREATE_MEMBERS=0`、`XC_SITE_CREATE_ORGS=0`、`SCOPE_MYROLES_CROSS_ROLES=0`、`SCOPE_OPERATOR_CROSS=0`、`SCOPE_EMPTY_TENANT_SITES=0`、`XC_SCAN_DB_WRITES=0`。
 - 反向证据（旧行为必须不再发生）：`XC_SITE_ROWS_ADDED=0`（旧实现为 1）、`XC_MM_ROWS_ADDED=0`（旧实现为 1）、`XC_INVITE_ROWS_ADDED=0`（旧实现 ≥1）、`SCOPE_MYROLES_SITES=1`（旧实现为 2）、`XC_SITE_CREATE_MEMBERS=0` / `XC_SITE_CREATE_SITES=0` / `XC_SITE_CREATE_ORGS=0`（旧实现分别为 1 / 1 / 1）。
+- R11 的**接线**反向证据（Rev 3）：`XC_SITE_SCOPE_CALLERS=1` 必须与 `PRIMARY_EQUALS_OPERATOR_SITE=1` **同时**成立——
+  只把 ctx 补上而漏 `assessment.go` 接线时，`TestSubmitAssessment2532_PrimaryBranchUnchanged` 在
+  `require.NotNil(operatorSite)` 处失败 → runner 按 `go test` 非 0 退出计算失败取值，且
+  `PRIMARY_EQUALS_OPERATOR_SITE` 缺失（`MISS:`）。R11 不得以「P5 gate 已跑过」替代（子任务审计只跑定向用例）。
 - 正例对照不得被当作放宽：R10 必须同时断言 `XC_SITE_CREATE_OK_STATUS=201`、`XC_SITE_CREATE_OK_MEMBERS=1`、`XC_SITE_CREATE_OK_ORGS=1`（同商户负责人仍能建网点并绑定），否则守卫可能「全拦」而假绿。
 - 平台豁免不得被当作放宽：R7 必须同时断言 `SCOPE_PLATFORM_SITES=2`（平台级仍可见）**与** `SCOPE_EMPTY_TENANT_SITES=0`（空 tid fail-closed）。
 - 语义 rubric（无渲染语义，仅为接口返回集合/状态码断言）：可接受 = 状态码与 token 精确匹配；拒绝 = 「409 但 IAM 调用非 0」（半成品）、「200 且行数 +1」（旧行为）。
@@ -282,7 +362,7 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 
 | 行 ID | evidence_type | 说明 |
 |-------|---------------|------|
-| R1 / R2 / R3 / R4 / R5 / R6 / R7 / R10 | harness | 真实 handler + 真实测试库；IAM 仅用 stub 替代外部系统，并计数其调用次数 |
+| R1 / R2 / R3 / R4 / R5 / R6 / R7 / R10 / R11 | harness | 真实 handler + 真实测试库；IAM 仅用 stub 替代外部系统，并计数其调用次数。R11 只跑既有用例（handler 面 + 辅助函数面），不断言渲染语义 |
 | R8 | static | 脚本 + fixture 的确定性输出（含 `READONLY=1` / `DB_WRITES=0`），不冒充数据库证据 |
 | R9 | static | 构建/编译冒烟退出码（无渲染语义） |
 
@@ -300,7 +380,7 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 | 商户 org 与平台 tenant 的区别 | `merchants` / `sites` 实表 | 预生产：两商户共享 `tenant_id=3cfa99da…`，各自 `org_id` 不同（§1 事实 11） |
 | 存量跨商户账号 | 预生产只读聚合 | 1 个（§1 事实 10）；只登记，不清理 |
 | 端点注册 | `backend/main.go` | `bash scripts/api-endpoint-check.sh --check` → `OK=7 UNKNOWN=0 TOTAL=7`（含 `POST /api/merchant/sites`）；本单不新增路由 |
-| 基线 | `git rev-parse HEAD` = `363557e76…`；`origin/main` = `e45753bd2…`；`origin/develop` = `1b8f52316…`；实现分支 `origin/issue-3233` = `1ee88b46e`（W1–W5 已落地，**未含 W6**） | 本单涉及的 10 个既有 Go 文件与 2 个脚本在 `HEAD`/`origin/develop` 之间无差异；`git diff --stat origin/develop...origin/issue-3233` 只含本单文件 |
+| 基线 | `origin/main` = `e45753bd2…`（Rev 2 基线）；`origin/develop` = `e9ba037f1…`（Rev 3 复核）；Rev 2 引用过的 `origin/issue-3233` = `1ee88b46e` 与 comment #7 的 `492fa0486` / `a4f5d29a4` 在 Rev 3 时**不在 `origin`**（`git ls-remote origin` 无 3233 分支，本仓库不可达这两个对象） | 本单涉及的既有 Go 文件与 2 个脚本在 `HEAD` 与 `origin/develop` 之间无差异（`git diff --stat HEAD origin/develop -- <本单文件>` 为空）；`docs/evidence/3233/` 不存在，故 R1–R11 必须全量重生成 |
 
 **差异核对与损坏输入拒绝**
 
@@ -313,14 +393,18 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 
 **工具预检**
 
-- 本轮只读命令：`gh issue view`、`git log/diff/rev-parse`、`grep`、`sed`、`awk`、`wc`、
+- 本轮只读命令：`gh issue view`、`git log/diff/rev-parse/ls-remote/cat-file`、`grep`、`sed`、`awk`、`wc`、
   `bash scripts/api-endpoint-check.sh --check`、`bash ~/.config/opencode/scripts/select-checks.sh`、
   预生产 `psql -c 'SELECT …'`（只读聚合计数，无写）。
 - `/work` 的重命令（`go build` / `go test`）一律经 `~/.config/opencode/scripts/heavy-run.sh`（host 锁只覆盖单条命令）。
-- `scripts/verify-3233.sh` 的**对账收敛**：`verify_lib_finish` 校验收合同**全部**产物；首轮 r1..r10 会因其余产物尚不存在而落 `RESULT: FAIL`，按 r1..r10 **复跑一轮**使全部产物为 `RESULT: PASS`（第二轮即收敛）。
+- **P5 基线（Rev 3 提示）**：`pre-ready-check.sh` 默认 `BASELINE="$(git merge-base HEAD origin/main)"`；
+  #3340 把 handlers 测试库分片后，`TestResolveTestDBName_2288` 在**旧 merge-base** 基线上会假红
+  （`TUNELOOP_TEST_WORKER=1` → 期望 `tuneloop_test_w1`）。`/work` 应显式 `--baseline origin/develop`
+  （同 #3243 用法）；该条**不是**本单改动导致，也**不需要**新增矩阵行或翻转断言。
+- `scripts/verify-3233.sh` 的**对账收敛**：`verify_lib_finish` 校验收合同**全部**产物；首轮 r1..r11 会因其余产物尚不存在而落 `RESULT: FAIL`，按 r1..r11 **复跑一轮**使全部产物为 `RESULT: PASS`（第二轮即收敛）。
 - 测试库由环境提供（`POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_USER` / `POSTGRES_PASSWORD` / `TUNELOOP_TEST_DB`）；不可达即非 0 退出，**禁止 skip 判绿**。
 - 盲区：本单不验证前端交互（无前端改动）；IAM 侧真实行为由 stub 替代（本单只断言「零调用/有调用」，
-  不断言 IAM 内部语义）。
+  不断言 IAM 内部语义）；`assessment.go` 的 ctx 接线只由 R11 的五个既有用例覆盖，不新增跨商户放行面。
 
 ## Decision Lock
 
@@ -334,6 +418,8 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 | **D6** 平台级角色（`system_admin` / `platform_staff`）读侧不加 tenant 限定 | architect | 与 `GetVisibleOrgIDs` 的平台可见口径同源 | 若要求平台角色也限定 → 与既有「平台全用户可见」冲突，需 Owner 裁定 |
 | **D7** 翻转 #2405 的两条跨商户断言（F1/F2）、改注释（F3） | architect | 本单 D1/D2 的直接后果；断言由「2 行」改为「1 行 + 哨兵错误 + IAM 0 调用」，是**加强**（新增零写入与零 IAM 断言） | 若审计判定「同单改验收断言」→ 提供替代：R4 只断言新口径，F1/F2 标记 superseded（不推荐，会留下与实现相反的历史用例） |
 | **D8** `40904` 作为新错误码 | architect | `40900/40901/40902/40903/40910` 已占用，`40904` 未占用（可 grep 复核）；`bindmsg` 文案层未按码分支，无需同步 | 若与他人抢用 → 改 `40905` 并同批改 5 处映射与 R2–R6 期望值 |
+| **D9**（Rev 3）S2 的调用方接线 = **补 ctx**，不是 **放宽 fail-closed** | architect | 子单正文 ④「读侧补 `tenant_id` 过滤」要求「本商户结果」；D3 已锁定空 tid fail-closed。把空 ctx 当「全量/平台级」会让跨商户 `site_members` 重新进入 `hasSiteRole` 门禁，等于取消 S2 | 若改为「空 ctx → 全量」→ 本单 R7 的 `SCOPE_EMPTY_TENANT_SITES=0` / `SCOPE_OPERATOR_CROSS=0` 失效，须重出计划并说明为何放弃 fail-closed |
+| **D10**（Rev 3）`assessment.go` 只改**读侧句柄**（`h.db.WithContext`），不改 handler 的其他查询，也不改 `resolveOperatorSiteID` 签名 | architect | §1 事实 17（20 处调用点只有此处缺 ctx）+ D9；签名改动会波及 20 处调用点，超出本单范围 | 若审计要求统一「辅助函数显式收 ctx」→ 另立重构单（机械改动、无业务语义），本单不扩面 |
 
 ## Out of Scope
 
@@ -352,6 +438,10 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 - **`CreateSite` 负责人绑定失败的静默日志（既有缺陷，非本单引入）**：`site.go:635` 目前只
   `log.Printf` 而不返回错误（本地 `site_members` 写入失败时仍 201）。本单只新增「跨商户拒绝」前置守卫，
   不改变该写入路径的既有语义；如需改为显式失败，**另立单**（本单不扩面）。
+- **`resolveOperatorSiteID` / `resolveOperatorSiteMemberships` 的签名改成显式收 `ctx`（Rev 3，D10）**：
+  20 处调用点的机械重构，与本单语义无关；本单只补 `assessment.go` 那一个缺 ctx 的生产调用方。
+- **P5 基线上的 `TestResolveTestDBName_2288`**：属 #3340 测试库分片与旧 `merge-base` 基线的既有漂移，
+  与 S2 无关；本单不修、不翻断言，`/work` 用 `--baseline origin/develop` 规避。
 
 ## Dependencies
 
@@ -363,7 +453,7 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 ### Workload
 
 - Size: L
-- Basis: 9 个实现文件（1 新增谓词/作用域文件 + 6 条入口接线，其中 `site.go` 为本轮新增 + 2 个读侧文件）+ 3 个测试文件 + 2 个脚本 + 10 条证据行；无 migration、无新路由、无前端改动、无跨仓依赖
+- Basis: 12 个实现文件（1 新增谓词/作用域文件 + 6 条授予入口接线含 `site.go` + 3 个读侧文件（`role.go` / `repair.go` / `user_staff.go`）+ 1 个读侧调用方 `assessment.go` + `iam_callback.go` 错误映射）+ 6 个测试文件（Rev 3 新增 `repair_site_1889_test.go` / `assessment_2532_test.go` 的接线修正）+ 2 个脚本 + 11 条证据行；无 migration、无新路由、无前端改动、无跨仓依赖
 - Confidence: medium
 
 ## Artifact Provenance
@@ -380,6 +470,7 @@ Rev 2 追加子命令 `r10`（`SELECTOR='^TestCrossMerchant3233SiteCreate$'`，
 | docs/evidence/3233/R8-inspection-report.txt | `# build=1.0.<fix> # commit=<fix> # dirty=false` |
 | docs/evidence/3233/R9-build-smoke.txt | `# build=1.0.<fix> # commit=<fix> # dirty=false` |
 | docs/evidence/3233/R10-site-create.txt | `# build=1.0.<fix> # commit=<fix> # dirty=false` |
+| docs/evidence/3233/R11-read-callers.txt | `# build=1.0.<fix> # commit=<fix> # dirty=false` |
 
 evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 
@@ -397,6 +488,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 | R8 | `bash scripts/verify-3233.sh r8` | `docs/evidence/3233/R8-inspection-report.txt` | exit 0；首行 provenance；脚本 `--fixture` 模式输出 token 与末行 `RESULT: PASS` | `XC_SCAN_ACCOUNTS=2`、`XC_SCAN_ROWS=3`、`XC_SCAN_MERCHANTS=2`、`XC_SCAN_READONLY=1`、`XC_SCAN_DB_WRITES=0`、`XC_SCAN_EXIT=0` | 只扫 `site_members` → `XC_SCAN_ROWS` 变 2；把单商户账号计入 → `XC_SCAN_ACCOUNTS` 变 3；脚本含写语句 → `XC_SCAN_DB_WRITES` 变 1 | dev |
 | R9 | `bash scripts/verify-3233.sh r9` | `docs/evidence/3233/R9-build-smoke.txt` | exit 0；首行 provenance；`cd backend` 后构建与「全包编译、不执行用例」的编译冒烟退出码与末行 `RESULT: PASS` | `R9_BUILD_EXIT=0`、`R9_COMPILE_SMOKE_EXIT=0` | 新文件漏 import → 构建非 0；测试文件引用未定义符号 → 编译冒烟非 0 | dev |
 | R10 | `bash scripts/verify-3233.sh r10` | `docs/evidence/3233/R10-site-create.txt` | exit 0；首行 provenance；`-run TestCrossMerchant3233SiteCreate` 输出 token 与末行 `RESULT: PASS` | `XC_SITE_CREATE_STATUS=409`、`XC_SITE_CREATE_CODE=40904`、`XC_SITE_CREATE_SITES=0`、`XC_SITE_CREATE_MEMBERS=0`、`XC_SITE_CREATE_ORGS=0`、`XC_SITE_CREATE_AUDIT=1`、`XC_SITE_CREATE_OK_STATUS=201`、`XC_SITE_CREATE_OK_MEMBERS=1`、`XC_SITE_CREATE_OK_ORGS=1` | 不接 W6 → `XC_SITE_CREATE_STATUS` 变 201 且 `XC_SITE_CREATE_MEMBERS` 变 1；守卫放在 `CreateOrganization` 之后 → `XC_SITE_CREATE_ORGS` 变 1（孤儿组织）；守卫过宽（同商户也拦）→ `XC_SITE_CREATE_OK_STATUS` 变 409；漏审计 → `XC_SITE_CREATE_AUDIT` 变 0 | dev |
+| R11 | `bash scripts/verify-3233.sh r11` | `docs/evidence/3233/R11-read-callers.txt` | exit 0；首行 provenance；`r11` 定向运行五个既有用例（`TestResolveOperatorSiteID`、`TestInspectReturn_Damaged_SetsCurrentSiteID`、`TestAssessDamage_SetsCurrentSiteID`、`TestSubmitAssessment_Damaged_SetsCurrentSiteID`、`TestSubmitAssessment2532_*`），输出 token 与末行 `RESULT: PASS` | `XC_SITE_SCOPE_CALLERS=1`、`RED_CONFIRMED=1`、`PRIMARY_EQUALS_OPERATOR_SITE=1` | 漏 `assessment.go` 接线（保留 `h.db`）→ `TestSubmitAssessment2532_PrimaryBranchUnchanged` 红 → runner 按 `go test` 非 0 退出计算失败取值，且 `PRIMARY_EQUALS_OPERATOR_SITE` 缺失；用例仍用裸 `db`（F4/F5 未改）→ 同形红色；把 ctx 注入成 `database.SetTenantID` → 断言退化为 GORM 自动作用域（负例不再区分 S2），审计判红 | dev |
 
 ### Files（变更文件清单）
 
@@ -408,6 +500,7 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `backend/handlers/technician_profile.go`
 - `backend/handlers/confirmation_session.go`
 - `backend/handlers/site.go`
+- `backend/handlers/assessment.go`
 - `backend/handlers/role.go`
 - `backend/handlers/repair.go`
 - `backend/handlers/user_staff.go`
@@ -415,6 +508,8 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `backend/handlers/cross_merchant_site_create_3233_test.go`
 - `backend/handlers/membership_tenant_scope_3233_test.go`
 - `backend/handlers/staff_invite_2405_test.go`
+- `backend/handlers/repair_site_1889_test.go`
+- `backend/handlers/assessment_2532_test.go`
 - `scripts/check-cross-merchant-identities.sh`
 - `scripts/verify-3233.sh`
 - `docs/evidence/3233/plan.md`
@@ -429,8 +524,10 @@ evidence.json build schema: ^1\.0\.[0-9a-f]{7,40}$
 - `docs/evidence/3233/R8-inspection-report.txt`
 - `docs/evidence/3233/R9-build-smoke.txt`
 - `docs/evidence/3233/R10-site-create.txt`
+- `docs/evidence/3233/R11-read-callers.txt`
 - `docs/evidence/3233/pre-ready-3233.json`
 
 *Model: DeepSeek V4.1 Flash 1017*
+
 
 
