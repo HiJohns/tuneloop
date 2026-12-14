@@ -1,0 +1,23 @@
+# build=1.0.38b776350b1b # commit=38b776350b1b707d8eaadcd82293e5559a59cf9e # dirty=false
+# vitest run scripts/page-smoke/payment-credit-hidden-3172.test.jsx (exit=0)
+ ✓ scripts/page-smoke/payment-credit-hidden-3172.test.jsx (8 tests) 1835ms
+   ✓ #3172 R3 支付页评测入口能力位（隐藏 + 对照组） > R3-1 weapp 停用：区块缺席 + 支付按钮可点 1094ms
+   ✓ #3172 R3 支付页评测入口能力位（隐藏 + 对照组） > R3-5 H5 停用：区块缺席 + 支付按钮可点 405ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+WEAPP_BLOCK_ABSENT=1
+WEAPP_PAY_ENABLED=1
+WEAPP_BLOCK_PRESENT=1
+WEAPP_40320_BLOCK_ABSENT=1
+WEAPP_DEFAULT_BLOCK_PRESENT=1
+H5_BLOCK_ABSENT=1
+H5_PAY_ENABLED=1
+H5_BLOCK_PRESENT=1
+H5_40320_BLOCK_ABSENT=1
+H5_DEFAULT_BLOCK_PRESENT=1
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

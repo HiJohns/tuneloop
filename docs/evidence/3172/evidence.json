@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "issue": 3172,
+  "build": "1.0.38b776350b1b",
+  "commit": "38b776350b1b707d8eaadcd82293e5559a59cf9e",
+  "dirty": false,
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "diag-feasibility.md",
+    "fn-contract-check.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3172.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3172/R1-post-order-route.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）",
+      "actual": "node --test frontend-mobile/src/utils/creditFlow.test.mjs 13/13 通过；resolvePostOrderRoute 四态与 toWeappRoute 映射断言通过，输出 ROUTE_TO_PAY=1、ROUTE_TO_ASSESS=1、ROUTE_MISSING_TO_ASSESS=1、ROUTE_WEAPP_PAY_PATH=1、ROUTE_WEAPP_ASSESS_PATH=1（requiresAssessment 缺失/null/非布尔均回退评测页，负例断言通过）。",
+      "expected": "`ROUTE_TO_PAY=1`、`ROUTE_TO_ASSESS=1`、`ROUTE_MISSING_TO_ASSESS=1`、`ROUTE_WEAPP_PAY_PATH=1`、`ROUTE_WEAPP_ASSESS_PATH=1`",
+      "negative": "`requiresAssessment` 缺失或 `null` 被判成支付页 → 本行 FAIL",
+      "negative_result": "负例断言已执行并通过：requiresAssessment 缺失、null、\"false\"、0 均判为 kind=assessment（评测页），不会误放行支付页；若误放行则断言失败、测试 exit 非 0 且 ROUTE_* token 缺失 → 合同 VERIFY 判红。",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3172.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3172/R2-gate-capability.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账（token 值相等）",
+      "actual": "node --test frontend-mobile/src/utils/creditFlow.test.mjs 13/13 通过；creditGate 四态保持原断言，assessmentEnabled=false 返回 showEntry=false/canPay=true/action=none，true 与未传保持原行为；resolveAssessmentEnabled 对 enabled=false 返回 false，true/缺 key/null 返回 true；输出 GATE_* 与期望一致。",
+      "expected": "`GATE_DISABLED_HIDDEN=1`、`GATE_DISABLED_CANPAY=1`、`GATE_ENABLED_SHOWN=1`、`GATE_ENABLED_BLOCKED=1`、`GATE_NOFLAG_PRESERVED=1`",
+      "negative": "未传第二参数时行为变化，或 `enabled` 缺失被当作停用 → FAIL",
+      "negative_result": "负例断言已执行并通过：未传第二参数时 canPay/showEntry/action 与改造前逐字一致；enabled 缺 key 与 null 配置均按启用处理（不隐藏入口）；若失败则 GATE_* token 缺失或值不符 → 合同判红。",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3172.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3172/R3-payment-entry-hidden.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + `@testing-library` render 与 screen 断言全绿",
+      "actual": "vitest jsdom 渲染 H5 Payment 与 weapp Payment 共 8 条用例全绿：停用（enabled=false）DOM 不含「微信信用评测」且支付按钮可点；启用对照组区块可见且支付按钮拦截；缺 key 按启用处理；停用 + 40320 入口不复活；输出 WEAPP_*/H5_* 10 个 token 全为 1。",
+      "expected": "`WEAPP_BLOCK_ABSENT=1`、`WEAPP_PAY_ENABLED=1`、`WEAPP_BLOCK_PRESENT=1`、`WEAPP_40320_BLOCK_ABSENT=1`、`WEAPP_DEFAULT_BLOCK_PRESENT=1`、`H5_BLOCK_ABSENT=1`、`H5_PAY_ENABLED=1`、`H5_BLOCK_PRESENT=1`、`H5_40320_BLOCK_ABSENT=1`、`H5_DEFAULT_BLOCK_PRESENT=1`",
+      "negative": "停用期仍渲染「微信信用评测」区块，或启用对照组区块缺席 → FAIL",
+      "negative_result": "负例断言已执行并通过：停用期 DOM 不出现「微信信用评测」、40320 不复活入口；启用对照组区块必须出现且按钮被拦截，缺 key 对照组必须出现（证明断言非恒真）。",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3172.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3172/R4-weapp-post-order.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + `@testing-library` render 与 fireEvent 断言全绿",
+      "actual": "vitest jsdom 渲染 weapp Checkout 4 条用例全绿：单品 requires_assessment=false → redirectTo(/pages-weapp/payment/index?type=rent&id=o-3172)，true 与缺失 → /pages-weapp/credit-assessment/index?order_id=o-3172（缺失负例 fail-closed），批量首单 false → 支付页；4 个 WEAPP_* token 均为 1。",
+      "expected": "`WEAPP_SUBMIT_PAY=1`、`WEAPP_SUBMIT_ASSESS=1`、`WEAPP_SUBMIT_MISSING_ASSESS=1`、`WEAPP_BATCH_PAY=1`",
+      "negative": "缺失字段时跳到支付页（误放行）→ FAIL",
+      "negative_result": "负例断言已执行并通过：requires_assessment 缺失时 redirectTo 目标为评测页而非支付页（fail-closed）；若跳到支付页则断言失败、WEAPP_SUBMIT_MISSING_ASSESS token 缺失。",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3172.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3172/R5-h5-post-order.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + `@testing-library` render 与 fireEvent 断言全绿",
+      "actual": "vitest jsdom 渲染 H5 Checkout 3 条用例全绿：单品 requires_assessment=false → /payment?type=rent&id=o-3172，true → /credit-assessment?order_id=o-3172，批量首单 false → 支付页；3 个 H5_* token 均为 1。",
+      "expected": "`H5_SUBMIT_PAY=1`、`H5_SUBMIT_ASSESS=1`、`H5_BATCH_PAY=1`",
+      "negative": "`requires_assessment=false` 仍落评测页 → FAIL",
+      "negative_result": "负例断言已执行并通过：requires_assessment=false 时不再落到 /credit-assessment；若仍落评测页则 LocationProbe 断言失败、H5_SUBMIT_PAY token 缺失。",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3172.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3172/R6-waiver-copy.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + node 用例全绿 + 源码零命中",
+      "actual": "node --test frontend-mobile/src/utils/waiverReasonCopy.test.mjs 1/1 通过：6 个新 reason 均有中文文案且不含学生/教师/信用分；旧 reason 无映射回显原 key；isVerifyGateReason 仅认 face_not_verified；40301 中文经 resolveErrorCore 返回 layer=human_message；git grep frontend-mobile/src 旧 key 命中 0；4 个 token 均为 1。",
+      "expected": "`REASON_NEW_SET=1`、`REASON_OLD_ABSENT=1`、`REASON_VERIFY_GATE=1`、`ERRMSG_40301_PASSTHROUGH=1`",
+      "negative": "旧 reason 仍有映射或源码仍命中旧 key，或 40301 中文被遮蔽 → FAIL",
+      "negative_result": "负例断言已执行并通过：旧 key 无映射（回显原 key）且产品源码扫描命中 0（测试内旧 key 以拼接构造避免字面量污染）；40301 中文不被家族文案遮蔽。",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3172.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3172/R7-checkout-tier-copy.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + `@testing-library` render 与 screen 断言全绿",
+      "actual": "vitest jsdom 渲染 H5 与 weapp Checkout 4 条用例全绿：停用期差额档副标题为「需 2 位担保人」且全文不含「微信信用评测」；启用期保留「需 2 位担保人 + 微信信用评测」；4 个 TIER_* token 均为 1。",
+      "expected": "`WEAPP_TIER_PLAIN=1`、`WEAPP_TIER_LEGACY=1`、`H5_TIER_PLAIN=1`、`H5_TIER_LEGACY=1`",
+      "negative": "停用期档位文案仍含「微信信用评测」，或启用期文案被改 → FAIL",
+      "negative_result": "负例断言已执行并通过：停用期档位文案不含「微信信用评测」；启用期文案未被误改（保留原串）。",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3172.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3172/R8-assessment-fallback.txt"
+      ],
+      "assert": "exit 0 + `verify_lib_finish` 对账 + `@testing-library` render 与 fireEvent 断言全绿",
+      "actual": "vitest jsdom 渲染 H5 CreditAssessment（customer token）：credit-status 返回 requires_assessment=true/credit_state=\"\"，POST credit-assessment 返回 40002「信用评测已停用」；页面渲染该文案并出现可点「返回订单」按钮，点击后返回 /payment?type=rent&id=o-3172；3 个 ASSESS_40002_* token 均为 1。",
+      "expected": "`ASSESS_40002_EXIT_PRESENT=1`、`ASSESS_40002_EXIT_CLICKABLE=1`、`ASSESS_40002_TEXT=1`",
+      "negative": "40002 时页面无可点出口 → FAIL",
+      "negative_result": "负例断言已执行并通过：40002 错误态必须有可点出口并成功返回上一路由，避免「评测进行中」死路。",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+# build=1.0.38b776350b1b # commit=38b776350b1b707d8eaadcd82293e5559a59cf9e # dirty=false
+# node --test frontend-mobile/src/utils/creditFlow.test.mjs (exit=0)
+ok 1 - 档位映射（\#2352）：full>0 只有 full/reduced，且都需评测通过
+ok 2 - 乐器本身零押金：只有 zero，且仍必须过评测
+ok 3 - deposit_reduced = 0 视为未配置（\#2357 修正）
+ok 4 - reduced 缺少担保人时禁止下单
+ok 5 - payscore 路径显式传递，full 走 internal
+ok 6 - creditGate：四态 → 可支付/入口/原因
+ok 7 - \#3172 resolvePostOrderRoute：false → 支付页；true/缺失/null/非布尔 → 评测页
+ok 8 - \#3172 creditGate 能力位：停用隐藏并放行，启用/未传保持，缺字段按启用
+ok 9 - resolveCreditLaunch：mock / 缺 package / weapp / h5 / 微信外
+ok 10 - 评测页路由：一律 query order_id，return_path 编码
+ok 11 - 轮询退避与终态判定
+ok 12 - \#3072 截止提示可见性：10 条表驱动（3 显示 / 7 隐藏）
+ok 13 - \#3072 证据 token
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+ROUTE_TO_PAY=1
+ROUTE_TO_ASSESS=1
+ROUTE_MISSING_TO_ASSESS=1
+ROUTE_WEAPP_PAY_PATH=1
+ROUTE_WEAPP_ASSESS_PATH=1
+VERIFY_HIT=38
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS
