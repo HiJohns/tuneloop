@@ -1,0 +1,11 @@
+# build=1.0.9ab2b1a0d324 # commit=9ab2b1a0d324c15299dbea577dfd403f7cb52cab # dirty=false
+# #3486 R8：后端 go build ./... + 变更前端文件定向 ESLint（no-undef=0）
+GO_BUILD_EXIT=0
+ESLINT_UNDEF=0
+ESLINT_EXIT=0
+VERIFY_HIT=34
+VERIFY_MISS=0
+VERIFY_MISMATCH=0
+VERIFY_MANUAL=0
+VERIFY: PASS
+RESULT: PASS

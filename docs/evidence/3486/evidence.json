@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "issue": 3486,
+  "build": "1.0.9ab2b1a0d324",
+  "commit": "9ab2b1a0d324c15299dbea577dfd403f7cb52cab",
+  "dirty": false,
+  "plan_sha256": "000c443aabfb13941f8e3a7ffb24db648d72163c82175009f61dee7a7284a17b",
+  "checks_applied": [
+    "light-heavy.md",
+    "verification-matrix.md",
+    "plan-completeness.md",
+    "enum-validation.md",
+    "import-removal.md"
+  ],
+  "rows": [
+    {
+      "id": "R1",
+      "command": "`bash scripts/verify-3486.sh r1`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3486/R1-backend-reason.txt"
+      ],
+      "assert": "`D1_REJECTED_REASON=1` `D2_SECOND_DOC_EXCLUDED=1` `D3_PENDING_NO_REASON=1` `D4_LATEST_WINS=1` `D5_VERIFIED_NO_REASON=1`",
+      "actual": "go test -run TestDeriveIdVerifyStatusAndReason_3486：5 组夹具断言全部命中（人脸 rejected+原样原因 / 仅 second_doc rejected→uploaded+空 / pending→pending_review+空 / 旧 rejected+新 pending→最新胜出 / face_verified+旧 rejected→verified+空）；D1_REJECTED_REASON=1 D2_SECOND_DOC_EXCLUDED=1 D3_PENDING_NO_REASON=1 D4_LATEST_WINS=1 D5_VERIFIED_NO_REASON=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一为 0（原因丢失、second_doc 参与派生、pending/verified 泄漏原因、旧 rejected 盖过新 pending）即 FAIL",
+      "negative_result": "负例断言覆盖：second_doc 参与派生→D2=0；pending/verified 泄漏原因→D3/D5=0；旧 rejected 盖过新 pending→D4=0；本次负例均未触发（D 系列全 1）",
+      "pass": true
+    },
+    {
+      "id": "R2",
+      "command": "`bash scripts/verify-3486.sh r2`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3486/R2-users-me-endpoint.txt"
+      ],
+      "assert": "`U1_REJECTED_STATUS=1` `U2_REJECT_REASON_PRESENT=1` `U3_SECOND_DOC_NO_REASON=1` `U4_PENDING_NO_REASON=1`",
+      "actual": "go test -run TestGetCurrentUser_IdVerifyRejectReason_3486：gin 路由 GET /users/me 对 3 个用户返回正确；U1_REJECTED_STATUS=1 U2_REJECT_REASON_PRESENT=1 U3_SECOND_DOC_NO_REASON=1 U4_PENDING_NO_REASON=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`U2` 为 0（接口未返回原因）或 `U3`/`U4` 为 0（非 rejected 仍泄漏 reason）即 FAIL",
+      "negative_result": "负例断言覆盖：rejected 缺原因→U2=0；仅 second_doc rejected 或 pending 泄漏 reason→U3/U4=0；本次负例均未触发（U 系列全 1）",
+      "pass": true
+    },
+    {
+      "id": "R3",
+      "command": "`bash scripts/verify-3486.sh r3`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3486/R3-offline-copy-layout.txt"
+      ],
+      "assert": "`LF1_NEW_COPY=1` `LF2_OLD_COPY_ABSENT=1` `LF3_RETRY_SEPARATE=1` `LF4_RETRY_RECOVERS=1`",
+      "actual": "jsdom 真实 render(weapp+H5)：/users/me 失败显示「加载失败，请稍后重试」、旧文案「加载失败，请重试」不出现、重试入口 data-testid=face-verify-retry 为独立行（display:block、marginTop>=12、与标题不同文本节点）、点击重试后恢复采集入口；LF1_NEW_COPY=1 LF2_OLD_COPY_ABSENT=1 LF3_RETRY_SEPARATE=1 LF4_RETRY_RECOVERS=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`LF1` 为 0（无新文案）或 `LF2` 为 0（旧文案仍在）或 `LF3` 为 0（重试与文案同行）或 `LF4` 为 0（重试无效）即 FAIL",
+      "negative_result": "负例断言覆盖：旧文案仍在→LF2_OLD_COPY_ABSENT=0；重试与文案同行/非独立行→LF3_RETRY_SEPARATE=0；点击重试无效→LF4_RETRY_RECOVERS=0；本次负例均未触发（LF 系列全 1）",
+      "pass": true
+    },
+    {
+      "id": "R4",
+      "command": "`bash scripts/verify-3486.sh r4`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3486/R4-faceverify-states.txt"
+      ],
+      "assert": "`FS1_REJECTED_REASON=1` `FS2_REJECTED_ENTRY=1` `FS3_PENDING_COPY=1` `FS4_PENDING_NO_REJECT=1` `FS5_UPLOADED_NO_REJECT=1`",
+      "actual": "jsdom 真实 render(weapp+H5)：rejected 含「审核未通过」+「驳回原因：…」+ 重新发起控件（weapp 拍照快门 / H5 发起人脸识别）；pending_review 含「待审核」「审核中」且无「审核未通过」「重新发起」与采集控件；uploaded 无误报；FS1_REJECTED_REASON=1 FS2_REJECTED_ENTRY=1 FS3_PENDING_COPY=1 FS4_PENDING_NO_REJECT=1 FS5_UPLOADED_NO_REJECT=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`FS1` 为 0（拒绝原因未展示）或 `FS2` 为 0（拒绝态无重试控件）或 `FS4`/`FS5` 为 0（pending/uploaded 误显审核未通过或重新发起）即 FAIL",
+      "negative_result": "负例断言覆盖：拒绝原因未展示→FS1=0；拒绝态无重试控件→FS2=0；pending/uploaded 误显审核未通过或重新发起→FS4/FS5=0；本次负例均未触发（FS 系列全 1）",
+      "pass": true
+    },
+    {
+      "id": "R5",
+      "command": "`bash scripts/verify-3486.sh r5`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3486/R5-editprofile-panel.txt"
+      ],
+      "assert": "`EP1_MISSING_NO_CTA=1` `EP2_NO_SELF_UPLOAD_BTN=1` `EP3_CTA_AFTER_PAIR=1` `EP4_UPLOAD_REFRESH=1` `EP5_REJECT_REASON=1` `EP6_PENDING_DISTINCT=1`",
+      "actual": "jsdom 真实 render + fireEvent（mock IdPhotoUploader / toast）：缺正反面/全空→置灰占位 edit-identity-panel-disabled 且无「去上传身份证」与可点 CTA；上传两侧后重取 /users/me 并出现「发起人脸识别」CTA；rejected 显示驳回原因+CTA；pending_review 显示待审核/审核中、标题非红且无 CTA；EP1_MISSING_NO_CTA=1 EP2_NO_SELF_UPLOAD_BTN=1 EP3_CTA_AFTER_PAIR=1 EP4_UPLOAD_REFRESH=1 EP5_REJECT_REASON=1 EP6_PENDING_DISTINCT=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`EP2` 为 0（缺正反面仍有自指去上传按钮）或 `EP4` 为 0（上传后未刷新状态）或 `EP6` 为 0（pending 与 rejected 未明确区分）即 FAIL",
+      "negative_result": "负例断言覆盖：缺正反面仍出现 CTA→EP1=0；仍有自指去上传按钮→EP2=0；上传后未刷新 /users/me→EP4=0；pending 与 rejected 未区分（红标题/误显拒绝/有 CTA）→EP6=0；本次负例均未触发（EP 系列全 1）",
+      "pass": true
+    },
+    {
+      "id": "R6",
+      "command": "`bash scripts/verify-3486.sh r6`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3486/R6-docs.txt"
+      ],
+      "assert": "`DOC_UI_3486=1` `DOC_API_3486=1` `DOC_CASES_3486=1` `DOC_UI_3160_COMPAT=1`",
+      "actual": "静态文档断言：docs/spec/ui/ui.md 含 #3486/置灰占位/待审核/驳回原因/新断网文案/文案与重试入口分行；docs/spec/api/api.md 含 id_verify_reject_reason + deriveIdVerifyStatusAndReason + second_doc 排除；docs/cases/id-photos.md 同步；ui.md 保留 #3160 旧文案追溯；DOC_UI_3486=1 DOC_API_3486=1 DOC_CASES_3486=1 DOC_UI_3160_COMPAT=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "任一为 0（Core Update / 用例文档未同步，或 #3160 旧文案追溯丢失）即 FAIL",
+      "negative_result": "负例断言覆盖：任一文档口径未同步→DOC_UI_3486/DOC_API_3486/DOC_CASES_3486=0；#3160 旧文案追溯丢失→DOC_UI_3160_COMPAT=0；本次负例均未触发（DOC 系列全 1）",
+      "pass": true
+    },
+    {
+      "id": "R7",
+      "command": "`bash scripts/verify-3486.sh r7`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3486/R7-flip-3160.txt"
+      ],
+      "assert": "`F1_NEW_MSG_PRESENT=1` `F2_OLD_MSG_ABSENT=1` `F3_SUITE_PASS=1`",
+      "actual": "vitest 整文件 scripts/page-smoke/id-photo-flow-3160.test.jsx（11 tests passed）：R7/R8 断言新文案「加载失败，请稍后重试」并断言旧文案「加载失败，请重试」不出现，其余用例不回退；F1_NEW_MSG_PRESENT=1 F2_OLD_MSG_ABSENT=1 F3_SUITE_PASS=1；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`F1` 为 0（新文案断言失败）或 `F2` 为 0（旧文案仍存在）或 `F3` 为 0（既有 #3160 用例回退）即 FAIL",
+      "negative_result": "负例断言覆盖：新文案断言失败→F1=0；旧文案仍存在→F2=0；既有 #3160 用例回退或退出码非 0→F3=0；本次负例均未触发（F 系列全 1）",
+      "pass": true
+    },
+    {
+      "id": "R8",
+      "command": "`bash scripts/verify-3486.sh r8`",
+      "exit": 0,
+      "artifacts": [
+        "docs/evidence/3486/R8-build-lint.txt"
+      ],
+      "assert": "`GO_BUILD_EXIT=0` `ESLINT_UNDEF=0` `ESLINT_EXIT=0`",
+      "actual": "cd backend && go build ./... exit 0；变更前端文件 FaceVerify.jsx / EditProfile.jsx 定向 ESLint 输出 no-undef=0 且 exit 0；GO_BUILD_EXIT=0 ESLINT_UNDEF=0 ESLINT_EXIT=0；末行 RESULT: PASS",
+      "expected": "同左",
+      "negative": "`GO_BUILD_EXIT` 非 0（后端编译失败）或 `ESLINT_UNDEF` 非 0 或 `ESLINT_EXIT` 非 0 即 FAIL",
+      "negative_result": "负例断言覆盖：后端编译失败→GO_BUILD_EXIT 非 0；ESLint no-undef 计数非 0→ESLINT_UNDEF 非 0；ESLint 失败→ESLINT_EXIT 非 0；本次均为 0",
+      "pass": true
+    }
+  ]
+}
